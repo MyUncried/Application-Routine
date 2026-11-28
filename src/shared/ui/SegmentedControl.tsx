@@ -103,18 +103,20 @@ export type SegmentedControlOption<T extends string> = {
  * modifié (NFR-3).
  */
 /** Hauteur du cadre (32), marge intérieure (3), écart entre options (2), rayon du cadre (8). */
-const INLINE_HEIGHT = 32;
-const INLINE_PADDING = 3;
+// Recette iPhone du 28/11/2026, Hermann : jetons `dimensions.parametersSheet` — options de 32, cadre de 38, marge 3. [Cadre 32, options 26 — remplacé.]
+const INLINE_HEIGHT = dimensions.parametersSheet.segmentedHeight;
+const INLINE_PADDING = dimensions.parametersSheet.segmentedPadding;
 const INLINE_GAP = 2;
 const INLINE_RADIUS = 8;
 /** Option : hauteur 26, rayon 5 ; écart libellé–chevron 4. */
-const INLINE_OPTION_HEIGHT = 26;
+const INLINE_OPTION_HEIGHT = dimensions.parametersSheet.fieldHeight;
 const INLINE_OPTION_RADIUS = 5;
 const INLINE_CONTENT_GAP = 4;
 /** Libellés Inter 12/16 (regular non sélectionné, Semi Bold sélectionné) ; 10 en police réduite (Enchainement, FR-17). */
-const INLINE_LABEL_SIZE = 12;
-const INLINE_COMPACT_LABEL_SIZE = 10;
-const INLINE_LABEL_LINE_HEIGHT = 16;
+// Recette iPhone du 28/11/2026, Hermann : textes à 13 (`type.parametersText`), police réduite comprise. [12 et 10 — remplacé.]
+const INLINE_LABEL_SIZE = type.parametersText.fontSize;
+const INLINE_COMPACT_LABEL_SIZE = type.parametersText.fontSize;
+const INLINE_LABEL_LINE_HEIGHT = type.parametersText.lineHeight;
 /** Gris regular des options non sélectionnées (`#4A4A52`, aucun jeton équivalent). */
 const INLINE_UNSELECTED_LABEL_COLOR = "#4A4A52";
 /**

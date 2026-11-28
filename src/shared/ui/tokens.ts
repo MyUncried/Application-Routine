@@ -335,6 +335,10 @@ export const type = {
   label: { ...medium, fontSize: 14, lineHeight: 17 },
   button: { ...semiBold, fontSize: 14, lineHeight: 17 },
   supporting: { ...regular, fontSize: 12, lineHeight: 15 },
+  // Recette iPhone du 28/11/2026, Hermann : « Sur la modale des paramètres […], mets tous les textes à 13, et les cadres à 32 de hauteur, ajuste les largeurs si nécessaires » ; « Réduis un peu la marge à l'intérieur des cadres de la condition d'arrêt et du mode, de manière à ce que le titre condition d'arrêt puisse se retrouver sur une seule ligne » ; « Applique ce format pour toutes les modales des paramètres d'exécution, sans exception […] assure-toi de bien utiliser les tokens ».
+  // Textes des modales « Paramètres d'exécution » (titre de l'en-tête excepté) : 13/16. Regular (titres de ligne, options non
+  // sélectionnées, messages) ; Semi Bold (options sélectionnées, valeurs) : `editableValue` (13/16).
+  parametersText: { ...regular, fontSize: 13, lineHeight: 16 },
   // Alignement DSF 07/10 (D2/D9) : `11/13` (Inter Regular 11, Auto) —
   // remplace le `11/14` de R4-03.
   caption: { ...regular, fontSize: 11, lineHeight: 13 },
@@ -561,6 +565,10 @@ export const dimensions = {
   // Ajout C (07/10, `DSF / Controls / Segmenté` `7388:13779`) : rayon
   // externe `12` → `14`, écart entre segments `14` → `4`, cadre sans
   // contour.
+  // Recette iPhone du 28/11/2026, Hermann (« les cadres à 32 de hauteur ») — modales « Paramètres d'exécution » : cadres de champ et d'option de 32 (options des
+  // segmentés, pastilles, champs dans une option, cellules des tableaux) ; segmenté de 38 (marge intérieure 3 autour des options de 32) ;
+  // options de Mode et de Condition d'arrêt de 94 (marge réduite pour que « Condition d'arrêt » tienne sur une ligne).
+  parametersSheet: { fieldHeight: 32, segmentedHeight: 38, segmentedPadding: 3, executionOptionWidth: 94 },
   segmentedControl: {
     height: 42,
     containerRadius: 14,

@@ -119,7 +119,7 @@ describe("R-7 — Feuille des paramètres", () => {
     renderSheet(params(phases(3, 2)));
     expect(t.workPhases).toBe("Phases du mouvement");
     expect(screen.getAllByText("Phases du mouvement", hidden).length).toBeGreaterThan(0);
-    expect(styleOf("execution-sheet-phases-control-tile-WITH").width).toBe(110);
+    expect(styleOf("execution-sheet-phases-control-tile-WITH").width).toBe(114); // Recette iPhone du 28/11/2026 (textes à 13, cadres à 32).
     expect(styleOf("execution-sheet-phases-control-WITH-chevron")).toMatchObject({ marginLeft: 12 });
   });
 

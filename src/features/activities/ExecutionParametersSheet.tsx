@@ -521,7 +521,8 @@ const phaseCountLabel = (count: number | null) =>
  * (`PHASE_CHEVRON_CLOSED_GAP`, 6 auparavant), soit 17 + 53,0 + 12 + 10 + 17 = 109,0 → 110. Le réglage
  * ouvert garde sa géométrie (150).
  */
-const PHASE_OPTION_CLOSED_WIDTH = 110;
+// Recette iPhone du 28/11/2026, Hermann (textes à 13) : « 2 phases » 56,9 → 17 + 56,9 + 12 + 10 + 17 = 112,9 → 114. [110 — remplacé.]
+const PHASE_OPTION_CLOSED_WIDTH = 114;
 /**
  * D-608 (D-573 point 6, Hermann, 26/11/2026 ; Formats § 9.10) : « elles sont définies dans la fiche du mouvement, elles existent ou
  * non ; […] leur nombre est fixé » — la structure des phases (nombre, ordre, libellés) n'est jamais modifiée dans la feuille.
@@ -2492,7 +2493,7 @@ export function ExecutionParametersSheet({
   const modeControl = (
     <SegmentedControl<ExecutionMode>
       variant="inline"
-      optionWidth={INLINE_OPTION_WIDTHS.wide}
+      optionWidth={EXECUTION_OPTION_WIDTH}
       options={[
         { value: "REPETITIONS", label: t.modes.REPETITIONS },
         // Recette du 17/11/2026 (Hermann, autres remarques, a : « je suis capable de créer un for time avec deux exercices en durée si j'entre les paramètres dans la composition de séance. Par contre le démarrage de la est bloqué ») ; règle du 05/11/2026 (n-charge-colonne : « Pour le seul exercice restant en Répétitions, l'option Durée est désactivée, avec un message court ») et du 16/11/2026 (mp-duree-refusee : « Il faut au moins un exercice en répétition sur les exercices en boucle ») : Durée grisée, message court sous le cadre.
@@ -2519,7 +2520,7 @@ export function ExecutionParametersSheet({
   const stopConditionControl = !showVariableTable ? (
     <SegmentedControl<StopConditionChoice>
       variant="inline"
-      optionWidth={INLINE_OPTION_WIDTHS.wide}
+      optionWidth={EXECUTION_OPTION_WIDTH}
       // Recette du 07/11/2026 (Figma « Death by — Modale exercice » `8598:31210`) : À l'échec imposé, À l'objectif grisé.
       options={
         format?.rows.includes("stopImposed")
@@ -2545,7 +2546,7 @@ export function ExecutionParametersSheet({
       key={stopCondition === "MIXED" ? "mixed" : "pair"}
       variant="inline"
       readOnly
-      optionWidth={stopCondition === "MIXED" ? MIXED_STOP_CONDITION_WIDTH : INLINE_OPTION_WIDTHS.wide}
+      optionWidth={stopCondition === "MIXED" ? MIXED_STOP_CONDITION_WIDTH : EXECUTION_OPTION_WIDTH}
       options={stopCondition === "MIXED" ? [{ value: "MIXED", label: t.stopConditions.MIXED }] : stopConditionOptions}
       value={stopCondition === "NONE" ? "TARGET" : stopCondition}
       onChange={ignorePress}
@@ -4281,6 +4282,7 @@ function SeriesTableRow({
       testID={`${testID}-motion`}
     >
       <DraggableRow
+        compactNumber
         index={index}
         count={count}
         onMove={(to) => onMove(index, to)}
@@ -4873,7 +4875,8 @@ const FRAME_GAP = 8;
 /** D-608 (Figma `13278:26097`) : fond des bandes de la modale de l'exercice libre. */
 const FREE_BAND_BACKGROUND = "#F9FAFC";
 const FREE_BAND_GAP = 10;
-const ROW_LABEL_FONT_SIZE = 12;
+// Recette iPhone du 28/11/2026, Hermann : titres de ligne `type.parametersText` (13/16). [12 — remplacé.]
+const ROW_LABEL_FONT_SIZE = type.parametersText.fontSize;
 /** Bord des lignes depuis le bord extérieur d'un cadre (contour + marge) : alignement des panneaux. */
 const FRAME_INSET = FRAME_BORDER_WIDTH + GROUP_PADDING;
 /**
@@ -4886,7 +4889,10 @@ const TABLE_BLOCK_BLEED = GROUP_PADDING - TABLE_BLOCK_SIDE_INSET;
  * largeur totale que les deux options (2 × 106 + l'écart de 2 du segmenté), choix
  * d'intégration (le libellé ne tient pas dans 106).
  */
-const MIXED_STOP_CONDITION_WIDTH = INLINE_OPTION_WIDTHS.wide * 2 + 2;
+// Recette iPhone du 28/11/2026, Hermann : « Sur la modale des paramètres […], mets tous les textes à 13, et les cadres à 32 de hauteur, ajuste les largeurs si nécessaires » ; « Réduis un peu la marge à l'intérieur des cadres de la condition d'arrêt et du mode, de manière à ce que le titre condition d'arrêt puisse se retrouver sur une seule ligne » ; « Applique ce format pour toutes les modales des paramètres d'exécution, sans exception […] assure-toi de bien utiliser les tokens ».
+// Mode et Condition d'arrêt : options de 94 (`dimensions.parametersSheet.executionOptionWidth`). [106 (`INLINE_OPTION_WIDTHS.wide`) — remplacé.]
+const EXECUTION_OPTION_WIDTH = dimensions.parametersSheet.executionOptionWidth;
+const MIXED_STOP_CONDITION_WIDTH = EXECUTION_OPTION_WIDTH * 2 + 2;
 /** RC-6 (Figma `9462:18988`) : écart entre la notation de l'Enchainement et son chevron. */
 const SIDE_ORDER_CHEVRON_GAP = 6;
 /**
@@ -4906,7 +4912,8 @@ const SIDE_ORDER_UNCHOSEN_COLOR = "#4A4A52";
  * 01/11/2026, point 5 ; CE-UI-10 §8) : taille standard des options (12, Figma `9462:18979`), sans
  * réduction. [Remplacé le 01/11/2026 : police réduite de 10 (RC-6).]
  */
-const SIDE_ORDER_LABEL_SIZE = 12;
+// Recette iPhone du 28/11/2026, Hermann : `type.parametersText`. [12 — remplacé.]
+const SIDE_ORDER_LABEL_SIZE = type.parametersText.fontSize;
 /**
  * PRE-9 (ordre de Hermann du 01/11/2026, point 5 ; Figma `9462:18978` / `9462:18987`) — option Avec
  * portant la notation : largeur adaptée au contenu — marge 8, notation, écart 6, chevron 10, marge
@@ -4919,11 +4926,12 @@ const SIDE_ORDER_CHEVRON_FRAME = 10;
 // Recette iPhone du 26/11/2026 (soir), Hermann : « le cadre de l'option DD..-> GG.. est trop étroit, le texte est affiché avec une
 // ligne vide » — « DD… → GG… » porté à 84 (option de 116), comme « DG → DG → … » ; la place réservée de la ligne (la plus large)
 // est inchangée. [72 (relevé Figma `9462:18978`, option de 104) — remplacé.]
-const SIDE_ORDER_NOTATION_WIDTH: Readonly<Record<SideOrder, number>> = { BY_SIDE: 84, BY_SERIES: 84 };
+// Recette iPhone du 28/11/2026, Hermann (textes à 13) : largeur au prorata, 84 × 13 / 12 = 91. [84 — remplacé.]
+const SIDE_ORDER_NOTATION_WIDTH: Readonly<Record<SideOrder, number>> = { BY_SIDE: 91, BY_SERIES: 91 };
 function sideOrderOptionWidth(order: SideOrder): number {
   return SIDE_ORDER_OPTION_INSET * 2 + SIDE_ORDER_NOTATION_WIDTH[order] + SIDE_ORDER_CHEVRON_GAP + SIDE_ORDER_CHEVRON_FRAME;
 }
-const SIDE_ORDER_LABEL_LINE_HEIGHT = 16;
+const SIDE_ORDER_LABEL_LINE_HEIGHT = type.parametersText.lineHeight;
 /**
  * PRE-7 story B.3 (B5, arbitrage A1) — repères du segmenté `inline` du Changement de côté (relevé
  * UX-DR1 de `SegmentedControl` : cadre de 32, marge intérieure 3, écart 2 entre options ; non
@@ -4931,8 +4939,9 @@ const SIDE_ORDER_LABEL_LINE_HEIGHT = 16;
  * du cadre, lui-même centré dans la ligne) et bord droit de l'option (marge 3 + Sans 62 + écart 2
  * depuis le bord droit du segmenté, aligné sur celui de la ligne).
  */
-const SIDE_SEGMENT_HEIGHT = 32;
-const SIDE_SEGMENT_PADDING = 3;
+// Recette iPhone du 28/11/2026, Hermann : jetons `dimensions.parametersSheet` (segmenté de 38, marge 3). [32 — remplacé.]
+const SIDE_SEGMENT_HEIGHT = dimensions.parametersSheet.segmentedHeight;
+const SIDE_SEGMENT_PADDING = dimensions.parametersSheet.segmentedPadding;
 const SIDE_SEGMENT_GAP = 2;
 // Contrôle segmenté du 04/11/2026 (Hermann : « on choisit l'option d'aligner l'option sélectionnée à droite » ; « le
 // popover de changement de côté est tronqué lorsque Avec est sélectionné ») : Avec, sélectionné, est désormais la dernière
@@ -4949,7 +4958,11 @@ const SIDE_ORDER_DROPDOWN_RIGHT = FRAME_INSET + SIDE_SEGMENT_PADDING;
 const SIDE_CONTROL_RESERVED_WIDTH =
   Math.max(sideOrderOptionWidth("BY_SIDE"), sideOrderOptionWidth("BY_SERIES")) + INLINE_OPTION_WIDTHS.narrow + SIDE_SEGMENT_GAP + SIDE_SEGMENT_PADDING * 2;
 /** Recette du 20/10 (RC-14) : charge commune (option de 26) portée à une cible de 44 de haut, dans la ligne de 44. */
-const LOAD_SEGMENT_HIT_SLOP = { top: 9, bottom: 9 };
+// Recette iPhone du 28/11/2026, Hermann : option de 32 portée à 44. [9, option de 26 — remplacé.]
+const LOAD_SEGMENT_HIT_SLOP = {
+  top: (SHEET_ROW_MIN_HEIGHT - dimensions.parametersSheet.fieldHeight) / 2,
+  bottom: (SHEET_ROW_MIN_HEIGHT - dimensions.parametersSheet.fieldHeight) / 2,
+};
 /**
  * PRE-5 story 2.8 (NFR-7) : « n phases » (texte de 16) porté à une cible de 44 de haut, dans la
  * ligne de 44, sans agrandir le dessin ; le reste de l'option Avec (re-choisie) a le même effet.
@@ -4983,7 +4996,7 @@ const PHASE_CHEVRON_HIT_SLOP = { top: 17, bottom: 17, left: PHASE_CHEVRON_CLOSED
  * leurs cercles). Les hauteurs ouvertes de Séries et Phases, égales au défaut du segmenté, restent
  * explicites. Constantes locales, aucun jeton modifié.
  */
-const SHEET_CONTROL_HEIGHT = 32;
+const SHEET_CONTROL_HEIGHT = dimensions.parametersSheet.fieldHeight;
 const SHEET_CONTROL_RADIUS = fixedRadii[8];
 const SHEET_FIELD_INSET = spacing[12];
 /** Pastille de 32 portée à une cible de 44 de haut, sans recouvrir les lignes voisines. */
@@ -5113,7 +5126,7 @@ const styles = StyleSheet.create({
   // Figma `13269:26160` : « Changer », Inter Semi Bold 12, bleu de marque.
   freeChangeLink: {
     fontFamily: "Inter_600SemiBold",
-    fontSize: 12,
+    fontSize: type.parametersText.fontSize,
     color: colors.primary,
   },
   // Q39 : cadre transparent de la montée ; la surface reste ancrée en bas à l'intérieur.
@@ -5141,8 +5154,8 @@ const styles = StyleSheet.create({
   // intitulé « Paramètres d’exécution » Inter 11 #595E66.
   freeTagline: {
     fontFamily: "Mali_500Medium_Italic",
-    fontSize: 14,
-    lineHeight: 20,
+    fontSize: type.parametersText.fontSize,
+    lineHeight: type.parametersText.lineHeight,
     color: "#5C636E",
     textAlign: "center",
     paddingHorizontal: spacing[8],
@@ -5161,7 +5174,7 @@ const styles = StyleSheet.create({
   },
   freeSection: {
     fontFamily: "Inter_400Regular",
-    fontSize: 11,
+    fontSize: type.parametersText.fontSize,
     color: "#595E66",
     marginTop: spacing[8],
   },
@@ -5210,7 +5223,7 @@ const styles = StyleSheet.create({
   freeMovementLabel: {
     fontFamily: "Inter_500Medium",
     fontWeight: "500",
-    fontSize: 12,
+    fontSize: type.parametersText.fontSize,
     color: colors.textPrimary,
   },
   // DSF Séries variables : ligne « Type de série » (ex-« Séries », story 3.3) + tableau. Q40 (Hermann, 2026-10-17, E-14)
@@ -5281,7 +5294,7 @@ const styles = StyleSheet.create({
     fontFamily: type.supporting.fontFamily,
     fontWeight: type.supporting.fontWeight,
     fontSize: ROW_LABEL_FONT_SIZE,
-    lineHeight: type.supporting.lineHeight,
+    lineHeight: type.parametersText.lineHeight,
     color: colors.textPrimary,
     flexShrink: 1,
   },
@@ -5355,25 +5368,25 @@ const styles = StyleSheet.create({
     color: colors.disabled,
   },
   formatHint: {
-    ...type.caption,
+    ...type.parametersText,
     color: colors.textSecondary,
     paddingBottom: spacing[8],
   },
   formatAlert: {
-    ...type.caption,
+    ...type.parametersText,
     color: colors.danger,
     paddingBottom: spacing[8],
   },
   // Recette du 08/11/2026 au soir : message du dépassement EMOM sous le cadre Séries, sans cadre.
   // Message court de la Durée refusée (même texte et même place, sous le cadre, que l'écran du Format).
   durationRefusedNote: {
-    ...type.caption,
+    ...type.parametersText,
     color: colors.textSecondary,
     paddingHorizontal: spacing[12],
     marginTop: -spacing[4],
   },
   emomOverflowAlert: {
-    ...type.caption,
+    ...type.parametersText,
     color: colors.danger,
     paddingHorizontal: spacing[12],
     marginTop: spacing[4],

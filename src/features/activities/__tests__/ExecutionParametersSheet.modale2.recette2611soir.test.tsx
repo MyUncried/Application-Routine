@@ -85,8 +85,8 @@ describe("Recette iPhone du 26/11/2026 (soir) — « De chaque côté »", () =>
 
   it("iOS : option sélectionnée « DD… → GG… » de 116 (cadre élargi) ; un seul nombre de séries (N = 1) : pas de menu sur Avec", () => {
     renderSheet(params({ sideMode: "RIGHT_LEFT" }));
-    expect(StyleSheet.flatten(get("execution-sheet-side-control-tile-WITH").props.style)).toMatchObject({ width: 116 });
-    expect(StyleSheet.flatten(get("execution-sheet-side-order-menu").props.style)).toMatchObject({ width: 116, height: 26 });
+    expect(StyleSheet.flatten(get("execution-sheet-side-control-tile-WITH").props.style)).toMatchObject({ width: 123 }); // Recette iPhone du 28/11/2026 (textes à 13, cadres à 32).
+    expect(StyleSheet.flatten(get("execution-sheet-side-order-menu").props.style)).toMatchObject({ width: 123, height: 32 }); // Recette iPhone du 28/11/2026 (textes à 13, cadres à 32).
     screen.unmount();
     renderSheet(params({ series: { kind: "UNIFORM", count: 1, target: numberTarget(30), pauseSeconds: 15, loadKg: 0, workPhases: [] } }));
     expect(query("execution-sheet-side-with-menu-host")).toBeNull();

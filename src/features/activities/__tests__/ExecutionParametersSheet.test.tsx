@@ -1217,18 +1217,18 @@ describe("ExecutionParametersSheet — D-341 / X-1 (12/10)", () => {
       // options de 106), sans choix affiché tant que le mode est vide ; libellés Regular 12.
       const mode = screen.getByTestId(MODE_CONTROL);
       expect(screen.queryByTestId(`${MODE_CONTROL}-indicator`)).toBeNull();
-      expect(StyleSheet.flatten(mode.props.style)).toMatchObject({ height: 32, width: 220 });
-      expect(StyleSheet.flatten(within(mode).getByText("Durée", anyNode).props.style)).toMatchObject({ fontSize: 12, lineHeight: 16, fontWeight: "400" });
+      expect(StyleSheet.flatten(mode.props.style)).toMatchObject({ height: 38, width: 196 }); // Recette iPhone du 28/11/2026 (textes à 13, cadres à 32).
+      expect(StyleSheet.flatten(within(mode).getByText("Durée", anyNode).props.style)).toMatchObject({ fontSize: 13, lineHeight: 16, fontWeight: "400" }); // Recette iPhone du 28/11/2026 (textes à 13, cadres à 32).
 
       // PRE-5 story 2.5 (AC1) ; RC-6 (Figma `9462:18986`), RC-11 puis RC-12 : Changement de côté
       // Avec / Sans, Avec de 146 et Sans de 62 [remplacé le 01/11/2026 : Avec de 104, Figma `9462:18978` ; 104 + 2 + 62 + 2 × 3 = 174].
       // [Remplacé le 27/11/2026 — recette iPhone du 26/11 (soir), « le cadre de l'option DD..-> GG.. est trop étroit » : 104 → 116,
       // 174 → 186.]
-      expect(StyleSheet.flatten(screen.getByTestId(`${SIDE_CONTROL}-tile-WITH`, anyNode).props.style)).toMatchObject({ width: 116 });
+      expect(StyleSheet.flatten(screen.getByTestId(`${SIDE_CONTROL}-tile-WITH`, anyNode).props.style)).toMatchObject({ width: 123 }); // Recette iPhone du 28/11/2026 (textes à 13, cadres à 32).
       const side = screen.getByTestId(SIDE_CONTROL);
-      expect(StyleSheet.flatten(side.props.style)).toMatchObject({ height: 32, width: 186 });
+      expect(StyleSheet.flatten(side.props.style)).toMatchObject({ height: 38, width: 193 }); // Recette iPhone du 28/11/2026 (textes à 13, cadres à 32).
       expect(StyleSheet.flatten(screen.getByTestId(`${SIDE_CONTROL}-tile-WITHOUT`, anyNode).props.style)).toMatchObject({ width: 62 });
-      expect(StyleSheet.flatten(within(side).getByText("Sans", anyNode).props.style)).toMatchObject({ fontSize: 12, lineHeight: 16, fontWeight: "400" });
+      expect(StyleSheet.flatten(within(side).getByText("Sans", anyNode).props.style)).toMatchObject({ fontSize: 13, lineHeight: 16, fontWeight: "400" }); // Recette iPhone du 28/11/2026 (textes à 13, cadres à 32).
       expect(within(side).queryByText(/Droite|Gauche|changement/u, anyNode)).toBeNull();
 
       // RC-6 : plus de ligne « Enchainement » ; Avec sélectionné porte la notation graphique
@@ -1237,7 +1237,7 @@ describe("ExecutionParametersSheet — D-341 / X-1 (12/10)", () => {
       expect(within(side).queryByText("Avec", anyNode)).toBeNull();
       const order = within(side).getByTestId(ORDER_MENU);
       expect(StyleSheet.flatten(within(order).getByText("DD… → GG…", anyNode).props.style)).toMatchObject({
-        fontSize: 12, // ordre de Hermann du 01/11/2026, point 5 : taille standard, sans réduction (10 auparavant)
+        fontSize: 13, // ordre de Hermann du 01/11/2026, point 5 : taille standard, sans réduction (10 auparavant) // Recette iPhone du 28/11/2026 (textes à 13, cadres à 32).
         fontWeight: "600",
         color: "#FFFFFF",
       });
@@ -1262,7 +1262,7 @@ describe("ExecutionParametersSheet — D-341 / X-1 (12/10)", () => {
         alert.mockRestore();
       }
       // PRE-5 story 2.4 (PR-03) : les titres des lignes passent en Inter Regular 12.
-      expect(StyleSheet.flatten(screen.getByText("De chaque côté").props.style)).toMatchObject({ fontSize: 12, fontWeight: "400" });
+      expect(StyleSheet.flatten(screen.getByText("De chaque côté").props.style)).toMatchObject({ fontSize: 13, fontWeight: "400" }); // Recette iPhone du 28/11/2026 (textes à 13, cadres à 32).
     }));
 });
 
@@ -2418,7 +2418,7 @@ describe("ExecutionParametersSheet — PRE-4 story 3.3", () => {
       expect(screen.UNSAFE_root.findAllByType(RNHostView)).toHaveLength(0);
       expect(screen.UNSAFE_root.findAllByType(Menu)).toHaveLength(0);
       // [104 — remplacé le 27/11/2026 (recette iPhone du 26/11 au soir) : 116, comme « DG → DG → … ».]
-      expect(StyleSheet.flatten(trigger.props.style)).toMatchObject({ width: 116, height: 26 });
+      expect(StyleSheet.flatten(trigger.props.style)).toMatchObject({ width: 123, height: 32 }); // Recette iPhone du 28/11/2026 (textes à 13, cadres à 32).
       expect(trigger.props.accessibilityRole).toBe("button");
       expect(trigger.props.accessibilityLabel).toBe("Enchainement");
       expect(trigger.props.accessibilityValue).toEqual({ text: "Chaque série d’un côté, puis chaque série de l’autre" });
@@ -2434,12 +2434,12 @@ describe("ExecutionParametersSheet — PRE-4 story 3.3", () => {
       fireEvent.press(trigger);
       const panel = get(ORDER_PANEL);
       // Contrôle segmenté du 04/11/2026 (Hermann : option sélectionnée à droite) : l'option choisie est la dernière. Le déroulant part du bord droit (16). [right: 80 — remplacé.]
-      expect(StyleSheet.flatten(panel.props.style)).toMatchObject({ position: "absolute", top: 414, right: 16 });
+      expect(StyleSheet.flatten(panel.props.style)).toMatchObject({ position: "absolute", top: 411, right: 16 }); // Recette iPhone du 28/11/2026 (textes à 13, cadres à 32).
       expect(get(ORDER_MENU).props.accessibilityState).toMatchObject({ expanded: true });
       const menu = within(panel).getByTestId(`${ORDER_MENU}-menu`, hidden);
       expect(menu.props.accessibilityRole).toBe("menu");
       expect(menu.props.accessibilityLabel).toBe("Enchainement");
-      expect(StyleSheet.flatten(menu.props.style)).toMatchObject({ width: 116, height: 88 });
+      expect(StyleSheet.flatten(menu.props.style)).toMatchObject({ width: 123, height: 88 }); // Recette iPhone du 28/11/2026 (textes à 13, cadres à 32).
       const rows = within(menu).getAllByRole("menuitem");
       expect(rows.map((row) => row.props.accessibilityLabel)).toEqual(["Chaque série d’un côté, puis chaque série de l’autre", "Les deux côtés à chaque série"]);
       expect(rows.map((row) => row.props.accessibilityState)).toEqual([{ selected: true }, { selected: false }]);
@@ -2449,9 +2449,9 @@ describe("ExecutionParametersSheet — PRE-4 story 3.3", () => {
       ]);
       // Réserve sous les cadres : seul le cadre Côtés est mesuré (bas à 500) ; le déroulant
       // descend à 414 + 88 = 502 → réserve de 2, absente une fois fermé.
-      expect(StyleSheet.flatten(get("execution-sheet-panel-room").props.style)).toMatchObject({ height: 2 });
-      expect(StyleSheet.flatten(get(`${ORDER_MENU}-BY_SIDE-notation`).props.style)).toMatchObject({ fontSize: 12, fontWeight: "600", color: "#FFFFFF" });
-      expect(StyleSheet.flatten(get(`${ORDER_MENU}-BY_SERIES-notation`).props.style)).toMatchObject({ fontSize: 12, fontWeight: "400", color: "#4A4A52" });
+      expect(query("execution-sheet-panel-room")).toBeNull(); // 28/11/2026 : déroulant à 411 + 88 = 499 (option de 32) → aucune réserve. [Réserve de 2 — remplacé.] // Recette iPhone du 28/11/2026 (textes à 13, cadres à 32).
+      expect(StyleSheet.flatten(get(`${ORDER_MENU}-BY_SIDE-notation`).props.style)).toMatchObject({ fontSize: 13, fontWeight: "600", color: "#FFFFFF" }); // Recette iPhone du 28/11/2026 (textes à 13, cadres à 32).
+      expect(StyleSheet.flatten(get(`${ORDER_MENU}-BY_SERIES-notation`).props.style)).toMatchObject({ fontSize: 13, fontWeight: "400", color: "#4A4A52" }); // Recette iPhone du 28/11/2026 (textes à 13, cadres à 32).
       // Chevron vers le haut dans la première rangée seulement.
       expect(within(rows[0]!).queryByTestId(`${ORDER_MENU}-chevron`, hidden)).not.toBeNull();
       expect(within(rows[1]!).queryByTestId(`${ORDER_MENU}-chevron`, hidden)).toBeNull();
@@ -2497,7 +2497,7 @@ describe("ExecutionParametersSheet — PRE-4 story 3.3", () => {
 
       // Réouverture de la Feuille avec BY_SERIES : notation dans le déclencheur fixe, aucun hôte SwiftUI.
       const reopened = renderSheetView(bilateral({ sideOrder: "BY_SERIES" }));
-      expect(StyleSheet.flatten(get(ORDER_MENU).props.style)).toMatchObject({ width: 116, height: 26 });
+      expect(StyleSheet.flatten(get(ORDER_MENU).props.style)).toMatchObject({ width: 123, height: 32 }); // Recette iPhone du 28/11/2026 (textes à 13, cadres à 32).
       expect(within(get(ORDER_MENU)).getByText("DG → DG → …", hidden)).toBeTruthy();
       expect(screen.UNSAFE_root.findAllByType(Host)).toHaveLength(0);
       expect(screen.UNSAFE_root.findAllByType(RNHostView)).toHaveLength(0);
@@ -3585,7 +3585,7 @@ describe("ExecutionParametersSheet — PRE-4 story 3.6 (Q44)", () => {
     for (const id of [targetID(1), "execution-sheet-table-row-1-pause"]) {
       expect(StyleSheet.flatten(screen.getByTestId(`${id}-cell`, hidden).props.style)).toMatchObject({ width: 71 });
       const { drawn, touch } = extent(id);
-      expect([drawn[0], drawn[1], touch[1]]).toEqual(["100%", 24, 36]);
+      expect([drawn[0], drawn[1], touch[1]]).toEqual(["100%", 32, 36]); // Recette iPhone du 28/11/2026 (textes à 13, cadres à 32).
     }
     const cell = screen.getByTestId(targetID(2));
     expect(cell.props.accessibilityLabel).toBe("Série 2, Durée");
@@ -4484,17 +4484,17 @@ describe("ExecutionParametersSheet — PRE-4 story 3.8", () => {
       // `inline` de la ligne « Phases de l'exercice », même exception. PRE-7 B.3 (B5) : le
       // déclencheur du déroulant de l'Enchainement est la vue de taille fixe (146 × 26) elle-même.
       const inlineSegmented = [
-        ":26",
+        ":32",
         // Point C du 26/11/2026 : valeur personnalisée de la Cadence dans l'option Autre, champ à la hauteur d'une option (26), comme la charge commune.
-        "execution-sheet-beep:26",
-        "execution-sheet-cadence-control:32",
-        "execution-sheet-load-control:32",
-        "execution-sheet-mode-control:32",
+        "execution-sheet-beep:32",
+        "execution-sheet-cadence-control:38",
+        "execution-sheet-load-control:38",
+        "execution-sheet-mode-control:38",
         // [« execution-sheet-phases-control:32 » — retiré le 26/11/2026 par D-608 (D-573 point 6) : sans phases, aucune ligne.]
-        "execution-sheet-series-type-control:32",
-        "execution-sheet-side-control:32",
-        "execution-sheet-side-order-menu:26",
-        "execution-sheet-stop-condition-control:32",
+        "execution-sheet-series-type-control:38",
+        "execution-sheet-side-control:38",
+        "execution-sheet-side-order-menu:32",
+        "execution-sheet-stop-condition-control:38",
       ];
       const tableRows = [`execution-sheet-table-row-1:${TABLE_ROW_HEIGHT}`, `execution-sheet-table-row-2:${TABLE_ROW_HEIGHT}`];
       const atRest = [...inlineSegmented, ...tableRows];
@@ -4606,8 +4606,8 @@ describe("ExecutionParametersSheet — PRE-5 story 2.4", () => {
     // Mouvement), aucun bloc Récupération ; le bloc 6 est couvert par `ExecutionParametersSheet.recovery.test.tsx`.
     expect(query("execution-sheet-frame-recovery")).toBeNull();
     // Libellés de ligne Inter Regular 12 (PR-03), plus petits que les valeurs.
-    expect(StyleSheet.flatten(screen.getByText("Condition d’arrêt").props.style)).toMatchObject({ fontSize: 12, fontWeight: "400" });
-    expect(StyleSheet.flatten(screen.getByText("Séries").props.style)).toMatchObject({ fontSize: 12, fontWeight: "400" });
+    expect(StyleSheet.flatten(screen.getByText("Condition d’arrêt").props.style)).toMatchObject({ fontSize: 13, fontWeight: "400" }); // Recette iPhone du 28/11/2026 (textes à 13, cadres à 32).
+    expect(StyleSheet.flatten(screen.getByText("Séries").props.style)).toMatchObject({ fontSize: 13, fontWeight: "400" }); // Recette iPhone du 28/11/2026 (textes à 13, cadres à 32).
   });
 
   // [PRE5-2.4/AC2 — repère unique des panneaux des roues de la Cible commune et de la Durée de l'exercice :
@@ -4618,7 +4618,7 @@ describe("ExecutionParametersSheet — PRE-5 story 2.4", () => {
       renderSheet(params());
       expect(stopSelected()).toBe("TARGET");
       expect(["FAILURE", "TARGET"].map((value) => get(`${STOP_CONTROL}-${value}`).props.accessibilityLabel)).toEqual(["À l’échec", "À l’objectif"]);
-      expect(StyleSheet.flatten(get(STOP_CONTROL).props.style)).toMatchObject({ width: 220, height: 32 });
+      expect(StyleSheet.flatten(get(STOP_CONTROL).props.style)).toMatchObject({ width: 196, height: 38 }); // Recette iPhone du 28/11/2026 (textes à 13, cadres à 32).
       expect(get("execution-sheet-row-target")).toBeTruthy();
       fireEvent.press(screen.getByTestId("execution-sheet-target-value"));
       expect(query("duration-wheel-failure-option")).toBeNull();
@@ -4686,7 +4686,7 @@ describe("ExecutionParametersSheet — PRE-5 story 2.4", () => {
     expect(get(STOP_CONTROL).props.accessibilityLabel).toBe("Condition d’arrêt, À l’objectif et à l’échec");
     expect(derivedOptions()).toEqual(["MIXED"]);
     expect(within(get(STOP_CONTROL)).getByText("À l’objectif et à l’échec", hidden)).toBeTruthy();
-    expect(styleOf(STOP_CONTROL).width).toBe(220);
+    expect(styleOf(STOP_CONTROL).width).toBe(196); // Recette iPhone du 28/11/2026 (textes à 13, cadres à 32).
     // La cellule 1 revient à 30 s : détail homogène, toujours en Variables (N = 3) — deux
     // options en lecture seule, À la cible sélectionnée.
     chooseCellTarget(1, 30);
@@ -4695,7 +4695,7 @@ describe("ExecutionParametersSheet — PRE-5 story 2.4", () => {
     expect(get(STOP_CONTROL).props.accessibilityRole).toBe("text");
     expect(get(STOP_CONTROL).props.accessibilityLabel).toBe("Condition d’arrêt, À l’objectif");
     expect(derivedOptions()).toEqual(["FAILURE", "TARGET"]);
-    expect(styleOf(STOP_CONTROL).width).toBe(220);
+    expect(styleOf(STOP_CONTROL).width).toBe(196); // Recette iPhone du 28/11/2026 (textes à 13, cadres à 32).
   });
 
   // [« — », annoncé « Condition d’arrêt, aucune valeur », de rôle texte — remplacé le 16/11/2026 (recette, Autres constats a et b,
@@ -4813,15 +4813,15 @@ describe("ExecutionParametersSheet — PRE-5 story 2.6", () => {
       expect(styleOf(`execution-sheet-table-row-${row}`)).toMatchObject({ height: 36, borderTopWidth: 1 });
       for (const column of ["target", "pause"] as const) {
         expect(styleOf(`${cell(row, column)}-cell`)).toMatchObject({ width: 71, flexShrink: 1 });
-        expect(styleOf(cell(row, column))).toMatchObject({ width: "100%", minHeight: 24, borderRadius: 8 });
+        expect(styleOf(cell(row, column))).toMatchObject({ width: "100%", minHeight: 32, borderRadius: 8 }); // Recette iPhone du 28/11/2026 (textes à 13, cadres à 32).
       }
     }
     const header = get("execution-sheet-table-header");
     expect(StyleSheet.flatten(header.props.style)).toMatchObject({ minHeight: 32 });
     const headers = within(header).getAllByText(/^(Durée|Pause)$/);
     expect(headers.map((node) => StyleSheet.flatten(node.props.style)).map((style) => [style.width, style.textAlign, style.fontSize, style.color])).toEqual([
-      [71, "center", 12, "#595E66"],
-      [71, "center", 12, "#595E66"],
+      [71, "center", 13, "#595E66"],
+      [71, "center", 13, "#595E66"],
     ]);
     // La ligne « Type de série » (nombre de séries compris, RC-15) et les autres lignes de la Feuille restent à 44.
     expect(styleOf("execution-sheet-row-series-type-line")).toMatchObject({ minHeight: 44 });
@@ -5126,9 +5126,9 @@ describe("ExecutionParametersSheet — PRE-5 story 2.2", () => {
     const { onApply } = renderSheet(variableLoads([0, 20, 5, 6, 7, 8]));
     expect(within(get("execution-sheet-table-header")).getByText("Charge", hidden)).toBeTruthy();
     // Largeur de la colonne de 71 (qui peut rétrécir), cellule 24 de haut, cible tactile de 36.
-    expect(styleOf(cell(1))).toMatchObject({ width: "100%", minHeight: 24, borderRadius: 8 });
+    expect(styleOf(cell(1))).toMatchObject({ width: "100%", minHeight: 32, borderRadius: 8 }); // Recette iPhone du 28/11/2026 (textes à 13, cadres à 32).
     expect(styleOf("execution-sheet-table-row-1-load-cell")).toMatchObject({ width: 71, flexShrink: 1 });
-    expect(get(cell(1)).props.hitSlop).toEqual({ top: 6, bottom: 6 });
+    expect(get(cell(1)).props.hitSlop).toEqual({ top: 2, bottom: 2 }); // Recette iPhone du 28/11/2026 (textes à 13, cadres à 32).
     expect([1, 2, 6].map((row) => shown(cell(row)))).toEqual(["0 kg", "20 kg", "8 kg"]);
     expect(get(cell(2)).props.accessibilityLabel).toBe("Série 2, charge");
     const target = (row: number) => `execution-sheet-table-row-${row}-target`;
@@ -5637,7 +5637,7 @@ describe("ExecutionParametersSheet — PRE-5 story 2.5", () => {
     expect(sideRows()).toEqual({ order: true, recovery: true });
     const side = get(SIDE_CONTROL);
     // 216 avant le 01/11/2026 ; 174 (Avec de 104) avant le 27/11/2026 (recette iPhone du 26/11 au soir : Avec de 116).
-    expect(StyleSheet.flatten(side.props.style)).toMatchObject({ width: 186 });
+    expect(StyleSheet.flatten(side.props.style)).toMatchObject({ width: 193 }); // Recette iPhone du 28/11/2026 (textes à 13, cadres à 32).
     expect(within(side).getByTestId(ORDER_MENU)).toBeTruthy();
     expect(within(get(ORDER_MENU)).getByText("DD… → GG…", hidden)).toBeTruthy();
     expect(get(`${SIDE_CONTROL}-WITH`).props.accessibilityLabel).toBe("Avec, Chaque série d’un côté, puis chaque série de l’autre");
@@ -5670,11 +5670,11 @@ describe("ExecutionParametersSheet — PRE-5 story 2.5", () => {
     expect(query(sideChevron)).toBeNull();
     expect(get(`${SIDE_CONTROL}-WITH`).props.accessibilityLabel).toBe("Avec");
     // La ligne réserve la place du segmenté le plus large, segmenté aligné à droite.
-    expect(flat("execution-sheet-side-control-slot")).toMatchObject({ minWidth: 186, flexDirection: "row", justifyContent: "flex-end", alignItems: "center" });
+    expect(flat("execution-sheet-side-control-slot")).toMatchObject({ minWidth: 193, flexDirection: "row", justifyContent: "flex-end", alignItems: "center" }); // Recette iPhone du 28/11/2026 (textes à 13, cadres à 32).
     chooseSide("Avec");
     // Depuis le 01/11/2026 (ordre de Hermann, point 5) : Avec adapté au contenu, 104 pour « DD… → GG… » [116 depuis le 27/11/2026,
     // recette iPhone du 26/11 au soir : « le cadre de l'option DD..-> GG.. est trop étroit »].
-    expect(widths()).toEqual({ control: 186, with: 116, without: 62 });
+    expect(widths()).toEqual({ control: 193, with: 123, without: 62 }); // Recette iPhone du 28/11/2026 (textes à 13, cadres à 32).
     expect(within(get(ORDER_MENU)).getByText("DD… → GG…", hidden)).toBeTruthy();
     expect(within(get(SIDE_CONTROL)).queryByText("Avec", hidden)).toBeNull();
     chooseSide("Sans");
@@ -5710,7 +5710,7 @@ describe("ExecutionParametersSheet — PRE-5 story 2.5", () => {
           line: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", minHeight: 44 },
         });
         const control = within(line).getByTestId(controlID, hidden);
-        expect({ rowID, alignSelf: flat(control).alignSelf, height: flat(control).height }).toEqual({ rowID, alignSelf: "center", height: 32 });
+        expect({ rowID, alignSelf: flat(control).alignSelf, height: flat(control).height }).toEqual({ rowID, alignSelf: "center", height: 38 }); // Recette iPhone du 28/11/2026 (textes à 13, cadres à 32).
         // Entre la ligne et le contrôle, aucun conteneur ne le décale verticalement.
         for (let node = control.parent; node !== null && node !== line; node = node.parent) {
           if (typeof node.type !== "string") continue;
@@ -5757,7 +5757,7 @@ describe("ExecutionParametersSheet — PRE-5 story 2.5", () => {
     ]);
     fireEvent.press(get(`${ORDER_PANEL}-outside`));
     // Ordre de Hermann du 01/11/2026, point 5 : taille standard des options (12), sans réduction.
-    expect(StyleSheet.flatten(get(`${ORDER_MENU}-notation`).props.style)).toMatchObject({ fontSize: 12, fontWeight: "600" });
+    expect(StyleSheet.flatten(get(`${ORDER_MENU}-notation`).props.style)).toMatchObject({ fontSize: 13, fontWeight: "600" }); // Recette iPhone du 28/11/2026 (textes à 13, cadres à 32).
     chooseOrder("Les deux côtés à chaque série");
     expect(orderText()).toBe("Les deux côtés à chaque série");
     tap("execution-sheet-series-decrement");
@@ -5796,7 +5796,7 @@ describe("ExecutionParametersSheet — PRE-5 story 2.5", () => {
     expect(query(`${CADENCE_CONTROL}-5`)).toBeNull();
     expect(query(`${CADENCE_CONTROL}-2`)).toBeNull();
     // Chaque option a la largeur de l'option Sans de la Charge (62).
-    expect(StyleSheet.flatten(control.props.style)).toMatchObject({ height: 32, width: 3 * 62 + 2 * 2 + 2 * 3 });
+    expect(StyleSheet.flatten(control.props.style)).toMatchObject({ height: 38, width: 3 * 62 + 2 * 2 + 2 * 3 }); // Recette iPhone du 28/11/2026 (textes à 13, cadres à 32).
   });
 
   // [« Autre : valeur inchangée, ± (puis champ) ouvert sous la ligne ; sortie sans frappe → option de la valeur » — remplacé le 26/11/2026
@@ -6008,12 +6008,12 @@ describe("ExecutionParametersSheet — PRE-5 story 2.7", () => {
       `${UNIFORM}-input`,
     ]);
     // Plein cadre de l'option (62 × 26, rayon 5), texte centré blanc Semi Bold 12, sans fond propre.
-    expect(styleOf(UNIFORM)).toMatchObject({ width: 62, height: 26, borderRadius: 5, alignItems: "center", justifyContent: "center" });
+    expect(styleOf(UNIFORM)).toMatchObject({ width: 62, height: 32, borderRadius: 5, alignItems: "center", justifyContent: "center" }); // Recette iPhone du 28/11/2026 (textes à 13, cadres à 32).
     // [Texte blanc, sans fond propre — remplacé le 16/11/2026 (recette mp-charge-vide, Hermann : « Charge avec - pas de liseré
     // rouge ») : charge à renseigner sur fond rouge clair, même clavier ouvert, « — » en texte primaire.]
     expect(styleOf(`${UNIFORM}-value`)).toMatchObject({
       textAlign: "center",
-      fontSize: 12,
+      fontSize: 13, // Recette iPhone du 28/11/2026 (textes à 13, cadres à 32).
       fontFamily: "Inter_600SemiBold",
       color: colors.primary,
     });
@@ -6302,18 +6302,18 @@ describe("ExecutionParametersSheet — PRE-5 story 2.7", () => {
     const flat = (testID: string) => StyleSheet.flatten(get(testID).props.style) ?? {};
     const widths = () => ({ option: flat(`${LOAD_CONTROL}-tile-WITH`).width, field: flat(UNIFORM).width, control: flat(LOAD_CONTROL).width });
     renderSheet(uniformLoad(99.75));
-    expect(widths()).toEqual({ option: 62, field: 62, control: 132 });
+    expect(widths()).toEqual({ option: 64, field: 64, control: 134 }); // Recette iPhone du 28/11/2026 (textes à 13, cadres à 32).
     screen.unmount();
     renderSheet(uniformLoad(487.75));
-    expect(widths()).toEqual({ option: 67, field: 67, control: 137 });
+    expect(widths()).toEqual({ option: 71, field: 71, control: 141 }); // Recette iPhone du 28/11/2026 (textes à 13, cadres à 32).
     screen.unmount();
     renderSheet(uniformLoad(20));
     focus(UNIFORM);
     type(UNIFORM, "1234567,25");
-    expect(widths()).toEqual({ option: 77, field: 77, control: 147 });
+    expect(widths()).toEqual({ option: 83, field: 83, control: 153 }); // Recette iPhone du 28/11/2026 (textes à 13, cadres à 32).
     blur(UNIFORM);
     expect(shown(UNIFORM)).toBe("1234567,25 kg");
-    expect(widths()).toEqual({ option: 95, field: 95, control: 165 });
+    expect(widths()).toEqual({ option: 102, field: 102, control: 172 }); // Recette iPhone du 28/11/2026 (textes à 13, cadres à 32).
     screen.unmount();
     renderSheet(variableLoads([20, 30]));
     expect(flat(`${LOAD_CONTROL}-tile-WITH`).width).toBe(62);
@@ -7068,10 +7068,10 @@ describe("ExecutionParametersSheet — PRE-9, ordre de Hermann du 01/11/2026 (po
     expect(get(SIDE).props.accessibilityLabel).toBe("De chaque côté");
     // Défaut BY_SIDE : notation dans l'option Avec, largeur adaptée au contenu (104, Figma `9462:18978`).
     expect(get(`${MENU}-notation`).props.children).toBe("DD… → GG…");
-    expect(flat(`${MENU}-notation`)).toMatchObject({ fontSize: 12, fontWeight: "600" });
+    expect(flat(`${MENU}-notation`)).toMatchObject({ fontSize: 13, fontWeight: "600" }); // Recette iPhone du 28/11/2026 (textes à 13, cadres à 32).
     // [104 — remplacé le 27/11/2026 (recette iPhone du 26/11 au soir, « cadre trop étroit ») : 116.]
-    expect(flat(`${SIDE}-tile-WITH`).width).toBe(116);
-    expect(flat(MENU)).toMatchObject({ width: 116, height: 26 });
+    expect(flat(`${SIDE}-tile-WITH`).width).toBe(123); // Recette iPhone du 28/11/2026 (textes à 13, cadres à 32).
+    expect(flat(MENU)).toMatchObject({ width: 123, height: 32 }); // Recette iPhone du 28/11/2026 (textes à 13, cadres à 32).
     expect(get(`${SIDE}-WITH`).props.accessibilityLabel).toBe("Avec, Chaque série d’un côté, puis chaque série de l’autre");
     expect(get(MENU).props.accessibilityValue).toEqual({ text: "Chaque série d’un côté, puis chaque série de l’autre" });
     // Déroulant : mêmes notations, même taille, libellés accessibles.
@@ -7082,14 +7082,14 @@ describe("ExecutionParametersSheet — PRE-9, ordre de Hermann du 01/11/2026 (po
       "Les deux côtés à chaque série",
     ]);
     expect(["BY_SIDE", "BY_SERIES"].map((order) => get(`${MENU}-${order}-notation`).props.children)).toEqual(["DD… → GG…", "DG → DG → …"]);
-    expect(["BY_SIDE", "BY_SERIES"].map((order) => flat(`${MENU}-${order}-notation`).fontSize)).toEqual([12, 12]);
-    expect(flat(`${MENU}-menu`).width).toBe(116);
+    expect(["BY_SIDE", "BY_SERIES"].map((order) => flat(`${MENU}-${order}-notation`).fontSize)).toEqual([13, 13]); // Recette iPhone du 28/11/2026 (textes à 13, cadres à 32).
+    expect(flat(`${MENU}-menu`).width).toBe(123); // Recette iPhone du 28/11/2026 (textes à 13, cadres à 32).
     fireEvent.press(get(`${MENU}-BY_SERIES`));
     expect(get(`${MENU}-notation`).props.children).toBe("DG → DG → …");
     expect(get(`${SIDE}-WITH`).props.accessibilityLabel).toBe("Avec, Les deux côtés à chaque série");
     // Le contenu plus long élargit l'option [même largeur depuis le 27/11/2026] ; la place réservée de la ligne ne change pas.
-    expect(flat(`${SIDE}-tile-WITH`).width).toBe(116);
-    expect(flat("execution-sheet-side-control-slot").minWidth).toBe(186);
+    expect(flat(`${SIDE}-tile-WITH`).width).toBe(123); // Recette iPhone du 28/11/2026 (textes à 13, cadres à 32).
+    expect(flat("execution-sheet-side-control-slot").minWidth).toBe(193); // Recette iPhone du 28/11/2026 (textes à 13, cadres à 32).
     expect(screen.queryByText(/Droite|Gauche/u, hidden)).toBeNull();
     validate();
     expect(applied(onApply)).toMatchObject({ sideMode: "RIGHT_LEFT", sideOrder: "BY_SERIES" });

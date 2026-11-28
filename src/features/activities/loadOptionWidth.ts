@@ -1,4 +1,5 @@
 import { INLINE_OPTION_WIDTHS } from "@/shared/ui/SegmentedControl";
+import { type } from "@/shared/ui/tokens";
 
 /**
  * Recette du 20/10 (RC-14) — largeur de l'option Avec de la Charge en séries identiques, qui
@@ -61,6 +62,15 @@ const WIDEST_ADVANCE = 7.99;
 /** Marge de rendu de chaque côté du texte dans l'option. */
 export const LOAD_OPTION_TEXT_INSET = 4;
 
+/**
+ * Recette iPhone du 28/11/2026, Hermann (textes à 13) : taille des libellés d'option (`type.parametersText`) ; avances relevées en 12, portées au prorata.
+ */
+export const OPTION_LABEL_FONT_SIZE = type.parametersText.fontSize;
+/** Largeur d'un libellé d'option (Inter Semi Bold, `OPTION_LABEL_FONT_SIZE`). */
+export function optionLabelWidth(text: string): number {
+  return (loadTextWidth(text) * OPTION_LABEL_FONT_SIZE) / 12;
+}
+
 /** Largeur du texte en Inter Semi Bold 12. */
 export function loadTextWidth(text: string): number {
   return [...text].reduce((sum, character) => sum + (SEMI_BOLD_12_ADVANCES[character] ?? WIDEST_ADVANCE), 0);
@@ -68,6 +78,6 @@ export function loadTextWidth(text: string): number {
 
 /** Largeur de l'option Avec de la Charge pour les textes donnés (le plus large décide). */
 export function loadOptionWidth(...texts: readonly string[]): number {
-  const widest = Math.max(0, ...texts.map(loadTextWidth));
+  const widest = Math.max(0, ...texts.map(optionLabelWidth));
   return Math.max(INLINE_OPTION_WIDTHS.narrow, Math.ceil(widest + LOAD_OPTION_TEXT_INSET * 2));
 }

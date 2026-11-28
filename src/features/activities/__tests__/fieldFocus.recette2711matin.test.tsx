@@ -110,10 +110,10 @@ describe("« De chaque côté » — hôte du menu natif à la taille de l'optio
   it("Avec non sélectionné : hôte de 62 × 26 ; Avec « DD… → GG… » : hôte de 116 × 26 (plus de dimensionnement sur le contenu)", () => {
     expect(Platform.OS).toBe("ios");
     renderSheet(params());
-    expect(styleOf("execution-sheet-side-with-menu-host")).toMatchObject({ width: 62, height: 26 });
+    expect(styleOf("execution-sheet-side-with-menu-host")).toMatchObject({ width: 62, height: 32 }); // Recette iPhone du 28/11/2026 (textes à 13, cadres à 32).
     expect(get("execution-sheet-side-with-menu-host").props.matchContents).toBeUndefined();
     screen.unmount();
     renderSheet(params({ sideMode: "RIGHT_LEFT" }));
-    expect(styleOf("execution-sheet-side-order-menu-host")).toMatchObject({ width: 116, height: 26 });
+    expect(styleOf("execution-sheet-side-order-menu-host")).toMatchObject({ width: 123, height: 32 }); // Recette iPhone du 28/11/2026 (textes à 13, cadres à 32).
   });
 });

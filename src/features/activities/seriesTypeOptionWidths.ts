@@ -1,4 +1,4 @@
-import { loadTextWidth } from "@/features/activities/loadOptionWidth";
+import { loadTextWidth, OPTION_LABEL_FONT_SIZE, optionLabelWidth } from "@/features/activities/loadOptionWidth";
 import { INLINE_OPTION_WIDTHS } from "@/shared/ui/SegmentedControl";
 
 /**
@@ -28,13 +28,15 @@ const MEASURE_FONT_SIZE = 12;
 const CONTROL_PADDING = 3;
 const CONTROL_GAP = 2;
 /** Libellés non sélectionnés (Inter Regular 12) : « Variables » 52,76, « Identiques » 59,26 ; marge minimale 3 (Figma, px 3). */
-const UNSELECTED_TEXT_WIDTH = { VARIABLE: 52.76, UNIFORM: 59.26 } as const;
+// Recette iPhone du 28/11/2026, Hermann (textes à 13) : largeurs relevées en 12, portées au prorata. [52,76 et 59,26 — remplacé.]
+const UNSELECTED_TEXT_WIDTH = { VARIABLE: (52.76 * OPTION_LABEL_FONT_SIZE) / 12, UNIFORM: (59.26 * OPTION_LABEL_FONT_SIZE) / 12 } as const;
 const UNSELECTED_MIN_INSET = 3;
 /**
  * Place minimale du libellé de la ligne. Recette du 20/10 (RC-17) : « Séries » (Inter Regular 12,
  * 35,45, un seul mot, sur une ligne) → 36 ; remplace « Type de série » (77,7 ; 47 sur deux lignes).
  */
-export const SERIES_TYPE_LABEL_MIN_WIDTH = 36;
+// Recette iPhone du 28/11/2026, Hermann (textes à 13) : « Séries » 35,45 en 12 → 38,4 → 39. [36 — remplacé.]
+export const SERIES_TYPE_LABEL_MIN_WIDTH = Math.ceil((35.45 * OPTION_LABEL_FONT_SIZE) / 12);
 
 /**
  * Largeur de l'option sélectionnée : fermée, le libellé (« 3 séries identiques ») avec sa marge de
@@ -59,7 +61,7 @@ export function seriesSelectedOptionWidth({
         STEPPER_VALUE_MIN_WIDTH,
         Math.ceil((loadTextWidth(stepperValue) * STEPPER_VALUE_FONT_SIZE) / MEASURE_FONT_SIZE + SERIES_STEPPER_VALUE_INSET * 2),
       )
-    : Math.ceil(loadTextWidth(label)) + SERIES_LABEL_INSET * 2;
+    : Math.ceil(optionLabelWidth(label)) + SERIES_LABEL_INSET * 2;
   return content + (chevron ? SERIES_CHEVRON_GAP + SERIES_CHEVRON_FRAME : 0);
 }
 

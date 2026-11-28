@@ -217,6 +217,7 @@ function WorkPhaseRow({
         />
       ) : null}
       <DraggableRow
+        compactNumber
         index={index}
         count={count}
         onMove={(to) => onMove(index, to)}

@@ -1269,6 +1269,7 @@ Le relevé du 06/10 comporte 51 styles. La correspondance code/Figma se fait par
 | `type.cardDuration` | Semi Bold | `12` | `15` | Durée des cartes, sans cadre, `color.textPrimary`, calée à droite à 16 du bord (D11) |
 | `type.segmentedCompactLabel` | Regular | `13` | `16` | Options du segmenté « Changement de côté » de la feuille Paramètres, sur deux lignes, centrées (D-341, 12/10 ; présentation remplacée par les DSF validés, D-377) |
 | `type.editableValue` | Semi Bold | `13` | `16` | `DSF / Forms / Valeur modifiable` `Texte=13` et valeur du stepper ; état `Grisé` = texte `color.disabled`, jamais une opacité de conteneur |
+| `type.parametersText` | Regular | `13` | `16` | Textes des modales « Paramètres d’exécution » (titres de ligne, options non sélectionnées, messages, en-têtes de tableau), titre de l’en-tête excepté ; options sélectionnées et valeurs en `type.editableValue`. Décision de Hermann du 28/11/2026 (registre ch. 07, D-447, complément du 28/11/2026). Cadres associés : `dimensions.parametersSheet` (champs et options 32, segmenté 38, marge 3, options de Mode et de Condition d’arrêt 94) |
 | `type.compactCardTitle` | Semi Bold | `15` | `18` | Titre d’une carte compacte imbriquée, notamment dans une Composition |
 | `type.body` | Regular | `14` | `17` Auto ;20 si style explicite | Texte courant |
 | `type.label` | Medium | `14` | `17` Auto ;18 si style explicite | Libellé de champ ou valeur importante |

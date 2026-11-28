@@ -4,7 +4,7 @@ import type { Movement } from "@/domain/activities/Movement";
 import { formatExerciseBodyZones } from "@/features/sessions/compositionPresentation";
 import { strings } from "@/shared/i18n";
 import { KodjoIcon } from "@/shared/ui/KodjoIcon";
-import { colors } from "@/shared/ui/tokens";
+import { colors, type } from "@/shared/ui/tokens";
 
 import { MediaPreview, firstMediaPreviewSource, useMediaUriResolver } from "./MediaPreview";
 import { fillTemplate } from "./movementChoicePresentation";
@@ -100,12 +100,12 @@ export function SelectedMovementCard({
       )}
       <View style={styles.texts}>
         <View style={styles.firstLine} testID={`${testID}-first-line`}>
-          <Text style={styles.name} numberOfLines={1}>
+          <Text style={[styles.name, row ? styles.rowText : null]} numberOfLines={1}>
             {movement.name}
             {suffix ?? ""}
           </Text>
           {level !== null ? (
-            <Text style={styles.level} testID={`${testID}-level`}>
+            <Text style={[styles.level, row ? styles.rowText : null]} testID={`${testID}-level`}>
               {level}
             </Text>
           ) : null}
@@ -113,7 +113,7 @@ export function SelectedMovementCard({
         {zones.length > 0 ? (
           <View style={styles.zonesLine}>
             <KodjoIcon name="card-body-zone-badge" testID={`${testID}-zones-badge`} />
-            <Text style={styles.zones} numberOfLines={1} testID={`${testID}-zones`}>
+            <Text style={[styles.zones, row ? styles.rowText : null]} numberOfLines={1} testID={`${testID}-zones`}>
               {zones}
             </Text>
           </View>
@@ -174,5 +174,7 @@ const styles = StyleSheet.create({
   name: { flex: 1, fontFamily: "Inter_600SemiBold", fontWeight: "600", fontSize: 15, color: NAME_COLOR },
   level: { fontFamily: "Inter_500Medium", fontWeight: "500", fontSize: 12, color: colors.textPrimary },
   zonesLine: { flexDirection: "row", alignItems: "center", gap: 4 },
+  // Recette iPhone du 28/11/2026, Hermann (textes à 13) : variante ligne, dans la modale « Paramètres d'exécution » de l'Exercice libre. [15 / 12 / 12 — remplacé.]
+  rowText: { fontSize: type.parametersText.fontSize },
   zones: { flex: 1, fontFamily: "Inter_400Regular", fontWeight: "400", fontSize: 12, color: DESCRIPTION_COLOR },
 });

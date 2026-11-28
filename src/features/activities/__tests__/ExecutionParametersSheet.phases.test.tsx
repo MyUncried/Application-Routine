@@ -205,7 +205,7 @@ describe("ExecutionParametersSheet — PRE-5 story 2.8 : phases de l'exercice", 
     enterDuration(2, "3");
     expect(seriesDurationText()).toBe("9″");
     // Largeur de l’option Avec, réglage fermé : 110 (D-448, point 8 ; 104 auparavant, RC-16 : marges de « Sans ») ; Sans garde 62.
-    expect(styleOf(`${CONTROL}-tile-WITH`).width).toBe(110);
+    expect(styleOf(`${CONTROL}-tile-WITH`).width).toBe(114); // Recette iPhone du 28/11/2026 (textes à 13, cadres à 32).
     // D-608 : plus d'option Sans.
     expect(query(WITHOUT)).toBeNull();
     // PRE-7 (D-446) : avec des phases, Répétitions et À l'échec restent disponibles ; complément
@@ -441,7 +441,7 @@ describe("ExecutionParametersSheet — PRE-5 story 2.8 : phases de l'exercice", 
     expect(styleOf(`${row(1)}-duration-cell`)).toMatchObject({ flexGrow: 1, flexShrink: 1, flexBasis: 0, alignItems: "center" });
     expect([PHASE_CELL_WIDTH, PHASE_CELL_GAP]).toEqual([76, 20]);
     expect(within(get(TABLE)).queryAllByTestId(/-(increment|decrement)$/, hidden)).toEqual([]);
-    expect(get(`${duration(1)}`).props.hitSlop).toEqual({ top: 6, bottom: 6 });
+    expect(get(`${duration(1)}`).props.hitSlop).toEqual({ top: 2, bottom: 2 }); // Recette iPhone du 28/11/2026 (textes à 13, cadres à 32).
     // [Libellé au clavier (marge de toucher 6) — remplacé le 26/11/2026 par D-608 (D-573 point 6 : phases définies dans la fiche du mouvement, nombre fixé, plus d'option Avec / Sans) : libellé affiché, non modifiable.]
     expect(get(label(1)).props.editable).toBe(false);
   });
