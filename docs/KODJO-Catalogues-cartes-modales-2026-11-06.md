@@ -41,7 +41,7 @@ Chaque catalogue a une **zone de contexte** et un **fond d'écran** propres, de 
 | Séances | `color/catalogue/seances/context` → `color/blue/context-EAEAFF` (#EAEAFF) | `color/catalogue/seances/background` → `color/blue/background-tint-F8F8FF` (#F8F8FF) [08/11/2026 : fond #F7F7FF.] |
 | Programmes | `color/catalogue/programmes/context` → `color/blue/violet-context-EFE8FF` (#EFE8FF) | `color/catalogue/programmes/background` → `color/blue/violet-background-FAF8FF` (#FAF8FF) [08/11/2026 : fond #F9F6FF.] |
 
-Variables d'usage dans la collection « KODJO / Sémantiques », couleurs de base dans « KODJO / Primitives ». Le fond d'écran, la barre d'état, l'en-tête fixe et le fondu au-dessus de la navigation utilisent `background`. La zone de contexte est opaque (`context`) jusqu'à 80 % de sa hauteur, puis passe en fondu vers `background` ; elle est placée au-dessus de l'en-tête fixe pour former une seule surface avec l'onglet sélectionné. Une variable de couleur Figma étant opaque, le point transparent du fondu au-dessus de la navigation garde une valeur fixe.
+Variables d'usage dans la collection « KODJO / Sémantiques », couleurs de base dans « KODJO / Primitives ». Le fond d'écran, la barre d'état, l'en-tête fixe et le fondu au-dessus de la navigation utilisent `background`. [Fondu au-dessus de la navigation — remplacé le 24/11/2026 (D-595, Hermann, recette du 24/11/2026 : « C'est ko pour le catalogue, une zone colorée uniforme entoure la barre de navigation » ; choix « Liste sous la barre ») : la liste défile sous la barre de navigation en verre, sans fondu ni fond protégé ; une réserve sous la dernière carte la garde atteignable.] La zone de contexte est opaque (`context`) jusqu'à 80 % de sa hauteur, puis passe en fondu vers `background` ; elle est placée au-dessus de l'en-tête fixe pour former une seule surface avec l'onglet sélectionné. Une variable de couleur Figma étant opaque, le point transparent du fondu au-dessus de la navigation garde une valeur fixe.
 
 Cartes sur ces fonds : fond **blanc**, liseré existant à **50 %** d'opacité, ombre existante (0 / 2 / 10, 8 %).
 
@@ -56,6 +56,8 @@ La Composition, la fiche Mouvement et les autres écrans à zone de contexte ne 
 - **Deuxième ligne :** champ Rechercher de **34 pt** de haut, comme les boutons Filtre, Tri et Créer (34 pt), centré sur leur ligne ; rangée centrée entre la première ligne et le bas de la zone de contexte (22 pt de part et d'autre de la cible de 44 pt). Cible tactile du champ : 44 pt, sans changer son dessin. [Hermann, 06/11/2026, à « L'écart entre 16 pt (spec) et 22 pt (Figma) : j'ai suivi Figma. » : « Ok ». Les cotes de Figma prévalent pour cette rangée.]
 
 ## 5. Carte Séance (D-504, D-505, D-506)
+
+[Remplacé le 25/11/2026 pour la carte repliée du catalogue des séances (D-600, D-601, D-602) : mosaïque, trois lignes sans chevron, Démarrer en icône ronde — [DSF-CARTE-SEANCE-VISUEL-INFOS-2026-11-24](DSF-CARTE-SEANCE-VISUEL-INFOS-2026-11-24.md). Texte d’origine conservé ci-dessous.]
 
 Composant « DSF / Cards / Séance », variantes Catalogue repliée, archivée et dépliée.
 
@@ -78,6 +80,8 @@ Composant « DSF / Cards / Séance », variantes Catalogue repliée, archivée e
 - **Remplace :** action lecture ronde à droite, sablier, chevron seulement pour plusieurs exercices, « jamais 1 exercice », format ou volume en ligne 3, carte de 80 pt, visuel à 8 pt du bord.
 
 ## 6. Carte Séance dépliée (D-507)
+
+[25/11/2026 (D-602) : plus de carte dépliée dans la liste du catalogue ; toucher la carte ouvre la composition en modale iOS. La variante est conservée dans le composant. Texte d’origine conservé ci-dessous.]
 
 - Ligne de **cycle** : « Cycle » à gauche, « **N passages** » aligné à droite dans la colonne des volumes.
 - Ligne de **circuit** : « Circuit · **séries groupées** » ou « Circuit · **séries alternées** » à gauche, « **N tours** » aligné à droite.
@@ -104,7 +108,7 @@ Le bandeau de contexte commun du code (`ScreenShell.ContextBand`) utilise `color
 
 - **Catalogue des programmes :** aucun écran dans le prototype ; ses variables sont prêtes.
 - **Zone de contexte de la Composition, de la fiche Mouvement et des écrans d'exercice :** couleur non modifiée ; rattachement à une teinte de catalogue à décider. [Remplacé le 06/11/2026 (consigne de Hermann, D-509) : #EAEAFF (`color.contextBand`) pour toute bande de contexte hors catalogue ; le rattachement éventuel à une teinte de catalogue reste à décider.]
-- **Cartes de séance des contextes Calendrier, Suivi, Choix multiple :** non migrées au nouveau format. [Précisé le 25/11/2026 (D-567) : la modale « Planifier une séance — Sélectionner une séance » du prototype utilise la variante Sélection de la carte du catalogue.]
+- **Cartes de séance des contextes Calendrier, Suivi, Choix multiple :** non migrées au nouveau format. [Précisé le 25/11/2026 (D-602) : la modale « Planifier une séance — Sélectionner une séance » du prototype utilise la variante Sélection de la carte du catalogue.]
 - **AMRAP :** proposition non arbitrée (au moins un exercice de la boucle en Répétitions ; Max seulement en Répétitions). Aucune règle n'est modifiée par ce document.
 - **Zones de toucher :** le champ Rechercher (34 pt), Démarrer (24 pt) et le chevron (10 pt) gardent une cible de 44 pt dans le code.
 
@@ -126,7 +130,7 @@ Décisions de Hermann du 06/11/2026, classe B : D-511 à D-513. Elles remplacent
 
 ### Carte d'exercice — D-511
 
-[Remplacé le 29/11/2026 (D-582, classe B) pour la présentation : carte à deux lignes de 56 pt, sans niveau, catégorie ni zones ; voir le DSF du 29/11/2026. Les règles de prescription ci-dessous restent applicables.]
+[Remplacé le 29/11/2026 (D-617, classe B) pour la présentation : carte à deux lignes de 56 pt, sans niveau, catégorie ni zones ; voir le DSF du 29/11/2026. Les règles de prescription ci-dessous restent applicables.]
 
 - Carte : hauteur 72 pt, fond blanc, liseré 0,5 pt à 50 % utilisant la variable des cartes de séance, rayon 12. [Précisé le 08/11/2026 au soir : 0,75 pt pour la carte directement dans la Séance ; 0,5 pt dans un Circuit ou un Cycle (`borderWidths.exerciseCardSessionLevel` / `exerciseCard`). Hermann, 09/11/2026 : « Couleur pleine pour la couleur du liseré de l’exercice hors circuit et cycle. » — `#CCD1E0` plein dans la Séance, 50 % dans un Circuit ou un Cycle.] Largeur de référence 362 pt ; adaptation au terminal selon le contrat existant.
 - Photo : 64 × 64 pt, à 4 pt du bord, rayon 8. Pictogramme noir hors circuit et gris dans un circuit.

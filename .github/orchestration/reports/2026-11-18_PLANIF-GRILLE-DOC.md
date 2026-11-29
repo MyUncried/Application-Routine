@@ -67,6 +67,7 @@
 - Figma : écran « Calendrier — Journal — MVP » finalisé (cartes teinte `#EAEAFF`, bouton « Modifier la planification » = composant `DSF / Actions / Édition — carré`, lignes 2 et 3 inversées) ; 4 écrans Jour supprimés (`1992:5602`, `1992:5697`, `1992:5794`, `2128:86`) ; 3 liens de navigation Calendrier redirigés vers « P-Calendrier — Semaine » ; trous de mise en page refermés sur la page.
 - Docs : `docs/DSF-JOURNAL-2026-11-19.md` créé ; D-535 (ch07) ; ch06, ch13 et DSF Navigation annotés ; DSF Agenda (§ 6 actions glissées 86 × 54, renvoi au Journal). Classe B ; définition « Actives / Terminées » retenue par Claude (À CLARIFIER : écran de filtre ; déployé du Journal = celui de l’Agenda et du catalogue, décidé par Hermann).
 - Non vérifié : rendu visuel (contrôle géométrique seul) ; tests non applicables.
+
 - Journal (suite, 19/11/2026) : ligne 2 = symbole des zones corporelles sans cercle ; ligne 3 = « X à venir, jusqu’au jj/mm/aaaa » ; déployé = phrase de récurrence puis séances (DSF Journal, D-535, prompt mis à jour). Code couleur Journal/Agenda : proposé, non arbitré.
 
 ## Complément du 20/11/2026 (modification des occurrences)
@@ -151,7 +152,7 @@
 - **Classe B** (décision explicite de Hermann : « le compte Kodjo »). Le catalogue de base des Mouvements est publié sur un compte KODJO comme Bibliothèque publique (CPT-22), téléchargé après la première connexion, non livré dans le paquet de l'application. Les 60 fiches actuelles sont un jeu de test.
 - **Source normative absente de cette branche** : le chapitre 07 de la section « Gestion de compte » n'existe que sur la PR #446 (`claude/blissful-meitner-iauzaf`). Pas de fusion. Patch préparé : `_bmad-output/compte/integration-documentaire-CPT-23.patch` (ajoute la ligne CPT-23 après CPT-22).
 - **Vérification** : `git apply --cached --check` sur un index temporaire de la branche de la PR #446 : applicable.
-- **Statut : préparé, non appliqué.** À appliquer sur la branche de la PR #446. Le plan du lot Compte (`_bmad-output/compte/plan-lot-compte.md`, même PR) doit aussi mentionner l'envoi du catalogue officiel comme suite de T6.
+- **Statut : préparé, non appliqué.** À appliquer sur la branche de la PR #446. [Appliqué le 25/11/2026 sur cette branche sous le numéro **CPT-33** : CPT-23 y désignait déjà les notifications push (décision du 24/11/2026). Mention dans le plan du lot Compte ajoutée.] Le plan du lot Compte (`_bmad-output/compte/plan-lot-compte.md`, même PR) doit aussi mentionner l'envoi du catalogue officiel comme suite de T6.
 - Aucun test applicable (documentation).
 
 ## Complément 23/11/2026 — Programmes : période, routines, rattachement (D-560 à D-562, classe B)
@@ -386,3 +387,7 @@
 - Complément (suite 39, classe B) : rails, repères, fonds de Circuit/Cycle et points d'arrêt recalés sur 128 écrans de Composition du Prototype MVP après le passage à la carte de 56 pt (axe du rail à x=24, centre de la photo de 48) ; DSF et prompt annotés. Aucun test applicable (documentation).
 - Complément (suite 40, classe B) : en-têtes de Circuit/Cycle des écrans de Composition — chevron à gauche du nom, durée alignée à droite sur la valeur du compte à rebours ; DSF carte d'exercice annoté. Aucun test applicable (documentation).
 - Complément (suite 41, classe B) : ligne du Cycle de la Composition corrigée dans Figma (repère centré dans son anneau sur l'axe du rail, alignements) ; DSF carte d'exercice et prompt Claude Code complétés (en-têtes de Circuit et de Cycle). Aucun test applicable (documentation).
+- Complément (suite 42, classe D) : fusion de `origin/main` (`1f25d31a`, ligne de recette) dans cette branche ; 10 conflits documentaires résolus en retenant les versions de `main` (déjà renumérotées le 24/11), sauf le chapitre 04 (ressenti à cinq niveaux conservé) et les contrats d'écran (écrans « Avant la séance » conservés). Mes décisions D-574 à D-582 entrent en collision avec D-577 à D-580 de `main` : renumérotées D-609 à D-617 (registre, chapitre 07, « Renumérotation du 29/11/2026 », avec la table des commentaires du code non modifiés). Aucun fichier de code touché. Aucun test applicable (documentation).
+## Renumérotation du 24/11/2026 (consolidation)
+
+Historique de ce rapport non réécrit. Les décisions de cette branche citées ci-dessus sont renumérotées à la fusion dans la consolidation : D-560 → **D-577** (période d’un programme), D-561 → **D-578** (routines d’un programme), D-562 → **D-579** (rattachement d’un programme), D-563 → **D-580** (nom des routines unique parmi les actives). D-528 à D-542 sont inchangées. Table complète : registre, chapitre 07, « Renumérotation du 24/11/2026 (consolidation) » ; rapport `2026-11-24_CONSOLIDATION-2411.md`.

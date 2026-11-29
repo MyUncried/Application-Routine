@@ -43,7 +43,8 @@ describe("resolveRailLinks (rail segmenté, story 5.2)", () => {
   it("contre-recette du 30/10 (obs-3) — marge basse du Circuit sous ses cartes = bas du média → bas de la carte (8) ; 14 sans carte", () => {
     expect(GEOMETRY.circuitPaddingBottom).toBe(PB);
     expect(GEOMETRY.circuitPaddingBottom).toBe(10);
-    expect([CARD, M, PB]).toEqual([72, 4, 10]);
+    // D-582 (29/11/2026) : carte de 56. [72 (D-511) — remplacé.]
+    expect([CARD, M, PB]).toEqual([56, 4, 10]);
     expect(GEOMETRY.circuitPadding).toBe(14);
   });
 

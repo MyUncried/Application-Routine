@@ -13,8 +13,11 @@ import { useCallback, useEffect, useState } from "react";
 import { Animated, StyleSheet, View } from "react-native";
 
 import { movementRouteOptions } from "@/features/activities/movementRoutePresentation";
+import { AccountGate } from "@/features/account/AccountGate";
+import { creationRouteOptions } from "@/features/sessions/compositionRoutePresentation";
 import { ExecutionRecoveryGate } from "@/features/execution/ExecutionRecoveryGate";
 import { MigrationNoticeGate } from "@/features/migration/MigrationNoticeGate";
+import { ReminderOpenGate } from "@/features/planning/ReminderOpenGate";
 import { CreationDraftProviders } from "@/features/sessions/CreationDraftProviders";
 import { SessionServiceProvider } from "@/features/sessions/SessionServiceProvider";
 import { KodjoSplash } from "@/shared/ui/KodjoSplash";
@@ -152,11 +155,15 @@ export default function RootLayout() {
         <View style={styles.root}>
           {fontsSettled && databaseReady ? (
             // Règle de Hermann du 06/11/2026 (registre ch07) : brouillons de séance et de Format au niveau de l'application.
+            // T1 Compte (CPT-02) : porte d'entrée É1 tant qu'aucun compte n'est rattaché.
+            <AccountGate>
             <CreationDraftProviders>
             <Stack screenOptions={{ headerShown: false }}>
               <Stack.Screen name="(tabs)" />
-              <Stack.Screen name="(creation)" options={{ gestureEnabled: false }} />
-              <Stack.Screen name="profile-edit" />
+              {/* D-602 (25/11/2026) : Composition ouverte par une carte du catalogue des séances en modale iOS ; autres ouvertures inchangées. */}
+              <Stack.Screen name="(creation)" options={({ route }) => creationRouteOptions(route.params)} />
+              {/* `profile-edit` est désormais un écran de l'onglet Profil, sous la barre de navigation (demande de Hermann
+                  du 14/11/2026). [Avant : `<Stack.Screen name="profile-edit" />` dans la pile racine — remplacé.] */}
               {/* Demande de Hermann du 04/11/2026 (« Afficher en mode modale iOS (mode d'apparition identique à la fiche
                   des mouvements du questionnaire par exemple) […] Catalogue des mouvements : Créer un mouvement ») :
                   la création d'un Mouvement est une feuille native iOS ; consultation, modification et ajout d'un
@@ -172,17 +179,51 @@ export default function RootLayout() {
                   natives iOS posées au-dessus de l'écran qui les ouvre (Catalogue des séances ou Composition), vitesse d'iOS.
                   [Feuilles du groupe `(creation)`, au-dessus d'une Composition ouverte d'avance — remplacées.] */}
               <Stack.Screen name="formats-window" options={{ presentation: "formSheet", sheetGrabberVisible: false, contentStyle: CREATION_SHEET_CONTENT, sheetAllowedDetents: "fitToContents", gestureEnabled: false }} />
-              <Stack.Screen name="format-questionnaire" options={{ presentation: "formSheet", sheetGrabberVisible: false, contentStyle: CREATION_SHEET_CONTENT, gestureEnabled: false }} />
+              {/* [format-questionnaire — supprimé le 15/11/2026 : écran unique de chaque Format, décision de Hermann (registre ch07).] */}
               <Stack.Screen name="format-summary" options={{ presentation: "formSheet", sheetGrabberVisible: false, contentStyle: CREATION_SHEET_CONTENT, gestureEnabled: false }} />
               <Stack.Screen name="movement-sheet" options={{ presentation: "formSheet", gestureEnabled: false }} />
+              {/* Recette du 15/11/2026 (bp-zone-contexte : « il doit apparaître comme une modale ») et arbitrage du même jour
+                  (feuille plein écran fermée par ✕) : Créer une bibliothèque et Ma bibliothèque. [Avant : pile, entrée par la
+                  droite — remplacé.] */}
+              <Stack.Screen name="library-edit" options={{ presentation: "fullScreenModal" }} />
+              <Stack.Screen name="library-mine" options={{ presentation: "fullScreenModal" }} />
               {/* PRE-10.3 (CE-EXEC-SESSION-01) : Exécution plein écran, sans geste de retour (aucun abandon silencieux du moteur). */}
-              <Stack.Screen name="execution" options={{ gestureEnabled: false, animation: "fade" }} />
+              {/* Recette du 26/11/2026 (après-midi, Hermann : « j'appuie sur Démarrer - La séance s'exécute mais pas en plein écran,
+                  mais en modale. KO (il faut en plein écran) ») : sans présentation propre, l'Exécution ouverte au-dessus d'une feuille
+                  de la pile racine (fenêtre Formats, rappel touché) héritait d'une présentation modale (feuille, `getModalRouteKeys`).
+                  Elle est désormais toujours plein écran (`fullScreenModal`), même fondu, quel que soit l'empilement. [Avant : écran
+                  de pile sans `presentation` — remplacé.] */}
+              <Stack.Screen name="execution" options={{ presentation: "fullScreenModal", gestureEnabled: false, animation: "fade" }} />
+              {/* Planification (CE-UI-04/05) — recette du 17/11/2026 (f/g) : feuilles natives iOS, sans geste de fermeture
+                  (abandon par ✕) ; « Catalogue des séances » posé dessus. [Modale plein écran, sélection dans le même
+                  écran — remplacées.] */}
+              <Stack.Screen name="planning" options={NATIVE_SHEET_OPTIONS} />
+              <Stack.Screen name="planning-selection" options={NATIVE_SHEET_OPTIONS} />
+              {/* D-545 (23/11/2026) : modale « Rattacher un programme » ouverte par la ligne Programme, feuille native. */}
+              <Stack.Screen name="planning-program" options={NATIVE_SHEET_OPTIONS} />
+              {/* D-539 (20/11/2026) : modale « Filtrer par routine » de l'Agenda, feuille native. */}
+              <Stack.Screen name="agenda-routine-filter" options={NATIVE_SHEET_OPTIONS} />
+              {/* PROG-CAT-01 (CE-PROG-02, D-548) : « Créer ou configurer un programme », feuille native avec poignée au-dessus du
+                  catalogue ; « Rattacher une routine existante » posée dessus ; consentement au suivi de la douleur (« PROG —
+                  13b », D-551), feuille ajustée à son contenu, fermée par le geste comme par « Annuler ». */}
+              <Stack.Screen name="program-sheet" options={{ ...NATIVE_SHEET_OPTIONS, sheetGrabberVisible: true }} />
+              <Stack.Screen name="program-attach" options={NATIVE_SHEET_OPTIONS} />
+              <Stack.Screen
+                name="pain-consent"
+                options={{ presentation: "formSheet", sheetGrabberVisible: true, sheetAllowedDetents: "fitToContents", contentStyle: { backgroundColor: "#FFFFFF" } }}
+              />
+              {/* [Feuille native « Fréquence » (CE-UI-11) — retirée le 18/11/2026 (D-523) : la fréquence se règle dans la grille
+                  du formulaire (D-519). « Rappel personnalisé » en feuille (Figma 1992:7187) — remplacé le 17/11/2026.] */}
             </Stack>
             </CreationDraftProviders>
+            {/* PRE-10.2 (ch12 §12.33) : Exécution interrompue détectée au démarrage → Reprendre / Arrêter la séance.
+                T1 Compte : montés derrière la porte d'entrée, une fois un compte rattaché. */}
+            {!showAppSplash ? <ExecutionRecoveryGate /> : null}
+            {/* RM-054b : toucher un rappel ouvre l'écran d'Exécution de la première Séance de son occurrence. */}
+            {!showAppSplash ? <ReminderOpenGate /> : null}
+            </AccountGate>
           ) : null}
           {databaseReady && !showAppSplash ? <MigrationNoticeGate /> : null}
-          {/* PRE-10.2 (ch12 §12.33) : Exécution interrompue détectée au démarrage → Reprendre / Arrêter la séance. */}
-          {fontsSettled && databaseReady && !showAppSplash ? <ExecutionRecoveryGate /> : null}
           {showAppSplash ? (
             <KodjoSplash opacity={splashOpacity} onLayout={handleSplashLayout} />
           ) : null}

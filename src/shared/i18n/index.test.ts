@@ -70,6 +70,7 @@ describe("strings", () => {
       label: "Silhouette",
       homme: "Silhouette homme",
       femme: "Silhouette femme",
+      toggleHint: "Touchez pour changer de silhouette.",
     });
     expect(strings.screens.profileEdit.abandonModal).toEqual({
       title: "Abandonner les modifications ?",
@@ -141,8 +142,18 @@ describe("strings", () => {
     });
   });
 
-  it("exposes the Catalogue create action label", () => {
-    expect(strings.screens.sessions.createAction.length).toBeGreaterThan(0);
+  // UI-FAB-01 (D-558, 24/11/2026) : le bouton Créer de la zone de contexte cède la place au bouton flottant, nommé selon l'écran.
+  it("exposes the floating Create button labels", () => {
+    expect(strings.shared.floatingCreate).toEqual({
+      createRoutine: "Créer une routine",
+      createSlot: "Créer un créneau unique",
+      createMovement: "Créer un mouvement",
+      createSession: "Créer une séance",
+      createProgram: "Créer un programme",
+      openCreateMenu: "Ouvrir le menu Créer",
+      closeCreateMenu: "Fermer le menu Créer",
+    });
+    expect(strings.screens.activities.addToSession.addStopPoint).toBe("Ajouter un point d’arrêt");
   });
 
   it("exposes the exact Catalogue loading accessibility label", () => {
@@ -257,16 +268,16 @@ describe("strings", () => {
       cancelAccessibilityLabel: "Annuler",
       validateAccessibilityLabel: "Valider",
     });
-    expect(strings.screens.composition.addActivity).toBe("Ajouter un exercice");
     // PRE-4 Q54 : l’action finale de la Composition enregistre la Séance ; PRE-6 story 2.1
-    // (CE-T03-08, D-388) : son libellé est « Continuer ».
-    expect(strings.screens.composition.saveAction).toBe("Continuer");
+    // (CE-T03-08, D-388) : son libellé était « Continuer » ; remarques b et g du 26/11/2026 : « Enregistrer »,
+    // « Fermer » en modification sans changement.
+    expect(strings.screens.composition.saveAction).toBe("Enregistrer");
+    expect(strings.screens.composition.closeAction).toBe("Fermer");
     expect(strings.screens.composition.saveError).toBe("La séance n’a pas pu être enregistrée. Réessayez.");
   });
 
   it("exposes the placement mode texts (PRE-6 story 4.1, `8328:28622`, `8328:29270`, `8328:28733`)", () => {
     expect(strings.screens.composition.placement).toEqual({
-      addStopAccessibilityLabel: "Ajouter un arrêt",
       recovery: "Récupération",
       stopPoint: "Point d’arrêt",
       addRecoveryAccessibilityLabel: "Ajouter une récupération après {exercise}",
@@ -686,7 +697,8 @@ describe("strings — PRE-4 story 1.1", () => {
 
 describe("strings — PRE-4 story 2.2", () => {
   it("PRE4-2.2/AC6 — préfixes uniques de la nature d'une durée : « ≈ » estimée, « ≥ » borne minimale (NFR-08)", () => {
-    expect(strings.shared.durationNature).toEqual({ estimatedPrefix: "≈ ", lowerBoundPrefix: "≥ " });
+    // Recette du 14/11/2026 (carte de séance For time) : borne haute « ≤ ».
+    expect(strings.shared.durationNature).toEqual({ estimatedPrefix: "≈ ", lowerBoundPrefix: "≥ ", upperBoundPrefix: "≤ " });
   });
 
   it("PRE4-2.2/AC6 — les préfixes du domaine (`totalClauseAmount`, exempté du lexique, AD-11) sont identiques aux clés du lexique", () => {

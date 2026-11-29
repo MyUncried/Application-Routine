@@ -1,10 +1,12 @@
 import { useEffect, useRef, useState } from "react";
-import { Pressable, ScrollView, StyleSheet, Text, TextInput, View, type StyleProp, type TextStyle, type ViewStyle } from "react-native";
+import { Animated, Pressable, ScrollView, StyleSheet, Text, TextInput, View, type StyleProp, type TextStyle, type ViewStyle } from "react-native";
 
 import { formatPrimeDuration } from "@/domain/activities/durationFormat";
 import type { ExecutionMode } from "@/domain/activities/ExecutionParameters";
 import {
+  forTimeSeriesCount,
   movementRole,
+  UNIT_CHOICE_AT_ADD,
   withSeriesValue,
   type FormatModelKey,
   type ModelAnswers,
@@ -13,6 +15,8 @@ import {
 } from "@/domain/sessions/formatModels";
 import { cellDurationSeconds, composeCellEntry, formatMmss, mmssDigitsOf, type CellEntryKind, type CellEntryState } from "@/features/activities/cellEntry";
 import { strings } from "@/shared/i18n";
+import { formatDecimal } from "@/shared/i18n/format";
+import { FieldFocusFrame, fieldFocusTransform, useFieldFocusScale } from "@/shared/ui/fieldFocus";
 import { colors } from "@/shared/ui/tokens";
 import { useReduceMotion } from "@/shared/ui/useReduceMotion";
 import { valueFieldColors, valueFieldStyles } from "@/shared/ui/valueField";
@@ -111,15 +115,18 @@ export type CellBinding = (key: string) => {
   readonly sign?: 1 | -1;
 };
 
-/** Clé de cellule : `genre-ligne-colonne` (obj : objectif, inc : par tour, load : charge, start, sinc, pause). */
-export type CellKind = "obj" | "inc" | "load" | "linc" | "start" | "sinc" | "pause";
+/**
+ * Clé de cellule : `genre-ligne-colonne` (obj : objectif, inc : par tour, load : charge, start, sinc, pause ; ser : nombre de séries du
+ * mouvement, Renforcement, recette du 26/11/2026 après-midi).
+ */
+export type CellKind = "obj" | "inc" | "load" | "linc" | "start" | "sinc" | "pause" | "ser";
 
 export function cellKey(kind: CellKind, row: number, column = 0): string {
   return `${kind}-${row}-${column}`;
 }
 
 export function parseCellKey(key: string): { readonly kind: CellKind; readonly row: number; readonly column: number } | null {
-  const match = /^(obj|inc|load|linc|start|sinc|pause)-(\d+)-(\d+)$/u.exec(key);
+  const match = /^(obj|inc|load|linc|start|sinc|pause|ser)-(\d+)-(\d+)$/u.exec(key);
   return match === null ? null : { kind: match[1] as CellKind, row: Number(match[2]), column: Number(match[3]) };
 }
 
@@ -137,6 +144,7 @@ export function hasSummaryTable(model: FormatModelKey, movements: readonly Model
     case "DEATH_BY":
     case "TABATA":
     case "INTERVALS_30_30":
+    case "HIIT":
     case "STRENGTH":
     case "UNTIL_FAILURE":
       return movements.length > 1;
@@ -174,6 +182,11 @@ export function tableCellOrder(model: FormatModelKey, movements: readonly ModelM
     switch (model) {
       case "AMRAP": {
         const tour = movementRole(item) === "TOUR";
+        // Unité à choisir (`UNIT_CHOICE_AT_ADD`) : cases désactivées tant que l'unité n'est pas choisie — sautées.
+        if (values.mode === undefined && UNIT_CHOICE_AT_ADD.has(model)) {
+          if (charged(values)) order.push(cellKey("load", row));
+          return;
+        }
         if (values.max !== true) {
           order.push(cellKey("obj", row));
           if (answers.increasingVolume === true && tour) order.push(cellKey("inc", row));
@@ -187,9 +200,13 @@ export function tableCellOrder(model: FormatModelKey, movements: readonly ModelM
         return;
       case "TABATA":
       case "INTERVALS_30_30":
+      case "HIIT":
       case "STRENGTH":
       case "UNTIL_FAILURE":
-        if (movements.length < 2) return;
+        // Formats à tableau, écran unique (15/11/2026) : tableau dès un mouvement. [À partir de deux mouvements — remplacé.]
+        // Renforcement (recette du 26/11/2026 après-midi) : la colonne « Séries » vient en premier.
+        // À l'échec : même colonne en premier (recette du 29/11/2026, lot 24, constat b).
+        if (model === "STRENGTH" || model === "UNTIL_FAILURE") order.push(cellKey("ser", row));
         if (model !== "UNTIL_FAILURE") order.push(cellKey("obj", row));
         order.push(cellKey("pause", row));
         if (charged(values)) order.push(cellKey("load", row));
@@ -200,8 +217,10 @@ export function tableCellOrder(model: FormatModelKey, movements: readonly ModelM
       case "PROGRESSION": {
         // Objectifs S1 → Sn (ou Tour 1 → n), puis charges, puis ligne suivante (ch13, ordre de Suivant).
         const count =
-          model === "FOR_TIME" ? (movementRole(item) === "TOUR" ? (answers.roundCount ?? 1) : 1) : model === "SUPERSET" ? (answers.roundCount ?? 1) : (answers.seriesCount ?? 1);
-        for (let column = 0; column < count; column += 1) order.push(cellKey("obj", row, column));
+          // Règles de Hermann du 14/11/2026 (For time, FT-4) : buy-in et buy-out, leurs propres séries. [Une case — remplacé.]
+          model === "FOR_TIME" ? forTimeSeriesCount(answers, item) : model === "SUPERSET" ? (answers.roundCount ?? 1) : (answers.seriesCount ?? 1);
+        // For time sans questionnaire (15/11/2026) : cases désactivées tant que l'unité n'est pas choisie — sautées.
+        if ((model !== "FOR_TIME" && !UNIT_CHOICE_AT_ADD.has(model)) || values.mode !== undefined) for (let column = 0; column < count; column += 1) order.push(cellKey("obj", row, column));
         if (charged(values)) for (let column = 0; column < count; column += 1) order.push(cellKey("load", row, column));
         return;
       }
@@ -223,7 +242,7 @@ export function formatSeconds(seconds: number): string {
 }
 
 export function formatLoad(kg: number): string {
-  return `${String(kg).replace(".", ",")} kg`;
+  return `${formatDecimal(kg)} kg`;
 }
 
 /** Durées des Formats au format M′SS″ / S″ (spécification de Hermann du 08/11/2026) — formateur du domaine, réexporté. */
@@ -240,7 +259,7 @@ const DURATION_BOUNDS = { min: 1, max: 99 * 60 + 59 };
 function entryOf(kind: CellEntryKind, value: number | null): string {
   if (value === null) return "";
   if (kind === "duration") return mmssDigitsOf(value);
-  return String(value).replace(".", ",");
+  return formatDecimal(value);
 }
 
 function valueOf(kind: CellEntryKind, text: string, durationMin = DURATION_BOUNDS.min): number | null {
@@ -256,7 +275,8 @@ function valueOf(kind: CellEntryKind, text: string, durationMin = DURATION_BOUND
  * Champ de valeur d'un tableau ou d'une ligne de paramètres : au repos, la valeur formatée (ou « — ») ; en saisie, la
  * composition au clavier (première frappe qui remplace, durée « MM:SS » remplie par la droite) — mêmes règles que les
  * cellules de la feuille des paramètres d'exécution (D-434, `cellEntry`). Rendu : convention unique des champs de valeur
- * (`valueField`, remarque générale e du 06/11/2026) — cadre blanc, orange ou rouge, sans liseré, valeur centrée.
+ * (`valueField`, remarque générale e du 06/11/2026) — cadre blanc, orange ou rouge, sans liseré, valeur centrée. En saisie : standard
+ * unique du focus (`fieldFocus`, recette iPhone du 27/11/2026 matin) — agrandi, liseré bleu (`${testID}-focus-frame`).
  *
  * - Dans un tableau (`width` fourni) : cadre de 44 × 24, rayon 10, marge horizontale 0, texte centré, sans fond une fois rempli ;
  *   vide : « — » rouge (`colors.danger`) sur fond rouge clair (`colors.dangerSurface`) ; charge (`load`) : texte Regular 11 sans
@@ -288,8 +308,14 @@ export function TableCell({
   load = false,
   pending = false,
   fit = false,
+  alignRight = false,
   testID,
 }: {
+  /**
+   * Recette iPhone du 26/11/2026 (après-midi, Hermann : « La dernière colonne du tableau est alignée à droite ») : texte calé à droite
+   * de la case (dernière colonne des tableaux Tabata, 30/30, HIIT, Renforcement, Death by).
+   */
+  readonly alignRight?: boolean;
   /**
    * Charge d'un tableau (recette du 08/11/2026 soir, e-emom-focus et e-tabata-kg, Hermann : « 12,25 kg est rogné ») : style de
    * tableau, largeur du texte. Au repos, texte à sa largeur naturelle, sans cadre (peut dépasser la colonne de part et d'autre) ; en
@@ -381,11 +407,24 @@ export function TableCell({
     disabled ? (inTable ? styles.tableDisabled : valueFieldStyles.disabled) : null,
     !disabled && pending ? valueFieldStyles.toVerify : null,
     !disabled && missing ? valueFieldStyles.toComplete : null,
-    active || focused ? valueFieldStyles.active : null,
+    // Recette iPhone du 16/11/2026 (r16-charge-orange, Hermann : « +kg sans rien saisir : la charge devient orange puis immédiatement
+    // après bleue ») : une case à vérifier encore vide reste orange pendant la saisie ; le surlignage de saisie revient dès un chiffre.
+    (active || focused) && !(pending && !disabled) ? valueFieldStyles.active : null,
     fit && (active || focused) ? styles.tableChargeFocus : null,
     focused && kind === "duration" && entry.text === "" ? styles.cellGuide : null,
+    alignRight ? styles.cellAlignRight : null,
   ];
   const sizerText = shown === "" ? (placeholder ?? t().dash) : shown;
+  // Recette iPhone du 27/11/2026 (matin), Hermann : « Appliquer le même principe d'affichage des champs qui ont le focus, clavier ouvert
+  // pour : - Compte à rebours - Fin de séance - les champs des tableaux des formats (la hauteur des lignes du tableau ne doit pas
+  // varier). » — standard unique du focus (`fieldFocus`) : le champ en saisie grossit (transformation seule, aucune mise en page
+  // déplacée) et porte le liseré bleu ; le fond de saisie est inchangé (jeton commun).
+  const reduceMotion = useReduceMotion();
+  const inFocus = !disabled && (active || focused);
+  const focusScale = useFieldFocusScale(inFocus, reduceMotion);
+  const focusFrame = inFocus ? (
+    <FieldFocusFrame radius={StyleSheet.flatten<TextStyle>(fieldStyle).borderRadius as number | undefined} testID={testID} />
+  ) : null;
   const input = (
     <TextInput
       ref={inputRef}
@@ -437,7 +476,10 @@ export function TableCell({
             </Text>
           </View>
         ) : null}
-        {input}
+        <Animated.View pointerEvents="box-none" style={fieldFocusTransform(focusScale)} testID={`${testID}-focus-scale`}>
+          {input}
+          {focusFrame}
+        </Animated.View>
       </View>
     );
   }
@@ -445,12 +487,13 @@ export function TableCell({
   // premier texte. La pastille d'une ligne de paramètres prend donc la largeur d'un texte invisible identique à celui affiché ; le
   // champ la recouvre exactement.
   return (
-    <View pointerEvents="box-none">
+    <Animated.View pointerEvents="box-none" style={fieldFocusTransform(focusScale)} testID={`${testID}-focus-scale`}>
       <Text style={[...fieldStyle, styles.cellSizer]} numberOfLines={1} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
         {sizerText}
       </Text>
       {input}
-    </View>
+      {focusFrame}
+    </Animated.View>
   );
 }
 
@@ -483,12 +526,39 @@ function HeadCell({ label }: { readonly label: string }) {
 }
 
 /** Nom (une ligne, points de suspension) et étiquette sous le nom, à leurs positions fixes (A §4.4, B §4.4). */
-function NameBlock({ name, tag, style, testID }: { readonly name: string; readonly tag: React.ReactNode; readonly style?: StyleProp<ViewStyle>; readonly testID: string }) {
+function NameBlock({
+  name,
+  tag,
+  style,
+  testID,
+  onPress,
+}: {
+  readonly name: string;
+  readonly tag: React.ReactNode;
+  readonly style?: StyleProp<ViewStyle>;
+  readonly testID: string;
+  /** For time (FT-3, 14/11/2026) : le nom ouvre la modale des paramètres d'exécution de l'Exercice. */
+  readonly onPress?: () => void;
+}) {
   return (
     <View style={[styles.nameArea, style]}>
-      <Text style={styles.name} numberOfLines={1} ellipsizeMode="tail" testID={`${testID}-title`}>
-        {name}
-      </Text>
+      {onPress === undefined ? (
+        <Text style={styles.name} numberOfLines={1} ellipsizeMode="tail" testID={`${testID}-title`}>
+          {name}
+        </Text>
+      ) : (
+        <Pressable
+          onPress={onPress}
+          accessibilityRole="button"
+          accessibilityLabel={t().table.openParameters.replace("{name}", name)}
+          style={styles.namePress}
+          testID={`${testID}-open`}
+        >
+          <Text style={[styles.name, styles.nameLink]} numberOfLines={1} ellipsizeMode="tail" testID={`${testID}-title`}>
+            {name}
+          </Text>
+        </Pressable>
+      )}
       <View style={styles.tag} testID={`${testID}-tag`}>
         {tag}
       </View>
@@ -565,13 +635,19 @@ function SlotText({ text, style, testID }: { readonly text: string; readonly sty
 }
 
 /** Charge d'une cellule : « (12 kg) », Inter Regular 11, bleu, sans cadre ; atteinte par Précédent / Suivant de la barre du clavier. */
-function ChargeValue({
+export function ChargeValue({
   value,
   onChange,
   binding,
   label,
+  tappable = false,
   testID,
 }: {
+  /**
+   * Colonne « Charge » des Formats à tableau (décision de Hermann du 15/11/2026 : « Sur la colonne charge : soit elle est grisée soit
+   * elle est active ») : la charge active se touche comme une case. Sous une cellule : atteinte par Précédent / Suivant seulement.
+   */
+  readonly tappable?: boolean;
   readonly value: number | null;
   readonly onChange: (value: number | null) => void;
   readonly binding: ReturnType<CellBinding>;
@@ -593,7 +669,7 @@ function ChargeValue({
       fit
       load
       // Recette du 05/11/2026 (e-fortime-charge) : la charge s'atteint par Précédent / Suivant.
-      barOnly
+      barOnly={!tappable}
       onChange={onChange}
       {...binding}
       label={label}
@@ -632,12 +708,12 @@ function MovementLine({ name, tag, children, testID }: { readonly name: string; 
 }
 
 /** Incrément signé (« + 2 », « − 1′00″ ») : écriture inchangée, sans unité (B §4.4). */
-function signedText(value: number, mode: ExecutionMode | undefined): string {
+export function signedText(value: number, mode: ExecutionMode | undefined): string {
   return `${value < 0 ? "−" : "+"} ${mode === "DURATION" ? formatPrimeDuration(Math.abs(value)) : Math.abs(value)}`;
 }
 
 /** Valeur sans unité (« 10 ») ou durée au format M′SS″ (B §4.4). */
-function valueText(value: number, mode: ExecutionMode | undefined): string {
+export function valueText(value: number, mode: ExecutionMode | undefined): string {
   return mode === "DURATION" ? formatPrimeDuration(value) : String(value);
 }
 
@@ -927,7 +1003,7 @@ export function ObjectivePauseTable({
   onAddLoad,
   cell,
 }: {
-  readonly model: "TABATA" | "INTERVALS_30_30" | "STRENGTH" | "UNTIL_FAILURE";
+  readonly model: "TABATA" | "INTERVALS_30_30" | "HIIT" | "STRENGTH" | "UNTIL_FAILURE";
   readonly movements: readonly ModelMovement[];
   /** Objectif commun du questionnaire (travail par série, répétitions par série). */
   readonly objectiveFallback: number | undefined;
@@ -939,7 +1015,7 @@ export function ObjectivePauseTable({
   readonly cell: CellBinding;
 }) {
   const tt = t().table;
-  const defaultMode = model === "TABATA" || model === "INTERVALS_30_30" ? "DURATION" : "REPETITIONS";
+  const defaultMode = model === "TABATA" || model === "INTERVALS_30_30" || model === "HIIT" ? "DURATION" : "REPETITIONS";
   return (
     <View style={styles.table} testID="format-objective-pause-table">
       <MovementTableHeader heads={[tt.objective, tt.pause]} />
@@ -1046,9 +1122,24 @@ export function SeriesTable({
   onAddLoad = () => undefined,
   overflow = [],
   cell,
+  indexOffset = 0,
+  title,
+  headingKind,
+  rowCount,
+  onOpenParameters,
 }: {
   /** [Variante For time « sans fond » — remplacée par la forme commune ; prop conservée sans effet.] */
   readonly bare?: boolean;
+  /**
+   * For time (règles de Hermann du 14/11/2026, FT-4, FT-12) : un tableau par zone — buy-in, tours, buy-out. `indexOffset` : rang du
+   * premier mouvement dans la liste complète ; `title` : titre de la colonne des noms ; `headingKind` : colonnes « Tour n » ou
+   * « Sn » ; `rowCount` : séries réelles de chaque ligne ; `onOpenParameters` : le nom ouvre la modale des paramètres (FT-3).
+   */
+  readonly indexOffset?: number;
+  readonly title?: string;
+  readonly headingKind?: "round" | "series";
+  readonly rowCount?: (item: ModelMovement) => number;
+  readonly onOpenParameters?: (index: number) => void;
   /**
    * Complément du 5 novembre 2026 (Hermann), §11, §14 : EMOM (S1…Sn) et Superset (Tour 1…n) reprennent ce tableau. [Chaque série préremplie avec la
    * valeur de S1 — remplacé le 06/11/2026 : chaque colonne se saisit à la main.]
@@ -1128,7 +1219,8 @@ export function SeriesTable({
       },
     };
   };
-  const heading = (at: number) => (model === "FOR_TIME" || model === "SUPERSET" ? tt.round : tt.series).replace("{n}", String(at + 1));
+  const heading = (at: number) =>
+    ((headingKind ?? (model === "FOR_TIME" || model === "SUPERSET" ? "round" : "series")) === "round" ? tt.round : tt.series).replace("{n}", String(at + 1));
   const prefix = model === "FOR_TIME" ? "format-for-time" : model === "EMOM" ? "format-emom" : model === "SUPERSET" ? "format-superset" : "format-progression";
   // Valeurs d'une ligne : For time (volumes, loads) ; Progression (cells).
   const objectiveAt = (values: MovementValues, at: number) => (model === "FOR_TIME" ? (values.volumes?.[at] ?? null) : (values.cells?.[at]?.repetitions ?? null));
@@ -1157,16 +1249,19 @@ export function SeriesTable({
         <View style={styles.seriesNamesHeader} testID={`${prefix}-head-zone-outer`}>
           <View style={styles.seriesHeadName} testID={`${prefix}-head-zone`}>
             <Text style={[styles.headText, styles.headName]} numberOfLines={1} testID={`${prefix}-head-name`}>
-              {tt.movement}
+              {title ?? tt.movement}
             </Text>
           </View>
         </View>
-        {movements.map((item, index) => (
+        {movements.map((item, local) => {
+          const index = indexOffset + local;
+          return (
           <View key={item.exercise.id} style={styles.seriesNameLine} testID={`${prefix}-${index}-name`}>
             <NameBlock
               name={rowName(item)}
               style={styles.seriesNameBlock}
               testID={`${prefix}-${index}-name`}
+              {...(onOpenParameters !== undefined ? { onPress: () => onOpenParameters(index) } : {})}
               tag={
                 <UnitTag
                   unit={unitWordOf(item.values.mode, model === "EMOM")}
@@ -1181,7 +1276,8 @@ export function SeriesTable({
             />
             <View style={styles.lineSeparator} pointerEvents="none" />
           </View>
-        ))}
+          );
+        })}
       </View>
       <ScrollView
         ref={scrollRef}
@@ -1201,22 +1297,20 @@ export function SeriesTable({
               <HeadCell key={at} label={heading(at)} />
             ))}
           </View>
-          {movements.map((item, index) => {
+          {movements.map((item, local) => {
+            const index = indexOffset + local;
             const values = item.values;
             const mode = values.mode;
             const loaded = charged(values);
-            // Buy-in / buy-out du For time : une seule exécution — buy-in au premier tour, buy-out au dernier (recette iPhone du
-            // 07/11/2026, y-format-cadres, Hermann : « Récapitulatif : tableau des objectifs, la valeur du buy out doit être placée au
-            // dernier tour, pas au premier. ») ; sa valeur reste la première du mouvement. [Buy-out au premier tour — remplacé.]
-            const role = movementRole(item);
-            const once = model === "FOR_TIME" && role !== "TOUR";
-            const onceAt = role === "BUY_OUT" ? count - 1 : 0;
+            // [Buy-in / buy-out du For time : une seule exécution — buy-in au premier tour, buy-out au dernier (recette iPhone du
+            // 07/11/2026, y-format-cadres) — remplacé le 14/11/2026 (règles de Hermann, FT-4, FT-12) : buy-in et buy-out ont leurs
+            // propres séries, affichées dans leur tableau (S1…Sn) ; une ligne plus courte laisse ses colonnes en trop vides.]
+            const own = rowCount?.(item) ?? count;
             return (
               <View key={item.exercise.id} style={styles.seriesValueLine} testID={`${prefix}-${index}-values`}>
                 {columns.map((at) => {
-                  if (once && at !== onceAt) return <View key={at} style={styles.column} />;
-                  // Rang de la valeur dans les données (buy-in / buy-out : la seule valeur du mouvement).
-                  const slot = once ? 0 : at;
+                  if (at >= own) return <View key={at} style={styles.column} />;
+                  const slot = at;
                   const objective = objectiveAt(values, slot);
                   const label = tt.cellLabel.replace("{movement}", item.exercise.name).replace("{column}", heading(at));
                   return (
@@ -1272,6 +1366,9 @@ const styles = StyleSheet.create({
   // Colonne Mouvement : de x = 16 jusqu'à 12 avant la première colonne de valeurs.
   nameArea: { flex: 1, minWidth: 0, marginRight: TABLE_LAYOUT.nameGap },
   name: { position: "absolute", top: TABLE_LAYOUT.nameTop, left: 0, right: 0, height: 16, fontFamily: "Inter_400Regular", fontSize: 13, lineHeight: 16, color: LABEL },
+  // For time (FT-3, 14/11/2026) : nom touchable, ouvre la modale des paramètres ; zone de la hauteur du nom et de son étiquette.
+  namePress: { position: "absolute", top: 0, left: 0, right: 0, height: TABLE_LAYOUT.tagTop },
+  nameLink: { color: valueFieldColors.editable },
   tag: { position: "absolute", top: TABLE_LAYOUT.tagTop, left: 0, right: 0, height: 13 },
   tagRow: { flexDirection: "row", alignItems: "center", height: 13 },
   // Étiquette : Inter Semi Bold 11 ; parenthèses, virgule et ±kg en bleu, « rép. » / « durée » en gris.
@@ -1299,6 +1396,7 @@ const styles = StyleSheet.create({
   },
   failureText: { fontFamily: "Inter_600SemiBold", fontWeight: "600", color: valueFieldColors.readOnly },
   fieldSlot: { alignItems: "center" },
+  cellAlignRight: { textAlign: "right" },
   // Cellule de tableau : cadre de 44 × 24, rayon 10, marge horizontale 0, sans fond une fois remplie (A §4.5, B §4.5).
   tableField: { height: TABLE_LAYOUT.cellHeight, minHeight: TABLE_LAYOUT.cellHeight, paddingHorizontal: 0, backgroundColor: "transparent" },
   // Charge : « (12 kg) », Inter Regular 11, bleu, hauteur 13, sans cadre (A §4.4, B §4.4).

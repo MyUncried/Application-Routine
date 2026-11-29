@@ -431,7 +431,9 @@ async function assembleRecords(
     };
     const checked = validateMovement(movement);
     if (!checked.ok) {
-      throw new Error("Persisted movement does not satisfy the movement contract.");
+      // Recette iPhone du 20/11/2026 : le Mouvement et la règle en cause sont nommés, pour un diagnostic sans accès à la base.
+      const fields = checked.violations.map((violation) => `${violation.field}:${violation.code}`).join(", ");
+      throw new Error(`Persisted movement does not satisfy the movement contract. ${row.id} « ${row.name} » — ${fields}`);
     }
     records.set(row.id, { movement, mediaLinks, createdAt: row.created_at, updatedAt: row.updated_at });
   }
@@ -502,6 +504,20 @@ export class SqliteMovementRepository implements MovementRepository {
     return created;
   }
 
+  /**
+   * Lecture dans une transaction, sur la connexion de la transaction (catalogue autonome, CA-3/CA-4) :
+   * juste après une écriture, la connexion principale peut relire un instantané antérieur (même
+   * incident que `create`). Lecture seule ; aucune écriture n'est faite par `read`.
+   */
+  async readFresh<T>(read: (repository: MovementRepository) => Promise<T>): Promise<T> {
+    let result: { value: T } | null = null;
+    await this.database.withExclusiveTransactionAsync(async (transaction) => {
+      result = { value: await read(new SqliteMovementRepository(transaction, this.uuidFactory, this.now)) };
+    });
+    if (result === null) throw new Error("Movement fresh read did not complete.");
+    return (result as { value: T }).value;
+  }
+
   async findById(id: string): Promise<Movement | null> {
     const records = await readMovementRecords(this.database, [id]);
     return records.get(id)?.movement ?? null;
@@ -518,6 +534,14 @@ export class SqliteMovementRepository implements MovementRepository {
     );
     const records = await assembleRecords(this.database, rows);
     return rows.map((row) => records.get(row.id)!.movement);
+  }
+
+  async countAllOccurrences(): Promise<ReadonlyMap<string, number>> {
+    const rows = await this.database.getAllAsync<{ movement_id: string; count: number }>(
+      `SELECT source_movement_id AS movement_id, COUNT(*) AS count FROM activities
+       WHERE source_movement_id IS NOT NULL GROUP BY source_movement_id`,
+    );
+    return new Map(rows.map((row) => [row.movement_id, row.count]));
   }
 
   async countOccurrences(id: string, excludingSessionId?: string): Promise<number> {
@@ -663,6 +687,35 @@ export class SqliteMovementRepository implements MovementRepository {
       }
       const expected = new Set(members);
       if (orderedIds.length !== members.length || new Set(orderedIds).size !== members.length || orderedIds.some((id) => !expected.has(id))) {
+        outcome = { status: "INVALID_ORDER" };
+        return;
+      }
+      await writeGroupOrder(transaction, groupId, orderedIds, this.now());
+      outcome = { status: "OK", members: await this.readGroup(transaction, groupId) };
+    });
+    return outcome;
+  }
+
+  async setFamilyOrder(groupId: string, orderedIds: readonly string[]): Promise<MovementGroupOutcome> {
+    let outcome: MovementGroupOutcome = { status: "NOT_FOUND" };
+    await this.database.withExclusiveTransactionAsync(async (transaction) => {
+      if (orderedIds.length === 0 || new Set(orderedIds).size !== orderedIds.length) {
+        outcome = { status: "INVALID_ORDER" };
+        return;
+      }
+      for (const id of orderedIds) {
+        const row = await transaction.getFirstAsync<{ level_group_id: string | null }>(
+          "SELECT level_group_id FROM movements WHERE id = ?",
+          [id],
+        );
+        if (!row) return;
+        if (row.level_group_id !== null && row.level_group_id !== groupId) {
+          outcome = { status: "ALREADY_IN_GROUP" };
+          return;
+        }
+      }
+      const listed = new Set(orderedIds);
+      if ((await groupMemberIds(transaction, groupId)).some((id) => !listed.has(id))) {
         outcome = { status: "INVALID_ORDER" };
         return;
       }

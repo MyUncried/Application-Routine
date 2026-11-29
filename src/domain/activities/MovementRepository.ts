@@ -90,6 +90,12 @@ export interface MovementRepository {
    * (celle du brouillon en cours, dont l'éditeur compte lui-même les occurrences).
    */
   countOccurrences(id: string, excludingSessionId?: string): Promise<number>;
+  /**
+   * Occurrences de Séance de tous les Mouvements en une lecture (recette iPhone du 19/11/2026 : chargement du
+   * Catalogue des Mouvements, une requête par Mouvement auparavant). Mouvement absent de la table : 0.
+   * Facultatif : sans lui, `countOccurrences` est appelé pour chaque Mouvement.
+   */
+  countAllOccurrences?(): Promise<ReadonlyMap<string, number>>;
   /** Suppression explicite, refusée si une occurrence de Séance le référence (MFN-03, R-3). */
   delete(id: string): Promise<DeleteMovementOutcome>;
   /**
@@ -101,6 +107,13 @@ export interface MovementRepository {
   insertAfter(movementId: string, originId: string): Promise<MovementGroupOutcome>;
   /** Réordonne le groupe : `orderedIds` doit être une permutation exacte de ses membres. */
   reorder(groupId: string, orderedIds: readonly string[]): Promise<MovementGroupOutcome>;
+  /**
+   * Familles des fiches importées (11/11/2026) : écrit le groupe `groupId` dans l'ordre `orderedIds`
+   * (membres actuels, archivés compris, et Mouvements sans groupe qui y entrent), dans une transaction.
+   * `INVALID_ORDER` si un membre actuel manque ou en double ; `ALREADY_IN_GROUP` si un Mouvement est dans
+   * un autre groupe ; `NOT_FOUND` si un Mouvement est introuvable. Rien n'est écrit en cas de refus.
+   */
+  setFamilyOrder(groupId: string, orderedIds: readonly string[]): Promise<MovementGroupOutcome>;
   /**
    * Retire le Mouvement de son groupe ; les autres membres gardent leur contenu
    * et leur identité, le groupe garde son identifiant (singleton compris).

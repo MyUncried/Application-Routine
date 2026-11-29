@@ -2,6 +2,7 @@ import { Image } from "expo-image";
 import { useFocusEffect, useRouter } from "expo-router";
 import {
   useCallback,
+  useContext,
   useEffect,
   useMemo,
   useReducer,
@@ -22,17 +23,32 @@ import {
 } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
-import type {
-  ExecutionProjection,
-  NextView,
+import { formatLocalDate } from "@/domain/planning/Routine";
+import type { Frame } from "@/domain/execution/kernel";
+import { AMRAP_PILOT, type AmrapLocal } from "@/domain/execution/policies/amrap";
+import { DEATH_BY_PILOT, type DeathByLocal } from "@/domain/execution/policies/deathBy";
+import { EMOM_PILOT, type EmomLocal } from "@/domain/execution/policies/emom";
+import { FOR_TIME_PILOT, type ForTimeLocal } from "@/domain/execution/policies/forTime";
+import {
+  amrapRoundLeafOf,
+  formatKindOfLeaf,
+  planLeafOf,
+  projectExecution,
+  type ExecutionProjection,
+  type NextView,
 } from "@/domain/execution/projection";
+import { roundMovementOf, seriesLines, type OccurrenceResult } from "@/domain/execution/results";
 import type { Profile } from "@/domain/preferences/Profile";
 import { profileGuidance } from "@/domain/preferences/Profile";
 import { parseGuidanceSettings } from "@/domain/preferences/guidanceSettings";
 import { effectiveGuidance, type SessionGuidance } from "@/domain/sessions/sessionGuidance";
 import { ExecutionCornerBadge } from "@/features/execution/ExecutionCornerBadge";
+import { assignCorners, badgePlacement, cornerScenarioOf, type CornerItem, type CornerSlot } from "@/features/execution/executionCorners";
+import { ExecutionClosureSheet } from "@/features/execution/ExecutionClosureSheet";
 import { ExecutionTimerRing } from "@/features/execution/ExecutionTimerRing";
-import { ringColorOf, ringMotion } from "@/features/execution/timerRing";
+import { ExecutionMaxEntrySheet } from "@/features/execution/ExecutionMaxEntrySheet";
+import { ExecutionPartialRepetitionsSheet } from "@/features/execution/ExecutionPartialRepetitionsSheet";
+import { ringColorOf, ringMotion, ringSegmentsOf, type RingSegment } from "@/features/execution/timerRing";
 import { useProfileService } from "@/features/preferences/ProfileServiceContext";
 import { reclaimExecutionAudio, releaseExecutionAudio } from "@/infrastructure/audio/ExecutionSounds";
 import { colors, layout, spacing, type } from "@/shared/ui/tokens";
@@ -40,10 +56,27 @@ import { colors, layout, spacing, type } from "@/shared/ui/tokens";
 import { ExecutionDialog } from "./ExecutionDialog";
 import {
   ExecutionBlockedError,
+  type ActiveExecution,
   type PreparedExecution,
 } from "./ExecutionService";
+import { PlanningServiceContext } from "@/features/planning/PlanningServiceContext";
+
 import { useExecution } from "./ExecutionServiceContext";
-import { executionStrings as t, formatClock } from "./executionStrings";
+import { strings } from "@/shared/i18n";
+
+import { nextInChain, type ExecutionChain, type ExecutionOrigin } from "./executionChain";
+import { compositionFingerprint, sessionOutline, startScreenMode } from "./beforeSession";
+import { BeforeSessionScreen } from "./BeforeSessionScreen";
+import { capturedValues, endStateOf, exerciseTally, plannedExerciseCount, seriesRepetitionWrites } from "./endSession";
+import { EndSessionScreen } from "./EndSessionScreen";
+import { SESSION_CAMERA_IN_BUILD, takeSessionPhoto } from "@/infrastructure/media/SessionPhotoCamera";
+import { deleteSessionPhoto, storeSessionPhoto } from "@/infrastructure/media/SessionPhotoStore";
+import { sessionPhotoRecipients } from "./sessionPhotoSharing";
+import { startScreenStore } from "./startScreenStore";
+import { useOptionalProgramService } from "@/features/programs/ProgramServiceContext";
+import { formatClock } from "./executionStrings";
+
+const t = strings.execution;
 
 /** Délai avant de rendre la session audio en fin de séance : fanfare puis « Bravo, séance terminée ». */
 const RELEASE_AUDIO_AFTER_END_MS = 4000;
@@ -65,6 +98,11 @@ const RELEASE_AUDIO_AFTER_END_MS = 4000;
  * chrono circulaire, progression segmentée par Tours) reste à qualifier sur iPhone.
  */
 
+/** Synthèse de la séance : ligne d'un Exercice exécuté, ou tours d'un bloc AMRAP regroupés (recette du 18/11/2026, amrap-1). */
+type EndGroup =
+  | { readonly kind: "ROW"; readonly occurrence: OccurrenceResult }
+  | { readonly kind: "AMRAP"; readonly block: string; readonly singleMovement: boolean; readonly occurrences: OccurrenceResult[] };
+
 type Dialog =
   | { readonly kind: "RESET"; readonly target: string }
   | { readonly kind: "NEXT"; readonly target: string }
@@ -73,10 +111,21 @@ type DialogView = Omit<ComponentProps<typeof ExecutionDialog>, "visible">;
 
 export function ExecutionScreen({
   sessionId,
+  chain = null,
+  origin = null,
+  chainPain = null,
 }: {
   readonly sessionId: string | null;
+  /** D-577 point 4 : douleur choisie avant la première séance du parcours, appliquée aux séances suivantes (route, sans persistance). */
+  readonly chainPain?: number | null;
+  /** D-534 : séance d'une routine à plusieurs séances (orchestration au-dessus du moteur, `executionChain`). */
+  readonly chain?: ExecutionChain | null;
+  /** Occurrence de routine d'où la séance est lancée : l'Exécution y est rattachée (recette du 19/11/2026 au soir). */
+  readonly origin?: ExecutionOrigin | null;
 }) {
   const { service, signals, screenAwake } = useExecution();
+  // D-553 (21/11/2026) : rattachement automatique d'une séance lancée hors Agenda (planification facultative : absente en test).
+  const planning = useContext(PlanningServiceContext);
   const profileService = useProfileService();
   const router = useRouter();
   const insets = useSafeAreaInsets();
@@ -84,6 +133,10 @@ export function ExecutionScreen({
   const [prepared, setPrepared] = useState<PreparedExecution | null>(null);
   const [blocked, setBlocked] = useState(false);
   const [dialog, setDialog] = useState<Dialog>(null);
+  // EMOM en durée (précision de Hermann du 18/11/2026) : bascules effort / retenue de la fenêtre en cours, voir `advanceHoldMarks`.
+  const [holdMarks, setHoldMarks] = useState<HoldMarks>(NO_HOLD_MARKS);
+  // Constat e) du 18/11/2026 (ligne n° 50) : instants de changement de mouvement dans l'intervalle en cours, voir `advanceMoveMarks`.
+  const [moveMarks, setMoveMarks] = useState<MoveMarks>(NO_MOVE_MARKS);
   // Action de dialogue en cours : le dialogue reste affiché jusqu'à la fin de ses commandes, pour qu'aucun
   // autre dialogue (Pause) n'apparaisse entre-temps (recette PRE-10 du 09/11/2026).
   const [dialogBusy, setDialogBusy] = useState(false);
@@ -93,6 +146,15 @@ export function ExecutionScreen({
   // Étape affichée et provenance du dernier changement d'étape (fondus du départ, recette du 13/11/2026).
   // Largeur de la zone du cercle, pour les cadres en coin (recette du 13/11/2026).
   const [ringAreaWidth, setRingAreaWidth] = useState<number | null>(null);
+  // PRE-11, correction 3 : modale « Répétitions partielles » de l’arrêt d’un For time.
+  const [partialOpen, setPartialOpen] = useState(false);
+  // Durée tenue relevée à l'ouverture de la modale pendant un exercice en durée (For time, 16/11/2026, règle 6).
+  const [partialHeldMs, setPartialHeldMs] = useState<number | null>(null);
+  // Recette du 17/11/2026 (ft-arret-serie, ft-arret-duree) : instant de l’appui sur « Arrêt » du For time en cours, retenu
+  // comme fin du temps enregistré, la validation pouvant venir plus tard (le chrono continue derrière la modale).
+  const [partialStopAtMs, setPartialStopAtMs] = useState<number | null>(null);
+  // Exercice et nature de la modale, figés à l'appui : la borne peut ouvrir la Clôture pendant que la modale reste ouverte.
+  const [partialOf, setPartialOf] = useState<{ readonly name: string | null; readonly inSeries: boolean; readonly targetText: string | null }>({ name: null, inSeries: false, targetText: null });
   const [stepView, setStepView] = useState<StepView>({ step: "", ahead: false, countdown: false, continues: false, fromAhead: false, fromCountdown: false, fromSame: false });
   // Choix fait pendant la séance avec les interrupteurs Sons et Voix ; `null` : état initial (Séance, sinon Profil).
   const [soundChoice, setSoundChoice] = useState<boolean | null>(null);
@@ -188,6 +250,52 @@ export function ExecutionScreen({
     };
   }, [active, service, sessionId]);
 
+  // —————————————————————————————— écran « Avant la séance » (D-577, D-427, 27/11/2026)
+  // Option douleur : lancement depuis une occurrence de routine rattachée à un Programme dont le suivi est actif (D-427). Avant la
+  // séance, elle n'est demandée que sur la première séance d'un parcours (`startScreenMode`) ; à la fin de la séance (D-578), à
+  // chaque séance concernée. `null` : en cours de lecture.
+  const programService = useOptionalProgramService();
+  const chainRankOrOne = chain?.rank ?? 1;
+  const [painLookup, setPainLookup] = useState<boolean | null>(null);
+  const originRoutineId = origin?.routineId ?? null;
+  const originOccurrenceKey = origin?.occurrenceKey ?? null;
+  const painLookupNeeded = originRoutineId !== null && originOccurrenceKey !== null && programService !== null;
+  useEffect(() => {
+    if (!painLookupNeeded || originRoutineId === null || originOccurrenceKey === null || programService === null) return;
+    let cancelled = false;
+    programService.painOptionFor(originRoutineId, originOccurrenceKey).then(
+      (value) => {
+        if (!cancelled) setPainLookup(value);
+      },
+      () => {
+        if (!cancelled) setPainLookup(false);
+      },
+    );
+    return () => {
+      cancelled = true;
+    };
+  }, [painLookupNeeded, originRoutineId, originOccurrenceKey, programService]);
+  const painOption = painLookupNeeded ? painLookup : false;
+  const fingerprint = useMemo(() => (prepared?.status === "ready" ? compositionFingerprint(prepared.snapshot) : null), [prepared]);
+  const outline = useMemo(() => (prepared?.status === "ready" ? sessionOutline(prepared.snapshot) : []), [prepared]);
+  const beforeMode = useMemo(() => {
+    if (fingerprint === null || painOption === null || prepared?.status !== "ready") return null;
+    return startScreenMode({
+      showSetting: startScreenStore.state().showStartScreen,
+      dismissedFingerprint: startScreenStore.dismissedFingerprint(prepared.snapshot.sessionId),
+      fingerprint,
+      painOption,
+      rank: chainRankOrOne,
+    });
+  }, [fingerprint, painOption, prepared, chainRankOrOne]);
+  // Douleur du parcours : choisie sur la première séance, reçue par la route pour les suivantes ; transmise à la séance suivante.
+  const chosenPain = useRef<number | null>(chainPain);
+  // Réponse de Hermann du 27/11/2026 (point 4) : l'écran revenu alors que la séance avait été exclue (composition changée) a la case
+  // « Ne plus afficher cet écran » cochée par défaut.
+  const dismissedBefore = useMemo(() => prepared?.status === "ready" && startScreenStore.dismissedFingerprint(prepared.snapshot.sessionId) !== null, [prepared]);
+  const showBefore = active === null && !blocked && prepared?.status === "ready" && beforeMode !== null && beforeMode !== "NONE";
+  const preview = showBefore && prepared?.status === "ready" ? prepared.projection : null;
+
   // Rafraîchissement d'affichage et signaux récents ; retour au premier plan : réconciliation (RM-067).
   const running = active !== null && active.state.status !== "FINISHED";
   useEffect(() => {
@@ -216,8 +324,15 @@ export function ExecutionScreen({
         // Recette du 13/11/2026 (Hermann : « Au point d’arrêt sortir de l’application met la séance en pause ; mais quand on
         // revient on a un écran sans voile et d’autres valeurs, il faut réappuyer sur démarrer pour atteindre le point
         // d’arrêt de nouveau ») : le Point d’arrêt attend déjà ; il n’est pas mis en Pause.
-        const leaf = service.current()?.state.leaf?.spec.kind;
-        if (leaf !== "STOP_POINT") void service.dispatch({ type: "PAUSE", reason: "USER" }).catch(() => undefined);
+        const leaf = service.current()?.state.leaf?.spec;
+        // PRE-11, correction 4 (14/11/2026, modale bloquée) : une saisie de résultat (Clôture) n'est pas mise en Pause — en
+        // Pause, sa validation était refusée en silence (le noyau n'accepte SUBMIT qu'en cours) et la feuille masquait
+        // Redémarrer et Arrêt : plus aucune sortie. Même traitement que le Point d'arrêt.
+        // Registre ch07 (16/11/2026, Hermann : « Le chrono continue », classe A, ch10 « L'Exécution continue à progresser lorsque
+        // l'application passe en arrière-plan… ») : pendant le travail d'un For time, aucune mise en Pause ; le temps est
+        // recalculé au retour depuis les horodatages (TICK de `onForeground`).
+        if (leaf?.kind !== "STOP_POINT" && leaf?.end !== "INTERACTION" && !inForTimeWork(service.current()?.state.frames ?? []))
+          void service.dispatch({ type: "PAUSE", reason: "USER" }).catch(() => undefined);
         // Recette du 11/11/2026 (Hermann, m2, second essai) : hors de la séance, la musique retrouve son volume.
         releaseExecutionAudio();
       }
@@ -230,8 +345,13 @@ export function ExecutionScreen({
 
   // Recette du 13/11/2026 : une Exécution retrouvée en Pause sur un Point d’arrêt (Pause d’arrière-plan antérieure,
   // reprise après fermeture) revient à l’attente du Point d’arrêt. L’Arrêt (Pause « dialogue » puis Arrêt) n’est pas visé.
+  // PRE-11, correction 4 : de même, une saisie de résultat retrouvée en Pause (Pause d'arrière-plan d'une version antérieure,
+  // reprise après fermeture) reprend, pour que sa validation soit acceptée.
   const pausedAtStopPoint =
-    active !== null && active.state.status === "PAUSED" && active.state.leaf?.spec.kind === "STOP_POINT" && active.state.pause?.reason !== "DIALOG";
+    active !== null &&
+    active.state.status === "PAUSED" &&
+    (active.state.leaf?.spec.kind === "STOP_POINT" || active.state.leaf?.spec.end === "INTERACTION") &&
+    active.state.pause?.reason !== "DIALOG";
   useEffect(() => {
     if (pausedAtStopPoint) void service.dispatch({ type: "RESUME" }).catch(() => undefined);
   }, [pausedAtStopPoint, service]);
@@ -260,7 +380,88 @@ export function ExecutionScreen({
     return () => subscription.remove();
   }, [running]);
 
-  const projection = active === null ? null : service.project();
+  const live = active === null ? null : service.project();
+  // Recette du 17/11/2026 (ftr2-modale-borne, Hermann : « Lorsqu'on laisse le temps filer pendant que la modale d'arrêt défile : il faut
+  // s'arrêter sur la fin du dernier exercice et ne pas changer d'écran ; il faut aller directement à la synthèse de la séance quand on
+  // ferme la modale, ne pas exécuter le compte à rebours de la fin de séance ») : la modale de l'Arrêt ouverte, dès que l'exercice affiché à
+  // l'appui se termine (exercice suivant, fin du For time, Durée maximum), l'écran reste figé sur sa dernière image ; hors du travail du For
+  // time (fin de séance, élément suivant), la suite est suspendue. La coche arrête la séance (synthèse), au temps de l'appui. [Écran de
+  // l'exercice suivant, fenêtre Résultat, puis compte à rebours de la fin — remplacés.]
+  // Dernière image de l'étape retenue, relevée à chaque notification du service tant que la modale est ouverte ; au premier changement
+  // d'étape, elle devient l'image figée (posée dans la même notification que le nouvel état : aucune image de l'étape suivante ne passe).
+  const lastOnStep = useRef<ExecutionProjection | null>(null);
+  const [frozenView, setFrozenView] = useState<ExecutionProjection | null>(null);
+  // Recette du 18/11/2026 (Hermann, borne pendant un exercice en durée : « il remet le compte à rebours de durée à l'objectif, et
+  // remplis l'anneau en vert. Il ne faut pas ») : dernier état du moteur pendant le travail, reprojeté à l'instant de la fin (borne ou
+  // fin de l'étape) ; la dernière image notifiée pouvait dater du lancement de la durée. [Dernière image notifiée — remplacé.]
+  const lastWork = useRef<ActiveExecution | null>(null);
+  const [capView, setCapView] = useState<ExecutionProjection | null>(null);
+  useEffect(
+    () =>
+      service.subscribe(() => {
+        const now = service.project();
+        if (now === null) return;
+        // Recette du 18/11/2026 (Hermann, For time arrêté par la limite de temps pendant un exercice en répétitions : « Je ne veux pas de
+        // cet écran résultat à la fin » ; « Je ne veux pas de fin de séance lorsqu'on a validé la modale ») : dernière image du travail du
+        // For time, figée dès que la borne ouvre la Clôture, jusqu'à la synthèse. [Écran « Résultat », puis Fin de séance — remplacés.]
+        const previous = lastWork.current;
+        const active = service.current();
+        const endedAtMs = active === null ? null : forTimeWorkEndedAt(active.state.frames);
+        const endView = (fallback: ExecutionProjection) =>
+          previous === null ? fallback : projectExecution(previous.plan, previous.state, endedAtMs ?? service.now());
+        // PRE-11 (T3) : de même à l'échéance d'un bloc AMRAP (arbitrage de Hermann du 18/11/2026 : « écran figé à l'échéance »).
+        // PRE-11 (T4) : de même à la fenêtre manquée d'un Death by (même arbitrage : « écran figé à l'échéance »).
+        const nowWork = now.status === "RUNNING" && freezesAtEnd(now.format?.kind) && now.format?.phase === "WORK";
+        if (nowWork) lastWork.current = active;
+        if (now.phase === "CLOSURE" && freezesAtEnd(now.format?.kind) && now.format?.interrupted !== null && now.format?.interrupted !== undefined) {
+          if (previous !== null) setCapView((current) => current ?? endView(now));
+        } else if (now.phase !== "SESSION_END" && now.status !== "FINISHED") setCapView(null);
+        const step = lastOnStep.current;
+        if (step === null) return;
+        const onStep = nowWork && forTimeLike(now.format?.kind) && now.target === step.target;
+        if (onStep) lastOnStep.current = now;
+        else setFrozenView((current) => current ?? endView(step));
+      }),
+    [service],
+  );
+  // Troisième recette du 17/11/2026 (ftr3-modale-duree : à l'issue du temps limite, « Durée retenue […] en fonction du type d'exercice ») :
+  // dernier relevé de l'exercice en durée en cours (notification du service), pour la durée tenue jusqu'à la Durée maximum.
+  const [durationSample, setDurationSample] = useState<{ readonly heldMs: number; readonly running: boolean; readonly elapsedMs: number } | null>(null);
+  useEffect(
+    () =>
+      service.subscribe(() => {
+        const now = service.project();
+        const active = now?.format?.phase === "WORK" ? now.format.duration : null;
+        if (active === null || active === undefined || active.state === "PENDING") return;
+        setDurationSample({ heldMs: Math.max(0, active.totalMs - active.remainingMs), running: active.state === "RUNNING", elapsedMs: now?.format?.elapsedMs ?? 0 });
+      }),
+    [service],
+  );
+  const releaseFreeze = () => {
+    lastOnStep.current = null;
+    setFrozenView(null);
+  };
+  const liveForTimeWork = live !== null && live.status === "RUNNING" && forTimeLike(live.format?.kind) && live.format?.phase === "WORK";
+  const frozen = partialOpen && frozenView !== null && live !== null && live.status !== "FINISHED";
+  // Borne atteinte (recette du 18/11/2026) : l'écran reste sur le dernier exercice pendant la Clôture, et pendant la Fin de séance qui suit
+  // aussitôt sautée.
+  const capFrozen = !frozen && capView !== null && live !== null && live.status !== "FINISHED" && (live.phase === "CLOSURE" || live.phase === "SESSION_END");
+  const still = frozen || capFrozen;
+  // D-577 : avant le départ, l'écran d'exécution est rendu en fond sous l'écran « Avant la séance », avec la projection de la séance
+  // préparée (état initial du moteur, sans démarrage).
+  const projection = frozen ? frozenView : capFrozen ? capView : (live ?? preview);
+  const liveTarget = typeof live?.target === "string" ? live.target : null;
+  const skipSessionEnd = capFrozen && live?.status === "RUNNING" && live.phase === "SESSION_END" && liveTarget !== null;
+  useEffect(() => {
+    if (!skipSessionEnd || liveTarget === null) return;
+    void service.dispatch({ type: "NEXT", validated: true }, liveTarget).catch(() => undefined);
+  }, [skipSessionEnd, liveTarget, service]);
+  const liveStatus = live?.status ?? null;
+  const livePhase = live?.phase ?? null;
+  useEffect(() => {
+    if (!frozen || liveForTimeWork || liveStatus !== "RUNNING" || livePhase === "CLOSURE") return;
+    void service.dispatch({ type: "PAUSE", reason: "DIALOG" }).catch(() => undefined);
+  }, [frozen, liveForTimeWork, liveStatus, livePhase, service]);
 
   // Recette du 12/11/2026 (Hermann, e1e : « L'annonce doit s'arrêter net à la pause, et reprendre au début lorsqu'on
   // recommence l'exercice »).
@@ -278,19 +479,136 @@ export function ExecutionScreen({
     if (prepared?.status !== "ready" || starting.current) return;
     starting.current = true;
     try {
-      await service.start(prepared);
+      // D-553 (21/11/2026, spécification § 4) : une séance lancée hors Agenda (ni occurrence ni chaîne) est rattachée au créneau
+      // autonome éligible du jour ; sinon elle reste « Hors planification ». Le moteur est inchangé : seul le lien change.
+      const link =
+        origin !== null
+          ? { routineId: origin.routineId, occurrenceKey: origin.occurrenceKey, rank: chain?.rank ?? origin.rank ?? 1 }
+          : chain === null && planning !== null
+            ? await planning.autoAttachment(prepared.snapshot.sessionId, new Date(service.now())).catch(() => null)
+            : null;
+      await service.start(prepared, link ?? undefined);
+      // D-427 / D-577 (réponse de Hermann du 27/11/2026, « Oui il faut la stocker ») : douleur avant la séance enregistrée sur
+      // l'Exécution démarrée ; dans un parcours, la valeur saisie sur la première séance l'est sur l'Exécution de chaque séance.
+      const pain = chosenPain.current;
+      const executionId = service.current()?.executionId ?? null;
+      if (pain !== null && executionId !== null && programService !== null)
+        await programService.recordPainBefore(executionId, pain).catch((error: unknown) => console.error("La douleur n'a pas pu être enregistrée.", error));
     } catch (error) {
       if (error instanceof ExecutionBlockedError) setBlocked(true);
     } finally {
       starting.current = false;
     }
-  }, [prepared, service]);
+  }, [prepared, service, origin, chain, planning, programService]);
 
+  /**
+   * D-577 : départ depuis l'écran « Avant la séance ». La douleur (option du Programme, D-427) est retenue pour la chaîne et
+   * enregistrée au démarrage (`start`) ; la case « Ne plus afficher cet écran » enregistre l'empreinte de la composition de cette
+   * séance, décochée elle retire l'exclusion. [À CLARIFIER « douleur non enregistrée » — levé par la réponse de Hermann du
+   * 27/11/2026 : « Oui il faut la stocker ».]
+   */
+  const startFromBefore = useCallback(
+    (pain: number | null, dismiss: boolean) => {
+      if (pain !== null) chosenPain.current = pain;
+      if (prepared?.status === "ready" && fingerprint !== null) {
+        if (dismiss) startScreenStore.dismiss(prepared.snapshot.sessionId, fingerprint);
+        else if (beforeMode === "FULL" && painOption === false) startScreenStore.undismiss(prepared.snapshot.sessionId);
+      }
+      void start();
+    },
+    [prepared, fingerprint, start, beforeMode, painOption],
+  );
+
+  // D-577 : écran désactivé (réglage, ou case pour cette séance) sans option douleur : la séance démarre aussitôt.
+  const autoStarted = useRef(false);
+  useEffect(() => {
+    if (beforeMode !== "NONE" || active !== null || blocked || autoStarted.current) return;
+    autoStarted.current = true;
+    void start();
+  }, [beforeMode, active, blocked, start]);
+
+  /**
+   * D-534 : une séance d'une routine terminée normalement ouvre la suivante (même route, rang + 1, sans empiler) ;
+   * l'Exécution est libérée AVANT la navigation (sinon `ExecutionBlockedError` au démarrage de la suivante). Après la
+   * dernière, ou après un arrêt volontaire, retour au calendrier comme pour une séance isolée.
+   * [À CLARIFIER (D-534) : après un arrêt volontaire, la suite doit être proposée (« Passer à la suivante » ou
+   * « Terminer ») ; formulation et dessin à définir — en attendant, l'arrêt termine la chaîne.]
+   */
   const close = useCallback(() => {
+    const finishedNormally = service.current()?.state.finish?.reason === "COMPLETED";
+    const startedAtMs = service.current()?.state.startedAtMs ?? null;
+    // D-577 point 4 : la douleur de la première séance suit la chaîne (paramètre de route, aucune persistance).
+    const next = chain !== null && finishedNormally ? nextInChain(chain, origin, chosenPain.current) : null;
     service.release();
-    if (router.canGoBack()) router.back();
+    if (next !== null) router.replace({ pathname: "/execution", params: next });
+    // Recette du 21/11/2026 (Hermann : « Après l'exécution d'une séance lancée depuis le catalogue, l'application ouvre
+    // l'Agenda à la date de l'exécution ») : séance lancée hors Agenda (ni chaîne ni occurrence) et commencée ; une reprise après
+    // interruption (route sans séance) garde le retour habituel.
+    // Diagnostic du 22/11/2026 (DIAG-CPU-MEMOIRE-2211) : `dismissTo` referme l'Exécution et rouvre les onglets déjà présents
+    // sous elle. [`navigate` — remplacé : il poussait un second jeu d'onglets au-dessus de l'Exécution, qui restait montée.]
+    else if (sessionId !== null && chain === null && origin === null && startedAtMs !== null) {
+      router.dismissTo({ pathname: "/calendar", params: { day: formatLocalDate(new Date(startedAtMs)), at: String(Date.now()) } });
+    } else if (router.canGoBack()) router.back();
     else router.replace("/");
-  }, [router, service]);
+  }, [chain, origin, router, service, sessionId]);
+
+  /**
+   * Recette du 19/11/2026 au soir (s19-voile, constat F) — enchaînement d'un parcours :
+   * - premier départ : l'écran de démarrage présente le parcours (« Séance 1 », « Séance 2 »… et leurs noms), avec
+   *   Démarrer et Retour ;
+   * - séance intermédiaire : pas de « Fin de séance » — la phase finale est passée dès qu'elle commence, l'écran
+   *   « Séance terminée » s'affiche, puis l'écran de transition de la séance suivante s'ouvre seul après
+   *   `CHAIN_AUTO_NEXT_MS` (sans bouton depuis la recette du 20/11/2026, constat F ; [Fermer l'ouvrait tout de suite — remplacé]). La dernière séance garde sa fin habituelle.
+   */
+  const chainRank = chain?.rank ?? 0;
+  const chainIds = chain?.sessionIds.join(",") ?? "";
+  const intermediate = chain !== null && chain.rank < chain.sessionIds.length;
+  const [routeNames, setRouteNames] = useState<readonly string[] | null>(null);
+  useEffect(() => {
+    if (chainRank !== 1) return;
+    let cancelled = false;
+    Promise.all(chainIds.split(",").map((id) => service.prepare(id))).then(
+      (list) => {
+        if (!cancelled) setRouteNames(list.map((item) => (item.status === "ready" ? item.plan.sessionName : "")));
+      },
+      () => undefined,
+    );
+    return () => {
+      cancelled = true;
+    };
+  }, [chainRank, chainIds, service]);
+  // D-577, réponse de Hermann du 27/11/2026 (« de la séance ») : le titre du cadre est toujours le nom de la séance, y compris pour
+  // la première séance d'un parcours. [Nom du parcours (routine d'origine) pour la première séance d'un parcours — remplacé.]
+
+  const phase = projection?.phase ?? null;
+  // Étape courante à confirmer (et non la Cible d’une série) : nommée hors du motif de la garde PRE4-1.1.
+  const stepTarget = typeof projection?.target === "string" ? projection.target : null;
+  useEffect(() => {
+    if (!intermediate || phase !== "SESSION_END" || status !== "RUNNING" || stepTarget === null) return;
+    void service.dispatch({ type: "NEXT", confirmed: true }, stepTarget);
+  }, [intermediate, phase, status, stepTarget, service]);
+
+  const endedNormally = active !== null && active.state.status === "FINISHED" && active.state.finish?.reason === "COMPLETED";
+  // Décision de Hermann du 27/11/2026 (point 2 : « Le même écran de fin, complet, s'affiche à chaque fin de séance », « y compris dans un
+  // parcours enchaîné ») : la séance intermédiaire terminée passe par l'écran de fin ; « Enregistrer » ouvre la séance suivante.
+  // [Ouverture automatique de la séance suivante après CHAIN_AUTO_NEXT_MS (recette du 20/11/2026, constat F) — remplacé.]
+
+  // Photo de fin de séance (point 4) : destinataires du partage automatique (point d'accroche du module de relation, vide aujourd'hui).
+  const [photoRecipients, setPhotoRecipients] = useState<readonly string[]>([]);
+  const recipientsSessionId = prepared?.status === "ready" ? prepared.snapshot.sessionId : null;
+  useEffect(() => {
+    if (recipientsSessionId === null) return;
+    let cancelled = false;
+    sessionPhotoRecipients({ sessionId: recipientsSessionId, routineId: originRoutineId, programId: null }).then(
+      (names) => {
+        if (!cancelled) setPhotoRecipients(names);
+      },
+      () => undefined,
+    );
+    return () => {
+      cancelled = true;
+    };
+  }, [recipientsSessionId, originRoutineId]);
 
   /** Ouvre une confirmation : l'Exécution est suspendue pendant l'affichage de la modale (ch13, Réinitialiser et Suivant). */
   const openDialog = useCallback(
@@ -328,8 +646,16 @@ export function ExecutionScreen({
     else void service.dispatch({ type: "NEXT" }, projection.target);
   }, [openDialog, projection, service]);
 
-  const toggleSound = () => setSoundChoice(!soundEnabled);
-  const toggleVoice = () => setVoiceChoice(!voiceEnabled);
+  // Seconde recette du 17/11/2026 (constat b : « Je ne peux plus désactiver le son et les annonces sur l'écran », non reproduit) :
+  // chaque appui est tracé dans le journal de développement pour le diagnostic.
+  const toggleSound = () => {
+    if (__DEV__) console.log(`[guidage] interrupteur Sons : ${soundEnabled ? "coupé" : "activé"}`);
+    setSoundChoice(!soundEnabled);
+  };
+  const toggleVoice = () => {
+    if (__DEV__) console.log(`[guidage] interrupteur Voix : ${voiceEnabled ? "coupée" : "activée"}`);
+    setVoiceChoice(!voiceEnabled);
+  };
 
   const paddings = useMemo(
     () => ({
@@ -340,7 +666,8 @@ export function ExecutionScreen({
   );
 
   // —————————————————————————————— avant le démarrage
-  if (active === null) {
+  // D-577 : avec l'écran « Avant la séance », l'écran d'exécution est rendu en fond (plus bas) ; sinon, attente ou séance non lançable.
+  if (active === null && preview === null) {
     const name = prepared?.status === "ready" ? prepared.plan.sessionName : "";
     return (
       <View style={[styles.screen, paddings]} testID="execution-screen">
@@ -372,32 +699,92 @@ export function ExecutionScreen({
               {t.blocked}
             </Text>
           ) : null}
-          {prepared?.status === "ready" && !blocked ? (
-            <Pressable
-              onPress={start}
-              accessibilityRole="button"
-              accessibilityLabel={t.start}
-              style={styles.startButton}
-              testID="execution-start"
-            >
-              <Text style={styles.startLabel}>{t.start}</Text>
-            </Pressable>
-          ) : null}
+          {/* D-577 (27/11/2026) : le départ se fait depuis l'écran « Avant la séance » (ou aussitôt, écran désactivé sans option
+              douleur). [Bouton Démarrer de cet écran — remplacé.] */}
           {prepared?.status === "ready" ? (
             <Text style={styles.estimate}>
               {estimateLabel(prepared.projection)}
             </Text>
           ) : null}
+          {chainRank === 1 && routeNames !== null ? (
+            <View style={styles.route} accessibilityRole="list" testID="execution-route">
+              <Text style={styles.routeTitle} accessibilityRole="header">
+                {t.chain.routeTitle}
+              </Text>
+              {routeNames.map((routeName, index) => (
+                <Text key={`${index}-${routeName}`} style={styles.routeItem} numberOfLines={1} testID={`execution-route-${index + 1}`}>
+                  {t.chain.routeItem(index + 1)}
+                  {routeName === "" ? "" : ` · ${routeName}`}
+                </Text>
+              ))}
+            </View>
+          ) : null}
         </View>
+        {/* D-577 : l'écran de transition entre séances (D-534, voile et encadré verts) est remplacé par la version « séances
+            suivantes » de l'écran « Avant la séance ». [ChainVeil — remplacé.] */}
       </View>
     );
   }
 
   // —————————————————————————————— fin minimale
-  if (projection === null || projection.status === "FINISHED") {
+  if (active !== null && (projection === null || projection.status === "FINISHED")) {
     const status = active.businessStatus ?? "INTERRUPTED";
     const occurrences = service.occurrences();
-    return (
+    const partials = service.partialRepetitions();
+    const emomOccurrence = (occurrence: OccurrenceResult) => formatKindOfLeaf(active.plan, occurrence.series[0]?.key ?? "") === "EMOM";
+    // Recette du 18/11/2026 (Hermann, amrap-1 : « Synthèse d'exercice, ne pas répéter le nom de l'exercice si c'est le même : Un exercice :
+    // Une ligne avec le nom de l'exercice puis par tour : Tour X + Nb de répétitions + Durée ; plusieurs exercices : une ligne par Tour X
+    // puis par mouvement : Nb de répétitions + durée ») : les tours d'un bloc AMRAP sont regroupés. [Une ligne « Nom · Tour X » par tour,
+    // statut et temps — remplacé pour l'AMRAP.] Buy-in et autres formats inchangés.
+    const groups: EndGroup[] = [];
+    for (const occurrence of occurrences) {
+      const round = amrapRoundLeafOf(active.plan, occurrence.series[0]?.key ?? "");
+      const last = groups[groups.length - 1];
+      if (round === null) groups.push({ kind: "ROW", occurrence });
+      else if (last !== undefined && last.kind === "AMRAP" && last.block === round.block) last.occurrences.push(occurrence);
+      else groups.push({ kind: "AMRAP", block: round.block, singleMovement: round.singleMovement, occurrences: [occurrence] });
+    }
+    const roundMovementText = (occurrence: OccurrenceResult) => {
+      const done = roundMovementOf(occurrence, (key) => amrapRoundLeafOf(active.plan, key)?.leaf, partials);
+      return [done.repetitions === null ? null : t.repetitions(done.repetitions), formatClock(done.activeMs)].filter((part): part is string => part !== null).join(" · ");
+    };
+    const nameOfOccurrence = (occurrence: OccurrenceResult) => active.plan.exercises[occurrence.exerciseId]?.name ?? "";
+    const tourOfOccurrence = (occurrence: OccurrenceResult) => occurrence.context?.circuit?.tour ?? 0;
+    const amrapGroup = (group: Extract<EndGroup, { kind: "AMRAP" }>) => {
+      if (group.singleMovement)
+        return (
+          <View key={group.block} style={styles.endRow} testID={`execution-end-amrap-${group.block}`}>
+            <Text style={styles.endRowName} numberOfLines={1}>
+              {nameOfOccurrence(group.occurrences[0]!)}
+            </Text>
+            {group.occurrences.map((occurrence) => (
+              <Text key={occurrence.occurrenceKey} style={styles.endRowStatus} testID={`execution-end-round-${occurrence.occurrenceKey}`}>
+                {`${t.tour} ${tourOfOccurrence(occurrence)} · ${roundMovementText(occurrence)}`}
+              </Text>
+            ))}
+          </View>
+        );
+      const tours = [...new Set(group.occurrences.map(tourOfOccurrence))];
+      return (
+        <View key={group.block} testID={`execution-end-amrap-${group.block}`}>
+          {tours.map((tour) => (
+            <View key={tour} style={styles.endRow} testID={`execution-end-tour-${group.block}-${tour}`}>
+              <Text style={styles.endRowName} numberOfLines={1}>
+                {`${t.tour} ${tour}`}
+              </Text>
+              {group.occurrences
+                .filter((occurrence) => tourOfOccurrence(occurrence) === tour)
+                .map((occurrence) => (
+                  <Text key={occurrence.occurrenceKey} style={styles.endRowStatus} testID={`execution-end-round-${occurrence.occurrenceKey}`}>
+                    {`${nameOfOccurrence(occurrence)} · ${roundMovementText(occurrence)}`}
+                  </Text>
+                ))}
+            </View>
+          ))}
+        </View>
+      );
+    };
+    const endView = (
       <View style={[styles.screen, paddings]} testID="execution-end">
         <Text style={styles.sessionName}>{active.plan.sessionName}</Text>
         <Text
@@ -414,7 +801,7 @@ export function ExecutionScreen({
           style={styles.endList}
           contentContainerStyle={styles.endListContent}
         >
-          {occurrences.map((occurrence) => (
+          {groups.map((group) => group.kind === "AMRAP" ? amrapGroup(group) : ((occurrence) => (
             <View
               key={occurrence.occurrenceKey}
               style={styles.endRow}
@@ -430,41 +817,114 @@ export function ExecutionScreen({
                 {occurrence.status === "PARTIAL"
                   ? t.end.exercisePartial
                   : t.end.exerciseCompleted}{" "}
-                · {formatClock(occurrence.activeMs)}
+                {/* Recette du 15/11/2026 (g7) : répétitions saisies pour la série interrompue. */}
+                {emomOccurrence(occurrence)
+                  ? ""
+                  : `${occurrence.series
+                      .flatMap((step) => (partials.has(step.key) ? [partials.get(step.key)!] : []))
+                      .map((count) => `· ${t.repetitions(count)} `)
+                      .join("")}· ${formatClock(occurrence.activeMs)}`}
               </Text>
+              {/* Recette EMOM du 18/11/2026 (Hermann : « Séance terminée, appui suivant à chaque série : le récapitulatif n'indique qu'une
+                  minute, pas les séries ni les répétitions » ; « Synthèse : mettre chaque série sur une ligne avec statut, nombre de séries /
+                  objectif ») : en EMOM, une ligne par Série — statut, réalisé / objectif ; le temps de travail cumulé n'est plus affiché.
+                  [Statut et temps actif de l'Exercice seuls — remplacé pour l'EMOM.] */}
+              {emomOccurrence(occurrence)
+                ? seriesLines(occurrence, (key) => planLeafOf(active.plan, key), partials).map((line) => (
+                    <Text key={line.series} style={styles.endRowStatus} testID={`execution-end-series-${occurrence.occurrenceKey}-${line.series}`}>
+                      {t.end.seriesLine(
+                        line.series,
+                        line.terminated ? t.end.exerciseCompleted : t.end.seriesNotTerminated,
+                        line.done === null ? "–" : line.mode === "DURATION" ? formatClock(line.done) : String(line.done),
+                        typeof line.target !== "number" ? undefined : line.mode === "DURATION" ? formatClock(line.target) : t.repetitions(line.target),
+                      )}
+                    </Text>
+                  ))
+                : null}
             </View>
-          ))}
+          ))(group.occurrence))}
         </ScrollView>
-        <Pressable
-          onPress={close}
-          accessibilityRole="button"
-          accessibilityLabel={t.close}
-          style={styles.startButton}
-          testID="execution-close"
-        >
-          <Text style={styles.startLabel}>{t.close}</Text>
-        </Pressable>
+        {/* Recette du 20/11/2026 (constat F — Hermann : « retirer le bouton "Terminer" de l'écran de "Séance terminée" des
+            séances intermédiaires ») : la séance suivante s'ouvre seule après CHAIN_AUTO_NEXT_MS. Une séance intermédiaire
+            arrêtée termine le parcours et garde son bouton. [Fermer ouvrait tout de suite la séance suivante — remplacé.] */}
+        {intermediate && endedNormally ? null : (
+          <Pressable
+            onPress={close}
+            accessibilityRole="button"
+            accessibilityLabel={t.close}
+            style={styles.startButton}
+            testID="execution-close"
+          >
+            <Text style={styles.startLabel}>{t.close}</Text>
+          </Pressable>
+        )}
+      </View>
+    );
+    // D-578 à D-581 (27/11/2026) : écran de fin de séance posé au-dessus de l'écran de la séance (rendu en fond, inerte), à la fin de
+    // chaque séance, parcours enchaîné compris (décision de Hermann du 27/11/2026, point 2). [Séance intermédiaire sans écran de fin,
+    // transition automatique — remplacé.]
+    const values = capturedValues(active.plan, occurrences, partials, (key) => planLeafOf(active.plan, key));
+    const tally = exerciseTally(occurrences, plannedExerciseCount(prepared?.status === "ready" ? prepared.snapshot : null));
+    const executionId = active.executionId;
+    return (
+      <View style={styles.beforeSessionHost} testID="execution-end-host">
+        <View style={styles.beforeSessionHost} pointerEvents="none">
+          {endView}
+        </View>
+        <EndSessionScreen
+          state={endStateOf(active.businessStatus)}
+          startedAt={new Date(active.state.startedAtMs ?? service.now())}
+          now={new Date(service.now())}
+          durationMs={projection?.sessionElapsedMs ?? 0}
+          done={tally.done}
+          total={tally.total}
+          values={values}
+          painOption={painOption === true}
+          cameraAvailable={SESSION_CAMERA_IN_BUILD}
+          onTakePhoto={takeSessionPhoto}
+          onDiscardPhoto={deleteSessionPhoto}
+          recipients={photoRecipients}
+          onSave={async ({ photoUri, repetitions, ...input }) => {
+            // Arbitrage de Hermann du 28/11/2026 (option A ajustée) : répétitions faites de toutes les séries affichées (cible par défaut,
+            // ou valeur corrigée), écrites dans le résultat de chaque série, avec le reste ; statut, durées et exercices terminés inchangés.
+            const seriesRepetitions = seriesRepetitionWrites(values, repetitions);
+            // Photo (point 4) : copie privée compressée, rattachée à l'enregistrement de la séance ; le fichier pris est ensuite effacé.
+            const photoPath = photoUri === null ? null : await storeSessionPhoto(photoUri, executionId);
+            if (programService !== null) await programService.finalizeExecution({ executionId, ...input, photoPath, seriesRepetitions });
+            if (photoUri !== null && photoUri !== photoPath) deleteSessionPhoto(photoUri);
+            // Point 3 : dans un parcours, la douleur « avant » de la séance suivante est la douleur ressentie saisie ici.
+            if (input.painAfter !== null) chosenPain.current = input.painAfter;
+            close();
+          }}
+        />
       </View>
     );
   }
 
   // —————————————————————————————— en cours
+  if (projection === null) return null;
   const phaseLabel =
     projection.phase === null ? "" : t.phases[projection.phase];
   // Recette du 13/11/2026 (Hermann : « Lors d’une pause ou une pause entre les côtés, retirer le sous-titre, et n’écrire
   // que Pause ») : titre « Pause » pour les deux, sans le nom de l’exercice dessous. [« Pause entre les côtés » — remplacé.]
   const pauseLike = projection.phase === "SERIES_PAUSE" || projection.phase === "SIDE_RECOVERY";
+  // Recette EMOM du 18/11/2026 (Hermann : « Le texte Repos doit prendre la place du nom de l’exercice, pas au centre ») : titre « Repos »
+  // pendant le repos d'une fenêtre (EMOM, Death by). [Nom de l'exercice en titre, « Repos » dans le cercle — remplacé.]
   const title =
     projection.phase === "ACTIVITY"
       ? (projection.exerciseName ?? "")
       : pauseLike
-        ? t.phases.SERIES_PAUSE
+        ? // Recette du 14/11/2026 : « Changez de côté » au changement de côté ; « Pause » entre les Séries.
+          t.phases[projection.phase === "SIDE_RECOVERY" ? "SIDE_RECOVERY" : "SERIES_PAUSE"]
         : phaseLabel;
   const viewOf = (dialog: NonNullable<Dialog>): DialogView =>
     dialog.kind === "RESET"
         ? {
             title: t.resetDialog.title,
-            message: t.resetDialog.message,
+            // Recette du 13/11/2026 (Hermann : « supprimer le texte sous le titre de la modale » ; « doubler la hauteur des
+            // deux boutons d'action »).
+            message: "",
+            tallActions: true,
             testID: "execution-reset-dialog",
             actions: [
               {
@@ -523,7 +983,9 @@ export function ExecutionScreen({
   // (symbole carré plein blanc sur fond rouge) ; aucun texte explicatif ») : la Pause n'ouvre plus de modale ; seules
   // les confirmations Réinitialiser et Suivant en gardent une. [Modale « Séance en pause » — remplacée.]
   const shownNow: NonNullable<Dialog> | null = dialog;
-  const paused = projection.status === "PAUSED";
+  // Recette du 13/11/2026 (Hermann, Réinitialiser : « les boutons d'action ne doivent pas changer ») : la suspension pendant
+  // une fenêtre de confirmation (raison DIALOG) ne transforme pas la barre de commandes en Démarrer / Arrêt.
+  const paused = projection.status === "PAUSED" && projection.pauseReason !== "DIALOG";
   // Recette e1 (f : « Au point d'arrêt : le bouton pause doit se transformer en bouton démarrer, appuyer dessus doit
   // relancer l'exercice ») : au Point d'arrêt, Démarrer vaut Continuer.
   const atStopPoint = projection.status === "RUNNING" && projection.phase === "STOP_POINT";
@@ -553,13 +1015,112 @@ export function ExecutionScreen({
   // répétitions s'il existe ; le même cadre à droite pour la charge si elle existe. Pas de cadre si l'information
   // n'existe pas ») : objectif (répétitions, ou À l'échec) et charge sortent du cercle.
   const repetitions = waiting !== null ? null : repetitionsText(projection);
+  // PRE-11 (T1) — For time, décision de Hermann du 13/11/2026 (« Temps écoulé. La borne peut apparaître dans le triangle du
+  // haut à gauche ») : la borne occupe le coin du haut à gauche pendant le travail ; l'objectif de la Série passe alors
+  // sous le chrono, dans le cercle.
+  // Registre ch07, « For time — exécution : exercices en durée, « + Tour », sans Pause » (16/11/2026) ; Formats §11.1 : exercice
+  // en durée du tour (à lancer, en cours, retenu). En cours ou retenu, son compte à rebours prend le coin du haut à gauche
+  // (« une seule forme d'angle ») : la borne n'y est pas affichée pendant la durée (à confirmer, voir le rapport).
+  // PRE-11 (T3) : un bloc AMRAP a l'écran du For time (barre, + Tour / Suivant, exercices en durée), son grand chrono décompte le bloc.
+  const forTimeWork = forTimeLike(projection.format?.kind) && projection.format?.phase === "WORK";
+  // PRE-11 (T2) — EMOM (Figma `8982:15709`) : grand chrono = temps restant de la fenêtre ; une Série en Durée a son compte à rebours
+  // dans le coin du décompte, comme le For time (bas à droite, complément D-529 du 26/11/2026 ; [bas à gauche — remplacé]).
+  // PRE-11 (T4) : le Death by a l'écran de l'EMOM (fenêtre du rang, repos révélé, barre Arrêt / Suivant), sans bandeau.
+  const emomView = windowed(projection.format?.kind) ? (projection.format?.emom ?? null) : null;
+  const emomWork = emomView !== null && projection.format?.phase === "WORK";
+  const duration = (forTimeWork || emomWork) && waiting === null ? (projection.format?.duration ?? null) : null;
+  const durationActive = duration !== null && duration.state !== "PENDING" ? duration : null;
+  // Recette du 18/11/2026 (emom-6, Hermann : « Retirer le double anneau. Un seul anneau, celui des 60 secondes du tour en cours » ;
+  // « Reprendre du For time l'appui au centre pour mettre en pause et reprendre, avec le double chrono, de la même manière : position,
+  // couleur, flash » ; « Le chiffre central affiche l'effort effectif cumulé dans la minute (ex. 00:25 / 00:40). Le temps restant avant
+  // la minute suivante reste visible en secondaire » ; « Dès que l'effort cumulé atteint l'objectif […], l'écran passe tout seul en mode
+  // Repos (couleur de l'anneau et du fond) ») : EMOM dont la fenêtre porte une Série en Durée (le Death by n'est pas concerné).
+  const emomTimed = projection.format?.kind === "EMOM" && emomView?.timedWork === true;
+  const emomTimedWork = emomTimed && emomWork && durationActive !== null;
+  // Précision de Hermann du 18/11/2026 (« le chronomètre principal, au centre, c'est l'objectif de l'intervalle […] Il est en noir, l'anneau
+  // bleu tourne autour du cercle et fait un tour complet en un intervalle » ; « Un compte à rebours secondaire est dans le triangle, celui
+  // de la série ») : le coin du décompte (bas à droite depuis le complément D-529 du 26/11/2026 ; [bas à gauche — remplacé]) porte le
+  // compte à rebours de la Série, comme le For time ; le centre, le chrono de l'intervalle. [Effort cumulé / objectif au centre, temps restant de la minute dans le coin, repos sur fond orange pâle (18f575f3) —
+  // remplacé.]
+  const cornerCountdownMs = durationActive === null ? null : durationActive.remainingMs;
+  // Anneau de l'EMOM en durée : portions de l'intervalle où la Série a été retenue (orange), le reste en bleu. Le noyau ne garde que
+  // l'état courant de la retenue : les bascules sont notées par l'écran, en temps de l'intervalle, pour la fenêtre en cours.
+  // Recette du 18/11/2026 (emom-9, Hermann : « en passant d'un côté à l'autre, tout l'anneau change de couleur d'un coup. Attendu :
+  // seuls les segments changent de couleur. Le reste de l'anneau garde sa couleur. ») : les mêmes notes servent à toute fenêtre (EMOM
+  // et Death by, même écran) — la pause entre les côtés est une portion orange, le travail de chaque côté une portion bleue.
+  const holdKey = emomView !== null && windowed(projection.format?.kind) ? `${projection.format?.name ?? ""}#${emomView.window}` : null;
+  const holdState =
+    emomTimedWork && durationActive !== null
+      ? durationActive.state === "HELD"
+      : emomView !== null && !emomView.resting && projection.phase === "SIDE_RECOVERY"
+        ? true
+        : emomView !== null && !emomView.resting && projection.phase === "ACTIVITY" && !emomTimed
+          ? false
+          : null;
+  const nextHoldMarks = advanceHoldMarks(holdMarks, holdKey, holdState, emomView?.elapsedMs ?? 0);
+  // Mise à jour pendant le rendu (état dérivé de la projection précédente) : un seul rendu de plus, seulement à une bascule.
+  if (nextHoldMarks !== holdMarks) setHoldMarks(nextHoldMarks);
+  const emomHoldMarks = nextHoldMarks.key === holdKey ? nextHoldMarks.list : NO_HOLD_MARKS.list;
+  // Constat e) de la recette du 18/11/2026 (Hermann, ligne n° 50, Circuit EMOM « dans chaque intervalle » : « lorsqu'on appui sur suivant
+  // pour une changement de mouvement, il faut figer un cercle sur l'anneau pour marquer l'instant de changement d'exercice ») : EMOM
+  // seulement ; un autre mouvement dans le même intervalle (le changement de côté garde le même mouvement : aucun repère).
+  const moveKey = projection.format?.kind === "EMOM" ? holdKey : null;
+  const moveStep = emomView !== null && !emomView.resting && projection.phase === "ACTIVITY" ? { step: stepKey, name: projection.exerciseName } : null;
+  const nextMoveMarks = advanceMoveMarks(moveMarks, moveKey, moveStep, emomView?.elapsedMs ?? 0);
+  if (nextMoveMarks !== moveMarks) setMoveMarks(nextMoveMarks);
+  const ringMarks =
+    moveKey !== null && nextMoveMarks.key === moveKey && emomView !== null && emomView.windowMs > 0
+      ? nextMoveMarks.list.map((atMs) => Math.min(1, atMs / emomView.windowMs))
+      : null;
   const autoCount = waiting !== null || projection.guidance === null ? null : projection.autoRepetitions;
+  // Recette du 15/11/2026 (Hermann, g3 : « L’objectif de la série doit passer dans le triangle du bas à droite ») : avec la borne,
+  // l'objectif occupe le coin du bas à droite (sauf compteur « mouv. » déjà posé là). [Sous le chrono, dans le cercle — remplacé.]
+  // D-529 / CE-UI-14 (18/11/2026) : l'objectif reste en haut à gauche dans tous les formats, la borne passe en haut à droite.
+  // [Objectif en bas à droite avec la borne — remplacé.]
   // Recette du 13/11/2026 (Hermann : « Lorsque le compteur de mouvement dépasse l'objectif du nombre de répétitions faire
   // passer la couleur de fond du mouvement en vert ») : vert dès que l'objectif est atteint.
   const goalReps = projection.seriesTarget !== null && projection.seriesTarget.kind === "NUMBER" ? projection.seriesTarget.value : null;
   const goalReached = autoCount !== null && autoCount !== undefined && goalReps !== null && autoCount >= goalReps;
   const shownSide = waiting !== null ? waiting.sideRank : projection.phase === "ACTIVITY" ? projection.sideRank : null;
   const load = waiting !== null || projection.phase !== "ACTIVITY" || projection.loadKg === null ? null : t.load(projection.loadKg);
+  // D-529 / CE-UI-14 (Hermann, 18/11/2026) : quatre coins du chronomètre, affectés par la table unique `executionCorners`.
+  // D-531 / RM-272 (Hermann, 19/11/2026) : AMRAP à un seul mouvement en Max — score cumulé en direct en bas à droite (CE-UI-14).
+  const amrapMax = projection.format?.kind === "AMRAP" ? (projection.format.amrap?.max ?? null) : null;
+  const amrapScore = amrapMax !== null && projection.format?.phase === "WORK" && waiting === null ? amrapMax.score : null;
+  // Série close dont les répétitions restent à saisir (feuille au clavier numérique) ; aucune pendant la Clôture ou en Pause.
+  const amrapMaxEntryKey = amrapMax !== null && projection.format?.phase === "WORK" && projection.status === "RUNNING" ? amrapMax.toDeclare : null;
+  const cornerScenario = cornerScenarioOf({
+    formatKind: projection.format?.kind ?? null,
+    formatWork: projection.format?.phase === "WORK",
+    amrapMax: amrapMax !== null,
+    emomTimed,
+    pauseOrRecovery: projection.phase === "SERIES_PAUSE" || projection.phase === "SIDE_RECOVERY" || projection.phase === "POST_ACTIVITY_RECOVERY",
+    guided: projection.guidance !== null,
+  });
+  // Pause ou récupération : charge de la série suivante (CE-UI-14).
+  const cornerLoad =
+    cornerScenario === "PAUSE" ? (waiting === null && upcoming !== null && upcoming.loadKg !== null ? t.load(upcoming.loadKg) : null) : load;
+  // Limite de temps (haut droite) : temps max du For time, temps limite du bloc AMRAP, intervalle de l'EMOM et du Death by ; valeur fixe.
+  const timeLimitMs =
+    waiting !== null || projection.format === null || projection.format.phase !== "WORK"
+      ? null
+      : projection.format.kind === "FOR_TIME" || projection.format.kind === "AMRAP"
+        ? projection.format.capMs
+        : emomView !== null && emomView.windowMs > 0
+          ? emomView.windowMs
+          : null;
+  // Compte à rebours du repos (bas droite) : EMOM en répétitions uniquement ; en EMOM en durée, le repos reste au centre (D-528).
+  const restCountdownMs = cornerScenario === "EMOM_REPETITIONS" && emomView !== null && emomView.resting && waiting === null ? emomView.remainingMs : null;
+  const cornerItems = new Set<CornerItem>();
+  if (repetitions !== null) cornerItems.add("OBJECTIVE");
+  if (timeLimitMs !== null) cornerItems.add("TIME_LIMIT");
+  if (cornerLoad !== null) cornerItems.add("LOAD");
+  if (autoCount !== null) cornerItems.add("MOVEMENT_COUNT");
+  if (restCountdownMs !== null) cornerItems.add("REST_COUNTDOWN");
+  if (amrapScore !== null) cornerItems.add("SCORE");
+  if (durationActive !== null) cornerItems.add("SERIES_COUNTDOWN");
+  const corners = assignCorners(cornerScenario, cornerItems);
+  const slotOf = (item: CornerItem): CornerSlot | null => (Object.keys(corners) as CornerSlot[]).find((slot) => corners[slot] === item) ?? null;
   if (shownNow !== null && shownNow !== lastShown) setLastShown(shownNow);
   // Recette du 13/11/2026 (Hermann : « Après le compte à rebours, au départ du premier exercice, toutes les informations
   // du cadre (sauf le temps total) disparaissent et réapparaissent. Elles ne doivent pas disparaître. » ; « qu'il n'y ait
@@ -582,6 +1143,9 @@ export function ExecutionScreen({
   else if (stepView.ahead !== (ahead !== null) || stepView.countdown !== countdownNow || stepView.continues !== continues)
     setStepView({ ...stepView, ahead: ahead !== null, countdown: countdownNow, continues });
   const textOut = fadingOut && !continues;
+  // Recette du 17/11/2026 (Hermann : « À chaque exercice, certains triangles disparaissent et réapparaissent alors que seule une information
+  // remplace l'autre ») : en For time, les triangles (objectif, charge) et le contenu du cercle changent de valeur sur place, sans fondu
+  // (`forTimeBar` sur leurs `Fade`). [Fondu à chaque étape — remplacé pour le For time.]
   // Recette du 13/11/2026 (Hermann : « Au passage entre les pauses et les exercices, les données à l’intérieur du grand
   // cadre disparaissent et réapparaissent. Il ne faut pas. ») : la zone du bas ne s’efface plus à aucun changement d’étape ;
   // ses valeurs changent sur place. [Fondus de la zone, sauf départ et Série suivante — remplacé.]
@@ -591,11 +1155,151 @@ export function ExecutionScreen({
     shownNow === null ? null : viewOf(shownNow);
   // Arrêt définitif : depuis la Pause, ou depuis le Point d'arrêt (suspendu d'abord, l'arrêt n'existant que depuis la
   // Pause).
-  const stopSession = async () => {
-    if (projection.status === "RUNNING" && typeof projection.target === "string")
+  // For time en cours (16/11/2026) : « Arrêt » sans Pause préalable, le chrono continue derrière la modale.
+  const forTimeRunning = forTimeWork && projection.status === "RUNNING" && !atStopPoint;
+  // PRE-11 (T2), arbitrage de Hermann du 18/11/2026 (« Comme le For time ») : Arrêt sans Pause, chrono qui continue derrière la feuille.
+  const emomRunning = emomWork && projection.status === "RUNNING";
+  const emomBar = windowed(projection.format?.kind);
+  const deathByBar = projection.format?.kind === "DEATH_BY";
+  const stopSession = async (payload?: { readonly partialRepetitions: number | null; readonly partialDurationMs?: number | null }, stopAtMs?: number | null) => {
+    // Arrêt daté de l'appui (For time) : aucune Pause, y compris si la borne a ouvert la Clôture depuis (seconde recette du 17/11/2026).
+    const dated = (forTimeBar || emomBar) && typeof stopAtMs === "number";
+    if (projection.status === "RUNNING" && typeof projection.target === "string" && !forTimeRunning && !emomRunning && !dated)
       await service.dispatch({ type: "PAUSE", reason: "DIALOG" }, projection.target);
-    await service.dispatch({ type: "STOP" });
+    const at = (forTimeRunning || emomRunning || dated) && typeof stopAtMs === "number" ? { atMs: stopAtMs } : {};
+    await service.dispatch(payload === undefined ? { type: "STOP", ...at } : { type: "STOP", payload, ...at });
   };
+  // PRE-11, corrections 3 et 4 de Hermann du 14/11/2026 : barre propre au For time — en cours, Réinitialiser inactif (48),
+  // Pause orange (56), ✓ bleu (72) qui valide l'étape sans saisie ; en Pause, Arrêt rouge (48), Redémarrer bleu (72), ✓ grisé
+  // inactif (48). L'Arrêt ouvre d'abord la modale « Répétitions partielles » ; sa croix revient à la Pause.
+  const forTimeBar = forTimeLike(projection.format?.kind);
+  const amrapBar = projection.format?.kind === "AMRAP";
+  const forTimeRing =
+    projection.format?.kind === "FOR_TIME" && projection.timer.kind === "STOPWATCH"
+      ? ringSegmentsOf(projection.format.phaseStarts.map((start) => ({ atMs: start.atMs, color: ringColorOf(start.kind) })), projection.timer.elapsedMs).past
+      : null;
+  const forTimeFinal = projection.format?.kind === "FOR_TIME" && projection.format.phase === "CLOSURE" && projection.timer.kind === "STOPWATCH";
+  // PRE-11 (T2) : la portion de la fenêtre déjà travaillée garde la couleur du travail ; le repos avance en orange (Figma `8982:15709`).
+  const emomRing =
+    emomView !== null && emomView.resting && emomView.workEndedMs !== null && emomView.windowMs > 0
+      ? [{ from: 0, to: Math.min(1, emomView.workEndedMs / emomView.windowMs), color: ringColorOf("ACTIVITY") }]
+      : null;
+  // Précision de Hermann du 18/11/2026 (« appuyer au centre du cercle arrête le compte à rebours secondaire, fait changer la couleur […]
+  // ainsi que l'anneau sur le segment en cours » ; « l'anneau repasse en bleu sur le segment en cours ») : EMOM en durée, portions bleues
+  // (effort) et orange (retenue) de l'intervalle ; le repos qui suit l'objectif garde l'orange du repos (emom-2).
+  // emom-9 (18/11/2026) : aussi hors EMOM en durée, dès qu'une pause entre les côtés a été notée dans la fenêtre (EMOM, Death by).
+  const emomTimedRing =
+    emomView !== null && emomView.windowMs > 0 && emomHoldMarks.length > 0 && (emomTimed || emomHoldMarks.some((mark) => mark.held))
+      ? holdSegments(emomHoldMarks, emomView.resting && emomView.workEndedMs !== null ? emomView.workEndedMs : emomView.elapsedMs, emomView.windowMs, emomView.resting)
+      : null;
+  const ringSegments = forTimeRing ?? emomTimedRing ?? emomRing;
+  // Pas de fondu des textes en For time ni en EMOM : seules les valeurs changent.
+  const steadyFormat = forTimeBar || emomBar;
+  // Bouton de droite de l'EMOM : « Suivant » (travail de la fenêtre terminé, FMT-24), actif pendant une Série en Répétitions.
+  const emomNextEnabled = emomRunning && projection.phase === "ACTIVITY" && durationActive === null && projection.commands.next;
+  // Recette EMOM du 18/11/2026 (emom-1, Hermann : « Bouton suivant pas conforme (couleur de fond, épaisseur du trait…) / Bouton Pause pas
+  // conforme (taille doit rester « standard ») et doit être au format inactif ») : pendant le Compte à rebours initial d'une séance qui
+  // commence par un EMOM ou un Death by, la barre est déjà celle du Format — Pause désactivée (48), « Suivant » 72 (disque bleu plein,
+  // symbole blanc épais) qui passe le Compte à rebours. [Barre standard (Pause 72 active, Suivant 48) — remplacé.]
+  const emomAhead = projection.phase === "INITIAL_COUNTDOWN" && windowed(upcoming?.format ?? undefined);
+  const emomCommands = emomBar || emomAhead;
+  const emomRightEnabled = emomAhead ? projection.commands.next : emomNextEnabled;
+  // Clignotement du coin d'objectif aux trois dernières secondes de chaque fenêtre (recette EMOM du 18/11/2026), comme le décompte du
+  // For time : une clé par seconde affichée.
+  const emomPulse =
+    emomRunning && !still && emomView !== null && emomView.remainingMs > 0 && emomView.remainingMs <= 3000 ? Math.ceil(emomView.remainingMs / 1000) : null;
+  const inSeries = projection.phase === "ACTIVITY" && projection.mode === "REPETITIONS";
+  const onStop = () => {
+    // Recette du 14/11/2026 (Hermann, arrêt entre deux séries : « Supprimer cette modale, l’arrêt pendant la pause amène
+    // directement à l’écran de fin de séance ») : la modale des répétitions partielles ne s'ouvre que pendant une série en
+    // Répétitions. [Modale « Aucune série en cours » — remplacée.]
+    // Mission du 16/11/2026, règle 6 : pendant une durée, la modale s'ouvre aussi et propose la durée tenue (relevée ici).
+    if ((forTimeBar || emomBar) && !atStopPoint && durationActive !== null) {
+      // Lecture fraîche à l'instant de l'appui (l'affichage peut dater d'un rafraîchissement).
+      // Recette du 17/11/2026 (ftr2-modale-duree, Hermann : « il faut remettre la modale d'arrêt de confirmation de la durée retenue » ;
+      // autres remarques, b : « En durée : Le titre : "Durée tenue" ; Une seule ligne avec le nom de l'exercice, et la durée ; boutons
+      // annuler et valider »). [Arrêt sans modale (demande du même jour) — remplacé.]
+      const now = service.project()?.format?.duration ?? durationActive;
+      setPartialHeldMs(Math.max(0, now.totalMs - now.remainingMs));
+      setPartialStopAtMs(service.now());
+      lastOnStep.current = projection;
+      setPartialOf({ name: projection.exerciseName, inSeries: false, targetText: formatClock(now.totalMs) });
+      setPartialOpen(true);
+    } else if ((forTimeBar || emomBar) && !atStopPoint && inSeries) {
+      setPartialHeldMs(null);
+      setPartialStopAtMs(forTimeRunning || emomRunning ? service.now() : null);
+      if (forTimeRunning) lastOnStep.current = projection;
+      setPartialOf({ name: projection.exerciseName, inSeries: true, targetText: projection.seriesTarget?.kind === "NUMBER" ? t.stopRepetitions(projection.seriesTarget.value) : null });
+      setPartialOpen(true);
+    } else void stopSession();
+  };
+  const onValidate = () => {
+    if (typeof projection.target === "string") void service.dispatch({ type: "NEXT", validated: true }, projection.target);
+  };
+  // Recette du 17/11/2026 : « Suivant » (buy-in, buy-out, exercice de la boucle avant le dernier du tour), « + Tour » (dernier
+  // exercice du tour) ou Succès (dernier exercice du For time).
+  const forTimeCommand = forTimeWork ? (projection.format?.command ?? null) : null;
+  // Mission du 17/11/2026 (Hermann, « Bouton de droite, par ordre de priorité ») : actif pendant un exercice en répétitions,
+  // inactif pendant un exercice en durée (il se termine à son terme). Avant un exercice en durée, « Suivant » le lance, « comme
+  // un appui sur le cercle ». [Inactif tant qu'un exercice en durée du tour reste à lancer — remplacé.]
+  const plusTourEnabled = forTimeRunning && durationActive === null && forTimeCommand?.duration !== true && projection.commands.next;
+  // D-529 / CE-UI-14 : tours acquis du For time (Tour en cours − 1 dans les tours, aucun au buy-in, tous au buy-out) et de l'AMRAP
+  // (tours acquis du bloc), montrés dans le bouton « +Tour ». For time d’un seul exercice : un tour = une Série (16/11/2026).
+  const forTimeRounds = projection.tour ?? projection.series;
+  const forTimeSegment = projection.format?.command?.segment ?? null;
+  const acquiredTours =
+    projection.format?.kind === "AMRAP"
+      ? // D-531 / RM-272 : AMRAP à un seul mouvement en Max — ni « + Tour » ni compteur de tours.
+        projection.format.amrap?.max != null
+        ? null
+        : (projection.format.amrap?.completedRounds ?? null)
+      : projection.format?.kind === "FOR_TIME" && forTimeRounds !== null
+        ? forTimeSegment === "BUY_IN"
+          ? 0
+          : forTimeSegment === "BUY_OUT"
+            ? forTimeRounds.total
+            : Math.max(0, forTimeRounds.current - 1)
+        : null;
+  const onPlusTour = () => {
+    if (typeof projection.target === "string") void service.dispatch({ type: "NEXT", validated: true, advance: "ROUND" }, projection.target);
+  };
+  const onForTimeNext = () => {
+    if (typeof projection.target !== "string") return;
+    if (duration?.state === "PENDING") void service.dispatch({ type: "NEXT", validated: true, advance: "DURATION" }, projection.target);
+    else if (forTimeCommand?.advance === "ROUND") onPlusTour();
+    else onValidate();
+  };
+  // Appui dans la zone du haut : lancer l'exercice en durée (après une Série en répétitions), le retenir, le reprendre.
+  // Recette du 17/11/2026 (ftr2-regle-suivant, Hermann : « désactiver l'appui sur le cercle lorsque rien n'est écrit ») : le cercle ne
+  // réagit que pendant la durée (pause, reprise) ; l'exercice en durée se lance par « Suivant ». [Lancement par l'appui dans le cercle —
+  // remplacé.]
+  // Recette du 18/11/2026 (emom-6) : même zone pour la Série en Durée d'un EMOM ; sans effet en repos (plus de durée en cours).
+  const onDurationZone =
+    (forTimeRunning || (emomTimedWork && emomRunning)) && durationActive !== null && typeof projection.target === "string"
+      ? () => {
+          const step = typeof projection.target === "string" ? projection.target : undefined;
+          void service.dispatch({ type: durationActive.state === "RUNNING" ? "HOLD" : "RELEASE" }, step);
+        }
+      : null;
+  const durationMention =
+    !(forTimeWork || emomTimedWork) || waiting !== null || forTimeFinal
+      ? null
+      : duration === null
+        ? // Mission du 17/11/2026 (Hermann : « aucun texte dans les autres cas »). [« Appuyez à chaque tour terminé » — remplacé.]
+          null
+        : duration.state === "PENDING"
+          ? // Recette du 17/11/2026 (Hermann : « Supprimer le texte "Appuyer pour lancer..." un exercice, ne conserver que les texte de pause
+            // et de redémarrage »). [« Appuyez pour lancer <exercice> » — remplacé ; reste le libellé d'accessibilité de la zone.]
+            null
+          : duration.state === "RUNNING"
+            ? { lines: t.pressToHold, color: MENTION.running }
+            : { lines: t.pressToRelease, color: MENTION.held };
+  // Mission du 17/11/2026 (Hermann : « Fond blanc par défaut, vert quand l'exercice en durée court, orange quand son compte à rebours
+  // est en pause ; jamais gris »). [Gris en attente du lancement — remplacé.]
+  // Précision de Hermann du 18/11/2026 : vert pendant le compte à rebours de la Série, orange en pause ; au repos, fond blanc comme l'EMOM
+  // en Répétitions (orange réservé à la pause). [Orange pâle au repos (18f575f3) — remplacé.]
+  const circleFill =
+    !(forTimeWork || emomTimedWork) || durationActive === null || durationActive.state === "PENDING" ? undefined : DURATION_FILL[durationActive.state];
 
   // Recette r6 (11/11/2026, Hermann : « Ok, il faudra ensuite se référer à Figma pour la position exacte des différents
   // éléments de l'écran. » ; 12/11/2026 : « Oui pour l'écran d'exécution de séance ») : disposition du Figma
@@ -603,9 +1307,12 @@ export function ExecutionScreen({
   // de l'anneau), zone « Progression et suite » (Série • Tour, piste par Tours, cadre Temps écoulé / À suivre), barre
   // de commandes à icônes (Son, Réinitialiser, Pause, Suivant, Voix). [Son et Voix en en-tête, commandes en texte,
   // temps total sous les commandes — remplacé.]
+  // Seconde recette du 17/11/2026 (Hermann : « Pendant le compte à rebours initial, le contenu du cadre gris (séries / tours, doit être
+  // déjà préparé pour l'exercice suivant. dans ce cas "Buy In" doit être affiché ») : partie de l'exercice à venir.
+  const shownSegment = ahead !== null ? (ahead.segment ?? null) : (forTimeCommand?.segment ?? null);
   const nextView = waiting !== null ? waiting.after : projection.next;
   const next = nextView === null ? null : nextParts(nextView);
-  return (
+  const body = (
     <View style={[styles.runningScreen, { paddingTop: insets.top, paddingBottom: Math.max(insets.bottom - 16, spacing[8]) }]} testID="execution-running">
       <ScrollView style={styles.top} contentContainerStyle={styles.content} bounces={false}>
         {/*
@@ -638,29 +1345,56 @@ export function ExecutionScreen({
             <Text style={styles.context} numberOfLines={1} testID="execution-context">
               {/* Recette du 12/11/2026 (Hermann : « Retirer le nom de la séance de l’écran ») : la ligne ne montre plus que l’exercice
                   en cours pendant une récupération ; sa place reste réservée. [Nom de la séance — remplacé.] */}
-              {projection.phase !== "ACTIVITY" && !pauseLike && waiting === null && projection.exerciseName !== null ? projection.exerciseName : ""}
+              {projection.phase !== "ACTIVITY" && projection.phase !== "WINDOW_REST" && !pauseLike && waiting === null && projection.exerciseName !== null ? projection.exerciseName : ""}
             </Text>
           )}
         </Fade>
-        <View style={styles.ringArea} onLayout={(event) => setRingAreaWidth(event.nativeEvent.layout.width)}>
+        {/* For time (Formats §11.1) : « Appuyer dans la zone du haut lance l’exercice en durée […], le met en pause, puis le
+            reprend » ; zone inerte sans exercice en durée à lancer ou en cours. */}
+        <View style={styles.ringArea} testID="execution-ring-area" onLayout={(event) => setRingAreaWidth(event.nativeEvent.layout.width)}>
         <ExecutionTimerRing
+          fill={circleFill}
+          inner={
+            // Recette du 18/11/2026 (emom-6, « Retirer le double anneau ») : l'EMOM en durée n'a que l'anneau de la minute.
+            durationActive === null || durationActive.totalMs <= 0 || emomTimedWork
+              ? null
+              : { fraction: durationActive.remainingMs / durationActive.totalMs, ratePerMs: durationActive.state === "RUNNING" && !still ? 1 / durationActive.totalMs : 0 }
+          }
           motion={ringMotion(
             projection.timer,
-            projection.status === "RUNNING",
-            projection.phase === "INITIAL_COUNTDOWN" || projection.phase === "SESSION_END" || waiting !== null,
+            // Troisième recette du 17/11/2026 (ftr3-modale-figee, Hermann : « A l'issue du temps limite, le cercle doit s'arrêter de tourner avec le chronomètre » ; « figer l'écran au dernier exercice exécuté (chronomètre, compte à rebours, anneau...), ne jamais exécuter le compte à rebours de la fin de séance (ne pas afficher l'écran), l'appuie sur la croix amène directement à l'écran de synthèse de la séance ») : écran figé, anneau arrêté avec le chrono.
+            projection.status === "RUNNING" && !forTimeFinal && !still && projection.phase !== "CLOSURE",
+            projection.phase === "INITIAL_COUNTDOWN" ||
+              projection.phase === "SESSION_END" ||
+              waiting !== null ||
+              // Recette du 17/11/2026 (Hermann, constat c : « pendant la durée de changement de côté, ne pas faire tourner le
+              // cercle ») ; hors For time, dont l'anneau porte le chrono global qui continue.
+              // PRE-11 (T2) : en EMOM non plus — l'anneau porte la fenêtre, qui continue.
+              (projection.phase === "SIDE_RECOVERY" && projection.format === null),
           )}
           // Recette du 13/11/2026 (Hermann : « Après le compte à rebours, au démarrage de l’exercice, le cercle guide de
           // couleur disparaît et réapparaît ») : l’anneau, vide pendant le Compte à rebours, ne s’efface pas à sa fin.
-          fading={fadingOut && !countdownNow}
-          color={ringColorOf(projection.phase)}
+          fading={fadingOut && !countdownNow && !emomBar}
+          // Recette du 17/11/2026 (Hermann : « À chaque transition d'exercice le chronomètre disparaît et réapparaît. Cela ne doit pas arriver […] ne disparaît jamais. Ne pas changer la couleur de l'anneau lorsqu'on passe en exercice en durée, ni celle du chronomètre. ») : même anneau pendant un exercice en durée. [Anneau estompé gris (Figma `12514:27223`, puis #D6DAE1) — remplacé.]
+          // Précision de Hermann du 18/11/2026 : EMOM en durée, segment en cours orange pendant la pause de la Série.
+          color={emomTimedWork && durationActive?.state === "HELD" ? ringColorOf("SERIES_PAUSE") : ringColorOf(projection.phase)}
+          // PRE-11, précision FT-15 (14/11/2026) : For time, anneau bicolore — chaque portion de la minute garde la couleur de sa
+          // phase ; seule la portion en cours prend la couleur de la phase en cours (et la pastille).
+          {...(ringSegments !== null ? { segments: ringSegments } : {})}
+          {...(ringMarks !== null && ringMarks.length > 0 ? { marks: ringMarks } : {})}
           testID="execution-ring"
         >
           {/*
             Recette du 12/11/2026 (Hermann, e1g : « en haut le guidage : Côté, puis Phase ; en bas les objectifs : nombre
             de répétitions, puis Charge ») ; chaque ligne garde sa place, affichée ou non (positions fixes).
           */}
-          <Fade stepKey={stepKey} out={textOut} still={same} style={styles.ringContent}>
-            <View style={styles.sideSlot}>
+          {/* Recette du 17/11/2026 (Hermann : « À chaque transition d'exercice le chronomètre disparaît et réapparaît. Cela ne doit pas arriver […] ne disparaît jamais. Ne pas changer la couleur de l'anneau lorsqu'on passe en exercice en durée, ni celle du chronomètre. ») : en For time, le grand chrono (temps global) ne s'efface jamais entre deux exercices. [Fondu à chaque étape — remplacé
+              pour le For time.] */}
+          {/* Recette du 17/11/2026 (Hermann : « Exercice libre, le chronomètre disparaît et réapparaît lorsqu'on passe d'un exercice à une
+              pause et vice versa, éviter cela ») : le grand chrono n'a plus de fondu, dans toute séance ; seuls le côté (en haut) et la ligne
+              du bas (phase guidée, mention) gardent le leur, hors For time. [Fondu de tout le contenu du cercle à chaque étape — remplacé.] */}
+          <View style={styles.ringContent}>
+            <Fade stepKey={stepKey} out={textOut && !steadyFormat} still={same || steadyFormat} style={styles.sideSlot}>
               {waiting !== null ? null : shownSide !== null ? (
                 // Recette du 13/11/2026 : suffixe ordinal en exposant (« 1er », « 2d »), aligné en haut du rang.
                 <View style={styles.sideRow} accessible accessibilityLabel={t.side(shownSide).spoken} testID="execution-side">
@@ -669,7 +1403,9 @@ export function ExecutionScreen({
                   <Text style={styles.side}>{` ${t.side(shownSide).label}`}</Text>
                 </View>
               ) : null}
-            </View>
+            </Fade>
+            {/* PRE-11 (T2) : « Repos » dans le cercle, en orange (Figma `8982:15709`). Recette EMOM du 18/11/2026 : « Repos » passe en titre.
+                [« Repos » dans le cercle — remplacé.] */}
             <View style={styles.phaseSlot} />
             <View style={styles.timerSlot}>
               <Text
@@ -680,35 +1416,108 @@ export function ExecutionScreen({
                 accessibilityLabel={waiting !== null ? undefined : timerAccessibility(projection)}
                 testID="execution-timer"
               >
+                {/* Précision de Hermann du 18/11/2026 : au centre, le chrono de l'intervalle, sans valeur fixe. [« 00:25 / 00:40 »
+                    (18f575f3) — remplacé.] */}
                 {waiting !== null ? formatClock(waiting.timedMs ?? 0) : timerText(projection)}
               </Text>
             </View>
-            <View style={styles.objectiveSlot}>
-              {waiting !== null ? null : projection.guidance !== null ? (
+            <Fade stepKey={stepKey} out={textOut && !steadyFormat} still={same || steadyFormat} style={styles.objectiveSlot}>
+              {forTimeFinal ? (
+                <Text style={styles.guidance} numberOfLines={1} testID="execution-final-time">
+                  {t.forTimeFinal}
+                </Text>
+              ) : waiting !== null ? null : projection.guidance !== null ? (
                 <Text style={styles.guidance} numberOfLines={1} testID="execution-guidance">
                   {projection.guidance.label} · {phaseDuration(projection.guidance.phaseMs)}
                 </Text>
+              ) : durationMention !== null ? (
+                // Recette du 17/11/2026 (ft-lancer, ft-encours : « affiche seulement Appuyez ») : la case de 30 ne laissait mesurer
+                // qu'une ligne ; la mention se pose en haut de la case, sans contrainte de hauteur, sur ses deux lignes.
+                <View style={styles.mentionLayer}>
+                  <Text style={[styles.mention, { color: durationMention.color }]} numberOfLines={2} testID="execution-duration-mention">
+                    {durationMention.lines.join("\n")}
+                  </Text>
+                </View>
               ) : null}
-            </View>
+            </Fade>
             <View style={styles.loadSlot} />
-          </Fade>
+          </View>
         </ExecutionTimerRing>
         {/* Recette du 13/11/2026 (Hermann : cadres en coin « dans l'esprit Apple Watch ») : voir ExecutionCornerBadge.
             [Cadres rectangulaires — remplacé.] */}
-        {repetitions !== null && ringAreaWidth !== null ? (
-          <Fade stepKey={stepKey} out={textOut} still={same} style={styles.badgeLayer}>
-            <ExecutionCornerBadge side="left" areaWidth={ringAreaWidth}>
-              <Text style={styles.pillText} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.7} testID="execution-objective">
-                <PillValue text={repetitions} />
+        {/* D-529 / CE-UI-14 : chaque cadre n'est posé que si la table `executionCorners` lui donne son coin. */}
+        {durationActive !== null && ringAreaWidth !== null && slotOf("SERIES_COUNTDOWN") !== null ? (
+          // Formats §11.1 : compte à rebours de l’exercice dans une forme d’angle, vert en cours, orange retenu (Figma « Décompte —
+          // durée »). Recette du 17/11/2026 (ft-borne : « laisser la durée max en haut à gauche, et positionner la durée des comptes
+          // à rebours en bas à gauche (tout le temps, avec un temps max ou sans) »). [Coin du haut à gauche, à la place de
+          // l’objectif et de la borne — remplacé.] Complément D-529 / CE-UI-14 (Hermann, 26/11/2026) : décompte en bas à droite,
+          // la charge reste en bas à gauche. [Bas à gauche, à la place de la charge — remplacé.]
+          <View style={styles.badgeLayer}>
+            <ExecutionCornerBadge
+              {...badgePlacement(slotOf("SERIES_COUNTDOWN") ?? "BOTTOM_RIGHT")}
+              areaWidth={ringAreaWidth}
+              color={durationActive.state === "RUNNING" ? DURATION_BADGE.running : DURATION_BADGE.held}
+              // Troisième recette du 17/11/2026 (Hermann, autres remarques, d : « pendant le compte à rebours du For Time en durée (3 secondes), faire clignoter le triangle du compte à rebours à chaque seconde (vert actuel > vert plus foncé > vert actuel) »).
+              pulse={
+                // Précision de Hermann du 18/11/2026 : en EMOM en durée aussi, le coin porte le compte à rebours de la Série (comme le For time).
+                cornerCountdownMs !== null && durationActive.state === "RUNNING" && !still && cornerCountdownMs > 0 && cornerCountdownMs <= 3000
+                  ? { key: Math.ceil(cornerCountdownMs / 1000), color: DURATION_BADGE.pulse }
+                  : null
+              }
+            >
+              {/* Recette du 17/11/2026 (autres remarques, c : « compte à rebours de la durée dans le triangle : mettre le texte en vert et en
+                  orange (même couleur que le texte central) »). [Gris des triangles — remplacé.] */}
+              <Text style={[styles.pillText, { color: durationActive.state === "RUNNING" ? MENTION.running : MENTION.held }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.7} testID="execution-duration-countdown">
+                {formatClock(cornerCountdownMs ?? durationActive.remainingMs, true)}
               </Text>
+            </ExecutionCornerBadge>
+          </View>
+        ) : null}
+        {timeLimitMs !== null && ringAreaWidth !== null && slotOf("TIME_LIMIT") !== null ? (
+          // D-529 / CE-UI-14 : limite de temps en haut à droite, valeur fixe, cadre gris (recette emom-e1 du 18/11/2026 : « valeur fixe,
+          // le triangle reste gris »). [Borne du For time en haut à gauche (13/11/2026) — remplacé.]
+          <View style={styles.badgeLayer}>
+            <ExecutionCornerBadge {...badgePlacement(slotOf("TIME_LIMIT") ?? "TOP_RIGHT")} areaWidth={ringAreaWidth}>
+              {/* Recette du 14/11/2026 (Hermann : « Mettre la Durée maximum sur deux lignes à l’écran : ligne du haut : la durée ;
+                  ligne du bas : « max ». Respecter les tailles de polices comme pour les autres textes des triangles ») : même
+                  disposition que le compteur « mouv. ». [« 1:00 max » sur une ligne — remplacé.] */}
+              <View style={[styles.capLines, { alignItems: badgePlacement(slotOf("TIME_LIMIT") ?? "TOP_RIGHT").side === "right" ? "flex-end" : "flex-start" }]} testID="execution-cap">
+                {/* Seconde recette du 17/11/2026 (Hermann : « utiliser le format 00:00 pour toutes les durées »). [« 1′00″ » (ft-k8,
+                    15/11/2026) — remplacé.] */}
+                <Text style={styles.pillText} numberOfLines={1} testID="execution-cap-value">
+                  {formatClock(timeLimitMs)}
+                </Text>
+                {/* « max » : temps max du For time seulement ; temps limite du bloc AMRAP et intervalle EMOM / Death by : valeur seule. */}
+                {projection.format?.kind === "FOR_TIME" ? (
+                  <Text style={[styles.pillText, styles.autoCountUnit]} numberOfLines={1}>
+                    {t.capUnit}
+                  </Text>
+                ) : null}
+              </View>
+            </ExecutionCornerBadge>
+          </View>
+        ) : null}
+        {repetitions !== null && ringAreaWidth !== null && slotOf("OBJECTIVE") !== null ? (
+          <Fade stepKey={stepKey} out={textOut && !steadyFormat} still={same || steadyFormat} style={styles.badgeLayer}>
+            <ExecutionCornerBadge
+              {...badgePlacement(slotOf("OBJECTIVE") ?? "TOP_LEFT")}
+              areaWidth={ringAreaWidth}
+              // Recette EMOM du 18/11/2026 (Hermann : « Appui sur suivant : conserver le triangle des objectifs, le mettre en fond vert » ;
+              // « À chaque compte à rebours d’EMOM, faire clignoter le triangle d’objectif (si vert : vert foncé et vert, si gris : gris
+              // foncé et gris). Voir exemple du For Time. ») : fond vert pendant le repos de la fenêtre ; clignotement à chaque seconde des
+              // trois dernières de la fenêtre (EMOM, Death by).
+              {...(emomView?.resting === true ? { color: DURATION_BADGE.running } : {})}
+              pulse={emomPulse === null ? null : { key: emomPulse, color: emomView?.resting === true ? DURATION_BADGE.pulse : OBJECTIVE_PULSE_GREY }}
+            >
+              <CornerValue text={repetitions} align="left" {...(emomView?.resting === true ? { color: MENTION.running } : {})} testID="execution-objective" />
             </ExecutionCornerBadge>
           </Fade>
         ) : null}
         {/* Recette du 13/11/2026 (Hermann : « on peut ajouter un compteur automatique dans ce cas puisqu'on est supposé
             suivre ce guidage. Il serait posé dans un triangle en bas à droite. ») : répétitions faites d'après les phases. */}
-        {autoCount !== null && ringAreaWidth !== null ? (
+        {autoCount !== null && ringAreaWidth !== null && slotOf("MOVEMENT_COUNT") !== null ? (
           <View style={styles.badgeLayer}>
-            <ExecutionCornerBadge side="right" vertical="bottom" areaWidth={ringAreaWidth} color={goalReached ? GOAL_GREEN : undefined}>
+            <ExecutionCornerBadge {...badgePlacement(slotOf("MOVEMENT_COUNT") ?? "BOTTOM_RIGHT")} areaWidth={ringAreaWidth} color={goalReached ? GOAL_GREEN : undefined}>
               {/* Recette du 13/11/2026 (Hermann : « Il faut écrire 2 tours dans le triangle, éventuellement sur deux lignes, 2
                   au-dessus »). [Nombre seul — remplacé.] */}
               <View style={styles.autoCount}>
@@ -723,17 +1532,51 @@ export function ExecutionScreen({
             </ExecutionCornerBadge>
           </View>
         ) : null}
-        {load !== null && ringAreaWidth !== null ? (
-          <Fade stepKey={stepKey} out={textOut} still={same} style={styles.badgeLayer}>
-            <ExecutionCornerBadge side="right" areaWidth={ringAreaWidth}>
-              <Text style={styles.pillText} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.7} testID="execution-load">
-                <PillValue text={load} />
+        {/* D-529 / CE-UI-14 : compte à rebours du repos de l'EMOM en répétitions, en bas à droite. */}
+        {restCountdownMs !== null && ringAreaWidth !== null && slotOf("REST_COUNTDOWN") !== null ? (
+          <View style={styles.badgeLayer}>
+            <ExecutionCornerBadge {...badgePlacement(slotOf("REST_COUNTDOWN") ?? "BOTTOM_RIGHT")} areaWidth={ringAreaWidth}>
+              <Text style={styles.pillText} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.7} testID="execution-rest-countdown">
+                {formatClock(restCountdownMs, true)}
               </Text>
+            </ExecutionCornerBadge>
+          </View>
+        ) : null}
+        {/* D-531 / RM-272 : score cumulé de l'AMRAP à un seul mouvement en Max (somme des séries saisies), en bas à droite. */}
+        {amrapScore !== null && ringAreaWidth !== null && slotOf("SCORE") !== null ? (
+          <View style={styles.badgeLayer}>
+            <ExecutionCornerBadge {...badgePlacement(slotOf("SCORE") ?? "BOTTOM_RIGHT")} areaWidth={ringAreaWidth}>
+              <View style={styles.autoCount}>
+                <Text style={styles.pillText} numberOfLines={1} testID="execution-amrap-score">
+                  {amrapScore}
+                </Text>
+                <Text style={[styles.pillText, styles.autoCountUnit]} numberOfLines={1}>
+                  {t.repetitionsUnit}
+                </Text>
+              </View>
+            </ExecutionCornerBadge>
+          </View>
+        ) : null}
+        {/* D-529 / CE-UI-14 : charge en bas à gauche ; pendant une pause ou une récupération, charge de la série suivante.
+            [Charge en haut à droite (13/11/2026) — remplacé.] */}
+        {cornerLoad !== null && ringAreaWidth !== null && slotOf("LOAD") !== null ? (
+          <Fade stepKey={stepKey} out={textOut && !steadyFormat} still={same || steadyFormat} style={styles.badgeLayer}>
+            <ExecutionCornerBadge {...badgePlacement(slotOf("LOAD") ?? "BOTTOM_LEFT")} areaWidth={ringAreaWidth}>
+              <CornerValue text={cornerLoad} align="left" testID="execution-load" />
             </ExecutionCornerBadge>
           </Fade>
         ) : null}
+        {onDurationZone !== null ? (
+          <Pressable
+            style={StyleSheet.absoluteFill}
+            onPress={onDurationZone}
+            accessibilityRole="button"
+            accessibilityLabel={durationMention?.lines.join(" ")}
+            testID="execution-duration-zone"
+          />
+        ) : null}
         </View>
-        {active.saveError ? (
+        {active?.saveError ? (
           <Pressable
             onPress={() => void service.retry()}
             accessibilityRole="button"
@@ -761,7 +1604,14 @@ export function ExecutionScreen({
           <View style={styles.seriesTourDivider}>
             <View style={styles.seriesTourLine} />
           </View>
-          <Counter label={t.tour} value={series.tour} testID="execution-tour" />
+          {/* Recette du 17/11/2026 (ft-barre : « Pendant le Buy-In, "Buy In" doit être écrit sur l'écran (voir Figma) ») : sous
+              « Tour », la pastille « Buy-in ✓ » remplace la valeur (Figma `12512:27117`) ; « Buy-out ✓ » de même. */}
+          <Counter
+            label={t.tour}
+            value={series.tour}
+            badge={shownSegment === "BUY_IN" ? t.buyInBadge : shownSegment === "BUY_OUT" ? t.buyOutBadge : null}
+            testID="execution-tour"
+          />
           <View style={styles.seriesTourDivider}>
             <View style={styles.seriesTourLine} />
           </View>
@@ -844,6 +1694,10 @@ export function ExecutionScreen({
         </>
       ) : null}
 
+      {/* PRE-11 (T2, Q1) : bandeau non bloquant d'une fenêtre EMOM non terminée. Recette EMOM du 18/11/2026 (emom-3, Hermann : « Supprimer
+          ce bandeau » ; « Si je n'appuie jamais : Retirer l'écran de saisie de résultat pendant l'effort ») : aucune saisie pendant les
+          fenêtres ; les répétitions des fenêtres non terminées sont demandées à la fin de l'EMOM (« Fin de l'EMOM »). [Bandeau — remplacé.] */}
+
       {/* Barre de commandes du Figma `1992:8132` : Son, Réinitialiser, Mettre en pause, Activité suivante, Voix. */}
       <View style={[styles.commands, veil.mounted ? styles.commandsAboveVeil : null]}>
         {veil.mounted ? <Animated.View pointerEvents="none" style={[styles.commandsVeil, { opacity: veil.opacity, bottom: -Math.max(insets.bottom - 16, spacing[8]) }]} /> : null}
@@ -864,10 +1718,16 @@ export function ExecutionScreen({
             icon={ICONS.stop}
             size={48}
             disabled={false}
-            onPress={() => void stopSession()}
+            onPress={onStop}
             style={veil.mounted ? styles.aboveVeil : undefined}
             testID="execution-stop"
           />
+        ) : forTimeRunning || emomRunning ? (
+          // Registre ch07 (16/11/2026), Hermann : « remplacer le bouton réinitialisé par le bouton d’arrêt rouge ». PRE-11 (T2) : EMOM. [Réinitialiser
+          // inactif (correction 3 du 14/11/2026) — remplacé pour le For time en cours.]
+          <IconCommand label={t.commands.stop} icon={ICONS.stop} size={48} disabled={false} onPress={onStop} testID="execution-stop" />
+        ) : forTimeBar || emomCommands ? (
+          <IconCommand label={t.commands.resetExercise} icon={ICONS.resetInactive} size={48} disabled dimmed={false} onPress={onReset} testID="execution-reset" />
         ) : (
           <IconCommand
             label={
@@ -892,6 +1752,10 @@ export function ExecutionScreen({
             style={veil.mounted ? [styles.pauseCommand, styles.aboveVeil] : styles.pauseCommand}
             testID={paused ? "execution-resume" : "execution-continue"}
           />
+        ) : forTimeBar || emomCommands ? (
+          // Registre ch07 (16/11/2026), Hermann : « désactiver le bouton pause » ; Figma « Mettre en pause — désactivé » (48).
+          // [Pause orange 56 (correction 3 du 14/11/2026) — remplacé.]
+          <IconCommand label={t.commands.pause} icon={ICONS.pauseDisabled} size={48} disabled dimmed={false} onPress={noop} testID="execution-pause" />
         ) : (
           <IconCommand
             label={t.commands.pause}
@@ -906,6 +1770,55 @@ export function ExecutionScreen({
             testID="execution-pause"
           />
         )}
+        {emomCommands ? (
+          // PRE-11 (T2) : « Suivant » (72) — travail de la fenêtre terminé (FMT-24) ; inactif pendant une Série en Durée et le repos.
+          // Compte à rebours initial (recette emom-1 du 18/11/2026) : même bouton, qui passe le Compte à rebours.
+          <IconCommand
+            label={t.commands.next}
+            icon={emomRightEnabled ? ICONS.next72 : ICONS.next72Inactive}
+            size={72}
+            disabled={!emomRightEnabled}
+            dimmed={false}
+            onPress={emomAhead ? onNext : onValidate}
+            testID="execution-emom-next"
+          />
+        ) : forTimeBar ? (
+          // Registre ch07 (16/11/2026) : « + Tour » (72) remplace la coche et compte un tour ; composant DSF « Bouton + Tour »
+          // (Actif, Désactivé). [✓ qui valide l'étape (correction 3 du 14/11/2026) — remplacé.]
+          forTimeRunning && forTimeCommand?.kind === "NEXT" ? (
+            // Recette du 17/11/2026 (ft-buyin : « remplacer le bouton "+Tour" par le bouton "Suivant" classique, à la même taille
+            // que le bouton "+ Tour" » ; ft-barre : « "+ Tour" ne doit pas être actif tant qu'on n'arrive pas au dernier exercice du
+            // tour ») ; Figma « DSF / Actions / Bouton Suivant — série suivante (72) » (`12556:29192`).
+            // Recette du 17/11/2026 (ftr-mention : « fond bleu, symbole blanc ») ; inactif : modèle du « + Tour » désactivé.
+            <IconCommand
+              label={t.commands.next}
+              icon={plusTourEnabled ? ICONS.next72 : ICONS.next72Inactive}
+              size={72}
+              disabled={!plusTourEnabled}
+              dimmed={false}
+              onPress={onForTimeNext}
+              testID="execution-for-time-next"
+            />
+          ) : forTimeRunning && forTimeCommand?.kind === "SUCCESS" ? (
+            // Recette du 17/11/2026 (ft-sans-duree : « A la dernière série, le bouton ne doit plus afficher "+ Tour" mais la coche
+            // "Succès" (voir figma) » ; ft-buyin : « pour le dernier exercice du For Time (en boucle ou en Buy-out) »).
+            <IconCommand
+              label={t.commands.validate}
+              icon={plusTourEnabled ? ICONS.success : ICONS.successInactive}
+              size={72}
+              disabled={!plusTourEnabled}
+              dimmed={false}
+              onPress={onPlusTour}
+              testID="execution-validate"
+            />
+          ) : forTimeRunning ? (
+            <PlusTourButton enabled={plusTourEnabled} onPress={onPlusTour} acquired={acquiredTours} />
+          ) : forTimeWork ? (
+            <PlusTourButton enabled={false} onPress={noop} acquired={acquiredTours} />
+          ) : (
+            <IconCommand label={t.commands.validate} icon={ICONS.success} size={72} disabled={!projection.commands.next} onPress={onValidate} testID="execution-validate" />
+          )
+        ) : (
         <IconCommand
           label={
             projection.commands.isContinue
@@ -922,6 +1835,7 @@ export function ExecutionScreen({
           onPress={onNext}
           testID="execution-next-command"
         />
+        )}
         <Pressable
           onPress={toggleVoice}
           accessibilityRole="switch"
@@ -935,10 +1849,96 @@ export function ExecutionScreen({
         </Pressable>
       </View>
 
+      {/* PRE-11 (T1) : Clôture bloquante d'un élément formaté (D3), modèle « Résultat de série » (Figma 8937:35362). */}
+      {/* PRE-11, correction 4 : plus de feuille en fin normale (affichage du temps final) ; seule la borne qui interrompt une
+          série demande ses répétitions. [Clôture « Vos résultats » à chaque fin de For time — remplacé.] */}
+      {/* Seconde recette du 17/11/2026 (Hermann : « Si j'appuie sur Arrêter, que la modale est ouverte mais que je laisse ensuite courir
+          l'exercice jusqu'à la fin du temps max, une fenêtre Résultat apparaît encore et se fige […] L'écran Résultat ne doit pas
+          afficher ») : la modale de l'Arrêt reste seule ouverte ; « Terminer » amène à la synthèse. */}
+      {live !== null && live.phase === "CLOSURE" && live.format !== null && live.format.interrupted !== null && !(live.format.kind === "FOR_TIME" && live.format.phase === "CLOSURE" && live.timer.kind === "STOPWATCH") && !partialOpen ? (
+        <ExecutionClosureSheet
+          key={liveTarget ?? "closure"}
+          format={live.format}
+          {...(live.format.kind === "EMOM"
+            ? { title: t.emomClosureTitle, exerciseName: t.emomWindowName(live.format.interrupted.name, live.format.emom?.closingWindow ?? 0) }
+            : live.format.kind === "AMRAP"
+              ? { title: t.amrapClosureTitle }
+              : live.format.kind === "DEATH_BY"
+                ? { title: t.deathByClosureTitle }
+                : {})}
+          heldDurationMs={
+            durationSample === null
+              ? null
+              : durationSample.running && live.format.capMs !== null
+                ? durationSample.heldMs + Math.max(0, live.format.capMs - durationSample.elapsedMs)
+                : durationSample.heldMs
+          }
+          bottomInset={insets.bottom}
+          onSubmit={(payload) => void service.dispatch({ type: "SUBMIT", payload }, liveTarget ?? undefined)}
+        />
+      ) : null}
+
+      {/* D-531 / RM-272 (Hermann, 19/11/2026) : AMRAP à un seul mouvement en Max — après « Suivant », saisie de la série au clavier
+          numérique, le chronomètre du bloc continuant ; la croix la laisse à la fin du bloc. */}
+      {amrapMaxEntryKey !== null && !partialOpen ? (
+        <ExecutionMaxEntrySheet
+          key={amrapMaxEntryKey}
+          exerciseName={projection.exerciseName}
+          series={amrapMaxSeriesOf(amrapMaxEntryKey)}
+          onConfirm={(repetitions) => void service.dispatch({ type: "DECLARE", payload: { amrapMax: { key: amrapMaxEntryKey, repetitions } } })}
+          onCancel={() => void service.dispatch({ type: "DECLARE", payload: { amrapMax: { key: amrapMaxEntryKey, skip: true } } })}
+        />
+      ) : null}
+
+      {/* For time en cours (16/11/2026) : la modale s'ouvre sans Pause ; « le chrono continue derrière la modale ». */}
+      {partialOpen && (paused || forTimeRunning || emomRunning || ((forTimeBar || emomBar) && partialStopAtMs !== null)) ? (
+        <ExecutionPartialRepetitionsSheet
+          {...(deathByBar ? { title: t.deathByStopTitle } : emomBar ? { title: t.emomStopTitle } : amrapBar ? { title: t.amrapStopTitle } : {})}
+          exerciseName={partialOf.name}
+          targetText={partialOf.targetText}
+          inSeries={partialOf.inSeries}
+          heldDurationMs={partialHeldMs}
+          closeLabel={paused ? t.partialClose : t.partialBackToExercise}
+          bottomInset={insets.bottom}
+          onCancel={() => {
+            setPartialOpen(false);
+            releaseFreeze();
+            // Troisième recette du 17/11/2026 (ftr3-modale-figee, Hermann : « A l'issue du temps limite, le cercle doit s'arrêter de tourner avec le chronomètre » ; « figer l'écran au dernier exercice exécuté (chronomètre, compte à rebours, anneau...), ne jamais exécuter le compte à rebours de la fin de séance (ne pas afficher l'écran), l'appuie sur la croix amène directement à l'écran de synthèse de la séance ») : écran figé (l'exercice affiché est terminé), la croix mène directement à la synthèse, sans le résultat saisi.
+            // [Reprise de la suite (fenêtre Résultat, fin de séance) — remplacé.]
+            if (frozen) void stopSession(undefined, partialStopAtMs);
+          }}
+          onConfirm={(partialRepetitions, partialDurationMs) => {
+            setPartialOpen(false);
+            releaseFreeze();
+            void stopSession(partialDurationMs === undefined || partialDurationMs === null ? { partialRepetitions } : { partialRepetitions, partialDurationMs }, partialStopAtMs);
+          }}
+        />
+      ) : null}
+
       {/* Un seul Modal, toujours monté pendant l'Exécution (voir ExecutionDialog, recette du 09/11/2026). */}
       <ExecutionDialog
         visible={dialogView !== null}
         {...(dialogView ?? viewOf(lastShown))}
+      />
+    </View>
+  );
+  if (preview === null || beforeMode === null || beforeMode === "NONE" || prepared?.status !== "ready") return body;
+  // D-577 : écran « Avant la séance » au-dessus de l'écran d'exécution (fond inerte, masqué aux lecteurs d'écran).
+  const rank = chain?.rank ?? 1;
+  return (
+    <View style={styles.beforeSessionHost} testID="execution-screen">
+      <View style={styles.beforeSessionHost} pointerEvents="none" importantForAccessibility="no-hide-descendants" accessibilityElementsHidden>
+        {body}
+      </View>
+      <BeforeSessionScreen
+        mode={beforeMode}
+        title={prepared.plan.sessionName}
+        initialDismiss={dismissedBefore}
+        lines={outline}
+        painOption={painOption === true}
+        startLabel={rank >= 2 ? t.beforeSession.startRank(rank) : chain !== null ? t.beforeSession.startRoute : t.beforeSession.startSession}
+        onBack={() => router.back()}
+        onStart={startFromBefore}
       />
     </View>
   );
@@ -992,7 +1992,18 @@ function Fade({
 }
 
 /** Compteur Série, Tour ou Cycle : libellé centré au-dessus de la valeur ; sans valeur, libellé et « – » en gris clair. */
-function Counter({ label, value, testID }: { label: string; value: { readonly current: number; readonly total: number } | null; testID: string }) {
+function Counter({
+  label,
+  value,
+  badge = null,
+  testID,
+}: {
+  label: string;
+  value: { readonly current: number; readonly total: number } | null;
+  /** Pastille à la place de la valeur (« Buy-in ✓ », recette du 17/11/2026). */
+  badge?: string | null;
+  testID: string;
+}) {
   // Projection d’une version précédente encore en mémoire après une mise à jour à chaud (journal Metro du 13/11/2026) :
   // valeur absente.
   const absent = value === null || value === undefined;
@@ -1002,9 +2013,18 @@ function Counter({ label, value, testID }: { label: string; value: { readonly cu
         <Text style={[styles.seriesTourLabel, absent ? styles.counterAbsent : null]} numberOfLines={1}>
           {label}
         </Text>
-        <Text style={[styles.seriesTourText, absent ? styles.counterAbsent : null]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.7} testID={testID}>
-          {absent ? "–" : `${value.current}/${value.total}`}
-        </Text>
+        {badge !== null ? (
+          <View style={styles.counterBadge}>
+            <Text style={styles.counterBadgeText} numberOfLines={1} testID={testID}>
+              {badge}
+            </Text>
+          </View>
+        ) : (
+          <Text style={[styles.seriesTourText, absent ? styles.counterAbsent : null]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.7} testID={testID}>
+            {/* PRE-11 (T3) : tour de boucle AMRAP, compte ouvert (total 0) — le rang seul. */}
+            {absent ? "–" : value.total > 0 ? `${value.current}/${value.total}` : `${value.current}`}
+          </Text>
+        )}
       </View>
     </View>
   );
@@ -1064,6 +2084,17 @@ const ICONS = {
   // Recette e1 du 12/11/2026 (Hermann, e) : Démarrer (bleu) et Arrêt définitif (carré plein blanc sur fond rouge).
   start: require("../../../assets/icons/execution-demarrer.svg"),
   stop: require("../../../assets/icons/execution-arret.svg"),
+  // PRE-11, correction 3 (Figma « Exécution d'une séance — For time » 8982:15849) : Pause 56, Réinitialiser inactif, ✓ 72 ;
+  // ✓ inactif 48 construit sur le modèle de Réinitialiser inactif (absent du Figma).
+  pauseSmall: require("../../../assets/icons/execution-pause-56.svg"),
+  resetInactive: require("../../../assets/icons/execution-reinitialiser-inactif.svg"),
+  success: require("../../../assets/icons/execution-succes.svg"),
+  successInactive: require("../../../assets/icons/execution-succes-inactif.svg"),
+  // Registre ch07 (16/11/2026) : Pause désactivée du For time, Figma « Mettre en pause — désactivé » (`8982:15852`).
+  pauseDisabled: require("../../../assets/icons/execution-pause-desactive.svg"),
+  // Recette du 17/11/2026 (ft-buyin) : Figma « DSF / Actions / Bouton Suivant — série suivante (72) » (`12556:29192`).
+  next72: require("../../../assets/icons/execution-suivant-72.svg"),
+  next72Inactive: require("../../../assets/icons/execution-suivant-72-inactif.svg"),
   soundOn: require("../../../assets/icons/execution-son-active.svg"),
   soundOff: require("../../../assets/icons/execution-son-desactive.svg"),
   voiceOn: require("../../../assets/icons/execution-voix-activee.svg"),
@@ -1071,6 +2102,164 @@ const ICONS = {
 } as const;
 
 /** Bouton rond de la barre de commandes ; libellé porté par l'accessibilité. */
+const noop = () => undefined;
+
+/**
+ * For time, exercice en durée (Formats §11.1 ; Figma `8982:15849`, `12514:27223`, `12514:27329`) : fond du cercle — gris en
+ * attente du lancement, vert en cours, orange retenu ; cadre du coin ; couleur de la mention ; chrono principal estompé.
+ */
+// Recette du 17/11/2026 (ft-encours : « La couleur de fond orange du cercle doit être la même que celle du triangle en haut à
+// gauche ») : fond retenu = coin retenu. [#FFE6C2 du Figma — remplacé.]
+const DURATION_FILL = { RUNNING: "#D1F2D9", HELD: "#FFD194" } as const;
+/** Bascule de la Série en durée d'un EMOM, en temps de l'intervalle : effort (`held` faux) ou retenue. */
+export type EmomHoldMark = { readonly atMs: number; readonly held: boolean };
+
+/**
+ * Précision de Hermann du 18/11/2026 (EMOM en durée) : notes des bascules effort / retenue de la fenêtre en cours, pour colorer les
+ * portions de l'anneau. `key` identifie la fenêtre (`null` hors EMOM en durée : aucune note) ; `held`, l'état courant de la Série
+ * (`null` hors Série) ; `elapsedMs`, le temps de l'intervalle. Une nouvelle fenêtre (clé différente) repart à zéro. Renvoie `marks`
+ * lui-même s'il n'y a rien à noter (aucun rendu de plus).
+ */
+export type HoldMarks = { readonly key: string | null; readonly list: readonly EmomHoldMark[] };
+const NO_HOLD_MARKS: HoldMarks = { key: null, list: [] };
+export function advanceHoldMarks(marks: HoldMarks, key: string | null, held: boolean | null, elapsedMs: number): HoldMarks {
+  if (key === null) return marks.key === null ? marks : NO_HOLD_MARKS;
+  const list = marks.key === key ? marks.list : [];
+  const last = list[list.length - 1];
+  if (held === null || (last !== undefined && last.held === held)) return marks.key === key ? marks : { key, list };
+  // Première note de la fenêtre : la Série démarre avec l'intervalle (effort depuis 0).
+  const added: EmomHoldMark[] = last === undefined ? (held ? [{ atMs: 0, held: false }, { atMs: elapsedMs, held: true }] : [{ atMs: 0, held: false }]) : [{ atMs: elapsedMs, held }];
+  return { key, list: [...list, ...added] };
+}
+
+/**
+ * Constat e) de la recette du 18/11/2026 (ligne n° 50, Circuit EMOM « dans chaque intervalle ») : instants, en temps de l'intervalle, où
+ * « Suivant » a fait passer à un autre mouvement dans le même intervalle. `key` identifie l'intervalle (`null` hors EMOM : aucun
+ * repère) ; `current`, l'étape de travail affichée (`null` au repos ou hors Série). Une nouvelle étape d'un autre mouvement que la
+ * précédente, dans le même intervalle, ajoute un repère ; un nouvel intervalle repart sans repère. Renvoie `marks` lui-même s'il n'y a
+ * rien à noter.
+ */
+export type MoveMarks = {
+  readonly key: string | null;
+  readonly list: readonly number[];
+  readonly last: { readonly step: string; readonly name: string | null } | null;
+};
+const NO_MOVE_MARKS: MoveMarks = { key: null, list: [], last: null };
+export function advanceMoveMarks(
+  marks: MoveMarks,
+  key: string | null,
+  current: { readonly step: string; readonly name: string | null } | null,
+  elapsedMs: number,
+): MoveMarks {
+  if (key === null) return marks.key === null ? marks : NO_MOVE_MARKS;
+  if (marks.key !== key) return { key, list: [], last: current };
+  if (current === null || (marks.last !== null && marks.last.step === current.step)) return marks;
+  const moved = marks.last !== null && marks.last.name !== current.name;
+  return { key, list: moved ? [...marks.list, elapsedMs] : marks.list, last: current };
+}
+
+/**
+ * Portions passées de l'anneau d'un EMOM en durée : chaque intervalle entre deux bascules, bleu (effort) ou orange (retenue), jusqu'à
+ * `untilMs` (fin du travail au repos, sinon maintenant). Pendant le travail, la dernière portion est la portion en cours (couleur de
+ * l'anneau) ; au repos, elle est fermée à la fin du travail et la suite avance dans l'orange du repos.
+ */
+export function holdSegments(marks: readonly EmomHoldMark[], untilMs: number, windowMs: number, closed: boolean): RingSegment[] {
+  const part = (ms: number) => Math.min(1, Math.max(0, ms / windowMs));
+  const segments: RingSegment[] = [];
+  marks.forEach((mark, index) => {
+    const next = marks[index + 1];
+    if (next === undefined && !closed) return;
+    const end = Math.min(next === undefined ? untilMs : next.atMs, untilMs);
+    if (end > mark.atMs) segments.push({ from: part(mark.atMs), to: part(end), color: ringColorOf(mark.held ? "SERIES_PAUSE" : "ACTIVITY") });
+  });
+  return segments;
+}
+// `pulse` : vert plus foncé du clignotement des 3 dernières secondes (autres remarques, d, du 17/11/2026).
+const DURATION_BADGE = { running: "#BDEBC9", held: "#FFD194", pulse: "#7FD39A" } as const;
+/** Gris plus foncé du clignotement du coin d'objectif gris (recette EMOM du 18/11/2026 : « si gris : gris foncé et gris »). */
+const OBJECTIVE_PULSE_GREY = "#D3D6DE";
+const MENTION = { idle: "#8F8F94", running: "#126B38", held: "#B85408" } as const;
+/** Composant DSF « DSF / Actions / Bouton + Tour » (`12548:29210`) : 72 × 72, Actif (bleu KODJO) et Désactivé. */
+const PLUS_TOUR = { blue: "#0508E5", grey: "#B4B9C4" } as const;
+
+/**
+ * Travail d'un For time en cours (registre ch07, 16/11/2026 : l'arrière-plan ne met pas en Pause). PRE-11 (T2) : de même pendant les
+ * fenêtres d'un EMOM, qui s'enchaînent à l'heure quoi qu'il arrive (FMT-23, D5 ; ch10 « L'Exécution continue à progresser lorsque
+ * l'application passe en arrière-plan »).
+ */
+function inForTimeWork(frames: readonly Frame[]): boolean {
+  return frames.some(
+    (frame) =>
+      (frame.spec.pilot === FOR_TIME_PILOT && (frame.local as ForTimeLocal | null)?.phase === "WORK") ||
+      (frame.spec.pilot === EMOM_PILOT && (frame.local as EmomLocal | null)?.phase === "WORK") ||
+      // PRE-11 (T3) : de même pendant un bloc AMRAP, dont la borne court quoi qu'il arrive (D1).
+      (frame.spec.pilot === AMRAP_PILOT && (frame.local as AmrapLocal | null)?.phase === "WORK") ||
+      // PRE-11 (T4) : de même pendant un Death by, dont les fenêtres s'enchaînent à l'heure (FMT-33).
+      (frame.spec.pilot === DEATH_BY_PILOT && (frame.local as DeathByLocal | null)?.phase === "WORK"),
+  );
+}
+
+/** D-531 / RM-272 : numéro de la série d'une étape de l'AMRAP en Max (rang du tour `…/r<k>/…` : un mouvement, une série par tour). */
+export function amrapMaxSeriesOf(key: string): number | null {
+  const match = /\/r(\d+)\//.exec(key);
+  return match === null ? null : Number(match[1]);
+}
+
+/** PRE-11 (T3) : Formats qui ont l'écran du For time (barre, commandes, exercices en durée) — For time et AMRAP. */
+function forTimeLike(kind: string | undefined): boolean {
+  return kind === "FOR_TIME" || kind === "AMRAP";
+}
+
+/** PRE-11 (T4) : Formats à l'écran de l'EMOM (fenêtres, repos révélé, « Suivant ») — EMOM et Death by. */
+function windowed(kind: string | undefined): boolean {
+  return kind === "EMOM" || kind === "DEATH_BY";
+}
+
+/**
+ * Formats dont l'écran se fige à la fin du travail (borne, échéance du bloc, fenêtre manquée) — For time, AMRAP, Death by.
+ * Recette EMOM du 18/11/2026 (Hermann : « Faire disparaître la fenêtre nommé Résultat, à la place figer l'écran au dernier exercice
+ * réalisé ») : l'EMOM aussi, pendant sa Clôture « Fin de l'EMOM ». [Écran « Résultat » derrière la feuille — remplacé pour l'EMOM.]
+ */
+function freezesAtEnd(kind: string | undefined): boolean {
+  return forTimeLike(kind) || windowed(kind);
+}
+
+/** Instant de fin du travail d'un For time (borne ou fin normale), s'il vient de se terminer. */
+function forTimeWorkEndedAt(frames: readonly Frame[]): number | null {
+  for (const frame of frames) {
+    if (frame.spec.pilot !== FOR_TIME_PILOT && frame.spec.pilot !== AMRAP_PILOT && frame.spec.pilot !== DEATH_BY_PILOT) continue;
+    // PRE-11 (T3) : de même pour l'échéance d'un bloc AMRAP. PRE-11 (T4) : et pour la fenêtre manquée d'un Death by.
+    const local = frame.local as ForTimeLocal | AmrapLocal | DeathByLocal | null;
+    if (local?.phase === "CLOSURE" && typeof local.workEndedAtMs === "number") return local.workEndedAtMs;
+  }
+  return null;
+}
+
+/**
+ * Registre ch07 (16/11/2026), Hermann : « +Tour sur deux lignes » — « le + plus gros ».
+ * D-529 / CE-UI-14 (Hermann, 18/11/2026) : les tours acquis (For time, AMRAP) figurent dans le bouton — « +Tour · 3 », nombre de tours
+ * déjà acquis (format proposé par Claude, à valider). [« +Tour » seul — remplacé.]
+ */
+function PlusTourButton({ enabled, onPress, acquired }: { readonly enabled: boolean; readonly onPress: () => void; readonly acquired: number | null }) {
+  const tint = enabled ? "#FFFFFF" : PLUS_TOUR.grey;
+  return (
+    <Pressable
+      onPress={enabled ? onPress : noop}
+      accessibilityRole="button"
+      accessibilityLabel={acquired === null ? t.plusTour : `${t.plusTour} · ${acquired}`}
+      accessibilityState={{ disabled: !enabled }}
+      hitSlop={8}
+      style={[styles.plusTour, enabled ? styles.plusTourActive : styles.plusTourDisabled]}
+      testID="execution-plus-tour"
+    >
+      <Text style={[styles.plusTourSign, { color: tint }]}>{t.plusTourSign}</Text>
+      <Text style={[styles.plusTourWord, { color: tint }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.6} testID="execution-plus-tour-label">
+        {acquired === null ? t.plusTourWord : t.plusTourAcquired(acquired)}
+      </Text>
+    </Pressable>
+  );
+}
+
 function IconCommand({
   label,
   icon,
@@ -1078,6 +2267,8 @@ function IconCommand({
   disabled,
   onPress,
   shadowed = false,
+  iconStyle,
+  dimmed = true,
   style,
   testID,
 }: {
@@ -1088,6 +2279,10 @@ function IconCommand({
   onPress: () => void;
   /** « Mettre en pause » est exporté avec son ombre portée : 92 × 92 pour un bouton de 72 (débord de 10 et 8 à 12). */
   shadowed?: boolean;
+  /** Boîte de l'icône exportée avec son ombre (Pause 56 du For time). */
+  iconStyle?: object;
+  /** Inactif : atténué ; `false` pour une icône déjà grisée par le Figma. */
+  dimmed?: boolean;
   style?: object;
   testID: string;
 }) {
@@ -1095,18 +2290,19 @@ function IconCommand({
   const opacity = useFadeIn(icon);
   return (
     <Pressable
-      onPress={disabled ? undefined : onPress}
+      // Inactif : appui absorbé sur place, jamais transmis à un parent (correction 3, Réinitialiser inerte du For time).
+      onPress={disabled ? noop : onPress}
       accessibilityRole="button"
       accessibilityLabel={label}
       accessibilityState={{ disabled }}
       hitSlop={8}
-      style={[{ width: size, height: size }, style, disabled ? styles.commandDisabled : null]}
+      style={[{ width: size, height: size }, style, disabled && dimmed ? styles.commandDisabled : null]}
       testID={testID}
     >
       <Animated.View style={{ opacity }}>
         <Image
           source={icon}
-          style={shadowed ? styles.pauseIcon : { width: size, height: size }}
+          style={iconStyle ?? (shadowed ? styles.pauseIcon : { width: size, height: size })}
           contentFit="contain"
         />
       </Animated.View>
@@ -1188,20 +2384,45 @@ const STOP_VEIL = "rgba(255, 149, 0, 0.28)";
 /** Vert du compteur automatique, objectif atteint (vert système d'iOS). */
 const GOAL_GREEN = "#34C759";
 
-function PillValue({ text }: { text: string }) {
+/**
+ * Valeur d'un coin (seconde recette du 17/11/2026, Hermann : textes des triangles « sur deux lignes ») : nombre en haut, unité
+ * dessous, à la taille de « max » et « mouv. » ; une valeur sans unité (durée, « À l'échec ») tient sur une ligne. [Nombre et unité
+ * sur une ligne — remplacé.]
+ */
+function CornerValue({ text, align, color, testID }: { text: string; align: "left" | "right"; color?: string; testID: string }) {
   const match = /^([\d\s.,]+)\s(\S.*)$/.exec(text);
-  if (match === null) return <>{text}</>;
+  const tint = color === undefined ? null : { color };
   return (
-    <>
-      {match[1]}
-      <Text style={styles.pillUnit}> {match[2]}</Text>
-    </>
+    <View style={[styles.cornerLines, { alignItems: align === "left" ? "flex-start" : "flex-end" }]} accessible accessibilityLabel={text} testID={testID}>
+      <Text style={[styles.pillText, tint]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.7}>
+        {match === null ? text : match[1]}
+      </Text>
+      {match === null ? null : (
+        <Text style={[styles.pillText, styles.autoCountUnit, tint]} numberOfLines={1}>
+          {match[2]}
+        </Text>
+      )}
+    </View>
   );
 }
 
 function repetitionsText(projection: ExecutionProjection): string | null {
-  if (projection.phase !== "ACTIVITY" || projection.seriesTarget === null || projection.mode === "DURATION") return null;
+  // Recette du 14/11/2026 (Hermann : « la durée doit apparaître dans le triangle en haut à gauche pendant les pauses et les
+  // récupérations aussi ») : durée prévue de la Pause, de la Pause au changement de côté ou de la Récupération.
+  if (
+    (projection.phase === "SERIES_PAUSE" || projection.phase === "SIDE_RECOVERY" || projection.phase === "POST_ACTIVITY_RECOVERY") &&
+    projection.timer.kind === "COUNTDOWN"
+  )
+    return formatClock(projection.timer.totalMs);
+  // Recette EMOM du 18/11/2026 (« Appui sur suivant : conserver le triangle des objectifs ») : pendant le repos d'une fenêtre, l'objectif
+  // du travail de la fenêtre reste dans le coin.
+  if ((projection.phase !== "ACTIVITY" && projection.phase !== "WINDOW_REST") || projection.seriesTarget === null) return null;
   const target = projection.seriesTarget;
+  // Demande de Hermann du 14/11/2026 (soir) : « Un exercice en durée : il doit avoir dans le triangle haut à gauche la durée cible
+  // de l'exercice » — durée de la Série au format des durées (`formatPhraseDuration`, « M′SS″ » ou « S″ »). [Rien pour un
+  // exercice en Durée — remplacé.]
+  // Seconde recette du 17/11/2026 (« utiliser le format 00:00 pour toutes les durées »). [« M′SS″ » — remplacé.]
+  if (projection.mode === "DURATION") return target.kind === "NUMBER" ? formatClock(target.value * 1000) : null;
   if (target.kind === "FAILURE") return t.failure;
   return target.kind === "NUMBER" ? t.repetitions(target.value) : null;
 }
@@ -1219,6 +2440,9 @@ export function refreshDelayMs(projection: ExecutionProjection | null): number {
     untilBoundary = 1000 - (timer.elapsedMs % 1000);
   return Math.min(250, Math.max(16, untilBoundary + 20));
 }
+
+/** Séance intermédiaire d'un parcours : délai de « Séance terminée » avant la séance suivante. [Hypothèse technique, 19/11/2026.] */
+export const CHAIN_AUTO_NEXT_MS = 3000;
 
 function estimateLabel(projection: ExecutionProjection): string {
   const prefix =
@@ -1242,7 +2466,15 @@ const executionType = {
   metric: { fontFamily: "RobotoCondensed_700Bold", fontWeight: "700", fontSize: 30 },
 } as const;
 
+/*
+ * [D-534 — écran de transition entre deux séances (`ChainVeil` : voile vert 35 % et encadré vert plein « Appuyer pour / démarrer
+ * la 2è séance / du parcours ») — remplacé le 27/11/2026 par la version « séances suivantes » de l'écran « Avant la séance »
+ * (D-577, `BeforeSessionScreen`).]
+ */
+
 const styles = StyleSheet.create({
+  // D-577 : hôte de l'écran « Avant la séance » et de l'écran d'exécution rendu en fond.
+  beforeSessionHost: { flex: 1 },
   screen: {
     flex: 1,
     backgroundColor: colors.background,
@@ -1282,6 +2514,9 @@ const styles = StyleSheet.create({
   },
   startLabel: { ...type.button, color: colors.background },
   estimate: { ...type.supporting, color: colors.textSecondary },
+  route: { alignSelf: "stretch", marginTop: spacing[24], paddingHorizontal: spacing[24], gap: spacing[8] },
+  routeTitle: { ...type.body, fontFamily: "Inter_600SemiBold", fontWeight: "600", color: colors.textPrimary },
+  routeItem: { ...type.body, color: colors.textPrimary },
   // Recette r6 : positions du Figma `1992:8132` (écran de 402 × 874, barre d'état de 36).
   runningScreen: { flex: 1, backgroundColor: colors.background },
   // Recette e1 (h : « le bord du cercle tout en bas est rogné par le cadre gris ») : le haut ne rétrécit plus ; c'est
@@ -1316,8 +2551,10 @@ const styles = StyleSheet.create({
   pillRight: { right: 0 },
   // Recette du 13/11/2026 : texte gris foncé sur le gris clair du cadre ; unité en 18. [Noir, unité en 24 — remplacé.]
   pillText: { fontFamily: "RobotoCondensed_700Bold", fontWeight: "700", fontSize: 24, lineHeight: 28, color: "#3C3C43", textAlign: "center" },
-  pillUnit: { fontSize: 18 },
+  cornerLines: { flexDirection: "column" },
   autoCount: { alignItems: "flex-end", alignSelf: "stretch" },
+  // Durée maximum du For time sur deux lignes, calée à gauche (recette du 14/11/2026).
+  capLines: { alignItems: "flex-start", alignSelf: "stretch" },
   // Recette du 13/11/2026 (Hermann : « Tour de la même taille que kg et rép ») : 18, comme les unités des autres coins.
   autoCountUnit: { fontSize: 18, lineHeight: 20 },
   goalText: { color: "#FFFFFF" },
@@ -1354,6 +2591,22 @@ const styles = StyleSheet.create({
   pressStart: { fontFamily: "RobotoCondensed_500Medium", fontWeight: "500", fontSize: 20, lineHeight: 24, color: colors.primary, textAlign: "center" },
   waitClock: { fontFamily: "RobotoCondensed_500Medium", fontWeight: "500", fontSize: 20, lineHeight: 24, color: colors.textPrimary, fontVariant: ["tabular-nums"] },
   timerWaiting: { color: "#4A4A50" },
+  // For time, exercice en durée : « La couleur du chrono principal doit être estompée » (Hermann, 16/11/2026).
+  // Figma « Indication — appui sur le cercle » : Roboto Condensed 16, deux lignes. Graisse Medium : la Regular n'est pas chargée.
+  // Figma « Zone — Buy-in ✓ » (`12512:27117`) : fond blanc, bord #B4B9C4, rayon 16,5, Inter Medium 16 #595E6B.
+  counterBadge: { backgroundColor: "#FFFFFF", borderWidth: 1, borderColor: "#B4B9C4", borderRadius: 16.5, height: 33, paddingHorizontal: 8.5, justifyContent: "center", marginTop: 6 },
+  counterBadgeText: { fontFamily: "Inter_500Medium", fontWeight: "500", fontSize: 16, color: "#595E6B" },
+  // Seconde recette du 17/11/2026 (« Je ne vois plus du tout le texte ») : la case, sans autre contenu, n'avait aucune largeur ; la
+  // mention prend la largeur du contenu du cercle, centrée sur la case. [left: 0, right: 0 — remplacé.]
+  // Recette du 17/11/2026 (Hermann, capture : « Remonte un peu le texte et augmente un peu la taille ») : 18 / 22 ; puis « Remonte le
+  // texte (idem pour les deux autres situations) » : lancer, pause et repartir, 24 plus haut que la case. [top -4, 16 / 19, puis top -14 — remplacés.]
+  mentionLayer: { position: "absolute", top: -28, left: -126, width: 252 },
+  mention: { fontFamily: "RobotoCondensed_500Medium", fontWeight: "500", fontSize: 18, lineHeight: 22, textAlign: "center" },
+  plusTour: { width: 72, height: 72, borderRadius: 36, alignItems: "center", justifyContent: "center" },
+  plusTourActive: { backgroundColor: PLUS_TOUR.blue },
+  plusTourDisabled: { backgroundColor: "#FFFFFF", borderWidth: 2, borderColor: PLUS_TOUR.grey },
+  plusTourSign: { fontFamily: "Inter_600SemiBold", fontWeight: "600", fontSize: 30, lineHeight: 24, paddingTop: 4, textAlign: "center" },
+  plusTourWord: { fontFamily: "Inter_600SemiBold", fontWeight: "600", fontSize: 18, lineHeight: 24, textAlign: "center" },
   // Recette du 12/11/2026 (Hermann : « Le texte des phases doit être de la même police que Côté et le reste des textes ») :
   // Roboto Condensed Medium, 18 (hauteur de sa ligne, 22). [Inter Medium 14 — remplacé.]
   // Recette du 13/11/2026 (Hermann : « Le texte relâcher a une taille différente de côté, il faut harmoniser les deux
@@ -1463,6 +2716,8 @@ const styles = StyleSheet.create({
   toggleIcon: { width: 24, height: 24 },
   pauseCommand: { marginHorizontal: 7 },
   pauseIcon: { width: 92, height: 92, marginLeft: -10, marginTop: -8 },
+  // Pause 56 du For time : export de 71,56 avec ombre (débord 7,78 à gauche, 6,22 en haut).
+  pauseSmallIcon: { width: 71.5556, height: 71.5556, marginLeft: -7.7778, marginTop: -6.2222 },
   commandDisabled: { opacity: 0.4 },
   endTitle: {
     ...type.activityTitle,

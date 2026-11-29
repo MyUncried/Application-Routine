@@ -11,51 +11,53 @@ import {
 import {
   DEFAULT_EXERCISE_COUNTDOWN_SECONDS,
   DEFAULT_EXERCISE_END_SECONDS,
-  DEFAULT_POST_ACTIVITY_RECOVERY_SECONDS,
   DEFAULT_SIDE_CHANGE_RECOVERY_SECONDS,
 } from "@/domain/preferences/Profile";
 import { exitCircuit } from "@/domain/sessions/circuit";
-import { withExerciseRecovery, withoutPhasesToVerify, withProfileDefaultsValidated } from "@/domain/sessions/SessionDraft";
+import { withExerciseRecovery, withoutPhasesToVerify, withProfileDefaultsValidated, withSeriesVerified } from "@/domain/sessions/SessionDraft";
+import type { PreconfigurationKey } from "@/domain/sessions/formats";
+import type { MovementLevelPosition } from "@/domain/activities/movementSuggestion";
 import { ExecutionParametersSheet } from "@/features/activities/ExecutionParametersSheet";
 import { ProfileServiceContext } from "@/features/preferences/ProfileServiceContext";
 import {
+  exerciseOfFreePage,
   exerciseOfMovement,
   inheritsCircuitSeriesCount,
   isExerciseParametersIncomplete,
   isPersistedMovementOccurrence,
+  takeFreeExerciseHandedToComposition,
   takeMovementsHandedToComposition,
   withMovementExercises,
 } from "@/features/sessions/movementExercises";
 import { useSessionDraft } from "@/features/sessions/SessionDraftContext";
-import { formatSheetContextOf } from "@/features/sessions/formatSheetContext";
+import { formatSheetContextOf, formatTintModelOf, quickFormatOf, seriesWordingOf } from "@/features/sessions/formatSheetContext";
+import { formatModelColors } from "@/features/sessions/FormatsWindow";
 import { SessionServiceContext } from "@/features/sessions/SessionServiceContext";
 
 type ProfileDefaults = {
   readonly countdownSeconds: number;
   readonly endSeconds: number;
   readonly sideRecoverySeconds: number;
-  /** PRE-9 (01/11/2026, point 2) : « Récupération après un exercice », reprise par un nouvel Exercice. */
-  readonly recoverySeconds: number;
+  /** [PRE-9 (01/11/2026, point 2) : « Récupération après un exercice », reprise par un nouvel Exercice — retiré le 14/11/2026.] */
 };
+
+const NO_LEVEL_POSITIONS: ReadonlyMap<string, MovementLevelPosition> = new Map();
 
 export const DOMAIN_DEFAULTS: ProfileDefaults = {
   countdownSeconds: DEFAULT_EXERCISE_COUNTDOWN_SECONDS,
   endSeconds: DEFAULT_EXERCISE_END_SECONDS,
   sideRecoverySeconds: DEFAULT_SIDE_CHANGE_RECOVERY_SECONDS,
-  recoverySeconds: DEFAULT_POST_ACTIVITY_RECOVERY_SECONDS,
 };
 
 export function profileDefaultsOf(profile: {
   readonly exerciseCountdownSecondsDefault: number;
   readonly exerciseEndSecondsDefault: number;
   readonly sideChangeRecoverySecondsDefault: number;
-  readonly postActivityRecoverySecondsDefault: number;
 }): ProfileDefaults {
   return {
     countdownSeconds: profile.exerciseCountdownSecondsDefault,
     endSeconds: profile.exerciseEndSecondsDefault,
     sideRecoverySeconds: profile.sideChangeRecoverySecondsDefault,
-    recoverySeconds: profile.postActivityRecoverySecondsDefault,
   };
 }
 
@@ -88,12 +90,19 @@ export type MovementExerciseIntake = {
  * Profil.
  *
  * PRE-9 (ordre de Hermann du 01/11/2026, point 2 ; ch07 « Récupération de l'Exercice et défauts du
- * Profil ») : un nouvel Exercice reprend « Récupération après un exercice » du Profil ; la feuille
+ * Profil ») : un nouvel Exercice reprend « Récupération après un exercice » du Profil [remplacé le 14/11/2026 — Correction de Hermann du 14/11/2026 : « Retirer l'enregistrement par défaut de la valeur Récupération du Profil dans les paramètres d'exécution (plus de valeur par défaut pour la récupération) » :
+ * il naît sans Récupération, la ligne Récupération n'est plus un défaut du Profil (pas de fond orange)] ; la feuille
  * porte le bloc Récupération (valeur de l'Exercice, 0 s sans récupération antérieure) et rend les
  * défauts du Profil sur fond orange jusqu'au premier ✓ (`profileDefaultsPending`). ✓ applique la
  * Récupération et l'état validé au brouillon ; ✕ ne change rien.
  */
-export function useMovementExerciseIntake(): MovementExerciseIntake {
+export function useMovementExerciseIntake(
+  /**
+   * D-608 (D-573 point 5) : rang de Niveau des mouvements (`useMovementLevelPositions`), pour la carte du mouvement de l'exercice libre.
+   * [Inutilisé depuis le 26/11/2026 : la carte de la Composition ouvre la modale commune ; paramètre conservé pour les appelants.]
+   */
+  _levelPositions: ReadonlyMap<string, MovementLevelPosition> = NO_LEVEL_POSITIONS,
+): MovementExerciseIntake {
   const { draft, updateDraft } = useSessionDraft();
   const profileService = useContext(ProfileServiceContext);
   const sessionService = useContext(SessionServiceContext);
@@ -132,11 +141,17 @@ export function useMovementExerciseIntake(): MovementExerciseIntake {
 
   useFocusEffect(
     useCallback(() => {
-      const movements = takeMovementsHandedToComposition();
-      if (movements === null) return;
+      const handed = takeMovementsHandedToComposition();
+      // D-608 (D-573 point 5) : exercice libre réglé sur sa page de création — inséré avec ses paramètres, sans feuille.
+      const free = takeFreeExerciseHandedToComposition();
+      if (handed === null && free === null) return;
+      const movements = [...(handed ?? []), ...(free !== null ? [free.movement] : [])];
       void readProfile().then((profile) => {
         if (!mountedRef.current) return;
-        const exercises = movements.map((movement) => exerciseOfMovement(movement, Crypto.randomUUID(), profile));
+        const exercises = [
+          ...(handed ?? []).map((movement) => exerciseOfMovement(movement, Crypto.randomUUID(), profile, true)),
+          ...(free !== null ? [exerciseOfFreePage(free, Crypto.randomUUID(), profile)] : []),
+        ];
         exercises.forEach((exercise, index) => nextPhaseIdsRef.current.set(exercise.id, movements[index]!.nextPhaseId));
         setDefaults(profile);
         updateDraft((current) => withMovementExercises(current, exercises));
@@ -188,6 +203,9 @@ export function useMovementExerciseIntake(): MovementExerciseIntake {
     });
   };
   const close = () => setOpened(null);
+  const formatContext = formatSheetContextOf(draft, exercise.id, (change) => updateDraft((current) => change(current)));
+  const quickFormat = quickFormatOf(draft, exercise.id);
+  const tintModel = formatTintModelOf(draft, exercise.id);
   const movementId = (exercise.sourceMovementId ?? "").trim();
   const nextPhaseId = opened.nextPhaseId ?? draft.movements?.[movementId]?.nextPhaseId;
   return {
@@ -200,6 +218,7 @@ export function useMovementExerciseIntake(): MovementExerciseIntake {
         profileSideRecoverySecondsDefault={defaults.sideRecoverySeconds}
         exerciseSignals="absent"
         inheritedSeriesCount={inheritsCircuitSeriesCount(draft, exercise)}
+        seriesWording={seriesWordingOf(draft, exercise.id)}
         phaseStructureLocked={isPersistedMovementOccurrence(exercise, draft.movements)}
         {...(nextPhaseId !== undefined ? { nextPhaseId } : {})}
         // Recette iPhone n° 2 du 31/10/2026 (constat d) : ouverture plus lente et fermeture animée.
@@ -214,8 +233,20 @@ export function useMovementExerciseIntake(): MovementExerciseIntake {
             })),
         }}
         profileDefaultsPending={exercise.profileDefaultsPending === true}
+        // Recette iPhone du 29/11/2026 (Hermann : « … Il manque le tableau des séries variables avec les trois valeurs avec un statut "à vérifier". » ; arbitrage du même jour : toutes les valeurs, statut levé au ✓) : valeurs du tableau en orange.
+        seriesToVerify={exercise.seriesToVerify === true}
+        // Même recette : départ rapide en séries variables — ligne Séries et tableau affichés dans la modale de la Composition.
+        quickVariableTable
         // PRE-9 (CE-FMT-04, MAJ 04/11/2026 §6 bis 2) : réglages de Format selon le porteur, appliqués par le ✓.
-        {...withFormat(formatSheetContextOf(draft, exercise.id, (change) => updateDraft((current) => change(current))))}
+        {...withFormat(formatContext)}
+        // D-604 (25/11/2026) : membre d'un format à départ rapide — Charge et De chaque côté seulement.
+        {...quickFormatProps(quickFormat)}
+        // D-608 (D-573 point 5, Hermann, 26/11/2026 ; Formats § 9.10) : « Une fois créé, l'exercice se modifie depuis la Composition par
+        // la modale « Paramètres d'exécution » allégée, comme tout exercice » — la page « Exercice libre » est celle de la création.
+        // [D-606 (25/11/2026) : la carte d'un exercice libre ouvrait la modale de type format (`freeFormat`, `freeMovement`) — remplacé.]
+        // D-608 (D-573 points 2 et 7, Hermann, 26/11/2026) : titre = nom du mouvement ; en-tête à la couleur du format (gris neutre sinon).
+        movementName={exercise.name}
+        {...(tintModel !== undefined ? { headerTint: formatModelColors(tintModel).background } : {})}
         onApply={(parameters) => {
           const validated = validateForSave(parameters, opening.baseline);
           const applied = validated.ok ? validated.value : parameters;
@@ -227,7 +258,7 @@ export function useMovementExerciseIntake(): MovementExerciseIntake {
           updateDraft((current) => {
             const exercises = current.exercises.map((candidate) =>
               candidate.id === exercise.id
-                ? { ...withProfileDefaultsValidated(withoutPhasesToVerify(candidate)), executionParameters: applied, sideMode: applied.sideMode }
+                ? { ...withSeriesVerified(withProfileDefaultsValidated(withoutPhasesToVerify(candidate))), executionParameters: applied, sideMode: applied.sideMode }
                 : candidate,
             );
             const hasReserveEntry = current.circuitSeriesReserve !== undefined && Object.prototype.hasOwnProperty.call(current.circuitSeriesReserve, exercise.id);
@@ -251,6 +282,14 @@ export function useMovementExerciseIntake(): MovementExerciseIntake {
   };
 }
 
+
+function quickFormatProps(quick: { readonly name: string; readonly unitOpen: boolean; readonly key: PreconfigurationKey } | undefined): {
+  readonly quickFormatName?: string;
+  readonly quickFormatUnitOpen?: boolean;
+  readonly quickFormatKey?: PreconfigurationKey;
+} {
+  return quick === undefined ? {} : { quickFormatName: quick.name, quickFormatUnitOpen: quick.unitOpen, quickFormatKey: quick.key };
+}
 
 function withFormat<T>(context: T | undefined): { readonly format?: T } {
   return context === undefined ? {} : { format: context };

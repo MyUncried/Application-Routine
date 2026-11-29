@@ -1,4 +1,4 @@
-# DSF — Carte d'exercice de Composition à deux lignes (29/11/2026, D-582)
+# DSF — Carte d'exercice de Composition à deux lignes (29/11/2026, D-617)
 
 Décision de Hermann du 29/11/2026 (classe B), remplaçant la carte à trois lignes de D-511 dans la Composition. Composant Figma `DSF / Cards / Exercice — Composition` (`11810:2159`), variantes Hors circuit `11810:2102` et Dans un circuit `11810:2132`. Comparaison conservée dans le board « Essai — Carte d'exercice (deux lignes) » (`13453:27743`, colonne « Essai B »).
 

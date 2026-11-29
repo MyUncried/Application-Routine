@@ -42,7 +42,9 @@ import {
 } from "@/domain/activities/ExecutionParameters";
 
 import type { CircuitNature } from "./circuit";
+import { withEmomIntervals } from "./emomIntervals";
 import { withCircuitRole, type CircuitRole, type ElementFormat, type ElementFormatKey, type PreconfigurationKey } from "./formats";
+import { valuesForRounds } from "./forTimeSeries";
 import { currentLayout, withLayout } from "./layoutOperations";
 import type { SessionDraft, SessionDraftExercise } from "./SessionDraft";
 import { computeStructureDuration, type StructureCircuit, type StructureElement } from "./structure";
@@ -53,6 +55,8 @@ export type FormatModelKey = ElementFormatKey | PreconfigurationKey;
 export const FORMAT_MODEL_KEYS: readonly FormatModelKey[] = [
   "TABATA",
   "INTERVALS_30_30",
+  // D-608 (D-573 de la branche de documentation, point 3, Hermann, 26/11/2026 ; Formats § 9.10) : HIIT, sur le modèle du 30/30.
+  "HIIT",
   "EMOM",
   "AMRAP",
   "FOR_TIME",
@@ -89,6 +93,14 @@ export type ModelAnswers = {
    * interrupteurs Buy-in et Buy-out ») ; `buyIn` sert aussi au For time.
    */
   readonly buyOut?: boolean;
+  /**
+   * For time — nombre de séries du bloc buy-in, du bloc buy-out (correction 2 de Hermann du 14/11/2026) : commun à tous les
+   * exercices du bloc, au moins 1, indépendant du nombre de tours. Lu seulement quand le bloc est présent (`buyIn`, `buyOut`) ;
+   * absent : 1. [Interrupteurs Buy-in / Buy-out sans nombre de séries — remplacés au questionnaire For time par une ligne par
+   * bloc, « Sans » ou un nombre de séries.]
+   */
+  readonly buyInSeriesCount?: number;
+  readonly buyOutSeriesCount?: number;
   readonly increasingVolume?: boolean;
   /**
    * « Avec charge » : désactivé par défaut. Complément du 5 novembre 2026 (Hermann), §16 : dans les dix questionnaires ; son activation rend disponibles les
@@ -102,10 +114,16 @@ export type ModelAnswers = {
   /** Récupération entre les mouvements (À la suite, §9, §10, §12) ; Superset : « Récupération après le tour » (dernier Exercice). */
   readonly recoveryBetweenSeconds?: number;
   readonly execution?: ModelExecution;
+  /**
+   * D-607 (D-572 point 6, Hermann, 25/11/2026 ; Formats § 9.9) : EMOM « Dans chaque intervalle » — intervalle de chaque tour, partagé
+   * par les mouvements (réglé dans leur modale) ; absent : `intervalSeconds` pour chaque tour. Remis à zéro quand l'Intervalle du
+   * questionnaire change (`withAnswer`).
+   */
+  readonly intervalsSeconds?: readonly number[];
 };
 
 /** Paramètre de réglage d'un questionnaire, dans l'ordre d'affichage. */
-export type ModelAnswerKey = Exclude<keyof ModelAnswers, "execution">;
+export type ModelAnswerKey = Exclude<keyof ModelAnswers, "execution" | "intervalsSeconds">;
 
 const MINUTE = 60;
 
@@ -137,6 +155,9 @@ export function initialAnswers(key: FormatModelKey): ModelAnswers {
       return { seriesCount: 8, workSeconds: 20, pauseSeconds: 10, recoveryBetweenSeconds: MINUTE, withLoad: false, execution: "SEQUENCE" };
     case "INTERVALS_30_30":
       return { seriesCount: 6, workSeconds: 30, pauseSeconds: 30, withLoad: false, execution: "SEQUENCE" };
+    case "HIIT":
+      // D-608 (Formats § 9.10) : Mode Durée, 6 séries identiques, objectif 40 s, pause 20 s (Durée de l'exercice 6 min), Récupération 0 s.
+      return { seriesCount: 6, workSeconds: 40, pauseSeconds: 20, withLoad: false, execution: "SEQUENCE" };
     case "EMOM":
       return { seriesCount: 6, intervalSeconds: MINUTE, recoveryBetweenSeconds: MINUTE, withLoad: false, execution: "EACH_INTERVAL" };
     case "AMRAP":
@@ -144,7 +165,10 @@ export function initialAnswers(key: FormatModelKey): ModelAnswers {
     case "FOR_TIME":
       return { roundCount: 3, timeCapSeconds: null, restBetweenRoundsSeconds: 0, buyIn: false, buyOut: false, withLoad: false };
     case "DEATH_BY":
-      return { intervalSeconds: MINUTE, startRepetitions: 1, increment: 1, recoveryBetweenSeconds: MINUTE, withLoad: false, execution: "SEQUENCE" };
+      // Recette iPhone du 16/11/2026 (r16-deathby-depart, Hermann : « Un ou X mouvements : il ne doit pas y avoir de valeur par défaut dans
+      // les cellules Départ et Incrément, uniquement un trait horizontal et un fond rouge ») : Départ et Incrément à renseigner.
+      // [startRepetitions: 1, increment: 1 — remplacé le 16/11/2026.]
+      return { intervalSeconds: MINUTE, recoveryBetweenSeconds: MINUTE, withLoad: false, execution: "SEQUENCE" };
     case "STRENGTH":
       return { seriesCount: 3, repetitions: 15, withLoad: false, execution: "SEQUENCE" };
     case "SUPERSET":
@@ -161,15 +185,21 @@ export function initialAnswers(key: FormatModelKey): ModelAnswers {
   }
 }
 
-/** Options d'exécution proposées à partir de deux mouvements ; vide : aucun choix (For time, AMRAP, Superset). */
+/**
+ * Options d'exécution proposées à partir de deux mouvements ; vide : aucun choix (AMRAP, Superset). [For time sans choix —
+ * remplacé le 14/11/2026, Hermann : « C'est exactement ça, Buy In, tous les tours de A, tous les tours de B..., Buy out » : En alternance (par défaut) ou À la suite, dès deux exercices en tour.]
+ */
 export function executionOptions(key: FormatModelKey): readonly ModelExecution[] {
   switch (key) {
+    case "FOR_TIME":
+      return ["ALTERNATED", "SEQUENCE"];
     case "EMOM":
       return ["EACH_INTERVAL", "SEQUENCE", "ALTERNATED"];
     case "DEATH_BY":
       return ["SEQUENCE", "ALTERNATED", "EACH_INTERVAL"];
     case "TABATA":
     case "INTERVALS_30_30":
+    case "HIIT":
     case "STRENGTH":
     case "PROGRESSION":
     case "UNTIL_FAILURE":
@@ -194,6 +224,8 @@ const ANSWER_BOUNDS: Readonly<Record<ModelAnswerKey, { readonly min: number; rea
   loopRestSeconds: { min: 0, max: 3600 },
   buyIn: { min: 0, max: 1 },
   buyOut: { min: 0, max: 1 },
+  buyInSeriesCount: { min: 1, max: 99 },
+  buyOutSeriesCount: { min: 1, max: 99 },
   increasingVolume: { min: 0, max: 1 },
   withLoad: { min: 0, max: 1 },
   roundCount: { min: 1, max: 99 },
@@ -208,6 +240,11 @@ export function answerBounds(id: ModelAnswerKey): { readonly min: number; readon
 
 /** Réponse bornée ; `null` (temps limite seulement) : « Sans limite ». */
 export function withAnswer(answers: ModelAnswers, id: ModelAnswerKey, value: number | boolean | null): ModelAnswers {
+  // D-607 : l'Intervalle du questionnaire règle de nouveau tous les tours (les intervalles par tour sont retirés).
+  if (id === "intervalSeconds" && answers.intervalsSeconds !== undefined) {
+    const { intervalsSeconds: _tours, ...rest } = answers;
+    return withAnswer(rest, id, value);
+  }
   if (typeof value === "boolean" || value === null) return { ...answers, [id]: value };
   const { min, max } = ANSWER_BOUNDS[id];
   return { ...answers, [id]: Math.min(max, Math.max(min, Math.round(value))) };
@@ -248,6 +285,13 @@ export type MovementValues = {
    * `seriesLoads`) — remplacés par une charge par série (`cells`), §14.]
    */
   readonly loadOn?: boolean;
+  /**
+   * Renforcement — recette iPhone du 26/11/2026 (après-midi, Hermann : « La ligne globale « Nombre de séries » est supprimée » ; « la
+   * première colonne est « Séries » (nombre de séries de chaque mouvement) ») : nombre de séries propre au mouvement ; absent : le
+   * nombre de séries du Format (`ModelAnswers.seriesCount`). Donnée additive du brouillon du Format (l'Exercice produit porte déjà
+   * son propre nombre de séries).
+   */
+  readonly seriesCount?: number;
   /** Tabata, 30/30, Renforcement, À l'échec à plusieurs mouvements : Pause propre au mouvement (§15–§17) ; absente : commune. */
   readonly pause?: number | null;
   /**
@@ -260,9 +304,34 @@ export type MovementValues = {
   readonly volumes?: readonly (number | null)[];
   /** For time : charge de chaque tour, `null` = sans charge. */
   readonly loads?: readonly (number | null)[];
+  /**
+   * For time : type des séries de l'Exercice (Identiques / Variables), lu dans sa configuration (règles de Hermann du 14/11/2026,
+   * FT-3, FT-5) ; absent : Variables. Des séries identiques restent Identiques à l'enregistrement.
+   */
+  readonly seriesKind?: "UNIFORM" | "VARIABLE";
   /** Progression, EMOM (S1…Sn), Superset (Tour 1…n) : objectif et charge de chaque série (Complément du 5 novembre 2026 (Hermann), §11, §14, §17). */
   readonly cells?: readonly SeriesCell[];
+  /**
+   * D-607 (D-572 point 6, Hermann, 25/11/2026 ; Formats § 9.9) : EMOM seul, À la suite ou En alternance — intervalle de chaque série
+   * du mouvement (S1…Sn), réglé dans sa modale ; absent : l'Intervalle du questionnaire pour chaque série.
+   */
+  readonly intervals?: readonly number[];
+  /**
+   * Récupération après l'exercice réglée dans la modale des paramètres d'exécution (Décision de Hermann du 16/11/2026 (« la modale des paramètres d’exécution doit être la même qu’on l’ouvre de la composition de séance ou de l’écran d’un format, les effets de changement de rôle sont aussi identiques »)) : elle remplace, pour ce mouvement, la
+   * récupération que le Format calcule ; absente : celle du Format.
+   */
+  readonly recovery?: number;
 };
+
+/**
+ * Renforcement — nombre de séries d'un mouvement (recette iPhone du 26/11/2026, après-midi) : le sien, sinon celui du Format. En
+ * alternance (Circuit à séries alternées, dont les membres héritent du nombre de tours), le nombre reste commun : celui du Format.
+ * [Interprétation prudente, À CLARIFIER par Hermann : nombre de séries différent par mouvement en alternance.]
+ */
+// Recette iPhone du 29/11/2026 (lot 24, constat b, Hermann : « page à l'échec : Supprimer la ligne « Nombre de séries ». Ajouter la colonne « Séries » en première position, avec une valeur par mouvement, commune en « En alternance » […] Supprimer la colonne « Charge » et afficher la charge sous « à l'échec », en petit, entre parenthèses ») : même règle pour À l'échec.
+export function strengthSeriesCount(answers: ModelAnswers, values: MovementValues, alternated: boolean): number {
+  return (alternated ? undefined : values.seriesCount) ?? answers.seriesCount ?? 1;
+}
 
 /** Mouvement du modèle : Exercice de base (paramètres du Profil) et valeurs du récapitulatif. */
 export type ModelMovement = {
@@ -277,6 +346,20 @@ export type ModelMovement = {
   /** For time (réédition) : Rôle Buy-out, zone de fin. */
   readonly buyOut?: true;
 };
+
+/**
+ * Ligne « Exécution » affichée : options du Format et au moins deux mouvements ; For time, au moins deux exercices en tour
+ * (le buy-in et le buy-out ne s'exécutent qu'une fois). Décision de Hermann du 14/11/2026 : « C'est exactement ça, Buy In, tous les tours de A, tous les tours de B..., Buy out »
+ */
+export function showsExecution(key: FormatModelKey, movements: readonly ModelMovement[]): boolean {
+  if (executionOptions(key).length === 0) return false;
+  return key === "FOR_TIME" ? movements.filter((movement) => movementRole(movement) === "TOUR").length > 1 : movements.length > 1;
+}
+
+/** For time joué « À la suite » : choix fait et au moins deux exercices en tour (décision du 14/11/2026). */
+export function forTimeInSequence(answers: ModelAnswers, movements: readonly ModelMovement[]): boolean {
+  return answers.execution === "SEQUENCE" && showsExecution("FOR_TIME", movements);
+}
 
 /** Rôle dans le circuit d'un mouvement du modèle. */
 export function movementRole(movement: ModelMovement): CircuitRole {
@@ -317,8 +400,11 @@ function baseTarget(exercise: SessionDraftExercise, mode: ExecutionMode): number
   return (exercise.executionParameters.mode ?? "REPETITIONS") === mode && target !== undefined && target.kind === "NUMBER" ? target.value : null;
 }
 
-/** Valeurs initiales d'un mouvement ajouté (valeurs décidées, sinon celles de l'Exercice de base). */
-export function initialMovementValues(key: FormatModelKey, answers: ModelAnswers, exercise: SessionDraftExercise): MovementValues {
+/**
+ * Valeurs initiales d'un mouvement ajouté (valeurs décidées, sinon celles de l'Exercice de base). For time, buy-in ou buy-out
+ * (`role`) : une série (règles de Hermann du 14/11/2026, FT-4 : nombre de séries propre, indépendant du nombre de tours).
+ */
+export function initialMovementValues(key: FormatModelKey, answers: ModelAnswers, exercise: SessionDraftExercise, role: CircuitRole = "TOUR"): MovementValues {
   switch (key) {
     case "AMRAP":
       return { mode: "REPETITIONS", repetitions: baseTarget(exercise, "REPETITIONS"), max: false, increment: null, loadKg: null };
@@ -332,9 +418,12 @@ export function initialMovementValues(key: FormatModelKey, answers: ModelAnswers
       // remplacé le 06/11/2026 (n-emom, réponse A de Hermann : « Oui retirée partout ») : chaque tour se saisit à la main.]
       return { mode: "REPETITIONS", cells: emptyCells(answers.roundCount ?? 3) };
     case "DEATH_BY":
-      return { mode: "REPETITIONS", start: answers.startRepetitions ?? 1, startIncrement: answers.increment ?? 1 };
+      // Recette du 16/11/2026 (r16-deathby-depart) : aucune valeur par défaut — Départ et Incrément à renseigner. [start: 1, startIncrement: 1 à défaut des
+      // réglages communs — remplacé le 16/11/2026.]
+      return { mode: "REPETITIONS", start: null, startIncrement: null };
     case "FOR_TIME":
-      return { mode: "REPETITIONS", volumes: resizeList(FOR_TIME_INITIAL, answers.roundCount ?? 3), loads: [] };
+      // Correction 2 du 14/11/2026 : buy-in et buy-out, autant de séries que leur bloc. [Une seule série — remplacé.]
+      return { mode: "REPETITIONS", volumes: resizeList(FOR_TIME_INITIAL, role === "TOUR" ? (answers.roundCount ?? 3) : forTimeBlockSeries(answers, role)), loads: [] };
     case "PROGRESSION":
       return { mode: "REPETITIONS", cells: resizeList(PROGRESSION_INITIAL, answers.seriesCount ?? 3).map((repetitions) => ({ repetitions, loadKg: null })) };
     default:
@@ -344,6 +433,23 @@ export function initialMovementValues(key: FormatModelKey, answers: ModelAnswers
 
 function emptyCells(count: number): SeriesCell[] {
   return Array.from({ length: count }, () => ({ repetitions: null, loadKg: null }));
+}
+
+/**
+ * Validée par Hermann à la recette iPhone du 16/11/2026 (point fmt-unite-rouge OK). [Proposée le 15/11/2026, non encore validée :]
+ * EXTENSION PROPOSÉE PAR CLAUDE (mission FORMATS-TABLEAU-UNIQUE-20261115, règle 6 ; registre ch07,
+ * « Formats à tableau — écran unique, sans redondance (15/11/2026) », « Interprétation de ma part, à corriger au besoin ») : le principe
+ * « Unité à choisir, en rouge » du For time (décision de Hermann du 15/11/2026) est étendu aux Formats dont l'unité est libre par ligne
+ * — à l'ajout, la ligne n'a pas d'unité, « Unité » s'affiche en rouge et les cases restent désactivées jusqu'au choix. Vider cet
+ * ensemble rend à ces Formats leur unité initiale (Répétitions ; EMOM : unité choisie au clavier, recette du 04/11/2026).
+ */
+export const UNIT_CHOICE_AT_ADD: ReadonlySet<FormatModelKey> = new Set<FormatModelKey>(["PROGRESSION", "EMOM", "SUPERSET", "AMRAP"]);
+
+/** Valeurs initiales d'un mouvement ajouté, sans unité pour les Formats de `UNIT_CHOICE_AT_ADD`. */
+export function withUnitToChoose(key: FormatModelKey, values: MovementValues): MovementValues {
+  if (!UNIT_CHOICE_AT_ADD.has(key)) return values;
+  const { mode: _mode, ...rest } = values;
+  return rest;
 }
 
 /**
@@ -402,6 +508,19 @@ export function withMovementMode(values: MovementValues, mode: ExecutionMode): M
 }
 
 /**
+ * D-531 / RM-271 (Hermann, 19/11/2026) : « Max » (À l'échec) est interdit pour un mouvement d'une boucle de plusieurs mouvements, en AMRAP
+ * et en For time (« le tour n'aurait plus de longueur définie ») ; il reste autorisé pour le buy-in de l'AMRAP et pour l'AMRAP à un seul
+ * mouvement. L'option est grisée avec un message court, comme la Durée refusée (`lastRepetitionsLocked`).
+ */
+export function maxLocked(key: FormatModelKey, movements: readonly ModelMovement[], index: number): boolean {
+  const current = movements[index];
+  // [AMRAP — remplacé le 25/11/2026 par D-607 (D-572 point 7, Hermann : « corriger […] la case « Max » inactive dans le tableau ») : en
+  // AMRAP, « À l'échec » reste au choix dans la boucle. For time : inchangé.]
+  if (current === undefined || key !== "FOR_TIME" || movementRole(current) !== "TOUR") return false;
+  return movements.filter((movement) => movementRole(movement) === "TOUR").length > 1;
+}
+
+/**
  * Seul Exercice restant en Répétitions dont la Durée est refusée (For time ; AMRAP, boucle seulement) — recette du 05/11/2026
  * (n-charge-colonne, Hermann : « Au moins un exercice de la boucle en Répétitions, comme pour le For time, pour la même raison :
  * sinon le nombre de tours se calcule d'avance. Pour le seul exercice restant en Répétitions, l'option Durée est désactivée,
@@ -410,8 +529,9 @@ export function withMovementMode(values: MovementValues, mode: ExecutionMode): M
 export function lastRepetitionsLocked(key: FormatModelKey, movements: readonly ModelMovement[], index: number): boolean {
   const current = movements[index];
   if (current === undefined || (current.values.mode ?? "REPETITIONS") !== "REPETITIONS") return false;
-  if (key === "FOR_TIME") return movements.filter((_, at) => at !== index).every((movement) => (movement.values.mode ?? "REPETITIONS") !== "REPETITIONS");
-  if (key === "AMRAP") {
+  // Recette du 16/11/2026 (mp-duree-refusee, Hermann : « Les mouvements en buy-in et buy out doivent être exclus de cette vérification. Il faut au moins un exercice en répétition sur les exercices en boucle. ») : For time comme
+  // AMRAP. [For time : au moins un Exercice de l'ensemble du Circuit, buy-in et buy-out compris — remplacé le 16/11/2026.]
+  if (key === "FOR_TIME" || key === "AMRAP") {
     if (movementRole(current) !== "TOUR") return false;
     return movements.filter((movement, at) => at !== index && movementRole(movement) === "TOUR").every((movement) => (movement.values.mode ?? "REPETITIONS") !== "REPETITIONS");
   }
@@ -423,7 +543,8 @@ export function allowedModes(key: FormatModelKey, movements: readonly ModelMovem
   const both: readonly ExecutionMode[] = ["REPETITIONS", "DURATION"];
   // Recette du 05/11/2026 (n-tabata ; décision de Hermann du 05/11/2026, « Durée seule, sans choix ») : objectif du Tabata et du
   // 30/30 toujours en Durée. [Complément du 5 novembre 2026, §15 : « modifiable au clavier, Répétitions ou Durée » — remplacé.]
-  if (key === "TABATA" || key === "INTERVALS_30_30") return ["DURATION"];
+  // D-608 : HIIT comme le 30/30.
+  if (key === "TABATA" || key === "INTERVALS_30_30" || key === "HIIT") return ["DURATION"];
   // AMRAP : au moins un Exercice de la boucle en Répétitions (n-charge-colonne) ; buy-in libre. [Un seul mouvement en Répétitions,
   // plusieurs en Répétitions ou Durée — précisé.] For time : au moins un Exercice de l'ensemble du Circuit (buy-in et buy-out compris).
   if (key === "AMRAP" || key === "FOR_TIME") return lastRepetitionsLocked(key, movements, index) ? ["REPETITIONS"] : both;
@@ -480,20 +601,33 @@ export function plannedWorkSeconds(exercise: SessionDraftExercise, values: Movem
  * dépasse l'intervalle commun. Les membres en Répétitions ne reçoivent aucune durée. Rend les cases en cause.
  */
 export function emomDurationOverflow(answers: ModelAnswers, movements: readonly ModelMovement[]): readonly IssueCell[] {
-  const interval = answers.intervalSeconds ?? MINUTE;
   const count = answers.seriesCount ?? 1;
   const eachInterval = movements.length > 1 && (answers.execution ?? "EACH_INTERVAL") === "EACH_INTERVAL";
+  // D-607 (D-572 point 6) : intervalle de chaque tour (partagé) ou de chaque série du mouvement.
+  const tours = emomModelIntervals(answers, undefined, count);
+  const own = movements.map((movement) => emomModelIntervals(answers, movement.values, count));
   const cells: IssueCell[] = [];
   for (let column = 0; column < count; column += 1) {
     const work = movements.map((movement) => plannedWorkSeconds(movement.exercise, movement.values, column));
     if (eachInterval) {
       const sum = work.reduce((total, value) => total + value, 0);
-      if (sum >= interval) work.forEach((value, index) => (value > 0 ? cells.push({ index, column }) : undefined));
+      if (sum >= tours[column]!) work.forEach((value, index) => (value > 0 ? cells.push({ index, column }) : undefined));
     } else {
-      work.forEach((value, index) => (value >= interval ? cells.push({ index, column }) : undefined));
+      work.forEach((value, index) => (value >= own[index]![column]! ? cells.push({ index, column }) : undefined));
     }
   }
   return cells;
+}
+
+/**
+ * D-607 (D-572 point 6, Hermann, 25/11/2026) : intervalle de chaque série (S1…Sn) d'un EMOM du modèle — `values` : intervalles propres
+ * au mouvement (seul, À la suite, En alternance) ; sans `values` : intervalles des tours (« Dans chaque intervalle »). Absents ou
+ * incomplets : l'Intervalle du questionnaire.
+ */
+export function emomModelIntervals(answers: ModelAnswers, values: MovementValues | undefined, count: number): readonly number[] {
+  const single = answers.intervalSeconds ?? MINUTE;
+  const list = values === undefined ? answers.intervalsSeconds : values.intervals;
+  return Array.from({ length: Math.max(1, count) }, (_, rank) => list?.[rank] ?? single);
 }
 
 /**
@@ -523,6 +657,11 @@ export function summaryIssues(key: FormatModelKey, answers: ModelAnswers, moveme
   const several = movements.length > 1;
   movements.forEach((movement, index) => {
     const values = movement.values;
+    // Unité à choisir (extension `UNIT_CHOICE_AT_ADD`) : une ligne sans unité est à compléter.
+    if (UNIT_CHOICE_AT_ADD.has(key) && values.mode === undefined) {
+      issues.push({ kind: "MISSING", index });
+      return;
+    }
     const complete = (() => {
       switch (key) {
         case "AMRAP": {
@@ -539,12 +678,16 @@ export function summaryIssues(key: FormatModelKey, answers: ModelAnswers, moveme
           return !several || (values.start != null && values.start >= 1 && values.startIncrement != null && values.startIncrement >= 1);
         case "TABATA":
         case "INTERVALS_30_30":
+        case "HIIT":
         case "STRENGTH":
           // Objectif propre au mouvement (tableau) : `null` après un changement d'unité.
           return values.repetitions !== null;
         case "FOR_TIME":
-          // Buy-in et buy-out : une seule exécution (une case).
-          return Array.from({ length: movementRole(movement) === "TOUR" ? (answers.roundCount ?? 1) : 1 }, (_, at) => values.volumes?.[at] ?? null).every((volume) => volume !== null);
+          // Buy-in et buy-out : leurs propres séries (FT-4, 14/11/2026). [Une seule exécution (une case) — remplacé.]
+          // For time sans questionnaire (décision de Hermann du 15/11/2026) : une ligne sans unité (« Unité » en rouge à l'ajout) est
+          // à compléter.
+          if (values.mode === undefined) return false;
+          return Array.from({ length: forTimeSeriesCount(answers, movement) }, (_, at) => values.volumes?.[at] ?? null).every((volume) => volume !== null);
         case "PROGRESSION":
           return Array.from({ length: answers.seriesCount ?? 1 }, (_, at) => values.cells?.[at] ?? null).every((cell) => cell !== null && cell.repetitions !== null);
         default:
@@ -599,8 +742,28 @@ export function extendList<T>(values: readonly T[], count: number): (T | null)[]
  */
 export function adaptMovementsToAnswers(key: FormatModelKey, answers: ModelAnswers, movements: readonly ModelMovement[]): readonly ModelMovement[] {
   if (key === "FOR_TIME") {
-    const count = answers.roundCount ?? 3;
-    return movements.map((movement) => ({ ...movement, values: { ...movement.values, volumes: extendList(movement.values.volumes ?? [], count) } }));
+    // Règles de Hermann du 14/11/2026, FT-7 : les exercices en tour suivent le nombre de tours — complétés avec la dernière valeur
+    // (identiques : valeur répétée), dernières séries supprimées à la diminution ; buy-in et buy-out inchangés (FT-4). [Valeurs
+    // au-delà de N gardées en réserve et lignes ajoutées « à compléter » (contre-recette n° 3 ter du 03/11/2026) — remplacé pour le
+    // For time.]
+    // Correction 2 du 14/11/2026, règle 4 : buy-in et buy-out suivent le nombre de séries de leur bloc, de la même façon.
+    return movements.map((movement) => {
+      const role = movementRole(movement);
+      const count = role === "TOUR" ? (answers.roundCount ?? 3) : forTimeBlockSeries(answers, role);
+      const volumes = movement.values.volumes ?? [];
+      if (volumes.length === count && (movement.values.loads === undefined || movement.values.loads.length === 0 || movement.values.loads.length === count)) return movement;
+      return {
+        ...movement,
+        values: {
+          ...movement.values,
+          // Recette du 14/11/2026 (i6 : « S3 ne doit [pas] prendre la dernière valeur, Elle doit être rentrée manuellement ») :
+          // buy-in et buy-out, séries ajoutées à renseigner ; en tour aussi depuis le 15/11/2026 (ft-i6 : « La dernière valeur ne
+          // doit pas être reprise »).
+          volumes: valuesForRounds(volumes, count),
+          ...(movement.values.loads !== undefined && movement.values.loads.length > 0 ? { loads: valuesForRounds(movement.values.loads, count) } : {}),
+        },
+      };
+    });
   }
   if (key === "PROGRESSION" || key === "EMOM" || key === "SUPERSET") {
     const count = key === "SUPERSET" ? (answers.roundCount ?? 3) : (answers.seriesCount ?? 3);
@@ -736,12 +899,36 @@ export function buildModelElements(
   movements: readonly ModelMovement[],
   newId: () => string,
 ): readonly BuiltElement[] {
+  const built = buildFormatElements(key, answers, movements, newId);
+  // Récupération réglée dans la modale (16/11/2026) : celle du mouvement prime sur celle du Format.
+  const recoveries = new Map(movements.flatMap((movement) => (movement.values.recovery !== undefined ? [[movement.exercise.id, movement.values.recovery] as const] : [])));
+  if (recoveries.size === 0) return built;
+  const recovered = (exercise: SessionDraftExercise): SessionDraftExercise => {
+    const seconds = recoveries.get(exercise.id);
+    return seconds === undefined ? exercise : { ...exercise, postActivityRecoverySeconds: seconds };
+  };
+  return built.map((element): BuiltElement =>
+    element.kind === "EXERCISE"
+      ? { kind: "EXERCISE", exercise: recovered(element.exercise) }
+      : element.kind === "CIRCUIT"
+        ? { kind: "CIRCUIT", circuit: { ...element.circuit, exercises: element.circuit.exercises.map(recovered) } }
+        : element,
+  );
+}
+
+function buildFormatElements(
+  key: FormatModelKey,
+  answers: ModelAnswers,
+  movements: readonly ModelMovement[],
+  newId: () => string,
+): readonly BuiltElement[] {
   if (movements.length === 0) return [];
   const several = movements.length > 1;
   const execution = several ? (answers.execution ?? executionOptions(key)[0] ?? "SEQUENCE") : "SEQUENCE";
   switch (key) {
     case "TABATA":
-    case "INTERVALS_30_30": {
+    case "INTERVALS_30_30":
+    case "HIIT": {
       // §9, §9.2 : Exercices standards (N séries identiques, travail, pause) ; aucune constante. Complément du 5 novembre 2026 (Hermann), §15, §17 : objectif
       // (Durée ou Répétitions), pause et charge commune propres à chaque mouvement ; réglages du questionnaire par défaut.
       const count = answers.seriesCount ?? 1;
@@ -760,7 +947,10 @@ export function buildModelElements(
       const exercises = movements.map(({ exercise, values }) => {
         const mode = values.mode ?? "REPETITIONS";
         const seriesTarget = key === "STRENGTH" ? target(rowObjective(values, answers.repetitions, "REPETITIONS")) : failureTarget();
-        const parameters = uniform(exercise.executionParameters, mode, count, seriesTarget, values.pause ?? pauseOf(answers, exercise));
+        // Renforcement (recette du 26/11/2026 après-midi) : nombre de séries propre au mouvement (commun en alternance).
+        // À l'échec : même règle (recette du 29/11/2026, lot 24, constat b).
+        const own = strengthSeriesCount(answers, values, execution === "ALTERNATED");
+        const parameters = uniform(exercise.executionParameters, mode, own, seriesTarget, values.pause ?? pauseOf(answers, exercise));
         return withParameters(exercise, withCommonLoad(parameters, answers, values), exercise.postActivityRecoverySeconds ?? 0, null);
       });
       return execution === "ALTERNATED" ? [standardCircuit(key, newId(), "SERIES", count, exercises)] : inSequence(key, newId, exercises, undefined);
@@ -799,9 +989,14 @@ export function buildModelElements(
         // §10 : Circuit porteur, tours = N, durée de chaque tour = intervalle ; membres sans Intervalle propre. Chaque membre
         // porte ses N séries : au tour k, il joue sa série k (comme le For time), sans multiplication N × N.
         const members = movements.map(({ exercise, values }) => withParameters(exercise, params(exercise, values), 0, { key: "EMOM", settings: {} }));
-        return [carrierCircuit(key, newId(), "TOURS", count, { key: "EMOM", settings: { windowSeconds: interval } }, members)];
+        // D-607 (D-572 point 6) : intervalle de chaque tour, partagé par les membres (porté par le Circuit).
+        const windows = withEmomIntervals({ windowSeconds: interval }, "windowSeconds", emomModelIntervals(answers, undefined, count));
+        return [carrierCircuit(key, newId(), "TOURS", count, { key: "EMOM", settings: windows }, members)];
       }
-      const exercises = movements.map(({ exercise, values }) => withParameters(exercise, params(exercise, values), 0, { key: "EMOM", settings: { intervalSeconds: interval } }));
+      // D-607 (D-572 point 6) : intervalle propre à chaque série du mouvement.
+      const exercises = movements.map(({ exercise, values }) =>
+        withParameters(exercise, params(exercise, values), 0, { key: "EMOM", settings: withEmomIntervals({ intervalSeconds: interval }, "intervalSeconds", emomModelIntervals(answers, values, count)) }),
+      );
       return execution === "ALTERNATED" ? [standardCircuit(key, newId(), "SERIES", count, exercises)] : inSequence(key, newId, exercises, several ? answers.recoveryBetweenSeconds : undefined);
     }
     case "DEATH_BY": {
@@ -842,7 +1037,11 @@ export function buildModelElements(
         return withCommonLoad(base, answers, values);
       };
       // Complément du 5 novembre 2026 (Hermann), §8 : incrément signé ; aucun incrément pour le buy-in ni pour Max (À l'échec).
-      const incrementOf = (values: MovementValues, role: CircuitRole) => (role !== "TOUR" || !increasing || values.max === true ? 0 : (values.increment ?? 0));
+      // Recette iPhone du 26/11/2026 (après-midi), réponse de Hermann (D-607) : « fond rouge lorsque la donnée n'est pas renseignée, +0 rép.
+      // lorsqu'elle a été renseignée » — un incrément non saisi reste absent des réglages (jamais 0) ; un 0 saisi reste 0. [0 écrit pour le
+      // buy-in, Max, un volume non croissant ou une case vide — remplacé.]
+      const incrementOf = (values: MovementValues, role: CircuitRole): Record<string, number> =>
+        role !== "TOUR" || !increasing || values.max === true || values.increment == null ? {} : { incrementPerRound: values.increment };
       // §1, §2.2 : Exercice autonome seulement pour un mouvement, un bloc, sans buy-in ni repos de boucle.
       if (!several && blocks === 1 && loopRest === 0) {
         const [{ exercise, values }] = movements as [ModelMovement];
@@ -851,7 +1050,7 @@ export function buildModelElements(
             kind: "EXERCISE",
             exercise: withParameters(exercise, params(exercise, values), 0, {
               key: "AMRAP",
-              settings: { durationSeconds: duration, incrementPerRound: incrementOf(values, "TOUR") },
+              settings: { durationSeconds: duration, ...incrementOf(values, "TOUR") },
             }),
           },
         ];
@@ -862,7 +1061,7 @@ export function buildModelElements(
       const members = ordered.map((movement, index) => {
         const role = answers.buyIn === true && movement.buyIn === true ? "BUY_IN" : "TOUR";
         // §2.2 : le repos de boucle initialise la récupération du dernier membre ; les autres, et le buy-in, à 0 s.
-        const format = withCircuitRole({ key: "AMRAP", settings: { incrementPerRound: incrementOf(movement.values, role) } }, role);
+        const format = withCircuitRole({ key: "AMRAP", settings: { ...incrementOf(movement.values, role) } }, role);
         return withParameters(movement.exercise, params(movement.exercise, movement.values), index === lastTour && role === "TOUR" ? loopRest : 0, format);
       });
       return [
@@ -871,21 +1070,14 @@ export function buildModelElements(
     }
     case "FOR_TIME": {
       const rounds = answers.roundCount ?? 1;
+      // Décision de Hermann du 14/11/2026 (« C'est exactement ça, Buy In, tous les tours de A, tous les tours de B..., Buy out » ;
+      // « Correction — For time : ajouter le mode d’exécution « En alternance » / « À la suite » », FT-20 à FT-23) : « À la suite », Circuit à séries groupées (`TOURS`) — chaque exercice en tour joue toutes ses
+      // séries avant le suivant ; le repos se lit « Repos entre les séries ». Séances antérieures (`SERIES`) : en alternance.
+      const sequence = forTimeInSequence(answers, movements);
       const rest = answers.restBetweenRoundsSeconds ?? 0;
       const cap = answers.timeCapSeconds ?? null;
-      // MAJ 04/11 §6 quater bis : un objectif et une charge par tour (charge facultative), dans l'unité de la ligne. Complément du 5 novembre 2026 (Hermann), §9 :
-      // charge décidée mouvement par mouvement (« (+ kg) »).
-      const parameters = (exercise: SessionDraftExercise, values: MovementValues, pauseSeconds: number, count: number) => {
-        const loads = resizeList(values.loads ?? [], count);
-        const active = chargeActive(answers, values);
-        const rows = resizeList(values.volumes ?? [], count).map((volume, at) => ({
-          target: target(volume ?? null),
-          pauseSeconds,
-          loadKg: active ? (loads[at] ?? 0) : baseRowLoad(exercise, at),
-        }));
-        const anyLoad = active && loads.some((load) => load != null && load > 0);
-        return withLoadSwitch(variable(exercise.executionParameters, values.mode ?? "REPETITIONS", rows), active, anyLoad);
-      };
+      const parameters = (exercise: SessionDraftExercise, values: MovementValues, pauseSeconds: number, count: number, role?: CircuitRole) =>
+        forTimeParameters(answers, { exercise, values }, pauseSeconds, count, role);
       if (!several) {
         const [{ exercise, values }] = movements as [ModelMovement];
         return [
@@ -906,14 +1098,16 @@ export function buildModelElements(
       ];
       const members = ordered.map((movement) => {
         const role = movementRole(movement);
-        const count = role === "TOUR" ? rounds : 1;
-        return withParameters(movement.exercise, parameters(movement.exercise, movement.values, 0, count), 0, withCircuitRole({ key: "FOR_TIME", settings: {} }, role));
+        // FT-4, FT-5 (14/11/2026) : en tour, autant de séries que de tours ; buy-in et buy-out, leurs propres séries. [Une seule
+        // exécution pour le buy-in et le buy-out — remplacé.]
+        const count = forTimeSeriesCount(answers, movement);
+        return withParameters(movement.exercise, parameters(movement.exercise, movement.values, 0, count, role), 0, withCircuitRole({ key: "FOR_TIME", settings: {} }, role));
       });
       return [
         carrierCircuit(
           key,
           newId(),
-          "SERIES",
+          sequence ? "TOURS" : "SERIES",
           rounds,
           { key: "FOR_TIME", settings: { restBetweenRoundsSeconds: rest, ...(cap === null ? {} : { timeCapSeconds: cap }) } },
           members,
@@ -925,6 +1119,52 @@ export function buildModelElements(
       return unreachable;
     }
   }
+}
+
+/**
+ * For time — nombre de séries d'un mouvement : en tour, le nombre de tours ; buy-in et buy-out, leurs propres séries, au moins une
+ * (règles de Hermann du 14/11/2026, FT-4, FT-5).
+ */
+export function forTimeSeriesCount(answers: ModelAnswers, movement: Pick<ModelMovement, "values" | "buyIn" | "buyOut">): number {
+  const role = movement.buyIn === true ? "BUY_IN" : movement.buyOut === true ? "BUY_OUT" : "TOUR";
+  // Correction 2 du 14/11/2026 : buy-in et buy-out, nombre de séries du bloc. [Nombre propre à chaque exercice (FT-4) — remplacé.]
+  return role === "TOUR" ? (answers.roundCount ?? 1) : forTimeBlockSeries(answers, role);
+}
+
+/** For time — nombre de séries du bloc buy-in ou buy-out (correction 2 du 14/11/2026) ; 1 par défaut. */
+export function forTimeBlockSeries(answers: ModelAnswers, role: "BUY_IN" | "BUY_OUT"): number {
+  return Math.max(1, (role === "BUY_IN" ? answers.buyInSeriesCount : answers.buyOutSeriesCount) ?? 1);
+}
+
+/**
+ * For time — configuration d'exécution produite pour un mouvement (`count` séries) : un objectif et une charge par série (charge
+ * facultative), dans l'unité de la ligne (MAJ 04/11 §6 quater bis ; Complément du 5 novembre 2026 (Hermann), §9 : charge décidée
+ * mouvement par mouvement). Règles de Hermann du 14/11/2026 (FT-3, FT-5) : des séries Identiques toutes égales restent Identiques.
+ */
+export function forTimeParameters(
+  answers: ModelAnswers,
+  movement: Pick<ModelMovement, "exercise" | "values">,
+  pauseSeconds: number,
+  count: number,
+  role?: CircuitRole,
+): ExecutionParametersInput {
+  const { exercise, values } = movement;
+  const loads = resizeList(values.loads ?? [], count);
+  const active = chargeActive(answers, values);
+  const rows = resizeList(values.volumes ?? [], count).map((volume, at) => ({
+    target: target(volume ?? null),
+    pauseSeconds,
+    loadKg: active ? (loads[at] ?? 0) : baseRowLoad(exercise, at),
+  }));
+  const anyLoad = active && loads.some((load) => load != null && load > 0);
+  const mode = values.mode ?? "REPETITIONS";
+  const same = rows.every((row) => JSON.stringify(row) === JSON.stringify(rows[0]));
+  const built: ExecutionParametersInput =
+    // Correction 1 du 14/11/2026 (FT-5) : en tour, toujours une valeur par tour (Variables) — « Identiques » n'est qu'un raccourci.
+    role !== "TOUR" && values.seriesKind === "UNIFORM" && same && rows[0] !== undefined
+      ? { ...exercise.executionParameters, mode, series: { kind: "UNIFORM", count, target: rows[0].target, pauseSeconds, loadKg: rows[0].loadKg, workPhases: exercise.executionParameters.series.workPhases } }
+      : variable(exercise.executionParameters, mode, rows);
+  return withLoadSwitch(built, active, anyLoad);
 }
 
 /** Charge de la série `at` de l'Exercice de base, conservée sous « Sans » (AD-19). */

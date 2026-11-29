@@ -79,6 +79,7 @@ import {
   type StructureStopPointLocation,
 } from "./structure";
 import { validateStructuredSessionInput, type StructureExerciseInput, type StructuredSessionInput } from "./structuredInput";
+import { withForTimeSeries } from "./forTimeSeries";
 import { cloneElementFormat, elementFormatsEqual, encodeFormatSettings, type ElementFormat, type SessionOrigin } from "./formats";
 import { normalizeInstruction, normalizeName, validateCreateSessionInput, validateUpdateSessionInput } from "./validation";
 
@@ -201,7 +202,33 @@ export type SessionDraftExercise = {
    * restaure l'état enregistré. Conservé à la duplication (même valeur reprise du Profil).
    */
   readonly profileDefaultsPending?: true;
+  /**
+   * D-604 (Hermann, 25/11/2026 ; Formats § 9.7, « Sortie et entrée d'un format ») : valeurs d'un exercice libre entré dans un format
+   * (Circuit porteur, ou Circuit d'un départ rapide) — conservées, masquées et inactives tant qu'il y reste, rendues à sa sortie
+   * (`freeExerciseOf`). Absent : exercice créé dans le format (sa sortie prend les valeurs par défaut d'un exercice libre). État du
+   * brouillon seulement : ni persisté ni comparé.
+   */
+  readonly freeValues?: { readonly executionParameters: ExecutionParametersInput; readonly postActivityRecoverySeconds: number | null };
+  /**
+   * Recette iPhone du 29/11/2026 (Hermann : « Un exercice libre bird-dog, 12 répétitions, ajouté à un circuit Progression de 3 tours
+   * alternés : des répétitions identiques sont ajoutées, mais pas affichées dans la modale. Il manque le tableau des séries variables
+   * avec les trois valeurs avec un statut "à vérifier". » ; arbitrage du même jour : tout Circuit alterné, toutes les valeurs, statut
+   * levé au ✓, composition seule) : séries recopiées par l'adaptation au nombre de tours d'un Circuit alterné (entrée, ou passage en
+   * alternance) — carte « Paramètre à vérifier », valeurs du tableau en orange dans la modale. Retiré par le ✓ de la modale
+   * (`withSeriesVerified`) ; ✕ le laisse. État du brouillon seulement : ni persisté ni comparé (`exerciseEquals`).
+   */
+  readonly seriesToVerify?: true;
 };
+
+/**
+ * Recette iPhone du 29/11/2026 : Exercice dont les séries recopiées ont été validées par le ✓ de la modale (même objet s'il n'en porte
+ * pas la marque).
+ */
+export function withSeriesVerified(exercise: SessionDraftExercise): SessionDraftExercise {
+  if (exercise.seriesToVerify === undefined) return exercise;
+  const { seriesToVerify: _seriesToVerify, ...rest } = exercise;
+  return rest;
+}
 
 /**
  * PRE-9 (01/11/2026, point 2) : Exercice du brouillon après le premier ✓ validant ses paramètres —
@@ -442,6 +469,13 @@ export function createExerciseDraft(
  * elle n'est appelée par aucun écran câblé avant cette tranche future.
  */
 export function toSessionDraft(session: Session | StructuredSession): SessionDraft {
+  // PRE-11, corrections 1 et 2 de Hermann du 14/11/2026 : à la lecture, séries des For time remises en règle — un exercice en
+  // tour « identique + une valeur » devient N valeurs égales (N = nombre de tours) ; buy-in et buy-out, nombre commun au bloc.
+  // Brouillon et base de comparaison partagent cette lecture : la Séance n'est pas marquée modifiée.
+  return withForTimeSeries(sessionDraftOf(session));
+}
+
+function sessionDraftOf(session: Session | StructuredSession): SessionDraft {
   // PRE-9 (A.1) : la structure générale fait foi ; une Séance de l'ancien modèle sans structure
   // (fixtures antérieures) en reçoit une, exactement équivalente.
   const structure = session.structure ?? structureOfLegacySession(session as Session);

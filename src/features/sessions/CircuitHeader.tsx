@@ -196,8 +196,11 @@ const TARGET_OVERFLOW_BELOW_STEPPER = TARGET_OVERFLOW_BELOW_ROW - STEPPER_OVERFL
 const STEP_CIRCLE_INSET = (STEP_TOUCH_TARGET - STEP_CIRCLE) / 2;
 /** Écart entre la cible du titre (nom et chevron) et le compteur, à abscisse fixe. */
 const TITLE_TO_COUNTER_GAP = spacing[8];
-/** Écart chevron → nom (08/11/2026 au soir ; auparavant nom → chevron) et compteur → durée. */
-const TITLE_TO_CHEVRON_GAP = spacing[4];
+/**
+ * Écart chevron → nom : 8 (DSF Carte d'exercice à deux lignes, D-582, 29/11/2026 : « chevron puis nom, 8 pt d'écart »). [4 (08/11/2026 au
+ * soir) — remplacé le 29/11/2026.]
+ */
+const TITLE_TO_CHEVRON_GAP = spacing[8];
 const COUNTER_TO_DURATION_GAP = spacing[8];
 
 /**
@@ -255,6 +258,7 @@ function counterReferences(): readonly { readonly unit: string; readonly adjecti
   const circuitUnits = [s.circuit.countUnit.plural, s.carrier.blockUnit.plural, s.carrier.roundUnit.plural];
   return [
     ...circuitUnits.flatMap((unit) => adjectives.map((adjective) => ({ unit, adjective }))),
+    { unit: s.carrier.seriesUnit.plural, adjective: s.carrier.inSequence },
     { unit: s.cycle.countUnit.plural, adjective: null },
   ];
 }
@@ -467,6 +471,8 @@ export type CircuitHeaderProps = {
    * de l'anneau du rail (dessiné par l'écran) ; 0 par défaut.
    */
   readonly titleInset?: number;
+  /** D-582 (29/11/2026) : retrait de droite — la durée finit sur le texte de la valeur du Compte à rebours. */
+  readonly trailingInset?: number;
   /**
    * PRE-9 B.4 (COMP §6) : appui long sur le nom et le chevron — saisie du Circuit pour le glisser
    * (un Circuit déployé est d'abord replié par l'écran). Absent : appui court seul. Recette n° 2 du 31/10 :
@@ -477,6 +483,13 @@ export type CircuitHeaderProps = {
   readonly moveActions?: ContainerMoveActions;
   /** PRE-9 C.4 : Circuit porteur d'un Format (voir `CarrierHeader`) ; absent : Circuit standard. */
   readonly carrier?: CarrierHeader;
+  /**
+   * D-608 (D-573 point 1 de la branche de documentation, Hermann, 26/11/2026 ; Formats § 9.10) : Circuit issu d'un format —
+   * l'appui sur la ligne « N tours · alternées / groupées » et sur sa durée ouvre la page globale du format (récapitulatif).
+   * Défini, il remplace le stepper, le menu de nature et l'éditeur de durée du porteur ; le nom et le chevron (repli),
+   * l'appui long (saisie) et les actions glissées sont inchangés. Aucun indice visuel ajouté.
+   */
+  readonly onOpenFormat?: () => void;
   /**
    * Recette iPhone n° 3 du 03/11/2026 (autres constats, Hermann : « remplacer le nom mot "Circuit" par
    * le nom du format ») : nom du modèle d'origine d'un Circuit standard créé par la fenêtre Formats
@@ -505,6 +518,8 @@ export type CircuitHeaderProps = {
 export type CarrierHeader = {
   readonly title: string;
   readonly unit: { readonly singular: string; readonly plural: string } | null;
+  /** « Correction — For time : ajouter le mode d’exécution « En alternance » / « À la suite » » : adjectif propre au porteur (« à la suite ») à la place de l'adjectif de nature. */
+  readonly adjective?: string;
   readonly openLabel: string;
   /** `OVERFLOW` : durée de tour dépassée par le travail prévu (EMOM, réponse 2 de Hermann du 07/11/2026), en rouge. */
   readonly duration: { readonly text: string; readonly tone: "EDITABLE" | "MUTED" | "OVERFLOW" } | null;
@@ -583,9 +598,11 @@ export function CircuitHeader({
   translateY,
   entering,
   titleInset = 0,
+  trailingInset = 0,
   onLongPress,
   moveActions,
   carrier,
+  onOpenFormat,
   originTitle,
   customTitle,
   rename,
@@ -600,7 +617,7 @@ export function CircuitHeader({
     <Animated.View
       style={[
         styles.header,
-        { paddingLeft: titleInset },
+        { paddingLeft: titleInset, paddingRight: trailingInset },
         translateY !== undefined ? { transform: [{ translateY }] } : null,
       ]}
       onLayout={onLayout}
@@ -646,8 +663,9 @@ export function CircuitHeader({
             nature={nature}
             count={count}
             isOpen={isCounterOpen}
-            onToggle={onToggleCounter}
+            onToggle={onOpenFormat ?? onToggleCounter}
             onChange={onChangeCount}
+            onOpenFormat={onOpenFormat}
             isInterrupted={isAttenuated || isChoicePending || !isCounterOpen}
             isNatureMenuOpen={isNatureMenuOpen}
             onOpenNatureMenu={onOpenNatureMenu}
@@ -668,8 +686,8 @@ export function CircuitHeader({
             <View style={[styles.duration, columns.duration]} testID={`${testID}-duration`} />
           ) : (
             <Pressable
-              onPress={carrier.onPressDuration}
-              disabled={carrier.onPressDuration === undefined}
+              onPress={onOpenFormat ?? carrier.onPressDuration}
+              disabled={(onOpenFormat ?? carrier.onPressDuration) === undefined}
               accessibilityRole="button"
               accessibilityLabel={spokenDurations(carrier.durationAccessibilityLabel ?? carrier.duration.text)}
               hitSlop={8}
@@ -681,6 +699,21 @@ export function CircuitHeader({
               </Text>
             </Pressable>
           )
+        ) : onOpenFormat !== undefined ? (
+          // D-608 : durée d'un Circuit issu d'un format — ouvre la page du format (appui long : saisie, inchangé).
+          <Pressable
+            onPress={onOpenFormat}
+            onLongPress={onLongPress}
+            delayLongPress={LONG_PRESS_DELAY_MS}
+            accessible={false}
+            importantForAccessibility="no"
+            style={columns.duration}
+            testID={`${testID}-duration-open-format`}
+          >
+            <Text style={styles.duration} numberOfLines={1} testID={`${testID}-duration`}>
+              {duration}
+            </Text>
+          </Pressable>
         ) : (
           /* Lue avec le nom (VoiceOver), elle est retirée de l'accessibilité ici. */
           <Text
@@ -1079,9 +1112,11 @@ function CircuitCounter({
   natureFocusRequest,
   externalRef,
   carrier,
+  onOpenFormat,
   testID,
 }: {
   carrier?: CarrierHeader;
+  onOpenFormat?: (() => void) | undefined;
   nature: CircuitNature;
   count: number;
   isOpen: boolean;
@@ -1144,7 +1179,19 @@ function CircuitCounter({
         onLayout={isAdjectiveSlotLaidOut ? undefined : () => setAdjectiveSlotLaidOut(true)}
         testID={`${testID}-adjective-slot`}
       >
-        {carrier !== undefined ? (
+        {onOpenFormat !== undefined ? (
+          // D-608 : Circuit issu d'un format — l'adjectif ouvre la page du format (pas de menu de nature).
+          <Pressable
+            onPress={onOpenFormat}
+            accessibilityRole="button"
+            style={styles.adjectiveTarget}
+            testID={`${testID}-adjective-target`}
+          >
+            <Text style={[styles.adjective, carrier !== undefined ? styles.carrierNature : null]} numberOfLines={1} testID={`${testID}-adjective`}>
+              {carrier?.adjective ?? circuitNatureAdjective(nature)}
+            </Text>
+          </Pressable>
+        ) : carrier !== undefined ? (
           // Nature fixée par le Format d'origine (§1) : texte, sans menu. Recette iPhone n° 3 du 03/11/2026
           // (autres constats, Hermann : « le texte "groupé" n'est plus aligné verticalement avec les autres
           // champs de la ligne ») : posé dans la même boîte de 44 que l'adjectif du menu (`adjectiveTarget` :
@@ -1152,7 +1199,7 @@ function CircuitCounter({
           // seul dans l'emplacement aux marges négatives, il remontait de 17.
           <View style={styles.adjectiveTarget} testID={`${testID}-adjective-target`}>
             <Text style={[styles.adjective, styles.carrierNature]} numberOfLines={1} testID={`${testID}-adjective`}>
-              {circuitNatureAdjective(nature)}
+              {carrier.adjective ?? circuitNatureAdjective(nature)}
             </Text>
           </View>
         ) : (

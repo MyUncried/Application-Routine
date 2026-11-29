@@ -20,6 +20,8 @@ import {
   type ActivityEditorFormValue,
   type EditorCategory,
 } from "@/features/activities/ActivityEditorForm";
+import { ImportedMovementAction, ImportedMovementInfoPanel } from "@/features/catalogue/ImportedMovementBadge";
+import { importedMovementInfo, type ImportedMovementInfo } from "@/features/catalogue/importedMovements";
 import type { MovementChoice, MovementLevels } from "@/features/activities/ActivityDefinitionService";
 import { useActivityDefinitionService } from "@/features/activities/ActivityDefinitionServiceContext";
 import type { EditorLevel } from "@/features/activities/MovementLevelMenu";
@@ -33,7 +35,7 @@ import { useReferentialService } from "@/features/reference-data/ReferentialServ
 import { useReferenceSheet } from "@/features/reference-data/useReferenceSheet";
 import { ExerciseExitConfirmModal } from "@/features/sessions/ExerciseExitConfirmModal";
 import { EditMovementAction, EditorHeader } from "@/features/sessions/ExerciseScreen";
-import { handMovementsToComposition, requestFormatsWindowClose } from "@/features/sessions/movementExercises";
+import { handMovementsToComposition, handMovementToFreeExercise, requestFormatsWindowClose } from "@/features/sessions/movementExercises";
 import { useCompositionExitGuard } from "@/features/sessions/useCompositionExitGuard";
 import { strings } from "@/shared/i18n";
 import { ScreenShell } from "@/shared/ui/ScreenShell";
@@ -159,11 +161,19 @@ function toEditorCategory(categoryId: string | null, categories: readonly Catego
 export const MOVEMENT_SESSION_CONTEXT = "session";
 
 /**
+ * D-608 (D-573 point 5, Hermann, 26/11/2026 ; Formats § 9.10) : « Pas de bouton « + Créer un mouvement » : un nom inexistant validé crée
+ * le mouvement » — sur l'écran « Exercice libre — Choix du mouvement », la fiche de création s'ouvre avec le nom saisi
+ * (`/movement?context=free&name=…`), même fiche et mêmes règles qu'en contexte Séance ; le mouvement enregistré (ou choisi) revient à
+ * cet écran, qui ouvre la page de l'exercice libre. Annulée : retour à l'écran de choix.
+ */
+export const MOVEMENT_FREE_EXERCISE_CONTEXT = "free";
+
+/**
  * `inSheet` — demande de Hermann du 04/11/2026 (« Afficher en mode modale iOS […] Catalogue des mouvements : Créer un
  * mouvement ») : création présentée en feuille native iOS (route `/movement`), en-tête sans marge de zone sûre haute.
  */
 export function MovementScreen({ inSheet = false }: { readonly inSheet?: boolean } = {}) {
-  const params = useLocalSearchParams<{ movementId?: string; variantOf?: string; placement?: string; mode?: string; context?: string; returnDepth?: string }>();
+  const params = useLocalSearchParams<{ movementId?: string; variantOf?: string; placement?: string; mode?: string; context?: string; returnDepth?: string; name?: string }>();
   const placement: VariantPlacement = params.placement === "BEFORE_ORIGIN" ? "BEFORE_ORIGIN" : "AFTER_ORIGIN";
   const openInEdit = params.mode === MOVEMENT_EDIT_MODE_PARAM;
   // PRE-9 A.2 : création seulement (ni fiche existante ni variante dans ce contexte, CE-MVT-01 §3).
@@ -176,6 +186,20 @@ export function MovementScreen({ inSheet = false }: { readonly inSheet?: boolean
         variantPlacement="AFTER_ORIGIN"
         inSheet={inSheet}
         onMovementChosen={(movement) => handMovementsToComposition([movement])}
+      />
+    );
+  }
+  if (params.context === MOVEMENT_FREE_EXERCISE_CONTEXT) {
+    return (
+      <MovementSheet
+        key="free"
+        movementId={null}
+        variantOf={null}
+        variantPlacement="AFTER_ORIGIN"
+        inSheet={inSheet}
+        initialName={params.name ?? ""}
+        closesFormatsWindow={false}
+        onMovementChosen={handMovementToFreeExercise}
       />
     );
   }
@@ -218,7 +242,16 @@ export function MovementSheet({
   onMovementChosen,
   overlay,
   returnDepth = 1,
+  initialName = "",
+  closesFormatsWindow = true,
 }: {
+  /** D-608 (D-573 point 5) : nom de départ de la création (nom inexistant validé sur le choix du mouvement de l'exercice libre). */
+  readonly initialName?: string;
+  /**
+   * D-608 : la fin (enregistrée ou mouvement choisi) retire la modale « Créer un exercice » (contexte Séance, r-creer). `false` :
+   * retour à l'écran appelant seulement (choix du mouvement de l'exercice libre, qui ouvre ensuite sa page).
+   */
+  readonly closesFormatsWindow?: boolean;
   /**
    * m-carte (recette du 05/11/2026 au soir) : nombre de fiches de mouvement retirées à l'enregistrement — 2 pour un niveau ajouté
    * depuis le menu Niveau d'une fiche (retour au Catalogue des mouvements, pas à la fiche précédente).
@@ -273,8 +306,9 @@ export function MovementSheet({
 
   const [mode, setMode] = useState<Mode>(movementId !== null ? "consult" : "create");
   const [origin, setOrigin] = useState<Movement | null>(null);
-  const [initial, setInitial] = useState<Draft>(EMPTY_DRAFT);
-  const [draft, setDraft] = useState<Draft>(EMPTY_DRAFT);
+  // D-608 : nom saisi sur l'écran « Exercice libre — Choix du mouvement », repris tel quel (fiche non modifiée tant qu'il reste).
+  const [initial, setInitial] = useState<Draft>(() => (initialName.trim() === "" ? EMPTY_DRAFT : { ...EMPTY_DRAFT, name: initialName }));
+  const [draft, setDraft] = useState<Draft>(initial);
   const [loadState, setLoadState] = useState<"loading" | "ready" | "error">(
     catalogue === null ? "error" : movementId !== null || variantOf !== null ? "loading" : "ready",
   );
@@ -299,6 +333,11 @@ export function MovementSheet({
   // PRE-8 (B.8) : un Mouvement archivé s'ouvre en consultation seule (ni crayon, ni ajout de niveau),
   // comme une Séance archivée ; il se restaure depuis les Archives du Catalogue.
   const [isArchived, setIsArchived] = useState(false);
+  // A-2 (11/11/2026, Figma 12119:25304) : Mouvement importé d’une Bibliothèque — lecture seule, ni crayon ni
+  // duplication ; sa provenance (« Bibliothèque · rév. N ») remplace le crayon. Les Exercices restent réglables.
+  const [importedFrom, setImportedFrom] = useState<ImportedMovementInfo | null>(null);
+  // Recette du 11/11/2026 (a1-lecture-seule) : fenêtre d'information de la fiche importée, ouverte et fermée d'un appui.
+  const [importedInfoOpen, setImportedInfoOpen] = useState(false);
   const [bodyZonesToken, setBodyZonesToken] = useState(0);
   const bodyZones = useBodyZones(bodyZonesToken);
   const { categories, reload: reloadCategories } = useCategories();
@@ -317,8 +356,9 @@ export function MovementSheet({
         catalogue.findMovement(targetId),
         service.supportsMovementLevels ? service.getMovementLevels(targetId) : null,
         movementId !== null ? catalogue.isArchived(movementId) : false,
+        movementId !== null ? importedMovementInfo(movementId).catch(() => null) : null,
       ])
-        .then(([movement, movementLevels, archived]) => {
+        .then(([movement, movementLevels, archived, imported]) => {
           if (isCancelled()) return;
           if (!movement) {
             setLoadState("error");
@@ -331,8 +371,10 @@ export function MovementSheet({
             setDraft(loaded);
             setLevels(movementLevels);
             setIsArchived(archived);
-            // F07 : le Catalogue ouvre la fiche en édition ; un Mouvement archivé reste en consultation (B.8).
-            if (openInEdit && !archived) setMode("edit");
+            setImportedFrom(imported);
+            // F07 : le Catalogue ouvre la fiche en édition ; un Mouvement archivé reste en consultation (B.8),
+            // un Mouvement importé aussi (A-2).
+            if (openInEdit && !archived && imported === null) setMode("edit");
           } else {
             // Variante (« Ajouter un niveau ») : Catégorie, Zones et nom commencé seulement.
             const started: Draft = { ...EMPTY_DRAFT, name: movement.name, categoryId: movement.categoryId, bodyZoneIds: [...movement.bodyZoneIds] };
@@ -379,7 +421,7 @@ export function MovementSheet({
       return;
     }
     // r-creer : enregistrée, la fiche ouverte par Exercice libre revient directement à la Composition, avec l'exercice.
-    if (isSessionContext) requestFormatsWindowClose();
+    if (isSessionContext && closesFormatsWindow) requestFormatsWindowClose();
     // m-carte : « Après Appui sur ajouter un niveau et validation d’un nouveau niveau, ne pas revenir sur la fiche précédente mais
     // sur le catalogue des mouvements » — toutes les fiches de mouvement empilées se retirent.
     if (returnDepth > 1 && typeof router.dismiss === "function") {
@@ -416,7 +458,7 @@ export function MovementSheet({
         ? () => {
             // r-creer : coche → Composition avec l'exercice.
             onMovementChosen?.(movement);
-            requestFormatsWindowClose();
+            if (closesFormatsWindow) requestFormatsWindowClose();
             setLeaving(true);
           }
         : // t-cat-choix : coche → Catalogue des mouvements (fermeture de la fiche de création, sans enregistrement).
@@ -567,6 +609,9 @@ export function MovementSheet({
     // membre, ajouter un niveau) ; une édition entrée par le crayon le garde fermé, comme avant.
     if (origin === null) return { position: levels.position, menu: null };
     if (readOnly) return { position: displayedLevelPosition(levels, origin.id), menu: null };
+    // A-2 (11/11/2026) : Mouvement importé en lecture seule — ni nouveau niveau dérivé de lui, ni
+    // réordonnancement (entrées grisées) ; consulter un autre niveau reste permis (recette fn6, 12/11).
+    const imported = importedFrom !== null;
     if (mode === "edit" && !openInEdit) return { position: displayedLevelPosition(levels, origin.id), menu: null };
     const total = levels.position?.total ?? 0;
     return {
@@ -591,8 +636,8 @@ export function MovementSheet({
         compact: true,
         onChangeLevel: () => undefined,
         // « Ajouter un niveau » : variante explicite de ce mouvement, avant ou après lui.
-        onAddLevel: isArchived ? null : (placement) => router.push({ pathname: "/movement", params: { variantOf: origin.id, placement, returnDepth: "2" } }),
-        onReorderLevels: () => setIsLevelsScreenOpen(true),
+        onAddLevel: isArchived || imported ? null : (placement) => router.push({ pathname: "/movement", params: { variantOf: origin.id, placement, returnDepth: "2" } }),
+        onReorderLevels: imported ? null : () => setIsLevelsScreenOpen(true),
         movementChoice: {
           currentMovementId: origin.id,
           // « Changer de niveau » : consulter un autre membre, sans reclassement.
@@ -604,7 +649,7 @@ export function MovementSheet({
         },
       },
     };
-  }, [variant, mode, levels, origin, router, isArchived, openInEdit, readOnly]);
+  }, [variant, mode, levels, origin, router, isArchived, openInEdit, readOnly, importedFrom]);
 
   // Ordre de Hermann du 01/11/2026 (ch13 CE-T03-08 « Menu Créer — état cible », l.5269) : ouverte par
   // « Créer un exercice » de la Composition (contexte Séance), la fiche porte ce titre et sa
@@ -629,7 +674,11 @@ export function MovementSheet({
         // t-fiche-choix, t-cat-choix (06/11/2026) : « que la Croix se transforme en bouton retour » — fiche d'un mouvement choisi.
         accessibilityLabel={overlay !== undefined ? t.back : t.close}
         {...(overlay !== undefined ? { backIcon: true } : {})}
-        trailing={loadState === "ready" && mode === "consult" && !isArchived && !readOnly ? <EditMovementAction onPress={() => setMode("edit")} /> : null}
+        trailing={
+          loadState === "ready" && importedFrom !== null
+            ? <ImportedMovementAction open={importedInfoOpen} onPress={() => setImportedInfoOpen((open) => !open)} />
+            : loadState === "ready" && mode === "consult" && !isArchived && !readOnly ? <EditMovementAction onPress={() => setMode("edit")} /> : null
+        }
         {...(readOnly || inSheet ? { topInset: 0 } : {})}
         // Demande de Hermann du 05/11/2026 (soir) : « fiche modifier un mouvement : retirer le bouton d'action en bas, mettre un
         // bouton d'action standard Valider en haut à droite » — coche d'en-tête (§18–§19), même règle d'activation que « Terminer ».
@@ -650,6 +699,9 @@ export function MovementSheet({
               }
             : {})}
       />
+      {loadState === "ready" && importedFrom !== null && importedInfoOpen ? (
+        <ImportedMovementInfoPanel info={importedFrom} onClose={() => setImportedInfoOpen(false)} />
+      ) : null}
       {loadState === "error" ? (
         <View style={[styles.loadErrorBody, { paddingHorizontal: sideMargin }]} testID="movement-load-error">
           <Text style={styles.loadErrorMessage}>{t.loadError}</Text>

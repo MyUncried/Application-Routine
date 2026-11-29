@@ -16,6 +16,10 @@ export const fr = {
       message: "Impossible d'afficher KODJO. Fermez puis relancez l'application.",
     },
   },
+  // J1 « Gestion des langues » (23/11/2026, accord de Hermann) : sous-titre de l’écran de lancement, déplacé à l’identique de `KodjoSplash`.
+  splash: {
+    subtitle: "Votre assistant du quotidien",
+  },
   // PRE-4 (story 1.2, H24, AD-12, RM-092) : avis unique des Exercices
   // illisibles écartés par `migration010` (Q19). Le pluriel est l'exemple
   // de H24 ; le singulier n'a pas de source et sera validé par Hermann à la
@@ -99,9 +103,21 @@ export const fr = {
     // d'une durée affichée hors du domaine — `estimated` (≈) et `lowerBound`
     // (≥), suivis d'une espace simple (rendu PRE-3 inchangé).
     // La Phrase et les formateurs du domaine en sont exemptés (AD-11).
+    // UI-FAB-01 (D-558, D-559, 24/11/2026) : nom VoiceOver du bouton flottant « Créer », propre à chaque écran.
+    floatingCreate: {
+      createRoutine: "Créer une routine",
+      createSlot: "Créer un créneau unique",
+      createMovement: "Créer un mouvement",
+      createSession: "Créer une séance",
+      createProgram: "Créer un programme",
+      openCreateMenu: "Ouvrir le menu Créer",
+      closeCreateMenu: "Fermer le menu Créer",
+    },
     durationNature: {
       estimatedPrefix: "≈ ",
       lowerBoundPrefix: "≥ ",
+      // Recette du 14/11/2026 (For time, carte de séance) : borne haute « ≤ ».
+      upperBoundPrefix: "≤ ",
     },
   },
   nav: {
@@ -181,7 +197,7 @@ export const fr = {
         scheduled: "Planifiées",
         archived: "Archivées",
       },
-      createAction: "Créer",
+      // [Créer (bouton de la zone de contexte) — retiré le 24/11/2026, UI-FAB-01 : bouton flottant]
       loading: {
         accessibilityLabel: "Chargement des séances en cours",
       },
@@ -219,6 +235,11 @@ export const fr = {
       // PRE-8 (epic E, E.2 et E.3) : carte unique du Catalogue des séances (spécification du 27/10).
       catalogueCard: {
         categoriesOverflow: "+{count}",
+        // D-600 / D-601 (25/11/2026) : carte de séance — séparateur des formats et des mouvements, « +N » des mouvements
+        // (ligne 3) et de la mosaïque (5 images et plus).
+        listSeparator: ", ",
+        movementsOverflow: "+{count}",
+        mosaicOverflow: "+{count}",
         expandAccessibilityLabel: "Afficher la composition de {name}",
         collapseAccessibilityLabel: "Masquer la composition de {name}",
         // CE-T03-01 : destination non livrée, explicitement indisponible.
@@ -530,7 +551,9 @@ export const fr = {
         // Complément du 5 novembre 2026 (§3) : « Créer un circuit », « Créer un cycle ». [« Ajouter un … » — remplacé.]
         addCircuit: "Créer un circuit",
         addCycle: "Créer un cycle",
-        cancel: "Annuler",
+        // UI-FAB-01 (D-558) : quatrième option du menu Créer, ouvert depuis le bouton flottant (Figma `13057:49`).
+        addStopPoint: "Ajouter un point d’arrêt",
+        // [Annuler du menu Créer — remplacé le 24/11/2026, UI-FAB-01 : croix du bouton flottant (shared.floatingCreate.closeCreateMenu)]
         // Action indisponible : même traitement que « Un circuit » du menu du Catalogue (atténuée,
         // nom suivi de « indisponible »). Formulation à valider.
         unavailableAccessibilityLabel: "{action} — indisponible",
@@ -546,6 +569,7 @@ export const fr = {
       titles: {
         TABATA: "Configurer un Tabata",
         INTERVALS_30_30: "Configurer un 30/30",
+        HIIT: "Configurer un HIIT",
         EMOM: "Configurer un EMOM",
         AMRAP: "Configurer un AMRAP",
         FOR_TIME: "Configurer un For time",
@@ -571,9 +595,14 @@ export const fr = {
       // sélectionné, puis devien "Ajouter X mouvements" lorsque des mouvements sont sélectionnés »).
       closeWithoutSelecting: "Fermer sans sélectionner",
       // p-coche / p-ajout : « le bouton +Ajouter est remplacé par « revenir aux paramètres » après qu'il ait été sélectionné ».
-      backToParameters: "Revenir aux paramètres",
+      // D-604 (Hermann, 25/11/2026 ; Formats § 9.7) : le lien du haut du choix des mouvements s'intitule « Paramètres ». [« Revenir aux paramètres » — remplacé.]
+      backToParameters: "Paramètres",
       // Recette du 05/11/2026 (n-charge-colonne) : seul exercice restant en Répétitions (AMRAP, For time).
       lastRepetitionsLocked: "Au moins un exercice reste en répétitions : la durée n’est pas disponible pour celui-ci.",
+      // D-531 / RM-271 (Hermann, 19/11/2026) : Max interdit dans une boucle de plusieurs mouvements (AMRAP, For time).
+      maxLocked: "Max n’est pas disponible dans une boucle de plusieurs mouvements.",
+      // Recette du 17/11/2026 : boucle d’un For time déjà sans exercice en répétitions (séance antérieure).
+      loopWithoutRepetitions: "Au moins un exercice de la boucle doit être en répétitions : choisissez Répétitions.",
       collapsePiles: "Replier les piles",
       expandPiles: "Déplier les piles",
       openMovementSheet: "Fiche du mouvement {name}",
@@ -591,12 +620,18 @@ export const fr = {
       execution: "Exécution",
       executions: { SEQUENCE: "À la suite", ALTERNATED: "En alternance", EACH_INTERVAL: "Dans chaque intervalle" },
       timeline: "Déroulé",
+      // Recette du 16/11/2026 (constat h) : AMRAP répété, à côté de « Déroulé ».
+      timelineRepeat: "({count} fois)",
       recovery: "Récupération",
       untilFailure: "à l’échec",
       measured: "temps mesuré",
       noLimit: "Sans limite",
       untilCadence: "jusqu’à la cadence",
       atFailure: "à l’échec",
+      // Recette iPhone du 16/11/2026 (constat d, Hermann : « Format A l'échec : écrire A l'échec sur deux lignes dans la colonne "Objectif" »).
+      atFailureTwoLines: "À\nl’échec",
+      // Recette iPhone du 29/11/2026 (lot 24, constat b) : « À l'échec » sur une ligne, plus petit, dans la colonne Objectif.
+      atFailureOneLine: "À l’échec",
       dash: "—",
       save: "Enregistrer dans la séance",
       // Mise à jour consolidée du 04/11/2026 (§6 sexies) : réédition depuis la Composition.
@@ -605,10 +640,26 @@ export const fr = {
       variableConfirmTitle: "Remplacer les valeurs personnalisées ?",
       variableConfirmMessage: "Les exercices ont des valeurs différentes. La nouvelle valeur s’appliquera à tous.",
       supersetLimitTitle: "Deux exercices au maximum",
+      // Recette du 16/11/2026 (fmt-superset, Hermann : « + Ajouter doit se transformer en Modifier ») : Superset complet.
+      supersetEdit: "Modifier",
+      // « Modifier » : le mode catalogue s'ouvre sur les deux mouvements choisis ; ce bouton applique la nouvelle sélection.
+      applyPicked: "Valider la sélection",
       supersetLimitMessage: "Le Superset enchaîne deux exercices. Retirez-en un pour en choisir un autre.",
       supersetLimitAcknowledge: "J’ai compris",
+      // D-572 (Hermann, 25/11/2026 ; Formats § 9.9) : « + Ajouter » devient « + Modifier » dès qu’un mouvement est choisi ; cinq
+      // mouvements au plus par format (message sur le modèle de celui du Superset).
+      editMovements: "+ Modifier",
+      formatLimitTitle: "Cinq mouvements au maximum",
+      formatLimitMessage: "Un format compte au plus cinq mouvements. Retirez-en un pour en choisir un autre.",
       noSearchResult: "Aucun résultat",
       variableConfirmCancel: "Annuler",
+      // Correction 2 de Hermann du 14/11/2026 (For time) : ligne d'un bloc buy-in ou buy-out, « Sans » ou un nombre de séries.
+      blockNone: "Sans",
+      blockSeriesOne: "{count} série",
+      blockSeriesMany: "{count} séries",
+      blockRemoveTitle: "Retirer le {block} ?",
+      blockRemoveMessage: "Les exercices du {block} seront retirés du For time.",
+      blockRemoveConfirm: "Retirer",
       variableConfirmReplace: "Remplacer",
       // Recette n° 3 du 03/11/2026 : bouton du questionnaire AMRAP (passage au récapitulatif).
       validate: "Valider les paramètres",
@@ -641,6 +692,8 @@ export const fr = {
         supersetRounds: "Circuit",
         timeCapSeconds: "Temps limite",
         restBetweenRoundsSeconds: "Repos entre les tours",
+        // « Correction — For time : ajouter le mode d’exécution « En alternance » / « À la suite » » (FT-20 à FT-23) : For time « À la suite ».
+        restBetweenSeriesSeconds: "Repos entre les séries",
         recoveryBetweenSeconds: "Récupération entre les mouvements",
         // Complément du 5 novembre 2026 (§11) : « Récupération après le tour ». [« … après la paire » — remplacé.]
         recoveryAfterPair: "Récupération après le tour",
@@ -654,19 +707,38 @@ export const fr = {
         movement: "Mouvement",
         repetitions: "Rép.",
         perRound: "Par tour",
-        max: "Max",
+        // Recette du 16/11/2026 (fmt-entree, Hermann : « Changer "Par tour" par "+/- / tour" (plus au dessus du moins) ») : titre de la
+        // colonne de l'AMRAP, comme « ± / série ». « Par tour » reste le nom lu par VoiceOver.
+        perRoundHead: "± / tour",
+        // [« Max » — remplacé le 25/11/2026 par D-607 (D-572 point 7, Hermann : « un seul terme, « À l'échec » ; « Max » disparaît »).]
+        max: "À l’échec",
         round: "Tour {n}",
         series: "S{n}",
+        // Constat a) de la recette du 18/11/2026 (Hermann, EMOM à plusieurs mouvements, « Dans chaque intervalle » et « En
+        // alternance ») : « Colonnes du tableau T1 … TN ».
+        roundShort: "T{n}",
+        // Règles de Hermann du 14/11/2026 (For time, FT-4, FT-12) : séries propres du buy-in et du buy-out, chacun son tableau.
+        buyInTitle: "Buy-in",
+        buyOutTitle: "Buy-out",
+        // FT-3 : les séries se règlent dans la même modale que dans la Composition.
+        openParameters: "Paramètres d’exécution de {name}",
         buyInSuffix: " (buy-in)",
         // Mise à jour consolidée du 04/11/2026 (§4.2 à §4.5, §6 quater, §6 quater bis).
         buyOutSuffix: " (buy-out)",
         objective: "Objectif",
+        // Recette iPhone du 26/11/2026 (après-midi, Hermann) : Tabata, 30/30, HIIT — « La colonne « Objectif » devient « Intervalle » » ;
+        // Renforcement — « la première colonne est « Séries » ».
+        interval: "Intervalle",
+        seriesHead: "Séries",
         objectiveKind: "objectif",
         load: "Charge",
         // Hermann, 04/11/2026 : « le titre de la colonne doit remplacer le signe + par le signe double + et − ».
         perSeries: "± / série",
         start: "Départ",
         increment: "Incrément",
+        // Recette iPhone du 26/11/2026 (soir, Hermann : « Death by : le nom de colonne "incrément" est trop long, remplacer par le "+/- /tour" ») :
+        // titre de la colonne du Death by, écrit comme celui de l'AMRAP (« ± / tour »). « Incrément » reste le nom lu par VoiceOver.
+        incrementHead: "± / tour",
         unit: "Unité",
         durationUnit: "durée",
         toFill: "à renseigner",
@@ -680,6 +752,10 @@ export const fr = {
         // rendue à part. [« rép », « +kg) », « −kg) » (recette du 05/11/2026, n-charge-switch) — remplacés le 08/11/2026.]
         repetitionsUnitShort: "rép.",
         durationUnitShort: "durée",
+        // Formats — saisie par la modale des paramètres d’exécution (décision de Hermann du 16/11/2026, CE-FMT-02 §8) : ligne sous le
+        // nom — « Paramètres à compléter » (texte de la Composition, sans point), ou l’unité suivie de « · bilatéral ».
+        parametersToComplete: "Paramètres à compléter",
+        bilateralSuffix: " · bilatéral",
         addLoadShort: "+kg",
         removeLoadShort: "−kg",
         addLoadAccessibility: "ajouter une charge",
@@ -690,11 +766,32 @@ export const fr = {
         repetitionsKind: "répétitions",
         loadKind: "charge",
       },
+      // Décision de Hermann du 15/11/2026 (registre ch07, « For time — tableau unique, sans questionnaire ») : trois blocs, « − » / « + »
+      // des colonnes, unité de chaque ligne au toucher (« Unité » en rouge à l'ajout).
+      forTimeTable: {
+        buyIn: "Buy-in",
+        loop: "En boucle",
+        buyOut: "Buy-out",
+        add: "+ Ajouter",
+        addSeries: "Ajouter une série",
+        removeSeries: "Retirer une série",
+        addRound: "Ajouter un tour",
+        removeRound: "Retirer un tour",
+        unitMissing: "Unité",
+        unitRepetitions: "Répétitions",
+        unitDuration: "Durée",
+        unitAccessibility: "Unité de {name}",
+        unitFirst: "{name}, choisir d’abord l’unité",
+        disabledValue: "–",
+        photo: "Fiche de {name}",
+      },
       roundUnit: { one: "tour", many: "tours" },
       repetitionsUnit: "rép.",
       taglines: {
         TABATA: "Quatre minutes, huit sprints de vingt secondes.\nLe souffle et l’explosivité, à fond jusqu’au bout.",
         INTERVALS_30_30: "30 secondes d’effort, 30 secondes de récupération.\nUn pour un, plus long que le Tabata.",
+        // D-608 (Figma « HIIT — Récapitulatif », accroche).
+        HIIT: "40’’ d’effort, 20’’ de récupération.\nLe format intense, entièrement réglable.",
         EMOM: "Une minute, un effort, le repos est ce qu’il en reste.\nChaque minute relance un tour, quoi qu’il arrive.",
         AMRAP: "Douze minutes, autant de tours que vous pouvez.\nAucun repos prescrit, on compte les tours.",
         FOR_TIME: "Le travail est fixé, c’est le temps qui compte.\nOn enchaîne sans repos prescrit.",
@@ -704,6 +801,13 @@ export const fr = {
         PROGRESSION: "Une valeur par série, à faire évoluer.\nL’application affiche la consigne.",
         UNTIL_FAILURE: "Chaque série est menée jusqu’à l’échec.\nLa baisse d’une série à l’autre est la mesure.",
       },
+      // Recette iPhone du 26/11/2026 (après-midi, Hermann : « A la validation du nombre de mouvements, le titre change (ok), mais le
+      // sous-titre doit changer aussi (deux, trois, quatre, ou cinq) ») : accroche du Superset selon le nombre de mouvements (2 : `taglines.SUPERSET`).
+      supersetTaglines: {
+        three: "Trois exercices enchaînés sans repos,\npuis une récupération après le tour.",
+        four: "Quatre exercices enchaînés sans repos,\npuis une récupération après le tour.",
+        five: "Cinq exercices enchaînés sans repos,\npuis une récupération après le tour.",
+      },
     },
     // PRE-9 C.2 (CE-FMT-01, Figma `8598:29271`) : « Créer » — choix du modèle et du format.
     // PRE-9 C.2, référence Formats du 02/11/2026 (CE-FMT-01, Figma `9977:19613`) : fenêtre « Formats
@@ -711,25 +815,37 @@ export const fr = {
     sessionModels: {
       // Complément du 5 novembre 2026 (§4) : modale de création « Créer un exercice », section « Formats d'entraînement ».
       creationTitle: "Créer un exercice",
-      freeExercise: { title: "Exercice libre", subtitle: "un mouvement, puis ses paramètres" },
+      // D-606 (Hermann, 25/11/2026 ; Figma `13245:25982`) : « un mouvement, à régler ». [« un mouvement, puis ses paramètres » (05/11/2026) — remplacé.]
+      // D-608 (D-573 de la branche de documentation, point 4, Hermann, 26/11/2026 ; Formats § 9.10) : sous-titres de bénéfice. [« un mouvement, à régler » et
+      // sous-titres techniques des cartes (« capacité anaérobie », « VO2 max et VMA »…) — remplacés.]
+      freeExercise: { title: "Exercice libre", subtitle: "Construire son propre exercice" },
       title: "Formats d’entraînement",
       closeAccessibilityLabel: "Fermer",
       cards: {
-        TABATA: { title: "Tabata", subtitle: "capacité anaérobie" },
-        INTERVALS_30_30: { title: "30/30", subtitle: "VO2 max et VMA" },
-        EMOM: { title: "EMOM", subtitle: "tenir un rythme" },
-        AMRAP: { title: "AMRAP", subtitle: "volume maximal" },
-        FOR_TIME: { title: "For time", subtitle: "vitesse d’exécution" },
-        DEATH_BY: { title: "Death by", subtitle: "à l’échec" },
-        STRENGTH: { title: "Renforcement", subtitle: "force musculaire" },
-        SUPERSET: { title: "Superset", subtitle: "intensité sans repos" },
-        PROGRESSION: { title: "Progression", subtitle: "montée en charge" },
-        UNTIL_FAILURE: { title: "À l’échec", subtitle: "recrutement maximal" },
+        TABATA: { title: "Tabata", subtitle: "Améliorer son explosivité en quatre minutes" },
+        INTERVALS_30_30: { title: "30/30", subtitle: "Améliorer son souffle et sa résistance" },
+        HIIT: { title: "HIIT", subtitle: "Booster sa dépense énergétique" },
+        EMOM: { title: "EMOM", subtitle: "Mieux récupérer entre les efforts" },
+        AMRAP: { title: "AMRAP", subtitle: "Développer son endurance globale" },
+        FOR_TIME: { title: "For time", subtitle: "Gagner en vitesse sous la fatigue" },
+        DEATH_BY: { title: "Death by", subtitle: "Repousser son seuil de fatigue" },
+        STRENGTH: { title: "Renforcement", subtitle: "Construire et tonifier ses muscles" },
+        SUPERSET: { title: "Superset", subtitle: "Intensifier le travail musculaire" },
+        PROGRESSION: { title: "Progression", subtitle: "Développer sa force maximale" },
+        UNTIL_FAILURE: { title: "À l’échec", subtitle: "Stimuler le muscle et tester ses limites" },
       },
+      // D-607 (D-572 de la branche de documentation, point 8, Hermann, 25/11/2026 ; Formats § 9.9) : nom du Superset selon le nombre de
+      // mouvements — 2 : Superset ; 3 : Tri-set ; 4 et plus : Giant set.
+      supersetNames: { three: "Tri-set", more: "Giant set" },
     },
     composition: {
       // Complément d'alignement du 07/10 (ajout D) : titre d'écran.
       title: "Composer une séance",
+      // CE-T03-08 (titre « Modification d’une Séance ») ; recette du 25/11/2026 (Hermann : « le titre doit être "Modifier une
+      // séance" et non "Composer une séance" »).
+      editTitle: "Modifier une séance",
+      // Recette du 25/11/2026 (Hermann) et Figma `13181:26130` : Démarrer dans l'action finale de la modale de modification.
+      startAccessibilityLabel: "Démarrer la séance",
       backAccessibilityLabel: "Retour",
       // PRE-6 (story 2.1, Figma `8328:28730`) : bouton fermer (X) de l’en-tête de la Composition.
       closeAccessibilityLabel: "Fermer",
@@ -878,19 +994,22 @@ export const fr = {
         validateAccessibilityLabel: "Valider",
       },
       // V2-PRE-1 (critère UI-D35DA2C4F266) : « exercice » remplace « activité ».
-      addActivity: "Ajouter un exercice",
+      // [« + » Ajouter un exercice de la zone de contexte — retiré le 24/11/2026, UI-FAB-01 : bouton flottant (shared.floatingCreate.openCreateMenu)]
       // PRE-4, décision Q54 : l'action finale de la Composition enregistre la Séance (repris de
       // l'écran « Catégories de la séance », supprimé). D-107 : message d'échec mot pour mot.
       // PRE-6 (story 2.1, CE-T03-08, D-388, Figma `8328:28732`) : libellé « Continuer » ; même
       // composant, mêmes règles d'activation et même enregistrement (Q54).
-      saveAction: "Continuer",
+      // [Libellé « Continuer » — remplacé le 26/11/2026, remarques b et g de Hermann : « le bouton d'action doit être
+      // "Enregistrer" et pas continuer ». En Modifier une séance : « Fermer » si rien n'a été modifié (closeAction).]
+      saveAction: "Enregistrer",
+      closeAction: "Fermer",
       // PRE-6 (story 2.1) : durée de séance de l'en-tête (toutes les occurrences, RM-159).
       sessionDurationAccessibilityLabel: "Durée de la séance",
       // PRE-6 (story 4.1, AD-43, Figma `8328:28622`, `8328:29270`, `8328:28733`) : action
       // « Ajouter un arrêt » et mode placement — puces des emplacements, barre « Confirmer N
       // pauses ajoutées » / « Annuler » et roulette « Durée de récupération ».
       placement: {
-        addStopAccessibilityLabel: "Ajouter un arrêt",
+        // [sablier « Ajouter un arrêt » de la zone de contexte — retiré le 24/11/2026, UI-FAB-01 : option du menu Créer (addToSession.addStopPoint)]
         recovery: "Récupération",
         stopPoint: "Point d’arrêt",
         addRecoveryAccessibilityLabel: "Ajouter une récupération après {exercise}",
@@ -987,6 +1106,9 @@ export const fr = {
       carrier: {
         blockUnit: { singular: "bloc", plural: "blocs" },
         roundUnit: { singular: "tour", plural: "tours" },
+        // « Correction — For time : ajouter le mode d’exécution « En alternance » / « À la suite » » : en-tête d'un For time « À la suite » (« 3 séries · à la suite »).
+        seriesUnit: { singular: "série", plural: "séries" },
+        inSequence: "à la suite",
         untilFailure: "à l’échec",
         noLimit: "Sans limite",
         buyIn: "Buy-in",
@@ -1043,8 +1165,13 @@ export const fr = {
       // la saisie et l’enregistrement (écriture concurrente) est signalé pour ce qu’il est, et non par
       // l’erreur générique. Aucun texte relevé (NON VÉRIFIABLE).
       nameTakenError: "Un mouvement de cette séance porte un nom déjà utilisé. Modifiez son nom.",
+      // Recette du 17/11/2026 (Hermann : « le nom d’une séance doit être unique ») : même tournure que le nom de
+      // mouvement déjà utilisé (« Ce nom est déjà utilisé. … choisissez un autre nom. »). Texte non relevé dans Figma.
+      sessionNameTaken: "Ce nom est déjà utilisé par une autre séance. Choisissez un autre nom.",
       // Recette iPhone du 07/11/2026 (y-rouge, Hermann : « on ne peut sauvegarder mais il n’y a pas de message d’explication « la somme des durée des exercices d’une série excède l’intervalle de temps alloué par série » »).
       emomOverflow: "La somme des durées des exercices d’une série excède l’intervalle de temps alloué par série.",
+      // Recette du 17/11/2026 : For time dont la boucle n’a plus aucun exercice en répétitions.
+      forTimeNoRepetitions: "For time : au moins un exercice de la boucle doit être en répétitions.",
       // PRE-6 story 7.2 (D-442, ch13 CE-T03-08 L1498) : choix « lequel conserver » quand, à N ≥ 2, un
       // Point de début et un Point de fin de Tour se suivraient entre deux Tours (dialogue natif).
       // Formulations à valider.
@@ -1536,6 +1663,8 @@ export const fr = {
         objective: "Objectifs de durée et de répétition",
         pauses: "Pauses, récupérations et points d’arrêt",
         sides: "Changements de côté",
+        // D-530 / RM-269 (Hermann, 18/11/2026) : libellé de Hermann.
+        rounds: "Annonce des tours",
       },
       events: {
         COUNTDOWN: "Compte à rebours",
@@ -1584,6 +1713,15 @@ export const fr = {
         guidance: "Guidage",
         notifications: "Notifications",
       },
+      // J1 (D-569, règle 2 de « Gestion des langues ») : la ligne ouvre le réglage iOS de langue de l’application.
+      language: {
+        // Titre de la section en tête des Préférences (Figma `1992:684`).
+        sectionTitle: "Langue et unités",
+        label: "Langue",
+        hint: "Ouvre les réglages de l’application pour changer de langue",
+      },
+      /** Nom de chaque langue dans sa propre langue (usage iOS) : identique dans tous les catalogues. */
+      languageNames: { fr: "Français", en: "English" },
       settings: {
         sideChangeRecovery: { label: "Pause entre les côtés", unit: "s" },
         exerciseCountdown: { label: "Compte à rebours d’un exercice", unit: "s" },
@@ -1592,6 +1730,8 @@ export const fr = {
         // Figma `1992:684` (documentation de main `ebe72f76`).
         sessionInitialCountdown: { label: "Compte à rebours de la séance", unit: "s" },
         sessionFinalPhase: { label: "Fin de séance", unit: "s" },
+        // D-577 (27/11/2026) : première ligne du groupe Séance.
+        showStartScreen: "Afficher l’écran de démarrage de séance",
       },
       stepper: {
         decrementAccessibilityLabel: "Diminuer",
@@ -1720,6 +1860,9 @@ export const fr = {
         newInPileBadge: "New ↓",
         newAccessibility: "nouveau",
         newInPileAccessibility: "contient un niveau nouveau",
+        // Décision de Hermann du 16/11/2026 (CE-MVT-03, Bascule) : présentation en liste ou en grille de photos.
+        viewList: "Afficher en liste",
+        viewGrid: "Afficher en grille",
         // Recette A/B (D03) : croix d'effacement de la recherche.
         searchClear: "Effacer la recherche",
         // Recette A/B (B08, MFN-05) : réordonnancement des Niveaux d'une pile déployée.
@@ -1795,6 +1938,27 @@ export const fr = {
     profileEdit: {
       title: "Modifier le profil",
       backAccessibilityLabel: "Retour",
+      // Écran Profil aligné sur Figma 12119:25611 (11/11/2026) : en-tête à trois onglets. « Préférences »
+      // ramène à l'écran Profil, qui porte les réglages et préférences ; « Communauté » visible et
+      // désactivée, sans écran (même règle que la navigation basse, E01).
+      tabs: {
+        profile: "Profil",
+        preferences: "Préférences",
+        community: "Communauté",
+        communityUnavailableAccessibilityLabel: "Communauté — indisponible",
+      },
+      // Onglets du Profil (CE-PRF-01, D-552 ; PROG-CAT-01, 21/11/2026) : Compte · Préférences · Confidentialité (`profileTabs.ts`).
+      profileTabs: {
+        account: "Compte",
+        preferences: "Préférences",
+        privacy: "Confidentialité",
+      },
+      // PROG-CAT-01 (CE-PRF-01, mission §5) : éléments du Compte qui dépendent de la gestion des comptes, grisés.
+      accountRows: {
+        publicName: "Pseudo public",
+        access: "Accès au compte et connexion",
+      },
+      sectionLabel: "Profil",
       name: {
         label: "Nom",
         placeholder: "Nom",
@@ -1805,12 +1969,14 @@ export const fr = {
         addAccessibilityLabel: "Ajouter une photo",
         changeAccessibilityLabel: "Changer la photo",
         initialsAccessibilityLabel: "Initiales du profil",
+        editLabel: "Modifier la photo",
         errorMessage: "La photo n’a pas pu être ajoutée. Réessayez.",
       },
       silhouette: {
         label: "Silhouette",
         homme: "Silhouette homme",
         femme: "Silhouette femme",
+        toggleHint: "Touchez pour changer de silhouette.",
       },
       saveAction: "Enregistrer",
       saveError: "Le profil n’a pas pu être enregistré. Réessayez.",
@@ -1825,6 +1991,33 @@ export const fr = {
   // V2-PRE-2 (plan §6.5, §4.10) : textes partagés par les trois modales de
   // référentiel (Catégorie, Zone, Étiquette) et le dialogue d'appui long.
   referenceData: {
+    // J1.8 « Gestion des langues » (24/11/2026, demande de Hermann) : noms des Catégories et Zones fournies par KODJO,
+    // affichés dans la langue de l’interface tant que l’utilisateur ne les a pas renommées (`referenceNames.ts`).
+    // Identiques aux noms enregistrés (`domain/categories/defaults.ts`, `features/reference-data/bodyZones.ts`).
+    predefinedCategories: {
+      renforcement: "Renforcement",
+      cardio: "Cardio",
+      mobilite: "Mobilité",
+      etirements: "Étirements",
+      equilibre: "Équilibre",
+      coordination: "Coordination",
+      recuperation: "Récupération",
+      respiration: "Respiration",
+      meditation: "Méditation",
+      autre: "Autre",
+    },
+    predefinedBodyZones: {
+      cou: "Cou",
+      epaules: "Épaules",
+      bras: "Bras",
+      "poignets-mains": "Poignets et mains",
+      dos: "Dos",
+      "hanches-bassin": "Hanches et bassin",
+      cuisses: "Cuisses",
+      genoux: "Genoux",
+      jambes: "Jambes",
+      "chevilles-pieds": "Chevilles et pieds",
+    },
     category: {
       title: "Catégorie",
       createAction: "Créer une catégorie",

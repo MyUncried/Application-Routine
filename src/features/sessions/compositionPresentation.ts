@@ -22,7 +22,9 @@ import {
 import { computeActivityDurationResult, computeStructuredSessionDuration } from "@/domain/sessions/calculations";
 import { DEFAULT_CIRCUIT_NATURE, type CircuitNature } from "@/domain/sessions/circuit";
 import { groupActivitiesByZone, occurrenceDisplayName } from "@/domain/sessions/composition";
+import { amrapIncrementMissing } from "@/domain/sessions/configurationValidity";
 import { DEFAULT_TOUR_REPEAT_COUNT, SESSION_BOUNDARY_SECONDS_MAX } from "@/domain/sessions/defaults";
+import { circuitRoleOf } from "@/domain/sessions/formats";
 import type { ElementFormat } from "@/domain/sessions/formats/elementFormat";
 import type { SessionDraftExercise } from "@/domain/sessions/SessionDraft";
 import type { SideMode } from "@/domain/sessions/sideMode";
@@ -193,6 +195,8 @@ export type ExerciseRowSummaryFacts = {
    * (`Activity`, `ActivityDefinition`, `SessionDraftExercise`). Absent : synthèse d'avant.
    */
   readonly phasesToVerify?: readonly number[];
+  /** Recette iPhone du 29/11/2026 (Hermann : « … Il manque le tableau des séries variables avec les trois valeurs avec un statut "à vérifier". » ; arbitrage du même jour : toutes les valeurs, statut levé au ✓) : séries recopiées à l'entrée en alternance (`SessionDraftExercise.seriesToVerify`). Absent : rien à vérifier. */
+  readonly seriesToVerify?: true;
 };
 
 /**
@@ -202,9 +206,10 @@ export type ExerciseRowSummaryFacts = {
  * n'est pas « Paramètres à compléter » devient « Paramètre à vérifier » dès qu'une phase encore
  * présente et renseignée est marquée (`phasesToVerifyIn`).
  */
-function withParametersToVerify(summary: string, facts: Pick<ExerciseRowSummaryFacts, "executionParameters" | "phasesToVerify">): string {
+function withParametersToVerify(summary: string, facts: Pick<ExerciseRowSummaryFacts, "executionParameters" | "phasesToVerify" | "seriesToVerify">): string {
   if (isIncompleteSummary(summary)) return summary;
-  return phasesToVerifyIn(facts.executionParameters, facts.phasesToVerify).length > 0
+  // Recette iPhone du 29/11/2026 : séries recopiées à l'entrée en alternance, « Paramètre à vérifier » comme les phases.
+  return facts.seriesToVerify === true || phasesToVerifyIn(facts.executionParameters, facts.phasesToVerify).length > 0
     ? strings.executionParameters.card.toVerify
     : summary;
 }
@@ -435,9 +440,14 @@ export const OCCURRENCE_SUMMARY_MAX_VALUES = 3;
  * est celui des paramètres déjà adaptés par la story 1.4 : aucune règle propre.
  */
 export function formatOccurrenceSummary(
-  facts: Pick<ExerciseRowSummaryFacts, "executionParameters" | "phasesToVerify"> & { readonly format?: ElementFormat | null },
+  facts: Pick<ExerciseRowSummaryFacts, "executionParameters" | "phasesToVerify" | "seriesToVerify"> & { readonly format?: ElementFormat | null },
   context: { readonly carrierIntervalSeconds?: number } = {},
 ): string {
+  // Recette iPhone du 26/11/2026 (après-midi), réponse de Hermann (D-607, complément) : « soit il est égal à 0 et c'est voulu, soit il
+  // manque et les paramètres doivent être renseignés » — AMRAP, exercice de la boucle (hors À l'échec) sans incrément : à compléter.
+  // Rôle explicite (`circuitRole`, Tour par défaut, Exercice autonome compris) ; rang non nul : un ancien « Passage une fois » n'est
+  // jamais lu comme un Tour.
+  if (facts.format != null && amrapIncrementMissing(facts, circuitRoleOf(facts.format, 1))) return strings.executionParameters.card.incomplete;
   return withParametersToVerify(deathBySummary(occurrenceSummaryOf(facts), facts, context.carrierIntervalSeconds), facts);
 }
 
@@ -453,7 +463,7 @@ export function formatOccurrenceSummary(
  * séance. Les durées suivent `formatPrimeDuration` (« 3 × 1′30″ »).
  */
 export function formatOccurrencePrescription(
-  exercise: Pick<ExerciseRowSummaryFacts, "executionParameters" | "phasesToVerify"> & { readonly format?: ElementFormat | null },
+  exercise: Pick<ExerciseRowSummaryFacts, "executionParameters" | "phasesToVerify" | "seriesToVerify"> & { readonly format?: ElementFormat | null },
   context: { readonly carrierIntervalSeconds?: number } = {},
 ): string {
   const summary = formatOccurrenceSummary(exercise, context);
@@ -470,6 +480,28 @@ export function formatOccurrencePrescription(
     }
   }
   return summary;
+}
+
+/**
+ * D-582 (Hermann, 29/11/2026 ; DSF Carte d'exercice à deux lignes) : ligne 2 de la carte d'exercice — « N × prescription » (N = nombre
+ * de séries ; « 3 × 12 rép. », « 2 × 45″ », « 3 × 10 · 12 · 14 rép. »). La prescription (`formatOccurrencePrescription`) porte déjà
+ * « N × » pour des séries identiques ; seul le préfixe des séries variables est ajouté ici, sans rien changer à ses règles. Inchangés :
+ * une seule série (la cible seule), séries à l'échec (« N séries à l'échec »), départ et incrément (Death by, AMRAP), « Paramètres à
+ * compléter » et « à vérifier ».
+ */
+export function formatOccurrenceCardPrescription(
+  exercise: Pick<ExerciseRowSummaryFacts, "executionParameters" | "phasesToVerify" | "seriesToVerify"> & { readonly format?: ElementFormat | null },
+  context: { readonly carrierIntervalSeconds?: number } = {},
+): string {
+  const prescription = formatOccurrencePrescription(exercise, context);
+  if (isIncompleteSummary(prescription) || isToVerifySummary(prescription)) return prescription;
+  const parameters = exercise.executionParameters;
+  const count = seriesCountOf(parameters);
+  if (parameters.series.kind !== "VARIABLE" || count < 2 || allTargetsFailure(parameters)) return prescription;
+  if (exercise.format?.key === "DEATH_BY" || exercise.format?.key === "AMRAP") return prescription;
+  const card = strings.screens.composition.occurrenceCard;
+  const prefix = card.seriesTimes.replace("{n}", String(count)).replace("{target}", "");
+  return prescription.startsWith(prefix) ? prescription : card.seriesTimes.replace("{n}", String(count)).replace("{target}", prescription);
 }
 
 /** Départ suivi de l’incrément signé et de sa période : « 10 rép. +2/tour », « 30″ +5″/min », « 10 rép. −1/tour ». */
@@ -706,7 +738,7 @@ export type CollapsedCircuitTone = "INCOMPLETE" | "TO_VERIFY" | null;
  * (orange) dès qu'une carte l'est, sinon aucune. L'écran ne l'applique qu'au Circuit replié.
  */
 export function collapsedCircuitTone(
-  exercises: readonly Pick<ExerciseRowSummaryFacts, "executionParameters" | "phasesToVerify">[],
+  exercises: readonly Pick<ExerciseRowSummaryFacts, "executionParameters" | "phasesToVerify" | "seriesToVerify">[],
   // Réponse 2 de Hermann du 07/11/2026 (EMOM) : une carte d'Exercice en rouge pour dépassement de l'intervalle (C12) teinte aussi son Circuit, comme
   // une carte à compléter (règle générale, sans exception EMOM).
   hasEmomOverflow = false,

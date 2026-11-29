@@ -1,5 +1,7 @@
 # Versions et périmètre
 
+> **Cible actualisée le 17/11/2026 :** les dispositions antérieures concernant les champs retirés, les accès après suppression et les arbitrages désormais clos sont supersédées par les [décisions consolidées](../KODJO-Mouvements-Etape2-Modele-cible-et-migrations-2026-11-11.md). Voir aussi la section finale de ce document.
+
 ## Composition — actualisation du 28/10/2026
 
 Les cycles visibles avec compte propre, exercices directs de cycle et circuits multiples entrent dans la cible MVP. Cette intégration documentaire ne prouve aucune réalisation et ne modifie aucune préparation figée. Voir [Composition du 28/10](../KODJO-Composition-conteneurs-2026-10-28.md).
@@ -13,7 +15,7 @@ Les cycles visibles avec compte propre, exercices directs de cycle et circuits m
 - [V2 – Réutilisation avancée des séances](#v2--réutilisation-avancée-des-séances)
   - [Objectif](#objectif-1)
   - [Fonctionnalités](#fonctionnalités-1)
-- [V3 – Synchronisation et relation avec un kinésithérapeute](#v3--synchronisation-et-relation-avec-un-kinésithérapeute)
+- [V3 – Synchronisation et transmission entre utilisateurs](#v3--synchronisation-et-transmission-entre-utilisateurs)
   - [Objectif](#objectif-2)
   - [Fonctionnalités](#fonctionnalités-2)
 - [V4 – Extension de la vision](#v4--extension-de-la-vision)
@@ -159,7 +161,7 @@ Enrichir rapidement la construction et l’exécution des routines, sans modifie
 
 #### Internationalisation
 
-Le MVP est monolingue en français. L’architecture est néanmoins préparée dès le MVP pour permettre une évolution multilingue simple.
+Le MVP est monolingue en français. L’architecture est néanmoins préparée dès le MVP pour permettre une évolution multilingue simple. [Remplacé le 23/11/2026 par « Gestion des langues — décisions de Hermann du 23/11/2026 » (chapitre 07) : le multilingue devient un chantier engagé immédiatement, il n’est plus reporté.]
 
 Les évolutions ultérieures pourront ajouter :
 - plusieurs langues d’interface à partir d’un catalogue de textes externalisés ;
@@ -167,7 +169,7 @@ Les évolutions ultérieures pourront ajouter :
 - la sélection de la langue utilisée pour les annonces vocales ;
 - des contenus traduisibles sans refonte des écrans ni de la logique métier.
 
-Aucun sélecteur de langue n’est affiché dans le MVP.
+Aucun sélecteur de langue n’est affiché dans le MVP. [Remplacé le 23/11/2026 : ligne Langue dans Profil › Compte, ouvrant le réglage iOS.]
 #### Composition avancée des séances
 
 La structure d'une séance pourra être étendue afin de permettre :
@@ -178,7 +180,7 @@ La structure d'une séance pourra être étendue afin de permettre :
  
  Cette évolution ne rend pas les Cycles, Circuits ou copies `SessionActivity` réutilisables entre plusieurs Séances. Le Catalogue des Exercices du MVP T03 permet séparément de copier une `ActivityDefinition` autonome dans plusieurs Séances ; chaque copie devient ensuite indépendante.
 
-## V3 – Synchronisation et relation avec un kinésithérapeute
+## V3 – Synchronisation et transmission entre utilisateurs (cible à réviser)
 
 ### Objectif
 
@@ -188,22 +190,25 @@ Faire évoluer l’application personnelle vers un service synchronisé permetta
 
 #### Comptes et synchronisation
 
+[Précisé le 17/11/2026 — décisions CPT-01 à CPT-06 de Hermann, chapitre 07 : le premier lot est le **compte seul** (créer un compte, se connecter de manière sécurisée, catalogue par compte), obligatoire, par Apple ou Google [remplacé le 19/11/2026 — CPT-01 révisée : le premier lot comprend le compte et les trois partages, vers des utilisateurs, vers des espaces et publique, modération comprise] ; la **sauvegarde et la restauration sur le serveur KODJO** forment le lot suivant ; la synchronisation multi-appareils reste à planifier.]
+
 - créer un compte utilisateur ;
 - se connecter de manière sécurisée ;
 - synchroniser les routines, programmations et séances ;
 - retrouver ses données sur plusieurs appareils ;
 - sauvegarder et restaurer ses données.
 
-#### Relation avec un kinésithérapeute
+#### Transmission individuelle générique — fonctionnalités futures
 
-- associer un utilisateur à un kinésithérapeute ;
-- permettre au kinésithérapeute de créer ou prescrire une séance ;
-- transmettre des exercices, des consignes, des photos et des vidéos ;
-- faire évoluer une routine prescrite ;
-- distinguer les séances personnelles des routines prescrites ;
-- partager avec le kinésithérapeute les séances réalisées ;
-- transmettre un retour simple sur la douleur, la difficulté ou la fatigue ;
-- conserver l’historique des versions prescrites.
+- relier individuellement un émetteur à un destinataire avec acceptation, refus et blocage ;
+- transmettre un ou plusieurs Mouvements autorisés, avec leurs consignes/médias autorisés ;
+- conserver la provenance et l'identité de source sans prescription de Séance ;
+- ne pas remonter les Exécutions, douleurs, résultats ou informations relatives à des patients ;
+- conserver les règles de versionnement et de mise à jour volontaire des fiches reçues.
+
+Cette évolution ne crée aucun rôle professionnel, prescription numérique, patientèle ou suivi clinique (KIN-01).
+
+**Périmètre KIN-01 :** la première tranche de transmission individuelle porte sur **un ou plusieurs Mouvements via une relation de l'Espace en étoile générique**, sans rôle « kiné » ni « coach » dans le modèle. Dans l'usage kiné-patient, un **texte facultatif** peut accompagner le partage personnalisé (17/11/2026). Les fonctions futures de prescription numérique, suivi ou remontée de résultats restent **hors de ce premier lot**. [Parcours PU-17](../KODJO-Bibliotheques-Parcours-utilisateurs-cibles-2026-11-10.md).
 
 Les modalités précises d’accès aux données, de consentement et de confidentialité devront être définies avant le développement de cette version.
 
@@ -249,7 +254,7 @@ Le contenu exact de la V4 sera priorisé après les retours obtenus sur les vers
 - Gestion des Routines de planification pour les Séances **et les Exercices persistants**.
 
 ### MVP — Évaluations et résultats PRE-5 (D-427 à D-429)
-Standard : aucune évaluation avant et Ressenti à cinq niveaux obligatoire [27/11/2026, D-579 : remplace « triétat »] après. Enrichi uniquement pour une exécution lancée dans le contexte d'un Programme avec option active (tout lancement indépendant reste standard) : douleur initiale 0–10 obligatoire et sans localisation avant démarrage ; douleur finale 0–10 obligatoire, jamais présélectionnée, et effort perçu 1–10 obligatoire après, à la place du Ressenti. Si douleur finale > 0, au moins une localisation parmi les zones corporelles KODJO (plusieurs possibles, latéralité si applicable) ; zéro doit être choisi explicitement. Commencer ou Enregistrer est bloqué tant que des champs obligatoires manquent. Paramétrage de l'option : À CLARIFIER.
+Standard : aucune évaluation avant et Ressenti à cinq niveaux obligatoire [27/11/2026, D-614 : remplace « triétat »] après. Enrichi uniquement pour une exécution lancée dans le contexte d'un Programme avec option active (tout lancement indépendant reste standard) : douleur initiale 0–10 obligatoire et sans localisation avant démarrage ; douleur finale 0–10 obligatoire, jamais présélectionnée, et effort perçu 1–10 obligatoire après, à la place du Ressenti. Si douleur finale > 0, au moins une localisation parmi les zones corporelles KODJO (plusieurs possibles, latéralité si applicable) ; zéro doit être choisi explicitement. Commencer ou Enregistrer est bloqué tant que des champs obligatoires manquent. Paramétrage de l'option : À CLARIFIER.
 
 Formats imposés : modale Répétitions partielles (8928:15098), interruption ou série sous cible ; saisie proposée zéro, minimum zéro, résultat supérieur à cible autorisé ; validation enregistre et poursuit automatiquement le plan ; fermeture sans validation annule, n'enregistre rien, revient à l'étape sans progresser.
 
@@ -358,7 +363,7 @@ Le MVP s’adresse en priorité à une personne qui crée ses propres Séances e
 
 Il fonctionne :
 
-- sans compte utilisateur obligatoire ;
+- sans compte utilisateur obligatoire ; [Remplacé le 17/11/2026 pour la cible Compte — décisions CPT-01 à CPT-06 de Hermann (chapitre 07, « Gestion de compte — premier lot ») : le compte, livré par le premier lot (compte et trois partages, CPT-01 révisée le 19/11/2026), est **obligatoire** ; connexion **Apple ou Google uniquement** ; backend **Supabase** sous réserve de vérification. Ce lot fait partie du MVP (CPT-07, 17/11/2026).]
 - sans synchronisation entre appareils ;
 - sans partage avec un professionnel ou un groupe ;
 - uniquement en français à l’écran.
@@ -435,7 +440,7 @@ Ne sont pas inclus dans le MVP :
 - partage ;
 - communautés ;
 - comptes multi-utilisateurs ;
-- relation avec un professionnel de santé ;
+- échange générique de Mouvements entre utilisateurs (postérieur au premier lot Bibliothèques) ;
 - exceptions de planification ;
 - notifications avancées ;
 - intelligence artificielle ;
@@ -490,7 +495,7 @@ Ces points ne remettent pas en question les décisions consignées. Ils ne const
 
 1. **x : plafond ou résultat ?** Le premier stepper et le nombre de pastilles cochées expriment la même information ([Point ouvert à consigner comme tel](10%20%E2%80%93%20Processus%20m%C3%A9tier%20et%20r%C3%A8gles%20m%C3%A9tier%20transverses.md#point-ouvert-à-consigner-comme-tel)).
 2. **La rangée L M M J V S D sous les unités Jour et Mois** — masquée ou remplacée ([Les jours de la semaine](10%20%E2%80%93%20Processus%20m%C3%A9tier%20et%20r%C3%A8gles%20m%C3%A9tier%20transverses.md#les-jours-de-la-semaine)).
-3. **Les trois écrans du parcours Programme** : création, proposition de rattachement, avertissement hors période ([Ce qui reste à concevoir](04%20%E2%80%93%20Mod%C3%A8le%20fonctionnel.md#ce-qui-reste-à-concevoir)).
+3. **Les trois écrans du parcours Programme** : création, proposition de rattachement, avertissement hors période ([Ce qui reste à concevoir](04%20%E2%80%93%20Mod%C3%A8le%20fonctionnel.md#ce-qui-reste-à-concevoir)). [Création conçue le 20/11/2026 (D-548, D-549) ; proposition automatique de rattachement et avertissement hors période restent à concevoir.]
 4. **La conversion `jusqu'au` ↔ `pendant`** dans les deux sens, quand l'utilisateur bascule le paramètre ([`jusqu'au` / `pendant` : un paramètre, pas un mot fixe](10%20%E2%80%93%20Processus%20m%C3%A9tier%20et%20r%C3%A8gles%20m%C3%A9tier%20transverses.md#jusquau--pendant--un-paramètre-pas-un-mot-fixe)).
 5. **Le décalage de 3 px du carré de Disclosure** dans les variantes `Cadre=Oui`, soit 196 instances annoncées par le brief (DSF général, § 8.1).
 
@@ -552,3 +557,24 @@ La configuration, les données, la Composition et la réédition concernent PRE-
 ## Création et Formats — état final du 5 novembre 2026
 
 **Création et Formats — décisions du 5 novembre 2026.** Modale de création commune au Catalogue et à la Composition, nouveau brouillon prérempli à l’arrivée, sauvegarde uniquement dans la Composition ; fermeture vers le point de départ sans mutation. Menu à trois options, œil et CE-CIR-03 retirés ; photo de l’Exercice ouvrant une fiche en lecture seule avec « Dans cette séance ». Superset alterné trois tours ; EMOM prescrit par série ; Death by en Durée avec avertissement au seul premier rang impossible et arrêt avant un rang incompatible. Règles complètes dans la référence Formats actualisée, §§7/7.6/7.7/9.4/10/12. Configuration et Composition : PRE-9 ; consommation par le moteur spécialisé : PRE-10/11. Cette mise à jour documentaire ne vaut pas développement ni qualification.
+
+## Priorité de réalisation — six étapes Catalogue autonome
+
+Le chantier suit la conception normative des fiches, la consolidation de données **CA-1/CA-2/CA-3** compatible avec PRE-10, la conception Figma Profil, les **services communs** (validation, import/export, mise à jour, conflits), la **finalisation de l'administration Web** Node.js/OVH puis l'**intégration avec reprise des 60 Mouvements déjà installés** sans perte ni duplication. L'administration Web peut progresser parallèlement aux services une fois les contrats stabilisés. Le premier périmètre utilisateur **n'inclut que les Bibliothèques génériques KODJO** ; la gestion des fiches, des révisions, des médias et des droits de source est nécessaire à ce périmètre et **n'est pas reportée**. Les fonctions personnelles/coachs/partage demeurent futures. Les termes « lot L1/L2 » de travaux communautaires antérieurs ne constituent pas le plan d'exécution courant.
+
+## Bibliothèques génériques KODJO — premier lot (BIB-19 à BIB-23, 10/11/2026)
+
+Le premier lot est limité aux Bibliothèques génériques éditées par KODJO : sélection, installation et mises à jour volontaires depuis le Profil ; contenus utilisés et personnalisés dans le Catalogue. Le bloc « Mes données » du Profil est supprimé. Les contenus publiés ne sont pas modifiables directement ; les Bibliothèques sont distinctes des catégories du Catalogue. Bibliothèques personnelles ou de coachs, partage, permissions, relations et commerce sont reportés. Les anciens parcours de partage ci-dessous restent des **cibles ultérieures**, non le premier lot. Désinstallation régie désormais par MOUV-ACC-20261117 ; adaptations locales interdites selon A-2, hors reprise historique CA-3. Figma inchangé. [Précisé le 11/11/2026 par les décisions A-2 et A-4 (registre, chapitre 07) : aucune adaptation locale d'une fiche importée n'est autorisée — seules les adaptations historiques éventuelles des 60 Mouvements sont réconciliées par CA-3 ; la désinstallation est reportée hors du premier lot. Des écrans Figma Bibliothèques existent désormais (A-4), sans validation UX complète.] Voir le registre BIB-19 à BIB-23.
+
+## Évolution ultérieure — Distribution des Bibliothèques de Mouvements
+
+La cible prévoit des Bibliothèques personnelles constituées par références, des Bibliothèques reçues non modifiables dans leur composition et une diffusion soumise à validation centrale. Les fiches de sources différentes peuvent porter le même nom, grâce à une identité éditoriale indépendante du libellé ; une seule révision est active localement et se répercute dans toutes les Bibliothèques qui la référencent après mise à jour volontaire.
+
+Le partage en Bibliothèque attribue l'accès au niveau de la collection ; la publication initiale d'une fiche par son propriétaire est distincte de la redistribution par un destinataire. Les anciens quatre modes de modification/redistribution sont **supersédés** (MOUV-D3, A-2 du 11/11/2026) : les fiches reçues/importées sont non modifiables, non copiables et non duplicables ; leur redistribution à l'identique est autorisée seulement si la source accorde ce droit, dans un lot futur. L'Espace en étoile assure séparément la transmission individuelle de Mouvements, sans rôle professionnel ni prescription numérique ; dans l'usage kiné-patient un texte facultatif peut accompagner le partage personnalisé (17/11/2026).
+
+L'archivage est indépendant de la diffusion ; l'arrêt du partage ne supprime pas les installations reçues. La gestion des comptes, du partage réseau, de la modération et des offres commerciales reste **post-MVP** [Remplacé le 19/11/2026 — CPT-01 révisée et CPT-07 : le compte et les trois partages (utilisateurs, espaces, publique, modération comprise) font partie du MVP.] Les offres commerciales restent post-MVP ; son ordonnancement exact entre versions futures n'est pas arrêté. L'import pilote des 60 fiches et le moteur d'Exécution local n'impliquent aucune livraison de ces fonctions. [Parcours](../KODJO-Bibliotheques-Parcours-utilisateurs-cibles-2026-11-10.md).
+## Décisions consolidées du 17 novembre 2026
+
+Les champs validés mais reportés restent documentés. Partage interutilisateurs et contrôle central de publication : lot futur. Accès utilisateur au glossaire : chantier futur des aides. Ces décisions ne sont pas une preuve de livraison.
+
+[Inventaire et règles validées](../KODJO-Mouvements-Etape2-Modele-cible-et-migrations-2026-11-11.md). Les descriptions antérieures de formats et de livraison restent des constats datés, pas des exigences contraires à cette cible.

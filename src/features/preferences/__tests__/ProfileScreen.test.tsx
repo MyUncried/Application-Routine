@@ -1,5 +1,8 @@
 import { act, fireEvent, render, screen, waitFor } from "@testing-library/react-native";
-import { describe, expect, it, jest } from "@jest/globals";
+import { Linking } from "react-native";
+import { afterEach, describe, expect, it, jest } from "@jest/globals";
+
+import { setStartScreenBackendForTests, startScreenStore } from "@/features/execution/startScreenStore";
 
 import { createDefaultProfile, type Profile } from "@/domain/preferences/Profile";
 import { ProfileScreen } from "@/features/preferences/ProfileScreen";
@@ -23,7 +26,7 @@ jest.mock("expo-router", () => ({
   useFocusEffect: (effect: () => (() => void) | void) => {
     focusEffectHarness.effect = effect;
   },
-  useRouter: () => ({ push: mockPush }),
+  useRouter: () => ({ push: mockPush, navigate: mockPush }),
 }));
 
 /**
@@ -71,6 +74,33 @@ async function renderScreen(service: ProfileService = fakeProfileService()) {
 
 const t = strings.screens.profile;
 
+describe("ProfileScreen — écran de démarrage de séance (D-577)", () => {
+  afterEach(() => setStartScreenBackendForTests());
+
+  it("groupe Séance : « Afficher l'écran de démarrage de séance » en première ligne, interrupteur activé par défaut, enregistré", async () => {
+    const files = new Map<string, string>();
+    setStartScreenBackendForTests({ read: () => files.get("f") ?? null, write: (content) => void files.set("f", content) });
+    await renderScreen();
+    const group = screen.getByTestId("profile-group-session");
+    const row = screen.getByTestId("profile-preference-showStartScreen");
+    expect(row.props.accessibilityLabel).toBe("Afficher l’écran de démarrage de séance");
+    expect(row.props.accessibilityState).toEqual({ checked: true });
+    // Première ligne : avant « Compte à rebours de la séance ».
+    const ids: string[] = [];
+    const walk = (node: { props?: { testID?: string }; children?: unknown[] }) => {
+      if (typeof node !== "object" || node === null) return;
+      if (node.props?.testID !== undefined) ids.push(node.props.testID);
+      for (const child of node.children ?? []) walk(child as never);
+    };
+    walk(group as never);
+    expect(ids.indexOf("profile-preference-showStartScreen")).toBeLessThan(ids.indexOf("profile-setting-sessionInitialCountdownSecondsDefault"));
+    fireEvent.press(row);
+    expect(screen.getByTestId("profile-preference-showStartScreen").props.accessibilityState).toEqual({ checked: false });
+    expect(startScreenStore.state().showStartScreen).toBe(false);
+    expect(JSON.parse(files.get("f")!)).toEqual({ showStartScreen: false, dismissed: {} });
+  });
+});
+
 describe("ProfileScreen", () => {
   // Recette du 11/11/2026 (Hermann : « ni le contenu des préférences ou je vois encore des anciennes entrées ») :
   // Figma `1992:684` — Notifications, Séance (deux réglages) ; plus de bloc identité ni de groupe Exercice.
@@ -95,13 +125,37 @@ describe("ProfileScreen", () => {
     }
   });
 
-  it("en-tête du Figma : onglets Profil, Préférences (sélectionné), Communauté (indisponible)", async () => {
+  // J1 « Gestion des langues » (D-569, Figma `1992:684`) : section « Langue et unités » en tête, ligne Langue qui affiche
+  // la langue en cours et ouvre le réglage iOS de langue de l'application.
+  it("D-569 — « Langue et unités » en tête des Préférences ; Langue — Français ouvre les réglages de l'application", async () => {
+    const openSettings = jest.spyOn(Linking, "openSettings").mockResolvedValue(undefined);
+    try {
+      await renderScreen();
+      const body = screen.getByTestId("profile-screen-body");
+      const sections = body.findAll((node) => typeof node.props.testID === "string" && /^profile-group-[a-z]+$/.test(node.props.testID) && typeof node.type === "string");
+      expect(sections[0]?.props.testID).toBe("profile-group-language");
+      expect(screen.getByText(t.language.sectionTitle)).toBeTruthy();
+      const row = screen.getByTestId("profile-language");
+      expect(row.props.accessibilityLabel).toBe(t.language.label);
+      expect(row.props.accessibilityValue).toEqual({ text: "Français" });
+      fireEvent.press(row);
+      expect(openSettings).toHaveBeenCalledTimes(1);
+    } finally {
+      openSettings.mockRestore();
+    }
+  });
+
+  // PROG-CAT-01 (CE-PRF-01, D-552) : Compte · Préférences (sélectionné) · Confidentialité ; zone centrale uniforme #EAEAFF.
+  // [Avant : Profil, Préférences, Communauté (indisponible) — remplacé.]
+  it("en-tête : onglets Compte, Préférences (sélectionné), Confidentialité ; Confidentialité ouvre son écran", async () => {
     await renderScreen();
 
     expect(screen.getByTestId("profile-tabs-preferences").props.accessibilityState).toEqual({ selected: true, disabled: false });
-    expect(screen.getByTestId("profile-tabs-community").props.accessibilityState).toEqual({ selected: false, disabled: true });
-    fireEvent.press(screen.getByTestId("profile-tabs-community"));
+    expect(screen.queryByTestId("profile-tabs-community")).toBeNull();
+    fireEvent.press(screen.getByTestId("profile-tabs-preferences"));
     expect(mockPush).not.toHaveBeenCalled();
+    fireEvent.press(screen.getByTestId("profile-tabs-privacy"));
+    expect(mockPush).toHaveBeenCalledWith("/profile-privacy");
   });
 
   // Profil › Préférences (Figma `1992:684`, `12093:25010` ; documentation de main `ebe72f76`) : six annonces vocales
@@ -222,10 +276,10 @@ describe("ProfileScreen", () => {
 
   // Section Profil non développée (Hermann, 11/11/2026) : l'onglet Profil ouvre l'écran existant Modifier le profil.
   // [Remplacé — bloc Identité et action Modifier le profil en tête de l'écran.]
-  it("onglet Profil : ouvre Modifier le profil", async () => {
+  it("onglet Compte : ouvre Modifier le profil", async () => {
     await renderScreen();
 
-    fireEvent.press(screen.getByTestId("profile-tabs-profile"));
+    fireEvent.press(screen.getByTestId("profile-tabs-account"));
 
     expect(mockPush).toHaveBeenCalledWith("/profile-edit");
   });
@@ -234,9 +288,10 @@ describe("ProfileScreen", () => {
   it("renders a separator between each pair of consecutive rows, never before the first or after the last", async () => {
     await renderScreen();
 
-    // Séance : 2 lignes → 1 séparateur (Figma `1992:684`). [Exercice/Séance : 3 lignes — remplacé le 11/11/2026.]
+    // Séance : 3 lignes → 2 séparateurs (D-577, 27/11/2026 : « Afficher l'écran de démarrage de séance » en première ligne).
+    // [Séance : 2 lignes → 1 séparateur (Figma `1992:684`) — remplacé le 27/11/2026.] [Exercice/Séance : 3 lignes — remplacé le 11/11/2026.]
     const expectedDividerCountByGroup: Record<string, number> = {
-      "profile-group-session": 1,
+      "profile-group-session": 2,
     };
     for (const [groupTestID, dividerCount] of Object.entries(expectedDividerCountByGroup)) {
       expect(screen.queryByTestId(`${groupTestID}-divider-0`)).toBeNull();

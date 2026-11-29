@@ -12,13 +12,15 @@
  *     et buy-out compris, §3, §11, §12). [Buy-in / buy-out et membres For time en Répétitions — remplacé le
  *     04/11/2026 : Répétitions ou Durée ; buy-in AMRAP à l'échec admis.] Tabata et 30/30 n'imposent rien (FMT-10,
  *     FMT-19, CE-FMT-04 : « aucun refus fondé sur d'anciennes constantes Tabata/30/30 ») ;
- *   - `MISSING_SETTING` : un réglage obligatoire du rôle non renseigné ;
+ *   - `MISSING_SETTING` : un réglage obligatoire du rôle non renseigné [26/11/2026, D-607 : y compris l'Incrément par tour d'un
+ *     exercice de la boucle d'un AMRAP, hors À l'échec — `amrapIncrementMissing`] ;
  *   - `INCOMPATIBLE_CIRCUIT` : un Exercice formaté autonome est membre d'un Circuit standard dont
  *     l'organisation est refusée (§6.1 : AMRAP, For time et Death by alternés) ;
  *   - `EMPTY_LOOP` : Circuit porteur AMRAP ou For time sans membre de Rôle Tour (§6.1, R09 ; MAJ 04/11 §6 bis 2) ;
  *   - `ROLE_ZONES` : membres d'un Circuit AMRAP ou For time hors de l'ordre des zones buy-in, tour, buy-out, ou
  *     buy-out dans un AMRAP (MAJ 04/11 §6 bis 2) ;
- *   - `NO_REPETITIONS` : Circuit For time sans aucun Exercice en Répétitions, buy-in et buy-out compris (§11) ;
+ *   - `NO_REPETITIONS` : Circuit For time sans aucun Exercice de la boucle (Rôle Tour) en Répétitions (recette du 16/11/2026,
+ *     mp-duree-refusee : buy-in et buy-out exclus) [buy-in et buy-out compris (§11) — remplacé le 16/11/2026] ;
  *   - `EMOM_DURATION` : travail prévu en Durée (× 2 de chaque côté, plus la pause entre les côtés) qui atteint
  *     ou dépasse l'intervalle — de l'Exercice, ou commun dans chaque intervalle (somme des membres) ; seuil
  *     inclusif (décision de Hermann du 03/11/2026, MAJ 04/11 §4.4) ;
@@ -46,6 +48,7 @@ import {
   type ElementFormat,
   type FormatRole,
 } from "./formats";
+import { emomIntervalsOf } from "./emomIntervals";
 import { plannedWorkOfParameters } from "./formatModels";
 import type { ActivityType } from "./Session";
 import {
@@ -97,8 +100,27 @@ function breaksImposedValues(exercise: ValidityExercise, format: ElementFormat, 
   }
   // For time : Condition d'arrêt À l'objectif, buy-in et buy-out compris (§3, §11 ; MAJ 04/11 §6 bis 2 : le buy-in
   // AMRAP peut être à l'échec).
-  const targetOnly = format.key === "FOR_TIME";
+  // EMOM « À l'objectif » seul (décision de Hermann du 07/11/2026, registre ch07 « EMOM — champs de la modale « Paramètres
+  // d'exécution » et règles de conversion » ; spec PRE-11 §6.6, repris en T2) : aucune cible À l'échec.
+  const targetOnly = format.key === "FOR_TIME" || format.key === "EMOM";
   return targetOnly && seriesRowsOf(parameters).some((row) => row.target.kind === "FAILURE");
+}
+
+/**
+ * Recette iPhone du 26/11/2026 (après-midi), réponse de Hermann (D-607, complément) : « soit il est égal à 0 et c'est voulu, soit il manque
+ * et les paramètres doivent être renseignés, l'utilisateur ne peut pas valider ». L'AMRAP est toujours à volume croissant (interrupteur
+ * retiré, « il n'y a pas d'interrupteur développé ») : Incrément par tour requis et absent pour un exercice de la boucle (Tour), pas À
+ * l'échec. Buy-in et À l'échec : jamais requis.
+ */
+export function amrapIncrementMissing(
+  exercise: Pick<ValidityExercise, "executionParameters"> & { readonly format?: ElementFormat | null },
+  role: ReturnType<typeof circuitRoleOf>,
+): boolean {
+  const format = exercise.format ?? null;
+  if (format === null || format.key !== "AMRAP" || role !== "TOUR") return false;
+  const rows = seriesRowsOf(exercise.executionParameters);
+  if (rows.length > 0 && rows.every((row) => row.target.kind === "FAILURE")) return false;
+  return typeof format.settings.incrementPerRound !== "number";
 }
 
 function missingSetting(format: ElementFormat, role: FormatRole): boolean {
@@ -147,16 +169,24 @@ export function configurationValidity<E extends ValidityExercise>(
         add(circuit.id, "ROLE_ZONES");
       }
     }
-    if (carried.key === "FOR_TIME" && circuit.exercises.every((exercise) => exercise.type === "EXERCISE" && exercise.executionParameters.mode === "DURATION")) {
+    if (
+      carried.key === "FOR_TIME" &&
+      circuit.exercises.some((exercise, index) => circuitRoleOf(exercise.format, index) === "TOUR") &&
+      circuit.exercises.every(
+        (exercise, index) => circuitRoleOf(exercise.format, index) !== "TOUR" || (exercise.type === "EXERCISE" && exercise.executionParameters.mode === "DURATION"),
+      )
+    ) {
       add(circuit.id, "NO_REPETITIONS");
     }
     // Dans chaque intervalle : pour chaque rang k, somme du travail prévu des membres ≥ intervalle commun (Complément du 5 novembre 2026 (Hermann), §14 : chaque
     // série/fenêtre est vérifiée, aussi après modification depuis la Composition).
     const window = carried.settings.windowSeconds;
     if (carried.key === "EMOM" && typeof window === "number") {
+      // D-607 (D-572 point 6) : intervalle de chaque tour.
+      const windows = emomIntervalsOf(carried.settings, "windowSeconds", circuit.repeatCount);
       for (let rank = 0; rank < circuit.repeatCount; rank += 1) {
         const sum = circuit.exercises.reduce((total, exercise) => total + plannedWorkOfParameters(exercise.executionParameters, rank), 0);
-        if (sum > 0 && sum >= window) {
+        if (sum > 0 && sum >= (windows[rank] ?? window)) {
           add(circuit.id, "EMOM_DURATION");
           break;
         }
@@ -174,6 +204,9 @@ export function configurationValidity<E extends ValidityExercise>(
         add(exercise.id, format === null ? "MISSING_SETTING" : "INVALID_STRUCTURE");
       } else {
         if (missingSetting(format, role)) add(exercise.id, "MISSING_SETTING");
+        // Recette du 26/11/2026 (D-607, complément) : incrément AMRAP requis et absent.
+        const position = circuit!.exercises.findIndex((member) => member.id === exercise.id);
+        if (amrapIncrementMissing(exercise, circuitRoleOf(format, position))) add(exercise.id, "MISSING_SETTING");
         if (breaksImposedValues(exercise, format, role)) add(exercise.id, "LOCKED_CONSTANT_CHANGED");
       }
     } else if (format !== null) {
@@ -181,14 +214,18 @@ export function configurationValidity<E extends ValidityExercise>(
         add(exercise.id, "INVALID_STRUCTURE");
       } else {
         if (missingSetting(format, role)) add(exercise.id, "MISSING_SETTING");
+        // Recette du 26/11/2026 (D-607, complément) : AMRAP autonome, incrément requis et absent.
+        if (amrapIncrementMissing(exercise, "TOUR")) add(exercise.id, "MISSING_SETTING");
         if (breaksImposedValues(exercise, format, role)) add(exercise.id, "LOCKED_CONSTANT_CHANGED");
         // EMOM (simple, en alternance, À la suite) : travail prévu ≥ son Intervalle.
         const interval = format.settings.intervalSeconds;
         if (format.key === "EMOM" && typeof interval === "number") {
           const count = seriesRowsOf(exercise.executionParameters).length;
+          // D-607 (D-572 point 6) : intervalle de chaque série.
+          const intervals = emomIntervalsOf(format.settings, "intervalSeconds", count);
           for (let rank = 0; rank < count; rank += 1) {
             const work = plannedWorkOfParameters(exercise.executionParameters, rank);
-            if (work > 0 && work >= interval) {
+            if (work > 0 && work >= (intervals[rank] ?? interval)) {
               add(exercise.id, "EMOM_DURATION");
               break;
             }

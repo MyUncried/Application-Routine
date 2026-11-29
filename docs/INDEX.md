@@ -1,11 +1,47 @@
 # Documentation de KODJO
 
+## Décisions A-1 à A-6 — reprise du chantier Catalogue autonome (11/11/2026)
+
+[Registre, section « Décisions A-1 à A-6 »](Specifications-fonctionnelles/07%20%E2%80%93%20Registre%20des%20d%C3%A9cisions%20de%20conception.md) : Bibliothèque = collection logique de références (A-1) ; fiche importée ni copiée, ni dupliquée, ni modifiée (A-2) ; branche d'intégration `catalogue/integration-pre10-20261111` (A-3) ; écrans Figma, report de « Mes bibliothèques », « Bibliothèques partagées » et de la désinstallation (A-4) ; réemploi sélectif des PR #421 à #434 (A-5) ; Wi-Fi = simple canal de transport (A-6). Choix techniques P0 et points À CLARIFIER au registre.
+
+## Étape 2 — modèle cible de la fiche Mouvement
+
+[Spécification de développement : auteur unique, médias hybrides, fiches importées protégées et migrations](KODJO-Mouvements-Etape2-Modele-cible-et-migrations-2026-11-11.md). Décisions MOUV-D1 à D4 confirmées ; développement non exécuté. Le dossier précédent d'audit mentionne des divergences désormais arbitrées : ces mentions sont **historiques** sur la cardinalité de l'auteur et la lecture seule des importées.
+
+## Fiche Mouvement — contrat consolidé pour développement (11/11/2026)
+
+[Contrat de la fiche Mouvement, matrice de couverture et mandat Claude](KODJO-Fiche-Mouvement-Contrat-consolide-et-handoff-2026-11-11.md) — étude ciblée du fichier autonome CA-1, de la provenance, du chargement CA-3, du modèle local et des écarts avant évolution de la persistance. **Aucune modification du moteur ni validation de tests**. Les fichiers CA-1/CA-3 analysés proviennent d'une branche pilote distincte, non fusionnée automatiquement.
+
+## Pilotage du catalogue autonome — six étapes confirmées le 11/11/2026
+
+**Référence de réalisation :** [plan en six étapes au registre](Specifications-fonctionnelles/07%20%E2%80%93%20Registre%20des%20d%C3%A9cisions%20de%20conception.md). Conception exhaustive de la fiche Mouvement ; consolidation CA-1/CA-2/CA-3 et données/révisions sans migration concurrente PRE-10 ; Figma Profil ; services communs indépendants des interfaces ; administration Web existante (Node.js local et OVH, création du 61e Mouvement, export compatible) ; puis intégration mobile et réconciliation des 60 Mouvements déjà installés. **Les décisions BIB-19–23 restreignent les Bibliothèques visibles aux collections génériques KODJO, sans reporter le socle éditorial.** Le plan L1–L6 de distribution communautaire est remplacé pour le pilotage de ce chantier. Figma Profil vérifié : [écran `1992:778`](https://www.figma.com/design/G6RY5Ebhgwb4AHIOYDwwvg?node-id=1992-778). Fonctions personnelles et partagées figurant dans la maquette : futures, comportement actuel à clarifier.
+
+## Bibliothèques génériques KODJO — premier lot (BIB-19 à BIB-23, 10/11/2026)
+
+Le premier lot est limité aux Bibliothèques génériques éditées par KODJO : sélection, installation et mises à jour volontaires depuis le Profil ; contenus utilisés et personnalisés dans le Catalogue. Le bloc « Mes données » du Profil est supprimé. Les contenus publiés ne sont pas modifiables directement ; les Bibliothèques sont distinctes des catégories du Catalogue. Bibliothèques personnelles ou de coachs, partage, permissions, relations et commerce sont reportés. Les anciens parcours de partage ci-dessous restent des **cibles ultérieures**, non le premier lot. Désinstallation régie désormais par MOUV-ACC-20261117 ; adaptations locales interdites selon A-2, hors reprise historique CA-3. Figma inchangé. [Précisé le 11/11/2026 par les décisions A-2 et A-4 (registre, chapitre 07) : aucune adaptation locale d'une fiche importée n'est autorisée — seules les adaptations historiques éventuelles des 60 Mouvements sont réconciliées par CA-3 ; la désinstallation est reportée hors du premier lot. Des écrans Figma Bibliothèques existent désormais (A-4), sans validation UX complète.] Voir le registre BIB-19 à BIB-23.
+
+## Bibliothèques et partage de Mouvements — conception cible
+
+Les décisions BIB-01 à BIB-18, F4-A à F4-G et KIN-01 couvrent : Bibliothèques par références, identité source stable malgré les homonymes, **révision active unique par Mouvement**, propagation aux Bibliothèques qui le référencent après mise à jour volontaire, première publication distincte de la redistribution, fiches reçues non modifiables et non duplicables, redistribution à l'identique uniquement si autorisée, archivage, arrêt de partage, modération et Espace en étoile générique.
+
+- [Parcours fonctionnels PU-01 à PU-17](KODJO-Bibliotheques-Parcours-utilisateurs-cibles-2026-11-10.md) — référence des interactions attendues, sans interface Figma encore validée.
+- [Conception fonctionnelle et droits](KODJO-Conception-Bibliotheques-Mouvements-Partage-2026-11-10.md) — règles produit post-MVP et points réellement ouverts.
+- [Architecture, modèle de données et axes de simplification pour Claude](KODJO-Bibliotheques-Conception-fonctionnelle-technique-donnees-Revue-Claude-2026-11-10.md) — proposition technique à examiner, notamment la migration `normalized_name UNIQUE` et la cohérence des mises à jour sur deux bases.
+- [Registre des décisions](Specifications-fonctionnelles/07%20%E2%80%93%20Registre%20des%20d%C3%A9cisions%20de%20conception.md) ; [données](Specifications-fonctionnelles/09%20%E2%80%93%20Mod%C3%A8le%20de%20donn%C3%A9es%20fonctionnel.md), [API](Specifications-fonctionnelles/11%20%E2%80%93%20API%20fonctionnelles.md), [architecture](Specifications-fonctionnelles/12%20%E2%80%93%20Architecture%20technique.md).
+
+**Périmètre :** premier lot Bibliothèques génériques KODJO distinct du MVP local ; partage et modération centrale reportés. [Précisé le 19/11/2026 — CPT-01 révisée, CPT-07, CPT-20 : partage, relations, espaces et modération minimale entrent dans le MVP par le lot Compte et Communauté ; paiements et commerce restent post-MVP.] Aucune réalisation de réseau ou de modération centrale revendiquée. La page « Prototype MVP » de Figma comporte des actions « Partager », pas des parcours complets de Bibliothèques ou de modération validés.
+
+## Exécution — quatre coins du chronomètre (D-529, complément du 26/11/2026)
+
+[Contrat CE-UI-14 actualisé](Specifications-fonctionnelles/13%20%E2%80%93%20Contrats%20d%E2%80%99%C3%A9cran.md) ; [prompt Claude Code — déplacement des décomptes en bas à droite](PROMPT-CLAUDE-CODE-COINS-DYNAMIQUES-2026-11-26.md). La charge demeure en bas à gauche ; les informations dynamiques se partagent exclusivement le bas à droite. Le compteur automatique de mouvements reste réservé aux Répétitions guidées par phases. Documentation seule, implémentation à réaliser et recetter sur iPhone.
+
 ## Formats — base de reprise actualisée le 5 novembre 2026
 
 **D-499 — précision validée par Hermann le 06/11/2026 :** « Valider les paramètres » apparaît uniquement lorsqu’une seconde étape est nécessaire et ouvre le récapitulatif sans enregistrer dans la séance. Dans ce cas, la coche du questionnaire reste grise et inactive. Sans seconde étape, la coche enregistre dans la séance lorsque les données sont complètes et cohérentes. Dans le récapitulatif, elle devient bleue et active lorsque les données sont complètes et cohérentes, puis enregistre dans la séance. Death by à un mouvement : questionnaire → coche → Composition, sans récapitulatif ; à deux mouvements : questionnaire → « Valider les paramètres » → récapitulatif → coche → Composition. L’enregistrement reste un ajout au brouillon de Composition, sans sauvegarde définitive de la Séance. Cette précision supersède la suppression générale du bouton dans les questionnaires ; les autres validations par coche restent applicables.
 
 - [Catalogues, cartes et validation des modales — 5 et 6 novembre 2026](KODJO-Catalogues-cartes-modales-2026-11-06.md) : coche d’en-tête des modales, mode catalogue direct, couleurs par catalogue, onglets, cartes Séance et Mouvement, carte dépliée, écart du code (D-499 à D-509).
 - [Badge « New » dans le catalogue des mouvements — 6 novembre 2026](KODJO-Badge-Nouveau-catalogue-mouvements-2026-11-06.md) : intégrée le 6/11/2026 (D-510).
+- [Programme — catalogue, création et configuration — 20 novembre 2026](KODJO-Programme-catalogue-creation-configuration-2026-11-20.md) : catalogue, actions glissées, suppression, modale de création et de configuration, suivi de la douleur, onglet Confidentialité du Profil (D-543 à D-552).
 - [Spécification active](KODJO-Formats-entrainement-2026-11-02.md) : création commune Catalogue/Composition, menu trois options, tableaux EMOM par série, Superset alterné, charges locales et règles Death by Répétitions/Durée. [Complément final du 5 novembre](sources/formats-2026-11-05/KODJO-Complement-Parcours-creation-2026-11-05.md), appliqué à la base finale du 4 novembre. Validation EMOM bloquante ; Death by averti au premier rang incompatible puis borné à l’exécution.
 - [Contrats CE-FMT-01 à 04](Specifications-fonctionnelles/13%20%E2%80%93%20Contrats%20d%E2%80%99%C3%A9cran.md#ce-fmt-01).
 - [Galerie et état des captures](Specifications-fonctionnelles/06%20%E2%80%93%20Ecrans%20et%20navigation%20de%20la%20V1.md#formats-galerie).
@@ -97,7 +133,7 @@ Huit points clos : C01–C07 et C09. C08 seul reste différé sur le périmètre
 
 Une `ActivityDefinition` référence directement un mouvement et porte ses paramètres propres. Une `SessionActivity` possède son identifiant et référence **directement le mouvement**, sans dépendance de contenu envers l’exercice Catalogue ; elle porte une copie locale complète des paramètres au moment de l’insertion, puis les conserve indépendamment. Elle ne conserve pas une copie modifiable du nom, de la description, des médias, de la catégorie, des zones ni de la structure des phases.
 
-Les corrections du contenu partagé sont visibles à la prochaine lecture des définitions et des séances ; aucun mécanisme de propagation de copies de contenu n’est nécessaire. Modifier les paramètres Catalogue ne modifie pas ceux des séances. Supprimer ou archiver la définition Catalogue ne casse pas les occurrences.
+Les corrections du Mouvement local, partagé entre les Exercices et Séances de la même installation, sont visibles à leur prochaine lecture ; aucune propagation entre copies d'objets locaux n’est nécessaire. La diffusion entre utilisateurs suit BIB-12 et n'actualise une révision ordinaire qu'après l'action « Mettre à jour ». Modifier les paramètres Catalogue ne modifie pas ceux des séances. Supprimer ou archiver la définition Catalogue ne casse pas les occurrences.
 
 Au démarrage, résoudre le contenu courant avec les paramètres de l’exercice puis construire un instantané autonome. Cet instantané, l’exécution déjà démarrée et les historiques ne changent plus avec le mouvement. Leur `sourceMovementId` conserve l’identité exécutée, sans rang stocké ; la classification actuelle peut être résolue séparément à la lecture.
 
@@ -122,7 +158,7 @@ Les relations actives vers le mouvement doivent rester intègres, depuis les dé
 
 **Création et Formats — décisions du 5 novembre 2026.** Modale de création commune au Catalogue et à la Composition, nouveau brouillon prérempli à l’arrivée, sauvegarde uniquement dans la Composition ; fermeture vers le point de départ sans mutation. Menu à trois options, œil et CE-CIR-03 retirés ; photo de l’Exercice ouvrant une fiche en lecture seule avec « Dans cette séance ». Superset alterné trois tours ; EMOM prescrit par série ; Death by en Durée avec avertissement au seul premier rang impossible et arrêt avant un rang incompatible. Règles complètes dans la référence Formats actualisée, §§7/7.6/7.7/9.4/10/12.
 
-**EMOM — tableau et validation du 5 novembre.** Tableau Unité | S1…Sn, quatre colonnes visibles au plus, nom et unité fixes ; chaque série porte sa cible et sa charge. Pas de champ d’incrément d’objectif ni de charge. Création : valeurs de S1 reprises initialement ; nouvelles séries ajoutées après coup à compléter selon les règles existantes ; réouverture sans réinitialisation. Pour chaque rang/fenêtre, travail connu en Durée incluant deux côtés et pause entre côtés applicable ; somme des membres dans un intervalle commun, intervalle local sinon. Atteinte ou dépassement de l’intervalle bloque la validation (message et cadres rouges), y compris après modification en Composition ; aucune durée inventée pour les membres en Répétitions.
+**EMOM — tableau et validation du 5 novembre.** Tableau Unité | S1…Sn, quatre colonnes visibles au plus, nom et unité fixes ; chaque série porte sa cible et sa charge. Pas de champ d’incrément d’objectif ni de charge. Création : valeurs de S1 reprises initialement ; nouvelles séries ajoutées après coup à compléter selon les règles existantes ; réouverture sans réinitialisation. Pour chaque rang/fenêtre, travail connu en Durée incluant deux côtés et pause entre côtés applicable ; somme des membres dans un intervalle commun, intervalle local sinon. Atteinte ou dépassement de l’intervalle bloque la validation (message et cadres rouges), y compris après modification en Composition ; aucune durée inventée pour les membres en Répétitions. [Précisé le 18/11/2026 — D-532 (registre ch07) : EMOM à plusieurs mouvements en « Dans chaque intervalle » ou « En alternance », colonnes T1 … TN, ligne « Nombre de tours » et modale « X tours identiques / variables » ; « À la suite » et un seul mouvement : S1 … Sn inchangé.]
 
 **Death by — cible du 5 novembre.** Répétitions ou Durée, Objectif de départ et Incrément ≥ +1 dans l’unité. Seul un premier rang dont le travail connu atteint ou dépasse l’intervalle déclenche un avertissement non bloquant ; sauvegarde autorisée si les autres champs sont valides. À l’exécution, ne pas lancer un rang dont ce travail atteint ou dépasse la fenêtre : arrêt après le précédent, résultat « limite de l’intervalle atteinte », aucun échec ni tentative fictifs. En Durée : deux côtés et pause applicable, somme des membres en fenêtre commune ou intervalle du membre en alternance. Rangs acquis et rang courant distincts ; durée partielle renseignée seulement pour une fenêtre réellement tentée et non tenue. Les autres règles de fin et d’achèvement Death by restent applicables ; aucune fenêtre prolongée. Exemple 10 s puis +10 s / 60 s : cinq rangs réussis, arrêt avant le rang 6. La progression future compatible au départ ne déclenche pas d’avertissement.
 
@@ -135,3 +171,19 @@ Les relations actives vers le mouvement doivent rester intègres, depuis les dé
 [Conception consolidée du moteur — version actualisée](preparation/moteur-execution/KODJO-Conception-moteur-execution-consolidee-2026-11-02.md) : base documentaire du commit 8855c793, prescriptions du 5 novembre intégrées ; aucun développement du moteur déclaré.
 
 **Composition, 06/11/2026 (D-511 à D-513, classe B)** : [carte d’exercice, en-tête de Circuit et placement](KODJO-Catalogues-cartes-modales-2026-11-06.md#11-composition--carte-dexercice-en-tête-de-circuit-placement). Placement réservé aux Points d’arrêt ; géométrie de la carte actualisée ; déploiement Figma des en-têtes partiel.
+
+## Décisions consolidées du 17 novembre 2026
+
+Arbitrages clos : inventaire des 30 champs, identité et multi-appartenance, accès et révocation, phases, filtres et partage personnalisé. Glossaire utilisateur et contrôle central reportés. La licence propose « Non renseignée » ou « Licence ou conditions connues ».
+
+[Inventaire et règles validées](KODJO-Mouvements-Etape2-Modele-cible-et-migrations-2026-11-11.md). Les descriptions antérieures de formats et de livraison restent des constats datés, pas des exigences contraires à cette cible.
+
+**Agenda, Journal et filtre, 21/11/2026 (D-553, classe B)** : [Agenda centré sur les Séances, Journal et filtre](KODJO-Agenda-seances-journal-filtre-2026-11-21.md) ; rendus : [DSF Agenda](DSF-AGENDA-PLANNING-2026-11-19.md), [DSF Journal](DSF-JOURNAL-2026-11-19.md).
+
+**Calendrier — Plan, 21/11/2026 (D-554, D-555, classe B)** : [DSF Plan](DSF-PLAN-2026-11-21.md) ; trois onglets Journal · Agenda · Plan ; zone de contexte de l'Agenda rééquilibrée ([DSF Agenda](DSF-AGENDA-PLANNING-2026-11-19.md)).
+
+**Bouton flottant « Créer », 22/11/2026 (D-558, D-559, classe B)** : [DSF Bouton flottant](DSF-BOUTON-FLOTTANT-2026-11-22.md).
+
+**Programme — recette du 23/11/2026 (D-561 à D-565, RM-275, classe B)** : [compléments](KODJO-Programme-recette-2026-11-23.md) — bande du programme dans le Plan, arrivée dans le calendrier, période dans le calendrier natif, occurrences bornées par la période, actions glissées. Astérisque « hors routine » : D-560.
+
+**Consolidation du 24/11/2026** : renumérotation unique des décisions (PROG-CAT-01 → D-570 à D-576 ; Programmes de la branche Planification → D-577 à D-580) et report de la recette du Programme du 23/11/2026 (D-581 à D-592) — registre, chapitre 07, sections « Programme — précisions de mise en œuvre (21/11/2026, PROG-CAT-01) », « Programme et calendrier — recette du 23/11/2026 … » et « Renumérotation du 24/11/2026 (consolidation) » ; [DSF Programmes](DSF-PROGRAMMES-2026-11-23.md).

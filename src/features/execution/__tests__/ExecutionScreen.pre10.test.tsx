@@ -20,7 +20,6 @@ import { ProfileServiceContext } from "@/features/preferences/ProfileServiceCont
 import { SessionService } from "@/features/sessions/SessionService";
 import { TestSafeAreaProvider } from "@/shared/ui/TestSafeAreaProvider";
 
-import { ExecutionDialog } from "../ExecutionDialog";
 import { ExecutionScreen, refreshDelayMs } from "../ExecutionScreen";
 import { ExecutionService } from "../ExecutionService";
 import { ExecutionServiceContext } from "../ExecutionServiceContext";
@@ -33,12 +32,14 @@ import { ExecutionServiceContext } from "../ExecutionServiceContext";
  */
 
 const mockBack = jest.fn();
+const mockNavigate = jest.fn();
+const mockDismissTo = jest.fn();
 jest.mock("expo-router", () => ({
-  useRouter: () => ({ back: mockBack, canGoBack: () => true, replace: jest.fn(), push: jest.fn() }),
+  useRouter: () => ({ back: mockBack, canGoBack: () => true, replace: jest.fn(), push: jest.fn(), navigate: mockNavigate, dismissTo: mockDismissTo }),
   // Écran toujours au premier plan dans ces tests.
   useFocusEffect: (effect: () => void | (() => void)) => jest.requireActual<typeof import("react")>("react").useEffect(effect, [effect]),
 }));
-jest.mock("expo-haptics", () => ({ impactAsync: jest.fn(() => Promise.resolve()), ImpactFeedbackStyle: { Light: "light", Medium: "medium", Heavy: "heavy" } }));
+jest.mock("expo-haptics", () => ({ impactAsync: jest.fn(() => Promise.resolve()), selectionAsync: jest.fn(() => Promise.resolve()), ImpactFeedbackStyle: { Light: "light", Medium: "medium", Heavy: "heavy" } }));
 jest.mock("expo-crypto", () => ({
   // eslint-disable-next-line @typescript-eslint/no-require-imports
   randomUUID: () => (require("node:crypto") as typeof import("node:crypto")).randomUUID(),
@@ -187,6 +188,11 @@ describe("PRE-10.3 — Exécution Libre depuis l'application", () => {
     // Réinitialiser : confirmation, l'Exécution est suspendue pendant la modale, la Série recommence.
     await press("execution-reset");
     expect(screen.getByTestId("execution-reset-dialog")).toBeTruthy();
+    // Recette du 13/11/2026 (Hermann : « les boutons d'action ne doivent pas changer ») : pendant la confirmation, la barre
+    // garde Réinitialiser et Pause (ni Arrêt ni Démarrer).
+    expect(screen.getByTestId("execution-reset")).toBeTruthy();
+    expect(screen.getByTestId("execution-pause")).toBeTruthy();
+    expect(screen.queryByTestId("execution-stop")).toBeNull();
     await at(25);
     await press("execution-reset-confirm");
     expect(screen.getByTestId("execution-timer").props.children).toBe("00:20");
@@ -227,16 +233,18 @@ describe("PRE-10.3 — Exécution Libre depuis l'application", () => {
     for (let i = 0; i < 4; i += 1) await press("execution-next-command");
     expect(screen.getByTestId("execution-title").props.children).toBe("Gainage");
 
-    // Suivant avant le terme d'une Durée : confirmation, puis Partielle.
+    // Suivant avant le terme d'une Durée : passage direct, sans confirmation (recette du 14/11/2026), Partielle.
     await press("execution-next-command");
-    expect(screen.getByTestId("execution-next-dialog")).toBeTruthy();
-    await press("execution-next-confirm");
-    expect(screen.getByTestId("execution-end-status").props.children).toBe("Séance partiellement exécutée");
+    expect(screen.queryByTestId("execution-next-dialog")).toBeNull();
+    expect(screen.getByTestId("execution-end-status", { includeHiddenElements: true }).props.children).toBe("Séance partiellement exécutée");
     const stored = await database.getFirstAsync<{ status: string; business_status: string }>("SELECT status, business_status FROM executions");
     expect(stored).toEqual({ status: "FINISHED", business_status: "PARTIAL" });
     expect(service.occurrences().map((occurrence) => occurrence.status)).toEqual(["COMPLETED", "COMPLETED", "COMPLETED", "PARTIAL"]);
-    await press("execution-close");
-    expect(mockBack).toHaveBeenCalled();
+    await press("end-session-feeling-GOOD");
+    await press("end-session-save");
+    // Recette du 21/11/2026 : séance lancée hors Agenda — l'Agenda s'ouvre à la date de l'exécution.
+    expect(mockDismissTo).toHaveBeenCalledWith(expect.objectContaining({ pathname: "/calendar" }));
+    expect(mockNavigate).not.toHaveBeenCalled();
     view.unmount();
   });
 
@@ -246,7 +254,7 @@ describe("PRE-10.3 — Exécution Libre depuis l'application", () => {
     await at(10);
     await press("execution-pause");
     await press("execution-stop");
-    expect(screen.getByTestId("execution-end-status").props.children).toBe("Séance interrompue");
+    expect(screen.getByTestId("execution-end-status", { includeHiddenElements: true }).props.children).toBe("Séance interrompue");
     expect(await database.getFirstAsync("SELECT business_status FROM executions")).toEqual({ business_status: "INTERRUPTED" });
     view.unmount();
   });
@@ -268,7 +276,7 @@ describe("fin de PRE-10 — guidage de la Séance", () => {
   // aucune annonce réglés → interrupteurs Sons et Voix inactifs au démarrage.
   it("aucun son ni aucune annonce réglés pour la Séance : interrupteurs off au démarrage, modifiables pendant la séance", async () => {
     const silent = Object.fromEntries(GUIDANCE_EVENTS.map((event) => [event, { sound: "NONE", vibration: true }])) as unknown as GuidanceEvents;
-    const { view } = await setup({ announcements: { session: false, names: false, phases: false, objective: false, pauses: false, sides: false }, events: silent });
+    const { view } = await setup({ announcements: { session: false, names: false, phases: false, objective: false, pauses: false, sides: false, rounds: false }, events: silent });
     await press(((await screen.findByTestId("execution-start")) && "execution-start") as string);
     expect(label("execution-sound")).toEqual({ checked: false });
     expect(label("execution-voice")).toEqual({ checked: false });
@@ -291,7 +299,7 @@ describe("fin de PRE-10 — écran maintenu actif", () => {
     await press("execution-pause");
     expect(awake).toEqual([true]);
     await press("execution-stop");
-    expect(screen.getByTestId("execution-end-status")).toBeTruthy();
+    expect(screen.getByTestId("execution-end-status", { includeHiddenElements: true })).toBeTruthy();
     expect(awake).toEqual([true, false]);
     view.unmount();
     expect(awake).toEqual([true, false]);
@@ -332,29 +340,18 @@ describe("PRE-10 — corrections de la recette iPhone du 09/11/2026", () => {
     view.unmount();
   });
 
-  it("Suivant pendant une Durée : chrono suspendu pendant la confirmation ; Annuler reprend à la même valeur", async () => {
+  // Recette du 14/11/2026 (Hermann : « exercice en durée : appuyer sur suivant doit mener directement l'exercice suivant, sans
+  // message intermédiaire de confirmation »). [Chrono suspendu pendant la confirmation, Annuler / Confirmer — remplacé.]
+  it("Suivant pendant une Durée : passage direct à l'étape suivante, sans fenêtre de confirmation ; l'Exercice est Partiel", async () => {
     const { service, at, view } = await setup();
     await screen.findByTestId("execution-start");
     await press("execution-start");
     await at(8); // 15 s restantes
     await press("execution-next-command");
-    expect(screen.getByTestId("execution-next-dialog")).toBeTruthy();
-    expect(service.current()?.state.status).toBe("PAUSED");
-    await at(30);
-    await press("execution-next-cancel");
     expect(screen.queryByTestId("execution-next-dialog")).toBeNull();
-    expect(screen.queryByTestId("execution-pause-dialog")).toBeNull();
-    expect(screen.getByTestId("execution-timer").props.children).toBe("00:15");
-    // Confirmer : reprise puis passage, l'Exercice est Partiel.
-    await press("execution-next-command");
-    await press("execution-next-confirm");
-    expect(screen.queryByTestId("execution-next-dialog")).toBeNull();
+    expect(service.current()?.state.status).toBe("RUNNING");
     expect(screen.getByTestId("execution-title").props.children).toBe("Pause");
-    // Recette n° 2 du 09/11/2026 : pendant son fondu de fermeture, le Modal garde le contenu du dialogue Suivant
-    // (jamais celui de la Pause, « Reprendre la séance / Arrêter la séance »).
-    const closing = view.UNSAFE_getByType(ExecutionDialog);
-    expect(closing.props.visible).toBe(false);
-    expect(closing.props.testID).toBe("execution-next-dialog");
+    expect(service.occurrences()[0]?.status).toBe("PARTIAL");
     view.unmount();
   });
 

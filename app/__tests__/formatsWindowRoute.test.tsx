@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, jest } from "@jest/globals";
-import { render } from "@testing-library/react-native";
+import { act, render } from "@testing-library/react-native";
 import type { ComponentType } from "react";
 
 import { requestFormatsWindowClose, takeFormatsWindowCloseRequest, takeMovementsHandedToComposition } from "@/features/sessions/movementExercises";
@@ -19,12 +19,21 @@ const mockDismiss = jest.fn();
 let mockRoutes: { name: string; params?: object }[] = [];
 const focusEffects: (() => void)[] = [];
 let windowProps: { onClose: () => void; onFreeExercise: () => void; onSelect: (model: string) => void } | null = null;
+let modelProps: { model?: string; stage: string; onClose?: () => void } | null = null;
+let freeProps: { onClose: () => void; onDone: () => void } | null = null;
+const mockSheetOptions: object[] = [];
 
 jest.mock("expo-router", () => ({
   useRouter: () => ({ push: mockPush, back: mockBack, dismiss: mockDismiss }),
   useNavigation: () => ({ getState: () => ({ routes: mockRoutes, index: mockRoutes.length - 1 }) }),
   useFocusEffect: (effect: () => void) => {
     focusEffects.push(effect);
+  },
+  Stack: {
+    Screen: ({ options }: { options: object }) => {
+      mockSheetOptions.push(options);
+      return null;
+    },
   },
 }));
 jest.mock("@/features/sessions/FormatsWindow", () => ({
@@ -33,7 +42,20 @@ jest.mock("@/features/sessions/FormatsWindow", () => ({
     return null;
   },
 }));
+jest.mock("@/features/sessions/FormatModelScreen", () => ({
+  FormatModelScreen: (props: typeof modelProps) => {
+    modelProps = props;
+    return null;
+  },
+  useFormatSheetDetent: () => 0.9,
+}));
 jest.mock("@/features/activities/MovementScreen", () => ({ MOVEMENT_SESSION_CONTEXT: "session" }));
+jest.mock("@/features/sessions/FreeExerciseScreen", () => ({
+  FreeExerciseScreen: (props: typeof freeProps) => {
+    freeProps = props;
+    return null;
+  },
+}));
 
 // eslint-disable-next-line @typescript-eslint/no-require-imports
 const FormatsWindowRoute = (require("../formats-window") as { default: ComponentType }).default;
@@ -48,19 +70,63 @@ describe("modale « Créer un exercice » (règle du 06/11/2026)", () => {
     mockDismiss.mockReset();
     focusEffects.length = 0;
     windowProps = null;
+    modelProps = null;
+    freeProps = null;
+    mockSheetOptions.length = 0;
     takeMovementsHandedToComposition();
     takeFormatsWindowCloseRequest();
   });
 
-  it("Exercice libre : la fiche s'ouvre par-dessus la modale, sans la refermer ; un Format ouvre son questionnaire", () => {
+  // [« un Format ouvre son questionnaire » — remplacé le 15/11/2026 : écran unique de chaque Format (décision de Hermann, registre ch07).]
+  // [Le Format ouvrait son écran par-dessus (`/format-summary`, feuilles empilées) — remplacé le 25/11/2026 (D-605).]
+  // [« Exercice libre : la fiche de création d'un mouvement s'ouvre par-dessus la modale » (`/movement?context=session`) — remplacé le
+  // 26/11/2026 (D-608, D-573 point 5, Formats § 9.10) : carte Libre → écran « Exercice libre — Choix du mouvement » → page, dans la feuille.]
+  it("D-608 — Exercice libre : choix du mouvement puis page dans la même feuille ; croix : retour à la fenêtre ; ✓ : modales retirées", () => {
     mockRoutes = FROM_CATALOGUE;
     render(<FormatsWindowRoute />);
-    windowProps!.onFreeExercise();
+    const opener = windowProps!;
+    windowProps = null;
+    act(() => opener.onFreeExercise());
+    expect(mockPush).not.toHaveBeenCalled();
     expect(mockBack).not.toHaveBeenCalled();
-    expect(mockPush).toHaveBeenCalledWith({ pathname: "/movement", params: { context: "session" } });
-    windowProps!.onSelect("TABATA");
-    expect(mockPush).toHaveBeenLastCalledWith({ pathname: "/format-questionnaire", params: { model: "TABATA" } });
+    expect(windowProps).toBeNull();
+    expect(freeProps).not.toBeNull();
+    expect(mockSheetOptions[mockSheetOptions.length - 1]).toEqual({ sheetAllowedDetents: [0.9] });
+    act(() => freeProps!.onClose());
+    expect(windowProps).not.toBeNull();
+    expect(mockSheetOptions[mockSheetOptions.length - 1]).toEqual({ sheetAllowedDetents: "fitToContents" });
+    act(() => windowProps!.onFreeExercise());
+    act(() => freeProps!.onDone());
+    expect(mockDismiss).toHaveBeenCalledWith(1);
+    expect(mockPush).toHaveBeenCalledWith({ pathname: "/composition", params: { keepDraft: "1" } });
   });
+
+  /*
+   * D-605 (Hermann, 25/11/2026 ; Formats § 9.7) : à l'ouverture d'un format depuis la modale « Formats d'entraînement », la modale du
+   * format la recouvre entièrement — l'écran du format remplace le contenu de la même feuille native (aucune seconde feuille empilée,
+   * aucune navigation), haut de la feuille porté à celui des modales de format ; la croix du format rend le contenu de la fenêtre,
+   * de nouveau ajustée à son contenu. Les dix formats, sans exception.
+   */
+  it.each(["TABATA", "INTERVALS_30_30", "STRENGTH", "PROGRESSION", "UNTIL_FAILURE", "SUPERSET", "EMOM", "AMRAP", "DEATH_BY", "FOR_TIME"] as const)(
+    "D-605 — %s : l'écran du format remplace le contenu de la feuille (aucune feuille empilée) ; croix : retour à la fenêtre des formats",
+    (model) => {
+      mockRoutes = FROM_COMPOSITION;
+      render(<FormatsWindowRoute />);
+      expect(mockSheetOptions[mockSheetOptions.length - 1]).toEqual({ sheetAllowedDetents: "fitToContents" });
+      const opener = windowProps!;
+      windowProps = null;
+      act(() => opener.onSelect(model));
+      expect(mockPush).not.toHaveBeenCalled();
+      expect(windowProps).toBeNull();
+      expect(modelProps).toMatchObject({ model, stage: "summary" });
+      expect(mockSheetOptions[mockSheetOptions.length - 1]).toEqual({ sheetAllowedDetents: [0.9] });
+      act(() => modelProps!.onClose!());
+      expect(mockBack).not.toHaveBeenCalled();
+      expect(windowProps).not.toBeNull();
+      expect(mockSheetOptions[mockSheetOptions.length - 1]).toEqual({ sheetAllowedDetents: "fitToContents" });
+      expect(mockPush).not.toHaveBeenCalled();
+    },
+  );
 
   it("croix : retour à l'écran qui a ouvert la modale (Catalogue ou Composition), sans autre écran", () => {
     for (const routes of [FROM_CATALOGUE, FROM_COMPOSITION]) {

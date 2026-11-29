@@ -10,9 +10,13 @@ import {
   type AccessibilityState,
   type GestureResponderEvent,
 } from "react-native";
+import { GestureDetector, GestureHandlerRootView } from "react-native-gesture-handler";
 
 import { MOTION_EASING, MOTION_SHIFT_DURATION_MS } from "@/features/sessions/compositionMotion";
-import { clampSwipeTranslateX, isTap, shouldRevealAfterSwipe } from "@/features/sessions/compositionGesture";
+import { clampSwipeTranslateX, shouldFollowSwipe, shouldRevealAfterSwipe } from "@/features/sessions/compositionGesture";
+import { resolveSwipeRelease } from "@/shared/gestures/swipeReveal";
+import { useSwipeRevealPan } from "@/shared/gestures/useSwipeRevealPan";
+import { useSwipeScrollLock } from "@/shared/ui/swipeScrollLock";
 import { useReduceMotion } from "@/shared/ui/useReduceMotion";
 import { colors, fixedRadii, type } from "@/shared/ui/tokens";
 
@@ -98,7 +102,10 @@ export function SwipeActionsRow({
   actionsInsets,
   actionWidth = SWIPE_ACTION_WIDTH,
   actionsRadius,
+  actionsRightMargin = 0,
   slideActions = false,
+  nativeGesture = false,
+  lockSwipeDirection = false,
   children,
   testID,
 }: {
@@ -128,17 +135,45 @@ export function SwipeActionsRow({
   readonly actionWidth?: number;
   /** Recette du 04/11 (CE-FMT-05) : rayon des extrémités du bloc d'actions (12 par défaut). */
   readonly actionsRadius?: number;
+  /** Marge entre le bloc d'actions et le bord droit de la rangée (Agenda, recette du 19/11/2026 au soir) ; la carte glisse d'autant plus. */
+  readonly actionsRightMargin?: number;
   /**
    * Recette du 05/11/2026 (e-replie-glisse, Hermann : « il faut que le cadre des options apparaisse par glissement de droite à
    * gauche aussi en même temps que le circuit, et qu'il disparaisse de la même manière de gauche à droite par glissement ») :
    * le bloc d'actions suit la translation de la rangée au lieu d'être découvert sur place.
    */
   readonly slideActions?: boolean;
+  /**
+   * Contre-recette du 23/11/2026 (r3, Hermann, modale du programme : « Il y a une perte de suivi du glisser gauche suivi d'un
+   * rebond qui ferme l'option lorsque le geste part un peu à l'horizontale ou à la verticale, même chose à la fermeture ») :
+   * rangée posée dans une feuille native iOS (`formSheet`). Le geste de la feuille, extérieur à la vue React Native, annule les
+   * touchers de React Native (`RCTSurfaceTouchHandler.canBePreventedByGestureRecognizer`) dès qu'il démarre — le glissement
+   * perdait le doigt puis revenait à sa position (`onTouchCancel`). Le glissement est alors suivi par le `Pan` natif de
+   * react-native-gesture-handler (actif dès 8 de déplacement horizontal, avant 8 de déplacement vertical ; ensuite il suit le
+   * doigt quelle que soit sa direction), qui empêche celui de la feuille — même correctif que le questionnaire des Formats et la
+   * feuille Planifier (ch12). L'appelant fournit la `GestureHandlerRootView` de la feuille. Absent : système de touchers de React
+   * Native (rendu et comportement inchangés pour les autres écrans).
+   *
+   * Recette iPhone du 26/11/2026 (après-midi, Hermann : « Défini une règle une bonne fois pour toute pour ce geste ») : le `Pan`
+   * natif applique la règle unique du glisser-pour-options (`@/shared/gestures/swipeReveal`) — actif dès 10 à l'horizontale avant
+   * 24 à la verticale (départ en diagonale accepté) ; au relâchement, un geste court (24) ou un lancer suffit à ouvrir ou fermer.
+   * [Avant : actif dès 8 avant 8 à la verticale, ouverture au-delà de la moitié de la course — remplacé.] Composition (en-têtes
+   * de Circuit) et feuille du programme ; même jour (« réutilise-la ») : toutes les autres listes à actions glissées — Catalogue
+   * des mouvements, Catalogue des séances, Agenda, Journal, catalogue des Programmes, blocs For time (lignes des formats).
+   * [Responder system de React Native pour ces listes (capture si |dx| > |dy| au-delà de 8, décision à mi-course) — remplacé.]
+   */
+  readonly nativeGesture?: boolean;
+  /**
+   * Remarque c de Hermann du 26/11/2026 (Composition : « le glisser-gauche fait un rebond et revient à sa position initiale si
+   * le doigt se déplace aussi à la verticale ») : un glissement engagé suit le doigt quelle que soit sa composante verticale
+   * (`shouldFollowSwipe`). Absent : inchangé (Catalogue, Agenda, Journal).
+   */
+  readonly lockSwipeDirection?: boolean;
   readonly children: ReactNode;
   readonly testID: string;
 }) {
   const groupWidth = enabled && !passive ? actions.length * actionWidth : 0;
-  const offset = groupWidth > 0 ? groupWidth + SWIPE_ACTIONS_GAP : 0;
+  const offset = groupWidth > 0 ? groupWidth + SWIPE_ACTIONS_GAP + actionsRightMargin : 0;
   const reduceMotion = useReduceMotion();
   const originRef = useRef<{ x: number; y: number } | null>(null);
   const isSwipingRef = useRef(false);
@@ -153,6 +188,8 @@ export function SwipeActionsRow({
   });
   const [isSettling, setIsSettling] = useState(false);
   const settleTokenRef = useRef(0);
+  // Recette du 16/11/2026 (constats e et f) : la liste reste immobile pendant le glissement.
+  const scrollLock = useSwipeScrollLock();
 
   const moveTo = useCallback(
     (target: number) => {
@@ -187,13 +224,14 @@ export function SwipeActionsRow({
   const follow = useCallback(
     (dx: number) => {
       isSwipingRef.current = true;
+      scrollLock.hold();
       const x = clampSwipeTranslateX(baseRef.current + dx, offset);
       translateXRef.current = x;
       setTranslateX(x);
       settleTokenRef.current += 1;
       swipeX.setValue(x);
     },
-    [offset, swipeX],
+    [offset, swipeX, scrollLock],
   );
 
   const delta = (event: GestureResponderEvent) => {
@@ -205,6 +243,7 @@ export function SwipeActionsRow({
 
   const end = () => {
     originRef.current = null;
+    scrollLock.release();
     if (!isSwipingRef.current) return;
     isSwipingRef.current = false;
     const open = shouldRevealAfterSwipe(translateXRef.current, offset);
@@ -213,6 +252,37 @@ export function SwipeActionsRow({
     else if (!open && revealed) onHide();
   };
 
+  /** Règle unique du 26/11/2026 (`resolveSwipeRelease`) : fin d'un glisser porté par le `Pan` natif. */
+  const endNative = (translationX: number, velocityX: number) => {
+    originRef.current = null;
+    scrollLock.release();
+    if (!isSwipingRef.current) return;
+    isSwipingRef.current = false;
+    const open = resolveSwipeRelease({ wasOpen: baseRef.current < 0, translationX, velocityX });
+    moveTo(open ? -offset : 0);
+    if (open && !revealed) onReveal();
+    else if (!open && revealed) onHide();
+  };
+
+  // r3 (23/11/2026) : en feuille native, le geste natif porte seul le glissement ; les touchers de React Native ne servent plus
+  // qu'à l'appui (annulés à l'activation du geste natif, sans effet sur la position).
+  const native = nativeGesture && offset > 0;
+  // Lot 4 du 23/11/2026 (x4, Hermann : « le glisser gauche provoque l'ouverture systématique de l'écran de planification d'une
+  // séance ») : en feuille native, les touchers de React Native ne sont pas annulés à l'activation du Pan — la fin du glissé
+  // arrivait au `Pressable` comme un appui, après `onFinalize` (qui remet `isSwipingRef` à faux) et avant que `revealed` ne
+  // change. Un toucher dont le Pan s'est activé n'est donc jamais un appui ; le marqueur est remis à zéro au toucher suivant.
+  const pannedRef = useRef(false);
+  const pan = useSwipeRevealPan({
+    enabled: native,
+    testID: `${testID}-pan`,
+    onBegin: () => {
+      pannedRef.current = true;
+      baseRef.current = revealed ? -offset : 0;
+    },
+    onUpdate: follow,
+    onRelease: endNative,
+  });
+
   const showActions = translateX < 0 || isSettling;
   const actionsSlide = useMemo(
     () =>
@@ -220,36 +290,49 @@ export function SwipeActionsRow({
     [offset, swipeX],
   );
 
-  return (
+  const row = (
     <View
       onTouchStart={(event) => {
+        if (native) {
+          pannedRef.current = false;
+          return;
+        }
         originRef.current = { x: event.nativeEvent.pageX, y: event.nativeEvent.pageY };
         isSwipingRef.current = false;
         baseRef.current = revealed ? -offset : 0;
       }}
       onTouchMove={(event) => {
+        if (native) return;
         // Reçu même quand une action révélée détient le responder (balayage droit de fermeture).
         const { dx, dy } = delta(event);
-        if (offset === 0 || isTap(dx, dy) || Math.abs(dx) <= Math.abs(dy)) return;
+        if (offset === 0 || !shouldFollowSwipe(dx, dy, lockSwipeDirection && isSwipingRef.current)) return;
         follow(dx);
       }}
-      onTouchEnd={end}
+      onTouchEnd={native ? undefined : end}
       onTouchCancel={() => {
+        if (native) return;
         originRef.current = null;
         isSwipingRef.current = false;
+        scrollLock.release();
         moveTo(revealed ? -offset : 0);
       }}
       onMoveShouldSetResponderCapture={(event) => {
+        // Recette du 26/11/2026 (après-midi, branchement de toutes les listes sur la règle unique) : glisser natif engagé — la
+        // rangée prend le toucher de React Native (sans suivre : le `Pan` porte la position), pour qu'aucun bouton du contenu
+        // (ouvrir, démarrer, photo…) ni aucune action révélée ne reçoive la fin du glissé comme un appui, lorsque l'activation du
+        // `Pan` n'a pas annulé les touchers de React Native (feuille native).
+        if (native) return isSwipingRef.current;
         const { dx, dy } = delta(event);
-        if (offset === 0 || isTap(dx, dy) || Math.abs(dx) <= Math.abs(dy)) return false;
+        if (offset === 0 || !shouldFollowSwipe(dx, dy, lockSwipeDirection && isSwipingRef.current)) return false;
         follow(dx);
         return true;
       }}
       onResponderMove={(event) => {
+        if (native) return;
         const { dx, dy } = delta(event);
-        if (Math.abs(dx) > Math.abs(dy)) follow(dx);
+        if ((lockSwipeDirection && isSwipingRef.current) || Math.abs(dx) > Math.abs(dy)) follow(dx);
       }}
-      onResponderRelease={end}
+      onResponderRelease={native ? undefined : end}
       onResponderTerminationRequest={() => !isSwipingRef.current}
       style={styles.container}
       testID={testID}
@@ -263,6 +346,7 @@ export function SwipeActionsRow({
             styles.actions,
             { width: groupWidth },
             actionsHeight !== undefined ? { bottom: undefined, height: actionsHeight } : null,
+            actionsRightMargin > 0 ? { right: actionsRightMargin } : null,
             actionsInsets === undefined
               ? null
               : { top: -(actionsInsets.top ?? 0), bottom: -(actionsInsets.bottom ?? 0), right: -(actionsInsets.right ?? 0) },
@@ -277,6 +361,7 @@ export function SwipeActionsRow({
                 // Recette du 04/11 : le geste est clos — la fin du toucher ne réévalue pas l'ouverture.
                 originRef.current = null;
                 isSwipingRef.current = false;
+                scrollLock.release();
                 action.onPress();
               }}
               disabled={action.disabled === true}
@@ -318,13 +403,13 @@ export function SwipeActionsRow({
         accessible={!passive}
         onPress={() => {
           // Carte ouverte : appui neutre (seul un balayage droit la referme).
-          if (!passive && !revealed && !isSwipingRef.current) onPress();
+          if (!passive && !revealed && !isSwipingRef.current && !pannedRef.current) onPress();
         }}
         onLongPress={
           onLongPress === undefined
             ? undefined
             : () => {
-                if (!revealed && !isSwipingRef.current) onLongPress();
+                if (!revealed && !isSwipingRef.current && !pannedRef.current) onLongPress();
               }
         }
         accessibilityRole={passive ? undefined : "button"}
@@ -355,6 +440,17 @@ export function SwipeActionsRow({
       </AnimatedPressable>
     </View>
   );
+  // r3 (23/11/2026) : `Pan` natif du glissement en feuille native — règle unique du 26/11/2026 (`useSwipeRevealPan`).
+  // Recette du 26/11/2026 (après-midi) : `GestureDetector` exige un ancêtre `GestureHandlerRootView` (erreur en développement
+  // sinon ; nécessaire sur Android) — les listes branchées sur la règle unique (Catalogues, Agenda, Journal, Programmes) n'en ont
+  // pas. Racine posée autour de la rangée, sans style de mise en page (vue neutre ; sur iOS, simple vue).
+  return nativeGesture ? (
+    <GestureHandlerRootView style={styles.gestureRoot}>
+      <GestureDetector gesture={pan}>{row}</GestureDetector>
+    </GestureHandlerRootView>
+  ) : (
+    row
+  );
 }
 
 const JOIN_EASIER = require("../../../assets/icons/catalogue-raccord-plus-facile.svg");
@@ -364,6 +460,8 @@ const styles = StyleSheet.create({
   container: {
     position: "relative",
   },
+  // Racine des gestes de la rangée : aucun style propre (pas le `flex: 1` par défaut de `GestureHandlerRootView`).
+  gestureRoot: {},
   actions: {
     position: "absolute",
     top: 0,

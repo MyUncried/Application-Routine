@@ -1,5 +1,18 @@
 # Interface : navigation, écrans et conventions communes
 
+### Raccordement au plan en six étapes — écrans Profil (11/11/2026)
+
+La conception Figma (étape **3**) précède le développement mobile (étape **6**). Référence vérifiée : [`1992:778`](https://www.figma.com/design/G6RY5Ebhgwb4AHIOYDwwvg?node-id=1992-778) ; « Bibliothèques installées » affiche Fitness à jour et Pilates avec « Mettre à jour ». **Profil** est l'espace de sélection des sources, d'installation, de consultation de provenance et des versions de Bibliothèques, pas un éditeur concurrent. L'édition courante des Mouvements reste au **Catalogue** ; l'édition exhaustive des fiches éditoriales et export est assurée par l'**administration Web** (étape 5), après contrats des services CA-3 (étape 4). Les entrées visibles « Mes bibliothèques » et « Bibliothèques partagées » évoquent des parcours **futurs** ; leur fonctionnement immédiat reste À CLARIFIER. [Résolu le 11/11/2026 par A-4 (registre, chapitre 07) : « Mes bibliothèques » et « Bibliothèques partagées » sont **reportées hors du premier lot**, leurs écrans Figma conservés. Deux variantes du Profil coexistent : `12116:25015` présente encore ces entrées ; `12119:25611` présente « Ajouter une bibliothèque » et « Envoyer mes mouvements ». Le premier lot suit `12119:25611`, sans le toast de désinstallation (désinstallation reportée).] L'import technique par fichier et les parcours utilisateurs des Bibliothèques sont distincts. Aucun comportement ou capture Figma nouveau n'est inventé.
+
+### Contrôle Figma du 10/11/2026 — Profil et Bibliothèques
+
+**Évidence directe :** page Prototype MVP `510:101`, écran [P-Profil — Modifier le profil — MVP, `1992:778`](https://www.figma.com/design/G6RY5Ebhgwb4AHIOYDwwvg?node-id=1992-778). L'écran représente « Bibliothèques » avec « Mes bibliothèques » (« Celles que je crée et rends disponibles »), « Bibliothèques partagées » (« Celles que je peux importer »), puis « Bibliothèques installées » : Fitness (« 14 mouvements · à jour ») et Pilates (« 8 mouvements », action « Mettre à jour »). L'écran « Profil — Préférences » `1992:684` est distinct.
+
+**Confrontation avec BIB-19 à BIB-23 :** les états installés et l'action « Mettre à jour » illustrent le premier lot. Les entrées « Mes bibliothèques » et « Bibliothèques partagées » et leurs sous-titres évoquent des capacités **reportées** (création et publication personnelles, partage et import depuis des tiers). Leur présence graphique dans Figma **ne réintègre pas ces fonctions au premier lot**. Le comportement des entrées « Mes bibliothèques » et « Bibliothèques partagées » avant livraison de leurs fonctionnalités est **À CLARIFIER** : masquage, désactivation ou autre navigation exigent une décision UX ; aucune action de création ou de partage ne doit être déduite de leur simple présence dans Figma. [Résolu le 11/11/2026 par A-4 (registre, chapitre 07) : « Mes bibliothèques » et « Bibliothèques partagées » sont **reportées hors du premier lot**, leurs écrans Figma conservés. Deux variantes du Profil coexistent : `12116:25015` présente encore ces entrées ; `12119:25611` présente « Ajouter une bibliothèque » et « Envoyer mes mouvements ». Le premier lot suit `12119:25611`, sans le toast de désinstallation (désinstallation reportée).] Le libellé « Mes bibliothèques » demeure celui des créations personnelles dans la maquette, non celui des Bibliothèques génériques KODJO. Les quantités 14 et 8 sont des valeurs illustratives d'écran, non des cardinalités métier.
+
+**État :** Figma contrôlé en lecture, non modifié dans cette opération. Contrat fonctionnel en cours de convergence ; pas de déclaration de conformité UX complète.
+
+
 <a id="composition-menu-creer"></a>
 
 ### Paramètres d’exécution — références courantes
@@ -288,7 +301,7 @@ Aucun bouton Recherche dans la barre ; composant mutualisé entre les écrans, S
 
 L’onglet `Calendrier` permet de visualiser les **Séances et Exercices planifiés** et d’accéder à la création et à la gestion des Routines.  
 L’onglet `Suivi` permet de consulter les Exécutions enregistrées.  
-L’onglet `Profil` permet d’accéder aux informations utilisateur et aux Préférences globales de l’application.
+L’onglet `Profil` permet d’accéder aux informations utilisateur et aux Préférences globales de l’application. [Précisé le 20/11/2026 — D-552 : trois onglets, Compte · Préférences · Confidentialité.]
 
 La barre de navigation principale utilise le composant DSF canonique décrit plus haut. L’onglet actif est matérialisé par la variante active correspondante ; aucune substitution par glyphe ou emoji système n’est autorisée.
 
@@ -1229,7 +1242,7 @@ L’écran est accessible depuis l’onglet `Calendrier`.
 | Vue / état | Présentation et règle locale | Contrat |
 |---|---|---|
 | Jour : initial, appui long, après planification, créneau, jour suivant | Carte à x=80 ; séance 298 × 46, exercice 298 × 48 ; hauteur ajustable selon événement ; barre couleur de l’événement 4 ; nature 26 ; titre 13 gras ; heure/durée11 (`08 h · 13 min`) ; Lecture 26 ; aucun Déployer | CE-UI-02 |
-| Semaine : liste, mardi sélectionné, suppression et actions glissées | [Remplacé le 19/11/2026, D-533 : en vue Agenda (ex-Semaine), la carte d’occurrence est remplacée par la carte de routine du DSF Agenda — bloc heure / durée encadré, titre, « Spécialité · zones corporelles », étiquette « Terminée » ou bouton « Démarrer » ; texte d’origine conservé ci-dessous ; états déployé et actions glissées À CLARIFIER.] Carte 354 × 95,5, sans barre ; nature 26 liste/tai-chi ; badge heure `08:00` ; classement catégorie puis étiquette (séance) ou zones (exercice) ; durée et sablier sur ligne des valeurs | CE-UI-03 |
+| Semaine : liste, mardi sélectionné, suppression et actions glissées | [Remplacé le 21/11/2026 (D-553) : une carte par Séance ; écran de référence « P-Calendrier — Semaine — Séances, parcours et hors planification (proposition B — lien fin) » (`12906:47`) ; voir [spécification du 21/11/2026](../KODJO-Agenda-seances-journal-filtre-2026-11-21.md).] [Remplacé le 19/11/2026, D-533 : en vue Agenda (ex-Semaine), la carte d’occurrence est remplacée par la carte de routine du DSF Agenda — bloc heure / durée encadré, titre, « Spécialité · zones corporelles », étiquette « Terminée » ou bouton « Démarrer » ; texte d’origine conservé ci-dessous ; états déployé et actions glissées À CLARIFIER.] Carte 354 × 95,5, sans barre ; nature 26 liste/tai-chi ; badge heure `08:00` ; classement catégorie puis étiquette (séance) ou zones (exercice) ; durée et sablier sur ligne des valeurs | CE-UI-03 |
 | Semaine : séance déployée | Hauteur de référence 254,5 ; détail des exercices et ligne de récurrence avec calendrier ; badge heure et durée conservés | CE-UI-03 |
 | Choisir séance/exercice depuis Calendrier | Cartes de choix à cases à cocher, sans durée ni Déployer/Lecture ; état courant CE-UI-04 et matrice du 08/10 | CE-UI-04 |
 | Mois et état vide | Conserver leur structure fonctionnelle ; appliquer segmenté/navigation communs ; ne pas ajouter une carte Jour à une cellule Mois | CE-UI-03 |
@@ -1582,7 +1595,7 @@ Variantes partielles illustrées ci-dessous, couvertes par CE-UI-08 :
 
 - `13441:48061 — P-Synthèse de séance — Partielle — Évaluation initiale` (remplace `4760:6448`, 27/11/2026) ;
 - `13441:48253 — P-Synthèse de séance — Arrêtée — Évaluation initiale` (nouvelle, 27/11/2026) ;
-- `4760:6500 — Synthèse de séance — Partielle — Ressenti sélectionné` (supprimé le 27/11/2026, D-581).
+- `4760:6500 — Synthèse de séance — Partielle — Ressenti sélectionné` (supprimé le 27/11/2026, D-616).
 
 #### Navigation
 
@@ -1598,11 +1611,11 @@ Aucune action `Relancer la séance` n’est prévue dans le MVP.
 
 ![Synthèse de séance — Terminée —  Évaluation initiale](images/figma-1992-8718.png)
 
-[Remplacé le 27/11/2026 (D-578) : présentation de l'écran « Avant la séance » ; capture d'origine : `images/ecran-10a-synthese-evaluation-initiale.png`.]
+[Remplacé le 27/11/2026 (D-613) : présentation de l'écran « Avant la séance » ; capture d'origine : `images/ecran-10a-synthese-evaluation-initiale.png`.]
 
 ##### Synthèse de séance — Terminée — Ressenti sélectionné
 
-[Écran supprimé du prototype le 27/11/2026 (D-581) : remplacé par l'écran de fin de séance de D-578 / D-580 ; ancien identifiant `1992:8780`.]
+[Écran supprimé du prototype le 27/11/2026 (D-616) : remplacé par l'écran de fin de séance de D-613 / D-615 ; ancien identifiant `1992:8780`.]
 
 
 
@@ -1624,7 +1637,7 @@ Aucune action `Relancer la séance` n’est prévue dans le MVP.
 
 ![Synthèse de séance — Partielle — Évaluation initiale](images/figma-13441-48061.png)
 
-[Remplacé le 27/11/2026 (D-580) : présentation de l'écran de fin de séance (D-578) ; ancien identifiant `4760:6448`.]
+[Remplacé le 27/11/2026 (D-615) : présentation de l'écran de fin de séance (D-613) ; ancien identifiant `4760:6448`.]
 
 ##### Synthèse de séance — Arrêtée — Évaluation initiale
 
@@ -1636,7 +1649,7 @@ Aucune action `Relancer la séance` n’est prévue dans le MVP.
 
 ##### Synthèse de séance — Partielle — Ressenti sélectionné
 
-[Écran supprimé du prototype le 27/11/2026 (D-581) : remplacé par l'écran de fin de séance de D-578 / D-580 ; ancien identifiant `4760:6500`.]
+[Écran supprimé du prototype le 27/11/2026 (D-616) : remplacé par l'écran de fin de séance de D-613 / D-615 ; ancien identifiant `4760:6500`.]
 
 
 
@@ -2266,6 +2279,8 @@ Nœud [8624:30198](https://www.figma.com/design/G6RY5Ebhgwb4AHIOYDwwvg?node-id=8
 
 Nœud [8624:30255](https://www.figma.com/design/G6RY5Ebhgwb4AHIOYDwwvg?node-id=8624-30255) · Contrat CE-FMT-02 · Export du 05/11/2026.
 
+[Remplacé le 15/11/2026 : écran archivé, plus de questionnaire For time ; la Composition ouvre « For time — Récapitulatif, état vide » (`12377:26300`) — registre ch07, « For time — tableau unique, sans questionnaire (15/11/2026) ».]
+
 ![For time — Questionnaire](images/figma-8624-30255.png)
 
 <a id="format-8624-30306"></a>
@@ -2452,13 +2467,13 @@ Ces captures documentent les frames présentes dans `Prototype MVP` ; elles ne c
 
 #### Synthèse de séance — Effort et douleur — Douleur renseignée
 
-[Écran supprimé du prototype le 27/11/2026 (D-581) : remplacé par l'écran de fin de séance de D-578 / D-580 ; ancien identifiant `8921:35340`.]
+[Écran supprimé du prototype le 27/11/2026 (D-616) : remplacé par l'écran de fin de séance de D-613 / D-615 ; ancien identifiant `8921:35340`.]
 
 ![Synthèse de séance — Effort et douleur — Douleur renseignée](images/figma-8921-35340.png)
 
 #### Synthèse de séance — Effort et douleur — Douleur repliée
 
-[Écran supprimé du prototype le 27/11/2026 (D-581) : remplacé par l'écran de fin de séance de D-578 / D-580 ; ancien identifiant `8925:15593`.]
+[Écran supprimé du prototype le 27/11/2026 (D-616) : remplacé par l'écran de fin de séance de D-613 / D-615 ; ancien identifiant `8925:15593`.]
 
 
 
@@ -3316,6 +3331,8 @@ Nœud [1992:6622](https://www.figma.com/design/G6RY5Ebhgwb4AHIOYDwwvg?node-id=19
 
 ### Formats — questionnaires, récapitulatifs et choix
 
+[Remplacé le 15/11/2026 : les questionnaires et récapitulatifs ci-dessous sont archivés ; chaque Format à tableau ouvre un écran unique depuis la Composition — CE-FMT-02, registre ch07, « Formats à tableau — écran unique, sans redondance (15/11/2026) ».]
+
 ##### 30/30 — Questionnaire
 
 Nœud [8656:33799](https://www.figma.com/design/G6RY5Ebhgwb4AHIOYDwwvg?node-id=8656-33799) · Export du 06/11/2026.
@@ -3599,6 +3616,34 @@ Nœud [11762:23747](https://www.figma.com/design/G6RY5Ebhgwb4AHIOYDwwvg?node-id=
 
 Les anciennes captures restent datées ; aucun réexport dans cette mission. Le déploiement de 120 instances sur 37 écrans est une information fournie par Hermann, non recomptée ici. Règles : [spec §11](../KODJO-Catalogues-cartes-modales-2026-11-06.md#11-composition--carte-dexercice-en-tête-de-circuit-placement).
 
+## Bibliothèques génériques KODJO — premier lot (BIB-19 à BIB-23, 10/11/2026)
+
+Le premier lot est limité aux Bibliothèques génériques éditées par KODJO : sélection, installation et mises à jour volontaires depuis le Profil ; contenus utilisés et personnalisés dans le Catalogue. Le bloc « Mes données » du Profil est supprimé. Les contenus publiés ne sont pas modifiables directement ; les Bibliothèques sont distinctes des catégories du Catalogue. Bibliothèques personnelles ou de coachs, partage, permissions, relations et commerce sont reportés. Les anciens parcours de partage ci-dessous restent des **cibles ultérieures**, non le premier lot. Désinstallation et traitement des adaptations locales **À CLARIFIER**. Figma inchangé. [Précisé le 11/11/2026 par les décisions A-2 et A-4 (registre, chapitre 07) : aucune adaptation locale d'une fiche importée n'est autorisée — seules les adaptations historiques éventuelles des 60 Mouvements sont réconciliées par CA-3 ; la désinstallation est reportée hors du premier lot. Des écrans Figma Bibliothèques existent désormais (A-4), sans validation UX complète.] Voir le registre BIB-19 à BIB-23.
+
+## Cible ultérieure — Bibliothèques personnelles et Espace en étoile : états à concevoir
+
+**Rendu Figma non validé** [11/11/2026 : écrans Bibliothèques existants listés par A-4, sans validation UX complète ; « Mes bibliothèques » reporté hors du premier lot] : prévoir ultérieurement le parcours « Mes Bibliothèques » et ses états personnelle/reçue, « Partager », « Mise à jour disponible » avec aperçu des autres Bibliothèques utilisant la même fiche, et « Espace en étoile » pour la transmission individuelle. Une seule mise à jour volontaire actualise la version active d'un Mouvement dans toutes ses références, sans modifier les autres compositions. La distinction des homonymes de sources différentes doit rester visible par leur provenance, sans suffixe imposé.
+
+La page Figma « Prototype MVP » `510:101` comporte des actions « Partager » (`10501:23846`, `10579:21622`), mais cela ne prouve pas la représentation des parcours complets futurs. Aucun placement, composant ou état graphique n'est déduit de ces règles. [Parcours](../KODJO-Bibliotheques-Parcours-utilisateurs-cibles-2026-11-10.md).
+
+
 ### Composition séance — Guidage sonore
 
 Dans l’en-tête des écrans de Composition, sauf le récapitulatif Tabata, le bouton Guidage sonore ouvre une seule modale défilante. [Remplacé le 11/11/2026 — exception « sauf le récapitulatif Tabata » supprimée, retour de Hermann : « C’est un règle stupide que je n’ai jamais édictée et qu’il faut supprimer. » Le bouton Guidage sonore est celui de l’en-tête de la Composition ; aucune exception propre au Tabata.] [Composition séance — Guidage sonore (modale)](https://www.figma.com/design/G6RY5Ebhgwb4AHIOYDwwvg?node-id=12132-27436) et [Composition séance — Guidage sonore (modale, suite)](https://www.figma.com/design/G6RY5Ebhgwb4AHIOYDwwvg?node-id=12175-25882) en montrent respectivement le haut et le bas. L’en-tête fixe réunit Fermer, le titre et Valider. Le bouton affiche son symbole plein pendant l’ouverture de la modale et retrouve son symbole fin à la fermeture, y compris après validation de réglages propres à la séance.
+
+### Complément du 21/11/2026 — Calendrier à trois onglets (D-554)
+
+Le Calendrier a trois onglets, Journal · Agenda · Plan ; tous les écrans du calendrier portent les trois libellés. Écrans du Plan :
+- « P-Calendrier — Plan » `12983:19` (référence) ;
+- « P-Calendrier — Plan — Mois de cinq semaines » `13005:14750` ;
+- « P-Calendrier — Plan — Case vide touchée (proposition) » `13005:14584`.
+
+Rendu et gestes : [DSF Plan](../DSF-PLAN-2026-11-21.md). Remplace l'écran « P-Calendrier — Vue d’ensemble — Routines et jours (proposition) », supprimé.
+
+### Complément du 22/11/2026 — bouton flottant « Créer » (D-558)
+
+Les écrans des catalogues, du Journal, de l'Agenda et de la composition de séance portent le bouton flottant (composant `13039:49732`) ; leur bouton de création de la zone de contexte est retiré. Écran du menu : « Composition séance — Créer (menu) » `10705:20223`. Voir [DSF Bouton flottant](../DSF-BOUTON-FLOTTANT-2026-11-22.md).
+
+## Compte — porte d'entrée (T1, 25/11/2026)
+
+Classe B, décisions CPT-02 et CPT-16. Au lancement, tant qu'aucun compte n'est rattaché au téléphone, ou si une nouvelle connexion est requise, l'écran de connexion É1 (CE-CPT-01) remplace la navigation principale. Une fois le compte rattaché, l'application s'ouvre directement, hors ligne compris. La section Compte (CE-CPT-02) se trouve dans l'onglet Compte du Profil, écran « Modifier le profil ».

@@ -41,6 +41,7 @@ import {
 } from "@/domain/activities/executionCalculations";
 
 import { DEFAULT_CIRCUIT_NATURE, type CircuitNature } from "./circuit";
+import { emomIntervalsOf, emomIntervalsTotal } from "./emomIntervals";
 import type { ElementFormat } from "./formats";
 import type { Activity, ActivityType, Session } from "./Session";
 import type { SideMode } from "./sideMode";
@@ -75,7 +76,7 @@ export const AMRAP_INITIAL_DURATION_SECONDS = 12 * 60;
  * - EMOM : N séries × Intervalle, puis sa récupération (« À la suite » : 6 + 1 + 6 = 13 min) ;
  * - Death by : jusqu'à l'échec, borne minimale « ≥ » (sa récupération seule est connue) ;
  * - For time : temps mesuré à l'exécution, borne minimale « ≥ » ; la cadence facultative n'entre
- *   dans aucun calcul de durée, même estimée (§3).
+ *   dans aucun calcul de durée, même estimée (§3) ; sa récupération non plus (recette du 17/11/2026).
  * Les membres d'un Circuit porteur ne comptent pas individuellement : la durée est celle du Circuit
  * (`carrierCircuitDuration`).
  *
@@ -98,14 +99,19 @@ export function progressiveFormatDuration(activity: ActivityDurationFacts): Exer
       return { kind: "exact", knownSeconds: seconds, seconds, events: [] };
     }
     case "DEATH_BY":
-    case "FOR_TIME":
       return { kind: "lowerBound", knownSeconds: recovery, seconds: recovery, events: [] };
+    case "FOR_TIME":
+      // Recette du 17/11/2026 (Hermann : « Temps de repos supprimés en For time : […] Récupération après un exercice. […] Le temps total
+      // est donc la somme des temps de travail, sans durée de repos ajoutée. ») : la Récupération enregistrée n'entre pas dans la borne.
+      // [Borne « ≥ » égale à la Récupération de l'Exercice — remplacé.]
+      return { kind: "lowerBound", knownSeconds: 0, seconds: 0, events: [] };
     case "EMOM": {
       // FMT-21 : chaque Exercice EMOM occupe ses N fenêtres de W (N : ses séries, §10).
       const window = intervalSeconds(format);
       const rounds = seriesCountOf(activity.executionParameters);
       if (window === null || rounds < 1) return null;
-      const seconds = rounds * window + recovery;
+      // D-607 (D-572 point 6) : intervalle propre à chaque série — somme des fenêtres (liste absente : N × Intervalle).
+      const seconds = emomIntervalsTotal(format.settings, "intervalSeconds", rounds) + recovery;
       return { kind: "exact", knownSeconds: seconds, seconds, events: [] };
     }
     default:
@@ -150,7 +156,8 @@ export function carrierCircuitDuration(circuit: {
     case "EMOM": {
       const window = circuitSetting(format, "windowSeconds");
       if (window === null || window === 0) return null;
-      const seconds = Math.max(1, circuit.repeatCount) * window;
+      // D-607 (D-572 point 6) : intervalle propre à chaque tour — somme des tours (liste absente : tours × durée de chaque tour).
+      const seconds = emomIntervalsTotal(format.settings, "windowSeconds", Math.max(1, circuit.repeatCount));
       return { kind: "exact", knownSeconds: seconds, seconds, events: [] };
     }
     case "DEATH_BY":
@@ -306,6 +313,12 @@ export function seriesCircuitContribution(
   const format = activity.format ?? null;
   if (format !== null && format.key === "EMOM") {
     const window = intervalSeconds(format);
+    // D-607 (D-572 point 6) : intervalles différents selon le tour — somme des fenêtres des passages, comptée une fois.
+    const windows = window === null ? [] : emomIntervalsOf(format.settings, "intervalSeconds", passages);
+    if (window !== null && windows.some((value) => value !== window)) {
+      const total = windows.reduce((sum, value) => sum + value, 0);
+      return { result: { kind: "exact", knownSeconds: total, seconds: total, events: [] }, multiplicity: 1 };
+    }
     if (window !== null) return { result: { kind: "exact", knownSeconds: window, seconds: window, events: [] }, multiplicity: passages };
   }
   // PRE-9 B.7 : un membre progressif (Death by alterné, D-16) joue un segment à chaque tour (D.1).

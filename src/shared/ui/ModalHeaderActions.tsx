@@ -1,5 +1,6 @@
-import { Pressable, StyleSheet, Text, View, type StyleProp, type ViewStyle } from "react-native";
+import { Pressable, StyleSheet, Text, View, type StyleProp, type TextStyle, type ViewStyle } from "react-native";
 
+import { CloseCircleAction } from "@/shared/ui/HeaderCircleAction";
 import { KodjoIcon } from "@/shared/ui/KodjoIcon";
 import { colors, minTouchTarget, spacing, type } from "@/shared/ui/tokens";
 
@@ -57,19 +58,9 @@ export type ModalCancelActionProps = {
   readonly style?: StyleProp<ViewStyle>;
 };
 
+// D-593 (Hermann, 24/11/2026 : « Ces boutons doivent utiliser le même composant que les autres ») : cercle blanc standard. [Croix grise sur fond gris — remplacée.]
 export function ModalCancelAction({ onPress, accessibilityLabel, testID, style }: ModalCancelActionProps) {
-  return (
-    <Pressable
-      onPress={onPress}
-      accessibilityRole="button"
-      accessibilityLabel={accessibilityLabel}
-      hitSlop={HIT_SLOP}
-      style={[styles.cancelCircle, style]}
-      testID={testID}
-    >
-      <KodjoIcon name="wheel-action-cancel" />
-    </Pressable>
-  );
+  return <CloseCircleAction onPress={onPress} accessibilityLabel={accessibilityLabel} testID={testID} {...(style !== undefined ? { style } : {})} />;
 }
 
 export type ModalHeaderProps = {
@@ -83,6 +74,14 @@ export type ModalHeaderProps = {
   /** Identifiants : `${prefix}-header`, `${prefix}-cancel`, `${prefix}-validate`, `${prefix}-title`. */
   readonly testIDPrefix: string;
   readonly style?: StyleProp<ViewStyle>;
+  /**
+   * D-608 (D-573 points 2 et 7, Hermann, 26/11/2026) : titre des modales « Paramètres d'exécution » — corps 18, une seule ligne,
+   * « … » s'il est trop long. Absents : rendu inchangé.
+   */
+  readonly titleStyle?: StyleProp<TextStyle>;
+  readonly titleNumberOfLines?: number;
+  /** D-608 (Figma `13269:26160`) : chevron Retour à la place de la croix. Absent : croix. */
+  readonly cancelIcon?: "close" | "back";
 };
 
 /** Ligne d'en-tête complète : croix, titre centré, coche. */
@@ -96,11 +95,23 @@ export function ModalHeader({
   validateLabel,
   testIDPrefix,
   style,
+  titleStyle,
+  titleNumberOfLines,
+  cancelIcon = "close",
 }: ModalHeaderProps) {
   return (
     <View style={[styles.header, style]} testID={`${testIDPrefix}-header`}>
-      <ModalCancelAction onPress={onCancel} accessibilityLabel={cancelLabel} testID={`${testIDPrefix}-cancel`} />
-      <Text style={styles.title} accessibilityRole="header" testID={`${testIDPrefix}-title`}>
+      {cancelIcon === "back" ? (
+        <CloseCircleAction onPress={onCancel} accessibilityLabel={cancelLabel} icon="back" testID={`${testIDPrefix}-cancel`} />
+      ) : (
+        <ModalCancelAction onPress={onCancel} accessibilityLabel={cancelLabel} testID={`${testIDPrefix}-cancel`} />
+      )}
+      <Text
+        style={[styles.title, titleStyle]}
+        {...(titleNumberOfLines !== undefined ? { numberOfLines: titleNumberOfLines, ellipsizeMode: "tail" as const } : {})}
+        accessibilityRole="header"
+        testID={`${testIDPrefix}-title`}
+      >
         {title}
       </Text>
       <ModalValidateAction
@@ -128,14 +139,6 @@ const styles = StyleSheet.create({
     color: colors.textPrimary,
     flexShrink: 1,
     textAlign: "center",
-  },
-  cancelCircle: {
-    width: MODAL_HEADER_ACTION_SIZE,
-    height: MODAL_HEADER_ACTION_SIZE,
-    borderRadius: MODAL_HEADER_ACTION_SIZE / 2,
-    alignItems: "center",
-    justifyContent: "center",
-    backgroundColor: colors.wheelActionCancelBackground,
   },
   validateCircle: {
     width: MODAL_HEADER_ACTION_SIZE,

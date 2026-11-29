@@ -14,6 +14,12 @@
  * - For time : au moins un Exercice de l'ensemble du Circuit en Répétitions (buy-in et buy-out compris).
  * - Changer de rôle ne perd rien : Incrément et Récupération conservés, sans effet hors de la boucle ; For time,
  *   un Exercice à l'échec passé en Buy-in ou Buy-out passe À l'objectif, objectif « à renseigner ».
+ * - For time (règles de Hermann du 14/11/2026, FT-9, FT-10) : Tour → Buy-in ou Buy-out, séries conservées telles quelles,
+ *   propres à l'Exercice ; Buy-in ou Buy-out → Tour, séries ajustées au nombre de tours (`seriesForRounds` : identiques,
+ *   valeur répétée ; variables, tronquées ou complétées avec la dernière valeur).
+ * - Corrections 1 et 2 du 14/11/2026 (Hermann) : en tour, séries toujours enregistrées tour par tour (`seriesForRounds`) ; vers
+ *   un bloc buy-in ou buy-out déjà occupé, séries ajustées au nombre de séries du bloc (`seriesForBlock`) ; vers un bloc vide,
+ *   conservées telles quelles (le bloc prend leur nombre). Une perte de valeurs est annoncée avant (`forTimeRoleChangeLoss`).
  *
  * [Passage « Une fois » réservé au premier ou au dernier membre, buy-in unique et non duplicable,
  * réordonnancement par la seule position — remplacés le 04/11/2026.] Fonctions pures.
@@ -22,6 +28,7 @@
 import { unsetTarget } from "@/domain/activities/ExecutionParameters";
 
 import { exitBreaksMemberMinimum } from "./circuitMemberLimit";
+import { seriesForRounds } from "./forTimeSeries";
 import { admittedCircuitRoles, circuitRoleOf, withCircuitRole, type CircuitRole } from "./formats";
 import { structureCircuits, type SessionStructure, type StructureCircuit, type StructureStopPointLocation } from "./structure";
 import type { SessionDraft, SessionDraftExercise } from "./SessionDraft";
@@ -67,14 +74,53 @@ export function isLastTourMember(draft: Pick<SessionDraft, "exercises">, layout:
 }
 
 /**
- * For time : dernier Exercice en Répétitions de l'ensemble du Circuit (buy-in et buy-out compris) — l'option
- * Durée lui est refusée, comme sa suppression ou sa sortie quand d'autres membres restent.
+ * For time : dernier Exercice en Répétitions de la boucle (exercices en Tour) — l'option Durée lui est refusée, comme sa
+ * suppression ou sa sortie quand d'autres membres restent. Recette du 16/11/2026 (mp-duree-refusee, Hermann : « Les mouvements en buy-in et buy out doivent être exclus de cette vérification. Il faut au moins un exercice en répétition sur les exercices en boucle. »). [Ensemble du Circuit,
+ * buy-in et buy-out compris — remplacé le 16/11/2026.]
  */
 export function isLastRepetitionsMember(draft: Pick<SessionDraft, "exercises">, layout: LayoutLike | undefined, exerciseId: string): boolean {
   const circuit = circuitOf(layout, exerciseId);
   if (circuit === undefined || circuit.format?.key !== "FOR_TIME" || circuit.exercises.length < 2) return false;
-  const inRepetitions = circuit.exercises.filter((id) => (exerciseById(draft, id)?.executionParameters.mode ?? "REPETITIONS") === "REPETITIONS");
+  const roles = memberRoles(draft, circuit);
+  const inRepetitions = circuit.exercises.filter(
+    (id, index) => roles[index] === "TOUR" && (exerciseById(draft, id)?.executionParameters.mode ?? "REPETITIONS") === "REPETITIONS",
+  );
   return inRepetitions.length === 1 && inRepetitions[0] === exerciseId;
+}
+
+/**
+ * Recette du 17/11/2026 (Hermann, autres remarques, a : « je suis capable de créer un for time avec deux exercices en durée si j'entre les paramètres dans la composition de séance. Par contre le démarrage de la est bloqué ») ; règle du 05/11/2026 (n-charge-colonne : « Pour le seul exercice restant en Répétitions, l'option Durée est désactivée, avec un message court ») et du 16/11/2026 (mp-duree-refusee : « Il faut au moins un exercice en répétition sur les exercices en boucle ») : la Durée est refusée dans la modale de l'Exercice (Composition comme écran du Format) au seul Exercice de la boucle encore en
+ * Répétitions, même seul membre du Circuit (`isLastRepetitionsMember` exige deux membres, pour la suppression). Un exercice For time hors
+ * Circuit n'est pas concerné : à l'écran du Format, un buy-in seul admet Répétitions et Durée (recette du 15/11/2026), la boucle venant ensuite.
+ */
+//
+// Recette du 17/11/2026 (Hermann, captures de « For time a changer » : « le problème de vérification du mode d'exécution n'est pas réglé. C'est au niveau de la composition de séance que le problème se pose ») : la règle vaut aussi pour une séance déjà enregistrée sans Répétitions dans la boucle — l'Exercice de la boucle en Durée
+// est alors concerné (aucun autre membre de la boucle en Répétitions), la modale signale l'erreur et refuse le ✓ tant que Répétitions
+// n'est pas choisi. [Seul l'Exercice encore en Répétitions — remplacé.]
+export function forTimeDurationRefused(draft: Pick<SessionDraft, "exercises">, layout: LayoutLike | undefined, exerciseId: string): boolean {
+  const exercise = exerciseById(draft, exerciseId);
+  if (exercise === undefined || exercise.format?.key !== "FOR_TIME") return false;
+  const circuit = circuitOf(layout, exerciseId);
+  if (circuit === undefined || circuit.format?.key !== "FOR_TIME") return false;
+  const roles = memberRoles(draft, circuit);
+  const index = circuit.exercises.indexOf(exerciseId);
+  if (roles[index] !== "TOUR") return false;
+  return circuit.exercises.every(
+    (id, at) => id === exerciseId || roles[at] !== "TOUR" || (exerciseById(draft, id)?.executionParameters.mode ?? "REPETITIONS") !== "REPETITIONS",
+  );
+}
+
+/**
+ * D-531 / RM-271 (Hermann, 19/11/2026) : « À l'échec » (Max) est refusé à un membre de la boucle d'un Circuit AMRAP qui compte plusieurs
+ * membres en Tour (« le tour n'aurait plus de longueur définie »). Le buy-in reste libre ; le For time refuse déjà À l'échec à tous ses
+ * membres (`stopTarget`, FT-6). Aucune donnée n'est modifiée : un membre déjà à l'échec garde sa valeur tant qu'on ne la change pas.
+ */
+export function amrapMaxRefused(draft: Pick<SessionDraft, "exercises">, layout: LayoutLike | undefined, exerciseId: string): boolean {
+  const circuit = circuitOf(layout, exerciseId);
+  if (circuit === undefined || circuit.format?.key !== "AMRAP") return false;
+  const roles = memberRoles(draft, circuit);
+  const index = circuit.exercises.indexOf(exerciseId);
+  return roles[index] === "TOUR" && roles.filter((role) => role === "TOUR").length > 1;
 }
 
 /**
@@ -128,7 +174,13 @@ export function setMemberRole(draft: SessionDraft, exerciseId: string, role: Cir
         : toTarget && series.kind === "VARIABLE" && series.rows.some((row) => row.target.kind === "FAILURE")
           ? { ...parameters, series: { ...series, rows: series.rows.map((row) => (row.target.kind === "FAILURE" ? { ...row, target: unsetTarget() } : row)) } }
           : parameters;
-    return { ...exercise, format, executionParameters: retargeted };
+    // FT-10 (14/11/2026) : arrivée dans la boucle d'un For time, séries ajustées au nombre de tours.
+    // Correction 2, règle 5 : vers un bloc déjà occupé, nombre de séries du bloc ; vers un bloc vide, séries conservées. [Bloc
+    // — remplacé le 14/11/2026, recette m2 et m3 : vers le buy-in ou le buy-out, séries toujours conservées (exercices indépendants).]
+    // Recette du 14/11/2026 (m5 : « Il ne faut pas reprendre automatiquement la valeur de la dernière série ») : séries ajoutées à
+    // renseigner. [Dernière valeur reprise (FT-10) — remplacé.]
+    const adjusted = circuit.format?.key === "FOR_TIME" && role === "TOUR" ? seriesForRounds(retargeted, circuit.repeatCount, "unset") : retargeted;
+    return { ...exercise, format, executionParameters: adjusted };
   });
   const roles = new Map(circuit.exercises.map((id, index) => [id, id === exerciseId ? role : circuitRoleOf(exerciseById(draft, id)?.format, index)]));
   const others = circuit.exercises.filter((id) => id !== exerciseId);

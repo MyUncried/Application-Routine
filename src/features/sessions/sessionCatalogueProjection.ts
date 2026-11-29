@@ -1,10 +1,13 @@
 import { seriesCountOf, seriesRowsOf } from "@/domain/activities/ExecutionParameters";
 import { formatPhraseDuration } from "@/domain/activities/durationFormat";
 import type { SessionDurationResult } from "@/domain/activities/executionCalculations";
-import type { Activity } from "@/domain/sessions/Session";
+import { SESSION_COLORS, type Activity } from "@/domain/sessions/Session";
 import type { CatalogueSessionRecord, SessionStatus } from "@/domain/sessions/SessionRepository";
-import { computeStructureDuration, cycleExercises, structureCircuits, structureExercises, type StructureCircuit } from "@/domain/sessions/structure";
+import { computeStructureDuration, cycleExercises, mapStructure, structureCircuits, structureExercises, type StructureCircuit, type StructureElement } from "@/domain/sessions/structure";
+import type { SessionSnapshot, SessionSnapshotExercise } from "@/domain/sessions/sessionSnapshot";
 import type { CircuitNature } from "@/domain/sessions/circuit";
+import type { FormatModelKey } from "@/domain/sessions/formatModels";
+import type { MediaView } from "@/domain/media/MediaAsset";
 import { firstMediaPreviewSource, type MediaPreviewSource } from "@/features/activities/MediaPreview";
 import { isDisplayableRecovery } from "@/features/sessions/ActivityRecoveryLine";
 import { circuitDisplayTitle } from "@/features/sessions/carrierPresentation";
@@ -39,6 +42,17 @@ import { FREE_SESSION_FORMAT, type SessionFormatKey } from "./sessionFormats";
 
 export type CatalogueCategoryRef = { readonly id: string; readonly name: string; readonly color: string };
 
+/**
+ * Image d'un mouvement dans la mosaïque (D-600) : premier média du Mouvement, avec la vue retenue stockée avec l'asset
+ * (marquage des photos ; absente : image entière).
+ */
+export type CatalogueMosaicImage = {
+  readonly key: string;
+  readonly uri: string;
+  readonly isVideo: boolean;
+  readonly view: MediaView | null;
+};
+
 export type CatalogueVisual =
   | { readonly kind: "MEDIA"; readonly source: MediaPreviewSource }
   | { readonly kind: "FORMAT"; readonly format: SessionFormatKey };
@@ -71,7 +85,20 @@ export type SessionCatalogueProjection = {
   readonly categories: readonly CatalogueCategoryRef[];
   readonly bodyZoneIds: readonly string[];
   readonly format: SessionFormatKey;
+  /**
+   * Repli du visuel (fin de l'ancienne cascade, D-600) : sans image de mouvement, vignette du format, sinon Libre.
+   * `MEDIA` : la séance a au moins une image (la carte affiche alors la mosaïque).
+   */
   readonly visual: CatalogueVisual;
+  /**
+   * D-600 (Hermann, 24/11/2026) : images de la mosaïque — mouvements distincts de la séance, dans l'ordre de la composition,
+   * ceux qui n'ont pas d'image étant ignorés ; un mouvement répété compte une fois.
+   */
+  readonly mosaic: readonly CatalogueMosaicImage[];
+  /** D-601 / D-602 : ligne 3 — noms des mouvements distincts, dans l'ordre de la composition. */
+  readonly movementNames: readonly string[];
+  /** D-601 / D-602 : ligne 2 — noms des formats de la séance, distincts, dans l'ordre de la composition (vide : « Libre »). */
+  readonly formatNames: readonly string[];
   /**
    * D-505 (Hermann, 06/11/2026) : nombre de Circuits affiché en ligne 3 (« N circuits · N exercices »),
    * compte structurel (Circuits des Cycles compris, sans multiplier par tours ni passages) ; `null`
@@ -80,6 +107,12 @@ export type SessionCatalogueProjection = {
    */
   readonly shownCircuitCount: number | null;
   readonly duration: SessionDurationResult;
+  /**
+   * Recette du 14/11/2026 (Hermann : « For time, avec ou sans limite : la carte de séance présente " >=0". C'est incorrect » ; « Écrire soit "Sans limite", soit mettre le cap de temps déterminé "<=..." ») : Séance avec un For time — `null` : « Sans limite » (un For time sans Durée
+   * maximum) ; nombre : borne haute en secondes (part connue + Durées maximum). Absent : aucun For time, ou un Death by (durée
+   * non déterminable, emplacement vide).
+   */
+  readonly forTimeBound?: number | null;
   readonly tree: readonly CatalogueTreeLine[];
   /**
    * Contre-recette iPhone du 30/10/2026 (Hermann : « Une séance incomplète doit avoir le même format
@@ -188,12 +221,55 @@ function circuitLines(circuit: StructureCircuit<Activity>, depth: number): Catal
  * règles des durées partielles avec ≥ conservées ») : montant exact, préfixé « ≈ » (estimée) ou « ≥ »
  * (borne minimale), comme la durée de la carte Exercice du Catalogue (`totalClauseAmount`).
  */
-export function formatCatalogueSessionDuration(duration: SessionDurationResult): string {
+export function formatCatalogueSessionDuration(duration: SessionDurationResult, forTimeBound?: number | null): string {
   const amount = formatPhraseDuration(Number.isFinite(duration.seconds) ? Math.max(0, duration.seconds) : 0);
   const { estimatedPrefix, lowerBoundPrefix } = strings.shared.durationNature;
+  // Recette du 14/11/2026 (Hermann : « For time, avec ou sans limite : la carte de séance présente " >=0". C'est incorrect » ; « Écrire soit "Sans limite", soit mettre le cap de temps déterminé "<=..." »).
+  if (forTimeBound === null) return strings.screens.composition.carrier.noLimit;
+  if (forTimeBound !== undefined) return `${strings.shared.durationNature.upperBoundPrefix}${formatPhraseDuration(forTimeBound)}`;
   if (duration.kind === "estimated") return `${estimatedPrefix}${amount}`;
-  if (duration.kind === "lowerBound") return `${lowerBoundPrefix}${amount}`;
+  // Recette du 14/11/2026 (Hermann : « For time, avec ou sans limite : la carte de séance présente " >=0". C'est incorrect ») :
+  // spécification carte et catalogue §1 — « Pour For time et Death by, où la durée n'est pas déterminable, l'emplacement reste
+  // vide » ; une borne nulle (rien de connu) n'affiche rien. Une borne connue garde « ≥ » (durées partielles, D-391).
+  if (duration.kind === "lowerBound") return duration.seconds > 0 ? `${lowerBoundPrefix}${amount}` : "";
   return amount;
+}
+
+/**
+ * Recette du 14/11/2026 (Hermann : « For time, avec ou sans limite : la carte de séance présente " >=0". C'est incorrect » ; « Écrire soit "Sans limite", soit mettre le cap de temps déterminé "<=..." ») : borne d'une Séance qui contient un For time — `null` dès qu'un For time n'a pas
+ * de Durée maximum (« Sans limite ») ; sinon part connue + somme des Durées maximum, chacune multipliée par ses passages (tours
+ * d'un Circuit standard, passages d'un Cycle). `undefined` sans For time, ou avec un Death by (emplacement vide, spécification
+ * carte et catalogue §1).
+ */
+function forTimeBoundOf(elements: readonly StructureElement<Activity>[], duration: SessionDurationResult): number | null | undefined {
+  const caps: { readonly cap: number | null; readonly times: number }[] = [];
+  let deathBy = false;
+  const capOf = (settings: Readonly<Record<string, unknown>>) => (typeof settings.timeCapSeconds === "number" && settings.timeCapSeconds > 0 ? settings.timeCapSeconds : null);
+  const exercise = (activity: Activity, times: number) => {
+    if (activity.format?.key === "FOR_TIME") caps.push({ cap: capOf(activity.format.settings), times });
+    if (activity.format?.key === "DEATH_BY") deathBy = true;
+  };
+  const circuit = (item: StructureCircuit<Activity>, times: number) => {
+    const format = item.format ?? null;
+    if (format?.key === "FOR_TIME") caps.push({ cap: capOf(format.settings), times });
+    else if (format?.key === "DEATH_BY") deathBy = true;
+    else if (format === null) item.exercises.forEach((member) => exercise(member, times * Math.max(1, item.repeatCount)));
+  };
+  for (const element of elements) {
+    if (element.kind === "EXERCISE") exercise(element.exercise, 1);
+    else if (element.kind === "CIRCUIT") circuit(element.circuit, 1);
+    else {
+      const times = Math.max(1, element.cycle.repeatCount);
+      for (const member of element.cycle.members) {
+        if (member.kind === "EXERCISE") exercise(member.exercise, times);
+        else circuit(member.circuit, times);
+      }
+    }
+  }
+  if (caps.length === 0 || deathBy) return undefined;
+  if (caps.some((item) => item.cap === null)) return null;
+  const known = Number.isFinite(duration.seconds) ? Math.max(0, duration.seconds) : 0;
+  return known + caps.reduce((total, item) => total + (item.cap ?? 0) * item.times, 0);
 }
 
 export function projectSessionTree(record: Pick<CatalogueSessionRecord, "structure">): readonly CatalogueTreeLine[] {
@@ -244,6 +320,61 @@ export function shownCircuitCountOf(structure: Pick<CatalogueSessionRecord["stru
   return only.repeatCount === 1 && cyclePasses === 1 ? null : 1;
 }
 
+/** Catégories distinctes des exercices d'une Séance (projection dérivée des exercices, jamais stockée sur la Séance). */
+export function sessionCategoryIds(record: Pick<CatalogueSessionRecord, "structure">): readonly string[] {
+  const ids: string[] = [];
+  for (const exercise of structureExercises(record.structure).filter(isExercise)) if (exercise.categoryId && !ids.includes(exercise.categoryId)) ids.push(exercise.categoryId);
+  return ids;
+}
+
+/** Clé d'un mouvement : son Mouvement source, sinon l'occurrence elle-même (ancienne donnée sans Mouvement). */
+const movementKeyOf = (exercise: Activity) => exercise.sourceMovementId ?? `occurrence:${exercise.id}`;
+
+/**
+ * D-600 / D-601 : mouvements distincts dans l'ordre de la composition — noms (ligne 3) et images (mosaïque ; un mouvement sans
+ * image est ignoré de la mosaïque, pas de la ligne 3).
+ */
+export function distinctMovementsOf(exercises: readonly Activity[]): { mosaic: CatalogueMosaicImage[]; movementNames: string[] } {
+  const seen = new Set<string>();
+  const mosaic: CatalogueMosaicImage[] = [];
+  const movementNames: string[] = [];
+  for (const exercise of exercises) {
+    const key = movementKeyOf(exercise);
+    if (seen.has(key)) continue;
+    seen.add(key);
+    if (exercise.name.trim().length > 0) movementNames.push(exercise.name);
+    const first = exercise.media?.[0];
+    const source = firstMediaPreviewSource(exercise.media);
+    if (first && source) mosaic.push({ key, uri: source.uri, isVideo: source.isVideo, view: first.asset.view ?? null });
+  }
+  return { mosaic, movementNames };
+}
+
+/**
+ * D-601 / D-602 : noms des formats de la séance — Format porté par un Circuit (ou son modèle d'origine) ou par un Exercice,
+ * distincts, dans l'ordre de la composition.
+ */
+export function formatNamesOf(elements: readonly StructureElement<Activity>[]): string[] {
+  const keys: FormatModelKey[] = [];
+  const add = (key: FormatModelKey | null | undefined) => {
+    if (key && !keys.includes(key)) keys.push(key);
+  };
+  const circuit = (value: StructureCircuit<Activity>) => {
+    add(value.format?.key ?? value.originModel ?? null);
+    for (const exercise of value.exercises) add(exercise.format?.key ?? null);
+  };
+  for (const element of elements) {
+    if (element.kind === "EXERCISE") add(element.exercise.format?.key ?? null);
+    else if (element.kind === "CIRCUIT") circuit(element.circuit);
+    else
+      for (const member of element.cycle.members) {
+        if (member.kind === "CIRCUIT") circuit(member.circuit);
+        else add(member.exercise.format?.key ?? null);
+      }
+  }
+  return keys.map((key) => strings.screens.sessionModels.cards[key].title);
+}
+
 export function projectSessionForCatalogue(
   record: CatalogueSessionRecord,
   categoriesById: ReadonlyMap<string, CatalogueCategoryRef>,
@@ -264,11 +395,15 @@ export function projectSessionForCatalogue(
   const format = FREE_SESSION_FORMAT;
   const media = exercises.map((exercise) => firstMediaPreviewSource(exercise.media)).find((source) => source !== null);
   const visual: CatalogueVisual = media ? { kind: "MEDIA", source: media } : { kind: "FORMAT", format };
+  const { mosaic, movementNames } = distinctMovementsOf(exercises);
+  const formatNames = formatNamesOf(record.structure.elements);
 
   const summaries = exercises.map((exercise) =>
     formatOccurrenceSummary({ executionParameters: exercise.executionParameters, phasesToVerify: exercise.phasesToVerify }),
   );
   const incomplete = summaries.some(isIncompleteSummary);
+  const duration = computeStructureDuration(record.structure);
+  const forTimeBound = forTimeBoundOf(record.structure.elements, duration);
   return {
     id: record.id,
     name: record.name,
@@ -281,10 +416,44 @@ export function projectSessionForCatalogue(
     bodyZoneIds,
     format,
     visual,
+    mosaic,
+    movementNames,
+    formatNames,
     shownCircuitCount: shownCircuitCountOf(record.structure),
-    duration: computeStructureDuration(record.structure),
+    duration,
+    ...(forTimeBound !== undefined ? { forTimeBound } : {}),
     tree: projectSessionTree(record),
     incomplete,
     toVerify: !incomplete && summaries.some(isToVerifySummary),
   };
+}
+
+/**
+ * Recette du 22/11/2026 (constat b — Hermann : « Modifier une séance dans le catalogue modifie la séance dans la routine (OK), les
+ * occurrences non-exécutées (OK), mais aussi les occurrences exécutées (KO) ») : projection d'une Séance telle qu'elle a été
+ * exécutée, depuis son instantané (FMT-06 : modifier la Séance ne modifie pas rétroactivement une exécution). Composition, Zones,
+ * Catégories et durée viennent de l'instantané ; aucun média (la carte de l'Agenda n'en montre pas).
+ */
+export function projectSnapshotForCatalogue(
+  snapshot: SessionSnapshot,
+  categoriesById: ReadonlyMap<string, CatalogueCategoryRef>,
+): SessionCatalogueProjection {
+  let position = 0;
+  const structure = mapStructure(snapshot.structure, (item: SessionSnapshotExercise): Activity => ({
+    id: item.id,
+    type: item.type,
+    structuralPosition: "IN_TOUR",
+    position: position++,
+    name: item.exercise?.name ?? "",
+    executionParameters: item.executionParameters,
+    postActivityRecoverySeconds: item.postActivityRecoverySeconds,
+    instruction: null,
+    bodyZoneIds: item.exercise?.bodyZoneIds ?? [],
+    categoryId: item.exercise?.categoryId ?? null,
+    format: item.format,
+  }));
+  return projectSessionForCatalogue(
+    { id: snapshot.sessionId, name: snapshot.name, color: SESSION_COLORS[0], labelId: null, status: "ACTIVE", archivedAt: null, updatedAt: "", structure },
+    categoriesById,
+  );
 }

@@ -91,7 +91,7 @@ describe("PRE-6 3.3 — N hérité dans la Feuille des paramètres", () => {
     // Re-choisir Identiques (option déjà sélectionnée) n'ouvre pas non plus le réglage.
     fireEvent.press(get(`${CONTROL}-UNIFORM`));
     expect(query(`${STEPPER}-increment`)).toBeNull();
-    expect(StyleSheet.flatten(get(CONTROL).props.style).height).toBe(32);
+    expect(StyleSheet.flatten(get(CONTROL).props.style).height).toBe(38); // Recette iPhone du 28/11/2026 (textes à 13, cadres à 32).
     expect(validated(onApply).series).toMatchObject({ kind: "UNIFORM", count: 3 });
   });
 
@@ -104,7 +104,7 @@ describe("PRE-6 3.3 — N hérité dans la Feuille des paramètres", () => {
       activate();
       expect(query(`${STEPPER}-field`)).toBeNull();
       expect(query(`${STEPPER}-increment`)).toBeNull();
-      expect(StyleSheet.flatten(get(CONTROL).props.style).height).toBe(32);
+      expect(StyleSheet.flatten(get(CONTROL).props.style).height).toBe(38); // Recette iPhone du 28/11/2026 (textes à 13, cadres à 32).
       expect(get(`${CONTROL}-VARIABLE-chevron`).props.accessibilityState).toMatchObject({ disabled: false });
       expect(get(TOGGLE).props.accessibilityState).toMatchObject({ disabled: true });
     }

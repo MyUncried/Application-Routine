@@ -989,6 +989,20 @@
       "runtime": "Read-only Figma MCP download_assets of 6214:3572 on 2026-10-28; root attributes removed"
     },
     {
+      "key": "catalogue.sessionCard.movements",
+      "file": "icon-carte-seance-haltere",
+      "figmaNodeId": "13178:28139",
+      "figmaName": "Icône — Exercices — haltère",
+      "figmaStatus": "MCP_VECTOR_EXPORT",
+      "sourceComponentNodeId": "13168:28159",
+      "width": 12,
+      "height": 16,
+      "usage": [
+        "Carte de séance du catalogue — ligne 3, noms des mouvements (D-601, 25/11/2026)"
+      ],
+      "runtime": "Read-only Figma MCP get_design_context of 13168:28159 on 2026-11-25; preserveAspectRatio/overflow/style root attributes removed"
+    },
+    {
       "key": "catalogue.session.duration",
       "file": "icon-catalogue-sablier",
       "figmaNodeId": "6214:3556",
@@ -1095,6 +1109,370 @@
       ]
     },
     {
+      "key": "library.chevron.go",
+      "file": "icon-bibliotheque-chevron-aller",
+      "figmaNodeId": "12119:25649",
+      "figmaName": "Chevron — Aller",
+      "figmaStatus": "MCP_VECTOR_EXPORT",
+      "sourceComponentNodeId": "12119:25611",
+      "width": 7.8,
+      "height": 13.8,
+      "usage": [
+        "Profil — lignes Bibliothèques (Ajouter, Envoyer, bibliothèque installée) ; Bibliothèque installée — lignes Mouvement (12098:115) (correction du 11/11/2026, mise en page Figma des écrans Bibliothèques)"
+      ],
+      "runtime": "Read-only Figma MCP get_design_context assets (curl) on 2026-11-11; root attributes preserveAspectRatio/overflow/style removed, double-encoded id repaired"
+    },
+    {
+      "key": "library.chevron.goSmall",
+      "file": "icon-bibliotheque-chevron-aller-petit",
+      "figmaNodeId": "12116:25097",
+      "figmaName": "Chevron — Aller",
+      "figmaStatus": "MCP_VECTOR_EXPORT",
+      "sourceComponentNodeId": "12116:25073",
+      "width": 5.50003,
+      "height": 11.5001,
+      "usage": [
+        "Ajouter une bibliothèque — cartes Depuis un fichier / Depuis l'administration (PC) (correction du 11/11/2026, mise en page Figma des écrans Bibliothèques)"
+      ],
+      "runtime": "Read-only Figma MCP get_design_context assets (curl) on 2026-11-11; root attributes preserveAspectRatio/overflow/style removed, double-encoded id repaired"
+    },
+    {
+      "key": "library.add",
+      "file": "icon-bibliotheque-ajouter",
+      "figmaNodeId": "12119:25658",
+      "figmaName": "Icône — Ajouter",
+      "figmaStatus": "MCP_VECTOR_EXPORT",
+      "sourceComponentNodeId": "12119:25611",
+      "width": 14.5,
+      "height": 14.5,
+      "usage": [
+        "Profil — ligne « Ajouter une bibliothèque » (correction du 11/11/2026, mise en page Figma des écrans Bibliothèques)"
+      ],
+      "runtime": "Read-only Figma MCP get_design_context assets (curl) on 2026-11-11; root attributes preserveAspectRatio/overflow/style removed, double-encoded id repaired"
+    },
+    {
+      "key": "library.send",
+      "file": "icon-bibliotheque-envoyer",
+      "figmaNodeId": "12119:25659",
+      "figmaName": "Icône — Envoyer",
+      "figmaStatus": "MCP_VECTOR_EXPORT",
+      "sourceComponentNodeId": "12119:25611",
+      "width": 15.5,
+      "height": 15.5,
+      "usage": [
+        "Profil — ligne « Envoyer mes mouvements » (correction du 11/11/2026, mise en page Figma des écrans Bibliothèques)"
+      ],
+      "runtime": "Read-only Figma MCP get_design_context assets (curl) on 2026-11-11; root attributes preserveAspectRatio/overflow/style removed, double-encoded id repaired"
+    },
+    {
+      "key": "library.book.profile",
+      "file": "icon-bibliotheque-livre-profil",
+      "figmaNodeId": "12119:25646",
+      "figmaName": "Icône — Fitness",
+      "figmaStatus": "MCP_VECTOR_EXPORT",
+      "sourceComponentNodeId": "12119:25611",
+      "width": 18.5,
+      "height": 14.5984,
+      "usage": [
+        "Profil — ligne d'une bibliothèque installée (trait #595966) (correction du 11/11/2026, mise en page Figma des écrans Bibliothèques)"
+      ],
+      "runtime": "Read-only Figma MCP get_design_context assets (curl) on 2026-11-11; root attributes preserveAspectRatio/overflow/style removed, double-encoded id repaired"
+    },
+    {
+      "key": "library.book",
+      "file": "icon-bibliotheque-livre",
+      "figmaNodeId": "12118:25145",
+      "figmaName": "Icône — Fitness",
+      "figmaStatus": "MCP_VECTOR_EXPORT",
+      "sourceComponentNodeId": "12118:25124",
+      "width": 18.5,
+      "height": 14.5984,
+      "usage": [
+        "Bibliothèques disponibles — icône de chaque bibliothèque (trait #595E66) (correction du 11/11/2026, mise en page Figma des écrans Bibliothèques)"
+      ],
+      "runtime": "Read-only Figma MCP get_design_context assets (curl) on 2026-11-11; root attributes preserveAspectRatio/overflow/style removed, double-encoded id repaired"
+    },
+    {
+      "key": "library.book.empty",
+      "file": "icon-bibliotheque-livre-vide",
+      "figmaNodeId": "12119:25297",
+      "figmaName": "Icône — Bibliothèque",
+      "figmaStatus": "MCP_VECTOR_EXPORT",
+      "sourceComponentNodeId": "12119:25277",
+      "width": 19,
+      "height": 15.0984,
+      "usage": [
+        "Bibliothèques disponibles — liste vide (pastille) (correction du 11/11/2026, mise en page Figma des écrans Bibliothèques)"
+      ],
+      "runtime": "Read-only Figma MCP get_design_context assets (curl) on 2026-11-11; root attributes preserveAspectRatio/overflow/style removed, double-encoded id repaired"
+    },
+    {
+      "key": "library.book.source",
+      "file": "icon-bibliotheque-source",
+      "figmaNodeId": "12119:25409",
+      "figmaName": "Icône — Bibliothèque",
+      "figmaStatus": "MCP_VECTOR_EXPORT",
+      "sourceComponentNodeId": "12119:25304",
+      "width": 17.4,
+      "height": 14.3997,
+      "usage": [
+        "Mouvement importé — pastille « Bibliothèque · rév. N » (correction du 11/11/2026, mise en page Figma des écrans Bibliothèques)"
+      ],
+      "runtime": "Read-only Figma MCP get_design_context assets (curl) on 2026-11-11; root attributes preserveAspectRatio/overflow/style removed, double-encoded id repaired"
+    },
+    {
+      "key": "library.file",
+      "file": "icon-bibliotheque-fichier",
+      "figmaNodeId": "12116:25094",
+      "figmaName": "Icône — Depuis un fichier",
+      "figmaStatus": "MCP_VECTOR_EXPORT",
+      "sourceComponentNodeId": "12116:25073",
+      "width": 13.5,
+      "height": 17.5,
+      "usage": [
+        "Ajouter une bibliothèque — Depuis un fichier (correction du 11/11/2026, mise en page Figma des écrans Bibliothèques)"
+      ],
+      "runtime": "Read-only Figma MCP get_design_context assets (curl) on 2026-11-11; root attributes preserveAspectRatio/overflow/style removed, double-encoded id repaired"
+    },
+    {
+      "key": "library.computer",
+      "file": "icon-bibliotheque-pc",
+      "figmaNodeId": "12116:25099",
+      "figmaName": "Icône — Depuis l’administration (PC)",
+      "figmaStatus": "MCP_VECTOR_EXPORT",
+      "sourceComponentNodeId": "12116:25073",
+      "width": 17.5,
+      "height": 13.5,
+      "usage": [
+        "Ajouter une bibliothèque — Depuis l'administration (PC) (correction du 11/11/2026, mise en page Figma des écrans Bibliothèques)"
+      ],
+      "runtime": "Read-only Figma MCP get_design_context assets (curl) on 2026-11-11; root attributes preserveAspectRatio/overflow/style removed, double-encoded id repaired"
+    },
+    {
+      "key": "library.success",
+      "file": "icon-bibliotheque-succes",
+      "figmaNodeId": "12116:25195",
+      "figmaName": "Coche — Succès",
+      "figmaStatus": "MCP_VECTOR_EXPORT",
+      "sourceComponentNodeId": "12116:25175",
+      "width": 21.0001,
+      "height": 18.0001,
+      "usage": [
+        "Connecté, Installation terminée (12118:25220), Mise à jour appliquée (12118:25370), envoi réussi (correction du 11/11/2026, mise en page Figma des écrans Bibliothèques)"
+      ],
+      "runtime": "Read-only Figma MCP get_design_context assets (curl) on 2026-11-11; root attributes preserveAspectRatio/overflow/style removed, double-encoded id repaired"
+    },
+    {
+      "key": "library.error",
+      "file": "icon-bibliotheque-erreur",
+      "figmaNodeId": "12116:25233",
+      "figmaName": "Icône — Erreur",
+      "figmaStatus": "MCP_VECTOR_EXPORT",
+      "sourceComponentNodeId": "12116:25200",
+      "width": 17.5,
+      "height": 15.5,
+      "usage": [
+        "Encarts d'erreur : Code refusé, Fichier invalide (12119:25182) (correction du 11/11/2026, mise en page Figma des écrans Bibliothèques)"
+      ],
+      "runtime": "Read-only Figma MCP get_design_context assets (curl) on 2026-11-11; root attributes preserveAspectRatio/overflow/style removed, double-encoded id repaired"
+    },
+    {
+      "key": "library.warning",
+      "file": "icon-bibliotheque-avertissement",
+      "figmaNodeId": "12118:25201",
+      "figmaName": "Icône — Avertissement",
+      "figmaStatus": "MCP_VECTOR_EXPORT",
+      "sourceComponentNodeId": "12118:25170",
+      "width": 17.5,
+      "height": 15.5,
+      "usage": [
+        "Encarts d'avertissement : Propriétaire inconnu (correction du 11/11/2026, mise en page Figma des écrans Bibliothèques)"
+      ],
+      "runtime": "Read-only Figma MCP get_design_context assets (curl) on 2026-11-11; root attributes preserveAspectRatio/overflow/style removed, double-encoded id repaired"
+    },
+    {
+      "key": "library.wifiOff",
+      "file": "icon-bibliotheque-wifi",
+      "figmaNodeId": "12116:25258",
+      "figmaName": "Icône — Wi-Fi",
+      "figmaStatus": "MCP_VECTOR_EXPORT",
+      "sourceComponentNodeId": "12116:25238",
+      "width": 18,
+      "height": 16,
+      "usage": [
+        "Connexion — PC introuvable sur le Wi-Fi (pastille) (correction du 11/11/2026, mise en page Figma des écrans Bibliothèques)"
+      ],
+      "runtime": "Read-only Figma MCP get_design_context assets (curl) on 2026-11-11; root attributes preserveAspectRatio/overflow/style removed, double-encoded id repaired"
+    },
+    {
+      "key": "library.resume",
+      "file": "icon-bibliotheque-reprise",
+      "figmaNodeId": "12119:25266",
+      "figmaName": "Icône — Reprise",
+      "figmaStatus": "MCP_VECTOR_EXPORT",
+      "sourceComponentNodeId": "12119:25245",
+      "width": 13.5002,
+      "height": 13.5002,
+      "usage": [
+        "Reprise après interruption — pastille de la carte (correction du 11/11/2026, mise en page Figma des écrans Bibliothèques)"
+      ],
+      "runtime": "Read-only Figma MCP get_design_context assets (curl) on 2026-11-11; root attributes preserveAspectRatio/overflow/style removed, double-encoded id repaired"
+    },
+    {
+      "key": "profile.avatarInitials",
+      "file": "icon-profil-avatar-initiales",
+      "figmaNodeId": "12119:25615",
+      "figmaName": "Avatar — Initiales",
+      "figmaStatus": "MCP_VECTOR_EXPORT",
+      "sourceComponentNodeId": "12119:25611",
+      "width": 64,
+      "height": 64,
+      "usage": [
+        "Modifier le profil — fond de l’avatar sans photo (alignement Figma du 11/11/2026)"
+      ],
+      "runtime": "Read-only Figma MCP get_design_context assets (curl) on 2026-11-11; root attributes preserveAspectRatio/overflow/style removed, double-encoded id repaired"
+    },
+    {
+      "key": "profile.photoCamera",
+      "file": "icon-profil-appareil-photo",
+      "figmaNodeId": "12119:25618",
+      "figmaName": "Icône appareil photo",
+      "figmaStatus": "MCP_VECTOR_EXPORT",
+      "sourceComponentNodeId": "12119:25611",
+      "width": 16,
+      "height": 16,
+      "usage": [
+        "Modifier le profil — pastille « Modifier la photo » (alignement Figma du 11/11/2026)"
+      ],
+      "runtime": "Read-only Figma MCP get_design_context assets (curl) on 2026-11-11; root attributes preserveAspectRatio/overflow/style removed, double-encoded id repaired"
+    },
+    {
+      "key": "profile.silhouetteMale",
+      "file": "icon-profil-silhouette-homme",
+      "figmaNodeId": "12119:25625",
+      "figmaName": "Tracé — silhouette homme",
+      "figmaStatus": "MCP_VECTOR_EXPORT",
+      "sourceComponentNodeId": "12119:25611",
+      "width": 9.30769,
+      "height": 27.5,
+      "usage": [
+        "Modifier le profil — choix de silhouette homme, teinté selon la sélection (alignement Figma du 11/11/2026)"
+      ],
+      "runtime": "Read-only Figma MCP get_design_context assets (curl) on 2026-11-11; root attributes preserveAspectRatio/overflow/style removed, double-encoded id repaired"
+    },
+    {
+      "key": "profile.silhouetteFemale",
+      "file": "icon-profil-silhouette-femme",
+      "figmaNodeId": "12119:25627",
+      "figmaName": "Tracé — silhouette femme",
+      "figmaStatus": "MCP_VECTOR_EXPORT",
+      "sourceComponentNodeId": "12119:25611",
+      "width": 9.01882,
+      "height": 27.5,
+      "usage": [
+        "Modifier le profil — choix de silhouette femme, teinté selon la sélection (alignement Figma du 11/11/2026)"
+      ],
+      "runtime": "Read-only Figma MCP get_design_context assets (curl) on 2026-11-11; root attributes preserveAspectRatio/overflow/style removed, double-encoded id repaired"
+    },
+    {
+      "key": "library.listPlus",
+      "file": "icon-bibliotheque-liste-plus",
+      "figmaNodeId": "12214:26126",
+      "figmaName": "Icône — list-plus",
+      "figmaStatus": "MCP_VECTOR_EXPORT",
+      "sourceComponentNodeId": "12214:26122",
+      "width": 20,
+      "height": 20,
+      "usage": [
+        "Ajouter des mouvements (normal) — Bibliothèques personnelles, 12/11/2026"
+      ],
+      "runtime": "Read-only Figma MCP get_design_context assets (curl) on 2026-11-12; root attributes preserveAspectRatio/overflow/style and layer ids removed"
+    },
+    {
+      "key": "library.listPlusSelected",
+      "file": "icon-bibliotheque-liste-plus-selection",
+      "figmaNodeId": "12230:26279",
+      "figmaName": "Icône — list-plus",
+      "figmaStatus": "MCP_VECTOR_EXPORT",
+      "sourceComponentNodeId": "12230:26277",
+      "width": 20,
+      "height": 20,
+      "usage": [
+        "Ajouter des mouvements (sélectionné) — Bibliothèques personnelles, 12/11/2026"
+      ],
+      "runtime": "Read-only Figma MCP get_design_context assets (curl) on 2026-11-12; root attributes preserveAspectRatio/overflow/style and layer ids removed"
+    },
+    {
+      "key": "screen.menuInactive",
+      "file": "icon-menu-ecran-inactif",
+      "figmaNodeId": "12233:26280",
+      "figmaName": "DSF / Actions / Menu de l’écran — Inactif",
+      "figmaStatus": "MCP_VECTOR_EXPORT",
+      "sourceComponentNodeId": "12233:26280",
+      "width": 40,
+      "height": 32,
+      "usage": [
+        "Bouton « … » de l’en-tête, inactif (Créer une bibliothèque)"
+      ],
+      "runtime": "Read-only Figma MCP get_design_context assets (curl) on 2026-11-12; root attributes preserveAspectRatio/overflow/style and layer ids removed"
+    },
+    {
+      "key": "screen.menuActive",
+      "file": "icon-menu-ecran-actif",
+      "figmaNodeId": "12191:2106",
+      "figmaName": "DSF / Actions / Menu de l’écran — Actif",
+      "figmaStatus": "MCP_VECTOR_EXPORT",
+      "sourceComponentNodeId": "12191:2106",
+      "width": 40,
+      "height": 32,
+      "usage": [
+        "Bouton « … » de l’en-tête, actif (Ma bibliothèque, Modifier)"
+      ],
+      "runtime": "Read-only Figma MCP get_design_context assets (curl) on 2026-11-12; root attributes preserveAspectRatio/overflow/style and layer ids removed"
+    },
+    {
+      "key": "library.shareUsers",
+      "file": "icon-bibliotheque-utilisateurs",
+      "figmaNodeId": "12217:26267",
+      "figmaName": "Icône — Personne",
+      "figmaStatus": "MCP_VECTOR_EXPORT",
+      "sourceComponentNodeId": "12217:26236",
+      "width": 18,
+      "height": 18,
+      "usage": [
+        "Partager — Vers un ou des utilisateurs (grisé, opacité 40 % incluse)"
+      ],
+      "runtime": "Read-only Figma MCP get_design_context assets (curl) on 2026-11-12; root attributes preserveAspectRatio/overflow/style and layer ids removed"
+    },
+    {
+      "key": "library.shareSpaces",
+      "file": "icon-bibliotheque-espaces",
+      "figmaNodeId": "12240:26292",
+      "figmaName": "Icône — Personne",
+      "figmaStatus": "MCP_VECTOR_EXPORT",
+      "sourceComponentNodeId": "12217:26236",
+      "width": 18,
+      "height": 18,
+      "usage": [
+        "Partager — Vers un ou des espaces (grisé, opacité 40 % incluse)"
+      ],
+      "runtime": "Read-only Figma MCP get_design_context assets (curl) on 2026-11-12; root attributes preserveAspectRatio/overflow/style and layer ids removed"
+    },
+    {
+      "key": "library.sharePublic",
+      "file": "icon-bibliotheque-publique",
+      "figmaNodeId": "12240:26300",
+      "figmaName": "Icône — Personne",
+      "figmaStatus": "MCP_VECTOR_EXPORT",
+      "sourceComponentNodeId": "12217:26236",
+      "width": 18,
+      "height": 18,
+      "usage": [
+        "Partager — Publique (grisé, opacité 40 % incluse)"
+      ],
+      "runtime": "Read-only Figma MCP get_design_context assets (curl) on 2026-11-12; root attributes preserveAspectRatio/overflow/style and layer ids removed"
+    },
+    {
       "key": "actions.guidanceSound.normal",
       "file": "icon-guidage-sonore-light",
       "figmaNodeId": "12161:27703",
@@ -1158,6 +1536,85 @@
       "usage": [
         "Choix d’un son — son choisi"
       ]
+    },
+    {
+      "key": "icon.plan",
+      "file": "icon-planifier",
+      "figmaNodeId": "11004:43991",
+      "figmaName": "icon/planifier",
+      "figmaStatus": "EXACT_EXPORT",
+      "width": 24,
+      "height": 24,
+      "usage": [
+        "Calendrier — Semaine (1992:5101), action contextuelle Planifier"
+      ],
+      "runtime": "Exporté le 2026-11-13 (calques du pictogramme seuls) ; tracé de la maquette du 20/11/2026 (D-538, « + » recentré sous le bandeau, y = 16,5), affiché en 18 ; CalendarWeekScreen, JournalScreen (CommandCircle)"
+    },
+    {
+      "key": "icon.today",
+      "file": "icon-aujourdhui",
+      "figmaNodeId": "12779:24842",
+      "figmaName": "icon/aujourd’hui",
+      "figmaStatus": "DERIVED_DRAWING",
+      "width": 24,
+      "height": 24,
+      "usage": [
+        "Agenda — zone de contexte, bouton « Aujourd’hui » (D-538)"
+      ],
+      "note": "Calendrier du composant sans le chiffre du jour : le chiffre (Inter gras 9) est un texte posé par TodayIcon, car il suit la date du jour. Teinté #333333 (jour courant) ou #0508E5 (autre jour)."
+    },
+    {
+      "key": "icon.routineFilter",
+      "file": "icon-filtre-routine",
+      "figmaNodeId": "12794:49374",
+      "figmaName": "icon/filtre-routine — État=Inactif",
+      "figmaStatus": "DERIVED_DRAWING",
+      "width": 24,
+      "height": 24,
+      "usage": [
+        "Agenda — filtre par routine, sans filtre (D-539)"
+      ],
+      "note": "Tracé de l’export Figma (18 × 16,5) recentré dans la boîte de 24 du composant ; contour #0508E5 (D-555, 21/11/2026 : « Avec les traits bleus » ; #333333 jusqu’au 20/11/2026), trait 1,5."
+    },
+    {
+      "key": "icon.routineFilterActive",
+      "file": "icon-filtre-routine-actif",
+      "figmaNodeId": "12794:49376",
+      "figmaName": "icon/filtre-routine — État=Actif (filtre en cours)",
+      "figmaStatus": "DERIVED_DRAWING",
+      "width": 24,
+      "height": 24,
+      "usage": [
+        "Agenda — filtre par routine actif (D-539)"
+      ],
+      "note": "Même tracé, silhouette pleine #0508E5."
+    },
+    {
+      "key": "icon.agendaStopwatch",
+      "file": "icon-agenda-chronometre",
+      "figmaNodeId": "12580:27335",
+      "figmaName": "Agenda — Planning (proposition) — chronomètre de la carte de routine",
+      "figmaStatus": "MCP_VECTOR_EXPORT",
+      "width": 10.8333,
+      "height": 12.5833,
+      "usage": [
+        "Agenda — carte de routine, bloc heure / durée (chronomètre 14)"
+      ],
+      "runtime": "Exporté le 2026-11-19 par le MCP Figma depuis l’écran 12580:27335 (identifiant du nœud de l’icône non relevé) ; RoutineAgendaCard"
+    },
+    {
+      "key": "catalogue.sessionCard.duration",
+      "file": "icon-carte-seance-chronometre",
+      "figmaNodeId": "12580:27335",
+      "figmaName": "Agenda — Planning (proposition) — chronomètre de la carte de routine (trait fin)",
+      "figmaStatus": "MCP_VECTOR_EXPORT",
+      "width": 10.8333,
+      "height": 12.5833,
+      "usage": [
+        "Carte de séance (SessionCard) — ligne 2, durée (D-601 ; recette iPhone du 26/11/2026 : traits aussi fins que ceux de l’haltère)"
+      ],
+      "note": "Même tracé que icon-agenda-chronometre ; seule l’épaisseur de trait change (0,6 au lieu de 1,5, soit ≈ 0,67 pt affiché à 14 ; traits de l’haltère 12 × 16 : ≈ 0,57 à 0,77 pt). La carte de routine de l’Agenda garde l’icône d’origine.",
+      "runtime": "Dérivé le 2026-11-26 de icon-agenda-chronometre (attribut stroke-width seul) ; SessionCard"
     },
     {
       "key": "execution.pause",
@@ -1291,6 +1748,188 @@
         "Exécution — Suivant mis en avant (Répétitions)"
       ],
       "note": "Recette du 13/11/2026 : fond bleu KODJO, symbole blanc."
+    },
+    {
+      "key": "execution.forTime.pause",
+      "file": "execution-pause-56",
+      "figmaNodeId": "8982:15852",
+      "figmaName": "Mettre en pause",
+      "figmaStatus": "EXPORTED",
+      "sourceComponentNodeId": "8982:15849",
+      "width": 71.5556,
+      "height": 71.5556,
+      "usage": [
+        "Exécution For time — Pause (56, ombre comprise)"
+      ],
+      "note": "PRE-11, correction 3 du 14/11/2026 : export MCP Figma en lecture seule."
+    },
+    {
+      "key": "execution.forTime.pauseDisabled",
+      "file": "execution-pause-desactive",
+      "figmaNodeId": "8982:15852",
+      "figmaName": "Mettre en pause — désactivé",
+      "figmaStatus": "EXPORTED",
+      "sourceComponentNodeId": "8982:15849",
+      "width": 49,
+      "height": 49,
+      "usage": [
+        "Exécution For time — Pause désactivée (48)"
+      ],
+      "note": "Registre ch07, 16/11/2026 (« désactiver le bouton pause ») : export MCP Figma en lecture seule."
+    },
+    {
+      "key": "execution.forTime.next72",
+      "file": "execution-suivant-72",
+      "figmaNodeId": "12556:29192",
+      "figmaName": "Dérivé de « DSF / Actions / Bouton Suivant — série suivante (72) » et de « Mettre en pause »",
+      "figmaStatus": "DERIVED_DRAWING",
+      "sourceComponentNodeId": "11990:24925",
+      "width": 72,
+      "height": 72,
+      "usage": [
+        "Exécution For time — Suivant du buy-in, du buy-out et des exercices de la boucle avant le dernier du tour (72)"
+      ],
+      "note": "Recette du 17/11/2026 (ft-buyin : « remplacer le bouton \"+Tour\" par le bouton \"Suivant\" classique, à la même taille que le bouton \"+ Tour\" ») ; seconde recette du 17/11/2026 (ftr-mention : « IL doit être fond bleu, symbole blanc, respecter l'épaisseur des traits (cf. bouton pause) ») : disque bleu plein, traits blancs de 6. [Export Figma, fond blanc et contour bleu — remplacé.]"
+    },
+    {
+      "key": "execution.forTime.next72Inactive",
+      "file": "execution-suivant-72-inactif",
+      "figmaNodeId": "12556:29192",
+      "figmaName": "Dérivé de « DSF / Actions / Bouton Suivant — série suivante (72) » et de « Bouton + Tour — Désactivé »",
+      "figmaStatus": "DERIVED_DRAWING",
+      "sourceComponentNodeId": "12548:29211",
+      "width": 72,
+      "height": 72,
+      "usage": [
+        "Exécution For time — Suivant inactif pendant un exercice en durée du buy-in ou du buy-out (72)"
+      ],
+      "note": "Mission du 17/11/2026 (ftr-suivant-boucle, règle 4 : « Buy-in ou buy-out en durée : Suivant inactif ») : fond blanc, contour et symbole #B4B9C4."
+    },
+    {
+      "key": "execution.forTime.resetInactive",
+      "file": "execution-reinitialiser-inactif",
+      "figmaNodeId": "8982:15859",
+      "figmaName": "Réinitialiser la séance — confirmation",
+      "figmaStatus": "EXPORTED",
+      "sourceComponentNodeId": "8982:15849",
+      "width": 48,
+      "height": 48,
+      "usage": [
+        "Exécution For time — Réinitialiser inactif"
+      ],
+      "note": "PRE-11, correction 3 du 14/11/2026 : export MCP Figma en lecture seule."
+    },
+    {
+      "key": "execution.forTime.success",
+      "file": "execution-succes",
+      "figmaNodeId": "12327:26212",
+      "figmaName": "Succès — Exercice terminé",
+      "figmaStatus": "EXPORTED",
+      "sourceComponentNodeId": "8982:15849",
+      "width": 72,
+      "height": 72,
+      "usage": [
+        "Exécution For time — ✓ valide l’étape sans saisie"
+      ],
+      "note": "PRE-11, correction 3 du 14/11/2026 : export MCP Figma en lecture seule."
+    },
+    {
+      "key": "execution.forTime.successInactive",
+      "file": "execution-succes-inactif",
+      "figmaNodeId": "12327:26212",
+      "figmaName": "Dérivé de « Succès — Exercice terminé » et de « Réinitialiser la séance — confirmation »",
+      "figmaStatus": "DERIVED_DRAWING",
+      "sourceComponentNodeId": "8982:15849",
+      "width": 48,
+      "height": 48,
+      "usage": [
+        "Exécution For time — ✓ inactif en Pause"
+      ],
+      "note": "PRE-11, correction 3 du 14/11/2026 : absent du Figma (l’écran « En pause » 12283:26364 montre « Activité suivante ») ; contour et symbole #B4B9C4."
+    },
+    {
+      "key": "floatingCreate.calendar",
+      "file": "fab-calendrier",
+      "figmaNodeId": "13039:49713",
+      "figmaName": "icon/calendrier (bouton flottant — Créer, Contenu=Calendrier)",
+      "figmaStatus": "EXPORTED",
+      "sourceComponentNodeId": "13039:49732",
+      "width": 28,
+      "height": 28,
+      "usage": [
+        "Bouton flottant « Créer » — Journal et Agenda (calendrier « + »)"
+      ],
+      "note": "UI-FAB-01 du 24/11/2026 : export MCP Figma en lecture seule ; le « + » est dessiné par le composant."
+    },
+    {
+      "key": "floatingCreate.movement",
+      "file": "fab-mouvement",
+      "figmaNodeId": "13039:49724",
+      "figmaName": "Pictogramme — mouvement (bouton flottant — Créer, Contenu=Mouvement)",
+      "figmaStatus": "EXPORTED",
+      "sourceComponentNodeId": "13039:49732",
+      "width": 25.7608,
+      "height": 27.8,
+      "usage": [
+        "Bouton flottant « Créer » — Catalogue des mouvements (silhouette « + »)"
+      ],
+      "note": "UI-FAB-01 du 24/11/2026 : export MCP Figma en lecture seule ; image débordant du trait (23,96 × 26 dans Figma)."
+    },
+    {
+      "key": "agenda.state.play",
+      "file": "agenda-etat-lecture",
+      "figmaNodeId": "13149:26915",
+      "figmaName": "Icône d’état — Démarrer / Rattraper (triangle)",
+      "figmaStatus": "MCP_VECTOR_EXPORT",
+      "sourceComponentNodeId": "13149:26915",
+      "width": 10,
+      "height": 12,
+      "usage": [
+        "Agenda — icône Démarrer / Rattraper (D-599) ; carte de séance du catalogue — Démarrer (D-602)"
+      ],
+      "runtime": "Read-only Figma MCP export of the legend 13149:26915 (columns Option 2 / Appuyé) on 2026-11-24; tinted by token"
+    },
+    {
+      "key": "agenda.state.completed",
+      "file": "agenda-etat-coche",
+      "figmaNodeId": "13149:26915",
+      "figmaName": "Icône d’état — Complétée (coche)",
+      "figmaStatus": "MCP_VECTOR_EXPORT",
+      "sourceComponentNodeId": "13149:26915",
+      "width": 14,
+      "height": 11,
+      "usage": [
+        "Agenda — icône Complétée (D-599)"
+      ],
+      "runtime": "Read-only Figma MCP export of the legend 13149:26915 (columns Option 2 / Appuyé) on 2026-11-24; tinted by token"
+    },
+    {
+      "key": "agenda.state.deleted",
+      "file": "agenda-etat-croix",
+      "figmaNodeId": "13149:26915",
+      "figmaName": "Icône d’état — Supprimée (croix)",
+      "figmaStatus": "MCP_VECTOR_EXPORT",
+      "sourceComponentNodeId": "13149:26915",
+      "width": 10,
+      "height": 10,
+      "usage": [
+        "Agenda — icône Supprimée (D-599)"
+      ],
+      "runtime": "Read-only Figma MCP export of the legend 13149:26915 (columns Option 2 / Appuyé) on 2026-11-24; tinted by token"
+    },
+    {
+      "key": "agenda.state.expired",
+      "file": "agenda-etat-horloge",
+      "figmaNodeId": "13149:26915",
+      "figmaName": "Icône d’état — Expirée (horloge)",
+      "figmaStatus": "MCP_VECTOR_EXPORT",
+      "sourceComponentNodeId": "13149:26915",
+      "width": 16,
+      "height": 16,
+      "usage": [
+        "Agenda — icône Expirée (D-599)"
+      ],
+      "runtime": "Read-only Figma MCP export of the legend 13149:26915 (columns Option 2 / Appuyé) on 2026-11-24; tinted by token"
     }
   ],
   "branding": {

@@ -326,7 +326,7 @@ describe("Parcours Catalogue → Composition en modification (vrai navigateur, v
 
     // Aucun élément ni aucune valeur par défaut du parcours de CRÉATION.
     expect(screen.queryByLabelText(composition.name)).toBeNull();
-    expect(screen.queryByLabelText(composition.addActivity)).toBeNull();
+    expect(screen.queryByLabelText(strings.shared.floatingCreate.openCreateMenu)).toBeNull();
     expect(screen.queryByLabelText(composition.saveAction)).toBeNull();
     expect(screen.queryByText("10″")).toBeNull();
     expect(screen.queryByText("5″")).toBeNull();
@@ -359,7 +359,7 @@ describe("Parcours Catalogue → Composition en modification (vrai navigateur, v
     expect(screen.getByTestId("composition-session-duration").props.children).toBe("≈ 5′15″");
   });
 
-  it("4. restitue les Zones corporelles de l'Activité réhydratée, dans l'ordre du référentiel, sur sa propre ligne", async () => {
+  it("4. restitue les Zones corporelles de l'Activité réhydratée, dans l'ordre du référentiel, sur sa propre ligne [D-435 — remplacé le 29/11/2026 par D-582 : la carte n'affiche plus les zones]", async () => {
     renderCatalogueRouter();
     await flush();
 
@@ -371,13 +371,12 @@ describe("Parcours Catalogue → Composition en modification (vrai navigateur, v
     });
     await flush();
 
-    const zones = screen.getByTestId("composition-exercise-body-zones");
-    // Persistées dans l'ordre `dos, epaules` — restituées dans l'ordre du
-    // référentiel (`Épaules` order 1, `Dos` order 4).
-    expect(zones.props.children).toBe("Épaules · Dos");
-    // PRE-6 (story 5.1, D-435) : les zones occupent seules la ligne 3 de la carte, sur une seule ligne.
-    expect(zones.props.numberOfLines).toBe(1);
-    expect(screen.getByTestId("composition-exercise-zones-line")).toBeTruthy();
+    // D-582 (29/11/2026) : carte sur deux lignes — l'Activité réhydratée (zones persistées `dos, epaules`)
+    // est restituée, mais ses Zones corporelles ne sont plus affichées sur la carte (ni ligne 3, ni libellé).
+    expect(screen.getByText("Gainage persisté")).toBeTruthy();
+    expect(screen.queryByTestId("composition-exercise-body-zones")).toBeNull();
+    expect(screen.queryByTestId("composition-exercise-zones-line")).toBeNull();
+    expect(screen.queryByText("Épaules · Dos")).toBeNull();
   });
 
   it("5. n'écrit jamais rien à la simple ouverture d'une Séance (lecture seule — `create`/`update` rejettent si appelées)", async () => {

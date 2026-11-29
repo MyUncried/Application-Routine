@@ -21,6 +21,17 @@
         "APP_VARIANT": "bmad"
       }
     },
+    "recette-bmad": {
+      "developmentClient": false,
+      "distribution": "internal",
+      "ios": {
+        "simulator": false
+      },
+      "env": {
+        "APP_VARIANT": "bmad"
+      },
+      "channel": "recette-bmad"
+    },
     "preview": {
       "distribution": "internal",
       "channel": "stable",
@@ -30,6 +41,28 @@
     },
     "production": {
       "autoIncrement": true
+    },
+    "catalogue-recette": {
+      "developmentClient": false,
+      "distribution": "internal",
+      "ios": {
+        "simulator": false
+      },
+      "env": {
+        "APP_VARIANT": "catalogue",
+        "EXPO_PUBLIC_KODJO_CATALOGUE_IMPORT": "1"
+      }
+    },
+    "development-catalogue": {
+      "developmentClient": true,
+      "distribution": "internal",
+      "ios": {
+        "simulator": false
+      },
+      "env": {
+        "APP_VARIANT": "catalogue",
+        "EXPO_PUBLIC_KODJO_CATALOGUE_IMPORT": "1"
+      }
     },
     "review": {
       "developmentClient": false,

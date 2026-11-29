@@ -111,7 +111,7 @@ import {
   type WorkPhase,
 } from "./ExecutionParameters";
 import { invertTotalDuration, isTotalDurationInvertible, type TotalDurationInversion } from "./executionCalculations";
-import { normalizeLoad, reactivateLoad, REACTIVATED_LOAD_KG, roundLoadUp } from "./exerciseLoad";
+import { loadToFill, normalizeLoad, reactivateLoad, roundLoadUp } from "./exerciseLoad";
 import type { SideMode } from "@/domain/sessions/sideMode";
 import { codePointLength } from "@/domain/sessions/validation";
 
@@ -174,6 +174,8 @@ export type DraftWorkPhase = {
   readonly id: number;
   readonly label: string;
   readonly durationSeconds: number | null;
+  /** D-608 (D-573 point 6) : son de la phase désactivé (`WorkPhase.soundOff`) ; absent : son actif. */
+  readonly soundOff?: true;
 };
 
 export type ExecutionSheetDraft = {
@@ -238,6 +240,8 @@ export type ExecutionSheetDraft = {
   readonly disabledWorkPhases: readonly DraftWorkPhase[] | null;
   /** Charge Avec / Sans (AD-19) ; les `loadKg` restent portés sous Sans. */
   readonly loadEnabled: boolean;
+  /** D-607 (Tabata, 30/30, HIIT) : objectif de répétitions facultatif, distinct de la Cible ; absent : aucun. */
+  readonly repetitionsGoal?: number;
 };
 
 /** Copie des paramètres du parent à l'ouverture — aucune réserve héritée. */
@@ -300,10 +304,12 @@ export function openSheetDraft(parent: ExecutionParametersInput, options: OpenSh
       id: phase.id,
       label: phase.label,
       durationSeconds: phase.durationSeconds < WORK_PHASE_LIMITS.durationMin ? null : phase.durationSeconds,
+      ...(phase.soundOff === true ? { soundOff: true as const } : {}),
     })),
     nextPhaseId: openingNextPhaseId(workPhases, options.nextPhaseId),
     disabledWorkPhases: null,
     loadEnabled: parameters.loadEnabled,
+    ...(parameters.repetitionsGoal !== undefined ? { repetitionsGoal: parameters.repetitionsGoal } : {}),
   };
   // PRE-7 (D-446, remplace l'ouverture de D à renseigner d'A2.1) : la Cible est lue telle quelle,
   // liste de phases complète ou non (`requestedParameters(openSheetDraft(p))` = `p`).
@@ -339,6 +345,7 @@ export function requestedParameters(draft: ExecutionSheetDraft): ExecutionParame
     id: phase.id,
     label: phase.label,
     durationSeconds: phase.durationSeconds ?? 0,
+    ...(phase.soundOff === true ? { soundOff: true as const } : {}),
   }));
   return {
     version: EXECUTION_PARAMETERS_VERSION,
@@ -360,7 +367,14 @@ export function requestedParameters(draft: ExecutionSheetDraft): ExecutionParame
     countdownSeconds: draft.countdownSeconds,
     endSeconds: draft.endSeconds,
     loadEnabled: draft.loadEnabled,
+    ...(draft.repetitionsGoal !== undefined ? { repetitionsGoal: draft.repetitionsGoal } : {}),
   };
+}
+
+/** D-607 : objectif de répétitions facultatif — `null` le retire (aucun objectif). */
+export function setRepetitionsGoal(draft: ExecutionSheetDraft, value: number | null): ExecutionSheetDraft {
+  const { repetitionsGoal: _previous, ...rest } = draft;
+  return value === null || value < 1 ? rest : { ...rest, repetitionsGoal: Math.round(value) };
 }
 
 /**
@@ -628,8 +642,10 @@ export function setMode(draft: ExecutionSheetDraft, mode: ExecutionMode): Execut
     rows.map((row, index) => ({ ...row, target: targetFor(ids[index]!, row.target) }));
   // Recette PRE-9 n° 1 (29/10) : la création présélectionne Durée ; une Durée encore à renseigner
   // compte comme une création, pour garder la cible initiale 1 en Répétitions.
-  const isCreation = draft.mode === null || (draft.mode === "DURATION" && draft.uniform.target.kind === "UNSET");
-  const initialUniform = isCreation && mode === "REPETITIONS" && !draft.variable ? numberTarget(1) : unsetTarget();
+  // [Cible initiale 1 en Répétitions — remplacée le 26/11/2026, recette iPhone (après-midi), point D, Hermann : « A la sélection du
+  // mode dans la modale des paramètres d'exécution, ne pas mettre par défaut "1 rép." pour le nombre de répétitions, mais un cadre fond
+  // rouge avec un trait. » : la Cible reste à renseigner (« — » sur fond rouge, ✓ indisponible), comme en Durée.]
+  const initialUniform = unsetTarget();
   const uniformTarget =
     draft.uniform.target.kind === "FAILURE" || targetsById[draft.uniformId]?.[mode] !== undefined
       ? targetFor(draft.uniformId, draft.uniform.target)
@@ -906,10 +922,16 @@ export function sheetDraftResult(
   baseline: ExecutionParametersInput | null = null,
 ): SheetCommitResult {
   const normalized = normalizeWorkPhases(draft, defaultLabel);
-  const parameters = normalizeLoad(effectiveParameters(normalized));
-  return baseline === null
-    ? validateForSave(parameters, null)
-    : validateForSave(parameters, baseline, { baselineRowIndexes: baselineRowIndexes(normalized, baseline) });
+  const effective = effectiveParameters(normalized);
+  const parameters = normalizeLoad(effective);
+  const result =
+    baseline === null
+      ? validateForSave(parameters, null)
+      : validateForSave(parameters, baseline, { baselineRowIndexes: baselineRowIndexes(normalized, baseline) });
+  // Décision de Hermann du 16/11/2026 : « Avec » sans charge saisie bloque ✓ (charge à renseigner).
+  if (!loadToFill(effective)) return result;
+  const required: ExecutionParametersViolation = { code: "REQUIRED", field: "loadKg", level: "INPUT" };
+  return { ok: false, violations: [...(result.ok ? [] : result.violations), required] };
 }
 
 // --- PRE-5 story 2.1 : phases de l'exercice (AD-20, AD-25, FR-2 à FR-9) -------
@@ -1140,6 +1162,26 @@ export function setWorkPhaseDuration(
 }
 
 /**
+ * D-608 (D-573 point 6, Hermann, 26/11/2026 ; Formats § 9.10) : active ou désactive le son de la phase d'identité `phaseId`
+ * (bip et annonce du changement de phase à l'exécution). Phase inconnue : Brouillon inchangé.
+ */
+export function toggleWorkPhaseSound(draft: ExecutionSheetDraft, phaseId: number): ExecutionSheetDraft {
+  const index = workPhaseIndex(draft, phaseId);
+  if (index < 0) return draft;
+  return withWorkPhases(
+    draft,
+    draft.workPhases.map((phase, current) => {
+      if (current !== index) return phase;
+      if (phase.soundOff === true) {
+        const { soundOff: _soundOff, ...rest } = phase;
+        return rest;
+      }
+      return { ...phase, soundOff: true as const };
+    }),
+  );
+}
+
+/**
  * Normalisation des phases au ✓ (FR-9, AD-20, QN-3) : un libellé vide (après
  * suppression des espaces extérieurs) devient `defaultLabel(n)` selon sa
  * position, stocké ensuite comme un libellé ordinaire (sans `defaultLabel`, il
@@ -1164,28 +1206,12 @@ export function normalizeWorkPhases(draft: ExecutionSheetDraft, defaultLabel?: D
 // --- PRE-5 story 2.1 : charge (AD-19, FR-10 à FR-14, Δ16 à Δ20, Δ48) -----------
 
 /**
- * Pose une charge sur les seules valeurs à 0 de l'uniforme et de toutes les lignes
- * (actives, retirées, réservées) ; une charge positive conservée reste telle quelle.
- */
-function withLoadOnZeros(draft: ExecutionSheetDraft, loadKg: number): ExecutionSheetDraft {
-  const all = (rows: readonly SeriesRow[]) => rows.map((row) => (row.loadKg === 0 ? { ...row, loadKg } : row));
-  return {
-    ...draft,
-    uniform: draft.uniform.loadKg === 0 ? { ...draft.uniform, loadKg } : draft.uniform,
-    rows: all(draft.rows),
-    hiddenRows: all(draft.hiddenRows),
-    savedVariableRows: draft.savedVariableRows ? all(draft.savedVariableRows) : null,
-  };
-}
-
-/**
  * Charge Avec / Sans (FR-10, FR-14, AD-19). Sans : seules les valeurs restent,
  * conservées partout (D-249 ne s'applique pas à la charge). Avec : `reactivateLoad`
- * sur les paramètres demandés ; si toutes les valeurs étaient nulles (ou aucune
- * mémorisée), 0,25 kg est posé sur chaque valeur à 0 de l'uniforme et des lignes
- * (actives, retirées, réservées), sans écraser une charge positive conservée dans une
- * ligne retirée ou réservée ; sinon les valeurs sont restaurées telles quelles, zéros
- * compris. À N = 1 en état variable demandé, l'uniforme est pris d'abord.
+ * sur les paramètres demandés : les valeurs sont restaurées telles quelles, zéros compris ;
+ * toutes nulles (ou aucune mémorisée), la charge est à renseigner (`loadToFill`, décision de
+ * Hermann du 16/11/2026). [0,25 kg posé sur chaque valeur à 0 — remplacé le 16/11/2026.]
+ * À N = 1 en état variable demandé, l'uniforme est pris d'abord.
  */
 export function setLoadEnabled(draft: ExecutionSheetDraft, enabled: boolean): ExecutionSheetDraft {
   if (enabled === draft.loadEnabled) {
@@ -1195,13 +1221,8 @@ export function setLoadEnabled(draft: ExecutionSheetDraft, enabled: boolean): Ex
   if (!enabled) {
     return { ...uniform, loadEnabled: false, pendingRemoval: null };
   }
-  const requested = requestedParameters(uniform);
-  const reactivated = reactivateLoad(requested);
-  const before = seriesRowsOf(requested).map((row) => row.loadKg);
-  const after = seriesRowsOf(reactivated).map((row) => row.loadKg);
-  const restored = before.every((kg, index) => kg === after[index]);
-  const next = restored ? uniform : withLoadOnZeros(uniform, REACTIVATED_LOAD_KG);
-  return { ...next, loadEnabled: reactivated.loadEnabled, pendingRemoval: null };
+  const reactivated = reactivateLoad(requestedParameters(uniform));
+  return { ...uniform, loadEnabled: reactivated.loadEnabled, pendingRemoval: null };
 }
 
 /** Cible d'une saisie de charge : la charge commune, ou une ligne active désignée par son identité (AD-27). */
@@ -1240,14 +1261,13 @@ export function setLoadValue(draft: ExecutionSheetDraft, target: LoadValueTarget
 }
 
 /**
- * Règles du zéro à la fermeture du clavier (FR-14, AD-19) : `normalizeLoad` sur
- * les paramètres effectifs ; tout à 0 fait passer à Sans, sans modifier aucune
- * valeur. Sans effet (charge déjà Sans, ou une valeur positive) : Brouillon
- * inchangé, annulation en attente comprise.
+ * Fermeture du clavier d'une charge (FR-14, AD-19). Décision de Hermann du 16/11/2026 : une charge
+ * « Avec » toute à 0 reste à renseigner (`loadToFill` : « — » sur fond rouge, ✓ indisponible) ; seul
+ * « Sans » retire la charge. Brouillon inchangé. [Tout à 0 faisait passer à Sans (`normalizeLoad`) —
+ * remplacé le 16/11/2026.]
  */
 export function normalizeDraftLoad(draft: ExecutionSheetDraft): ExecutionSheetDraft {
-  const normalized = normalizeLoad(effectiveParameters(draft));
-  return normalized.loadEnabled === draft.loadEnabled ? draft : { ...draft, loadEnabled: normalized.loadEnabled, pendingRemoval: null };
+  return draft;
 }
 
 // --- PRE-5 story 2.1 : Condition d'arrêt (AD-23, FR-19, FR-21) -----------------

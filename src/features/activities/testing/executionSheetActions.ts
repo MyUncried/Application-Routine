@@ -228,3 +228,25 @@ export function durationKeys(seconds: number): string {
   const digits = `${Math.floor(seconds / 60)}${String(seconds % 60).padStart(2, "0")}`;
   return digits.replace(/^0+(?=d)/u, "");
 }
+
+/**
+ * Recette iPhone du 29/11/2026 (lot 24) : propositions d'arrondi rendues dans la feuille ou la page (`ChoiceDialogCard`) au lieu de
+ * l'alerte native. Lit la carte affichée sous la forme d'un appel `Alert.alert` (titre, message, boutons dont « Annuler » en `cancel`),
+ * pour que les tests gardent leurs assertions ; `null` si aucune carte n'est affichée.
+ */
+export type ChoiceDialogButton = { readonly text: string; readonly style?: "cancel"; readonly onPress: () => void };
+export function readChoiceDialog(prefix = "execution-sheet-choice-dialog"): readonly [string, string, readonly ChoiceDialogButton[]] | null {
+  const card = screen.queryByTestId(`${prefix}-card`, hiddenNodes);
+  if (card === null) return null;
+  const title = String(screen.getByTestId(`${prefix}-title`, hiddenNodes).props.children);
+  const message = String(screen.queryByTestId(`${prefix}-message`, hiddenNodes)?.props.children ?? "");
+  const buttons: ChoiceDialogButton[] = [];
+  for (let index = 0; ; index += 1) {
+    const choice = screen.queryByTestId(`${prefix}-choice-${index}`, hiddenNodes);
+    if (choice === null) break;
+    buttons.push({ text: String(choice.props.accessibilityLabel), onPress: () => fireEvent.press(choice) });
+  }
+  const cancel = screen.queryByTestId(`${prefix}-cancel`, hiddenNodes);
+  if (cancel !== null) buttons.push({ text: String(cancel.props.accessibilityLabel), style: "cancel", onPress: () => fireEvent.press(cancel) });
+  return [title, message, buttons];
+}

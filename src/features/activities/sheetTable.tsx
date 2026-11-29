@@ -2,9 +2,10 @@ import { useEffect, useRef, useState, type ReactNode, type Ref } from "react";
 import { Easing, Pressable, StyleSheet, Text, View } from "react-native";
 
 import { SHEET_ROW_SHIFT_MS, SheetMotionView, useSheetMotionReduced } from "@/features/activities/SheetMotion";
+import { fieldFocusTokens } from "@/shared/ui/fieldFocus";
 import { KodjoIcon } from "@/shared/ui/KodjoIcon";
 import { UNSELECTED_OPACITY } from "@/shared/ui/opacity";
-import { colors, fixedRadii, spacing, type } from "@/shared/ui/tokens";
+import { colors, dimensions, fixedRadii, spacing, type } from "@/shared/ui/tokens";
 
 /**
  * PRE-5 story 2.6 (AD-27, FR-4, FR-29, UX-DR3) — briques partagées des tableaux de la
@@ -57,14 +58,15 @@ const HANDLE_HEIGHT = 18;
 const NUMBER_LEFT = 14;
 /** Cellule à valeur seule : 71 × 24, rayon 8, cellules séparées de 7. */
 export const TABLE_CELL_WIDTH = 71;
-export const TABLE_CELL_HEIGHT = 24;
+// Recette iPhone du 28/11/2026, Hermann (cadres à 32) : cellules de 32 (`dimensions.parametersSheet.fieldHeight`), lignes de 36 inchangées. [24 — remplacé.]
+export const TABLE_CELL_HEIGHT = dimensions.parametersSheet.fieldHeight;
 const TABLE_CELL_RADIUS = 8;
 export const TABLE_CELL_GAP = 7;
 /**
  * Cellule active (relevé Figma `9292:18077` : cellule de charge en saisie, story 2.2) ;
- * partagée avec `KeyboardField`.
+ * partagée avec `KeyboardField`. Recette iPhone du 27/11/2026 (matin) : jeton du standard unique du focus (`fieldFocusTokens.surface`).
  */
-export const TABLE_CELL_ACTIVE_BACKGROUND = "#EAEAFF";
+export const TABLE_CELL_ACTIVE_BACKGROUND = fieldFocusTokens.surface;
 /**
  * Recette du 19/10 (RC-5) — ligne saisie par la poignée : opaque, fond teinté (couleur
  * existante de la Feuille, cellule active `#EAEAFF`) et légère élévation avec ombre, dès la
@@ -137,6 +139,27 @@ export function InsertionGuide({ testID }: { testID: string }) {
 }
 
 /** Libellés d'une ligne déplaçable, gabarits à `{n}` (numéro affiché de la ligne). */
+/**
+ * Six points sur deux colonnes de trois lignes, dessin de la poignée des tableaux de la modale des paramètres d'exécution
+ * (AD-28, 12 × 18). Partagé avec le tableau « Séance par créneau » de la planification (recette du 20/11/2026, r20-ordre —
+ * Hermann : « utiliser le symbole des 6 points sur deux colonnes de 3 lignes (voir la modale paramètres d'exécution, liste
+ * des séries variables) »). Le conteneur fournit la taille (`DRAG_HANDLE_SIZE`) et la cible tactile.
+ */
+export const DRAG_HANDLE_SIZE = { width: HANDLE_WIDTH, height: HANDLE_HEIGHT } as const;
+
+export function DragHandleDots() {
+  return (
+    <>
+      {[0, 1, 2].map((line) => (
+        <View key={line} style={styles.dragDotsLine}>
+          <View style={styles.dragDot} />
+          <View style={styles.dragDot} />
+        </View>
+      ))}
+    </>
+  );
+}
+
 export type DraggableRowLabels = {
   readonly handle: string;
   readonly row: string;
@@ -170,6 +193,7 @@ export function DraggableRow({
   testIDPrefix,
   movable = true,
   leadGap = true,
+  compactNumber = false,
   children,
 }: {
   index: number;
@@ -191,6 +215,8 @@ export function DraggableRow({
    * recette iPhone du 07/11/2026, a-emom-table). Défaut vrai : rendu antérieur inchangé.
    */
   leadGap?: boolean;
+  /** Recette iPhone du 28/11/2026 : numéro à 13 (modales « Paramètres d'exécution »). Défaut faux : 14, rendu antérieur. */
+  compactNumber?: boolean;
   children: ReactNode;
 }) {
   const number = index + 1;
@@ -306,14 +332,9 @@ export function DraggableRow({
           style={movable ? styles.dragHandle : [styles.dragHandle, styles.unselected]}
           testID={`${testIDPrefix}-${number}-handle`}
         >
-          {[0, 1, 2].map((line) => (
-            <View key={line} style={styles.dragDotsLine}>
-              <View style={styles.dragDot} />
-              <View style={styles.dragDot} />
-            </View>
-          ))}
+          <DragHandleDots />
         </View>
-        <Text style={styles.rowNumber} accessibilityLabel={fill(labels.row, number)}>
+        <Text style={[styles.rowNumber, compactNumber ? styles.rowNumberCompact : null]} accessibilityLabel={fill(labels.row, number)}>
           {number}
         </Text>
       </View>
@@ -497,8 +518,9 @@ export const tableStyles = StyleSheet.create({
     width: TABLE_LEAD_GAP,
     flexShrink: TABLE_LEAD_GAP_SHRINK,
   },
+  // Recette iPhone du 28/11/2026, Hermann (textes à 13) : en-têtes à 13/16 (`type.parametersText`), graisse Medium conservée. [12/15 — remplacé.]
   columnHeader: {
-    ...type.supporting,
+    ...type.parametersText,
     fontFamily: "Inter_500Medium",
     fontWeight: "500",
     color: colors.textSecondary,
@@ -579,6 +601,11 @@ const styles = StyleSheet.create({
     backgroundColor: colors.textSecondary,
   },
   // Numéro Inter Medium 14, aligné à droite sur x 14-38.
+  // Recette iPhone du 28/11/2026, Hermann (textes à 13) : numéro des lignes des tableaux de la modale (`compactNumber`) ; Niveaux du mouvement inchangés (14).
+  rowNumberCompact: {
+    fontSize: type.parametersText.fontSize,
+    lineHeight: type.parametersText.lineHeight,
+  },
   rowNumber: {
     ...type.label,
     color: colors.textPrimary,
@@ -644,15 +671,16 @@ const styles = StyleSheet.create({
     alignItems: "stretch",
     gap: spacing[12],
   },
+  // Recette iPhone du 28/11/2026, Hermann (textes à 13) : message d'annulation des tableaux de la modale. [14/17 — remplacé.]
   adjustmentText: {
-    ...type.body,
+    ...type.parametersText,
     color: colors.background,
     flex: 1,
     alignSelf: "center",
     paddingVertical: spacing[2],
   },
   adjustmentAction: {
-    ...type.button,
+    ...type.editableValue,
     color: colors.background,
   },
   // D-5 précisé par la recette 2 (T-58) : capsule sans contour, blanc transparent

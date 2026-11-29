@@ -58,10 +58,14 @@ describe("valeurs initiales décidées (aucune valeur de maquette)", () => {
     // MAJ 04/11 §6 quater bis : « Avec charge » désactivé par défaut.
     // Recette du 04/11/2026 : interrupteurs Buy-in et Buy-out du For time, désactivés par défaut.
     expect(initialAnswers("FOR_TIME")).toEqual({ roundCount: 3, timeCapSeconds: null, restBetweenRoundsSeconds: 0, buyIn: false, buyOut: false, withLoad: false });
-    expect(initialAnswers("DEATH_BY")).toMatchObject({ intervalSeconds: 60, startRepetitions: 1, increment: 1 });
+    // Recette du 16/11/2026 (r16-deathby-depart) : Départ et Incrément sans valeur par défaut. [1 et + 1 — remplacé.]
+    expect(initialAnswers("DEATH_BY")).toMatchObject({ intervalSeconds: 60 });
+    expect(initialAnswers("DEATH_BY")).not.toHaveProperty("startRepetitions");
+    expect(initialAnswers("DEATH_BY")).not.toHaveProperty("increment");
     expect(initialAnswers("STRENGTH")).toMatchObject({ seriesCount: 3, repetitions: 15 });
     expect(initialAnswers("PROGRESSION")).not.toHaveProperty("repetitions");
-    expect(executionOptions("FOR_TIME")).toEqual([]);
+    // Décision de Hermann du 14/11/2026 (FT-20 à FT-23) : En alternance (défaut) ou À la suite. [Aucun choix — remplacé.]
+    expect(executionOptions("FOR_TIME")).toEqual(["ALTERNATED", "SEQUENCE"]);
     expect(executionOptions("EMOM")).toEqual(["EACH_INTERVAL", "SEQUENCE", "ALTERNATED"]);
   });
 
@@ -138,7 +142,44 @@ describe("AMRAP (§1, §2, §2.1, §2.2)", () => {
 
   it("un mouvement, un bloc, sans repos de boucle : Exercice autonome AMRAP, Durée 12 min", () => {
     const [element] = build("AMRAP", answers, movementsOf("AMRAP", answers, ["a"]));
-    expect(element!.kind === "EXERCISE" && element!.exercise.format).toEqual({ key: "AMRAP", settings: { durationSeconds: 720, incrementPerRound: 0 } });
+    // Recette du 26/11/2026 (D-607, réponse de Hermann) : incrément non saisi absent (volume non croissant). [`incrementPerRound: 0` — remplacé.]
+    expect(element!.kind === "EXERCISE" && element!.exercise.format).toEqual({ key: "AMRAP", settings: { durationSeconds: 720 } });
+  });
+
+  it("recette du 26/11 (D-607, réponse de Hermann) : volume croissant — incrément saisi (0 compris) écrit tel quel ; case vide : absent, jamais 0", () => {
+    const changed: ModelAnswers = { ...answers, increasingVolume: true };
+    const movements = movementsOf("AMRAP", changed, ["a", "b", "c"]).map((item, index) => ({
+      ...item,
+      values: index === 0 ? { ...item.values, increment: 0 } : index === 1 ? { ...item.values, increment: 2 } : item.values,
+    }));
+    const [element] = build("AMRAP", changed, movements);
+    const exercises = element!.kind === "CIRCUIT" ? element!.circuit.exercises : [];
+    expect(exercises.map((exercise) => exercise.format?.settings.incrementPerRound)).toEqual([0, 2, undefined]);
+    expect(exercises.map((exercise) => "incrementPerRound" in (exercise.format?.settings ?? {}))).toEqual([true, true, false]);
+    // [« Réglage facultatif : la séance reste valide » — remplacé le 26/11/2026 (complément, Hermann : « soit il est égal à 0 et c'est
+    // voulu, soit il manque et les paramètres doivent être renseignés, l'utilisateur ne peut pas valider »).] Incrément manquant d'un
+    // exercice de la boucle : paramètres à compléter, séance non lançable ; 0 saisi : valide.
+    expect(configurationValidity({ elements: [element!], stopPoints: [] })).toEqual({
+      status: "invalid",
+      issues: [{ elementId: exercises[2]!.id, reason: "MISSING_SETTING" }],
+    });
+    const filled = movements.map((item, index) => (index === 2 ? { ...item, values: { ...item.values, increment: 0 } } : item));
+    expect(configurationValidity({ elements: build("AMRAP", changed, filled), stopPoints: [] }).status).toBe("valid");
+  });
+
+  it("recette du 26/11 (D-607, complément) : AMRAP autonome sans incrément — à compléter ; À l'échec (Max) et buy-in sans incrément — valides", () => {
+    const changed: ModelAnswers = { ...answers, increasingVolume: true };
+    const single = movementsOf("AMRAP", changed, ["a"]);
+    expect(configurationValidity({ elements: build("AMRAP", changed, single), stopPoints: [] }).status).toBe("invalid");
+    const withZero = single.map((item) => ({ ...item, values: { ...item.values, increment: 0 } }));
+    expect(configurationValidity({ elements: build("AMRAP", changed, withZero), stopPoints: [] }).status).toBe("valid");
+    const max = single.map((item) => ({ ...item, values: { ...item.values, max: true } }));
+    expect(configurationValidity({ elements: build("AMRAP", changed, max), stopPoints: [] }).status).toBe("valid");
+    const buyIn: ModelAnswers = { ...changed, buyIn: true };
+    const pair = movementsOf("AMRAP", buyIn, ["in", "a"]).map((item, index) =>
+      index === 0 ? { ...item, buyIn: true as const } : { ...item, values: { ...item.values, increment: 2 } },
+    );
+    expect(configurationValidity({ elements: build("AMRAP", buyIn, pair), stopPoints: [] }).status).toBe("valid");
   });
 
   it("un mouvement avec repos après chaque tour > 0 : Circuit d'un membre, récupération du membre = repos de boucle (A3)", () => {
@@ -150,8 +191,12 @@ describe("AMRAP (§1, §2, §2.1, §2.2)", () => {
   });
 
   it("3 blocs de 12 min, repos 2 min : 40 min ; buy-in en premier, une fois, récupération 0 s ; repos de boucle sur le dernier membre seulement", () => {
-    const changed: ModelAnswers = { ...withAnswer(answers, "blockCount", 3), buyIn: true, loopRestSeconds: 30 };
-    const movements = movementsOf("AMRAP", changed, ["in", "a", "b"]).map((item, index) => (index === 0 ? { ...item, buyIn: true as const } : item));
+    // Recette du 26/11/2026 (D-607, complément) : AMRAP toujours à volume croissant, incréments des exercices de la boucle renseignés (0) ;
+    // le buy-in n'en a pas. [Sans incrément (volume non croissant) — remplacé.]
+    const changed: ModelAnswers = { ...withAnswer(answers, "blockCount", 3), buyIn: true, loopRestSeconds: 30, increasingVolume: true };
+    const movements = movementsOf("AMRAP", changed, ["in", "a", "b"]).map((item, index) =>
+      index === 0 ? { ...item, buyIn: true as const } : { ...item, values: { ...item.values, increment: 0 } },
+    );
     const [element] = build("AMRAP", changed, movements);
     const circuit = element!.kind === "CIRCUIT" ? element!.circuit : null;
     expect(circuit).toMatchObject({ repeatCount: 3, format: { key: "AMRAP", settings: { blockSeconds: 720, restBetweenBlocksSeconds: 120 } } });
@@ -181,7 +226,8 @@ describe("AMRAP (§1, §2, §2.1, §2.2)", () => {
     const [element] = build("AMRAP", changed, movements);
     const [first, second] = element!.kind === "CIRCUIT" ? element!.circuit.exercises : [];
     expect(first!.format?.settings.incrementPerRound).toBe(2);
-    expect(second!.format?.settings.incrementPerRound).toBe(0);
+    // Recette du 26/11/2026 (D-607) : Max, aucun incrément = absent. [`toBe(0)` — remplacé.]
+    expect(second!.format?.settings.incrementPerRound).toBeUndefined();
     expect(seriesRowsOf(second!.executionParameters)[0]!.target).toEqual({ kind: "FAILURE" });
   });
 });
@@ -198,22 +244,21 @@ describe("For time (§11, A6)", () => {
     expect(modelTimeline("FOR_TIME", answers, movementsOf("FOR_TIME", answers, ["a", "b"])).end).toEqual({ kind: "MEASURED" });
   });
 
-  it("N passé à 4 : 21-15-9-« à compléter » ; à 2 : 21-15 — sans copie, extrapolation ni confirmation", () => {
+  // Règles de Hermann du 14/11/2026, FT-7 : séries variables complétées avec la dernière valeur, dernières séries supprimées à la
+  // diminution. [« 21-15-9-à compléter », valeur du tour 3 gardée en réserve (contre-recette n° 3 ter du 03/11/2026) — remplacé.]
+  it("N passé à 4 : 21-15-9 puis série à renseigner (recette du 15/11/2026) ; à 2 : 21-15, dernière série supprimée (FT-7)", () => {
     const movements = movementsOf("FOR_TIME", answers, ["a"]);
     const four = adaptMovementsToAnswers("FOR_TIME", withAnswer(answers, "roundCount", 4), movements);
+    // Recette du 15/11/2026 (Hermann, ft-i6 : « La dernière valeur ne doit pas être reprise » ; h1 : « les valeurs des Nouvelles séries doivent être entrée manuellement ») : séries ajoutées à renseigner. [Dernière valeur reprise (FT-7, FT-10) — remplacé.]
     expect(four[0]!.values.volumes).toEqual([21, 15, 9, null]);
-    const [element] = build("FOR_TIME", withAnswer(answers, "roundCount", 4), four);
-    expect(element!.kind === "EXERCISE" && seriesRowsOf(element!.exercise.executionParameters).at(-1)!.target).toEqual({ kind: "UNSET" });
-    // Contre-recette n° 3 ter du 03/11/2026 (f3-fortime) : à 2, la valeur du tour 3 reste en réserve (non construite) ;
-    // repasser à 3 la retrouve.
     const two = adaptMovementsToAnswers("FOR_TIME", withAnswer(answers, "roundCount", 2), movements);
-    expect(two[0]!.values.volumes).toEqual([21, 15, 9]);
+    expect(two[0]!.values.volumes).toEqual([21, 15]);
     const [built] = build("FOR_TIME", withAnswer(answers, "roundCount", 2), two);
     expect(built!.kind === "EXERCISE" && seriesRowsOf(built!.exercise.executionParameters).map((row) => row.target)).toEqual([
       { kind: "NUMBER", value: 21 },
       { kind: "NUMBER", value: 15 },
     ]);
-    expect(adaptMovementsToAnswers("FOR_TIME", withAnswer(answers, "roundCount", 3), two)[0]!.values.volumes).toEqual([21, 15, 9]);
+    expect(adaptMovementsToAnswers("FOR_TIME", withAnswer(answers, "roundCount", 3), two)[0]!.values.volumes).toEqual([21, 15, null]);
   });
 });
 
@@ -227,11 +272,12 @@ describe("Death by (§12, A2)", () => {
   });
 
   it("en alternance : Circuit porteur alterné sans durée, intervalle propre à chaque membre ; dans chaque intervalle : Circuit groupé, intervalle commun", () => {
-    const alternated = build("DEATH_BY", { ...answers, execution: "ALTERNATED" }, movementsOf("DEATH_BY", answers, ["a", "b"]));
+    const filled = movementsOf("DEATH_BY", answers, ["a", "b"]).map((movement) => ({ ...movement, values: { ...movement.values, start: 1, startIncrement: 1 } }));
+    const alternated = build("DEATH_BY", { ...answers, execution: "ALTERNATED" }, filled);
     const circuit = alternated[0]!.kind === "CIRCUIT" ? alternated[0]!.circuit : null;
     expect(circuit).toMatchObject({ nature: "SERIES", format: { key: "DEATH_BY", settings: {} } });
     expect(circuit!.exercises[0]!.format).toEqual({ key: "DEATH_BY", settings: { incrementPerRound: 1, intervalSeconds: 60 } });
-    const grouped = build("DEATH_BY", { ...answers, execution: "EACH_INTERVAL" }, movementsOf("DEATH_BY", answers, ["a", "b"]));
+    const grouped = build("DEATH_BY", { ...answers, execution: "EACH_INTERVAL" }, filled);
     expect(grouped[0]!.kind === "CIRCUIT" && grouped[0]!.circuit).toMatchObject({ nature: "TOURS", format: { key: "DEATH_BY", settings: { windowSeconds: 60 } } });
     for (const elements of [alternated, grouped]) expect(configurationValidity({ elements, stopPoints: [] }).status).toBe("valid");
   });

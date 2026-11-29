@@ -130,24 +130,25 @@ async function settle(ms = 0) {
   });
 }
 
-/** Reprendre un Mouvement existant par « Créer un exercice » (saisie du nom, toucher de sa carte). */
-async function useExistingMovement(name: string, id: string) {
-  fireEvent.press(screen.getByLabelText(composition.addActivity));
+/**
+ * Reprendre un Mouvement existant par « Créer un exercice » → Libre → choix du mouvement (sa carte, ✓) → page « Exercice libre »
+ * (Mode Durée, 45 s, Récupération laissée à sa valeur par défaut) → ✓ (D-608, 26/11/2026). [Saisie du nom dans la fiche de création,
+ * toucher de la carte de suggestion, coche de la fiche choisie ; Exercice « à compléter » — remplacé le 26/11/2026.]
+ */
+async function useExistingMovement(id: string) {
+  fireEvent.press(screen.getByLabelText(strings.shared.floatingCreate.openCreateMenu));
   fireEvent.press(within(screen.getByTestId("composition-add-activity-tree")).getByLabelText(addToSession.newActivity));
   await settle(300);
-  // Complément du 5 novembre 2026 (§1, §3) : modale de création, puis « Exercice libre ».
   fireEvent.press(screen.getByTestId("formats-window-free-exercise"));
   await settle(300);
-  fireEvent.changeText(screen.getByTestId("exercise-name-input"), name);
-  await settle();
-  const result = await screen.findByTestId(`movement-suggestion-result-${id}`);
+  fireEvent.press(await screen.findByTestId(`free-exercise-card-${id}`));
   await act(async () => {
-    fireEvent.press(result);
+    fireEvent.press(screen.getByTestId("free-exercise-add"));
   });
   await settle(300);
-  // Recette du 05/11/2026 au soir (r-creer) : la fiche du mouvement choisi s'affiche ; sa coche le remet à la Composition.
+  setDuration45();
   await act(async () => {
-    fireEvent.press(within(await screen.findByTestId("movement-chosen-overlay")).getByTestId("screen-header-validate"));
+    fireEvent.press(screen.getByTestId("execution-sheet-validate"));
   });
   await settle(300);
 }
@@ -163,6 +164,9 @@ async function tapCard(name: string) {
 // [`execution-sheet-recovery-text` (pastille de la roulette) — remplacé le 06/11/2026, décision de Hermann (constat c) : saisie au clavier (`-value` du champ).]
 const recoveryText = () => String(screen.getByTestId("execution-sheet-recovery-value", hidden).props.children);
 const recoveryBackground = () => StyleSheet.flatten(screen.getByTestId("execution-sheet-recovery", hidden).props.style).backgroundColor;
+
+/** Récupération de la page « Exercice libre » (30″ par défaut, D-608). [« 0″ » (aucune valeur par défaut, 14/11/2026) — remplacé pour l'exercice libre.] */
+const RECOVERY_PAGE = "30″";
 
 async function closeSheet(testID: "execution-sheet-validate" | "execution-sheet-cancel") {
   await act(async () => {
@@ -183,31 +187,39 @@ function setRecoveryOneMinute() {
   enterExecutionSheetValue("execution-sheet-recovery", 60);
 }
 
-describe("PRE-9 (01/11/2026, point 2) — Récupération de l'Exercice et défauts du Profil", () => {
-  it("nouvel Exercice : Récupération du Profil (45″) sur la carte et dans la feuille, orange jusqu'au premier ✓ ; ✕ garde l'attente ; ✓ valide ; modification conservée ; Profil changé ensuite sans effet", async () => {
+// [PRE-9 (01/11/2026, point 2) : le nouvel Exercice reprenait « Récupération après un exercice » du Profil, sur fond orange
+// jusqu'au premier ✓ — remplacé le 14/11/2026.] Correction de Hermann du 14/11/2026 : plus de Récupération par défaut reprise du Profil (« plus de valeur par défaut pour la récupération ») : le nouvel
+// Exercice naît sans Récupération, quelle que soit la valeur enregistrée au Profil ; la ligne Récupération n'est plus un défaut
+// du Profil (pas de fond orange).
+describe("Récupération de l'Exercice : aucune reprise du Profil (14/11/2026) ; 30″ de la page « Exercice libre » (D-608)", () => {
+  // D-608 (D-573 point 5, Hermann, 26/11/2026 ; Formats § 9.10) : l'exercice créé par la page « Exercice libre » a une Récupération de
+  // 30″ par défaut, propre à cette page — jamais la valeur du Profil. [« nouvel Exercice : aucune Récupération ; feuille à 0 » — remplacé
+  // le 26/11/2026 pour l'exercice libre ; la règle du 14/11 (aucune reprise du Profil) reste vérifiée.]
+  it("exercice libre créé : Récupération 30″ de la page, pas celle du Profil (45″) ; sans orange ; ✓ sans changement : conservée ; valeur saisie conservée ; Profil changé ensuite sans effet", async () => {
     await profiles().setDefault("postActivityRecoverySecondsDefault", 45);
     await movements().create(movement("abdos", "Abdos"));
     renderApp();
     await settle();
-    await useExistingMovement("Abdos", "abdos");
+    await useExistingMovement("abdos");
 
-    // La Composition affiche la Récupération de l'Exercice (même valeur que la feuille).
-    expect(cardLabel("Abdos")).toContain(composition.occurrenceCard.accessibilityRecovery.replace("{duration}", "45 secondes"));
+    // La carte annonce la Récupération de la page, pas celle du Profil.
+    expect(cardLabel("Abdos")).toContain("récupération 30 secondes");
+    expect(cardLabel("Abdos")).not.toContain("45");
 
-    // Ouverture : bloc Récupération, défaut du Profil sur fond orange. ✕ : rien ne change, l'attente reste.
+    // Ouverture de la modale commune : Récupération 30″, sans fond orange. ✕ : rien ne change.
     await tapCard("Abdos");
-    expect(recoveryText()).toBe("45″");
-    expect(recoveryBackground()).toBe(ORANGE);
+    expect(recoveryText()).toBe(RECOVERY_PAGE);
+    expect(recoveryBackground()).not.toBe(ORANGE);
     await closeSheet("execution-sheet-cancel");
+    expect(cardLabel("Abdos")).toContain("récupération 30 secondes");
     await tapCard("Abdos");
-    expect(recoveryBackground()).toBe(ORANGE);
+    expect(recoveryBackground()).not.toBe(ORANGE);
 
-    // Premier ✓ (Cible renseignée) : valeurs appliquées, état validé.
-    setDuration45();
+    // ✓ sans toucher la Récupération : conservée.
     await closeSheet("execution-sheet-validate");
-    expect(cardLabel("Abdos")).toContain("récupération 45 secondes");
+    expect(cardLabel("Abdos")).toContain("récupération 30 secondes");
     await tapCard("Abdos");
-    expect(recoveryText()).toBe("45″");
+    expect(recoveryText()).toBe(RECOVERY_PAGE);
     expect(recoveryBackground()).not.toBe(ORANGE);
 
     // Modification par la feuille (seul accès) : la carte suit exactement la valeur.
@@ -225,20 +237,22 @@ describe("PRE-9 (01/11/2026, point 2) — Récupération de l'Exercice et défau
   }, 60000);
 
   it("le mode Placement (« Ajouter un arrêt ») ne propose aucune zone de récupération et ne modifie pas celle de l'Exercice", async () => {
-    await profiles().setDefault("postActivityRecoverySecondsDefault", 30);
+    // [Récupération de 30 s reprise du Profil — remplacé le 14/11/2026 : saisie dans la feuille.]
     await movements().create(movement("abdos", "Abdos"));
     await movements().create(movement("gainage", "Gainage"));
     renderApp();
     await settle();
-    await useExistingMovement("Abdos", "abdos");
-    await useExistingMovement("Gainage", "gainage");
+    await useExistingMovement("abdos");
+    await useExistingMovement("gainage");
     for (const name of ["Abdos", "Gainage"]) {
       await tapCard(name);
       setDuration45();
+      enterExecutionSheetValue("execution-sheet-recovery", 30);
       await closeSheet("execution-sheet-validate");
     }
 
-    fireEvent.press(screen.getByTestId("composition-add-stop-action"));
+    fireEvent.press(screen.getByTestId("composition-floating-create"));
+    fireEvent.press(screen.getByTestId("composition-add-activity-tree-stop"));
     await settle();
     expect(screen.getByTestId("composition-placement-bar")).toBeTruthy();
     expect(screen.queryAllByTestId(/^composition-placement-slot-.*-recovery$/, hidden)).toHaveLength(0);

@@ -2,6 +2,7 @@ import { Image } from "expo-image";
 import { createContext, useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import {
   ActivityIndicator,
+  Alert,
   Animated,
   Modal,
   Pressable,
@@ -31,7 +32,9 @@ import { fillTemplate } from "@/features/activities/movementChoicePresentation";
 import type { VariantPlacement } from "@/features/activities/MovementResultCard";
 import { useActivityDefinitionService } from "@/features/activities/ActivityDefinitionServiceContext";
 import { MediaPreview, firstMediaPreviewSource, useMediaUriResolver } from "@/features/activities/MediaPreview";
+import { preloadPhotoThumbnails } from "@/features/activities/photoThumbnails";
 import { levelPastilleLabel } from "@/features/activities/MovementLevelMenu";
+import { importedMovementInfo, personalLibraryTitlesContaining } from "@/features/catalogue/importedMovements";
 import {
   familyPositionOf,
   type MovementCatalogueEntry,
@@ -47,6 +50,7 @@ import {
 import { DecisionDialog } from "@/features/sessions/DecisionDialog";
 import { useDragAutoScroll } from "@/features/sessions/useDragAutoScroll";
 import { strings } from "@/shared/i18n";
+import { pluralOf } from "@/shared/i18n/plural";
 import { TransientNotification } from "@/shared/ui/TransientNotification";
 import { colors, dimensions, fixedRadii, layout, minTouchTarget, spacing, type } from "@/shared/ui/tokens";
 import { useReduceMotion } from "@/shared/ui/useReduceMotion";
@@ -117,6 +121,7 @@ import { SWIPE_ACTION_WIDTH, SwipeActionsRow, type SwipeAccessibilityAction, typ
 
 const t = strings.screens.movement.catalogue;
 const tVariant = strings.screens.activities.editor.movementSuggestion;
+const tLibraries = strings.libraries.movementList;
 
 type LoadState =
   | { readonly status: "loading" }
@@ -140,13 +145,19 @@ export function useMovementCatalogue(reloadToken: number): {
     catalogue.listEntries().then(
       (entries) => {
         if (generation.current === current) setState({ status: "ready", entries });
+        // Recette iPhone du 19/11/2026 : miniatures préparées pour toute la liste (défilement, grille, retours).
+        preloadPhotoThumbnails(entries.flatMap(({ movement }) => {
+          const first = firstMediaPreviewSource(movement.media);
+          if (!first || first.isVideo) return [];
+          return [typeof service.resolveMediaUri === "function" ? service.resolveMediaUri(first.uri) : first.uri];
+        }));
       },
       (error: unknown) => {
         console.error("Le catalogue des mouvements n'a pas pu être chargé.", error);
         if (generation.current === current) setState({ status: "error" });
       },
     );
-  }, [catalogue]);
+  }, [catalogue, service]);
   useEffect(() => {
     reload();
   }, [reload, reloadToken]);
@@ -194,6 +205,11 @@ const LEAF_STEP = 6;
 const LEAF_INSET = spacing[8];
 /** Familles, règle E5 du 28/10/2026 : fenêtre d'annulation des changements d'appartenance. */
 const FAMILY_NOTICE_MS = 3000;
+/**
+ * Recette du Catalogue connecté, 15/11/2026 (Hermann : « Mouvement archivé […] réduire la durée à 2.5 secondes ») :
+ * durée d’affichage du message « Mouvement archivé ». [Avant : durée par défaut du message temporaire, 5 s — remplacé.]
+ */
+const ARCHIVE_NOTICE_MS = 2500;
 /** Recette du 28/10 : zone de touche du filet élargie vers la carte (une carte s'ouvrait par mégarde). */
 const COLLAPSE_HIT_EXTRA = 12;
 /** Recette du 28/10 : arrêt sur une famille repliée avant qu'elle se déplie (valeur technique, non spécifiée). */
@@ -223,12 +239,25 @@ export function MovementCatalogueList({
   onCreateVariant,
   selection,
   topInset,
+  bottomInset = 0,
   counter,
   onSummaryChange,
   newMovementIds,
   scrollTarget = null,
   onScrollTargetHandled,
+  onlyIds,
+  readOnly = false,
 }: {
+  /**
+   * Bibliothèques personnelles (12/11/2026, Figma « Ma bibliothèque » 12210:26150) : liste restreinte à ces Mouvements
+   * (membres d'une Bibliothèque), mêmes cartes, piles, recherche et filtres. Absent : tout le Catalogue.
+   */
+  readonly onlyIds?: ReadonlySet<string>;
+  /**
+   * Bibliothèques personnelles : consultation seule — le toucher ouvre la fiche, sans actions glissées, appui long,
+   * réordonnancement ni badge « New ».
+   */
+  readonly readOnly?: boolean;
   readonly reloadToken: number;
   /**
    * D-510 (Hermann, 06/11/2026) : fiches créées depuis la dernière sortie du catalogue des mouvements, badge « New »
@@ -244,6 +273,8 @@ export function MovementCatalogueList({
   readonly onScrollTargetHandled?: (id: string) => void;
   /** Contre-recette n° 2 du 30/10 : réserve en tête de liste quand la liste défile sous la zone de contexte. */
   readonly topInset?: number;
+  /** D-595 complément (Hermann, 24/11/2026, choix « Liste sous la barre ») : réserve sous la dernière carte quand la liste défile sous la barre de navigation. */
+  readonly bottomInset?: number;
   /** PRE-9 CAT.1 (CE-CAT-CTX-01) : compteur actif de la zone de contexte ; absent : aucun. */
   readonly counter?: MovementCounter | null;
   /** PRE-9 CAT.1 : compteurs de la liste affichée (`null` tant qu’elle n’est pas prête). */
@@ -267,6 +298,11 @@ export function MovementCatalogueList({
     readonly inSessionIds?: ReadonlySet<string>;
     readonly onToggle: (movement: MovementCatalogueEntry["movement"]) => void;
     readonly bottomInset: number;
+    /**
+     * Rendu du choix : case (`CHOICE`, D-508, Séance) ou carte sélectionnée (`HIGHLIGHT`, Bibliothèques personnelles,
+     * Figma 12206:26333 : fond #EAEAFF, contour 1,5 bleu Kodjo, sans case). Absent : `CHOICE`.
+     */
+    readonly appearance?: "CHOICE" | "HIGHLIGHT";
   };
 }) {
   const { state, reload, catalogue } = useMovementCatalogue(reloadToken);
@@ -375,7 +411,8 @@ export function MovementCatalogueList({
   const items = useMemo(() => {
     if (state.status !== "ready") return [];
     // PRE-9 CAT.1 : le compteur actif (« familles » / « mouvements ») se cumule à la recherche et aux filtres.
-    const visible = applyMovementCounter(visibleMovementItems(state.entries, query, shownFilters), counter ?? null);
+    const source = onlyIds === undefined ? state.entries : state.entries.filter((entry) => onlyIds.has(entry.movement.id));
+    const visible = applyMovementCounter(visibleMovementItems(source, query, shownFilters), counter ?? null);
     if (override === null || override.entries !== state.entries) return visible;
     return visible.map((item): MovementCatalogueItem => {
       if (item.kind !== "PILE" || item.key !== override.pileKey) return item;
@@ -383,7 +420,7 @@ export function MovementCatalogueList({
       const members = override.ids.map((id) => byId.get(id)).filter((member) => member !== undefined);
       return members.length === item.members.length ? { ...item, members } : item;
     });
-  }, [state, query, shownFilters, override, counter]);
+  }, [state, query, shownFilters, override, counter, onlyIds]);
 
   // Recette iPhone CAT.1 du 30/10/2026 (Hermann, cat-bascule : « appuyer sur mouvements déplie toutes
   // les listes affichées ») : à l'activation du compteur « mouvements », toutes les piles affichées se
@@ -526,11 +563,36 @@ export function MovementCatalogueList({
   const archive = useCallback(
     (movementId: string) => {
       if (!catalogue) return;
-      run(
-        () => catalogue.archive(movementId),
-        () => setNotice({ message: t.archived, undo: () => run(() => catalogue.restore(movementId), () => undefined, "ARCHIVE") }),
-        "ARCHIVE",
-      );
+      const proceed = () =>
+        run(
+          () => catalogue.archive(movementId),
+          () => setNotice({ message: t.archived, durationMs: ARCHIVE_NOTICE_MS, undo: () => run(() => catalogue.restore(movementId), () => undefined, "ARCHIVE") }),
+          "ARCHIVE",
+        );
+      // Bibliothèques personnelles (décision de Hermann du 12/11/2026 : « avant de le supprimer on l'archive, donc il faut
+      // l'annoncer pendant l'archive ») : un Mouvement membre d'une Bibliothèque personnelle est annoncé avant d'être
+      // archivé ; il reste membre, mais n'y apparaît plus tant qu'il est archivé. Registre indisponible : archivage direct.
+      void (async () => {
+        let titles: readonly string[] = [];
+        try {
+          titles = await personalLibraryTitlesContaining(movementId);
+        } catch {
+          titles = [];
+        }
+        if (titles.length === 0) {
+          proceed();
+          return;
+        }
+        const names = titles.map((title) => fillTemplate(tLibraries.libraryName, { title })).join(", ");
+        Alert.alert(
+          tLibraries.archiveTitle,
+          fillTemplate(pluralOf(titles.length, { one: tLibraries.archiveMessageSingular, other: tLibraries.archiveMessagePlural }), { names }),
+          [
+            { text: tLibraries.cancel, style: "cancel" },
+            { text: tLibraries.archive, onPress: proceed },
+          ],
+        );
+      })();
     },
     [catalogue, run],
   );
@@ -546,6 +608,36 @@ export function MovementCatalogueList({
     },
     [catalogue, run],
   );
+
+  /**
+   * Décision de Hermann du 13/11/2026 (suppression d'un Mouvement importé) : « l'interdire, garder l'archivage, et s'en
+   * défaire en désinstallant la bibliothèque ». Un Mouvement importé n'ouvre pas la confirmation de suppression : une
+   * alerte l'explique. Registre indisponible : la confirmation habituelle s'ouvre, le service refuse de toute façon.
+   */
+  const requestDelete = (movementId: string) => {
+    void (async () => {
+      let libraries: readonly string[] | null;
+      try {
+        libraries = (await importedMovementInfo(movementId))?.libraries ?? null;
+      } catch {
+        libraries = null;
+      }
+      if (libraries === null) {
+        setDeleteCandidate(movementId);
+        return;
+      }
+      const names = libraries.map((title) => fillTemplate(tLibraries.libraryName, { title })).join(", ");
+      const origin =
+        libraries.length === 0
+          ? tLibraries.originUnknown
+          : fillTemplate(pluralOf(libraries.length, { one: tLibraries.originSingular, other: tLibraries.originPlural }), { names });
+      Alert.alert(
+        tLibraries.deleteImpossibleTitle,
+        fillTemplate(tLibraries.deleteImpossibleMessage, { origin }),
+        [{ text: tLibraries.ok }],
+      );
+    })();
+  };
 
   const confirmDelete = useCallback(() => {
     const movementId = deleteCandidate;
@@ -850,7 +942,7 @@ export function MovementCatalogueList({
             backgroundColor: colors.danger,
             onPress: () => {
               setRevealedId(null);
-              setDeleteCandidate(entry.movement.id);
+              requestDelete(entry.movement.id);
             },
           },
         ]
@@ -883,6 +975,12 @@ export function MovementCatalogueList({
       readonly reorderActions?: readonly SwipeAccessibilityAction[];
       /** D-510 : pile repliée dont un niveau caché est nouveau (« New ↓ » sur la tête). */
       readonly hidesNew?: boolean;
+      /**
+       * Recette du 15/11/2026 (bp-zone-contexte, Hermann : « Les piles ne sont pas identifiées comme sélectionnées, alors que
+       * si on les déplie leurs mouvements le sont. Les piles doivent être sélectionnées aussi, visuellement ») : en sélection
+       * `HIGHLIGHT`, pile repliée dont au moins un Mouvement est choisi — sa carte de tête prend l'apparence sélectionnée.
+       */
+      readonly pileHighlighted?: boolean;
     },
   ) => {
     // PRE-9 A.2 (ARB-22a) : en sélection, une carte (hors pile repliée) se coche au toucher ; ni
@@ -890,7 +988,8 @@ export function MovementCatalogueList({
     const choosing = selection !== undefined && catalogueOptions.pileCount === undefined;
     const onPress = choosing ? () => selection.onToggle(entry.movement) : openOrExpand;
     const options: typeof catalogueOptions =
-      selection === undefined ? catalogueOptions : { pileCount: catalogueOptions.pileCount, swipe: false };
+      selection === undefined && !readOnly ? catalogueOptions : { pileCount: catalogueOptions.pileCount, swipe: false };
+    const highlight = choosing && selection.appearance === "HIGHLIGHT";
     const selected = choosing && selection.selectedIds.has(entry.movement.id);
     const inSession = choosing && (selection.inSessionIds?.has(entry.movement.id) ?? false);
     const id = entry.movement.id;
@@ -899,7 +998,7 @@ export function MovementCatalogueList({
     // D-510 (règles 6 et 9) : « New » sur une fiche nouvelle ; « New ↓ » sur la tête d'une pile repliée dès qu'un niveau caché
     // est nouveau ; jamais en sélection pour une Séance (ni hors de l'onglet Mouvements, où `newMovementIds` est absent).
     const newState: NewState =
-      selection !== undefined ? "NO" : catalogueOptions.hidesNew === true ? "IN_PILE" : (newMovementIds?.has(id) ?? false) ? "YES" : "NO";
+      selection !== undefined || readOnly ? "NO" : catalogueOptions.hidesNew === true ? "IN_PILE" : (newMovementIds?.has(id) ?? false) ? "YES" : "NO";
     // D-510 (accessibilité) : « nouveau » avec le nom ; « contient un niveau nouveau » pour une tête signalant un niveau caché.
     const newAccessibility = newState === "YES" ? t.newAccessibility : newState === "IN_PILE" ? t.newInPileAccessibility : null;
     const label =
@@ -941,12 +1040,15 @@ export function MovementCatalogueList({
             options.pileCount !== undefined ? t.pileExpandHint : choosing ? undefined : options.reorderActions ? t.reorderHint : t.openAccessibilityHint
           }
           {...(choosing ? { accessibilityState: { selected } } : {})}
+          // Recette du 26/11/2026 (après-midi) : règle unique du glisser-pour-options (`Pan` natif, `@/shared/gestures`).
+          nativeGesture
           testID={`movement-card-${id}`}
         >
           <MovementCatalogueCard
             entry={entry}
             level={level}
-            selection={choosing ? (selected ? "CHECKED" : "EMPTY") : "NONE"}
+            selection={choosing && !highlight ? (selected ? "CHECKED" : "EMPTY") : "NONE"}
+            highlighted={(highlight && selected) || catalogueOptions.pileHighlighted === true}
             inSession={inSession}
             newState={newState}
           />
@@ -1054,6 +1156,8 @@ export function MovementCatalogueList({
                 {
                   pileCount: item.members.length,
                   swipe: false,
+                  pileHighlighted:
+                    selection?.appearance === "HIGHLIGHT" && item.members.some((other) => selection.selectedIds.has(other.movement.id)),
                   hidesNew: item.members.some((other, rank) => rank > 0 && (newMovementIds?.has(other.movement.id) ?? false)),
                   // A3 : appui long sur une pile repliée — elle se déplie, la carte du dessus est portée.
                   onLongPress: member.archived
@@ -1198,7 +1302,7 @@ export function MovementCatalogueList({
                   ref={scrollRef}
                   contentContainerStyle={[
                     styles.list,
-                    selection !== undefined ? { paddingBottom: selection.bottomInset } : null,
+                    selection !== undefined ? { paddingBottom: selection.bottomInset } : bottomInset > 0 ? { paddingBottom: spacing[24] + bottomInset } : null,
                     topInset !== undefined ? { paddingTop: spacing[4] + topInset } : null,
                   ]}
                   keyboardShouldPersistTaps="handled"
@@ -1603,9 +1707,12 @@ function MovementCatalogueCard({
   entry,
   level,
   selection = "NONE",
+  highlighted = false,
   inSession = false,
   newState = "NO",
 }: {
+  /** Bibliothèques personnelles : carte sélectionnée (Figma 12206:26333), sans case. */
+  readonly highlighted?: boolean;
   readonly entry: MovementCatalogueEntry;
   readonly level: MovementLevelPosition | null;
   /** D-508 : case de sélection pour une Séance (Figma « Sélection » : Absente / Vide / Cochée). */
@@ -1626,7 +1733,10 @@ function MovementCatalogueCard({
   const levelLabel = level !== null ? levelPastilleLabel(level) : null;
   const badge = newState === "NO" ? null : NEW_BADGES[newState];
   return (
-    <View style={[styles.card, entry.archived ? styles.cardArchived : null]} testID={`movement-card-surface-${movement.id}`}>
+    <View
+      style={[styles.card, entry.archived ? styles.cardArchived : null, highlighted ? styles.cardHighlighted : null]}
+      testID={`movement-card-surface-${movement.id}`}
+    >
       <View style={[styles.thumbnail, entry.archived ? styles.faded : null]}>
         {preview ? (
           <MediaPreview
@@ -1692,7 +1802,7 @@ function MovementCatalogueCard({
 }
 
 /** D-510 : états « Nouveau » de la carte Mouvement. */
-type NewState = "NO" | "YES" | "IN_PILE";
+export type NewState = "NO" | "YES" | "IN_PILE";
 
 /**
  * D-510 (Figma `11762:2205`, `11765:2101`) : onglet vert `color/status/positive-text` de 32 de haut (corps de 24, raccord
@@ -1700,7 +1810,7 @@ type NewState = "NO" | "YES" | "IN_PILE";
  * du haut. Description arrêtée à 8 du corps de l'onglet (55 et 69 depuis le bord extérieur de la carte, moins les 4 de bord et
  * de marge intérieure).
  */
-const NEW_BADGES = {
+export const NEW_BADGES = {
   YES: {
     label: t.newBadge,
     width: 55,
@@ -1724,6 +1834,7 @@ const FOLDED_CORNER_SIZE = 18;
 /** D-508 : photo à 3,5 dans une bordure de 0,5 — 4 du bord extérieur. [Avant : 8 du bord — remplacé.] */
 const CARD_BORDER = 0.5;
 const CARD_PADDING = spacing[4] - CARD_BORDER;
+const HIGHLIGHT_BORDER = 1.5;
 /** D-508 : liseré existant (`color/cards/border`, #CCD1E0) à 50 % d'opacité, carte et feuilles de pile. */
 const CARD_BORDER_COLOR = "rgba(204, 209, 224, 0.5)";
 /** Figma : filet de 2, à 8 des cartes, du milieu de la première au milieu de la dernière carte. */
@@ -1938,6 +2049,14 @@ const styles = StyleSheet.create({
   cardArchived: {
     backgroundColor: colors.surface,
     borderColor: colors.border,
+  },
+  // Bibliothèques personnelles (Figma 12206:26333, « Carte — Mouvement » sélectionnée) : contour 1,5 bleu Kodjo, fond
+  // #EAEAFF ; marge intérieure réduite d'autant (photo à 4 du bord extérieur, comme la carte normale).
+  cardHighlighted: {
+    borderWidth: HIGHLIGHT_BORDER,
+    borderColor: colors.primary,
+    backgroundColor: colors.contextBand,
+    padding: CARD_PADDING + CARD_BORDER - HIGHLIGHT_BORDER,
   },
   faded: {
     opacity: 0.6,

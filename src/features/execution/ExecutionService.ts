@@ -23,10 +23,10 @@
  */
 
 import type { ExecutionRepository } from "@/domain/execution/ExecutionRepository";
+import type { OccurrenceLink } from "@/domain/planning/occurrenceExecutions";
 import {
   createInitialState,
   ENGINE_STATE_VERSION,
-  libreEnv,
   nextDueAtMs,
   restoreWithoutContinuity,
   transition,
@@ -38,8 +38,9 @@ import {
   type StepResult,
   type TransitionResult,
 } from "@/domain/execution/kernel";
-import { compileExecutablePlan, EXECUTABLE_PLAN_VERSION, launchabilityOf, type ExecutablePlan, type Launchability, type LeafKind } from "@/domain/execution/plan";
-import { projectExecution, type ExecutionProjection } from "@/domain/execution/projection";
+import { compileExecutablePlan, EXECUTABLE_PLAN_VERSION, guidedPhases, launchabilityOf, type ExecutablePlan, type Launchability, type LeafKind } from "@/domain/execution/plan";
+import { projectExecution, type ExecutionProjection, type RoundStart } from "@/domain/execution/projection";
+import { executionEnv } from "@/domain/execution/policies";
 import { businessStatusOf, occurrenceResults, type BusinessStatus, type OccurrenceResult } from "@/domain/execution/results";
 import type { ExecutionMode, SeriesTarget } from "@/domain/activities/ExecutionParameters";
 import { nominalGuidanceSeconds, workPhasesCycleSeconds } from "@/domain/activities/phaseGuidance";
@@ -62,9 +63,10 @@ export type SignalObjective = { readonly mode: ExecutionMode | null; readonly ta
 export type ExecutionSignal = {
   /**
    * `FINISH` : achèvement normal de la Séance (fin de la Fin de séance), son d'arrivée (recette du 10/11/2026, G10).
-   * `PAUSE` : Pause demandée par l'utilisateur (recette du 10/11/2026, constat a).
+   * `PAUSE` : Pause demandée par l'utilisateur (recette du 10/11/2026, constat a), ou durée retenue d'un For time (appui dans le cercle).
+   * `RELEASE` : durée d'un For time reprise par l'appui dans le cercle (Recette du 17/11/2026 (Hermann : « Quand on appuie sur pause dans le centre du cercle, on doit entendre le double bip (paramétrage partagé avec la pause) et un bip long (celui de la minute) lorsqu'on redémarre »)).
    */
-  readonly kind: SignalKind | "FINISH" | "PAUSE";
+  readonly kind: SignalKind | "FINISH" | "PAUSE" | "RELEASE";
   readonly atMs: number;
   readonly phase: LeafKind | null;
   readonly exerciseName: string | null;
@@ -83,6 +85,16 @@ export type ExecutionSignal = {
   readonly series?: { readonly current: number; readonly total: number } | null;
   /** Nombre d'Exercices de la Séance (recette du 11/11/2026, constat b : « Premier exercice » s'il y en a plus d'un). */
   readonly exerciseCount?: number;
+  /**
+   * PRE-11 (T2) : début d'une fenêtre EMOM (première étape de la fenêtre) — bip long, réglage « Démarrage d'un exercice » (arbitrage de
+   * Hermann du 18/11/2026 : « Bip long de la minute au début de chaque fenêtre »).
+   */
+  readonly windowStart?: boolean;
+  /**
+   * D-530 / RM-269 (Hermann, 18/11/2026) : l'étape qui commence ouvre un tour du For time ou de l'AMRAP — rang et objectif de
+   * répétitions du tour (`null` s'il n'est pas unique) ; absent ou `null` sinon.
+   */
+  readonly round?: RoundStart | null;
 };
 
 export type ExecutionServiceDeps = {
@@ -172,6 +184,29 @@ export class ExecutionService {
     return occurrenceResults([...this.active.results.values()].flatMap((change) => (change.type === "STEP" ? [change.result as StepResult] : [])));
   }
 
+  /**
+   * Répétitions saisies pour une série interrompue (Durée maximum atteinte ou Arrêt d'un For time), par clé d'étape. Recette du
+   * 15/11/2026 (Hermann, g7 : « La feuille « séance partiellement exécuté » ne présente pas la valeur saisie dans la modale de
+   * résultat »).
+   */
+  partialRepetitions(): ReadonlyMap<string, number> {
+    const found = new Map<string, number>();
+    if (this.active === null) return found;
+    for (const change of this.active.results.values()) {
+      if (change.type !== "SCOPE") continue;
+      const result = change.result as { readonly format?: string; readonly interruptedKey?: string | null; readonly partialRepetitions?: number | null };
+      // PRE-11 (T2) : de même pour une fenêtre EMOM non terminée (répétitions déclarées, Arrêt).
+      // PRE-11 (T3) : de même pour l'exercice en cours à l'échéance d'un bloc AMRAP ou à l'Arrêt.
+      // PRE-11 (T4) : de même pour la fenêtre manquée d'un Death by, ou son Arrêt.
+      if ((result.format === "FOR_TIME" || result.format === "EMOM" || result.format === "AMRAP" || result.format === "DEATH_BY") && typeof result.interruptedKey === "string" && typeof result.partialRepetitions === "number") found.set(result.interruptedKey, result.partialRepetitions);
+      // D-531 / RM-272 : AMRAP à un seul mouvement en Max — répétitions saisies de chaque Série close.
+      const maxSeries = (result as { readonly maxSeries?: readonly { readonly key: string; readonly repetitions: number | null }[] }).maxSeries;
+      if (result.format === "AMRAP" && maxSeries !== undefined)
+        for (const entry of maxSeries) if (typeof entry.repetitions === "number") found.set(entry.key, entry.repetitions);
+    }
+    return found;
+  }
+
   // —————————————————————————————————————————— préparation et lancement
 
   /** Fige la Séance et compile son plan sans rien persister : l'Exécution n'existe qu'au démarrage (ch09). */
@@ -185,13 +220,16 @@ export class ExecutionService {
     return { status: "ready", snapshot, plan, projection: projectExecution(plan, createInitialState("preview"), 0) };
   }
 
-  /** Démarrer : crée l'Exécution (instantané figé) puis lance le Compte à rebours initial. */
-  start(prepared: Extract<PreparedExecution, { status: "ready" }>): Promise<void> {
+  /**
+   * Démarrer : crée l'Exécution (instantané figé) puis lance le Compte à rebours initial. `occurrence` : séance lancée
+   * depuis une occurrence de routine, enregistrée avec l'Exécution (statut de l'occurrence, recette du 19/11/2026).
+   */
+  start(prepared: Extract<PreparedExecution, { status: "ready" }>, occurrence?: OccurrenceLink): Promise<void> {
     return this.enqueue(async () => {
       if (this.active !== null && this.active.state.status !== "FINISHED") throw new ExecutionBlockedError("An execution is already active.");
       if ((await this.deps.repository.findUnfinished()) !== null) throw new ExecutionBlockedError("An unfinished execution must be resumed or stopped first.");
       const executionId = this.deps.newId();
-      const env = libreEnv(prepared.plan);
+      const env = executionEnv(prepared.plan);
       const reading = this.now();
       const started = transition(env, createInitialState(executionId), { type: "START" }, reading);
       const startedAt = new Date(reading).toISOString();
@@ -207,6 +245,7 @@ export class ExecutionService {
           state: started.state,
           startedAt,
           clockWallMs: reading,
+          ...(occurrence !== undefined ? { occurrence } : {}),
         },
         started.results,
       );
@@ -346,7 +385,7 @@ export class ExecutionService {
     const results = new Map<string, ResultChange>();
     for (const change of await this.deps.repository.listResults(executionId)) results.set(`${change.type}:${change.key}`, change);
     this.lastReadingMs = Math.max(this.lastReadingMs, record.state.evaluatedAtMs ?? 0);
-    this.active = { executionId, plan, env: libreEnv(plan), state: record.state, revision: record.revision, saveError: false, businessStatus: record.businessStatus, results };
+    this.active = { executionId, plan, env: executionEnv(plan), state: record.state, revision: record.revision, saveError: false, businessStatus: record.businessStatus, results };
   }
 
   private enqueue<T>(task: () => Promise<T>): Promise<T> {
@@ -414,6 +453,7 @@ export class ExecutionService {
     for (const effect of result.effects) {
       if (effect.type === "FINISHED" && effect.reason === "COMPLETED" && now - effect.atMs <= SIGNAL_FRESHNESS_MS) this.emitSignal({ kind: "FINISH", atMs: effect.atMs });
       if (effect.type === "PAUSED" && effect.reason === "USER" && now - effect.atMs <= SIGNAL_FRESHNESS_MS) this.emitSignal({ kind: "PAUSE", atMs: effect.atMs });
+      if (effect.type === "HELD" && now - effect.atMs <= SIGNAL_FRESHNESS_MS) this.emitSignal({ kind: effect.held ? "PAUSE" : "RELEASE", atMs: effect.atMs });
     }
     this.cancelStaleAhead();
     if (this.lastSignalCheckMs !== null) this.scheduleAhead(now);
@@ -421,11 +461,11 @@ export class ExecutionService {
     this.notify();
   }
 
-  private emitSignal(signal: PlannedSignal | { readonly kind: "FINISH" | "PAUSE"; readonly atMs: number }) {
+  private emitSignal(signal: PlannedSignal | { readonly kind: "FINISH" | "PAUSE" | "RELEASE"; readonly atMs: number }) {
     this.deps.onSignal?.(this.signalOf(signal));
   }
 
-  private signalOf(signal: PlannedSignal | { readonly kind: "FINISH" | "PAUSE"; readonly atMs: number }): ExecutionSignal {
+  private signalOf(signal: PlannedSignal | { readonly kind: "FINISH" | "PAUSE" | "RELEASE"; readonly atMs: number }): ExecutionSignal {
     const projection = this.project(signal.atMs);
     return {
       kind: signal.kind,
@@ -440,6 +480,8 @@ export class ExecutionService {
       phaseChange: "phaseChange" in signal && signal.phaseChange === true,
       series: projection?.series ?? null,
       exerciseCount: this.active === null ? 0 : Object.keys(this.active.plan.exercises).length,
+      windowStart: signal.kind === "TRANSITION" && this.active?.state.leaf?.spec.windowStart === true && this.active.state.leaf.openedAtMs === signal.atMs,
+      round: signal.kind === "TRANSITION" && projection?.phase === "ACTIVITY" ? (projection.format?.roundStart ?? null) : null,
     };
   }
 
@@ -477,11 +519,14 @@ function objectiveOf(mode: ExecutionMode | null | undefined, seriesTarget: Serie
 function phasePatternOf(plan: ExecutablePlan, state: EngineState): PhasePattern | null {
   const spec = state.leaf?.spec;
   if (spec === undefined || spec.kind !== "ACTIVITY" || spec.exerciseId === undefined) return null;
-  const phases = plan.exercises[spec.exerciseId]?.workPhases ?? [];
+  // PRE-11 (13/11/2026) : Rôle Tour d'un For time, aucun bip ni annonce de phase (`guidedPhases`).
+  const phases = guidedPhases(plan, spec);
   if (workPhasesCycleSeconds(phases) === null) return null;
   // Recette du 13/11/2026 (Hermann : « Oui il faut continuer le guidage, c'est à l'utilisateur d'arrêter ») : en
   // Répétitions, les phases continuent au-delà du nombre prévu, jusqu'à Suivant ; seule une étape chronométrée borne le
   // guidage. [D-446 Q4 « après le nombre cible, plus de signal » — remplacé pour les Répétitions.]
   const limit = spec.target === undefined || spec.end !== "TIMED" ? null : nominalGuidanceSeconds(spec.mode ?? null, spec.target, phases);
-  return { durationsMs: phases.map((phase) => phase.durationSeconds * 1000), limitMs: limit === null ? null : limit * 1000 };
+  // D-608 (D-573 point 6) : son d'une phase désactivé — aucun bip ni annonce à son début.
+  const silent = phases.some((phase) => phase.soundOff === true) ? { silent: phases.map((phase) => phase.soundOff === true) } : {};
+  return { durationsMs: phases.map((phase) => phase.durationSeconds * 1000), limitMs: limit === null ? null : limit * 1000, ...silent };
 }

@@ -1,4 +1,5 @@
 import { INLINE_OPTION_WIDTHS } from "@/shared/ui/SegmentedControl";
+import { type } from "@/shared/ui/tokens";
 
 /**
  * Recette du 20/10 (RC-14) — largeur de l'option Avec de la Charge en séries identiques, qui
@@ -42,10 +43,33 @@ const SEMI_BOLD_12_ADVANCES: Readonly<Record<string, number>> = {
   a: 6.89,
   b: 7.49,
   l: 3.14,
+  // J1 « Gestion des langues » (23/11/2026) : autres minuscules (libellés anglais, « 3 identical sets »), mesurées
+  // dans le même fichier de police (Inter_600SemiBold.ttf, avances × 12 / 2048) ; « m » et « w » dépassent le chiffre
+  // le plus large, qui ne peut donc pas les remplacer.
+  c: 6.99,
+  f: 4.66,
+  h: 7.35,
+  j: 3.14,
+  m: 10.8,
+  o: 7.31,
+  p: 7.49,
+  w: 10.07,
+  x: 6.83,
+  y: 7.06,
+  z: 6.79,
 };
 const WIDEST_ADVANCE = 7.99;
 /** Marge de rendu de chaque côté du texte dans l'option. */
 export const LOAD_OPTION_TEXT_INSET = 4;
+
+/**
+ * Recette iPhone du 28/11/2026, Hermann (textes à 13) : taille des libellés d'option (`type.parametersText`) ; avances relevées en 12, portées au prorata.
+ */
+export const OPTION_LABEL_FONT_SIZE = type.parametersText.fontSize;
+/** Largeur d'un libellé d'option (Inter Semi Bold, `OPTION_LABEL_FONT_SIZE`). */
+export function optionLabelWidth(text: string): number {
+  return (loadTextWidth(text) * OPTION_LABEL_FONT_SIZE) / 12;
+}
 
 /** Largeur du texte en Inter Semi Bold 12. */
 export function loadTextWidth(text: string): number {
@@ -54,6 +78,6 @@ export function loadTextWidth(text: string): number {
 
 /** Largeur de l'option Avec de la Charge pour les textes donnés (le plus large décide). */
 export function loadOptionWidth(...texts: readonly string[]): number {
-  const widest = Math.max(0, ...texts.map(loadTextWidth));
+  const widest = Math.max(0, ...texts.map(optionLabelWidth));
   return Math.max(INLINE_OPTION_WIDTHS.narrow, Math.ceil(widest + LOAD_OPTION_TEXT_INSET * 2));
 }

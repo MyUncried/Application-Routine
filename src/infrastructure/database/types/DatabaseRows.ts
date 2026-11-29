@@ -240,6 +240,10 @@ export type ProfileRow = {
   announce_session_enabled: 0 | 1;
   announce_sides_enabled: 0 | 1;
   announce_phases_enabled: 0 | 1;
+  /** `migration031` : annonce des tours (AMRAP, For time ; D-530). */
+  announce_rounds_enabled: 0 | 1;
+  /** `migration030` (`catalogue_preferences`, jointe) : catalogue des Mouvements en grille (1) ou en liste (0, ligne absente). */
+  movement_catalogue_grid: 0 | 1;
   /** `migration029` : son et vibration des neuf événements (JSON), `NULL` = valeurs par défaut. */
   guidance_events_json?: string | null;
   display_name: string | null;
@@ -261,6 +265,11 @@ export type MediaAssetRow = {
   duration_ms: number | null;
   width: number | null;
   height: number | null;
+  /** Vue retenue (`migration040`, D-600) : pourcentages, toutes nulles = image entière. */
+  view_x?: number | null;
+  view_y?: number | null;
+  view_width?: number | null;
+  view_height?: number | null;
 };
 
 /** PRE-3 : colonnes de l'asset jointes à un lien de média (préfixe `asset_`). */
@@ -273,6 +282,10 @@ export type JoinedMediaAssetColumns = {
   asset_size_bytes: number | null;
   asset_duration_ms: number | null;
   asset_width: number | null;
+  asset_view_x?: number | null;
+  asset_view_y?: number | null;
+  asset_view_width?: number | null;
+  asset_view_height?: number | null;
   asset_height: number | null;
 };
 

@@ -4,7 +4,6 @@ import { Pressable, StyleSheet, Text, View, useWindowDimensions } from "react-na
 
 import type { ElementFormatKey, PreconfigurationKey } from "@/domain/sessions/formats";
 import { strings } from "@/shared/i18n";
-import { OptionIcon } from "@/features/sessions/CreateMenu";
 import { CloseCircleAction } from "@/shared/ui/ScreenShell";
 
 /**
@@ -53,11 +52,17 @@ const TITLE_COLOR = "#14171C";
 const SUBTITLE_COLOR = "#5C636E";
 const WINDOW_TITLE_COLOR = "#3A3A3F";
 const SCRIM = "rgba(31, 33, 41, 0.42)";
+// D-606 (Figma `13245:25982`) : carte « Exercice libre », fond #F0F2F7, bande #E0E3ED.
+const FREE_BACKGROUND = "#F0F2F7";
+const FREE_BAND = "#E0E3ED";
 const WHITE_85 = "rgba(255,255,255,0.85)";
 const WHITE_50 = "rgba(255,255,255,0.5)";
 const WHITE_35 = "rgba(255,255,255,0.35)";
 
 const FOR_TIME_MOTIF = require("../../../assets/models/modele-for-time-motif.svg");
+// D-608 (Figma « Carte — HIIT » `13283:26093`, vecteurs `13283:26103` et `13285:1359`) : logo de deux éclairs, blanc à 85 %.
+const HIIT_BOLT_SMALL = require("../../../assets/models/modele-hiit-eclair-petit.svg");
+const HIIT_BOLT_LARGE = require("../../../assets/models/modele-hiit-eclair-grand.svg");
 
 /**
  * Teinte des formes : blanc translucide sur la bande des cartes ; teinte du modèle pour l'illustration de
@@ -198,6 +203,19 @@ const MODELS_FORMATS: readonly SessionModel[] = [
 
 const MODELS_QUICK_STARTS: readonly SessionModel[] = [
   {
+    // D-608 (D-573 de la branche de documentation, point 3, Hermann, 26/11/2026 ; Figma `13283:26093`) : vert lime, fond #F5F9E2, bande
+    // #EAF3C8 ; éclairs posés à 93 / 10 et 121,7 / 1 dans la bande de 163 (boîte du motif de 110 alignée à droite : 40 / 10 et 68,7 / 1).
+    key: "HIIT",
+    background: "#F5F9E2",
+    band: "#EAF3C8",
+    Motif: () => (
+      <>
+        <Image source={HIIT_BOLT_SMALL} style={[styles.shape, { left: 40, top: 10, width: 18.7, height: 34 }]} accessible={false} />
+        <Image source={HIIT_BOLT_LARGE} style={[styles.shape, { left: 68.7, top: 1, width: 22, height: 40 }]} accessible={false} />
+      </>
+    ),
+  },
+  {
     key: "STRENGTH",
     background: "#F3E9FA",
     band: "#E7D4F5",
@@ -264,6 +282,8 @@ const MODELS_QUICK_STARTS: readonly SessionModel[] = [
 const ILLUSTRATION_TINTS: Readonly<Record<FormatModelKey, string>> = {
   TABATA: "rgba(243, 195, 195, ALPHA)",
   INTERVALS_30_30: "rgba(170, 214, 196, ALPHA)",
+  // HIIT : motif en images (éclairs blancs, Figma « HIIT — Récapitulatif »), sans teinte ; valeur requise par le type.
+  HIIT: "rgba(255, 255, 255, ALPHA)",
   EMOM: "rgba(176, 208, 236, ALPHA)",
   AMRAP: "rgba(178, 192, 238, ALPHA)",
   FOR_TIME: "rgba(186, 222, 166, ALPHA)",
@@ -295,8 +315,27 @@ export function FormatModelIllustration({ model: key }: { readonly model: Format
   );
 }
 
-/** Cartes de la fenêtre, dans l'ordre de Figma (deux colonnes, lecture par rangée). */
-export const FORMAT_MODEL_ORDER: readonly FormatModelKey[] = [...MODELS_FORMATS, ...MODELS_QUICK_STARTS].map((model) => model.key);
+/**
+ * Cartes de la fenêtre, dans l'ordre de Figma (deux colonnes, lecture par rangée), après la carte « Exercice libre ». D-608 (D-573 de la
+ * branche de documentation, point 4, Hermann, 26/11/2026 ; Formats § 9.10 ; Figma `9977:19613`) : Renforcement, Superset, Progression,
+ * À l'échec, Death by, HIIT, Tabata, 30/30, EMOM, AMRAP, For time. [Formats spécialisés puis départs rapides (Tabata, 30/30, EMOM, AMRAP,
+ * For time, Death by, Renforcement, Superset, Progression, À l'échec) — remplacé.]
+ */
+export const FORMAT_MODEL_ORDER: readonly FormatModelKey[] = [
+  "STRENGTH",
+  "SUPERSET",
+  "PROGRESSION",
+  "UNTIL_FAILURE",
+  "DEATH_BY",
+  "HIIT",
+  "TABATA",
+  "INTERVALS_30_30",
+  "EMOM",
+  "AMRAP",
+  "FOR_TIME",
+];
+
+const ORDERED_MODELS: readonly SessionModel[] = FORMAT_MODEL_ORDER.map((key) => [...MODELS_FORMATS, ...MODELS_QUICK_STARTS].find((model) => model.key === key)!);
 
 function ModelCard({ model, width, onPress }: { model: SessionModel; width: number; onPress: () => void }) {
   const texts = t().cards[model.key];
@@ -317,7 +356,8 @@ function ModelCard({ model, width, onPress }: { model: SessionModel; width: numb
       <Text style={styles.title} numberOfLines={1}>
         {texts.title}
       </Text>
-      <Text style={styles.subtitle} numberOfLines={1}>
+      {/* D-608 (Figma `9977:19613`) : sous-titre de bénéfice sur deux lignes au plus. [Une ligne — remplacé.] */}
+      <Text style={styles.subtitle} numberOfLines={2}>
         {texts.subtitle}
       </Text>
     </Pressable>
@@ -326,8 +366,8 @@ function ModelCard({ model, width, onPress }: { model: SessionModel; width: numb
 
 /**
  * Modale de création commune — complément du 5 novembre 2026 (Hermann, §1 et §4 ; CE-CREATION-01, Figma `9977:19613`) :
- * titre « Créer un exercice », carte pleine largeur « Exercice libre » (« un mouvement, puis ses paramètres ») au-dessus de
- * la grille, titre de section « Formats d'entraînement ». Ouverte depuis « Créer » du Catalogue des séances et depuis
+ * titre « Créer un exercice », carte « Exercice libre » [D-606, 25/11/2026 : carte de la grille, en première position, « un mouvement, à régler »] ; [au-dessus de
+ * la grille, titre de section « Formats d'entraînement » — remplacé.] Ouverte depuis « Créer » du Catalogue des séances et depuis
  * « Créer un exercice » du menu de la Composition. « Exercice libre » est une entrée de création, pas un Format.
  * [Fenêtre « Formats d'entraînement » seule, ouverte par « Utiliser un format d'entraînement » — remplacée.]
  */
@@ -351,38 +391,41 @@ export function FormatsWindow({
   return (
     <View style={styles.sheetWindow} accessibilityViewIsModal testID="formats-window">
       <View style={styles.header}>
-        <CloseCircleAction onPress={onClose} accessibilityLabel={t().closeAccessibilityLabel} style={styles.close} testID="formats-window-close" />
-        <Text style={styles.windowTitle} accessibilityRole="header">
+        {/* D-606 : titre centré sur toute la largeur, posé avant la croix pour qu'il ne recouvre pas sa zone de toucher. */}
+        <Text style={styles.windowTitle} accessibilityRole="header" testID="formats-window-title">
           {t().creationTitle}
         </Text>
+        <CloseCircleAction onPress={onClose} accessibilityLabel={t().closeAccessibilityLabel} style={styles.close} testID="formats-window-close" />
       </View>
-      <Pressable
-        onPress={() => {
-          if (chosen) return;
-          setChosen(true);
-          onFreeExercise();
-          setTimeout(() => setChosen(false), 600);
-        }}
-        accessibilityRole="button"
-        accessibilityLabel={`${t().freeExercise.title}, ${t().freeExercise.subtitle}`}
-        style={({ pressed }) => [styles.freeCard, pressed ? styles.cardPressed : null]}
-        testID="formats-window-free-exercise"
-      >
-        <View style={styles.freeTexts}>
+      {/* D-606 (D-571 de la branche de documentation, Hermann, 25/11/2026 ; Formats § 9.8 ; Figma `9977:19613`, carte `13245:25982`) :
+          titre centré, aucun sous-titre ; carte « Exercice libre » de la taille des autres, en première position, logo en cadre
+          pointillé. [Carte pleine largeur avec l'haltère et titre de section « Formats d'entraînement » (05/11/2026) — remplacés.] */}
+      <View style={styles.grid} testID="formats-window-grid">
+        <Pressable
+          onPress={() => {
+            if (chosen) return;
+            setChosen(true);
+            onFreeExercise();
+            setTimeout(() => setChosen(false), 600);
+          }}
+          accessibilityRole="button"
+          accessibilityLabel={`${t().freeExercise.title}, ${t().freeExercise.subtitle}`}
+          style={({ pressed }) => [styles.card, { width: cardWidth, backgroundColor: FREE_BACKGROUND }, pressed ? styles.cardPressed : null]}
+          testID="formats-window-free-exercise"
+        >
+          <View style={[styles.band, { backgroundColor: FREE_BAND }]}>
+            <View style={styles.motif}>
+              <View style={styles.freeLogo} testID="formats-window-free-logo" />
+            </View>
+          </View>
           <Text style={styles.title} numberOfLines={1}>
             {t().freeExercise.title}
           </Text>
-          <Text style={styles.subtitle} numberOfLines={1}>
+          <Text style={styles.subtitle} numberOfLines={2}>
             {t().freeExercise.subtitle}
           </Text>
-        </View>
-        <OptionIcon icon="exercise" />
-      </Pressable>
-      <Text style={styles.sectionTitle} accessibilityRole="header" testID="formats-window-section">
-        {t().title}
-      </Text>
-      <View style={styles.grid} testID="formats-window-grid">
-        {[...MODELS_FORMATS, ...MODELS_QUICK_STARTS].map((model) => (
+        </Pressable>
+        {ORDERED_MODELS.map((model) => (
           <ModelCard
             key={model.key}
             model={model}
@@ -435,34 +478,29 @@ const styles = StyleSheet.create({
   close: {
     marginTop: -6,
   },
+  // D-606 (Figma `9977:19613`) : titre centré dans la fenêtre, la croix restant à gauche. [Titre à droite de la croix — remplacé.]
   windowTitle: {
+    position: "absolute",
+    left: 0,
+    right: 0,
+    textAlign: "center",
     fontFamily: "Inter_500Medium",
     fontWeight: "500",
     fontSize: 17,
     color: WINDOW_TITLE_COLOR,
-    marginLeft: 7,
     marginTop: -6,
-    flexShrink: 1,
   },
-  // Figma `9977:19613` : carte 338 × 64, rayon 20, fond #F0F2F7 ; pictogramme rond bleu de 32 à droite.
-  freeCard: {
-    height: 64,
-    borderRadius: CARD_RADIUS,
-    backgroundColor: "#F0F2F7",
-    flexDirection: "row",
-    alignItems: "center",
-    paddingRight: 16,
-  },
-  freeTexts: {
-    flex: 1,
-  },
-  // Figma : « Formats d'entraînement », Inter Regular 13, #5C636E, 16 sous la carte, 8 au-dessus de la grille.
-  sectionTitle: {
-    fontFamily: "Inter_400Regular",
-    fontSize: 13,
-    color: SUBTITLE_COLOR,
-    marginTop: 16,
-    marginBottom: 8,
+  // Figma `13245:25994` : logo « Cadre à composer » 34 × 34, rayon 8, trait pointillé 1,5 blanc à 90 %, à 66 / 6 dans la boîte du motif.
+  freeLogo: {
+    position: "absolute",
+    left: 66,
+    top: 6,
+    width: 34,
+    height: 34,
+    borderRadius: 8,
+    borderWidth: 1.5,
+    borderStyle: "dashed",
+    borderColor: "rgba(255,255,255,0.9)",
   },
   grid: {
     flexDirection: "row",
@@ -470,11 +508,13 @@ const styles = StyleSheet.create({
     columnGap: COLUMN_GAP,
     rowGap: ROW_GAP,
   },
+  // D-608 (Figma `9977:19613`) : carte de 105 avec un sous-titre de deux lignes (titre à 50, sous-titre à 67, lignes de 16). [Marge basse de
+  // 10 — remplacée par 6.]
   card: {
     minHeight: CARD_HEIGHT,
     borderRadius: CARD_RADIUS,
     overflow: "hidden",
-    paddingBottom: 10,
+    paddingBottom: 6,
   },
   cardPressed: {
     opacity: 0.7,
@@ -525,7 +565,7 @@ const styles = StyleSheet.create({
     width: 32,
     height: 1.5,
   },
-  // Titre à 50, sous-titre à 70 (ligne de 16), marge gauche de 16.
+  // Titre à 50, sous-titre à 67 (ligne de 16 ; Figma `13283:26102`), marge gauche de 16. [Sous-titre à 70 — remplacé.]
   title: {
     fontFamily: "Inter_600SemiBold",
     fontWeight: "600",
@@ -540,7 +580,7 @@ const styles = StyleSheet.create({
     fontSize: 11,
     lineHeight: 16,
     color: SUBTITLE_COLOR,
-    marginTop: 4,
+    marginTop: 1,
     marginHorizontal: 16,
   },
 });

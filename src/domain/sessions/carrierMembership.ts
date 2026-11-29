@@ -18,6 +18,7 @@
  */
 
 import {
+  createFreeExerciseParameters,
   failureTarget,
   seriesRowsOf,
   unsetTarget,
@@ -31,6 +32,7 @@ import {
   type ElementFormat,
 } from "./formats";
 import type { CircuitNature } from "./circuit";
+import { seriesForRounds } from "./forTimeSeries";
 import type { SessionDraftExercise } from "./SessionDraft";
 
 type CarrierCircuit = { readonly nature: CircuitNature; readonly repeatCount: number; readonly format?: ElementFormat | null };
@@ -73,6 +75,9 @@ const ownSetting = (exercise: SessionDraftExercise, id: string): number | undefi
   return typeof value === "number" ? value : undefined;
 };
 
+/** Recette iPhone du 26/11/2026 (après-midi), D-607 : incrément AMRAP écrit seulement s'il a été saisi. */
+const incrementSetting = (value: number | undefined): Record<string, number> => (value === undefined ? {} : { incrementPerRound: value });
+
 /** Exercice entré dans le Circuit porteur `circuit` (voir l'en-tête) ; inchangé s'il en est déjà membre. */
 export function enterCarrier(exercise: SessionDraftExercise, circuit: CarrierCircuit): SessionDraftExercise {
   const carried = circuit.format ?? null;
@@ -92,18 +97,24 @@ export function enterCarrier(exercise: SessionDraftExercise, circuit: CarrierCir
     case "AMRAP": {
       // Mode Répétitions ou Durée ; cible par passage, ou À l'échec ; Passage À chaque tour, incrément 0 sauf repris.
       const kept = target;
-      const settings = { incrementPerRound: parameters.mode === "REPETITIONS" ? (keepIncrement(0) ?? 0) : 0 };
+      // Recette iPhone du 26/11/2026 (après-midi), réponse de Hermann (D-607) : incrément repris s'il a été saisi, sinon absent (à
+      // renseigner, « — » sur fond rouge dans la modale) ; jamais 0 écrit par défaut. [`?? 0`, et 0 en Durée — remplacé.]
+      const keptIncrement = parameters.mode === "REPETITIONS" ? keepIncrement(0) : undefined;
+      const settings = incrementSetting(keptIncrement);
       return withFormat(exercise, { key: "AMRAP", settings }, uniform(parameters, parameters.mode, 1, kept, 0));
     }
     case "FOR_TIME": {
       // Rôle Tour, À l'objectif ; une série par tour ; cible commune chiffrée reprise, sinon à compléter. MAJ 04/11/2026
       // §6 bis 2 : Répétitions ou Durée, le Mode est conservé (sans conversion). [Passage en Répétitions — remplacé.]
-      const rows = Array.from({ length: Math.max(1, circuit.repeatCount) }, () => ({
-        target: numeric,
-        pauseSeconds: 0,
-        loadKg: commonLoad(parameters) ?? 0,
-      }));
-      return withFormat(exercise, { key: "FOR_TIME", settings: {} }, { ...parameters, mode: parameters.mode ?? "REPETITIONS", series: { kind: "VARIABLE", rows, workPhases: parameters.series.workPhases } }, 0);
+      // Règles de Hermann du 14/11/2026, FT-8 : « Un exercice ajouté en rôle Tour est créé avec autant de séries identiques que
+      // de tours. » [Séries Variables de même cible — remplacé.] Correction 1 du 14/11/2026 (FT-5) : « Identiques » n'est qu'un
+      // raccourci de saisie — la cible est enregistrée une fois par tour (`seriesForRounds`, séries Variables de même cible).
+      return withFormat(
+        exercise,
+        { key: "FOR_TIME", settings: {} },
+        seriesForRounds(uniform(parameters, parameters.mode ?? "REPETITIONS", Math.max(1, circuit.repeatCount), numeric, 0), circuit.repeatCount),
+        0,
+      );
     }
     case "EMOM": {
       // Intervalle et Durée de l'exercice portés par le Circuit ; récupération 0 s. Complément du 5 novembre 2026 (Hermann), §14 : une série par tour (S1…Sn),
@@ -148,6 +159,45 @@ function withoutFailureTargets(parameters: ExecutionParametersInput): ExecutionP
   return { ...parameters, series: { ...parameters.series, rows: parameters.series.rows.map((row) => (row.target.kind === "FAILURE" ? { ...row, target: unsetTarget() } : row)) } };
 }
 
+/**
+ * D-604 (Hermann, 25/11/2026 ; Formats § 9.7) : un exercice libre qui entre dans un format présente les champs du format ; ses autres
+ * valeurs sont conservées, masquées et inactives (`freeValues`), et réapparaissent s'il sort du format. Un exercice déjà formaté, ou qui
+ * garde des valeurs libres d'une entrée précédente, est rendu tel quel.
+ */
+export function withFreeValues(exercise: SessionDraftExercise): SessionDraftExercise {
+  if (exercise.type !== "EXERCISE" || (exercise.format ?? null) !== null || exercise.freeValues !== undefined) return exercise;
+  return { ...exercise, freeValues: { executionParameters: exercise.executionParameters, postActivityRecoverySeconds: exercise.postActivityRecoverySeconds } };
+}
+
+/**
+ * D-604 (Hermann, 25/11/2026 ; Formats § 9.7) : un exercice déplacé hors du format prend les champs d'un exercice libre, avec les valeurs
+ * par défaut d'un exercice libre ; aucune valeur du bloc d'origine n'est reprise. Entré libre dans le format : ses valeurs libres
+ * conservées (`freeValues`) réapparaissent. Valeurs par défaut : paramètres vierges d'un nouvel exercice (`createFreeExerciseParameters` depuis le 25/11/2026, D-606 : Mode Répétitions)
+ * avec le Compte à rebours et la Fin du Profil déjà portés par l'exercice, sans Récupération, défauts du Profil « en attente »
+ * (comme `exerciseOfMovement`). Les durées de phases du Mouvement ne sont pas reprises (le Mouvement n'est pas lu ici).
+ * [PRE-9 C.4 : « paramètres compatibles conservés » à la sortie libre — remplacé le 25/11/2026.]
+ */
+export function freeExerciseOf(exercise: SessionDraftExercise): SessionDraftExercise {
+  if (exercise.type !== "EXERCISE") return exercise;
+  const { format: _format, freeValues, profileDefaultsPending: _pending, ...rest } = exercise;
+  if (freeValues !== undefined) {
+    return {
+      ...rest,
+      executionParameters: freeValues.executionParameters,
+      postActivityRecoverySeconds: freeValues.postActivityRecoverySeconds,
+      ...(exercise.profileDefaultsPending === true ? { profileDefaultsPending: true as const } : {}),
+    };
+  }
+  const { countdownSeconds, endSeconds } = exercise.executionParameters;
+  return {
+    ...rest,
+    // D-606 : défauts d’un exercice libre (Mode Répétitions, « À l’objectif »).
+    executionParameters: createFreeExerciseParameters({ countdownSeconds, endSeconds }),
+    postActivityRecoverySeconds: null,
+    profileDefaultsPending: true,
+  };
+}
+
 export type CarrierExitChoice = "KEEP" | "FREE";
 
 /**
@@ -159,8 +209,9 @@ export function exitCarrier(exercise: SessionDraftExercise, circuit: CarrierCirc
   if (carried === null || exercise.type !== "EXERCISE") return exercise;
   const parameters = exercise.executionParameters;
   if (choice === "FREE" || isSinglePassage(exercise.format)) {
-    // Format libre : paramètres compatibles conservés ; Passage et réglages du Format retirés.
-    return withFormat(exercise, null, parameters);
+    // D-604 (25/11/2026) : valeurs d'un exercice libre (freeExerciseOf). [Format libre : paramètres compatibles conservés ; Passage et
+    // réglages du Format retirés — remplacé.]
+    return freeExerciseOf(exercise);
   }
   const target = commonTarget(parameters);
   const numeric: SeriesTarget = target.kind === "NUMBER" ? target : unsetTarget();
@@ -174,7 +225,8 @@ export function exitCarrier(exercise: SessionDraftExercise, circuit: CarrierCirc
       const kept = parameters.mode === "REPETITIONS" ? target : target.kind === "FAILURE" ? failureTarget() : unsetTarget();
       return withFormat(
         exercise,
-        { key: "AMRAP", settings: { durationSeconds: setting("blockSeconds") ?? 720, incrementPerRound: ownSetting(exercise, "incrementPerRound") ?? 0 } },
+        // Recette iPhone du 26/11/2026 (après-midi), réponse de Hermann (D-607) : incrément absent s'il n'a jamais été saisi. [`?? 0` — remplacé.]
+        { key: "AMRAP", settings: { durationSeconds: setting("blockSeconds") ?? 720, ...incrementSetting(ownSetting(exercise, "incrementPerRound")) } },
         uniform(parameters, "REPETITIONS", 1, kept, 0),
       );
     }

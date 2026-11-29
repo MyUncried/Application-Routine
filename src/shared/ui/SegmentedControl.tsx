@@ -47,6 +47,12 @@ export type SegmentedControlOption<T extends string> = {
    */
   readonly selectedContent?: ReactNode;
   /**
+   * Variante `inline` seulement (recette iPhone du 26/11/2026 au soir, Hermann : « l'appui sur l'option Avec de "de chaque côté"
+   * doit ouvrir directement le popover sans mettre de valeur par défaut ») : contenu rendu à la place du libellé quand l'option
+   * n'est PAS sélectionnée (déclencheur d'un menu natif qui couvre l'option et reçoit son toucher). Absent : libellé inchangé.
+   */
+  readonly idleContent?: ReactNode;
+  /**
    * Variante `inline` seulement (recette du 19/10, RC-6, Figma `9462:18986`) :
    * largeur propre de l'option, à la place de `optionWidth` (Avec du
    * Changement de côté, qui porte la notation de l'Enchainement). Le cadre
@@ -75,6 +81,11 @@ export type SegmentedControlOption<T extends string> = {
    */
   readonly invalid?: boolean;
   /**
+   * Variante `inline` seulement (recette du 16/11/2026, mq-charge-rouge, Hermann : « Il doit avoir un fond rouge et sans liseré ») :
+   * avec `invalid`, fond rouge clair sans le cadre rouge.
+   */
+  readonly invalidWithoutFrame?: boolean;
+  /**
    * Variante `inline` seulement (PRE-9, contre-recette n° 3 du 31/10/2026, cr4-verifier, Hermann :
    * « uniquement le cadre du contrôle « X phases » ») : sélectionnée, l'option est « Paramètre à
    * vérifier » — fond `toVerifyColors.surface` et bord 1 `toVerifyColors.border` à la place du fond
@@ -92,18 +103,20 @@ export type SegmentedControlOption<T extends string> = {
  * modifié (NFR-3).
  */
 /** Hauteur du cadre (32), marge intérieure (3), écart entre options (2), rayon du cadre (8). */
-const INLINE_HEIGHT = 32;
-const INLINE_PADDING = 3;
+// Recette iPhone du 28/11/2026, Hermann : jetons `dimensions.parametersSheet` — options de 32, cadre de 38, marge 3. [Cadre 32, options 26 — remplacé.]
+const INLINE_HEIGHT = dimensions.parametersSheet.segmentedHeight;
+const INLINE_PADDING = dimensions.parametersSheet.segmentedPadding;
 const INLINE_GAP = 2;
 const INLINE_RADIUS = 8;
 /** Option : hauteur 26, rayon 5 ; écart libellé–chevron 4. */
-const INLINE_OPTION_HEIGHT = 26;
+const INLINE_OPTION_HEIGHT = dimensions.parametersSheet.fieldHeight;
 const INLINE_OPTION_RADIUS = 5;
 const INLINE_CONTENT_GAP = 4;
 /** Libellés Inter 12/16 (regular non sélectionné, Semi Bold sélectionné) ; 10 en police réduite (Enchainement, FR-17). */
-const INLINE_LABEL_SIZE = 12;
-const INLINE_COMPACT_LABEL_SIZE = 10;
-const INLINE_LABEL_LINE_HEIGHT = 16;
+// Recette iPhone du 28/11/2026, Hermann : textes à 13 (`type.parametersText`), police réduite comprise. [12 et 10 — remplacé.]
+const INLINE_LABEL_SIZE = type.parametersText.fontSize;
+const INLINE_COMPACT_LABEL_SIZE = type.parametersText.fontSize;
+const INLINE_LABEL_LINE_HEIGHT = type.parametersText.lineHeight;
 /** Gris regular des options non sélectionnées (`#4A4A52`, aucun jeton équivalent). */
 const INLINE_UNSELECTED_LABEL_COLOR = "#4A4A52";
 /**
@@ -165,7 +178,7 @@ export type SegmentedControlProps<T extends string> = {
    * droite ; ignore `labelStyle`, `minHeight` et `subtitle`.
    */
   readonly variant?: "standard" | "parameters" | "inline";
-  /** Typographie des libellés (variante « Paramètres ») ; couleurs gérées par le composant. */
+  /** Typographie des libellés (variantes « Paramètres » et standard, planification du 18/11/2026) ; couleurs gérées par le composant. */
   readonly labelStyle?: StyleProp<TextStyle>;
   /** Hauteur minimale de la variante « Paramètres » (42 par défaut ; 60 pour l’Ordre des côtés). */
   readonly minHeight?: number;
@@ -458,6 +471,8 @@ export function SegmentedControl<T extends string>({
               <View pointerEvents="box-none" style={styles.inlineContent}>
                 {showSelectedContent ? (
                   option.selectedContent
+                ) : !selected && option.idleContent !== undefined && !readOnly ? (
+                  option.idleContent
                 ) : (
                   // Le nom est porté par la zone de sélection (ou par le
                   // conteneur en lecture seule) : le texte n'est pas annoncé
@@ -500,7 +515,7 @@ export function SegmentedControl<T extends string>({
                   </View>
                 )}
               </View>
-              {flag === "invalid" ? (
+              {flag === "invalid" && option.invalidWithoutFrame !== true ? (
                 <View
                   pointerEvents="none"
                   style={styles.inlineInvalidFrame}
@@ -549,7 +564,7 @@ export function SegmentedControl<T extends string>({
             <Text
               style={[
                 styles.label,
-                parameters ? [labelStyle, styles.labelCentered] : null,
+                parameters ? [labelStyle, styles.labelCentered] : (labelStyle ?? null),
                 selected ? styles.labelSelected : null,
                 option.disabled ? styles.labelDisabled : null,
               ]}
@@ -772,6 +787,8 @@ export const inlineSelectedCompactLabelStyle = [styles.inlineLabel, styles.inlin
  */
 export const inlineSelectedLabelStyle = [styles.inlineLabel, styles.inlineLabelSelected];
 export const inlineChevronFrameStyle = styles.inlineChevron;
+/** Recette iPhone du 26/11/2026 (soir) : libellé d'une option `inline` NON sélectionnée, repris par un `idleContent`. */
+export const inlineLabelStyle = styles.inlineLabel;
 /** Hauteur d'une option `inline` (RC-6, même usage). */
 export const INLINE_OPTION_CONTENT_HEIGHT = INLINE_OPTION_HEIGHT;
 /** Rayon d’une option `inline` (PRE-5 story 2.7 : champ de la charge commune dans l’option Avec). */

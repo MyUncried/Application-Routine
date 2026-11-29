@@ -1,9 +1,16 @@
-import { createEmptyExecutionParameters } from "@/domain/activities/ExecutionParameters";
+import { createEmptyExecutionParameters, createFreeExerciseParameters, type ExecutionParameters } from "@/domain/activities/ExecutionParameters";
 import { repriseExecutionParameters, type Movement } from "@/domain/activities/Movement";
 import { DEFAULT_CIRCUIT_NATURE } from "@/domain/sessions/circuit";
 import { settleCircuitMembership } from "@/domain/sessions/circuitMembership";
 import { appendActivityAfterLastDisplayed } from "@/domain/sessions/composition";
-import { createExerciseDraft, type SessionDraft, type SessionDraftExercise } from "@/domain/sessions/SessionDraft";
+import {
+  createExerciseDraft,
+  withExerciseRecovery,
+  withProfileDefaultsValidated,
+  type SessionDraft,
+  type SessionDraftExercise,
+} from "@/domain/sessions/SessionDraft";
+import { circuitRoleOf } from "@/domain/sessions/formats";
 import { structureCircuits } from "@/domain/sessions/structure";
 import { insertIntoRichLayout, resolveRichLayout } from "@/features/sessions/compositionLayout";
 import { formatOccurrenceSummary, isIncompleteSummary } from "@/features/sessions/compositionPresentation";
@@ -95,12 +102,54 @@ export function takeMovementsHandedToFormat(): { readonly movements: readonly Mo
   return taken;
 }
 
+/**
+ * D-608 (D-573 point 5, Hermann, 26/11/2026 ; Formats § 9.10) : page « Exercice libre » de la création — Récupération proposée par
+ * défaut (30″). Appliquée au seul exercice créé par cette page.
+ */
+export const FREE_EXERCISE_RECOVERY_SECONDS = 30;
+
+/** Exercice libre réglé sur sa page de création : mouvement, paramètres validés (✓) et Récupération. */
+export type FreeExerciseHandoff = {
+  readonly movement: Movement;
+  readonly parameters: ExecutionParameters;
+  readonly recoverySeconds: number;
+};
+
+let handedFreeExercise: FreeExerciseHandoff | null = null;
+
+/** D-608 : remet à la Composition l'exercice libre réglé sur sa page (même canal à usage unique que les Mouvements). */
+export function handFreeExerciseToComposition(handoff: FreeExerciseHandoff): void {
+  handedFreeExercise = handoff;
+}
+
+/** Reprend (une seule fois) l'exercice libre remis ; `null` : aucun. */
+export function takeFreeExerciseHandedToComposition(): FreeExerciseHandoff | null {
+  const taken = handedFreeExercise;
+  handedFreeExercise = null;
+  return taken;
+}
+
+/**
+ * D-608 : Mouvement créé par la fiche de création (nom inexistant validé sur l'écran « Exercice libre — Choix du mouvement »),
+ * rendu à cet écran, qui ouvre alors la page de l'exercice libre.
+ */
+let movementForFreeExercise: Movement | null = null;
+
+export function handMovementToFreeExercise(movement: Movement): void {
+  movementForFreeExercise = movement;
+}
+
+export function takeMovementHandedToFreeExercise(): Movement | null {
+  const taken = movementForFreeExercise;
+  movementForFreeExercise = null;
+  return taken;
+}
+
 /** Valeurs du Profil copiées dans un nouvel Exercice (P3-10 : jamais relues ensuite). */
 export type MovementExerciseDefaults = {
   readonly countdownSeconds: number;
   readonly endSeconds: number;
-  /** PRE-9 (01/11/2026, point 2) : « Récupération après un exercice » du Profil. */
-  readonly recoverySeconds: number;
+  /** [PRE-9 (01/11/2026, point 2) : « Récupération après un exercice » du Profil — retiré le 14/11/2026.] */
 };
 
 /**
@@ -111,7 +160,8 @@ export type MovementExerciseDefaults = {
  * aucune Récupération automatique (`null`, AD-35) [remplacé le 01/11/2026 (ordre de Hermann, point 2 ;
  * ch07 « Récupération de l'Exercice et défauts du Profil ») : la Récupération de l'Exercice reprend
  * « Récupération après un exercice » du Profil, et les défauts du Profil repris restent « en attente »
- * (`profileDefaultsPending`, fond orange dans la feuille) jusqu'au premier ✓]. Paramètres incomplets tant qu'ils ne sont pas
+ * (`profileDefaultsPending`, fond orange dans la feuille) jusqu'au premier ✓] [Récupération du Profil remplacée le 14/11/2026 —
+ * Correction de Hermann du 14/11/2026 : « Retirer l'enregistrement par défaut de la valeur Récupération du Profil dans les paramètres d'exécution (plus de valeur par défaut pour la récupération) » : de nouveau aucune Récupération (`null`) ; seuls Compte à rebours et Fin restent des défauts du Profil]. Paramètres incomplets tant qu'ils ne sont pas
  * réglés : la Composition le signale et bloque l'enregistrement (D-389).
  * [PRE-9 A.2b, 31/10/2026 — décision de Hermann du 30/10 : « à durées vides » est remplacé par
  * « durées par défaut du Mouvement reprises par identité de phase, vides où le Mouvement n'en a
@@ -121,18 +171,29 @@ export type MovementExerciseDefaults = {
  * Exercice enregistré reçoit une valeur par défaut ajoutée ensuite au Mouvement (« Paramètre à
  * vérifier », `parametersToVerify.ts`).]
  */
-export function exerciseOfMovement(movement: Movement, id: string, defaults: MovementExerciseDefaults): SessionDraftExercise {
+/** `free` (D-606, 25/11/2026) : exercice libre de la Composition — Mode Répétitions par défaut, « À l’objectif » (`createFreeExerciseParameters`). */
+export function exerciseOfMovement(movement: Movement, id: string, defaults: MovementExerciseDefaults, free = false): SessionDraftExercise {
   return {
-    ...createExerciseDraft(id, defaults.recoverySeconds),
+    ...createExerciseDraft(id),
     name: movement.name,
     instruction: movement.description,
     categoryId: movement.categoryId,
     bodyZoneIds: [...movement.bodyZoneIds],
     media: [...movement.media],
-    executionParameters: repriseExecutionParameters(movement, createEmptyExecutionParameters(defaults)),
+    executionParameters: repriseExecutionParameters(movement, free ? createFreeExerciseParameters(defaults) : createEmptyExecutionParameters(defaults)),
     sourceMovementId: movement.id,
     profileDefaultsPending: true,
   };
+}
+
+/**
+ * D-608 (D-573 point 5) : exercice libre réglé sur sa page de création — occurrence du Mouvement (`exerciseOfMovement`, défauts d'un
+ * exercice libre) portant les paramètres validés par ✓ et la Récupération de la page, comme le ✓ de la feuille de la Composition :
+ * défauts du Profil validés, Enchaînement des côtés repris des paramètres. Aucun second stockage : les champs standards de l'Exercice.
+ */
+export function exerciseOfFreePage(handoff: FreeExerciseHandoff, id: string, defaults: MovementExerciseDefaults): SessionDraftExercise {
+  const created = withProfileDefaultsValidated(exerciseOfMovement(handoff.movement, id, defaults, true));
+  return { ...withExerciseRecovery(created, handoff.recoverySeconds), executionParameters: handoff.parameters, sideMode: handoff.parameters.sideMode };
 }
 
 /**
@@ -184,8 +245,18 @@ export function inheritsCircuitSeriesCount(
     return structureCircuits(rich).some(
       // Décision de Hermann du 07/11/2026 (EMOM, tableau B, cas 4) : dans un Circuit porteur EMOM « dans chaque intervalle »,
       // N = tours du Circuit, non modifiable dans la modale.
-      (circuit) =>
-        (circuit.nature === "SERIES" || circuit.format?.key === "EMOM") && circuit.exercises.some((member) => member.id === exercise.id),
+      (circuit) => {
+        const index = circuit.exercises.findIndex((member) => member.id === exercise.id);
+        if (index < 0) return false;
+        // Règles de Hermann du 14/11/2026 (For time, FT-4, FT-5) : en tour, N = nombre de tours, non réglable exercice par
+        // exercice ; buy-in et buy-out, nombre de séries libre (au moins 1). [Buy-in et buy-out réglables dans la modale — remplacé
+        // le 14/11/2026, correction 2 de Hermann : le nombre de séries est propre au bloc, commun à ses exercices, et se choisit
+        // au questionnaire du For time.]
+        // [Tous les membres du For time — remplacé le 14/11/2026.] Demande de Hermann du 14/11/2026 (soir) : « Pour les exercices en buy in et en buy out, je dois pouvoir ajouter ou supprimer des séries dans la composition de séance » : seul l'exercice en tour hérite ; en buy-in et en
+        // buy-out, la modale ajoute ou retire des séries, appliquées à tout le bloc (nombre commun, `withForTimeSeries`).
+        if (circuit.format?.key === "FOR_TIME") return circuitRoleOf(draft.exercises.find((member) => member.id === exercise.id)?.format, index) === "TOUR";
+        return circuit.nature === "SERIES" || circuit.format?.key === "EMOM";
+      },
     );
   }
   return exercise.structuralPosition === "IN_TOUR" && (draft.circuitNature ?? DEFAULT_CIRCUIT_NATURE) === "SERIES";

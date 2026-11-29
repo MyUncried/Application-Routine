@@ -3,7 +3,7 @@ import { describe, expect, it, jest } from "@jest/globals";
 import type { ExecutionSignal, SignalObjective } from "@/features/execution/ExecutionService";
 import { DEFAULT_GUIDANCE_EVENTS } from "@/domain/preferences/guidanceSettings";
 import type { BeepTone } from "@/infrastructure/audio/ExecutionSounds";
-import { bestFrenchVoice } from "@/infrastructure/speech/ExecutionVoice";
+import { bestFrenchVoice, bestVoiceFor } from "@/infrastructure/speech/ExecutionVoice";
 
 import type { VibrationLevel } from "../ExecutionVibration";
 import { ALL_ANNOUNCEMENTS, announcementOf, ExecutionSignalAdapter, objectiveText } from "../ExecutionSignalAdapter";
@@ -142,12 +142,37 @@ describe("ExecutionSignalAdapter — guidage sonore du 10/11/2026", () => {
     expect(delays).toEqual([500, 500]);
   });
 
+  // Recette EMOM du 18/11/2026 (Hermann : « Appui sur Suivant : double bip de la pause (même paramétrage) »).
+  it("EMOM, « Suivant » qui révèle le repos de la fenêtre : double bip de la Pause, sans annonce", () => {
+    const { play, beeps, said, vibrate } = setup();
+    play({ timed: false });
+    play({ phase: "WINDOW_REST", timed: true, next: nextExercise("Gainage") });
+    expect(beeps).toEqual([["SIFFLET_PUR", 0.55], ["BIP_DOUBLE", 1]]);
+    expect(said).toEqual(["Gainage"]);
+    expect(vibrate.mock.calls.map(([style]) => style).slice(-1)).toEqual(["HEAVY"]);
+  });
+
   it("Pause demandée par l'utilisateur : double bip et vibration forte, sans annonce", () => {
     const { play, beeps, said, vibrate } = setup();
     play({ kind: "PAUSE" });
     expect(beeps).toEqual([["BIP_DOUBLE", 1]]);
     expect(said).toEqual([]);
     expect(vibrate).toHaveBeenCalledWith("HEAVY");
+  });
+
+  // Recette du 17/11/2026 (Hermann : « Quand on appuie sur pause dans le centre du cercle, on doit entendre le double bip […] et un bip long
+  // (celui de la minute) lorsqu'on redémarre ») : retenue = signal PAUSE (ci-dessus) ; reprise = son de la minute, sinon bip long.
+  // Précision du 18/11/2026 : « le son est le bip long de la minute, mais le réglage est celui du démarrage d'un exercice ».
+  it("reprise d'une durée retenue (For time) : bip long par défaut, réglage de « Démarrage d'un exercice »", () => {
+    const { adapter, play, beeps, said } = setup();
+    play({ kind: "RELEASE" });
+    expect(beeps).toEqual([["BIP_LONG", 0.6]]);
+    expect(said).toEqual([]);
+    adapter.setGuidance({ announcements: { ...ALL_ANNOUNCEMENTS }, events: { ...DEFAULT_GUIDANCE_EVENTS, EXERCISE_START: { sound: "NONE", vibration: true } } });
+    play({ kind: "RELEASE" });
+    adapter.setGuidance({ announcements: { ...ALL_ANNOUNCEMENTS }, events: { ...DEFAULT_GUIDANCE_EVENTS, EXERCISE_START: { sound: "DING", vibration: true } } });
+    play({ kind: "RELEASE" });
+    expect(beeps).toEqual([["BIP_LONG", 0.6], ["DING", 0.6]]);
   });
 
   it("nouvelle Exécution : aucun bip au début du Compte à rebours, même après une étape chronométrée de la précédente", () => {
@@ -266,5 +291,18 @@ describe("ExecutionSignalAdapter — guidage sonore du 10/11/2026", () => {
     expect(bestFrenchVoice([v("thomas", "Default"), v("amelie-ca", "Enhanced", "fr-CA"), v("audrey", "Enhanced")])).toBe("audrey");
     expect(bestFrenchVoice([v("audrey", "Enhanced"), v("com.apple.voice.premium.fr-FR.Thomas", "Enhanced")])).toBe("com.apple.voice.premium.fr-FR.Thomas");
     expect(bestFrenchVoice([v("anna", "Enhanced", "de-DE")])).toBeNull();
+  });
+});
+
+// J1 « Gestion des langues » (23/11/2026, règle 4) : voix de la langue de l'interface.
+describe("J1 — voix liée à la langue de l'interface", () => {
+  const voice = (identifier: string, quality: string, language: string) => ({ identifier, quality, language });
+  it("prend la région exacte, sinon la même langue, sinon la voix par défaut", () => {
+    const voices = [voice("thomas", "Default", "fr-FR"), voice("daniel", "Enhanced", "en-GB"), voice("samantha", "Default", "en-US")];
+    expect(bestVoiceFor(voices, "fr-FR")).toBe("thomas");
+    expect(bestVoiceFor(voices, "en-GB")).toBe("daniel");
+    expect(bestVoiceFor(voices, "en-AU")).toBe("daniel");
+    expect(bestVoiceFor(voices, "en-US")).toBe("samantha");
+    expect(bestVoiceFor([voice("anna", "Enhanced", "de-DE")], "en-US")).toBeNull();
   });
 });
