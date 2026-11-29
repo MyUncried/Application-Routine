@@ -24,3 +24,7 @@ Règles de la prescription : nombre de séries et cible seulement ; pour un exer
 ## Rail, repères et fonds dans la Composition
 
 L'axe du rail passe par le centre de la photo (48 pt), soit x = 24 dans la séquence (au lieu de 32 avec la photo de 64) : rail de 2 pt à x = 23, repères (Compte à rebours, Circuit, Fin, anneau du Cycle) et point d'intersection des Points d'arrêt centrés sur cet axe. Chaque segment relie le bas d'un repère ou d'une photo au haut du suivant (le rail passe derrière un repère de Circuit replié placé entre deux autres). L'aplat d'un Circuit ou d'un Cycle épouse le cadre de son étape ; chaque Point d'arrêt est centré dans son espace. Ces positions sont recalées sur les 128 écrans de Composition du Prototype MVP ; le développement les calcule depuis la mise en page réelle (D-435) et ne reprend aucune valeur de Figma.
+
+## En-tête de Circuit et de Cycle (29/11/2026)
+
+Le chevron de repli du Circuit est à gauche de son nom (chevron puis nom, 8 pt d'écart, le chevron aligné sur le début des libellés « Compte à rebours » et « Fin de séance »). La durée du Circuit ou du Cycle (« ≥ 19’ ») s'aligne à droite sur le texte de la valeur du compte à rebours (« 10’’ »), c'est-à-dire à 10 pt du bord droit de la séquence, comme les valeurs en pastille. Appliqué aux écrans de Composition du Prototype MVP ; les deux écrans où l'en-tête est décalé par un glissé (`11515:21221`, `11551:21479`) gardent leur décalage.
