@@ -92,3 +92,11 @@ Cycle centré sur le rail ; gestes de déplacement et de glissé.
 ## Commit final et état Git
 
 Renseignés dans le message de livraison ; aucune fusion.
+
+## Intégration à la recette (29/11/2026)
+
+- Demande de Hermann : « Intègre-le ». Metro arrêté, puis `git merge --no-ff` de `feat/carte-exercice-deux-lignes` (7b31054fc) dans
+  `recette/agenda-axe-20261124` : commit de fusion `8fe3e3e2e`, sans conflit. Pas de fusion dans `main`.
+- Cahier de recette : section « Carte d'exercice à deux lignes (D-582, 29/11) », lot 29, lignes 234 à 243 (un sujet par ligne, ordre
+  de l'écran Composition : carte, rail, en-têtes, gestes).
+- Metro relancé sur la branche de recette.
