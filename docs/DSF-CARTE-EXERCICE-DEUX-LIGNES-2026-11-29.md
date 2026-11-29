@@ -28,3 +28,5 @@ L'axe du rail passe par le centre de la photo (48 pt), soit x = 24 dans la séqu
 ## En-tête de Circuit et de Cycle (29/11/2026)
 
 Le chevron de repli du Circuit est à gauche de son nom (chevron puis nom, 8 pt d'écart, le chevron aligné sur le début des libellés « Compte à rebours » et « Fin de séance »). La durée du Circuit ou du Cycle (« ≥ 19’ ») s'aligne à droite sur le texte de la valeur du compte à rebours (« 10’’ »), c'est-à-dire à 10 pt du bord droit de la séquence, comme les valeurs en pastille. Appliqué aux écrans de Composition du Prototype MVP ; les deux écrans où l'en-tête est décalé par un glissé (`11515:21221`, `11551:21479`) gardent leur décalage.
+
+Ligne du Cycle : le repère du Cycle (rond de 10 pt dans un anneau de 16 pt) est centré sur l'axe du rail (x = 24, même axe que les repères de Circuit) ; « Cycle » commence à la même abscisse que « Compte à rebours » et « Fin de séance » (x = 45, sans chevron, le Cycle n'étant pas repliable) ; « N répétitions » est aligné à gauche sur « N tours » des Circuits (x = 148) ; la durée du Cycle est alignée à droite comme celle des Circuits. Écran de référence : Composition séance — Cycle (`10744:20108`).
