@@ -433,6 +433,18 @@ export type ExecutionParametersSheetProps = {
    */
   readonly profileDefaultsPending?: boolean;
   /**
+   * Recette iPhone du 29/11/2026 (Hermann : « Un exercice libre bird-dog, 12 répétitions, ajouté à un circuit Progression de 3 tours alternés : des répétitions identiques sont ajoutées, mais pas affichées dans la modale. Il manque le tableau des séries variables avec les trois valeurs avec un statut "à vérifier". » ; arbitrage du même jour : toutes les valeurs, statut levé au ✓, composition seule) : séries recopiées à l'entrée en
+   * alternance (`SessionDraftExercise.seriesToVerify`) — chaque valeur de la colonne Objectif du tableau sur fond orange
+   * (`KeyboardField.toVerify`), pendant toute l'ouverture ; la valeur à renseigner (rouge) prime. Affichage seulement. Absent : rendu
+   * normal.
+   */
+  readonly seriesToVerify?: boolean;
+  /**
+   * Recette iPhone du 29/11/2026 : modale d'un exercice de départ rapide ouverte depuis la Composition — en séries variables, la ligne
+   * Séries et son tableau sont affichés. Absent (écran du format, D-604) : le tableau reste porté par l'écran du format.
+   */
+  readonly quickVariableTable?: boolean;
+  /**
    * PRE-9 (CE-FMT-04 ; mise à jour consolidée des écrans Formats du 04/11/2026 §4.4, §6 bis 2) : réglages de
    * Format de l'Exercice selon son porteur (Rôle, Incrément, Intervalle, Durée, borne For time), cadre placé
    * sous Exécution ; appliqués par le ✓ avec les paramètres (`format.onApply`), ignorés par ✕. Contrôle EMOM
@@ -743,6 +755,8 @@ export function ExecutionParametersSheet({
   phasesToVerify,
   recovery,
   profileDefaultsPending = false,
+  seriesToVerify = false,
+  quickVariableTable = false,
   format,
   quickFormatName,
   quickFormatUnitOpen = false,
@@ -1205,13 +1219,17 @@ export function ExecutionParametersSheet({
   // D-607 / D-608 : réglages rétablis ou ajoutés par format à départ rapide (voir `quickFormatKey`).
   const quickRepetitionsGoal = quickScope && quickFormatKey !== undefined && ["TABATA", "INTERVALS_30_30", "HIIT"].includes(quickFormatKey);
   const quickCadence = quickScope && quickFormatKey !== undefined && quickFormatKey !== "UNTIL_FAILURE";
-  const quickValueRow = quickScope && quickFormatKey === "STRENGTH";
+  // Recette iPhone du 29/11/2026 : en séries variables, le tableau porte le nombre de séries (pas de ligne « Nombre de séries »).
+  const quickValueRow = quickScope && quickFormatKey === "STRENGTH" && !(quickVariableTable && showVariableTable);
   const quickSeriesTable = quickScope && quickFormatKey === "SUPERSET";
   const forTimeOnce = forTimeSheet && (formatValue?.role === "BUY_IN" || formatValue?.role === "BUY_OUT");
   // Séries variables déjà saisies (séance antérieure) : la ligne et son tableau restent, pour ne pas cacher les répétitions.
   const leanSeriesRow = (forTimeSheet && !forTimeOnce) || showVariableTable;
+  // Recette iPhone du 29/11/2026 (Hermann : « Un exercice libre bird-dog, 12 répétitions, ajouté à un circuit Progression de 3 tours alternés : des répétitions identiques sont ajoutées, mais pas affichées dans la modale. Il manque le tableau des séries variables avec les trois valeurs avec un statut "à vérifier". ») : départ rapide (Progression, Renforcement, À l'échec…) en séries variables — la ligne Séries et
+  // son tableau restent, comme dans les formats (`leanSeriesRow`), depuis la Composition seulement (`quickVariableTable` ; l'écran du
+  // format porte son propre tableau, D-604). [Superset seul — remplacé le 29/11/2026.]
   const deathBySeriesRow = quickScope
-    ? quickSeriesTable
+    ? quickSeriesTable || (quickVariableTable && showVariableTable)
     : leanFormat
       ? // D-607 (D-572 point 6) : EMOM — le tableau par série s'affiche sans la ligne Séries (nombre de séries ou de tours réglé par
         // l'écran du format, D-604).
@@ -3027,6 +3045,8 @@ export function ExecutionParametersSheet({
           spokenDisplayValue={spokenValue(text)}
           // Recette du 08/11/2026 au soir : cible d'une série en dépassement EMOM en fond rouge.
           invalid={hint !== undefined || emomOverflowRankSet.has(index) || phaseBelowRankSet.has(index)}
+          // Recette iPhone du 29/11/2026 : valeur recopiée à l'entrée en alternance, « à vérifier » (orange).
+          toVerify={seriesToVerify}
           accessibilityHint={hint}
           accessibilityLabel={t.rowTarget.replace("{n}", String(number)).replace("{field}", t.columns[mode])}
           testID={`${prefix}-target`}

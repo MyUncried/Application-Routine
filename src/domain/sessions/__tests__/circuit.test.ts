@@ -416,7 +416,10 @@ describe("circuit — changement de nature (PRE-6, story 1.4, AD-39)", () => {
     const next = applyNatureChange(draft, "SERIES");
 
     expect(next.circuitNature).toBe("SERIES");
-    expect(next.exercises[0]!.executionParameters).toEqual(uniformParameters({ count: 4, target: 30, pauseSeconds: 10 }));
+    // Recette iPhone du 29/11/2026 (Hermann ; classe B, D-604) : séries recopiées au passage en alternance — séries variables (une ligne
+    // par tour, mêmes valeurs), marquées « à vérifier ». [`uniformParameters({ count: 4, target: 30, pauseSeconds: 10 })` — remplacé.]
+    expect(next.exercises[0]!.executionParameters).toEqual(variableParameters({ rows: [[30, 10], [30, 10], [30, 10], [30, 10]] }));
+    expect(next.exercises[0]!.seriesToVerify).toBe(true);
     expect(rowsOf(next, "B")).toEqual([row(20, 5), row(25, 15, 7.5), row(25, 15, 7.5), row(25, 15, 7.5)]);
     expect(rowsOf(next, "B")[2]!.target).not.toBe(rowsOf(next, "B")[1]!.target);
     // Le régime et les autres paramètres ne changent jamais.
@@ -666,7 +669,9 @@ describe("circuit — entrée et sortie (PRE-6, story 1.4, AD-39)", () => {
   it("entrée en Séries sans perte : identiques étendues à N ; en Tours : inchangé", () => {
     const incoming = exercise("E", uniformParameters({ count: 1, target: 30 }));
     expect(prepareEnterCircuit(draftOf("SERIES", 3, []), incoming)).toEqual({ losses: [] });
-    expect(enterCircuit(draftOf("SERIES", 3, []), incoming).executionParameters).toEqual(uniformParameters({ count: 3, target: 30 }));
+    // Recette iPhone du 29/11/2026 (classe B, D-604) : séries variables « à vérifier ». [`uniformParameters({ count: 3, target: 30 })` — remplacé.]
+    expect(enterCircuit(draftOf("SERIES", 3, []), incoming).executionParameters).toEqual(variableParameters({ rows: [[30, 0], [30, 0], [30, 0]] }));
+    expect(enterCircuit(draftOf("SERIES", 3, []), incoming).seriesToVerify).toBe(true);
 
     const long = exercise("L", durationParameters(30, 5));
     expect(prepareEnterCircuit(draftOf("TOURS", 2, []), long)).toEqual({ losses: [] });
