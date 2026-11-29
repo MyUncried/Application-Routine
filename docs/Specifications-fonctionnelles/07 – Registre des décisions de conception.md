@@ -2583,3 +2583,12 @@ Constat de Hermann, recopié textuellement :
 ### Guidage sonore en Composition et dans le Profil (11/11/2026)
 
 La modale de Composition règle uniquement la séance en cours. L’icône pleine signale exclusivement son ouverture. Les six annonces vocales et les réglages Son et Vibration des neuf événements sont indépendants. Chaque liste de sons comprend « Aucun », y compris pour Mi-temps. Le prototype présente les écrans sans liaisons interactives pour ce parcours. Le DS définit « Bouton secondaire » comme base commune aux actions Édition et Guidage sonore.
+
+## Composition — carte d'exercice à deux lignes (29/11/2026) — D-582
+
+Décision de Hermann du 29/11/2026, classe B, qui remplace la carte à trois lignes de D-511 dans la Composition (texte d'origine conservé ci-dessus). Source normative : [DSF Carte d'exercice à deux lignes](../DSF-CARTE-EXERCICE-DEUX-LIGNES-2026-11-29.md). Composant Figma `11810:2159`.
+
+- Carte 362 × 56, photo 48 ; ligne 1 : nom, et à droite « Buy-in » / « Buy-out » ; ligne 2 : « N × prescription » en gris foncé sans gras, suivi de l'indicateur de changement de côté, et à droite la durée de récupération avec son sablier.
+- Niveau, catégorie et zones corporelles ne sont plus affichés sur la carte.
+- Les règles de la prescription (D-511, 08/11/2026) sont inchangées.
+- Aucun changement de stockage ni de calcul.
