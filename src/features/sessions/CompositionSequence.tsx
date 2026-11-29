@@ -49,6 +49,12 @@ const BOUNDARY_RING_CENTER_Y = BOUNDARY_CONTENT_HEIGHT / 2;
 /** Écart entre la colonne de l'anneau et le libellé (Figma : 8 ; libellé à x 69 à 402). */
 const BOUNDARY_LABEL_GAP = spacing[8];
 
+/**
+ * Marge intérieure de la pastille de valeur des bornes (10) : le texte de la valeur du Compte à rebours finit à cette distance du bord
+ * droit de la séquence. Exportée : les durées des en-têtes de Circuit et de Cycle s'y alignent (D-582, 29/11/2026).
+ */
+export const BOUNDARY_VALUE_TEXT_INSET = spacing[10];
+
 /** Cible tactile de la rangée (hauteur minimale 44, zones tactiles Figma). */
 const VALUE_TOUCH_TARGET = 44;
 
@@ -337,7 +343,7 @@ const styles = StyleSheet.create({
   valuePill: {
     backgroundColor: colors.surface,
     borderRadius: fixedRadii[10],
-    paddingHorizontal: spacing[10],
+    paddingHorizontal: BOUNDARY_VALUE_TEXT_INSET,
     paddingVertical: spacing[4],
   },
   valueText: {

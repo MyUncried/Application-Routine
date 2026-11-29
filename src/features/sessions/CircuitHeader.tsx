@@ -196,8 +196,11 @@ const TARGET_OVERFLOW_BELOW_STEPPER = TARGET_OVERFLOW_BELOW_ROW - STEPPER_OVERFL
 const STEP_CIRCLE_INSET = (STEP_TOUCH_TARGET - STEP_CIRCLE) / 2;
 /** Écart entre la cible du titre (nom et chevron) et le compteur, à abscisse fixe. */
 const TITLE_TO_COUNTER_GAP = spacing[8];
-/** Écart chevron → nom (08/11/2026 au soir ; auparavant nom → chevron) et compteur → durée. */
-const TITLE_TO_CHEVRON_GAP = spacing[4];
+/**
+ * Écart chevron → nom : 8 (DSF Carte d'exercice à deux lignes, D-582, 29/11/2026 : « chevron puis nom, 8 pt d'écart »). [4 (08/11/2026 au
+ * soir) — remplacé le 29/11/2026.]
+ */
+const TITLE_TO_CHEVRON_GAP = spacing[8];
 const COUNTER_TO_DURATION_GAP = spacing[8];
 
 /**
@@ -468,6 +471,8 @@ export type CircuitHeaderProps = {
    * de l'anneau du rail (dessiné par l'écran) ; 0 par défaut.
    */
   readonly titleInset?: number;
+  /** D-582 (29/11/2026) : retrait de droite — la durée finit sur le texte de la valeur du Compte à rebours. */
+  readonly trailingInset?: number;
   /**
    * PRE-9 B.4 (COMP §6) : appui long sur le nom et le chevron — saisie du Circuit pour le glisser
    * (un Circuit déployé est d'abord replié par l'écran). Absent : appui court seul. Recette n° 2 du 31/10 :
@@ -593,6 +598,7 @@ export function CircuitHeader({
   translateY,
   entering,
   titleInset = 0,
+  trailingInset = 0,
   onLongPress,
   moveActions,
   carrier,
@@ -611,7 +617,7 @@ export function CircuitHeader({
     <Animated.View
       style={[
         styles.header,
-        { paddingLeft: titleInset },
+        { paddingLeft: titleInset, paddingRight: trailingInset },
         translateY !== undefined ? { transform: [{ translateY }] } : null,
       ]}
       onLayout={onLayout}

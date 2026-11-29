@@ -479,6 +479,28 @@ export function formatOccurrencePrescription(
   return summary;
 }
 
+/**
+ * D-582 (Hermann, 29/11/2026 ; DSF Carte d'exercice à deux lignes) : ligne 2 de la carte d'exercice — « N × prescription » (N = nombre
+ * de séries ; « 3 × 12 rép. », « 2 × 45″ », « 3 × 10 · 12 · 14 rép. »). La prescription (`formatOccurrencePrescription`) porte déjà
+ * « N × » pour des séries identiques ; seul le préfixe des séries variables est ajouté ici, sans rien changer à ses règles. Inchangés :
+ * une seule série (la cible seule), séries à l'échec (« N séries à l'échec »), départ et incrément (Death by, AMRAP), « Paramètres à
+ * compléter » et « à vérifier ».
+ */
+export function formatOccurrenceCardPrescription(
+  exercise: Pick<ExerciseRowSummaryFacts, "executionParameters" | "phasesToVerify"> & { readonly format?: ElementFormat | null },
+  context: { readonly carrierIntervalSeconds?: number } = {},
+): string {
+  const prescription = formatOccurrencePrescription(exercise, context);
+  if (isIncompleteSummary(prescription) || isToVerifySummary(prescription)) return prescription;
+  const parameters = exercise.executionParameters;
+  const count = seriesCountOf(parameters);
+  if (parameters.series.kind !== "VARIABLE" || count < 2 || allTargetsFailure(parameters)) return prescription;
+  if (exercise.format?.key === "DEATH_BY" || exercise.format?.key === "AMRAP") return prescription;
+  const card = strings.screens.composition.occurrenceCard;
+  const prefix = card.seriesTimes.replace("{n}", String(count)).replace("{target}", "");
+  return prescription.startsWith(prefix) ? prescription : card.seriesTimes.replace("{n}", String(count)).replace("{target}", prescription);
+}
+
 /** Départ suivi de l’incrément signé et de sa période : « 10 rép. +2/tour », « 30″ +5″/min », « 10 rép. −1/tour ». */
 function incrementPrescription(mode: ExecutionParametersInput["mode"], start: number, increment: number, period: string): string {
   const card = strings.screens.composition.occurrenceCard;
