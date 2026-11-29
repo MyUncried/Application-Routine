@@ -11,7 +11,7 @@ Branche : `claude/exciting-lovelace-iyn2wf`. J1 (sauf la section « Langue et un
 | **J1 — KODJO en anglais** | 🟢 Développé, ligne Langue comprise (24/11) | 1) Revoir les choix de traduction à valider (rapport J1) ; 2) recette en ligne https://claude.ai/artifact/DuHe2KXyGdgFJBGtaYsgLs (build EAS fait le 24/11) ; 3) ✅ ligne Langue faite le 24/11 (Préférences, D-569) ; Unité de charge avec J3 | Hermann, puis Claude |
 | J1.8 — Écrans de la fusion (Programmes, Planification, Confidentialité, rappels, catégories) | 🟢 Développé le 24/11 | Recette cas 19–25 du cahier J1 | Hermann |
 | J2 — Phrase de synthèse simplifiée | ⏳ À faire | Proposer la phrase simplifiée | Claude |
-| J3 — Unité kg / lb | ⏳ À faire | Figma de la ligne Unité | Hermann |
+| J3 — Unité kg / lb | 🟡 Plan proposé (24/11, `J3-PLAN-UNITE-DE-CHARGE-2026-11-24.md`, branche `feat/unite-charge-20261124`) ; U1 (grille de pas), U2, U4, U5 décidés | Implémentation (plan tranché le 24/11) | Claude |
 | J4 — Contenus KODJO traduits | ⏳ Bloqué | Répondre à A3 ; préciser les fiches multilingues (règle 11, ch. 07) | Hermann |
 | J5 — ES, IT, PT-BR, DE | ⏳ À faire | Organiser la relecture native | Hermann |
 
