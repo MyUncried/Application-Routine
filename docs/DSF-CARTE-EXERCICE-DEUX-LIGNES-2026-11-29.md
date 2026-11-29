@@ -21,6 +21,6 @@ Carte 362 × 56 (au lieu de 72) ; photo 48 × 48 à x4/y4 (au lieu de 64) ; pict
 
 Règles de la prescription : nombre de séries et cible seulement ; pour un exercice à incrément, départ et incrément avec leur unité ; jamais d'estimation « ≈ » ou « ≥ » ; formats de durée `S″` / `M′SS″` / `Hh MM′` (D-511, demande du 08/11/2026). Pictogramme noir hors circuit, gris dans un Circuit. Gestes, appui, accessibilité, options glissées.
 
-## Points de vigilance Figma
+## Rail, repères et fonds dans la Composition
 
-Les écrans de Composition qui contiennent des éléments de position fixe (rail vertical, aplat du Circuit, pastille « Point d'arrêt ») n'ont pas tous été recalés sur la nouvelle hauteur de 56 : par exemple `8328:28605` montre l'aplat du Circuit plus haut que ses cartes et le rail traversant la carte « Étirement du quadriceps ». Le développement calcule le rail et l'aplat depuis la mise en page réelle (D-435) : ne pas les reprendre de ces écrans.
+L'axe du rail passe par le centre de la photo (48 pt), soit x = 24 dans la séquence (au lieu de 32 avec la photo de 64) : rail de 2 pt à x = 23, repères (Compte à rebours, Circuit, Fin, anneau du Cycle) et point d'intersection des Points d'arrêt centrés sur cet axe. Chaque segment relie le bas d'un repère ou d'une photo au haut du suivant (le rail passe derrière un repère de Circuit replié placé entre deux autres). L'aplat d'un Circuit ou d'un Cycle épouse le cadre de son étape ; chaque Point d'arrêt est centré dans son espace. Ces positions sont recalées sur les 128 écrans de Composition du Prototype MVP ; le développement les calcule depuis la mise en page réelle (D-435) et ne reprend aucune valeur de Figma.
