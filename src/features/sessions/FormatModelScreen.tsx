@@ -96,6 +96,7 @@ import { SelectedMovementCard } from "@/features/activities/SelectedMovementCard
 import { KEYBOARD_ALERT_RETURN_MS, type AlertHold, type KeyboardFrame } from "@/features/activities/useSheetKeyboard";
 import { ProfileServiceContext } from "@/features/preferences/ProfileServiceContext";
 import { closeCreationModals } from "@/features/sessions/creationNavigation";
+import { ChoiceDialogCard, type ChoiceDialogChoice } from "@/features/sessions/DecisionDialog";
 import { useFormatModelDraft } from "@/features/sessions/FormatModelDraftContext";
 import {
   ChargeValue,
@@ -123,7 +124,7 @@ import { ModalValidateAction } from "@/shared/ui/ModalHeaderActions";
 import { KodjoIcon, preloadKodjoIcons, whenKodjoIconsReady, type KodjoIconName } from "@/shared/ui/KodjoIcon";
 import { MOTION_FADE_DURATION_MS } from "@/features/sessions/compositionMotion";
 import { PrimaryActionButton, PrimaryActionZone, usePrimaryActionZone } from "@/shared/ui/PrimaryActionZone";
-import { colors as tokenColors, dimensions, minTouchTarget, switchOffColors } from "@/shared/ui/tokens";
+import { colors as tokenColors, dimensions, minTouchTarget, spacing, switchOffColors } from "@/shared/ui/tokens";
 import { useReduceMotion } from "@/shared/ui/useReduceMotion";
 
 /**
@@ -809,7 +810,15 @@ export function FormatModelScreen({ stage: initialStage, model: chosenModel, onC
   const [searchRole, setSearchRole] = useState<"LOOP" | "BUY_IN" | "BUY_OUT" | null>(() => (firstOpening ? "LOOP" : null));
   const [query, setQuery] = useState("");
   const windowHeight = useWindowDimensions().height;
-  const { frame: keyboardFrame, alertHoldRef: keyboardAlertHoldRef, holdForAlert: holdKeyboardForAlert } = useKeyboardFrame();
+  const { frame: keyboardFrame, alertHoldRef: keyboardAlertHoldRef } = useKeyboardFrame();
+  // Recette iPhone du 29/11/2026 (lot 24) : proposition d'arrondi de l'incrément (Death by) dans l'écran, clavier gardé.
+  const [roundingDialog, setRoundingDialog] = useState<{
+    readonly title: string;
+    readonly message: string;
+    readonly choices: readonly ChoiceDialogChoice[];
+    readonly cancel: ChoiceDialogChoice | null;
+  } | null>(null);
+  const windowHeightForDialog = useWindowDimensions().height;
   const reduceMotion = useReduceMotion();
   const safeBottom = initialWindowMetrics?.insets.bottom ?? 0;
   const actionZone = usePrimaryActionZone();
@@ -1260,22 +1269,9 @@ export function FormatModelScreen({ stage: initialStage, model: chosenModel, onC
     },
     active: focusedCell === key,
   });
-  /**
-   * Recette iPhone du 27/11/2026 (matin, DEATHBY3, Hermann : « Il ne faut que l'écran reste tel quel pendant le message (le clavier ne
-   * disparaît pas). ») : alerte native ouverte à la sortie d'une case pendant une saisie qui continue (Suivant / Précédent) — écran
-   * gardé tel quel pendant l'alerte (`holdForAlert`), focus rendu ensuite à la case voulue. « Fermer » : la fermeture suit son cours.
-   * Rend la fonction à appeler au choix de l'utilisateur.
-   */
-  const holdScreenForAlert = (): (() => void) => {
-    if (keyboardClosingRef.current) return () => undefined;
-    return holdKeyboardForAlert(() => {
-      const key = lastFocusedCellRef.current;
-      const input = key === null ? undefined : cellInputs.current.get(key);
-      if (input === undefined || input === null) return false;
-      input.focus();
-      return true;
-    });
-  };
+  // [Retenue de l'écran pendant une alerte native (`holdScreenForAlert`, recette du 27/11/2026, DEATHBY3) — retirée le 29/11/2026 : la
+  // proposition d'arrondi est une carte dans l'écran (`roundingDialog`), le clavier reste ouvert.]
+
 
   /**
    * D-607 (D-572 point 6, Hermann, 25/11/2026) : l'Intervalle du questionnaire règle de nouveau toutes les séries de chaque mouvement
@@ -1463,6 +1459,7 @@ export function FormatModelScreen({ stage: initialStage, model: chosenModel, onC
   }, [setMovements, keyboardAlertHoldRef]);
 
   const rows = parameterRows();
+  const parametersEmpty = model !== "PROGRESSION" && Array.isArray(rows) && rows.filter((row) => row !== null && row !== false).length === 0;
   // Complément du 5 novembre 2026 (Hermann), §12 : lignes posées au-dessus du tableau (nombre de séries, de tours, intervalle du Death by, durée de l'AMRAP),
   // les autres dans le cadre qui le suit.
   // For time sans questionnaire (15/11/2026) : carte des paramètres entière, puis les trois blocs (`ForTimeBlocks`), hors du cadre des
@@ -1609,8 +1606,8 @@ export function FormatModelScreen({ stage: initialStage, model: chosenModel, onC
       case "UNTIL_FAILURE":
         // Recette n° 3 du 03/11/2026 (f3-depart, Hermann : « A l'échec : ne pas mettre le champ de la durée totale,
         // retirer la ligne »). Complément du 5 novembre 2026 (Hermann), §16 (Figma « À l'échec — Questionnaire ») : Pause et « Avec charge » ; ligne Charge en dernier.
+        // Recette iPhone du 29/11/2026 (lot 24, constat b, Hermann : « page à l'échec : Supprimer la ligne « Nombre de séries ». Ajouter la colonne « Séries » en première position, avec une valeur par mouvement, commune en « En alternance » […] Supprimer la colonne « Charge » et afficher la charge sous « à l'échec », en petit, entre parenthèses ») : plus de ligne « Nombre de séries » (colonne « Séries » du tableau). [Ligne « Nombre de séries » en tête — remplacée.]
         return withExecution([
-          stepRow("seriesCount", r.seriesCount, { last: byMovement && !showExecution }),
           ...(byMovement
             ? []
             : [
@@ -2136,19 +2133,25 @@ export function FormatModelScreen({ stage: initialStage, model: chosenModel, onC
         {/* Formats à tableau, écran unique (15/11/2026) : plus de cartes de mouvement, les mouvements sont les lignes du tableau. */}
 
         {/* 08/11/2026 : paramètres toujours montés (dessous de la couche du catalogue). [Paramètres démontés en mode catalogue — remplacé.] */}
+        {/* Recette iPhone du 29/11/2026 (lot 24, constat b) : À l'échec sans ligne « Nombre de séries » — avec moins de deux mouvements, le
+            cadre n'a plus de ligne : ni titre ni cadre vide. */}
         {(
         <>
+        {parametersEmpty ? null : (
         <Text style={[styles.section, styles.parametersTitle]} testID="format-parameters-title">
           {t().parameters}
         </Text>
+        )}
         {/* Complément du 5 novembre 2026 (Hermann), §12 : tableau des mouvements isolé dans son propre cadre, entre le cadre du nombre de séries (ou de tours,
             d'intervalle, de durée) et celui des paramètres qui suivent ; cadres séparés de 8. */}
         {/* Formats à tableau (15/11/2026, CE-FMT-02 §8 : « Cadre des paramètres pleine largeur (lignes de 31 px, contrôles de 24 px, marges
             de 7 px) ») : même cadre que le For time. */}
+        {parametersEmpty ? null : (
         <Panel testID="format-parameters" summary={stage === "summary"} forTime>
           {rows}
           {progressionTail()}
         </Panel>
+        )}
         {model === "FOR_TIME" ? (
           forTimeBlocks()
         ) : (
@@ -2351,6 +2354,20 @@ export function FormatModelScreen({ stage: initialStage, model: chosenModel, onC
         />
       ) : null}
       {parametersSheet()}
+      {roundingDialog !== null ? (
+        <View
+          style={[styles.roundingBackdrop, keyboardFrame !== null ? { bottom: Math.max(0, windowHeightForDialog - keyboardFrame.screenY) } : null]}
+          testID="format-rounding-dialog"
+        >
+          <ChoiceDialogCard
+            title={roundingDialog.title}
+            message={roundingDialog.message}
+            choices={roundingDialog.choices}
+            cancel={roundingDialog.cancel}
+            testIDPrefix="format-rounding-dialog"
+          />
+        </View>
+      ) : null}
     </View>
     </GestureHandlerRootView>
   );
@@ -2468,32 +2485,7 @@ export function FormatModelScreen({ stage: initialStage, model: chosenModel, onC
     const addText = (role: "LOOP" | "BUY_IN") => sectionAction(role).text;
     const label = (name: string, column: string) => `${name}, ${column}`;
     const notYet = t().forTimeTable.disabledValue;
-    // Charge : grisée (« — ») sans charge, active avec ; elle s'ouvre au toucher comme une case. Recette du 16/11/2026 (fmt-entree,
-    // Hermann : « la police des valeurs charge sont comme celle des objectifs, retirer les parenthèses » ; « la cellule est en orange
-    // lorsque la charge est activée mais que la cellule n'a pas d'entrée ») : « 12 kg » dans le cadre des objectifs, orange (à vérifier)
-    // tant qu'elle est vide. [« (12 kg) », plus petit, sous la colonne — remplacé.]
-    const chargeColumn = ({ item, index }: BlockRow) =>
-      item.values.loadOn === true ? (
-        <DimensionCell
-          key="load"
-          cell={
-            <TableCell
-              kind="decimal"
-              value={item.values.loadKg ?? null}
-              format={formatLoad}
-              entrySuffix=" kg"
-              fit
-              pending={item.values.loadKg == null}
-              onChange={(entered) => updateValues(index, { ...item.values, loadKg: entered })}
-              {...cellBinding(cellKey("load", index))}
-              label={label(item.exercise.name, tt.load)}
-              testID={`format-line-${index}-load`}
-            />
-          }
-        />
-      ) : (
-        <DimensionText key="load" text={t().dash} testID={`format-line-${index}-load-off`} />
-      );
+    // [Colonne Charge d’À l’échec (`chargeColumn`, recette du 16/11/2026) — retirée le 29/11/2026 (lot 24, constat b) : charge sous « À l’échec ».]
     // Recette iPhone du 26/11/2026 (après-midi, Hermann : « Plus de colonne Charge. La charge s'écrit sous la valeur de l'intervalle, en
     // plus petit et entre parenthèses (ex. « (12 kg) »). Sans charge, rien n'est affiché. ») : Tabata, 30/30, HIIT, Renforcement (sous
     // l'Objectif) et Death by (sous le Départ) — même charge que l'AMRAP (`ChargeValue`, atteinte par Précédent / Suivant).
@@ -2554,10 +2546,13 @@ export function FormatModelScreen({ stage: initialStage, model: chosenModel, onC
         // Renforcement : « la première colonne est « Séries » (nombre de séries de chaque mouvement) » ; ces quatre formats : plus de
         // colonne Charge (charge sous la première valeur), dernière colonne alignée à droite. À l'échec : inchangé (Objectif | Pause | Charge).
         const interval = model === "TABATA" || model === "INTERVALS_30_30" || model === "HIIT";
-        const revised = model !== "UNTIL_FAILURE";
+        // Recette iPhone du 29/11/2026 (lot 24, constat b, Hermann : « page à l'échec : Supprimer la ligne « Nombre de séries ». Ajouter la colonne « Séries » en première position, avec une valeur par mouvement, commune en « En alternance » […] Supprimer la colonne « Charge » et afficher la charge sous « à l'échec », en petit, entre parenthèses ») : À l'échec rejoint le Renforcement — Séries | Objectif | Pause, charge sous « À l'échec ». [Objectif | Pause | Charge
+        // — remplacé.]
+        const revised = true;
+        const ownSeries = model === "STRENGTH" || model === "UNTIL_FAILURE";
         const alternated = showExecution && execution === "ALTERNATED";
         const objectiveHead = interval ? tt.interval : tt.objective;
-        const heads = model === "STRENGTH" ? [tt.seriesHead, tt.objective, tt.pause] : revised ? [objectiveHead, tt.pause] : [tt.objective, tt.pause, tt.load];
+        const heads = ownSeries ? [tt.seriesHead, tt.objective, tt.pause] : [objectiveHead, tt.pause];
         return (
           <FormatBlocks testID="format-table-blocks">
             <DimensionBlock
@@ -2577,7 +2572,7 @@ export function FormatModelScreen({ stage: initialStage, model: chosenModel, onC
                 const objective = values.repetitions !== undefined ? values.repetitions : mode === defaultMode ? (objectiveFallback ?? null) : null;
                 const pause = values.pause ?? answers.pauseSeconds ?? basePause(item.exercise);
                 const series =
-                  model === "STRENGTH" ? (
+                  ownSeries ? (
                     <DimensionCell
                       key="series"
                       cell={
@@ -2603,7 +2598,13 @@ export function FormatModelScreen({ stage: initialStage, model: chosenModel, onC
                   ) : null;
                 const cells = [
                   model === "UNTIL_FAILURE" ? (
-                    <DimensionText key="obj" strong lines={2} text={t().atFailureTwoLines} testID={`format-objective-${index}`} />
+                    // Recette iPhone du 29/11/2026 (lot 24, constat b, Hermann : « page à l'échec : Supprimer la ligne « Nombre de séries ». Ajouter la colonne « Séries » en première position, avec une valeur par mouvement, commune en « En alternance » […] Supprimer la colonne « Charge » et afficher la charge sous « à l'échec », en petit, entre parenthèses ») ; « Ecrire "A l'échec" en plus petit pour tenir sur une ligne ». [« À / l'échec » sur deux lignes — remplacé.]
+                    <DimensionCell
+                      key="obj"
+                      charged={chargeBelow(row) !== null}
+                      charge={chargeBelow(row)}
+                      cell={<DimensionText strong small text={t().atFailureOneLine} testID={`format-objective-${index}`} />}
+                    />
                   ) : (
                     numberCell(
                       row,
@@ -2634,7 +2635,7 @@ export function FormatModelScreen({ stage: initialStage, model: chosenModel, onC
                     }
                   />,
                 ];
-                return series !== null ? [series, ...cells] : revised ? cells : [...cells, chargeColumn(row)];
+                return series !== null ? [series, ...cells] : cells;
               }}
             />
           </FormatBlocks>
@@ -2684,26 +2685,25 @@ export function FormatModelScreen({ stage: initialStage, model: chosenModel, onC
                     cellBlurChecks.current.delete(incrementKey);
                     return;
                   }
+                  // Recette iPhone du 29/11/2026 (lot 24, Hermann : « Fermeture du clavier iOS ; tu écris que c'est imposé, mais cela ne
+                  // me va pas ») : carte de décision dans l'écran (`roundingDialog`), au-dessus du clavier, qui reste ouvert. [Alerte
+                  // native et retenue de l'écran (`holdScreenForAlert`) — remplacées.]
                   cellBlurChecks.current.set(incrementKey, () => {
                     const ft = strings.executionParameters.format;
-                    const release = holdScreenForAlert();
-                    Alert.alert(
-                      ft.incrementCycleTitle,
-                      ft.incrementCycleMessage.replace("{increment}", formatPhraseDuration(value)).replace("{cycle}", formatPhraseDuration(cycle)),
-                      [
-                        ...[rounding.lowerSeconds, rounding.upperSeconds]
-                          .filter((seconds): seconds is number => seconds !== null)
-                          .map((seconds) => ({
-                            text: ft.incrementCycleRoundTo.replace("{duration}", formatPhraseDuration(seconds)),
-                            onPress: () => {
-                              setIncrement(seconds);
-                              release();
-                            },
-                          })),
-                        { text: ft.incrementCycleKeep, style: "cancel" as const, onPress: release },
-                      ],
-                      { cancelable: false },
-                    );
+                    setRoundingDialog({
+                      title: ft.incrementCycleTitle,
+                      message: ft.incrementCycleMessage.replace("{increment}", formatPhraseDuration(value)).replace("{cycle}", formatPhraseDuration(cycle)),
+                      choices: [rounding.lowerSeconds, rounding.upperSeconds]
+                        .filter((seconds): seconds is number => seconds !== null)
+                        .map((seconds) => ({
+                          label: ft.incrementCycleRoundTo.replace("{duration}", formatPhraseDuration(seconds)),
+                          onPress: () => {
+                            setRoundingDialog(null);
+                            setIncrement(seconds);
+                          },
+                        })),
+                      cancel: { label: ft.incrementCycleKeep, onPress: () => setRoundingDialog(null) },
+                    });
                   });
                 };
                 return [
@@ -2983,7 +2983,8 @@ export function FormatModelScreen({ stage: initialStage, model: chosenModel, onC
     const shownPause = movement.values.pause ?? answers.pauseSeconds ?? basePause(movement.exercise);
     // Nombre de séries (ou de tours, Superset) du Format ; Death by et AMRAP : une série.
     // Renforcement (recette du 26/11/2026 après-midi) : nombre de séries propre au mouvement, sauf en alternance (commun).
-    const strengthOwnCount = model === "STRENGTH" && !(showExecution && execution === "ALTERNATED");
+    // À l'échec : même règle (recette du 29/11/2026, lot 24, constat b).
+    const strengthOwnCount = (model === "STRENGTH" || model === "UNTIL_FAILURE") && !(showExecution && execution === "ALTERNATED");
     const countKey: "seriesCount" | "roundCount" | null =
       model === "SUPERSET" ? "roundCount" : model === "DEATH_BY" || model === "AMRAP" || model === "FOR_TIME" || strengthOwnCount ? null : "seriesCount";
 
@@ -3193,6 +3194,18 @@ function genericDuration(model: FormatModelKey, answers: ModelAnswers, format: (
 }
 
 const styles = StyleSheet.create({
+  // Recette du 29/11/2026 (lot 24) : voile de la proposition d'arrondi, au-dessus du clavier ; carte centrée.
+  roundingBackdrop: {
+    position: "absolute",
+    top: 0,
+    right: 0,
+    bottom: 0,
+    left: 0,
+    backgroundColor: tokenColors.overlayScrim,
+    alignItems: "center",
+    justifyContent: "center",
+    paddingHorizontal: spacing[16],
+  },
   content: { flexGrow: 1 },
   modalRoot: { flex: 1, backgroundColor: "transparent" },
   // Complément du 5 novembre 2026 (Hermann) (Figma « Superset — Récapitulatif ») : « + Ajouter » grisé.

@@ -630,6 +630,8 @@ export const fr = {
       atFailure: "à l’échec",
       // Recette iPhone du 16/11/2026 (constat d, Hermann : « Format A l'échec : écrire A l'échec sur deux lignes dans la colonne "Objectif" »).
       atFailureTwoLines: "À\nl’échec",
+      // Recette iPhone du 29/11/2026 (lot 24, constat b) : « À l'échec » sur une ligne, plus petit, dans la colonne Objectif.
+      atFailureOneLine: "À l’échec",
       dash: "—",
       save: "Enregistrer dans la séance",
       // Mise à jour consolidée du 04/11/2026 (§6 sexies) : réédition depuis la Composition.

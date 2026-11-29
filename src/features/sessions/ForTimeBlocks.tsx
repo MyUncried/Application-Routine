@@ -9,7 +9,7 @@ import { MediaPreview, firstMediaPreviewSource, useMediaUriResolver } from "@/fe
 import { SwipeActionsRow } from "@/features/activities/SwipeActionsRow";
 import { ChargeValue, TABLE_LAYOUT, TableCell, cellKey, valueText, type CellBinding } from "@/features/sessions/FormatTables";
 import { strings } from "@/shared/i18n";
-import { colors } from "@/shared/ui/tokens";
+import { colors, type } from "@/shared/ui/tokens";
 import { valueFieldColors } from "@/shared/ui/valueField";
 
 /**
@@ -575,16 +575,26 @@ export function DimensionText({
   text,
   strong = false,
   lines = 1,
+  small = false,
   testID,
 }: {
   readonly text: string;
   readonly strong?: boolean;
+  /**
+   * Recette iPhone du 29/11/2026 (lot 24, constat b, Hermann : « Ecrire "A l'échec" en plus petit pour tenir sur une ligne ») : texte
+   * plus petit (`type.cardDuration`, Semi Bold 12), sur une ligne, centré dans la case (`DimensionCell`, charge possible dessous).
+   */
+  readonly small?: boolean;
   /** Recette du 16/11/2026 (fmt-unite-tabata, Hermann : « mettre "à l'échec" sur deux lignes ») : texte sur deux lignes, centré. */
   readonly lines?: 1 | 2;
   readonly testID?: string;
 }) {
   return (
-    <Text style={[styles.disabledValue, styles.dimensionText, strong ? styles.strongValue : null, lines === 2 ? styles.twoLines : null]} numberOfLines={lines} testID={testID}>
+    <Text
+      style={[styles.disabledValue, styles.dimensionText, strong ? styles.strongValue : null, lines === 2 ? styles.twoLines : null, small ? styles.smallValue : null]}
+      numberOfLines={lines}
+      testID={testID}
+    >
       {text}
     </Text>
   );
@@ -824,6 +834,7 @@ const styles = StyleSheet.create({
   dimensionText: { width: 100, alignSelf: "center" },
   strongValue: { color: valueFieldColors.readOnly },
   twoLines: { marginTop: 8 },
+  smallValue: { ...type.cardDuration, marginTop: 0, height: TABLE_LAYOUT.cellHeight, lineHeight: TABLE_LAYOUT.cellHeight },
   // Ligne portée pendant le déplacement : au-dessus des autres, légèrement soulevée.
   lifted: { zIndex: 2, backgroundColor: LIFTED },
   // Ligne à dimensions portée : le fond va jusqu'au bord droit du bloc (retrait compris).

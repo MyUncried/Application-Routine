@@ -293,7 +293,8 @@ export function modelStateOfCircuit(model: FormatModelKey, circuit: StructureCir
       if (variable.has("pauseSeconds")) values = { ...values, pause: firstRow?.pauseSeconds ?? 0 };
       if (model !== "UNTIL_FAILURE" && variable.has(objectiveKey)) values = { ...values, repetitions: firstNumber(rowsOf(exercise)) };
       // Renforcement (recette du 26/11/2026 après-midi) : nombre de séries propre au mouvement, repris dès que les mouvements diffèrent.
-      if (model === "STRENGTH" && circuit.nature !== "SERIES" && variable.has("seriesCount")) values = { ...values, seriesCount: rowsOf(exercise).length };
+      // À l'échec : même règle (recette du 29/11/2026, lot 24, constat b).
+      if ((model === "STRENGTH" || model === "UNTIL_FAILURE") && circuit.nature !== "SERIES" && variable.has("seriesCount")) values = { ...values, seriesCount: rowsOf(exercise).length };
     }
     return {
       exercise,

@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { Modal, Pressable, StyleSheet, Text, View } from "react-native";
 import type { TextStyle } from "react-native";
 
-import { colors, dimensions } from "@/shared/ui/tokens";
+import { colors, dimensions, type } from "@/shared/ui/tokens";
 
 export type DecisionDialogProps = {
   title: string;
@@ -289,3 +289,66 @@ const styles = StyleSheet.create({
   secondaryLabel: { color: colors.primary },
   stackedCancel: { backgroundColor: "#F3F4F6" },
 });
+
+export type ChoiceDialogChoice = { readonly label: string; readonly onPress: () => void };
+
+/**
+ * Recette iPhone du 29/11/2026 (lot 24, KO « Arrondir la durée » / Death by), Hermann : « Cet affichage n'est pas acceptable :
+ * fermeture du clavier iOS ; tu écris que c'est imposé, mais cela ne me va pas. La partie basse de l'écran est un mixte de la modale
+ * des paramètres coupé, et de l'écran de modification de séance. » — carte de décision des propositions d'arrondi, rendue DANS la
+ * feuille qui la demande (pas de `Modal` ni d'alerte native, qui retirent le clavier) : le champ garde son focus, le clavier reste,
+ * la feuille ne bouge pas. Même carte que la variante empilée (`stacked`, Figma `12874:28`) : titre, message, une action par
+ * proposition (violet clair, texte bleu, comme l'action secondaire), « Annuler » gris facultatif. Le voile et la place de la carte
+ * (au-dessus du clavier) sont à la charge de l'appelant.
+ */
+export function ChoiceDialogCard({
+  title,
+  message,
+  choices,
+  cancel = null,
+  testIDPrefix,
+}: {
+  readonly title: string;
+  readonly message: string;
+  readonly choices: readonly ChoiceDialogChoice[];
+  readonly cancel?: ChoiceDialogChoice | null;
+  readonly testIDPrefix: string;
+}) {
+  return (
+    <View style={[styles.card, styles.stackedCard]} accessibilityRole="alert" accessibilityViewIsModal testID={`${testIDPrefix}-card`}>
+      <Text style={[styles.title, type.modalTitle, { color: colors.dialogTitleText }]} testID={`${testIDPrefix}-title`}>
+        {title}
+      </Text>
+      {message === "" ? null : (
+        <Text style={[styles.message, type.dialogMessage, { color: colors.dialogMessageText, textAlign: "center" }, styles.stackedMessage]} testID={`${testIDPrefix}-message`}>
+          {message}
+        </Text>
+      )}
+      <View style={styles.stackedActions} testID={`${testIDPrefix}-actions`}>
+        {choices.map((choice, index) => (
+          <Pressable
+            key={choice.label}
+            onPress={choice.onPress}
+            accessibilityRole="button"
+            accessibilityLabel={choice.label}
+            style={[styles.stackedAction, styles.secondaryAction]}
+            testID={`${testIDPrefix}-choice-${index}`}
+          >
+            <Text style={[styles.neutralLabel, type.dialogNeutralActionLabel, styles.secondaryLabel]}>{choice.label}</Text>
+          </Pressable>
+        ))}
+        {cancel !== null ? (
+          <Pressable
+            onPress={cancel.onPress}
+            accessibilityRole="button"
+            accessibilityLabel={cancel.label}
+            style={[styles.stackedAction, styles.stackedCancel]}
+            testID={`${testIDPrefix}-cancel`}
+          >
+            <Text style={[styles.neutralLabel, type.dialogNeutralActionLabel, { color: colors.dialogNeutralActionText }]}>{cancel.label}</Text>
+          </Pressable>
+        ) : null}
+      </View>
+    </View>
+  );
+}

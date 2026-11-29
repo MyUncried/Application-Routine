@@ -196,9 +196,13 @@ describe("Formats à tableau — écran unique, sans questionnaire (décision de
     // Décision de Hermann du 16/11/2026 (« AMRAP — réglages conservés ») : Nombre d'AMRAP dans le cadre de l'AMRAP seulement.
     if (model !== "AMRAP") expect(screen.queryByTestId("format-row-blockCount")).toBeNull();
     // Cadre « Paramètres d'exécution » : pleine largeur, lignes de 31 (CE-FMT-02 §8).
-    expect(StyleSheet.flatten(screen.getByTestId("format-parameters").props.style)).toMatchObject({ marginHorizontal: 0, borderRadius: 0, paddingHorizontal: 12 });
-    const firstRow = screen.getAllByTestId(/^format-row-/)[0]!;
-    expect(StyleSheet.flatten(firstRow.props.style)).toMatchObject({ height: 31 });
+    // Recette iPhone du 29/11/2026 (lot 24, constat b) : À l'échec sans mouvement n'a plus de ligne de paramètres (ni cadre).
+    if (model === "UNTIL_FAILURE") expect(screen.queryByTestId("format-parameters")).toBeNull();
+    else {
+      expect(StyleSheet.flatten(screen.getByTestId("format-parameters").props.style)).toMatchObject({ marginHorizontal: 0, borderRadius: 0, paddingHorizontal: 12 });
+      const firstRow = screen.getAllByTestId(/^format-row-/)[0]!;
+      expect(StyleSheet.flatten(firstRow.props.style)).toMatchObject({ height: 31 });
+    }
     // Tableau des mouvements pleine largeur, « + Ajouter » dans son en-tête ; AMRAP : blocs Buy-in et En boucle.
     if (model === "AMRAP") {
       expect(screen.getByTestId("format-buy-in-title")).toHaveTextContent(t.forTimeTable.buyIn);
@@ -225,7 +229,8 @@ describe("Formats à tableau — écran unique, sans questionnaire (décision de
     ["INTERVALS_30_30", "format-movements", [t.table.interval, t.table.pause]],
     ["HIIT", "format-movements", [t.table.interval, t.table.pause]],
     ["STRENGTH", "format-movements", [t.table.seriesHead, t.table.objective, t.table.pause]],
-    ["UNTIL_FAILURE", "format-movements", [t.table.objective, t.table.pause, t.table.load]],
+    // Recette iPhone du 29/11/2026 (lot 24, constat b) : À l'échec — Séries | Objectif | Pause. [Objectif | Pause | Charge — remplacé.]
+    ["UNTIL_FAILURE", "format-movements", [t.table.seriesHead, t.table.objective, t.table.pause]],
     // Recette iPhone du 26/11/2026 (soir, Hermann : « remplacer le titre de colonne "incrément" par "+/- /tour" ») : « ± / tour ».
     ["DEATH_BY", "format-movements", [t.table.start, t.table.incrementHead]],
     ["AMRAP", "format-loop", [t.table.objective, t.table.perRoundHead, t.table.max]],
@@ -486,16 +491,19 @@ describe("Formats à tableau — écran unique, sans questionnaire (décision de
     expect(structure?.elements.some((element) => element.kind === "CIRCUIT" && element.circuit.repeatCount === 3)).toBe(true);
   });
 
-  it("À l'échec : unité Répétitions ou Durée ; « à l'échec » sur deux lignes (recette du 16/11/2026)", async () => {
+  // [« à l'échec » sur deux lignes (recette du 16/11/2026) — remplacé le 29/11/2026 (lot 24, constat b : « Ecrire "A l'échec" en plus
+  // petit pour tenir sur une ligne »).]
+  it("À l'échec : unité Répétitions ou Durée ; « À l'échec » sur une ligne, plus petit (recette du 29/11/2026)", async () => {
     await open("UNTIL_FAILURE");
     await pick("Squ", "mv-squats");
     expect(parametersLine(0)).toHaveTextContent(t.table.repetitionsUnitShort);
-    expect(screen.getByTestId("format-objective-0").props.numberOfLines).toBe(2);
+    expect(screen.getByTestId("format-objective-0").props.numberOfLines).toBe(1);
     await chooseUnit(0, "DURATION");
     expect(parametersLine(0)).toHaveTextContent(t.table.durationUnitShort);
-    // Constat d du 16/11/2026 : « À » / « l’échec », sur deux lignes.
-    expect(screen.getByTestId("format-objective-0").props.children).toBe(t.atFailureTwoLines);
-    expect(t.atFailureTwoLines).toBe("À\nl’échec");
+    expect(screen.getByTestId("format-objective-0").props.children).toBe(t.atFailureOneLine);
+    expect(t.atFailureOneLine).toBe("À l’échec");
+    // Plus petit que les valeurs (13) : Semi Bold 12 (`type.cardDuration`).
+    expect(StyleSheet.flatten(screen.getByTestId("format-objective-0").props.style)).toMatchObject({ fontSize: 12 });
   });
 
   it("Séparateurs : le trait de chaque ligne est posé au-dessus de la ligne du nom, sur toute sa largeur (recette du 16/11/2026)", async () => {

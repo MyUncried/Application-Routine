@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, jest } from "@jest/globals";
-import { act, fireEvent, render, screen } from "@testing-library/react-native";
+import { fireEvent, render, screen } from "@testing-library/react-native";
 import { Alert, StyleSheet } from "react-native";
 
 import { formatPhraseDuration } from "@/domain/activities/durationFormat";
@@ -9,7 +9,7 @@ import type { CircuitRole, FormatSettings } from "@/domain/sessions/formats";
 import { ExecutionParametersSheet } from "@/features/activities/ExecutionParametersSheet";
 import type { FormatSheetContext, FormatSheetRow } from "@/features/activities/FormatSettingsFrame";
 import { KeyboardAccessoryBar } from "@/features/activities/KeyboardAccessoryBar";
-import { enterExecutionSheetValue } from "@/features/activities/testing/executionSheetActions";
+import { enterExecutionSheetValue, readChoiceDialog } from "@/features/activities/testing/executionSheetActions";
 import { strings } from "@/shared/i18n";
 import { TestSafeAreaProvider } from "@/shared/ui/TestSafeAreaProvider";
 import { colors } from "@/shared/ui/tokens";
@@ -64,7 +64,6 @@ function renderSheet(key: FormatSheetContext["key"], rows: readonly FormatSheetR
   return { onFormat };
 }
 
-type AlertButton = { text?: string; style?: string; onPress?: () => void };
 
 afterEach(() => {
   jest.restoreAllMocks();
@@ -96,16 +95,17 @@ describe("Recette du 26/11/2026 (soir) — FORMATS2", () => {
       },
     });
     const open = () => renderSheet("DEATH_BY", ["increment", "stopImposed"], { incrementPerRound: 15 }, {}, phased);
+    // Recette du 29/11/2026 (lot 24) : la proposition est une carte dans la feuille (`readChoiceDialog`), plus une alerte native.
     const spy = () => jest.spyOn(Alert, "alert").mockImplementation(() => undefined);
-    const buttons = (alert: ReturnType<typeof spy>) => (alert.mock.calls.at(-1)?.[2] ?? []) as AlertButton[];
+    const buttons = (_alert?: unknown) => readChoiceDialog()?.[2] ?? [];
 
     it("incrément non multiple : message d'information, arrondi inférieur, supérieur, ou Annuler (valeur saisie gardée)", () => {
       const alert = spy();
       const { onFormat } = open();
       enterExecutionSheetValue("execution-sheet-format-increment", 20);
-      expect(alert).toHaveBeenCalledTimes(1);
-      expect(alert.mock.calls[0]?.[0]).toBe(f.incrementCycleTitle);
-      expect(alert.mock.calls[0]?.[1]).toBe(
+      expect(alert).not.toHaveBeenCalled();
+      expect(readChoiceDialog()?.[0]).toBe(f.incrementCycleTitle);
+      expect(readChoiceDialog()?.[1]).toBe(
         f.incrementCycleMessage.replace("{increment}", formatPhraseDuration(20)).replace("{cycle}", formatPhraseDuration(15)),
       );
       expect(buttons(alert).map((button) => button.text)).toEqual([
@@ -117,7 +117,7 @@ describe("Recette du 26/11/2026 (soir) — FORMATS2", () => {
       // Annuler : la saisie reste (ce n'est pas une obligation).
       expect(value("execution-sheet-format-increment")).toBe(`+ ${formatPhraseDuration(20)}`);
       // Arrondi supérieur.
-      act(() => buttons(alert)[1]!.onPress!());
+      buttons()[1]!.onPress();
       expect(value("execution-sheet-format-increment")).toBe(`+ ${formatPhraseDuration(30)}`);
       fireEvent.press(get("execution-sheet-validate"));
       expect(onFormat).toHaveBeenCalledWith({ incrementPerRound: 30 }, null);
@@ -128,9 +128,9 @@ describe("Recette du 26/11/2026 (soir) — FORMATS2", () => {
       open();
       enterExecutionSheetValue("execution-sheet-format-increment", 10);
       expect(buttons(alert).map((button) => button.text)).toEqual([f.incrementCycleRoundTo.replace("{duration}", formatPhraseDuration(15)), f.incrementCycleKeep]);
-      alert.mockClear();
+      buttons().find((button) => button.style === "cancel")!.onPress();
       enterExecutionSheetValue("execution-sheet-format-increment", 45);
-      expect(alert).not.toHaveBeenCalled();
+      expect(readChoiceDialog()).toBeNull();
     });
 
     it("en Répétitions, aucun message (les phases ne règlent que les durées)", () => {

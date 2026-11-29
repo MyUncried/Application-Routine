@@ -328,6 +328,7 @@ export type MovementValues = {
  * alternance (Circuit à séries alternées, dont les membres héritent du nombre de tours), le nombre reste commun : celui du Format.
  * [Interprétation prudente, À CLARIFIER par Hermann : nombre de séries différent par mouvement en alternance.]
  */
+// Recette iPhone du 29/11/2026 (lot 24, constat b, Hermann : « page à l'échec : Supprimer la ligne « Nombre de séries ». Ajouter la colonne « Séries » en première position, avec une valeur par mouvement, commune en « En alternance » […] Supprimer la colonne « Charge » et afficher la charge sous « à l'échec », en petit, entre parenthèses ») : même règle pour À l'échec.
 export function strengthSeriesCount(answers: ModelAnswers, values: MovementValues, alternated: boolean): number {
   return (alternated ? undefined : values.seriesCount) ?? answers.seriesCount ?? 1;
 }
@@ -947,7 +948,8 @@ function buildFormatElements(
         const mode = values.mode ?? "REPETITIONS";
         const seriesTarget = key === "STRENGTH" ? target(rowObjective(values, answers.repetitions, "REPETITIONS")) : failureTarget();
         // Renforcement (recette du 26/11/2026 après-midi) : nombre de séries propre au mouvement (commun en alternance).
-        const own = key === "STRENGTH" ? strengthSeriesCount(answers, values, execution === "ALTERNATED") : count;
+        // À l'échec : même règle (recette du 29/11/2026, lot 24, constat b).
+        const own = strengthSeriesCount(answers, values, execution === "ALTERNATED");
         const parameters = uniform(exercise.executionParameters, mode, own, seriesTarget, values.pause ?? pauseOf(answers, exercise));
         return withParameters(exercise, withCommonLoad(parameters, answers, values), exercise.postActivityRecoverySeconds ?? 0, null);
       });

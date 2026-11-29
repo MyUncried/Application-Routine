@@ -205,7 +205,8 @@ export function tableCellOrder(model: FormatModelKey, movements: readonly ModelM
       case "UNTIL_FAILURE":
         // Formats à tableau, écran unique (15/11/2026) : tableau dès un mouvement. [À partir de deux mouvements — remplacé.]
         // Renforcement (recette du 26/11/2026 après-midi) : la colonne « Séries » vient en premier.
-        if (model === "STRENGTH") order.push(cellKey("ser", row));
+        // À l'échec : même colonne en premier (recette du 29/11/2026, lot 24, constat b).
+        if (model === "STRENGTH" || model === "UNTIL_FAILURE") order.push(cellKey("ser", row));
         if (model !== "UNTIL_FAILURE") order.push(cellKey("obj", row));
         order.push(cellKey("pause", row));
         if (charged(values)) order.push(cellKey("load", row));

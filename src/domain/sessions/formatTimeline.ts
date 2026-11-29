@@ -199,7 +199,8 @@ export function modelTimeline(key: FormatModelKey, answers: ModelAnswers, moveme
         return own === null ? "—" : objectiveLabel(movement, own);
       };
       // Renforcement (recette du 26/11/2026 après-midi) : nombre de séries propre à chaque mouvement (commun en alternance).
-      const seriesOf = (item: ModelMovement) => (key === "STRENGTH" ? strengthSeriesCount(answers, item.values, execution === "ALTERNATED") : n);
+      // À l'échec : même règle (recette du 29/11/2026, lot 24, constat b).
+      const seriesOf = (item: ModelMovement) => (key === "STRENGTH" || key === "UNTIL_FAILURE" ? strengthSeriesCount(answers, item.values, execution === "ALTERNATED") : n);
       const lists = movements.map((item, movement) => Array.from({ length: seriesOf(item) }, () => work(movement, count === 1 && label === null ? null : labelOf(item))));
       if (count === 1 && label === null) return { blocks: generic(n).map((block) => ({ ...block, movement: 0 })), end: duration, legendRecovery: false };
       const recovery = key === "TABATA" && several && execution === "SEQUENCE" && (answers.recoveryBetweenSeconds ?? 0) > 0;

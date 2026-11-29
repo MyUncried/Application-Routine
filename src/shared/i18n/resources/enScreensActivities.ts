@@ -298,6 +298,7 @@ export const enScreensActivities: Pick<FrResource["screens"], "activities" | "fo
     atFailure: "to failure",
     // Recette iPhone du 16/11/2026 (constat d, Hermann : « Format A l'échec : écrire A l'échec sur deux lignes dans la colonne "Objectif" »).
     atFailureTwoLines: "To\nfailure",
+    atFailureOneLine: "To failure",
     dash: "—",
     save: "Save to workout",
     // Mise à jour consolidée du 04/11/2026 (§6 sexies) : réédition depuis la Composition.

@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, jest } from "@jest/globals";
-import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react-native";
+import { fireEvent, render, screen, waitFor, within } from "@testing-library/react-native";
 import { Alert, StyleSheet } from "react-native";
 
 import {
@@ -18,6 +18,7 @@ import {
   showExecutionSheetKeyboard,
   typeInExecutionSheetCell,
   enterExecutionSheetValue,
+  readChoiceDialog,
 } from "@/features/activities/testing/executionSheetActions";
 import { PHASE_CELL_GAP, PHASE_CELL_WIDTH } from "@/features/activities/WorkPhasesTable";
 import { strings } from "@/shared/i18n";
@@ -831,12 +832,12 @@ describe("Hermann, 01/11/2026 — tableau des phases replié à l'ouverture s'il
 });
 
 describe("ExecutionParametersSheet — durée de série et durée des phases (décision du 09/11/2026, recette PRE-10)", () => {
-  type AlertButton = { text?: string; onPress?: () => void };
   function spyAlert() {
     return jest.spyOn(Alert, "alert").mockImplementation(() => undefined);
   }
-  const buttonsOf = (spy: ReturnType<typeof spyAlert>) => (spy.mock.calls.at(-1)?.[2] ?? []) as AlertButton[];
-  const choose = (spy: ReturnType<typeof spyAlert>, index: number) => act(() => buttonsOf(spy)[index]!.onPress!());
+  // Recette du 29/11/2026 (lot 24) : la proposition est une carte dans la feuille (`readChoiceDialog`), plus une alerte native.
+  const buttonsOf = (_spy?: unknown) => readChoiceDialog()?.[2] ?? [];
+  const choose = (_spy: unknown, index: number) => buttonsOf()[index]!.onPress();
   afterEach(() => {
     jest.restoreAllMocks();
   });
@@ -845,8 +846,8 @@ describe("ExecutionParametersSheet — durée de série et durée des phases (d�
     const alert = spyAlert();
     const { onApply } = renderSheet(withPhases([["A", 6], ["B", 3]])); // motif 9″, durée 9″
     enterExecutionSheetValue("execution-sheet-target", 20);
-    expect(alert).toHaveBeenCalledTimes(1);
-    expect(alert.mock.calls[0]?.[0]).toBe(t.phaseCycleRoundTitle);
+    expect(alert).not.toHaveBeenCalled();
+    expect(readChoiceDialog()?.[0]).toBe(t.phaseCycleRoundTitle);
     expect(buttonsOf(alert).map((button) => button.text)).toEqual(["Arrondir à 18″", "Arrondir à 27″"]);
     choose(alert, 1);
     expect(seriesDurationText()).toBe("27″");
@@ -859,6 +860,7 @@ describe("ExecutionParametersSheet — durée de série et durée des phases (d�
     renderSheet(withPhases([["A", 6], ["B", 3]]));
     enterExecutionSheetValue("execution-sheet-target", 27);
     expect(alert).not.toHaveBeenCalled();
+    expect(readChoiceDialog()).toBeNull();
   });
 
   // [Message rouge, durée en rouge, ✓ indisponible — remplacé le 16/11/2026 (recette, Autres constats a, Hermann : « Retirer le texte
@@ -880,7 +882,7 @@ describe("ExecutionParametersSheet — durée de série et durée des phases (d�
     const { onApply } = renderSheet(params(numberTarget(18), { series: { kind: "UNIFORM", count: 3, target: numberTarget(18), pauseSeconds: 15, loadKg: 0, workPhases: [{ id: 1, label: "A", durationSeconds: 6 }, { id: 2, label: "B", durationSeconds: 3 }] } }));
     unfoldPhases();
     enterDuration(2, "4"); // motif 10″ ; 18″ n'en est pas un multiple
-    expect(alert).not.toHaveBeenCalled();
+    expect(readChoiceDialog()).toBeNull();
     validate();
     expect(onApply).not.toHaveBeenCalled();
     expect(buttonsOf(alert).map((button) => button.text)).toEqual(["Arrondir à 10″", "Arrondir à 20″"]);

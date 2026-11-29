@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, jest } from "@jest/globals";
-import { act, fireEvent, render, screen } from "@testing-library/react-native";
+import { fireEvent, render, screen } from "@testing-library/react-native";
 import { Alert } from "react-native";
 
 import { numberTarget, type ExecutionParametersInput } from "@/domain/activities/ExecutionParameters";
@@ -7,12 +7,11 @@ import { ExecutionParametersSheet } from "@/features/activities/ExecutionParamet
 import { KeyboardField, KeyboardFieldGrowContext } from "@/features/activities/KeyboardField";
 import {
   durationKeys,
-  hideExecutionSheetKeyboard,
   openExecutionSheetField,
+  readChoiceDialog,
   showExecutionSheetKeyboard,
   typeInExecutionSheetCell,
 } from "@/features/activities/testing/executionSheetActions";
-import { KEYBOARD_ALERT_RETURN_MS } from "@/features/activities/useSheetKeyboard";
 import { strings } from "@/shared/i18n";
 import { fieldFocusTokens } from "@/shared/ui/fieldFocus";
 import { TestSafeAreaProvider } from "@/shared/ui/TestSafeAreaProvider";
@@ -32,8 +31,6 @@ const t = strings.executionParameters.sheet;
 const hidden = { includeHiddenElements: true } as const;
 const get = (testID: string) => screen.getByTestId(testID, hidden);
 const inset = () => (get("execution-sheet-body").props.contentInset as { bottom: number }).bottom;
-
-type AlertButton = { text?: string; style?: string; onPress?: () => void };
 
 const phased: ExecutionParametersInput = {
   version: 5,
@@ -59,13 +56,11 @@ const phased: ExecutionParametersInput = {
 };
 
 afterEach(() => {
-  jest.useRealTimers();
   jest.restoreAllMocks();
 });
 
-describe("Réponses du 27/11/2026 (lot 24) — arrondi de la durée de série : écran tel quel pendant l'alerte", () => {
-  it("durée non multiple du motif, puis Suivant : la feuille garde le cadre du clavier pendant l'alerte ; arrondi appliqué ; clavier non revenu → disparition appliquée", () => {
-    jest.useFakeTimers();
+describe("Recette du 29/11/2026 (lot 24) — arrondi de la durée de série dans la feuille, clavier gardé", () => {
+  it("durée non multiple du motif, puis Suivant : carte dans la feuille, aucune alerte native, cadre du clavier gardé ; arrondi appliqué", () => {
     const alert = jest.spyOn(Alert, "alert").mockImplementation(() => undefined);
     render(
       <TestSafeAreaProvider>
@@ -75,23 +70,16 @@ describe("Réponses du 27/11/2026 (lot 24) — arrondi de la durée de série : 
     openExecutionSheetField("execution-sheet-target");
     showExecutionSheetKeyboard();
     typeInExecutionSheetCell("execution-sheet-target", durationKeys(20));
-    if (alert.mock.calls.length === 0) fireEvent.press(get("execution-sheet-keyboard-next"));
-    expect(alert).toHaveBeenCalledTimes(1);
-    expect(alert.mock.calls[0]?.[0]).toBe(t.phaseCycleRoundTitle);
-    expect(inset()).toBeGreaterThan(0);
-    // L'alerte native prend la fenêtre clé : iOS retire le clavier — la feuille ne redescend pas.
-    hideExecutionSheetKeyboard();
-    // … et peut retirer le focus natif du champ (simulé : Jest ne déplace pas le focus natif) — aucune seconde alerte.
+    if (readChoiceDialog() === null) fireEvent.press(get("execution-sheet-keyboard-next"));
     fireEvent(get("execution-sheet-target-input"), "blur");
-    expect(alert).toHaveBeenCalledTimes(1);
+    const dialog = readChoiceDialog();
+    expect(dialog?.[0]).toBe(t.phaseCycleRoundTitle);
+    expect(alert).not.toHaveBeenCalled();
     expect(inset()).toBeGreaterThan(0);
-    const buttons = (alert.mock.calls[0]?.[2] ?? []) as AlertButton[];
-    act(() => buttons[0]!.onPress!());
+    dialog![2][0]!.onPress();
     expect(get("execution-sheet-target-value").props.children).toContain("15");
-    act(() => {
-      jest.advanceTimersByTime(KEYBOARD_ALERT_RETURN_MS);
-    });
-    expect(inset()).toBe(0);
+    expect(readChoiceDialog()).toBeNull();
+    expect(inset()).toBeGreaterThan(0);
   });
 });
 

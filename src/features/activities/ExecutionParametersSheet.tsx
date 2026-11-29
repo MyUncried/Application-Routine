@@ -1,5 +1,11 @@
-import { Button as SwiftUIButton, Host, Image as SwiftUIImage, Menu, RNHostView, Text as SwiftUIText } from "@expo/ui/swift-ui";
-import { accessibilityLabel as swiftUIAccessibilityLabel, accessibilityValue as swiftUIAccessibilityValue } from "@expo/ui/swift-ui/modifiers";
+import { Button as SwiftUIButton, Host, Image as SwiftUIImage, Menu, Text as SwiftUIText } from "@expo/ui/swift-ui";
+import {
+  accessibilityLabel as swiftUIAccessibilityLabel,
+  accessibilityValue as swiftUIAccessibilityValue,
+  contentShape as swiftUIContentShape,
+  frame as swiftUIFrame,
+  shapes as swiftUIShapes,
+} from "@expo/ui/swift-ui/modifiers";
 import { createContext, Fragment, useCallback, useContext, useEffect, useMemo, useReducer, useRef, useState, type ReactNode } from "react";
 import {
   Platform,
@@ -152,6 +158,7 @@ import type { Movement } from "@/domain/activities/Movement";
 import { SelectedMovementCard } from "@/features/activities/SelectedMovementCard";
 import { keyboardFieldOrder, keyboardGlideProgress, SHEET_KEYBOARD_BAR_ENABLED, useSheetKeyboard, type SheetKeyboardGlide } from "@/features/activities/useSheetKeyboard";
 import { PHASE_ROW_TEST_ID, WorkPhasesTable, type WorkPhaseCellKind } from "@/features/activities/WorkPhasesTable";
+import { ChoiceDialogCard, type ChoiceDialogChoice } from "@/features/sessions/DecisionDialog";
 import { RECOVERY_WHEEL_VALUES, WHEEL_TOTAL_DURATION_SECONDS_MAX } from "@/features/sessions/wheelPickerMath";
 import { strings } from "@/shared/i18n";
 import { DisclosureControl } from "@/shared/ui/DisclosureControl";
@@ -485,8 +492,11 @@ export type ExecutionParametersSheetProps = {
 };
 
 const t = strings.executionParameters.sheet;
-/** Recette du 07/11/2026 (Figma `11312:19699`) : Rôle à trois options (For time), segments de 70. */
-const ROLE_OPTION_WIDTH_THREE = 70;
+/**
+ * Recette du 07/11/2026 (Figma `11312:19699`) : Rôle à trois options (For time), segments de 70. [Remplacé le 29/11/2026 — Hermann,
+ * recette du lot 24, constat a : « Largeur des cadres des options du champ Rôle (Buy_in, Tour, Buy-out) : ils doivent avoir la même
+ * largeur que les cadres d’option du Mode et de la Condition d’arrêt » : `EXECUTION_OPTION_WIDTH` (94), deux ou trois options.]
+ */
 /** PRE-6 story 3.3 : nombre de séries imposé par le Circuit de Séries (hors du lexique `sheet`, voir `index.ts`). */
 const circuitText = strings.executionParameters.circuit;
 
@@ -883,11 +893,10 @@ export function ExecutionParametersSheet({
   const sheetMaxHeight = windowHeight - insets.top - spacing[24];
   const keyboardLiftBar = SHEET_KEYBOARD_BAR_ENABLED ? KEYBOARD_BAR_SCROLL_RESERVE : 0;
   const keyboardLiftBottomInset = insets.bottom;
-  // Recette iPhone du 27/11/2026 (matin, DEATHBY3) : hauteur du clavier gardée pendant une alerte native (`keyboard.holdForAlert`) —
-  // la feuille ne redescend pas quand l'alerte retire le clavier.
-  const keyboardHoldHeight = useSharedValue(0);
+  // [Recette iPhone du 27/11/2026 (matin, DEATHBY3) : hauteur du clavier gardée pendant une alerte native (`keyboard.holdForAlert`) —
+  // remplacée le 29/11/2026 : plus d'alerte native pour les arrondis (`choiceDialog`), le clavier reste ouvert.]
   const keyboardLiftStyle = useAnimatedStyle(() => {
-    const height = Math.max(animatedKeyboard.height.get(), keyboardHoldHeight.get());
+    const height = animatedKeyboard.height.get();
     if (height <= 0) return { transform: [{ translateY: 0 }] };
     const wanted = height - keyboardLiftBottomInset + keyboardLiftBar * Math.min(1, height / KEYBOARD_BAR_LIFT_RAMP);
     return { transform: [{ translateY: -Math.max(0, Math.min(wanted, sheetHeadroom.get())) }] };
@@ -930,6 +939,21 @@ export function ExecutionParametersSheet({
     },
     [bodyAnimatedRef],
   );
+  /*
+   * Recette iPhone du 29/11/2026 (lot 24, KO r26-deathby-progression v3), Hermann : « Fermeture du clavier iOS ; tu écris que c'est
+   * imposé, mais cela ne me va pas » ; « La partie basse de l'écran est un mixte de la modale des paramètres coupé, et de l'écran de
+   * modification de séance. Trois écrans au total sans aucune cohérence. » — les propositions d'arrondi (durée de série, incrément du
+   * Death by, durée de l'exercice) ne sont plus des alertes natives (`Alert.alert` retire le clavier, la feuille redescendait) : une
+   * carte de décision est rendue dans la feuille, sur un voile, au-dessus du clavier (`ChoiceDialogCard`). Le champ garde son focus,
+   * le clavier et la feuille ne bougent pas. [Alerte native et retenue du clavier (`holdForAlert`, lot 24) — remplacées.]
+   */
+  const [choiceDialog, setChoiceDialog] = useState<{
+    readonly title: string;
+    readonly message: string;
+    readonly choices: readonly ChoiceDialogChoice[];
+    readonly cancel: ChoiceDialogChoice | null;
+  } | null>(null);
+  const choiceDialogPlaceStyle = useAnimatedStyle(() => ({ paddingBottom: animatedKeyboard.height.get() }));
   // Point B du 26/11/2026 : « Le champ et son cadre grossissent légèrement pendant le focus et la frappe » (`KeyboardFieldGrowContext`).
   const keyboardFieldGrow = useMemo(() => ({ reduceMotion }), [reduceMotion]);
 
@@ -951,22 +975,19 @@ export function ExecutionParametersSheet({
     // Multiple supérieur au-delà de la borne de la cible (58′55″) : seul l'arrondi inférieur est proposé.
     const choices = [entry.lowerSeconds, entry.upperSeconds].filter((seconds): seconds is number => seconds !== null);
     // Réponse de Hermann du 27/11/2026 (lot 24, « l'arrondi de la durée de série a sûrement le même défaut que celui du Death by. Je le
-    // corrige aussi ? » : « oui ») : même retenue que `askIncrementRounding` — feuille et cadre du clavier gardés pendant l'alerte,
-    // focus rendu au champ voulu après le choix.
-    const release = keyboard.holdForAlert(() => keyboardHoldHeight.set(0));
-    if (release !== null) keyboardHoldHeight.set(animatedKeyboard.height.get());
-    Alert.alert(
-      t.phaseCycleRoundTitle,
+    // corrige aussi ? » : « oui ») ; recette du 29/11/2026 : carte dans la feuille, clavier gardé (`choiceDialog`).
+    setChoiceDialog({
+      title: t.phaseCycleRoundTitle,
       message,
-      choices.map((seconds) => ({
-        text: t.phaseCycleRoundTo.replace("{duration}", formatPhraseDuration(seconds)),
+      choices: choices.map((seconds) => ({
+        label: t.phaseCycleRoundTo.replace("{duration}", formatPhraseDuration(seconds)),
         onPress: () => {
+          setChoiceDialog(null);
           roundTo(seconds)();
-          release?.();
         },
       })),
-      { cancelable: false },
-    );
+      cancel: null,
+    });
   }
 
   /**
@@ -981,26 +1002,19 @@ export function ExecutionParametersSheet({
     const ft = strings.executionParameters.format;
     const choices = [rounding.lowerSeconds, rounding.upperSeconds].filter((seconds): seconds is number => seconds !== null);
     // Recette iPhone du 27/11/2026 (matin, DEATHBY3, Hermann : « Il ne faut que l'écran reste tel quel pendant le message (le clavier ne
-    // disparaît pas). ») : saisie qui continue (Suivant / Précédent) — feuille et cadre du clavier gardés pendant l'alerte, focus rendu
-    // au champ voulu après le choix (`holdForAlert`).
-    const release = keyboard.holdForAlert(() => keyboardHoldHeight.set(0));
-    if (release !== null) keyboardHoldHeight.set(animatedKeyboard.height.get());
-    const done = () => release?.();
-    Alert.alert(
-      ft.incrementCycleTitle,
-      ft.incrementCycleMessage.replace("{increment}", formatPhraseDuration(incrementSeconds)).replace("{cycle}", formatPhraseDuration(cycleSeconds)),
-      [
-        ...choices.map((seconds) => ({
-          text: ft.incrementCycleRoundTo.replace("{duration}", formatPhraseDuration(seconds)),
-          onPress: () => {
-            setFormatSetting("incrementPerRound", seconds);
-            done();
-          },
-        })),
-        { text: ft.incrementCycleKeep, style: "cancel" as const, onPress: done },
-      ],
-      { cancelable: false },
-    );
+    // disparaît pas). ») ; recette du 29/11/2026 : carte dans la feuille, clavier gardé (`choiceDialog`).
+    setChoiceDialog({
+      title: ft.incrementCycleTitle,
+      message: ft.incrementCycleMessage.replace("{increment}", formatPhraseDuration(incrementSeconds)).replace("{cycle}", formatPhraseDuration(cycleSeconds)),
+      choices: choices.map((seconds) => ({
+        label: ft.incrementCycleRoundTo.replace("{duration}", formatPhraseDuration(seconds)),
+        onPress: () => {
+          setChoiceDialog(null);
+          setFormatSetting("incrementPerRound", seconds);
+        },
+      })),
+      cancel: { label: ft.incrementCycleKeep, onPress: () => setChoiceDialog(null) },
+    });
   }
 
   function commitKeyboard(apply: (current: ExecutionSheetDraft) => ExecutionSheetDraft) {
@@ -1806,12 +1820,19 @@ export function ExecutionParametersSheet({
       .filter((choice) => choice !== null && choice.totalSeconds <= WHEEL_TOTAL_DURATION_SECONDS_MAX)
       .map((choice) => choice!.totalSeconds);
     if (choices.length === 0) return;
-    Alert.alert(
-      t.totalRoundTitle,
-      t.totalRoundMessage.replace("{total}", formatPhraseDuration(requestedSeconds)),
-      choices.map((seconds) => ({ text: t.phaseCycleRoundTo.replace("{duration}", formatPhraseDuration(seconds)), onPress: () => applyTotal(seconds) })),
-      { cancelable: false },
-    );
+    // Recette iPhone du 29/11/2026 : carte dans la feuille (`choiceDialog`) au lieu de l'alerte native.
+    setChoiceDialog({
+      title: t.totalRoundTitle,
+      message: t.totalRoundMessage.replace("{total}", formatPhraseDuration(requestedSeconds)),
+      choices: choices.map((seconds) => ({
+        label: t.phaseCycleRoundTo.replace("{duration}", formatPhraseDuration(seconds)),
+        onPress: () => {
+          setChoiceDialog(null);
+          applyTotal(seconds);
+        },
+      })),
+      cancel: null,
+    });
   }
 
   const targetLabel = effective.mode === "REPETITIONS" ? repetitionsLabel : secondsLabel;
@@ -1899,7 +1920,15 @@ export function ExecutionParametersSheet({
   // ligne Pause entre les côtés est absente sous Avec ; `sideRecoverySeconds` reste dans le Brouillon.
   // Recette du 18/11/2026 (emom-9, Hermann : « Le récapitulatif de l'EMOM en répétitions n'affiche plus la ligne « Pause entre les
   // côtés ». La valeur éventuellement saisie reste conservée dans le brouillon, sans effet ») : même principe ; EMOM en Durée inchangé.
-  const sideSettingsShown = bilateral && !forTimeSheet && !(emomSheet && draft.mode === "REPETITIONS") && format === undefined && quickFormatName === undefined;
+  // Recette iPhone du 29/11/2026 (lot 24, constat b, Hermann : « page à l'échec : […] Lorsque c'est bilatéral, ajouter le paramètre de
+  // la "Pause au changement de côté" ») : À l'échec, mouvement de chaque côté : ligne Pause entre les côtés dans sa modale.
+  // [Interprétation : la modale du mouvement porte ses réglages de côté (De chaque côté) ; la page n'a pas de ligne par mouvement.]
+  const sideSettingsShown =
+    bilateral &&
+    !forTimeSheet &&
+    !(emomSheet && draft.mode === "REPETITIONS") &&
+    format === undefined &&
+    (quickFormatName === undefined || quickFormatKey === "UNTIL_FAILURE");
   const sideOrderShown = !single;
   // AC3 : tant que la saisie de la Cadence est ouverte (Autre touché), l'option affichée est Autre.
   // [Décision du 06/11/2026 : la valeur se saisit au clavier, dans le champ révélé sous la ligne — remplacé le 26/11/2026 (recette
@@ -2347,7 +2376,7 @@ export function ExecutionParametersSheet({
         >
           <SegmentedControl<CircuitRole>
             variant="inline"
-            optionWidth={roleContext.admitted.length > 2 ? ROLE_OPTION_WIDTH_THREE : INLINE_OPTION_WIDTHS.wide}
+            optionWidth={EXECUTION_OPTION_WIDTH}
             options={roleContext.admitted.map((option) => ({
               value: option,
               label: formatT.roles[option],
@@ -4093,6 +4122,17 @@ export function ExecutionParametersSheet({
               </SheetMotionScrollView>
             </SheetMotionView>
           </SheetMotionProvider>
+          {choiceDialog !== null ? (
+            <Reanimated.View style={[styles.choiceDialogBackdrop, choiceDialogPlaceStyle]} testID="execution-sheet-choice-dialog">
+              <ChoiceDialogCard
+                title={choiceDialog.title}
+                message={choiceDialog.message}
+                choices={choiceDialog.choices}
+                cancel={choiceDialog.cancel}
+                testIDPrefix="execution-sheet-choice-dialog"
+              />
+            </Reanimated.View>
+          ) : null}
           {/* [PRE-5 story 2.2 (FR-25), recette du 19/10 (RC-1) : barre du clavier rendue par la Feuille en position absolue au bas de
               la zone de la `Modal` et remontée en JS au-dessus du clavier — remplacée le 26/11/2026 (soir) par la barre native
               rattachée à chaque champ (`sheetKeyboardBar`, `KeyboardAccessoryContext`).] */}
@@ -4742,37 +4782,49 @@ function SideOrderTrigger({
  * hauteur de 26) ; SwiftUI centre le libellé du menu dans ce cadre. Cause : hypothèse (Jest ne joue pas l'hôte natif), à vérifier sur
  * iPhone. [`Host matchContents` — remplacé.]
  */
+/*
+ * Recette iPhone du 29/11/2026 (lot 24, KO r28-dd-gg et r28-avec-centre), Hermann : « Mets un peu de marge pour que cela tienne sur
+ * une ligne une bonne fois pour toute » (captures : « DD… → GG… » et « Avec » dessinés au-dessus de leur cadre, Tabata et À l'échec).
+ * Cause : le texte ne manque pas de largeur ; il était dessiné DANS le libellé du menu natif (`RNHostView matchContents`), que
+ * SwiftUI place et dimensionne lui-même — la taille fixe de l'hôte (lot 24) n'y a rien changé. Le texte est désormais dessiné par
+ * React Native, dans l'option, centré (même rendu que les autres options) ; l'hôte du menu natif est posé par-dessus, à la taille de
+ * l'option, avec un libellé SwiftUI vide qui en prend toute la surface au toucher (`frame`, `contentShape`). Le menu reste le menu
+ * natif iOS (D-607). [Libellé du menu = `RNHostView matchContents` hébergeant le déclencheur — remplacé.]
+ */
 function NativeSideOrderMenu({ value, onChoose, testID }: { value: SideOrder | null; onChoose: (order: SideOrder) => void; testID: string }) {
   const hostSize = { width: value === null ? INLINE_OPTION_WIDTHS.narrow : sideOrderOptionWidth(value), height: INLINE_OPTION_CONTENT_HEIGHT };
   return (
-    <Host key={value ?? "idle"} style={hostSize} testID={`${testID}-host`}>
-      <Menu
-        label={
-          <RNHostView matchContents>
-            <View pointerEvents="none" accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
-              {value === null ? (
-                <SideWithIdleTrigger testID={testID} />
-              ) : (
-                <SideOrderTrigger value={value} expanded={false} onPress={ignorePress} testID={testID} />
-              )}
-            </View>
-          </RNHostView>
-        }
-        modifiers={
-          value === null
-            ? [swiftUIAccessibilityLabel(`${t.sideModeRow}, ${t.sideModeChoices.WITH}`)]
-            : [swiftUIAccessibilityLabel(t.sideSequence), swiftUIAccessibilityValue(t.sideOrders[value])]
-        }
-      >
-        {SIDE_ORDERS.map((order) => (
-          <SwiftUIButton key={order} modifiers={[swiftUIAccessibilityLabel(t.sideOrders[order])]} onPress={() => onChoose(order)} testID={`${testID}-${order}`}>
-            {order === value
-              ? [<SwiftUIText key="title">{t.sideOrderSubtitles[order]}</SwiftUIText>, <SwiftUIImage key="check" systemName="checkmark" />]
-              : [<SwiftUIText key="title">{t.sideOrderSubtitles[order]}</SwiftUIText>]}
-          </SwiftUIButton>
-        ))}
-      </Menu>
+    <View style={hostSize}>
+      <View pointerEvents="none" accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
+        {value === null ? (
+          <SideWithIdleTrigger testID={testID} />
+        ) : (
+          <SideOrderTrigger value={value} expanded={false} onPress={ignorePress} testID={testID} />
+        )}
+      </View>
+      <Host key={value ?? "idle"} style={[StyleSheet.absoluteFill, hostSize]} testID={`${testID}-host`}>
+        <Menu
+          label={
+            <SwiftUIText modifiers={[swiftUIFrame({ width: hostSize.width, height: hostSize.height }), swiftUIContentShape(swiftUIShapes.rectangle())]}>
+              {" "}
+            </SwiftUIText>
+          }
+          modifiers={
+            value === null
+              ? [swiftUIAccessibilityLabel(`${t.sideModeRow}, ${t.sideModeChoices.WITH}`)]
+              : [swiftUIAccessibilityLabel(t.sideSequence), swiftUIAccessibilityValue(t.sideOrders[value])]
+          }
+        >
+          {SIDE_ORDERS.map((order) => (
+            <SwiftUIButton key={order} modifiers={[swiftUIAccessibilityLabel(t.sideOrders[order])]} onPress={() => onChoose(order)} testID={`${testID}-${order}`}>
+              {order === value
+                ? [<SwiftUIText key="title">{t.sideOrderSubtitles[order]}</SwiftUIText>, <SwiftUIImage key="check" systemName="checkmark" />]
+                : [<SwiftUIText key="title">{t.sideOrderSubtitles[order]}</SwiftUIText>]}
+            </SwiftUIButton>
+          ))}
+        </Menu>
     </Host>
+    </View>
   );
 }
 
@@ -4927,7 +4979,9 @@ const SIDE_ORDER_CHEVRON_FRAME = 10;
 // ligne vide » — « DD… → GG… » porté à 84 (option de 116), comme « DG → DG → … » ; la place réservée de la ligne (la plus large)
 // est inchangée. [72 (relevé Figma `9462:18978`, option de 104) — remplacé.]
 // Recette iPhone du 28/11/2026, Hermann (textes à 13) : largeur au prorata, 84 × 13 / 12 = 91. [84 — remplacé.]
-const SIDE_ORDER_NOTATION_WIDTH: Readonly<Record<SideOrder, number>> = { BY_SIDE: 91, BY_SERIES: 91 };
+// Recette iPhone du 29/11/2026 (lot 24), Hermann : « Mets un peu de marge pour que cela tienne sur une ligne une bonne fois pour toute » :
+// 91 → 96 (option de 128). [91 — remplacé.]
+const SIDE_ORDER_NOTATION_WIDTH: Readonly<Record<SideOrder, number>> = { BY_SIDE: 96, BY_SERIES: 96 };
 function sideOrderOptionWidth(order: SideOrder): number {
   return SIDE_ORDER_OPTION_INSET * 2 + SIDE_ORDER_NOTATION_WIDTH[order] + SIDE_ORDER_CHEVRON_GAP + SIDE_ORDER_CHEVRON_FRAME;
 }
@@ -5130,6 +5184,18 @@ const styles = StyleSheet.create({
     color: colors.primary,
   },
   // Q39 : cadre transparent de la montée ; la surface reste ancrée en bas à l'intérieur.
+  // Recette du 29/11/2026 : voile des propositions d'arrondi sur toute la zone de la feuille ; la carte est centrée au-dessus du clavier.
+  choiceDialogBackdrop: {
+    position: "absolute",
+    top: 0,
+    right: 0,
+    bottom: 0,
+    left: 0,
+    backgroundColor: colors.overlayScrim,
+    alignItems: "center",
+    justifyContent: "center",
+    paddingHorizontal: spacing[16],
+  },
   sheetFrame: {
     flex: 1,
     justifyContent: "flex-end",

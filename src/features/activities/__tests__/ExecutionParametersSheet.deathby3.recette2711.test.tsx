@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, jest } from "@jest/globals";
-import { act, fireEvent, render, screen } from "@testing-library/react-native";
+import { fireEvent, render, screen } from "@testing-library/react-native";
 import { Alert } from "react-native";
 
 import { numberTarget, type ExecutionParametersInput } from "@/domain/activities/ExecutionParameters";
@@ -9,10 +9,10 @@ import {
   durationKeys,
   hideExecutionSheetKeyboard,
   openExecutionSheetField,
+  readChoiceDialog,
   showExecutionSheetKeyboard,
   typeInExecutionSheetCell,
 } from "@/features/activities/testing/executionSheetActions";
-import { KEYBOARD_ALERT_RETURN_MS } from "@/features/activities/useSheetKeyboard";
 import { strings } from "@/shared/i18n";
 import { TestSafeAreaProvider } from "@/shared/ui/TestSafeAreaProvider";
 
@@ -36,7 +36,6 @@ const get = (testID: string) => screen.getByTestId(testID, hidden);
 const inset = () => (get("execution-sheet-body").props.contentInset as { bottom: number }).bottom;
 const selected = (testID: string) => get(testID).props.accessibilityState?.selected === true;
 
-type AlertButton = { text?: string; style?: string; onPress?: () => void };
 
 const phased: ExecutionParametersInput = {
   version: 5,
@@ -77,67 +76,55 @@ function open() {
   return { onFormat };
 }
 
-/** Incrément saisi (20 s, non multiple de 15 s), puis Précédent de la barre (champ voisin ; Suivant suit le même chemin, `step`) : l'alerte s'ouvre, la saisie continue. */
-function enterIncrementThenNext() {
+/** Incrément saisi (20 s, non multiple de 15 s), puis Précédent de la barre (champ voisin) : la carte s'ouvre dans la feuille, la saisie continue. */
+function enterIncrementThenPrevious() {
   const alert = jest.spyOn(Alert, "alert").mockImplementation(() => undefined);
   openExecutionSheetField("execution-sheet-format-increment");
   showExecutionSheetKeyboard();
   typeInExecutionSheetCell("execution-sheet-format-increment", durationKeys(20));
   fireEvent.press(get("execution-sheet-keyboard-previous"));
-  expect(alert).toHaveBeenCalledTimes(1);
-  expect(alert.mock.calls[0]?.[0]).toBe(f.incrementCycleTitle);
-  // Perte du focus natif du champ quitté (simulée : Jest ne déplace pas le focus natif) — aucune seconde alerte.
+  // Perte du focus natif du champ quitté (simulée : Jest ne déplace pas le focus natif) — une seule carte.
   fireEvent(get("execution-sheet-format-increment-input"), "blur");
-  expect(alert).toHaveBeenCalledTimes(1);
-  const buttons = (alert.mock.calls[0]?.[2] ?? []) as AlertButton[];
-  return { buttons };
+  const dialog = readChoiceDialog();
+  expect(dialog?.[0]).toBe(f.incrementCycleTitle);
+  // Aucune alerte native : elle retirerait le clavier.
+  expect(alert).not.toHaveBeenCalled();
+  return dialog![2];
 }
 
 afterEach(() => {
-  jest.useRealTimers();
   jest.restoreAllMocks();
 });
 
-describe("Recette du 27/11/2026 (matin) — DEATHBY3 : écran tel quel pendant l'alerte d'arrondi de l'incrément", () => {
-  it("le clavier retiré par l'alerte ne change pas la feuille (cadre gardé) ni la saisie ; Annuler, puis retour du clavier : saisie continuée", () => {
+describe("Recette du 29/11/2026 (lot 24) — Death by : arrondi de l'incrément dans la feuille, clavier gardé", () => {
+  it("la carte s'affiche sans retirer le clavier (cadre du clavier gardé) ; Annuler garde la valeur saisie et ferme la carte", () => {
     open();
-    const { buttons } = enterIncrementThenNext();
-    // Précédent a choisi le champ voisin (saisie qui continue).
+    const buttons = enterIncrementThenPrevious();
     expect(selected("execution-sheet-format-increment")).toBe(false);
     expect(inset()).toBeGreaterThan(0);
-    // L'alerte native prend la fenêtre clé : iOS retire le clavier, et peut retirer le focus du champ voisin.
-    hideExecutionSheetKeyboard();
-    expect(inset()).toBeGreaterThan(0);
-    // Annuler : la valeur saisie reste ; le clavier revient sur le champ voulu.
-    act(() => buttons.find((button) => button.style === "cancel")!.onPress!());
-    showExecutionSheetKeyboard();
+    expect(buttons.map((button) => button.text)).toEqual([f.incrementCycleRoundTo.replace("{duration}", "15″"), f.incrementCycleRoundTo.replace("{duration}", "30″"), f.incrementCycleKeep]);
+    buttons.find((button) => button.style === "cancel")!.onPress();
+    expect(readChoiceDialog()).toBeNull();
     expect(inset()).toBeGreaterThan(0);
     expect(get("execution-sheet-format-increment-value").props.children).toContain("20");
   });
 
-  it("arrondi choisi : valeur arrondie ; clavier non revenu après le choix → sa disparition est appliquée", () => {
-    jest.useFakeTimers();
+  it("arrondi choisi : valeur arrondie, carte fermée, clavier toujours là", () => {
     open();
-    const { buttons } = enterIncrementThenNext();
-    hideExecutionSheetKeyboard();
-    expect(inset()).toBeGreaterThan(0);
-    act(() => buttons[1]!.onPress!());
+    const buttons = enterIncrementThenPrevious();
+    buttons[1]!.onPress();
     expect(get("execution-sheet-format-increment-value").props.children).toContain("30");
+    expect(readChoiceDialog()).toBeNull();
     expect(inset()).toBeGreaterThan(0);
-    act(() => {
-      jest.advanceTimersByTime(KEYBOARD_ALERT_RETURN_MS);
-    });
-    expect(inset()).toBe(0);
   });
 
-  it("« Fermer » / sortie du champ : la fermeture voulue suit son cours (aucune retenue)", () => {
-    const alert = jest.spyOn(Alert, "alert").mockImplementation(() => undefined);
+  it("« Fermer » / sortie du champ : la carte s'affiche, la fermeture du clavier suit son cours", () => {
     open();
     openExecutionSheetField("execution-sheet-format-increment");
     showExecutionSheetKeyboard();
     typeInExecutionSheetCell("execution-sheet-format-increment", durationKeys(20));
     fireEvent(get("execution-sheet-format-increment-input"), "blur");
-    expect(alert).toHaveBeenCalledTimes(1);
+    expect(readChoiceDialog()?.[0]).toBe(f.incrementCycleTitle);
     hideExecutionSheetKeyboard();
     expect(inset()).toBe(0);
   });
