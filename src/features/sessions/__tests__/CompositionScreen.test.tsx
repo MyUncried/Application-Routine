@@ -819,15 +819,16 @@ describe("CompositionScreen — ligne Exercice (T01-S08)", () => {
     expect(StyleSheet.flatten(screen.getByTestId("composition-exercise-row-ex-1").props.style).borderWidth).toBe(1);
   });
 
-  it("D-511 — the integrated media is a 64 × 64 placeholder at 4 from the edge (radius 8, 1 pt #7A7A80 border, #EEF0F6 fill) with the 24 pictogram when the occurrence has no media (story 5.1b: photo or video poster otherwise)", () => {
+  it("D-511 — the integrated media is a 64 × 64 placeholder at 4 from the edge (radius 8, 1 pt #7A7A80 border, #EEF0F6 fill) with the 24 pictogram when the occurrence has no media (story 5.1b: photo or video poster otherwise) [64 × 64 — remplacé le 29/11/2026 par D-582 : 48 × 48]", () => {
     renderScreenWithDraft([{ ...createExerciseDraft("ex-1"), name: "Gainage", executionParameters: durationParameters(45) }]);
 
     const media = screen.getByTestId("composition-exercise-media");
+    // D-582 (29/11/2026) : photo 48 × 48 à 4 du bord (`OCCURRENCE_CARD_MEDIA` : haut 4, bas 52).
     expect(StyleSheet.flatten(media.props.style)).toMatchObject({
-      top: 4,
+      top: OCCURRENCE_CARD_MEDIA.top,
       left: 4,
-      width: 64,
-      height: 64,
+      width: OCCURRENCE_CARD_MEDIA.bottom - OCCURRENCE_CARD_MEDIA.top,
+      height: OCCURRENCE_CARD_MEDIA.bottom - OCCURRENCE_CARD_MEDIA.top,
       borderRadius: 8,
       borderWidth: 1,
       borderColor: "#7A7A80",
@@ -1166,7 +1167,8 @@ describe("CompositionScreen — Phase 2 Shell Foundation (CMP-01/02/03/04/05/06,
     // 29/10 (obs-3 b) : ligne de 18 (Figma `10744:20185`, au lieu de 40), hauteur MINIMALE (Dynamic
     // Type) ; titre d'au moins 95 (compteur à x 103 du titre, aligné sur celui du Cycle).
     // 08/11/2026 au soir : colonne à 16, cartes à 20 du bord — titre à 53 de la colonne (69 du bord, Figma). [45 — remplacé.]
-    expect(headerStyle).toMatchObject({ minHeight: 18, paddingLeft: 53 });
+    // D-582 (29/11/2026) : l'axe du rail suit la photo de 48 (8 plus à gauche) — titre à 45 de la colonne. [53 — remplacé le 29/11/2026.]
+    expect(headerStyle).toMatchObject({ minHeight: 18, paddingLeft: 45 });
     expect(rowStyle).toMatchObject({ minHeight: 18, alignItems: "center" });
     // Le nom (et son chevron) cède (ellipse) après la durée ; le compteur jamais.
     expect(StyleSheet.flatten(within(header).getByTestId("composition-circuit-header-collapse").props.style)).toMatchObject({
@@ -1408,23 +1410,22 @@ describe("CompositionScreen — REWORK04 (`[ChatGPT] REWORK04 IMPLEMENTATION AUT
 
   // D-511 (08/11/2026) : prescription Semi Bold 12 `text-primary`, à droite de la ligne 2, sans chronomètre.
   // [PRE-6 (story 5.1) : synthèse Regular 12 #7A7A80 après le symbole de durée 13 — remplacé le 08/11/2026.]
-  it("D-511 — the prescription is Inter Semi Bold 12 text-primary, last on line 2, with no stopwatch", () => {
+  // D-582 (29/11/2026) : prescription Regular 13 `#3F434F` (sans gras), à gauche de la ligne 2 ; plus de ligne 3.
+  it("D-511 — the prescription is Inter Semi Bold 12 text-primary, last on line 2, with no stopwatch [Semi Bold 12 text-primary, dernière de la ligne 2 — remplacé le 29/11/2026 par D-582 : Regular 13 #3F434F, en tête de la ligne 2]", () => {
     renderScreenWithDraft([{ ...createExerciseDraft("ex-1"), name: "Gainage", executionParameters: durationParameters(45) }]);
 
     const summary = within(screen.getByTestId("composition-exercise-row-ex-1")).getByText("45″");
     expect(summary.props.numberOfLines).toBe(1);
     expect(StyleSheet.flatten(summary.props.style)).toMatchObject({
-      fontFamily: "Inter_600SemiBold",
-      fontSize: 12,
-      color: colors.textPrimary,
+      fontFamily: "Inter_400Regular",
+      fontWeight: "400",
+      fontSize: 13,
+      color: "#3F434F",
     });
     expect(screen.queryByTestId("composition-exercise-work-symbol")).toBeNull();
     const row = screen.getByTestId("composition-exercise-work-row");
-    expect(testIdOrder(screen.toJSON(), ["composition-exercise-work-row", "composition-exercise-summary", "composition-exercise-zones-line"])).toEqual([
-      "composition-exercise-work-row",
-      "composition-exercise-summary",
-      "composition-exercise-zones-line",
-    ]);
+    expect(within(row).getByTestId("composition-exercise-prescription-group")).toBeTruthy();
+    expect(screen.queryByTestId("composition-exercise-zones-line")).toBeNull();
     expect(within(row).getByTestId("composition-exercise-summary").props.children).toBe("45″");
   });
 
@@ -2157,108 +2158,102 @@ describe("CompositionScreen — Zones corporelles de la ligne Activité (correct
     bodyZoneIds: ["dos", "epaules"],
   };
   const summaryText = "3 × 1′30″";
+  /**
+   * D-582 (Hermann, 29/11/2026 ; DSF Carte d'exercice à deux lignes) : ni zones corporelles, ni catégorie sur la carte. Laisse se
+   * résoudre les chargements asynchrones des référentiels avant de constater l'absence (sans quoi l'absence serait triviale).
+   */
+  const settleReferentials = async () => {
+    await act(async () => {
+      await Promise.resolve();
+      await Promise.resolve();
+    });
+  };
+  const expectNoClassificationOnCard = (row: ReturnType<typeof screen.getByTestId>) => {
+    for (const testID of [
+      "composition-exercise-body-zones",
+      "composition-exercise-body-zones-badge",
+      "composition-exercise-body-zones-column",
+      "composition-exercise-zones-line",
+      "composition-exercise-category",
+      "composition-exercise-category-badge",
+      "composition-exercise-category-dot",
+    ]) {
+      expect(within(row).queryByTestId(testID)).toBeNull();
+    }
+    expect(within(row).queryByText("Épaules · Dos")).toBeNull();
+    expect(within(row).queryByText("Renforcement")).toBeNull();
+  };
 
-  it("shows the Activity's own body zones on the single classification line, in referential order, with the canonical ' · ' separator", async () => {
+  it("shows the Activity's own body zones on the single classification line, in referential order, with the canonical ' · ' separator [D-435 — remplacé le 29/11/2026 par D-582 : aucune zone sur la carte]", async () => {
     renderScreenWithDraft([activityWithZones]);
+    await settleReferentials();
 
     const row = screen.getByTestId("composition-exercise-row-ex-1");
-    const zones = await within(row).findByTestId("composition-exercise-body-zones");
-    expect(zones.props.children).toBe("Épaules · Dos");
-    // PRE-6 (story 5.1, D-435) : Zones seules sur la ligne 3, une ligne, tronquées si nécessaire.
-    expect(zones.props.numberOfLines).toBe(1);
-    expect(within(screen.getByTestId("composition-exercise-zones-line")).getByTestId("composition-exercise-body-zones")).toBe(zones);
+    expectNoClassificationOnCard(row);
   });
 
   // D-511 (08/11/2026) : prescription en ligne 2, zones en ligne 3. [Zones avant la synthèse (colonne des valeurs) — remplacé.]
-  it("D-511 — name on line 1, prescription on line 2, zones on line 3", async () => {
+  // D-582 (29/11/2026) : deux lignes — nom en ligne 1, prescription en ligne 2, plus de ligne 3.
+  it("D-511 — name on line 1, prescription on line 2, zones on line 3 [ligne 3 des zones — remplacé le 29/11/2026 par D-582]", async () => {
     renderScreenWithDraft([activityWithZones]);
+    await settleReferentials();
 
     const row = screen.getByTestId("composition-exercise-row-ex-1");
-    await within(row).findByTestId("composition-exercise-body-zones");
-
-    const order = textOrder(screen.toJSON(), ["Gainage", summaryText, "Épaules · Dos"]);
-    expect(order).toEqual(["Gainage", summaryText, "Épaules · Dos"]);
+    expect(within(within(row).getByTestId("composition-exercise-name-row")).getByText("Gainage")).toBeTruthy();
+    expect(within(within(row).getByTestId("composition-exercise-work-row")).getByTestId("composition-exercise-summary").props.children).toBe(summaryText);
+    expect(textOrder(screen.toJSON(), ["Gainage", summaryText])).toEqual(["Gainage", summaryText]);
+    expectNoClassificationOnCard(row);
   });
 
   // PRE-6 (story 5.1, D-435, `9798:19919`, `9798:19922`) : Zones en Inter Regular 12 #7A7A80 sur la
   // ligne 3, après leur pastille 13 (écart 6), coupées avant la colonne des symboles ; la synthèse
   // reste sur la ligne 2, dans la colonne de droite.
   // D-511 (08/11/2026) : zones à gauche de la ligne 3 (y 48), pastille 13 centrée dans la colonne de 10 ; prescription en ligne 2.
-  it("D-511 — zones are Inter Regular 12 tertiary on line 3 after their 13 badge (10 column); the prescription stays on line 2", async () => {
+  it("D-511 — zones are Inter Regular 12 tertiary on line 3 after their 13 badge (10 column); the prescription stays on line 2 [D-511 — remplacé le 29/11/2026 par D-582 : aucune zone ni ligne 3 sur la carte]", async () => {
     renderScreenWithDraft([activityWithZones]);
+    await settleReferentials();
 
     const row = screen.getByTestId("composition-exercise-row-ex-1");
-    const zones = await within(row).findByTestId("composition-exercise-body-zones");
-    expect(StyleSheet.flatten(zones.props.style)).toMatchObject({
-      fontFamily: "Inter_400Regular",
-      fontSize: 12,
-      color: TEXT_TERTIARY,
-      flex: 1,
-    });
-    const zonesLine = within(row).getByTestId("composition-exercise-zones-line");
-    expect(StyleSheet.flatten(zonesLine.props.style)).toMatchObject({ flexDirection: "row", top: 48, height: 16 });
-    const badge = within(zonesLine).getByTestId("composition-exercise-body-zones-badge");
-    expect(StyleSheet.flatten(badge.props.style)).toMatchObject({ width: 13, height: 13 });
-    expect(StyleSheet.flatten(within(zonesLine).getByTestId("composition-exercise-body-zones-column").props.style).width).toBe(10);
-    const summary = within(row).getByTestId("composition-exercise-summary");
-    expect(summary.props.children).toBe(summaryText);
-    expect(within(zonesLine).queryByTestId("composition-exercise-summary")).toBeNull();
+    expectNoClassificationOnCard(row);
     expect(within(within(row).getByTestId("composition-exercise-work-row")).getByTestId("composition-exercise-summary").props.children).toBe(summaryText);
   });
 
-  it("without a body zone nor a Category, both lines stay (empty), without badge, and the card height does not change", () => {
+  it("without a body zone nor a Category, both lines stay (empty), without badge, and the card height does not change [deux lignes vides, carte de 72 — remplacé le 29/11/2026 par D-582 : deux lignes, carte de 56]", () => {
     renderScreenWithDraft([
       { ...createExerciseDraft("ex-1"), name: "Gainage", executionParameters: durationParameters(45) },
     ]);
 
     const row = screen.getByTestId("composition-exercise-row-ex-1");
-    expect(within(row).queryByTestId("composition-exercise-body-zones")).toBeNull();
-    expect(within(row).queryByTestId("composition-exercise-body-zones-badge")).toBeNull();
-    expect(within(row).queryByTestId("composition-exercise-category-badge")).toBeNull();
+    expectNoClassificationOnCard(row);
+    expect(within(row).getByTestId("composition-exercise-name-row")).toBeTruthy();
     expect(within(row).getByTestId("composition-exercise-work-row")).toBeTruthy();
-    expect(within(row).getByTestId("composition-exercise-zones-line")).toBeTruthy();
-    expect(StyleSheet.flatten(row.props.style).height).toBe(72);
+    expect(StyleSheet.flatten(row.props.style).height).toBe(OCCURRENCE_CARD_HEIGHT);
   });
 
   // PRE-6 (story 5.1, D-435, `9798:19913`, `9798:19916`) : pastille de Catégorie 13 (dessin Figma,
   // sans la couleur de Catégorie) puis Catégorie en Regular 12 #7A7A80 sur la ligne 2 ; Zones sur la
   // ligne 3, jamais concaténées à la Catégorie.
-  it("PRE6-5.1 — with a Category: 13 badge then the Category (Regular 12, #7A7A80) on line 2; zones on line 3", async () => {
+  // D-582 (29/11/2026) : ni catégorie, ni zones sur la carte.
+  it("PRE6-5.1 — with a Category: 13 badge then the Category (Regular 12, #7A7A80) on line 2; zones on line 3 [D-435 — remplacé le 29/11/2026 par D-582 : ni catégorie ni zones sur la carte]", async () => {
     renderScreenWithDraft([{ ...activityWithZones, categoryId: "renforcement" }]);
+    await settleReferentials();
 
-    const row = screen.getByTestId("composition-exercise-row-ex-1");
-    const category = await within(row).findByTestId("composition-exercise-category");
-    expect(category.props.children).toBe("Renforcement");
-    expect(category.props.numberOfLines).toBe(1);
-    expect(StyleSheet.flatten(category.props.style)).toMatchObject({
-      fontFamily: "Inter_400Regular",
-      fontSize: 12,
-      color: TEXT_TERTIARY,
-    });
-    const classification = within(row).getByTestId("composition-exercise-work-row");
-    const badge = within(classification).getByTestId("composition-exercise-category-badge");
-    expect(StyleSheet.flatten(badge.props.style)).toMatchObject({ width: 13, height: 13 });
-    expect(within(row).queryByTestId("composition-exercise-category-dot")).toBeNull();
-    expect(within(classification).queryByTestId("composition-exercise-body-zones")).toBeNull();
-    expect(
-      within(within(row).getByTestId("composition-exercise-zones-line")).getByTestId("composition-exercise-body-zones").props
-        .children,
-    ).toBe("Épaules · Dos");
+    expectNoClassificationOnCard(screen.getByTestId("composition-exercise-row-ex-1"));
   });
 
-  it("PRE6-5.1 — with a Category but no zone: line 2 carries the Category, line 3 has no zone badge", async () => {
+  it("PRE6-5.1 — with a Category but no zone: line 2 carries the Category, line 3 has no zone badge [D-435 — remplacé le 29/11/2026 par D-582 : aucune catégorie sur la carte]", async () => {
     renderScreenWithDraft([
       // PRE-7 (R-3) : vue d'un Mouvement déjà référencé, rendu seul (sans Zone) — hors création locale.
       { ...createExerciseDraft("ex-1"), name: "Gainage", executionParameters: durationParameters(45), categoryId: "renforcement", sourceMovementId: "mov-gainage" },
     ]);
+    await settleReferentials();
 
-    const row = screen.getByTestId("composition-exercise-row-ex-1");
-    await within(row).findByTestId("composition-exercise-category");
-    expect(within(row).queryByTestId("composition-exercise-body-zones-badge")).toBeNull();
-    expect(within(row).queryByTestId("composition-exercise-body-zones")).toBeNull();
+    expectNoClassificationOnCard(screen.getByTestId("composition-exercise-row-ex-1"));
   });
 
-  it("PRE6-2.2 — reloads the Categories when the screen regains focus (Category created in the editor)", async () => {
+  // D-582 (29/11/2026) : le référentiel des Catégories est toujours rechargé au retour sur l'écran, mais la carte n'affiche plus la
+  // Catégorie.
+  it("PRE6-2.2 — reloads the Categories when the screen regains focus (Category created in the editor) [affichage de la Catégorie sur la carte — remplacé le 29/11/2026 par D-582]", async () => {
     let currentCategories: readonly Category[] = [];
     const listCategories = jest
       .fn<ActivityDefinitionService["listCategories"]>()
@@ -2278,36 +2273,39 @@ describe("CompositionScreen — Zones corporelles de la ligne Activité (correct
 
     const row = screen.getByTestId("composition-exercise-row-ex-1");
     await waitFor(() => expect(listCategories).toHaveBeenCalled());
-    await within(row).findByTestId("composition-exercise-body-zones");
-    expect(within(row).queryByTestId("composition-exercise-category")).toBeNull();
+    await settleReferentials();
+    expectNoClassificationOnCard(row);
+    const callsBeforeFocus = listCategories.mock.calls.length;
 
     currentCategories = CATEGORY_FIXTURES;
     act(() => {
       mockFocusHarness.callbacks.forEach((callback) => callback());
     });
 
-    expect((await within(row).findByTestId("composition-exercise-category")).props.children).toBe("Renforcement");
+    await waitFor(() => expect(listCategories.mock.calls.length).toBeGreaterThan(callsBeforeFocus));
+    await settleReferentials();
+    expectNoClassificationOnCard(row);
   });
 
   it("PRE6-2.2 — an unknown Category id shows no dot and no Category name", async () => {
     renderScreenWithDraft([{ ...activityWithZones, categoryId: "inconnue" }]);
+    await settleReferentials();
 
-    const row = screen.getByTestId("composition-exercise-row-ex-1");
-    await within(row).findByTestId("composition-exercise-body-zones");
-    expect(within(row).queryByTestId("composition-exercise-category-dot")).toBeNull();
-    expect(within(row).queryByTestId("composition-exercise-category")).toBeNull();
+    // D-582 (29/11/2026) : ni catégorie ni zones sur la carte, quelle que soit la Catégorie.
+    expectNoClassificationOnCard(screen.getByTestId("composition-exercise-row-ex-1"));
   });
 
-  it("never adds that line to the Compte à rebours initial / Fin de séance cards (they have no body zones — those cards stay rigorously unchanged)", async () => {
+  it("never adds that line to the Compte à rebours initial / Fin de séance cards (they have no body zones — those cards stay rigorously unchanged) [D-582, 29/11/2026 : la carte d'exercice non plus]", async () => {
     renderScreenWithDraft([activityWithZones]);
-    await screen.findByTestId("composition-exercise-body-zones");
+    await settleReferentials();
 
     const countdown = screen.getByTestId("composition-boundary-countdown");
     const finalPhase = screen.getByTestId("composition-boundary-final-phase");
     expect(within(countdown).queryByTestId("composition-exercise-body-zones")).toBeNull();
     expect(within(finalPhase).queryByTestId("composition-exercise-body-zones")).toBeNull();
-    // Une seule occurrence dans tout l'écran : celle de l'Activité.
-    expect(screen.getAllByTestId("composition-exercise-body-zones")).toHaveLength(1);
+    // D-582 (29/11/2026) : plus aucune occurrence dans tout l'écran — la carte de l'Activité n'affiche plus les zones.
+    // [Une seule occurrence (celle de l'Activité) — remplacé le 29/11/2026.]
+    expect(screen.queryAllByTestId("composition-exercise-body-zones")).toHaveLength(0);
 
     // PRE-6 story 2.1 : les bornes sont des étapes (Figma `8328:28636`), inchangées par la ligne.
     // PRE-6 story 5.2 (`9819:19907`, `9819:20050`) : Compte à rebours 27, Fin de séance 24.
@@ -2445,7 +2443,8 @@ function fireSwipeRight(activityId: string) {
 describe("CompositionScreen — suffixe de niveau « - Nn » (PRE-7 R-6, D-445 C06, MFN-10)", () => {
   // Demande de Hermann du 08/11/2026 (D-511) : le niveau s'affiche à droite de la ligne 1 (« Niveau 2 ») ; le nom visible garde le
   // suffixe de copie. Le nom accessible garde « nom - Nn (copie n) ». [Nom visible « nom - Nn » — remplacé le 08/11/2026.]
-  it("D-511 — level « Niveau N » on the right of line 1, visible name with the copy suffix only; accessible name unchanged; no level: nothing on the right", async () => {
+  // D-582 (Hermann, 29/11/2026) : plus de niveau sur la carte ; nom visible et nom accessible inchangés.
+  it("D-511 — level « Niveau N » on the right of line 1, visible name with the copy suffix only; accessible name unchanged; no level: nothing on the right [niveau à droite de la ligne 1 — remplacé le 29/11/2026 par D-582 : aucun niveau sur la carte]", async () => {
     const listMovementLevelPositions = jest
       .fn<ActivityDefinitionService["listMovementLevelPositions"]>()
       .mockResolvedValue(new Map([["mov-squats", { rank: 2, total: 3 }]]));
@@ -2467,9 +2466,11 @@ describe("CompositionScreen — suffixe de niveau « - Nn » (PRE-7 R-6, D-445 C
     );
     await waitFor(() => expect(listMovementLevelPositions).toHaveBeenCalled());
     const squats = screen.getByTestId("composition-exercise-row-ex-1");
-    await waitFor(() => expect(within(squats).getByTestId("composition-exercise-level").props.children).toBe("Niveau 2"));
+    // Positions chargées : le nom accessible porte le niveau (« - N2 »).
+    await waitFor(() => expect(screen.getByTestId("composition-exercise-row-ex-1").props.accessibilityLabel).toContain("Squats - N2 (copie 2)"));
+    expect(within(squats).queryByTestId("composition-exercise-level")).toBeNull();
+    expect(within(squats).queryByText("Niveau 2")).toBeNull();
     expect(within(squats).getByTestId("composition-exercise-name").props.children).toBe("Squats (copie 2)");
-    expect(squats.props.accessibilityLabel).toContain("Squats - N2 (copie 2)");
     const alone = screen.getByTestId("composition-exercise-row-ex-2");
     expect(within(alone).getByTestId("composition-exercise-name").props.children).toBe("Pompes");
     expect(within(alone).queryByTestId("composition-exercise-level")).toBeNull();
@@ -3089,7 +3090,10 @@ describe("CompositionScreen — actions glissées Dupliquer/Supprimer (T02-S01, 
 
   it("AC-06 — Dupliquer inserts an independent copy right after its source, with a fresh id and the « (copie) » suffix (PRE-6 story 2.3, D-124)", async () => {
     renderTwo();
-    await screen.findByTestId("composition-exercise-body-zones");
+    // D-582 (29/11/2026) : les zones ne sont plus sur la carte — attente du chargement des référentiels.
+    await act(async () => {
+      await Promise.resolve();
+    });
     fireSwipeLeft("ex-1");
     fireEvent.press(screen.getByTestId("composition-activity-duplicate-ex-1"));
 
@@ -3107,8 +3111,10 @@ describe("CompositionScreen — actions glissées Dupliquer/Supprimer (T02-S01, 
       "composition-exercise-row-generated-copy-id",
       "composition-exercise-row-ex-2",
     ]);
-    // La source reste intacte, et la copie reprend ses paramètres.
-    expect(screen.getAllByTestId("composition-exercise-body-zones")).toHaveLength(2);
+    // La source reste intacte, et la copie reprend ses paramètres. [D-582, 29/11/2026 : preuve par la prescription de la carte, les
+    // zones n'y étant plus affichées — « deux libellés de zones » remplacé le 29/11/2026.]
+    const summaryOf = (id: string) => within(screen.getByTestId(`composition-exercise-row-${id}`)).getByTestId("composition-exercise-summary").props.children;
+    expect(summaryOf("generated-copy-id")).toBe(summaryOf("ex-1"));
     // Les actions se referment après l'opération.
     settleMotion();
     expect(screen.queryByTestId("composition-activity-actions-ex-1")).toBeNull();
@@ -3260,9 +3266,9 @@ describe("CompositionScreen — carte v2 : récupération en ligne 3 et géomét
       expect(screen.queryByTestId("composition-activity-recovery-ex-1-recovery")).toBeNull();
       expect(screen.queryAllByTestId("composition-recovery-line-icon")).toHaveLength(0);
       expect(screen.queryByText(/Récupération/u)).toBeNull();
-      // D-511 : la ligne 3 garde sa place dans la carte, sans sablier ni valeur.
-      const zonesLine = within(screen.getByTestId("composition-exercise-row-ex-1")).getByTestId("composition-exercise-zones-line");
-      expect(within(zonesLine).queryByTestId("composition-recovery-line-label")).toBeNull();
+      // D-582 (29/11/2026) : la ligne 2 (récupération à sa droite) reste, sans sablier ni valeur. [D-511 : ligne 3 — remplacé le 29/11/2026.]
+      const workRow = within(screen.getByTestId("composition-exercise-row-ex-1")).getByTestId("composition-exercise-work-row");
+      expect(within(workRow).queryByTestId("composition-recovery-line-label")).toBeNull();
       view.unmount();
     }
   });
@@ -3314,37 +3320,43 @@ describe("CompositionScreen — carte v2 : récupération en ligne 3 et géomét
 
   // D-511 (08/11/2026) : sablier dans la colonne de 10 puis « 20″ » Regular 12 `text-secondary`, à droite de la ligne 3.
   // [Story 5.1 : sablier sous le symbole de durée, valeur #7A7A80 — remplacé le 08/11/2026.]
-  it("D-511 — R = 20: hourglass in its 10 column then « 20″ » Regular 12 text-secondary, last on line 3, no prefix", () => {
+  // D-582 (29/11/2026) : « 20″ » Regular 12 tertiaire puis sablier de 13 × 13, à droite de la ligne 2.
+  it("D-511 — R = 20: hourglass in its 10 column then « 20″ » Regular 12 text-secondary, last on line 3, no prefix [sablier puis valeur text-secondary en ligne 3 — remplacé le 29/11/2026 par D-582 : valeur tertiaire puis sablier 13 × 13, à droite de la ligne 2]", () => {
     renderScreenWithDraft([anActivity("ex-1", "BEFORE_TOUR", { name: "Gainage", postActivityRecoverySeconds: 20 })]);
 
-    const zonesLine = screen.getByTestId("composition-exercise-zones-line");
-    const recovery = within(zonesLine).getByTestId("composition-activity-recovery-ex-1-recovery");
-    expect(StyleSheet.flatten(recovery.props.style)).toMatchObject({ flexDirection: "row", alignItems: "center" });
-    expect(StyleSheet.flatten(within(recovery).getByTestId("composition-recovery-line-icon").props.style)).toMatchObject({
+    const workRow = screen.getByTestId("composition-exercise-work-row");
+    const recovery = within(workRow).getByTestId("composition-activity-recovery-ex-1-recovery");
+    expect(StyleSheet.flatten(recovery.props.style)).toMatchObject({ flexDirection: "row" });
+    expect(StyleSheet.flatten(within(recovery).getByTestId("composition-recovery-line-column").props.style)).toMatchObject({
       width: 13,
       height: 13,
     });
-    expect(StyleSheet.flatten(within(recovery).getByTestId("composition-recovery-line-column").props.style).width).toBe(10);
+    expect(within(recovery).getByTestId("composition-recovery-line-icon")).toBeTruthy();
     const value = within(recovery).getByText("20″");
     expect(value.props.numberOfLines).toBe(1);
     expect(StyleSheet.flatten(value.props.style)).toMatchObject({
       fontFamily: "Inter_400Regular",
       fontSize: 12,
-      color: colors.textSecondary,
+      color: TEXT_TERTIARY,
     });
-    expect(within(zonesLine).getByTestId("composition-activity-recovery-ex-1-recovery").props.testID).toBe(recovery.props.testID);
+    const order = recovery
+      .findAll((node) => typeof node.props.testID === "string" && ["composition-recovery-line-label", "composition-recovery-line-column"].includes(node.props.testID))
+      .map((node) => node.props.testID as string);
+    expect([...new Set(order)]).toEqual(["composition-recovery-line-label", "composition-recovery-line-column"]);
+    expect(screen.queryByTestId("composition-exercise-zones-line")).toBeNull();
     expect(screen.queryByText("Récupération 20″")).toBeNull();
   });
 
   // D-511 (08/11/2026) : lignes à 8, 30 et 48 du haut de la carte de 72. [Cadre de 58 centré dans 80 — remplacé.]
-  it("D-511 — lines start at 8, 30 and 48 from the top of the 72 card", () => {
+  // D-582 (29/11/2026) : lignes à 8 et 32 du haut de la carte de 56 (`OCCURRENCE_CARD_LINES`).
+  it("D-511 — lines start at 8, 30 and 48 from the top of the 72 card [8, 30, 48 dans 72 — remplacé le 29/11/2026 par D-582 : 8 et 32 dans 56]", () => {
     renderScreenWithDraft([anActivity("ex-1", "BEFORE_TOUR", { name: "Gainage", postActivityRecoverySeconds: 20 })]);
 
     const row = screen.getByTestId("composition-exercise-row-ex-1");
     expect(StyleSheet.flatten(within(row).getByTestId("composition-exercise-name-row").props.style)).toMatchObject({ top: 8, height: 20 });
-    expect(StyleSheet.flatten(within(row).getByTestId("composition-exercise-work-row").props.style)).toMatchObject({ top: 30, height: 16 });
-    expect(StyleSheet.flatten(within(row).getByTestId("composition-exercise-zones-line").props.style)).toMatchObject({ top: 48, height: 16 });
-    expect(blockStyle().height).toBe(72);
+    expect(StyleSheet.flatten(within(row).getByTestId("composition-exercise-work-row").props.style)).toMatchObject({ top: 32, height: 16 });
+    expect(within(row).queryByTestId("composition-exercise-zones-line")).toBeNull();
+    expect(blockStyle().height).toBe(OCCURRENCE_CARD_HEIGHT);
   });
 
   // PRE-6 story 6.2 (D-441) : remplace « la rangée du point fait bloc avec l'occurrence » (ARB-3).
@@ -3362,21 +3374,26 @@ describe("CompositionScreen — carte v2 : récupération en ligne 3 et géomét
     expect(StyleSheet.flatten(list.props.style).gap).toBe(8);
   });
 
-  it("D-511 — the card is 72 with or without Zones, recovery or stop point", async () => {
+  // D-582 (29/11/2026) : carte de 56 dans tous les cas (`OCCURRENCE_CARD_HEIGHT`).
+  it("D-511 — the card is 72 with or without Zones, recovery or stop point [72 — remplacé le 29/11/2026 par D-582 : 56]", async () => {
     renderScreenWithDraft(withZeroRecovery);
-    expect(blockStyle().height).toBe(72);
+    expect(blockStyle().height).toBe(OCCURRENCE_CARD_HEIGHT);
 
     renderScreenWithDraft(withRecovery);
-    expect(blockStyle().height).toBe(72);
+    expect(blockStyle().height).toBe(OCCURRENCE_CARD_HEIGHT);
 
     renderScreenWithDraft(withRecovery, { stopPoints: [pointAfter(1)] });
-    expect(blockStyle().height).toBe(72);
+    expect(blockStyle().height).toBe(OCCURRENCE_CARD_HEIGHT);
 
     renderScreenWithDraft([
       anActivity("ex-1", "BEFORE_TOUR", { name: "Gainage", bodyZoneIds: ["dos"] }),
     ]);
-    await screen.findByTestId("composition-exercise-body-zones");
-    expect(blockStyle().height).toBe(72);
+    // D-582 : les zones ne sont plus affichées — attente du chargement des référentiels. [`findByTestId` des zones — remplacé.]
+    await act(async () => {
+      await Promise.resolve();
+    });
+    expect(screen.queryByTestId("composition-exercise-body-zones")).toBeNull();
+    expect(blockStyle().height).toBe(OCCURRENCE_CARD_HEIGHT);
   });
 
   // D-511 (08/11/2026) : jamais de durée estimée sur la carte — les estimations appartiennent aux en-têtes.
@@ -3392,20 +3409,23 @@ describe("CompositionScreen — carte v2 : récupération en ligne 3 et géomét
     expect(screen.getByTestId("composition-exercise-summary").props.children).toBe("10 rép.");
     expect(screen.queryByTestId("composition-exercise-estimated-duration")).toBeNull();
     expect(within(screen.getByTestId("composition-exercise-row-ex-1")).queryByText(/≈|≥/u)).toBeNull();
-    expect(blockStyle().height).toBe(72);
+    // D-582 (29/11/2026) : carte de 56. [72 — remplacé le 29/11/2026.]
+    expect(blockStyle().height).toBe(OCCURRENCE_CARD_HEIGHT);
   });
 
-  it("D-511 — Répétitions without a beep: no estimated duration, card 72", () => {
+  it("D-511 — Répétitions without a beep: no estimated duration, card 72 [72 — remplacé le 29/11/2026 par D-582 : 56]", () => {
     renderScreenWithDraft([
       anActivity("ex-1", "BEFORE_TOUR", { name: "Extension", executionParameters: repetitionParameters(10) }),
     ]);
 
     expect(screen.queryByTestId("composition-exercise-estimated-duration")).toBeNull();
-    expect(blockStyle().height).toBe(72);
+    expect(blockStyle().height).toBe(OCCURRENCE_CARD_HEIGHT);
   });
 
   // Matrice de la spec : textes longs à 360 — ellipses, aucune superposition (colonnes en flux).
-  it("PRE6-5.1 — long name, Category and Zones are cut by an ellipsis; the values column is relative to the usable width, never an absolute x", async () => {
+  // D-582 (29/11/2026) : ni catégorie ni zones sur la carte ; le nom se coupe, la prescription jamais ; lignes posées depuis les bords
+  // (gauche 60 = photo de 48 à 4 + 8, droite 12).
+  it("PRE6-5.1 — long name, Category and Zones are cut by an ellipsis; the values column is relative to the usable width, never an absolute x [catégorie et zones, gauche 76 — remplacé le 29/11/2026 par D-582 : nom seul coupé, gauche 60]", async () => {
     const longName = "Étirement prolongé des ischio-jambiers en position assise avec sangle";
     renderScreenWithDraft([
       {
@@ -3415,27 +3435,23 @@ describe("CompositionScreen — carte v2 : récupération en ligne 3 et géomét
       },
     ]);
     const row = screen.getByTestId("composition-exercise-row-ex-1");
-    await within(row).findByTestId("composition-exercise-body-zones");
+    await act(async () => {
+      await Promise.resolve();
+    });
+    expect(within(row).queryByTestId("composition-exercise-category")).toBeNull();
+    expect(within(row).queryByTestId("composition-exercise-body-zones")).toBeNull();
 
-    for (const testID of [
-      "composition-exercise-name",
-      "composition-exercise-category",
-      "composition-exercise-body-zones",
-      "composition-exercise-summary",
-      "composition-recovery-line-label",
-    ]) {
+    for (const testID of ["composition-exercise-name", "composition-exercise-summary", "composition-recovery-line-label"]) {
       expect(within(row).getByTestId(testID).props.numberOfLines).toBe(1);
     }
     expect(StyleSheet.flatten(within(row).getByTestId("composition-exercise-name").props.style)).toMatchObject({ flex: 1 });
-    // D-511 (08/11/2026) : catégorie et zones prennent le reste et se coupent avant les valeurs de droite, qui ne
-    // s'abrègent pas ; lignes posées depuis les bords (gauche 76, droite 12), jamais une largeur codée.
-    for (const testID of ["composition-exercise-category", "composition-exercise-body-zones"]) {
-      expect(StyleSheet.flatten(within(row).getByTestId(testID).props.style)).toMatchObject({ flex: 1, minWidth: 0 });
-    }
+    // Le groupe de la prescription prend le reste avant la récupération ; la prescription ne s'abrège pas.
+    expect(StyleSheet.flatten(within(row).getByTestId("composition-exercise-prescription-group").props.style)).toMatchObject({ flex: 1, minWidth: 0 });
     expect(StyleSheet.flatten(within(row).getByTestId("composition-exercise-summary").props.style).flexShrink).toBe(0);
-    for (const testID of ["composition-exercise-name-row", "composition-exercise-work-row", "composition-exercise-zones-line"]) {
+    const textLeft = OCCURRENCE_CARD_MEDIA.bottom + 8;
+    for (const testID of ["composition-exercise-name-row", "composition-exercise-work-row"]) {
       const line = StyleSheet.flatten(within(row).getByTestId(testID).props.style);
-      expect(line).toMatchObject({ left: 76, right: 12 });
+      expect(line).toMatchObject({ left: textLeft, right: 12 });
       expect(line.width).toBeUndefined();
     }
   });
@@ -3512,7 +3528,9 @@ describe("CompositionScreen — carte v2 : récupération en ligne 3 et géomét
       }),
     ]);
     const summary = screen.getByTestId("composition-exercise-summary");
-    expect(summary.props.children).toBe("10 · 12 · 14 … rép.");
+    // D-582 (29/11/2026) : la carte préfixe les séries variables de « N × » (`formatOccurrenceCardPrescription`).
+    // [« 10 · 12 · 14 … rép. » — remplacé le 29/11/2026.]
+    expect(summary.props.children).toBe("4 × 10 · 12 · 14 … rép.");
     expect(screen.queryByTestId("composition-exercise-estimated-duration")).toBeNull();
     expect(summary.props.numberOfLines).toBe(1);
     view.unmount();
@@ -3563,7 +3581,7 @@ describe("CompositionScreen — carte v2 : récupération en ligne 3 et géomét
    * modale ; `useFocusEffect` réel est hors de portée de ce harnais de
    * test (pas de `NavigationContainer`).
    */
-  it("reflects a Zone renamed elsewhere (BodyZonePickerModal) without remounting the Composition (R6)", async () => {
+  it("reflects a Zone renamed elsewhere (BodyZonePickerModal) without remounting the Composition (R6) [nom de Zone sur la carte — remplacé le 29/11/2026 par D-582 : référentiel relu, aucune zone affichée]", async () => {
     let currentZones: readonly BodyZone[] = [
       { id: "dos", name: "Dos", isActive: true, createdAt: "2026-01-01T00:00:00.000Z" },
     ];
@@ -3588,23 +3606,27 @@ describe("CompositionScreen — carte v2 : récupération en ligne 3 et géomét
       </TestSafeAreaProvider>,
     );
 
-    await waitFor(() =>
-      expect(screen.getByTestId("composition-exercise-body-zones").props.children).toBe("Dos"),
-    );
+    // D-582 (29/11/2026) : la carte n'affiche plus les zones ; le référentiel est toujours relu après le renommage, sans remonter
+    // la Composition, et aucun nom de Zone n'apparaît sur la carte. [Nom de Zone affiché « Dos » puis « Lombaires » — remplacé le
+    // 29/11/2026.]
+    await waitFor(() => expect(listBodyZones).toHaveBeenCalled());
+    const row = screen.getByTestId("composition-exercise-row-ex-1");
+    expect(within(row).queryByText("Dos")).toBeNull();
+    const callsBeforeRename = listBodyZones.mock.calls.length;
 
     currentZones = [{ ...currentZones[0]!, name: "Lombaires" }];
     act(() => {
       notifyBodyZonesReferentialChanged();
     });
 
-    await waitFor(() =>
-      expect(screen.getByTestId("composition-exercise-body-zones").props.children).toBe(
-        "Lombaires",
-      ),
-    );
+    await waitFor(() => expect(listBodyZones.mock.calls.length).toBeGreaterThan(callsBeforeRename));
+    expect(screen.getByTestId("composition-exercise-row-ex-1")).toBe(row);
+    expect(within(row).queryByText("Lombaires")).toBeNull();
+    expect(screen.queryByTestId("composition-exercise-body-zones")).toBeNull();
   });
 
-  it("sizes each revealed action to the FULL height of the card (72 × 72, D-511)", async () => {
+  // D-582 (29/11/2026) : actions de 72 de large (jeton), hauteur de la carte de 56.
+  it("sizes each revealed action to the FULL height of the card (72 × 72, D-511) [72 × 72 — remplacé le 29/11/2026 par D-582 : 72 × 56]", async () => {
     renderScreenWithDraft(withZeroRecovery);
     fireSwipeLeft("ex-1");
     for (const testID of [
@@ -3612,20 +3634,20 @@ describe("CompositionScreen — carte v2 : récupération en ligne 3 et géomét
       "composition-activity-delete-ex-1",
     ]) {
       const style = StyleSheet.flatten(screen.getByTestId(testID).props.style);
-      expect(style.width).toBe(72);
-      expect(style.height).toBe(72);
+      expect(style.width).toBe(dimensions.compositionSwipeActions.actionWidth);
+      expect(style.height).toBe(OCCURRENCE_CARD_HEIGHT);
     }
     expect(
       StyleSheet.flatten(screen.getByTestId("composition-activity-actions-ex-1").props.style).height,
-    ).toBe(72);
+    ).toBe(OCCURRENCE_CARD_HEIGHT);
   });
 
-  it("CE-T02-02 — the lifted card keeps its constant delta: 72 + 4 = 76 (D-511), width expressed as a ±4 margin", () => {
+  it("CE-T02-02 — the lifted card keeps its constant delta: 72 + 4 = 76 (D-511), width expressed as a ±4 margin [72 + 4 — remplacé le 29/11/2026 par D-582 : 56 + 4]", () => {
     renderScreenWithDraft(withZeroRecovery);
     fireEvent(screen.getByTestId("composition-exercise-row-ex-1"), "longPress");
 
     const lifted = blockStyle();
-    expect(lifted.height).toBe(72 + dimensions.compositionActivityRow.heightDelta);
+    expect(lifted.height).toBe(OCCURRENCE_CARD_HEIGHT + dimensions.compositionActivityRow.heightDelta);
     expect(lifted.marginHorizontal).toBe(-4);
   });
 
@@ -3640,12 +3662,13 @@ describe("CompositionScreen — carte v2 : récupération en ligne 3 et géomét
     fireEvent(screen.getByTestId("composition-exercise-row-ex-1"), "longPress");
 
     const lifted = blockStyle();
-    expect(lifted.height).toBe(76);
+    // D-582 (29/11/2026) : 56 + 4. [76 et 72 — remplacés le 29/11/2026.]
+    expect(lifted.height).toBe(OCCURRENCE_CARD_HEIGHT + 4);
     expect(lifted.marginVertical).toBe(-dimensions.compositionActivityRow.heightDelta / 2);
     expect(lifted.marginVertical).toBe(-2);
     // Encombrement dans le flux (hauteur + marges) identique au repos : rien ne bouge dessous.
     expect((lifted.height as number) + 2 * (lifted.marginVertical as number)).toBe(restFootprint);
-    expect(restFootprint).toBe(72);
+    expect(restFootprint).toBe(OCCURRENCE_CARD_HEIGHT);
   });
 
   // PRE-6 (story 5.1, D-435) : un seul rayon (12) pour la carte, les actions glissées et l'état soulevé.
@@ -4384,7 +4407,8 @@ describe("CompositionScreen — absence du contrôle Côtés du Tour (V2-PRE-1)"
 describe("CompositionScreen — icône neutre de changement de côté et synthèse D-238 (PRE-6 story 2.2)", () => {
   // D-511 (08/11/2026) : icône 16 sur la ligne 2, immédiatement avant la prescription. [PRE-6 (story 5.1, D-435) : à droite
   // de la ligne 1, après le nom — remplacé le 08/11/2026.]
-  it.each(["RIGHT_LEFT", "LEFT_RIGHT"] as const)("D-511 — shows the neutral 16 side-change icon on line 2, immediately before the prescription, for a bilateral Exercise (%s), never a direction", (sideMode) => {
+  // D-582 (29/11/2026) : l'icône suit la prescription (écart 6), dans le groupe de la prescription de la ligne 2.
+  it.each(["RIGHT_LEFT", "LEFT_RIGHT"] as const)("D-511 — shows the neutral 16 side-change icon on line 2, immediately before the prescription, for a bilateral Exercise (%s), never a direction [avant la prescription — remplacé le 29/11/2026 par D-582 : juste après]", (sideMode) => {
     renderScreenWithDraft([anActivity("ex-1", "BEFORE_TOUR", { sideMode })]);
 
     const indicator = screen.getByTestId("composition-activity-side-mode-ex-1");
@@ -4395,9 +4419,12 @@ describe("CompositionScreen — icône neutre de changement de côté et synthè
     const workRow = screen.getByTestId("composition-exercise-work-row");
     expect(within(workRow).getByTestId("composition-activity-side-mode-ex-1").props.testID).toBe(indicator.props.testID);
     expect(within(screen.getByTestId("composition-exercise-name-row")).queryByTestId("composition-activity-side-mode-ex-1")).toBeNull();
-    expect(testIdOrder(screen.toJSON(), ["composition-exercise-category", "composition-activity-side-mode-ex-1", "composition-exercise-summary"]).slice(-2)).toEqual([
-      "composition-activity-side-mode-ex-1",
+    const group = within(workRow).getByTestId("composition-exercise-prescription-group");
+    expect(within(group).getByTestId("composition-activity-side-mode-ex-1").props.testID).toBe(indicator.props.testID);
+    expect(StyleSheet.flatten(group.props.style)).toMatchObject({ flexDirection: "row", gap: 6 });
+    expect(testIdOrder(screen.toJSON(), ["composition-exercise-summary", "composition-activity-side-mode-ex-1"])).toEqual([
       "composition-exercise-summary",
+      "composition-activity-side-mode-ex-1",
     ]);
   });
 
@@ -4935,6 +4962,7 @@ describe("CompositionScreen — PRE-6 story 2.1 (en-tête, bornes, Continuer)", 
   // Hors Circuit comme dans le Circuit, le rail (1,5, `#7A7A80`) arrive au haut du média et repart de son bas, centré
   // sur lui. D-511 (08/11/2026) : média à 4 (haut 4, bas 68, x 36 dans la carte de 362 à x 20 : x 56 à 402).
   // [Média à 8 (8, 72, x 40 dans la carte de 370 à x 16) — remplacé le 08/11/2026.]
+  // D-582 (29/11/2026) : photo de 48 à 4 (haut 4, bas 52, centre x 28 de la carte — `OCCURRENCE_CARD_MEDIA`). [Bas 68, x 36 — remplacé.]
   it("PRE6-5.2 — rail ancré sur le média, hors Circuit et dans le Circuit ; plus aucun repère par occurrence", () => {
     renderScreenWithDraft([
       { ...createExerciseDraft("out"), name: "Échauffement", structuralPosition: "BEFORE_TOUR", executionParameters: durationParameters(60) },
@@ -4945,9 +4973,9 @@ describe("CompositionScreen — PRE-6 story 2.1 (en-tête, bornes, Continuer)", 
       expect(screen.queryByTestId(`composition-sequence-marker-${id}`, hidden)).toBeNull();
       const link = StyleSheet.flatten(screen.getByTestId(`composition-rail-link-${id}`, hidden).props.style);
       const tail = StyleSheet.flatten(screen.getByTestId(`composition-rail-tail-${id}`, hidden).props.style);
-      expect(link).toMatchObject({ position: "absolute", width: 1.5, left: 36 - 0.75, backgroundColor: TEXT_TERTIARY });
-      expect((link.top as number) + (link.height as number)).toBe(4);
-      expect(tail).toMatchObject({ width: 1.5, left: 36 - 0.75, top: 68, bottom: 0, backgroundColor: TEXT_TERTIARY });
+      expect(link).toMatchObject({ position: "absolute", width: 1.5, left: OCCURRENCE_CARD_MEDIA.centerX - 0.75, backgroundColor: TEXT_TERTIARY });
+      expect((link.top as number) + (link.height as number)).toBe(OCCURRENCE_CARD_MEDIA.top);
+      expect(tail).toMatchObject({ width: 1.5, left: OCCURRENCE_CARD_MEDIA.centerX - 0.75, top: OCCURRENCE_CARD_MEDIA.bottom, bottom: 0, backgroundColor: TEXT_TERTIARY });
       expect(link.pointerEvents ?? screen.getByTestId(`composition-rail-link-${id}`, hidden).props.pointerEvents).toBe("none");
     }
     // Média à 4 du bord extérieur dans les deux variantes : contenu repéré sur le bord extérieur, le rail passe par son centre.
@@ -9570,7 +9598,7 @@ describe("CompositionScreen — rail segmenté, Circuit, bornes et points d'arr�
   it("séquence vide : Compte à rebours → Fin, sans Circuit ni aucun repère d'occurrence", () => {
     renderScreen();
     // Compte à rebours : queue du bas de l'anneau (12 + 5) au bas de la rangée de 27.
-    expect(styleOf("composition-boundary-countdown-rail-tail")).toMatchObject({ top: 17, height: 10, width: 1.5, left: 40 - 0.75 }); // [08/11/2026 au soir : colonne à 16 et cartes à 20 du bord — rail à 40 de la colonne (56 du bord, Figma) ; 32 — remplacé.]
+    expect(styleOf("composition-boundary-countdown-rail-tail")).toMatchObject({ top: 17, height: 10, width: 1.5, left: OCCURRENCE_CARD_MEDIA.centerX + 4 - 0.75 }); // D-582 (29/11/2026) : axe de la photo de 48 (28 dans la carte, cartes à 4 dans la colonne) — 32 de la colonne. [40 — remplacé le 29/11/2026.] [08/11/2026 au soir : colonne à 16 et cartes à 20 du bord — rail à 40 de la colonne (56 du bord, Figma) ; 32 — remplacé.]
     // Aucun Circuit : ni anneau, ni lien d'en-tête, ni bas de Circuit.
     expect(screen.queryByTestId("composition-sequence-marker-circuit", hidden)).toBeNull();
     expect(screen.queryByTestId("composition-rail-link-circuit-header", hidden)).toBeNull();
@@ -9595,9 +9623,9 @@ describe("CompositionScreen — rail segmenté, Circuit, bornes et points d'arr�
     // Contre-recette du 30/10 (obs-3) : marge basse sous la carte = bas du média → bas de la carte (4 depuis D-511).
     expect(span("composition-rail-link-circuit-end").height).toBe(10); // 08/11/2026 au soir : « Dernière carte → bas du cadre : 10 ».
     expect(span("composition-rail-link-end").height).toBe(15);
-    // La queue de chaque carte part du bas du média (68) et descend jusqu'au bas du bloc.
+    // La queue de chaque carte part du bas du média (`OCCURRENCE_CARD_MEDIA.bottom` : 52 depuis D-582, 68 auparavant) et descend jusqu'au bas du bloc.
     for (const id of ["b", "i", "a"]) {
-      expect(styleOf(`composition-rail-tail-${id}`)).toMatchObject({ top: 68, bottom: 0 });
+      expect(styleOf(`composition-rail-tail-${id}`)).toMatchObject({ top: OCCURRENCE_CARD_MEDIA.bottom, bottom: 0 });
     }
     // Circuit : écart 9 entre l'en-tête et les cartes, cartes du Circuit sur l'aplat du Circuit.
     expect(styleOf("composition-zone-in-tour")).toMatchObject({ gap: 9, marginHorizontal: 4 }); // 08/11/2026 au soir : cartes à 10 du cadre. [−4 — remplacé.]
@@ -9610,18 +9638,18 @@ describe("CompositionScreen — rail segmenté, Circuit, bornes et points d'arr�
     });
     expect(styleOf("composition-zone-before-tour").gap).toBe(8);
     expect(styleOf("composition-stop-point-p1")).toMatchObject({ height: 22, justifyContent: "center" });
-    // Point de 6 au centre de la rangée (11), sur l'axe du média (36 dans la carte depuis D-511 ; toujours x 56 à 402).
+    // Point de 6 au centre de la rangée (11), sur l'axe du média (28 dans la carte depuis D-582 ; 36 depuis D-511 — remplacé le 29/11/2026).
     expect(styleOf("composition-rail-dot-stop-p1")).toMatchObject({
       width: 6,
       height: 6,
       borderRadius: 3,
       top: 11 - 3,
-      left: 36 - 3,
+      left: OCCURRENCE_CARD_MEDIA.centerX - 3,
       backgroundColor: TEXT_TERTIARY,
     });
     // La queue de A s'arrête au bas de la carte ; le lien du point remonte l'écart (8) jusqu'à A ;
     // celui de B remonte l'écart jusqu'au bas de la rangée du point ; la queue du point la traverse.
-    expect(styleOf("composition-rail-tail-A")).toMatchObject({ top: 68, bottom: 0 });
+    expect(styleOf("composition-rail-tail-A")).toMatchObject({ top: OCCURRENCE_CARD_MEDIA.bottom, bottom: 0 });
     expect(span("composition-rail-link-stop-p1")).toMatchObject({ top: -8, height: 8 });
     expect(styleOf("composition-rail-tail-stop-p1")).toMatchObject({ top: 0, bottom: 0 });
     expect(span("composition-rail-link-B").height).toBe(12);
@@ -9641,8 +9669,8 @@ describe("CompositionScreen — rail segmenté, Circuit, bornes et points d'arr�
     expect(styleOf("composition-stop-point-pc")).toMatchObject({ height: 22, justifyContent: "center" });
     // Lien jusqu'au bas du Circuit : l'écart de la séquence (8), ancre au haut de la rangée.
     expect(span("composition-rail-link-stop-pc")).toMatchObject({ top: -8, height: 8 });
-    expect(styleOf("composition-rail-tail-stop-pc")).toMatchObject({ top: 0, bottom: 0, left: 36 - 0.75 });
-    expect(styleOf("composition-rail-dot-stop-pc")).toMatchObject({ top: 11 - 3, left: 36 - 3 });
+    expect(styleOf("composition-rail-tail-stop-pc")).toMatchObject({ top: 0, bottom: 0, left: OCCURRENCE_CARD_MEDIA.centerX - 0.75 });
+    expect(styleOf("composition-rail-dot-stop-pc")).toMatchObject({ top: 11 - 3, left: OCCURRENCE_CARD_MEDIA.centerX - 3 });
     expect(span("composition-rail-link-a").height).toBe(12);
   });
 
@@ -9670,12 +9698,12 @@ describe("CompositionScreen — rail segmenté, Circuit, bornes et points d'arr�
         borderWidth: 1.5,
         borderColor: TEXT_TERTIARY,
         backgroundColor: colors.background,
-        left: 40 - 6.5,
+        left: OCCURRENCE_CARD_MEDIA.centerX + 4 - 6.5,
         top: 12 - 6.5,
       });
       // [08/11/2026 au soir : colonne à 16 et cartes à 20 du bord — rail à 40 de la colonne (56 du bord, Figma) ; 32 — remplacé.]
-      // Colonne de l'anneau (40 + 5) puis écart 8 : libellé à 53 de la colonne (x 69 à 402).
-      expect(styleOf(`${boundary}-ring-column`).width).toBe(45);
+      // D-582 (29/11/2026) : colonne de l’anneau (32 + 5) puis écart 8 : libellé à 45 de la colonne. [40 + 5, libellé à 53 (x 69 à 402) — remplacé le 29/11/2026.]
+      expect(styleOf(`${boundary}-ring-column`).width).toBe(OCCURRENCE_CARD_MEDIA.centerX + 4 + 5);
       expect(styleOf(boundary).gap).toBe(8);
     }
     const label = within(screen.getByTestId("composition-boundary-countdown")).getByText(composition.countdown.label);

@@ -153,7 +153,6 @@ import { firstMediaPreviewSource } from "@/features/activities/MediaPreview";
 import { useCategoriesReferential } from "@/features/activities/useCategoriesReferential";
 import { useMovementLevelPositions } from "@/features/activities/useMovementLevelPositions";
 import { withLevelSuffix } from "@/features/activities/movementChoicePresentation";
-import { levelPastilleLabel } from "@/features/activities/MovementLevelMenu";
 import { LabelPickerModal } from "@/features/reference-data/LabelPickerModal";
 import { useBodyZonesReferentialVersion } from "@/features/reference-data/ReferentialServiceContext";
 import { AgendaPlayIcon } from "@/features/planning/AgendaStatusIcon";
@@ -259,12 +258,11 @@ import {
   formatBoundarySecondsValue,
   formatCircuitDuration,
   formatCompositionSessionDuration,
-  formatExerciseBodyZones,
   formatOccurrenceAccessibilityLabel,
+  formatOccurrenceCardPrescription,
   formatOccurrencePrescription,
   isIncompleteSummary,
   isToVerifySummary,
-  resolveOccurrenceCategory,
   type CollapsedCircuitTone,
   type OccurrenceCircuitContext,
 } from "@/features/sessions/compositionPresentation";
@@ -273,7 +271,6 @@ import {
   OCCURRENCE_CARD_HAIRLINE_WIDTH,
   OCCURRENCE_CARD_SESSION_LEVEL_HAIRLINE_WIDTH,
   OCCURRENCE_CARD_SESSION_LEVEL_BORDER_COLOR,
-  OCCURRENCE_CARD_HEIGHT,
   OCCURRENCE_CARD_MEDIA,
   OCCURRENCE_CARD_RADIUS,
   OccurrenceCard,
@@ -284,6 +281,7 @@ import {
 } from "@/features/sessions/OccurrenceCard";
 import {
   BOUNDARY_RING_TOP,
+  BOUNDARY_VALUE_TEXT_INSET,
   BoundaryRail,
   BoundaryStep,
   RAIL_RING_DIAMETER,
@@ -5384,6 +5382,7 @@ export function CompositionScreen({ sessionId = null, modal = false }: Compositi
             entering={isLegacyCircuitAppearing ? CIRCUIT_ENTERING : undefined}
             // PRE-6 (story 5.2) : le titre laisse la colonne de l'anneau (x 69 à 402).
             titleInset={SEQUENCE_LABEL_INSET}
+            trailingInset={SEQUENCE_VALUE_TRAILING_INSET}
             // PRE-9 B.1a (ARB-12) : repli non persisté, déplié à l'ouverture de l'écran.
             isCollapsed={isCircuitCollapsed}
             // B.4c (CS-D6) : replié collé, l'en-tête reste sous le doigt (hauteur réelle, aucune constante).
@@ -7735,20 +7734,17 @@ function CompositionActivityRow({
     if (origin !== null) autoScroll.track(origin.y + fingerDyRef.current);
   }, [applyDragTranslation, autoScroll, onDragStart]);
 
-  const bodyZones = formatExerciseBodyZones(activity.bodyZoneIds, bodyZonesReferential);
   // PRE-7 (R-6, D-445 C06, MFN-10 l.426) : la carte n'a pas de pastille — suffixe dérivé « - Nn » à
   // la suite du nom du mouvement, puis le suffixe de copie (Q3) ; jamais stocké.
   const displayedName = occurrenceCardName(activity, levelPositions);
-  // Demande de Hermann du 08/11/2026 (composant « DSF / Cards / Exercice — Composition », D-511) : le niveau
-  // s'affiche à droite de la ligne 1 ; le nom visible ne porte plus le suffixe « - Nn » (le nom accessible et les
-  // repères des points d'arrêt gardent `occurrenceCardName`).
-  const levelPosition = levelPositions.get(activity.sourceMovementId ?? "") ?? null;
-  const levelLabel = levelPosition === null ? null : levelPastilleLabel(levelPosition);
+  // D-582 (Hermann, 29/11/2026) : ni niveau, ni catégorie, ni zones corporelles sur la carte ; le nom visible ne porte pas le suffixe
+  // « - Nn » (le nom accessible et les repères des points d'arrêt gardent `occurrenceCardName`, niveau compris). [D-511 : niveau à
+  // droite de la ligne 1, catégorie et zones en lignes 2 et 3 — remplacé le 29/11/2026.]
   const visibleName = occurrenceDisplayName(activity.name, activity.copyNumber);
-  // PRE-6 (story 2.2) : contenu de la carte d'occurrence (`5544:6797`).
-  const category = resolveOccurrenceCategory(activity.categoryId, categoriesReferential);
   // D-511 (08/11/2026) : prescription seule — jamais de durée estimée (« / ≈ … ») sur la carte.
   const summary = formatOccurrencePrescription(activity, circuitContext);
+  // D-582 (Hermann, 29/11/2026) : ligne 2 de la carte — « N × prescription » (préfixe des séries variables seulement).
+  const cardPrescription = formatOccurrenceCardPrescription(activity, circuitContext);
   // PRE-7 (D-448, point 7, recette JA2 nv-5) : synthèse « Paramètres à compléter. » (par exemple une
   // phase sans durée après un changement de rang) → carte sur `colors.dangerSurface`.
   // Décisions de Hermann du 07/11/2026 (EMOM), C12 : carte d'un Exercice EMOM dont le travail prévu atteint l'intervalle → rouge.
@@ -8032,10 +8028,8 @@ function CompositionActivityRow({
          */}
         <OccurrenceCard
           name={visibleName}
-          level={levelLabel}
-          category={category}
-          bodyZones={bodyZones}
-          summary={summary}
+          // D-582 (29/11/2026) : « N × prescription » ; ni niveau, ni catégorie, ni zones sur la carte.
+          summary={cardPrescription}
           hasSideChange={hasSideChange}
           variant={activity.structuralPosition === "IN_TOUR" ? "IN_CIRCUIT" : "OUT_OF_CIRCUIT"}
           borderWidth={cardBorderWidth}
@@ -9774,6 +9768,7 @@ function LayoutCircuitBlock({
         natureFocusRequest={context.natureFocusRequests[circuit.id] ?? 0}
         isChoicePending={context.isChoicePending}
         titleInset={SEQUENCE_LABEL_INSET}
+        trailingInset={SEQUENCE_VALUE_TRAILING_INSET}
         isCollapsed={isCollapsed}
         // r-tabata (recette du 05/11/2026 au soir) : la ligne des noms se referme avec le départ réel du déploiement.
         namesCollapsed={isCollapsed || reveal.waiting}
@@ -9987,6 +9982,7 @@ function LayoutCycleBlock({
       onChangeCount={(count) => context.onCycleCount(cycle.id, count)}
       isChoicePending={context.isChoicePending}
       titleInset={SEQUENCE_LABEL_INSET}
+      trailingInset={SEQUENCE_VALUE_TRAILING_INSET}
       onRowLayout={(event) => {
         const { height } = event.nativeEvent.layout;
         if (height > 0) setRowHeight(height);
@@ -10588,6 +10584,11 @@ function circuitHeaderRingTop(headerHeight: number): number {
  */
 const RAIL_CENTER_X_IN_COLUMN = OCCURRENCE_CARD_MEDIA.centerX - CARD_OUTSET;
 const RAIL_CENTER_X_IN_CIRCUIT = RAIL_CENTER_X_IN_COLUMN + CIRCUIT_OUTSET;
+/**
+ * DSF Carte d'exercice à deux lignes (D-582, 29/11/2026), « En-tête de Circuit et de Cycle » : « La durée du Circuit ou du Cycle s'aligne à droite sur le texte de la valeur du compte à rebours, c'est-à-dire à 10 pt du bord droit de la séquence » — retrait de droite des en-têtes de Circuit et de Cycle : débord des cartes et des bornes (`CARD_OUTSET`) plus la marge de la
+ * pastille de valeur (`BOUNDARY_VALUE_TEXT_INSET`), calculés depuis la mise en page (D-435).
+ */
+const SEQUENCE_VALUE_TRAILING_INSET = -CARD_OUTSET + BOUNDARY_VALUE_TEXT_INSET;
 /** Début du titre du Circuit : bord droit de l'anneau plus 8 (Figma : x 69 à 402, comme les bornes). */
 const SEQUENCE_LABEL_INSET = RAIL_CENTER_X_IN_COLUMN + RAIL_RING_DIAMETER / 2 + spacing[8];
 

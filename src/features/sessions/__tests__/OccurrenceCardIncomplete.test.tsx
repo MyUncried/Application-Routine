@@ -23,9 +23,6 @@ function renderCard(summary: string, attenuated = false) {
   render(
     <OccurrenceCard
       name="Squat assisté"
-      level={null}
-      category={{ name: "Renforcement", color: "#000000" }}
-      bodyZones={null}
       summary={summary}
       hasSideChange={false}
       variant="OUT_OF_CIRCUIT"
@@ -37,12 +34,11 @@ function renderCard(summary: string, attenuated = false) {
 }
 
 describe("OccurrenceCard — carte incomplète ou à vérifier", () => {
-  it("« Paramètres à compléter. » : une ligne, rouge, jamais abrégée ; la récupération reste en ligne 3", () => {
+  it("« Paramètres à compléter. » : une ligne, rouge, jamais abrégée ; la récupération reste en ligne 2 (D-582)", () => {
     renderCard(INCOMPLETE);
     const summary = screen.getByTestId("composition-exercise-summary", hidden);
     expect(summary.props.numberOfLines).toBe(1);
     expect(style("composition-exercise-summary")).toMatchObject({ color: colors.danger, flexShrink: 0 });
-    expect(style("composition-exercise-category")).toMatchObject({ flex: 1, minWidth: 0 });
     expect(screen.getByTestId("composition-recovery-line-label", hidden)).toBeTruthy();
     // Aucun chronomètre ni colonne des valeurs.
     expect(screen.queryByTestId("composition-exercise-work-symbol", hidden)).toBeNull();
