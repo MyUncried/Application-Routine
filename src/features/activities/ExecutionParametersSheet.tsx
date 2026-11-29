@@ -1210,7 +1210,7 @@ export function ExecutionParametersSheet({
    * D-604 (Hermann, 25/11/2026 ; Formats § 9.7, Figma « … — Modale exercice » des formats) : la modale d'un exercice déjà dans la séance
    * n'affiche que les champs utiles dans son contexte. Exercice d'un format (EMOM, AMRAP, Death by, For time) : Mode, Condition d'arrêt,
    * Rôle (en circuit), Nombre de répétitions, Incrément, Intervalle, Charge, De chaque côté — et Séries pour le seul For time (en buy-in
-   * ou buy-out : Nombre de répétitions à la place). Retirés : Phases du mouvement, Cadence, Durée de l'exercice (ou durée maximum),
+   * ou buy-out : Nombre de répétitions à la place — remplacé le 29/11/2026 : Séries aussi). Retirés : Phases du mouvement, Cadence, Durée de l'exercice (ou durée maximum),
    * Récupération, Pause (et Pause entre les côtés). Départ rapide (`quickFormatName`) : Charge et De chaque côté seulement. Les valeurs
    * des champs retirés ne changent pas (ni affichées, ni réappliquées au ✓).
    */
@@ -1222,9 +1222,13 @@ export function ExecutionParametersSheet({
   // Recette iPhone du 29/11/2026 : en séries variables, le tableau porte le nombre de séries (pas de ligne « Nombre de séries »).
   const quickValueRow = quickScope && quickFormatKey === "STRENGTH" && !(quickVariableTable && showVariableTable);
   const quickSeriesTable = quickScope && quickFormatKey === "SUPERSET";
-  const forTimeOnce = forTimeSheet && (formatValue?.role === "BUY_IN" || formatValue?.role === "BUY_OUT");
+  // Recette iPhone du 29/11/2026 (Hermann : « Exercice Buy In et Buy Out : il fait pouvoir entre un nombre de series, fixes ou
+  // variables, cette fonction était existante avant […] paramètres d'exécution : il faut la ligne du nombre de séries (fixes ou
+  // variables), et le tableau associé. ») : buy-in et buy-out retrouvent la ligne Séries et son tableau, comme le rôle Tour (règle du
+  // 14/11/2026, soir). [D-604 point 2 (25/11/2026) : « Nombre de répétitions à la place de Séries » pour un buy-in ou un buy-out,
+  // sans ligne Séries (`forTimeOnce`) — remplacé le 29/11/2026.]
   // Séries variables déjà saisies (séance antérieure) : la ligne et son tableau restent, pour ne pas cacher les répétitions.
-  const leanSeriesRow = (forTimeSheet && !forTimeOnce) || showVariableTable;
+  const leanSeriesRow = forTimeSheet || showVariableTable;
   // Recette iPhone du 29/11/2026 (Hermann : « Un exercice libre bird-dog, 12 répétitions, ajouté à un circuit Progression de 3 tours alternés : des répétitions identiques sont ajoutées, mais pas affichées dans la modale. Il manque le tableau des séries variables avec les trois valeurs avec un statut "à vérifier". ») : départ rapide (Progression, Renforcement, À l'échec…) en séries variables — la ligne Séries et
   // son tableau restent, comme dans les formats (`leanSeriesRow`), depuis la Composition seulement (`quickVariableTable` ; l'écran du
   // format porte son propre tableau, D-604). [Superset seul — remplacé le 29/11/2026.]

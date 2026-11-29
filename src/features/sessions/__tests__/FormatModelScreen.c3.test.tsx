@@ -980,7 +980,8 @@ describe("FormatModelScreen", () => {
         fireEvent.press(screen.getByTestId("execution-sheet-mode-control-REPETITIONS"));
         // D-604 (Hermann, 25/11/2026 ; Figma `11312:19895`) : en buy-in, Nombre de répétitions à la place de Séries. [Écart (a) du
         // 16/11/2026 — nombre de séries du buy-in réglé dans la modale, « Variables » dès deux séries, tableau des séries — remplacé.]
-        expect(screen.queryByTestId("execution-sheet-row-series-type", { includeHiddenElements: true })).toBeNull();
+        // Recette iPhone du 29/11/2026 (Hermann : « Exercice Buy In et Buy Out : il fait pouvoir entre un nombre de series, fixes ou variables ») : ligne Séries rétablie. [`toBeNull()` (D-604) — remplacé le 29/11/2026.]
+        expect(screen.getByTestId("execution-sheet-row-series-type", { includeHiddenElements: true })).toBeTruthy();
         enterExecutionSheetValue("execution-sheet-target", 50, "integer");
         // D-607 (D-572 point 7) : For time toujours à l’objectif — ligne Condition d’arrêt non affichée.
         expect(screen.queryByTestId("execution-sheet-row-stop-condition", { includeHiddenElements: true })).toBeNull();
@@ -1231,7 +1232,8 @@ describe("FormatModelScreen", () => {
     });
 
     // [Remplacé le 25/11/2026 — D-604 : plus de Séries dans la modale d'un buy-in ou d'un buy-out. Test d'origine conservé, désactivé.]
-    it.skip("(e) buy-in à 2 séries, buy-out à 3 (dans la modale, 16/11/2026) : S1-S2 et S1-S3, valeurs conservées et retrouvées à la réouverture", async () => {
+    // Recette iPhone du 29/11/2026 (Hermann : « Exercice Buy In et Buy Out : il fait pouvoir entre un nombre de series, fixes ou variables ») : fonction rétablie, test réactivé le 29/11/2026.
+    it("(e) buy-in à 2 séries, buy-out à 3 (dans la modale, 16/11/2026) : S1-S2 et S1-S3, valeurs conservées et retrouvées à la réouverture", async () => {
       mockModel = "FOR_TIME";
       const first = { current: createEmptyDraft() };
       const view = render(<Harness draftRef={first} />);
