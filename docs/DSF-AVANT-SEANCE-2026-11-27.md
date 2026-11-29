@@ -1,5 +1,7 @@
 # DSF — Écran « Avant la séance » et transition entre séances — 27/11/2026
 
+[Présentation du 29/11/2026, demande de Hermann (sans changement fonctionnel) : thème bleu neutre à la place du vert, voile à 100 % d'opacité. Un seul voile bleu `#BFCBE0` opaque recouvre l'écran d'exécution (qui n'est plus visible) ; cadre principal `#3E5C8F`, cadre accroché `#2F4A78`, textes blancs ; échelle de douleur inchangée. Remplace le voile vert `#1F9E7A` à 35 % sous le voile blanc à 50 %, et les cadres `#148061` / `#0D6950` décrits ci-dessous ; les écrans Figma de cet écran restent à aligner.]
+
 Références Figma (page Prototype MVP, 402 × 874) : « P-Avant la séance — Douleur » (`8921:35275`, première séance, avec option douleur), « P-Avant la séance — Douleur — Bouton inactif (aucun choix) » (`13419:1329`, état initial) et « Exécution d'une séance — Initial — Enchaînement (proposition) » (`12716:25405`, séances suivantes d'un parcours, sans douleur). Le Figma définit le rendu ; les règles sont dans D-612 et D-427 (chapitre 07). Rendu uniquement : aucune règle métier n'est créée ici.
 
 ## 1. Principe

@@ -16,6 +16,10 @@ import { PainScale } from "./PainScale";
  * bouton Retour au-dessus. Rendu : `docs/DSF-AVANT-SEANCE-2026-11-27.md` (version révisée du 27/11/2026) ; Figma `8921:35275`,
  * `13419:1329`, `12716:25405`. Remplace l'ancien écran de transition entre séances (D-534) et le bouton Démarrer de l'ancien écran.
  *
+ * Présentation du 29/11/2026 (demande de Hermann, sans changement fonctionnel) : thème bleu neutre à la place du vert — voile
+ * `#BFCBE0` à 100 % d'opacité (l'écran d'exécution n'est plus visible derrière), cadre `#3E5C8F`, cadre accroché `#2F4A78`.
+ * [Voile vert `#1F9E7A` 35 %, cadres `#148061` et `#0D6950` — remplacés.]
+ *
  * Correction du 27/11/2026 (prompt « Fin de séance », complément ; DSF révisé §§ 3 à 6) : **un seul cadre vert** (titre, pointillés,
  * liste qui seule défile, puis, avec l'option douleur, trait fin blanc 22 % et zone douleur) ; **Bouton primaire** du Design system
  * (354 × 48) hors du cadre, en bas d'écran ; case « Ne plus afficher cet écran » dans un **second cadre accroché** sous le cadre
@@ -35,9 +39,9 @@ const t = strings.execution;
 
 export const BEFORE_SESSION = {
   whiteVeil: "rgba(255, 255, 255, 0.5)",
-  greenVeil: "rgba(31, 158, 122, 0.35)",
-  card: "#148061",
-  attached: "#0D6950",
+  blueVeil: "#BFCBE0",
+  card: "#3E5C8F",
+  attached: "#2F4A78",
   separator: "rgba(255, 255, 255, 0.22)",
 } as const;
 
@@ -119,7 +123,7 @@ export function BeforeSessionScreen({
   return (
     <View style={StyleSheet.absoluteFill} accessibilityViewIsModal testID="before-session">
       <View pointerEvents="none" style={[StyleSheet.absoluteFill, { backgroundColor: BEFORE_SESSION.whiteVeil }]} testID="before-session-white-veil" />
-      <View pointerEvents="none" style={[StyleSheet.absoluteFill, { backgroundColor: BEFORE_SESSION.greenVeil }]} testID="before-session-green-veil" />
+      <View pointerEvents="none" style={[StyleSheet.absoluteFill, { backgroundColor: BEFORE_SESSION.blueVeil }]} testID="before-session-blue-veil" />
       {/* Toucher ailleurs que sur le bouton : sans effet — la zone retient les touchers pour l'écran du fond. */}
       <View
         style={[StyleSheet.absoluteFill, styles.content, { paddingTop: topLimit, paddingBottom: bottomLimit }]}

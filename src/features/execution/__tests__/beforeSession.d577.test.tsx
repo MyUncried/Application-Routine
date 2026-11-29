@@ -191,8 +191,8 @@ describe("BeforeSessionScreen (D-577, D-427)", () => {
     const onStart = renderScreen();
     expect(screen.queryByTestId("before-session-pain-scale")).toBeNull();
     expect(screen.getByTestId("execution-start").props.accessibilityState).toEqual(expect.objectContaining({ disabled: false }));
-    // Correction du 27/11/2026 (DSF § 6) : case dans le second cadre accroché sous le cadre principal (#0D6950).
-    expect(StyleSheet.flatten(screen.getByTestId("before-session-attached").props.style).backgroundColor).toBe("#0D6950");
+    // Correction du 27/11/2026 (DSF § 6) : case dans le second cadre accroché sous le cadre principal (#2F4A78).
+    expect(StyleSheet.flatten(screen.getByTestId("before-session-attached").props.style).backgroundColor).toBe("#2F4A78");
     fireEvent.press(screen.getByTestId("before-session-dismiss"));
     expect(screen.getByTestId("before-session-dismiss").props.accessibilityState).toEqual({ checked: true });
     fireEvent.press(screen.getByTestId("execution-start"));
@@ -232,10 +232,10 @@ describe("BeforeSessionScreen (D-577, D-427)", () => {
     expect(inCard(screen.getByTestId("execution-start") as never)).toBe(false);
   });
 
-  it("voiles : blanc 50 % puis vert #1F9E7A à 35 %", () => {
+  it("voiles : blanc 50 % puis bleu neutre #BFCBE0 à 100 %", () => {
     renderScreen();
     expect(StyleSheet.flatten(screen.getByTestId("before-session-white-veil").props.style).backgroundColor).toBe("rgba(255, 255, 255, 0.5)");
-    expect(StyleSheet.flatten(screen.getByTestId("before-session-green-veil").props.style).backgroundColor).toBe("rgba(31, 158, 122, 0.35)");
+    expect(StyleSheet.flatten(screen.getByTestId("before-session-blue-veil").props.style).backgroundColor).toBe("#BFCBE0");
   });
 });
 
