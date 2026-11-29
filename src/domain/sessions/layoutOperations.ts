@@ -41,7 +41,7 @@
 
 import { clampSeriesCount, seriesCountOf, seriesRowsOf, unsetTarget, type SeriesRow } from "@/domain/activities/ExecutionParameters";
 
-import { adaptExercise, DEFAULT_CIRCUIT_NATURE, lostSeriesCount, type CircuitLoss, type CircuitLossReport, type CircuitNature } from "./circuit";
+import { adaptEnteringExercise, adaptExercise, DEFAULT_CIRCUIT_NATURE, lostSeriesCount, type CircuitLoss, type CircuitLossReport, type CircuitNature } from "./circuit";
 import { enterCarrier, exitCarrier, exitNeedsChoice, freeExerciseOf, withFreeValues } from "./carrierMembership";
 import { entryExceedsMemberLimit, exitBreaksMemberMinimum } from "./circuitMemberLimit";
 import { circuitCompatibility, isSinglePassage, PRECONFIGURATION_KEYS, type ElementFormat, type ElementFormatKey } from "./formats";
@@ -348,7 +348,7 @@ export function applyLayoutNatureChange(draft: SessionDraft, circuitId: string, 
     }
     // Conversion confirmée : troncature définitive, aucune réserve conservée.
     delete reserve[exercise.id];
-    return adaptExercise(exercise, circuit.repeatCount, []).exercise;
+    return adaptEnteringExercise(exercise, circuit.repeatCount);
   });
   return { ...draft, structure, exercises, circuitSeriesReserve: Object.keys(reserve).length === 0 ? undefined : reserve };
 }
@@ -1035,7 +1035,7 @@ export function settleLayoutCircuitMembership(
     }
     // Décisions de Hermann du 07/11/2026 (EMOM) (tableau B, cas 3 ; point 17) : EMOM simple en alternance — Récupération à 0 s (elle décalerait le top
     // de la minute suivante), séries ajoutées à renseigner ; confirmation de perte seulement s'il a plus de séries que de tours (`adaptExercise`).
-    const adapted = adaptExercise(exercise, circuit.repeatCount, []).exercise;
+    const adapted = adaptEnteringExercise(exercise, circuit.repeatCount);
     changed ||= adapted !== exercise;
     return adapted;
   };

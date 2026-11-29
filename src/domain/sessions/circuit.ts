@@ -381,6 +381,26 @@ export function adaptExercise(
   };
 }
 
+/**
+ * Recette iPhone du 29/11/2026 (Hermann : « Un exercice libre bird-dog, 12 répétitions, ajouté à un circuit Progression de 3 tours
+ * alternés : des répétitions identiques sont ajoutées, mais pas affichées dans la modale. Il manque le tableau des séries variables avec
+ * les trois valeurs avec un statut "à vérifier". » ; arbitrage du même jour : tout Circuit alterné) : un exercice qui entre en alternance
+ * (entrée dans un Circuit alterné, ou Circuit passé en alternance) et reçoit des séries recopiées (`adaptExercise`, N supérieur à son
+ * nombre de séries) passe en séries variables — une ligne par tour, mêmes valeurs — marquées « à vérifier » (`seriesToVerify`). Sans
+ * recopie (N inférieur ou égal) : `adaptExercise` seul. EMOM simple : séries ajoutées à renseigner, sans recopie, donc sans marque.
+ * Le changement du nombre de tours d'un Circuit déjà alterné n'est pas concerné (`adaptExercise` seul, réserve comprise).
+ */
+export function adaptEnteringExercise(exercise: SessionDraftExercise, count: number): SessionDraftExercise {
+  const adapted = adaptExercise(exercise, count, []).exercise;
+  if (exercise.format?.key === "EMOM" || count <= seriesCountOf(exercise.executionParameters)) return adapted;
+  const parameters = adapted.executionParameters;
+  const series: ExecutionSeries =
+    parameters.series.kind === "VARIABLE"
+      ? parameters.series
+      : { kind: "VARIABLE", rows: seriesRowsOf(parameters).map((row) => ({ ...row })), workPhases: parameters.series.workPhases };
+  return { ...adapted, executionParameters: { ...parameters, series }, seriesToVerify: true };
+}
+
 /** EMOM simple alterné (voir `adaptExercise`) : réserve restaurée d'abord, puis séries à renseigner, sans recopie. */
 function resizeEmomSeries(series: ExecutionSeries, reserve: readonly SeriesRow[], count: number): { readonly series: ExecutionSeries; readonly reserve: readonly SeriesRow[] } {
   if (series.kind === "UNIFORM" || series.rows.length === count) {
@@ -438,7 +458,7 @@ export function applyNatureChange(draft: SessionDraft, nature: CircuitNature): S
     case "SERIES": {
       const count = countOf(draft);
       const exercises = draft.exercises.map((exercise) =>
-        isCircuitExercise(exercise) ? adaptExercise(exercise, count, []).exercise : exercise,
+        isCircuitExercise(exercise) ? adaptEnteringExercise(exercise, count) : exercise,
       );
       return withReserve({ ...draft, circuitNature: nature, exercises }, {});
     }
@@ -601,7 +621,7 @@ export function enterCircuit(draft: SessionDraft, exercise: SessionDraftExercise
   if (natureOf(draft) !== "SERIES" || exercise.type !== "EXERCISE") {
     return exercise;
   }
-  return adaptExercise(exercise, countOf(draft), []).exercise;
+  return adaptEnteringExercise(exercise, countOf(draft));
 }
 
 /**

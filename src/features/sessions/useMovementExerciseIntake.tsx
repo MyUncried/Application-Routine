@@ -14,7 +14,7 @@ import {
   DEFAULT_SIDE_CHANGE_RECOVERY_SECONDS,
 } from "@/domain/preferences/Profile";
 import { exitCircuit } from "@/domain/sessions/circuit";
-import { withExerciseRecovery, withoutPhasesToVerify, withProfileDefaultsValidated } from "@/domain/sessions/SessionDraft";
+import { withExerciseRecovery, withoutPhasesToVerify, withProfileDefaultsValidated, withSeriesVerified } from "@/domain/sessions/SessionDraft";
 import type { PreconfigurationKey } from "@/domain/sessions/formats";
 import type { MovementLevelPosition } from "@/domain/activities/movementSuggestion";
 import { ExecutionParametersSheet } from "@/features/activities/ExecutionParametersSheet";
@@ -233,6 +233,10 @@ export function useMovementExerciseIntake(
             })),
         }}
         profileDefaultsPending={exercise.profileDefaultsPending === true}
+        // Recette iPhone du 29/11/2026 (Hermann : « … Il manque le tableau des séries variables avec les trois valeurs avec un statut "à vérifier". » ; arbitrage du même jour : toutes les valeurs, statut levé au ✓) : valeurs du tableau en orange.
+        seriesToVerify={exercise.seriesToVerify === true}
+        // Même recette : départ rapide en séries variables — ligne Séries et tableau affichés dans la modale de la Composition.
+        quickVariableTable
         // PRE-9 (CE-FMT-04, MAJ 04/11/2026 §6 bis 2) : réglages de Format selon le porteur, appliqués par le ✓.
         {...withFormat(formatContext)}
         // D-604 (25/11/2026) : membre d'un format à départ rapide — Charge et De chaque côté seulement.
@@ -254,7 +258,7 @@ export function useMovementExerciseIntake(
           updateDraft((current) => {
             const exercises = current.exercises.map((candidate) =>
               candidate.id === exercise.id
-                ? { ...withProfileDefaultsValidated(withoutPhasesToVerify(candidate)), executionParameters: applied, sideMode: applied.sideMode }
+                ? { ...withSeriesVerified(withProfileDefaultsValidated(withoutPhasesToVerify(candidate))), executionParameters: applied, sideMode: applied.sideMode }
                 : candidate,
             );
             const hasReserveEntry = current.circuitSeriesReserve !== undefined && Object.prototype.hasOwnProperty.call(current.circuitSeriesReserve, exercise.id);
