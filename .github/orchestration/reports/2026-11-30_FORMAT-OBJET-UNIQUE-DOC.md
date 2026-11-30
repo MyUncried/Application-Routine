@@ -55,4 +55,6 @@ Aucune pour cette mission (documentation). La recette fonctionnelle relève du d
 Classe B ; documents mis à jour : ci-dessus ; correction préparée mais non appliquée : aucune.
 
 ## Commit final et état Git
-Renseignés dans le commit documentaire final rattaché (voir ci-dessous).
+- Commit de contenu (documentation et registre) : `1c581538f3eeb131d652d28fa198e5edb312da0b`.
+- Commit documentaire final rattaché : ce rapport complété du hash ci-dessus (hash visible via `git log -1 -- .github/orchestration/reports/2026-11-30_FORMAT-OBJET-UNIQUE-DOC.md`).
+- État Git : branche `docs/format-objet-unique`, publiée en fast-forward sur `origin/main` ; arbre propre.
