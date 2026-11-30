@@ -10,11 +10,47 @@ Figma : fichier `G6RY5Ebhgwb4AHIOYDwwvg`, page « Prototype MVP » (`510:101`). 
 
 **Sujet différé B10 :** la représentation et le lancement d’un Format sans Mouvement sélectionné, notamment par un accès direct au minuteur, sont mis de côté. Aucune création d’un Exercice « Mouvement libre », dispense de champs obligatoires ou nouveau parcours de lancement n’est validé ici. Les références graphiques à un état sans mouvement ne suffisent pas à autoriser ce comportement.
 
+## 0. Mise à jour du 30/11/2026 — le Format, objet unique de la composition (D-618 à D-621)
+
+Décisions de Hermann du 30/11/2026, classe B. Cette section est normative : elle remplace en partie §1, §2 (blocs et buy-in de l'AMRAP), §6.1 et §10 ci-dessous, dont le texte d'origine est conservé et annoté. Elle décrit la cible ; elle ne prouve pas sa réalisation (domaine, schéma et écran de Composition restent à développer). Aucune reprise de données n'est prévue : les séances existantes sont supprimées avant le changement.
+
+### 0.1 Structure (D-618)
+
+- Une séance contient des cycles, des circuits, des exercices et des formats. Un cycle contient des circuits, des exercices et des formats. Un circuit standard contient des exercices et des formats ; un circuit ne contient jamais un autre circuit.
+- Un Format (AMRAP, For time, Death by, EMOM « dans chaque intervalle ») est toujours porté par un conteneur de Format de 1 à n mouvements, avec d'éventuels buy-in et buy-out. Il ne contient jamais de circuit. Il n'existe plus d'Exercice formaté autonome distinct du Circuit porteur : passer d'un à deux mouvements ne change ni l'objet ni la façon de l'insérer.
+- Un Format se comporte comme un exercice : il s'ajoute, se déplace, se répète et se déplie sur place de la même façon dans une séance, un circuit ou un cycle. Le nombre de mouvements est un détail de son contenu. Les réglages de membre (rôle, incrément, intervalle propre au membre) sont les réglages des lignes du Format.
+- Restent des exercices (ou des circuits standards d'exercices) : l'EMOM à un mouvement, l'EMOM « À la suite » et l'EMOM « En alternance » (§10), le Tabata et les Intervalles 30/30. Les modèles Renforcement, Gainage · Mobilité, Superset, Progression, À l'échec et Libre préremplissent une séance libre et ne portent aucun Format.
+- Aucun Point d'arrêt à l'intérieur d'un Format.
+
+### 0.2 Formats dans un circuit ou un cycle (D-620)
+
+| Élément | Circuit groupé | Circuit alterné | Cycle |
+|---|---|---|---|
+| AMRAP, For time, Death by (1 à n mouvements) | Admis ; joué en entier à chaque tour ; la récupération du circuit sépare les passages | Refusé | Admis |
+| EMOM « dans chaque intervalle » | Admis, comme ci-dessus | Refusé | Admis |
+| EMOM à un mouvement | Admis | Admis, si le circuit alterné ne contient que des exercices EMOM | Admis |
+
+Un circuit alterné contient soit uniquement des exercices EMOM, soit aucun : la cadence à heure fixe de l'EMOM ne tient pas avec un exercice de durée libre. Dans un circuit groupé, chaque passage rejoue le Format depuis ses réglages initiaux et porte son propre résultat.
+
+### 0.3 AMRAP sans blocs (D-619)
+
+- L'AMRAP est une « Durée » imposée, jouée une fois. Il n'y a ni nombre de blocs, ni repos entre deux blocs, ni « Durée de chaque bloc ». Le tour de boucle est le seul niveau de répétition interne ; son résultat reste « tours complets + partiel du tour entamé ».
+- Plusieurs AMRAP à la suite s'expriment par un circuit groupé (tours) ou un cycle ; le repos entre deux AMRAP est la récupération du circuit. Exemple : 3 × [AMRAP 5 min], 2 min de repos.
+- Un buy-in placé dans l'AMRAP est refait à chaque passage, sur le temps de ce passage. Un buy-in unique se pose comme exercice avant le circuit.
+- Le For time suit la même règle de buy-in et de buy-out : refaits à chaque passage ; l'échelle repart du début et le temps est propre à chaque passage.
+- Death by dans un circuit groupé : chaque passage rejoue le Death by depuis son départ initial ; l'échec met fin à l'exécution de ce Format, puis le circuit continue.
+
+### 0.4 EMOM (D-621)
+
+- Le nombre de séries appartient à l'exercice (une série par intervalle) ; ce n'est pas un tour de circuit. « À la suite » et « En alternance » restent des circuits d'exercices EMOM ; « Dans chaque intervalle » est un Format à plusieurs mouvements, à N intervalles partagés.
+- Dans un circuit groupé, l'EMOM est admis : « 2 × [EMOM 10 min], 3 min de repos » est un circuit groupé de 2 tours avec une récupération ; sans récupération, c'est un EMOM plus long.
+
+
 ## 1. Règle de portage du format
 
 Le Format est porté par l’Exercice autonome ou par le Circuit qui porte le temps commun ou coordonne la progression et la fin du défi :
 
-- **un exercice autonome** : l’Exercice porte le Format (AMRAP, EMOM, For time, Death by). Un AMRAP à un seul mouvement crée toutefois un Circuit si le nombre de blocs dépasse 1, si le repos après chaque tour est supérieur à 0, ou si un buy-in est présent ;
+- **un exercice autonome** : l’Exercice porte le Format (AMRAP, EMOM, For time, Death by). Un AMRAP à un seul mouvement crée toutefois un Circuit si le nombre de blocs dépasse 1, si le repos après chaque tour est supérieur à 0, ou si un buy-in est présent ; [Remplacé en partie le 30/11/2026 (D-618) : AMRAP, For time, Death by et EMOM « dans chaque intervalle » sont toujours portés par un conteneur de Format de 1 à n mouvements ; plus d'Exercice formaté autonome distinct, plus de conversion à deux mouvements — référence Formats §0.]
 - **plusieurs exercices qui partagent un même temps**, ou un Death by coordonné en alternance : le Circuit porte le Format via **Format d’origine**. En Death by alterné, le portage de l’identité et de la fin collective au Circuit ne transfère pas l’intervalle des membres au Circuit.
 
 Cas où le circuit porte le format :
@@ -27,12 +63,14 @@ Cas où le circuit porte le format :
 | Death by | Dans chaque intervalle | Groupées | Intervalle commun ; tours « jusqu’à l’échec » |
 | Death by | En alternance | Alternées | Pas de durée dans l’en-tête ; intervalles propres aux Exercices ; tours « jusqu’à l’échec » et arrêt collectif au premier échec |
 
+[Remplacé le 30/11/2026 (D-619) : plus de blocs AMRAP ; la répétition d'un AMRAP relève du circuit groupé ou du cycle, avec sa récupération ; un résultat par passage — référence Formats §0.] [Remplacé en partie le 30/11/2026 (D-618) : AMRAP, For time, Death by et EMOM « dans chaque intervalle » sont toujours portés par un conteneur de Format de 1 à n mouvements ; plus d'Exercice formaté autonome distinct, plus de conversion à deux mouvements — référence Formats §0.]
+
 Tabata en alternance et EMOM en alternance créent des Circuits standards. Tabata, EMOM et Death by À la suite créent un Circuit standard groupé à un tour dès deux Exercices. Le Death by en alternance est un Circuit porteur du Format, au même titre que le Death by dans chaque intervalle (A2).
 
 Le Format est porté selon le partage temporel décrit ci-dessus. L’état du code est vérifié séparément ; aucune conformité applicative n’est déduite de cette spécification. Paramètres du Circuit :
 
 - le paramètre **Format d'origine** : AMRAP | For time | EMOM | Death by, vide pour un circuit standard. Il est hérité du questionnaire à l'enregistrement du format, n’est pas modifiable. Il fixe la nature applicable au Circuit selon le tableau, sans faire apparaître un nouveau type de conteneur. Il ne fait pas du circuit un nouveau type : il indique à l'application le libellé de l'en-tête (« AMRAP », « For time »…), la nature fixée, l’affichage de la ligne Rôle et les paramètres compatibles à reprendre pour un Exercice qui entre ;
-- la **Durée de chaque bloc** AMRAP et l’intervalle commun EMOM/Death by **dans chaque intervalle**, saisis et modifiables sur le Circuit porteur. Dans ces organisations groupées, un tour correspond à l’intervalle commun. En Death by **alterné**, chaque Exercice conserve son Intervalle, modifiable dans sa modale ; le Circuit n’affiche pas de durée. Un passage complet par les membres dure la somme de leurs intervalles, sans affichage trompeur d’un intervalle unique comme durée de tour ;
+- la **Durée de chaque bloc** AMRAP et l’intervalle commun EMOM/Death by **dans chaque intervalle**, saisis et modifiables sur le Circuit porteur. Dans ces organisations groupées, un tour correspond à l’intervalle commun. En Death by **alterné**, chaque Exercice conserve son Intervalle, modifiable dans sa modale ; le Circuit n’affiche pas de durée. Un passage complet par les membres dure la somme de leurs intervalles, sans affichage trompeur d’un intervalle unique comme durée de tour ; [Remplacé le 30/11/2026 (D-619) : plus de blocs AMRAP ; la répétition d'un AMRAP relève du circuit groupé ou du cycle, avec sa récupération ; un résultat par passage — référence Formats §0.]
 - la **nature du circuit**, fixée et non modifiable sur un circuit porteur d'un format (voir le tableau).
 
 **Périmètre des modèles.** Quatre Formats spécialisés : AMRAP, EMOM, For time et Death by. Tabata et les cinq départs rapides (§9.2) sont des préconfigurations standards modifiables. Leur présence dans la même grille utilisateur ne crée pas six identités de Format dans le domaine. D-378 et FMT-01 sont remplacées sur cette classification.
@@ -74,19 +112,21 @@ Le Format est porté selon le partage temporel décrit ci-dessus. L’état du c
 | Buy-in | Exercice | **Rôle dans le circuit** : Buy-in, sinon Tour par défaut ; plusieurs buy-in possibles |
 | Organisation | — | Sans objet : les exercices s'enchaînent dans l'ordre |
 
+[Remplacé le 30/11/2026 (D-619) : plus de blocs AMRAP ; la répétition d'un AMRAP relève du circuit groupé ou du cycle, avec sa récupération ; un résultat par passage — référence Formats §0.]
+
 ### 2.1 Blocs AMRAP et tours de boucle
 
 Deux niveaux sont distincts :
 - **bloc AMRAP** : effort complet borné par sa durée configurée ; Nombre de blocs AMRAP / nombre de blocs du Circuit compte ces blocs ;
 - **tour de boucle** : passage par les mouvements de la boucle à l’intérieur d’un bloc ; Incrément par tour et Repos après chaque tour concernent ce niveau.
 
-Chaque bloc dispose de sa durée complète et redémarre ses objectifs et incréments aux valeurs initiales. Exemple : 3 blocs de 12 minutes, séparés par 2 minutes de repos ; le résultat est conservé séparément pour chacun des trois blocs. Le Circuit emploie **bloc(s)** : « AMRAP · 3 blocs · groupées ». Le questionnaire affiche **Durée**, **Nombre d’AMRAP** et **Repos entre deux AMRAP** ; ces deux dernières lignes comptent les blocs et leur repos, sans désigner les tours de boucle. « Tour » reste réservé à la boucle et à son résultat. Les noms fonctionnels Nombre de blocs et Repos entre les blocs désignent ces mêmes réglages, sans créer de données supplémentaires.
+Chaque bloc dispose de sa durée complète et redémarre ses objectifs et incréments aux valeurs initiales. Exemple : 3 blocs de 12 minutes, séparés par 2 minutes de repos ; le résultat est conservé séparément pour chacun des trois blocs. Le Circuit emploie **bloc(s)** : « AMRAP · 3 blocs · groupées ». Le questionnaire affiche **Durée**, **Nombre d’AMRAP** et **Repos entre deux AMRAP** ; ces deux dernières lignes comptent les blocs et leur repos, sans désigner les tours de boucle. « Tour » reste réservé à la boucle et à son résultat. Les noms fonctionnels Nombre de blocs et Repos entre les blocs désignent ces mêmes réglages, sans créer de données supplémentaires. [Remplacé le 30/11/2026 (D-619) : plus de blocs AMRAP ; la répétition d'un AMRAP relève du circuit groupé ou du cycle, avec sa récupération ; un résultat par passage — référence Formats §0.]
 
-Le buy-in est effectué une seule fois dans tout le Circuit. Il consomme le temps du premier bloc uniquement ; les blocs suivants commencent directement par la boucle.
+Le buy-in est effectué une seule fois dans tout le Circuit. Il consomme le temps du premier bloc uniquement ; les blocs suivants commencent directement par la boucle. [Remplacé le 30/11/2026 (D-619) : le buy-in placé dans l'AMRAP est refait à chaque passage, sur le temps de ce passage ; un buy-in unique se pose comme exercice avant le circuit — référence Formats §0.]
 
 ### 2.2 Repos après un tour de boucle
 
-Un AMRAP à un seul mouvement avec un Repos après chaque tour supérieur à 0 crée un Circuit d’un seul membre, même pour un seul bloc (A3). Exemple : 10 burpees puis 30 s de repos, répétés dans les 12 minutes ; le repos est appliqué à chaque tour de boucle. Un exercice autonome AMRAP n’est donc créé que sans ce repos, sans buy-in et pour un seul bloc.
+Un AMRAP à un seul mouvement avec un Repos après chaque tour supérieur à 0 crée un Circuit d’un seul membre, même pour un seul bloc (A3). Exemple : 10 burpees puis 30 s de repos, répétés dans les 12 minutes ; le repos est appliqué à chaque tour de boucle. Un exercice autonome AMRAP n’est donc créé que sans ce repos, sans buy-in et pour un seul bloc. [Remplacé en partie le 30/11/2026 (D-618) : AMRAP, For time, Death by et EMOM « dans chaque intervalle » sont toujours portés par un conteneur de Format de 1 à n mouvements ; plus d'Exercice formaté autonome distinct, plus de conversion à deux mouvements — référence Formats §0.]
 
 Le questionnaire initialise la récupération du dernier Exercice de la boucle à la valeur du Repos après chaque tour. Les autres membres sont initialisés à 0 s et le buy-in reste à 0 s. Exemple : A → B → récupération → A → B.
 
@@ -110,7 +150,7 @@ La ligne n'existe que dans ces deux Circuits, et y est toujours présente ; « T
 - **Changer de rôle** ne perd rien : passer en Buy-in ou Buy-out conserve l'Incrément et la Récupération de l'Exercice sans les appliquer (ligne grisée, Récupération à 0 s) ; revenir à Tour les rétablit. En For time, un Exercice à l'échec passé en Buy-in ou Buy-out passe À l'objectif, son objectif « à renseigner ».
 
 **Ce qu'impose un buy-in ou un buy-out.** Pas d'incrément (ligne grisée), une seule exécution, Récupération 0 s verrouillée. [For time — remplacé le 14/11/2026 (règles de Hermann FT-1, FT-4) : la zone buy-in ou buy-out s'exécute une fois, mais chaque exercice y porte ses propres séries (au moins une, identiques ou variables).] Condition d'arrêt :
-- **AMRAP** : À l'objectif ou **À l'échec** (par exemple un max de pompes avant l'AMRAP). Le temps passé est pris sur le premier bloc. « Terminé » lance immédiatement la boucle : aucune saisie ne s'intercale pendant que le temps du bloc court. Les répétitions réalisées sur le buy-in se saisissent **à la clôture du bloc**, avec le résultat de l'AMRAP (tours complets et partiel) ;
+- **AMRAP** : À l'objectif ou **À l'échec** (par exemple un max de pompes avant l'AMRAP). Le temps passé est pris sur le premier bloc. « Terminé » lance immédiatement la boucle : aucune saisie ne s'intercale pendant que le temps du bloc court. Les répétitions réalisées sur le buy-in se saisissent **à la clôture du bloc**, avec le résultat de l'AMRAP (tours complets et partiel) ; [Remplacé le 30/11/2026 (D-619) : le buy-in placé dans l'AMRAP est refait à chaque passage, sur le temps de ce passage ; un buy-in unique se pose comme exercice avant le circuit — référence Formats §0.]
 - **For time** : À l'objectif uniquement. Le résultat est le temps mis pour finir : un buy-in ou buy-out à l'échec le rendrait dépendant de l'effort fourni sur le max, et non comparable d'une séance à l'autre. « For time puis max en 1 min » se compose avec deux éléments successifs.
 
 **Mode.** Un buy-in ou un buy-out peut être en **Répétitions ou en Durée** (par exemple 2 min de rameur) ; la cible est le Nombre de répétitions ou l'Objectif de durée selon le Mode. En For time, une durée fixe s'ajoute au chrono sans fausser le résultat. Revenir à Tour rend l'Incrément et la Récupération modifiables.
@@ -139,13 +179,13 @@ Le For time n'a pas d'Incrément par tour.
 
 ## 4. Résultat
 
-- Chaque bloc AMRAP possède son propre résultat : **tours de boucle complets + partiel du tour entamé**. Le rang de boucle et l’incrément redémarrent à chaque bloc.
+- Chaque bloc AMRAP possède son propre résultat : **tours de boucle complets + partiel du tour entamé**. Le rang de boucle et l’incrément redémarrent à chaque bloc. [Remplacé le 30/11/2026 (D-619) : plus de blocs AMRAP ; la répétition d'un AMRAP relève du circuit groupé ou du cycle, avec sa récupération ; un résultat par passage — référence Formats §0.]
 - Le total des répétitions est calculé à partir de la séquence (volumes, incréments, buy-in) lorsque tous les exercices sont en répétitions.
 - Les répétitions d'un exercice à l'échec sont saisies par l'utilisateur.
 
 ## 5. Affichage dans la séance
 
-- En-tête du Circuit AMRAP : « AMRAP · N bloc(s) · groupées », avec la Durée de chaque bloc en bleu, modifiable ; le titre peut être renommé sans modifier cette organisation. « 1 bloc » et « 3 blocs » désignent des efforts chronométrés ; « 7 tours » désigne le résultat de la boucle (§2.1).
+- En-tête du Circuit AMRAP : « AMRAP · N bloc(s) · groupées », avec la Durée de chaque bloc en bleu, modifiable ; le titre peut être renommé sans modifier cette organisation. « 1 bloc » et « 3 blocs » désignent des efforts chronométrés ; « 7 tours » désigne le résultat de la boucle (§2.1). [Remplacé le 30/11/2026 (D-619) : plus de blocs AMRAP ; la répétition d'un AMRAP relève du circuit groupé ou du cycle, avec sa récupération ; un résultat par passage — référence Formats §0.]
 - Exercice de Rôle Buy-in ou Buy-out : la carte affiche ce Rôle à la place de la récupération, aligné à droite. Le libellé dépend de la donnée Rôle, jamais de la seule position.
 
 ## 6. Ajout et retrait d'exercices dans un circuit porteur d'un format
@@ -192,6 +232,8 @@ Cette opération est distincte de l’entrée dans un Circuit porteur d’un For
 | EMOM | Admis ; bloc complet à chaque passage | Admis selon le cas du §10 ; compte de séries adapté au Circuit |
 | Death by | Admis ; chaque nouvelle exécution repart du départ initial ; son échec termine uniquement l’exécution de ce membre, puis le Circuit poursuit | Refusé ; le Death by coordonné en alternance est créé par le questionnaire avec Format porté par le Circuit (§12) |
 | Tabata et 30/30 préconfigurés | Règles des Exercices standards | Règles des Exercices standards ; aucune restriction Tabata N = 8 ni interdiction propre au 30/30 |
+
+[Remplacé en partie le 30/11/2026 (D-620) : la matrice s'applique à tout Format de 1 à n mouvements — groupé : admis ; alterné : refusé ; l'EMOM à un mouvement reste admis en alterné si le circuit alterné ne contient que des exercices EMOM — référence Formats §0.]
 
 A5 conserve explicitement la matrice : il ne supprime donc pas l’admission groupée de l’AMRAP et du For time. La phrase justificative de la contre-revue qui suggère de les exclure ne remplace pas cette décision. Il n’y a pas de temps partagé entre ces blocs autonomes : le Circuit groupé les rejoue successivement.
 
@@ -257,7 +299,7 @@ Le questionnaire ne porte que les paramètres indépendants des mouvements.
 - [03/11/2026 (recette n° 3), Hermann : « La sélection d'un mouvement fait directement passer à l'écran suivant du questionnaire (il faut rester sur l'écran et que le bouton d'action soit "Valider ces paramètres". » — toujours applicable, libellé « Valider les paramètres » depuis le 04/11/2026.]
 - **Sans mouvement — B10 en attente** : la représentation « Mouvement libre », les conditions de validation sans Mouvement et le lancement direct d’un minuteur ne sont pas validés dans cette révision. Ne pas implémenter la règle antérieure « toujours actif, même sans mouvement » ni une obligation nouvelle déduite de son retrait. Le parcours d’ajout avec des Mouvements et les validations existantes restent la base de travail ; le cas sans mouvement sera traité séparément.
 
-**État plusieurs blocs** : écran « AMRAP — Questionnaire, plusieurs blocs » (`11410:20361`). Trois blocs de 12 min avec deux repos de 2 min : **40 min** au total. Le déroulé affiche Bloc 1, repos, Bloc 2, repos, Bloc 3 ; les repos sont gris et sans libellé dans la frise, les largeurs proportionnelles aux durées. Cet exemple représente les blocs configurés, pas les tours de boucle réalisés. La ligne de repos entre blocs est conditionnelle ; le Repos après chaque tour de boucle demeure un réglage distinct.
+**État plusieurs blocs** : écran « AMRAP — Questionnaire, plusieurs blocs » (`11410:20361`). Trois blocs de 12 min avec deux repos de 2 min : **40 min** au total. Le déroulé affiche Bloc 1, repos, Bloc 2, repos, Bloc 3 ; les repos sont gris et sans libellé dans la frise, les largeurs proportionnelles aux durées. Cet exemple représente les blocs configurés, pas les tours de boucle réalisés. La ligne de repos entre blocs est conditionnelle ; le Repos après chaque tour de boucle demeure un réglage distinct. [Supprimé le 30/11/2026 (D-619) : plus d'état « plusieurs blocs » ; 3 × 12 min avec 2 min de repos s'exprime par un circuit groupé de 3 tours contenant l'AMRAP, avec une récupération de 2 min — référence Formats §0.]
 
 ### 7.2 Choix des mouvements (« AMRAP — Choix des mouvements »)
 
@@ -276,7 +318,7 @@ Affiché seulement si l’interrupteur Buy-in est activé. Mode catalogue dans l
   - Réordonnancement par appui long (norme de l'application).
   - Variante « Suppression = Bloquée » pour le dernier mouvement de la boucle. [Remplacé le 02/11/2026, recette iPhone n° 3 (f3-questionnaire), décision de Hermann : « Il n'est pas possible de supprimer le dernier mouvement. Il faut pouvoir le faire, mais à ce moment le bouton d'action "Enregistrer dans la séance" doit être grisé. »]
   - Avec buy-in : section « Buy-in · une fois, au départ » avec « Changer », puis section « En boucle · dans le temps restant » avec « + Ajouter ». Sans buy-in : section « Mouvements » avec « + Ajouter ». [remplacé le 08/11/2026 : la section Buy-in porte « + Ajouter » et accepte plusieurs mouvements, réordonnés par appui long à l'intérieur de la section et retirés par glissement, comme ceux de la boucle ; ils s'enchaînent dans l'ordre, une seule fois (§3) — registre ch07, « Recette du 08/11/2026 au soir — buy-in / buy-out multiples ».]
-- **Paramètres d’exécution du récapitulatif** : Durée de chaque bloc (ou Durée de l’exercice si autonome), déjà prévue par la base. Nombre de blocs, Repos entre les blocs et Repos après chaque tour de boucle sont les réglages repris du questionnaire ; cette révision n’ajoute pas silencieusement des contrôles d’édition au récapitulatif. Aucun nouveau contrôle d’édition de ces autres réglages n’est ajouté ici ; le bouton Retour permet de les modifier au questionnaire, avec réponses conservées.
+- **Paramètres d’exécution du récapitulatif** : Durée de chaque bloc (ou Durée de l’exercice si autonome), déjà prévue par la base. Nombre de blocs, Repos entre les blocs et Repos après chaque tour de boucle sont les réglages repris du questionnaire ; cette révision n’ajoute pas silencieusement des contrôles d’édition au récapitulatif. Aucun nouveau contrôle d’édition de ces autres réglages n’est ajouté ici ; le bouton Retour permet de les modifier au questionnaire, avec réponses conservées. [Remplacé le 30/11/2026 (D-619) : plus de blocs AMRAP ; la répétition d'un AMRAP relève du circuit groupé ou du cycle, avec sa récupération ; un résultat par passage — référence Formats §0.]
 - **Tableau des mouvements** : colonnes Mouvement | Objectif | Par tour | Charge (si activée) | Max. [Remplacé le 08/11/2026 (spécification de Hermann, B, §9.5) : Mouvement | Objectif | Par tour | Max — plus de colonne Charge, la charge « (12 kg) » s'affiche sous l'Objectif, sans cadre ; étiquette « (rép., +kg) » sous le nom.]
   - Par tour : affichée seulement si le Volume croissant est activé. [Remplacé le 26/11/2026 (Hermann, interrupteurs abandonnés) : toujours affichée ; case vide d'un exercice de la boucle (hors À l'échec) à renseigner. Registre D-607.]
   - Max : grise et désactive Objectif et Par tour, sans les masquer ; Charge reste modifiable. Condition d’arrêt À l’échec. [Terme remplacé le 26/11/2026 par D-607 point 7 : la colonne s'intitule « À l'échec » ; au choix, y compris dans une boucle de plusieurs mouvements.]
@@ -292,7 +334,7 @@ Affiché seulement si l’interrupteur Buy-in est activé. Mode catalogue dans l
 ### 7.5 Dans la séance (« AMRAP — Séance, circuit avec buy-in »)
 
 - Le circuit ou l'exercice AMRAP s'affiche selon la section 5.
-- Toucher la Durée de chaque bloc ouvre une roulette de durée ; toucher le nombre de blocs ouvre le choix du nombre de blocs.
+- Toucher la Durée de chaque bloc ouvre une roulette de durée ; toucher le nombre de blocs ouvre le choix du nombre de blocs. [Remplacé le 30/11/2026 (D-619) : plus de blocs AMRAP ; la répétition d'un AMRAP relève du circuit groupé ou du cycle, avec sa récupération ; un résultat par passage — référence Formats §0.]
 - Toucher un exercice ouvre sa modale des paramètres d'exécution :
   - « AMRAP — Modale exercice, buy-in » ;
   - « AMRAP — Modale exercice, dans un circuit » ;
@@ -742,6 +784,8 @@ Exemple chiffré ci-dessous : 2 mouvements, 6 séries, intervalle 1 min, 10 rép
 | **En alternance** | Intervalle 1 : A, intervalle 2 : B… chacun fait ses 6 séries | Circuit standard : 6 tours, « alternées » | Comme pour un seul mouvement [Précisé le 07/11/2026, Hermann : « Le cas 3 suit la logique du cas 4 : une récupération décalerait le top de la minute suivante. » — Récupération absente ; Séries « N = tours du circuit, non modifiable dans la modale » ; Intervalle propre modifiable ; Durée de l’exercice en lecture seule ; voir ch07 « EMOM — champs de la modale … (Hermann, 07/11/2026) »] | 12 min |
 | **Dans chaque intervalle** | A puis B dans le même intervalle, repos jusqu'à l'intervalle suivant | Circuit **porteur du format** (Format d'origine = EMOM) : 6 tours, nature fixée « groupées », **Durée de chaque tour** = intervalle (1 min), modifiable | Mode Répétitions ; Nombre de répétitions 10 ; ni Séries, ni Intervalle, ni Durée de l'exercice (portés par le circuit) ; Récupération 0 s [Remplacé en partie le 26/11/2026 par D-607 point 6 et D-608 point 1 : l'intervalle du tour, porté par le circuit, est affiché dans la modale et modifiable ; le modifier pour un mouvement le modifie pour les autres ; il peut différer d'un tour à l'autre] | 6 min |
 
+[Précisé le 30/11/2026 (D-621) : EMOM admis dans un circuit groupé, avec récupération du circuit entre les passages ; un circuit alterné contient soit uniquement des exercices EMOM, soit aucun — référence Formats §0.]
+
 [07/11/2026, Hermann : « Condition d'arrêt : « À l'objectif » seul. « À l'échec » est affiché mais désactivé (grisé, non sélectionnable) dans tous les cas EMOM. » ; « Jamais de ligne Pause » ; Durée de l’exercice en lecture seule (N × intervalle) placée sous l’Intervalle (cas 1 à 3), absente dans chaque intervalle ; Récupération retirée en alternance et dans chaque intervalle — ch07 du même jour.] [07/11/2026, Hermann, réponses aux points ouverts : en alternance, « la confirmation ne s'affiche que s'il y a plus de séries que de tours. S'il y en a moins, les séries ajoutées sont à renseigner, sans confirmation » ; « Quand un exercice entre dans un circuit alterné ou « dans chaque intervalle », sa Récupération passe à 0 s dans les données » (données existantes normalisées, migration 023) ; dans la Composition, un dépassement d’intervalle teinte le Circuit replié comme ses cartes, et la durée de tour d’un Circuit « dans chaque intervalle » est marquée en rouge. Texte complet : ch07, section EMOM du 07/11/2026.]
 
 [Précisé le 25/11/2026 (D-604, § 9.7) : modale EMOM — Mode, Condition d'arrêt, Nombre de répétitions, Intervalle (absent dans chaque intervalle), Charge, De chaque côté ; Durée de l'exercice en lecture seule et Récupération n'y figurent plus (valeurs inchangées).] [Remplacé en partie le 26/11/2026 par D-607 point 6 et D-608 point 1 : intervalle propre à chaque série ; dès qu'il y a plus d'un tour, tableau par série (objectif, intervalle, charge) ; « Dans chaque intervalle », l'intervalle du tour est affiché et partagé.]
@@ -910,7 +954,7 @@ Décision de Hermann du 18/11/2026 (« Prends en considération ce qui a été f
 Lorsqu'un exercice sort d'un circuit qui porte un format (AMRAP, For time, EMOM ou Death by en alternance ou dans chaque intervalle), ou lorsque l'utilisateur veut faire sortir de son format un exercice qui le porte lui-même, une confirmation propose deux options :
 
 1. **« Conserver le format [nom du format] »** (option par défaut) : l’Exercice devient un Exercice formaté simple. Il reprend les paramètres compatibles de l’Exercice et ceux jusque-là portés par le Circuit ; les autres restent à renseigner dans la modale. Aucune conversion de valeur ni confirmation de perte supplémentaire.
-   - Sortie d’un Circuit AMRAP → AMRAP simple en Répétitions ; durée d’un bloc reprise du Circuit (ex. 12 min). Si le membre était en Durée, aucune durée n’est convertie en répétitions : l’objectif de répétitions reste à renseigner ; les phases et autres paramètres compatibles sont conservés. Les phases chronométrées ne transforment pas la cible de l’AMRAP simple en Durée.
+   - Sortie d’un Circuit AMRAP → AMRAP simple en Répétitions ; durée d’un bloc reprise du Circuit (ex. 12 min). Si le membre était en Durée, aucune durée n’est convertie en répétitions : l’objectif de répétitions reste à renseigner ; les phases et autres paramètres compatibles sont conservés. Les phases chronométrées ne transforment pas la cible de l’AMRAP simple en Durée. [Remplacé le 30/11/2026 (D-619) : plus de blocs AMRAP ; la répétition d'un AMRAP relève du circuit groupé ou du cycle, avec sa récupération ; un résultat par passage — référence Formats §0.]
    - Sortie d'un circuit For time → For time simple ; Séries = nombre de tours, mêmes volumes.
    - Sortie d'un circuit EMOM « dans chaque intervalle » → EMOM simple ; Intervalle = durée de chaque tour, Séries = nombre de tours.
    - Sortie d’un Circuit Death by → Death by simple ; Séries « Jusqu’à l’échec », Nombre de répétitions et Incrément conservés. Dans chaque intervalle : Intervalle repris du Circuit. En alternance : Intervalle propre de l’Exercice conservé, sans reprise d’une durée de Circuit inexistante.
@@ -936,6 +980,8 @@ Un exercice qui porte lui-même son format (EMOM, For time, AMRAP simple…) ne 
 | Intervalle | Exercice | Durée (1 min par défaut), modifiable dans sa modale, remplace la Pause | EMOM autonome ou alterné ; Death by autonome ou membre du Circuit Death by alterné |
 | Séries « Jusqu'à l'échec » | Exercice | Valeur du champ Séries à la place d'un nombre | Death by |
 | Durée maximum du For time | Exercice | Libellé de la Durée de l'exercice pour un For time simple ; « Aucune » par défaut | For time |
+
+[Remplacé le 30/11/2026 (D-619) : plus de blocs AMRAP ; la répétition d'un AMRAP relève du circuit groupé ou du cycle, avec sa récupération ; un résultat par passage — référence Formats §0.]
 
 Champs propres au format qui restent sur un exercice qui porte lui-même son format :
 - **Tabata** : aucun (champs standards) ;
@@ -970,7 +1016,7 @@ Le déroulé est une illustration dynamique : il n'est pas dessiné à la main m
 
 **Règles de rendu :**
 
-Pour un AMRAP à plusieurs blocs, le questionnaire représente la séquence des blocs et repos intercalés, avec sa durée totale configurée (3 × 12 min + 2 × 2 min = 40 min). Le déroulé des tours de boucle à l’intérieur d’un bloc reste ouvert et relève des règles suivantes. Ne pas confondre les blocs graphiques élémentaires de la frise et le compteur fonctionnel de blocs AMRAP.
+Pour un AMRAP à plusieurs blocs, le questionnaire représente la séquence des blocs et repos intercalés, avec sa durée totale configurée (3 × 12 min + 2 × 2 min = 40 min). Le déroulé des tours de boucle à l’intérieur d’un bloc reste ouvert et relève des règles suivantes. Ne pas confondre les blocs graphiques élémentaires de la frise et le compteur fonctionnel de blocs AMRAP. [Remplacé le 30/11/2026 (D-619) : plus de blocs AMRAP ; la répétition d'un AMRAP relève du circuit groupé ou du cycle, avec sa récupération ; un résultat par passage — référence Formats §0.]
 1. **Un bloc par unité d'exécution** : une série (Tabata, 30/30, Renforcement, À l’échec), un intervalle (EMOM, Death by), un passage de mouvement dans un tour (AMRAP, For time). La représentation d’un For time sans mouvement reste différée avec B10.
 2. **Libellé du bloc**, quand il a un sens : volume (« 10 », « 21 »), « max », « échec », « 50 » pour un buy-in [Remplacé le 15/11/2026 : « 50 · buy-in » ; le mot « buy-in » n’apparaît plus dans le Déroulé], numéro d'intervalle ou de tour (« 1 », « n »). Pas de libellé quand la largeur ne le permet pas (Tabata, EMOM à plusieurs mouvements).
 3. **Hauteur** : constante lorsque le volume est constant ; proportionnelle au volume lorsqu’il varie d’un bloc à l’autre (Death by, For time 21-15-9, Progression).

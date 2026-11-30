@@ -1379,7 +1379,7 @@ La pastille de nature et le chiffre sont deux cibles distinctes ([Le contrôle](
 <a id="fmt-26"></a>
 #### RM-FMT-26
 
-**FMT-26.** AMRAP : blocs chronométrés indépendants et tours de boucle distincts ; départ et durée réinitialisés à chaque bloc. Plusieurs buy-in s’enchaînent une seule fois dans le premier bloc. Buy-in À l’échec admis, résultat saisi à la clôture du bloc sans retarder la boucle ; pas de buy-out AMRAP. Incrément par tour en Répétitions ou Durée, grisé pour Buy-in et À l’échec. Tours dessinés illustratifs.
+**FMT-26.** AMRAP : blocs chronométrés indépendants et tours de boucle distincts ; départ et durée réinitialisés à chaque bloc. Plusieurs buy-in s’enchaînent une seule fois dans le premier bloc. Buy-in À l’échec admis, résultat saisi à la clôture du bloc sans retarder la boucle ; pas de buy-out AMRAP. Incrément par tour en Répétitions ou Durée, grisé pour Buy-in et À l’échec. Tours dessinés illustratifs. [Remplacé le 30/11/2026 (D-619) : plus de blocs AMRAP ; la répétition d'un AMRAP relève du circuit groupé ou du cycle, avec sa récupération ; un résultat par passage — référence Formats §0.] [Remplacé le 30/11/2026 (D-619) : le buy-in placé dans l'AMRAP est refait à chaque passage ; un buy-in unique se pose comme exercice avant le circuit — référence Formats §0.]
 
 <a id="fmt-27"></a>
 #### RM-FMT-27
@@ -1599,7 +1599,7 @@ Exemple : 6 tours × 2 exercices × 60 s = **12 min**. Ajouter C donne **18 min*
 
 #### 6.1 AMRAP
 
-- **FMT-26.** AMRAP : blocs chronométrés indépendants et tours de boucle distincts ; départ et durée réinitialisés à chaque bloc. Plusieurs buy-in s’enchaînent une seule fois dans le premier bloc. Buy-in À l’échec admis, résultat saisi à la clôture du bloc sans retarder la boucle ; pas de buy-out AMRAP. Incrément par tour en Répétitions ou Durée, grisé pour Buy-in et À l’échec. Tours dessinés illustratifs.
+- **FMT-26.** AMRAP : blocs chronométrés indépendants et tours de boucle distincts ; départ et durée réinitialisés à chaque bloc. Plusieurs buy-in s’enchaînent une seule fois dans le premier bloc. Buy-in À l’échec admis, résultat saisi à la clôture du bloc sans retarder la boucle ; pas de buy-out AMRAP. Incrément par tour en Répétitions ou Durée, grisé pour Buy-in et À l’échec. Tours dessinés illustratifs. [Remplacé le 30/11/2026 (D-619) : plus de blocs AMRAP ; la répétition d'un AMRAP relève du circuit groupé ou du cycle, avec sa récupération ; un résultat par passage — référence Formats §0.] [Remplacé le 30/11/2026 (D-619) : le buy-in placé dans l'AMRAP est refait à chaque passage ; un buy-in unique se pose comme exercice avant le circuit — référence Formats §0.]
 - **FMT-27.** Le compte fini des préconfigurations standards et de l’EMOM est distinct des tours de boucle AMRAP et du régime ouvert Death by. Les comptes réalisés et objectifs calculés ne sont pas plafonnés par les bornes de saisie.
 
 SRC-01 ([Formats de séance — analyse d’impacts V2](../sources/formats-2026-10-14/concept-V2.md)) exclut pour l’AMRAP le circuit à séries alternées et les séries variables : ne pas lui appliquer le sélecteur de Progression par généralisation. Les objectifs par exercice restent les valeurs prescrites du format.

@@ -635,6 +635,8 @@ Migration de l’ancien TO_FAILURE : REPETITIONS + cibles échec, valeurs et com
 | Instantané | Identité et réglages du bon porteur, membres, horloges communes ou intervalles locaux, version de règle ; aucune réécriture de l’historique. |
 | Résultats | Death by : rang, acquisitions et partiels, motif et achèvement distincts ; aucun compte réalisé plafonné par une borne de saisie. |
 
+[Remplacé le 30/11/2026 (D-619) : plus de blocs AMRAP ; la répétition d'un AMRAP relève du circuit groupé ou du cycle, avec sa récupération ; un résultat par passage — référence Formats §0.] [Remplacé le 30/11/2026 (D-619) : le buy-in placé dans l'AMRAP est refait à chaque passage ; un buy-in unique se pose comme exercice avant le circuit — référence Formats §0.] [Ajouté le 30/11/2026 (D-618, D-620, D-621) : le Format est un conteneur de 1 à n mouvements, insérable comme un exercice dans un circuit groupé et dans un cycle, refusé dans un circuit alterné (sauf l'EMOM à un mouvement) — référence Formats §0.]
+
 Ne pas stocker une phrase ou durée dérivée comme prescription concurrente. Les fenêtres et acquisitions conservent leurs invariants ; le son ne prouve pas une répétition. Le guidage AMRAP/For time ne contribue à aucun calcul temporel. La forme SQL et le numéro de migration relèvent de la vérification de l’existant au développement, sans réécrire une migration livrée.
 
 #### Persistance des séries et compatibilité

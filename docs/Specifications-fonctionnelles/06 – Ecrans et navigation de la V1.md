@@ -2005,6 +2005,8 @@ Nœud [11410:20123](https://www.figma.com/design/G6RY5Ebhgwb4AHIOYDwwvg?node-id=
 
 ##### AMRAP — Questionnaire, plusieurs blocs
 
+[Écran supprimé le 30/11/2026 (D-619) : plus de notion de bloc AMRAP ; une répétition d'AMRAP s'exprime par un circuit groupé ou un cycle — référence Formats §0.]
+
 Nœud [11410:20361](https://www.figma.com/design/G6RY5Ebhgwb4AHIOYDwwvg?node-id=11410-20361) · Contrat CE-FMT-02 · Export du 05/11/2026.
 
 ![AMRAP — Questionnaire, plusieurs blocs](images/figma-11410-20361.png)
@@ -3364,6 +3366,8 @@ Nœud [8624:30143](https://www.figma.com/design/G6RY5Ebhgwb4AHIOYDwwvg?node-id=8
 ![AMRAP — Questionnaire](images/catalogues-2026-11-06/8624-30143.png)
 
 ##### AMRAP — Questionnaire, plusieurs blocs
+
+[Écran supprimé le 30/11/2026 (D-619) : plus de notion de bloc AMRAP ; une répétition d'AMRAP s'exprime par un circuit groupé ou un cycle — référence Formats §0.]
 
 Nœud [11410:20361](https://www.figma.com/design/G6RY5Ebhgwb4AHIOYDwwvg?node-id=11410-20361) · Export du 06/11/2026.
 
