@@ -38,8 +38,9 @@ import { setStartScreenBackendForTests, startScreenStore } from "../startScreenS
 
 const calls: string[] = [];
 const mockReplace = jest.fn((target: unknown) => calls.push(`replace ${JSON.stringify(target)}`));
+const mockSetParams = jest.fn((target: unknown) => calls.push(`setParams ${JSON.stringify(target)}`));
 jest.mock("expo-router", () => ({
-  useRouter: () => ({ back: jest.fn(), canGoBack: () => true, replace: mockReplace, push: jest.fn(), navigate: jest.fn(), dismissTo: jest.fn() }),
+  useRouter: () => ({ back: jest.fn(), canGoBack: () => true, replace: mockReplace, setParams: mockSetParams, push: jest.fn(), navigate: jest.fn(), dismissTo: jest.fn() }),
   useFocusEffect: (effect: () => void | (() => void)) => jest.requireActual<typeof import("react")>("react").useEffect(effect, [effect]),
 }));
 jest.mock("expo-haptics", () => ({ impactAsync: jest.fn(() => Promise.resolve()), selectionAsync: jest.fn(() => Promise.resolve()), ImpactFeedbackStyle: { Light: "light", Medium: "medium", Heavy: "heavy" } }));
@@ -459,7 +460,8 @@ describe("ExecutionScreen — écran « Avant la séance » (D-577)", () => {
     await press("end-session-save");
     expect(ctx.finalizeExecution).toHaveBeenCalledWith(expect.objectContaining({ executionId: "exec-1", feeling: "BAD", painAfter: 4 }));
     expect(calls).toEqual([
-      `replace ${JSON.stringify({ pathname: "/execution", params: { sessionId: ctx.second, chain: `${ctx.first},${ctx.second}`, rank: "2", routineId: "r1", occurrence: "2026-11-27T08:00", pain: "4" } })}`,
+      // Recette iPhone du 30/11/2026 (d577-parcours v2) : même modale, nouveaux paramètres (`setParams`). [`replace` — remplacé.]
+      `setParams ${JSON.stringify({ sessionId: ctx.second, chain: `${ctx.first},${ctx.second}`, rank: "2", routineId: "r1", occurrence: "2026-11-27T08:00", pain: "4" })}`,
     ]);
     view.unmount();
 

@@ -3580,7 +3580,8 @@ describe("ExecutionParametersSheet — PRE-4 story 3.6 (Q44)", () => {
     for (const id of [targetID(1), "execution-sheet-table-row-1-pause"]) {
       expect(StyleSheet.flatten(screen.getByTestId(`${id}-cell`, hidden).props.style)).toMatchObject({ width: 71 });
       const { drawn, touch } = extent(id);
-      expect([drawn[0], drawn[1], touch[1]]).toEqual(["100%", 32, 36]); // Recette iPhone du 28/11/2026 (textes à 13, cadres à 32).
+      // Recette iPhone du 30/11/2026 (r29-libelle-focus) : case ajustée à sa valeur (marge de 12). [`width: "100%"` — remplacé.]
+      expect([drawn[0], drawn[1], touch[1]]).toEqual(["auto", 32, 36]); // Recette iPhone du 28/11/2026 (textes à 13, cadres à 32).
     }
     const cell = screen.getByTestId(targetID(2));
     expect(cell.props.accessibilityLabel).toBe("Série 2, Durée");
@@ -4564,8 +4565,10 @@ describe("ExecutionParametersSheet — PRE-5 story 2.4", () => {
         borderRadius: 12,
         paddingHorizontal: 12,
       });
-      // Cadres espacés de 8 : marge haute sur les trois derniers.
-      expect(styleOf(`execution-sheet-frame-${frame}`).marginTop).toBe(index === 0 ? undefined : 8);
+      // Recette iPhone du 30/11/2026 (constat H, « N'utiliser qu'un cadre ») : groupes joints (aucun écart), trait en tête de chacun
+      // sauf le premier. [Cadres espacés de 8 : marge haute sur les trois derniers — remplacé.]
+      expect(styleOf(`execution-sheet-frame-${frame}`).marginTop).toBe(index === 0 ? undefined : 0);
+      if (index > 0) expect(get(`execution-sheet-frame-${frame}-divider`)).toBeTruthy();
       // Transition de place (Q39) sans entrée propre à l'ouverture.
       expect(get(`execution-sheet-frame-${frame}`).props.layout).toBeDefined();
     });
@@ -4808,7 +4811,8 @@ describe("ExecutionParametersSheet — PRE-5 story 2.6", () => {
       expect(styleOf(`execution-sheet-table-row-${row}`)).toMatchObject({ height: 36, borderTopWidth: 1 });
       for (const column of ["target", "pause"] as const) {
         expect(styleOf(`${cell(row, column)}-cell`)).toMatchObject({ width: 71, flexShrink: 1 });
-        expect(styleOf(cell(row, column))).toMatchObject({ width: "100%", minHeight: 32, borderRadius: 8 }); // Recette iPhone du 28/11/2026 (textes à 13, cadres à 32).
+        // Recette iPhone du 30/11/2026 (r29-libelle-focus) : case ajustée à sa valeur (marge de 12). [`width: "100%"` — remplacé.]
+        expect(styleOf(cell(row, column))).toMatchObject({ width: "auto", minHeight: 32, borderRadius: 8, paddingHorizontal: 12 }); // Recette iPhone du 28/11/2026 (textes à 13, cadres à 32).
       }
     }
     const header = get("execution-sheet-table-header");
@@ -5121,7 +5125,8 @@ describe("ExecutionParametersSheet — PRE-5 story 2.2", () => {
     const { onApply } = renderSheet(variableLoads([0, 20, 5, 6, 7, 8]));
     expect(within(get("execution-sheet-table-header")).getByText("Charge", hidden)).toBeTruthy();
     // Largeur de la colonne de 71 (qui peut rétrécir), cellule 24 de haut, cible tactile de 36.
-    expect(styleOf(cell(1))).toMatchObject({ width: "100%", minHeight: 32, borderRadius: 8 }); // Recette iPhone du 28/11/2026 (textes à 13, cadres à 32).
+    // Recette iPhone du 30/11/2026 (r29-libelle-focus) : case ajustée à sa valeur (marge de 12). [`width: "100%"` — remplacé.]
+    expect(styleOf(cell(1))).toMatchObject({ width: "auto", minHeight: 32, borderRadius: 8, paddingHorizontal: 12 }); // Recette iPhone du 28/11/2026 (textes à 13, cadres à 32).
     expect(styleOf("execution-sheet-table-row-1-load-cell")).toMatchObject({ width: 71, flexShrink: 1 });
     expect(get(cell(1)).props.hitSlop).toEqual({ top: 2, bottom: 2 }); // Recette iPhone du 28/11/2026 (textes à 13, cadres à 32).
     expect([1, 2, 6].map((row) => shown(cell(row)))).toEqual(["0 kg", "20 kg", "8 kg"]);
@@ -7025,8 +7030,9 @@ describe("ExecutionParametersSheet — PRE-9, ordre de Hermann du 01/11/2026 (po
     expect(within(get("execution-sheet-frame-phases")).getByText("Phases du mouvement", hidden)).toBeTruthy();
     expect(screen.queryByText("Phases de l’exercice", hidden)).toBeNull();
     expect(within(get("execution-sheet-frame-series")).queryByTestId("execution-sheet-row-phases", hidden)).toBeNull();
-    expect(flat("execution-sheet-frame-phases").marginTop).toBe(8);
-    expect(flat("execution-sheet-frame-series").marginTop).toBe(8);
+    // Recette iPhone du 30/11/2026 (constat H) : groupes joints en un seul cadre. [Écart de 8 — remplacé.]
+    expect(flat("execution-sheet-frame-phases").marginTop).toBe(0);
+    expect(flat("execution-sheet-frame-series").marginTop).toBe(0);
   });
 
   it("point 4 — identiques + Durée : « Objectif de durée » (titre et nom accessible) ; Répétitions : « Nombre de répétitions » ; « Durée de l’exercice » et en-têtes du tableau variable inchangés", () => {

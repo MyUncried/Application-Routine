@@ -95,16 +95,26 @@ const optionOrder = (control: string) =>
 describe("D-608 (D-573 point 5) — modale de l'exercice libre", () => {
   it("cadres : Mouvement et phases en tête, Exécution, Séries, Durée de l'exercice, puis côté, cadence et récupération ; aucun intitulé « Paramètres d'exécution »", () => {
     renderFree(withPhases);
+    // Recette iPhone du 30/11/2026 (constat d, Hermann : « mettre la ligne Durée de l'exercice sous la ligne cadence ») : côté et
+    // cadence, puis Durée de l'exercice, puis Récupération (groupe joint). [Attendu avant : movement, execution, series, cadence, sides ;
+    // aucun groupe Récupération — remplacé.]
     expect(framesInOrder()).toEqual([
       "execution-sheet-frame-movement",
       "execution-sheet-frame-execution",
       "execution-sheet-frame-series",
-      "execution-sheet-frame-cadence",
       "execution-sheet-frame-sides",
+      "execution-sheet-frame-cadence",
+      "execution-sheet-frame-recovery",
     ]);
     expect(query("execution-sheet-free-section")).toBeNull();
     expect(query("execution-sheet-frame-phases")).toBeNull();
-    expect(query("execution-sheet-frame-recovery")).toBeNull();
+    // Recette du 30/11/2026 (constat c) : Charge sous la valeur de la série, avant la Pause.
+    const series = within(get("execution-sheet-frame-series"));
+    const seriesRows = series
+      .getAllByTestId(/^execution-sheet-row-(target|load|pause)$/, hidden)
+      .map((node) => node.props.testID);
+    expect(seriesRows.indexOf("execution-sheet-row-load")).toBe(seriesRows.indexOf("execution-sheet-row-target") + 1);
+    expect(seriesRows.indexOf("execution-sheet-row-pause")).toBeGreaterThan(seriesRows.indexOf("execution-sheet-row-load"));
     const movementFrame = within(get("execution-sheet-frame-movement"));
     expect(movementFrame.getByText("Mouvement", hidden)).toBeTruthy();
     expect(movementFrame.getByTestId("execution-sheet-movement-card", hidden)).toBeTruthy();
@@ -114,11 +124,13 @@ describe("D-608 (D-573 point 5) — modale de l'exercice libre", () => {
     // « Changer » : rendu seulement sur la page « Exercice libre » de la création (`onChangeMovement`, D-608 du 26/11/2026,
     // FreeExerciseScreen.d608) ; sans lui, non rendu. [« aucun parcours — À CLARIFIER » — tranché le 26/11/2026.]
     expect(screen.queryByText("Changer", hidden)).toBeNull();
-    // Trois dernières lignes dans le même cadre ; la Durée de l'exercice garde le sien, avant.
+    // Recette du 30/11/2026 (constat d) : De chaque côté et Cadence, puis Durée de l'exercice, puis Récupération (groupe joint).
+    // [Trois dernières lignes (côté, cadence, récupération) dans le même cadre, la Durée avant — remplacé.]
     const last = within(get("execution-sheet-frame-sides"));
-    for (const id of ["execution-sheet-row-side", "execution-sheet-row-beep", "execution-sheet-row-recovery"]) {
+    for (const id of ["execution-sheet-row-side", "execution-sheet-row-beep"]) {
       expect(last.getByTestId(id, hidden)).toBeTruthy();
     }
+    expect(within(get("execution-sheet-frame-recovery")).getByTestId("execution-sheet-row-recovery", hidden)).toBeTruthy();
     expect(within(get("execution-sheet-frame-cadence")).queryByTestId("execution-sheet-row-beep", hidden)).toBeNull();
     expect(within(get("execution-sheet-frame-cadence")).getByTestId("execution-sheet-row-total", hidden)).toBeTruthy();
   });
@@ -147,15 +159,24 @@ describe("D-608 (D-573 point 5) — modale de l'exercice libre", () => {
     expect(query("execution-sheet-frame-movement")).toBeNull();
   });
 
-  it("lignes de 38 ; bandes pleine largeur (#F9FAFC, sans arrondi ni contour), écart de 10", () => {
+  // Recette iPhone du 30/11/2026 (constats E et H, Hermann : « toutes les lignes sans exception […] doivent avoir la même hauteur » ;
+  // « N'utiliser qu'un cadre ») : lignes de 44 comme toutes les modales ; bandes jointes en un seul cadre (aucun écart, trait entre
+  // deux groupes). [Attendu avant : lignes de 38 (`FREE_ROW_HEIGHT`), bandes espacées de 10 — remplacé.]
+  it("lignes de 44 ; bandes pleine largeur (#F9FAFC, sans arrondi ni contour) jointes en un seul cadre", () => {
     renderFree(withPhases);
     expect(FREE_ROW_HEIGHT).toBe(38);
     for (const id of ["execution-sheet-row-mode-line", "execution-sheet-row-load-line", "execution-sheet-row-recovery-line", "execution-sheet-row-movement-line"]) {
-      expect(styleOf(id).minHeight).toBe(38);
+      expect(styleOf(id).minHeight).toBe(SHEET_ROW_MIN_HEIGHT);
     }
-    for (const frame of ["movement", "execution", "series", "cadence", "sides"]) {
-      expect(styleOf(`execution-sheet-frame-${frame}`)).toMatchObject({ backgroundColor: "#F9FAFC", borderRadius: 0, borderWidth: 0, marginHorizontal: -24, marginTop: 10 });
+    for (const frame of ["movement", "execution", "series", "sides", "cadence", "recovery"]) {
+      expect(styleOf(`execution-sheet-frame-${frame}`)).toMatchObject({ backgroundColor: "#F9FAFC", borderRadius: 0, borderWidth: 0, marginHorizontal: -24 });
     }
+    expect(styleOf("execution-sheet-frame-movement").marginTop).toBe(10);
+    for (const frame of ["execution", "series", "sides", "cadence", "recovery"]) {
+      expect(styleOf(`execution-sheet-frame-${frame}`).marginTop).toBe(0);
+      expect(get(`execution-sheet-frame-${frame}-divider`)).toBeTruthy();
+    }
+    expect(query("execution-sheet-frame-movement-divider")).toBeNull();
   });
 });
 

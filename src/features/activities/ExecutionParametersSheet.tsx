@@ -1222,6 +1222,11 @@ export function ExecutionParametersSheet({
   // Recette iPhone du 29/11/2026 : en séries variables, le tableau porte le nombre de séries (pas de ligne « Nombre de séries »).
   const quickValueRow = quickScope && quickFormatKey === "STRENGTH" && !(quickVariableTable && showVariableTable);
   const quickSeriesTable = quickScope && quickFormatKey === "SUPERSET";
+  // Recette iPhone du 30/11/2026 (constat G, Hermann : « Page à l'échec, modale des paramètres d'exécution : - ajouter la ligne du
+  // nombre de séries sous la ligne mode - ajouter la ligne de la pause après la série. ») : À l'échec — « Nombre de séries » dans le
+  // cadre Exécution, sous Mode ; « Pause après chaque série » dans le cadre Séries. Séries variables : le tableau porte le nombre et
+  // la pause (pas de ligne).
+  const quickFailureRows = quickScope && quickFormatKey === "UNTIL_FAILURE" && !(quickVariableTable && showVariableTable);
   // Recette iPhone du 29/11/2026 (Hermann : « Exercice Buy In et Buy Out : il fait pouvoir entre un nombre de series, fixes ou
   // variables, cette fonction était existante avant […] paramètres d'exécution : il faut la ligne du nombre de séries (fixes ou
   // variables), et le tableau associé. ») : buy-in et buy-out retrouvent la ligne Séries et son tableau, comme le rôle Tour (règle du
@@ -1250,7 +1255,8 @@ export function ExecutionParametersSheet({
    */
   // Recette iPhone du 26/11/2026 (après-midi, Hermann) : modale du Renforcement en trois cadres — Mode ; Nombre de répétitions, Nombre
   // de séries, Pause, Charge ; De chaque côté, Cadence. La Pause y revient.
-  const noPauseRow = deathBySheet || emomSheet || noSeriesRow || forTimeSheet || leanFormat || (quickScope && !quickSeriesTable && !quickValueRow);
+  const noPauseRow =
+    deathBySheet || emomSheet || noSeriesRow || forTimeSheet || leanFormat || (quickScope && !quickSeriesTable && !quickValueRow && !quickFailureRows);
   const noCadenceDuration = deathBySheet || emomSheet || amrapMemberSheet || leanFormat || quickScope;
   // Recette du 17/11/2026 (For time) : Récupération absente, sa valeur n'est pas réappliquée au ✓ (voir `handleValidate`).
   const recoveryShown = recovery !== undefined && !(format?.rows.includes("noRecovery") ?? false) && !forTimeSheet && !leanFormat && !quickScope;
@@ -2226,21 +2232,25 @@ export function ExecutionParametersSheet({
   // Décision du 06/11/2026 : champs hors tableau dans l'ordre de la Feuille, parcourus par Précédent /
   // Suivant (`keyboardFieldOrder`) ; la charge commune y garde sa place (cadre Séries).
   const outsideFields: readonly KeyboardFieldId[] = [
+    // Recette du 30/11/2026 (constat G) : À l'échec — Nombre de séries sous Mode, avant les phases.
+    ...(quickFailureRows && !draft.inheritedSeriesCount ? [scalarKeyboardField("count")] : []),
     ...(hasWorkPhases && !structureLocked ? [scalarKeyboardField("phaseCount")] : []),
     ...(draft.inheritedSeriesCount || !deathBySeriesRow ? [] : [scalarKeyboardField("count")]),
     ...(uniformTargetEditable ? [scalarKeyboardField("uniformTarget")] : []),
+    // Recette du 30/11/2026 (constat c) : exercice libre — Charge sous la valeur de la série, avant la Pause.
+    ...(freeFormat && uniformLoadShown ? [UNIFORM_LOAD_FIELD] : []),
     // Renforcement (recette du 26/11/2026 après-midi) : Nombre de séries après le nombre de répétitions.
     ...(quickValueRow && !draft.inheritedSeriesCount ? [scalarKeyboardField("count")] : []),
     ...(showVariableTable || noPauseRow || formatShown("interval") ? [] : [scalarKeyboardField("pause")]),
     ...(formatShown("increment") && !formatIncrementLocked ? [scalarKeyboardField("formatIncrement")] : []),
     ...(emomIntervalRow ? [scalarKeyboardField("formatInterval")] : []),
     ...(quickRepetitionsGoal ? [scalarKeyboardField("repetitionsGoal")] : []),
-    ...(uniformLoadShown ? [UNIFORM_LOAD_FIELD] : []),
-    // D-608 (D-573 point 5) : exercice libre — cadre de la Durée de l’exercice avant le dernier cadre (côté, cadence, récupération).
-    ...(freeFormat ? durationFields : []),
+    ...(uniformLoadShown && !freeFormat ? [UNIFORM_LOAD_FIELD] : []),
     ...(sideSettingsShown ? [scalarKeyboardField("sideRecovery")] : []),
     ...(beepFieldShown && (!leanFormat || quickCadence) && (!quickScope || quickCadence) ? [scalarKeyboardField("beep")] : []),
-    ...(freeFormat ? [] : durationFields),
+    // Recette du 30/11/2026 (constat d) : exercice libre — Durée de l'exercice sous la Cadence, comme les autres modales.
+    // [D-608 (D-573 point 5) : cadre de la Durée de l'exercice avant le dernier cadre — remplacé.]
+    ...durationFields,
     ...(recoveryShown && !recoveryLocked ? [scalarKeyboardField("recovery")] : []),
   ];
   // Recette du 27/11/2026 (matin) : géométrie du défilement synchronisé. Modale : haut du corps une fois remontée, déduit de la mise en
@@ -2253,6 +2263,14 @@ export function ExecutionParametersSheet({
       const lift = Math.max(0, Math.min(wanted, sheetMaxHeight - (sheetHeight ?? sheetMaxHeight)));
       return (scrimBottom ?? windowHeight) - insets.bottom - viewportHeightRef.current - lift;
     },
+    // Recette du 30/11/2026 (constat B) : page — le bas du corps est à `insets.bottom` du bas de l'écran ; le clavier en recouvre
+    // `windowHeight - insets.bottom - keyboardTop`, quel que soit le repère des mesures (écran ou feuille native).
+    ...(pageMode
+      ? {
+          keyboardTopIn: (keyboardTop: number, measuredBodyTop: number) =>
+            measuredBodyTop + viewportHeightRef.current - (windowHeight - insets.bottom - keyboardTop),
+        }
+      : {}),
     restingOffset: (offset) => Math.min(offset, Math.max(0, contentHeightRef.current - viewportHeightRef.current)),
     start: (from, to, endHeight) => {
       glideFrom.set(from);
@@ -3229,14 +3247,34 @@ export function ExecutionParametersSheet({
             keyboardLiftBar -
             Math.max(0, sheetMaxHeight - (sheetHeight ?? sheetMaxHeight)),
         );
-  const cadenceFrame =
-    leanFormat || quickScope || (freeFormat && noCadenceDuration && !signalsShown) ? null : (
+  /*
+   * Recette iPhone du 30/11/2026 (constat H, Hermann : « modales des paramètres d'exécution, tous formats : N'utiliser qu'un cadre » ;
+   * précisé le même jour : un seul cadre pour toutes les lignes, au lieu des cadres séparés) : les groupes de lignes (mouvement,
+   * Exécution, Phases, Séries, Côtés, Cadence et durée, Récupération) forment un seul cadre continu — arrondi en haut du premier et en
+   * bas du dernier, sans écart entre eux, séparés par un trait comme deux lignes. Chaque groupe garde sa vue (mesures `trackFrame`,
+   * animations). Couleurs inchangées (cadre gris ; bandes de l'exercice libre). [Cadres espacés de 8 (FR-26) et bandes espacées de 10
+   * (D-608) — remplacés.]
+   */
+  const executionFrameShown = !(quickScope && !quickFormatUnitOpen && !quickValueRow && !quickFailureRows);
+  const phasesFrameShown = !freeFormat && hasWorkPhases;
+  const cadenceFrameShown = !(leanFormat || quickScope || (freeFormat && noCadenceDuration && !signalsShown));
+  const firstFrame: JoinedFrame = freeFormat ? "movement" : executionFrameShown ? "execution" : phasesFrameShown ? "phases" : "series";
+  const lastFrame: JoinedFrame = recoveryShown ? "recovery" : cadenceFrameShown ? "cadence" : "sides";
+  const frameStyle = (frame: JoinedFrame) => [
+    styles.frame,
+    freeFormat ? styles.freeFrame : null,
+    frame === firstFrame ? null : styles.frameJoinedTop,
+    frame === lastFrame ? null : styles.frameJoinedBottom,
+  ];
+  const frameDivider = (frame: JoinedFrame) => (frame === firstFrame ? null : <Separator testID={`execution-sheet-frame-${frame}-divider`} />);
+  const cadenceFrame = !cadenceFrameShown ? null : (
     <SheetMotionView
       appear={false}
       onLayout={trackFrame("cadence")}
-      style={[styles.frame, styles.frameSpaced, freeFormat ? styles.freeFrame : null]}
+      style={frameStyle("cadence")}
       testID="execution-sheet-frame-cadence"
     >
+      {frameDivider("cadence")}
       {/* PRE-5 story 2.5 (AC3) : Cadence ; Autre révèle sous la ligne, aligné à
           droite, le ± existant (0..10, pas 1, sans accélération). [Décision du
           06/11/2026 (constat c) : champ clavier « MM:SS » révélé et focalisé, bornes
@@ -3351,6 +3389,64 @@ export function ExecutionParametersSheet({
           testID: "execution-sheet-recovery",
         })
       )}
+    </Row>
+  );
+  // PRE-5 story 2.2 (FR-23) — ligne « Charge » (recette du 30/11/2026, constat c : rendue sous la valeur de la série dans l’exercice libre).
+  const loadRow = (
+    <Row label={t.load} testID="execution-sheet-row-load">
+      <SegmentedControl<LoadChoice>
+        variant="inline"
+        optionWidth={INLINE_OPTION_WIDTHS.narrow}
+        options={[
+          {
+            value: "WITH",
+            label: t.loadWith,
+            width: uniformLoadShown ? uniformLoadWidth : undefined,
+            // Le segment sous le champ annonce aussi la valeur affichée.
+            accessibilityLabel: uniformLoadShown
+              ? `${t.loadWith}, ${spokenValue(uniformLoadText)}`
+              : undefined,
+            invalid: uniformLoadShown && loadPending,
+            // Recette du 16/11/2026 (mq-charge-rouge) : fond rouge, sans liseré.
+            invalidWithoutFrame: true,
+            selectedContent: uniformLoadShown ? (
+              <KeyboardField
+                mode="cellDecimal"
+                displayValue={uniformLoadText}
+                invalid={loadPending}
+                invalidWhileEmpty
+                editText={keyboard.editText(UNIFORM_LOAD_FIELD)}
+                active={uniformLoadActive}
+                onFocus={() => {
+                  setUniformLoadEntry(keyboard.editText(UNIFORM_LOAD_FIELD));
+                  focusKeyboardField(UNIFORM_LOAD_FIELD);
+                }}
+                onBlur={() => {
+                  setUniformLoadEntry(null);
+                  keyboard.onBlur(UNIFORM_LOAD_FIELD);
+                }}
+                onChangeText={(text) => {
+                  setUniformLoadEntry(text);
+                  keyboard.onChangeText(UNIFORM_LOAD_FIELD, text);
+                }}
+                inputRef={keyboard.register(UNIFORM_LOAD_FIELD, SHEET_ROW_MIN_HEIGHT)}
+                accessibilityLabel={t.loadValue}
+                hitSlop={LOAD_SEGMENT_HIT_SLOP}
+                style={[styles.loadSegmentInput, { width: uniformLoadWidth }]}
+                // Charge à renseigner (fond rouge clair, 16/11/2026) : « — » en texte primaire, lisible comme sur le champ actif.
+                valueStyle={[inlineSelectedLabelStyle, uniformLoadActive || loadPending ? styles.loadSegmentInputActive : null]}
+                entryGeneration={keyboard.entryGeneration}
+                testID="execution-sheet-load-input"
+              />
+            ) : undefined,
+          },
+          { value: "WITHOUT", label: t.loadWithout },
+        ]}
+        value={draft.loadEnabled ? "WITH" : "WITHOUT"}
+        onChange={chooseLoad}
+        accessibilityLabel={t.load}
+        testID="execution-sheet-load-control"
+      />
     </Row>
   );
   const phasesGroup = !hasWorkPhases ? null : (
@@ -3558,8 +3654,11 @@ export function ExecutionParametersSheet({
                         : t.title
                 }
                 onCancel={handleCancel}
-                cancelLabel={pageMode ? t.freeBackAccessibilityLabel : t.cancelAccessibilityLabel}
-                {...(pageMode ? { cancelIcon: "back" as const } : {})}
+                // Recette iPhone du 30/11/2026 (constat a, Hermann : « Exercice libre, choix d'un mouvement sans utiliser la recherche,
+                // puis « Ajouter ce mouvement » : remplacer le bouton retour par un bouton croix. ») : page « Exercice libre » — croix,
+                // qui ferme sans ajouter (comme la croix du choix du mouvement) ; « Changer » ramène au choix du mouvement.
+                // [Flèche de retour vers le choix du mouvement (`cancelIcon: "back"`) — remplacée.]
+                cancelLabel={pageMode ? t.freeChooseCloseAccessibilityLabel : t.cancelAccessibilityLabel}
                 onValidate={handleValidate}
                 validateEnabled={validation.ok && !loopWithoutRepetitions && !beepPending}
                 validateDisabled={validateDisabled}
@@ -3662,7 +3761,7 @@ export function ExecutionParametersSheet({
                   <SheetMotionView
                     appear={false}
                     onLayout={trackFrame("phases")}
-                    style={[styles.frame, styles.freeFrame]}
+                    style={frameStyle("movement")}
                     testID="execution-sheet-frame-movement"
                   >
                     <Row label={t.freeMovement} labelNode={<Text style={styles.freeMovementLabel}>{t.freeMovement}</Text>} testID="execution-sheet-row-movement">
@@ -3703,16 +3802,30 @@ export function ExecutionParametersSheet({
                 ) : null}
                 {/* Cadre Exécution : Mode, Condition d'arrêt. D-604 : absent en départ rapide (Charge et De chaque côté seulement). */}
                 {/* Recette du 26/11/2026 (après-midi) : Renforcement — cadre 1 « Mode », toujours présent. */}
-                {quickScope && !quickFormatUnitOpen && !quickValueRow ? null : (
+                {!executionFrameShown ? null : (
                 <SheetMotionView
                   appear={false}
                   onLayout={trackFrame("execution")}
-                  style={freeFormat ? [styles.frame, styles.frameSpaced, styles.freeFrame] : styles.frame}
+                  style={frameStyle("execution")}
                   testID="execution-sheet-frame-execution"
                 >
+                  {frameDivider("execution")}
                   <Row label={t.mode} testID="execution-sheet-row-mode">
                     {modeControl}
                   </Row>
+                  {/* Recette du 30/11/2026 (constat G) : À l'échec — Nombre de séries sous Mode. */}
+                  {quickFailureRows ? (
+                    <>
+                      <Separator />
+                      <Row label={t.seriesCountRow} selected={isOpen(scalarSurface("count"))} testID="execution-sheet-row-series-count">
+                        {scalarField("count", {
+                          display: String(draft.count),
+                          accessibilityLabel: t.seriesCountRow,
+                          testID: "execution-sheet-series-count",
+                        })}
+                      </Row>
+                    </>
+                  ) : null}
                   {/* D-607 (D-572 point 7, Hermann, 25/11/2026 ; Formats § 9.9) : For time toujours à l'objectif — ligne non affichée. */}
                   {quickScope || forTimeSheet ? null : (
                     <>
@@ -3725,20 +3838,6 @@ export function ExecutionParametersSheet({
                   {formatRoleRow}
                 </SheetMotionView>
                 )}
-                {durationRefused ? (
-                  <Text style={styles.durationRefusedNote} accessibilityRole="alert" testID="execution-sheet-duration-refused">
-                    {strings.screens.formatModel.lastRepetitionsLocked}
-                  </Text>
-                ) : loopWithoutRepetitions ? (
-                  <Text style={styles.emomOverflowAlert} accessibilityRole="alert" testID="execution-sheet-loop-without-repetitions">
-                    {strings.screens.formatModel.loopWithoutRepetitions}
-                  </Text>
-                ) : null}
-                {failureRefused ? (
-                  <Text style={styles.durationRefusedNote} accessibilityRole="alert" testID="execution-sheet-max-refused">
-                    {strings.screens.formatModel.maxLocked}
-                  </Text>
-                ) : null}
 
                 {/* PRE-9 (ordre de Hermann du 01/11/2026, point 3 ; CE-UI-10, D-413) : bloc
                     autonome « Phases du mouvement », entre Exécution et Séries — la ligne Avec /
@@ -3758,9 +3857,10 @@ export function ExecutionParametersSheet({
                 <SheetMotionView
                   appear={false}
                   onLayout={trackFrame("phases")}
-                  style={[styles.frame, quickScope && !quickFormatUnitOpen ? null : styles.frameSpaced]}
+                  style={frameStyle("phases")}
                   testID="execution-sheet-frame-phases"
                 >
+                  {frameDivider("phases")}
                   {phasesGroup}
                 </SheetMotionView>
                 )}
@@ -3777,9 +3877,10 @@ export function ExecutionParametersSheet({
                 <SheetMotionView
                   appear={false}
                   onLayout={trackFrame("series")}
-                  style={[styles.frame, styles.frameSpaced, freeFormat ? styles.freeFrame : null]}
+                  style={frameStyle("series")}
                   testID="execution-sheet-frame-series"
                 >
+                  {frameDivider("series")}
                   {/* Recette du 20/10 (RC-15) : plus de ligne « Nombre de séries » ; le nombre est
                       porté par le segmenté du Type de série (NR Δ38 : règles et accessibilité du
                       stepper conservées, présentation remplacée). */}
@@ -3855,6 +3956,7 @@ export function ExecutionParametersSheet({
                           }
                         }}
                         cell={keyboardCell}
+                        activeRow={openSurface.kind === "keyboard" ? keyboardFieldRow(openSurface.field) : null}
                       />
                     ) : null}
                     {adjustment?.kind === "removal" ? adjustmentMessage : null}
@@ -3890,6 +3992,14 @@ export function ExecutionParametersSheet({
                             (roue de la Cible commune et son panneau — remplacés). */}
                         {uniformTargetField}
                       </Row>
+                    </>
+                  ) : null}
+                  {/* Recette iPhone du 30/11/2026 (constat c, Hermann : « exercice libre : mettre la ligne charge sous la ligne Nombre de
+                      répétition / Objectif de durée ») : exercice libre en identiques — Charge juste sous la valeur de la série. */}
+                  {freeFormat && !showVariableTable ? (
+                    <>
+                      <Separator />
+                      {loadRow}
                     </>
                   ) : null}
                   {/* Recette iPhone du 26/11/2026 (après-midi, Hermann) : Renforcement — « Nombre de séries » du mouvement, sous le
@@ -3932,7 +4042,7 @@ export function ExecutionParametersSheet({
                       pas de Pause quand l'Exercice porte son Intervalle (EMOM, Death by). */}
                   {!showVariableTable && !noPauseRow && !formatShown("interval") ? (
                     <>
-                      <Separator />
+                      {quickFailureRows ? null : <Separator />}
                       <Row label={t.pause} selected={isOpen(scalarSurface("pause"))} testID="execution-sheet-row-pause">
                         {/* Décision du 06/11/2026 (constat c) : saisie au clavier « MM:SS » (± — remplacé). */}
                         {scalarField("pause", {
@@ -3963,89 +4073,25 @@ export function ExecutionParametersSheet({
                       })}
                     </Row>
                   ) : null}
-                  {seriesLeadRows || formatShown("increment") || formatShown("interval") || quickRepetitionsGoal ? <Separator /> : null}
-                  <Row label={t.load} testID="execution-sheet-row-load">
-                    <SegmentedControl<LoadChoice>
-                      variant="inline"
-                      optionWidth={INLINE_OPTION_WIDTHS.narrow}
-                      options={[
-                        {
-                          value: "WITH",
-                          label: t.loadWith,
-                          width: uniformLoadShown ? uniformLoadWidth : undefined,
-                          // Le segment sous le champ annonce aussi la valeur affichée.
-                          accessibilityLabel: uniformLoadShown
-                            ? `${t.loadWith}, ${spokenValue(uniformLoadText)}`
-                            : undefined,
-                          invalid: uniformLoadShown && loadPending,
-                          // Recette du 16/11/2026 (mq-charge-rouge) : fond rouge, sans liseré.
-                          invalidWithoutFrame: true,
-                          selectedContent: uniformLoadShown ? (
-                            <KeyboardField
-                              mode="cellDecimal"
-                              displayValue={uniformLoadText}
-                              invalid={loadPending}
-                              invalidWhileEmpty
-                              editText={keyboard.editText(UNIFORM_LOAD_FIELD)}
-                              active={uniformLoadActive}
-                              onFocus={() => {
-                                setUniformLoadEntry(keyboard.editText(UNIFORM_LOAD_FIELD));
-                                focusKeyboardField(UNIFORM_LOAD_FIELD);
-                              }}
-                              onBlur={() => {
-                                setUniformLoadEntry(null);
-                                keyboard.onBlur(UNIFORM_LOAD_FIELD);
-                              }}
-                              onChangeText={(text) => {
-                                setUniformLoadEntry(text);
-                                keyboard.onChangeText(UNIFORM_LOAD_FIELD, text);
-                              }}
-                              inputRef={keyboard.register(UNIFORM_LOAD_FIELD, SHEET_ROW_MIN_HEIGHT)}
-                              accessibilityLabel={t.loadValue}
-                              hitSlop={LOAD_SEGMENT_HIT_SLOP}
-                              style={[styles.loadSegmentInput, { width: uniformLoadWidth }]}
-                              // Charge à renseigner (fond rouge clair, 16/11/2026) : « — » en texte primaire, lisible comme sur le champ actif.
-                              valueStyle={[inlineSelectedLabelStyle, uniformLoadActive || loadPending ? styles.loadSegmentInputActive : null]}
-                              entryGeneration={keyboard.entryGeneration}
-                              testID="execution-sheet-load-input"
-                            />
-                          ) : undefined,
-                        },
-                        { value: "WITHOUT", label: t.loadWithout },
-                      ]}
-                      value={draft.loadEnabled ? "WITH" : "WITHOUT"}
-                      onChange={chooseLoad}
-                      accessibilityLabel={t.load}
-                      testID="execution-sheet-load-control"
-                    />
-                  </Row>
+                  {/* Recette du 30/11/2026 (constat c) : exercice libre en identiques — Charge déjà rendue sous la valeur de la série. */}
+                  {freeFormat && !showVariableTable ? null : (
+                    <>
+                      {seriesLeadRows || formatShown("increment") || formatShown("interval") || quickRepetitionsGoal ? <Separator /> : null}
+                      {loadRow}
+                    </>
+                  )}
                 </SheetMotionView>
-                {/* Recette iPhone du 08/11/2026 au soir (e-emom-message, Hermann : « Mettre le texte sous le tableau, sans le cadre gris
-                    - mettre les valeurs à modifier en fond rouge - un message différent si la durée de la série d'un exercice dépasse déjà
-                    l'intervalle « la durée de la série dépasse la durée de l'intervalle » ») : message sous le cadre Séries, hors cadre. */}
-                {emomOverflow ? (
-                  <Text style={styles.emomOverflowAlert} accessibilityRole="alert" testID="execution-sheet-format-emom-overflow">
-                    {emomOverflowDetail.alone ? formatT.emomSeriesOverflow : strings.screens.composition.emomOverflow}
-                  </Text>
-                ) : null}
-                {/* Décision du 09/11/2026 (recette PRE-10, constat d) : même place et même style que le message EMOM. */}
-                {phaseBelow && phaseIssues.cycleSeconds !== null ? (
-                  <Text style={styles.emomOverflowAlert} accessibilityRole="alert" testID="execution-sheet-phase-cycle-below">
-                    {t.phaseCycleBelow.replace("{cycle}", formatPhraseDuration(phaseIssues.cycleSeconds))}
-                  </Text>
-                ) : null}
 
-                {/* D-608 (D-573 point 5) : exercice libre — Durée de l'exercice avant le dernier cadre. */}
-                {freeFormat ? cadenceFrame : null}
                 {/* Cadre Côtés : Changement de côté (portant l'Enchainement, RC-6), Pause entre
                     les côtés. PRE-5 story 2.5 (AC1, AC2 ; Figma `9230:19534`) : lignes non
                     indentées (marge 12, comme le cadre Séries), libellés Regular 12, lignes de 44. */}
                 <SheetMotionView
                   appear={false}
                   onLayout={trackFrame("sides")}
-                  style={[styles.frame, styles.frameSpaced, freeFormat ? styles.freeFrame : null]}
+                  style={frameStyle("sides")}
                   testID="execution-sheet-frame-sides"
                 >
+                  {frameDivider("sides")}
                   <Row
                     label={t.sideModeRow}
                     // PRE-7 B.3 (B5) : repère du déroulant de l'Enchainement, relatif au cadre Côtés.
@@ -4099,15 +4145,11 @@ export function ExecutionParametersSheet({
                       </Row>
                     </>
                   ) : null}
-                  {freeFormat && recoveryRow !== null ? (
-                    <>
-                      <Separator />
-                      {recoveryRow}
-                    </>
-                  ) : null}
+                  {/* Recette du 30/11/2026 (constat d) : exercice libre — Durée de l'exercice sous la Cadence (cadre « Cadence et durée »,
+                      joint), puis Récupération. [Récupération dans ce cadre (D-608, D-573 point 5) — déplacée sous la durée.] */}
                 </SheetMotionView>
 
-                {freeFormat ? null : cadenceFrame}
+                {cadenceFrame}
 
                 {/* PRE-9 — bloc 6 « Récupération » (ordre de Hermann du 01/11/2026, point 2 ; CE-UI-10
                     ligne 14 ; ch07 « Récupération de l'Exercice et défauts du Profil ») : seule ligne
@@ -4115,16 +4157,47 @@ export function ExecutionParametersSheet({
                     la ligne sur iOS, en ligne ailleurs, comme Durée de l'exercice). Exercice de
                     Séance seulement. `revealSignals` défile jusqu'au bas du contenu : ce cadre suit
                     Cadence et durée, dont Compte à rebours et Fin restent au-dessus de lui. */}
-                {recoveryShown && !freeFormat ? (
+                {recoveryShown ? (
                   <SheetMotionView
                     appear={false}
                     onLayout={trackFrame("recovery")}
-                    style={[styles.frame, styles.frameSpaced]}
+                    style={frameStyle("recovery")}
                     testID="execution-sheet-frame-recovery"
                   >
+                    {frameDivider("recovery")}
                     {recoveryRow}
                   </SheetMotionView>
                 ) : null}
+                {/* Recette du 30/11/2026 (constat H) : messages sous le cadre unique (ils étaient entre deux cadres). */}
+                {durationRefused ? (
+                  <Text style={styles.durationRefusedNote} accessibilityRole="alert" testID="execution-sheet-duration-refused">
+                    {strings.screens.formatModel.lastRepetitionsLocked}
+                  </Text>
+                ) : loopWithoutRepetitions ? (
+                  <Text style={styles.emomOverflowAlert} accessibilityRole="alert" testID="execution-sheet-loop-without-repetitions">
+                    {strings.screens.formatModel.loopWithoutRepetitions}
+                  </Text>
+                ) : null}
+                {failureRefused ? (
+                  <Text style={styles.durationRefusedNote} accessibilityRole="alert" testID="execution-sheet-max-refused">
+                    {strings.screens.formatModel.maxLocked}
+                  </Text>
+                ) : null}
+                {/* Recette iPhone du 08/11/2026 au soir (e-emom-message, Hermann : « Mettre le texte sous le tableau, sans le cadre gris
+                    - mettre les valeurs à modifier en fond rouge - un message différent si la durée de la série d'un exercice dépasse déjà
+                    l'intervalle « la durée de la série dépasse la durée de l'intervalle » ») : message sous le cadre Séries, hors cadre. */}
+                {emomOverflow ? (
+                  <Text style={styles.emomOverflowAlert} accessibilityRole="alert" testID="execution-sheet-format-emom-overflow">
+                    {emomOverflowDetail.alone ? formatT.emomSeriesOverflow : strings.screens.composition.emomOverflow}
+                  </Text>
+                ) : null}
+                {/* Décision du 09/11/2026 (recette PRE-10, constat d) : même place et même style que le message EMOM. */}
+                {phaseBelow && phaseIssues.cycleSeconds !== null ? (
+                  <Text style={styles.emomOverflowAlert} accessibilityRole="alert" testID="execution-sheet-phase-cycle-below">
+                    {t.phaseCycleBelow.replace("{cycle}", formatPhraseDuration(phaseIssues.cycleSeconds))}
+                  </Text>
+                ) : null}
+
                 {/* Recette iPhone du 07/11/2026 (constat C, Hermann : « Paramètre d’exécution : la dernière ligne Récupération ne s’affiche
                     pas entièrement au dessus de la barre d’option du clavier ») : la course ajoutée par iOS sous le clavier
                     (`automaticallyAdjustKeyboardInsets`) ne compte pas la barre du clavier ; une réserve de sa hauteur (plus la marge de
@@ -4184,9 +4257,12 @@ function VariableTable({
   onMove,
   onDraggingChange,
   cell,
+  activeRow = null,
 }: {
   draft: ExecutionSheetDraft;
   mode: ExecutionMode | null;
+  /** Recette iPhone du 30/11/2026 (r29-libelle-focus, Hermann : « Le cadre est caché par la séparation horizontale ») : ligne dont une case est en saisie — au-dessus de ses voisines et sans découpe, le champ agrandi n'est plus recouvert par le trait de la ligne suivante. */
+  activeRow?: number | null;
   /** EMOM (y-format-cadres, 07/11/2026) : sans colonne Pause, Cible et Charge réparties sur la largeur. */
   withPause?: boolean;
   /** D-607 (D-572 point 6) : titre de la deuxième colonne (EMOM : « Intervalle ») ; absent : « Pause ». */
@@ -4268,6 +4344,7 @@ function VariableTable({
             <SeriesTableRow
               index={index}
               rowId={rowId}
+              active={rowId !== null && rowId === activeRow}
               count={rows.length}
               mode={mode}
               onRemove={onRemove}
@@ -4301,6 +4378,7 @@ function VariableTable({
 function SeriesTableRow({
   index,
   rowId,
+  active = false,
   count,
   mode,
   onRemove,
@@ -4332,6 +4410,8 @@ function SeriesTableRow({
   inheritedSeriesCount: boolean;
   /** EMOM (y-format-cadres, 07/11/2026) : sans cellule Pause. */
   withPause: boolean;
+  /** Recette iPhone du 30/11/2026 (r29-libelle-focus, Hermann : « Le cadre est caché par la séparation horizontale ») : ligne dont une case est en saisie — au-dessus de ses voisines et sans découpe, le champ agrandi n'est plus recouvert par le trait de la ligne suivante. */
+  active?: boolean;
 }) {
   const number = index + 1;
   const testID = `${SERIES_ROW_TEST_ID}-${number}`;
@@ -4339,8 +4419,8 @@ function SeriesTableRow({
     <SheetMotionView
       // RC-5 : les autres lignes se décalent visiblement ; la ligne saisie est portée par `DraggableRow`.
       transition={lifted ? false : "row"}
-      raised={lifted}
-      clip={clip}
+      raised={lifted || active}
+      clip={clip && !active}
       // La marge des lignes porte la zone tactile de la poignée (AD-28).
       bleed={TABLE_ROW_INSET}
       testID={`${testID}-motion`}
@@ -4458,9 +4538,11 @@ function Row({
   testID: string;
 }) {
   const grouped = accessibilityLabel === undefined ? null : { accessible: true, accessibilityRole: "text" as const, accessibilityLabel };
-  // D-608 (D-573 point 5) : lignes de 38 dans la modale de l'exercice libre.
-  const compact = useContext(FreeLayoutContext);
-  const rowStyle = compact ? [styles.row, styles.rowFree] : styles.row;
+  // Recette iPhone du 30/11/2026 (constat E, Hermann : « exercice libre : s'assurer que chaque ligne a une hauteur identique. De
+  // manière générale toutes les lignes sans exception de toutes les modales des paramètres d'exécution de tous les formats doivent
+  // avoir la même hauteur. ») : une seule hauteur de ligne (44), exercice libre compris. [D-608 (D-573 point 5) : lignes de 38 dans
+  // la page de l'exercice libre (`rowFree`) — remplacé.]
+  const rowStyle = styles.row;
   const labelText = labelNode ?? (
     <Text
       style={[styles.label, longLabel ? styles.longLabel : null]}
@@ -4944,6 +5026,8 @@ const LABEL_ACCESSORY_GAP = 12;
  * libellés de ligne Inter Regular 12 (plus petits que les valeurs). Les lignes gardent
  * 44 de haut (Q42 ; 41 dans Figma).
  */
+/** Recette du 30/11/2026 (constat H) : groupes de lignes réunis en un seul cadre, dans l'ordre de la feuille. */
+type JoinedFrame = "movement" | "execution" | "phases" | "series" | "sides" | "cadence" | "recovery";
 const FRAME_BACKGROUND = "#EFF0F2";
 const FRAME_BORDER_WIDTH = 1;
 const FRAME_RADIUS = 12;
@@ -5309,6 +5393,22 @@ const styles = StyleSheet.create({
     paddingVertical: 0,
     marginTop: FREE_BAND_GAP,
   },
+  // Recette du 30/11/2026 (constat H) : groupe joint au précédent (aucun écart, ni arrondi, ni bord, ni marge) — le trait de
+  // séparation (`frameDivider`) les sépare comme deux lignes.
+  frameJoinedTop: {
+    marginTop: 0,
+    borderTopWidth: 0,
+    borderTopLeftRadius: 0,
+    borderTopRightRadius: 0,
+    paddingTop: 0,
+  },
+  // Groupe joint au suivant.
+  frameJoinedBottom: {
+    borderBottomWidth: 0,
+    borderBottomLeftRadius: 0,
+    borderBottomRightRadius: 0,
+    paddingBottom: 0,
+  },
   // Figma `13272:26095` : « Mouvement », Inter Medium 12, texte primaire.
   freeMovementLabel: {
     fontFamily: "Inter_500Medium",
@@ -5337,9 +5437,6 @@ const styles = StyleSheet.create({
     justifyContent: "space-between",
     minHeight: SHEET_ROW_MIN_HEIGHT,
     gap: spacing[8],
-  },
-  rowFree: {
-    minHeight: FREE_ROW_HEIGHT,
   },
   // DSF : ligne sélectionnée (roulette ou segmenté), rayon 12. Q40 (Hermann,
   // 2026-10-17, E-14) : liseré foncé retiré ; le fond reste. Q41 (E-15) : le fond
@@ -5499,8 +5596,14 @@ const styles = StyleSheet.create({
     flexShrink: 1,
   },
   // D-434 : cellule clavier (gabarit `TableCell` 71 × 24, rayon 8) à la largeur de sa colonne.
+  // Recette iPhone du 30/11/2026 (r29-libelle-focus, Hermann : « La largeur du cadre est trop importante, utiliser une marge standard
+  // et égale à gauche et à droite du texte par rapport à leur cadre pour tous les champs lorsqu'ils ont le focus ») : case ajustée à sa
+  // valeur, marge de 12 de chaque côté, centrée dans sa colonne — comme la pastille des valeurs hors tableau. [Largeur de la colonne
+  // (`width: "100%"`) — remplacée.]
   keyboardCell: {
-    width: "100%",
+    width: "auto",
+    alignSelf: "center",
+    paddingHorizontal: spacing[12],
   },
   // PRE-7 story B.2 (B10, A3) : tiret de la cellule Charge sous Sans, teinte des options indisponibles.
   tableCellUnset: {
@@ -5516,13 +5619,17 @@ const styles = StyleSheet.create({
     fontWeight: type.body.fontWeight,
     color: colors.textPrimary,
   },
+  // Recette iPhone du 30/11/2026 (r29-libelle-focus) : champ ajusté au libellé, marge de 12 de chaque côté, centré dans sa colonne
+  // (standard des champs en saisie). [Largeur de la colonne, marge de 4 — remplacées.]
   phaseLabelInput: {
-    width: "100%",
+    width: "auto",
+    maxWidth: "100%",
+    alignSelf: "center",
     height: TABLE_CELL_HEIGHT,
     borderRadius: PHASE_LABEL_CELL_RADIUS,
     lineHeight: undefined,
     paddingVertical: 0,
-    paddingHorizontal: spacing[4],
+    paddingHorizontal: spacing[12],
     textAlign: "center",
   },
   // PRE-5 story 2.7 (AC1, AD-28, Figma `9289:17849`) : champ de la charge commune dans

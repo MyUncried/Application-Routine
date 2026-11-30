@@ -225,6 +225,13 @@ export function keyboardGlideProgress(height: number, startHeight: number, endHe
  */
 export type SheetKeyboardGlide = {
   readonly bodyTopAt: (keyboardTop: number, measuredBodyTop: number) => number;
+  /**
+   * Recette iPhone du 30/11/2026 (constat B, Hermann : « Focus sur « Pause entre les côtés » et « Récupération » : le clavier remonte
+   * mais par dessus le champ avec le focus. ») — haut du clavier (`keyboardTop`, écran) exprimé dans le repère des mesures du corps
+   * (`measuredBodyTop`). Absent : même repère (écran). Page dans une feuille native : les mesures peuvent être relatives à la feuille ;
+   * la Feuille le déduit du bas du corps, à hauteur connue au-dessus du bas de l'écran (hypothèse, à confirmer sur iPhone).
+   */
+  readonly keyboardTopIn?: (keyboardTop: number, measuredBodyTop: number) => number;
   readonly restingOffset: (offset: number) => number;
   readonly start: (from: number, to: number, endHeight: number) => void;
   readonly stop: () => void;
@@ -562,7 +569,8 @@ export function useSheetKeyboard({
       const rowTop = center - entry.rowHeight / 2;
       const rowBottom = center + entry.rowHeight / 2;
       body.measureInWindow((_bx, bodyTop) => {
-        const delta = revealDelta(rowTop, rowBottom, bodyTop, keyboardTop);
+        const localKeyboardTop = glideRef.current?.keyboardTopIn?.(keyboardTop, bodyTop) ?? keyboardTop;
+        const delta = revealDelta(rowTop, rowBottom, bodyTop, localKeyboardTop);
         if (delta === 0) return;
         scroll.scrollTo({ y: Math.max(0, offsetRef.current + delta), animated: !reduceMotionRef.current });
       });
@@ -587,7 +595,8 @@ export function useSheetKeyboard({
     const plan = () => {
       if (row === null || bodyTop === null) return;
       const top = current.bodyTopAt(keyboardTop, bodyTop);
-      const delta = revealDelta(row.top - bodyTop, row.bottom - bodyTop, 0, keyboardTop - top);
+      const localKeyboardTop = current.keyboardTopIn?.(keyboardTop, bodyTop) ?? keyboardTop;
+      const delta = revealDelta(row.top - bodyTop, row.bottom - bodyTop, 0, localKeyboardTop - top);
       if (delta <= 0) return;
       const from = offsetRef.current;
       current.start(from, from + delta, keyboardHeight);

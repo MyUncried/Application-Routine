@@ -184,13 +184,30 @@ describe("D-608 — écran « Exercice libre — Choix du mouvement »", () => {
     expect(isSelected("free-exercise-pinned-mv-new")).toBe(true);
   });
 
-  it("nom existant validé : le mouvement est choisi, sans fiche de création", async () => {
+  // Recette iPhone du 30/11/2026 (constat F, Hermann : « rechercher un mouvement, sélectionner un mouvement recherché : La fiche du
+  // mouvement s'ouvre, au lieu de valider la sélectionner et de venir sur la page des paramètres de l'exercice livre. ») : Entrée valide
+  // le mouvement trouvé et ouvre la page. [Attendu avant : le mouvement est seulement choisi, figé sur le catalogue — remplacé.]
+  it("nom existant validé : le mouvement est choisi et la page s'ouvre, sans fiche de création", async () => {
     renderScreen();
     await screen.findByTestId("free-exercise-card-mv-squats");
     fireEvent.changeText(screen.getByTestId("free-exercise-search"), "squats sautés");
     fireEvent(screen.getByTestId("free-exercise-search"), "submitEditing");
     expect(mockPush).not.toHaveBeenCalled();
-    expect(isSelected("free-exercise-pinned-mv-squats")).toBe(true);
+    expect(screen.getByTestId("free-exercise-page")).toBeTruthy();
+    expect(screen.getByText("Squats sautés", hidden)).toBeTruthy();
+  });
+
+  it("recette 30/11 (constat F) : recherche partielle à un seul résultat, Entrée → page du mouvement trouvé ; aucun résultat : fiche de création", async () => {
+    renderScreen();
+    await screen.findByTestId("free-exercise-card-mv-squats");
+    fireEvent.changeText(screen.getByTestId("free-exercise-search"), "squats");
+    fireEvent(screen.getByTestId("free-exercise-search"), "submitEditing");
+    expect(mockPush).not.toHaveBeenCalled();
+    expect(screen.getByTestId("free-exercise-page")).toBeTruthy();
+    fireEvent.press(screen.getByTestId("execution-sheet-change-movement", hidden));
+    fireEvent.changeText(await screen.findByTestId("free-exercise-search"), "zzzz");
+    fireEvent(screen.getByTestId("free-exercise-search"), "submitEditing");
+    expect(mockPush).toHaveBeenCalledTimes(1);
   });
 
   it("recette 26/11 (après-midi) : mouvement choisi en première ligne, figé sous la recherche (patron et valeurs de la zone figée des formats, D-572), absent de la liste, gardé pendant une recherche", async () => {
@@ -368,11 +385,12 @@ describe("D-608 — page « Exercice libre »", () => {
     ]) {
       expect(screen.getByTestId(id, hidden)).toBeTruthy();
     }
-    // Retour (chevron) à la place de la croix (Figma `13269:26160`) — icônes de référence rendues en dernier (nouveau rendu).
+    // Recette iPhone du 30/11/2026 (constat a, Hermann : « remplacer le bouton retour par un bouton croix ») : croix. [Retour (chevron)
+    // à la place de la croix (Figma `13269:26160`) — remplacé : `expect(pageIcon).toEqual(back)`, `not.toEqual(close)`.]
     const back: unknown = render(<KodjoIcon name="control-back" testID="reference-back" />).getByTestId("reference-back").props.source;
     const close: unknown = render(<KodjoIcon name="control-close" testID="reference-close" />).getByTestId("reference-close").props.source;
-    expect(pageIcon).toEqual(back);
-    expect(pageIcon).not.toEqual(close);
+    expect(pageIcon).toEqual(close);
+    expect(pageIcon).not.toEqual(back);
   });
 
   it("mouvement avec phases : ligne « Phases du mouvement » avec « 3 phases »", async () => {
@@ -392,8 +410,9 @@ describe("D-608 — page « Exercice libre »", () => {
     expect(FREE_EXERCISE_RECOVERY_SECONDS).toBe(30);
   });
 
-  it("« Changer » et Retour : retour au choix du mouvement", async () => {
-    renderScreen();
+  // Recette du 30/11/2026 (constat a) : la croix ferme l'exercice libre (`onClose`). [Retour au choix du mouvement — remplacé.]
+  it("« Changer » : retour au choix du mouvement ; croix : fermeture sans ajouter", async () => {
+    const { onClose, onDone } = renderScreen();
     await openPage("free-exercise-card-mv-squats");
     fireEvent.press(screen.getByTestId("execution-sheet-change-movement", hidden));
     expect(await screen.findByTestId("free-exercise-choice")).toBeTruthy();
@@ -401,7 +420,8 @@ describe("D-608 — page « Exercice libre »", () => {
     expect(isSelected("free-exercise-pinned-mv-squats")).toBe(true);
     await openPage("free-exercise-card-mv-gainage");
     fireEvent.press(screen.getByTestId("execution-sheet-cancel", hidden));
-    expect(await screen.findByTestId("free-exercise-choice")).toBeTruthy();
+    expect(onClose).toHaveBeenCalledTimes(1);
+    expect(onDone).not.toHaveBeenCalled();
   });
 
   it("parcours complet, séries identiques : ✓ remet l'exercice à la Composition (paramètres, Récupération 30″) et retire les modales", async () => {

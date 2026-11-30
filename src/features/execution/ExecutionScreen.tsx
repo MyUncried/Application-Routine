@@ -109,6 +109,9 @@ type Dialog =
   | null;
 type DialogView = Omit<ComponentProps<typeof ExecutionDialog>, "visible">;
 
+/** Recette du 30/11/2026 (d577-parcours v2) : paramètres de route facultatifs, effacés s’ils manquent à la séance suivante. */
+const CHAIN_OPTIONAL_PARAMS = ["routineId", "occurrence", "occurrenceRank", "pain"] as const;
+
 export function ExecutionScreen({
   sessionId,
   chain = null,
@@ -540,7 +543,13 @@ export function ExecutionScreen({
     // D-577 point 4 : la douleur de la première séance suit la chaîne (paramètre de route, aucune persistance).
     const next = chain !== null && finishedNormally ? nextInChain(chain, origin, chosenPain.current) : null;
     service.release();
-    if (next !== null) router.replace({ pathname: "/execution", params: next });
+    // Recette iPhone du 30/11/2026 (d577-parcours v2, Hermann : « Après la validation de la fin de la première séance la page de
+    // l'agenda ne doit pas s'afficher avant la page de démarrage de la deuxième séance. ») — cause : `replace` d'un écran présenté en
+    // modale plein écran referme la modale (l'Agenda apparaît dessous) puis présente la suivante. Désormais, la même modale reçoit les
+    // paramètres de la séance suivante ; la route remonte l'écran (clé séance et rang). [`router.replace` — remplacé.]
+    if (next !== null)
+      // Paramètres absents de la séance suivante (occurrence, douleur) : effacés.
+      router.setParams({ ...next, ...Object.fromEntries(CHAIN_OPTIONAL_PARAMS.filter((key) => !(key in next)).map((key) => [key, undefined])) });
     // Recette du 21/11/2026 (Hermann : « Après l'exécution d'une séance lancée depuis le catalogue, l'application ouvre
     // l'Agenda à la date de l'exécution ») : séance lancée hors Agenda (ni chaîne ni occurrence) et commencée ; une reprise après
     // interruption (route sans séance) garde le retour habituel.
