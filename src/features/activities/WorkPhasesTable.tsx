@@ -201,8 +201,10 @@ function WorkPhaseRow({
     <SheetMotionView
       // RC-5 : les autres lignes se décalent visiblement ; la ligne saisie est portée par `DraggableRow`.
       transition={lifted ? false : "row"}
-      raised={lifted}
-      clip={clip}
+      // Recette iPhone du 30/11/2026 (r29-libelle-focus, Hermann : « Le cadre est caché par la séparation horizontale ») : ligne de la
+      // phase en saisie au-dessus de ses voisines et sans découpe.
+      raised={lifted || active}
+      clip={clip && !active}
       // La marge des lignes porte la zone tactile de la poignée (AD-28) et le repère de ligne active.
       bleed={TABLE_ROW_INSET}
       testID={`${testID}-motion`}

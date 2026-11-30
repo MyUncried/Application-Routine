@@ -118,6 +118,11 @@ export function BeforeSessionScreen({
 
   return (
     <View style={StyleSheet.absoluteFill} accessibilityViewIsModal testID="before-session">
+      {/* Recette iPhone du 30/11/2026 (d577-parcours v2, Hermann : « Celle-ci ne doit avoir uniquement le cadre vert, centré
+          verticalement sur la page, sur un fond d'écran de la couleur du voile vert, sans aucun autre écran dessous. ») : séance
+          suivante d'un parcours — fond opaque (blanc sous les voiles : couleur du voile vert), l'écran d'exécution n'est plus visible
+          dessous. [Voiles posés sur l'écran d'exécution — remplacé pour la séance suivante.] */}
+      {mode === "NEXT" ? <View pointerEvents="none" style={[StyleSheet.absoluteFill, styles.opaqueBase]} testID="before-session-opaque-base" /> : null}
       <View pointerEvents="none" style={[StyleSheet.absoluteFill, { backgroundColor: BEFORE_SESSION.whiteVeil }]} testID="before-session-white-veil" />
       <View pointerEvents="none" style={[StyleSheet.absoluteFill, { backgroundColor: BEFORE_SESSION.greenVeil }]} testID="before-session-green-veil" />
       {/* Toucher ailleurs que sur le bouton : sans effet — la zone retient les touchers pour l'écran du fond. */}
@@ -168,6 +173,7 @@ export function BeforeSessionScreen({
 
 const styles = StyleSheet.create({
   content: { paddingHorizontal: 12 },
+  opaqueBase: { backgroundColor: "#FFFFFF" },
   back: { position: "absolute", left: 17 },
   bottomZone: { flex: 1, justifyContent: "flex-end" },
   centerZone: { flex: 1, justifyContent: "center" },

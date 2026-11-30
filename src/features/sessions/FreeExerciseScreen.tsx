@@ -141,12 +141,21 @@ export function FreeExerciseScreen({ onClose, onDone }: { readonly onClose: () =
 
   // « Un nom inexistant validé crée le mouvement » : la touche Entrée sur un nom absent du catalogue ouvre la fiche de création avec
   // ce nom ; un nom existant choisit ce mouvement.
+  // Recette iPhone du 30/11/2026 (constat F, Hermann : « exercice libre, rechercher un mouvement, sélectionner un mouvement
+  // recherché : La fiche du mouvement s'ouvre, au lieu de valider la sélection et de venir sur la page des paramètres de l'exercice
+  // libre. ») — cause retenue : la touche Entrée après une recherche partielle (« contrac », un seul résultat affiché) ouvrait la
+  // fiche de création, le nom saisi n'étant pas exactement celui d'un mouvement. Désormais, Entrée valide le mouvement trouvé et ouvre
+  // la page : nom exact, ou un seul mouvement dans les résultats. Sinon (aucun ou plusieurs résultats), la règle « un nom inexistant
+  // validé crée le mouvement » reste : la fiche de création s'ouvre. [Nom exact : mouvement seulement choisi (sans la page) — remplacé.]
   const submitName = () => {
     const name = query.trim();
     if (name === "") return;
     const same = entries.find((entry) => !entry.archived && entry.movement.name.trim().toLocaleLowerCase("fr") === name.toLocaleLowerCase("fr"));
-    if (same !== undefined) {
-      setChosen(same);
+    const found = items.flatMap((item) => (item.kind === "SINGLE" ? [item.entry] : item.members));
+    const target = same ?? (found.length === 1 ? found[0]! : undefined);
+    if (target !== undefined) {
+      setChosen(target);
+      openPage(target.movement, target.level?.rank ?? null);
       return;
     }
     router.push({ pathname: "/movement", params: { context: MOVEMENT_FREE_EXERCISE_CONTEXT, name } });
@@ -185,7 +194,8 @@ export function FreeExerciseScreen({ onClose, onDone }: { readonly onClose: () =
             });
             onDone();
           }}
-          onCancel={() => setPage(null)}
+          // Recette du 30/11/2026 (constat a) : croix de la page — ferme l'exercice libre sans l'ajouter. [Retour au choix — remplacé.]
+          onCancel={onClose}
         />
       </View>
     );

@@ -36,8 +36,9 @@ const mockBack = jest.fn(() => calls.push("back"));
 const mockDismissTo = jest.fn((target: { readonly pathname: string; readonly params: { readonly day: string } }) => calls.push(`dismissTo ${target.pathname} ${target.params.day}`));
 const mockNavigate = jest.fn();
 const mockReplace = jest.fn((target: unknown) => calls.push(`replace ${JSON.stringify(target)}`));
+const mockSetParams = jest.fn((target: unknown) => calls.push(`setParams ${JSON.stringify(target)}`));
 jest.mock("expo-router", () => ({
-  useRouter: () => ({ back: mockBack, canGoBack: () => true, replace: mockReplace, push: jest.fn(), navigate: mockNavigate, dismissTo: mockDismissTo }),
+  useRouter: () => ({ back: mockBack, canGoBack: () => true, replace: mockReplace, setParams: mockSetParams, push: jest.fn(), navigate: mockNavigate, dismissTo: mockDismissTo }),
   useFocusEffect: (effect: () => void | (() => void)) => jest.requireActual<typeof import("react")>("react").useEffect(effect, [effect]),
 }));
 jest.mock("expo-haptics", () => ({ impactAsync: jest.fn(() => Promise.resolve()), selectionAsync: jest.fn(() => Promise.resolve()), ImpactFeedbackStyle: { Light: "light", Medium: "medium", Heavy: "heavy" } }));
@@ -229,7 +230,8 @@ describe("Exécution — enchaînement des séances d'une routine (D-534)", () =
     await press("end-session-feeling-GOOD");
     await press("end-session-save");
     // release() précède la navigation : la séance suivante peut démarrer (pas d'ExecutionBlockedError).
-    expect(calls).toEqual(["release", `replace ${JSON.stringify({ pathname: "/execution", params: { sessionId: second, chain: `${first},${second}`, rank: "2" } })}`]);
+    // Recette iPhone du 30/11/2026 (d577-parcours v2) : la séance suivante est ouverte dans la même modale (`setParams`), sans passer par l'Agenda. [Attendu avant : `replace` vers « /execution » — remplacé.]
+    expect(calls).toEqual(["release", `setParams ${JSON.stringify({ sessionId: second, chain: `${first},${second}`, rank: "2" })}`]);
     expect(mockBack).not.toHaveBeenCalled();
     expect(service.current()).toBeNull();
     firstView.unmount();
@@ -269,7 +271,8 @@ describe("Exécution — enchaînement des séances d'une routine (D-534)", () =
     expect(calls).toEqual([]);
     await press("end-session-feeling-NEUTRAL");
     await press("end-session-save");
-    expect(calls).toEqual(["release", `replace ${JSON.stringify({ pathname: "/execution", params: { sessionId: second, chain: `${first},${second}`, rank: "2" } })}`]);
+    // Recette iPhone du 30/11/2026 (d577-parcours v2) : la séance suivante est ouverte dans la même modale (`setParams`), sans passer par l'Agenda. [Attendu avant : `replace` vers « /execution » — remplacé.]
+    expect(calls).toEqual(["release", `setParams ${JSON.stringify({ sessionId: second, chain: `${first},${second}`, rank: "2" })}`]);
     view.unmount();
   });
 

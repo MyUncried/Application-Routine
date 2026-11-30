@@ -173,11 +173,18 @@ describe("D-604 — modale d'un exercice d'un format à départ rapide, ouverte 
       expect(series.getByTestId("execution-sheet-row-series-count", hidden)).toBeTruthy();
       expect(series.getByTestId("execution-sheet-series-count", hidden)).toHaveTextContent(/^3(?!\d)/); // barre native du clavier rendue dans le champ sous Jest (voir plus haut)
       expect(within(screen.getByTestId("execution-sheet-frame-execution", hidden)).getByTestId("execution-sheet-row-mode", hidden)).toBeTruthy();
+    } else if (model === "UNTIL_FAILURE") {
+      // Recette iPhone du 30/11/2026 (constat G, Hermann : « Page à l'échec, modale des paramètres d'exécution : - ajouter la ligne
+      // du nombre de séries sous la ligne mode - ajouter la ligne de la pause après la série. ») : Nombre de séries dans le groupe
+      // Exécution, sous Mode ; Pause dans le groupe Séries. [Attendu avant : ni Nombre de séries ni Pause — remplacé.]
+      const execution = within(screen.getByTestId("execution-sheet-frame-execution", hidden));
+      expect(execution.getByTestId("execution-sheet-row-series-count", hidden)).toBeTruthy();
+      expect(within(screen.getByTestId("execution-sheet-frame-series", hidden)).getByTestId("execution-sheet-row-pause", hidden)).toBeTruthy();
     } else expect(screen.queryByTestId("execution-sheet-row-series-count", hidden)).toBeNull();
     const expected = new Set([
       ...(value ? ["execution-sheet-row-target"] : []),
       ...(table ? ["execution-sheet-row-series-type", "execution-sheet-row-pause"] : []),
-      ...(strength ? ["execution-sheet-row-pause"] : []),
+      ...(strength || model === "UNTIL_FAILURE" ? ["execution-sheet-row-pause"] : []),
     ]);
     // Superset : Cible et Pause selon le Mode choisi et le type de série (identiques ou variables) — non imposées ici.
     const optional = new Set(table ? ["execution-sheet-row-target", "execution-sheet-row-pause"] : []);
