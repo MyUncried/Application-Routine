@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, jest } from "@jest/globals";
-import { act, fireEvent, render, screen } from "@testing-library/react-native";
+import { act, fireEvent, render, screen, waitFor } from "@testing-library/react-native";
 import type { ReactNode } from "react";
 import { StyleSheet } from "react-native";
 
@@ -364,15 +364,18 @@ describe("ExecutionScreen — écran « Avant la séance » (D-577)", () => {
     // [Remplacé le 01/12/2026 : expect(screen.getByTestId("execution-running", { includeHiddenElements: true })).toBeTruthy();]
     expect(screen.queryByTestId("execution-running", { includeHiddenElements: true })).toBeNull();
     const fade = screen.getByTestId("before-session-fade");
-    expect(fade.props.entering).toBeDefined();
-    expect(fade.props.exiting).toBeDefined();
+    // [Remplacé le 01/12/2026 (Hermann : disparition à la même vitesse que l’apparition) : expect(fade.props.entering).toBeDefined();
+    // expect(fade.props.exiting).toBeDefined(); — fondu piloté par une seule opacité, même durée dans les deux sens.]
+    expect(fade.props.style).toBeDefined();
     expect(BEFORE_SESSION_FADE_MS).toBe(300);
     expect(screen.getByTestId("before-session-title").props.children).toBe("Alpha");
-    expect(screen.getByTestId("before-session-start-label").props.children).toBe("Appuyer pour démarrer la séance");
+    // [« Appuyer pour démarrer la séance » — remplacé le 01/12/2026 (Hermann : « Démarrer la séance »).]
+    expect(screen.getByTestId("before-session-start-label").props.children).toBe("Démarrer la séance");
     expect(service.current()).toBeNull();
     await press("execution-start");
     expect(service.current()?.plan.sessionName).toBe("Alpha");
-    expect(screen.queryByTestId("before-session")).toBeNull();
+    expect(screen.queryByTestId("before-session-fade")).toBeNull();
+    await waitFor(() => expect(screen.queryByTestId("before-session")).toBeNull());
     expect(screen.getByTestId("execution-running")).toBeTruthy();
     view.unmount();
   });

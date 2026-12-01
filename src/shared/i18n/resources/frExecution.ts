@@ -105,7 +105,8 @@ export const execution = {
     freeCircuit: "Circuit libre",
     painLabel: "Douleur ressentie avant la séance",
     painValue: (value: number) => `Douleur ${value} sur 10`,
-    startSession: "Appuyer pour démarrer la séance",
+    // Demande de Hermann du 01/12/2026 : « change le titre du bouton d’action par "Démarrer la séance" ». [« Appuyer pour démarrer la séance » — remplacé.]
+    startSession: "Démarrer la séance",
     startRoute: "Appuyer pour démarrer le parcours",
     startRank: (rank: number) => `Appuyer pour démarrer la ${rank}ème séance`,
     startDisabledHint: "Choisissez d’abord la douleur ressentie",

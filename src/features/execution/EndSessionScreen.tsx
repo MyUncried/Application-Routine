@@ -379,7 +379,9 @@ function CameraGlyph() {
 }
 
 const styles = StyleSheet.create({
-  scroll: { paddingHorizontal: 12, flexGrow: 1, justifyContent: "flex-end" },
+  // Demande de Hermann du 01/12/2026 : « centre verticalement le cadre de la séance terminée » — cadre centré entre le haut
+  // (zone sûre + 40) et le bouton du bas, comme l’écran « Avant la séance ». [Ancré en bas (« flex-end ») — remplacé.]
+  scroll: { paddingHorizontal: 12, flexGrow: 1, justifyContent: "center" },
   card: { borderRadius: 20, paddingHorizontal: 12, paddingTop: 34, paddingBottom: 16 },
   symbol: { position: "absolute", top: -22, alignSelf: "center", width: 44, height: 44, alignItems: "center", justifyContent: "center" },
   symbolScale: { transform: [{ scale: 44 / 28 }] },

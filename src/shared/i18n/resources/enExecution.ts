@@ -117,7 +117,7 @@ export const execution: Widen<typeof frExecution> = {
     freeCircuit: "Free circuit",
     painLabel: "Pain felt before the workout",
     painValue: (value: number) => `Pain ${value} out of 10`,
-    startSession: "Tap to start the workout",
+    startSession: "Start the workout", // [« Tap to start the workout » — remplacé le 01/12/2026, aligné sur le français.]
     startRoute: "Tap to start the track",
     startRank: (rank: number) => `Tap to start the ${rank}${ordinalSuffixEn(rank)} workout`,
     startDisabledHint: "Choose the pain felt first",
