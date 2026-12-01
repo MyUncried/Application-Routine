@@ -37,6 +37,9 @@ export type BeforeSessionMode = "FULL" | "PAIN_ONLY" | "NEXT";
 
 const t = strings.execution;
 
+/** Marge égale au-dessus (sous le rond Retour) et au-dessous (au-dessus du bouton) du bloc centré. */
+const BLOCK_GAP = 16;
+
 export const BEFORE_SESSION = {
   whiteVeil: "rgba(255, 255, 255, 0.5)",
   blueVeil: "#BFCBE0",
@@ -77,12 +80,12 @@ export function BeforeSessionScreen({
   const withList = mode !== "PAIN_ONLY";
   const withDismiss = mode === "FULL" && !withPain;
   const ready = !withPain || pain !== null;
-  // Figma : rond Retour de 38 à y = 51 (zone de 48 à y = 46) sur un iPhone de 62 pt de marge haute ; cadre 12 sous le rond.
+  // Figma : rond Retour de 38 à y = 51 (zone de 48 à y = 46) sur un iPhone de 62 pt de marge haute ; bloc centré entre le rond Retour et le bouton (marges égales, BLOCK_GAP).
   const backTop = Math.max(insets.top - 11, 8);
-  const topLimit = backTop + 38 + 12;
-  // Bouton primaire à sa position standard (DSF § 5 : y = 802 sur 874, soit 24 pt sous le bouton) ; 20 pt entre le cadre et le bouton.
+  const topLimit = backTop + 38 + BLOCK_GAP;
+  // Bouton primaire à sa position standard (DSF § 5 : y = 802 sur 874, soit 24 pt sous le bouton) .
   const buttonBottom = Math.max(insets.bottom - 10, 16);
-  const bottomLimit = buttonBottom + 48 + 20;
+  const bottomLimit = buttonBottom + 48 + BLOCK_GAP;
 
   const card: ReactNode = (
     <View style={[styles.card, withDismiss ? styles.cardAttached : null]} testID="before-session-list-card">
@@ -130,7 +133,7 @@ export function BeforeSessionScreen({
         onStartShouldSetResponder={() => true}
         testID={`before-session-${mode}`}
       >
-        <View style={mode === "FULL" ? styles.bottomZone : styles.centerZone}>
+        <View style={styles.centerZone}>
           <View style={styles.cardColumn}>
             {card}
             {withDismiss ? (
@@ -173,7 +176,6 @@ export function BeforeSessionScreen({
 const styles = StyleSheet.create({
   content: { paddingHorizontal: 12 },
   back: { position: "absolute", left: 17 },
-  bottomZone: { flex: 1, justifyContent: "flex-end" },
   centerZone: { flex: 1, justifyContent: "center" },
   cardColumn: { flexShrink: 1 },
   card: { backgroundColor: BEFORE_SESSION.card, borderRadius: 20, flexShrink: 1, paddingBottom: 20, zIndex: 1 },
