@@ -25,7 +25,7 @@ import { colors } from "@/shared/ui/tokens";
 import { compositionFingerprint, painColor, parsePain, sessionOutline, startScreenMode } from "../beforeSession";
 import { BeforeSessionScreen } from "../BeforeSessionScreen";
 import { nextInChain, parseChain, type ExecutionChain, type ExecutionOrigin } from "../executionChain";
-import { CHAIN_AUTO_NEXT_MS, ExecutionScreen } from "../ExecutionScreen";
+import { BEFORE_SESSION_FADE_MS, CHAIN_AUTO_NEXT_MS, ExecutionScreen } from "../ExecutionScreen";
 import { ExecutionService } from "../ExecutionService";
 import { ExecutionServiceContext } from "../ExecutionServiceContext";
 import { setStartScreenBackendForTests, startScreenStore } from "../startScreenStore";
@@ -354,17 +354,26 @@ describe("ExecutionScreen — écran « Avant la séance » (D-577)", () => {
     jest.restoreAllMocks();
   });
 
-  it("séance seule : écran affiché sur l'écran d'exécution en fond, titre = nom de la séance ; le départ lance la séance", async () => {
+  // Recette iPhone du 01/12/2026 (Hermann, constat d : « il ne doit pas y avoir de fond d'écran, ce n'est plus un voile c'est un écran
+  // qui apparaît et disparaît en fondu ») : aucun écran d'exécution dessous ; apparition et disparition en fondu.
+  // [Titre « séance seule : écran affiché sur l'écran d'exécution en fond, … » — remplacé le 01/12/2026.]
+  it("séance seule : écran seul, sans écran d'exécution en fond, en fondu ; titre = nom de la séance ; le départ lance la séance", async () => {
     const { service, show, first } = await setup();
     const view = show(first);
     expect(await screen.findByTestId("before-session-FULL")).toBeTruthy();
-    expect(screen.getByTestId("execution-running", { includeHiddenElements: true })).toBeTruthy();
+    // [Remplacé le 01/12/2026 : expect(screen.getByTestId("execution-running", { includeHiddenElements: true })).toBeTruthy();]
+    expect(screen.queryByTestId("execution-running", { includeHiddenElements: true })).toBeNull();
+    const fade = screen.getByTestId("before-session-fade");
+    expect(fade.props.entering).toBeDefined();
+    expect(fade.props.exiting).toBeDefined();
+    expect(BEFORE_SESSION_FADE_MS).toBe(300);
     expect(screen.getByTestId("before-session-title").props.children).toBe("Alpha");
     expect(screen.getByTestId("before-session-start-label").props.children).toBe("Appuyer pour démarrer la séance");
     expect(service.current()).toBeNull();
     await press("execution-start");
     expect(service.current()?.plan.sessionName).toBe("Alpha");
     expect(screen.queryByTestId("before-session")).toBeNull();
+    expect(screen.getByTestId("execution-running")).toBeTruthy();
     view.unmount();
   });
 
@@ -519,6 +528,10 @@ describe("ExecutionScreen — écran « Avant la séance » (D-577)", () => {
     await press("execution-start");
     await ctx.advance(20);
     expect(screen.getByTestId("end-session-COMPLETED")).toBeTruthy();
+    // Recette iPhone du 01/12/2026 (Hermann, constat c : « il ne faut pas de fond d'écran derrière le voile » ; « n'affiche pas l'écran
+    // de synthèse des résultats de la séance, cela fait doublon ») : ni écran d'exécution ni ancienne synthèse sous l'écran de fin.
+    expect(screen.queryByTestId("execution-end", { includeHiddenElements: true })).toBeNull();
+    expect(screen.queryByTestId("execution-running", { includeHiddenElements: true })).toBeNull();
     expect(screen.getByTestId("end-session-title").props.children).toBe("Séance terminée");
     expect(screen.getByTestId("end-session-exercises").props.children).toBe("1 / 1");
     expect(screen.getByTestId("end-session-pain-scale")).toBeTruthy();

@@ -506,6 +506,45 @@ describe("Formats à tableau — écran unique, sans questionnaire (décision de
     expect(StyleSheet.flatten(screen.getByTestId("format-objective-0").props.style)).toMatchObject({ fontSize: 12 });
   });
 
+  // Recette iPhone du 01/12/2026 (r30-echec-charge, Hermann : « toucher 12 kg ne permet pas de le modifier » ; v2 : « Pas de focus quand
+  // on appuie sur le champ kg ») : la charge « (12 kg) » sous « À l'échec » reçoit le toucher (plus de `pointerEvents="none"`) ; la
+  // saisie reste après la fermeture du clavier et à l'enregistrement. Renforcement inchangé (atteinte par Précédent / Suivant).
+  // Jest ne joue pas le test de toucher natif iOS : vérification à refaire sur iPhone.
+  it("À l'échec : toucher « (12 kg) » sous « À l'échec » donne le focus à la charge ; la nouvelle valeur reste (r30-echec-charge)", async () => {
+    const draftRef = await open("UNTIL_FAILURE");
+    await pick("Squ", "mv-squats");
+    await inSheet(0, () => {
+      fireEvent.press(screen.getByTestId("execution-sheet-load-control-WITH"));
+      enterExecutionSheetValue("execution-sheet-load-input", 12, "integer");
+    });
+    const charge = screen.getByTestId("format-line-0-load");
+    expect(charge.props.value).toBe("(12 kg)");
+    expect(charge.props.pointerEvents).not.toBe("none");
+    expect(charge.props.editable).not.toBe(false);
+    expect(charge.props.keyboardType).toBe("decimal-pad");
+    // Frappe native : « 15 » saisi au curseur, devant l'unité (« 12 kg » → « 1215 kg ») ; la première frappe remplace la valeur.
+    fireEvent(charge, "focus");
+    expect(shown("line-0-load")).toBe("12 kg");
+    fireEvent.changeText(screen.getByTestId("format-line-0-load"), "1215 kg");
+    fireEvent(screen.getByTestId("format-line-0-load"), "blur");
+    expect(shown("line-0-load")).toBe("(15 kg)");
+    await act(async () => {
+      fireEvent.press(screen.getByTestId("format-save"));
+    });
+    const series = draftRef.current.exercises[0]!.executionParameters.series;
+    expect(series.kind === "UNIFORM" ? series.loadKg : null).toBe(15);
+  });
+
+  it("Renforcement : la charge sous l'Objectif reste atteinte par Précédent / Suivant seulement (inchangé, r30-echec-charge)", async () => {
+    await open("STRENGTH");
+    await pick("Squ", "mv-squats");
+    await inSheet(0, () => {
+      fireEvent.press(screen.getByTestId("execution-sheet-load-control-WITH"));
+      enterExecutionSheetValue("execution-sheet-load-input", 12, "integer");
+    });
+    expect(screen.getByTestId("format-line-0-load").props.pointerEvents).toBe("none");
+  });
+
   it("Séparateurs : le trait de chaque ligne est posé au-dessus de la ligne du nom, sur toute sa largeur (recette du 16/11/2026)", async () => {
     await open("TABATA");
     await pick("Squ", "mv-squats");

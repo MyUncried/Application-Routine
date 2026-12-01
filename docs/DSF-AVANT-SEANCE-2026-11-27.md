@@ -8,7 +8,7 @@ Références Figma (page Prototype MVP, 402 × 874) : « P-Avant la séance — 
 
 ## 1. Principe
 
-Un seul écran, deux versions, affiché avant l'écran d'exécution : le premier écran d'exécution de la séance reste visible en fond, estompé, sous deux voiles ; le contenu est porté par un grand cadre vert. Cet écran fusionne l'ancien écran « Avant la séance » et l'ancien écran de transition entre séances (encadré vert plein, DSF Agenda § 7).
+Un seul écran, deux versions, affiché avant l'écran d'exécution : le premier écran d'exécution de la séance reste visible en fond, estompé, sous deux voiles [Remplacé le 01/12/2026 (Hermann, D-627) : écran seul, sans l'écran d'exécution dessous, qui apparaît et disparaît en fondu] ; le contenu est porté par un grand cadre vert. Cet écran fusionne l'ancien écran « Avant la séance » et l'ancien écran de transition entre séances (encadré vert plein, DSF Agenda § 7).
 
 | | Première séance (`8921:35275`) | Séances suivantes (`12716:25405`) |
 |---|---|---|

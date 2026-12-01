@@ -21,6 +21,7 @@ import {
   Text,
   View,
 } from "react-native";
+import Reanimated, { FadeIn, FadeOut, ReduceMotion } from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { formatLocalDate } from "@/domain/planning/Routine";
@@ -30,14 +31,11 @@ import { DEATH_BY_PILOT, type DeathByLocal } from "@/domain/execution/policies/d
 import { EMOM_PILOT, type EmomLocal } from "@/domain/execution/policies/emom";
 import { FOR_TIME_PILOT, type ForTimeLocal } from "@/domain/execution/policies/forTime";
 import {
-  amrapRoundLeafOf,
-  formatKindOfLeaf,
   planLeafOf,
   projectExecution,
   type ExecutionProjection,
   type NextView,
 } from "@/domain/execution/projection";
-import { roundMovementOf, seriesLines, type OccurrenceResult } from "@/domain/execution/results";
 import type { Profile } from "@/domain/preferences/Profile";
 import { profileGuidance } from "@/domain/preferences/Profile";
 import { parseGuidanceSettings } from "@/domain/preferences/guidanceSettings";
@@ -91,17 +89,13 @@ const RELEASE_AUDIO_AFTER_END_MS = 4000;
  * - Commandes : Réinitialiser (confirmation ; l'Exécution est suspendue pendant la modale), Pause (modale
  *   Reprendre / Arrêter, seule voie d'arrêt), Exercice suivant (confirmation avant le terme d'une étape
  *   chronométrée, `Partielle`) ; Continuer sur un Point d'arrêt. Aucun retour vers un Exercice passé.
- * - Fin : fin minimale (statut, Exercices exécutés) ; la Synthèse appartient à une tranche ultérieure.
+ * - Fin : écran de fin de séance seul (D-613, D-615) ; l'ancienne synthèse n'est plus affichée (recette du 01/12/2026, D-616).
+ *   [Fin minimale (statut, Exercices exécutés), la Synthèse appartenant à une tranche ultérieure — remplacé le 01/12/2026.]
  * - Retour système et geste de retour inactifs pendant l'Exécution : aucun abandon silencieux du moteur.
  *
  * Rendu : hiérarchie et commandes du contrat ; la conformité visuelle aux nœuds Figma (Roboto Condensed,
  * chrono circulaire, progression segmentée par Tours) reste à qualifier sur iPhone.
  */
-
-/** Synthèse de la séance : ligne d'un Exercice exécuté, ou tours d'un bloc AMRAP regroupés (recette du 18/11/2026, amrap-1). */
-type EndGroup =
-  | { readonly kind: "ROW"; readonly occurrence: OccurrenceResult }
-  | { readonly kind: "AMRAP"; readonly block: string; readonly singleMovement: boolean; readonly occurrences: OccurrenceResult[] };
 
 type Dialog =
   | { readonly kind: "RESET"; readonly target: string }
@@ -599,7 +593,6 @@ export function ExecutionScreen({
     void service.dispatch({ type: "NEXT", confirmed: true }, stepTarget);
   }, [intermediate, phase, status, stepTarget, service]);
 
-  const endedNormally = active !== null && active.state.status === "FINISHED" && active.state.finish?.reason === "COMPLETED";
   // Décision de Hermann du 27/11/2026 (point 2 : « Le même écran de fin, complet, s'affiche à chaque fin de séance », « y compris dans un
   // parcours enchaîné ») : la séance intermédiaire terminée passe par l'écran de fin ; « Enregistrer » ouvre la séance suivante.
   // [Ouverture automatique de la séance suivante après CHAIN_AUTO_NEXT_MS (recette du 20/11/2026, constat F) — remplacé.]
@@ -739,149 +732,22 @@ export function ExecutionScreen({
 
   // —————————————————————————————— fin minimale
   if (active !== null && (projection === null || projection.status === "FINISHED")) {
-    const status = active.businessStatus ?? "INTERRUPTED";
     const occurrences = service.occurrences();
     const partials = service.partialRepetitions();
-    const emomOccurrence = (occurrence: OccurrenceResult) => formatKindOfLeaf(active.plan, occurrence.series[0]?.key ?? "") === "EMOM";
-    // Recette du 18/11/2026 (Hermann, amrap-1 : « Synthèse d'exercice, ne pas répéter le nom de l'exercice si c'est le même : Un exercice :
-    // Une ligne avec le nom de l'exercice puis par tour : Tour X + Nb de répétitions + Durée ; plusieurs exercices : une ligne par Tour X
-    // puis par mouvement : Nb de répétitions + durée ») : les tours d'un bloc AMRAP sont regroupés. [Une ligne « Nom · Tour X » par tour,
-    // statut et temps — remplacé pour l'AMRAP.] Buy-in et autres formats inchangés.
-    const groups: EndGroup[] = [];
-    for (const occurrence of occurrences) {
-      const round = amrapRoundLeafOf(active.plan, occurrence.series[0]?.key ?? "");
-      const last = groups[groups.length - 1];
-      if (round === null) groups.push({ kind: "ROW", occurrence });
-      else if (last !== undefined && last.kind === "AMRAP" && last.block === round.block) last.occurrences.push(occurrence);
-      else groups.push({ kind: "AMRAP", block: round.block, singleMovement: round.singleMovement, occurrences: [occurrence] });
-    }
-    const roundMovementText = (occurrence: OccurrenceResult) => {
-      const done = roundMovementOf(occurrence, (key) => amrapRoundLeafOf(active.plan, key)?.leaf, partials);
-      return [done.repetitions === null ? null : t.repetitions(done.repetitions), formatClock(done.activeMs)].filter((part): part is string => part !== null).join(" · ");
-    };
-    const nameOfOccurrence = (occurrence: OccurrenceResult) => active.plan.exercises[occurrence.exerciseId]?.name ?? "";
-    const tourOfOccurrence = (occurrence: OccurrenceResult) => occurrence.context?.circuit?.tour ?? 0;
-    const amrapGroup = (group: Extract<EndGroup, { kind: "AMRAP" }>) => {
-      if (group.singleMovement)
-        return (
-          <View key={group.block} style={styles.endRow} testID={`execution-end-amrap-${group.block}`}>
-            <Text style={styles.endRowName} numberOfLines={1}>
-              {nameOfOccurrence(group.occurrences[0]!)}
-            </Text>
-            {group.occurrences.map((occurrence) => (
-              <Text key={occurrence.occurrenceKey} style={styles.endRowStatus} testID={`execution-end-round-${occurrence.occurrenceKey}`}>
-                {`${t.tour} ${tourOfOccurrence(occurrence)} · ${roundMovementText(occurrence)}`}
-              </Text>
-            ))}
-          </View>
-        );
-      const tours = [...new Set(group.occurrences.map(tourOfOccurrence))];
-      return (
-        <View key={group.block} testID={`execution-end-amrap-${group.block}`}>
-          {tours.map((tour) => (
-            <View key={tour} style={styles.endRow} testID={`execution-end-tour-${group.block}-${tour}`}>
-              <Text style={styles.endRowName} numberOfLines={1}>
-                {`${t.tour} ${tour}`}
-              </Text>
-              {group.occurrences
-                .filter((occurrence) => tourOfOccurrence(occurrence) === tour)
-                .map((occurrence) => (
-                  <Text key={occurrence.occurrenceKey} style={styles.endRowStatus} testID={`execution-end-round-${occurrence.occurrenceKey}`}>
-                    {`${nameOfOccurrence(occurrence)} · ${roundMovementText(occurrence)}`}
-                  </Text>
-                ))}
-            </View>
-          ))}
-        </View>
-      );
-    };
-    const endView = (
-      <View style={[styles.screen, paddings]} testID="execution-end">
-        <Text style={styles.sessionName}>{active.plan.sessionName}</Text>
-        <Text
-          style={styles.endTitle}
-          accessibilityRole="header"
-          testID="execution-end-status"
-        >
-          {t.end[status]}
-        </Text>
-        <Text style={styles.endElapsed}>
-          {t.elapsed} {formatClock(projection?.sessionElapsedMs ?? 0)}
-        </Text>
-        <ScrollView
-          style={styles.endList}
-          contentContainerStyle={styles.endListContent}
-        >
-          {groups.map((group) => group.kind === "AMRAP" ? amrapGroup(group) : ((occurrence) => (
-            <View
-              key={occurrence.occurrenceKey}
-              style={styles.endRow}
-              testID={`execution-end-row-${occurrence.occurrenceKey}`}
-            >
-              <Text style={styles.endRowName} numberOfLines={1}>
-                {active.plan.exercises[occurrence.exerciseId]?.name ?? ""}
-                {occurrence.context?.circuit
-                  ? ` · ${t.tour} ${occurrence.context.circuit.tour}`
-                  : ""}
-              </Text>
-              <Text style={styles.endRowStatus}>
-                {occurrence.status === "PARTIAL"
-                  ? t.end.exercisePartial
-                  : t.end.exerciseCompleted}{" "}
-                {/* Recette du 15/11/2026 (g7) : répétitions saisies pour la série interrompue. */}
-                {emomOccurrence(occurrence)
-                  ? ""
-                  : `${occurrence.series
-                      .flatMap((step) => (partials.has(step.key) ? [partials.get(step.key)!] : []))
-                      .map((count) => `· ${t.repetitions(count)} `)
-                      .join("")}· ${formatClock(occurrence.activeMs)}`}
-              </Text>
-              {/* Recette EMOM du 18/11/2026 (Hermann : « Séance terminée, appui suivant à chaque série : le récapitulatif n'indique qu'une
-                  minute, pas les séries ni les répétitions » ; « Synthèse : mettre chaque série sur une ligne avec statut, nombre de séries /
-                  objectif ») : en EMOM, une ligne par Série — statut, réalisé / objectif ; le temps de travail cumulé n'est plus affiché.
-                  [Statut et temps actif de l'Exercice seuls — remplacé pour l'EMOM.] */}
-              {emomOccurrence(occurrence)
-                ? seriesLines(occurrence, (key) => planLeafOf(active.plan, key), partials).map((line) => (
-                    <Text key={line.series} style={styles.endRowStatus} testID={`execution-end-series-${occurrence.occurrenceKey}-${line.series}`}>
-                      {t.end.seriesLine(
-                        line.series,
-                        line.terminated ? t.end.exerciseCompleted : t.end.seriesNotTerminated,
-                        line.done === null ? "–" : line.mode === "DURATION" ? formatClock(line.done) : String(line.done),
-                        typeof line.target !== "number" ? undefined : line.mode === "DURATION" ? formatClock(line.target) : t.repetitions(line.target),
-                      )}
-                    </Text>
-                  ))
-                : null}
-            </View>
-          ))(group.occurrence))}
-        </ScrollView>
-        {/* Recette du 20/11/2026 (constat F — Hermann : « retirer le bouton "Terminer" de l'écran de "Séance terminée" des
-            séances intermédiaires ») : la séance suivante s'ouvre seule après CHAIN_AUTO_NEXT_MS. Une séance intermédiaire
-            arrêtée termine le parcours et garde son bouton. [Fermer ouvrait tout de suite la séance suivante — remplacé.] */}
-        {intermediate && endedNormally ? null : (
-          <Pressable
-            onPress={close}
-            accessibilityRole="button"
-            accessibilityLabel={t.close}
-            style={styles.startButton}
-            testID="execution-close"
-          >
-            <Text style={styles.startLabel}>{t.close}</Text>
-          </Pressable>
-        )}
-      </View>
-    );
-    // D-578 à D-581 (27/11/2026) : écran de fin de séance posé au-dessus de l'écran de la séance (rendu en fond, inerte), à la fin de
-    // chaque séance, parcours enchaîné compris (décision de Hermann du 27/11/2026, point 2). [Séance intermédiaire sans écran de fin,
+    // Recette iPhone du 01/12/2026 (Hermann, constat c : « n'affiche pas l'écran de synthèse des résultats de la séance, cela fait
+    // doublon ») : l'ancienne synthèse (« fin minimale » : statut, durée, liste des exercices et de leurs tours ou séries, bouton
+    // Fermer) n'est plus rendue ; l'écran de fin de séance (D-613, D-615) la remplace seul (D-616). [Synthèse rendue en fond, sous les
+    // voiles de l'écran de fin (regroupement AMRAP du 18/11/2026, lignes de série EMOM, bouton Fermer) — remplacé le 01/12/2026.]
+    // D-578 à D-581 (27/11/2026) : écran de fin de séance [posé au-dessus de l'écran de la séance (rendu en fond, inerte) — remplacé le
+    // 01/12/2026 : seul, sans fond], à la fin de chaque séance, parcours enchaîné compris (décision de Hermann du 27/11/2026, point 2). [Séance intermédiaire sans écran de fin,
     // transition automatique — remplacé.]
     const values = capturedValues(active.plan, occurrences, partials, (key) => planLeafOf(active.plan, key));
     const tally = exerciseTally(occurrences, plannedExerciseCount(prepared?.status === "ready" ? prepared.snapshot : null));
     const executionId = active.executionId;
+    // Recette iPhone du 01/12/2026 (Hermann, constat c : « il ne faut pas de fond d'écran derrière le voile (faire comme pour la page de
+    // démarrage) ») : plus rien n'est rendu sous l'écran de fin. [Écran de la séance rendu en fond, inerte — remplacé le 01/12/2026.]
     return (
       <View style={styles.beforeSessionHost} testID="execution-end-host">
-        <View style={styles.beforeSessionHost} pointerEvents="none">
-          {endView}
-        </View>
         <EndSessionScreen
           state={endStateOf(active.businessStatus)}
           startedAt={new Date(active.state.startedAtMs ?? service.now())}
@@ -1933,27 +1799,49 @@ export function ExecutionScreen({
       />
     </View>
   );
-  if (preview === null || beforeMode === null || beforeMode === "NONE" || prepared?.status !== "ready") return body;
-  // D-577 : écran « Avant la séance » au-dessus de l'écran d'exécution (fond inerte, masqué aux lecteurs d'écran).
+  // D-577 : écran « Avant la séance ».
+  // Recette iPhone du 01/12/2026 (Hermann, constat d : « il ne doit pas y avoir de fond d'écran, ce n'est plus un voile c'est un écran
+  // qui apparaît et disparaît en fondu ») : l'écran d'exécution n'est plus rendu dessous ; l'écran « Avant la séance » apparaît en
+  // fondu et, au départ, disparaît en fondu au-dessus de l'écran d'exécution qui s'affiche. Même hôte dans les deux cas, pour que le
+  // fondu de sortie se joue. [Écran d'exécution rendu en fond, inerte et masqué aux lecteurs d'écran, sans fondu — remplacé le 01/12/2026.]
   const rank = chain?.rank ?? 1;
+  const before =
+    preview !== null && beforeMode !== null && beforeMode !== "NONE" && prepared?.status === "ready" ? (
+      <Reanimated.View
+        key="before-session"
+        entering={BEFORE_SESSION_FADE_IN}
+        exiting={BEFORE_SESSION_FADE_OUT}
+        style={StyleSheet.absoluteFill}
+        testID="before-session-fade"
+      >
+        <BeforeSessionScreen
+          mode={beforeMode}
+          title={prepared.plan.sessionName}
+          initialDismiss={dismissedBefore}
+          lines={outline}
+          painOption={painOption === true}
+          startLabel={rank >= 2 ? t.beforeSession.startRank(rank) : chain !== null ? t.beforeSession.startRoute : t.beforeSession.startSession}
+          onBack={() => router.back()}
+          onStart={startFromBefore}
+        />
+      </Reanimated.View>
+    ) : null;
   return (
-    <View style={styles.beforeSessionHost} testID="execution-screen">
-      <View style={styles.beforeSessionHost} pointerEvents="none" importantForAccessibility="no-hide-descendants" accessibilityElementsHidden>
-        {body}
-      </View>
-      <BeforeSessionScreen
-        mode={beforeMode}
-        title={prepared.plan.sessionName}
-        initialDismiss={dismissedBefore}
-        lines={outline}
-        painOption={painOption === true}
-        startLabel={rank >= 2 ? t.beforeSession.startRank(rank) : chain !== null ? t.beforeSession.startRoute : t.beforeSession.startSession}
-        onBack={() => router.back()}
-        onStart={startFromBefore}
-      />
+    <View style={styles.beforeSessionHost} {...(before === null ? {} : { testID: "execution-screen" })}>
+      {before === null ? body : null}
+      {before}
     </View>
   );
 }
+
+/**
+ * Recette iPhone du 01/12/2026 (constat d) : durée du fondu d'apparition et de disparition de l'écran « Avant la séance ». Aucune durée
+ * n'est documentée : choix technique, proche du fondu du voile du Point d'arrêt (`VEIL_FADE_MS`, 250 ms). Mouvement réduit du système
+ * respecté (fondu supprimé), comme les autres fondus Reanimated de l'application.
+ */
+export const BEFORE_SESSION_FADE_MS = 300;
+const BEFORE_SESSION_FADE_IN = FadeIn.duration(BEFORE_SESSION_FADE_MS).reduceMotion(ReduceMotion.System);
+const BEFORE_SESSION_FADE_OUT = FadeOut.duration(BEFORE_SESSION_FADE_MS).reduceMotion(ReduceMotion.System);
 
 /**
  * Recette e1 du 12/11/2026 (Hermann, c : « Disparition et apparition de tous les textes et symboles ou contrôles en
@@ -2513,17 +2401,6 @@ const styles = StyleSheet.create({
     gap: spacing[16],
   },
   notice: { ...type.body, color: colors.textSecondary, textAlign: "center" },
-  startButton: {
-    minHeight: 48,
-    minWidth: 200,
-    borderRadius: 24,
-    backgroundColor: colors.primary,
-    alignItems: "center",
-    justifyContent: "center",
-    paddingHorizontal: spacing[24],
-    alignSelf: "center",
-  },
-  startLabel: { ...type.button, color: colors.background },
   estimate: { ...type.supporting, color: colors.textSecondary },
   route: { alignSelf: "stretch", marginTop: spacing[24], paddingHorizontal: spacing[24], gap: spacing[8] },
   routeTitle: { ...type.body, fontFamily: "Inter_600SemiBold", fontWeight: "600", color: colors.textPrimary },
@@ -2730,27 +2607,6 @@ const styles = StyleSheet.create({
   // Pause 56 du For time : export de 71,56 avec ombre (débord 7,78 à gauche, 6,22 en haut).
   pauseSmallIcon: { width: 71.5556, height: 71.5556, marginLeft: -7.7778, marginTop: -6.2222 },
   commandDisabled: { opacity: 0.4 },
-  endTitle: {
-    ...type.activityTitle,
-    color: colors.textPrimary,
-    textAlign: "center",
-    marginTop: spacing[32],
-  },
-  endElapsed: {
-    ...type.body,
-    color: colors.textSecondary,
-    textAlign: "center",
-    marginTop: spacing[8],
-  },
-  endList: { flex: 1, marginTop: spacing[24] },
-  endListContent: { gap: spacing[8], paddingBottom: spacing[16] },
-  endRow: {
-    paddingVertical: spacing[8],
-    borderBottomWidth: StyleSheet.hairlineWidth,
-    borderBottomColor: colors.divider,
-  },
-  endRowName: { ...type.label, color: colors.textPrimary },
-  endRowStatus: { ...type.supporting, color: colors.textSecondary },
 });
 
 /**

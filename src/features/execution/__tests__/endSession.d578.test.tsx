@@ -170,6 +170,8 @@ describe("EndSessionScreen (D-578 à D-581)", () => {
     expect(StyleSheet.flatten(screen.getByTestId("end-session-card").props.style).backgroundColor).toBe(card);
     expect(StyleSheet.flatten(screen.getByTestId("end-session-veil").props.style).backgroundColor).toBe(veil);
     expect(StyleSheet.flatten(screen.getByTestId("end-session-white-veil").props.style).backgroundColor).toBe("rgba(255, 255, 255, 0.5)");
+    // Recette iPhone du 01/12/2026 (constat c) : fond blanc opaque sous les voiles, aucun écran visible derrière.
+    expect(StyleSheet.flatten(screen.getByTestId("end-session-opaque-base").props.style).backgroundColor).toBe("#FFFFFF");
     // Ni bouton Retour, ni nom de séance, ni effort perçu 1–10, ni localisation de la douleur (D-578, D-581).
     expect(screen.queryByTestId("execution-back")).toBeNull();
     expect(screen.queryByText(/effort/i)).toBeNull();
