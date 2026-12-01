@@ -747,8 +747,13 @@ export function ExecutionScreen({
     const executionId = active.executionId;
     // Recette iPhone du 01/12/2026 (Hermann, constat c : « il ne faut pas de fond d'écran derrière le voile (faire comme pour la page de
     // démarrage) ») : plus rien n'est rendu sous l'écran de fin. [Écran de la séance rendu en fond, inerte — remplacé le 01/12/2026.]
+    // Hermann, 01/12/2026 : « Apparition / disparition de la page de synthèse de séance : est ce la même vitesse que pour la page de
+    // démarrage ? Si non, il faut l’aligner. » — l’écran de fin apparaît en fondu et, après Enregistrer, disparaît en fondu (même
+    // durée, BEFORE_SESSION_FADE_MS) avant la sortie. [Apparition et retrait instantanés — remplacé le 01/12/2026.]
     return (
       <View style={styles.beforeSessionHost} testID="execution-end-host">
+        <ScreenFade testID="end-session-fade">
+          {(fadeOut) => (
         <EndSessionScreen
           state={endStateOf(active.businessStatus)}
           startedAt={new Date(active.state.startedAtMs ?? service.now())}
@@ -772,9 +777,11 @@ export function ExecutionScreen({
             if (photoUri !== null && photoUri !== photoPath) deleteSessionPhoto(photoUri);
             // Point 3 : dans un parcours, la douleur « avant » de la séance suivante est la douleur ressentie saisie ici.
             if (input.painAfter !== null) chosenPain.current = input.painAfter;
-            close();
+            fadeOut(close);
           }}
         />
+          )}
+        </ScreenFade>
       </View>
     );
   }
@@ -1840,6 +1847,29 @@ export const BEFORE_SESSION_FADE_MS = 300;
  * à la disparition, le dernier écran reste affiché, inerte, le temps du fondu, puis il est retiré.
  * [Animations d’entrée et de sortie FadeIn / FadeOut de Reanimated — remplacé : la sortie paraissait plus rapide.]
  */
+/**
+ * Écran de fin de séance (Hermann, 01/12/2026) : même fondu que l’écran de démarrage — apparition à l’affichage, disparition sur
+ * demande (`fadeOut(then)`), puis `then` une fois l’écran devenu transparent. Mouvement réduit du système respecté.
+ */
+function ScreenFade({ testID, children }: { readonly testID: string; readonly children: (fadeOut: (then: () => void) => void) => ReactNode }) {
+  const opacity = useSharedValue(0);
+  const config = { duration: BEFORE_SESSION_FADE_MS, reduceMotion: ReduceMotion.System };
+  useEffect(() => {
+    opacity.value = withTiming(1, { duration: BEFORE_SESSION_FADE_MS, reduceMotion: ReduceMotion.System });
+  }, [opacity]);
+  const fadeOut = (then: () => void) => {
+    opacity.value = withTiming(0, config, (finished) => {
+      if (finished === true) scheduleOnRN(then);
+    });
+  };
+  const style = useAnimatedStyle(() => ({ opacity: opacity.value }));
+  return (
+    <Reanimated.View style={[StyleSheet.absoluteFill, style]} testID={testID}>
+      {children(fadeOut)}
+    </Reanimated.View>
+  );
+}
+
 function BeforeSessionFade({ children }: { readonly children: ReactNode }) {
   const shown = children !== null && children !== undefined && children !== false;
   const last = useRef<ReactNode>(null);

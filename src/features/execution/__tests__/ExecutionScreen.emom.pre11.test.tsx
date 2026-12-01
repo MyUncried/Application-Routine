@@ -1,7 +1,7 @@
 import { describe, expect, it, jest } from "@jest/globals";
 import { act, fireEvent, render, screen } from "@testing-library/react-native";
 import type { ReactNode } from "react";
-import { AppState, type AppStateStatus } from "react-native";
+import { AppState, StyleSheet, type AppStateStatus } from "react-native";
 
 import { durationParameters, repetitionParameters, uniformParameters } from "@/domain/activities/testing/executionParametersFixtures";
 import { exerciseActivity, structuredSession } from "@/domain/execution/testing/simulation";
@@ -167,6 +167,8 @@ describe("PRE-11 T2 — EMOM à l'écran", () => {
     await at(400); // fin de la séance : synthèse, une ligne par Série de l'EMOM
     // [Remplacé le 01/12/2026 (recette iPhone, constat c : ancienne synthèse retirée, D-616) : expect(screen.getByTestId("execution-end", { includeHiddenElements: true })).toBeTruthy();]
     expect(screen.getByTestId("execution-end-host")).toBeTruthy();
+    // Hermann, 01/12/2026 : écran de fin en fondu, même vitesse que l’écran de démarrage.
+    expect(StyleSheet.flatten(screen.getByTestId("end-session-fade").props.style)).toMatchObject({ position: "absolute" });
     expect(screen.queryByTestId("execution-end", { includeHiddenElements: true })).toBeNull();
     // [Remplacé le 01/12/2026 (recette iPhone, constat c : ancienne synthèse retirée, D-616) :
     // expect(screen.getAllByText(/^Série [0-9]/, { includeHiddenElements: true }).map((node) => node.props.children)).toEqual([
