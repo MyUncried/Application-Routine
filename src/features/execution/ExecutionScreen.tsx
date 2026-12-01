@@ -21,7 +21,8 @@ import {
   Text,
   View,
 } from "react-native";
-import Reanimated, { FadeIn, FadeOut, ReduceMotion } from "react-native-reanimated";
+import Reanimated, { ReduceMotion, useAnimatedStyle, useSharedValue, withTiming } from "react-native-reanimated";
+import { scheduleOnRN } from "react-native-worklets";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { formatLocalDate } from "@/domain/planning/Routine";
@@ -1807,13 +1808,6 @@ export function ExecutionScreen({
   const rank = chain?.rank ?? 1;
   const before =
     preview !== null && beforeMode !== null && beforeMode !== "NONE" && prepared?.status === "ready" ? (
-      <Reanimated.View
-        key="before-session"
-        entering={BEFORE_SESSION_FADE_IN}
-        exiting={BEFORE_SESSION_FADE_OUT}
-        style={StyleSheet.absoluteFill}
-        testID="before-session-fade"
-      >
         <BeforeSessionScreen
           mode={beforeMode}
           title={prepared.plan.sessionName}
@@ -1824,12 +1818,11 @@ export function ExecutionScreen({
           onBack={() => router.back()}
           onStart={startFromBefore}
         />
-      </Reanimated.View>
     ) : null;
   return (
     <View style={styles.beforeSessionHost} {...(before === null ? {} : { testID: "execution-screen" })}>
       {before === null ? body : null}
-      {before}
+      <BeforeSessionFade>{before}</BeforeSessionFade>
     </View>
   );
 }
@@ -1840,8 +1833,44 @@ export function ExecutionScreen({
  * respecté (fondu supprimé), comme les autres fondus Reanimated de l'application.
  */
 export const BEFORE_SESSION_FADE_MS = 300;
-const BEFORE_SESSION_FADE_IN = FadeIn.duration(BEFORE_SESSION_FADE_MS).reduceMotion(ReduceMotion.System);
-const BEFORE_SESSION_FADE_OUT = FadeOut.duration(BEFORE_SESSION_FADE_MS).reduceMotion(ReduceMotion.System);
+
+/**
+ * Hermann, 01/12/2026 : « Ralenti la disparition de l’écran de démarrage en fondu, il doit être à la même vitesse que son
+ * apparition. » Fondu piloté : la même opacité monte (apparition) puis descend (disparition) avec la même durée et la même courbe ;
+ * à la disparition, le dernier écran reste affiché, inerte, le temps du fondu, puis il est retiré.
+ * [Animations d’entrée et de sortie FadeIn / FadeOut de Reanimated — remplacé : la sortie paraissait plus rapide.]
+ */
+function BeforeSessionFade({ children }: { readonly children: ReactNode }) {
+  const shown = children !== null && children !== undefined && children !== false;
+  const last = useRef<ReactNode>(null);
+  if (shown) last.current = children;
+  const [mounted, setMounted] = useState(shown);
+  const opacity = useSharedValue(0);
+  useEffect(() => {
+    const config = { duration: BEFORE_SESSION_FADE_MS, reduceMotion: ReduceMotion.System };
+    if (shown) {
+      setMounted(true);
+      opacity.value = withTiming(1, config);
+      return;
+    }
+    opacity.value = withTiming(0, config, (finished) => {
+      if (finished === true) scheduleOnRN(setMounted, false);
+    });
+  }, [shown, opacity]);
+  const style = useAnimatedStyle(() => ({ opacity: opacity.value }));
+  if (!shown && !mounted) return null;
+  return (
+    <Reanimated.View
+      style={[StyleSheet.absoluteFill, style]}
+      pointerEvents={shown ? "auto" : "none"}
+      accessibilityElementsHidden={!shown}
+      importantForAccessibility={shown ? "auto" : "no-hide-descendants"}
+      testID={shown ? "before-session-fade" : "before-session-fade-out"}
+    >
+      {shown ? children : last.current}
+    </Reanimated.View>
+  );
+}
 
 /**
  * Recette e1 du 12/11/2026 (Hermann, c : « Disparition et apparition de tous les textes et symboles ou contrôles en

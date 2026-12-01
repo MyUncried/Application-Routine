@@ -14,7 +14,7 @@ Un seul écran, deux versions, affiché avant l'écran d'exécution : le premier
 |---|---|---|
 | Échelle de douleur | Oui si l'option douleur du Programme est active (D-427), obligatoire, sans présélection | Non (demandée une seule fois, appliquée à tout le parcours) |
 | Cadre vert | Un seul : la liste, un trait fin de séparation, puis la douleur ; bouton hors du cadre | Un seul, centré verticalement : titre et liste ; bouton hors du cadre |
-| Bouton | « Appuyer pour démarrer la séance » / « …le parcours » | « Appuyer pour démarrer la 2ème séance » (rang calculé : 2ème, 3ème…) |
+| Bouton | « Appuyer pour démarrer la séance » [Remplacé le 01/12/2026 (Hermann : « change le titre du bouton d’action par "Démarrer la séance" ») : « Démarrer la séance »] / « …le parcours » | « Appuyer pour démarrer la 2ème séance » (rang calculé : 2ème, 3ème…) |
 
 ## 2. Fond et voiles
 

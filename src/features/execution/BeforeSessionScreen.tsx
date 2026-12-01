@@ -197,9 +197,11 @@ const styles = StyleSheet.create({
   listContent: { paddingTop: 10, paddingHorizontal: 24 },
   line: { flexDirection: "row" },
   lineText: { ...EXEC_FONT.regular, fontSize: 22, lineHeight: 28, color: "#FFFFFF" },
-  bullet: { width: 18 },
+  // Demande de Hermann du 01/12/2026 : « mets les exercices en taille de texte un peu plus petit et pas en gras » —
+  // 22/28 Medium → 19/24 Regular (puce comprise). [22/28, Roboto Condensed Medium — remplacé.]
+  bullet: { width: 18, fontSize: 19, lineHeight: 24 },
   group: { ...EXEC_FONT.bold, flexShrink: 1 },
-  exercise: { ...EXEC_FONT.regular, flexShrink: 1 },
+  exercise: { ...EXEC_FONT.book, fontSize: 19, lineHeight: 24, flexShrink: 1 },
   painZone: { paddingHorizontal: 12 },
   separator: { height: 1, marginHorizontal: 12, marginTop: 16, backgroundColor: BEFORE_SESSION.separator },
   painLabel: { fontSize: 22, lineHeight: 26, ...EXEC_FONT.bold, color: "#FFFFFF", marginTop: 17 },
