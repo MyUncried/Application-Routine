@@ -15,8 +15,9 @@ import { PainScale } from "./PainScale";
 
 /**
  * D-578 à D-581 / D-427 (décisions de Hermann du 27/11/2026) — écran de fin de séance (CE-UI-08), un seul écran à trois états :
- * terminée (vert), partielle (orange), arrêtée (rouge, statut `Interrompue`). Posé au-dessus de l'écran d'exécution (rendu en fond
- * par `ExecutionScreen`, inchangé) : voile blanc 50 % puis voile de l'état à 35 % ; pas de bouton Retour. Figma `1992:8718`,
+ * terminée (vert), partielle (orange), arrêtée (rouge, statut `Interrompue`). Fond blanc opaque, voile blanc 50 % puis voile de
+ * l'état à 35 %, sans aucun écran dessous (recette du 01/12/2026, constat c) ; pas de bouton Retour. [Posé au-dessus de l'écran
+ * d'exécution rendu en fond par `ExecutionScreen` — remplacé le 01/12/2026.] Figma `1992:8718`,
  * `13441:48061`, `13441:48253` ; prompt `docs/PROMPT-CLAUDE-CODE-FIN-SEANCE-2026-11-27.md`.
  *
  * Un seul cadre (378, rayon 20, textes blancs) en trois zones séparées par un trait fin blanc à 22 % : statut (symbole de l'Agenda
@@ -43,6 +44,8 @@ import { PainScale } from "./PainScale";
  */
 const t = strings.execution.endSession;
 const WHITE_VEIL = "rgba(255, 255, 255, 0.5)";
+/** Fond opaque sous les voiles (recette du 01/12/2026, constat c) : aucun écran visible derrière. */
+const OPAQUE_BASE = "#FFFFFF";
 const SEPARATOR = "rgba(255, 255, 255, 0.22)";
 const COMMENT_MAX = 200;
 
@@ -158,6 +161,10 @@ export function EndSessionScreen({
 
   return (
     <View style={StyleSheet.absoluteFill} accessibilityViewIsModal testID={`end-session-${state}`}>
+      {/* Recette iPhone du 01/12/2026 (Hermann, constat c : « il ne faut pas de fond d'écran derrière le voile (faire comme pour la page
+          de démarrage) ») : fond blanc opaque sous les voiles, comme la version « séances suivantes » de l'écran « Avant la séance » ;
+          plus aucun écran dessous. [Voiles posés sur l'écran d'exécution rendu en fond — remplacé le 01/12/2026.] */}
+      <View pointerEvents="none" style={[StyleSheet.absoluteFill, { backgroundColor: OPAQUE_BASE }]} testID="end-session-opaque-base" />
       <View pointerEvents="none" style={[StyleSheet.absoluteFill, { backgroundColor: WHITE_VEIL }]} testID="end-session-white-veil" />
       <View pointerEvents="none" style={[StyleSheet.absoluteFill, { backgroundColor: style.veil }]} testID="end-session-veil" />
       <KeyboardAvoidingView style={StyleSheet.absoluteFill} behavior={Platform.OS === "ios" ? "padding" : undefined}>

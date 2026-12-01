@@ -153,7 +153,8 @@ async function press(testID: string) {
 async function runToEnd(advance: (seconds: number) => Promise<void>) {
   await press(((await screen.findByTestId("execution-start")) && "execution-start") as string);
   await advance(20);
-  expect(screen.getByTestId("execution-end-status", { includeHiddenElements: true })).toBeTruthy();
+  // [Remplacé le 01/12/2026 (recette iPhone, constat c : ancienne synthèse retirée, D-616) : expect(screen.getByTestId("execution-end-status", { includeHiddenElements: true })).toBeTruthy();]
+  expect(screen.getByTestId("end-session-title")).toBeTruthy();
 }
 
 beforeEach(() => {
@@ -249,7 +250,8 @@ describe("Exécution — enchaînement des séances d'une routine (D-534)", () =
     expect(service.current()?.plan.sessionName).toBe("Bravo");
     expect(screen.queryByTestId("execution-blocked")).toBeNull();
     await advance(20);
-    expect(screen.getByTestId("execution-end-status", { includeHiddenElements: true })).toBeTruthy();
+    // [Remplacé le 01/12/2026 (recette iPhone, constat c : ancienne synthèse retirée, D-616) : expect(screen.getByTestId("execution-end-status", { includeHiddenElements: true })).toBeTruthy();]
+    expect(screen.getByTestId("end-session-title")).toBeTruthy();
     await press("end-session-feeling-GOOD");
     await press("end-session-save");
     expect(calls).toEqual(["release", "back"]);
@@ -263,7 +265,8 @@ describe("Exécution — enchaînement des séances d'une routine (D-534)", () =
     await press(((await screen.findByTestId("execution-start")) && "execution-start") as string);
     // Compte à rebours 3 s, exercice 5 s : la phase finale de 5 s est passée aussitôt.
     await advance(9);
-    expect(screen.getByTestId("execution-end-status", { includeHiddenElements: true }).props.children).toBe("Séance terminée");
+    // [Remplacé le 01/12/2026 (recette iPhone, constat c : ancienne synthèse retirée, D-616) : expect(screen.getByTestId("execution-end-status", { includeHiddenElements: true }).props.children).toBe("Séance terminée");]
+    expect(screen.getByTestId("end-session-title").props.children).toBe("Séance terminée");
     expect(calls).toEqual([]);
     await act(async () => {
       await new Promise((resolve) => setTimeout(resolve, CHAIN_AUTO_NEXT_MS + 100));
@@ -282,9 +285,11 @@ describe("Exécution — enchaînement des séances d'une routine (D-534)", () =
     expect(await screen.findByTestId("before-session-NEXT")).toBeTruthy();
     await press("execution-start");
     await advance(9);
-    expect(screen.queryByTestId("execution-end-status", { includeHiddenElements: true })).toBeNull();
+    // [Remplacé le 01/12/2026 (recette iPhone, constat c : ancienne synthèse retirée, D-616) : expect(screen.queryByTestId("execution-end-status", { includeHiddenElements: true })).toBeNull();]
+    expect(screen.queryByTestId("end-session-title")).toBeNull();
     await advance(6);
-    expect(screen.getByTestId("execution-end-status", { includeHiddenElements: true })).toBeTruthy();
+    // [Remplacé le 01/12/2026 (recette iPhone, constat c : ancienne synthèse retirée, D-616) : expect(screen.getByTestId("execution-end-status", { includeHiddenElements: true })).toBeTruthy();]
+    expect(screen.getByTestId("end-session-title")).toBeTruthy();
     view.unmount();
   });
 
@@ -295,7 +300,8 @@ describe("Exécution — enchaînement des séances d'une routine (D-534)", () =
     await advance(4);
     await press("execution-pause");
     await press("execution-stop");
-    expect(screen.getByTestId("execution-end-status", { includeHiddenElements: true }).props.children).toBe("Séance interrompue");
+    // [Remplacé le 01/12/2026 (recette iPhone, constat c : ancienne synthèse retirée, D-616) : expect(screen.getByTestId("execution-end-status", { includeHiddenElements: true }).props.children).toBe("Séance interrompue");]
+    expect(screen.getByTestId("end-session-title").props.children).toBe("Séance arrêtée");
     await press("end-session-feeling-GOOD");
     await press("end-session-save");
     expect(calls).toEqual(["release", "back"]);

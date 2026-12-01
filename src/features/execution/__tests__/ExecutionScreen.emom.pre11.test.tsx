@@ -165,12 +165,16 @@ describe("PRE-11 T2 — EMOM à l'écran", () => {
     expect(screen.getByTestId("execution-title")).toHaveTextContent("Mouvement B");
     expect(service.project()?.format).toBeNull();
     await at(400); // fin de la séance : synthèse, une ligne par Série de l'EMOM
-    expect(screen.getByTestId("execution-end", { includeHiddenElements: true })).toBeTruthy();
-    expect(screen.getAllByText(/^Série [0-9]/, { includeHiddenElements: true }).map((node) => node.props.children)).toEqual([
-      "Série 1 · Terminée · 10 / 10 rép.",
-      "Série 2 · Non terminée · 4 / 10 rép.",
-      "Série 3 · Terminée · 10 / 10 rép.",
-    ]);
+    // [Remplacé le 01/12/2026 (recette iPhone, constat c : ancienne synthèse retirée, D-616) : expect(screen.getByTestId("execution-end", { includeHiddenElements: true })).toBeTruthy();]
+    expect(screen.getByTestId("execution-end-host")).toBeTruthy();
+    expect(screen.queryByTestId("execution-end", { includeHiddenElements: true })).toBeNull();
+    // [Remplacé le 01/12/2026 (recette iPhone, constat c : ancienne synthèse retirée, D-616) :
+    // expect(screen.getAllByText(/^Série [0-9]/, { includeHiddenElements: true }).map((node) => node.props.children)).toEqual([
+    //   "Série 1 · Terminée · 10 / 10 rép.", "Série 2 · Non terminée · 4 / 10 rép.", "Série 3 · Terminée · 10 / 10 rép."]);]
+    // Les valeurs par série figurent dans les « Valeurs saisies » de l'écran de fin (D-613).
+    expect(screen.getByTestId("end-session-fixed-session/ex:E#1")).toHaveTextContent("10");
+    expect(screen.getByTestId("end-session-reps-session/ex:E#2").props.value).toBe("4");
+    expect(screen.getByTestId("end-session-fixed-session/ex:E#3")).toHaveTextContent("10");
     const windows = (await repository.listResults("exec-emom"))
       .flatMap((change) => (change.type === "SCOPE" && typeof (change.result as { window?: number }).window === "number" ? [change.result as EmomWindowResult] : []))
       .sort((a, b) => a.window - b.window);

@@ -19,6 +19,10 @@ import { PainScale } from "./PainScale";
  * Présentation du 29/11/2026 (demande de Hermann, sans changement fonctionnel) : thème bleu neutre à la place du vert — voile
  * `#BFCBE0` à 100 % d'opacité (l'écran d'exécution n'est plus visible derrière), cadre `#3E5C8F`, cadre accroché `#2F4A78`.
  * [Voile vert `#1F9E7A` 35 %, cadres `#148061` et `#0D6950` — remplacés.]
+ * Recette iPhone du 01/12/2026 (Hermann, constat d : « il ne doit pas y avoir de fond d'écran, ce n'est plus un voile c'est un écran
+ * qui apparaît et disparaît en fondu ») : `ExecutionScreen` ne rend plus l'écran d'exécution dessous ; il fait apparaître et
+ * disparaître cet écran en fondu (`BEFORE_SESSION_FADE_MS`). [Posé au-dessus du premier écran d'exécution rendu en fond — remplacé
+ * le 01/12/2026.]
  *
  * Correction du 27/11/2026 (prompt « Fin de séance », complément ; DSF révisé §§ 3 à 6) : **un seul cadre vert** (titre, pointillés,
  * liste qui seule défile, puis, avec l'option douleur, trait fin blanc 22 % et zone douleur) ; **Bouton primaire** du Design system

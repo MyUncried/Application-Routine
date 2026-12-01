@@ -137,17 +137,7 @@ async function press(testID: string) {
   });
 }
 
-const textOf = (testID: string) => {
-  const parts: string[] = [];
-  const walk = (node: unknown) => {
-    if (node === null || node === undefined) return;
-    if (typeof node === "string") return void parts.push(node);
-    if (Array.isArray(node)) return void node.forEach(walk);
-    walk((node as { children?: unknown }).children);
-  };
-  walk(screen.getByTestId(testID, { includeHiddenElements: true }));
-  return parts.join("");
-};
+// [`textOf` (texte d'un bloc de l'ancienne synthèse) — retiré le 01/12/2026 avec la synthèse (constat c, D-616).]
 
 describe("amrap-1 — AMRAP : Série grisée et synthèse par tour", () => {
   it("un exercice : Série en gris avec « – » pendant les tours ; le Tour reste affiché", async () => {
@@ -166,7 +156,12 @@ describe("amrap-1 — AMRAP : Série grisée et synthèse par tour", () => {
     expect(screen.getByTestId("execution-series")).not.toHaveTextContent("–");
   });
 
-  it("synthèse, un exercice : le nom une fois, puis une ligne par tour « Tour X · rép. · durée »", async () => {
+  // Recette iPhone du 01/12/2026 (Hermann, constat c : « n'affiche pas l'écran de synthèse des résultats de la séance, cela fait
+  // doublon ») : l'ancienne synthèse n'est plus affichée (D-616) ; les répétitions des tours figurent dans les « Valeurs saisies » de
+  // l'écran de fin (D-613), telles que `capturedValues` les produit aujourd'hui (tours validés par « + Tour » sans valeur capturée :
+  // case vide — À CLARIFIER dans `EndSessionScreen`). [Titre « synthèse, un exercice : le nom une fois, puis une ligne par tour « Tour X · rép. · durée » » —
+  // remplacé le 01/12/2026.]
+  it("fin de séance, un exercice : plus de synthèse ; valeurs saisies de l'écran de fin", async () => {
     const { at } = await setup(singleSession());
     await at(30);
     await press("execution-plus-tour");
@@ -176,17 +171,27 @@ describe("amrap-1 — AMRAP : Série grisée et synthèse par tour", () => {
     await press("execution-closure-value-6");
     await press("execution-closure-validate");
     await at(200);
-    const block = screen.getAllByTestId(/^execution-end-amrap-/, { includeHiddenElements: true })[0]!;
-    const text = textOf(block.props.testID as string);
-    expect(text.match(/Mouvement E/g)).toHaveLength(1);
-    expect(text).toContain("Tour 1 · 10 rép. · 00:30");
-    expect(text).toContain("Tour 2 · 10 rép. · 00:30");
-    expect(text).toContain("Tour 3 · 6 rép. · 01:00");
-    // L'exercice libre qui suit garde sa ligne habituelle.
-    expect(textOf("execution-end")).toMatch(/Mouvement B.*Terminée/);
+    // [Remplacé le 01/12/2026 (constat c, D-616) :
+    // const block = screen.getAllByTestId(/^execution-end-amrap-/, { includeHiddenElements: true })[0]!;
+    // const text = textOf(block.props.testID as string);
+    // expect(text.match(/Mouvement E/g)).toHaveLength(1);
+    // expect(text).toContain("Tour 1 · 10 rép. · 00:30");
+    // expect(text).toContain("Tour 2 · 10 rép. · 00:30");
+    // expect(text).toContain("Tour 3 · 6 rép. · 01:00");
+    // // L'exercice libre qui suit garde sa ligne habituelle.
+    // expect(textOf("execution-end")).toMatch(/Mouvement B.*Terminée/);]
+    expect(screen.queryByTestId("execution-end", { includeHiddenElements: true })).toBeNull();
+    expect(screen.getAllByTestId(/^end-session-(reps|fixed|duration|cell-empty)-/).map((node) => `${node.props.testID as string}=${node.props.value ?? node.props.accessibilityLabel ?? ""}`)).toEqual([
+      "end-session-cell-empty-session/segment:E/amrap/r1/ex:E#1=",
+      "end-session-cell-empty-session/segment:E/amrap/r2/ex:E#1=",
+      "end-session-reps-session/segment:E/amrap/r3/ex:E#1=6",
+      "end-session-duration-session/ex:B#1=Durée de Mouvement B, série 1 : 00’30’’, non modifiable",
+    ]);
   });
 
-  it("synthèse, plusieurs exercices : une ligne « Tour X », puis une ligne par mouvement « rép. · durée »", async () => {
+  // Recette iPhone du 01/12/2026 (constat c, D-616) : voir ci-dessus. [Titre « synthèse, plusieurs exercices : une ligne « Tour X »,
+  // puis une ligne par mouvement « rép. · durée » » — remplacé le 01/12/2026.]
+  it("fin de séance, plusieurs exercices : plus de synthèse ; valeurs saisies de l'écran de fin", async () => {
     const { at } = await setup(circuitSession());
     await at(20);
     await press("execution-for-time-next");
@@ -196,15 +201,22 @@ describe("amrap-1 — AMRAP : Série grisée et synthèse par tour", () => {
     await press("execution-closure-value-4");
     await press("execution-closure-validate");
     await at(130);
-    const block = screen.getAllByTestId(/^execution-end-tour-/, { includeHiddenElements: true });
-    expect(block).toHaveLength(2);
-    const tour1 = textOf(block[0]!.props.testID as string);
-    expect(tour1).toContain("Tour 1");
-    expect(tour1).toContain("Mouvement A · 10 rép. · 00:20");
-    expect(tour1).toContain("Mouvement P · 5 rép. · 00:10");
-    const tour2 = textOf(block[1]!.props.testID as string);
-    expect(tour2).toContain("Tour 2");
-    expect(tour2).toContain("Mouvement A · 4 rép. · 01:30");
+    // [Remplacé le 01/12/2026 (constat c, D-616) :
+    // const block = screen.getAllByTestId(/^execution-end-tour-/, { includeHiddenElements: true });
+    // expect(block).toHaveLength(2);
+    // const tour1 = textOf(block[0]!.props.testID as string);
+    // expect(tour1).toContain("Tour 1");
+    // expect(tour1).toContain("Mouvement A · 10 rép. · 00:20");
+    // expect(tour1).toContain("Mouvement P · 5 rép. · 00:10");
+    // const tour2 = textOf(block[1]!.props.testID as string);
+    // expect(tour2).toContain("Tour 2");
+    // expect(tour2).toContain("Mouvement A · 4 rép. · 01:30");]
+    expect(screen.queryByTestId("execution-end", { includeHiddenElements: true })).toBeNull();
+    expect(screen.getAllByTestId(/^end-session-(reps|fixed|duration|cell-empty)-/).map((node) => `${node.props.testID as string}=${node.props.value ?? node.props.accessibilityLabel ?? ""}`)).toEqual([
+      "end-session-cell-empty-session/circuit:c#1/segment/amrap/r1/ex:A#1=",
+      "end-session-reps-session/circuit:c#1/segment/amrap/r2/ex:A#1=4",
+      "end-session-cell-empty-session/circuit:c#1/segment/amrap/r1/ex:P#1=",
+    ]);
   });
 });
 

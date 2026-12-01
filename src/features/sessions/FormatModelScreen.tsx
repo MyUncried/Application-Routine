@@ -2489,13 +2489,17 @@ export function FormatModelScreen({ stage: initialStage, model: chosenModel, onC
     // Recette iPhone du 26/11/2026 (après-midi, Hermann : « Plus de colonne Charge. La charge s'écrit sous la valeur de l'intervalle, en
     // plus petit et entre parenthèses (ex. « (12 kg) »). Sans charge, rien n'est affiché. ») : Tabata, 30/30, HIIT, Renforcement (sous
     // l'Objectif) et Death by (sous le Départ) — même charge que l'AMRAP (`ChargeValue`, atteinte par Précédent / Suivant).
-    const chargeBelow = ({ item, index }: BlockRow) =>
+    // Recette iPhone du 01/12/2026 (r30-echec-charge, Hermann : « toucher 12 kg ne permet pas de le modifier » ; v2 : « Pas de focus
+    // quand on appuie sur le champ kg ») : sous « À l'échec », la charge se touche et ouvre le clavier sur elle (`tappable`) ; ailleurs,
+    // inchangé (atteinte par Précédent / Suivant).
+    const chargeBelow = ({ item, index }: BlockRow, tappable = false) =>
       item.values.loadOn === true ? (
         <ChargeValue
           value={item.values.loadKg ?? null}
           onChange={(entered) => updateValues(index, { ...item.values, loadKg: entered })}
           binding={cellBinding(cellKey("load", index))}
           label={label(item.exercise.name, tt.load)}
+          tappable={tappable}
           testID={`format-line-${index}-load`}
         />
       ) : null;
@@ -2602,7 +2606,7 @@ export function FormatModelScreen({ stage: initialStage, model: chosenModel, onC
                     <DimensionCell
                       key="obj"
                       charged={chargeBelow(row) !== null}
-                      charge={chargeBelow(row)}
+                      charge={chargeBelow(row, true)}
                       cell={<DimensionText strong small text={t().atFailureOneLine} testID={`format-objective-${index}`} />}
                     />
                   ) : (
