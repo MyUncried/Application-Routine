@@ -968,7 +968,7 @@ Pour un AMRAP à plusieurs blocs, le questionnaire représente la séquence des 
 1. **Un bloc par unité d'exécution** : une série (Tabata, 30/30, Renforcement, À l’échec), un intervalle (EMOM, Death by), un passage de mouvement dans un tour (AMRAP, For time). La représentation d’un For time sans mouvement reste différée avec B10.
 2. **Libellé du bloc**, quand il a un sens : volume (« 10 », « 21 »), « max », « échec », « 50 » pour un buy-in [Remplacé le 15/11/2026 : « 50 · buy-in » ; le mot « buy-in » n’apparaît plus dans le Déroulé], numéro d'intervalle ou de tour (« 1 », « n »). Pas de libellé quand la largeur ne le permet pas (Tabata, EMOM à plusieurs mouvements).
 3. **Hauteur** : constante lorsque le volume est constant ; proportionnelle au volume lorsqu’il varie d’un bloc à l’autre (Death by, For time 21-15-9, Progression).
-4. **Couleur** : la représentation sans mouvement reste différée (B10) ; avec des mouvements, une nuance de la couleur du format par mouvement, et une légende dès deux mouvements. Le buy-in est dans une nuance plus foncée, avec texte blanc ; son bloc est plus large.
+4. **Couleur** : la représentation sans mouvement reste différée (B10) ; avec des mouvements, une nuance de la couleur du format par mouvement, et une légende dès deux mouvements. Le buy-in est dans une nuance plus foncée, avec texte blanc ; son bloc est plus large. [Remplacé — AMRAP le 16/11/2026, For time le 01/12/2026 (D-610) : le bloc du buy-in, et celui du buy-out, a la largeur d'une case.]
 5. **Récupération entre mouvements** (exécution à la suite) : bloc neutre, dans la légende.
 6. **Nombre de blocs** :
    - nombre connu (séries, tours, intervalles) : tous les blocs sont affichés, répartis sur toute la largeur ;

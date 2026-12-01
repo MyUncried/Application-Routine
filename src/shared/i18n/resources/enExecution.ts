@@ -137,6 +137,7 @@ export const execution: Widen<typeof frExecution> = {
     repetitionsOf: (name: string, series: number) => `Reps for ${name}, set ${series}`,
     seriesColumn: (series: number) => `S${series}`,
     durationOf: (name: string, series: number, value: string) => `Time for ${name}, set ${series}: ${value}, not editable`,
+    repetitionsFixedOf: (name: string, series: number, value: number) => `Reps for ${name}, set ${series}: ${value}, not editable`,
     feelingQuestion: "How did the workout go?",
     feelings: { VERY_BAD: "Very bad", BAD: "Bad", NEUTRAL: "Neutral", GOOD: "Good", VERY_GOOD: "Very good" },
     painLabel: "Pain felt",

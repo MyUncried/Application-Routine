@@ -210,6 +210,64 @@ describe("D-608 — écran « Exercice libre — Choix du mouvement »", () => {
     expect(mockPush).toHaveBeenCalledTimes(1);
   });
 
+  // Recette iPhone du 01/12/2026 (r34-libre-recherche KO ; constat F du 29/11) : rechercher puis TOUCHER un résultat le choisit et ouvre
+  // la page (même effet que « Ajouter ce mouvement »), sans fiche du mouvement ni fiche de création.
+  it("recette 01/12 (r34-libre-recherche) : recherche puis toucher d'un résultat → page du mouvement touché, sans fiche ; sans recherche, le toucher choisit seulement", async () => {
+    renderScreen();
+    fireEvent.press(await screen.findByTestId("free-exercise-card-mv-squats"));
+    expect(screen.queryByTestId("free-exercise-page")).toBeNull();
+    expect(isSelected("free-exercise-pinned-mv-squats")).toBe(true);
+    fireEvent.changeText(screen.getByTestId("free-exercise-search"), "gain");
+    await act(async () => {
+      fireEvent.press(screen.getByTestId("free-exercise-card-mv-gainage"));
+    });
+    expect(mockPush).not.toHaveBeenCalled();
+    expect(screen.getByTestId("free-exercise-page")).toBeTruthy();
+    expect(screen.getByText("Gainage lent", hidden)).toBeTruthy();
+    // « Changer » retrouve le mouvement touché, choisi et figé.
+    fireEvent.press(screen.getByTestId("execution-sheet-change-movement", hidden));
+    expect(await screen.findByTestId("free-exercise-choice")).toBeTruthy();
+    expect(isSelected("free-exercise-pinned-mv-gainage")).toBe(true);
+  });
+
+  it("recette 01/12 (r34-libre-recherche) : un seul mouvement trouvé dans une pile à variantes — Entrée ouvre sa page ; la photo d'un résultat ouvre toujours la fiche du mouvement", async () => {
+    const family = { groupId: "fam-pompes", sortKey: 0 };
+    const pompes = { ...movement("mv-pompes", "Pompes"), levelGroup: family };
+    const genoux = { ...movement("mv-genoux", "Appui genoux"), levelGroup: family };
+    render(
+      <TestSafeAreaProvider>
+        <ActivityDefinitionServiceContext.Provider
+          value={
+            {
+              supportsMovementSearch: true,
+              movementCatalogue: {
+                listEntries: async () => [
+                  { movement: genoux, level: { rank: 1, total: 2 }, exerciseCount: 0, archived: false },
+                  { movement: pompes, level: { rank: 2, total: 2 }, exerciseCount: 0, archived: false },
+                  entry(SQUATS),
+                ],
+              },
+            } as never
+          }
+        >
+          <FreeExerciseScreen onClose={jest.fn()} onDone={jest.fn()} />
+        </ActivityDefinitionServiceContext.Provider>
+      </TestSafeAreaProvider>,
+    );
+    await screen.findByTestId("free-exercise-card-mv-pompes");
+    fireEvent.changeText(screen.getByTestId("free-exercise-search"), "pomp");
+    // La recherche montre la pile entière (b7-5) : deux cartes, un seul mouvement trouvé.
+    expect(screen.getByTestId("free-exercise-card-mv-genoux")).toBeTruthy();
+    fireEvent.press(screen.getByTestId("free-exercise-card-mv-pompes-photo-press"));
+    expect(mockPush).toHaveBeenCalledWith({ pathname: "/movement-sheet", params: { movementId: "mv-pompes" } });
+    expect(screen.queryByTestId("free-exercise-page")).toBeNull();
+    mockPush.mockReset();
+    fireEvent(screen.getByTestId("free-exercise-search"), "submitEditing");
+    expect(mockPush).not.toHaveBeenCalled();
+    expect(screen.getByTestId("free-exercise-page")).toBeTruthy();
+    expect(screen.getByText("Pompes", hidden)).toBeTruthy();
+  });
+
   it("recette 26/11 (après-midi) : mouvement choisi en première ligne, figé sous la recherche (patron et valeurs de la zone figée des formats, D-572), absent de la liste, gardé pendant une recherche", async () => {
     renderScreen();
     fireEvent.press(await screen.findByTestId("free-exercise-card-mv-gainage"));
@@ -391,6 +449,14 @@ describe("D-608 — page « Exercice libre »", () => {
     const close: unknown = render(<KodjoIcon name="control-close" testID="reference-close" />).getByTestId("reference-close").props.source;
     expect(pageIcon).toEqual(close);
     expect(pageIcon).not.toEqual(back);
+  });
+
+  it("recette 01/12 (constat j) : toucher la photo de la carte du mouvement ouvre la fiche du mouvement, comme dans un format", async () => {
+    renderScreen();
+    await openPage("free-exercise-card-mv-squats");
+    mockPush.mockReset();
+    fireEvent.press(screen.getByTestId("execution-sheet-movement-card-photo-press", hidden));
+    expect(mockPush).toHaveBeenCalledWith({ pathname: "/movement-sheet", params: { movementId: "mv-squats" } });
   });
 
   it("mouvement avec phases : ligne « Phases du mouvement » avec « 3 phases »", async () => {

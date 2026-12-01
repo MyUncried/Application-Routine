@@ -8,7 +8,7 @@ import { AgendaStateIcon } from "@/features/planning/AgendaStatusIcon";
 import { strings } from "@/shared/i18n";
 import { PrimaryActionButton } from "@/shared/ui/PrimaryActionZone";
 
-import { END_STATE_STYLE, formatRealDuration, SESSION_FEELINGS, type CapturedValue, type EndState, type SessionFeeling } from "./endSession";
+import { END_STATE_STYLE, formatRealDuration, isEditableCell, SESSION_FEELINGS, type CapturedValue, type EndState, type SessionFeeling } from "./endSession";
 import { FeelingFace } from "./FeelingFace";
 import { EXEC_FONT } from "./executionFonts";
 import { PainScale } from "./PainScale";
@@ -36,6 +36,10 @@ import { PainScale } from "./PainScale";
  * Valeurs par série (Figma « Valeurs par série » `13461:27870`, décision de Hermann du 27/11/2026) : une colonne par série (S1, S2,
  * S3 visibles, défilement horizontal au-delà), champs 68 × 34, texte 14 ; la valeur corrigée d'une série remplace sa valeur d'origine,
  * enregistrée par Enregistrer ; quitter sans enregistrer ne change rien ; aucun total, aucun report d'écart.
+ * Recette iPhone du 01/12/2026 (constat h, Hermann : « seules les valeurs saisies manuellement par l'utilisateur à la fin d'un exercice
+ * peuvent être modifiée, les autre ne sont affichées qu'en lecture ») : seule une série saisie dans une modale (Arrêt, Durée maximum,
+ * fin de bloc ou de fenêtre) garde le champ blanc ; une série validée (Suivant, + Tour, Succès) montre la même valeur dans le cadre en
+ * pointillés non modifiable des durées. [Toutes les répétitions modifiables — remplacé le 01/12/2026.]
  */
 const t = strings.execution.endSession;
 const WHITE_VEIL = "rgba(255, 255, 255, 0.5)";
@@ -94,9 +98,10 @@ export function EndSessionScreen({
   const [feeling, setFeeling] = useState<SessionFeeling | null>(null);
   const [pain, setPain] = useState<number | null>(null);
   const [comment, setComment] = useState("");
-  // Brouillon des répétitions, par série ; rien n'est écrit avant Enregistrer (décision de Hermann du 27/11/2026).
+  // Brouillon des répétitions, par série ; rien n'est écrit avant Enregistrer (décision de Hermann du 27/11/2026). Recette du 01/12/2026
+  // (constat h) : seulement les séries saisies à la main.
   const [repetitions, setRepetitions] = useState<Readonly<Record<string, string>>>(() =>
-    Object.fromEntries(values.flatMap((value) => value.cells.flatMap((cell) => (cell.mode === "REPETITIONS" && cell.value !== null ? [[cell.seriesKey, String(cell.value)] as const] : [])))),
+    Object.fromEntries(values.flatMap((value) => value.cells.flatMap((cell) => (isEditableCell(cell) ? [[cell.seriesKey, String(cell.value)] as const] : [])))),
   );
   const columnCount = Math.max(0, ...values.map((value) => value.cells.length));
   const [photo, setPhoto] = useState<string | null>(null);
@@ -131,7 +136,7 @@ export function EndSessionScreen({
       values.flatMap((value) =>
         value.cells.flatMap((cell) => {
           const text = repetitions[cell.seriesKey] ?? "";
-          if (cell.mode !== "REPETITIONS" || cell.value === null || text === "") return [];
+          if (!isEditableCell(cell) || text === "") return [];
           const next = Number(text);
           return Number.isInteger(next) && next !== cell.value ? [[cell.seriesKey, next] as const] : [];
         }),
@@ -221,6 +226,17 @@ export function EndSessionScreen({
                           {value.cells.map((cell, column) =>
                             cell.value === null ? (
                               <View key={cell.seriesKey} style={styles.valueCell} testID={`end-session-cell-empty-${cell.seriesKey}`} />
+                            ) : cell.mode === "REPETITIONS" && !isEditableCell(cell) ? (
+                              // Recette du 01/12/2026 (constat h) : série validée — même valeur, cadre en pointillés, aucune saisie.
+                              <View
+                                key={cell.seriesKey}
+                                style={[styles.valueCell, styles.valueFixed]}
+                                accessible
+                                accessibilityLabel={t.repetitionsFixedOf(value.name, column + 1, cell.value)}
+                                testID={`end-session-fixed-${cell.seriesKey}`}
+                              >
+                                <Text style={styles.valueFixedText}>{String(cell.value)}</Text>
+                              </View>
                             ) : cell.mode === "REPETITIONS" ? (
                               <TextInput
                                 key={cell.seriesKey}

@@ -6357,7 +6357,16 @@ function EnvelopeFrame({
         : t.exerciseInCycleAccessibilityLabel
   ).replace("{name}", name);
   // B.4b : un périmètre qui contient un Circuit prend sa largeur et son arrondi pour tous ses contenus.
-  const frameOutset = placement?.wide ? Math.max(outset, CIRCUIT_OUTSET) : outset;
+  /*
+   * Recette iPhone du 01/12/2026 (constat « k », Hermann : « ajout d'un cycle : les bords du cadre du cycle sont discontinus ») —
+   * cause : le débord était compté depuis la boîte de chaque unité ; or celle d'un Exercice (`exerciseList`) ou d'un Point d'arrêt
+   * hors Circuit (`layoutStopRowOutset`) est en retrait de la colonne de `-CARD_OUTSET` (4), quand celle du Circuit est la colonne :
+   * les bords gauche et droit de la part de la carte étaient 4 en deçà de ceux de la part du Circuit. Le débord est désormais compté
+   * depuis la colonne : un seul contour, mêmes bords du haut en bas. [`Math.max(outset, CIRCUIT_OUTSET)` pour toutes les unités —
+   * remplacé le 01/12/2026.]
+   */
+  const columnInset = target.kind === "CIRCUIT" ? 0 : -CARD_OUTSET;
+  const frameOutset = placement?.wide ? Math.max(outset, CIRCUIT_OUTSET + columnInset) : outset;
   const frameRadius = placement?.wide ? CIRCUIT_RADIUS : radius;
   const joinsAbove = placement !== null && !placement.first;
   const joinsBelow = placement !== null && !placement.last;

@@ -4,6 +4,7 @@ import { Keyboard, Pressable, ScrollView, StyleSheet, Text, TextInput, useWindow
 
 import { validateForSave, type ExecutionParameters } from "@/domain/activities/ExecutionParameters";
 import type { Movement } from "@/domain/activities/Movement";
+import { rankMovements } from "@/domain/activities/movementSuggestion";
 import { useActivityDefinitionService } from "@/features/activities/ActivityDefinitionServiceContext";
 import { ExecutionParametersSheet, FREE_FADE_LAYERS, SHEET_HEADER_NEUTRAL } from "@/features/activities/ExecutionParametersSheet";
 import type { MovementCatalogueEntry } from "@/features/activities/MovementCatalogueService";
@@ -151,7 +152,12 @@ export function FreeExerciseScreen({ onClose, onDone }: { readonly onClose: () =
     const name = query.trim();
     if (name === "") return;
     const same = entries.find((entry) => !entry.archived && entry.movement.name.trim().toLocaleLowerCase("fr") === name.toLocaleLowerCase("fr"));
-    const found = items.flatMap((item) => (item.kind === "SINGLE" ? [item.entry] : item.members));
+    // Recette iPhone du 01/12/2026 (r34-libre-recherche KO) : une recherche montre la pile entière d'un mouvement à variantes (b7-5,
+    // `visibleMovementItems`) ; le « seul résultat » est le seul mouvement que la recherche trouve vraiment (`rankMovements`, même
+    // règle que la liste), pas le nombre de cartes de la pile. [Cartes affichées comptées, pile comprise — remplacé le 01/12/2026.]
+    const shown = items.flatMap((item) => (item.kind === "SINGLE" ? [item.entry] : item.members));
+    const matched = new Set(rankMovements(name, shown.map((entry) => entry.movement)).map((ranked) => ranked.id));
+    const found = shown.filter((entry) => matched.has(entry.movement.id));
     const target = same ?? (found.length === 1 ? found[0]! : undefined);
     if (target !== undefined) {
       setChosen(target);
@@ -182,7 +188,12 @@ export function FreeExerciseScreen({ onClose, onDone }: { readonly onClose: () =
             },
           }}
           freeFormat
-          freeMovement={{ movement: page.movement, levelRank: page.levelRank }}
+          freeMovement={{
+            movement: page.movement,
+            levelRank: page.levelRank,
+            // Recette iPhone du 01/12/2026 (constat j) : la photo de la carte ouvre la fiche du mouvement, comme dans un format.
+            onPhotoPress: () => router.push({ pathname: "/movement-sheet", params: { movementId: page.movement.id } }),
+          }}
           onChangeMovement={() => setPage(null)}
           movementName={page.movement.name}
           onApply={(applied: ExecutionParameters) => {
@@ -201,6 +212,12 @@ export function FreeExerciseScreen({ onClose, onDone }: { readonly onClose: () =
     );
   }
 
+  // Recette iPhone du 01/12/2026 (r34-libre-recherche KO ; constat F du 29/11, Hermann : « rechercher un mouvement, sélectionner un
+  // mouvement recherché : La fiche du mouvement s'ouvre, au lieu de valider la sélection et de venir sur la page des paramètres de
+  // l'exercice libre. ») : pendant une recherche, toucher un résultat le choisit et ouvre la page — même effet que « Ajouter ce
+  // mouvement » après un choix sans recherche. Sans recherche, le toucher choisit (ou retire) seulement, inchangé.
+  // [Pendant une recherche, le toucher choisissait seulement (carte figée, catalogue resté ouvert) — remplacé le 01/12/2026.]
+  const searching = query.trim().length > 0;
   const card = (entry: MovementCatalogueEntry, onPress?: () => void) => (
     <SelectedMovementCard
       key={entry.movement.id}
@@ -208,7 +225,15 @@ export function FreeExerciseScreen({ onClose, onDone }: { readonly onClose: () =
       levelRank={entry.level?.rank ?? null}
       selected={chosen?.movement.id === entry.movement.id}
       // Un seul mouvement : toucher une carte la choisit (et retire le choix précédent) ; la toucher de nouveau la retire.
-      onPress={onPress ?? (() => setChosen((current) => (current?.movement.id === entry.movement.id ? null : entry)))}
+      onPress={
+        onPress ??
+        (searching
+          ? () => {
+              setChosen(entry);
+              openPage(entry.movement, entry.level?.rank ?? null);
+            }
+          : () => setChosen((current) => (current?.movement.id === entry.movement.id ? null : entry)))
+      }
       onPhotoPress={() => router.push({ pathname: "/movement-sheet", params: { movementId: entry.movement.id } })}
       testID={`free-exercise-card-${entry.movement.id}`}
     />

@@ -125,6 +125,8 @@ export const execution = {
     repetitionsOf: (name: string, series: number) => `Répétitions de ${name}, série ${series}`,
     seriesColumn: (series: number) => `S${series}`,
     durationOf: (name: string, series: number, value: string) => `Durée de ${name}, série ${series} : ${value}, non modifiable`,
+    // Recette du 01/12/2026 (constat h) : répétitions non saisies à la main, affichées en lecture seule.
+    repetitionsFixedOf: (name: string, series: number, value: number) => `Répétitions de ${name}, série ${series} : ${value}, non modifiable`,
     feelingQuestion: "Comment s’est passée la séance ?",
     feelings: { VERY_BAD: "Très mal", BAD: "Mal", NEUTRAL: "Neutre", GOOD: "Bien", VERY_GOOD: "Très bien" },
     painLabel: "Douleur ressentie",

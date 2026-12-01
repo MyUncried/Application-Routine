@@ -21,6 +21,8 @@ export default function SessionGuidanceRoute() {
       <SessionGuidanceSheet
         native={{}}
         initial={draft.guidance}
+        // Recette du 01/12/2026 (constat j) : réaffichage de l'écran « Avant la séance » d'une Séance enregistrée.
+        sessionId={draft.sourceSessionId ?? null}
         onApply={(guidance) => {
           updateDraft({ guidance });
           router.back();
