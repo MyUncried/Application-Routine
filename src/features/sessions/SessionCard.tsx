@@ -153,7 +153,9 @@ export function SessionCard({ projection, expanded = false, onOpen, onStart, con
               ) : null}
               <Text testID={`session-card-${id}-duration`}>{duration}</Text>
               {MIDDLE_DOT}
-              <Text style={styles.formats} testID={`session-card-${id}-formats`}>
+              {/* Demande de Hermann du 01/12/2026 : « dans le catalogue des séances, met le nom du format de la deuxième ligne des
+                  cartes des séances en bleu Kodjo » — catalogue seulement (sélection de la Planification inchangée). */}
+              <Text style={[styles.formats, context === "catalogue" ? styles.formatsCatalogue : null]} testID={`session-card-${id}-formats`}>
                 {sessionFormatsLabel(projection)}
               </Text>
             </Text>
@@ -398,6 +400,10 @@ const styles = StyleSheet.create({
   formats: {
     fontFamily: "Inter_600SemiBold",
     fontWeight: "600",
+  },
+  // Bleu Kodjo (`color/primary`, #0508E5) dans le catalogue des séances (Hermann, 01/12/2026).
+  formatsCatalogue: {
+    color: colors.primary,
   },
   // Heure d'une occurrence en gras (Figma `1992:5101`).
   time: {
