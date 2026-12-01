@@ -931,7 +931,8 @@ describe("Calendrier Semaine", () => {
     await flush();
     const tab = (value: string) => screen.getByTestId(`calendar-view-row-${value}`);
     expect(screen.getByTestId("calendar-view-row").props.accessibilityRole).toBe("tablist");
-    expect(screen.getByTestId("calendar-view-row-day-label").props.children).toBe("Journal");
+    // [« Journal » — remplacé le 02/12/2026 (Hermann : « Routines »).]
+    expect(screen.getByTestId("calendar-view-row-day-label").props.children).toBe("Routines");
     expect(screen.getByTestId("calendar-view-row-week-label").props.children).toBe("Agenda");
     expect(screen.getByTestId("calendar-view-row-plan-label").props.children).toBe("Plan");
     expect(screen.queryByText("Vue d’ensemble")).toBeNull();
