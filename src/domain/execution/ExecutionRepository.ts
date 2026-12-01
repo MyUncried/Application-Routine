@@ -55,4 +55,10 @@ export interface ExecutionRepository {
   /** Exécution non terminée (au plus une, ch09 « Une seule exécution peut être en cours simultanément »). */
   findUnfinished(): Promise<ExecutionRecord | null>;
   listResults(executionId: string): Promise<readonly StoredResult[]>;
+  /**
+   * Recette iPhone du 01/12/2026 (Hermann : « Lorsqu'on arrête une séance pendant le compte à rebours initial : l'exécution de la
+   * séance ne doit pas être comptabilisée dans l'historique ») : efface l'Exécution et tout ce qui en dépend (résultats, lien à
+   * l'occurrence de routine, programme, relevés de douleur, ressenti), sans laisser de trace.
+   */
+  discard(executionId: string): Promise<void>;
 }

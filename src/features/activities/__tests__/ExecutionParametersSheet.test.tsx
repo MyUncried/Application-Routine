@@ -5140,38 +5140,47 @@ describe("ExecutionParametersSheet — PRE-5 story 2.2", () => {
     expect(get("execution-sheet-keyboard-next").props.accessibilityState).toMatchObject({ disabled: false });
     // Le focus d'une cellule sélectionne le tableau (Q40).
     expect(styleOf("execution-sheet-variable-group").backgroundColor).toBeUndefined(); // Point B du 26/11/2026 : tableau non surligné pendant la saisie d'une cellule [« #F2F2FF » — remplacé].
-    // Ligne 1 de gauche à droite : Cible → Pause → Charge, puis Cible de la ligne 2.
-    fireEvent.press(get("execution-sheet-keyboard-next"));
-    expect(activeCell(pause(1))).toBe(true);
-    expect(activeCell(target(1))).toBe(false);
-    blur(target(1));
-    focus(pause(1));
-    fireEvent.press(get("execution-sheet-keyboard-next"));
-    expect(activeCell(cell(1))).toBe(true);
-    blur(pause(1));
-    focus(cell(1));
+    // Recette iPhone du 01/12/2026 (Hermann : « le déplacement se fasse sur les lignes d'une même colonne, puis sur les lignes de la
+    // colonne suivante ») : Cible 1 → … → Cible 6, puis Pause 1 → … → Pause 6, puis Charge 1 → … → Charge 6.
+    // [Remplacé le 01/12/2026 — attente antérieure (QD-434-2, ligne par ligne) : Cible 1 → Pause 1 → Charge 1 → Cible 2 → Pause 2
+    // → Charge 2 ; Précédent depuis Charge 2 → Pause 2.]
     fireEvent.press(get("execution-sheet-keyboard-next"));
     expect(activeCell(target(2))).toBe(true);
-    blur(cell(1));
-    focus(target(2));
+    expect(activeCell(target(1))).toBe(false);
+    blur(target(1));
+    // Bas de la colonne Cible → haut de la colonne Pause.
+    focus(target(6));
     fireEvent.press(get("execution-sheet-keyboard-next"));
-    blur(target(2));
-    focus(pause(2));
+    expect(activeCell(pause(1))).toBe(true);
+    blur(target(6));
+    focus(pause(1));
+    fireEvent.press(get("execution-sheet-keyboard-next"));
+    expect(activeCell(pause(2))).toBe(true);
+    blur(pause(1));
+    // Bas de la colonne Pause → haut de la colonne Charge.
+    focus(pause(6));
+    fireEvent.press(get("execution-sheet-keyboard-next"));
+    expect(activeCell(cell(1))).toBe(true);
+    blur(pause(6));
+    focus(cell(1));
     fireEvent.press(get("execution-sheet-keyboard-next"));
     expect(activeCell(cell(2))).toBe(true);
-    // Système : le focus passe de la Pause 2 à la Charge 2 (perte puis prise), clavier ouvert.
-    blur(pause(2));
+    // Système : le focus passe de la Charge 1 à la Charge 2 (perte puis prise), clavier ouvert.
+    blur(cell(1));
     focus(cell(2));
     type(cell(2), "");
     fireEvent.press(get("execution-sheet-keyboard-previous"));
     blur(cell(2));
-    focus(pause(2));
+    focus(cell(1));
     // Toutes les charges à 0, mais aucune normalisation pendant Précédent : colonne présente.
     expect(shown(cell(2))).toBe("0 kg");
     expect(loadChoice()).toBe("WITH");
-    expect(activeCell(pause(2))).toBe(true);
+    expect(activeCell(cell(1))).toBe(true);
+    // Haut de la colonne Charge : Précédent → bas de la colonne Pause.
+    fireEvent.press(get("execution-sheet-keyboard-previous"));
+    expect(activeCell(pause(6))).toBe(true);
+    blur(cell(1));
     // Dernière cellule du tableau (Charge 6) : Suivant indisponible, sans boucle.
-    blur(pause(2));
     expect(loadChoice()).toBe("WITH");
     focus(cell(6));
     expect(get("execution-sheet-keyboard-next").props.accessibilityState).toMatchObject({ disabled: true });
@@ -5349,21 +5358,23 @@ describe("ExecutionParametersSheet — PRE-5 story 2.2 (focus natif et applicati
     expect(targets(blurSpy)).toEqual([input(UNIFORM)]);
   });
 
-  it("PRE5-2.2/AC2, D-434 — Suivant et Précédent donnent le focus natif au champ voisin (Charge 2 → Cible 3), sans retirer celui du champ courant", () => {
+  // Recette iPhone du 01/12/2026 (parcours colonne par colonne) : voisin en fin de colonne = Cible 3 → Pause 1.
+  // [Remplacé le 01/12/2026 — attente antérieure (ligne par ligne) : Charge 2 → Cible 3, puis Précédent → Charge 2.]
+  it("PRE5-2.2/AC2, D-434 — Suivant et Précédent donnent le focus natif au champ voisin (Cible 3 → Pause 1), sans retirer celui du champ courant", () => {
     const focusSpy = spyOn("focus");
     const blurSpy = spyOn("blur");
     renderSheet(variableLoads([10, 20, 30]));
-    focus(cell(2));
+    focus("execution-sheet-table-row-3-target");
     keyboard.show();
     focusSpy.mockClear();
     blurSpy.mockClear();
     fireEvent.press(get("execution-sheet-keyboard-next"));
-    expect(targets(focusSpy)).toEqual(["execution-sheet-table-row-3-target-input"]);
-    blur(cell(2));
-    focus("execution-sheet-table-row-3-target");
+    expect(targets(focusSpy)).toEqual(["execution-sheet-table-row-1-pause-input"]);
+    blur("execution-sheet-table-row-3-target");
+    focus("execution-sheet-table-row-1-pause");
     focusSpy.mockClear();
     fireEvent.press(get("execution-sheet-keyboard-previous"));
-    expect(targets(focusSpy)).toEqual([input(cell(2))]);
+    expect(targets(focusSpy)).toEqual(["execution-sheet-table-row-3-target-input"]);
     expect(blurSpy).not.toHaveBeenCalled();
   });
 
@@ -6959,15 +6970,18 @@ describe("ExecutionParametersSheet — PRE-7 story B.2", () => {
     });
 
     it("Sans : Précédent / Suivant ne passent jamais par une cellule Charge", () => {
+      // Recette iPhone du 01/12/2026 (colonne par colonne) : Pause 1 → Pause 2 ; la dernière Pause clôt le parcours (Suivant
+      // indisponible, aucune colonne Charge). [Remplacé le 01/12/2026 — attente antérieure (ligne par ligne) : Pause 1 → Cible 2.]
       renderSheet(variableLoads([10, 0, 15], false));
       focus(pause(1));
       keyboard.show();
       fireEvent.press(get("execution-sheet-keyboard-next"));
-      expect(activeCell(target(2))).toBe(true);
+      expect(activeCell(pause(2))).toBe(true);
       blur(pause(1));
-      focus(target(2));
+      focus(pause(3));
+      expect(get("execution-sheet-keyboard-next").props.accessibilityState).toMatchObject({ disabled: true });
       fireEvent.press(get("execution-sheet-keyboard-previous"));
-      expect(activeCell(pause(1))).toBe(true);
+      expect(activeCell(pause(2))).toBe(true);
     });
 
     it("Sans → Avec : en-tête et emplacements de la colonne restent montés ; les champs y apparaissent avec les valeurs conservées", () => {

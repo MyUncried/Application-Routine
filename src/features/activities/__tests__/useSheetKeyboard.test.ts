@@ -137,22 +137,46 @@ describe("D-434 — champs clavier des cellules du tableau des séries", () => {
       }),
     );
 
-  it("QD-434-2 — ordre : ligne par ligne, de gauche à droite (Cible, Pause, Charge si présente), sans champ hors tableau ; tableau replié : aucun", () => {
+  // [Remplacé le 01/12/2026 (recette iPhone, Hermann : « le déplacement se fasse sur les lignes d'une même colonne, puis sur
+  // les lignes de la colonne suivante ») — attente antérieure QD-434-2, ligne par ligne :
+  //   [rowTarget a, rowPause a, load a, rowTarget b, rowPause b, load b] ; sans charge : [rowTarget, rowPause, rowTarget, rowPause].]
+  it("recette du 01/12/2026 — ordre : colonne par colonne (toutes les Cibles, puis les Pauses, puis les Charges si présentes), sans champ hors tableau ; tableau replié : aucun", () => {
     const draft = rows([numberTarget(30), numberTarget(45)], "DURATION", true);
     const [a, b] = draft.rowIds;
     expect(keyboardFieldOrder(draft, true)).toEqual([
       { kind: "rowTarget", row: a },
-      { kind: "rowPause", row: a },
-      { kind: "load", row: a },
       { kind: "rowTarget", row: b },
+      { kind: "rowPause", row: a },
       { kind: "rowPause", row: b },
+      { kind: "load", row: a },
       { kind: "load", row: b },
     ]);
     expect(keyboardFieldOrder(rows([numberTarget(30), numberTarget(45)]), true).map((field) => field.kind)).toEqual([
       "rowTarget",
-      "rowPause",
       "rowTarget",
       "rowPause",
+      "rowPause",
+    ]);
+    // Trois séries, Répétitions, charge Avec : Répétitions 1, 2, 3, puis Pause 1, 2, 3, puis Charge 1, 2, 3.
+    const three = rows([numberTarget(10), numberTarget(8), numberTarget(6)], "REPETITIONS", true);
+    const [r1, r2, r3] = three.rowIds;
+    expect(keyboardFieldOrder(three, true)).toEqual([
+      { kind: "rowTarget", row: r1 },
+      { kind: "rowTarget", row: r2 },
+      { kind: "rowTarget", row: r3 },
+      { kind: "rowPause", row: r1 },
+      { kind: "rowPause", row: r2 },
+      { kind: "rowPause", row: r3 },
+      { kind: "load", row: r1 },
+      { kind: "load", row: r2 },
+      { kind: "load", row: r3 },
+    ]);
+    // EMOM : colonne Intervalle à la place de la Pause ; sans Pause : Cibles puis Charges.
+    expect(keyboardFieldOrder(three, true, false, null, [], true, true).map((field) => field.kind)).toEqual([
+      "rowTarget", "rowTarget", "rowTarget", "rowInterval", "rowInterval", "rowInterval", "load", "load", "load",
+    ]);
+    expect(keyboardFieldOrder(three, true, false, null, [], false).map((field) => field.kind)).toEqual([
+      "rowTarget", "rowTarget", "rowTarget", "load", "load", "load",
     ]);
     expect(keyboardFieldOrder(draft, false)).toEqual([]);
     // Mode non choisi : pas de cellule Cible.

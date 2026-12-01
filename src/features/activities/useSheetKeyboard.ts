@@ -111,8 +111,11 @@ export const KEYBOARD_ALERT_RETURN_MS = 800;
 
 /**
  * D-434 (QD-434-2) — ordre de Précédent / Suivant : en séries variables effectives, tableau
- * déplié, chaque ligne de gauche à droite (Cible si un Mode est choisi, Pause, Charge si la
- * charge est Avec), puis la ligne suivante ; aucun champ hors du tableau. Sinon, les champs
+ * déplié, colonne par colonne (recette du 01/12/2026, Hermann) : toutes les lignes de la Cible
+ * (si un Mode est choisi), puis toutes celles de la Pause (ou de l'Intervalle), puis toutes
+ * celles de la Charge (si la charge est Avec) ; aucun champ hors du tableau. [Remplacé le
+ * 01/12/2026 : « chaque ligne de gauche à droite (Cible, Pause, Charge), puis la ligne
+ * suivante ».] Sinon, les champs
  * de charge (`loadFieldOrder` : la charge commune en identiques effectives).
  *
  * Décision de Hermann du 06/11/2026 (constat c, saisie au clavier de tous les champs de la fiche
@@ -146,11 +149,18 @@ export function keyboardFieldOrder(
   }
   if (!tableVisible) return [];
   const withTarget = effectiveParameters(draft).mode !== null;
-  return draft.rowIds.slice(0, draft.rows.length).flatMap((row): KeyboardFieldId[] => [
-    ...(withTarget ? [{ kind: "rowTarget", row } as const] : []),
-    ...(withInterval ? [{ kind: "rowInterval", row } as const] : withPause ? [{ kind: "rowPause", row } as const] : []),
-    ...(draft.loadEnabled ? [{ kind: "load", row } as const] : []),
-  ]);
+  // Recette iPhone du 01/12/2026 (Hermann) : « Paramètres d'exécution, déplacement dans un tableau en appuyant sur suivant /
+  // précédent : il faut que le déplacement se fasse sur les lignes d'une même colonne, puis sur les lignes de la colonne
+  // suivante, etc. » — Cible de chaque série, puis Pause (ou Intervalle) de chaque série, puis Charge de chaque série.
+  // [Remplacé le 01/12/2026 : D-434 (QD-434-2) « chaque ligne de gauche à droite (Cible, Pause, Charge), puis la ligne
+  // suivante » (parcours ligne par ligne).]
+  const rows = draft.rowIds.slice(0, draft.rows.length);
+  const restKind = withInterval ? "rowInterval" : withPause ? "rowPause" : null;
+  return [
+    ...(withTarget ? rows.map((row): KeyboardFieldId => ({ kind: "rowTarget", row })) : []),
+    ...(restKind !== null ? rows.map((row): KeyboardFieldId => ({ kind: restKind, row })) : []),
+    ...(draft.loadEnabled ? rows.map((row): KeyboardFieldId => ({ kind: "load", row })) : []),
+  ];
 }
 
 /**

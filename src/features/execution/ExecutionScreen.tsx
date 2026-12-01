@@ -64,7 +64,7 @@ import { useExecution } from "./ExecutionServiceContext";
 import { strings } from "@/shared/i18n";
 
 import { nextInChain, type ExecutionChain, type ExecutionOrigin } from "./executionChain";
-import { compositionFingerprint, sessionOutline, startScreenMode } from "./beforeSession";
+import { compositionFingerprint, sessionOutline, startScreenMode, type StartScreenMode } from "./beforeSession";
 import { BeforeSessionScreen } from "./BeforeSessionScreen";
 import { capturedValues, endStateOf, exerciseTally, plannedExerciseCount, seriesRepetitionWrites } from "./endSession";
 import { EndSessionScreen } from "./EndSessionScreen";
@@ -276,7 +276,12 @@ export function ExecutionScreen({
   const painOption = painLookupNeeded ? painLookup : false;
   const fingerprint = useMemo(() => (prepared?.status === "ready" ? compositionFingerprint(prepared.snapshot) : null), [prepared]);
   const outline = useMemo(() => (prepared?.status === "ready" ? sessionOutline(prepared.snapshot) : []), [prepared]);
-  const beforeMode = useMemo(() => {
+  // Recette iPhone du 01/12/2026 (Hermann : arrêt pendant le compte à rebours initial, « on doit retourner à l'écran précédant le
+  // démarrage ») : version de l'écran « Avant la séance » affichée pour ce lancement (`null` : départ sans écran), et version remise
+  // après un tel arrêt — la même, même si la case « Ne plus afficher cet écran » a été cochée à ce départ.
+  const launchedFrom = useRef<StartScreenMode | null>(null);
+  const [returnedTo, setReturnedTo] = useState<StartScreenMode | null>(null);
+  const settingMode = useMemo(() => {
     if (fingerprint === null || painOption === null || prepared?.status !== "ready") return null;
     return startScreenMode({
       showSetting: startScreenStore.state().showStartScreen,
@@ -288,11 +293,14 @@ export function ExecutionScreen({
       rank: chainRankOrOne,
     });
   }, [fingerprint, painOption, prepared, chainRankOrOne]);
+  const beforeMode = returnedTo ?? settingMode;
   // Douleur du parcours : choisie sur la première séance, reçue par la route pour les suivantes ; transmise à la séance suivante.
   const chosenPain = useRef<number | null>(chainPain);
   // Réponse de Hermann du 27/11/2026 (point 4) : l'écran revenu alors que la séance avait été exclue (composition changée) a la case
-  // « Ne plus afficher cet écran » cochée par défaut.
-  const dismissedBefore = useMemo(() => prepared?.status === "ready" && startScreenStore.dismissedFingerprint(prepared.snapshot.sessionId) !== null, [prepared]);
+  // « Ne plus afficher cet écran » cochée par défaut. Relue au retour sur cet écran après un arrêt pendant le compte à rebours
+  // (`returnedTo`, 01/12/2026) : la case cochée à ce départ reste cochée.
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  const dismissedBefore = useMemo(() => prepared?.status === "ready" && startScreenStore.dismissedFingerprint(prepared.snapshot.sessionId) !== null, [prepared, returnedTo]);
   const showBefore = active === null && !blocked && prepared?.status === "ready" && beforeMode !== null && beforeMode !== "NONE";
   const preview = showBefore && prepared?.status === "ready" ? prepared.projection : null;
 
@@ -507,9 +515,13 @@ export function ExecutionScreen({
    * séance, décochée elle retire l'exclusion. [À CLARIFIER « douleur non enregistrée » — levé par la réponse de Hermann du
    * 27/11/2026 : « Oui il faut la stocker ».]
    */
+  const autoStarted = useRef(false);
   const startFromBefore = useCallback(
     (pain: number | null, dismiss: boolean) => {
       if (pain !== null) chosenPain.current = pain;
+      launchedFrom.current = beforeMode;
+      // Un lancement a eu lieu : aucun départ automatique ensuite (retour sur cet écran après un arrêt pendant le compte à rebours).
+      autoStarted.current = true;
       if (prepared?.status === "ready" && fingerprint !== null) {
         if (dismiss) startScreenStore.dismiss(prepared.snapshot.sessionId, fingerprint);
         else if (beforeMode === "FULL" && painOption === false) startScreenStore.undismiss(prepared.snapshot.sessionId);
@@ -520,10 +532,10 @@ export function ExecutionScreen({
   );
 
   // D-577 : écran désactivé (réglage, ou case pour cette séance) sans option douleur : la séance démarre aussitôt.
-  const autoStarted = useRef(false);
   useEffect(() => {
     if (beforeMode !== "NONE" || active !== null || blocked || autoStarted.current) return;
     autoStarted.current = true;
+    launchedFrom.current = null;
     void start();
   }, [beforeMode, active, blocked, start]);
 
@@ -1047,6 +1059,23 @@ export function ExecutionScreen({
   const emomBar = windowed(projection.format?.kind);
   const deathByBar = projection.format?.kind === "DEATH_BY";
   const stopSession = async (payload?: { readonly partialRepetitions: number | null; readonly partialDurationMs?: number | null }, stopAtMs?: number | null) => {
+    // Recette iPhone du 01/12/2026 (Hermann : « Lorsqu'on arrête une séance pendant le compte à rebours initial : l'exécution de la
+    // séance ne doit pas être comptabilisée dans l'historique ; on ne doit pas atteindre l'écran de la séance terminée, mais on doit
+    // retourner à l'écran précédant le démarrage ») : l'Exécution est effacée (`discardBeforeStart`) ; retour à l'écran « Avant la
+    // séance » s'il a été affiché pour ce lancement (même version), sinon à l'écran d'où la séance a été lancée (`close`). Après le
+    // compte à rebours, l'Arrêt est inchangé. [Arrêt pendant le compte à rebours : Exécution « Interrompue » et écran « Séance
+    // arrêtée » — remplacé le 01/12/2026.]
+    if (projection.phase === "INITIAL_COUNTDOWN") {
+      // Version de l'écran posée avant l'effacement : aucun rendu intermédiaire sans elle (case « Ne plus afficher » relue).
+      const from = launchedFrom.current;
+      const toBefore = from !== null && from !== "NONE";
+      if (toBefore) setReturnedTo(from);
+      if (await service.discardBeforeStart()) {
+        if (!toBefore) close();
+        return;
+      }
+      if (toBefore) setReturnedTo(null);
+    }
     // Arrêt daté de l'appui (For time) : aucune Pause, y compris si la borne a ouvert la Clôture depuis (seconde recette du 17/11/2026).
     const dated = (forTimeBar || emomBar) && typeof stopAtMs === "number";
     if (projection.status === "RUNNING" && typeof projection.target === "string" && !forTimeRunning && !emomRunning && !dated)
