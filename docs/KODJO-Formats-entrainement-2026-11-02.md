@@ -190,7 +190,7 @@ Le For time n'a pas d'Incrément par tour.
 
 ## 6. Ajout et retrait d'exercices dans un circuit porteur d'un format
 
-Tout Exercice ajouté ou déplacé dans un Circuit porteur d’un Format suit les règles du Circuit d’arrivée. Il reprend ses paramètres compatibles ; les valeurs incompatibles ou ambiguës restent à renseigner. Aucun calcul de conversion arbitraire et aucune confirmation de perte ne sont ajoutés.
+Tout Exercice ajouté ou déplacé dans un Circuit porteur d’un Format suit les règles du Circuit d’arrivée. Il reprend ses paramètres compatibles ; les valeurs incompatibles ou ambiguës restent à renseigner. Aucun calcul de conversion arbitraire et aucune confirmation de perte ne sont ajoutés. [Précisé le 01/12/2026 (Hermann, D-622) : un Format est un conteneur (D-618) ; « Circuit porteur d'un Format » s'entend du conteneur de Format. Un exercice ajouté ou déplacé dans un format, libre ou venant d'un autre format, prend les paramètres d'exécution du format et reprend ses valeurs propres compatibles ; les valeurs incompatibles ou ambiguës sont à renseigner (champ rouge, trait horizontal) et l'exercice reste « Paramètres à compléter » tant qu'il en manque. Les valeurs reprises ne sont pas signalées (le principe actuel est conservé).]
 
 1. **Entrée d’un Exercice libre ou déjà formaté** :
    - conserver les valeurs directement compatibles avec la prescription d’arrivée ;
@@ -199,7 +199,7 @@ Tout Exercice ajouté ou déplacé dans un Circuit porteur d’un Format suit le
    - dans l’AMRAP en Circuit, conserver le mode Durée s’il est applicable et son Objectif de durée par passage ; la Durée globale propre de l’Exercice n’est plus portée localement ;
    - appliquer les valeurs imposées du Format d’arrivée ; initialiser le Rôle à Tour et l’incrément à 0 si aucun incrément compatible n’est repris ;
    - compléter dans la modale existante, avec les contrôles habituels de validation. Pas de questionnaire de conversion supplémentaire et pas de confirmation de perte.
-2. **Exercice sorti du Circuit** : choix de la section 13 entre « Conserver le format d’entraînement » et « Adopter un format d’entraînement libre ». Ce choix de destination reste présent ; aucune confirmation de perte supplémentaire.
+2. **Exercice sorti du Circuit** : choix de la section 13 entre « Conserver le format d’entraînement » et « Adopter un format d’entraînement libre ». Ce choix de destination reste présent ; aucune confirmation de perte supplémentaire. [Remplacé le 01/12/2026 (Hermann, D-622) : plus de choix de sortie ni de confirmation. Un exercice sorti d'un format devient un exercice libre, avec tous ses paramètres : paramètres compatibles repris, autres à compléter (« Paramètres à compléter », rouge, si une valeur manque). Il n'existe plus d'exercice autonome portant un format (D-618). Le dernier exercice sorti supprime le format vide, comme pour un circuit (§6.7). Un buy-in ou buy-out sorti devient libre, inchangé. Les circuits d'exercices EMOM « À la suite » / « En alternance » restent régis par §0.4 (validation en attente).]
 3. **Exercice déjà formaté, de même Format ou d’un autre** : entrée autorisée selon le point 1. Les règles d’arrivée remplacent le contexte précédent sans imbriquer deux Formats.
 4. **Buy-in et buy-out** : zones, réordonnancement interne, duplication, modes et conditions d’arrêt selon §3. La copie s’insère après l’original dans sa zone et s’exécute une fois. Sortir un buy-in/out le rend libre sans choix de conservation de Format ; son Rôle disparaît, paramètres compatibles conservés et autres à compléter. Les garde-fous du dernier membre Tour et du dernier membre en Répétitions For time s’appliquent aussi aux suppressions et sorties.
 
@@ -951,6 +951,8 @@ Décision de Hermann du 18/11/2026 (« Prends en considération ce qui a été f
 
 ## 13. Sortie d'un format
 
+[Remplacé le 01/12/2026 (Hermann, D-622) : plus de choix de sortie ni de confirmation. Un exercice sorti d'un format devient un exercice libre, avec tous ses paramètres : paramètres compatibles repris, autres à compléter (« Paramètres à compléter », rouge, si une valeur manque). Il n'existe plus d'exercice autonome portant un format (D-618). Le dernier exercice sorti supprime le format vide, comme pour un circuit (§6.7). Un buy-in ou buy-out sorti devient libre, inchangé. Les circuits d'exercices EMOM « À la suite » / « En alternance » restent régis par §0.4 (validation en attente).]
+
 Lorsqu'un exercice sort d'un circuit qui porte un format (AMRAP, For time, EMOM ou Death by en alternance ou dans chaque intervalle), ou lorsque l'utilisateur veut faire sortir de son format un exercice qui le porte lui-même, une confirmation propose deux options :
 
 1. **« Conserver le format [nom du format] »** (option par défaut) : l’Exercice devient un Exercice formaté simple. Il reprend les paramètres compatibles de l’Exercice et ceux jusque-là portés par le Circuit ; les autres restent à renseigner dans la modale. Aucune conversion de valeur ni confirmation de perte supplémentaire.
@@ -1090,7 +1092,7 @@ Fichier `G6RY5Ebhgwb4AHIOYDwwvg`, page « Prototype MVP » (`510:101`). Inventai
 | Action glissée — Supprimer | Réutilisé | Modèle des actions glissées du catalogue des mouvements, appliqué à la suppression d'un mouvement dans le récapitulatif |
 | Carte — Mouvement — Résultat | Référence | Rendu des résultats lors de la création d'un mouvement, repris pour la saisie d'un mouvement dans les questionnaires |
 | Interrupteur, Radio | Réutilisés | Interrupteurs du questionnaire AMRAP (Buy-in, Volume croissant), colonne Max du récapitulatif |
-| DSF / Overlays / Confirmation | Réutilisé | Variante Trois actions pour le choix de sortie AMRAP : Conserver le format AMRAP / Adopter un format libre / Annuler (`11410:20123`) |
+| DSF / Overlays / Confirmation | Réutilisé | Variante Trois actions pour le choix de sortie AMRAP : Conserver le format AMRAP / Adopter un format libre / Annuler (`11410:20123`) [Remplacé le 01/12/2026 (D-622) : le dialogue de sortie (Conserver le format / Adopter un format libre / Annuler) n'existe plus ; l'exercice sorti devient libre sans confirmation.] |
 
 **État visuel de référence :** questionnaires et récapitulatifs sont présentés en modale sur la Composition ; les trois états de choix des mouvements/buy-in restent dans cette modale. Nouvelle frame de consultation superposée `11472:20899`. Le nom visible derrière le voile appartient à la Composition, jamais au formulaire du Format. Tagline Death by : « Une répétition de plus à chaque minute. On continue tant qu’on termine dans la minute. »
 

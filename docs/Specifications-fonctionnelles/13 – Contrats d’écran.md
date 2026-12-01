@@ -2630,7 +2630,7 @@ Sauvegarde et duplication conservent membres, porteurs, récupération et param�
 
 #### 16. Navigation et conservation d’état
 
-Dialogue AMRAP Trois actions : Conserver le format AMRAP principal bleu par défaut, Adopter un format libre secondaire, Annuler restitue l’état antérieur ; compatible repris, reste à compléter ; buy-in/out sortent libres directement.
+Dialogue AMRAP Trois actions : Conserver le format AMRAP principal bleu par défaut, Adopter un format libre secondaire, Annuler restitue l’état antérieur ; compatible repris, reste à compléter ; buy-in/out sortent libres directement. [Remplacé le 01/12/2026 (D-622) : le dialogue de sortie (Conserver le format / Adopter un format libre / Annuler) n'existe plus ; l'exercice sorti devient libre sans confirmation.]
 
 #### 17. Erreurs et cas limites
 
