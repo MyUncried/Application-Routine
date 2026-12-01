@@ -317,6 +317,29 @@ export class ExecutionService {
     this.deps.onCancelScheduled?.();
   }
 
+  /**
+   * Recette iPhone du 01/12/2026 (Hermann : « Lorsqu'on arrête une séance pendant le compte à rebours initial : l'exécution de la
+   * séance ne doit pas être comptabilisée dans l'historique ; on ne doit pas atteindre l'écran de la séance terminée, mais on doit
+   * retourner à l'écran précédant le démarrage ») : tant que le Compte à rebours initial n'est pas écoulé (aucun exercice commencé),
+   * l'Arrêt efface l'Exécution au lieu de la clore « Interrompue ». Renvoie `false` hors de ce cas, sans rien faire : l'Arrêt
+   * habituel s'applique.
+   */
+  discardBeforeStart(): Promise<boolean> {
+    return this.enqueue(async () => {
+      const active = this.active;
+      if (active === null || active.state.status === "FINISHED" || active.state.leaf?.spec.kind !== "INITIAL_COUNTDOWN") return false;
+      await this.deps.repository.discard(active.executionId);
+      this.clearWakeup();
+      this.pending = null;
+      this.ahead = null;
+      this.lastSignalCheckMs = null;
+      this.deps.onCancelScheduled?.();
+      this.active = null;
+      this.notify();
+      return true;
+    });
+  }
+
   // —————————————————————————————————————————— reprise après interruption du processus
 
   async findRecovery(): Promise<RecoveryCandidate | null> {

@@ -10,7 +10,9 @@ import { TestSafeAreaProvider } from "@/shared/ui/TestSafeAreaProvider";
 /**
  * Recette iPhone de Hermann du 01/12/2026, modale « Paramètres d'exécution » :
  * - r30-echec-charge (KO) : « toucher 12 kg ne permet pas de le modifier » (page du format À l'échec) ;
- * - constat l : Précédent / Suivant dans un tableau — par ligne puis par colonne.
+ * - constat l : Précédent / Suivant dans un tableau — précisé le 01/12/2026 (remarque b, Hermann : « il faut que le déplacement se
+ *   fasse sur les lignes d'une même colonne, puis sur les lignes de la colonne suivante, etc. ») : colonne par colonne.
+ *   [Remplacé le 01/12/2026 : lecture « par ligne, de gauche à droite, puis ligne suivante » (ordre D-434 jugé déjà conforme).]
  * Ces tests verrouillent le chemin JS (toucher → focus natif simulé → saisie → application ; ordre de Suivant). Jest ne joue ni le
  * test de toucher natif (hit-test iOS) ni le clavier : la vérification reste à faire sur iPhone.
  */
@@ -97,8 +99,10 @@ describe("r30-echec-charge — À l'échec, modale ouverte depuis la page du for
   });
 });
 
-describe("constat l — Précédent / Suivant dans le tableau des séries : par ligne, de gauche à droite, puis ligne suivante", () => {
-  it("Cible → Pause → Charge de la série 1, puis série 2, série 3 ; Précédent revient dans l'ordre inverse", () => {
+// [Remplacé le 01/12/2026 — attente antérieure : « par ligne, de gauche à droite, puis ligne suivante » (Cible → Pause → Charge de la
+// série 1, puis série 2, série 3 ; Précédent depuis la dernière Charge → Pause 3).]
+describe("constat l (remarque b du 01/12/2026) — Précédent / Suivant dans le tableau des séries : colonne par colonne", () => {
+  it("Cible des séries 1, 2, 3, puis Pause 1, 2, 3, puis Charge 1, 2, 3 ; Suivant indisponible à la fin ; Précédent revient dans l'ordre inverse", () => {
     const os = Platform.OS;
     Object.defineProperty(Platform, "OS", { configurable: true, get: () => "ios" });
     try {
@@ -113,7 +117,7 @@ describe("constat l — Précédent / Suivant dans le tableau des séries : par 
               .map((node) => node.props.testID as string),
           ),
         ].join("|");
-      const expected = [1, 2, 3].flatMap((row) => ["target", "pause", "load"].map((cell) => `execution-sheet-table-row-${row}-${cell}`));
+      const expected = ["target", "pause", "load"].flatMap((cell) => [1, 2, 3].map((row) => `execution-sheet-table-row-${row}-${cell}`));
       const seen = [active()];
       for (let step = 1; step < expected.length; step += 1) {
         act(() => {
@@ -126,7 +130,8 @@ describe("constat l — Précédent / Suivant dans le tableau des séries : par 
       act(() => {
         fireEvent.press(get("execution-sheet-keyboard-previous"));
       });
-      expect(active()).toBe("execution-sheet-table-row-3-pause");
+      expect(active()).toBe("execution-sheet-table-row-2-load");
+      expect(get("execution-sheet-keyboard-next").props.accessibilityState).toMatchObject({ disabled: false });
     } finally {
       Object.defineProperty(Platform, "OS", { configurable: true, get: () => os });
     }

@@ -161,6 +161,20 @@ export class SqliteExecutionRepository implements ExecutionRepository {
     const rows = await this.database.getAllAsync<ResultRow>("SELECT result_key, kind, payload_json FROM execution_results WHERE execution_id = ? ORDER BY rowid", [executionId]);
     return rows.map((row): StoredResult => (row.kind === "STEP" ? { type: "STEP", key: row.result_key, result: JSON.parse(row.payload_json) } : { type: "SCOPE", key: row.result_key, result: JSON.parse(row.payload_json) }));
   }
+
+  /**
+   * Recette iPhone du 01/12/2026 (arrêt pendant le compte à rebours initial) : aucune trace dans l'historique. Les tables dépendantes
+   * sont vidées explicitement, sans compter sur `ON DELETE CASCADE` (connexion déjà vue sans `foreign_keys`, recette du 20/11/2026) :
+   * ressenti, douleur, lien à l'occurrence (statut de l'occurrence, Agenda, Journal), résultats ; le programme est porté par la ligne
+   * de l'Exécution (`program_id`).
+   */
+  async discard(executionId: string): Promise<void> {
+    await this.database.withExclusiveTransactionAsync(async (transaction) => {
+      for (const table of ["execution_feedback", "execution_pain_readings", "occurrence_executions", "execution_results"])
+        await transaction.runAsync(`DELETE FROM ${table} WHERE execution_id = ?`, [executionId]);
+      await transaction.runAsync("DELETE FROM executions WHERE id = ?", [executionId]);
+    });
+  }
   /**
    * D-553 (21/11/2026) : toutes les Exécutions, liées à un créneau ou non (cartes « Hors planification » de l'Agenda). Nom de la
    * Séance lu dans l'instantané (`$.name`), en lecture seule, sans relire tout l'instantané ; seul ce dépôt lit l'instantané (PRE-4 1.3, AC9).

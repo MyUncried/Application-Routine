@@ -4,6 +4,7 @@ import { Dimensions, StyleSheet } from "react-native";
 
 import { numberTarget, type ExecutionParameters, type ExecutionParametersInput } from "@/domain/activities/ExecutionParameters";
 import { ExecutionParametersSheet, FREE_ROW_HEIGHT, SHEET_ROW_MIN_HEIGHT } from "@/features/activities/ExecutionParametersSheet";
+import { SELECTED_MOVEMENT_ROW_HEIGHT } from "@/features/activities/SelectedMovementCard";
 import { hideExecutionSheetKeyboard, showExecutionSheetKeyboard } from "@/features/activities/testing/executionSheetActions";
 import { keyboardBodyReserve, revealDelta } from "@/features/activities/useSheetKeyboard";
 import { TestSafeAreaProvider } from "@/shared/ui/TestSafeAreaProvider";
@@ -168,7 +169,12 @@ describe("D-608 (D-573 point 5) — modale de l'exercice libre", () => {
     for (const id of ["execution-sheet-row-mode-line", "execution-sheet-row-load-line", "execution-sheet-row-recovery-line", "execution-sheet-row-movement-line"]) {
       expect(styleOf(id).minHeight).toBe(SHEET_ROW_MIN_HEIGHT);
     }
-    for (const frame of ["movement", "execution", "series", "sides", "cadence", "recovery"]) {
+    // Recette iPhone du 01/12/2026 (Hermann : « la ligne du Mouvement a une hauteur identique aux autres lignes du tableau ») :
+    // la ligne photo + nom + zones a la hauteur des autres lignes (44), contenu centré verticalement, photo de 34 conservée.
+    // [Attendu avant : ligne du mouvement de 38 (D-608, Figma `13276:26100`) ; « la carte du mouvement de l'exercice libre garde
+    // sa hauteur » (30/11/2026) — remplacés le 01/12/2026.]
+    expect(SELECTED_MOVEMENT_ROW_HEIGHT).toBe(SHEET_ROW_MIN_HEIGHT);
+    expect(styleOf("execution-sheet-movement-card")).toMatchObject({ height: SHEET_ROW_MIN_HEIGHT, alignItems: "center" });    for (const frame of ["movement", "execution", "series", "sides", "cadence", "recovery"]) {
       expect(styleOf(`execution-sheet-frame-${frame}`)).toMatchObject({ backgroundColor: "#F9FAFC", borderRadius: 0, borderWidth: 0, marginHorizontal: -24 });
     }
     expect(styleOf("execution-sheet-frame-movement").marginTop).toBe(10);

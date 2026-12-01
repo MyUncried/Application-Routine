@@ -31,13 +31,21 @@ const DESCRIPTION_COLOR = "#5C636E";
 /** Liseré de la carte choisie (mode catalogue). */
 const LEVEL_COLOR = "#0508E5";
 const PHOTO_FILL = "#DEE2EC";
-/** D-608 (Figma `13276:26100`) : variante ligne. */
-const ROW_HEIGHT = 38;
+/**
+ * Recette iPhone du 01/12/2026, Hermann : « Exercice libre : s'assurer que la ligne du Mouvement a une hauteur identique aux autres
+ * lignes du tableau » — variante ligne à la hauteur des lignes de la modale « Paramètres d'exécution » (`SHEET_ROW_MIN_HEIGHT`, 44 ;
+ * constat E du 30/11/2026), photo de 34 centrée (5 au-dessus et au-dessous). Valeur recopiée (non importée : la Feuille importe ce
+ * composant) ; l'égalité est vérifiée par `ExecutionParametersSheet.libre.d608.test.tsx`.
+ * [D-608 (Figma `13276:26100`) : ligne de 38 ; puis (30/11/2026) « la carte du mouvement de l'exercice libre garde sa hauteur » —
+ * remplacés le 01/12/2026.]
+ */
+export const SELECTED_MOVEMENT_ROW_HEIGHT = 44;
+const ROW_HEIGHT = SELECTED_MOVEMENT_ROW_HEIGHT;
 const ROW_PHOTO = 34;
 
 /**
  * D-608 (D-573 point 5, Hermann, 26/11/2026 ; Figma « Exercice libre — Modale de type format » `13269:26160`, « Ligne — Mouvement ») :
- * variante `"row"` — ligne de 38 dans le cadre « Mouvement et phases » de la modale de l'exercice libre : photo de 34 (rayon 10), sans
+ * variante `"row"` — ligne (44 depuis la recette du 01/12/2026 ; 38 auparavant) dans le cadre « Mouvement et phases » de la modale de l'exercice libre : photo de 34 (rayon 10), sans
  * contour, fond ni ombre ; nom, Niveau et zones inchangés. Défaut `"card"` : carte inchangée.
  */
 export type SelectedMovementCardVariant = "card" | "row";
@@ -159,7 +167,8 @@ const styles = StyleSheet.create({
   // large et un fond bleu ») : liseré de 2, fond bleu clair ; la marge intérieure compense le liseré (contenu immobile).
   selected: { borderColor: LEVEL_COLOR, borderWidth: 2, padding: INSET - 1, backgroundColor: "#E8E9FF" },
   pressed: { opacity: 0.7 },
-  // D-608 (Figma `13276:26100`) : ligne de 38, photo de 34 à 2 du haut, textes à 12 de la photo.
+  // Recette du 01/12/2026 : ligne de 44 (hauteur des autres lignes), photo de 34 centrée, textes à 12 de la photo.
+  // [D-608 (Figma `13276:26100`) : ligne de 38, photo de 34 à 2 du haut — remplacé le 01/12/2026.]
   row: { height: ROW_HEIGHT, flexDirection: "row", alignItems: "center", gap: 12 },
   rowPhoto: { width: ROW_PHOTO, height: ROW_PHOTO, borderRadius: 10, overflow: "hidden", backgroundColor: PHOTO_FILL },
   rowPhotoFill: { width: ROW_PHOTO, height: ROW_PHOTO },
