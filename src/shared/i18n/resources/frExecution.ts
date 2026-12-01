@@ -114,7 +114,8 @@ export const execution = {
   },
   // D-578 à D-581 (27/11/2026) : écran de fin de séance (terminée, partielle, arrêtée).
   endSession: {
-    title: { COMPLETED: "Séance terminée", PARTIAL: "Séance partielle", STOPPED: "Séance arrêtée" },
+    // Hermann, 01/12/2026 : « Remplacer le titre "Séance Partielle" par "Séance partiellement terminée" ». [« Séance partielle » — remplacé.]
+    title: { COMPLETED: "Séance terminée", PARTIAL: "Séance partiellement terminée", STOPPED: "Séance arrêtée" },
     icon: { COMPLETED: "Complétée", PARTIAL: "Partielle", STOPPED: "Arrêtée" },
     today: "Aujourd’hui",
     time: (hours: number, minutes: number) => `${hours} h ${String(minutes).padStart(2, "0")}`,

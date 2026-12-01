@@ -1,4 +1,4 @@
-import Svg, { Circle, Line, Path } from "react-native-svg";
+import Svg, { Circle, G, Line, Path } from "react-native-svg";
 
 import type { SessionFeeling } from "./endSession";
 
@@ -7,10 +7,24 @@ import type { SessionFeeling } from "./endSession";
  * ouverte), mal (moue), neutre, bien (sourire), très bien (sourire large, bouche en contour). Icônes seules : le bouton qui les porte
  * est un `Pressable` natif (FeelingButton, `EndSessionScreen`).
  */
-export function FeelingFace({ feeling, color, size = 26 }: { readonly feeling: SessionFeeling; readonly color: string; readonly size?: number }) {
-  const stroke = { stroke: color, strokeWidth: 1.8, strokeLinecap: "round" as const, fill: "none" };
+/**
+ * `halo` : ressenti sélectionné (Hermann, 01/12/2026 : « laisser le fond blanc et les traits noirs, mais grossir un peu plus le symbole
+ * et entourer les traits du symbole en jaune ») — les traits sont d’abord tracés plus épais dans la couleur du halo, puis par-dessus
+ * dans la couleur normale.
+ */
+export function FeelingFace({ feeling, color, size = 26, halo }: { readonly feeling: SessionFeeling; readonly color: string; readonly size?: number; readonly halo?: string }) {
   return (
     <Svg width={size} height={size} viewBox="0 0 24 24" testID={`feeling-face-${feeling}`}>
+      {halo === undefined ? null : <FaceStrokes feeling={feeling} color={halo} width={4.2} eye={2.4} testID={`feeling-face-${feeling}-halo`} />}
+      <FaceStrokes feeling={feeling} color={color} width={1.8} eye={1.2} />
+    </Svg>
+  );
+}
+
+function FaceStrokes({ feeling, color, width, eye, testID }: { readonly feeling: SessionFeeling; readonly color: string; readonly width: number; readonly eye: number; readonly testID?: string }) {
+  const stroke = { stroke: color, strokeWidth: width, strokeLinecap: "round" as const, strokeLinejoin: "round" as const, fill: "none" };
+  return (
+    <G testID={testID}>
       <Circle cx={12} cy={12} r={10} {...stroke} />
       {feeling === "VERY_BAD" ? (
         <>
@@ -23,14 +37,14 @@ export function FeelingFace({ feeling, color, size = 26 }: { readonly feeling: S
         </>
       ) : (
         <>
-          <Circle cx={9} cy={9.5} r={1.2} fill={color} />
-          <Circle cx={15} cy={9.5} r={1.2} fill={color} />
+          <Circle cx={9} cy={9.5} r={eye} fill={color} />
+          <Circle cx={15} cy={9.5} r={eye} fill={color} />
           {feeling === "BAD" ? <Path d="M8.5 16.5 Q12 13.5 15.5 16.5" {...stroke} /> : null}
           {feeling === "NEUTRAL" ? <Line x1={8.5} y1={15.5} x2={15.5} y2={15.5} {...stroke} /> : null}
           {feeling === "GOOD" ? <Path d="M8.5 14.5 Q12 17.5 15.5 14.5" {...stroke} /> : null}
           {feeling === "VERY_GOOD" ? <Path d="M7.5 13.5 H16.5 Q16 18.5 12 18.5 Q8 18.5 7.5 13.5 Z" {...stroke} /> : null}
         </>
       )}
-    </Svg>
+    </G>
   );
 }
