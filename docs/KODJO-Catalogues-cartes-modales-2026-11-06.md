@@ -108,7 +108,7 @@ Le bandeau de contexte commun du code (`ScreenShell.ContextBand`) utilise `color
 
 - **Catalogue des programmes :** aucun écran dans le prototype ; ses variables sont prêtes.
 - **Zone de contexte de la Composition, de la fiche Mouvement et des écrans d'exercice :** couleur non modifiée ; rattachement à une teinte de catalogue à décider. [Remplacé le 06/11/2026 (consigne de Hermann, D-509) : #EAEAFF (`color.contextBand`) pour toute bande de contexte hors catalogue ; le rattachement éventuel à une teinte de catalogue reste à décider.]
-- **Cartes de séance des contextes Calendrier, Suivi, Choix multiple :** non migrées au nouveau format.
+- **Cartes de séance des contextes Calendrier, Suivi, Choix multiple :** non migrées au nouveau format. [Précisé le 25/11/2026 (D-602) : la modale « Planifier une séance — Sélectionner une séance » du prototype utilise la variante Sélection de la carte du catalogue.]
 - **AMRAP :** proposition non arbitrée (au moins un exercice de la boucle en Répétitions ; Max seulement en Répétitions). Aucune règle n'est modifiée par ce document.
 - **Zones de toucher :** le champ Rechercher (34 pt), Démarrer (24 pt) et le chevron (10 pt) gardent une cible de 44 pt dans le code.
 
@@ -129,6 +129,8 @@ Captures : chapitre 06, section « Captures du 6 novembre 2026 » ; fichiers dan
 Décisions de Hermann du 06/11/2026, classe B : D-511 à D-513. Elles remplacent les prescriptions antérieures contraires dans la Composition uniquement.
 
 ### Carte d'exercice — D-511
+
+[Remplacé le 29/11/2026 (D-617, classe B) pour la présentation : carte à deux lignes de 56 pt, sans niveau, catégorie ni zones ; voir le DSF du 29/11/2026. Les règles de prescription ci-dessous restent applicables.]
 
 - Carte : hauteur 72 pt, fond blanc, liseré 0,5 pt à 50 % utilisant la variable des cartes de séance, rayon 12. [Précisé le 08/11/2026 au soir : 0,75 pt pour la carte directement dans la Séance ; 0,5 pt dans un Circuit ou un Cycle (`borderWidths.exerciseCardSessionLevel` / `exerciseCard`). Hermann, 09/11/2026 : « Couleur pleine pour la couleur du liseré de l’exercice hors circuit et cycle. » — `#CCD1E0` plein dans la Séance, 50 % dans un Circuit ou un Cycle.] Largeur de référence 362 pt ; adaptation au terminal selon le contrat existant.
 - Photo : 64 × 64 pt, à 4 pt du bord, rayon 8. Pictogramme noir hors circuit et gris dans un circuit.

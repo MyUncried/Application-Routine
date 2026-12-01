@@ -1,5 +1,5 @@
 import { afterAll, beforeAll, beforeEach, describe, expect, it, jest } from "@jest/globals";
-import { act, fireEvent, render, screen } from "@testing-library/react-native";
+import { act, fireEvent, render, screen, waitFor } from "@testing-library/react-native";
 import { useLayoutEffect, useMemo, useState, type ReactNode } from "react";
 import { Platform } from "react-native";
 
@@ -269,7 +269,9 @@ describe("Demande de Hermann du 29/10/2026 — toucher d'une carte « Paramètre
     expect(screen.getByTestId("execution-sheet")).toBeTruthy();
     expect(mockPush).not.toHaveBeenCalled();
     fireEvent.press(screen.getByTestId("execution-sheet-cancel"));
-    await act(async () => undefined);
+    // Diagnostic du 24/11/2026 : même fermeture animée que ci-dessus, attendue jusqu'à son terme. Sous Jest, sa fin dépend d'une
+    // minuterie réelle du module natif simulé (16 ms) ; un seul tour d'`act` ne la laissait pas toujours passer (test instable).
+    await waitFor(() => expect(screen.queryByTestId("execution-sheet")).toBeNull(), { timeout: 3000 });
     fireEvent.press(screen.getByTestId("composition-exercise-media-button-a"));
     await act(async () => undefined);
     expect(screen.queryByTestId("execution-sheet")).toBeNull();
@@ -351,7 +353,7 @@ describe("placement ouvert depuis le menu Créer (UI-FAB-01)", () => {
     expect(probe.draft).toBe(before);
   });
 });
-
+
 /**
  * Bouton Guidage sonore de l'en-tête de Composition (documentation de main `ebe72f76`, ch12 « DSF — Actions », ch13 ;
  * demande de Hermann du 11/11/2026, cahier, constat d). [Remplacé le 11/11/2026 — élément Guidage au-dessus du Compte à

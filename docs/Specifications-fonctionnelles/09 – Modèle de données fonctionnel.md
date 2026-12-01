@@ -493,7 +493,7 @@ Elle :
 - préserve les Séances, Exécutions, Instantanés et résultats antérieurs.
 
 ##### Évaluations conditionnelles et résultats réels — D-427 à D-429
-Standard : aucune évaluation avant et Ressenti triétat obligatoire après. Enrichi uniquement pour une exécution lancée dans le contexte d'un Programme avec option active (tout lancement indépendant reste standard) : douleur initiale 0–10 obligatoire et sans localisation avant démarrage ; douleur finale 0–10 obligatoire, jamais présélectionnée, et effort perçu 1–10 obligatoire après, à la place du Ressenti. Si douleur finale > 0, au moins une localisation parmi les zones corporelles KODJO (plusieurs possibles, latéralité si applicable) ; zéro doit être choisi explicitement. Commencer ou Enregistrer est bloqué tant que des champs obligatoires manquent. Paramétrage de l'option : À CLARIFIER.
+Standard : aucune évaluation avant et Ressenti à cinq niveaux obligatoire [27/11/2026, D-614 : remplace « triétat »] après. Enrichi uniquement pour une exécution lancée dans le contexte d'un Programme avec option active (tout lancement indépendant reste standard) : douleur initiale 0–10 obligatoire et sans localisation avant démarrage ; douleur finale 0–10 obligatoire, jamais présélectionnée, et effort perçu 1–10 obligatoire après, à la place du Ressenti. Si douleur finale > 0, au moins une localisation parmi les zones corporelles KODJO (plusieurs possibles, latéralité si applicable) ; zéro doit être choisi explicitement. Commencer ou Enregistrer est bloqué tant que des champs obligatoires manquent. Paramétrage de l'option : À CLARIFIER.
 
 Les douleurs initiale et finale sont indépendantes et distinguent la valeur explicite zéro de l'absence de valeur ; les localisations finales sont une collection de zones corporelles. Les résultats réels de répétitions sont distincts des objectifs prescrits. Structure physique et migration des valeurs historiques : À CLARIFIER.
 
@@ -634,6 +634,8 @@ Migration de l’ancien TO_FAILURE : REPETITIONS + cibles échec, valeurs et com
 | AMRAP | Blocs configurés distincts des tours réalisés ; buy-in multiples exécutés une fois dans le premier bloc ; résultat distinct par bloc. |
 | Instantané | Identité et réglages du bon porteur, membres, horloges communes ou intervalles locaux, version de règle ; aucune réécriture de l’historique. |
 | Résultats | Death by : rang, acquisitions et partiels, motif et achèvement distincts ; aucun compte réalisé plafonné par une borne de saisie. |
+
+[Remplacé le 30/11/2026 (D-619) : plus de blocs AMRAP ; la répétition d'un AMRAP relève du circuit groupé ou du cycle, avec sa récupération ; un résultat par passage — référence Formats §0.] [Remplacé le 30/11/2026 (D-619) : le buy-in placé dans l'AMRAP est refait à chaque passage ; un buy-in unique se pose comme exercice avant le circuit — référence Formats §0.] [Ajouté le 30/11/2026 (D-618, D-620, D-621) : le Format est un conteneur de 1 à n mouvements, insérable comme un exercice dans un circuit groupé et dans un cycle, refusé dans un circuit alterné (sauf l'EMOM à un mouvement) — référence Formats §0.]
 
 Ne pas stocker une phrase ou durée dérivée comme prescription concurrente. Les fenêtres et acquisitions conservent leurs invariants ; le son ne prouve pas une répétition. Le guidage AMRAP/For time ne contribue à aucun calcul temporel. La forme SQL et le numéro de migration relèvent de la vérification de l’existant au développement, sans réécrire une migration livrée.
 

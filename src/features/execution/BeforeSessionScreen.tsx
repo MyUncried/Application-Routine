@@ -16,6 +16,10 @@ import { PainScale } from "./PainScale";
  * bouton Retour au-dessus. Rendu : `docs/DSF-AVANT-SEANCE-2026-11-27.md` (version révisée du 27/11/2026) ; Figma `8921:35275`,
  * `13419:1329`, `12716:25405`. Remplace l'ancien écran de transition entre séances (D-534) et le bouton Démarrer de l'ancien écran.
  *
+ * Présentation du 29/11/2026 (demande de Hermann, sans changement fonctionnel) : thème bleu neutre à la place du vert — voile
+ * `#BFCBE0` à 100 % d'opacité (l'écran d'exécution n'est plus visible derrière), cadre `#3E5C8F`, cadre accroché `#2F4A78`.
+ * [Voile vert `#1F9E7A` 35 %, cadres `#148061` et `#0D6950` — remplacés.]
+ *
  * Correction du 27/11/2026 (prompt « Fin de séance », complément ; DSF révisé §§ 3 à 6) : **un seul cadre vert** (titre, pointillés,
  * liste qui seule défile, puis, avec l'option douleur, trait fin blanc 22 % et zone douleur) ; **Bouton primaire** du Design system
  * (354 × 48) hors du cadre, en bas d'écran ; case « Ne plus afficher cet écran » dans un **second cadre accroché** sous le cadre
@@ -33,11 +37,14 @@ export type BeforeSessionMode = "FULL" | "PAIN_ONLY" | "NEXT";
 
 const t = strings.execution;
 
+/** Marge égale au-dessus (sous le rond Retour) et au-dessous (au-dessus du bouton) du bloc centré. */
+const BLOCK_GAP = 16;
+
 export const BEFORE_SESSION = {
   whiteVeil: "rgba(255, 255, 255, 0.5)",
-  greenVeil: "rgba(31, 158, 122, 0.35)",
-  card: "#148061",
-  attached: "#0D6950",
+  blueVeil: "#BFCBE0",
+  card: "#3E5C8F",
+  attached: "#2F4A78",
   separator: "rgba(255, 255, 255, 0.22)",
 } as const;
 
@@ -73,12 +80,12 @@ export function BeforeSessionScreen({
   const withList = mode !== "PAIN_ONLY";
   const withDismiss = mode === "FULL" && !withPain;
   const ready = !withPain || pain !== null;
-  // Figma : rond Retour de 38 à y = 51 (zone de 48 à y = 46) sur un iPhone de 62 pt de marge haute ; cadre 12 sous le rond.
+  // Figma : rond Retour de 38 à y = 51 (zone de 48 à y = 46) sur un iPhone de 62 pt de marge haute ; bloc centré entre le rond Retour et le bouton (marges égales, BLOCK_GAP).
   const backTop = Math.max(insets.top - 11, 8);
-  const topLimit = backTop + 38 + 12;
-  // Bouton primaire à sa position standard (DSF § 5 : y = 802 sur 874, soit 24 pt sous le bouton) ; 20 pt entre le cadre et le bouton.
+  const topLimit = backTop + 38 + BLOCK_GAP;
+  // Bouton primaire à sa position standard (DSF § 5 : y = 802 sur 874, soit 24 pt sous le bouton) .
   const buttonBottom = Math.max(insets.bottom - 10, 16);
-  const bottomLimit = buttonBottom + 48 + 20;
+  const bottomLimit = buttonBottom + 48 + BLOCK_GAP;
 
   const card: ReactNode = (
     <View style={[styles.card, withDismiss ? styles.cardAttached : null]} testID="before-session-list-card">
@@ -124,14 +131,14 @@ export function BeforeSessionScreen({
           dessous. [Voiles posés sur l'écran d'exécution — remplacé pour la séance suivante.] */}
       {mode === "NEXT" ? <View pointerEvents="none" style={[StyleSheet.absoluteFill, styles.opaqueBase]} testID="before-session-opaque-base" /> : null}
       <View pointerEvents="none" style={[StyleSheet.absoluteFill, { backgroundColor: BEFORE_SESSION.whiteVeil }]} testID="before-session-white-veil" />
-      <View pointerEvents="none" style={[StyleSheet.absoluteFill, { backgroundColor: BEFORE_SESSION.greenVeil }]} testID="before-session-green-veil" />
+      <View pointerEvents="none" style={[StyleSheet.absoluteFill, { backgroundColor: BEFORE_SESSION.blueVeil }]} testID="before-session-blue-veil" />
       {/* Toucher ailleurs que sur le bouton : sans effet — la zone retient les touchers pour l'écran du fond. */}
       <View
         style={[StyleSheet.absoluteFill, styles.content, { paddingTop: topLimit, paddingBottom: bottomLimit }]}
         onStartShouldSetResponder={() => true}
         testID={`before-session-${mode}`}
       >
-        <View style={mode === "FULL" ? styles.bottomZone : styles.centerZone}>
+        <View style={styles.centerZone}>
           <View style={styles.cardColumn}>
             {card}
             {withDismiss ? (
@@ -175,7 +182,6 @@ const styles = StyleSheet.create({
   content: { paddingHorizontal: 12 },
   opaqueBase: { backgroundColor: "#FFFFFF" },
   back: { position: "absolute", left: 17 },
-  bottomZone: { flex: 1, justifyContent: "flex-end" },
   centerZone: { flex: 1, justifyContent: "center" },
   cardColumn: { flexShrink: 1 },
   card: { backgroundColor: BEFORE_SESSION.card, borderRadius: 20, flexShrink: 1, paddingBottom: 20, zIndex: 1 },

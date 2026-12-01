@@ -1593,8 +1593,9 @@ La Séance ne démarre pas automatiquement ; Retour mène au Catalogue renseign�
 
 Variantes partielles illustrées ci-dessous, couvertes par CE-UI-08 :
 
-- `4760:6448 — Synthèse de séance — Partielle — Évaluation initiale` ;
-- `4760:6500 — Synthèse de séance — Partielle — Ressenti sélectionné`.
+- `13441:48061 — P-Synthèse de séance — Partielle — Évaluation initiale` (remplace `4760:6448`, 27/11/2026) ;
+- `13441:48253 — P-Synthèse de séance — Arrêtée — Évaluation initiale` (nouvelle, 27/11/2026) ;
+- `4760:6500 — Synthèse de séance — Partielle — Ressenti sélectionné` (supprimé le 27/11/2026, D-616).
 
 #### Navigation
 
@@ -1608,11 +1609,13 @@ Aucune action `Relancer la séance` n’est prévue dans le MVP.
 
 [Source Figma — `1992:8718`](https://www.figma.com/design/G6RY5Ebhgwb4AHIOYDwwvg?node-id=1992-8718)
 
-![Synthèse de séance — Terminée —  Évaluation initiale](images/ecran-10a-synthese-evaluation-initiale.png)
+![Synthèse de séance — Terminée —  Évaluation initiale](images/figma-1992-8718.png)
+
+[Remplacé le 27/11/2026 (D-613) : présentation de l'écran « Avant la séance » ; capture d'origine : `images/ecran-10a-synthese-evaluation-initiale.png`.]
 
 ##### Synthèse de séance — Terminée — Ressenti sélectionné
 
-[Source Figma — `1992:8780`](https://www.figma.com/design/G6RY5Ebhgwb4AHIOYDwwvg?node-id=1992-8780)
+[Écran supprimé du prototype le 27/11/2026 (D-616) : remplacé par l'écran de fin de séance de D-613 / D-615 ; ancien identifiant `1992:8780`.]
 
 
 
@@ -1630,13 +1633,23 @@ Aucune action `Relancer la séance` n’est prévue dans le MVP.
 
 ##### Synthèse de séance — Partielle — Évaluation initiale
 
-[Source Figma — `4760:6448`](https://www.figma.com/design/G6RY5Ebhgwb4AHIOYDwwvg?node-id=4760-6448)
+[Source Figma — `13441:48061`](https://www.figma.com/design/G6RY5Ebhgwb4AHIOYDwwvg?node-id=13441-48061)
+
+![Synthèse de séance — Partielle — Évaluation initiale](images/figma-13441-48061.png)
+
+[Remplacé le 27/11/2026 (D-615) : présentation de l'écran de fin de séance (D-613) ; ancien identifiant `4760:6448`.]
+
+##### Synthèse de séance — Arrêtée — Évaluation initiale
+
+[Source Figma — `13441:48253`](https://www.figma.com/design/G6RY5Ebhgwb4AHIOYDwwvg?node-id=13441-48253)
+
+![Synthèse de séance — Arrêtée — Évaluation initiale](images/figma-13441-48253.png)
 
 
 
 ##### Synthèse de séance — Partielle — Ressenti sélectionné
 
-[Source Figma — `4760:6500`](https://www.figma.com/design/G6RY5Ebhgwb4AHIOYDwwvg?node-id=4760-6500)
+[Écran supprimé du prototype le 27/11/2026 (D-616) : remplacé par l'écran de fin de séance de D-613 / D-615 ; ancien identifiant `4760:6500`.]
 
 
 
@@ -1991,6 +2004,8 @@ Nœud [11410:20123](https://www.figma.com/design/G6RY5Ebhgwb4AHIOYDwwvg?node-id=
 <a id="format-11410-20361"></a>
 
 ##### AMRAP — Questionnaire, plusieurs blocs
+
+[Écran supprimé le 30/11/2026 (D-619) : plus de notion de bloc AMRAP ; une répétition d'AMRAP s'exprime par un circuit groupé ou un cycle — référence Formats §0.]
 
 Nœud [11410:20361](https://www.figma.com/design/G6RY5Ebhgwb4AHIOYDwwvg?node-id=11410-20361) · Contrat CE-FMT-02 · Export du 05/11/2026.
 
@@ -2440,15 +2455,27 @@ Ces captures documentent les frames présentes dans `Prototype MVP` ; elles ne c
 
 ![Avant la séance — Douleur](images/figma-8921-35275.png)
 
+#### Avant la séance — Douleur — Bouton inactif (aucun choix)
+
+[Source Figma — `13419:1329`](https://www.figma.com/design/G6RY5Ebhgwb4AHIOYDwwvg?node-id=13419-1329)
+
+![Avant la séance — Bouton inactif](images/figma-13419-1329.png)
+
+#### Avant la séance — Séances suivantes d'un parcours (enchaînement)
+
+[Source Figma — `12716:25405`](https://www.figma.com/design/G6RY5Ebhgwb4AHIOYDwwvg?node-id=12716-25405)
+
+![Avant la séance — Séances suivantes](images/figma-12716-25405.png)
+
 #### Synthèse de séance — Effort et douleur — Douleur renseignée
 
-[Source Figma — `8921:35340`](https://www.figma.com/design/G6RY5Ebhgwb4AHIOYDwwvg?node-id=8921-35340)
+[Écran supprimé du prototype le 27/11/2026 (D-616) : remplacé par l'écran de fin de séance de D-613 / D-615 ; ancien identifiant `8921:35340`.]
 
 ![Synthèse de séance — Effort et douleur — Douleur renseignée](images/figma-8921-35340.png)
 
 #### Synthèse de séance — Effort et douleur — Douleur repliée
 
-[Source Figma — `8925:15593`](https://www.figma.com/design/G6RY5Ebhgwb4AHIOYDwwvg?node-id=8925-15593)
+[Écran supprimé du prototype le 27/11/2026 (D-616) : remplacé par l'écran de fin de séance de D-613 / D-615 ; ancien identifiant `8925:15593`.]
 
 
 
@@ -3339,6 +3366,8 @@ Nœud [8624:30143](https://www.figma.com/design/G6RY5Ebhgwb4AHIOYDwwvg?node-id=8
 ![AMRAP — Questionnaire](images/catalogues-2026-11-06/8624-30143.png)
 
 ##### AMRAP — Questionnaire, plusieurs blocs
+
+[Écran supprimé le 30/11/2026 (D-619) : plus de notion de bloc AMRAP ; une répétition d'AMRAP s'exprime par un circuit groupé ou un cycle — référence Formats §0.]
 
 Nœud [11410:20361](https://www.figma.com/design/G6RY5Ebhgwb4AHIOYDwwvg?node-id=11410-20361) · Export du 06/11/2026.
 
