@@ -1,6 +1,6 @@
 # DSF — Journal des routines (Calendrier)
 
-Date : 19/11/2026 — décision D-535 (registre, ch07). Écran Figma : « Calendrier — Journal — MVP ».
+Date : 19/11/2026 — décision D-535 (registre, ch07). Écran Figma : « Calendrier — Journal — MVP ». [Précisé le 02/12/2026 (Hermann : « Écrans du calendrier : Modifie le Titre "Journal" par "Routines" ») : l’onglet et son titre s’appellent « Routines » ; Routines · Agenda · Plan.]
 Remplace la vue Jour du calendrier (supprimée le 19/11/2026). Rendu non vérifié visuellement (contrôle géométrique seul).
 
 ## 1. Contenu
