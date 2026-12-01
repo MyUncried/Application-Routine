@@ -13,10 +13,14 @@ import type { SessionFeeling } from "./endSession";
  * dans la couleur normale.
  */
 export function FeelingFace({ feeling, color, size = 26, halo }: { readonly feeling: SessionFeeling; readonly color: string; readonly size?: number; readonly halo?: string }) {
+  // Hermann, 01/12/2026 : « garde l’épaisseur du trait des symboles non sélectionnés » — trait de même épaisseur à l’écran quelle que
+  // soit la taille (1,8 pour 26 pt) ; « Grossis un peu le halo » — halo de 3 pt de chaque côté du trait (environ 1,8 pt avant).
+  const unit = 24 / size;
+  const width = 1.8 * (26 / size);
   return (
     <Svg width={size} height={size} viewBox="0 0 24 24" testID={`feeling-face-${feeling}`}>
-      {halo === undefined ? null : <FaceStrokes feeling={feeling} color={halo} width={4.2} eye={2.4} testID={`feeling-face-${feeling}-halo`} />}
-      <FaceStrokes feeling={feeling} color={color} width={1.8} eye={1.2} />
+      {halo === undefined ? null : <FaceStrokes feeling={feeling} color={halo} width={width + 6 * unit} eye={1.2 + 3 * unit} testID={`feeling-face-${feeling}-halo`} />}
+      <FaceStrokes feeling={feeling} color={color} width={width} eye={1.2} />
     </Svg>
   );
 }
