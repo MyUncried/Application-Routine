@@ -17,9 +17,15 @@ export function FeelingFace({ feeling, color, size = 26, halo }: { readonly feel
   // soit la taille (1,8 pour 26 pt) ; « Grossis un peu le halo » — halo de 3 pt de chaque côté du trait (environ 1,8 pt avant).
   const unit = 24 / size;
   const width = 1.8 * (26 / size);
+  // Le disque du halo déborde du cadre 24 × 24 du visage : le cadre est élargi d’autant (le visage garde sa taille).
+  const haloRadius = 10 + width / 2 + 3 * unit;
+  const pad = halo === undefined ? 0 : Math.max(0, haloRadius - 12);
+  const box = size * ((24 + 2 * pad) / 24);
   return (
-    <Svg width={size} height={size} viewBox="0 0 24 24" testID={`feeling-face-${feeling}`}>
-      {halo === undefined ? null : <FaceStrokes feeling={feeling} color={halo} width={width + 6 * unit} eye={1.2 + 3 * unit} testID={`feeling-face-${feeling}-halo`} />}
+    <Svg width={box} height={box} viewBox={`${-pad} ${-pad} ${24 + 2 * pad} ${24 + 2 * pad}`} testID={`feeling-face-${feeling}`}>
+      {/* Hermann, 01/12/2026 : « c’est mieux s’il y a le halo autour du symbole, et que tout l’intérieur est uniformément de la couleur
+          du halo » — disque plein jaune derrière le visage, débordant de 3 pt autour du contour. [Halo autour de chaque trait — remplacé.] */}
+      {halo === undefined ? null : <Circle cx={12} cy={12} r={haloRadius} fill={halo} testID={`feeling-face-${feeling}-halo`} />}
       <FaceStrokes feeling={feeling} color={color} width={width} eye={1.2} />
     </Svg>
   );
