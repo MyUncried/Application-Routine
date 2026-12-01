@@ -235,6 +235,11 @@ describe("D-601 — trois lignes", () => {
     const formats = screen.getByTestId("session-card-s1-formats");
     expect(formats).toHaveTextContent("EMOM, Tabata");
     expect(StyleSheet.flatten(formats.props.style)).toMatchObject({ fontFamily: "Inter_600SemiBold" });
+    // Demande de Hermann du 01/12/2026 : formats en bleu Kodjo dans le catalogue des séances.
+    expect(StyleSheet.flatten(formats.props.style)).toMatchObject({ color: colors.primary });
+    screen.unmount();
+    render(<SessionCard projection={value} context="planning" />);
+    expect(StyleSheet.flatten(screen.getByTestId("session-card-s1-formats").props.style).color).toBeUndefined();
   });
 
   it("ligne 3 : ce qui ne tient pas devient « +N » (mesures)", () => {
