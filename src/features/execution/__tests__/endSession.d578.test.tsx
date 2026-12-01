@@ -154,7 +154,8 @@ function renderEnd(props: Partial<Parameters<typeof EndSessionScreen>[0]> = {}) 
 describe("EndSessionScreen (D-578 à D-581)", () => {
   const STATES: readonly (readonly [EndState, string, string, string, string])[] = [
     ["COMPLETED", "Séance terminée", "#148061", "rgba(31, 158, 122, 0.35)", "12 / 12"],
-    ["PARTIAL", "Séance partielle", "#BD620B", "rgba(245, 140, 26, 0.35)", "9 / 12"],
+    // [« Séance partielle » — remplacé le 01/12/2026 (Hermann).]
+    ["PARTIAL", "Séance partiellement terminée", "#BD620B", "rgba(245, 140, 26, 0.35)", "9 / 12"],
     ["STOPPED", "Séance arrêtée", "#8E1F1F", "rgba(204, 56, 56, 0.35)", "5 / 12"],
   ];
   for (const [state, title, card, veil, tally] of STATES)

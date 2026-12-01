@@ -199,6 +199,9 @@ describe("Exécution — enchaînement des séances d'une routine (D-534)", () =
     expect(screen.queryByTestId("execution-chain-veil")).toBeNull();
     await runToEnd(advance);
     await press("end-session-feeling-GOOD");
+    // Hermann, 01/12/2026 : ressenti sélectionné — symbole plus grand, traits entourés de jaune ; les autres sans halo.
+    expect(screen.getByTestId("feeling-face-GOOD-halo", { includeHiddenElements: true })).toBeTruthy();
+    expect(screen.queryByTestId("feeling-face-BAD-halo", { includeHiddenElements: true })).toBeNull();
     await press("end-session-save");
     expect(calls).toHaveLength(2);
     expect(calls[0]).toBe("release");

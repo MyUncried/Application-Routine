@@ -289,7 +289,10 @@ export function EndSessionScreen({
                     style={[styles.face, selected ? [styles.faceSelected, { borderColor: "#FFFFFF" }] : null]}
                     testID={`end-session-feeling-${level}`}
                   >
-                    <FeelingFace feeling={level} color={selected ? style.card : "#1C1C1E"} />
+                    {/* Hermann, 01/12/2026 : sélection plus clairement identifiée — « laisser le fond blanc et les traits noirs, mais
+                        1. grossir un peu plus le symbole et 2. entourer les traits du symbole en jaune ». [Visage de la couleur de l’état,
+                        même taille — remplacé.] */}
+                    <FeelingFace feeling={level} color="#1C1C1E" {...(selected ? { size: 34, halo: FEELING_HALO } : {})} />
                   </Pressable>
                 );
               })}
@@ -377,6 +380,9 @@ function CameraGlyph() {
     </Svg>
   );
 }
+
+/** Halo jaune du ressenti sélectionné (Hermann, 01/12/2026 : « en jaune par exemple ») — jaune système iOS. */
+const FEELING_HALO = "#FFCC00";
 
 const styles = StyleSheet.create({
   // Demande de Hermann du 01/12/2026 : « centre verticalement le cadre de la séance terminée » — cadre centré entre le haut

@@ -237,7 +237,8 @@ describe("PRE-10.3 — Exécution Libre depuis l'application", () => {
     await press("execution-next-command");
     expect(screen.queryByTestId("execution-next-dialog")).toBeNull();
     // [Remplacé le 01/12/2026 (recette iPhone, constat c : ancienne synthèse retirée, D-616) : expect(screen.getByTestId("execution-end-status", { includeHiddenElements: true }).props.children).toBe("Séance partiellement exécutée");]
-    expect(screen.getByTestId("end-session-title").props.children).toBe("Séance partielle");
+    // [« Séance partielle » — remplacé le 01/12/2026 (Hermann).]
+    expect(screen.getByTestId("end-session-title").props.children).toBe("Séance partiellement terminée");
     const stored = await database.getFirstAsync<{ status: string; business_status: string }>("SELECT status, business_status FROM executions");
     expect(stored).toEqual({ status: "FINISHED", business_status: "PARTIAL" });
     expect(service.occurrences().map((occurrence) => occurrence.status)).toEqual(["COMPLETED", "COMPLETED", "COMPLETED", "PARTIAL"]);
