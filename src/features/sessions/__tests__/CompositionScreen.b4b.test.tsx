@@ -257,9 +257,11 @@ describe("B.4b — périmètre ajustable (traits haut et bas)", () => {
     expect(handle("a", "top").props.accessibilityLabel).toBe(t.cycleTopEdge);
     action(handle("a", "bottom"), "increment");
     // Largeur du Circuit (débord 6 depuis le 08/11/2026 au soir ; 16 auparavant).
+    // 01/12/2026 (constat « k », cadre du cycle discontinu) — ancienne attente, débord compté depuis la boîte de la carte :
+    // left: -6, right: -6. Débord désormais compté depuis la colonne : 6 + retrait de la boîte de la carte (4).
     expect(StyleSheet.flatten(screen.getByTestId("composition-envelope-exercise-a-target").props.style)).toMatchObject({
-      left: -6,
-      right: -6,
+      left: -10,
+      right: -10,
       borderRadius: 18,
       borderBottomLeftRadius: 0,
     });
@@ -277,6 +279,35 @@ describe("B.4b — périmètre ajustable (traits haut et bas)", () => {
     expect(within(block).getByTestId(`composition-layout-circuit-${inner.id}-header-names`)).toBeTruthy();
     expect(inner.exercises).toEqual(["b"]);
     expect(within(block).queryByTestId("composition-exercise-row-c")).toBeNull();
+  });
+
+  /*
+   * Recette iPhone du 01/12/2026, constat « k » (Hermann : « ajout d'un cycle : les bords du cadre du cycle sont discontinus ») :
+   * Circuit (en-tête) puis carte en dessous, dans un même périmètre de Cycle — les bords gauche et droit de la part de la carte
+   * doivent coïncider avec ceux de la part du Circuit (un seul contour). Bord gauche absolu dans la colonne = retrait de la boîte
+   * (`marginHorizontal` de la boîte de la carte ; 0 pour le Circuit) + `left` du cadre. Jest ne prouve pas le rendu sur iPhone.
+   */
+  it("constat k — Cycle couvrant un Circuit puis une carte : bords gauche et droit continus", async () => {
+    await renderComposition(flatDraft());
+    enter("CIRCUIT");
+    press("a");
+    await confirm();
+    enter("CYCLE");
+    const circuitTargetId = screen.getByTestId(/^composition-envelope-circuit-.+-target$/).props.testID as string;
+    fireEvent.press(screen.getByTestId(circuitTargetId));
+    const circuitId = circuitTargetId.replace(/^composition-envelope-circuit-/, "").replace(/-target$/, "");
+    fireEvent(screen.getByTestId(`composition-envelope-circuit-${circuitId}-handle-bottom`), "accessibilityAction", {
+      nativeEvent: { actionName: "increment" },
+    });
+    const circuitFrame = StyleSheet.flatten(screen.getByTestId(circuitTargetId).props.style);
+    const cardFrame = StyleSheet.flatten(screen.getByTestId("composition-envelope-exercise-b-target").props.style);
+    const cardBox = StyleSheet.flatten(screen.getByTestId("composition-layout-exercise-b").props.style);
+    const boxInset = (cardBox.marginHorizontal as number | undefined) ?? 0;
+    expect(circuitFrame.borderBottomWidth).toBe(0);
+    expect(cardFrame.borderTopWidth).toBe(0);
+    expect(boxInset + (cardFrame.left as number)).toBe(circuitFrame.left);
+    expect(boxInset + (cardFrame.right as number)).toBe(circuitFrame.right);
+    expect(circuitFrame.left).toBe(-6);
   });
 
   // [B.4b : « aucun contenu atteignable (Séance à Points d'arrêt, suivi en B.6) : pas de traits » —

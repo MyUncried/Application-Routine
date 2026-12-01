@@ -285,7 +285,9 @@ export function ExecutionScreen({
     if (fingerprint === null || painOption === null || prepared?.status !== "ready") return null;
     return startScreenMode({
       showSetting: startScreenStore.state().showStartScreen,
-      dismissedFingerprint: startScreenStore.dismissedFingerprint(prepared.snapshot.sessionId),
+      // Recette du 01/12/2026 (constat j) : un masquage choisi dans le paramétrage de la séance prend ici l'empreinte de la composition.
+      // [`dismissedFingerprint` — remplacé le 01/12/2026.]
+      dismissedFingerprint: startScreenStore.resolvedDismissal(prepared.snapshot.sessionId, fingerprint),
       fingerprint,
       painOption,
       rank: chainRankOrOne,

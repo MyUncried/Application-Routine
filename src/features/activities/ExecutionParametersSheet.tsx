@@ -476,7 +476,12 @@ export type ExecutionParametersSheetProps = {
    * mouvement de l'exercice libre (nom, médias, zones, rang de Niveau), présenté avec ses phases dans le premier cadre de la modale.
    * Absent : ligne « Mouvement » seule. Ignoré hors `freeFormat`.
    */
-  readonly freeMovement?: { readonly movement: Pick<Movement, "name" | "media" | "bodyZoneIds">; readonly levelRank: number | null };
+  readonly freeMovement?: {
+    readonly movement: Pick<Movement, "name" | "media" | "bodyZoneIds">;
+    readonly levelRank: number | null;
+    /** Recette iPhone du 01/12/2026 (constat j) : toucher la photo ouvre la fiche du mouvement, comme dans un format. */
+    readonly onPhotoPress?: () => void;
+  };
   /**
    * D-608 (D-573 point 2, Hermann, 26/11/2026 ; Formats § 9.10) : titre de la modale — nom du mouvement, « … » s'il est trop long
    * (remplace « Paramètres d'exécution » et « Paramètres d'exécution <format> »). Absent : titre précédent. L'exercice libre garde
@@ -3787,6 +3792,7 @@ export function ExecutionParametersSheet({
                         <SelectedMovementCard
                           movement={freeMovement.movement}
                           levelRank={freeMovement.levelRank}
+                          onPhotoPress={freeMovement.onPhotoPress}
                           variant="row"
                           testID="execution-sheet-movement-card"
                         />

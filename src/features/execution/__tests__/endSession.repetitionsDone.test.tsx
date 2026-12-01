@@ -160,23 +160,25 @@ describe("répétitions faites par série (arbitrage de Hermann du 28/11/2026)",
     jest.restoreAllMocks();
   });
 
-  it("Enregistrer écrit la valeur affichée de TOUTES les séries (cible par défaut, valeur corrigée) ; une seule valeur par série ; exercices terminés inchangés", async () => {
+  it("Enregistrer écrit la valeur affichée de TOUTES les séries (cible par défaut) ; une seule valeur par série ; exercices terminés inchangés", async () => {
     const ctx = await setup();
     const view = ctx.show();
     await runSession(ctx);
-    const cells = screen.getAllByTestId(/^end-session-reps-/);
-    expect(cells.map((cell) => cell.props.value)).toEqual(["12", "12"]);
+    // Recette du 01/12/2026 (constat h) : séries validées par Suivant — valeurs en lecture seule, aucun champ. [01/12/2026 — ancienne
+    // attente : deux champs `end-session-reps-` (« 12 », « 12 »), S2 corrigée à 10 puis écrite à 10.]
+    expect(screen.queryAllByTestId(/^end-session-reps-/)).toHaveLength(0);
+    const cells = screen.getAllByTestId(/^end-session-fixed-/);
+    expect(cells.map((cell) => cell.props.accessibilityLabel)).toEqual(["Répétitions de Squat, série 1 : 12, non modifiable", "Répétitions de Squat, série 2 : 12, non modifiable"]);
     const tally = screen.getByTestId("end-session-exercises").props.children as string;
     // Sortie sans Enregistrer (pas encore) : rien n'est écrit.
     expect((await ctx.rawSteps()).filter((step) => step.leafKind === "ACTIVITY").every((step) => step.repetitionsDone === undefined)).toBe(true);
-    fireEvent.changeText(cells[1]!, "10");
     expect(screen.getByTestId("end-session-exercises").props.children).toBe(tally);
     await press("end-session-feeling-GOOD");
     await press("end-session-save");
     const activity = (await ctx.rawSteps()).filter((step) => step.leafKind === "ACTIVITY");
     expect(activity.map((step) => [step.series, step.repetitionsDone])).toEqual([
       [1, 12],
-      [2, 10],
+      [2, 12],
     ]);
     // Les autres champs du résultat sont intacts (état de fin, temps).
     expect(activity.every((step) => step.completion === "COMPLETED")).toBe(true);
@@ -187,7 +189,8 @@ describe("répétitions faites par série (arbitrage de Hermann du 28/11/2026)",
     const stored = await ctx.executionRepository.listResults("exec-1");
     const occurrences = occurrenceResults(stored.flatMap((result) => (result.type === "STEP" ? [result.result as StepResult] : [])));
     const lines = seriesLines(occurrences[0]!, () => ({ mode: "REPETITIONS", target: { kind: "NUMBER", value: 15 } }), new Map());
-    expect(lines.map((line) => line.done)).toEqual([12, 10]);
+    // [01/12/2026 — ancienne attente : [12, 10] (S2 corrigée).]
+    expect(lines.map((line) => line.done)).toEqual([12, 12]);
     view.unmount();
   });
 
@@ -195,7 +198,9 @@ describe("répétitions faites par série (arbitrage de Hermann du 28/11/2026)",
     const ctx = await setup();
     const view = ctx.show();
     await runSession(ctx);
-    fireEvent.changeText(screen.getAllByTestId(/^end-session-reps-/)[0]!, "3");
+    // Recette du 01/12/2026 (constat h) : séries validées en lecture seule, plus de champ à modifier. [01/12/2026 — avant : S1 saisie
+    // à 3 dans son champ avant de quitter.]
+    expect(screen.queryAllByTestId(/^end-session-reps-/)).toHaveLength(0);
     view.unmount();
     const activity = (await ctx.rawSteps()).filter((step) => step.leafKind === "ACTIVITY");
     expect(activity.every((step) => step.repetitionsDone === undefined)).toBe(true);

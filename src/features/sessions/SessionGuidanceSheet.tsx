@@ -1,10 +1,12 @@
 import { useEffect, useState } from "react";
+import { StyleSheet, View } from "react-native";
 
 import { profileGuidance } from "@/domain/preferences/Profile";
 import type { GuidanceEvent, GuidanceSettings, SoundChoice } from "@/domain/preferences/guidanceSettings";
 import { effectiveGuidance, type SessionGuidance } from "@/domain/sessions/sessionGuidance";
 import { FilterSheetFrame } from "@/features/activities/FilterSheetPrimitives";
-import { GuidanceSettingsForm, SoundChoiceList } from "@/features/preferences/GuidanceSettingsForm";
+import { startScreenStore } from "@/features/execution/startScreenStore";
+import { GuidanceSection, GuidanceSettingsForm, GuidanceSwitchRow, SoundChoiceList } from "@/features/preferences/GuidanceSettingsForm";
 import { useProfileService } from "@/features/preferences/ProfileServiceContext";
 import { strings } from "@/shared/i18n";
 
@@ -31,15 +33,28 @@ export function SessionGuidanceSheet({
   onApply,
   onClose,
   native,
+  sessionId = null,
 }: {
   readonly initial: SessionGuidance | undefined;
   readonly onApply: (guidance: SessionGuidance) => void;
   readonly onClose: () => void;
   readonly native?: { readonly onNeededHeight?: (height: number) => void };
+  /**
+   * Recette iPhone du 01/12/2026 (constat j, Hermann : « "Ne plus afficher cet écran" activé : il faut pouvoir le réactiver si
+   * besoin dans le paramétrage de la séance ») : Séance enregistrée en modification ; `null` en création (aucun masquage possible).
+   */
+  readonly sessionId?: string | null;
 }) {
   const profileService = useProfileService();
   const t = strings.screens.soundGuidance;
+  const profileStrings = strings.screens.profile;
   const [settings, setSettings] = useState<GuidanceSettings | null>(initial ?? null);
+  // Constat j du 01/12/2026 : affichage de l'écran « Avant la séance » pour cette séance, appliqué par « Valider » seulement.
+  const [startScreenShown, setStartScreenShown] = useState<boolean | null>(() => (sessionId === null ? null : startScreenStore.isShownFor(sessionId)));
+  const applyStartScreen = () => {
+    if (sessionId !== null && startScreenShown !== null && startScreenShown !== startScreenStore.isShownFor(sessionId))
+      startScreenStore.setShownFor(sessionId, startScreenShown);
+  };
   const [choosing, setChoosing] = useState<{ readonly event: GuidanceEvent; readonly sound: SoundChoice } | null>(null);
 
   useEffect(() => {
@@ -95,25 +110,44 @@ export function SessionGuidanceSheet({
       onClose={onClose}
       contentInset={SHEET_CONTENT_INSET}
       onApply={() => {
+        applyStartScreen();
         if (settings !== null) onApply(settings);
         else onClose();
       }}
       testIDPrefix="session-guidance"
     >
       {settings === null ? null : (
-        <GuidanceSettingsForm
-          settings={settings}
-          onAnnouncementChange={(announcement, value) =>
-            setSettings({ ...settings, announcements: { ...settings.announcements, [announcement]: value } })
-          }
-          onVibrationChange={(event, value) =>
-            setSettings({ ...settings, events: { ...settings.events, [event]: { ...settings.events[event], vibration: value } } })
-          }
-          onOpenSound={(event) => setChoosing({ event, sound: settings.events[event].sound })}
-          testIDPrefix="session-guidance"
-          variant="sheet"
-        />
+        <View style={styles.sections}>
+          <GuidanceSettingsForm
+            settings={settings}
+            onAnnouncementChange={(announcement, value) =>
+              setSettings({ ...settings, announcements: { ...settings.announcements, [announcement]: value } })
+            }
+            onVibrationChange={(event, value) =>
+              setSettings({ ...settings, events: { ...settings.events, [event]: { ...settings.events[event], vibration: value } } })
+            }
+            onOpenSound={(event) => setChoosing({ event, sound: settings.events[event].sound })}
+            testIDPrefix="session-guidance"
+            variant="sheet"
+          />
+          {/* Constat j du 01/12/2026 : même interrupteur et même libellé que la ligne du Profil (D-577, groupe Séance), ici pour
+              cette séance seulement ; placé après les groupes du guidage, inchangés. */}
+          {startScreenShown === null ? null : (
+            <GuidanceSection title={profileStrings.groups.session} variant="sheet" testID="session-guidance-session">
+              <GuidanceSwitchRow
+                label={profileStrings.settings.showStartScreen}
+                value={startScreenShown}
+                onChange={setStartScreenShown}
+                variant="sheet"
+                testID="session-guidance-showStartScreen"
+              />
+            </GuidanceSection>
+          )}
+        </View>
       )}
     </FilterSheetFrame>
   );
 }
+
+/** Écart entre le formulaire du guidage et le groupe Séance : celui des groupes de la modale (`GuidanceSettingsForm`, 12). */
+const styles = StyleSheet.create({ sections: { gap: 12 } });

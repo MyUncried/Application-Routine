@@ -132,7 +132,9 @@ describe("OccurrenceCard — DSF / Cards / Exercice — Composition, deux lignes
     expect(style("composition-exercise-summary").color).toBe(colors.danger);
   });
 
-  it("line 2, right: recovery (Regular 12 light grey) then 13 × 13 hourglass, bottom on the text baseline", () => {
+  // [« bottom on the text baseline » — remplacé le 01/12/2026 (recette iPhone, test KO « d582-recuperation ») : sablier
+  // centré verticalement sur la ligne de texte.]
+  it("line 2, right: recovery (Regular 12 light grey) then 13 × 13 hourglass, vertically centred on the text line", () => {
     renderCard({ recoverySeconds: 90 });
     const recovery = screen.getByTestId("composition-exercise-recovery", hidden);
     const ids = recovery.children.map((child) => (typeof child === "string" ? child : child.props.testID));
@@ -140,8 +142,13 @@ describe("OccurrenceCard — DSF / Cards / Exercice — Composition, deux lignes
     expect(screen.getByTestId("composition-recovery-line-label", hidden).props.children).toBe("1′30″");
     expect(style("composition-recovery-line-label")).toMatchObject({ fontFamily: "Inter_400Regular", fontSize: 12, color: TEXT_TERTIARY });
     expect(style("composition-recovery-line-column")).toMatchObject({ width: 13, height: 13 });
-    expect(style("composition-exercise-recovery").alignItems).toBe("flex-end");
-    expect(style("composition-recovery-line-column").marginBottom).toBeGreaterThan(0);
+    // 01/12/2026 — ancienne attente (D-582, bas du sablier sur la ligne de base) :
+    // expect(style("composition-exercise-recovery").alignItems).toBe("flex-end");
+    // expect(style("composition-recovery-line-column").marginBottom).toBeGreaterThan(0);
+    expect(style("composition-exercise-recovery").alignItems).toBe("center");
+    expect(style("composition-recovery-line-column").marginBottom ?? 0).toBe(0);
+    // Même règle que l'indicateur de côté (« de chaque côté ») de la même ligne : centré.
+    expect(style("composition-exercise-prescription-group").alignItems).toBe("center");
     const work = screen.getByTestId("composition-exercise-work-row", hidden);
     expect(work.children.map((child) => (typeof child === "string" ? child : child.props.testID)).at(-1)).toBe("composition-exercise-recovery");
   });

@@ -8,7 +8,8 @@
  *    un tour AMRAP / For time) ;
  * 2. libellé quand il a un sens (volume, « max », « échec », « buy-in », rang) ;
  * 3. hauteur constante à volume constant, proportionnelle au volume quand il varie ;
- * 4. une nuance par mouvement, légende dès deux mouvements ; buy-in plus foncé et plus large ;
+ * 4. une nuance par mouvement, légende dès deux mouvements ; buy-in plus foncé, de la largeur des autres cases
+ *    (AMRAP 16/11/2026, For time 01/12/2026) [« et plus large » — remplacé] ;
  * 5. récupération entre mouvements : bloc neutre, dans la légende ;
  * 6. nombre ouvert (AMRAP, Death by) : premiers blocs, « … », derniers blocs.
  * Sans mouvement (questionnaire), une suite générique 1, 2, 3… de hauteurs égales. Fonctions pures.
@@ -371,7 +372,10 @@ export function modelTimeline(key: FormatModelKey, answers: ModelAnswers, moveme
               // Décision de Hermann du 15/11/2026 (« Retirer le texte « buy in » et « buy out » du cadre d’illustration » ; CE-FMT-02 §8,
               // Déroulé) : volume seul. [« 21 · buy-in », « 20 · buy-out » — remplacé.]
               label: value === null ? "—" : objectiveLabel(movement, value),
-              weight: 2.5,
+              // Recette iPhone du 01/12/2026 (constat i, Hermann : « Déroulé, le cadre des exercices en buy in et buy out sont plus larges
+              // que les cadres des exercices en tour : il faut que leurs largeurs soient identiques ») : largeur d'une case, comme l'AMRAP
+              // depuis le 16/11/2026. [2,5 cases — remplacé le 01/12/2026.]
+              weight: 1,
               height: 1,
               buyIn: true,
             })),

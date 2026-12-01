@@ -301,11 +301,11 @@ export function OccurrenceCard({
 }
 
 const TEXT_LEFT = MEDIA_INSET + MEDIA_SIZE + MEDIA_TEXT_GAP;
-/**
- * Bas du sablier sur la ligne de base du texte de 12 (D-582) : dans la ligne de 16, la ligne de base d'Inter 12 est à environ 3 au-dessus
- * du bas de la boîte (interligne 16, jambage descendant ≈ 0,24 em). Valeur dérivée de la police, à vérifier sur iPhone.
+/*
+ * [Bas du sablier sur la ligne de base du texte de 12 (D-582) : marge basse `HOURGLASS_BASELINE_LIFT` (≈ 3) et rangée en
+ * `alignItems: "flex-end"` — remplacé le 01/12/2026, recette iPhone de Hermann, test KO « d582-recuperation » : « le sablier
+ * n'est pas aligné avec le texte en bas ».] Le sablier est centré verticalement sur la ligne de texte, comme l'indicateur de côté.
  */
-const HOURGLASS_BASELINE_LIFT = Math.round((REGULAR_12.lineHeight - REGULAR_12.fontSize) / 2 + REGULAR_12.fontSize * 0.24);
 
 const styles = StyleSheet.create({
   frame: {
@@ -412,10 +412,10 @@ const styles = StyleSheet.create({
     flexShrink: 0,
     color: TEXT_TERTIARY,
   },
-  // Durée puis sablier de 13 (D-582), bas du sablier sur la ligne de base du texte.
+  // Durée puis sablier de 13 (D-582), centrés verticalement sur la ligne (recette du 01/12/2026, « d582-recuperation »).
   recovery: {
     flexDirection: "row",
-    alignItems: "flex-end",
+    alignItems: "center",
     gap: VALUE_GAP,
     flexShrink: 0,
     height: OCCURRENCE_CARD_LINES.workHeight,
@@ -430,7 +430,6 @@ const styles = StyleSheet.create({
   hourglass: {
     width: SYMBOL_SIZE,
     height: SYMBOL_SIZE,
-    marginBottom: HOURGLASS_BASELINE_LIFT,
     alignItems: "center",
     justifyContent: "center",
     overflow: "visible",

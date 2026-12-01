@@ -63,7 +63,8 @@ export function exerciseTally(occurrences: readonly OccurrenceResult[], planned:
 }
 
 /**
- * Cellule d'une série dans « Valeurs saisies ». `REPETITIONS` : champ modifiable ; `DURATION` : cadre en pointillés non modifiable ;
+ * Cellule d'une série dans « Valeurs saisies ». `REPETITIONS` : champ modifiable si la valeur a été saisie à la main (`isEditableCell`,
+ * 01/12/2026), sinon cadre en pointillés non modifiable [toujours modifiable — remplacé le 01/12/2026] ; `DURATION` : cadre en pointillés non modifiable ;
  * `value` nul : série sans valeur capturée (non réalisée, ou interrompue sans saisie) — case vide, non modifiable [lecture prudente,
  * À CLARIFIER]. Clé de série : `<occurrence>#<série>`.
  */
@@ -79,14 +80,30 @@ export type CapturedCell = {
 /**
  * Écritures des répétitions faites à l'appui sur Enregistrer (arbitrage de Hermann du 28/11/2026, option A ajustée) : **toutes** les
  * séries de répétitions affichées, avec la valeur affichée (cible ou valeur d'origine par défaut, valeur corrigée sinon), pour figer
- * l'historique. Séries en durée : rien (non modifiables). Séries sans valeur (case vide) : rien.
+ * l'historique. Séries en durée : rien (non modifiables). Séries sans valeur (case vide) : rien. Recette du 01/12/2026 (constat h) :
+ * seule une série saisie à la main (`isEditableCell`) prend la valeur corrigée, écrite à la place de la saisie ; une série en lecture
+ * seule garde sa valeur affichée.
  */
 export function seriesRepetitionWrites(values: readonly CapturedValue[], edited: Readonly<Record<string, number>>): readonly SeriesRepetitionsWrite[] {
   return values.flatMap((value) =>
     value.cells.flatMap((cell) =>
-      cell.mode !== "REPETITIONS" || cell.value === null ? [] : [{ stepKey: cell.stepKey, partialKey: cell.partialKey, repetitions: edited[cell.seriesKey] ?? cell.value }],
+      cell.mode !== "REPETITIONS" || cell.value === null
+        ? []
+        : [{ stepKey: cell.stepKey, partialKey: cell.partialKey, repetitions: (isEditableCell(cell) ? edited[cell.seriesKey] : undefined) ?? cell.value }],
     ),
   );
+}
+
+/**
+ * Recette iPhone de Hermann du 01/12/2026 (constat h : « sur la page de Séance terminée, seules les valeurs saisies manuellement par
+ * l'utilisateur à la fin d'un exercice peuvent être modifiée, les autre ne sont affichées qu'en lecture. Les valeurs modifiées sont à
+ * enregistrer en remplacement des valeurs initialement saisies. ») : une série de répétitions n'est modifiable que si sa valeur a été
+ * saisie dans une modale à la fin de l'exercice ou du tour (`partialKey` : saisie enregistrée par le format — Arrêt, Durée maximum, fin
+ * de bloc ou de fenêtre). Une série validée (Suivant, + Tour, Succès) affiche sa valeur en lecture seule.
+ * [Chaque répétition est un champ modifiable (27/11/2026) — remplacé le 01/12/2026.]
+ */
+export function isEditableCell(cell: CapturedCell): boolean {
+  return cell.mode === "REPETITIONS" && cell.value !== null && cell.partialKey !== null;
 }
 
 export type CapturedValue = {
