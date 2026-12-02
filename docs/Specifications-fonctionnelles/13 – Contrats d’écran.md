@@ -2867,7 +2867,7 @@ Tours acquis par appuis valides, dernière fenêtre non acquise, répétitions p
 
 #### 7. Structure de l’écran
 
-Confirmation à deux choix métier : Limite atteinte / Abandonner ; saisie des répétitions partielles lorsqu’applicable ; synthèse ensuite. [Remplacé le 18/11/2026 — arbitrage de Hermann (spec PRE-11 §5 point 30, « Feuille du For time ») : pas de choix « Limite atteinte / Abandonner » ; fenêtre manquée : écran figé, feuille « Fin du Death by » à coche seule (exercice, objectif du rang, répétitions faites ou durée tenue), puis élément suivant (D3) ; l'abandon passe par l'Arrêt (feuille « Arrêt du Death by », puis synthèse). Registre ch07, « Death by — exécution (18/11/2026) ».]
+Confirmation à deux choix métier : Limite atteinte / Abandonner ; saisie des répétitions partielles lorsqu’applicable ; synthèse ensuite. [Remplacé le 18/11/2026 — arbitrage de Hermann (spec PRE-11 §5 point 30, « Feuille du For time ») : pas de choix « Limite atteinte / Abandonner » ; fenêtre manquée : écran figé, feuille « Fin du Death by » à coche seule (exercice, objectif du rang, répétitions faites ou durée tenue), puis élément suivant (D3) ; l'abandon passe par l'Arrêt (feuille « Arrêt du Death by », puis synthèse). [Complété le 02/12/2026 (D-635, ex-D-623 de la branche docs/planification-grille-creneaux) : l'Arrêt termine la séance ; l'abandon du seul Death by passe par le bouton « Abandon format » de l'état En pause, qui clôt le format avec son résultat partiel (incomplet) et lance l'élément suivant, sans retour possible.] Registre ch07, « Death by — exécution (18/11/2026) ».]
 
 #### 8. Éléments obligatoires
 
