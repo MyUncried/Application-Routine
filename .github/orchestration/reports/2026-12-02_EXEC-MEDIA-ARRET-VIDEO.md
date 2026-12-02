@@ -88,6 +88,12 @@ Demandé : comprendre l'arrêt. Traité : relecture de `src/features/execution/m
 - Confirmé à nouveau : l'application occupe 1,5 à 3,1 Go selon le moment (problème DIAG-CPU-MEMOIRE, antérieur au média), au point d'être le plus gros processus de l'iPhone et de provoquer la fermeture d'autres applications.
 - Hypothèse la mieux soutenue : rechargement / remontage JavaScript (erreurs SQLite « connexion fermée »). Prochaine preuve utile : journal de Metro (« Reloading », « Bundling », erreur) à l'heure d'un arrêt.
 
+## Journal de Metro : indisponible
+
+- Hermann (02/12) : aucun terminal PowerShell affichant Metro sur le PC. Metro (servant `C:\Dev\KODJO-SERVE`) a donc vraisemblablement été lancé en arrière-plan par une autre session (Claude Code locale) : son journal est dans la sortie de cette tâche, non accessible depuis cette session cloud (aucun dossier de l'ordinateur partagé).
+- Déclencheur plausible supplémentaire du rechargement : redémarrage ou remplacement de ce Metro par une autre session (l'application se recharge alors et les lectures en cours trouvent la base fermée). Non démontré.
+- Vérification proposée à Hermann : `Get-CimInstance Win32_Process -Filter "Name='node.exe'" | Select-Object ProcessId, CreationDate, CommandLine` (heure de lancement de Metro comparée à l'heure des arrêts), ou demander le journal à la session qui l'a lancé.
+
 ## Modifications réalisées
 Aucune modification applicative ; ce rapport seulement.
 
