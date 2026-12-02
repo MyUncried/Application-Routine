@@ -3508,3 +3508,13 @@ Décision de Hermann du 29/11/2026, classe B, qui remplace la carte à trois lig
 - Les règles de la prescription (D-511, 08/11/2026) sont inchangées.
 - Aucun changement de stockage ni de calcul.
 
+
+## Composition — circuits, cycles, Liste / Déroulé et clavier (02/12/2026) — D-618 à D-622
+
+Décisions de Hermann du 02/12/2026, classe B, prises sur les écrans Figma « Proposition 1a, 1b, 9a, 9b, 4 et 5 » qui remplacent les anciens écrans de Composition (archivés dans Figma). Source normative : [DSF En-têtes de Circuit et de Cycle, Liste / Déroulé, clavier](../DSF-CIRCUIT-CYCLE-LISTE-DEROULE-2026-12-02.md). Aucun changement de stockage ni de calcul.
+
+- **D-618 — En-tête de Circuit et repos entre les tours.** Circuit en deux lignes (« Circuit » puis la nature) ; à droite « N tours » (chiffre à la taille de la durée) et la durée. Le repos entre les tours est une ligne de fin de Circuit (sablier encerclé sur le rail, « Repos entre les tours », trait de même style que le rail, durée modifiable à droite), et non une information de l'en-tête. Remplace l'en-tête sur une ligne de la composition des conteneurs du 28/10 (texte d'origine conservé, annoté).
+- **D-619 — Cycle.** Un Cycle enveloppe les formats et le Circuit et se place au-dessus d'eux ; « N passage(s) » est aligné à gauche, sur le chiffre, avec « N tours » du Circuit (x = 207 à la référence 402). Remplace l'alignement x = 148 de la carte d'exercice à deux lignes (D-617, annoté).
+- **D-620 — Durées de Circuit et de Cycle.** Totaux indicatifs, non additionnables avec les durées des cartes : affichées en gris ton sur ton avec leur fond.
+- **D-621 — Zone de contexte de la Composition.** La puce Étiquette est remplacée par le contrôle segmenté Liste | Déroulé (« Liste » sélectionnée à gauche, comme dans l'application réelle ; symbole de bascule entre liste condensée et liste avec illustrations de déroulé). **À clarifier :** l'emplacement du point d'entrée de l'Étiquette de séance.
+- **D-622 — Saisie des séries au clavier (Propositions 4 et 5).** Clavier iOS déjà défini réutilisé ; plus de feuille, de voile ni de barre d'action ; contenu remonté de 56 pt. Barre du clavier sur quatre emplacements égaux : Précédent en 2, Suivant en 3, Fermer en 4. Le choix définitif du clavier n'est pas arbitré. Les barres des écrans de format déjà développés ne changent pas.
