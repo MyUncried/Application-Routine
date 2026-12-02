@@ -2,7 +2,7 @@ import { describe, expect, it } from "@jest/globals";
 
 import { durationParameters, repetitionParameters, variableParameters } from "@/domain/activities/testing/executionParametersFixtures";
 import { seriesCountOf, seriesRowsOf } from "@/domain/activities/ExecutionParameters";
-import { enterCarrier, exitCarrier, exitNeedsChoice, freeExerciseOf, withFreeValues } from "@/domain/sessions/carrierMembership";
+import { enterCarrier, freeExerciseOf, leaveFormat, withFreeValues } from "@/domain/sessions/carrierMembership";
 import type { ElementFormat } from "@/domain/sessions/formats";
 import { duplicateLayoutExercise, moveLayoutItem } from "@/domain/sessions/layoutMoves";
 import { applyLayoutNatureChange, setLayoutCircuitCount, setLayoutCircuitFormatSetting } from "@/domain/sessions/layoutOperations";
@@ -13,6 +13,8 @@ import { structureCircuits, type StructureElement } from "@/domain/sessions/stru
  * PRE-9 C.4 (référence Formats du 02/11/2026 §6, §11, §13 ; CE-FMT-03) — entrée dans un Circuit porteur
  * (paramètres compatibles repris, le reste à compléter, aucune conversion ni confirmation), sortie
  * (Conserver le format / Adopter un format libre / Annuler), buy-in et buy-out, adaptation du For time à N.
+ * [Remplacé le 02/12/2026 (D-622), Hermann : sortie sans choix ni confirmation — exercice libre avec tous ses paramètres ; Death by : incrément
+ * jamais inventé.]
  */
 
 const exercise = (id: string, parameters = repetitionParameters(12, 3, 30), format?: ElementFormat): SessionDraftExercise => ({
@@ -64,7 +66,9 @@ describe("entrée dans un Circuit porteur (§6 point 1)", () => {
     const emom = exercise("e", repetitionParameters(10, 6), { key: "EMOM", settings: { intervalSeconds: 90 } });
     const entered = enterCarrier(emom, DEATH_BY_ALTERNATED);
     // L'Intervalle est le même champ en EMOM et en Death by (§14) : paramètre compatible, repris.
-    expect(entered.format).toEqual({ key: "DEATH_BY", settings: { incrementPerRound: 1, intervalSeconds: 90 } });
+    // [Remplacé le 02/12/2026 (D-622), réponse de Hermann du 02/12/2026 (2) : incrément absent, à compléter — jamais 1 inventé. Ancienne attente :
+    // `expect(entered.format).toEqual({ key: "DEATH_BY", settings: { incrementPerRound: 1, intervalSeconds: 90 } })`.]
+    expect(entered.format).toEqual({ key: "DEATH_BY", settings: { intervalSeconds: 90 } });
     expect(seriesRowsOf(entered.executionParameters)).toHaveLength(1);
   });
 });
@@ -105,12 +109,14 @@ describe("EMOM — sorties et Circuits standards, décisions de Hermann du 07/11
     postActivityRecoverySeconds: recovery,
   });
 
-  it("15 — Conserver le format EMOM : Intervalle = durée de tour, cibles et charges par série conservées, « à l'échec » → à renseigner, Récupération 0 s", () => {
+  // [Remplacé le 02/12/2026 (D-622) : « Conserver le format » n'existe plus. Anciennes attentes (`exitCarrier(member, EMOM_CIRCUIT, "KEEP")`) : format
+  // `{ key: "EMOM", settings: { intervalSeconds: 75 } }`, cibles [8, à renseigner, 12], Récupération 0 s.]
+  it("D-622 — sortie d'un EMOM « dans chaque intervalle » : exercice libre, séries, cibles (« à l'échec » compris) et Récupération conservées", () => {
     const member = { ...exercise("m", variableParameters({ mode: "REPETITIONS", rows: [[8, 0], ["FAILURE", 0], [12, 0]] }), { key: "EMOM", settings: {} }), postActivityRecoverySeconds: 30 };
-    const kept = exitCarrier(member, EMOM_CIRCUIT, "KEEP");
-    expect(kept.format).toEqual({ key: "EMOM", settings: { intervalSeconds: 75 } });
-    expect(seriesRowsOf(kept.executionParameters).map((row) => row.target)).toEqual([{ kind: "NUMBER", value: 8 }, { kind: "UNSET" }, { kind: "NUMBER", value: 12 }]);
-    expect(kept.postActivityRecoverySeconds).toBe(0);
+    const free = leaveFormat(member);
+    expect(free).not.toHaveProperty("format");
+    expect(seriesRowsOf(free.executionParameters).map((row) => row.target)).toEqual([{ kind: "NUMBER", value: 8 }, { kind: "FAILURE" }, { kind: "NUMBER", value: 12 }]);
+    expect(free.postActivityRecoverySeconds).toBe(30);
   });
 
   it("17 — EMOM simple déposé dans un Circuit standard alterné : admis, séries = tours, Récupération retirée", () => {
@@ -214,56 +220,116 @@ describe("EMOM — sorties et Circuits standards, décisions de Hermann du 07/11
   });
 });
 
-describe("sortie d'un Circuit porteur (§13)", () => {
-  const member = enterCarrier(exercise("a"), AMRAP_CIRCUIT);
+/*
+ * [Remplacé le 02/12/2026 (D-622, Hermann, 01/12/2026 ; réponses du 02/12/2026, 3 et 4) : plus de choix « Conserver le format » /
+ * « Adopter un format libre » ; l'exercice sorti devient libre avec tous ses paramètres (`leaveFormat`). Anciennes attentes conservées
+ * ci-dessous, en commentaire :]
+ */
+// describe("sortie d'un Circuit porteur (§13)", () => {
+//   const member = enterCarrier(exercise("a"), AMRAP_CIRCUIT);
+// 
+//   it("Conserver le format AMRAP : AMRAP simple, durée d'un bloc reprise, Répétitions ; Adopter un format libre : Exercice standard", () => {
+//     // Recette du 26/11/2026 (D-607) : incrément jamais saisi, absent ; saisi, repris. [`incrementPerRound: 0` — remplacé.]
+//     expect(exitCarrier(member, AMRAP_CIRCUIT, "KEEP").format).toEqual({ key: "AMRAP", settings: { durationSeconds: 600 } });
+//     expect(exitCarrier({ ...member, format: { key: "AMRAP", settings: { incrementPerRound: 0 } } }, AMRAP_CIRCUIT, "KEEP").format).toEqual({ key: "AMRAP", settings: { durationSeconds: 600, incrementPerRound: 0 } });
+//     const free = exitCarrier(member, AMRAP_CIRCUIT, "FREE");
+//     expect(free).not.toHaveProperty("format");
+//     // D-604 (25/11/2026) : rien n'est repris du bloc — valeurs par défaut d'un exercice libre. [Répétitions du bloc reprises — remplacé.]
+//     expect(seriesRowsOf(free.executionParameters)[0]!.target).toEqual({ kind: "UNSET" });
+//     expect(seriesCountOf(free.executionParameters)).toBe(1);
+//     expect(free.profileDefaultsPending).toBe(true);
+//   });
+// 
+//   it("D-604 : exercice libre entré dans le format — valeurs libres conservées, rendues à la sortie libre ; créé dans le format — valeurs par défaut", () => {
+//     const own = { ...exercise("a", repetitionParameters(12, 3, 30)), postActivityRecoverySeconds: 45 };
+//     const entered = enterCarrier(withFreeValues(own), FOR_TIME_CIRCUIT);
+//     expect(entered.format?.key).toBe("FOR_TIME");
+//     expect(entered.postActivityRecoverySeconds).toBe(0);
+//     expect(entered.freeValues).toEqual({ executionParameters: own.executionParameters, postActivityRecoverySeconds: 45 });
+//     const out = exitCarrier(entered, FOR_TIME_CIRCUIT, "FREE");
+//     expect(out).not.toHaveProperty("format");
+//     expect(out).not.toHaveProperty("freeValues");
+//     expect(out.executionParameters).toEqual(own.executionParameters);
+//     expect(out.postActivityRecoverySeconds).toBe(45);
+//     // Conserver le format : il reste dans un format, ses valeurs libres restent masquées.
+//     expect(exitCarrier(entered, FOR_TIME_CIRCUIT, "KEEP").freeValues).toEqual(entered.freeValues);
+//     // Valeurs par défaut : Compte à rebours et Fin du Profil gardés, sans Récupération.
+//     const created = { ...enterCarrier(exercise("b"), FOR_TIME_CIRCUIT), executionParameters: { ...repetitionParameters(5, 2, 0), countdownSeconds: 7, endSeconds: 4 } };
+//     const freed = freeExerciseOf(created);
+//     expect(freed.executionParameters).toMatchObject({ mode: "REPETITIONS" /* D-606 (25/11/2026) : Mode Répétitions par défaut d’un exercice libre [Durée — remplacé] */, countdownSeconds: 7, endSeconds: 4, series: { kind: "UNIFORM", count: 1, target: { kind: "UNSET" } } });
+//     expect(freed.postActivityRecoverySeconds).toBeNull();
+//     // Un exercice déjà formaté ne reçoit pas de valeurs libres.
+//     expect(withFreeValues(created)).toBe(created);
+//   });
+// 
+//   it("membre AMRAP en Durée : aucune durée convertie, objectif de répétitions à renseigner", () => {
+//     const timed = enterCarrier(exercise("d", durationParameters(30)), AMRAP_CIRCUIT);
+//     const kept = exitCarrier(timed, AMRAP_CIRCUIT, "KEEP");
+//     expect(kept.executionParameters.mode).toBe("REPETITIONS");
+//     expect(seriesRowsOf(kept.executionParameters)[0]!.target).toEqual({ kind: "UNSET" });
+//   });
+// 
+//   it("For time : Séries = nombre de tours, mêmes volumes, temps limite repris ; buy-out libre d'office, sans choix", () => {
+//     const forTime = enterCarrier(exercise("a"), FOR_TIME_CIRCUIT);
+//     expect(exitCarrier(forTime, FOR_TIME_CIRCUIT, "KEEP").format).toEqual({ key: "FOR_TIME", settings: { timeCapSeconds: 900 } });
+//     const buyOut = { ...forTime, format: { key: "FOR_TIME" as const, settings: { passageOnce: 1 } } };
+//     expect(exitNeedsChoice(buyOut)).toBe(false);
+//     expect(exitCarrier(buyOut, FOR_TIME_CIRCUIT, "KEEP")).not.toHaveProperty("format");
+//   });
+// });
 
-  it("Conserver le format AMRAP : AMRAP simple, durée d'un bloc reprise, Répétitions ; Adopter un format libre : Exercice standard", () => {
-    // Recette du 26/11/2026 (D-607) : incrément jamais saisi, absent ; saisi, repris. [`incrementPerRound: 0` — remplacé.]
-    expect(exitCarrier(member, AMRAP_CIRCUIT, "KEEP").format).toEqual({ key: "AMRAP", settings: { durationSeconds: 600 } });
-    expect(exitCarrier({ ...member, format: { key: "AMRAP", settings: { incrementPerRound: 0 } } }, AMRAP_CIRCUIT, "KEEP").format).toEqual({ key: "AMRAP", settings: { durationSeconds: 600, incrementPerRound: 0 } });
-    const free = exitCarrier(member, AMRAP_CIRCUIT, "FREE");
+describe("D-622 — sortie d'un Circuit porteur : exercice libre avec tous ses paramètres, sans choix", () => {
+  it("AMRAP : format retiré, cible par passage, Mode et Récupération conservés ; aucune valeur par défaut d'exercice libre", () => {
+    const member = enterCarrier(exercise("a"), AMRAP_CIRCUIT);
+    const free = leaveFormat({ ...member, format: { key: "AMRAP", settings: { incrementPerRound: 2 } } });
     expect(free).not.toHaveProperty("format");
-    // D-604 (25/11/2026) : rien n'est repris du bloc — valeurs par défaut d'un exercice libre. [Répétitions du bloc reprises — remplacé.]
-    expect(seriesRowsOf(free.executionParameters)[0]!.target).toEqual({ kind: "UNSET" });
     expect(seriesCountOf(free.executionParameters)).toBe(1);
-    expect(free.profileDefaultsPending).toBe(true);
+    expect(seriesRowsOf(free.executionParameters)[0]!.target).toEqual({ kind: "NUMBER", value: 12 });
+    expect(free.postActivityRecoverySeconds).toBe(45);
+    expect(free.profileDefaultsPending).toBeUndefined();
+    // Membre en Durée : reste en Durée, rien n'est converti.
+    const timed = leaveFormat(enterCarrier(exercise("d", durationParameters(30)), AMRAP_CIRCUIT));
+    expect(timed.executionParameters.mode).toBe("DURATION");
+    expect(seriesRowsOf(timed.executionParameters)[0]!.target).toEqual({ kind: "NUMBER", value: 30 });
   });
 
-  it("D-604 : exercice libre entré dans le format — valeurs libres conservées, rendues à la sortie libre ; créé dans le format — valeurs par défaut", () => {
-    const own = { ...exercise("a", repetitionParameters(12, 3, 30)), postActivityRecoverySeconds: 45 };
-    const entered = enterCarrier(withFreeValues(own), FOR_TIME_CIRCUIT);
-    expect(entered.format?.key).toBe("FOR_TIME");
-    expect(entered.postActivityRecoverySeconds).toBe(0);
-    expect(entered.freeValues).toEqual({ executionParameters: own.executionParameters, postActivityRecoverySeconds: 45 });
-    const out = exitCarrier(entered, FOR_TIME_CIRCUIT, "FREE");
-    expect(out).not.toHaveProperty("format");
-    expect(out).not.toHaveProperty("freeValues");
-    expect(out.executionParameters).toEqual(own.executionParameters);
-    expect(out.postActivityRecoverySeconds).toBe(45);
-    // Conserver le format : il reste dans un format, ses valeurs libres restent masquées.
-    expect(exitCarrier(entered, FOR_TIME_CIRCUIT, "KEEP").freeValues).toEqual(entered.freeValues);
-    // Valeurs par défaut : Compte à rebours et Fin du Profil gardés, sans Récupération.
-    const created = { ...enterCarrier(exercise("b"), FOR_TIME_CIRCUIT), executionParameters: { ...repetitionParameters(5, 2, 0), countdownSeconds: 7, endSeconds: 4 } };
-    const freed = freeExerciseOf(created);
-    expect(freed.executionParameters).toMatchObject({ mode: "REPETITIONS" /* D-606 (25/11/2026) : Mode Répétitions par défaut d’un exercice libre [Durée — remplacé] */, countdownSeconds: 7, endSeconds: 4, series: { kind: "UNIFORM", count: 1, target: { kind: "UNSET" } } });
-    expect(freed.postActivityRecoverySeconds).toBeNull();
-    // Un exercice déjà formaté ne reçoit pas de valeurs libres.
-    expect(withFreeValues(created)).toBe(created);
-  });
-
-  it("membre AMRAP en Durée : aucune durée convertie, objectif de répétitions à renseigner", () => {
-    const timed = enterCarrier(exercise("d", durationParameters(30)), AMRAP_CIRCUIT);
-    const kept = exitCarrier(timed, AMRAP_CIRCUIT, "KEEP");
-    expect(kept.executionParameters.mode).toBe("REPETITIONS");
-    expect(seriesRowsOf(kept.executionParameters)[0]!.target).toEqual({ kind: "UNSET" });
-  });
-
-  it("For time : Séries = nombre de tours, mêmes volumes, temps limite repris ; buy-out libre d'office, sans choix", () => {
+  it("For time : séries d'un tour à l'autre conservées ; buy-out libre, inchangé ; valeurs libres masquées abandonnées", () => {
     const forTime = enterCarrier(exercise("a"), FOR_TIME_CIRCUIT);
-    expect(exitCarrier(forTime, FOR_TIME_CIRCUIT, "KEEP").format).toEqual({ key: "FOR_TIME", settings: { timeCapSeconds: 900 } });
+    const free = leaveFormat(forTime);
+    expect(free).not.toHaveProperty("format");
+    expect(free.executionParameters).toEqual(forTime.executionParameters);
     const buyOut = { ...forTime, format: { key: "FOR_TIME" as const, settings: { passageOnce: 1 } } };
-    expect(exitNeedsChoice(buyOut)).toBe(false);
-    expect(exitCarrier(buyOut, FOR_TIME_CIRCUIT, "KEEP")).not.toHaveProperty("format");
+    expect(leaveFormat(buyOut).executionParameters).toEqual(buyOut.executionParameters);
+    expect(leaveFormat(buyOut)).not.toHaveProperty("format");
+    const masked = { ...forTime, freeValues: { executionParameters: repetitionParameters(5), postActivityRecoverySeconds: 10 } };
+    const out = leaveFormat(masked);
+    expect(out).not.toHaveProperty("freeValues");
+    expect(out.executionParameters).toEqual(forTime.executionParameters);
+  });
+
+  it("Death by : départ conservé comme cible, incrément et intervalle retirés ; un exercice libre est rendu tel quel", () => {
+    const member = enterCarrier(exercise("a", repetitionParameters(5, 1)), DEATH_BY_ALTERNATED);
+    const free = leaveFormat({ ...member, format: { key: "DEATH_BY", settings: { incrementPerRound: 2, intervalSeconds: 60 } } });
+    expect(free).not.toHaveProperty("format");
+    expect(seriesRowsOf(free.executionParameters).map((row) => row.target)).toEqual([{ kind: "NUMBER", value: 5 }]);
+    const plain = exercise("p");
+    expect(leaveFormat(plain)).toBe(plain);
+  });
+
+  it("entrée : rien n'est masqué ni marqué « à vérifier » ; Death by sans incrément propre → incrément absent (à compléter)", () => {
+    const entered = enterCarrier(exercise("a", repetitionParameters(8, 3)), DEATH_BY_ALTERNATED);
+    expect(entered.format?.settings).not.toHaveProperty("incrementPerRound");
+    expect(entered).not.toHaveProperty("seriesToVerify");
+    expect(entered).not.toHaveProperty("freeValues");
+    // Départ : cible commune chiffrée propre reprise (§6 point 1, valeur compatible), sans conversion.
+    expect(seriesRowsOf(entered.executionParameters).map((row) => row.target)).toEqual([{ kind: "NUMBER", value: 8 }]);
+    // Incrément propre compatible (≥ 1, ici venant d'un AMRAP) : repris ; incompatible (0) : absent.
+    const amrap = (increment: number) => exercise("b", repetitionParameters(8), { key: "AMRAP", settings: { incrementPerRound: increment } });
+    expect(enterCarrier(amrap(2), DEATH_BY_ALTERNATED).format?.settings.incrementPerRound).toBe(2);
+    expect(enterCarrier(amrap(0), DEATH_BY_ALTERNATED).format?.settings).not.toHaveProperty("incrementPerRound");
+    // Death by « dans chaque intervalle » : même règle.
+    const eachInterval = { nature: "TOURS" as const, repeatCount: 1, format: { key: "DEATH_BY" as const, settings: { windowSeconds: 60 } } };
+    expect(enterCarrier(exercise("c"), eachInterval).format).toEqual({ key: "DEATH_BY", settings: {} });
   });
 });
 
@@ -295,18 +361,17 @@ describe("Composition : déplacement, duplication, compte et nature", () => {
     expect(outcome.draft.exercises.find((item) => item.id === "x")!.format).toEqual({ key: "AMRAP", settings: {} });
   });
 
-  it("un membre qui sort demande le choix ; chaque résolution est complète ; le buy-in sort libre sans choix", () => {
+  // [Remplacé le 02/12/2026 (D-622, réponses de Hermann du 02/12/2026, 3 et 4) : « un membre qui sort demande le choix ; chaque
+  // résolution est complète » — anciennes attentes : `outcome.status` « FORMAT_EXIT_CHOICE », `formatKey` « AMRAP », résolution KEEP au
+  // format `{ key: "AMRAP", settings: { durationSeconds: 600, incrementPerRound: 0 } }`, résolution FREE sans format.]
+  it("D-622 — un membre qui sort devient libre sans choix ni message, avec ses paramètres ; le buy-in de même", () => {
     const outcome = moveLayoutItem(carrierDraft(), { kind: "EXERCISE", id: "a" }, { container: { kind: "SESSION" }, index: 0 }, newId);
-    expect(outcome.status).toBe("FORMAT_EXIT_CHOICE");
-    if (outcome.status !== "FORMAT_EXIT_CHOICE") return;
-    expect(outcome.formatKey).toBe("AMRAP");
-    const keep = outcome.resolutions.KEEP;
-    const free = outcome.resolutions.FREE;
-    expect(keep.status === "APPLIED" && keep.draft.exercises.find((item) => item.id === "a")!.format).toEqual({
-      key: "AMRAP",
-      settings: { durationSeconds: 600, incrementPerRound: 0 },
-    });
-    expect(free.status === "APPLIED" && free.draft.exercises.find((item) => item.id === "a")).not.toHaveProperty("format");
+    expect(outcome.status).toBe("APPLIED");
+    if (outcome.status !== "APPLIED") return;
+    const out = outcome.draft.exercises.find((item) => item.id === "a")!;
+    expect(out).not.toHaveProperty("format");
+    expect(seriesRowsOf(out.executionParameters).map((row) => row.target)).toEqual([{ kind: "NUMBER", value: 10 }]);
+    expect(out.postActivityRecoverySeconds).toBe(45);
     const buyIn = moveLayoutItem(carrierDraft(), { kind: "EXERCISE", id: "in" }, { container: { kind: "SESSION" }, index: 0 }, newId);
     expect(buyIn.status).toBe("APPLIED");
     expect(buyIn.status === "APPLIED" && buyIn.draft.exercises.find((item) => item.id === "in")).not.toHaveProperty("format");
@@ -314,6 +379,22 @@ describe("Composition : déplacement, duplication, compte et nature", () => {
 
   // [« buy-in non duplicable (§6 point 4) » — remplacé le 04/11/2026 (MAJ §6 bis 2) : la copie d'un buy-in est un
   // second buy-in, juste après l'original dans sa zone.]
+  it("D-622 (3) — le dernier exercice sorti supprime le format vide, comme un Circuit", () => {
+    const single = draftOf(
+      [
+        { kind: "EXERCISE", exercise: "x" },
+        { kind: "CIRCUIT", circuit: { id: "d", nature: "SERIES", repeatCount: 1, format: DEATH_BY_ALTERNATED.format, exercises: ["only"] } },
+      ],
+      [exercise("x"), exercise("only", repetitionParameters(3, 1), { key: "DEATH_BY", settings: { incrementPerRound: 1, intervalSeconds: 60 } })],
+    );
+    const outcome = moveLayoutItem(single, { kind: "EXERCISE", id: "only" }, { container: { kind: "SESSION" }, index: 0 }, newId);
+    expect(outcome.status).toBe("APPLIED");
+    if (outcome.status !== "APPLIED") return;
+    expect(structureCircuits(outcome.draft.structure!)).toHaveLength(0);
+    expect(outcome.removedContainers).toEqual([{ kind: "CIRCUIT", id: "d" }]);
+    expect(outcome.draft.exercises.find((item) => item.id === "only")).not.toHaveProperty("format");
+  });
+
   it("MAJ 04/11 §6 bis 2 : buy-in duplicable — second buy-in juste après l'original ; membre de boucle duplicable", () => {
     const outcome = duplicateLayoutExercise(carrierDraft(), "in", "copy", newId);
     expect(outcome.status).toBe("APPLIED");
@@ -387,26 +468,53 @@ describe("D-604 — sortie et entrée d'un format (déplacements)", () => {
     expect(back).not.toHaveProperty("freeValues");
   });
 
-  it("For time : exercice libre entré (champs du format) puis « Adopter un format libre » — valeurs libres retrouvées ; « Conserver » les garde masquées", () => {
+  /*
+   * [Remplacé le 02/12/2026 (D-622, Hermann) : plus de choix de sortie ; l'exercice sorti d'un Circuit porteur garde ses paramètres
+   * actuels (les valeurs libres ne sont plus masquées à l'entrée d'un Circuit porteur). Ancien test, en commentaire :]
+   */
+  // it("For time : exercice libre entré (champs du format) puis « Adopter un format libre » — valeurs libres retrouvées ; « Conserver » les garde masquées", () => {
+  //   const free = { ...exercise("x", repetitionParameters(12, 3, 30)), postActivityRecoverySeconds: 45 };
+  //   const forTime: StructureElement<string> = { kind: "CIRCUIT", circuit: { id: "ft", nature: "SERIES", repeatCount: 3, format: FOR_TIME_CIRCUIT.format, exercises: ["f1"] } };
+  //   const draft = draftOf([{ kind: "EXERCISE", exercise: "x" }, forTime], [free, enterCarrier(exercise("f1"), FOR_TIME_CIRCUIT)]);
+  //   const inside = applied(moveLayoutItem(draft, { kind: "EXERCISE", id: "x" }, { container: { kind: "CIRCUIT", id: "ft" }, index: 1 }, newId));
+  //   expect(at(inside, "x").format?.key).toBe("FOR_TIME");
+  //   expect(at(inside, "x").postActivityRecoverySeconds).toBe(0);
+  //   const exit = moveLayoutItem(inside, { kind: "EXERCISE", id: "x" }, { container: { kind: "SESSION" }, index: 0 }, newId);
+  //   expect(exit.status).toBe("FORMAT_EXIT_CHOICE");
+  //   if (exit.status !== "FORMAT_EXIT_CHOICE") return;
+  //   const freed = at(applied(exit.resolutions.FREE), "x");
+  //   expect(freed).not.toHaveProperty("format");
+  //   expect(freed.executionParameters).toEqual(free.executionParameters);
+  //   expect(freed.postActivityRecoverySeconds).toBe(45);
+  //   expect(at(applied(exit.resolutions.KEEP), "x").freeValues).toEqual({ executionParameters: free.executionParameters, postActivityRecoverySeconds: 45 });
+  //   // Exercice créé dans le format : « Adopter un format libre » — valeurs par défaut, rien du bloc.
+  //   const created = moveLayoutItem(inside, { kind: "EXERCISE", id: "f1" }, { container: { kind: "SESSION" }, index: 0 }, newId);
+  //   if (created.status !== "FORMAT_EXIT_CHOICE") throw new Error(created.status);
+  //   const createdFree = at(applied(created.resolutions.FREE), "f1");
+  //   expect(createdFree.executionParameters.series).toMatchObject({ kind: "UNIFORM", count: 1, target: { kind: "UNSET" } });
+  //   expect(createdFree.postActivityRecoverySeconds).toBeNull();
+  // });
+  it("D-622 — For time : exercice libre entré (paramètres du format, compatibles repris) puis ressorti — libre avec ses paramètres du format, sans choix", () => {
     const free = { ...exercise("x", repetitionParameters(12, 3, 30)), postActivityRecoverySeconds: 45 };
     const forTime: StructureElement<string> = { kind: "CIRCUIT", circuit: { id: "ft", nature: "SERIES", repeatCount: 3, format: FOR_TIME_CIRCUIT.format, exercises: ["f1"] } };
     const draft = draftOf([{ kind: "EXERCISE", exercise: "x" }, forTime], [free, enterCarrier(exercise("f1"), FOR_TIME_CIRCUIT)]);
     const inside = applied(moveLayoutItem(draft, { kind: "EXERCISE", id: "x" }, { container: { kind: "CIRCUIT", id: "ft" }, index: 1 }, newId));
     expect(at(inside, "x").format?.key).toBe("FOR_TIME");
     expect(at(inside, "x").postActivityRecoverySeconds).toBe(0);
+    expect(at(inside, "x")).not.toHaveProperty("freeValues");
+    expect(at(inside, "x")).not.toHaveProperty("seriesToVerify");
+    const insideParameters = at(inside, "x").executionParameters;
     const exit = moveLayoutItem(inside, { kind: "EXERCISE", id: "x" }, { container: { kind: "SESSION" }, index: 0 }, newId);
-    expect(exit.status).toBe("FORMAT_EXIT_CHOICE");
-    if (exit.status !== "FORMAT_EXIT_CHOICE") return;
-    const freed = at(applied(exit.resolutions.FREE), "x");
+    expect(exit.status).toBe("APPLIED");
+    const freed = at(applied(exit), "x");
     expect(freed).not.toHaveProperty("format");
-    expect(freed.executionParameters).toEqual(free.executionParameters);
-    expect(freed.postActivityRecoverySeconds).toBe(45);
-    expect(at(applied(exit.resolutions.KEEP), "x").freeValues).toEqual({ executionParameters: free.executionParameters, postActivityRecoverySeconds: 45 });
-    // Exercice créé dans le format : « Adopter un format libre » — valeurs par défaut, rien du bloc.
-    const created = moveLayoutItem(inside, { kind: "EXERCISE", id: "f1" }, { container: { kind: "SESSION" }, index: 0 }, newId);
-    if (created.status !== "FORMAT_EXIT_CHOICE") throw new Error(created.status);
-    const createdFree = at(applied(created.resolutions.FREE), "f1");
-    expect(createdFree.executionParameters.series).toMatchObject({ kind: "UNIFORM", count: 1, target: { kind: "UNSET" } });
-    expect(createdFree.postActivityRecoverySeconds).toBeNull();
+    expect(freed.executionParameters).toEqual(insideParameters);
+    expect(seriesRowsOf(freed.executionParameters).map((row) => row.target)).toEqual(Array.from({ length: 3 }, () => ({ kind: "NUMBER", value: 12 })));
+    expect(freed.postActivityRecoverySeconds).toBe(0);
+    // Exercice créé dans le format : libre avec ses paramètres (aucune valeur par défaut d'exercice libre).
+    const created = at(applied(moveLayoutItem(inside, { kind: "EXERCISE", id: "f1" }, { container: { kind: "SESSION" }, index: 0 }, newId)), "f1");
+    expect(created).not.toHaveProperty("format");
+    expect(seriesRowsOf(created.executionParameters)).toHaveLength(3);
+    expect(created.profileDefaultsPending).toBeUndefined();
   });
 });

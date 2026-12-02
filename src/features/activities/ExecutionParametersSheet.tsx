@@ -2025,7 +2025,9 @@ export function ExecutionParametersSheet({
     // par défaut, mais un trait horizontal et un fond rouge » — AMRAP : Incrément jamais saisi (aucune valeur dans les réglages) à
     // renseigner, quelle que soit l'ouverture (Composition ou page du format). [Seulement si la page du format le demandait
     // (`incrementRequired`) — étendu.]
-    (format?.incrementRequired === true || format?.key === "AMRAP") &&
+    // D-622, réponse de Hermann du 02/12/2026 (2) : Death by — incrément absent « vide, rouge, à compléter, comme pour l'AMRAP » (jamais
+    // « + 1 » affiché par défaut). [AMRAP seul, ou page du format — étendu le 02/12/2026.]
+    (format?.incrementRequired === true || format?.key === "AMRAP" || format?.key === "DEATH_BY") &&
     typeof formatSettings.incrementPerRound !== "number";
   const validateDisabled =
     (!validation.ok || emomOverflow || phaseBelow || formatIncrementMissing || loopWithoutRepetitions || beepPending) && !sheetCommandsAbsorbed(surface);

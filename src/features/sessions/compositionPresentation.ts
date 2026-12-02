@@ -535,7 +535,9 @@ function deathBySummary(
   // compléter — son Circuit aussi.
   if (first === undefined || first.kind !== "NUMBER") return strings.executionParameters.card.incomplete;
   const setting = facts.format.settings.incrementPerRound;
-  const increment = typeof setting === "number" ? setting : 1;
+  // D-622, réponse de Hermann du 02/12/2026 (2) : incrément absent — à compléter, jamais « +1 » inventé. [`: 1` — remplacé le 02/12/2026.]
+  if (typeof setting !== "number") return strings.executionParameters.card.incomplete;
+  const increment = setting;
   // Demande de Hermann du 08/11/2026 (carte « DSF / Cards / Exercice — Composition ») : départ et incrément avec son
   // unité, par intervalle — « 1 rép. +1/min ». [« 1 / +1 rép. » (f3-deathby, 03/11/2026) — remplacé le 08/11/2026.]
   // Intervalle : celui de l’Exercice (autonome, ou membre en alternance), sinon celui du Circuit porteur.

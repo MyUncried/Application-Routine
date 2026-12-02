@@ -129,3 +129,23 @@ describe("Recette du 29/11/2026 (lot 24) — Death by : arrondi de l'incrément 
     expect(inset()).toBe(0);
   });
 });
+
+// D-622, réponse de Hermann du 02/12/2026 (2) : Death by — incrément absent « vide, rouge, à compléter, comme pour l'AMRAP » ; jamais « + 1 »
+// affiché par défaut, ✓ inactif tant qu'il manque.
+describe("D-622 — Death by sans incrément : à renseigner", () => {
+  it("incrément absent : « — », ✓ inactif ; renseigné : ✓ actif", () => {
+    render(
+      <TestSafeAreaProvider>
+        <ExecutionParametersSheet
+          parent={phased}
+          profileSideRecoverySecondsDefault={0}
+          format={{ key: "DEATH_BY", rows: ["increment", "stopImposed"], settings: {}, onApply: jest.fn() }}
+          onApply={jest.fn()}
+          onCancel={jest.fn()}
+        />
+      </TestSafeAreaProvider>,
+    );
+    expect(String(get("execution-sheet-format-increment-value").props.children)).toBe(strings.executionParameters.sheet.unset);
+    expect(get("execution-sheet-validate").props.accessibilityState?.disabled).toBe(true);
+  });
+});
