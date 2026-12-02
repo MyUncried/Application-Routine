@@ -1930,6 +1930,84 @@
         "Agenda — icône Expirée (D-599)"
       ],
       "runtime": "Read-only Figma MCP export of the legend 13149:26915 (columns Option 2 / Appuyé) on 2026-11-24; tinted by token"
+    },
+    {
+      "key": "execution.media.round",
+      "file": "execution-media-bouton-rond",
+      "figmaNodeId": "13358:27718",
+      "figmaName": "Bouton — Média précédent",
+      "figmaStatus": "FIGMA_EXPORT_2026_12_02",
+      "sourceComponentNodeId": "6452:10039",
+      "width": 52,
+      "height": 52,
+      "usage": [
+        "Exécution — média : disque des flèches, du bouton d'extension et de Fermer le plein écran (Figma 4997:6113, 5009:6069)"
+      ]
+    },
+    {
+      "key": "execution.media.previous",
+      "file": "execution-media-precedent",
+      "figmaNodeId": "13358:27719",
+      "figmaName": "Icône — Média précédent",
+      "figmaStatus": "FIGMA_EXPORT_2026_12_02",
+      "sourceComponentNodeId": "6452:10039",
+      "width": 7,
+      "height": 12,
+      "usage": [
+        "Exécution — média : flèche Média précédent (zone du bas et plein écran)"
+      ]
+    },
+    {
+      "key": "execution.media.next",
+      "file": "execution-media-suivant",
+      "figmaNodeId": "13358:27721",
+      "figmaName": "Icône — Média suivant",
+      "figmaStatus": "FIGMA_EXPORT_2026_12_02",
+      "sourceComponentNodeId": "6452:10039",
+      "width": 7,
+      "height": 12,
+      "usage": [
+        "Exécution — média : flèche Média suivant (zone du bas et plein écran)"
+      ]
+    },
+    {
+      "key": "execution.media.play",
+      "file": "execution-media-lire",
+      "figmaNodeId": "6451:10111",
+      "figmaName": "Bouton — Lire en compact",
+      "figmaStatus": "FIGMA_EXPORT_2026_12_02",
+      "sourceComponentNodeId": "6452:10039",
+      "width": 56,
+      "height": 56,
+      "usage": [
+        "Exécution — média : disque du bouton Lecture central"
+      ]
+    },
+    {
+      "key": "execution.media.expand",
+      "file": "execution-media-agrandir",
+      "figmaNodeId": "6451:10110",
+      "figmaName": "charm:screen-maximise",
+      "figmaStatus": "FIGMA_EXPORT_2026_12_02",
+      "sourceComponentNodeId": "6452:10039",
+      "width": 14.0625,
+      "height": 14.0625,
+      "usage": [
+        "Exécution — média : bouton d'extension (ouvre le plein écran)"
+      ]
+    },
+    {
+      "key": "execution.media.collapse",
+      "file": "execution-media-reduire",
+      "figmaNodeId": "5033:6050",
+      "figmaName": "charm:screen-minimise",
+      "figmaStatus": "FIGMA_EXPORT_2026_12_02",
+      "sourceComponentNodeId": "5009:6069",
+      "width": 14,
+      "height": 14,
+      "usage": [
+        "Exécution — média plein écran : Fermer le plein écran"
+      ]
     }
   ],
   "branding": {

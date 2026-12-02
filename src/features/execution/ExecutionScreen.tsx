@@ -46,6 +46,8 @@ import { ExecutionCornerBadge } from "@/features/execution/ExecutionCornerBadge"
 import { assignCorners, badgePlacement, cornerScenarioOf, type CornerItem, type CornerSlot } from "@/features/execution/executionCorners";
 import { ExecutionClosureSheet } from "@/features/execution/ExecutionClosureSheet";
 import { ExecutionTimerRing } from "@/features/execution/ExecutionTimerRing";
+import { ExecutionFloatingFrame, ExecutionMediaZone } from "@/features/execution/media/ExecutionMediaZone";
+import { mediaByExercise } from "@/features/execution/media/executionMedia";
 import { ExecutionMaxEntrySheet } from "@/features/execution/ExecutionMaxEntrySheet";
 import { ExecutionPartialRepetitionsSheet } from "@/features/execution/ExecutionPartialRepetitionsSheet";
 import { ringColorOf, ringMotion, ringSegmentsOf, type RingSegment } from "@/features/execution/timerRing";
@@ -278,6 +280,10 @@ export function ExecutionScreen({
   const painOption = painLookupNeeded ? painLookup : false;
   const fingerprint = useMemo(() => (prepared?.status === "ready" ? compositionFingerprint(prepared.snapshot) : null), [prepared]);
   const outline = useMemo(() => (prepared?.status === "ready" ? sessionOutline(prepared.snapshot) : []), [prepared]);
+  // Média de l'exercice pendant l'Exécution (D-203, D-611, D-627) : médias de l'Instantané de l'Exécution active (reprise
+  // comprise), sinon de la séance préparée.
+  const mediaSnapshot = service.currentSnapshot() ?? (prepared?.status === "ready" ? prepared.snapshot : null);
+  const exerciseMedia = useMemo(() => (mediaSnapshot === null ? null : mediaByExercise(mediaSnapshot)), [mediaSnapshot]);
   const beforeMode = useMemo(() => {
     if (fingerprint === null || painOption === null || prepared?.status !== "ready") return null;
     return startScreenMode({
@@ -1312,6 +1318,182 @@ export function ExecutionScreen({
   const shownSegment = ahead !== null ? (ahead.segment ?? null) : (forTimeCommand?.segment ?? null);
   const nextView = waiting !== null ? waiting.after : projection.next;
   const next = nextView === null ? null : nextParts(nextView);
+  // Barre de commandes (Figma `1992:8132`) : mêmes boutons dans la barre de l'écran et dans le cadre flottant du média en plein
+  // écran (CONCEPTION-EXECUTION-MEDIA § 8), sans seconde logique de commande. [Boutons écrits dans la barre seule — déplacés ici.]
+  const commandButtons = (
+    <>
+        <Pressable
+          onPress={toggleSound}
+          accessibilityRole="switch"
+          accessibilityState={{ checked: soundEnabled }}
+          accessibilityLabel={soundEnabled ? t.soundOn : t.soundOff}
+          hitSlop={12}
+          style={styles.toggle}
+          testID="execution-sound"
+        >
+          <Image source={soundEnabled ? ICONS.soundOn : ICONS.soundOff} style={styles.toggleIcon} contentFit="contain" />
+        </Pressable>
+        {paused || atStopPoint ? (
+          <IconCommand
+            label={t.commands.stop}
+            icon={ICONS.stop}
+            size={48}
+            disabled={false}
+            onPress={onStop}
+            style={veil.mounted ? styles.aboveVeil : undefined}
+            testID="execution-stop"
+          />
+        ) : forTimeRunning || emomRunning ? (
+          // Registre ch07 (16/11/2026), Hermann : « remplacer le bouton réinitialisé par le bouton d’arrêt rouge ». PRE-11 (T2) : EMOM. [Réinitialiser
+          // inactif (correction 3 du 14/11/2026) — remplacé pour le For time en cours.]
+          <IconCommand label={t.commands.stop} icon={ICONS.stop} size={48} disabled={false} onPress={onStop} testID="execution-stop" />
+        ) : forTimeBar || emomCommands ? (
+          <IconCommand label={t.commands.resetExercise} icon={ICONS.resetInactive} size={48} disabled dimmed={false} onPress={onReset} testID="execution-reset" />
+        ) : (
+          <IconCommand
+            label={
+              projection.commands.resetScope === "RECOVERY"
+                ? t.commands.resetRecovery
+                : t.commands.resetExercise
+            }
+            icon={ICONS.reset}
+            size={48}
+            disabled={!projection.commands.reset}
+            onPress={onReset}
+            testID="execution-reset"
+          />
+        )}
+        {paused || atStopPoint ? (
+          <IconCommand
+            label={paused ? t.commands.resume : t.commands.continue}
+            icon={ICONS.start}
+            size={72}
+            disabled={false}
+            onPress={paused ? () => void service.dispatch({ type: "RESUME" }) : onNext}
+            style={veil.mounted ? [styles.pauseCommand, styles.aboveVeil] : styles.pauseCommand}
+            testID={paused ? "execution-resume" : "execution-continue"}
+          />
+        ) : forTimeBar || emomCommands ? (
+          // Registre ch07 (16/11/2026), Hermann : « désactiver le bouton pause » ; Figma « Mettre en pause — désactivé » (48).
+          // [Pause orange 56 (correction 3 du 14/11/2026) — remplacé.]
+          <IconCommand label={t.commands.pause} icon={ICONS.pauseDisabled} size={48} disabled dimmed={false} onPress={noop} testID="execution-pause" />
+        ) : (
+          <IconCommand
+            label={t.commands.pause}
+            icon={ICONS.pause}
+            size={72}
+            shadowed
+            disabled={!projection.commands.pause}
+            onPress={() =>
+              void service.dispatch({ type: "PAUSE", reason: "USER" })
+            }
+            style={styles.pauseCommand}
+            testID="execution-pause"
+          />
+        )}
+        {emomCommands ? (
+          // PRE-11 (T2) : « Suivant » (72) — travail de la fenêtre terminé (FMT-24) ; inactif pendant une Série en Durée et le repos.
+          // Compte à rebours initial (recette emom-1 du 18/11/2026) : même bouton, qui passe le Compte à rebours.
+          <IconCommand
+            label={t.commands.next}
+            icon={emomRightEnabled ? ICONS.next72 : ICONS.next72Inactive}
+            size={72}
+            disabled={!emomRightEnabled}
+            dimmed={false}
+            onPress={emomAhead ? onNext : onValidate}
+            testID="execution-emom-next"
+          />
+        ) : forTimeBar ? (
+          // Registre ch07 (16/11/2026) : « + Tour » (72) remplace la coche et compte un tour ; composant DSF « Bouton + Tour »
+          // (Actif, Désactivé). [✓ qui valide l'étape (correction 3 du 14/11/2026) — remplacé.]
+          forTimeRunning && forTimeCommand?.kind === "NEXT" ? (
+            // Recette du 17/11/2026 (ft-buyin : « remplacer le bouton "+Tour" par le bouton "Suivant" classique, à la même taille
+            // que le bouton "+ Tour" » ; ft-barre : « "+ Tour" ne doit pas être actif tant qu'on n'arrive pas au dernier exercice du
+            // tour ») ; Figma « DSF / Actions / Bouton Suivant — série suivante (72) » (`12556:29192`).
+            // Recette du 17/11/2026 (ftr-mention : « fond bleu, symbole blanc ») ; inactif : modèle du « + Tour » désactivé.
+            <IconCommand
+              label={t.commands.next}
+              icon={plusTourEnabled ? ICONS.next72 : ICONS.next72Inactive}
+              size={72}
+              disabled={!plusTourEnabled}
+              dimmed={false}
+              onPress={onForTimeNext}
+              testID="execution-for-time-next"
+            />
+          ) : forTimeRunning && forTimeCommand?.kind === "SUCCESS" ? (
+            // Recette du 17/11/2026 (ft-sans-duree : « A la dernière série, le bouton ne doit plus afficher "+ Tour" mais la coche
+            // "Succès" (voir figma) » ; ft-buyin : « pour le dernier exercice du For Time (en boucle ou en Buy-out) »).
+            <IconCommand
+              label={t.commands.validate}
+              icon={plusTourEnabled ? ICONS.success : ICONS.successInactive}
+              size={72}
+              disabled={!plusTourEnabled}
+              dimmed={false}
+              onPress={onPlusTour}
+              testID="execution-validate"
+            />
+          ) : forTimeRunning ? (
+            <PlusTourButton enabled={plusTourEnabled} onPress={onPlusTour} acquired={acquiredTours} />
+          ) : forTimeWork ? (
+            <PlusTourButton enabled={false} onPress={noop} acquired={acquiredTours} />
+          ) : (
+            <IconCommand label={t.commands.validate} icon={ICONS.success} size={72} disabled={!projection.commands.next} onPress={onValidate} testID="execution-validate" />
+          )
+        ) : (
+        <IconCommand
+          label={
+            projection.commands.isContinue
+              ? t.commands.continue
+              : t.commands.next
+          }
+          // Recette du 13/11/2026 (Hermann : « En mode répétition, le bouton suivant doit être en fond bleu KODJO (symbole
+          // blanc) dès le début de l'exercice, ou dès que l'objectif est atteint lorsqu'il y a des phases cadencées ou une
+          // cadence de bip. Il reste toujours actif quelle que soit sa couleur. »)
+          icon={projection.nextHighlighted === true && !atStopPoint ? ICONS.nextActive : ICONS.next}
+          size={48}
+          // Recette du 12/11/2026 (Hermann, e1f : « le bouton Suivant doit être désactivé » au Point d'arrêt).
+          disabled={!projection.commands.next || atStopPoint}
+          onPress={onNext}
+          testID="execution-next-command"
+        />
+        )}
+        <Pressable
+          onPress={toggleVoice}
+          accessibilityRole="switch"
+          accessibilityState={{ checked: voiceEnabled }}
+          accessibilityLabel={voiceEnabled ? t.voiceOn : t.voiceOff}
+          hitSlop={12}
+          style={styles.toggle}
+          testID="execution-voice"
+        >
+          <Image source={voiceEnabled ? ICONS.voiceOn : ICONS.voiceOff} style={styles.toggleIcon} contentFit="contain" />
+        </Pressable>
+    </>
+  );
+  // Média de l'exercice (D-203, D-611 ; CONCEPTION-EXECUTION-MEDIA § 3, § 9) : exercice de l'étape en cours — Série, pause
+  // entre Séries ou entre côtés ; ailleurs (récupération, compte à rebours, fin…), aucun média : la zone montre ses informations.
+  const mediaSpec = active?.state.leaf?.spec ?? null;
+  const mediaExerciseId =
+    mediaSpec !== null && (mediaSpec.kind === "ACTIVITY" || mediaSpec.kind === "SERIES_PAUSE" || mediaSpec.kind === "SIDE_RECOVERY")
+      ? (mediaSpec.exerciseId ?? null)
+      : null;
+  const mediaItems = mediaExerciseId === null ? [] : (exerciseMedia?.get(mediaExerciseId) ?? []);
+  // Cadre flottant du plein écran (§ 8) : nom, côté · phase, chrono, Série et Tour, commandes de la barre (réduites).
+  const counterText = (label: string, value: { readonly current: number; readonly total: number } | null) =>
+    value === null ? null : `${label} ${value.current}/${value.total}`;
+  const floatingFrame = (
+    <ExecutionFloatingFrame
+      name={projection.exerciseName ?? shownTitle}
+      subtitle={[shownSide !== null ? t.side(shownSide).spoken : null, projection.guidance?.label ?? null].filter((part) => part !== null).join(" · ")}
+      timer={waiting !== null ? formatClock(waiting.timedMs ?? 0) : timerText(projection)}
+      counters={[counterText(t.series, series.series), counterText(t.tour, series.tour)].filter((part) => part !== null).join(" · ")}
+      commands={
+        <View style={styles.floatingCommands}>
+          <View style={styles.floatingCommandsRow}>{commandButtons}</View>
+        </View>
+      }
+    />
+  );
   const body = (
     <View style={[styles.runningScreen, { paddingTop: insets.top, paddingBottom: Math.max(insets.bottom - 16, spacing[8]) }]} testID="execution-running">
       <ScrollView style={styles.top} contentContainerStyle={styles.content} bounces={false}>
@@ -1591,7 +1773,14 @@ export function ExecutionScreen({
       </ScrollView>
 
       {/* Figma `5041:6048` « Zone — Progression et suite ». */}
-      <View style={styles.zone}>
+      <ExecutionMediaZone
+        style={styles.zone}
+        executionId={active?.executionId ?? null}
+        exerciseId={mediaExerciseId}
+        items={mediaItems}
+        backgroundColor={executionColors.zone}
+        floating={floatingFrame}
+      >
         <Fade stepKey={stepKey} out={false} still style={styles.seriesTour}>
           {/* Recette du 13/11/2026 (Hermann : « réduire la taille de Série et de Tour, garder la taille des valeurs, et les
               mettre sur deux lignes (texte en haut, valeur en dessous) »). [« Série 1/2 • Tour 1/2 » sur une ligne — remplacé.] */}
@@ -1666,7 +1855,7 @@ export function ExecutionScreen({
             </View>
           </Fade>
         </View>
-      </View>
+      </ExecutionMediaZone>
 
       {/*
         Recette du 13/11/2026 (Hermann : « Au point d'arrêt : texte Appuyer sur démarrer sur deux lignes ; voile orange sur
@@ -1701,152 +1890,7 @@ export function ExecutionScreen({
       {/* Barre de commandes du Figma `1992:8132` : Son, Réinitialiser, Mettre en pause, Activité suivante, Voix. */}
       <View style={[styles.commands, veil.mounted ? styles.commandsAboveVeil : null]}>
         {veil.mounted ? <Animated.View pointerEvents="none" style={[styles.commandsVeil, { opacity: veil.opacity, bottom: -Math.max(insets.bottom - 16, spacing[8]) }]} /> : null}
-        <Pressable
-          onPress={toggleSound}
-          accessibilityRole="switch"
-          accessibilityState={{ checked: soundEnabled }}
-          accessibilityLabel={soundEnabled ? t.soundOn : t.soundOff}
-          hitSlop={12}
-          style={styles.toggle}
-          testID="execution-sound"
-        >
-          <Image source={soundEnabled ? ICONS.soundOn : ICONS.soundOff} style={styles.toggleIcon} contentFit="contain" />
-        </Pressable>
-        {paused || atStopPoint ? (
-          <IconCommand
-            label={t.commands.stop}
-            icon={ICONS.stop}
-            size={48}
-            disabled={false}
-            onPress={onStop}
-            style={veil.mounted ? styles.aboveVeil : undefined}
-            testID="execution-stop"
-          />
-        ) : forTimeRunning || emomRunning ? (
-          // Registre ch07 (16/11/2026), Hermann : « remplacer le bouton réinitialisé par le bouton d’arrêt rouge ». PRE-11 (T2) : EMOM. [Réinitialiser
-          // inactif (correction 3 du 14/11/2026) — remplacé pour le For time en cours.]
-          <IconCommand label={t.commands.stop} icon={ICONS.stop} size={48} disabled={false} onPress={onStop} testID="execution-stop" />
-        ) : forTimeBar || emomCommands ? (
-          <IconCommand label={t.commands.resetExercise} icon={ICONS.resetInactive} size={48} disabled dimmed={false} onPress={onReset} testID="execution-reset" />
-        ) : (
-          <IconCommand
-            label={
-              projection.commands.resetScope === "RECOVERY"
-                ? t.commands.resetRecovery
-                : t.commands.resetExercise
-            }
-            icon={ICONS.reset}
-            size={48}
-            disabled={!projection.commands.reset}
-            onPress={onReset}
-            testID="execution-reset"
-          />
-        )}
-        {paused || atStopPoint ? (
-          <IconCommand
-            label={paused ? t.commands.resume : t.commands.continue}
-            icon={ICONS.start}
-            size={72}
-            disabled={false}
-            onPress={paused ? () => void service.dispatch({ type: "RESUME" }) : onNext}
-            style={veil.mounted ? [styles.pauseCommand, styles.aboveVeil] : styles.pauseCommand}
-            testID={paused ? "execution-resume" : "execution-continue"}
-          />
-        ) : forTimeBar || emomCommands ? (
-          // Registre ch07 (16/11/2026), Hermann : « désactiver le bouton pause » ; Figma « Mettre en pause — désactivé » (48).
-          // [Pause orange 56 (correction 3 du 14/11/2026) — remplacé.]
-          <IconCommand label={t.commands.pause} icon={ICONS.pauseDisabled} size={48} disabled dimmed={false} onPress={noop} testID="execution-pause" />
-        ) : (
-          <IconCommand
-            label={t.commands.pause}
-            icon={ICONS.pause}
-            size={72}
-            shadowed
-            disabled={!projection.commands.pause}
-            onPress={() =>
-              void service.dispatch({ type: "PAUSE", reason: "USER" })
-            }
-            style={styles.pauseCommand}
-            testID="execution-pause"
-          />
-        )}
-        {emomCommands ? (
-          // PRE-11 (T2) : « Suivant » (72) — travail de la fenêtre terminé (FMT-24) ; inactif pendant une Série en Durée et le repos.
-          // Compte à rebours initial (recette emom-1 du 18/11/2026) : même bouton, qui passe le Compte à rebours.
-          <IconCommand
-            label={t.commands.next}
-            icon={emomRightEnabled ? ICONS.next72 : ICONS.next72Inactive}
-            size={72}
-            disabled={!emomRightEnabled}
-            dimmed={false}
-            onPress={emomAhead ? onNext : onValidate}
-            testID="execution-emom-next"
-          />
-        ) : forTimeBar ? (
-          // Registre ch07 (16/11/2026) : « + Tour » (72) remplace la coche et compte un tour ; composant DSF « Bouton + Tour »
-          // (Actif, Désactivé). [✓ qui valide l'étape (correction 3 du 14/11/2026) — remplacé.]
-          forTimeRunning && forTimeCommand?.kind === "NEXT" ? (
-            // Recette du 17/11/2026 (ft-buyin : « remplacer le bouton "+Tour" par le bouton "Suivant" classique, à la même taille
-            // que le bouton "+ Tour" » ; ft-barre : « "+ Tour" ne doit pas être actif tant qu'on n'arrive pas au dernier exercice du
-            // tour ») ; Figma « DSF / Actions / Bouton Suivant — série suivante (72) » (`12556:29192`).
-            // Recette du 17/11/2026 (ftr-mention : « fond bleu, symbole blanc ») ; inactif : modèle du « + Tour » désactivé.
-            <IconCommand
-              label={t.commands.next}
-              icon={plusTourEnabled ? ICONS.next72 : ICONS.next72Inactive}
-              size={72}
-              disabled={!plusTourEnabled}
-              dimmed={false}
-              onPress={onForTimeNext}
-              testID="execution-for-time-next"
-            />
-          ) : forTimeRunning && forTimeCommand?.kind === "SUCCESS" ? (
-            // Recette du 17/11/2026 (ft-sans-duree : « A la dernière série, le bouton ne doit plus afficher "+ Tour" mais la coche
-            // "Succès" (voir figma) » ; ft-buyin : « pour le dernier exercice du For Time (en boucle ou en Buy-out) »).
-            <IconCommand
-              label={t.commands.validate}
-              icon={plusTourEnabled ? ICONS.success : ICONS.successInactive}
-              size={72}
-              disabled={!plusTourEnabled}
-              dimmed={false}
-              onPress={onPlusTour}
-              testID="execution-validate"
-            />
-          ) : forTimeRunning ? (
-            <PlusTourButton enabled={plusTourEnabled} onPress={onPlusTour} acquired={acquiredTours} />
-          ) : forTimeWork ? (
-            <PlusTourButton enabled={false} onPress={noop} acquired={acquiredTours} />
-          ) : (
-            <IconCommand label={t.commands.validate} icon={ICONS.success} size={72} disabled={!projection.commands.next} onPress={onValidate} testID="execution-validate" />
-          )
-        ) : (
-        <IconCommand
-          label={
-            projection.commands.isContinue
-              ? t.commands.continue
-              : t.commands.next
-          }
-          // Recette du 13/11/2026 (Hermann : « En mode répétition, le bouton suivant doit être en fond bleu KODJO (symbole
-          // blanc) dès le début de l'exercice, ou dès que l'objectif est atteint lorsqu'il y a des phases cadencées ou une
-          // cadence de bip. Il reste toujours actif quelle que soit sa couleur. »)
-          icon={projection.nextHighlighted === true && !atStopPoint ? ICONS.nextActive : ICONS.next}
-          size={48}
-          // Recette du 12/11/2026 (Hermann, e1f : « le bouton Suivant doit être désactivé » au Point d'arrêt).
-          disabled={!projection.commands.next || atStopPoint}
-          onPress={onNext}
-          testID="execution-next-command"
-        />
-        )}
-        <Pressable
-          onPress={toggleVoice}
-          accessibilityRole="switch"
-          accessibilityState={{ checked: voiceEnabled }}
-          accessibilityLabel={voiceEnabled ? t.voiceOn : t.voiceOff}
-          hitSlop={12}
-          style={styles.toggle}
-          testID="execution-voice"
-        >
-          <Image source={voiceEnabled ? ICONS.voiceOn : ICONS.voiceOff} style={styles.toggleIcon} contentFit="contain" />
-        </Pressable>
+        {commandButtons}
       </View>
 
       {/* PRE-11 (T1) : Clôture bloquante d'un élément formaté (D3), modèle « Résultat de série » (Figma 8937:35362). */}
@@ -2705,6 +2749,9 @@ const styles = StyleSheet.create({
   saveErrorText: { ...type.body, color: colors.danger },
   // Barre de commandes : Son (24) 30 Réinitialiser (48) 37 Pause (72) 37 Suivant (48) 30 Voix (24), 24 sous la zone.
   commands: { flexDirection: "row", alignItems: "center", justifyContent: "center", height: COMMANDS_HEIGHT, marginTop: 18, gap: 30 },
+  // Cadre flottant du média en plein écran (Figma `5017:6045`) : barre de commandes réduite aux deux tiers (48 → 32, 72 → 48).
+  floatingCommands: { flex: 1, height: 48, alignItems: "center", justifyContent: "center" },
+  floatingCommandsRow: { flexDirection: "row", alignItems: "center", gap: 30, transform: [{ scale: 2 / 3 }] },
   // Voile du Point d'arrêt (recette du 13/11/2026).
   veil: { position: "absolute", top: 0, left: 0, right: 0, backgroundColor: STOP_VEIL, zIndex: 1 },
   commandsAboveVeil: { zIndex: 2 },
