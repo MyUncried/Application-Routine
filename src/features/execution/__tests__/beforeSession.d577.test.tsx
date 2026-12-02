@@ -82,6 +82,15 @@ const knee = (reps = 10, tabataTours = 8) =>
   ]);
 
 describe("liste de la séance (D-577)", () => {
+  // Recette iPhone du 02/12/2026 (Hermann : « le nombre de tours de circuit est affiché, mais cela correspond au nombre de blocs. Il faut
+  // écrire "N AMRAP" »).
+  it("AMRAP : « N AMRAP » (nombre de blocs), sans « tours »", () => {
+    const lines = sessionOutline(
+      snapshot([{ kind: "CIRCUIT", circuit: { id: "a1", repeatCount: 2, nature: "TOURS", format: { key: "AMRAP", settings: {} }, exercises: [exercise({ id: "a", name: "Burpees" })] } }]),
+    );
+    expect(lines[0]?.text).toBe("2 AMRAP");
+  });
+
   it("ordre de la composition, retrait par niveau, chiffre en premier, format en majuscules, « Circuit libre » sans format", () => {
     const lines = sessionOutline(knee());
     expect(lines.map((line) => [line.kind, line.depth, line.text])).toEqual([

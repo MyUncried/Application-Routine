@@ -538,6 +538,18 @@ export function lastRepetitionsLocked(key: FormatModelKey, movements: readonly M
   return false;
 }
 
+/**
+ * AMRAP — recette iPhone du 02/12/2026 (Hermann : « Il est possible de supprimer l'exercice en répétition et de ne conserver que l'exercice
+ * en durée, ce devrait être interdit. On doit avoir au minimum un exercice en répétition dans la boucle. ») : le dernier mouvement de la
+ * boucle en Répétitions ne se retire pas tant que d'autres mouvements de la boucle restent, tous en Durée. Buy-in non concerné.
+ */
+export function amrapLastRepetitionsRemovalLocked(key: FormatModelKey, movements: readonly ModelMovement[], index: number): boolean {
+  const current = movements[index];
+  if (key !== "AMRAP" || current === undefined || movementRole(current) !== "TOUR" || current.values.mode !== "REPETITIONS") return false;
+  const others = movements.filter((movement, at) => at !== index && movementRole(movement) === "TOUR");
+  return others.length > 0 && others.every((movement) => movement.values.mode === "DURATION");
+}
+
 /** Unités proposées au clavier selon le contexte (MAJ 04/11 §4.5). */
 export function allowedModes(key: FormatModelKey, movements: readonly ModelMovement[], index: number): readonly ExecutionMode[] {
   const both: readonly ExecutionMode[] = ["REPETITIONS", "DURATION"];

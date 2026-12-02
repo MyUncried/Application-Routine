@@ -64,7 +64,7 @@ import { useExecution } from "./ExecutionServiceContext";
 import { strings } from "@/shared/i18n";
 
 import { nextInChain, type ExecutionChain, type ExecutionOrigin } from "./executionChain";
-import { compositionFingerprint, sessionOutline, startScreenMode, type StartScreenMode } from "./beforeSession";
+import { compositionFingerprint, sessionOutline, startScreenMode } from "./beforeSession";
 import { BeforeSessionScreen } from "./BeforeSessionScreen";
 import { capturedValues, endStateOf, exerciseTally, plannedExerciseCount, seriesRepetitionWrites } from "./endSession";
 import { EndSessionScreen } from "./EndSessionScreen";
@@ -276,11 +276,6 @@ export function ExecutionScreen({
   const painOption = painLookupNeeded ? painLookup : false;
   const fingerprint = useMemo(() => (prepared?.status === "ready" ? compositionFingerprint(prepared.snapshot) : null), [prepared]);
   const outline = useMemo(() => (prepared?.status === "ready" ? sessionOutline(prepared.snapshot) : []), [prepared]);
-  // Recette iPhone du 01/12/2026 (Hermann : arrêt pendant le compte à rebours initial, « on doit retourner à l'écran précédant le
-  // démarrage ») : version de l'écran « Avant la séance » affichée pour ce lancement (`null` : départ sans écran), et version remise
-  // après un tel arrêt — la même, même si la case « Ne plus afficher cet écran » a été cochée à ce départ.
-  const launchedFrom = useRef<StartScreenMode | null>(null);
-  const [returnedTo, setReturnedTo] = useState<StartScreenMode | null>(null);
   const settingMode = useMemo(() => {
     if (fingerprint === null || painOption === null || prepared?.status !== "ready") return null;
     return startScreenMode({
@@ -293,14 +288,14 @@ export function ExecutionScreen({
       rank: chainRankOrOne,
     });
   }, [fingerprint, painOption, prepared, chainRankOrOne]);
-  const beforeMode = returnedTo ?? settingMode;
+  // [Version remise après un arrêt pendant le compte à rebours (`returnedTo`, 01/12/2026) — retirée le 02/12/2026 : retour à l’écran
+  // d’origine.]
+  const beforeMode = settingMode;
   // Douleur du parcours : choisie sur la première séance, reçue par la route pour les suivantes ; transmise à la séance suivante.
   const chosenPain = useRef<number | null>(chainPain);
   // Réponse de Hermann du 27/11/2026 (point 4) : l'écran revenu alors que la séance avait été exclue (composition changée) a la case
-  // « Ne plus afficher cet écran » cochée par défaut. Relue au retour sur cet écran après un arrêt pendant le compte à rebours
-  // (`returnedTo`, 01/12/2026) : la case cochée à ce départ reste cochée.
-  // eslint-disable-next-line react-hooks/exhaustive-deps
-  const dismissedBefore = useMemo(() => prepared?.status === "ready" && startScreenStore.dismissedFingerprint(prepared.snapshot.sessionId) !== null, [prepared, returnedTo]);
+  // « Ne plus afficher cet écran » cochée par défaut.
+  const dismissedBefore = useMemo(() => prepared?.status === "ready" && startScreenStore.dismissedFingerprint(prepared.snapshot.sessionId) !== null, [prepared]);
   const showBefore = active === null && !blocked && prepared?.status === "ready" && beforeMode !== null && beforeMode !== "NONE";
   const preview = showBefore && prepared?.status === "ready" ? prepared.projection : null;
 
@@ -519,7 +514,6 @@ export function ExecutionScreen({
   const startFromBefore = useCallback(
     (pain: number | null, dismiss: boolean) => {
       if (pain !== null) chosenPain.current = pain;
-      launchedFrom.current = beforeMode;
       // Un lancement a eu lieu : aucun départ automatique ensuite (retour sur cet écran après un arrêt pendant le compte à rebours).
       autoStarted.current = true;
       if (prepared?.status === "ready" && fingerprint !== null) {
@@ -535,7 +529,6 @@ export function ExecutionScreen({
   useEffect(() => {
     if (beforeMode !== "NONE" || active !== null || blocked || autoStarted.current) return;
     autoStarted.current = true;
-    launchedFrom.current = null;
     void start();
   }, [beforeMode, active, blocked, start]);
 
@@ -1065,16 +1058,13 @@ export function ExecutionScreen({
     // séance » s'il a été affiché pour ce lancement (même version), sinon à l'écran d'où la séance a été lancée (`close`). Après le
     // compte à rebours, l'Arrêt est inchangé. [Arrêt pendant le compte à rebours : Exécution « Interrompue » et écran « Séance
     // arrêtée » — remplacé le 01/12/2026.]
-    if (projection.phase === "INITIAL_COUNTDOWN") {
-      // Version de l'écran posée avant l'effacement : aucun rendu intermédiaire sans elle (case « Ne plus afficher » relue).
-      const from = launchedFrom.current;
-      const toBefore = from !== null && from !== "NONE";
-      if (toBefore) setReturnedTo(from);
-      if (await service.discardBeforeStart()) {
-        if (!toBefore) close();
-        return;
-      }
-      if (toBefore) setReturnedTo(null);
+    // Recette iPhone du 02/12/2026 (r37-arret-compte-a-rebours, KO — Hermann : « Si je lance la séance depuis l'agenda, on doit
+    // retourner sur l'agenda, si c'est depuis le catalogue, on doit retourner sur le catalogue. Là on retourne sur l'écran de
+    // démarrage. ») : retour à l'écran d'où la séance a été lancée (`close`, Exécution effacée : retour simple), jamais à l'écran
+    // « Avant la séance ». [Retour à « Avant la séance » s'il avait été affiché — remplacé le 02/12/2026.]
+    if (projection.phase === "INITIAL_COUNTDOWN" && (await service.discardBeforeStart())) {
+      close();
+      return;
     }
     // Arrêt daté de l'appui (For time) : aucune Pause, y compris si la borne a ouvert la Clôture depuis (seconde recette du 17/11/2026).
     const dated = (forTimeBar || emomBar) && typeof stopAtMs === "number";

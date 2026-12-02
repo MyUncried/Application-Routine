@@ -176,7 +176,8 @@ describe("Arrêt pendant le compte à rebours initial (recette iPhone du 01/12/2
     jest.restoreAllMocks();
   });
 
-  it("écran « Avant la séance » affiché : aucune trace (Exécution, résultats, occurrence, douleur), pas d'écran de fin, retour à l'écran « Avant la séance »", async () => {
+  // [Titre « … retour à l'écran « Avant la séance » » — remplacé le 02/12/2026.]
+  it("écran « Avant la séance » affiché : aucune trace (Exécution, résultats, occurrence, douleur), pas d'écran de fin, retour à l'écran d'origine", async () => {
     const ctx = await setup();
     ctx.painOptionFor.mockResolvedValue(true);
     const view = ctx.show(ctx.first, null, origin);
@@ -194,18 +195,17 @@ describe("Arrêt pendant le compte à rebours initial (recette iPhone du 01/12/2
     expect(screen.queryByTestId("execution-end-host")).toBeNull();
     expect(ctx.service.current()).toBeNull();
     expect(await ctx.traces()).toEqual({ executions: 0, results: 0, links: 0, pain: 0 });
-    expect(await screen.findByTestId("before-session-FULL")).toBeTruthy();
-    expect(mockBack).not.toHaveBeenCalled();
+    // Recette du 02/12/2026 (r37-arret-compte-a-rebours KO, Hermann : « Si je lance la séance depuis l’agenda, on doit retourner sur
+    // l’agenda, si c’est depuis le catalogue, on doit retourner sur le catalogue. ») : retour à l’écran d’origine.
+    // [Remplacé le 02/12/2026 : retour sur « before-session-FULL », mockBack non appelé, nouveau départ « exec-2 ».]
+    expect(mockBack).toHaveBeenCalledTimes(1);
     expect(mockDismissTo).not.toHaveBeenCalled();
     expect(ctx.finalizeExecution).not.toHaveBeenCalled();
-    // Le départ suivant lance une nouvelle Exécution, normalement.
-    await press("before-session-pain-3");
-    await press("execution-start");
-    expect(ctx.service.current()?.executionId).toBe("exec-2");
     view.unmount();
   });
 
-  it("case « Ne plus afficher cet écran » cochée à ce départ : l'écran revient quand même (cochée), pour ce lancement", async () => {
+  // [« l'écran revient quand même (cochée) » — remplacé le 02/12/2026 : retour à l'écran d'origine ; le choix reste enregistré.]
+  it("case « Ne plus afficher cet écran » cochée à ce départ : retour à l'écran d'origine, aucune trace", async () => {
     const ctx = await setup();
     const view = ctx.show(ctx.first);
     await screen.findByTestId("before-session-FULL");
@@ -214,8 +214,9 @@ describe("Arrêt pendant le compte à rebours initial (recette iPhone du 01/12/2
     await ctx.advance(2);
     await press("execution-pause");
     await press("execution-stop");
-    expect(await screen.findByTestId("before-session-FULL")).toBeTruthy();
-    expect(screen.getByTestId("before-session-dismiss").props.accessibilityState).toEqual({ checked: true });
+    await settle();
+    expect(mockBack).toHaveBeenCalledTimes(1);
+    expect(screen.queryByTestId("end-session-STOPPED")).toBeNull();
     expect(ctx.service.current()).toBeNull();
     expect((await ctx.traces()).executions).toBe(0);
     view.unmount();
@@ -259,7 +260,8 @@ describe("Arrêt pendant le compte à rebours initial (recette iPhone du 01/12/2
     view.unmount();
   });
 
-  it("parcours : arrêt pendant le compte à rebours de la 2e séance — retour à son écran « Avant la séance » ; la 1re séance reste enregistrée", async () => {
+  // [« retour à son écran « Avant la séance » » — remplacé le 02/12/2026 : retour à l'écran d'origine.]
+  it("parcours : arrêt pendant le compte à rebours de la 2e séance — retour à l'écran d'origine ; la 1re séance reste enregistrée", async () => {
     const ctx = await setup();
     const chainIds = `${ctx.first},${ctx.second}`;
     let view = ctx.show(ctx.first, parseChain(ctx.first, chainIds, "1"), origin);
@@ -278,7 +280,8 @@ describe("Arrêt pendant le compte à rebours initial (recette iPhone du 01/12/2
     await ctx.advance(5);
     await press("execution-pause");
     await press("execution-stop");
-    expect(await screen.findByTestId("before-session-NEXT")).toBeTruthy();
+    await settle();
+    expect(mockBack).toHaveBeenCalled();
     expect(screen.queryByTestId("end-session-STOPPED")).toBeNull();
     expect(await ctx.repository.findById("exec-2")).toBeNull();
     expect((await ctx.repository.findById("exec-1"))?.businessStatus).toBe("COMPLETED");

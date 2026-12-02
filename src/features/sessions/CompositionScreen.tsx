@@ -3116,7 +3116,7 @@ export function CompositionScreen({ sessionId = null, modal = false }: Compositi
     const text = strings.screens.composition.layoutMove.refused[reason];
     // MAJ 04/11/2026 §6 bis 2 : message court visible pour les gardes des Rôles (alerte native, P-4).
     // Réponse de Hermann du 08/11/2026 (Superset limité à deux, minimum) : même message court que les gardes des Rôles.
-    if (reason === "LAST_TOUR" || reason === "LAST_REPETITIONS" || reason === "MEMBER_MINIMUM") Alert.alert(text);
+    if (reason === "LAST_TOUR" || reason === "LAST_REPETITIONS" || reason === "AMRAP_LAST_REPETITIONS" || reason === "MEMBER_MINIMUM") Alert.alert(text);
     else if (text !== "") AccessibilityInfo.announceForAccessibility(text);
   }, []);
   /**
@@ -3462,7 +3462,7 @@ export function CompositionScreen({ sessionId = null, modal = false }: Compositi
         });
         return;
       }
-      if (outcome.status === "REFUSED" && (outcome.reason === "LAST_TOUR" || outcome.reason === "LAST_REPETITIONS" || outcome.reason === "MEMBER_MINIMUM")) {
+      if (outcome.status === "REFUSED" && (outcome.reason === "LAST_TOUR" || outcome.reason === "LAST_REPETITIONS" || outcome.reason === "AMRAP_LAST_REPETITIONS" || outcome.reason === "MEMBER_MINIMUM")) {
         announceLayoutRefusal(outcome.reason);
         return;
       }

@@ -303,6 +303,7 @@ export const enScreensComposition: Pick<FrResource["screens"], "composition"> = 
         // MAJ 04/11/2026 §6 bis 2 : message court invitant à passer d’abord un autre Exercice en Tour.
         LAST_TOUR: "First set another exercise to Round: the loop needs at least one",
         LAST_REPETITIONS: "This For time needs at least one exercise in Reps",
+        AMRAP_LAST_REPETITIONS: "An AMRAP must keep at least one exercise in reps.",
         // Recette du 08/11/2026 au soir (Superset limité) : libellé repris du questionnaire (« Deux exercices au maximum »,
         // registre ch07). Annoncé seulement : l'emplacement n'est pas proposé et « Monter » / « Descendre » franchit le Circuit.
         MEMBER_LIMIT: "Two exercises max in a Superset",

@@ -46,6 +46,7 @@ import {
   showsExecution,
   allowedModes,
   lastRepetitionsLocked,
+  amrapLastRepetitionsRemovalLocked,
   maxLocked,
   emomDurationOverflow,
   hasRequiredRoles,
@@ -2451,6 +2452,13 @@ export function FormatModelScreen({ stage: initialStage, model: chosenModel, onC
         : {}),
       onOpenSheet: openSheet,
       onRemove: (index) => {
+        // Recette iPhone du 02/12/2026 (Hermann : « On doit avoir au minimum un exercice en répétition dans la boucle. ») : retrait refusé,
+        // même alerte native courte que les gardes des Rôles de la Composition.
+        if (amrapLastRepetitionsRemovalLocked(model, movements, index)) {
+          setRevealedId(null);
+          Alert.alert(t().amrapLastRepetitionsRemoval);
+          return;
+        }
         // Death by : passage à un seul mouvement — Départ et Incrément du mouvement restant deviennent les réglages communs.
         if (model === "DEATH_BY" && movements.length === 2) {
           const kept = movements[index === 0 ? 1 : 0]?.values;

@@ -269,6 +269,7 @@ export const enScreensActivities: Pick<FrResource["screens"], "activities" | "fo
     // Recette du 05/11/2026 (n-charge-colonne) : seul exercice restant en Répétitions (AMRAP, For time).
     lastRepetitionsLocked: "At least one exercise stays in reps: duration isn’t available for this one.",
     maxLocked: "Max isn’t available in a loop of several movements.",
+    amrapLastRepetitionsRemoval: "An AMRAP must keep at least one exercise in reps.",
     // Recette du 17/11/2026 : boucle d’un For time déjà sans exercice en répétitions (séance antérieure).
     loopWithoutRepetitions: "At least one loop exercise must be in reps: choose Reps.",
     collapsePiles: "Collapse stacks",
