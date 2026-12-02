@@ -1834,14 +1834,23 @@ La conception D-203 impose des propriétés techniques observables sans imposer 
 - le lecteur média est découplé du moteur d’Exécution ; afficher ou lire un média ne suspend pas le moteur ;
 - la galerie consomme un ordre déterministe des médias ;
 - la face et l’index courant vivent dans un état de séance transitoire, non dans les données métier persistées ;
-- l’animation de retournement reste purement UI ;
+- l’animation de retournement reste purement UI ; [Remplacé le 02/12/2026 (décision de Hermann, annotation de D-611) : glissement horizontal qui suit le doigt, purement UI.]
 - le lecteur vidéo gère pause/reprise explicite et absence d’autoplay ;
 - le mixage audio permet un **ducking** temporaire de la vidéo pendant les annonces vocales KODJO ;
-- le plein écran autorise la rotation de l’appareil et conserve un overlay d’Exécution alimenté par l’état courant du moteur ;
+- le plein écran autorise la rotation de l’appareil et conserve un overlay d’Exécution alimenté par l’état courant du moteur ; [02/12/2026 : rotation non réalisée, application verrouillée en portrait — voir « Réalisation du 02/12/2026 » ci-dessous.]
 - une transition de fin d’Exercice ferme tout média de l’Exercice terminé avant d’afficher l’étape suivante ;
 - une erreur de chargement média reste confinée au média concerné.
 
 Cette cible fait partie du périmètre MVP (D-203, confirmation du 28/09/2026).
+
+**Réalisation du 02/12/2026 (mission EXEC-MEDIA ; D-611, D-627 et décisions de Hermann du 02/12/2026 en annotation).** Choix techniques :
+- module `src/features/execution/media/` ; l'écran d'exécution ne garde que des points de branchement (exercice courant, enveloppe de la zone du bas, plein écran) ;
+- médias lus dans l'instantané de la Séance préparée (ordre de la galerie) ; une Exécution reprise sans Séance préparée n'affiche pas de média (limite connue) ;
+- permutation infos ↔ média : `SwipeBetweenViews`, `Pan` natif de react-native-gesture-handler (règle unique `swipeReveal`) et translation `Animated`, réutilisable pour la zone du haut ;
+- lecteur natif `expo-video` (exception à AD-17) : un `VideoPlayer` par vidéo affichée (`createVideoPlayer`, `release` au changement), le même passé de la vue du demi-écran à celle du plein écran (une seule vue branchée à la fois, D-627), mode de mixage `duckOthers` aligné sur la session audio de l'Exécution ;
+- plein écran : vue KODJO superposée à l'écran d'exécution (fond `#0A0A0C`), pas un `Modal`, pour que les dialogues (`Modal`) et feuilles d'Exécution restent au-dessus ; le cadre flottant reprend la barre de commandes de l'écran telle quelle ;
+- ducking : signal `voiceAnnouncements` d'`ExecutionVoice` (début avant la parole, fin à onDone / onError / onStopped / interruption) ; volume vidéo 0,2 pendant l'annonce, puis 1 ;
+- rotation : l'application est verrouillée en portrait (`app.json`, `orientation: portrait`) ; la rotation du plein écran demande une évolution de configuration (orientation et verrouillage par écran), hors lot.
 
 ## 12.35 Source polymorphe des Routines — D-206
 
