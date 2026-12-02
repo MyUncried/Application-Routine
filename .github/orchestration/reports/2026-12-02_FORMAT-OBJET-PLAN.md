@@ -204,3 +204,31 @@ Aucun test exécuté : plan seul, aucun fichier applicatif modifié par ce docum
 ## Commit final et état Git
 
 Ce rapport est commité seul sur `fix/recette-39-format-entree-sortie`, non poussé.
+
+## Réponses de Hermann (02/12/2026) — plan validé, avec les précisions suivantes
+
+- **Préalable** : fusionner d'abord les commits de documentation D-618 à D-624 de `origin/main`. Ajouter une sauvegarde (ou une migration réversible), testée sur une copie des données.
+- **Découpage** : 4 étapes puis la 5ᵉ, tsc et Jest verts à chaque étape. **Arrêt de validation à la fin de l'étape 2 (migration), sur la copie de données de Hermann, avant toute modification du moteur.**
+
+### Q1 à Q8
+
+1. **For time** : seul l'ordre tour par tour subsiste. L'ancien « à la suite » (toutes les séries de A, puis de B) est migré en **circuit groupé de Formats For time à un mouvement**, pour un déroulé identique.
+2. **EMOM** : l'option « À la suite » du Format est **A, B, A, B…**, chaque mouvement sur son propre intervalle, répété par tour. C'est l'ancienne « en alternance ». L'ancien « à la suite » (tous les intervalles de A, puis de B) est migré en **circuit groupé de Formats EMOM à un mouvement**.
+3. **Death by alterné** : migré vers l'option « À la suite ».
+4. **Circuit alterné d'exercices EMOM** : migré vers un Format EMOM, option « À la suite ».
+5. **AMRAP de N blocs** : circuit groupé de N tours contenant un AMRAP ; récupération du circuit = repos entre blocs (D-619).
+6. **Séance en cours lors de la mise à jour** : elle continue sur son instantané d'exécution, copié à son lancement. Il faut vérifier qu'il se suffit à lui-même ; seulement s'il ne peut pas être relu, elle est close « Interrompue ».
+   - **Cas documenté** : la migration 046 ne touche ni `executions.snapshot_json` ni `checkpoint_json`.
+   - Une exécution inachevée est rechargée par `ExecutionService.load`, qui recompile le plan depuis l'instantané. L'adaptateur v1 → v2 doit donc redonner exactement les mêmes étapes que le point de reprise.
+   - Test : égalité des plans compilés depuis l'instantané v1 brut et depuis l'instantané adapté, pour chaque format et chaque option.
+   - Si l'instantané ne se relit pas (erreur de lecture, étapes différentes du point de reprise), l'exécution est close « Interrompue », sans perte de ses résultats enregistrés.
+7. **Mouvement « Repos »** : mouvement système fourni avec l'application, en Durée seule, avec une durée par occurrence. Livré en étape 5, séparable des étapes 1 à 4.
+8. **Récupération entre les passes** : réglage propre au circuit (`recoverySeconds`).
+   - À la migration, il reprend la valeur de la récupération du dernier exercice.
+   - La récupération de ce dernier exercice reste inchangée après le circuit, pour un déroulé migré identique. L'étape 3 (moteur) joue la récupération du circuit entre les passes et celle du dernier exercice après le circuit. Le test d'égalité du déroulé contrôle qu'aucun repos n'est ajouté ni perdu.
+
+### Risque EMOM par tour
+
+Demande : la liste des séances dont la durée change quand les intervalles par tour seront joués.
+- L'étape 2 livre un diagnostic, lancé sur la copie des données de Hermann. Il liste chaque séance qui contient un EMOM dont `intervalsSeconds` ou `windowsSeconds` diffère de l'intervalle de base, avec la durée jouée aujourd'hui et la durée qui sera jouée.
+- La liste est remise avec la validation de l'étape 2, avant l'étape 3.
