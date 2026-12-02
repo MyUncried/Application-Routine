@@ -22,6 +22,7 @@ const SCOPES = ["app", "src/features", "src/shared/ui", "src/infrastructure"];
 const EXCLUDED: readonly { readonly path: string; readonly reason: string }[] = [
   { path: "src/features/diagnostics/", reason: "écrans de diagnostic de développement" },
   { path: "src/shared/utils/devSoundDiagnosticMenu.ts", reason: "menu de développement" },
+  { path: "src/shared/utils/devDatabaseExport.ts", reason: "menu de développement" },
   { path: "app/diagnostic-sons.tsx", reason: "route de diagnostic de développement" },
   { path: "app/diagnostic-updates.tsx", reason: "route de diagnostic de développement" },
   { path: "app/catalogue-load.tsx", reason: "outil de recette « Routine Catalogue »" },
