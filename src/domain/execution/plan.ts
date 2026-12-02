@@ -49,10 +49,10 @@ import { expandStructure, type PlanContext, type PlanStep } from "@/domain/sessi
 import type { SessionGuidance } from "@/domain/sessions/sessionGuidance";
 import { isSessionSnapshotV2, type AnySessionSnapshot, type SessionSnapshot, type SessionSnapshotExercise, type SessionSnapshotV2 } from "@/domain/sessions/sessionSnapshot";
 import { circuitRoleOf } from "@/domain/sessions/formats";
-import { expandComposedStructure } from "@/domain/sessions/composedExpansion";
-import { composedViolations, type ComposedCircuit, type ComposedStructure } from "@/domain/sessions/formatObject";
-import { formatToLegacy, isExerciseBornFormat, lowerFormat } from "@/domain/sessions/formatObjectConversion";
-import { structureCircuits, structureExercises, type SessionStructure, type StructureCircuit, type StructureCycleMember, type StructureElement } from "@/domain/sessions/structure";
+import { composedEngineRegistry, expandComposedStructure } from "@/domain/sessions/composedExpansion";
+import { composedViolations } from "@/domain/sessions/formatObject";
+import { formatToLegacy } from "@/domain/sessions/formatObjectConversion";
+import { structureCircuits, structureExercises } from "@/domain/sessions/structure";
 
 export const EXECUTABLE_PLAN_VERSION = 1 as const;
 
@@ -199,68 +199,10 @@ export function launchabilityOf(snapshot: AnySessionSnapshot): Launchability {
 
 // ————————————————————————————————————————————————————————————— Structure à Formats (lot « Format objet », étape 3)
 
-/**
- * Registre des formes abaissées d'une structure à Formats (instantané v2) : chaque Format sous la forme qu'il joue (exercice formaté
- * autonome, ou circuit porteur de même identité, `lowerFormat`), chaque circuit avec ses membres exercices (Formats à un mouvement
- * redevenus exercices formatés). Il sert aux lectures par identité du compilateur (exercices, portées For time / EMOM / AMRAP /
- * Death by, Rôle Tour, nature des circuits pour l'affichage) — jamais à l'ordre, qui vient de `expandComposedStructure`.
- * Un Format placé dans un circuit groupé y est sorti, à la suite du circuit (pas d'imbrication dans l'ancien modèle).
- */
-function engineRegistry<E extends SessionSnapshotExercise>(structure: ComposedStructure<E>): SessionStructure<E> {
-  const circuitOf = (circuit: ComposedCircuit<E>): StructureElement<E>[] => {
-    const exercises: E[] = [];
-    const hoisted: StructureElement<E>[] = [];
-    for (const member of circuit.members) {
-      if (member.kind === "EXERCISE") exercises.push(member.exercise);
-      else if (isExerciseBornFormat(member.format)) {
-        const lowered = lowerFormat(member.format);
-        if (lowered.kind === "EXERCISE") exercises.push(lowered.exercise);
-      } else hoisted.push(lowerFormat(member.format));
-    }
-    const own: StructureCircuit<E> = {
-      id: circuit.id,
-      repeatCount: circuit.repeatCount,
-      nature: circuit.nature,
-      ...((circuit.originModel ?? null) !== null ? { originModel: circuit.originModel } : {}),
-      ...((circuit.name ?? null) !== null ? { name: circuit.name } : {}),
-      exercises,
-    };
-    return [...(exercises.length > 0 ? [{ kind: "CIRCUIT" as const, circuit: own }] : []), ...hoisted];
-  };
-  const elements = structure.elements.flatMap((element): StructureElement<E>[] => {
-    switch (element.kind) {
-      case "EXERCISE":
-        return [element];
-      case "FORMAT":
-        return [lowerFormat(element.format)];
-      case "CIRCUIT":
-        return circuitOf(element.circuit);
-      case "CYCLE":
-        return [
-          {
-            kind: "CYCLE",
-            cycle: {
-              id: element.cycle.id,
-              repeatCount: element.cycle.repeatCount,
-              members: element.cycle.members.flatMap((member): StructureCycleMember<E>[] =>
-                member.kind === "EXERCISE" ? [member] : member.kind === "FORMAT" ? [lowerFormat(member.format)] : (circuitOf(member.circuit) as StructureCycleMember<E>[]),
-              ),
-            },
-          },
-        ];
-      default: {
-        const unreachable: never = element;
-        return unreachable;
-      }
-    }
-  });
-  return { elements, stopPoints: [] };
-}
-
 /** Instantané v1 dont la structure est le registre des formes abaissées (lectures par identité du compilateur). */
 function registrySnapshot(snapshot: SessionSnapshotV2): SessionSnapshot {
   const { snapshotVersion: _version, structure, ...rest } = snapshot;
-  return { ...rest, snapshotVersion: 1, structure: engineRegistry(structure) };
+  return { ...rest, snapshotVersion: 1, structure: composedEngineRegistry(structure) };
 }
 
 /**
@@ -375,7 +317,7 @@ export function compileExecutablePlan(snapshot: AnySessionSnapshot): ExecutableP
   }
   if (isSessionSnapshotV2(snapshot)) {
     // Lot « Format objet », étape 3 : structure à Formats (voir `composedExpansion.ts`) ; les éléments formatés sont lus dans le
-    // registre de ses formes abaissées (`engineRegistry`), une forme par Format.
+    // registre de ses formes abaissées (`composedEngineRegistry`), une forme par Format.
     const steps = expandComposedStructure({
       structure: snapshot.structure,
       initialCountdownSeconds: snapshot.initialCountdownSeconds,

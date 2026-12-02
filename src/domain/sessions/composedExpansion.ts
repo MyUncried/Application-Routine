@@ -36,7 +36,7 @@ import {
   type PlanExercise,
   type PlanStep,
 } from "./planExpansion";
-import type { StructureCircuit, StructureStopPointLocation } from "./structure";
+import type { SessionStructure, StructureCircuit, StructureCycleMember, StructureElement, StructureStopPointLocation } from "./structure";
 
 export type ComposedExpansionInput<E extends PlanExercise & ConvertibleExercise> = {
   readonly structure: ComposedStructure<E, StructureStopPointLocation & { readonly id: string }>;
@@ -211,3 +211,63 @@ export function expandComposedStructure<E extends PlanExercise & ConvertibleExer
   });
   return finishExpansion(expander, input.finalPhaseSeconds);
 }
+
+/**
+ * Registre des formes abaissées d'une structure à Formats (instantané v2) : chaque Format sous la forme qu'il joue (exercice formaté
+ * autonome, ou circuit porteur de même identité, `lowerFormat`), chaque circuit avec ses membres exercices (Formats à un mouvement
+ * redevenus exercices formatés). Il sert aux lectures par identité du compilateur du moteur (`plan.ts`) (exercices, portées For time / EMOM / AMRAP /
+ * Death by, Rôle Tour, nature des circuits pour l'affichage) — jamais à l'ordre, qui vient de `expandComposedStructure`.
+ * Un Format placé dans un circuit groupé y est sorti, à la suite du circuit (pas d'imbrication dans l'ancien modèle) ; sert aussi à la
+ * validité d'une structure sans équivalent dans l'ancien modèle (`composedConfigurationValidity`), chaque Format contrôlé comme sa forme.
+ */
+export function composedEngineRegistry<E extends ConvertibleExercise, P extends StructureStopPointLocation>(structure: ComposedStructure<E, P>): SessionStructure<E, P> {
+  const circuitOf = (circuit: ComposedCircuit<E>): StructureElement<E>[] => {
+    const exercises: E[] = [];
+    const hoisted: StructureElement<E>[] = [];
+    for (const member of circuit.members) {
+      if (member.kind === "EXERCISE") exercises.push(member.exercise);
+      else if (isExerciseBornFormat(member.format)) {
+        const lowered = lowerFormat(member.format);
+        if (lowered.kind === "EXERCISE") exercises.push(lowered.exercise);
+      } else hoisted.push(lowerFormat(member.format));
+    }
+    const own: StructureCircuit<E> = {
+      id: circuit.id,
+      repeatCount: circuit.repeatCount,
+      nature: circuit.nature,
+      ...((circuit.originModel ?? null) !== null ? { originModel: circuit.originModel } : {}),
+      ...((circuit.name ?? null) !== null ? { name: circuit.name } : {}),
+      exercises,
+    };
+    return [...(exercises.length > 0 ? [{ kind: "CIRCUIT" as const, circuit: own }] : []), ...hoisted];
+  };
+  const elements = structure.elements.flatMap((element): StructureElement<E>[] => {
+    switch (element.kind) {
+      case "EXERCISE":
+        return [element];
+      case "FORMAT":
+        return [lowerFormat(element.format)];
+      case "CIRCUIT":
+        return circuitOf(element.circuit);
+      case "CYCLE":
+        return [
+          {
+            kind: "CYCLE",
+            cycle: {
+              id: element.cycle.id,
+              repeatCount: element.cycle.repeatCount,
+              members: element.cycle.members.flatMap((member): StructureCycleMember<E>[] =>
+                member.kind === "EXERCISE" ? [member] : member.kind === "FORMAT" ? [lowerFormat(member.format)] : (circuitOf(member.circuit) as StructureCycleMember<E>[]),
+              ),
+            },
+          },
+        ];
+      default: {
+        const unreachable: never = element;
+        return unreachable;
+      }
+    }
+  });
+  return { elements, stopPoints: [] };
+}
+

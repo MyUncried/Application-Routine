@@ -281,7 +281,7 @@ describe("abaissement à la frontière (stockage, moteur) — aller-retour exact
     expect(formatToLegacy(legacyToFormatStructure(legacy))).toEqual({ status: "LOWERED", structure: legacy });
   });
 
-  it("Format à plusieurs mouvements dans un circuit groupé : sans équivalent avant l'étape moteur — refusé (« disponible après la mise à jour du moteur »)", () => {
+  it("Format à plusieurs mouvements dans un circuit groupé : sans équivalent dans l'ancien modèle ; valide depuis l'étape 3 (moteur), durée non calculée avant l'étape 4", () => {
     const amrap = formatOf(only(legacyToFormatStructure(structureOf(built(byLabel("AMRAP, 2 mouvements, 1 bloc sans repos"))))));
     const emom = formatOf(only(legacyToFormatStructure(structureOf(built(byLabel("EMOM, dans chaque intervalle"))))));
     const structure: ComposedStructure<SessionDraftExercise> = {
@@ -290,9 +290,8 @@ describe("abaissement à la frontière (stockage, moteur) — aller-retour exact
     };
     expect(formatToLegacy(structure)).toEqual({ status: "UNAVAILABLE", formatIds: [amrap.id, emom.id] });
     expect(formatsAwaitingEngine(structure)).toEqual([amrap.id, emom.id]);
-    const validity = composedConfigurationValidity(structure);
-    expect(validity.status).toBe("invalid");
-    if (validity.status === "invalid") expect(validity.issues).toContainEqual({ elementId: emom.id, reason: "ENGINE_UPDATE_REQUIRED" });
+    // [« refusé (ENGINE_UPDATE_REQUIRED) » — remplacé le 02/12/2026, étape 3 : le moteur joue un Format dans un circuit groupé.]
+    expect(composedConfigurationValidity(structure)).toEqual({ status: "valid" });
     expect(computeComposedStructureDuration(structure)).toBeNull();
   });
 

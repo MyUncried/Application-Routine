@@ -3,7 +3,10 @@
  *
  * Chaque règle déjà validée est réutilisée sur la forme actuelle du Format (abaissement exact, `formatObjectConversion.ts`) ; le
  * modèle cible ajoute ses propres contrôles (`composedViolations` : Format vide, en circuit alterné, option, réglages, Point
- * d'arrêt intérieur) et refuse un Format sans équivalent avant l'étape moteur (`ENGINE_UPDATE_REQUIRED`).
+ * d'arrêt intérieur) et refuse un Format sans équivalent avant l'étape moteur (`ENGINE_UPDATE_REQUIRED`). [Validité : remplacé le
+ * 02/12/2026 (étape 3, moteur) — un Format sans équivalent dans l'ancien modèle (dans un circuit groupé) est joué par le moteur et
+ * contrôlé comme sa forme abaissée ; le refus `ENGINE_UPDATE_REQUIRED` ne reste que dans les opérations de composition et la garde de
+ * retrait, qui reposent sur les opérations de l'ancien modèle (étape 4, écrans).]
  *
  * Fonctions pures.
  */
@@ -13,6 +16,7 @@ import { configurationValidity, type ConfigurationReason, type ValidityExercise 
 import { buildModelElements, appendModelToDraft, type FormatModelKey, type ModelAnswers, type ModelMovement } from "./formatModels";
 import { composedViolations, type ComposedElement, type ComposedStructure, type ComposedViolationCode } from "./formatObject";
 import { formatToLegacy, isExerciseBornFormat, legacyToFormatStructure, type ConvertibleExercise } from "./formatObjectConversion";
+import { composedEngineRegistry } from "./composedExpansion";
 import { composedDraftOf, findComposedFormat, legacyDraftOf, locateComposed, type ComposedDraft } from "./formatObjectLayout";
 import { modelStateOfCircuit, applyModelReedit, type ModelReeditState } from "./formatReedit";
 import type { CircuitRole } from "./formats";
@@ -66,17 +70,14 @@ export type ComposedConfigurationValidity = { readonly status: "valid" } | { rea
  * Validité dans le modèle cible : règles existantes (`configurationValidity`) sur la forme abaissée — un Format y porte l'identité
  * de son circuit porteur, ou de son exercice pour un Format à un mouvement —, plus les règles du conteneur (`composedViolations`).
  * Un Format sans équivalent avant l'étape moteur est invalide (`ENGINE_UPDATE_REQUIRED`, « disponible après la mise à jour du
- * moteur »).
+ * moteur »). [Remplacé le 02/12/2026 (étape 3) : le moteur joue un tel Format ; la structure est contrôlée sur le registre de ses
+ * formes abaissées (`composedEngineRegistry` : chaque Format comme sa forme, chaque circuit avec ses exercices).]
  */
 export function composedConfigurationValidity<E extends ValidityExercise & ConvertibleExercise>(structure: ComposedStructure<E, StructureStopPointLocation>): ComposedConfigurationValidity {
   const issues: ComposedConfigurationIssue[] = composedViolations(structure).map((violation) => ({ elementId: violation.elementId, reason: violation.code }));
   const lowered = formatToLegacy(structure);
-  if (lowered.status !== "LOWERED") {
-    issues.push(...lowered.formatIds.map((elementId) => ({ elementId, reason: "ENGINE_UPDATE_REQUIRED" as const })));
-  } else {
-    const legacy = configurationValidity(lowered.structure);
-    if (legacy.status === "invalid") issues.push(...legacy.issues);
-  }
+  const legacy = configurationValidity(lowered.status === "LOWERED" ? lowered.structure : composedEngineRegistry(structure));
+  if (legacy.status === "invalid") issues.push(...legacy.issues);
   return issues.length === 0 ? { status: "valid" } : { status: "invalid", issues };
 }
 

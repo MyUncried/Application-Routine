@@ -1,83 +1,118 @@
-# Lot « Format objet » — étape 3 (moteur) — rapport d'état : NON COMMENCÉE — 02/12/2026
+# Lot « Format objet » — étape 3 (moteur d'exécution) — 02/12/2026
 
 ## Identifiant et objectif
 
-Étape 3 du plan `2026-12-02_FORMAT-OBJET-PLAN.md` (D-618 à D-626) : le moteur d'exécution consomme la structure à Formats (Format autonome, dans un cycle, dans un circuit groupé), buy-in/buy-out joués une fois (D-626 (1)), For time et Death by rejoués à chaque passage (D-619), récupération du circuit entre les passes (Q8), listes d'intervalles EMOM jouées, instantané écrit en v2 et reprise v1 inchangée (Q6).
+Étape 3 du plan `2026-12-02_FORMAT-OBJET-PLAN.md` (validé, réponses Q1 à Q8), selon D-618 à D-626 (registre ch. 07, avec la précision « Réponse B » de D-626) : le moteur joue la structure à Formats (Format autonome, dans un cycle, dans un circuit groupé) ; buy-in et buy-out joués une fois (D-626 (1)) ; For time et Death by rejoués à chaque passage, un résultat par passage (D-619) ; récupération du circuit entre les passes (Q8) ; listes d'intervalles EMOM jouées ; instantané d'exécution écrit en v2 et reprise d'un v1 inchangée (Q6).
 
-**Statut : `ORCHESTRATION_FAILURE` (capacité de session), aucune modification du moteur.** Rapport d'état produit avant arrêt, conformément à la règle « mission bloquée ou interrompue ». Ce n'est pas une décision produit.
+Ce rapport remplace le rapport d'état « non commencée » du même nom (commit `96a77f4f8`), dont le découpage a été suivi.
 
 ## Branche et commit de départ
 
-`feat/format-objet` @ `b3af3d5d3` (après l'étape 2 `933596cf7` et la « Réponse B » `b3af3d5d3`).
+`feat/format-objet` @ `96a77f4f8` (worktree `C:\Dev\KODJO-R29`, arbre propre), après l'étape 2 (`933596cf7`) et la « Réponse B » (`b3af3d5d3`).
 
-## Périmètre demandé / traité
+## Périmètre demandé
 
-- Demandé : étape 3 complète (voir l'objectif) avec tests sur les 13 séances migrées de la base de Hermann.
-- Traité dans cette session : **la « Réponse B » de Hermann (commit `b3af3d5d3`)** et l'analyse ciblée du moteur ci-dessous. **Le moteur n'a pas été modifié.**
+Moteur (`plan.ts`, `planExpansion.ts`, pilotes For time / EMOM / AMRAP / Death by), instantané v2, reprise v1 (Q6), tests de déroulé avant / après migration (cas construits et 13 séances migrées de la base de Hermann), tsc et Jest, documentation (classe A, ch. 12), ce rapport. Hors périmètre : écrans (étape 4), Figma, mouvement « Repos » (étape 5).
 
-## Cause de l'arrêt (diagnostic)
+## Périmètre réellement traité
 
-La session qui a livré l'étape 2 (migration, dépôt, simulation, tests) et la « Réponse B » a consommé l'essentiel de son contexte de travail. L'étape 3 touche le cœur validé du moteur (`plan.ts` 912 lignes, `planExpansion.ts`, `kernel.ts`, `projection.ts`, quatre pilotes, `ExecutionService`) et ses consommateurs d'écran. La commencer en fin de session ferait courir le risque d'une livraison partielle sur un composant validé, sans les tests d'égalité de déroulé demandés. Action recommandée : **reprendre l'étape 3 dans une nouvelle session** depuis ce rapport (checkpoint) et le delta `4343a3446..b3af3d5d3`.
+Tout le périmètre demandé, découpé comme prévu (temps 1 à 6), livré en un commit de code (les temps partagent `plan.ts` et ne compilent pas séparément) puis un commit de validité, documentation et rapport. Le refus `ENGINE_UPDATE_REQUIRED` est levé côté moteur et côté validité ; il **reste** dans les opérations de composition (déplacement, suppression, duplication, garde de retrait), qui reposent sur les opérations de l'ancien modèle et sur le dépôt, qui abaisse les séances pour les écrans : leur levée relève de l'étape 4 (voir « Non traité »).
 
-## Constats (relevé ciblé du moteur, lecture seule)
+## Point à démontrer avant code (Q8) — démontré
 
-1. **Entrée du moteur** : `compileExecutablePlan(snapshot: SessionSnapshot)` → `expandStructure` (D.1) → regroupement en portées par pilote (`FOR_TIME`, `EMOM`, `AMRAP`, `DEATH_BY`). Les éléments formatés sont repérés par `circuit.format` (porteur) et `exercise.format` (exercice autonome) — ancienne forme seulement.
-2. **Buy-in AMRAP** : déjà joué au seul bloc 1 d'un porteur AMRAP à blocs (`amrapScopeOf`, T13) — conforme à D-626 (1) pour ce cas ; à généraliser à tout passage d'un Format dans un circuit groupé ou un cycle (et au buy-out du For time, au dernier passage).
-3. **EMOM** : la fenêtre est toujours l'intervalle unique (`emomElements` : `windowSeconds`, `intervalSeconds` ; `deathByScopeOf` idem). Les listes `windowsSeconds` / `intervalsSeconds` sont à jouer fenêtre par fenêtre (`EmomScopeConfig.windowMs` devient une durée par fenêtre). Diagnostic de l'étape 2 : **aucune séance de Hermann ne porte de liste** — aucune durée ne changera.
-4. **For time** : `forTimeCircuit` (D.1) et la portée `FOR_TIME` ; repos retirés dans la portée (recette du 17/11) ; le chipper issu de l'ancien « à la suite » s'exprime déjà comme un For time d'un tour (abaissement de l'étape 2).
-5. **Récupération du circuit (Q8)** : D.1 joue la Récupération du dernier exercice après chaque passage ; la migration a posé `recovery_seconds` = cette même valeur. Jouer `recoverySeconds` entre les passes et celle du dernier exercice après le circuit ne change rien pour une séance migrée **sauf** au dernier passage d'un circuit suivi d'un autre élément : à vérifier par le test d'égalité de déroulé demandé (point à confirmer avant code : aujourd'hui le dernier passage joue aussi la Récupération du dernier exercice, ce qui est le même repos).
-6. **Instantané** : écrit en v1 par `createSessionSnapshot` (`ExecutionService` l. 216) ; relu par `readSessionSnapshot` (v1 tel quel, v2 abaissé). Q6 : la compilation d'un v1 doit garder le chemin actuel, intact.
-7. **Consommateurs d'écran du plan** : `plan.circuits` (`PlanCircuitInfo`, compteurs série/tour), `LeafSpec.context` ; lus par `projection.ts` et l'écran d'exécution. Toute nouvelle forme de portée (Format dans un circuit groupé, « un résultat par passage » D-619) doit rester lisible par ces consommateurs sans modifier les écrans (étape 4) — sinon arrêt `CHANGE_REQUEST_REQUIRED`.
+Hypothèse du rapport d'état : jouer la récupération du circuit entre les passes et celle du dernier exercice après le circuit ne change aucun déroulé migré. Règle retenue (D-620 « la récupération du circuit sépare les passages », D-625 (5)) : **entre deux passes, la récupération du circuit remplace celle qui suit le dernier membre ; après la dernière passe, celle du dernier exercice est jouée comme avant**. La migration posant `recoverySeconds` = Récupération du dernier exercice, le déroulé est identique :
 
-## Découpage proposé pour la reprise
+- démontré sur les cas construits (circuit groupé et alterné d'exercices libres ; exercices formatés autonomes AMRAP, For time, EMOM, Death by dans un circuit groupé × 3 ; AMRAP à blocs) ;
+- démontré sur la base de Hermann : 31 séances (dont les 13 migrées), **déroulés identiques**, aucun repos ajouté ni perdu.
 
-1. `compileExecutablePlan(AnySessionSnapshot)` : v1 → chemin actuel inchangé (test d'égalité Q6 sur tous les cas de l'étape 1 et les 13 séances réelles) ; v2 → nouveau chemin.
-2. Chemin v2 par Format : réutiliser les pilotes existants en construisant, pour chaque passage d'un Format, la portée que l'ancien chemin produit pour sa forme abaissée (porteur ou exercice autonome), avec : buy-in au premier passage seulement, buy-out au dernier, For time et Death by repartant du début à chaque passage, un résultat par passage.
-3. EMOM : durée par fenêtre (listes par tour, par mouvement en « À la suite ») dans `EmomScopeConfig` et `policies/emom.ts`.
-4. Circuit groupé : `recoverySeconds` entre les passes, Récupération du dernier exercice après le circuit ; test d'égalité de déroulé sur les séances migrées (aucun repos ajouté ni perdu).
-5. Écrivain d'instantané en v2 ; lecture des v1 inchangée ; `plan.circuits` alimenté depuis la structure à Formats pour les écrans actuels.
-6. Dépôt : garder `formatToLegacy` pour les écrans ; exposer la structure à Formats au service d'exécution.
+Cas limite non rencontré (ni dans les constructeurs ni dans la base de Hermann) : un circuit groupé dont le dernier membre est un For time ou un AMRAP autonome avec une Récupération positive. Aujourd'hui cette Récupération n'est jamais jouée (For time : repos retirés, recette du 17/11 ; AMRAP : jouée dans la boucle) ; après migration, la récupération du circuit (= cette valeur) serait jouée entre les passes. Voir « À CLARIFIER ».
 
-## Preuves et tests
+## Constats et choix
 
-Aucun test de l'étape 3 (non commencée). Tests de la « Réponse B » : voir le complément du rapport de l'étape 2 et le résultat Jest ci-dessous.
-
-## Résultats (après la « Réponse B »)
-
-- `npx tsc --noEmit` : aucune erreur (après la « Réponse B »).
-- Suites ciblées : `formatObject.step1` 63/63 ; `migration046.formatObject` 9/9 ; `migration046.realCopy` sur la base de Hermann : PASS.
-- **Jest complet après la « Réponse B » : NON EXÉCUTÉ** — lancé, puis arrêté par le système faute de mémoire (sans lien avec le code) ; à relancer. Dernier Jest complet (commit `933596cf7`) : 7 263 verts, 6 échecs connus seulement.
-
-## Hypothèses non démontrées
-
-Point 5 des constats (égalité des repos d'un circuit migré au dernier passage) : à démontrer par le test d'égalité de déroulé avant toute modification.
-
-## Modifications réalisées
-
-Aucune pour l'étape 3. (La « Réponse B » est livrée dans `b3af3d5d3`.)
-
-## Éléments non corrigés ou hors périmètre
-
-Toute l'étape 3. Écrans : étape 4.
-
-## Vérifications restant à effectuer sur appareil réel
-
-Aucune pour l'étape 3 (rien livré). **Installation sur l'iPhone** : l'étape 2 seule (avec la « Réponse B ») est installable — les écrans et le moteur reçoivent l'ancienne forme, abaissée par le dépôt ; seule dégradation connue : un For time « à la suite » nouvellement enregistré depuis les écrans actuels se relit en For time d'un tour (perte assumée D-626). Aucune séance de Hermann n'est concernée par une perte à la migration.
-
-## À CLARIFIER
-
-Aucun nouveau. (Interprétation technique de la « Réponse B » — Point retiré quand « après le Format » est la fin de la séance — consignée dans le rapport de l'étape 2.)
+1. **Développement v2** (`src/domain/sessions/composedExpansion.ts`) : les fonctions de D.1 sont extraites telles quelles de `expandStructure` (`createExpander`, `finishExpansion`), sans changement de règle ; chaque Format est joué, à chacun de ses passages, comme sa forme abaissée (`lowerFormat` : exercice formaté autonome, ou circuit porteur de même identité). L'ancien chemin produit exactement les mêmes étapes (toutes les suites existantes vertes).
+2. **Format dans un circuit groupé** (D-620, D-619) : étapes sous `…/passage:<circuit>#<tour>/…`, contexte `pass` ⇒ une portée et un résultat par passage ; For time : échelle complète à chaque passage ; Death by : chaque passage repart du départ, son échec ne clôt que sa portée (le circuit continue) ; AMRAP : une Durée par passage, compteurs « tour k / N » du circuit (comme les anciens blocs).
+3. **D-626 (1)** : buy-in au premier passage, buy-out au dernier, en circuit groupé et en cycle ; ils restent dans la portée du Format (chrono du For time, temps du premier passage de l'AMRAP). Effet sur une séance migrée : un AMRAP à blocs avec buy-in **placé dans un cycle** joue son buy-in à la seule première répétition (avant : à chaque répétition) — décision D-626, testée ; aucune séance de Hermann n'est concernée.
+4. **EMOM** : `EmomWindowSpec.ms` et `emomWindowMsOf` (pilote, projection) — intervalles par tour (« dans chaque intervalle »), par série et par mouvement (« À la suite », listes des membres) ; au-delà de la liste, l'intervalle de base. Chemin v2 seulement : un instantané v1 garde l'intervalle unique (Q6). Base de Hermann : aucune liste, aucune durée changée.
+5. **Instantané** : `createExecutionSnapshot` écrit la v2 au lancement (conversion de la séance relue par le dépôt) ; exception conservatrice : séance non convertie par la migration (`legacyConversionBlocks`) ou en défaut de forme → v1, jouée comme avant. `ExecutionService.prepare` compile la v2 ; `start` l'enregistre (`snapshot_version` 2) ; `load` et `findRecovery` relisent l'instantané tel qu'écrit (`parseExecutionSnapshot`).
+6. **Écrans** : aucun fichier d'écran modifié. `PreparedExecution.snapshot` reste l'instantané dans la structure actuelle (aperçu, empreinte, nombre d'exercices) ; `plan.circuits`, `LeafSpec.context`, la forme des portées et les clés lues par la projection (`/circuit:<id>#…`, `#buy-in`, `#buy-out`) sont conservés ; la durée de fenêtre EMOM affichée vient de la projection (fenêtre en cours). L'Agenda relit une v2 abaissée (`readSessionSnapshot`).
+7. **Validité** : `composedConfigurationValidity` contrôle un Format sans équivalent dans l'ancien modèle sur le registre de ses formes abaissées (`composedEngineRegistry`) au lieu de le refuser ; `launchabilityOf` accepte un v2 (forme exacte quand l'ancien modèle la représente, Points d'arrêt compris).
 
 ## PRESERVE / CHANGE / FORBIDDEN
 
-| PRESERVE | CHANGE | FORBIDDEN |
+| PRESERVE (inchangé, vérifié) | CHANGE (modifié) | FORBIDDEN (non touché) |
 |---|---|---|
-| Moteur, pilotes, projection, écrans (aucun diff) | Aucun fichier de l'étape 3 | Écrans (étape 4), Figma, push, fusion |
+| Chemin v1 du moteur (`expandStructure` : mêmes étapes ; compilation v1 : même plan) — suites existantes vertes, Q6 testé | `planExpansion.ts` : fonctions extraites (`createExpander`, `finishExpansion`), `PlanContext.pass`, `playBuyIn` | Écrans et composants (`src/features/**` hors `ExecutionService.ts` et tests, `src/components/**`) : aucun diff |
+| Pilotes For time, AMRAP, Death by (aucun diff) ; règles de D.1 | `plan.ts` : dispatch v1 / v2, lançabilité v2, portée par passage, buy-in AMRAP, listes EMOM | Figma, primitives natives |
+| Contrats lus par les écrans : `prepared.snapshot`, `plan.circuits`, `LeafContext`, clés de projection | `policies/emom.ts`, `projection.ts` : durée de la fenêtre en cours (`emomWindowMsOf`) | Migration 046, dépôt, données de recette, copie de la base de Hermann (lue en copie temporaire seulement) |
+| `readSessionSnapshot` (Agenda), `upgradeSnapshot`, conversion de l'étape 2 | `sessionSnapshot.ts` (`createExecutionSnapshot`, `parseExecutionSnapshot`), `ExecutionService.ts`, `formatObjectRules.ts` (validité), `formatObjectConversion.ts` (export de `lowerFormat`) | push, rebase, reset, fusion, `git stash` |
+
+Preuve « écrans intacts » : `git diff 96a77f4f8 --stat -- src/features src/components` ne liste que `src/features/execution/ExecutionService.ts` et des tests.
+
+## Preuves et tests
+
+- `src/domain/execution/__tests__/formatObject.step3.test.ts` (70 tests) :
+  - déroulés identiques avant / après migration pour 17 sorties des constructeurs (AMRAP 1 mouvement, N blocs avec et sans buy-in, 1 bloc avec / sans repos ; For time 1 mouvement, tour par tour ; EMOM 1 mouvement, chaque intervalle, ancien « à la suite », ancien « en alternance » ; Death by 1 mouvement, chaque intervalle, alterné, à la suite ; Tabata ; Superset), seules, dans un cycle × 2, et exercices formatés autonomes dans un circuit groupé × 3 ; circuits standards groupé et alterné (Q8) ;
+  - For time « à la suite » ancien (chipper avec limite) : un seul For time d'un tour, séries totalisées, déroulé de la séance migrée ;
+  - Format dans un circuit groupé : For time × 2 (portée par passage, buy-in au 1er, buy-out au dernier, récupération du circuit entre les passes, aucune après) ; For time dans un cycle × 3 ; AMRAP × 3 (buy-in au 1er passage, blocs 1/3 à 3/3) ; Death by × 2 (deux portées, mêmes incréments, le circuit continue) ; EMOM × 2 ; passages sans repos jamais fusionnés ;
+  - listes EMOM (par tour, liste courte, par mouvement en « À la suite ») ; Q6 : listes ignorées en v1 ;
+  - Q6 : chaque instantané v1 enregistré se compile par l'ancien chemin (plan identique) ; For time « à la suite » repris sans totalisation ; instantané v2 relu et recompilé à l'identique ;
+  - D-626 (1) sur une séance migrée : AMRAP à blocs avec buy-in dans un cycle.
+- `src/features/execution/__tests__/ExecutionService.formatObject.test.ts` (2 tests, SQLite réelle) : lancement → `snapshot_version` 2, reprise identique ; exécution enregistrée avec un instantané v1 → reprise exactement sur son plan d'origine.
+- `src/infrastructure/database/__tests__/formatObject.step3.realCopy.test.ts` (ignoré sans `KODJO_DB_COPY`) : lancé sur la copie de la base de Hermann (`kodjo-export-20261202-083539.db`, recopiée dans un dossier temporaire, original jamais ouvert en écriture) — **31 séances, toutes lançables avant et après, toutes écrites en v2, déroulés identiques** (dont les 13 migrées).
+- `src/domain/sessions/__tests__/formatObject.step1.test.ts` : le cas « Format à plusieurs mouvements dans un circuit groupé » est désormais **valide** (texte d'origine conservé en commentaire daté).
+
+## Résultats
+
+- `npx tsc --noEmit` : **0 erreur**.
+- Suites ciblées (`src/domain/execution`, `src/domain/sessions`, `src/features/execution`) : vertes ; `formatObject.step3` 70/70 ; service 2/2 ; copie réelle : PASS.
+- Jest complet (`--maxWorkers=2`) : voir « Complément — Jest complet » en fin de rapport.
+
+## Hypothèses non démontrées
+
+- Comportement à l'écran d'un Format dans un circuit groupé (compteurs, bandeaux) : aucune séance ne peut en contenir avant l'étape 4 (composition et dépôt refusent encore cette disposition) ; testé au niveau du plan seulement.
+
+## Modifications réalisées
+
+Voir « Constats et choix » et le tableau PRESERVE / CHANGE / FORBIDDEN. Documentation : ch. 12, section « Format objet — moteur sur la structure à Formats » (classe A : le code rejoint D-618 à D-626, Q6, Q8 ; aucune règle nouvelle).
+
+## Éléments non corrigés ou hors périmètre
+
+- **Opérations de composition** (`formatObjectLayout.ts` : déplacer un Format à plusieurs mouvements dans un circuit groupé, supprimer / dupliquer dans une telle disposition ; `composedMemberRemovalBlock`) et **dépôt** (lecture abaissée pour les écrans) : refus `ENGINE_UPDATE_REQUIRED` conservé — ils reposent sur les opérations de l'ancien modèle ; levée avec l'étape 4.
+- **Durée prévue** d'une structure sans équivalent dans l'ancien modèle (`computeComposedStructureDuration`) : `null` (étape 4).
+- **Instantané depuis le dépôt** : l'instantané v2 est converti de la séance abaissée ; tant que les écrans ne modifient ni la récupération du circuit ni n'écrivent de Format sans équivalent, c'est la même structure que celle du dépôt. Étape 4 : le construire depuis la structure à Formats du dépôt (consigné au ch. 12).
+- Écrans (étape 4), mouvement « Repos » (étape 5).
+
+## Vérifications restant à effectuer sur appareil réel (iPhone de recette)
+
+Installer les étapes 2 + 3 ensemble, puis :
+
+1. Premier démarrage : sauvegarde `kodjo.db.bak-v45-…` créée, séances listées et ouvertes comme avant (étape 2).
+2. Lancer et jouer jusqu'au bout une séance de chaque format migré : AMRAP (« AMRAP », « AMRAP Bhujangasana 1’ »), For time (« For time », « For time Burpee Demi-Squat »), EMOM (« EMOM Burpee », « EMOM new »), Death by (« Death by »), Tabata — même déroulé qu'avant (étapes, chronos, repos, bips, compteurs série / tour).
+3. Un circuit standard répété (« Test circuit cycle », « Renforcement ») : repos entre les tours et après le circuit identiques à avant.
+4. Reprise après fermeture forcée de l'application au milieu d'une séance lancée après la mise à jour : reprise à l'étape interrompue.
+5. (Si possible) une séance commencée **avant** l'installation, l'application fermée en cours, puis mise à jour et reprise : elle continue comme avant (Q6).
+6. Agenda : les séances exécutées avant et après la mise à jour s'affichent.
+
+## À CLARIFIER
+
+1. **Circuit groupé dont le dernier membre est un For time ou un AMRAP autonome avec une Récupération positive** (absent des constructeurs et de la base de Hermann) : la Récupération de ce membre n'est jamais jouée aujourd'hui ; la migration la reprend comme récupération du circuit, qui sera jouée entre les passes (D-620). Comportement livré : la règle (récupération du circuit jouée entre les passes). Alternative possible : à la migration, récupération du circuit = 0 dans ce cas. Aucune séance concernée aujourd'hui ; décision utile avant l'étape 4.
+2. **Interprétation technique (non une règle)** : pour un buy-in ou un buy-out dans un cycle, « premier » et « dernier passage » s'entendent sur l'ensemble de la séance (première et dernière répétition du cycle, premier et dernier tour d'un circuit groupé dans ce cycle).
+
+## Installation conjointe étapes 2 + 3 sur l'iPhone de recette
+
+Oui, sans dégrader les écrans actuels, sous réserve des vérifications ci-dessus : les écrans reçoivent la même forme qu'à l'étape 2 (aucun fichier d'écran modifié) ; le moteur joue, pour les 31 séances de la copie de Hermann, des déroulés identiques à ceux d'avant. Différence connue et décidée : un For time « à la suite » nouvellement enregistré se relit et se joue en For time d'un tour (D-626 (4), déjà signalé à l'étape 2). L'étape 3 lève la recommandation de l'étape 2 « ne pas installer l'étape 2 seule ».
 
 ## Fichiers modifiés
 
-Ce rapport seulement.
+Créés : `src/domain/sessions/composedExpansion.ts`, `src/domain/execution/testing/deroule.ts`, `src/domain/execution/__tests__/formatObject.step3.test.ts`, `src/features/execution/__tests__/ExecutionService.formatObject.test.ts`, `src/infrastructure/database/__tests__/formatObject.step3.realCopy.test.ts`.
+Modifiés : `src/domain/sessions/planExpansion.ts`, `src/domain/execution/plan.ts`, `src/domain/execution/policies/emom.ts`, `src/domain/execution/projection.ts`, `src/domain/sessions/sessionSnapshot.ts`, `src/domain/sessions/formatObjectConversion.ts`, `src/domain/sessions/formatObjectRules.ts`, `src/features/execution/ExecutionService.ts`, `src/domain/sessions/__tests__/formatObject.step1.test.ts`, `docs/Specifications-fonctionnelles/12 – Architecture technique.md`, ce rapport.
 
 ## Commit final et état Git
 
-Voir le compte rendu de livraison (`git log -1`), branche `feat/format-objet`, non poussée.
+Commits sur `feat/format-objet` (non poussés) : `4e313d2d9` (moteur, instantané v2, tests), puis le commit de validité, documentation et rapport (hash : compte rendu de livraison, `git log -1`). État Git attendu : arbre propre.
+
+## Complément — Jest complet
+
+- Jest complet (`npx jest --maxWorkers=2`, après le commit `4e313d2d9`) : 537 suites (530 vertes, 5 en échec, 2 ignorées) ; **7 375 tests : 7 334 verts, 7 en échec, 34 ignorés**.
+- Les 7 échecs : les 6 échecs connus (ExerciseScreen ×3 MFN, PRE-8 E.7 `CatalogueLifecycle.e7`, PRE4-1.1/AC25 jetons, CompositionScreen T01-S10) **plus** `CompositionScreen.recette1` « toucher d'une carte « Paramètres à compléter » — ancien modèle » (attente de fermeture animée de la feuille d'exécution, `waitFor` 3 s). **Préexistant** : il échoue à l'identique au commit de départ `96a77f4f8` (vérifié dans un worktree temporaire, retiré ensuite) ; aucun lien avec le moteur (écran de composition, aucun fichier touché). Son propre commentaire le signale instable (minuterie du module natif simulé).
+- Après la levée du refus de validité (commit de ce rapport) : `tsc` 0 erreur ; suites `src/domain/execution`, `src/domain/sessions`, `src/features/execution` : 95 suites, 1 403 tests verts ; copie réelle : PASS (31 séances, déroulés identiques).
