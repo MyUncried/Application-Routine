@@ -45,6 +45,9 @@ import { ExecutionCornerBadge } from "@/features/execution/ExecutionCornerBadge"
 import { assignCorners, badgePlacement, cornerScenarioOf, type CornerItem, type CornerSlot } from "@/features/execution/executionCorners";
 import { ExecutionClosureSheet } from "@/features/execution/ExecutionClosureSheet";
 import { ExecutionTimerRing } from "@/features/execution/ExecutionTimerRing";
+import { ExecutionFloatingFrame, ExecutionMediaZone } from "@/features/execution/media/ExecutionMediaZone";
+import { mediaByExercise } from "@/features/execution/media/executionMedia";
+import { useMediaUriResolver } from "@/features/activities/MediaPreview";
 import { ExecutionMaxEntrySheet } from "@/features/execution/ExecutionMaxEntrySheet";
 import { ExecutionPartialRepetitionsSheet } from "@/features/execution/ExecutionPartialRepetitionsSheet";
 import { ringColorOf, ringMotion, ringSegmentsOf, type RingSegment } from "@/features/execution/timerRing";
@@ -74,11 +77,6 @@ import { sessionPhotoRecipients } from "./sessionPhotoSharing";
 import { startScreenStore } from "./startScreenStore";
 import { useOptionalProgramService } from "@/features/programs/ProgramServiceContext";
 import { formatClock } from "./executionStrings";
-import { useMediaUriResolver } from "@/features/activities/MediaPreview";
-import { exerciseMediaOf, mediaExerciseIdOf } from "./media/executionMedia";
-import { ExecutionMediaZone } from "./media/ExecutionMediaZone";
-import { ExecutionMediaFullscreen } from "./media/ExecutionMediaFullscreen";
-import { useExecutionMedia } from "./media/useExecutionMedia";
 
 const t = strings.execution;
 
@@ -233,16 +231,8 @@ export function ExecutionScreen({
   );
 
   const active = service.current();
-  // Média de l'exercice en cours (D-203, D-611, 02/12/2026), lu dans l'instantané de la Séance préparée ; Exécution reprise sans
-  // Séance préparée : aucun média (limite consignée au rapport EXEC-MEDIA-IMPLEMENTATION).
+  // URI interne résolue (comme la Consultation et la version de la recette).
   const resolveMediaUri = useMediaUriResolver();
-  const mediaSnapshot = prepared?.status === "ready" && active !== null && prepared.snapshot.sessionId === active.plan.sessionId ? prepared.snapshot : null;
-  const mediaExerciseId = mediaExerciseIdOf(active?.state.leaf?.spec);
-  const media = useExecutionMedia({
-    executionId: active?.executionId ?? null,
-    exerciseId: mediaExerciseId,
-    media: exerciseMediaOf(mediaSnapshot, mediaExerciseId, resolveMediaUri),
-  });
   // Voile du Point d'arrêt, en fondu (recette du 13/11/2026).
   // Recette du 13/11/2026 (Hermann : « Appliquer ce mécanisme dès qu’on appuie aussi sur le bouton pause pour interrompre un
   // exercice ») : le même voile en Pause (hors Pause des dialogues : Réinitialiser, Arrêt) ; Démarrer et Arrêt au-dessus.
@@ -293,6 +283,10 @@ export function ExecutionScreen({
   const painOption = painLookupNeeded ? painLookup : false;
   const fingerprint = useMemo(() => (prepared?.status === "ready" ? compositionFingerprint(prepared.snapshot) : null), [prepared]);
   const outline = useMemo(() => (prepared?.status === "ready" ? sessionOutline(prepared.snapshot) : []), [prepared]);
+  // Média de l'exercice pendant l'Exécution (D-203, D-611, D-627) : médias de l'Instantané de l'Exécution active (reprise
+  // comprise), sinon de la séance préparée.
+  const mediaSnapshot = service.currentSnapshot() ?? (prepared?.status === "ready" ? prepared.snapshot : null);
+  const exerciseMedia = useMemo(() => (mediaSnapshot === null ? null : mediaByExercise(mediaSnapshot)), [mediaSnapshot]);
   const settingMode = useMemo(() => {
     if (fingerprint === null || painOption === null || prepared?.status !== "ready") return null;
     return startScreenMode({
@@ -1260,19 +1254,8 @@ export function ExecutionScreen({
   const shownSegment = ahead !== null ? (ahead.segment ?? null) : (forTimeCommand?.segment ?? null);
   const nextView = waiting !== null ? waiting.after : projection.next;
   const next = nextView === null ? null : nextParts(nextView);
-  // Cadre flottant du média plein écran (CONCEPTION § 8) : nom, côté · phase, chrono, Série / Tour, lus dans l'état affiché ici.
-  const counterText = (counter: { readonly current: number; readonly total: number } | null) => (counter === null ? null : `${counter.current}/${counter.total}`);
-  const floatingFrame = {
-    title: shownTitle,
-    context: [shownSide === null ? null : t.side(shownSide).spoken, projection.guidance?.label ?? null].filter((part) => part !== null && part !== "").join(" · ") || null,
-    clock: waiting !== null ? formatClock(waiting.timedMs ?? 0) : timerText(projection),
-    counters:
-      [series.series === null ? null : `${t.series} ${counterText(series.series)}`, series.tour === null ? null : `${t.tour} ${counterText(series.tour)}`]
-        .filter((part) => part !== null)
-        .join(" · ") || null,
-  };
-  // Média plein écran (02/12/2026) : la barre de commandes (Son, Réinitialiser, Pause, Suivant, Voix) est rendue telle quelle dans
-  // l'écran et dans le cadre flottant du plein écran ; son contenu est inchangé.
+  // Barre de commandes (Figma `1992:8132`) : mêmes boutons dans la barre de l'écran et dans le cadre flottant du média en plein
+  // écran (CONCEPTION-EXECUTION-MEDIA § 8), sans seconde logique de commande. [Boutons écrits dans la barre seule — déplacés ici.]
   const commandButtons = (
     <>
         <Pressable
@@ -1457,6 +1440,30 @@ export function ExecutionScreen({
           <Image source={voiceEnabled ? ICONS.voiceOn : ICONS.voiceOff} style={styles.toggleIcon} contentFit="contain" />
         </Pressable>
     </>
+  );
+  // Média de l'exercice (D-203, D-611 ; CONCEPTION-EXECUTION-MEDIA § 3, § 9) : exercice de l'étape en cours — Série, pause
+  // entre Séries ou entre côtés ; ailleurs (récupération, compte à rebours, fin…), aucun média : la zone montre ses informations.
+  const mediaSpec = active?.state.leaf?.spec ?? null;
+  const mediaExerciseId =
+    mediaSpec !== null && (mediaSpec.kind === "ACTIVITY" || mediaSpec.kind === "SERIES_PAUSE" || mediaSpec.kind === "SIDE_RECOVERY")
+      ? (mediaSpec.exerciseId ?? null)
+      : null;
+  const mediaItems = (mediaExerciseId === null ? [] : (exerciseMedia?.get(mediaExerciseId) ?? [])).map((item) => ({ ...item, uri: resolveMediaUri(item.uri) }));
+  // Cadre flottant du plein écran (§ 8) : nom, côté · phase, chrono, Série et Tour, commandes de la barre (réduites).
+  const counterText = (label: string, value: { readonly current: number; readonly total: number } | null) =>
+    value === null ? null : `${label} ${value.current}/${value.total}`;
+  const floatingFrame = (
+    <ExecutionFloatingFrame
+      name={projection.exerciseName ?? shownTitle}
+      subtitle={[shownSide !== null ? t.side(shownSide).spoken : null, projection.guidance?.label ?? null].filter((part) => part !== null).join(" · ")}
+      timer={waiting !== null ? formatClock(waiting.timedMs ?? 0) : timerText(projection)}
+      counters={[counterText(t.series, series.series), counterText(t.tour, series.tour)].filter((part) => part !== null).join(" · ")}
+      commands={
+        <View style={styles.floatingCommands}>
+          <View style={styles.floatingCommandsRow}>{commandButtons}</View>
+        </View>
+      }
+    />
   );
   const body = (
     <View style={[styles.runningScreen, { paddingTop: insets.top, paddingBottom: Math.max(insets.bottom - 16, spacing[8]) }]} testID="execution-running">
@@ -1737,9 +1744,14 @@ export function ExecutionScreen({
       </ScrollView>
 
       {/* Figma `5041:6048` « Zone — Progression et suite ». */}
-      {/* D-611 (1), décisions de Hermann du 02/12/2026 : avec un média, la zone du bas permute infos ↔ média par glissé
-          horizontal (`ExecutionMediaZone`) ; sans média, elle est rendue telle quelle. */}
-      <ExecutionMediaZone media={media} style={styles.zone}>
+      <ExecutionMediaZone
+        style={styles.zone}
+        executionId={active?.executionId ?? null}
+        exerciseId={mediaExerciseId}
+        items={mediaItems}
+        backgroundColor={executionColors.zone}
+        floating={floatingFrame}
+      >
         <Fade stepKey={stepKey} out={false} still style={styles.seriesTour}>
           {/* Recette du 13/11/2026 (Hermann : « réduire la taille de Série et de Tour, garder la taille des valeurs, et les
               mettre sur deux lignes (texte en haut, valeur en dessous) »). [« Série 1/2 • Tour 1/2 » sur une ligne — remplacé.] */}
@@ -1854,7 +1866,6 @@ export function ExecutionScreen({
 
       {/* Média plein écran (CONCEPTION § 7 et § 8, D-627 ; décisions de Hermann du 02/12/2026) : écran KODJO plein écran contenant le
           lecteur natif, avec le cadre flottant d'Exécution qui reprend cette même barre de commandes. */}
-      <ExecutionMediaFullscreen media={media} frame={floatingFrame} commands={commandButtons} />
 
       {/* PRE-11 (T1) : Clôture bloquante d'un élément formaté (D3), modèle « Résultat de série » (Figma 8937:35362). */}
       {/* PRE-11, correction 4 : plus de feuille en fin normale (affichage du temps final) ; seule la borne qui interrompt une
@@ -2830,6 +2841,9 @@ const styles = StyleSheet.create({
   saveErrorText: { ...type.body, color: colors.danger },
   // Barre de commandes : Son (24) 30 Réinitialiser (48) 37 Pause (72) 37 Suivant (48) 30 Voix (24), 24 sous la zone.
   commands: { flexDirection: "row", alignItems: "center", justifyContent: "center", height: COMMANDS_HEIGHT, marginTop: 18, gap: 30 },
+  // Cadre flottant du média en plein écran (Figma `5017:6045`) : barre de commandes réduite aux deux tiers (48 → 32, 72 → 48).
+  floatingCommands: { flex: 1, height: 48, alignItems: "center", justifyContent: "center" },
+  floatingCommandsRow: { flexDirection: "row", alignItems: "center", gap: 30, transform: [{ scale: 2 / 3 }] },
   // Voile du Point d'arrêt (recette du 13/11/2026).
   veil: { position: "absolute", top: 0, left: 0, right: 0, backgroundColor: STOP_VEIL, zIndex: 1 },
   commandsAboveVeil: { zIndex: 2 },

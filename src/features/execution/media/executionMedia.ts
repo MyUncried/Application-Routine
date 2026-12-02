@@ -1,108 +1,109 @@
-import type { LeafSpec } from "@/domain/execution/plan";
-import { structureExercises } from "@/domain/sessions/structure";
-import type { SessionSnapshot } from "@/domain/sessions/sessionSnapshot";
+import type { SessionSnapshot, SessionSnapshotExercise } from "@/domain/sessions/sessionSnapshot";
+import type { MediaAsset } from "@/domain/media/MediaAsset";
+import type { StructureCircuit, StructureElement } from "@/domain/sessions/structure";
 
 /**
- * Média de l'écran d'exécution d'un exercice (D-203, D-216, D-611, D-627 ; `docs/CONCEPTION-EXECUTION-MEDIA.md`) — partie
- * pure : médias de l'exercice tirés de l'instantané figé au lancement, exercice courant, navigation bornée dans la galerie et
- * mémoire de séance (vue et média courant par exercice). Aucun React, aucun module natif.
+ * Média de l'exercice pendant l'Exécution — état pur (D-203, D-216, D-611, D-627 ; CONCEPTION-EXECUTION-MEDIA § 3 à 11).
+ *
+ * - Médias de l'exercice : ceux de son Instantané d'Exercice, dans l'ordre exact de la galerie (`position`), sans
+ *   réordonnancement par type (§ 5).
+ * - Mémoire de séance (§ 4, § 11) : vue (informations ou média) et index du média courant, par exercice, pour
+ *   l'Exécution en cours seulement ; une nouvelle Exécution repart de la vue informations. Rien n'est persisté.
+ * - Galerie bornée et non circulaire (§ 5, D-611 (3)) : une flèche change d'un seul média ; à la borne, la flèche
+ *   correspondante est inactive.
  */
-
-export type ExecutionMediaKind = "PHOTO" | "VIDEO";
 
 export type ExecutionMediaItem = {
-  /** Identité stable du média dans la galerie de l'exercice (asset). */
-  readonly key: string;
-  /** URI d'AFFICHAGE (URI interne résolue). */
+  /** URI de stockage (relative pour un média interne) ; résolue à l'affichage. */
   readonly uri: string;
-  readonly kind: ExecutionMediaKind;
+  readonly isVideo: boolean;
 };
 
-/** Vue affichée par la zone du bas (D-611 (1)) : informations ou média. */
-export type ZoneView = "INFO" | "MEDIA";
+export type ExecutionMediaView = "INFO" | "MEDIA";
 
-/**
- * Médias de l'exercice, dans l'ordre exact de sa galerie (CONCEPTION § 5 : position de l'instantané, sans réordonnancement par
- * type). Lus dans l'instantané (jamais dans la Séance courante). Type inconnu : vidéo si le type MIME l'indique, sinon photo
- * (même règle que `MediaPreview`) ; un fichier illisible tombe alors en « média indisponible » (§ 10).
- */
-export function exerciseMediaOf(
-  snapshot: SessionSnapshot | null,
-  exerciseId: string | null,
-  resolveUri: (uri: string) => string = (uri) => uri,
-): readonly ExecutionMediaItem[] {
-  if (snapshot === null || exerciseId === null) return [];
-  const exercise = structureExercises(snapshot.structure).find((item) => item.id === exerciseId);
-  const media = exercise?.exercise?.media ?? [];
-  return [...media]
-    .map((item, index) => ({ item, index }))
-    .sort((a, b) => a.item.position - b.item.position || a.index - b.index)
-    .map(({ item, index }) => {
-      const { kind, mimeType, uri, id } = item.asset;
-      const isVideo = kind != null ? kind === "VIDEO" : typeof mimeType === "string" && mimeType.toLowerCase().startsWith("video/");
-      return { key: `${id}#${index}`, uri: resolveUri(uri), kind: isVideo ? "VIDEO" : "PHOTO" } as const;
-    });
+export type ExerciseMediaMemory = { readonly view: ExecutionMediaView; readonly index: number };
+
+/** Mémoire d'une Exécution : `executionId` + état par exercice. Une autre Exécution = mémoire vierge. */
+export type ExecutionMediaMemory = {
+  readonly executionId: string | null;
+  readonly byExercise: Readonly<Record<string, ExerciseMediaMemory>>;
+};
+
+export const DEFAULT_EXERCISE_MEDIA: ExerciseMediaMemory = { view: "INFO", index: 0 };
+
+export function emptyMediaMemory(executionId: string | null): ExecutionMediaMemory {
+  return { executionId, byExercise: {} };
 }
 
-/** Phases qui appartiennent encore à l'exercice : la Série, la pause entre Séries et la pause entre les côtés. */
-const EXERCISE_PHASES: ReadonlySet<LeafSpec["kind"]> = new Set(["ACTIVITY", "SERIES_PAUSE", "SIDE_RECOVERY"]);
-
-/**
- * Exercice dont le média peut être consulté, ou `null`. L'exercice « se termine » (CONCEPTION § 9) quand l'étape courante ne
- * lui appartient plus : autre exercice, récupération après l'exercice, repos de fenêtre ou de bloc, Point d'arrêt, compte à
- * rebours, fin. Interprétation technique de « fin de l'Exercice », consignée au rapport de mission.
- */
-export function mediaExerciseIdOf(spec: Pick<LeafSpec, "kind" | "exerciseId"> | null | undefined): string | null {
-  if (spec == null || spec.exerciseId === undefined || !EXERCISE_PHASES.has(spec.kind)) return null;
-  return spec.exerciseId;
+/** Mémoire valable pour `executionId` : celle reçue si elle lui appartient, sinon une mémoire vierge (§ 4). */
+export function memoryForExecution(memory: ExecutionMediaMemory, executionId: string | null): ExecutionMediaMemory {
+  return memory.executionId === executionId ? memory : emptyMediaMemory(executionId);
 }
 
-/** Média voisin : un média par appui, non circulaire (D-611 (3)). À la borne, l'index reste inchangé. */
-export function stepMediaIndex(index: number, delta: -1 | 1, count: number): number {
+/** État de l'exercice, borné au nombre de médias (vue informations sans média, index dans la galerie). */
+export function exerciseMediaOf(memory: ExecutionMediaMemory, exerciseId: string, count: number): ExerciseMediaMemory {
+  if (count <= 0) return DEFAULT_EXERCISE_MEDIA;
+  const stored = memory.byExercise[exerciseId] ?? DEFAULT_EXERCISE_MEDIA;
+  return { view: stored.view, index: clampIndex(stored.index, count) };
+}
+
+export function withExerciseMedia(memory: ExecutionMediaMemory, exerciseId: string, next: ExerciseMediaMemory): ExecutionMediaMemory {
+  return { ...memory, byExercise: { ...memory.byExercise, [exerciseId]: next } };
+}
+
+export function clampIndex(index: number, count: number): number {
   if (count <= 0) return 0;
-  return Math.min(count - 1, Math.max(0, index + delta));
+  return Math.min(Math.max(0, Math.trunc(index)), count - 1);
 }
 
-export function canStepMedia(index: number, delta: -1 | 1, count: number): boolean {
-  return delta < 0 ? index > 0 && count > 0 : index < count - 1;
+/** Flèche : un seul média par appui, sans boucle ; `null` à la borne (flèche inactive). */
+export function stepIndex(index: number, delta: -1 | 1, count: number): number | null {
+  const next = index + delta;
+  return next < 0 || next >= count ? null : next;
 }
 
-export type ExerciseMediaMemory = { readonly view: ZoneView; readonly index: number };
+/** Vue atteinte par un glissé horizontal (gauche ou droite) : permutation infos ↔ média (D-611 (1)). */
+export function toggledView(view: ExecutionMediaView): ExecutionMediaView {
+  return view === "INFO" ? "MEDIA" : "INFO";
+}
 
-/** État initial (CONCEPTION § 4) : vue Informations, premier média. */
-export const INITIAL_MEDIA_MEMORY: ExerciseMediaMemory = { view: "INFO", index: 0 };
+/** Distance horizontale minimale d'un glissé, et dominante horizontale exigée (un geste vertical n'est pas un glissé). */
+export const SWIPE_MIN_DX = 40;
 
-/** Mémoire bornée au nombre de médias : sans média, toujours Informations. */
-export function boundedMemory(memory: ExerciseMediaMemory, count: number): ExerciseMediaMemory {
-  if (count <= 0) return INITIAL_MEDIA_MEMORY;
-  const index = Math.min(count - 1, Math.max(0, memory.index));
-  return index === memory.index ? memory : { ...memory, index };
+export function isHorizontalSwipe(dx: number, dy: number): boolean {
+  return Math.abs(dx) >= SWIPE_MIN_DX && Math.abs(dx) > Math.abs(dy) * 1.5;
+}
+
+function isVideoAsset(asset: Pick<MediaAsset, "kind" | "mimeType">): boolean {
+  if (asset.kind !== null && asset.kind !== undefined) return asset.kind === "VIDEO";
+  return typeof asset.mimeType === "string" && asset.mimeType.toLowerCase().startsWith("video/");
+}
+
+type Exercise = SessionSnapshotExercise;
+
+function circuitExercises(circuit: StructureCircuit<Exercise>): Exercise[] {
+  return [...circuit.exercises];
+}
+
+function exercisesOf(elements: readonly StructureElement<Exercise>[]): Exercise[] {
+  return elements.flatMap((element) =>
+    element.kind === "EXERCISE"
+      ? [element.exercise]
+      : element.kind === "CIRCUIT"
+        ? circuitExercises(element.circuit)
+        : element.cycle.members.flatMap((member) => (member.kind === "EXERCISE" ? [member.exercise] : circuitExercises(member.circuit))),
+  );
 }
 
 /**
- * Mémoire de la séance courante (CONCEPTION § 4, § 11) : vue et média courant de chaque exercice déjà affiché, pour
- * l'Exécution en cours seulement. Une autre Exécution repart de zéro (vue Informations) ; rien n'est persisté.
+ * Médias de chaque exercice de l'Instantané, par identifiant d'exercice, dans l'ordre de la galerie. Un exercice sans
+ * média n'a pas d'entrée (aucune vue média, § 3).
  */
-export class MediaSessionMemory {
-  private executionId: string | null = null;
-  private readonly byExercise = new Map<string, ExerciseMediaMemory>();
-
-  private bind(executionId: string): void {
-    if (this.executionId === executionId) return;
-    this.executionId = executionId;
-    this.byExercise.clear();
+export function mediaByExercise(snapshot: SessionSnapshot): ReadonlyMap<string, readonly ExecutionMediaItem[]> {
+  const map = new Map<string, readonly ExecutionMediaItem[]>();
+  for (const exercise of exercisesOf(snapshot.structure.elements)) {
+    const media = [...(exercise.exercise?.media ?? [])].sort((a, b) => a.position - b.position);
+    if (media.length > 0) map.set(exercise.id, media.map((item) => ({ uri: item.asset.uri, isVideo: isVideoAsset(item.asset) })));
   }
-
-  read(executionId: string, exerciseId: string): ExerciseMediaMemory {
-    this.bind(executionId);
-    return this.byExercise.get(exerciseId) ?? INITIAL_MEDIA_MEMORY;
-  }
-
-  write(executionId: string, exerciseId: string, memory: ExerciseMediaMemory): void {
-    this.bind(executionId);
-    this.byExercise.set(exerciseId, memory);
-  }
+  return map;
 }
-
-/** Mémoire unique de l'application (une seule Exécution à la fois). */
-export const mediaSessionMemory = new MediaSessionMemory();

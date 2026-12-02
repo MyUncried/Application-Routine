@@ -37,6 +37,18 @@ export const execution: Widen<typeof frExecution> = {
   soundOff: "Sounds off",
   voiceOn: "Voice guidance on",
   voiceOff: "Voice guidance off",
+  media: {
+    zone: "Information or media, swipe horizontally to switch view",
+    previous: "Previous media",
+    next: "Next media",
+    play: "Play video",
+    pause: "Pause video",
+    expand: "Show media full screen",
+    close: "Close full screen",
+    progress: "Video progress",
+    unavailable: "Media unavailable",
+    position: (index: number, count: number) => `Media ${index} of ${count}`,
+  },
   series: "Set",
   tour: "Round",
   /** Recette du 13/11/2026 (Hermann : « Il faut ajouter le cycle »). */
@@ -226,21 +238,6 @@ export const execution: Widen<typeof frExecution> = {
   closureCapReached: "Cap reached",
   closurePartial: (name: string | null) => (name === null || name === "" ? "Reps done" : `Reps done — ${name}`),
   validate: "Done",
-  media: {
-    showMedia: "Show media",
-    showInfo: "Show details",
-    previous: "Previous media",
-    next: "Next media",
-    play: "Play video",
-    pause: "Pause video",
-    expand: "Expand media",
-    close: "Close full screen",
-    progress: "Video progress",
-    position: (rank: number, total: number) => `Media ${rank} of ${total}`,
-    photo: (rank: number, total: number) => `Photo ${rank} of ${total}`,
-    video: (rank: number, total: number) => `Video ${rank} of ${total}`,
-    unavailable: "Media unavailable",
-  },
 };
 
 /**

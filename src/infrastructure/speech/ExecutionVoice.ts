@@ -90,6 +90,15 @@ export const voiceAnnouncements = {
   },
 };
 
+/** Branche de comparaison : accès attendu par la version cloud du média (`5831eb9e`), sur le signal de la recette. */
+export function subscribeVoiceSpeaking(listener: AnnouncementListener): () => void {
+  return voiceAnnouncements.subscribe(listener);
+}
+
+export function isVoiceSpeaking(): boolean {
+  return voiceAnnouncements.isSpeaking();
+}
+
 export class ExecutionVoice implements VoicePort {
   private voiceId: Promise<string | null> | null = null;
   private generation = 0;

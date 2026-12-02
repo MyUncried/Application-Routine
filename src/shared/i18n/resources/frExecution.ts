@@ -25,6 +25,19 @@ export const execution = {
   soundOff: "Sons désactivés",
   voiceOn: "Annonces vocales activées",
   voiceOff: "Annonces vocales désactivées",
+  /** Média de l'exercice pendant l'Exécution (D-203, D-216, D-611, D-627 ; CONCEPTION-EXECUTION-MEDIA § 3 à 10). */
+  media: {
+    zone: "Informations ou média, glisser horizontalement pour changer de vue",
+    previous: "Média précédent",
+    next: "Média suivant",
+    play: "Lire la vidéo",
+    pause: "Mettre la vidéo en pause",
+    expand: "Afficher le média en plein écran",
+    close: "Fermer le plein écran",
+    progress: "Progression de la vidéo",
+    unavailable: "Média indisponible",
+    position: (index: number, count: number) => `Média ${index} sur ${count}`,
+  },
   series: "Série",
   tour: "Tour",
   /** Recette du 13/11/2026 (Hermann : « Il faut ajouter le cycle »). */
@@ -238,21 +251,6 @@ export const execution = {
    * Média de l'exercice pendant l'Exécution (D-203, D-216, D-611, D-627 ; CONCEPTION-EXECUTION-MEDIA ; libellés « Lire la
    * vidéo » et « Agrandir le média » du contrat d'écran CE-MEDIA-EXEC-01 § 18).
    */
-  media: {
-    showMedia: "Afficher le média",
-    showInfo: "Afficher les informations",
-    previous: "Média précédent",
-    next: "Média suivant",
-    play: "Lire la vidéo",
-    pause: "Mettre la vidéo en pause",
-    expand: "Agrandir le média",
-    close: "Fermer le plein écran",
-    progress: "Progression de la vidéo",
-    position: (rank: number, total: number) => `Média ${rank} sur ${total}`,
-    photo: (rank: number, total: number) => `Photo ${rank} sur ${total}`,
-    video: (rank: number, total: number) => `Vidéo ${rank} sur ${total}`,
-    unavailable: "Média indisponible",
-  },
 };
 
 /**
