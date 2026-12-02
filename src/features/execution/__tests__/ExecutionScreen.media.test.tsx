@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, jest } from "@jest/globals";
-import { act, fireEvent, render, screen } from "@testing-library/react-native";
+import { act, fireEvent, render, screen, within } from "@testing-library/react-native";
 import type { ReactNode } from "react";
 
 import { durationParameters } from "@/domain/activities/testing/executionParametersFixtures";
@@ -155,5 +155,35 @@ describe("Écran d'exécution — média de l'exercice (D-203, D-611)", () => {
     expect(screen.queryByTestId("execution-zone")).toBeNull();
     expect(screen.queryByTestId("execution-media")).toBeNull();
     expect(screen.getByTestId("execution-series")).toBeTruthy();
+  });
+
+  it("plein écran : cadre flottant alimenté par le moteur, commandes d'Exécution actives ; fermé à la fin de l'exercice", async () => {
+    const { at, service } = await setup();
+    await screen.findByTestId("execution-start", {}, { timeout: 5000 });
+    await press("execution-start");
+    await at(1);
+    switchView();
+    await press("execution-media-expand");
+    expect(screen.getByTestId("execution-media-fullscreen")).toBeTruthy();
+    expect(screen.getByTestId("execution-floating-title").props.children).toBe("Squat");
+    expect(screen.getByTestId("execution-floating-counters").props.children).toBe("Série 1/1");
+    // Les commandes du cadre flottant pilotent le moteur (Pause puis Démarrer).
+    const frame = () => within(screen.getByTestId("execution-floating-commands"));
+    await act(async () => {
+      fireEvent.press(frame().getByTestId("execution-pause"));
+      await new Promise((resolve) => setImmediate(resolve));
+    });
+    expect(service.current()?.state.status).toBe("PAUSED");
+    expect(frame().getByTestId("execution-resume")).toBeTruthy();
+    await act(async () => {
+      fireEvent.press(frame().getByTestId("execution-resume"));
+      await new Promise((resolve) => setImmediate(resolve));
+    });
+    expect(service.current()?.state.status).toBe("RUNNING");
+    // Fin de l'exercice : plein écran fermé, transition normale vers Gainage.
+    await at(25);
+    expect(screen.getByTestId("execution-title").props.children).toBe("Gainage");
+    expect(screen.queryByTestId("execution-media-fullscreen")).toBeNull();
+    expect(screen.queryByTestId("execution-media")).toBeNull();
   });
 });

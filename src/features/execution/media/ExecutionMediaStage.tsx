@@ -86,7 +86,7 @@ export function ExecutionMediaStage({
         ) : null}
         {!full ? <Pagination index={index} count={count} testID={`${testID}-pagination`} /> : null}
       </View>
-      {full ? <Pagination index={index} count={count} testID={`${testID}-pagination`} /> : null}
+      {full ? <Pagination index={index} count={count} inline testID={`${testID}-pagination`} /> : null}
     </View>
   );
 }
@@ -157,9 +157,9 @@ function StepArrow({ direction, enabled, onPress, testID }: { direction: -1 | 1;
   );
 }
 
-function Pagination({ index, count, testID }: { index: number; count: number; testID: string }) {
+function Pagination({ index, count, inline = false, testID }: { index: number; count: number; inline?: boolean; testID: string }) {
   return (
-    <View style={styles.pagination} accessible accessibilityLabel={t.position(index + 1, count)} testID={testID}>
+    <View style={inline ? styles.paginationInline : styles.pagination} accessible accessibilityLabel={t.position(index + 1, count)} testID={testID}>
       {Array.from({ length: count }, (_, rank) => (
         <View key={rank} style={[styles.dot, rank === index ? styles.dotActive : null]} testID={rank === index ? `${testID}-active` : undefined} />
       ))}
@@ -173,8 +173,8 @@ const CIRCLE = 32;
 const styles = StyleSheet.create({
   halfStage: { flex: 1 },
   halfFrame: { flex: 1, borderRadius: 16, overflow: "hidden", backgroundColor: "#E8ECFB" },
-  fullStage: { flex: 1, justifyContent: "center" },
-  fullFrame: { width: "100%", aspectRatio: 4 / 3, maxHeight: "100%", overflow: "hidden" },
+  fullStage: { flex: 1, marginVertical: 12 },
+  fullFrame: { flex: 1, overflow: "hidden" },
   playCenter: { position: "absolute", top: 0, left: 0, right: 0, bottom: 0, alignItems: "center", justifyContent: "center" },
   playCircle: { width: 52, height: 52, borderRadius: 26, backgroundColor: "rgba(20,20,20,0.55)", alignItems: "center", justifyContent: "center", paddingLeft: 3 },
   arrow: { position: "absolute", top: "50%", marginTop: -CIRCLE / 2 },
@@ -211,6 +211,7 @@ const styles = StyleSheet.create({
   },
   extend: { position: "absolute", right: 8, bottom: 8 },
   pagination: { position: "absolute", bottom: 8, left: 0, right: 0, flexDirection: "row", justifyContent: "center", gap: 6 },
+  paginationInline: { flexDirection: "row", justifyContent: "center", gap: 6, paddingTop: 12 },
   dot: { width: 6, height: 6, borderRadius: 3, backgroundColor: "rgba(255,255,255,0.5)" },
   dotActive: { backgroundColor: "#FFFFFF" },
   unavailable: { position: "absolute", top: 0, left: 0, right: 0, bottom: 0, alignItems: "center", justifyContent: "center", paddingHorizontal: 48 },

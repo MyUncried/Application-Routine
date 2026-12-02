@@ -69,6 +69,8 @@ class VideoSlot {
       player = video.createVideoPlayer(uri);
       player.loop = false;
       player.audioMixingMode = "duckOthers";
+      // Progression du plein écran : un événement `timeUpdate` toutes les 250 ms (0 par défaut : aucun événement).
+      player.timeUpdateEventInterval = 0.25;
     } catch {
       this.set({ player: null, playing: false, failed: true });
       return;
