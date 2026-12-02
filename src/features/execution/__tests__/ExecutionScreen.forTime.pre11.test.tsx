@@ -197,14 +197,14 @@ describe("PRE-11 — For time, corrections 3 et 4", () => {
   // Seconde recette du 17/11/2026 (Hermann : « Temps de repos supprimés en For time » ; « aucun texte dans les autres cas ») : la série 2
   // aussitôt, sans pause ; après le For time, l'exercice suivant aussitôt ; aucune mention dans le cercle. [Pause entre les séries et
   // après le For time, « Appuyez à chaque tour terminé » — remplacés.]
-  it("(3a, 4b) en cours : Arrêt rouge, Pause désactivée ; « + Tour » enchaîne sans modale ni pause ; à la fin, exercice suivant aussitôt", async () => {
+  // [Pause désactivée (16/11 et 18/11/2026) — remplacé le 02/12/2026 (D-635, réponse de Hermann « Réactiver la Pause ») : Pause active pendant le travail d'un Format.]
+  it("(3a, 4b) en cours : Arrêt rouge, Pause active (D-635) ; « + Tour » enchaîne sans modale ni pause ; à la fin, exercice suivant aussitôt", async () => {
     const { at, service } = await started();
     expect(screen.queryByTestId("execution-reset")).toBeNull();
     expect(disabled("execution-stop")).toBe(false);
-    expect(disabled("execution-pause")).toBe(true);
+    expect(disabled("execution-pause")).toBe(false);
     expect(screen.queryByTestId("execution-validate")).toBeNull();
     expect(screen.queryByTestId("execution-next-command")).toBeNull();
-    await press("execution-pause");
     expect(service.project()?.status).toBe("RUNNING");
     expect(screen.queryByTestId("execution-duration-mention")).toBeNull();
     expect(disabled("execution-plus-tour")).toBe(false);

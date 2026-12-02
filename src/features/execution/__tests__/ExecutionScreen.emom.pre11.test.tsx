@@ -132,9 +132,10 @@ describe("PRE-11 T2 — EMOM à l'écran", () => {
     const { at, repository, service } = await started();
     expect(screen.getByTestId("execution-title")).toHaveTextContent("Mouvement E");
     expect(screen.getByTestId("execution-timer")).toHaveTextContent("01:00");
-    // Barre du For time : Arrêt, Pause désactivée, Suivant (72).
+    // Barre du For time : Arrêt, Pause, Suivant (72).
+    // [Pause désactivée (16/11 et 18/11/2026) — remplacé le 02/12/2026 (D-635, réponse de Hermann « Réactiver la Pause ») : Pause active pendant le travail d'un Format.]
     expect(screen.getByTestId("execution-stop")).toBeTruthy();
-    expect(screen.getByTestId("execution-pause").props.accessibilityState).toMatchObject({ disabled: true });
+    expect(screen.getByTestId("execution-pause").props.accessibilityState).toMatchObject({ disabled: false });
     await at(20);
     // Grand chrono : temps restant de la fenêtre (l'écran se rafraîchit sur son propre minuteur).
     expect(service.project()?.timer).toEqual({ kind: "COUNTDOWN", remainingMs: 40 * S, totalMs: 60 * S, elapsedMs: 20 * S });

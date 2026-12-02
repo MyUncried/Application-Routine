@@ -1161,6 +1161,10 @@ export function ExecutionScreen({
   // reste un élément après le Format. Exercice libre et écran en cours d'exécution inchangés.
   const formatPaused = paused && projection.format !== null;
   const abandonAvailable = formatPaused && active !== null && formatAbandonable(active.plan, active.state);
+  // Réponse de Hermann du 02/12/2026 (D-635, « Réactiver la Pause ») : la Pause des quatre Formats redevient active pendant leur
+  // travail ; elle ouvre l'état En pause ci-dessus. Tabata inchangé (« Pas pour Tabata » : il n'est pas un Format du moteur).
+  const formatPauseEnabled =
+    (forTimeBar || emomBar) && projection.status === "RUNNING" && projection.format?.phase === "WORK" && !atStopPoint && !still && projection.commands.pause;
   const onAbandon = () => {
     // Même saisie que l'Arrêt (répétitions faites de la série en cours, ou durée tenue) ; rien à saisir : abandon direct.
     if (durationActive !== null) {
@@ -1337,7 +1341,22 @@ export function ExecutionScreen({
         ) : forTimeBar || emomCommands ? (
           // Registre ch07 (16/11/2026), Hermann : « désactiver le bouton pause » ; Figma « Mettre en pause — désactivé » (48).
           // [Pause orange 56 (correction 3 du 14/11/2026) — remplacé.]
-          <IconCommand label={t.commands.pause} icon={ICONS.pauseDisabled} size={48} disabled dimmed={false} onPress={noop} testID="execution-pause" />
+          // [Remplacé le 02/12/2026 (D-635, réponse de Hermann « Réactiver la Pause ») : pendant le travail d'un Format (Death by, AMRAP,
+          // For time, EMOM), la Pause est active (Pause orange 56 de la correction 3, rétablie) et ouvre l'état En pause, sans reprise ;
+          // désactivée ailleurs (Compte à rebours initial, Clôture).]
+          formatPauseEnabled ? (
+            <IconCommand
+              label={t.commands.pause}
+              icon={ICONS.pauseSmall}
+              size={56}
+              iconStyle={styles.pauseSmallIcon}
+              disabled={false}
+              onPress={() => void service.dispatch({ type: "PAUSE", reason: "USER" })}
+              testID="execution-pause"
+            />
+          ) : (
+            <IconCommand label={t.commands.pause} icon={ICONS.pauseDisabled} size={48} disabled dimmed={false} onPress={noop} testID="execution-pause" />
+          )
         ) : (
           <IconCommand
             label={t.commands.pause}

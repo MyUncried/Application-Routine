@@ -24,8 +24,9 @@ import { ExecutionServiceContext } from "../ExecutionServiceContext";
  * « Abandon format » à droite, qui clôt le Format avec son résultat partiel (incomplet) par sa feuille de fin, puis lance l'élément
  * suivant ; absent sur le dernier élément ; exercice libre inchangé.
  *
- * L'état En pause est atteint ici par la commande de Pause du noyau : aucune commande de l'écran ne met un Format en pause (Pause
- * désactivée depuis le 16/11 et le 18/11/2026) — voir le rapport de mission, À CLARIFIER.
+ * [L'état En pause atteint par la seule commande de Pause du noyau (Pause des Formats désactivée les 16/11 et 18/11/2026) — remplacé le
+ * 02/12/2026 : réponse de Hermann « Réactiver la Pause » — le bouton Pause des Formats redevient actif et ouvre l'état En pause.]
+ * Réponse « Pas pour Tabata » : Tabata inchangé.
  */
 
 jest.mock("expo-router", () => ({
@@ -123,8 +124,12 @@ async function press(testID: string) {
   });
 }
 
-/** Mise en pause par le noyau (aucune commande de l'écran ne met un Format en pause). */
+/** Mise en pause par le bouton Pause, actif pendant un Format (réponse de Hermann du 02/12/2026), ou par le noyau hors Format. */
 async function pause(service: ExecutionService) {
+  if (service.project()?.format != null) {
+    await press("execution-pause");
+    return;
+  }
   await act(async () => {
     await service.dispatch({ type: "PAUSE", reason: "USER" });
   });
@@ -138,6 +143,32 @@ async function inFormatWork(service: ExecutionService, at: (seconds: number) => 
 }
 
 describe("D-635 — abandon d'un format pendant l'exécution", () => {
+  // Réponse de Hermann du 02/12/2026 (« Réactiver la Pause ») : le bouton Pause des Formats redevient actif ; il ouvre l'état En pause
+  // (Arrêt à gauche, Pause grisée, « Abandon format » à droite ou emplacement vide si dernier élément), sans reprise.
+  it.each(FORMATS)("$key : Pause active pendant le Format → état En pause avec les bons boutons, sans reprise", async (format) => {
+    const { service, at } = await setup(format, true);
+    await inFormatWork(service, at);
+    expect(screen.getByTestId("execution-pause").props.accessibilityState).toMatchObject({ disabled: false });
+    await press("execution-pause");
+    expect(service.project()?.status).toBe("PAUSED");
+    expect(screen.getByTestId("execution-stop")).toBeTruthy();
+    expect(screen.getByTestId("execution-pause").props.accessibilityState).toMatchObject({ disabled: true });
+    expect(screen.queryByTestId("execution-resume")).toBeNull();
+    expect(screen.getByTestId("execution-abandon-format")).toBeTruthy();
+    // Appui sur la Pause grisée : aucune reprise.
+    await press("execution-pause");
+    expect(service.project()?.status).toBe("PAUSED");
+  });
+
+  it("dernier élément : Pause active → En pause, emplacement vide à droite", async () => {
+    const { service, at } = await setup(FORMATS[1]!, false);
+    await inFormatWork(service, at);
+    await press("execution-pause");
+    expect(service.project()?.status).toBe("PAUSED");
+    expect(screen.queryByTestId("execution-abandon-format")).toBeNull();
+    expect(screen.getByTestId("execution-abandon-format-slot")).toBeTruthy();
+  });
+
   it.each(FORMATS)("$key en pause, suivi d'un élément : Arrêt à gauche, Pause désactivé, « Abandon format » à droite", async (format) => {
     const { service, at } = await setup(format, true);
     await inFormatWork(service, at);

@@ -108,3 +108,56 @@ Tabata (voir ci-dessus) ; entrée dans l'état En pause ; titre « Fin du For ti
 - Commit de code, tests et docs : `6be5aac04`.
 - Commit du rapport : commit documentaire qui suit, rattaché à `6be5aac04` (hash communiqué dans le compte rendu).
 - Aucun push, merge, rebase ni reset. `C:\Dev\KODJO-SERVE` et la jonction `node_modules` n'ont pas été touchés.
+
+## Complément — réponses de Hermann (02/12/2026)
+
+Réponses transmises par le coordinateur, verbatim des choix :
+
+1. « Réactiver la Pause » : le bouton Pause des formats (Death by, AMRAP, For time, EMOM) redevient actif. Il ouvre l'état En pause (Arrêt à gauche, Pause grisée, « Abandon format » à droite ou emplacement vide si dernier élément), sans reprise.
+2. « Pas pour Tabata » : Tabata inchangé, abandon pour les quatre formats seulement.
+
+Ces réponses lèvent les points 1 et 2 de « À CLARIFIER ». Les points 3 (circuit groupé) et 4 (récupération du format) restent À CLARIFIER.
+
+### Mise en œuvre (classe B)
+
+- `ExecutionScreen.tsx` :
+  - pendant le travail d'un format, la Pause est active ; c'est la « Pause orange 56 » de la correction 3 du 14/11/2026, rétablie à l'identique (`ICONS.pauseSmall`, 56) ;
+  - un appui met la séance en pause (`PAUSE`, raison `USER`) et affiche l'état En pause déjà livré ;
+  - la Pause reste désactivée (48) hors du travail : Compte à rebours initial d'une séance qui commence par un EMOM ou un Death by (le format n'est pas encore ouvert), Clôture, écran figé ;
+  - aucun changement de noyau : le noyau acceptait déjà `PAUSE` dans un format.
+- Interprétations :
+  - icône active : la Pause orange 56 précédente des formats, et non la Pause standard 72 ;
+  - Compte à rebours initial avant un format : Pause toujours désactivée (ce n'est pas encore le format) ;
+  - passage en arrière-plan : toujours sans pause dans un format (non cité).
+- Tests existants adaptés, avec annotation datée « [Pause désactivée (16/11 et 18/11/2026) — remplacé le 02/12/2026 (D-635…)] » :
+  - `ExecutionScreen.amrap.pre11` (barre du bloc) ;
+  - `ExecutionScreen.deathBy.pre11` (barre) ;
+  - `ExecutionScreen.emom.pre11` (barre des fenêtres ; la barre du Compte à rebours initial reste désactivée) ;
+  - `ExecutionScreen.forTime.pre11` (3a, 4b).
+- Tests ajoutés (`ExecutionScreen.abandonFormat.d635.test.tsx`) :
+  - « Pause active pendant le Format → état En pause avec les bons boutons, sans reprise », pour les quatre formats ;
+  - « dernier élément : Pause active → En pause, emplacement vide à droite ».
+  - Les tests d'abandon passent désormais par le bouton Pause.
+- Docs (annotations datées avec citation, texte d'origine conservé) :
+  - ch07 : For time (16/11), EMOM « Barre », AMRAP « Écran », Death by « Arrêt » (18/11), et D-635 (réponses recopiées, mention Tabata précisée) ;
+  - ch13 : For time (CE-EXEC-SESSION-01, Pause 48 désactivée), Death by, AMRAP, EMOM ;
+  - `docs/KODJO-Formats-entrainement-2026-11-02.md` : For time « Commandes », AMRAP, EMOM, Death by ;
+  - `docs/preparation/moteur-execution/KODJO-Conception-moteur-execution-consolidee-2026-11-02.md` : EMOM, AMRAP et Death by.
+
+### Résultats
+
+- `npx tsc --noEmit` : exit 0.
+- `npx jest src/features/execution src/domain src/shared/i18n --maxWorkers=1` : 162 suites, 2856 tests, tous verts (exit 0).
+
+### Vérifications iPhone complémentaires
+
+- Pause orange active pendant un Death by, un AMRAP, un For time et un EMOM.
+- Appui : état En pause (Arrêt, Pause grisée, « Abandon format » ou emplacement vide).
+- Aucune reprise possible.
+- Tabata : comportement inchangé.
+
+### Fichiers du complément
+
+`src/features/execution/ExecutionScreen.tsx`, `src/features/execution/__tests__/ExecutionScreen.abandonFormat.d635.test.tsx`, `ExecutionScreen.amrap.pre11.test.tsx`, `ExecutionScreen.deathBy.pre11.test.tsx`, `ExecutionScreen.emom.pre11.test.tsx`, `ExecutionScreen.forTime.pre11.test.tsx`, registre ch07, ch13, `docs/KODJO-Formats-entrainement-2026-11-02.md`, `docs/preparation/moteur-execution/KODJO-Conception-moteur-execution-consolidee-2026-11-02.md`, ce rapport.
+
+Commit du complément : commit qui suit `8bf7516cc` sur `feat/abandon-format` (hash communiqué dans le compte rendu).
