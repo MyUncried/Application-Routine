@@ -8,7 +8,7 @@ import { BeforeSessionScreen } from "@/features/execution/BeforeSessionScreen";
 import { TestSafeAreaProvider } from "@/shared/ui/TestSafeAreaProvider";
 
 /**
- * Recette iPhone du 30/11/2026 (registre D-625) : modale « Paramètres d'exécution » — À l'échec (constat G), un seul cadre
+ * Recette iPhone du 30/11/2026 (registre D-630 [renuméroté le 02/12/2026, ex-D-625 de la recette]) : modale « Paramètres d'exécution » — À l'échec (constat G), un seul cadre
  * (constat H), lignes de même hauteur (constat E) ; écran de la séance suivante d'un parcours (d577-parcours v2).
  * Jest ne prouve pas le rendu sur iPhone.
  */
