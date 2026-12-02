@@ -7,6 +7,7 @@
 - **Preuves et tests** : aucun test applicable ; ancres de texte vérifiées avant annotation.
 - **Hypothèses non démontrées** : option « À la suite » interprétée comme option du Format (avis de Claude validé par « ok »).
 - **Modifications** : registre D-624 ; annotations datées sur cinq passages de `docs/KODJO-Formats-entrainement-2026-11-02.md` (texte d'origine conservé).
+- **Complément (même jour)** : D-624 (4) — AMRAP fixe ou linéaire ; récupération entre passes fixe, variable via un mouvement « Repos » (décisions de Hermann).
 - **Non corrigé / hors périmètre** : réécriture complète de §0.4, §1.1, §8 et des tables EMOM/Tabata (lot du Format objet) ; chapitres 08, 10, 13 non retouchés ; Figma non modifié ; code non modifié.
 - **À vérifier sur appareil réel** : sans objet.
 - **Fichiers modifiés** : `docs/KODJO-Formats-entrainement-2026-11-02.md`, `docs/Specifications-fonctionnelles/07 – Registre des décisions de conception.md`, ce rapport.
