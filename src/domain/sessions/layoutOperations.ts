@@ -42,9 +42,9 @@
 import { clampSeriesCount, seriesCountOf, seriesRowsOf, unsetTarget, type SeriesRow } from "@/domain/activities/ExecutionParameters";
 
 import { adaptEnteringExercise, adaptExercise, DEFAULT_CIRCUIT_NATURE, lostSeriesCount, type CircuitLoss, type CircuitLossReport, type CircuitNature } from "./circuit";
-import { enterCarrier, exitCarrier, exitNeedsChoice, freeExerciseOf, withFreeValues } from "./carrierMembership";
+import { enterCarrier, freeExerciseOf, leaveFormat, withFreeValues } from "./carrierMembership";
 import { entryExceedsMemberLimit, exitBreaksMemberMinimum } from "./circuitMemberLimit";
-import { circuitCompatibility, isSinglePassage, PRECONFIGURATION_KEYS, type ElementFormat, type ElementFormatKey } from "./formats";
+import { circuitCompatibility, isSinglePassage, PRECONFIGURATION_KEYS, type ElementFormat } from "./formats";
 import { seriesForRounds } from "./forTimeSeries";
 import { DEFAULT_TOUR_REPEAT_COUNT } from "./defaults";
 import {
@@ -937,12 +937,10 @@ export type LayoutCircuitMembershipSettlement = {
   readonly refusedExerciseIds: readonly string[];
   /** Réserve du brouillon, présente (éventuellement `undefined`) si une sortie l'a modifiée. */
   readonly reservePatch: Pick<SessionDraft, "circuitSeriesReserve"> | Record<string, never>;
-  /**
-   * PRE-9 C.4 (référence Formats §13) : Exercices sortis d'un Circuit porteur, dont la destination
-   * dépend du choix « Conserver le format » (`exercises` : version retenue par défaut) ou « Adopter un
-   * format libre » (`free`). Vide : aucun choix à demander.
+  /*
+   * [PRE-9 C.4 (référence Formats §13) : `pendingExits` — Exercices sortis d'un Circuit porteur, dont la destination dépendait du
+   * choix « Conserver le format » ou « Adopter un format libre ». Retiré le 02/12/2026 (D-622) : plus de choix de sortie.]
    */
-  readonly pendingExits: readonly { readonly exerciseId: string; readonly formatKey: ElementFormatKey; readonly free: SessionDraftExercise }[];
 };
 
 /**
@@ -999,7 +997,6 @@ export function settleLayoutCircuitMembership(
   const refusedExerciseIds: string[] = [];
   let targetCount = 0;
   let changed = false;
-  const pendingExits: { exerciseId: string; formatKey: ElementFormatKey; free: SessionDraftExercise }[] = [];
   const settleEntry = (exercise: SessionDraftExercise): SessionDraftExercise => {
     const circuit = circuitOfExercise(next.structure, exercise.id);
     if (circuit === undefined || exercise.type !== "EXERCISE" || previousCircuitId(exercise.id) === circuit.id) {
@@ -1008,8 +1005,10 @@ export function settleLayoutCircuitMembership(
     // PRE-9 C.4 (référence Formats §6) : entrée dans un Circuit porteur — paramètres compatibles repris,
     // le reste à compléter, sans conversion ni confirmation de perte.
     if ((circuit.format ?? null) !== null) {
-      // D-604 (25/11/2026) : un exercice libre entré dans le format garde ses valeurs libres, masquées (`freeValues`).
-      const entered = enterCarrier(withFreeValues(exercise), circuit);
+      // D-622 (1) (Hermann, 01/12/2026 ; réponse du 02/12/2026, 1) : paramètres du format, valeurs propres compatibles reprises, le reste
+      // à compléter ; rien n'est masqué ni marqué « à vérifier ». [D-604 (25/11/2026) : un exercice libre entré dans le format garde ses
+      // valeurs libres, masquées (`withFreeValues`) — remplacé le 02/12/2026 pour le Circuit porteur.]
+      const entered = enterCarrier(exercise, circuit);
       changed ||= entered !== exercise;
       return entered;
     }
@@ -1040,15 +1039,16 @@ export function settleLayoutCircuitMembership(
     return adapted;
   };
   const exercises = next.exercises.map((exercise) => {
-    // PRE-9 C.4 (référence Formats §13) : sortie d'un Circuit porteur vers un autre emplacement qu'un
-    // Circuit porteur — buy-in / buy-out libres d'office ; sinon choix (« Conserver » par défaut).
+    // D-622 (2) (Hermann, 01/12/2026 ; réponses du 02/12/2026, 3 et 4) : sortie d'un Circuit porteur vers un autre emplacement qu'un
+    // Circuit porteur — exercice libre avec tous ses paramètres (`leaveFormat`), sans choix ni message, pour tous les formats ; buy-in
+    // et buy-out de même. Vers un autre Circuit porteur : seule la règle d'entrée de celui-ci. Le dernier exercice sorti laisse le
+    // format vide, retiré par l'opération (`pruneEmpty`), comme un Circuit. [PRE-9 C.4 (§13) : buy-in / buy-out libres d'office ;
+    // sinon choix « Conserver le format » (par défaut) / « Adopter un format libre » — remplacé le 02/12/2026.]
     const before = previousCircuit(exercise.id);
     const after = circuitOfExercise(next.structure, exercise.id);
     if (before !== undefined && (before.format ?? null) !== null && after?.id !== before.id && (after?.format ?? null) === null && exercise.type === "EXERCISE") {
       changed = true;
-      if (!exitNeedsChoice(exercise)) return settleEntry(exitCarrier(exercise, before, "FREE"));
-      pendingExits.push({ exerciseId: exercise.id, formatKey: before.format!.key, free: settleEntry(exitCarrier(exercise, before, "FREE")) });
-      return settleEntry(exitCarrier(exercise, before, "KEEP"));
+      return settleEntry(leaveFormat(exercise));
     }
     // D-604 (Hermann, 25/11/2026 ; Formats § 9.7) : sortie d'un départ rapide — champs et valeurs d'un exercice libre (valeurs libres
     // conservées à l'entrée, sinon valeurs par défaut), rien n'est repris du bloc d'origine.
@@ -1070,7 +1070,6 @@ export function settleLayoutCircuitMembership(
     losses,
     targetCount,
     refusedExerciseIds,
-    pendingExits,
     reservePatch: reserveChanged
       ? { circuitSeriesReserve: reserve === undefined || Object.keys(reserve).length === 0 ? undefined : reserve }
       : {},

@@ -131,9 +131,11 @@ describe("point 5 — buy-in et buy-out fixés dans leur Circuit porteur (§6 po
   });
 
   it("VoiceOver « Monter » / « Descendre » : les emplacements interdits sont franchis, jamais refusés", () => {
-    // a monte : il ne passe pas avant le buy-in — il sort au-dessus du Circuit (choix de sortie §13).
+    // a monte : il ne passe pas avant le buy-in — il sort au-dessus du Circuit, libre, sans choix (D-622).
+    // [Remplacé le 02/12/2026 (D-622) : « (choix de sortie §13) » — ancienne attente `expect(up.status).toBe("FORMAT_EXIT_CHOICE")`.]
     const up = stepLayoutItem(draft(), ref("a"), "UP", newId);
-    expect(up.status).toBe("FORMAT_EXIT_CHOICE");
+    expect(up.status).toBe("APPLIED");
+    expect(up.status === "APPLIED" && up.draft.exercises.find((item) => item.id === "a")).not.toHaveProperty("format");
     // Le buy-in monte : il sort au-dessus du Circuit, libre.
     const inUp = stepLayoutItem(draft(), ref("in"), "UP", newId);
     expect(inUp.status === "APPLIED" && inUp.draft.structure!.elements.map((element) => (element.kind === "EXERCISE" ? element.exercise : element.kind))).toEqual([
@@ -146,7 +148,8 @@ describe("point 5 — buy-in et buy-out fixés dans leur Circuit porteur (§6 po
     const inDown = stepLayoutItem(draft(), ref("in"), "DOWN", newId);
     expect(inDown.status).toBe("APPLIED");
     expect(inDown.status === "APPLIED" && structureCircuits(inDown.draft.structure!)[0]!.exercises).toEqual(["a", "b"]);
-    // f2 descend : il ne passe pas après le buy-out ; il sort sous le Circuit.
-    expect(stepLayoutItem(draft(), ref("f2"), "DOWN", newId).status).toBe("FORMAT_EXIT_CHOICE");
+    // f2 descend : il ne passe pas après le buy-out ; il sort sous le Circuit, libre, sans choix (D-622).
+    // [Remplacé le 02/12/2026 (D-622) : ancienne attente `.status` « FORMAT_EXIT_CHOICE ».]
+    expect(stepLayoutItem(draft(), ref("f2"), "DOWN", newId).status).toBe("APPLIED");
   });
 });

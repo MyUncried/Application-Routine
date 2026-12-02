@@ -45,7 +45,7 @@ import { copyCircuitReserveEntry } from "./circuitMembership";
 import { duplicateActivity } from "./composition";
 import { circuitOfExercise, currentLayout, settleLayoutCircuitMembership, withLayout, type LayoutCircuitMembershipSettlement } from "./layoutOperations";
 import { memberRemovalBlock, zonesOrdered } from "./circuitRoles";
-import { circuitRoleOf, isSinglePassage, type CircuitRole, type ElementFormatKey } from "./formats";
+import { circuitRoleOf, isSinglePassage, type CircuitRole } from "./formats";
 import {
   analyzeLayoutStopPoints,
   isLayoutStopPointAllowed,
@@ -209,17 +209,11 @@ export type LayoutItemMoveOutcome =
       readonly conflict: LayoutRepetitionConflictInfo;
       readonly resolutions: Readonly<Record<TourBoundaryChoice, LayoutItemMoveResult>>;
     }
-  /**
-   * PRE-9 C.4 (référence Formats §13, CE-FMT-03) : un Exercice sort d'un Circuit porteur d'un Format ;
-   * « Conserver le format » (`KEEP`, par défaut) ou « Adopter un format libre » (`FREE`) ; « Annuler » :
-   * rien ne change. Chaque résolution est l'issue complète à appliquer.
+  /*
+   * [PRE-9 C.4 (référence Formats §13, CE-FMT-03) : `FORMAT_EXIT_CHOICE` — un Exercice sort d'un Circuit porteur d'un Format ;
+   * « Conserver le format » (`KEEP`, par défaut) ou « Adopter un format libre » (`FREE`) ; « Annuler » : rien ne change. Retiré le
+   * 02/12/2026 (D-622, Hermann) : l'exercice sorti devient libre, sans choix ni confirmation (`settleLayoutCircuitMembership`).]
    */
-  | {
-      readonly status: "FORMAT_EXIT_CHOICE";
-      readonly exerciseId: string;
-      readonly formatKey: ElementFormatKey;
-      readonly resolutions: Readonly<Record<"KEEP" | "FREE", LayoutItemMoveOutcome>>;
-    }
   /** Destination identique à la position actuelle : rien à faire. */
   | { readonly status: "UNCHANGED" }
   | { readonly status: "REFUSED"; readonly reason: LayoutItemMoveRefusal; readonly controlReason?: string };
@@ -274,20 +268,8 @@ export function moveLayoutItem(
   if (settlement.refusedExerciseIds.length > 0) {
     return { status: "REFUSED", reason: "FORMAT_INCOMPATIBLE" };
   }
-  // PRE-9 C.4 (§13) : sortie d'un Circuit porteur — choix demandé avant toute écriture.
-  const [exit] = settlement.pendingExits;
-  if (exit !== undefined) {
-    const resolve = (exercises: readonly SessionDraftExercise[]) => settleMove(draft, layout, moved, removed, exercises, settlement, source, destination, control);
-    return {
-      status: "FORMAT_EXIT_CHOICE",
-      exerciseId: exit.exerciseId,
-      formatKey: exit.formatKey,
-      resolutions: {
-        KEEP: resolve(settlement.exercises),
-        FREE: resolve(settlement.exercises.map((exercise) => (exercise.id === exit.exerciseId ? exit.free : exercise))),
-      },
-    };
-  }
+  // [PRE-9 C.4 (§13) : sortie d'un Circuit porteur — choix demandé avant toute écriture. Retiré le 02/12/2026 (D-622) : la sortie
+  // est réglée sans choix par `settleLayoutCircuitMembership` (exercice libre, tous ses paramètres).]
   return settleMove(draft, layout, moved, removed, settlement.exercises, settlement, source, destination, control);
 }
 

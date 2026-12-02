@@ -3179,30 +3179,9 @@ export function CompositionScreen({ sessionId = null, modal = false }: Compositi
           else settle?.release();
           return;
         }
-        case "FORMAT_EXIT_CHOICE": {
-          // PRE-9 C.4 (référence Formats §13, `11410:20123`) : « Conserver le format X » (principale, par
-          // défaut), « Adopter un format libre », « Annuler » (emplacement et paramètres antérieurs).
-          settle?.hold();
-          const exitTexts = strings.screens.composition.formatExit;
-          const formatName = strings.screens.sessionModels.cards[outcome.formatKey].title;
-          const name = draftRef.current.exercises.find((exercise) => exercise.id === outcome.exerciseId)?.name ?? "";
-          const replay = (choice: "KEEP" | "FREE") =>
-            runLayoutMoveRef.current(() => {
-              const again = run();
-              return again.status === "FORMAT_EXIT_CHOICE" ? again.resolutions[choice] : again;
-            }, settle);
-          Alert.alert(
-            exitTexts.title.replace("{format}", formatName),
-            exitTexts.message.replace("{name}", name).replace("{format}", formatName),
-            [
-              { text: exitTexts.keep.replace("{format}", formatName), style: "default", isPreferred: true, onPress: () => replay("KEEP") },
-              { text: exitTexts.free, onPress: () => replay("FREE") },
-              { text: exitTexts.cancel, style: "cancel", onPress: () => settle?.release() },
-            ],
-            { cancelable: true, onDismiss: () => settle?.release() },
-          );
-          return;
-        }
+        // [PRE-9 C.4 (référence Formats §13, `11410:20123`) : `FORMAT_EXIT_CHOICE` — dialogue « Conserver le format X » (principale, par
+        // défaut), « Adopter un format libre », « Annuler ». Retiré le 02/12/2026 (D-622, Hermann : « Aucun message à la sortie d'un
+        // format » ; dialogue et confirmation supprimés pour tous les formats) : la sortie s'applique comme un déplacement ordinaire.]
         case "REFUSED":
           settle?.release();
           announceLayoutRefusal(outcome.reason);

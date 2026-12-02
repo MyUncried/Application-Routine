@@ -84,7 +84,8 @@ function valuesOf(model: FormatModelKey, exercise: SessionDraftExercise): Moveme
       // Complément du 5 novembre 2026 (Hermann), §11, §14 : valeurs effectives de chaque série, sans réinitialisation.
       return { mode, cells: cells(), ...loadOn };
     case "DEATH_BY":
-      return { mode, start: firstNumber(rows), startIncrement: typeof settings.incrementPerRound === "number" ? settings.incrementPerRound : 1, loadKg: loadOf(loads[0]), ...loadOn };
+      // D-622, réponse de Hermann du 02/12/2026 (2) : incrément absent relu absent (case rouge à renseigner), jamais 1. [`: 1` — remplacé le 02/12/2026.]
+      return { mode, start: firstNumber(rows), startIncrement: typeof settings.incrementPerRound === "number" ? settings.incrementPerRound : null, loadKg: loadOf(loads[0]), ...loadOn };
     case "FOR_TIME":
       return forTimeValuesOf(parameters);
     case "PROGRESSION":
