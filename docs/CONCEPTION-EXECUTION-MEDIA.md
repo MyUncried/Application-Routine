@@ -30,12 +30,12 @@ Ces frames matérialisent les états visuels. Les règles fonctionnelles ci-dess
 ## 3. Bascule Information / Média
 
 - Le bouton de changement de face est placé en haut à droite de la carte concernée. [Remplacé le 26/11/2026, D-611 : plus de bouton de changement de face ; la permutation se fait par glissé horizontal.]
-- Son icône représente un **changement de face**.
-- Le bouton n’est affiché que si l’Exercice possède au moins un média.
+- Son icône représente un **changement de face**. [Remplacé le 26/11/2026, D-611 (2) : plus de bouton de changement de face ; la permutation se fait par glissé horizontal.]
+- Le bouton n’est affiché que si l’Exercice possède au moins un média. [Remplacé le 26/11/2026, D-611 (2) : plus de bouton de changement de face ; la permutation se fait par glissé horizontal.]
 - L’appui déclenche un **retournement 3D horizontal**.
 - Information → Média et Média → Information utilisent des sens de rotation opposés.
 - Le changement de face s’effectue uniquement avec ce bouton ; le swipe horizontal n’est pas utilisé pour retourner la carte. [Remplacé le 26/11/2026, D-611 : un glissé horizontal sur la zone concernée change de vue (cadran ↔ gros chiffres en haut ; infos ↔ média en bas) ; les boutons de bascule restent.]
-- Le bouton reste visible sur la face Média, au même emplacement fonctionnel.
+- Le bouton reste visible sur la face Média, au même emplacement fonctionnel. [Remplacé le 26/11/2026, D-611 (2) : plus de bouton de changement de face ; la permutation se fait par glissé horizontal.]
 - Les deux faces occupent la même zone et leur bascule ne doit pas déplacer le reste de l’écran.
 
 ## 4. Mémoire de l’état pendant une séance
