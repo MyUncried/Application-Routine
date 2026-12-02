@@ -33,9 +33,14 @@ import type { Database } from "../Database";
  * 5. Tout circuit restant : `recovery_seconds` = Récupération de son dernier exercice (Q8), sauf l'AMRAP à blocs (repos entre
  *    blocs) ; la Récupération du dernier exercice reste inchangée.
  *
+ * 6. Point d'arrêt situé dans un circuit qui devient un Format (D-618 : aucun Point dans un Format) : **déplacé après le Format**, dans
+ *    le conteneur du circuit (précision de D-626, Hermann, 02/12/2026, « Réponse B ») ; pour un AMRAP à blocs, après le circuit qui
+ *    contient le Format. Plusieurs Points au même endroit n'en font qu'un. Emplacement sans exercice après lui (fin de la séance, ou
+ *    fin d'un cycle joué une fois ; RM-219) : Point retiré — il n'était pas joué (Points d'un porteur ignorés par le moteur).
+ *
  * **Séance non migrée** (laissée intacte, listée dans `format_migration_issues`) : For time « À la suite » dont les séries d'un
  * mouvement diffèrent par la charge, ont un objectif non chiffré, dépassent la borne de saisie une fois totalisées, ou sont séparées
- * par un repos non nul ; Point d'arrêt dans un circuit qui devient un Format ; circuit porteur d'une nature inattendue ; circuit
+ * par un repos non nul ; circuit porteur d'une nature inattendue ; circuit
  * alterné mêlant exercices formatés et autres ; circuit alterné d'un seul exercice EMOM sans nom ni modèle ; données illisibles.
  *
  * Jamais touchée : la table `executions` (instantané figé et point de reprise de chaque exécution, Q6, D-625 (7)). Idempotente : schéma ajouté s'il manque ; un
@@ -158,7 +163,8 @@ type ActivityRow = {
   readonly format_settings: string | null;
   readonly source_movement_id: string;
 };
-type StopPointRow = { readonly session_id: string; readonly tour_id: string | null };
+type CycleRow = { readonly id: string; readonly session_id: string; readonly repeat_count: number };
+type StopPointRow = { readonly id: string; readonly session_id: string; readonly tour_id: string | null; readonly cycle_id: string | null; readonly position: number };
 
 type Settings = Record<string, number | number[]>;
 type ElementKey = (typeof MIGRATION_046_ELEMENT_FORMAT_KEYS)[number];
@@ -248,7 +254,6 @@ export type Migration046BlockReason =
   | "FOR_TIME_SEQUENCE_TARGET_NOT_NUMBER"
   | "FOR_TIME_SEQUENCE_TOTAL_OUT_OF_BOUNDS"
   | "FOR_TIME_SEQUENCE_REST_BETWEEN_SERIES"
-  | "STOP_POINT_IN_FORMAT"
   | "CARRIER_NATURE_UNEXPECTED"
   | "ALTERNATED_CIRCUIT_MIXED"
   | "ALTERNATED_CIRCUIT_SINGLE_EMOM"
@@ -260,7 +265,6 @@ export const MIGRATION_046_BLOCK_LABELS: Readonly<Record<Migration046BlockReason
   FOR_TIME_SEQUENCE_TARGET_NOT_NUMBER: "For time « à la suite » : objectif non chiffré (à renseigner ou à l'échec) parmi plusieurs séries, aucun total possible",
   FOR_TIME_SEQUENCE_TOTAL_OUT_OF_BOUNDS: "For time « à la suite » : total des séries au-delà de la borne de saisie (100 rép. ou 3 535 s)",
   FOR_TIME_SEQUENCE_REST_BETWEEN_SERIES: "For time « à la suite » : repos entre les séries non nul, joué aujourd'hui (non couvert par D-626, À CLARIFIER)",
-  STOP_POINT_IN_FORMAT: "Point d'arrêt dans un circuit qui devient un Format (D-618)",
   CARRIER_NATURE_UNEXPECTED: "Circuit porteur d'une nature que son format n'admet pas",
   ALTERNATED_CIRCUIT_MIXED: "Circuit alterné mêlant exercices formatés et autres exercices (D-620, cas bloquant du plan)",
   ALTERNATED_CIRCUIT_SINGLE_EMOM: "Circuit alterné d'un seul exercice EMOM, sans nom ni modèle d'origine",
@@ -308,6 +312,8 @@ type SessionPlan = {
   readonly removedTours: string[];
   /** Circuits gardés : nouveau `recovery_seconds` ; `clearFormat` : AMRAP à blocs, le circuit ne porte plus de format. */
   readonly tours: { readonly id: string; readonly recovery: number | null; readonly clearFormat: boolean }[];
+  /** Points d'arrêt d'un circuit devenu Format, déplacés après lui (précision de D-626, « Réponse B ») : conteneur du circuit, rang + 1. */
+  readonly movedStopPoints: { readonly tourId: string; readonly cycleId: string | null; readonly position: number; readonly atEnd: boolean }[];
   readonly changes: string[];
 };
 
@@ -339,6 +345,7 @@ function planSession(
   tours: readonly TourRow[],
   activities: readonly ActivityRow[],
   stopPoints: readonly StopPointRow[],
+  cycles: readonly CycleRow[],
   movementName: (activity: ActivityRow) => string,
   newId: () => string,
 ): { readonly blocks: Block[] } | { readonly plan: SessionPlan } {
@@ -346,7 +353,25 @@ function planSession(
   const formats: PlannedFormat[] = [];
   const removedTours: string[] = [];
   const keptTours: { id: string; recovery: number | null; clearFormat: boolean }[] = [];
+  const movedStopPoints: SessionPlan["movedStopPoints"] = [];
   const changes: string[] = [];
+  const moveStopPoints = (tour: TourRow) => {
+    const count = stopPoints.filter((point) => point.tour_id === tour.id).length;
+    if (count === 0) return;
+    // Taille du conteneur (rangs uniques, comptés avant transformation : un Format remplace un circuit au même rang).
+    const siblings = (cycleId: string | null) =>
+      activities.filter((row) => row.format_id === null && row.tour_id === null && row.cycle_id === cycleId).length +
+      tours.filter((row) => row.cycle_id === cycleId).length +
+      (cycleId === null ? cycles.length : 0);
+    const cycle = tour.cycle_id === null ? null : cycles.find((row) => row.id === tour.cycle_id);
+    const atEnd = tour.position + 1 >= siblings(tour.cycle_id) && (cycle === null || cycle === undefined || cycle.repeat_count <= 1);
+    movedStopPoints.push({ tourId: tour.id, cycleId: tour.cycle_id, position: tour.position + 1, atEnd });
+    changes.push(
+      atEnd
+        ? `Point d'arrêt dans ${circuitLabel(tour)} (${count}) → retiré : après le Format, aucun exercice ne le suit (RM-219 ; jamais joué)`
+        : `Point d'arrêt dans ${circuitLabel(tour)} (${count}) → déplacé après le Format (précision de D-626)`,
+    );
+  };
   const byPosition = (a: { position: number }, b: { position: number }) => a.position - b.position;
   // Exercices déjà rattachés à un Format (base déjà migrée, ou écrite par le dépôt) : jamais repris.
   const free = activities.filter((activity) => activity.format_id === null);
@@ -362,16 +387,11 @@ function planSession(
   for (const tour of [...tours].sort(byPosition)) {
     const members = membersOf(tour.id);
     const carried = isElementKey(tour.format_key) ? tour.format_key : null;
-    const hasStop = stopPoints.some((point) => point.tour_id === tour.id);
     const block = (reason: Migration046BlockReason) => blocks.push({ elementId: tour.id, reason });
     if (carried !== null) {
       members.forEach((member) => handledActivities.add(member.id));
       if (!CARRIER_NATURES[carried].includes(tour.nature)) {
         block("CARRIER_NATURE_UNEXPECTED");
-        continue;
-      }
-      if (hasStop) {
-        block("STOP_POINT_IN_FORMAT");
         continue;
       }
       const settings = decodeSettings(tour.format_settings);
@@ -386,11 +406,13 @@ function planSession(
           if (tour.repeat_count <= 1 && ((rest ?? 0) === 0 || rest === AMRAP_DEFAULT_REST)) {
             formats.push({ id: tour.id, place: placeOf(tour), key: "AMRAP", option: null, settings: container, ...origin, members: asMembers() });
             removedTours.push(tour.id);
+            moveStopPoints(tour);
             changes.push(`Circuit AMRAP ${circuitLabel(tour)} (1 bloc${(rest ?? 0) > 0 ? `, repos ${rest} s supprimé` : ""}) → Format AMRAP seul [${names(members)}]`);
           } else {
             const id = newId();
             formats.push({ id, place: { tourId: tour.id, cycleId: null, position: 0 }, key: "AMRAP", option: null, settings: container, originModel: "AMRAP", name: null, members: asMembers() });
             keptTours.push({ id: tour.id, recovery: rest ?? null, clearFormat: true });
+            moveStopPoints(tour);
             changes.push(`Circuit AMRAP ${circuitLabel(tour)} (${tour.repeat_count} blocs, repos ${rest ?? 0} s) → circuit groupé de ${tour.repeat_count} tours contenant un Format AMRAP [${names(members)}], récupération du circuit ${rest ?? 0} s`);
           }
           break;
@@ -400,6 +422,7 @@ function planSession(
           if (tour.nature !== "TOURS") {
             formats.push({ id: tour.id, place: placeOf(tour), key: "FOR_TIME", option: null, settings: container, ...origin, members: asMembers() });
             removedTours.push(tour.id);
+            moveStopPoints(tour);
             changes.push(`For time en alternance ${circuitLabel(tour)} (${tour.repeat_count} tours) → Format For time [${names(members)}]`);
             break;
           }
@@ -426,6 +449,7 @@ function planSession(
             members: asMembers((_activity, index) => ({ parameters: ok[index]!.parameters, total: ok[index]!.total })),
           });
           removedTours.push(tour.id);
+            moveStopPoints(tour);
           const detail = members
             .map((member, index) => {
               const total = ok[index]!.total;
@@ -439,6 +463,7 @@ function planSession(
           const container = defined({ intervalSeconds: num(settings, "windowSeconds"), intervalsSeconds: list(settings, "windowsSeconds"), rounds: tour.repeat_count });
           formats.push({ id: tour.id, place: placeOf(tour), key: "EMOM", option: "SHARED_INTERVAL", settings: container, ...origin, members: asMembers() });
           removedTours.push(tour.id);
+            moveStopPoints(tour);
           changes.push(`EMOM « dans chaque intervalle » ${circuitLabel(tour)} (${tour.repeat_count} tours) → Format EMOM ${OPTION_LABEL.SHARED_INTERVAL} [${names(members)}]`);
           break;
         }
@@ -448,6 +473,7 @@ function planSession(
           const option = alternated ? "IN_SEQUENCE" : "SHARED_INTERVAL";
           formats.push({ id: tour.id, place: placeOf(tour), key: "DEATH_BY", option, settings: container, ...origin, members: asMembers() });
           removedTours.push(tour.id);
+            moveStopPoints(tour);
           changes.push(`Death by ${alternated ? "en alternance" : "« dans chaque intervalle »"} ${circuitLabel(tour)} → Format Death by ${OPTION_LABEL[option]} [${names(members)}]`);
           break;
         }
@@ -465,10 +491,6 @@ function planSession(
         block("ALTERNATED_CIRCUIT_SINGLE_EMOM");
         continue;
       }
-      if (hasStop) {
-        block("STOP_POINT_IN_FORMAT");
-        continue;
-      }
       const first = ownSettings(members[0]!);
       formats.push({
         id: tour.id,
@@ -481,6 +503,7 @@ function planSession(
         members: members.map((activity) => ({ activity, settings: ownSettings(activity) })),
       });
       removedTours.push(tour.id);
+            moveStopPoints(tour);
       changes.push(`Circuit alterné d'exercices EMOM ${circuitLabel(tour)} (${tour.repeat_count} tours) → Format EMOM ${OPTION_LABEL.IN_SEQUENCE} [${names(members)}]`);
       continue;
     }
@@ -538,7 +561,7 @@ function planSession(
     const where = activity.tour_id !== null ? " (dans un circuit)" : activity.cycle_id !== null ? " (dans un cycle)" : "";
     changes.push(`Exercice ${KEY_LABEL[key]} ${movementName(activity)}${where} → Format ${KEY_LABEL[key]} à un mouvement${option !== null ? ` ${OPTION_LABEL[option]}` : ""}`);
   }
-  return blocks.length > 0 ? { blocks } : { plan: { formats, removedTours, tours: keptTours, changes } };
+  return blocks.length > 0 ? { blocks } : { plan: { formats, removedTours, tours: keptTours, movedStopPoints, changes } };
 }
 
 // ---------------------------------------------------------------------------
@@ -574,7 +597,8 @@ export async function applyMigration046(transaction: Database, options: Migratio
             post_activity_recovery_seconds, post_activity_recovery_present, format_key, format_settings, source_movement_id
      FROM activities`,
   );
-  const stopPoints = await transaction.getAllAsync<StopPointRow>("SELECT session_id, tour_id FROM session_stop_points");
+  const cycles = await transaction.getAllAsync<CycleRow>("SELECT id, session_id, repeat_count FROM cycles");
+  const stopPoints = await transaction.getAllAsync<StopPointRow>("SELECT id, session_id, tour_id, cycle_id, position FROM session_stop_points ORDER BY rowid");
   const movements = new Map((await transaction.getAllAsync<{ id: string; name: string }>("SELECT id, name FROM movements")).map((row) => [row.id, row.name]));
   const movementName = (activity: ActivityRow) => movements.get(activity.source_movement_id) ?? activity.source_movement_id;
   const activityCountBefore = activities.length;
@@ -596,7 +620,7 @@ export async function applyMigration046(transaction: Database, options: Migratio
     }
     let outcome: ReturnType<typeof planSession>;
     try {
-      outcome = planSession(own(tours), sessionActivities, own(stopPoints), movementName, newId);
+      outcome = planSession(own(tours), sessionActivities, own(stopPoints), own(cycles), movementName, newId);
     } catch (error) {
       if (!(error instanceof UnreadableData)) throw error;
       outcome = { blocks: [{ elementId: session.id, reason: "DATA_UNREADABLE" }] };
@@ -652,6 +676,18 @@ export async function applyMigration046(transaction: Database, options: Migratio
             "UPDATE activities SET execution_parameters = ?, series_count = 1, duration_seconds = ?, repetition_count = ?, pause_seconds = ? WHERE id = ? AND session_id = ?",
             [JSON.stringify(member.parameters), scalars.duration, scalars.repetitions, scalars.pause, member.activity.id, session.id],
           );
+        }
+      }
+    }
+    // Points d'arrêt déplacés avant la suppression du circuit (qui les emporterait) ; un Point déjà présent à l'arrivée est gardé seul.
+    for (const move of plan.movedStopPoints) {
+      const inside = own(stopPoints).filter((point) => point.tour_id === move.tourId);
+      const occupied = own(stopPoints).some((point) => point.tour_id === null && (point.cycle_id ?? null) === move.cycleId && point.position === move.position);
+      for (const [index, point] of inside.entries()) {
+        if (index === 0 && !occupied && !move.atEnd) {
+          await transaction.runAsync("UPDATE session_stop_points SET tour_id = NULL, cycle_id = ?, position = ? WHERE id = ?", [move.cycleId, move.position, point.id]);
+        } else {
+          await transaction.runAsync("DELETE FROM session_stop_points WHERE id = ?", [point.id]);
         }
       }
     }

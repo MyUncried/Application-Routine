@@ -113,3 +113,11 @@ Modifiés : `src/domain/sessions/formatObjectConversion.ts`, `formatObjectRules.
 ## Commit final et état Git
 
 Un commit sur `feat/format-objet` (code, tests, documentation, ce rapport et le rapport de simulation), non poussé. Hash : voir le compte rendu de livraison (`git log -1`). État Git attendu après le commit : arbre propre pour les fichiers du lot.
+
+## Complément — validation de Hermann et « Réponse B » (02/12/2026)
+
+- Hermann : « Réponse B. Validé ». Étape 2 validée sur sa copie ; À CLARIFIER 1, 2, 4 et 5 acceptés tels quels.
+- À CLARIFIER 3 tranché (classe B, recopié dans le registre ch. 07, précision datée de D-626) : « un point d'arrêt placé dans un circuit qui devient un Format est déplacé après le Format ». Appliqué dans la migration 046 (encore non livrée) et dans la conversion du domaine (`movedStopPoints`) : le Point va dans le conteneur du circuit, au rang qui suit ; pour un AMRAP à blocs, après le circuit qui contient le Format ; plusieurs Points au même endroit n'en font qu'un.
+- Interprétation technique (à confirmer si besoin) : si « après le Format » est la fin de la séance (ou la fin d'un cycle joué une fois), l'emplacement n'est pas admis (RM-219 : un exercice doit suivre) ; le Point est retiré. Il n'était pas joué (le moteur actuel ignore les Points d'un circuit porteur) et un Point final ne l'est jamais. C'est le cas de la séance réelle « AMRAP Équilibre sur un pied » (porteur seul élément de la séance).
+- Simulation relancée sur la base de Hermann : **13 séances migrées, 18 sans format, 0 non migrée**, 21 Formats ; contrôles inchangés (sauvegarde, restauration, exécutions intactes, idempotence). `migration046.realCopy` : PASS.
+- Tests : `formatObject.step1` 63 verts (Point déplacé, Points multiples, Point en fin de séance retiré) ; `migration046.formatObject` 9 verts (Point déplacé après le circuit, Point en fin de séance retiré, forme réelle).

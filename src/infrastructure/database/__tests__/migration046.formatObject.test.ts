@@ -135,6 +135,9 @@ function fixtures(): readonly Fixture[] {
   const emomSequence = built("ems", "EMOM", 2, { execution: "SEQUENCE" });
   const stopCarrier = built("stp", "AMRAP", 2, { blockCount: 2, restBetweenBlocksSeconds: 120 });
   const stopCarrierId = stopCarrier[0]!.kind === "CIRCUIT" ? stopCarrier[0]!.circuit.id : "";
+  // Forme de la base réelle de Hermann (« AMRAP Équilibre sur un pied ») : porteur AMRAP seul élément, Point d'arrêt intérieur.
+  const stopAtEnd = built("stq", "AMRAP", 2, { blockCount: 2, restBetweenBlocksSeconds: 120 });
+  const stopAtEndId = stopAtEnd[0]!.kind === "CIRCUIT" ? stopAtEnd[0]!.circuit.id : "";
   return [
     session("amrap-1", built("am1", "AMRAP", 1)),
     session("amrap-blocks-buy-in", amrapBlocks),
@@ -164,16 +167,15 @@ function fixtures(): readonly Fixture[] {
         },
       },
     ]),
-    session("stop-point-in-carrier", stopCarrier, [{ id: "p-1", circuitId: stopCarrierId, position: 1 }]),
+    session("stop-point-in-carrier", [...stopCarrier, { kind: "EXERCISE", exercise: base("after-1") }], [{ id: "p-1", circuitId: stopCarrierId, position: 1 }]),
+    session("stop-point-at-end", stopAtEnd, [{ id: "p-2", circuitId: stopAtEndId, position: 1 }]),
   ];
 }
 
 /** Séances transformées avec perte assumée (D-626 (4), (5)). */
-const LOSSY = new Set(["amrap-1-block-rest-120", "for-time-sequence"]);
-const BLOCKED = new Map([
-  ["for-time-sequence-loads", "FOR_TIME_SEQUENCE_LOADS_DIFFER"],
-  ["stop-point-in-carrier", "STOP_POINT_IN_FORMAT"],
-]);
+// Précision de D-626 (Hermann, 02/12/2026, « Réponse B ») : le Point d'arrêt d'un porteur est déplacé après le Format.
+const LOSSY = new Set(["amrap-1-block-rest-120", "for-time-sequence", "stop-point-in-carrier", "stop-point-at-end"]);
+const BLOCKED = new Map([["for-time-sequence-loads", "FOR_TIME_SEQUENCE_LOADS_DIFFER"]]);
 
 async function seedMovements(database: Database, all: readonly Fixture[]): Promise<void> {
   const ids = new Set(all.flatMap((fixture) => structureExercises(fixture.structure).map((exercise) => exercise.sourceMovementId!)));
@@ -214,7 +216,11 @@ async function referenceReads(all: readonly Fixture[]) {
   return new Map(await Promise.all(all.map(async (fixture) => [fixture.id, (await repository.findStructuredById(fixture.id))!] as const)));
 }
 
-const normalized = (structure: SessionStructure<Activity>) => mapStructure(structure, (exercise) => ({ ...exercise, executionParameters: normalizeEffective(exercise.executionParameters) }));
+// Les Points d'arrêt reçoivent un nouvel identifiant à chaque enregistrement (comportement du dépôt antérieur au lot) : comparés sans lui.
+const normalized = (structure: SessionStructure<Activity>) => {
+  const mapped = mapStructure(structure, (exercise) => ({ ...exercise, executionParameters: normalizeEffective(exercise.executionParameters) }));
+  return { ...mapped, stopPoints: mapped.stopPoints.map(({ id: _id, ...point }) => point) };
+};
 
 /** Utilisateur local propre à chaque base : comparé hors identifiant. */
 const withoutOwner = <T extends { readonly ownerId: string }>(value: T | null | undefined): T | null => (value ? { ...value, ownerId: "" } : null);
@@ -278,6 +284,14 @@ describe("migration 046 — Format objet (D-618 à D-626) sur SQLite réelle", (
       ["DEATH_BY", true, false],
       ["FOR_TIME", false, true],
     ]);
+    // « Réponse B » : Point d'arrêt du porteur AMRAP à blocs déplacé après le circuit qui contient le Format (niveau principal, rang 1),
+    // suivi d'un exercice ; un Point qui se retrouverait en fin de séance est retiré (RM-219, jamais joué).
+    expect(await database.getAllAsync("SELECT tour_id, cycle_id, position FROM session_stop_points WHERE session_id = 'stop-point-in-carrier'")).toEqual([
+      { tour_id: null, cycle_id: null, position: 1 },
+    ]);
+    expect(await database.getAllAsync("SELECT id FROM session_stop_points WHERE session_id = 'stop-point-at-end'")).toEqual([]);
+    expect(of("stop-point-at-end").map((row) => [row.key, row.inCircuit])).toEqual([["AMRAP", true]]);
+    expect(of("stop-point-in-carrier").map((row) => [row.key, row.inCircuit])).toEqual([["AMRAP", true]]);
     // Q8 : récupération du circuit = celle de son dernier exercice (gardée sur l'exercice).
     expect(await database.getAllAsync("SELECT recovery_seconds FROM tours WHERE id = 'grouped-1'")).toEqual([{ recovery_seconds: 90 }]);
 
@@ -314,6 +328,7 @@ describe("migration 046 — Format objet (D-618 à D-626) sur SQLite réelle", (
       // Perte assumée : la lecture est celle de la conversion du domaine (D-626), abaissée.
       const lowered = formatToLegacy(legacyToFormatStructure(expected.structure));
       if (lowered.status !== "LOWERED") throw new Error("abaissement attendu");
+      expect(read!.structure.stopPoints).toEqual(lowered.structure.stopPoints);
       expect(read!.structure.elements).toEqual(
         lowered.structure.elements.map((element) =>
           element.kind === "CIRCUIT" ? { ...element, circuit: { ...element.circuit, exercises: element.circuit.exercises.map((exercise, rank) => ({ ...exercise, structuralPosition: "IN_TOUR", position: rank })) } } : element,

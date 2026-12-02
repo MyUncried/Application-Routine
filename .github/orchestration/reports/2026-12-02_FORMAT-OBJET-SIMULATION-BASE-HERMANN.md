@@ -1,4 +1,4 @@
-<!-- Rapport produit par `node scripts/format-objet-dry-run.mjs <copie> --out <fichier>` sur la copie de la base de l'iPhone fournie par Hermann le 02/12/2026 (version 45 ; empreinte SHA-256 du fichier fourni : 9f7488874379bfa3d6f6a6abde3091316cb095244d36f76259d3de8d3712cb0b, inchangée après la simulation). La base elle-même n'est pas committée. Contrôle complémentaire : `migration046.realCopy.test.ts` (variable KODJO_DB_COPY) — les 31 séances relues par le dépôt après migration sont identiques à l'ancienne lecture : PASS. Les 396 violations de clés étrangères préexistantes (phases, zones et médias de mouvements supprimés) sont hors périmètre du lot et non corrigées. -->
+<!-- Rapport produit par `node scripts/format-objet-dry-run.mjs <copie> --out <fichier>` sur la copie de la base de l'iPhone fournie par Hermann le 02/12/2026 (version 45 ; empreinte SHA-256 du fichier fourni : 9f7488874379bfa3d6f6a6abde3091316cb095244d36f76259d3de8d3712cb0b, inchangée après la simulation). La base n'est pas committée. Mise à jour après la « Réponse B » de Hermann (point d'arrêt d'un circuit devenu Format déplacé après le Format ; ici, seul élément de la séance, il serait en fin de séance, emplacement non admis par RM-219 : retiré, il n'était pas joué). Contrôle complémentaire `migration046.realCopy.test.ts` (KODJO_DB_COPY) : les 31 séances relues par le dépôt après migration sont celles de la conversion : PASS. Les 396 violations de clés étrangères préexistantes (phases, zones et médias de mouvements supprimés) sont hors périmètre et non corrigées. -->
 
 # Simulation de la migration 046 (Format objet) — 2026-12-02
 
@@ -9,14 +9,14 @@ Base : `kodjo-export-20261202-083539.db` (copie de travail temporaire ; le fichi
 | | Nombre |
 |---|---|
 | Séances | 31 |
-| Migrées (au moins un Format créé) | 12 |
+| Migrées (au moins un Format créé) | 13 |
 | Sans format (seule la récupération des circuits est reprise) | 18 |
-| **Non migrées, à arbitrer** | **1** |
-| Formats créés | 20 |
+| **Non migrées, à arbitrer** | **0** |
+| Formats créés | 21 |
 
 ## Contrôles
 
-- Sauvegarde automatique : copie `kodjo.db.bak-v45-20261202T074637778Z` créée et contrôlée.
+- Sauvegarde automatique : copie `kodjo.db.bak-v45-20261202T081210038Z` créée et contrôlée.
 - Restauration : la copie se rouvre en version 45, tables de séances identiques à la base d'origine : **OK**.
 - Exercices : 111 avant, 111 après ; séances 31 → 31 ; cycles 7 → 7 ; circuits 38 → 27 (circuits porteurs remplacés par des Formats).
 - Clés étrangères : aucune violation nouvelle ; 396 violation(s) préexistante(s), hors des tables de la migration, laissées telles quelles (movement_phases → movements : 2, movement_body_zones → movements : 393, movement_media → movements : 1).
@@ -25,17 +25,7 @@ Base : `kodjo-export-20261202-083539.db` (copie de travail temporaire ; le fichi
 
 ## Séances non migrées (à arbitrer)
 
-### AMRAP Équilibre sur un pied
-
-- Point d'arrêt dans un circuit qui devient un Format (D-618) (élément `42af68c9-a110-493b-9c70-76e2708264f8`)
-
-Forme actuelle (inchangée) :
-
-- **Circuit groupé × 2** (modèle AMRAP) · porteur AMRAP {blockSeconds: 600, restBetweenBlocksSeconds: 120}
-  - Balasana (posture de l’enfant) — 12 s · AMRAP {circuitRole: 1, incrementPerRound: 5} · récup. 30 s
-  - Équilibre sur un pied — 12 s (charges 10 kg) · AMRAP {incrementPerRound: 1} · récup. 5 s
-- Points d'arrêt : 1
-
+Aucune.
 ## Diagnostic EMOM (listes d'intervalles)
 
 Aujourd'hui, le moteur ne joue que l'intervalle de base ; à l'étape 3, il jouera la liste par tour ou par série. Seuls les EMOM qui portent une liste sont listés.
@@ -128,6 +118,25 @@ Après :
 
 - **Format For time** {rounds: 1}
   - Bitilasana (vache) — 10 rép. · For time
+
+### AMRAP Équilibre sur un pied
+
+- Point d'arrêt dans 42af68c9-a110-493b-9c70-76e2708264f8 (1) → retiré : après le Format, aucun exercice ne le suit (RM-219 ; jamais joué)
+- Circuit AMRAP 42af68c9-a110-493b-9c70-76e2708264f8 (2 blocs, repos 120 s) → circuit groupé de 2 tours contenant un Format AMRAP [Balasana (posture de l’enfant), Équilibre sur un pied], récupération du circuit 120 s
+
+Avant :
+
+- **Circuit groupé × 2** (modèle AMRAP) · porteur AMRAP {blockSeconds: 600, restBetweenBlocksSeconds: 120}
+  - Balasana (posture de l’enfant) — 12 s · AMRAP {circuitRole: 1, incrementPerRound: 5} · récup. 30 s
+  - Équilibre sur un pied — 12 s (charges 10 kg) · AMRAP {incrementPerRound: 1} · récup. 5 s
+- Points d'arrêt : 1
+
+Après :
+
+- **Circuit groupé × 2** (modèle AMRAP) · récup. du circuit 120 s
+  - **Format AMRAP** {durationSeconds: 600}
+    - Balasana (posture de l’enfant) — 12 s · AMRAP {circuitRole: 1, incrementPerRound: 5} · récup. 30 s
+    - Équilibre sur un pied — 12 s (charges 10 kg) · AMRAP {incrementPerRound: 1} · récup. 5 s
 
 ### For time
 

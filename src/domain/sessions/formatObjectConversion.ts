@@ -46,7 +46,8 @@
  *   alterné dont les exercices formatés deviennent des Formats à un mouvement : D-620 les refuse, la validation le signale
  *   (`FORMAT_IN_ALTERNATED_CIRCUIT`) — cas bloquant du plan, à reprendre par l'utilisateur.
  * - Un Point d'arrêt situé dans un ancien circuit porteur reste attaché à l'identité du Format (ou du circuit d'un AMRAP à blocs) :
- *   D-618 l'interdit, la validation le signale (`FORMAT_STOP_POINT_INSIDE`) ; aucun Point n'est déplacé ni supprimé.
+ *   D-618 l'interdit, la validation le signale (`FORMAT_STOP_POINT_INSIDE`) ; aucun Point n'est déplacé ni supprimé. [Remplacé le
+ *   02/12/2026 (précision de D-626, Hermann, « Réponse B ») : le Point est déplacé après le Format (`movedStopPoints`).]
  * - Un circuit porteur d'une nature non admise par son format, ou d'une clé ancienne (Tabata, 30/30), n'existe pas dans les données
  *   produites par l'application : le premier est converti selon sa nature et ses réglages inconnus sont signalés ; le second est lu
  *   comme un circuit standard (le format d'une clé ancienne se relit libre, registre).
@@ -144,8 +145,6 @@ export type LegacyConversionBlockReason =
   | "FOR_TIME_SEQUENCE_TOTAL_OUT_OF_BOUNDS"
   /** Repos entre les séries non nul : joué aujourd'hui entre deux séries ; D-626 n'en dit rien (À CLARIFIER). */
   | "FOR_TIME_SEQUENCE_REST_BETWEEN_SERIES"
-  /** D-618 : Point d'arrêt dans un circuit qui devient un Format (ou dont les membres changent). */
-  | "STOP_POINT_IN_FORMAT"
   /** Circuit porteur d'une nature que son format n'admet pas (jamais produit par l'application). */
   | "CARRIER_NATURE_UNEXPECTED"
   /** D-620 : circuit alterné mêlant exercices formatés et autres exercices (cas bloquant du plan). */
@@ -225,9 +224,6 @@ export function legacyConversionBlocks<E extends ConvertibleExercise, P extends 
       else if (circuit.exercises.length === 1 && (circuit.originModel ?? null) === null && (circuit.name ?? null) === null) {
         blocks.push({ elementId: circuit.id, reason: "ALTERNATED_CIRCUIT_SINGLE_EMOM" });
       }
-    }
-    if (circuitBecomesFormat(circuit) && structure.stopPoints.some((point) => point.circuitId === circuit.id)) {
-      blocks.push({ elementId: circuit.id, reason: "STOP_POINT_IN_FORMAT" });
     }
   }
   return blocks;
@@ -419,7 +415,43 @@ function circuitToComposed<E extends ConvertibleExercise>(circuit: StructureCirc
   return { kind: "CIRCUIT", circuit: standardCircuit(circuit) };
 }
 
-/** Ancien modèle → modèle cible (voir l'en-tête) ; Points d'arrêt inchangés. */
+/**
+ * Précision de D-626 (Hermann, 02/12/2026, « Réponse B ») : un Point d'arrêt placé dans un circuit qui devient un Format (D-618 : aucun
+ * Point dans un Format) est déplacé après le Format, dans le conteneur du circuit (AMRAP à blocs : après le circuit qui contient le
+ * Format) ; plusieurs Points au même endroit n'en font qu'un (le premier). Un emplacement sans exercice après lui (fin de la séance,
+ * ou fin d'un cycle joué une fois) n'est pas admis (RM-219) : le Point y est retiré — il n'était pas joué (le moteur ignore les Points
+ * d'un circuit porteur) et un Point final ne l'est jamais. Les autres Points sont inchangés.
+ */
+function movedStopPoints<E extends ConvertibleExercise, P extends StructureStopPointLocation>(structure: SessionStructure<E, P>): readonly P[] {
+  const targets = new Map<string, { readonly cycleId: string | null; readonly position: number; readonly atEnd: boolean }>();
+  structure.elements.forEach((element, index) => {
+    if (element.kind === "CIRCUIT" && circuitBecomesFormat(element.circuit)) {
+      targets.set(element.circuit.id, { cycleId: null, position: index + 1, atEnd: index + 1 === structure.elements.length });
+    }
+    if (element.kind === "CYCLE") {
+      element.cycle.members.forEach((member, rank) => {
+        if (member.kind === "CIRCUIT" && circuitBecomesFormat(member.circuit)) {
+          targets.set(member.circuit.id, { cycleId: element.cycle.id, position: rank + 1, atEnd: rank + 1 === element.cycle.members.length && element.cycle.repeatCount <= 1 });
+        }
+      });
+    }
+  });
+  if (!structure.stopPoints.some((point) => point.circuitId !== null && targets.has(point.circuitId))) return structure.stopPoints;
+  const key = (point: { readonly circuitId: string | null; readonly cycleId?: string | null; readonly position: number }) => `${point.circuitId ?? ""}|${point.cycleId ?? ""}|${point.position}`;
+  const taken = new Set(structure.stopPoints.filter((point) => point.circuitId === null || !targets.has(point.circuitId)).map(key));
+  return structure.stopPoints.flatMap((point): P[] => {
+    const target = point.circuitId === null ? undefined : targets.get(point.circuitId);
+    if (target === undefined) return [point];
+    if (target.atEnd) return [];
+    const { cycleId: _cycle, ...rest } = point as P & { readonly cycleId?: string | null };
+    const moved = { ...rest, circuitId: null, ...(target.cycleId !== null ? { cycleId: target.cycleId } : {}), position: target.position } as unknown as P;
+    if (taken.has(key(moved))) return [];
+    taken.add(key(moved));
+    return [moved];
+  });
+}
+
+/** Ancien modèle → modèle cible (voir l'en-tête) ; Points d'arrêt inchangés, sauf ceux d'un circuit devenu Format (`movedStopPoints`). */
 export function legacyToFormatStructure<E extends ConvertibleExercise, P extends StructureStopPointLocation>(structure: SessionStructure<E, P>): ComposedStructure<E, P> {
   return {
     elements: structure.elements.map((element): ComposedElement<E> => {
@@ -443,7 +475,7 @@ export function legacyToFormatStructure<E extends ConvertibleExercise, P extends
         }
       }
     }),
-    stopPoints: structure.stopPoints,
+    stopPoints: movedStopPoints(structure),
   };
 }
 

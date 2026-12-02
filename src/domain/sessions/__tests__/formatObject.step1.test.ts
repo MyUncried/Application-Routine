@@ -231,7 +231,7 @@ describe("legacyToFormatStructure — reconnaissance des sorties réelles des co
     expect(formatToLegacy(mixed)).toEqual({ status: "LOWERED", structure: { elements: [{ kind: "CIRCUIT", circuit: { id: "k", nature: "SERIES", repeatCount: 4, exercises: [emom("a"), base("b")] } }], stopPoints: [] } });
   });
 
-  it("cycle : exercice formaté direct et circuit porteur deviennent des Formats du cycle ; Point d'arrêt d'un ancien porteur gardé et signalé (D-618)", () => {
+  it("cycle : exercice formaté direct et circuit porteur deviennent des Formats du cycle ; Point d'arrêt d'un ancien porteur déplacé après le Format (précision de D-626, « Réponse B »)", () => {
     const carrier = built(byLabel("EMOM, dans chaque intervalle"))[0]!;
     if (carrier.kind !== "CIRCUIT") throw new Error("circuit attendu");
     const single = built(byLabel("AMRAP, 1 mouvement"))[0]!;
@@ -244,9 +244,13 @@ describe("legacyToFormatStructure — reconnaissance des sorties réelles des co
     const cycle = only(composed);
     if (cycle.kind !== "CYCLE") throw new Error("cycle attendu");
     expect(cycle.cycle.members.map((member) => member.kind)).toEqual(["FORMAT", "FORMAT"]);
-    expect(composed.stopPoints).toEqual(legacy.stopPoints);
-    expect(composedViolations(composed)).toContainEqual({ code: "FORMAT_STOP_POINT_INSIDE", elementId: carrier.circuit.id });
-    expect(formatToLegacy(composed)).toEqual({ status: "LOWERED", structure: legacy });
+    // [Point gardé dans le Format et signalé — remplacé le 02/12/2026 (Hermann, « Réponse B ») : déplacé après le Format.]
+    expect(composed.stopPoints).toEqual([{ id: "p", circuitId: null, cycleId: "y", position: 2 }]);
+    expect(composedViolations(composed).map((violation) => violation.code)).not.toContain("FORMAT_STOP_POINT_INSIDE");
+    expect(formatToLegacy(composed)).toEqual({ status: "LOWERED", structure: { ...legacy, stopPoints: composed.stopPoints } });
+    // Plusieurs Points dans le même porteur, ou un Point déjà présent à l'arrivée : un seul Point après le Format.
+    const crowded = legacyToFormatStructure({ ...legacy, stopPoints: [{ id: "p", circuitId: carrier.circuit.id, position: 1 }, { id: "q", circuitId: carrier.circuit.id, position: 2 }, { id: "r", circuitId: null, cycleId: "y", position: 2 }] });
+    expect(crowded.stopPoints).toEqual([{ id: "r", circuitId: null, cycleId: "y", position: 2 }]);
   });
 });
 
@@ -399,10 +403,15 @@ describe("legacyConversionBlocks — séances non migrées, listées pour arbitr
     expect(formatToLegacy(legacyToFormatStructure(blocked))).toEqual({ status: "LOWERED", structure: blocked });
   });
 
-  it("Point d'arrêt dans un circuit porteur ; circuit alterné mêlant EMOM et exercice libre ; aucune cause pour les sorties des constructeurs", () => {
+  it("Point d'arrêt dans un circuit porteur : convertible (déplacé, « Réponse B ») ; circuit alterné mêlant EMOM et exercice libre ; aucune cause pour les sorties des constructeurs", () => {
     const carrier = built(byLabel("AMRAP, 3 blocs, buy-in"))[0]!;
     if (carrier.kind !== "CIRCUIT") throw new Error("circuit attendu");
-    expect(legacyConversionBlocks({ elements: [carrier], stopPoints: [{ id: "p", circuitId: carrier.circuit.id, position: 1 }] })).toEqual([{ elementId: carrier.circuit.id, reason: "STOP_POINT_IN_FORMAT" }]);
+    const withPoint = { elements: [carrier], stopPoints: [{ id: "p", circuitId: carrier.circuit.id, position: 1 }] };
+    expect(legacyConversionBlocks(withPoint)).toEqual([]);
+    // Seul élément : après le Format, aucun exercice ne suit (RM-219) — Point retiré (jamais joué dans un porteur).
+    expect(legacyToFormatStructure(withPoint).stopPoints).toEqual([]);
+    const followed = { elements: [carrier, { kind: "EXERCISE" as const, exercise: base("after") }], stopPoints: withPoint.stopPoints };
+    expect(legacyToFormatStructure(followed).stopPoints).toEqual([{ id: "p", circuitId: null, position: 1 }]);
     const emom = { ...base("e", repetitionParameters(10, 4, 0)), format: { key: "EMOM" as const, settings: { intervalSeconds: 45 } } };
     expect(legacyConversionBlocks({ elements: [{ kind: "CIRCUIT", circuit: { id: "k", nature: "SERIES", repeatCount: 4, exercises: [emom, base("b")] } }], stopPoints: [] })).toEqual([
       { elementId: "k", reason: "ALTERNATED_CIRCUIT_MIXED" },

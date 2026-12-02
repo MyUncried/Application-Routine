@@ -57,7 +57,8 @@ describe("migration 046 sur une copie de base réelle (KODJO_DB_COPY)", () => {
             id,
             comparable({ ...expected, stopPoints: [] }).elements.map((element) => JSON.stringify(element, ["kind", "id", "exercise", "circuit", "cycle", "members", "exercises", "format", "key", "settings", "repeatCount", "nature", "executionParameters", "series", "target", "value", "count", "rows", "loadKg", "postActivityRecoverySeconds"])),
           ]);
-          expect(after.stopPoints).toEqual(legacy.stopPoints);
+          // Points d'arrêt : ceux de la conversion (« Réponse B » : déplacé après le Format, ou retiré en fin de séance).
+          expect(after.stopPoints).toEqual(lowered !== null && lowered.status === "LOWERED" ? lowered.structure.stopPoints : legacy.stopPoints);
         }
       } finally {
         database.close();
