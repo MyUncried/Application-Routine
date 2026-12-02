@@ -161,3 +161,52 @@ Ces réponses lèvent les points 1 et 2 de « À CLARIFIER ». Les points 3 (cir
 `src/features/execution/ExecutionScreen.tsx`, `src/features/execution/__tests__/ExecutionScreen.abandonFormat.d635.test.tsx`, `ExecutionScreen.amrap.pre11.test.tsx`, `ExecutionScreen.deathBy.pre11.test.tsx`, `ExecutionScreen.emom.pre11.test.tsx`, `ExecutionScreen.forTime.pre11.test.tsx`, registre ch07, ch13, `docs/KODJO-Formats-entrainement-2026-11-02.md`, `docs/preparation/moteur-execution/KODJO-Conception-moteur-execution-consolidee-2026-11-02.md`, ce rapport.
 
 Commit du complément : commit qui suit `8bf7516cc` sur `feat/abandon-format` (hash communiqué dans le compte rendu).
+
+## Complément 2 — 03/12
+
+Réponses de Hermann du 03/12/2026, verbatim : « 1. Il faut passer à l'élément suivant du circuit » ; « 2. Oui c'est ok. » (récupération après le format jouée avant l'élément suivant). Travail fait sur la même branche, en nouveaux commits, la branche étant déjà intégrée en recette (`f9edd8f0e`).
+
+### Point 1 — interprétation appliquée
+
+Dans un circuit, groupé ou non, « Abandon format » passe au membre suivant du même tour. Si le format est le dernier membre du tour, il passe au premier membre du tour suivant. Au dernier tour, il passe à l'élément qui suit le circuit. Un format seul dans son circuit (AMRAP en N blocs migré, D-626 (2)) passe au tour suivant.
+
+### Comportement constaté avant correction
+
+Le comportement a d'abord été établi par des tests (`src/domain/execution/__tests__/abandonFormat.circuit.d635.test.ts`), sur le code déjà livré. Il est déjà conforme à l'interprétation :
+
+- Le plan exécutable place une portée par format **et par tour** (`session/circuit:k#<tour>/…`, `session/emom:A#t<tour>`) parmi les éléments de la séance. Les membres libres du circuit y sont des étapes.
+- `ABANDON` ferme la seule portée du format. La séquence de la séance ouvre alors l'élément suivant du plan, c'est-à-dire le membre suivant du même tour, puis le tour suivant, puis l'élément qui suit le circuit.
+- Cas vérifiés :
+  - circuit groupé [a, AMRAP E, b] × 2 : E tour 1 → b tour 1 ; E tour 2 → b tour 2 ;
+  - circuit groupé [a, E] × 2 : E tour 1 → a tour 2 ; E tour 2 → z, l'élément après le circuit ;
+  - format seul, circuit [E] × 3 : tour 1 → E tour 2 ; tour 3 → z ;
+  - format seul, circuit [E] × 2 sans rien après : tour 1 → E tour 2 ; au tour 2, « Abandon format » n'est pas proposé (seul l'Arrêt) ;
+  - circuit non groupé (alterné, EMOM seulement, D-621) [A, B] × 2 : A t1 → B t1 → A t2 → B t2 → z.
+- Un format porté par le circuit lui-même (For time ou EMOM « dans chaque intervalle », AMRAP porteur) est une seule portée : le circuit est le format, et l'abandon passe à l'élément qui suit.
+
+### Ce qui a changé
+
+- **Code : rien.**
+- **Règle de présence** (`formatAbandonable`) : inchangée et cohérente. Elle compte comme élément restant toute portée suivante (un autre tour du même format compris) et toute étape de travail suivante. Le bouton est donc présent tant qu'il reste un membre ou un tour, et absent au dernier tour s'il n'y a rien après le circuit.
+- **Ambiguïté « format seul dans son circuit »** : le tour suivant est appliqué, comme demandé. C'est aussi le comportement existant.
+
+### Point 2
+
+Aucun changement de code. Test ajouté qui fige la réponse : un Death by suivi d'une récupération de 60 s, abandonné, joue la récupération (`POST_ACTIVITY_RECOVERY`) puis l'exercice suivant. Un AMRAP autonome n'a pas d'étape de récupération dans le plan ; ce cas n'est pas concerné.
+
+### Documentation
+
+Registre ch07, entrée D-635 : les deux réponses sont recopiées textuellement, avec la règle de présence (« reste au moins un élément ou un tour »). Classe B. Aucune autre formulation contraire n'a été trouvée.
+
+### Résultats
+
+- `npx tsc --noEmit` : exit 0.
+- `npx jest src/features/execution src/domain src/shared/i18n --maxWorkers=1` : 163 suites, 2862 tests, tous verts (exit 0).
+
+### Vérifications iPhone complémentaires
+
+- Abandon d'un format dans un circuit groupé : le membre suivant du même tour démarre.
+- Abandon du dernier membre : le tour suivant démarre.
+- Abandon au dernier tour : l'élément qui suit le circuit démarre.
+- AMRAP en N blocs : le bloc suivant démarre.
+- Au dernier bloc d'une séance qui s'arrête là : pas de bouton « Abandon format ».
