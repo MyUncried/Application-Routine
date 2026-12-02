@@ -75,6 +75,9 @@ import { sessionPhotoRecipients } from "./sessionPhotoSharing";
 import { startScreenStore } from "./startScreenStore";
 import { useOptionalProgramService } from "@/features/programs/ProgramServiceContext";
 import { formatClock } from "./executionStrings";
+import { useMediaUriResolver } from "@/features/activities/MediaPreview";
+import { exerciseMediaOf, mediaExerciseIdOf } from "./media/executionMedia";
+import { ExecutionMediaZone } from "./media/ExecutionMediaZone";
 
 const t = strings.execution;
 
@@ -228,6 +231,8 @@ export function ExecutionScreen({
   );
 
   const active = service.current();
+  // Média de l'exercice (D-203, D-611, 02/12/2026) : URI d'affichage des médias de l'instantané.
+  const resolveMediaUri = useMediaUriResolver();
   // Voile du Point d'arrêt, en fondu (recette du 13/11/2026).
   // Recette du 13/11/2026 (Hermann : « Appliquer ce mécanisme dès qu’on appuie aussi sur le bouton pause pour interrompre un
   // exercice ») : le même voile en Pause (hors Pause des dialogues : Réinitialiser, Arrêt) ; Démarrer et Arrêt au-dessus.
@@ -1312,6 +1317,11 @@ export function ExecutionScreen({
   const shownSegment = ahead !== null ? (ahead.segment ?? null) : (forTimeCommand?.segment ?? null);
   const nextView = waiting !== null ? waiting.after : projection.next;
   const next = nextView === null ? null : nextParts(nextView);
+  // Média de l'exercice en cours (D-203, D-611, 02/12/2026), lu dans l'instantané de la Séance préparée ; Exécution reprise sans
+  // Séance préparée : aucun média (limite consignée au rapport EXEC-MEDIA-IMPLEMENTATION).
+  const mediaExerciseId = mediaExerciseIdOf(active?.state.leaf?.spec);
+  const mediaSnapshot = prepared?.status === "ready" && active !== null && prepared.snapshot.sessionId === active.plan.sessionId ? prepared.snapshot : null;
+  const exerciseMedia = exerciseMediaOf(mediaSnapshot, mediaExerciseId, resolveMediaUri);
   const body = (
     <View style={[styles.runningScreen, { paddingTop: insets.top, paddingBottom: Math.max(insets.bottom - 16, spacing[8]) }]} testID="execution-running">
       <ScrollView style={styles.top} contentContainerStyle={styles.content} bounces={false}>
@@ -1591,7 +1601,9 @@ export function ExecutionScreen({
       </ScrollView>
 
       {/* Figma `5041:6048` « Zone — Progression et suite ». */}
-      <View style={styles.zone}>
+      {/* D-611 (1), décisions de Hermann du 02/12/2026 : avec un média, la zone du bas permute infos ↔ média par glissé
+          horizontal (`ExecutionMediaZone`) ; sans média, elle est rendue telle quelle. */}
+      <ExecutionMediaZone executionId={active?.executionId ?? null} exerciseId={mediaExerciseId} media={exerciseMedia} style={styles.zone}>
         <Fade stepKey={stepKey} out={false} still style={styles.seriesTour}>
           {/* Recette du 13/11/2026 (Hermann : « réduire la taille de Série et de Tour, garder la taille des valeurs, et les
               mettre sur deux lignes (texte en haut, valeur en dessous) »). [« Série 1/2 • Tour 1/2 » sur une ligne — remplacé.] */}
@@ -1666,7 +1678,7 @@ export function ExecutionScreen({
             </View>
           </Fade>
         </View>
-      </View>
+      </ExecutionMediaZone>
 
       {/*
         Recette du 13/11/2026 (Hermann : « Au point d'arrêt : texte Appuyer sur démarrer sur deux lignes ; voile orange sur

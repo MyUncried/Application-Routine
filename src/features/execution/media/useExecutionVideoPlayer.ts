@@ -1,0 +1,120 @@
+import type { VideoPlayer } from "expo-video";
+import { useEffect, useState, useSyncExternalStore } from "react";
+
+/**
+ * Lecteur vidéo de l'écran d'exécution (D-203 § 6, D-627) : lecteur natif `expo-video` 57 (exception à AD-17 autorisée par
+ * Hermann le 02/12/2026 ; API relue dans la documentation versionnée SDK 57), jamais un lecteur réimplémenté.
+ *
+ * - Un lecteur par vidéo affichée, créé par `createVideoPlayer` quand la vidéo devient le média courant et libéré
+ *   (`release`, obligatoire hors du crochet `useVideoPlayer`, documentation SDK 57) quand elle cesse de l'être. Le lecteur
+ *   appartient à la zone média, pas à une vue : le MÊME lecteur passe de la vue du demi-écran à celle du plein écran, sans
+ *   coupure (D-627).
+ * - Aucune lecture automatique : le lecteur est créé à l'arrêt, sans boucle ; seule l'action Lecture appelle `play()`.
+ * - Son actif par défaut (CONCEPTION § 6) ; mode de mixage `duckOthers`, celui de la session audio de l'Exécution
+ *   (`ExecutionSounds`), pour ne pas la reconfigurer (le mode s'applique à toute l'application, documentation SDK 57).
+ * - Module natif absent ou création en échec : `unavailable`, sans exception (média indisponible, CONCEPTION § 10).
+ */
+type ExpoVideoModule = typeof import("expo-video");
+
+let videoModule: ExpoVideoModule | null | undefined;
+
+/** Chargement paresseux (même module natif que `VideoPoster.ts`) : rien n'est chargé tant qu'aucune vidéo n'est affichée. */
+export function loadExecutionVideo(): ExpoVideoModule | null {
+  if (videoModule === undefined) {
+    try {
+      // eslint-disable-next-line @typescript-eslint/no-require-imports
+      videoModule = require("expo-video") as ExpoVideoModule;
+    } catch {
+      videoModule = null;
+    }
+  }
+  return videoModule;
+}
+
+export type ExecutionVideoState = {
+  readonly player: VideoPlayer | null;
+  readonly playing: boolean;
+  readonly failed: boolean;
+};
+
+const IDLE: ExecutionVideoState = { player: null, playing: false, failed: false };
+
+/**
+ * Emplacement du lecteur courant : système externe (lecteur natif) dont l'état est lu par `useSyncExternalStore`. Il crée le
+ * lecteur d'une source, suit sa lecture et son erreur, puis le libère quand la source change ou que la zone disparaît.
+ */
+class VideoSlot {
+  private state: ExecutionVideoState = IDLE;
+  private readonly listeners = new Set<() => void>();
+  private detach: (() => void) | null = null;
+
+  readonly subscribe = (listener: () => void) => {
+    this.listeners.add(listener);
+    return () => this.listeners.delete(listener);
+  };
+
+  readonly snapshot = () => this.state;
+
+  private set(next: ExecutionVideoState): void {
+    this.state = next;
+    for (const listener of [...this.listeners]) listener();
+  }
+
+  load(uri: string): void {
+    this.clear();
+    const video = loadExecutionVideo();
+    let player: VideoPlayer;
+    try {
+      if (video === null) throw new Error("expo-video indisponible");
+      player = video.createVideoPlayer(uri);
+      player.loop = false;
+      player.audioMixingMode = "duckOthers";
+    } catch {
+      this.set({ player: null, playing: false, failed: true });
+      return;
+    }
+    const update = (patch: Partial<ExecutionVideoState>) => {
+      if (this.state.player === player) this.set({ ...this.state, ...patch });
+    };
+    const subscriptions = [
+      player.addListener("playingChange", ({ isPlaying }) => update({ playing: isPlaying })),
+      player.addListener("statusChange", ({ status }) => update({ failed: status === "error" })),
+    ];
+    this.detach = () => {
+      for (const subscription of subscriptions) subscription.remove();
+      try {
+        player.pause();
+        player.release();
+      } catch {
+        // Lecteur déjà libéré : rien à faire.
+      }
+    };
+    this.set({ player, playing: false, failed: player.status === "error" });
+  }
+
+  clear(): void {
+    const detach = this.detach;
+    this.detach = null;
+    if (detach !== null) {
+      // L'état passe à vide AVANT la libération : aucun rendu ne pilote un lecteur libéré.
+      this.set(IDLE);
+      detach();
+    } else if (this.state !== IDLE) {
+      this.set(IDLE);
+    }
+  }
+}
+
+/** `source` : vidéo courante (clé de galerie et URI d'affichage), `null` sans vidéo courante. */
+export function useExecutionVideoPlayer(source: { readonly key: string; readonly uri: string } | null): ExecutionVideoState {
+  const key = source?.key ?? null;
+  const uri = source?.uri ?? null;
+  const [slot] = useState(() => new VideoSlot());
+  useEffect(() => {
+    if (key === null || uri === null) return;
+    slot.load(uri);
+    return () => slot.clear();
+  }, [slot, key, uri]);
+  const state = useSyncExternalStore(slot.subscribe, slot.snapshot, slot.snapshot);
+  return key === null ? IDLE : state;
+}
