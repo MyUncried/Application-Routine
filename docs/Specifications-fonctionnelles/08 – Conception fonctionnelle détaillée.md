@@ -758,7 +758,7 @@ La modale propose :
 
 `Reprendre la séance` restaure l’état exact de l’Exercice.
 
-`Arrêter la séance` termine l’Exécution avec le statut `Interrompue`. [Exception du 01/12/2026 (Hermann, D-628) : arrêt pendant le compte à rebours initial — l'Exécution est effacée, sans écran de fin ; retour à l'écran précédant le démarrage.] Dans T04, il ouvre l’écran de fin minimale ; l’ouverture de la Synthèse appartient à la tranche qui livre cette dernière.
+`Arrêter la séance` termine l’Exécution avec le statut `Interrompue`. [Exception du 01/12/2026 (Hermann, D-633) : arrêt pendant le compte à rebours initial — l'Exécution est effacée, sans écran de fin ; retour à l'écran précédant le démarrage.] Dans T04, il ouvre l’écran de fin minimale ; l’ouverture de la Synthèse appartient à la tranche qui livre cette dernière.
 
 Il n’existe pas de commande directe d’arrêt depuis l’écran principal d’Exécution.
 
