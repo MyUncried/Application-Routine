@@ -66,6 +66,26 @@ export type CircuitRow = {
   origin_model?: string | null;
   /** Reprise Formats du 04/11/2026 (migration 022) : nom du Circuit, `NULL` = nom par défaut. */
   name?: string | null;
+  /** Lot « Format objet » (migration 046, Q8) : récupération entre les passes du circuit, `NULL` = aucune ; absente avant la 046. */
+  recovery_seconds?: number | null;
+};
+
+/**
+ * Lot « Format objet » (migration 046, D-618 à D-626) : Format conteneur (table `formats`) ; emplacement : niveau principal
+ * (`tour_id` et `cycle_id` `NULL`), circuit groupé (`tour_id`) ou cycle (`cycle_id`) ; `position` partagée avec les autres
+ * éléments du conteneur ; ses exercices portent `activities.format_id`.
+ */
+export type FormatRow = {
+  id: string;
+  session_id: string;
+  tour_id: string | null;
+  cycle_id: string | null;
+  position: number;
+  format_key: string;
+  format_option: string | null;
+  format_settings: string;
+  origin_model: string | null;
+  name: string | null;
 };
 
 /**
@@ -115,6 +135,8 @@ export type ActivityRow = {
    * vérifier » (liste JSON), `NULL` = aucune ; absente des fixtures et des lectures antérieures.
    */
   phases_to_verify?: string | null;
+  /** Lot « Format objet » (migration 046) : Format dont l'Exercice est membre (rang = `position`), `NULL` sinon ; absent avant la 046. */
+  format_id?: string | null;
 };
 
 /**

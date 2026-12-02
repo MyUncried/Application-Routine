@@ -7,6 +7,7 @@ import { DATABASE_VERSION } from "@/infrastructure/database/constants";
 import type { Database } from "@/infrastructure/database/Database";
 import { migrateDatabase } from "@/infrastructure/database/migrateDatabase";
 import { SqliteSessionRepository } from "@/infrastructure/database/repositories/SqliteSessionRepository";
+import { insertLegacySession } from "@/infrastructure/database/testing/legacySession";
 import { NodeSqliteDatabase } from "@/infrastructure/database/testing/NodeSqliteDatabase";
 
 /**
@@ -56,7 +57,11 @@ describe("D-608 — migration 041 (HIIT admis par le stockage)", () => {
     await migrateDatabase(database, () => T, 40);
     await seedMovement(database);
     let sequence = 0;
-    const before = await new SqliteSessionRepository(database, () => `gen-${++sequence}`, () => T).createStructured(input("SUPERSET", "SUPERSET"));
+    // Lot « Format objet » (02/12/2026) : le dépôt lit et écrit le schéma 046 ; la Séance d'avant la 041 est écrite dans l'ancienne
+    // forme par le même code (`insertLegacySession`). [Écrite par `createStructured` à la version 40 — remplacé.]
+    const legacy = input("SUPERSET", "SUPERSET");
+    const before = { id: "s-superset" };
+    await insertLegacySession(database, { id: before.id, name: legacy.name, origin: legacy.origin ?? null, structure: legacy.structure }, T, () => `gen-${++sequence}`);
     // Avant la 041, HIIT est refusé par le CHECK.
     await expect(database.runAsync("UPDATE tours SET origin_model = 'HIIT'")).rejects.toThrow();
     await expect(database.runAsync("UPDATE sessions SET origin = 'HIIT'")).rejects.toThrow();
@@ -68,8 +73,8 @@ describe("D-608 — migration 041 (HIIT admis par le stockage)", () => {
     const countsBefore = await counts();
 
     await migrateDatabase(database, () => T);
-    expect(DATABASE_VERSION).toBe(45);
-    expect(await version(database)).toBe(45);
+    expect(DATABASE_VERSION).toBe(46);
+    expect(await version(database)).toBe(46);
     expect(await counts()).toEqual(countsBefore);
     expect(await database.getAllAsync("PRAGMA foreign_key_check")).toEqual([]);
     expect(await database.getFirstAsync("SELECT origin FROM sessions WHERE id = ?", [before.id])).toEqual({ origin: "SUPERSET" });
@@ -88,7 +93,7 @@ describe("D-608 — migration 041 (HIIT admis par le stockage)", () => {
 
     // Second démarrage : sans effet.
     await migrateDatabase(database, () => T);
-    expect(await version(database)).toBe(45);
+    expect(await version(database)).toBe(46);
     expect(await database.getFirstAsync("SELECT origin FROM sessions WHERE id = ?", [created.id])).toEqual({ origin: "HIIT" });
   });
 

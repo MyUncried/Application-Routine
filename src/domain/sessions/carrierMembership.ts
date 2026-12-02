@@ -141,6 +141,46 @@ export function enterCarrier(exercise: SessionDraftExercise, circuit: CarrierCir
   }
 }
 
+/**
+ * Lot « Format objet » (D-618, D-622 (1), D-624) — règle d'entrée rebranchée sur le Format conteneur : la règle du circuit porteur
+ * (`enterCarrier`) s'applique telle quelle, l'option du Format jouant le rôle de la nature (« Dans chaque intervalle » = groupé ;
+ * « À la suite » du Death by = alterné, intervalle propre ; For time = tour par tour, Q1) et les tours du Format celui du compte.
+ * EMOM « À la suite » (Q2 : A, B, A, B…, chacun sur son propre intervalle) : une série par tour comme l'EMOM « Dans chaque
+ * intervalle », plus l'intervalle propre du mouvement — le sien s'il en a un, sinon l'intervalle de base du Format. Death by « À la
+ * suite » : intervalle propre repris, sinon celui du Format. Paramètres compatibles repris, le reste à compléter, rien n'est masqué
+ * ni signalé « à vérifier » (D-622 (1)).
+ */
+export function enterFormat(exercise: SessionDraftExercise, container: ElementFormat, option: "IN_SEQUENCE" | "SHARED_INTERVAL" | null, rounds: number): SessionDraftExercise {
+  if (exercise.type !== "EXERCISE") return exercise;
+  const baseInterval = typeof container.settings.intervalSeconds === "number" ? container.settings.intervalSeconds : undefined;
+  const ownInterval = ownSetting(exercise, "intervalSeconds");
+  switch (container.key) {
+    case "AMRAP":
+      return enterCarrier(exercise, { nature: "TOURS", repeatCount: 1, format: container });
+    case "FOR_TIME":
+      return enterCarrier(exercise, { nature: "SERIES", repeatCount: rounds, format: container });
+    case "DEATH_BY": {
+      const nature = option === "IN_SEQUENCE" ? "SERIES" : "TOURS";
+      const entered = enterCarrier(exercise, { nature, repeatCount: 1, format: container });
+      if (nature !== "SERIES" || ownInterval !== undefined || baseInterval === undefined || entered.format === undefined || entered.format === null) return entered;
+      return { ...entered, format: { key: "DEATH_BY", settings: { ...entered.format.settings, intervalSeconds: baseInterval } } };
+    }
+    case "EMOM": {
+      if (option !== "IN_SEQUENCE") return enterCarrier(exercise, { nature: "TOURS", repeatCount: rounds, format: container });
+      if (exercise.format?.key === "EMOM" && seriesRowsOf(exercise.executionParameters).length === Math.max(1, rounds) && ownInterval !== undefined) {
+        return (exercise.postActivityRecoverySeconds ?? 0) !== 0 ? { ...exercise, postActivityRecoverySeconds: 0 } : exercise;
+      }
+      const entered = enterCarrier(exercise, { nature: "TOURS", repeatCount: rounds, format: { key: "EMOM", settings: {} } });
+      const interval = ownInterval ?? baseInterval;
+      return { ...entered, format: { key: "EMOM", settings: interval === undefined ? {} : { intervalSeconds: interval } } };
+    }
+    default: {
+      const unreachable: never = container.key;
+      return unreachable;
+    }
+  }
+}
+
 /** Membre déjà au format de son Circuit (aucune conversion à refaire lors d'un réordonnancement). */
 function isMemberShaped(exercise: SessionDraftExercise, key: ElementFormat["key"], nature: CircuitNature, repeatCount: number): boolean {
   const settings = exercise.format?.settings ?? {};
