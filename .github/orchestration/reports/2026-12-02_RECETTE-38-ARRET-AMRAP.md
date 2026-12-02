@@ -35,3 +35,10 @@ Classe B : registre ch. 07 nouvelle ligne **D-629** ; D-628 (3) annoté ; Format
 
 ## Commit final et état Git
 Renseignés dans le message de livraison.
+
+## Complément du 02/12/2026 — réponses aux À CLARIFIER
+
+Hermann : « Oui, dans la modale de la composition aussi » ; « C'est déjà le cas » (buy-in) ; « Non » (AMRAP déjà tout en Durée).
+- `circuitRoles.ts` `forTimeDurationRefused` : AMRAP ajouté — Durée refusée (option grisée, message « Au moins un exercice reste en répétitions : la durée n'est pas disponible pour celui-ci. ») au dernier exercice de la boucle encore en Répétitions, dans la modale de la Composition comme dans celle de la page du format. Un exercice déjà en Durée n'est jamais signalé (réponse « Non »).
+- Tests : `amrapRepetitions.recette0212` (+2) ; `src/domain/sessions`, `src/features/activities`, `FormatModelScreen*`, `CompositionScreen.amrap*` : tous réussis.
+- Docs : D-629 annoté (réponses). Branche `fix/amrap-duree-modale` depuis `380f4d31c`.

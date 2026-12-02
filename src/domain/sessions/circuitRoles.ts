@@ -117,7 +117,21 @@ export function isLastAmrapRepetitionsMember(draft: Pick<SessionDraft, "exercise
 // n'est pas choisi. [Seul l'Exercice encore en Répétitions — remplacé.]
 export function forTimeDurationRefused(draft: Pick<SessionDraft, "exercises">, layout: LayoutLike | undefined, exerciseId: string): boolean {
   const exercise = exerciseById(draft, exerciseId);
-  if (exercise === undefined || exercise.format?.key !== "FOR_TIME") return false;
+  if (exercise === undefined) return false;
+  // AMRAP — réponse de Hermann du 02/12/2026 (« Oui, dans la modale de la composition aussi ») : la Durée est refusée au dernier
+  // Exercice de la boucle encore en Répétitions. Pas de signalement d’un AMRAP déjà enregistré tout en Durée (réponse « Non »), donc
+  // seul un Exercice encore en Répétitions est concerné.
+  if (exercise.format?.key === "AMRAP") {
+    const circuit = circuitOf(layout, exerciseId);
+    if (circuit === undefined || circuit.format?.key !== "AMRAP") return false;
+    if (exercise.executionParameters.mode !== "REPETITIONS") return false;
+    const roles = memberRoles(draft, circuit);
+    if (roles[circuit.exercises.indexOf(exerciseId)] !== "TOUR") return false;
+    return circuit.exercises.every(
+      (id, at) => id === exerciseId || roles[at] !== "TOUR" || (exerciseById(draft, id)?.executionParameters.mode ?? "REPETITIONS") !== "REPETITIONS",
+    );
+  }
+  if (exercise.format?.key !== "FOR_TIME") return false;
   const circuit = circuitOf(layout, exerciseId);
   if (circuit === undefined || circuit.format?.key !== "FOR_TIME") return false;
   const roles = memberRoles(draft, circuit);
