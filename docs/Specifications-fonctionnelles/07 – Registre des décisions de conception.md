@@ -3518,3 +3518,12 @@ Décisions de Hermann du 02/12/2026, classe B, prises sur les écrans Figma « P
 - **D-620 — Durées de Circuit et de Cycle.** Totaux indicatifs, non additionnables avec les durées des cartes : affichées en gris ton sur ton avec leur fond.
 - **D-621 — Zone de contexte de la Composition.** La puce Étiquette est remplacée par le contrôle segmenté Liste | Déroulé (« Liste » sélectionnée à gauche, comme dans l'application réelle ; symbole de bascule entre liste condensée et liste avec illustrations de déroulé). **À clarifier :** l'emplacement du point d'entrée de l'Étiquette de séance.
 - **D-622 — Saisie des séries au clavier (Propositions 4 et 5).** Clavier iOS déjà défini réutilisé ; plus de feuille, de voile ni de barre d'action ; contenu remonté de 56 pt. Barre du clavier sur quatre emplacements égaux : Précédent en 2, Suivant en 3, Fermer en 4. Le choix définitif du clavier n'est pas arbitré. Les barres des écrans de format déjà développés ne changent pas.
+
+## Exécution — abandon d'un format (02/12/2026) — D-623
+
+Décision de Hermann du 02/12/2026, classe B. Constat : pendant un Death by (ou un AMRAP, un For time, un EMOM) suivi d'autres éléments, le seul moyen d'interrompre le format était l'Arrêt, qui termine toute la séance.
+
+- Dans l'état En pause d'un format, il n'y a pas de reprise : le bouton Pause est désactivé. Deux sorties, toutes deux définitives : le bouton Arrêt (rond rouge, carré blanc, à gauche) arrête la séance, inchangé ; le bouton **« Abandon format »** (à droite, à la place du bouton Suivant / Tour) clôt le format avec son résultat partiel, marqué incomplet, par la feuille de fin existante, puis lance l'élément suivant.
+- « Abandon format » n'apparaît que s'il reste un élément après le format. Le bouton Suivant / Tour de l'écran en cours d'exécution garde son sens (avancer d'un cran dans l'élément) ; un exercice libre garde son Suivant.
+- Écran de référence : « Exécution d'une séance — AMRAP — En pause (arrêt ou abandon du format) ». Mêmes boutons pour Death by, For time, EMOM et Tabata ; pas d'écran Figma par format.
+- Aucun changement de stockage ni de calcul de résultat.
