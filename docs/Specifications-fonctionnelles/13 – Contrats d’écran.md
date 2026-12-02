@@ -3851,7 +3851,7 @@ Nom et paramètres dynamiques ; photos/vidéos exemples non codées ; labels Inf
 
 #### 7. Structure de l’écran
 
-Même zone de carte pour Information et Média, retournement sans déplacement du shell ; bouton dédié ; un média ; pagination ; Lecture central avant vidéo ; commandes d’Exécution accessibles.
+Même zone de carte pour Information et Média, retournement sans déplacement du shell ; bouton dédié [Remplacé le 26/11/2026 (D-611) et le 02/12/2026 (annotation de D-611) : glissement horizontal qui suit le doigt, sans bouton ni retournement, sans déplacement du shell] ; un média ; pagination ; Lecture central avant vidéo ; commandes d’Exécution accessibles.
 
 #### 8. Éléments obligatoires
 
@@ -3871,17 +3871,17 @@ Sans média ; Information ; image ; vidéo poster/lecture/pause ; premier/dernie
 
 #### 12. Contrôles et interactions
 
-Bouton retourne la face ; retour Information met vidéo en pause. Swipe change exactement un média et met la précédente vidéo en pause. Tap média ouvre plein écran ; Lecture lance explicitement vidéo. Son vidéo actif par défaut, abaissé pendant annonce KODJO puis restauré.
+Bouton retourne la face ; retour Information met vidéo en pause. Swipe change exactement un média et met la précédente vidéo en pause. Tap média ouvre plein écran ; Lecture lance explicitement vidéo. Son vidéo actif par défaut, abaissé pendant annonce KODJO puis restauré. [Remplacé le 26/11/2026 (D-611) et précisé le 02/12/2026 (décisions de Hermann en annotation de D-611 / D-627) : glissé horizontal infos ↔ média qui suit le doigt, sans bouton ni retournement ; flèches gauche/droite pour changer de média (un par appui, pause de la vidéo précédente) ; plein écran par le bouton d’extension seulement.]
 
 *Texte identique à celui de la section [« CE-T03-09 — Lancement direct et préparation fixe 5 s »](13%20%E2%80%93%20Contrats%20d%E2%80%99%C3%A9cran.md#ce-t03-09--lancement-direct-et-préparation-fixe-5-s) ; il n’est pas recopié ici.*
 
 #### 13. Gestes
 
-Swipe horizontal simple pour galerie, jamais pour changer de face ; galerie non circulaire avec résistance aux bornes ; tap dédié pour bascule/lecture/plein écran ; actions au relâchement D-237.
+Swipe horizontal simple pour galerie, jamais pour changer de face ; galerie non circulaire avec résistance aux bornes ; tap dédié pour bascule/lecture/plein écran ; actions au relâchement D-237. [Remplacé le 26/11/2026 (D-611) et précisé le 02/12/2026 (décisions de Hermann en annotation de D-611 / D-627) : le glissé horizontal change de vue, jamais de média ; flèche inactive à la borne.]
 
 #### 14. Validation
 
-Vérifier existence média et index dans bornes avant affichage ; absence média masque bascule ; aucune consultation ne valide une Série ni ne suspend le moteur.
+Vérifier existence média et index dans bornes avant affichage ; absence média masque bascule [Remplacé le 26/11/2026 (D-611) et précisé le 02/12/2026 (décisions de Hermann en annotation de D-611 / D-627) : sans média, ni geste ni vue média] ; aucune consultation ne valide une Série ni ne suspend le moteur.
 
 #### 15. Brouillon et persistance
 
@@ -3897,7 +3897,7 @@ Erreur locale visible à la place du média ; conserver face et accès aux autre
 
 #### 18. Accessibilité
 
-Labels Changer de face, Lire la vidéo et Agrandir le média ; pagination annoncée ; alternatives accessibles précédent/suivant au geste ; ordre de focus stable. Annonces KODJO intelligibles via ducking ; aucun flash/autoplay.
+Labels Changer de face, Lire la vidéo et Agrandir le média [Remplacé le 26/11/2026 (D-611) et précisé le 02/12/2026 (décisions de Hermann en annotation de D-611 / D-627) : plus de bouton Changer de face ; la permutation est aussi une action d’accessibilité de la zone] ; pagination annoncée ; alternatives accessibles précédent/suivant au geste ; ordre de focus stable. Annonces KODJO intelligibles via ducking ; aucun flash/autoplay.
 
 #### 19. Invariants
 
@@ -3925,7 +3925,7 @@ Agrandir l’image/vidéo sans perdre le suivi et les commandes du moteur.
 
 #### 3. Contexte d’entrée
 
-Tap sur le média courant en face Média, avec origine SESSION/ACTIVITY, index et état de lecture conservés.
+Tap sur le média courant en face Média, avec origine SESSION/ACTIVITY, index et état de lecture conservés. [Remplacé le 26/11/2026 (D-611) et précisé le 02/12/2026 (décisions de Hermann en annotation de D-611 / D-627) : bouton d’extension seulement ; lecture continue sans coupure (D-627).]
 
 #### 4. Contexte de sortie / destinations
 
@@ -3969,7 +3969,7 @@ Fermer ne modifie ni index ni temps moteur. Lecture/Pause et barre vidéo pilote
 
 #### 13. Gestes
 
-Tap sur commandes ; interaction barre vidéo distincte de progression moteur. Ne pas déduire une galerie plein écran non spécifiée du swipe compact ; fermer puis naviguer dans la galerie compacte.
+Tap sur commandes ; interaction barre vidéo distincte de progression moteur. Ne pas déduire une galerie plein écran non spécifiée du swipe compact ; fermer puis naviguer dans la galerie compacte. [Remplacé le 26/11/2026 (D-611) et précisé le 02/12/2026 (décisions de Hermann en annotation de D-611 / D-627) : flèches de changement de média présentes en plein écran, mêmes règles (D-611 (4)).]
 
 #### 14. Validation
 

@@ -30,12 +30,12 @@ Ces frames matérialisent les états visuels. Les règles fonctionnelles ci-dess
 ## 3. Bascule Information / Média
 
 - Le bouton de changement de face est placé en haut à droite de la carte concernée. [Remplacé le 26/11/2026, D-611 : plus de bouton de changement de face ; la permutation se fait par glissé horizontal.]
-- Son icône représente un **changement de face**.
-- Le bouton n’est affiché que si l’Exercice possède au moins un média.
-- L’appui déclenche un **retournement 3D horizontal**.
-- Information → Média et Média → Information utilisent des sens de rotation opposés.
-- Le changement de face s’effectue uniquement avec ce bouton ; le swipe horizontal n’est pas utilisé pour retourner la carte. [Remplacé le 26/11/2026, D-611 : un glissé horizontal sur la zone concernée change de vue (cadran ↔ gros chiffres en haut ; infos ↔ média en bas) ; les boutons de bascule restent.]
-- Le bouton reste visible sur la face Média, au même emplacement fonctionnel.
+- Son icône représente un **changement de face**. [Remplacé le 26/11/2026, D-611 (2) : plus de bouton de changement de face ; la permutation se fait par glissé horizontal.]
+- Le bouton n’est affiché que si l’Exercice possède au moins un média. [Remplacé le 26/11/2026, D-611 (2) : plus de bouton de changement de face ; la permutation se fait par glissé horizontal.]
+- L’appui déclenche un **retournement 3D horizontal**. [Remplacé le 02/12/2026, décision de Hermann (annotation de D-611) : « glissement horizontal qui suit le doigt, pas de retournement 3D ».]
+- Information → Média et Média → Information utilisent des sens de rotation opposés. [Remplacé le 02/12/2026, décision de Hermann (annotation de D-611) : « glissement horizontal qui suit le doigt, pas de retournement 3D ».]
+- Le changement de face s’effectue uniquement avec ce bouton ; le swipe horizontal n’est pas utilisé pour retourner la carte. [Remplacé le 26/11/2026, D-611 : un glissé horizontal sur la zone concernée change de vue (cadran ↔ gros chiffres en haut ; infos ↔ média en bas) ; les boutons de bascule restent.] [Précisé le 02/12/2026 : aucun bouton de bascule ne reste (D-611 (2)) ; la vue suit le doigt pendant le glissé, à gauche comme à droite. La permutation de la zone du haut est hors du lot du 02/12/2026.]
+- Le bouton reste visible sur la face Média, au même emplacement fonctionnel. [Remplacé le 26/11/2026, D-611 (2) : plus de bouton de changement de face ; la permutation se fait par glissé horizontal.]
 - Les deux faces occupent la même zone et leur bascule ne doit pas déplacer le reste de l’écran.
 
 ## 4. Mémoire de l’état pendant une séance
@@ -85,6 +85,8 @@ Règles :
 - pour une vidéo, les contrôles plein écran sont limités à **Lecture/Pause**, **barre de progression** et **Fermer** ;
 - les flèches gauche/droite de changement de média sont présentes en plein écran, avec les mêmes règles qu’en demi-écran (un média par appui, ordre de la galerie, non circulaire, flèche inactive à la borne) ;
 - l’Exécution continue pendant le plein écran.
+- une vidéo en cours de lecture continue sans coupure à l’ouverture du plein écran et garde son état (lecture ou pause) à la fermeture ; une vidéo à l’arrêt le reste (D-627, 02/12/2026).
+- [Précisé le 02/12/2026, décision de Hermann (annotation de D-627)] le plein écran est un écran KODJO plein écran, fond `#0A0A0C`, qui contient le lecteur natif (le même lecteur que la zone du bas) pour lui superposer le cadre flottant. Rendu (Figma `5009:6069`, sans règle nouvelle) : « Fermer » est le bouton de réduction, à l’emplacement du bouton d’extension.
 
 ## 8. Cadre flottant d’Exécution en plein écran
 
@@ -136,7 +138,7 @@ La face et l’index sont mémorisés pendant la séance courante uniquement. Il
 Sans imposer une bibliothèque particulière, l’implémentation devra garantir :
 - lecture image/vidéo locale compatible avec l’architecture média existante ;
 - conservation de l’ordre des médias ;
-- animation 3D de bascule sans effet sur le moteur ;
+- animation 3D de bascule sans effet sur le moteur ; [Remplacé le 02/12/2026, décision de Hermann (annotation de D-611) : « glissement horizontal qui suit le doigt, pas de retournement 3D ». Glissement sans effet sur le moteur.]
 - état de galerie borné et déterministe ;
 - pause/reprise vidéo conforme aux transitions d’interface ;
 - audio ducking pendant les annonces vocales KODJO ;
@@ -153,7 +155,7 @@ L’affectation à une tranche de réalisation reste distincte du périmètre MV
 ## 14. Critères de validation fonctionnelle
 
 La conception est satisfaite lorsque :
-1. aucun bouton de bascule n’apparaît sans média ;
+1. aucun bouton de bascule n’apparaît sans média ; [Précisé le 02/12/2026 : plus aucun bouton de bascule (D-611 (2)) ; sans média, la zone du bas n’a ni geste ni vue média.]
 2. la face Information est l’état initial d’une nouvelle séance ;
 3. face et média courant sont mémorisés uniquement pendant la séance ;
 4. [remplacé le 26/11/2026, D-611] la flèche change exactement d’un média ;

@@ -417,7 +417,7 @@ Dans CE-UI-10, durée par Série et Durée totale utilisent des roulettes sous l
 
 ##### Face Information et Face Média
 
-La zone d’information d’Exécution possède une face alternative Média lorsque l’Exercice courant comporte au moins un média. Un bouton dédié, toujours disponible sur les deux faces, déclenche un retournement 3D horizontal ; le retour utilise le sens inverse. Aucun média implique l’absence du bouton.
+La zone d’information d’Exécution possède une face alternative Média lorsque l’Exercice courant comporte au moins un média. Un bouton dédié, toujours disponible sur les deux faces, déclenche un retournement 3D horizontal ; le retour utilise le sens inverse. Aucun média implique l’absence du bouton. [Remplacé le 26/11/2026 (D-611) et le 02/12/2026 (décision de Hermann, annotation de D-611) : aucun bouton ; un glissé horizontal sur la zone permute Information ↔ Média, la vue suivant le doigt, sans retournement 3D. Sans média, ni geste ni vue Média.]
 
 ##### Galerie
 

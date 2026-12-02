@@ -230,6 +230,25 @@ export const execution = {
   closureCapReached: "Limite atteinte",
   closurePartial: (name: string | null) => (name === null || name === "" ? "Répétitions faites" : `Répétitions faites — ${name}`),
   validate: "Valider",
+  /**
+   * Média de l'exercice pendant l'Exécution (D-203, D-216, D-611, D-627 ; CONCEPTION-EXECUTION-MEDIA ; libellés « Lire la
+   * vidéo » et « Agrandir le média » du contrat d'écran CE-MEDIA-EXEC-01 § 18).
+   */
+  media: {
+    showMedia: "Afficher le média",
+    showInfo: "Afficher les informations",
+    previous: "Média précédent",
+    next: "Média suivant",
+    play: "Lire la vidéo",
+    pause: "Mettre la vidéo en pause",
+    expand: "Agrandir le média",
+    close: "Fermer le plein écran",
+    progress: "Progression de la vidéo",
+    position: (rank: number, total: number) => `Média ${rank} sur ${total}`,
+    photo: (rank: number, total: number) => `Photo ${rank} sur ${total}`,
+    video: (rank: number, total: number) => `Vidéo ${rank} sur ${total}`,
+    unavailable: "Média indisponible",
+  },
 };
 
 /**

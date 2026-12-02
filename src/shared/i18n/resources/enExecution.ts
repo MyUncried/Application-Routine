@@ -222,6 +222,21 @@ export const execution: Widen<typeof frExecution> = {
   closureCapReached: "Cap reached",
   closurePartial: (name: string | null) => (name === null || name === "" ? "Reps done" : `Reps done — ${name}`),
   validate: "Done",
+  media: {
+    showMedia: "Show media",
+    showInfo: "Show details",
+    previous: "Previous media",
+    next: "Next media",
+    play: "Play video",
+    pause: "Pause video",
+    expand: "Expand media",
+    close: "Close full screen",
+    progress: "Video progress",
+    position: (rank: number, total: number) => `Media ${rank} of ${total}`,
+    photo: (rank: number, total: number) => `Photo ${rank} of ${total}`,
+    video: (rank: number, total: number) => `Video ${rank} of ${total}`,
+    unavailable: "Media unavailable",
+  },
 };
 
 /**
