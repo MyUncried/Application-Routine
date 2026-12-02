@@ -30,7 +30,7 @@ import {
   type Occurrence,
 } from "@/domain/planning/occurrences";
 import { occurrenceExecutionKey, type AgendaExecution, type OccurrenceExecution, type OccurrenceLink } from "@/domain/planning/occurrenceExecutions";
-import type { SessionSnapshot } from "@/domain/sessions/sessionSnapshot";
+import { readSessionSnapshot, type SessionSnapshot } from "@/domain/sessions/sessionSnapshot";
 import { appLocaleTag } from "@/shared/i18n/locale";
 
 /**
@@ -945,7 +945,7 @@ export class PlanningService {
       const json = raw.get(id);
       let snapshot: SessionSnapshot | null = null;
       try {
-        if (json !== undefined) snapshot = JSON.parse(json) as SessionSnapshot;
+        if (json !== undefined) snapshot = readSessionSnapshot(JSON.parse(json));
       } catch {
         // Instantané illisible : la carte garde la Séance du Catalogue.
       }

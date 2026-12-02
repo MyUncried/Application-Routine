@@ -46,7 +46,7 @@ import type { ExecutionMode, SeriesTarget } from "@/domain/activities/ExecutionP
 import { nominalGuidanceSeconds, workPhasesCycleSeconds } from "@/domain/activities/phaseGuidance";
 import { dedupe, stepSignalsBetween, type PhasePattern, type PlannedSignal, type SignalKind } from "@/domain/execution/signals";
 import type { StructuredSession } from "@/domain/sessions/SessionRepository";
-import { createSessionSnapshot, SESSION_SNAPSHOT_VERSION, type SessionSnapshot } from "@/domain/sessions/sessionSnapshot";
+import { createSessionSnapshot, readSessionSnapshot, SESSION_SNAPSHOT_VERSION, type SessionSnapshot } from "@/domain/sessions/sessionSnapshot";
 
 /** Horloge murale injectable (ch12 §12.10). */
 export type Clock = { readonly nowMs: () => number };
@@ -345,7 +345,7 @@ export class ExecutionService {
   async findRecovery(): Promise<RecoveryCandidate | null> {
     const record = await this.deps.repository.findUnfinished();
     if (record === null) return null;
-    const snapshot = JSON.parse(record.snapshotJson) as SessionSnapshot;
+    const snapshot = readSessionSnapshot(JSON.parse(record.snapshotJson));
     return { executionId: record.id, sessionName: snapshot.name, continuity: this.continuityOf(record.clockWallMs) };
   }
 
@@ -403,7 +403,7 @@ export class ExecutionService {
     if (this.active?.executionId === executionId) return;
     const record = await this.deps.repository.findById(executionId);
     if (record === null) throw new Error(`Execution ${executionId} not found.`);
-    const snapshot = JSON.parse(record.snapshotJson) as SessionSnapshot;
+    const snapshot = readSessionSnapshot(JSON.parse(record.snapshotJson));
     const plan = compileExecutablePlan(snapshot);
     const results = new Map<string, ResultChange>();
     for (const change of await this.deps.repository.listResults(executionId)) results.set(`${change.type}:${change.key}`, change);
