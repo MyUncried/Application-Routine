@@ -77,6 +77,17 @@ Demandé : comprendre l'arrêt. Traité : relecture de `src/features/execution/m
 - Lecture : comme le 22/11 à 21h12, l'arrêt n'a laissé ni plantage natif ni fermeture mémoire. Avec les erreurs SQLite « connexion fermée », l'hypothèse la mieux soutenue devient un **rechargement ou remontage JavaScript** (application de développement servie par Metro), et non un plantage du lecteur vidéo. Attribution au média : **indéterminée**, aucune preuve d'un défaut propre au lecteur.
 - Le `JetsamEvent` de 17:39:27 pourrait correspondre au premier arrêt si celui-ci a eu lieu vers 17h40 : heure à confirmer, contenu à lire.
 
+## JetsamEvent du 02/12 (fournis par Hermann)
+
+| Rapport | RoutineBMAD | État | Fermé par iOS ? |
+|---|---|---|---|
+| `JetsamEvent-2026-12-02-025933.ips` | plus gros processus, 1 662 Mo (max 1 864 Mo) | suspendu | **non** (aucune raison de fermeture) |
+| `JetsamEvent-2026-12-02-173927.ips` | plus gros processus, 1 536 Mo | actif | **non** (aucune raison ; iOS a fermé d'autres applications : Instagram, Radio France… `long-idle-exit`) |
+
+- Aucune fermeture de RoutineBMAD par iOS le 02/12 ; aucun plantage enregistré. Les deux arrêts ne sont donc ni un plantage natif ni une fermeture mémoire **enregistrés**.
+- Confirmé à nouveau : l'application occupe 1,5 à 3,1 Go selon le moment (problème DIAG-CPU-MEMOIRE, antérieur au média), au point d'être le plus gros processus de l'iPhone et de provoquer la fermeture d'autres applications.
+- Hypothèse la mieux soutenue : rechargement / remontage JavaScript (erreurs SQLite « connexion fermée »). Prochaine preuve utile : journal de Metro (« Reloading », « Bundling », erreur) à l'heure d'un arrêt.
+
 ## Modifications réalisées
 Aucune modification applicative ; ce rapport seulement.
 
