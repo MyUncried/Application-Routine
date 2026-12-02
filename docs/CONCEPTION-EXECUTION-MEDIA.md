@@ -85,6 +85,7 @@ Règles :
 - pour une vidéo, les contrôles plein écran sont limités à **Lecture/Pause**, **barre de progression** et **Fermer** ;
 - les flèches gauche/droite de changement de média sont présentes en plein écran, avec les mêmes règles qu’en demi-écran (un média par appui, ordre de la galerie, non circulaire, flèche inactive à la borne) ;
 - l’Exécution continue pendant le plein écran.
+- une vidéo en cours de lecture continue sans coupure à l’ouverture du plein écran et garde son état (lecture ou pause) à la fermeture ; une vidéo à l’arrêt le reste (D-627, 02/12/2026).
 
 ## 8. Cadre flottant d’Exécution en plein écran
 
