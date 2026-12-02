@@ -183,6 +183,13 @@ export type EngineCommand =
        */
       readonly atMs?: Ms;
     }
+  /**
+   * D-635 (ex-D-623 de la branche docs/planification-grille-creneaux), décision de Hermann du 02/12/2026 : « Abandon format », depuis
+   * l'état En pause d'un Format suivi d'au moins un élément (`formatAbandonable`). Le Format est clos avec le résultat partiel de
+   * l'Arrêt (`onStop` de ses portées : même enregistrement, saisie `payload` de la feuille de fin), son étape en cours interrompue ;
+   * la Séance reprend et lance l'élément suivant. Aucun retour possible.
+   */
+  | { readonly type: "ABANDON"; readonly payload?: unknown }
   /** Validation d'une Clôture (interaction bloquante, D3). */
   | { readonly type: "SUBMIT"; readonly payload: unknown }
   /**
@@ -790,6 +797,22 @@ function applyCommand(draft: Draft, event: EngineEvent, atMs: Ms): RejectionReas
         finish(draft, "STOPPED", stopAtMs);
       }
       return null;
+    case "ABANDON": {
+      // D-635 (ex-D-623 de la branche docs/planification-grille-creneaux) : voir `EngineCommand`.
+      if (state.status !== "PAUSED") return "NOT_PAUSED";
+      if (!formatAbandonable(draft.env.plan, state)) return "NOT_ALLOWED";
+      const acquired: ResultChange[] = [];
+      for (let index = state.frames.length - 1; index >= FORMAT_FRAME; index -= 1) {
+        const frame = state.frames[index]!;
+        acquired.push(...(pilotOf(draft.env, frame.spec).onStop?.(frame.local, ctxFor(draft, index, atMs), event.payload) ?? []));
+      }
+      resumeAll(draft, atMs);
+      set(draft, { status: "RUNNING", pause: null });
+      closeDescendants(draft, FORMAT_FRAME, "INTERRUPTED", atMs);
+      draft.results.push(...acquired);
+      closeFrame(draft, FORMAT_FRAME, "INTERRUPTED", atMs);
+      return null;
+    }
     case "NEXT":
       return next(draft, event, atMs);
     case "RESET":
@@ -986,6 +1009,24 @@ export function restoreWithoutContinuity(state: EngineState): EngineState {
     pause: { reason: "RESTORE", atMs: frozenAt },
     generation: state.generation + 1,
   };
+}
+
+// ————————————————————————————————————————————————————————————————— abandon d'un Format (D-635)
+
+/** Rang de la portée d'un Format dans la pile : enfant direct de la Séance (les portées de Format sont des éléments du plan). */
+const FORMAT_FRAME = 1;
+
+/**
+ * D-635 (ex-D-623 de la branche docs/planification-grille-creneaux) : « Abandon format » n'apparaît que s'il reste un élément après
+ * le Format — une portée (autre Format) ou un Exercice (étape de travail) parmi les éléments suivants de la Séance. Une récupération,
+ * un Point d'arrêt ou la Fin de séance ne sont pas des éléments. Vrai seulement dans une portée de Format.
+ */
+export function formatAbandonable(plan: ExecutablePlan, state: EngineState): boolean {
+  const root = state.frames[0];
+  const format = state.frames[FORMAT_FRAME];
+  if (root === undefined || format === undefined || format.spec.pilot === SEQUENCE_PILOT) return false;
+  const index = (root.local as SequenceLocal | null)?.index ?? 0;
+  return plan.items.slice(index + 1).some((item) => item.type === "SCOPE" || item.leaf.kind === "ACTIVITY");
 }
 
 // ————————————————————————————————————————————————————————————————— pilote de séquence (Séance)

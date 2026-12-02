@@ -77,7 +77,11 @@ export const execution = {
     /** Recette e1 du 12/11/2026 (e) : boutons de la Pause, sans fenêtre. */
     resume: "Reprendre la séance",
     stop: "Arrêter la séance",
+    /** D-635 (ex-D-623 de la branche docs/planification-grille-creneaux) : bouton « Abandon format » de l’état En pause d’un Format, annoncé avec son effet. */
+    abandonFormat: "Abandonner le format et passer à l’exercice suivant",
   },
+  /** D-635 : libellé du bouton « Abandon format » (rond de 72), sur deux lignes. */
+  abandonFormatLines: ["Abandon", "format"] as const,
   resetDialog: {
     title: "Réinitialiser l’exercice ?",
     message: "L’exercice en cours recommencera depuis le début. La progression de la séance sera conservée.",

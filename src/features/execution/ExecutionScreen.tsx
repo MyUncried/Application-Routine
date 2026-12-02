@@ -26,7 +26,7 @@ import { scheduleOnRN } from "react-native-worklets";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { formatLocalDate } from "@/domain/planning/Routine";
-import type { Frame } from "@/domain/execution/kernel";
+import { formatAbandonable, type Frame } from "@/domain/execution/kernel";
 import { AMRAP_PILOT, type AmrapLocal } from "@/domain/execution/policies/amrap";
 import { DEATH_BY_PILOT, type DeathByLocal } from "@/domain/execution/policies/deathBy";
 import { EMOM_PILOT, type EmomLocal } from "@/domain/execution/policies/emom";
@@ -151,6 +151,8 @@ export function ExecutionScreen({
   const [ringAreaWidth, setRingAreaWidth] = useState<number | null>(null);
   // PRE-11, correction 3 : modale « Répétitions partielles » de l’arrêt d’un For time.
   const [partialOpen, setPartialOpen] = useState(false);
+  // D-635 (ex-D-623 de la branche docs/planification-grille-creneaux) : la même feuille, ouverte par « Abandon format » (feuille de fin du Format).
+  const [partialAbandon, setPartialAbandon] = useState(false);
   // Durée tenue relevée à l'ouverture de la modale pendant un exercice en durée (For time, 16/11/2026, règle 6).
   const [partialHeldMs, setPartialHeldMs] = useState<number | null>(null);
   // Recette du 17/11/2026 (ft-arret-serie, ft-arret-duree) : instant de l’appui sur « Arrêt » du For time en cours, retenu
@@ -1133,6 +1135,7 @@ export function ExecutionScreen({
     // directement à l’écran de fin de séance ») : la modale des répétitions partielles ne s'ouvre que pendant une série en
     // Répétitions. [Modale « Aucune série en cours » — remplacée.]
     // Mission du 16/11/2026, règle 6 : pendant une durée, la modale s'ouvre aussi et propose la durée tenue (relevée ici).
+    setPartialAbandon(false);
     if ((forTimeBar || emomBar) && !atStopPoint && durationActive !== null) {
       // Lecture fraîche à l'instant de l'appui (l'affichage peut dater d'un rafraîchissement).
       // Recette du 17/11/2026 (ftr2-modale-duree, Hermann : « il faut remettre la modale d'arrêt de confirmation de la durée retenue » ;
@@ -1151,6 +1154,32 @@ export function ExecutionScreen({
       setPartialOf({ name: projection.exerciseName, inSeries: true, targetText: projection.seriesTarget?.kind === "NUMBER" ? t.stopRepetitions(projection.seriesTarget.value) : null });
       setPartialOpen(true);
     } else void stopSession();
+  };
+  // D-635 (ex-D-623 de la branche docs/planification-grille-creneaux), décision de Hermann du 02/12/2026 : dans l'état En pause d'un
+  // Format, pas de reprise (Pause désactivé) ; l'Arrêt arrête la séance (inchangé) ; « Abandon format », à la place de Suivant / Tour,
+  // clôt le Format avec son résultat partiel (incomplet) par sa feuille de fin, puis lance l'élément suivant. Présent seulement s'il
+  // reste un élément après le Format. Exercice libre et écran en cours d'exécution inchangés.
+  const formatPaused = paused && projection.format !== null;
+  const abandonAvailable = formatPaused && active !== null && formatAbandonable(active.plan, active.state);
+  // Réponse de Hermann du 02/12/2026 (D-635, « Réactiver la Pause ») : la Pause des quatre Formats redevient active pendant leur
+  // travail ; elle ouvre l'état En pause ci-dessus. Tabata inchangé (« Pas pour Tabata » : il n'est pas un Format du moteur).
+  const formatPauseEnabled =
+    (forTimeBar || emomBar) && projection.status === "RUNNING" && projection.format?.phase === "WORK" && !atStopPoint && !still && projection.commands.pause;
+  const onAbandon = () => {
+    // Même saisie que l'Arrêt (répétitions faites de la série en cours, ou durée tenue) ; rien à saisir : abandon direct.
+    if (durationActive !== null) {
+      setPartialHeldMs(Math.max(0, durationActive.totalMs - durationActive.remainingMs));
+      setPartialStopAtMs(null);
+      setPartialOf({ name: projection.exerciseName, inSeries: false, targetText: formatClock(durationActive.totalMs) });
+      setPartialAbandon(true);
+      setPartialOpen(true);
+    } else if (inSeries) {
+      setPartialHeldMs(null);
+      setPartialStopAtMs(null);
+      setPartialOf({ name: projection.exerciseName, inSeries: true, targetText: projection.seriesTarget?.kind === "NUMBER" ? t.stopRepetitions(projection.seriesTarget.value) : null });
+      setPartialAbandon(true);
+      setPartialOpen(true);
+    } else void service.dispatch({ type: "ABANDON" });
   };
   const onValidate = () => {
     if (typeof projection.target === "string") void service.dispatch({ type: "NEXT", validated: true }, projection.target);
@@ -1287,7 +1316,19 @@ export function ExecutionScreen({
             testID="execution-reset"
           />
         )}
-        {paused || atStopPoint ? (
+        {formatPaused ? (
+          // D-635 : pas de reprise d'un Format en pause — Pause désactivé (48), comme la barre du Format en cours.
+          <IconCommand
+            label={t.commands.pause}
+            icon={ICONS.pauseDisabled}
+            size={48}
+            disabled
+            dimmed={false}
+            onPress={noop}
+            style={veil.mounted ? styles.aboveVeil : undefined}
+            testID="execution-pause"
+          />
+        ) : paused || atStopPoint ? (
           <IconCommand
             label={paused ? t.commands.resume : t.commands.continue}
             icon={ICONS.start}
@@ -1300,7 +1341,22 @@ export function ExecutionScreen({
         ) : forTimeBar || emomCommands ? (
           // Registre ch07 (16/11/2026), Hermann : « désactiver le bouton pause » ; Figma « Mettre en pause — désactivé » (48).
           // [Pause orange 56 (correction 3 du 14/11/2026) — remplacé.]
-          <IconCommand label={t.commands.pause} icon={ICONS.pauseDisabled} size={48} disabled dimmed={false} onPress={noop} testID="execution-pause" />
+          // [Remplacé le 02/12/2026 (D-635, réponse de Hermann « Réactiver la Pause ») : pendant le travail d'un Format (Death by, AMRAP,
+          // For time, EMOM), la Pause est active (Pause orange 56 de la correction 3, rétablie) et ouvre l'état En pause, sans reprise ;
+          // désactivée ailleurs (Compte à rebours initial, Clôture).]
+          formatPauseEnabled ? (
+            <IconCommand
+              label={t.commands.pause}
+              icon={ICONS.pauseSmall}
+              size={56}
+              iconStyle={styles.pauseSmallIcon}
+              disabled={false}
+              onPress={() => void service.dispatch({ type: "PAUSE", reason: "USER" })}
+              testID="execution-pause"
+            />
+          ) : (
+            <IconCommand label={t.commands.pause} icon={ICONS.pauseDisabled} size={48} disabled dimmed={false} onPress={noop} testID="execution-pause" />
+          )
         ) : (
           <IconCommand
             label={t.commands.pause}
@@ -1315,7 +1371,15 @@ export function ExecutionScreen({
             testID="execution-pause"
           />
         )}
-        {emomCommands ? (
+        {formatPaused ? (
+          // D-635 : « Abandon format » à la place de Suivant / Tour, seulement s'il reste un élément après le Format ; sinon seul
+          // l'Arrêt est proposé (emplacement vide, les autres boutons ne bougent pas).
+          abandonAvailable ? (
+            <AbandonFormatButton onPress={onAbandon} style={veil.mounted ? styles.aboveVeil : undefined} />
+          ) : (
+            <View style={styles.abandonFormatSlot} testID="execution-abandon-format-slot" />
+          )
+        ) : emomCommands ? (
           // PRE-11 (T2) : « Suivant » (72) — travail de la fenêtre terminé (FMT-24) ; inactif pendant une Série en Durée et le repos.
           // Compte à rebours initial (recette emom-1 du 18/11/2026) : même bouton, qui passe le Compte à rebours.
           <IconCommand
@@ -1836,7 +1900,23 @@ export function ExecutionScreen({
       {/* For time en cours (16/11/2026) : la modale s'ouvre sans Pause ; « le chrono continue derrière la modale ». */}
       {partialOpen && (paused || forTimeRunning || emomRunning || ((forTimeBar || emomBar) && partialStopAtMs !== null)) ? (
         <ExecutionPartialRepetitionsSheet
-          {...(deathByBar ? { title: t.deathByStopTitle } : emomBar ? { title: t.emomStopTitle } : amrapBar ? { title: t.amrapStopTitle } : {})}
+          {...(partialAbandon
+            ? // D-635 : « Abandon format » passe par la feuille de fin existante du Format (« Fin du Death by », « Fin du bloc », « Fin de
+              // l'EMOM » ; For time : feuille de sa Durée maximum, « Arrêt du For Time »).
+              deathByBar
+              ? { title: t.deathByClosureTitle }
+              : emomBar
+                ? { title: t.emomClosureTitle }
+                : amrapBar
+                  ? { title: t.amrapClosureTitle }
+                  : {}
+            : deathByBar
+              ? { title: t.deathByStopTitle }
+              : emomBar
+                ? { title: t.emomStopTitle }
+                : amrapBar
+                  ? { title: t.amrapStopTitle }
+                  : {})}
           exerciseName={partialOf.name}
           targetText={partialOf.targetText}
           inSeries={partialOf.inSeries}
@@ -1846,6 +1926,11 @@ export function ExecutionScreen({
           onCancel={() => {
             setPartialOpen(false);
             releaseFreeze();
+            // D-635 : la croix de la feuille de l'abandon revient à la pause, sans rien changer.
+            if (partialAbandon) {
+              setPartialAbandon(false);
+              return;
+            }
             // Troisième recette du 17/11/2026 (ftr3-modale-figee, Hermann : « A l'issue du temps limite, le cercle doit s'arrêter de tourner avec le chronomètre » ; « figer l'écran au dernier exercice exécuté (chronomètre, compte à rebours, anneau...), ne jamais exécuter le compte à rebours de la fin de séance (ne pas afficher l'écran), l'appuie sur la croix amène directement à l'écran de synthèse de la séance ») : écran figé (l'exercice affiché est terminé), la croix mène directement à la synthèse, sans le résultat saisi.
             // [Reprise de la suite (fenêtre Résultat, fin de séance) — remplacé.]
             if (frozen) void stopSession(undefined, partialStopAtMs);
@@ -1853,6 +1938,13 @@ export function ExecutionScreen({
           onConfirm={(partialRepetitions, partialDurationMs) => {
             setPartialOpen(false);
             releaseFreeze();
+            const payload = partialDurationMs === undefined || partialDurationMs === null ? { partialRepetitions } : { partialRepetitions, partialDurationMs };
+            if (partialAbandon) {
+              // D-635 : le Format est clos avec la saisie (même enregistrement que l'Arrêt), puis l'élément suivant est lancé.
+              setPartialAbandon(false);
+              void service.dispatch({ type: "ABANDON", payload });
+              return;
+            }
             void stopSession(partialDurationMs === undefined || partialDurationMs === null ? { partialRepetitions } : { partialRepetitions, partialDurationMs }, partialStopAtMs);
           }}
         />
@@ -2276,6 +2368,30 @@ function PlusTourButton({ enabled, onPress, acquired }: { readonly enabled: bool
   );
 }
 
+/**
+ * D-635 (ex-D-623 de la branche docs/planification-grille-creneaux) — bouton « Abandon format » de l'état En pause d'un Format, Figma
+ * « Abandon du format » (`13755:24984`) : rond de 72, fond blanc, liseré et texte du bleu principal, libellé sur deux lignes ; annoncé
+ * avec son effet.
+ */
+function AbandonFormatButton({ onPress, style }: { readonly onPress: () => void; readonly style?: object }) {
+  return (
+    <Pressable
+      onPress={onPress}
+      accessibilityRole="button"
+      accessibilityLabel={t.commands.abandonFormat}
+      hitSlop={8}
+      style={[styles.abandonFormat, style]}
+      testID="execution-abandon-format"
+    >
+      {t.abandonFormatLines.map((line) => (
+        <Text key={line} style={styles.abandonFormatText} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.7}>
+          {line}
+        </Text>
+      ))}
+    </Pressable>
+  );
+}
+
 function IconCommand({
   label,
   icon,
@@ -2612,6 +2728,10 @@ const styles = StyleSheet.create({
   plusTourDisabled: { backgroundColor: "#FFFFFF", borderWidth: 2, borderColor: PLUS_TOUR.grey },
   plusTourSign: { fontFamily: "Inter_600SemiBold", fontWeight: "600", fontSize: 30, lineHeight: 24, paddingTop: 4, textAlign: "center" },
   plusTourWord: { fontFamily: "Inter_600SemiBold", fontWeight: "600", fontSize: 18, lineHeight: 24, textAlign: "center" },
+  // D-635 : Figma « Abandon du format » (`13755:24984`) — rond de 72, liseré et texte du bleu principal, libellé de 53 × 30 sur deux lignes.
+  abandonFormat: { width: 72, height: 72, borderRadius: 36, borderWidth: 2, borderColor: colors.primary, backgroundColor: "#FFFFFF", alignItems: "center", justifyContent: "center", paddingHorizontal: 6 },
+  abandonFormatText: { fontFamily: "Inter_600SemiBold", fontWeight: "600", fontSize: 12, lineHeight: 15, color: colors.primary, textAlign: "center" },
+  abandonFormatSlot: { width: 72, height: 72 },
   // Recette du 12/11/2026 (Hermann : « Le texte des phases doit être de la même police que Côté et le reste des textes ») :
   // Roboto Condensed Medium, 18 (hauteur de sa ligne, 22). [Inter Medium 14 — remplacé.]
   // Recette du 13/11/2026 (Hermann : « Le texte relâcher a une taille différente de côté, il faut harmoniser les deux
