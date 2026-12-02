@@ -70,6 +70,13 @@ Demandé : comprendre l'arrêt. Traité : relecture de `src/features/execution/m
 2. Même scénario (vidéo en plein écran pendant un exercice) avec Metro en mode production (`--no-dev --minify`) : si la mémoire reste stable, l'arrêt relève du mode développement.
 3. Correctif ciblé possible dans le seul composant média, à autoriser : ne suivre la progression vidéo (`timeUpdate`) que lorsque le plein écran est ouvert, et éviter tout rendu du média lorsqu'il est masqué.
 
+## Liste « Données d'analyse » du 02/12 (capture de Hermann, 23h46)
+
+- Rapports de Routine BMAD : **un seul**, `RoutineBMAD.cpu_resource-2026-12-02-231545.ips`. **Aucun rapport de plantage** `RoutineBMAD-2026-12-02-….ips`.
+- `JetsamEvent` : 02:59:33 et 17:39:27 seulement ; **aucun après 23h15**, donc aucune fermeture pour manque de mémoire enregistrée à l'heure du second arrêt.
+- Lecture : comme le 22/11 à 21h12, l'arrêt n'a laissé ni plantage natif ni fermeture mémoire. Avec les erreurs SQLite « connexion fermée », l'hypothèse la mieux soutenue devient un **rechargement ou remontage JavaScript** (application de développement servie par Metro), et non un plantage du lecteur vidéo. Attribution au média : **indéterminée**, aucune preuve d'un défaut propre au lecteur.
+- Le `JetsamEvent` de 17:39:27 pourrait correspondre au premier arrêt si celui-ci a eu lieu vers 17h40 : heure à confirmer, contenu à lire.
+
 ## Modifications réalisées
 Aucune modification applicative ; ce rapport seulement.
 
