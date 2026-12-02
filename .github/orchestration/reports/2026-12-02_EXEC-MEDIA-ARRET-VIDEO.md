@@ -34,6 +34,16 @@ Demandé : comprendre l'arrêt. Traité : relecture de `src/features/execution/m
 - **Précédent comparable** : `2026-11-21_DIAG-CPU-MEMOIRE.md` et `2026-11-22_DIAG-CPU-MEMOIRE-2211.md` — fermetures par iOS sans rapport de plantage, fil JavaScript saturé, mémoire croissante (55 à 140 Mo/min) **avant** tout code média d'Exécution. Attribution de l'arrêt actuel : **indéterminée** entre (a) ce problème antérieur, (b) une charge ajoutée par le média (décodage vidéo plein écran, rendus toutes les 0,5 s par `timeUpdate`), (c) un défaut propre au lecteur.
 - Preuve nécessaire : liste « Données d'analyse » de l'iPhone à l'heure des deux arrêts (fichiers `RoutineBMAD-*.ips`, `*.cpu_resource-*.ips`, `JetsamEvent-*.ips`) et journal de Metro de la session.
 
+## Éléments complémentaires (Hermann, 02/12/2026)
+
+- Premier arrêt, de mémoire : exercice lancé, vidéo ouverte en plein écran, sortie de l'application puis retour.
+- Trois messages de la console (LogBox, application servie depuis `C:\Dev\KODJO-SERVE`) :
+  1. « Les rappels n'ont pas pu être programmés » — `prepareAsync` → `AccessClosedResourceException: Access to closed resource` (ExpoSQLite), depuis `PlanningService.ts:125` (deux fois) ;
+  2. « Le Profil n'a pas pu être chargé » — `prepareAsync` → `SQLiteErrorException: Error code 21: bad parameter or other API misuse`, depuis `SessionServiceProvider.tsx:339`.
+- Lecture : ces erreurs signifient que la connexion SQLite utilisée par ces lectures **était déjà fermée**. Dans le code, la base principale est ouverte et fermée par `SQLiteProvider` (expo-sqlite) dans `SessionServiceProvider` ; elle n'est fermée que si ce fournisseur est démonté (rechargement JavaScript, Fast Refresh d'un module dont il dépend, ou démontage de l'arbre racine). Une fermeture native de l'application (plantage, Jetsam) repartirait d'un processus neuf et ne produirait pas ces erreurs.
+- Hypothèse **plausible** (non démontrée) : l'« arrêt » observé est un rechargement / remontage de l'arbre JavaScript (retour à l'écran de départ), pendant que des lectures en cours utilisaient l'ancienne connexion. Origine possible : rechargement par Metro (fichier modifié dans `KODJO-SERVE`), erreur JavaScript fatale en développement, ou remontage de la racine. Le lien avec la vidéo en plein écran n'est pas établi ; le retour au premier plan déclenche aussi `reclaimExecutionAudio` (session audio désactivée puis réactivée) pendant que le lecteur vidéo est actif — point à examiner si l'arrêt est natif.
+- Question décisive posée : l'application s'est-elle fermée (retour à l'écran d'accueil de l'iPhone) ou est-elle restée ouverte en revenant à son écran de départ ?
+
 ## Modifications réalisées
 Aucune modification applicative ; ce rapport seulement.
 
