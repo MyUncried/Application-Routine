@@ -44,6 +44,32 @@ Demandé : comprendre l'arrêt. Traité : relecture de `src/features/execution/m
 - Hypothèse **plausible** (non démontrée) : l'« arrêt » observé est un rechargement / remontage de l'arbre JavaScript (retour à l'écran de départ), pendant que des lectures en cours utilisaient l'ancienne connexion. Origine possible : rechargement par Metro (fichier modifié dans `KODJO-SERVE`), erreur JavaScript fatale en développement, ou remontage de la racine. Le lien avec la vidéo en plein écran n'est pas établi ; le retour au premier plan déclenche aussi `reclaimExecutionAudio` (session audio désactivée puis réactivée) pendant que le lecteur vidéo est actif — point à examiner si l'arrêt est natif.
 - Question décisive posée : l'application s'est-elle fermée (retour à l'écran d'accueil de l'iPhone) ou est-elle restée ouverte en revenant à son écran de départ ?
 
+## Rapport iOS fourni : `RoutineBMAD.cpu_resource-2026-12-02-231545.ips`
+
+| Mesure | Valeur |
+|---|---|
+| Fenêtre | 23:12:48 → 23:15:45 (177 s), processus 5182, premier plan, sur batterie |
+| Processeur | 90 s sur 177 s (51 %, seuil iOS 50 % sur 180 s) ; `Action taken: none` |
+| Mémoire du processus | **2 699,81 Mo → 3 109,92 Mo (+410 Mo en 161 s, ≈ 150 Mo/min)** |
+| Pile la plus lourde (22 échantillons) | fil à boucle propre (`pthread → Foundation → <F833B928…> (React.framework) → CFRunLoop`), puis React.framework et le moteur `<25EB07E0…>` (Hermes) |
+
+- Même signature que les rapports de DIAG-CPU-MEMOIRE (21/11, 22/11) : fil JavaScript saturé par le rendu React, mémoire croissante. Le diagnostic symbolisé du 22/11 (`bb60133d`) a démontré que cette saturation est du rendu React exécuté **en mode développement** (`consoleTaskRun`), avant tout code média ; la vérification en mode production (Metro `--no-dev`, port 8084) restait à faire par Hermann.
+- Ce rapport n'est pas un plantage : iOS n'a rien fait (`Action taken: none`). À 3,1 Go et +150 Mo/min, une fermeture par iOS pour excès de mémoire peu après est **plausible** (JetsamEvent non consulté).
+
+## Attribution (règle du diagnostic historique)
+
+| Élément | Introduit | Détecté | Attribution |
+|---|---|---|---|
+| Saturation du fil JS et mémoire croissante (rendu React en mode développement) | antérieur au 21/11 (rapports `cpu_resource` des 20/11 et 21/11) | DIAG-CPU-MEMOIRE (21/11), symbolisé le 22/11 (`bb60133d`) | **démontrée** comme problème antérieur au média |
+| Rendus supplémentaires dus au média (état `timeUpdate` toutes les 0,5 s, contenu du plein écran redessiné avec le cadre flottant et les commandes) | `5831eb9e` (02/12) | ce diagnostic (lecture du code) | contribution **plausible** à l'accélération, non mesurée |
+| Arrêt de l'application des 02/12 | — | Hermann | **indéterminée** : fermeture mémoire plausible ; erreurs SQLite « connexion fermée » compatibles avec un rechargement JS ; aucune preuve de plantage natif |
+
+## Vérifications proposées (avant toute correction)
+
+1. Liste « Données d'analyse » à l'heure de l'arrêt : présence d'un `JetsamEvent-2026-12-02-…` (fermeture mémoire) ou d'un `RoutineBMAD-2026-12-02-….ips` (plantage).
+2. Même scénario (vidéo en plein écran pendant un exercice) avec Metro en mode production (`--no-dev --minify`) : si la mémoire reste stable, l'arrêt relève du mode développement.
+3. Correctif ciblé possible dans le seul composant média, à autoriser : ne suivre la progression vidéo (`timeUpdate`) que lorsque le plein écran est ouvert, et éviter tout rendu du média lorsqu'il est masqué.
+
 ## Modifications réalisées
 Aucune modification applicative ; ce rapport seulement.
 
