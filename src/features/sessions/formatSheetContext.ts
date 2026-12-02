@@ -1,8 +1,9 @@
-import { amrapMaxRefused, forTimeDurationRefused, roleChoices, setMemberRole } from "@/domain/sessions/circuitRoles";
+import { forTimeDurationRefused, roleChoices, setMemberRole } from "@/domain/sessions/circuitRoles";
 import { forTimeRoleChangeLoss, seriesCountOf } from "@/domain/sessions/forTimeSeries";
-import { plannedWorkOfParameters } from "@/domain/sessions/formatModels";
-import { circuitOfExercise } from "@/domain/sessions/layoutOperations";
-import { circuitRoleOf, type CircuitRole, type FormatSettings } from "@/domain/sessions/formats";
+import { isFormatModelKey, plannedWorkOfParameters, type FormatModelKey } from "@/domain/sessions/formatModels";
+import { emomIntervalsOf, withEmomIntervals } from "@/domain/sessions/emomIntervals";
+import { circuitOfExercise, replaceLayoutCircuitFormatSettings } from "@/domain/sessions/layoutOperations";
+import { circuitRoleOf, PRECONFIGURATION_KEYS, type CircuitRole, type FormatSettings, type PreconfigurationKey } from "@/domain/sessions/formats";
 import type { SessionDraft } from "@/domain/sessions/SessionDraft";
 import type { FormatSheetContext, FormatSheetRow } from "@/features/activities/FormatSettingsFrame";
 import { formatPhraseDuration } from "@/domain/activities/durationFormat";
@@ -34,8 +35,12 @@ export function formatSheetContextOf(
   const durationRefused = forTimeDurationRefused(draft, draft.structure, exerciseId);
   switch (format.key) {
     case "AMRAP":
-      if (carrier === undefined) rows.push("duration", "increment");
-      else {
+      // D-608 (D-573 point 9, Hermann, 26/11/2026) : la ligne « Rôle » (Buy-in | Tour) figure dans toutes les modales AMRAP ; un AMRAP seul
+      // est son unique tour (Tour, Buy-in indisponible).
+      if (carrier === undefined) {
+        role = { admitted: ["BUY_IN", "TOUR"], available: ["TOUR"], current: "TOUR" };
+        rows.push("role", "duration", "increment");
+      } else {
         const choices = roleChoices(draft, draft.structure, exerciseId);
         if (choices !== null) role = choices;
         rows.push("role", "increment");
@@ -75,7 +80,10 @@ export function formatSheetContextOf(
         if (circuit !== undefined && circuit.nature === "SERIES") rows.push("noRecovery");
         emom = { windowSeconds: null, othersWorkByRank: [] };
       } else {
-        rows.push("noRecovery");
+        // D-607 (D-573 point 1, D-572 point 6, Hermann, 25-26/11/2026 ; Formats § 9.9, § 9.10) : dans la modale « Dans chaque
+        // intervalle », l'intervalle partagé du Circuit est affiché et modifiable (par tour) ; la modification se répercute sur les
+        // autres mouvements. [Ni Intervalle ni Durée de l'exercice dans cette modale (07/11/2026) — Intervalle remplacé.]
+        rows.push("interval", "noRecovery");
         // Dans chaque intervalle : intervalle commun du Circuit, somme du travail prévu des membres.
         const window = carrier.format?.settings.windowSeconds;
         // Complément du 5 novembre 2026 (Hermann), §14 : somme des autres membres rang par rang.
@@ -85,7 +93,11 @@ export function formatSheetContextOf(
           .filter((member) => member !== undefined);
         const ranks = Math.max(carrier.repeatCount, 1);
         const othersWorkByRank = Array.from({ length: ranks }, (_, rank) => members.reduce((sum, member) => sum + plannedWorkOfParameters(member.executionParameters, rank), 0));
-        emom = { windowSeconds: typeof window === "number" ? window : 60, othersWorkByRank };
+        emom = {
+          windowSeconds: typeof window === "number" ? window : 60,
+          othersWorkByRank,
+          sharedIntervals: emomIntervalsOf(carrier.format?.settings, "windowSeconds", ranks),
+        };
       }
       break;
     }
@@ -109,13 +121,20 @@ export function formatSheetContextOf(
     ...(roleChangeLoss !== undefined ? { roleChangeLoss } : {}),
     ...(seriesForRole !== undefined ? { seriesForRole } : {}),
     ...(durationRefused ? { durationRefused } : {}),
-    // D-531 / RM-271 (19/11/2026) : À l'échec (Max) grisé pour un membre de la boucle d'un AMRAP de plusieurs mouvements.
-    ...(format.key === "AMRAP" && amrapMaxRefused(draft, draft.structure, exerciseId) ? { failureRefused: true } : {}),
-    onApply: (next: FormatSettings, nextRole: CircuitRole | null) =>
+    // [D-531 / RM-271 (19/11/2026) : À l'échec (Max) grisé pour un membre de la boucle d'un AMRAP de plusieurs mouvements — remplacé le
+    // 25/11/2026 par D-607 (D-572 point 7, Hermann : « Condition d'arrêt « À l'échec » ou « À l'objectif » ; corriger « À l'échec » inactif
+    // dans la modale ») : le choix est libre.]
+    onApply: (next: FormatSettings, nextRole: CircuitRole | null, sharedIntervals?: readonly number[] | null) =>
       update((current) => {
+        // D-607 : intervalles des tours partagés, reportés au Circuit porteur (donc à tous ses mouvements).
+        const sharedCircuit = carrier === undefined ? undefined : circuitOfExercise(current.structure, exerciseId);
+        const shared =
+          sharedIntervals !== undefined && sharedIntervals !== null && sharedIntervals.length > 0 && sharedCircuit?.format?.key === "EMOM"
+            ? replaceLayoutCircuitFormatSettings(current, sharedCircuit.id, withEmomIntervals(sharedCircuit.format.settings, "windowSeconds", sharedIntervals))
+            : current;
         const withSettings: SessionDraft = {
-          ...current,
-          exercises: current.exercises.map((candidate) =>
+          ...shared,
+          exercises: shared.exercises.map((candidate) =>
             candidate.id === exerciseId && candidate.format !== undefined && candidate.format !== null
               ? { ...candidate, format: { key: candidate.format.key, settings: { ...next, ...rolePreserved(candidate.format.settings) } } }
               : candidate,
@@ -161,4 +180,54 @@ function rolePreserved(settings: FormatSettings): FormatSettings {
   if (settings.circuitRole !== undefined) kept.circuitRole = settings.circuitRole;
   if (settings.passageOnce !== undefined) kept.passageOnce = settings.passageOnce;
   return kept;
+}
+
+/**
+ * D-604 (Hermann, 25/11/2026 ; Formats § 9.7) : exercice d'un format à départ rapide (Tabata, 30/30, Renforcement, Progression, À l'échec,
+ * Superset) — la modale des paramètres d'exécution ne présente que Charge et De chaque côté (nom du format dans le titre), et la ligne
+ * Mode quand le format n'impose pas l'unité (`unitOpen`, interprétation à confirmer : sans elle, Renforcement, Progression, À l'échec et
+ * Superset ne pourraient plus être complétés). Ouvert depuis l'écran du format : son modèle (`model`). Depuis la Composition : membre d'un
+ * Circuit sans format porteur dont le modèle d'origine est un départ rapide. Un exercice seul issu d'un départ rapide ne garde aucune trace
+ * de son modèle : il est traité comme un exercice libre.
+ */
+export function quickFormatOf(
+  draft: SessionDraft,
+  exerciseId: string,
+  model?: string,
+): { readonly name: string; readonly unitOpen: boolean; readonly key: PreconfigurationKey } | undefined {
+  const named = (key: string | null | undefined) =>
+    key !== null && key !== undefined && (PRECONFIGURATION_KEYS as readonly string[]).includes(key)
+      ? { name: strings.screens.sessionModels.cards[key as PreconfigurationKey].title, unitOpen: key !== "TABATA" && key !== "INTERVALS_30_30" && key !== "HIIT", key: key as PreconfigurationKey }
+      : undefined;
+  if (model !== undefined) return named(model);
+  const exercise = draft.exercises.find((candidate) => candidate.id === exerciseId);
+  if (exercise === undefined || (exercise.format ?? null) !== null) return undefined;
+  const circuit = circuitOfExercise(draft.structure, exerciseId);
+  if (circuit === undefined || (circuit.format ?? null) !== null) return undefined;
+  return named(circuit.originModel);
+}
+
+/**
+ * D-606 (D-571 de la branche de documentation, Hermann, 25/11/2026 ; Formats § 9.8) : Exercice issu d'un format — membre d'un Circuit
+ * qui porte son modèle d'origine (`originModel`). L'appui sur sa carte, dans la Composition, ouvre la page unique de ce format (réouverture
+ * « Modifier le format », `circuitId`), et non plus la modale « Paramètres d'exécution ». `undefined` : exercice libre, ou exercice seul
+ * issu d'un format (un seul mouvement, sans Circuit) — la page du format ne se rouvre aujourd'hui que depuis un Circuit (À CLARIFIER :
+ * l'exercice seul garde la modale par contexte de D-604).
+ */
+export function formatOriginOf(draft: SessionDraft, exerciseId: string): { readonly model: FormatModelKey; readonly circuitId: string } | undefined {
+  const circuit = circuitOfExercise(draft.structure, exerciseId);
+  const model = circuit?.originModel ?? null;
+  return circuit !== undefined && isFormatModelKey(model) ? { model, circuitId: circuit.id } : undefined;
+}
+
+/**
+ * D-608 (D-573 point 7, Hermann, 26/11/2026 ; Formats § 9.10) : format dont la modale « Paramètres d'exécution » d'un Exercice prend la
+ * couleur d'en-tête — modèle d'origine de son Circuit, sinon Format porteur de son Circuit ou de l'Exercice. `undefined` : exercice libre
+ * ou membre d'un Circuit composé à la main (gris neutre).
+ */
+export function formatTintModelOf(draft: SessionDraft, exerciseId: string): FormatModelKey | undefined {
+  const circuit = circuitOfExercise(draft.structure, exerciseId);
+  const exercise = draft.exercises.find((candidate) => candidate.id === exerciseId);
+  const key = circuit?.originModel ?? circuit?.format?.key ?? exercise?.format?.key ?? null;
+  return isFormatModelKey(key) ? key : undefined;
 }

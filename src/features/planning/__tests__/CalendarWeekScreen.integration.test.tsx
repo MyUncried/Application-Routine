@@ -21,7 +21,10 @@ import { migrateDatabase } from "@/infrastructure/database/migrateDatabase";
 import { SqliteRoutineRepository } from "@/infrastructure/database/repositories/SqliteRoutineRepository";
 import { SqliteSessionRepository } from "@/infrastructure/database/repositories/SqliteSessionRepository";
 import { NodeSqliteDatabase } from "@/infrastructure/database/testing/NodeSqliteDatabase";
+import { expectSwipeRevealRule } from "@/shared/gestures/testing/fireSwipeReveal";
 import { TestSafeAreaProvider } from "@/shared/ui/TestSafeAreaProvider";
+import { initialDraft } from "@/features/planning/planningDraft";
+import { strings } from "@/shared/i18n";
 
 /**
  * Calendrier — vue Agenda (ancienne vue Semaine ; D-532 à D-534, CE-UI-15) sur SQLite réelle (`node:sqlite`) : écran,
@@ -189,7 +192,9 @@ describe("Calendrier Semaine", () => {
     await flush();
     const id = card(routine.id, monday, "00:01");
     expect(screen.getByTestId(`${id}-status-EXPIRED`)).toBeTruthy();
-    expect(within(screen.getByTestId(`${id}-status-tag`)).getByText("Expirée")).toBeTruthy();
+    // D-599 (24/11/2026) : icône horloge (libellé d'accessibilité « Expirée ») à la place de l'étiquette.
+    expect(screen.getByTestId(`${id}-status-icon`).props.accessibilityLabel).toBe("Expirée");
+    expect(screen.queryByTestId(`${id}-status-tag`)).toBeNull();
     expect(screen.queryByTestId(`${id}-start`)).toBeNull();
   });
 
@@ -289,7 +294,7 @@ describe("Calendrier Semaine", () => {
     });
     await flush();
     expect(screen.getByTestId(`${card(routine.id, MONDAY)}-status-COMPLETED`)).toBeTruthy();
-    expect(within(screen.getByTestId(`${card(routine.id, MONDAY)}-status-tag`)).getByText("Complétée")).toBeTruthy();
+    expect(screen.getByTestId(`${card(routine.id, MONDAY)}-status-icon`).props.accessibilityLabel).toBe("Complétée"); // D-599
     expect(screen.queryByTestId(`${card(routine.id, MONDAY)}-start`)).toBeNull();
     // Occurrence commencée : ni modification (D-536, point 1) ni suppression (D-537, point 1) ; la zone de la pastille ne
     // fait rien (recette du 20/11/2026 : trois zones tactiles).
@@ -305,7 +310,7 @@ describe("Calendrier Semaine", () => {
       focusEffectHarness.effect?.();
     });
     await flush();
-    expect(within(screen.getByTestId(`${card(routine.id, MONDAY)}-status-tag`)).getByText("Arrêtée")).toBeTruthy();
+    expect(screen.getByTestId(`${card(routine.id, MONDAY)}-status-icon`).props.accessibilityLabel).toBe("Arrêtée"); // D-599
   });
 
 
@@ -454,8 +459,8 @@ describe("Calendrier Semaine", () => {
     fireEvent.press(screen.getByTestId(`calendar-item-${full}|2-card-disclosure`));
     const left = StyleSheet.flatten(screen.getByTestId(`calendar-item-${full}|2-expanded-bar-left`).props.style);
     const right = StyleSheet.flatten(screen.getByTestId(`calendar-item-${full}|2-expanded-bar-right`).props.style);
-    expect(left).toMatchObject({ position: "absolute", top: 0, bottom: 0, left: 10, width: 6, backgroundColor: "#8EAAE8" });
-    expect(right).toMatchObject({ position: "absolute", top: 0, bottom: 0, right: 0, width: 6, backgroundColor: "#8EAAE8" });
+    expect(left).toMatchObject({ position: "absolute", top: 0, bottom: 0, left: 10, width: 6, backgroundColor: "#8F9BCC" }); // D-599 [#8EAAE8 — remplacé]
+    expect(right).toMatchObject({ position: "absolute", top: 0, bottom: 0, right: 0, width: 6, backgroundColor: "#8F9BCC" });
     expect(screen.getByTestId(`calendar-item-${full}|2-composition`)).toBeTruthy();
     // Contre-recette du 23/11/2026, lot 4 (constat f — « trop d'espace avant la première ligne ») : aucun écart propre entre la carte
     // et la composition ; les traits prolongés partent toujours du bas de la carte. [Écart de 8 — remplacé.]
@@ -513,7 +518,8 @@ describe("Calendrier Semaine", () => {
     expect(screen.getByTestId(`calendar-item-${group}|1-card-duration`).props.children).toBe("6′10″");
     expect(screen.getByTestId(`calendar-item-${group}|1-card-status-COMPLETED`)).toBeTruthy();
     expect(screen.getByTestId(`calendar-item-${group}|2-card-time`).props.children).toBe("—");
-    expect(within(screen.getByTestId(`calendar-item-${group}|2-card-start`)).getByText("Rattraper")).toBeTruthy();
+    // D-599 : icône de lecture, libellé d'accessibilité « Rattraper ».
+    expect(screen.getByTestId(`calendar-item-${group}|2-card-start`).props.accessibilityLabel).toBe("Rattraper");
     fireEvent.press(screen.getByTestId(`calendar-item-${group}|2-card-start`));
     expect(mockPush).toHaveBeenLastCalledWith({
       pathname: "/execution",
@@ -648,6 +654,71 @@ describe("Calendrier Semaine", () => {
     expect(mockPush).toHaveBeenLastCalledWith({ pathname: "/planning", params: { duplicateOf: routine.id } });
   });
 
+  // Recette iPhone du 26/11/2026 (soir), remarque d — « Agenda, glissé gauche : doit aussi être actif pour les planifications de
+  // l'agenda » ; arbitrage de Hermann du 27/11/2026 (option B) : ligne Ⓟ glissée, « Dupliquer » et « Supprimer » (tout le créneau).
+  it("ligne Ⓟ d'un parcours : règle unique du glisser ; Dupliquer la routine ; Supprimer tout le créneau, trace par Séance (27/11/2026)", async () => {
+    const first = await sessions.createStructured(input("Alpha"));
+    const second = await sessions.createStructured(input("Bravo"));
+    const routine = await plan({
+      name: "Genou",
+      entries: [entry(first.id), entry(second.id)],
+      repetition: { unit: "WEEK", every: 1, weekdays: [1, 4], end: { kind: "UNTIL", date: addDays(MONDAY, 30) } },
+    });
+    await renderCalendar();
+    const group = `${routine.id}|${MONDAY}T08:00`;
+    const row = `calendar-parcours-${group}-swipe`;
+    expectSwipeRevealRule(row);
+    expect(mockPush).not.toHaveBeenCalled();
+    fireEvent(screen.getByTestId(`${row}-card`), "accessibilityAction", { nativeEvent: { actionName: "duplicate" } });
+    expect(mockPush).toHaveBeenLastCalledWith({ pathname: "/planning", params: { duplicateOf: routine.id } });
+    fireEvent(screen.getByTestId(`${row}-card`), "accessibilityAction", { nativeEvent: { actionName: "delete" } });
+    expect(screen.getByText("Supprimer ce créneau")).toBeTruthy();
+    await act(async () => {
+      fireEvent.press(screen.getByText("Confirmer"));
+    });
+    await flush();
+    // D-568 : les deux Séances restent à leur heure, « Supprimées » ; le jeudi est intact.
+    expect(screen.getByTestId(`calendar-item-${group}|s0-card-status-DELETED`)).toBeTruthy();
+    expect(screen.getByTestId(`calendar-item-${group}|s1-card-status-DELETED`)).toBeTruthy();
+    expect(screen.getByTestId(`calendar-item-${routine.id}|${THURSDAY}T08:00|1-card-start-slot`)).toBeTruthy();
+    // Plus rien à supprimer : la ligne Ⓟ ne propose plus que « Dupliquer ».
+    fireEvent(screen.getByTestId(`${row}-card`), "accessibilityAction", { nativeEvent: { actionName: "delete" } });
+    expect(screen.queryByText("Supprimer ce créneau")).toBeNull();
+  });
+
+  it("ligne Ⓟ d'un parcours commencé : « Supprimer » absent, « Dupliquer » présent (D-537, 27/11/2026)", async () => {
+    const first = await sessions.createStructured(input("Échauffement"));
+    const second = await sessions.createStructured(input("Étirement"));
+    const routine = await plan({ name: "Mobilité du matin", time: "14:00", entries: [entry(first.id), entry(second.id)] });
+    const started = new Date(2030, 7, 5, 14, 7).toISOString();
+    linked = [{ executionId: "x1", routineId: routine.id, occurrenceKey: `${MONDAY}T14:00`, rank: 1, sessionId: first.id, startedAt: started, businessStatus: "COMPLETED" }];
+    everything = [
+      {
+        executionId: "x1",
+        sessionId: first.id,
+        sessionName: "Échauffement",
+        startedAt: started,
+        endedAt: new Date(2030, 7, 5, 14, 13, 10).toISOString(),
+        businessStatus: "COMPLETED",
+        link: { routineId: routine.id, occurrenceKey: `${MONDAY}T14:00`, rank: 1 },
+      },
+    ];
+    await renderCalendar();
+    const row = `calendar-parcours-${routine.id}|${MONDAY}T14:00-swipe`;
+    fireEvent(screen.getByTestId(`${row}-card`), "accessibilityAction", { nativeEvent: { actionName: "delete" } });
+    expect(screen.queryByText("Supprimer ce créneau")).toBeNull();
+    fireEvent(screen.getByTestId(`${row}-card`), "accessibilityAction", { nativeEvent: { actionName: "duplicate" } });
+    expect(mockPush).toHaveBeenLastCalledWith({ pathname: "/planning", params: { duplicateOf: routine.id } });
+  });
+
+  it("recette du 26/11/2026 (après-midi) : règle unique du glisser-pour-options — geste court, lancer, diagonale, sans rebond", async () => {
+    const created = await sessions.createStructured(input("Gainage"));
+    const routine = await plan({ entries: [entry(created.id)] });
+    await renderCalendar();
+    expectSwipeRevealRule(swipeCard(routine.id, MONDAY).props.testID.replace(/-card$/, ""));
+    expect(mockPush).not.toHaveBeenCalled();
+  });
+
   it("supprimer depuis l'Agenda : seule l'occurrence est retirée, la routine reste (recette du 20/11/2026, constat D)", async () => {
     const created = await sessions.createStructured(input("Gainage"));
     const routine = await plan({ entries: [entry(created.id)] });
@@ -705,10 +776,10 @@ describe("Calendrier Semaine", () => {
     await flush();
     expect(screen.getByTestId(`${id}-status-DELETED`)).toBeTruthy();
     expect(screen.getByTestId(`${id}-time`).props.children).toBe("18h30");
-    expect(within(screen.getByTestId(`${id}-status-tag`)).getByText("Supprimée")).toBeTruthy();
+    expect(screen.getByTestId(`${id}-status-icon`).props.accessibilityLabel).toBe("Supprimée"); // D-599
     expect(screen.queryByTestId(`${id}-start`)).toBeNull();
     // Cadre, traits et texte gris (Figma `12906:124`).
-    expect(StyleSheet.flatten(screen.getByTestId(`${id}-frame`).props.style)).toMatchObject({ backgroundColor: "#F6F6F9" });
+    expect(StyleSheet.flatten(screen.getByTestId(`${id}-frame`).props.style)).toMatchObject({ backgroundColor: "#F0F0F5" }); // D-599 [#F6F6F9 — remplacé]
     expect(StyleSheet.flatten(screen.getByTestId(`${id}-name`).props.style)).toMatchObject({ color: "#8F949E" });
     expect(StyleSheet.flatten(screen.getByTestId(`${id}-time`).props.style)).toMatchObject({ color: "#8F949E" });
     // Figma `12906:184` : une Séance supprimée n'a pas de point dans la rangée des jours.
@@ -779,6 +850,18 @@ describe("Calendrier Semaine", () => {
     fireEvent.press(screen.getByTestId(`calendar-day-${THURSDAY}`));
     expect(screen.getByTestId(`calendar-day-${THURSDAY}`).props.accessibilityState).toMatchObject({ selected: true });
     expect(screen.getByTestId(`calendar-day-${MONDAY}`).props.accessibilityState).toMatchObject({ selected: false });
+  });
+
+  // UI-FAB-01 (D-559) : bouton flottant calendrier « + » — créer un créneau unique au jour sélectionné : planification
+  // pré-remplie à ce jour, sans répétition (répétition « Aucune » par défaut). Le créneau porte l'astérisque « hors routine »
+  // (D-560, inchangé : `agendaCards` et `RoutineAgendaCard`, tests du 23/11/2026).
+  it("bouton flottant : créer un créneau unique au jour sélectionné, sans répétition (D-559)", async () => {
+    await renderCalendar();
+    expect(screen.getByTestId("floating-create-glyph-calendar")).toBeTruthy();
+    fireEvent.press(screen.getByTestId(`calendar-day-${THURSDAY}`));
+    fireEvent.press(screen.getByLabelText(strings.shared.floatingCreate.createSlot));
+    expect(mockPush).toHaveBeenLastCalledWith({ pathname: "/planning", params: { date: THURSDAY } });
+    expect(initialDraft(THURSDAY, [], new Date()).repetitionOn).toBe(false);
   });
 
   // Recette du 21/11/2026 (q23-mois) : le mois affiché est celui qui compte le plus de jours dans la semaine ; les doubles flèches
@@ -866,16 +949,26 @@ describe("Calendrier Semaine", () => {
 
   // D-555 (21/11/2026) : mois centré sur la rangée des jours ; entonnoir au-dessus de la flèche de semaine suivante, centré sur
   // la ligne du mois ; contour bleu sans filtre, plein bleu avec filtre.
-  it("zone de contexte rééquilibrée : positions du mois et de l'entonnoir, entonnoir bleu (D-555)", async () => {
+  // D-559 (UI-FAB-01, Figma `12906:47`) : sans Planifier, zone symétrique — « Aujourd'hui », mois centré sur l'écran,
+  // entonnoir en miroir ; flèche, sept jours, flèche centrés sur l'écran. [D-555 : mois centré sur les jours (x = 160 du
+  // contenu), entonnoir au-dessus de la flèche suivante — remplacé.]
+  it("zone de contexte symétrique : mois et jours centrés sur l'écran, entonnoir en miroir d'Aujourd'hui, entonnoir bleu (D-559, D-555)", async () => {
     await renderCalendar();
+    const center = 370 / 2;
     const nav = StyleSheet.flatten(screen.getByTestId("calendar-month-navigation").props.style);
-    // Centre du mois = 0 + 320 / 2 = 160 du contenu (x = 176 de l'écran, centre de la rangée des jours : 25 + 270 / 2).
-    expect(nav.left + nav.width / 2).toBe(25 + 270 / 2);
-    const filter = StyleSheet.flatten(screen.getByTestId("calendar-routine-filter").props.style);
+    expect(nav.left + nav.width / 2).toBe(center);
+    const days = StyleSheet.flatten(screen.getByTestId("calendar-day-bar").props.style);
+    expect(days.left + days.width / 2).toBe(center + 0.5);
+    const previous = StyleSheet.flatten(screen.getByTestId("calendar-previous-week").props.style);
     const next = StyleSheet.flatten(screen.getByTestId("calendar-next-week").props.style);
-    // Centré au-dessus de la flèche de semaine suivante (24 de large) ; centre vertical sur la ligne du mois (11 + 24 / 2).
-    expect(filter.left + filter.width / 2).toBe(next.left + 12);
+    expect((previous.left + 12 + next.left + 12) / 2).toBeCloseTo(center + 0.625, 3);
+    const today = StyleSheet.flatten(screen.getByTestId("calendar-today").props.style);
+    const filter = StyleSheet.flatten(screen.getByTestId("calendar-routine-filter").props.style);
+    // Miroir : même distance aux bords du contenu, même hauteur (centre vertical sur la ligne du mois, 11 + 24 / 2).
+    expect(today.left + filter.left + filter.width).toBe(370);
+    expect(filter.top).toBe(today.top);
     expect(filter.top + filter.height / 2).toBe(11 + 12);
+    expect(screen.queryByTestId("calendar-plan")).toBeNull();
     expect(screen.getByTestId("calendar-routine-filter-inactive")).toBeTruthy();
     // Icône sans filtre : contour bleu #0508E5 (composant Figma `icon/filtre-routine`, État=Inactif). [Contour gris #333333 — remplacé.]
     const svg = readFileSync(join(__dirname, "../../../../assets/icons/icon-filtre-routine.svg"), "utf8");

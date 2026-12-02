@@ -221,7 +221,9 @@ export const enScreensActivities: Pick<FrResource["screens"], "activities" | "fo
       // Complément du 5 novembre 2026 (§3) : « Créer un circuit », « Créer un cycle ». [« Ajouter un … » — remplacé.]
       addCircuit: "Create a circuit",
       addCycle: "Create a cycle",
-      cancel: "Cancel",
+      // UI-FAB-01 (D-558) : quatrième option du menu Créer, ouvert depuis le bouton flottant.
+      addStopPoint: "Add a hold",
+      // [Annuler du menu Créer — remplacé le 24/11/2026, UI-FAB-01]
       // Action indisponible : même traitement que « Un circuit » du menu du Catalogue (atténuée,
       // nom suivi de « indisponible »). Formulation à valider.
       unavailableAccessibilityLabel: "{action} — unavailable",
@@ -237,6 +239,7 @@ export const enScreensActivities: Pick<FrResource["screens"], "activities" | "fo
     titles: {
       TABATA: "Set up Tabata",
       INTERVALS_30_30: "Set up 30/30",
+      HIIT: "Set up HIIT",
       EMOM: "Set up EMOM",
       AMRAP: "Set up AMRAP",
       FOR_TIME: "Set up For time",
@@ -262,7 +265,7 @@ export const enScreensActivities: Pick<FrResource["screens"], "activities" | "fo
     // sélectionné, puis devien "Ajouter X mouvements" lorsque des mouvements sont sélectionnés »).
     closeWithoutSelecting: "Close without selecting",
     // p-coche / p-ajout : « le bouton +Ajouter est remplacé par « revenir aux paramètres » après qu'il ait été sélectionné ».
-    backToParameters: "Back to settings",
+    backToParameters: "Settings",
     // Recette du 05/11/2026 (n-charge-colonne) : seul exercice restant en Répétitions (AMRAP, For time).
     lastRepetitionsLocked: "At least one exercise stays in reps: duration isn’t available for this one.",
     maxLocked: "Max isn’t available in a loop of several movements.",
@@ -295,6 +298,7 @@ export const enScreensActivities: Pick<FrResource["screens"], "activities" | "fo
     atFailure: "to failure",
     // Recette iPhone du 16/11/2026 (constat d, Hermann : « Format A l'échec : écrire A l'échec sur deux lignes dans la colonne "Objectif" »).
     atFailureTwoLines: "To\nfailure",
+    atFailureOneLine: "To failure",
     dash: "—",
     save: "Save to workout",
     // Mise à jour consolidée du 04/11/2026 (§6 sexies) : réédition depuis la Composition.
@@ -309,6 +313,10 @@ export const enScreensActivities: Pick<FrResource["screens"], "activities" | "fo
     applyPicked: "Confirm selection",
     supersetLimitMessage: "A Superset links two exercises. Remove one to choose another.",
     supersetLimitAcknowledge: "Got it",
+    // D-572 (25/11/2026; Formats § 9.9): “+ Add” becomes “+ Edit” once a movement is chosen; five movements at most per format.
+    editMovements: "+ Edit",
+    formatLimitTitle: "Five movements max",
+    formatLimitMessage: "A format holds five movements at most. Remove one to choose another.",
     noSearchResult: "No results",
     variableConfirmCancel: "Cancel",
     // Correction 2 de Hermann du 14/11/2026 (For time) : ligne d'un bloc buy-in ou buy-out, « Sans » ou un nombre de séries.
@@ -368,7 +376,7 @@ export const enScreensActivities: Pick<FrResource["screens"], "activities" | "fo
       // Recette du 16/11/2026 (fmt-entree, Hermann : « Changer "Par tour" par "+/- / tour" (plus au dessus du moins) ») : titre de la
       // colonne de l'AMRAP, comme « ± / série ». « Par tour » reste le nom lu par VoiceOver.
       perRoundHead: "± / round",
-      max: "Max",
+      max: "To failure",
       round: "Round {n}",
       series: "S{n}",
       roundShort: "R{n}",
@@ -381,12 +389,16 @@ export const enScreensActivities: Pick<FrResource["screens"], "activities" | "fo
       // Mise à jour consolidée du 04/11/2026 (§4.2 à §4.5, §6 quater, §6 quater bis).
       buyOutSuffix: " (buy-out)",
       objective: "Target",
+      interval: "Interval",
+      seriesHead: "Sets",
       objectiveKind: "target",
       load: "Weight",
       // Hermann, 04/11/2026 : « le titre de la colonne doit remplacer le signe + par le signe double + et − ».
       perSeries: "± / set",
       start: "Start",
       increment: "Increment",
+      // Recette iPhone du 26/11/2026 (soir) : titre de la colonne du Death by (« ± / tour »).
+      incrementHead: "± / round",
       unit: "Unit",
       durationUnit: "duration",
       toFill: "to fill in",
@@ -438,6 +450,7 @@ export const enScreensActivities: Pick<FrResource["screens"], "activities" | "fo
     taglines: {
       TABATA: "Four minutes, eight 20-second sprints.\nBreath and power, all-out to the end.",
       INTERVALS_30_30: "30 seconds of effort, 30 seconds of recovery.\nOne to one, longer than Tabata.",
+      HIIT: "40’’ of effort, 20’’ of recovery.\nThe intense format, fully adjustable.",
       EMOM: "One minute, one effort, rest is what’s left.\nEvery minute starts a round, no matter what.",
       AMRAP: "Twelve minutes, as many rounds as you can.\nNo set rest, rounds are counted.",
       FOR_TIME: "The work is fixed, time is what counts.\nKeep going with no set rest.",
@@ -447,6 +460,11 @@ export const enScreensActivities: Pick<FrResource["screens"], "activities" | "fo
       PROGRESSION: "One value per set, to progress.\nThe app shows the instruction.",
       UNTIL_FAILURE: "Each set is taken to failure.\nThe drop from set to set is the measure.",
     },
+    supersetTaglines: {
+      three: "Three exercises back to back without rest,\nthen recovery after the round.",
+      four: "Four exercises back to back without rest,\nthen recovery after the round.",
+      five: "Five exercises back to back without rest,\nthen recovery after the round.",
+    },
   },
   // PRE-9 C.2 (CE-FMT-01, Figma `8598:29271`) : « Créer » — choix du modèle et du format.
   // PRE-9 C.2, référence Formats du 02/11/2026 (CE-FMT-01, Figma `9977:19613`) : fenêtre « Formats
@@ -454,20 +472,24 @@ export const enScreensActivities: Pick<FrResource["screens"], "activities" | "fo
   sessionModels: {
     // Complément du 5 novembre 2026 (§4) : modale de création « Créer un exercice », section « Formats d'entraînement ».
     creationTitle: "Create an exercise",
-    freeExercise: { title: "Free exercise", subtitle: "one movement, then its settings" },
+    // D-608 (Formats § 9.10) : sous-titres de bénéfice.
+    freeExercise: { title: "Free exercise", subtitle: "Build your own exercise" },
     title: "Workout formats",
     closeAccessibilityLabel: "Close",
     cards: {
-      TABATA: { title: "Tabata", subtitle: "anaerobic capacity" },
-      INTERVALS_30_30: { title: "30/30", subtitle: "VO2 max and MAS" },
-      EMOM: { title: "EMOM", subtitle: "hold a pace" },
-      AMRAP: { title: "AMRAP", subtitle: "max volume" },
-      FOR_TIME: { title: "For time", subtitle: "execution speed" },
-      DEATH_BY: { title: "Death by", subtitle: "to failure" },
-      STRENGTH: { title: "Strength", subtitle: "muscle strength" },
-      SUPERSET: { title: "Superset", subtitle: "intensity without rest" },
-      PROGRESSION: { title: "Progression", subtitle: "progressive loading" },
-      UNTIL_FAILURE: { title: "To failure", subtitle: "max recruitment" },
+      TABATA: { title: "Tabata", subtitle: "Improve explosiveness in four minutes" },
+      INTERVALS_30_30: { title: "30/30", subtitle: "Improve breathing and endurance" },
+      HIIT: { title: "HIIT", subtitle: "Boost energy expenditure" },
+      EMOM: { title: "EMOM", subtitle: "Recover better between efforts" },
+      AMRAP: { title: "AMRAP", subtitle: "Build overall endurance" },
+      FOR_TIME: { title: "For time", subtitle: "Gain speed under fatigue" },
+      DEATH_BY: { title: "Death by", subtitle: "Push back the fatigue threshold" },
+      STRENGTH: { title: "Strength", subtitle: "Build and tone muscles" },
+      SUPERSET: { title: "Superset", subtitle: "Intensify muscle work" },
+      PROGRESSION: { title: "Progression", subtitle: "Develop maximal strength" },
+      UNTIL_FAILURE: { title: "To failure", subtitle: "Stimulate the muscle and test your limits" },
     },
+    // D-607 (Formats § 9.9) : Superset name by number of movements.
+    supersetNames: { three: "Tri-set", more: "Giant set" },
   },
 };

@@ -19,7 +19,8 @@
         "NSAppTransportSecurity": {
           "NSAllowsLocalNetworking": true
         }
-      }
+      },
+      "usesAppleSignIn": true
     },
     "android": {
       "adaptiveIcon": {
@@ -28,7 +29,8 @@
         "backgroundImage": "./assets/images/android-icon-background.png",
         "monochromeImage": "./assets/images/android-icon-monochrome.png"
       },
-      "predictiveBackGestureEnabled": false
+      "predictiveBackGestureEnabled": false,
+      "package": "com.ankusha.kodjo"
     },
     "web": {
       "output": "static",
@@ -58,7 +60,7 @@
         "expo-image-picker",
         {
           "photosPermission": "Routine accède à vos photos et vidéos pour choisir la photo de votre profil et ajouter des médias à vos exercices.",
-          "cameraPermission": false,
+          "cameraPermission": "Routine utilise l’appareil photo pour la photo de fin de séance.",
           "microphonePermission": false
         }
       ],
@@ -69,7 +71,8 @@
           "recordAudioAndroid": false,
           "enableBackgroundPlayback": true
         }
-      ]
+      ],
+      "expo-apple-authentication"
     ],
     "locales": {
       "fr": "./locales/fr.json",

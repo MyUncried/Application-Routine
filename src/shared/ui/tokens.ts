@@ -245,6 +245,9 @@ export const colors = {
   catalogueMovementsBackground: "#F1F7FF",
   catalogueSessionsContext: "#EAEAFF",
   catalogueSessionsBackground: "#F7F7FF",
+  // D-600 (25/11/2026) : case « +N » de la mosaïque de la carte de séance (Figma `13169:28168` / `13169:28169`).
+  sessionMosaicCounterSurface: "#E3E6F2",
+  sessionMosaicCounterText: "#404573",
   catalogueProgramsContext: "#EFE8FF",
   catalogueProgramsBackground: "#F9F6FF",
   // D-509 : bandeau de contexte des écrans hors catalogue (Composition, fiche Mouvement…) — #EAEAFF prévu par le
@@ -255,6 +258,30 @@ export const colors = {
   // Recette iPhone du 07/11/2026 (Hermann, constat G) : fond désactivé unique de tous les interrupteurs,
   // gris distinct du fond d'écran blanc et des cadres `surface` (le gris système iOS se confondait avec eux).
   switchTrackOff: "#C2C7CF",
+  // D-599 (24/11/2026, Figma « P-Calendrier — Semaine — Icônes d’état (essai) » `13149:26608` et légende `13149:26915`) :
+  // teintes de cadre de l’Agenda (même contraste, seule la teinte change) et couleurs des icônes d’état.
+  agendaStartFrame: "#E0E4F5",
+  agendaStartBar: "#8F9BCC",
+  agendaLateFrame: "#F5E0E0",
+  agendaLateBar: "#CC8F8F",
+  agendaDoneFrame: "#E0F5E8",
+  agendaDoneBar: "#8FCCA8",
+  // Recette du 24/11/2026 (Hermann : « les couleurs orange des cadres ressemblent à du marron, mieux s'aligner avec le orange
+  // du symbole partielle ») : teinte de #F58C1A, saturée. [#F5EBE0 / #CCAD8F de Figma — remplacés.]
+  agendaPartialFrame: "#FDE9D3",
+  agendaPartialBar: "#F4B571",
+  agendaDeletedFrame: "#F0F0F5",
+  agendaDeletedBar: "#B8BAC9",
+  agendaIconStopped: "#CC3838",
+  agendaIconCompleted: "#1A995C",
+  agendaIconPartial: "#F58C1A",
+  agendaIconPartialTrack: "#D6D6DB",
+  agendaIconMuted: "#8C919E",
+  agendaIconGlyph: "#FFFFFF",
+  agendaIconRaisedTop: "#FFFFFF",
+  agendaIconRaisedBottom: "#E3E5F0",
+  agendaIconRaisedStroke: "#D6D9E3",
+  agendaIconPressed: "#E8EBF5",
 } as const;
 
 /**
@@ -308,6 +335,10 @@ export const type = {
   label: { ...medium, fontSize: 14, lineHeight: 17 },
   button: { ...semiBold, fontSize: 14, lineHeight: 17 },
   supporting: { ...regular, fontSize: 12, lineHeight: 15 },
+  // Recette iPhone du 28/11/2026, Hermann : « Sur la modale des paramètres […], mets tous les textes à 13, et les cadres à 32 de hauteur, ajuste les largeurs si nécessaires » ; « Réduis un peu la marge à l'intérieur des cadres de la condition d'arrêt et du mode, de manière à ce que le titre condition d'arrêt puisse se retrouver sur une seule ligne » ; « Applique ce format pour toutes les modales des paramètres d'exécution, sans exception […] assure-toi de bien utiliser les tokens ».
+  // Textes des modales « Paramètres d'exécution » (titre de l'en-tête excepté) : 13/16. Regular (titres de ligne, options non
+  // sélectionnées, messages) ; Semi Bold (options sélectionnées, valeurs) : `editableValue` (13/16).
+  parametersText: { ...regular, fontSize: 13, lineHeight: 16 },
   // Alignement DSF 07/10 (D2/D9) : `11/13` (Inter Regular 11, Auto) —
   // remplace le `11/14` de R4-03.
   caption: { ...regular, fontSize: 11, lineHeight: 13 },
@@ -534,6 +565,10 @@ export const dimensions = {
   // Ajout C (07/10, `DSF / Controls / Segmenté` `7388:13779`) : rayon
   // externe `12` → `14`, écart entre segments `14` → `4`, cadre sans
   // contour.
+  // Recette iPhone du 28/11/2026, Hermann (« les cadres à 32 de hauteur ») — modales « Paramètres d'exécution » : cadres de champ et d'option de 32 (options des
+  // segmentés, pastilles, champs dans une option, cellules des tableaux) ; segmenté de 38 (marge intérieure 3 autour des options de 32) ;
+  // options de Mode et de Condition d'arrêt de 94 (marge réduite pour que « Condition d'arrêt » tienne sur une ligne).
+  parametersSheet: { fieldHeight: 32, segmentedHeight: 38, segmentedPadding: 3, executionOptionWidth: 94 },
   segmentedControl: {
     height: 42,
     containerRadius: 14,

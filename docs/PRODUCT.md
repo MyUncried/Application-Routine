@@ -16,6 +16,8 @@ Le premier lot est limité aux Bibliothèques génériques éditées par KODJO :
 
 ## Vision post-MVP — Bibliothèques et diffusion contrôlée des Mouvements
 
+[Précisé le 19/11/2026 — CPT-01 révisée, CPT-07, CPT-20 : partage, relations, espaces et modération minimale entrent dans le MVP par le lot Compte et Communauté ; paiements et commerce restent post-MVP.]
+
 Les Bibliothèques se composent de **références**, non de copies : composition personnelle modifiable, reçue en lecture seule, visibilité personnelle/partagée/publique et droits d'accès gratuits ou payants indépendants. La fiche Mouvement possède une identité source stable indépendante du nom ; des fiches de sources différentes peuvent s'appeler « Squat », sans fusion. Une seule **révision active par fiche source** existe sur l'appareil (**F4-G**). Une mise à jour choisie dans une Bibliothèque actualise cette fiche dans toutes les autres Bibliothèques qui la référencent ; leurs compositions ne changent pas.
 
 Le propriétaire habilité peut **publier initialement** son propre Mouvement, sans autoriser sa redistribution par les destinataires. La **redistribution** d'une fiche tierce requiert une autorisation distincte. Une fiche reçue/importée n'est **ni modifiable, ni copiable, ni duplicable**, même pour un usage personnel (MOUV-D3, A-2 du 11/11/2026) ; elle peut seulement être **redistribuée à l'identique** lorsque ce droit est explicitement accordé par la source (lot futur). Les anciennes permissions destinataires à quatre modes sont supersédées. La fiche originale reste modifiable par son créateur/propriétaire habilité et non redistribuable par des tiers par défaut jusqu'au choix des droits de partage ; les paramètres d'Exercice restent indépendants. L'archivage n'interrompt pas la distribution ; l'arrêt du partage ne retire pas les installations reçues.
@@ -34,7 +36,7 @@ La transmission individuelle s'effectue via un **Espace en étoile générique**
 
 ### Composition — accès de création
 
-Le menu Créer propose trois options, dans cet ordre : **Créer un exercice**, **Créer un circuit**, **Créer un cycle**. Créer un exercice ouvre la modale commune « Créer un exercice » : Exercice libre, puis grille Formats d’entraînement. Les mouvements existants se sélectionnent dans la fiche de création ; aucun accès distinct « Utiliser des mouvements existants » ou « Utiliser un format d’entraînement » dans ce menu. Le bouton + devient Annuler, croix grise 34 px au même emplacement ; voile, axe jusqu’à Créer un cycle et fermeture sont conservés. Créer un circuit/un cycle conserve le choix d’emplacement existant.
+Le menu Créer propose trois options, dans cet ordre : **Créer un exercice**, **Créer un circuit**, **Créer un cycle**. Créer un exercice ouvre la modale commune « Créer un exercice » : Exercice libre, puis grille Formats d’entraînement [Précisé le 25/11/2026, D-606 : grille Formats d’entraînement, la carte Libre en première position, de la taille des autres, avec son logo en cadre pointillé ; titre centré, sans sous-titre]. [Remplacé le 26/11/2026 (D-608 point 4) : 12 formats dans l'ordre Exercice libre, Renforcement, Superset, Progression, À l'échec, Death by, HIIT, Tabata, 30/30, EMOM, AMRAP, For time, chacun avec un sous-titre de bénéfice ; HIIT, nouveau format préconfiguré sur le modèle du 30/30.] Les mouvements existants se sélectionnent dans la fiche de création ; aucun accès distinct « Utiliser des mouvements existants » ou « Utiliser un format d’entraînement » dans ce menu. Le bouton + devient Annuler, croix grise 34 px au même emplacement ; voile, axe jusqu’à Créer un cycle et fermeture sont conservés. Créer un circuit/un cycle conserve le choix d’emplacement existant.
 
 <a id="recuperation-exercice-et-defauts-profil"></a>
 
@@ -59,7 +61,7 @@ Le MVP est conçu pour un utilisateur individuel qui :
 - crée et réutilise des Exercices persistants à partir de T03 ;
 - les exécute immédiatement ou planifie directement ses Séances et Exercices persistants ;
 - consulte l’historique détaillé de ses exécutions ;
-- utilise l’application sans compte et sans synchronisation cloud.
+- utilise l’application sans compte et sans synchronisation cloud. [Remplacé le 17/11/2026 pour la cible Compte — décisions CPT-01 à CPT-06 de Hermann (chapitre 07, « Gestion de compte — premier lot ») : le compte, livré par le premier lot (compte et trois partages, CPT-01 révisée le 19/11/2026), est **obligatoire** ; connexion **Apple ou Google uniquement** ; backend **Supabase** sous réserve de vérification. Ce lot fait partie du MVP (CPT-07, 17/11/2026).]
 
 Le fitness constitue le premier cas d’usage ; le produit reste généraliste et couvre aussi la rééducation (D-436).
 
@@ -198,7 +200,7 @@ Dans le MVP, les médias déjà associés à un Exercice peuvent être consulté
 
 **Parcours Formats actualisé le 03/11/2026 :** fenêtre de choix, puis questionnaire et récapitulatif en modale sur la Composition, sans champ de nom de Séance. « Valider les paramètres » ouvre le récapitulatif ; « Enregistrer dans la séance » ajoute au brouillon. Mode catalogue intégré, fiche du Mouvement en consultation superposée ; EMOM Répétitions par défaut ou Durée, objectif et mode propres à chaque Exercice ; formulaire complet et cohérent avant ajout, contrôle des objectifs de durée atteignant l’intervalle avec erreur et validation bloquée. [06/11/2026 : enregistrement porté par la coche ; bouton « Valider les paramètres » conservé uniquement si une seconde étape est nécessaire, coche du questionnaire alors grise — D-499 précisée le 06/11/2026.]
 
-**Cible Formats active — 02/11/2026 :** [Formats d’entraînement — référence active du 2 novembre](KODJO-Formats-entrainement-2026-11-02.md). Quatre Formats spécialisés (AMRAP, EMOM, For time, Death by) ; Tabata et cinq départs rapides standards modifiables (30/30, Renforcement, Superset, Progression, À l’échec). L’Exercice autonome ou le Circuit porte le Format selon le temps commun et la fin coordonnée ; le Circuit expose Format d’origine non modifiable et sa nature fixée, ses réglages applicables restant modifiables. Death by alterné : Format au Circuit, intervalle propre à chaque membre, aucune durée d’en-tête. Le portage exclusivement Exercice, les verrous Tabata/30/30 et le départ Libre dans la grille ne sont plus des règles actives.
+**Cible Formats active — 02/11/2026 :** [Formats d’entraînement — référence active du 2 novembre](KODJO-Formats-entrainement-2026-11-02.md). Quatre Formats spécialisés (AMRAP, EMOM, For time, Death by) ; Tabata et cinq départs rapides standards modifiables (30/30, Renforcement, Superset, Progression, À l’échec). [Complété le 26/11/2026 (D-608 point 3) : HIIT, préconfiguré et modifiable comme le 30/30.] L’Exercice autonome ou le Circuit porte le Format selon le temps commun et la fin coordonnée ; le Circuit expose Format d’origine non modifiable et sa nature fixée, ses réglages applicables restant modifiables. Death by alterné : Format au Circuit, intervalle propre à chaque membre, aucune durée d’en-tête. Le portage exclusivement Exercice, les verrous Tabata/30/30 et le départ Libre dans la grille ne sont plus des règles actives.
 
 Parcours : fenêtre de choix → questionnaire → récapitulatif avec Retour et réponses conservées → ajout au brouillon → sauvegarde de Séance. Progression édite les répétitions et charges par série au récapitulatif, avec interrupteur Avec charge au questionnaire, Sans par défaut. Les anciens écrans, règles et parcours ne sont pas la base du développement C.2–C.6. B.4c/B.7/B.8/B.9 : développés et recettés selon Hermann ; reprise Formats à C.2–C.4. Le moteur reste PRE-10/11.
 
@@ -330,7 +332,7 @@ Le composant DSF canonique de navigation est `Navigation / Bottom — 5 onglets`
 
 ## 6. Hors périmètre du MVP
 
-- compte utilisateur distant ;
+- compte utilisateur distant ; [Remplacé le 17/11/2026 pour la cible Compte — décisions CPT-01 à CPT-06 de Hermann (chapitre 07, « Gestion de compte — premier lot ») : le compte, livré par le premier lot (compte et trois partages, CPT-01 révisée le 19/11/2026), est **obligatoire** ; connexion **Apple ou Google uniquement** ; backend **Supabase** sous réserve de vérification. Ce lot fait partie du MVP (CPT-07, 17/11/2026).]
 - synchronisation cloud ou multi-appareils ;
 - partage de Séances ;
 - relation avec un professionnel ;
@@ -345,10 +347,10 @@ Le composant DSF canonique de navigation est `Navigation / Bottom — 5 onglets`
 - Parcours fonctionnels ;
 - options avancées de filtre/tri Catalogue non encore arbitrées.
 
-**Couverture de Prototype MVP (D-426).** Tous les écrans et états de la page Figma `Prototype MVP` relèvent du MVP. Les écrans de déclaration de douleur avant une séance (`8921:35275`) et d’effort perçu et douleur en synthèse (`8921:35340`) y figurent. Les échelles visibles sont de 0 à 10 pour la douleur et de 1 à 10 pour l’effort perçu ; leur logique de stockage, leur articulation avec le Ressenti existant et leurs conditions d’usage restent **À CLARIFIER** dans les contrats. Ce point ne valide pas le signalement détaillé de gêne, reporté hors MVP.
+**Couverture de Prototype MVP (D-426).** Tous les écrans et états de la page Figma `Prototype MVP` relèvent du MVP. Les écrans de déclaration de douleur avant une séance (`8921:35275`) et d’effort perçu et douleur en synthèse (`8921:35340`, supprimé le 27/11/2026 : D-616) y figuraient. Les échelles visibles sont de 0 à 10 pour la douleur et de 1 à 10 pour l’effort perçu ; leur logique de stockage, leur articulation avec le Ressenti existant et leurs conditions d’usage restent **À CLARIFIER** dans les contrats. Ce point ne valide pas le signalement détaillé de gêne, reporté hors MVP.
 
 ### Arbitrages PRE-5 — évaluations et résultats (D-427 à D-429)
-Standard : sans évaluation avant, Ressenti triétat obligatoire après. Enrichi exclusivement pour le lancement dans un Programme avec option active : douleur initiale 0–10 obligatoire avant (sans localisation) ; douleur finale 0–10 non présélectionnée et effort perçu 1–10 obligatoires après, en remplacement du Ressenti. Si douleur finale positive, localisation d'au moins une zone corporelle KODJO, sélection multiple autorisée avec latéralité applicable ; zéro explicite. Saisie manquante bloque l'action. Un lancement indépendant conserve le standard. Configuration Programme non précisée.
+Standard : sans évaluation avant, Ressenti à cinq niveaux obligatoire [27/11/2026, D-614 : remplace « triétat »] après. Enrichi exclusivement pour le lancement dans un Programme avec option active : douleur initiale 0–10 obligatoire avant (sans localisation) ; douleur finale 0–10 non présélectionnée et effort perçu 1–10 obligatoires après, en remplacement du Ressenti. Si douleur finale positive, localisation d'au moins une zone corporelle KODJO, sélection multiple autorisée avec latéralité applicable ; zéro explicite. Saisie manquante bloque l'action. Un lancement indépendant conserve le standard. Configuration Programme non précisée.
 
 Répétitions partielles (8928:15098), formats imposés, à l'interruption ou série sous cible : proposition zéro, minimum zéro, dépassement cible autorisé. Validation enregistre résultat réel et poursuit automatiquement le plan ; annulation sans effet ni progression.
 
@@ -512,7 +514,7 @@ Pour la spécification et la validation UI, la composition documentaire de réf�
 
 ## 14. Évolution conçue — Média pendant l’Exécution
 
-Pendant l’Exécution MVP, l’utilisateur peut basculer entre les faces Information et Média d’un Exercice disposant déjà de médias. La face Média respecte l’ordre de la galerie, affiche un média à la fois, permet le swipe horizontal unitaire, la lecture vidéo et l’ouverture plein écran sans suspendre le moteur d’Exécution. En plein écran, un cadre flottant conserve les informations et commandes essentielles d’Exécution.
+Pendant l’Exécution MVP, l’utilisateur peut basculer entre les faces Information et Média d’un Exercice disposant déjà de médias. La face Média respecte l’ordre de la galerie, affiche un média à la fois, permet le swipe horizontal unitaire [Remplacé le 26/11/2026, D-611 : le glissé horizontal change de vue, jamais de média ; le changement de média se fait avec les flèches gauche/droite.], la lecture vidéo et l’ouverture plein écran sans suspendre le moteur d’Exécution. En plein écran, un cadre flottant conserve les informations et commandes essentielles d’Exécution.
 
 L’état de face et le média courant sont mémorisés uniquement pendant la séance en cours et sont réinitialisés entre deux séances. Une vidéo ne démarre jamais automatiquement. Le son vidéo est actif par défaut et son volume est temporairement abaissé pendant les annonces vocales KODJO.
 

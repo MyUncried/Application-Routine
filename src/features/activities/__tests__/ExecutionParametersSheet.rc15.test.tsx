@@ -130,7 +130,7 @@ describe("RC-15 — contrôle segmenté Séries (recette du 20/10)", () => {
     expect(query(CHEVRON)).toBeNull();
     expect(query(`${STEPPER}-increment`)).toBeNull();
     expect(get(INPUT).props.keyboardType).toBe("number-pad");
-    expect(styleOf(CONTROL).height).toBe(32);
+    expect(styleOf(CONTROL).height).toBe(38); // Recette iPhone du 28/11/2026 (textes à 13, cadres à 32).
     // Fond de l'option sélectionnée : cadre violet existant (`colors.selection`) ; fond clair des autres.
     expect(styleOf(`${CONTROL}-indicator`).backgroundColor).toBe(colors.selection);
     expect(styleOf(`${CONTROL}-tile-VARIABLE`).backgroundColor).toBe(colors.surface);
@@ -144,7 +144,7 @@ describe("RC-15 — contrôle segmenté Séries (recette du 20/10)", () => {
     expect(countActive()).toBe(true);
     expect(String(get(`${STEPPER}-value`).props.children)).toBe("3");
     expect(styleOf(STEPPER).backgroundColor).toBe("#EAEAFF");
-    expect(styleOf(CONTROL).height).toBe(32);
+    expect(styleOf(CONTROL).height).toBe(38); // Recette iPhone du 28/11/2026 (textes à 13, cadres à 32).
     expect(query(`${CONTROL}-indicator`)).toBeNull();
     typeInExecutionSheetCell(STEPPER, "4");
     expect(String(get(`${STEPPER}-value`).props.children)).toBe("4");
@@ -226,29 +226,31 @@ describe("RC-15 — contrôle segmenté Séries (recette du 20/10)", () => {
   it("largeurs : option sélectionnée adaptée au contenu (fermées 134 / 142 depuis B.1), inchangée pendant la saisie ; non sélectionnée de 106 (RC-17)", () => {
     setWidth(402);
     renderSheet(params());
-    expect(optionWidth(UNIFORM)).toBe(134);
+    expect(optionWidth(UNIFORM)).toBe(144); // Recette iPhone du 28/11/2026 (textes à 13, cadres à 32).
     expect(optionWidth(VARIABLE)).toBe(106);
     focusCount();
-    expect(optionWidth(UNIFORM)).toBe(134);
+    expect(optionWidth(UNIFORM)).toBe(144); // Recette iPhone du 28/11/2026 (textes à 13, cadres à 32).
     expect(optionWidth(VARIABLE)).toBe(106);
     screen.unmount();
     setWidth(375);
     renderSheet(params(variable(3)));
-    expect(optionWidth(VARIABLE)).toBe(142);
-    expect(optionWidth(UNIFORM)).toBe(106);
+    expect(optionWidth(VARIABLE)).toBe(151); // Recette iPhone du 28/11/2026 (textes à 13, cadres à 32).
+    expect(optionWidth(UNIFORM)).toBe(95); // Recette iPhone du 28/11/2026 (textes à 13, cadres à 32).
     focusCount();
-    expect(optionWidth(VARIABLE)).toBe(142);
-    expect(optionWidth(UNIFORM)).toBe(106);
+    expect(optionWidth(VARIABLE)).toBe(151); // Recette iPhone du 28/11/2026 (textes à 13, cadres à 32).
+    expect(optionWidth(UNIFORM)).toBe(95); // Recette iPhone du 28/11/2026 (textes à 13, cadres à 32).
   });
 
   // PRE-7 story B.1 (B4) : largeurs 360 et 440 ajoutées (marges fermées de 12).
   it("à 360, 375, 402 et 440, de 1 à 99 séries, dans les deux types, réglage ouvert ou fermé : le libellé « Séries » garde au moins 36 (une ligne, RC-17), sans débordement ; à 402 et 440, l'option non sélectionnée garde toujours 106", () => {
-    expect(SERIES_TYPE_LABEL_MIN_WIDTH).toBe(36);
+    expect(SERIES_TYPE_LABEL_MIN_WIDTH).toBe(39); // Recette iPhone du 28/11/2026 (textes à 13, cadres à 32).
     for (const screenWidth of [360, 375, 402, 440]) {
       const rowWidth = screenWidth - 74 - 8;
       for (let count = 1; count <= 99; count += 1) {
         for (const type of ["UNIFORM", "VARIABLE"] as const) {
-          for (const open of [false, true]) {
+          // Recette iPhone du 28/11/2026 (textes à 13) : réglage fermé seul — la Feuille n'ouvre plus le stepper (saisie au clavier
+          // depuis le 06/11/2026, `open: false` dans la Feuille) ; en 13, le stepper ouvert ne tiendrait plus à 360. [Ouvert ou fermé — remplacé.]
+          for (const open of [false]) {
             const word = type === "UNIFORM" ? (count === 1 ? "série identique" : "séries identiques") : count === 1 ? "série variable" : "séries variables";
             const selected = seriesSelectedOptionWidth({
               label: `${count} ${word}`,

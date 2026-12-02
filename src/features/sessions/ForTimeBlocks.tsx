@@ -9,7 +9,7 @@ import { MediaPreview, firstMediaPreviewSource, useMediaUriResolver } from "@/fe
 import { SwipeActionsRow } from "@/features/activities/SwipeActionsRow";
 import { ChargeValue, TABLE_LAYOUT, TableCell, cellKey, valueText, type CellBinding } from "@/features/sessions/FormatTables";
 import { strings } from "@/shared/i18n";
-import { colors } from "@/shared/ui/tokens";
+import { colors, type } from "@/shared/ui/tokens";
 import { valueFieldColors } from "@/shared/ui/valueField";
 
 /**
@@ -208,6 +208,7 @@ export function ForTimeBlocks({
   sequence,
   movementOf,
   onAdd,
+  addTextOf,
   onChange,
   onOpenParameters,
   onOpenSheet,
@@ -224,6 +225,8 @@ export function ForTimeBlocks({
   readonly sequence: boolean;
   readonly movementOf: (item: ModelMovement) => Movement | null;
   readonly onAdd: (role: "LOOP" | "BUY_IN" | "BUY_OUT") => void;
+  /** Libellé du lien d’un bloc (D-572 : « + Ajouter », puis « + Modifier » dès un mouvement choisi). Par défaut « + Ajouter ». */
+  readonly addTextOf?: (role: "LOOP" | "BUY_IN" | "BUY_OUT") => string;
   readonly onChange: (index: number, values: MovementValues) => void;
   readonly onOpenParameters: (index: number) => void;
   readonly onOpenSheet: (movement: Movement) => void;
@@ -259,6 +262,7 @@ export function ForTimeBlocks({
         count={count}
         heading={heading}
         onAdd={() => onAdd(addRole)}
+        {...(addTextOf !== undefined ? { addText: addTextOf(addRole) } : {})}
         kit={kit}
         access={FOR_TIME_ACCESS}
         onChange={onChange}
@@ -299,7 +303,7 @@ function BlockHeader({
   readonly onAdd: () => void;
   readonly addDisabled?: boolean;
   readonly addLeft?: number;
-  /** Libellé du lien (« + Ajouter » ; Superset complet : « Modifier »). */
+  /** Libellé du lien (« + Ajouter » ; dès un mouvement choisi : « + Modifier », D-572). */
   readonly addText?: string;
   readonly testID: string;
   readonly children?: React.ReactNode;
@@ -487,8 +491,14 @@ export function DimensionBlock({
   addText,
   kit,
   columns,
+  lastAlignRight = false,
   testID,
 }: {
+  /**
+   * Recette iPhone du 26/11/2026 (après-midi, Hermann : « La dernière colonne du tableau est alignée à droite ») : titre de la dernière
+   * colonne calé à droite de sa colonne (Tabata, 30/30, HIIT, Renforcement, Death by) ; les cases le sont par `TableCell.alignRight`.
+   */
+  readonly lastAlignRight?: boolean;
   readonly title: string;
   readonly rows: readonly BlockRow[];
   readonly heads: readonly string[];
@@ -521,7 +531,7 @@ export function DimensionBlock({
             <View style={styles.headLine} testID={`${testID}-head`}>
               {heads.map((head, at) => (
                 <View key={at} style={styles.column}>
-                  <Text style={styles.headText} numberOfLines={1} testID={`${testID}-head-${at}`}>
+                  <Text style={[styles.headText, lastAlignRight && at === heads.length - 1 ? styles.headTextRight : null]} numberOfLines={1} testID={`${testID}-head-${at}`}>
                     {head}
                   </Text>
                 </View>
@@ -565,16 +575,26 @@ export function DimensionText({
   text,
   strong = false,
   lines = 1,
+  small = false,
   testID,
 }: {
   readonly text: string;
   readonly strong?: boolean;
+  /**
+   * Recette iPhone du 29/11/2026 (lot 24, constat b, Hermann : « Ecrire "A l'échec" en plus petit pour tenir sur une ligne ») : texte
+   * plus petit (`type.cardDuration`, Semi Bold 12), sur une ligne, centré dans la case (`DimensionCell`, charge possible dessous).
+   */
+  readonly small?: boolean;
   /** Recette du 16/11/2026 (fmt-unite-tabata, Hermann : « mettre "à l'échec" sur deux lignes ») : texte sur deux lignes, centré. */
   readonly lines?: 1 | 2;
   readonly testID?: string;
 }) {
   return (
-    <Text style={[styles.disabledValue, styles.dimensionText, strong ? styles.strongValue : null, lines === 2 ? styles.twoLines : null]} numberOfLines={lines} testID={testID}>
+    <Text
+      style={[styles.disabledValue, styles.dimensionText, strong ? styles.strongValue : null, lines === 2 ? styles.twoLines : null, small ? styles.smallValue : null]}
+      numberOfLines={lines}
+      testID={testID}
+    >
       {text}
     </Text>
   );
@@ -627,6 +647,8 @@ function NameRow({
           ...(first ? [] : [{ name: "moveUp", label: strings.screens.formatModel.moveUp, onAction: () => kit.onMove(index, -1) }]),
           ...(last ? [] : [{ name: "moveDown", label: strings.screens.formatModel.moveDown, onAction: () => kit.onMove(index, 1) }]),
         ]}
+        // Recette du 26/11/2026 (après-midi) : règle unique du glisser-pour-options (`Pan` natif, `@/shared/gestures`).
+        nativeGesture
         testID={`format-movement-${index}`}
       >
         <View style={[styles.nameContent, lifted ? styles.nameLifted : null]}>
@@ -802,6 +824,8 @@ const styles = StyleSheet.create({
   dimensions: { paddingRight: BLOCK.sideInset },
   headLine: { flexDirection: "row", height: BLOCK.headerHeight, gap: TABLE_LAYOUT.columnGap },
   headText: { marginTop: 8, fontFamily: "Inter_500Medium", fontWeight: "500", fontSize: 12, lineHeight: 15, color: HEAD, textAlign: "center", width: 100, alignSelf: "center" },
+  // Titre de la dernière colonne calé à droite (recette du 26/11/2026 après-midi) : bord droit du texte au bord droit de la colonne.
+  headTextRight: { textAlign: "right", alignSelf: "flex-end" },
   column: { width: TABLE_LAYOUT.columnWidth, alignSelf: "stretch", alignItems: "center", overflow: "visible" },
   valueLine: { flexDirection: "row", height: BLOCK.rowHeight, gap: TABLE_LAYOUT.columnGap },
   cellAt: { position: "absolute", left: 0, width: TABLE_LAYOUT.columnWidth, height: TABLE_LAYOUT.cellHeight },
@@ -810,6 +834,7 @@ const styles = StyleSheet.create({
   dimensionText: { width: 100, alignSelf: "center" },
   strongValue: { color: valueFieldColors.readOnly },
   twoLines: { marginTop: 8 },
+  smallValue: { ...type.cardDuration, marginTop: 0, height: TABLE_LAYOUT.cellHeight, lineHeight: TABLE_LAYOUT.cellHeight },
   // Ligne portée pendant le déplacement : au-dessus des autres, légèrement soulevée.
   lifted: { zIndex: 2, backgroundColor: LIFTED },
   // Ligne à dimensions portée : le fond va jusqu'au bord droit du bloc (retrait compris).

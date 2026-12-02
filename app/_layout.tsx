@@ -13,6 +13,8 @@ import { useCallback, useEffect, useState } from "react";
 import { Animated, StyleSheet, View } from "react-native";
 
 import { movementRouteOptions } from "@/features/activities/movementRoutePresentation";
+import { AccountGate } from "@/features/account/AccountGate";
+import { creationRouteOptions } from "@/features/sessions/compositionRoutePresentation";
 import { ExecutionRecoveryGate } from "@/features/execution/ExecutionRecoveryGate";
 import { MigrationNoticeGate } from "@/features/migration/MigrationNoticeGate";
 import { ReminderOpenGate } from "@/features/planning/ReminderOpenGate";
@@ -153,10 +155,13 @@ export default function RootLayout() {
         <View style={styles.root}>
           {fontsSettled && databaseReady ? (
             // Règle de Hermann du 06/11/2026 (registre ch07) : brouillons de séance et de Format au niveau de l'application.
+            // T1 Compte (CPT-02) : porte d'entrée É1 tant qu'aucun compte n'est rattaché.
+            <AccountGate>
             <CreationDraftProviders>
             <Stack screenOptions={{ headerShown: false }}>
               <Stack.Screen name="(tabs)" />
-              <Stack.Screen name="(creation)" options={{ gestureEnabled: false }} />
+              {/* D-602 (25/11/2026) : Composition ouverte par une carte du catalogue des séances en modale iOS ; autres ouvertures inchangées. */}
+              <Stack.Screen name="(creation)" options={({ route }) => creationRouteOptions(route.params)} />
               {/* `profile-edit` est désormais un écran de l'onglet Profil, sous la barre de navigation (demande de Hermann
                   du 14/11/2026). [Avant : `<Stack.Screen name="profile-edit" />` dans la pile racine — remplacé.] */}
               {/* Demande de Hermann du 04/11/2026 (« Afficher en mode modale iOS (mode d'apparition identique à la fiche
@@ -183,7 +188,12 @@ export default function RootLayout() {
               <Stack.Screen name="library-edit" options={{ presentation: "fullScreenModal" }} />
               <Stack.Screen name="library-mine" options={{ presentation: "fullScreenModal" }} />
               {/* PRE-10.3 (CE-EXEC-SESSION-01) : Exécution plein écran, sans geste de retour (aucun abandon silencieux du moteur). */}
-              <Stack.Screen name="execution" options={{ gestureEnabled: false, animation: "fade" }} />
+              {/* Recette du 26/11/2026 (après-midi, Hermann : « j'appuie sur Démarrer - La séance s'exécute mais pas en plein écran,
+                  mais en modale. KO (il faut en plein écran) ») : sans présentation propre, l'Exécution ouverte au-dessus d'une feuille
+                  de la pile racine (fenêtre Formats, rappel touché) héritait d'une présentation modale (feuille, `getModalRouteKeys`).
+                  Elle est désormais toujours plein écran (`fullScreenModal`), même fondu, quel que soit l'empilement. [Avant : écran
+                  de pile sans `presentation` — remplacé.] */}
+              <Stack.Screen name="execution" options={{ presentation: "fullScreenModal", gestureEnabled: false, animation: "fade" }} />
               {/* Planification (CE-UI-04/05) — recette du 17/11/2026 (f/g) : feuilles natives iOS, sans geste de fermeture
                   (abandon par ✕) ; « Catalogue des séances » posé dessus. [Modale plein écran, sélection dans le même
                   écran — remplacées.] */}
@@ -206,12 +216,14 @@ export default function RootLayout() {
                   du formulaire (D-519). « Rappel personnalisé » en feuille (Figma 1992:7187) — remplacé le 17/11/2026.] */}
             </Stack>
             </CreationDraftProviders>
+            {/* PRE-10.2 (ch12 §12.33) : Exécution interrompue détectée au démarrage → Reprendre / Arrêter la séance.
+                T1 Compte : montés derrière la porte d'entrée, une fois un compte rattaché. */}
+            {!showAppSplash ? <ExecutionRecoveryGate /> : null}
+            {/* RM-054b : toucher un rappel ouvre l'écran d'Exécution de la première Séance de son occurrence. */}
+            {!showAppSplash ? <ReminderOpenGate /> : null}
+            </AccountGate>
           ) : null}
           {databaseReady && !showAppSplash ? <MigrationNoticeGate /> : null}
-          {/* PRE-10.2 (ch12 §12.33) : Exécution interrompue détectée au démarrage → Reprendre / Arrêter la séance. */}
-          {fontsSettled && databaseReady && !showAppSplash ? <ExecutionRecoveryGate /> : null}
-          {/* RM-054b : toucher un rappel ouvre l'écran d'Exécution de la première Séance de son occurrence. */}
-          {fontsSettled && databaseReady && !showAppSplash ? <ReminderOpenGate /> : null}
           {showAppSplash ? (
             <KodjoSplash opacity={splashOpacity} onLayout={handleSplashLayout} />
           ) : null}

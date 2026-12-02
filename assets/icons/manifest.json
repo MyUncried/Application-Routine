@@ -989,6 +989,20 @@
       "runtime": "Read-only Figma MCP download_assets of 6214:3572 on 2026-10-28; root attributes removed"
     },
     {
+      "key": "catalogue.sessionCard.movements",
+      "file": "icon-carte-seance-haltere",
+      "figmaNodeId": "13178:28139",
+      "figmaName": "Icône — Exercices — haltère",
+      "figmaStatus": "MCP_VECTOR_EXPORT",
+      "sourceComponentNodeId": "13168:28159",
+      "width": 12,
+      "height": 16,
+      "usage": [
+        "Carte de séance du catalogue — ligne 3, noms des mouvements (D-601, 25/11/2026)"
+      ],
+      "runtime": "Read-only Figma MCP get_design_context of 13168:28159 on 2026-11-25; preserveAspectRatio/overflow/style root attributes removed"
+    },
+    {
       "key": "catalogue.session.duration",
       "file": "icon-catalogue-sablier",
       "figmaNodeId": "6214:3556",
@@ -1589,6 +1603,20 @@
       "runtime": "Exporté le 2026-11-19 par le MCP Figma depuis l’écran 12580:27335 (identifiant du nœud de l’icône non relevé) ; RoutineAgendaCard"
     },
     {
+      "key": "catalogue.sessionCard.duration",
+      "file": "icon-carte-seance-chronometre",
+      "figmaNodeId": "12580:27335",
+      "figmaName": "Agenda — Planning (proposition) — chronomètre de la carte de routine (trait fin)",
+      "figmaStatus": "MCP_VECTOR_EXPORT",
+      "width": 10.8333,
+      "height": 12.5833,
+      "usage": [
+        "Carte de séance (SessionCard) — ligne 2, durée (D-601 ; recette iPhone du 26/11/2026 : traits aussi fins que ceux de l’haltère)"
+      ],
+      "note": "Même tracé que icon-agenda-chronometre ; seule l’épaisseur de trait change (0,6 au lieu de 1,5, soit ≈ 0,67 pt affiché à 14 ; traits de l’haltère 12 × 16 : ≈ 0,57 à 0,77 pt). La carte de routine de l’Agenda garde l’icône d’origine.",
+      "runtime": "Dérivé le 2026-11-26 de icon-agenda-chronometre (attribut stroke-width seul) ; SessionCard"
+    },
+    {
       "key": "execution.pause",
       "file": "execution-pause",
       "figmaNodeId": "1992:8175",
@@ -1818,6 +1846,90 @@
         "Exécution For time — ✓ inactif en Pause"
       ],
       "note": "PRE-11, correction 3 du 14/11/2026 : absent du Figma (l’écran « En pause » 12283:26364 montre « Activité suivante ») ; contour et symbole #B4B9C4."
+    },
+    {
+      "key": "floatingCreate.calendar",
+      "file": "fab-calendrier",
+      "figmaNodeId": "13039:49713",
+      "figmaName": "icon/calendrier (bouton flottant — Créer, Contenu=Calendrier)",
+      "figmaStatus": "EXPORTED",
+      "sourceComponentNodeId": "13039:49732",
+      "width": 28,
+      "height": 28,
+      "usage": [
+        "Bouton flottant « Créer » — Journal et Agenda (calendrier « + »)"
+      ],
+      "note": "UI-FAB-01 du 24/11/2026 : export MCP Figma en lecture seule ; le « + » est dessiné par le composant."
+    },
+    {
+      "key": "floatingCreate.movement",
+      "file": "fab-mouvement",
+      "figmaNodeId": "13039:49724",
+      "figmaName": "Pictogramme — mouvement (bouton flottant — Créer, Contenu=Mouvement)",
+      "figmaStatus": "EXPORTED",
+      "sourceComponentNodeId": "13039:49732",
+      "width": 25.7608,
+      "height": 27.8,
+      "usage": [
+        "Bouton flottant « Créer » — Catalogue des mouvements (silhouette « + »)"
+      ],
+      "note": "UI-FAB-01 du 24/11/2026 : export MCP Figma en lecture seule ; image débordant du trait (23,96 × 26 dans Figma)."
+    },
+    {
+      "key": "agenda.state.play",
+      "file": "agenda-etat-lecture",
+      "figmaNodeId": "13149:26915",
+      "figmaName": "Icône d’état — Démarrer / Rattraper (triangle)",
+      "figmaStatus": "MCP_VECTOR_EXPORT",
+      "sourceComponentNodeId": "13149:26915",
+      "width": 10,
+      "height": 12,
+      "usage": [
+        "Agenda — icône Démarrer / Rattraper (D-599) ; carte de séance du catalogue — Démarrer (D-602)"
+      ],
+      "runtime": "Read-only Figma MCP export of the legend 13149:26915 (columns Option 2 / Appuyé) on 2026-11-24; tinted by token"
+    },
+    {
+      "key": "agenda.state.completed",
+      "file": "agenda-etat-coche",
+      "figmaNodeId": "13149:26915",
+      "figmaName": "Icône d’état — Complétée (coche)",
+      "figmaStatus": "MCP_VECTOR_EXPORT",
+      "sourceComponentNodeId": "13149:26915",
+      "width": 14,
+      "height": 11,
+      "usage": [
+        "Agenda — icône Complétée (D-599)"
+      ],
+      "runtime": "Read-only Figma MCP export of the legend 13149:26915 (columns Option 2 / Appuyé) on 2026-11-24; tinted by token"
+    },
+    {
+      "key": "agenda.state.deleted",
+      "file": "agenda-etat-croix",
+      "figmaNodeId": "13149:26915",
+      "figmaName": "Icône d’état — Supprimée (croix)",
+      "figmaStatus": "MCP_VECTOR_EXPORT",
+      "sourceComponentNodeId": "13149:26915",
+      "width": 10,
+      "height": 10,
+      "usage": [
+        "Agenda — icône Supprimée (D-599)"
+      ],
+      "runtime": "Read-only Figma MCP export of the legend 13149:26915 (columns Option 2 / Appuyé) on 2026-11-24; tinted by token"
+    },
+    {
+      "key": "agenda.state.expired",
+      "file": "agenda-etat-horloge",
+      "figmaNodeId": "13149:26915",
+      "figmaName": "Icône d’état — Expirée (horloge)",
+      "figmaStatus": "MCP_VECTOR_EXPORT",
+      "sourceComponentNodeId": "13149:26915",
+      "width": 16,
+      "height": 16,
+      "usage": [
+        "Agenda — icône Expirée (D-599)"
+      ],
+      "runtime": "Read-only Figma MCP export of the legend 13149:26915 (columns Option 2 / Appuyé) on 2026-11-24; tinted by token"
     }
   ],
   "branding": {

@@ -47,6 +47,8 @@ export type CycleHeaderProps = {
   readonly onRowLayout?: ViewProps["onLayout"];
   /** Retrait du titre qui laisse la colonne de l'anneau du rail (dessiné par l'écran). */
   readonly titleInset?: number;
+  /** DSF Carte d'exercice à deux lignes (D-582, 29/11/2026), « En-tête de Circuit et de Cycle » : « La durée du Circuit ou du Cycle s'aligne à droite sur le texte de la valeur du compte à rebours, c'est-à-dire à 10 pt du bord droit de la séquence » : retrait de droite de la ligne. */
+  readonly trailingInset?: number;
   /** PRE-9 B.4 (ARB-09) : appui long sur le titre — saisie du Cycle entier pour le glisser ; recette n° 2 du 31/10 : aussi sur la durée. */
   readonly onLongPress?: () => void;
   /** PRE-9 B.4 : alternatives accessibles au glisser (« Monter » / « Descendre »). */
@@ -80,6 +82,7 @@ export function CycleHeader({
   counterRef,
   onRowLayout,
   titleInset = 0,
+  trailingInset = 0,
   onLongPress,
   moveActions,
   testID,
@@ -91,7 +94,7 @@ export function CycleHeader({
   // Recette n° 3 bis du 03/11/2026 (f3s-nom) : compteur à la même abscisse que celui du Circuit, depuis le bord droit.
   const columns = useContainerColumns();
   return (
-    <View style={[styles.header, { paddingLeft: titleInset }]} testID={testID}>
+    <View style={[styles.header, { paddingLeft: titleInset, paddingRight: trailingInset }]} testID={testID}>
       {columns.probe}
       <View style={styles.row} onLayout={onRowLayout} testID={`${testID}-row`}>
         {/* PRE-9 B.4 : le titre porte l'appui long (aucun appui court) ; il reste un en-tête pour VoiceOver. */}

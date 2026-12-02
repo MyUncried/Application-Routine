@@ -236,6 +236,7 @@ describe("SegmentedControl — variante « Paramètres » (X-1, D-341, 12/10)", 
  * variantes `standard` et `parameters` sont inchangés.
  */
 describe("SegmentedControl — variante « inline » (PRE-5 story 2.3)", () => {
+  // Recette iPhone du 28/11/2026 (jetons `dimensions.parametersSheet`, `type.parametersText`) : cadre de 38, options de 32, libellés à 13.
   const binary = [
     { value: "WITH" as const, label: "Avec" },
     { value: "WITHOUT" as const, label: "Sans" },
@@ -244,13 +245,13 @@ describe("SegmentedControl — variante « inline » (PRE-5 story 2.3)", () => {
   it("cadre centré verticalement dans sa ligne (recette du 19/10, RC-8 ; aligné à droite par la ligne), sans enveloppe blanche, 32 de haut, marge 3, écart 2, rayon 8 ; options de même largeur", () => {
     render(<SegmentedControl options={binary} value="WITH" onChange={jest.fn()} variant="inline" testID="seg" />);
     const frame = StyleSheet.flatten(screen.getByTestId("seg").props.style);
-    expect(frame).toMatchObject({ alignSelf: "center", height: 32, padding: 3, gap: 2, borderRadius: 8, width: 132 });
+    expect(frame).toMatchObject({ alignSelf: "center", height: 38, padding: 3, gap: 2, borderRadius: 8, width: 132 });
     expect(frame.backgroundColor).toBeUndefined();
     expect(frame.borderWidth).toBeUndefined();
     for (const option of binary) {
       expect(StyleSheet.flatten(screen.getByTestId(`seg-tile-${option.value}`).props.style)).toMatchObject({
         width: INLINE_OPTION_WIDTHS.narrow,
-        height: 26,
+        height: 32,
         top: 3,
         borderRadius: 5,
         backgroundColor: colors.surface,
@@ -290,17 +291,17 @@ describe("SegmentedControl — variante « inline » (PRE-5 story 2.3)", () => {
     expect(StyleSheet.flatten(screen.getByTestId("seg-indicator").props.style)).toMatchObject({
       backgroundColor: colors.selection,
       borderRadius: 5,
-      height: 26,
+      height: 32,
       width: INLINE_OPTION_WIDTHS.narrow,
     });
     expect(StyleSheet.flatten(screen.getByText("Avec", { includeHiddenElements: true }).props.style)).toMatchObject({
-      fontSize: 12,
+      fontSize: 13,
       lineHeight: 16,
       fontWeight: "600",
       color: colors.background,
     });
     expect(StyleSheet.flatten(screen.getByText("Sans", { includeHiddenElements: true }).props.style)).toMatchObject({
-      fontSize: 12,
+      fontSize: 13,
       lineHeight: 16,
       fontWeight: "400",
       color: "#4A4A52",
@@ -394,8 +395,8 @@ describe("SegmentedControl — variante « inline » (PRE-5 story 2.3)", () => {
         testID="seg"
       />,
     );
-    expect(StyleSheet.flatten(screen.getByText("(D1 → D2) ➜ (G1 → G2)", { includeHiddenElements: true }).props.style).fontSize).toBe(10);
-    expect(StyleSheet.flatten(screen.getByTestId("seg").props.style)).toMatchObject({ height: 32, width: 234 });
+    expect(StyleSheet.flatten(screen.getByText("(D1 → D2) ➜ (G1 → G2)", { includeHiddenElements: true }).props.style).fontSize).toBe(13);
+    expect(StyleSheet.flatten(screen.getByTestId("seg").props.style)).toMatchObject({ height: 38, width: 234 });
     expect(screen.getByTestId("seg-BY_SERIES").props.accessibilityLabel).toBe("Les deux côtés à chaque série");
   });
 
@@ -412,9 +413,9 @@ describe("SegmentedControl — variante « inline » (PRE-5 story 2.3)", () => {
         testID="seg"
       />,
     );
-    expect(StyleSheet.flatten(screen.getByTestId("seg").props.style)).toMatchObject({ height: 32, width: 214 });
-    expect(StyleSheet.flatten(screen.getByText("(D1 → D2) ➜ (G1 → G2)", { includeHiddenElements: true }).props.style).fontSize).toBe(10);
-    expect(StyleSheet.flatten(screen.getByText("Sans", { includeHiddenElements: true }).props.style).fontSize).toBe(12);
+    expect(StyleSheet.flatten(screen.getByTestId("seg").props.style)).toMatchObject({ height: 38, width: 214 });
+    expect(StyleSheet.flatten(screen.getByText("(D1 → D2) ➜ (G1 → G2)", { includeHiddenElements: true }).props.style).fontSize).toBe(13);
+    expect(StyleSheet.flatten(screen.getByText("Sans", { includeHiddenElements: true }).props.style).fontSize).toBe(13);
     // Contrôle segmenté du 04/11/2026 (Hermann : option sélectionnée à droite) : l'option choisie est la dernière. [Avec à 3, Sans à 149 — remplacé.]
     expect(StyleSheet.flatten(screen.getByTestId("seg-tile-WITH", { includeHiddenElements: true }).props.style)).toMatchObject({ left: 67, width: 144 });
     expect(StyleSheet.flatten(screen.getByTestId("seg-tile-WITHOUT", { includeHiddenElements: true }).props.style)).toMatchObject({ left: 3, width: 62 });
@@ -454,7 +455,7 @@ describe("SegmentedControl — variante « inline » (PRE-5 story 2.3)", () => {
     );
     expect(INLINE_OPTION_WIDTHS.notation).toBe(146);
     expect(INLINE_OPTION_WIDTHS.narrow).toBe(62);
-    expect(StyleSheet.flatten(screen.getByTestId("seg").props.style)).toMatchObject({ height: 32, width: 216 });
+    expect(StyleSheet.flatten(screen.getByTestId("seg").props.style)).toMatchObject({ height: 38, width: 216 });
     expect(StyleSheet.flatten(screen.getByTestId("seg-tile-WITH", { includeHiddenElements: true }).props.style)).toMatchObject({ left: 3, width: 146 });
     expect(StyleSheet.flatten(screen.getByTestId("seg-tile-WITHOUT", { includeHiddenElements: true }).props.style)).toMatchObject({ left: 151, width: 62 });
     const indicator = StyleSheet.flatten(screen.getByTestId("seg-indicator", { includeHiddenElements: true }).props.style);

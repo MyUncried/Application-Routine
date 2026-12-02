@@ -197,7 +197,34 @@ export const DATABASE_NAME = "kodjo.db";
  * défaut (D-530, 18/11/2026). Développée comme version 31 sur la branche Formats ; renumérotée 39 à la consolidation du
  * 24/11/2026. 001..038 inchangées.
  */
-export const DATABASE_VERSION = 39;
+/**
+ * **Vue retenue d'une photo (version 40, `migration040`)** : colonnes additives nullables `media_assets.view_x`, `view_y`,
+ * `view_width`, `view_height` (pourcentages de l'image), venues du marquage des photos du catalogue (D-600, 24-25/11/2026).
+ * 001..039 inchangées.
+ */
+/**
+ * **HIIT (version 41, `migration041`)** : `CHECK` de `sessions.origin` et `tours.origin_model` élargis à la clé `HIIT` (D-608,
+ * 26/11/2026), colonnes remplacées sans reconstruction de table. Suit la migration 040 (marquage des photos).
+ * 001..039 inchangées.
+ */
+/**
+ * **Compte (version 42, `migration042`)** : tables additives `account_link` et `account_lifecycle` (T1 Compte, 25/11/2026 ;
+ * développée comme version 40 sur `compte/lot-1`, renumérotée 41 puis 42 sur la branche de recette d'intégration du
+ * 26/11/2026, après le marquage des photos (040) et HIIT (041)). 001..041 inchangées.
+ */
+/**
+ * **Relevés de douleur (version 43, `migration043`)** : table additive `execution_pain_readings` (douleur avant la séance, D-427 /
+ * D-577, réponse de Hermann du 27/11/2026). 001..042 inchangées. [Risque de collision de numéro avec une autre branche.]
+ */
+/**
+ * **Fin de séance (version 44, `migration044`)** : table `execution_feedback` (ressenti à cinq niveaux, commentaire ; D-578 à D-581)
+ * et moment `AFTER` admis par `execution_pain_readings` (reconstruite). 001..043 inchangées.
+ */
+/**
+ * **Photo de fin de séance (version 45, `migration045`)** : colonne additive `execution_feedback.photo_path` (décision de Hermann du
+ * 27/11/2026). 001..044 inchangées.
+ */
+export const DATABASE_VERSION = 45;
 export const LOCAL_USER_SINGLETON_KEY = 1;
 /** Même patron que `LOCAL_USER_SINGLETON_KEY` — le Profil reste un agrégat singleton unique (`migration007`, plan §3.2). */
 export const LOCAL_PROFILE_SINGLETON_KEY = 1;

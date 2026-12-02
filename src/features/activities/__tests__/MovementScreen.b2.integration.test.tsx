@@ -21,7 +21,7 @@ import type { ProfileService } from "@/features/preferences/ProfileService";
 import { ProfileServiceContext } from "@/features/preferences/ProfileServiceContext";
 import type { ReferentialService } from "@/features/reference-data/ReferentialService";
 import { ReferentialServiceContext } from "@/features/reference-data/ReferentialServiceContext";
-import { takeFormatsWindowCloseRequest, takeMovementsHandedToComposition } from "@/features/sessions/movementExercises";
+import { takeFormatsWindowCloseRequest, takeMovementHandedToFreeExercise, takeMovementsHandedToComposition } from "@/features/sessions/movementExercises";
 import { migrateDatabase } from "@/infrastructure/database/migrateDatabase";
 import { SqliteBodyZoneRepository } from "@/infrastructure/database/repositories/SqliteBodyZoneRepository";
 import { SqliteMovementRepository } from "@/infrastructure/database/repositories/SqliteMovementRepository";
@@ -1115,28 +1115,117 @@ describe("Recette iPhone n° 2 du 31/10/2026 — fiche Mouvement", () => {
     }
   });
 
-  it("cr2-phases : aucune barre du clavier (« ← Précédent », « Suivant → », « Fermer ») pendant la saisie d'un libellé ou d'une durée", async () => {
+  // [Remplacé le 26/11/2026 — recette iPhone (après-midi), Hermann : « Nous avions défini une barre d'option au-dessus du clavier,
+  // elle n'est plus affichée » : test « cr2-phases : aucune barre du clavier » du 31/10 remplacé par la barre rétablie.]
+  it("recette du 26/11 : barre du clavier rétablie pendant la saisie d'une durée — « Suivant → » ligne suivante, « ← Précédent » libellé de la ligne, « Fermer » ferme le clavier ; barre aussi sur un libellé (réponse de Hermann)", async () => {
     await movements().create(
       movement("m1", "Squat", { phases: [{ id: 1, label: "Descente" }, { id: 2, label: "Montée" }], nextPhaseId: 3 }),
     );
-    await renderSheet({ movementId: "m1", mode: MOVEMENT_EDIT_MODE_PARAM });
-    await act(async () => {
-      fireEvent(screen.getByTestId("movement-phases-label-1", anyNode), "focus");
-    });
-    showExecutionSheetKeyboard();
-    await settle();
-    expect(screen.queryByTestId("execution-sheet-keyboard-bar", anyNode)).toBeNull();
-    await act(async () => {
-      fireEvent(screen.getByTestId("movement-phases-label-1", anyNode), "blur");
-      fireEvent(screen.getByTestId("movement-phases-duration-1-input", anyNode), "focus");
-    });
-    await settle();
-    expect(screen.queryByTestId("execution-sheet-keyboard-bar", anyNode)).toBeNull();
-    expect(screen.queryByTestId("movement-keyboard-bar-host", anyNode)).toBeNull();
-    await act(async () => {
-      fireEvent(screen.getByTestId("movement-phases-duration-1-input", anyNode), "blur");
-    });
-    hideExecutionSheetKeyboard();
+    const dismiss = jest.spyOn(Keyboard, "dismiss");
+    const focus = spyFocus();
+    try {
+      await renderSheet({ movementId: "m1", mode: MOVEMENT_EDIT_MODE_PARAM });
+      await act(async () => {
+        fireEvent(screen.getByTestId("movement-phases-label-1", anyNode), "focus");
+      });
+      showExecutionSheetKeyboard();
+      await settle();
+      // [Complété le 26/11/2026, réponse de Hermann : barre aussi sur un libellé (« aucune barre sur un libellé » remplacé).]
+      expect(screen.getByTestId("execution-sheet-keyboard-bar", anyNode)).toBeTruthy();
+      await act(async () => {
+        fireEvent(screen.getByTestId("movement-phases-label-1", anyNode), "blur");
+        fireEvent(screen.getByTestId("movement-phases-duration-1-input", anyNode), "focus");
+      });
+      await settle();
+      // Recette du 26/11/2026 (soir) : barre RATTACHÉE au clavier natif — `InputAccessoryView` du champ en saisie (même identifiant
+      // que son `inputAccessoryViewID`). [Hôte plein cadre `movement-keyboard-bar-host` (barre remontée en JS) — remplacé.]
+      const accessoryId = screen.getByTestId("movement-phases-duration-1-input", anyNode).props.inputAccessoryViewID as string;
+      expect(accessoryId).toEqual(expect.any(String));
+      let barHost = screen.getByTestId("execution-sheet-keyboard-bar", anyNode).parent;
+      while (barHost !== null && barHost.props.nativeID !== accessoryId) barHost = barHost.parent;
+      expect(barHost).not.toBeNull();
+      // Aucun « À l'échec » : emplacement réservé vide.
+      expect(screen.queryByTestId("execution-sheet-keyboard-failure", anyNode)).toBeNull();
+      focus.clear();
+      await act(async () => {
+        fireEvent.press(screen.getByTestId("execution-sheet-keyboard-next", anyNode));
+      });
+      expect(focus.focused()).toEqual(["movement-phases-label-2"]);
+      focus.clear();
+      await act(async () => {
+        fireEvent.press(screen.getByTestId("execution-sheet-keyboard-previous", anyNode));
+      });
+      expect(focus.focused()).toEqual(["movement-phases-label-1"]);
+      expect(dismiss).not.toHaveBeenCalled();
+      await act(async () => {
+        fireEvent.press(screen.getByTestId("execution-sheet-keyboard-close", anyNode));
+      });
+      expect(dismiss).toHaveBeenCalled();
+      await act(async () => {
+        fireEvent(screen.getByTestId("movement-phases-duration-1-input", anyNode), "blur");
+      });
+      await settle(5);
+      expect(screen.queryByTestId("execution-sheet-keyboard-bar", anyNode)).toBeNull();
+      hideExecutionSheetKeyboard();
+    } finally {
+      focus.restore();
+      dismiss.mockRestore();
+    }
+  });
+
+  // Recette iPhone du 26/11/2026 (après-midi), réponse de Hermann : « précédent, suivant, fermer. Précédent et Suivant permettent
+  // bien de passer d'un champ à l'autre (phase n > durée n > phase n+1 > durée n+1) ».
+  it("recette du 26/11 (réponse de Hermann) : barre sur tous les champs ; Précédent / Suivant parcourent libellé 1 → durée 1 → libellé 2 → durée 2 → invite ; Précédent indisponible sur le premier champ, Suivant sur le dernier (l'invite)", async () => {
+    await movements().create(
+      movement("m1", "Squat", { phases: [{ id: 1, label: "Descente" }, { id: 2, label: "Montée" }], nextPhaseId: 3 }),
+    );
+    const focus = spyFocus();
+    const disabled = (id: string) => screen.getByTestId(id, anyNode).props.accessibilityState?.disabled === true;
+    const order = [
+      "movement-phases-label-1",
+      "movement-phases-duration-1-input",
+      "movement-phases-label-2",
+      "movement-phases-duration-2-input",
+      "movement-phases-invite",
+    ];
+    try {
+      await renderSheet({ movementId: "m1", mode: MOVEMENT_EDIT_MODE_PARAM });
+      await act(async () => {
+        fireEvent(screen.getByTestId(order[0], anyNode), "focus");
+      });
+      showExecutionSheetKeyboard();
+      await settle();
+      for (let index = 0; index < order.length; index += 1) {
+        if (index > 0) {
+          await act(async () => {
+            fireEvent(screen.getByTestId(order[index - 1], anyNode), "blur");
+            fireEvent(screen.getByTestId(order[index], anyNode), "focus");
+          });
+          await settle();
+        }
+        // Passer d'un champ à l'autre garde la barre.
+        expect(screen.getByTestId("execution-sheet-keyboard-bar", anyNode)).toBeTruthy();
+        expect(disabled("execution-sheet-keyboard-previous")).toBe(index === 0);
+        expect(disabled("execution-sheet-keyboard-next")).toBe(index === order.length - 1);
+        if (index < order.length - 1) {
+          focus.clear();
+          await act(async () => {
+            fireEvent.press(screen.getByTestId("execution-sheet-keyboard-next", anyNode));
+          });
+          expect(focus.focused()).toEqual([order[index + 1]]);
+        }
+        if (index > 0) {
+          focus.clear();
+          await act(async () => {
+            fireEvent.press(screen.getByTestId("execution-sheet-keyboard-previous", anyNode));
+          });
+          expect(focus.focused()).toEqual([order[index - 1]]);
+        }
+      }
+      hideExecutionSheetKeyboard();
+    } finally {
+      focus.restore();
+    }
   });
 
   it("a2b-creer : règles des cellules de durée (D-434) — « MM:SS » en saisie, secondes > 59 reportées, au-delà de 58:55 ramenée à 3 8′55″, 0 ramené à 1″", async () => {
@@ -1294,5 +1383,28 @@ describe("A-2 (11/11/2026, Figma 12119:25304) — Mouvement importé d'une Bibli
     } finally {
       imported.importedMovementInfo = previous;
     }
+  });
+});
+
+/**
+ * D-608 (D-573 point 5, Hermann, 26/11/2026 ; Formats § 9.10) : « Pas de bouton « + Créer un mouvement » : un nom inexistant validé crée le
+ * mouvement » — fiche de création ouverte par l'écran « Exercice libre — Choix du mouvement » (`context=free`, nom saisi repris). Le
+ * mouvement revient à cet écran (qui ouvre la page de l'exercice libre) ; la modale « Créer un exercice » reste en place.
+ */
+describe("D-608 — fiche de création ouverte par le choix du mouvement de l'exercice libre", () => {
+  it("nom repris ; mouvement choisi : rendu au choix du mouvement, sans retirer la modale « Créer un exercice »", async () => {
+    await movements().create(movement("squats", "Squats"));
+    await renderSheet({ context: "free", name: "Squats" });
+    expect(screen.getByTestId("exercise-name-input", anyNode).props.value).toBe("Squats");
+    await type("exercise-name-input", "Squats");
+    await press("movement-suggestion-result-squats");
+    const overlay = await screen.findByTestId("movement-chosen-overlay", anyNode);
+    await act(async () => {
+      fireEvent.press(within(overlay).getByTestId("screen-header-validate", anyNode));
+    });
+    expect(mockBack).toHaveBeenCalledTimes(1);
+    expect(takeMovementHandedToFreeExercise()?.id).toBe("squats");
+    expect(takeMovementsHandedToComposition()).toBeNull();
+    expect(takeFormatsWindowCloseRequest()).toBe(false);
   });
 });

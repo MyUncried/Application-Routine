@@ -12,6 +12,7 @@ import { ActivityDefinitionServiceContext } from "@/features/activities/Activity
 import type { ReferentialService } from "@/features/reference-data/ReferentialService";
 import { ReferentialServiceContext } from "@/features/reference-data/ReferentialServiceContext";
 import { CompositionScreen } from "@/features/sessions/CompositionScreen";
+import { OCCURRENCE_CARD_HEIGHT } from "@/features/sessions/OccurrenceCard";
 import { SessionDraftContext, type SessionDraftContextValue, type SessionDraftUpdate } from "@/features/sessions/SessionDraftContext";
 import { strings } from "@/shared/i18n";
 import { KodjoIcon } from "@/shared/ui/KodjoIcon";
@@ -171,14 +172,14 @@ describe("Carte d'exercice de la Composition — variante selon l'appartenance �
     await renderComposition(sampleDraft());
     for (const id of ["e0", "y0", "e9"]) expect(pictogramOf(id)).toEqual(black);
     for (const id of ["a1", "a2", "b1"]) expect(pictogramOf(id)).toEqual(grey);
-    // Toutes les cartes passent par le composant : 72 de haut, aucun chevron de carte. Hermann, 08/11/2026 au soir : « change uniquement le liseré de la carte d'exercice lorsqu'elle est hors circuit (directement dans la séance, pas dans un circuit ni un cycle). Épaisseur : 0,75 pt (au lieu de 0,5 pt). » ; « Le liseré de la carte d'exercice dans un circuit reste à 0,5 pt. »
+    // Toutes les cartes passent par le composant : 56 de haut (D-582, 29/11/2026 ; 72 auparavant), aucun chevron de carte. Hermann, 08/11/2026 au soir : « change uniquement le liseré de la carte d'exercice lorsqu'elle est hors circuit (directement dans la séance, pas dans un circuit ni un cycle). Épaisseur : 0,75 pt (au lieu de 0,5 pt). » ; « Le liseré de la carte d'exercice dans un circuit reste à 0,5 pt. »
     // Liseré 0,75 directement dans la Séance (e0, e9) ; 0,5 dans un Circuit (a1, b1) ou directement dans un Cycle (y0).
     for (const id of ["e0", "a1", "y0", "b1", "e9"]) {
       const card = screen.getByTestId(`composition-exercise-row-${id}`, hidden);
       const hairline = id === "e0" || id === "e9" ? 0.75 : 0.5;
       // Hermann, 09/11/2026 : « Couleur pleine pour la couleur du liseré de l’exercice hors circuit et cycle. Pour le reste ne change rien. » Dans un Circuit ou un Cycle : 50 % (inchangé).
       const borderColor = hairline === 0.75 ? "#CCD1E0" : "rgba(204, 209, 224, 0.5)";
-      expect(StyleSheet.flatten(card.props.style)).toMatchObject({ height: 72, borderWidth: hairline, borderRadius: 12, borderColor });
+      expect(StyleSheet.flatten(card.props.style)).toMatchObject({ height: OCCURRENCE_CARD_HEIGHT, borderWidth: hairline, borderRadius: 12, borderColor });
       expect(StyleSheet.flatten(within(card).getByTestId("composition-activity-main-card", hidden).props.style)).toMatchObject({ left: -hairline });
       expect(within(card).getByTestId("composition-exercise-card-content", hidden)).toBeTruthy();
       expect(within(card).queryByTestId(/chevron|disclosure/u, hidden)).toBeNull();
@@ -231,17 +232,19 @@ describe("Carte d'exercice de la Composition — buy-in / buy-out et prescriptio
       exercise("m2", { executionParameters: repetitionParameters(10), postActivityRecoverySeconds: 0, format: { key: "AMRAP", settings: { incrementPerRound: 0 } } }),
     ]);
 
-  it("buy-in avec récupération : « Buy-in » puis sablier et « 30″ » en ligne 3 ; membre sans récupération : ni sablier ni valeur", async () => {
+  it("buy-in avec récupération : « Buy-in » en ligne 1, « 30″ » puis sablier en ligne 2 ; membre sans récupération : ni sablier ni valeur [ligne 3 — remplacé le 29/11/2026 par D-582]", async () => {
     await renderComposition(amrapDraft());
     const card = screen.getByTestId("composition-exercise-row-in");
-    const line = within(card).getByTestId("composition-exercise-zones-line");
-    expect(within(line).getByTestId("composition-activity-passage-in").props.children).toBe(strings.screens.composition.carrier.buyIn);
-    expect(within(line).getByTestId("composition-recovery-line-label").props.children).toBe("30″");
-    const order = line
-      .findAll((node) => typeof node.props.testID === "string" && ["composition-activity-passage-in", "composition-recovery-line-icon"].includes(node.props.testID))
+    // D-582 : le rôle suit le nom (ligne 1) ; la récupération est à droite de la ligne 2 (valeur puis sablier).
+    const nameRow = within(card).getByTestId("composition-exercise-name-row");
+    expect(within(nameRow).getByTestId("composition-activity-passage-in").props.children).toBe(strings.screens.composition.carrier.buyIn);
+    const workRow = within(card).getByTestId("composition-exercise-work-row");
+    expect(within(workRow).getByTestId("composition-recovery-line-label").props.children).toBe("30″");
+    const order = workRow
+      .findAll((node) => typeof node.props.testID === "string" && ["composition-recovery-line-label", "composition-recovery-line-icon"].includes(node.props.testID))
       .map((node) => node.props.testID as string);
-    expect(order[0]).toBe("composition-activity-passage-in");
-    expect(order).toContain("composition-recovery-line-icon");
+    expect([...new Set(order)]).toEqual(["composition-recovery-line-label", "composition-recovery-line-icon"]);
+    expect(within(card).queryByTestId("composition-exercise-zones-line")).toBeNull();
     const m2 = screen.getByTestId("composition-exercise-row-m2");
     expect(within(m2).queryByTestId("composition-recovery-line-icon")).toBeNull();
     expect(within(m2).queryByTestId("composition-activity-passage-m2")).toBeNull();
@@ -280,7 +283,8 @@ describe("Carte d'exercice de la Composition — buy-in / buy-out et prescriptio
 describe("Carte d'exercice de la Composition — mode placement (D-513, 08/11/2026)", () => {
   it("emplacements sélectionnables sans récupération ni point ; aucun cadre en pointillés sur les cartes ; bandeau « Confirmer 1 point d'arrêt ajouté » puis confirmation", async () => {
     await renderComposition(sampleDraft());
-    fireEvent.press(screen.getByTestId("composition-add-stop-action"));
+    fireEvent.press(screen.getByTestId("composition-floating-create"));
+    fireEvent.press(screen.getByTestId("composition-add-activity-tree-stop"));
     await settle();
     expect(screen.getByTestId("composition-placement-bar")).toBeTruthy();
     // Aucune récupération ni aucun point : les emplacements sont proposés.

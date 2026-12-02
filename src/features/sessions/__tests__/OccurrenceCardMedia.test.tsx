@@ -42,10 +42,7 @@ function renderCard(
     <ActivityDefinitionServiceContext.Provider value={service as unknown as ActivityDefinitionService}>
       <OccurrenceCard
         name="Squat assisté"
-        category={null}
-        bodyZones={null}
         summary="10 rép."
-        level={null}
         hasSideChange={false}
         variant="OUT_OF_CIRCUIT"
         borderWidth={0.5}
@@ -87,12 +84,12 @@ describe("OccurrenceCard — photo ou affiche vidéo dans le gabarit (PRE-6 stor
   });
 
   // Demande de Hermann du 08/11/2026 (D-511) : gabarit de rayon 8 ; la photo couvre tout le gabarit, bord compris (Figma `11810:2106`).
-  it("photo: fills the whole 64 template (radius 8, no frame border under the photo), cover crop, resolved URI, no own accessibility label (the card's name is the alternative text), no generic icon", () => {
+  it("photo: fills the whole 48 template (D-582) (radius 8, no frame border under the photo), cover crop, resolved URI, no own accessibility label (the card's name is the alternative text), no generic icon", () => {
     renderCard(photo);
     const media = screen.getByTestId("composition-exercise-media", hidden);
     expect(StyleSheet.flatten(media.props.style)).toMatchObject({
-      width: 64,
-      height: 64,
+      width: 48,
+      height: 48,
       borderRadius: 8,
       borderWidth: 0,
       backgroundColor: "#EEF0F6",
@@ -129,10 +126,7 @@ describe("OccurrenceCard — photo ou affiche vidéo dans le gabarit (PRE-6 stor
       >
         <OccurrenceCard
           name="Squat assisté"
-          category={null}
-          bodyZones={null}
           summary="10 rép."
-          level={null}
           hasSideChange={false}
           variant="OUT_OF_CIRCUIT"
           borderWidth={0.5}
@@ -216,10 +210,7 @@ describe("OccurrenceCard — photo ou affiche vidéo dans le gabarit (PRE-6 stor
     render(
       <OccurrenceCard
         name="Squat assisté"
-        category={null}
-        bodyZones={null}
         summary="10 rép."
-        level={null}
         hasSideChange={false}
         variant="OUT_OF_CIRCUIT"
         borderWidth={0.5}

@@ -796,23 +796,23 @@ describe("ExerciseScreen — PRE-4 story 4.2", () => {
     screen.unmount();
 
     // `FixedHeader` est partagé : sans la prop locale, le chevron Retour et la marge 24 sont inchangés ;
-    // PRE-5 3.2, arbitrage G-1 : sans les surcharges de l'Éditeur, ni retrait, ni cercle, ni titre ne changent.
+    // PRE-5 3.2, arbitrage G-1 : sans les surcharges de l'Éditeur, ni retrait ni titre ne changent. Décision de Hermann du
+    // 24/11/2026 (homogénéité) : le cercle et le trait de l'icône sont les mêmes sur tous les écrans. [Cercle #E5F0FF sans
+    // liseré ni ombre, icône non teintée hors de l'Éditeur — remplacé.]
     render(
       <TestSafeAreaProvider>
         <FixedHeader title="Composition" onBack={jest.fn()} backAccessibilityLabel="Retour" />
       </TestSafeAreaProvider>,
     );
     expect(screen.UNSAFE_getByType(KodjoIcon).props.name).toBe("control-back");
-    expect(screen.UNSAFE_getByType(KodjoIcon).props.tintColor).toBeUndefined();
+    expect(screen.UNSAFE_getByType(KodjoIcon).props.tintColor).toBe("#14141A");
     const defaultHeader = StyleSheet.flatten(screen.getByTestId("screen-header").props.style);
     // PRE-8, recette A/B (A01) : marge standard `layout.screenGutter` (16).
     expect(defaultHeader.paddingHorizontal).toBe(16);
     expect(defaultHeader.paddingLeft).toBeUndefined();
     expect(defaultHeader.gap).toBe(12);
     const defaultCircle = StyleSheet.flatten(screen.getByTestId("screen-header-back").props.style);
-    expect(defaultCircle.backgroundColor).toBe("#E5F0FF");
-    expect(defaultCircle.borderWidth).toBeUndefined();
-    expect(defaultCircle.shadowOpacity).toBeUndefined();
+    expect(defaultCircle).toMatchObject({ backgroundColor: "#FCFCFE", borderWidth: 1, shadowOpacity: 0.08 });
     // Recette PRE-8 A/B du 27/10 (r9-a02) : tous les titres d’écran en Inter Medium 17.
     expect(StyleSheet.flatten(screen.getByText("Composition").props.style)).toMatchObject({
       fontFamily: "Inter_500Medium",
@@ -1484,9 +1484,12 @@ describe("ExerciseScreen — Feuille des paramètres MFN (PRE-7, story A2.1)", (
     fireEvent.press(screen.getByTestId("execution-sheet-phases-control-WITH-chevron"));
     expect(screen.getByTestId("execution-sheet-phases-table")).toBeTruthy();
   };
+  // [Croix et option Sans indisponibles — remplacé le 26/11/2026 par D-608 (D-573 point 6 : phases définies dans la fiche du mouvement, nombre fixé, plus d'option Avec / Sans) : ni croix, ni option Sans ; poignée et libellé indisponibles.]
   const isStructureLocked = () =>
-    screen.getByTestId("execution-sheet-phase-row-1-remove").props.accessibilityState?.disabled === true &&
-    screen.getByTestId("execution-sheet-phases-control-WITHOUT").props.accessibilityState?.disabled === true;
+    screen.queryByTestId("execution-sheet-phase-row-1-remove") === null &&
+    screen.queryByTestId("execution-sheet-phases-control-WITHOUT") === null &&
+    screen.getByTestId("execution-sheet-phase-row-1-handle").props.accessibilityState?.disabled === true &&
+    screen.getByTestId("execution-sheet-phase-row-1-label").props.editable === false;
 
   it("occurrence copiée d'un geste (filiation persistée) : structure verrouillée, durées modifiables", () => {
     const { updateDraft } = renderRoute({
@@ -1538,8 +1541,8 @@ describe("ExerciseScreen — Feuille des paramètres MFN (PRE-7, story A2.1)", (
     expect(screen.queryByTestId("movement-section-phases")).toBeNull();
     openSheet();
     unfoldPhases();
-    expect(isStructureLocked()).toBe(false);
-    expect(screen.getByTestId("execution-sheet-phase-row-1-label").props.editable).not.toBe(false);
+    // [Structure modifiable dans la Feuille (copie d'une occurrence locale) — remplacé le 26/11/2026 par D-608 (D-573 point 6 : phases définies dans la fiche du mouvement, nombre fixé, plus d'option Avec / Sans).]
+    expect(isStructureLocked()).toBe(true);
     fireEvent.press(screen.getByTestId("execution-sheet-cancel"));
     fireEvent.changeText(screen.getByTestId("exercise-name-input"), "Fentes lentes");
     fireEvent.press(screen.getByTestId("exercise-finish-action"));
@@ -1552,20 +1555,21 @@ describe("ExerciseScreen — Feuille des paramètres MFN (PRE-7, story A2.1)", (
     expect(patch.exercises![1]).not.toHaveProperty("pendingLocalMovement");
   });
 
-  it("création locale (nouvelle occurrence, ou occurrence sans filiation non encore enregistrée) : structure modifiable (exception MFN-09)", () => {
+  // [« structure modifiable (exception MFN-09) » ; option Avec disponible sans phase — remplacés le 26/11/2026 par D-608 (D-573 point 6 : phases définies dans la fiche du mouvement, nombre fixé, plus d'option Avec / Sans).]
+  it("création locale (nouvelle occurrence, ou occurrence sans filiation non encore enregistrée) : structure fixée (D-608) ; sans phase, aucune ligne", () => {
     renderRoute({ params: { exerciseId: "occ-1" }, exercises: [canonicalOccurrence({ executionParameters: PHASED, sideMode: "UNILATERAL" })] });
     // Contre-recette iPhone du 30/10 (r1-exo) : occurrence existante au gabarit Mouvement, sans bloc
     // Phases — structure modifiable dans la Feuille des paramètres.
     expect(screen.queryByTestId("movement-section-phases")).toBeNull();
     openSheet();
     unfoldPhases();
-    expect(isStructureLocked()).toBe(false);
-    expect(screen.getByTestId("execution-sheet-phase-row-1-label").props.editable).not.toBe(false);
+    expect(isStructureLocked()).toBe(true);
     screen.unmount();
     renderRoute({});
     openSheet();
     chooseExecutionMode("Durée");
-    expect(screen.getByTestId("execution-sheet-phases-control-WITH").props.accessibilityState?.disabled).toBe(false);
+    expect(screen.queryByTestId("execution-sheet-phases-control-WITH")).toBeNull();
+    expect(screen.queryByTestId("execution-sheet-row-phases")).toBeNull();
   });
 
   // [PRE-9 A.3 du 04/11/2026 : Feuille ouverte au Catalogue (compteur de phase, frères incomplets) retirée avec les anciennes définitions du Catalogue.]

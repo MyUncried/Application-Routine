@@ -1,8 +1,7 @@
-import type { ReactNode } from "react";
 import { StyleSheet, Text, View } from "react-native";
 
 import { MediaPreview, type MediaPreviewSource, useMediaUriResolver } from "@/features/activities/MediaPreview";
-import { isIncompleteSummary, isToVerifySummary, type OccurrenceCategory } from "@/features/sessions/compositionPresentation";
+import { isIncompleteSummary, isToVerifySummary } from "@/features/sessions/compositionPresentation";
 import { TEXT_TERTIARY } from "@/features/sessions/CompositionSequence";
 import { formatPrimeDuration } from "@/domain/activities/durationFormat";
 import { toVerifyColors } from "@/shared/ui/toVerifyColors";
@@ -51,41 +50,46 @@ export const OCCURRENCE_CARD_RADIUS = fixedRadii[12];
  * soulevé (`#D1D1D6`) : 1, inchangé.
  */
 export const OCCURRENCE_CARD_BORDER_WIDTH = 1;
-/** Hauteur de la carte (D-511 : 72), quelle que soit la variante. [Carte v2 : 80 — remplacé le 08/11/2026.] */
-export const OCCURRENCE_CARD_HEIGHT = 72;
+/**
+ * Hauteur de la carte — D-582 (Hermann, 29/11/2026 ; DSF Carte d'exercice à deux lignes) : 56, quelle que soit la variante.
+ * [D-511 : 72 — remplacé le 29/11/2026. Carte v2 : 80 — remplacé le 08/11/2026.]
+ */
+export const OCCURRENCE_CARD_HEIGHT = 56;
 
-/** Photo (D-511) : 64 × 64 à 4 du bord extérieur, rayon 8 (concentrique : 12 − 4) ; bord 1 `#7A7A80` sans photo. */
-const MEDIA_SIZE = 64;
+/**
+ * Photo (D-582) : 48 × 48 à 4 du bord extérieur, rayon 8 (concentrique : 12 − 4) ; bord 1 `#7A7A80` sans photo ; pictogramme de nature
+ * centré. [D-511 : 64 × 64 — remplacé le 29/11/2026.]
+ */
+const MEDIA_SIZE = 48;
 const MEDIA_INSET = spacing[4];
 const MEDIA_RADIUS = fixedRadii[8];
 const MEDIA_FRAME_BORDER = 1;
-/** Textes à 8 de la photo (Figma : ligne 1 à x 76 depuis le bord extérieur). */
+/** Textes à 8 de la photo (DSF : texte dès x 60 depuis le bord extérieur). */
 const MEDIA_TEXT_GAP = spacing[8];
-/** Valeurs de droite terminées à 12 du bord extérieur (Figma : x 350 dans une carte de 362). */
+/** Valeurs de droite terminées à 12 du bord extérieur (DSF : bord droit x 350 dans une carte de 362). */
 const VALUE_RIGHT_INSET = spacing[12];
 
 /**
- * Grille verticale (D-511) : lignes à 8, 30 et 48 du haut de la carte ; ligne 1 de 20, lignes 2 et 3
- * de 16 (Figma `11810:2107`, `11810:2110`, `11810:2120`). Exportée pour les tests.
+ * Grille verticale (D-582) : ligne 1 à 8 (hauteur 20), ligne 2 à 32 (hauteur 16). Exportée pour les tests.
+ * [D-511 : lignes à 8, 30 et 48 — remplacé le 29/11/2026.]
  */
 export const OCCURRENCE_CARD_LINES = {
   nameTop: 8,
   nameHeight: 20,
-  workTop: 30,
+  workTop: 32,
   workHeight: 16,
-  zonesTop: 48,
-  zonesHeight: 16,
 } as const;
-/**
- * Icônes des lignes 2 et 3 centrées dans une colonne de 10 (D-511) ; les pastilles et le sablier sont
- * dessinés à 13 (Figma), débordant de 1,5 de chaque côté de la colonne. Textes à 7 de la colonne
- * (Figma : pastille de 13 à x 75, texte à x 93), comme la carte Séance (`SessionCard`, D-504).
- */
-export const OCCURRENCE_CARD_SYMBOL_COLUMN = 10;
+/** Sablier de 13 × 13 (D-582), à droite de la durée de récupération. */
 const SYMBOL_SIZE = 13;
-const SYMBOL_TEXT_GAP = 7;
+/** Écart entre la prescription et l'indicateur de changement de côté (D-582 : 6). */
+const SIDE_CHANGE_GAP = spacing[6];
 /** Écart entre les éléments de droite d'une ligne (Figma : 5). */
 const VALUE_GAP = 5;
+/**
+ * Gris foncé de la prescription (D-582 : `#3F434F`, Regular 13, sans gras) — aucun jeton de cette valeur dans `tokens.ts` : constante
+ * locale, comme `TEXT_TERTIARY`.
+ */
+const PRESCRIPTION_COLOR = "#3F434F";
 
 /**
  * Position de la photo depuis les bords extérieurs de la carte : ancre du rail (centré sur la photo,
@@ -97,12 +101,12 @@ export const OCCURRENCE_CARD_MEDIA = {
   bottom: MEDIA_INSET + MEDIA_SIZE,
 } as const;
 
-/** Texte Regular 12 / 16 (Figma : catégorie, zones, rôle, durée de récupération). */
+/** Texte Regular 12 / 16 (D-582 : rôle, durée de récupération). */
 const REGULAR_12 = { fontFamily: "Inter_400Regular", fontWeight: "400", fontSize: 12, lineHeight: 16 } as const;
-/** Prescription (D-511) : Semi Bold 12 / 16, `text-primary`. */
-const SEMI_BOLD_12 = { fontFamily: "Inter_600SemiBold", fontWeight: "600", fontSize: 12, lineHeight: 16 } as const;
+/** Prescription (D-582) : Regular 13 / 16, gris foncé, sans gras. [D-511 : Semi Bold 12 `text-primary` — remplacé le 29/11/2026.] */
+const REGULAR_13 = { fontFamily: "Inter_400Regular", fontWeight: "400", fontSize: 13, lineHeight: 16 } as const;
 
-/** Hauteur de la carte : 72 dans toutes les variantes ; `predictedInsertionHeight` garde son calcul. */
+/** Hauteur de la carte : 56 dans toutes les variantes (D-582) ; `predictedInsertionHeight` garde son calcul. */
 export function occurrenceCardHeight(): number {
   return OCCURRENCE_CARD_HEIGHT;
 }
@@ -146,14 +150,9 @@ export const occurrenceCardToVerifySurface = {
 export type OccurrenceCardVariant = "OUT_OF_CIRCUIT" | "IN_CIRCUIT";
 
 export type OccurrenceCardProps = {
-  /** Nom affiché (suffixe de copie compris), sans le niveau, qui a sa place à droite. */
+  /** Nom affiché (suffixe de copie compris). D-582 : ni niveau, ni catégorie, ni zones corporelles sur la carte. */
   readonly name: string;
-  /** « Niveau N » si le mouvement a un niveau ; `null` : l'espace revient au nom. */
-  readonly level: string | null;
-  readonly category: OccurrenceCategory | null;
-  /** Zones corporelles déjà formatées (`formatExerciseBodyZones`), `null` sans zone. */
-  readonly bodyZones: string | null;
-  /** Prescription (`formatOccurrenceSummary`) : nombre de séries et cible, ou départ et incrément. */
+  /** Prescription (`formatOccurrenceCardPrescription`) : « N × cible », ou départ et incrément. */
   readonly summary: string;
   /** `true` seulement si l'exercice a un changement de côté (bilatéral). */
   readonly hasSideChange: boolean;
@@ -208,15 +207,6 @@ function GenericMediaIcon({ variant }: { variant: OccurrenceCardVariant }) {
   );
 }
 
-/** Icône de 13 centrée dans la colonne de 10 des lignes 2 et 3. */
-function SymbolColumn({ children, testID }: { children: ReactNode; testID?: string }) {
-  return (
-    <View style={styles.symbolColumn} testID={testID}>
-      {children}
-    </View>
-  );
-}
-
 /** Props qui retirent un élément (et ses descendants) de l'accessibilité, iOS et Android. */
 const HIDDEN_FROM_ACCESSIBILITY = {
   accessibilityElementsHidden: true,
@@ -224,24 +214,19 @@ const HIDDEN_FROM_ACCESSIBILITY = {
 } as const;
 
 /**
- * Contenu de la carte d'exercice de la Composition (D-511) :
- * - photo 64 × 64 à 4 du bord, rayon 8 ; premier média de l'occurrence, sinon le pictogramme de la
- *   variante ;
- * - ligne 1 (y 8) : nom Semi Bold 15, tronqué avant le niveau ; niveau Medium 12 `text-primary` à
- *   droite, sur la ligne de base du nom ; sans niveau, l'espace revient au nom ;
- * - ligne 2 (y 30) : pastille et catégorie ; à droite, changement de côté puis prescription Semi
- *   Bold 12 `text-primary` ; aucun chronomètre ;
- * - ligne 3 (y 48) : pastille et zones ; à droite, rôle Buy-in / Buy-out puis sablier et durée de
- *   récupération (Regular 12 `text-secondary`) lorsqu'une récupération est prévue.
+ * Contenu de la carte d'exercice de la Composition — D-582 (Hermann, 29/11/2026 ; DSF Carte d'exercice à deux lignes, Figma `11810:2159`) :
+ * - photo 48 × 48 à 4 du bord, rayon 8 ; premier média de l'occurrence, sinon le pictogramme de la variante, centré ;
+ * - ligne 1 (y 8) : nom Semi Bold 15, une ligne, tronqué ; à droite, rôle « Buy-in » / « Buy-out » (Regular 12, gris clair) s'il existe ;
+ * - ligne 2 (y 32) : « N × prescription » (Regular 13, gris foncé `#3F434F`, sans gras ; tons « à compléter » / « à vérifier »
+ *   conservés), puis à 6 l'indicateur de changement de côté ; à droite, durée de récupération (Regular 12, gris clair) puis sablier de 13,
+ *   seulement s'il y a une récupération.
+ * Niveau, catégorie et zones corporelles ne sont plus affichés. [D-511 : trois lignes (niveau à droite du nom ; catégorie, côté et
+ * prescription ; zones, rôle et récupération) — remplacé le 29/11/2026.]
  *
- * Aucun chevron : la carte ne se déplie pas. Non interactive : l'appelant porte surface, gestes,
- * actions et nom accessibles.
+ * Aucun chevron : la carte ne se déplie pas. Non interactive : l'appelant porte surface, gestes, actions et nom accessibles.
  */
 export function OccurrenceCard({
   name,
-  level,
-  category,
-  bodyZones,
   summary,
   hasSideChange,
   variant,
@@ -261,7 +246,7 @@ export function OccurrenceCard({
   return (
     <View
       // Repère : le bord EXTÉRIEUR de la carte, quelle que soit l'épaisseur du bord de l'appelant ; la
-      // carte de 72 est centrée verticalement (l'état soulevé, plus haut de 4, ne déplace pas le contenu).
+      // carte de 56 est centrée verticalement (l'état soulevé, plus haut de 4, ne déplace pas le contenu).
       style={[styles.frame, { top: -borderWidth, left: -borderWidth, right: -borderWidth, bottom: -borderWidth }]}
       pointerEvents="box-none"
       testID="composition-activity-main-card"
@@ -275,52 +260,23 @@ export function OccurrenceCard({
           <Text style={styles.name} numberOfLines={1} testID="composition-exercise-name">
             {name}
           </Text>
-          {level !== null ? (
-            <Text style={styles.level} numberOfLines={1} testID="composition-exercise-level">
-              {level}
-            </Text>
-          ) : null}
-        </View>
-        <View style={[styles.line, styles.workLine]} testID="composition-exercise-work-row">
-          {category !== null ? (
-            <>
-              <SymbolColumn testID="composition-exercise-category-column">
-                <KodjoIcon name="card-category-badge" testID="composition-exercise-category-badge" />
-              </SymbolColumn>
-              <Text style={styles.label} numberOfLines={1} testID="composition-exercise-category">
-                {category.name}
-              </Text>
-            </>
-          ) : (
-            <View style={styles.spacer} />
-          )}
-          {hasSideChange ? (
-            <View style={styles.sideChange} testID={sideChangeTestID}>
-              <KodjoIcon name="card-side-change" testID="composition-exercise-side-change-icon" />
-            </View>
-          ) : null}
-          <Text style={[styles.prescription, summaryTone]} numberOfLines={1} testID="composition-exercise-summary">
-            {summary}
-          </Text>
-        </View>
-        <View style={[styles.line, styles.zonesLine]} testID="composition-exercise-zones-line">
-          {bodyZones !== null ? (
-            <>
-              <SymbolColumn testID="composition-exercise-body-zones-column">
-                <KodjoIcon name="card-body-zone-badge" testID="composition-exercise-body-zones-badge" />
-              </SymbolColumn>
-              <Text style={styles.label} numberOfLines={1} testID="composition-exercise-body-zones">
-                {bodyZones}
-              </Text>
-            </>
-          ) : (
-            <View style={styles.spacer} />
-          )}
           {role !== null ? (
             <Text style={styles.role} numberOfLines={1} testID={roleTestID ?? "composition-exercise-role"}>
               {role}
             </Text>
           ) : null}
+        </View>
+        <View style={[styles.line, styles.workLine]} testID="composition-exercise-work-row">
+          <View style={styles.prescriptionGroup} testID="composition-exercise-prescription-group">
+            <Text style={[styles.prescription, summaryTone]} numberOfLines={1} testID="composition-exercise-summary">
+              {summary}
+            </Text>
+            {hasSideChange ? (
+              <View style={styles.sideChange} testID={sideChangeTestID}>
+                <KodjoIcon name="card-side-change" testID="composition-exercise-side-change-icon" />
+              </View>
+            ) : null}
+          </View>
           {hasRecovery ? (
             // Story 7.2 (D-442) : simple affichage — ni bouton ni élément accessible propre (la carte porte la valeur dans son
             // nom), le toucher traverse jusqu'à la carte.
@@ -330,12 +286,12 @@ export function OccurrenceCard({
               style={[styles.recovery, styles.passThrough]}
               testID={recoveryTestID ?? "composition-exercise-recovery"}
             >
-              <SymbolColumn testID="composition-recovery-line-column">
-                <KodjoIcon name="card-recovery-hourglass" testID="composition-recovery-line-icon" />
-              </SymbolColumn>
               <Text style={styles.recoveryValue} numberOfLines={1} testID="composition-recovery-line-label">
                 {formatPrimeDuration(recoverySeconds)}
               </Text>
+              <View style={styles.hourglass} testID="composition-recovery-line-column">
+                <KodjoIcon name="card-recovery-hourglass" testID="composition-recovery-line-icon" />
+              </View>
             </View>
           ) : null}
         </View>
@@ -345,13 +301,18 @@ export function OccurrenceCard({
 }
 
 const TEXT_LEFT = MEDIA_INSET + MEDIA_SIZE + MEDIA_TEXT_GAP;
+/**
+ * Bas du sablier sur la ligne de base du texte de 12 (D-582) : dans la ligne de 16, la ligne de base d'Inter 12 est à environ 3 au-dessus
+ * du bas de la boîte (interligne 16, jambage descendant ≈ 0,24 em). Valeur dérivée de la police, à vérifier sur iPhone.
+ */
+const HOURGLASS_BASELINE_LIFT = Math.round((REGULAR_12.lineHeight - REGULAR_12.fontSize) / 2 + REGULAR_12.fontSize * 0.24);
 
 const styles = StyleSheet.create({
   frame: {
     position: "absolute",
     justifyContent: "center",
   },
-  // La carte de 72, depuis son bord extérieur.
+  // La carte de 56, depuis son bord extérieur.
   content: {
     height: OCCURRENCE_CARD_HEIGHT,
   },
@@ -388,14 +349,14 @@ const styles = StyleSheet.create({
     height: "100%",
     backgroundColor: OCCURRENCE_CARD_MEDIA_BACKGROUND,
   },
-  // Ligne 1 : nom et niveau, alignés sur la ligne de base du nom.
+  // Ligne 1 : nom et rôle, alignés sur la ligne de base du nom ; le nom cède (ellipse) avant le rôle.
   nameRow: {
     position: "absolute",
     top: OCCURRENCE_CARD_LINES.nameTop,
     left: TEXT_LEFT,
     right: VALUE_RIGHT_INSET,
     height: OCCURRENCE_CARD_LINES.nameHeight,
-    // Nom (interligne 18) centré dans la ligne de 20 (Figma : y 9).
+    // Nom (interligne 18) centré dans la ligne de 20.
     paddingTop: (OCCURRENCE_CARD_LINES.nameHeight - type.listCardTitle.lineHeight) / 2,
     flexDirection: "row",
     alignItems: "baseline",
@@ -405,11 +366,6 @@ const styles = StyleSheet.create({
     ...type.listCardTitle,
     flex: 1,
     minWidth: 0,
-    color: colors.textPrimary,
-  },
-  level: {
-    ...type.movementCardLevel,
-    flexShrink: 0,
     color: colors.textPrimary,
   },
   line: {
@@ -424,38 +380,24 @@ const styles = StyleSheet.create({
     top: OCCURRENCE_CARD_LINES.workTop,
     height: OCCURRENCE_CARD_LINES.workHeight,
   },
-  zonesLine: {
-    top: OCCURRENCE_CARD_LINES.zonesTop,
-    height: OCCURRENCE_CARD_LINES.zonesHeight,
-  },
-  symbolColumn: {
-    width: OCCURRENCE_CARD_SYMBOL_COLUMN,
-    height: SYMBOL_SIZE,
-    // Texte à 7 de la colonne : écart de la ligne (5) + 2.
-    marginRight: SYMBOL_TEXT_GAP - VALUE_GAP,
-    alignItems: "center",
-    justifyContent: "center",
-    overflow: "visible",
-  },
-  spacer: {
-    flex: 1,
-  },
-  label: {
-    ...REGULAR_12,
+  // Prescription puis indicateur de côté (6) ; le groupe prend la place restante, à gauche de la récupération.
+  prescriptionGroup: {
     flex: 1,
     minWidth: 0,
-    color: TEXT_TERTIARY,
+    flexDirection: "row",
+    alignItems: "center",
+    gap: SIDE_CHANGE_GAP,
   },
   sideChange: {
     width: 16,
     height: 16,
     flexShrink: 0,
   },
-  // Prescription : jamais abrégée — catégorie et zones cèdent la place.
+  // Prescription : jamais abrégée (règle conservée de D-511).
   prescription: {
-    ...SEMI_BOLD_12,
+    ...REGULAR_13,
     flexShrink: 0,
-    color: colors.textPrimary,
+    color: PRESCRIPTION_COLOR,
   },
   // PRE-7 (D-448, point 7) : « Paramètres à compléter. » en `colors.danger`.
   incompleteSummary: {
@@ -470,18 +412,27 @@ const styles = StyleSheet.create({
     flexShrink: 0,
     color: TEXT_TERTIARY,
   },
-  // Sablier dans la colonne de 10, durée à 7 (Figma : sablier de 13 puis 5).
+  // Durée puis sablier de 13 (D-582), bas du sablier sur la ligne de base du texte.
   recovery: {
     flexDirection: "row",
-    alignItems: "center",
+    alignItems: "flex-end",
     gap: VALUE_GAP,
     flexShrink: 0,
+    height: OCCURRENCE_CARD_LINES.workHeight,
   },
   passThrough: {
     pointerEvents: "none",
   },
   recoveryValue: {
     ...REGULAR_12,
-    color: colors.textSecondary,
+    color: TEXT_TERTIARY,
+  },
+  hourglass: {
+    width: SYMBOL_SIZE,
+    height: SYMBOL_SIZE,
+    marginBottom: HOURGLASS_BASELINE_LIFT,
+    alignItems: "center",
+    justifyContent: "center",
+    overflow: "visible",
   },
 });

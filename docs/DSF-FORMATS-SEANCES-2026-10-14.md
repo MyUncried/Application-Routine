@@ -26,7 +26,7 @@ Cadence AMRAP/For time : Sans sélectionné par défaut, Autre et 1 s disponible
 
 Circuits porteurs : identité Format d’origine et nature fixée, valeurs applicables modifiables. AMRAP affiche bloc(s), tours réservés à la boucle. Death by alterné affiche « Death by · jusqu’à l’échec · alternées » sans durée ; chaque membre garde l’intervalle local. Groupé coordonné : Durée de chaque tour = intervalle commun, en bleu modifiable. Circuit Tabata standard, nom Circuit et compte modifiable.
 
-Cartes et phrases lisent les paramètres effectifs ; aucun texte persisté ne pilote un calcul. Dialogue de sortie AMRAP : composant DSF / Overlays / Confirmation, Trois actions, Conserver le format AMRAP principal bleu par défaut, Adopter un format libre secondaire, Annuler.
+Cartes et phrases lisent les paramètres effectifs ; aucun texte persisté ne pilote un calcul. Dialogue de sortie AMRAP : composant DSF / Overlays / Confirmation, Trois actions, Conserver le format AMRAP principal bleu par défaut, Adopter un format libre secondaire, Annuler. [Remplacé le 01/12/2026 (D-622) : le dialogue de sortie (Conserver le format / Adopter un format libre / Annuler) n'existe plus ; l'exercice sorti devient libre sans confirmation.]
 
 ## 5. Tableau Progression et déroulé
 

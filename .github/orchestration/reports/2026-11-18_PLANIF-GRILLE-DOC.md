@@ -152,7 +152,7 @@
 - **Classe B** (décision explicite de Hermann : « le compte Kodjo »). Le catalogue de base des Mouvements est publié sur un compte KODJO comme Bibliothèque publique (CPT-22), téléchargé après la première connexion, non livré dans le paquet de l'application. Les 60 fiches actuelles sont un jeu de test.
 - **Source normative absente de cette branche** : le chapitre 07 de la section « Gestion de compte » n'existe que sur la PR #446 (`claude/blissful-meitner-iauzaf`). Pas de fusion. Patch préparé : `_bmad-output/compte/integration-documentaire-CPT-23.patch` (ajoute la ligne CPT-23 après CPT-22).
 - **Vérification** : `git apply --cached --check` sur un index temporaire de la branche de la PR #446 : applicable.
-- **Statut : préparé, non appliqué.** À appliquer sur la branche de la PR #446. Le plan du lot Compte (`_bmad-output/compte/plan-lot-compte.md`, même PR) doit aussi mentionner l'envoi du catalogue officiel comme suite de T6.
+- **Statut : préparé, non appliqué.** À appliquer sur la branche de la PR #446. [Appliqué le 25/11/2026 sur cette branche sous le numéro **CPT-33** : CPT-23 y désignait déjà les notifications push (décision du 24/11/2026). Mention dans le plan du lot Compte ajoutée.] Le plan du lot Compte (`_bmad-output/compte/plan-lot-compte.md`, même PR) doit aussi mentionner l'envoi du catalogue officiel comme suite de T6.
 - Aucun test applicable (documentation).
 
 ## Complément 23/11/2026 — Programmes : période, routines, rattachement (D-560 à D-562, classe B)
@@ -170,6 +170,224 @@
 - Tests : non applicables.
 - Prompt Claude Code : `docs/PROMPT-CLAUDE-CODE-NOM-ROUTINE-UNIQUE-2026-11-23.md`.
 
+## Complément 24/11/2026 — Carte de séance du catalogue : mosaïque et informations (D-564, D-565, classe B)
+- Décisions explicites de Hermann (conversation du 24/11/2026) : mosaïque des images des mouvements (disposition fixée par le nombre d'images, 5 et plus en « 4 + compteur », vue retenue = la plus à droite, ou la plus large s'il y en a trois ; rectangle stocké par image, détecté à la publication puis vérifié ; vue utilisée entière, sinon bords réduits autour du centre) ; informations de la carte repliée = nom, mouvements, formats, durée.
+- Figma : planche « Visuel de séance — essais de mosaïque (1 à 6 images) » et écran d'essai « P-Catalogue des séances — Visuel en mosaïque et informations (essai) » (cartes détachées, composant `DSF / Cards / Séance` non modifié).
+- Documents : `docs/DSF-CARTE-SEANCE-VISUEL-INFOS-2026-11-24.md` (nouveau) ; registre ch07 D-564, D-565 ; note de révision en tête de `docs/KODJO-Spec-Carte-et-catalogue-seances-2026-10-27.md`. Prompt : `docs/PROMPT-CLAUDE-CODE-CARTE-SEANCE-MOSAIQUE-2026-11-24.md`.
+- Non traité : composition (points 3 à 6 de la liste de Hermann), composant Figma à mettre à jour, carte déployée inchangée.
+- Constat : sur les 60 illustrations du 17/11/2026 (branche `assets/illustrations-60-20261117`, 1206 × 987), environ 54 sont composées de plusieurs vues et 6 sont simples ; détection stricte des séparations sur 44, assouplie sur 8 autres avec fausses séparations possibles. Hypothèse non démontrée : la fiabilité d'une détection assouplie.
+- Vérification sur iPhone à faire : lisibilité des mosaïques à 64 pt. Essai de rendu des 60 illustrations livré à Hermann le 24/11/2026 (43 à deux vues, 10 à trois, 7 simples ; correction du 24/11 : `FIT-STR-003`, `FIT-PIL-006`, `REED-005`, `REED-007` sont des mises en page « deux en haut, une large en bas ») et jugé « très correct » ; coupes de têtes ou de jambes possibles dans les cases carrées, acceptées. À confirmer sur iPhone avec les vraies cartes.
+- Tests : non applicables.
+
+## Complément 24/11/2026 — Icônes et teintes des états de l'Agenda (D-566, classe B)
+- Décision explicite de Hermann (conversation du 24/11/2026) : icône ronde 28 pt par état (option 2), cadre bleu pour Démarrer, rouge pour en retard et arrêtée, vert complétée, orange partielle, gris supprimée ; Rattraper porte le même triangle bleu que Démarrer.
+- Figma : écran d'essai « P-Calendrier — Semaine — Icônes d'état (essai) » et légende des deux options ; composants et écrans de production non modifiés (légende alignée : triangle bleu pour Rattraper).
+- Documents : `docs/DSF-AGENDA-PLANNING-2026-11-19.md` (teinte du cadre, pastille d'action, annotées) ; registre ch07 D-566.
+- Non traité : propagation à l'écran Agenda de production, aux chapitres 09/10 et aux prompts Agenda ; anneau « Partielle » : décidé fixe (pas de progression réelle) ; légende Figma passée en triangle bleu pour Rattraper. Relief au repos et état appuyé réservés à Démarrer et Rattraper (colonne « Appuyé » ajoutée à la légende) ; icônes d'état à plat.
+- Vérification sur iPhone à faire : lisibilité des icônes de 28 pt et contraste des cadres.
+- Tests : non applicables.
+- Figma (24/11/2026, suite) : icônes et teintes d'état propagées à 15 écrans Agenda (57 lignes ; « Expirée » inchangée) ; carte d'essai du catalogue : bouton Démarrer en icône à relief, durée déplacée en ligne 3 (suivie des formats). Composant `DSF / Cards / Séance — catalogue` non modifié ; carte déployée non traitée. Documents : `docs/DSF-CARTE-SEANCE-VISUEL-INFOS-2026-11-24.md` § 2. Tests : non applicables.
+- Prompt Claude Code : `docs/PROMPT-CLAUDE-CODE-AGENDA-ICONES-ETAT-2026-11-24.md` ; prompt de la carte de séance mis à jour (durée en ligne 3, bouton Démarrer en icône) ; DSF Agenda : « Rattrapable » et « Expiré » précisés. Prompts Agenda du 20/11 inchangés (règles d'état toujours valables, présentation remplacée par D-566).
+- Ajout de l'état Expirée (icône horloge, disque gris, à plat) : légende et écran d'essai Figma, écran « Créneau expiré (proposition) », D-566, DSF Agenda, prompt Agenda. Remplace la mention « Expirée inchangée » des compléments précédents. Tests : non applicables.
+
+## Complément 25/11/2026 — Composant de carte de séance du catalogue et modales de sélection (D-567, classe B)
+- Décision explicite de Hermann (24–25/11/2026) : carte repliée à trois lignes sans chevron, toucher la carte = composition en modale, variante de sélection sans Démarrer pour les modales de sélection ; Conception — Hors MVP non touché (remplacement global ultérieur).
+- Figma : 30 cartes `DSF / Cards / Séance` (Catalogue, Replié) remplacées par `DSF / Cards / Séance — catalogue` dans 9 écrans catalogue du prototype et dans la modale « Planifier une séance — Sélectionner une séance » (variante `État=Sélection`, sans Démarrer) ; réactions de prototype recopiées ; contenus fictifs repris des cartes d'essai.
+- Documents : `docs/DSF-CARTE-SEANCE-VISUEL-INFOS-2026-11-24.md` (§§ 2, 2 bis, 4) ; registre ch07 D-567 (D-565 précisé) ; ch13 (CE-T03-01 : cibles de toucher et tests) et ch10 (chevron) annotés ; `docs/DSF-CARTES-ICONES-APPUIS-2026-09-30.md` et `docs/KODJO-Catalogues-cartes-modales-2026-11-06.md` précisés ; note de révision de la spec carte/catalogue ; prompt `docs/PROMPT-CLAUDE-CODE-CARTE-SEANCE-MOSAIQUE-2026-11-24.md`.
+- Non traité : cartes Archivé et Déployé de l'ancien composant et contextes Calendrier, Suivi, Choix calendrier/planification et Choix multiple ; modales de composition (création et modification), non validées : leur description est hors de ce lot ; règle de brouillon CE-T03-08 (« Continuer » obsolète à la création) à corriger avec ce lot.
+- Dépendance ajoutée (consigne de Hermann, 25/11/2026) : le marquage des photos (rectangle de la vue retenue par image) est un prérequis de la mosaïque ; DSF carte et prompt mis à jour.
+- Vérification sur iPhone à faire : lisibilité des trois lignes et des mosaïques à 64 pt, relief de Démarrer, ouverture de la modale, modale de sélection.
+- Tests : non applicables.
+
+## Complément 25/11/2026 (suite) — Tabata : séquence d'ouverture et modale allégée (D-568, classe B)
+- Décision explicite de Hermann (25/11/2026, captures iPhone) : à l'ouverture du format Tabata, l'écran de choix des mouvements apparaît en premier (changement de séquence, aucun nouvel écran) ; la modale « Paramètres d'exécution » d'un exercice du Tabata ne garde que Charge et De chaque côté ; son intégration sera revue ultérieurement.
+- Figma : « Tabata — Modale exercice, standard » et « en alternance » : modale allégée à deux lignes, hauteur de feuille adaptée. Écrans « Conception — Hors MVP » non touchés.
+- Documents : registre ch07 D-568 ; `docs/KODJO-Formats-entrainement-2026-11-02.md` § 9.6 ; prompt `docs/PROMPT-CLAUDE-CODE-FORMATS-SEQUENCE-PARAMETRES-2026-11-25.md (renommé et généralisé, voir complément suivant)`.
+- Non traité : autres formats (séquence et modale) ; libellé du lien du haut de l'écran de choix des mouvements (« Revenir aux paramètres » ne convient plus à la première ouverture).
+- Vérification sur iPhone à faire : ouverture du Tabata sur le choix des mouvements, modale à deux lignes.
+- Tests : non applicables.
+
+## Complément 25/11/2026 (suite 2) — Modale d'exercice selon le contexte, tous formats (D-569, classe B)
+- Décision explicite de Hermann (25/11/2026) : la modale d'un exercice déjà dans la séance n'affiche que les champs utiles dans son contexte ; un exercice déplacé hors du circuit prend les champs d'un exercice libre ; déploiement aux autres formats ; lien du haut « Paramètres » ; sens inverse (exercice libre entrant dans un format : valeurs conservées, masquées) validé ; liste des champs par format validée (« ok »).
+- Figma : 13 écrans allégés (30/30 ; EMOM standard, en alternance, dans chaque intervalle ; AMRAP circuit, buy-in, simple à l'échec, durée à l'échec ; Death by standard et dans chaque intervalle ; For time standard, circuit, buy-in ou buy-out), hauteur de feuille adaptée, contrôle par captures (30/30, EMOM standard, For time circuit). « Conception — Hors MVP » non touché. Libellé « Revenir aux paramètres » : absent de Figma, aucune modification.
+- Écart à la liste annoncée : For time conserve la ligne Séries, car son tableau porte les répétitions et pauses (sans elle, la cible de répétitions n'est plus réglable) ; Pause, durée maximum et Récupération retirées.
+- Séquence d'ouverture : d'abord comprise comme limitée aux six formats à départ rapide ; [Remplacé le 25/11/2026 : Hermann précise « tous les formats sans exception » — Tabata, 30/30, Renforcement, Progression, À l'échec, Superset, EMOM, AMRAP, Death by, For time].
+- Documents : registre ch07 D-569 (D-568 précisé) ; `docs/KODJO-Formats-entrainement-2026-11-02.md` § 9.7 (§ 9.6 annoté) ; prompt `docs/PROMPT-CLAUDE-CODE-FORMATS-SEQUENCE-PARAMETRES-2026-11-25.md`.
+- Non traité : modales dédiées de Renforcement, Progression, À l'échec, Superset (inexistantes dans le prototype ; règle documentée) ; modales de composition (création, modification), non validées ; intégration de la modale à revoir ultérieurement.
+- Vérification sur iPhone à faire : première ouverture sur le choix des mouvements, lien « Paramètres », champs de chaque modale, sortie et retour d'un exercice hors du format.
+- Tests : non applicables.
+
+## Complément 25/11/2026 (suite 3) — Séquence d'ouverture, tous les formats (D-569, classe B)
+- Décision explicite de Hermann (25/11/2026) : séquence d'ouverture (choix des mouvements en premier, lien « Paramètres ») applicable à tous les formats sans exception.
+- Documents : registre ch07 D-569 ; Formats § 9.7 ; prompt `docs/PROMPT-CLAUDE-CODE-FORMATS-SEQUENCE-PARAMETRES-2026-11-25.md`. Figma : aucun écran concerné (aucun écran ne relie les questionnaires aux catalogues de format à l'ouverture).
+- Vérification sur iPhone à faire : première ouverture de chacun des dix formats.
+- Tests : non applicables.
+
+## Complément 25/11/2026 (suite 4) — Recouvrement de la modale des formats (D-570, classe B)
+- Décision explicite de Hermann (25/11/2026) : à l'ouverture d'un format, sa modale recouvre totalement la modale des formats.
+- Figma : aucune modification ; lecture seule, les écrans recouvrent déjà (fenêtre des formats 103–850 pt, modale du questionnaire 95–866 pt). Cause côté application non investiguée (code absent de ce dépôt).
+- Documents : registre ch07 D-570 ; Formats § 9.7 ; prompt `docs/PROMPT-CLAUDE-CODE-FORMATS-SEQUENCE-PARAMETRES-2026-11-25.md` (point 4).
+- Vérification sur iPhone à faire : recouvrement total à l'ouverture de chacun des dix formats, à la fermeture et au retour.
+- Tests : non applicables.
+
+## Complément 25/11/2026 (suite 5) — Récapitulatifs restés à l'ancien ordre (classe A)
+- Constat (Hermann, 25/11/2026) : sur « AMRAP — Récapitulatif, suppression glissée » et « …buy-in et incrément », la section Mouvements était en haut, au-dessus des paramètres. Les autres récapitulatifs (ordre : Paramètres d'exécution puis tableau des mouvements, registre du 07/11/2026 et Formats § 9.5) étaient déjà à jour ; ces écrans n'avaient pas été repris. Non causé par les travaux du 25/11.
+- Décision de Hermann : option A — reconstruction sur la mise en page de « AMRAP — Récapitulatif », état propre de chaque écran conservé.
+- Figma (Prototype MVP, 10 écrans) : AMRAP buy-in et incrément ; AMRAP suppression glissée (glissement porté par la ligne du tableau) ; AMRAP saisie de l'objectif au clavier (répétitions et durée) et saisie d'un incrément négatif ; Progression clavier étapes 1, 2 et 3 et ajout d'une charge ; P-Tabata fiche du mouvement (récapitulatif en alternance sous la fiche). Écrans « (archive) » et page « Profil » non touchés ; « Conception — Hors MVP » non touché.
+- Choix de représentation (à valider sur iPhone) : paramètres AMRAP complets (Durée, Nombre d'AMRAP, Repos) sur les écrans qui n'affichaient que la Durée ; section sans buy-in intitulée « Mouvements » (Formats § 7.4) ; Progression : étiquette « (unité, ± kg) » sous le nom, charges « (10 kg) » sous les valeurs, case vide en rouge, case active en bleu clair.
+- Documents : aucun (classe A, règle déjà écrite).
+- Vérification sur iPhone à faire : glissement de suppression sur une ligne du tableau AMRAP, saisie au clavier AMRAP et Progression.
+- Tests : non applicables.
+
+## Complément 25/11/2026 (suite 6) — Appui sur la carte, exercice libre, écran des formats (D-571, classe B)
+- Décisions explicites de Hermann (25/11/2026) : l'appui sur la carte d'un Exercice ouvre la page unique du format (plus de distinction questionnaire/récapitulatif) ; déplacer, dupliquer et supprimer restent sur la carte ; exercice libre en modale de type format ; écran des formats : sous-titre retiré, carte Libre de même taille avec logo en cadre pointillé, titre centré.
+- Figma (Prototype MVP) : écran des formats `9977:19613` ; modale libre `13242:26255` ; chevauchements corrigés (écran libre, AMRAP plusieurs, composant, mosaïque DSF) ; chevauchements restants volontaires : voile sur « Confirmer la suppression » du catalogue ; pages Démonstrations et Hors MVP intactes.
+- Documents : registre ch07 D-571 (annotation de la ligne « Constat c ») ; Formats § 9.8 ; docs 08 et 10 et PRODUCT annotés ; prompt `docs/PROMPT-CLAUDE-CODE-FORMATS-SEQUENCE-PARAMETRES-2026-11-25.md` réécrit.
+- Non traité : place de Charge et De chaque côté dans la page du format (aucun écran, signalée À CLARIFIER dans le prompt) ; doc 13 (contrats d'écran) non revue ; modales de composition non validées.
+- Vérification sur iPhone à faire : appui sur carte, actions de la carte, modale libre, écran des formats.
+- Tests : non applicables.
+
+## Complément 25/11/2026 (suite 7) — Recette iPhone : réglages d'exercice par format (D-572, classe B ; corrections de conformité classe A)
+- Décisions explicites de Hermann (25/11/2026) : réglages par format, nombre de cycles, intervalles EMOM, condition d'arrêt AMRAP/For time, catalogue en modification, nom Superset / Tri-set / Giant set.
+- Documents : registre ch07 D-572 ; Formats § 9.9 (§ 9.4 annoté) ; prompt `docs/PROMPT-CLAUDE-CODE-FORMATS-RECETTE-2026-11-25.md`. Figma : aucun écran modifié.
+- Non traité : écrans Figma correspondants (aucun dessiné), Giant set à 5 mouvements (appliqué « 4 et plus »), doc 13 non revue.
+- Vérification sur iPhone à faire : chaque point du prompt.
+- Tests : non applicables.
+
+## Complément 25/11/2026 (suite 8) — Modale d'exercice conservée (D-571 point 1 non retenu, classe B)
+- Décision de Hermann (25/11/2026) : la faisabilité d'une page unique intégrant les réglages d'exercice n'est pas établie ; des modales allégées, au format commun avec l'exercice libre, constituent déjà une amélioration.
+- Documents : registre ch07 D-571 (point 1) et D-572 (point 9), annotations de la ligne « Constat c » et des documents 08 et 10 ; Formats §§ 9.8 et 9.9 ; deux prompts ajustés.
+- Tests : non applicables.
+
+## Complément 26/11/2026 (suite 9) — Navigation, titre des modales, HIIT, écran des formats, phases (D-573, classe B)
+- Décisions explicites de Hermann (25-26/11/2026) : appui sur la carte = modale allégée, appui sur la ligne « N tours alternés / groupés » = page globale du format ; titre de modale = nom du mouvement ; format HIIT ; ordre et sous-titres des formats ; règle des phases. Exercice hors circuit sans page : formulé par Claude ; aucun indice visuel ajouté, à juger au test.
+- Figma (Prototype MVP) : 47 titres de modales (composant d'en-tête et instances) ; 2 écrans HIIT conservés (Récapitulatif, Modale exercice ; valeurs 40 s / 20 s, 12 min) ; modales HIIT, 30/30 et Tabata (×2) complétées : Cadence et Objectif de répétitions facultatif (D-572) ; écran des formats (HIIT, ordre, sous-titres) ; modale libre finalisée.
+- Documents : registre ch07 D-573 (D-571 point 1, D-572 point 9, Constat c annotés) ; Formats § 9.10 (§ 9.8 annoté) ; docs 08, 10 et PRODUCT annotés ; deux prompts mis à jour.
+- Complément 26/11 (D-573 points 7 à 9) : présentation des modales de paramètres (en-tête sans trait, zone colorée, titre), regroupement des lignes Tabata/30-30/HIIT, lignes AMRAP (Rôle, objectif par tour grisé en « À l'échec »). Figma : 46 modales ; fond = composition de la séance.
+- Non traité : intervalle partagé à ajouter dans la modale « Dans chaque intervalle » (Figma) ; application de la règle des phases aux autres écrans « Création activité — Paramètres » ; écran « Séance » HIIT ; doc 13 non revue.
+- Vérification sur iPhone à faire : parcours carte → page → modale et retours ; titre tronqué ; HIIT ; écran des formats.
+- Tests : non applicables.
+
+## Complément 26/11/2026 (suite 10) — Fermeture de la modale des paramètres (D-574, classe B)
+- Décision explicite de Hermann : la poignée (barre au-dessus du titre) est retirée des 47 modales « Paramètres d'exécution » (Figma) ; fermeture par la croix ou la coche ; glissé vers le bas désactivé.
+- Documents : registre ch07 D-574 ; Formats § 9.10 ; prompt de recette (point général 4 bis).
+- Non traité : les 22 autres modales conservent la poignée dans Figma (geste non revu).
+- Vérification sur iPhone à faire : aucun glissé ne ferme la modale.
+- Tests : non applicables.
+
+## Complément 26/11/2026 (suite 11) — Pages Tabata/30-30/HIIT/Renforcement et modale du Renforcement (D-575, classe B)
+- Décisions explicites de Hermann (Figma, 26/11/2026) ; registre ch07 D-575 ; Formats § 9.10 ; prompt de recette (point 4 ter).
+- Figma : 5 pages Récapitulatif modifiées ; écran « Renforcement — Modale exercice » créé (aucune modale Renforcement n'existait) ; ligne Pause ajoutée par moi pour porter la colonne Pause.
+- À arbitrer : « Nombre de séries » global de la page Renforcement conservé en plus du nombre par mouvement ; Superset et Progression sans modale.
+- Vérification sur iPhone à faire : lecture de la charge sous l'intervalle.
+- Tests : non applicables.
+- Complément (suite 11 bis) : première colonne « Séries » du Renforcement, ligne globale « Nombre de séries » supprimée, charge sous Départ (3 pages Death by), dernière colonne des tableaux alignée à droite (Tabata, 30/30, HIIT, Renforcement, Death by). Non traité : tableaux EMOM, AMRAP, Superset, Progression.
+- Complément (suite 12, D-573 point 2) : titre de la modale sur deux lignes au lieu de « … » (composant d'en-tête, Figma) ; Progression : Durée totale après Exécution (Figma). Non traité : durée totale dans la zone de contexte (collision avec l'illustration, en attente d'arbitrage).
+- Complément (suite 13, D-575 point 4) : durée totale de la zone de contexte alignée à droite, en noir, devant l'illustration (132 occurrences dans Figma).
+- Complément (suite 14, D-575 point 3 bis) : Renforcement, nombre de séries propre à chaque mouvement « À la suite », commun et lié « En alternance » (décision de Hermann, 26/11/2026). Figma inchangé.
+
+## Complément 26/11/2026 (suite 15) — Exécution d'un exercice : permutation des vues et flèches média (D-576, classe B)
+- Décisions explicites de Hermann : glissé horizontal = changement de vue (haut et bas) ; boutons ⇄ conservés ; changement de média par flèches gauche/droite ; galerie à plusieurs médias conservée.
+- Documents : registre ch07 D-576 (D-203 annoté) ; CONCEPTION-EXECUTION-MEDIA §§ 4-5-6 et critère 4 annotés ; docs 03, 08 et PRODUCT annotés (texte d'origine conservé).
+- Figma : boutons ⇄ ajoutés sur « P-Exécution d'un exercice — Démarrée » ; flèches média précédent/suivant ajoutées dans les 12 variantes du composant « Zone d'exécution — retournements » (donc sur les écrans qui l'utilisent). Bouton Réglages (illustration Expo) retiré de 24 écrans.
+- Non traité : boutons ⇄ sur les autres écrans d'exécution (déploiement après validation de « Démarrée »).
+- Vérification sur iPhone à faire : seuil du glissé, absence de conflit avec le défilement.
+- Tests : non applicables.
+
+## Complément 26/11/2026 (suite 16) — Retrait des boutons ⇄ sur tous les écrans d'exécution (D-576, classe B)
+- Décision explicite de Hermann : plus aucun symbole ⇄ ; la permutation des vues se fait uniquement par glissé ; les flèches ‹ › de changement de média sont conservées.
+- Documents : registre ch07 D-576 point 2 reformulé ; CONCEPTION-EXECUTION-MEDIA § « bouton de changement de face » annoté.
+- Figma : 76 boutons ⇄ retirés (variantes du composant « Zone d'exécution — retournements » et écrans) ; vérifié sur 4968:8188 et 4997:6113.
+- Vérification sur iPhone à faire : découvrabilité du glissé.
+- Tests : non applicables.
+
+## Complément 26/11/2026 (suite 17) — Média plein écran : phase dans le cadre flottant (classe B)
+- Décision explicite de Hermann : la phase s'affiche à côté du côté, séparée par un point centré.
+- Document : CONCEPTION-EXECUTION-MEDIA § 8 (contenu du cadre flottant).
+- Figma : « Côté droit · Contracter » sur « Média plein écran » ; icône de rétrécissement recentrée dans son cercle (correction de conformité, rien à documenter).
+- Tests : non applicables.
+
+## Complément 26/11/2026 (suite 18) — Média : bouton d'extension et flèches en plein écran (D-576 point 4, classe B)
+- Décisions explicites de Hermann : le média reste à la taille du demi-écran tant que le bouton d'extension n'est pas actionné ; flèches de changement de média présentes en plein écran.
+- Documents : registre ch07 D-576 (point 4) et D-203 annoté ; CONCEPTION-EXECUTION-MEDIA § 7.
+- Figma : flèches précédent/suivant ajoutées sur « Média plein écran ».
+- Vérification sur iPhone à faire : appui sur le média sans effet (seul le bouton d'extension ouvre le plein écran).
+- Tests : non applicables.
+
+## Complément 27/11/2026 (suite 19) — Écran « Avant la séance » (D-577, classe B)
+- Décisions explicites de Hermann : contenu (nom, suite des circuits et cycles avec formats, Commencer, Retour, échelle de douleur, « Ne plus afficher ») ; « Ne plus afficher » seulement si l'option douleur n'est pas active.
+- Documents : registre ch07 D-577 ; ch13 table des écrans et contradiction D-427 résolue.
+- Figma : travail fait directement sur « P-Avant la séance — Douleur » (8921:35275) : en-tête DSF (retour, nom de la séance, sans trait), liste en lignes des exercices avec format, échelle obligatoire (libellé et légende sous l'échelle), Commencer inactif. Les écrans créés en doublon puis supprimés ne subsistent pas. États à dessiner : sans option douleur (avec « Ne plus afficher »), douleur choisie.
+- À CLARIFIER : emplacement de réactivation de l'affichage ; affichage éventuel par-dessus l'écran du compte à rebours (non retenu pour l'instant).
+- Vérification sur iPhone à faire : défilement de la séquence sous la zone douleur ; développement existant à aligner sur D-427 (douleur obligatoire).
+- Tests : non applicables.
+- Complément (suite 19 bis, D-577 point 4) : deux versions de l'écran (première séance, séances suivantes d'un parcours) ; douleur demandée une fois, appliquée à tout le parcours. Version des séances suivantes non dessinée. Fusion avec « Exécution d'une séance — Initial — Enchaînement (proposition) » annoncée par Hermann.
+- Complément (suite 19 ter, D-577 point 5) : écran d'exécution en fond sous voile vert, contenu sur carte blanche (Figma 8921:35275).
+- Complément (suite 19 quater, D-577 point 5) : textes de la liste agrandis (22 pt), titre non agrandi (26 pt), espace supplémentaire avant chaque bloc circuit / format (Figma 8921:35275). Classe B ; tests non applicables.
+- Complément (suite 19 quinquies) : marge basse de la carte de séquence augmentée sous le dernier exercice (Figma 8921:35275) ; pas de règle fonctionnelle (D).
+- Complément (suite 19 sexies, D-577 point 1) : liste sans la mention « alternées » ; cycle libellé « Cycle · N passages » (Figma 8921:35275). Classe B ; tests non applicables.
+- Complément (suite 19 septies, D-577 point 1) : libellés « Circuit libre » et chiffre en premier (« 2 passages · Cycle », « 3 tours · Circuit libre », « 8 tours · Tabata »), à l'essai (Figma 8921:35275). Classe B ; tests non applicables.
+- Complément (suite 19 octies, D-577 point 1) : cycle libellé « 2 cycles » (et non « 2 passages · Cycle ») (Figma 8921:35275). Classe B ; tests non applicables.
+- Complément (suite 19 nonies) : espacement vertical resserré entre exercices consécutifs uniquement, autres écarts inchangés (Figma 8921:35275) ; pas de règle fonctionnelle (D).
+- Complément (suite 19 decies, D-577 point 5) : libellé « Douleur ressentie avant la séance » en gras 22 pt, comme les cycles (Figma 8921:35275). Classe B ; tests non applicables.
+- Complément (suite 19 undecies, D-577 point 5) : carte de séquence extensible vers le haut, puis défilement de la liste sous un titre (nom de la séance / du parcours) toujours visible. Le titre centré est le nom de la séance ou du parcours (et non le premier exercice) ; à confirmer. Non dessiné ; à vérifier sur iPhone. Classe B ; tests non applicables.
+- Complément (suite 19 duodecies, D-577 point 1) : nom du format en majuscules (« 8 tours · TABATA »), « Circuit libre » sans format ; essai exercices en gras abandonné, structure en gras conservée (Figma 8921:35275). Classe B ; tests non applicables.
+- Complément (suite 19 terdecies, D-577 point 5) : case de douleur choisie lisible sur le vert (fond jaune vif, sans liseré, chiffre en gras) (Figma 8921:35275). Classe B ; tests non applicables.
+- Complément (suite 19 quaterdecies, D-577 points 2 et 5) : légendes « Aucune » / « Maximale » retirées ; cases 0–10 colorées du vert au rouge ; chiffre choisi en case nettement agrandie, chiffre plus gros et ombre portée, sans liseré ; échelle recentrée entre libellé et bouton. Polices : carte et bouton en Roboto ; l'écran d'exécution en fond garde Roboto Condensed et Inter. Classe B ; tests non applicables.
+- Complément (suite 19 quindecies) : polices de l'écran harmonisées en Roboto (fond d'exécution compris) ; capture images/figma-8921-35275.png (ch06) remplacée par la version à jour. Classe B ; tests non applicables.
+- Complément (suite 19 sexdecies, D-577 point 4) : écran « Exécution d'une séance — Initial — Enchaînement (proposition) » (12716:25405) remplacé par la présentation du nouvel écran, sans échelle de douleur (carte de liste ancrée au-dessus d'une carte de départ, bouton « 2ème séance du parcours »). DSF-AGENDA-PLANNING annoté. Classe B ; tests non applicables.
+- Complément (suite 19 septdecies, D-577 point 4) : écran d'enchaînement en un seul grand cadre vert centré (liste + bouton) ; libellé « Appuyer pour démarrer la 2ème séance » (sans « du parcours »). Classe B ; tests non applicables.
+- Complément (suite 20, livraison) : DSF `docs/DSF-AVANT-SEANCE-2026-11-27.md` créé ; ch13 (lignes 8921:35275 et 12716:25405), ch06 (capture 12716:25405 ajoutée), ch07 D-577 alignés ; prompt `docs/PROMPT-CLAUDE-CODE-AVANT-SEANCE-2026-11-27.md` rédigé. Figma : écrans 8921:35275 et 12716:25405 à jour, polices Roboto. Classe B ; tests non applicables ; vérification sur iPhone à faire.
+- Complément (suite 20 bis, D-577 point 5) : titre à égale distance du haut du cadre et d'une ligne de pointillés blancs (écrans 8921:35275 et 12716:25405) ; D-577, DSF Avant la séance, prompt Claude Code et captures ch06 alignés. Classe B ; tests non applicables.
+- Complément (suite 20 ter, D-577 point 3) : « Ne plus afficher cet écran » = case à cocher en fin du premier cadre vert (liste), plus petite, hors option douleur uniquement ; non dessinée ; réactivation toujours À CLARIFIER. D-577, DSF et prompt alignés. Classe B ; tests non applicables.
+- Complément (suite 20 quater) : case « Ne plus afficher cet écran » dessinée en fin du premier cadre vert de 8921:35275 (illustration ; absente avec option douleur) ; capture ch06 et DSF mis à jour. Classe B ; tests non applicables.
+- Complément (suite 20 quinquies) : case « Ne plus afficher cet écran » déplacée hors du cadre vert, entre les deux cadres (texte vert foncé) ; titre sur deux lignes s'il est trop long (règle, non dessinée). D-577, DSF, prompt, capture ch06 alignés. Classe B ; tests non applicables.
+- Complément (suite 20 sexies, D-577 point 3) : réactivation de « Ne plus afficher cet écran » par une entrée dans les Préférences (libellé et place à concevoir). D-577, DSF et prompt alignés. Classe B ; tests non applicables.
+- Complément (suite 20 septies, D-577 point 3) : réapparition automatique de l'écran quand l'ordre ou le contenu de la séance change (pas les paramètres d'exécution), en plus de la préférence. D-577, DSF et prompt alignés. Classe B ; tests non applicables.
+- Complément (suite 20 octies, D-577 point 3) : réglage « Afficher l'écran avant la séance » (interrupteur) ajouté dans Profil › Préférences, groupe Séance (Figma 1992:684) ; groupe Annonces vocales décalé de 42 pt (fin de liste sous la barre de navigation, défilement). ch13, D-577, DSF, prompt alignés. Classe B ; tests non applicables ; vérification sur iPhone à faire (défilement de l'écran Préférences).
+- Complément (suite 20 nonies) : réglage « Afficher l'écran avant la séance » placé en première ligne du groupe Séance, avant « Compte à rebours de la séance ». Classe B ; tests non applicables.
+- Complément (suite 20 decies) : réglage renommé « Afficher l'écran de démarrage de séance » (Préférences, 1992:684) ; D-577, ch13, DSF et prompt alignés. Classe B ; tests non applicables.
+- Complément (suite 20 undecies, D-577 point 3) : deux niveaux — réglage global Préférences (écran affiché pour toute séance par défaut, désactivé pour aucune) ; case « Ne plus afficher » = cette séance seulement jusqu'à changement de l'ordre ou du contenu des exercices ; capture de la douleur non concernée (forme de l'écran avec option douleur et réglage désactivé : À CLARIFIER). D-577, ch13, DSF et prompt alignés. Classe B ; tests non applicables.
+- Complément (suite 20 duodecies, D-577 point 3) : affichage désactivé avec option douleur active = seule la douleur est demandée (cadre douleur et départ sans la liste) ; état à dessiner. D-577, DSF et prompt alignés. Classe B ; tests non applicables.
+- Complément (suite 20 terdecies, D-577) : la capture de la douleur ne dépend que du Programme (option douleur). D-577, DSF et prompt précisés. Classe B ; tests non applicables.
+- Complément (suite 20 quaterdecies, D-577) : douleur seule = même écran avec uniquement le deuxième cadre centré verticalement (recadrage, non dessiné) ; état sans choix dessiné (13419:1329) : cases identiques, bouton inactif gris à texte plus clair. D-577, DSF, prompt, ch06 alignés. Classe B ; tests non applicables.
+- Complément (suite 21, clôture) : DSF, prompt Claude Code (réorganisé : affichage décidé au point 7, état sans choix au point 8), ch13 (ligne 13419:1329), ch06 et D-577 alignés sur l'état final de Figma (8921:35275, 12716:25405, 13419:1329, 1992:684). Classe B ; tests non applicables ; vérification sur iPhone à faire (défilement de la liste, lisibilité sur le voile, case choisie, état inactif, Préférences).
+- Complément (suite 22, D-578) : écran « P-Synthèse de séance — Terminée — Évaluation initiale » (1992:8718) recomposé avec la présentation de « Avant la séance » ; conservés : Séance terminée, chiffres de synthèse, boutons de ressenti, commentaire ; retiré : détail de la liste des exercices réalisés ; pas de bouton Retour. D-578 créé ; ch06 (capture) et ch13 alignés. Autres états de la synthèse (ressenti sélectionné, partielle) non repris : à décliner. Classe B ; tests non applicables.
+- Complément (suite 22 bis, D-578) : écran de fin de séance 1992:8718 passé à trois cadres (synthèse, ressenti, douleur après + commentaires + Enregistrer en dernier) ; symbole « Séance terminée » aligné sur l'icône « Complétée » de l'Agenda. Classe B ; tests non applicables.
+- Complément (suite 22 ter, D-578) : fin de séance 1992:8718, nom de la séance retiré du cadre 1 ; intitulé de la douleur « Douleur ressentie ». Classe B ; tests non applicables.
+- Complément (suite 22 quater, D-578) : fin de séance 1992:8718 en un seul cadre vert (synthèse, ressenti, douleur, commentaire) ; Enregistrer hors cadre, taille/position standard. Classe B ; tests non applicables.
+- Complément (suite 22 quinquies, D-578) : fin de séance 1992:8718, titres « Comment s'est passée la séance ? » et « Douleur ressentie » à la taille de « Vos commentaires » (Roboto Bold 18). Classe B ; tests non applicables.
+- Complément (suite 22 sexies, D-579) : fin de séance 1992:8718, ressenti à cinq niveaux avec cinq visages distincts ; extension aux autres écrans, au composant DS et à la donnée à arbitrer. Classe B ; tests non applicables.
+- Complément (suite 22 septies, D-578/D-579) : fin de séance 1992:8718, ordre des ressentis inversé (très mal → très bien), visage très bien (bouche basse, transparente), visage très mal (yeux en croix, langue tirée), Enregistrer conforme au Bouton primaire désactivé du DS (354 × 48, y 802). Classe B ; tests non applicables.
+- Complément (suite 22 octies, D-578) : fin de séance 1992:8718, « Des commentaires ? », « exercices terminés », chiffres centrés en deux colonnes, section « Valeurs saisies » (répétitions modifiables, durées non modifiables). Liste des valeurs reprises à préciser. Classe B ; tests non applicables.
+- Complément (suite 22 nonies, D-578) : fin de séance 1992:8718, symbole à cheval sur le bord haut du cadre, trois zones (statut / données enregistrées / feedback) séparées par un trait fin. Classe B ; tests non applicables.
+- Complément (suite 22 decies, D-578) : fin de séance 1992:8718, durée au format 16’30’’, plus d'espace entre questions et réponses, pointillés remplacés par un trait vertical entre durée et exercices. Classe B ; tests non applicables.
+- Complément (suite 22 undecies, D-578) : fin de séance 1992:8718, « Valeurs saisies » en colonnes par tour/série pour un exercice à plusieurs tours ou séries (maquette : Squats assistés en 3 séries, Gainage en valeur unique). Classe B ; tests non applicables.
+- Complément (suite 22 duodecies, D-578) : fin de séance 1992:8718, durée du gainage au format 00’45’’ (règle : toutes les durées en minutes’secondes’’). Classe B ; tests non applicables.
+- Complément (suite 22 terdecies, D-578) : fin de séance 1992:8718, « Valeurs saisies » remises en une ligne par exercice dans la maquette (trois exercices à valeur unique) ; la règle des colonnes par tour ou série pour un exercice à plusieurs tours reste inscrite dans D-578. Classe B ; tests non applicables.
+- Complément (suite 22 quaterdecies, D-578) : présentation en colonnes par tour/série essayée puis écartée par Hermann ; maquette remise en une ligne par exercice ; mise en forme des exercices à plusieurs tours/séries à arbitrer. Classe B ; tests non applicables.
+- Complément (suite 22 quindecies, D-578) : fin de séance 1992:8718, durée du gainage dans un cadre de même format que les répétitions ; modifiable = champ plein blanc, non modifiable = cadre en pointillés. Classe B ; tests non applicables.
+- Complément (suite 22 sexdecies, D-578) : fin de séance 1992:8718, bouton photo (icône appareil, rond vert) dans le champ des commentaires ; nombre de photos, aperçu, conservation et partage à clarifier. Classe B ; tests non applicables.
+- Complément (suite 23, D-580) : écran de fin de séance terminée validé (capture 1992:8718 mise à jour, bouton photo inclus) ; déclinaisons « partielle » (13441:48061, remplace 4760:6448) et « arrêtée » (13441:48253) créées sur la même présentation ; ch06, ch13 et registre D-580 alignés. Classe B ; tests non applicables.
+- Complément (suite 24, D-580/D-581) : états de couleur validés (orange partielle, rouge arrêtée, cadres propres à chaque état, sans liseré sur les symboles, contour fin sur l'échelle de douleur de l'écran arrêté) ; quatre anciens écrans de synthèse supprimés (1992:8780, 4760:6500, 8921:35340, 8925:15593), rangée resserrée ; ch06, ch13, PRODUCT.md et registre D-581 alignés. À clarifier : devenir de l'effort perçu 1–10. Classe B ; tests non applicables.
+- Complément (suite 25, D-577/D-581) : écrans « Avant la séance » (8921:35275, 13419:1329, 12716:25405) : douleur remise dans le cadre vert unique avec trait de séparation (22 %), bouton remis hors du cadre en Bouton primaire du DS (354 × 48, y 802), case « Ne plus afficher » au-dessus du bouton ; DSF, prompt Claude Code, D-577 alignés. Localisation de la douleur : plus de zone normée, au mieux un commentaire (D-581). Classe B ; tests non applicables.
+- Complément (suite 26, D-581, classe B) : décision de Hermann du 27/11/2026 — l'effort perçu (D-427) est le Ressenti à cinq niveaux (D-579) ; pas d'échelle 1–10 distincte. D-581 mis à jour ; le point À CLARIFIER est levé. Aucun test applicable (documentation).
+- Complément (suite 27, D-577, classe B) : « Ne plus afficher cet écran » placée dans un second cadre accroché sous la carte (8921:35275, 13419:1329) ; même largeur et mêmes coins, vert un peu plus foncé. DSF, prompt Claude Code, D-577 et captures alignés. Aucun test applicable (documentation).
+- Complément (suite 28) : prompt Claude Code des écrans de fin de séance (D-578 à D-581, D-427) créé : docs/PROMPT-CLAUDE-CODE-FIN-SEANCE-2026-11-27.md, avec rappel de la correction de l'écran « Avant la séance ». Aucun test applicable (documentation).
+- Complément (suite 29, D-579, classe B) : décision de Hermann du 27/11/2026 — le ressenti prend cinq valeurs partout, donnée enregistrée comprise. Propagé : D-579, D-427 (ch07), ch04, 05, 08, 09, 10, 11, 13, PRODUCT (« triétat » / « trois choix » remplacés, annotation datée) ; prompt de fin de séance : plus d'arbitrage, modèle adapté. Aucun test applicable (documentation).
+- Complément (suite 30, D-579) : aucune donnée de ressenti à migrer (champ jamais renseigné) ; D-579 et prompt de fin de séance précisés. Aucun test applicable (documentation).
+- Complément (suite 31, D-577/D-578, classe B) : décision de Hermann du 27/11/2026 — douleur avant demandée une fois (séance 1) ; pour les séances suivantes, douleur avant = douleur ressentie saisie à la fin de la précédente ; écran de fin complet à chaque fin de séance d'un parcours. D-577 et prompts Avant la séance / Fin de séance mis à jour. Aucun test applicable (documentation).
+- Complément (suite 32, D-578, classe B) : décision de Hermann du 27/11/2026 sur la photo de fin de séance — une photo, aperçu après la prise, conservation locale privée, partage optionnel (consentement par photo, destinataires définis par la relation), retrait possible à tout moment. D-578 et prompt de fin de séance mis à jour ; emplacement de l'option de partage À CLARIFIER. Aucun test applicable (documentation).
+- Complément (suite 33, D-578, classe B) : décision de Hermann du 27/11/2026 — partage de la photo automatique selon les règles de la relation (paramètre « inclure la photo », désactivé par défaut), aucun bouton de partage dans l'écran de fin, ligne d'information sous la photo, retrait depuis la séance enregistrée. D-578 et prompt de fin de séance mis à jour ; plus de point À CLARIFIER sur la photo. Aucun test applicable (documentation).
+- Complément (suite 34, D-578, classe B) : décisions de Hermann du 27/11/2026 — valeurs saisies par série (une colonne par série, trois visibles, disposition des exercices inchangée, nom sur deux lignes si besoin), répétitions corrigées enregistrées sur la série concernée, sans total ni report d'écart. Figma 13461:27870. D-578 et prompt de fin de séance mis à jour. Aucun test applicable (documentation).
+- Complément (suite 35, D-578) : décision du 28/11/2026 — champ « répétitions faites » ajouté au résultat de chaque série, écrit à l'Enregistrer pour toutes les séries affichées (valeur figée, une seule valeur par série) ; prompt de fin de séance mis à jour. Aucun test applicable (documentation).
+- Complément (suite 36, classe C) : analyse de la navigation globale et concept proposé (`docs/ANALYSE-NAVIGATION-GLOBALE-2026-11-29.md`), non décidée ; cinq points À CLARIFIER (A à E). Aucune règle créée. Aucun test applicable (documentation).
+- Complément (suite 37, classe B) : récapitulatif « À l'échec » (Figma `12444:26981`) aligné sur Renforcement — colonne Séries par mouvement, charge sous l'objectif, plus de ligne « Nombre de séries », pause au changement de côté si bilatéral ; doc Formats annotée. Aucun test applicable (documentation).
+- Complément (suite 38, classe B) : carte d'exercice de la Composition à deux lignes (D-582) — composant Figma `11810:2159` modifié (56 pt, photo 48, sans niveau/catégorie/zones), DSF `docs/DSF-CARTE-EXERCICE-DEUX-LIGNES-2026-11-29.md`, registre, ch12, spec Catalogues annotés, prompt `docs/PROMPT-CLAUDE-CODE-CARTE-EXERCICE-2026-11-29.md`. Non fait : recalage des rails/aplats/pastilles des écrans Figma de Composition sur 56 pt. Aucun test applicable (documentation).
+- Complément (suite 39, classe B) : rails, repères, fonds de Circuit/Cycle et points d'arrêt recalés sur 128 écrans de Composition du Prototype MVP après le passage à la carte de 56 pt (axe du rail à x=24, centre de la photo de 48) ; DSF et prompt annotés. Aucun test applicable (documentation).
+- Complément (suite 40, classe B) : en-têtes de Circuit/Cycle des écrans de Composition — chevron à gauche du nom, durée alignée à droite sur la valeur du compte à rebours ; DSF carte d'exercice annoté. Aucun test applicable (documentation).
+- Complément (suite 41, classe B) : ligne du Cycle de la Composition corrigée dans Figma (repère centré dans son anneau sur l'axe du rail, alignements) ; DSF carte d'exercice et prompt Claude Code complétés (en-têtes de Circuit et de Cycle). Aucun test applicable (documentation).
+- Complément (suite 42, classe D) : fusion de `origin/main` (`1f25d31a`, ligne de recette) dans cette branche ; 10 conflits documentaires résolus en retenant les versions de `main` (déjà renumérotées le 24/11), sauf le chapitre 04 (ressenti à cinq niveaux conservé) et les contrats d'écran (écrans « Avant la séance » conservés). Mes décisions D-574 à D-582 entrent en collision avec D-577 à D-580 de `main` : renumérotées D-609 à D-617 (registre, chapitre 07, « Renumérotation du 29/11/2026 », avec la table des commentaires du code non modifiés). Aucun fichier de code touché. Aucun test applicable (documentation).
 ## Renumérotation du 24/11/2026 (consolidation)
 
 Historique de ce rapport non réécrit. Les décisions de cette branche citées ci-dessus sont renumérotées à la fusion dans la consolidation : D-560 → **D-577** (période d’un programme), D-561 → **D-578** (routines d’un programme), D-562 → **D-579** (rattachement d’un programme), D-563 → **D-580** (nom des routines unique parmi les actives). D-528 à D-542 sont inchangées. Table complète : registre, chapitre 07, « Renumérotation du 24/11/2026 (consolidation) » ; rapport `2026-11-24_CONSOLIDATION-2411.md`.

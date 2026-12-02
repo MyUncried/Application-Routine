@@ -8,6 +8,8 @@ export const enScreensComposition: Pick<FrResource["screens"], "composition"> = 
   composition: {
     // Complément d'alignement du 07/10 (ajout D) : titre d'écran.
     title: "Build a workout",
+    editTitle: "Edit workout",
+    startAccessibilityLabel: "Start workout",
     backAccessibilityLabel: "Back",
     // PRE-6 (story 2.1, Figma `8328:28730`) : bouton fermer (X) de l’en-tête de la Composition.
     closeAccessibilityLabel: "Close",
@@ -156,19 +158,21 @@ export const enScreensComposition: Pick<FrResource["screens"], "composition"> = 
       validateAccessibilityLabel: "Done",
     },
     // V2-PRE-1 (critère UI-D35DA2C4F266) : « exercice » remplace « activité ».
-    addActivity: "Add an exercise",
+    // [retiré le 24/11/2026, UI-FAB-01]
     // PRE-4, décision Q54 : l'action finale de la Composition enregistre la Séance (repris de
     // l'écran « Catégories de la séance », supprimé). D-107 : message d'échec mot pour mot.
     // PRE-6 (story 2.1, CE-T03-08, D-388, Figma `8328:28732`) : libellé « Continuer » ; même
     // composant, mêmes règles d'activation et même enregistrement (Q54).
-    saveAction: "Continue",
+    // [« Continue » — remplacé le 26/11/2026 (remarques b et g) : « Save » ; « Close » en modification sans changement.]
+    saveAction: "Save",
+    closeAction: "Close",
     // PRE-6 (story 2.1) : durée de séance de l'en-tête (toutes les occurrences, RM-159).
     sessionDurationAccessibilityLabel: "Workout duration",
     // PRE-6 (story 4.1, AD-43, Figma `8328:28622`, `8328:29270`, `8328:28733`) : action
     // « Ajouter un arrêt » et mode placement — puces des emplacements, barre « Confirmer N
     // pauses ajoutées » / « Annuler » et roulette « Durée de récupération ».
     placement: {
-      addStopAccessibilityLabel: "Add a hold",
+      // [retiré le 24/11/2026, UI-FAB-01]
       recovery: "Recovery",
       stopPoint: "Hold",
       addRecoveryAccessibilityLabel: "Add recovery after {exercise}",

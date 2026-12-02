@@ -69,6 +69,21 @@ const service = {
 } as never;
 const t = strings.screens.formatModel;
 
+/**
+ * D-603 / D-604 (Hermann, 25/11/2026 ; Formats §§ 9.6 et 9.7) : à la première ouverture, le choix des mouvements s'affiche en premier.
+ * Les scénarios qui commencent par les paramètres le quittent d'abord, comme l'utilisateur (« Fermer sans sélectionner »).
+ */
+async function openedFormat() {
+  const title = await screen.findByTestId("format-title");
+  const leave = screen.queryByTestId("format-catalogue-add");
+  if (leave !== null) {
+    await act(async () => {
+      fireEvent.press(leave);
+    });
+  }
+  return title;
+}
+
 function Harness({ draftRef }: { draftRef: { current: SessionDraft } }) {
   const [draft, setDraft] = useState<SessionDraft>(createEmptyDraft);
   useEffect(() => {
@@ -93,7 +108,7 @@ function Harness({ draftRef }: { draftRef: { current: SessionDraft } }) {
 async function open(model: FormatModelKey, draftRef = { current: createEmptyDraft() }) {
   mockModel = model;
   render(<Harness draftRef={draftRef} />);
-  await screen.findByTestId("format-title");
+  await openedFormat();
   return draftRef;
 }
 
@@ -152,7 +167,9 @@ function fillTargets(value: number) {
     enterExecutionSheetValue(`execution-sheet-table-row-${n}-target`, value, "integer");
   // Recette du 16/11/2026 (mp-charge) : Incrément sans valeur par défaut (« — ») — renseigné aussi.
   const increment = screen.queryByTestId("execution-sheet-format-increment", hidden);
-  if (increment !== null && within(increment).queryByText("—") !== null) enterExecutionSheetValue("execution-sheet-format-increment", 1, "integer");
+  // Recette du 26/11/2026 (D-607) : un Incrément grisé (buy-in, Max) non renseigné affiche aussi « — », sans champ : rien à saisir.
+  const editable = screen.queryByTestId("execution-sheet-format-increment-input", hidden) !== null;
+  if (increment !== null && editable && within(increment).queryByText("—") !== null) enterExecutionSheetValue("execution-sheet-format-increment", 1, "integer");
 }
 
 /** Unité choisie dans la modale (Répétitions ou Durée), objectifs renseignés. */
@@ -179,9 +196,13 @@ describe("Formats à tableau — écran unique, sans questionnaire (décision de
     // Décision de Hermann du 16/11/2026 (« AMRAP — réglages conservés ») : Nombre d'AMRAP dans le cadre de l'AMRAP seulement.
     if (model !== "AMRAP") expect(screen.queryByTestId("format-row-blockCount")).toBeNull();
     // Cadre « Paramètres d'exécution » : pleine largeur, lignes de 31 (CE-FMT-02 §8).
-    expect(StyleSheet.flatten(screen.getByTestId("format-parameters").props.style)).toMatchObject({ marginHorizontal: 0, borderRadius: 0, paddingHorizontal: 12 });
-    const firstRow = screen.getAllByTestId(/^format-row-/)[0]!;
-    expect(StyleSheet.flatten(firstRow.props.style)).toMatchObject({ height: 31 });
+    // Recette iPhone du 29/11/2026 (lot 24, constat b) : À l'échec sans mouvement n'a plus de ligne de paramètres (ni cadre).
+    if (model === "UNTIL_FAILURE") expect(screen.queryByTestId("format-parameters")).toBeNull();
+    else {
+      expect(StyleSheet.flatten(screen.getByTestId("format-parameters").props.style)).toMatchObject({ marginHorizontal: 0, borderRadius: 0, paddingHorizontal: 12 });
+      const firstRow = screen.getAllByTestId(/^format-row-/)[0]!;
+      expect(StyleSheet.flatten(firstRow.props.style)).toMatchObject({ height: 31 });
+    }
     // Tableau des mouvements pleine largeur, « + Ajouter » dans son en-tête ; AMRAP : blocs Buy-in et En boucle.
     if (model === "AMRAP") {
       expect(screen.getByTestId("format-buy-in-title")).toHaveTextContent(t.forTimeTable.buyIn);
@@ -202,11 +223,16 @@ describe("Formats à tableau — écran unique, sans questionnaire (décision de
   });
 
   it.each([
-    ["TABATA", "format-movements", [t.table.objective, t.table.pause, t.table.load]],
-    ["INTERVALS_30_30", "format-movements", [t.table.objective, t.table.pause, t.table.load]],
-    ["STRENGTH", "format-movements", [t.table.objective, t.table.pause, t.table.load]],
-    ["UNTIL_FAILURE", "format-movements", [t.table.objective, t.table.pause, t.table.load]],
-    ["DEATH_BY", "format-movements", [t.table.start, t.table.increment, t.table.load]],
+    // Recette iPhone du 26/11/2026 (après-midi, Hermann) : Tabata, 30/30, HIIT — Intervalle | Pause ; Renforcement — Séries |
+    // Objectif | Pause ; Death by — Départ | Incrément ; plus de colonne Charge. À l'échec inchangé.
+    ["TABATA", "format-movements", [t.table.interval, t.table.pause]],
+    ["INTERVALS_30_30", "format-movements", [t.table.interval, t.table.pause]],
+    ["HIIT", "format-movements", [t.table.interval, t.table.pause]],
+    ["STRENGTH", "format-movements", [t.table.seriesHead, t.table.objective, t.table.pause]],
+    // Recette iPhone du 29/11/2026 (lot 24, constat b) : À l'échec — Séries | Objectif | Pause. [Objectif | Pause | Charge — remplacé.]
+    ["UNTIL_FAILURE", "format-movements", [t.table.seriesHead, t.table.objective, t.table.pause]],
+    // Recette iPhone du 26/11/2026 (soir, Hermann : « remplacer le titre de colonne "incrément" par "+/- /tour" ») : « ± / tour ».
+    ["DEATH_BY", "format-movements", [t.table.start, t.table.incrementHead]],
     ["AMRAP", "format-loop", [t.table.objective, t.table.perRoundHead, t.table.max]],
     ["EMOM", "format-movements", ["S1", "S2", "S3", "S4", "S5", "S6"]],
     ["PROGRESSION", "format-movements", ["S1", "S2", "S3"]],
@@ -223,12 +249,17 @@ describe("Formats à tableau — écran unique, sans questionnaire (décision de
     expect(screen.queryByTestId("format-movement-card-0-level")).toBeNull();
   });
 
-  it.each(["TABATA", "DEATH_BY"] as const)("%s : colonne Charge — tiret grisé sans charge, valeur active avec charge ; activation et retrait dans la modale seulement (16/11/2026)", async (model) => {
+  // Recette iPhone du 26/11/2026 (après-midi, Hermann : « Plus de colonne Charge. La charge s'écrit sous la valeur de l'intervalle, en
+  // plus petit et entre parenthèses (ex. « (12 kg) »). Sans charge, rien n'est affiché. » ; Death by : sous « Départ » ; « La dernière
+  // colonne du tableau est alignée à droite »). [Colonne Charge — tiret grisé sans charge, valeur active avec charge (16/11/2026) — remplacé.]
+  it.each(["TABATA", "DEATH_BY"] as const)("%s : charge « (8 kg) » sous la première colonne, rien sans charge ; dernière colonne à droite ; activation et retrait dans la modale (26/11/2026)", async (model) => {
     await open(model);
     await pick("Squ", "mv-squats");
-    const off = screen.getByTestId("format-line-0-load-off");
-    expect(off).toHaveTextContent(t.dash);
-    expect(StyleSheet.flatten(off.props.style).color).toBe(valueFieldColors.disabled);
+    expect(screen.queryByTestId("format-line-0-load-off")).toBeNull();
+    expect(screen.queryByTestId("format-line-0-load")).toBeNull();
+    const last = model === "TABATA" ? "format-pause-0" : "format-death-by-increment-0";
+    expect(StyleSheet.flatten(screen.getByTestId(last).props.style)).toMatchObject({ textAlign: "right" });
+    expect(StyleSheet.flatten(screen.getByTestId("format-movements-head-1").props.style)).toMatchObject({ textAlign: "right" });
     // Mission du 16/11/2026, règle 5 : plus de « (+ kg) » / « (− kg) » sous le nom ; rien sur la charge dans la ligne des paramètres.
     expect(screen.queryByTestId("format-line-0-charge")).toBeNull();
     expect(parametersLine(0)).not.toHaveTextContent(/kg/);
@@ -246,22 +277,13 @@ describe("Formats à tableau — écran unique, sans questionnaire (décision de
       expect(screen.getByTestId("execution-sheet-validate").props.accessibilityState).toMatchObject({ disabled: true });
       enterExecutionSheetValue("execution-sheet-load-input", 8, "integer");
     });
-    expect(screen.queryByTestId("format-line-0-load-off")).toBeNull();
     expect(parametersLine(0)).not.toHaveTextContent(/kg/);
-    expect(shown("line-0-load")).toBe("8 kg");
-    // Charge active : case touchable (plus seulement par Précédent / Suivant).
-    expect(screen.getByTestId("format-line-0-load").props.pointerEvents).toBeUndefined();
-    // Recette du 16/11/2026 (fmt-entree, r16-charge-orange) : vidée, la case est orange (à vérifier), y compris en saisie.
-    typeValue("line-0-load", "");
-    expect(StyleSheet.flatten(screen.getByTestId("format-line-0-load").props.style).backgroundColor).toBe(valueFieldColors.toVerify);
-    fireEvent(screen.getByTestId("format-line-0-load"), "focus");
-    expect(StyleSheet.flatten(screen.getByTestId("format-line-0-load").props.style).backgroundColor).toBe(valueFieldColors.toVerify);
-    typeValue("line-0-load", "12");
-    expect(shown("line-0-load")).toBe("12 kg");
-    expect(StyleSheet.flatten(screen.getByTestId("format-line-0-load").props.style).backgroundColor).not.toBe(valueFieldColors.toVerify);
-    expect(StyleSheet.flatten(screen.getByTestId("format-line-0-load").props.style)).toMatchObject({ fontSize: 13 });
+    // Charge sous la première colonne, entre parenthèses, en plus petit ; atteinte par Précédent / Suivant.
+    expect(shown("line-0-load")).toBe("(8 kg)");
+    expect(StyleSheet.flatten(screen.getByTestId("format-line-0-load").props.style)).toMatchObject({ fontSize: 11 });
     await inSheet(0, () => fireEvent.press(screen.getByTestId("execution-sheet-load-control-WITHOUT")));
-    expect(screen.getByTestId("format-line-0-load-off")).toHaveTextContent(t.dash);
+    expect(screen.queryByTestId("format-line-0-load")).toBeNull();
+    expect(screen.queryByTestId("format-line-0-load-off")).toBeNull();
   });
 
   it.each([
@@ -290,19 +312,17 @@ describe("Formats à tableau — écran unique, sans questionnaire (décision de
     fireEvent.scroll(screen.getByTestId("format-movements-columns"), { nativeEvent: { contentOffset: { x: 0, y: 0 } } });
     expect(screen.getByTestId("format-movements-more", { includeHiddenElements: true })).toBeTruthy();
     expect(screen.queryByTestId("format-movements-more-before", { includeHiddenElements: true })).toBeNull();
-    // Modale : l'unité, puis le nombre de séries (ou de tours) ; Superset : « tours identiques ».
-    let typeValueOutside = false;
+    // Modale : l'unité. D-604 (Hermann, 25/11/2026 ; Formats § 9.7) : plus de ligne Séries dans la modale d'un exercice de format — le
+    // nombre de séries (ou de tours) se règle par sa ligne. [Nombre de séries saisi dans la modale ; Superset : « tours identiques »
+    // (16/11/2026) — remplacé.]
     await inSheet(0, () => {
       fireEvent.press(screen.getByTestId("execution-sheet-mode-control-REPETITIONS"));
-      // Décision du 16/11/2026 (même modale que dans la Composition) : Superset — tours comptés en tours et imposés par le Nombre de
-      // tours, comme dans la Composition.
-      if (model === "SUPERSET") {
-        expect(screen.getByTestId("execution-sheet-series-value", { includeHiddenElements: true })).toHaveTextContent(/tours/);
-        typeValueOutside = true;
-      } else enterExecutionSheetValue("execution-sheet-series", 2, "integer");
+      // D-607 (D-572 point 5, 25/11/2026) : Superset — tableau standard par tour (identiques ou variables) de nouveau dans la modale.
+      if (model === "SUPERSET") expect(screen.getByTestId("execution-sheet-row-series-type", { includeHiddenElements: true })).toBeTruthy();
+      else expect(screen.queryByTestId("execution-sheet-row-series-type", { includeHiddenElements: true })).toBeNull();
       fillTargets(8);
     });
-    if (typeValueOutside) typeValue(row, "2");
+    typeValue(row, "2");
     expect(shown(row)).toMatch(/^2( tours)?$/);
     expect(screen.queryByTestId("format-movements-head-2")).toBeNull();
     expect(screen.queryByTestId("format-movements-more", { includeHiddenElements: true })).toBeNull();
@@ -394,6 +414,7 @@ describe("Formats à tableau — écran unique, sans questionnaire (décision de
     expect(heads("format-buy-in")).toEqual([t.table.objective]);
     expect(heads("format-loop")).toEqual([t.table.objective, t.table.perRoundHead, t.table.max]);
     expect(t.table.perRoundHead).toBe("± / tour");
+    expect(t.table.incrementHead).toBe("± / tour");
     expect(parametersLine(0)).toHaveTextContent(t.table.parametersToComplete);
     // Objectifs saisis dans la modale avec l'unité (buy-in 50, boucle 10).
     await chooseUnit(0, "REPETITIONS", 50);
@@ -409,41 +430,40 @@ describe("Formats à tableau — écran unique, sans questionnaire (décision de
     expect(draftRef.current.exercises).toHaveLength(2);
   });
 
-  it("Superset : dès deux mouvements, « + Ajouter » devient « Modifier », actif — le mode catalogue s'ouvre sur les deux mouvements, la sélection les remplace (recette du 16/11/2026)", async () => {
+  // [Recette du 16/11/2026 (fmt-superset) : « Modifier » dès deux mouvements ; constat g : message au-delà de deux — remplacés le
+  // 25/11/2026 par D-572 (« + Modifier » dès un mouvement, cinq mouvements au plus, catalogue en modification avec zone figée ;
+  // FormatModelScreen.d572catalogue.test.tsx).]
+  it("Superset (D-572) : « + Modifier » dès un mouvement ; le catalogue s'ouvre en modification, mouvements choisis figés ; la sélection les remplace", async () => {
     await open("SUPERSET");
-    await pick("Squ", "mv-squats");
     expect(screen.getByTestId("format-movements-link")).toHaveTextContent(t.forTimeTable.add);
+    await pick("Squ", "mv-squats");
+    expect(screen.getByTestId("format-movements-link")).toHaveTextContent(t.editMovements);
     await pick("Fen", "mv-fentes");
     const link = screen.getByTestId("format-movements-link");
-    expect(link).toHaveTextContent(t.supersetEdit);
+    expect(link).toHaveTextContent(t.editMovements);
     expect(link.props.accessibilityState).toMatchObject({ disabled: false });
     fireEvent.press(link);
     expect(screen.getByTestId("format-catalogue-add")).toHaveTextContent(t.applyPicked);
-    // Fentes retirées de la sélection : seul Squats reste.
-    fireEvent.press(await screen.findByTestId("format-catalogue-card-mv-fentes"));
+    // Fentes retirées de la sélection (carte figée libérée) : seul Squats reste.
+    fireEvent.press(await screen.findByTestId("format-catalogue-pinned-mv-fentes"));
     await act(async () => {
       fireEvent.press(screen.getByTestId("format-catalogue-add"));
     });
     await waitFor(() => expect(screen.queryByTestId("format-line-1-name-title")).toBeNull());
     expect(screen.getByTestId("format-line-0-name-title")).toHaveTextContent(SQUATS.name);
-    expect(screen.getByTestId("format-movements-link")).toHaveTextContent(t.forTimeTable.add);
+    expect(screen.getByTestId("format-movements-link")).toHaveTextContent(t.editMovements);
   });
 
-  it("Superset : au-delà de deux mouvements, « J'ai compris » laisse le catalogue ouvert, sélection en place (constat g du 16/11/2026)", async () => {
+  it("Superset (D-572) : au-delà de deux mouvements, aucun message (cinq au plus)", async () => {
     await open("SUPERSET");
     await pick("Squ", "mv-squats");
     const alert = jest.spyOn(Alert, "alert");
     fireEvent.press(screen.getByTestId("format-movements-link"));
     fireEvent.changeText(screen.getByTestId("format-catalogue-search"), "Fen");
     fireEvent.press(await screen.findByTestId("format-catalogue-card-mv-fentes"));
-    fireEvent.changeText(screen.getByTestId("format-catalogue-search"), "Squ");
-    fireEvent.press(await screen.findByTestId("format-catalogue-card-mv-squats"));
-    expect(alert).toHaveBeenCalledTimes(1);
-    const buttons = alert.mock.calls[0]![2] as { onPress?: () => void }[];
-    act(() => buttons[0]!.onPress?.());
+    expect(alert).not.toHaveBeenCalled();
     alert.mockRestore();
-    expect(screen.getByTestId("format-catalogue-search").props.value).toBe("Squ");
-    expect(screen.getByTestId("format-catalogue-add")).toHaveTextContent(t.addPickedOne);
+    expect(screen.getByTestId("format-catalogue-pinned-mv-fentes")).toBeTruthy();
   });
 
   it("AMRAP : Nombre d'AMRAP (1), Repos entre deux AMRAP au-delà d'un AMRAP, Repos après chaque tour de boucle (0″) dans le cadre des paramètres (décision du 16/11/2026)", async () => {
@@ -471,16 +491,19 @@ describe("Formats à tableau — écran unique, sans questionnaire (décision de
     expect(structure?.elements.some((element) => element.kind === "CIRCUIT" && element.circuit.repeatCount === 3)).toBe(true);
   });
 
-  it("À l'échec : unité Répétitions ou Durée ; « à l'échec » sur deux lignes (recette du 16/11/2026)", async () => {
+  // [« à l'échec » sur deux lignes (recette du 16/11/2026) — remplacé le 29/11/2026 (lot 24, constat b : « Ecrire "A l'échec" en plus
+  // petit pour tenir sur une ligne »).]
+  it("À l'échec : unité Répétitions ou Durée ; « À l'échec » sur une ligne, plus petit (recette du 29/11/2026)", async () => {
     await open("UNTIL_FAILURE");
     await pick("Squ", "mv-squats");
     expect(parametersLine(0)).toHaveTextContent(t.table.repetitionsUnitShort);
-    expect(screen.getByTestId("format-objective-0").props.numberOfLines).toBe(2);
+    expect(screen.getByTestId("format-objective-0").props.numberOfLines).toBe(1);
     await chooseUnit(0, "DURATION");
     expect(parametersLine(0)).toHaveTextContent(t.table.durationUnitShort);
-    // Constat d du 16/11/2026 : « À » / « l’échec », sur deux lignes.
-    expect(screen.getByTestId("format-objective-0").props.children).toBe(t.atFailureTwoLines);
-    expect(t.atFailureTwoLines).toBe("À\nl’échec");
+    expect(screen.getByTestId("format-objective-0").props.children).toBe(t.atFailureOneLine);
+    expect(t.atFailureOneLine).toBe("À l’échec");
+    // Plus petit que les valeurs (13) : Semi Bold 12 (`type.cardDuration`).
+    expect(StyleSheet.flatten(screen.getByTestId("format-objective-0").props.style)).toMatchObject({ fontSize: 12 });
   });
 
   it("Séparateurs : le trait de chaque ligne est posé au-dessus de la ligne du nom, sur toute sa largeur (recette du 16/11/2026)", async () => {
@@ -544,5 +567,55 @@ describe("Formats à tableau — écran unique, sans questionnaire (décision de
     fireEvent.press(screen.getByTestId("format-execution-ALTERNATED"));
     expect(screen.queryByTestId("format-row-recoveryBetweenSeconds")).toBeNull();
     expect(heads("format-movements")).toEqual(before);
+  });
+
+  // Recette iPhone du 26/11/2026 (après-midi, Hermann) : la Durée totale est la dernière ligne des paramètres.
+  const rowOrder = () => screen.getAllByTestId(/^format-row-/).map((row) => String(row.props.testID));
+  it("Tabata à la suite : … Exécution, Récupération entre les mouvements, Durée totale ; en alternance : … Exécution, Durée totale", async () => {
+    await open("TABATA");
+    await pick("Squ", "mv-squats");
+    await pick("Fen", "mv-fentes");
+    expect(rowOrder().slice(-3)).toEqual(["format-row-execution", "format-row-recoveryBetweenSeconds", "format-row-total"]);
+    fireEvent.press(screen.getByTestId("format-execution-ALTERNATED"));
+    expect(rowOrder().slice(-2)).toEqual(["format-row-execution", "format-row-total"]);
+  });
+
+  it.each(["INTERVALS_30_30", "HIIT", "PROGRESSION"] as const)("%s : Durée totale après Exécution", async (model) => {
+    await open(model);
+    await pick("Squ", "mv-squats");
+    await pick("Fen", "mv-fentes");
+    expect(rowOrder().slice(-2)).toEqual(["format-row-execution", "format-row-total"]);
+  });
+
+  it("Renforcement : plus de ligne « Nombre de séries » ; colonne Séries propre à chaque mouvement, durée totale recalculée ; Durée totale après Exécution", async () => {
+    const draftRef = await open("STRENGTH");
+    await pick("Squ", "mv-squats");
+    await pick("Fen", "mv-fentes");
+    expect(screen.queryByTestId("format-row-seriesCount")).toBeNull();
+    expect(rowOrder().slice(-2)).toEqual(["format-row-execution", "format-row-total"]);
+    expect(shown("series-0")).toBe("3");
+    expect(shown("series-1")).toBe("3");
+    // Pause connue : la durée totale (minimum estimé en Répétitions) dépend du nombre de pauses, donc du nombre de séries.
+    typeValue("pause-0", "30");
+    const before = screen.getByTestId("format-total").props.children as string;
+    typeValue("series-0", "5");
+    expect(shown("series-0")).toBe("5");
+    expect(shown("series-1")).toBe("3");
+    expect(screen.getByTestId("format-total").props.children).not.toBe(before);
+    await act(async () => {
+      fireEvent.press(screen.getByTestId("format-save"));
+    });
+    const counts = draftRef.current.exercises.map((exercise) => {
+      const series = exercise.executionParameters.series;
+      return series.kind === "UNIFORM" ? series.count : series.rows.length;
+    });
+    expect(counts).toEqual([5, 3]);
+  });
+
+  it("Superset : l'accroche suit le nombre de mouvements (deux, trois…)", async () => {
+    await open("SUPERSET");
+    await pick("Squ", "mv-squats");
+    await pick("Fen", "mv-fentes");
+    expect(screen.getByTestId("format-tagline")).toHaveTextContent(/^Deux exercices/);
   });
 });

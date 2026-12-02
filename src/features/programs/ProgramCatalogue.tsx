@@ -4,6 +4,7 @@ import { Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 import type { ProgramStatus } from "@/domain/programs/Program";
 import { SwipeActionsRow, type SwipeAction } from "@/features/activities/SwipeActionsRow";
 import { DecisionDialog } from "@/features/sessions/DecisionDialog";
+import { strings } from "@/shared/i18n";
 import { CONTEXT_LINE_SELECTED, CONTEXT_SEPARATOR, CONTEXT_SEPARATOR_GAP, CONTEXT_TEXT_COLOR } from "@/shared/ui/catalogueContext";
 import { CommandCircle } from "@/shared/ui/CatalogueCommands";
 import { CatalogueContextZone } from "@/shared/ui/CatalogueContextZone";
@@ -12,7 +13,6 @@ import { colors, layout, minTouchTarget, spacing, type } from "@/shared/ui/token
 
 import { cardCountsLine, cardStatusLine, deletionMessage, type ProgramCounts } from "./programPresentation";
 import type { ProgramDeletionMode, ProgramDeletionPlan, ProgramService, ProgramSummary } from "./ProgramService";
-import { programStrings } from "./programStrings";
 
 /**
  * Catalogue des programmes (CE-PROG-01, CE-PROG-03 ; D-544 à D-547 ; Figma « PROG — 7 » `12848:47040`, « PROG — 7b »
@@ -21,7 +21,7 @@ import { programStrings } from "./programStrings";
  * (`SwipeActionsRow`), confirmation `DecisionDialog` (variante « Titre, message et action secondaire »).
  */
 
-const t = programStrings.catalogue;
+const t = strings.programs.catalogue;
 /** Figma « PROG — 7 » : textes secondaires de la carte. */
 const CARD_MUTED = "#9499A8";
 /** Figma « PROG — 7 » : carte 370 × 90, rayon 8. */
@@ -84,7 +84,8 @@ export function ProgramStatusToggle({
 }
 
 /**
- * Zone de contexte du segment Programmes : ligne 1 statut, ligne 2 Rechercher, Filtre, Tri, Créer.
+ * Zone de contexte du segment Programmes : ligne 1 statut, ligne 2 Rechercher, Filtre, Tri. [Créer — retiré le 24/11/2026
+ * (UI-FAB-01, D-558) : bouton flottant « Créer » du catalogue.]
  * [À CLARIFIER : aucun critère de filtre ni de tri n'est défini pour les programmes — Filtre et Tri sont affichés inactifs.]
  */
 export function ProgramContext({
@@ -93,15 +94,15 @@ export function ProgramContext({
   counts,
   query,
   onChangeQuery,
-  onCreate,
+  widenSearch = false,
 }: {
   readonly status: ProgramStatus;
   readonly onChangeStatus: (status: ProgramStatus) => void;
   readonly counts: ProgramCounts | null;
   readonly query: string;
   readonly onChangeQuery: (query: string) => void;
-  /** Absent : pas de bouton Créer (D-545, modale « Rattacher un programme »). */
-  readonly onCreate?: () => void;
+  /** UI-FAB-01 : champ Rechercher élargi (catalogue des programmes) ; absent : inchangé (D-545, « Rattacher un programme »). */
+  readonly widenSearch?: boolean;
 }) {
   return (
     <CatalogueContextZone
@@ -117,7 +118,7 @@ export function ProgramContext({
       }}
       filter={<CommandCircle label={t.filter} icon="filter" disabled testID="program-filter-action" />}
       sortLabel={t.sort}
-      {...(onCreate !== undefined ? { createLabel: t.create, onCreate } : {})}
+      widenSearch={widenSearch}
     />
   );
 }
@@ -306,6 +307,8 @@ export function ProgramCatalogueBody({
                   accessibilityHint={t.openAccessibility}
                   actionsHeight={CARD_HEIGHT}
                   actionWidth={PROGRAM_ACTION_WIDTH}
+                  // Recette du 26/11/2026 (après-midi) : règle unique du glisser-pour-options (`Pan` natif, `@/shared/gestures`).
+                  nativeGesture
                   testID={`program-item-${id}-swipe`}
                 >
                   <ProgramCard summary={summary} today={today} />
@@ -318,16 +321,16 @@ export function ProgramCatalogueBody({
       {deleteCandidate !== null ? (
         <DecisionDialog
           stacked
-          title={programStrings.deletion.title}
+          title={strings.programs.deletion.title}
           titleStyle={{ ...type.modalTitle, color: colors.dialogTitleText }}
           message={deletionMessage(deleteCandidate.plan)}
           messageStyle={{ ...type.dialogMessage, color: colors.dialogMessageText, textAlign: "center" }}
-          cancelLabel={programStrings.deletion.cancel}
+          cancelLabel={strings.programs.deletion.cancel}
           cancelLabelStyle={{ ...type.dialogNeutralActionLabel, color: colors.dialogNeutralActionText }}
-          confirmLabel={programStrings.deletion.withRoutines}
+          confirmLabel={strings.programs.deletion.withRoutines}
           confirmLabelStyle={type.dialogDestructiveActionLabel}
           confirmBordered={false}
-          secondaryAction={deleteCandidate.plan.canKeepRoutines ? { label: programStrings.deletion.keepRoutines, onPress: () => remove("KEEP_ROUTINES") } : null}
+          secondaryAction={deleteCandidate.plan.canKeepRoutines ? { label: strings.programs.deletion.keepRoutines, onPress: () => remove("KEEP_ROUTINES") } : null}
           onCancel={() => setDeleteCandidate(null)}
           onConfirm={() => remove("WITH_ROUTINES")}
           testIDPrefix="program-delete"

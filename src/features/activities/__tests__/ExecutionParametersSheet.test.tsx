@@ -1,7 +1,7 @@
 import { Host, Menu, Popover, RNHostView } from "@expo/ui/swift-ui";
 import { afterEach, beforeEach, describe, expect, it, jest } from "@jest/globals";
 import { act, fireEvent, render, screen, within } from "@testing-library/react-native";
-import { AccessibilityInfo, Alert, Keyboard, Modal, Platform, StyleSheet, Switch, TextInput, type AlertButton } from "react-native";
+import { AccessibilityInfo, Alert, Keyboard, Modal, Platform, StyleSheet, Switch, TextInput } from "react-native";
 
 import { formatPhraseDuration, spokenDuration } from "@/domain/activities/durationFormat";
 import {
@@ -50,6 +50,7 @@ import {
   showExecutionSheetKeyboard,
   tapExecutionSheetStep,
   typeInExecutionSheetCell,
+  readChoiceDialog,
 } from "@/features/activities/testing/executionSheetActions";
 import {
   dragDestination as sharedDragDestination,
@@ -184,6 +185,17 @@ const SERIES_TYPE = "execution-sheet-series-type-control";
 /** Chevron intérieur de l'option Variables (remplace le `DisclosureControl` de la ligne Séries). */
 const TABLE_TOGGLE = `${SERIES_TYPE}-VARIABLE-chevron`;
 const anyNode = { includeHiddenElements: true } as const;
+/**
+ * Recette du 26/11/2026 (soir) : chaque champ porte sa barre native rattachée au clavier (`InputAccessoryView`, `nativeID`
+ * « keyboard-bar-… »), affichée par iOS au-dessus du clavier, jamais dans la Feuille : ses nœuds sont exclus des relevés de la Feuille.
+ */
+type TestNode = { readonly parent: TestNode | null; readonly props: Record<string, unknown> };
+const outsideKeyboardBar = (node: TestNode): boolean => {
+  for (let current: TestNode | null = node; current !== null; current = current.parent) {
+    if (typeof current.props.nativeID === "string" && current.props.nativeID.startsWith("keyboard-bar-")) return false;
+  }
+  return true;
+};
 /** Option sélectionnée d'un segmenté interactif, ou `null`. */
 const selectedValue = (control: string, values: readonly string[]) =>
   values.find((value) => screen.queryByTestId(`${control}-${value}`, anyNode)?.props.accessibilityState?.selected === true) ?? null;
@@ -234,7 +246,36 @@ const SIDE_ORDER_VALUES = ["BY_SIDE", "BY_SERIES"] as const;
  * Enchainement affiché dans l'option Avec, par son nom accessible (« Un côté après l’autre »,
  * …), lu sur la notation du déclencheur du menu ; « — » si le menu n'est pas rendu.
  */
+/** D-607 (D-572 point 1) : tests du déroulant PRE-7 B.3, qui ne subsiste que hors iOS (menu natif sur iOS). */
+let restorePlatform: (() => void) | null = null;
+function useDropdownPlatform() {
+  const original = Platform.OS;
+  Platform.OS = "android";
+  restorePlatform = () => {
+    Platform.OS = original;
+  };
+}
+afterEach(() => {
+  restorePlatform?.();
+  restorePlatform = null;
+});
+/**
+ * D-607 (D-572 point 1, 25/11/2026) : sur iOS, l'Enchainement passe par le menu natif (`Menu` SwiftUI) — option cochée lue dans ses
+ * boutons (titre et coche) ; ailleurs, déroulant PRE-7 B.3.
+ */
+type NativeOrderButton = { readonly key: string | null; readonly props: { readonly children: readonly unknown[]; readonly onPress: () => void } };
+function nativeOrderButtons(): readonly NativeOrderButton[] | null {
+  const host = screen.queryByTestId(`${ORDER_MENU}-host`, anyNode);
+  if (!host) return null;
+  const menu = host.findByType(Menu);
+  return ([] as NativeOrderButton[]).concat(menu.props.children as NativeOrderButton[]);
+}
 function orderText(): string {
+  const native = nativeOrderButtons();
+  if (native !== null) {
+    const checked = native.find((button) => button.props.children.length === 2);
+    return checked === undefined ? "—" : strings.executionParameters.sheet.sideOrders[checked.key as "BY_SIDE" | "BY_SERIES"];
+  }
   const notation = screen.queryByTestId(`${ORDER_MENU}-notation`, anyNode);
   if (!notation) return "—";
   const order = SIDE_ORDER_VALUES.find((value) => strings.executionParameters.sheet.sideOrderSubtitles[value] === notation.props.children);
@@ -247,6 +288,12 @@ function orderText(): string {
 function chooseOrder(label: string) {
   const order = SIDE_ORDER_VALUES.find((value) => strings.executionParameters.sheet.sideOrders[value] === label);
   if (order === undefined) throw new Error(`Enchainement inconnu « ${label} »`);
+  const native = nativeOrderButtons();
+  if (native !== null) {
+    const button = native.find((candidate) => candidate.key === order);
+    act(() => button!.props.onPress());
+    return;
+  }
   fireEvent.press(screen.getByTestId(ORDER_MENU));
   fireEvent.press(screen.getByTestId(`${ORDER_MENU}-${order}`));
 }
@@ -324,19 +371,13 @@ afterEach(() => {
  * réalisable, l'alerte native d'arrondi est relevée et le choix `choice` (libellé exact) appliqué.
  */
 function enterTotalAndRound(seconds: number, choice?: string): { title: string; message: string; choices: string[] } | null {
-  const alert = jest.spyOn(Alert, "alert").mockImplementation(() => undefined);
-  try {
-    enterExecutionSheetValue("execution-sheet-total", seconds);
-    if (alert.mock.calls.length === 0) return null;
-    const [title, message, buttons] = alert.mock.calls[0]! as [string, string, AlertButton[]];
-    if (choice !== undefined) {
-      const button = buttons.find((candidate) => candidate.text === choice)!;
-      act(() => button.onPress!());
-    }
-    return { title, message, choices: buttons.map((button) => button.text!) };
-  } finally {
-    alert.mockRestore();
-  }
+  // Recette du 29/11/2026 (lot 24) : la proposition est une carte dans la feuille (`readChoiceDialog`), plus une alerte native.
+  enterExecutionSheetValue("execution-sheet-total", seconds);
+  const dialog = readChoiceDialog();
+  if (dialog === null) return null;
+  const [title, message, buttons] = dialog;
+  if (choice !== undefined) buttons.find((candidate) => candidate.text === choice)!.onPress();
+  return { title, message, choices: buttons.map((button) => button.text) };
 }
 
 /** Q41 : mise en page simulée d'un élément (position verticale et hauteur, dans son parent). */
@@ -418,6 +459,8 @@ describe("ExecutionParametersSheet — PRE-3", () => {
     });
 
     it("PRE4-Q38 (b), RC-6 — N = 2 : menu de l'Enchainement présent dans Avec, choix appliqué", () => {
+      // D-607 (D-572 point 1) : déroulant PRE-7 B.3 conservé hors iOS (menu natif sur iOS) — vérifié ici sur Android.
+      useDropdownPlatform();
       renderSheet(bilateral({ series: { kind: "UNIFORM", count: 2, target: numberTarget(90), pauseSeconds: 15, loadKg: 0, workPhases: [] } }));
       expect(within(screen.getByTestId(`${SIDE_CONTROL}`)).getByTestId(ORDER_MENU)).toBeTruthy();
       expect(screen.getByTestId(`${SIDE_CONTROL}-WITH`).props.accessibilityLabel).toBe("Avec, Chaque série d’un côté, puis chaque série de l’autre");
@@ -427,6 +470,8 @@ describe("ExecutionParametersSheet — PRE-3", () => {
     });
 
     it("PRE4-Q38 (c) — Ordre choisi à N = 3, N → 1 (masqué, effectif normalisé), N → 2 : réaffiché, ✓ BY_SERIES", () => {
+      // D-607 (D-572 point 1) : déroulant PRE-7 B.3 conservé hors iOS (menu natif sur iOS) — vérifié ici sur Android.
+      useDropdownPlatform();
       const { onApply } = renderSheet(bilateral());
       chooseOrder("Les deux côtés à chaque série");
       tap("execution-sheet-series-decrement");
@@ -457,6 +502,8 @@ describe("ExecutionParametersSheet — PRE-3", () => {
     // [Stepper de N ouvert, réglé de 2 à 1 sans se fermer (T22) — remplacé le 06/11/2026, décision de
     // Hermann (constat c) : saisie au clavier ; N saisi 1 puis 2 masque puis réaffiche l'Enchainement.]
     it("PRE4-Q38 (c ter), PRE5-2.5/AC2 — Enchainement en ligne : N saisi au clavier de 2 à 1 masque la ligne ; N → 2 la réaffiche", () => {
+      // D-607 (D-572 point 1) : déroulant PRE-7 B.3 conservé hors iOS (menu natif sur iOS) — vérifié ici sur Android.
+      useDropdownPlatform();
       renderSheet(bilateral({ series: { kind: "UNIFORM", count: 2, target: numberTarget(90), pauseSeconds: 15, loadKg: 0, workPhases: [] } }));
       expect(screen.getByTestId(ORDER_MENU)).toBeTruthy();
       enterExecutionSheetValue("execution-sheet-series", 1, "integer");
@@ -516,8 +563,9 @@ describe("ExecutionParametersSheet — PRE-3", () => {
 
   it("P3-11/all-modes-bip — Bip présent et commun dans les deux modes ; même valeur conservée en changeant de mode", () => {
     const { onApply } = renderSheet(params());
-    tap("execution-sheet-beep-increment");
-    tap("execution-sheet-beep-increment");
+    // [Deux appuis « + » (0 → 1 → 2) — remplacés le 26/11/2026 (recette iPhone de l'après-midi, point C) : Autre s'ouvre vide (« — »),
+    // la valeur est saisie directement.]
+    enterExecutionSheetValue("execution-sheet-beep", 2);
     // [Valeur du ± ouvert — remplacé le 06/11/2026, décision de Hermann (constat c) : saisie au clavier ;
     // le champ révélé se range à sa sortie, l'option Autre porte la valeur (B8).]
     expect(screen.getByTestId(`${CADENCE_CONTROL}-OTHER`).props.accessibilityLabel).toBe("Autre, 2 secondes");
@@ -1164,16 +1212,18 @@ describe("ExecutionParametersSheet — D-341 / X-1 (12/10)", () => {
       // options de 106), sans choix affiché tant que le mode est vide ; libellés Regular 12.
       const mode = screen.getByTestId(MODE_CONTROL);
       expect(screen.queryByTestId(`${MODE_CONTROL}-indicator`)).toBeNull();
-      expect(StyleSheet.flatten(mode.props.style)).toMatchObject({ height: 32, width: 220 });
-      expect(StyleSheet.flatten(within(mode).getByText("Durée", anyNode).props.style)).toMatchObject({ fontSize: 12, lineHeight: 16, fontWeight: "400" });
+      expect(StyleSheet.flatten(mode.props.style)).toMatchObject({ height: 38, width: 196 }); // Recette iPhone du 28/11/2026 (textes à 13, cadres à 32).
+      expect(StyleSheet.flatten(within(mode).getByText("Durée", anyNode).props.style)).toMatchObject({ fontSize: 13, lineHeight: 16, fontWeight: "400" }); // Recette iPhone du 28/11/2026 (textes à 13, cadres à 32).
 
       // PRE-5 story 2.5 (AC1) ; RC-6 (Figma `9462:18986`), RC-11 puis RC-12 : Changement de côté
       // Avec / Sans, Avec de 146 et Sans de 62 [remplacé le 01/11/2026 : Avec de 104, Figma `9462:18978` ; 104 + 2 + 62 + 2 × 3 = 174].
-      expect(StyleSheet.flatten(screen.getByTestId(`${SIDE_CONTROL}-tile-WITH`, anyNode).props.style)).toMatchObject({ width: 104 });
+      // [Remplacé le 27/11/2026 — recette iPhone du 26/11 (soir), « le cadre de l'option DD..-> GG.. est trop étroit » : 104 → 116,
+      // 174 → 186.]
+      expect(StyleSheet.flatten(screen.getByTestId(`${SIDE_CONTROL}-tile-WITH`, anyNode).props.style)).toMatchObject({ width: 128 }); // Recette iPhone du 28/11/2026 (textes à 13, cadres à 32).
       const side = screen.getByTestId(SIDE_CONTROL);
-      expect(StyleSheet.flatten(side.props.style)).toMatchObject({ height: 32, width: 174 });
+      expect(StyleSheet.flatten(side.props.style)).toMatchObject({ height: 38, width: 198 }); // Recette iPhone du 28/11/2026 (textes à 13, cadres à 32).
       expect(StyleSheet.flatten(screen.getByTestId(`${SIDE_CONTROL}-tile-WITHOUT`, anyNode).props.style)).toMatchObject({ width: 62 });
-      expect(StyleSheet.flatten(within(side).getByText("Sans", anyNode).props.style)).toMatchObject({ fontSize: 12, lineHeight: 16, fontWeight: "400" });
+      expect(StyleSheet.flatten(within(side).getByText("Sans", anyNode).props.style)).toMatchObject({ fontSize: 13, lineHeight: 16, fontWeight: "400" }); // Recette iPhone du 28/11/2026 (textes à 13, cadres à 32).
       expect(within(side).queryByText(/Droite|Gauche|changement/u, anyNode)).toBeNull();
 
       // RC-6 : plus de ligne « Enchainement » ; Avec sélectionné porte la notation graphique
@@ -1182,7 +1232,7 @@ describe("ExecutionParametersSheet — D-341 / X-1 (12/10)", () => {
       expect(within(side).queryByText("Avec", anyNode)).toBeNull();
       const order = within(side).getByTestId(ORDER_MENU);
       expect(StyleSheet.flatten(within(order).getByText("DD… → GG…", anyNode).props.style)).toMatchObject({
-        fontSize: 12, // ordre de Hermann du 01/11/2026, point 5 : taille standard, sans réduction (10 auparavant)
+        fontSize: 13, // ordre de Hermann du 01/11/2026, point 5 : taille standard, sans réduction (10 auparavant) // Recette iPhone du 28/11/2026 (textes à 13, cadres à 32).
         fontWeight: "600",
         color: "#FFFFFF",
       });
@@ -1207,7 +1257,7 @@ describe("ExecutionParametersSheet — D-341 / X-1 (12/10)", () => {
         alert.mockRestore();
       }
       // PRE-5 story 2.4 (PR-03) : les titres des lignes passent en Inter Regular 12.
-      expect(StyleSheet.flatten(screen.getByText("De chaque côté").props.style)).toMatchObject({ fontSize: 12, fontWeight: "400" });
+      expect(StyleSheet.flatten(screen.getByText("De chaque côté").props.style)).toMatchObject({ fontSize: 13, fontWeight: "400" }); // Recette iPhone du 28/11/2026 (textes à 13, cadres à 32).
     }));
 });
 
@@ -1555,7 +1605,8 @@ describe("ExecutionParametersSheet — PRE-4 story 3.1", () => {
       expect(screen.getByTestId("execution-sheet-beep", anyNode).props.accessibilityState).toMatchObject({ selected: true });
       fireEvent.press(screen.getByTestId(`${MODE_CONTROL}-DURATION`));
       expect(modeText()).toBe("Durée");
-      expect(screen.queryByTestId("execution-sheet-beep-input", anyNode)).toBeNull();
+      // [Champ retiré — remplacé le 26/11/2026 (point C) : le champ est dans l'option Autre, qui le garde (attente) ; il est rangé.]
+      expect(screen.getByTestId("execution-sheet-beep", anyNode).props.accessibilityState).toMatchObject({ selected: false });
       // Feuille tactile : un autre champ prend la saisie.
       openExecutionSheetField("execution-sheet-target");
       expect(screen.getByTestId("execution-sheet-target").props.accessibilityState).toMatchObject({ selected: true });
@@ -1671,7 +1722,7 @@ describe("ExecutionParametersSheet — PRE-4 Q39 (animations de mise en page)", 
     fireEvent.press(screen.getByTestId(`${CADENCE_CONTROL}-OTHER`));
     // Décision du 06/11/2026 : Autre révèle le champ clavier de la Cadence et lui donne le focus (simulé).
     fireEvent(screen.getByTestId("execution-sheet-beep-input", anyNode), "focus");
-    animated("execution-sheet-beep-motion");
+    // [`animated("execution-sheet-beep-motion")` — retiré le 26/11/2026 (point C) : plus de champ révélé sous la ligne.]
     animated("execution-sheet-row-side-recovery");
     animated("execution-sheet-row-side");
     // E-20 (2026-10-18) : le tableau n'a plus de révélation propre à l'apparition — le groupe
@@ -1689,7 +1740,8 @@ describe("ExecutionParametersSheet — PRE-4 Q39 (animations de mise en page)", 
     // N 2 → 3 : la nouvelle ligne du tableau entre (Q41 : révélée par le bas, sans fondu).
     // Le champ de la Cadence se range quand celui de N prend la saisie (T20 ; [± — remplacé le 06/11/2026, décision de Hermann (constat c) : saisie au clavier]).
     tap("execution-sheet-series-increment");
-    expect(screen.queryByTestId("execution-sheet-beep-motion")).toBeNull();
+    // Point C du 26/11/2026 : le champ de la Cadence (dans l'option Autre) n'est plus en saisie.
+    expect(screen.getByTestId("execution-sheet-beep", anyNode).props.accessibilityState).toMatchObject({ selected: false });
     expect(motionOf("execution-sheet-table-row-3-motion").entering).toBeDefined();
     // Surface, corps, cadres (PRE-5 story 2.4 : quatre cadres au lieu du groupe unique) et
     // groupe du tableau : transition de place seule (aucune entrée à l'ouverture).
@@ -1735,8 +1787,7 @@ describe("ExecutionParametersSheet — PRE-4 Q39 (animations de mise en page)", 
     });
     fireEvent.press(screen.getByTestId(`${CADENCE_CONTROL}-OTHER`));
     for (const testID of [
-      "execution-sheet-beep-motion",
-      "execution-sheet-beep-motion-content",
+      // [`execution-sheet-beep-motion` (et `-content`) — retirés le 26/11/2026 (point C).]
       "execution-sheet-row-side-recovery",
       "execution-sheet-row-side-recovery-content",
       "execution-sheet-table",
@@ -1763,12 +1814,10 @@ describe("ExecutionParametersSheet — PRE-4 Q39 (animations de mise en page)", 
     withPlatform("android", () => {
     renderSheet(params({ sideMode: "RIGHT_LEFT", sideRecoverySeconds: 10 }));
     fireEvent.press(screen.getByTestId(`${CADENCE_CONTROL}-OTHER`));
-    expect(motionOf("execution-sheet-beep-motion")).toMatchObject({ entering: revealClipEntering, exiting: revealClipExiting });
-    expect(motionOf("execution-sheet-beep-motion-content")).toMatchObject({ entering: revealContentEntering, exiting: revealContentExiting });
-    // [Second appui sur Autre qui range le ± — remplacé le 06/11/2026, décision de Hermann (constat c) : saisie au clavier : le champ se range à sa sortie.]
-    fireEvent(screen.getByTestId("execution-sheet-beep-input", anyNode), "focus");
-    closeExecutionSheetField("execution-sheet-beep");
+    // [Champ révélé sous la ligne (`execution-sheet-beep-motion`, entrée et sortie par le bas) — remplacé le 26/11/2026 (recette iPhone
+    // de l'après-midi, point C) : le champ est dans l'option Autre, aucune ligne n'apparaît en dessous.]
     expect(screen.queryByTestId("execution-sheet-beep-motion")).toBeNull();
+    expect(screen.getByTestId("execution-sheet-beep-input", anyNode)).toBeTruthy();
     for (const testID of ["execution-sheet-row-side-recovery"]) {
       expect(motionOf(testID)).toMatchObject({ entering: revealClipEntering, exiting: revealClipExiting });
     }
@@ -1832,7 +1881,9 @@ describe("ExecutionParametersSheet — PRE-4 Q40 (vitesse, sens, sélection)", (
     renderSheet(params({ sideMode: "RIGHT_LEFT", sideOrder: "BY_SIDE" }));
     const checkSelected = (testID: string) => {
       const background = styleOf(`${testID}-selection`);
-      expect(background.backgroundColor).toBe(SELECTED_SURFACE);
+      // [Fond de sélection `SELECTED_SURFACE` — retiré le 26/11/2026 (recette iPhone de l'après-midi, point B, Hermann : « La ligne
+      // n'est pas colorée au focus ») : le calque reste, sans fond.]
+      expect(background.backgroundColor).toBeUndefined();
       expect(background.borderRadius).toBe(12);
       expect(background.borderWidth).toBeUndefined();
       expect(background.borderColor).toBeUndefined();
@@ -1933,41 +1984,28 @@ describe("ExecutionParametersSheet — PRE-4 Q40 (vitesse, sens, sélection)", (
     expectSelected();
   }));
 
-  // Q41 : enchaînement vérifié avec les contrôles en ligne, sur Android ; fond de sélection
-  // lu sur le calque `-selection`. PRE-5 story 2.5 : le Changement de côté n'a plus de
-  // surface ; la surface hors tableau est le ± de la Cadence (révélé par Autre).
-  it("PRE4-Q40 — sélection unique : ± de la Cadence ouvert, puis cellule du tableau → le ± se range, la ligne Cadence n'est plus surlignée, le tableau l'est ; et inversement", () =>
+  // [« sélection unique : la ligne Cadence surlignée, puis le tableau surligné pendant la saisie d'une cellule » — remplacé le 26/11/2026
+  // (recette iPhone de l'après-midi, point B, Hermann : « La ligne n'est pas colorée au focus (contraste trop faible avec le champ) ») :
+  // aucune ligne ni aucun tableau n'est surligné pendant une saisie ; une seule saisie à la fois ; le glisser sélectionne le tableau.]
+  it("PRE4-Q40, 26/11/2026 (point B) — une seule saisie : champ de la Cadence puis cellule du tableau ; aucun surlignage au focus ; glisser : tableau sélectionné", () =>
     withPlatform("android", () => {
     renderSheet(params({ series: variableRows([[30, 5], [45, 10]]) }));
     const group = () => styleOf("execution-sheet-variable-group");
     fireEvent.press(screen.getByTestId(`${CADENCE_CONTROL}-OTHER`));
-    // [± de la Cadence — remplacé le 06/11/2026, décision de Hermann (constat c) : saisie au clavier : champ révélé, focus simulé.]
     fireEvent(screen.getByTestId("execution-sheet-beep-input", anyNode), "focus");
-    expect(styleOf("execution-sheet-row-beep-selection").backgroundColor).toBe(SELECTED_SURFACE);
+    expect(styleOf("execution-sheet-row-beep-selection").backgroundColor).toBeUndefined();
     expect(group().backgroundColor).toBeUndefined();
-    // D-434 : la cellule Pause prend le focus (clavier) ; famille ± : le ± de la Cadence se
-    // range dans le même geste (T20).
     fireEvent(screen.getByTestId("execution-sheet-table-row-1-pause-input"), "focus");
     expect(styleOf("execution-sheet-table-row-1-pause").backgroundColor).toBe("#EAEAFF");
-    expect(screen.queryByTestId("execution-sheet-beep-input", anyNode)).toBeNull();
-    expect(styleOf("execution-sheet-row-beep-selection").backgroundColor).toBeUndefined();
-    expect(cadenceText()).toBe("Sans");
-    expect(group().backgroundColor).toBe(SELECTED_SURFACE);
-    // Champ ± de la Cadence rouvert (la cellule perd le focus), puis prise d'un glisser dans
-    // le tableau : champ rangé, tableau sélectionné.
-    openExecutionSheetField("execution-sheet-beep");
-    fireEvent(screen.getByTestId("execution-sheet-table-row-1-pause-input"), "blur");
-    expect(styleOf("execution-sheet-row-beep-selection").backgroundColor).toBe(SELECTED_SURFACE);
+    expect(screen.getByTestId("execution-sheet-beep", anyNode).props.accessibilityState).toMatchObject({ selected: false });
     expect(group().backgroundColor).toBeUndefined();
+    fireEvent(screen.getByTestId("execution-sheet-table-row-1-pause-input"), "blur");
     fireEvent(screen.getByTestId("execution-sheet-table-row-1-handle"), "responderGrant", { nativeEvent: { pageY: 100 } });
-    expect(screen.queryByTestId("execution-sheet-beep-input", anyNode)).toBeNull();
-    expect(styleOf("execution-sheet-row-beep-selection").backgroundColor).toBeUndefined();
     expect(group().backgroundColor).toBe(SELECTED_SURFACE);
     fireEvent(screen.getByTestId("execution-sheet-table-row-1-handle"), "responderRelease", { nativeEvent: { pageY: 100 } });
-    // Inversement : rouvrir le ± de la Cadence rend le tableau à l'état normal.
-    fireEvent.press(screen.getByTestId(`${CADENCE_CONTROL}-OTHER`));
+    // Inversement : le champ de la Cadence rend le tableau à l'état normal.
+    openExecutionSheetField("execution-sheet-beep");
     expect(group().backgroundColor).toBeUndefined();
-    expect(styleOf("execution-sheet-row-beep-selection").backgroundColor).toBe(SELECTED_SURFACE);
   }));
 });
 
@@ -2066,7 +2104,9 @@ describe("ExecutionParametersSheet — PRE-4 Q41 (révélation par le bas, panne
         expect(within(content).getByTestId(controlID)).toBeTruthy();
         expect(within(content).getByTestId(`${rowID}-selection`)).toBeTruthy();
         // Un seul fond, en calque absolu sur toute la hauteur du cadre (ligne + contrôle).
-        expect(styleOf(`${rowID}-selection`)).toMatchObject({ position: "absolute", top: 0, bottom: 0, backgroundColor: SELECTED_SURFACE });
+        // Point B du 26/11/2026 : calque sans fond (ligne non colorée au focus). [`backgroundColor: SELECTED_SURFACE` — retiré.]
+        expect(styleOf(`${rowID}-selection`)).toMatchObject({ position: "absolute", top: 0, bottom: 0 });
+        expect(styleOf(`${rowID}-selection`).backgroundColor).toBeUndefined();
         // Le cadre de découpe déborde de 12 de chaque côté (compensé) : le fond n'est pas rogné.
         expect(styleOf(rowID)).toMatchObject({ overflow: "hidden", marginHorizontal: -12, paddingHorizontal: 12 });
       };
@@ -2083,7 +2123,8 @@ describe("ExecutionParametersSheet — PRE-4 Q41 (révélation par le bas, panne
       // AC3 : le champ de la Cadence, révélé par Autre, est dans le cadre de sa ligne.
       fireEvent.press(screen.getByTestId(`${CADENCE_CONTROL}-OTHER`));
       fireEvent(get("execution-sheet-beep-input"), "focus");
-      checkEnclosed("execution-sheet-row-beep", "execution-sheet-beep-motion");
+      // Point C du 26/11/2026 : le champ est dans l'option Autre, dans la ligne (plus de champ révélé dessous).
+      checkEnclosed("execution-sheet-row-beep", "execution-sheet-beep");
       // [Roues de la Cible commune et de la Durée de l'exercice en ligne — remplacé le 06/11/2026, décision de Hermann (constat c) : saisie au clavier : le champ clavier est
       // dans le cadre de sa ligne.]
       openExecutionSheetField("execution-sheet-target");
@@ -2101,7 +2142,7 @@ describe("ExecutionParametersSheet — PRE-4 Q41 (révélation par le bas, panne
     const cadenceBefore = snapshot("execution-sheet-row-beep");
     fireEvent.press(get(`${CADENCE_CONTROL}-OTHER`));
     fireEvent(get("execution-sheet-beep-input"), "focus");
-    expect(styleOf("execution-sheet-row-beep-selection").backgroundColor).toBe(SELECTED_SURFACE);
+    expect(styleOf("execution-sheet-row-beep-selection").backgroundColor).toBeUndefined(); // Point B du 26/11/2026 : ligne non colorée au focus [SELECTED_SURFACE — remplacé].
     expect(snapshot("execution-sheet-row-beep")).toBe(cadenceBefore);
     closeExecutionSheetField("execution-sheet-beep");
     expect(snapshot("execution-sheet-row-beep")).toBe(cadenceBefore);
@@ -2113,7 +2154,7 @@ describe("ExecutionParametersSheet — PRE-4 Q41 (révélation par le bas, panne
       const before = snapshot(rowID);
       expect(styleOf(`${rowID}-selection`).backgroundColor).toBeUndefined();
       openExecutionSheetField(fieldID);
-      expect(styleOf(`${rowID}-selection`).backgroundColor).toBe(SELECTED_SURFACE);
+      expect(styleOf(`${rowID}-selection`).backgroundColor).toBeUndefined(); // Point B du 26/11/2026 : ligne non colorée au focus [SELECTED_SURFACE — remplacé].
       expect(snapshot(rowID)).toBe(before);
       closeExecutionSheetField(fieldID);
       expect(snapshot(rowID)).toBe(before);
@@ -2152,7 +2193,7 @@ describe("ExecutionParametersSheet — PRE-4 Q41 (révélation par le bas, panne
   // l'Ordre des côtés (`popover(side | order)` retirées) — segmentés en ligne dans leur ligne,
   // sans panneau, sans Popover ni Modal ; choix appliqué tout de suite, sans cadre D-4.
   it("PRE4-Q41, PRE5-2.5/AC1, AC2, RC-6 — iOS : Changement de côté sans panneau ni Popover, segmenté en ligne dans sa ligne ; Enchainement par le menu natif de l'option Avec ; choix appliqué immédiatement", () =>
-    withPlatform("ios", () => {
+    withPlatform("android", () => {
       renderSheetView(bilateral());
       layoutFrames({ execution: [0, 90], series: [98, 190], sides: [296, 180], cadence: [484, 200] });
       const control = within(get("execution-sheet-row-side-line")).getByTestId(SIDE_CONTROL);
@@ -2208,10 +2249,10 @@ describe("ExecutionParametersSheet — PRE-4 Q41 (révélation par le bas, panne
       // [Un seul panneau de roue à la fois (T10) — remplacé le 06/11/2026, décision de Hermann (constat c) : saisie au clavier : un seul champ sélectionné, aucun panneau.]
       renderSheet(params());
       openExecutionSheetField("execution-sheet-target");
-      expect(styleOf("execution-sheet-row-target-selection").backgroundColor).toBe(SELECTED_SURFACE);
+      expect(styleOf("execution-sheet-row-target-selection").backgroundColor).toBeUndefined(); // Point B du 26/11/2026 : ligne non colorée au focus [SELECTED_SURFACE — remplacé].
       openExecutionSheetField("execution-sheet-total");
       expect(styleOf("execution-sheet-row-target-selection").backgroundColor).toBeUndefined();
-      expect(styleOf("execution-sheet-row-total-selection").backgroundColor).toBe(SELECTED_SURFACE);
+      expect(styleOf("execution-sheet-row-total-selection").backgroundColor).toBeUndefined(); // Point B du 26/11/2026 : ligne non colorée au focus [SELECTED_SURFACE — remplacé].
       expect(screen.queryAllByTestId(/^execution-sheet-.+-panel$/)).toHaveLength(0);
     }));
 });
@@ -2362,7 +2403,7 @@ describe("ExecutionParametersSheet — PRE-4 story 3.3", () => {
     }));
 
   it("PRE4-3.3/AC5, PRE5-2.5/AC2, RC-6, PRE7-B.3 (B5) — iOS : Enchainement par le déroulant de l'option Avec (Figma `9462:18987`) : déclencheur 104 × 26 (116 avec « DG → DG → … », largeur adaptée au contenu depuis le 01/11/2026), notation 12 et chevron ; déroulant 104 × 88 ancré sur l'option, rôle menu, deux rangées de 44 dans l'ordre D-431, la choisie en violet ; choix, même choix, extérieur, échappement ; ✓ / ✕ absorbés ; aucun hôte SwiftUI ; absent en Sans", () =>
-    withPlatform("ios", () => {
+    withPlatform("android", () => {
       const view = renderSheetView(bilateral());
       const onApply = view.onApply;
       const side = within(get("execution-sheet-row-side-line")).getByTestId(SIDE_CONTROL);
@@ -2371,7 +2412,8 @@ describe("ExecutionParametersSheet — PRE-4 story 3.3", () => {
       expect(screen.UNSAFE_root.findAllByType(Host)).toHaveLength(0);
       expect(screen.UNSAFE_root.findAllByType(RNHostView)).toHaveLength(0);
       expect(screen.UNSAFE_root.findAllByType(Menu)).toHaveLength(0);
-      expect(StyleSheet.flatten(trigger.props.style)).toMatchObject({ width: 104, height: 26 });
+      // [104 — remplacé le 27/11/2026 (recette iPhone du 26/11 au soir) : 116, comme « DG → DG → … ».]
+      expect(StyleSheet.flatten(trigger.props.style)).toMatchObject({ width: 128, height: 32 }); // Recette iPhone du 28/11/2026 (textes à 13, cadres à 32).
       expect(trigger.props.accessibilityRole).toBe("button");
       expect(trigger.props.accessibilityLabel).toBe("Enchainement");
       expect(trigger.props.accessibilityValue).toEqual({ text: "Chaque série d’un côté, puis chaque série de l’autre" });
@@ -2387,12 +2429,12 @@ describe("ExecutionParametersSheet — PRE-4 story 3.3", () => {
       fireEvent.press(trigger);
       const panel = get(ORDER_PANEL);
       // Contrôle segmenté du 04/11/2026 (Hermann : option sélectionnée à droite) : l'option choisie est la dernière. Le déroulant part du bord droit (16). [right: 80 — remplacé.]
-      expect(StyleSheet.flatten(panel.props.style)).toMatchObject({ position: "absolute", top: 414, right: 16 });
+      expect(StyleSheet.flatten(panel.props.style)).toMatchObject({ position: "absolute", top: 411, right: 16 }); // Recette iPhone du 28/11/2026 (textes à 13, cadres à 32).
       expect(get(ORDER_MENU).props.accessibilityState).toMatchObject({ expanded: true });
       const menu = within(panel).getByTestId(`${ORDER_MENU}-menu`, hidden);
       expect(menu.props.accessibilityRole).toBe("menu");
       expect(menu.props.accessibilityLabel).toBe("Enchainement");
-      expect(StyleSheet.flatten(menu.props.style)).toMatchObject({ width: 104, height: 88 });
+      expect(StyleSheet.flatten(menu.props.style)).toMatchObject({ width: 128, height: 88 }); // Recette iPhone du 28/11/2026 (textes à 13, cadres à 32).
       const rows = within(menu).getAllByRole("menuitem");
       expect(rows.map((row) => row.props.accessibilityLabel)).toEqual(["Chaque série d’un côté, puis chaque série de l’autre", "Les deux côtés à chaque série"]);
       expect(rows.map((row) => row.props.accessibilityState)).toEqual([{ selected: true }, { selected: false }]);
@@ -2402,9 +2444,9 @@ describe("ExecutionParametersSheet — PRE-4 story 3.3", () => {
       ]);
       // Réserve sous les cadres : seul le cadre Côtés est mesuré (bas à 500) ; le déroulant
       // descend à 414 + 88 = 502 → réserve de 2, absente une fois fermé.
-      expect(StyleSheet.flatten(get("execution-sheet-panel-room").props.style)).toMatchObject({ height: 2 });
-      expect(StyleSheet.flatten(get(`${ORDER_MENU}-BY_SIDE-notation`).props.style)).toMatchObject({ fontSize: 12, fontWeight: "600", color: "#FFFFFF" });
-      expect(StyleSheet.flatten(get(`${ORDER_MENU}-BY_SERIES-notation`).props.style)).toMatchObject({ fontSize: 12, fontWeight: "400", color: "#4A4A52" });
+      expect(query("execution-sheet-panel-room")).toBeNull(); // 28/11/2026 : déroulant à 411 + 88 = 499 (option de 32) → aucune réserve. [Réserve de 2 — remplacé.] // Recette iPhone du 28/11/2026 (textes à 13, cadres à 32).
+      expect(StyleSheet.flatten(get(`${ORDER_MENU}-BY_SIDE-notation`).props.style)).toMatchObject({ fontSize: 13, fontWeight: "600", color: "#FFFFFF" }); // Recette iPhone du 28/11/2026 (textes à 13, cadres à 32).
+      expect(StyleSheet.flatten(get(`${ORDER_MENU}-BY_SERIES-notation`).props.style)).toMatchObject({ fontSize: 13, fontWeight: "400", color: "#4A4A52" }); // Recette iPhone du 28/11/2026 (textes à 13, cadres à 32).
       // Chevron vers le haut dans la première rangée seulement.
       expect(within(rows[0]!).queryByTestId(`${ORDER_MENU}-chevron`, hidden)).not.toBeNull();
       expect(within(rows[1]!).queryByTestId(`${ORDER_MENU}-chevron`, hidden)).toBeNull();
@@ -2450,7 +2492,7 @@ describe("ExecutionParametersSheet — PRE-4 story 3.3", () => {
 
       // Réouverture de la Feuille avec BY_SERIES : notation dans le déclencheur fixe, aucun hôte SwiftUI.
       const reopened = renderSheetView(bilateral({ sideOrder: "BY_SERIES" }));
-      expect(StyleSheet.flatten(get(ORDER_MENU).props.style)).toMatchObject({ width: 116, height: 26 });
+      expect(StyleSheet.flatten(get(ORDER_MENU).props.style)).toMatchObject({ width: 128, height: 32 }); // Recette iPhone du 28/11/2026 (textes à 13, cadres à 32).
       expect(within(get(ORDER_MENU)).getByText("DG → DG → …", hidden)).toBeTruthy();
       expect(screen.UNSAFE_root.findAllByType(Host)).toHaveLength(0);
       expect(screen.UNSAFE_root.findAllByType(RNHostView)).toHaveLength(0);
@@ -2548,9 +2590,10 @@ describe("ExecutionParametersSheet — PRE-4 story 3.3", () => {
       renderSheet(bilateral());
       fireEvent.press(screen.getByTestId(`${CADENCE_CONTROL}-OTHER`));
       fireEvent(get("execution-sheet-beep-input"), "focus");
-      expect(styleOf("execution-sheet-row-beep-selection").backgroundColor).toBe(SELECTED_SURFACE);
+      expect(styleOf("execution-sheet-row-beep-selection").backgroundColor).toBeUndefined(); // Point B du 26/11/2026 : ligne non colorée au focus.
       openExecutionSheetField("execution-sheet-target");
-      expect(query("execution-sheet-beep-input")).toBeNull();
+      // Point C du 26/11/2026 : le champ reste dans l'option Autre (attente), il n'est plus en saisie. [`toBeNull` — remplacé.]
+      expect(get("execution-sheet-beep").props.accessibilityState).toMatchObject({ selected: false });
       expect(styleOf("execution-sheet-row-beep-selection").backgroundColor).toBeUndefined();
       expect(get("execution-sheet-target").props.accessibilityState).toMatchObject({ selected: true });
       expect(query("execution-sheet-target-panel")).toBeNull();
@@ -2565,7 +2608,8 @@ describe("ExecutionParametersSheet — PRE-4 story 3.3", () => {
       expect(screen.queryByTestId(`execution-sheet-${field}-decrement`)).toBeNull();
       expect(get(`execution-sheet-${field}-input`).props.keyboardType).toBe("number-pad");
     }
-    expect(query("execution-sheet-beep-input")).toBeNull();
+    // Point C du 26/11/2026 : valeur personnalisée — le champ est porté au repos par l'option Autre. [`toBeNull` — remplacé.]
+    expect(query("execution-sheet-beep-input")).not.toBeNull();
     expect(cadenceText()).toBe("Autre");
     expect(shownValue("execution-sheet-countdown")).toBe("10″");
     // PRE-7 B.1 (D-447, B3) : pastille de 32, rayon 8, marges 12.
@@ -2578,11 +2622,11 @@ describe("ExecutionParametersSheet — PRE-4 story 3.3", () => {
     fireEvent.press(screen.getByTestId(`${CADENCE_CONTROL}-OTHER`));
     fireEvent(get("execution-sheet-beep-input"), "focus");
     expect(cadenceText()).toBe("Autre");
-    expect(styleOf("execution-sheet-beep-frame")).toEqual(frame);
-    expect(styleOf("execution-sheet-beep-motion-content")).toMatchObject({ flexDirection: "row", justifyContent: "flex-end" });
+    // Point C du 26/11/2026 : champ dans l'option Autre, dans la ligne. [Cadre 137 × 44 et ligne révélée (`-beep-frame`, `-beep-motion-content`) — remplacés.]
+    expect(within(get(`${CADENCE_CONTROL}`)).getByTestId("execution-sheet-beep")).toBeTruthy();
     expect(styleOf("execution-sheet-row-beep-line").minHeight).toBe(44);
     expect(shownValue("execution-sheet-beep")).toBe("00:02");
-    expect(styleOf("execution-sheet-row-beep-selection").backgroundColor).toBe(SELECTED_SURFACE);
+    expect(styleOf("execution-sheet-row-beep-selection").backgroundColor).toBeUndefined(); // Point B du 26/11/2026.
   });
 
   /**
@@ -2691,6 +2735,8 @@ describe("ExecutionParametersSheet — PRE-4 story 3.3", () => {
     expect(valueOf("execution-sheet-pause")).toBe("0″");
     expect(cadenceText()).toBe("Sans");
     chooseMode("Répétitions");
+    // Point D du 26/11/2026 : aucune Cible par défaut en Répétitions (« — ») — saisie avant le ✓.
+    enterExecutionSheetValue("execution-sheet-target", 10, "integer");
     validate();
     expect(applied(onApply)).toMatchObject({ sideMode: "UNILATERAL", series: { pauseSeconds: 0 } });
   });
@@ -2804,7 +2850,7 @@ describe("ExecutionParametersSheet — PRE-4 story 3.3", () => {
     for (const [field, rowID] of rows) {
       expect(styleOf(`${rowID}-selection`).backgroundColor).toBeUndefined();
       openExecutionSheetField(`execution-sheet-${field}`);
-      expect(styleOf(`${rowID}-selection`).backgroundColor).toBe(SELECTED_SURFACE);
+      expect(styleOf(`${rowID}-selection`).backgroundColor).toBeUndefined(); // Point B du 26/11/2026 : ligne non colorée au focus [SELECTED_SURFACE — remplacé].
       expect(styleOf(`${rowID}-selection`).borderRadius).toBe(12);
       for (const [, other] of rows) {
         if (other !== rowID) expect(styleOf(`${other}-selection`).backgroundColor).toBeUndefined();
@@ -2855,11 +2901,12 @@ describe("ExecutionParametersSheet — PRE-4 story 3.3", () => {
       fireEvent.press(screen.getByTestId(`${CADENCE_CONTROL}-OTHER`));
       fireEvent(get("execution-sheet-beep-input"), "focus");
       openExecutionSheetField("execution-sheet-target");
-      expect(query("execution-sheet-beep-input")).toBeNull();
+      expect(get("execution-sheet-beep").props.accessibilityState).toMatchObject({ selected: false }); // Point C du 26/11/2026 [`toBeNull` — remplacé].
       expect(query("execution-sheet-target-panel")).toBeNull();
       closeExecutionSheetField("execution-sheet-target");
       expect(text("execution-sheet-target-value")).toBe("10 rép.");
-      expect(cadenceText()).toBe("Sans");
+      // Point C du 26/11/2026 : Autre reste choisi, en attente de sa valeur (« — », fond rouge). [« Sans » — remplacé.]
+      expect(cadenceText()).toBe("Autre");
     }));
 
   it("PRE4-3.3/AC6 — re-choisir « variables », tableau replié : le tableau reste replié, rien n'est modifié", () => {
@@ -3121,13 +3168,16 @@ describe("ExecutionParametersSheet — PRE-4 story 3.5", () => {
       expect(sheetValidateDisabled()).toBe(false);
     }));
 
-  it("PRE4-3.5/AC4 — Durée à « — » passée en Répétitions : Cible initiale 1 (recette PRE-9 n° 1), saisie sur « 1 »", () =>
+  // [Cible initiale 1 (recette PRE-9 n° 1), saisie sur « 1 » — remplacé le 26/11/2026 (recette iPhone de l'après-midi, point D, Hermann :
+  // « ne pas mettre par défaut "1 rép." pour le nombre de répétitions, mais un cadre fond rouge avec un trait »).]
+  it("PRE4-3.5/AC4, 26/11/2026 (point D) — Durée à « — » passée en Répétitions : Cible à renseigner (« — », fond rouge, ✓ indisponible), saisie vide", () =>
     withPlatform("ios", () => {
       renderSheet(params({ series: { kind: "UNIFORM", count: 3, target: unsetTarget(), pauseSeconds: 15, loadKg: 0, workPhases: [] } }));
       chooseExecutionMode("Répétitions");
-      expect(shown()).toBe("1 rép.");
+      expect(shown()).toBe("—");
+      expect(screen.getByTestId("execution-sheet-validate").props.accessibilityState).toMatchObject({ disabled: true });
       openExecutionSheetField(TARGET);
-      expect(shown()).toBe("1");
+      expect(shown()).toBe("0");
     }));
 
   it("PRE4-3.5/AC5 — bornes : 1 et 100 atteignables ; 0 ramené à 1, 101 ramené à 100 (trois chiffres au plus)", () =>
@@ -3216,7 +3266,8 @@ describe("ExecutionParametersSheet — PRE-4 story 3.6 (Q44)", () => {
     expect(cellValue(1)).toBe("12 rép.");
     expect(groupBackground()).toBeUndefined();
     openCell(1);
-    expect(groupBackground()).toBe("#F2F2FF");
+    // Point B du 26/11/2026 : pendant la saisie d'une cellule, le tableau n'est pas surligné ; il l'est après (action dans le tableau). [« #F2F2FF » — remplacé.]
+    expect(groupBackground()).toBeUndefined();
     closeCell(1);
     expect(groupBackground()).toBe("#F2F2FF");
     fireEvent.press(screen.getByTestId(`${CADENCE_CONTROL}-OTHER`));
@@ -3233,7 +3284,7 @@ describe("ExecutionParametersSheet — PRE-4 story 3.6 (Q44)", () => {
     fireEvent.press(screen.getByTestId(`${CADENCE_CONTROL}-OTHER`));
     fireEvent(screen.getByTestId("execution-sheet-beep-input", hidden), "focus");
     openCell(2);
-    expect(screen.queryByTestId("execution-sheet-beep-input", hidden)).toBeNull();
+    expect(screen.getByTestId("execution-sheet-beep", hidden).props.accessibilityState).toMatchObject({ selected: false }); // Point C du 26/11/2026 [`toBeNull` — remplacé].
     expect(cellBackground(targetID(2))).toBe("#EAEAFF");
     expect(screen.queryAllByTestId(/-panel$/)).toHaveLength(0);
   });
@@ -3397,6 +3448,8 @@ describe("ExecutionParametersSheet — PRE-4 story 3.6 (Q44)", () => {
   });
 
   it("PRE4-3.6/AC9 — Q29 (report de 3.2 clos en 4.2), PRE5-2.5, RC-6 : bilatéral, N ≥ 2 — Enchainement (menu d'Avec) et Avec re-choisis sans changement : `Annuler` reste valable", () => {
+    // D-607 (D-572 point 1) : déroulant PRE-7 B.3 conservé hors iOS (menu natif sur iOS) — vérifié ici sur Android.
+    useDropdownPlatform();
     renderSheet(variableSheet([[30, 10], [45, 20], [60, 30]], "DURATION", { sideMode: "RIGHT_LEFT", sideRecoverySeconds: 5 }));
     fireEvent.press(screen.getByTestId("execution-sheet-table-row-2-remove"));
     const undoAvailable = () => screen.queryByTestId("execution-sheet-adjusted-undo", hidden) !== null;
@@ -3419,7 +3472,7 @@ describe("ExecutionParametersSheet — PRE-4 story 3.6 (Q44)", () => {
     fireEvent(screen.getByTestId("execution-sheet-beep-input", hidden), "focus");
     fireEvent.press(screen.getByTestId("execution-sheet-table-row-2-remove"));
     expect(rowCount()).toBe(3);
-    expect(screen.queryByTestId("execution-sheet-beep-input", hidden)).toBeNull();
+    expect(screen.getByTestId("execution-sheet-beep", hidden).props.accessibilityState).toMatchObject({ selected: false }); // Point C du 26/11/2026 [`toBeNull` — remplacé].
     expect(screen.queryByTestId("execution-sheet-adjusted")).toBeNull();
     openCell(3);
     expect(cellBackground(targetID(3))).toBe("#EAEAFF");
@@ -3527,7 +3580,7 @@ describe("ExecutionParametersSheet — PRE-4 story 3.6 (Q44)", () => {
     for (const id of [targetID(1), "execution-sheet-table-row-1-pause"]) {
       expect(StyleSheet.flatten(screen.getByTestId(`${id}-cell`, hidden).props.style)).toMatchObject({ width: 71 });
       const { drawn, touch } = extent(id);
-      expect([drawn[0], drawn[1], touch[1]]).toEqual(["100%", 24, 36]);
+      expect([drawn[0], drawn[1], touch[1]]).toEqual(["100%", 32, 36]); // Recette iPhone du 28/11/2026 (textes à 13, cadres à 32).
     }
     const cell = screen.getByTestId(targetID(2));
     expect(cell.props.accessibilityLabel).toBe("Série 2, Durée");
@@ -3707,8 +3760,8 @@ describe("ExecutionParametersSheet — PRE-4 story 3.7", () => {
     // symbole devant la valeur, titre inchangé.
     const reps = renderSheetView(params({ mode: "REPETITIONS", series: { kind: "UNIFORM", count: 3, target: numberTarget(10), pauseSeconds: 15, loadKg: 0, workPhases: [] } }));
     expect(readOnlyText()).toBe(TOTAL_NOT_CALCULABLE);
-    tap("execution-sheet-beep-increment");
-    tap("execution-sheet-beep-increment");
+    // Point C du 26/11/2026 : Autre s'ouvre vide — 2 s saisi directement. [Deux appuis « + » — remplacés.]
+    enterExecutionSheetValue("execution-sheet-beep", 2);
     expect(totalLabelText()).toBe("Durée de l’exercice");
     expect(readOnlyText()).toBe(`≈ ${formatPhraseDuration(3 * (10 * 2 + 15))}`);
     reps.unmount();
@@ -4198,7 +4251,15 @@ describe("ExecutionParametersSheet — PRE-4 story 3.8", () => {
     // Formats — saisie par la modale (décision de Hermann du 16/11/2026 : exercice en boucle, « tours identiques / variables ») : le
     // décompte en tours de la ligne « Séries » est la seule exception à « Tour » (libellés `roundCount*`).
     const sheet = strings.executionParameters.sheet;
-    const rounds: readonly string[] = [sheet.roundCountUniform, sheet.roundCountUniformSingular, sheet.roundCountVariable, sheet.roundCountVariableSingular];
+    // D-607 / D-608 (Hermann, 25-26/11/2026) : libellés AMRAP « Nombre de répétitions par tour » et « Durée par tour », mots de Hermann.
+    const rounds: readonly string[] = [
+      sheet.roundCountUniform,
+      sheet.roundCountUniformSingular,
+      sheet.roundCountVariable,
+      sheet.roundCountVariableSingular,
+      sheet.repetitionsPerRound,
+      sheet.durationPerRound,
+    ];
     expect(lexicon.filter((value) => value.includes("'") || (FORBIDDEN.test(value) && !rounds.includes(value)))).toEqual([]);
   });
 
@@ -4418,15 +4479,17 @@ describe("ExecutionParametersSheet — PRE-4 story 3.8", () => {
       // `inline` de la ligne « Phases de l'exercice », même exception. PRE-7 B.3 (B5) : le
       // déclencheur du déroulant de l'Enchainement est la vue de taille fixe (146 × 26) elle-même.
       const inlineSegmented = [
-        ":26",
-        "execution-sheet-cadence-control:32",
-        "execution-sheet-load-control:32",
-        "execution-sheet-mode-control:32",
-        "execution-sheet-phases-control:32",
-        "execution-sheet-series-type-control:32",
-        "execution-sheet-side-control:32",
-        "execution-sheet-side-order-menu:26",
-        "execution-sheet-stop-condition-control:32",
+        ":32",
+        // Point C du 26/11/2026 : valeur personnalisée de la Cadence dans l'option Autre, champ à la hauteur d'une option (26), comme la charge commune.
+        "execution-sheet-beep:32",
+        "execution-sheet-cadence-control:38",
+        "execution-sheet-load-control:38",
+        "execution-sheet-mode-control:38",
+        // [« execution-sheet-phases-control:32 » — retiré le 26/11/2026 par D-608 (D-573 point 6) : sans phases, aucune ligne.]
+        "execution-sheet-series-type-control:38",
+        "execution-sheet-side-control:38",
+        "execution-sheet-side-order-menu:32",
+        "execution-sheet-stop-condition-control:38",
       ];
       const tableRows = [`execution-sheet-table-row-1:${TABLE_ROW_HEIGHT}`, `execution-sheet-table-row-2:${TABLE_ROW_HEIGHT}`];
       const atRest = [...inlineSegmented, ...tableRows];
@@ -4483,7 +4546,8 @@ describe("ExecutionParametersSheet — PRE-5 story 2.4", () => {
     });
 
   it("PRE5-2.4/AC1, PRE-9 (01/11, point 3) — blocs dans l'ordre Exécution ; Phases du mouvement ; Séries ; Côtés ; Cadence et durée (Récupération : Exercice de Séance seulement, `ExecutionParametersSheet.recovery.test.tsx`), enfants directs de l'hôte des panneaux ; fond #EFF0F2, contour blanc de 1, rayon 12, espacés de 8 ; chaque ligne dans son cadre", () => {
-    renderSheet(params({ sideMode: "RIGHT_LEFT", sideRecoverySeconds: 10, cadenceBeepIntervalSeconds: 2 }));
+    // D-608 (D-573 point 6, 26/11/2026) : le bloc des phases n'existe qu'avec des phases. [Exercice sans phases — remplacé.]
+    renderSheet({ ...twoPhases(), sideMode: "RIGHT_LEFT", sideRecoverySeconds: 10, cadenceBeepIntervalSeconds: 2 });
     // PRE-5 story 2.5 (AC4) : Compte à rebours et Fin, repliés, sont d'abord dépliés.
     showSignals();
     const host = get("execution-sheet-panel-host");
@@ -4537,8 +4601,8 @@ describe("ExecutionParametersSheet — PRE-5 story 2.4", () => {
     // Mouvement), aucun bloc Récupération ; le bloc 6 est couvert par `ExecutionParametersSheet.recovery.test.tsx`.
     expect(query("execution-sheet-frame-recovery")).toBeNull();
     // Libellés de ligne Inter Regular 12 (PR-03), plus petits que les valeurs.
-    expect(StyleSheet.flatten(screen.getByText("Condition d’arrêt").props.style)).toMatchObject({ fontSize: 12, fontWeight: "400" });
-    expect(StyleSheet.flatten(screen.getByText("Séries").props.style)).toMatchObject({ fontSize: 12, fontWeight: "400" });
+    expect(StyleSheet.flatten(screen.getByText("Condition d’arrêt").props.style)).toMatchObject({ fontSize: 13, fontWeight: "400" }); // Recette iPhone du 28/11/2026 (textes à 13, cadres à 32).
+    expect(StyleSheet.flatten(screen.getByText("Séries").props.style)).toMatchObject({ fontSize: 13, fontWeight: "400" }); // Recette iPhone du 28/11/2026 (textes à 13, cadres à 32).
   });
 
   // [PRE5-2.4/AC2 — repère unique des panneaux des roues de la Cible commune et de la Durée de l'exercice :
@@ -4549,7 +4613,7 @@ describe("ExecutionParametersSheet — PRE-5 story 2.4", () => {
       renderSheet(params());
       expect(stopSelected()).toBe("TARGET");
       expect(["FAILURE", "TARGET"].map((value) => get(`${STOP_CONTROL}-${value}`).props.accessibilityLabel)).toEqual(["À l’échec", "À l’objectif"]);
-      expect(StyleSheet.flatten(get(STOP_CONTROL).props.style)).toMatchObject({ width: 220, height: 32 });
+      expect(StyleSheet.flatten(get(STOP_CONTROL).props.style)).toMatchObject({ width: 196, height: 38 }); // Recette iPhone du 28/11/2026 (textes à 13, cadres à 32).
       expect(get("execution-sheet-row-target")).toBeTruthy();
       fireEvent.press(screen.getByTestId("execution-sheet-target-value"));
       expect(query("duration-wheel-failure-option")).toBeNull();
@@ -4617,7 +4681,7 @@ describe("ExecutionParametersSheet — PRE-5 story 2.4", () => {
     expect(get(STOP_CONTROL).props.accessibilityLabel).toBe("Condition d’arrêt, À l’objectif et à l’échec");
     expect(derivedOptions()).toEqual(["MIXED"]);
     expect(within(get(STOP_CONTROL)).getByText("À l’objectif et à l’échec", hidden)).toBeTruthy();
-    expect(styleOf(STOP_CONTROL).width).toBe(220);
+    expect(styleOf(STOP_CONTROL).width).toBe(196); // Recette iPhone du 28/11/2026 (textes à 13, cadres à 32).
     // La cellule 1 revient à 30 s : détail homogène, toujours en Variables (N = 3) — deux
     // options en lecture seule, À la cible sélectionnée.
     chooseCellTarget(1, 30);
@@ -4626,7 +4690,7 @@ describe("ExecutionParametersSheet — PRE-5 story 2.4", () => {
     expect(get(STOP_CONTROL).props.accessibilityRole).toBe("text");
     expect(get(STOP_CONTROL).props.accessibilityLabel).toBe("Condition d’arrêt, À l’objectif");
     expect(derivedOptions()).toEqual(["FAILURE", "TARGET"]);
-    expect(styleOf(STOP_CONTROL).width).toBe(220);
+    expect(styleOf(STOP_CONTROL).width).toBe(196); // Recette iPhone du 28/11/2026 (textes à 13, cadres à 32).
   });
 
   // [« — », annoncé « Condition d’arrêt, aucune valeur », de rôle texte — remplacé le 16/11/2026 (recette, Autres constats a et b,
@@ -4744,15 +4808,15 @@ describe("ExecutionParametersSheet — PRE-5 story 2.6", () => {
       expect(styleOf(`execution-sheet-table-row-${row}`)).toMatchObject({ height: 36, borderTopWidth: 1 });
       for (const column of ["target", "pause"] as const) {
         expect(styleOf(`${cell(row, column)}-cell`)).toMatchObject({ width: 71, flexShrink: 1 });
-        expect(styleOf(cell(row, column))).toMatchObject({ width: "100%", minHeight: 24, borderRadius: 8 });
+        expect(styleOf(cell(row, column))).toMatchObject({ width: "100%", minHeight: 32, borderRadius: 8 }); // Recette iPhone du 28/11/2026 (textes à 13, cadres à 32).
       }
     }
     const header = get("execution-sheet-table-header");
     expect(StyleSheet.flatten(header.props.style)).toMatchObject({ minHeight: 32 });
     const headers = within(header).getAllByText(/^(Durée|Pause)$/);
     expect(headers.map((node) => StyleSheet.flatten(node.props.style)).map((style) => [style.width, style.textAlign, style.fontSize, style.color])).toEqual([
-      [71, "center", 12, "#595E66"],
-      [71, "center", 12, "#595E66"],
+      [71, "center", 13, "#595E66"],
+      [71, "center", 13, "#595E66"],
     ]);
     // La ligne « Type de série » (nombre de séries compris, RC-15) et les autres lignes de la Feuille restent à 44.
     expect(styleOf("execution-sheet-row-series-type-line")).toMatchObject({ minHeight: 44 });
@@ -4768,7 +4832,7 @@ describe("ExecutionParametersSheet — PRE-5 story 2.6", () => {
     expect(query("execution-sheet-cell-panel")).toBeNull();
     expect(active(2, "target")).toBe(true);
     expect(active(1, "target")).toBe(false);
-    expect(styleOf("execution-sheet-variable-group").backgroundColor).toBe("#F2F2FF");
+    expect(styleOf("execution-sheet-variable-group").backgroundColor).toBeUndefined(); // Point B du 26/11/2026 : tableau non surligné pendant la saisie d'une cellule [« #F2F2FF » — remplacé].
     showExecutionSheetKeyboard();
     fireEvent.press(get("execution-sheet-keyboard-failure"));
     blurCell(2, "target");
@@ -4789,14 +4853,14 @@ describe("ExecutionParametersSheet — PRE-5 story 2.6", () => {
     focusCell(1, "pause");
     typeInExecutionSheetCell(cell(1, "pause"), "11");
     expect(valueOf(cell(1, "pause"))).toBe("00:11");
-    expect(styleOf("execution-sheet-variable-group").backgroundColor).toBe("#F2F2FF");
+    expect(styleOf("execution-sheet-variable-group").backgroundColor).toBeUndefined(); // Point B du 26/11/2026 : tableau non surligné pendant la saisie d'une cellule [« #F2F2FF » — remplacé].
     // Système : la Pause perd le focus, la Cible de la ligne 2 le prend.
     blurCell(1, "pause");
     focusCell(2, "target");
     expect(active(1, "pause")).toBe(false);
     expect(active(2, "target")).toBe(true);
     expect(valueOf(cell(1, "pause"))).toBe("11″");
-    expect(styleOf("execution-sheet-variable-group").backgroundColor).toBe("#F2F2FF");
+    expect(styleOf("execution-sheet-variable-group").backgroundColor).toBeUndefined(); // Point B du 26/11/2026 : tableau non surligné pendant la saisie d'une cellule [« #F2F2FF » — remplacé].
     // Un champ hors tableau (N, [± — remplacé le 06/11/2026, décision de Hermann (constat c) : saisie au clavier]) prend la saisie dans le même geste et désélectionne le tableau.
     openExecutionSheetField("execution-sheet-series");
     blurCell(2, "target");
@@ -4943,9 +5007,10 @@ describe("ExecutionParametersSheet — PRE-5 story 2.2", () => {
     expect(screen.getByTestId("execution-sheet-load-control-WITH-invalid-surface", { includeHiddenElements: true })).toBeTruthy();
     expect(get("execution-sheet-validate").props.accessibilityState).toMatchObject({ disabled: true });
     expect(get(input(UNIFORM)).props.keyboardType).toBe("decimal-pad");
-    // Recette du 19/10 : barre rendue par la Feuille (RC-1). Recette du 20/10 (RC-14) : Avec
-    // demande le focus de la charge commune ; le champ est actif quand le focus natif arrive.
-    expect(get(input(UNIFORM)).props.inputAccessoryViewID).toBeUndefined();
+    // Recette du 20/10 (RC-14) : Avec demande le focus de la charge commune ; le champ est actif quand le focus natif arrive.
+    // Recette du 26/11/2026 (soir) : barre native rattachée au champ (`inputAccessoryViewID`). [Attente remplacée : aucun
+    // identifiant, barre rendue par la Feuille (RC-1).]
+    expect(get(input(UNIFORM)).props.inputAccessoryViewID).toEqual(expect.stringMatching(/^keyboard-bar-/u));
     expect(get(UNIFORM).props.accessibilityState).toMatchObject({ selected: false });
     // Recette du 16/11/2026 (mq-charge-rouge, Hermann : « Il doit avoir un fond rouge et sans liseré ») : au focus, fond rouge tant que la
     // charge reste à renseigner ; pas de cadre rouge. [Fond #EAEAFF au focus — remplacé.]
@@ -5056,9 +5121,9 @@ describe("ExecutionParametersSheet — PRE-5 story 2.2", () => {
     const { onApply } = renderSheet(variableLoads([0, 20, 5, 6, 7, 8]));
     expect(within(get("execution-sheet-table-header")).getByText("Charge", hidden)).toBeTruthy();
     // Largeur de la colonne de 71 (qui peut rétrécir), cellule 24 de haut, cible tactile de 36.
-    expect(styleOf(cell(1))).toMatchObject({ width: "100%", minHeight: 24, borderRadius: 8 });
+    expect(styleOf(cell(1))).toMatchObject({ width: "100%", minHeight: 32, borderRadius: 8 }); // Recette iPhone du 28/11/2026 (textes à 13, cadres à 32).
     expect(styleOf("execution-sheet-table-row-1-load-cell")).toMatchObject({ width: 71, flexShrink: 1 });
-    expect(get(cell(1)).props.hitSlop).toEqual({ top: 6, bottom: 6 });
+    expect(get(cell(1)).props.hitSlop).toEqual({ top: 2, bottom: 2 }); // Recette iPhone du 28/11/2026 (textes à 13, cadres à 32).
     expect([1, 2, 6].map((row) => shown(cell(row)))).toEqual(["0 kg", "20 kg", "8 kg"]);
     expect(get(cell(2)).props.accessibilityLabel).toBe("Série 2, charge");
     const target = (row: number) => `execution-sheet-table-row-${row}-target`;
@@ -5069,7 +5134,7 @@ describe("ExecutionParametersSheet — PRE-5 story 2.2", () => {
     expect(get("execution-sheet-keyboard-previous").props.accessibilityState).toMatchObject({ disabled: true });
     expect(get("execution-sheet-keyboard-next").props.accessibilityState).toMatchObject({ disabled: false });
     // Le focus d'une cellule sélectionne le tableau (Q40).
-    expect(styleOf("execution-sheet-variable-group").backgroundColor).toBe("#F2F2FF");
+    expect(styleOf("execution-sheet-variable-group").backgroundColor).toBeUndefined(); // Point B du 26/11/2026 : tableau non surligné pendant la saisie d'une cellule [« #F2F2FF » — remplacé].
     // Ligne 1 de gauche à droite : Cible → Pause → Charge, puis Cible de la ligne 2.
     fireEvent.press(get("execution-sheet-keyboard-next"));
     expect(activeCell(pause(1))).toBe(true);
@@ -5174,22 +5239,31 @@ describe("ExecutionParametersSheet — PRE-5 story 2.2", () => {
     expect(ids).toHaveLength(6);
   });
 
-  it("Recette du 19/10, RC-1 — barre rendue par la Feuille (dans son cadre modal, au bas de la Modal) seulement clavier affiché pour un champ Charge ; maintenue d'une cellule à l'autre ; masquée clavier rangé", () => {
+  // [Remplacé le 26/11/2026 (soir) — recette iPhone, Hermann : « La barre d'options du clavier n'est pas synchronisée » : test
+  // « RC-1 — barre rendue par la Feuille (au bas de la Modal, position absolue) seulement clavier affiché » remplacé par la barre
+  // native rattachée à chaque champ, qu'iOS affiche et anime avec le clavier.]
+  it("Recette du 26/11/2026 (soir) — barre native rattachée au champ Charge (`InputAccessoryView`, même identifiant que `inputAccessoryViewID`), désignée pour le seul champ actif ; d'une cellule à l'autre, la barre suit le champ", () => {
     renderSheet(variableLoads([10, 20]));
     expect(query("execution-sheet-keyboard-bar")).toBeNull();
     focus(cell(1));
-    // Clavier pas encore affiché : pas de barre posée sur la Feuille.
-    expect(query("execution-sheet-keyboard-bar")).toBeNull();
     keyboard.show();
-    expect(within(get("execution-sheet")).getByTestId("execution-sheet-keyboard-bar", hidden)).toBeTruthy();
-    expect(styleOf("execution-sheet-keyboard-bar-host")).toMatchObject({ position: "absolute", left: 0, right: 0, bottom: 0 });
+    const accessoryHost = () => {
+      let node: TestNode | null = get("execution-sheet-keyboard-bar") as unknown as TestNode;
+      while (node !== null && !(typeof node.props.nativeID === "string" && node.props.nativeID.startsWith("keyboard-bar-"))) node = node.parent;
+      return node?.props.nativeID;
+    };
+    expect(accessoryHost()).toBe(get(`${cell(1)}-input`).props.inputAccessoryViewID);
+    // Plus de position absolue ni de translation : iOS place la barre.
+    expect(styleOf("execution-sheet-keyboard-bar-host").position).toBeUndefined();
     // Recette iPhone du 29/10/2026 : marges 8 (barre de 52) et fond du clavier iOS 26 (Figma `9295:43707`).
     expect(styleOf("execution-sheet-keyboard-bar")).toMatchObject({ minHeight: 52, paddingVertical: 8, backgroundColor: "#E1E4E8" });
-    // Toucher direct d'une autre cellule (sortie puis prise de focus) : la barre reste.
+    // Toucher direct d'une autre cellule (sortie puis prise de focus) : la barre du nouveau champ.
     blur(cell(1));
-    expect(query("execution-sheet-keyboard-bar")).not.toBeNull();
     focus(cell(2));
+    expect(accessoryHost()).toBe(get(`${cell(2)}-input`).props.inputAccessoryViewID);
+    expect(get(`${cell(2)}-input`).props.inputAccessoryViewID).not.toBe(get(`${cell(1)}-input`).props.inputAccessoryViewID);
     expect(get("execution-sheet-keyboard-previous").props.accessibilityState).toMatchObject({ disabled: false });
+    blur(cell(2));
     keyboard.hide();
     expect(query("execution-sheet-keyboard-bar")).toBeNull();
   });
@@ -5549,13 +5623,16 @@ describe("ExecutionParametersSheet — PRE-5 story 2.5", () => {
   // Recette du 19/10 (RC-6) : remplace le test « Repli » de la story 2.5 (chevron d'Avec
   // repliant Enchainement et Pause entre les côtés) — la frame `9462:18987` n'a plus ce repli.
   it("RC-6 — Changement de côté porte l'Enchainement : aucune ligne Enchainement ni chevron de repli ; Pause entre les côtés visible sous Avec ; Avec (146) porte la notation, Sans (62) (RC-12) ; choix par le menu, `setSideOrder` seulement si différent", () => {
+    // D-607 (D-572 point 1) : déroulant PRE-7 B.3 conservé hors iOS (menu natif sur iOS) — vérifié ici sur Android.
+    useDropdownPlatform();
     const { onApply } = renderSheet(params({ sideMode: "RIGHT_LEFT", sideOrder: "BY_SIDE", sideRecoverySeconds: 12 }), 20);
     expect(query("execution-sheet-row-order")).toBeNull();
     expect(screen.queryByText("Enchainement", hidden)).toBeNull();
     expect(query(sideChevron)).toBeNull();
     expect(sideRows()).toEqual({ order: true, recovery: true });
     const side = get(SIDE_CONTROL);
-    expect(StyleSheet.flatten(side.props.style)).toMatchObject({ width: 174 }); // 216 avant le 01/11/2026 (Avec de 104)
+    // 216 avant le 01/11/2026 ; 174 (Avec de 104) avant le 27/11/2026 (recette iPhone du 26/11 au soir : Avec de 116).
+    expect(StyleSheet.flatten(side.props.style)).toMatchObject({ width: 198 }); // Recette iPhone du 28/11/2026 (textes à 13, cadres à 32).
     expect(within(side).getByTestId(ORDER_MENU)).toBeTruthy();
     expect(within(get(ORDER_MENU)).getByText("DD… → GG…", hidden)).toBeTruthy();
     expect(get(`${SIDE_CONTROL}-WITH`).props.accessibilityLabel).toBe("Avec, Chaque série d’un côté, puis chaque série de l’autre");
@@ -5588,10 +5665,11 @@ describe("ExecutionParametersSheet — PRE-5 story 2.5", () => {
     expect(query(sideChevron)).toBeNull();
     expect(get(`${SIDE_CONTROL}-WITH`).props.accessibilityLabel).toBe("Avec");
     // La ligne réserve la place du segmenté le plus large, segmenté aligné à droite.
-    expect(flat("execution-sheet-side-control-slot")).toMatchObject({ minWidth: 186, flexDirection: "row", justifyContent: "flex-end", alignItems: "center" });
+    expect(flat("execution-sheet-side-control-slot")).toMatchObject({ minWidth: 198, flexDirection: "row", justifyContent: "flex-end", alignItems: "center" }); // Recette iPhone du 28/11/2026 (textes à 13, cadres à 32).
     chooseSide("Avec");
-    // Depuis le 01/11/2026 (ordre de Hermann, point 5) : Avec adapté au contenu, 104 pour « DD… → GG… ».
-    expect(widths()).toEqual({ control: 174, with: 104, without: 62 });
+    // Depuis le 01/11/2026 (ordre de Hermann, point 5) : Avec adapté au contenu, 104 pour « DD… → GG… » [116 depuis le 27/11/2026,
+    // recette iPhone du 26/11 au soir : « le cadre de l'option DD..-> GG.. est trop étroit »].
+    expect(widths()).toEqual({ control: 198, with: 128, without: 62 }); // Recette iPhone du 28/11/2026 (textes à 13, cadres à 32).
     expect(within(get(ORDER_MENU)).getByText("DD… → GG…", hidden)).toBeTruthy();
     expect(within(get(SIDE_CONTROL)).queryByText("Avec", hidden)).toBeNull();
     chooseSide("Sans");
@@ -5627,7 +5705,7 @@ describe("ExecutionParametersSheet — PRE-5 story 2.5", () => {
           line: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", minHeight: 44 },
         });
         const control = within(line).getByTestId(controlID, hidden);
-        expect({ rowID, alignSelf: flat(control).alignSelf, height: flat(control).height }).toEqual({ rowID, alignSelf: "center", height: 32 });
+        expect({ rowID, alignSelf: flat(control).alignSelf, height: flat(control).height }).toEqual({ rowID, alignSelf: "center", height: 38 }); // Recette iPhone du 28/11/2026 (textes à 13, cadres à 32).
         // Entre la ligne et le contrôle, aucun conteneur ne le décale verticalement.
         for (let node = control.parent; node !== null && node !== line; node = node.parent) {
           if (typeof node.type !== "string") continue;
@@ -5641,10 +5719,9 @@ describe("ExecutionParametersSheet — PRE-5 story 2.5", () => {
       }
     };
     check();
-    // Cadence, ± révélé par Autre : rendu sous la ligne, hors de `-line` ; centrage inchangé.
+    // [Cadence, ± révélé par Autre sous la ligne — remplacé le 26/11/2026 (point C) : le champ est dans l'option Autre, dans la ligne ; centrage inchangé.]
     fireEvent.press(get(`${CADENCE_CONTROL}-OTHER`));
-    expect(within(get("execution-sheet-row-beep-line")).queryByTestId("execution-sheet-beep-motion", hidden)).toBeNull();
-    expect(within(get("execution-sheet-row-beep")).getByTestId("execution-sheet-beep-motion", hidden)).toBeTruthy();
+    expect(within(get("execution-sheet-row-beep-line")).getByTestId("execution-sheet-beep", hidden)).toBeTruthy();
     check();
   });
 
@@ -5660,6 +5737,8 @@ describe("ExecutionParametersSheet — PRE-5 story 2.5", () => {
     }));
 
   it("PRE5-2.5/AC2, RC-6, PRE7-B.3 — Enchainement : déroulant de l'option Avec, rangées BY_SIDE puis BY_SERIES, notations exactes à flèche centrale ➜ (D-431, rétablies par RC-12), notation affichée en police réduite, nom accessible neutre ; effectif affiché ; masqué à N = 1 (Avec reprend son libellé, BY_SIDE écrit), conservé au retour à N ≥ 2", () => {
+    // D-607 (D-572 point 1) : déroulant PRE-7 B.3 conservé hors iOS (menu natif sur iOS) — vérifié ici sur Android.
+    useDropdownPlatform();
     const { onApply } = renderSheet(params({ sideMode: "RIGHT_LEFT", sideOrder: "BY_SIDE", sideRecoverySeconds: 10 }));
     // PRE-7 B.3 (B5) : rangées du déroulant, dans l'ordre D-431.
     fireEvent.press(get(ORDER_MENU));
@@ -5673,7 +5752,7 @@ describe("ExecutionParametersSheet — PRE-5 story 2.5", () => {
     ]);
     fireEvent.press(get(`${ORDER_PANEL}-outside`));
     // Ordre de Hermann du 01/11/2026, point 5 : taille standard des options (12), sans réduction.
-    expect(StyleSheet.flatten(get(`${ORDER_MENU}-notation`).props.style)).toMatchObject({ fontSize: 12, fontWeight: "600" });
+    expect(StyleSheet.flatten(get(`${ORDER_MENU}-notation`).props.style)).toMatchObject({ fontSize: 13, fontWeight: "600" }); // Recette iPhone du 28/11/2026 (textes à 13, cadres à 32).
     chooseOrder("Les deux côtés à chaque série");
     expect(orderText()).toBe("Les deux côtés à chaque série");
     tap("execution-sheet-series-decrement");
@@ -5712,34 +5791,37 @@ describe("ExecutionParametersSheet — PRE-5 story 2.5", () => {
     expect(query(`${CADENCE_CONTROL}-5`)).toBeNull();
     expect(query(`${CADENCE_CONTROL}-2`)).toBeNull();
     // Chaque option a la largeur de l'option Sans de la Charge (62).
-    expect(StyleSheet.flatten(control.props.style)).toMatchObject({ height: 32, width: 3 * 62 + 2 * 2 + 2 * 3 });
+    expect(StyleSheet.flatten(control.props.style)).toMatchObject({ height: 38, width: 3 * 62 + 2 * 2 + 2 * 3 }); // Recette iPhone du 28/11/2026 (textes à 13, cadres à 32).
   });
 
-  it("PRE5-2.5/AC3 — Autre : valeur inchangée, ± ouvert sous la ligne, Autre affiché ; fermeture → option de la valeur ; 1″ / Sans écrivent leur valeur et ferment le ± (RC-10) ; aucune valeur personnalisée mémorisée", () => {
+  // [« Autre : valeur inchangée, ± (puis champ) ouvert sous la ligne ; sortie sans frappe → option de la valeur » — remplacé le 26/11/2026
+  // (recette iPhone de l'après-midi, point C, Hermann : « Cadence « Autre » : même comportement que Charge. Aucun nouveau champ
+  // n'apparaît en dessous ; le focus se place sur le champ « Autre », vide, fond rouge, en attente d'une valeur au clavier »).]
+  it("PRE5-2.5/AC3, 26/11/2026 (point C) — Autre : champ dans l'option, vide (« — ») sur fond rouge ; sortie sans frappe : attente gardée ; 1″ / Sans écrivent leur valeur ; aucune valeur personnalisée mémorisée", () => {
     const { onApply } = renderSheet(params({ cadenceBeepIntervalSeconds: 0 }));
-    // [± révélé sous la ligne — remplacé le 06/11/2026, décision de Hermann (constat c) : saisie au clavier : champ clavier révélé et focalisé (focus simulé).]
     fireEvent.press(get(`${CADENCE_CONTROL}-OTHER`));
+    expect(within(get(CADENCE_CONTROL)).getByTestId("execution-sheet-beep", hidden)).toBeTruthy();
+    expect(get(`${CADENCE_CONTROL}-OTHER-invalid-surface`)).toBeTruthy();
+    expect(valueOf("execution-sheet-beep")).toBe("—");
     fireEvent(get("execution-sheet-beep-input"), "focus");
     expect(cadenceText()).toBe("Autre");
-    expect(valueOf("execution-sheet-beep")).toBe("00:00");
-    expect(within(get("execution-sheet-row-beep")).getByTestId("execution-sheet-beep", hidden)).toBeTruthy();
-    // Sortie sans frappe : Sans, valeur 0.
+    // Sortie sans frappe : Autre reste en attente, ✓ sans effet.
     closeExecutionSheetField("execution-sheet-beep");
-    expect(query("execution-sheet-beep-input")).toBeNull();
-    expect(cadenceText()).toBe("Sans");
-    // 7 s saisies (Autre, « Autre, 7 s »), puis 1 s par le segmenté, qui range la saisie.
+    expect(cadenceText()).toBe("Autre");
+    expect(valueOf("execution-sheet-beep")).toBe("—");
+    validate();
+    expect(onApply).not.toHaveBeenCalled();
+    // 7 s saisies (Autre, « Autre, 7 secondes »), puis 1 s par le segmenté.
     enterExecutionSheetValue("execution-sheet-beep", 7);
     expect(get(`${CADENCE_CONTROL}-OTHER`).props.accessibilityLabel).toBe("Autre, 7 secondes");
-    openExecutionSheetField("execution-sheet-beep");
     fireEvent.press(get(`${CADENCE_CONTROL}-1`));
     expect(query("execution-sheet-beep-input")).toBeNull();
     expect(cadenceText()).toBe("1″");
-    // Sans puis Autre : rien n'est restauré (7 s oublié).
+    // Sans puis Autre : rien n'est restauré (7 s oublié), champ vide.
     fireEvent.press(get(`${CADENCE_CONTROL}-NONE`));
     fireEvent.press(get(`${CADENCE_CONTROL}-OTHER`));
-    fireEvent(get("execution-sheet-beep-input"), "focus");
-    expect(valueOf("execution-sheet-beep")).toBe("00:00");
-    // 1 s pendant la saisie : écrit, saisie rangée.
+    expect(valueOf("execution-sheet-beep")).toBe("—");
+    // 1 s : écrit, attente levée.
     fireEvent.press(get(`${CADENCE_CONTROL}-1`));
     expect(query("execution-sheet-beep-input")).toBeNull();
     validate();
@@ -5921,12 +6003,12 @@ describe("ExecutionParametersSheet — PRE-5 story 2.7", () => {
       `${UNIFORM}-input`,
     ]);
     // Plein cadre de l'option (62 × 26, rayon 5), texte centré blanc Semi Bold 12, sans fond propre.
-    expect(styleOf(UNIFORM)).toMatchObject({ width: 62, height: 26, borderRadius: 5, alignItems: "center", justifyContent: "center" });
+    expect(styleOf(UNIFORM)).toMatchObject({ width: 62, height: 32, borderRadius: 5, alignItems: "center", justifyContent: "center" }); // Recette iPhone du 28/11/2026 (textes à 13, cadres à 32).
     // [Texte blanc, sans fond propre — remplacé le 16/11/2026 (recette mp-charge-vide, Hermann : « Charge avec - pas de liseré
     // rouge ») : charge à renseigner sur fond rouge clair, même clavier ouvert, « — » en texte primaire.]
     expect(styleOf(`${UNIFORM}-value`)).toMatchObject({
       textAlign: "center",
-      fontSize: 12,
+      fontSize: 13, // Recette iPhone du 28/11/2026 (textes à 13, cadres à 32).
       fontFamily: "Inter_600SemiBold",
       color: colors.primary,
     });
@@ -6215,18 +6297,18 @@ describe("ExecutionParametersSheet — PRE-5 story 2.7", () => {
     const flat = (testID: string) => StyleSheet.flatten(get(testID).props.style) ?? {};
     const widths = () => ({ option: flat(`${LOAD_CONTROL}-tile-WITH`).width, field: flat(UNIFORM).width, control: flat(LOAD_CONTROL).width });
     renderSheet(uniformLoad(99.75));
-    expect(widths()).toEqual({ option: 62, field: 62, control: 132 });
+    expect(widths()).toEqual({ option: 64, field: 64, control: 134 }); // Recette iPhone du 28/11/2026 (textes à 13, cadres à 32).
     screen.unmount();
     renderSheet(uniformLoad(487.75));
-    expect(widths()).toEqual({ option: 67, field: 67, control: 137 });
+    expect(widths()).toEqual({ option: 71, field: 71, control: 141 }); // Recette iPhone du 28/11/2026 (textes à 13, cadres à 32).
     screen.unmount();
     renderSheet(uniformLoad(20));
     focus(UNIFORM);
     type(UNIFORM, "1234567,25");
-    expect(widths()).toEqual({ option: 77, field: 77, control: 147 });
+    expect(widths()).toEqual({ option: 83, field: 83, control: 153 }); // Recette iPhone du 28/11/2026 (textes à 13, cadres à 32).
     blur(UNIFORM);
     expect(shown(UNIFORM)).toBe("1234567,25 kg");
-    expect(widths()).toEqual({ option: 95, field: 95, control: 165 });
+    expect(widths()).toEqual({ option: 102, field: 102, control: 172 }); // Recette iPhone du 28/11/2026 (textes à 13, cadres à 32).
     screen.unmount();
     renderSheet(variableLoads([20, 30]));
     expect(flat(`${LOAD_CONTROL}-tile-WITH`).width).toBe(62);
@@ -6501,11 +6583,15 @@ describe("ExecutionParametersSheet — D-434 (saisie au clavier des cellules)", 
     renderSheet(variable([[numberTarget(5), 0], [numberTarget(65), 90], [numberTarget(720), 30]]));
     expect([1, 2, 3].map((row) => shown(target(row)))).toEqual(["5″", "1′05″", "12′00″"]);
     expect([1, 2, 3].map((row) => shown(pause(row)))).toEqual(["0″", "1′30″", "30″"]);
-    const before = screen.UNSAFE_root.findAll((node) => typeof node.type === "string").length;
+    // Recette du 26/11/2026 (soir) : nœuds de la Feuille seulement (la barre native, rattachée au clavier, change avec le champ actif).
+    const sheetNodes = () => screen.UNSAFE_root.findAll((node) => typeof node.type === "string" && outsideKeyboardBar(node)).length;
+    const before = sheetNodes();
     focus(target(2));
     expect(shown(target(2))).toBe("01:05");
     expect(styleOf(target(2)).backgroundColor).toBe("#EAEAFF");
-    expect(screen.UNSAFE_root.findAll((node) => typeof node.type === "string").length).toBe(before);
+    // Recette iPhone du 26/11/2026 (soir) : seul le calque du liseré bleu du champ en saisie s'ajoute (aucun champ). [`before` — remplacé.]
+    expect(screen.getByTestId(`${target(2)}-focus-frame`)).toBeTruthy();
+    expect(sheetNodes()).toBe(before + 1);
     blur(target(2));
     focus(pause(2));
     expect(shown(pause(2))).toBe("01:30");
@@ -6774,7 +6860,8 @@ describe("ExecutionParametersSheet — PRE-7 story B.2", () => {
     // Libellé de l'option Autre, rendu à côté de sa zone de sélection : première option, ou dernière quand elle est
     // sélectionnée (contrôle segmenté du 04/11/2026, option choisie à droite).
     text: (() => {
-      const texts = within(get(CADENCE_CONTROL)).queryAllByText(/./u, hidden);
+      // Recette du 26/11/2026 (soir) : textes de l'option seulement (la barre native du champ Autre est affichée au-dessus du clavier).
+      const texts = within(get(CADENCE_CONTROL)).queryAllByText(/./u, hidden).filter(outsideKeyboardBar);
       const at = get(OTHER).props.accessibilityState?.selected === true ? texts.length - 1 : 0;
       return texts.slice(at, at + 1).map((node) => String(node.props.children));
     })(),
@@ -6821,8 +6908,13 @@ describe("ExecutionParametersSheet — PRE-7 story B.2", () => {
     fireEvent.press(get(OTHER));
     fireEvent(get("execution-sheet-beep-input"), "focus");
     expect(valueOf("execution-sheet-beep")).toBe("00:00");
-    expect(otherLabel()).toEqual({ text: ["Autre"], spoken: "Autre" });
+    // Point C du 26/11/2026 : sortie sans frappe — Autre reste en attente (« — », fond rouge), ✓ sans effet ; Sans lève l'attente.
+    // [« Autre » affiché, valeur 0 appliquée par la sortie — remplacé.]
     closeExecutionSheetField("execution-sheet-beep");
+    expect(valueOf("execution-sheet-beep")).toBe("—");
+    validate();
+    expect(onApply).not.toHaveBeenCalled();
+    fireEvent.press(get(`${CADENCE_CONTROL}-NONE`));
     validate();
     expect(applied(onApply).cadenceBeepIntervalSeconds).toBe(0);
   });
@@ -6903,7 +6995,22 @@ describe("ExecutionParametersSheet — PRE-9, ordre de Hermann du 01/11/2026 (po
     params({ sideMode: "RIGHT_LEFT", sideOrder: "BY_SIDE", sideRecoverySeconds: 10, ...overrides });
 
   it("point 3 — blocs Exécution → Phases du mouvement → Séries → Côtés → Cadence et durée (Récupération à venir) ; Séries commence par la ligne Séries", () => {
-    renderSheet(params());
+    // D-608 (D-573 point 6, 26/11/2026) : le bloc des phases n'existe qu'avec des phases. [Exercice sans phases — remplacé.]
+    renderSheet(
+      params({
+        series: {
+          kind: "UNIFORM",
+          count: 3,
+          target: numberTarget(9),
+          pauseSeconds: 15,
+          loadKg: 0,
+          workPhases: [
+            { id: 1, label: "A", durationSeconds: 6 },
+            { id: 2, label: "B", durationSeconds: 3 },
+          ],
+        },
+      }),
+    );
     const frames = get("execution-sheet-panel-host")
       .children.filter((child): child is ReturnType<typeof screen.getByTestId> => typeof child !== "string")
       .map((child) => String(child.props.testID))
@@ -6947,6 +7054,8 @@ describe("ExecutionParametersSheet — PRE-9, ordre de Hermann du 01/11/2026 (po
   });
 
   it("point 5 — « De chaque côté » sur une ligne ; Avec et déroulant : « DD… → GG… » par défaut (104), « DG → DG → … », taille 12 sans réduction ; libellés accessibles ; aucune Droite / Gauche", () => {
+    // D-607 (D-572 point 1) : déroulant PRE-7 B.3 conservé hors iOS (menu natif sur iOS) — vérifié ici sur Android.
+    useDropdownPlatform();
     const { onApply } = renderSheet(bilateral());
     const row = get("execution-sheet-row-side-line");
     expect(within(row).getByText("De chaque côté", hidden)).toBeTruthy();
@@ -6954,9 +7063,10 @@ describe("ExecutionParametersSheet — PRE-9, ordre de Hermann du 01/11/2026 (po
     expect(get(SIDE).props.accessibilityLabel).toBe("De chaque côté");
     // Défaut BY_SIDE : notation dans l'option Avec, largeur adaptée au contenu (104, Figma `9462:18978`).
     expect(get(`${MENU}-notation`).props.children).toBe("DD… → GG…");
-    expect(flat(`${MENU}-notation`)).toMatchObject({ fontSize: 12, fontWeight: "600" });
-    expect(flat(`${SIDE}-tile-WITH`).width).toBe(104);
-    expect(flat(MENU)).toMatchObject({ width: 104, height: 26 });
+    expect(flat(`${MENU}-notation`)).toMatchObject({ fontSize: 13, fontWeight: "600" }); // Recette iPhone du 28/11/2026 (textes à 13, cadres à 32).
+    // [104 — remplacé le 27/11/2026 (recette iPhone du 26/11 au soir, « cadre trop étroit ») : 116.]
+    expect(flat(`${SIDE}-tile-WITH`).width).toBe(128); // Recette iPhone du 28/11/2026 (textes à 13, cadres à 32).
+    expect(flat(MENU)).toMatchObject({ width: 128, height: 32 }); // Recette iPhone du 28/11/2026 (textes à 13, cadres à 32).
     expect(get(`${SIDE}-WITH`).props.accessibilityLabel).toBe("Avec, Chaque série d’un côté, puis chaque série de l’autre");
     expect(get(MENU).props.accessibilityValue).toEqual({ text: "Chaque série d’un côté, puis chaque série de l’autre" });
     // Déroulant : mêmes notations, même taille, libellés accessibles.
@@ -6967,14 +7077,14 @@ describe("ExecutionParametersSheet — PRE-9, ordre de Hermann du 01/11/2026 (po
       "Les deux côtés à chaque série",
     ]);
     expect(["BY_SIDE", "BY_SERIES"].map((order) => get(`${MENU}-${order}-notation`).props.children)).toEqual(["DD… → GG…", "DG → DG → …"]);
-    expect(["BY_SIDE", "BY_SERIES"].map((order) => flat(`${MENU}-${order}-notation`).fontSize)).toEqual([12, 12]);
-    expect(flat(`${MENU}-menu`).width).toBe(104);
+    expect(["BY_SIDE", "BY_SERIES"].map((order) => flat(`${MENU}-${order}-notation`).fontSize)).toEqual([13, 13]); // Recette iPhone du 28/11/2026 (textes à 13, cadres à 32).
+    expect(flat(`${MENU}-menu`).width).toBe(128); // Recette iPhone du 28/11/2026 (textes à 13, cadres à 32).
     fireEvent.press(get(`${MENU}-BY_SERIES`));
     expect(get(`${MENU}-notation`).props.children).toBe("DG → DG → …");
     expect(get(`${SIDE}-WITH`).props.accessibilityLabel).toBe("Avec, Les deux côtés à chaque série");
-    // Le contenu plus long élargit l'option ; la place réservée de la ligne ne change pas.
-    expect(flat(`${SIDE}-tile-WITH`).width).toBe(116);
-    expect(flat("execution-sheet-side-control-slot").minWidth).toBe(186);
+    // Le contenu plus long élargit l'option [même largeur depuis le 27/11/2026] ; la place réservée de la ligne ne change pas.
+    expect(flat(`${SIDE}-tile-WITH`).width).toBe(128); // Recette iPhone du 28/11/2026 (textes à 13, cadres à 32).
+    expect(flat("execution-sheet-side-control-slot").minWidth).toBe(198); // Recette iPhone du 28/11/2026 (textes à 13, cadres à 32).
     expect(screen.queryByText(/Droite|Gauche/u, hidden)).toBeNull();
     validate();
     expect(applied(onApply)).toMatchObject({ sideMode: "RIGHT_LEFT", sideOrder: "BY_SERIES" });

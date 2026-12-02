@@ -37,6 +37,21 @@ export const executionParameters = {
   sheet: {
     title: "Paramètres d’exécution",
     cancelAccessibilityLabel: "Annuler les paramètres",
+    // D-606 (Hermann, 25/11/2026 ; Figma « Exercice libre — Modale de type format » `13242:26255`) : modale d’un exercice libre de type format.
+    freeTitle: "Exercice libre",
+    freeTagline: "Réglez librement chaque paramètre de l’exercice.",
+    freeSection: "Paramètres d’exécution",
+    // D-608 (D-573 point 5, Figma « Exercice libre — Modale de type format » `13269:26160`) : ligne « Mouvement » du cadre du mouvement.
+    freeMovement: "Mouvement",
+    // D-608 (D-573 point 5, 26/11/2026) : page « Exercice libre » de la création — lien « Changer » et Retour vers le choix du mouvement ;
+    // écran « Exercice libre — Choix du mouvement » (Figma `13259:25991`).
+    freeChange: "Changer",
+    freeChangeAccessibilityLabel: "Changer de mouvement",
+    freeBackAccessibilityLabel: "Retour au choix du mouvement",
+    freeChooseCloseAccessibilityLabel: "Fermer l’exercice libre",
+    freeChooseValidateAccessibilityLabel: "Valider le mouvement choisi",
+    // Recette iPhone du 27/11/2026 (matin), Hermann : bouton d'action en bas du catalogue de l'exercice libre.
+    freeChooseAdd: "Ajouter ce mouvement",
     validateAccessibilityLabel: "Valider les paramètres",
     // PRE-5 story 2.4 (PR-01, FR-44) : ligne « Mode » du cadre Exécution, segmenté en ligne.
     mode: "Mode",
@@ -50,6 +65,8 @@ export const executionParameters = {
     series: "Séries",
     seriesSingular: "série",
     seriesPlural: "séries",
+    // Recette iPhone du 26/11/2026 (après-midi, Hermann) : modale du Renforcement — ligne « Nombre de séries » (cadre 2).
+    seriesCountRow: "Nombre de séries",
     // PRE-5 story 2.4 (PR-01, FR-26, FR-27, FR-44) : ligne « Type de série » (Variables à
     // gauche avec son chevron, Identiques à droite) et ligne « Condition d’arrêt » (À l’échec
     // à gauche, À l’objectif à droite ; résultat dérivé mixte en variables, FR-20). Le Régime
@@ -90,12 +107,19 @@ export const executionParameters = {
     // ligne de la Cible commune, symétrique de « Durée d’une série ». Seule la Feuille
     // l’emploie ; l’en-tête de colonne du tableau reste `columns.REPETITIONS`.
     repetitionsTarget: "Nombre de répétitions",
+    // D-607 / D-608 (Hermann, 25-26/11/2026) : AMRAP à l’échec — ligne grisée, valeur « — ».
+    repetitionsPerRound: "Nombre de répétitions par tour",
+    // D-607 / D-608 : Tabata, 30/30, HIIT — objectif de répétitions facultatif.
+    repetitionsGoal: "Objectif de répétitions",
+    durationPerRound: "Durée par tour",
     repetitionsUnit: "rép.",
     pause: "Pause après chaque série",
-    columns: { DURATION: "Durée", REPETITIONS: "Répétitions", pause: "Pause", load: "Charge" },
+    // D-607 (D-572 point 6, Hermann, 25/11/2026) : EMOM — colonne Intervalle du tableau par série.
+    columns: { DURATION: "Durée", REPETITIONS: "Répétitions", pause: "Pause", interval: "Intervalle", load: "Charge" },
     row: "Série {n}",
     rowTarget: "Série {n}, {field}",
     rowPause: "Série {n}, pause",
+    rowInterval: "Série {n}, intervalle",
     // PRE-5 story 2.2 (FR-23 à FR-25, AD-26) : ligne « Charge » (Avec / Sans), cellule de
     // charge d’une ligne du tableau, et barre du clavier décimal (Précédent / Suivant /
     // « Fermer ») ; les flèches ne sont jamais lues (`…Spoken`).
@@ -158,6 +182,8 @@ export const executionParameters = {
     phaseMoveDown: "Descendre la phase {n}",
     phaseMoveHandle: "Déplacer la phase {n}",
     removePhase: "Supprimer la phase {n}",
+    // D-608 (D-573 point 6, Hermann, 26/11/2026) : son de chaque phase désactivable.
+    phaseSound: "Son de la phase {n}",
     phaseRemoved: "Phase supprimée",
     // Décision de Hermann du 09/11/2026 (recette PRE-10, constat d) : durée de série et phases du mouvement.
     phaseCycleBelow: "La durée de la série est inférieure à la durée des phases du mouvement ({cycle}).",
@@ -294,6 +320,13 @@ export const executionParameters = {
     blockLossMessageMany: "Les autres exercices du {role} passent aussi à {kept} séries : {count} valeurs seront retirées.",
     roleLossCancel: "Annuler",
     roleLossConfirm: "Continuer",
+    // Recette iPhone du 26/11/2026 (soir, Hermann : « Death by : Incrément par tour d'un exercice qui a un mouvement avec des phases :
+    // l'incrément doit être un multiple de la somme des phases (message d'information avec proposition inférieure, supérieure, ou
+    // annuler). Ce n'est pas une obligation. ») : Annuler garde la valeur saisie.
+    incrementCycleTitle: "Arrondir l’incrément ?",
+    incrementCycleMessage: "L’incrément ({increment}) n’est pas un multiple de la durée des phases du mouvement ({cycle}).",
+    incrementCycleRoundTo: "Arrondir à {duration}",
+    incrementCycleKeep: "Annuler",
   },
   media: {
     section: "Médias",

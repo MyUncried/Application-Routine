@@ -17,7 +17,7 @@ import { ParcoursBadge } from "@/features/planning/ParcoursBadge";
 import { fillTemplate } from "@/features/activities/movementChoicePresentation";
 import { SwipeActionsRow, type SwipeAction } from "@/features/activities/SwipeActionsRow";
 import { usePlanningService } from "@/features/planning/PlanningServiceContext";
-import { planningStrings } from "@/features/planning/planningStrings";
+import { strings } from "@/shared/i18n";
 import { DecisionDialog } from "@/features/sessions/DecisionDialog";
 import { formatAgendaMonth, zonesLine } from "@/features/planning/agendaFormat";
 import { monthOfWeek } from "@/features/planning/planWeek";
@@ -30,7 +30,6 @@ import type { SessionSnapshot } from "@/domain/sessions/sessionSnapshot";
 import { CALENDAR_PALETTE, calendarTabs, type CalendarView } from "@/features/planning/CalendarViewTabs";
 import { useSessionCatalogue } from "@/features/sessions/useSessionCatalogue";
 import { navigationBarTotalHeight } from "@/shared/ui/navigationLayout";
-import { CommandCircle } from "@/shared/ui/CatalogueCommands";
 import { TodayIcon } from "@/features/planning/TodayIcon";
 import { requestPlanningSheet } from "@/features/planning/planningSheetRelay";
 import { agendaRoutineFilter, setAgendaRoutineFilter } from "@/features/planning/agendaRoutineFilter";
@@ -61,7 +60,7 @@ import { colors, layout, spacing, type } from "@/shared/ui/tokens";
  *   plus proposée.
  */
 
-const t = planningStrings;
+const t = strings.planning;
 /** D-538 : point de 4 par séance du jour. [5 — remplacé.] */
 const DOT_SIZE = 4;
 const MAX_DOTS = 3;
@@ -83,13 +82,14 @@ export function formatWeekRange(monday: LocalDate): string {
   const end = parseLocalDate(addDays(monday, 6));
   const sameMonth = start.getMonth() === end.getMonth() && start.getFullYear() === end.getFullYear();
   const sameYear = start.getFullYear() === end.getFullYear();
-  const left = sameMonth ? `${start.getDate()}` : `${start.getDate()} ${t.months[start.getMonth()]}${sameYear ? "" : ` ${start.getFullYear()}`}`;
-  return `${left} – ${end.getDate()} ${t.months[end.getMonth()]} ${end.getFullYear()}`;
+  const parts = (date: Date) => ({ day: String(date.getDate()), month: t.months[date.getMonth()]!, year: String(date.getFullYear()) });
+  const left = sameMonth ? String(start.getDate()) : fillTemplate(sameYear ? t.dates.dayMonth : t.dates.dayMonthYear, parts(start));
+  return fillTemplate(t.dates.range, { start: left, end: fillTemplate(t.dates.dayMonthYear, parts(end)) });
 }
 
 export function formatDayTitle(day: LocalDate): string {
   const date = parseLocalDate(day);
-  return `${t.weekdayNames[weekdayOf(day) - 1]} ${date.getDate()} ${t.months[date.getMonth()]}`;
+  return fillTemplate(t.dates.weekdayDayMonth, { weekday: t.weekdayNames[weekdayOf(day) - 1]!, day: String(date.getDate()), month: t.months[date.getMonth()]! });
 }
 
 export function plannedCountLabel(count: number): string {
@@ -534,6 +534,8 @@ export function CalendarWeekScreen({
           // Recette du 19/11/2026 au soir (s19-glisse) : coins arrondis du bloc d'actions standard et marge de 16 avec le bord
           // droit de l'écran.
           actionsRightMargin={layout.screenGutter}
+          // Recette du 26/11/2026 (après-midi) : règle unique du glisser-pour-options (`Pan` natif, `@/shared/gestures`).
+          nativeGesture
           testID={`calendar-item-${card.key}-swipe`}
         >
           <RoutineAgendaCard
@@ -585,6 +587,62 @@ export function CalendarWeekScreen({
     );
   };
 
+  /**
+   * Recette iPhone du 26/11/2026 (soir), remarque d — Hermann : « Agenda, glissé gauche : doit aussi être actif pour les
+   * planifications de l'agenda » ; arbitrage du 27/11/2026 (option B) : la ligne « Ⓟ nom » d'un parcours glisse (règle unique)
+   * et découvre « Dupliquer » (la routine, comme ses cartes) et « Supprimer » (tout le créneau du jour, même dialogue
+   * « Supprimer ce créneau » ; absent si une Séance du créneau est commencée, D-537 ; trace « Supprimée » par Séance, D-568).
+   * [Ligne Ⓟ sans action ; suppression du parcours Séance par Séance (spécification du 21/11/2026, § 8 point 9) — remplacé.]
+   * [« Supprimer » absent quand toutes les Séances sont déjà « Supprimées » (rien à supprimer) ; bloc d'actions à la hauteur
+   * de la ligne Ⓟ — choix de Claude.]
+   */
+  const renderParcoursHeader = (group: AgendaGroup) => {
+    const occurrence = group.cards.find((card) => card.occurrence !== undefined)?.occurrence;
+    const routine = group.routineId === null ? undefined : routinesById.get(group.routineId);
+    const revealKey = `parcours-${group.key}`;
+    const deletable = occurrence !== undefined && routine !== undefined && !occurrence.started && group.cards.some((card) => card.deleted !== true);
+    const actions: readonly SwipeAction[] =
+      occurrence === undefined || routine === undefined
+        ? []
+        : [
+            { key: "duplicate", label: t.calendar.duplicate, backgroundColor: colors.movementLevelAction, onPress: () => duplicate(routine.id) },
+            ...(deletable
+              ? [
+                  {
+                    key: "delete",
+                    label: t.calendar.delete,
+                    backgroundColor: colors.danger,
+                    onPress: () => {
+                      setRevealed(null);
+                      setDeleteCandidate({ routine, occurrenceKey: occurrence.key, sessionIndex: null });
+                    },
+                  },
+                ]
+              : []),
+          ];
+    return (
+      <SwipeActionsRow
+        actions={actions}
+        revealed={revealed === revealKey}
+        onReveal={() => setRevealed(revealKey)}
+        onHide={() => setRevealed((current) => (current === revealKey ? null : current))}
+        onPress={() => setRevealed(null)}
+        accessibilityLabel={parcoursNameOf(group)}
+        actionWidth={AGENDA_ACTION_WIDTH}
+        actionsRightMargin={layout.screenGutter}
+        nativeGesture
+        testID={`calendar-parcours-${group.key}-swipe`}
+      >
+        <View style={styles.parcoursHeader}>
+          <ParcoursBadge placement="alone" size={18} stroke={1.5} testID={`calendar-parcours-${group.key}-badge`} />
+          <Text style={styles.parcoursName} numberOfLines={1} maxFontSizeMultiplier={1.6} testID={`calendar-parcours-${group.key}-name`}>
+            {parcoursNameOf(group)}
+          </Text>
+        </View>
+      </SwipeActionsRow>
+    );
+  };
+
   // Message « semaine vide » : première semaine de la liste sans occurrence ; les semaines suivantes s'affichent dessous.
   const lastDay = useMemo(() => [...listDays].reverse().find((day) => (groupsByDay.get(day)?.length ?? 0) > 0), [listDays, groupsByDay]);
   /**
@@ -631,12 +689,7 @@ export function CalendarWeekScreen({
                 // compteur ; cartes décalées ; lien noir fin du Ⓟ jusqu'au bas de la dernière carte, sur les traits verticaux.
                 <View key={group.key} style={styles.parcours} testID={`calendar-parcours-${group.key}`}>
                   <View style={styles.parcoursLink} testID={`calendar-parcours-${group.key}-link`} />
-                  <View style={styles.parcoursHeader}>
-                    <ParcoursBadge placement="alone" size={18} stroke={1.5} testID={`calendar-parcours-${group.key}-badge`} />
-                    <Text style={styles.parcoursName} numberOfLines={1} maxFontSizeMultiplier={1.6} testID={`calendar-parcours-${group.key}-name`}>
-                      {parcoursNameOf(group)}
-                    </Text>
-                  </View>
+                  {renderParcoursHeader(group)}
                   {group.cards.map((card) => renderCard(card, true))}
                 </View>
               ) : (
@@ -663,6 +716,14 @@ export function CalendarWeekScreen({
       title={t.calendar.title}
       palette={CALENDAR_PALETTE}
       tabs={calendarTabs("agenda", onChangeView)}
+      // UI-FAB-01 (D-559) : bouton flottant calendrier « + » — créer un créneau unique au jour sélectionné (planification
+      // pré-remplie, sans répétition : répétition « Aucune » par défaut de la planification). Même action que l'ancien
+      // bouton Planifier de la zone de contexte, retiré ; le créneau porte l'astérisque « hors routine » (D-560, inchangé).
+      floatingCreate={{
+        variant: "calendar",
+        label: strings.shared.floatingCreate.createSlot,
+        onPress: () => router.push({ pathname: "/planning", params: { date: selectedDay < todayLocal() ? todayLocal() : selectedDay } }),
+      }}
       context={{
         kind: "custom",
         layout: "centered",
@@ -727,7 +788,7 @@ export function CalendarWeekScreen({
                 testID={`calendar-routine-filter-${routineFilter === null ? "inactive" : "active"}`}
               />
             </Pressable>
-            {/* Ligne 2 : flèche de semaine, sept cartes de jour, flèche de semaine, Planifier. */}
+            {/* Ligne 2 : flèche de semaine, sept cartes de jour, flèche de semaine, centrées sur l’écran (D-559). */}
             <Pressable
               onPress={() => changeWeek(addDays(monday, -7), addDays(monday, -7))}
               accessibilityRole="button"
@@ -788,15 +849,7 @@ export function CalendarWeekScreen({
             >
               <Image source={require("../../../assets/icons/icon-suivant.svg")} style={styles.chevron} accessible={false} />
             </Pressable>
-            {/* Planifier : cercle de commande standard des zones de contexte (`CommandCircle`), x = 352, y = 149. */}
-            <View style={styles.planSlot}>
-              <CommandCircle
-                label={t.calendar.plan}
-                icon="plan"
-                onPress={() => router.push({ pathname: "/planning", params: { date: selectedDay < todayLocal() ? todayLocal() : selectedDay } })}
-                testID="calendar-plan"
-              />
-            </View>
+            {/* [Planifier (cercle de commande, x = 352) — retiré le 24/11/2026 (D-559) : bouton flottant « Créer ».] */}
           </View>
         ),
       }}
@@ -881,24 +934,26 @@ const styles = StyleSheet.create({
   // D-538 : bande de 115, centres des lignes à y = 23 (ligne 1) et y = 74 (ligne 2) dans la bande ; x relatifs au contenu (16).
   context: { height: 115 },
   todayButton: { position: "absolute", left: -5, top: 6, width: 34, height: 34, alignItems: "center", justifyContent: "center" },
-  // D-555 (21/11/2026) : mois et doubles flèches centrés sur la rangée des jours (centre x = 176 de l'écran, 160 du contenu).
-  // [Centrés sur l'écran — remplacé.]
-  monthNavigation: { position: "absolute", left: 0, width: 320, top: 11, height: 24, flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 10 },
+  // D-559 (22/11/2026, Figma `12906:47`) : mois et doubles flèches centrés sur l'écran (x = 201). [D-555 : centrés sur la
+  // rangée des jours, x = 176 — remplacé.]
+  monthNavigation: { position: "absolute", left: 0, width: 370, top: 11, height: 24, flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 10 },
   doubleChevron: { width: 30, height: 24 },
   chevron: { width: 24, height: 24 },
   chevronFirst: { position: "absolute", left: 0, top: 0 },
   chevronSecond: { position: "absolute", left: 7, top: 0 },
   // Mois : Inter 18 semi-gras.
   periodLabel: { fontFamily: "Inter_600SemiBold", fontWeight: "600", fontSize: 18, color: colors.textPrimary, textAlign: "center", flexShrink: 1 },
-  // D-555 : entonnoir centré au-dessus de la flèche de semaine suivante (x = 330 de l'écran), centré verticalement sur la ligne
-  // du mois. [À droite de la bande, x = 361 — remplacé.]
-  filterSlot: { position: "absolute", left: 297, top: 6, width: 34, height: 34, alignItems: "center", justifyContent: "center" },
+  // D-559 : entonnoir en miroir de « Aujourd'hui » (x = 357 de l'écran, Figma `12906:220`), centré verticalement sur la ligne
+  // du mois ; contour bleu sans filtre, plein bleu filtre actif (D-555, inchangé). [Au-dessus de la flèche de semaine
+  // suivante, x = 313 (D-555) — remplacé.]
+  filterSlot: { position: "absolute", left: 341, top: 6, width: 34, height: 34, alignItems: "center", justifyContent: "center" },
   filterIcon: { width: 24, height: 24 },
-  previousWeek: { position: "absolute", left: -5.75, top: 62 },
-  nextWeek: { position: "absolute", left: 302, top: 62 },
-  planSlot: { position: "absolute", left: 336, top: 57 },
-  // Rangée des jours : sept cartes 36 × 46, rayon 10, écart 3 (270), à x = 41 de l'écran.
-  dayBar: { position: "absolute", left: 25, top: 51, width: 270, height: 46, flexDirection: "row", gap: 3 },
+  // D-559 (Figma `12906:209`, `12906:210`, `12906:177`) : flèche, sept jours, flèche, centrés sur l'écran.
+  // [Flèches à x = 10,25 et 318, jours à x = 41, Planifier à x = 352 — remplacés.]
+  previousWeek: { position: "absolute", left: 19.75, top: 62 },
+  nextWeek: { position: "absolute", left: 327.5, top: 62 },
+  // Rangée des jours : sept cartes 36 × 46, rayon 10, écart 3 (270), à x = 66,5 de l'écran (D-559, centrée). [x = 41 — remplacé.]
+  dayBar: { position: "absolute", left: 50.5, top: 51, width: 270, height: 46, flexDirection: "row", gap: 3 },
   dayCell: { width: 36, height: 46, borderRadius: 10, backgroundColor: "rgba(255, 255, 255, 0.3)", alignItems: "center", overflow: "hidden" },
   dayCellSelected: { backgroundColor: colors.selection },
   dayShort: { position: "absolute", top: 3, left: 0, right: 0, fontFamily: "Inter_400Regular", fontWeight: "400", fontSize: 11, lineHeight: 14, color: colors.textLabel, textAlign: "center" },

@@ -22,6 +22,7 @@ import {
   type ViewProps,
   useWindowDimensions,
 } from "react-native";
+import { GestureDetector, GestureHandlerRootView } from "react-native-gesture-handler";
 import Reanimated, { FadeIn, ReduceMotion } from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
@@ -44,7 +45,8 @@ import {
 } from "@/domain/sessions/circuit";
 import { copyCircuitReserveEntry, settleCircuitMembership } from "@/domain/sessions/circuitMembership";
 import { formatPhraseDuration, spokenDuration } from "@/domain/activities/durationFormat";
-import { plannedWorkOfParameters } from "@/domain/sessions/formatModels";
+import { isFormatModelKey, plannedWorkOfParameters } from "@/domain/sessions/formatModels";
+import { formatModelColors } from "@/features/sessions/FormatsWindow";
 import {
   adjustEnvelopeSpan,
   applyLayoutNatureChange,
@@ -151,9 +153,9 @@ import { firstMediaPreviewSource } from "@/features/activities/MediaPreview";
 import { useCategoriesReferential } from "@/features/activities/useCategoriesReferential";
 import { useMovementLevelPositions } from "@/features/activities/useMovementLevelPositions";
 import { withLevelSuffix } from "@/features/activities/movementChoicePresentation";
-import { levelPastilleLabel } from "@/features/activities/MovementLevelMenu";
 import { LabelPickerModal } from "@/features/reference-data/LabelPickerModal";
 import { useBodyZonesReferentialVersion } from "@/features/reference-data/ReferentialServiceContext";
+import { AgendaPlayIcon } from "@/features/planning/AgendaStatusIcon";
 import { AbandonCreationModal } from "@/features/sessions/AbandonCreationModal";
 import { CircuitEntryConfirmModal } from "@/features/sessions/CircuitEntryConfirmModal";
 import {
@@ -213,6 +215,9 @@ import {
   type StickyScroll,
 } from "@/features/sessions/StickyHeader";
 import { CreateMenu } from "@/features/sessions/CreateMenu";
+import { FloatingCreateButton, type FloatingCreateAnchor } from "@/shared/ui/FloatingCreateButton";
+import { FLOATING_BOTTOM_GAP } from "@/shared/ui/floatingCreatePosition";
+import { finalActionContentPadding } from "@/shared/ui/finalAction";
 import { circuitRoleOf, isSinglePassage, singlePassageLabel, type CircuitRole } from "@/domain/sessions/formats";
 import {
   durationEntryResult,
@@ -228,7 +233,6 @@ import { isExerciseParametersIncomplete } from "@/features/sessions/movementExer
 import { useMovementExerciseIntake } from "@/features/sessions/useMovementExerciseIntake";
 import {
   clampSwipeTranslateX,
-  isTap,
   LONG_PRESS_DELAY_MS,
   NO_DRAG_SHIFTS,
   resolveDragShifts,
@@ -236,7 +240,6 @@ import {
   resolveDropTarget,
   resolveInsertionPoses,
   resolveRemovalShifts,
-  shouldRevealAfterSwipe,
   type ActivityRowLayout,
   type CompositionDragLayout,
   type DragShifts,
@@ -255,12 +258,11 @@ import {
   formatBoundarySecondsValue,
   formatCircuitDuration,
   formatCompositionSessionDuration,
-  formatExerciseBodyZones,
   formatOccurrenceAccessibilityLabel,
+  formatOccurrenceCardPrescription,
   formatOccurrencePrescription,
   isIncompleteSummary,
   isToVerifySummary,
-  resolveOccurrenceCategory,
   type CollapsedCircuitTone,
   type OccurrenceCircuitContext,
 } from "@/features/sessions/compositionPresentation";
@@ -269,7 +271,6 @@ import {
   OCCURRENCE_CARD_HAIRLINE_WIDTH,
   OCCURRENCE_CARD_SESSION_LEVEL_HAIRLINE_WIDTH,
   OCCURRENCE_CARD_SESSION_LEVEL_BORDER_COLOR,
-  OCCURRENCE_CARD_HEIGHT,
   OCCURRENCE_CARD_MEDIA,
   OCCURRENCE_CARD_RADIUS,
   OccurrenceCard,
@@ -280,6 +281,7 @@ import {
 } from "@/features/sessions/OccurrenceCard";
 import {
   BOUNDARY_RING_TOP,
+  BOUNDARY_VALUE_TEXT_INSET,
   BoundaryRail,
   BoundaryStep,
   RAIL_RING_DIAMETER,
@@ -335,6 +337,8 @@ import { SecondaryActionButton } from "@/shared/ui/SecondaryActionButton";
 import { PrimaryActionButton, PrimaryActionZone, usePrimaryActionZone } from "@/shared/ui/PrimaryActionZone";
 import { CONTEXT_BAND_FADE_HEIGHT, ContextBand, FixedHeader, HeaderSeparator, ScreenShell } from "@/shared/ui/ScreenShell";
 import { colors, dimensions, layout, spacing, type } from "@/shared/ui/tokens";
+import { resolveSwipeRelease } from "@/shared/gestures/swipeReveal";
+import { useSwipeRevealPan } from "@/shared/gestures/useSwipeRevealPan";
 import { SwipeScrollLockContext, useSwipeScrollLock } from "@/shared/ui/swipeScrollLock";
 import { useReduceMotion } from "@/shared/ui/useReduceMotion";
 
@@ -903,6 +907,12 @@ export type CompositionScreenProps = {
    * aucun état intermédiaire, aucune frame de création possible.
    */
   readonly sessionId?: string | null;
+  /**
+   * D-602 (25/11/2026) : Composition ouverte depuis une carte du catalogue des séances, présentée en modale iOS — plein écran
+   * depuis la décision de Hermann du 27/11/2026 [feuille native, en-tête sans réserve de barre d'état — remplacé]. Recette du
+   * 25/11/2026 (Hermann) : Démarrer dans l'action finale.
+   */
+  readonly modal?: boolean;
 };
 
 /**
@@ -968,8 +978,11 @@ export type CompositionScreenProps = {
  * interceptée par `useCompositionExitGuard` exactement comme le geste
  * système.
  */
-export function CompositionScreen({ sessionId = null }: CompositionScreenProps = {}) {
+export function CompositionScreen({ sessionId = null, modal = false }: CompositionScreenProps = {}) {
   const router = useRouter();
+  // Recette du 25/11/2026 (Hermann : « je ne vois pas le bouton démarrer sur la modale en mode modification, pour pouvoir lancer
+  // l'exécution directement de la modale ») : Démarrer enregistre d'abord les modifications éventuelles, puis lance l'exécution.
+  const startAfterSaveRef = useRef(false);
   // Guidage sonore : symbole plein pendant l'ouverture de la modale, fin dès qu'elle se ferme (validation comprise).
   const [guidanceOpen, setGuidanceOpen] = useState(false);
   useFocusEffect(
@@ -1019,7 +1032,7 @@ export function CompositionScreen({ sessionId = null }: CompositionScreenProps =
   // PRE-9 A.2 (ARB-22a, ARB-07) : Mouvements remis par la création ou la sélection, devenus
   // Exercices du brouillon au retour au premier plan. Demande de Hermann du 29/10/2026 : aucune
   // feuille à l'insertion ; la carte « Paramètres à compléter » ouvre la feuille de paramètres.
-  const { sheet: movementExerciseSheet, openParameters: openExerciseParameters } = useMovementExerciseIntake();
+  const { sheet: movementExerciseSheet, openParameters: openExerciseParameters } = useMovementExerciseIntake(levelPositions);
   // V2-PRE-2 (plan §6.5, CE-T03-16, D2/D4) : la pastille devient interactive
   // (`LabelPickerModal`, auto-alimentée via `ReferentialServiceContext`) —
   // `labelsLoadToken` relit ce référentiel d'AFFICHAGE (`sessionColor`
@@ -1042,8 +1055,11 @@ export function CompositionScreen({ sessionId = null }: CompositionScreenProps =
   // V2-CAT-01 (plan §4.4) : arbre `Ajouter une activité` — `Une nouvelle
   // activité` / `Une activité existante` / `Annuler`.
   const [isAddActivityTreeOpen, setIsAddActivityTreeOpen] = useState(false);
-  /** Contre-recette du 30/10 : « + » de la zone de contexte, mesuré par le menu Créer. */
-  const addActionRef = useRef<View>(null);
+  /**
+   * UI-FAB-01 (D-558) : centre du bouton flottant « Créer », d'où s'ouvre le menu Créer. [Contre-recette du 30/10 : « + » de
+   * la zone de contexte, mesuré par le menu Créer (`addActionRef`) — remplacé le 24/11/2026.]
+   */
+  const [floatingAnchor, setFloatingAnchor] = useState<FloatingCreateAnchor | null>(null);
   /**
    * PRE-9 B.2 (ARB-06, COMP §5 ; Figma `10819:20344`, `10836:20478`) : mode enveloppe — conteneur à
    * poser (Circuit ou Cycle) et premier contenu désigné (`null` tant qu'aucun ne l'est) ; `null` hors
@@ -1059,16 +1075,8 @@ export function CompositionScreen({ sessionId = null }: CompositionScreenProps =
    * fois la structure générale écrite.
    */
   const [circuitReveal, setCircuitReveal] = useState<{ readonly knownMembers: ReadonlySet<string> } | null>(null);
-  // VISUAL_CORRECTION (revue indépendante 5753653735, point 7) : même
-  // calcul que `CatalogueCreateOptions.menuTop` — la hauteur RÉELLE cumulée
-  // de l'en-tête fixe et de la bande Context, jamais seulement
-  // `contextBand.height` (qui plaçait l'arbre ~100 pt trop haut, chevauchant
-  // l'en-tête). Recette 3 (D-353) : plus de séparateur entre les deux.
-  const addActivityTreeTop =
-    insets.top +
-    dimensions.header.contentHeight +
-    dimensions.contextBand.height +
-    spacing[8];
+  // [Ordonnée de la première rangée du menu Créer, sous la zone de contexte (`addActivityTreeTop`, VISUAL_CORRECTION 5753653735) —
+  // sans objet depuis le 24/11/2026 : le menu s'ouvre depuis le bouton flottant (D-558, D-594).]
   // T02-S01 : une seule carte à la fois révèle ses actions glissées, et une
   // seule carte à la fois est soulevée (CE-T02-01/CE-T02-02).
   const [revealedActionsId, setRevealedActionsId] = useState<string | null>(null);
@@ -1170,6 +1178,25 @@ export function CompositionScreen({ sessionId = null }: CompositionScreenProps =
    * défilant (`composition-body`), commandé par `scrollTo` sans animation à chaque trame.
    */
   const bodyScrollRef = useRef<ScrollView>(null);
+  /**
+   * Recette iPhone du 26/11/2026 (après-midi ; régressions « je ne peux plus déplacer l'exercice », « l'écran bouge, pas le cadre
+   * du circuit ») : verrou NATIF unique du défilement, arbitré entre ses porteurs — glisser-pour-options (`swipe`), trait d'un
+   * périmètre (`edge`), glisser-déposer d'une carte ou d'un bloc (`drag`). Le défilement natif est coupé dès qu'un porteur le
+   * tient et rendu seulement quand plus aucun ne le tient. [Avant : chaque porteur écrivait `scrollEnabled` par `setNativeProps`
+   * sans arbitrage (un relâchement pouvait rendre le défilement pendant un autre geste), et le glisser-déposer d'une carte ne
+   * coupait le défilement que par le rendu de l'écran : si ce rendu arrivait après les premiers points de mouvement, la liste
+   * native prenait le geste et annulait le glisser (retour de la carte à sa place).] L'état de l'écran (`scrollEnabled`) suit.
+   */
+  const nativeScrollLocksRef = useRef({ swipe: false, edge: false, drag: false });
+  const setNativeScrollLock = useCallback((holder: "swipe" | "edge" | "drag", locked: boolean) => {
+    const locks = { ...nativeScrollLocksRef.current, [holder]: locked };
+    nativeScrollLocksRef.current = locks;
+    try {
+      bodyScrollRef.current?.setNativeProps({ scrollEnabled: !(locks.swipe || locks.edge || locks.drag) });
+    } catch {
+      // Vue native indisponible (tests, démontage) : l'état de l'écran suffit.
+    }
+  }, []);
   /**
    * PRE-9 B.4c (COMP §7) : décalage de défilement du corps, sur le pilote natif, partagé par les
    * en-têtes collantes (`StickyHeaderFrame`) ; dernier décalage connu côté JS (CS-D6).
@@ -1356,6 +1383,10 @@ export function CompositionScreen({ sessionId = null }: CompositionScreenProps =
       placement !== null ||
       envelope !== null ||
       (hydratedBaseline ? !sessionDraftsEqual(draft, hydratedBaseline) : isSessionDraftDirty(draft, creationBaseline)));
+  // Remarque b de Hermann (26/11/2026) : en Modifier une séance, l'action principale est « Fermer » tant que le
+  // brouillon est égal à la Séance réhydratée (aucune suppression animée en attente d'écriture).
+  const isUnmodifiedEdit =
+    hydratedBaseline !== null && hydratedBaseline !== undefined && deletion === null && sessionDraftsEqual(draft, hydratedBaseline);
   const { isPendingExit, cancelExit, confirmExit } = useCompositionExitGuard(
     shouldBlockExit,
     resetDraft,
@@ -1392,7 +1423,29 @@ export function CompositionScreen({ sessionId = null }: CompositionScreenProps =
     // segment `Séances` — `catalogueSegment` est un signal PONCTUEL, consommé une seule fois
     // par `CatalogueScreen` (`useFocusEffect`), jamais persisté.
     router.dismissTo({ pathname: "/", params: { catalogueSegment: "sessions" } });
-  }, [hasSaved, router]);
+    // Démarrer depuis la modale : l'exécution s'ouvre sur le catalogue, comme Démarrer de la carte.
+    if (startAfterSaveRef.current && sessionId !== null) {
+      startAfterSaveRef.current = false;
+      router.push({ pathname: "/execution", params: { sessionId } });
+    }
+  }, [hasSaved, router, sessionId]);
+
+  /** Démarrer (modale de modification) : modifications enregistrées d'abord ; brouillon inchangé : exécution directe. */
+  function handleStart() {
+    if (sessionId === null) return;
+    const changed = hydratedBaseline ? !sessionDraftsEqual(draft, hydratedBaseline) : true;
+    if (changed) {
+      startAfterSaveRef.current = true;
+      void handleSave().then(() => {
+        // Échec de l'enregistrement : rien ne démarre (message D-107 affiché, comme pour Enregistrer).
+        if (!isSavingRef.current) startAfterSaveRef.current = false;
+      });
+      return;
+    }
+    resetDraft();
+    router.dismissTo({ pathname: "/", params: { catalogueSegment: "sessions" } });
+    router.push({ pathname: "/execution", params: { sessionId } });
+  }
 
   /**
    * Q54 : enregistrement de la Séance, repris de l'ancien `CategoriesScreen.handleSave` —
@@ -1502,9 +1555,11 @@ export function CompositionScreen({ sessionId = null }: CompositionScreenProps =
       // Story 7.4 : fin du geste (dépôt, annulation) — le défilement automatique s'arrête.
       if (key === null) autoScroll.end();
       draggedKeyRef.current = key;
+      // Recette du 26/11/2026 (après-midi) : défilement natif coupé dès la saisie, sans attendre le rendu de l'écran.
+      setNativeScrollLock("drag", key !== null);
       setDraggedKey(key);
     },
-    [autoScroll, closeCircuitControls],
+    [autoScroll, closeCircuitControls, setNativeScrollLock],
   );
 
   /**
@@ -1618,22 +1673,20 @@ export function CompositionScreen({ sessionId = null }: CompositionScreenProps =
    * suite sur la vue native, puis par l'état de l'écran (même procédé que le glisser d'un trait) ; rendu au relâchement.
    */
   const [isSwipeScrollLocked, setIsSwipeScrollLocked] = useState(false);
-  const lockSwipeScroll = useCallback((locked: boolean) => {
-    try {
-      bodyScrollRef.current?.setNativeProps({ scrollEnabled: !locked });
-    } catch {
-      // Vue native indisponible (tests, démontage) : l'état de l'écran suffit.
-    }
-    setIsSwipeScrollLocked(locked);
-  }, []);
-  const lockBodyScroll = useCallback((locked: boolean) => {
-    try {
-      bodyScrollRef.current?.setNativeProps({ scrollEnabled: !locked });
-    } catch {
-      // Vue native indisponible (tests, démontage) : l'état de l'écran suffit.
-    }
-    setIsEnvelopeEdgeDragging(locked);
-  }, []);
+  const lockSwipeScroll = useCallback(
+    (locked: boolean) => {
+      setNativeScrollLock("swipe", locked);
+      setIsSwipeScrollLocked(locked);
+    },
+    [setNativeScrollLock],
+  );
+  const lockBodyScroll = useCallback(
+    (locked: boolean) => {
+      setNativeScrollLock("edge", locked);
+      setIsEnvelopeEdgeDragging(locked);
+    },
+    [setNativeScrollLock],
+  );
   const beginEnvelopeEdgeDrag = useCallback(
     (span: EnvelopeSpan, edge: EnvelopeEdge, translation: Animated.Value) => {
       lockBodyScroll(true);
@@ -3271,6 +3324,8 @@ export function CompositionScreen({ sessionId = null }: CompositionScreenProps =
       });
       closeCircuitControls();
       setRevealedActionsId(null);
+      // Recette du 26/11/2026 (après-midi) : défilement natif coupé dès la saisie, sans attendre le rendu de l'écran.
+      setNativeScrollLock("drag", true);
       autoScroll.begin();
       if (source.kind === "CIRCUIT" && stopPointId === undefined) {
         // Contre-recette n° 4 (constat a) : le repli ne raccourcit pas le contenu défilant pendant le geste.
@@ -3285,7 +3340,7 @@ export function CompositionScreen({ sessionId = null }: CompositionScreenProps =
       }
       return true;
     },
-    [autoScroll, clearLayoutHover, closeCircuitControls],
+    [autoScroll, clearLayoutHover, closeCircuitControls, setNativeScrollLock],
   );
   const moveLayoutDrag = useCallback(
     (translationY: number) => {
@@ -3304,6 +3359,7 @@ export function CompositionScreen({ sessionId = null }: CompositionScreenProps =
       layoutDragRef.current = null;
       clearLayoutHover();
       autoScroll.end();
+      setNativeScrollLock("drag", false);
       if (current === null) return;
       const settle = layoutSettleFor(current, translationY);
       // `dropTarget` : emplacement de dépose (B.4), à ne pas confondre avec la Cible d'une série
@@ -3325,7 +3381,7 @@ export function CompositionScreen({ sessionId = null }: CompositionScreenProps =
       }
       runLayoutMove(() => moveLayoutItem(draftRef.current, current.source, dropTarget, () => Crypto.randomUUID(), LAYOUT_DROP_CONTROL), settle);
     },
-    [autoScroll, clearLayoutHover, layoutSettleFor, moveLayoutDrag, runLayoutMove, runLayoutStopPointMove],
+    [autoScroll, clearLayoutHover, layoutSettleFor, moveLayoutDrag, runLayoutMove, runLayoutStopPointMove, setNativeScrollLock],
   );
   const cancelLayoutDrag = useCallback(
     (translationY = 0) => {
@@ -3333,10 +3389,11 @@ export function CompositionScreen({ sessionId = null }: CompositionScreenProps =
       layoutDragRef.current = null;
       clearLayoutHover();
       autoScroll.end();
+      setNativeScrollLock("drag", false);
       // Story 5.2b : geste interrompu — retour en douceur depuis la position atteinte.
       if (current !== null) layoutSettleFor(current, translationY).release();
     },
-    [autoScroll, clearLayoutHover, layoutSettleFor],
+    [autoScroll, clearLayoutHover, layoutSettleFor, setNativeScrollLock],
   );
   /** Recette n° 2 : fin du retour (ou de la mise en place) de l'élément lâché — il rejoint la chaîne du rail. */
   useEffect(() => {
@@ -4740,13 +4797,16 @@ export function CompositionScreen({ sessionId = null }: CompositionScreenProps =
       // l'Exercice (`handleOpenMovement`). Une autre Activité (sans paramètres d'exécution) ouvre son
       // éditeur, comme avant.
       const touched = draft.exercises.find((exercise) => exercise.id === activityId);
+      // [D-606 (25/11/2026) : la carte d'un Exercice issu d'un format ouvrait la page unique du format — remplacé le 26/11/2026 par
+      // D-608 (D-573 point 1, Hermann ; Formats § 9.10) : la carte ouvre de nouveau la modale « Paramètres d'exécution » allégée ;
+      // la page du format s'ouvre par la ligne « N tours · alternées / groupées » de l'en-tête du Circuit (`onOpenFormat`).]
       if (touched !== undefined && (touched.type === "EXERCISE" || isExerciseParametersIncomplete(touched))) {
         openExerciseParameters(activityId);
         return;
       }
       router.push({ pathname: "/exercise", params: { exerciseId: activityId } });
     },
-    [closeCircuitControls, draft.exercises, openExerciseParameters, router],
+    [closeCircuitControls, draft, openExerciseParameters, router],
   );
   /**
    * Recette iPhone n° 2 du 31/10/2026 (constat c) : photo d'une carte d'Exercice — fiche de l'Exercice / du Mouvement.
@@ -4873,28 +4933,22 @@ export function CompositionScreen({ sessionId = null }: CompositionScreenProps =
         setIsLabelPickerOpen(true);
       }}
       sessionDuration={sessionDuration}
-      onAdd={() => {
-        closeCircuitControls();
-        setIsAddActivityTreeOpen(true);
-      }}
-      onAddStop={toggleAddStop}
-      addActionRef={addActionRef}
-      // Recette du 01/11/2026 (m11-annuler) : le « + » s'efface pendant le menu (Annuler à sa place).
-      isCreateMenuOpen={isAddActivityTreeOpen}
-      isPlacementActive={isPlacementActive}
-      // PRE-9 B.6 : « Ajouter un arrêt » s'applique aussi à une disposition générale. [B.1b : « ||
-      // richLayout !== null » (placement indisponible) — retiré le 31/10/2026 par B.6.]
-      isAddStopDisabled={!hasPlacementOffer || draggedKey !== null || layoutLift !== null}
-      addStopFocusRequest={addStopFocusRequest}
-      addStopAccessibilityHint={addStopAccessibilityHint}
+      // [UI-FAB-01 (D-558, 24/11/2026) : « + Ajouter une activité » et le sablier « Ajouter un arrêt » quittent la zone de
+      // contexte — bouton flottant « Créer » et menu Créer, ci-dessous.]
       testID="composition-context-header"
     />
   );
 
   return (
+    // Recette du 26/11/2026 (après-midi) : racine des gestes natifs du glisser-pour-options (sans effet sur iOS, requise sur Android).
+    <GestureHandlerRootView style={styles.gestureRoot}>
     <ScreenShell>
       <FixedHeader
-        title={readOnly ? composition.consultation.title : composition.title}
+        // CE-T03-08 ; recette du 25/11/2026 (Hermann : « le titre doit être "Modifier une séance" et non "Composer une séance" ») :
+        // une Séance existante s'ouvre en modification. [« Composer une séance » en modification — remplacé.]
+        title={readOnly ? composition.consultation.title : sessionId !== null ? composition.editTitle : composition.title}
+        // Décision de Hermann du 27/11/2026 (D-602, modale plein écran) : la modale couvre tout l'écran, l'en-tête garde la
+        // réserve de la barre d'état comme un écran plein. [Recette du 25/11/2026 : en feuille native, `topInset: 0` — remplacé.]
         // PRE-6 (story 4.1) : pendant le placement, le X annule d'abord le placement (sans mutation).
         // PRE-9 B.2 : de même, en mode enveloppe, le X l'annule d'abord.
         onBack={() => (placement !== null ? cancelPlacement() : envelope !== null ? cancelEnvelope() : router.back())}
@@ -5328,6 +5382,7 @@ export function CompositionScreen({ sessionId = null }: CompositionScreenProps =
             entering={isLegacyCircuitAppearing ? CIRCUIT_ENTERING : undefined}
             // PRE-6 (story 5.2) : le titre laisse la colonne de l'anneau (x 69 à 402).
             titleInset={SEQUENCE_LABEL_INSET}
+            trailingInset={SEQUENCE_VALUE_TRAILING_INSET}
             // PRE-9 B.1a (ARB-12) : repli non persisté, déplié à l'ouverture de l'écran.
             isCollapsed={isCircuitCollapsed}
             // B.4c (CS-D6) : replié collé, l'en-tête reste sous le doigt (hauteur réelle, aucune constante).
@@ -5633,9 +5688,11 @@ export function CompositionScreen({ sessionId = null }: CompositionScreenProps =
             {composition.emomOverflow}
           </Text>
         ) : null}
-        {placement === null && (saveState === "error" || saveState === "nameTaken" || (saveState === "sessionNameTaken" && sessionNameTaken)) ? (
+        {/* [Message « Ce nom est déjà utilisé… » aussi affiché ici, au bas de l'écran — retiré le 26/11/2026, remarque f de
+            Hermann : il n'apparaît qu'une fois, sous le nom, dans la zone de contexte (`nameError`).] */}
+        {placement === null && (saveState === "error" || saveState === "nameTaken") ? (
           <Text style={styles.saveErrorText} accessibilityLiveRegion="polite" testID="composition-save-error">
-            {saveState === "nameTaken" ? composition.nameTakenError : saveState === "sessionNameTaken" ? composition.sessionNameTaken : composition.saveError}
+            {saveState === "nameTaken" ? composition.nameTakenError : composition.saveError}
           </Text>
         ) : null}
         {readOnly ? (
@@ -5643,13 +5700,41 @@ export function CompositionScreen({ sessionId = null }: CompositionScreenProps =
             {composition.consultation.notice}
           </Text>
         ) : null}
+        {/* Remarques b et g de Hermann (26/11/2026) : « Enregistrer » (ex-« Continuer ») ; en Modifier une séance,
+            « Fermer » tant que rien n'a été modifié — il referme comme le X, sans enregistrer. */}
         {placement === null && envelope === null && !readOnly ? (
-          <PrimaryActionButton
-            label={composition.saveAction}
-            onPress={handleSave}
-            disabled={!isCompositionValid || saveState === "saving"}
-            testID="composition-save-action"
-          />
+          (() => {
+            const startTrailing =
+              modal && sessionId !== null
+                ? {
+                    // Figma `13204:26037` : cercle bleu de 48 à liseré blanc, icône Démarrer en relief de 40 (D-599).
+                    trailing: (
+                      <Pressable
+                        onPress={handleStart}
+                        disabled={!isCompositionValid || saveState === "saving"}
+                        accessibilityRole="button"
+                        accessibilityLabel={composition.startAccessibilityLabel}
+                        accessibilityState={{ disabled: !isCompositionValid || saveState === "saving" }}
+                        style={styles.startInSave}
+                        testID="composition-start-action"
+                      >
+                        {({ pressed }) => <AgendaPlayIcon pressed={pressed} size={40} testID="composition-start-icon" />}
+                      </Pressable>
+                    ),
+                  }
+                : {};
+            return isUnmodifiedEdit ? (
+              <PrimaryActionButton label={composition.closeAction} onPress={() => router.back()} testID="composition-close-action" {...startTrailing} />
+            ) : (
+              <PrimaryActionButton
+                label={composition.saveAction}
+                onPress={handleSave}
+                disabled={!isCompositionValid || saveState === "saving"}
+                testID="composition-save-action"
+                {...startTrailing}
+              />
+            );
+          })()
         ) : null}
       </PrimaryActionZone>
 
@@ -5787,6 +5872,30 @@ export function CompositionScreen({ sessionId = null }: CompositionScreenProps =
        *   change rien à cet ordre) : l'arbre peint désormais AU-DESSUS de
        *   tout le reste de l'écran, jamais dessous.
        */}
+      {/*
+       * UI-FAB-01 (D-558, DSF Bouton flottant § 2 et § 4) : bouton flottant « + », 12 au-dessus du bouton « Continuer » ; il
+       * ouvre le menu Créer. Inactif (atténué) en placement et en mode enveloppe, comme l'ancien « + » de la zone de contexte ;
+       * absent en consultation. Retour du focus après le placement (revue 6.3) : sur le bouton, qui porte désormais
+       * « Ajouter un point d'arrêt ».
+       */}
+      {readOnly ? null : (
+        <FloatingCreateButton
+          variant="plus"
+          accessibilityLabel={strings.shared.floatingCreate.openCreateMenu}
+          onPress={() => {
+            closeCircuitControls();
+            setIsAddActivityTreeOpen(true);
+          }}
+          bottom={actionZone.scrollReserve - finalActionContentPadding(Platform.OS, insets.bottom).top + FLOATING_BOTTOM_GAP}
+          // Recette du 24/11/2026 (fab-point-arret ; Hermann : « en mode circuit / cycle, le bouton flottant doit aussi disparaître
+          // en fondu ») : en placement comme en mode enveloppe, le bouton disparaît en fondu lent. [Atténué — remplacé.]
+          faded={isPlacementActive || isEnvelopeActive}
+          hidden={isAddActivityTreeOpen}
+          onAnchorChange={setFloatingAnchor}
+          focusRequest={addStopFocusRequest}
+          testID="composition-floating-create"
+        />
+      )}
       {isAddActivityTreeOpen ? (
         /*
          * PRE-9 B.2 (COMP §5) : menu Créer au rendu de Figma `10705:20223` (`CreateMenu`) — cinq
@@ -5808,9 +5917,8 @@ export function CompositionScreen({ sessionId = null }: CompositionScreenProps =
          * existante, Ajouter un circuit, Ajouter un cycle. Annuler reste le « + » transformé.]
          */
         <CreateMenu
-          top={addActivityTreeTop}
-          // Contre-recette du 30/10 : un seul « + », reposé exactement sur celui de la zone de contexte.
-          plusAnchorRef={addActionRef}
+          // UI-FAB-01 (D-558) : ouvert vers le haut depuis le bouton flottant, qui devient la croix.
+          anchor={floatingAnchor}
           // Complément du 5 novembre 2026 (Hermann, §3 et §6, CE-T03-08, CE-CIR-03 retiré) : trois options, dans cet ordre — Créer un exercice (modale de création commune : Exercice libre et
           // Formats, CE-CREATION-01), Créer un circuit, Créer un cycle ; « Utiliser des mouvements existants » et « Utiliser
           // un format d'entraînement » retirés (suggestions et mode catalogue de la fiche de création ; Formats dans la modale).
@@ -5840,9 +5948,26 @@ export function CompositionScreen({ sessionId = null }: CompositionScreenProps =
               onPress: cycleEnvelopeCandidates.length > 0 ? enterCycleEnvelope : undefined,
               testID: "composition-add-activity-tree-cycle",
             },
+            // UI-FAB-01 (D-558 : « On met le point d'arrêt aussi dans le menu ») : « Ajouter un point d'arrêt », icône du
+            // sablier ; ouvre le placement existant (`toggleAddStop` hors placement : `enterPlacement`). Indisponible dans
+            // les mêmes cas que l'ancien sablier de la zone de contexte (PRE-9 B.6 ; aucun emplacement, glissement en cours).
+            {
+              key: "stop",
+              label: addToSession.addStopPoint,
+              icon: "stopPoint",
+              onPress:
+                !hasPlacementOffer || draggedKey !== null || layoutLift !== null
+                  ? undefined
+                  : () => {
+                      setIsAddActivityTreeOpen(false);
+                      toggleAddStop();
+                    },
+              ...(addStopAccessibilityHint !== undefined ? { accessibilityHint: addStopAccessibilityHint } : {}),
+              testID: "composition-add-activity-tree-stop",
+            },
           ]}
           onCancel={() => setIsAddActivityTreeOpen(false)}
-          cancelLabel={addToSession.cancel}
+          cancelLabel={strings.shared.floatingCreate.closeCreateMenu}
           cancelTestID="composition-add-activity-tree-cancel"
         />
       ) : null}
@@ -5867,6 +5992,7 @@ export function CompositionScreen({ sessionId = null }: CompositionScreenProps =
         />
       ) : null}
     </ScreenShell>
+    </GestureHandlerRootView>
   );
 }
 
@@ -7223,6 +7349,8 @@ function CompositionActivityRow({
   const isSwipingRef = useRef(false);
   /** Position de départ (`0` fermée / `-SWIPE_REVEAL_OFFSET` ouverte) capturée à `handleTouchStart`, à laquelle `dx` s'ajoute pendant le geste. */
   const swipeBaseRef = useRef(0);
+  /** Toucher dont le `Pan` du glisser s'est activé : jamais un appui ni un appui long (remis à zéro au toucher suivant). */
+  const pannedRef = useRef(false);
   /**
    * Décalage vertical visuel de la carte soulevée, pour qu'elle SUIVE le
    * doigt pendant le déplacement (CE-T02-02, « état transitoire avant et
@@ -7366,6 +7494,7 @@ function CompositionActivityRow({
       originRef.current = { x: event.nativeEvent.pageX, y: event.nativeEvent.pageY };
       translationYRef.current = 0;
       isSwipingRef.current = false;
+      pannedRef.current = false;
       swipeBaseRef.current = areActionsRevealed ? -SWIPE_REVEAL_OFFSET : 0;
     },
     [areActionsRevealed],
@@ -7403,79 +7532,87 @@ function CompositionActivityRow({
   /**
    * Arbitrage du geste, en phase de CAPTURE — donc avant le `Pressable`
    * interne, dont l'appui est alors annulé (`onPress` ne se déclenche
-   * jamais) :
+   * jamais) : un déplacement déjà engagé par appui long capte tout mouvement ;
+   * tout le reste est laissé au `Pressable` (appui court/long), au `Pan` natif
+   * du glisser-pour-options (`swipePan`) et, pour un geste vertical, au
+   * `ScrollView` parent.
    *
-   * - un déplacement déjà engagé par appui long capte tout mouvement ;
-   * - un mouvement franchement horizontal, au-delà de la tolérance d'appui,
-   *   capte le responder et fait immédiatement SUIVRE la carte (V2-CAT-01) ;
-   * - tout le reste est laissé au `Pressable` (appui court/long) et, pour un
-   *   geste vertical, au `ScrollView` parent, qui reste seul maître du
-   *   défilement de la liste.
+   * [V2-CAT-01 / remarque c du 26/11/2026 (matin) : un mouvement horizontal captait ici le responder et faisait suivre la
+   * carte (`shouldFollowSwipe`) — remplacé par la recette du 26/11/2026 (après-midi) : le glisser est porté par le `Pan`
+   * natif de la règle unique (`@/shared/gestures/swipeReveal`) ; le défilement de la liste ne peut plus annuler le toucher.]
    */
   const handleMoveShouldSetResponderCapture = useCallback(
     (event: GestureResponderEvent) => {
-      const { dx, dy } = trackMovement(event);
-      if (isDraggingRef.current) {
-        return true;
-      }
-      if (!canSwipe || isTap(dx, dy) || Math.abs(dx) <= Math.abs(dy)) {
-        return false;
-      }
-      applySwipeMovement(dx);
-      return true;
+      trackMovement(event);
+      return isDraggingRef.current;
     },
-    [applySwipeMovement, canSwipe, trackMovement],
+    [trackMovement],
   );
 
-  /**
-   * Suivi du balayage INDÉPENDANT du responder (V2-CAT-01, hérité de
-   * T02-S02) — `onTouchMove`, comme `onTouchStart`/`onTouchEnd`, est
-   * dispatché à la vue touchée ET à tous ses ancêtres, que le responder soit
-   * ou non détenu par cette carte. C'est la seule voie qui reste vraie une
-   * fois les actions révélées : le balayage droit de fermeture commence
-   * alors SUR le groupe d'actions superposé, dont les `Pressable`
-   * (`Dupliquer`/`Supprimer`) revendiquent le responder dès le contact.
-   */
+  /** Suivi du doigt indépendant du responder (origine du glisser après appui long, story 7.4). */
   const handleTouchMove = useCallback(
     (event: GestureResponderEvent) => {
-      const { dx, dy } = trackMovement(event);
-      if (!canSwipe || isDraggingRef.current || isTap(dx, dy) || Math.abs(dx) <= Math.abs(dy)) {
-        return;
-      }
-      applySwipeMovement(dx);
+      trackMovement(event);
     },
-    [applySwipeMovement, canSwipe, trackMovement],
+    [trackMovement],
   );
 
   const handleResponderMove = useCallback(
     (event: GestureResponderEvent) => {
-      const { dx, dy } = trackMovement(event);
+      const { dy } = trackMovement(event);
       if (isDraggingRef.current) {
         applyDragTranslation(dy + autoScroll.track(event.nativeEvent.pageY));
-        return;
-      }
-      if (canSwipe && Math.abs(dx) > Math.abs(dy)) {
-        applySwipeMovement(dx);
       }
     },
-    [applyDragTranslation, applySwipeMovement, autoScroll, canSwipe, trackMovement],
+    [applyDragTranslation, autoScroll, trackMovement],
   );
 
   /**
-   * Fin du toucher — reçue quel que soit le porteur du responder.
-   *
-   * - une dépose après appui long applique le déplacement ;
-   * - sinon, un balayage engagé s'aligne sur la position atteinte : ouverte
-   *   au-delà de la moitié de la course, fermée en deçà (V2-CAT-01,
-   *   CE-T03-08) ;
-   * - tout autre relâchement laisse le brouillon rigoureusement inchangé
-   *   (CE-T02-02 : « l'entrée dans cet état ne persiste rien »).
+   * Recette du 26/11/2026 (après-midi) — fin d'un glisser-pour-options porté par le `Pan` natif : règle unique
+   * `resolveSwipeRelease` (un geste court ou un lancer suffit ; jamais la moitié de la course). La carte rejoint seule la
+   * position décidée (story 7.7, décélération partagée).
+   */
+  const finishSwipe = useCallback(
+    (translationX: number, velocityX: number) => {
+      swipeScrollLock.release();
+      if (!isSwipingRef.current) return;
+      isSwipingRef.current = false;
+      const shouldReveal = resolveSwipeRelease({ wasOpen: swipeBaseRef.current < 0, translationX, velocityX });
+      settleSwipe(shouldReveal ? -SWIPE_REVEAL_OFFSET : 0);
+      if (shouldReveal && !areActionsRevealed) {
+        onRevealActions();
+      } else if (!shouldReveal && areActionsRevealed) {
+        onHideActions();
+      }
+    },
+    [areActionsRevealed, onHideActions, onRevealActions, settleSwipe, swipeScrollLock],
+  );
+  const swipePan = useSwipeRevealPan({
+    enabled: placement === null && canDrag && canSwipe && !isRaised && !isDragged && !fadeLeaving && !isBlockedByOtherReveal,
+    testID: `composition-activity-pan-${activity.id}`,
+    onBegin: () => {
+      if (isDraggingRef.current) return;
+      pannedRef.current = true;
+      swipeBaseRef.current = areActionsRevealed ? -SWIPE_REVEAL_OFFSET : 0;
+    },
+    onUpdate: (translationX) => {
+      if (isDraggingRef.current || !pannedRef.current) return;
+      applySwipeMovement(translationX);
+    },
+    onRelease: finishSwipe,
+  });
+
+  /**
+   * Fin du toucher — reçue quel que soit le porteur du responder : une dépose
+   * après appui long applique le déplacement ; tout autre relâchement laisse
+   * le brouillon rigoureusement inchangé (CE-T02-02 : « l'entrée dans cet état
+   * ne persiste rien »). Le glisser-pour-options se termine par son `Pan`
+   * (`finishSwipe`).
    */
   const handleTouchEnd = useCallback((event?: GestureResponderEvent) => {
     // Revue 6.2 : le geste ne se termine qu'au dernier doigt levé.
     if ((event?.nativeEvent.touches?.length ?? 0) > 0) return;
     originRef.current = null;
-    swipeScrollLock.release();
     setDragTranslationY(0);
     if (isDraggingRef.current) {
       isDraggingRef.current = false;
@@ -7484,21 +7621,8 @@ function CompositionActivityRow({
       // elle disparaît ») : voir `releaseDragY`.
       releaseDragY();
       onDragEnd(translationYRef.current);
-      return;
     }
-    if (!isSwipingRef.current) {
-      return;
-    }
-    isSwipingRef.current = false;
-    const shouldReveal = shouldRevealAfterSwipe(swipeTranslateX, SWIPE_REVEAL_OFFSET);
-    // Story 7.7 : la carte rejoint sa position de repos en douceur.
-    settleSwipe(shouldReveal ? -SWIPE_REVEAL_OFFSET : 0);
-    if (shouldReveal && !areActionsRevealed) {
-      onRevealActions();
-    } else if (!shouldReveal && areActionsRevealed) {
-      onHideActions();
-    }
-  }, [areActionsRevealed, onDragEnd, onHideActions, onRevealActions, releaseDragY, settleSwipe, swipeTranslateX, swipeScrollLock]);
+  }, [onDragEnd, releaseDragY]);
 
   /**
    * **Hérité de T02-S02** — le balayage engagé ne doit pas être perdu si le
@@ -7545,18 +7669,17 @@ function CompositionActivityRow({
   }, [onDragCancel, releaseDragY]);
 
   /**
-   * Le TOUCHER lui-même est annulé (appel entrant, geste système…) : là, plus
-   * aucun `onTouchEnd` ne suivra — tout est remis à zéro, balayage compris,
-   * et la carte revient à sa position de repos courante (aucun balayage
-   * n'est appliqué par une annulation).
+   * Le TOUCHER lui-même est annulé (appel entrant, geste système, activation
+   * du `Pan` du glisser…) : plus aucun `onTouchEnd` ne suivra — un glisser-déposer
+   * engagé est interrompu. [« balayage compris, la carte revient à sa position
+   * de repos » — remplacé le 26/11/2026 : le glisser-pour-options appartient au `Pan`.]
    */
+  // Recette du 26/11/2026 (après-midi) : l'activation du `Pan` du glisser annule aussi les touchers de React Native — le
+  // glisser-pour-options, porté par ce `Pan`, n'est plus réinitialisé ici (c'était le « rebond » : retour à la position de repos).
   const handleTouchCancel = useCallback(() => {
     originRef.current = null;
-    isSwipingRef.current = false;
-    swipeScrollLock.release();
-    settleSwipe(areActionsRevealed ? -SWIPE_REVEAL_OFFSET : 0);
     handleResponderTerminate();
-  }, [areActionsRevealed, handleResponderTerminate, settleSwipe, swipeScrollLock]);
+  }, [handleResponderTerminate]);
 
   /**
    * Appui COURT (D-127) : ouvre l'Activité en modification — sauf lorsque
@@ -7567,7 +7690,8 @@ function CompositionActivityRow({
    * long n'ouvre donc structurellement jamais la modification (AC-02).
    */
   const handlePress = useCallback(() => {
-    if (areActionsRevealed) {
+    // Recette du 26/11/2026 (après-midi) : un toucher dont le glisser s'est activé n'est jamais un appui.
+    if (areActionsRevealed || pannedRef.current) {
       return;
     }
     onEdit();
@@ -7601,7 +7725,7 @@ function CompositionActivityRow({
    * (aucun état soulevé) si un autre élément est déjà soulevé ou si la géométrie est incomplète.
    */
   const handleLongPress = useCallback(() => {
-    if (!onDragStart()) return;
+    if (pannedRef.current || !onDragStart()) return;
     isDraggingRef.current = true;
     // Story 7.4 : la carte suit le défilement automatique, même sans mouvement du doigt — et un doigt
     // déjà immobile dans une bande de bord au soulèvement fait défiler (revue 7.4).
@@ -7610,20 +7734,17 @@ function CompositionActivityRow({
     if (origin !== null) autoScroll.track(origin.y + fingerDyRef.current);
   }, [applyDragTranslation, autoScroll, onDragStart]);
 
-  const bodyZones = formatExerciseBodyZones(activity.bodyZoneIds, bodyZonesReferential);
   // PRE-7 (R-6, D-445 C06, MFN-10 l.426) : la carte n'a pas de pastille — suffixe dérivé « - Nn » à
   // la suite du nom du mouvement, puis le suffixe de copie (Q3) ; jamais stocké.
   const displayedName = occurrenceCardName(activity, levelPositions);
-  // Demande de Hermann du 08/11/2026 (composant « DSF / Cards / Exercice — Composition », D-511) : le niveau
-  // s'affiche à droite de la ligne 1 ; le nom visible ne porte plus le suffixe « - Nn » (le nom accessible et les
-  // repères des points d'arrêt gardent `occurrenceCardName`).
-  const levelPosition = levelPositions.get(activity.sourceMovementId ?? "") ?? null;
-  const levelLabel = levelPosition === null ? null : levelPastilleLabel(levelPosition);
+  // D-582 (Hermann, 29/11/2026) : ni niveau, ni catégorie, ni zones corporelles sur la carte ; le nom visible ne porte pas le suffixe
+  // « - Nn » (le nom accessible et les repères des points d'arrêt gardent `occurrenceCardName`, niveau compris). [D-511 : niveau à
+  // droite de la ligne 1, catégorie et zones en lignes 2 et 3 — remplacé le 29/11/2026.]
   const visibleName = occurrenceDisplayName(activity.name, activity.copyNumber);
-  // PRE-6 (story 2.2) : contenu de la carte d'occurrence (`5544:6797`).
-  const category = resolveOccurrenceCategory(activity.categoryId, categoriesReferential);
   // D-511 (08/11/2026) : prescription seule — jamais de durée estimée (« / ≈ … ») sur la carte.
   const summary = formatOccurrencePrescription(activity, circuitContext);
+  // D-582 (Hermann, 29/11/2026) : ligne 2 de la carte — « N × prescription » (préfixe des séries variables seulement).
+  const cardPrescription = formatOccurrenceCardPrescription(activity, circuitContext);
   // PRE-7 (D-448, point 7, recette JA2 nv-5) : synthèse « Paramètres à compléter. » (par exemple une
   // phase sans durée après un changement de rang) → carte sur `colors.dangerSurface`.
   // Décisions de Hermann du 07/11/2026 (EMOM), C12 : carte d'un Exercice EMOM dont le travail prévu atteint l'intervalle → rouge.
@@ -7732,6 +7853,9 @@ function CompositionActivityRow({
   );
 
   return (
+    // Recette du 26/11/2026 (après-midi) : glisser-pour-options par le `Pan` natif de la règle unique (`swipePan`), sur la rangée
+    // entière (carte et actions révélées : la fermeture peut partir d'une action).
+    <GestureDetector gesture={swipePan}>
     <Animated.View
       style={[
         styles.activityRowContainer,
@@ -7904,10 +8028,8 @@ function CompositionActivityRow({
          */}
         <OccurrenceCard
           name={visibleName}
-          level={levelLabel}
-          category={category}
-          bodyZones={bodyZones}
-          summary={summary}
+          // D-582 (29/11/2026) : « N × prescription » ; ni niveau, ni catégorie, ni zones sur la carte.
+          summary={cardPrescription}
           hasSideChange={hasSideChange}
           variant={activity.structuralPosition === "IN_TOUR" ? "IN_CIRCUIT" : "OUT_OF_CIRCUIT"}
           borderWidth={cardBorderWidth}
@@ -8055,6 +8177,7 @@ function CompositionActivityRow({
       ) : null}
 
     </Animated.View>
+    </GestureDetector>
   );
 }
 
@@ -9034,12 +9157,22 @@ function LayoutDirectExercise({
 }) {
   const onLayout = useReportedBox(layoutItemKey({ kind: "EXERCISE", id: exercise.id }), frameY, context.drag?.reportBox, context.lift !== null);
   const motion = useLayoutCardMotion(exercise.id, context);
+  /*
+   * Recette iPhone du 27/11/2026 (matin), Hermann : « Créer un circuit : le premier déplacement du bord du circuit se fait en
+   * dessous des cartes qu'il survole. » Cause (code) : le cadre qui porte le trait bas est élevé (`envelopeFrameRaised`) DANS
+   * l'enveloppe de mouvement de sa carte (`CardMotionBlock`, vue native propre) ; cette élévation ne vaut qu'entre les enfants de
+   * l'enveloppe, pas devant les cartes suivantes de la liste. L'enveloppe de la carte porte désormais la même élévation.
+   */
+  const envelopeTarget = { kind: "EXERCISE", id: exercise.id } as const;
+  const edgePlacement =
+    context.envelope !== null && context.envelope.isCandidate(envelopeTarget) ? context.envelope.placementOf(envelopeTarget) : null;
+  const carriesBottomEdge = edgePlacement !== null && edgePlacement.last && edgePlacement.adjustable;
   return (
     <CardMotionBlock
       mode={motion.mode}
       gap={listGap}
       onDone={motion.onDone}
-      style={[styles.exerciseList, raised ? styles.dragElevated : null]}
+      style={[styles.exerciseList, carriesBottomEdge ? styles.envelopeFrameRaised : null, raised ? styles.dragElevated : null]}
       onLayout={onLayout}
       testID={`composition-layout-exercise-${exercise.id}`}
     >
@@ -9420,6 +9553,14 @@ function LayoutCircuitBlock({
   // Réponse 2 de Hermann du 07/11/2026 (EMOM) : un membre en dépassement d'intervalle teinte aussi le Circuit replié.
   const hasEmomOverflow = circuit.exercises.some((member) => context.emomOverflowIds.has(member.id));
   const tone = isCollapsed ? collapsedCircuitTone(circuit.exercises, hasEmomOverflow) : null;
+  // Recette iPhone du 26/11/2026 (soir, remarque a, Hermann : « composition de séance : colorer le cadre du circuit de la couleur du
+  // format ») : aplat du Circuit issu d'un format (ou porteur d'un format) à la couleur du format — celle de sa zone de contexte et de
+  // l'en-tête de la modale de ses exercices (`formatModelColors(…).background`, même règle que `formatTintModelOf`). Les tonalités
+  // « à compléter » / « à vérifier » du Circuit replié restent prioritaires. [Aplat gris `CIRCUIT_SURFACE_COLOR` pour tout Circuit —
+  // remplacé pour les Circuits issus d'un format.]
+  const formatKey = circuit.originModel ?? circuit.format?.key ?? null;
+  const formatFill = isFormatModelKey(formatKey) ? formatModelColors(formatKey).background : undefined;
+  const surfaceFill = collapsedToneFill(tone) ?? formatFill;
   const circuitContainer = useMemo<StopPointContainer>(() => ({ kind: "CIRCUIT", id: circuit.id }), [circuit.id]);
   const inPlacement = context.stops.placement !== null;
   /**
@@ -9537,7 +9678,12 @@ function LayoutCircuitBlock({
       <Reanimated.View
         entering={entering}
         pointerEvents="none"
-        style={[StyleSheet.absoluteFill, layered ? null : styles.layoutCircuitSurface, layered ? null : collapsedToneSurface(tone)]}
+        style={[
+          StyleSheet.absoluteFill,
+          layered ? null : styles.layoutCircuitSurface,
+          layered || formatFill === undefined ? null : { backgroundColor: formatFill },
+          layered ? null : collapsedToneSurface(tone),
+        ]}
         testID={`${testID}-surface`}
       >
         {layered ? (
@@ -9546,7 +9692,7 @@ function LayoutCircuitBlock({
             bottom={motion.bottom}
             dragHeight={blockHeight}
             extendsOnSpread
-            color={collapsedToneFill(tone)}
+            color={surfaceFill}
             testID={`${testID}-surface-layers`}
           />
         ) : null}
@@ -9587,7 +9733,7 @@ function LayoutCircuitBlock({
       <StickyHeaderFrame
         range={circuitStickyRange}
         enabled={!ghost}
-        color={collapsedToneFill(tone) ?? CIRCUIT_SURFACE_COLOR}
+        color={surfaceFill ?? CIRCUIT_SURFACE_COLOR}
         outsetLeft={horizontalInset}
         outsetRight={horizontalInset}
         insetTop={CIRCUIT_PADDING_VERTICAL}
@@ -9610,6 +9756,11 @@ function LayoutCircuitBlock({
         carrier={withCarrierEditor(carrierHeaderOf(circuit, () => context.onEditCarrierDuration(circuit), (circuit.format?.key === "EMOM") && hasEmomOverflow), context.carrierDurationEditor(circuit.id))}
         // Recette iPhone n° 3 du 03/11/2026 (autres constats) : nom du modèle d'origine à la place de « Circuit ».
         originTitle={circuitDisplayTitle(circuit)}
+        // D-608 (D-573 point 1, Hermann, 26/11/2026 ; Formats § 9.10) : Circuit issu d'un format — la ligne « N tours · alternées /
+        // groupées » et sa durée ouvrent la page globale du format (récapitulatif), dont la fermeture ramène à la Composition.
+        {...((circuit.originModel ?? null) !== null && !ghost && !inPlacement && context.circuitActions.renamingId !== circuit.id
+          ? { onOpenFormat: () => context.circuitActions.onEditFormat(circuit) }
+          : {})}
         isNatureMenuOpen={openOverlay === natureKind}
         onOpenNatureMenu={() => onToggleOverlay(natureKind)}
         onCloseNatureMenu={() => context.onDismissNature(circuit.id)}
@@ -9617,6 +9768,7 @@ function LayoutCircuitBlock({
         natureFocusRequest={context.natureFocusRequests[circuit.id] ?? 0}
         isChoicePending={context.isChoicePending}
         titleInset={SEQUENCE_LABEL_INSET}
+        trailingInset={SEQUENCE_VALUE_TRAILING_INSET}
         isCollapsed={isCollapsed}
         // r-tabata (recette du 05/11/2026 au soir) : la ligne des noms se referme avec le départ réel du déploiement.
         namesCollapsed={isCollapsed || reveal.waiting}
@@ -9655,7 +9807,8 @@ function LayoutCircuitBlock({
         // rangée glissée reste montée dans tous les états (inerte hors repli) — l'envelopper au seul repli remontait
         // l'en-tête à chaque repli et déploiement, et relançait ses mesures et la ligne des noms
         // (`CollapsedNamesLine`), dont l'animation garantit le repli sans à-coup (contre-recettes n° 4 et n° 5).
-        const swipeEnabled = isCollapsed && !ghost && !inPlacement && !isRenaming;
+        // Recette du 26/11/2026 (après-midi) : pas de glisser natif pendant que le Circuit est saisi (il annulerait son déplacement).
+        const swipeEnabled = isCollapsed && !ghost && !inPlacement && !isRenaming && !isDragged;
         const actions = context.circuitActions;
         const fromModel = (circuit.originModel ?? null) !== null;
         const tc = strings.screens.composition.circuitActions;
@@ -9676,6 +9829,9 @@ function LayoutCircuitBlock({
             actionsRadius={CIRCUIT_RADIUS}
             // Recette du 05/11/2026 (e-replie-glisse) : les options glissent avec le Circuit, à l'ouverture et à la fermeture.
             slideActions
+            // [Remarque c du 26/11/2026 (matin) : glissement engagé verrouillé à l'horizontale (`lockSwipeDirection`) — remplacé :]
+            // recette du 26/11/2026 (après-midi) : règle unique du glisser-pour-options, portée par le `Pan` natif (comme les cartes).
+            nativeGesture
             actionsInsets={{
               top: CIRCUIT_PADDING_VERTICAL,
               bottom: blockHeight !== null && headerBottom !== null ? Math.max(0, blockHeight - headerBottom) : CIRCUIT_PADDING_VERTICAL,
@@ -9697,6 +9853,15 @@ function LayoutCircuitBlock({
           </SwipeActionsRow>
         );
       })()}
+      {/* Remarque c de Hermann (recette du 26/11/2026, après-midi : « le fond blanc du cercle du rail doit rester visible
+          lorsqu'on fait glisser le circuit vers la gauche ») : Circuit replié (seul glissable) — l'anneau du rail est redessiné
+          au-dessus de l'en-tête qui glisse, à la place exacte de celui du rail (repère de l'en-tête : marge du Circuit déduite),
+          immobile ; l'en-tête passe dessous. */}
+      {isCollapsed && !ghost ? (
+        <Reanimated.View entering={entering} pointerEvents="none" style={StyleSheet.absoluteFill} testID={`${testID}-rail-ring-front`}>
+          <RailRing centerX={railX - horizontalInset} centerY={rowHeight / 2} />
+        </Reanimated.View>
+      ) : null}
       </StickyHeaderFrame>
       </Animated.View>
       {/* ARB-12 : Circuit replié — ses cartes sont masquées, le brouillon est inchangé. */}
@@ -9817,6 +9982,7 @@ function LayoutCycleBlock({
       onChangeCount={(count) => context.onCycleCount(cycle.id, count)}
       isChoicePending={context.isChoicePending}
       titleInset={SEQUENCE_LABEL_INSET}
+      trailingInset={SEQUENCE_VALUE_TRAILING_INSET}
       onRowLayout={(event) => {
         const { height } = event.nativeEvent.layout;
         if (height > 0) setRowHeight(height);
@@ -10418,6 +10584,11 @@ function circuitHeaderRingTop(headerHeight: number): number {
  */
 const RAIL_CENTER_X_IN_COLUMN = OCCURRENCE_CARD_MEDIA.centerX - CARD_OUTSET;
 const RAIL_CENTER_X_IN_CIRCUIT = RAIL_CENTER_X_IN_COLUMN + CIRCUIT_OUTSET;
+/**
+ * DSF Carte d'exercice à deux lignes (D-582, 29/11/2026), « En-tête de Circuit et de Cycle » : « La durée du Circuit ou du Cycle s'aligne à droite sur le texte de la valeur du compte à rebours, c'est-à-dire à 10 pt du bord droit de la séquence » — retrait de droite des en-têtes de Circuit et de Cycle : débord des cartes et des bornes (`CARD_OUTSET`) plus la marge de la
+ * pastille de valeur (`BOUNDARY_VALUE_TEXT_INSET`), calculés depuis la mise en page (D-435).
+ */
+const SEQUENCE_VALUE_TRAILING_INSET = -CARD_OUTSET + BOUNDARY_VALUE_TEXT_INSET;
 /** Début du titre du Circuit : bord droit de l'anneau plus 8 (Figma : x 69 à 402, comme les bornes). */
 const SEQUENCE_LABEL_INSET = RAIL_CENTER_X_IN_COLUMN + RAIL_RING_DIAMETER / 2 + spacing[8];
 
@@ -10686,6 +10857,24 @@ const DRAG_SHIFT_GAPS = {
 } as const;
 
 const styles = StyleSheet.create({
+  // Figma `13203:26037` : Démarrer dans l'action finale — cercle de 48 couleur principale collé au bout droit du bouton,
+  // liseré blanc de 2 À L'EXTÉRIEUR du cercle (recette 25/11 : liseré translucide visible sur le bleu du bouton, pas un
+  // anneau blanc intérieur) : 52 de côté, décalé de 2 vers la droite ; anneau bleu de 4 autour de l'icône de 40.
+  startInSave: {
+    width: 52,
+    height: 52,
+    borderRadius: 26,
+    marginRight: -2,
+    borderWidth: 2,
+    borderColor: `${colors.background}80`,
+    backgroundColor: colors.primary,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  // Recette du 26/11/2026 (après-midi) : racine des gestes natifs (glisser-pour-options).
+  gestureRoot: {
+    flex: 1,
+  },
   // PRE-9 C.4 (référence Formats §5) : « Buy-in » / « Buy-out » sur la troisième ligne de la carte, à droite.
   // T01-S10 : corps des états de réhydratation en modification.
   editStateBody: {

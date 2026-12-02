@@ -100,6 +100,16 @@ export const enCore: Omit<FrResource, "screens"> & {
     // d'une durée affichée hors du domaine — `estimated` (≈) et `lowerBound`
     // (≥), suivis d'une espace simple (rendu PRE-3 inchangé).
     // La Phrase et les formateurs du domaine en sont exemptés (AD-11).
+    // UI-FAB-01 (D-558, D-559, 24/11/2026) : nom VoiceOver du bouton flottant « Créer », propre à chaque écran.
+    floatingCreate: {
+      createRoutine: "Create a routine",
+      createSlot: "Create a one-off slot",
+      createMovement: "Create a movement",
+      createSession: "Create a workout",
+      createProgram: "Create a program",
+      openCreateMenu: "Open the Create menu",
+      closeCreateMenu: "Close the Create menu",
+    },
     durationNature: {
       estimatedPrefix: "≈ ",
       lowerBoundPrefix: "≥ ",
@@ -184,7 +194,7 @@ export const enCore: Omit<FrResource, "screens"> & {
         scheduled: "Scheduled",
         archived: "Archived",
       },
-      createAction: "Create",
+      // [Créer (bouton de la zone de contexte) — retiré le 24/11/2026, UI-FAB-01 : bouton flottant]
       loading: {
         accessibilityLabel: "Loading workouts",
       },
@@ -222,6 +232,11 @@ export const enCore: Omit<FrResource, "screens"> & {
       // PRE-8 (epic E, E.2 et E.3) : carte unique du Catalogue des séances (spécification du 27/10).
       catalogueCard: {
         categoriesOverflow: "+{count}",
+        // D-600 / D-601 (25/11/2026) : carte de séance — séparateur des formats et des mouvements, « +N » des mouvements
+        // (ligne 3) et de la mosaïque (5 images et plus).
+        listSeparator: ", ",
+        movementsOverflow: "+{count}",
+        mosaicOverflow: "+{count}",
         expandAccessibilityLabel: "Show the structure of {name}",
         collapseAccessibilityLabel: "Hide the structure of {name}",
         // CE-T03-01 : destination non livrée, explicitement indisponible.
@@ -319,6 +334,31 @@ export const enCore: Omit<FrResource, "screens"> & {
   // V2-PRE-2 (plan §6.5, §4.10) : textes partagés par les trois modales de
   // référentiel (Catégorie, Zone, Étiquette) et le dialogue d'appui long.
   referenceData: {
+    // J1.8 « Gestion des langues » (24/11/2026) : noms des Catégories et Zones fournies par KODJO.
+    predefinedCategories: {
+      renforcement: "Strength",
+      cardio: "Cardio",
+      mobilite: "Mobility",
+      etirements: "Stretching",
+      equilibre: "Balance",
+      coordination: "Coordination",
+      recuperation: "Recovery",
+      respiration: "Breathing",
+      meditation: "Meditation",
+      autre: "Other",
+    },
+    predefinedBodyZones: {
+      cou: "Neck",
+      epaules: "Shoulders",
+      bras: "Arms",
+      "poignets-mains": "Wrists and hands",
+      dos: "Back",
+      "hanches-bassin": "Hips and pelvis",
+      cuisses: "Thighs",
+      genoux: "Knees",
+      jambes: "Legs",
+      "chevilles-pieds": "Ankles and feet",
+    },
     category: {
       title: "Category",
       createAction: "Create a category",

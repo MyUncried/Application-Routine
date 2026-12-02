@@ -29,13 +29,13 @@ Ces frames matérialisent les états visuels. Les règles fonctionnelles ci-dess
 
 ## 3. Bascule Information / Média
 
-- Le bouton de changement de face est placé en haut à droite de la carte concernée.
-- Son icône représente un **changement de face**.
-- Le bouton n’est affiché que si l’Exercice possède au moins un média.
+- Le bouton de changement de face est placé en haut à droite de la carte concernée. [Remplacé le 26/11/2026, D-611 : plus de bouton de changement de face ; la permutation se fait par glissé horizontal.]
+- Son icône représente un **changement de face**. [Remplacé le 26/11/2026, D-611 (2) : plus de bouton de changement de face ; la permutation se fait par glissé horizontal.]
+- Le bouton n’est affiché que si l’Exercice possède au moins un média. [Remplacé le 26/11/2026, D-611 (2) : plus de bouton de changement de face ; la permutation se fait par glissé horizontal.]
 - L’appui déclenche un **retournement 3D horizontal**.
 - Information → Média et Média → Information utilisent des sens de rotation opposés.
-- Le changement de face s’effectue uniquement avec ce bouton ; le swipe horizontal n’est pas utilisé pour retourner la carte.
-- Le bouton reste visible sur la face Média, au même emplacement fonctionnel.
+- Le changement de face s’effectue uniquement avec ce bouton ; le swipe horizontal n’est pas utilisé pour retourner la carte. [Remplacé le 26/11/2026, D-611 : un glissé horizontal sur la zone concernée change de vue (cadran ↔ gros chiffres en haut ; infos ↔ média en bas) ; les boutons de bascule restent.]
+- Le bouton reste visible sur la face Média, au même emplacement fonctionnel. [Remplacé le 26/11/2026, D-611 (2) : plus de bouton de changement de face ; la permutation se fait par glissé horizontal.]
 - Les deux faces occupent la même zone et leur bascule ne doit pas déplacer le reste de l’écran.
 
 ## 4. Mémoire de l’état pendant une séance
@@ -52,11 +52,11 @@ Cet état est transitoire et ne constitue pas une préférence utilisateur persi
 
 - Les médias sont présentés dans **l’ordre exact défini dans la galerie de l’Exercice**, sans réordonnancement par type.
 - Un seul média est visible à la fois.
-- Le passage au média précédent ou suivant se fait par **swipe horizontal simple, de type Tinder**.
+- Le passage au média précédent ou suivant se fait par **swipe horizontal simple, de type Tinder**. [Remplacé le 26/11/2026, D-611 : le glissé horizontal change de vue, jamais de média ; le changement de média se fait avec les flèches gauche/droite.]
 - Un geste ne change que d’un seul média.
 - Des indicateurs de pagination discrets signalent le nombre de médias et la position courante.
 - La galerie n’est pas circulaire.
-- Au premier ou au dernier média, un swipe au-delà de la borne produit un léger effet de résistance puis revient sur le même média.
+- Au premier ou au dernier média, un swipe au-delà de la borne produit un léger effet de résistance puis revient sur le même média. [Remplacé le 26/11/2026, D-611 : à la borne, la flèche correspondante est inactive.]
 - Image et vidéo sont affichées intégralement en conservant leur ratio ; aucun recadrage ne doit couper le contenu. Des marges sont admises.
 
 ## 6. Vidéo
@@ -70,11 +70,11 @@ Cet état est transitoire et ne constitue pas une préférence utilisateur persi
 - Lors d’une annonce vocale KODJO, le volume de la vidéo est temporairement abaissé puis restauré après l’annonce.
 - Si l’utilisateur retourne sur la face Information pendant la lecture, la vidéo est mise en pause. Un retour immédiat sur la face Média, sans avoir quitté l’Exercice, permet de reprendre la lecture.
 - Si l’utilisateur quitte l’Exercice puis y revient plus tard dans la même séance, la face et le média sont restaurés mais la vidéo ne redémarre pas automatiquement ; une nouvelle action Lecture est requise.
-- Un swipe vers un autre média met en pause la vidéo en cours ; le média atteint ne démarre pas automatiquement.
+- Un changement de média (flèche ; [swipe remplacé le 26/11/2026, D-611]) met en pause la vidéo en cours ; le média atteint ne démarre pas automatiquement.
 
 ## 7. Plein écran média
 
-Un appui simple sur le média ouvre le mode plein écran.
+Le média reste affiché à la taille du demi-écran tant que l’utilisateur n’appuie pas sur le bouton d’extension (coin bas droit du média) ; ce bouton ouvre le mode plein écran. [Remplace le 26/11/2026 : « Un appui simple sur le média ouvre le mode plein écran. »]
 
 Règles :
 - images et vidéos peuvent être affichées en plein écran ;
@@ -83,7 +83,9 @@ Règles :
 - la rotation n’est pas forcée ;
 - fermer le plein écran revient à la face Média sur le même média ;
 - pour une vidéo, les contrôles plein écran sont limités à **Lecture/Pause**, **barre de progression** et **Fermer** ;
+- les flèches gauche/droite de changement de média sont présentes en plein écran, avec les mêmes règles qu’en demi-écran (un média par appui, ordre de la galerie, non circulaire, flèche inactive à la borne) ;
 - l’Exécution continue pendant le plein écran.
+- une vidéo en cours de lecture continue sans coupure à l’ouverture du plein écran et garde son état (lecture ou pause) à la fermeture ; une vidéo à l’arrêt le reste (D-627, 02/12/2026).
 
 ## 8. Cadre flottant d’Exécution en plein écran
 
@@ -91,7 +93,7 @@ Le plein écran affiche un cadre flottant superposé au média afin de conserver
 
 Il présente au minimum :
 - nom de l’Exercice ;
-- côté courant lorsqu’il est applicable ;
+- côté courant lorsqu’il est applicable, suivi de la phase courante séparée par un point centré (ex. « Côté droit · Contracter ») ;
 - chrono courant ;
 - Série courante / total ;
 - Tour courant / total ;
@@ -155,7 +157,7 @@ La conception est satisfaite lorsque :
 1. aucun bouton de bascule n’apparaît sans média ;
 2. la face Information est l’état initial d’une nouvelle séance ;
 3. face et média courant sont mémorisés uniquement pendant la séance ;
-4. le swipe change exactement d’un média ;
+4. [remplacé le 26/11/2026, D-611] la flèche change exactement d’un média ;
 5. l’ordre de galerie est respecté ;
 6. les bornes ne bouclent pas ;
 7. une vidéo n’autodémarre jamais ;

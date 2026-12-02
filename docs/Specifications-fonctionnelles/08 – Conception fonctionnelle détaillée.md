@@ -194,7 +194,7 @@ La création d’une Séance repose sur un écran unique `Composer une séance`,
 
 1. saisir le nom et construire la Composition dans cet écran ;
 2. sélectionner facultativement une Étiquette depuis la modale intégrée ; sa couleur devient celle de la Séance ;
-3. ajouter au moins un Exercice valide, puis choisir `Continuer` pour enregistrer (RM-017) ;
+3. ajouter au moins un Exercice valide, puis choisir `Continuer` pour enregistrer (RM-017) [Libellé remplacé le 26/11/2026 : « Enregistrer » ; en modification, « Fermer » tant que rien n'est modifié — recette de Hermann, remarques b et g ; voir D-123 au registre.] ;
 4. revenir au `Catalogue des séances`, segment `Séances`.
 
 À l'issue de cette création, la séance est immédiatement disponible dans le catalogue.
@@ -236,7 +236,7 @@ La copie reprend :
 Les deux séances deviennent totalement indépendantes.
 
 ##### Parcours enrichi et saisies de résultats — D-427 à D-429
-Standard : aucune évaluation avant et Ressenti triétat obligatoire après. Enrichi uniquement pour une exécution lancée dans le contexte d'un Programme avec option active (tout lancement indépendant reste standard) : douleur initiale 0–10 obligatoire et sans localisation avant démarrage ; douleur finale 0–10 obligatoire, jamais présélectionnée, et effort perçu 1–10 obligatoire après, à la place du Ressenti. Si douleur finale > 0, au moins une localisation parmi les zones corporelles KODJO (plusieurs possibles, latéralité si applicable) ; zéro doit être choisi explicitement. Commencer ou Enregistrer est bloqué tant que des champs obligatoires manquent. Paramétrage de l'option : À CLARIFIER.
+Standard : aucune évaluation avant et Ressenti à cinq niveaux obligatoire [27/11/2026, D-614 : remplace « triétat »] après. Enrichi uniquement pour une exécution lancée dans le contexte d'un Programme avec option active (tout lancement indépendant reste standard) : douleur initiale 0–10 obligatoire et sans localisation avant démarrage ; douleur finale 0–10 obligatoire, jamais présélectionnée, et effort perçu 1–10 obligatoire après, à la place du Ressenti. Si douleur finale > 0, au moins une localisation parmi les zones corporelles KODJO (plusieurs possibles, latéralité si applicable) ; zéro doit être choisi explicitement. Commencer ou Enregistrer est bloqué tant que des champs obligatoires manquent. Paramétrage de l'option : À CLARIFIER.
 
 Formats imposés : modale Répétitions partielles (8928:15098), interruption ou série sous cible ; saisie proposée zéro, minimum zéro, résultat supérieur à cible autorisé ; validation enregistre et poursuit automatiquement le plan ; fermeture sans validation annule, n'enregistre rien, revient à l'étape sans progresser.
 
@@ -421,7 +421,7 @@ La zone d’information d’Exécution possède une face alternative Média lors
 
 ##### Galerie
 
-La Face Média restitue la galerie dans son ordre fonctionnel. Un swipe horizontal change d’un seul média. La galerie est bornée, non circulaire et matérialise ses bornes par un effet de résistance. Des indicateurs de pagination discrets donnent la position. Le média utilise un cadrage de type « contenir » : ratio conservé, contenu complet, marges admises.
+La Face Média restitue la galerie dans son ordre fonctionnel. Un swipe horizontal change d’un seul média. [Remplacé le 26/11/2026, D-611 : le glissé horizontal change de vue, jamais de média ; le changement de média se fait avec les flèches gauche/droite.] La galerie est bornée, non circulaire et matérialise ses bornes par un effet de résistance. Des indicateurs de pagination discrets donnent la position. Le média utilise un cadrage de type « contenir » : ratio conservé, contenu complet, marges admises.
 
 ##### Vidéo et audio
 
@@ -497,7 +497,7 @@ Le mode Placement ne porte que sur les Points d’arrêt. Les cartes restent gri
 
 Le bouton de confirmation de Placement compte uniquement les Points d’arrêt ajoutés. Dès qu’un retrait est programmé ou que des ajouts et retraits sont combinés, il indique « Confirmer les modifications ». Sans modification, pas de confirmation active. Annuler restitue le sous-brouillon initial. Les récupérations ne participent ni à la sélection ni au décompte. [30/10/2026, contre-recette PRE-9 n° 1 (Hermann) : « Appuyer de nouveau sur le bouton d'action point d'arrêt referme l'écran de sélection (même comportement sur confirmer) » — un second appui sur « Ajouter un arrêt » applique comme Confirmer ; sans changement, il referme seulement ; voir ch07 « Contre-recette PRE-9 n° 1 ».]
 
-Confirmer applique atomiquement le sous-brouillon au brouillon parent. Continuer seul enregistre la Séance. Quitter/abandonner la Composition restitue la version persistée. Échec de validation, double appui et erreur d’écriture ne produisent pas d’ajout partiel.
+Confirmer applique atomiquement le sous-brouillon au brouillon parent. Continuer seul enregistre la Séance. [Libellé remplacé le 26/11/2026 : « Enregistrer » ; en modification, « Fermer » tant que rien n'est modifié — recette de Hermann, remarques b et g ; voir D-123 au registre.] Quitter/abandonner la Composition restitue la version persistée. Échec de validation, double appui et erreur d’écriture ne produisent pas d’ajout partiel.
 
 La Récupération de l’Exercice reste réglable de 0 à 300 s selon les contrôles existants. À 0 s, elle ne produit aucune phase positive et ne remplace pas la Pause terminale de Série. Régler 0 s dans les paramètres désactive son exécution ; aucun objet à retirer en Placement. La lecture des anciens objets absents ou explicites à zéro reste compatible, sans réécrire les historiques.
 
@@ -525,7 +525,7 @@ Ces fragments étendent les gabarits ; les autres clauses, segments gras et ponc
 
 **Cible Formats active — 02/11/2026 :** [Formats d’entraînement — référence active du 2 novembre](../KODJO-Formats-entrainement-2026-11-02.md). Quatre Formats spécialisés (AMRAP, EMOM, For time, Death by) ; Tabata et cinq départs rapides standards modifiables (30/30, Renforcement, Superset, Progression, À l’échec). L’Exercice autonome ou le Circuit porte le Format selon le temps commun et la fin coordonnée ; le Circuit expose Format d’origine non modifiable et sa nature fixée, ses réglages applicables restant modifiables. Death by alterné : Format au Circuit, intervalle propre à chaque membre, aucune durée d’en-tête. Le portage exclusivement Exercice, les verrous Tabata/30/30 et le départ Libre dans la grille ne sont plus des règles actives.
 
-Entrée dans un Circuit porteur : conserver les paramètres compatibles, autres à compléter sans conversion arbitraire ni confirmation de perte. Sortie : Conserver le format / Adopter un format libre / Annuler ; buy-in/out sortants deviennent directement libres ; leur duplication dans le Circuit conserve le Rôle et crée une exécution unique dans la même zone. Le Circuit à un membre subsiste ; la boucle vide est invalide.
+Entrée dans un Circuit porteur : conserver les paramètres compatibles, autres à compléter sans conversion arbitraire ni confirmation de perte. Sortie : Conserver le format / Adopter un format libre / Annuler ; buy-in/out sortants deviennent directement libres ; leur duplication dans le Circuit conserve le Rôle et crée une exécution unique dans la même zone. Le Circuit à un membre subsiste ; la boucle vide est invalide. [Précisé le 01/12/2026 (Hermann, D-622) : un Format est un conteneur (D-618) ; « Circuit porteur d'un Format » s'entend du conteneur de Format. Un exercice ajouté ou déplacé dans un format, libre ou venant d'un autre format, prend les paramètres d'exécution du format et reprend ses valeurs propres compatibles ; les valeurs incompatibles ou ambiguës sont à renseigner (champ rouge, trait horizontal) et l'exercice reste « Paramètres à compléter » tant qu'il en manque. Les valeurs reprises ne sont pas signalées (le principe actuel est conservé).] [Remplacé le 01/12/2026 (Hermann, D-622) : plus de choix de sortie ni de confirmation. Un exercice sorti d'un format devient un exercice libre, avec tous ses paramètres : paramètres compatibles repris, autres à compléter (« Paramètres à compléter », rouge, si une valeur manque). Il n'existe plus d'exercice autonome portant un format (D-618). Le dernier exercice sorti supprime le format vide, comme pour un circuit (§6.7). Un buy-in ou buy-out sorti devient libre, inchangé. Les circuits d'exercices EMOM « À la suite » / « En alternance » restent régis par §0.4 (validation en attente).]
 
 **D-499 — précision validée par Hermann le 06/11/2026 :** « Valider les paramètres » apparaît uniquement lorsqu’une seconde étape est nécessaire et ouvre le récapitulatif sans enregistrer dans la séance. Dans ce cas, la coche du questionnaire reste grise et inactive. Sans seconde étape, la coche enregistre dans la séance lorsque les données sont complètes et cohérentes. Dans le récapitulatif, elle devient bleue et active lorsque les données sont complètes et cohérentes, puis enregistre dans la séance. Death by à un mouvement : questionnaire → coche → Composition, sans récapitulatif ; à deux mouvements : questionnaire → « Valider les paramètres » → récapitulatif → coche → Composition. L’enregistrement reste un ajout au brouillon de Composition, sans sauvegarde définitive de la Séance. Cette précision supersède la suppression générale du bouton dans les questionnaires ; les autres validations par coche restent applicables.
 
@@ -996,7 +996,7 @@ Une seule **modale de création** est ouverte depuis deux endroits :
 - l'option **Créer un exercice** du menu Créer de la **Composition**.
 
 Elle propose :
-- **Exercice libre** : la fiche de création d'un exercice vierge, mouvement puis paramètres d'exécution (parcours existant « Ajouter un exercice ») ;
+- **Exercice libre** : la fiche de création d'un exercice vierge, mouvement puis paramètres d'exécution (parcours existant « Ajouter un exercice ») [Remplacé le 26/11/2026 (D-608 point 5 ; Formats § 9.10) : écran « Exercice libre — Choix du mouvement », puis page « Exercice libre », dans la même modale] ;
 - **les Formats**, dans la grille à deux colonnes existante : chaque Format ouvre son questionnaire, puis son récapitulatif.
 
 | Départ | Choix | Suite | Arrivée |
@@ -1010,7 +1010,7 @@ Elle propose :
 - **Fermer** la modale de création, le questionnaire (croix) ou la fiche de création sans valider : retour au point de départ, aucune Séance enregistrée créée ni modifiée. Le point de départ du parcours est conservé pour revenir au Catalogue ou à la Composition concernée, sans altérer son état antérieur.
 - La modale de création remplace, depuis le catalogue, l'ouverture directe d'une Composition vide.
 
-**Règle.** Dans la Composition, **l'appui sur la carte** d'un Exercice ouvre ses Paramètres d'exécution (inchangé) ; **l'appui sur la photo** ouvre la **fiche de l'exercice**, en modale et **en lecture seule** :
+**Règle.** Dans la Composition, **l'appui sur la carte** d'un Exercice ouvre ses Paramètres d'exécution (inchangé) [Remplacé le 25/11/2026 (D-606) pour les Exercices issus d'un format : l'appui sur la carte ouvre la page unique du format ; les actions propres à l'Exercice (déplacer, dupliquer, supprimer) restent sur la carte ; l'exercice libre se règle dans une modale de type format.] [Remplacé le 26/11/2026 par D-608 point 1 : l'appui sur la carte ouvre de nouveau la modale « Paramètres d'exécution » allégée (D-604, D-607) ; la ligne « N tours alternés / groupés » et sa durée ouvrent la page du format ; depuis cette page, l'appui sur un mouvement ouvre la même modale.] ; **l'appui sur la photo** ouvre la **fiche de l'exercice**, en modale et **en lecture seule** :
 - contenu de la fiche du mouvement : média, nom, catégorie, zones corporelles, niveau, description et phases du mouvement si elles existent ;
 - section **« Dans cette séance »** : la synthèse des paramètres de cet Exercice : réutiliser la phrase générée pour les paramètres qu’elle couvre, et présenter la Récupération propre à l’Exercice sans modifier silencieusement les règles de cette phrase ;
 - **aucun bouton Modifier** : la croix ramène à la Composition ; pour modifier, l'utilisateur touche la carte.
@@ -1030,6 +1030,8 @@ Elle propose :
 **Death by — cible du 5 novembre.** Répétitions ou Durée, Objectif de départ et Incrément ≥ +1 dans l’unité. Seul un premier rang dont le travail connu atteint ou dépasse l’intervalle déclenche un avertissement non bloquant ; sauvegarde autorisée si les autres champs sont valides. À l’exécution, ne pas lancer un rang dont ce travail atteint ou dépasse la fenêtre : arrêt après le précédent, résultat « limite de l’intervalle atteinte », aucun échec ni tentative fictifs. En Durée : deux côtés et pause applicable, somme des membres en fenêtre commune ou intervalle du membre en alternance. Rangs acquis et rang courant distincts ; durée partielle renseignée seulement pour une fenêtre réellement tentée et non tenue. Les autres règles de fin et d’achèvement Death by restent applicables ; aucune fenêtre prolongée. Exemple 10 s puis +10 s / 60 s : cinq rangs réussis, arrêt avant le rang 6. La progression future compatible au départ ne déclenche pas d’avertissement.
 
 ## Bibliothèques et partage des Mouvements — conception détaillée cible (post-MVP)
+
+[Précisé le 19/11/2026 — CPT-01 révisée, CPT-07, CPT-20 : partage, relations, espaces et modération minimale entrent dans le MVP par le lot Compte et Communauté ; paiements et commerce restent post-MVP.]
 
 **Dans le Catalogue**, un utilisateur peut créer sa Bibliothèque et y ajouter des références vers des Mouvements, sans créer de copies. Il peut dupliquer **un Mouvement créé personnellement** ; il ne peut ni copier, ni dupliquer, ni modifier une fiche reçue/importée (MOUV-D3, A-2) ; il peut la référencer dans plusieurs Bibliothèques sans duplication, et la redistribuer à l'identique uniquement si autorisé (lot futur). Les fiches de sources distinctes peuvent porter le même nom affiché, leur identité éditoriale restant indépendante du libellé.
 

@@ -202,7 +202,33 @@ export type SessionDraftExercise = {
    * restaure l'état enregistré. Conservé à la duplication (même valeur reprise du Profil).
    */
   readonly profileDefaultsPending?: true;
+  /**
+   * D-604 (Hermann, 25/11/2026 ; Formats § 9.7, « Sortie et entrée d'un format ») : valeurs d'un exercice libre entré dans un format
+   * (Circuit porteur, ou Circuit d'un départ rapide) — conservées, masquées et inactives tant qu'il y reste, rendues à sa sortie
+   * (`freeExerciseOf`). Absent : exercice créé dans le format (sa sortie prend les valeurs par défaut d'un exercice libre). État du
+   * brouillon seulement : ni persisté ni comparé.
+   */
+  readonly freeValues?: { readonly executionParameters: ExecutionParametersInput; readonly postActivityRecoverySeconds: number | null };
+  /**
+   * Recette iPhone du 29/11/2026 (Hermann : « Un exercice libre bird-dog, 12 répétitions, ajouté à un circuit Progression de 3 tours
+   * alternés : des répétitions identiques sont ajoutées, mais pas affichées dans la modale. Il manque le tableau des séries variables
+   * avec les trois valeurs avec un statut "à vérifier". » ; arbitrage du même jour : tout Circuit alterné, toutes les valeurs, statut
+   * levé au ✓, composition seule) : séries recopiées par l'adaptation au nombre de tours d'un Circuit alterné (entrée, ou passage en
+   * alternance) — carte « Paramètre à vérifier », valeurs du tableau en orange dans la modale. Retiré par le ✓ de la modale
+   * (`withSeriesVerified`) ; ✕ le laisse. État du brouillon seulement : ni persisté ni comparé (`exerciseEquals`).
+   */
+  readonly seriesToVerify?: true;
 };
+
+/**
+ * Recette iPhone du 29/11/2026 : Exercice dont les séries recopiées ont été validées par le ✓ de la modale (même objet s'il n'en porte
+ * pas la marque).
+ */
+export function withSeriesVerified(exercise: SessionDraftExercise): SessionDraftExercise {
+  if (exercise.seriesToVerify === undefined) return exercise;
+  const { seriesToVerify: _seriesToVerify, ...rest } = exercise;
+  return rest;
+}
 
 /**
  * PRE-9 (01/11/2026, point 2) : Exercice du brouillon après le premier ✓ validant ses paramètres —

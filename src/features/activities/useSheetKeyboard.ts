@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState, type Dispatch, type RefObject } from "react";
 import {
+  Dimensions,
   Keyboard,
   Platform,
   type KeyboardEvent,
@@ -100,6 +101,15 @@ export const SHEET_KEYBOARD_BAR_ENABLED = Platform.OS === "ios";
 export type KeyboardFrame = { readonly screenY: number; readonly duration: number };
 
 /**
+ * Recette du 27/11/2026 (matin, DEATHBY3) — retenue du clavier pendant une alerte native : `hidden`, le clavier a disparu pendant
+ * l'alerte ; `releasing`, choix fait, retour du clavier attendu (au plus `KEYBOARD_ALERT_RETURN_MS`).
+ */
+export type AlertHold = { hidden: boolean; releasing: boolean; timer: ReturnType<typeof setTimeout> | null; readonly onEnd: () => void };
+
+/** Attente du retour du clavier après le choix dans l'alerte ; au-delà, la disparition est appliquée. */
+export const KEYBOARD_ALERT_RETURN_MS = 800;
+
+/**
  * D-434 (QD-434-2) — ordre de Précédent / Suivant : en séries variables effectives, tableau
  * déplié, chaque ligne de gauche à droite (Cible si un Mode est choisi, Pause, Charge si la
  * charge est Avec), puis la ligne suivante ; aucun champ hors du tableau. Sinon, les champs
@@ -120,6 +130,8 @@ export function keyboardFieldOrder(
   outside: readonly KeyboardFieldId[] = [],
   /** EMOM (y-format-cadres, 07/11/2026) : tableau sans colonne Pause. */
   withPause = true,
+  /** D-607 (D-572 point 6) : EMOM — colonne Intervalle, à la place de la Pause. */
+  withInterval = false,
 ): readonly KeyboardFieldId[] {
   // PRE-5 story 2.8 (D-434) : durée de phase active — seules les durées des phases, dans
   // l'ordre du tableau déployé (jamais un libellé ni une charge).
@@ -136,7 +148,7 @@ export function keyboardFieldOrder(
   const withTarget = effectiveParameters(draft).mode !== null;
   return draft.rowIds.slice(0, draft.rows.length).flatMap((row): KeyboardFieldId[] => [
     ...(withTarget ? [{ kind: "rowTarget", row } as const] : []),
-    ...(withPause ? [{ kind: "rowPause", row } as const] : []),
+    ...(withInterval ? [{ kind: "rowInterval", row } as const] : withPause ? [{ kind: "rowPause", row } as const] : []),
     ...(draft.loadEnabled ? [{ kind: "load", row } as const] : []),
   ]);
 }
@@ -176,6 +188,47 @@ export function revealDelta(rowTop: number, rowBottom: number, bodyTop: number, 
   if (rowTop < bodyTop) return rowTop - bodyTop;
   return 0;
 }
+
+/**
+ * D-607 (D-572 point 1, Hermann, 25/11/2026 : « Le clavier ne doit jamais masquer le champ saisi (Charge notamment) : la feuille se
+ * remonte ou défile au-dessus du clavier ») — réserve à ajouter sous le contenu de la feuille pendant une saisie : la part du corps
+ * défilant (bas à `bodyBottom`, coordonnées de la fenêtre) recouverte par le clavier (haut à `keyboardTop`) ; 0 clavier fermé ou
+ * sans recouvrement. Ajoutée au contenu, elle fait grandir une feuille courte (ancrée en bas) d'autant : ses lignes passent au-dessus
+ * du clavier ; à la hauteur maximale, elle donne la course de défilement que `revealDelta` utilise.
+ */
+export function keyboardBodyReserve(bodyBottom: number, keyboardTop: number | null): number {
+  if (keyboardTop === null || keyboardTop <= 0) return 0;
+  return Math.max(0, Math.ceil(bodyBottom - keyboardTop));
+}
+
+/**
+ * Recette iPhone du 27/11/2026 (matin), « Barre du clavier synchronisée », Hermann : « L'apparition du clavier n'est plus synchronisée
+ * avec le défilement de l'écran (c'est variable d'un format à l'autre) » ; « L'écran se déplace vers le haut en un mouvement saccadé » ;
+ * « composition de séance : l'écran saute vers le bas à la fermeture du clavier au lieu de glisser de manière synchronisée. » —
+ * défilement du corps porté par la course du clavier : avancement (0 → 1) d'un défilement commencé quand le clavier était à
+ * `startHeight` et qui finit avec lui à `endHeight` (hauteurs `useAnimatedKeyboard`, fil UI). Fonction worklet.
+ */
+export function keyboardGlideProgress(height: number, startHeight: number, endHeight: number): number {
+  "worklet";
+  const span = endHeight - startHeight;
+  if (Math.abs(span) < 1) return 1;
+  return Math.min(1, Math.max(0, (height - startHeight) / span));
+}
+
+/**
+ * Recette du 27/11/2026 (matin) : défilement du corps fourni par la Feuille, synchronisé sur le clavier natif (iOS).
+ * - `bodyTopAt` : haut du corps défilant (fenêtre) une fois le clavier arrivé (haut à `keyboardTop`), connaissant le haut mesuré
+ *   maintenant (`measuredBodyTop`, modale en cours de remontée : la Feuille le déduit de sa mise en page, sans la translation) ;
+ * - `restingOffset` : défilement maximal sans la marge du clavier (fermeture) ;
+ * - `start` : défilement de `from` à `to`, porté par la course restante du clavier jusqu'à la hauteur `endHeight` ;
+ * - `stop` : fin du suivi (clavier arrivé).
+ */
+export type SheetKeyboardGlide = {
+  readonly bodyTopAt: (keyboardTop: number, measuredBodyTop: number) => number;
+  readonly restingOffset: (offset: number) => number;
+  readonly start: (from: number, to: number, endHeight: number) => void;
+  readonly stop: () => void;
+};
 
 /**
  * Sortie d'un champ de charge (AD-19, §9-10) : texte illisible ou négatif → Brouillon
@@ -302,6 +355,11 @@ export type ScalarKeyboardFields = {
   readonly apply: (draft: ExecutionSheetDraft, field: SheetScalarField, text: string) => ExecutionSheetDraft;
   readonly isExternal: (field: SheetScalarField) => boolean;
   readonly external: (field: SheetScalarField, text: string) => void;
+  /**
+   * D-607 (D-572 point 6, Hermann, 25/11/2026) : EMOM — intervalle d'une ligne du tableau (`rowInterval`), valeur hors Brouillon
+   * (réglage de Format de la feuille) : texte d'édition et application à la sortie du champ, comme les valeurs externes.
+   */
+  readonly rowInterval?: { readonly editText: (row: number) => string; readonly apply: (row: number, text: string) => void };
 };
 
 const NO_SCALARS: ScalarKeyboardFields = {
@@ -327,6 +385,9 @@ function applyEdit(
       return applyRowTargetEdit(draft, edit.field.row, edit.text);
     case "rowPause":
       return applyRowPauseEdit(draft, edit.field.row, edit.text);
+    case "rowInterval":
+      // D-607 : hors Brouillon (`takeExternal`).
+      return draft;
     case "phaseLabel":
       return applyPhaseLabelEdit(draft, edit.field.phase, edit.text);
     case "phaseDuration":
@@ -339,6 +400,11 @@ export type SheetKeyboard = {
   readonly activeField: KeyboardFieldId | null;
   /** Clavier affiché (cadre suivi par les événements `Keyboard`), ou `null`. */
   readonly keyboardFrame: KeyboardFrame | null;
+  /**
+   * Recette du 27/11/2026 (matin) : cadre du clavier gardé jusqu'à sa disparition complète (`keyboardDidHide`) — marge de défilement
+   * du corps retirée seulement une fois le défilement de fermeture terminé, sans saut.
+   */
+  readonly insetFrame: KeyboardFrame | null;
   /** RC-1 : barre Précédent / Suivant / « Fermer » à rendre (clavier affiché pour un champ numérique, iOS). */
   readonly accessoryVisible: boolean;
   /** D-434 : « À l'échec » rendu dans la barre (cellule Cible d'une ligne). */
@@ -375,6 +441,15 @@ export type SheetKeyboard = {
    * (le champ de la charge commune n'existe qu'une fois Avec appliqué au Brouillon).
    */
   focusField: (field: KeyboardFieldId) => void;
+  /**
+   * Recette iPhone du 27/11/2026 (matin, DEATHBY3, Hermann : « Il ne faut que l'écran reste tel quel pendant le message (le clavier ne
+   * disparaît pas). ») — à appeler juste avant une alerte native (`Alert.alert`) ouverte pendant une saisie qui continue (Suivant /
+   * Précédent) : l'alerte de React Native prend la fenêtre clé (`RCTAlertController`, nouvelle `UIWindow` `makeKeyAndVisible`), ce qui
+   * retire le clavier ; pendant l'alerte, cette disparition n'est pas répercutée (cadre gardé, champ non fermé). La fonction rendue,
+   * appelée au choix de l'utilisateur, rend le focus au champ voulu ; le cadre suit de nouveau le clavier à son retour (ou est retiré
+   * si le clavier ne revient pas). `onEnd` : fin de la retenue. `null` : aucune saisie qui continue (rien n'est retenu).
+   */
+  holdForAlert: (onEnd: () => void) => (() => void) | null;
   /** Défilement du corps (offset courant, pour la révélation). */
   onScroll: (event: NativeSyntheticEvent<NativeScrollEvent>) => void;
 };
@@ -388,6 +463,7 @@ export function useSheetKeyboard({
   scrollRef,
   reduceMotion,
   scalars = NO_SCALARS,
+  glide,
 }: {
   draft: ExecutionSheetDraft;
   surface: SheetSurfaceState;
@@ -399,13 +475,20 @@ export function useSheetKeyboard({
   reduceMotion: boolean;
   /** Décision du 06/11/2026 : valeurs hors tableau saisies au clavier (fournies par la Feuille). */
   scalars?: ScalarKeyboardFields;
+  /** Recette du 27/11/2026 (matin) : défilement du corps synchronisé sur le clavier (iOS), fourni par la Feuille. */
+  glide?: SheetKeyboardGlide;
 }): SheetKeyboard {
   /**
    * Décision du 06/11/2026 : sortie d'une valeur hors Brouillon (`external`) — appelée une fois, hors
    * des mises à jour fonctionnelles, seulement si la saisie a changé.
    */
   const takeExternal = (edit: Pick<Edit, "field" | "text" | "initial"> | null) => {
-    if (edit === null || edit.text === edit.initial || edit.field.kind !== "scalar" || !scalars.isExternal(edit.field.field)) return;
+    if (edit === null || edit.text === edit.initial) return;
+    if (edit.field.kind === "rowInterval") {
+      scalars.rowInterval?.apply(edit.field.row, edit.text);
+      return;
+    }
+    if (edit.field.kind !== "scalar" || !scalars.isExternal(edit.field.field)) return;
     scalars.external(edit.field.field, edit.text);
   };
   const inputsRef = useRef(new Map<string, Registered>());
@@ -420,6 +503,13 @@ export function useSheetKeyboard({
   // genre n'est pas effacé à la sortie : un passage direct d'un champ de charge à l'autre
   // (sortie puis prise de focus) ne fait ni disparaître ni réapparaître la barre.
   const [keyboardFrame, setKeyboardFrame] = useState<KeyboardFrame | null>(null);
+  const [insetFrame, setInsetFrame] = useState<KeyboardFrame | null>(null);
+  // Recette du 27/11/2026 (matin) : clavier affiché ou en cours d'apparition (entre `keyboardWillShow` et `keyboardWillHide`).
+  const shownRef = useRef(false);
+  const glideRef = useRef(glide);
+  useEffect(() => {
+    glideRef.current = glide;
+  });
   const [focusedKind, setFocusedKind] = useState<KeyboardFieldId["kind"] | null>(null);
   // D-434 : frappe reçue depuis la prise du champ (état de « À l'échec ») ; génération de la saisie.
   const [typed, setTyped] = useState(false);
@@ -428,6 +518,23 @@ export function useSheetKeyboard({
   const pendingFocusRef = useRef<KeyboardFieldId | null>(null);
   const [focusRequest, setFocusRequest] = useState(0);
   const offsetRef = useRef(0);
+  // Recette du 27/11/2026 (matin, DEATHBY3) : retenue du clavier pendant une alerte native (`holdForAlert`).
+  const alertHoldRef = useRef<AlertHold | null>(null);
+  /** Recette du 27/11/2026 (matin, DEATHBY3) : fin de la retenue ; clavier non revenu → sa disparition est appliquée. */
+  const endAlertHold = () => {
+    const hold = alertHoldRef.current;
+    if (hold === null) return;
+    alertHoldRef.current = null;
+    if (hold.timer !== null) clearTimeout(hold.timer);
+    if (hold.hidden) {
+      keyboardTopRef.current = null;
+      setKeyboardFrame(null);
+      // Intégration DEATHBY3 × CLAVIER2 : la marge (`insetFrame`) n'est retirée qu'à la fermeture complète, retenue pendant l'alerte.
+      setInsetFrame(null);
+      shownRef.current = false;
+    }
+    hold.onEnd();
+  };
   const reduceMotionRef = useRef(reduceMotion);
   useEffect(() => {
     reduceMotionRef.current = reduceMotion;
@@ -442,10 +549,9 @@ export function useSheetKeyboard({
   function reveal() {
     const wanted = wantedRef.current;
     const shownTop = keyboardTopRef.current;
-    const keyboardTop =
-      shownTop === null || wanted === null
-        ? null
-        : shownTop - (SHEET_KEYBOARD_BAR_ENABLED && wanted.kind !== "phaseLabel" ? accessoryHeightRef.current : 0);
+    // Recette du 26/11/2026 (soir) : la barre est rattachée au clavier natif (`InputAccessoryView`) — le haut du cadre du clavier
+    // (événements `Keyboard`) est déjà celui de la barre. [Hauteur mesurée de la barre JS retirée du haut du clavier (RC-1) — remplacée.]
+    const keyboardTop = shownTop === null || wanted === null ? null : shownTop;
     const scroll = scrollRef.current;
     const entry = wanted === null ? undefined : inputsRef.current.get(fieldKey(wanted));
     if (entry === undefined || keyboardTop === null || scroll === null) return;
@@ -463,23 +569,101 @@ export function useSheetKeyboard({
     });
   }
 
+  /**
+   * Recette du 27/11/2026 (matin) : à l'apparition du clavier, la ligne du champ voulu est ramenée au-dessus du clavier PENDANT son
+   * animation, du même mouvement que la remontée de la modale (`glide.start`), et non plus après (`keyboardDidShow`, second mouvement).
+   * Les deux mesures sont demandées ensemble : leur différence (ligne dans le corps) ne dépend pas de la translation en cours.
+   */
+  function planGlide(keyboardTop: number, keyboardHeight: number) {
+    const current = glideRef.current;
+    const wanted = wantedRef.current;
+    const scroll = scrollRef.current;
+    const entry = wanted === null ? undefined : inputsRef.current.get(fieldKey(wanted));
+    if (current === undefined || entry === undefined || scroll === null) return;
+    const body = typeof scroll.getNativeScrollRef === "function" ? scroll.getNativeScrollRef() : null;
+    if (body == null || typeof body.measureInWindow !== "function" || typeof entry.input.measureInWindow !== "function") return;
+    let row: { readonly top: number; readonly bottom: number } | null = null;
+    let bodyTop: number | null = null;
+    const plan = () => {
+      if (row === null || bodyTop === null) return;
+      const top = current.bodyTopAt(keyboardTop, bodyTop);
+      const delta = revealDelta(row.top - bodyTop, row.bottom - bodyTop, 0, keyboardTop - top);
+      if (delta <= 0) return;
+      const from = offsetRef.current;
+      current.start(from, from + delta, keyboardHeight);
+    };
+    entry.input.measureInWindow((_x, y, _width, height) => {
+      const center = y + height / 2;
+      row = { top: center - entry.rowHeight / 2, bottom: center + entry.rowHeight / 2 };
+      plan();
+    });
+    body.measureInWindow((_bx, measuredTop) => {
+      bodyTop = measuredTop;
+      plan();
+    });
+  }
+
   useEffect(() => {
     // RC-1 : cadre du clavier pour la barre — `Will` sur iOS (la barre monte avec le
     // clavier), `Did` ailleurs (Android n'émet pas les `Will`).
     const ios = Platform.OS === "ios";
-    const follow = (event: KeyboardEvent) =>
-      setKeyboardFrame({ screenY: event.endCoordinates.screenY, duration: event.duration ?? 0 });
+    // Recette du 27/11/2026 (matin, DEATHBY3) : pendant une alerte native (`holdForAlert`), la disparition du clavier et ses
+    // changements de cadre ne sont pas répercutés ; après le choix, son retour l'est.
+    const held = () => alertHoldRef.current !== null && !alertHoldRef.current.releasing;
+    const follow = (event: KeyboardEvent) => {
+      if (held()) return;
+      const frame = { screenY: event.endCoordinates.screenY, duration: event.duration ?? 0 };
+      setKeyboardFrame(frame);
+      // Recette du 27/11/2026 (matin) : un cadre de fermeture (`keyboardWillChangeFrame`, clavier sous l'écran) ne retire pas la marge.
+      if (event.endCoordinates.screenY < Dimensions.get("screen").height - 1) setInsetFrame(frame);
+    };
     const subscriptions = [
       Keyboard.addListener(ios ? "keyboardWillShow" : "keyboardDidShow", follow),
-      ...(ios ? [Keyboard.addListener("keyboardWillChangeFrame", follow)] : []),
-      Keyboard.addListener(ios ? "keyboardWillHide" : "keyboardDidHide", () => setKeyboardFrame(null)),
-      // Révélation : après l'animation du clavier (course de défilement déjà ajustée).
+      ...(ios
+        ? [
+            Keyboard.addListener("keyboardWillChangeFrame", follow),
+            // Recette du 27/11/2026 (matin) : défilement synchronisé à l'apparition (clavier fermé avant) et à la fermeture.
+            Keyboard.addListener("keyboardWillShow", (event) => {
+              if (held() || shownRef.current) return;
+              shownRef.current = true;
+              planGlide(event.endCoordinates.screenY, event.endCoordinates.height);
+            }),
+            Keyboard.addListener("keyboardWillHide", () => {
+              // Intégration DEATHBY3 × CLAVIER2 : pendant une alerte, la modale garde sa place (aucune redescente).
+              if (alertHoldRef.current !== null) return;
+              shownRef.current = false;
+              const current = glideRef.current;
+              if (current === undefined) return;
+              const from = offsetRef.current;
+              const to = current.restingOffset(from);
+              if (to < from) current.start(from, to, 0);
+            }),
+          ]
+        : []),
+      Keyboard.addListener(ios ? "keyboardWillHide" : "keyboardDidHide", () => {
+        if (alertHoldRef.current !== null) {
+          alertHoldRef.current.hidden = true;
+          return;
+        }
+        setKeyboardFrame(null);
+      }),
+      // Révélation : après l'animation du clavier (course de défilement déjà ajustée). Recette du 27/11/2026 (matin) : filet de
+      // sécurité — la ligne a déjà été ramenée pendant l'animation (`planGlide`) ; rien ne bouge si elle est visible.
       Keyboard.addListener("keyboardDidShow", (event) => {
+        if (held()) return;
+        glideRef.current?.stop();
         keyboardTopRef.current = event.endCoordinates.screenY;
+        if (alertHoldRef.current !== null) {
+          alertHoldRef.current.hidden = false;
+          endAlertHold();
+        }
         reveal();
       }),
       Keyboard.addListener("keyboardDidHide", () => {
+        if (alertHoldRef.current !== null) return;
+        glideRef.current?.stop();
         keyboardTopRef.current = null;
+        setInsetFrame(null);
       }),
     ];
     return () => subscriptions.forEach((subscription) => subscription.remove());
@@ -495,6 +679,8 @@ export function useSheetKeyboard({
         return rowTargetEditText(draft, field.row);
       case "rowPause":
         return rowPauseEditText(draft, field.row);
+      case "rowInterval":
+        return scalars.rowInterval?.editText(field.row) ?? "";
       case "phaseLabel":
         return phaseLabelEditText(draft, field.phase);
       case "phaseDuration":
@@ -529,8 +715,9 @@ export function useSheetKeyboard({
     if (focusedRef.current !== null && sameKeyboardField(focusedRef.current, field)) focusedRef.current = null;
     const edit = editRef.current !== null && sameKeyboardField(editRef.current.field, field) ? editRef.current : null;
     if (edit !== null) editRef.current = null;
-    // Aucun passage à un autre champ (Précédent / Suivant) : c'est une fermeture.
-    const closing = wantedRef.current !== null && sameKeyboardField(wantedRef.current, field);
+    // Aucun passage à un autre champ (Précédent / Suivant) : c'est une fermeture. Recette du 27/11/2026 (matin, DEATHBY3) : sauf
+    // perte du focus causée par une alerte native (`holdForAlert`) — le champ reste voulu, son focus lui est rendu après le choix.
+    const closing = wantedRef.current !== null && sameKeyboardField(wantedRef.current, field) && alertHoldRef.current === null;
     if (closing) wantedRef.current = null;
     if (edit !== null || closing) {
       const taken = edit === null ? null : { field: edit.field, text: edit.text, initial: edit.initial };
@@ -582,7 +769,7 @@ export function useSheetKeyboard({
     if (edit === null) return base;
     // Décision du 06/11/2026 : une valeur hors Brouillon (Récupération, Durée de l'exercice) n'est pas
     // prise ici ; elle l'est à la sortie du champ, qui suit (focus retiré par la surface).
-    if (edit.field.kind === "scalar" && scalars.isExternal(edit.field.field)) return base;
+    if ((edit.field.kind === "scalar" && scalars.isExternal(edit.field.field)) || edit.field.kind === "rowInterval") return base;
     const next = applyEdit(base, edit, scalars);
     edit.initial = edit.text;
     return next;
@@ -638,6 +825,26 @@ export function useSheetKeyboard({
     inputsRef.current.get(fieldKey(focused))?.input.blur();
   }
 
+  function holdForAlert(onEnd: () => void): (() => void) | null {
+    // Aucune saisie qui continue (clavier fermé, « Fermer », appui extérieur) : la fermeture voulue suit son cours.
+    if (wantedRef.current === null || alertHoldRef.current !== null) return null;
+    const hold: AlertHold = { hidden: false, releasing: false, timer: null, onEnd };
+    alertHoldRef.current = hold;
+    return () => {
+      if (alertHoldRef.current !== hold || hold.releasing) return;
+      hold.releasing = true;
+      const wanted = wantedRef.current;
+      if (!hold.hidden || wanted === null) {
+        endAlertHold();
+        return;
+      }
+      // Focus rendu au champ voulu (le voisin choisi par Suivant / Précédent) : sans effet s'il l'a gardé (iOS le remontre alors
+      // avec la fenêtre de l'application redevenue clé).
+      inputsRef.current.get(fieldKey(wanted))?.input.focus();
+      hold.timer = setTimeout(endAlertHold, KEYBOARD_ALERT_RETURN_MS);
+    };
+  }
+
   function register(field: KeyboardFieldId, rowHeight: number) {
     const key = fieldKey(field);
     return (input: TextInput | null) => {
@@ -655,6 +862,7 @@ export function useSheetKeyboard({
   return {
     activeField,
     keyboardFrame,
+    insetFrame,
     accessoryVisible: SHEET_KEYBOARD_BAR_ENABLED && keyboardFrame !== null && focusedKind !== null && focusedKind !== "phaseLabel",
     failureAvailable: activeTarget !== undefined,
     failureSelected: activeTarget?.kind === "FAILURE" && !typed,
@@ -681,6 +889,7 @@ export function useSheetKeyboard({
       pendingFocusRef.current = field;
       setFocusRequest((request) => request + 1);
     },
+    holdForAlert,
     onScroll: (event) => {
       offsetRef.current = event.nativeEvent.contentOffset.y;
     },

@@ -20,6 +20,7 @@
 
 import { seriesRowsOf, type ExecutionParametersInput, type SeriesRow } from "@/domain/activities/ExecutionParameters";
 
+import { emomIntervalsOf } from "./emomIntervals";
 import { circuitRoleOf } from "./formats";
 import {
   buildModelElements,
@@ -73,7 +74,8 @@ function valuesOf(model: FormatModelKey, exercise: SessionDraftExercise): Moveme
         mode,
         repetitions: firstNumber(rows),
         max: failure,
-        increment: typeof settings.incrementPerRound === "number" ? settings.incrementPerRound : 0,
+        // Recette iPhone du 26/11/2026 (après-midi), réponse de Hermann (D-607) : un incrément absent (jamais saisi) se relit absent, pas 0.
+        ...(typeof settings.incrementPerRound === "number" ? { increment: settings.incrementPerRound } : {}),
         loadKg: loadOf(loads[0]),
         ...loadOn,
       };
@@ -89,6 +91,7 @@ function valuesOf(model: FormatModelKey, exercise: SessionDraftExercise): Moveme
       return { mode, cells: cells(), ...loadOn };
     case "TABATA":
     case "INTERVALS_30_30":
+    case "HIIT":
     case "STRENGTH":
     case "UNTIL_FAILURE":
       // Complément du 5 novembre 2026 (Hermann), §15–§17 : objectif, pause et charge commune propres à l'Exercice.
@@ -138,6 +141,7 @@ export function sheetValuesOf(
   switch (model) {
     case "TABATA":
     case "INTERVALS_30_30":
+    case "HIIT":
     case "STRENGTH":
     case "UNTIL_FAILURE": {
       const objective = firstNumber(rows);
@@ -183,6 +187,7 @@ export function modelStateOfCircuit(model: FormatModelKey, circuit: StructureCir
   switch (model) {
     case "TABATA":
     case "INTERVALS_30_30":
+    case "HIIT":
       set("seriesCount", circuit.nature === "SERIES" ? circuit.repeatCount : common(exercises.map((exercise) => rowsOf(exercise).length)));
       set("workSeconds", common(exercises.map((exercise) => firstNumber(rowsOf(exercise)))));
       set("pauseSeconds", common(exercises.map((exercise) => rowsOf(exercise)[0]?.pauseSeconds ?? 0)));
@@ -213,6 +218,11 @@ export function modelStateOfCircuit(model: FormatModelKey, circuit: StructureCir
       );
       answers.withLoad = exercises.some((exercise) => exercise.executionParameters.loadEnabled);
       if (answers.execution === "SEQUENCE" && exercises.length > 1) set("recoveryBetweenSeconds", common(recovery.slice(0, -1)));
+      // D-607 (D-572 point 6) : intervalles différents selon le tour (« Dans chaque intervalle »), repris tels quels.
+      if (format !== null) {
+        const windows = emomIntervalsOf(format.settings, "windowSeconds", circuit.repeatCount);
+        if (windows.some((value) => value !== windows[0])) answers.intervalsSeconds = windows;
+      }
       break;
     case "DEATH_BY":
       set(
@@ -238,7 +248,10 @@ export function modelStateOfCircuit(model: FormatModelKey, circuit: StructureCir
       }
       answers.loopRestSeconds = tours.at(-1)?.postActivityRecoverySeconds ?? 0;
       answers.buyIn = roles.includes("BUY_IN");
-      answers.increasingVolume = tours.some((exercise) => (exercise.format?.settings.incrementPerRound ?? 0) !== 0);
+      // Recette du 26/11/2026 (D-607, complément ; Hermann : « il n'y a pas d'interrupteur développé, on les a tous abandonnés pour les
+      // formats et les paramètres ») : l'AMRAP est toujours à volume croissant, réouverture comprise (colonne « Par tour »).
+      // [Déduit des incréments non nuls — remplacé : un AMRAP rouvert dont les incréments valent 0 repassait « non croissant ».]
+      answers.increasingVolume = true;
       answers.withLoad = exercises.some((exercise) => exercise.executionParameters.loadEnabled);
       break;
     case "FOR_TIME":
@@ -261,6 +274,12 @@ export function modelStateOfCircuit(model: FormatModelKey, circuit: StructureCir
   }
   const movements = exercises.map((exercise, index): ModelMovement => {
     let values = valuesOf(model, exercise);
+    // D-607 (D-572 point 6) : intervalle propre à chaque série du mouvement (seul, À la suite, En alternance), repris dès qu'il diffère
+    // de l'Intervalle du questionnaire.
+    if (model === "EMOM" && format === null && exercise.format?.key === "EMOM") {
+      const own = emomIntervalsOf(exercise.format.settings, "intervalSeconds", rowsOf(exercise).length);
+      if (own.some((value) => value !== answers.intervalSeconds)) values = { ...values, intervals: own };
+    }
     // EMOM « dans chaque intervalle » d'avant le 05/11/2026 : membres à une série jouée à chaque tour — la série est reprise
     // pour chacun des N tours (même prescription), sans valeur inventée.
     if (model === "EMOM" && format !== null && values.cells !== undefined && values.cells.length === 1 && circuit.repeatCount > 1) {
@@ -268,11 +287,14 @@ export function modelStateOfCircuit(model: FormatModelKey, circuit: StructureCir
     }
     // Complément du 5 novembre 2026 (§15–§17) : un réglage commun hétérogène (« variable ») est repris par Exercice dans le
     // tableau ; un réglage commun reste porté par le questionnaire, qui modifie ainsi les mêmes prescriptions effectives.
-    if (model === "TABATA" || model === "INTERVALS_30_30" || model === "STRENGTH" || model === "UNTIL_FAILURE") {
+    if (model === "TABATA" || model === "INTERVALS_30_30" || model === "HIIT" || model === "STRENGTH" || model === "UNTIL_FAILURE") {
       const objectiveKey = model === "STRENGTH" ? "repetitions" : "workSeconds";
       const firstRow = rowsOf(exercise)[0];
       if (variable.has("pauseSeconds")) values = { ...values, pause: firstRow?.pauseSeconds ?? 0 };
       if (model !== "UNTIL_FAILURE" && variable.has(objectiveKey)) values = { ...values, repetitions: firstNumber(rowsOf(exercise)) };
+      // Renforcement (recette du 26/11/2026 après-midi) : nombre de séries propre au mouvement, repris dès que les mouvements diffèrent.
+      // À l'échec : même règle (recette du 29/11/2026, lot 24, constat b).
+      if ((model === "STRENGTH" || model === "UNTIL_FAILURE") && circuit.nature !== "SERIES" && variable.has("seriesCount")) values = { ...values, seriesCount: rowsOf(exercise).length };
     }
     return {
       exercise,

@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { Pressable, ScrollView, StyleSheet, Text, TextInput, View, type StyleProp, type TextStyle, type ViewStyle } from "react-native";
+import { Animated, Pressable, ScrollView, StyleSheet, Text, TextInput, View, type StyleProp, type TextStyle, type ViewStyle } from "react-native";
 
 import { formatPrimeDuration } from "@/domain/activities/durationFormat";
 import type { ExecutionMode } from "@/domain/activities/ExecutionParameters";
@@ -16,6 +16,7 @@ import {
 import { cellDurationSeconds, composeCellEntry, formatMmss, mmssDigitsOf, type CellEntryKind, type CellEntryState } from "@/features/activities/cellEntry";
 import { strings } from "@/shared/i18n";
 import { formatDecimal } from "@/shared/i18n/format";
+import { FieldFocusFrame, fieldFocusTransform, useFieldFocusScale } from "@/shared/ui/fieldFocus";
 import { colors } from "@/shared/ui/tokens";
 import { useReduceMotion } from "@/shared/ui/useReduceMotion";
 import { valueFieldColors, valueFieldStyles } from "@/shared/ui/valueField";
@@ -114,15 +115,18 @@ export type CellBinding = (key: string) => {
   readonly sign?: 1 | -1;
 };
 
-/** Clé de cellule : `genre-ligne-colonne` (obj : objectif, inc : par tour, load : charge, start, sinc, pause). */
-export type CellKind = "obj" | "inc" | "load" | "linc" | "start" | "sinc" | "pause";
+/**
+ * Clé de cellule : `genre-ligne-colonne` (obj : objectif, inc : par tour, load : charge, start, sinc, pause ; ser : nombre de séries du
+ * mouvement, Renforcement, recette du 26/11/2026 après-midi).
+ */
+export type CellKind = "obj" | "inc" | "load" | "linc" | "start" | "sinc" | "pause" | "ser";
 
 export function cellKey(kind: CellKind, row: number, column = 0): string {
   return `${kind}-${row}-${column}`;
 }
 
 export function parseCellKey(key: string): { readonly kind: CellKind; readonly row: number; readonly column: number } | null {
-  const match = /^(obj|inc|load|linc|start|sinc|pause)-(\d+)-(\d+)$/u.exec(key);
+  const match = /^(obj|inc|load|linc|start|sinc|pause|ser)-(\d+)-(\d+)$/u.exec(key);
   return match === null ? null : { kind: match[1] as CellKind, row: Number(match[2]), column: Number(match[3]) };
 }
 
@@ -140,6 +144,7 @@ export function hasSummaryTable(model: FormatModelKey, movements: readonly Model
     case "DEATH_BY":
     case "TABATA":
     case "INTERVALS_30_30":
+    case "HIIT":
     case "STRENGTH":
     case "UNTIL_FAILURE":
       return movements.length > 1;
@@ -195,9 +200,13 @@ export function tableCellOrder(model: FormatModelKey, movements: readonly ModelM
         return;
       case "TABATA":
       case "INTERVALS_30_30":
+      case "HIIT":
       case "STRENGTH":
       case "UNTIL_FAILURE":
         // Formats à tableau, écran unique (15/11/2026) : tableau dès un mouvement. [À partir de deux mouvements — remplacé.]
+        // Renforcement (recette du 26/11/2026 après-midi) : la colonne « Séries » vient en premier.
+        // À l'échec : même colonne en premier (recette du 29/11/2026, lot 24, constat b).
+        if (model === "STRENGTH" || model === "UNTIL_FAILURE") order.push(cellKey("ser", row));
         if (model !== "UNTIL_FAILURE") order.push(cellKey("obj", row));
         order.push(cellKey("pause", row));
         if (charged(values)) order.push(cellKey("load", row));
@@ -266,7 +275,8 @@ function valueOf(kind: CellEntryKind, text: string, durationMin = DURATION_BOUND
  * Champ de valeur d'un tableau ou d'une ligne de paramètres : au repos, la valeur formatée (ou « — ») ; en saisie, la
  * composition au clavier (première frappe qui remplace, durée « MM:SS » remplie par la droite) — mêmes règles que les
  * cellules de la feuille des paramètres d'exécution (D-434, `cellEntry`). Rendu : convention unique des champs de valeur
- * (`valueField`, remarque générale e du 06/11/2026) — cadre blanc, orange ou rouge, sans liseré, valeur centrée.
+ * (`valueField`, remarque générale e du 06/11/2026) — cadre blanc, orange ou rouge, sans liseré, valeur centrée. En saisie : standard
+ * unique du focus (`fieldFocus`, recette iPhone du 27/11/2026 matin) — agrandi, liseré bleu (`${testID}-focus-frame`).
  *
  * - Dans un tableau (`width` fourni) : cadre de 44 × 24, rayon 10, marge horizontale 0, texte centré, sans fond une fois rempli ;
  *   vide : « — » rouge (`colors.danger`) sur fond rouge clair (`colors.dangerSurface`) ; charge (`load`) : texte Regular 11 sans
@@ -298,8 +308,14 @@ export function TableCell({
   load = false,
   pending = false,
   fit = false,
+  alignRight = false,
   testID,
 }: {
+  /**
+   * Recette iPhone du 26/11/2026 (après-midi, Hermann : « La dernière colonne du tableau est alignée à droite ») : texte calé à droite
+   * de la case (dernière colonne des tableaux Tabata, 30/30, HIIT, Renforcement, Death by).
+   */
+  readonly alignRight?: boolean;
   /**
    * Charge d'un tableau (recette du 08/11/2026 soir, e-emom-focus et e-tabata-kg, Hermann : « 12,25 kg est rogné ») : style de
    * tableau, largeur du texte. Au repos, texte à sa largeur naturelle, sans cadre (peut dépasser la colonne de part et d'autre) ; en
@@ -396,8 +412,19 @@ export function TableCell({
     (active || focused) && !(pending && !disabled) ? valueFieldStyles.active : null,
     fit && (active || focused) ? styles.tableChargeFocus : null,
     focused && kind === "duration" && entry.text === "" ? styles.cellGuide : null,
+    alignRight ? styles.cellAlignRight : null,
   ];
   const sizerText = shown === "" ? (placeholder ?? t().dash) : shown;
+  // Recette iPhone du 27/11/2026 (matin), Hermann : « Appliquer le même principe d'affichage des champs qui ont le focus, clavier ouvert
+  // pour : - Compte à rebours - Fin de séance - les champs des tableaux des formats (la hauteur des lignes du tableau ne doit pas
+  // varier). » — standard unique du focus (`fieldFocus`) : le champ en saisie grossit (transformation seule, aucune mise en page
+  // déplacée) et porte le liseré bleu ; le fond de saisie est inchangé (jeton commun).
+  const reduceMotion = useReduceMotion();
+  const inFocus = !disabled && (active || focused);
+  const focusScale = useFieldFocusScale(inFocus, reduceMotion);
+  const focusFrame = inFocus ? (
+    <FieldFocusFrame radius={StyleSheet.flatten<TextStyle>(fieldStyle).borderRadius as number | undefined} testID={testID} />
+  ) : null;
   const input = (
     <TextInput
       ref={inputRef}
@@ -449,7 +476,10 @@ export function TableCell({
             </Text>
           </View>
         ) : null}
-        {input}
+        <Animated.View pointerEvents="box-none" style={fieldFocusTransform(focusScale)} testID={`${testID}-focus-scale`}>
+          {input}
+          {focusFrame}
+        </Animated.View>
       </View>
     );
   }
@@ -457,12 +487,13 @@ export function TableCell({
   // premier texte. La pastille d'une ligne de paramètres prend donc la largeur d'un texte invisible identique à celui affiché ; le
   // champ la recouvre exactement.
   return (
-    <View pointerEvents="box-none">
+    <Animated.View pointerEvents="box-none" style={fieldFocusTransform(focusScale)} testID={`${testID}-focus-scale`}>
       <Text style={[...fieldStyle, styles.cellSizer]} numberOfLines={1} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
         {sizerText}
       </Text>
       {input}
-    </View>
+      {focusFrame}
+    </Animated.View>
   );
 }
 
@@ -972,7 +1003,7 @@ export function ObjectivePauseTable({
   onAddLoad,
   cell,
 }: {
-  readonly model: "TABATA" | "INTERVALS_30_30" | "STRENGTH" | "UNTIL_FAILURE";
+  readonly model: "TABATA" | "INTERVALS_30_30" | "HIIT" | "STRENGTH" | "UNTIL_FAILURE";
   readonly movements: readonly ModelMovement[];
   /** Objectif commun du questionnaire (travail par série, répétitions par série). */
   readonly objectiveFallback: number | undefined;
@@ -984,7 +1015,7 @@ export function ObjectivePauseTable({
   readonly cell: CellBinding;
 }) {
   const tt = t().table;
-  const defaultMode = model === "TABATA" || model === "INTERVALS_30_30" ? "DURATION" : "REPETITIONS";
+  const defaultMode = model === "TABATA" || model === "INTERVALS_30_30" || model === "HIIT" ? "DURATION" : "REPETITIONS";
   return (
     <View style={styles.table} testID="format-objective-pause-table">
       <MovementTableHeader heads={[tt.objective, tt.pause]} />
@@ -1365,6 +1396,7 @@ const styles = StyleSheet.create({
   },
   failureText: { fontFamily: "Inter_600SemiBold", fontWeight: "600", color: valueFieldColors.readOnly },
   fieldSlot: { alignItems: "center" },
+  cellAlignRight: { textAlign: "right" },
   // Cellule de tableau : cadre de 44 × 24, rayon 10, marge horizontale 0, sans fond une fois remplie (A §4.5, B §4.5).
   tableField: { height: TABLE_LAYOUT.cellHeight, minHeight: TABLE_LAYOUT.cellHeight, paddingHorizontal: 0, backgroundColor: "transparent" },
   // Charge : « (12 kg) », Inter Regular 11, bleu, hauteur 13, sans cadre (A §4.4, B §4.4).

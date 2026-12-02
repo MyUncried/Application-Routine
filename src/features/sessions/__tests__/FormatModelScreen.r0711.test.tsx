@@ -85,9 +85,21 @@ function Harness() {
   );
 }
 
+/** Fin du fondu de sortie du choix initial des mouvements (fondus retenus par le test : déclenchée par lui). */
+let leaveInitialCatalogue: () => Promise<void> = async () => {};
+
+/**
+ * D-603 / D-604 (25/11/2026) : la première ouverture montre déjà le choix des mouvements. Les scénarios du mode catalogue partent des
+ * paramètres et le rouvrent par « + Ajouter » : sortie du choix initial (« Fermer sans sélectionner »), compteurs de fondus remis à zéro.
+ */
 async function openCatalogue() {
   render(<Harness />);
   await screen.findByTestId("format-title");
+  await act(async () => {
+    fireEvent.press(screen.getByTestId("format-catalogue-add"));
+  });
+  await leaveInitialCatalogue();
+  if (jest.isMockFunction(Reanimated.withTiming)) (Reanimated.withTiming as unknown as jest.Mock).mockClear();
   await act(async () => {
     fireEvent.press(screen.getByTestId("format-movements-link"));
   });
@@ -99,6 +111,7 @@ const bottomLabel = () => within(screen.getByTestId("format-bottom-action"));
 
 describe("Recette iPhone du 07/11/2026 — mode catalogue d'un Format", () => {
   beforeEach(() => {
+    leaveInitialCatalogue = async () => {};
     jest.restoreAllMocks();
     resetPreloadedKodjoIconsForTests();
   });
@@ -201,7 +214,8 @@ describe("Recette iPhone du 07/11/2026 — mode catalogue d'un Format", () => {
     await act(async () => {
       fireEvent.press(screen.getByTestId("format-movements-link"));
     });
-    await screen.findByTestId("format-catalogue-card-fentes");
+    // D-572 (25/11/2026) : « + Modifier » — le mouvement choisi est figé en haut du catalogue en modification.
+    await screen.findByTestId("format-catalogue-pinned-fentes");
     await act(async () => {
       // En mode catalogue, le lien de la section est « Revenir aux paramètres ».
       fireEvent.press(screen.getByTestId("format-movements-link"));
@@ -238,6 +252,10 @@ describe("Recette iPhone du 08/11/2026 — fondu enchaîné du mode catalogue d'
       fades.push({ to, done });
       return to;
     }) as never);
+    leaveInitialCatalogue = async () => {
+      await finishFade(0);
+      fades = [];
+    };
   });
   const finishFade = async (to: number) => {
     const fade = [...fades].reverse().find((item) => item.to === to);

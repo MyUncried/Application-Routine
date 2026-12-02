@@ -40,6 +40,12 @@ import { applyMigration036 } from "./migrations/migration036";
 import { applyMigration037 } from "./migrations/migration037";
 import { applyMigration038 } from "./migrations/migration038";
 import { applyMigration039 } from "./migrations/migration039";
+import { applyMigration040, MIGRATION_040_MEDIA_VIEW } from "./migrations/migration040";
+import { applyMigration041 } from "./migrations/migration041";
+import { applyMigration042, MIGRATION_042_ACCOUNT } from "./migrations/migration042";
+import { applyMigration043, MIGRATION_043_PAIN_READINGS } from "./migrations/migration043";
+import { applyMigration044, MIGRATION_044_FEEDBACK } from "./migrations/migration044";
+import { applyMigration045 } from "./migrations/migration045";
 import { repairOrphanRows, SESSION_TREE_TABLES } from "./repairOrphanRows";
 
 type UserVersionRow = { user_version: number };
@@ -400,6 +406,46 @@ export async function migrateDatabase(
       version = 39;
     }
 
+    // D-600 (24-25/11/2026) : vue retenue d'une photo (marquage des photos), colonnes additives de `media_assets`.
+    // Un échec laisse `user_version` à 39.
+    if (pending(39)) {
+      await applyMigration040(transaction);
+      version = 40;
+    }
+
+    // D-608 (26/11/2026) : HIIT, clé admise par `sessions.origin` et `tours.origin_model`. Un échec laisse `user_version` à 40.
+    if (pending(40)) {
+      await applyMigration041(transaction);
+      version = 41;
+    }
+
+    // T1 Compte (25/11/2026, CPT-02, CPT-14, CPT-32) : lien de compte et état du rattachement, tables additives.
+    // Développée comme version 40 sur `compte/lot-1`, renumérotée 42 (intégration du 26/11/2026). Un échec laisse `user_version` à 41.
+    if (pending(41)) {
+      await applyMigration042(transaction);
+      version = 42;
+    }
+
+    // D-427 / D-577 (réponse de Hermann du 27/11/2026, « Oui il faut la stocker ») : relevés de douleur avant la séance, table
+    // additive. Un échec laisse `user_version` à 42.
+    if (pending(42)) {
+      await applyMigration043(transaction);
+      version = 43;
+    }
+
+    // D-578 à D-581 / D-427 (27/11/2026) : fin de séance — ressenti à cinq niveaux et commentaire, douleur après la séance.
+    // Un échec laisse `user_version` à 43.
+    if (pending(43)) {
+      await applyMigration044(transaction);
+      version = 44;
+    }
+
+    // Photo de fin de séance (décision de Hermann du 27/11/2026, point 4) : adresse de la copie privée. Un échec laisse `user_version` à 44.
+    if (pending(44)) {
+      await applyMigration045(transaction);
+      version = 45;
+    }
+
     if (version !== targetVersion) {
       throw new Error(`Database migration stopped at version ${version} instead of ${targetVersion}.`);
     }
@@ -446,9 +492,28 @@ async function repairMissingTables(database: Database, version: number): Promise
       else if (index && missing(index[2] as string)) statements.push(statement.replace("CREATE INDEX", "CREATE INDEX IF NOT EXISTS"));
     }
   }
-  if (statements.length === 0) return;
+  // Recette iPhone du 26/11/2026 (Routine BMAD : « no such table: account_link » avec une base en version 40) : la
+  // version 40 a aussi été prise par la branche du marquage des photos (PR #458, colonnes `view_*` de `media_assets`).
+  // Tables du compte absentes d'une base en version 40 ou plus : créées telles que 040 les crée (création idempotente).
+  if (version >= 40 && (missing("account_link") || missing("account_lifecycle"))) statements.push(MIGRATION_042_ACCOUNT);
+  // Version 43 prise par une autre branche (collision de numéro) : table des relevés de douleur créée telle que 043 la crée.
+  if (version >= 43 && missing("execution_pain_readings")) statements.push(MIGRATION_043_PAIN_READINGS);
+  // Version 44 prise par une autre branche : table du ressenti créée telle que 044 la crée.
+  if (version >= 44 && missing("execution_feedback")) statements.push(MIGRATION_044_FEEDBACK);
+  // Cas symétrique (intégration du 26/11/2026) : base passée en version 40 par `compte/lot-1` (tables du compte), sans les
+  // colonnes de la vue retenue d'une photo (040 du marquage). Colonnes absentes : ajoutées telles que 040 les ajoute.
+  if (version >= 40 && !missing("media_assets")) {
+    const columns = await database.getAllAsync<{ name: string }>("PRAGMA table_info(media_assets)");
+    if (!columns.some((column) => column.name === "view_x")) statements.push(...MIGRATION_040_MEDIA_VIEW);
+  }
+  // Base passée en version 41 par la branche du compte (avant HIIT) : `CHECK` HIIT absents. La 041 est idempotente
+  // (colonne déjà élargie laissée telle quelle) : elle est rejouée si la clé HIIT manque.
+  const sessionsSql = (await database.getFirstAsync<{ sql: string | null }>("SELECT sql FROM sqlite_master WHERE type = 'table' AND name = 'sessions'"))?.sql;
+  const hiitMissing = version >= 41 && typeof sessionsSql === "string" && sessionsSql.includes("origin") && !sessionsSql.includes("'HIIT'");
+  if (statements.length === 0 && !hiitMissing) return;
   await database.withExclusiveTransactionAsync(async (transaction) => {
     for (const statement of statements) await transaction.execAsync(statement);
+    if (hiitMissing) await applyMigration041(transaction);
   });
 }
 

@@ -41,10 +41,10 @@
 
 import { clampSeriesCount, seriesCountOf, seriesRowsOf, unsetTarget, type SeriesRow } from "@/domain/activities/ExecutionParameters";
 
-import { adaptExercise, DEFAULT_CIRCUIT_NATURE, lostSeriesCount, type CircuitLoss, type CircuitLossReport, type CircuitNature } from "./circuit";
-import { enterCarrier, exitCarrier, exitNeedsChoice } from "./carrierMembership";
+import { adaptEnteringExercise, adaptExercise, DEFAULT_CIRCUIT_NATURE, lostSeriesCount, type CircuitLoss, type CircuitLossReport, type CircuitNature } from "./circuit";
+import { enterCarrier, exitCarrier, exitNeedsChoice, freeExerciseOf, withFreeValues } from "./carrierMembership";
 import { entryExceedsMemberLimit, exitBreaksMemberMinimum } from "./circuitMemberLimit";
-import { circuitCompatibility, isSinglePassage, type ElementFormat, type ElementFormatKey } from "./formats";
+import { circuitCompatibility, isSinglePassage, PRECONFIGURATION_KEYS, type ElementFormat, type ElementFormatKey } from "./formats";
 import { seriesForRounds } from "./forTimeSeries";
 import { DEFAULT_TOUR_REPEAT_COUNT } from "./defaults";
 import {
@@ -187,6 +187,19 @@ export function setLayoutCircuitFormatSetting(draft: SessionDraft, circuitId: st
   if (circuit === undefined || carried === null || draft.structure === undefined) return draft;
   const { [id]: _previous, ...others } = carried.settings;
   const format: ElementFormat = { key: carried.key, settings: value === null ? others : { ...others, [id]: Math.max(0, Math.round(value)) } };
+  return { ...draft, structure: withLayoutCircuit(draft.structure, circuitId, (current) => ({ ...current, format })) };
+}
+
+/**
+ * D-607 (D-572 point 6, D-573 point 1, Hermann, 25-26/11/2026) : réglages d'un Circuit porteur remplacés en une fois — intervalle de
+ * chaque tour d'un EMOM « Dans chaque intervalle », réglé depuis la modale d'un de ses mouvements et partagé par tous. Le Format
+ * d'origine et la nature restent fixés. Sans effet sur un Circuit standard.
+ */
+export function replaceLayoutCircuitFormatSettings(draft: SessionDraft, circuitId: string, settings: ElementFormat["settings"]): SessionDraft {
+  const circuit = layoutCircuit(draft, circuitId);
+  const carried = circuit?.format ?? null;
+  if (circuit === undefined || carried === null || draft.structure === undefined) return draft;
+  const format: ElementFormat = { key: carried.key, settings };
   return { ...draft, structure: withLayoutCircuit(draft.structure, circuitId, (current) => ({ ...current, format })) };
 }
 
@@ -335,7 +348,7 @@ export function applyLayoutNatureChange(draft: SessionDraft, circuitId: string, 
     }
     // Conversion confirmée : troncature définitive, aucune réserve conservée.
     delete reserve[exercise.id];
-    return adaptExercise(exercise, circuit.repeatCount, []).exercise;
+    return adaptEnteringExercise(exercise, circuit.repeatCount);
   });
   return { ...draft, structure, exercises, circuitSeriesReserve: Object.keys(reserve).length === 0 ? undefined : reserve };
 }
@@ -947,6 +960,17 @@ export type LayoutCircuitMembershipSettlement = {
  * Fonction pure : rien n'est écrit ; l'appelant applique `exercises` et `reservePatch` avec la
  * structure produite par son opération.
  */
+/** D-604 : Circuit d'un format à départ rapide (Tabata, 30/30, Renforcement, Progression, À l'échec, Superset) — sans format porteur. */
+function isQuickStartCircuit(circuit: { readonly format?: ElementFormat | null; readonly originModel?: string | null } | undefined): boolean {
+  return (
+    circuit !== undefined &&
+    (circuit.format ?? null) === null &&
+    circuit.originModel !== undefined &&
+    circuit.originModel !== null &&
+    (PRECONFIGURATION_KEYS as readonly string[]).includes(circuit.originModel)
+  );
+}
+
 export function settleLayoutCircuitMembership(
   previous: Pick<SessionDraft, "exercises" | "structure" | "circuitSeriesReserve">,
   next: Pick<SessionDraft, "exercises" | "structure">,
@@ -984,13 +1008,20 @@ export function settleLayoutCircuitMembership(
     // PRE-9 C.4 (référence Formats §6) : entrée dans un Circuit porteur — paramètres compatibles repris,
     // le reste à compléter, sans conversion ni confirmation de perte.
     if ((circuit.format ?? null) !== null) {
-      const entered = enterCarrier(exercise, circuit);
+      // D-604 (25/11/2026) : un exercice libre entré dans le format garde ses valeurs libres, masquées (`freeValues`).
+      const entered = enterCarrier(withFreeValues(exercise), circuit);
       changed ||= entered !== exercise;
       return entered;
     }
     if (!formattedMemberFits(exercise, circuit.nature, circuit.repeatCount)) {
       refusedExerciseIds.push(exercise.id);
       return exercise;
+    }
+    // D-604 (25/11/2026) : entrée dans un départ rapide — mêmes valeurs libres conservées et masquées.
+    if (isQuickStartCircuit(circuit)) {
+      const kept = withFreeValues(exercise);
+      changed ||= kept !== exercise;
+      exercise = kept;
     }
     if (circuit.nature !== "SERIES") {
       return exercise;
@@ -1004,7 +1035,7 @@ export function settleLayoutCircuitMembership(
     }
     // Décisions de Hermann du 07/11/2026 (EMOM) (tableau B, cas 3 ; point 17) : EMOM simple en alternance — Récupération à 0 s (elle décalerait le top
     // de la minute suivante), séries ajoutées à renseigner ; confirmation de perte seulement s'il a plus de séries que de tours (`adaptExercise`).
-    const adapted = adaptExercise(exercise, circuit.repeatCount, []).exercise;
+    const adapted = adaptEnteringExercise(exercise, circuit.repeatCount);
     changed ||= adapted !== exercise;
     return adapted;
   };
@@ -1018,6 +1049,12 @@ export function settleLayoutCircuitMembership(
       if (!exitNeedsChoice(exercise)) return settleEntry(exitCarrier(exercise, before, "FREE"));
       pendingExits.push({ exerciseId: exercise.id, formatKey: before.format!.key, free: settleEntry(exitCarrier(exercise, before, "FREE")) });
       return settleEntry(exitCarrier(exercise, before, "KEEP"));
+    }
+    // D-604 (Hermann, 25/11/2026 ; Formats § 9.7) : sortie d'un départ rapide — champs et valeurs d'un exercice libre (valeurs libres
+    // conservées à l'entrée, sinon valeurs par défaut), rien n'est repris du bloc d'origine.
+    if (isQuickStartCircuit(before) && after?.id !== before!.id && exercise.type === "EXERCISE" && (exercise.format ?? null) === null) {
+      changed = true;
+      return settleEntry(freeExerciseOf(exercise));
     }
     // Décisions de Hermann du 07/11/2026 (EMOM), point 18 : sortie d'un Circuit standard (À la suite, En alternance) — l'EMOM simple reste EMOM, sans choix ;
     // Récupération à 0 s (séries modifiables et Intervalle propre conservés).
