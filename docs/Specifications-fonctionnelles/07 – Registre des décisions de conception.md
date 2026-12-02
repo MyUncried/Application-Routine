@@ -3549,3 +3549,8 @@ Réponses de Hermann du 02/12/2026 (À CLARIFIER de la mission ABANDON-FORMAT), 
 - « Pas pour Tabata » — Tabata inchangé, abandon pour les quatre formats seulement.
 
 Remplace : la Pause désactivée des formats (For time, 16/11/2026 ; EMOM, AMRAP et Death by, 18/11/2026 — « Ni Réinitialiser, ni Pause manuelle ») ; l'entrée ci-dessus « Mêmes boutons pour Death by, For time, EMOM et Tabata » pour le Tabata (texte d'origine conservé). Documents annotés : ch07, ch13 (CE-EXEC-SESSION-01, Formats), Formats §11 à §12, conception du moteur.
+
+Réponses de Hermann du 03/12/2026 (À CLARIFIER restants de la mission ABANDON-FORMAT), recopiées :
+
+- « 1. Il faut passer à l'élément suivant du circuit » — dans un circuit (groupé ou non), « Abandon format » passe au membre suivant du circuit dans le même tour ; si le format est le dernier membre du tour, au premier membre du tour suivant ; au dernier tour, à l'élément qui suit le circuit. Format seul dans son circuit (AMRAP en N blocs migré) : le tour suivant. « Abandon format » n'est proposé que s'il reste au moins un élément ou un tour après le format.
+- « 2. Oui c'est ok. » — la récupération qui suit le format est jouée avant l'élément suivant.
