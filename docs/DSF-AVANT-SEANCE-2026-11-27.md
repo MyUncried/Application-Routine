@@ -12,7 +12,7 @@ Un seul écran, deux versions, affiché avant l'écran d'exécution : le premier
 
 | | Première séance (`8921:35275`) | Séances suivantes (`12716:25405`) |
 |---|---|---|
-| Échelle de douleur | Oui si l'option douleur du Programme est active (D-427), obligatoire, sans présélection | Non (demandée une seule fois, appliquée à tout le parcours) |
+| Échelle de douleur | Oui si l'option douleur du Programme est active (D-427) [02/12/2026 : ou le réglage « Saisie de la douleur » de la séance, D-623], obligatoire, sans présélection | Non (demandée une seule fois, appliquée à tout le parcours) |
 | Cadre vert | Un seul : la liste, un trait fin de séparation, puis la douleur ; bouton hors du cadre | Un seul, centré verticalement : titre et liste ; bouton hors du cadre |
 | Bouton | « Appuyer pour démarrer la séance » / « …le parcours » | « Appuyer pour démarrer la 2ème séance » (rang calculé : 2ème, 3ème…) |
 
