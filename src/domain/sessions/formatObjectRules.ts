@@ -27,8 +27,8 @@ import type { SessionDurationResult } from "@/domain/activities/executionCalcula
 
 /**
  * Éléments produits par un modèle dans le modèle cible : ceux de `buildModelElements`, reconnus par les règles de la migration
- * (`legacyToFormatStructure`) — For time tour par tour seulement (l'ancien « À la suite » : circuit groupé de For time à un
- * mouvement, Q1) ; EMOM « En alternance » → Format « À la suite », ancien « À la suite » → circuit groupé de Formats à un mouvement
+ * (`legacyToFormatStructure`) — For time tour par tour seulement (l'ancien « À la suite » : un seul Format For time à un tour,
+ * séries totalisées, D-626 (4) ; [circuit groupé de For time à un mouvement, Q1 — remplacé le 02/12/2026]) ; EMOM « En alternance » → Format « À la suite », ancien « À la suite » → circuit groupé de Formats à un mouvement
  * (Q2) ; Death by alterné → « À la suite » (Q3), « dans chaque intervalle » → `SHARED_INTERVAL`. AMRAP (D-619) : plus de blocs —
  * un bloc donne un Format seul (le repos entre blocs, sans objet, n'est pas repris), N blocs un circuit groupé de N tours contenant
  * l'AMRAP, récupération du circuit = repos entre blocs. Tabata, 30/30, HIIT, Renforcement, Superset, Progression, À l'échec :

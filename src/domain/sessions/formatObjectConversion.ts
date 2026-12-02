@@ -10,12 +10,20 @@
  *
  * 1. **Circuit porteur** (`circuit.format` de clé AMRAP, For time, EMOM ou Death by) → un Format au même emplacement, même
  *    identité, membres et réglages de membre (rôles, incréments, intervalles propres) inchangés, nom et modèle d'origine repris :
- *    - **AMRAP** : Durée = `blockSeconds`. N blocs (N > 1), ou un repos entre blocs non nul → circuit groupé de N tours (identité
- *      du circuit porteur) contenant ce Format, récupération du circuit = `restBetweenBlocksSeconds` (D-619, Q5) ; un bloc sans
- *      repos → Format seul (plan, « Avec 1 bloc et sans repos, Format seul »).
+ *    - **AMRAP** : Durée = `blockSeconds`. N blocs (N > 1) → circuit groupé de N tours (identité du circuit porteur) contenant ce
+ *      Format, buy-in gardé en rôle (joué au tour 1 par le moteur, D-626 (1), (2)), récupération du circuit =
+ *      `restBetweenBlocksSeconds` (D-619, Q5). Un bloc avec un repos nul ou le repos par défaut de 120 s → Format seul, repos
+ *      supprimé (D-626 (5) : jamais joué) ; un bloc avec un autre repos (jamais produit par l'application) → circuit d'un tour,
+ *      repos gardé (choix conservateur, sans perte).
  *    - **For time alterné** (`SERIES`) : Format, tours = compte du circuit, repos entre les tours et plafond repris.
- *    - **For time « À la suite »** (`TOURS`, toutes les séries de A, puis de B) → circuit groupé d'un tour (identité du circuit
- *      porteur) de Formats For time à un mouvement, chacun avec les tours, le repos et le plafond du circuit (Q1).
+ *    - **For time « À la suite »** (`TOURS`, toutes les séries de A, puis de B) → **un seul Format For time à un tour** (D-626 (4)),
+ *      identité du circuit porteur, mouvements dans l'ordre, buy-in et buy-out en rôles, chacun avec **le total de ses séries**
+ *      (21-15-9 → 45, une seule série), plafond et repos du circuit portés par le Format. Perte assumée (D-626 (4)) : les
+ *      « Suivant » par série disparaissent ; l'abaissement ne redonne plus la forme d'origine. **Non convertible**
+ *      (`legacyConversionBlocks`, séance non migrée et listée pour arbitrage) : séries d'un mouvement de charges différentes,
+ *      objectif non chiffré, total hors des bornes de saisie, ou repos entre les séries non nul (joué aujourd'hui entre deux
+ *      séries ; sa disparition n'est pas couverte par D-626, À CLARIFIER). En mémoire, un tel circuit garde la forme sans perte
+ *      de l'étape 1 (circuit groupé d'un tour de For time à un mouvement).
  *    - **EMOM « Dans chaque intervalle »** : `SHARED_INTERVAL`, intervalle de base = `windowSeconds`, intervalles par tour =
  *      `windowsSeconds`, tours = compte du circuit.
  *    - **Death by « Dans chaque intervalle »** (`TOURS`) : `SHARED_INTERVAL`, intervalle = `windowSeconds` ; **en alternance**
@@ -43,13 +51,15 @@
  *   produites par l'application : le premier est converti selon sa nature et ses réglages inconnus sont signalés ; le second est lu
  *   comme un circuit standard (le format d'une clé ancienne se relit libre, registre).
  * - Death by porteur : le compte du circuit (toujours 1, compte ouvert) n'est pas repris.
- * - For time « À la suite » : le plafond du circuit, commun aux mouvements, est recopié sur chaque Format ; un buy-in ou un
- *   buy-out devient un Format à un mouvement qui garde son rôle (voir le rapport, À CLARIFIER).
+ * - For time « À la suite » non convertible (voir la règle 1) : forme provisoire de l'étape 1 en mémoire ; jamais écrite en base
+ *   (la séance reste dans l'ancienne forme, `legacyConversionBlocks`).
  *
  * ## `formatToLegacy` — abaissement à la frontière (stockage, moteur), jusqu'à la migration 046 et à l'étape moteur
  *
- * Inverse exact de la reconnaissance pour toute composition que l'ancien modèle représente (aller-retour identique, testé sur
- * chaque sortie des constructeurs). Un Format à un mouvement sans modèle d'origine ni nom redevient un exercice formaté autonome ;
+ * Inverse exact de la reconnaissance pour toute composition que l'ancien modèle représente, **sauf les pertes assumées par
+ * D-626** : For time « À la suite » (un Format à un tour, séries totalisées : il s'abaisse en For time d'un tour) et AMRAP d'un
+ * bloc avec le repos de 120 s (le repos, jamais joué, revient à 0). Durée et déroulé de l'AMRAP inchangés ; For time : mêmes
+ * volumes, une seule série par mouvement. Un Format à un mouvement sans modèle d'origine ni nom redevient un exercice formaté autonome ;
  * tout autre Format redevient le circuit porteur (ou, pour l'EMOM « À la suite », le circuit alterné standard) de même identité.
  * **Sans équivalent** : un Format à plusieurs mouvements (ou issu d'un circuit) dans un circuit groupé, hors des deux formes
  * reconnues (AMRAP à blocs, For time « À la suite ») — rendu `UNAVAILABLE` avec la liste des Formats en cause ; la validation le
@@ -58,7 +68,7 @@
  * Fonctions pures, sans React ni SQLite.
  */
 
-import type { ExecutionSeries } from "@/domain/activities/ExecutionParameters";
+import { EXECUTION_BOUNDS, type ExecutionMode, type ExecutionSeries, type SeriesRow } from "@/domain/activities/ExecutionParameters";
 
 import type { FormatModelKey } from "./formatModels";
 import {
@@ -72,7 +82,7 @@ import {
   type FormatOption,
   type StructureFormat,
 } from "./formatObject";
-import { isElementFormatKey, type ElementFormat, type ElementFormatKey, type FormatSettings } from "./formats";
+import { circuitRoleOf, isElementFormatKey, type ElementFormat, type ElementFormatKey, type FormatSettings } from "./formats";
 import { mapStructure, type SessionStructure, type StructureCircuit, type StructureCycleMember, type StructureElement, type StructureStopPointLocation } from "./structure";
 
 /** Exercice convertible : identité, Format éventuel, Récupération, séries. */
@@ -80,7 +90,7 @@ export type ConvertibleExercise = {
   readonly id: string;
   readonly format?: ElementFormat | null;
   readonly postActivityRecoverySeconds?: number | null;
-  readonly executionParameters: { readonly series: ExecutionSeries };
+  readonly executionParameters: { readonly series: ExecutionSeries; readonly mode?: ExecutionMode | null };
 };
 
 /** Identité du Format à un mouvement issu de l'exercice `exerciseId` (déterministe : l'adaptateur des instantanés reste pur). */
@@ -116,6 +126,112 @@ const optionalFields = (source: { readonly originModel?: FormatModelKey | null; 
 });
 
 const lastRecovery = (exercises: readonly ConvertibleExercise[]): number | null => exercises[exercises.length - 1]?.postActivityRecoverySeconds ?? null;
+
+// ---------------------------------------------------------------------------
+// D-626 — For time « À la suite » : séries totalisées ; AMRAP d'un bloc
+// ---------------------------------------------------------------------------
+
+/** D-626 (5) : repos entre blocs supprimé pour un AMRAP d'un bloc (repos nul ou par défaut, jamais joué). */
+export const AMRAP_DEFAULT_REST_BETWEEN_BLOCKS_SECONDS = 120;
+
+/** Cause pour laquelle une séance de l'ancien modèle n'est pas convertie (migration 046, écriture) : listée pour arbitrage. */
+export type LegacyConversionBlockReason =
+  /** D-626 (4) : séries d'un même mouvement de charges différentes. */
+  | "FOR_TIME_SEQUENCE_LOADS_DIFFER"
+  /** D-626 (4) (« unité ») : objectif non chiffré (à renseigner, à l'échec) parmi plusieurs séries ; aucun total possible. */
+  | "FOR_TIME_SEQUENCE_TARGET_NOT_NUMBER"
+  /** Total au-delà de la borne de saisie de l'objectif (100 répétitions, 3 535 s). */
+  | "FOR_TIME_SEQUENCE_TOTAL_OUT_OF_BOUNDS"
+  /** Repos entre les séries non nul : joué aujourd'hui entre deux séries ; D-626 n'en dit rien (À CLARIFIER). */
+  | "FOR_TIME_SEQUENCE_REST_BETWEEN_SERIES"
+  /** D-618 : Point d'arrêt dans un circuit qui devient un Format (ou dont les membres changent). */
+  | "STOP_POINT_IN_FORMAT"
+  /** Circuit porteur d'une nature que son format n'admet pas (jamais produit par l'application). */
+  | "CARRIER_NATURE_UNEXPECTED"
+  /** D-620 : circuit alterné mêlant exercices formatés et autres exercices (cas bloquant du plan). */
+  | "ALTERNATED_CIRCUIT_MIXED"
+  /** Circuit alterné d'un seul exercice EMOM, sans nom ni modèle : sa conversion ne se relit pas à l'identique. */
+  | "ALTERNATED_CIRCUIT_SINGLE_EMOM";
+
+export type LegacyConversionBlock = { readonly elementId: string; readonly reason: LegacyConversionBlockReason };
+
+const rowsOf = (series: ExecutionSeries): readonly SeriesRow[] =>
+  series.kind === "UNIFORM" ? Array.from({ length: Math.max(1, series.count) }, () => ({ target: series.target, pauseSeconds: series.pauseSeconds, loadKg: series.loadKg })) : series.rows;
+
+/**
+ * D-626 (4) : séries d'un mouvement totalisées en une seule (21-15-9 → 45), ou la cause qui l'empêche. Une seule série : inchangée.
+ * Résultat : une série Identiques (forme normalisée d'une série unique), pause et charge de la première série.
+ */
+export function totalizedSeries(parameters: { readonly series: ExecutionSeries; readonly mode?: ExecutionMode | null }): { readonly series: ExecutionSeries } | { readonly blocked: LegacyConversionBlockReason } {
+  const rows = rowsOf(parameters.series);
+  if (rows.length <= 1) return { series: parameters.series };
+  const first = rows[0]!;
+  if (rows.some((row) => row.loadKg !== first.loadKg)) return { blocked: "FOR_TIME_SEQUENCE_LOADS_DIFFER" };
+  if (rows.some((row) => row.target.kind !== "NUMBER")) return { blocked: "FOR_TIME_SEQUENCE_TARGET_NOT_NUMBER" };
+  const total = rows.reduce((sum, row) => sum + (row.target.kind === "NUMBER" ? row.target.value : 0), 0);
+  const bound = parameters.mode === "DURATION" ? EXECUTION_BOUNDS.durationTarget.max : EXECUTION_BOUNDS.repetitionTarget.max;
+  if (total > bound) return { blocked: "FOR_TIME_SEQUENCE_TOTAL_OUT_OF_BOUNDS" };
+  // Une seule série : forme Identiques (forme normalisée d'une série unique, `normalizeEffective`), stable à l'enregistrement.
+  const series: ExecutionSeries = { kind: "UNIFORM", count: 1, target: { kind: "NUMBER", value: total }, pauseSeconds: first.pauseSeconds, loadKg: first.loadKg, workPhases: parameters.series.workPhases };
+  return { series };
+}
+
+/** D-626 (4) : For time « À la suite » convertible en un seul Format ; sinon la première cause rencontrée. */
+function forTimeSequenceBlock(circuit: StructureCircuit<ConvertibleExercise>): LegacyConversionBlockReason | null {
+  const rest = numberSetting(circuit.format?.settings ?? {}, "restBetweenRoundsSeconds") ?? 0;
+  const played = circuit.exercises.reduce((sum, exercise, index) => sum + (circuitRoleOf(exercise.format, index) === "TOUR" ? rowsOf(exercise.executionParameters.series).length : 0), 0);
+  if (rest > 0 && played > 1) return "FOR_TIME_SEQUENCE_REST_BETWEEN_SERIES";
+  for (const exercise of circuit.exercises) {
+    const outcome = totalizedSeries(exercise.executionParameters);
+    if ("blocked" in outcome) return outcome.blocked;
+  }
+  return null;
+}
+
+/** Natures admises par un circuit porteur (registre, `FORMAT_REGISTRY[key].circuit.natures`). */
+const CARRIER_NATURES: Readonly<Record<ElementFormatKey, readonly StructureCircuit<unknown>["nature"][]>> = {
+  AMRAP: ["TOURS"],
+  FOR_TIME: ["SERIES", "TOURS"],
+  EMOM: ["TOURS"],
+  DEATH_BY: ["TOURS", "SERIES"],
+};
+
+/** Circuit dont la conversion remplace le circuit par un Format, ou change ses membres (Point d'arrêt intérieur intenable). */
+function circuitBecomesFormat(circuit: StructureCircuit<ConvertibleExercise>): boolean {
+  if (isElementFormatKey(circuit.format?.key)) return true;
+  return circuit.nature === "SERIES" && circuit.exercises.length > 0 && circuit.exercises.every((exercise) => exercise.format?.key === "EMOM");
+}
+
+/**
+ * Causes pour lesquelles une structure de l'ancien modèle n'est pas convertie en base (migration 046 et écriture du dépôt) : la
+ * séance reste dans l'ancienne forme et est listée pour arbitrage (D-626 (4), plan « Limites de la reconnaissance »). Vide :
+ * convertible. Même règle que la copie figée de la migration 046.
+ */
+export function legacyConversionBlocks<E extends ConvertibleExercise, P extends StructureStopPointLocation>(structure: SessionStructure<E, P>): readonly LegacyConversionBlock[] {
+  const blocks: LegacyConversionBlock[] = [];
+  const circuits = structure.elements.flatMap((element) =>
+    element.kind === "CIRCUIT" ? [element.circuit] : element.kind === "CYCLE" ? element.cycle.members.flatMap((member) => (member.kind === "CIRCUIT" ? [member.circuit] : [])) : [],
+  );
+  for (const circuit of circuits) {
+    const carried = circuit.format ?? null;
+    if (carried !== null && isElementFormatKey(carried.key)) {
+      if (!CARRIER_NATURES[carried.key].includes(circuit.nature)) blocks.push({ elementId: circuit.id, reason: "CARRIER_NATURE_UNEXPECTED" });
+      else if (carried.key === "FOR_TIME" && circuit.nature === "TOURS") {
+        const reason = forTimeSequenceBlock(circuit);
+        if (reason !== null) blocks.push({ elementId: circuit.id, reason });
+      }
+    } else if (circuit.nature === "SERIES" && circuit.exercises.some(isFormatted)) {
+      if (!circuit.exercises.every((exercise) => exercise.format?.key === "EMOM")) blocks.push({ elementId: circuit.id, reason: "ALTERNATED_CIRCUIT_MIXED" });
+      else if (circuit.exercises.length === 1 && (circuit.originModel ?? null) === null && (circuit.name ?? null) === null) {
+        blocks.push({ elementId: circuit.id, reason: "ALTERNATED_CIRCUIT_SINGLE_EMOM" });
+      }
+    }
+    if (circuitBecomesFormat(circuit) && structure.stopPoints.some((point) => point.circuitId === circuit.id)) {
+      blocks.push({ elementId: circuit.id, reason: "STOP_POINT_IN_FORMAT" });
+    }
+  }
+  return blocks;
+}
 
 // ---------------------------------------------------------------------------
 // Exercice formaté autonome ↔ Format à un mouvement
@@ -222,7 +338,8 @@ function carrierToComposed<E extends ConvertibleExercise>(circuit: StructureCirc
     case "AMRAP": {
       const container = defined({ durationSeconds: numberSetting(settings, "blockSeconds") });
       const rest = numberSetting(settings, "restBetweenBlocksSeconds");
-      if (circuit.repeatCount <= 1 && (rest ?? 0) === 0) return asFormat(container, null);
+      // D-626 (5) : un bloc, repos nul ou par défaut (jamais joué) → Format seul, repos supprimé.
+      if (circuit.repeatCount <= 1 && ((rest ?? 0) === 0 || rest === AMRAP_DEFAULT_REST_BETWEEN_BLOCKS_SECONDS)) return asFormat(container, null);
       // D-619, Q5 : plus de blocs — circuit groupé de N tours contenant l'AMRAP ; récupération du circuit = repos entre blocs.
       const inner: StructureFormat<E> = { id: blockFormatId(circuit.id), format: { ...carried, settings: container }, option: null, members: circuit.exercises, originModel: carried.key };
       return {
@@ -237,7 +354,20 @@ function carrierToComposed<E extends ConvertibleExercise>(circuit: StructureCirc
         timeCapSeconds: numberSetting(settings, "timeCapSeconds"),
       });
       if (circuit.nature !== "TOURS") return asFormat(container, null);
-      // Q1 : seul l'ordre tour par tour subsiste ; l'ancien « À la suite » devient un circuit groupé de For time à un mouvement.
+      // D-626 (4) : l'ancien « À la suite » devient un seul Format For time à un tour, séries de chaque mouvement totalisées.
+      if (forTimeSequenceBlock(circuit) === null) {
+        const members = circuit.exercises.map((exercise) => {
+          const outcome = totalizedSeries(exercise.executionParameters);
+          return "series" in outcome && outcome.series !== exercise.executionParameters.series
+            ? ({ ...exercise, executionParameters: { ...exercise.executionParameters, series: outcome.series } } as E)
+            : exercise;
+        });
+        return {
+          kind: "FORMAT",
+          format: { id: circuit.id, format: { ...carried, settings: { ...container, rounds: 1 } }, option: null, members, ...origin },
+        };
+      }
+      // Non convertible (séance non migrée, listée) : forme sans perte de l'étape 1, en mémoire seulement (Q1).
       return {
         kind: "CIRCUIT",
         circuit: {

@@ -12,7 +12,7 @@ Figma : fichier `G6RY5Ebhgwb4AHIOYDwwvg`, page « Prototype MVP » (`510:101`). 
 
 ## 0. Mise à jour du 30/11/2026 — le Format, objet unique de la composition (D-618 à D-621)
 
-Décisions de Hermann du 30/11/2026, classe B. Cette section est normative : elle remplace en partie §1, §2 (blocs et buy-in de l'AMRAP), §6.1 et §10 ci-dessous, dont le texte d'origine est conservé et annoté. Elle décrit la cible ; elle ne prouve pas sa réalisation (domaine, schéma et écran de Composition restent à développer). Aucune reprise de données n'est prévue : les séances existantes sont supprimées avant le changement.
+Décisions de Hermann du 30/11/2026, classe B. Cette section est normative : elle remplace en partie §1, §2 (blocs et buy-in de l'AMRAP), §6.1 et §10 ci-dessous, dont le texte d'origine est conservé et annoté. Elle décrit la cible ; elle ne prouve pas sa réalisation (domaine, schéma et écran de Composition restent à développer). Aucune reprise de données n'est prévue : les séances existantes sont supprimées avant le changement. [Remplacé le 02/12/2026 (plan du lot « Format objet », réponses de Hermann, D-625, D-626) : les séances existantes sont migrées (migration 046), avec sauvegarde automatique de la base avant la migration ; les séances non migrables restent intactes et sont listées pour arbitrage.]
 
 ### 0.1 Structure (D-618)
 

@@ -177,6 +177,10 @@ export function isSessionSnapshotV2(snapshot: AnySessionSnapshot): snapshot is S
 /**
  * Adaptateur de lecture (plan « Historique ») : un instantané v1 est converti en mémoire en v2 par les règles de la migration
  * (`legacyToFormatStructure`) ; `snapshot_json` n'est jamais réécrit. Un instantané v2 est rendu tel quel. Fonction pure.
+ *
+ * Étape 2 (D-626, 02/12/2026) : la conversion n'est plus un inverse exact pour le For time « À la suite » (séries totalisées) et
+ * l'AMRAP d'un bloc avec repos par défaut. Q6 : la reprise d'une exécution ne passe **jamais** par cet adaptateur — elle relit son
+ * instantané v1 tel quel (`readSessionSnapshot`), avec la sémantique d'origine ; l'adaptateur sert à la lecture dans le modèle cible.
  */
 export function upgradeSnapshot(snapshot: AnySessionSnapshot): SessionSnapshotV2 {
   if (isSessionSnapshotV2(snapshot)) return snapshot;
@@ -194,7 +198,8 @@ export function downgradeSnapshot(snapshot: SessionSnapshotV2): SessionSnapshot 
 
 /**
  * Lecture d'un `snapshot_json` déjà décodé par les lecteurs actuels (reprise d'exécution, Agenda) : v1 rendu tel quel (aucun
- * changement), v2 abaissé dans la structure que le moteur et l'Agenda lisent encore. Lève une erreur pour un instantané v2 sans
+ * changement, jamais converti : Q6, D-625 (7) — une séance en cours continue sur son instantané, sans la transformation avec
+ * perte du For time « À la suite »), v2 abaissé dans la structure que le moteur et l'Agenda lisent encore. Lève une erreur pour un instantané v2 sans
  * équivalent (Q6 : l'exécution n'est alors pas reprise).
  */
 export function readSessionSnapshot(raw: unknown): SessionSnapshot {

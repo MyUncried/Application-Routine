@@ -14,7 +14,7 @@ import {
   type ComposedStructure,
   type StructureFormat,
 } from "@/domain/sessions/formatObject";
-import { formatToLegacy, formatsAwaitingEngine, legacyToFormatStructure } from "@/domain/sessions/formatObjectConversion";
+import { formatToLegacy, formatsAwaitingEngine, legacyConversionBlocks, legacyToFormatStructure, totalizedSeries } from "@/domain/sessions/formatObjectConversion";
 import {
   composedDraftOf,
   duplicateComposedFormat,
@@ -115,6 +115,10 @@ const formatOf = <E,>(element: ComposedElement<E> | undefined): StructureFormat<
   return element.format;
 };
 const byLabel = (label: string) => CASES.find((item) => item.label === label)!;
+/** D-626 (02/12/2026) : formes dont la conversion n'est plus un inverse exact (pertes assumées). */
+const LOSSY_LABELS: readonly string[] = ["AMRAP, 2 mouvements, 1 bloc, repos par défaut", "For time, à la suite"];
+const EXACT_CASES = CASES.filter((item) => !LOSSY_LABELS.includes(item.label));
+const LOSSY_CASES = CASES.filter((item) => LOSSY_LABELS.includes(item.label));
 
 describe("placement du Format (D-618, D-620)", () => {
   it("Séance et Cycle : exercices, circuits, formats ; circuit groupé : exercices et formats ; circuit alterné : exercices seulement ; Format : exercices seulement", () => {
@@ -158,20 +162,27 @@ describe("legacyToFormatStructure — reconnaissance des sorties réelles des co
     const amrap = formatOf(element.circuit.members[0]);
     expect(amrap.format).toEqual({ key: "AMRAP", settings: { durationSeconds: 720 } });
     expect(amrap.members[0]!.format!.settings.circuitRole).toBe(1);
-    // Plan, « Avec 1 bloc et sans repos, Format seul » : un bloc avec le repos par défaut garde ce repos sur un circuit d'un tour.
-    const defaultRest = only(legacyToFormatStructure(structureOf(built(byLabel("AMRAP, 2 mouvements, 1 bloc, repos par défaut")))));
-    expect(defaultRest).toMatchObject({ kind: "CIRCUIT", circuit: { repeatCount: 1, recoverySeconds: 120 } });
+    // D-626 (5) (02/12/2026) : un bloc avec le repos par défaut de 120 s → Format seul, repos supprimé (jamais joué). [Circuit d'un tour
+    // gardant le repos — remplacé.] Un bloc avec un autre repos (jamais produit par l'application) : circuit d'un tour, sans perte.
+    const defaultRest = formatOf(only(legacyToFormatStructure(structureOf(built(byLabel("AMRAP, 2 mouvements, 1 bloc, repos par défaut"))))));
+    expect(defaultRest).toMatchObject({ option: null, format: { key: "AMRAP", settings: { durationSeconds: 720 } }, originModel: "AMRAP" });
+    const otherRest = only(legacyToFormatStructure(structureOf(built({ label: "", key: "AMRAP", answers: { restBetweenBlocksSeconds: 90, increasingVolume: true }, count: 2 }))));
+    expect(otherRest).toMatchObject({ kind: "CIRCUIT", circuit: { repeatCount: 1, recoverySeconds: 90 } });
   });
 
-  it("For time : en alternance → Format tour par tour ; à la suite → circuit groupé d'un tour de For time à un mouvement (Q1)", () => {
+  it("For time : en alternance → Format tour par tour ; à la suite → un seul Format à un tour, séries totalisées (D-626 (4))", () => {
     const alternated = formatOf(only(legacyToFormatStructure(structureOf(built(byLabel("For time, en alternance"))))));
     expect(alternated).toMatchObject({ option: null, format: { key: "FOR_TIME", settings: { rounds: 3, restBetweenRoundsSeconds: 30, timeCapSeconds: 900 } } });
     expect(alternated.members).toHaveLength(2);
-    const sequence = only(legacyToFormatStructure(structureOf(built(byLabel("For time, à la suite")))));
-    if (sequence.kind !== "CIRCUIT") throw new Error("circuit attendu");
-    expect(sequence.circuit).toMatchObject({ nature: "TOURS", repeatCount: 1 });
-    expect(sequence.circuit.members.map((member) => formatOf(member as ComposedElement<SessionDraftExercise>).members.length)).toEqual([1, 1]);
-    expect(formatOf(sequence.circuit.members[0] as ComposedElement<SessionDraftExercise>).format.settings).toMatchObject({ rounds: 3, timeCapSeconds: 900 });
+    const legacy = built(byLabel("For time, à la suite"));
+    const sequence = formatOf(only(legacyToFormatStructure(structureOf(legacy))));
+    expect(sequence).toMatchObject({ option: null, format: { key: "FOR_TIME", settings: { rounds: 1, timeCapSeconds: 900 } }, originModel: "FOR_TIME" });
+    expect(sequence.id).toBe(legacy[0]!.kind === "CIRCUIT" ? legacy[0]!.circuit.id : "");
+    // 21-15-9 → 45 : une seule série par mouvement, mouvements dans l'ordre.
+    expect(sequence.members.map((member) => seriesRowsOf(member.executionParameters as ExecutionParameters).map((row) => row.target))).toEqual([
+      [{ kind: "NUMBER", value: 45 }],
+      [{ kind: "NUMBER", value: 45 }],
+    ]);
   });
 
   it("EMOM (Q2, D-624) : dans chaque intervalle → SHARED_INTERVAL ; en alternance → « À la suite » (A, B, A, B…) ; ancien à la suite → circuit groupé de Formats à un mouvement", () => {
@@ -240,15 +251,27 @@ describe("legacyToFormatStructure — reconnaissance des sorties réelles des co
 });
 
 describe("abaissement à la frontière (stockage, moteur) — aller-retour exact", () => {
-  it.each(CASES.map((item) => [item.label, item] as const))("%s : ancien → Format → ancien identique", (_label, item) => {
+  it.each(EXACT_CASES.map((item) => [item.label, item] as const))("%s : ancien → Format → ancien identique", (_label, item) => {
     const legacy = structureOf(built(item));
     expect(formatToLegacy(legacyToFormatStructure(legacy))).toEqual({ status: "LOWERED", structure: legacy });
   });
 
-  it("toutes les sorties réunies dans une même séance, dans un cycle compris : aller-retour identique", () => {
-    const elements = CASES.flatMap((item) => built(item));
+  it("D-626 : pertes assumées — AMRAP d'un bloc (repos de 120 s → 0, jamais joué : même durée) ; For time à la suite (un tour, séries totalisées)", () => {
+    const amrap = structureOf(built(byLabel("AMRAP, 2 mouvements, 1 bloc, repos par défaut")));
+    const lowered = formatToLegacy(legacyToFormatStructure(amrap));
+    if (lowered.status !== "LOWERED" || amrap.elements[0]!.kind !== "CIRCUIT") throw new Error("abaissement attendu");
+    expect(lowered.structure).toEqual({ ...amrap, elements: [{ kind: "CIRCUIT", circuit: { ...amrap.elements[0]!.circuit, format: { key: "AMRAP", settings: { blockSeconds: 720, restBetweenBlocksSeconds: 0 } } } }] });
+    expect(computeStructureDuration(lowered.structure)).toEqual(computeStructureDuration(amrap));
+    const forTime = structureOf(built(byLabel("For time, à la suite")));
+    const back = formatToLegacy(legacyToFormatStructure(forTime));
+    if (back.status !== "LOWERED" || back.structure.elements[0]!.kind !== "CIRCUIT") throw new Error("circuit attendu");
+    expect(back.structure.elements[0]!.circuit).toMatchObject({ nature: "SERIES", repeatCount: 1, format: { key: "FOR_TIME", settings: { timeCapSeconds: 900 } } });
+  });
+
+  it("toutes les sorties réunies dans une même séance, dans un cycle compris : aller-retour identique (hors pertes assumées D-626)", () => {
+    const elements = EXACT_CASES.flatMap((item) => built(item));
     const legacy: SessionStructure<SessionDraftExercise> = {
-      elements: [...elements, { kind: "CYCLE", cycle: { id: "cycle", repeatCount: 2, members: built(byLabel("For time, à la suite")) as never } }],
+      elements: [...elements, { kind: "CYCLE", cycle: { id: "cycle", repeatCount: 2, members: built(byLabel("For time, en alternance")) as never } }],
       stopPoints: [{ id: "p1", circuitId: null, position: 2 }],
     };
     expect(formatToLegacy(legacyToFormatStructure(legacy))).toEqual({ status: "LOWERED", structure: legacy });
@@ -276,13 +299,14 @@ describe("abaissement à la frontière (stockage, moteur) — aller-retour exact
     }
   });
 
-  it("constructeurs du modèle cible : AMRAP d'un bloc sans circuit (D-619) ; For time à la suite en circuit de Formats (Q1)", () => {
+  it("constructeurs du modèle cible : AMRAP d'un bloc sans circuit (D-619) ; For time à la suite en un seul Format (D-626 (4))", () => {
     const answers = { ...initialAnswers("AMRAP") };
     const movements = movementsOf({ label: "", key: "AMRAP", count: 2 }, answers);
     expect(formatOf(buildComposedModelElements("AMRAP", answers, movements, newId)[0])).toMatchObject({ format: { key: "AMRAP" } });
     const forTime = { ...initialAnswers("FOR_TIME"), execution: "SEQUENCE" as const };
     const elements = buildComposedModelElements("FOR_TIME", forTime, movementsOf({ label: "", key: "FOR_TIME", count: 2 }, forTime), newId);
-    expect(elements[0]).toMatchObject({ kind: "CIRCUIT", circuit: { nature: "TOURS", repeatCount: 1 } });
+    expect(elements).toHaveLength(1);
+    expect(elements[0]).toMatchObject({ kind: "FORMAT", format: { format: { key: "FOR_TIME", settings: { rounds: 1 } } } });
   });
 });
 
@@ -293,7 +317,7 @@ describe("instantané v2 et lecture des instantanés v1 (plan « Historique », 
       ...(exercise.format !== undefined && exercise.format !== null ? { format: exercise.format } : {}),
     });
 
-  it.each(CASES.map((item) => [item.label, item] as const))("%s : v1 → v2 en mémoire, relu identique ; plan compilé identique au plan de reprise", (_label, item) => {
+  it.each(EXACT_CASES.map((item) => [item.label, item] as const))("%s : v1 → v2 en mémoire, relu identique ; plan compilé identique au plan de reprise", (_label, item) => {
     const session = structuredSession(mapStructure(structureOf(built(item)), activityOf));
     const v1 = createSessionSnapshot(session);
     const v2 = upgradeSnapshot(v1);
@@ -304,6 +328,86 @@ describe("instantané v2 et lecture des instantanés v1 (plan « Historique », 
     const reread = readSessionSnapshot(JSON.parse(JSON.stringify(v2)));
     expect(reread).toEqual(JSON.parse(JSON.stringify(v1)));
     expect(compileExecutablePlan(reread)).toEqual(compileExecutablePlan(JSON.parse(JSON.stringify(v1))));
+  });
+});
+
+describe("Q6 — une exécution en cours reprend sur son instantané v1, jamais par la transformation avec perte (D-626)", () => {
+  const activityOf = (exercise: SessionDraftExercise) =>
+    exerciseActivity(exercise.id, exercise.executionParameters as ExecutionParameters, {
+      postActivityRecoverySeconds: exercise.postActivityRecoverySeconds,
+      ...(exercise.format !== undefined && exercise.format !== null ? { format: exercise.format } : {}),
+    });
+
+  it.each(LOSSY_CASES.map((item) => [item.label, item] as const))("%s : la lecture rend l'instantané v1 tel quel, même plan que le point de reprise", (_label, item) => {
+    const session = structuredSession(mapStructure(structureOf(built(item)), activityOf));
+    const v1 = JSON.parse(JSON.stringify(createSessionSnapshot(session)));
+    const read = readSessionSnapshot(v1);
+    expect(read).toBe(v1);
+    expect(compileExecutablePlan(read)).toEqual(compileExecutablePlan(JSON.parse(JSON.stringify(createSessionSnapshot(session)))));
+  });
+
+  it("For time à la suite : l'adaptateur v1 → v2 change le déroulé (séries totalisées) — c'est pourquoi la reprise ne l'emprunte pas", () => {
+    const session = structuredSession(mapStructure(structureOf(built(byLabel("For time, à la suite"))), activityOf));
+    const v1 = createSessionSnapshot(session);
+    const transformed = readSessionSnapshot(JSON.parse(JSON.stringify(upgradeSnapshot(v1))));
+    expect(compileExecutablePlan(transformed)).not.toEqual(compileExecutablePlan(v1));
+  });
+
+  it("AMRAP d'un bloc avec repos de 120 s : même après l'adaptateur, plan identique (repos jamais joué)", () => {
+    const session = structuredSession(mapStructure(structureOf(built(byLabel("AMRAP, 2 mouvements, 1 bloc, repos par défaut"))), activityOf));
+    const v1 = JSON.parse(JSON.stringify(createSessionSnapshot(session)));
+    expect(compileExecutablePlan(readSessionSnapshot(JSON.parse(JSON.stringify(upgradeSnapshot(v1)))))).toEqual(compileExecutablePlan(v1));
+  });
+});
+
+describe("legacyConversionBlocks — séances non migrées, listées pour arbitrage (D-626 (4), plan « Limites »)", () => {
+  const forTimeSequence = (rows: readonly { readonly target: number | null; readonly loadKg?: number }[], rest = 0): SessionStructure<SessionDraftExercise> => {
+    const parameters = (): ExecutionParameters => ({
+      ...(repetitionParameters(10, 1, 0) as ExecutionParameters),
+      series: { kind: "VARIABLE", rows: rows.map((row) => ({ target: row.target === null ? { kind: "UNSET" } : { kind: "NUMBER", value: row.target }, pauseSeconds: 0, loadKg: row.loadKg ?? 0 })), workPhases: [] },
+    });
+    return {
+      elements: [
+        {
+          kind: "CIRCUIT",
+          circuit: {
+            id: "ft",
+            repeatCount: rows.length,
+            nature: "TOURS",
+            format: { key: "FOR_TIME", settings: { restBetweenRoundsSeconds: rest } },
+            exercises: [{ ...base("a", parameters()), format: { key: "FOR_TIME", settings: {} } }, { ...base("b", parameters()), format: { key: "FOR_TIME", settings: {} } }],
+          },
+        },
+      ],
+      stopPoints: [],
+    };
+  };
+
+  it("For time à la suite convertible : aucune cause ; totaux par mouvement", () => {
+    expect(legacyConversionBlocks(forTimeSequence([{ target: 21 }, { target: 15 }, { target: 9 }]))).toEqual([]);
+    expect(totalizedSeries({ mode: "REPETITIONS", series: { kind: "UNIFORM", count: 3, target: { kind: "NUMBER", value: 10 }, pauseSeconds: 5, loadKg: 0, workPhases: [] } })).toEqual({
+      series: { kind: "UNIFORM", count: 1, target: { kind: "NUMBER", value: 30 }, pauseSeconds: 5, loadKg: 0, workPhases: [] },
+    });
+  });
+
+  it("charges différentes, objectif à renseigner, total hors bornes, repos entre les séries : non convertis, forme sans perte en mémoire", () => {
+    expect(legacyConversionBlocks(forTimeSequence([{ target: 21, loadKg: 20 }, { target: 15, loadKg: 30 }]))).toEqual([{ elementId: "ft", reason: "FOR_TIME_SEQUENCE_LOADS_DIFFER" }]);
+    expect(legacyConversionBlocks(forTimeSequence([{ target: 21 }, { target: null }]))).toEqual([{ elementId: "ft", reason: "FOR_TIME_SEQUENCE_TARGET_NOT_NUMBER" }]);
+    expect(legacyConversionBlocks(forTimeSequence([{ target: 60 }, { target: 50 }]))).toEqual([{ elementId: "ft", reason: "FOR_TIME_SEQUENCE_TOTAL_OUT_OF_BOUNDS" }]);
+    expect(legacyConversionBlocks(forTimeSequence([{ target: 21 }, { target: 15 }], 30))).toEqual([{ elementId: "ft", reason: "FOR_TIME_SEQUENCE_REST_BETWEEN_SERIES" }]);
+    const blocked = forTimeSequence([{ target: 21, loadKg: 20 }, { target: 15, loadKg: 30 }]);
+    expect(formatToLegacy(legacyToFormatStructure(blocked))).toEqual({ status: "LOWERED", structure: blocked });
+  });
+
+  it("Point d'arrêt dans un circuit porteur ; circuit alterné mêlant EMOM et exercice libre ; aucune cause pour les sorties des constructeurs", () => {
+    const carrier = built(byLabel("AMRAP, 3 blocs, buy-in"))[0]!;
+    if (carrier.kind !== "CIRCUIT") throw new Error("circuit attendu");
+    expect(legacyConversionBlocks({ elements: [carrier], stopPoints: [{ id: "p", circuitId: carrier.circuit.id, position: 1 }] })).toEqual([{ elementId: carrier.circuit.id, reason: "STOP_POINT_IN_FORMAT" }]);
+    const emom = { ...base("e", repetitionParameters(10, 4, 0)), format: { key: "EMOM" as const, settings: { intervalSeconds: 45 } } };
+    expect(legacyConversionBlocks({ elements: [{ kind: "CIRCUIT", circuit: { id: "k", nature: "SERIES", repeatCount: 4, exercises: [emom, base("b")] } }], stopPoints: [] })).toEqual([
+      { elementId: "k", reason: "ALTERNATED_CIRCUIT_MIXED" },
+    ]);
+    for (const item of CASES) expect(legacyConversionBlocks(structureOf(built(item)))).toEqual([]);
   });
 });
 
@@ -414,7 +518,8 @@ describe("D-622 rebranché sur le Format conteneur (entrée, sortie libre, Forma
   });
 
   it("frontière d'enregistrement : le brouillon cible redevient exactement le brouillon actuel", () => {
-    const legacyDraft = [built(byLabel("For time, à la suite")), built(byLabel("EMOM, en alternance")), free("X")].reduce((draft, elements) => appendModelToDraft(draft, elements, newId), createEmptyDraft());
+    // [For time à la suite — remplacé le 02/12/2026 : D-626 (4) totalise ses séries, perte assumée.]
+    const legacyDraft = [built(byLabel("For time, en alternance")), built(byLabel("EMOM, en alternance")), free("X")].reduce((draft, elements) => appendModelToDraft(draft, elements, newId), createEmptyDraft());
     const lowered = legacyDraftOf(composedDraftOf(legacyDraft, newId));
     expect(lowered).toEqual({ status: "LOWERED", draft: legacyDraft });
   });

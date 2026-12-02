@@ -46,6 +46,8 @@ import { applyMigration042, MIGRATION_042_ACCOUNT } from "./migrations/migration
 import { applyMigration043, MIGRATION_043_PAIN_READINGS } from "./migrations/migration043";
 import { applyMigration044, MIGRATION_044_FEEDBACK } from "./migrations/migration044";
 import { applyMigration045 } from "./migrations/migration045";
+import { applyMigration046 } from "./migrations/migration046";
+import { backupDatabase } from "./backupDatabase";
 import { repairOrphanRows, SESSION_TREE_TABLES } from "./repairOrphanRows";
 
 type UserVersionRow = { user_version: number };
@@ -106,6 +108,12 @@ export async function migrateDatabase(
   if (currentVersion >= targetVersion) {
     if (targetVersion === DATABASE_VERSION) await repairOrphanRows(database, SESSION_TREE_TABLES);
     return;
+  }
+
+  // Lot « Format objet », étape 2 (02/12/2026) : copie contrôlée du fichier de base avant la migration 046 (séances transformées en
+  // Formats) ; un échec lève une erreur et aucune migration n'est appliquée (`backupDatabase`). Base en mémoire : sans objet.
+  if (currentVersion >= 1 && currentVersion < 46 && targetVersion >= 46) {
+    await backupDatabase(database, currentVersion, now);
   }
 
   await database.withExclusiveTransactionAsync(async (transaction) => {
@@ -444,6 +452,13 @@ export async function migrateDatabase(
     if (pending(44)) {
       await applyMigration045(transaction);
       version = 45;
+    }
+
+    // Lot « Format objet », étape 2 (D-618 à D-626, 02/12/2026) : table `formats`, rattachement des exercices, récupération du
+    // circuit, transformation figée des séances ; séances non migrables laissées intactes et listées. Un échec laisse `user_version` à 45.
+    if (pending(45)) {
+      await applyMigration046(transaction, { now });
+      version = 46;
     }
 
     if (version !== targetVersion) {
