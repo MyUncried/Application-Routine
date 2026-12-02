@@ -100,6 +100,15 @@ Demandé : comprendre l'arrêt. Traité : relecture de `src/features/execution/m
 - **Aucun redémarrage de Metro** près des arrêts (23h15) : cette cause de rechargement est écartée.
 - Déclencheurs restants d'un rechargement / remontage sans redémarrage de Metro : Fast Refresh après modification d'un fichier source de `KODJO-SERVE` (autre session, mise à jour Git), ou erreur JavaScript fatale en développement. Vérification proposée : journal Git de `KODJO-SERVE` et fichiers de `src` modifiés le soir du 02/12.
 
+## Conclusion (02/12/2026)
+
+- Hermann : une session Claude Code locale **modifiait des fichiers** pendant les essais, dans le dossier servi par Metro (`C:\Dev\KODJO-SERVE`).
+- Mécanisme : Metro (mode développement) applique toute modification de source par rechargement à chaud ; selon le module touché, l'arbre est remonté ou rechargé, `SQLiteProvider` ferme la base, et les lectures en cours échouent (« Access to closed resource », « Error code 21 »). L'utilisateur voit l'application revenir à son écran de départ.
+- Attribution de l'arrêt : **rechargement provoqué par les modifications locales — plausible et fortement soutenu** (seule cause compatible avec : aucun plantage, aucune fermeture iOS, aucun redémarrage de Metro, erreurs de connexion fermée, session locale en écriture). Non démontrée à la seconde près (heures des fichiers modifiées non relevées).
+- Média d'exécution (`5831eb9e`) : **aucun défaut démontré** ; la coïncidence avec la vidéo n'est pas causale selon les preuves disponibles.
+- Recommandation : servir les essais sur iPhone depuis un dossier qu'aucune session ne modifie pendant le test (ou suspendre les sessions qui écrivent dans `KODJO-SERVE`).
+- Reste ouvert, indépendant : consommation mémoire et processeur (DIAG-CPU-MEMOIRE, mode développement), et le correctif proposé de réduction des rendus du média (non appliqué, non autorisé).
+
 ## Modifications réalisées
 Aucune modification applicative ; ce rapport seulement.
 
