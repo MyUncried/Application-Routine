@@ -26,6 +26,14 @@ Demandé : comprendre l'arrêt. Traité : relecture de `src/features/execution/m
 - Journal de plantage : Réglages › Confidentialité et sécurité › Analyses et améliorations › Données d'analyse, fichier `.ips` au nom de l'application à l'heure de l'arrêt (ou console Metro / Xcode si build de développement).
 - Type de build (développement / TestFlight).
 
+## Second arrêt (signalé par Hermann, 02/12/2026)
+
+- Scénario : exercice « A créer » en cours d'Exécution, sans interruption, vidéo ouverte en plein écran ; l'application s'arrête.
+- Points communs avec le premier arrêt : vidéo affichée pendant une Exécution qui tourne ; aucune action signalée au moment de l'arrêt.
+- Relecture complémentaire : désabonnement du signal vocal correct (`subscribeVoiceSpeaking` rend la suppression de l'écouteur) ; le plein écran ne monte qu'un `VideoView` ; les commandes du cadre flottant sont des `Pressable` / `expo-image` sans composant natif particulier.
+- **Précédent comparable** : `2026-11-21_DIAG-CPU-MEMOIRE.md` et `2026-11-22_DIAG-CPU-MEMOIRE-2211.md` — fermetures par iOS sans rapport de plantage, fil JavaScript saturé, mémoire croissante (55 à 140 Mo/min) **avant** tout code média d'Exécution. Attribution de l'arrêt actuel : **indéterminée** entre (a) ce problème antérieur, (b) une charge ajoutée par le média (décodage vidéo plein écran, rendus toutes les 0,5 s par `timeUpdate`), (c) un défaut propre au lecteur.
+- Preuve nécessaire : liste « Données d'analyse » de l'iPhone à l'heure des deux arrêts (fichiers `RoutineBMAD-*.ips`, `*.cpu_resource-*.ips`, `JetsamEvent-*.ips`) et journal de Metro de la session.
+
 ## Modifications réalisées
 Aucune modification applicative ; ce rapport seulement.
 
