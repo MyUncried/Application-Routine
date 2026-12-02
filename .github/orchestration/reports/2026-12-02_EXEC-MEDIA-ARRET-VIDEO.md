@@ -109,6 +109,13 @@ Demandé : comprendre l'arrêt. Traité : relecture de `src/features/execution/m
 - Recommandation : servir les essais sur iPhone depuis un dossier qu'aucune session ne modifie pendant le test (ou suspendre les sessions qui écrivent dans `KODJO-SERVE`).
 - Reste ouvert, indépendant : consommation mémoire et processeur (DIAG-CPU-MEMOIRE, mode développement), et le correctif proposé de réduction des rendus du média (non appliqué, non autorisé).
 
+## Suite proposée pour la mémoire (question de Hermann, 02/12/2026)
+
+1. **Mesure décisive, sans code** : même scénario servi par un second Metro en mode production (`npx expo start --dev-client --lan --port 8084 --no-dev --minify` depuis le dossier servi), 15 à 20 min d'usage, puis nouveaux `cpu_resource` / `JetsamEvent`. Mémoire stable → coût du mode développement (React 19 en développement), invisible pour une version installée. Toujours croissante → défaut de l'application.
+2. Si défaut de l'application : profil mémoire ciblé (instantanés du tas par l'inspecteur Hermes, à intervalle, sur l'écran en cause) pour nommer ce qui s'accumule, puis correctif ciblé autorisé.
+3. Réductions déjà identifiées, sous autorisation : média d'exécution (`timeUpdate` seulement en plein écran, aucun rendu quand il est masqué) ; rafraîchissement de l'écran d'Exécution toutes les 250 ms qui redessine tout l'écran (baseline gelée : demande de changement nécessaire).
+4. Déjà corrigé : empilement d'onglets en fin de séance du Catalogue (`dismissTo`, NAV-FIN-SEANCE-CATALOGUE, présent dans `ExecutionScreen.tsx`).
+
 ## Modifications réalisées
 Aucune modification applicative ; ce rapport seulement.
 
