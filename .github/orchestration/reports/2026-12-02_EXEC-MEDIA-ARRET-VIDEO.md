@@ -94,6 +94,12 @@ Demandé : comprendre l'arrêt. Traité : relecture de `src/features/execution/m
 - Déclencheur plausible supplémentaire du rechargement : redémarrage ou remplacement de ce Metro par une autre session (l'application se recharge alors et les lectures en cours trouvent la base fermée). Non démontré.
 - Vérification proposée à Hermann : `Get-CimInstance Win32_Process -Filter "Name='node.exe'" | Select-Object ProcessId, CreationDate, CommandLine` (heure de lancement de Metro comparée à l'heure des arrêts), ou demander le journal à la session qui l'a lancé.
 
+## Processus Metro (relevé de Hermann)
+
+- Un seul Metro : `expo start -c --port 8081` depuis `C:\Dev\KODJO-SERVE`, lancé le 02/12 à **13:56** (PID 25764 / 2412), en mode développement (ni `--no-dev` ni `--minify`).
+- **Aucun redémarrage de Metro** près des arrêts (23h15) : cette cause de rechargement est écartée.
+- Déclencheurs restants d'un rechargement / remontage sans redémarrage de Metro : Fast Refresh après modification d'un fichier source de `KODJO-SERVE` (autre session, mise à jour Git), ou erreur JavaScript fatale en développement. Vérification proposée : journal Git de `KODJO-SERVE` et fichiers de `src` modifiés le soir du 02/12.
+
 ## Modifications réalisées
 Aucune modification applicative ; ce rapport seulement.
 
