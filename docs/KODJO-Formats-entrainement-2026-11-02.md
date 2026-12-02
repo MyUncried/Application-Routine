@@ -36,8 +36,8 @@ Un circuit alterné contient soit uniquement des exercices EMOM, soit aucun : la
 
 - L'AMRAP est une « Durée » imposée, jouée une fois. Il n'y a ni nombre de blocs, ni repos entre deux blocs, ni « Durée de chaque bloc ». Le tour de boucle est le seul niveau de répétition interne ; son résultat reste « tours complets + partiel du tour entamé ».
 - Plusieurs AMRAP à la suite s'expriment par un circuit groupé (tours) ou un cycle ; le repos entre deux AMRAP est la récupération du circuit. Exemple : 3 × [AMRAP 5 min], 2 min de repos.
-- Un buy-in placé dans l'AMRAP est refait à chaque passage, sur le temps de ce passage. Un buy-in unique se pose comme exercice avant le circuit.
-- Le For time suit la même règle de buy-in et de buy-out : refaits à chaque passage ; l'échelle repart du début et le temps est propre à chaque passage.
+- Un buy-in placé dans l'AMRAP est refait à chaque passage, sur le temps de ce passage. Un buy-in unique se pose comme exercice avant le circuit. [Remplacé le 02/12/2026 (D-626) : le buy-in est joué une seule fois, au premier passage, sur le temps de ce passage ; il reste dans le Format.]
+- Le For time suit la même règle de buy-in et de buy-out : refaits à chaque passage ; l'échelle repart du début et le temps est propre à chaque passage. [Remplacé le 02/12/2026 (D-626) : buy-in au premier passage, buy-out au dernier ; l'échelle repart du début et le temps est propre à chaque passage.]
 - Death by dans un circuit groupé : chaque passage rejoue le Death by depuis son départ initial ; l'échec met fin à l'exécution de ce Format, puis le circuit continue.
 
 ### 0.4 EMOM (D-621)
