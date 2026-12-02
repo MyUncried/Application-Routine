@@ -46,7 +46,7 @@ import type { ExecutionMode, SeriesTarget } from "@/domain/activities/ExecutionP
 import { nominalGuidanceSeconds, workPhasesCycleSeconds } from "@/domain/activities/phaseGuidance";
 import { dedupe, stepSignalsBetween, type PhasePattern, type PlannedSignal, type SignalKind } from "@/domain/execution/signals";
 import type { StructuredSession } from "@/domain/sessions/SessionRepository";
-import { createSessionSnapshot, readSessionSnapshot, SESSION_SNAPSHOT_VERSION, type SessionSnapshot } from "@/domain/sessions/sessionSnapshot";
+import { createExecutionSnapshot, createSessionSnapshot, parseExecutionSnapshot, type AnySessionSnapshot, type SessionSnapshot } from "@/domain/sessions/sessionSnapshot";
 
 /** Horloge murale injectable (ch12 §12.10). */
 export type Clock = { readonly nowMs: () => number };
@@ -115,7 +115,15 @@ export type ExecutionServiceDeps = {
 };
 
 export type PreparedExecution =
-  | { readonly status: "ready"; readonly snapshot: SessionSnapshot; readonly plan: ExecutablePlan; readonly projection: ExecutionProjection }
+  | {
+      readonly status: "ready";
+      /** Instantané dans la structure actuelle, lu par les écrans (aperçu, empreinte, nombre d'exercices). */
+      readonly snapshot: SessionSnapshot;
+      /** Lot « Format objet », étape 3 : instantané enregistré avec l'Exécution et compilé (v2) ; absent : `snapshot`. */
+      readonly stored?: AnySessionSnapshot;
+      readonly plan: ExecutablePlan;
+      readonly projection: ExecutionProjection;
+    }
   | { readonly status: "not-found" }
   | { readonly status: "not-launchable"; readonly launchability: Exclude<Launchability, { status: "launchable" }> };
 
@@ -214,10 +222,12 @@ export class ExecutionService {
     const session = await this.deps.loadSession(sessionId);
     if (session === null) return { status: "not-found" };
     const snapshot = createSessionSnapshot(session);
-    const launchability = launchabilityOf(snapshot);
+    // Lot « Format objet », étape 3 : le plan est compilé depuis l'instantané d'exécution (v2, structure à Formats).
+    const stored = createExecutionSnapshot(session);
+    const launchability = launchabilityOf(stored);
     if (launchability.status !== "launchable") return { status: "not-launchable", launchability };
-    const plan = compileExecutablePlan(snapshot);
-    return { status: "ready", snapshot, plan, projection: projectExecution(plan, createInitialState("preview"), 0) };
+    const plan = compileExecutablePlan(stored);
+    return { status: "ready", snapshot, stored, plan, projection: projectExecution(plan, createInitialState("preview"), 0) };
   }
 
   /**
@@ -238,8 +248,8 @@ export class ExecutionService {
           id: executionId,
           origin: "SESSION",
           sessionId: prepared.snapshot.sessionId,
-          snapshotJson: JSON.stringify(prepared.snapshot),
-          snapshotVersion: SESSION_SNAPSHOT_VERSION,
+          snapshotJson: JSON.stringify(prepared.stored ?? prepared.snapshot),
+          snapshotVersion: (prepared.stored ?? prepared.snapshot).snapshotVersion,
           planVersion: EXECUTABLE_PLAN_VERSION,
           engineVersion: ENGINE_STATE_VERSION,
           state: started.state,
@@ -345,7 +355,7 @@ export class ExecutionService {
   async findRecovery(): Promise<RecoveryCandidate | null> {
     const record = await this.deps.repository.findUnfinished();
     if (record === null) return null;
-    const snapshot = readSessionSnapshot(JSON.parse(record.snapshotJson));
+    const snapshot = parseExecutionSnapshot(JSON.parse(record.snapshotJson));
     return { executionId: record.id, sessionName: snapshot.name, continuity: this.continuityOf(record.clockWallMs) };
   }
 
@@ -403,7 +413,8 @@ export class ExecutionService {
     if (this.active?.executionId === executionId) return;
     const record = await this.deps.repository.findById(executionId);
     if (record === null) throw new Error(`Execution ${executionId} not found.`);
-    const snapshot = readSessionSnapshot(JSON.parse(record.snapshotJson));
+    // Q6 (D-625 (7)) : l'instantané enregistré est compilé tel quel — v1 par l'ancien chemin, v2 par la structure à Formats.
+    const snapshot = parseExecutionSnapshot(JSON.parse(record.snapshotJson));
     const plan = compileExecutablePlan(snapshot);
     const results = new Map<string, ResultChange>();
     for (const change of await this.deps.repository.listResults(executionId)) results.set(`${change.type}:${change.key}`, change);

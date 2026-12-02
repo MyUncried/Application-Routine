@@ -96,6 +96,11 @@ export type PlanContext = {
   readonly circuit: PlanCircuitContext | null;
   /** Exercice qui porte le Format dont relève l'étape (D-02 : jamais un Circuit), `null` pour un Exercice libre. */
   readonly formattedElementId: string | null;
+  /**
+   * Lot « Format objet », étape 3 : passage d'un circuit groupé pendant lequel un Format est joué (`<circuit>#<tour>`), présent
+   * seulement dans le développement de la structure à Formats — un Format rejoué à chaque passage forme une portée par passage.
+   */
+  readonly pass?: string;
 };
 
 export type PlanStep =
@@ -121,6 +126,11 @@ export type PlanStep =
       readonly block?: number;
       readonly format: ElementFormat;
       readonly context: PlanContext;
+      /**
+       * Lot « Format objet », étape 3 (D-626 (1)) : buy-in de l'AMRAP joué dans ce segment (premier passage du Format seulement) ;
+       * absent (ancien chemin) : au bloc 1.
+       */
+      readonly playBuyIn?: boolean;
       /** Point non décidé qui concerne ce segment (voir l'en-tête), absent sinon ; jamais une règle supposée. */
       readonly openQuestion?: string;
     }
@@ -159,12 +169,75 @@ function seriesCount(exercise: PlanExercise): number {
  */
 export function expandStructure<E extends PlanExercise>(input: PlanExpansionInput<E>): readonly PlanStep[] {
   const { structure } = input;
+  const expander = createExpander<E>(structure.stopPoints);
+  const { steps, pointsAt, directExercise, circuit } = expander;
+  if (input.initialCountdownSeconds !== undefined) {
+    steps.push({ kind: "COUNTDOWN", stepId: "countdown", seconds: input.initialCountdownSeconds });
+  }
+  const main: PlanContext = { cycle: null, circuit: null, formattedElementId: null };
+  pointsAt({ circuitId: null, cycleId: null }, 0, "session", main);
+  structure.elements.forEach((element, index) => {
+    switch (element.kind) {
+      case "EXERCISE":
+        directExercise(element.exercise, "session", null);
+        break;
+      case "CIRCUIT":
+        circuit(element.circuit, "session", null);
+        break;
+      case "CYCLE": {
+        const { cycle } = element;
+        for (let repetition = 1; repetition <= cycle.repeatCount; repetition += 1) {
+          const cycleContext: PlanCycleContext = { id: cycle.id, repetition, count: cycle.repeatCount };
+          const prefix = `session/cycle:${cycle.id}#${repetition}`;
+          const inCycle: PlanContext = { cycle: cycleContext, circuit: null, formattedElementId: null };
+          pointsAt({ circuitId: null, cycleId: cycle.id }, 0, prefix, inCycle);
+          cycle.members.forEach((member, memberIndex) => {
+            if (member.kind === "CIRCUIT") {
+              circuit(member.circuit, prefix, cycleContext);
+            } else {
+              directExercise(member.exercise, prefix, cycleContext);
+            }
+            pointsAt({ circuitId: null, cycleId: cycle.id }, memberIndex + 1, prefix, inCycle);
+          });
+        }
+        break;
+      }
+      default: {
+        const unreachable: never = element;
+        return unreachable;
+      }
+    }
+    pointsAt({ circuitId: null, cycleId: null }, index + 1, "session", main);
+  });
+  return finishExpansion(expander, input.finalPhaseSeconds);
+}
+
+/**
+ * Bornes d'un développement : Points en trop retirés (RM-251, RM-219), Compte à rebours en tête, Fin de séance en fin. Partagé
+ * par `expandStructure` et `expandComposedStructure` (lot « Format objet », étape 3).
+ */
+export function finishExpansion(expander: { readonly steps: readonly PlanStep[]; readonly separators: ReadonlySet<PlanStep> }, finalPhaseSeconds: number | undefined): readonly PlanStep[] {
+  const { steps, separators } = expander;
+  const content = withoutExtraStopPoints(steps.filter((step) => step.kind !== "COUNTDOWN"), separators);
+  return [
+    ...steps.filter((step) => step.kind === "COUNTDOWN"),
+    ...content,
+    ...(finalPhaseSeconds !== undefined ? [{ kind: "FINAL_PHASE" as const, stepId: "final-phase", seconds: finalPhaseSeconds }] : []),
+  ];
+}
+
+/**
+ * Lot « Format objet », étape 3 (02/12/2026) — fonctions du développement (voir l'en-tête), extraites telles quelles de
+ * `expandStructure` pour être partagées avec le développement de la structure à Formats (`composedExpansion.ts`). Aucune règle
+ * modifiée : l'ancien chemin (instantané v1, Q6) produit exactement les mêmes étapes.
+ */
+export function createExpander<E extends PlanExercise>(stopPoints: readonly (StructureStopPointLocation & { readonly id: string })[]) {
   const steps: PlanStep[] = [];
   /** Étapes `SERIES` d'Exercice exécuté : seules séparatrices de Points (une Récupération ne l'est pas). */
   const separators = new Set<PlanStep>();
 
   const pointsAt = (container: { circuitId: string | null; cycleId: string | null }, position: number, prefix: string, context: PlanContext) => {
-    for (const point of structure.stopPoints) {
+    for (const point of stopPoints) {
       if ((point.circuitId ?? null) === container.circuitId && (point.cycleId ?? null) === container.cycleId && point.position === position) {
         steps.push({ kind: "STOP_POINT", stepId: `${prefix}/stop:${point.id}`, stopPointId: point.id, context });
       }
@@ -326,55 +399,11 @@ export function expandStructure<E extends PlanExercise>(input: PlanExpansionInpu
     }
   };
 
-  if (input.initialCountdownSeconds !== undefined) {
-    steps.push({ kind: "COUNTDOWN", stepId: "countdown", seconds: input.initialCountdownSeconds });
-  }
-  const main: PlanContext = { cycle: null, circuit: null, formattedElementId: null };
-  pointsAt({ circuitId: null, cycleId: null }, 0, "session", main);
-  structure.elements.forEach((element, index) => {
-    switch (element.kind) {
-      case "EXERCISE":
-        directExercise(element.exercise, "session", null);
-        break;
-      case "CIRCUIT":
-        circuit(element.circuit, "session", null);
-        break;
-      case "CYCLE": {
-        const { cycle } = element;
-        for (let repetition = 1; repetition <= cycle.repeatCount; repetition += 1) {
-          const cycleContext: PlanCycleContext = { id: cycle.id, repetition, count: cycle.repeatCount };
-          const prefix = `session/cycle:${cycle.id}#${repetition}`;
-          const inCycle: PlanContext = { cycle: cycleContext, circuit: null, formattedElementId: null };
-          pointsAt({ circuitId: null, cycleId: cycle.id }, 0, prefix, inCycle);
-          cycle.members.forEach((member, memberIndex) => {
-            if (member.kind === "CIRCUIT") {
-              circuit(member.circuit, prefix, cycleContext);
-            } else {
-              directExercise(member.exercise, prefix, cycleContext);
-            }
-            pointsAt({ circuitId: null, cycleId: cycle.id }, memberIndex + 1, prefix, inCycle);
-          });
-        }
-        break;
-      }
-      default: {
-        const unreachable: never = element;
-        return unreachable;
-      }
-    }
-    pointsAt({ circuitId: null, cycleId: null }, index + 1, "session", main);
-  });
-
-  const content = withoutExtraStopPoints(steps.filter((step) => step.kind !== "COUNTDOWN"), separators);
-  return [
-    ...steps.filter((step) => step.kind === "COUNTDOWN"),
-    ...content,
-    ...(input.finalPhaseSeconds !== undefined ? [{ kind: "FINAL_PHASE" as const, stepId: "final-phase", seconds: input.finalPhaseSeconds }] : []),
-  ];
+  return { steps, separators, pointsAt, occurrence, progressive, directExercise, progressiveFormat, circuit };
 }
 
 /** Question ouverte d'un segment progressif membre d'un Circuit (voir l'en-tête) ; `null` si aucune. */
-function progressiveInCircuitQuestion(format: ElementFormat, alternated: boolean): string | null {
+export function progressiveInCircuitQuestion(format: ElementFormat, alternated: boolean): string | null {
   if (alternated) {
     return "Circuit alterné : unité exécutée par ce membre progressif à chaque tour, raccordement des rangs, fenêtres et de sa fin — PRE-10/11 (D-29).";
   }

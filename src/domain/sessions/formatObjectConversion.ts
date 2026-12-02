@@ -500,7 +500,7 @@ function carrier<E>(format: StructureFormat<E>, nature: StructureCircuit<E>["nat
 }
 
 /** Format de premier niveau (Séance, Cycle) ou isolé : exercice autonome ou circuit de même identité. */
-function lowerFormat<E extends ConvertibleExercise>(format: StructureFormat<E>): StructureElement<E> & StructureCycleMember<E> {
+export function lowerFormat<E extends ConvertibleExercise>(format: StructureFormat<E>): StructureElement<E> & StructureCycleMember<E> {
   if (isExerciseBornFormat(format)) return { kind: "EXERCISE", exercise: formatToExercise(format) };
   const settings = format.format.settings;
   const rounds = formatRoundsOf(format);

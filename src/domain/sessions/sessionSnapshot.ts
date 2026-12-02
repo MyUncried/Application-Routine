@@ -28,16 +28,17 @@ import { cloneExecutionParameters, type ExecutionParameters } from "@/domain/act
 import type { Activity, ActivityType } from "./Session";
 import type { StructuredSession } from "./SessionRepository";
 import { cloneElementFormat, FORMAT_RULES_VERSION, type ElementFormat, type SessionOrigin } from "./formats";
-import type { ComposedStructure } from "./formatObject";
-import { formatToLegacy, legacyToFormatStructure } from "./formatObjectConversion";
+import { composedViolations, type ComposedStructure } from "./formatObject";
+import { formatToLegacy, legacyConversionBlocks, legacyToFormatStructure } from "./formatObjectConversion";
 import { normalizedGuidance, type SessionGuidance } from "./sessionGuidance";
 import { mapStructure, type SessionStructure, type StructureCircuit, type StructureElement } from "./structure";
 
 /**
- * Version écrite par `createSessionSnapshot`. Lot « Format objet », étape 1 (02/12/2026) : la version 2 (structure en Formats
- * conteneurs, `SessionSnapshotV2`) est définie et relue (`upgradeSnapshot`, `readSessionSnapshot`) ; l'écriture reste en
- * version 1 tant que le moteur ne lit pas les Formats (étape 3 du lot) — un instantané v2 écrit aujourd'hui devrait être
- * abaissé avant chaque compilation de plan, ce qui exposerait la reprise d'une exécution (Q6) sans bénéfice.
+ * Version de l'instantané dans la structure actuelle (`createSessionSnapshot`, lu par les écrans d'avant et de fin de séance et par
+ * l'Agenda). Lot « Format objet », étape 1 (02/12/2026) : la version 2 (structure en Formats conteneurs, `SessionSnapshotV2`) est
+ * définie et relue (`upgradeSnapshot`, `readSessionSnapshot`). [« L'écriture reste en version 1 tant que le moteur ne lit pas les
+ * Formats (étape 3 du lot) » — remplacé le 02/12/2026 (étape 3) : l'instantané d'une exécution est écrit en version 2
+ * (`createExecutionSnapshot`), que le moteur compile directement ; un instantané v1 déjà enregistré garde l'ancien chemin (Q6).]
  */
 export const SESSION_SNAPSHOT_VERSION = 1 as const;
 
@@ -186,6 +187,28 @@ export function upgradeSnapshot(snapshot: AnySessionSnapshot): SessionSnapshotV2
   if (isSessionSnapshotV2(snapshot)) return snapshot;
   const { snapshotVersion: _version, structure, ...rest } = snapshot;
   return { ...rest, snapshotVersion: SESSION_SNAPSHOT_FORMAT_VERSION, structure: legacyToFormatStructure(structure) };
+}
+
+/**
+ * Lot « Format objet », étape 3 (02/12/2026) — instantané écrit au lancement d'une exécution : version 2 (structure à Formats, jouée
+ * par le moteur, D-618 à D-626). Exception conservatrice : une séance que la migration 046 n'a pas convertie
+ * (`legacyConversionBlocks`, séance laissée dans l'ancienne forme et listée pour arbitrage) ou dont la forme convertie enfreint une
+ * règle du Format conteneur reste écrite en version 1 et jouée comme avant.
+ */
+export function createExecutionSnapshot(session: StructuredSession): AnySessionSnapshot {
+  const v1 = createSessionSnapshot(session);
+  if (legacyConversionBlocks(v1.structure).length > 0) return v1;
+  const v2 = upgradeSnapshot(v1);
+  if (composedViolations(v2.structure).length > 0) return v1;
+  return deepFreeze(v2);
+}
+
+/**
+ * Instantané d'exécution relu pour la compilation du plan (reprise) : rendu tel qu'il a été écrit, v1 ou v2 (Q6, D-625 (7) : une
+ * séance en cours continue sur son instantané ; un v1 n'est jamais converti).
+ */
+export function parseExecutionSnapshot(raw: unknown): AnySessionSnapshot {
+  return raw as AnySessionSnapshot;
 }
 
 /** Instantané v2 abaissé dans la structure actuelle ; `null` si un Format n'a pas d'équivalent (étape moteur). */
