@@ -10,11 +10,31 @@ import { TestSafeAreaProvider } from "@/shared/ui/TestSafeAreaProvider";
 import { ExecutionMediaFullscreen, type FloatingFrameInfo } from "../ExecutionMediaFullscreen";
 import { ExecutionMediaZone } from "../ExecutionMediaZone";
 import { useExecutionMedia } from "../useExecutionMedia";
+import { ANNOUNCEMENT_VIDEO_VOLUME } from "../useExecutionVideoPlayer";
 import type { ExecutionMediaItem } from "../executionMedia";
 import { SWITCH_VIEW_ACTION } from "../SwipeBetweenViews";
 import { fakeVideo, resetFakeVideo } from "../testing/fakeExpoVideo";
 
 jest.mock("expo-video", () => jest.requireActual<typeof import("../testing/fakeExpoVideo")>("../testing/fakeExpoVideo").fakeExpoVideoModule());
+
+/** Signal début / fin d'annonce d'`ExecutionVoice`, piloté par le test. */
+const mockAnnouncements = {
+  speaking: false,
+  listeners: new Set<(speaking: boolean) => void>(),
+  set(speaking: boolean) {
+    this.speaking = speaking;
+    for (const listener of [...this.listeners]) listener(speaking);
+  },
+};
+jest.mock("@/infrastructure/speech/ExecutionVoice", () => ({
+  voiceAnnouncements: {
+    isSpeaking: () => mockAnnouncements.speaking,
+    subscribe: (listener: (speaking: boolean) => void) => {
+      mockAnnouncements.listeners.add(listener);
+      return () => mockAnnouncements.listeners.delete(listener);
+    },
+  },
+}));
 
 /**
  * Zone du bas à deux vues (D-611 (1)), galerie (D-611 (3)), vidéo en demi-écran (D-216, CONCEPTION § 6), mémoire de séance
@@ -305,5 +325,39 @@ describe("ExecutionMediaFullscreen — plein écran et cadre flottant (CONCEPTIO
     expect(mediaShown()).toBe(true);
     expect(screen.queryByTestId("execution-media-fullscreen")).toBeNull();
     expect(fakeVideo.players[fakeVideo.players.length - 1]!.calls).toEqual([]);
+  });
+});
+
+describe("Vidéo — son abaissé pendant les annonces vocales KODJO (CONCEPTION § 6)", () => {
+  it("volume abaissé pendant l'annonce puis restauré, sans pause ni coupure du son ; demi-écran et plein écran", () => {
+    render(<Zone executionId={freshExecution()} media={[video("v1")]} />);
+    switchView();
+    const player = fakeVideo.players[0]!;
+    fireEvent.press(screen.getByTestId("execution-media-play"));
+    expect(player.volume).toBe(1);
+    act(() => mockAnnouncements.set(true));
+    expect(player.volume).toBe(ANNOUNCEMENT_VIDEO_VOLUME);
+    expect(player.volume).toBeLessThan(1);
+    expect(player.muted).toBe(false);
+    expect(player.calls).toEqual(["play"]);
+    act(() => mockAnnouncements.set(false));
+    expect(player.volume).toBe(1);
+    // Plein écran : même lecteur, même règle.
+    fireEvent.press(screen.getByTestId("execution-media-expand"));
+    act(() => mockAnnouncements.set(true));
+    expect(player.volume).toBe(ANNOUNCEMENT_VIDEO_VOLUME);
+    act(() => mockAnnouncements.set(false));
+    expect(player.volume).toBe(1);
+    expect(player.calls).toEqual(["play"]);
+  });
+
+  it("vidéo affichée pendant une annonce déjà en cours : volume abaissé dès la création ; lecteur libéré : plus abonné", () => {
+    act(() => mockAnnouncements.set(true));
+    const { rerender } = render(<Zone executionId={freshExecution()} media={[video("v1")]} />);
+    switchView();
+    expect(fakeVideo.players[0]!.volume).toBe(ANNOUNCEMENT_VIDEO_VOLUME);
+    rerender(<Zone exerciseId={null} media={[]} />);
+    act(() => mockAnnouncements.set(false));
+    expect(mockAnnouncements.listeners.size).toBe(0);
   });
 });

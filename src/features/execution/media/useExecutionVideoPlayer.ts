@@ -1,6 +1,8 @@
 import type { VideoPlayer } from "expo-video";
 import { useEffect, useState, useSyncExternalStore } from "react";
 
+import { voiceAnnouncements } from "@/infrastructure/speech/ExecutionVoice";
+
 /**
  * Lecteur vidéo de l'écran d'exécution (D-203 § 6, D-627) : lecteur natif `expo-video` 57 (exception à AD-17 autorisée par
  * Hermann le 02/12/2026 ; API relue dans la documentation versionnée SDK 57), jamais un lecteur réimplémenté.
@@ -12,11 +14,19 @@ import { useEffect, useState, useSyncExternalStore } from "react";
  * - Aucune lecture automatique : le lecteur est créé à l'arrêt, sans boucle ; seule l'action Lecture appelle `play()`.
  * - Son actif par défaut (CONCEPTION § 6) ; mode de mixage `duckOthers`, celui de la session audio de l'Exécution
  *   (`ExecutionSounds`), pour ne pas la reconfigurer (le mode s'applique à toute l'application, documentation SDK 57).
+ * - Annonce vocale KODJO en cours : volume abaissé à `ANNOUNCEMENT_VIDEO_VOLUME`, puis rendu à 1 à la fin de l'annonce
+ *   (CONCEPTION § 6, signal `voiceAnnouncements` d'`ExecutionVoice`) ; le son de la vidéo reste actif (jamais coupé).
  * - Module natif absent ou création en échec : `unavailable`, sans exception (média indisponible, CONCEPTION § 10).
  */
 type ExpoVideoModule = typeof import("expo-video");
 
 let videoModule: ExpoVideoModule | null | undefined;
+
+/**
+ * Volume de la vidéo pendant une annonce vocale KODJO (CONCEPTION § 6 : « temporairement abaissé »). Valeur technique, sans
+ * règle chiffrée dans les sources ; écoute jugée par Hermann sur iPhone.
+ */
+export const ANNOUNCEMENT_VIDEO_VOLUME = 0.2;
 
 /** Chargement paresseux (même module natif que `VideoPoster.ts`) : rien n'est chargé tant qu'aucune vidéo n'est affichée. */
 export function loadExecutionVideo(): ExpoVideoModule | null {
@@ -82,7 +92,18 @@ class VideoSlot {
       player.addListener("playingChange", ({ isPlaying }) => update({ playing: isPlaying })),
       player.addListener("statusChange", ({ status }) => update({ failed: status === "error" })),
     ];
+    // Annonces vocales : volume abaissé pendant la parole, rendu ensuite.
+    const duck = (speaking: boolean) => {
+      try {
+        player.volume = speaking ? ANNOUNCEMENT_VIDEO_VOLUME : 1;
+      } catch {
+        // Lecteur libéré : rien à faire.
+      }
+    };
+    duck(voiceAnnouncements.isSpeaking());
+    const stopDucking = voiceAnnouncements.subscribe(duck);
     this.detach = () => {
+      stopDucking();
       for (const subscription of subscriptions) subscription.remove();
       try {
         player.pause();
