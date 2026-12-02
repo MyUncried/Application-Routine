@@ -89,6 +89,24 @@ export function isLastRepetitionsMember(draft: Pick<SessionDraft, "exercises">, 
 }
 
 /**
+ * AMRAP — recette iPhone du 02/12/2026 (Hermann : « Séance AMRAP, un exercice en répétition, un exercice en durée : Il est possible de
+ * supprimer l'exercice en répétition et de ne conserver que l'exercice en durée, ce devrait être interdit. On doit avoir au minimum un
+ * exercice en répétition dans la boucle. ») ; règle du 05/11/2026 (n-charge-colonne, registre ch07 : « Au moins un exercice de la boucle
+ * en Répétitions, comme pour le For time »). Dernier Exercice de la boucle (Tour) en Répétitions, alors que d'autres membres de la boucle
+ * restent, tous en Durée : ni suppression, ni sortie du Circuit. Le buy-in n'est pas concerné.
+ */
+export function isLastAmrapRepetitionsMember(draft: Pick<SessionDraft, "exercises">, layout: LayoutLike | undefined, exerciseId: string): boolean {
+  const circuit = circuitOf(layout, exerciseId);
+  if (circuit === undefined || circuit.format?.key !== "AMRAP") return false;
+  const roles = memberRoles(draft, circuit);
+  const index = circuit.exercises.indexOf(exerciseId);
+  const modeOf = (id: string) => exerciseById(draft, id)?.executionParameters.mode ?? "REPETITIONS";
+  if (roles[index] !== "TOUR" || modeOf(exerciseId) !== "REPETITIONS") return false;
+  const others = circuit.exercises.filter((id, at) => at !== index && roles[at] === "TOUR");
+  return others.length > 0 && others.every((id) => modeOf(id) === "DURATION");
+}
+
+/**
  * Recette du 17/11/2026 (Hermann, autres remarques, a : « je suis capable de créer un for time avec deux exercices en durée si j'entre les paramètres dans la composition de séance. Par contre le démarrage de la est bloqué ») ; règle du 05/11/2026 (n-charge-colonne : « Pour le seul exercice restant en Répétitions, l'option Durée est désactivée, avec un message court ») et du 16/11/2026 (mp-duree-refusee : « Il faut au moins un exercice en répétition sur les exercices en boucle ») : la Durée est refusée dans la modale de l'Exercice (Composition comme écran du Format) au seul Exercice de la boucle encore en
  * Répétitions, même seul membre du Circuit (`isLastRepetitionsMember` exige deux membres, pour la suppression). Un exercice For time hors
  * Circuit n'est pas concerné : à l'écran du Format, un buy-in seul admet Répétitions et Durée (recette du 15/11/2026), la boucle venant ensuite.
@@ -124,15 +142,16 @@ export function amrapMaxRefused(draft: Pick<SessionDraft, "exercises">, layout: 
 }
 
 /**
- * Garde de suppression ou de sortie d'un membre (voir `isLastTourMember`, `isLastRepetitionsMember`). Réponse de
+ * Garde de suppression ou de sortie d'un membre (voir `isLastTourMember`, `isLastRepetitionsMember`, `isLastAmrapRepetitionsMember`). Réponse de
  * Hermann du 08/11/2026 (« Superset : dans la composition on limite à deux exercices aussi. ») : `MEMBER_MINIMUM` —
  * membre d'un Superset à deux (`exitBreaksMemberMinimum`).
  */
-export type MemberRemovalBlock = "LAST_TOUR" | "LAST_REPETITIONS" | "MEMBER_MINIMUM";
+export type MemberRemovalBlock = "LAST_TOUR" | "LAST_REPETITIONS" | "AMRAP_LAST_REPETITIONS" | "MEMBER_MINIMUM";
 
 export function memberRemovalBlock(draft: Pick<SessionDraft, "exercises">, layout: LayoutLike | undefined, exerciseId: string): MemberRemovalBlock | null {
   if (isLastTourMember(draft, layout, exerciseId)) return "LAST_TOUR";
   if (isLastRepetitionsMember(draft, layout, exerciseId)) return "LAST_REPETITIONS";
+  if (isLastAmrapRepetitionsMember(draft, layout, exerciseId)) return "AMRAP_LAST_REPETITIONS";
   if (exitBreaksMemberMinimum(layout, exerciseId)) return "MEMBER_MINIMUM";
   return null;
 }

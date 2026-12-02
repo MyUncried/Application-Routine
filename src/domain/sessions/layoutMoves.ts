@@ -112,6 +112,8 @@ export type LayoutItemMoveRefusal =
   | "PASSAGE_FIXED"
   | "LAST_TOUR"
   | "LAST_REPETITIONS"
+  /** Recette iPhone du 02/12/2026 (Hermann) : dernier exercice en Répétitions de la boucle d'un AMRAP (`memberRemovalBlock`). */
+  | "AMRAP_LAST_REPETITIONS"
   | "MEMBER_LIMIT"
   /** Réponse de Hermann du 08/11/2026 : un membre d'un Superset à deux ne sort pas (`memberRemovalBlock`). */
   | "MEMBER_MINIMUM";
@@ -252,7 +254,7 @@ export function moveLayoutItem(
   if (source.kind === "EXERCISE" && destination.container.kind === "CIRCUIT" && entryExceedsMemberLimit(layout, source.id, destination.container.id)) {
     return { status: "REFUSED", reason: "MEMBER_LIMIT" };
   }
-  // Dernier membre de la boucle (buy-in ou buy-out présents), ou dernier en Répétitions d'un For time : pas de sortie.
+  // Dernier membre de la boucle (buy-in ou buy-out présents), ou dernier en Répétitions d'un For time ou d'une boucle AMRAP : pas de sortie.
   if (source.kind === "EXERCISE") {
     const from = circuitOfExercise(layout, source.id);
     const leaves = from !== undefined && !(destination.container.kind === "CIRCUIT" && destination.container.id === from.id);
@@ -471,7 +473,7 @@ export type LayoutExerciseEditOutcome =
    * source, avant le Point qui la suivait).
    */
   /** Recette du 08/11/2026 au soir : `MEMBER_LIMIT` (duplication seule) — la copie serait un troisième membre d'un Superset. */
-  | { readonly status: "REFUSED"; readonly reason: "NOT_FOUND" | "STOP_POINT_CONFLICT" | "LAST_TOUR" | "LAST_REPETITIONS" | "MEMBER_LIMIT" | "MEMBER_MINIMUM" };
+  | { readonly status: "REFUSED"; readonly reason: "NOT_FOUND" | "STOP_POINT_CONFLICT" | "LAST_TOUR" | "LAST_REPETITIONS" | "AMRAP_LAST_REPETITIONS" | "MEMBER_LIMIT" | "MEMBER_MINIMUM" };
 
 /**
  * PRE-9 B.5 (epics B.5 ; COMP §1 : « Il disparaît lorsque son dernier membre en sort ») — suppression
@@ -491,7 +493,8 @@ export type LayoutExerciseEditOutcome =
 export function removeLayoutExercise(draft: SessionDraft, exerciseId: string, newContainerId: () => string): LayoutExerciseEditOutcome {
   const layout = currentLayout(draft, newContainerId);
   // MAJ 04/11 §6 bis 2 : le dernier membre de la boucle ne se supprime pas tant qu'un buy-in ou buy-out reste ;
-  // For time : ni le dernier Exercice en Répétitions de l'ensemble du Circuit.
+  // For time : ni le dernier Exercice en Répétitions de l'ensemble du Circuit ; AMRAP (recette iPhone du 02/12/2026) : ni le dernier
+  // Exercice de la boucle en Répétitions quand les autres sont en Durée.
   const block = memberRemovalBlock(draft, layout, exerciseId);
   if (block !== null) return { status: "REFUSED", reason: block };
   const detached = detach(layout, { kind: "EXERCISE", id: exerciseId });

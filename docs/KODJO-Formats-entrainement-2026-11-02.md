@@ -239,7 +239,7 @@ A5 conserve explicitement la matrice : il ne supprime donc pas l’admission gro
 
 **Dépose Death by — décision complémentaire d’Hermann :** un Death by autonome ne peut pas entrer dans un Circuit standard alterné. Aucun transfert de Format ni conversion du conteneur n’est réalisé. En Circuit standard groupé, chaque passage rejoue le Death by depuis ses réglages initiaux ; l’échec termine uniquement l’exécution de ce membre, puis l’organisation du Circuit se poursuit. Ce cas reste distinct du Death by alterné coordonné créé par le questionnaire, dont le Circuit porte le Format et s’arrête collectivement au premier échec. Cette décision clôt l’articulation A2/A5.
 
-Une boucle AMRAP ou For time doit conserver au moins un membre de Rôle Tour. Le dernier membre Tour ne peut pas devenir buy-in/out, être supprimé ou sortir tant qu’un buy-in/out subsiste ; message invitant à passer d’abord un autre membre en Tour. For time : au moins un membre en Répétitions dans l’ensemble du Circuit (§3).
+Une boucle AMRAP ou For time doit conserver au moins un membre de Rôle Tour. [Précisé le 02/12/2026 (Hermann, D-629) : AMRAP, au moins un exercice de la boucle en Répétitions — supprimer ou sortir le dernier est refusé.] Le dernier membre Tour ne peut pas devenir buy-in/out, être supprimé ou sortir tant qu’un buy-in/out subsiste ; message invitant à passer d’abord un autre membre en Tour. For time : au moins un membre en Répétitions dans l’ensemble du Circuit (§3).
 
 ## 7. Parcours de composition
 
