@@ -3525,5 +3525,5 @@ Décision de Hermann du 02/12/2026, classe B. Constat : pendant un Death by (ou 
 
 - Dans l'état En pause d'un format, il n'y a pas de reprise : le bouton Pause est désactivé. Deux sorties, toutes deux définitives : le bouton Arrêt (rond rouge, carré blanc, à gauche) arrête la séance, inchangé ; le bouton **« Abandon format »** (à droite, à la place du bouton Suivant / Tour) clôt le format avec son résultat partiel, marqué incomplet, par la feuille de fin existante, puis lance l'élément suivant.
 - « Abandon format » n'apparaît que s'il reste un élément après le format. Le bouton Suivant / Tour de l'écran en cours d'exécution garde son sens (avancer d'un cran dans l'élément) ; un exercice libre garde son Suivant.
-- Écran de référence : « Exécution d'une séance — AMRAP — En pause (arrêt ou abandon du format) ». Mêmes boutons pour Death by, For time, EMOM et Tabata ; pas d'écran Figma par format.
+- Écran de référence : « Exécution d'une séance — AMRAP — En pause (arrêt ou abandon du format) ». Mêmes boutons pour Death by, AMRAP, For time et EMOM ; pas d'écran Figma par format. Tabata et les départs rapides (30/30, Renforcement, Superset, Progression, À l'échec) sont des circuits standards sans identité de format ni feuille de fin : ils ne sont pas concernés et gardent leur comportement.
 - Aucun changement de stockage ni de calcul de résultat.

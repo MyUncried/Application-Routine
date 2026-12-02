@@ -4,7 +4,7 @@ Mission : appliquer D-623 (chapitre 07 de `docs/Specifications-fonctionnelles/`,
 
 Problème : pendant un format suivi d'autres éléments (Death by en premier, par exemple), le seul moyen d'interrompre le format est Pause puis Arrêt, qui termine toute la séance : on ne peut jamais exécuter la suite.
 
-À faire, dans l'état En pause d'un format (Death by, AMRAP, For time, EMOM, Tabata) :
+À faire, dans l'état En pause d'un format (Death by, AMRAP, For time, EMOM seulement ; Tabata, 30/30, Renforcement, Superset, Progression et À l'échec sont des circuits standards sans identité de format ni feuille de fin : leur comportement ne change pas) :
 1. Pas de reprise : le bouton Pause est désactivé (comme dans l'écran de référence).
 2. Le bouton d'arrêt (rond rouge, carré blanc, à gauche) arrête toute la séance : comportement et confirmation inchangés.
 3. À droite, le bouton « Abandon format » (rond de 72, texte et liseré bleus du bleu principal, libellé sur deux lignes) remplace le bouton Suivant / Tour. Il clôt le format avec son résultat partiel, marqué incomplet, en passant par la feuille de fin existante du format (« Fin du Death by » et équivalents, résultat = tours acquis et répétitions partielles ou durée tenue), puis lance l'élément suivant. Aucun retour en arrière.
@@ -19,7 +19,7 @@ Baseline gelée :
 
 Accessibilité : « Abandon format » est annoncé avec son effet (« Abandonner le format et passer à l'exercice suivant »).
 
-Tests : en pause d'un format suivi d'un autre élément : Pause désactivé, arrêt à gauche, « Abandon format » à droite ; appui sur « Abandon format » : feuille de fin avec résultat partiel, résultat marqué incomplet, élément suivant lancé, impossible de revenir ; appui sur l'arrêt : séance arrêtée comme avant ; dernier élément : pas d'« Abandon format » ; exercice libre : Suivant inchangé, pas d'« Abandon format » ; les cinq formats se comportent de la même façon. Une suite verte ne remplace pas la validation sur iPhone.
+Tests : en pause d'un format suivi d'un autre élément : Pause désactivé, arrêt à gauche, « Abandon format » à droite ; appui sur « Abandon format » : feuille de fin avec résultat partiel, résultat marqué incomplet, élément suivant lancé, impossible de revenir ; appui sur l'arrêt : séance arrêtée comme avant ; dernier élément : pas d'« Abandon format » ; exercice libre : Suivant inchangé, pas d'« Abandon format » ; les quatre formats se comportent de la même façon ; un Tabata (ou un autre départ rapide) en pause garde son comportement actuel. Une suite verte ne remplace pas la validation sur iPhone.
 
 Livraison : classe de synchronisation A (le code rejoint D-623). Rapport de mission dans `.github/orchestration/reports/` avec PRESERVE / CHANGE / FORBIDDEN démontrés, commit, état Git. À vérifier sur iPhone : lisibilité du libellé « Abandon format » sur deux lignes, geste d'abandon, enchaînement vers l'exercice suivant, absence du bouton sur le dernier élément.
 
@@ -35,6 +35,7 @@ Livraison : classe de synchronisation A (le code rejoint D-623). Rapport de miss
 | C2 | Appuyer sur « Abandon format » | Feuille de fin avec le résultat partiel (tours acquis, répétitions partielles ou durée tenue) ; l'exercice suivant démarre ; aucun retour possible | |
 | C3 | Après C1, appuyer sur l'arrêt | La séance s'arrête, comme avant | |
 | C4 | Death by en dernier élément de la séance, appuyer sur Pause | Pas de bouton « Abandon format » ; seul l'arrêt est proposé | |
-| C5 | AMRAP, For time, EMOM puis Tabata suivis d'un autre élément, appuyer sur Pause | Mêmes boutons qu'en C1 ; même enchaînement qu'en C2 | |
+| C5 | AMRAP, For time puis EMOM suivis d'un autre élément, appuyer sur Pause | Mêmes boutons qu'en C1 ; même enchaînement qu'en C2 | |
+| C5b | Tabata ou autre départ rapide (30/30, Renforcement…) suivi d'un autre élément, appuyer sur Pause | Comportement actuel inchangé ; aucun « Abandon format » | |
 | C6 | Exercice libre suivi d'un autre élément | Son bouton Suivant garde son sens ; aucun « Abandon format » | |
 | C7 | Format abandonné, ouvrir la synthèse de la séance | Le résultat du format est présent et marqué incomplet | |
