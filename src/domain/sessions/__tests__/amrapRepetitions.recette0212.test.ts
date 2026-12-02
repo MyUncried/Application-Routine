@@ -1,7 +1,7 @@
 import { describe, expect, it } from "@jest/globals";
 
 import { durationParameters, repetitionParameters } from "@/domain/activities/testing/executionParametersFixtures";
-import { memberRemovalBlock } from "@/domain/sessions/circuitRoles";
+import { forTimeDurationRefused, memberRemovalBlock } from "@/domain/sessions/circuitRoles";
 import { amrapLastRepetitionsRemovalLocked, type ModelMovement } from "@/domain/sessions/formatModels";
 import type { ElementFormat } from "@/domain/sessions/formats";
 import { moveLayoutItem, removeLayoutExercise } from "@/domain/sessions/layoutMoves";
@@ -75,5 +75,21 @@ describe("AMRAP — au moins un exercice de la boucle en Répétitions (recette 
     expect(amrapLastRepetitionsRemovalLocked("AMRAP", [movement("REPETITIONS"), movement("REPETITIONS"), movement("DURATION")], 0)).toBe(false);
     expect(amrapLastRepetitionsRemovalLocked("AMRAP", [movement("REPETITIONS", true), movement("REPETITIONS"), movement("DURATION")], 0)).toBe(false);
     expect(amrapLastRepetitionsRemovalLocked("EMOM", rows, 0)).toBe(false);
+  });
+});
+
+// Réponse de Hermann du 02/12/2026 (« Oui, dans la modale de la composition aussi ») : la Durée est refusée au dernier exercice en
+// Répétitions de la boucle ; un AMRAP déjà tout en Durée n’est pas signalé (réponse « Non »).
+describe("AMRAP — Durée refusée au dernier exercice en Répétitions (modale de la Composition)", () => {
+  it("dernier en Répétitions : Durée refusée ; exercice en Durée : rien", () => {
+    const draft = draftOf(["reps", "timed"], [exercise("reps", repetitionParameters(10)), exercise("timed", durationParameters(30))]);
+    expect(forTimeDurationRefused(draft, draft.structure, "reps")).toBe(true);
+    expect(forTimeDurationRefused(draft, draft.structure, "timed")).toBe(false);
+  });
+  it("deux en Répétitions : Durée permise ; boucle déjà tout en Durée : aucun refus", () => {
+    const both = draftOf(["a", "b"], [exercise("a", repetitionParameters(10)), exercise("b", repetitionParameters(8))]);
+    expect(forTimeDurationRefused(both, both.structure, "a")).toBe(false);
+    const timed = draftOf(["t1", "t2"], [exercise("t1", durationParameters(30)), exercise("t2", durationParameters(20))]);
+    expect(forTimeDurationRefused(timed, timed.structure, "t1")).toBe(false);
   });
 });
