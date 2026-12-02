@@ -83,6 +83,7 @@ Avant tout code, arrêt `SCOPE_EXPANSION_REQUIRED` : (1) AD-17 interdisait tout 
 4. Cadre flottant : lisibilité, chrono, Série/Tour, commandes utilisables.
 5. Son abaissé pendant une annonce vocale puis rétabli.
 6. Glissé horizontal sans déplacement du reste de l'écran ; flèches inactives aux bornes.
+7. Mémoire par exercice (§ 4) [précisé le 02/12/2026 : il n'existe pas de commande « Précédent » ; on revient sur un exercice quand il réapparaît dans la même séance] : circuit de deux exercices × deux tours, A avec au moins deux médias ; au tour 1 sur A, glisser vers le média puis flèche vers le 2ᵉ ; laisser passer à B (informations, média de A fermé) ; au tour 2, A s'affiche en vue média sur le 2ᵉ média, vidéo à l'arrêt. Une nouvelle séance repart sur les informations.
 
 ## Fichiers modifiés
 
