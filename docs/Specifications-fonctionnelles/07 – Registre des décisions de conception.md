@@ -3574,4 +3574,4 @@ Décision de Hermann du 03/12/2026, classe B.
 - **Fond des tableaux (précision du 03/12/2026).** Le fond d'un tableau de mouvements (bande d'en-tête et lignes) est la **couleur claire du format, celle du fond du déroulé** (par exemple `#F7F9FE` pour AMRAP), et non plus le blanc. Les champs de saisie et les photos gardent leur fond.
 - **Mouvement en cours de modification (précision du 03/12/2026).** Le mouvement ouvert et son bloc de paramètres forment un seul bloc **blanc**, sans filet entre la ligne du mouvement et ses paramètres ; les autres lignes gardent le fond teinté du format. Les champs de valeur du bloc qui étaient blancs passent à `#F8F9FC` (fond des options non sélectionnées) pour garder leur contour.
 - Appliqué aux 26 tableaux des écrans de format déplié du Prototype MVP. Aucun changement de stockage ni de calcul.
-
+- **D-621, précision du 03/12/2026 (taille).** Le contrôle Liste | Déroulé fait 38 pt de haut, comme les boutons d'action ronds ; dimensions dans le DSF (§4). Remplace la taille 146 × 30.

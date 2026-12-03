@@ -22,7 +22,7 @@ Les durées affichées dans les en-têtes de Circuit et de Cycle sont des totaux
 
 ## 4. Zone de contexte : contrôle Liste / Déroulé (D-621)
 
-Dans la zone de contexte de « Composer une séance », la puce Étiquette est remplacée par le contrôle segmenté **Liste | Déroulé** (composant `13733:24539`, 146 × 30), identique à celui de l'application réelle : « Liste » est l'option sélectionnée et se trouve à gauche (la règle « sélection à droite » des modales ne s'applique pas à ce contrôle de page). Dans l'option sélectionnée, une pastille blanche de 72 × 24 porte un cercle de 20 pt contenant le symbole de bascule (12 × 12) : toucher le symbole alterne entre la liste condensée (état `13733:24539`) et la liste avec les illustrations de déroulé affichées sur les cartes (état `13733:24547`). Le contrôle est présent sur tous les écrans de Composition des Propositions.
+Dans la zone de contexte de « Composer une séance », la puce Étiquette est remplacée par le contrôle segmenté **Liste | Déroulé** (composant `13733:24539`, 160 × 38), identique à celui de l'application réelle : « Liste » est l'option sélectionnée et se trouve à gauche (la règle « sélection à droite » des modales ne s'applique pas à ce contrôle de page). Dans l'option sélectionnée, une pastille blanche de 82 × 32 porte un cercle de 28 pt contenant le symbole de bascule (16 × 16) : toucher le symbole alterne entre la liste condensée (état `13733:24539`) et la liste avec les illustrations de déroulé affichées sur les cartes (état `13733:24547`). Le contrôle est présent sur tous les écrans de Composition des Propositions.
 
 **À clarifier (Hermann) :** le point d'entrée de la sélection de l'Étiquette de séance n'est plus dans la zone de contexte ; l'emplacement de remplacement n'est pas décidé. Les contrats CE-T03-16 (« Étiquettes de Séance ») restent valables pour la modale elle-même.
 
@@ -47,3 +47,4 @@ Lorsqu'un format est choisi, il est posé sur la composition, déplié ; il fait
 
 Choix des mouvements depuis la carte de format : la modale de sélection d'un ou plusieurs mouvements est la même modale, sans aucun changement ; elle s'ouvre et le choix se fait strictement de la même manière ; à la sélection, la modale se ferme et le ou les tableaux de mouvements du format, dans la composition, sont mis à jour.
 
+**Taille (03/12/2026).** Le contrôle fait 38 pt de haut, comme les boutons d'action ronds (cercle visuel de 38 pt, `dimensions.backAction.visualCircle`) : composant 160 × 38, rayon 19 ; pastille blanche 82 × 32 (marge de 3) ; cercle de bascule 28 ; symbole 16 × 16 ; libellés « Liste » et « Déroulé » en Inter 14 (Semi Bold / Regular). Remplace 146 × 30 (pastille 72 × 24, cercle 20, symbole 12, libellés 13).
