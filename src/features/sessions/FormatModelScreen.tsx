@@ -82,7 +82,9 @@ import type { ExecutionMode, ExecutionParametersInput } from "@/domain/activitie
 import { formatSheetContextOf, quickFormatOf, seriesWordingOf } from "@/features/sessions/formatSheetContext";
 import { formatModelName } from "@/features/sessions/carrierPresentation";
 import { ExecutionParametersSheet } from "@/features/activities/ExecutionParametersSheet";
-import { modelTimeline, type Timeline, type TimelineBlock } from "@/domain/sessions/formatTimeline";
+import { modelTimeline } from "@/domain/sessions/formatTimeline";
+// D-641 (03/12/2026) : illustration du Déroulé extraite sans changement de rendu, partagée avec la Composition.
+import { TimelineFrame } from "@/features/sessions/FormatTimelineFrame";
 import { emomIntervalsOf } from "@/domain/sessions/emomIntervals";
 import { circuitOfExercise, currentLayout } from "@/domain/sessions/layoutOperations";
 import { structureCircuits } from "@/domain/sessions/structure";
@@ -177,8 +179,6 @@ const SECTION = "#595E66";
 /** Invite de la recherche du mode catalogue, gris clair (demande de Hermann du 05/11/2026, soir). */
 const SEARCH_PLACEHOLDER = "#B4B8C2";
 const TAGLINE = "#5C636E";
-const RECOVERY_BLOCK = "#D9DBE0";
-const BUY_IN_BLOCK = "#7984C7";
 const CHIP = "#5F60EE";
 /**
  * Zone de contexte (zone colorée) — demande de Hermann du 05/11/2026 (« il faut remonter un le bord bas de la zone colorée, et
@@ -373,18 +373,6 @@ const SECONDS_KEYS: ReadonlySet<ModelAnswerKey> = new Set([
   "recoveryBetweenSeconds",
 ]);
 
-/** Nuance d'un mouvement dans le Déroulé : la bande du modèle, éclaircie pour les suivants (§15 règle 4). */
-function movementShade(band: string, index: number): string {
-  const amount = Math.min(0.6, index * 0.32);
-  const hex = band.replace("#", "");
-  const channel = (at: number) => parseInt(hex.slice(at, at + 2), 16);
-  const mix = (value: number) => Math.round(value + (255 - value) * amount);
-  // Bande foncie pour le premier mouvement (contraste sur le cadre clair).
-  const darken = (value: number) => Math.round(value * 0.9);
-  const [r, g, b] = [channel(0), channel(2), channel(4)].map((value) => (index === 0 ? darken(value) : mix(darken(value))));
-  return `rgb(${r}, ${g}, ${b})`;
-}
-
 // ---------------------------------------------------------------------------
 // Ligne de paramètre
 // ---------------------------------------------------------------------------
@@ -441,114 +429,6 @@ function Row({ label, children, last = false, testID }: { label: string; childre
     >
       <Text style={styles.rowLabel}>{label}</Text>
       {children}
-    </View>
-  );
-}
-
-// ---------------------------------------------------------------------------
-// Déroulé
-// ---------------------------------------------------------------------------
-
-/**
- * Blocs regroupés par intervalle commun (EMOM / Death by « dans chaque intervalle », Figma `8624:30392`) —
- * recette iPhone n° 3 du 02/11/2026 (f3-emom, Hermann : « Illustration du déroulé "Dans chaque intervalle"
- * incorrect (un seul cadre pour deux mouvements) ») : les blocs des mouvements d'un même intervalle sont
- * accolés dans un cadre unique ; les intervalles sont séparés. « … » reste isolé.
- */
-function groupedBlocks(blocks: readonly TimelineBlock[], size: number): (TimelineBlock | readonly TimelineBlock[])[] {
-  const result: (TimelineBlock | readonly TimelineBlock[])[] = [];
-  let group: TimelineBlock[] = [];
-  for (const block of blocks) {
-    if (block.kind !== "WORK") {
-      if (group.length > 0) result.push(group);
-      group = [];
-      result.push(block);
-      continue;
-    }
-    group.push(block);
-    if (group.length === size) {
-      result.push(group);
-      group = [];
-    }
-  }
-  if (group.length > 0) result.push(group);
-  return result;
-}
-
-function TimelineFrame({ timeline, endLabel, band, names, testID }: { timeline: Timeline; endLabel: string; band: string; names: readonly string[]; testID: string }) {
-  const height = 22;
-  const buyInMovements = new Set(timeline.blocks.flatMap((block) => (block.kind === "WORK" && block.buyIn === true && block.movement !== null ? [block.movement] : [])));
-  const renderBlock = (block: TimelineBlock, index: number, inGroup = false) => {
-    if (block.kind === "ELLIPSIS") {
-      return (
-        <Text key={index} style={styles.timelineEllipsis}>
-          …
-        </Text>
-      );
-    }
-    if (block.kind === "REST") {
-      return <View key={index} style={[styles.timelineBlock, { flex: block.weight, height, backgroundColor: RECOVERY_BLOCK }]} />;
-    }
-    const color = block.buyIn === true ? BUY_IN_BLOCK : movementShade(band, block.movement ?? 0);
-    return (
-      <View key={index} style={[styles.timelineBlock, inGroup ? styles.timelineBlockInGroup : null, { flex: block.weight, height: Math.max(8, height * block.height), backgroundColor: color }]}>
-        {block.label !== null ? (
-          <Text style={[styles.timelineLabel, block.buyIn === true ? styles.timelineLabelOnDark : null]} numberOfLines={1}>
-            {block.label}
-          </Text>
-        ) : null}
-      </View>
-    );
-  };
-  return (
-    <View style={styles.timeline} testID={testID}>
-      <View style={[styles.timelineBlocks, timeline.continuous === true ? styles.timelineContinuous : null]} testID={timeline.continuous === true ? `${testID}-continuous` : undefined}>
-        {timeline.grouped === true && names.length > 1
-          ? groupedBlocks(timeline.blocks, names.length).map((item, index) =>
-              Array.isArray(item) ? (
-                <View
-                  key={index}
-                  style={[styles.timelineGroup, { flex: (item as readonly TimelineBlock[]).reduce((sum, block) => sum + (block.kind === "ELLIPSIS" ? 0 : block.weight), 0) }]}
-                  testID={`${testID}-group-${index}`}
-                >
-                  {(item as readonly TimelineBlock[]).map((block, at) => renderBlock(block, at, true))}
-                </View>
-              ) : (
-                renderBlock(item as TimelineBlock, index)
-              ),
-            )
-          : timeline.blocks.map((block, index) => renderBlock(block, index))}
-      </View>
-      <View style={styles.timelineMarks}>
-        <Text style={styles.timelineMark}>0</Text>
-        <Text style={styles.timelineMark} testID={`${testID}-end`}>
-          {endLabel}
-        </Text>
-      </View>
-      {names.length > 1 || timeline.legendRecovery ? (
-        <View style={styles.legend}>
-          {names.map((name, index) => (
-            <View key={`${name}-${index}`} style={styles.legendItem}>
-              {/* Recette du 16/11/2026 (Hermann : « Déroulé (tous formats concernes) : la couleur du cadre de la légende buy In / buy out ne
-                  correspond pas a celle du cadre de l'illustration ») : la pastille reprend la couleur des cadres de ce mouvement.
-                  [Nuance de rang pour tout mouvement — remplacé.] */}
-              <View
-                style={[styles.legendSwatch, { backgroundColor: buyInMovements.has(index) ? BUY_IN_BLOCK : movementShade(band, index) }]}
-                testID={`${testID}-legend-${index}`}
-              />
-              <Text style={styles.legendText} numberOfLines={1}>
-                {name}
-              </Text>
-            </View>
-          ))}
-          {timeline.legendRecovery ? (
-            <View style={styles.legendItem}>
-              <View style={[styles.legendSwatch, { backgroundColor: RECOVERY_BLOCK }]} />
-              <Text style={styles.legendText}>{t().recovery}</Text>
-            </View>
-          ) : null}
-        </View>
-      ) : null}
     </View>
   );
 }
@@ -3326,22 +3206,4 @@ const styles = StyleSheet.create({
   maxRadioDot: { width: 8, height: 8, borderRadius: 4, backgroundColor: "#FFFFFF" },
   tablePanel: { marginTop: 12, paddingHorizontal: 0 },
   alert: { marginHorizontal: 16, marginTop: 8, fontFamily: "Inter_400Regular", fontSize: 12, lineHeight: 16, color: tokenColors.danger },
-  timeline: { marginHorizontal: 16, borderRadius: 16, backgroundColor: PANEL, paddingHorizontal: 16, paddingVertical: 8, gap: 4 },
-  timelineBlocks: { flexDirection: "row", alignItems: "flex-end", gap: 3, height: 22 },
-  // MAJ 04/11 §6 bis 1 : bloc continu, courts séparateurs (1 px) contenus dans la barre.
-  timelineContinuous: { gap: 1, borderRadius: 3, overflow: "hidden" },
-  timelineBlock: { minWidth: 4, borderRadius: 3, alignItems: "center", justifyContent: "center", overflow: "hidden" },
-  timelineGroup: { flexDirection: "row", alignItems: "flex-end", borderRadius: 3, overflow: "hidden" },
-  timelineBlockInGroup: { borderRadius: 0, minWidth: 2 },
-  timelineLabel: { fontFamily: "Inter_400Regular", fontSize: 10, color: LABEL, opacity: 0.8 },
-  timelineLabelOnDark: { color: "#FFFFFF", opacity: 1 },
-  timelineEllipsis: { fontSize: 10, color: LABEL, paddingHorizontal: 2, alignSelf: "center" },
-  timelineMarks: { flexDirection: "row", justifyContent: "space-between" },
-  timelineMark: { fontFamily: "Inter_400Regular", fontSize: 11, color: LABEL, opacity: 0.6 },
-  // Déroulé (spécification de Hermann du 08/11/2026, A §5) : légende de 18 avec 2 de marge haute, pastille + 6 + nom en Inter Regular
-  // 13, 16 entre deux éléments. [Écart de 14 et nom en 12 — remplacés le 08/11/2026.]
-  legend: { flexDirection: "row", flexWrap: "wrap", columnGap: 16, rowGap: 4, marginTop: 2 },
-  legendItem: { flexDirection: "row", alignItems: "center", gap: 6 },
-  legendSwatch: { width: 10, height: 10, borderRadius: 2 },
-  legendText: { fontFamily: "Inter_400Regular", fontSize: 13, lineHeight: 16, color: LABEL },
 });

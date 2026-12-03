@@ -31,6 +31,12 @@ export const enScreensComposition: Pick<FrResource["screens"], "composition"> = 
       // PRE-6 (story 2.1, Figma `8328:28617`) : libellé de la puce sans Étiquette affectée.
       placeholder: "Tag",
     },
+    // D-641 (Hermann, 03/12/2026): segmented control of the context zone.
+    view: {
+      accessibilityLabel: "Composition display",
+      list: "List",
+      timeline: "Timeline",
+    },
     countdown: {
       label: "Initial countdown",
     },

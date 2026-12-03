@@ -28,12 +28,11 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import type { BodyZone } from "@/domain/body-zones/BodyZone";
 import type { Category } from "@/domain/categories/Category";
-import type { Label } from "@/domain/labels/Label";
 import { isBilateral } from "@/domain/activities/ExecutionParameters";
 import { DuplicateMovementNameError } from "@/domain/activities/MovementRepository";
 import type { MovementLevelPosition } from "@/domain/activities/movementSuggestion";
 import { DEFAULT_TOUR_REPEAT_COUNT, SESSION_BOUNDARY_SECONDS_MAX } from "@/domain/sessions/defaults";
-import { DEFAULT_SESSION_COLOR, type StructuralPosition } from "@/domain/sessions/Session";
+import type { StructuralPosition } from "@/domain/sessions/Session";
 import {
   DEFAULT_CIRCUIT_NATURE,
   applyNatureChange,
@@ -155,7 +154,7 @@ import { firstMediaPreviewSource } from "@/features/activities/MediaPreview";
 import { useCategoriesReferential } from "@/features/activities/useCategoriesReferential";
 import { useMovementLevelPositions } from "@/features/activities/useMovementLevelPositions";
 import { withLevelSuffix } from "@/features/activities/movementChoicePresentation";
-import { LabelPickerModal } from "@/features/reference-data/LabelPickerModal";
+// [`LabelPickerModal` : plus d'accès depuis la Composition le 03/12/2026 (D-641).]
 import { useBodyZonesReferentialVersion } from "@/features/reference-data/ReferentialServiceContext";
 import { AgendaPlayIcon } from "@/features/planning/AgendaStatusIcon";
 import { AbandonCreationModal } from "@/features/sessions/AbandonCreationModal";
@@ -255,7 +254,8 @@ import {
   STOP_POINT_LINE_HEIGHT,
   StopPointLine,
 } from "@/features/sessions/ActivityRecoveryLine";
-import { CompositionContextHeader } from "@/features/sessions/CompositionContextHeader";
+import { CompositionContextHeader, type CompositionView } from "@/features/sessions/CompositionContextHeader";
+import { CircuitFormatTimeline } from "@/features/sessions/FormatTimelineFrame";
 import {
   collapsedCircuitTone,
   formatCompactDuration,
@@ -502,54 +502,8 @@ function useBodyZonesReferential(
   return zones;
 }
 
-/**
- * Référentiel persistant des Étiquettes (V2-PRE-1, plan §3.3,
- * UI-74BBA70BF09F-AC8AD824374E8) — utilisé UNIQUEMENT pour dériver, en
- * LECTURE SEULE, la couleur affichée de la Séance depuis son Étiquette
- * éventuelle (`draft.labelId`) — jamais pour écrire `draft.color`, retiré du
- * contrat cible.
- *
- * Correction (revue indépendante 5950755410, même famille que le défaut des
- * Zones corporelles, device check Hermann 5948936550) : l'application réelle
- * rend cet écran HORS de `<SQLiteProvider>` (architecture T01-S05,
- * préservée) — un accès direct à `useSQLiteContext`/`SqliteLabelRepository`
- * levait/dégradait donc TOUJOURS vers un référentiel VIDE en production,
- * qu'une Séance Étiquetée affichait systématiquement la présentation
- * neutre. Le référentiel transite désormais par
- * `ActivityDefinitionService.listLabels` (même connexion SQLite que
- * `SessionService`, construite par `SessionServiceProvider`), accessible ici
- * via `useActivityDefinitionService()` — même patron exact que
- * `useBodyZonesReferential` ci-dessus.
- */
-function useLabelsReferential(
-  activityDefinitionService: ActivityDefinitionService,
-  // V2-PRE-2 (plan §6.5, D2/D4) : incrémenté à la fermeture de
-  // `LabelPickerModal` pour relire ce référentiel d'affichage après une
-  // création/un renommage/un retrait éventuel — jamais pour écrire quoi que
-  // ce soit, cette dérivation reste en lecture seule.
-  refreshToken: number = 0,
-): readonly Label[] {
-  const [labels, setLabels] = useState<readonly Label[]>([]);
-  useEffect(() => {
-    let cancelled = false;
-    activityDefinitionService.listLabels().then(
-      (result) => {
-        if (!cancelled) {
-          setLabels(result);
-        }
-      },
-      (error: unknown) => {
-        if (!cancelled) {
-          console.error("Impossible de charger les Étiquettes.", error);
-        }
-      },
-    );
-    return () => {
-      cancelled = true;
-    };
-  }, [activityDefinitionService, refreshToken]);
-  return labels;
-}
+// [`useLabelsReferential` (référentiel des Étiquettes, couleur dérivée de la puce, V2-PRE-1 / V2-PRE-2) — retiré le 03/12/2026 avec la
+// puce Étiquette (D-641, Hermann : « Retire l'accès à l'étiquette pour l'instant »).]
 
 /**
  * Recette 3 (T-49, EXT-R3-2) : valeurs reprises de la zone de contexte de l’éditeur
@@ -1037,22 +991,11 @@ export function CompositionScreen({ sessionId = null, modal = false }: Compositi
   // Exercices du brouillon au retour au premier plan. Demande de Hermann du 29/10/2026 : aucune
   // feuille à l'insertion ; la carte « Paramètres à compléter » ouvre la feuille de paramètres.
   const { sheet: movementExerciseSheet, openParameters: openExerciseParameters } = useMovementExerciseIntake(levelPositions);
-  // V2-PRE-2 (plan §6.5, CE-T03-16, D2/D4) : la pastille devient interactive
-  // (`LabelPickerModal`, auto-alimentée via `ReferentialServiceContext`) —
-  // `labelsLoadToken` relit ce référentiel d'AFFICHAGE (`sessionColor`
-  // dérivée) après une création/un renommage/un retrait éventuel depuis la
-  // modale ; l'affectation elle-même (`draft.labelId`) n'est jamais écrite
-  // par les opérations du référentiel, seulement par `onSelect` ci-dessous.
-  const [isLabelPickerOpen, setIsLabelPickerOpen] = useState(false);
-  const [labelsLoadToken, setLabelsLoadToken] = useState(0);
-  const labelsReferential = useLabelsReferential(activityDefinitionService, labelsLoadToken);
-  // V2-PRE-1 (plan §3.3, UI-74BBA70BF09F-AC8AD824374E8) : couleur affichée
-  // DÉRIVÉE en lecture seule de l'Étiquette associée au brouillon (jamais une
-  // écriture de `draft.color`, retiré du contrat cible) — `DEFAULT_SESSION_COLOR`
-  // (présentation neutre déjà définie, `Session.ts`) pour un brouillon sans
-  // Étiquette ou dont l'Étiquette n'est pas encore chargée.
-  const sessionLabel = labelsReferential.find((label) => label.id === draft.labelId) ?? null;
-  const sessionColor = sessionLabel?.color ?? DEFAULT_SESSION_COLOR;
+  // [V2-PRE-2 (plan §6.5, CE-T03-16) : puce Étiquette interactive (`LabelPickerModal`), référentiel des Étiquettes relu pour sa couleur
+  // dérivée (`sessionLabel`, `sessionColor`, `labelsLoadToken`) — retirés le 03/12/2026 : D-641, réponse de Hermann « Retire l'accès à
+  // l'étiquette pour l'instant ». L'Étiquette déjà affectée (`draft.labelId`) est conservée et réenregistrée telle quelle.]
+  // D-641 (DSF §4) : affichage de la Composition — « Liste » par défaut, « Déroulé » : illustrations sur les cartes de format.
+  const [compositionView, setCompositionView] = useState<CompositionView>("LIST");
   // Q53 (9), décision de Hermann du 2026-10-18 : aucun avis textuel ni annonce VoiceOver pour
   // une Étiquette retirée encore affectée ; la pastille et la feuille restent inchangées.
   const [openOverlay, setOpenOverlay] = useState<OverlayKind | null>(null);
@@ -4925,11 +4868,10 @@ export function CompositionScreen({ sessionId = null, modal = false }: Compositi
       onNameFocus={closeOverlay}
       namePrompt={sessionNamePromptShown(draft.exercises)}
       nameError={sessionNameTaken && !readOnly ? composition.sessionNameTaken : null}
-      sessionLabel={sessionLabel}
-      sessionColor={sessionColor}
-      onOpenLabelPicker={() => {
+      view={compositionView}
+      onChangeView={(next) => {
         closeCircuitControls();
-        setIsLabelPickerOpen(true);
+        setCompositionView(next);
       }}
       sessionDuration={sessionDuration}
       // [UI-FAB-01 (D-558, 24/11/2026) : « + Ajouter une activité » et le sablier « Ajouter un arrêt » quittent la zone de
@@ -5137,6 +5079,7 @@ export function CompositionScreen({ sessionId = null, modal = false }: Compositi
             onEditCarrierDuration={handleEditCarrierDuration}
             carrierDurationEditor={(circuitId) => durationEditorFor({ kind: "carrier", circuitId })}
             onEditCircuitRecovery={handleEditCircuitRecovery}
+            view={compositionView}
             circuitRecoveryEditor={(circuitId) => durationEditorFor({ kind: "circuitRecovery", circuitId })}
             emomOverflowIds={emomOverflowIds}
             circuitActions={circuitActions}
@@ -5978,20 +5921,8 @@ export function CompositionScreen({ sessionId = null, modal = false }: Compositi
       {/* PRE-9 A.2 (ARB-22a) : paramètres des Exercices créés depuis des Mouvements. */}
       {movementExerciseSheet}
 
-      {isLabelPickerOpen ? (
-        <LabelPickerModal
-          selectedId={draft.labelId}
-          onSelect={(labelId) => updateDraft({ labelId })}
-          // Q53 (8) : l'Étiquette supprimée depuis la feuille de cette Séance quitte son Brouillon.
-          onLabelRetired={(labelId) => {
-            if (draft.labelId === labelId) updateDraft({ labelId: null });
-          }}
-          onClose={() => {
-            setIsLabelPickerOpen(false);
-            setLabelsLoadToken((current) => current + 1);
-          }}
-        />
-      ) : null}
+      {/* [`LabelPickerModal` ouverte par la puce Étiquette — plus d'accès depuis la Composition le 03/12/2026 (D-641, Hermann : « Retire
+          l'accès à l'étiquette pour l'instant ») ; la modale et son code sont conservés.] */}
     </ScreenShell>
     </GestureHandlerRootView>
   );
@@ -8519,6 +8450,8 @@ type LayoutRenderContext = {
   readonly onEditCarrierDuration: (circuit: StructureCircuit<SessionDraftExercise>) => void;
   /** 08/11/2026 : case de saisie en place de la durée du Circuit `circuitId`, s'il est en saisie. */
   readonly carrierDurationEditor: (circuitId: string) => React.ReactNode | undefined;
+  /** D-641 (Hermann, 03/12/2026) : « Déroulé » — illustration de déroulé sur les Circuits issus d'un format. */
+  readonly view: CompositionView;
   /** D-638 (Hermann, 03/12/2026) : toucher de la ligne « Repos entre les tours » d'un Circuit. */
   readonly onEditCircuitRecovery: (circuit: StructureCircuit<SessionDraftExercise>) => void;
   /** D-638 : case de saisie en place du repos entre les tours du Circuit `circuitId`, s'il est en saisie. */
@@ -9880,6 +9813,11 @@ function LayoutCircuitBlock({
       ) : null}
       </StickyHeaderFrame>
       </Animated.View>
+      {/* D-641 (DSF §4 ; Hermann, 03/12/2026) : « Déroulé » — illustration de déroulé du Circuit issu d'un format, sous son en-tête,
+          replié ou non (rendu de la page du format, `CircuitFormatTimeline`) ; rien pour un Circuit sans modèle d'origine. */}
+      {context.view === "TIMELINE" && !ghost ? (
+        <CircuitFormatTimeline circuit={circuit} testID={`${testID}-timeline`} containerStyle={styles.layoutCircuitTimeline} />
+      ) : null}
       {/* ARB-12 : Circuit replié — ses cartes sont masquées, le brouillon est inchangé. */}
       {/* Recette du 29/10 (obs-3 b) : dévoilement et repli animés (`useCircuitCardsReveal`). */}
       {!reveal.mounted || circuit.exercises.length === 0 ? null : (
@@ -11060,6 +10998,11 @@ const styles = StyleSheet.create({
   },
   layoutCircuitCards: {
     gap: CIRCUIT_GAP,
+  },
+  // D-641 (03/12/2026) : Déroulé d'un Circuit issu d'un format — aligné sur le texte des cartes, jusqu'au bord droit de la colonne.
+  layoutCircuitTimeline: {
+    marginLeft: SEQUENCE_LABEL_INSET,
+    marginRight: 0,
   },
   // T02-S01, révisé V2-CAT-01 (CE-T03-08, UI-CAT-R-007/010) : conteneur de
   // position d'une carte d'Activité — support du groupe d'actions glissées,

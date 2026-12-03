@@ -665,14 +665,13 @@ describe("CompositionScreen — sélecteurs et exclusivité", () => {
    * 5931901286) : la couleur affichée est DÉRIVÉE, en lecture seule, de
    * l'Étiquette associée au brouillon — jamais une écriture de `draft.color`.
    */
-  it("shows the Session colour swatch using the persisted Label's colour when the draft carries a labelId", async () => {
+  // [Remplacé le 03/12/2026 — D-641, réponse de Hermann « Retire l'accès à l'étiquette pour l'instant » : plus de puce Étiquette dans la
+  // zone de contexte. Assertion d'origine : icône `composition-session-label-icon` teintée `#2E9B62` avec un `labelId`.]
+  it("shows no Label chip in the context zone, even when the draft carries a labelId (D-641, 03/12/2026)", async () => {
     renderScreenWithDraft([], { labelId: "label-sport" });
-
-    await waitFor(() => {
-      // PRE-6 story 7.2 (D-442) : icône d’étiquette teintée de la couleur de l’Étiquette, plus de pastille.
-      const swatch = screen.getByTestId("composition-session-label-icon");
-      expect(StyleSheet.flatten(swatch.props.style).tintColor).toBe("#2E9B62");
-    });
+    await act(async () => undefined);
+    expect(screen.queryByTestId("composition-session-label-icon")).toBeNull();
+    expect(screen.queryByTestId("composition-session-color-trigger")).toBeNull();
   });
 
   /**
@@ -681,21 +680,19 @@ describe("CompositionScreen — sélecteurs et exclusivité", () => {
    * (`label-outline`), jamais la pastille remplie — aucun remplissage de
    * couleur.
    */
-  it("shows the outline label icon, with no colour fill, when the draft has no labelId (R7a)", () => {
+  // [Remplacé le 03/12/2026 — D-641 : plus de puce Étiquette. Assertion d'origine : icône au trait `composition-session-label-outline-icon`
+  // sans `labelId`.]
+  it("shows no Label outline icon without labelId (D-641, 03/12/2026)", () => {
     renderScreenWithDraft([], { labelId: null });
 
-    expect(screen.getByTestId("composition-session-label-outline-icon")).toBeTruthy();
+    expect(screen.queryByTestId("composition-session-label-outline-icon")).toBeNull();
     expect(screen.queryByTestId("composition-session-label-icon")).toBeNull();
   });
 
   it("never writes to draft.color when a Label is derived (no autonomous colour write)", async () => {
     renderScreenWithDraft([], { labelId: "label-sport" });
-
-    await waitFor(() => {
-      // PRE-6 story 7.2 (D-442) : icône d’étiquette teintée de la couleur de l’Étiquette, plus de pastille.
-      const swatch = screen.getByTestId("composition-session-label-icon");
-      expect(StyleSheet.flatten(swatch.props.style).tintColor).toBe("#2E9B62");
-    });
+    // [Attente de l'icône teintée `#2E9B62` retirée le 03/12/2026 — D-641 : plus de puce Étiquette.]
+    await act(async () => undefined);
 
     expect(screen.queryByLabelText(composition.colorPicker.label)).toBeNull();
   });
@@ -706,7 +703,16 @@ describe("CompositionScreen — sélecteurs et exclusivité", () => {
    * dès la sélection (seul l'ENREGISTREMENT final de la Séance reste
    * conditionné à Continuer, hors périmètre de ce test).
    */
-  it("opens LabelPickerModal from the swatch and applies the selected Label to the draft", async () => {
+  // [Remplacé le 03/12/2026 — D-641, Hermann : « Retire l'accès à l'étiquette pour l'instant ». Test d'origine : la pastille ouvre
+  // `LabelPickerModal`, ✓ applique l'Étiquette (icône teintée `#2E9B62`). La modale reste couverte par ses propres tests.]
+  it("no longer gives access to LabelPickerModal from the Composition (D-641, 03/12/2026)", async () => {
+    renderScreenWithDraft([], { labelId: null });
+
+    expect(screen.queryByLabelText(composition.label.accessibilityLabel)).toBeNull();
+    expect(screen.queryByTestId("label-picker-backdrop")).toBeNull();
+  });
+
+  it.skip("[remplacé le 03/12/2026 — D-641] opens LabelPickerModal from the swatch and applies the selected Label to the draft", async () => {
     renderScreenWithDraft([], { labelId: null });
 
     fireEvent.press(screen.getByLabelText(composition.label.accessibilityLabel));
@@ -729,12 +735,12 @@ describe("CompositionScreen — sélecteurs et exclusivité", () => {
   });
 
   /** R7a (CE-T03-16 L1609, §18 L1677) : le nom de l'Étiquette affectée apparaît à côté de la pastille. */
-  it("shows the assigned Label's name next to the colour swatch, and shows no name without a Label", async () => {
+  // [Remplacé le 03/12/2026 — D-641 : le nom de l'Étiquette n'est plus affiché dans la zone de contexte. Assertion d'origine : « Sport »
+  // à côté de la pastille.]
+  it("shows no Label name in the context zone, with or without a Label (D-641, 03/12/2026)", async () => {
     renderScreenWithDraft([], { labelId: "label-sport" });
-
-    await waitFor(() =>
-      expect(screen.getByTestId("composition-session-label-name").props.children).toBe("Sport"),
-    );
+    await act(async () => undefined);
+    expect(screen.queryByTestId("composition-session-label-name")).toBeNull();
 
     renderScreenWithDraft([], { labelId: null });
 
@@ -1064,19 +1070,14 @@ describe("CompositionScreen — Phase 2 Shell Foundation (CMP-01/02/03/04/05/06,
   });
 
   // PRE-6 story 2.1 (Figma `8328:28611`) : puce Étiquette puis durée de séance sur une ligne de 32.
-  it("PRE6-2.1 — puce Étiquette (26, rayon 13, fond blanc 35 %, icône 18, « Étiquette » 13 primaire, cible 44) et durée de séance « 0″ » (Inter 14 tertiaire)", () => {
+  // [Remplacé le 03/12/2026 — D-641 (Hermann : « Retire l'accès à l'étiquette pour l'instant ») : la puce Étiquette (26, rayon 13, fond
+  // blanc 35 %, icône 18, « Étiquette » 13 primaire, cible 44) laisse sa place au contrôle segmenté Liste | Déroulé (146 de large).]
+  it("PRE6-2.1, révisé D-641 — contrôle Liste | Déroulé (146) à la place de la puce Étiquette, et durée de séance « 0″ »", () => {
     renderScreen();
 
-    const chip = screen.getByLabelText(composition.label.accessibilityLabel);
-    const chipStyle = StyleSheet.flatten(chip.props.style);
-    expect(chipStyle).toMatchObject({ height: 26, borderRadius: 13, backgroundColor: "rgba(255, 255, 255, 0.35)" });
-    expect(chipStyle.height + chip.props.hitSlop.top + chip.props.hitSlop.bottom).toBe(44);
-    expect(StyleSheet.flatten(within(chip).getByTestId("composition-session-label-outline-icon").props.style)).toMatchObject({
-      width: 18,
-      height: 18,
-    });
-    const chipLabel = within(chip).getByText(composition.label.placeholder);
-    expect(StyleSheet.flatten(chipLabel.props.style)).toMatchObject({ fontSize: 13, color: colors.primary });
+    expect(screen.queryByLabelText(composition.label.accessibilityLabel)).toBeNull();
+    expect(StyleSheet.flatten(screen.getByTestId("composition-view-control-frame").props.style)).toMatchObject({ width: 146 });
+    expect(screen.getByTestId("composition-view-control-LIST").props.accessibilityState).toMatchObject({ selected: true });
 
     const duration = screen.getByTestId("composition-session-duration");
     // Story 7.8 (D-443) : séance vide → « 0 s ».
@@ -4552,7 +4553,8 @@ describe("CompositionScreen — recette 3 (T-49, EXT-R3-2 : zone de contexte)", 
     expect(within(band).getByLabelText(composition.name)).toBeTruthy();
     // UI-FAB-01 (D-558) : le « + » est le bouton flottant, hors de la bande.
     expect(screen.getByLabelText(strings.shared.floatingCreate.openCreateMenu)).toBeTruthy();
-    expect(screen.getByTestId("composition-session-color-trigger")).toBeTruthy();
+    // [`composition-session-color-trigger` — remplacé le 03/12/2026 (D-641) par le contrôle Liste | Déroulé.]
+    expect(screen.getByTestId("composition-view-control")).toBeTruthy();
     // D-353 (retour de Hermann) : aucun trait gris au-dessus de la zone de contexte.
     expect(screen.queryByTestId("screen-header-separator")).toBeNull();
   });
@@ -4579,13 +4581,15 @@ describe("CompositionScreen — PRE-4 Q53 (8) (Étiquette retirée encore affect
         </ActivityDefinitionServiceContext.Provider>
       </TestSafeAreaProvider>,
     );
-    await waitFor(() => expect(screen.getByTestId("composition-session-label-name").props.children).toBe("Sport"));
+    // [Attente du nom « Sport » sur la pilule — retirée le 03/12/2026 (D-641 : plus de puce Étiquette).]
+    await act(async () => undefined);
     expect(screen.queryByTestId("composition-retired-label-notice")).toBeNull();
     expect(screen.queryByText(/a été retirée|reste associée/)).toBeNull();
     expect(announce).not.toHaveBeenCalled();
     screen.unmount();
     renderScreenWithDraft([], { labelId: "label-sport" });
-    await waitFor(() => expect(screen.getByTestId("composition-session-label-name").props.children).toBe("Sport"));
+    // [Attente du nom « Sport » — retirée le 03/12/2026 (D-641).]
+    await act(async () => undefined);
     expect(screen.queryByTestId("composition-retired-label-notice")).toBeNull();
     announce.mockRestore();
   });
@@ -4936,7 +4940,8 @@ describe("CompositionScreen — PRE-6 story 2.1 (en-tête, bornes, Continuer)", 
     expect(screen.getByTestId("carrier-duration-input")).toBeTruthy();
   });
 
-  it("PRE6-2.1, révisé 7.2 — la puce Étiquette ouvre LabelPickerModal ; avec une Étiquette, elle montre l’icône teintée et le nom", async () => {
+  // [Remplacé le 03/12/2026 — D-641 (Hermann : « Retire l'accès à l'étiquette pour l'instant ») : plus de puce Étiquette.]
+  it.skip("[remplacé le 03/12/2026 — D-641] PRE6-2.1, révisé 7.2 — la puce Étiquette ouvre LabelPickerModal ; avec une Étiquette, elle montre l’icône teintée et le nom", async () => {
     renderScreenWithDraft([], { labelId: null });
     fireEvent.press(screen.getByLabelText(composition.label.accessibilityLabel));
     expect(await screen.findByTestId("label-picker-tag-label-sport")).toBeTruthy();

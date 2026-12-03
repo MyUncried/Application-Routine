@@ -869,6 +869,12 @@ export const fr = {
         // PRE-6 (story 2.1, Figma `8328:28617`) : libellé de la puce sans Étiquette affectée.
         placeholder: "Étiquette",
       },
+      // D-641 (DSF §4 ; Hermann, 03/12/2026, « Retire l'accès à l'étiquette pour l'instant ») : contrôle segmenté de la zone de contexte.
+      view: {
+        accessibilityLabel: "Affichage de la composition",
+        list: "Liste",
+        timeline: "Déroulé",
+      },
       countdown: {
         label: "Compte à rebours initial",
       },

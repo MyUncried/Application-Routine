@@ -151,3 +151,35 @@ describe("D-638 — ligne « Repos entre les tours » (Hermann, 03/12/2026 : « 
     expect(latestDraft!.exercises.find((item) => item.id === "a2")!.postActivityRecoverySeconds).toBe(20);
   });
 });
+
+describe("D-641 — contrôle Liste | Déroulé à la place de la puce Étiquette (Hermann, 03/12/2026 : « Retire l'accès à l'étiquette pour l'instant »)", () => {
+  const tabata = () =>
+    draftOf(
+      [
+        { id: "ct", repeatCount: 8, nature: "SERIES", exercises: ["t1", "t2"], originModel: "TABATA" },
+        { id: "cm", repeatCount: 2, nature: "TOURS", exercises: ["m1"] },
+      ],
+      [exercise("t1"), exercise("t2"), exercise("m1")],
+    );
+
+  it("plus de puce Étiquette ; contrôle segmenté « Liste » (à gauche, sélectionnée) | « Déroulé »", async () => {
+    await renderComposition(tabata());
+    expect(screen.queryByTestId("composition-session-color-trigger", hidden)).toBeNull();
+    expect(screen.queryByText("Étiquette", hidden)).toBeNull();
+    const control = screen.getByTestId("composition-view-control", hidden);
+    const labels = within(control).getAllByText(/^(Liste|Déroulé)$/, hidden).map((node) => node.props.children);
+    expect(labels).toEqual(["Liste", "Déroulé"]);
+    expect(screen.getByTestId("composition-view-control-LIST", hidden).props.accessibilityState).toMatchObject({ selected: true });
+    expect(screen.queryByTestId("composition-layout-circuit-ct-timeline", hidden)).toBeNull();
+  });
+
+  it("« Déroulé » affiche l'illustration du déroulé sur le Circuit issu d'un format, rien sur un Circuit composé à la main ; « Liste » la retire", async () => {
+    await renderComposition(tabata());
+    fireEvent.press(screen.getByTestId("composition-view-control-TIMELINE", hidden));
+    expect(screen.getByTestId("composition-layout-circuit-ct-timeline", hidden)).toBeTruthy();
+    expect(screen.getByTestId("composition-layout-circuit-ct-timeline-end", hidden)).toBeTruthy();
+    expect(screen.queryByTestId("composition-layout-circuit-cm-timeline", hidden)).toBeNull();
+    fireEvent.press(screen.getByTestId("composition-view-control-LIST", hidden));
+    expect(screen.queryByTestId("composition-layout-circuit-ct-timeline", hidden)).toBeNull();
+  });
+});
