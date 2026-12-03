@@ -3540,3 +3540,11 @@ Décision de Hermann du 03/12/2026, classe B, à la veille du développement de 
 - Conséquence sur la carte d'exercice : la carte développée (D-617, deux lignes, « N × prescription », récupération à droite) fait foi ; le contenu des cartes dessinées dans les écrans de format et de Composition (par exemple « 3 séries var. · 10 rép. · 2 côtés », durée estimée « ≈ 2’30’’ » à droite) est illustratif et n'est pas une demande de changement.
 - Aucun changement de stockage ni de calcul.
 
+## Composition — exercice formaté entrant dans un circuit (03/12/2026) — D-626
+
+Décision de Hermann du 03/12/2026, classe B, qui tranche **ARB-27** (restait ouvert, lignes 1272 et 1358 ci-dessus : « jamais un Exercice formaté » dans la sélection d'un Circuit, refus provisoire).
+
+- **D-626.** Un Exercice formaté (AMRAP, For time, EMOM, Death by) peut être sélectionné pour poser un Circuit. Le Circuit ainsi créé est en **séries groupées** ; ses réglages ne changent pas. Glisser un Exercice formaté dans un Circuit en séries groupées reste autorisé. En séries alternées, la règle des Formats §6.1 est inchangée : seul l'EMOM y est accepté.
+- [Remplace le refus provisoire d'ARB-27 : « jamais un Exercice formaté », D-451 / B.4b.]
+- Aucun changement de stockage ni de calcul.
+
