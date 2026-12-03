@@ -116,7 +116,7 @@ const INLINE_OPTION_RADIUS = 5;
  * identique à celle des paramètres globaux » — variante `inline` compacte fournie par l'hôte (mouvement déployé d'un format en
  * place) : hauteur du cadre et des options. Sans fournisseur : géométrie inchangée.
  */
-export const InlineSegmentedSizeContext = createContext<{ readonly height: number; readonly optionHeight: number } | null>(null);
+export const InlineSegmentedSizeContext = createContext<{ readonly height: number; readonly optionHeight: number; readonly padding?: number } | null>(null);
 const INLINE_CONTENT_GAP = 4;
 /** Libellés Inter 12/16 (regular non sélectionné, Semi Bold sélectionné) ; 10 en police réduite (Enchainement, FR-17). */
 // Recette iPhone du 28/11/2026, Hermann : textes à 13 (`type.parametersText`), police réduite comprise. [12 et 10 — remplacé.]
@@ -312,7 +312,7 @@ export function SegmentedControl<T extends string>({
     setContainerSize({ width, height });
   }
 
-  const padding = inline ? INLINE_PADDING : dimensions.segmentedControl.padding;
+  const padding = inline ? (inlineSize?.padding ?? INLINE_PADDING) : dimensions.segmentedControl.padding;
   const gap = inline ? INLINE_GAP : dimensions.segmentedControl.gap;
   const borderWidth = parameters ? PARAMETERS_BORDER_WIDTH : CONTAINER_BORDER_WIDTH;
   // Variante « Paramètres » : les cadres absolus suivent la hauteur RÉELLE du
@@ -423,7 +423,7 @@ export function SegmentedControl<T extends string>({
       .join(", ");
     return (
       <View
-        style={[styles.inlineContainer, { width: inlineWidth, height: inlineHeight }, readOnly ? styles.inlineReadOnly : null]}
+        style={[styles.inlineContainer, { width: inlineWidth, height: inlineHeight, padding }, readOnly ? styles.inlineReadOnly : null]}
         // Lecture seule (FR-20) : un seul élément accessible, de rôle texte,
         // qui annonce le libellé et la valeur, sans action.
         accessible={readOnly ? true : undefined}

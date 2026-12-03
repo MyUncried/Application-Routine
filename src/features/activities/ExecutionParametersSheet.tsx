@@ -577,7 +577,9 @@ const FreeLayoutContext = createContext(false);
  */
 const CompactRowsContext = createContext(false);
 const COMPACT_ROW_HEIGHT = 30;
-const COMPACT_SEGMENTED_SIZE = { height: 26, optionHeight: 20 } as const;
+// Hermann, 03/12/2026 : « compare "À la suite" avec "Répétitions" » — options de 26, comme le menu Exécution des paramètres
+// globaux (`chip`, 26), cadre sans marge [cadre 26, options 20 — remplacé].
+const COMPACT_SEGMENTED_SIZE = { height: 26, optionHeight: 26, padding: 0 } as const;
 const COMPACT_PILL_HEIGHT = 24;
 // [`PHASE_OPTION_OPEN_WIDTH` (150, réglage − | n phases | chevron | + ouvert) — retiré le 06/11/2026 :
 // la saisie au clavier garde la largeur de repos.]
