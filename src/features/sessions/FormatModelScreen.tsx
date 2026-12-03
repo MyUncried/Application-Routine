@@ -2099,7 +2099,9 @@ export function FormatModelScreen({ stage: initialStage, model: chosenModel, onC
           testID="format-parameters"
           summary={stage === "summary"}
           forTime
-          {...(inline !== undefined ? { style: { backgroundColor: colors.background } } : {})}
+          // Hermann, 03/12/2026 (affichage) : « Retire la séparation horizontale qui se trouve juste au-dessus du tableau » — sans marge
+          // basse, le trait de la dernière ligne (marge −1 de `panelContent`) est rogné par le cadre ; l'écart rendu sous le cadre (4 − 1).
+          {...(inline !== undefined ? { style: { backgroundColor: colors.background, paddingBottom: 0, marginBottom: 3 } } : {})}
         >
           {rows}
           {progressionTail()}
