@@ -18,6 +18,7 @@ import { CompositionScreen } from "@/features/sessions/CompositionScreen";
 import { SessionDraftContext, type SessionDraftContextValue, type SessionDraftUpdate } from "@/features/sessions/SessionDraftContext";
 import { strings } from "@/shared/i18n";
 import { TestSafeAreaProvider } from "@/shared/ui/TestSafeAreaProvider";
+import { dimensions } from "@/shared/ui/tokens";
 
 /**
  * Arbitrages de Hermann du 03/12/2026 (mission COMPOSITION-ARBITRAGES-0312) sur les écrans de Composition (DSF Circuit / Cycle / Liste /
@@ -176,8 +177,9 @@ describe("D-641 — contrôle Liste | Déroulé à la place de la puce Étiquett
     const control = screen.getByTestId("composition-view-control", hidden);
     const labels = within(control).getAllByText(/^(Liste|Déroulé)$/, hidden).map((node) => node.props.children);
     // [Remplacé le 03/12/2026 (Hermann : « aligne le contrôle sur le Figma », 13733:24539) : segmenté standard → contrôle 146 × 30.]
-    expect(StyleSheet.flatten(control.props.style)).toMatchObject({ width: 146, height: 30 });
-    expect(StyleSheet.flatten(screen.getByTestId("composition-view-control-selected", hidden).props.style)).toMatchObject({ width: 72, height: 24 });
+    // [146 × 30, pastille 72 × 24 — remplacés le 03/12/2026 (D-621, précision « taille ») : hauteur des boutons ronds, 160 × 38.]
+    expect(StyleSheet.flatten(control.props.style)).toMatchObject({ width: 160, height: dimensions.backAction.visualCircle });
+    expect(StyleSheet.flatten(screen.getByTestId("composition-view-control-selected", hidden).props.style)).toMatchObject({ width: 82, height: 32 });
     expect(labels).toEqual(["Liste", "Déroulé"]);
     expect(control.props.accessibilityState).toMatchObject({ checked: false });
     expect(screen.getByTestId("composition-view-control-symbol-list", hidden)).toBeTruthy();

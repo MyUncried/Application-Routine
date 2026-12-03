@@ -1073,13 +1073,14 @@ describe("CompositionScreen — Phase 2 Shell Foundation (CMP-01/02/03/04/05/06,
   // PRE-6 story 2.1 (Figma `8328:28611`) : puce Étiquette puis durée de séance sur une ligne de 32.
   // [Remplacé le 03/12/2026 — D-641 (Hermann : « Retire l'accès à l'étiquette pour l'instant ») : la puce Étiquette (26, rayon 13, fond
   // blanc 35 %, icône 18, « Étiquette » 13 primaire, cible 44) laisse sa place au contrôle segmenté Liste | Déroulé (146 de large).]
-  it("PRE6-2.1, révisé D-641 — contrôle Liste | Déroulé (146) à la place de la puce Étiquette, et durée de séance « 0″ »", () => {
+  it("PRE6-2.1, révisé D-641 — contrôle Liste | Déroulé (160 × 38) à la place de la puce Étiquette, et durée de séance « 0″ »", () => {
     renderScreen();
 
     expect(screen.queryByLabelText(composition.label.accessibilityLabel)).toBeNull();
     // [Cadre `composition-view-control-frame` de 146 et option `-LIST` sélectionnée — remplacés le 03/12/2026 (Hermann : « aligne le
     // contrôle sur le Figma », 13733:24539) : contrôle de 146 × 30, « Liste » à gauche, état liste condensée.]
-    expect(StyleSheet.flatten(screen.getByTestId("composition-view-control").props.style)).toMatchObject({ width: 146, height: 30 });
+    // [146 × 30 — remplacé le 03/12/2026 (D-621, précision « taille ») : hauteur des boutons ronds (`dimensions.backAction.visualCircle`), 160 × 38.]
+    expect(StyleSheet.flatten(screen.getByTestId("composition-view-control").props.style)).toMatchObject({ width: 160, height: 38 });
     expect(screen.getByTestId("composition-view-control").props.accessibilityState).toMatchObject({ checked: false });
 
     const duration = screen.getByTestId("composition-session-duration");

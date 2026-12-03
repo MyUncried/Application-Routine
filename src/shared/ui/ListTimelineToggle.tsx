@@ -1,6 +1,6 @@
 import { Pressable, StyleSheet, Text, View } from "react-native";
 
-import { colors } from "@/shared/ui/tokens";
+import { colors, dimensions } from "@/shared/ui/tokens";
 
 export type ListTimelineView = "LIST" | "TIMELINE";
 
@@ -14,6 +14,12 @@ export type ListTimelineView = "LIST" | "TIMELINE";
  * `SegmentedControl` n'a aucune variante de cette géométrie (standard 42, « Paramètres », « en ligne » qui place la sélection à droite) :
  * habillage propre, même famille que `ListGridToggle` (bascule dessinée par des vues, aucune nouvelle icône). Toucher le cercle, la
  * pastille ou « Déroulé » alterne entre les deux états (« Liste » reste l'option sélectionnée à gauche, comme dans Figma).
+ *
+ * Taille (D-621, précision du 03/12/2026 ; DSF §4 « Taille » ; constat iPhone : le contrôle n'est pas assez haut, il doit avoir la
+ * hauteur des boutons d'action ronds) : hauteur = `dimensions.backAction.visualCircle` (38), largeur 160, rayon = moitié de la hauteur ;
+ * pastille 82 × (hauteur − 6) à 3 du bord ; cercle de bascule 28 à 2 de la pastille ; symbole 16 × 16 ; libellés Inter 14 ; écarts 5
+ * (cercle → « Liste »), 10 (pastille → « Déroulé »), marge droite 13. [Remplace 146 × 30, pastille 72 × 24, cercle 20, symbole 12,
+ * libellés 13 — géométrie du 03/12/2026 (matin).]
  */
 export function ListTimelineToggle({
   value,
@@ -39,7 +45,7 @@ export function ListTimelineToggle({
       accessibilityLabel={accessibilityLabel}
       accessibilityState={{ checked: timeline }}
       accessibilityValue={{ text: timeline ? timelineLabel : listLabel }}
-      hitSlop={{ top: 7, bottom: 7 }}
+      hitSlop={{ top: TOUCH_SLOP, bottom: TOUCH_SLOP }}
       style={styles.frame}
       testID={testID}
     >
@@ -47,15 +53,15 @@ export function ListTimelineToggle({
         <View style={styles.circle} testID={`${testID}-circle`}>
           {timeline ? (
             <View style={styles.symbol} testID={`${testID}-symbol-timeline`}>
-              <View style={[styles.line, { top: 1, width: 10 }]} />
-              <View style={[styles.block, { left: 1 }]} />
-              <View style={[styles.block, { left: 6.5 }]} />
-              <View style={[styles.line, { top: 9.5, width: 10 }]} />
+              <View style={[styles.line, { top: sym(1), width: sym(10) }]} />
+              <View style={[styles.block, { left: sym(1) }]} />
+              <View style={[styles.block, { left: sym(6.5) }]} />
+              <View style={[styles.line, { top: sym(9.5), width: sym(10) }]} />
             </View>
           ) : (
             <View style={styles.symbol} testID={`${testID}-symbol-list`}>
               {[2.25, 5.25, 8.25].map((top) => (
-                <View key={top} style={[styles.line, { top, width: 9 }]} />
+                <View key={top} style={[styles.line, { top: sym(top), width: sym(9) }]} />
               ))}
             </View>
           )}
@@ -71,7 +77,20 @@ export function ListTimelineToggle({
   );
 }
 
-export const LIST_TIMELINE_TOGGLE_SIZE = { width: 146, height: 30 } as const;
+// [Taille du 03/12/2026 (matin) : 146 × 30 — remplacée le 03/12/2026 (D-621, précision « taille ») par la hauteur des boutons ronds.]
+const HEIGHT = dimensions.backAction.visualCircle;
+const INSET = 3;
+const SELECTED = { width: 82, height: HEIGHT - 2 * INSET } as const;
+const CIRCLE = 28;
+const SYMBOL = 16;
+/** Symboles dessinés sur la grille de 12 d'origine, mis à l'échelle du symbole 16 × 16. */
+const sym = (value: number) => (value * SYMBOL) / 12;
+const LABEL = { fontSize: 14, lineHeight: 17 } as const;
+/** Zone tactile d'au moins 44 de haut. */
+const TOUCH_SLOP = Math.max(0, (44 - HEIGHT) / 2);
+
+export const LIST_TIMELINE_TOGGLE_SIZE = { width: 160, height: HEIGHT } as const;
+export const LIST_TIMELINE_TOGGLE_GEOMETRY = { inset: INSET, selected: SELECTED, circle: CIRCLE, symbol: SYMBOL, labelFontSize: LABEL.fontSize } as const;
 
 const styles = StyleSheet.create({
   frame: {
@@ -84,59 +103,59 @@ const styles = StyleSheet.create({
   },
   selected: {
     position: "absolute",
-    left: 3,
-    top: 3,
-    width: 72,
-    height: 24,
-    borderRadius: 12,
+    left: INSET,
+    top: INSET,
+    width: SELECTED.width,
+    height: SELECTED.height,
+    borderRadius: SELECTED.height / 2,
     backgroundColor: colors.background,
     flexDirection: "row",
     alignItems: "center",
   },
   circle: {
-    marginLeft: 2,
-    width: 20,
-    height: 20,
-    borderRadius: 10,
+    marginLeft: (SELECTED.height - CIRCLE) / 2,
+    width: CIRCLE,
+    height: CIRCLE,
+    borderRadius: CIRCLE / 2,
     backgroundColor: colors.surface,
     alignItems: "center",
     justifyContent: "center",
   },
   symbol: {
-    width: 12,
-    height: 12,
+    width: SYMBOL,
+    height: SYMBOL,
   },
   line: {
     position: "absolute",
-    left: 1,
-    height: 1.5,
-    borderRadius: 0.75,
+    left: sym(1),
+    height: sym(1.5),
+    borderRadius: sym(0.75),
     backgroundColor: colors.textPrimary,
   },
   block: {
     position: "absolute",
-    top: 4,
-    width: 4.5,
-    height: 4,
-    borderRadius: 1,
+    top: sym(4),
+    width: sym(4.5),
+    height: sym(4),
+    borderRadius: sym(1),
     backgroundColor: colors.textPrimary,
   },
   listLabel: {
     marginLeft: 5,
     fontFamily: "Inter_600SemiBold",
     fontWeight: "600",
-    fontSize: 13,
-    lineHeight: 16,
+    fontSize: LABEL.fontSize,
+    lineHeight: LABEL.lineHeight,
     color: colors.textPrimary,
   },
+  // Centré verticalement par le cadre (`alignItems: "center"`) ; 10 après la pastille, marge droite 13.
   timelineLabel: {
-    position: "absolute",
-    left: 85,
-    top: 7,
+    marginLeft: INSET + SELECTED.width + 10,
+    marginRight: 13,
     fontFamily: "Inter_400Regular",
     fontWeight: "400",
-    fontSize: 13,
-    lineHeight: 16,
+    fontSize: LABEL.fontSize,
+    lineHeight: LABEL.lineHeight,
     color: colors.textSecondary,
   },
 });
