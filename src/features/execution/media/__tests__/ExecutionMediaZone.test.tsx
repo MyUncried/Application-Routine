@@ -1,7 +1,8 @@
 import { beforeEach, describe, expect, it, jest } from "@jest/globals";
-import { act, fireEvent, render as renderRaw, screen } from "@testing-library/react-native";
+import { act, fireEvent, render as renderRaw, screen, within } from "@testing-library/react-native";
 import type { ReactElement } from "react";
-import { Text } from "react-native";
+import { StyleSheet, Text } from "react-native";
+import { Slider } from "@expo/ui/swift-ui";
 import { fireGestureHandler, getByGestureTestId } from "react-native-gesture-handler/jest-utils";
 import { State } from "react-native-gesture-handler";
 
@@ -54,7 +55,7 @@ function Zone({ executionId = "exec-1", exerciseId = "A", media }: { executionId
       <ExecutionMediaZone media={controller} style={{ padding: 4 }}>
         <Text testID="infos">Infos</Text>
       </ExecutionMediaZone>
-      <ExecutionMediaFullscreen media={controller} frame={FRAME} commands={<Text testID="commands">Commandes</Text>} />
+      <ExecutionMediaFullscreen media={controller} frame={FRAME} commands={{ leading: <Text testID="sound">Son</Text>, center: <Text testID="commands">Commandes</Text>, trailing: <Text testID="voice">Voix</Text> }} />
     </>
   );
 }
@@ -118,6 +119,67 @@ describe("ExecutionMediaZone — zone du bas à deux vues", () => {
       jest.useRealTimers();
     }
   });
+
+  // Recette du 02/12/2026 (me-glisse b, Hermann : « Une seule photo, mais le glissé droit passe de la photo à l'information, à la
+  // photo, etc. ») : infos à gauche, média à droite ; le glissé dans le mauvais sens ne fait rien. [Les deux sens permutaient
+  // depuis chaque vue — remplacé le 03/12/2026.]
+  it("deux pages côte à côte : vers la gauche des infos au média, vers la droite du média aux infos ; l'autre sens ne fait rien", () => {
+    jest.useFakeTimers();
+    try {
+      render(<Zone executionId={freshExecution()} media={[photo("p1")]} />);
+      fireEvent(screen.getByTestId("execution-zone"), "layout", { nativeEvent: { layout: { x: 0, y: 0, width: 300, height: 200 } } });
+      const pan = getByGestureTestId("execution-zone-pan");
+      const swipe = (dx: number) => {
+        fireGestureHandler(pan, [{ state: State.BEGAN, translationX: 0 }, { state: State.ACTIVE, translationX: dx * 0.75 }, { state: State.END, translationX: dx, velocityX: Math.sign(dx) * 400 }]);
+        act(() => jest.advanceTimersByTime(500));
+      };
+      swipe(160);
+      expect(mediaShown()).toBe(false);
+      swipe(-160);
+      expect(mediaShown()).toBe(true);
+      // Une seule photo : glisser encore vers la gauche ne revient pas aux informations.
+      swipe(-160);
+      expect(mediaShown()).toBe(true);
+      swipe(-160);
+      expect(mediaShown()).toBe(true);
+      swipe(160);
+      expect(mediaShown()).toBe(false);
+      swipe(160);
+      expect(mediaShown()).toBe(false);
+    } finally {
+      jest.useRealTimers();
+    }
+  });
+
+  // Recette du 02/12/2026 (me-glisse a, Hermann : « la photo s'affiche puis disparait au profit de l'écran d'information ») : avant
+  // la mesure de la zone, la vue cachée n'était décalée que d'un point et recouvrait la vue affichée.
+  it("avant la mesure de la zone, la vue cachée est transparente ; après la mesure, elle est visible hors de la zone", () => {
+    render(<Zone executionId={freshExecution()} media={[photo("p1")]} />);
+    const styleOf = (testID: string) => StyleSheet.flatten(screen.getByTestId(testID, { includeHiddenElements: true }).props.style);
+    expect(styleOf("execution-zone-second").opacity).toBe(0);
+    expect(styleOf("execution-zone-first").opacity).toBeUndefined();
+    fireEvent(screen.getByTestId("execution-zone"), "layout", { nativeEvent: { layout: { x: 0, y: 0, width: 300, height: 200 } } });
+    expect(styleOf("execution-zone-second").opacity).toBeUndefined();
+  });
+
+  // Recette du 02/12/2026 (me-glisse c, Hermann : « L'image doit prendre au maximum la surface du cadre gris, alors que là il y a
+  // une marge en haut et en bas. ») : marges intérieures de la zone portées par les informations seules.
+  it("le média occupe tout le cadre gris : marges intérieures de la zone sur les informations seulement", () => {
+    render(<Zone executionId={freshExecution()} media={[photo("p1")]} />);
+    expect(StyleSheet.flatten(screen.getByTestId("execution-zone-info").props.style)).toEqual(expect.objectContaining({ padding: 4 }));
+    const clip = screen.getByTestId("execution-zone");
+    // Ancêtres de la zone jusqu'à sa racine (style de la zone, découpe aux coins arrondis) : aucune marge intérieure.
+    const ancestors: Record<string, unknown>[] = [];
+    for (let node = clip.parent; node !== null; node = node.parent) {
+      const style: Record<string, unknown> = StyleSheet.flatten(node.props.style) ?? {};
+      ancestors.push(style);
+      if (style.overflow === "hidden") break;
+    }
+    expect(ancestors[ancestors.length - 1]).toEqual(expect.objectContaining({ overflow: "hidden" }));
+    expect(ancestors.every((style) => style.padding === undefined)).toBe(true);
+    switchView();
+    expect(screen.getByTestId("execution-media-photo").props.contentFit).toBe("contain");
+  });
 });
 
 describe("ExecutionMediaZone — galerie (D-611 (3))", () => {
@@ -138,6 +200,20 @@ describe("ExecutionMediaZone — galerie (D-611 (3))", () => {
     fireEvent.press(screen.getByTestId("execution-media-next"));
     expect(screen.getByTestId("execution-media-photo").props.source).toEqual([{ uri: "file:///p3.jpg" }]);
     expect(screen.getByTestId("execution-media-pagination").props.accessibilityLabel).toBe("Média 3 sur 3");
+  });
+
+  // Recette du 02/12/2026 (me-galerie, Hermann : « Une photo, deux vidéos, seule la photo est affichée. ») : galerie mixte.
+  it("galerie mixte (une photo, deux vidéos) : les flèches atteignent chaque vidéo, dans l'ordre, sans lecture automatique", () => {
+    render(<Zone executionId={freshExecution()} media={[photo("p1"), video("v2"), video("v3")]} />);
+    switchView();
+    expect(screen.getByTestId("execution-media-pagination").props.accessibilityLabel).toBe("Média 1 sur 3");
+    fireEvent.press(screen.getByTestId("execution-media-next"));
+    expect(screen.queryByTestId("execution-media-photo")).toBeNull();
+    expect(screen.getByTestId("execution-media-video").props.player.uri).toBe("file:///v2.mp4");
+    fireEvent.press(screen.getByTestId("execution-media-next"));
+    expect(screen.getByTestId("execution-media-video").props.player.uri).toBe("file:///v3.mp4");
+    expect(screen.getByTestId("execution-media-pagination").props.accessibilityLabel).toBe("Média 3 sur 3");
+    expect(fakeVideo.players.every((player) => !player.calls.includes("play"))).toBe(true);
   });
 
   it("affichage entier, ratio conservé (contain)", () => {
@@ -212,7 +288,7 @@ describe("ExecutionMediaZone — vidéo en demi-écran (D-216, CONCEPTION § 6)"
   });
 });
 
-describe("ExecutionMediaZone — mémoire de séance par exercice (CONCEPTION § 4)", () => {
+describe("ExecutionMediaZone — mémoire de séance (CONCEPTION § 4, remarque c de la recette du 02/12/2026)", () => {
   it("retour sur un exercice : vue et média restaurés, vidéo non relancée ; nouvelle Exécution : Informations", () => {
     const executionId = freshExecution();
     const { rerender } = render(<Zone executionId={executionId} exerciseId="A" media={[photo("p1"), video("v2")]} />);
@@ -220,9 +296,12 @@ describe("ExecutionMediaZone — mémoire de séance par exercice (CONCEPTION §
     fireEvent.press(screen.getByTestId("execution-media-next"));
     fireEvent.press(screen.getByTestId("execution-media-play"));
     const played = fakeVideo.players[0]!;
-    // Exercice suivant (sans média consulté) : vue Informations, lecteur précédent libéré.
+    // Exercice suivant qui a un média : vue Média de la séance (remarque c, Hermann : « les exercices suivants doivent se dérouler
+    // avec le mode photo aussi »), premier média ; lecteur précédent libéré. [Vue Informations (mémoire par exercice) — remplacé
+    // le 03/12/2026.]
     rerender(<Zone executionId={executionId} exerciseId="B" media={[photo("b1")]} />);
-    expect(mediaShown()).toBe(false);
+    expect(mediaShown()).toBe(true);
+    expect(screen.getByTestId("execution-media-photo").props.source).toEqual([{ uri: "file:///b1.jpg" }]);
     expect(played.calls).toEqual(["play", "pause", "release"]);
     // Récupération (aucun exercice) puis retour sur A.
     rerender(<Zone executionId={executionId} exerciseId={null} media={[]} />);
@@ -236,6 +315,28 @@ describe("ExecutionMediaZone — mémoire de séance par exercice (CONCEPTION §
     // Nouvelle Exécution : vue Informations.
     rerender(<Zone executionId={freshExecution()} exerciseId="A" media={[photo("p1"), video("v2")]} />);
     expect(mediaShown()).toBe(false);
+  });
+
+  it("vue de la séance : retour aux informations sur un exercice → informations sur les suivants ; sans média : zone telle quelle ; index par exercice", () => {
+    const executionId = freshExecution();
+    const { rerender } = render(<Zone executionId={executionId} exerciseId="A" media={[photo("a1"), photo("a2")]} />);
+    switchView();
+    fireEvent.press(screen.getByTestId("execution-media-next"));
+    // Exercice sans média : la zone reste celle des informations.
+    rerender(<Zone executionId={executionId} exerciseId="R" media={[]} />);
+    expect(screen.queryByTestId("execution-zone")).toBeNull();
+    rerender(<Zone executionId={executionId} exerciseId="B" media={[photo("b1"), photo("b2")]} />);
+    expect(mediaShown()).toBe(true);
+    expect(screen.getByTestId("execution-media-pagination").props.accessibilityLabel).toBe("Média 1 sur 2");
+    // Retour aux informations sur B : la séance passe en informations.
+    switchView();
+    rerender(<Zone executionId={executionId} exerciseId="C" media={[photo("c1")]} />);
+    expect(mediaShown()).toBe(false);
+    // Retour sur A en vue média : son 2ᵉ média est retrouvé.
+    switchView();
+    rerender(<Zone executionId={executionId} exerciseId="A" media={[photo("a1"), photo("a2")]} />);
+    expect(mediaShown()).toBe(true);
+    expect(screen.getByTestId("execution-media-pagination").props.accessibilityLabel).toBe("Média 2 sur 2");
   });
 });
 
@@ -299,14 +400,82 @@ describe("ExecutionMediaFullscreen — plein écran et cadre flottant (CONCEPTIO
     expect(player.playing).toBe(false);
   });
 
-  it("barre de progression alimentée par le lecteur natif", () => {
+  // Recette du 02/12/2026 (me-plein-ecran g, Hermann : « on ne peut pas revenir en arrière de la vidéo ou en avance, en déplaçant
+  // la barre horizontale de progression ») : curseur natif SwiftUI (`Slider` d'@expo/ui) qui positionne le lecteur. [Barre en
+  // lecture seule — remplacé le 03/12/2026.]
+  it("barre de progression : curseur natif alimenté par le lecteur ; le déplacer positionne la vidéo", () => {
     render(<Zone executionId={freshExecution()} media={[video("v1")]} />);
     switchView();
     fireEvent.press(screen.getByTestId("execution-media-expand"));
     const player = fakeVideo.players[0]!;
     expect(player.timeUpdateEventInterval).toBeGreaterThan(0);
     act(() => player.emit("timeUpdate", { currentTime: 15 }));
-    expect(screen.getByTestId("execution-media-progress").props.accessibilityValue).toEqual({ min: 0, max: 100, now: 50 });
+    const slider = () => screen.UNSAFE_getByType(Slider);
+    expect(slider().props).toEqual(expect.objectContaining({ value: 15, min: 0, max: 30 }));
+    // Pendant le geste, la position du lecteur n'écrase pas le curseur ; le lecteur suit le doigt.
+    act(() => slider().props.onEditingChanged?.(true));
+    act(() => slider().props.onValueChange?.(5));
+    expect(player.currentTime).toBe(5);
+    act(() => player.emit("timeUpdate", { currentTime: 16 }));
+    expect(slider().props.value).toBe(5);
+    act(() => slider().props.onEditingChanged?.(false));
+    act(() => player.emit("timeUpdate", { currentTime: 6 }));
+    expect(slider().props.value).toBe(6);
+    // Aucune lecture lancée par le déplacement.
+    expect(player.calls).toEqual([]);
+  });
+
+  // Recette du 02/12/2026 (me-plein-ecran a, d, f, h, i).
+  it("média sur tout l'écran, cadre et barre superposés ; Son et Voix aux bords ; pas de Texte en direct", () => {
+    render(<Zone executionId={freshExecution()} media={[video("v1")]} />);
+    switchView();
+    fireEvent.press(screen.getByTestId("execution-media-expand"));
+    expect(StyleSheet.flatten(screen.getByTestId("execution-media-full").props.style)).toEqual(
+      expect.objectContaining({ position: "absolute", top: 0, left: 0, right: 0, bottom: 0 }),
+    );
+    expect(StyleSheet.flatten(screen.getByTestId("execution-floating-frame").props.style)).toEqual(expect.objectContaining({ position: "absolute" }));
+    expect(StyleSheet.flatten(screen.getByTestId("execution-media-bar").props.style)).toEqual(expect.objectContaining({ position: "absolute" }));
+    expect(screen.getByTestId("execution-media-full-video").props.contentFit).toBe("contain");
+    expect(screen.getByTestId("execution-media-full-video").props.allowsVideoFrameAnalysis).toBe(false);
+    const commands = screen.getByTestId("execution-floating-commands");
+    expect(StyleSheet.flatten(commands.props.style)).toEqual(expect.objectContaining({ justifyContent: "space-between" }));
+    expect(within(screen.getByTestId("execution-floating-leading")).getByTestId("sound")).toBeTruthy();
+    expect(within(screen.getByTestId("execution-floating-trailing")).getByTestId("voice")).toBeTruthy();
+  });
+
+  it("toucher la vidéo la met en pause ou la relance ; arrivée au bout, Lecture repart du début", () => {
+    render(<Zone executionId={freshExecution()} media={[video("v1")]} />);
+    switchView();
+    fireEvent.press(screen.getByTestId("execution-media-expand"));
+    const player = fakeVideo.players[0]!;
+    fireEvent.press(screen.getByTestId("execution-media-full-toggle"));
+    expect(player.calls).toEqual(["play"]);
+    fireEvent.press(screen.getByTestId("execution-media-full-toggle"));
+    expect(player.calls).toEqual(["play", "pause"]);
+    fireEvent.press(screen.getByTestId("execution-media-full-toggle"));
+    // Fin de la vidéo : le lecteur natif s'arrête au bout.
+    act(() => {
+      player.currentTime = 30;
+      player.setPlaying(false);
+      player.emit("playToEnd", undefined);
+    });
+    fireEvent.press(screen.getByTestId("execution-media-full-play"));
+    expect(player.currentTime).toBe(0);
+    expect(player.calls).toEqual(["play", "pause", "play", "play"]);
+    // Ailleurs dans la vidéo (après un déplacement), Lecture reprend où elle est.
+    fireEvent.press(screen.getByTestId("execution-media-full-pause"));
+    player.currentTime = 12;
+    fireEvent.press(screen.getByTestId("execution-media-full-toggle"));
+    expect(player.currentTime).toBe(12);
+    // Demi-écran : le bouton Lecture central repart aussi du début après la fin.
+    fireEvent.press(screen.getByTestId("execution-media-full-close"));
+    act(() => {
+      player.currentTime = 30;
+      player.setPlaying(false);
+      player.emit("playToEnd", undefined);
+    });
+    fireEvent.press(screen.getByTestId("execution-media-play"));
+    expect(player.currentTime).toBe(0);
   });
 
   it("fin de l'exercice : plein écran fermé, lecteur libéré, aucun média de l'exercice précédent", () => {

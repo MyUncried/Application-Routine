@@ -527,7 +527,7 @@ La gestion multiple ordonnée des médias et les mécanismes d’acquisition mé
 #### Données cibles — état média de l’Exécution
 
 La conception D-203 n’introduit pas de nouvelle donnée historique d’Exécution. Elle exploite la collection ordonnée de médias de l’Exercice et ajoute un état UI **volatile** limité à la séance courante :
-- face Information/Média par Exercice rencontré ;
+- face Information/Média par Exercice rencontré ; [Remplacé le 03/12/2026 (D-203 annotée, remarque c de la recette du lot 39) : une face pour la séance courante, appliquée aux Exercices qui ont un média.]
 - index du média courant par Exercice ;
 - état de lecture de la vidéo courante.
 
