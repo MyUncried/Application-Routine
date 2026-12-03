@@ -3798,7 +3798,7 @@ export function ExecutionParametersSheet({
                 // Recette iPhone du 26/11/2026 (après-midi), point A, Hermann : « La hauteur de la modale s'adapte au contenu : aucun espace
                 // superflu entre le dernier cadre et le bord de l'écran. » — modale : sous le dernier cadre, l'écart entre deux cadres
                 // (puis la zone de l'indicateur d'accueil). [Marge basse de 24 — remplacée pour la modale ; page inchangée.]
-                contentContainerStyle={inlineMode ? [styles.bodyContent, styles.inlineBodyContent, formatLook ? styles.inlineBodyFormatLook : null] : pageMode ? styles.bodyContent : [styles.bodyContent, styles.bodyContentModal]}
+                contentContainerStyle={inlineMode ? [styles.bodyContent, styles.inlineBodyContent, formatLook ? styles.inlineBodyFormatLook : null, frameless ? styles.inlineBodyFrameless : null] : pageMode ? styles.bodyContent : [styles.bodyContent, styles.bodyContentModal]}
                 keyboardShouldPersistTaps="handled"
                 // PRE-5 story 2.2 (FR-24, AD-26) : course de défilement sous le clavier (prop
                 // standard iOS) et offset suivi pour ramener la ligne active au-dessus du clavier.
@@ -5494,6 +5494,11 @@ const styles = StyleSheet.create({
     paddingBottom: spacing[8],
   },
   // Hermann, 03/12/2026 : exercice déplié — marges du format déplié (lignes à 12 du bord de la carte, 4 en haut, 8 sous le contenu).
+  // Hermann, 03/12/2026 : « aligner les cadres des options des paramètres des mouvements à droite avec les cadres des options des
+  // paramètres globaux » — en place (formats et exercice libre), lignes à 12 du bord de la carte, comme les paramètres globaux.
+  inlineBodyFrameless: {
+    paddingHorizontal: 0,
+  },
   inlineBodyFormatLook: {
     paddingHorizontal: 0,
     paddingTop: 0,
