@@ -8188,12 +8188,11 @@ function CompositionActivityRow({
       ) : null}
       {inlineEditor !== undefined && placement === null ? (
         <View style={[styles.inlineParametersCard, { borderWidth: cardBorderWidth, borderTopWidth: 0 }, isSessionLevel && !isDragged && !isIncomplete && !isToVerify ? { borderColor: OCCURRENCE_CARD_SESSION_LEVEL_BORDER_COLOR } : null]} testID={`composition-exercise-expanded-${activity.id}`}>
-          {/* Hermann, 03/12/2026 : options alignées sur celles des formats dépliés — la carte d'exercice est en retrait de 4 sur la
-              carte de format ; son contenu est ramené de 4 de chaque côté. */}
+          {/* [Hermann, 03/12/2026 : options alignées sur celles des formats dépliés — contenu ramené de 4 de chaque côté
+              (`inlineParametersOutset`), la carte d'exercice étant en retrait de 4 sur la carte de format. Retiré le même jour : la carte
+              de format a désormais les bords des cartes d'exercice.] */}
           {/* D-646 (ex-D-629, Hermann, 03/12/2026) : options, champs de valeur et tableaux de l'exercice libre déplié à sa teinte. */}
-          <InlineFormatTintContext.Provider value={FREE_EXERCISE_TINT}>
-            <View style={styles.inlineParametersOutset}>{inlineEditor}</View>
-          </InlineFormatTintContext.Provider>
+          <InlineFormatTintContext.Provider value={FREE_EXERCISE_TINT}>{inlineEditor}</InlineFormatTintContext.Provider>
         </View>
       ) : null}
 
@@ -9895,6 +9894,11 @@ function LayoutCircuitBlock({
         const expandedFormat = formatModel !== null && !inPlacement ? context.inlineFormatFor(circuit.id) : undefined;
         // Renommer (action glissée) : saisie en ligne de l'en-tête existant, le temps de la saisie.
         const header = formatModel !== null && !isRenaming ? (
+          // Hermann, 03/12/2026 : « La carte d'exercice est légèrement plus étroite que la carte des formats, il faut la réaligner » ; « Le
+          // rail ne traverse pas le gabarit des formats au centre » — la carte de format prend les bords des cartes d'exercice (retrait
+          // `-CARD_OUTSET` de la colonne, cartes à 20 du bord de l'écran comme sur Figma `13664:24286`) : sa vignette est centrée sur le
+          // rail, comme la photo d'une carte d'exercice. [Carte de format sur toute la largeur de la colonne (4 de plus de chaque côté).]
+          <View style={styles.formatCardOutset} testID={`${testID}-format-card-outset`}>
           <FormatCard
             model={formatModel}
             title={circuit.name ?? circuitDisplayTitle(circuit) ?? formatModelName(formatModel, circuit.exercises.length)}
@@ -9941,6 +9945,7 @@ function LayoutCircuitBlock({
           >
             {expandedFormat}
           </FormatCard>
+          </View>
         ) : (
       <CircuitHeader
         entering={entering}
@@ -11365,9 +11370,6 @@ const styles = StyleSheet.create({
     borderBottomLeftRadius: 0,
     borderBottomRightRadius: 0,
   },
-  inlineParametersOutset: {
-    marginHorizontal: CARD_OUTSET,
-  },
   inlineParametersCard: {
     ...occurrenceCardSurface,
     borderTopWidth: 0,
@@ -11487,6 +11489,10 @@ const styles = StyleSheet.create({
   // mesure 14 + 40 + 14.
   formatCardBlock: {
     paddingVertical: (spacing[12] - SEQUENCE_GAP) / 2,
+  },
+  // Hermann, 03/12/2026 : carte de format aux bords des cartes d'exercice (vignette centrée sur le rail).
+  formatCardOutset: {
+    marginHorizontal: -CARD_OUTSET,
   },
   tourSectionContainer: {
     marginHorizontal: -CIRCUIT_OUTSET,
