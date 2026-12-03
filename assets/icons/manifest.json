@@ -1806,6 +1806,20 @@
       "note": "Mission du 17/11/2026 (ftr-suivant-boucle, règle 4 : « Buy-in ou buy-out en durée : Suivant inactif ») : fond blanc, contour et symbole #B4B9C4."
     },
     {
+      "key": "execution.formats.done72Inactive",
+      "file": "execution-fait-72-inactif",
+      "figmaNodeId": "12556:29192",
+      "figmaName": "Dérivé de « Suivant (72) inactif » : symbole « Fait » (coche)",
+      "figmaStatus": "DERIVED_DRAWING",
+      "sourceComponentNodeId": "12548:29211",
+      "width": 72,
+      "height": 72,
+      "usage": [
+        "Exécution des formats (EMOM, Death by, AMRAP, For time) — bouton « Fait » inactif (72)"
+      ],
+      "note": "D-637 (03/12/2026, ex-D-624 de la branche docs/planification-grille-creneaux) : fond blanc, contour et coche #B4B9C4."
+    },
+    {
       "key": "execution.forTime.resetInactive",
       "file": "execution-reinitialiser-inactif",
       "figmaNodeId": "8982:15859",
