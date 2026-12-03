@@ -9873,7 +9873,13 @@ function LayoutCircuitBlock({
             // D-641 (Figma `13531:24258` / `13635:24341`) : barre de déroulé sur la carte en mode « Déroulé ».
             timeline={
               context.view === "TIMELINE" && !ghost ? (
-                <CircuitFormatTimeline circuit={circuit} testID={`${testID}-timeline`} containerStyle={styles.formatCardTimeline} />
+                // Hermann, 03/12/2026 (affichage) : « La couleur de fond du cadre dans la zone du déroulé doit être la couleur claire du
+                // format » — `formatModelColors(…).background`, même teinte que la carte dépliée.
+                <CircuitFormatTimeline
+                  circuit={circuit}
+                  testID={`${testID}-timeline`}
+                  containerStyle={[styles.formatCardTimeline, { backgroundColor: formatModelColors(formatModel).background }]}
+                />
               ) : null
             }
             testID={`${testID}-format-card`}
