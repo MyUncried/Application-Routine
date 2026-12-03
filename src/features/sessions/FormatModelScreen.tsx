@@ -107,6 +107,9 @@ import {
   TableCell,
   TableHeaderHeightContext,
   InlineTableContext,
+  INLINE_TABLE_FRAME,
+  INLINE_TABLE_HEADER_HEIGHT,
+  INLINE_TABLE_INSET,
   cellKey,
   formatLoad,
   formatPrimeDuration,
@@ -176,12 +179,8 @@ const sectionRoleOf = (item: ModelMovement): SectionRole => (item.buyIn === true
 const VALUE_COLOR = "#0508E5";
 const PANEL = "#F9FAFC";
 const SEPARATOR = "#E0E3E8";
-/** Retrait du cadre à liseré du tableau des mouvements dans le format déplié en place (Hermann, 03/12/2026). */
-// Hermann, 03/12/2026 : bords du tableau « à mi-distance entre le bord du cadre et le texte / la photo du contenu » (contenu à 12
-// du bord de la carte) [10 auparavant].
-const INLINE_TABLE_INSET = 6;
-/** Bande d'en-tête du tableau des mouvements dans le format déplié en place (Figma `13638:24367`, 32). */
-const INLINE_TABLE_HEADER_HEIGHT = 32;
+// Cadre à liseré, retrait (6) et bande d'en-tête (32) du tableau des mouvements dans le format déplié en place (Hermann, 03/12/2026) :
+// `INLINE_TABLE_FRAME`, `INLINE_TABLE_INSET`, `INLINE_TABLE_HEADER_HEIGHT` (`FormatTables`), partagés avec l'exercice déplié.
 const LABEL = "#141414";
 const SECTION = "#595E66";
 /** Invite de la recherche du mode catalogue, gris clair (demande de Hermann du 05/11/2026, soir). */
@@ -3282,7 +3281,7 @@ function genericDuration(model: FormatModelKey, answers: ModelAnswers, format: (
 const styles = StyleSheet.create({
   // D-642 (03/12/2026) : format déplié en place dans la Composition — contenu dans le flux de la liste, sans feuille.
   inlineRoot: { paddingBottom: 8 },
-  inlineTableFrame: { marginHorizontal: INLINE_TABLE_INSET, borderWidth: 1, borderColor: SEPARATOR, borderRadius: 12, overflow: "hidden", backgroundColor: "#FFFFFF" },
+  inlineTableFrame: { ...INLINE_TABLE_FRAME, marginHorizontal: INLINE_TABLE_INSET },
   inlineTableContent: { marginHorizontal: -(INLINE_TABLE_INSET + 1) },
   // Recette du 29/11/2026 (lot 24) : voile de la proposition d'arrondi, au-dessus du clavier ; carte centrée.
   roundingBackdrop: {

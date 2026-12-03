@@ -75,6 +75,19 @@ export const TableHeaderHeightContext = createContext<number>(28);
 // Valeur : couleur de fond du tableau (variante claire du format), `null` hors format déplié en place.
 export const InlineTableContext = createContext<string | null>(null);
 
+/**
+ * Cadre à liseré du tableau des mouvements du format déplié en place (Hermann, 03/12/2026 ; Figma `13638:24367`, `13638:24368`) :
+ * retrait de 6 depuis le bord intérieur de la carte, liseré 1, rayon 12, bande d'en-tête de 32. Partagé avec les tableaux des séries
+ * de l'exercice déplié de la Composition (Hermann, 03/12/2026 : « Il n'y a pas de raison pour que l'exercice libre utilise des
+ * composants vraiment différents. »).
+ */
+// Hermann, 03/12/2026 : bords du tableau « à mi-distance entre le bord du cadre et le texte / la photo du contenu » (contenu à 12
+// du bord de la carte) [10 auparavant].
+export const INLINE_TABLE_INSET = 6;
+/** Bande d'en-tête du tableau dans le format déplié en place (Figma `13638:24367`, 32). */
+export const INLINE_TABLE_HEADER_HEIGHT = 32;
+export const INLINE_TABLE_FRAME = { borderWidth: 1, borderColor: "#E0E3E8", borderRadius: 12, overflow: "hidden", backgroundColor: "#FFFFFF" } as const;
+
 /** Hauteur de la bande d'en-tête courante et position haute de ses libellés (centrés comme à 28). */
 export function useTableHeader(): { readonly height: number; readonly textTop: number; readonly delta: number } {
   const height = useContext(TableHeaderHeightContext);
@@ -101,6 +114,7 @@ export const TABLE_LAYOUT = {
 } as const;
 /** Séparateur en haut de chaque ligne de mouvement (A §4.2, B §4.2). */
 const ROW_SEPARATOR = "#DEE3E5";
+export const TABLE_ROW_SEPARATOR = ROW_SEPARATOR;
 /** Ligne cochée en Max : Objectif et Par tour en #BFC2CC (B §4.4). */
 const TABLE_DISABLED = "#BFC2CC";
 /**
@@ -1473,3 +1487,6 @@ const styles = StyleSheet.create({
   seriesValueLine: { flexDirection: "row", height: TABLE_LAYOUT.rowHeight, gap: TABLE_LAYOUT.columnGap, paddingLeft: TABLE_LAYOUT.nameGap, paddingRight: TABLE_LAYOUT.sideInset },
   seriesScroll: { flexGrow: 0, flexShrink: 0 },
 });
+
+/** En-tête des tableaux des formats (Inter Medium 12/15, #595E66), partagé avec les tableaux des séries de l'exercice déplié. */
+export const tableHeadTextStyle = styles.headText;
