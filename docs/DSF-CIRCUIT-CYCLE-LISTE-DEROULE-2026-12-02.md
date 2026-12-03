@@ -49,11 +49,18 @@ Choix des mouvements depuis la carte de format : la modale de sélection d'un ou
 
 **Taille (03/12/2026).** Le contrôle fait 38 pt de haut, comme les boutons d'action ronds (cercle visuel de 38 pt, `dimensions.backAction.visualCircle`) : composant 160 × 38, rayon 19 ; pastille blanche 82 × 32 (marge de 3) ; cercle de bascule 28 ; symbole 16 × 16 ; libellés « Liste » et « Déroulé » en Inter 14 (Semi Bold / Regular). Remplace 146 × 30 (pastille 72 × 24, cercle 20, symbole 12, libellés 13).
 
-## 8. Écran « Composition — Déroulé (chronologie de la séance) »
+## 8. Vue Déroulé : la chronologie de la séance (D-630)
 
-Écran Figma : « Composition — Déroulé (chronologie de la séance) » (page Prototype MVP, sous l'écran « Exercice, format et circuit repliés (déroulé affiché) »).
+Écran Figma : « Composition — Déroulé (chronologie de la séance) » (page Prototype MVP, sous « Exercice, format et circuit repliés (déroulé affiché) »). Composant du contrôle : « Contrôle — Liste / Déroulé (déroulé sélectionné) ».
 
-- Contrôle Liste | Déroulé en position Déroulé ; en-tête, zone de contexte et action « Enregistrer » inchangés ; durée totale de la séance à droite du contrôle (format sexagésimal).
-- Corps : chronologie verticale. Un titre de bloc en capitales (exercice à séries, format, circuit avec son passage) puis une ligne par élément : barre de couleur (couleur du format), libellé (S1, I1…, Buy-in, Tours…) avec sa prescription, durée à droite en police chronomètre ; pauses et récupérations en gris.
-- Aucune heure de début à gauche : elle n'a de sens que pour une occurrence planifiée.
-- Pas de bouton flottant « + » dans cette vue.
+**Principe.** Le contrôle Liste | Déroulé est un vrai contrôle à deux options. **Liste** : la composition actuelle (D-621, le symbole bascule liste condensée / liste avec illustrations). **Déroulé** : la séance telle qu'elle sera exécutée, de la première à la dernière étape, en lecture seule. L'option sélectionnée est à droite quand c'est Déroulé ; le symbole de Liste n'apparaît que lorsque Liste est sélectionnée.
+
+**Ce que montre la vue.**
+- La zone de contexte, le titre, le total de la séance (« ≈ 1h 19’40’’ ») et l'action « Enregistrer » sont ceux de la Composition. Pas de bouton flottant « + », pas de rail, pas de cartes.
+- Une chronologie verticale qui défile : la suite ordonnée des étapes exécutées, développée avec le moteur de développement du plan existant (cycles répétés, circuits développés tour par tour, séries et côtés, formats). Aucune règle de calcul nouvelle.
+- **Titres de bloc** (capitales, 12 pt, couleur du format) : exercice à séries (« Mobilisation du genou · 2 séries »), format (« EMOM · 6 intervalles · 2 mvts dans chaque », « AMRAP · 5’00’’ »…), circuit (« Circuit B · passage 1 / 3 »), cycle (« Cycle A · passage 1 / 2 »). Un exercice seul n'a pas de titre s'il n'a qu'une série.
+- **Lignes** (40 de haut) : barre verticale de 4 × 24 à gauche, libellé, durée à droite en police chronomètre (Roboto Condensed). Libellé : « S1 · 0’45’’ » (série et sa cible), « I1 · Squat 10 @8 kg · Fente 5×2 » (intervalle d'un EMOM), « Buy-in · … », « Tours · … », « Chat-vache · 0’40’’ ». Une cible en répétitions affiche la durée estimée avec « ≈ », comme les cartes.
+- **Lignes grises** (barre claire, texte gris) : compte à rebours initial, pauses entre séries, récupérations, repos entre les tours, point d'arrêt (sans durée, « Point d'arrêt »), fin de séance.
+- **Couleurs des barres** : celles des formats (EMOM, AMRAP, Death By, For time, Tabata, 30/30, Renforcement, À l'échec, Progression, Superset, HIIT, Exercice libre) ; circuit : bleu de sélection ; exercice standard : la couleur d'exercice existante (Figma : `#5F9E8A`) ; repos et récupérations : gris clair `#E4E4E8`.
+- **Aucune heure de début à gauche** : elle n'a de sens que pour une occurrence planifiée.
+- Lecture seule : un appui sur une ligne ne fait rien ; pas de glisser, pas de glissement latéral. Les durées au format sexagésimal (`1’00’’`, `45’’`).

@@ -3575,3 +3575,11 @@ Décision de Hermann du 03/12/2026, classe B.
 - **Mouvement en cours de modification (précision du 03/12/2026).** Le mouvement ouvert et son bloc de paramètres forment un seul bloc **blanc**, sans filet entre la ligne du mouvement et ses paramètres ; les autres lignes gardent le fond teinté du format. Les champs de valeur du bloc qui étaient blancs passent à `#F8F9FC` (fond des options non sélectionnées) pour garder leur contour.
 - Appliqué aux 26 tableaux des écrans de format déplié du Prototype MVP. Aucun changement de stockage ni de calcul.
 - **D-621, précision du 03/12/2026 (taille).** Le contrôle Liste | Déroulé fait 38 pt de haut, comme les boutons d'action ronds ; dimensions dans le DSF (§4). Remplace la taille 146 × 30.
+
+## Composition — la vue Déroulé est la chronologie de la séance (03/12/2026) — D-630
+
+Décision de Hermann du 03/12/2026, classe B (écran Figma « Composition — Déroulé (chronologie de la séance) »).
+
+- **D-630.** Le contrôle Liste | Déroulé de la Composition a deux options. Liste = composition actuelle (D-621). **Déroulé = la chronologie de la séance** : la suite ordonnée des étapes telles qu'elles seront exécutées (compte à rebours, séries et pauses, formats, circuits tour par tour, cycles, récupérations, points d'arrêt), en lecture seule, avec la durée de chaque étape et le total de la séance. **Aucune heure de début n'est affichée à gauche** : elle n'a de sens que pour une occurrence planifiée.
+- Remplace, pour l'option « Déroulé », la lecture de D-621 selon laquelle le contrôle ne bascule que l'affichage des illustrations de déroulé : cette bascule reste le rôle du symbole de l'option Liste.
+- Mise en forme et règles de lecture : DSF § 8. Aucun changement de stockage ni de calcul : la vue s'appuie sur le développement du plan existant.
