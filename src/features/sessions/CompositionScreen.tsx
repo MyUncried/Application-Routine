@@ -9785,6 +9785,10 @@ function LayoutCircuitBlock({
       ref={blockRef}
       style={[
         styles.tourSectionContainer,
+        // Hermann, 03/12/2026 (affichage) : « Réduire l'espace entre les cartes, aligne-le avec l'espace entre les cartes du catalogue
+        // des séances » (12, `SessionCatalogueList`) — carte de format : marges verticales de 2 (2 + écart de séquence 8 + 2 = 12)
+        // [14 auparavant, marges du Circuit].
+        formatModel !== null ? styles.formatCardBlock : null,
         inCycle ? styles.layoutCircuitInCycle : null,
         raised ? styles.dragElevated : null,
         isDragged ? styles.layoutBlockDragged : null,
@@ -11443,6 +11447,9 @@ const styles = StyleSheet.create({
   // rayon 18, débord de 8 au-delà des cartes (386 à x 8 : 16 de chaque côté de la colonne), marge
   // verticale 14, écart 9 entre l'en-tête et les cartes. Plus de hauteur minimale : le Circuit vide
   // mesure 14 + 40 + 14.
+  formatCardBlock: {
+    paddingVertical: (spacing[12] - SEQUENCE_GAP) / 2,
+  },
   tourSectionContainer: {
     marginHorizontal: -CIRCUIT_OUTSET,
     paddingHorizontal: CIRCUIT_OUTSET,
