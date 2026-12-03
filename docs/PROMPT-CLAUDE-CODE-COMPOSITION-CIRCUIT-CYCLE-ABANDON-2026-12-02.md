@@ -1,6 +1,6 @@
 # Claude Code — en-têtes de Circuit et de Cycle, Liste / Déroulé, clavier de saisie des séries, abandon de format, et cahier de recette (02/12/2026)
 
-Mission : appliquer D-618 à D-623 (chapitre 07 de `docs/Specifications-fonctionnelles/`, branche `docs/planification-grille-creneaux`, commit `0b19f959`, à lire sans la fusionner) et `docs/DSF-CIRCUIT-CYCLE-LISTE-DEROULE-2026-12-02.md`. Lis aussi `docs/AGENTS.md` (Expo v57 : lire les docs versionnées avant de coder) et `CLAUDE.md`. Commits dédiés, sans fusion.
+Mission : appliquer D-618 à D-624 (chapitre 07 de `docs/Specifications-fonctionnelles/`, branche `docs/planification-grille-creneaux`, commit `0b19f959`, à lire sans la fusionner) et `docs/DSF-CIRCUIT-CYCLE-LISTE-DEROULE-2026-12-02.md`. Lis aussi `docs/AGENTS.md` (Expo v57 : lire les docs versionnées avant de coder) et `CLAUDE.md`. Commits dédiés, sans fusion.
 
 Références Figma (page Prototype MVP, rangée y = 8300 pour les Propositions) : « Proposition 1a » `13531:24258`, « 1b » `13635:24341`, « 9a » `13531:24564`, « 9b » `13650:24348`, « 4 » `13547:24251`, « 5 » `13745:24860` ; contrôle Liste / Déroulé `13733:24539` (liste condensée) et `13733:24547` (déroulés affichés) ; écran d'abandon « Exécution d'une séance — AMRAP — En pause (arrêt ou abandon du format) » `13755:24887`. Les anciens écrans sont archivés dans la section « Archive — Composition et formats avant refonte ». Si un point du code diffère déjà de ces écrans, applique l'écran et signale-le ; si le code est déjà conforme, ne change rien.
 
@@ -19,7 +19,7 @@ Baseline gelée :
 - CHANGE : présentation des en-têtes de Circuit et de Cycle, ligne de repos, couleurs de durée, contrôle de la zone de contexte, barre du clavier des Propositions 4 et 5, état En pause des formats.
 - FORBIDDEN : remplacer une primitive native par une imitation, toucher aux calculs ou au stockage, réécrire les tests en masse. Tout besoin hors périmètre → `SCOPE_EXPANSION_REQUIRED`.
 
-Accessibilité : le bouton « Abandon format » est annoncé avec son effet (« Abandonner le format et passer à l'exercice suivant ») ; les chiffres « N tours » / « N passages » restent annoncés avec leur unité.
+Accessibilité : les boutons « Passer » et « Fait » sont annoncés avec leur effet (voir le prompt dédié) ; les chiffres « N tours » / « N passages » restent annoncés avec leur unité.
 
 Tests : en-tête sur deux lignes, chiffre de « N tours » à la taille de la durée ; ligne de repos présente seulement avec plusieurs tours et un repos ; alignement de « N passage(s) » et « N tours » sur le même bord gauche ; couleurs des durées ; contrôle Liste | Déroulé à la place de la puce, bascule entre les deux états ; « Abandon format » visible en pause, absent sur le dernier élément, résultat partiel marqué incomplet puis élément suivant lancé, Pause désactivé. Une suite verte ne remplace pas la validation sur iPhone.
 
@@ -38,4 +38,4 @@ Repère le cahier de recette de la Composition / de l'exécution dans le dépôt
 | B1 | Saisie du nombre de séries au clavier | Clavier iOS seul, sans feuille ni voile ; le champ reste visible ; barre : Précédent, Suivant, Fermer |
 | B2 | Suivant depuis « Séries » | Le focus passe à « Répétitions » |
 
-Livraison : classe de synchronisation A (le code rejoint D-618 à D-623). Rapport de mission dans `.github/orchestration/reports/` avec PRESERVE / CHANGE / FORBIDDEN démontrés, commit, état Git. À vérifier sur iPhone : lisibilité des en-têtes sur deux lignes, alignement du chiffre des tours et des passages, ligne de repos sur le rail, durées en gris, contrôle Liste | Déroulé et sa bascule, barre du clavier à quatre emplacements, état En pause et « Abandon format ».
+Livraison : classe de synchronisation A (le code rejoint D-618 à D-624). Rapport de mission dans `.github/orchestration/reports/` avec PRESERVE / CHANGE / FORBIDDEN démontrés, commit, état Git. À vérifier sur iPhone : lisibilité des en-têtes sur deux lignes, alignement du chiffre des tours et des passages, ligne de repos sur le rail, durées en gris, contrôle Liste | Déroulé et sa bascule, barre du clavier à quatre emplacements, état En pause et « Passer ».
