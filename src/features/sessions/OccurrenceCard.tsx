@@ -271,12 +271,28 @@ export function OccurrenceCard({
               {role}
             </Text>
           ) : null}
-          {duration !== null ? (
+          {duration !== null && hasRecovery ? (
             <Text style={styles.duration} numberOfLines={1} testID="composition-exercise-duration">
               {duration}
             </Text>
           ) : null}
+          {/* Durée centrée : place réservée à droite du nom (même texte, invisible), pour que le nom ne passe pas dessous. */}
+          {duration !== null && !hasRecovery ? (
+            <Text style={[styles.duration, styles.durationReserve]} numberOfLines={1} accessibilityElementsHidden importantForAccessibility="no">
+              {duration}
+            </Text>
+          ) : null}
         </View>
+        {/* Hermann, 03/12/2026 : « Carte d'exercice libre, la durée doit être alignée verticalement » — sans récupération affichée sur la
+            ligne 2, la durée est centrée verticalement dans la carte, à droite, comme sur la carte de format. [À droite du nom — remplacé
+            dans ce cas.] */}
+        {duration !== null && !hasRecovery ? (
+          <View style={styles.durationCentered} pointerEvents="none">
+            <Text style={styles.durationText} numberOfLines={1} testID="composition-exercise-duration">
+              {duration}
+            </Text>
+          </View>
+        ) : null}
         <View style={[styles.line, styles.workLine]} testID="composition-exercise-work-row">
           <View style={styles.prescriptionGroup} testID="composition-exercise-prescription-group">
             <Text style={[styles.prescription, summaryTone]} numberOfLines={1} testID="composition-exercise-summary">
@@ -428,6 +444,20 @@ const styles = StyleSheet.create({
     ...type.compactCardTitle,
     flexShrink: 0,
     marginLeft: spacing[8],
+    color: colors.textPrimary,
+  },
+  durationCentered: {
+    position: "absolute",
+    top: 0,
+    bottom: 0,
+    right: VALUE_RIGHT_INSET,
+    justifyContent: "center",
+  },
+  durationReserve: {
+    opacity: 0,
+  },
+  durationText: {
+    ...type.compactCardTitle,
     color: colors.textPrimary,
   },
   // Durée puis sablier de 13 (D-582), centrés verticalement sur la ligne (recette du 01/12/2026, « d582-recuperation »).
