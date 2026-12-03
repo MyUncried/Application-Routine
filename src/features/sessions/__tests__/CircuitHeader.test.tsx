@@ -165,11 +165,14 @@ describe("CircuitHeader (PRE-6 story 3.1 ; PRE-9 B.1a)", () => {
         const { onSelectNature, onChangeCount, onToggleCounter } = renderHeader({ nature: "TOURS", count: 3 });
         const host = screen.getByTestId("header-counter-nature", anyNode);
         const menu = within(host).UNSAFE_getByType(Menu);
-        expect(within(host).UNSAFE_getAllByType(RNHostView)).toHaveLength(1);
+        // Constat du 03/12/2026 : le déclencheur n'est plus hébergé dans le libellé du menu natif (`RNHostView`), qui le laissait
+        // décalé jusqu'au toucher suivant ; il est dessiné par React Native, l'hôte posé par-dessus.
+        expect(within(host).UNSAFE_queryAllByType(RNHostView)).toHaveLength(0);
+        const trigger = screen.getByTestId("header-counter-nature-trigger", anyNode);
         // L'adjectif est rendu dans le déclencheur (avec sa cible de 44) ; l'unité ne l'est pas.
-        expect(within(host).getByTestId("header-counter-adjective", anyNode).props.children).toBe("groupées");
-        expect(within(host).getByTestId("header-counter-adjective-target", anyNode)).toBeTruthy();
-        expect(within(host).queryByTestId("header-counter-unit", anyNode)).toBeNull();
+        expect(within(trigger).getByTestId("header-counter-adjective", anyNode).props.children).toBe("groupées");
+        expect(within(trigger).getByTestId("header-counter-adjective-target", anyNode)).toBeTruthy();
+        expect(within(trigger).queryByTestId("header-counter-unit", anyNode)).toBeNull();
         const modifiers = JSON.stringify(menu.props.modifiers);
         expect(modifiers).toContain("Nature du circuit");
         expect(modifiers).toContain("Séries groupées");

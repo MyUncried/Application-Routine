@@ -9714,17 +9714,21 @@ function LayoutCircuitBlock({
   // PRE-9 B.4c (COMP §7) : en-tête collant — sous la zone de contexte, ou sous l'en-tête collé du Cycle.
   const sticky = useStickyScroll();
   const stickyContainerY = offsetY === null || blockY === null ? null : offsetY + blockY;
+  const hasRevealedCards = !isCollapsed && circuit.exercises.length > 0;
   const circuitStickyRange = useMemo(
     () =>
       stickyRange({
         containerY: stickyContainerY,
         containerHeight: blockHeight,
         headerBottom,
-        bottomInset: CIRCUIT_PADDING_VERTICAL,
+        // Constat de Hermann du 03/12/2026 (capture : bande blanche sous l'en-tête collé d'un Circuit, à la place de ses cartes) : déployé,
+        // la liste des cartes mord sur la marge basse (`CIRCUIT_CARDS_BOTTOM_OVERLAP`, 14 → 10) ; l'en-tête collé s'arrêtait 4 plus haut
+        // que le bas de la dernière carte, qui dépassait sous son fond. [`CIRCUIT_PADDING_VERTICAL` dans tous les cas — remplacé.]
+        bottomInset: hasRevealedCards ? CIRCUIT_PADDING_VERTICAL - CIRCUIT_CARDS_BOTTOM_OVERLAP : CIRCUIT_PADDING_VERTICAL,
         insetBottom: CIRCUIT_GAP,
         stickTop: (sticky?.top ?? 0) + stickBelow,
       }),
-    [blockHeight, headerBottom, stickBelow, sticky, stickyContainerY],
+    [blockHeight, hasRevealedCards, headerBottom, stickBelow, sticky, stickyContainerY],
   );
   const horizontalInset = inCycle ? LAYOUT_CIRCUIT_IN_CYCLE_OUTSET : CIRCUIT_OUTSET;
   /**

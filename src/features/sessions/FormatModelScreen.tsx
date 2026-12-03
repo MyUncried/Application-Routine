@@ -1,5 +1,11 @@
-import { Button as SwiftUIButton, Host, Image as SwiftUIImage, Menu, RNHostView, Text as SwiftUIText } from "@expo/ui/swift-ui";
-import { accessibilityLabel as swiftUIAccessibilityLabel, accessibilityValue as swiftUIAccessibilityValue } from "@expo/ui/swift-ui/modifiers";
+import { Button as SwiftUIButton, Host, Image as SwiftUIImage, Menu, Text as SwiftUIText } from "@expo/ui/swift-ui";
+import {
+  accessibilityLabel as swiftUIAccessibilityLabel,
+  accessibilityValue as swiftUIAccessibilityValue,
+  contentShape as swiftUIContentShape,
+  frame as swiftUIFrame,
+  shapes as swiftUIShapes,
+} from "@expo/ui/swift-ui/modifiers";
 import * as Crypto from "expo-crypto";
 import { useFocusEffect, useLocalSearchParams, useNavigation, useRouter } from "expo-router";
 import { createContext, isValidElement, useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
@@ -3207,6 +3213,7 @@ function InlineOverlayPublisher({ setOverlay, node }: { readonly setOverlay: (no
 }
 
 function ExecutionMenu({ options, execution, onSelect }: { options: readonly ModelExecution[]; execution: ModelExecution; onSelect: (option: ModelExecution) => void }) {
+  const [size, setSize] = useState<{ readonly width: number; readonly height: number } | null>(null);
   const chip = (
     <View style={styles.chip}>
       <Text style={styles.chipText}>{t().executions[execution]}</Text>
@@ -3214,15 +3221,34 @@ function ExecutionMenu({ options, execution, onSelect }: { options: readonly Mod
     </View>
   );
   if (Platform.OS === "ios") {
+    // Constat de Hermann du 03/12/2026 (format Death by déplié en place : « À la suite » dessiné sur la ligne « Condition d'arrêt »,
+    // remis en place au premier toucher) : même cause et même remède que le choix de nature du Circuit (`CircuitNatureMenu`) et
+    // « De chaque côté » (`NativeSideOrderMenu`) — la pastille, hébergée dans le libellé du menu natif (`RNHostView matchContents`),
+    // restait décalée jusqu'à la passe SwiftUI suivante. Elle est dessinée par React Native ; l'hôte du menu natif est posé par-dessus,
+    // à sa taille, avec un libellé SwiftUI vide qui en prend toute la surface au toucher. [`RNHostView matchContents` — remplacé.]
     return (
-      <Host key={execution} matchContents testID="format-execution">
+      <View
+        collapsable={false}
+        onLayout={(event) => {
+          const { width, height } = event.nativeEvent.layout;
+          setSize((current) => (current !== null && current.width === width && current.height === height ? current : { width, height }));
+        }}
+        testID="format-execution-frame"
+      >
+        <View pointerEvents="none" accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
+          {chip}
+        </View>
+      <Host key={execution} style={StyleSheet.absoluteFill} testID="format-execution">
         <Menu
           label={
-            <RNHostView matchContents>
-              <View pointerEvents="none" accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
-                {chip}
-              </View>
-            </RNHostView>
+            <SwiftUIText
+              modifiers={[
+                ...(size === null ? [] : [swiftUIFrame({ width: size.width, height: size.height })]),
+                swiftUIContentShape(swiftUIShapes.rectangle()),
+              ]}
+            >
+              {" "}
+            </SwiftUIText>
           }
           modifiers={[swiftUIAccessibilityLabel(t().execution), swiftUIAccessibilityValue(t().executions[execution])]}
         >
@@ -3235,6 +3261,7 @@ function ExecutionMenu({ options, execution, onSelect }: { options: readonly Mod
           ))}
         </Menu>
       </Host>
+      </View>
     );
   }
   return (

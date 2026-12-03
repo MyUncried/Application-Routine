@@ -3,14 +3,16 @@ import {
   Host,
   Image as SwiftUIImage,
   Menu,
-  RNHostView,
   Text as SwiftUIText,
 } from "@expo/ui/swift-ui";
 import {
   accessibilityLabel as swiftUIAccessibilityLabel,
   accessibilityValue as swiftUIAccessibilityValue,
+  contentShape as swiftUIContentShape,
+  frame as swiftUIFrame,
+  shapes as swiftUIShapes,
 } from "@expo/ui/swift-ui/modifiers";
-import { useEffect, useRef, type ReactNode, type RefObject } from "react";
+import { useEffect, useRef, useState, type ReactNode, type RefObject } from "react";
 import { AccessibilityInfo, Platform, Pressable, StyleSheet, Text, View } from "react-native";
 
 import { CIRCUIT_NATURES, type CircuitNature } from "@/domain/sessions/circuit";
@@ -62,6 +64,8 @@ export type CircuitNatureMenuProps = {
    * (« sér… ») : la vue ne grandit pas, l'hôte non plus ; un texte qui raccourcit se réduit. À chaque
    * changement de cette clé (texte de l'unité et échelle de police), l'hôte natif est remonté
    * (`key`) et remesuré au nouveau contenu, comme au premier affichage.
+   * [Depuis le constat du 03/12/2026, le déclencheur n'est plus hébergé dans le libellé (voir `NativeNatureMenu`) : la boucle
+   * décrite ci-dessus n'existe plus ; la clé ne fait que remonter l'hôte, posé par-dessus le déclencheur.]
    */
   readonly triggerLayoutKey?: string;
   /** Android / web : panneau ouvert (état `expanded` du déclencheur). */
@@ -118,20 +122,46 @@ export function CircuitNatureMenu(props: CircuitNatureMenuProps) {
 
 type WithFocusRef = CircuitNatureMenuProps & { readonly focusRef: RefObject<View | null> };
 
+/*
+ * Constat de Hermann du 03/12/2026 (« Quand j'ouvre la séance il y a des bugs d'affichage au niveau du circuit […]. Cela se remet en
+ * place en cliquant quelque part sur l'écran en général. » ; captures : « Séries groupées » dessiné sur la première carte du Circuit ou
+ * sur le titre « Circuit ») : le déclencheur était dessiné DANS le libellé du menu natif (`RNHostView matchContents`). La vue React
+ * Native hébergée y est posée par SwiftUI (conteneur d'`@expo/ui`, recalé seulement à sa propre mise en page), puis repositionnée par
+ * React Native à chaque mise à jour de sa mise en page : elle reste décalée jusqu'à la passe SwiftUI suivante (un toucher). Même cause
+ * et même remède que « De chaque côté » (recette du 29/11, `NativeSideOrderMenu`) : le déclencheur est dessiné par React Native, à sa
+ * place dans l'en-tête ; l'hôte du menu natif est posé par-dessus, à sa taille, avec un libellé SwiftUI vide qui en prend toute la
+ * surface au toucher (`frame`, `contentShape`). Le menu reste le menu natif iOS. [Libellé du menu = `RNHostView matchContents`
+ * hébergeant le déclencheur — remplacé.]
+ */
 function NativeNatureMenu({ nature, trigger, triggerLayoutKey, onSelect, testID, focusRef }: WithFocusRef) {
   const t = strings.screens.composition.circuit.nature;
+  const [size, setSize] = useState<{ readonly width: number; readonly height: number } | null>(null);
   return (
     // Cible du focus rendu : le conteneur du menu natif (VoiceOver se pose sur son élément).
-    <View ref={focusRef} collapsable={false} testID={`${testID}-focus`}>
+    <View
+      ref={focusRef}
+      collapsable={false}
+      onLayout={(event) => {
+        const { width, height } = event.nativeEvent.layout;
+        setSize((current) => (current !== null && current.width === width && current.height === height ? current : { width, height }));
+      }}
+      testID={`${testID}-focus`}
+    >
+      <View pointerEvents="none" accessibilityElementsHidden importantForAccessibility="no-hide-descendants" testID={`${testID}-trigger`}>
+        {trigger}
+      </View>
       {/* Story 7.9 : hôte remonté quand le texte du déclencheur change (voir `triggerLayoutKey`). */}
-      <Host key={triggerLayoutKey} matchContents testID={testID}>
+      <Host key={triggerLayoutKey} style={StyleSheet.absoluteFill} testID={testID}>
         <Menu
           label={
-            <RNHostView matchContents>
-              <View pointerEvents="none" accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
-                {trigger}
-              </View>
-            </RNHostView>
+            <SwiftUIText
+              modifiers={[
+                ...(size === null ? [] : [swiftUIFrame({ width: size.width, height: size.height })]),
+                swiftUIContentShape(swiftUIShapes.rectangle()),
+              ]}
+            >
+              {" "}
+            </SwiftUIText>
           }
           modifiers={[swiftUIAccessibilityLabel(t.accessibilityLabel), swiftUIAccessibilityValue(natureAccessibilityValue(nature))]}
         >
