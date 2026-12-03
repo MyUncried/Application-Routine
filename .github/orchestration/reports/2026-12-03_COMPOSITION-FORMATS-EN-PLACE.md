@@ -76,7 +76,7 @@ D-626 = D-636, D-627 = D-644, D-628 = D-645.
 |---|---|---|
 | Hôte du format en place, carte de format, exercice déplié, pose d'un format, contrôle Liste \| Déroulé | `1d5de0e41` | voir ci-dessous |
 | Documentation classe B | `981437605` | registre ch07 (D-643 corrigée, D-644, D-645, réponse sous D-642), DSF §4–§5, ch13 |
-| Mouvement déployé sous sa ligne, durée sur la carte d'exercice | (commit suivant) | segments de tableau ; durée estimée |
+| Mouvement déployé sous sa ligne, durée sur la carte d'exercice, ce rapport | `887a26917` | segments de tableau ; durée estimée |
 
 - **Carte de format** (`FormatCard.tsx`) : un Circuit issu d'un format (modèle d'origine) est une carte de la liste — vignette (motif
   existant de la fenêtre Formats, `FormatModelThumbnail`), nom, résumé (« 3 tours · à la suite · 2 mouvements », « Buy-in … + 2 mouvements »),
@@ -130,12 +130,20 @@ D-626 = D-636, D-627 = D-644, D-628 = D-645.
 `13627:24347`, `13590:24362`, `13608:24324`, `13677:24309`, `13705:24401` (captures Figma). Les autres écrans de format suivent le même
 gabarit (carte, réglages, tableau, mouvement déployé) servi par le même composant ; « Même modèle » signifie : non capturé, gabarit commun.
 
-### Écarts restants (à corriger dans un lot suivant)
+### Écarts restants — justification
 
-1. Ligne 2 de la carte d'exercice au format Figma (« 3 séries var. · 10 rép. · 2 côtés »).
-2. Séries identiques présentées en tableau d'une ligne dans la feuille (et donc dans l'exercice déplié).
-3. Bande de déroulé des séries sous l'en-tête de l'exercice déplié.
-4. Durée modifiable (bleue) sur la carte AMRAP ; « sans limite » sur la carte For time.
+1. **Ligne 2 de la carte d'exercice** (« 3 séries var. · 10 rép. · 2 côtés ») — **À CLARIFIER** : les écrans emploient deux règles
+   différentes pour la même carte (« 3 séries var. · 10 rép. » sur `13531:24258`, « 3 séries variables · 28 rép. » — total — sur
+   `13531:24738`, « 45″ · 2 côtés » sans nombre de séries) ; écrire ce libellé imposerait de choisir une règle de prescription non
+   décidée. La prescription existante (D-582) est gardée ; la durée estimée, elle, est livrée.
+2. **Séries identiques en tableau d'une ligne** (`13547:24251`, `13543:24368`) — **hors périmètre de D-644** : D-644 (ex-D-627) dit « mêmes
+   champs que la feuille existante, seul le conteneur change » ; la présentation des séries identiques en tableau changerait la feuille
+   elle-même (aussi hors Composition). À décider par Hermann (lot de la feuille).
+3. **Bande de déroulé des séries de l'exercice déplié** (`13531:24738`) — **À CLARIFIER** : aucun calcul de déroulé d'un exercice seul
+   n'existe (`formatTimeline` ne couvre que les modèles de format) ; la créer serait une règle nouvelle.
+4. **Durée bleue (modifiable) sur la carte AMRAP, « sans limite » sur la carte For time** (`13590:24362`, `13677:24309`) — **À CLARIFIER** :
+   la Durée (AMRAP) et le Temps limite (For time) se règlent dans la carte dépliée (lignes existantes) ; les rendre modifiables depuis la
+   carte repliée ajoute une interaction non décrite (D-645 n'en parle pas). Durée calculée affichée en attendant.
 
 ## Tests
 
