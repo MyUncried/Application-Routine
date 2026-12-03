@@ -169,6 +169,7 @@ import {
   INLINE_OPTION_CONTENT_HEIGHT,
   INLINE_OPTION_CONTENT_RADIUS,
   INLINE_OPTION_WIDTHS,
+  InlineSegmentedSizeContext,
   SegmentedControl,
   inlineChevronFrameStyle,
   inlineLabelStyle,
@@ -569,6 +570,15 @@ const PHASE_STRUCTURE_FIXED = true;
 /** D-608 (D-573 point 5, Figma `13269:26160`) : lignes de 38 dans la modale de l'exercice libre (44 ailleurs, Q42). */
 export const FREE_ROW_HEIGHT = 38;
 const FreeLayoutContext = createContext(false);
+/**
+ * Hermann, 03/12/2026 (affichage) : « La hauteur des lignes et des contrôles des paramètres d'exécution des mouvements doit être
+ * identique à celle des paramètres globaux » — mouvement déployé d'un format en place (`frameless`) : lignes de 30 (+ trait = 31,
+ * comme les lignes des paramètres globaux), segmentés de 26 (options de 20), pastilles de 24. Ailleurs : inchangé.
+ */
+const CompactRowsContext = createContext(false);
+const COMPACT_ROW_HEIGHT = 30;
+const COMPACT_SEGMENTED_SIZE = { height: 26, optionHeight: 20 } as const;
+const COMPACT_PILL_HEIGHT = 24;
 // [`PHASE_OPTION_OPEN_WIDTH` (150, réglage − | n phases | chevron | + ouvert) — retiré le 06/11/2026 :
 // la saisie au clavier garde la largeur de repos.]
 
@@ -2429,7 +2439,7 @@ export function ExecutionParametersSheet({
           invalid={invalid}
           toVerify={profileDefault}
           hitSlop={VALUE_PILL_HIT_SLOP}
-          style={styles.valuePill}
+          style={frameless ? [styles.valuePill, { minHeight: COMPACT_PILL_HEIGHT, paddingVertical: 0 }] : styles.valuePill}
           valueStyle={styles.valuePillText}
           entryGeneration={keyboard.entryGeneration}
           testID={testID}
@@ -3802,6 +3812,8 @@ export function ExecutionParametersSheet({
                     bouton Annuler ; les valeurs restent dans le Brouillon de la Feuille.
                     Non accessible : n'altère pas le parcours VoiceOver des lignes. */}
                 <FreeLayoutContext.Provider value={freeFormat}>
+                <CompactRowsContext.Provider value={frameless}>
+                <InlineSegmentedSizeContext.Provider value={frameless ? COMPACT_SEGMENTED_SIZE : null}>
                 {/* Point B du 26/11/2026 : champ actif agrandi dans la modale. Recette iPhone du 27/11/2026 (matin), Hermann :
                     « Exercice libre, modale paramètres d'exécution : le focus sur les champs ne respecte pas ce format » — aussi dans
                     la page « Exercice libre » (standard unique du focus). [Page sans agrandissement ni liseré — remplacé.] */}
@@ -4314,6 +4326,8 @@ export function ExecutionParametersSheet({
                 </Pressable>
                 </KeyboardAccessoryContext.Provider>
                 </KeyboardFieldGrowContext.Provider>
+                </InlineSegmentedSizeContext.Provider>
+                </CompactRowsContext.Provider>
                 </FreeLayoutContext.Provider>
               </SheetMotionScrollView>
             </SheetMotionView>
@@ -4641,7 +4655,8 @@ function Row({
   // manière générale toutes les lignes sans exception de toutes les modales des paramètres d'exécution de tous les formats doivent
   // avoir la même hauteur. ») : une seule hauteur de ligne (44), exercice libre compris. [D-608 (D-573 point 5) : lignes de 38 dans
   // la page de l'exercice libre (`rowFree`) — remplacé.]
-  const rowStyle = styles.row;
+  const compactRows = useContext(CompactRowsContext);
+  const rowStyle = compactRows ? [styles.row, { minHeight: COMPACT_ROW_HEIGHT }] : styles.row;
   const labelText = labelNode ?? (
     <Text
       style={[styles.label, longLabel ? styles.longLabel : null]}

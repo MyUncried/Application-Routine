@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import { createContext, useContext, useEffect, useRef, useState, type ReactNode } from "react";
 import {
   Animated,
   Pressable,
@@ -111,6 +111,12 @@ const INLINE_RADIUS = 8;
 /** Option : hauteur 26, rayon 5 ; écart libellé–chevron 4. */
 const INLINE_OPTION_HEIGHT = dimensions.parametersSheet.fieldHeight;
 const INLINE_OPTION_RADIUS = 5;
+/**
+ * Hermann, 03/12/2026 (affichage) : « La hauteur des lignes et des contrôles des paramètres d'exécution des mouvements doit être
+ * identique à celle des paramètres globaux » — variante `inline` compacte fournie par l'hôte (mouvement déployé d'un format en
+ * place) : hauteur du cadre et des options. Sans fournisseur : géométrie inchangée.
+ */
+export const InlineSegmentedSizeContext = createContext<{ readonly height: number; readonly optionHeight: number } | null>(null);
 const INLINE_CONTENT_GAP = 4;
 /** Libellés Inter 12/16 (regular non sélectionné, Semi Bold sélectionné) ; 10 en police réduite (Enchainement, FR-17). */
 // Recette iPhone du 28/11/2026, Hermann : textes à 13 (`type.parametersText`), police réduite comprise. [12 et 10 — remplacé.]
@@ -272,7 +278,9 @@ export function SegmentedControl<T extends string>({
   const selectedFlagged =
     inline && foundIndex >= 0 && Boolean(options[foundIndex]?.invalid || options[foundIndex]?.toVerify);
   const showIndicator = value !== null && (parameters || inline ? foundIndex >= 0 : true) && !selectedOwnSurface && !selectedFlagged;
-  const inlineHeight = height ?? INLINE_HEIGHT;
+  const inlineSize = useContext(InlineSegmentedSizeContext);
+  const inlineOptionHeight = inlineSize?.optionHeight ?? INLINE_OPTION_HEIGHT;
+  const inlineHeight = height ?? inlineSize?.height ?? INLINE_HEIGHT;
   const selectedIndex = Math.max(0, foundIndex);
   // `useState` (jamais `useRef(...).current`) : l'instance `Animated.Value`
   // reste stable entre rendus, mais n'est jamais lue via un ref pendant le
@@ -310,7 +318,7 @@ export function SegmentedControl<T extends string>({
   // Variante « Paramètres » : les cadres absolus suivent la hauteur RÉELLE du
   // conteneur (texte agrandi), au lieu de la hauteur fixe standard.
   const segmentHeight = inline
-    ? INLINE_OPTION_HEIGHT
+    ? inlineOptionHeight
     : parameters
       ? Math.max(0, containerSize.height - borderWidth * 2 - padding * 2)
       : dimensions.segmentedControl.segmentHeight;
@@ -323,7 +331,7 @@ export function SegmentedControl<T extends string>({
   // basse), marges haute et basse désormais rigoureusement égales.
   // RC-15 : cadre plus haut que 32 (34) — options de 26 centrées dans la hauteur intérieure.
   const indicatorTop = inline
-    ? padding + (inlineHeight - padding * 2 - INLINE_OPTION_HEIGHT) / 2
+    ? padding + (inlineHeight - padding * 2 - inlineOptionHeight) / 2
     : parameters
       ? padding
       : (dimensions.segmentedControl.height -
@@ -449,7 +457,7 @@ export function SegmentedControl<T extends string>({
           ) : null;
           const chevronInteractive = Boolean(option.chevron && onChevronPress && !readOnly && !option.disabled);
           return (
-            <View key={option.value} style={[styles.inlineOption, { width: option.width ?? optionWidth }]}>
+            <View key={option.value} style={[styles.inlineOption, { width: option.width ?? optionWidth, height: inlineOptionHeight }]}>
               {flag !== null && !option.ownSurface ? (
                 <View
                   pointerEvents="none"
