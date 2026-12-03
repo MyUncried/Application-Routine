@@ -9874,11 +9874,13 @@ function LayoutCircuitBlock({
             timeline={
               context.view === "TIMELINE" && !ghost ? (
                 // Hermann, 03/12/2026 (affichage) : « La couleur de fond du cadre dans la zone du déroulé doit être la couleur claire du
-                // format » — `formatModelColors(…).background`, même teinte que la carte dépliée.
+                // format » — `formatModelColors(…).background`, même teinte que la carte dépliée. Puis, même jour : « La couleur du fond
+                // de la zone de déroulé d'un format doit être la variante claire de la couleur du format » — la carte étant désormais
+                // teintée repliée comme dépliée, variante éclaircie de cette teinte (moitié blanc) [auparavant la teinte elle-même].
                 <CircuitFormatTimeline
                   circuit={circuit}
                   testID={`${testID}-timeline`}
-                  containerStyle={[styles.formatCardTimeline, { backgroundColor: formatModelColors(formatModel).background }]}
+                  containerStyle={[styles.formatCardTimeline, { backgroundColor: lightenHex(formatModelColors(formatModel).background, 0.5) }]}
                 />
               ) : null
             }
@@ -11625,3 +11627,15 @@ const styles = StyleSheet.create({
  * absent), indisponible selon le traitement existant (« Un circuit » du menu du Catalogue,
  * `CatalogueCreateOptions`) : atténuée, inactive, nom accessible suivi de « indisponible ».
  */
+
+/** Variante claire d'une couleur `#RRGGBB` : mélange avec le blanc (`ratio` de blanc, 0 à 1). Affichage seul (Hermann, 03/12/2026). */
+function lightenHex(hex: string, ratio: number): string {
+  const value = Number.parseInt(hex.slice(1), 16);
+  const channel = (shift: number) => {
+    const component = (value >> shift) & 0xff;
+    return Math.round(component + (255 - component) * ratio)
+      .toString(16)
+      .padStart(2, "0");
+  };
+  return `#${channel(16)}${channel(8)}${channel(0)}`;
+}
