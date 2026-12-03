@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { Fragment, useEffect, useRef, useState } from "react";
 import { Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 import { Gesture, GestureDetector } from "react-native-gesture-handler";
 
@@ -102,7 +102,30 @@ export type RowKit = {
   readonly onReveal: (id: string | null) => void;
   /** Préfixe des identifiants de test d'une ligne. */
   readonly rowTestID: (index: number) => string;
+  /**
+   * D-645 (Hermann, 03/12/2026 ; Figma `13650:24348`, `13608:24324`, `13705:24401`) : format déplié dans la Composition — réglages du
+   * mouvement déployés sous SA ligne, pleine largeur du bloc (`null` : ligne non déployée). Absent : rendu du bloc inchangé.
+   */
+  readonly expanded?: (index: number) => React.ReactNode | null;
 };
+
+/**
+ * D-645 (03/12/2026) : lignes d'un bloc découpées après chaque ligne déployée ; chaque segment garde la mise en page du bloc (noms,
+ * colonnes), le contenu déployé est posé entre deux segments, pleine largeur. Sans ligne déployée : un seul segment (rendu inchangé).
+ */
+function rowSegments(rows: readonly BlockRow[], kit: RowKit): { readonly from: number; readonly rows: readonly BlockRow[]; readonly after: React.ReactNode | null }[] {
+  const segments: { from: number; rows: BlockRow[]; after: React.ReactNode | null }[] = [{ from: 0, rows: [], after: null }];
+  rows.forEach((row, local) => {
+    const current = segments[segments.length - 1]!;
+    current.rows.push(row);
+    const after = kit.expanded?.(row.index) ?? null;
+    if (after !== null && local < rows.length) {
+      current.after = after;
+      segments.push({ from: local + 1, rows: [], after: null });
+    }
+  });
+  return segments.filter((segment, at) => at === 0 || segment.rows.length > 0 || segment.after !== null);
+}
 
 /** Appui long avant le déplacement d'une ligne (même délai que l'appui long des anciennes cartes, constat du 06/11/2026). */
 const ROW_LONG_PRESS_MS = 500;
@@ -218,6 +241,7 @@ export function ForTimeBlocks({
   revealedId,
   onReveal,
   cell,
+  expanded,
 }: {
   readonly movements: readonly ModelMovement[];
   readonly answers: ModelAnswers;
@@ -236,10 +260,13 @@ export function ForTimeBlocks({
   readonly revealedId: string | null;
   readonly onReveal: (id: string | null) => void;
   readonly cell: CellBinding;
+  /** D-645 (03/12/2026) : mouvement déployé sous sa ligne (format déplié dans la Composition). */
+  readonly expanded?: (index: number) => React.ReactNode | null;
 }) {
   const kit: RowKit = {
     movementOf,
     mode: (item) => item.values.mode,
+    ...(expanded !== undefined ? { expanded } : {}),
     onOpenParameters,
     onOpenSheet,
     onRemove,
@@ -404,19 +431,22 @@ export function SeriesBlock({
       },
     };
   };
+  const segments = rowSegments(rows, kit);
   return (
     <View style={styles.block} testID={testID}>
+      {segments.map((segment, s) => (
+      <Fragment key={s}>
       <View style={styles.blockRow}>
         {/* Noms : en-tête (titre, « + Ajouter ») puis photo, nom et ligne des paramètres de chaque ligne. */}
         <View style={styles.names}>
-          <BlockHeader title={title} onAdd={onAdd} addDisabled={addDisabled} addLeft={addLeft} {...(addText !== undefined ? { addText } : {})} testID={testID} />
-          {rows.map(({ item, index }, local) => (
+          {s === 0 ? <BlockHeader title={title} onAdd={onAdd} addDisabled={addDisabled} addLeft={addLeft} {...(addText !== undefined ? { addText } : {})} testID={testID} /> : null}
+          {segment.rows.map(({ item, index }, at) => { const local = segment.from + at; return (
             <GestureDetector key={item.exercise.id} gesture={gesture(local)}>
               <View style={moved(local)}>
                 <NameRow item={item} index={index} first={local === 0} last={local === rows.length - 1} kit={kit} lifted={lifted(local)} swipeEnabled={!dragging} />
               </View>
             </GestureDetector>
-          ))}
+          ); })}
         </View>
         {empty ? null : (
           <>
@@ -435,6 +465,7 @@ export function SeriesBlock({
               testID={`${testID}-columns`}
             >
               <View>
+                {s === 0 ? (
                 <View style={styles.headLine} testID={`${testID}-head`}>
                   {columns.map((at) => (
                     <View key={at} style={styles.column}>
@@ -444,27 +475,30 @@ export function SeriesBlock({
                     </View>
                   ))}
                 </View>
-                {rows.map(({ item, index }, local) => (
+                ) : null}
+                {segment.rows.map(({ item, index }, at) => { const local = segment.from + at; return (
                   <View key={item.exercise.id} style={[styles.valueLine, moved(local)]} testID={`${kit.rowTestID(index)}-values`}>
                     <View style={styles.separator} pointerEvents="none" />
                     {columns.map((at) => (
                       <ValueColumn key={at} item={item} index={index} at={at} mode={kit.mode(item)} heading={heading(at)} access={access} onChange={onChange} bind={bind} />
                     ))}
                   </View>
-                ))}
+                ); })}
               </View>
             </ScrollView>
             {count > VISIBLE_COLUMNS && atEnd ? (
               <View style={styles.triangleBefore} pointerEvents="none" accessibilityElementsHidden importantForAccessibility="no" testID={`${testID}-more-before`} />
             ) : null}
             <View style={styles.gutter}>
+              {s === 0 ? (
               <View style={styles.header}>
                 {count > VISIBLE_COLUMNS && !atEnd ? (
                   <View style={styles.triangle} accessibilityElementsHidden importantForAccessibility="no" testID={`${testID}-more`} />
                 ) : null}
               </View>
-              {rows.map(({ item }, local) => (
-                <View key={item.exercise.id} style={[styles.gutterLine, moved(local)]}>
+              ) : null}
+              {segment.rows.map(({ item }, at) => (
+                <View key={item.exercise.id} style={[styles.gutterLine, moved(segment.from + at)]}>
                   <View style={styles.separator} pointerEvents="none" />
                 </View>
               ))}
@@ -472,6 +506,9 @@ export function SeriesBlock({
           </>
         )}
       </View>
+      {segment.after}
+      </Fragment>
+      ))}
     </View>
   );
 }
@@ -513,21 +550,25 @@ export function DimensionBlock({
 }) {
   const empty = rows.length === 0;
   const { gesture, moved, lifted, dragging } = useRowDrag(rows, kit, testID);
+  const segments = rowSegments(rows, kit);
   return (
     <View style={styles.block} testID={testID}>
+      {segments.map((segment, s) => (
+      <Fragment key={s}>
       <View style={styles.blockRow}>
         <View style={styles.names}>
-          <BlockHeader title={title} onAdd={onAdd} addDisabled={addDisabled} addLeft={addLeft} {...(addText !== undefined ? { addText } : {})} testID={testID} />
-          {rows.map(({ item, index }, local) => (
+          {s === 0 ? <BlockHeader title={title} onAdd={onAdd} addDisabled={addDisabled} addLeft={addLeft} {...(addText !== undefined ? { addText } : {})} testID={testID} /> : null}
+          {segment.rows.map(({ item, index }, at) => { const local = segment.from + at; return (
             <GestureDetector key={item.exercise.id} gesture={gesture(local)}>
               <View style={moved(local)}>
                 <NameRow item={item} index={index} first={local === 0} last={local === rows.length - 1} kit={kit} lifted={lifted(local)} swipeEnabled={!dragging} />
               </View>
             </GestureDetector>
-          ))}
+          ); })}
         </View>
         {empty ? null : (
           <View style={styles.dimensions}>
+            {s === 0 ? (
             <View style={styles.headLine} testID={`${testID}-head`}>
               {heads.map((head, at) => (
                 <View key={at} style={styles.column}>
@@ -537,7 +578,8 @@ export function DimensionBlock({
                 </View>
               ))}
             </View>
-            {rows.map((row, local) => (
+            ) : null}
+            {segment.rows.map((row, at) => { const local = segment.from + at; return (
               <View key={row.item.exercise.id} style={[styles.valueLine, moved(local, styles.liftedWide)]} testID={`${kit.rowTestID(row.index)}-values`}>
                 <View style={[styles.separator, styles.separatorWide]} pointerEvents="none" />
                 {columns(row).map((node, at) => (
@@ -546,10 +588,13 @@ export function DimensionBlock({
                   </View>
                 ))}
               </View>
-            ))}
+            ); })}
           </View>
         )}
       </View>
+      {segment.after}
+      </Fragment>
+      ))}
     </View>
   );
 }
