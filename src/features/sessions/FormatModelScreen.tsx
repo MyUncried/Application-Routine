@@ -615,8 +615,10 @@ export function FormatModelScreen({ stage: initialStage, model: chosenModel, onC
   // Niveau des cartes. Sans service du Catalogue (tests), relecture des choix de mouvements.
   const [entries, setEntries] = useState<readonly MovementCatalogueEntry[]>([]);
   useEffect(() => {
-    // D-642 (03/12/2026) : déplié en place, aucun mode catalogue (page du format) : entrées non lues.
-    if (!service.supportsMovementSearch || inline !== undefined) return;
+    // [D-642 (03/12/2026) : déplié en place, entrées non lues — remplacé le 03/12/2026, Hermann : « Dans le tableau des mouvements je ne
+    // vois que des carrés gris, les images des mouvements ne sont pas affichées, et cliquer dessus n'ouvre pas la fiche du mouvement » :
+    // les entrées portent les médias et la fiche (`movementOf`) ; lues aussi en place.]
+    if (!service.supportsMovementSearch) return;
     let cancelled = false;
     const catalogue = service.movementCatalogue ?? null;
     const read: Promise<readonly MovementCatalogueEntry[]> =
