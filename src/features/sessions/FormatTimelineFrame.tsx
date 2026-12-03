@@ -197,5 +197,7 @@ const styles = StyleSheet.create({
   legend: { flexDirection: "row", flexWrap: "wrap", columnGap: 16, rowGap: 4, marginTop: 2 },
   legendItem: { flexDirection: "row", alignItems: "center", gap: 6 },
   legendSwatch: { width: 10, height: 10, borderRadius: 2 },
-  legendText: { fontFamily: "Inter_400Regular", fontSize: 13, lineHeight: 16, color: LABEL },
+  // Hermann, 03/12/2026 (affichage) : « réduis la taille de police du texte de la légende, il doit être égal à la taille du texte
+  // « mouvement » du tableau des mouvements » — 12/15 comme `headText` de `FormatTables` [13/16 auparavant].
+  legendText: { fontFamily: "Inter_400Regular", fontSize: 12, lineHeight: 15, color: LABEL },
 });
