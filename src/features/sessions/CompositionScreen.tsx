@@ -9877,6 +9877,23 @@ function LayoutCircuitBlock({
             title={circuit.name ?? circuitDisplayTitle(circuit) ?? formatModelName(formatModel, circuit.exercises.length)}
             summary={formatCardSummary(formatModel, circuit)}
             duration={formatLayoutDuration([{ kind: "CIRCUIT", circuit }])}
+            // Écart 4 (03/12/2026, Figma `13531:24258`, `13677:24309`) : réglage de durée du format porteur, modifiable sur la carte
+            // (même réglage et même case de saisie en place que l'en-tête de Circuit porteur).
+            {...(() => {
+              const carrier = withCarrierEditor(
+                carrierHeaderOf(circuit, () => context.onEditCarrierDuration(circuit), circuit.format?.key === "EMOM" && hasEmomOverflow),
+                context.carrierDurationEditor(circuit.id),
+              );
+              if (carrier?.duration == null || carrier.onPressDuration === undefined) return {};
+              return {
+                setting: {
+                  text: carrier.duration.text,
+                  onPress: carrier.onPressDuration,
+                  ...(carrier.editor !== undefined ? { editor: carrier.editor } : {}),
+                  ...(carrier.durationAccessibilityLabel !== undefined ? { accessibilityLabel: carrier.durationAccessibilityLabel } : {}),
+                },
+              };
+            })()}
             expanded={expandedFormat !== undefined}
             onPress={() => {
               if (context.circuitActions.revealedId === circuit.id) context.circuitActions.onReveal(null);

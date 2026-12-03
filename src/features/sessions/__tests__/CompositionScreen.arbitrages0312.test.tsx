@@ -16,6 +16,7 @@ import type { ReferentialService } from "@/features/reference-data/ReferentialSe
 import { ReferentialServiceContext } from "@/features/reference-data/ReferentialServiceContext";
 import { CompositionScreen } from "@/features/sessions/CompositionScreen";
 import { SessionDraftContext, type SessionDraftContextValue, type SessionDraftUpdate } from "@/features/sessions/SessionDraftContext";
+import { strings } from "@/shared/i18n";
 import { TestSafeAreaProvider } from "@/shared/ui/TestSafeAreaProvider";
 
 /**
@@ -371,5 +372,34 @@ describe("Écart 3 (03/12/2026, Figma 13531:24738) — barre de déroulé d'un e
     fireEvent.press(screen.getByTestId("composition-view-control", hidden));
     const strip = screen.getByTestId("composition-exercise-series-strip-m1", hidden);
     expect(within(strip).getAllByText("10", hidden)).toHaveLength(3);
+  });
+});
+
+describe("Écart 4 (03/12/2026) — durée réglable sur la carte de format", () => {
+  it("AMRAP : durée en bleu, modifiable sur la carte par la saisie en place (même réglage que la carte dépliée)", async () => {
+    await renderComposition(
+      draftOf(
+        [{ id: "ca", repeatCount: 1, nature: "TOURS", exercises: ["a1"], originModel: "AMRAP", format: { key: "AMRAP", settings: { blockSeconds: 720 } } }],
+        [{ ...exercise("a1"), executionParameters: repetitionParameters(10, 1) }],
+      ),
+    );
+    const setting = screen.getByTestId("composition-layout-circuit-ca-format-card-setting", hidden);
+    expect(within(setting).getByTestId("composition-layout-circuit-ca-format-card-duration", hidden).props.children).toMatch(/12/);
+    fireEvent.press(setting);
+    // Case de saisie en place existante, posée dans la carte à la place de la valeur, sur le réglage « Durée » du porteur (blockSeconds) —
+    // même chemin que l'en-tête de Circuit porteur (application couverte par CircuitHeaderCarrier.c4 et CarrierDurationSheet).
+    const card = screen.getByTestId("composition-layout-circuit-ca-format-card", hidden);
+    const input = within(card).getByTestId("carrier-duration-input", hidden);
+    expect(input.props.accessibilityLabel).toBe(strings.screens.composition.carrier.durationLabels.blockSeconds);
+  });
+
+  it("For time sans plafond : « sans limite » sur la carte", async () => {
+    await renderComposition(
+      draftOf(
+        [{ id: "cf", repeatCount: 3, nature: "SERIES", exercises: ["f1"], originModel: "FOR_TIME", format: { key: "FOR_TIME", settings: { restBetweenRoundsSeconds: 0 } } }],
+        [{ ...exercise("f1"), executionParameters: repetitionParameters(10, 3) }],
+      ),
+    );
+    expect(screen.getByTestId("composition-layout-circuit-cf-format-card-duration", hidden).props.children).toBe("sans limite");
   });
 });
