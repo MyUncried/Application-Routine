@@ -3556,3 +3556,10 @@ Décision de Hermann (écrans Figma « Exercice libre déplié, séries variable
 - Le contenu exact et la mise en page du dépliage sont ceux des écrans de référence. La carte repliée reste la carte D-617.
 - Aucun changement de stockage ni de calcul.
 
+## Composition — poser et définir un format sans quitter la composition (03/12/2026) — D-628
+
+Décision de Hermann du 03/12/2026, classe B (énoncé textuel).
+
+- **D-628.** Lorsqu'un format est choisi, il est posé sur la composition, déplié, et il fait alors définir ses paramètres globaux, choisir les mouvements, puis définir leurs paramètres, dans la composition, sans en sortir.
+- S'applique à tous les formats posés depuis la Composition. Les écrans de référence sont ceux de la rangée des écrans de Composition (format déplié, exercice déplié, création d'un format). Complète D-627 (carte dépliée dans la liste). Les règles, calculs et le stockage des formats sont inchangés.
+

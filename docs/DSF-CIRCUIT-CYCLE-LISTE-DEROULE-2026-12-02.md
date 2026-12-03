@@ -40,3 +40,8 @@ Rail et repères : rail `#7A7A80` de 1,33 pt, repères en rond de 9 pt (trait de
 ## 6. Portée des écrans de référence et réutilisation (D-625, corrigée le 03/12/2026)
 
 Les écrans de Composition du Prototype MVP sont la cible à développer tels qu'ils sont dessinés, contenu des cartes et présentation des formats compris. On réutilise les composants, tableaux, règles, calculs et le stockage existants sans les réécrire, et on change leur présentation ou leur conteneur pour atteindre l'écran. Un écart entre l'écran et le code est un travail à faire, non une note ; aucun arrêt pour cause de refonte. La carte D-617 reste la carte repliée de référence là où l'écran ne la modifie pas.
+
+## 7. Poser et définir un format sans quitter la composition (D-628, 03/12/2026)
+
+Lorsqu'un format est choisi, il est posé sur la composition, déplié ; il fait alors définir ses paramètres globaux, choisir les mouvements puis définir leurs paramètres, dans la composition, sans en sortir.
+
