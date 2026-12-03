@@ -199,5 +199,6 @@ const styles = StyleSheet.create({
   legendSwatch: { width: 10, height: 10, borderRadius: 2 },
   // Hermann, 03/12/2026 (affichage) : « réduis la taille de police du texte de la légende, il doit être égal à la taille du texte
   // « mouvement » du tableau des mouvements » — 12/15 comme `headText` de `FormatTables` [13/16 auparavant].
-  legendText: { fontFamily: "Inter_400Regular", fontSize: 12, lineHeight: 15, color: LABEL },
+  // Hermann, 03/12/2026 : « Réduis encore la taille du texte de la légende » — 11/14 [12/15 auparavant].
+  legendText: { fontFamily: "Inter_400Regular", fontSize: 11, lineHeight: 14, color: LABEL },
 });
