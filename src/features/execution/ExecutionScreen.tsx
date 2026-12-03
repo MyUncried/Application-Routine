@@ -1272,9 +1272,9 @@ export function ExecutionScreen({
         .join(" · ") || null,
   };
   // Média plein écran (02/12/2026) : la barre de commandes (Son, Réinitialiser, Pause, Suivant, Voix) est rendue telle quelle dans
-  // l'écran et dans le cadre flottant du plein écran ; son contenu est inchangé.
-  const commandButtons = (
-    <>
+  // l'écran et dans le cadre flottant du plein écran ; son contenu est inchangé. Recette du 02/12/2026 (me-plein-ecran c) : Son,
+  // commandes centrales et Voix sont trois parties, pour que le cadre flottant pose Son et Voix à ses bords.
+  const soundToggle = (
         <Pressable
           onPress={toggleSound}
           accessibilityRole="switch"
@@ -1286,6 +1286,9 @@ export function ExecutionScreen({
         >
           <Image source={soundEnabled ? ICONS.soundOn : ICONS.soundOff} style={styles.toggleIcon} contentFit="contain" />
         </Pressable>
+  );
+  const centerCommands = (
+    <>
         {paused || atStopPoint ? (
           <IconCommand
             label={t.commands.stop}
@@ -1445,6 +1448,9 @@ export function ExecutionScreen({
           testID="execution-next-command"
         />
         )}
+    </>
+  );
+  const voiceToggle = (
         <Pressable
           onPress={toggleVoice}
           accessibilityRole="switch"
@@ -1456,6 +1462,12 @@ export function ExecutionScreen({
         >
           <Image source={voiceEnabled ? ICONS.voiceOn : ICONS.voiceOff} style={styles.toggleIcon} contentFit="contain" />
         </Pressable>
+  );
+  const commandButtons = (
+    <>
+      {soundToggle}
+      {centerCommands}
+      {voiceToggle}
     </>
   );
   const body = (
@@ -1854,7 +1866,7 @@ export function ExecutionScreen({
 
       {/* Média plein écran (CONCEPTION § 7 et § 8, D-627 ; décisions de Hermann du 02/12/2026) : écran KODJO plein écran contenant le
           lecteur natif, avec le cadre flottant d'Exécution qui reprend cette même barre de commandes. */}
-      <ExecutionMediaFullscreen media={media} frame={floatingFrame} commands={commandButtons} />
+      <ExecutionMediaFullscreen media={media} frame={floatingFrame} commands={{ leading: soundToggle, center: centerCommands, trailing: voiceToggle }} />
 
       {/* PRE-11 (T1) : Clôture bloquante d'un élément formaté (D3), modèle « Résultat de série » (Figma 8937:35362). */}
       {/* PRE-11, correction 4 : plus de feuille en fin normale (affichage du temps final) ; seule la borne qui interrompt une

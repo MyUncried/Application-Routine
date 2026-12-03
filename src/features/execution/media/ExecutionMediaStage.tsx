@@ -20,6 +20,11 @@ const t = strings.execution.media;
  * - pagination discrète (position annoncée) ;
  * - vidéo à l'arrêt : bouton Lecture central (demi-écran), qui disparaît dès que la lecture commence (D-216) ;
  * - bouton d'extension (coin bas droit) : ouvre le plein écran en demi-écran, le ferme en plein écran (« Fermer ») ;
+ * - plein écran (recette du 02/12/2026, me-plein-ecran a et d) : le média occupe tout l'écran, ratio conservé ; Fermer et la
+ *   pagination restent au-dessus de la barre média (`chromeBottom`). Toucher la vidéo la met en pause ou la relance (me-plein-ecran
+ *   h, Hermann : « appuyer sur la vidéo devrait l'arrêter, appuyer de nouveau devrait la relancer ») ;
+ * - analyse d'image d'iOS désactivée sur la vidéo (`allowsVideoFrameAnalysis`, « Texte en direct ») : son bouton, en bas à
+ *   droite de la vidéo à l'arrêt, n'est pas une commande KODJO (me-plein-ecran f) ;
  * - média illisible : état d'erreur discret à sa place ; flèches et pagination restent disponibles (§ 10).
  */
 export function ExecutionMediaStage({
@@ -31,7 +36,9 @@ export function ExecutionMediaStage({
   variant,
   onStep,
   onPlay,
+  onTogglePlay,
   onFullscreen,
+  chromeBottom = 0,
   testID,
 }: {
   readonly item: ExecutionMediaItem;
@@ -43,8 +50,12 @@ export function ExecutionMediaStage({
   readonly variant: "half" | "full";
   readonly onStep: (delta: -1 | 1) => void;
   readonly onPlay: () => void;
+  /** Plein écran : toucher la vidéo met en pause ou relance. */
+  readonly onTogglePlay?: () => void;
   /** Absent : pas de bouton d'extension. */
   readonly onFullscreen?: () => void;
+  /** Plein écran : hauteur occupée en bas par la barre média superposée (Fermer et pagination restent au-dessus). */
+  readonly chromeBottom?: number;
   readonly testID: string;
 }) {
   const label = item.kind === "VIDEO" ? t.video(index + 1, count) : t.photo(index + 1, count);
@@ -57,6 +68,10 @@ export function ExecutionMediaStage({
         ) : (
           <VideoContent video={video} attach={attachVideo} label={label} testID={`${testID}-video`} />
         )}
+        {item.kind === "VIDEO" && full && onTogglePlay !== undefined && !video.failed && video.player !== null ? (
+          // Toucher la vidéo : Lecture/Pause (même action que la barre média, qui porte le libellé accessible).
+          <Pressable onPress={onTogglePlay} accessible={false} style={StyleSheet.absoluteFill} testID={`${testID}-toggle`} />
+        ) : null}
         {item.kind === "VIDEO" && !full && !video.failed && video.player !== null && !video.playing ? (
           <Pressable
             onPress={onPlay}
@@ -78,7 +93,7 @@ export function ExecutionMediaStage({
             accessibilityRole="button"
             accessibilityLabel={full ? t.close : t.expand}
             hitSlop={8}
-            style={[styles.cornerButton, styles.extend]}
+            style={[styles.cornerButton, styles.extend, full ? { bottom: chromeBottom + EDGE } : null]}
             testID={full ? `${testID}-close` : `${testID}-expand`}
           >
             <FullscreenGlyph mode={full ? "collapse" : "expand"} color={colors.textPrimary} />
@@ -86,7 +101,7 @@ export function ExecutionMediaStage({
         ) : null}
         {!full ? <Pagination index={index} count={count} testID={`${testID}-pagination`} /> : null}
       </View>
-      {full ? <Pagination index={index} count={count} inline testID={`${testID}-pagination`} /> : null}
+      {full ? <Pagination index={index} count={count} bottom={chromeBottom + EDGE + (CIRCLE - DOT) / 2} testID={`${testID}-pagination`} /> : null}
     </View>
   );
 }
@@ -118,6 +133,8 @@ function VideoContent({ video, attach, label, testID }: { video: ExecutionVideoS
       nativeControls={false}
       contentFit="contain"
       allowsPictureInPicture={false}
+      // Recette du 02/12/2026 (me-plein-ecran f) : pas de « Texte en direct » d'iOS sur la vidéo (vrai par défaut, iOS 16+).
+      allowsVideoFrameAnalysis={false}
       fullscreenOptions={{ enable: false }}
       style={StyleSheet.absoluteFill}
       accessible
@@ -157,9 +174,9 @@ function StepArrow({ direction, enabled, onPress, testID }: { direction: -1 | 1;
   );
 }
 
-function Pagination({ index, count, inline = false, testID }: { index: number; count: number; inline?: boolean; testID: string }) {
+function Pagination({ index, count, bottom, testID }: { index: number; count: number; bottom?: number; testID: string }) {
   return (
-    <View style={inline ? styles.paginationInline : styles.pagination} accessible accessibilityLabel={t.position(index + 1, count)} testID={testID}>
+    <View style={[styles.pagination, bottom === undefined ? null : { bottom }]} accessible accessibilityLabel={t.position(index + 1, count)} testID={testID}>
       {Array.from({ length: count }, (_, rank) => (
         <View key={rank} style={[styles.dot, rank === index ? styles.dotActive : null]} testID={rank === index ? `${testID}-active` : undefined} />
       ))}
@@ -170,10 +187,16 @@ function Pagination({ index, count, inline = false, testID }: { index: number; c
 // Valeurs lues dans Figma (`4997:6113`, `5009:6069`) ; action circulaire d'exécution 32 × 32 (DSF-V2 lot 3 : fond #FDFDFE,
 // liseré blanc, ombre rgba(26,26,38,0.08) rayon 10, décalage 0,2). Jugement visuel : Hermann, en direct.
 const CIRCLE = 32;
+const DOT = 6;
+const EDGE = 8;
 const styles = StyleSheet.create({
   halfStage: { flex: 1 },
-  halfFrame: { flex: 1, borderRadius: 16, overflow: "hidden", backgroundColor: "#E8ECFB" },
-  fullStage: { flex: 1, marginVertical: 12 },
+  // Recette du 02/12/2026 (me-glisse c) : le cadre du média remplit la zone du bas, découpée à ses coins arrondis par la zone
+  // (`ExecutionMediaZone`). [Rayon 16 dans les marges de la zone — remplacé.]
+  halfFrame: { flex: 1, overflow: "hidden", backgroundColor: "#E8ECFB" },
+  // Recette du 02/12/2026 (me-plein-ecran a et d) : média sur tout l'écran, cadre flottant et barre média superposés.
+  // [Média entre le cadre et la barre (marges de 12) — remplacé.]
+  fullStage: { position: "absolute", top: 0, left: 0, right: 0, bottom: 0 },
   fullFrame: { flex: 1, overflow: "hidden" },
   playCenter: { position: "absolute", top: 0, left: 0, right: 0, bottom: 0, alignItems: "center", justifyContent: "center" },
   playCircle: { width: 52, height: 52, borderRadius: 26, backgroundColor: "rgba(20,20,20,0.55)", alignItems: "center", justifyContent: "center", paddingLeft: 3 },
@@ -209,10 +232,9 @@ const styles = StyleSheet.create({
     shadowOffset: { width: 0, height: 2 },
     elevation: 2,
   },
-  extend: { position: "absolute", right: 8, bottom: 8 },
-  pagination: { position: "absolute", bottom: 8, left: 0, right: 0, flexDirection: "row", justifyContent: "center", gap: 6 },
-  paginationInline: { flexDirection: "row", justifyContent: "center", gap: 6, paddingTop: 12 },
-  dot: { width: 6, height: 6, borderRadius: 3, backgroundColor: "rgba(255,255,255,0.5)" },
+  extend: { position: "absolute", right: EDGE, bottom: EDGE },
+  pagination: { position: "absolute", bottom: EDGE, left: 0, right: 0, flexDirection: "row", justifyContent: "center", gap: 6 },
+  dot: { width: DOT, height: DOT, borderRadius: DOT / 2, backgroundColor: "rgba(255,255,255,0.5)" },
   dotActive: { backgroundColor: "#FFFFFF" },
   unavailable: { position: "absolute", top: 0, left: 0, right: 0, bottom: 0, alignItems: "center", justifyContent: "center", paddingHorizontal: 48 },
   unavailableText: { fontSize: 14, color: colors.textSecondary, textAlign: "center" },

@@ -429,7 +429,7 @@ Une vidéo apparaît à l’arrêt et exige Lecture. Le moteur d’Exécution ne
 
 ##### Mémoire de séance
 
-La dernière face et le média courant sont conservés par Exercice dans la séance courante. Une nouvelle séance repart sur Information. Revenir plus tard à un Exercice restaure la face et le média mais ne redémarre jamais automatiquement une vidéo.
+La dernière face et le média courant sont conservés par Exercice dans la séance courante. Une nouvelle séance repart sur Information. Revenir plus tard à un Exercice restaure la face et le média mais ne redémarre jamais automatiquement une vidéo. [Remplacé le 03/12/2026 (D-203 annotée, remarque c de la recette du lot 39, Hermann : « lorsqu’on sélectionne le mode photo pour un exercice d’une séance, les exercices suivants doivent se dérouler avec le mode photo aussi. Et inversement avec le mode information. ») : la face est celle de la séance et s’applique aux Exercices suivants qui ont un média ; le média courant reste conservé par Exercice ; un Exercice sans média reste sur Information.]
 
 ##### Plein écran
 

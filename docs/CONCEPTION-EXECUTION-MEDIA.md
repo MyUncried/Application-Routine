@@ -34,16 +34,16 @@ Ces frames matérialisent les états visuels. Les règles fonctionnelles ci-dess
 - Le bouton n’est affiché que si l’Exercice possède au moins un média. [Remplacé le 26/11/2026, D-611 (2) : plus de bouton de changement de face ; la permutation se fait par glissé horizontal.]
 - L’appui déclenche un **retournement 3D horizontal**. [Remplacé le 02/12/2026, décision de Hermann (annotation de D-611) : « glissement horizontal qui suit le doigt, pas de retournement 3D ».]
 - Information → Média et Média → Information utilisent des sens de rotation opposés. [Remplacé le 02/12/2026, décision de Hermann (annotation de D-611) : « glissement horizontal qui suit le doigt, pas de retournement 3D ».]
-- Le changement de face s’effectue uniquement avec ce bouton ; le swipe horizontal n’est pas utilisé pour retourner la carte. [Remplacé le 26/11/2026, D-611 : un glissé horizontal sur la zone concernée change de vue (cadran ↔ gros chiffres en haut ; infos ↔ média en bas) ; les boutons de bascule restent.] [Précisé le 02/12/2026 : aucun bouton de bascule ne reste (D-611 (2)) ; la vue suit le doigt pendant le glissé, à gauche comme à droite. La permutation de la zone du haut est hors du lot du 02/12/2026.]
+- Le changement de face s’effectue uniquement avec ce bouton ; le swipe horizontal n’est pas utilisé pour retourner la carte. [Remplacé le 26/11/2026, D-611 : un glissé horizontal sur la zone concernée change de vue (cadran ↔ gros chiffres en haut ; infos ↔ média en bas) ; les boutons de bascule restent.] [Précisé le 02/12/2026 : aucun bouton de bascule ne reste (D-611 (2)) ; la vue suit le doigt pendant le glissé, à gauche comme à droite. La permutation de la zone du haut est hors du lot du 02/12/2026.] [Précisé le 03/12/2026, recette du lot 39 (me-glisse b, Hermann : « Une seule photo, mais le glissé droit passe de la photo à l’information, à la photo, etc. ») : les deux vues sont deux pages côte à côte, Information à gauche, Média à droite ; glisser vers la gauche passe d’Information à Média, vers la droite de Média à Information ; dans l’autre sens, rien ne bouge. Recette me-glisse c (« L’image doit prendre au maximum la surface du cadre gris ») : la vue Média occupe toute la zone, image entière, ratio conservé.]
 - Le bouton reste visible sur la face Média, au même emplacement fonctionnel. [Remplacé le 26/11/2026, D-611 (2) : plus de bouton de changement de face ; la permutation se fait par glissé horizontal.]
 - Les deux faces occupent la même zone et leur bascule ne doit pas déplacer le reste de l’écran.
 
 ## 4. Mémoire de l’état pendant une séance
 
 La mémorisation est limitée à la séance d’Exécution courante :
-- pour chaque Exercice déjà affiché, KODJO mémorise la dernière face utilisée ;
-- si la dernière face était Média, KODJO mémorise également le média courant ;
-- lorsqu’on revient sur cet Exercice dans la même séance, ces deux états sont restaurés ;
+- pour chaque Exercice déjà affiché, KODJO mémorise la dernière face utilisée ; [Remplacé le 03/12/2026, remarque c de la recette du lot 39, décision de Hermann (classe B) : « lorsqu’on sélectionne le mode photo pour un exercice d’une séance, les exercices suivants doivent se dérouler avec le mode photo aussi. Et inversement avec le mode information. » La face (Information ou Média) est celle de la séance : la dernière face choisie s’applique aux Exercices suivants qui ont un média ; un Exercice sans média reste sur Information ; une nouvelle séance commence sur Information.]
+- si la dernière face était Média, KODJO mémorise également le média courant ; [Précisé le 03/12/2026 (remarque c) : le média courant reste mémorisé par Exercice.]
+- lorsqu’on revient sur cet Exercice dans la même séance, ces deux états sont restaurés ; [Précisé le 03/12/2026 (remarque c) : au retour, le média courant de l’Exercice est restauré ; la face affichée est celle de la séance.]
 - entre deux séances, l’état est réinitialisé : la face Information est affichée par défaut.
 
 Cet état est transitoire et ne constitue pas une préférence utilisateur persistante.
@@ -82,11 +82,12 @@ Règles :
 - l’orientation suit l’appareil et peut passer en paysage si l’utilisateur le tourne ;
 - la rotation n’est pas forcée ;
 - fermer le plein écran revient à la face Média sur le même média ;
-- pour une vidéo, les contrôles plein écran sont limités à **Lecture/Pause**, **barre de progression** et **Fermer** ;
+- pour une vidéo, les contrôles plein écran sont limités à **Lecture/Pause**, **barre de progression** et **Fermer** ; [Précisé le 03/12/2026, recette du lot 39 (me-plein-ecran g, h, i), citations de Hermann : « on ne peut pas revenir en arrière de la vidéo ou en avance, en déplaçant la barre horizontale de progression » → la barre de progression se déplace au doigt et positionne la vidéo ; « appuyer sur la vidéo devrait l’arrêter, appuyer de nouveau devrait la relancer » → toucher la vidéo équivaut à Lecture/Pause ; « lorsque la vidéo va au bout, on ne peut pas la relancer sans quitter la vidéo et revenir » → arrivée au bout, Lecture repart du début (aussi en demi-écran).]
 - les flèches gauche/droite de changement de média sont présentes en plein écran, avec les mêmes règles qu’en demi-écran (un média par appui, ordre de la galerie, non circulaire, flèche inactive à la borne) ;
 - l’Exécution continue pendant le plein écran.
 - une vidéo en cours de lecture continue sans coupure à l’ouverture du plein écran et garde son état (lecture ou pause) à la fermeture ; une vidéo à l’arrêt le reste (D-627, 02/12/2026).
 - [Précisé le 02/12/2026, décision de Hermann (annotation de D-627)] le plein écran est un écran KODJO plein écran, fond `#0A0A0C`, qui contient le lecteur natif (le même lecteur que la zone du bas) pour lui superposer le cadre flottant. Rendu (Figma `5009:6069`, sans règle nouvelle) : « Fermer » est le bouton de réduction, à l’emplacement du bouton d’extension.
+- [Précisé le 03/12/2026, recette du lot 39 (me-plein-ecran a, c, d), conformité à la décision ci-dessus] citations de Hermann : « cadre flottant : il n’est pas flottant, mais au dessus du média » ; « la vidéo n’est pas en plein écran » ; « les boutons annonce vocale et bip doivent être décalés vers les bords ». Le média occupe tout l’écran (ratio conservé, marges sur le fond `#0A0A0C`) ; le cadre flottant et la barre média sont superposés au média ; dans le cadre flottant, Son et Voix sont aux bords, les autres commandes groupées au centre. La rotation suivie (D-627) n’est pas encore réalisée : l’application est déclarée en portrait (`app.json`) et la rotation demande `expo-screen-orientation` et une nouvelle version installée (rapport `2026-12-03_EXEC-MEDIA-RECETTE-LOT39-CORRECTIONS`).
 
 ## 8. Cadre flottant d’Exécution en plein écran
 

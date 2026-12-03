@@ -8,12 +8,13 @@ import {
   type ExecutionMediaItem,
   type ExerciseMediaMemory,
 } from "./executionMedia";
-import { useExecutionVideoPlayer, type ExecutionVideoState } from "./useExecutionVideoPlayer";
+import { startVideoPlayback, useExecutionVideoPlayer, type ExecutionVideoState } from "./useExecutionVideoPlayer";
 
 /**
  * État de consultation du média de l'exercice courant (CONCEPTION § 4 à 9, § 11 ; D-611 ; D-627), partagé par la zone du bas
  * (`ExecutionMediaZone`) et le plein écran (`ExecutionMediaFullscreen`) :
- * - vue (Informations / Média) et média courant, mémorisés par exercice pendant l'Exécution courante ;
+ * - vue (Informations / Média) de la séance et média courant de chaque exercice, mémorisés pendant l'Exécution courante
+ *   (remarque c de la recette du 02/12/2026 : la vue s'applique aux exercices suivants) ;
  * - lecteur vidéo du média courant, le même pour le demi-écran et le plein écran (D-627) ;
  * - plein écran ouvert seulement par le bouton d'extension, rattaché à l'exercice : il se ferme de lui-même quand l'exercice
  *   se termine (CONCEPTION § 9), sans rien demander au moteur.
@@ -114,8 +115,9 @@ export function useExecutionMedia({
       remember({ ...current, view: current.view === "MEDIA" ? "INFO" : "MEDIA" });
     },
     step: (delta) => remember({ ...current, index: stepMediaIndex(current.index, delta, count) }),
-    play: () => command(() => video.player?.play()),
-    togglePlay: () => command(() => (video.playing ? video.player?.pause() : video.player?.play())),
+    // Recette du 02/12/2026 (me-plein-ecran i) : au bout de la vidéo, Lecture repart du début (`startVideoPlayback`).
+    play: () => command(() => startVideoPlayback(video)),
+    togglePlay: () => command(() => (video.playing ? video.player?.pause() : startVideoPlayback(video))),
     // D-627 : ouvrir ou fermer le plein écran ne lance ni n'arrête jamais la lecture.
     openFullscreen: () => {
       if (showsMedia) setFullscreenKey(memoryKey);

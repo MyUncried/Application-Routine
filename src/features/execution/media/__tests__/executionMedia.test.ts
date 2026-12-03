@@ -94,12 +94,17 @@ describe("navigation bornée (D-611 (3))", () => {
 });
 
 describe("mémoire de séance (CONCEPTION § 4)", () => {
-  it("vue et média courant mémorisés par exercice ; nouvelle Exécution : vue Informations", () => {
+  // Remarque c) de la recette du 02/12/2026 (Hermann : « lorsqu'on sélectionne le mode photo pour un exercice d'une séance, les
+  // exercices suivants doivent se dérouler avec le mode photo aussi. Et inversement avec le mode information. ») : la vue est celle
+  // de la séance, l'index reste par exercice. [Vue mémorisée par exercice — remplacé le 03/12/2026.]
+  it("vue de la séance (dernière choisie), média courant par exercice ; nouvelle Exécution : vue Informations", () => {
     const store = new MediaSessionMemory();
     expect(store.read("exec-1", "A")).toEqual(INITIAL_MEDIA_MEMORY);
     store.write("exec-1", "A", { view: "MEDIA", index: 2 });
+    // Exercice suivant jamais affiché : vue Média de la séance, premier média.
+    expect(store.read("exec-1", "B")).toEqual({ view: "MEDIA", index: 0 });
     store.write("exec-1", "B", { view: "INFO", index: 1 });
-    expect(store.read("exec-1", "A")).toEqual({ view: "MEDIA", index: 2 });
+    expect(store.read("exec-1", "A")).toEqual({ view: "INFO", index: 2 });
     expect(store.read("exec-1", "B")).toEqual({ view: "INFO", index: 1 });
     expect(store.read("exec-2", "A")).toEqual(INITIAL_MEDIA_MEMORY);
     // L'Exécution précédente n'est plus restaurée.

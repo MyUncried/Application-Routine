@@ -45,9 +45,30 @@ export type ExecutionVideoState = {
   readonly player: VideoPlayer | null;
   readonly playing: boolean;
   readonly failed: boolean;
+  /** Lecture arrivée au bout (`playToEnd`) ; remis à faux dès que la lecture reprend. */
+  readonly ended: boolean;
 };
 
-const IDLE: ExecutionVideoState = { player: null, playing: false, failed: false };
+const IDLE: ExecutionVideoState = { player: null, playing: false, failed: false, ended: false };
+
+/** Position considérée comme la fin de la vidéo (secondes). */
+const END_TOLERANCE_S = 0.05;
+/** Après `playToEnd`, marge sous la fin au-dessus de laquelle la lecture repart du début (secondes). */
+const ENDED_REWIND_S = 0.5;
+
+/**
+ * Lancer la lecture (action Lecture du demi-écran, Lecture/Pause ou toucher de la vidéo en plein écran). Recette du 02/12/2026
+ * (me-plein-ecran i, Hermann : « lorsque la vidéo va au bout, on ne peut pas la relancer sans quitter la vidéo et revenir ») :
+ * arrivée au bout, la lecture repart du début (`currentTime = 0`, documentation expo-video SDK 57) ; sinon elle reprend où elle
+ * est. Le lecteur natif ne repart pas de lui-même après la fin (`loop = false`).
+ */
+export function startVideoPlayback(state: ExecutionVideoState): void {
+  const player = state.player;
+  if (player === null) return;
+  const atEnd = player.duration > 0 && player.currentTime >= player.duration - END_TOLERANCE_S;
+  if (atEnd || (state.ended && player.duration > 0 && player.currentTime >= player.duration - ENDED_REWIND_S)) player.currentTime = 0;
+  player.play();
+}
 
 /**
  * Emplacement du lecteur courant : système externe (lecteur natif) dont l'état est lu par `useSyncExternalStore`. Il crée le
@@ -82,14 +103,15 @@ class VideoSlot {
       // Progression du plein écran : un événement `timeUpdate` toutes les 250 ms (0 par défaut : aucun événement).
       player.timeUpdateEventInterval = 0.25;
     } catch {
-      this.set({ player: null, playing: false, failed: true });
+      this.set({ player: null, playing: false, failed: true, ended: false });
       return;
     }
     const update = (patch: Partial<ExecutionVideoState>) => {
       if (this.state.player === player) this.set({ ...this.state, ...patch });
     };
     const subscriptions = [
-      player.addListener("playingChange", ({ isPlaying }) => update({ playing: isPlaying })),
+      player.addListener("playingChange", ({ isPlaying }) => update(isPlaying ? { playing: true, ended: false } : { playing: false })),
+      player.addListener("playToEnd", () => update({ ended: true })),
       player.addListener("statusChange", ({ status }) => update({ failed: status === "error" })),
     ];
     // Annonces vocales : volume abaissé pendant la parole, rendu ensuite.
@@ -112,7 +134,7 @@ class VideoSlot {
         // Lecteur déjà libéré : rien à faire.
       }
     };
-    this.set({ player, playing: false, failed: player.status === "error" });
+    this.set({ player, playing: false, failed: player.status === "error", ended: false });
   }
 
   clear(): void {

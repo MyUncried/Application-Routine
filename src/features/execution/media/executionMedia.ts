@@ -5,7 +5,7 @@ import type { SessionSnapshot } from "@/domain/sessions/sessionSnapshot";
 /**
  * Média de l'écran d'exécution d'un exercice (D-203, D-216, D-611, D-627 ; `docs/CONCEPTION-EXECUTION-MEDIA.md`) — partie
  * pure : médias de l'exercice tirés de l'instantané figé au lancement, exercice courant, navigation bornée dans la galerie et
- * mémoire de séance (vue et média courant par exercice). Aucun React, aucun module natif.
+ * mémoire de séance (vue de la séance, média courant par exercice). Aucun React, aucun module natif.
  */
 
 export type ExecutionMediaKind = "PHOTO" | "VIDEO";
@@ -80,27 +80,36 @@ export function boundedMemory(memory: ExerciseMediaMemory, count: number): Exerc
 }
 
 /**
- * Mémoire de la séance courante (CONCEPTION § 4, § 11) : vue et média courant de chaque exercice déjà affiché, pour
- * l'Exécution en cours seulement. Une autre Exécution repart de zéro (vue Informations) ; rien n'est persisté.
+ * Mémoire de la séance courante (CONCEPTION § 4, § 11) : vue de la SÉANCE et média courant de chaque exercice déjà affiché,
+ * pour l'Exécution en cours seulement. Une autre Exécution repart de zéro (vue Informations) ; rien n'est persisté.
+ *
+ * Remarque c) de la recette du 02/12/2026 (Hermann : « lorsqu'on sélectionne le mode photo pour un exercice d'une séance, les
+ * exercices suivants doivent se dérouler avec le mode photo aussi. Et inversement avec le mode information. ») : la vue choisie
+ * (Informations / Média) est celle de la séance ; elle s'applique aux exercices suivants qui ont un média ; un exercice sans
+ * média reste sur les informations (zone sans média) ; l'index du média reste mémorisé par exercice. [Vue mémorisée par
+ * exercice — remplacé le 03/12/2026.]
  */
 export class MediaSessionMemory {
   private executionId: string | null = null;
-  private readonly byExercise = new Map<string, ExerciseMediaMemory>();
+  private view: ZoneView = INITIAL_MEDIA_MEMORY.view;
+  private readonly indexByExercise = new Map<string, number>();
 
   private bind(executionId: string): void {
     if (this.executionId === executionId) return;
     this.executionId = executionId;
-    this.byExercise.clear();
+    this.view = INITIAL_MEDIA_MEMORY.view;
+    this.indexByExercise.clear();
   }
 
   read(executionId: string, exerciseId: string): ExerciseMediaMemory {
     this.bind(executionId);
-    return this.byExercise.get(exerciseId) ?? INITIAL_MEDIA_MEMORY;
+    return { view: this.view, index: this.indexByExercise.get(exerciseId) ?? INITIAL_MEDIA_MEMORY.index };
   }
 
   write(executionId: string, exerciseId: string, memory: ExerciseMediaMemory): void {
     this.bind(executionId);
-    this.byExercise.set(exerciseId, memory);
+    this.view = memory.view;
+    this.indexByExercise.set(exerciseId, memory.index);
   }
 }
 
