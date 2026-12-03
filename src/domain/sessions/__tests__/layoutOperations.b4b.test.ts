@@ -204,9 +204,12 @@ describe("B.4b — périmètre ajustable (traits haut et bas)", () => {
     expect(shape(result).map((element) => (element.kind === "CIRCUIT" ? element.circuit.exercises : element.kind))).toEqual([["a", "b"], ["c"], "EXERCISE"]);
   });
 
-  it("Exercice formaté : il borne le périmètre (ARB-27, C.4)", () => {
+  // [« Exercice formaté : il borne le périmètre (ARB-27, C.4) » : étendue [a] — remplacé le 03/12/2026 (D-636) : un Exercice
+  // formaté entre dans le périmètre d'un Circuit ; il borne toujours celui d'un Cycle.]
+  it("Exercice formaté : il entre dans le périmètre d'un Circuit (D-636), il borne celui d'un Cycle", () => {
     const draft: SessionDraft = { ...flat(["a", "b", "c"]), exercises: [named("a"), { ...named("b"), format: { key: "EMOM", settings: {} } }, named("c")] };
-    expect(envelopeSpanReach(draft, "CIRCUIT", span(ex("a")))?.run).toEqual([ex("a")]);
+    expect(envelopeSpanReach(draft, "CIRCUIT", span(ex("a")))?.run).toEqual([ex("a"), ex("b"), ex("c")]);
+    expect(envelopeSpanReach(draft, "CYCLE", span(ex("a")))?.run).toEqual([ex("a")]);
   });
 
   // [B.4b : « Séance à Points d'arrêt : aucune extension (suivi des Points : B.6) ; un périmètre étendu
