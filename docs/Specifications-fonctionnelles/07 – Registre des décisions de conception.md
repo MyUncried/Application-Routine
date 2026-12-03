@@ -3538,8 +3538,8 @@ Décisions de Hermann du 30/11/2026, classe B. Source normative : [Formats d'ent
 
 Décision de Hermann du 02/12/2026, classe B. Constat : pendant un Death by (ou un AMRAP, un For time, un EMOM) suivi d'autres éléments, le seul moyen d'interrompre le format était l'Arrêt, qui termine toute la séance.
 
-- Dans l'état En pause d'un format, il n'y a pas de reprise : le bouton Pause est désactivé. Deux sorties, toutes deux définitives : le bouton Arrêt (rond rouge, carré blanc, à gauche) arrête la séance, inchangé ; le bouton **« Abandon format »** (à droite, à la place du bouton Suivant / Tour) clôt le format avec son résultat partiel, marqué incomplet, par la feuille de fin existante, puis lance l'élément suivant.
-- « Abandon format » n'apparaît que s'il reste un élément après le format. Le bouton Suivant / Tour de l'écran en cours d'exécution garde son sens (avancer d'un cran dans l'élément) ; un exercice libre garde son Suivant.
+- Dans l'état En pause d'un format, il n'y a pas de reprise : le bouton Pause est désactivé. Deux sorties, toutes deux définitives : le bouton Arrêt (rond rouge, carré blanc, à gauche) arrête la séance, inchangé ; le bouton **« Abandon format »** (à droite, à la place du bouton Suivant / Tour) clôt le format avec son résultat partiel, marqué incomplet, par la feuille de fin existante, puis lance l'élément suivant. [Remplacé le 03/12/2026 (D-635 « Passer », recette af-pause) : le bouton s'appelle « Passer » (libellé identique pour les quatre formats) ; en EMOM, il saute l'effort en cours et lance le suivant dans l'ordre d'exécution ; en Death by, AMRAP et For time, il clôt le bloc avec son résultat partiel, marqué incomplet, par la feuille de fin existante, puis l'élément suivant démarre.]
+- « Abandon format » n'apparaît que s'il reste un élément après le format. [Remplacé le 03/12/2026 (D-635 « Passer ») : « Passer » est toujours présent ; il est grisé, et non masqué, quand il ne reste rien après (EMOM : ni effort dans le format, ni élément après).] Le bouton Suivant / Tour de l'écran en cours d'exécution garde son sens (avancer d'un cran dans l'élément) ; un exercice libre garde son Suivant.
 - Écran de référence : « Exécution d'une séance — AMRAP — En pause (arrêt ou abandon du format) ». Mêmes boutons pour Death by, For time, EMOM et Tabata ; pas d'écran Figma par format. [Précisé le 02/12/2026 (Hermann, « Pas pour Tabata ») : Tabata inchangé, abandon pour les quatre formats seulement.]
 - Aucun changement de stockage ni de calcul de résultat.
 
@@ -3554,6 +3554,25 @@ Réponses de Hermann du 03/12/2026 (À CLARIFIER restants de la mission ABANDON-
 
 - « 1. Il faut passer à l'élément suivant du circuit » — dans un circuit (groupé ou non), « Abandon format » passe au membre suivant du circuit dans le même tour ; si le format est le dernier membre du tour, au premier membre du tour suivant ; au dernier tour, à l'élément qui suit le circuit. Format seul dans son circuit (AMRAP en N blocs migré) : le tour suivant. « Abandon format » n'est proposé que s'il reste au moins un élément ou un tour après le format.
 - « 2. Oui c'est ok. » — la récupération qui suit le format est jouée avant l'élément suivant.
+
+Recette du 03/12/2026 (cahier, Hermann), recopiée — af-pause : « a) Le bouton Pause lorsqu'il est activé est grisé avec un fond carré blanc, il doit grisé avec un fond transparent. b) En pause, remplacer le bouton de droite par un bouton « Passer » (toujours présent, grisé s'il ne reste rien après) qui saute l'effort en cours en EMOM, ou clôt le bloc avec son résultat partiel en Death by, AMRAP et For time ; pendant l'exécution, le bouton de validation porte le symbole « Fait ». » ; af-autres-formats : « Même comportement, mais à corriger comme pour EMOM. » ; af-dernier : « OK, mais à corriger comme pour EMOM. »
+
+- **« Passer » (classe B, D-623 de la branche `docs/planification-grille-creneaux`).** Dans l'état En pause d'un Death by, AMRAP, For time ou EMOM, il n'y a pas de reprise : le bouton Pause est désactivé, grisé sur fond transparent. Le bouton d'arrêt (rond rouge, carré blanc, à gauche) arrête la séance, inchangé. À droite, le bouton **« Passer »** (rond de 72, texte et liseré bleus) remplace le bouton de validation. Il est toujours présent ; il est grisé, et non masqué, quand il ne reste rien après.
+  - EMOM : saute l'effort en cours et lance le suivant dans l'ordre d'exécution (exercice suivant de l'intervalle, tour suivant, ou exercice suivant en « À la suite ») ; sur le dernier effort du format, passe à l'élément suivant de la séance.
+  - Death by : saute l'intervalle en cours, c'est-à-dire l'échec : le format se clôt avec son résultat partiel (tours acquis, répétitions partielles ou durée tenue), marqué incomplet, par la feuille de fin existante, puis l'élément suivant démarre.
+  - AMRAP, For time : saute le reste du bloc ; résultat partiel marqué incomplet par la feuille de fin existante, puis l'élément suivant démarre.
+  - Aucun retour en arrière. Tabata et les départs rapides (30/30, Renforcement, Superset, Progression, À l'échec) sont des circuits standards sans identité de format ni feuille de fin : ils ne sont pas concernés et gardent leur comportement. Un exercice libre n'a pas de « Passer ».
+  - Écran de référence : « Exécution d'une séance — AMRAP — En pause (arrêt ou passer) » ; mêmes boutons pour les quatre formats, pas d'écran Figma par format.
+- Voir D-637 (symbole « Fait »). Aucun changement de stockage ni de calcul de résultat.
+
+## Exécution — symbole « Fait » du bouton de validation (03/12/2026) — D-637
+
+[Renuméroté le 03/12/2026 : décision enregistrée sous D-624 sur la branche `docs/planification-grille-creneaux` (section « Exécution — passer un effort ou un bloc, symbole « Fait » — D-623, D-624 »), reprise ici textuellement ; D-624 et D-636 désignent déjà d'autres décisions sur cette branche ; premier numéro libre : D-637. Le D-623 de la même section correspond à D-635 ci-dessus.]
+
+Décision de Hermann du 03/12/2026, classe B (recette af-pause, recopiée : « pendant l'exécution, le bouton de validation porte le symbole « Fait ». »).
+
+- **D-624 — Symbole « Fait ».** Pendant l'exécution, le bouton de droite (ancien « suivant ») porte le symbole « Fait » (coche) : il valide l'effort, le tour ou l'exercice terminé. Le symbole « suivant » n'est plus utilisé, ce qui sépare « Fait » (valider) de « Passer » (sauter). Appliqué aux écrans d'exécution du Prototype MVP.
+- Aucun changement de stockage ni de calcul de résultat.
 
 ## Composition — créer un circuit autour d'un format (03/12/2026) — D-636
 

@@ -26,7 +26,8 @@ import { scheduleOnRN } from "react-native-worklets";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { formatLocalDate } from "@/domain/planning/Routine";
-import { formatAbandonable, type Frame } from "@/domain/execution/kernel";
+import { formatSkippable, type Frame } from "@/domain/execution/kernel";
+import { executionEnv } from "@/domain/execution/policies";
 import { AMRAP_PILOT, type AmrapLocal } from "@/domain/execution/policies/amrap";
 import { DEATH_BY_PILOT, type DeathByLocal } from "@/domain/execution/policies/deathBy";
 import { EMOM_PILOT, type EmomLocal } from "@/domain/execution/policies/emom";
@@ -1160,14 +1161,20 @@ export function ExecutionScreen({
   // clôt le Format avec son résultat partiel (incomplet) par sa feuille de fin, puis lance l'élément suivant. Présent seulement s'il
   // reste un élément après le Format. Exercice libre et écran en cours d'exécution inchangés.
   const formatPaused = paused && projection.format !== null;
-  const abandonAvailable = formatPaused && active !== null && formatAbandonable(active.plan, active.state);
+  // [Complété le 03/12/2026 (D-635 « Passer », recette af-pause de Hermann : « En pause, remplacer le bouton de droite par un bouton
+  // « Passer » (toujours présent, grisé s'il ne reste rien après) qui saute l'effort en cours en EMOM, ou clôt le bloc avec son résultat
+  // partiel en Death by, AMRAP et For time ») : « Passer » toujours présent, actif s'il reste un effort ou un élément.]
+  const skipEmom = projection.format?.kind === "EMOM";
+  const abandonAvailable = formatPaused && active !== null && formatSkippable(executionEnv(active.plan), active.state);
   // Réponse de Hermann du 02/12/2026 (D-635, « Réactiver la Pause ») : la Pause des quatre Formats redevient active pendant leur
   // travail ; elle ouvre l'état En pause ci-dessus. Tabata inchangé (« Pas pour Tabata » : il n'est pas un Format du moteur).
   const formatPauseEnabled =
     (forTimeBar || emomBar) && projection.status === "RUNNING" && projection.format?.phase === "WORK" && !atStopPoint && !still && projection.commands.pause;
   const onAbandon = () => {
     // Même saisie que l'Arrêt (répétitions faites de la série en cours, ou durée tenue) ; rien à saisir : abandon direct.
-    if (durationActive !== null) {
+    // D-635 « Passer » (03/12/2026) : en EMOM, l'effort en cours est sauté sans feuille (effort suivant dans l'ordre d'exécution).
+    if (skipEmom) void service.dispatch({ type: "ABANDON" });
+    else if (durationActive !== null) {
       setPartialHeldMs(Math.max(0, durationActive.totalMs - durationActive.remainingMs));
       setPartialStopAtMs(null);
       setPartialOf({ name: projection.exerciseName, inSeries: false, targetText: formatClock(durationActive.totalMs) });
@@ -1373,17 +1380,20 @@ export function ExecutionScreen({
         )}
         {formatPaused ? (
           // D-635 : « Abandon format » à la place de Suivant / Tour, seulement s'il reste un élément après le Format ; sinon seul
-          // l'Arrêt est proposé (emplacement vide, les autres boutons ne bougent pas).
-          abandonAvailable ? (
-            <AbandonFormatButton onPress={onAbandon} style={veil.mounted ? styles.aboveVeil : undefined} />
-          ) : (
-            <View style={styles.abandonFormatSlot} testID="execution-abandon-format-slot" />
-          )
+          // l'Arrêt est proposé (emplacement vide, les autres boutons ne bougent pas). [Remplacé le 03/12/2026 (D-635 « Passer »,
+          // recette af-pause) : « Passer », toujours présent, grisé s'il ne reste rien après — emplacement vide remplacé.]
+          <AbandonFormatButton
+            enabled={abandonAvailable}
+            label={skipEmom ? t.commands.skipEffort : t.commands.skipBlock}
+            onPress={onAbandon}
+            style={veil.mounted ? styles.aboveVeil : undefined}
+          />
         ) : emomCommands ? (
           // PRE-11 (T2) : « Suivant » (72) — travail de la fenêtre terminé (FMT-24) ; inactif pendant une Série en Durée et le repos.
           // Compte à rebours initial (recette emom-1 du 18/11/2026) : même bouton, qui passe le Compte à rebours.
+          // D-637 (ex-D-624 de la branche docs, 03/12/2026) : symbole « Fait » (`ICONS.next72`), annoncé « Fait » pendant les fenêtres.
           <IconCommand
-            label={t.commands.next}
+            label={emomAhead ? t.commands.next : t.commands.done}
             icon={emomRightEnabled ? ICONS.next72 : ICONS.next72Inactive}
             size={72}
             disabled={!emomRightEnabled}
@@ -1400,7 +1410,7 @@ export function ExecutionScreen({
             // tour ») ; Figma « DSF / Actions / Bouton Suivant — série suivante (72) » (`12556:29192`).
             // Recette du 17/11/2026 (ftr-mention : « fond bleu, symbole blanc ») ; inactif : modèle du « + Tour » désactivé.
             <IconCommand
-              label={t.commands.next}
+              label={t.commands.done}
               icon={plusTourEnabled ? ICONS.next72 : ICONS.next72Inactive}
               size={72}
               disabled={!plusTourEnabled}
@@ -2201,8 +2211,11 @@ const ICONS = {
   // Registre ch07 (16/11/2026) : Pause désactivée du For time, Figma « Mettre en pause — désactivé » (`8982:15852`).
   pauseDisabled: require("../../../assets/icons/execution-pause-desactive.svg"),
   // Recette du 17/11/2026 (ft-buyin) : Figma « DSF / Actions / Bouton Suivant — série suivante (72) » (`12556:29192`).
-  next72: require("../../../assets/icons/execution-suivant-72.svg"),
-  next72Inactive: require("../../../assets/icons/execution-suivant-72-inactif.svg"),
+  // [Remplacé le 03/12/2026 (D-637, ex-D-624 de la branche docs ; recette af-pause de Hermann : « pendant l'exécution, le bouton de
+  // validation porte le symbole « Fait » ») : symbole « Fait » (coche) au lieu du symbole « suivant », pour tous les boutons de
+  // validation 72 des Formats ; inactif : coche grise sur fond blanc, modèle du « Suivant » 72 inactif.]
+  next72: require("../../../assets/icons/execution-succes.svg"),
+  next72Inactive: require("../../../assets/icons/execution-fait-72-inactif.svg"),
   soundOn: require("../../../assets/icons/execution-son-active.svg"),
   soundOff: require("../../../assets/icons/execution-son-desactive.svg"),
   voiceOn: require("../../../assets/icons/execution-voix-activee.svg"),
@@ -2372,22 +2385,24 @@ function PlusTourButton({ enabled, onPress, acquired }: { readonly enabled: bool
  * D-635 (ex-D-623 de la branche docs/planification-grille-creneaux) — bouton « Abandon format » de l'état En pause d'un Format, Figma
  * « Abandon du format » (`13755:24984`) : rond de 72, fond blanc, liseré et texte du bleu principal, libellé sur deux lignes ; annoncé
  * avec son effet.
+ * [Remplacé le 03/12/2026 (D-635 « Passer », ex-D-623 de la branche docs ; recette af-pause de Hermann) : libellé « Passer » (une ligne,
+ * identique pour les quatre Formats), toujours présent ; grisé (liseré et texte gris, inactif, annoncé désactivé) s'il ne reste rien
+ * après ; annonce « Passer cet effort » (EMOM) ou « Passer le reste du bloc et continuer » (Death by, AMRAP, For time).]
  */
-function AbandonFormatButton({ onPress, style }: { readonly onPress: () => void; readonly style?: object }) {
+function AbandonFormatButton({ enabled, label, onPress, style }: { readonly enabled: boolean; readonly label: string; readonly onPress: () => void; readonly style?: object }) {
   return (
     <Pressable
-      onPress={onPress}
+      onPress={enabled ? onPress : noop}
       accessibilityRole="button"
-      accessibilityLabel={t.commands.abandonFormat}
+      accessibilityLabel={label}
+      accessibilityState={{ disabled: !enabled }}
       hitSlop={8}
-      style={[styles.abandonFormat, style]}
+      style={[styles.abandonFormat, enabled ? null : styles.abandonFormatDisabled, style]}
       testID="execution-abandon-format"
     >
-      {t.abandonFormatLines.map((line) => (
-        <Text key={line} style={styles.abandonFormatText} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.7}>
-          {line}
-        </Text>
-      ))}
+      <Text style={[styles.abandonFormatText, enabled ? null : styles.abandonFormatTextDisabled]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.7}>
+        {t.skip}
+      </Text>
     </Pressable>
   );
 }
@@ -2730,8 +2745,11 @@ const styles = StyleSheet.create({
   plusTourWord: { fontFamily: "Inter_600SemiBold", fontWeight: "600", fontSize: 18, lineHeight: 24, textAlign: "center" },
   // D-635 : Figma « Abandon du format » (`13755:24984`) — rond de 72, liseré et texte du bleu principal, libellé de 53 × 30 sur deux lignes.
   abandonFormat: { width: 72, height: 72, borderRadius: 36, borderWidth: 2, borderColor: colors.primary, backgroundColor: "#FFFFFF", alignItems: "center", justifyContent: "center", paddingHorizontal: 6 },
-  abandonFormatText: { fontFamily: "Inter_600SemiBold", fontWeight: "600", fontSize: 12, lineHeight: 15, color: colors.primary, textAlign: "center" },
-  abandonFormatSlot: { width: 72, height: 72 },
+  // [Remplacé le 03/12/2026 (D-635 « Passer ») : « Passer » sur une ligne, 16/20 (au lieu de 12/15 sur deux lignes) ; grisé : liseré et
+  // texte gris du « + Tour » désactivé ; emplacement vide (`abandonFormatSlot`) supprimé.]
+  abandonFormatText: { fontFamily: "Inter_600SemiBold", fontWeight: "600", fontSize: 16, lineHeight: 20, color: colors.primary, textAlign: "center" },
+  abandonFormatDisabled: { borderColor: PLUS_TOUR.grey },
+  abandonFormatTextDisabled: { color: PLUS_TOUR.grey },
   // Recette du 12/11/2026 (Hermann : « Le texte des phases doit être de la même police que Côté et le reste des textes ») :
   // Roboto Condensed Medium, 18 (hauteur de sa ligne, 22). [Inter Medium 14 — remplacé.]
   // Recette du 13/11/2026 (Hermann : « Le texte relâcher a une taille différente de côté, il faut harmoniser les deux

@@ -38,14 +38,17 @@ jest.mock("expo-haptics", () => ({ impactAsync: jest.fn(() => Promise.resolve())
 const S = 1000;
 const T0 = Date.UTC(2026, 11, 2, 19, 0, 0);
 
-type FormatCase = { readonly key: "DEATH_BY" | "AMRAP" | "FOR_TIME" | "EMOM"; readonly settings: Record<string, number>; readonly closureTitle: string };
+type FormatCase = { readonly key: "DEATH_BY" | "AMRAP" | "FOR_TIME" | "EMOM"; readonly settings: Record<string, number>; readonly closureTitle: string; readonly skipLabel: string };
 
 const FORMATS: readonly FormatCase[] = [
-  { key: "DEATH_BY", settings: { intervalSeconds: 60, incrementPerRound: 2 }, closureTitle: "Fin du Death by" },
-  { key: "AMRAP", settings: { durationSeconds: 120, incrementPerRound: 0 }, closureTitle: "Fin du bloc" },
-  { key: "FOR_TIME", settings: { timeCapSeconds: 600 }, closureTitle: "Arrêt du For Time" },
-  { key: "EMOM", settings: { intervalSeconds: 60 }, closureTitle: "Fin de l’EMOM" },
+  { key: "DEATH_BY", settings: { intervalSeconds: 60, incrementPerRound: 2 }, closureTitle: "Fin du Death by", skipLabel: "Passer le reste du bloc et continuer" },
+  { key: "AMRAP", settings: { durationSeconds: 120, incrementPerRound: 0 }, closureTitle: "Fin du bloc", skipLabel: "Passer le reste du bloc et continuer" },
+  { key: "FOR_TIME", settings: { timeCapSeconds: 600 }, closureTitle: "Arrêt du For Time", skipLabel: "Passer le reste du bloc et continuer" },
+  { key: "EMOM", settings: { intervalSeconds: 60 }, closureTitle: "Fin de l’EMOM", skipLabel: "Passer cet effort" },
 ];
+
+/** D-635 « Passer » (03/12/2026) : Death by, AMRAP et For time closent le bloc par leur feuille de fin ; l'EMOM saute un effort. */
+const BLOCK_FORMATS: readonly FormatCase[] = FORMATS.filter((format) => format.key !== "EMOM");
 
 async function setup(format: FormatCase | null, withNext: boolean) {
   jest.spyOn(AppState, "addEventListener").mockImplementation(((_type: string, _listener: (state: AppStateStatus) => void) => ({ remove: () => undefined })) as never);
@@ -160,16 +163,16 @@ describe("D-635 — abandon d'un format pendant l'exécution", () => {
     expect(service.project()?.status).toBe("PAUSED");
   });
 
-  it("dernier élément : Pause active → En pause, emplacement vide à droite", async () => {
+  // [Remplacé le 03/12/2026 (D-635 « Passer », recette af-pause de Hermann) : « Abandon format » masqué au dernier élément → « Passer », toujours présent, grisé s'il ne reste rien après.]
+  it("dernier élément : Pause active → En pause, « Passer » grisé à droite", async () => {
     const { service, at } = await setup(FORMATS[1]!, false);
     await inFormatWork(service, at);
     await press("execution-pause");
     expect(service.project()?.status).toBe("PAUSED");
-    expect(screen.queryByTestId("execution-abandon-format")).toBeNull();
-    expect(screen.getByTestId("execution-abandon-format-slot")).toBeTruthy();
+    expect(screen.getByTestId("execution-abandon-format").props.accessibilityState).toMatchObject({ disabled: true });
   });
 
-  it.each(FORMATS)("$key en pause, suivi d'un élément : Arrêt à gauche, Pause désactivé, « Abandon format » à droite", async (format) => {
+  it.each(FORMATS)("$key en pause, suivi d'un élément : Arrêt à gauche, Pause désactivé, « Passer » à droite", async (format) => {
     const { service, at } = await setup(format, true);
     await inFormatWork(service, at);
     await pause(service);
@@ -178,17 +181,20 @@ describe("D-635 — abandon d'un format pendant l'exécution", () => {
     // Pas de reprise : Pause désactivé, aucun bouton Reprendre.
     expect(screen.getByTestId("execution-pause").props.accessibilityState).toMatchObject({ disabled: true });
     expect(screen.queryByTestId("execution-resume")).toBeNull();
-    // « Abandon format » à la place de Suivant / Tour, annoncé avec son effet, libellé sur deux lignes.
+    // « Passer » à la place du bouton de validation, annoncé avec son effet. [« Abandon format » sur deux lignes, « Abandonner le format
+    // et passer à l'exercice suivant » — remplacé le 03/12/2026 (D-635 « Passer »).]
     const button = screen.getByTestId("execution-abandon-format");
-    expect(button.props.accessibilityLabel).toBe("Abandonner le format et passer à l’exercice suivant");
-    expect(button).toHaveTextContent("Abandonformat");
+    expect(button.props.accessibilityLabel).toBe(format.skipLabel);
+    expect(button.props.accessibilityState).toMatchObject({ disabled: false });
+    expect(button).toHaveTextContent("Passer");
     expect(screen.queryByTestId("execution-emom-next")).toBeNull();
     expect(screen.queryByTestId("execution-plus-tour")).toBeNull();
     expect(screen.queryByTestId("execution-for-time-next")).toBeNull();
     expect(screen.queryByTestId("execution-next-command")).toBeNull();
   });
 
-  it.each(FORMATS)("$key : « Abandon format » → feuille de fin, résultat partiel incomplet, élément suivant lancé, sans retour", async (format) => {
+  // [EMOM compris — remplacé le 03/12/2026 (D-635 « Passer ») : l'EMOM saute un effort, sans feuille (tests EMOM plus bas).]
+  it.each(BLOCK_FORMATS)("$key : « Passer » → feuille de fin, résultat partiel incomplet, élément suivant lancé, sans retour", async (format) => {
     const { service, at } = await setup(format, true);
     await inFormatWork(service, at);
     const interruptedKey = service.project()?.target;
@@ -236,15 +242,57 @@ describe("D-635 — abandon d'un format pendant l'exécution", () => {
     expect(service.project()?.status).toBe("FINISHED");
   });
 
-  it.each(FORMATS)("$key dernier élément de la séance : pas d'« Abandon format », seul l'Arrêt", async (format) => {
+  // [Remplacé le 03/12/2026 (D-635 « Passer », recette af-pause de Hermann) : « Abandon format » masqué au dernier élément → « Passer », toujours présent, grisé s'il ne reste rien après.]
+  it.each(BLOCK_FORMATS)("$key dernier élément de la séance : « Passer » grisé, inactif", async (format) => {
     const { service, at } = await setup(format, false);
     await inFormatWork(service, at);
     await pause(service);
     expect(screen.getByTestId("execution-stop")).toBeTruthy();
     expect(screen.getByTestId("execution-pause").props.accessibilityState).toMatchObject({ disabled: true });
-    expect(screen.queryByTestId("execution-abandon-format")).toBeNull();
     expect(screen.queryByTestId("execution-resume")).toBeNull();
-    expect(screen.getByTestId("execution-abandon-format-slot")).toBeTruthy();
+    const button = screen.getByTestId("execution-abandon-format");
+    expect(button.props.accessibilityState).toMatchObject({ disabled: true });
+    await press("execution-abandon-format");
+    expect(service.project()?.status).toBe("PAUSED");
+    expect(screen.queryByTestId("execution-partial")).toBeNull();
+  });
+
+  it("EMOM dernier élément : « Passer » saute un effort (sans feuille) jusqu'au dernier, où il est grisé", async () => {
+    const emom = FORMATS.find((format) => format.key === "EMOM")!;
+    const { service, at } = await setup(emom, false);
+    await inFormatWork(service, at);
+    // Trois séries = trois fenêtres (efforts) : la première et la deuxième se passent, la troisième est la dernière.
+    for (const window of [1, 2]) {
+      await pause(service);
+      expect(service.project()?.format?.emom?.window).toBe(window);
+      expect(screen.getByTestId("execution-abandon-format").props.accessibilityState).toMatchObject({ disabled: false });
+      await press("execution-abandon-format");
+      expect(screen.queryByTestId("execution-partial")).toBeNull();
+      expect(service.project()?.status).toBe("RUNNING");
+    }
+    expect(service.project()?.format?.emom?.window).toBe(3);
+    await pause(service);
+    expect(screen.getByTestId("execution-abandon-format").props.accessibilityState).toMatchObject({ disabled: true });
+  });
+
+  it("EMOM suivi d'un élément : « Passer » sur le dernier effort lance l'élément suivant", async () => {
+    const emom = FORMATS.find((format) => format.key === "EMOM")!;
+    const { service, at } = await setup(emom, true);
+    await inFormatWork(service, at);
+    for (let skips = 0; skips < 3; skips += 1) {
+      await pause(service);
+      await press("execution-abandon-format");
+    }
+    expect(service.project()?.format).toBeNull();
+    expect(screen.getByTestId("execution-title")).toHaveTextContent("Mouvement B");
+  });
+
+  // D-637 (ex-D-624 de la branche docs, 03/12/2026) : le bouton de validation porte le symbole « Fait », annoncé « Fait ».
+  it("EMOM en cours : le bouton de validation est annoncé « Fait »", async () => {
+    const emom = FORMATS.find((format) => format.key === "EMOM")!;
+    const { service, at } = await setup(emom, true);
+    await inFormatWork(service, at);
+    expect(screen.getByTestId("execution-emom-next").props.accessibilityLabel).toBe("Fait");
   });
 
   it("hors pause, l'écran du Format en cours garde son bouton de droite (Suivant / Tour)", async () => {
