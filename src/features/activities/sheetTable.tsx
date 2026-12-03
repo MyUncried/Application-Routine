@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type ReactNode, type Ref } from "react";
-import { Easing, Pressable, StyleSheet, Text, View } from "react-native";
+import { Easing, Pressable, StyleSheet, Text, View, type StyleProp, type ViewStyle } from "react-native";
 
 import { SHEET_ROW_SHIFT_MS, SheetMotionView, useSheetMotionReduced } from "@/features/activities/SheetMotion";
 import { fieldFocusTokens } from "@/shared/ui/fieldFocus";
@@ -194,6 +194,7 @@ export function DraggableRow({
   movable = true,
   leadGap = true,
   compactNumber = false,
+  style,
   children,
 }: {
   index: number;
@@ -217,6 +218,8 @@ export function DraggableRow({
   leadGap?: boolean;
   /** Recette iPhone du 28/11/2026 : numéro à 13 (modales « Paramètres d'exécution »). Défaut faux : 14, rendu antérieur. */
   compactNumber?: boolean;
+  /** Hermann, 03/12/2026 : retrait et séparateur propres à l'hôte (exercice déplié de la Composition). Absent : rendu inchangé. */
+  style?: StyleProp<ViewStyle>;
   children: ReactNode;
 }) {
   const number = index + 1;
@@ -276,6 +279,7 @@ export function DraggableRow({
     <View
       style={[
         styles.tableRow,
+        style,
         lifted ? styles.tableRowLifted : null,
         dragDy !== null ? { transform: [{ translateY: dragDy }] } : null,
       ]}

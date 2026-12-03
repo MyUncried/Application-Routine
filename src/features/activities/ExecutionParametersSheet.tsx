@@ -159,6 +159,7 @@ import { SelectedMovementCard } from "@/features/activities/SelectedMovementCard
 import { keyboardFieldOrder, keyboardGlideProgress, SHEET_KEYBOARD_BAR_ENABLED, useSheetKeyboard, type SheetKeyboardGlide } from "@/features/activities/useSheetKeyboard";
 import { PHASE_ROW_TEST_ID, WorkPhasesTable, type WorkPhaseCellKind } from "@/features/activities/WorkPhasesTable";
 import { ChoiceDialogCard, type ChoiceDialogChoice } from "@/features/sessions/DecisionDialog";
+import { INLINE_TABLE_FRAME, INLINE_TABLE_HEADER_HEIGHT, INLINE_TABLE_INSET, TABLE_ROW_SEPARATOR, tableHeadTextStyle } from "@/features/sessions/FormatTables";
 import { RECOVERY_WHEEL_VALUES, WHEEL_TOTAL_DURATION_SECONDS_MAX } from "@/features/sessions/wheelPickerMath";
 import { strings } from "@/shared/i18n";
 import { DisclosureControl } from "@/shared/ui/DisclosureControl";
@@ -177,6 +178,7 @@ import {
 } from "@/shared/ui/SegmentedControl";
 import { TRANSIENT_NOTIFICATION_DURATION_MS } from "@/shared/ui/TransientNotification";
 import { colors, dimensions, fixedRadii, spacing, type } from "@/shared/ui/tokens";
+import { VALUE_FIELD_HEIGHT, VALUE_FIELD_RADIUS } from "@/shared/ui/valueField";
 import { toVerifyColors } from "@/shared/ui/toVerifyColors";
 import { useHostScreenFocused } from "@/shared/ui/useHostScreenFocused";
 import { useReduceMotion } from "@/shared/ui/useReduceMotion";
@@ -407,6 +409,15 @@ export type ExecutionParametersSheetProps = {
    * déployé dans un format déplié : lignes sans cadre gris (ni fond, ni contour, ni arrondi). Hôte : `FormatModelScreen` en place.
    */
   readonly frameless?: boolean;
+  /**
+   * Hermann, 03/12/2026 (affichage) : « Un exercice libre ne respecte pas le nouveau format » ; « Il n'y a pas de raison pour que
+   * l'exercice libre utilise des composants vraiment différents. » — exercice déplié en place dans la Composition : marges du format
+   * déplié (lignes à 12 du bord de la carte) et tableaux des séries, identiques et variables, au rendu du tableau des mouvements du
+   * format déplié (cadre à liseré `INLINE_TABLE_FRAME` à 6 du bord, bande d'en-tête de 32 et sa typographie `tableHeadTextStyle`,
+   * cellules de 24 au rayon 10 des champs de valeur, séparateurs `TABLE_ROW_SEPARATOR`), fond blanc. Mêmes règles, même état, mêmes
+   * champs clavier : seule la présentation change. Hôte : `useMovementExerciseIntake` en place (`inline`).
+   */
+  readonly formatLook?: boolean;
   /**
    * D-608 (D-573 point 5) : lien « Changer » du cadre Mouvement de l'exercice libre — retour au choix du mouvement. Absent : lien
    * non rendu. Ignoré hors `freeFormat`.
@@ -782,6 +793,7 @@ export function ExecutionParametersSheet({
   onCancel,
   presentation = "default",
   frameless = false,
+  formatLook = false,
   phasesToVerify,
   recovery,
   profileDefaultsPending = false,
@@ -2413,9 +2425,12 @@ export function ExecutionParametersSheet({
       invalid = false,
       invalidHint,
       profileDefault = false,
+      inTable = false,
       testID,
     }: {
       readonly display: string;
+      /** Cellule d'un tableau des séries au rendu du format déplié (`formatLook`) : cadre de cellule, sans la largeur de la pastille. */
+      readonly inTable?: boolean;
       readonly accessibilityLabel: string;
       readonly invalid?: boolean;
       readonly invalidHint?: string;
@@ -2425,7 +2440,7 @@ export function ExecutionParametersSheet({
   ) => {
     const keyboardField = scalarKeyboardField(field);
     return (
-      <View style={[styles.stepperFrame, { width: STEPPER_WIDTH }]} testID={`${testID}-frame`}>
+      <View style={inTable ? styles.formatTableCellSlot : [styles.stepperFrame, { width: STEPPER_WIDTH }]} testID={`${testID}-frame`}>
         <KeyboardField
           mode={scalarEntryOf(field, draft).kind === "duration" ? "cellDuration" : "cellInteger"}
           displayValue={display}
@@ -2441,8 +2456,8 @@ export function ExecutionParametersSheet({
           invalid={invalid}
           toVerify={profileDefault}
           hitSlop={VALUE_PILL_HIT_SLOP}
-          style={frameless ? [styles.valuePill, { minHeight: COMPACT_PILL_HEIGHT, paddingVertical: 0 }] : styles.valuePill}
-          valueStyle={styles.valuePillText}
+          style={inTable ? styles.formatTableCell : frameless ? [styles.valuePill, { minHeight: COMPACT_PILL_HEIGHT, paddingVertical: 0 }] : styles.valuePill}
+          valueStyle={inTable ? tableCellValueStyle : styles.valuePillText}
           entryGeneration={keyboard.entryGeneration}
           testID={testID}
         />
@@ -2797,7 +2812,8 @@ export function ExecutionParametersSheet({
       : effective.mode === "REPETITIONS"
         ? repetitionsLabel(targetNumber(effectiveFirst.target))
         : secondsLabel(targetNumber(effectiveFirst.target));
-  const uniformTargetField = scalarField("uniformTarget", {
+  const uniformTargetFieldOf = (inTable: boolean) => scalarField("uniformTarget", {
+    inTable,
     display: uniformTargetText,
     accessibilityLabel: effective.mode === "REPETITIONS" ? t.repetitionsTarget : t.durationGoal,
     // Recette du 08/11/2026 au soir : Cible commune en fond rouge si une série dépasse l'intervalle EMOM.
@@ -2805,6 +2821,7 @@ export function ExecutionParametersSheet({
     invalidHint: uniformTargetHint,
     testID: "execution-sheet-target",
   });
+  const uniformTargetField = uniformTargetFieldOf(false);
   // PRE-9 (01/11/2026, point 2) : Récupération — valeur de la feuille, transmise par le ✓. [Roulette
   // de la Récupération (grille 0..300 s, 1 / 5 / 30 s) — remplacée le 06/11/2026 (décision de Hermann,
   // constat c) par la saisie au clavier « MM:SS », bornes 0..300 s (`RECOVERY_BOUNDS`).]
@@ -3049,6 +3066,8 @@ export function ExecutionParametersSheet({
    * Pause (« MM:SS » ; au repos « 0 s », « 1 min 30 s ») et Charge (clavier décimal). Le
    * focus sélectionne le tableau ; la saisie est appliquée à la sortie (`useSheetKeyboard`).
    */
+  // Hermann, 03/12/2026 : exercice déplié — cellule des tableaux des formats (24, rayon 10 des champs de valeur), mêmes champs clavier.
+  const tableCellFrame = formatLook ? [tableCellStyle, styles.keyboardCell, styles.formatTableCell] : [tableCellStyle, styles.keyboardCell];
   const keyboardCell = (kind: RowCellKind, row: number, number: number): ReactNode => {
     const index = draft.rowIds.indexOf(row);
     const seriesRow = draft.rows[index];
@@ -3063,7 +3082,7 @@ export function ExecutionParametersSheet({
     if (kind === "load" && !draft.loadEnabled) {
       return (
         <View
-          style={[tableCellStyle, styles.keyboardCell]}
+          style={tableCellFrame}
           accessible
           accessibilityRole="text"
           accessibilityLabel={`${t.rowLoad.replace("{n}", String(number))}, ${t.loadWithout}`}
@@ -3086,7 +3105,7 @@ export function ExecutionParametersSheet({
           onChangeText={(text: string) => keyboard.onChangeText(intervalField, text)}
           inputRef={keyboard.register(intervalField, TABLE_ROW_HEIGHT)}
           hitSlop={KEYBOARD_CELL_HIT_SLOP}
-          style={[tableCellStyle, styles.keyboardCell]}
+          style={tableCellFrame}
           valueStyle={tableCellValueStyle}
           entryGeneration={keyboard.entryGeneration}
           mode="cellDuration"
@@ -3101,7 +3120,7 @@ export function ExecutionParametersSheet({
     if (kind === "rowPause" && tablePauseLocked) {
       return (
         <View
-          style={[tableCellStyle, styles.keyboardCell]}
+          style={tableCellFrame}
           accessible
           accessibilityRole="text"
           accessibilityLabel={`${t.rowPause.replace("{n}", String(number))}, ${t.unsetSpoken}`}
@@ -3121,7 +3140,7 @@ export function ExecutionParametersSheet({
       inputRef: keyboard.register(field, TABLE_ROW_HEIGHT),
       // AD-28 : cible tactile de 36 (24 + 6 en haut et en bas).
       hitSlop: KEYBOARD_CELL_HIT_SLOP,
-      style: [tableCellStyle, styles.keyboardCell],
+      style: tableCellFrame,
       valueStyle: tableCellValueStyle,
       entryGeneration: keyboard.entryGeneration,
     };
@@ -3775,7 +3794,7 @@ export function ExecutionParametersSheet({
                 // Recette iPhone du 26/11/2026 (après-midi), point A, Hermann : « La hauteur de la modale s'adapte au contenu : aucun espace
                 // superflu entre le dernier cadre et le bord de l'écran. » — modale : sous le dernier cadre, l'écart entre deux cadres
                 // (puis la zone de l'indicateur d'accueil). [Marge basse de 24 — remplacée pour la modale ; page inchangée.]
-                contentContainerStyle={inlineMode ? [styles.bodyContent, styles.inlineBodyContent] : pageMode ? styles.bodyContent : [styles.bodyContent, styles.bodyContentModal]}
+                contentContainerStyle={inlineMode ? [styles.bodyContent, styles.inlineBodyContent, formatLook ? styles.inlineBodyFormatLook : null] : pageMode ? styles.bodyContent : [styles.bodyContent, styles.bodyContentModal]}
                 keyboardShouldPersistTaps="handled"
                 // PRE-5 story 2.2 (FR-24, AD-26) : course de défilement sous le clavier (prop
                 // standard iOS) et offset suivi pour ramener la ligne active au-dessus du clavier.
@@ -4027,6 +4046,7 @@ export function ExecutionParametersSheet({
                         est celui de la ligne « Charge ». */}
                     {showVariableTable && !isTableFolded ? (
                       <VariableTable
+                        formatLook={formatLook}
                         draft={draft}
                         mode={effective.mode}
                         withPause={tablePause || emomIntervalColumn}
@@ -4061,26 +4081,31 @@ export function ExecutionParametersSheet({
                    * l'une retirée, l'autre révélée par le bas (Q41).]
                    */}
                   {inlineUniformTable ? (
-                    <View style={styles.inlineUniformTable} testID="execution-sheet-uniform-table">
-                      <View style={styles.inlineUniformRow}>
+                    // Hermann, 03/12/2026 : « Il n'y a pas de raison pour que l'exercice libre utilise des composants vraiment différents » —
+                    // cadre, bande d'en-tête, cellules et séparateur du tableau des mouvements du format déplié. [Tableau sur mesure
+                    // (`inlineUniform*` : liseré gris clair, rayon 12, en-têtes Regular 12, ligne de 40) — remplacé.]
+                    <View style={styles.formatTableFrame} testID="execution-sheet-uniform-table">
+                      <View style={[styles.formatTableHead, styles.formatUniformLine]}>
                         {[t.series, t.columns[effective.mode === "DURATION" ? "DURATION" : "REPETITIONS"], t.columns.load, t.columns.pause].map((head) => (
-                          <Text key={head} style={styles.inlineUniformHead} numberOfLines={1}>
-                            {head}
-                          </Text>
+                          <View key={head} style={styles.formatUniformColumn}>
+                            <Text style={[tableHeadTextStyle, styles.formatUniformHeadText]} numberOfLines={1}>
+                              {head}
+                            </Text>
+                          </View>
                         ))}
                       </View>
-                      <View style={[styles.inlineUniformRow, styles.inlineUniformValues]} testID="execution-sheet-uniform-table-row">
-                        <View style={styles.inlineUniformCell}>
-                          {scalarField("count", { display: String(draft.count), accessibilityLabel: t.seriesCountRow, testID: "execution-sheet-uniform-count" })}
+                      <View style={[styles.formatUniformLine, styles.formatTableRow, styles.formatUniformValues]} testID="execution-sheet-uniform-table-row">
+                        <View style={styles.formatUniformColumn}>
+                          {scalarField("count", { display: String(draft.count), accessibilityLabel: t.seriesCountRow, inTable: true, testID: "execution-sheet-uniform-count" })}
                         </View>
-                        <View style={styles.inlineUniformCell}>{uniformTargetField}</View>
-                        <View style={styles.inlineUniformCell}>
-                          <Text style={styles.valuePillText} testID="execution-sheet-uniform-load">
+                        <View style={styles.formatUniformColumn}>{uniformTargetFieldOf(true)}</View>
+                        <View style={styles.formatUniformColumn}>
+                          <Text style={[tableCellValueStyle, uniformLoadShown ? null : styles.tableCellUnset]} testID="execution-sheet-uniform-load">
                             {uniformLoadShown ? uniformLoadText : t.unset}
                           </Text>
                         </View>
-                        <View style={styles.inlineUniformCell}>
-                          {scalarField("pause", { display: pauseLabel(effectiveFirst.pauseSeconds), accessibilityLabel: t.pause, testID: "execution-sheet-pause" })}
+                        <View style={styles.formatUniformColumn}>
+                          {scalarField("pause", { display: pauseLabel(effectiveFirst.pauseSeconds), accessibilityLabel: t.pause, inTable: true, testID: "execution-sheet-pause" })}
                         </View>
                       </View>
                     </View>
@@ -4363,6 +4388,7 @@ export function ExecutionParametersSheet({
  * sous la ligne.
  */
 function VariableTable({
+  formatLook = false,
   draft,
   mode,
   withPause = true,
@@ -4374,6 +4400,8 @@ function VariableTable({
   cell,
   activeRow = null,
 }: {
+  /** Hermann, 03/12/2026 : exercice déplié de la Composition — cadre, en-tête, lignes et séparateurs du tableau du format déplié. */
+  formatLook?: boolean;
   draft: ExecutionSheetDraft;
   mode: ExecutionMode | null;
   /** Recette iPhone du 30/11/2026 (r29-libelle-focus, Hermann : « Le cadre est caché par la séparation horizontale ») : ligne dont une case est en saisie — au-dessus de ses voisines et sans découpe, le champ agrandi n'est plus recouvert par le trait de la ligne suivante. */
@@ -4414,27 +4442,27 @@ function VariableTable({
     <SheetMotionView
       enter={false}
       clip={!unclipped}
-      bleed={TABLE_BLOCK_BLEED}
-      style={[tableStyles.block, styles.tableBlock]}
+      bleed={formatLook ? FORMAT_TABLE_BLEED : TABLE_BLOCK_BLEED}
+      style={formatLook ? [styles.formatTableFrame, styles.formatVariableFrame] : [tableStyles.block, styles.tableBlock]}
       testID="execution-sheet-table"
     >
       {/* E-20 : à l'apparition du tableau, ses lignes ne se révèlent pas séparément. */}
       <SheetMotionGroupMount>
-      <View style={tableStyles.header} testID="execution-sheet-table-header">
+      <View style={formatLook ? [tableStyles.header, styles.formatTableHead] : tableStyles.header} testID="execution-sheet-table-header">
         <View style={tableStyles.headerLead} />
         {/* PRE-5 story 2.7 : même écart d'amorce rétrécissable que les lignes. */}
         {/* Recette iPhone du 07/11/2026 (a-emom-table, Hermann : « Les colonnes cible et charge ne sont pas distribuées
             horizontalement à équidistance ») : sans Pause, trois espaces égaux (avant Cible, entre Cible et Charge, après Charge). */}
         <View style={withPause ? tableStyles.leadGap : tableStyles.spacer} testID="execution-sheet-table-header-lead-gap" />
         {mode !== null ? (
-          <Text style={tableStyles.columnHeader}>{t.columns[mode]}</Text>
+          <Text style={formatLook ? [tableStyles.columnHeader, tableHeadTextStyle] : tableStyles.columnHeader}>{t.columns[mode]}</Text>
         ) : (
           <View style={tableStyles.emptyCell} />
         )}
         {withPause ? (
           <>
             <View style={tableStyles.cellGap} />
-            <Text style={tableStyles.columnHeader} testID="execution-sheet-table-header-pause">
+            <Text style={formatLook ? [tableStyles.columnHeader, tableHeadTextStyle] : tableStyles.columnHeader} testID="execution-sheet-table-header-pause">
               {pauseHeader ?? t.columns.pause}
             </Text>
           </>
@@ -4442,7 +4470,7 @@ function VariableTable({
         {/* PRE-5 story 2.2 : colonne Charge (titre non interactif), après la Pause. PRE-7 story
             B.2 (B10) : toujours présente, sous Avec comme sous Sans (jamais recréée au passage). */}
         <View style={withPause ? tableStyles.cellGap : tableStyles.spacer} />
-        <Text style={tableStyles.columnHeader} testID="execution-sheet-table-header-load">
+        <Text style={formatLook ? [tableStyles.columnHeader, tableHeadTextStyle] : tableStyles.columnHeader} testID="execution-sheet-table-header-load">
           {t.columns.load}
         </Text>
         <View style={tableStyles.spacer} />
@@ -4475,6 +4503,7 @@ function VariableTable({
               cell={(kind) => (rowId === null ? <View style={tableStyles.emptyCell} /> : cell(kind, rowId, index + 1))}
               inheritedSeriesCount={draft.inheritedSeriesCount}
               withPause={withPause}
+              formatLook={formatLook}
             />
           </Fragment>
         );
@@ -4506,7 +4535,10 @@ function SeriesTableRow({
   cell,
   inheritedSeriesCount,
   withPause,
+  formatLook = false,
 }: {
+  /** Hermann, 03/12/2026 : exercice déplié — ligne au retrait et au séparateur du tableau du format déplié. */
+  formatLook?: boolean;
   index: number;
   rowId: number | null;
   count: number;
@@ -4550,6 +4582,7 @@ function SeriesTableRow({
         labels={SERIES_ROW_LABELS}
         testIDPrefix={SERIES_ROW_TEST_ID}
         leadGap={withPause}
+        {...(formatLook ? { style: styles.formatTableRow } : {})}
       >
         {withPause ? null : <View style={tableStyles.spacer} testID={`${testID}-lead-space`} />}
         {mode !== null ? (
@@ -5161,6 +5194,13 @@ const FRAME_INSET = FRAME_BORDER_WIDTH + GROUP_PADDING;
  */
 const TABLE_BLOCK_BLEED = GROUP_PADDING - TABLE_BLOCK_SIDE_INSET;
 /**
+ * Hermann, 03/12/2026 (exercice déplié, `formatLook`) : tableaux des séries dans le cadre du tableau du format déplié — bord du cadre à
+ * `INLINE_TABLE_INSET` (6) du bord de la carte, soit 6 dans la marge du groupe (lignes à 12) ; contenu à 12 du bord de la carte
+ * (retrait 6 + liseré 1 + 5), comme la photo et le titre du tableau des mouvements.
+ */
+const FORMAT_TABLE_BLEED = GROUP_PADDING - INLINE_TABLE_INSET;
+const FORMAT_TABLE_CONTENT_INSET = GROUP_PADDING - INLINE_TABLE_INSET - INLINE_TABLE_FRAME.borderWidth;
+/**
  * FR-20 : option unique « À l'objectif et à l'échec » du résultat dérivé mixte — même
  * largeur totale que les deux options (2 × 106 + l'écart de 2 du segmenté), choix
  * d'intégration (le libellé ne tient pas dans 106).
@@ -5390,33 +5430,57 @@ const styles = StyleSheet.create({
     borderTopLeftRadius: 0,
     borderTopRightRadius: 0,
   },
-  // Écart 2 (03/12/2026) : séries identiques en tableau d'une ligne, en place (Figma `13547:24251`).
-  inlineUniformTable: {
-    marginTop: spacing[4],
-    borderRadius: fixedRadii[12],
-    borderWidth: 1,
-    borderColor: colors.surface,
-    backgroundColor: colors.background,
-    paddingHorizontal: spacing[8],
-    paddingVertical: spacing[4],
-  },
-  inlineUniformRow: {
+  // Écart 2 (03/12/2026) : séries identiques en tableau d'une ligne, en place (Figma `13547:24251`). Hermann, 03/12/2026 : cadre, bande
+  // d'en-tête, cellules et séparateur du tableau des mouvements du format déplié (`formatTable*`). [`inlineUniform*` — remplacés.]
+  formatUniformLine: {
     flexDirection: "row",
     alignItems: "center",
+    paddingHorizontal: FORMAT_TABLE_CONTENT_INSET,
   },
-  inlineUniformValues: {
-    minHeight: 40,
+  formatUniformValues: {
+    height: TABLE_ROW_HEIGHT,
   },
-  inlineUniformHead: {
+  formatUniformColumn: {
     flex: 1,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  formatUniformHeadText: {
     textAlign: "center",
-    fontFamily: "Inter_400Regular",
-    fontSize: 12,
-    lineHeight: 16,
-    color: colors.textSecondary,
   },
-  inlineUniformCell: {
-    flex: 1,
+  // Hermann, 03/12/2026 : cadre du tableau des mouvements du format déplié (`INLINE_TABLE_FRAME`), à `INLINE_TABLE_INSET` du bord de la
+  // carte (lignes à 12), fond blanc (exercice : pas de couleur de format).
+  formatTableFrame: {
+    ...INLINE_TABLE_FRAME,
+    marginHorizontal: -FORMAT_TABLE_BLEED,
+    marginVertical: spacing[4],
+  },
+  // Tableau des séries variables : la découpe est celle du groupe (ligne portée, champ agrandi), le cadre ne rogne pas.
+  formatVariableFrame: {
+    overflow: "visible",
+    paddingHorizontal: 0,
+  },
+  // Bande d'en-tête de 32 (Figma `13638:24367`).
+  formatTableHead: {
+    minHeight: INLINE_TABLE_HEADER_HEIGHT,
+    height: INLINE_TABLE_HEADER_HEIGHT,
+    paddingHorizontal: FORMAT_TABLE_CONTENT_INSET,
+  },
+  // Ligne : séparateur du tableau des mouvements, sur toute la largeur du cadre ; contenu à 12 du bord de la carte.
+  formatTableRow: {
+    borderTopWidth: 1,
+    borderTopColor: TABLE_ROW_SEPARATOR,
+    paddingHorizontal: FORMAT_TABLE_CONTENT_INSET,
+  },
+  // Cellule des tableaux des formats (`valueField` : 24, rayon 10 ; sans fond au repos), largeur de son texte.
+  formatTableCell: {
+    minHeight: VALUE_FIELD_HEIGHT,
+    borderRadius: VALUE_FIELD_RADIUS,
+    paddingHorizontal: spacing[12],
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  formatTableCellSlot: {
     alignItems: "center",
     justifyContent: "center",
   },
@@ -5424,6 +5488,11 @@ const styles = StyleSheet.create({
     paddingHorizontal: spacing[8],
     paddingTop: spacing[4],
     paddingBottom: spacing[8],
+  },
+  // Hermann, 03/12/2026 : exercice déplié — marges du format déplié (lignes à 12 du bord de la carte, 4 en haut, 8 sous le contenu).
+  inlineBodyFormatLook: {
+    paddingHorizontal: 0,
+    paddingTop: 0,
   },
   pageSheet: {
     flex: 1,

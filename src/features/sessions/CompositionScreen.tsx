@@ -11358,8 +11358,8 @@ const styles = StyleSheet.create({
     borderTopLeftRadius: 0,
     borderTopRightRadius: 0,
     backgroundColor: "#F3F4F8",
-    paddingHorizontal: spacing[10],
-    paddingBottom: spacing[8],
+    // Hermann, 03/12/2026 : marges du format déplié — aucune ici, les lignes sont à 12 du bord comme les paramètres globaux du format
+    // (`formatLook` de la feuille). [Marges de 10 sur les côtés et de 8 en bas — remplacées.]
   },
   // D-129/CE-T02-02 : état soulevé — hauteur de repos + `4` (PRE-6 story 5.1 : `84` pour
   // `80`), largeur + `8`, centré à `x = 6`, fond `#F7F7FF` repris du bandeau

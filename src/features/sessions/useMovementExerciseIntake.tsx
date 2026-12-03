@@ -228,6 +228,9 @@ export function useMovementExerciseIntake(
         // Hermann, 03/12/2026 : « Un exercice libre ne respecte pas le nouveau format » — déplié en place : mêmes lignes que le mouvement
         // déployé d'un format (sans cadre gris, hauteurs des paramètres globaux).
         frameless={presentation === "inline"}
+        // Hermann, 03/12/2026 : « Il n'y a pas de raison pour que l'exercice libre utilise des composants vraiment différents » — marges et
+        // tableaux des séries au rendu du format déplié.
+        formatLook={presentation === "inline"}
         // Constat e : phases « à vérifier » en orange dans la feuille.
         {...(marked ? { phasesToVerify: exercise.phasesToVerify } : {})}
         recovery={{
