@@ -71,6 +71,9 @@ const LOAD_EMPTY = "#999EA8";
  */
 export const TableHeaderHeightContext = createContext<number>(28);
 
+/** Tableau rendu dans le cadre à liseré du format déplié en place (Hermann, 03/12/2026) : pas de marge haute avant le premier bloc. */
+export const InlineTableContext = createContext<boolean>(false);
+
 /** Hauteur de la bande d'en-tête courante et position haute de ses libellés (centrés comme à 28). */
 export function useTableHeader(): { readonly height: number; readonly textTop: number; readonly delta: number } {
   const height = useContext(TableHeaderHeightContext);

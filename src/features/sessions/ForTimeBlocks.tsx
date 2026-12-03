@@ -1,4 +1,4 @@
-import { Fragment, useEffect, useRef, useState } from "react";
+import { Fragment, useContext, useEffect, useRef, useState } from "react";
 import { Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 import { Gesture, GestureDetector } from "react-native-gesture-handler";
 
@@ -7,7 +7,7 @@ import type { Movement } from "@/domain/activities/Movement";
 import { forTimeBlockSeries, movementRole, type ModelAnswers, type ModelMovement, type MovementValues } from "@/domain/sessions/formatModels";
 import { MediaPreview, firstMediaPreviewSource, useMediaUriResolver } from "@/features/activities/MediaPreview";
 import { SwipeActionsRow } from "@/features/activities/SwipeActionsRow";
-import { ChargeValue, TABLE_LAYOUT, TableCell, cellKey, useTableHeader, valueText, type CellBinding } from "@/features/sessions/FormatTables";
+import { ChargeValue, InlineTableContext, TABLE_LAYOUT, TableCell, cellKey, useTableHeader, valueText, type CellBinding } from "@/features/sessions/FormatTables";
 import { strings } from "@/shared/i18n";
 import { colors, type } from "@/shared/ui/tokens";
 import { valueFieldColors } from "@/shared/ui/valueField";
@@ -263,6 +263,7 @@ export function ForTimeBlocks({
   /** D-645 (03/12/2026) : mouvement déployé sous sa ligne (format déplié dans la Composition). */
   readonly expanded?: (index: number) => React.ReactNode | null;
 }) {
+  const inlineTable = useContext(InlineTableContext);
   const kit: RowKit = {
     movementOf,
     mode: (item) => item.values.mode,
@@ -299,7 +300,7 @@ export function ForTimeBlocks({
     );
   };
   return (
-    <View style={styles.blocks} testID="format-for-time-blocks">
+    <View style={[styles.blocks, inlineTable ? styles.blocksInline : null]} testID="format-for-time-blocks">
       {block("BUY_IN", tf().buyIn, "BUY_IN", "format-buy-in")}
       {block("TOUR", tf().loop, "LOOP", "format-loop")}
       {block("BUY_OUT", tf().buyOut, "BUY_OUT", "format-buy-out")}
@@ -309,8 +310,10 @@ export function ForTimeBlocks({
 
 /** Pile de blocs pleine largeur, séparés de 10 (même cadre que les blocs du For time). */
 export function FormatBlocks({ children, testID }: { readonly children: React.ReactNode; readonly testID: string }) {
+  // Hermann, 03/12/2026 : « Le bord haut du tableau doit s'arrêter à la limite du fond coloré » (format déplié en place).
+  const inlineTable = useContext(InlineTableContext);
   return (
-    <View style={styles.blocks} testID={testID}>
+    <View style={[styles.blocks, inlineTable ? styles.blocksInline : null]} testID={testID}>
       {children}
     </View>
   );
@@ -828,6 +831,7 @@ function fillName(template: string, name: string): string {
 
 const styles = StyleSheet.create({
   blocks: { marginTop: BLOCK.gap, gap: BLOCK.gap },
+  blocksInline: { marginTop: 0 },
   // Bloc pleine largeur, sans marge latérale (CE-FMT-02 §8).
   block: { backgroundColor: PANEL, paddingBottom: BLOCK.bottomInset },
   blockRow: { flexDirection: "row" },
