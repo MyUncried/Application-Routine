@@ -2079,7 +2079,9 @@ export function FormatModelScreen({ stage: initialStage, model: chosenModel, onC
   // en place dans la Composition (même arbre, mêmes identifiants de test).
   const summaryTables = (
     <>
-        {parametersEmpty ? null : (
+        {/* Hermann, 03/12/2026 (affichage) : « Carte de format dépliée : retire le texte « paramètres d'exécution » et l'espace qu'il y a
+            entre la première ligne du tableau et le déroulé » — titre (et ses marges) absent du format déplié en place. */}
+        {parametersEmpty || inline !== undefined ? null : (
         <Text style={[styles.section, styles.parametersTitle]} testID="format-parameters-title">
           {t().parameters}
         </Text>
