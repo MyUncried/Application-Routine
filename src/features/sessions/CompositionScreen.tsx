@@ -232,8 +232,12 @@ import {
 import { duplicateLayoutCircuit, removeLayoutCircuit, renameLayoutCircuit } from "@/domain/sessions/circuitActions";
 import { SwipeActionsRow } from "@/features/activities/SwipeActionsRow";
 import { carrierDurationSetting, carrierHeaderOf, circuitDisplayTitle } from "@/features/sessions/carrierPresentation";
-import { isExerciseParametersIncomplete } from "@/features/sessions/movementExercises";
-import { useMovementExerciseIntake } from "@/features/sessions/useMovementExerciseIntake";
+import { inheritsCircuitSeriesCount, isExerciseParametersIncomplete } from "@/features/sessions/movementExercises";
+import { useMovementExerciseIntake, withAppliedExerciseParameters } from "@/features/sessions/useMovementExerciseIntake";
+import { InlineExerciseParameters, inlineParametersMode } from "@/features/sessions/InlineExerciseParameters";
+import { formatSheetContextOf, formatTintModelOf, quickFormatOf } from "@/features/sessions/formatSheetContext";
+import { cloneExecutionParameters, type ExecutionParametersInput } from "@/domain/activities/ExecutionParameters";
+import type { KeyboardFrame } from "@/features/activities/useSheetKeyboard";
 import {
   clampSwipeTranslateX,
   LONG_PRESS_DELAY_MS,
@@ -422,6 +426,33 @@ type EnvelopeContext = {
 };
 
 const NO_ENVELOPE_SPANS: readonly EnvelopeSpan[] = [];
+
+/**
+ * D-642 (Hermann, 03/12/2026 : « Oui, dépliage en place ») : éditeur en place de la carte d'Exercice `exerciseId`, s'il est déplié
+ * (`undefined` sinon) — fourni par l'écran, lu par la rangée de la carte (`CompositionActivityRow`), dans les deux rendus (zones,
+ * disposition générale).
+ */
+const InlineExerciseEditorContext = createContext<(exerciseId: string) => React.ReactNode | undefined>(() => undefined);
+
+/**
+ * D-642 : carte dépliable en place — Exercice complet (ni « à compléter », ni « à vérifier », ni défauts du Profil en attente : leurs
+ * marques se lèvent dans la feuille), séries identiques en Répétitions ou Durée, hors format et hors départ rapide (leurs réglages de
+ * format vivent dans la feuille). Sinon : feuille existante, inchangée.
+ */
+function inlineEditable(draft: SessionDraft, exercise: SessionDraftExercise): boolean {
+  return (
+    exercise.type === "EXERCISE" &&
+    !isExerciseParametersIncomplete(exercise) &&
+    (exercise.phasesToVerify ?? []).length === 0 &&
+    exercise.seriesToVerify !== true &&
+    exercise.profileDefaultsPending !== true &&
+    inlineParametersMode(exercise.executionParameters) !== null &&
+    formatSheetContextOf(draft, exercise.id, () => undefined) === undefined &&
+    quickFormatOf(draft, exercise.id) === undefined &&
+    // Membre d'un Circuit issu d'un format (Tabata, Superset…) ou porteur : modale du format, inchangée (D-608).
+    formatTintModelOf(draft, exercise.id) === undefined
+  );
+}
 
 function sameEnvelopeTarget(a: EnvelopeTarget | null, b: EnvelopeTarget): boolean {
   return a !== null && a.kind === b.kind && a.id === b.id;
@@ -2692,6 +2723,35 @@ export function CompositionScreen({ sessionId = null, modal = false }: Compositi
       durationMax: CIRCUIT_RECOVERY_SECONDS_MAX,
     });
   };
+  /**
+   * D-642 (DSF §5 ; Hermann, 03/12/2026 : « Oui, dépliage en place ») : carte d'Exercice dépliée en place (une seule à la fois) et
+   * ligne de base de son ouverture (AD-13, comme la feuille) ; cadre du clavier de sa saisie (réserve sous la liste).
+   */
+  const [inlineExercise, setInlineExercise] = useState<{ readonly id: string; readonly baseline: ExecutionParametersInput } | null>(null);
+  const [inlineKeyboard, setInlineKeyboard] = useState<KeyboardFrame | null>(null);
+  const inlineEditorFor = (exerciseId: string): React.ReactNode | undefined => {
+    if (inlineExercise === null || inlineExercise.id !== exerciseId) return undefined;
+    const exercise = draft.exercises.find((candidate) => candidate.id === exerciseId);
+    if (exercise === undefined) return undefined;
+    return (
+      <InlineExerciseParameters
+        key={exerciseId}
+        exercise={exercise}
+        inheritedSeriesCount={inheritsCircuitSeriesCount(draft, exercise)}
+        baseline={inlineExercise.baseline}
+        onApply={(parameters) =>
+          updateDraft((current) => withAppliedExerciseParameters(current, exerciseId, parameters, { parameters: inlineExercise.baseline, baseline: inlineExercise.baseline }))
+        }
+        onOpenSheet={() => {
+          setInlineExercise(null);
+          openExerciseParameters(exerciseId);
+        }}
+        onKeyboardFrame={setInlineKeyboard}
+        scrollBy={durationScrollBy}
+        testID={`composition-inline-parameters-${exerciseId}`}
+      />
+    );
+  };
   const durationScrollBy = (delta: number) => bodyScrollRef.current?.scrollTo({ y: Math.max(0, bodyOffsetRef.current + delta), animated: true });
   /** Case de saisie en place de la cible `target`, ou `undefined` si une autre valeur (ou aucune) est en saisie. */
   const durationEditorFor = (target: DurationEntryTarget) =>
@@ -4739,6 +4799,15 @@ export function CompositionScreen({ sessionId = null, modal = false }: Compositi
       // l'Exercice (`handleOpenMovement`). Une autre Activité (sans paramètres d'exécution) ouvre son
       // éditeur, comme avant.
       const touched = draft.exercises.find((exercise) => exercise.id === activityId);
+      // D-642 (DSF §5 ; Hermann, 03/12/2026 : « Oui, dépliage en place ») : une carte d'Exercice complète, à séries identiques, hors
+      // format, se déplie dans la liste (Séries / Répétitions au clavier) ; un second toucher la replie. Les autres gardent la feuille.
+      if (touched !== undefined && inlineEditable(draft, touched)) {
+        setInlineExercise((current) =>
+          current?.id === activityId ? null : { id: activityId, baseline: cloneExecutionParameters(touched.executionParameters) },
+        );
+        return;
+      }
+      setInlineExercise(null);
       // [D-606 (25/11/2026) : la carte d'un Exercice issu d'un format ouvrait la page unique du format — remplacé le 26/11/2026 par
       // D-608 (D-573 point 1, Hermann ; Formats § 9.10) : la carte ouvre de nouveau la modale « Paramètres d'exécution » allégée ;
       // la page du format s'ouvre par la ligne « N tours · alternées / groupées » de l'en-tête du Circuit (`onOpenFormat`).]
@@ -4995,6 +5064,7 @@ export function CompositionScreen({ sessionId = null, modal = false }: Compositi
        * inchangé — hors périmètre de cette correction (D ne s'applique
        * qu'aux sélecteurs numériques à roulette).
        */}
+      <InlineExerciseEditorContext.Provider value={inlineEditorFor}>
       <StickyScrollContext.Provider value={stickyScroll}>
       <SwipeScrollLockContext.Provider value={lockSwipeScroll}>
       <Animated.ScrollView
@@ -5003,7 +5073,7 @@ export function CompositionScreen({ sessionId = null, modal = false }: Compositi
         contentContainerStyle={[
           styles.bodyContent,
           // Recette du 04/11 : clavier de la saisie du nom d'un Circuit — place réservée pour le remonter au-dessus.
-          { paddingBottom: actionZone.scrollReserve + (renameKeyboard?.height ?? 0) + (durationKeyboard !== null ? windowHeight - durationKeyboard.screenY + durationBarHeight : 0) },
+          { paddingBottom: actionZone.scrollReserve + (renameKeyboard?.height ?? 0) + (durationKeyboard !== null ? windowHeight - durationKeyboard.screenY + durationBarHeight : 0) + (inlineKeyboard !== null ? windowHeight - inlineKeyboard.screenY : 0) },
           // Contre-recette n° 4 (constat a) : hauteur gardée pendant le glisser d'un Circuit (voir `layoutContentFloor`).
           layoutContentFloor !== null ? { minHeight: layoutContentFloor } : null,
         ]}
@@ -5561,6 +5631,7 @@ export function CompositionScreen({ sessionId = null, modal = false }: Compositi
       </Animated.ScrollView>
       </SwipeScrollLockContext.Provider>
       </StickyScrollContext.Provider>
+      </InlineExerciseEditorContext.Provider>
 
       {/*
        * CMP-06 (contre-recette iPhone, correction consolidée, 2026-09-03) :
@@ -7243,6 +7314,8 @@ function CompositionActivityRow({
 }: CompositionActivityRowProps) {
   /** PRE-9 B.1b : carte d'une disposition générale — voir `layoutRailGap`. */
   const inLayout = layoutRailGap !== undefined;
+  // D-642 (Hermann, 03/12/2026) : carte dépliée en place (Séries / Répétitions), hors placement.
+  const inlineEditor = useContext(InlineExerciseEditorContext)(activity.id);
   /** PRE-9 B.4 : glisser actif (ancien modèle, ou disposition générale). B.5 : balayage de même. */
   const canSwipe = !inLayout || layoutSwipeable;
   const canDrag = !inLayout || layoutDraggable || canSwipe;
@@ -8016,6 +8089,10 @@ function CompositionActivityRow({
           />
         </Animated.View>
       ) : null}
+
+      {/* D-642 (DSF §5 ; Hermann, 03/12/2026 : « Oui, dépliage en place ») : carte dépliée dans la liste, sans feuille ni voile ; le
+          contenu commence à l'abscisse du texte des cartes, le rail passe à sa gauche. */}
+      {inlineEditor !== undefined && placement === null ? <View style={styles.inlineParameters}>{inlineEditor}</View> : null}
 
       {/*
        * PRE-6 (story 5.2, D-435) : rail de l'occurrence, peint APRÈS la carte (il passe sur ses
@@ -10998,6 +11075,12 @@ const styles = StyleSheet.create({
   },
   layoutCircuitCards: {
     gap: CIRCUIT_GAP,
+  },
+  // D-642 (03/12/2026) : saisie en place d'une carte — à l'abscisse du texte des cartes, sous la carte.
+  inlineParameters: {
+    paddingLeft: OCCURRENCE_CARD_MEDIA.centerX + RAIL_RING_DIAMETER / 2 + spacing[8],
+    paddingRight: spacing[10],
+    paddingBottom: spacing[8],
   },
   // D-641 (03/12/2026) : Déroulé d'un Circuit issu d'un format — aligné sur le texte des cartes, jusqu'au bord droit de la colonne.
   layoutCircuitTimeline: {

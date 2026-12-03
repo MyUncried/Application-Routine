@@ -3,7 +3,8 @@ import { act, fireEvent, render, screen, within } from "@testing-library/react-n
 import { useMemo, useState, type ReactNode } from "react";
 import { Platform } from "react-native";
 
-import { durationParameters } from "@/domain/activities/testing/executionParametersFixtures";
+import { durationParameters, repetitionParameters } from "@/domain/activities/testing/executionParametersFixtures";
+import { seriesRowsOf } from "@/domain/activities/ExecutionParameters";
 import { createExerciseDraft, type SessionDraft, type SessionDraftExercise } from "@/domain/sessions/SessionDraft";
 import { structureCircuits, type SessionStructure, type StructureCircuit, type StructureStopPointLocation } from "@/domain/sessions/structure";
 import { withLocalMovements } from "@/domain/sessions/testing/draftMovements";
@@ -181,5 +182,90 @@ describe("D-641 — contrôle Liste | Déroulé à la place de la puce Étiquett
     expect(screen.queryByTestId("composition-layout-circuit-cm-timeline", hidden)).toBeNull();
     fireEvent.press(screen.getByTestId("composition-view-control-LIST", hidden));
     expect(screen.queryByTestId("composition-layout-circuit-ct-timeline", hidden)).toBeNull();
+  });
+});
+
+describe("D-642 — saisie en place des séries (Hermann, 03/12/2026 : « Oui, dépliage en place »)", () => {
+  const repetitions = (id: string): SessionDraftExercise => ({ ...exercise(id), executionParameters: repetitionParameters(10, 3) });
+  const draft = () => draftOf([{ id: "c", repeatCount: 2, nature: "TOURS", exercises: ["r1", "r2"] }], [repetitions("r1"), repetitions("r2")]);
+  const parametersOf = (id: string) => latestDraft!.exercises.find((item) => item.id === id)!.executionParameters;
+
+  it("toucher la carte la déplie dans la liste (Séries, Répétitions), sans feuille ni voile ; un second toucher la replie", async () => {
+    await renderComposition(draft());
+    await act(async () => {
+      fireEvent.press(screen.getByTestId("composition-exercise-row-r1"));
+    });
+    const panel = screen.getByTestId("composition-inline-parameters-r1", hidden);
+    expect(within(panel).getByText("Séries", hidden)).toBeTruthy();
+    expect(within(panel).getByText("Répétitions", hidden)).toBeTruthy();
+    expect(screen.queryByTestId("execution-sheet", hidden)).toBeNull();
+    await act(async () => {
+      fireEvent.press(screen.getByTestId("composition-exercise-row-r1"));
+    });
+    expect(screen.queryByTestId("composition-inline-parameters-r1", hidden)).toBeNull();
+  });
+
+  it("Séries et Répétitions saisies au clavier numérique s'appliquent à l'Exercice (règles de la feuille : bornes, validation)", async () => {
+    await renderComposition(draft());
+    await act(async () => {
+      fireEvent.press(screen.getByTestId("composition-exercise-row-r1"));
+    });
+    const count = screen.getByTestId("composition-inline-parameters-r1-count", hidden);
+    const countInput = within(count).UNSAFE_getByType(require("react-native").TextInput);
+    await act(async () => {
+      fireEvent(countInput, "focus");
+      fireEvent.changeText(countInput, "5");
+      fireEvent(countInput, "blur");
+    });
+    expect(parametersOf("r1").series).toMatchObject({ kind: "UNIFORM", count: 5 });
+    const target = screen.getByTestId("composition-inline-parameters-r1-target", hidden);
+    const targetInput = within(target).UNSAFE_getByType(require("react-native").TextInput);
+    await act(async () => {
+      fireEvent(targetInput, "focus");
+      // Frappes successives (la première remplace la valeur, les suivantes composent, D-434).
+      fireEvent.changeText(targetInput, "1");
+      fireEvent.changeText(targetInput, "12");
+      fireEvent(targetInput, "blur");
+    });
+    expect(seriesRowsOf(parametersOf("r1"))[0]!.target).toEqual({ kind: "NUMBER", value: 12 });
+    // Borne de la feuille : 0 série ramené à 1.
+    await act(async () => {
+      fireEvent(countInput, "focus");
+      fireEvent.changeText(countInput, "0");
+      fireEvent(countInput, "blur");
+    });
+    expect(parametersOf("r1").series).toMatchObject({ count: 1 });
+    // L'autre carte n'est pas touchée.
+    expect(parametersOf("r2").series).toMatchObject({ count: 3 });
+  });
+
+  it("barre du clavier existante : Précédent / Suivant / Fermer ; « Tous les paramètres » ouvre la feuille existante", async () => {
+    await renderComposition(draft());
+    await act(async () => {
+      fireEvent.press(screen.getByTestId("composition-exercise-row-r1"));
+    });
+    const count = screen.getByTestId("composition-inline-parameters-r1-count", hidden);
+    const countInput = within(count).UNSAFE_getByType(require("react-native").TextInput);
+    await act(async () => {
+      fireEvent(countInput, "focus");
+    });
+    expect(screen.getAllByTestId("execution-sheet-keyboard-next", hidden).length).toBeGreaterThan(0);
+    expect(screen.getAllByTestId("execution-sheet-keyboard-previous", hidden).length).toBeGreaterThan(0);
+    expect(screen.getAllByTestId("execution-sheet-keyboard-close", hidden).length).toBeGreaterThan(0);
+    await act(async () => {
+      fireEvent.press(screen.getByTestId("composition-inline-parameters-r1-all-parameters", hidden));
+    });
+    expect(await screen.findByTestId("execution-sheet")).toBeTruthy();
+    expect(screen.queryByTestId("composition-inline-parameters-r1", hidden)).toBeNull();
+  });
+
+  it("une carte « à compléter » garde l'ouverture directe de la feuille (inchangé)", async () => {
+    const incomplete: SessionDraftExercise = { ...repetitions("r2"), executionParameters: { ...repetitionParameters(10, 3), mode: null } as never };
+    await renderComposition(draftOf([{ id: "c", repeatCount: 2, nature: "TOURS", exercises: ["r1", "r2"] }], [repetitions("r1"), incomplete]));
+    await act(async () => {
+      fireEvent.press(screen.getByTestId("composition-exercise-row-r2"));
+    });
+    expect(await screen.findByTestId("execution-sheet")).toBeTruthy();
+    expect(screen.queryByTestId("composition-inline-parameters-r2", hidden)).toBeNull();
   });
 });

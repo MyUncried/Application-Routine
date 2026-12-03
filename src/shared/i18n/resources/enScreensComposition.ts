@@ -37,6 +37,14 @@ export const enScreensComposition: Pick<FrResource["screens"], "composition"> = 
       list: "List",
       timeline: "Timeline",
     },
+    // D-642 (Hermann, 03/12/2026): exercise card expanded in place.
+    inlineParameters: {
+      series: "Sets",
+      repetitions: "Reps",
+      duration: "Duration",
+      allParameters: "All parameters",
+      allParametersHint: "Opens the execution parameters sheet",
+    },
     countdown: {
       label: "Initial countdown",
     },

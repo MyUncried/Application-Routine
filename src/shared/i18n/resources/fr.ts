@@ -875,6 +875,14 @@ export const fr = {
         list: "Liste",
         timeline: "Déroulé",
       },
+      // D-642 (DSF §5 ; Hermann, 03/12/2026, « Oui, dépliage en place ») : carte d'exercice dépliée dans la liste.
+      inlineParameters: {
+        series: "Séries",
+        repetitions: "Répétitions",
+        duration: "Durée",
+        allParameters: "Tous les paramètres",
+        allParametersHint: "Ouvre la feuille des paramètres d’exécution",
+      },
       countdown: {
         label: "Compte à rebours initial",
       },

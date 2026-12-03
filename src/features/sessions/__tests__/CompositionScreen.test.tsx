@@ -2595,9 +2595,12 @@ describe("CompositionScreen — gestes d'une carte Activité (T02-S01, AC-02/AC-
 
     fireEvent.press(screen.getByTestId("composition-exercise-row-ex-2"));
     await act(async () => undefined);
-    expect(screen.getByTestId("execution-sheet")).toBeTruthy();
+    // [Remplacé le 03/12/2026 — D-642, Hermann : « Oui, dépliage en place » : la carte complète se déplie dans la liste (avant :
+    // feuille `execution-sheet`, fermée par `execution-sheet-cancel`) ; un second toucher la replie.]
+    expect(screen.getByTestId("composition-inline-parameters-ex-2", { includeHiddenElements: true })).toBeTruthy();
+    expect(screen.queryByTestId("execution-sheet")).toBeNull();
     expect(mockPush).not.toHaveBeenCalled();
-    fireEvent.press(screen.getByTestId("execution-sheet-cancel"));
+    fireEvent.press(screen.getByTestId("composition-exercise-row-ex-2"));
     await act(async () => undefined);
     fireEvent.press(screen.getByTestId("composition-exercise-media-button-ex-2"));
     expect(mockPush).toHaveBeenCalledWith({
@@ -3475,9 +3478,11 @@ describe("CompositionScreen — carte v2 : récupération en ligne 3 et géomét
     fireEvent.press(recovery);
     await act(async () => undefined);
     expect(screen.queryByTestId("duration-wheel-title")).toBeNull();
-    expect(screen.getByTestId("execution-sheet")).toBeTruthy();
+    // [Remplacé le 03/12/2026 — D-642 (« Oui, dépliage en place ») : l'appui de la carte la déplie en place (avant : feuille
+    // `execution-sheet`, fermée par `execution-sheet-cancel`) ; un second toucher la replie.]
+    expect(screen.getByTestId("composition-inline-parameters-ex-1", { includeHiddenElements: true })).toBeTruthy();
     expect(mockPush).not.toHaveBeenCalled();
-    fireEvent.press(screen.getByTestId("execution-sheet-cancel"));
+    fireEvent.press(recovery);
     await act(async () => undefined);
 
     // Appui long sur la ligne 3 : la carte est saisie (état soulevé) ; aucune bulle « Retirer ».
@@ -6553,8 +6558,10 @@ describe("CompositionScreen — mode placement et sous-brouillon (PRE-6 story 4.
       fireEvent.press(displayed("A"));
       await act(async () => undefined);
       expect(screen.queryByTestId("wheel-picker-overlay")).toBeNull();
-      expect(screen.getByTestId("execution-sheet")).toBeTruthy();
-      fireEvent.press(screen.getByTestId("execution-sheet-cancel"));
+      // [Remplacé le 03/12/2026 — D-642 (« Oui, dépliage en place ») : dépliage en place, sans écriture (avant : feuille
+      // `execution-sheet` fermée par `execution-sheet-cancel`) ; un second toucher la replie.]
+      expect(screen.getByTestId("composition-inline-parameters-A", { includeHiddenElements: true })).toBeTruthy();
+      fireEvent.press(displayed("A"));
       await act(async () => undefined);
       expect(mockPush).not.toHaveBeenCalled();
       fireEvent(displayed("A"), "longPress");

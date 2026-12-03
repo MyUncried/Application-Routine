@@ -684,8 +684,9 @@ function seriesTypeCountLabel(count: number, seriesType: SeriesType, wording: "s
  */
 // Décision du 06/11/2026 (constat c) : mêmes bornes pour la saisie au clavier de la Cible commune, qui
 // remplace ces roues (0 saisi y est ramené à la plus petite Cible positive, QD-434-3).
-const UNIFORM_DURATION_BOUNDS: CellBounds = { min: FIRST_POSITIVE_TARGET, max: EXECUTION_BOUNDS.durationTarget.max };
-const UNIFORM_REPETITIONS_BOUNDS: CellBounds = { min: FIRST_POSITIVE_TARGET, max: EXECUTION_BOUNDS.repetitionTarget.max };
+// [Constantes locales — exportées le 03/12/2026 (D-642) : mêmes bornes pour la saisie en place des cartes de la Composition.]
+export const UNIFORM_DURATION_BOUNDS: CellBounds = { min: FIRST_POSITIVE_TARGET, max: EXECUTION_BOUNDS.durationTarget.max };
+export const UNIFORM_REPETITIONS_BOUNDS: CellBounds = { min: FIRST_POSITIVE_TARGET, max: EXECUTION_BOUNDS.repetitionTarget.max };
 /** Décision du 06/11/2026 : bornes du nombre de phases au clavier (celles du stepper remplacé, 2..6). */
 const PHASE_COUNT_BOUNDS: CellBounds = { min: WORK_PHASE_LIMITS.controlMinCount, max: WORK_PHASE_LIMITS.maxCount };
 /**
