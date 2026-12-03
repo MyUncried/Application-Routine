@@ -3570,5 +3570,6 @@ Décision de Hermann du 03/12/2026, classe B.
 
 - **D-629.** Dans un format déplié, chaque tableau (Buy-in, Mouvements — « En boucle » pour AMRAP et For time —, Buy-out) a **une seule ligne**, qui est à la fois son titre et son action : **« + Buy-in »**, **« + Mouvements »**, **« + Buy-out »**. Le titre séparé et le bouton « + Modifier » disparaissent. La ligne ouvre la modale de sélection des mouvements existante, inchangée (D-628) ; elle reste affichée une fois les mouvements choisis, avec le tableau dessous. Les intitulés de colonnes (Tour 1, Objectif, ± / tour, Intervalle, Pause, Séries, etc.) restent à droite de la même ligne.
 - [Remplace « Buy-in », « En boucle », « Mouvements » suivis de « + Modifier ».]
+- **Fond des tableaux (précision du 03/12/2026).** Le fond d'un tableau de mouvements (bande d'en-tête et lignes) est la **couleur claire du format, celle du fond du déroulé** (par exemple `#F7F9FE` pour AMRAP), et non plus le blanc. Les champs de saisie et les photos gardent leur fond.
 - Appliqué aux 26 tableaux des écrans de format déplié du Prototype MVP. Aucun changement de stockage ni de calcul.
 
