@@ -37,18 +37,6 @@ export const execution: Widen<typeof frExecution> = {
   soundOff: "Sounds off",
   voiceOn: "Voice guidance on",
   voiceOff: "Voice guidance off",
-  media: {
-    zone: "Information or media, swipe horizontally to switch view",
-    previous: "Previous media",
-    next: "Next media",
-    play: "Play video",
-    pause: "Pause video",
-    expand: "Show media full screen",
-    close: "Close full screen",
-    progress: "Video progress",
-    unavailable: "Media unavailable",
-    position: (index: number, count: number) => `Media ${index} of ${count}`,
-  },
   series: "Set",
   tour: "Round",
   /** Recette du 13/11/2026 (Hermann : « Il faut ajouter le cycle »). */

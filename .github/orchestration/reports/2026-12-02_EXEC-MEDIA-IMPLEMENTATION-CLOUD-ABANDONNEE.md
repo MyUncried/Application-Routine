@@ -1,4 +1,6 @@
-# 2026-12-02 — EXEC-MEDIA-IMPLEMENTATION
+# 2026-12-02 — EXEC-MEDIA-IMPLEMENTATION (session cloud) — ABANDONNÉE
+
+> [03/12/2026] Implémentation abandonnée : le média d'exécution retenu est celui développé localement sur `feat/execution-media` (`738ee8cc4`, `0b25a1a8b`, `1e0441a3a`, `ba6f2aeab`), intégré à `recette/agenda-axe-20261124` (lot 39) et testé par Hermann. Le commit `5831eb9e` est annulé sur `claude/admiring-babbage-5v0tzs` pour éviter deux versions du média ; ce rapport est conservé comme trace (renommé pour ne pas écraser le rapport homonyme du lot 39).
 
 ## Identifiant et objectif
 

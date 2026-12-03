@@ -56,33 +56,6 @@ export function bestVoiceFor(voices: readonly VoiceInfo[], tag: string = EXECUTI
   return best(voices.filter((voice) => normalized(voice.language).split("-")[0] === language));
 }
 
-/**
- * Média d'exécution (D-203, CONCEPTION-EXECUTION-MEDIA § 6) : le volume d'une vidéo est abaissé pendant une annonce
- * vocale KODJO puis restauré. Ce signal indique seulement qu'une annonce est en cours de parole ; il ne change ni le
- * texte, ni le moment, ni la voix des annonces.
- */
-type SpeakingListener = (speaking: boolean) => void;
-const speakingListeners = new Set<SpeakingListener>();
-let speakingNow = false;
-
-function setSpeaking(speaking: boolean): void {
-  if (speaking === speakingNow) return;
-  speakingNow = speaking;
-  for (const listener of speakingListeners) listener(speaking);
-}
-
-/** Abonnement au signal « annonce en cours » ; rend la fonction de désabonnement. */
-export function subscribeVoiceSpeaking(listener: SpeakingListener): () => void {
-  speakingListeners.add(listener);
-  return () => {
-    speakingListeners.delete(listener);
-  };
-}
-
-export function isVoiceSpeaking(): boolean {
-  return speakingNow;
-}
-
 export class ExecutionVoice implements VoicePort {
   private voiceId: Promise<string | null> | null = null;
   private generation = 0;
@@ -111,7 +84,6 @@ export class ExecutionVoice implements VoicePort {
     const text = this.current;
     this.current = null;
     this.generation += 1;
-    setSpeaking(false);
     if (hasNativeModule("ExpoSpeech")) void import("expo-speech").then((Speech) => Speech.stop()).catch(() => undefined);
     return text;
   }
@@ -121,10 +93,7 @@ export class ExecutionVoice implements VoicePort {
     const generation = ++this.generation;
     this.current = text;
     const done = () => {
-      if (generation === this.generation) {
-        this.current = null;
-        setSpeaking(false);
-      }
+      if (generation === this.generation) this.current = null;
     };
     const Speech = await import("expo-speech");
     const voice = await this.voice().catch(() => null);
@@ -138,14 +107,7 @@ export class ExecutionVoice implements VoicePort {
       language: EXECUTION_VOICE_LANGUAGE,
       ...(voice === null ? {} : { voice }),
       useApplicationAudioSession: true,
-      onStart: () => {
-        if (generation === this.generation) setSpeaking(true);
-      },
       onDone: done,
-      // Arrêt sans fin naturelle : seul le signal « annonce en cours » retombe (texte de l'annonce inchangé).
-      onStopped: () => {
-        if (generation === this.generation) setSpeaking(false);
-      },
       onError: done,
     });
   }

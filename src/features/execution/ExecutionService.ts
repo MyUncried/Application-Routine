@@ -168,17 +168,6 @@ export class ExecutionService {
     return this.active;
   }
 
-  /**
-   * Instantané de l'Exécution active (lecture seule), y compris après une reprise : médias des exercices affichés
-   * pendant l'Exécution (D-203, CONCEPTION-EXECUTION-MEDIA). `null` sans Exécution active.
-   */
-  currentSnapshot(): SessionSnapshot | null {
-    return this.active !== null && this.snapshotOf?.executionId === this.active.executionId ? this.snapshotOf.snapshot : null;
-  }
-
-  /** Instantané associé à l'Exécution chargée (démarrage ou reprise) ; sans effet sur le moteur ni la persistance. */
-  private snapshotOf: { readonly executionId: string; readonly snapshot: SessionSnapshot } | null = null;
-
   now(): number {
     // Une lecture ne recule jamais dans un même processus (§8.2).
     const now = Math.max(this.deps.clock.nowMs(), this.lastReadingMs);
@@ -263,7 +252,6 @@ export class ExecutionService {
       const results = new Map<string, ResultChange>();
       for (const change of started.results) results.set(`${change.type}:${change.key}`, change);
       this.active = { executionId, plan: prepared.plan, env, state: started.state, revision: 1, saveError: false, businessStatus: null, results };
-      this.snapshotOf = { executionId, snapshot: prepared.snapshot };
       this.lastSignalCheckMs = reading;
       this.afterPublish(started);
     });
@@ -398,7 +386,6 @@ export class ExecutionService {
     for (const change of await this.deps.repository.listResults(executionId)) results.set(`${change.type}:${change.key}`, change);
     this.lastReadingMs = Math.max(this.lastReadingMs, record.state.evaluatedAtMs ?? 0);
     this.active = { executionId, plan, env: executionEnv(plan), state: record.state, revision: record.revision, saveError: false, businessStatus: record.businessStatus, results };
-    this.snapshotOf = { executionId, snapshot };
   }
 
   private enqueue<T>(task: () => Promise<T>): Promise<T> {
