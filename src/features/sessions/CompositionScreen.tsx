@@ -8184,7 +8184,9 @@ function CompositionActivityRow({
       ) : null}
       {inlineEditor !== undefined && placement === null ? (
         <View style={[styles.inlineParametersCard, { borderWidth: cardBorderWidth, borderTopWidth: 0 }, isSessionLevel && !isDragged && !isIncomplete && !isToVerify ? { borderColor: OCCURRENCE_CARD_SESSION_LEVEL_BORDER_COLOR } : null]} testID={`composition-exercise-expanded-${activity.id}`}>
-          {inlineEditor}
+          {/* Hermann, 03/12/2026 : options alignées sur celles des formats dépliés — la carte d'exercice est en retrait de 4 sur la
+              carte de format ; son contenu est ramené de 4 de chaque côté. */}
+          <View style={styles.inlineParametersOutset}>{inlineEditor}</View>
         </View>
       ) : null}
 
@@ -11355,6 +11357,9 @@ const styles = StyleSheet.create({
     borderBottomWidth: 0,
     borderBottomLeftRadius: 0,
     borderBottomRightRadius: 0,
+  },
+  inlineParametersOutset: {
+    marginHorizontal: CARD_OUTSET,
   },
   inlineParametersCard: {
     ...occurrenceCardSurface,

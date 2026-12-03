@@ -257,6 +257,9 @@ export function SegmentedControl<T extends string>({
   const [containerSize, setContainerSize] = useState({ width: 0, height: 0 });
   // `inline` : largeur connue d'avance (options de largeur fixe, propre à
   // l'option si elle en donne une, RC-6), sans mesure.
+  const inlineSize = useContext(InlineSegmentedSizeContext);
+  // Hermann, 03/12/2026 : options calées sur le bord droit — la largeur suit la marge effective (0 en place) [INLINE_PADDING seul].
+  const inlineFramePadding = inlineSize?.padding ?? INLINE_PADDING;
   const inlineWidths = options.map((option) => option.width ?? optionWidth);
   const inlineOffsets = inlineWidths.map((_, index) =>
     inlineWidths.slice(0, index).reduce((sum, width) => sum + width + INLINE_GAP, 0),
@@ -264,8 +267,8 @@ export function SegmentedControl<T extends string>({
   const inlineUniform = inlineWidths.every((width) => width === optionWidth);
   const inlineWidth =
     options.length > 0
-      ? inlineWidths.reduce((sum, width) => sum + width, 0) + INLINE_GAP * (options.length - 1) + INLINE_PADDING * 2
-      : INLINE_PADDING * 2;
+      ? inlineWidths.reduce((sum, width) => sum + width, 0) + INLINE_GAP * (options.length - 1) + inlineFramePadding * 2
+      : inlineFramePadding * 2;
   const containerWidth = inline ? inlineWidth : containerSize.width;
   const foundIndex = value === null ? -1 : options.findIndex((option) => option.value === value);
   // Standard : comportement historique conservé (valeur inconnue → premier segment).
@@ -278,7 +281,6 @@ export function SegmentedControl<T extends string>({
   const selectedFlagged =
     inline && foundIndex >= 0 && Boolean(options[foundIndex]?.invalid || options[foundIndex]?.toVerify);
   const showIndicator = value !== null && (parameters || inline ? foundIndex >= 0 : true) && !selectedOwnSurface && !selectedFlagged;
-  const inlineSize = useContext(InlineSegmentedSizeContext);
   const inlineOptionHeight = inlineSize?.optionHeight ?? INLINE_OPTION_HEIGHT;
   const inlineHeight = height ?? inlineSize?.height ?? INLINE_HEIGHT;
   const selectedIndex = Math.max(0, foundIndex);
