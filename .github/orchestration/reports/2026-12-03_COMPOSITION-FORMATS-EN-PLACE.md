@@ -102,20 +102,20 @@ D-626 = D-636, D-627 = D-644, D-628 = D-645.
 
 | Écran | Conforme / écart | Action |
 |---|---|---|
-| `13531:24258` Exercice, format et circuit repliés (déroulé affiché) | Conforme sur la structure : cartes d'exercice, carte AMRAP (vignette, nom, résumé, durée, barre de déroulé, légende), Circuit sur deux lignes, carte EMOM dans le Circuit, repos entre les tours. Écart : ligne 2 de la carte d'exercice « 3 séries var. · 10 rép. · 2 côtés » (existant : « 3 × 10 · 12 · 14 rép. » + indicateur de côté) | Durée ajoutée ; libellé de la ligne 2 : **reste à faire** (formateur de prescription à adapter, tests D-582) |
+| `13531:24258` Exercice, format et circuit repliés (déroulé affiché) | Conforme sur la structure : cartes d'exercice, carte AMRAP (vignette, nom, résumé, durée, barre de déroulé, légende), Circuit sur deux lignes, carte EMOM dans le Circuit, repos entre les tours. Écart : ligne 2 de la carte d'exercice « 3 séries var. · 10 rép. · 2 côtés » (existant : « 3 × 10 · 12 · 14 rép. » + indicateur de côté) | Durée ajoutée ; durée de la carte AMRAP en bleu, modifiable sur la carte (écart 4, `cadc642d3`) ; libellé de la ligne 2 : **en attente de Hermann** (écart 1, question posée par la session principale) |
 | `13635:24341` … (déroulé masqué) | Conforme : sans barre de déroulé en mode Liste ; Cycle au-dessus | Rien |
 | `13531:24564` Format EMOM déplié dans un circuit | Conforme : carte dépliée teintée, Nombre de tours, Exécution (menu), Intervalle Global / Variable, tableau Tour 1..3 avec « + Modifier » | Rien |
 | `13650:24348` … mouvement déployé | Conforme : réglages du mouvement sous sa ligne, ligne suivante dessous | Fait (segments de tableau) |
-| `13547:24251` Nombre de séries : clavier numérique | Écart : la feuille rend « Séries identiques » en lignes séparées (Séries, Cible…), Figma en tableau d'une ligne (Séries, Répétitions, Charge, Pause) ; barre du clavier conforme | **Reste à faire** : présentation du tableau des séries identiques dans la feuille |
-| `13745:24860` Répétitions : clavier numérique | Même écart que ci-dessus | Idem |
-| `13531:24738` Exercice libre déplié, séries variables | Conforme sur le contenu (Mode, Condition d'arrêt, Phases, Séries, tableau, + Ajouter une série, Récupération, Paramètres avancés) ; écart : bande de déroulé des séries sous l'en-tête de la carte | **Reste à faire** : barre de déroulé de l'exercice déplié |
-| `13543:24368` … séries identiques | Comme `13547:24251` | Idem |
+| `13547:24251` Nombre de séries : clavier numérique | Écart : la feuille rend « Séries identiques » en lignes séparées (Séries, Cible…), Figma en tableau d'une ligne (Séries, Répétitions, Charge, Pause) ; barre du clavier conforme | Fait (écart 2, `bb8a42b2b`) : tableau d'une ligne dans le contenu déplié de la Composition ; barre conforme |
+| `13745:24860` Répétitions : clavier numérique | Conforme (même tableau ; focus sur Répétitions par Suivant) | Fait (écart 2) |
+| `13531:24738` Exercice libre déplié, séries variables | Conforme sur le contenu (Mode, Condition d'arrêt, Phases, Séries, tableau, + Ajouter une série, Récupération, Paramètres avancés) ; bande de déroulé des séries en mode Déroulé | Fait (écart 3, `4f67164ae`) : un bloc par série, tel que prescrit |
+| `13543:24368` … séries identiques | Conforme (tableau d'une ligne) | Fait (écart 2) |
 | `13574:24318` Paramètres avancés dépliés (phases : même tableau) | Conforme (contenu de la feuille) | Rien |
 | `13627:24347` Buy-in déployé : paramètres d'un exercice libre | Conforme (mouvement du buy-in déployé sous sa ligne) | Fait |
-| `13590:24362` Format AMRAP déplié | Conforme (Buy-in, En boucle, Objectif, ± / tour, À l'échec, Repos) ; écart : durée « 12′00″ » en bleu (modifiable) sur la carte | **Reste à faire** : durée modifiable sur la carte (existant : durée calculée en noir) |
+| `13590:24362` Format AMRAP déplié | Conforme (Buy-in, En boucle, Objectif, ± / tour, À l'échec, Repos) ; durée « 12′00″ » en bleu, modifiable sur la carte | Fait (écart 4) |
 | `13608:24324` Paramétrage d'un exercice du format AMRAP | Conforme (Mode, De chaque côté sous la ligne) | Fait |
 | `13664:24286` Format Death By déplié | Même modèle que l'AMRAP (tableaux et règles de l'écran du format) | Rien |
-| `13677:24309` Format For time déplié | Conforme (Nombre de tours, Exécution, Temps limite, blocs Buy-in / En boucle / Buy-out) ; écart : « sans limite » à la place de la durée sur la carte | **Reste à faire** (libellé de durée du For time sans temps limite) |
+| `13677:24309` Format For time déplié | Conforme (Nombre de tours, Exécution, Temps limite, blocs Buy-in / En boucle / Buy-out) ; « sans limite » sur la carte sans plafond (modifiable) | Fait (écart 4) |
 | `13685:1333` For time : mouvement du buy-in déployé | Conforme (déploiement sous la ligne, blocs du For time) | Fait |
 | `13685:1528` For time : mouvement en boucle déployé | Conforme | Fait |
 | `13703:24378` Format Tabata déplié, mouvement déployé | Même modèle que le 30/30 | Fait |
@@ -130,20 +130,21 @@ D-626 = D-636, D-627 = D-644, D-628 = D-645.
 `13627:24347`, `13590:24362`, `13608:24324`, `13677:24309`, `13705:24401` (captures Figma). Les autres écrans de format suivent le même
 gabarit (carte, réglages, tableau, mouvement déployé) servi par le même composant ; « Même modèle » signifie : non capturé, gabarit commun.
 
-### Écarts restants — justification
+### Écarts restants
 
-1. **Ligne 2 de la carte d'exercice** (« 3 séries var. · 10 rép. · 2 côtés ») — **À CLARIFIER** : les écrans emploient deux règles
-   différentes pour la même carte (« 3 séries var. · 10 rép. » sur `13531:24258`, « 3 séries variables · 28 rép. » — total — sur
-   `13531:24738`, « 45″ · 2 côtés » sans nombre de séries) ; écrire ce libellé imposerait de choisir une règle de prescription non
-   décidée. La prescription existante (D-582) est gardée ; la durée estimée, elle, est livrée.
-2. **Séries identiques en tableau d'une ligne** (`13547:24251`, `13543:24368`) — **hors périmètre de D-644** : D-644 (ex-D-627) dit « mêmes
-   champs que la feuille existante, seul le conteneur change » ; la présentation des séries identiques en tableau changerait la feuille
-   elle-même (aussi hors Composition). À décider par Hermann (lot de la feuille).
-3. **Bande de déroulé des séries de l'exercice déplié** (`13531:24738`) — **À CLARIFIER** : aucun calcul de déroulé d'un exercice seul
-   n'existe (`formatTimeline` ne couvre que les modèles de format) ; la créer serait une règle nouvelle.
-4. **Durée bleue (modifiable) sur la carte AMRAP, « sans limite » sur la carte For time** (`13590:24362`, `13677:24309`) — **À CLARIFIER** :
-   la Durée (AMRAP) et le Temps limite (For time) se règlent dans la carte dépliée (lignes existantes) ; les rendre modifiables depuis la
-   carte repliée ajoute une interaction non décrite (D-645 n'en parle pas). Durée calculée affichée en attendant.
+Écarts 2, 3 et 4 tranchés par la session principale le 03/12/2026 (« Le recadrage de Hermann dit que les écrans Figma sont la cible et
+qu'un écart est du travail à faire. Je tranche donc les écarts 2, 3 et 4 : fais-les ») et livrés :
+
+- **Écart 2 — séries identiques en tableau d'une ligne** (`bb8a42b2b`) : dans le contenu de la feuille déplié en place de la Composition
+  seulement (`inlineUniformTable`), « Séries | Répétitions (ou Durée) | Charge | Pause » ; mêmes champs clavier (`count`, `uniformTarget`,
+  `pause`), mêmes règles, même état. La feuille hors Composition est inchangée (suites `ExecutionParametersSheet.*`). La charge s'active
+  par la ligne Avec / Sans existante (la case Charge du tableau l'affiche).
+- **Écart 3 — barre de déroulé d'un exercice seul** (`4f67164ae`) : en mode Déroulé, un bloc par série tel que prescrit (« 10 · 10 · 8 »,
+  « 45″ », « échec »), lu dans la prescription existante (`seriesRowsOf`), sans calcul de temps (`ExerciseSeriesStrip`) ; posée sous la carte.
+- **Écart 4 — durée de la carte de format** (`cadc642d3`) : durée réglable du porteur (AMRAP : Durée ; For time : Temps limite ; EMOM / Death by :
+  intervalle commun) en bleu sur la carte, modifiable par la case de saisie en place existante (`InlineDurationField`), même réglage que
+  l'en-tête de Circuit porteur (`setLayoutCircuitFormatSetting`) ; For time sans plafond : « sans limite ».
+- **Écart 1 — ligne 2 de la carte d'exercice** : non touché, question posée à Hermann par la session principale.
 
 ## Tests
 
@@ -166,6 +167,11 @@ Aucun Jest complet (mémoire de la machine, Metro actif) : `tsc` puis suites une
 - Tests remplacés (annotés « remplacé le 03/12/2026 », `it.skip` pour les comportements disparus) : `d608` ×2, `supersetLimit` ×4 ;
   adaptés : `recette1`, `recette2lot3`, `circuitActions0411`, `PausesFlow`, `MovementFlow`, `CompositionScreen.test` (2).
 - Non exécutés : Jest complet ; `src/features/execution` (non touché).
+- Écarts 2 à 4 (03/12/2026, après `ce728de6e`) : `tsc` OK ; `CompositionScreen.arbitrages0312` 18/18 (tableau d'une ligne, barre de
+  déroulé d'un exercice, durée réglable AMRAP, « sans limite » For time) ; relancées une par une, vertes : `.d608` 7/7, `.recette1` 11/11,
+  `.circuitActions0411` 9/9, `CompositionPausesFlow` 3/3, `CompositionMovementFlow` 7/7, `.carteExercice0811` 6/6, `CircuitHeaderCarrier.c4`
+  5/5, `ExecutionParametersSheet.keyboard0611` 14/14, `ExecutionParametersSheet.test` 278/278 (feuille hors Composition inchangée),
+  `CompositionScreen.test` : 429 réussis, 2 ignorés, 1 échec connu (T01-S10, préexistant).
 
 ## À CLARIFIER
 
@@ -200,6 +206,11 @@ remplace pas cette validation.
 | E3 | Carte d'exercice : durée estimée à droite du nom. |
 | L1 | Contrôle Liste \| Déroulé : 146 × 30, pastille blanche sous « Liste » avec le symbole ; toucher : le symbole et les barres de déroulé basculent. |
 | C8 (remplace) | Carte d'un format (Tabata, EMOM…) : son toucher déplie le format en place (F3). |
+| S1 | Exercice à séries identiques déplié : Séries, Répétitions (ou Durée), Charge, Pause sur une seule ligne de tableau ; saisir 4 puis Suivant puis 12 : la carte affiche 4 × 12. |
+| S2 | Même exercice ouvert hors Composition (fiche Mouvement, page Exercice libre) : présentation habituelle, inchangée. |
+| D1 | Mode Déroulé : sous chaque carte d'exercice, un bloc par série avec ses répétitions ou sa durée (« 10 · 10 · 8 ») ; mode Liste : absent. |
+| A1-duree | Carte AMRAP : durée en bleu ; la toucher ouvre la saisie au clavier ; la nouvelle durée se retrouve dans la carte dépliée (Durée). |
+| A2-sans-limite | Carte For time sans temps limite : « sans limite » en bleu ; la toucher permet de saisir un temps limite. |
 
 ## Fichiers modifiés
 
@@ -216,5 +227,5 @@ d'implémentation), DSF §4–§5, ch13 (contrat de la Composition). Classe D : 
 
 ## État Git
 
-Branche `feat/composition-formats-en-place`, départ `68e839c14` ; commits `1d5de0e41`, `981437605`, puis le commit de ce rapport (avec le
-mouvement déployé sous sa ligne et la durée de carte). Aucun merge, rebase, reset ni push ; `C:\Dev\KODJO-SERVE` et les autres branches non touchés.
+Branche `feat/composition-formats-en-place`, départ `68e839c14` ; commits `1d5de0e41`, `981437605`, `887a26917`, `ce728de6e`, puis écarts 2 à 4 : `bb8a42b2b`, `4f67164ae`, `cadc642d3`, et le commit de ce
+rapport. Aucun merge, rebase, reset ni push ; `C:\Dev\KODJO-SERVE` et les autres branches non touchés.
