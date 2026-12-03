@@ -678,6 +678,8 @@ function NameRow({
   /** Faux pendant un déplacement par appui long : pas de glissement « Supprimer ». */
   readonly swipeEnabled?: boolean;
 }) {
+  // Hermann, 03/12/2026 : « Le fond des lignes de mouvement est toujours gris » — format déplié en place : fond du tableau.
+  const inlineTable = useContext(InlineTableContext);
   const resolveUri = useMediaUriResolver();
   const movement = kit.movementOf(item);
   const preview = movement === null ? null : firstMediaPreviewSource(movement.media);
@@ -705,7 +707,7 @@ function NameRow({
         nativeGesture
         testID={`format-movement-${index}`}
       >
-        <View style={[styles.nameContent, lifted ? styles.nameLifted : null]}>
+        <View style={[styles.nameContent, inlineTable !== null ? { backgroundColor: inlineTable } : null, lifted ? styles.nameLifted : null]}>
           <Pressable
             onPress={movement === null ? undefined : () => kit.onOpenSheet(movement)}
             accessibilityRole="button"
