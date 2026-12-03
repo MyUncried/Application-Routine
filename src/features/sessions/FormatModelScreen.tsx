@@ -2126,12 +2126,13 @@ export function FormatModelScreen({ stage: initialStage, model: chosenModel, onC
             à sa place (marge négative égale au retrait + liseré), traits rognés au cadre. */}
         {inline !== undefined ? (
           // Hermann, 03/12/2026 : « Mettre la couleur de fond des tableaux comme celle du déroulé du même tableau » [blanc auparavant].
-          <View style={[styles.inlineTableFrame, { backgroundColor: formatModelLightColor(model) }]} testID="format-inline-table-frame">
+          <View testID="format-inline-table-frame">
+            {/* [Cadre commun à tous les blocs — remplacé le 03/12/2026 par un cadre par bloc (`InlineBlockFrame`, ForTimeBlocks).] */}
             {/* Hermann, 03/12/2026 : « La couleur de fond du tableau doit être blanche. La hauteur de la première ligne doit respecter les
                 dimensions de Figma » — fond blanc, bande d'en-tête de 32 (Figma `13638:24367`), cadre à 10 des bords (`13638:24368`). */}
             <TableHeaderHeightContext.Provider value={INLINE_TABLE_HEADER_HEIGHT}>
             <InlineTableContext.Provider value={formatModelLightColor(model)}>
-            <View style={styles.inlineTableContent}>
+            <View>
               {model === "FOR_TIME" ? (
                 forTimeBlocks()
               ) : (

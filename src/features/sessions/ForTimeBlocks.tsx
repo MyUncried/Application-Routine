@@ -7,7 +7,7 @@ import type { Movement } from "@/domain/activities/Movement";
 import { forTimeBlockSeries, movementRole, type ModelAnswers, type ModelMovement, type MovementValues } from "@/domain/sessions/formatModels";
 import { MediaPreview, firstMediaPreviewSource, useMediaUriResolver } from "@/features/activities/MediaPreview";
 import { SwipeActionsRow } from "@/features/activities/SwipeActionsRow";
-import { ChargeValue, InlineTableContext, TABLE_LAYOUT, TableCell, cellKey, useTableHeader, valueText, type CellBinding } from "@/features/sessions/FormatTables";
+import { ChargeValue, INLINE_TABLE_FRAME, INLINE_TABLE_INSET, InlineTableContext, TABLE_LAYOUT, TableCell, cellKey, useTableHeader, valueText, type CellBinding } from "@/features/sessions/FormatTables";
 import { strings } from "@/shared/i18n";
 import { colors, type } from "@/shared/ui/tokens";
 import { valueFieldColors } from "@/shared/ui/valueField";
@@ -308,6 +308,20 @@ export function ForTimeBlocks({
   );
 }
 
+/**
+ * Hermann, 03/12/2026 : « Dans les paramètres chaque type de mouvement doit avoir son cadre autour de son tableau : Buy-In, +En boucle,
+ * +Buy-out (actuellement il y a un cadre pour les deux ou les trois) » — format déplié en place : un cadre à liseré par bloc (retrait de 6,
+ * fond du tableau), contenu ramené à sa place. Hors place : aucun cadre (rendu inchangé).
+ */
+function InlineBlockFrame({ color, children }: { readonly color: string | null; readonly children: React.ReactNode }) {
+  if (color === null) return <>{children}</>;
+  return (
+    <View style={[INLINE_TABLE_FRAME, { marginHorizontal: INLINE_TABLE_INSET, backgroundColor: color }]}>
+      <View style={{ marginHorizontal: -(INLINE_TABLE_INSET + 1) }}>{children}</View>
+    </View>
+  );
+}
+
 /** Pile de blocs pleine largeur, séparés de 10 (même cadre que les blocs du For time). */
 export function FormatBlocks({ children, testID }: { readonly children: React.ReactNode; readonly testID: string }) {
   // Hermann, 03/12/2026 : « Le bord haut du tableau doit s'arrêter à la limite du fond coloré » (format déplié en place).
@@ -462,6 +476,7 @@ export function SeriesBlock({
   };
   const segments = rowSegments(rows, kit);
   return (
+    <InlineBlockFrame color={inlineTable}>
     <View style={[styles.block, inlineTable ? styles.blockInline : null]} testID={testID}>
       {segments.map((segment, s) => (
       <Fragment key={s}>
@@ -539,6 +554,7 @@ export function SeriesBlock({
       </Fragment>
       ))}
     </View>
+    </InlineBlockFrame>
   );
 }
 
@@ -583,6 +599,7 @@ export function DimensionBlock({
   const { gesture, moved, lifted, dragging } = useRowDrag(rows, kit, testID);
   const segments = rowSegments(rows, kit);
   return (
+    <InlineBlockFrame color={inlineTable}>
     <View style={[styles.block, inlineTable ? styles.blockInline : null]} testID={testID}>
       {segments.map((segment, s) => (
       <Fragment key={s}>
@@ -627,6 +644,7 @@ export function DimensionBlock({
       </Fragment>
       ))}
     </View>
+    </InlineBlockFrame>
   );
 }
 
