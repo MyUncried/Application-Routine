@@ -3554,3 +3554,12 @@ Réponses de Hermann du 03/12/2026 (À CLARIFIER restants de la mission ABANDON-
 
 - « 1. Il faut passer à l'élément suivant du circuit » — dans un circuit (groupé ou non), « Abandon format » passe au membre suivant du circuit dans le même tour ; si le format est le dernier membre du tour, au premier membre du tour suivant ; au dernier tour, à l'élément qui suit le circuit. Format seul dans son circuit (AMRAP en N blocs migré) : le tour suivant. « Abandon format » n'est proposé que s'il reste au moins un élément ou un tour après le format.
 - « 2. Oui c'est ok. » — la récupération qui suit le format est jouée avant l'élément suivant.
+
+## Composition — créer un circuit autour d'un format (03/12/2026) — D-636
+
+Décision de Hermann du 03/12/2026, classe B. Constat (cahier de recette, Autres remarques d) : « je ne peux pas créer un circuit qui engloble un exercice amrap avec un mouvement. IL faut pouvoir Créer un circuit autour d'un AMRAP, d'un For Time, d'un Death by ou d'un EMOM. » Question posée : poser un Circuit sur un Exercice formaté était refusé « sans altération » dans l'attente d'un arbitrage (code : `eligibleExercise`, renvoi à ARB-27 / C.4 ; registre, ligne « Restent ouverts » ci-dessus). Réponse de Hermann, recopiée : « Option 1, étendue aux quatre formats. Création en séries groupées. Séries alternées inchangées (§6.1). Le réglage du circuit ne change pas. »
+
+- Un Exercice AMRAP, For time, EMOM ou Death by est éligible à la pose d'un Circuit (menu Créer, mode enveloppe, périmètre ajustable) ; le Circuit est créé en séries groupées, un tour, comme pour un Exercice libre. L'Exercice garde ses séries et son Format, inchangés.
+- Séries alternées : inchangées (Formats §6.1) — le passage du Circuit en séries alternées reste refusé pour AMRAP, For time et Death by, admis pour l'EMOM.
+- La pose d'un Cycle sur un Exercice formaté n'est pas concernée (inchangée : refusée).
+- [Annotation de la ligne « Restent ouverts » : la pose d'un Circuit sur un Exercice formaté, attendue sous ARB-27 / C.4 dans le code, est tranchée par D-636 le 03/12/2026.]

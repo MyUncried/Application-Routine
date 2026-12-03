@@ -450,10 +450,16 @@ export type EnvelopeTarget = { readonly kind: "EXERCISE" | "CIRCUIT"; readonly i
  * retiré le 31/10/2026 par B.6 : les Points d'arrêt existent dans toute la structure.]
  */
 
-function eligibleExercise(draft: SessionDraft, id: string): boolean {
+function eligibleExercise(draft: SessionDraft, id: string, container: "CIRCUIT" | "CYCLE"): boolean {
   const exercise = draft.exercises.find((item) => item.id === id);
-  // Exercice formaté : poser un Circuit dessus relève d'ARB-27 (C.4), refusé sans altération d'ici là.
-  return exercise !== undefined && exercise.type === "EXERCISE" && (exercise.format ?? null) === null;
+  if (exercise === undefined || exercise.type !== "EXERCISE") return false;
+  // [Exercice formaté : « poser un Circuit dessus relève d'ARB-27 (C.4), refusé sans altération d'ici là » — remplacé le
+  // 03/12/2026, ARB-27 tranché par Hermann (D-636) : « Option 1, étendue aux quatre formats. Création en séries groupées.
+  // Séries alternées inchangées (§6.1). Le réglage du circuit ne change pas. »] Un Exercice AMRAP, For time, EMOM ou Death by
+  // est éligible à la pose d'un Circuit, créé en séries groupées (compte 1), sans altération de ses séries ni de son Format
+  // (`formattedMemberFits`). Le passage ultérieur en séries alternées reste soumis à §6.1. Pose d'un Cycle : inchangée.
+  if ((exercise.format ?? null) === null) return true;
+  return container === "CIRCUIT" && formattedMemberFits(exercise, DEFAULT_CIRCUIT_NATURE, 1);
 }
 
 function wrapped(layout: Layout, target: EnvelopeTarget, container: "CIRCUIT" | "CYCLE", newId: string): Layout | null {
@@ -494,13 +500,13 @@ export function envelopeCandidates(draft: SessionDraft, container: "CIRCUIT" | "
   const layout = currentLayout(draft, () => "candidate");
   const targets: EnvelopeTarget[] = [];
   for (const element of layout.elements) {
-    if (element.kind === "EXERCISE" && eligibleExercise(draft, element.exercise)) {
+    if (element.kind === "EXERCISE" && eligibleExercise(draft, element.exercise, container)) {
       targets.push({ kind: "EXERCISE", id: element.exercise });
     } else if (container === "CYCLE" && element.kind === "CIRCUIT") {
       targets.push({ kind: "CIRCUIT", id: element.circuit.id });
     } else if (container === "CIRCUIT" && element.kind === "CYCLE") {
       for (const member of element.cycle.members) {
-        if (member.kind === "EXERCISE" && eligibleExercise(draft, member.exercise)) {
+        if (member.kind === "EXERCISE" && eligibleExercise(draft, member.exercise, container)) {
           targets.push({ kind: "EXERCISE", id: member.exercise });
         }
       }

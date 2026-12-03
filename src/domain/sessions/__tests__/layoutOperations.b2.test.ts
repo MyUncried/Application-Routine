@@ -127,10 +127,15 @@ describe("PRE-9 B.2 — conteneur posé sur un premier contenu (ARB-06)", () => 
   });
 
   // [B.2 : « …, conteneur hors ancien modèle tant que la Séance a des Points (B.6) » — remplacé le 31/10/2026 par B.6.]
-  it("non éligible : Exercice formaté (ARB-27), Exercice d'un Circuit ; Séance à Points : conteneurs proposés (B.6)", () => {
+  // [« non éligible : Exercice formaté (ARB-27) » : candidats Circuit ["b"], pose refusée — remplacé le 03/12/2026 (D-636,
+  // ARB-27 tranché par Hermann) : un Exercice formaté est éligible à la pose d'un Circuit (séries groupées), pas d'un Cycle.]
+  it("Exercice formaté éligible au Circuit en séries groupées, format inchangé (D-636) ; non éligible au Cycle ; Exercice d'un Circuit ; Séance à Points : conteneurs proposés (B.6)", () => {
     const formatted: SessionDraft = { ...withoutCircuit(), exercises: [{ ...named("a"), format: { key: "EMOM", settings: {} } }, named("b")] };
-    expect(envelopeCandidates(formatted, "CIRCUIT").map((target) => target.id)).toEqual(["b"]);
-    expect(wrapInContainer(formatted, { kind: "EXERCISE", id: "a" }, "CIRCUIT", newId)).toBe(formatted);
+    expect(envelopeCandidates(formatted, "CIRCUIT").map((target) => target.id)).toEqual(["a", "b"]);
+    expect(envelopeCandidates(formatted, "CYCLE").map((target) => target.id)).not.toContain("a");
+    const posed = wrapInContainer(formatted, { kind: "EXERCISE", id: "a" }, "CIRCUIT", () => "k");
+    expect(shape(posed)[0]).toEqual({ kind: "CIRCUIT", circuit: { id: "k", repeatCount: 1, nature: "TOURS", exercises: ["a"] } });
+    expect(posed.exercises.find((exercise) => exercise.id === "a")).toEqual(formatted.exercises[0]);
 
     const withPoint = wrapInContainer(withoutCircuit([{ id: "p", scope: "BEFORE_TOUR", position: 1 }]), { kind: "EXERCISE", id: "a" }, "CIRCUIT", () => "c1");
     expect(envelopeCandidates(withPoint, "CIRCUIT").map((target) => target.id)).toEqual(["b", "c"]);
