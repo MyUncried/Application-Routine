@@ -3,6 +3,7 @@ import { act, fireEvent, render, screen, waitFor, within } from "@testing-librar
 import { useCallback, useContext, useEffect, useMemo, useState } from "react";
 import { AccessibilityInfo, Alert, Animated, BackHandler, Keyboard, Platform, ScrollView, StyleSheet, Text, type AlertButton } from "react-native";
 
+import { FREE_EXERCISE_HEADER } from "@/features/sessions/FormatsWindow";
 import {
   allFailureParameters,
   durationParameters,
@@ -806,7 +807,7 @@ describe("CompositionScreen — ligne Exercice (T01-S08)", () => {
     // Hermann, 08/11/2026 au soir : « change uniquement le liseré de la carte d'exercice lorsqu'elle est hors circuit (directement dans la séance, pas dans un circuit ni un cycle). Épaisseur : 0,75 pt (au lieu de 0,5 pt). » ; « Le liseré de la carte d'exercice dans un circuit reste à 0,5 pt. » [0,5 — remplacé pour la carte directement dans la Séance.]
     expect(exerciseCardStyle.borderWidth).toBe(0.75);
     expect(exerciseCardStyle.borderRadius).toBe(12);
-    expect(exerciseCardStyle.backgroundColor).toBe(colors.background);
+    expect(exerciseCardStyle.backgroundColor).toBe(FREE_EXERCISE_HEADER); // [Blanc (`colors.background`, D-511) — remplacé le 03/12/2026 : Hermann, « la couleur de fond de la carte et du déroulé est a aligner avec le format » puis brun-taupe : en-tête de la carte d'exercice `FREE_EXERCISE_HEADER`.]
     expect(StyleSheet.flatten(screen.getByTestId("composition-activity-main-card").props.style)).toMatchObject({ top: -0.75, left: -0.75, right: -0.75 });
     expect(within(screen.getByTestId("composition-exercise-media")).getByTestId("composition-exercise-media-icon").props.source).toEqual(black);
   });
@@ -818,7 +819,7 @@ describe("CompositionScreen — ligne Exercice (T01-S08)", () => {
     const exerciseCardStyle = StyleSheet.flatten(screen.getByTestId("composition-exercise-row-ex-1").props.style);
     expect(exerciseCardStyle.borderWidth).toBe(0.5);
     expect(exerciseCardStyle.borderRadius).toBe(12);
-    expect(exerciseCardStyle.backgroundColor).toBe(colors.background);
+    expect(exerciseCardStyle.backgroundColor).toBe(FREE_EXERCISE_HEADER); // [Blanc (`colors.background`, D-511) — remplacé le 03/12/2026 : Hermann, « la couleur de fond de la carte et du déroulé est a aligner avec le format » puis brun-taupe : en-tête de la carte d'exercice `FREE_EXERCISE_HEADER`.]
     expect(within(screen.getByTestId("composition-exercise-media")).getByTestId("composition-exercise-media-icon").props.source).toEqual(grey);
     // L'état soulevé garde son contour de 1.
     fireEvent(screen.getByTestId("composition-exercise-row-ex-1"), "longPress");
@@ -9634,15 +9635,15 @@ describe("CompositionScreen — rail segmenté, Circuit, bornes et points d'arr�
       anActivity("a", "AFTER_TOUR", { name: "Fentes" }),
     ]);
     // D-511 (08/11/2026) : écart 8 + haut du média 4 ; dans le Circuit : écart 9 + 4. [8 + 8 et 9 + 8 — remplacés.]
-    expect(span("composition-rail-link-b").height).toBe(12);
-    expect(span("composition-rail-link-i").height).toBe(13);
-    expect(span("composition-rail-link-a").height).toBe(12);
+    expect(span("composition-rail-link-b").height).toBe(8); // [remplacé le 03/12/2026 — Hermann : « le rail ne doit pas traverser la carte » : lien jusqu'au bord haut de la carte, plus jusqu'au haut du média (+ 4)]
+    expect(span("composition-rail-link-i").height).toBe(9); // [remplacé le 03/12/2026 — Hermann : « le rail ne doit pas traverser la carte » : lien jusqu'au bord haut de la carte, plus jusqu'au haut du média (+ 4)]
+    expect(span("composition-rail-link-a").height).toBe(8); // [remplacé le 03/12/2026 — Hermann : « le rail ne doit pas traverser la carte » : lien jusqu'au bord haut de la carte, plus jusqu'au haut du média (+ 4)]
     // Recette du 29/10 : 8 + 14 + 4 (anneau centré sur la ligne d'en-tête de 18, au lieu de 15 sur 40).
     expect(span("composition-rail-link-circuit-header").height).toBe(26);
     // Contre-recette du 30/10 (obs-3) : marge basse sous la carte = bas du média → bas de la carte (4 depuis D-511).
     expect(span("composition-rail-link-circuit-end").height).toBe(10); // 08/11/2026 au soir : « Dernière carte → bas du cadre : 10 ».
     expect(span("composition-rail-link-end").height).toBe(15);
-    // La queue de chaque carte part du bas du média (`OCCURRENCE_CARD_MEDIA.bottom` : 52 depuis D-582, 68 auparavant) et descend jusqu'au bas du bloc.
+    // [La queue de chaque carte part du bas du média (`OCCURRENCE_CARD_MEDIA.bottom`) — remplacé le 03/12/2026 (Hermann : « le rail ne doit pas traverser la carte ») :] elle part du bord bas de la carte et descend jusqu'au bas du bloc.
     for (const id of ["b", "i", "a"]) {
       expect(styleOf(`composition-rail-tail-${id}`)).toMatchObject({ top: OCCURRENCE_CARD_HEIGHT, bottom: 0 });
     }
@@ -9668,10 +9669,10 @@ describe("CompositionScreen — rail segmenté, Circuit, bornes et points d'arr�
     });
     // La queue de A s'arrête au bas de la carte ; le lien du point remonte l'écart (8) jusqu'à A ;
     // celui de B remonte l'écart jusqu'au bas de la rangée du point ; la queue du point la traverse.
-    expect(styleOf("composition-rail-tail-A")).toMatchObject({ top: OCCURRENCE_CARD_MEDIA.bottom, bottom: 0 });
+    expect(styleOf("composition-rail-tail-A")).toMatchObject({ top: OCCURRENCE_CARD_HEIGHT, bottom: 0 }); // [Bas du média — remplacé le 03/12/2026 : bord bas de la carte (Hermann : « le rail ne doit pas traverser la carte »).]
     expect(span("composition-rail-link-stop-p1")).toMatchObject({ top: -8, height: 8 });
     expect(styleOf("composition-rail-tail-stop-p1")).toMatchObject({ top: 0, bottom: 0 });
-    expect(span("composition-rail-link-B").height).toBe(12);
+    expect(span("composition-rail-link-B").height).toBe(8); // [remplacé le 03/12/2026 — Hermann : « le rail ne doit pas traverser la carte » : lien jusqu'au bord haut de la carte, plus jusqu'au haut du média (+ 4)]
     expect(screen.queryByTestId("composition-rail-dot-A", hidden)).toBeNull();
     // Cible tactile de la puce limitée à l'écart (4 ≤ 8) : elle ne chevauche aucune carte. Revue 5.3 :
     // boîte réelle de 30 (marges négatives de 4 : la rangée garde 22).
@@ -9690,7 +9691,7 @@ describe("CompositionScreen — rail segmenté, Circuit, bornes et points d'arr�
     expect(span("composition-rail-link-stop-pc")).toMatchObject({ top: -8, height: 8 });
     expect(styleOf("composition-rail-tail-stop-pc")).toMatchObject({ top: 0, bottom: 0, left: OCCURRENCE_CARD_MEDIA.centerX - 0.75 });
     expect(styleOf("composition-rail-dot-stop-pc")).toMatchObject({ top: 11 - 3, left: OCCURRENCE_CARD_MEDIA.centerX - 3 });
-    expect(span("composition-rail-link-a").height).toBe(12);
+    expect(span("composition-rail-link-a").height).toBe(8); // [remplacé le 03/12/2026 — Hermann : « le rail ne doit pas traverser la carte » : lien jusqu'au bord haut de la carte, plus jusqu'au haut du média (+ 4)]
   });
 
   // D-511 (08/11/2026, écran `11789:21914`) : cartes à 4 (362 à x 20), Circuit toujours à 16. [Cartes à 8 — remplacé.]
