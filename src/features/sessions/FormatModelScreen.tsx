@@ -2091,7 +2091,14 @@ export function FormatModelScreen({ stage: initialStage, model: chosenModel, onC
         {/* Formats à tableau (15/11/2026, CE-FMT-02 §8 : « Cadre des paramètres pleine largeur (lignes de 31 px, contrôles de 24 px, marges
             de 7 px) ») : même cadre que le For time. */}
         {parametersEmpty ? null : (
-        <Panel testID="format-parameters" summary={stage === "summary"} forTime>
+        // Hermann, 03/12/2026 (affichage) : « La couleur de fond de la zone des paramètres globaux du format doit être celle du format »
+        // — format déplié en place : fond `formatModelColors(model).background` (page du format inchangée).
+        <Panel
+          testID="format-parameters"
+          summary={stage === "summary"}
+          forTime
+          {...(inline !== undefined ? { style: { backgroundColor: colors.background } } : {})}
+        >
           {rows}
           {progressionTail()}
         </Panel>
