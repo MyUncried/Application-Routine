@@ -43,6 +43,9 @@ Sur l'iPhone, choisir le serveur `:8082` dans l'écran de lancement de l'applica
 ## À vérifier sur appareil réel
 Glissé, galerie photo + vidéos, plein écran, mémoire de vue, son pendant les annonces — en comparaison avec la recette.
 
+## Retour de Hermann (03/12/2026)
+« ok, vu, le comportement est très similaire, mais il est plus stable dans cette version ». Nature exacte de la stabilité observée (arrêts de l'application, glissé, vidéo, plein écran) : à préciser. Différences techniques connues entre les deux versions, candidates (non démontrées) : glissé à bascule au relâché (cloud) contre vue qui suit le doigt (recette) ; un lecteur vidéo par composant (cloud) contre lecteur partagé entre demi-écran et plein écran (recette).
+
 ## Fichiers modifiés
 Voir le commit (cherry-pick résolu + ce rapport).
 
