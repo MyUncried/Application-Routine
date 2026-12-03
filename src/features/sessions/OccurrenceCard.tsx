@@ -176,6 +176,11 @@ export type OccurrenceCardProps = {
   readonly sideChangeTestID?: string;
   readonly roleTestID?: string;
   readonly recoveryTestID?: string;
+  /**
+   * D-643 corrigée (Hermann, 03/12/2026 : « contenu des cartes […] compris » ; Figma `13531:24258` : « ≈ 2’30’’ » à droite du nom) :
+   * durée estimée de l'exercice (calcul existant de la Composition), à droite de la ligne 1. Absente : rien (rendu D-617 inchangé).
+   */
+  readonly duration?: string | null;
 };
 
 /**
@@ -239,6 +244,7 @@ export function OccurrenceCard({
   sideChangeTestID,
   roleTestID,
   recoveryTestID,
+  duration = null,
 }: OccurrenceCardProps) {
   const hidden = hideContentFromAccessibility ? HIDDEN_FROM_ACCESSIBILITY : null;
   const hasRecovery = typeof recoverySeconds === "number" && Number.isFinite(recoverySeconds) && recoverySeconds > 0;
@@ -263,6 +269,11 @@ export function OccurrenceCard({
           {role !== null ? (
             <Text style={styles.role} numberOfLines={1} testID={roleTestID ?? "composition-exercise-role"}>
               {role}
+            </Text>
+          ) : null}
+          {duration !== null ? (
+            <Text style={styles.duration} numberOfLines={1} testID="composition-exercise-duration">
+              {duration}
             </Text>
           ) : null}
         </View>
@@ -411,6 +422,13 @@ const styles = StyleSheet.create({
     ...REGULAR_12,
     flexShrink: 0,
     color: TEXT_TERTIARY,
+  },
+  // D-643 corrigée (Figma `13531:24258`) : durée estimée de la carte, à droite du nom, Semi Bold de la carte, noir.
+  duration: {
+    ...type.compactCardTitle,
+    flexShrink: 0,
+    marginLeft: spacing[8],
+    color: colors.textPrimary,
   },
   // Durée puis sablier de 13 (D-582), centrés verticalement sur la ligne (recette du 01/12/2026, « d582-recuperation »).
   recovery: {

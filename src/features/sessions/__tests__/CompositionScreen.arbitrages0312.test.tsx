@@ -301,6 +301,28 @@ describe("D-642 — formats dépliés en place (Hermann, 03/12/2026 : « Non fai
     expect(screen.getByTestId("composition-exercise-row-m1", hidden)).toBeTruthy();
   });
 
+  it("toucher un mouvement du tableau le déploie sous SA ligne, dans la carte (feuille en place, sans voile) ; second toucher : repli", async () => {
+    await renderComposition(tabataDraft());
+    await act(async () => {
+      fireEvent.press(screen.getByTestId("composition-layout-circuit-ct-format-card-row", hidden));
+    });
+    await act(async () => {
+      fireEvent.press(screen.getByTestId("format-line-0-name-open", hidden));
+    });
+    const block = screen.getByTestId("format-movements", hidden);
+    const inline = within(block).getByTestId("execution-sheet-inline", hidden);
+    expect(inline).toBeTruthy();
+    expect(screen.queryByTestId("execution-sheet-modal", hidden)).toBeNull();
+    // Rendu entre la ligne 0 et la ligne 1 : la ligne 1 suit le contenu déployé.
+    const ids = block.findAll((node) => typeof node.props.testID === "string").map((node) => node.props.testID as string);
+    expect(ids.indexOf("execution-sheet-inline")).toBeGreaterThan(ids.indexOf("format-line-0-name-open"));
+    expect(ids.indexOf("format-line-1-name-open")).toBeGreaterThan(ids.indexOf("execution-sheet-inline"));
+    await act(async () => {
+      fireEvent.press(screen.getByTestId("format-line-0-name-open", hidden));
+    });
+    expect(screen.queryByTestId("execution-sheet-inline", hidden)).toBeNull();
+  });
+
   it("« + Modifier » des mouvements du format déplié ouvre la sélection des mouvements", async () => {
     await renderComposition(tabataDraft());
     await act(async () => {
@@ -325,5 +347,13 @@ describe("D-645 (ex-D-628) — poser un format sans quitter la Composition (Herm
     expect(within(card).getByTestId("format-inline", hidden)).toBeTruthy();
     expect(within(card).getByTestId("format-movements-link", hidden)).toBeTruthy();
     expect(mockPush).not.toHaveBeenCalled();
+  });
+});
+
+describe("D-643 corrigée — contenu de la carte d'exercice (Figma 13531:24258)", () => {
+  it("la carte d'exercice porte sa durée estimée à droite du nom", async () => {
+    await renderComposition(draftOf([{ id: "cm", repeatCount: 2, nature: "TOURS", exercises: ["m1"] }], [exercise("m1")]));
+    const row = screen.getByTestId("composition-exercise-row-m1");
+    expect(within(row).getByTestId("composition-exercise-duration", hidden).props.children).toMatch(/[≈≥]?\s*\d/);
   });
 });

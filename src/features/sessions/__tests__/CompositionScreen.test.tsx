@@ -3417,7 +3417,9 @@ describe("CompositionScreen — carte v2 : récupération en ligne 3 et géomét
 
     expect(screen.getByTestId("composition-exercise-summary").props.children).toBe("10 rép.");
     expect(screen.queryByTestId("composition-exercise-estimated-duration")).toBeNull();
-    expect(within(screen.getByTestId("composition-exercise-row-ex-1")).queryByText(/≈|≥/u)).toBeNull();
+    // [« Aucune durée estimée (≈) sur la carte » — remplacé le 03/12/2026 par D-643 corrigée (Hermann : « contenu des cartes […]
+    // compris » ; Figma 13531:24258, « ≈ 2’30’’ » à droite du nom) : la durée estimée est affichée à droite du nom.]
+    expect(screen.getByTestId("composition-exercise-duration")).toBeTruthy();
     // D-582 (29/11/2026) : carte de 56. [72 — remplacé le 29/11/2026.]
     expect(blockStyle().height).toBe(OCCURRENCE_CARD_HEIGHT);
   });

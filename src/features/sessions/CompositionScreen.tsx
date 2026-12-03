@@ -8132,6 +8132,8 @@ function CompositionActivityRow({
           // brouillon (Catalogue, Séance relue, duplication), sinon l'icône générique.
           media={firstMediaPreviewSource(activity.media)}
           sideChangeTestID={`composition-activity-side-mode-${activity.id}`}
+          // D-643 corrigée (Hermann, 03/12/2026 ; Figma `13531:24258`) : durée estimée de l'exercice, à droite du nom (calcul existant).
+          {...(activity.type === "EXERCISE" && !isIncomplete ? { duration: formatLayoutDuration([{ kind: "EXERCISE", exercise: activity }]) } : {})}
         />
 
       </AnimatedPressable>

@@ -541,6 +541,8 @@ export function FormatModelScreen({ stage: initialStage, model: chosenModel, onC
   const [parametersOf, setParametersOf] = useState<number | null>(null);
   // D-642 (Hermann, 03/12/2026 ; Figma `13705:24401`) : déplié en place, toucher de nouveau le mouvement déployé le replie.
   const openParametersOf = (index: number) => setParametersOf((current) => (inline !== undefined && current === index ? null : index));
+  // D-645 (03/12/2026) : contenu déployé sous la ligne du mouvement (feuille en place), déclaré plus bas (`parametersSheet`).
+  const inlineExpanded = (index: number): React.ReactNode | null => (parametersOf === index ? parametersSheet() : null);
   const sessionDraft = useSessionDraft();
   /**
    * Mise à jour consolidée du 04/11/2026 (§6 sexies) : « Modifier le format » — récapitulatif du Modèle d'origine
@@ -2170,7 +2172,6 @@ export function FormatModelScreen({ stage: initialStage, model: chosenModel, onC
       <View ref={rootRef} collapsable={false} style={styles.inlineRoot} testID="format-inline">
         <InlineOverlayPublisher setOverlay={inline.setOverlay} node={keyboardBar === null && roundingCard === null ? null : <>{keyboardBar}{roundingCard}</>} />
         {summaryTables}
-        {parametersSheet()}
       </View>
     );
   }
@@ -2406,6 +2407,8 @@ export function FormatModelScreen({ stage: initialStage, model: chosenModel, onC
         addTextOf={(role) => sectionAction(role).text}
         onChange={updateValues}
         onOpenParameters={openParametersOf}
+        // D-645 (03/12/2026 ; Figma `13685:1333`, `13685:1528`) : déplié en place, le mouvement se déploie sous sa ligne.
+        {...(inline !== undefined ? { expanded: inlineExpanded } : {})}
         onOpenSheet={openSheet}
         onRemove={(index) => setMovements((current) => current.filter((_, at) => at !== index))}
         onMove={(index, direction) =>
@@ -2451,6 +2454,8 @@ export function FormatModelScreen({ stage: initialStage, model: chosenModel, onC
       mode: shownMode,
       // Décision de Hermann du 16/11/2026 : l'unité, le côté et la charge se règlent dans la modale des paramètres d'exécution.
       onOpenParameters: openParametersOf,
+      // D-645 (03/12/2026 ; Figma `13650:24348`, `13608:24324`, `13705:24401`) : déplié en place, le mouvement se déploie sous sa ligne.
+      ...(inline !== undefined ? { expanded: inlineExpanded } : {}),
       // Recette du 16/11/2026 (Autres constats c, Hermann : « Death by - Il faut le même principe d'affichage du texte "Paramètres à compléter" de la modale des paramètres d'exécution. ») : Départ ou
       // Incrément encore vide (mêmes valeurs que les cases du tableau).
       ...(model === "DEATH_BY"
