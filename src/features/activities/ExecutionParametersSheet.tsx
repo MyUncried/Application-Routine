@@ -394,7 +394,13 @@ export type ExecutionParametersSheetProps = {
    * `13269:26160`) : page « Exercice libre » de la création — contenu de la feuille rendu dans l'écran qui l'accueille (la feuille
    * native de « Créer un exercice »), sans `Modal`, voile ni poignée ; Retour (chevron) à la place de la croix.
    */
-  readonly presentation?: "default" | "compositionCard" | "page";
+  /**
+   * D-642 (Hermann, 03/12/2026 : « Oui, dépliage en place » ; Figma `13531:24738`, `13705:24401`) : `"inline"` — contenu complet de la
+   * feuille rendu EN PLACE dans une carte de la Composition (exercice déplié, mouvement déployé d'un format) : comme la page, sans
+   * `Modal` ni voile ; ni en-tête (✕ / ✓), ni défilement propre (la liste défile). Chaque modification valide est appliquée aussitôt par
+   * la règle du ✓ (`handleValidate`, mêmes contrôles et mêmes messages), sans fermer.
+   */
+  readonly presentation?: "default" | "compositionCard" | "page" | "inline";
   /**
    * D-608 (D-573 point 5) : lien « Changer » du cadre Mouvement de l'exercice libre — retour au choix du mouvement. Absent : lien
    * non rendu. Ignoré hors `freeFormat`.
@@ -874,7 +880,9 @@ export function ExecutionParametersSheet({
   // (Modal sans animation propre) et fermeture animée en cours (une seule).
   const cardMotion = presentation === "compositionCard";
   // D-608 (D-573 point 5) : page « Exercice libre » de la création, rendue dans l'écran hôte (sans `Modal`).
-  const pageMode = presentation === "page";
+  // D-642 (03/12/2026) : le mode en place suit la page (aucune `Modal`), sauf l'en-tête et le défilement (voir `inlineMode`).
+  const inlineMode = presentation === "inline";
+  const pageMode = presentation === "page" || inlineMode;
   const [scrimOpacity] = useState(() => new Animated.Value(cardMotion ? 0 : 1));
   const closingRef = useRef(false);
   const [isClosing, setIsClosing] = useState(false);
@@ -1764,6 +1772,11 @@ export function ExecutionParametersSheet({
   }
   function handleValidate() {
     if (absorbSheetCommand()) return;
+    validateAndApply();
+  }
+
+  /** ✓ sans la surface ouverte : règle d'application de la feuille (03/12/2026 : partagée avec le mode en place, D-642). */
+  function validateAndApply() {
     // ✓ : une durée restée non multiple du motif (phase modifiée depuis la saisie) demande l'arrondi.
     const pendingRounding = phaseIssues.notMultiple[0];
     if (validation.ok && pendingRounding !== undefined && phaseIssues.cycleSeconds !== null) {
@@ -1793,7 +1806,7 @@ export function ExecutionParametersSheet({
             style: "destructive",
             onPress: () => {
               roleLossConfirmed.current = true;
-              handleValidate();
+              validateAndApply();
             },
           },
         ]);
@@ -1822,6 +1835,21 @@ export function ExecutionParametersSheet({
       });
     }
   }
+
+  /**
+   * D-642 (Hermann, 03/12/2026 : « Oui, dépliage en place ») : en place, chaque changement du Brouillon, de la Récupération ou des réglages
+   * de Format passe par la règle du ✓ (mêmes contrôles, mêmes messages, mêmes appels), sans fermer ni ranger la saisie en cours.
+   */
+  const inlineFirstRenderRef = useRef(true);
+  useEffect(() => {
+    if (!inlineMode) return;
+    if (inlineFirstRenderRef.current) {
+      inlineFirstRenderRef.current = false;
+      return;
+    }
+    validateAndApply();
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- appliqué à chaque changement de valeur seulement.
+  }, [draft, recoverySeconds, formatValue]);
 
   function handleCancel() {
     if (absorbSheetCommand()) return;
@@ -3528,7 +3556,11 @@ export function ExecutionParametersSheet({
   };
   // D-608 (D-573 point 5) : page « Exercice libre » — contenu posé dans l'écran hôte, sans `Modal` ni voile.
   const frame = (content: ReactNode) =>
-    pageMode ? (
+    inlineMode ? (
+      <View ref={scrimRef} onLayout={measureContainerBottom} testID="execution-sheet-inline">
+        {content}
+      </View>
+    ) : pageMode ? (
       <View ref={scrimRef} style={styles.pageRoot} onLayout={measureContainerBottom} testID="execution-sheet-page">
         {content}
       </View>
@@ -3608,7 +3640,7 @@ export function ExecutionParametersSheet({
         // écran ; la surface blanche, ancrée en bas à l'intérieur, glisse vers sa nouvelle hauteur (Reanimated, fil UI) quand une
         // ligne apparaît ou disparaît, au lieu de sauter. Page : ni montée ni ancrage en bas, la surface occupe l'écran hôte.
         <Animated.View
-          style={pageMode ? styles.pageRoot : [styles.sheetFrame, { transform: [{ translateY: sheetEntry }] }]}
+          style={inlineMode ? null : pageMode ? styles.pageRoot : [styles.sheetFrame, { transform: [{ translateY: sheetEntry }] }]}
           accessibilityViewIsModal={!pageMode}
           testID="execution-sheet"
         >
@@ -3626,12 +3658,17 @@ export function ExecutionParametersSheet({
                     },
                   })}
               style={
-                pageMode
+                inlineMode
+                  ? [styles.sheet, styles.inlineSheet]
+                  : pageMode
                   ? [styles.sheet, styles.pageSheet, { paddingBottom: insets.bottom }]
                   : [styles.sheet, { maxHeight: sheetMaxHeight, paddingBottom: insets.bottom }, keyboardLiftStyle]
               }
               testID="execution-sheet-surface"
             >
+              {/* D-642 (03/12/2026) : en place, ni en-tête ni part fondue — la carte porte le nom ; chaque modification s'applique. */}
+              {inlineMode ? null : (
+              <>
               <View
                 style={[{ backgroundColor: headerTint }, pageMode ? styles.pageContext : null]}
                 testID={freeFormat ? "execution-sheet-free-context" : "execution-sheet-header-tint"}
@@ -3685,6 +3722,8 @@ export function ExecutionParametersSheet({
                   <View key={layer.height} style={[styles.freeFadeLayer, { height: layer.height, opacity: layer.opacity, backgroundColor: headerTint }]} />
                 ))}
               </View>
+              </>
+              )}
               {/* Recette iPhone du 08/11/2026 (Autres constats, Hermann : « si on met 40 + 30 dans deux exercices différents de la même série
                   de la composition de séance, on ne peut sauvegarder (ok) mais il n'y a pas de message d'explication […] Même chose pour
                   tout type d'EMOM mais quand on met une durée sur un exercice supérieur à la durée de l'intervalle ») — cause : le message
@@ -3699,7 +3738,7 @@ export function ExecutionParametersSheet({
                 // Recette iPhone du 26/11/2026 (après-midi), point A, Hermann : « La hauteur de la modale s'adapte au contenu : aucun espace
                 // superflu entre le dernier cadre et le bord de l'écran. » — modale : sous le dernier cadre, l'écart entre deux cadres
                 // (puis la zone de l'indicateur d'accueil). [Marge basse de 24 — remplacée pour la modale ; page inchangée.]
-                contentContainerStyle={pageMode ? styles.bodyContent : [styles.bodyContent, styles.bodyContentModal]}
+                contentContainerStyle={inlineMode ? [styles.bodyContent, styles.inlineBodyContent] : pageMode ? styles.bodyContent : [styles.bodyContent, styles.bodyContentModal]}
                 keyboardShouldPersistTaps="handled"
                 // PRE-5 story 2.2 (FR-24, AD-26) : course de défilement sous le clavier (prop
                 // standard iOS) et offset suivi pour ramener la ligne active au-dessus du clavier.
@@ -3715,7 +3754,8 @@ export function ExecutionParametersSheet({
                 {...(pageMode ? {} : { bounces: false })}
                 onScroll={keyboard.onScroll}
                 scrollEventThrottle={16}
-                scrollEnabled={!isDraggingRow}
+                // D-642 (03/12/2026) : en place, c'est la liste de la Composition qui défile.
+                scrollEnabled={!isDraggingRow && !inlineMode}
                 onLayout={(event) => {
                   viewportHeightRef.current = event.nativeEvent.layout.height;
                 }}
@@ -5276,6 +5316,17 @@ const styles = StyleSheet.create({
   // D-608 (D-573 point 5) : page « Exercice libre » — la surface occupe l'écran hôte (feuille native, coins portés par elle).
   pageRoot: {
     flex: 1,
+  },
+  // D-642 (03/12/2026) : contenu de la feuille déplié en place dans une carte — fond de la carte, à la hauteur du contenu.
+  inlineSheet: {
+    backgroundColor: "transparent",
+    borderTopLeftRadius: 0,
+    borderTopRightRadius: 0,
+  },
+  inlineBodyContent: {
+    paddingHorizontal: spacing[8],
+    paddingTop: spacing[4],
+    paddingBottom: spacing[8],
   },
   pageSheet: {
     flex: 1,

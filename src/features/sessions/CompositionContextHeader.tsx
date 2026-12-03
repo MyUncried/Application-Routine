@@ -3,7 +3,7 @@ import { StyleSheet, Text, TextInput, View } from "react-native";
 import { spokenDurations } from "@/domain/activities/durationFormat";
 import { NAME_MAX_LENGTH } from "@/domain/sessions/validation";
 import { strings } from "@/shared/i18n";
-import { SegmentedControl } from "@/shared/ui/SegmentedControl";
+import { ListTimelineToggle, type ListTimelineView } from "@/shared/ui/ListTimelineToggle";
 import { colors, spacing, type } from "@/shared/ui/tokens";
 
 /**
@@ -20,8 +20,9 @@ const CONTEXT_TOUCH_TARGET = 44;
  * à gauche et sélectionnée par défaut. Rendu par le `SegmentedControl` partagé (variante standard, dont la géométrie fait foi, D-643 :
  * hauteur du composant existant, pas de pastille ni de symbole de bascule dessinés à part — différence signalée au rapport).
  */
-export type CompositionView = "LIST" | "TIMELINE";
-const VIEW_CONTROL_WIDTH = 146;
+export type CompositionView = ListTimelineView;
+// [03/12/2026 (matin) : `SegmentedControl` standard (hauteur 42) dans un cadre de 146 — remplacé le 03/12/2026 (Hermann : « aligne le
+// contrôle sur le Figma ») par `ListTimelineToggle` (146 × 30, pastille 72 × 24, cercle de bascule).]
 
 /** Ligne « Durée + actions » (Figma `8328:28611`) : hauteur 32. */
 const INFO_ROW_HEIGHT = 32;
@@ -119,10 +120,6 @@ export function CompositionContextHeader({
   testID = "composition-context-header",
 }: CompositionContextHeaderProps) {
   const composition = strings.screens.composition;
-  const viewOptions = [
-    { value: "LIST" as const, label: composition.view.list },
-    { value: "TIMELINE" as const, label: composition.view.timeline },
-  ];
   return (
     <View style={styles.container} testID={testID}>
       <View style={styles.nameRow} testID="composition-name-color-field">
@@ -146,15 +143,14 @@ export function CompositionContextHeader({
         <View style={styles.infoGroup} testID="composition-info-group">
           {/* D-641 (DSF §4 ; Hermann, 03/12/2026, « Retire l'accès à l'étiquette pour l'instant ») : contrôle Liste | Déroulé à la place
               de la puce Étiquette (`LabelPickerModal` n'a plus d'accès depuis la Composition ; son code est conservé). */}
-          <View style={styles.viewControl} testID="composition-view-control-frame">
-            <SegmentedControl
-              options={viewOptions}
-              value={view}
-              onChange={onChangeView}
-              accessibilityLabel={composition.view.accessibilityLabel}
-              testID="composition-view-control"
-            />
-          </View>
+          <ListTimelineToggle
+            value={view}
+            onChange={onChangeView}
+            listLabel={composition.view.list}
+            timelineLabel={composition.view.timeline}
+            accessibilityLabel={composition.view.accessibilityLabel}
+            testID="composition-view-control"
+          />
           <Text
             style={styles.sessionDuration}
             numberOfLines={1}
@@ -221,10 +217,6 @@ const styles = StyleSheet.create({
     gap: spacing[10],
   },
   // [Styles de la puce Étiquette (`labelChip`, `labelChipText`, `labelChipName`) — retirés le 03/12/2026 avec la puce (D-641).]
-  // D-641 : contrôle Liste | Déroulé, 146 de large (Figma `13733:24539`), à gauche de la ligne.
-  viewControl: {
-    width: VIEW_CONTROL_WIDTH,
-  },
   // Figma `8328:28618` : Inter Regular 14, `text-tertiary`. Revue 5.1b : s'abrège (ellipse) sur un
   // écran étroit plutôt que de passer sous les commandes.
   // Recette iPhone du 26/11/2026 (après-midi, Hermann : « Zone de contexte : la durée totale est alignée à droite, en texte noir ») :

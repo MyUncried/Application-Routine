@@ -316,6 +316,28 @@ export function FormatModelIllustration({ model: key }: { readonly model: Format
 }
 
 /**
+ * D-645 (ex-D-628, Hermann, 03/12/2026) / D-642 : vignette d'une carte de format de la Composition (Figma `13531:24258` : carré de 48 à la
+ * couleur de la bande du modèle, motif du modèle réduit). Même motif que les cartes de cette fenêtre, sans nouveau dessin.
+ */
+export function FormatModelThumbnail({ model: key, testID }: { readonly model: FormatModelKey; readonly testID?: string }) {
+  const model = [...MODELS_FORMATS, ...MODELS_QUICK_STARTS].find((item) => item.key === key)!;
+  const { Motif } = model;
+  return (
+    <View
+      style={[styles.thumbnail, { backgroundColor: model.band }]}
+      pointerEvents="none"
+      accessibilityElementsHidden
+      importantForAccessibility="no-hide-descendants"
+      testID={testID}
+    >
+      <View style={styles.thumbnailMotif}>
+        <Motif color={model.band} />
+      </View>
+    </View>
+  );
+}
+
+/**
  * Cartes de la fenêtre, dans l'ordre de Figma (deux colonnes, lecture par rangée), après la carte « Exercice libre ». D-608 (D-573 de la
  * branche de documentation, point 4, Hermann, 26/11/2026 ; Formats § 9.10 ; Figma `9977:19613`) : Renforcement, Superset, Progression,
  * À l'échec, Death by, HIIT, Tabata, 30/30, EMOM, AMRAP, For time. [Formats spécialisés puis départs rapides (Tabata, 30/30, EMOM, AMRAP,
@@ -522,6 +544,22 @@ const styles = StyleSheet.create({
   band: {
     height: BAND_HEIGHT,
     overflow: "hidden",
+  },
+  // D-642 / D-645 (03/12/2026) : vignette 48 × 48 de la carte de format ; motif (x 58 à 110, y 3 à 43) réduit à 0,85 et centré.
+  thumbnail: {
+    width: 48,
+    height: 48,
+    borderRadius: 8,
+    overflow: "hidden",
+  },
+  thumbnailMotif: {
+    position: "absolute",
+    left: -47,
+    top: 4,
+    width: MOTIF_WIDTH,
+    height: BAND_HEIGHT,
+    transform: [{ scale: 0.85 }],
+    transformOrigin: "top left",
   },
   motif: {
     position: "absolute",

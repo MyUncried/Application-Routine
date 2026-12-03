@@ -37,6 +37,14 @@ export const enScreensComposition: Pick<FrResource["screens"], "composition"> = 
       list: "List",
       timeline: "Timeline",
     },
+    // D-642 / D-645 (Hermann, 03/12/2026): format card of the Composition.
+    formatCard: {
+      rounds: { one: "{count} round", other: "{count} rounds" },
+      movements: { one: "{count} movement", other: "{count} movements" },
+      buyIn: "Buy-in {prescription} + {movements}",
+      expandHint: "Expands the format in the list",
+      collapseHint: "Collapses the format",
+    },
     // D-642 (Hermann, 03/12/2026): exercise card expanded in place.
     inlineParameters: {
       series: "Sets",

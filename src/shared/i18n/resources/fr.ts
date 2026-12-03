@@ -875,6 +875,14 @@ export const fr = {
         list: "Liste",
         timeline: "Déroulé",
       },
+      // D-642 / D-645 (Hermann, 03/12/2026 ; Figma `13531:24258`) : carte de format de la Composition (résumé et dépliage).
+      formatCard: {
+        rounds: { one: "{count} tour", other: "{count} tours" },
+        movements: { one: "{count} mouvement", other: "{count} mouvements" },
+        buyIn: "Buy-in {prescription} + {movements}",
+        expandHint: "Déplie le format dans la liste",
+        collapseHint: "Replie le format",
+      },
       // D-642 (DSF §5 ; Hermann, 03/12/2026, « Oui, dépliage en place ») : carte d'exercice dépliée dans la liste.
       inlineParameters: {
         series: "Séries",

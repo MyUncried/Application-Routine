@@ -7,7 +7,7 @@ import { closeCreationModals } from "@/features/sessions/creationNavigation";
 import { FormatModelScreen, useFormatSheetDetent } from "@/features/sessions/FormatModelScreen";
 import { FormatsWindow } from "@/features/sessions/FormatsWindow";
 import { FreeExerciseScreen } from "@/features/sessions/FreeExerciseScreen";
-import { takeFormatsWindowCloseRequest } from "@/features/sessions/movementExercises";
+import { handFormatToComposition, takeFormatsWindowCloseRequest } from "@/features/sessions/movementExercises";
 
 /**
  * Modale de création commune (complément du 5 novembre 2026, CE-CREATION-01) en feuille native iOS ajustée à son contenu
@@ -63,7 +63,12 @@ export default function FormatsWindowRoute() {
       // Décisions de Hermann du 15/11/2026 (registre ch07, « For time — tableau unique, sans questionnaire » et « Formats à tableau —
       // écran unique, sans redondance ») : chaque Format ouvre directement son écran unique. [Questionnaire des autres Formats
       // (`/format-questionnaire`) — remplacé.]
-      onSelect={(model) => setChosen(model)}
+      // [Écran du format ouvert dans cette feuille (`setChosen`, D-605) — remplacé le 03/12/2026 par D-645 (ex-D-628, Hermann : « Poser et
+      // définir un format sans quitter la composition ») : le format est remis à la Composition, qui le pose déplié ; la feuille se retire.]
+      onSelect={(model) => {
+        handFormatToComposition(model);
+        closeCreationModals(router, navigation);
+      }}
       onFreeExercise={() => setFree(true)}
     />
     </>

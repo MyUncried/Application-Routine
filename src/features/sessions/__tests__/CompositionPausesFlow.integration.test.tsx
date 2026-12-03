@@ -145,19 +145,14 @@ async function setRecoveryInSheet(exerciseId: string, minuteIndex: number, secon
   await act(async () => {
     fireEvent.press(screen.getByTestId(`composition-exercise-row-${exerciseId}`));
   });
-    // [Ajouté le 03/12/2026 — D-642, Hermann : « Oui, dépliage en place » : la carte complète se déplie dans la liste ; la feuille
-    // s'ouvre par « Tous les paramètres ». Avant : le toucher de la carte ouvrait directement la feuille.]
-  const all = screen.queryByTestId(`composition-inline-parameters-${exerciseId}-all-parameters`, { includeHiddenElements: true });
-  if (all !== null) {
-    await act(async () => {
-      fireEvent.press(all);
-    });
-  }
+  // [Remplacé le 03/12/2026 — D-644 (ex-D-627) : la feuille se déplie dans la carte ; la valeur s'applique à la sortie du champ
+  // (règle du ✓) ; un second toucher de la carte la replie. Avant : feuille, ✓ « execution-sheet-validate », fermeture.]
   await screen.findByTestId("execution-sheet-recovery");
   // [Roulette (minute, seconde, ✓) — remplacée le 06/11/2026, décision de Hermann (constat c) : saisie au clavier.]
   enterExecutionSheetValue("execution-sheet-recovery", minuteIndex * 60 + secondIndex);
+  await act(async () => undefined);
   await act(async () => {
-    fireEvent.press(screen.getByTestId("execution-sheet-validate"));
+    fireEvent.press(screen.getByTestId(`composition-exercise-row-${exerciseId}`));
   });
   await waitFor(() => expect(screen.queryByTestId("execution-sheet")).toBeNull());
 }
@@ -289,14 +284,10 @@ describe("Pauses de bout en bout : Récupération par les paramètres, points pa
       await act(async () => {
         fireEvent.press(screen.getByTestId("composition-exercise-row-ex-b"));
       });
-      // [Ajouté le 03/12/2026 — D-642, Hermann : « Oui, dépliage en place » : la carte complète se déplie dans la liste ; la feuille
-      // s'ouvre par « Tous les paramètres ». Avant : le toucher de la carte ouvrait directement la feuille.]
-      await act(async () => {
-        fireEvent.press(screen.getByTestId("composition-inline-parameters-ex-b-all-parameters", { includeHiddenElements: true }));
-      });
+      // [Remplacé le 03/12/2026 — D-644 : contenu de la feuille déplié dans la carte, replié par un second toucher (avant : ✕).]
       expect(String((await screen.findByTestId("execution-sheet-recovery-value")).props.children)).toBe("45″");
       await act(async () => {
-        fireEvent.press(screen.getByTestId("execution-sheet-cancel"));
+        fireEvent.press(screen.getByTestId("composition-exercise-row-ex-b"));
       });
     } finally {
       database.close();

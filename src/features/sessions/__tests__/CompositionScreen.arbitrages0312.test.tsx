@@ -1,10 +1,12 @@
 import { afterAll, beforeAll, beforeEach, describe, expect, it, jest } from "@jest/globals";
 import { act, fireEvent, render, screen, within } from "@testing-library/react-native";
 import { useMemo, useState, type ReactNode } from "react";
-import { Platform } from "react-native";
+import { Platform, StyleSheet } from "react-native";
 
 import { durationParameters, repetitionParameters } from "@/domain/activities/testing/executionParametersFixtures";
 import { seriesRowsOf } from "@/domain/activities/ExecutionParameters";
+import { enterExecutionSheetValue } from "@/features/activities/testing/executionSheetActions";
+import { handFormatToComposition } from "@/features/sessions/movementExercises";
 import { createExerciseDraft, type SessionDraft, type SessionDraftExercise } from "@/domain/sessions/SessionDraft";
 import { structureCircuits, type SessionStructure, type StructureCircuit, type StructureStopPointLocation } from "@/domain/sessions/structure";
 import { withLocalMovements } from "@/domain/sessions/testing/draftMovements";
@@ -32,6 +34,9 @@ jest.mock("expo-router", () => {
   return {
     ...actual,
     useRouter: () => ({ push: mockPush, back: jest.fn(), dismissTo: jest.fn() }),
+    // Format déplié en place (D-642) : l'écran du format lit la navigation et les paramètres de route.
+    useNavigation: () => ({ getState: () => ({ routes: [] }), dispatch: jest.fn() }),
+    useLocalSearchParams: () => ({}),
     useFocusEffect: (callback: () => void) => {
       ReactActual.useEffect(() => callback(), []);
     },
@@ -169,103 +174,156 @@ describe("D-641 — contrôle Liste | Déroulé à la place de la puce Étiquett
     expect(screen.queryByText("Étiquette", hidden)).toBeNull();
     const control = screen.getByTestId("composition-view-control", hidden);
     const labels = within(control).getAllByText(/^(Liste|Déroulé)$/, hidden).map((node) => node.props.children);
+    // [Remplacé le 03/12/2026 (Hermann : « aligne le contrôle sur le Figma », 13733:24539) : segmenté standard → contrôle 146 × 30.]
+    expect(StyleSheet.flatten(control.props.style)).toMatchObject({ width: 146, height: 30 });
+    expect(StyleSheet.flatten(screen.getByTestId("composition-view-control-selected", hidden).props.style)).toMatchObject({ width: 72, height: 24 });
     expect(labels).toEqual(["Liste", "Déroulé"]);
-    expect(screen.getByTestId("composition-view-control-LIST", hidden).props.accessibilityState).toMatchObject({ selected: true });
+    expect(control.props.accessibilityState).toMatchObject({ checked: false });
+    expect(screen.getByTestId("composition-view-control-symbol-list", hidden)).toBeTruthy();
     expect(screen.queryByTestId("composition-layout-circuit-ct-timeline", hidden)).toBeNull();
   });
 
   it("« Déroulé » affiche l'illustration du déroulé sur le Circuit issu d'un format, rien sur un Circuit composé à la main ; « Liste » la retire", async () => {
     await renderComposition(tabata());
-    fireEvent.press(screen.getByTestId("composition-view-control-TIMELINE", hidden));
+    fireEvent.press(screen.getByTestId("composition-view-control", hidden));
+    expect(screen.getByTestId("composition-view-control-symbol-timeline", hidden)).toBeTruthy();
     expect(screen.getByTestId("composition-layout-circuit-ct-timeline", hidden)).toBeTruthy();
     expect(screen.getByTestId("composition-layout-circuit-ct-timeline-end", hidden)).toBeTruthy();
     expect(screen.queryByTestId("composition-layout-circuit-cm-timeline", hidden)).toBeNull();
-    fireEvent.press(screen.getByTestId("composition-view-control-LIST", hidden));
+    fireEvent.press(screen.getByTestId("composition-view-control", hidden));
     expect(screen.queryByTestId("composition-layout-circuit-ct-timeline", hidden)).toBeNull();
   });
 });
 
-describe("D-642 — saisie en place des séries (Hermann, 03/12/2026 : « Oui, dépliage en place »)", () => {
+describe("D-642 — exercice déplié en place (Hermann, 03/12/2026 : « Oui, dépliage en place » ; Figma 13531:24738)", () => {
+  // [Remplacé le 03/12/2026 (recadrage de Hermann : écrans Figma tels que dessinés) — tests de la saisie Séries / Répétitions seule
+  // et du lien « Tous les paramètres » : la carte déplie désormais le contenu COMPLET de la feuille.]
   const repetitions = (id: string): SessionDraftExercise => ({ ...exercise(id), executionParameters: repetitionParameters(10, 3) });
   const draft = () => draftOf([{ id: "c", repeatCount: 2, nature: "TOURS", exercises: ["r1", "r2"] }], [repetitions("r1"), repetitions("r2")]);
   const parametersOf = (id: string) => latestDraft!.exercises.find((item) => item.id === id)!.executionParameters;
 
-  it("toucher la carte la déplie dans la liste (Séries, Répétitions), sans feuille ni voile ; un second toucher la replie", async () => {
+  it("toucher la carte déplie le contenu complet de la feuille dans la liste (sans Modal, sans ✕ ni ✓) ; second toucher : repli", async () => {
     await renderComposition(draft());
     await act(async () => {
       fireEvent.press(screen.getByTestId("composition-exercise-row-r1"));
     });
     const panel = screen.getByTestId("composition-inline-parameters-r1", hidden);
-    expect(within(panel).getByText("Séries", hidden)).toBeTruthy();
-    expect(within(panel).getByText("Répétitions", hidden)).toBeTruthy();
-    expect(screen.queryByTestId("execution-sheet", hidden)).toBeNull();
+    expect(within(panel).getByTestId("execution-sheet-inline", hidden)).toBeTruthy();
+    expect(within(panel).getByTestId("execution-sheet-series-input", hidden)).toBeTruthy();
+    expect(screen.queryByTestId("execution-sheet-modal", hidden)).toBeNull();
+    expect(screen.queryByTestId("execution-sheet-validate", hidden)).toBeNull();
     await act(async () => {
       fireEvent.press(screen.getByTestId("composition-exercise-row-r1"));
     });
     expect(screen.queryByTestId("composition-inline-parameters-r1", hidden)).toBeNull();
   });
 
-  it("Séries et Répétitions saisies au clavier numérique s'appliquent à l'Exercice (règles de la feuille : bornes, validation)", async () => {
+  it("une valeur saisie au clavier s'applique aussitôt à l'Exercice (règle du ✓ de la feuille) ; l'autre carte n'est pas touchée", async () => {
     await renderComposition(draft());
     await act(async () => {
       fireEvent.press(screen.getByTestId("composition-exercise-row-r1"));
     });
-    const count = screen.getByTestId("composition-inline-parameters-r1-count", hidden);
-    const countInput = within(count).UNSAFE_getByType(require("react-native").TextInput);
     await act(async () => {
-      fireEvent(countInput, "focus");
-      fireEvent.changeText(countInput, "5");
-      fireEvent(countInput, "blur");
+      enterExecutionSheetValue("execution-sheet-series", 5, "integer");
     });
-    expect(parametersOf("r1").series).toMatchObject({ kind: "UNIFORM", count: 5 });
-    const target = screen.getByTestId("composition-inline-parameters-r1-target", hidden);
-    const targetInput = within(target).UNSAFE_getByType(require("react-native").TextInput);
-    await act(async () => {
-      fireEvent(targetInput, "focus");
-      // Frappes successives (la première remplace la valeur, les suivantes composent, D-434).
-      fireEvent.changeText(targetInput, "1");
-      fireEvent.changeText(targetInput, "12");
-      fireEvent(targetInput, "blur");
-    });
-    expect(seriesRowsOf(parametersOf("r1"))[0]!.target).toEqual({ kind: "NUMBER", value: 12 });
-    // Borne de la feuille : 0 série ramené à 1.
-    await act(async () => {
-      fireEvent(countInput, "focus");
-      fireEvent.changeText(countInput, "0");
-      fireEvent(countInput, "blur");
-    });
-    expect(parametersOf("r1").series).toMatchObject({ count: 1 });
-    // L'autre carte n'est pas touchée.
+    expect(parametersOf("r1").series).toMatchObject({ count: 5 });
     expect(parametersOf("r2").series).toMatchObject({ count: 3 });
   });
 
-  it("barre du clavier existante : Précédent / Suivant / Fermer ; « Tous les paramètres » ouvre la feuille existante", async () => {
-    await renderComposition(draft());
-    await act(async () => {
-      fireEvent.press(screen.getByTestId("composition-exercise-row-r1"));
-    });
-    const count = screen.getByTestId("composition-inline-parameters-r1-count", hidden);
-    const countInput = within(count).UNSAFE_getByType(require("react-native").TextInput);
-    await act(async () => {
-      fireEvent(countInput, "focus");
-    });
-    expect(screen.getAllByTestId("execution-sheet-keyboard-next", hidden).length).toBeGreaterThan(0);
-    expect(screen.getAllByTestId("execution-sheet-keyboard-previous", hidden).length).toBeGreaterThan(0);
-    expect(screen.getAllByTestId("execution-sheet-keyboard-close", hidden).length).toBeGreaterThan(0);
-    await act(async () => {
-      fireEvent.press(screen.getByTestId("composition-inline-parameters-r1-all-parameters", hidden));
-    });
-    expect(await screen.findByTestId("execution-sheet")).toBeTruthy();
-    expect(screen.queryByTestId("composition-inline-parameters-r1", hidden)).toBeNull();
-  });
-
-  it("une carte « à compléter » garde l'ouverture directe de la feuille (inchangé)", async () => {
+  it("une carte « à compléter » se déplie aussi en place (même contenu que la feuille)", async () => {
     const incomplete: SessionDraftExercise = { ...repetitions("r2"), executionParameters: { ...repetitionParameters(10, 3), mode: null } as never };
     await renderComposition(draftOf([{ id: "c", repeatCount: 2, nature: "TOURS", exercises: ["r1", "r2"] }], [repetitions("r1"), incomplete]));
     await act(async () => {
       fireEvent.press(screen.getByTestId("composition-exercise-row-r2"));
     });
-    expect(await screen.findByTestId("execution-sheet")).toBeTruthy();
-    expect(screen.queryByTestId("composition-inline-parameters-r2", hidden)).toBeNull();
+    expect(screen.getByTestId("composition-inline-parameters-r2", hidden)).toBeTruthy();
+    expect(screen.queryByTestId("execution-sheet-modal", hidden)).toBeNull();
+  });
+});
+
+describe("D-642 — formats dépliés en place (Hermann, 03/12/2026 : « Non fait : le dépliage des formats dans la liste. Fais le ! »)", () => {
+  const tabataDraft = () =>
+    draftOf(
+      [
+        { id: "ct", repeatCount: 8, nature: "SERIES", exercises: ["t1", "t2"], originModel: "TABATA" },
+        { id: "cm", repeatCount: 2, nature: "TOURS", exercises: ["m1"] },
+      ],
+      [{ ...exercise("t1"), executionParameters: durationParameters(20, 1, 10) }, { ...exercise("t2"), executionParameters: durationParameters(20, 1, 10) }, exercise("m1")],
+    );
+  const typeCell = async (id: string, steps: readonly string[]) => {
+    const cell = screen.getByTestId(`format-${id}`, hidden);
+    await act(async () => {
+      fireEvent(cell, "focus");
+      for (const digits of steps) fireEvent.changeText(cell, digits);
+      fireEvent(cell, "blur");
+    });
+  };
+
+  it("la carte de format (Circuit issu d'un format) se déplie dans la liste (paramètres et tableaux de l'écran du format), sans page ni feuille ; second toucher : repli", async () => {
+    await renderComposition(tabataDraft());
+    await act(async () => {
+      fireEvent.press(screen.getByTestId("composition-layout-circuit-ct-format-card-row", hidden));
+    });
+    expect(mockPush).not.toHaveBeenCalled();
+    const inline = screen.getByTestId("format-inline", hidden);
+    expect(within(inline).getByTestId("format-objective-0", hidden)).toBeTruthy();
+    expect(within(inline).getByTestId("format-pause-1", hidden)).toBeTruthy();
+    // Ni zone de contexte, ni coche, ni Déroulé de la page du format.
+    expect(screen.queryByTestId("format-context-band", hidden)).toBeNull();
+    expect(screen.queryByTestId("format-save", hidden)).toBeNull();
+    expect(screen.queryByTestId("format-timeline", hidden)).toBeNull();
+    await act(async () => {
+      fireEvent.press(screen.getByTestId("composition-layout-circuit-ct-format-card-row", hidden));
+    });
+    expect(screen.queryByTestId("format-inline", hidden)).toBeNull();
+  });
+
+  it("une valeur saisie dans le tableau est appliquée au Circuit (réédition existante) ; le Circuit composé à la main n'est pas touché", async () => {
+    await renderComposition(tabataDraft());
+    await act(async () => {
+      fireEvent.press(screen.getByTestId("composition-layout-circuit-ct-format-card-row", hidden));
+    });
+    await typeCell("objective-0", ["3", "30"]);
+    const first = latestDraft!.exercises.find((item) => item.id === "t1")!;
+    expect(seriesRowsOf(first.executionParameters)[0]!.target).toEqual({ kind: "NUMBER", value: 30 });
+    expect(latestDraft!.exercises.find((item) => item.id === "m1")!.executionParameters).toEqual(exercise("m1").executionParameters);
+  });
+
+  it("le format est une seule carte (vignette, nom, résumé, durée) : ni ligne de nature, ni cartes de membres ; le Circuit composé à la main garde son en-tête", async () => {
+    await renderComposition(tabataDraft());
+    const card = screen.getByTestId("composition-layout-circuit-ct-format-card", hidden);
+    expect(within(card).getByTestId("composition-layout-circuit-ct-format-card-thumbnail", hidden)).toBeTruthy();
+    expect(within(card).getByTestId("composition-layout-circuit-ct-format-card-title", hidden).props.children).toBe("Tabata");
+    expect(within(card).getByTestId("composition-layout-circuit-ct-format-card-summary", hidden).props.children).toMatch(/8 tours.*2 mouvements/);
+    expect(screen.queryByTestId("composition-exercise-row-t1", hidden)).toBeNull();
+    expect(screen.queryByTestId("composition-layout-circuit-ct-header-counter-nature-line", hidden)).toBeNull();
+    expect(screen.getByTestId("composition-layout-circuit-cm-header", hidden)).toBeTruthy();
+    expect(screen.getByTestId("composition-exercise-row-m1", hidden)).toBeTruthy();
+  });
+
+  it("« + Modifier » des mouvements du format déplié ouvre la sélection des mouvements", async () => {
+    await renderComposition(tabataDraft());
+    await act(async () => {
+      fireEvent.press(screen.getByTestId("composition-layout-circuit-ct-format-card-row", hidden));
+    });
+    await act(async () => {
+      fireEvent.press(screen.getByTestId("format-movements-link", hidden));
+    });
+    // D-645 (ex-D-628) : modale de sélection des mouvements existante, finalité Format (aucune page du format).
+    expect(mockPush).toHaveBeenCalledWith({ pathname: "/movement-selection", params: { purpose: "format-loop" } });
+  });
+});
+
+describe("D-645 (ex-D-628) — poser un format sans quitter la Composition (Hermann, 03/12/2026)", () => {
+  it("le format choisi dans la modale de création est posé à la fin de la Composition, en carte dépliée (réglages et tableau, sans page)", async () => {
+    handFormatToComposition("EMOM");
+    await renderComposition(draftOf([{ id: "cm", repeatCount: 2, nature: "TOURS", exercises: ["m1"] }], [exercise("m1")]));
+    const circuits = structureCircuits(latestDraft!.structure!);
+    const placed = circuits[circuits.length - 1]!;
+    expect(placed).toMatchObject({ originModel: "EMOM", exercises: [] });
+    const card = screen.getByTestId(`composition-layout-circuit-${placed.id}-format-card`, hidden);
+    expect(within(card).getByTestId("format-inline", hidden)).toBeTruthy();
+    expect(within(card).getByTestId("format-movements-link", hidden)).toBeTruthy();
+    expect(mockPush).not.toHaveBeenCalled();
   });
 });

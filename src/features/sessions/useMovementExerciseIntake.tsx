@@ -15,7 +15,7 @@ import {
   DEFAULT_SIDE_CHANGE_RECOVERY_SECONDS,
 } from "@/domain/preferences/Profile";
 import { exitCircuit } from "@/domain/sessions/circuit";
-import { withExerciseRecovery, withoutPhasesToVerify, withProfileDefaultsValidated, withSeriesVerified, type SessionDraft } from "@/domain/sessions/SessionDraft";
+import { withExerciseRecovery, withoutPhasesToVerify, withProfileDefaultsValidated, withSeriesVerified, type SessionDraft, type SessionDraftExercise } from "@/domain/sessions/SessionDraft";
 import type { PreconfigurationKey } from "@/domain/sessions/formats";
 import type { MovementLevelPosition } from "@/domain/activities/movementSuggestion";
 import { ExecutionParametersSheet } from "@/features/activities/ExecutionParametersSheet";
@@ -70,6 +70,11 @@ export type MovementExerciseIntake = {
    * iPhone n° 2 du 31/10/2026, constat c : toute carte d'Exercice).
    */
   readonly openParameters: (exerciseId: string) => void;
+  /** D-642 (03/12/2026) : contenu complet de la feuille de l'Exercice, déplié en place dans sa carte. */
+  readonly inlineParameters: (
+    exerciseId: string,
+    opening: { readonly parameters: ExecutionParametersInput; readonly baseline: ExecutionParametersInput | null },
+  ) => ReactNode;
 };
 
 /**
@@ -173,45 +178,41 @@ export function useMovementExerciseIntake(
     [readProfile],
   );
 
-  const exercise = opened === null ? null : (draft.exercises.find((candidate) => candidate.id === opened.exerciseId) ?? null);
-  // Exercice retiré entre-temps : rien à régler.
-  if (opened !== null && exercise === null) {
-    setOpened(null);
-  }
-  if (opened === null || exercise === null) {
-    return { sheet: null, openParameters };
-  }
-  if (opened.opening === undefined) {
-    // Paramètres à l'ouverture, relus une fois (état ajusté au rendu). Carte « Paramètres à compléter » :
-    // aucune ligne de base (comportement du 29/10) ; Exercice complet : ligne de base d'AD-13.
-    const parameters = cloneExecutionParameters(exercise.executionParameters);
-    setOpened({ ...opened, opening: { parameters, baseline: isExerciseParametersIncomplete(exercise) ? null : parameters } });
-  }
-  const opening = opened.opening ?? { parameters: exercise.executionParameters, baseline: null };
+  type Opening = { readonly parameters: ExecutionParametersInput; readonly baseline: ExecutionParametersInput | null };
   /**
-   * Recette iPhone n° 2 du 31/10/2026 (constat e, Hermann : « Ouverture de la feuille
-   * (Recommandé) ») : la feuille ouverte puis fermée (✓ ou ✕), l'Exercice n'est plus « à vérifier » —
-   * marque retirée du brouillon (sans le rendre modifié, `exerciseEquals`) et de la Séance enregistrée.
+   * Feuille « Paramètres d'exécution » d'un Exercice de la Composition — modale ouverte par sa carte (`compositionCard`), ou, depuis le
+   * 03/12/2026 (D-642, réponses de Hermann « Oui, dépliage en place » et « Non fait : le dépliage des formats dans la liste. Fais le ! » ;
+   * Figma `13531:24738`), son contenu complet déplié EN PLACE dans la carte (`inline`) : mêmes props, mêmes règles ; en place, chaque
+   * modification valide est appliquée sans fermer.
    */
-  const marked = (exercise.phasesToVerify ?? []).length > 0;
-  const acknowledge = () => {
-    if (!marked) return;
-    updateDraft((current) => ({
-      exercises: current.exercises.map((candidate) => (candidate.id === exercise.id ? withoutPhasesToVerify(candidate) : candidate)),
-    }));
-    sessionService?.acknowledgeParametersToVerify(exercise.id).catch((error: unknown) => {
-      console.error("Impossible de retirer la marque « Paramètre à vérifier ».", error);
-    });
-  };
-  const close = () => setOpened(null);
-  const formatContext = formatSheetContextOf(draft, exercise.id, (change) => updateDraft((current) => change(current)));
-  const quickFormat = quickFormatOf(draft, exercise.id);
-  const tintModel = formatTintModelOf(draft, exercise.id);
-  const movementId = (exercise.sourceMovementId ?? "").trim();
-  const nextPhaseId = opened.nextPhaseId ?? draft.movements?.[movementId]?.nextPhaseId;
-  return {
-    openParameters,
-    sheet: (
+  const parametersElement = (
+    exercise: SessionDraftExercise,
+    opening: Opening,
+    presentation: "compositionCard" | "inline",
+    openedNextPhaseId: number | undefined,
+    close: () => void,
+  ) => {
+    /**
+     * Recette iPhone n° 2 du 31/10/2026 (constat e, Hermann : « Ouverture de la feuille
+     * (Recommandé) ») : la feuille ouverte puis fermée (✓ ou ✕), l'Exercice n'est plus « à vérifier » —
+     * marque retirée du brouillon (sans le rendre modifié, `exerciseEquals`) et de la Séance enregistrée.
+     */
+    const marked = (exercise.phasesToVerify ?? []).length > 0;
+    const acknowledge = () => {
+      if (!marked) return;
+      updateDraft((current) => ({
+        exercises: current.exercises.map((candidate) => (candidate.id === exercise.id ? withoutPhasesToVerify(candidate) : candidate)),
+      }));
+      sessionService?.acknowledgeParametersToVerify(exercise.id).catch((error: unknown) => {
+        console.error("Impossible de retirer la marque « Paramètre à vérifier ».", error);
+      });
+    };
+    const formatContext = formatSheetContextOf(draft, exercise.id, (change) => updateDraft((current) => change(current)));
+    const quickFormat = quickFormatOf(draft, exercise.id);
+    const tintModel = formatTintModelOf(draft, exercise.id);
+    const movementId = (exercise.sourceMovementId ?? "").trim();
+    const nextPhaseId = openedNextPhaseId ?? draft.movements?.[movementId]?.nextPhaseId;
+    return (
       <ExecutionParametersSheet
         key={exercise.id}
         parent={exercise.executionParameters}
@@ -222,8 +223,8 @@ export function useMovementExerciseIntake(
         seriesWording={seriesWordingOf(draft, exercise.id)}
         phaseStructureLocked={isPersistedMovementOccurrence(exercise, draft.movements)}
         {...(nextPhaseId !== undefined ? { nextPhaseId } : {})}
-        // Recette iPhone n° 2 du 31/10/2026 (constat d) : ouverture plus lente et fermeture animée.
-        presentation="compositionCard"
+        // Recette iPhone n° 2 du 31/10/2026 (constat d) : ouverture plus lente et fermeture animée. D-642 (03/12/2026) : ou en place.
+        presentation={presentation}
         // Constat e : phases « à vérifier » en orange dans la feuille.
         {...(marked ? { phasesToVerify: exercise.phasesToVerify } : {})}
         recovery={{
@@ -263,7 +264,33 @@ export function useMovementExerciseIntake(
           close();
         }}
       />
-    ),
+    );
+  };
+  /** D-642 (03/12/2026) : contenu complet de la feuille de l'Exercice `exerciseId`, déplié en place (ligne de base de son dépliage). */
+  const inlineParameters = (exerciseId: string, opening: Opening): ReactNode => {
+    const target = draft.exercises.find((candidate) => candidate.id === exerciseId);
+    return target === undefined ? null : parametersElement(target, opening, "inline", undefined, () => undefined);
+  };
+
+  const exercise = opened === null ? null : (draft.exercises.find((candidate) => candidate.id === opened.exerciseId) ?? null);
+  // Exercice retiré entre-temps : rien à régler.
+  if (opened !== null && exercise === null) {
+    setOpened(null);
+  }
+  if (opened === null || exercise === null) {
+    return { sheet: null, openParameters, inlineParameters };
+  }
+  if (opened.opening === undefined) {
+    // Paramètres à l'ouverture, relus une fois (état ajusté au rendu). Carte « Paramètres à compléter » :
+    // aucune ligne de base (comportement du 29/10) ; Exercice complet : ligne de base d'AD-13.
+    const parameters = cloneExecutionParameters(exercise.executionParameters);
+    setOpened({ ...opened, opening: { parameters, baseline: isExerciseParametersIncomplete(exercise) ? null : parameters } });
+  }
+  const opening = opened.opening ?? { parameters: exercise.executionParameters, baseline: null };
+  return {
+    openParameters,
+    inlineParameters,
+    sheet: parametersElement(exercise, opening, "compositionCard", opened.nextPhaseId, () => setOpened(null)),
   };
 }
 

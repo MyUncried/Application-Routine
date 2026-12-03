@@ -11,6 +11,7 @@ import {
   type SessionDraftExercise,
 } from "@/domain/sessions/SessionDraft";
 import { circuitRoleOf } from "@/domain/sessions/formats";
+import type { FormatModelKey } from "@/domain/sessions/formatModels";
 import { structureCircuits } from "@/domain/sessions/structure";
 import { insertIntoRichLayout, resolveRichLayout } from "@/features/sessions/compositionLayout";
 import { formatOccurrenceSummary, isIncompleteSummary } from "@/features/sessions/compositionPresentation";
@@ -99,6 +100,23 @@ export function handMovementsToFormat(movements: readonly Movement[], role: "LOO
 export function takeMovementsHandedToFormat(): { readonly movements: readonly Movement[]; readonly role: "LOOP" | "BUY_IN" | "BUY_OUT" } | null {
   const taken = movementsForFormat;
   movementsForFormat = null;
+  return taken;
+}
+
+/**
+ * D-645 (ex-D-628, réponse de Hermann du 03/12/2026 : « Poser et définir un format sans quitter la composition ») : Format choisi dans la
+ * modale de création, remis à la Composition qui le pose déplié — même canal que les Mouvements remis (module, repris une seule fois).
+ */
+let formatForComposition: FormatModelKey | null = null;
+
+export function handFormatToComposition(model: FormatModelKey): void {
+  formatForComposition = model;
+}
+
+/** Reprend (une seule fois) le Format remis à la Composition ; `null` : aucun. */
+export function takeFormatHandedToComposition(): FormatModelKey | null {
+  const taken = formatForComposition;
+  formatForComposition = null;
   return taken;
 }
 

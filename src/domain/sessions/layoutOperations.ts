@@ -46,6 +46,7 @@ import { enterCarrier, freeExerciseOf, leaveFormat, withFreeValues } from "./car
 import { entryExceedsMemberLimit, exitBreaksMemberMinimum } from "./circuitMemberLimit";
 import { circuitCompatibility, isSinglePassage, PRECONFIGURATION_KEYS, type ElementFormat } from "./formats";
 import { seriesForRounds } from "./forTimeSeries";
+import type { FormatModelKey } from "./formatModels";
 import { DEFAULT_TOUR_REPEAT_COUNT } from "./defaults";
 import {
   layoutStopPointId,
@@ -201,6 +202,17 @@ export function replaceLayoutCircuitFormatSettings(draft: SessionDraft, circuitI
   if (circuit === undefined || carried === null || draft.structure === undefined) return draft;
   const format: ElementFormat = { key: carried.key, settings };
   return { ...draft, structure: withLayoutCircuit(draft.structure, circuitId, (current) => ({ ...current, format })) };
+}
+
+/**
+ * D-645 (ex-D-628, réponse de Hermann du 03/12/2026 : « Poser et définir un format sans quitter la composition ») : pose, à la fin du
+ * niveau principal, un Circuit issu du modèle `model`, encore vide — le format déplié en place y définit ses réglages et ses mouvements
+ * (réédition existante, `applyModelReedit`). Aucune nouvelle donnée : un Circuit et son modèle d'origine.
+ */
+export function placeEmptyFormatCircuit(draft: SessionDraft, model: FormatModelKey, circuitId: string, newContainerId: () => string): SessionDraft {
+  const layout = currentLayout(draft, newContainerId);
+  const circuit: StructureCircuit<string> = { id: circuitId, repeatCount: 1, nature: "TOURS", exercises: [], originModel: model };
+  return withLayout(draft, { ...layout, elements: [...layout.elements, { kind: "CIRCUIT", circuit }] });
 }
 
 /** Bornes du repos entre les tours (colonne `tours.recovery_seconds`, migration 046). */
