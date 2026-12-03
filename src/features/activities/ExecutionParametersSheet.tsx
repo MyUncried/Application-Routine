@@ -2770,12 +2770,27 @@ export function ExecutionParametersSheet({
     format === undefined &&
     quickFormatName === undefined &&
     !formatShown("interval");
+  // Hermann, 03/12/2026 : « le cadre des options "variables" et "identiques" des séries doit avoir la même largeur que celle du mode et
+  // de la condition d'arrêt » — en place (formats et exercice libre, `frameless`) : largeur totale de deux options d'Exécution (Mode,
+  // Condition d'arrêt) ; libellés seuls : deux options égales ; nombre de séries affiché dans l'option choisie : elle garde sa largeur
+  // (au moins celle d'une option d'Exécution), l'autre prend le reste, sans descendre sous la place de son libellé (le total peut alors
+  // dépasser celui du Mode). Hors place : largeurs inchangées.
+  const seriesFramelessTotal = EXECUTION_OPTION_WIDTH * 2 + SIDE_SEGMENT_GAP;
+  const seriesSelectedFramelessWidth = Math.max(EXECUTION_OPTION_WIDTH, seriesSelectedWidth);
+  const seriesOtherFramelessWidth = Math.max(
+    seriesUnselectedOptionWidth(seriesTypeValue === "VARIABLE" ? "UNIFORM" : "VARIABLE", seriesSelectedFramelessWidth, 0),
+    seriesFramelessTotal - SIDE_SEGMENT_GAP - seriesSelectedFramelessWidth,
+  );
   const seriesTypeOption = (seriesType: SeriesType) =>
-    seriesType === seriesTypeValue
-      ? inlineUniformTable
-        ? { width: seriesUnselectedWidth }
-        : { width: seriesSelectedWidth, selectedContent: seriesCountContent, ownSurface: seriesCountOpen }
-      : { width: seriesUnselectedWidth };
+    frameless
+      ? seriesType === seriesTypeValue && !inlineUniformTable
+        ? { width: seriesSelectedFramelessWidth, selectedContent: seriesCountContent, ownSurface: seriesCountOpen }
+        : { width: inlineUniformTable ? EXECUTION_OPTION_WIDTH : seriesOtherFramelessWidth }
+      : seriesType === seriesTypeValue
+        ? inlineUniformTable
+          ? { width: seriesUnselectedWidth }
+          : { width: seriesSelectedWidth, selectedContent: seriesCountContent, ownSurface: seriesCountOpen }
+        : { width: seriesUnselectedWidth };
   const seriesTypeControl = (
     <SegmentedControl<SeriesType>
       variant="inline"

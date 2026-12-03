@@ -1,4 +1,4 @@
-import { StyleSheet, Text, View } from "react-native";
+import { StyleSheet, Text, View, type StyleProp, type ViewStyle } from "react-native";
 
 import { formatPrimeDuration } from "@/domain/activities/durationFormat";
 import { seriesRowsOf, type ExecutionParametersInput } from "@/domain/activities/ExecutionParameters";
@@ -20,13 +20,28 @@ export function exerciseSeriesLabels(parameters: ExecutionParametersInput): read
   });
 }
 
-export function ExerciseSeriesStrip({ parameters, testID }: { readonly parameters: ExecutionParametersInput; readonly testID: string }) {
+/**
+ * Hermann, 03/12/2026 : « Exercice libre : carte repliée : elle doit englober le déroulé, la couleur de fond de la carte et du déroulé est
+ * a aligner avec le format » — dans la carte, la zone du déroulé (`containerStyle`, fond `light` de l'exercice libre) et ses blocs
+ * (`blockColor`, nuance du premier mouvement du déroulé des formats) sont fournis par la carte. Absents : rendu inchangé.
+ */
+export function ExerciseSeriesStrip({
+  parameters,
+  testID,
+  blockColor,
+  containerStyle,
+}: {
+  readonly parameters: ExecutionParametersInput;
+  readonly testID: string;
+  readonly blockColor?: string;
+  readonly containerStyle?: StyleProp<ViewStyle>;
+}) {
   const labels = exerciseSeriesLabels(parameters);
   if (labels.length === 0) return null;
   return (
-    <View style={styles.strip} pointerEvents="none" accessibilityElementsHidden importantForAccessibility="no-hide-descendants" testID={testID}>
+    <View style={[styles.strip, containerStyle]} pointerEvents="none" accessibilityElementsHidden importantForAccessibility="no-hide-descendants" testID={testID}>
       {labels.map((label, index) => (
-        <View key={index} style={styles.block} testID={`${testID}-block-${index}`}>
+        <View key={index} style={[styles.block, blockColor !== undefined ? { backgroundColor: blockColor } : null]} testID={`${testID}-block-${index}`}>
           <Text style={styles.label} numberOfLines={1}>
             {label}
           </Text>

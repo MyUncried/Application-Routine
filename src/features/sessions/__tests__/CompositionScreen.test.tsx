@@ -4991,8 +4991,8 @@ describe("CompositionScreen — PRE-6 story 2.1 (en-tête, bornes, Continuer)", 
       const link = StyleSheet.flatten(screen.getByTestId(`composition-rail-link-${id}`, hidden).props.style);
       const tail = StyleSheet.flatten(screen.getByTestId(`composition-rail-tail-${id}`, hidden).props.style);
       expect(link).toMatchObject({ position: "absolute", width: 1.5, left: OCCURRENCE_CARD_MEDIA.centerX - 0.75, backgroundColor: TEXT_TERTIARY });
-      expect((link.top as number) + (link.height as number)).toBe(OCCURRENCE_CARD_MEDIA.top);
-      expect(tail).toMatchObject({ width: 1.5, left: OCCURRENCE_CARD_MEDIA.centerX - 0.75, top: OCCURRENCE_CARD_MEDIA.bottom, bottom: 0, backgroundColor: TEXT_TERTIARY });
+      expect((link.top as number) + (link.height as number)).toBe(0);
+      expect(tail).toMatchObject({ width: 1.5, left: OCCURRENCE_CARD_MEDIA.centerX - 0.75, top: OCCURRENCE_CARD_HEIGHT, bottom: 0, backgroundColor: TEXT_TERTIARY });
       expect(link.pointerEvents ?? screen.getByTestId(`composition-rail-link-${id}`, hidden).props.pointerEvents).toBe("none");
     }
     // Média à 4 du bord extérieur dans les deux variantes : contenu repéré sur le bord extérieur, le rail passe par son centre.
@@ -8481,12 +8481,12 @@ describe("CompositionScreen — réorganisation animée pendant le glisser (PRE-
     it("vers le bas : le lien de B traverse la place libérée par A et se rétracte avec B ; retour à 1 au dépôt", () => {
       renderLaidOut();
       // D-511 (08/11/2026) : écart 8 + haut du média 4. [8 + 8 — remplacé.]
-      expect(linkHeight("composition-rail-link-B")).toBe(8 + OCCURRENCE_CARD_MEDIA.top);
+      expect(linkHeight("composition-rail-link-B")).toBe(8);
       lift("A");
       // A sort de la chaîne : B se relie au Compte à rebours, à travers la place de A (8 + 70).
       expect(screen.queryByTestId("composition-rail-link-A", hidden)).toBeNull();
       expect(screen.queryByTestId("composition-rail-tail-A", hidden)).toBeNull();
-      const restLength = 8 + 70 + 8 + OCCURRENCE_CARD_MEDIA.top;
+      const restLength = 8 + 70 + 8;
       expect(linkHeight("composition-rail-link-B")).toBe(restLength);
       moveTo("A", 100);
       settle();
@@ -8501,7 +8501,7 @@ describe("CompositionScreen — réorganisation animée pendant le glisser (PRE-
       expect(order()).toEqual(["B:BEFORE_TOUR", "A:BEFORE_TOUR", "X:IN_TOUR", "Z:AFTER_TOUR"]);
       // Story 7.6 : A glisse jusqu'à sa place (hors de la chaîne le temps du mouvement), puis la rejoint.
       settle();
-      expect(linkHeight("composition-rail-link-B")).toBe(8 + OCCURRENCE_CARD_MEDIA.top);
+      expect(linkHeight("composition-rail-link-B")).toBe(8);
       expect(scaleY("composition-rail-link-B")).toBe(1);
       expect(translateY("composition-rail-link-B")).toBe(0);
       expect(screen.getByTestId("composition-rail-link-A", hidden)).toBeTruthy();
@@ -8619,8 +8619,8 @@ describe("CompositionScreen — réorganisation animée pendant le glisser (PRE-
               group,
               top,
               bottom: top + CARD,
-              entry: top + MEDIA.top,
-              minLength: MEDIA.top,
+              entry: top,
+              minLength: 0,
               linkTestID: `composition-rail-link-${id}`,
               liftTestID: `composition-exercise-row-${id}`,
               shift: () => rowShift(id),
@@ -8739,10 +8739,10 @@ describe("CompositionScreen — réorganisation animée pendant le glisser (PRE-
         expect(hasLink(`composition-rail-link-${id}`)).toBe(false);
         expect(StyleSheet.flatten(screen.getByTestId(`composition-rail-own-top-${id}`, hidden).props.style)).toMatchObject({
           top: 0,
-          height: MEDIA.top,
+          height: 0,
         });
         expect(StyleSheet.flatten(screen.getByTestId(`composition-rail-tail-${id}`, hidden).props.style)).toMatchObject({
-          top: MEDIA.bottom,
+          top: CARD,
           bottom: 0,
         });
       }
@@ -9524,7 +9524,7 @@ describe("CompositionScreen — réorganisation animée pendant le glisser (PRE-
         fireLayout(screen.getByTestId("composition-zone-in-tour"), 60, 3 * 70 + 2 * CIRCUIT_GAP);
         ids.forEach((id, index) => fireLayout(container(id), index * CIRCUIT_PITCH, 70));
       };
-      const IN_CIRCUIT_REST = CIRCUIT_GAP + OCCURRENCE_CARD_MEDIA.top;
+      const IN_CIRCUIT_REST = CIRCUIT_GAP;
       /** Au repos : chaque carte reliée à la précédente (écart 9 + ancre 8), échelle 1, aucun décalage. */
       const expectRest = (ids: readonly string[]) => {
         expect(order()).toEqual(ids.map((id) => `${id}:IN_TOUR`));
@@ -9541,7 +9541,7 @@ describe("CompositionScreen — réorganisation animée pendant le glisser (PRE-
       };
       /** Haut visible du lien d'une carte = bas visible de la carte qui la précède (repère de la liste). */
       const expectJoined = (id: string, layoutTop: number, previous: { id: string; layoutTop: number }) => {
-        const top = layoutTop + OCCURRENCE_CARD_MEDIA.top + rowShift(id) - visible(`composition-rail-link-${id}`);
+        const top = layoutTop + rowShift(id) - visible(`composition-rail-link-${id}`);
         expect(top).toBeCloseTo(previous.layoutTop + 70 + rowShift(previous.id), 6);
       };
 
@@ -9644,7 +9644,7 @@ describe("CompositionScreen — rail segmenté, Circuit, bornes et points d'arr�
     expect(span("composition-rail-link-end").height).toBe(15);
     // La queue de chaque carte part du bas du média (`OCCURRENCE_CARD_MEDIA.bottom` : 52 depuis D-582, 68 auparavant) et descend jusqu'au bas du bloc.
     for (const id of ["b", "i", "a"]) {
-      expect(styleOf(`composition-rail-tail-${id}`)).toMatchObject({ top: OCCURRENCE_CARD_MEDIA.bottom, bottom: 0 });
+      expect(styleOf(`composition-rail-tail-${id}`)).toMatchObject({ top: OCCURRENCE_CARD_HEIGHT, bottom: 0 });
     }
     // Circuit : écart 9 entre l'en-tête et les cartes, cartes du Circuit sur l'aplat du Circuit.
     expect(styleOf("composition-zone-in-tour")).toMatchObject({ gap: 9, marginHorizontal: 4 }); // 08/11/2026 au soir : cartes à 10 du cadre. [−4 — remplacé.]

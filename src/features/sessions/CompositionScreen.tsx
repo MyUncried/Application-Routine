@@ -260,7 +260,7 @@ import {
   StopPointLine,
 } from "@/features/sessions/ActivityRecoveryLine";
 import { CompositionContextHeader, type CompositionView } from "@/features/sessions/CompositionContextHeader";
-import { CircuitFormatTimeline } from "@/features/sessions/FormatTimelineFrame";
+import { CircuitFormatTimeline, movementShade } from "@/features/sessions/FormatTimelineFrame";
 import { FormatCard, formatCardSummary } from "@/features/sessions/FormatCard";
 import { ExerciseSeriesStrip } from "@/features/sessions/ExerciseSeriesStrip";
 import { FormatModelScreen } from "@/features/sessions/FormatModelScreen";
@@ -357,6 +357,13 @@ import { useReduceMotion } from "@/shared/ui/useReduceMotion";
 
 /** D-646 (ex-D-629, 03/12/2026) : jetons de teinte de l'exercice libre déplié. */
 const FREE_EXERCISE_TINT = formatModelTint("FREE_EXERCISE");
+/**
+ * Hermann, 03/12/2026 : « le rail ne doit pas traverser la carte » — ancre du rail d'une carte d'exercice : son bord haut (le lien s'y
+ * arrête). [Haut du média (`OCCURRENCE_CARD_MEDIA.top`, D-435 : rail peint sur les marges de la carte jusqu'au média) — remplacé.]
+ */
+const OCCURRENCE_RAIL_ENTRY = 0;
+/** Hermann, 03/12/2026 : blocs du déroulé de l'exercice — nuance du premier mouvement du déroulé des formats, teinte de l'exercice libre. */
+const FREE_EXERCISE_STRIP_BLOCK = movementShade(FREE_EXERCISE_TINT.tint, 0);
 
 /**
  * Champ numérique actif — un seul à la fois (CIR-10) : roulettes des bornes, ou panneau du choix
@@ -7878,6 +7885,17 @@ function CompositionActivityRow({
       : isSessionLevel
         ? OCCURRENCE_CARD_SESSION_LEVEL_HAIRLINE_WIDTH
         : OCCURRENCE_CARD_HAIRLINE_WIDTH;
+  // Hermann, 03/12/2026 : déroulé de l'exercice (mode « Déroulé ») dans la carte ; zones prolongeant la carte (déroulé, paramètres
+  // dépliés) — même liseré que l'en-tête, sans bord haut.
+  const seriesStripShown = timelineView && activity.type === "EXERCISE" && activity.executionParameters.mode !== null;
+  // Hermann, 03/12/2026 : « le rail ne doit pas traverser la carte » — il s'arrête au bord haut de la carte et reprend sous son bord bas
+  // (en-tête, déroulé et paramètres compris), comme pour une carte de format.
+  const [cardExtensionHeight, setCardExtensionHeight] = useState(0);
+  const railTailTop = blockHeight + cardExtensionHeight;
+  const cardSectionBorder = [
+    { borderWidth: cardBorderWidth, borderTopWidth: 0 },
+    isSessionLevel && !isDragged && !isIncomplete && !isToVerify ? { borderColor: OCCURRENCE_CARD_SESSION_LEVEL_BORDER_COLOR } : null,
+  ];
   /**
    * PRE-6 (story 5.3, D-435) : emplacement de l'occurrence en placement (Domaine, `placementSlots`)
    * — zone de récupération en ligne 3 ; point d'arrêt dans la rangée sous la carte.
@@ -8104,8 +8122,13 @@ function CompositionActivityRow({
           isDragged ? styles.activityBlockDragged : null,
           // 08/11/2026 au soir : épaisseur du liseré selon l'emplacement (0,75 dans la Séance, 0,5 ailleurs ; 1 soulevée ou signalée).
           { borderWidth: cardBorderWidth },
-          // Hermann, 03/12/2026 : carte dépliée = une seule carte (en-tête puis paramètres), comme la carte de format dépliée.
-          inlineEditor !== undefined && placement === null ? styles.activityBlockExpanded : null,
+          // Hermann, 03/12/2026 : carte dépliée = une seule carte (en-tête puis paramètres), comme la carte de format dépliée. Puis, même
+          // jour : « Exercice libre : carte repliée : elle doit englober le déroulé » — la carte se prolonge aussi par son déroulé.
+          (inlineEditor !== undefined || seriesStripShown) && placement === null ? styles.activityBlockExpanded : null,
+          // Hermann, 03/12/2026 : « la couleur de fond de la carte et du déroulé est a aligner avec le format » — en-tête de la carte
+          // d'exercice teinté comme celui d'une carte de format, avec le jeton `params` de l'exercice libre (pas d'équivalent de
+          // `background` : jeton le plus proche). Les états soulevé, à compléter et à vérifier gardent leur fond.
+          activity.type === "EXERCISE" && !isDragged && !isIncomplete && !isToVerify ? styles.activityBlockTinted : null,
           // Hermann, 09/11/2026 : « Couleur pleine pour la couleur du liseré de l’exercice hors circuit et cycle. Pour le reste ne change rien. »
           // Liseré habituel seulement (ni soulevée, ni à compléter, ni à vérifier : leurs couleurs restent).
           isSessionLevel && !isDragged && !isIncomplete && !isToVerify ? { borderColor: OCCURRENCE_CARD_SESSION_LEVEL_BORDER_COLOR } : null,
@@ -8181,13 +8204,34 @@ function CompositionActivityRow({
 
       {/* D-642 (DSF §5 ; Hermann, 03/12/2026 : « Oui, dépliage en place ») : carte dépliée dans la liste, sans feuille ni voile ; le
           contenu commence à l'abscisse du texte des cartes, le rail passe à sa gauche. */}
-      {timelineView && activity.type === "EXERCISE" && activity.executionParameters.mode !== null && placement === null ? (
-        <View style={styles.inlineParameters}>
-          <ExerciseSeriesStrip parameters={activity.executionParameters} testID={`composition-exercise-series-strip-${activity.id}`} />
+      {/* Hermann, 03/12/2026 : « Exercice libre : carte repliée : elle doit englober le déroulé, la couleur de fond de la carte et du
+          déroulé est a aligner avec le format. carte dépliée : idem pour le déroulé » — le déroulé est une zone de la carte, sur toute
+          sa largeur (comme celui de la carte de format) : fond `light` de l'exercice libre, blocs à la nuance du premier mouvement du
+          déroulé des formats. [Barre posée sous la carte, à l'abscisse du texte des cartes (`inlineParameters`) — remplacé.] */}
+      {/* Hermann, 03/12/2026 (« le rail ne doit pas traverser la carte ») : hauteur des zones qui prolongent la carte (déroulé,
+          paramètres), mesurée pour faire repartir le rail sous le bas de la carte entière. */}
+      <View
+        onLayout={(event) => {
+          const { height } = event.nativeEvent.layout;
+          setCardExtensionHeight((current) => (current === height ? current : height));
+        }}
+        testID={`composition-exercise-card-extension-${activity.id}`}
+      >
+      {seriesStripShown && placement === null ? (
+        <View
+          style={[styles.seriesStripSection, cardSectionBorder, inlineEditor !== undefined ? styles.seriesStripSectionOpen : null]}
+          testID={`composition-exercise-series-section-${activity.id}`}
+        >
+          <ExerciseSeriesStrip
+            parameters={activity.executionParameters}
+            blockColor={FREE_EXERCISE_STRIP_BLOCK}
+            containerStyle={styles.seriesStripInCard}
+            testID={`composition-exercise-series-strip-${activity.id}`}
+          />
         </View>
       ) : null}
       {inlineEditor !== undefined && placement === null ? (
-        <View style={[styles.inlineParametersCard, { borderWidth: cardBorderWidth, borderTopWidth: 0 }, isSessionLevel && !isDragged && !isIncomplete && !isToVerify ? { borderColor: OCCURRENCE_CARD_SESSION_LEVEL_BORDER_COLOR } : null]} testID={`composition-exercise-expanded-${activity.id}`}>
+        <View style={[styles.inlineParametersCard, cardSectionBorder]} testID={`composition-exercise-expanded-${activity.id}`}>
           {/* [Hermann, 03/12/2026 : options alignées sur celles des formats dépliés — contenu ramené de 4 de chaque côté
               (`inlineParametersOutset`), la carte d'exercice étant en retrait de 4 sur la carte de format. Retiré le même jour : la carte
               de format a désormais les bords des cartes d'exercice.] */}
@@ -8195,10 +8239,14 @@ function CompositionActivityRow({
           <InlineFormatTintContext.Provider value={FREE_EXERCISE_TINT}>{inlineEditor}</InlineFormatTintContext.Provider>
         </View>
       ) : null}
+      </View>
 
       {/*
-       * PRE-6 (story 5.2, D-435) : rail de l'occurrence, peint APRÈS la carte (il passe sur ses
-       * marges, jusqu'aux bords du média, sans le traverser) et AVANT la rangée sous la carte. Story
+       * [PRE-6 (story 5.2, D-435) : rail de l'occurrence, peint APRÈS la carte (il passe sur ses
+       * marges, jusqu'aux bords du média, sans le traverser) — remplacé le 03/12/2026 par la décision de Hermann
+       * (« le rail ne doit pas traverser la carte ») : le lien s'arrête au bord haut de la carte
+       * (`OCCURRENCE_RAIL_ENTRY`) et la queue repart de son bord bas, déroulé et paramètres compris
+       * (`railTailTop`), au niveau Séance, dans un Circuit et dans un Cycle.] Rail peint AVANT la rangée sous la carte. Story
        * 5.3 : il traverse les rangées d'emplacement (22, point posé 24) sur l'axe des médias, à
        * gauche des puces centrées, sans point de raccord (Figma `8328:29270`). Il ne suit ni le
        * balayage ni la carte soulevée : le
@@ -8213,7 +8261,7 @@ function CompositionActivityRow({
           {railLink !== undefined ? (
             <RailLink
               centerX={OCCURRENCE_CARD_MEDIA.centerX}
-              entryY={OCCURRENCE_CARD_MEDIA.top}
+              entryY={OCCURRENCE_RAIL_ENTRY}
               length={railLink.length}
               shift={dragShiftValue}
               prevShift={rail.shiftOf(railLink.prevKey)}
@@ -8223,13 +8271,13 @@ function CompositionActivityRow({
             <RailSegment
               centerX={OCCURRENCE_CARD_MEDIA.centerX}
               top={-layoutRailGap}
-              height={layoutRailGap + OCCURRENCE_CARD_MEDIA.top}
+              height={layoutRailGap + OCCURRENCE_RAIL_ENTRY}
               testID={`composition-rail-link-${activity.id}`}
             />
           )}
           <RailSegment
             centerX={OCCURRENCE_CARD_MEDIA.centerX}
-            top={OCCURRENCE_CARD_MEDIA.bottom}
+            top={railTailTop}
             bottom={0}
             testID={`composition-rail-tail-${activity.id}`}
           />
@@ -8239,7 +8287,7 @@ function CompositionActivityRow({
         <>
           <RailLink
             centerX={OCCURRENCE_CARD_MEDIA.centerX}
-            entryY={OCCURRENCE_CARD_MEDIA.top}
+            entryY={OCCURRENCE_RAIL_ENTRY}
             length={railLink.length}
             shift={dragShiftValue}
             prevShift={rail.shiftOf(railLink.prevKey)}
@@ -8247,7 +8295,7 @@ function CompositionActivityRow({
           />
           <RailSegment
             centerX={OCCURRENCE_CARD_MEDIA.centerX}
-            top={OCCURRENCE_CARD_MEDIA.bottom}
+            top={railTailTop}
             bottom={0}
             testID={`composition-rail-tail-${activity.id}`}
           />
@@ -8258,12 +8306,12 @@ function CompositionActivityRow({
           <RailSegment
             centerX={OCCURRENCE_CARD_MEDIA.centerX}
             top={0}
-            height={OCCURRENCE_CARD_MEDIA.top}
+            height={OCCURRENCE_RAIL_ENTRY}
             testID={`composition-rail-own-top-${activity.id}`}
           />
           <RailSegment
             centerX={OCCURRENCE_CARD_MEDIA.centerX}
-            top={OCCURRENCE_CARD_MEDIA.bottom}
+            top={railTailTop}
             bottom={0}
             testID={`composition-rail-tail-${activity.id}`}
           />
@@ -8451,7 +8499,7 @@ const GHOST_RAIL: SequenceRailContext = { links: new Map(), shiftOf: ghostShiftO
 /** Recette n° 2 : liens des cartes du niveau Séance (longueur de conception plus la place franchie). */
 function cardRailLinks(sessionLinks: ReadonlyMap<string, LayoutRailLink>): ReadonlyMap<string, RailLinkGeometry> {
   return new Map(
-    [...sessionLinks].map(([key, link]) => [key, { prevKey: link.prevKey, length: SEQUENCE_GAP + OCCURRENCE_CARD_MEDIA.top + link.extra }]),
+    [...sessionLinks].map(([key, link]) => [key, { prevKey: link.prevKey, length: SEQUENCE_GAP + OCCURRENCE_RAIL_ENTRY + link.extra }]),
   );
 }
 
@@ -10835,7 +10883,8 @@ export function railGeometryFor(circuitHeaderHeight: number): RailGeometry {
     circuitGap: CIRCUIT_GAP,
     circuitPadding: CIRCUIT_PADDING_VERTICAL,
     circuitPaddingBottom: CONTAINER_PADDING_BOTTOM,
-    rowEntry: OCCURRENCE_CARD_MEDIA.top,
+    // Hermann, 03/12/2026 : le lien s'arrête au bord haut de la carte. [`OCCURRENCE_CARD_MEDIA.top` (haut du média, D-435) — remplacé.]
+    rowEntry: OCCURRENCE_RAIL_ENTRY,
     circuitHeaderEntry: circuitHeaderRingTop(circuitHeaderHeight),
     endEntry: BOUNDARY_RING_TOP,
   };
@@ -11256,11 +11305,30 @@ const styles = StyleSheet.create({
   layoutCircuitCards: {
     gap: CIRCUIT_GAP,
   },
-  // D-642 (03/12/2026) : saisie en place d'une carte — à l'abscisse du texte des cartes, sous la carte.
-  inlineParameters: {
-    paddingLeft: OCCURRENCE_CARD_MEDIA.centerX + RAIL_RING_DIAMETER / 2 + spacing[8],
-    paddingRight: spacing[10],
-    paddingBottom: spacing[8],
+  // [D-642 (03/12/2026) : barre de séries sous la carte, à l'abscisse du texte des cartes (`inlineParameters`) — remplacé le même jour
+  // (Hermann : « elle doit englober le déroulé ») par la zone de déroulé de la carte (`seriesStripSection`).]
+  // Hermann, 03/12/2026 : en-tête de la carte d'exercice teinté comme celui d'une carte de format (jeton `params` de l'exercice libre).
+  activityBlockTinted: {
+    backgroundColor: FREE_EXERCISE_TINT.params,
+  },
+  // Hermann, 03/12/2026 : zone de déroulé de la carte d'exercice, comme celle de la carte de format (`formatCardTimeline`) : pleine
+  // largeur, fond `light` de l'exercice libre, bas arrondi (ouvert quand les paramètres suivent).
+  seriesStripSection: {
+    ...occurrenceCardSurface,
+    borderTopLeftRadius: 0,
+    borderTopRightRadius: 0,
+    backgroundColor: FREE_EXERCISE_TINT.light,
+    overflow: "hidden",
+  },
+  seriesStripSectionOpen: {
+    borderBottomWidth: 0,
+    borderBottomLeftRadius: 0,
+    borderBottomRightRadius: 0,
+  },
+  // Retraits du déroulé des formats (`TimelineFrame` : 16 sur les côtés, 8 en haut et en bas).
+  seriesStripInCard: {
+    paddingHorizontal: spacing[16],
+    paddingVertical: spacing[8],
   },
   // D-641 / D-645 (03/12/2026) : barre de déroulé dans la carte de format (Figma `13531:24258`), pleine largeur de la carte.
   formatCardTimeline: {
