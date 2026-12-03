@@ -211,6 +211,8 @@ describe("strings", () => {
       // les deux natures, adjectif de nature, stepper révélé au toucher du nombre (RM-027).
       countUnit: { singular: "tour", plural: "tours" },
       natureAdjective: { TOURS: "groupées", SERIES: "alternées" },
+      // D-638 (ex-D-618 de la branche docs) : seconde ligne de l'en-tête, « Séries groupées ».
+      natureLinePrefix: "Séries",
       countAccessibilityLabel: "Nombre de tours",
       decrementAccessibilityLabel: "Retirer un tour",
       incrementAccessibilityLabel: "Ajouter un tour",

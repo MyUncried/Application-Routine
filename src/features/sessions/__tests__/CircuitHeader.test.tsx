@@ -114,23 +114,30 @@ describe("CircuitHeader (PRE-6 story 3.1 ; PRE-9 B.1a)", () => {
     expect(circuitNatureAdjective("SERIES")).toBe("alternées");
   });
 
-  it("one line: « Circuit », chevron, « N tours · adjective », duration right-aligned", () => {
+  // [« one line: « Circuit », chevron, « N tours · adjective », duration right-aligned » — remplacé le 03/12/2026 par D-638
+  // (ex-D-618 de la branche docs) : deux lignes, nature sur la seconde ; D-640 : durée en gris ton sur ton.]
+  it("two lines (D-638): « Circuit », chevron, « N tours », duration right-aligned; then « Séries alternées »", () => {
     renderHeader({ count: 3, nature: "SERIES", duration: "≥ 19 min" });
     expect(screen.getByTestId("header-title").props.children).toBe("Circuit");
     expect(screen.getByTestId("header-counter-value").props.children).toBe(3);
-    // Recette du 29/10 : l'unité est dans la cible du nombre (stepper) ; le point médian est à part.
+    // Recette du 29/10 : l'unité est dans la cible du nombre (stepper).
     expect(screen.getByTestId("header-counter-unit", anyNode).props.children).toBe("tours");
     expect(within(screen.getByTestId("header-counter")).getByTestId("header-counter-unit", anyNode)).toBeTruthy();
-    expect(screen.getByTestId("header-counter-separator", anyNode).props.children).toBe(" · ");
-    expect(screen.getByTestId("header-counter-adjective", anyNode).props.children).toBe("alternées");
+    // D-638 : plus de point médian ni d'adjectif sur la première ligne.
+    expect(screen.queryByTestId("header-counter-separator", anyNode)).toBeNull();
+    expect(within(screen.getByTestId("header-row")).queryByTestId("header-counter-adjective", anyNode)).toBeNull();
+    const natureLine = screen.getByTestId("header-counter-nature-line", anyNode);
+    expect(within(natureLine).getByTestId("header-counter-adjective", anyNode).props.children).toBe("alternées");
+    expect(within(natureLine).getByText(/^Séries/, anyNode)).toBeTruthy();
     expect(screen.getByTestId("header-duration", anyNode).props.children).toBe("≥ 19 min");
     const row = screen.getByTestId("header-row");
     const children = ([] as unknown[])
       .concat(row.props.children)
       .filter((child): child is { props: { testID: string } } => child !== null && typeof child === "object");
     expect(children.map((child) => child.props.testID)).toEqual(["header-collapse", "header-counter-slot", "header-duration"]);
-    // Recette du 29/10 (obs-3 b) : durée noire et en gras.
-    expect(style("header-duration")).toMatchObject({ textAlign: "right", flex: 1, minWidth: 0, color: colors.textPrimary, fontWeight: "600" });
+    // D-640 : durée en gras, gris ton sur ton avec le fond du Circuit.
+    expect(style("header-duration")).toMatchObject({ textAlign: "right", flex: 1, minWidth: 0, color: colors.circuitDurationMuted, fontWeight: "600" });
+    expect(colors.circuitDurationMuted).toBe("#ACAFC2");
     expect(screen.getByTestId("header-duration", anyNode).props.numberOfLines).toBe(1);
     // VoiceOver : la durée est lue avec le nom.
     expect(screen.getByTestId("header-collapse").props.accessibilityLabel).toBe("Circuit, ≥ 19 min");
@@ -138,14 +145,15 @@ describe("CircuitHeader (PRE-6 story 3.1 ; PRE-9 B.1a)", () => {
     expect(screen.queryByText(/Circuit [A-Z]$/)).toBeNull();
   });
 
-  it("text sizes and colours (reference §4): name and number 15, unit and adjective 13, duration 12; number and nature in blue", () => {
+  it("text sizes and colours (reference §4, D-638): name 15, number Bold 18, unit and adjective 13, duration 12; number and nature in blue", () => {
     renderHeader({ count: 3 });
     expect(style("header-title")).toMatchObject({ fontSize: 15, color: colors.textPrimary });
-    expect(style("header-counter-value")).toMatchObject({ fontSize: 15, color: colors.primary });
+    // D-638 : chiffre en Inter Bold 18 bleu ; D-639 : calé à gauche (même bord gauche que « N passages »).
+    expect(style("header-counter-value")).toMatchObject({ fontSize: 18, fontWeight: "700", color: colors.primary, textAlign: "left" });
+    expect(style("header-counter-value").minWidth).toBeUndefined();
     // Recette du 29/10 (obs-3 b/c) : unité et adjectif en gras ; nombre et unité contigus (écart 5).
     expect(style("header-counter-unit")).toMatchObject({ fontSize: 13, fontWeight: "600", color: colors.textPrimary });
     expect(style("header-counter-adjective")).toMatchObject({ fontSize: 13, fontWeight: "600", color: colors.primary });
-    expect(style("header-counter-value")).toMatchObject({ fontWeight: "600", textAlign: "right" });
     expect(style("header-counter")).toMatchObject({ flexDirection: "row", gap: 5, justifyContent: "flex-start" });
     expect(style("header-duration")).toMatchObject({ fontSize: type.supporting.fontSize });
     expect(type.supporting.fontSize).toBe(12);
@@ -354,13 +362,16 @@ describe("CircuitHeader — stepper révélé au toucher du nombre (RM-027)", ()
   it("reading order when revealed: −, the adjustable, +, then the nature", () =>
     withPlatform("android", () => {
       renderHeader({ count: 3, isCounterOpen: true });
-      const row = screen.getByTestId("header-counter-row");
-      const order = [MINUS, "header-counter", PLUS, "header-counter-nature"];
-      const ids = within(row)
-        .UNSAFE_queryAllByProps({})
-        .map((node) => node.props.testID as string | undefined)
-        .filter((id): id is string => id !== undefined && order.includes(id));
-      expect([...new Set(ids)]).toEqual(order);
+      const idsIn = (scope: string, order: readonly string[]) =>
+        within(screen.getByTestId(scope))
+          .UNSAFE_queryAllByProps({})
+          .map((node) => node.props.testID as string | undefined)
+          .filter((id): id is string => id !== undefined && order.includes(id));
+      const stepperOrder = [MINUS, "header-counter", PLUS];
+      expect([...new Set(idsIn("header-counter-row", stepperOrder))]).toEqual(stepperOrder);
+      // D-638 : la nature est sur la seconde ligne, lue après la première.
+      const headerOrder = [MINUS, PLUS, "header-counter-nature"];
+      expect([...new Set(idsIn("header", headerOrder))]).toEqual(headerOrder);
     }));
 
   it("− and + are active within 1..99; each tap asks the screen for N ± 1 (applied by `circuitCountOutcome`)", () => {
@@ -556,7 +567,8 @@ describe("CircuitHeader — stepper révélé au toucher du nombre (RM-027)", ()
     expect(style("header-counter-slot").flexShrink).toBe(0);
     expect(style("header-counter-row").flexShrink).toBe(0);
     expect(style("header-counter-stepper").flexShrink).toBe(0);
-    expect(style("header-counter-adjective-slot").flexShrink).toBe(0);
+    // D-638 : la nature est sur la seconde ligne, hors de la largeur disputée de la première.
+    expect(within(screen.getByTestId("header-row")).queryByTestId("header-counter-adjective-slot", anyNode)).toBeNull();
     expect(style("header-duration")).toMatchObject({ flex: 1, minWidth: 0 });
     // Compteur à abscisse fixe après le nom : aucun centrage dans l'espace résiduel.
     expect(style("header-counter-slot")).toMatchObject({ marginLeft: CIRCUIT_HEADER_TOUCH_GEOMETRY.titleToCounterGap });
