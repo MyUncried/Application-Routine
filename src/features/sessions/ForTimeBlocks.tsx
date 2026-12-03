@@ -397,6 +397,7 @@ export function SeriesBlock({
   readonly testID: string;
 }) {
   const tableHead = useTableHeader();
+  const inlineTable = useContext(InlineTableContext);
   const empty = rows.length === 0;
   const { gesture, moved, lifted, dragging } = useRowDrag(rows, kit, testID);
   const columns = Array.from({ length: count }, (_, at) => at);
@@ -439,7 +440,7 @@ export function SeriesBlock({
   };
   const segments = rowSegments(rows, kit);
   return (
-    <View style={styles.block} testID={testID}>
+    <View style={[styles.block, inlineTable ? styles.blockInline : null]} testID={testID}>
       {segments.map((segment, s) => (
       <Fragment key={s}>
       <View style={styles.blockRow}>
@@ -555,11 +556,12 @@ export function DimensionBlock({
   readonly testID: string;
 }) {
   const tableHead = useTableHeader();
+  const inlineTable = useContext(InlineTableContext);
   const empty = rows.length === 0;
   const { gesture, moved, lifted, dragging } = useRowDrag(rows, kit, testID);
   const segments = rowSegments(rows, kit);
   return (
-    <View style={styles.block} testID={testID}>
+    <View style={[styles.block, inlineTable ? styles.blockInline : null]} testID={testID}>
       {segments.map((segment, s) => (
       <Fragment key={s}>
       <View style={styles.blockRow}>
@@ -832,6 +834,8 @@ function fillName(template: string, name: string): string {
 const styles = StyleSheet.create({
   blocks: { marginTop: BLOCK.gap, gap: BLOCK.gap },
   blocksInline: { marginTop: 0 },
+  // Format déplié en place : le fond est celui du cadre du tableau (couleur du déroulé), Hermann, 03/12/2026.
+  blockInline: { backgroundColor: "transparent" },
   // Bloc pleine largeur, sans marge latérale (CE-FMT-02 §8).
   block: { backgroundColor: PANEL, paddingBottom: BLOCK.bottomInset },
   blockRow: { flexDirection: "row" },

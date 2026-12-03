@@ -300,6 +300,22 @@ export function formatModelColors(key: FormatModelKey): { readonly background: s
   return { background: model.background, band: model.band };
 }
 
+/**
+ * Variante claire de la couleur d'un format (teinte claire mélangée à moitié avec le blanc) : fond du déroulé de la carte de format,
+ * puis des tableaux du format déplié (Hermann, 03/12/2026). Affichage seul.
+ */
+export function formatModelLightColor(key: FormatModelKey): string {
+  const hex = formatModelColors(key).background;
+  const value = Number.parseInt(hex.slice(1), 16);
+  const channel = (shift: number) => {
+    const component = (value >> shift) & 0xff;
+    return Math.round(component + (255 - component) * 0.5)
+      .toString(16)
+      .padStart(2, "0");
+  };
+  return `#${channel(16)}${channel(8)}${channel(0)}`;
+}
+
 /** Illustration de la zone de contexte : motif de la carte agrandi (×1,75), teinte du modèle, opacité 0,55. */
 export function FormatModelIllustration({ model: key }: { readonly model: FormatModelKey }) {
   const model = [...MODELS_FORMATS, ...MODELS_QUICK_STARTS].find((item) => item.key === key)!;

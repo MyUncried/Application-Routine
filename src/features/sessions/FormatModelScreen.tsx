@@ -116,7 +116,7 @@ import {
   valueText,
   type CellBinding,
 } from "@/features/sessions/FormatTables";
-import { FormatModelIllustration, formatModelColors } from "@/features/sessions/FormatsWindow";
+import { FormatModelIllustration, formatModelColors, formatModelLightColor } from "@/features/sessions/FormatsWindow";
 import { DimensionBlock, DimensionCell, DimensionText, ForTimeBlocks, FormatBlocks, SeriesBlock, type BlockRow, type RowKit, type SeriesAccess } from "@/features/sessions/ForTimeBlocks";
 import { withoutPinned } from "@/features/sessions/formatCatalogueSelection";
 import { exerciseOfMovement, inheritsCircuitSeriesCount, takeMovementsHandedToFormat, type MovementExerciseDefaults } from "@/features/sessions/movementExercises";
@@ -2118,7 +2118,8 @@ export function FormatModelScreen({ stage: initialStage, model: chosenModel, onC
             format et le contenu du tableau » — format déplié en place : cadre à liseré posé à 8 des bords de la carte, contenu ramené
             à sa place (marge négative égale au retrait + liseré), traits rognés au cadre. */}
         {inline !== undefined ? (
-          <View style={styles.inlineTableFrame} testID="format-inline-table-frame">
+          // Hermann, 03/12/2026 : « Mettre la couleur de fond des tableaux comme celle du déroulé du même tableau » [blanc auparavant].
+          <View style={[styles.inlineTableFrame, { backgroundColor: formatModelLightColor(model) }]} testID="format-inline-table-frame">
             {/* Hermann, 03/12/2026 : « La couleur de fond du tableau doit être blanche. La hauteur de la première ligne doit respecter les
                 dimensions de Figma » — fond blanc, bande d'en-tête de 32 (Figma `13638:24367`), cadre à 10 des bords (`13638:24368`). */}
             <TableHeaderHeightContext.Provider value={INLINE_TABLE_HEADER_HEIGHT}>
