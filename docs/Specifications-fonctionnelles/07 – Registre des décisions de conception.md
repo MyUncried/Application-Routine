@@ -3563,3 +3563,26 @@ Décision de Hermann du 03/12/2026, classe B. Constat (cahier de recette, Autres
 - Séries alternées : inchangées (Formats §6.1) — le passage du Circuit en séries alternées reste refusé pour AMRAP, For time et Death by, admis pour l'EMOM.
 - La pose d'un Cycle sur un Exercice formaté n'est pas concernée (inchangée : refusée).
 - [Annotation de la ligne « Restent ouverts » : la pose d'un Circuit sur un Exercice formaté, attendue sous ARB-27 / C.4 dans le code, est tranchée par D-636 le 03/12/2026.]
+
+## Composition — circuits, cycles, Liste / Déroulé et clavier (02/12/2026) — D-638 à D-642
+
+[Renuméroté le 03/12/2026 : D-618 à D-622 sur la branche docs/planification-grille-creneaux, numéros déjà pris (ci-dessus : Format objet, D-618 à D-622 de la recette) ; ici D-638 à D-642. Texte repris de cette branche (commit `9a41119cf`).]
+
+Décisions de Hermann du 02/12/2026, classe B, prises sur les écrans Figma « Exercice, format et circuit repliés » (1a, 1b), « Format EMOM déplié dans un circuit » (9a, 9b), « Nombre de séries : clavier numérique » (4) et « Répétitions : clavier numérique » (5), nommés « Proposition » avant le 03/12/2026, qui remplacent les anciens écrans de Composition (archivés dans Figma). Source normative : [DSF En-têtes de Circuit et de Cycle, Liste / Déroulé, clavier](../DSF-CIRCUIT-CYCLE-LISTE-DEROULE-2026-12-02.md). Aucun changement de stockage ni de calcul.
+
+- **D-638 — En-tête de Circuit et repos entre les tours.** Circuit en deux lignes (« Circuit » puis la nature) ; à droite « N tours » (chiffre à la taille de la durée) et la durée. Le repos entre les tours est une ligne de fin de Circuit (sablier encerclé sur le rail, « Repos entre les tours », trait de même style que le rail, durée modifiable à droite), et non une information de l'en-tête. Remplace l'en-tête sur une ligne de la composition des conteneurs du 28/10 (texte d'origine conservé, annoté).
+- **D-639 — Cycle.** Un Cycle enveloppe les formats et le Circuit et se place au-dessus d'eux ; « N passage(s) » est aligné à gauche, sur le chiffre, avec « N tours » du Circuit (x = 207 à la référence 402). Remplace l'alignement x = 148 de la carte d'exercice à deux lignes (D-617, annoté).
+- **D-640 — Durées de Circuit et de Cycle.** Totaux indicatifs, non additionnables avec les durées des cartes : affichées en gris ton sur ton avec leur fond.
+- **D-641 — Zone de contexte de la Composition.** La puce Étiquette est remplacée par le contrôle segmenté Liste | Déroulé (« Liste » sélectionnée à gauche, comme dans l'application réelle ; symbole de bascule entre liste condensée et liste avec illustrations de déroulé). **À clarifier :** l'emplacement du point d'entrée de l'Étiquette de séance.
+- **D-642 — Saisie des séries au clavier (Propositions 4 et 5).** Clavier iOS déjà défini réutilisé ; plus de feuille, de voile ni de barre d'action ; contenu remonté de 56 pt. Barre du clavier sur quatre emplacements égaux : Précédent en 2, Suivant en 3, Fermer en 4. Le choix définitif du clavier n'est pas arbitré. Les barres des écrans de format déjà développés ne changent pas.
+- État d'implémentation (mission COMPOSITION-CIRCUIT-CYCLE, 03/12/2026, rapport `2026-12-03_COMPOSITION-CIRCUIT-CYCLE.md`) : en-tête de Circuit sur deux lignes, chiffre Bold 18, même bord gauche des compteurs (D-638, D-639) et durées en gris (D-640) livrés ; ligne « Repos entre les tours » (D-638), contrôle Liste | Déroulé (D-641) et saisie des séries sans feuille (D-642) non appliqués, signalés au rapport (valeur du repos absente du brouillon d'édition ; contrôle et illustrations absents ; feuille à remplacer par un dépliage en place).
+
+## Composition — principe de réutilisation des écrans de référence (03/12/2026) — D-643
+
+[Renuméroté le 03/12/2026 : D-625 sur la branche docs/planification-grille-creneaux, numéro déjà pris ; ici D-643. Ses renvois à « D-618 à D-624 » se lisent D-638 à D-642, D-635 et D-637.]
+
+Décision de Hermann du 03/12/2026, classe B, à la veille du développement de tous les écrans de Composition du Prototype MVP : composants, écrans et la plupart des règles sont déjà développés.
+
+- **D-643.** Les écrans Figma de Composition (page Prototype MVP, rangée des écrans de Composition) fixent la **structure et les règles nouvelles** (D-638 à D-642, D-635 et D-637). Ils ne commandent **jamais** de redévelopper un composant, un écran ou une règle déjà développé. Pour tout élément déjà développé, le **composant standard KODJO existant fait foi** ; une différence entre un écran Figma et ce composant (contenu d'une carte, libellé, espacement) est **signalée et non appliquée**, sauf si elle découle d'une décision D-638 à D-624.
+- Conséquence sur la carte d'exercice : la carte développée (D-617, deux lignes, « N × prescription », récupération à droite) fait foi ; le contenu des cartes dessinées dans les écrans de format et de Composition (par exemple « 3 séries var. · 10 rép. · 2 côtés », durée estimée « ≈ 2’30’’ » à droite) est illustratif et n'est pas une demande de changement.
+- Aucun changement de stockage ni de calcul.
