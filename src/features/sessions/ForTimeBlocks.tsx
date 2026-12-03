@@ -326,7 +326,7 @@ function InlineBlockFrame({ color, children }: { readonly color: string | null; 
  * D-646 (ex-D-629, « Mouvement en cours de modification », Hermann, 03/12/2026) : format déplié en place — le mouvement ouvert (dernière
  * ligne d'un segment suivi de ses réglages) et son bloc de paramètres forment un seul bloc blanc ; les autres lignes gardent la couleur
  * claire du format. `OpenedRowFill` : fond blanc de la ligne ouverte, sur toute la largeur du bloc, sous son contenu ; `OpenedAfter` :
- * fond blanc des réglages déployés. Hors format déplié en place : rien.
+ * fond blanc des réglages déployés, sous le filet du tableau (précision de Hermann du 03/12/2026). Hors format déplié en place : rien.
  */
 function OpenedRowFill({ inlineTable, opened, top }: { readonly inlineTable: string | null; readonly opened: boolean; readonly top: number }) {
   if (inlineTable === null || !opened) return null;
@@ -339,6 +339,9 @@ function OpenedAfter({ inlineTable, children }: { readonly inlineTable: string |
   return (
     <View style={styles.openedAfter} testID="format-opened-parameters">
       {children}
+      {/* Hermann, 03/12/2026 (précise D-646 point 3) : « Ajoute un trait de séparation entre la ligne du mouvement et la première
+          ligne de ses paramètres » — filet existant du tableau, posé en haut des réglages. [Sans filet — remplacé.] */}
+      <View style={styles.separator} pointerEvents="none" testID="format-opened-parameters-separator" />
     </View>
   );
 }

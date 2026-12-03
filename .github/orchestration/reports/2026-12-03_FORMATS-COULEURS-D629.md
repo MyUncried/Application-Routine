@@ -112,4 +112,4 @@ Classe A (le code rejoint D-629). Report textuel de D-629 au registre de la rece
 
 ## Suite
 
-Hermann a précisé D-629 point 3 le 03/12 (« Ajoute un trait de séparation entre la ligne du mouvement et la première ligne de ses paramètres ») : traité dans un commit `style(composition):` séparé, après celui-ci.
+D-629 point 3 précisé par Hermann le 03/12 (« Ajoute un trait de séparation entre la ligne du mouvement et la première ligne de ses paramètres ») : le bloc ouvert reste blanc et d'un seul tenant ; le filet existant du tableau est posé en haut des réglages déployés (`OpenedAfter`, `ForTimeBlocks.tsx`), pour tous les formats. Registre annoté (D-646). Traité dans un commit `style(composition):` séparé, après le commit de livraison `57235cd63`.
