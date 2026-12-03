@@ -912,6 +912,10 @@ export function ExecutionParametersSheet({
   // D-608 (D-573 point 5) : page « Exercice libre » de la création, rendue dans l'écran hôte (sans `Modal`).
   // D-642 (03/12/2026) : le mode en place suit la page (aucune `Modal`), sauf l'en-tête et le défilement (voir `inlineMode`).
   const inlineMode = presentation === "inline";
+  // Hermann, 03/12/2026 : « les lignes des paramètres des mouvements ne sont pas toutes de la même hauteur, il faut standardiser.
+  // Notamment les dernières lignes "de chaque côté" et "récupération" » — en place (`frameless`), le cadre d'une valeur (± / pastille)
+  // n'impose plus 44 : même hauteur que les autres lignes (30 + trait).
+  const compactStepperFrame = frameless ? { minHeight: COMPACT_ROW_HEIGHT } : null;
   const pageMode = presentation === "page" || inlineMode;
   const [scrimOpacity] = useState(() => new Animated.Value(cardMotion ? 0 : 1));
   const closingRef = useRef(false);
@@ -2440,7 +2444,7 @@ export function ExecutionParametersSheet({
   ) => {
     const keyboardField = scalarKeyboardField(field);
     return (
-      <View style={inTable ? styles.formatTableCellSlot : [styles.stepperFrame, { width: STEPPER_WIDTH }]} testID={`${testID}-frame`}>
+      <View style={inTable ? styles.formatTableCellSlot : [styles.stepperFrame, compactStepperFrame, { width: STEPPER_WIDTH }]} testID={`${testID}-frame`}>
         <KeyboardField
           mode={scalarEntryOf(field, draft).kind === "duration" ? "cellDuration" : "cellInteger"}
           displayValue={display}
@@ -2520,7 +2524,7 @@ export function ExecutionParametersSheet({
             testID="execution-sheet-format-increment-row"
           >
             {formatIncrementLocked ? (
-              <View style={[styles.stepperFrame, { width: STEPPER_WIDTH }]}>
+              <View style={[styles.stepperFrame, compactStepperFrame, { width: STEPPER_WIDTH }]}>
                 <Text style={[styles.valuePillText, styles.formatLockedValue]} testID="execution-sheet-format-increment">
                   {formatIncrementText}
                 </Text>
@@ -2600,7 +2604,7 @@ export function ExecutionParametersSheet({
     </Row>
   ) : formatShown("inheritedCap") ? (
     <Row label={t.exerciseDuration} testID="execution-sheet-format-inherited-cap-row">
-      <View style={[styles.stepperFrame, { width: STEPPER_WIDTH }]}>
+      <View style={[styles.stepperFrame, compactStepperFrame, { width: STEPPER_WIDTH }]}>
         <Text style={[styles.valuePillText, styles.formatLockedValue]} testID="execution-sheet-format-inherited-cap">
           {format?.inheritedCapText ?? formatT.noLimit}
         </Text>
@@ -3468,7 +3472,7 @@ export function ExecutionParametersSheet({
       {/* Décision du 06/11/2026 (constat c) : saisie au clavier « MM:SS », 0..300 s
           (roulette et panneau — remplacés). */}
       {recoveryLocked ? (
-        <View style={[styles.stepperFrame, { width: STEPPER_WIDTH }]}>
+        <View style={[styles.stepperFrame, compactStepperFrame, { width: STEPPER_WIDTH }]}>
           <Text style={[styles.valuePillText, styles.formatLockedValue]} testID="execution-sheet-recovery">
             {pauseLabel(0)}
           </Text>
@@ -4167,7 +4171,7 @@ export function ExecutionParametersSheet({
                         accessibilityLabel={`${effective.mode === "DURATION" ? t.durationPerRound : t.repetitionsPerRound}, ${t.unsetSpoken}`}
                         testID="execution-sheet-row-target-failure"
                       >
-                        <View style={[styles.stepperFrame, { width: STEPPER_WIDTH }]}>
+                        <View style={[styles.stepperFrame, compactStepperFrame, { width: STEPPER_WIDTH }]}>
                           <Text style={[styles.valuePillText, styles.formatLockedValue]} testID="execution-sheet-target-failure-value">
                             {t.unset}
                           </Text>
@@ -5610,6 +5614,8 @@ const styles = StyleSheet.create({
     backgroundColor: "transparent",
     borderWidth: 0,
     borderRadius: 0,
+    // Hermann, 03/12/2026 : pas de marge verticale propre aux groupes — toutes les lignes ont la même hauteur.
+    paddingVertical: 0,
   },
   // Cadres espacés de 8 (FR-26).
   frameSpaced: {
