@@ -1,4 +1,4 @@
-# 2026-12-02 — EXEC-MEDIA-RECETTE-LOT39 (état : bloqué avant correction)
+# 2026-12-02 — EXEC-MEDIA-RECETTE-LOT39 (état : transféré à la session locale, sans correction)
 
 ## Objectif
 Demande de Hermann : « J'ai testé le lot 40, corriger les écarts, et dans autres remarques la remarque c) ». Fiche « Recette Programmes » (artefact `DYbwwvFJZPq2HHKm2W8dAy`, collection `results`).
@@ -33,13 +33,23 @@ Demande de Hermann : « J'ai testé le lot 40, corriger les écarts, et dans aut
 - me-galerie (vidéos non affichées) et me-plein-ecran d), f), g), h), i) : causes à établir sur le code de `d0104796e`.
 
 ## Modifications réalisées
-Aucune modification applicative ; ce rapport seulement.
+Aucune modification applicative (ni avant ni après le transfert) ; ce rapport seulement.
 
 ## Tests
 Aucun (pas de correction).
 
 ## Fichiers modifiés
 - `.github/orchestration/reports/2026-12-02_EXEC-MEDIA-RECETTE-LOT39.md`
+
+## Mise à jour du 03/12/2026 — transfert
+- La session locale a confirmé que le lot 39 est sa propre implémentation (`feat/execution-media` : `738ee8cc4`, `0b25a1a8b`, `1e0441a3a`, `ba6f2aeab` ; rapport `2026-12-02_EXEC-MEDIA-IMPLEMENTATION.md`). La branche de recette a été fusionnée dans cette branche (`ba287c43`) et le code du média a été lu.
+- Instruction de Hermann du 03/12/2026 : « c'est l'autre session qui a développé le media... du coup c'est à elle de corriger ». **Les corrections du lot 39 et la remarque c) reviennent à la session locale.** Cette session s'arrête sans modifier de code.
+- Pistes relevées pendant la lecture, à confirmer par la session locale (non démontrées) :
+  - me-glisse b) : `SwipeBetweenViews.tsx` change de vue dans les deux sens de glissement (seuil `SWITCH_RATIO`), d'où l'alternance photo / infos en glissant toujours vers la droite ;
+  - remarque c) : `MediaSessionMemory` (`executionMedia.ts`) mémorise la vue **par exercice** ; il faudra une vue unique pour la séance, avec l'index de média gardé par exercice ;
+  - me-plein-ecran g), i) : la barre de progression `VideoProgress` (`ExecutionMediaFullscreen.tsx`) est en lecture seule ; le lecteur est créé avec `loop = false`, sans retour au début après la fin, donc « Lecture » ne relance rien une fois la vidéo terminée ;
+  - me-plein-ecran h) : aucun geste de toucher sur la vidéo en plein écran.
+- me-indisponible : explication déjà donnée plus haut (copie interne à l'import) ; la ligne de recette reste à reformuler.
 
 ## Commit final / état Git
 Commit documentaire sur `claude/admiring-babbage-5v0tzs`, poussé ; arbre propre.
