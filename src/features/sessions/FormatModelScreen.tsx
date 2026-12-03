@@ -125,7 +125,7 @@ import {
   valueText,
   type CellBinding,
 } from "@/features/sessions/FormatTables";
-import { FormatModelIllustration, formatModelColors, formatModelLightColor } from "@/features/sessions/FormatsWindow";
+import { FormatModelIllustration, formatModelColors, formatModelLightColor, formatModelTint } from "@/features/sessions/FormatsWindow";
 import { DimensionBlock, DimensionCell, DimensionText, ForTimeBlocks, FormatBlocks, SeriesBlock, type BlockRow, type RowKit, type SeriesAccess } from "@/features/sessions/ForTimeBlocks";
 import { withoutPinned } from "@/features/sessions/formatCatalogueSelection";
 import { exerciseOfMovement, inheritsCircuitSeriesCount, takeMovementsHandedToFormat, type MovementExerciseDefaults } from "@/features/sessions/movementExercises";
@@ -138,6 +138,7 @@ import { ModalValidateAction } from "@/shared/ui/ModalHeaderActions";
 import { KodjoIcon, preloadKodjoIcons, whenKodjoIconsReady, type KodjoIconName } from "@/shared/ui/KodjoIcon";
 import { MOTION_FADE_DURATION_MS } from "@/features/sessions/compositionMotion";
 import { PrimaryActionButton, PrimaryActionZone, usePrimaryActionZone } from "@/shared/ui/PrimaryActionZone";
+import { InlineFormatTintContext } from "@/shared/ui/SegmentedControl";
 import { colors as tokenColors, dimensions, minTouchTarget, spacing, switchOffColors } from "@/shared/ui/tokens";
 import { useReduceMotion } from "@/shared/ui/useReduceMotion";
 
@@ -2114,7 +2115,8 @@ export function FormatModelScreen({ stage: initialStage, model: chosenModel, onC
           forTime
           // Hermann, 03/12/2026 (affichage) : « Retire la séparation horizontale qui se trouve juste au-dessus du tableau » — sans marge
           // basse, le trait de la dernière ligne (marge −1 de `panelContent`) est rogné par le cadre ; l'écart rendu sous le cadre (4 − 1).
-          {...(inline !== undefined ? { style: { backgroundColor: colors.background, paddingBottom: 0, marginBottom: 3 } } : {})}
+          // D-646 (ex-D-629, 03/12/2026) : jeton `params` du format (fond des paramètres). [`formatModelColors(model).background` — remplacé.]
+          {...(inline !== undefined ? { style: { backgroundColor: formatModelTint(model).params, paddingBottom: 0, marginBottom: 3 } } : {})}
         >
           {rows}
           {progressionTail()}
@@ -2221,7 +2223,8 @@ export function FormatModelScreen({ stage: initialStage, model: chosenModel, onC
     return (
       <View ref={rootRef} collapsable={false} style={styles.inlineRoot} testID="format-inline">
         <InlineOverlayPublisher setOverlay={inline.setOverlay} node={keyboardBar === null && roundingCard === null ? null : <>{keyboardBar}{roundingCard}</>} />
-        {summaryTables}
+        {/* D-646 (ex-D-629, Hermann, 03/12/2026) : options, champs de valeur et sélection du format déplié à la teinte du format. */}
+        <InlineFormatTintContext.Provider value={formatModelTint(model)}>{summaryTables}</InlineFormatTintContext.Provider>
       </View>
     );
   }
@@ -3215,10 +3218,12 @@ function InlineOverlayPublisher({ setOverlay, node }: { readonly setOverlay: (no
 
 function ExecutionMenu({ options, execution, onSelect }: { options: readonly ModelExecution[]; execution: ModelExecution; onSelect: (option: ModelExecution) => void }) {
   const [size, setSize] = useState<{ readonly width: number; readonly height: number } | null>(null);
+  // D-646 (ex-D-629, 03/12/2026) : format déplié en place — pastille sur la teinte du format, texte bleu KODJO, chevron `dark`.
+  const formatTint = useContext(InlineFormatTintContext);
   const chip = (
-    <View style={styles.chip}>
-      <Text style={styles.chipText}>{t().executions[execution]}</Text>
-      <Text style={styles.chipChevron}>⌃</Text>
+    <View style={[styles.chip, formatTint !== null ? { backgroundColor: formatTint.tint } : null]} testID="format-execution-chip">
+      <Text style={[styles.chipText, formatTint !== null ? { color: tokenColors.primary } : null]}>{t().executions[execution]}</Text>
+      <Text style={[styles.chipChevron, formatTint !== null ? { color: formatTint.dark } : null]} testID="format-execution-chevron">⌃</Text>
     </View>
   );
   if (Platform.OS === "ios") {

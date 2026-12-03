@@ -117,6 +117,13 @@ const INLINE_OPTION_RADIUS = 5;
  * place) : hauteur du cadre et des options. Sans fournisseur : géométrie inchangée.
  */
 export const InlineSegmentedSizeContext = createContext<{ readonly height: number; readonly optionHeight: number; readonly padding?: number } | null>(null);
+/**
+ * D-646 (ex-D-629, Hermann, 03/12/2026) : variante de couleur portée par la teinte du format, fournie par l'hôte (format déplié et
+ * exercice libre déplié de la Composition) — options et champs de valeur sans liseré ; option inactive et champ sur `light` ; option
+ * sélectionnée sur `tint`, texte bleu KODJO semi-gras ; chevron d'une option sélectionnée en `dark`. Sans fournisseur : rendu inchangé.
+ */
+export type InlineFormatTint = { readonly light: string; readonly tint: string; readonly dark: string };
+export const InlineFormatTintContext = createContext<InlineFormatTint | null>(null);
 const INLINE_CONTENT_GAP = 4;
 /** Libellés Inter 12/16 (regular non sélectionné, Semi Bold sélectionné) ; 10 en police réduite (Enchainement, FR-17). */
 // Recette iPhone du 28/11/2026, Hermann : textes à 13 (`type.parametersText`), police réduite comprise. [12 et 10 — remplacé.]
@@ -258,6 +265,9 @@ export function SegmentedControl<T extends string>({
   // `inline` : largeur connue d'avance (options de largeur fixe, propre à
   // l'option si elle en donne une, RC-6), sans mesure.
   const inlineSize = useContext(InlineSegmentedSizeContext);
+  // D-646 : teinte du format, variante `inline` seulement (les autres variantes restent inchangées).
+  const providedTint = useContext(InlineFormatTintContext);
+  const formatTint = inline ? providedTint : null;
   // Hermann, 03/12/2026 : options calées sur le bord droit — la largeur suit la marge effective (0 en place) [INLINE_PADDING seul].
   const inlineFramePadding = inlineSize?.padding ?? INLINE_PADDING;
   const inlineWidths = options.map((option) => option.width ?? optionWidth);
@@ -382,6 +392,7 @@ export function SegmentedControl<T extends string>({
                 styles.tile,
                 parameters ? styles.tileParameters : null,
                 inline ? styles.tileInline : null,
+                formatTint !== null ? { backgroundColor: formatTint.light } : null,
                 { left: padding + offsetAt(index), top: indicatorTop, width: widthAt(index), height: segmentHeight },
               ]}
             />
@@ -397,6 +408,7 @@ export function SegmentedControl<T extends string>({
         style={[
           styles.indicator,
           inline ? styles.indicatorInline : null,
+          formatTint !== null ? { backgroundColor: formatTint.tint } : null,
           {
             left: padding,
             top: indicatorTop,
@@ -451,7 +463,7 @@ export function SegmentedControl<T extends string>({
                   : selected
                     ? option.ownSurface || flag !== null
                       ? colors.primary
-                      : colors.background
+                      : (formatTint?.dark ?? colors.background)
                     : INLINE_UNSELECTED_LABEL_COLOR
               }
               testID={testID ? `${testID}-${option.value}-chevron-icon` : undefined}
@@ -493,6 +505,7 @@ export function SegmentedControl<T extends string>({
                         styles.inlineLabel,
                         compact || option.compact ? styles.inlineLabelCompact : null,
                         selected ? styles.inlineLabelSelected : null,
+                        selected && formatTint !== null ? styles.inlineLabelTinted : null,
                         flag !== null ? styles.inlineLabelFlagged : null,
                         option.disabled ? styles.labelDisabled : null,
                       ]}
@@ -772,6 +785,10 @@ const styles = StyleSheet.create({
     fontWeight: type.segmentedLabel.fontWeight,
     color: colors.background,
   },
+  // D-646 : option sélectionnée sur la teinte du format — texte bleu KODJO (semi-gras de `inlineLabelSelected`).
+  inlineLabelTinted: {
+    color: colors.primary,
+  },
   // Contre-recette n° 3 : sur le fond clair d'une option signalée, texte primaire (comme `ownSurface`).
   inlineLabelFlagged: {
     color: colors.primary,
@@ -797,6 +814,18 @@ export const inlineSelectedCompactLabelStyle = [styles.inlineLabel, styles.inlin
  */
 export const inlineSelectedLabelStyle = [styles.inlineLabel, styles.inlineLabelSelected];
 export const inlineChevronFrameStyle = styles.inlineChevron;
+/**
+ * D-646 : libellé d'une option `inline` sélectionnée repris par un `selectedContent` — blanc sur le violet de sélection, bleu KODJO
+ * sur la teinte du format (`InlineFormatTintContext`).
+ */
+export function useInlineSelectedLabelStyle(): StyleProp<TextStyle> {
+  const formatTint = useContext(InlineFormatTintContext);
+  return formatTint === null ? inlineSelectedLabelStyle : [styles.inlineLabel, styles.inlineLabelSelected, styles.inlineLabelTinted];
+}
+/** D-646 : chevron d'une option `inline` sélectionnée repris par un `selectedContent` — blanc, ou `dark` de la teinte du format. */
+export function useInlineSelectedChevronColor(): string {
+  return useContext(InlineFormatTintContext)?.dark ?? colors.background;
+}
 /** Recette iPhone du 26/11/2026 (soir) : libellé d'une option `inline` NON sélectionnée, repris par un `idleContent`. */
 export const inlineLabelStyle = styles.inlineLabel;
 /** Hauteur d'une option `inline` (RC-6, même usage). */

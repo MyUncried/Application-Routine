@@ -322,6 +322,27 @@ function InlineBlockFrame({ color, children }: { readonly color: string | null; 
   );
 }
 
+/**
+ * D-646 (ex-D-629, « Mouvement en cours de modification », Hermann, 03/12/2026) : format déplié en place — le mouvement ouvert (dernière
+ * ligne d'un segment suivi de ses réglages) et son bloc de paramètres forment un seul bloc blanc ; les autres lignes gardent la couleur
+ * claire du format. `OpenedRowFill` : fond blanc de la ligne ouverte, sur toute la largeur du bloc, sous son contenu ; `OpenedAfter` :
+ * fond blanc des réglages déployés. Hors format déplié en place : rien.
+ */
+function OpenedRowFill({ inlineTable, opened, top }: { readonly inlineTable: string | null; readonly opened: boolean; readonly top: number }) {
+  if (inlineTable === null || !opened) return null;
+  return <View pointerEvents="none" style={[styles.openedFill, { top }]} testID="format-opened-row-fill" />;
+}
+
+function OpenedAfter({ inlineTable, children }: { readonly inlineTable: string | null; readonly children: React.ReactNode }) {
+  if (children === null) return null;
+  if (inlineTable === null) return <>{children}</>;
+  return (
+    <View style={styles.openedAfter} testID="format-opened-parameters">
+      {children}
+    </View>
+  );
+}
+
 /** Pile de blocs pleine largeur, séparés de 10 (même cadre que les blocs du For time). */
 export function FormatBlocks({ children, testID }: { readonly children: React.ReactNode; readonly testID: string }) {
   // Hermann, 03/12/2026 : « Le bord haut du tableau doit s'arrêter à la limite du fond coloré » (format déplié en place).
@@ -481,13 +502,18 @@ export function SeriesBlock({
       {segments.map((segment, s) => (
       <Fragment key={s}>
       <View style={styles.blockRow}>
+        <OpenedRowFill
+          inlineTable={inlineTable}
+          opened={segment.after !== null && segment.rows.length > 0}
+          top={(s === 0 ? BLOCK.headerHeight + 2 * tableHead.delta : 0) + (segment.rows.length - 1) * BLOCK.rowHeight}
+        />
         {/* Noms : en-tête (titre, « + Ajouter ») puis photo, nom et ligne des paramètres de chaque ligne. */}
         <View style={styles.names}>
           {s === 0 ? <BlockHeader title={title} onAdd={onAdd} addDisabled={addDisabled} addLeft={addLeft} {...(addText !== undefined ? { addText } : {})} testID={testID} /> : null}
           {segment.rows.map(({ item, index }, at) => { const local = segment.from + at; return (
             <GestureDetector key={item.exercise.id} gesture={gesture(local)}>
               <View style={moved(local)}>
-                <NameRow item={item} index={index} first={local === 0} last={local === rows.length - 1} kit={kit} lifted={lifted(local)} swipeEnabled={!dragging} />
+                <NameRow item={item} index={index} first={local === 0} last={local === rows.length - 1} kit={kit} lifted={lifted(local)} swipeEnabled={!dragging} opened={segment.after !== null && at === segment.rows.length - 1} />
               </View>
             </GestureDetector>
           ); })}
@@ -550,7 +576,7 @@ export function SeriesBlock({
           </>
         )}
       </View>
-      {segment.after}
+      <OpenedAfter inlineTable={inlineTable}>{segment.after}</OpenedAfter>
       </Fragment>
       ))}
     </View>
@@ -604,12 +630,17 @@ export function DimensionBlock({
       {segments.map((segment, s) => (
       <Fragment key={s}>
       <View style={styles.blockRow}>
+        <OpenedRowFill
+          inlineTable={inlineTable}
+          opened={segment.after !== null && segment.rows.length > 0}
+          top={(s === 0 ? BLOCK.headerHeight + 2 * tableHead.delta : 0) + (segment.rows.length - 1) * BLOCK.rowHeight}
+        />
         <View style={styles.names}>
           {s === 0 ? <BlockHeader title={title} onAdd={onAdd} addDisabled={addDisabled} addLeft={addLeft} {...(addText !== undefined ? { addText } : {})} testID={testID} /> : null}
           {segment.rows.map(({ item, index }, at) => { const local = segment.from + at; return (
             <GestureDetector key={item.exercise.id} gesture={gesture(local)}>
               <View style={moved(local)}>
-                <NameRow item={item} index={index} first={local === 0} last={local === rows.length - 1} kit={kit} lifted={lifted(local)} swipeEnabled={!dragging} />
+                <NameRow item={item} index={index} first={local === 0} last={local === rows.length - 1} kit={kit} lifted={lifted(local)} swipeEnabled={!dragging} opened={segment.after !== null && at === segment.rows.length - 1} />
               </View>
             </GestureDetector>
           ); })}
@@ -640,7 +671,7 @@ export function DimensionBlock({
           </View>
         )}
       </View>
-      {segment.after}
+      <OpenedAfter inlineTable={inlineTable}>{segment.after}</OpenedAfter>
       </Fragment>
       ))}
     </View>
@@ -707,6 +738,7 @@ function NameRow({
   kit,
   lifted = false,
   swipeEnabled = true,
+  opened = false,
 }: {
   readonly item: ModelMovement;
   readonly index: number;
@@ -717,6 +749,8 @@ function NameRow({
   readonly lifted?: boolean;
   /** Faux pendant un déplacement par appui long : pas de glissement « Supprimer ». */
   readonly swipeEnabled?: boolean;
+  /** D-646 : mouvement ouvert (réglages déployés dessous) — fond blanc dans le format déplié en place. */
+  readonly opened?: boolean;
 }) {
   // Hermann, 03/12/2026 : « Le fond des lignes de mouvement est toujours gris » — format déplié en place : fond du tableau.
   const inlineTable = useContext(InlineTableContext);
@@ -747,7 +781,7 @@ function NameRow({
         nativeGesture
         testID={`format-movement-${index}`}
       >
-        <View style={[styles.nameContent, inlineTable !== null ? { backgroundColor: inlineTable } : null, lifted ? styles.nameLifted : null]}>
+        <View style={[styles.nameContent, inlineTable !== null ? { backgroundColor: inlineTable } : null, inlineTable !== null && opened ? styles.nameOpened : null, lifted ? styles.nameLifted : null]} testID={`${testID}-name-content`}>
           <Pressable
             onPress={movement === null ? undefined : () => kit.onOpenSheet(movement)}
             accessibilityRole="button"
@@ -941,6 +975,10 @@ const styles = StyleSheet.create({
   nameLifted: { backgroundColor: LIFTED },
   gutter: { width: BLOCK.gutter },
   gutterLine: { height: BLOCK.rowHeight },
+  // D-646 : mouvement ouvert et ses réglages, un seul bloc blanc.
+  openedFill: { position: "absolute", left: 0, right: 0, height: BLOCK.rowHeight, backgroundColor: colors.background },
+  openedAfter: { backgroundColor: colors.background },
+  nameOpened: { backgroundColor: colors.background },
   separator: { position: "absolute", top: 0, left: 0, right: 0, height: 1, backgroundColor: ROW_SEPARATOR },
   // Séparateur d'une ligne à dimensions : jusqu'au bord droit du bloc (retrait compris).
   separatorWide: { right: -BLOCK.sideInset },

@@ -7,7 +7,7 @@ import { modelStateOfCircuit } from "@/domain/sessions/formatReedit";
 import type { SessionDraftExercise } from "@/domain/sessions/SessionDraft";
 import type { StructureCircuit } from "@/domain/sessions/structure";
 import { formatOccurrenceCardPrescription } from "@/features/sessions/compositionPresentation";
-import { formatModelColors, FormatModelThumbnail } from "@/features/sessions/FormatsWindow";
+import { formatModelColors, formatModelTint, FormatModelThumbnail } from "@/features/sessions/FormatsWindow";
 import { occurrenceCardSurface } from "@/features/sessions/OccurrenceCard";
 import { strings } from "@/shared/i18n";
 import { colors, spacing, type } from "@/shared/ui/tokens";
@@ -137,7 +137,9 @@ export function FormatCard({
       {/* Hermann, 03/12/2026 : « Appuyer dans la zone des paramètres globaux ne doit pas replier le format » — la zone dépliée garde
           les touchers non pris par ses contrôles (ils ne remontent plus jusqu'à l'appui du bloc, qui repliait le format). */}
       {expanded && children !== undefined ? (
-        <View onStartShouldSetResponder={() => true} testID={`${testID}-expanded`}>
+        // D-646 (ex-D-629, Hermann, 03/12/2026) : zone dépliée sur le jeton `params` du format (fond des paramètres) ; l'en-tête de la
+        // carte garde la teinte `background` (décision du 03/12/2026 ci-dessus).
+        <View onStartShouldSetResponder={() => true} style={{ backgroundColor: formatModelTint(model).params }} testID={`${testID}-expanded`}>
           {children}
         </View>
       ) : null}

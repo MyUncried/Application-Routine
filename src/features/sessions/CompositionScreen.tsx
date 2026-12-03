@@ -46,7 +46,8 @@ import {
 import { copyCircuitReserveEntry, settleCircuitMembership } from "@/domain/sessions/circuitMembership";
 import { formatPhraseDuration, spokenDuration } from "@/domain/activities/durationFormat";
 import { isFormatModelKey, plannedWorkOfParameters, type FormatModelKey } from "@/domain/sessions/formatModels";
-import { formatModelColors, formatModelLightColor } from "@/features/sessions/FormatsWindow";
+import { formatModelColors, formatModelLightColor, formatModelTint } from "@/features/sessions/FormatsWindow";
+import { InlineFormatTintContext } from "@/shared/ui/SegmentedControl";
 import {
   adjustEnvelopeSpan,
   applyLayoutNatureChange,
@@ -353,6 +354,9 @@ import { resolveSwipeRelease } from "@/shared/gestures/swipeReveal";
 import { useSwipeRevealPan } from "@/shared/gestures/useSwipeRevealPan";
 import { SwipeScrollLockContext, useSwipeScrollLock } from "@/shared/ui/swipeScrollLock";
 import { useReduceMotion } from "@/shared/ui/useReduceMotion";
+
+/** D-646 (ex-D-629, 03/12/2026) : jetons de teinte de l'exercice libre déplié. */
+const FREE_EXERCISE_TINT = formatModelTint("FREE_EXERCISE");
 
 /**
  * Champ numérique actif — un seul à la fois (CIR-10) : roulettes des bornes, ou panneau du choix
@@ -8186,7 +8190,10 @@ function CompositionActivityRow({
         <View style={[styles.inlineParametersCard, { borderWidth: cardBorderWidth, borderTopWidth: 0 }, isSessionLevel && !isDragged && !isIncomplete && !isToVerify ? { borderColor: OCCURRENCE_CARD_SESSION_LEVEL_BORDER_COLOR } : null]} testID={`composition-exercise-expanded-${activity.id}`}>
           {/* Hermann, 03/12/2026 : options alignées sur celles des formats dépliés — la carte d'exercice est en retrait de 4 sur la
               carte de format ; son contenu est ramené de 4 de chaque côté. */}
-          <View style={styles.inlineParametersOutset}>{inlineEditor}</View>
+          {/* D-646 (ex-D-629, Hermann, 03/12/2026) : options, champs de valeur et tableaux de l'exercice libre déplié à sa teinte. */}
+          <InlineFormatTintContext.Provider value={FREE_EXERCISE_TINT}>
+            <View style={styles.inlineParametersOutset}>{inlineEditor}</View>
+          </InlineFormatTintContext.Provider>
         </View>
       ) : null}
 
@@ -11366,7 +11373,8 @@ const styles = StyleSheet.create({
     borderTopWidth: 0,
     borderTopLeftRadius: 0,
     borderTopRightRadius: 0,
-    backgroundColor: "#F3F4F8",
+    // D-646 (ex-D-629, 03/12/2026) : jeton `params` de l'exercice libre. [`#F3F4F8` — remplacé.]
+    backgroundColor: FREE_EXERCISE_TINT.params,
     // Hermann, 03/12/2026 : marges du format déplié — aucune ici, les lignes sont à 12 du bord comme les paramètres globaux du format
     // (`formatLook` de la feuille). [Marges de 10 sur les côtés et de 8 en bas — remplacées.]
   },

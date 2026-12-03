@@ -170,11 +170,14 @@ import {
   INLINE_OPTION_CONTENT_HEIGHT,
   INLINE_OPTION_CONTENT_RADIUS,
   INLINE_OPTION_WIDTHS,
+  InlineFormatTintContext,
   InlineSegmentedSizeContext,
   SegmentedControl,
   inlineChevronFrameStyle,
   inlineLabelStyle,
   inlineSelectedLabelStyle,
+  useInlineSelectedChevronColor,
+  useInlineSelectedLabelStyle,
 } from "@/shared/ui/SegmentedControl";
 import { TRANSIENT_NOTIFICATION_DURATION_MS } from "@/shared/ui/TransientNotification";
 import { colors, dimensions, fixedRadii, spacing, type } from "@/shared/ui/tokens";
@@ -916,6 +919,12 @@ export function ExecutionParametersSheet({
   // Notamment les dernières lignes "de chaque côté" et "récupération" » — en place (`frameless`), le cadre d'une valeur (± / pastille)
   // n'impose plus 44 : même hauteur que les autres lignes (30 + trait).
   const compactStepperFrame = frameless ? { minHeight: COMPACT_ROW_HEIGHT } : null;
+  // D-646 (ex-D-629, Hermann, 03/12/2026) : en place, teinte du format (ou de l'exercice libre) fournie par l'hôte — champs de valeur et
+  // tableaux des séries sur `light`, libellés des options sélectionnées en bleu KODJO. Sans fournisseur : rendu inchangé.
+  const formatTint = useContext(InlineFormatTintContext);
+  const tintedField = frameless && formatTint !== null ? { backgroundColor: formatTint.light } : null;
+  const tintedTable = formatLook && formatTint !== null ? { backgroundColor: formatTint.light } : null;
+  const selectedLabelStyle = useInlineSelectedLabelStyle();
   const pageMode = presentation === "page" || inlineMode;
   const [scrimOpacity] = useState(() => new Animated.Value(cardMotion ? 0 : 1));
   const closingRef = useRef(false);
@@ -2460,7 +2469,7 @@ export function ExecutionParametersSheet({
           invalid={invalid}
           toVerify={profileDefault}
           hitSlop={VALUE_PILL_HIT_SLOP}
-          style={inTable ? styles.formatTableCell : frameless ? [styles.valuePill, { minHeight: COMPACT_PILL_HEIGHT, paddingVertical: 0 }] : styles.valuePill}
+          style={inTable ? styles.formatTableCell : frameless ? [styles.valuePill, { minHeight: COMPACT_PILL_HEIGHT, paddingVertical: 0 }, tintedField] : styles.valuePill}
           valueStyle={inTable ? tableCellValueStyle : styles.valuePillText}
           entryGeneration={keyboard.entryGeneration}
           testID={testID}
@@ -2963,7 +2972,7 @@ export function ExecutionParametersSheet({
               accessibilityLabel={t.cadence}
               hitSlop={LOAD_SEGMENT_HIT_SLOP}
               style={[styles.loadSegmentInput, { width: INLINE_OPTION_WIDTHS.narrow }]}
-              valueStyle={[inlineSelectedLabelStyle, beepFocused || beepPending ? styles.loadSegmentInputActive : null]}
+              valueStyle={[selectedLabelStyle, beepFocused || beepPending ? styles.loadSegmentInputActive : null]}
               entryGeneration={keyboard.entryGeneration}
               testID="execution-sheet-beep"
             />
@@ -3530,7 +3539,7 @@ export function ExecutionParametersSheet({
                 hitSlop={LOAD_SEGMENT_HIT_SLOP}
                 style={[styles.loadSegmentInput, { width: uniformLoadWidth }]}
                 // Charge à renseigner (fond rouge clair, 16/11/2026) : « — » en texte primaire, lisible comme sur le champ actif.
-                valueStyle={[inlineSelectedLabelStyle, uniformLoadActive || loadPending ? styles.loadSegmentInputActive : null]}
+                valueStyle={[selectedLabelStyle, uniformLoadActive || loadPending ? styles.loadSegmentInputActive : null]}
                 entryGeneration={keyboard.entryGeneration}
                 testID="execution-sheet-load-input"
               />
@@ -4088,7 +4097,7 @@ export function ExecutionParametersSheet({
                     // Hermann, 03/12/2026 : « Il n'y a pas de raison pour que l'exercice libre utilise des composants vraiment différents » —
                     // cadre, bande d'en-tête, cellules et séparateur du tableau des mouvements du format déplié. [Tableau sur mesure
                     // (`inlineUniform*` : liseré gris clair, rayon 12, en-têtes Regular 12, ligne de 40) — remplacé.]
-                    <View style={styles.formatTableFrame} testID="execution-sheet-uniform-table">
+                    <View style={[styles.formatTableFrame, tintedTable]} testID="execution-sheet-uniform-table">
                       <View style={[styles.formatTableHead, styles.formatUniformLine]}>
                         {[t.series, t.columns[effective.mode === "DURATION" ? "DURATION" : "REPETITIONS"], t.columns.load, t.columns.pause].map((head) => (
                           <View key={head} style={styles.formatUniformColumn}>
@@ -4423,6 +4432,8 @@ function VariableTable({
   cell: (kind: RowCellKind, row: number, number: number) => ReactNode;
 }) {
   const rows = draft.rows;
+  // D-646 : tableau des séries de l'exercice libre déplié sur la couleur claire (`light`) fournie par l'hôte.
+  const formatTint = useContext(InlineFormatTintContext);
   // Recette 2 (T-15, demande de Hermann) : repère d’insertion pendant le glisser.
   const [drag, setDrag] = useState<{ readonly from: number; readonly to: number } | null>(null);
   const guideBefore = drag === null || drag.to === drag.from ? null : drag.to < drag.from ? drag.to : drag.to + 1;
@@ -4447,7 +4458,7 @@ function VariableTable({
       enter={false}
       clip={!unclipped}
       bleed={formatLook ? FORMAT_TABLE_BLEED : TABLE_BLOCK_BLEED}
-      style={formatLook ? [styles.formatTableFrame, styles.formatVariableFrame] : [tableStyles.block, styles.tableBlock]}
+      style={formatLook ? [styles.formatTableFrame, styles.formatVariableFrame, formatTint !== null ? { backgroundColor: formatTint.light } : null] : [tableStyles.block, styles.tableBlock]}
       testID="execution-sheet-table"
     >
       {/* E-20 : à l'apparition du tableau, ses lignes ne se révèlent pas séparément. */}
@@ -4842,6 +4853,8 @@ function SegmentCountField({
   /** PRE-9, contre-recette n° 3 : style du libellé au repos (par défaut `inlineSelectedLabelStyle`, blanc). */
   closedLabelStyle?: StyleProp<TextStyle>;
 }) {
+  // D-646 : libellé par défaut en bleu KODJO sur la teinte du format (blanc sur le violet sinon).
+  const selectedLabelStyle = useInlineSelectedLabelStyle();
   const content = disabled ? (
     <Pressable
       onPress={ignorePress}
@@ -4856,7 +4869,7 @@ function SegmentCountField({
       style={[style, styles.unselected]}
       testID={`${testID}-toggle`}
     >
-      <Text style={closedLabelStyle ?? inlineSelectedLabelStyle} testID={textTestID}>
+      <Text style={closedLabelStyle ?? selectedLabelStyle} testID={textTestID}>
         {closedLabel}
       </Text>
     </Pressable>
@@ -4873,7 +4886,7 @@ function SegmentCountField({
       accessibilityLabel={accessibilityLabel}
       hitSlop={closedHitSlop ?? SEGMENT_COUNT_HIT_SLOP}
       style={[styles.segmentCountField, style, entry.active ? activeStyle : null]}
-      valueStyle={[closedLabelStyle ?? inlineSelectedLabelStyle, entry.active ? styles.segmentCountActiveLabel : null]}
+      valueStyle={[closedLabelStyle ?? selectedLabelStyle, entry.active ? styles.segmentCountActiveLabel : null]}
       entryGeneration={entry.entryGeneration}
       testID={testID}
     />
@@ -4906,11 +4919,14 @@ function FixedPhaseCount({
   flagged: boolean;
 }) {
   const chevronTestID = "execution-sheet-phases-control-WITH-chevron";
+  // D-646 : sur la teinte du format, libellé bleu KODJO et chevron `dark`.
+  const selectedLabelStyle = useInlineSelectedLabelStyle();
+  const selectedChevronColor = useInlineSelectedChevronColor();
   return (
     // Le nombre (non modifiable) et le chevron replient ou déploient le tableau ; le chevron porte l’annonce VoiceOver.
     <Pressable onPress={onPress} accessible={false} hitSlop={PHASE_COUNT_CLOSED_HIT_SLOP} style={styles.phaseCountClosed} testID="execution-sheet-phase-count-toggle">
       <Text
-        style={flagged ? [inlineSelectedLabelStyle, styles.phaseCountFlaggedLabel] : inlineSelectedLabelStyle}
+        style={flagged ? [inlineSelectedLabelStyle, styles.phaseCountFlaggedLabel] : selectedLabelStyle}
         accessibilityLabel={`${t.workPhaseCountLabel}, ${phaseCountLabel(count)}`}
         testID="execution-sheet-phase-count-value"
       >
@@ -4928,7 +4944,7 @@ function FixedPhaseCount({
         <KodjoIcon
           name={folded ? "control-chevron-down" : "control-chevron-up"}
           size={dimensions.catalogueDisclosure.chevronDisplaySize}
-          tintColor={flagged ? colors.primary : colors.background}
+          tintColor={flagged ? colors.primary : selectedChevronColor}
           testID={`${chevronTestID}-icon`}
         />
       </Pressable>
@@ -4970,6 +4986,9 @@ function SideOrderTrigger({
   onPress: () => void;
   testID: string;
 }) {
+  // D-646 : sur la teinte du format, notation bleu KODJO et chevron `dark`.
+  const selectedLabelStyle = useInlineSelectedLabelStyle();
+  const selectedChevronColor = useInlineSelectedChevronColor();
   return (
     <Pressable
       onPress={onPress}
@@ -4986,14 +5005,14 @@ function SideOrderTrigger({
         importantForAccessibility="no-hide-descendants"
         style={styles.sideOrderTriggerContent}
       >
-        <Text style={inlineSelectedLabelStyle} testID={`${testID}-notation`}>
+        <Text style={selectedLabelStyle} testID={`${testID}-notation`}>
           {t.sideOrderSubtitles[value]}
         </Text>
         <View style={inlineChevronFrameStyle}>
           <KodjoIcon
             name="control-chevron-down"
             size={dimensions.catalogueDisclosure.chevronDisplaySize}
-            tintColor={colors.background}
+            tintColor={selectedChevronColor}
           />
         </View>
       </View>

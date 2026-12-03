@@ -17,6 +17,7 @@ import { cellDurationSeconds, composeCellEntry, formatMmss, mmssDigitsOf, type C
 import { strings } from "@/shared/i18n";
 import { formatDecimal } from "@/shared/i18n/format";
 import { FieldFocusFrame, fieldFocusTransform, useFieldFocusScale } from "@/shared/ui/fieldFocus";
+import { InlineFormatTintContext } from "@/shared/ui/SegmentedControl";
 import { colors } from "@/shared/ui/tokens";
 import { useReduceMotion } from "@/shared/ui/useReduceMotion";
 import { valueFieldColors, valueFieldStyles } from "@/shared/ui/valueField";
@@ -405,6 +406,7 @@ export function TableCell({
 }) {
   const [focused, setFocused] = useState(false);
   const [entry, setEntry] = useState<CellEntryState>({ text: "", fresh: true });
+  const formatTint = useContext(InlineFormatTintContext);
   const measureRef = useRef(onMeasure);
   useEffect(() => {
     measureRef.current = onMeasure;
@@ -434,6 +436,8 @@ export function TableCell({
   const inTable = fixed || fit;
   const fieldStyle = [
     valueFieldStyles.field,
+    // D-646 (ex-D-629, 03/12/2026) : champ de valeur hors tableau du format déplié en place, sur la couleur claire du format.
+    !inTable && formatTint !== null ? { backgroundColor: formatTint.light } : null,
     inTable ? (load ? styles.tableCharge : styles.tableField) : load ? styles.fieldLoad : null,
     disabled ? (inTable ? styles.tableDisabled : valueFieldStyles.disabled) : null,
     !disabled && pending ? valueFieldStyles.toVerify : null,
