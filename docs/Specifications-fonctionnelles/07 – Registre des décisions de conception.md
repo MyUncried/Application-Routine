@@ -3531,3 +3531,12 @@ Décisions de Hermann des 02 et 03/12/2026, classe B. Constat : pendant un forma
   - Écran de référence : « Exécution d'une séance — AMRAP — En pause (arrêt ou passer) » ; mêmes boutons pour les quatre formats, pas d'écran Figma par format.
 - **D-624 — Symbole « Fait ».** Pendant l'exécution, le bouton de droite (ancien « suivant ») porte le symbole « Fait » (coche) : il valide l'effort, le tour ou l'exercice terminé. Le symbole « suivant » n'est plus utilisé, ce qui sépare « Fait » (valider) de « Passer » (sauter). Appliqué aux écrans d'exécution du Prototype MVP.
 - Aucun changement de stockage ni de calcul de résultat.
+
+## Composition — principe de réutilisation des écrans de référence (03/12/2026) — D-625
+
+Décision de Hermann du 03/12/2026, classe B, à la veille du développement de tous les écrans de Composition du Prototype MVP : composants, écrans et la plupart des règles sont déjà développés.
+
+- **D-625.** Les écrans Figma de Composition (page Prototype MVP, rangée des écrans de Composition) fixent la **structure et les règles nouvelles** (D-618 à D-624). Ils ne commandent **jamais** de redévelopper un composant, un écran ou une règle déjà développé. Pour tout élément déjà développé, le **composant standard KODJO existant fait foi** ; une différence entre un écran Figma et ce composant (contenu d'une carte, libellé, espacement) est **signalée et non appliquée**, sauf si elle découle d'une décision D-618 à D-624.
+- Conséquence sur la carte d'exercice : la carte développée (D-617, deux lignes, « N × prescription », récupération à droite) fait foi ; le contenu des cartes dessinées dans les écrans de format et de Composition (par exemple « 3 séries var. · 10 rép. · 2 côtés », durée estimée « ≈ 2’30’’ » à droite) est illustratif et n'est pas une demande de changement.
+- Aucun changement de stockage ni de calcul.
+

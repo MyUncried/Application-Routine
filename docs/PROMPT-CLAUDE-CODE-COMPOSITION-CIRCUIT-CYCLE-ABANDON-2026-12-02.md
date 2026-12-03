@@ -1,8 +1,32 @@
-# Claude Code — en-têtes de Circuit et de Cycle, Liste / Déroulé, clavier de saisie des séries, abandon de format, et cahier de recette (02/12/2026)
+# Claude Code — en-têtes de Circuit et de Cycle, Liste / Déroulé, clavier de saisie des séries, « Passer » en pause, et cahier de recette (02/12/2026)
 
-Mission : appliquer D-618 à D-624 (chapitre 07 de `docs/Specifications-fonctionnelles/`, branche `docs/planification-grille-creneaux`, commit `0b19f959`, à lire sans la fusionner) et `docs/DSF-CIRCUIT-CYCLE-LISTE-DEROULE-2026-12-02.md`. Lis aussi `docs/AGENTS.md` (Expo v57 : lire les docs versionnées avant de coder) et `CLAUDE.md`. Commits dédiés, sans fusion.
+Mission : appliquer D-618 à D-625 (chapitre 07 de `docs/Specifications-fonctionnelles/`, branche `docs/planification-grille-creneaux`, dernier commit, à lire sans la fusionner) et `docs/DSF-CIRCUIT-CYCLE-LISTE-DEROULE-2026-12-02.md`. Lis aussi `docs/AGENTS.md` (Expo v57 : lire les docs versionnées avant de coder) et `CLAUDE.md`. Commits dédiés, sans fusion.
 
 Références Figma (page Prototype MVP, rangée des écrans de Composition) : « Exercice, format et circuit repliés (déroulé affiché) » `13531:24258`, « … (déroulé masqué) » `13635:24341`, « Format EMOM déplié dans un circuit » `13531:24564`, « … mouvement déployé » `13650:24348`, « Nombre de séries : clavier numérique » `13547:24251`, « Répétitions : clavier numérique » `13745:24860` ; contrôle Liste / Déroulé `13733:24539` (liste condensée) et `13733:24547` (déroulés affichés) ; écran d'abandon « Exécution d'une séance — AMRAP — En pause (arrêt ou abandon du format) » `13755:24887`. Les anciens écrans sont archivés dans la section « Archive — Composition et formats avant refonte ». Si un point du code diffère déjà de ces écrans, applique l'écran et signale-le ; si le code est déjà conforme, ne change rien.
+
+## Partie 0 — Réutiliser l'existant (D-625), avant tout code
+
+Principe : composants, écrans et la plupart des règles sont **déjà développés**. Cette mission est un **delta** sur une baseline gelée. Les écrans Figma fixent la structure et les règles nouvelles ; ils ne commandent **jamais** de redévelopper un composant, un écran ou une règle existants. Le composant standard KODJO existant fait foi : une différence entre l'écran Figma et lui (contenu d'une carte, libellé, espacement) est **signalée dans le rapport, pas appliquée**, sauf si elle découle de D-618 à D-624.
+
+**Étape 0.1 — Inventaire (obligatoire, avant toute modification).** Pour chaque écran de la liste ci-dessous, établis dans le rapport un tableau « élément | composant ou règle existant (chemin) | conforme / écart | action ». Action permise : « rien » (déjà conforme), « réutiliser en l'adaptant (paramètre, style) » ou « nouveau » (seulement si rien n'existe, preuve à l'appui : recherche faite). « Nouveau » sans preuve de recherche = refus. Aucun écran déjà conforme n'est touché.
+
+**Étape 0.2 — Composants et fichiers à réutiliser en priorité** (point de départ de la recherche ; vérifie-les, ne les recopie pas) :
+- Écran et structure : `src/features/sessions/CompositionScreen.tsx`, `CompositionSequence.tsx`, `SessionCompositionTree.tsx`, `compositionRail.ts`, `compositionPresentation.ts`, `compositionLayout.ts`, `carrierPresentation.ts`.
+- En-têtes : `CircuitHeader.tsx`, `CycleHeader.tsx`, `CircuitNatureMenu.tsx`, `ActivityRecoveryLine.tsx` (ligne de récupération), `StopPointChip.tsx`.
+- Zone de contexte : `CompositionContextHeader.tsx` (puce Étiquette actuelle), `src/shared/ui/catalogueContext.ts`, `SegmentedControl.tsx`, `ListGridToggle.tsx`. Le contrôle Liste | Déroulé (D-621) est dit « identique à celui de l'application réelle » : cherche-le d'abord dans `shared/ui` et les écrans de catalogue ; ne crée un composant que s'il n'existe vraiment pas, en le plaçant dans `shared/ui` avec les tokens existants.
+- Formats : `FormatsWindow.tsx`, `FormatModelScreen.tsx`, `FormatTables.tsx`, `ForTimeBlocks.tsx`, `FreeExerciseScreen.tsx`, `domain/sessions/formats/registry.ts`, `formatTimeline.ts`, `layoutOperations.ts`.
+- Saisie : `src/features/activities/KeyboardAccessoryBar.tsx`, `KeyboardField.tsx`, `useSheetKeyboard.ts`, `NumberWheelPicker.tsx`, `DurationWheelPicker.tsx`.
+- Composants Figma « DSF / … » correspondants (déjà développés) : Valeur modifiable, En-tête fixe, Halo blanc — retour et annuler, Guidage sonore, Bouton flottant — Créer, Bouton primaire, Zone de contexte, Carte « Exercice — Composition » (D-617).
+- Jetons : `src/shared/ui/tokens.ts` ; aucune couleur ni taille en dur si un jeton existe.
+
+**Étape 0.3 — Règles.** Pas de réimplémentation d'une primitive native ni d'un composant par une imitation (protocole : `NATIVE_PRIMITIVE_EXCEPTION_REQUIRED`). Pas de refonte, pas de réécriture massive des tests. Tout diff hors composant ciblé, styles dépendants et tests ciblés : `SCOPE_EXPANSION_REQUIRED`. Besoin de substitution : `CHANGE_REQUEST_REQUIRED`.
+
+**Écrans de référence (page Prototype MVP, rangée des écrans de Composition ; noms actuels).** Écrans portant des changements nouveaux (Partie 1) :
+- « Exercice, format et circuit repliés (déroulé affiché) » `13531:24258` et « … (déroulé masqué) » `13635:24341` ;
+- « Format EMOM déplié dans un circuit » `13531:24564` et « … mouvement déployé » `13650:24348` ;
+- « Nombre de séries : clavier numérique » `13547:24251` et « Répétitions : clavier numérique » `13745:24860`.
+
+Écrans à **vérifier seulement** (structure déjà développée attendue ; n'applique que les écarts qui découlent de D-618 à D-624, signale les autres) : « Exercice libre déplié, séries variables » `13531:24738` ; « … séries identiques » `13543:24368` ; « Paramètres avancés dépliés (phases : même tableau) » `13574:24318` ; « Format AMRAP déplié (au niveau de l'exercice) » `13590:24362` ; « Paramétrage d'un exercice du format AMRAP (modale) » `13608:24324` ; « Buy-in déployé : paramètres d'un exercice libre » `13627:24347` ; « Format Death By déplié » `13664:24286` ; « Format For time déplié » `13677:24309` ; « For time : mouvement du buy-in déployé » `13685:1333` ; « For time : mouvement en boucle déployé » `13685:1528` ; « Format Tabata déplié, mouvement déployé » `13703:24378` ; « Format HIIT … » `13706:24547` ; « Format 30/30 … » `13705:24401` ; « Format Renforcement … » `13705:24627` ; « Format À l'échec … » `13705:24858` ; « Format Progression … » `13705:25071` ; « Format Superset … » `13705:25289`.
 
 ## Partie 1 — Développement
 
@@ -38,4 +62,4 @@ Repère le cahier de recette de la Composition / de l'exécution dans le dépôt
 | B1 | Saisie du nombre de séries au clavier | Clavier iOS seul, sans feuille ni voile ; le champ reste visible ; barre : Précédent, Suivant, Fermer |
 | B2 | Suivant depuis « Séries » | Le focus passe à « Répétitions » |
 
-Livraison : classe de synchronisation A (le code rejoint D-618 à D-624). Rapport de mission dans `.github/orchestration/reports/` avec PRESERVE / CHANGE / FORBIDDEN démontrés, commit, état Git. À vérifier sur iPhone : lisibilité des en-têtes sur deux lignes, alignement du chiffre des tours et des passages, ligne de repos sur le rail, durées en gris, contrôle Liste | Déroulé et sa bascule, barre du clavier à quatre emplacements, état En pause et « Passer ».
+Livraison : classe de synchronisation A (le code rejoint D-618 à D-625). Le rapport contient le tableau d'inventaire de l'étape 0.1, la liste des écarts signalés non appliqués, et la preuve que chaque élément PRESERVE est inchangé. Rapport de mission dans `.github/orchestration/reports/` avec PRESERVE / CHANGE / FORBIDDEN démontrés, commit, état Git. À vérifier sur iPhone : lisibilité des en-têtes sur deux lignes, alignement du chiffre des tours et des passages, ligne de repos sur le rail, durées en gris, contrôle Liste | Déroulé et sa bascule, barre du clavier à quatre emplacements, état En pause et « Passer ».

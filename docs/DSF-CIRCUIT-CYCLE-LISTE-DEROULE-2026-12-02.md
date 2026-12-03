@@ -36,3 +36,8 @@ Dans la zone de contexte de « Composer une séance », la puce Étiquette est r
 ## Inchangé
 
 Rail et repères : rail `#7A7A80` de 1,33 pt, repères en rond de 9 pt (trait de 2 pt à l'extérieur, fond blanc, même gris). Règles de durée, de tours, de passages, de séries et de prescription. Gestes, appui long et accessibilité des en-têtes.
+
+## 6. Portée des écrans de référence et réutilisation (D-625, 03/12/2026)
+
+Les écrans de Composition du Prototype MVP fixent la structure et les règles nouvelles (§1 à §5) ; ils ne commandent pas de redévelopper ce qui existe. Le composant standard KODJO déjà développé fait foi (carte d'exercice D-617, barre d'actions du clavier, en-têtes de Circuit et de Cycle, tableaux de format, contrôles segmentés, valeur modifiable, bouton primaire, bouton flottant, zone de contexte). Toute différence constatée sur un élément déjà développé est signalée dans le rapport de mission, sans modification. Le contenu des cartes dessinées dans les écrans de format (« 3 séries var. · 10 rép. · 2 côtés », durée estimée à droite) est illustratif ; la carte D-617 fait foi.
+
