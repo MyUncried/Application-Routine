@@ -84,6 +84,9 @@ export type CompositionContextHeaderProps = {
   /** D-641 : affichage de la Composition, « Liste » (défaut) ou « Déroulé ». */
   readonly view: CompositionView;
   readonly onChangeView: (view: CompositionView) => void;
+  /** D-630 (03/12/2026) : option Déroulé sélectionnée (chronologie de la séance) ; `view` garde l’état de la Liste. */
+  readonly chronology?: boolean;
+  readonly onChangeChronology?: (chronology: boolean) => void;
   /** Durée de séance déjà formatée (`formatCompositionSessionDuration`). */
   readonly sessionDuration: string;
   // [UI-FAB-01 (D-558, 24/11/2026) : « + Ajouter une activité » (`onAdd`, `addActionRef`, `isCreateMenuOpen`) et « Ajouter un
@@ -116,6 +119,8 @@ export function CompositionContextHeader({
   nameError = null,
   view,
   onChangeView,
+  chronology = false,
+  onChangeChronology,
   sessionDuration,
   testID = "composition-context-header",
 }: CompositionContextHeaderProps) {
@@ -146,6 +151,12 @@ export function CompositionContextHeader({
           <ListTimelineToggle
             value={view}
             onChange={onChangeView}
+            chronology={chronology}
+            {...(onChangeChronology !== undefined ? { onChangeChronology } : {})}
+            condensedLabel={composition.view.condensed}
+            illustratedLabel={composition.view.illustrated}
+            listHint={composition.view.listHint}
+            chronologyHint={composition.view.chronologyHint}
             listLabel={composition.view.list}
             timelineLabel={composition.view.timeline}
             accessibilityLabel={composition.view.accessibilityLabel}

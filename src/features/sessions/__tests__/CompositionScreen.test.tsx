@@ -1081,7 +1081,8 @@ describe("CompositionScreen — Phase 2 Shell Foundation (CMP-01/02/03/04/05/06,
     // contrôle sur le Figma », 13733:24539) : contrôle de 146 × 30, « Liste » à gauche, état liste condensée.]
     // [146 × 30 — remplacé le 03/12/2026 (D-621, précision « taille ») : hauteur des boutons ronds (`dimensions.backAction.visualCircle`), 160 × 38.]
     expect(StyleSheet.flatten(screen.getByTestId("composition-view-control").props.style)).toMatchObject({ width: 160, height: 38 });
-    expect(screen.getByTestId("composition-view-control").props.accessibilityState).toMatchObject({ checked: false });
+    // [`accessibilityState: { checked: false }` de l’interrupteur unique — remplacé le 03/12/2026 (D-630) : option « Liste » sélectionnée.]
+    expect(screen.getByTestId("composition-view-control-list").props.accessibilityState).toMatchObject({ selected: true });
 
     const duration = screen.getByTestId("composition-session-duration");
     // Story 7.8 (D-443) : séance vide → « 0 s ».

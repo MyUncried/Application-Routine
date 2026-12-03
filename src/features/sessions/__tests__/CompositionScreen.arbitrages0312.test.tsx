@@ -181,19 +181,21 @@ describe("D-641 — contrôle Liste | Déroulé à la place de la puce Étiquett
     expect(StyleSheet.flatten(control.props.style)).toMatchObject({ width: 160, height: dimensions.backAction.visualCircle });
     expect(StyleSheet.flatten(screen.getByTestId("composition-view-control-selected", hidden).props.style)).toMatchObject({ width: 82, height: 32 });
     expect(labels).toEqual(["Liste", "Déroulé"]);
-    expect(control.props.accessibilityState).toMatchObject({ checked: false });
+    // [Interrupteur unique (`checked: false`) — remplacé le 03/12/2026 (D-630) : deux options, « Liste » sélectionnée.]
+    expect(screen.getByTestId("composition-view-control-list", hidden).props.accessibilityState).toMatchObject({ selected: true });
+    expect(screen.getByTestId("composition-view-control-chronology", hidden).props.accessibilityState).toMatchObject({ selected: false });
     expect(screen.getByTestId("composition-view-control-symbol-list", hidden)).toBeTruthy();
     expect(screen.queryByTestId("composition-layout-circuit-ct-timeline", hidden)).toBeNull();
   });
 
   it("« Déroulé » affiche l'illustration du déroulé sur le Circuit issu d'un format, rien sur un Circuit composé à la main ; « Liste » la retire", async () => {
     await renderComposition(tabata());
-    fireEvent.press(screen.getByTestId("composition-view-control", hidden));
+    fireEvent.press(screen.getByTestId("composition-view-control-list", hidden));
     expect(screen.getByTestId("composition-view-control-symbol-timeline", hidden)).toBeTruthy();
     expect(screen.getByTestId("composition-layout-circuit-ct-timeline", hidden)).toBeTruthy();
     expect(screen.getByTestId("composition-layout-circuit-ct-timeline-end", hidden)).toBeTruthy();
     expect(screen.queryByTestId("composition-layout-circuit-cm-timeline", hidden)).toBeNull();
-    fireEvent.press(screen.getByTestId("composition-view-control", hidden));
+    fireEvent.press(screen.getByTestId("composition-view-control-list", hidden));
     expect(screen.queryByTestId("composition-layout-circuit-ct-timeline", hidden)).toBeNull();
   });
 });
@@ -371,7 +373,7 @@ describe("Écart 3 (03/12/2026, Figma 13531:24738) — barre de déroulé d'un e
     const reps: SessionDraftExercise = { ...exercise("m1"), executionParameters: repetitionParameters(10, 3) };
     await renderComposition(draftOf([{ id: "cm", repeatCount: 2, nature: "TOURS", exercises: ["m1"] }], [reps]));
     expect(screen.queryByTestId("composition-exercise-series-strip-m1", hidden)).toBeNull();
-    fireEvent.press(screen.getByTestId("composition-view-control", hidden));
+    fireEvent.press(screen.getByTestId("composition-view-control-list", hidden));
     const strip = screen.getByTestId("composition-exercise-series-strip-m1", hidden);
     expect(within(strip).getAllByText("10", hidden)).toHaveLength(3);
   });

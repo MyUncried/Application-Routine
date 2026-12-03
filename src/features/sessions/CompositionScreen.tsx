@@ -259,6 +259,7 @@ import {
   STOP_POINT_LINE_HEIGHT,
   StopPointLine,
 } from "@/features/sessions/ActivityRecoveryLine";
+import { CompositionChronology } from "@/features/sessions/CompositionChronology";
 import { CompositionContextHeader, type CompositionView } from "@/features/sessions/CompositionContextHeader";
 import { CircuitFormatTimeline, movementShade } from "@/features/sessions/FormatTimelineFrame";
 import { FormatCard, formatCardSummary } from "@/features/sessions/FormatCard";
@@ -1056,6 +1057,9 @@ export function CompositionScreen({ sessionId = null, modal = false }: Compositi
   // l'étiquette pour l'instant ». L'Étiquette déjà affectée (`draft.labelId`) est conservée et réenregistrée telle quelle.]
   // D-641 (DSF §4) : affichage de la Composition — « Liste » par défaut, « Déroulé » : illustrations sur les cartes de format.
   const [compositionView, setCompositionView] = useState<CompositionView>("LIST");
+  // D-630 (03/12/2026 ; DSF § 8) : option Déroulé du contrôle — chronologie de la séance en lecture seule, à la place de la liste.
+  // L’état de la Liste (`compositionView`) est conservé pendant le Déroulé ; aucun effet sur le brouillon.
+  const [chronologyView, setChronologyView] = useState(false);
   // Q53 (9), décision de Hermann du 2026-10-18 : aucun avis textuel ni annonce VoiceOver pour
   // une Étiquette retirée encore affectée ; la pastille et la feuille restent inchangées.
   const [openOverlay, setOpenOverlay] = useState<OverlayKind | null>(null);
@@ -5026,6 +5030,11 @@ export function CompositionScreen({ sessionId = null, modal = false }: Compositi
         closeCircuitControls();
         setCompositionView(next);
       }}
+      chronology={chronologyView}
+      onChangeChronology={(next) => {
+        closeCircuitControls();
+        setChronologyView(next);
+      }}
       sessionDuration={sessionDuration}
       // [UI-FAB-01 (D-558, 24/11/2026) : « + Ajouter une activité » et le sablier « Ajouter un arrêt » quittent la zone de
       // contexte — bouton flottant « Créer » et menu Créer, ci-dessous.]
@@ -5148,6 +5157,11 @@ export function CompositionScreen({ sessionId = null, modal = false }: Compositi
        * inchangé — hors périmètre de cette correction (D ne s'applique
        * qu'aux sélecteurs numériques à roulette).
        */}
+      {chronologyView ? (
+        // D-630 : chronologie à la place de la liste (plus de rail, de cartes ni de bouton flottant) ; zone de contexte, total et
+        // action finale inchangés.
+        <CompositionChronology draft={draft} contentStyle={{ paddingBottom: actionZone.scrollReserve }} />
+      ) : (
       <CompositionViewContext.Provider value={compositionView}>
       <InlineExerciseEditorContext.Provider value={inlineEditorFor}>
       <StickyScrollContext.Provider value={stickyScroll}>
@@ -5720,6 +5734,7 @@ export function CompositionScreen({ sessionId = null, modal = false }: Compositi
       </StickyScrollContext.Provider>
       </InlineExerciseEditorContext.Provider>
       </CompositionViewContext.Provider>
+      )}
 
       {/*
        * CMP-06 (contre-recette iPhone, correction consolidée, 2026-09-03) :
@@ -5981,7 +5996,7 @@ export function CompositionScreen({ sessionId = null, modal = false }: Compositi
        * absent en consultation. Retour du focus après le placement (revue 6.3) : sur le bouton, qui porte désormais
        * « Ajouter un point d'arrêt ».
        */}
-      {readOnly ? null : (
+      {readOnly || chronologyView ? null : (
         <FloatingCreateButton
           variant="plus"
           accessibilityLabel={strings.shared.floatingCreate.openCreateMenu}

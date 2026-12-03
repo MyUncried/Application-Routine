@@ -24,56 +24,94 @@ export type ListTimelineView = "LIST" | "TIMELINE";
 export function ListTimelineToggle({
   value,
   onChange,
+  chronology = false,
+  onChangeChronology,
   listLabel,
   timelineLabel,
   accessibilityLabel,
+  condensedLabel,
+  illustratedLabel,
+  listHint,
+  chronologyHint,
   testID,
 }: {
+  /** Etat de la Liste : liste condensée (`LIST`) ou avec illustrations (`TIMELINE`), conservé pendant le Déroulé. */
   readonly value: ListTimelineView;
   readonly onChange: (view: ListTimelineView) => void;
+  /** D-630 : option Déroulé sélectionnée (chronologie de la séance). */
+  readonly chronology?: boolean;
+  readonly onChangeChronology?: (chronology: boolean) => void;
   readonly listLabel: string;
   readonly timelineLabel: string;
   readonly accessibilityLabel: string;
+  readonly condensedLabel?: string;
+  readonly illustratedLabel?: string;
+  readonly listHint?: string;
+  readonly chronologyHint?: string;
   readonly testID: string;
 }) {
   const timeline = value === "TIMELINE";
-  const toggle = () => onChange(timeline ? "LIST" : "TIMELINE");
+  // D-630 (DSF § 8) : deux options. Liste sélectionnée : toucher Liste alterne liste condensée / illustrations (symbole) ; Déroulé
+  // sélectionné : toucher Liste revient à la Liste dans son dernier état. Toucher Déroulé sélectionne la chronologie.
+  const pressList = () => (chronology ? onChangeChronology?.(false) : onChange(timeline ? "LIST" : "TIMELINE"));
+  const pressChronology = () => {
+    if (!chronology) onChangeChronology?.(true);
+  };
   return (
-    <Pressable
-      onPress={toggle}
-      accessibilityRole="switch"
-      accessibilityLabel={accessibilityLabel}
-      accessibilityState={{ checked: timeline }}
-      accessibilityValue={{ text: timeline ? timelineLabel : listLabel }}
-      hitSlop={{ top: TOUCH_SLOP, bottom: TOUCH_SLOP }}
-      style={styles.frame}
-      testID={testID}
-    >
-      <View style={styles.selected} pointerEvents="none" testID={`${testID}-selected`}>
-        <View style={styles.circle} testID={`${testID}-circle`}>
-          {timeline ? (
-            <View style={styles.symbol} testID={`${testID}-symbol-timeline`}>
-              <View style={[styles.line, { top: sym(1), width: sym(10) }]} />
-              <View style={[styles.block, { left: sym(1) }]} />
-              <View style={[styles.block, { left: sym(6.5) }]} />
-              <View style={[styles.line, { top: sym(9.5), width: sym(10) }]} />
-            </View>
-          ) : (
-            <View style={styles.symbol} testID={`${testID}-symbol-list`}>
-              {[2.25, 5.25, 8.25].map((top) => (
-                <View key={top} style={[styles.line, { top: sym(top), width: sym(9) }]} />
-              ))}
-            </View>
-          )}
-        </View>
-        <Text style={styles.listLabel} numberOfLines={1}>
+    <View accessibilityLabel={accessibilityLabel} style={styles.frame} testID={testID}>
+      <View
+        style={[styles.selected, chronology ? styles.selectedRight : null]}
+        pointerEvents="none"
+        testID={`${testID}-selected`}
+      />
+      <Pressable
+        onPress={pressList}
+        accessibilityRole="button"
+        accessibilityLabel={listLabel}
+        accessibilityState={{ selected: !chronology }}
+        {...(!chronology && condensedLabel !== undefined && illustratedLabel !== undefined ? { accessibilityValue: { text: timeline ? illustratedLabel : condensedLabel } } : {})}
+        {...(listHint !== undefined && !chronology ? { accessibilityHint: listHint } : {})}
+        hitSlop={{ top: TOUCH_SLOP, bottom: TOUCH_SLOP }}
+        style={[styles.listZone, chronology ? styles.listZoneChronology : null]}
+        testID={`${testID}-list`}
+      >
+        {chronology ? null : (
+          <View style={styles.circle} testID={`${testID}-circle`}>
+            {timeline ? (
+              <View style={styles.symbol} testID={`${testID}-symbol-timeline`}>
+                <View style={[styles.line, { top: sym(1), width: sym(10) }]} />
+                <View style={[styles.block, { left: sym(1) }]} />
+                <View style={[styles.block, { left: sym(6.5) }]} />
+                <View style={[styles.line, { top: sym(9.5), width: sym(10) }]} />
+              </View>
+            ) : (
+              <View style={styles.symbol} testID={`${testID}-symbol-list`}>
+                {[2.25, 5.25, 8.25].map((top) => (
+                  <View key={top} style={[styles.line, { top: sym(top), width: sym(9) }]} />
+                ))}
+              </View>
+            )}
+          </View>
+        )}
+        <Text style={[styles.listLabel, chronology ? styles.labelCentered : null]} numberOfLines={1} testID={`${testID}-list-label`}>
           {listLabel}
         </Text>
-      </View>
-      <Text style={styles.timelineLabel} numberOfLines={1} testID={`${testID}-timeline-label`}>
-        {timelineLabel}
-      </Text>
-    </Pressable>
+      </Pressable>
+      <Pressable
+        onPress={pressChronology}
+        accessibilityRole="button"
+        accessibilityLabel={timelineLabel}
+        accessibilityState={{ selected: chronology }}
+        {...(chronologyHint !== undefined && !chronology ? { accessibilityHint: chronologyHint } : {})}
+        hitSlop={{ top: TOUCH_SLOP, bottom: TOUCH_SLOP }}
+        style={[styles.chronologyZone, chronology ? styles.chronologyZoneSelected : null]}
+        testID={`${testID}-chronology`}
+      >
+        <Text style={[styles.timelineLabel, chronology ? styles.timelineLabelSelected : null]} numberOfLines={1} testID={`${testID}-timeline-label`}>
+          {timelineLabel}
+        </Text>
+      </Pressable>
+    </View>
   );
 }
 
@@ -109,7 +147,39 @@ const styles = StyleSheet.create({
     height: SELECTED.height,
     borderRadius: SELECTED.height / 2,
     backgroundColor: colors.background,
+  },
+  // D-630 (Figma `13819:24940`) : Déroulé sélectionné — pastille à droite (3 du bord), ombre légère.
+  selectedRight: {
+    left: LIST_TIMELINE_TOGGLE_SIZE.width - INSET - SELECTED.width,
+    shadowColor: "#000000",
+    shadowOpacity: 0.12,
+    shadowRadius: 3,
+    shadowOffset: { width: 0, height: 1 },
+  },
+  // Zone de Liste : la pastille (Liste sélectionnée), ou la partie gauche, libellé centré (Déroulé sélectionné).
+  listZone: {
+    width: INSET + SELECTED.width,
+    height: LIST_TIMELINE_TOGGLE_SIZE.height,
+    paddingLeft: INSET,
     flexDirection: "row",
+    alignItems: "center",
+  },
+  listZoneChronology: {
+    width: LIST_TIMELINE_TOGGLE_SIZE.width - INSET - SELECTED.width,
+    paddingLeft: 0,
+    justifyContent: "center",
+  },
+  // Zone de Déroulé : 10 après la pastille, marge droite 13 ; sélectionnée : libellé centré dans la pastille.
+  chronologyZone: {
+    flex: 1,
+    height: LIST_TIMELINE_TOGGLE_SIZE.height,
+    paddingLeft: 10,
+    paddingRight: 13,
+    justifyContent: "center",
+  },
+  chronologyZoneSelected: {
+    paddingLeft: 0,
+    paddingRight: INSET,
     alignItems: "center",
   },
   circle: {
@@ -148,14 +218,17 @@ const styles = StyleSheet.create({
     lineHeight: LABEL.lineHeight,
     color: colors.textPrimary,
   },
-  // Centré verticalement par le cadre (`alignItems: "center"`) ; 10 après la pastille, marge droite 13.
+  labelCentered: {
+    marginLeft: 0,
+  },
   timelineLabel: {
-    marginLeft: INSET + SELECTED.width + 10,
-    marginRight: 13,
     fontFamily: "Inter_400Regular",
     fontWeight: "400",
     fontSize: LABEL.fontSize,
     lineHeight: LABEL.lineHeight,
     color: colors.textSecondary,
+  },
+  timelineLabelSelected: {
+    color: colors.textPrimary,
   },
 });
