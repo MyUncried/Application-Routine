@@ -127,7 +127,13 @@ export function FormatCard({
         )}
       </Pressable>
       {timeline}
-      {expanded && children !== undefined ? <View testID={`${testID}-expanded`}>{children}</View> : null}
+      {/* Hermann, 03/12/2026 : « Appuyer dans la zone des paramètres globaux ne doit pas replier le format » — la zone dépliée garde
+          les touchers non pris par ses contrôles (ils ne remontent plus jusqu'à l'appui du bloc, qui repliait le format). */}
+      {expanded && children !== undefined ? (
+        <View onStartShouldSetResponder={() => true} testID={`${testID}-expanded`}>
+          {children}
+        </View>
+      ) : null}
     </View>
   );
 }
