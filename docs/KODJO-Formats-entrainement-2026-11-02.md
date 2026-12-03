@@ -639,7 +639,7 @@ Figma : modales de « 30/30 — Modale exercice », EMOM (standard, en alternanc
 
 Ces règles décrivent le contenu de la modale « Paramètres d'exécution » allégée.
 
-**Général.** Le clavier ne masque jamais le champ saisi ; « De chaque côté » : menu natif iOS ; « + Ajouter » devient « + Modifier » dès qu'un mouvement est choisi ; 5 mouvements au plus par format. Catalogue en modification : sélectionnés figés en haut (zone plafonnée à environ 40 % de la hauteur, défilement interne), liste qui défile dessous et disparaît derrière la zone figée, marge sous la dernière carte ; désélectionner une carte la libère.
+**Général.** Le clavier ne masque jamais le champ saisi ; « De chaque côté » : menu natif iOS ; « + Ajouter » devient « + Modifier » dès qu'un mouvement est choisi [Remplacé le 03/12/2026 (D-629) : plus de titre séparé ni de « + Modifier » ; une seule ligne d'action par tableau : « + Buy-in », « + Mouvements », « + Buy-out ».] ; 5 mouvements au plus par format. Catalogue en modification : sélectionnés figés en haut (zone plafonnée à environ 40 % de la hauteur, défilement interne), liste qui défile dessous et disparaît derrière la zone figée, marge sous la dernière carte ; désélectionner une carte la libère.
 
 | Format | Réglages d'exercice (ajouts à D-604) |
 |---|---|
@@ -1091,7 +1091,7 @@ Aucun token ajouté. Couleurs saisies en dur, à transformer en tokens si le dé
 
 Ces règles décrivent le contenu de la modale « Paramètres d'exécution » allégée.
 
-**Général.** Le clavier ne masque jamais le champ saisi ; « De chaque côté » : menu natif iOS ; « + Ajouter » devient « + Modifier » dès qu'un mouvement est choisi ; 5 mouvements au plus par format. Catalogue en modification : sélectionnés figés en haut (zone plafonnée à environ 40 % de la hauteur, défilement interne), liste qui défile dessous et disparaît derrière la zone figée, marge sous la dernière carte ; désélectionner une carte la libère.
+**Général.** Le clavier ne masque jamais le champ saisi ; « De chaque côté » : menu natif iOS ; « + Ajouter » devient « + Modifier » dès qu'un mouvement est choisi [Remplacé le 03/12/2026 (D-629) : plus de titre séparé ni de « + Modifier » ; une seule ligne d'action par tableau : « + Buy-in », « + Mouvements », « + Buy-out ».] ; 5 mouvements au plus par format. Catalogue en modification : sélectionnés figés en haut (zone plafonnée à environ 40 % de la hauteur, défilement interne), liste qui défile dessous et disparaît derrière la zone figée, marge sous la dernière carte ; désélectionner une carte la libère.
 
 | Format | Réglages d'exercice (ajouts à D-604) |
 |---|---|
