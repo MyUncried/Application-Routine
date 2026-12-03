@@ -1134,6 +1134,8 @@ Les noms avec barre oblique, par exemple `color/primary`, sont les noms physique
 | `color.cardsArchiveBorder` | `#D9D9D9` | PRE-8 (epic E, E.2) : bordure de la carte de Séance archivée du Catalogue ; Figma `color/cards/archive-border` (`6214:3625`) |
 | `color.catalogueSessionTitle` | `#14171C` | PRE-8 (epic E, E.2) : nom de la carte de Séance du Catalogue ; Figma `color/observed/14171c` |
 | `color.catalogueSessionMuted` | `#80858C` | PRE-8 (epic E, E.3) : en-têtes de conteneur et récupérations de la composition déployée ; Figma `color/observed/80858c` (`6214:3696`) |
+| `color.circuitDurationMuted` | `#ACAFC2` | D-640 (ex-D-620 de la branche docs, 02/12/2026) : durée totale d’un en-tête de Circuit, gris ton sur ton avec son fond, `rgb(172,175,194)` |
+| `color.cycleDurationMuted` | `#969AB6` | D-640 : durée totale d’un en-tête de Cycle, gris ton sur ton avec son fond, `rgb(150,154,182)` |
 | `color.border` | `#E0E3E8` | Bordure standard |
 | `color.divider` | `#E0E3E8` | Séparateurs et démarcation d’en-tête |
 | `color.disabled` | `#BEC2CC` | Fond d’action désactivée |
@@ -1271,6 +1273,7 @@ Le relevé du 06/10 comporte 51 styles. La correspondance code/Figma se fait par
 | `type.editableValue` | Semi Bold | `13` | `16` | `DSF / Forms / Valeur modifiable` `Texte=13` et valeur du stepper ; état `Grisé` = texte `color.disabled`, jamais une opacité de conteneur |
 | `type.parametersText` | Regular | `13` | `16` | Textes des modales « Paramètres d’exécution » (titres de ligne, options non sélectionnées, messages, en-têtes de tableau), titre de l’en-tête excepté ; options sélectionnées et valeurs en `type.editableValue`. Décision de Hermann du 28/11/2026 (registre ch. 07, D-447, complément du 28/11/2026). Cadres associés : `dimensions.parametersSheet` (champs et options 32, segmenté 38, marge 3, options de Mode et de Condition d’arrêt 94) |
 | `type.compactCardTitle` | Semi Bold | `15` | `18` | Titre d’une carte compacte imbriquée, notamment dans une Composition |
+| `type.containerCount` | Bold | `18` | `22` | D-638 (ex-D-618 de la branche docs, 02/12/2026) : chiffre de « N tours » (Circuit) et de « N passage(s) » (Cycle), à la taille de la durée |
 | `type.body` | Regular | `14` | `17` Auto ;20 si style explicite | Texte courant |
 | `type.label` | Medium | `14` | `17` Auto ;18 si style explicite | Libellé de champ ou valeur importante |
 | `type.button` | Semi Bold | `14` | `17` Auto ;18 si style explicite | Bouton principal et secondaire |

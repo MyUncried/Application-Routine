@@ -98,7 +98,9 @@ describe("point 2 — nature d'un Circuit porteur alignée sur la ligne", () => 
     renderHeader({ nature: "TOURS" });
     const menuBox = StyleSheet.flatten(screen.getByTestId("header-counter-adjective-target", { includeHiddenElements: true }).props.style);
     expect(carrierBox).toEqual(menuBox);
-    expect(carrierBox.paddingTop).toBeGreaterThan(0);
+    // [Décalage du contenu (`paddingTop`) dans la ligne d'en-tête — remplacé le 03/12/2026 : D-638 (ex-D-618 de la branche docs),
+    // la nature est sur la seconde ligne, sa cible ne déborde que vers le bas.]
+    expect(carrierBox.minHeight).toBeGreaterThan(0);
   });
 });
 

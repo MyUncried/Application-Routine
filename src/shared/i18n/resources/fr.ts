@@ -928,6 +928,8 @@ export const fr = {
           TOURS: "groupées",
           SERIES: "alternées",
         },
+        // D-638 (ex-D-618 de la branche docs, 02/12/2026) : seconde ligne de l’en-tête, « Séries groupées » / « Séries alternées ».
+        natureLinePrefix: "Séries",
         countAccessibilityLabel: "Nombre de tours",
         // PRE-6 (story 7.3, D-442) : boutons − et + du stepper, éléments accessibles distincts du
         // réglage « Nombre de tours ». PRE-9 B.1a : stepper révélé au toucher du nombre (RM-027).

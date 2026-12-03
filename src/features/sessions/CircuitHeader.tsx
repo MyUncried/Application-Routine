@@ -9,6 +9,7 @@ import {
   useWindowDimensions,
   type LayoutChangeEvent,
   type StyleProp,
+  type TextStyle,
   type ViewProps,
   type ViewStyle,
 } from "react-native";
@@ -143,7 +144,11 @@ function RenameField({ initial, onSubmit, style, testID }: { readonly initial: s
     </View>
   );
 }
-const NUMBER_TEXT = type.compactCardTitle;
+/**
+ * D-638 (ex-D-618 de la branche docs, décision de Hermann du 02/12/2026 ; DSF En-têtes de Circuit et de Cycle §1) : chiffre de
+ * « N tours » en Inter Bold 18 bleu, à la taille de la durée ; l'unité reste en 13. [`compactCardTitle` (Semi Bold 15) — remplacé.]
+ */
+const NUMBER_TEXT = type.containerCount;
 const UNIT_TEXT = type.editableValue;
 const DURATION_TEXT = type.cardDuration;
 /** Ligne des noms du Circuit replié (Figma `10744:20195` : Regular 12, texte primaire). */
@@ -157,7 +162,6 @@ const NAMES_TEXT = type.supporting;
  * l'autre.
  */
 const COUNTER_OFFSET = 103;
-const NUMBER_MIN_WIDTH = 18;
 /** Recette du 29/10 : nombre et unité contigus (Figma : écart 5). */
 const NUMBER_TO_UNIT_GAP = 5;
 
@@ -202,6 +206,8 @@ const TITLE_TO_COUNTER_GAP = spacing[8];
  */
 const TITLE_TO_CHEVRON_GAP = spacing[8];
 const COUNTER_TO_DURATION_GAP = spacing[8];
+/** D-638 : la seconde ligne (nature) commence à l'abscisse du nom, après le chevron et son écart. */
+const NATURE_LINE_INSET = dimensions.catalogueDisclosure.chevronDisplaySize + TITLE_TO_CHEVRON_GAP;
 
 /**
  * Exporté pour les tests de géométrie : cibles réelles et écarts, en points.
@@ -251,16 +257,16 @@ export function durationGrabProps(onLongPress: (() => void) | undefined) {
 type ContainerColumnWidths = { readonly fontScale: number; readonly counter: number; readonly duration: number };
 let measuredColumns: ContainerColumnWidths | null = null;
 
-/** Compteurs fermés de référence : nombre à deux chiffres, unité au pluriel, adjectif éventuel. */
+/**
+ * Compteurs fermés de référence : nombre à deux chiffres, unité au pluriel. [Adjectif de nature compris (« 99 tours · alternées »)
+ * — remplacé le 03/12/2026 : D-638 (ex-D-618 de la branche docs) place la nature sur la seconde ligne de l'en-tête ; la colonne
+ * du compteur ne réserve plus que « N tours » / « N passages ».]
+ */
 function counterReferences(): readonly { readonly unit: string; readonly adjective: string | null }[] {
   const s = strings.screens.composition;
-  const adjectives = [s.circuit.natureAdjective.TOURS, s.circuit.natureAdjective.SERIES];
-  const circuitUnits = [s.circuit.countUnit.plural, s.carrier.blockUnit.plural, s.carrier.roundUnit.plural];
-  return [
-    ...circuitUnits.flatMap((unit) => adjectives.map((adjective) => ({ unit, adjective }))),
-    { unit: s.carrier.seriesUnit.plural, adjective: s.carrier.inSequence },
-    { unit: s.cycle.countUnit.plural, adjective: null },
-  ];
+  return [s.circuit.countUnit.plural, s.carrier.blockUnit.plural, s.carrier.roundUnit.plural, s.carrier.seriesUnit.plural, s.cycle.countUnit.plural].map(
+    (unit) => ({ unit, adjective: null }),
+  );
 }
 
 // [Référence unique « ≈ 88 min 45 s » — remplacée le 08/11/2026 au soir : au format M′SS″ / Hh MM′ (Hermann : « Partout veut bien dire
@@ -568,6 +574,11 @@ export function containerMoveAccessibility(actions: ContainerMoveActions | undef
  * en gras, dans la cible du nombre et dans le stepper révélé ; adjectif en gras ; durée noire et en
  * gras ; noms en 12 (Figma) ; 68 = Circuit replié entier ; compteur à abscisse fixe 103.]
  *
+ * [D-638 (ex-D-618 de la branche docs, décision de Hermann du 02/12/2026 ; DSF En-têtes de Circuit et de Cycle §1) : l'en-tête
+ * passe sur deux lignes — ligne 1 : chevron, nom, « N tours » (chiffre Bold 18) et durée ; ligne 2 : la nature (« Séries
+ * groupées » / « Séries alternées », `CircuitNatureLine`). La durée est en gris ton sur ton (D-640). Le repos entre les tours
+ * n'est pas une information de l'en-tête. Replié : la ligne des noms reste sous la ligne de nature.]
+ *
  * Accessibilité, dans l'ordre de lecture : bouton « Circuit » (durée lue avec le nom, état
  * déplié / replié), puis, stepper révélé, bouton −, le réglage ajustable « Nombre de tours » (valeur
  * annoncée avec l'unité, incrémenter / décrémenter bornés, « activer » révèle ou referme le
@@ -660,18 +671,11 @@ export function CircuitHeader({
         )}
         <View style={[styles.counterSlot, columns.counter]} testID={`${testID}-counter-slot`}>
           <CircuitCounter
-            nature={nature}
             count={count}
             isOpen={isCounterOpen}
             onToggle={onOpenFormat ?? onToggleCounter}
             onChange={onChangeCount}
-            onOpenFormat={onOpenFormat}
             isInterrupted={isAttenuated || isChoicePending || !isCounterOpen}
-            isNatureMenuOpen={isNatureMenuOpen}
-            onOpenNatureMenu={onOpenNatureMenu}
-            onCloseNatureMenu={onCloseNatureMenu}
-            onSelectNature={onSelectNature}
-            natureFocusRequest={natureFocusRequest}
             externalRef={counterRef}
             carrier={carrier}
             testID={`${testID}-counter`}
@@ -710,7 +714,7 @@ export function CircuitHeader({
             style={columns.duration}
             testID={`${testID}-duration-open-format`}
           >
-            <Text style={styles.duration} numberOfLines={1} testID={`${testID}-duration`}>
+            <Text style={[styles.duration, styles.totalDuration]} numberOfLines={1} testID={`${testID}-duration`}>
               {duration}
             </Text>
           </Pressable>
@@ -718,7 +722,7 @@ export function CircuitHeader({
           /* Lue avec le nom (VoiceOver), elle est retirée de l'accessibilité ici. */
           <Text
             {...durationGrab}
-            style={[styles.duration, columns.duration, durationGrab.style]}
+            style={[styles.duration, styles.totalDuration, columns.duration, durationGrab.style]}
             numberOfLines={1}
             accessible={false}
             importantForAccessibility="no"
@@ -728,6 +732,18 @@ export function CircuitHeader({
           </Text>
         )}
       </View>
+      {/* D-638 (ex-D-618 de la branche docs) : seconde ligne, la nature (« Séries groupées » / « Séries alternées »). */}
+      <CircuitNatureLine
+        nature={nature}
+        carrier={carrier}
+        onOpenFormat={onOpenFormat}
+        isNatureMenuOpen={isNatureMenuOpen}
+        onOpenNatureMenu={onOpenNatureMenu}
+        onCloseNatureMenu={onCloseNatureMenu}
+        onSelectNature={onSelectNature}
+        natureFocusRequest={natureFocusRequest}
+        testID={`${testID}-counter`}
+      />
       {/*
        * [Recette du 29/10 (obs-3 b) : « la ligne des noms apparaît en fondu, avec le repli des cartes »
        * (`entering`, montée et démontée d'un coup) — remplacé par la recette iPhone n° 2 du 31/10/2026 :]
@@ -1087,59 +1103,130 @@ function useCountStepper(
   };
 }
 
-/** Adjectif de nature : texte bleu dans une boîte de 44 de haut, la cible du choix de nature. */
+/**
+ * D-638 (ex-D-618 de la branche docs, décision de Hermann du 02/12/2026 ; DSF En-têtes de Circuit et de Cycle §1) — nature : préfixe
+ * « Séries » puis l'adjectif en bleu (« Séries groupées » / « Séries alternées »), toute la ligne étant la cible du choix de nature.
+ * [Adjectif seul, bleu, dans une boîte de 44 de la ligne d'en-tête — remplacé.]
+ */
 function NatureAdjective({ nature, testID }: { nature: CircuitNature; testID: string }) {
   return (
     <View style={styles.adjectiveTarget} testID={`${testID}-target`}>
-      <Text style={styles.adjective} numberOfLines={1} testID={testID}>
-        {circuitNatureAdjective(nature)}
+      <Text style={styles.adjectivePrefix} numberOfLines={1} testID={`${testID}-prefix`}>
+        {`${strings.screens.composition.circuit.natureLinePrefix} `}
+        <Text style={styles.adjective} testID={testID}>
+          {circuitNatureAdjective(nature)}
+        </Text>
       </Text>
     </View>
   );
 }
 
-function CircuitCounter({
+/**
+ * D-638 (ex-D-618 de la branche docs) — seconde ligne de l'en-tête du Circuit : la nature, sous le nom (même abscisse que le texte
+ * « Circuit », après le chevron). Mêmes déclencheurs qu'auparavant sur la première ligne : menu natif de nature (`CircuitNatureMenu`)
+ * pour un Circuit standard ; page du format (D-608) pour un Circuit issu d'un format ; texte fixe pour un Circuit porteur (son adjectif
+ * propre, « à la suite », ou la nature). La cible déborde de la ligne vers le bas seulement (écart avant la première carte), jamais
+ * vers la ligne du nom : le toucher du nom reste au repli.
+ */
+function CircuitNatureLine({
   nature,
-  count,
-  isOpen,
-  onToggle,
-  onChange,
-  isInterrupted,
+  carrier,
+  onOpenFormat,
   isNatureMenuOpen,
   onOpenNatureMenu,
   onCloseNatureMenu,
   onSelectNature,
   natureFocusRequest,
-  externalRef,
-  carrier,
-  onOpenFormat,
   testID,
 }: {
+  nature: CircuitNature;
   carrier?: CarrierHeader;
   onOpenFormat?: (() => void) | undefined;
-  nature: CircuitNature;
-  count: number;
-  isOpen: boolean;
-  onToggle: () => void;
-  onChange: (count: number) => void;
-  isInterrupted: boolean;
   isNatureMenuOpen: boolean;
   onOpenNatureMenu: () => void;
   onCloseNatureMenu: () => void;
   onSelectNature: (nature: CircuitNature) => void;
   natureFocusRequest: number;
-  externalRef?: { current: View | null };
   testID: string;
 }) {
-  const t = strings.screens.composition.circuit;
   // Story 7.9 (revue) : la taille du texte (Dynamic Type) change aussi la largeur du déclencheur.
   const { fontScale } = useWindowDimensions();
   // Constat de Hermann du 08/11/2026 au soir (« Je note une petite régression d’affichage du type de circuit » ; « Le désalignement
   // disparaît lorsque je sélectionne un circuit ou un exercice. ») : au premier affichage, l'hôte natif du menu (`Host matchContents`)
-  // se mesurait avant la mise en page de son emplacement — l'adjectif remontait de la marge négative de l'emplacement (17). L'hôte est
-  // remonté une fois, après la première mise en page de l'emplacement, et remesuré dans une ligne en place (story 7.9, même mécanisme).
+  // se mesurait avant la mise en page de son emplacement. L'hôte est remonté une fois, après la première mise en page de
+  // l'emplacement, et remesuré dans une ligne en place (story 7.9, même mécanisme).
   const [isAdjectiveSlotLaidOut, setAdjectiveSlotLaidOut] = useState(false);
+  // Préfixe « Séries » devant l'adjectif de nature ; un porteur à adjectif propre (« à la suite ») l'affiche seul.
+  const fixedText = (adjectiveStyle: StyleProp<TextStyle>) =>
+    carrier?.adjective !== undefined ? (
+      <Text style={adjectiveStyle} numberOfLines={1} testID={`${testID}-adjective`}>
+        {carrier.adjective}
+      </Text>
+    ) : (
+      <Text style={[styles.adjectivePrefix, carrier !== undefined ? styles.carrierNature : null]} numberOfLines={1} testID={`${testID}-adjective-prefix`}>
+        {`${strings.screens.composition.circuit.natureLinePrefix} `}
+        <Text style={adjectiveStyle} testID={`${testID}-adjective`}>
+          {circuitNatureAdjective(nature)}
+        </Text>
+      </Text>
+    );
+  return (
+    <View style={styles.natureLine} testID={`${testID}-nature-line`}>
+      <View
+        style={styles.adjectiveSlot}
+        onLayout={isAdjectiveSlotLaidOut ? undefined : () => setAdjectiveSlotLaidOut(true)}
+        testID={`${testID}-adjective-slot`}
+      >
+        {onOpenFormat !== undefined ? (
+          // D-608 : Circuit issu d'un format — la nature ouvre la page du format (pas de menu de nature).
+          <Pressable onPress={onOpenFormat} accessibilityRole="button" style={styles.adjectiveTarget} testID={`${testID}-adjective-target`}>
+            {fixedText([styles.adjective, carrier !== undefined ? styles.carrierNature : null])}
+          </Pressable>
+        ) : carrier !== undefined ? (
+          // Nature fixée par le Format d'origine (§1) : texte, sans menu.
+          <View style={styles.adjectiveTarget} testID={`${testID}-adjective-target`}>
+            {fixedText([styles.adjective, styles.carrierNature])}
+          </View>
+        ) : (
+          <CircuitNatureMenu
+            nature={nature}
+            trigger={<NatureAdjective nature={nature} testID={`${testID}-adjective`} />}
+            // Story 7.9 (j6d-5) : le déclencheur suit son texte — l'hôte natif est remesuré à chaque
+            // changement d'adjectif (« groupées » / « alternées ») ou de taille de texte.
+            triggerLayoutKey={`${circuitNatureAdjective(nature)}@${fontScale}${isAdjectiveSlotLaidOut ? "#placed" : ""}`}
+            isOpen={isNatureMenuOpen}
+            onOpen={onOpenNatureMenu}
+            onClose={onCloseNatureMenu}
+            onSelect={onSelectNature}
+            focusRequest={natureFocusRequest}
+            testID={`${testID}-nature`}
+          />
+        )}
+      </View>
+    </View>
+  );
+}
 
+function CircuitCounter({
+  count,
+  isOpen,
+  onToggle,
+  onChange,
+  isInterrupted,
+  externalRef,
+  carrier,
+  testID,
+}: {
+  carrier?: CarrierHeader;
+  count: number;
+  isOpen: boolean;
+  onToggle: () => void;
+  onChange: (count: number) => void;
+  isInterrupted: boolean;
+  externalRef?: { current: View | null };
+  testID: string;
+}) {
+  const t = strings.screens.composition.circuit;
   return (
     <View style={styles.counter} testID={`${testID}-row`}>
       {carrier !== undefined && carrier.unit === null ? (
@@ -1164,60 +1251,6 @@ function CircuitCounter({
         counterTestID={testID}
       />
       )}
-      {/* Le point médian n'est pas interactif ni annoncé. */}
-      <Text
-        style={styles.separator}
-        numberOfLines={1}
-        accessible={false}
-        importantForAccessibility="no"
-        testID={`${testID}-separator`}
-      >
-        {` ${MIDDLE_DOT} `}
-      </Text>
-      <View
-        style={styles.adjectiveSlot}
-        onLayout={isAdjectiveSlotLaidOut ? undefined : () => setAdjectiveSlotLaidOut(true)}
-        testID={`${testID}-adjective-slot`}
-      >
-        {onOpenFormat !== undefined ? (
-          // D-608 : Circuit issu d'un format — l'adjectif ouvre la page du format (pas de menu de nature).
-          <Pressable
-            onPress={onOpenFormat}
-            accessibilityRole="button"
-            style={styles.adjectiveTarget}
-            testID={`${testID}-adjective-target`}
-          >
-            <Text style={[styles.adjective, carrier !== undefined ? styles.carrierNature : null]} numberOfLines={1} testID={`${testID}-adjective`}>
-              {carrier?.adjective ?? circuitNatureAdjective(nature)}
-            </Text>
-          </Pressable>
-        ) : carrier !== undefined ? (
-          // Nature fixée par le Format d'origine (§1) : texte, sans menu. Recette iPhone n° 3 du 03/11/2026
-          // (autres constats, Hermann : « le texte "groupé" n'est plus aligné verticalement avec les autres
-          // champs de la ligne ») : posé dans la même boîte de 44 que l'adjectif du menu (`adjectiveTarget` :
-          // contenu décalé de `TARGET_CONTENT_OFFSET`), il retrouve la ligne du compteur et de la durée —
-          // seul dans l'emplacement aux marges négatives, il remontait de 17.
-          <View style={styles.adjectiveTarget} testID={`${testID}-adjective-target`}>
-            <Text style={[styles.adjective, styles.carrierNature]} numberOfLines={1} testID={`${testID}-adjective`}>
-              {carrier.adjective ?? circuitNatureAdjective(nature)}
-            </Text>
-          </View>
-        ) : (
-        <CircuitNatureMenu
-          nature={nature}
-          trigger={<NatureAdjective nature={nature} testID={`${testID}-adjective`} />}
-          // Story 7.9 (j6d-5) : le déclencheur suit son texte — l'hôte natif est remesuré à chaque
-          // changement d'adjectif (« groupées » / « alternées ») ou de taille de texte.
-          triggerLayoutKey={`${circuitNatureAdjective(nature)}@${fontScale}${isAdjectiveSlotLaidOut ? "#placed" : ""}`}
-          isOpen={isNatureMenuOpen}
-          onOpen={onOpenNatureMenu}
-          onClose={onCloseNatureMenu}
-          onSelect={onSelectNature}
-          focusRequest={natureFocusRequest}
-          testID={`${testID}-nature`}
-        />
-        )}
-      </View>
     </View>
   );
 }
@@ -1510,10 +1543,12 @@ const styles = StyleSheet.create({
     marginBottom: 0 - TARGET_OVERFLOW_BELOW_STEPPER, // 0 - x : jamais −0
     paddingTop: TARGET_CONTENT_OFFSET,
   },
+  // D-639 (ex-D-619 de la branche docs) : « N passage(s) » et « N tours » ont le même bord gauche, sur le chiffre ; le texte
+  // s'étend vers la droite à deux chiffres. [Chiffre calé à droite dans une largeur de deux chiffres (`NUMBER_MIN_WIDTH`, recette
+  // du 29/10) — remplacé.]
   number: {
     ...NUMBER_TEXT,
-    minWidth: NUMBER_MIN_WIDTH,
-    textAlign: "right",
+    textAlign: "left",
     color: colors.primary,
   },
   unit: {
@@ -1526,19 +1561,34 @@ const styles = StyleSheet.create({
     ...UNIT_TEXT,
     color: colors.textPrimary,
   },
+  // D-638 : seconde ligne, sous le nom (après le chevron), hauteur de son texte.
+  natureLine: {
+    minHeight: UNIT_TEXT.lineHeight,
+    flexDirection: "row",
+    alignItems: "flex-start",
+    paddingLeft: NATURE_LINE_INSET,
+  },
+  // D-638 : la cible déborde vers le bas seulement, dans l'écart de 9 avant la première carte (jamais sur la ligne du nom).
   adjectiveSlot: {
-    flexShrink: 0,
-    marginTop: -TARGET_OVERFLOW_ABOVE_ROW,
+    flexShrink: 1,
+    minWidth: 0,
     marginBottom: -TARGET_OVERFLOW_BELOW_ROW,
   },
   adjectiveTarget: {
-    minHeight: STEP_TOUCH_TARGET,
-    justifyContent: "center",
-    paddingTop: TARGET_CONTENT_OFFSET,
+    minHeight: UNIT_TEXT.lineHeight + TARGET_OVERFLOW_BELOW_ROW,
+    justifyContent: "flex-start",
+  },
+  adjectivePrefix: {
+    ...UNIT_TEXT,
+    color: colors.textPrimary,
   },
   adjective: {
     ...UNIT_TEXT,
     color: colors.primary,
+  },
+  // D-640 (ex-D-620 de la branche docs) : durée totale d'un Circuit, gris ton sur ton avec son fond (les cartes restent en noir).
+  totalDuration: {
+    color: colors.circuitDurationMuted,
   },
   // PRE-9 C.4 : Circuit porteur — nature fixée (texte, sans menu) ; durée portée par le Circuit.
   carrierNature: {

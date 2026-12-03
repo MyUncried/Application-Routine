@@ -1191,7 +1191,8 @@ describe("CompositionScreen — Phase 2 Shell Foundation (CMP-01/02/03/04/05/06,
     renderScreenWithDraft([anActivity("circuit-member", "IN_TOUR")]);
 
     const digit = screen.getByTestId("composition-circuit-header-counter-value");
-    expect(StyleSheet.flatten(digit.props.style)).toMatchObject({ fontSize: 15, color: colors.primary });
+    // [Nombre bleu 15 — remplacé le 03/12/2026 : D-638 (ex-D-618 de la branche docs), chiffre en Inter Bold 18.]
+    expect(StyleSheet.flatten(digit.props.style)).toMatchObject({ fontSize: 18, fontWeight: "700", color: colors.primary });
     expect(StyleSheet.flatten(screen.getByTestId("composition-circuit-header-counter").props.style)).toMatchObject({
       minWidth: 44,
       minHeight: 44,
