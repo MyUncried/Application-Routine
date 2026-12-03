@@ -3548,3 +3548,11 @@ Décision de Hermann du 03/12/2026, classe B, qui tranche **ARB-27** (restait ou
 - [Remplace le refus provisoire d'ARB-27 : « jamais un Exercice formaté », D-451 / B.4b.]
 - Aucun changement de stockage ni de calcul.
 
+## Composition — la carte d'exercice se déplie dans la liste (03/12/2026) — D-627
+
+Décision de Hermann (écrans Figma « Exercice libre déplié, séries variables / identiques », « Paramètres avancés dépliés », « Format … déplié »), consignée le 03/12/2026, classe B.
+
+- **D-627.** Dans la Composition, les paramètres d'exécution d'un exercice s'éditent **dans la carte, qui se déplie dans la liste**, à la place de la feuille de paramètres. Les champs, leurs règles, les calculs et le stockage sont **ceux de la feuille existante** (Mode, Condition d'arrêt, Phases du mouvement, Séries identiques / variables et leur tableau, Récupération, Paramètres avancés : de chaque côté, cadence). Seul change le conteneur : la carte dépliée remplace la feuille.
+- Le contenu exact et la mise en page du dépliage sont ceux des écrans de référence. La carte repliée reste la carte D-617.
+- Aucun changement de stockage ni de calcul.
+
