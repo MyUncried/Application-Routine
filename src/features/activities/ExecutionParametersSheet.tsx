@@ -402,6 +402,11 @@ export type ExecutionParametersSheetProps = {
    */
   readonly presentation?: "default" | "compositionCard" | "page" | "inline";
   /**
+   * Hermann, 03/12/2026 (affichage) : « Retirer le cadre gris qui entoure les paramètres d'exécution d'un mouvement » — mouvement
+   * déployé dans un format déplié : lignes sans cadre gris (ni fond, ni contour, ni arrondi). Hôte : `FormatModelScreen` en place.
+   */
+  readonly frameless?: boolean;
+  /**
    * D-608 (D-573 point 5) : lien « Changer » du cadre Mouvement de l'exercice libre — retour au choix du mouvement. Absent : lien
    * non rendu. Ignoré hors `freeFormat`.
    */
@@ -764,6 +769,7 @@ export function ExecutionParametersSheet({
   onApply,
   onCancel,
   presentation = "default",
+  frameless = false,
   phasesToVerify,
   recovery,
   profileDefaultsPending = false,
@@ -3317,6 +3323,7 @@ export function ExecutionParametersSheet({
   const frameStyle = (frame: JoinedFrame) => [
     styles.frame,
     freeFormat ? styles.freeFrame : null,
+    frameless ? styles.frameNone : null,
     frame === firstFrame ? null : styles.frameJoinedTop,
     frame === lastFrame ? null : styles.frameJoinedBottom,
   ];
@@ -5511,6 +5518,12 @@ const styles = StyleSheet.create({
     borderRadius: FRAME_RADIUS,
     paddingHorizontal: GROUP_PADDING,
     paddingVertical: spacing[4],
+  },
+  // Hermann, 03/12/2026 : mouvement déployé d'un format — sans cadre gris.
+  frameNone: {
+    backgroundColor: "transparent",
+    borderWidth: 0,
+    borderRadius: 0,
   },
   // Cadres espacés de 8 (FR-26).
   frameSpaced: {

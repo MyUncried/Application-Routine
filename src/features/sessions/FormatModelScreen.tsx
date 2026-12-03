@@ -3120,6 +3120,8 @@ export function FormatModelScreen({ stage: initialStage, model: chosenModel, onC
         // D-642 (Hermann, 03/12/2026 : « Non fait : le dépliage des formats dans la liste. Fais le ! » ; Figma `13705:24401`) : format
         // déplié en place — le mouvement se déploie dans la carte du format (mêmes lignes que la modale), plus de voile ni de ✕ / ✓.
         presentation={inline !== undefined ? "inline" : "compositionCard"}
+        // Hermann, 03/12/2026 (affichage) : « Retirer le cadre gris qui entoure les paramètres d'exécution d'un mouvement ».
+        frameless={inline !== undefined}
         recovery={{
           seconds: exercise.postActivityRecoverySeconds,
           onApply: (seconds) => {
