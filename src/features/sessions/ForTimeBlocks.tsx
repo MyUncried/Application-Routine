@@ -7,7 +7,7 @@ import type { Movement } from "@/domain/activities/Movement";
 import { forTimeBlockSeries, movementRole, type ModelAnswers, type ModelMovement, type MovementValues } from "@/domain/sessions/formatModels";
 import { MediaPreview, firstMediaPreviewSource, useMediaUriResolver } from "@/features/activities/MediaPreview";
 import { SwipeActionsRow } from "@/features/activities/SwipeActionsRow";
-import { ChargeValue, TABLE_LAYOUT, TableCell, cellKey, valueText, type CellBinding } from "@/features/sessions/FormatTables";
+import { ChargeValue, TABLE_LAYOUT, TableCell, cellKey, useTableHeader, valueText, type CellBinding } from "@/features/sessions/FormatTables";
 import { strings } from "@/shared/i18n";
 import { colors, type } from "@/shared/ui/tokens";
 import { valueFieldColors } from "@/shared/ui/valueField";
@@ -335,9 +335,11 @@ function BlockHeader({
   readonly testID: string;
   readonly children?: React.ReactNode;
 }) {
+  // Hermann, 03/12/2026 : bande d'en-tête à la hauteur Figma dans le format déplié en place (`TableHeaderHeightContext`).
+  const tableHead = useTableHeader();
   return (
-    <View style={styles.header}>
-      <Text style={styles.title} accessibilityRole="header" testID={`${testID}-title`}>
+    <View style={[styles.header, { height: BLOCK.headerHeight + 2 * tableHead.delta }]}>
+      <Text style={[styles.title, { top: 8 + tableHead.delta }]} accessibilityRole="header" testID={`${testID}-title`}>
         {title}
       </Text>
       <Pressable
@@ -347,7 +349,7 @@ function BlockHeader({
         accessibilityRole="button"
         accessibilityLabel={`${title}, ${addText}`}
         accessibilityState={{ disabled: addDisabled }}
-        style={[styles.add, { left: addLeft }]}
+        style={[styles.add, { left: addLeft, top: 8 + tableHead.delta }]}
         testID={`${testID}-link`}
       >
         <Text style={[styles.addText, addDisabled ? styles.addDisabled : null]}>{addText}</Text>
@@ -391,6 +393,7 @@ export function SeriesBlock({
   readonly cell: CellBinding;
   readonly testID: string;
 }) {
+  const tableHead = useTableHeader();
   const empty = rows.length === 0;
   const { gesture, moved, lifted, dragging } = useRowDrag(rows, kit, testID);
   const columns = Array.from({ length: count }, (_, at) => at);
@@ -466,10 +469,10 @@ export function SeriesBlock({
             >
               <View>
                 {s === 0 ? (
-                <View style={styles.headLine} testID={`${testID}-head`}>
+                <View style={[styles.headLine, { height: BLOCK.headerHeight + 2 * tableHead.delta }]} testID={`${testID}-head`}>
                   {columns.map((at) => (
                     <View key={at} style={styles.column}>
-                      <Text style={styles.headText} numberOfLines={1} testID={`${testID}-head-${at}`}>
+                      <Text style={[styles.headText, { marginTop: 8 + tableHead.delta }]} numberOfLines={1} testID={`${testID}-head-${at}`}>
                         {heading(at)}
                       </Text>
                     </View>
@@ -491,7 +494,7 @@ export function SeriesBlock({
             ) : null}
             <View style={styles.gutter}>
               {s === 0 ? (
-              <View style={styles.header}>
+              <View style={[styles.header, { height: BLOCK.headerHeight + 2 * tableHead.delta }]}>
                 {count > VISIBLE_COLUMNS && !atEnd ? (
                   <View style={styles.triangle} accessibilityElementsHidden importantForAccessibility="no" testID={`${testID}-more`} />
                 ) : null}
@@ -548,6 +551,7 @@ export function DimensionBlock({
   readonly columns: (row: BlockRow) => readonly React.ReactNode[];
   readonly testID: string;
 }) {
+  const tableHead = useTableHeader();
   const empty = rows.length === 0;
   const { gesture, moved, lifted, dragging } = useRowDrag(rows, kit, testID);
   const segments = rowSegments(rows, kit);
@@ -569,10 +573,10 @@ export function DimensionBlock({
         {empty ? null : (
           <View style={styles.dimensions}>
             {s === 0 ? (
-            <View style={styles.headLine} testID={`${testID}-head`}>
+            <View style={[styles.headLine, { height: BLOCK.headerHeight + 2 * tableHead.delta }]} testID={`${testID}-head`}>
               {heads.map((head, at) => (
                 <View key={at} style={styles.column}>
-                  <Text style={[styles.headText, lastAlignRight && at === heads.length - 1 ? styles.headTextRight : null]} numberOfLines={1} testID={`${testID}-head-${at}`}>
+                  <Text style={[styles.headText, { marginTop: 8 + tableHead.delta }, lastAlignRight && at === heads.length - 1 ? styles.headTextRight : null]} numberOfLines={1} testID={`${testID}-head-${at}`}>
                     {head}
                   </Text>
                 </View>

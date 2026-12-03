@@ -105,6 +105,7 @@ import {
   ChargeValue,
   TABLE_LAYOUT,
   TableCell,
+  TableHeaderHeightContext,
   cellKey,
   formatLoad,
   formatPrimeDuration,
@@ -175,7 +176,9 @@ const VALUE_COLOR = "#0508E5";
 const PANEL = "#F9FAFC";
 const SEPARATOR = "#E0E3E8";
 /** Retrait du cadre à liseré du tableau des mouvements dans le format déplié en place (Hermann, 03/12/2026). */
-const INLINE_TABLE_INSET = 8;
+const INLINE_TABLE_INSET = 10;
+/** Bande d'en-tête du tableau des mouvements dans le format déplié en place (Figma `13638:24367`, 32). */
+const INLINE_TABLE_HEADER_HEIGHT = 32;
 const LABEL = "#141414";
 const SECTION = "#595E66";
 /** Invite de la recherche du mode catalogue, gris clair (demande de Hermann du 05/11/2026, soir). */
@@ -2113,6 +2116,9 @@ export function FormatModelScreen({ stage: initialStage, model: chosenModel, onC
             à sa place (marge négative égale au retrait + liseré), traits rognés au cadre. */}
         {inline !== undefined ? (
           <View style={styles.inlineTableFrame} testID="format-inline-table-frame">
+            {/* Hermann, 03/12/2026 : « La couleur de fond du tableau doit être blanche. La hauteur de la première ligne doit respecter les
+                dimensions de Figma » — fond blanc, bande d'en-tête de 32 (Figma `13638:24367`), cadre à 10 des bords (`13638:24368`). */}
+            <TableHeaderHeightContext.Provider value={INLINE_TABLE_HEADER_HEIGHT}>
             <View style={styles.inlineTableContent}>
               {model === "FOR_TIME" ? (
                 forTimeBlocks()
@@ -2122,6 +2128,7 @@ export function FormatModelScreen({ stage: initialStage, model: chosenModel, onC
                 </View>
               )}
             </View>
+            </TableHeaderHeightContext.Provider>
           </View>
         ) : model === "FOR_TIME" ? (
           forTimeBlocks()
@@ -3269,7 +3276,7 @@ function genericDuration(model: FormatModelKey, answers: ModelAnswers, format: (
 const styles = StyleSheet.create({
   // D-642 (03/12/2026) : format déplié en place dans la Composition — contenu dans le flux de la liste, sans feuille.
   inlineRoot: { paddingBottom: 8 },
-  inlineTableFrame: { marginHorizontal: INLINE_TABLE_INSET, borderWidth: 1, borderColor: SEPARATOR, borderRadius: 12, overflow: "hidden" },
+  inlineTableFrame: { marginHorizontal: INLINE_TABLE_INSET, borderWidth: 1, borderColor: SEPARATOR, borderRadius: 12, overflow: "hidden", backgroundColor: "#FFFFFF" },
   inlineTableContent: { marginHorizontal: -(INLINE_TABLE_INSET + 1) },
   // Recette du 29/11/2026 (lot 24) : voile de la proposition d'arrondi, au-dessus du clavier ; carte centrée.
   roundingBackdrop: {

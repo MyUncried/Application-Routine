@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { createContext, useContext, useEffect, useRef, useState } from "react";
 import { Animated, Pressable, ScrollView, StyleSheet, Text, TextInput, View, type StyleProp, type TextStyle, type ViewStyle } from "react-native";
 
 import { formatPrimeDuration } from "@/domain/activities/durationFormat";
@@ -65,6 +65,19 @@ const LOAD_EMPTY = "#999EA8";
  * (`SERIES_ROW_PADDING = 6`, `SERIES_LINE_GAP = 4`, `SERIES_SUBTITLE_HEIGHT = 16`, charge dans un cadre de 24) ; colonne Unité
  * (tableau des séries) et colonne Charge (tableaux à une ligne par mouvement).]
  */
+/**
+ * Hermann, 03/12/2026 (affichage) : « La hauteur de la première ligne doit respecter les dimensions de Figma » — format déplié en place
+ * dans la Composition : bande d'en-tête de 32 (Figma `13638:24367`), libellés recentrés. Ailleurs : 28 (inchangé).
+ */
+export const TableHeaderHeightContext = createContext<number>(28);
+
+/** Hauteur de la bande d'en-tête courante et position haute de ses libellés (centrés comme à 28). */
+export function useTableHeader(): { readonly height: number; readonly textTop: number; readonly delta: number } {
+  const height = useContext(TableHeaderHeightContext);
+  const delta = (height - TABLE_LAYOUT.headerHeight) / 2;
+  return { height, textTop: TABLE_LAYOUT.headerTextTop + delta, delta };
+}
+
 export const TABLE_LAYOUT = {
   columnWidth: 44,
   columnGap: 12,
@@ -516,9 +529,10 @@ function unitWordOf(mode: ExecutionMode | undefined, undecided = false): string 
  * « Par tour ») déborde également des deux côtés.
  */
 function HeadCell({ label }: { readonly label: string }) {
+  const head = useTableHeader();
   return (
     <View style={styles.column}>
-      <Text style={[styles.headText, styles.headCentered]} numberOfLines={1}>
+      <Text style={[styles.headText, styles.headCentered, { top: head.textTop }]} numberOfLines={1}>
         {label}
       </Text>
     </View>
@@ -680,10 +694,11 @@ export function ChargeValue({
 
 /** En-tête d'un tableau à une ligne par mouvement : « Mouvement » à x = 16, titres centrés sur leurs colonnes. */
 function MovementTableHeader({ heads }: { readonly heads: readonly string[] }) {
+  const head = useTableHeader();
   return (
-    <View style={styles.header}>
+    <View style={[styles.header, { height: head.height }]}>
       <View style={styles.nameArea}>
-        <Text style={[styles.headText, styles.headName]} numberOfLines={1}>
+        <Text style={[styles.headText, styles.headName, { top: head.textTop }]} numberOfLines={1}>
           {t().table.movement}
         </Text>
       </View>
@@ -1156,6 +1171,7 @@ export function SeriesTable({
   readonly overflow?: readonly { readonly index: number; readonly column: number }[];
   readonly cell: CellBinding;
 }) {
+  const tableHead = useTableHeader();
   const tt = t().table;
   const reduceMotion = useReduceMotion();
   const columns = Array.from({ length: count }, (_, index) => index);
@@ -1246,9 +1262,9 @@ export function SeriesTable({
         {/* Recette du 08/11/2026 après-midi (c-emom-recap, Hermann : « Le titre mouvement n'est pas correctement aligné ») : le titre,
             positionné en absolu, ignorait la marge gauche de 16 de son conteneur (x = 0 au lieu de 16) ; il est désormais dans une zone
             au retrait de 16, comme les noms. */}
-        <View style={styles.seriesNamesHeader} testID={`${prefix}-head-zone-outer`}>
+        <View style={[styles.seriesNamesHeader, { height: tableHead.height }]} testID={`${prefix}-head-zone-outer`}>
           <View style={styles.seriesHeadName} testID={`${prefix}-head-zone`}>
-            <Text style={[styles.headText, styles.headName]} numberOfLines={1} testID={`${prefix}-head-name`}>
+            <Text style={[styles.headText, styles.headName, { top: tableHead.textTop }]} numberOfLines={1} testID={`${prefix}-head-name`}>
               {title ?? tt.movement}
             </Text>
           </View>
@@ -1292,7 +1308,7 @@ export function SeriesTable({
         testID={`${prefix}-series`}
       >
         <View>
-          <View style={styles.seriesHeadLine} testID={`${prefix}-head`}>
+          <View style={[styles.seriesHeadLine, { height: tableHead.height }]} testID={`${prefix}-head`}>
             {columns.map((at) => (
               <HeadCell key={at} label={heading(at)} />
             ))}
