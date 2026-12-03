@@ -1,6 +1,6 @@
 # DSF — En-têtes de Circuit et de Cycle, repos entre les tours, contrôle Liste / Déroulé, clavier de saisie des séries (02/12/2026, D-618 à D-622)
 
-Décisions de Hermann du 02/12/2026 (classe B), prises sur les écrans Figma « Proposition 1a, 1b, 9a, 9b, 4 et 5 » (page Prototype MVP, rangée y = 8300), qui remplacent les anciens écrans de Composition (archivés dans la section « Archive — Composition et formats avant refonte »). Registre : ch07, « Composition — circuits, cycles, Liste / Déroulé et clavier (02/12/2026) ». Les règles de calcul des durées, des tours et des passages sont inchangées.
+Décisions de Hermann du 02/12/2026 (classe B), prises sur les écrans Figma « Exercice, format et circuit repliés » (déroulé affiché / masqué), « Format EMOM déplié dans un circuit » (mouvement déployé ou non), « Nombre de séries : clavier numérique » et « Répétitions : clavier numérique » (page Prototype MVP, rangée des écrans de Composition ; ces écrans portaient auparavant le nom « Proposition 1a, 1b, 9a, 9b, 4 et 5 »), qui remplacent les anciens écrans de Composition (archivés dans la section « Archive — Composition et formats avant refonte »). Registre : ch07, « Composition — circuits, cycles, Liste / Déroulé et clavier (02/12/2026) ». Les règles de calcul des durées, des tours et des passages sont inchangées.
 
 ## 1. En-tête de Circuit (D-618)
 
@@ -29,7 +29,7 @@ Dans la zone de contexte de « Composer une séance », la puce Étiquette est r
 ## 5. Saisie des séries au clavier : Propositions 4 et 5 (D-622)
 
 - Le clavier est le bloc déjà défini « Clavier natif avec barre de navigation » (clavier numérique iOS + barre Précédent / Suivant / Fermer), réutilisé tel quel. La feuille, le voile et la barre d'action du bas sont retirés de l'écran : le contenu est remonté de 56 pt pour que le champ saisi reste au-dessus de la barre du clavier. La hauteur de la zone de contexte n'est pas modifiée.
-- Proposition 4 : focus sur « Séries » ; Proposition 5 : même écran, focus sur « Répétitions » (cellule de 62 × 28, fond `#E3E8FC`, trait bleu de 2 pt).
+- « Nombre de séries : clavier numérique » : focus sur « Séries » ; « Répétitions : clavier numérique » : même écran, focus sur « Répétitions » (cellule de 62 × 28, fond `#E3E8FC`, trait bleu de 2 pt).
 - Barre du clavier : quatre emplacements égaux de 94,5 pt ((402 − 24) / 4), marges de 12. « ← Précédent » occupe l'emplacement 2, « Suivant → » l'emplacement 3, « Fermer » l'emplacement 4 ; l'emplacement 1 reste vide. Ce quadrillage est celui du bloc de référence et des deux Propositions ; les barres des écrans de format (AMRAP, Progression), déjà développées, ne changent pas.
 - Le choix définitif du clavier (iOS ou clavier propre) n'est pas arbitré ; on garde le clavier iOS.
 
