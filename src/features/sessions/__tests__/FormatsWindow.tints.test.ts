@@ -1,6 +1,6 @@
 import { describe, expect, it } from "@jest/globals";
 
-import { formatModelColors, formatModelLightColor, formatModelTint, type FormatTintKey } from "@/features/sessions/FormatsWindow";
+import { FREE_EXERCISE_HEADER, formatModelColors, formatModelLightColor, formatModelTint, type FormatTintKey } from "@/features/sessions/FormatsWindow";
 
 /**
  * D-646 (ex-D-629, Hermann, 03/12/2026) — jetons de teinte par format et de l'exercice libre (tableau du prompt « Formats —
@@ -18,13 +18,18 @@ const EXPECTED: readonly (readonly [FormatTintKey, string, string, string, strin
   ["PROGRESSION", "#FEFBF6", "#FCF7EE", "#F6E6C8", "#A9843D"],
   ["SUPERSET", "#F6FBFC", "#EFF8FA", "#C9E9ED", "#4E8D97"],
   ["HIIT", "#FAFCF5", "#F6F9ED", "#E1ECC2", "#89A442"],
-  ["FREE_EXERCISE", "#F8F9FC", "#EEF0F5", "#DDE4F8", "#3B56AB"],
+  // Hermann, 03/12/2026 : brun-taupe. [D-629 : #F8F9FC, #EEF0F5, #DDE4F8, #3B56AB — remplacé.]
+  ["FREE_EXERCISE", "#FAF8F6", "#F4EFEA", "#E3D8CC", "#7A5C45"],
 ];
 
 describe("formatModelTint (D-646)", () => {
   it.each(EXPECTED)("%s : light %s, params %s, tint %s, dark %s", (key, light, params, tint, dark) => {
     expect(formatModelTint(key)).toEqual({ light, params, tint, dark });
     if (key !== "FREE_EXERCISE") expect(formatModelLightColor(key)).toBe(light);
+  });
+
+  it("en-tête de la carte d'exercice (brun-taupe, 03/12/2026)", () => {
+    expect(FREE_EXERCISE_HEADER).toBe("#EEE7E0");
   });
 
   it("background et band existants inchangés (À l'échec reste pêche)", () => {

@@ -321,8 +321,16 @@ const FORMAT_TINTS: Readonly<Record<FormatTintKey, FormatTint>> = {
   PROGRESSION: { light: "#FEFBF6", params: "#FCF7EE", tint: "#F6E6C8", dark: "#A9843D" },
   SUPERSET: { light: "#F6FBFC", params: "#EFF8FA", tint: "#C9E9ED", dark: "#4E8D97" },
   HIIT: { light: "#FAFCF5", params: "#F6F9ED", tint: "#E1ECC2", dark: "#89A442" },
-  FREE_EXERCISE: { light: "#F8F9FC", params: "#EEF0F5", tint: "#DDE4F8", dark: "#3B56AB" },
+  // Hermann, 03/12/2026 : « Exercice libre, éventuellement dans les teintes marron ? » puis « oui » (brun-taupe). [D-629 : light
+  // #F8F9FC, params #EEF0F5, tint #DDE4F8, dark #3B56AB — remplacé.]
+  FREE_EXERCISE: { light: "#FAF8F6", params: "#F4EFEA", tint: "#E3D8CC", dark: "#7A5C45" },
 };
+
+/**
+ * Hermann, 03/12/2026 (brun-taupe) : en-tête de la carte d'exercice de la Composition, équivalent pour l'exercice libre du
+ * `background` d'un format (en-tête de la carte de format). [Jeton `params` choisi par analogie — remplacé.]
+ */
+export const FREE_EXERCISE_HEADER = "#EEE7E0";
 
 /** D-646 : jetons de teinte d'un format (ou de l'exercice libre, `FREE_EXERCISE`). */
 export function formatModelTint(key: FormatTintKey): FormatTint {

@@ -46,7 +46,7 @@ import {
 import { copyCircuitReserveEntry, settleCircuitMembership } from "@/domain/sessions/circuitMembership";
 import { formatPhraseDuration, spokenDuration } from "@/domain/activities/durationFormat";
 import { isFormatModelKey, plannedWorkOfParameters, type FormatModelKey } from "@/domain/sessions/formatModels";
-import { formatModelColors, formatModelLightColor, formatModelTint } from "@/features/sessions/FormatsWindow";
+import { FREE_EXERCISE_HEADER, formatModelColors, formatModelLightColor, formatModelTint } from "@/features/sessions/FormatsWindow";
 import { InlineFormatTintContext } from "@/shared/ui/SegmentedControl";
 import {
   adjustEnvelopeSpan,
@@ -11308,8 +11308,9 @@ const styles = StyleSheet.create({
   // [D-642 (03/12/2026) : barre de séries sous la carte, à l'abscisse du texte des cartes (`inlineParameters`) — remplacé le même jour
   // (Hermann : « elle doit englober le déroulé ») par la zone de déroulé de la carte (`seriesStripSection`).]
   // Hermann, 03/12/2026 : en-tête de la carte d'exercice teinté comme celui d'une carte de format (jeton `params` de l'exercice libre).
+  // Puis, même jour (brun-taupe) : teinte d'en-tête de l'exercice libre. [`FREE_EXERCISE_TINT.params` (analogie) — remplacé.]
   activityBlockTinted: {
-    backgroundColor: FREE_EXERCISE_TINT.params,
+    backgroundColor: FREE_EXERCISE_HEADER,
   },
   // Hermann, 03/12/2026 : zone de déroulé de la carte d'exercice, comme celle de la carte de format (`formatCardTimeline`) : pleine
   // largeur, fond `light` de l'exercice libre, bas arrondi (ouvert quand les paramètres suivent).
