@@ -8,7 +8,7 @@ Mission : appliquer D-629 (chapitre 07 de `docs/Specifications-fonctionnelles/`,
 
 ## À faire
 
-1. **Jetons de teinte par format.** Ajoute, pour chaque modèle de `FormatModelKey` (et pour l'exercice libre), quatre jetons à côté de `formatModelColors` (`FormatsWindow.tsx`), sans modifier `background` ni `band` existants : `light` (fond du déroulé), `params` (fond des paramètres), `tint` (teinte de sélection, celle de l'icône du format), `dark` (chevron). Valeurs de la maquette :
+1. **Jetons de teinte par format.** Ajoute, pour chaque modèle de `FormatModelKey` (et pour l'exercice libre), quatre jetons à côté de `formatModelColors` (`FormatsWindow.tsx`), sans modifier `background` ni `band` existants : `light` (fond du déroulé), `params` (fond des paramètres), `tint` (teinte de sélection, celle de l'icône du format), `dark` (chevron). Valeurs de la maquette (l'exercice libre a en plus un fond d'en-tête de carte `#EEE7E0`, jeton `header`, propre à lui) :
 
 | Format (clé) | light | params | tint | dark |
 |---|---|---|---|---|
@@ -23,7 +23,7 @@ Mission : appliquer D-629 (chapitre 07 de `docs/Specifications-fonctionnelles/`,
 | Progression | `#FEFBF6` | `#FCF7EE` | `#F6E6C8` | `#A9843D` |
 | Superset | `#F6FBFC` | `#EFF8FA` | `#C9E9ED` | `#4E8D97` |
 | HIIT | `#FAFCF5` | `#F6F9ED` | `#E1ECC2` | `#89A442` |
-| Exercice libre | `#F8F9FC` | `#EEF0F5` | `#DDE4F8` | `#3B56AB` |
+| Exercice libre | `#FAF8F6` | `#F4EFEA` | `#E3D8CC` | `#7A5C45` |
 
    Les valeurs de la maquette font foi pour ces nouveaux jetons. Là où une valeur diffère de `band` / `background` existants (par exemple « À l'échec » : le code est pêche, la maquette rose), ne change pas l'existant ; signale l'écart dans le rapport.
 2. **Fond des tableaux de mouvements** (bande d'en-tête et lignes) : `light` du format, à la place du blanc. Dans l'exercice libre : `light` de l'exercice libre.
