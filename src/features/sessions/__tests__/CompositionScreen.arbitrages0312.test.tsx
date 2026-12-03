@@ -362,3 +362,14 @@ describe("D-643 corrigée — contenu de la carte d'exercice (Figma 13531:24258)
     expect(within(row).getByTestId("composition-exercise-duration", hidden).props.children).toMatch(/[≈≥]?\s*\d/);
   });
 });
+
+describe("Écart 3 (03/12/2026, Figma 13531:24738) — barre de déroulé d'un exercice seul", () => {
+  it("en mode Déroulé, la carte d'exercice montre un bloc par série, tel que prescrit ; rien en mode Liste", async () => {
+    const reps: SessionDraftExercise = { ...exercise("m1"), executionParameters: repetitionParameters(10, 3) };
+    await renderComposition(draftOf([{ id: "cm", repeatCount: 2, nature: "TOURS", exercises: ["m1"] }], [reps]));
+    expect(screen.queryByTestId("composition-exercise-series-strip-m1", hidden)).toBeNull();
+    fireEvent.press(screen.getByTestId("composition-view-control", hidden));
+    const strip = screen.getByTestId("composition-exercise-series-strip-m1", hidden);
+    expect(within(strip).getAllByText("10", hidden)).toHaveLength(3);
+  });
+});
