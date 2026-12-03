@@ -48,3 +48,12 @@ Lorsqu'un format est choisi, il est posé sur la composition, déplié ; il fait
 Choix des mouvements depuis la carte de format : la modale de sélection d'un ou plusieurs mouvements est la même modale, sans aucun changement ; elle s'ouvre et le choix se fait strictement de la même manière ; à la sélection, la modale se ferme et le ou les tableaux de mouvements du format, dans la composition, sont mis à jour.
 
 **Taille (03/12/2026).** Le contrôle fait 38 pt de haut, comme les boutons d'action ronds (cercle visuel de 38 pt, `dimensions.backAction.visualCircle`) : composant 160 × 38, rayon 19 ; pastille blanche 82 × 32 (marge de 3) ; cercle de bascule 28 ; symbole 16 × 16 ; libellés « Liste » et « Déroulé » en Inter 14 (Semi Bold / Regular). Remplace 146 × 30 (pastille 72 × 24, cercle 20, symbole 12, libellés 13).
+
+## 8. Écran « Composition — Déroulé (chronologie de la séance) »
+
+Écran Figma : « Composition — Déroulé (chronologie de la séance) » (page Prototype MVP, sous l'écran « Exercice, format et circuit repliés (déroulé affiché) »).
+
+- Contrôle Liste | Déroulé en position Déroulé ; en-tête, zone de contexte et action « Enregistrer » inchangés ; durée totale de la séance à droite du contrôle (format sexagésimal).
+- Corps : chronologie verticale. Un titre de bloc en capitales (exercice à séries, format, circuit avec son passage) puis une ligne par élément : barre de couleur (couleur du format), libellé (S1, I1…, Buy-in, Tours…) avec sa prescription, durée à droite en police chronomètre ; pauses et récupérations en gris.
+- Aucune heure de début à gauche : elle n'a de sens que pour une occurrence planifiée.
+- Pas de bouton flottant « + » dans cette vue.
