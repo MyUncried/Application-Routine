@@ -103,3 +103,7 @@ Tests nouveaux ou adaptés (`src/features/execution/media/__tests__/`) :
 `ExecutionScreen.tsx` est aussi modifié par `feat/passer-effort` (même zone de la barre de commandes). Les changements de cette
 mission se limitent aux bornes du bloc (`soundToggle`, `centerCommands`, `voiceToggle`, `commandButtons`) et à l'appel du plein
 écran ; un conflit textuel reste possible à la fusion.
+
+## Complément du 03/12/2026 (session principale)
+- me-plein-ecran b) : rectangle blanc retiré de `assets/icons/execution-pause.svg` et `execution-pause-56.svg` (commit `d6fb754ca`, branche `fix/pause-carre-blanc`), comme `execution-pause-desactive.svg` (af-pause).
+- Régression relevée à l'intégration de `feat/passer-effort` : `execution-fait-72-inactif.svg` absent du manifeste des icônes (`visualAssets.test.ts`, « no asset without an entry ») ; entrée ajoutée à `assets/icons/manifest.json`. `npx jest src/shared/ui/__tests__/visualAssets.test.ts` : 8/8.
