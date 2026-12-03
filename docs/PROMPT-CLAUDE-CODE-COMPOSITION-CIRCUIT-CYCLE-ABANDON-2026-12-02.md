@@ -21,7 +21,7 @@ Baseline gelée :
 
 Accessibilité : les boutons « Passer » et « Fait » sont annoncés avec leur effet (voir le prompt dédié) ; les chiffres « N tours » / « N passages » restent annoncés avec leur unité.
 
-Tests : en-tête sur deux lignes, chiffre de « N tours » à la taille de la durée ; ligne de repos présente seulement avec plusieurs tours et un repos ; alignement de « N passage(s) » et « N tours » sur le même bord gauche ; couleurs des durées ; contrôle Liste | Déroulé à la place de la puce, bascule entre les deux états ; « Abandon format » visible en pause, absent sur le dernier élément, résultat partiel marqué incomplet puis élément suivant lancé, Pause désactivé. Une suite verte ne remplace pas la validation sur iPhone.
+Tests : en-tête sur deux lignes, chiffre de « N tours » à la taille de la durée ; ligne de repos présente seulement avec plusieurs tours et un repos ; alignement de « N passage(s) » et « N tours » sur le même bord gauche ; couleurs des durées ; contrôle Liste | Déroulé à la place de la puce, bascule entre les deux états ; « Passer » en pause (toujours présent, grisé s'il ne reste rien après) et symbole « Fait » en exécution : détail dans le prompt dédié. Une suite verte ne remplace pas la validation sur iPhone.
 
 ## Partie 2 — Cahier de recette
 
