@@ -87,3 +87,51 @@ Légende des actions : rien / réutiliser en l'adaptant / signalé (non appliqu�
 - PRESERVE : modèle et stockage (`domain/sessions/*`, `infrastructure/*`), calculs de durée, de tours et de passages, gestes (appui, appui long, glissé, placement), accessibilité (valeurs « N tours » / « N passages » annoncées avec l'unité), carte D-617, claviers AMRAP et Progression, `KeyboardAccessoryBar`, modale Étiquettes et sa puce, feuilles existantes, rail.
 - CHANGE : présentation de l'en-tête de Circuit (nature en ligne 2, chiffre Bold 18), alignement du chiffre (Circuit et Cycle), couleurs des durées de Circuit et de Cycle, jetons correspondants.
 - FORBIDDEN : remplacer une primitive native, toucher calculs ou stockage, réécrire les tests en masse, toucher `src/features/execution`.
+
+## Étape 2 — Écarts appliqués (D-638 à D-640)
+
+Commit code `43f5a4648`, commit documentaire `f0d17ba4f`.
+
+| Écart | Composant réutilisé | Modification |
+|---|---|---|
+| D-638 : nature en seconde ligne (« Séries groupées / alternées ») | `CircuitHeader.tsx` (`CircuitNatureLine`, déclencheur `CircuitNatureMenu` inchangé, menu natif iOS conservé) | adjectif et point médian retirés de la ligne 1 ; ligne 2 à l'abscisse du nom (chevron + 8) ; cible de la nature : déborde de 9 vers le bas seulement (jamais sur la ligne du nom) ; préfixe `circuit.natureLinePrefix` (fr « Séries », en « Sets ») |
+| D-638 : chiffre « N tours » Inter Bold 18 bleu | `CountStepper` (partagé avec `CycleHeader`) | jeton `type.containerCount` (Bold 18/22) |
+| D-638 : aucune information de repos dans l'en-tête | — | conforme (aucune avant non plus) |
+| D-639 : même bord gauche sur le chiffre | `CountStepper`, colonnes mesurées `useContainerColumns` | chiffre calé à gauche, plus de largeur réservée de deux chiffres ; références de la colonne du compteur sans adjectif |
+| D-640 : durées en gris | `CircuitHeader` (Circuit standard et issu d'un format), `CycleHeader` | jetons `colors.circuitDurationMuted` `#ACAFC2`, `colors.cycleDurationMuted` `#969AB6` ; durées des Circuits porteurs (valeurs modifiables bleues) et des cartes inchangées |
+| Espace de 57 sous la bande du Circuit | `CompositionScreen.tsx` inchangé | 14 + 18 + 16 + 9 = 57 par la ligne 2 |
+
+Documentation (classe B) : registre ch07 (sections D-638 à D-642 et D-643, mention de renumérotation, état d'implémentation), `docs/DSF-CIRCUIT-CYCLE-LISTE-DEROULE-2026-12-02.md` (copié, renuméroté), annotations du ch13 (CE composition, puce Étiquette), `KODJO-Composition-conteneurs-2026-10-28.md`, `DSF-CARTE-EXERCICE-DEUX-LIGNES-2026-11-29.md` (patch du commit docs `44302427b`, numéros réécrits). Classe D : jetons au ch12.
+
+## PRESERVE démontré
+
+`git diff 9731fc209..HEAD --stat -- src/domain src/infrastructure src/features/execution src/features/activities src/features/sessions/CompositionScreen.tsx src/features/sessions/OccurrenceCard.tsx src/features/sessions/CompositionContextHeader.tsx src/features/sessions/CircuitNatureMenu.tsx src/features/reference-data` : vide (modèle, stockage, calculs, exécution, clavier et sa barre, carte D-617, puce et modale Étiquettes, menu natif). Gestes : `onPress` / `onLongPress` du nom, du chevron et de la durée inchangés ; accessibilité : valeur « N tours » / « N passages » annoncée avec l'unité (testé). Tests modifiés : assertions ciblées seulement (4 tests de `CircuitHeader.test.tsx`, 1 de `CompositionScreen.test.tsx`, 1 de `recette3.circuits.test.tsx`, 1 de `i18n/index.test.ts`), textes d'origine annotés.
+
+FORBIDDEN respecté : aucune primitive native remplacée, aucun calcul ni stockage touché, `src/features/execution` intact.
+
+## Tests
+
+- `npx tsc --noEmit` : OK (aucune erreur).
+- Jest ciblé `--maxWorkers=1 src/features/sessions src/domain/sessions src/shared` : **interrompu par Claude Code (mémoire du système critique)** après 13 suites ; non relancé (consigne). Résultat partiel : 10 PASS ; FAIL `ExerciseScreen` ×3 (connus), `CompositionScreen` T01-S10 (connu) et 2 échecs dus à la mission, corrigés.
+- Relancés un par un ensuite, tous verts sauf échecs connus : `CircuitCycleHeader.d638` 5/5 (nouveau), `CircuitHeader.test` 44/44, `CircuitHeaderCarrier.c4` 5/5, `CompositionScreen.test` 430/431 (échec connu T01-S10), `CompositionScreen.b1b` 10/10, `.b3` 6/6, `.d608` 9/9, `.emom0711` 2/2, `.tdepli` 7/7, `CompositionExerciseFlow.integration` 5/5, `compositionCard.d582` 7/7, `recette3.circuits` 7/7, `CatalogueScreen.cat1` 11/11, `SessionCard` 36/36, `shared/i18n/index.test` 57/57, `shared/ui/__tests__/tokensSpecification` 4/4.
+- Non exécutées : les autres suites de `src/features/sessions`, `src/domain/sessions` (aucun fichier touché) et `src/shared` (hors i18n et jetons), à cause de l'arrêt mémoire.
+
+## À CLARIFIER
+
+1. Emplacement du point d'entrée de l'Étiquette (D-641) — la puce reste le seul accès.
+2. Valeur de la ligne « Repos entre les tours » : récupération du circuit (`tours.recovery_seconds`) ou récupération du dernier exercice (actuelle, sur sa carte) ; autorisation de la faire transiter par le brouillon d'édition.
+3. Point de mesure des 50 pt sous la bande du Cycle (D-639).
+4. Circuit replié : ligne des noms conservée sous la ligne de nature (trois lignes) — à confirmer.
+5. D-642 : remplacement de la feuille de paramètres par un dépliage en place (CHANGE_REQUEST_REQUIRED).
+
+## Vérifications sur iPhone
+
+En-tête de Circuit sur deux lignes et lisibilité ; toucher de « groupées » (menu natif) sans déclencher le repli, toucher de « Circuit » qui replie ; chiffre Bold 18 centré sur la ligne de la durée ; alignement de « N tours » et « N passages » (1 et 10) ; durées en gris ; Circuit replié (hauteur, ligne des noms) ; rail et anneau du Circuit ; Circuit issu d'un format (nature qui ouvre la page du format) ; Circuit porteur. Une suite verte ne remplace pas cette validation.
+
+## Cas de recette
+
+Rendus à la session principale (le cahier n'est pas modifié par cette mission). A5, A6, B1, B2 (contrôle Liste | Déroulé, saisie sans feuille) ne sont pas proposés : non livrés. A1 (ligne de repos) réduit à l'en-tête.
+
+## État Git final
+
+Branche `feat/composition-circuit-cycle`, commits `2c73de125` (inventaire), `43f5a4648` (code), `f0d17ba4f` (documentation), puis ce complément de rapport. Restent non suivis, hors mission : aucun.
