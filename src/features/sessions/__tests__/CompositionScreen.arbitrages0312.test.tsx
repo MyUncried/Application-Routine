@@ -209,7 +209,12 @@ describe("D-642 — exercice déplié en place (Hermann, 03/12/2026 : « Oui, d�
     });
     const panel = screen.getByTestId("composition-inline-parameters-r1", hidden);
     expect(within(panel).getByTestId("execution-sheet-inline", hidden)).toBeTruthy();
-    expect(within(panel).getByTestId("execution-sheet-series-input", hidden)).toBeTruthy();
+    // Écart 2 (03/12/2026, Figma 13547:24251) : séries identiques en tableau d'une ligne (Séries, Répétitions, Charge, Pause).
+    const table = within(panel).getByTestId("execution-sheet-uniform-table", hidden);
+    expect(within(table).getByText("Pause", hidden)).toBeTruthy();
+    expect(within(table).getByTestId("execution-sheet-uniform-count-input", hidden)).toBeTruthy();
+    expect(within(table).getByTestId("execution-sheet-target-input", hidden)).toBeTruthy();
+    expect(within(panel).queryByTestId("execution-sheet-row-target", hidden)).toBeNull();
     expect(screen.queryByTestId("execution-sheet-modal", hidden)).toBeNull();
     expect(screen.queryByTestId("execution-sheet-validate", hidden)).toBeNull();
     await act(async () => {
@@ -224,7 +229,7 @@ describe("D-642 — exercice déplié en place (Hermann, 03/12/2026 : « Oui, d�
       fireEvent.press(screen.getByTestId("composition-exercise-row-r1"));
     });
     await act(async () => {
-      enterExecutionSheetValue("execution-sheet-series", 5, "integer");
+      enterExecutionSheetValue("execution-sheet-uniform-count", 5, "integer");
     });
     expect(parametersOf("r1").series).toMatchObject({ count: 5 });
     expect(parametersOf("r2").series).toMatchObject({ count: 3 });

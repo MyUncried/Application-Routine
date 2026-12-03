@@ -2708,9 +2708,27 @@ export function ExecutionParametersSheet({
       textTestID="execution-sheet-series-value"
     />
   );
+  /**
+   * Écart 2 tranché le 03/12/2026 (recadrage de Hermann : « Un écart entre l'écran et le code est du travail à faire » ; Figma
+   * `13547:24251`, `13745:24860`, `13543:24368`) : dans le contenu déplié EN PLACE de la Composition seulement (`inline`), des séries
+   * identiques se présentent en tableau d'une ligne « Séries | Répétitions (ou Durée) | Charge | Pause ». Mêmes champs clavier, mêmes
+   * règles, même état (`count`, `uniformTarget`, `pause`) ; seul leur rendu change. La feuille hors Composition est inchangée.
+   */
+  const inlineUniformTable =
+    inlineMode &&
+    !showVariableTable &&
+    !noPauseRow &&
+    uniformTargetShown &&
+    (effective.mode === "DURATION" || effective.mode === "REPETITIONS") &&
+    !freeFormat &&
+    format === undefined &&
+    quickFormatName === undefined &&
+    !formatShown("interval");
   const seriesTypeOption = (seriesType: SeriesType) =>
     seriesType === seriesTypeValue
-      ? { width: seriesSelectedWidth, selectedContent: seriesCountContent, ownSurface: seriesCountOpen }
+      ? inlineUniformTable
+        ? { width: seriesUnselectedWidth }
+        : { width: seriesSelectedWidth, selectedContent: seriesCountContent, ownSurface: seriesCountOpen }
       : { width: seriesUnselectedWidth };
   const seriesTypeControl = (
     <SegmentedControl<SeriesType>
@@ -4021,7 +4039,32 @@ export function ExecutionParametersSheet({
                    * inversement) en fondu croisé (`CrossFadeLabel`). [Avant : deux lignes distinctes,
                    * l'une retirée, l'autre révélée par le bas (Q41).]
                    */}
-                  {uniformTargetShown && (effective.mode === "DURATION" || effective.mode === "REPETITIONS") ? (
+                  {inlineUniformTable ? (
+                    <View style={styles.inlineUniformTable} testID="execution-sheet-uniform-table">
+                      <View style={styles.inlineUniformRow}>
+                        {[t.series, t.columns[effective.mode === "DURATION" ? "DURATION" : "REPETITIONS"], t.columns.load, t.columns.pause].map((head) => (
+                          <Text key={head} style={styles.inlineUniformHead} numberOfLines={1}>
+                            {head}
+                          </Text>
+                        ))}
+                      </View>
+                      <View style={[styles.inlineUniformRow, styles.inlineUniformValues]} testID="execution-sheet-uniform-table-row">
+                        <View style={styles.inlineUniformCell}>
+                          {scalarField("count", { display: String(draft.count), accessibilityLabel: t.seriesCountRow, testID: "execution-sheet-uniform-count" })}
+                        </View>
+                        <View style={styles.inlineUniformCell}>{uniformTargetField}</View>
+                        <View style={styles.inlineUniformCell}>
+                          <Text style={styles.valuePillText} testID="execution-sheet-uniform-load">
+                            {uniformLoadShown ? uniformLoadText : t.unset}
+                          </Text>
+                        </View>
+                        <View style={styles.inlineUniformCell}>
+                          {scalarField("pause", { display: pauseLabel(effectiveFirst.pauseSeconds), accessibilityLabel: t.pause, testID: "execution-sheet-pause" })}
+                        </View>
+                      </View>
+                    </View>
+                  ) : null}
+                  {!inlineUniformTable && uniformTargetShown && (effective.mode === "DURATION" || effective.mode === "REPETITIONS") ? (
                     <>
                       {deathBySeriesRow ? <Separator /> : null}
                       <Row
@@ -4089,7 +4132,7 @@ export function ExecutionParametersSheet({
                   {/* Recette iPhone du 07/11/2026 (Hermann : « il n'y a pas de ligne « Pause après chaque série » » ; Figma
                       « EMOM — Modale exercice, standard » `8795:14588` ; Formats §14 : l'Intervalle « remplace la Pause ») :
                       pas de Pause quand l'Exercice porte son Intervalle (EMOM, Death by). */}
-                  {!showVariableTable && !noPauseRow && !formatShown("interval") ? (
+                  {!inlineUniformTable && !showVariableTable && !noPauseRow && !formatShown("interval") ? (
                     <>
                       {quickFailureRows ? null : <Separator />}
                       <Row label={t.pause} selected={isOpen(scalarSurface("pause"))} testID="execution-sheet-row-pause">
@@ -5322,6 +5365,36 @@ const styles = StyleSheet.create({
     backgroundColor: "transparent",
     borderTopLeftRadius: 0,
     borderTopRightRadius: 0,
+  },
+  // Écart 2 (03/12/2026) : séries identiques en tableau d'une ligne, en place (Figma `13547:24251`).
+  inlineUniformTable: {
+    marginTop: spacing[4],
+    borderRadius: fixedRadii[12],
+    borderWidth: 1,
+    borderColor: colors.surface,
+    backgroundColor: colors.background,
+    paddingHorizontal: spacing[8],
+    paddingVertical: spacing[4],
+  },
+  inlineUniformRow: {
+    flexDirection: "row",
+    alignItems: "center",
+  },
+  inlineUniformValues: {
+    minHeight: 40,
+  },
+  inlineUniformHead: {
+    flex: 1,
+    textAlign: "center",
+    fontFamily: "Inter_400Regular",
+    fontSize: 12,
+    lineHeight: 16,
+    color: colors.textSecondary,
+  },
+  inlineUniformCell: {
+    flex: 1,
+    alignItems: "center",
+    justifyContent: "center",
   },
   inlineBodyContent: {
     paddingHorizontal: spacing[8],
