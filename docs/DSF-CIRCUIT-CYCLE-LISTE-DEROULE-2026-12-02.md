@@ -8,7 +8,7 @@ Décisions de Hermann du 02/12/2026 (classe B), prises sur les écrans Figma « 
 
 - Ligne 1 : repère de Circuit sur le rail, chevron de repli, « Circuit » ; ligne 2 : la nature (« Séries groupées » / « Séries alternées »). La lettre de désignation n'est pas affichée (inchangé).
 - À droite : « N tours » (le chiffre en Inter Bold 18 bleu, à la taille de la durée, centré verticalement sur la ligne de la durée ; l'unité « tours » en 13 pt) puis la durée du Circuit (§3). Les deux sont sur la première ligne.
-- **Le repos entre les tours n'est plus une information de l'en-tête.** C'est un élément de type repos, affiché comme dernière ligne du Circuit : sablier encerclé centré sur le rail (rond de 20 pt, trait `#7A7A80`, sablier « Récupération » de 11 pt), libellé « Repos entre les tours » commençant à la même abscisse que le texte des cartes (x = 56 dans la séquence), trait horizontal de même style que le rail (1,33 pt, `#7A7A80`) puis, alignée à droite, la durée modifiable (« 1’00’’ », Inter SemiBold 13, bleu). La ligne est toujours présente quand le Circuit a plusieurs tours et un repos.
+- **Le repos entre les tours n'est plus une information de l'en-tête.** C'est un élément de type repos, affiché comme dernière ligne du Circuit : sablier encerclé centré sur le rail (rond de 20 pt, trait `#7A7A80`, sablier « Récupération » de 11 pt), libellé « Repos entre les tours » commençant à la même abscisse que le texte des cartes (x = 56 dans la séquence), trait horizontal de même style que le rail (1,33 pt, `#7A7A80`) puis, alignée à droite, la durée modifiable (« 1’00’’ », Inter SemiBold 13, bleu). La ligne est toujours présente quand le Circuit a plusieurs tours et un repos. [Précisé le 03/12/2026 (D-638, tranché par Hermann : « Valeur propre au Circuit ») : la durée est le repos propre au Circuit, distinct de la Récupération de son dernier exercice ; plusieurs tours sans repos : ligne à 0′00″, modifiable (choix technique, À CLARIFIER).]
 - Pas de troisième ligne dans l'en-tête : le nombre de tours est toujours affiché, la ligne coûterait de la hauteur pour une seule information.
 
 ## 2. Cycle (D-639)
@@ -26,7 +26,7 @@ Les durées affichées dans les en-têtes de Circuit et de Cycle sont des totaux
 
 Dans la zone de contexte de « Composer une séance », la puce Étiquette est remplacée par le contrôle segmenté **Liste | Déroulé** (composant `13733:24539`, 146 × 30), identique à celui de l'application réelle : « Liste » est l'option sélectionnée et se trouve à gauche (la règle « sélection à droite » des modales ne s'applique pas à ce contrôle de page). Dans l'option sélectionnée, une pastille blanche de 72 × 24 porte un cercle de 20 pt contenant le symbole de bascule (12 × 12) : toucher le symbole alterne entre la liste condensée (état `13733:24539`) et la liste avec les illustrations de déroulé affichées sur les cartes (état `13733:24547`). Le contrôle est présent sur tous les écrans de Composition des Propositions.
 
-**À clarifier (Hermann) :** le point d'entrée de la sélection de l'Étiquette de séance n'est plus dans la zone de contexte ; l'emplacement de remplacement n'est pas décidé. Les contrats CE-T03-16 (« Étiquettes de Séance ») restent valables pour la modale elle-même.
+**À clarifier (Hermann) :** le point d'entrée de la sélection de l'Étiquette de séance n'est plus dans la zone de contexte ; l'emplacement de remplacement n'est pas décidé. Les contrats CE-T03-16 (« Étiquettes de Séance ») restent valables pour la modale elle-même. [Tranché le 03/12/2026 (D-641, Hermann : « Retire l'accès à l'étiquette pour l'instant ») : aucun accès à l'Étiquette depuis la Composition pour l'instant. En « Déroulé », l'illustration est celle de la page du format, sous l'en-tête des Circuits issus d'un format ; un Circuit composé à la main n'en a pas.]
 
 ## 5. Saisie des séries au clavier : Propositions 4 et 5 (D-642)
 
@@ -34,6 +34,7 @@ Dans la zone de contexte de « Composer une séance », la puce Étiquette est r
 - « Nombre de séries : clavier numérique » : focus sur « Séries » ; « Répétitions : clavier numérique » : même écran, focus sur « Répétitions » (cellule de 62 × 28, fond `#E3E8FC`, trait bleu de 2 pt).
 - Barre du clavier : quatre emplacements égaux de 94,5 pt ((402 − 24) / 4), marges de 12. « ← Précédent » occupe l'emplacement 2, « Suivant → » l'emplacement 3, « Fermer » l'emplacement 4 ; l'emplacement 1 reste vide. Ce quadrillage est celui du bloc de référence et des deux Propositions ; les barres des écrans de format (AMRAP, Progression), déjà développées, ne changent pas.
 - Le choix définitif du clavier (iOS ou clavier propre) n'est pas arbitré ; on garde le clavier iOS.
+- [Tranché le 03/12/2026 (D-642, Hermann : « Oui, dépliage en place ») : toucher une carte d'exercice la déplie dans la liste, plus de feuille ni de voile ; un second toucher la replie. Champs Séries et Répétitions (ou Durée) ; les autres paramètres restent dans la feuille, ouverte par « Tous les paramètres ». Cartes « à compléter », « à vérifier », à séries variables et membres d'un format : feuille inchangée.]
 
 ## Inchangé
 
