@@ -340,6 +340,28 @@ function BlockHeader({
 }) {
   // Hermann, 03/12/2026 : bande d'en-tête à la hauteur Figma dans le format déplié en place (`TableHeaderHeightContext`).
   const tableHead = useTableHeader();
+  const inlineTable = useContext(InlineTableContext);
+  // Hermann, 03/12/2026 : « remplace dans les tableaux "Mouvements   + Modifier" par "+ Mouvements" qui lance l'action, même chose
+  // pour le buy in et le buy out » — format déplié en place (tous formats) : un seul lien « + <titre> », à la place du titre.
+  if (inlineTable !== null) {
+    return (
+      <View style={[styles.header, { height: BLOCK.headerHeight + 2 * tableHead.delta }]}>
+        <Pressable
+          onPress={addDisabled ? undefined : onAdd}
+          disabled={addDisabled}
+          hitSlop={10}
+          accessibilityRole="button"
+          accessibilityLabel={`+ ${title}`}
+          accessibilityState={{ disabled: addDisabled }}
+          style={[styles.add, { left: 12, top: 8 + tableHead.delta }]}
+          testID={`${testID}-link`}
+        >
+          <Text style={[styles.addText, addDisabled ? styles.addDisabled : null]} testID={`${testID}-title`}>{`+ ${title}`}</Text>
+        </Pressable>
+        {children}
+      </View>
+    );
+  }
   return (
     <View style={[styles.header, { height: BLOCK.headerHeight + 2 * tableHead.delta }]}>
       <Text style={[styles.title, { top: 8 + tableHead.delta }]} accessibilityRole="header" testID={`${testID}-title`}>
