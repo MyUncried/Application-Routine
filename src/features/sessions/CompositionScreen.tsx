@@ -8100,6 +8100,8 @@ function CompositionActivityRow({
           isDragged ? styles.activityBlockDragged : null,
           // 08/11/2026 au soir : épaisseur du liseré selon l'emplacement (0,75 dans la Séance, 0,5 ailleurs ; 1 soulevée ou signalée).
           { borderWidth: cardBorderWidth },
+          // Hermann, 03/12/2026 : carte dépliée = une seule carte (en-tête puis paramètres), comme la carte de format dépliée.
+          inlineEditor !== undefined && placement === null ? styles.activityBlockExpanded : null,
           // Hermann, 09/11/2026 : « Couleur pleine pour la couleur du liseré de l’exercice hors circuit et cycle. Pour le reste ne change rien. »
           // Liseré habituel seulement (ni soulevée, ni à compléter, ni à vérifier : leurs couleurs restent).
           isSessionLevel && !isDragged && !isIncomplete && !isToVerify ? { borderColor: OCCURRENCE_CARD_SESSION_LEVEL_BORDER_COLOR } : null,
@@ -8180,7 +8182,11 @@ function CompositionActivityRow({
           <ExerciseSeriesStrip parameters={activity.executionParameters} testID={`composition-exercise-series-strip-${activity.id}`} />
         </View>
       ) : null}
-      {inlineEditor !== undefined && placement === null ? <View style={styles.inlineParameters}>{inlineEditor}</View> : null}
+      {inlineEditor !== undefined && placement === null ? (
+        <View style={[styles.inlineParametersCard, { borderWidth: cardBorderWidth, borderTopWidth: 0 }, isSessionLevel && !isDragged && !isIncomplete && !isToVerify ? { borderColor: OCCURRENCE_CARD_SESSION_LEVEL_BORDER_COLOR } : null]} testID={`composition-exercise-expanded-${activity.id}`}>
+          {inlineEditor}
+        </View>
+      ) : null}
 
       {/*
        * PRE-6 (story 5.2, D-435) : rail de l'occurrence, peint APRÈS la carte (il passe sur ses
@@ -11339,6 +11345,21 @@ const styles = StyleSheet.create({
   activityBlock: {
     ...occurrenceCardSurface,
     overflow: "hidden",
+  },
+  // Hermann, 03/12/2026 : carte d'exercice dépliée — bas de la carte ouvert, prolongé par le cadre des paramètres.
+  activityBlockExpanded: {
+    borderBottomWidth: 0,
+    borderBottomLeftRadius: 0,
+    borderBottomRightRadius: 0,
+  },
+  inlineParametersCard: {
+    ...occurrenceCardSurface,
+    borderTopWidth: 0,
+    borderTopLeftRadius: 0,
+    borderTopRightRadius: 0,
+    backgroundColor: "#F3F4F8",
+    paddingHorizontal: spacing[10],
+    paddingBottom: spacing[8],
   },
   // D-129/CE-T02-02 : état soulevé — hauteur de repos + `4` (PRE-6 story 5.1 : `84` pour
   // `80`), largeur + `8`, centré à `x = 6`, fond `#F7F7FF` repris du bandeau

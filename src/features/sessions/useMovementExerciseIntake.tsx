@@ -225,6 +225,9 @@ export function useMovementExerciseIntake(
         {...(nextPhaseId !== undefined ? { nextPhaseId } : {})}
         // Recette iPhone n° 2 du 31/10/2026 (constat d) : ouverture plus lente et fermeture animée. D-642 (03/12/2026) : ou en place.
         presentation={presentation}
+        // Hermann, 03/12/2026 : « Un exercice libre ne respecte pas le nouveau format » — déplié en place : mêmes lignes que le mouvement
+        // déployé d'un format (sans cadre gris, hauteurs des paramètres globaux).
+        frameless={presentation === "inline"}
         // Constat e : phases « à vérifier » en orange dans la feuille.
         {...(marked ? { phasesToVerify: exercise.phasesToVerify } : {})}
         recovery={{
