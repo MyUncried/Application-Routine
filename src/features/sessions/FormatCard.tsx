@@ -54,6 +54,7 @@ export function FormatCard({
   title,
   summary,
   duration,
+  setting,
   expanded,
   onPress,
   onLongPress,
@@ -65,6 +66,12 @@ export function FormatCard({
   readonly title: string;
   readonly summary: string;
   readonly duration: string;
+  /**
+   * Écart 4 tranché le 03/12/2026 (Figma `13531:24258`, `13677:24309`) : durée réglable du format porteur (Durée de l'AMRAP, Temps
+   * limite du For time — « sans limite » sans plafond…), affichée en bleu et modifiable sur la carte par la case de saisie en place
+   * existante (`editor`), branchée sur le même réglage que la carte dépliée. Absente : durée calculée, en noir.
+   */
+  readonly setting?: { readonly text: string; readonly onPress: () => void; readonly editor?: ReactNode; readonly accessibilityLabel?: string };
   readonly expanded: boolean;
   readonly onPress: () => void;
   readonly onLongPress?: () => void;
@@ -99,9 +106,25 @@ export function FormatCard({
             {summary}
           </Text>
         </View>
-        <Text style={styles.duration} numberOfLines={1} testID={`${testID}-duration`}>
-          {duration}
-        </Text>
+        {setting === undefined ? (
+          <Text style={styles.duration} numberOfLines={1} testID={`${testID}-duration`}>
+            {duration}
+          </Text>
+        ) : (
+          setting.editor ?? (
+            <Pressable
+              onPress={setting.onPress}
+              accessibilityRole="button"
+              {...(setting.accessibilityLabel !== undefined ? { accessibilityLabel: setting.accessibilityLabel } : {})}
+              hitSlop={spacing[8]}
+              testID={`${testID}-setting`}
+            >
+              <Text style={[styles.duration, styles.settingValue]} numberOfLines={1} testID={`${testID}-duration`}>
+                {setting.text === strings.screens.composition.carrier.noLimit ? setting.text.charAt(0).toLowerCase() + setting.text.slice(1) : setting.text}
+              </Text>
+            </Pressable>
+          )
+        )}
       </Pressable>
       {timeline}
       {expanded && children !== undefined ? <View testID={`${testID}-expanded`}>{children}</View> : null}
@@ -143,5 +166,8 @@ const styles = StyleSheet.create({
   duration: {
     ...type.compactCardTitle,
     color: colors.textPrimary,
+  },
+  settingValue: {
+    color: colors.primary,
   },
 });

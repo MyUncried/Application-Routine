@@ -261,6 +261,7 @@ import {
 import { CompositionContextHeader, type CompositionView } from "@/features/sessions/CompositionContextHeader";
 import { CircuitFormatTimeline } from "@/features/sessions/FormatTimelineFrame";
 import { FormatCard, formatCardSummary } from "@/features/sessions/FormatCard";
+import { ExerciseSeriesStrip } from "@/features/sessions/ExerciseSeriesStrip";
 import { FormatModelScreen } from "@/features/sessions/FormatModelScreen";
 import { FormatModelDraftProvider } from "@/features/sessions/FormatModelDraftContext";
 import {
@@ -453,6 +454,9 @@ function InlineOverlaySlot({ register }: { readonly register: (set: (node: React
     </View>
   );
 }
+
+/** Écart 3 (03/12/2026) : affichage courant de la Composition, lu par les cartes d'exercice (barre de déroulé en mode « Déroulé »). */
+const CompositionViewContext = createContext<CompositionView>("LIST");
 
 const InlineExerciseEditorContext = createContext<(exerciseId: string) => React.ReactNode | undefined>(() => undefined);
 
@@ -5133,6 +5137,7 @@ export function CompositionScreen({ sessionId = null, modal = false }: Compositi
        * inchangé — hors périmètre de cette correction (D ne s'applique
        * qu'aux sélecteurs numériques à roulette).
        */}
+      <CompositionViewContext.Provider value={compositionView}>
       <InlineExerciseEditorContext.Provider value={inlineEditorFor}>
       <StickyScrollContext.Provider value={stickyScroll}>
       <SwipeScrollLockContext.Provider value={lockSwipeScroll}>
@@ -5703,6 +5708,7 @@ export function CompositionScreen({ sessionId = null, modal = false }: Compositi
       </SwipeScrollLockContext.Provider>
       </StickyScrollContext.Provider>
       </InlineExerciseEditorContext.Provider>
+      </CompositionViewContext.Provider>
 
       {/*
        * CMP-06 (contre-recette iPhone, correction consolidée, 2026-09-03) :
@@ -7389,6 +7395,8 @@ function CompositionActivityRow({
   const inLayout = layoutRailGap !== undefined;
   // D-642 (Hermann, 03/12/2026) : carte dépliée en place (Séries / Répétitions), hors placement.
   const inlineEditor = useContext(InlineExerciseEditorContext)(activity.id);
+  // Écart 3 (03/12/2026, Figma `13531:24738`) : en mode « Déroulé », barre des séries telles que prescrites sous la carte.
+  const timelineView = useContext(CompositionViewContext) === "TIMELINE";
   /** PRE-9 B.4 : glisser actif (ancien modèle, ou disposition générale). B.5 : balayage de même. */
   const canSwipe = !inLayout || layoutSwipeable;
   const canDrag = !inLayout || layoutDraggable || canSwipe;
@@ -8167,6 +8175,11 @@ function CompositionActivityRow({
 
       {/* D-642 (DSF §5 ; Hermann, 03/12/2026 : « Oui, dépliage en place ») : carte dépliée dans la liste, sans feuille ni voile ; le
           contenu commence à l'abscisse du texte des cartes, le rail passe à sa gauche. */}
+      {timelineView && activity.type === "EXERCISE" && activity.executionParameters.mode !== null && placement === null ? (
+        <View style={styles.inlineParameters}>
+          <ExerciseSeriesStrip parameters={activity.executionParameters} testID={`composition-exercise-series-strip-${activity.id}`} />
+        </View>
+      ) : null}
       {inlineEditor !== undefined && placement === null ? <View style={styles.inlineParameters}>{inlineEditor}</View> : null}
 
       {/*
@@ -9864,6 +9877,23 @@ function LayoutCircuitBlock({
             title={circuit.name ?? circuitDisplayTitle(circuit) ?? formatModelName(formatModel, circuit.exercises.length)}
             summary={formatCardSummary(formatModel, circuit)}
             duration={formatLayoutDuration([{ kind: "CIRCUIT", circuit }])}
+            // Écart 4 (03/12/2026, Figma `13531:24258`, `13677:24309`) : réglage de durée du format porteur, modifiable sur la carte
+            // (même réglage et même case de saisie en place que l'en-tête de Circuit porteur).
+            {...(() => {
+              const carrier = withCarrierEditor(
+                carrierHeaderOf(circuit, () => context.onEditCarrierDuration(circuit), circuit.format?.key === "EMOM" && hasEmomOverflow),
+                context.carrierDurationEditor(circuit.id),
+              );
+              if (carrier?.duration == null || carrier.onPressDuration === undefined) return {};
+              return {
+                setting: {
+                  text: carrier.duration.text,
+                  onPress: carrier.onPressDuration,
+                  ...(carrier.editor !== undefined ? { editor: carrier.editor } : {}),
+                  ...(carrier.durationAccessibilityLabel !== undefined ? { accessibilityLabel: carrier.durationAccessibilityLabel } : {}),
+                },
+              };
+            })()}
             expanded={expandedFormat !== undefined}
             onPress={() => {
               if (context.circuitActions.revealedId === circuit.id) context.circuitActions.onReveal(null);

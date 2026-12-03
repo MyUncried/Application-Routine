@@ -38,6 +38,8 @@ export const enScreensComposition: Pick<FrResource["screens"], "composition"> = 
       timeline: "Timeline",
     },
     // D-642 / D-645 (Hermann, 03/12/2026): format card of the Composition.
+    // Gap 3 (03/12/2026): timeline strip of a single exercise.
+    seriesStrip: { failure: "failure", unset: "—" },
     formatCard: {
       rounds: { one: "{count} round", other: "{count} rounds" },
       movements: { one: "{count} movement", other: "{count} movements" },

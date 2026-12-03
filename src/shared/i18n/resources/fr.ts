@@ -876,6 +876,8 @@ export const fr = {
         timeline: "Déroulé",
       },
       // D-642 / D-645 (Hermann, 03/12/2026 ; Figma `13531:24258`) : carte de format de la Composition (résumé et dépliage).
+      // Écart 3 (03/12/2026, Figma `13531:24738`) : barre de déroulé d'un exercice seul (un bloc par série).
+      seriesStrip: { failure: "échec", unset: "—" },
       formatCard: {
         rounds: { one: "{count} tour", other: "{count} tours" },
         movements: { one: "{count} mouvement", other: "{count} mouvements" },
