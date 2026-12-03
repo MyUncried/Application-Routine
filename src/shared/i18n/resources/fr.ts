@@ -869,6 +869,20 @@ export const fr = {
         // PRE-6 (story 2.1, Figma `8328:28617`) : libellé de la puce sans Étiquette affectée.
         placeholder: "Étiquette",
       },
+      // D-641 (DSF §4 ; Hermann, 03/12/2026, « Retire l'accès à l'étiquette pour l'instant ») : contrôle segmenté de la zone de contexte.
+      view: {
+        accessibilityLabel: "Affichage de la composition",
+        list: "Liste",
+        timeline: "Déroulé",
+      },
+      // D-642 (DSF §5 ; Hermann, 03/12/2026, « Oui, dépliage en place ») : carte d'exercice dépliée dans la liste.
+      inlineParameters: {
+        series: "Séries",
+        repetitions: "Répétitions",
+        duration: "Durée",
+        allParameters: "Tous les paramètres",
+        allParametersHint: "Ouvre la feuille des paramètres d’exécution",
+      },
       countdown: {
         label: "Compte à rebours initial",
       },
@@ -930,6 +944,8 @@ export const fr = {
         },
         // D-638 (ex-D-618 de la branche docs, 02/12/2026) : seconde ligne de l’en-tête, « Séries groupées » / « Séries alternées ».
         natureLinePrefix: "Séries",
+        // D-638 (DSF §1 ; Hermann, 03/12/2026, « Valeur propre au Circuit ») : ligne de fin du Circuit, durée modifiable.
+        restBetweenRounds: "Repos entre les tours",
         countAccessibilityLabel: "Nombre de tours",
         // PRE-6 (story 7.3, D-442) : boutons − et + du stepper, éléments accessibles distincts du
         // réglage « Nombre de tours ». PRE-9 B.1a : stepper révélé au toucher du nombre (RM-027).

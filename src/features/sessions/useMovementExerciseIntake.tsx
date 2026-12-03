@@ -6,6 +6,7 @@ import {
   cloneExecutionParameters,
   executionParametersEqual,
   validateForSave,
+  type ExecutionParameters,
   type ExecutionParametersInput,
 } from "@/domain/activities/ExecutionParameters";
 import {
@@ -14,7 +15,7 @@ import {
   DEFAULT_SIDE_CHANGE_RECOVERY_SECONDS,
 } from "@/domain/preferences/Profile";
 import { exitCircuit } from "@/domain/sessions/circuit";
-import { withExerciseRecovery, withoutPhasesToVerify, withProfileDefaultsValidated, withSeriesVerified } from "@/domain/sessions/SessionDraft";
+import { withExerciseRecovery, withoutPhasesToVerify, withProfileDefaultsValidated, withSeriesVerified, type SessionDraft } from "@/domain/sessions/SessionDraft";
 import type { PreconfigurationKey } from "@/domain/sessions/formats";
 import type { MovementLevelPosition } from "@/domain/activities/movementSuggestion";
 import { ExecutionParametersSheet } from "@/features/activities/ExecutionParametersSheet";
@@ -248,24 +249,8 @@ export function useMovementExerciseIntake(
         movementName={exercise.name}
         {...(tintModel !== undefined ? { headerTint: formatModelColors(tintModel).background } : {})}
         onApply={(parameters) => {
-          const validated = validateForSave(parameters, opening.baseline);
-          const applied = validated.ok ? validated.value : parameters;
-          // Recette n° 2 du 31/10 (constat c) : même règle que l'éditeur (PRE-6 story 3.3) — des séries
-          // changées depuis l'ouverture retirent l'entrée de réserve de Circuit de l'Exercice.
-          const reopened = validateForSave(opening.parameters, opening.parameters);
-          const openedSeries = reopened.ok ? [opening.parameters, reopened.value] : [opening.parameters];
-          const seriesChanged = !openedSeries.some((before) => executionParametersEqual(applied, { ...applied, series: before.series }));
-          updateDraft((current) => {
-            const exercises = current.exercises.map((candidate) =>
-              candidate.id === exercise.id
-                ? { ...withSeriesVerified(withProfileDefaultsValidated(withoutPhasesToVerify(candidate))), executionParameters: applied, sideMode: applied.sideMode }
-                : candidate,
-            );
-            const hasReserveEntry = current.circuitSeriesReserve !== undefined && Object.prototype.hasOwnProperty.call(current.circuitSeriesReserve, exercise.id);
-            if (!seriesChanged || !hasReserveEntry) return { exercises };
-            const occurrence = exercises.find((candidate) => candidate.id === exercise.id)!;
-            return { exercises, circuitSeriesReserve: exitCircuit(current, occurrence).circuitSeriesReserve };
-          });
+          // 03/12/2026 (D-642) : règle d'application extraite (`withAppliedExerciseParameters`), partagée avec la saisie en place.
+          updateDraft((current) => withAppliedExerciseParameters(current, exercise.id, parameters, opening));
           if (marked) {
             sessionService?.acknowledgeParametersToVerify(exercise.id).catch((error: unknown) => {
               console.error("Impossible de retirer la marque « Paramètre à vérifier ».", error);
@@ -282,6 +267,35 @@ export function useMovementExerciseIntake(
   };
 }
 
+
+/**
+ * Application des paramètres d'un Exercice au brouillon — règle de la feuille de la Composition (✓), extraite le 03/12/2026 sans
+ * changement pour être partagée avec la saisie en place des cartes (D-642, réponse de Hermann du 03/12/2026 : « Oui, dépliage en
+ * place ») : validation d'enregistrement par rapport à la ligne de base d'ouverture (AD-13), marques « à vérifier » et défauts du
+ * Profil levés, côté recopié ; recette n° 2 du 31/10 (constat c), même règle que l'éditeur (PRE-6 story 3.3) — des séries changées
+ * depuis l'ouverture retirent l'entrée de réserve de Circuit de l'Exercice.
+ */
+export function withAppliedExerciseParameters(
+  current: SessionDraft,
+  exerciseId: string,
+  parameters: ExecutionParameters,
+  opening: { readonly parameters: ExecutionParametersInput; readonly baseline: ExecutionParametersInput | null },
+): Pick<SessionDraft, "exercises"> & Partial<Pick<SessionDraft, "circuitSeriesReserve">> {
+  const validated = validateForSave(parameters, opening.baseline);
+  const applied = validated.ok ? validated.value : parameters;
+  const reopened = validateForSave(opening.parameters, opening.parameters);
+  const openedSeries = reopened.ok ? [opening.parameters, reopened.value] : [opening.parameters];
+  const seriesChanged = !openedSeries.some((before) => executionParametersEqual(applied, { ...applied, series: before.series }));
+  const exercises = current.exercises.map((candidate) =>
+    candidate.id === exerciseId
+      ? { ...withSeriesVerified(withProfileDefaultsValidated(withoutPhasesToVerify(candidate))), executionParameters: applied, sideMode: applied.sideMode }
+      : candidate,
+  );
+  const hasReserveEntry = current.circuitSeriesReserve !== undefined && Object.prototype.hasOwnProperty.call(current.circuitSeriesReserve, exerciseId);
+  if (!seriesChanged || !hasReserveEntry) return { exercises };
+  const occurrence = exercises.find((candidate) => candidate.id === exerciseId)!;
+  return { exercises, circuitSeriesReserve: exitCircuit(current, occurrence).circuitSeriesReserve };
+}
 
 function quickFormatProps(quick: { readonly name: string; readonly unitOpen: boolean; readonly key: PreconfigurationKey } | undefined): {
   readonly quickFormatName?: string;

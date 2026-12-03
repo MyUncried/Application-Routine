@@ -1,10 +1,9 @@
-import { Pressable, StyleSheet, Text, TextInput, View } from "react-native";
+import { StyleSheet, Text, TextInput, View } from "react-native";
 
 import { spokenDurations } from "@/domain/activities/durationFormat";
-import type { Label } from "@/domain/labels/Label";
 import { NAME_MAX_LENGTH } from "@/domain/sessions/validation";
 import { strings } from "@/shared/i18n";
-import { KodjoIcon } from "@/shared/ui/KodjoIcon";
+import { SegmentedControl } from "@/shared/ui/SegmentedControl";
 import { colors, spacing, type } from "@/shared/ui/tokens";
 
 /**
@@ -13,19 +12,16 @@ import { colors, spacing, type } from "@/shared/ui/tokens";
  */
 const CONTEXT_TOUCH_TARGET = 44;
 
-/** Puce Étiquette (Figma `8328:28613`) : hauteur 26, rayon 13, fond blanc à 35 %, icône 18. */
-const LABEL_CHIP = {
-  height: 26,
-  radius: 13,
-  background: "rgba(255, 255, 255, 0.35)",
-  icon: 18,
-  paddingLeft: spacing[8],
-  paddingRight: spacing[10],
-  gap: spacing[6],
-} as const;
+// [Puce Étiquette (Figma `8328:28613`, hauteur 26, rayon 13, fond blanc à 35 %, icône 18 ; libellé Inter Regular 13) — retirée le
+// 03/12/2026 : D-641, réponse de Hermann « Retire l'accès à l'étiquette pour l'instant » ; le contrôle Liste | Déroulé prend sa place.]
 
-/** Libellé de la puce (Figma `8328:28617`) : Inter Regular 13, interligne Auto (D2). */
-const LABEL_CHIP_TEXT = { fontFamily: "Inter_400Regular", fontWeight: "400", fontSize: 13, lineHeight: 16 } as const;
+/**
+ * D-641 (DSF §4, composant Figma `13733:24539`, 146 × 30) : contrôle segmenté « Liste | Déroulé » de la zone de contexte, « Liste »
+ * à gauche et sélectionnée par défaut. Rendu par le `SegmentedControl` partagé (variante standard, dont la géométrie fait foi, D-643 :
+ * hauteur du composant existant, pas de pastille ni de symbole de bascule dessinés à part — différence signalée au rapport).
+ */
+export type CompositionView = "LIST" | "TIMELINE";
+const VIEW_CONTROL_WIDTH = 146;
 
 /** Ligne « Durée + actions » (Figma `8328:28611`) : hauteur 32. */
 const INFO_ROW_HEIGHT = 32;
@@ -82,11 +78,11 @@ export type CompositionContextHeaderProps = {
   readonly namePrompt?: boolean;
   /** Recette du 17/11/2026 (nom de Séance unique) : message sous le nom quand une autre Séance le porte déjà. */
   readonly nameError?: string | null;
-  /** Étiquette affectée (référentiel chargé), `null` sinon. */
-  readonly sessionLabel: Label | null;
-  /** Couleur DÉRIVÉE de l'Étiquette (V2-PRE-1), teinte de son icône (story 7.2, D-442). */
-  readonly sessionColor: string;
-  readonly onOpenLabelPicker: () => void;
+  // [`sessionLabel`, `sessionColor`, `onOpenLabelPicker` (puce Étiquette, V2-PRE-2) — retirés le 03/12/2026 (D-641, Hermann : « Retire
+  // l'accès à l'étiquette pour l'instant »).]
+  /** D-641 : affichage de la Composition, « Liste » (défaut) ou « Déroulé ». */
+  readonly view: CompositionView;
+  readonly onChangeView: (view: CompositionView) => void;
   /** Durée de séance déjà formatée (`formatCompositionSessionDuration`). */
   readonly sessionDuration: string;
   // [UI-FAB-01 (D-558, 24/11/2026) : « + Ajouter une activité » (`onAdd`, `addActionRef`, `isCreateMenuOpen`) et « Ajouter un
@@ -117,13 +113,16 @@ export function CompositionContextHeader({
   onNameFocus,
   namePrompt = false,
   nameError = null,
-  sessionLabel,
-  sessionColor,
-  onOpenLabelPicker,
+  view,
+  onChangeView,
   sessionDuration,
   testID = "composition-context-header",
 }: CompositionContextHeaderProps) {
   const composition = strings.screens.composition;
+  const viewOptions = [
+    { value: "LIST" as const, label: composition.view.list },
+    { value: "TIMELINE" as const, label: composition.view.timeline },
+  ];
   return (
     <View style={styles.container} testID={testID}>
       <View style={styles.nameRow} testID="composition-name-color-field">
@@ -145,46 +144,17 @@ export function CompositionContextHeader({
       ) : null}
       <View style={styles.infoRow} testID="composition-info-row">
         <View style={styles.infoGroup} testID="composition-info-group">
-          <Pressable
-            onPress={onOpenLabelPicker}
-            accessibilityRole="button"
-            accessibilityLabel={composition.label.accessibilityLabel}
-            hitSlop={{
-              top: (CONTEXT_TOUCH_TARGET - LABEL_CHIP.height) / 2,
-              bottom: (CONTEXT_TOUCH_TARGET - LABEL_CHIP.height) / 2,
-              left: spacing[4],
-              right: spacing[4],
-            }}
-            style={styles.labelChip}
-            testID="composition-session-color-trigger"
-          >
-            {sessionLabel ? (
-              <>
-                {/* PRE-6 story 7.2 (D-442, remplace la pastille ronde) : icône d'étiquette (contour)
-                    dans la couleur de l'Étiquette. */}
-                <KodjoIcon
-                  name="label-outline"
-                  size={LABEL_CHIP.icon}
-                  tintColor={sessionColor}
-                  testID="composition-session-label-icon"
-                />
-                <Text style={[styles.labelChipText, styles.labelChipName]} numberOfLines={1} testID="composition-session-label-name">
-                  {sessionLabel.name}
-                </Text>
-              </>
-            ) : (
-              <>
-                <KodjoIcon
-                  name="label-outline"
-                  size={LABEL_CHIP.icon}
-                  testID="composition-session-label-outline-icon"
-                />
-                <Text style={styles.labelChipText} numberOfLines={1}>
-                  {composition.label.placeholder}
-                </Text>
-              </>
-            )}
-          </Pressable>
+          {/* D-641 (DSF §4 ; Hermann, 03/12/2026, « Retire l'accès à l'étiquette pour l'instant ») : contrôle Liste | Déroulé à la place
+              de la puce Étiquette (`LabelPickerModal` n'a plus d'accès depuis la Composition ; son code est conservé). */}
+          <View style={styles.viewControl} testID="composition-view-control-frame">
+            <SegmentedControl
+              options={viewOptions}
+              value={view}
+              onChange={onChangeView}
+              accessibilityLabel={composition.view.accessibilityLabel}
+              testID="composition-view-control"
+            />
+          </View>
           <Text
             style={styles.sessionDuration}
             numberOfLines={1}
@@ -250,25 +220,10 @@ const styles = StyleSheet.create({
     alignItems: "center",
     gap: spacing[10],
   },
-  labelChip: {
-    height: LABEL_CHIP.height,
-    flexDirection: "row",
-    alignItems: "center",
-    gap: LABEL_CHIP.gap,
-    paddingLeft: LABEL_CHIP.paddingLeft,
-    paddingRight: LABEL_CHIP.paddingRight,
-    borderRadius: LABEL_CHIP.radius,
-    backgroundColor: LABEL_CHIP.background,
-    flexShrink: 1,
-  },
-  labelChipText: {
-    ...LABEL_CHIP_TEXT,
-    color: colors.primary,
-    flexShrink: 1,
-  },
-  // Nom de l’Étiquette affectée : couleur `text-primary`, comme avant PRE-6 (R7a).
-  labelChipName: {
-    color: colors.textPrimary,
+  // [Styles de la puce Étiquette (`labelChip`, `labelChipText`, `labelChipName`) — retirés le 03/12/2026 avec la puce (D-641).]
+  // D-641 : contrôle Liste | Déroulé, 146 de large (Figma `13733:24539`), à gauche de la ligne.
+  viewControl: {
+    width: VIEW_CONTROL_WIDTH,
   },
   // Figma `8328:28618` : Inter Regular 14, `text-tertiary`. Revue 5.1b : s'abrège (ellipse) sur un
   // écran étroit plutôt que de passer sous les commandes.

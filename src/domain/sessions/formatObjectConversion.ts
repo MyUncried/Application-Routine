@@ -196,9 +196,34 @@ const CARRIER_NATURES: Readonly<Record<ElementFormatKey, readonly StructureCircu
 };
 
 /** Circuit dont la conversion remplace le circuit par un Format, ou change ses membres (Point d'arrêt intérieur intenable). */
-function circuitBecomesFormat(circuit: StructureCircuit<ConvertibleExercise>): boolean {
+// [Fonction locale — exportée le 03/12/2026 (D-638) pour la ligne « Repos entre les tours » de la Composition.]
+export function circuitBecomesFormat(circuit: StructureCircuit<ConvertibleExercise>): boolean {
   if (isElementFormatKey(circuit.format?.key)) return true;
   return circuit.nature === "SERIES" && circuit.exercises.length > 0 && circuit.exercises.every((exercise) => exercise.format?.key === "EMOM");
+}
+
+/**
+ * D-638 (réponse de Hermann du 03/12/2026, « Valeur propre au Circuit ») : repos entre les tours lu en base (`tours.recovery_seconds`)
+ * porté par le Circuit de l'ancien modèle (brouillon, instantané) seulement s'il diffère de la règle Q8 (Récupération du dernier
+ * exercice) : une valeur égale reste implicite, ce qui garde exact l'aller-retour ancien → Format → ancien (D-626) ; une valeur
+ * modifiée sur la ligne « Repos entre les tours » et différente est portée telle quelle. Choix technique — À CLARIFIER : tant que la
+ * valeur du Circuit égale la Récupération du dernier exercice, une modification de cette dernière déplace aussi le repos entre les tours.
+ */
+export function ownCircuitRecovery(recovery: number | null | undefined, exercises: readonly ConvertibleExercise[]): { readonly recoverySeconds?: number } {
+  return recovery === undefined || recovery === null || recovery === lastRecovery(exercises) ? {} : { recoverySeconds: recovery };
+}
+
+/**
+ * D-638 (DSF §1 ; réponse de Hermann du 03/12/2026, « Valeur propre au Circuit ») : repos entre les tours affiché par la ligne de fin
+ * d'un Circuit de la Composition — `null` si la ligne n'existe pas : Circuit d'un seul tour, ou Circuit qui devient un Format (porteur,
+ * EMOM « À la suite » : leur repos est un réglage du Format). Valeur : celle du Circuit, sinon la règle Q8 (Récupération du dernier
+ * exercice, celle qui serait enregistrée), sinon 0 (plusieurs tours sans repos : ligne à 0, choix technique — À CLARIFIER).
+ */
+export function circuitRestBetweenRounds(circuit: StructureCircuit<ConvertibleExercise>): number | null {
+  if (circuit.repeatCount <= 1 || circuitBecomesFormat(circuit)) return null;
+  const own = circuit.recoverySeconds;
+  if (own !== undefined && own !== null) return own;
+  return lastRecovery(circuit.exercises) ?? 0;
 }
 
 /**
@@ -318,7 +343,8 @@ function standardCircuit<E extends ConvertibleExercise>(circuit: StructureCircui
     nature: circuit.nature,
     ...optionalFields(circuit),
     // Q8 : récupération du circuit = celle de son dernier exercice ; celle-ci reste inchangée.
-    recoverySeconds: lastRecovery(circuit.exercises),
+    // D-638 (Hermann, 03/12/2026, « Valeur propre au Circuit ») : la valeur propre du Circuit, quand il en porte une, prime.
+    recoverySeconds: circuit.recoverySeconds !== undefined ? circuit.recoverySeconds : lastRecovery(circuit.exercises),
     members: circuit.exercises.map(memberOf),
   };
 }
@@ -557,7 +583,9 @@ function lowerCircuit<E extends ConvertibleExercise>(circuit: ComposedCircuit<E>
     unavailable.push(member.format.id);
     return member.format.members.slice();
   });
-  return { ...base, exercises, ...optionalFields(circuit) };
+  // D-638 (Hermann, 03/12/2026, « Valeur propre au Circuit ») : le repos entre les tours du Circuit passe dans l'ancien modèle (brouillon
+  // d'édition, instantané) quand il diffère de la règle Q8 ; sinon rien n'est porté (aller-retour exact conservé, voir `ownCircuitRecovery`).
+  return { ...base, exercises, ...optionalFields(circuit), ...ownCircuitRecovery(circuit.recoverySeconds, exercises) };
 }
 
 /** Modèle cible → ancien modèle (voir l'en-tête) ; Points d'arrêt inchangés. */

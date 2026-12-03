@@ -213,6 +213,8 @@ describe("strings", () => {
       natureAdjective: { TOURS: "groupées", SERIES: "alternées" },
       // D-638 (ex-D-618 de la branche docs) : seconde ligne de l'en-tête, « Séries groupées ».
       natureLinePrefix: "Séries",
+      // [Ajouté le 03/12/2026 — D-638, ligne « Repos entre les tours ».]
+      restBetweenRounds: "Repos entre les tours",
       countAccessibilityLabel: "Nombre de tours",
       decrementAccessibilityLabel: "Retirer un tour",
       incrementAccessibilityLabel: "Ajouter un tour",

@@ -85,6 +85,13 @@ export type StructureCircuit<E> = {
    * renommer ne modifie ni le Format ni sa nature. Colonne `tours.name` (migration 022).
    */
   readonly name?: string | null;
+  /**
+   * D-638 (réponse de Hermann du 03/12/2026, « Valeur propre au Circuit ») : **repos entre les tours** propre au Circuit standard
+   * (`tours.recovery_seconds`, migration 046, Q8), distinct de la Récupération de son dernier exercice ; `0..5999` s. Absent
+   * (`undefined`) : Circuit qui n'en a pas encore reçu (créé dans la Composition, ou relu d'une forme qui ne le porte pas) — la règle
+   * Q8 s'applique (Récupération du dernier exercice). `null` : aucun repos enregistré. Sans effet sur un Circuit porteur d'un Format.
+   */
+  readonly recoverySeconds?: number | null;
 };
 
 /** Membre d'un Cycle (D-451) : Exercice direct ou Circuit. */

@@ -145,6 +145,14 @@ async function setRecoveryInSheet(exerciseId: string, minuteIndex: number, secon
   await act(async () => {
     fireEvent.press(screen.getByTestId(`composition-exercise-row-${exerciseId}`));
   });
+    // [Ajouté le 03/12/2026 — D-642, Hermann : « Oui, dépliage en place » : la carte complète se déplie dans la liste ; la feuille
+    // s'ouvre par « Tous les paramètres ». Avant : le toucher de la carte ouvrait directement la feuille.]
+  const all = screen.queryByTestId(`composition-inline-parameters-${exerciseId}-all-parameters`, { includeHiddenElements: true });
+  if (all !== null) {
+    await act(async () => {
+      fireEvent.press(all);
+    });
+  }
   await screen.findByTestId("execution-sheet-recovery");
   // [Roulette (minute, seconde, ✓) — remplacée le 06/11/2026, décision de Hermann (constat c) : saisie au clavier.]
   enterExecutionSheetValue("execution-sheet-recovery", minuteIndex * 60 + secondIndex);
@@ -280,6 +288,11 @@ describe("Pauses de bout en bout : Récupération par les paramètres, points pa
       expect(sessionDuration()).toBe(displayedBeforeSave);
       await act(async () => {
         fireEvent.press(screen.getByTestId("composition-exercise-row-ex-b"));
+      });
+      // [Ajouté le 03/12/2026 — D-642, Hermann : « Oui, dépliage en place » : la carte complète se déplie dans la liste ; la feuille
+      // s'ouvre par « Tous les paramètres ». Avant : le toucher de la carte ouvrait directement la feuille.]
+      await act(async () => {
+        fireEvent.press(screen.getByTestId("composition-inline-parameters-ex-b-all-parameters", { includeHiddenElements: true }));
       });
       expect(String((await screen.findByTestId("execution-sheet-recovery-value")).props.children)).toBe("45″");
       await act(async () => {

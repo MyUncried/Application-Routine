@@ -652,7 +652,7 @@ La diminution est sans message ; une conversion de nature entraînant une perte 
 
 ##### Composition séance — Étiquette sélectionnée
 
-Dans la zone de contexte, la puce Étiquette porte l’icône d’étiquette (contour de l’étiquette), dans la couleur de l’Étiquette quand elle est choisie, et non une pastille ronde (D-442).
+Dans la zone de contexte, la puce Étiquette porte l’icône d’étiquette (contour de l’étiquette), dans la couleur de l’Étiquette quand elle est choisie, et non une pastille ronde (D-442). [Remplacé le 03/12/2026 (D-641, Hermann : « Retire l’accès à l’étiquette pour l’instant ») : la puce est retirée ; le contrôle Liste | Déroulé prend sa place.]
 
 [Source Figma — `8328:34377`](https://www.figma.com/design/G6RY5Ebhgwb4AHIOYDwwvg?node-id=8328-34377)
 

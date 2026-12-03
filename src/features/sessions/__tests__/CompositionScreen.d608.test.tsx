@@ -187,6 +187,11 @@ describe("D-608 — carte : modale ; ligne « N tours » du Circuit : page du fo
     await act(async () => {
       fireEvent.press(screen.getByTestId("composition-exercise-row-e0"));
     });
+    // [Ajouté le 03/12/2026 — D-642, Hermann : « Oui, dépliage en place » : la carte complète se déplie dans la liste ; la feuille
+    // s'ouvre par « Tous les paramètres ». Avant : le toucher de la carte ouvrait directement la feuille.]
+    await act(async () => {
+      fireEvent.press(screen.getByTestId("composition-inline-parameters-e0-all-parameters", { includeHiddenElements: true }));
+    });
     expect(mockPush).not.toHaveBeenCalled();
     expect(await screen.findByTestId("execution-sheet")).toBeTruthy();
     expect(screen.getByTestId("execution-sheet-title")).toHaveTextContent("Exercice e0");
@@ -203,6 +208,11 @@ describe("D-608 — carte : modale ; ligne « N tours » du Circuit : page du fo
     await renderComposition(draftOf());
     await act(async () => {
       fireEvent.press(screen.getByTestId("composition-exercise-row-b1"));
+    });
+    // [Ajouté le 03/12/2026 — D-642, Hermann : « Oui, dépliage en place » : la carte complète se déplie dans la liste ; la feuille
+    // s'ouvre par « Tous les paramètres ». Avant : le toucher de la carte ouvrait directement la feuille.]
+    await act(async () => {
+      fireEvent.press(screen.getByTestId("composition-inline-parameters-b1-all-parameters", { includeHiddenElements: true }));
     });
     expect(mockPush).not.toHaveBeenCalled();
     expect(await screen.findByTestId("execution-sheet-header-tint")).toBeTruthy();

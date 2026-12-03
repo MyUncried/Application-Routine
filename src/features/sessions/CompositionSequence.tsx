@@ -279,12 +279,20 @@ export function BoundaryStep({
       <Text style={styles.boundaryLabel} numberOfLines={1}>
         {label}
       </Text>
-      {editor ?? (
-        <View style={styles.valuePill} testID={testID === undefined ? undefined : `${testID}-value`}>
-          <Text style={styles.valueText}>{value}</Text>
-        </View>
-      )}
+      {editor ?? <EditableValuePill value={value} testID={testID === undefined ? undefined : `${testID}-value`} />}
     </Pressable>
+  );
+}
+
+/**
+ * Pastille de valeur modifiable des bornes (`DSF / Forms / Valeur modifiable`, `6944:26423`, Texte=13), extraite le 03/12/2026 sans
+ * changement de rendu pour la ligne « Repos entre les tours » du Circuit (D-638, DSF §1 : durée modifiable, Inter SemiBold 13, bleu).
+ */
+export function EditableValuePill({ value, testID }: { value: string; testID?: string }) {
+  return (
+    <View style={styles.valuePill} testID={testID}>
+      <Text style={styles.valueText}>{value}</Text>
+    </View>
   );
 }
 

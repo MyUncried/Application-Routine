@@ -28,12 +28,11 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import type { BodyZone } from "@/domain/body-zones/BodyZone";
 import type { Category } from "@/domain/categories/Category";
-import type { Label } from "@/domain/labels/Label";
 import { isBilateral } from "@/domain/activities/ExecutionParameters";
 import { DuplicateMovementNameError } from "@/domain/activities/MovementRepository";
 import type { MovementLevelPosition } from "@/domain/activities/movementSuggestion";
 import { DEFAULT_TOUR_REPEAT_COUNT, SESSION_BOUNDARY_SECONDS_MAX } from "@/domain/sessions/defaults";
-import { DEFAULT_SESSION_COLOR, type StructuralPosition } from "@/domain/sessions/Session";
+import type { StructuralPosition } from "@/domain/sessions/Session";
 import {
   DEFAULT_CIRCUIT_NATURE,
   applyNatureChange,
@@ -57,7 +56,9 @@ import {
   layoutCircuitCountOutcome,
   layoutCycleCountOutcome,
   prepareLayoutNatureChange,
+  CIRCUIT_RECOVERY_SECONDS_MAX,
   setLayoutCircuitFormatSetting,
+  setLayoutCircuitRecovery,
   toggleEnvelopeDesignation,
   wrapSpansInContainers,
   type EnvelopeEdge,
@@ -153,7 +154,7 @@ import { firstMediaPreviewSource } from "@/features/activities/MediaPreview";
 import { useCategoriesReferential } from "@/features/activities/useCategoriesReferential";
 import { useMovementLevelPositions } from "@/features/activities/useMovementLevelPositions";
 import { withLevelSuffix } from "@/features/activities/movementChoicePresentation";
-import { LabelPickerModal } from "@/features/reference-data/LabelPickerModal";
+// [`LabelPickerModal` : plus d'accès depuis la Composition le 03/12/2026 (D-641).]
 import { useBodyZonesReferentialVersion } from "@/features/reference-data/ReferentialServiceContext";
 import { AgendaPlayIcon } from "@/features/planning/AgendaStatusIcon";
 import { AbandonCreationModal } from "@/features/sessions/AbandonCreationModal";
@@ -203,6 +204,8 @@ import {
   type LayoutShiftPiece,
 } from "@/features/sessions/layoutDragShifts";
 import { CycleHeader } from "@/features/sessions/CycleHeader";
+import { CircuitRestLine } from "@/features/sessions/CircuitRestLine";
+import { circuitRestBetweenRounds } from "@/domain/sessions/formatObjectConversion";
 import { sessionNamePromptShown } from "@/domain/sessions/sessionNaming";
 import { canonicalSessionNameKey } from "@/domain/sessions/validation";
 import {
@@ -229,8 +232,12 @@ import {
 import { duplicateLayoutCircuit, removeLayoutCircuit, renameLayoutCircuit } from "@/domain/sessions/circuitActions";
 import { SwipeActionsRow } from "@/features/activities/SwipeActionsRow";
 import { carrierDurationSetting, carrierHeaderOf, circuitDisplayTitle } from "@/features/sessions/carrierPresentation";
-import { isExerciseParametersIncomplete } from "@/features/sessions/movementExercises";
-import { useMovementExerciseIntake } from "@/features/sessions/useMovementExerciseIntake";
+import { inheritsCircuitSeriesCount, isExerciseParametersIncomplete } from "@/features/sessions/movementExercises";
+import { useMovementExerciseIntake, withAppliedExerciseParameters } from "@/features/sessions/useMovementExerciseIntake";
+import { InlineExerciseParameters, inlineParametersMode } from "@/features/sessions/InlineExerciseParameters";
+import { formatSheetContextOf, formatTintModelOf, quickFormatOf } from "@/features/sessions/formatSheetContext";
+import { cloneExecutionParameters, type ExecutionParametersInput } from "@/domain/activities/ExecutionParameters";
+import type { KeyboardFrame } from "@/features/activities/useSheetKeyboard";
 import {
   clampSwipeTranslateX,
   LONG_PRESS_DELAY_MS,
@@ -251,7 +258,8 @@ import {
   STOP_POINT_LINE_HEIGHT,
   StopPointLine,
 } from "@/features/sessions/ActivityRecoveryLine";
-import { CompositionContextHeader } from "@/features/sessions/CompositionContextHeader";
+import { CompositionContextHeader, type CompositionView } from "@/features/sessions/CompositionContextHeader";
+import { CircuitFormatTimeline } from "@/features/sessions/FormatTimelineFrame";
 import {
   collapsedCircuitTone,
   formatCompactDuration,
@@ -419,6 +427,33 @@ type EnvelopeContext = {
 
 const NO_ENVELOPE_SPANS: readonly EnvelopeSpan[] = [];
 
+/**
+ * D-642 (Hermann, 03/12/2026 : « Oui, dépliage en place ») : éditeur en place de la carte d'Exercice `exerciseId`, s'il est déplié
+ * (`undefined` sinon) — fourni par l'écran, lu par la rangée de la carte (`CompositionActivityRow`), dans les deux rendus (zones,
+ * disposition générale).
+ */
+const InlineExerciseEditorContext = createContext<(exerciseId: string) => React.ReactNode | undefined>(() => undefined);
+
+/**
+ * D-642 : carte dépliable en place — Exercice complet (ni « à compléter », ni « à vérifier », ni défauts du Profil en attente : leurs
+ * marques se lèvent dans la feuille), séries identiques en Répétitions ou Durée, hors format et hors départ rapide (leurs réglages de
+ * format vivent dans la feuille). Sinon : feuille existante, inchangée.
+ */
+function inlineEditable(draft: SessionDraft, exercise: SessionDraftExercise): boolean {
+  return (
+    exercise.type === "EXERCISE" &&
+    !isExerciseParametersIncomplete(exercise) &&
+    (exercise.phasesToVerify ?? []).length === 0 &&
+    exercise.seriesToVerify !== true &&
+    exercise.profileDefaultsPending !== true &&
+    inlineParametersMode(exercise.executionParameters) !== null &&
+    formatSheetContextOf(draft, exercise.id, () => undefined) === undefined &&
+    quickFormatOf(draft, exercise.id) === undefined &&
+    // Membre d'un Circuit issu d'un format (Tabata, Superset…) ou porteur : modale du format, inchangée (D-608).
+    formatTintModelOf(draft, exercise.id) === undefined
+  );
+}
+
 function sameEnvelopeTarget(a: EnvelopeTarget | null, b: EnvelopeTarget): boolean {
   return a !== null && a.kind === b.kind && a.id === b.id;
 }
@@ -498,54 +533,8 @@ function useBodyZonesReferential(
   return zones;
 }
 
-/**
- * Référentiel persistant des Étiquettes (V2-PRE-1, plan §3.3,
- * UI-74BBA70BF09F-AC8AD824374E8) — utilisé UNIQUEMENT pour dériver, en
- * LECTURE SEULE, la couleur affichée de la Séance depuis son Étiquette
- * éventuelle (`draft.labelId`) — jamais pour écrire `draft.color`, retiré du
- * contrat cible.
- *
- * Correction (revue indépendante 5950755410, même famille que le défaut des
- * Zones corporelles, device check Hermann 5948936550) : l'application réelle
- * rend cet écran HORS de `<SQLiteProvider>` (architecture T01-S05,
- * préservée) — un accès direct à `useSQLiteContext`/`SqliteLabelRepository`
- * levait/dégradait donc TOUJOURS vers un référentiel VIDE en production,
- * qu'une Séance Étiquetée affichait systématiquement la présentation
- * neutre. Le référentiel transite désormais par
- * `ActivityDefinitionService.listLabels` (même connexion SQLite que
- * `SessionService`, construite par `SessionServiceProvider`), accessible ici
- * via `useActivityDefinitionService()` — même patron exact que
- * `useBodyZonesReferential` ci-dessus.
- */
-function useLabelsReferential(
-  activityDefinitionService: ActivityDefinitionService,
-  // V2-PRE-2 (plan §6.5, D2/D4) : incrémenté à la fermeture de
-  // `LabelPickerModal` pour relire ce référentiel d'affichage après une
-  // création/un renommage/un retrait éventuel — jamais pour écrire quoi que
-  // ce soit, cette dérivation reste en lecture seule.
-  refreshToken: number = 0,
-): readonly Label[] {
-  const [labels, setLabels] = useState<readonly Label[]>([]);
-  useEffect(() => {
-    let cancelled = false;
-    activityDefinitionService.listLabels().then(
-      (result) => {
-        if (!cancelled) {
-          setLabels(result);
-        }
-      },
-      (error: unknown) => {
-        if (!cancelled) {
-          console.error("Impossible de charger les Étiquettes.", error);
-        }
-      },
-    );
-    return () => {
-      cancelled = true;
-    };
-  }, [activityDefinitionService, refreshToken]);
-  return labels;
-}
+// [`useLabelsReferential` (référentiel des Étiquettes, couleur dérivée de la puce, V2-PRE-1 / V2-PRE-2) — retiré le 03/12/2026 avec la
+// puce Étiquette (D-641, Hermann : « Retire l'accès à l'étiquette pour l'instant »).]
 
 /**
  * Recette 3 (T-49, EXT-R3-2) : valeurs reprises de la zone de contexte de l’éditeur
@@ -1033,22 +1022,11 @@ export function CompositionScreen({ sessionId = null, modal = false }: Compositi
   // Exercices du brouillon au retour au premier plan. Demande de Hermann du 29/10/2026 : aucune
   // feuille à l'insertion ; la carte « Paramètres à compléter » ouvre la feuille de paramètres.
   const { sheet: movementExerciseSheet, openParameters: openExerciseParameters } = useMovementExerciseIntake(levelPositions);
-  // V2-PRE-2 (plan §6.5, CE-T03-16, D2/D4) : la pastille devient interactive
-  // (`LabelPickerModal`, auto-alimentée via `ReferentialServiceContext`) —
-  // `labelsLoadToken` relit ce référentiel d'AFFICHAGE (`sessionColor`
-  // dérivée) après une création/un renommage/un retrait éventuel depuis la
-  // modale ; l'affectation elle-même (`draft.labelId`) n'est jamais écrite
-  // par les opérations du référentiel, seulement par `onSelect` ci-dessous.
-  const [isLabelPickerOpen, setIsLabelPickerOpen] = useState(false);
-  const [labelsLoadToken, setLabelsLoadToken] = useState(0);
-  const labelsReferential = useLabelsReferential(activityDefinitionService, labelsLoadToken);
-  // V2-PRE-1 (plan §3.3, UI-74BBA70BF09F-AC8AD824374E8) : couleur affichée
-  // DÉRIVÉE en lecture seule de l'Étiquette associée au brouillon (jamais une
-  // écriture de `draft.color`, retiré du contrat cible) — `DEFAULT_SESSION_COLOR`
-  // (présentation neutre déjà définie, `Session.ts`) pour un brouillon sans
-  // Étiquette ou dont l'Étiquette n'est pas encore chargée.
-  const sessionLabel = labelsReferential.find((label) => label.id === draft.labelId) ?? null;
-  const sessionColor = sessionLabel?.color ?? DEFAULT_SESSION_COLOR;
+  // [V2-PRE-2 (plan §6.5, CE-T03-16) : puce Étiquette interactive (`LabelPickerModal`), référentiel des Étiquettes relu pour sa couleur
+  // dérivée (`sessionLabel`, `sessionColor`, `labelsLoadToken`) — retirés le 03/12/2026 : D-641, réponse de Hermann « Retire l'accès à
+  // l'étiquette pour l'instant ». L'Étiquette déjà affectée (`draft.labelId`) est conservée et réenregistrée telle quelle.]
+  // D-641 (DSF §4) : affichage de la Composition — « Liste » par défaut, « Déroulé » : illustrations sur les cartes de format.
+  const [compositionView, setCompositionView] = useState<CompositionView>("LIST");
   // Q53 (9), décision de Hermann du 2026-10-18 : aucun avis textuel ni annonce VoiceOver pour
   // une Étiquette retirée encore affectée ; la pastille et la feuille restent inchangées.
   const [openOverlay, setOpenOverlay] = useState<OverlayKind | null>(null);
@@ -2684,6 +2662,8 @@ export function CompositionScreen({ sessionId = null, modal = false }: Compositi
       Keyboard.dismiss();
       if (!changed) return;
       if (target.kind === "carrier") updateDraft((draftNow) => setLayoutCircuitFormatSetting(draftNow, target.circuitId, target.setting, next));
+      // D-638 (Hermann, 03/12/2026, « Valeur propre au Circuit ») : repos entre les tours du Circuit.
+      else if (target.kind === "circuitRecovery") updateDraft((draftNow) => setLayoutCircuitRecovery(draftNow, target.circuitId, next ?? 0));
       else updateDraft(target.kind === "countdown" ? { initialCountdownSeconds: next ?? 0 } : { finalPhaseSeconds: next ?? 0 });
     },
     [setDurationEntry, updateDraft],
@@ -2728,6 +2708,49 @@ export function CompositionScreen({ sessionId = null, modal = false }: Compositi
       label: strings.screens.composition.carrier.durationLabels[setting],
       durationMin: 1,
     });
+  };
+  /** D-638 (DSF §1 ; Hermann, 03/12/2026) : toucher de la ligne « Repos entre les tours » — saisie en place, comme la durée d'un Circuit porteur. */
+  const handleEditCircuitRecovery = (circuit: StructureCircuit<SessionDraftExercise>) => {
+    const seconds = circuitRestBetweenRounds(circuit);
+    if (seconds === null) return;
+    openDurationEntry({
+      target: { kind: "circuitRecovery", circuitId: circuit.id },
+      seconds,
+      value: seconds,
+      allowsNone: false,
+      label: strings.screens.composition.circuit.restBetweenRounds,
+      durationMin: 0,
+      durationMax: CIRCUIT_RECOVERY_SECONDS_MAX,
+    });
+  };
+  /**
+   * D-642 (DSF §5 ; Hermann, 03/12/2026 : « Oui, dépliage en place ») : carte d'Exercice dépliée en place (une seule à la fois) et
+   * ligne de base de son ouverture (AD-13, comme la feuille) ; cadre du clavier de sa saisie (réserve sous la liste).
+   */
+  const [inlineExercise, setInlineExercise] = useState<{ readonly id: string; readonly baseline: ExecutionParametersInput } | null>(null);
+  const [inlineKeyboard, setInlineKeyboard] = useState<KeyboardFrame | null>(null);
+  const inlineEditorFor = (exerciseId: string): React.ReactNode | undefined => {
+    if (inlineExercise === null || inlineExercise.id !== exerciseId) return undefined;
+    const exercise = draft.exercises.find((candidate) => candidate.id === exerciseId);
+    if (exercise === undefined) return undefined;
+    return (
+      <InlineExerciseParameters
+        key={exerciseId}
+        exercise={exercise}
+        inheritedSeriesCount={inheritsCircuitSeriesCount(draft, exercise)}
+        baseline={inlineExercise.baseline}
+        onApply={(parameters) =>
+          updateDraft((current) => withAppliedExerciseParameters(current, exerciseId, parameters, { parameters: inlineExercise.baseline, baseline: inlineExercise.baseline }))
+        }
+        onOpenSheet={() => {
+          setInlineExercise(null);
+          openExerciseParameters(exerciseId);
+        }}
+        onKeyboardFrame={setInlineKeyboard}
+        scrollBy={durationScrollBy}
+        testID={`composition-inline-parameters-${exerciseId}`}
+      />
+    );
   };
   const durationScrollBy = (delta: number) => bodyScrollRef.current?.scrollTo({ y: Math.max(0, bodyOffsetRef.current + delta), animated: true });
   /** Case de saisie en place de la cible `target`, ou `undefined` si une autre valeur (ou aucune) est en saisie. */
@@ -4776,6 +4799,15 @@ export function CompositionScreen({ sessionId = null, modal = false }: Compositi
       // l'Exercice (`handleOpenMovement`). Une autre Activité (sans paramètres d'exécution) ouvre son
       // éditeur, comme avant.
       const touched = draft.exercises.find((exercise) => exercise.id === activityId);
+      // D-642 (DSF §5 ; Hermann, 03/12/2026 : « Oui, dépliage en place ») : une carte d'Exercice complète, à séries identiques, hors
+      // format, se déplie dans la liste (Séries / Répétitions au clavier) ; un second toucher la replie. Les autres gardent la feuille.
+      if (touched !== undefined && inlineEditable(draft, touched)) {
+        setInlineExercise((current) =>
+          current?.id === activityId ? null : { id: activityId, baseline: cloneExecutionParameters(touched.executionParameters) },
+        );
+        return;
+      }
+      setInlineExercise(null);
       // [D-606 (25/11/2026) : la carte d'un Exercice issu d'un format ouvrait la page unique du format — remplacé le 26/11/2026 par
       // D-608 (D-573 point 1, Hermann ; Formats § 9.10) : la carte ouvre de nouveau la modale « Paramètres d'exécution » allégée ;
       // la page du format s'ouvre par la ligne « N tours · alternées / groupées » de l'en-tête du Circuit (`onOpenFormat`).]
@@ -4905,11 +4937,10 @@ export function CompositionScreen({ sessionId = null, modal = false }: Compositi
       onNameFocus={closeOverlay}
       namePrompt={sessionNamePromptShown(draft.exercises)}
       nameError={sessionNameTaken && !readOnly ? composition.sessionNameTaken : null}
-      sessionLabel={sessionLabel}
-      sessionColor={sessionColor}
-      onOpenLabelPicker={() => {
+      view={compositionView}
+      onChangeView={(next) => {
         closeCircuitControls();
-        setIsLabelPickerOpen(true);
+        setCompositionView(next);
       }}
       sessionDuration={sessionDuration}
       // [UI-FAB-01 (D-558, 24/11/2026) : « + Ajouter une activité » et le sablier « Ajouter un arrêt » quittent la zone de
@@ -5033,6 +5064,7 @@ export function CompositionScreen({ sessionId = null, modal = false }: Compositi
        * inchangé — hors périmètre de cette correction (D ne s'applique
        * qu'aux sélecteurs numériques à roulette).
        */}
+      <InlineExerciseEditorContext.Provider value={inlineEditorFor}>
       <StickyScrollContext.Provider value={stickyScroll}>
       <SwipeScrollLockContext.Provider value={lockSwipeScroll}>
       <Animated.ScrollView
@@ -5041,7 +5073,7 @@ export function CompositionScreen({ sessionId = null, modal = false }: Compositi
         contentContainerStyle={[
           styles.bodyContent,
           // Recette du 04/11 : clavier de la saisie du nom d'un Circuit — place réservée pour le remonter au-dessus.
-          { paddingBottom: actionZone.scrollReserve + (renameKeyboard?.height ?? 0) + (durationKeyboard !== null ? windowHeight - durationKeyboard.screenY + durationBarHeight : 0) },
+          { paddingBottom: actionZone.scrollReserve + (renameKeyboard?.height ?? 0) + (durationKeyboard !== null ? windowHeight - durationKeyboard.screenY + durationBarHeight : 0) + (inlineKeyboard !== null ? windowHeight - inlineKeyboard.screenY : 0) },
           // Contre-recette n° 4 (constat a) : hauteur gardée pendant le glisser d'un Circuit (voir `layoutContentFloor`).
           layoutContentFloor !== null ? { minHeight: layoutContentFloor } : null,
         ]}
@@ -5116,6 +5148,9 @@ export function CompositionScreen({ sessionId = null, modal = false }: Compositi
             onCircuitCount={handleLayoutCircuitCount}
             onEditCarrierDuration={handleEditCarrierDuration}
             carrierDurationEditor={(circuitId) => durationEditorFor({ kind: "carrier", circuitId })}
+            onEditCircuitRecovery={handleEditCircuitRecovery}
+            view={compositionView}
+            circuitRecoveryEditor={(circuitId) => durationEditorFor({ kind: "circuitRecovery", circuitId })}
             emomOverflowIds={emomOverflowIds}
             circuitActions={circuitActions}
             onCycleCount={handleLayoutCycleCount}
@@ -5596,6 +5631,7 @@ export function CompositionScreen({ sessionId = null, modal = false }: Compositi
       </Animated.ScrollView>
       </SwipeScrollLockContext.Provider>
       </StickyScrollContext.Provider>
+      </InlineExerciseEditorContext.Provider>
 
       {/*
        * CMP-06 (contre-recette iPhone, correction consolidée, 2026-09-03) :
@@ -5956,20 +5992,8 @@ export function CompositionScreen({ sessionId = null, modal = false }: Compositi
       {/* PRE-9 A.2 (ARB-22a) : paramètres des Exercices créés depuis des Mouvements. */}
       {movementExerciseSheet}
 
-      {isLabelPickerOpen ? (
-        <LabelPickerModal
-          selectedId={draft.labelId}
-          onSelect={(labelId) => updateDraft({ labelId })}
-          // Q53 (8) : l'Étiquette supprimée depuis la feuille de cette Séance quitte son Brouillon.
-          onLabelRetired={(labelId) => {
-            if (draft.labelId === labelId) updateDraft({ labelId: null });
-          }}
-          onClose={() => {
-            setIsLabelPickerOpen(false);
-            setLabelsLoadToken((current) => current + 1);
-          }}
-        />
-      ) : null}
+      {/* [`LabelPickerModal` ouverte par la puce Étiquette — plus d'accès depuis la Composition le 03/12/2026 (D-641, Hermann : « Retire
+          l'accès à l'étiquette pour l'instant ») ; la modale et son code sont conservés.] */}
     </ScreenShell>
     </GestureHandlerRootView>
   );
@@ -7290,6 +7314,8 @@ function CompositionActivityRow({
 }: CompositionActivityRowProps) {
   /** PRE-9 B.1b : carte d'une disposition générale — voir `layoutRailGap`. */
   const inLayout = layoutRailGap !== undefined;
+  // D-642 (Hermann, 03/12/2026) : carte dépliée en place (Séries / Répétitions), hors placement.
+  const inlineEditor = useContext(InlineExerciseEditorContext)(activity.id);
   /** PRE-9 B.4 : glisser actif (ancien modèle, ou disposition générale). B.5 : balayage de même. */
   const canSwipe = !inLayout || layoutSwipeable;
   const canDrag = !inLayout || layoutDraggable || canSwipe;
@@ -8064,6 +8090,10 @@ function CompositionActivityRow({
         </Animated.View>
       ) : null}
 
+      {/* D-642 (DSF §5 ; Hermann, 03/12/2026 : « Oui, dépliage en place ») : carte dépliée dans la liste, sans feuille ni voile ; le
+          contenu commence à l'abscisse du texte des cartes, le rail passe à sa gauche. */}
+      {inlineEditor !== undefined && placement === null ? <View style={styles.inlineParameters}>{inlineEditor}</View> : null}
+
       {/*
        * PRE-6 (story 5.2, D-435) : rail de l'occurrence, peint APRÈS la carte (il passe sur ses
        * marges, jusqu'aux bords du média, sans le traverser) et AVANT la rangée sous la carte. Story
@@ -8497,6 +8527,12 @@ type LayoutRenderContext = {
   readonly onEditCarrierDuration: (circuit: StructureCircuit<SessionDraftExercise>) => void;
   /** 08/11/2026 : case de saisie en place de la durée du Circuit `circuitId`, s'il est en saisie. */
   readonly carrierDurationEditor: (circuitId: string) => React.ReactNode | undefined;
+  /** D-641 (Hermann, 03/12/2026) : « Déroulé » — illustration de déroulé sur les Circuits issus d'un format. */
+  readonly view: CompositionView;
+  /** D-638 (Hermann, 03/12/2026) : toucher de la ligne « Repos entre les tours » d'un Circuit. */
+  readonly onEditCircuitRecovery: (circuit: StructureCircuit<SessionDraftExercise>) => void;
+  /** D-638 : case de saisie en place du repos entre les tours du Circuit `circuitId`, s'il est en saisie. */
+  readonly circuitRecoveryEditor: (circuitId: string) => React.ReactNode | undefined;
   /** Décisions de Hermann du 07/11/2026 (EMOM), C12 et réponse 2 : Exercices dont l'intervalle est dépassé (cartes, Circuit et durée de tour en rouge). */
   readonly emomOverflowIds: ReadonlySet<string>;
   /** MAJ 04/11/2026 §6 quinquies et §6 sexies : actions glissées du Circuit replié et saisie de son nom. */
@@ -9551,6 +9587,8 @@ function LayoutCircuitBlock({
   const surfaceFill = collapsedToneFill(tone) ?? formatFill;
   const circuitContainer = useMemo<StopPointContainer>(() => ({ kind: "CIRCUIT", id: circuit.id }), [circuit.id]);
   const inPlacement = context.stops.placement !== null;
+  // D-638 (Hermann, 03/12/2026) : repos entre les tours (`null` : pas de ligne — un tour, ou Circuit qui devient un Format).
+  const restSeconds = circuitRestBetweenRounds(circuit);
   /**
    * Contre-recette n° 5 du 01/11/2026 : hauteur de la ligne des noms du Circuit replié (en-tête replié
    * moins sa ligne), relevée replié ; elle disparaît au déploiement.
@@ -9852,6 +9890,11 @@ function LayoutCircuitBlock({
       ) : null}
       </StickyHeaderFrame>
       </Animated.View>
+      {/* D-641 (DSF §4 ; Hermann, 03/12/2026) : « Déroulé » — illustration de déroulé du Circuit issu d'un format, sous son en-tête,
+          replié ou non (rendu de la page du format, `CircuitFormatTimeline`) ; rien pour un Circuit sans modèle d'origine. */}
+      {context.view === "TIMELINE" && !ghost ? (
+        <CircuitFormatTimeline circuit={circuit} testID={`${testID}-timeline`} containerStyle={styles.layoutCircuitTimeline} />
+      ) : null}
       {/* ARB-12 : Circuit replié — ses cartes sont masquées, le brouillon est inchangé. */}
       {/* Recette du 29/10 (obs-3 b) : dévoilement et repli animés (`useCircuitCardsReveal`). */}
       {!reveal.mounted || circuit.exercises.length === 0 ? null : (
@@ -9885,6 +9928,18 @@ function LayoutCircuitBlock({
             />,
           ])}
           <LayoutStopRows container={circuitContainer} position={circuit.exercises.length} gap={CIRCUIT_GAP} frameY={cardsFrameY} context={context} />
+          {/* D-638 (DSF §1 ; Hermann, 03/12/2026, « Valeur propre au Circuit ») : dernière ligne du Circuit de plusieurs tours. */}
+          {restSeconds === null ? null : (
+            <CircuitRestLine
+              value={formatCompactDuration(restSeconds)}
+              railCenterX={RAIL_CENTER_X_IN_COLUMN + CARD_OUTSET}
+              labelInset={SEQUENCE_LABEL_INSET + CARD_OUTSET}
+              onPress={() => context.onEditCircuitRecovery(circuit)}
+              editor={context.circuitRecoveryEditor(circuit.id)}
+              disabled={ghost || inPlacement}
+              testID={`${testID}-rest-between-rounds`}
+            />
+          )}
           </View>
         </Reanimated.View>
       )}
@@ -10431,13 +10486,22 @@ const RENAME_KEYBOARD_MARGIN = spacing[16];
 type DurationEntryTarget =
   | { readonly kind: "countdown" }
   | { readonly kind: "finalPhase" }
-  | { readonly kind: "carrier"; readonly circuitId: string; readonly setting?: "blockSeconds" | "windowSeconds" | "timeCapSeconds" };
+  | { readonly kind: "carrier"; readonly circuitId: string; readonly setting?: "blockSeconds" | "windowSeconds" | "timeCapSeconds" }
+  // D-638 (Hermann, 03/12/2026) : repos entre les tours propre au Circuit.
+  | { readonly kind: "circuitRecovery"; readonly circuitId: string };
 type ScreenDurationEntry = DurationEntry & {
-  readonly target: DurationEntryTarget & ({ readonly kind: "countdown" | "finalPhase" } | { readonly kind: "carrier"; readonly setting: "blockSeconds" | "windowSeconds" | "timeCapSeconds" });
+  readonly target: DurationEntryTarget &
+    (
+      | { readonly kind: "countdown" | "finalPhase" }
+      | { readonly kind: "carrier"; readonly setting: "blockSeconds" | "windowSeconds" | "timeCapSeconds" }
+      | { readonly kind: "circuitRecovery" }
+    );
 };
 function sameDurationTarget(a: DurationEntryTarget, b: DurationEntryTarget): boolean {
   if (a.kind !== b.kind) return false;
-  return a.kind !== "carrier" || (b.kind === "carrier" && a.circuitId === b.circuitId);
+  if (a.kind === "carrier") return b.kind === "carrier" && a.circuitId === b.circuitId;
+  if (a.kind === "circuitRecovery") return b.kind === "circuitRecovery" && a.circuitId === b.circuitId;
+  return true;
 }
 function withCarrierEditor(carrier: CarrierHeader | undefined, editor: React.ReactNode | undefined): CarrierHeader | undefined {
   return carrier === undefined || editor === undefined ? carrier : { ...carrier, editor };
@@ -11011,6 +11075,17 @@ const styles = StyleSheet.create({
   },
   layoutCircuitCards: {
     gap: CIRCUIT_GAP,
+  },
+  // D-642 (03/12/2026) : saisie en place d'une carte — à l'abscisse du texte des cartes, sous la carte.
+  inlineParameters: {
+    paddingLeft: OCCURRENCE_CARD_MEDIA.centerX + RAIL_RING_DIAMETER / 2 + spacing[8],
+    paddingRight: spacing[10],
+    paddingBottom: spacing[8],
+  },
+  // D-641 (03/12/2026) : Déroulé d'un Circuit issu d'un format — aligné sur le texte des cartes, jusqu'au bord droit de la colonne.
+  layoutCircuitTimeline: {
+    marginLeft: SEQUENCE_LABEL_INSET,
+    marginRight: 0,
   },
   // T02-S01, révisé V2-CAT-01 (CE-T03-08, UI-CAT-R-007/010) : conteneur de
   // position d'une carte d'Activité — support du groupe d'actions glissées,
