@@ -400,6 +400,6 @@ describe("Écart 4 (03/12/2026) — durée réglable sur la carte de format", ()
         [{ ...exercise("f1"), executionParameters: repetitionParameters(10, 3) }],
       ),
     );
-    expect(screen.getByTestId("composition-layout-circuit-cf-format-card-duration", hidden).props.children).toBe("sans limite");
+    expect(screen.getByTestId("composition-layout-circuit-cf-format-card-duration", hidden).props.children).toBe("Sans\nlimite"); // [« sans limite » — remplacé le 03/12/2026, Hermann : « écrire "Sans limite" et sur deux lignes ».]
   });
 });

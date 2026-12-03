@@ -119,9 +119,16 @@ export function FormatCard({
               hitSlop={spacing[8]}
               testID={`${testID}-setting`}
             >
-              <Text style={[styles.duration, styles.settingValue]} numberOfLines={1} testID={`${testID}-duration`}>
-                {setting.text === strings.screens.composition.carrier.noLimit ? setting.text.charAt(0).toLowerCase() + setting.text.slice(1) : setting.text}
-              </Text>
+              {/* Hermann, 03/12/2026 : « Cadre "For Time" : écrire "Sans limite" et sur deux lignes ». [« sans limite », une ligne — remplacé.] */}
+              {setting.text === strings.screens.composition.carrier.noLimit ? (
+                <Text style={[styles.duration, styles.settingValue, styles.noLimit]} numberOfLines={2} testID={`${testID}-duration`}>
+                  {setting.text.replace(" ", "\n")}
+                </Text>
+              ) : (
+                <Text style={[styles.duration, styles.settingValue]} numberOfLines={1} testID={`${testID}-duration`}>
+                  {setting.text}
+                </Text>
+              )}
             </Pressable>
           )
         )}
@@ -175,5 +182,8 @@ const styles = StyleSheet.create({
   },
   settingValue: {
     color: colors.primary,
+  },
+  noLimit: {
+    textAlign: "right",
   },
 });
