@@ -89,11 +89,14 @@ export const execution: Widen<typeof frExecution> = {
     /** Recette e1 du 12/11/2026 (e) : boutons de la Pause, sans fenêtre. */
     resume: "Resume workout",
     stop: "Stop workout",
-    /** D-635 (ex-D-623 de la branche docs/planification-grille-creneaux) : « Abandon format », annoncé avec son effet. */
-    abandonFormat: "Abandon the format and go to the next exercise",
+    /** D-635 « Passer » (03/12/2026) : bouton de l’état En pause d’un Format, annoncé avec son effet. */
+    skipEffort: "Skip this effort",
+    skipBlock: "Skip the rest of the block and continue",
+    /** D-637 (03/12/2026) : bouton de validation des Formats, symbole « Fait ». */
+    done: "Done",
   },
-  /** D-635 : libellé du bouton « Abandon format » (rond de 72), sur deux lignes. */
-  abandonFormatLines: ["Abandon", "format"] as const,
+  /** D-635 : libellé du bouton « Passer » (rond de 72). */
+  skip: "Skip",
   resetDialog: {
     title: "Reset exercise?",
     message: "The current exercise will restart from the beginning. Workout progress will be kept.",

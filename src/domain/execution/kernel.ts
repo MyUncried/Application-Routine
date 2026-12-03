@@ -188,6 +188,9 @@ export type EngineCommand =
    * l'état En pause d'un Format suivi d'au moins un élément (`formatAbandonable`). Le Format est clos avec le résultat partiel de
    * l'Arrêt (`onStop` de ses portées : même enregistrement, saisie `payload` de la feuille de fin), son étape en cours interrompue ;
    * la Séance reprend et lance l'élément suivant. Aucun retour possible.
+   * [Complété le 03/12/2026 (D-635 « Passer », ex-D-623 de la branche docs, recette af-pause de Hermann) : la commande porte le bouton
+   * « Passer ». Un Format qui sait sauter un seul effort (`Pilot.onSkip`, EMOM) passe à l'effort suivant dans son ordre d'exécution ;
+   * sur son dernier effort ou dans les autres Formats, le Format est clos comme ci-dessus. Autorisée si `formatSkippable`.]
    */
   | { readonly type: "ABANDON"; readonly payload?: unknown }
   /** Validation d'une Clôture (interaction bloquante, D3). */
@@ -269,6 +272,13 @@ export interface Pilot {
    * `STOP_RUNNING` (Arrêt sans Pause préalable : « le chrono continue derrière la modale »).
    */
   enables?(local: unknown, command: "HOLD" | "RELEASE" | "STOP_RUNNING", leaf: LeafSpec | null): boolean;
+  /**
+   * D-635 « Passer » (03/12/2026) : le Format saute un seul effort (EMOM) — décision après la fermeture de l'étape en cours : effort
+   * suivant dans l'ordre d'exécution, ou fin du Format sur son dernier effort. Absent : « Passer » clôt le Format (résultat de l'Arrêt).
+   */
+  onSkip?(local: unknown, ctx: PilotContext, payload: unknown): PilotDecision;
+  /** D-635 « Passer » : reste-t-il un effort à jouer dans le Format après l'effort en cours ? */
+  hasNextEffort?(local: unknown, spec: ScopeSpec): boolean;
   /** Déclaration non bloquante (`DECLARE`, EMOM Q1) : nouvel état local et résultats, ou `null` si elle ne concerne pas la portée. */
   onDeclare?(local: unknown, payload: unknown, ctx: PilotContext): { readonly local: unknown; readonly results: readonly ResultChange[] } | null;
 }
@@ -800,7 +810,19 @@ function applyCommand(draft: Draft, event: EngineEvent, atMs: Ms): RejectionReas
     case "ABANDON": {
       // D-635 (ex-D-623 de la branche docs/planification-grille-creneaux) : voir `EngineCommand`.
       if (state.status !== "PAUSED") return "NOT_PAUSED";
-      if (!formatAbandonable(draft.env.plan, state)) return "NOT_ALLOWED";
+      if (!formatSkippable(draft.env, state)) return "NOT_ALLOWED";
+      const format = state.frames[FORMAT_FRAME]!;
+      const skipper = pilotOf(draft.env, format.spec);
+      if (skipper.onSkip !== undefined) {
+        // D-635 « Passer » (03/12/2026) : l'effort en cours est interrompu ; le Format lance l'effort suivant de son ordre d'exécution,
+        // ou se termine sur son dernier effort (l'élément suivant de la Séance démarre alors).
+        resumeAll(draft, atMs);
+        set(draft, { status: "RUNNING", pause: null });
+        closeDescendants(draft, FORMAT_FRAME, "INTERRUPTED", atMs);
+        const current = draft.state.frames[FORMAT_FRAME]!;
+        applyDecision(draft, FORMAT_FRAME, skipper.onSkip(current.local, ctxFor(draft, FORMAT_FRAME, atMs), event.payload), atMs);
+        return null;
+      }
       const acquired: ResultChange[] = [];
       for (let index = state.frames.length - 1; index >= FORMAT_FRAME; index -= 1) {
         const frame = state.frames[index]!;
@@ -1027,6 +1049,17 @@ export function formatAbandonable(plan: ExecutablePlan, state: EngineState): boo
   if (root === undefined || format === undefined || format.spec.pilot === SEQUENCE_PILOT) return false;
   const index = (root.local as SequenceLocal | null)?.index ?? 0;
   return plan.items.slice(index + 1).some((item) => item.type === "SCOPE" || item.leaf.kind === "ACTIVITY");
+}
+
+/**
+ * D-635 « Passer » (03/12/2026, ex-D-623 de la branche docs/planification-grille-creneaux) : « Passer » est actif s'il reste un effort
+ * dans le Format (EMOM : `Pilot.hasNextEffort`) ou un élément après lui (`formatAbandonable`) ; sinon il est grisé (jamais masqué).
+ */
+export function formatSkippable(env: EngineEnv, state: EngineState): boolean {
+  const format = state.frames[FORMAT_FRAME];
+  if (format === undefined || format.spec.pilot === SEQUENCE_PILOT) return false;
+  if (pilotOf(env, format.spec).hasNextEffort?.(format.local, format.spec) === true) return true;
+  return formatAbandonable(env.plan, state);
 }
 
 // ————————————————————————————————————————————————————————————————— pilote de séquence (Séance)
