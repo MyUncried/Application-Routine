@@ -487,15 +487,36 @@ let openings = 0;
  * la feuille native de cette fenêtre (`model`, `onClose`) au lieu d'une seconde feuille empilée — la modale des formats n'est plus visible
  * derrière. Sans ces props : route `/format-summary` (réouverture « Modifier le format » depuis la Composition), inchangée.
  */
+/**
+ * D-642 (réponse de Hermann du 03/12/2026 : « Non fait : le dépliage des formats dans la liste. Fais le ! ») — hôte du format déplié
+ * EN PLACE dans la liste de la Composition. Le même composant (même état, mêmes lignes de paramètres, mêmes tableaux, même navigation
+ * entre les cases, mêmes cartes d'arrondi, même réédition `applyModelReedit`) est rendu sans feuille : ni zone de contexte, ni défilement
+ * propre, ni mode catalogue, ni Déroulé (affiché par le mode « Déroulé » de la Composition). Absent : écran du format inchangé.
+ */
+export type InlineFormatHost = {
+  /** Circuit du format (réédition « Modifier le format »). */
+  readonly circuitId: string;
+  readonly model: FormatModelKey;
+  /** Défilement de la Composition : la case saisie reste au-dessus du clavier et de sa barre. */
+  readonly scrollBy: (delta: number) => void;
+  /** Calque posé par la Composition au niveau de l'écran : barre du clavier existante et carte d'arrondi. */
+  readonly setOverlay: (node: React.ReactNode | null) => void;
+  // [`onOpenPage` (« + Ajouter » / « + Modifier » vers la page du format) — remplacé le 03/12/2026 par D-645 (ex-D-628, Hermann : « Le
+  // choix des mouvements depuis la carte de format ouvre la modale de sélection existante, strictement inchangée ; à la sélection, elle se
+  // ferme et le ou les tableaux de mouvements du format sont mis à jour dans la composition »), voir `openInlineSelection`.]
+};
+
 type FormatModelScreenProps = {
   readonly stage: Stage;
+  /** D-642 (03/12/2026) : format déplié en place dans la Composition (voir `InlineFormatHost`). */
+  readonly inline?: InlineFormatHost;
   /** Modèle choisi dans la fenêtre Formats (sinon : paramètre de route `model`). */
   readonly model?: FormatModelKey;
   /** Croix : retour au contenu de la fenêtre Formats (sinon : retour de la pile). */
   readonly onClose?: () => void;
 };
 
-export function FormatModelScreen({ stage: initialStage, model: chosenModel, onClose }: FormatModelScreenProps) {
+export function FormatModelScreen({ stage: initialStage, model: chosenModel, onClose, inline }: FormatModelScreenProps) {
   // Décision de Hermann du 15/11/2026 (« Le questionnaire n’est plus nécessaire » ; registre ch07, « For time — tableau unique, sans
   // questionnaire (15/11/2026) ») : le For time n'a plus de questionnaire, il s'ouvre sur son récapitulatif (état vide).
   // Décision de Hermann du 15/11/2026 (registre ch07, « Formats à tableau — écran unique, sans redondance (15/11/2026) » ; CE-FMT-02 §4) :
@@ -514,10 +535,12 @@ export function FormatModelScreen({ stage: initialStage, model: chosenModel, onC
   const router = useRouter();
   const navigation = useNavigation();
   const params = useLocalSearchParams<{ model?: string; circuitId?: string }>();
-  const routeModel: FormatModelKey = chosenModel ?? (isFormatModelKey(params.model) ? params.model : "TABATA");
+  const routeModel: FormatModelKey = inline?.model ?? chosenModel ?? (isFormatModelKey(params.model) ? params.model : "TABATA");
   const { draft: modelDraft, start, startWith, setAnswers, setMovements } = useFormatModelDraft();
   // For time (FT-3, 14/11/2026) : rang du mouvement dont la modale des paramètres est ouverte.
   const [parametersOf, setParametersOf] = useState<number | null>(null);
+  // D-642 (Hermann, 03/12/2026 ; Figma `13705:24401`) : déplié en place, toucher de nouveau le mouvement déployé le replie.
+  const openParametersOf = (index: number) => setParametersOf((current) => (inline !== undefined && current === index ? null : index));
   const sessionDraft = useSessionDraft();
   /**
    * Mise à jour consolidée du 04/11/2026 (§6 sexies) : « Modifier le format » — récapitulatif du Modèle d'origine
@@ -525,7 +548,8 @@ export function FormatModelScreen({ stage: initialStage, model: chosenModel, onC
    * modifications » met le Circuit à jour en place ; fermer sans enregistrer ne change rien.
    */
   const [reedit] = useState<{ readonly circuitId: string; readonly opened: ModelReeditState } | null>(() => {
-    const circuitId = typeof params.circuitId === "string" ? params.circuitId : null;
+    // D-642 (03/12/2026) : déplié en place, le Circuit est désigné par la Composition.
+    const circuitId = inline !== undefined ? inline.circuitId : typeof params.circuitId === "string" ? params.circuitId : null;
     // Disposition courante (y compris une Séance représentable dans l'ancien modèle à Circuit unique).
     const structure = currentLayout(sessionDraft.draft, () => "layout");
     const circuit = circuitId === null ? undefined : structureCircuits(structure).find((item) => item.id === circuitId);
@@ -582,7 +606,8 @@ export function FormatModelScreen({ stage: initialStage, model: chosenModel, onC
   // Niveau des cartes. Sans service du Catalogue (tests), relecture des choix de mouvements.
   const [entries, setEntries] = useState<readonly MovementCatalogueEntry[]>([]);
   useEffect(() => {
-    if (!service.supportsMovementSearch) return;
+    // D-642 (03/12/2026) : déplié en place, aucun mode catalogue (page du format) : entrées non lues.
+    if (!service.supportsMovementSearch || inline !== undefined) return;
     let cancelled = false;
     const catalogue = service.movementCatalogue ?? null;
     const read: Promise<readonly MovementCatalogueEntry[]> =
@@ -600,6 +625,8 @@ export function FormatModelScreen({ stage: initialStage, model: chosenModel, onC
     return () => {
       cancelled = true;
     };
+    // `inline` : présence seule lue (déplié en place, aucune entrée), l'objet de l'hôte change à chaque rendu.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [service]);
 
   const addMovements = useCallback(
@@ -672,11 +699,21 @@ export function FormatModelScreen({ stage: initialStage, model: chosenModel, onC
 
   // Mouvements remis par la modale du Catalogue au retour sur l'écran.
   const movementsById = useRef(new Map<string, Movement>());
+  // D-645 (03/12/2026) : section qui a ouvert la sélection des mouvements depuis le format déplié en place.
+  const inlineSelectionRoleRef = useRef<SectionRole | null>(null);
   useFocusEffect(
     useCallback(() => {
       const handed = takeMovementsHandedToFormat();
+      // D-645 (03/12/2026) : déplié en place, les mouvements choisis dans la modale de sélection existante s'ajoutent à la section
+      // qui l'a ouverte (le buy-out passe par la même sélection multiple que la boucle).
+      if (inline !== undefined) {
+        const role = inlineSelectionRoleRef.current;
+        inlineSelectionRoleRef.current = null;
+        if (handed !== null && role !== null) addMovements(handed.movements, role);
+        return;
+      }
       if (handed !== null) addMovements(handed.movements, handed.role);
-    }, [addMovements]),
+    }, [addMovements, inline]),
   );
 
   // Champ de saisie d'un mouvement (§7.1), ouvert dans une section : Mouvements (ou En boucle) ou Buy-in —
@@ -953,6 +990,15 @@ export function FormatModelScreen({ stage: initialStage, model: chosenModel, onC
    * section, sélectionnés et figés en haut. [Superset complet seul, « Modifier » (recette du 16/11/2026, fmt-superset) — étendu à toute
    * section dès un mouvement choisi.]
    */
+  /**
+   * D-645 (ex-D-628, réponse de Hermann du 03/12/2026) : depuis la carte de format dépliée, « + Ajouter » / « + Modifier » ouvrent la
+   * modale de sélection des mouvements existante (`/movement-selection`, finalité Format), sans aucun changement ; les mouvements choisis
+   * reviennent au retour (`useFocusEffect` ci-dessus) et la réédition en place met le Circuit à jour.
+   */
+  const openInlineSelection = (role: SectionRole) => {
+    inlineSelectionRoleRef.current = role;
+    router.push({ pathname: "/movement-selection", params: { purpose: role === "BUY_IN" ? "format-buy-in" : "format-loop" } });
+  };
   const editSection = (role: SectionRole) => {
     setQuery("");
     setSearchRole(role);
@@ -1044,6 +1090,35 @@ export function FormatModelScreen({ stage: initialStage, model: chosenModel, onC
     sessionDraft.suggestDraftName?.(modelName);
     dismissWith(backToComposition);
   };
+
+  /**
+   * D-642 (Hermann, 03/12/2026 : « Non fait : le dépliage des formats dans la liste. Fais le ! ») : déplié en place, il n'y a ni coche
+   * ni croix — chaque modification est appliquée aussitôt au Circuit par la réédition existante (`applyModelReedit`, seule la différence
+   * depuis l'état déjà appliqué), dès que la structure existe (voir ci-dessous).
+   */
+  const appliedRef = useRef<ModelReeditState | null>(null);
+  useEffect(() => {
+    if (inline === undefined || reedit === null || !fresh) return;
+    const edited: ModelReeditState = { model, answers, movements, variable };
+    const applied = appliedRef.current;
+    if (applied === null) {
+      // Premier rendu du brouillon de cette ouverture : état de référence (réponses de départ comprises).
+      appliedRef.current = edited;
+      return;
+    }
+    // D-645 (03/12/2026) : appliqué dès que la structure existe (mouvements et rôles requis) — une valeur encore à renseigner reste « à
+    // compléter » sur la carte, comme un exercice ; rien n'est perdu au repli de la carte. [Seulement un état complet (`canSave`) — remplacé.]
+    const buildable = enoughMovements && hasRequiredRoles(model, answers, movements);
+    if (!buildable || (applied.answers === answers && applied.movements === movements && applied.variable === variable)) return;
+    try {
+      const next = applyModelReedit(sessionDraft.draft, reedit.circuitId, applied, edited, newId);
+      sessionDraft.updateDraft({ exercises: next.exercises, ...(next.structure !== undefined ? { structure: next.structure } : {}) });
+      appliedRef.current = edited;
+    } catch (error) {
+      // Structure pas encore constructible (réglage requis manquant) : appliquée à la modification suivante.
+      console.warn("Format déplié : modification pas encore applicable.", error);
+    }
+  });
 
   // Recette n° 3 du 03/11/2026 (autres constats : « Enregistrer > Cela ouvre un écran de composition de
   // séance vierge ») : `dismissTo("/composition")` remplaçait les paramètres de la Composition — une
@@ -1662,6 +1737,29 @@ export function FormatModelScreen({ stage: initialStage, model: chosenModel, onC
     const limit = keyboardFrame.screenY - (Platform.OS === "ios" ? barHeight : 0) - CELL_REVEAL_MARGIN;
     const scrollBy = (delta: number) => scrollRef.current?.scrollTo({ y: Math.max(0, scrollY.current + delta), animated: !reduceMotion });
     const align = () => {
+      // D-642 (03/12/2026) : déplié en place — même règle (bas du tableau au-dessus du clavier et de sa barre, sinon la case saisie),
+      // mesures déjà en coordonnées de l'écran ; c'est la Composition qui défile.
+      if (inline !== undefined) {
+        const revealCellInline = () =>
+          cellInputs.current.get(focusedCell)?.measureInWindow((_x, y, _width, height) => {
+            const delta = y + height - limit;
+            if (delta > 0) inline.scrollBy(delta);
+          });
+        const table = tableRef.current;
+        if (table === null || focusedCell.startsWith(ANSWER_FIELD_PREFIX)) {
+          revealCellInline();
+          return;
+        }
+        table.measureInWindow((_x, y, _width, height) => {
+          if (height > limit * 0.6) {
+            revealCellInline();
+            return;
+          }
+          const delta = y + height - limit;
+          if (delta > 0) inline.scrollBy(delta);
+        });
+        return;
+      }
       const root = rootRef.current;
       if (root === null) return;
       root.measureInWindow((_rootX, rootY, _rootWidth, rootHeight) => {
@@ -1693,6 +1791,8 @@ export function FormatModelScreen({ stage: initialStage, model: chosenModel, onC
     // La feuille grandit et la liste réserve sa marge au clavier après l'annonce : l'alignement est refait une fois en place.
     const settle = setTimeout(align, (keyboardFrame.duration > 0 ? keyboardFrame.duration : 250) + 120);
     return () => clearTimeout(settle);
+    // `inline` : hôte en place (défilement de la Composition), objet recréé à chaque rendu de l'hôte.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [bandHeight, barHeight, focusedCell, keyboardFrame, reduceMotion, windowHeight]);
 
   // Familles de Niveaux : cartes reliées par le filet des niveaux (suggestions et mode catalogue).
@@ -1797,6 +1897,11 @@ export function FormatModelScreen({ stage: initialStage, model: chosenModel, onC
     return {
       text: link,
       onPress: () => {
+        // D-642 (03/12/2026) : déplié en place, l'ajout de mouvements se fait dans la page du format.
+        if (inline !== undefined) {
+          openInlineSelection(role);
+          return;
+        }
         {
           // [Contre-recette n° 3 ter du 03/11/2026 (Hermann : « changer de Buy-in doit effacer le mouvement avant de positionner
           // le curseur sur le champ ») : « Changer » retirait le buy-in (ou le buy-out) choisi — remplacé le 08/11/2026 au soir
@@ -1814,7 +1919,9 @@ export function FormatModelScreen({ stage: initialStage, model: chosenModel, onC
    * garnies comprises (08/11/2026 au soir) — remplacé.]
    */
   const sectionAction = (role: SectionRole) =>
-    movements.some((item) => sectionRoleOf(item) === role) ? { text: t().editMovements, onPress: () => editSection(role) } : sectionLink(role, t().add);
+    movements.some((item) => sectionRoleOf(item) === role)
+      ? { text: t().editMovements, onPress: () => (inline !== undefined ? openInlineSelection(role) : editSection(role)) }
+      : sectionLink(role, t().add);
   // Mode catalogue : en-tête de la section et ligne de recherche, figés dans la zone de contexte (recette du 04/11/2026,
   // f4-catalogue : « la zone colorée jusqu'à la ligne de recherche et avec les boutons de filtre, de tri et de pli doit
   // rester figée, le catalogue doit dérouler par-dessous »).
@@ -1966,6 +2073,108 @@ export function FormatModelScreen({ stage: initialStage, model: chosenModel, onC
     );
   };
 
+  // D-642 (03/12/2026) : paramètres, tableaux et messages du format — rendus tels quels par l'écran du format et par le format déplié
+  // en place dans la Composition (même arbre, mêmes identifiants de test).
+  const summaryTables = (
+    <>
+        {parametersEmpty ? null : (
+        <Text style={[styles.section, styles.parametersTitle]} testID="format-parameters-title">
+          {t().parameters}
+        </Text>
+        )}
+        {/* Complément du 5 novembre 2026 (Hermann), §12 : tableau des mouvements isolé dans son propre cadre, entre le cadre du nombre de séries (ou de tours,
+            d'intervalle, de durée) et celui des paramètres qui suivent ; cadres séparés de 8. */}
+        {/* Formats à tableau (15/11/2026, CE-FMT-02 §8 : « Cadre des paramètres pleine largeur (lignes de 31 px, contrôles de 24 px, marges
+            de 7 px) ») : même cadre que le For time. */}
+        {parametersEmpty ? null : (
+        <Panel testID="format-parameters" summary={stage === "summary"} forTime>
+          {rows}
+          {progressionTail()}
+        </Panel>
+        )}
+        {model === "FOR_TIME" ? (
+          forTimeBlocks()
+        ) : (
+          <View ref={tableRef} collapsable={false} testID="format-objectives">
+            {formatBlocks()}
+          </View>
+        )}
+        {/* Remarque B du 06/11/2026 (Hermann : « le message rouge "les durées atteignent ou dépassent..." doit être juste sous le tableau des
+            objectifs ») : contrôle EMOM des durées (MAJ 04/11 §4.4 ; Complément du 5 novembre 2026 (Hermann), §14) — message, cadres rouges,
+            validation bloquée. [Message sous le cadre des paramètres qui suit le tableau — remplacé.] */}
+        {model === "EMOM" && movements.length > 0 && emomOverflow.length > 0 ? (
+          <Text style={styles.alert} accessibilityRole="alert" testID="format-emom-overflow">
+            {t().emomOverflow.replace("{interval}", formatDuration(answers.intervalSeconds ?? 60))}
+          </Text>
+        ) : null}
+        {/* Recette du 05/11/2026 (n-charge-colonne, Hermann) : « Pour le seul exercice restant en Répétitions, l'option Durée est
+            désactivée, avec un message court » (AMRAP, For time). */}
+        {unitRow !== null && lastRepetitionsLocked(model, movements, unitRow) ? (
+          <Text style={styles.unitNote} accessibilityRole="alert" testID="format-last-repetitions">
+            {t().lastRepetitionsLocked}
+          </Text>
+        ) : null}
+        {/* D-531 / RM-271 (Hermann, 19/11/2026) : Max grisé dans une boucle de plusieurs mouvements, message court au même endroit. */}
+        {maxNoteShown ? (
+          <Text style={styles.unitNote} accessibilityRole="alert" testID="format-max-locked">
+            {t().maxLocked}
+          </Text>
+        ) : null}
+        {/* Complément du 5 novembre 2026 (Hermann), §13 : avertissement non bloquant du Death by, seulement si le premier rang ne tient pas dans l'intervalle. */}
+        {model === "DEATH_BY" && deathByFirstRankWarning(answers, movements) ? (
+          <Text style={styles.alert} accessibilityRole="alert" testID="format-death-by-warning">
+            {t().deathByFirstRankWarning}
+          </Text>
+        ) : null}
+    </>
+  );
+  // D-642 (03/12/2026) : barre du clavier existante et carte d'arrondi, au niveau de l'écran (dans la Composition : calque de l'hôte).
+  const keyboardBar =
+    Platform.OS === "ios" && focusedCell !== null && keyboardFrame !== null ? (
+      <KeyboardAccessoryBar
+        keyboardFrame={keyboardFrame}
+        containerBottom={windowHeight}
+        reduceMotion={reduceMotion}
+        onHeight={setBarHeight}
+        canPrevious={focusedAt > 0}
+        canNext={focusedAt >= 0 && focusedAt < fieldOrder.length - 1}
+        onPrevious={() => focusCell(fieldOrder[focusedAt - 1])}
+        onNext={() => focusCell(fieldOrder[focusedAt + 1])}
+        onClose={() => {
+          keyboardClosingRef.current = true;
+          Keyboard.dismiss();
+        }}
+        animated
+        units={unitsBar}
+        sign={signBar}
+      />
+    ) : null;
+  const roundingCard =
+    roundingDialog !== null ? (
+      <View
+        style={[styles.roundingBackdrop, keyboardFrame !== null ? { bottom: Math.max(0, windowHeightForDialog - keyboardFrame.screenY) } : null]}
+        testID="format-rounding-dialog"
+      >
+        <ChoiceDialogCard
+          title={roundingDialog.title}
+          message={roundingDialog.message}
+          choices={roundingDialog.choices}
+          cancel={roundingDialog.cancel}
+          testIDPrefix="format-rounding-dialog"
+        />
+      </View>
+    ) : null;
+
+  if (inline !== undefined) {
+    return (
+      <View ref={rootRef} collapsable={false} style={styles.inlineRoot} testID="format-inline">
+        <InlineOverlayPublisher setOverlay={inline.setOverlay} node={keyboardBar === null && roundingCard === null ? null : <>{keyboardBar}{roundingCard}</>} />
+        {summaryTables}
+        {parametersSheet()}
+      </View>
+    );
+  }
+
   return (
     // Racine des gestes natifs propre à la feuille (formSheet, présentée hors de la vue racine de l'application).
     <GestureHandlerRootView style={styles.modalRoot}>
@@ -2018,55 +2227,7 @@ export function FormatModelScreen({ stage: initialStage, model: chosenModel, onC
             cadre n'a plus de ligne : ni titre ni cadre vide. */}
         {(
         <>
-        {parametersEmpty ? null : (
-        <Text style={[styles.section, styles.parametersTitle]} testID="format-parameters-title">
-          {t().parameters}
-        </Text>
-        )}
-        {/* Complément du 5 novembre 2026 (Hermann), §12 : tableau des mouvements isolé dans son propre cadre, entre le cadre du nombre de séries (ou de tours,
-            d'intervalle, de durée) et celui des paramètres qui suivent ; cadres séparés de 8. */}
-        {/* Formats à tableau (15/11/2026, CE-FMT-02 §8 : « Cadre des paramètres pleine largeur (lignes de 31 px, contrôles de 24 px, marges
-            de 7 px) ») : même cadre que le For time. */}
-        {parametersEmpty ? null : (
-        <Panel testID="format-parameters" summary={stage === "summary"} forTime>
-          {rows}
-          {progressionTail()}
-        </Panel>
-        )}
-        {model === "FOR_TIME" ? (
-          forTimeBlocks()
-        ) : (
-          <View ref={tableRef} collapsable={false} testID="format-objectives">
-            {formatBlocks()}
-          </View>
-        )}
-        {/* Remarque B du 06/11/2026 (Hermann : « le message rouge "les durées atteignent ou dépassent..." doit être juste sous le tableau des
-            objectifs ») : contrôle EMOM des durées (MAJ 04/11 §4.4 ; Complément du 5 novembre 2026 (Hermann), §14) — message, cadres rouges,
-            validation bloquée. [Message sous le cadre des paramètres qui suit le tableau — remplacé.] */}
-        {model === "EMOM" && movements.length > 0 && emomOverflow.length > 0 ? (
-          <Text style={styles.alert} accessibilityRole="alert" testID="format-emom-overflow">
-            {t().emomOverflow.replace("{interval}", formatDuration(answers.intervalSeconds ?? 60))}
-          </Text>
-        ) : null}
-        {/* Recette du 05/11/2026 (n-charge-colonne, Hermann) : « Pour le seul exercice restant en Répétitions, l'option Durée est
-            désactivée, avec un message court » (AMRAP, For time). */}
-        {unitRow !== null && lastRepetitionsLocked(model, movements, unitRow) ? (
-          <Text style={styles.unitNote} accessibilityRole="alert" testID="format-last-repetitions">
-            {t().lastRepetitionsLocked}
-          </Text>
-        ) : null}
-        {/* D-531 / RM-271 (Hermann, 19/11/2026) : Max grisé dans une boucle de plusieurs mouvements, message court au même endroit. */}
-        {maxNoteShown ? (
-          <Text style={styles.unitNote} accessibilityRole="alert" testID="format-max-locked">
-            {t().maxLocked}
-          </Text>
-        ) : null}
-        {/* Complément du 5 novembre 2026 (Hermann), §13 : avertissement non bloquant du Death by, seulement si le premier rang ne tient pas dans l'intervalle. */}
-        {model === "DEATH_BY" && deathByFirstRankWarning(answers, movements) ? (
-          <Text style={styles.alert} accessibilityRole="alert" testID="format-death-by-warning">
-            {t().deathByFirstRankWarning}
-          </Text>
-        ) : null}
+        {summaryTables}
 
         <View style={styles.spacer} />
         {/* Recette iPhone du 16/11/2026 (constat h, Hermann : « AMRAP, avec nombre d'AMRAP > 1 : écrire à côté de Déroulé "(N fois)" »). */}
@@ -2215,40 +2376,9 @@ export function FormatModelScreen({ stage: initialStage, model: chosenModel, onC
       {/* [Recette du 04/11/2026 (f4-catalogue) : feuille de filtres dessinée (`MovementFilterSheet docked`), arrêtée à la limite
           de la zone de contexte — remplacée le 06/11/2026 (x-dedans) par la feuille native ouverte depuis « Filtrer ».] */}
       {/* Barre du clavier des tableaux, identique à celle du tableau des séries variables (iOS). */}
-      {Platform.OS === "ios" && focusedCell !== null && keyboardFrame !== null ? (
-        <KeyboardAccessoryBar
-          keyboardFrame={keyboardFrame}
-          containerBottom={windowHeight}
-          reduceMotion={reduceMotion}
-          onHeight={setBarHeight}
-          canPrevious={focusedAt > 0}
-          canNext={focusedAt >= 0 && focusedAt < fieldOrder.length - 1}
-          onPrevious={() => focusCell(fieldOrder[focusedAt - 1])}
-          onNext={() => focusCell(fieldOrder[focusedAt + 1])}
-          onClose={() => {
-            keyboardClosingRef.current = true;
-            Keyboard.dismiss();
-          }}
-          animated
-          units={unitsBar}
-          sign={signBar}
-        />
-      ) : null}
+      {keyboardBar}
       {parametersSheet()}
-      {roundingDialog !== null ? (
-        <View
-          style={[styles.roundingBackdrop, keyboardFrame !== null ? { bottom: Math.max(0, windowHeightForDialog - keyboardFrame.screenY) } : null]}
-          testID="format-rounding-dialog"
-        >
-          <ChoiceDialogCard
-            title={roundingDialog.title}
-            message={roundingDialog.message}
-            choices={roundingDialog.choices}
-            cancel={roundingDialog.cancel}
-            testIDPrefix="format-rounding-dialog"
-          />
-        </View>
-      ) : null}
+      {roundingCard}
     </View>
     </GestureHandlerRootView>
   );
@@ -2275,7 +2405,7 @@ export function FormatModelScreen({ stage: initialStage, model: chosenModel, onC
         onAdd={(role) => sectionAction(role).onPress()}
         addTextOf={(role) => sectionAction(role).text}
         onChange={updateValues}
-        onOpenParameters={setParametersOf}
+        onOpenParameters={openParametersOf}
         onOpenSheet={openSheet}
         onRemove={(index) => setMovements((current) => current.filter((_, at) => at !== index))}
         onMove={(index, direction) =>
@@ -2320,7 +2450,7 @@ export function FormatModelScreen({ stage: initialStage, model: chosenModel, onC
       movementOf,
       mode: shownMode,
       // Décision de Hermann du 16/11/2026 : l'unité, le côté et la charge se règlent dans la modale des paramètres d'exécution.
-      onOpenParameters: setParametersOf,
+      onOpenParameters: openParametersOf,
       // Recette du 16/11/2026 (Autres constats c, Hermann : « Death by - Il faut le même principe d'affichage du texte "Paramètres à compléter" de la modale des paramètres d'exécution. ») : Départ ou
       // Incrément encore vide (mêmes valeurs que les cases du tableau).
       ...(model === "DEATH_BY"
@@ -2960,7 +3090,8 @@ export function FormatModelScreen({ stage: initialStage, model: chosenModel, onC
         if (increment !== null && model === "DEATH_BY" && !several) updated = withAnswer(updated, "increment", increment);
         return updated;
       });
-      close();
+      // D-642 (03/12/2026) : déplié en place, le mouvement reste déployé ; chaque modification valide est appliquée.
+      if (inline === undefined) close();
     }
 
     return (
@@ -2972,7 +3103,9 @@ export function FormatModelScreen({ stage: initialStage, model: chosenModel, onC
         exerciseSignals="absent"
         inheritedSeriesCount={inheritsCircuitSeriesCount(opening, exercise)}
         seriesWording={seriesWordingOf(opening, exercise.id)}
-        presentation="compositionCard"
+        // D-642 (Hermann, 03/12/2026 : « Non fait : le dépliage des formats dans la liste. Fais le ! » ; Figma `13705:24401`) : format
+        // déplié en place — le mouvement se déploie dans la carte du format (mêmes lignes que la modale), plus de voile ni de ✕ / ✓.
+        presentation={inline !== undefined ? "inline" : "compositionCard"}
         recovery={{
           seconds: exercise.postActivityRecoverySeconds,
           onApply: (seconds) => {
@@ -3011,6 +3144,18 @@ export function FormatModelScreen({ stage: initialStage, model: chosenModel, onC
  * extérieur sans choix. [C.3 : feuille d'actions `ActionSheetIOS` — remplacée.] Android et web : la
  * pastille fait défiler les options.
  */
+/**
+ * D-642 (03/12/2026) : publie la barre du clavier et la carte d'arrondi du format déplié en place dans le calque de la Composition, après
+ * chaque rendu ; retire le calque au démontage. Le calque est un composant distinct de l'hôte : le publier ne rend pas de nouveau le format.
+ */
+function InlineOverlayPublisher({ setOverlay, node }: { readonly setOverlay: (node: React.ReactNode | null) => void; readonly node: React.ReactNode | null }) {
+  useEffect(() => {
+    setOverlay(node);
+  });
+  useEffect(() => () => setOverlay(null), [setOverlay]);
+  return null;
+}
+
 function ExecutionMenu({ options, execution, onSelect }: { options: readonly ModelExecution[]; execution: ModelExecution; onSelect: (option: ModelExecution) => void }) {
   const chip = (
     <View style={styles.chip}>
@@ -3086,6 +3231,8 @@ function genericDuration(model: FormatModelKey, answers: ModelAnswers, format: (
 }
 
 const styles = StyleSheet.create({
+  // D-642 (03/12/2026) : format déplié en place dans la Composition — contenu dans le flux de la liste, sans feuille.
+  inlineRoot: { paddingBottom: 8 },
   // Recette du 29/11/2026 (lot 24) : voile de la proposition d'arrondi, au-dessus du clavier ; carte centrée.
   roundingBackdrop: {
     position: "absolute",

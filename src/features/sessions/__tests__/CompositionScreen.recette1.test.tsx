@@ -249,6 +249,8 @@ describe("Recette n° 1 — « Ajouter un arrêt » avec un seul Circuit", () =>
   });
 });
 
+// [03/12/2026 — D-644 (ex-D-627, autorisation expresse de Hermann : « carte dépliée à la place de la feuille de paramètres ») : le
+// toucher d'une carte, « à compléter » comprise, déplie le contenu de la feuille DANS la carte (`execution-sheet`, présentation en place).]
 describe("Demande de Hermann du 29/10/2026 — toucher d'une carte « Paramètres à compléter »", () => {
   it("ancien modèle : carte à compléter → feuille de paramètres, sans l'éditeur ; carte complète → éditeur", async () => {
     await renderComposition({ ...flatDraft(), exercises: [exercise("a"), incomplete("b")] });
@@ -256,7 +258,8 @@ describe("Demande de Hermann du 29/10/2026 — toucher d'une carte « Paramètre
     await act(async () => undefined);
     expect(screen.getByTestId("execution-sheet")).toBeTruthy();
     expect(mockPush).not.toHaveBeenCalled();
-    fireEvent.press(screen.getByTestId("execution-sheet-cancel"));
+    // [Remplacé le 03/12/2026 — D-644 (ex-D-627) : la feuille est dépliée dans la carte (sans ✕) ; un second toucher la replie.]
+    fireEvent.press(cardOf("b"));
     // Fermeture animée de la feuille d'une carte (PRE-9, constat d) : attendue jusqu'à son terme.
     await act(async () => {
       await new Promise((resolve) => setTimeout(resolve, 600));
@@ -268,7 +271,8 @@ describe("Demande de Hermann du 29/10/2026 — toucher d'une carte « Paramètre
     await act(async () => undefined);
     expect(screen.getByTestId("execution-sheet")).toBeTruthy();
     expect(mockPush).not.toHaveBeenCalled();
-    fireEvent.press(screen.getByTestId("execution-sheet-cancel"));
+    // [Remplacé le 03/12/2026 — D-644 (ex-D-627) : la feuille est dépliée dans la carte (sans ✕) ; un second toucher la replie.]
+    fireEvent.press(cardOf("a"));
     // Diagnostic du 24/11/2026 : même fermeture animée que ci-dessus, attendue jusqu'à son terme. Sous Jest, sa fin dépend d'une
     // minuterie réelle du module natif simulé (16 ms) ; un seul tour d'`act` ne la laissait pas toujours passer (test instable).
     await waitFor(() => expect(screen.queryByTestId("execution-sheet")).toBeNull(), { timeout: 3000 });
@@ -292,7 +296,8 @@ describe("Demande de Hermann du 29/10/2026 — toucher d'une carte « Paramètre
     await act(async () => undefined);
     expect(screen.getByTestId("execution-sheet")).toBeTruthy();
     expect(mockPush).not.toHaveBeenCalled();
-    fireEvent.press(screen.getByTestId("execution-sheet-cancel"));
+    // [Remplacé le 03/12/2026 — D-644 (ex-D-627) : la feuille est dépliée dans la carte (sans ✕) ; un second toucher la replie.]
+    fireEvent.press(cardOf("b"));
     // Feuille ouverte depuis une carte de la disposition générale : elle redescend (CARD_SHEET_MOTION_MS) avant de se fermer
     // (recette iPhone n° 2, constat d) — le test attend la fin de la descente (diagnostic du 08/11/2026 : échec de test, pas d'anomalie).
     await act(async () => {
@@ -303,7 +308,8 @@ describe("Demande de Hermann du 29/10/2026 — toucher d'une carte « Paramètre
     fireEvent.press(cardOf("a"));
     await act(async () => undefined);
     expect(screen.getByTestId("execution-sheet")).toBeTruthy();
-    fireEvent.press(screen.getByTestId("execution-sheet-cancel"));
+    // [Remplacé le 03/12/2026 — D-644 (ex-D-627) : la feuille est dépliée dans la carte (sans ✕) ; un second toucher la replie.]
+    fireEvent.press(cardOf("a"));
     await act(async () => {
       await new Promise((resolve) => setTimeout(resolve, CARD_SHEET_MOTION_MS + 150));
     });

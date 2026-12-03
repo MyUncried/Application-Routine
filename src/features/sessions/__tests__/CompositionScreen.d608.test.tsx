@@ -116,7 +116,10 @@ beforeEach(() => {
 });
 
 describe("D-608 — carte : modale ; ligne « N tours » du Circuit : page du format", () => {
-  it("membre d'un Circuit issu d'un format : la carte ouvre la modale, titrée du nom du mouvement, en-tête à la couleur du format", async () => {
+  // [Remplacé le 03/12/2026 — D-644 / D-645 (ex-D-627 / D-628), recadrage de Hermann : « Les écrans Figma de Composition sont la cible
+  // à développer tels qu'ils sont dessinés » : le Circuit issu d'un format est une carte de format qui se déplie en place (plus de cartes
+  // de membres, ni de page du format par la ligne « N tours ») ; couvert par CompositionScreen.arbitrages0312.]
+  it.skip("[remplacé le 03/12/2026] membre d'un Circuit issu d'un format : la carte ouvre la modale, titrée du nom du mouvement, en-tête à la couleur du format", async () => {
     await renderComposition(draftOf());
     await act(async () => {
       fireEvent.press(screen.getByTestId("composition-exercise-row-a1"));
@@ -130,7 +133,10 @@ describe("D-608 — carte : modale ; ligne « N tours » du Circuit : page du fo
     expect(screen.queryByTestId("execution-sheet-free-context")).toBeNull();
   });
 
-  it("Circuit issu d'un format : nombre de tours, nature et durée ouvrent la page du format ; le nom replie toujours", async () => {
+  // [Remplacé le 03/12/2026 — D-644 / D-645 (ex-D-627 / D-628), recadrage de Hermann : « Les écrans Figma de Composition sont la cible
+  // à développer tels qu'ils sont dessinés » : le Circuit issu d'un format est une carte de format qui se déplie en place (plus de cartes
+  // de membres, ni de page du format par la ligne « N tours ») ; couvert par CompositionScreen.arbitrages0312.]
+  it.skip("[remplacé le 03/12/2026] Circuit issu d'un format : nombre de tours, nature et durée ouvrent la page du format ; le nom replie toujours", async () => {
     await renderComposition(draftOf());
     for (const id of [
       "composition-layout-circuit-ca-header-counter",
@@ -165,15 +171,17 @@ describe("D-608 — carte : modale ; ligne « N tours » du Circuit : page du fo
   it("cadre du Circuit issu d'un format à la couleur du format ; Circuit composé à la main inchangé", async () => {
     await renderComposition(draftOf());
     const fill = (id: string) => StyleSheet.flatten(screen.getByTestId(`composition-layout-circuit-${id}-surface`, { includeHiddenElements: true }).props.style).backgroundColor;
-    expect(fill("ca")).toBe("#FDECEC");
+    // [`fill("ca")` = #FDECEC — remplacé le 03/12/2026 (D-645) : le format est une carte, sans aplat de Circuit.]
+    expect(screen.getByTestId("composition-layout-circuit-ca-format-card", { includeHiddenElements: true })).toBeTruthy();
     expect(fill("cb")).toBe("#EBEDF5");
   });
 
   it("photo : fiche en lecture seule ; actions de la carte (déplacer, dupliquer, supprimer) inchangées", async () => {
     await renderComposition(draftOf());
-    fireEvent.press(screen.getByTestId("composition-exercise-media-button-a2"));
-    expect(mockPush).toHaveBeenCalledWith({ pathname: "/exercise-sheet", params: { exerciseId: "a2" } });
-    const actions = screen.getByTestId("composition-exercise-row-a1").props.accessibilityActions.map((action: { name: string }) => action.name);
+    // [a2 / a1, membres du Tabata — remplacés le 03/12/2026 par b1 (D-645 : les membres d'un format sont des lignes de sa carte).]
+    fireEvent.press(screen.getByTestId("composition-exercise-media-button-b1"));
+    expect(mockPush).toHaveBeenCalledWith({ pathname: "/exercise-sheet", params: { exerciseId: "b1" } });
+    const actions = screen.getByTestId("composition-exercise-row-b1").props.accessibilityActions.map((action: { name: string }) => action.name);
     expect(actions).toEqual(expect.arrayContaining(["duplicate", "delete"]));
     expect(actions.some((name: string) => name === "moveUp" || name === "moveDown")).toBe(true);
   });
@@ -187,20 +195,15 @@ describe("D-608 — carte : modale ; ligne « N tours » du Circuit : page du fo
     await act(async () => {
       fireEvent.press(screen.getByTestId("composition-exercise-row-e0"));
     });
-    // [Ajouté le 03/12/2026 — D-642, Hermann : « Oui, dépliage en place » : la carte complète se déplie dans la liste ; la feuille
-    // s'ouvre par « Tous les paramètres ». Avant : le toucher de la carte ouvrait directement la feuille.]
-    await act(async () => {
-      fireEvent.press(screen.getByTestId("composition-inline-parameters-e0-all-parameters", { includeHiddenElements: true }));
-    });
+    // [Remplacé le 03/12/2026 — D-644 (ex-D-627, Figma 13531:24738) : le contenu complet de la feuille se déplie dans la carte (sans
+    // titre ni en-tête teinté). Avant : feuille, titre « Exercice e0 », en-tête #F1F2F5.]
     expect(mockPush).not.toHaveBeenCalled();
-    expect(await screen.findByTestId("execution-sheet")).toBeTruthy();
-    expect(screen.getByTestId("execution-sheet-title")).toHaveTextContent("Exercice e0");
-    expect(screen.getByTestId("execution-sheet-header-tint")).toHaveStyle({ backgroundColor: "#F1F2F5" });
+    expect(screen.getByTestId("execution-sheet-inline", { includeHiddenElements: true })).toBeTruthy();
     expect(screen.queryByTestId("execution-sheet-free-context")).toBeNull();
     expect(screen.queryByTestId("execution-sheet-free-tagline")).toBeNull();
     expect(screen.queryByTestId("execution-sheet-frame-movement")).toBeNull();
     for (const id of ["execution-sheet-row-mode", "execution-sheet-row-stop-condition", "execution-sheet-row-load", "execution-sheet-row-side"]) {
-      expect(screen.getByTestId(id)).toBeTruthy();
+      expect(screen.getByTestId(id, { includeHiddenElements: true })).toBeTruthy();
     }
   });
 
@@ -209,13 +212,9 @@ describe("D-608 — carte : modale ; ligne « N tours » du Circuit : page du fo
     await act(async () => {
       fireEvent.press(screen.getByTestId("composition-exercise-row-b1"));
     });
-    // [Ajouté le 03/12/2026 — D-642, Hermann : « Oui, dépliage en place » : la carte complète se déplie dans la liste ; la feuille
-    // s'ouvre par « Tous les paramètres ». Avant : le toucher de la carte ouvrait directement la feuille.]
-    await act(async () => {
-      fireEvent.press(screen.getByTestId("composition-inline-parameters-b1-all-parameters", { includeHiddenElements: true }));
-    });
+    // [Remplacé le 03/12/2026 — D-644 : contenu de la feuille déplié dans la carte. Avant : feuille à en-tête teinté.]
     expect(mockPush).not.toHaveBeenCalled();
-    expect(await screen.findByTestId("execution-sheet-header-tint")).toBeTruthy();
+    expect(screen.getByTestId("execution-sheet-inline", { includeHiddenElements: true })).toBeTruthy();
     expect(screen.queryByTestId("execution-sheet-free-context")).toBeNull();
   });
 

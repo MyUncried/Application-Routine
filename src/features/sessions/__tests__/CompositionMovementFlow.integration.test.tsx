@@ -252,11 +252,11 @@ describe("PRE-9 A.2 — « Créer un exercice » [« Créer un nouveau mouvement
     // La carte ouvre la modale « Paramètres d'exécution » commune (titre = nom du mouvement), pas la page « Exercice libre ».
     await tapCard("Burpees");
     expect(router.getPathname()).toBe("/composition");
-    expect(screen.getByTestId("execution-sheet")).toBeTruthy();
-    expect(screen.getByTestId("execution-sheet-title")).toHaveTextContent("Burpees");
+    // [Remplacé le 03/12/2026 — D-644 (ex-D-627) : le contenu de la feuille commune se déplie dans la carte (sans titre ni ✕) ; un second
+    // toucher la replie. Avant : modale titrée « Burpees », fermée par « execution-sheet-cancel ».]
+    expect(screen.getByTestId("execution-sheet-inline", { includeHiddenElements: true })).toBeTruthy();
     expect(screen.queryByTestId("execution-sheet-free-context")).toBeNull();
-    fireEvent.press(screen.getByTestId("execution-sheet-cancel"));
-    await act(async () => undefined);
+    await tapCard("Burpees");
     fireEvent.press(screen.getByLabelText(composition.exerciseRow.openMovementAccessibilityLabel));
     await act(async () => undefined);
     // [« /exercise » (éditeur) — remplacé le 04/11/2026, décision de Hermann (recette iPhone du 04/11) : la
@@ -456,9 +456,10 @@ describe("PRE-9 A.2 — Mouvements existants repris par « Créer un exercice »
     expect(screen.queryByText(strings.executionParameters.card.incomplete)).toBeNull();
     // Chaque carte ouvre la modale « Paramètres d'exécution » commune.
     for (const name of ["Abdos", "Gainage"]) {
+      // [Remplacé le 03/12/2026 — D-644 : contenu de la feuille déplié dans la carte, replié par un second toucher (avant : titre, ✕).]
       await tapCard(name);
-      expect(screen.getByTestId("execution-sheet-title")).toHaveTextContent(name);
-      fireEvent.press(screen.getByTestId("execution-sheet-cancel"));
+      expect(screen.getByTestId("execution-sheet-inline", { includeHiddenElements: true })).toBeTruthy();
+      await tapCard(name);
       await settle(300);
       expect(screen.queryByTestId("execution-sheet")).toBeNull();
     }

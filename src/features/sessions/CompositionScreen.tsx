@@ -21,6 +21,7 @@ import {
   type NativeSyntheticEvent,
   type ViewProps,
   useWindowDimensions,
+  TextInput,
 } from "react-native";
 import { GestureDetector, GestureHandlerRootView } from "react-native-gesture-handler";
 import Reanimated, { FadeIn, ReduceMotion } from "react-native-reanimated";
@@ -44,7 +45,7 @@ import {
 } from "@/domain/sessions/circuit";
 import { copyCircuitReserveEntry, settleCircuitMembership } from "@/domain/sessions/circuitMembership";
 import { formatPhraseDuration, spokenDuration } from "@/domain/activities/durationFormat";
-import { isFormatModelKey, plannedWorkOfParameters } from "@/domain/sessions/formatModels";
+import { isFormatModelKey, plannedWorkOfParameters, type FormatModelKey } from "@/domain/sessions/formatModels";
 import { formatModelColors } from "@/features/sessions/FormatsWindow";
 import {
   adjustEnvelopeSpan,
@@ -57,8 +58,10 @@ import {
   layoutCycleCountOutcome,
   prepareLayoutNatureChange,
   CIRCUIT_RECOVERY_SECONDS_MAX,
+  circuitOfExercise,
   setLayoutCircuitFormatSetting,
   setLayoutCircuitRecovery,
+  placeEmptyFormatCircuit,
   toggleEnvelopeDesignation,
   wrapSpansInContainers,
   type EnvelopeEdge,
@@ -231,13 +234,10 @@ import {
 } from "@/features/sessions/CarrierDurationSheet";
 import { duplicateLayoutCircuit, removeLayoutCircuit, renameLayoutCircuit } from "@/domain/sessions/circuitActions";
 import { SwipeActionsRow } from "@/features/activities/SwipeActionsRow";
-import { carrierDurationSetting, carrierHeaderOf, circuitDisplayTitle } from "@/features/sessions/carrierPresentation";
-import { inheritsCircuitSeriesCount, isExerciseParametersIncomplete } from "@/features/sessions/movementExercises";
-import { useMovementExerciseIntake, withAppliedExerciseParameters } from "@/features/sessions/useMovementExerciseIntake";
-import { InlineExerciseParameters, inlineParametersMode } from "@/features/sessions/InlineExerciseParameters";
-import { formatSheetContextOf, formatTintModelOf, quickFormatOf } from "@/features/sessions/formatSheetContext";
+import { carrierDurationSetting, carrierHeaderOf, circuitDisplayTitle, formatModelName } from "@/features/sessions/carrierPresentation";
+import { isExerciseParametersIncomplete, takeFormatHandedToComposition } from "@/features/sessions/movementExercises";
+import { useMovementExerciseIntake } from "@/features/sessions/useMovementExerciseIntake";
 import { cloneExecutionParameters, type ExecutionParametersInput } from "@/domain/activities/ExecutionParameters";
-import type { KeyboardFrame } from "@/features/activities/useSheetKeyboard";
 import {
   clampSwipeTranslateX,
   LONG_PRESS_DELAY_MS,
@@ -260,6 +260,9 @@ import {
 } from "@/features/sessions/ActivityRecoveryLine";
 import { CompositionContextHeader, type CompositionView } from "@/features/sessions/CompositionContextHeader";
 import { CircuitFormatTimeline } from "@/features/sessions/FormatTimelineFrame";
+import { FormatCard, formatCardSummary } from "@/features/sessions/FormatCard";
+import { FormatModelScreen } from "@/features/sessions/FormatModelScreen";
+import { FormatModelDraftProvider } from "@/features/sessions/FormatModelDraftContext";
 import {
   collapsedCircuitTone,
   formatCompactDuration,
@@ -432,6 +435,25 @@ const NO_ENVELOPE_SPANS: readonly EnvelopeSpan[] = [];
  * (`undefined` sinon) — fourni par l'écran, lu par la rangée de la carte (`CompositionActivityRow`), dans les deux rendus (zones,
  * disposition générale).
  */
+/** D-642 (03/12/2026) : réserve de la barre du clavier du format déplié en place, sous la liste (hauteur nominale de la barre). */
+const INLINE_FORMAT_BAR_RESERVE = 52;
+
+/**
+ * D-642 (03/12/2026) : calque plein écran, sans toucher propre, où le format déplié en place pose sa barre du clavier et ses cartes
+ * d'arrondi (au niveau de l'écran, comme dans la page du format). Composant distinct : sa mise à jour ne rend pas de nouveau la liste.
+ */
+function InlineOverlaySlot({ register }: { readonly register: (set: (node: React.ReactNode | null) => void) => void }) {
+  const [node, setNode] = useState<React.ReactNode | null>(null);
+  useLayoutEffect(() => {
+    register(setNode);
+  }, [register]);
+  return node === null ? null : (
+    <View style={StyleSheet.absoluteFill} pointerEvents="box-none" testID="composition-inline-format-overlay">
+      {node}
+    </View>
+  );
+}
+
 const InlineExerciseEditorContext = createContext<(exerciseId: string) => React.ReactNode | undefined>(() => undefined);
 
 /**
@@ -439,19 +461,11 @@ const InlineExerciseEditorContext = createContext<(exerciseId: string) => React.
  * marques se lèvent dans la feuille), séries identiques en Répétitions ou Durée, hors format et hors départ rapide (leurs réglages de
  * format vivent dans la feuille). Sinon : feuille existante, inchangée.
  */
-function inlineEditable(draft: SessionDraft, exercise: SessionDraftExercise): boolean {
-  return (
-    exercise.type === "EXERCISE" &&
-    !isExerciseParametersIncomplete(exercise) &&
-    (exercise.phasesToVerify ?? []).length === 0 &&
-    exercise.seriesToVerify !== true &&
-    exercise.profileDefaultsPending !== true &&
-    inlineParametersMode(exercise.executionParameters) !== null &&
-    formatSheetContextOf(draft, exercise.id, () => undefined) === undefined &&
-    quickFormatOf(draft, exercise.id) === undefined &&
-    // Membre d'un Circuit issu d'un format (Tabata, Superset…) ou porteur : modale du format, inchangée (D-608).
-    formatTintModelOf(draft, exercise.id) === undefined
-  );
+function inlineEditable(_draft: SessionDraft, exercise: SessionDraftExercise): boolean {
+  // [D-642 du 03/12/2026 (matin) : Exercice complet à séries identiques, hors format, Séries / Répétitions seulement — remplacé le
+  // 03/12/2026 (Figma `13531:24738`, recadrage de Hermann : « Il attend les écrans Figma tels qu'ils sont dessinés ») : toute carte
+  // d'Exercice déplie le contenu COMPLET de sa feuille en place ; les membres d'un Circuit issu d'un format déplient le format.]
+  return exercise.type === "EXERCISE" || isExerciseParametersIncomplete(exercise);
 }
 
 function sameEnvelopeTarget(a: EnvelopeTarget | null, b: EnvelopeTarget): boolean {
@@ -1021,7 +1035,7 @@ export function CompositionScreen({ sessionId = null, modal = false }: Compositi
   // PRE-9 A.2 (ARB-22a, ARB-07) : Mouvements remis par la création ou la sélection, devenus
   // Exercices du brouillon au retour au premier plan. Demande de Hermann du 29/10/2026 : aucune
   // feuille à l'insertion ; la carte « Paramètres à compléter » ouvre la feuille de paramètres.
-  const { sheet: movementExerciseSheet, openParameters: openExerciseParameters } = useMovementExerciseIntake(levelPositions);
+  const { sheet: movementExerciseSheet, openParameters: openExerciseParameters, inlineParameters: inlineExerciseParameters } = useMovementExerciseIntake(levelPositions);
   // [V2-PRE-2 (plan §6.5, CE-T03-16) : puce Étiquette interactive (`LabelPickerModal`), référentiel des Étiquettes relu pour sa couleur
   // dérivée (`sessionLabel`, `sessionColor`, `labelsLoadToken`) — retirés le 03/12/2026 : D-641, réponse de Hermann « Retire l'accès à
   // l'étiquette pour l'instant ». L'Étiquette déjà affectée (`draft.labelId`) est conservée et réenregistrée telle quelle.]
@@ -2727,30 +2741,70 @@ export function CompositionScreen({ sessionId = null, modal = false }: Compositi
    * D-642 (DSF §5 ; Hermann, 03/12/2026 : « Oui, dépliage en place ») : carte d'Exercice dépliée en place (une seule à la fois) et
    * ligne de base de son ouverture (AD-13, comme la feuille) ; cadre du clavier de sa saisie (réserve sous la liste).
    */
-  const [inlineExercise, setInlineExercise] = useState<{ readonly id: string; readonly baseline: ExecutionParametersInput } | null>(null);
-  const [inlineKeyboard, setInlineKeyboard] = useState<KeyboardFrame | null>(null);
+  const [inlineExercise, setInlineExercise] = useState<{ readonly id: string; readonly parameters: ExecutionParametersInput; readonly baseline: ExecutionParametersInput | null } | null>(null);
+  // Clavier d'une saisie de la carte dépliée (réserve sous la liste ; la case saisie est ramenée au-dessus du clavier et de sa barre).
+  const inlineKeyboard = useDurationKeyboardFrame(inlineExercise !== null);
+  useEffect(() => {
+    if (inlineKeyboard === null) return undefined;
+    const frame = requestAnimationFrame(() => {
+      const focused = TextInput.State.currentlyFocusedInput() as unknown as View | null;
+      focused?.measureInWindow?.((_x, y, _width, height) => {
+        const overlap = y + height + INLINE_FORMAT_BAR_RESERVE + spacing[8] - inlineKeyboard.screenY;
+        if (overlap > 0) bodyScrollRef.current?.scrollTo({ y: Math.max(0, bodyOffsetRef.current + overlap), animated: true });
+      });
+    });
+    return () => cancelAnimationFrame(frame);
+  }, [inlineKeyboard]);
+  /**
+   * D-642 (réponse de Hermann du 03/12/2026 : « Non fait : le dépliage des formats dans la liste. Fais le ! ») : format déplié EN PLACE
+   * (un seul à la fois) — l'écran du format en mode « en place » (`FormatModelScreen` + `InlineFormatHost`), avec son propre brouillon
+   * de modèle ; sa barre du clavier et ses cartes d'arrondi sont posées dans le calque de l'écran (`InlineOverlaySlot`).
+   */
+  const [inlineFormat, setInlineFormat] = useState<string | null>(null);
+  const inlineOverlayRef = useRef<((node: React.ReactNode | null) => void) | null>(null);
+  const setInlineOverlay = useCallback((node: React.ReactNode | null) => inlineOverlayRef.current?.(node), []);
+  const formatKeyboard = useDurationKeyboardFrame(inlineFormat !== null);
+  // D-645 (ex-D-628, Hermann, 03/12/2026 : « à la pose, le format est déplié ») : format choisi dans la modale de création — posé à la fin
+  // de la Composition, vide, et déplié en place (réglages globaux, puis choix des mouvements, puis leurs paramètres).
+  useFocusEffect(
+    useCallback(() => {
+      const model = takeFormatHandedToComposition();
+      if (model === null) return;
+      const circuitId = Crypto.randomUUID();
+      updateDraft((current) => placeEmptyFormatCircuit(current, model, circuitId, () => Crypto.randomUUID()));
+      setInlineExercise(null);
+      setInlineFormat(circuitId);
+    }, [updateDraft]),
+  );
+  const toggleInlineFormat = useCallback((circuitId: string) => {
+    setInlineExercise(null);
+    setInlineFormat((current) => (current === circuitId ? null : circuitId));
+  }, []);
+  const inlineFormatFor = (circuitId: string): React.ReactNode | undefined => {
+    if (inlineFormat !== circuitId) return undefined;
+    const circuit = structureCircuits(currentDraftLayout(draft, () => "layout")).find((item) => item.id === circuitId);
+    const model = circuit?.originModel ?? null;
+    if (circuit === undefined || !isFormatModelKey(model)) return undefined;
+    return (
+      <FormatModelDraftProvider key={circuitId}>
+        <FormatModelScreen
+          stage="summary"
+          inline={{
+            circuitId,
+            model,
+            scrollBy: durationScrollBy,
+            setOverlay: setInlineOverlay,
+          }}
+        />
+      </FormatModelDraftProvider>
+    );
+  };
   const inlineEditorFor = (exerciseId: string): React.ReactNode | undefined => {
     if (inlineExercise === null || inlineExercise.id !== exerciseId) return undefined;
     const exercise = draft.exercises.find((candidate) => candidate.id === exerciseId);
     if (exercise === undefined) return undefined;
-    return (
-      <InlineExerciseParameters
-        key={exerciseId}
-        exercise={exercise}
-        inheritedSeriesCount={inheritsCircuitSeriesCount(draft, exercise)}
-        baseline={inlineExercise.baseline}
-        onApply={(parameters) =>
-          updateDraft((current) => withAppliedExerciseParameters(current, exerciseId, parameters, { parameters: inlineExercise.baseline, baseline: inlineExercise.baseline }))
-        }
-        onOpenSheet={() => {
-          setInlineExercise(null);
-          openExerciseParameters(exerciseId);
-        }}
-        onKeyboardFrame={setInlineKeyboard}
-        scrollBy={durationScrollBy}
-        testID={`composition-inline-parameters-${exerciseId}`}
-      />
-    );
+    // D-642 (Figma `13531:24738`) : contenu complet de la feuille « Paramètres d'exécution », rendu en place dans la carte.
+    return <View testID={`composition-inline-parameters-${exerciseId}`}>{inlineExerciseParameters(exerciseId, { parameters: inlineExercise.parameters, baseline: inlineExercise.baseline })}</View>;
   };
   const durationScrollBy = (delta: number) => bodyScrollRef.current?.scrollTo({ y: Math.max(0, bodyOffsetRef.current + delta), animated: true });
   /** Case de saisie en place de la cible `target`, ou `undefined` si une autre valeur (ou aucune) est en saisie. */
@@ -4801,13 +4855,28 @@ export function CompositionScreen({ sessionId = null, modal = false }: Compositi
       const touched = draft.exercises.find((exercise) => exercise.id === activityId);
       // D-642 (DSF §5 ; Hermann, 03/12/2026 : « Oui, dépliage en place ») : une carte d'Exercice complète, à séries identiques, hors
       // format, se déplie dans la liste (Séries / Répétitions au clavier) ; un second toucher la replie. Les autres gardent la feuille.
+      // D-642 (Hermann, 03/12/2026 : « Non fait : le dépliage des formats dans la liste. Fais le ! ») : membre d'un Circuit issu d'un
+      // format — le format se déplie en place (son mouvement est une ligne de ses tableaux). [Avant : modale « Paramètres d'exécution »
+      // du format (D-608).] Carte « à compléter » : feuille directe, inchangée.
+      const formatCircuit = touched === undefined ? undefined : circuitOfExercise(draft.structure, touched.id);
+      if (touched !== undefined && formatCircuit !== undefined && isFormatModelKey(formatCircuit.originModel ?? null) && !isExerciseParametersIncomplete(touched)) {
+        toggleInlineFormat(formatCircuit.id);
+        return;
+      }
       if (touched !== undefined && inlineEditable(draft, touched)) {
+        // Carte « Paramètres à compléter » : aucune ligne de base (comportement du 29/10), comme la feuille.
         setInlineExercise((current) =>
-          current?.id === activityId ? null : { id: activityId, baseline: cloneExecutionParameters(touched.executionParameters) },
+          current?.id === activityId
+            ? null
+            : (() => {
+                const parameters = cloneExecutionParameters(touched.executionParameters);
+                return { id: activityId, parameters, baseline: isExerciseParametersIncomplete(touched) ? null : parameters };
+              })(),
         );
         return;
       }
       setInlineExercise(null);
+      setInlineFormat(null);
       // [D-606 (25/11/2026) : la carte d'un Exercice issu d'un format ouvrait la page unique du format — remplacé le 26/11/2026 par
       // D-608 (D-573 point 1, Hermann ; Formats § 9.10) : la carte ouvre de nouveau la modale « Paramètres d'exécution » allégée ;
       // la page du format s'ouvre par la ligne « N tours · alternées / groupées » de l'en-tête du Circuit (`onOpenFormat`).]
@@ -4817,7 +4886,7 @@ export function CompositionScreen({ sessionId = null, modal = false }: Compositi
       }
       router.push({ pathname: "/exercise", params: { exerciseId: activityId } });
     },
-    [closeCircuitControls, draft, openExerciseParameters, router],
+    [closeCircuitControls, draft, openExerciseParameters, router, toggleInlineFormat],
   );
   /**
    * Recette iPhone n° 2 du 31/10/2026 (constat c) : photo d'une carte d'Exercice — fiche de l'Exercice / du Mouvement.
@@ -5073,7 +5142,7 @@ export function CompositionScreen({ sessionId = null, modal = false }: Compositi
         contentContainerStyle={[
           styles.bodyContent,
           // Recette du 04/11 : clavier de la saisie du nom d'un Circuit — place réservée pour le remonter au-dessus.
-          { paddingBottom: actionZone.scrollReserve + (renameKeyboard?.height ?? 0) + (durationKeyboard !== null ? windowHeight - durationKeyboard.screenY + durationBarHeight : 0) + (inlineKeyboard !== null ? windowHeight - inlineKeyboard.screenY : 0) },
+          { paddingBottom: actionZone.scrollReserve + (renameKeyboard?.height ?? 0) + (durationKeyboard !== null ? windowHeight - durationKeyboard.screenY + durationBarHeight : 0) + (inlineKeyboard !== null ? windowHeight - inlineKeyboard.screenY + INLINE_FORMAT_BAR_RESERVE : 0) + (formatKeyboard !== null ? windowHeight - formatKeyboard.screenY + INLINE_FORMAT_BAR_RESERVE : 0) },
           // Contre-recette n° 4 (constat a) : hauteur gardée pendant le glisser d'un Circuit (voir `layoutContentFloor`).
           layoutContentFloor !== null ? { minHeight: layoutContentFloor } : null,
         ]}
@@ -5151,6 +5220,8 @@ export function CompositionScreen({ sessionId = null, modal = false }: Compositi
             onEditCircuitRecovery={handleEditCircuitRecovery}
             view={compositionView}
             circuitRecoveryEditor={(circuitId) => durationEditorFor({ kind: "circuitRecovery", circuitId })}
+            onToggleFormat={toggleInlineFormat}
+            inlineFormatFor={inlineFormatFor}
             emomOverflowIds={emomOverflowIds}
             circuitActions={circuitActions}
             onCycleCount={handleLayoutCycleCount}
@@ -5992,6 +6063,8 @@ export function CompositionScreen({ sessionId = null, modal = false }: Compositi
       {/* PRE-9 A.2 (ARB-22a) : paramètres des Exercices créés depuis des Mouvements. */}
       {movementExerciseSheet}
 
+      {/* D-642 (03/12/2026) : calque de l'écran du format déplié en place — barre du clavier existante, carte d'arrondi. */}
+      <InlineOverlaySlot register={(set) => (inlineOverlayRef.current = set)} />
       {/* [`LabelPickerModal` ouverte par la puce Étiquette — plus d'accès depuis la Composition le 03/12/2026 (D-641, Hermann : « Retire
           l'accès à l'étiquette pour l'instant ») ; la modale et son code sont conservés.] */}
     </ScreenShell>
@@ -8533,6 +8606,10 @@ type LayoutRenderContext = {
   readonly onEditCircuitRecovery: (circuit: StructureCircuit<SessionDraftExercise>) => void;
   /** D-638 : case de saisie en place du repos entre les tours du Circuit `circuitId`, s'il est en saisie. */
   readonly circuitRecoveryEditor: (circuitId: string) => React.ReactNode | undefined;
+  /** D-642 (Hermann, 03/12/2026) : déplie / replie en place le format du Circuit `circuitId` (Circuit issu d'un format). */
+  readonly onToggleFormat: (circuitId: string) => void;
+  /** D-642 : format déplié en place du Circuit `circuitId`, s'il l'est (`undefined` sinon). */
+  readonly inlineFormatFor: (circuitId: string) => React.ReactNode | undefined;
   /** Décisions de Hermann du 07/11/2026 (EMOM), C12 et réponse 2 : Exercices dont l'intervalle est dépassé (cartes, Circuit et durée de tour en rouge). */
   readonly emomOverflowIds: ReadonlySet<string>;
   /** MAJ 04/11/2026 §6 quinquies et §6 sexies : actions glissées du Circuit replié et saisie de son nom. */
@@ -9661,8 +9738,15 @@ function LayoutCircuitBlock({
   // (fond, anneau et en-tête) ; ses cartes, déjà visibles, restent.
   const entering = context.appearingCircuitIds.has(circuit.id) ? CIRCUIT_ENTERING : undefined;
   const cardsFrameY = offsetY === null || blockY === null || listY === null ? null : offsetY + blockY + listY;
+  /**
+   * D-642 / D-645 (Hermann, 03/12/2026 : « Non fait : le dépliage des formats dans la liste. Fais le ! » ; recadrage : écrans Figma tels
+   * que dessinés, `13531:24258`) : un Circuit issu d'un format est rendu comme une CARTE de format (`FormatCard`) — ni aplat de Circuit,
+   * ni anneau, ni ligne de nature, ni cartes de membres ; le bloc garde son glisser, ses actions glissées et ses mesures. Rendu seulement :
+   * la structure (Circuit et exercices) est inchangée.
+   */
+  const formatModel = isFormatModelKey(circuit.originModel ?? null) ? (circuit.originModel as FormatModelKey) : null;
   // Recette n° 2 : fond en trois couches qui suivent les bords pendant l'aperçu ; au repos, aplat.
-  const layered = motion.active && blockHeight !== null && blockHeight > 0;
+  const layered = formatModel === null && motion.active && blockHeight !== null && blockHeight > 0;
   // Contre-recette n° 4 du 01/11/2026 (constat a, Hermann : « la partie du rail qui va du cercle au bord
   // haut du circuit disparait pendant le mouvement ») : saisi, tenu ou en retour, le Circuit sort de la
   // chaîne du rail — [« aucun lien » : remplacé :] seul le lien vers son prédécesseur (au-dessus de son
@@ -9706,9 +9790,9 @@ function LayoutCircuitBlock({
         pointerEvents="none"
         style={[
           StyleSheet.absoluteFill,
-          layered ? null : styles.layoutCircuitSurface,
-          layered || formatFill === undefined ? null : { backgroundColor: formatFill },
-          layered ? null : collapsedToneSurface(tone),
+          layered || formatModel !== null ? null : styles.layoutCircuitSurface,
+          layered || formatFill === undefined || formatModel !== null ? null : { backgroundColor: formatFill },
+          layered || formatModel !== null ? null : collapsedToneSurface(tone),
         ]}
         testID={`${testID}-surface`}
       >
@@ -9729,7 +9813,7 @@ function LayoutCircuitBlock({
         <Animated.View style={[StyleSheet.absoluteFill, { transform: [{ translateY: motion.top }] }]} testID={`${testID}-rail-head`}>
           {link}
           <Reanimated.View entering={entering} style={StyleSheet.absoluteFill} testID={`${testID}-rail-ring-reveal`}>
-            <RailRing centerX={railX} centerY={CIRCUIT_PADDING_VERTICAL + rowHeight / 2} testID={`${testID}-rail-ring`} />
+            {formatModel !== null ? null : <RailRing centerX={railX} centerY={CIRCUIT_PADDING_VERTICAL + rowHeight / 2} testID={`${testID}-rail-ring`} />}
           </Reanimated.View>
         </Animated.View>
         <LayoutRailTail
@@ -9758,7 +9842,7 @@ function LayoutCircuitBlock({
       >
       <StickyHeaderFrame
         range={circuitStickyRange}
-        enabled={!ghost}
+        enabled={!ghost && formatModel === null}
         color={surfaceFill ?? CIRCUIT_SURFACE_COLOR}
         outsetLeft={horizontalInset}
         outsetRight={horizontalInset}
@@ -9770,7 +9854,31 @@ function LayoutCircuitBlock({
         testID={`${testID}-header-sticky`}
       >
       {(() => {
-        const header = (
+        const expandedFormat = formatModel !== null && !inPlacement ? context.inlineFormatFor(circuit.id) : undefined;
+        // Renommer (action glissée) : saisie en ligne de l'en-tête existant, le temps de la saisie.
+        const header = formatModel !== null && !isRenaming ? (
+          <FormatCard
+            model={formatModel}
+            title={circuit.name ?? circuitDisplayTitle(circuit) ?? formatModelName(formatModel, circuit.exercises.length)}
+            summary={formatCardSummary(formatModel, circuit)}
+            duration={formatLayoutDuration([{ kind: "CIRCUIT", circuit }])}
+            expanded={expandedFormat !== undefined}
+            onPress={() => {
+              if (context.circuitActions.revealedId === circuit.id) context.circuitActions.onReveal(null);
+              else context.onToggleFormat(circuit.id);
+            }}
+            {...(drag !== null && !ghost ? { onLongPress: () => surfaceGrabRef.current() } : {})}
+            // D-641 (Figma `13531:24258` / `13635:24341`) : barre de déroulé sur la carte en mode « Déroulé ».
+            timeline={
+              context.view === "TIMELINE" && !ghost ? (
+                <CircuitFormatTimeline circuit={circuit} testID={`${testID}-timeline`} containerStyle={styles.formatCardTimeline} />
+              ) : null
+            }
+            testID={`${testID}-format-card`}
+          >
+            {expandedFormat}
+          </FormatCard>
+        ) : (
       <CircuitHeader
         entering={entering}
         nature={circuit.nature}
@@ -9784,8 +9892,11 @@ function LayoutCircuitBlock({
         originTitle={circuitDisplayTitle(circuit)}
         // D-608 (D-573 point 1, Hermann, 26/11/2026 ; Formats § 9.10) : Circuit issu d'un format — la ligne « N tours · alternées /
         // groupées » et sa durée ouvrent la page globale du format (récapitulatif), dont la fermeture ramène à la Composition.
+        // [D-642, Hermann, 03/12/2026 : « Non fait : le dépliage des formats dans la liste. Fais le ! » — la même ligne déplie désormais le
+        // format EN PLACE dans la liste (`onToggleFormat`) ; la page globale reste ouverte par l'action glissée « Modifier le format » et
+        // par « + Ajouter » / « + Modifier » des mouvements. Avant : `context.circuitActions.onEditFormat(circuit)`.]
         {...((circuit.originModel ?? null) !== null && !ghost && !inPlacement && context.circuitActions.renamingId !== circuit.id
-          ? { onOpenFormat: () => context.circuitActions.onEditFormat(circuit) }
+          ? { onOpenFormat: () => context.onToggleFormat(circuit.id) }
           : {})}
         isNatureMenuOpen={openOverlay === natureKind}
         onOpenNatureMenu={() => onToggleOverlay(natureKind)}
@@ -9834,7 +9945,7 @@ function LayoutCircuitBlock({
         // l'en-tête à chaque repli et déploiement, et relançait ses mesures et la ligne des noms
         // (`CollapsedNamesLine`), dont l'animation garantit le repli sans à-coup (contre-recettes n° 4 et n° 5).
         // Recette du 26/11/2026 (après-midi) : pas de glisser natif pendant que le Circuit est saisi (il annulerait son déplacement).
-        const swipeEnabled = isCollapsed && !ghost && !inPlacement && !isRenaming && !isDragged;
+        const swipeEnabled = (isCollapsed || formatModel !== null) && !ghost && !inPlacement && !isRenaming && !isDragged;
         const actions = context.circuitActions;
         const fromModel = (circuit.originModel ?? null) !== null;
         const tc = strings.screens.composition.circuitActions;
@@ -9868,6 +9979,7 @@ function LayoutCircuitBlock({
             onHide={() => actions.onReveal(null)}
             onPress={() => {
               if (actions.revealedId === circuit.id) actions.onReveal(null);
+              else if (formatModel !== null) context.onToggleFormat(circuit.id);
               else context.onToggleCollapsed(circuit);
             }}
             accessibilityLabel={circuit.name ?? circuitDisplayTitle(circuit) ?? strings.screens.composition.circuit.title}
@@ -9883,7 +9995,7 @@ function LayoutCircuitBlock({
           lorsqu'on fait glisser le circuit vers la gauche ») : Circuit replié (seul glissable) — l'anneau du rail est redessiné
           au-dessus de l'en-tête qui glisse, à la place exacte de celui du rail (repère de l'en-tête : marge du Circuit déduite),
           immobile ; l'en-tête passe dessous. */}
-      {isCollapsed && !ghost ? (
+      {isCollapsed && !ghost && formatModel === null ? (
         <Reanimated.View entering={entering} pointerEvents="none" style={StyleSheet.absoluteFill} testID={`${testID}-rail-ring-front`}>
           <RailRing centerX={railX - horizontalInset} centerY={rowHeight / 2} />
         </Reanimated.View>
@@ -9892,12 +10004,12 @@ function LayoutCircuitBlock({
       </Animated.View>
       {/* D-641 (DSF §4 ; Hermann, 03/12/2026) : « Déroulé » — illustration de déroulé du Circuit issu d'un format, sous son en-tête,
           replié ou non (rendu de la page du format, `CircuitFormatTimeline`) ; rien pour un Circuit sans modèle d'origine. */}
-      {context.view === "TIMELINE" && !ghost ? (
-        <CircuitFormatTimeline circuit={circuit} testID={`${testID}-timeline`} containerStyle={styles.layoutCircuitTimeline} />
-      ) : null}
+      {/* D-642 (Hermann, 03/12/2026 : « Non fait : le dépliage des formats dans la liste. Fais le ! ») : format déplié en place, sous
+          l'en-tête du Circuit issu d'un format — paramètres et tableaux de l'écran du format, rendus tels quels. */}
+      {/* [Déroulé et format déplié sous l'en-tête du Circuit — déplacés le 03/12/2026 dans la carte de format (`FormatCard`).] */}
       {/* ARB-12 : Circuit replié — ses cartes sont masquées, le brouillon est inchangé. */}
       {/* Recette du 29/10 (obs-3 b) : dévoilement et repli animés (`useCircuitCardsReveal`). */}
-      {!reveal.mounted || circuit.exercises.length === 0 ? null : (
+      {formatModel !== null || !reveal.mounted || circuit.exercises.length === 0 ? null : (
         <Reanimated.View
           // Hermann, 09/11/2026 : « Le seul bug restant est le déplaceme… » : une carte saisie de ce Circuit passe au-dessus de son en-tête.
           style={[styles.layoutCircuitCardsClip, reveal.style, raised && context.lift?.source.kind === "EXERCISE" ? styles.dragElevated : null]}
@@ -11081,6 +11193,11 @@ const styles = StyleSheet.create({
     paddingLeft: OCCURRENCE_CARD_MEDIA.centerX + RAIL_RING_DIAMETER / 2 + spacing[8],
     paddingRight: spacing[10],
     paddingBottom: spacing[8],
+  },
+  // D-641 / D-645 (03/12/2026) : barre de déroulé dans la carte de format (Figma `13531:24258`), pleine largeur de la carte.
+  formatCardTimeline: {
+    marginHorizontal: 0,
+    borderRadius: 0,
   },
   // D-641 (03/12/2026) : Déroulé d'un Circuit issu d'un format — aligné sur le texte des cartes, jusqu'au bord droit de la colonne.
   layoutCircuitTimeline: {

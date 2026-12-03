@@ -196,13 +196,11 @@ describe("Recette n° 2, lot 3 (constat c) — carte → paramètres, photo → 
     expect(photo.props.accessibilityLabel).toBe("Ouvrir le mouvement");
     fireEvent.press(card);
     await act(async () => undefined);
-    // [Ajouté le 03/12/2026 — D-642, Hermann : « Oui, dépliage en place » : la carte complète se déplie dans la liste ; la feuille
-    // s'ouvre par « Tous les paramètres ». Avant : le toucher de la carte ouvrait directement la feuille.]
-    fireEvent.press(screen.getByTestId("composition-inline-parameters-a-all-parameters", { includeHiddenElements: true }));
-    await act(async () => undefined);
-    expect(screen.getByTestId("execution-sheet")).toBeTruthy();
+    // [Remplacé le 03/12/2026 — D-644 (ex-D-627) : la carte déplie le contenu de la feuille en place (« execution-sheet-inline ») ; un
+    // second toucher la replie. Avant : feuille fermée par « execution-sheet-cancel ».]
+    expect(screen.getByTestId("execution-sheet-inline", { includeHiddenElements: true })).toBeTruthy();
     expect(mockPush).not.toHaveBeenCalled();
-    fireEvent.press(screen.getByTestId("execution-sheet-cancel"));
+    fireEvent.press(card);
     await act(async () => undefined);
     fireEvent.press(photo);
     expect(mockPush).toHaveBeenCalledWith({ pathname: "/exercise-sheet", params: { exerciseId: "a" } }); // [04/11/2026 : fiche en lecture seule, décision de Hermann — remplace « /exercise ».]

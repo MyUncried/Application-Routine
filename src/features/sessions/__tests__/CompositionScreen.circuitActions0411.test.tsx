@@ -124,11 +124,8 @@ beforeEach(() => {
 describe("Circuit replié — actions glissées (MAJ 04/11 §6 quinquies, §6 sexies)", () => {
   it("déplié : aucune action glissée ; replié et issu d'un modèle : quatre actions, « Modifier le format » rouvre le récapitulatif", async () => {
     await renderComposition(draftOf("TABATA"));
-    // Recette du 04/11 : rangée montée mais inerte quand le Circuit est déplié (aucune action, aucune cible propre).
-    const expanded = screen.getByTestId("composition-layout-circuit-ca-swipe-card");
-    expect(expanded.props.accessibilityActions).toEqual([]);
-    expect(expanded.props.accessible).toBe(false);
-    fireEvent.press(screen.getByTestId("composition-layout-circuit-ca-header-collapse"));
+    // [Remplacé le 03/12/2026 — D-645 (ex-D-628) : un Circuit issu d'un modèle est une carte de format, sans repli ; ses actions glissées
+    // sont toujours disponibles. Avant : rangée inerte déployée, actions après « header-collapse ».]
     const actions = screen.getByTestId("composition-layout-circuit-ca-swipe-card").props.accessibilityActions.map((item: { name: string }) => item.name);
     expect(actions).toEqual(["rename", "edit-format", "duplicate", "delete"]);
     await action("edit-format");
@@ -153,7 +150,7 @@ describe("Circuit replié — actions glissées (MAJ 04/11 §6 quinquies, §6 se
   it("Supprimer : confirmation « Supprimer ce circuit ? » ; Supprimer retire le Circuit et ses exercices", async () => {
     const alert = jest.spyOn(Alert, "alert").mockImplementation(() => undefined);
     await renderComposition(draftOf("TABATA"));
-    fireEvent.press(screen.getByTestId("composition-layout-circuit-ca-header-collapse"));
+    // [Repli avant l'action — retiré le 03/12/2026 (D-645 : carte de format, actions toujours disponibles).]
     await action("delete");
     expect(alert).toHaveBeenCalledWith("Supprimer ce circuit ?", "Le circuit et ses 2 exercices seront supprimés de la séance.", expect.any(Array));
     const buttons = alert.mock.calls[0]![2] as { text: string; onPress?: () => void }[];
@@ -166,7 +163,7 @@ describe("Circuit replié — actions glissées (MAJ 04/11 §6 quinquies, §6 se
 
   it("Dupliquer : copie juste après, nom « (C) » en saisie", async () => {
     await renderComposition(draftOf("TABATA"));
-    fireEvent.press(screen.getByTestId("composition-layout-circuit-ca-header-collapse"));
+    // [Repli avant l'action — retiré le 03/12/2026 (D-645 : carte de format, actions toujours disponibles).]
     await action("duplicate");
     const circuits = structureCircuits(probe.draft!.structure!);
     expect(circuits).toHaveLength(3);
@@ -175,6 +172,8 @@ describe("Circuit replié — actions glissées (MAJ 04/11 §6 quinquies, §6 se
   });
 });
 
+// [03/12/2026 — D-645 : un Circuit issu d'un modèle est une carte de format (sans repli, ni ligne des noms, ni anneau) ; ces cas portent
+// désormais sur un Circuit composé à la main (`draftOf(null)`, trois actions). Avant : `draftOf("TABATA")`, quatre actions.]
 describe("Recette iPhone du 04/11/2026 — Circuit replié glissé", () => {
   const swipe = "composition-layout-circuit-ca-swipe";
   const wait = (ms: number) => act(async () => new Promise<void>((resolve) => setTimeout(resolve, ms)));
@@ -189,7 +188,7 @@ describe("Recette iPhone du 04/11/2026 — Circuit replié glissé", () => {
   };
 
   it("repli et déploiement : l'en-tête n'est pas remonté (ligne des noms animée, pas retirée d'un coup)", async () => {
-    await renderComposition(draftOf("TABATA"));
+    await renderComposition(draftOf(null));
     fireEvent.press(screen.getByTestId("composition-layout-circuit-ca-header-collapse"));
     await act(async () => undefined);
     expect(screen.getByTestId("composition-layout-circuit-ca-header-names-reveal")).toBeTruthy();
@@ -200,7 +199,7 @@ describe("Recette iPhone du 04/11/2026 — Circuit replié glissé", () => {
   });
 
   it("glisser gauche : actions sur toute la hauteur du cadre, alignées sur son bord droit ; le cadre glisse avec l'en-tête", async () => {
-    await renderComposition(draftOf("TABATA"));
+    await renderComposition(draftOf(null));
     fireEvent.press(screen.getByTestId("composition-layout-circuit-ca-header-collapse"));
     await swipeOpen();
     const actions = StyleSheet.flatten(screen.getByTestId(`${swipe}-actions`).props.style) as { top: number; right: number; bottom: number };
@@ -210,13 +209,13 @@ describe("Recette iPhone du 04/11/2026 — Circuit replié glissé", () => {
     expect(StyleSheet.flatten(screen.getByTestId(`${swipe}-action-rename`).props.style)).toMatchObject({ width: 70, borderTopLeftRadius: 18 });
     expect(StyleSheet.flatten(screen.getByTestId(`${swipe}-action-delete`).props.style)).toMatchObject({ width: 70, borderBottomRightRadius: 18 });
     await wait(400);
-    // Quatre actions de 70 et l'écart de 8 : le cadre et l'en-tête glissent ensemble (même valeur, suivie au doigt).
-    expect(translateX(`${swipe}-card`)).toBe(-(4 * 70 + 8));
-    expect(translateX("composition-layout-circuit-ca-surface-swipe")).toBe(-(4 * 70 + 8));
+    // Trois actions de 70 et l'écart de 8 : le cadre et l'en-tête glissent ensemble (même valeur, suivie au doigt).
+    expect(translateX(`${swipe}-card`)).toBe(-(3 * 70 + 8));
+    expect(translateX("composition-layout-circuit-ca-surface-swipe")).toBe(-(3 * 70 + 8));
   });
 
   it("remarque c du 26/11/2026 (après-midi) : l'anneau du rail (fond blanc) reste au-dessus de l'en-tête qui glisse, immobile", async () => {
-    await renderComposition(draftOf("TABATA"));
+    await renderComposition(draftOf(null));
     fireEvent.press(screen.getByTestId("composition-layout-circuit-ca-header-collapse"));
     await swipeOpen();
     await wait(400);
@@ -241,7 +240,7 @@ describe("Recette iPhone du 04/11/2026 — Circuit replié glissé", () => {
   });
 
   it("Dupliquer : les actions se referment, même si le doigt a glissé pendant l'appui", async () => {
-    await renderComposition(draftOf("TABATA"));
+    await renderComposition(draftOf(null));
     fireEvent.press(screen.getByTestId("composition-layout-circuit-ca-header-collapse"));
     await swipeOpen();
     await wait(400);

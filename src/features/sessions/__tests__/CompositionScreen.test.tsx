@@ -1076,8 +1076,10 @@ describe("CompositionScreen — Phase 2 Shell Foundation (CMP-01/02/03/04/05/06,
     renderScreen();
 
     expect(screen.queryByLabelText(composition.label.accessibilityLabel)).toBeNull();
-    expect(StyleSheet.flatten(screen.getByTestId("composition-view-control-frame").props.style)).toMatchObject({ width: 146 });
-    expect(screen.getByTestId("composition-view-control-LIST").props.accessibilityState).toMatchObject({ selected: true });
+    // [Cadre `composition-view-control-frame` de 146 et option `-LIST` sélectionnée — remplacés le 03/12/2026 (Hermann : « aligne le
+    // contrôle sur le Figma », 13733:24539) : contrôle de 146 × 30, « Liste » à gauche, état liste condensée.]
+    expect(StyleSheet.flatten(screen.getByTestId("composition-view-control").props.style)).toMatchObject({ width: 146, height: 30 });
+    expect(screen.getByTestId("composition-view-control").props.accessibilityState).toMatchObject({ checked: false });
 
     const duration = screen.getByTestId("composition-session-duration");
     // Story 7.8 (D-443) : séance vide → « 0 s ».
@@ -2598,7 +2600,9 @@ describe("CompositionScreen — gestes d'une carte Activité (T02-S01, AC-02/AC-
     // [Remplacé le 03/12/2026 — D-642, Hermann : « Oui, dépliage en place » : la carte complète se déplie dans la liste (avant :
     // feuille `execution-sheet`, fermée par `execution-sheet-cancel`) ; un second toucher la replie.]
     expect(screen.getByTestId("composition-inline-parameters-ex-2", { includeHiddenElements: true })).toBeTruthy();
-    expect(screen.queryByTestId("execution-sheet")).toBeNull();
+    // [03/12/2026 — D-644 (ex-D-627) : contenu complet de la feuille déplié dans la carte, sans Modal.]
+    expect(screen.getByTestId("execution-sheet-inline", { includeHiddenElements: true })).toBeTruthy();
+    expect(screen.queryByTestId("execution-sheet-modal")).toBeNull();
     expect(mockPush).not.toHaveBeenCalled();
     fireEvent.press(screen.getByTestId("composition-exercise-row-ex-2"));
     await act(async () => undefined);

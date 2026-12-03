@@ -1,0 +1,145 @@
+import type { ReactNode } from "react";
+import { Pressable, StyleSheet, Text, View } from "react-native";
+
+import { circuitRoleOf } from "@/domain/sessions/formats";
+import { showsExecution, type FormatModelKey } from "@/domain/sessions/formatModels";
+import { modelStateOfCircuit } from "@/domain/sessions/formatReedit";
+import type { SessionDraftExercise } from "@/domain/sessions/SessionDraft";
+import type { StructureCircuit } from "@/domain/sessions/structure";
+import { formatOccurrenceCardPrescription } from "@/features/sessions/compositionPresentation";
+import { formatModelColors, FormatModelThumbnail } from "@/features/sessions/FormatsWindow";
+import { occurrenceCardSurface } from "@/features/sessions/OccurrenceCard";
+import { strings } from "@/shared/i18n";
+import { colors, spacing, type } from "@/shared/ui/tokens";
+
+/**
+ * D-642 / D-645 (ex-D-628, réponses de Hermann du 03/12/2026 : « Non fait : le dépliage des formats dans la liste. Fais le ! » et recadrage
+ * « Les écrans Figma de Composition sont la cible à développer tels qu'ils sont dessinés » ; Figma `13531:24258`, `13635:24341`,
+ * `13531:24564`, `13705:24401`) — **carte de format** de la Composition : un format (Circuit issu d'un modèle) est une carte de la liste,
+ * au rang d'un exercice, et non plus un en-tête de Circuit suivi des cartes de ses membres.
+ *
+ * - Ligne : vignette du format (motif existant de la fenêtre Formats), nom du format, résumé (« 3 tours · à la suite · 2 mouvements »,
+ *   « Buy-in 50 rép. + 2 mouvements »), durée à droite (calcul existant de la Composition).
+ * - Dessous : la barre de déroulé (mode « Déroulé », `CircuitFormatTimeline`, calcul existant) puis, dépliée, les réglages et les tableaux
+ *   de l'écran du format rendus tels quels (`FormatModelScreen` en place), sur fond teinté de la couleur du format.
+ *
+ * Composant de présentation : aucune règle ni donnée propre (résumé lu dans l'état reconstruit par « Modifier le format »).
+ */
+export function formatCardSummary(model: FormatModelKey, circuit: StructureCircuit<SessionDraftExercise>): string {
+  const t = strings.screens.composition.formatCard;
+  const plural = (forms: { readonly one: string; readonly other: string }, count: number) => (count === 1 ? forms.one : forms.other).replace("{count}", String(count));
+  const roles = circuit.exercises.map((exercise, index) => circuitRoleOf(exercise.format, index));
+  const buyIns = circuit.exercises.filter((_, index) => roles[index] === "BUY_IN");
+  const loopCount = circuit.exercises.length - buyIns.length - roles.filter((role) => role === "BUY_OUT").length;
+  const movementsText = plural(t.movements, loopCount);
+  if (buyIns[0] !== undefined) return t.buyIn.replace("{prescription}", formatOccurrenceCardPrescription(buyIns[0])).replace("{movements}", movementsText);
+  const parts: string[] = [];
+  if (circuit.repeatCount > 1) parts.push(plural(t.rounds, circuit.repeatCount));
+  try {
+    const state = modelStateOfCircuit(model, circuit);
+    const execution = state.answers.execution;
+    if (execution !== undefined && showsExecution(model, state.movements)) {
+      const label = strings.screens.formatModel.executions[execution];
+      parts.push(parts.length === 0 ? label : label.charAt(0).toLowerCase() + label.slice(1));
+    }
+  } catch {
+    // Reconstruction refusée : résumé sans l'exécution.
+  }
+  parts.push(movementsText);
+  return parts.join(" · ");
+}
+
+export function FormatCard({
+  model,
+  title,
+  summary,
+  duration,
+  expanded,
+  onPress,
+  onLongPress,
+  timeline,
+  children,
+  testID,
+}: {
+  readonly model: FormatModelKey;
+  readonly title: string;
+  readonly summary: string;
+  readonly duration: string;
+  readonly expanded: boolean;
+  readonly onPress: () => void;
+  readonly onLongPress?: () => void;
+  /** Barre de déroulé (mode « Déroulé ») ; `null` sinon. */
+  readonly timeline: ReactNode;
+  /** Contenu déplié (réglages et tableaux du format). */
+  readonly children?: ReactNode;
+  readonly testID: string;
+}) {
+  const t = strings.screens.composition.formatCard;
+  const tint = formatModelColors(model).background;
+  return (
+    <View style={[styles.card, expanded ? { backgroundColor: tint } : null]} testID={testID}>
+      <Pressable
+        onPress={onPress}
+        onLongPress={onLongPress}
+        accessibilityRole="button"
+        accessibilityLabel={`${title}, ${summary}, ${duration}`}
+        accessibilityHint={expanded ? t.collapseHint : t.expandHint}
+        accessibilityState={{ expanded }}
+        style={[styles.row, expanded ? null : styles.rowCollapsed]}
+        testID={`${testID}-row`}
+      >
+        <FormatModelThumbnail model={model} testID={`${testID}-thumbnail`} />
+        <View style={styles.texts}>
+          <Text style={styles.title} numberOfLines={1} testID={`${testID}-title`}>
+            {title}
+          </Text>
+          <Text style={styles.summary} numberOfLines={1} testID={`${testID}-summary`}>
+            {summary}
+          </Text>
+        </View>
+        <Text style={styles.duration} numberOfLines={1} testID={`${testID}-duration`}>
+          {duration}
+        </Text>
+      </Pressable>
+      {timeline}
+      {expanded && children !== undefined ? <View testID={`${testID}-expanded`}>{children}</View> : null}
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  card: {
+    ...occurrenceCardSurface,
+    overflow: "hidden",
+  },
+  row: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: spacing[12],
+    padding: spacing[4],
+    paddingRight: spacing[12],
+  },
+  rowCollapsed: {
+    backgroundColor: colors.background,
+  },
+  texts: {
+    flex: 1,
+    minWidth: 0,
+    gap: spacing[4],
+  },
+  title: {
+    ...type.compactCardTitle,
+    color: colors.textPrimary,
+  },
+  summary: {
+    fontFamily: "Inter_400Regular",
+    fontWeight: "400",
+    fontSize: 13,
+    lineHeight: 16,
+    color: colors.textSecondary,
+  },
+  duration: {
+    ...type.compactCardTitle,
+    color: colors.textPrimary,
+  },
+});
