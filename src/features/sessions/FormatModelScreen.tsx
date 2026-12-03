@@ -174,6 +174,8 @@ const sectionRoleOf = (item: ModelMovement): SectionRole => (item.buyIn === true
 const VALUE_COLOR = "#0508E5";
 const PANEL = "#F9FAFC";
 const SEPARATOR = "#E0E3E8";
+/** Retrait du cadre à liseré du tableau des mouvements dans le format déplié en place (Hermann, 03/12/2026). */
+const INLINE_TABLE_INSET = 8;
 const LABEL = "#141414";
 const SECTION = "#595E66";
 /** Invite de la recherche du mode catalogue, gris clair (demande de Hermann du 05/11/2026, soir). */
@@ -2103,7 +2105,23 @@ export function FormatModelScreen({ stage: initialStage, model: chosenModel, onC
           {progressionTail()}
         </Panel>
         )}
-        {model === "FOR_TIME" ? (
+        {/* Hermann, 03/12/2026 (affichage, capture du Figma) : « Le cadre du tableau des mouvements doit avoir un liseré, sans changer le
+            positionnement du contenu du tableau des mouvements, les bords gauche et droit du tableau sont entre les bords du cadre du
+            format et le contenu du tableau » — format déplié en place : cadre à liseré posé à 8 des bords de la carte, contenu ramené
+            à sa place (marge négative égale au retrait + liseré), traits rognés au cadre. */}
+        {inline !== undefined ? (
+          <View style={styles.inlineTableFrame} testID="format-inline-table-frame">
+            <View style={styles.inlineTableContent}>
+              {model === "FOR_TIME" ? (
+                forTimeBlocks()
+              ) : (
+                <View ref={tableRef} collapsable={false} testID="format-objectives">
+                  {formatBlocks()}
+                </View>
+              )}
+            </View>
+          </View>
+        ) : model === "FOR_TIME" ? (
           forTimeBlocks()
         ) : (
           <View ref={tableRef} collapsable={false} testID="format-objectives">
@@ -3249,6 +3267,8 @@ function genericDuration(model: FormatModelKey, answers: ModelAnswers, format: (
 const styles = StyleSheet.create({
   // D-642 (03/12/2026) : format déplié en place dans la Composition — contenu dans le flux de la liste, sans feuille.
   inlineRoot: { paddingBottom: 8 },
+  inlineTableFrame: { marginHorizontal: INLINE_TABLE_INSET, borderWidth: 1, borderColor: SEPARATOR, borderRadius: 12, overflow: "hidden" },
+  inlineTableContent: { marginHorizontal: -(INLINE_TABLE_INSET + 1) },
   // Recette du 29/11/2026 (lot 24) : voile de la proposition d'arrondi, au-dessus du clavier ; carte centrée.
   roundingBackdrop: {
     position: "absolute",
