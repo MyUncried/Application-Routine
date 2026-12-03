@@ -980,7 +980,8 @@ describe("FormatModelScreen", () => {
         fireEvent.press(screen.getByTestId("execution-sheet-mode-control-REPETITIONS"));
         // D-604 (Hermann, 25/11/2026 ; Figma `11312:19895`) : en buy-in, Nombre de répétitions à la place de Séries. [Écart (a) du
         // 16/11/2026 — nombre de séries du buy-in réglé dans la modale, « Variables » dès deux séries, tableau des séries — remplacé.]
-        expect(screen.queryByTestId("execution-sheet-row-series-type", { includeHiddenElements: true })).toBeNull();
+        // Recette iPhone du 29/11/2026 (Hermann : « Exercice Buy In et Buy Out : il fait pouvoir entre un nombre de series, fixes ou variables ») : ligne Séries rétablie. [`toBeNull()` (D-604) — remplacé le 29/11/2026.]
+        expect(screen.getByTestId("execution-sheet-row-series-type", { includeHiddenElements: true })).toBeTruthy();
         enterExecutionSheetValue("execution-sheet-target", 50, "integer");
         // D-607 (D-572 point 7) : For time toujours à l’objectif — ligne Condition d’arrêt non affichée.
         expect(screen.queryByTestId("execution-sheet-row-stop-condition", { includeHiddenElements: true })).toBeNull();
@@ -1200,6 +1201,47 @@ describe("FormatModelScreen", () => {
       expect(["0", "1", "2"].map((at) => shown(`for-time-0-${at}`))).toEqual(["10", "12", "14"]);
     });
 
+    // Recette iPhone du 01/12/2026, constat « I » (Hermann : « Fort Time, deux mouvements en répétition, 3 tours, sauvegardé :
+    // ouverture, suppression d'un mouvement, modification du nombre de tours sur la Page > le nombre de tours ne change pas »).
+    it("constat I — For time rouvert (2 mouvements, 3 tours) : après suppression d'un mouvement, le Nombre de tours se modifie et s'enregistre", async () => {
+      mockModel = "FOR_TIME";
+      const first = { current: createEmptyDraft() };
+      const view = render(<Harness draftRef={first} />);
+      await openedFormat();
+      await pick("Squ", "mv-squats", "format-loop");
+      await pick("Fen", "mv-fentes", "format-loop");
+      await fillForTime(0, ["10", "10", "10"]);
+      await fillForTime(1, ["21", "15", "9"]);
+      await act(async () => {
+        fireEvent.press(screen.getByTestId("format-save"));
+      });
+      view.unmount();
+      const [circuit] = structureCircuits(first.current.structure!);
+      expect(circuit!.repeatCount).toBe(3);
+      mockCircuitId = circuit!.id;
+      const second = { current: first.current };
+      render(<Harness draftRef={second} initialStage="summary" />);
+      expect(await screen.findByTestId("format-summary")).toBeTruthy();
+      expect(shown("roundCount")).toBe("3");
+      await act(async () => {
+        fireEvent(screen.getByTestId("format-movement-1-card"), "accessibilityAction", { nativeEvent: { actionName: "delete" } });
+      });
+      expect(screen.queryByTestId("format-for-time-1-name-open")).toBeNull();
+      fireEvent(screen.getByTestId("format-roundCount"), "focus");
+      fireEvent.changeText(screen.getByTestId("format-roundCount"), "2");
+      fireEvent(screen.getByTestId("format-roundCount"), "blur");
+      expect(shown("roundCount")).toBe("2");
+      expect(screen.getByTestId("format-loop-head-1")).toHaveTextContent("Tour 2");
+      expect(screen.queryByTestId("format-loop-head-2")).toBeNull();
+      expect(screen.getByTestId("format-save").props.accessibilityState).toMatchObject({ disabled: false });
+      await act(async () => {
+        fireEvent.press(screen.getByTestId("format-save"));
+      });
+      const [saved] = structureCircuits(second.current.structure!);
+      expect(saved!.repeatCount).toBe(2);
+      expect(seriesRowsOf(second.current.exercises.find((exercise) => saved!.exercises.includes(exercise.id))!.executionParameters)).toHaveLength(2);
+    });
+
     // [« Sans » à la ligne Buy-in retirant le bloc après confirmation (correction 2 du 14/11/2026 ; i7, 15/11/2026) — remplacé le
     // 15/11/2026 : plus de ligne Buy-in / Buy-out, le nombre de séries est le nombre de colonnes (− / +) ; un mouvement se retire par
     // le glissement de sa ligne.]
@@ -1231,7 +1273,8 @@ describe("FormatModelScreen", () => {
     });
 
     // [Remplacé le 25/11/2026 — D-604 : plus de Séries dans la modale d'un buy-in ou d'un buy-out. Test d'origine conservé, désactivé.]
-    it.skip("(e) buy-in à 2 séries, buy-out à 3 (dans la modale, 16/11/2026) : S1-S2 et S1-S3, valeurs conservées et retrouvées à la réouverture", async () => {
+    // Recette iPhone du 29/11/2026 (Hermann : « Exercice Buy In et Buy Out : il fait pouvoir entre un nombre de series, fixes ou variables ») : fonction rétablie, test réactivé le 29/11/2026.
+    it("(e) buy-in à 2 séries, buy-out à 3 (dans la modale, 16/11/2026) : S1-S2 et S1-S3, valeurs conservées et retrouvées à la réouverture", async () => {
       mockModel = "FOR_TIME";
       const first = { current: createEmptyDraft() };
       const view = render(<Harness draftRef={first} />);

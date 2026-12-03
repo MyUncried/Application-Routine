@@ -3116,7 +3116,7 @@ export function CompositionScreen({ sessionId = null, modal = false }: Compositi
     const text = strings.screens.composition.layoutMove.refused[reason];
     // MAJ 04/11/2026 §6 bis 2 : message court visible pour les gardes des Rôles (alerte native, P-4).
     // Réponse de Hermann du 08/11/2026 (Superset limité à deux, minimum) : même message court que les gardes des Rôles.
-    if (reason === "LAST_TOUR" || reason === "LAST_REPETITIONS" || reason === "MEMBER_MINIMUM") Alert.alert(text);
+    if (reason === "LAST_TOUR" || reason === "LAST_REPETITIONS" || reason === "AMRAP_LAST_REPETITIONS" || reason === "MEMBER_MINIMUM") Alert.alert(text);
     else if (text !== "") AccessibilityInfo.announceForAccessibility(text);
   }, []);
   /**
@@ -3179,30 +3179,9 @@ export function CompositionScreen({ sessionId = null, modal = false }: Compositi
           else settle?.release();
           return;
         }
-        case "FORMAT_EXIT_CHOICE": {
-          // PRE-9 C.4 (référence Formats §13, `11410:20123`) : « Conserver le format X » (principale, par
-          // défaut), « Adopter un format libre », « Annuler » (emplacement et paramètres antérieurs).
-          settle?.hold();
-          const exitTexts = strings.screens.composition.formatExit;
-          const formatName = strings.screens.sessionModels.cards[outcome.formatKey].title;
-          const name = draftRef.current.exercises.find((exercise) => exercise.id === outcome.exerciseId)?.name ?? "";
-          const replay = (choice: "KEEP" | "FREE") =>
-            runLayoutMoveRef.current(() => {
-              const again = run();
-              return again.status === "FORMAT_EXIT_CHOICE" ? again.resolutions[choice] : again;
-            }, settle);
-          Alert.alert(
-            exitTexts.title.replace("{format}", formatName),
-            exitTexts.message.replace("{name}", name).replace("{format}", formatName),
-            [
-              { text: exitTexts.keep.replace("{format}", formatName), style: "default", isPreferred: true, onPress: () => replay("KEEP") },
-              { text: exitTexts.free, onPress: () => replay("FREE") },
-              { text: exitTexts.cancel, style: "cancel", onPress: () => settle?.release() },
-            ],
-            { cancelable: true, onDismiss: () => settle?.release() },
-          );
-          return;
-        }
+        // [PRE-9 C.4 (référence Formats §13, `11410:20123`) : `FORMAT_EXIT_CHOICE` — dialogue « Conserver le format X » (principale, par
+        // défaut), « Adopter un format libre », « Annuler ». Retiré le 02/12/2026 (D-622, Hermann : « Aucun message à la sortie d'un
+        // format » ; dialogue et confirmation supprimés pour tous les formats) : la sortie s'applique comme un déplacement ordinaire.]
         case "REFUSED":
           settle?.release();
           announceLayoutRefusal(outcome.reason);
@@ -3462,7 +3441,7 @@ export function CompositionScreen({ sessionId = null, modal = false }: Compositi
         });
         return;
       }
-      if (outcome.status === "REFUSED" && (outcome.reason === "LAST_TOUR" || outcome.reason === "LAST_REPETITIONS" || outcome.reason === "MEMBER_MINIMUM")) {
+      if (outcome.status === "REFUSED" && (outcome.reason === "LAST_TOUR" || outcome.reason === "LAST_REPETITIONS" || outcome.reason === "AMRAP_LAST_REPETITIONS" || outcome.reason === "MEMBER_MINIMUM")) {
         announceLayoutRefusal(outcome.reason);
         return;
       }
@@ -6357,7 +6336,16 @@ function EnvelopeFrame({
         : t.exerciseInCycleAccessibilityLabel
   ).replace("{name}", name);
   // B.4b : un périmètre qui contient un Circuit prend sa largeur et son arrondi pour tous ses contenus.
-  const frameOutset = placement?.wide ? Math.max(outset, CIRCUIT_OUTSET) : outset;
+  /*
+   * Recette iPhone du 01/12/2026 (constat « k », Hermann : « ajout d'un cycle : les bords du cadre du cycle sont discontinus ») —
+   * cause : le débord était compté depuis la boîte de chaque unité ; or celle d'un Exercice (`exerciseList`) ou d'un Point d'arrêt
+   * hors Circuit (`layoutStopRowOutset`) est en retrait de la colonne de `-CARD_OUTSET` (4), quand celle du Circuit est la colonne :
+   * les bords gauche et droit de la part de la carte étaient 4 en deçà de ceux de la part du Circuit. Le débord est désormais compté
+   * depuis la colonne : un seul contour, mêmes bords du haut en bas. [`Math.max(outset, CIRCUIT_OUTSET)` pour toutes les unités —
+   * remplacé le 01/12/2026.]
+   */
+  const columnInset = target.kind === "CIRCUIT" ? 0 : -CARD_OUTSET;
+  const frameOutset = placement?.wide ? Math.max(outset, CIRCUIT_OUTSET + columnInset) : outset;
   const frameRadius = placement?.wide ? CIRCUIT_RADIUS : radius;
   const joinsAbove = placement !== null && !placement.first;
   const joinsBelow = placement !== null && !placement.last;

@@ -601,6 +601,8 @@ export const fr = {
       lastRepetitionsLocked: "Au moins un exercice reste en répétitions : la durée n’est pas disponible pour celui-ci.",
       // D-531 / RM-271 (Hermann, 19/11/2026) : Max interdit dans une boucle de plusieurs mouvements (AMRAP, For time).
       maxLocked: "Max n’est pas disponible dans une boucle de plusieurs mouvements.",
+      // Recette iPhone du 02/12/2026 (Hermann) : retrait du dernier mouvement de la boucle AMRAP en Répétitions refusé.
+      amrapLastRepetitionsRemoval: "Un AMRAP doit garder au moins un exercice en répétitions.",
       // Recette du 17/11/2026 : boucle d’un For time déjà sans exercice en répétitions (séance antérieure).
       loopWithoutRepetitions: "Au moins un exercice de la boucle doit être en répétitions : choisissez Répétitions.",
       collapsePiles: "Replier les piles",
@@ -1140,6 +1142,8 @@ export const fr = {
           // MAJ 04/11/2026 §6 bis 2 : message court invitant à passer d’abord un autre Exercice en Tour.
           LAST_TOUR: "Passez d’abord un autre exercice en Tour : il en faut au moins un dans la boucle",
           LAST_REPETITIONS: "Il faut au moins un exercice en Répétitions dans ce For time",
+          // Recette iPhone du 02/12/2026 (Hermann : « On doit avoir au minimum un exercice en répétition dans la boucle. »).
+          AMRAP_LAST_REPETITIONS: "Un AMRAP doit garder au moins un exercice en répétitions.",
           // Recette du 08/11/2026 au soir (Superset limité) : libellé repris du questionnaire (« Deux exercices au maximum »,
           // registre ch07). Annoncé seulement : l'emplacement n'est pas proposé et « Monter » / « Descendre » franchit le Circuit.
           MEMBER_LIMIT: "Deux exercices au maximum dans un Superset",

@@ -1,7 +1,7 @@
 import { describe, expect, it, jest } from "@jest/globals";
 import { act, fireEvent, render, screen } from "@testing-library/react-native";
 import type { ReactNode } from "react";
-import { AppState, type AppStateStatus } from "react-native";
+import { AppState, StyleSheet, type AppStateStatus } from "react-native";
 
 import { durationParameters, repetitionParameters, uniformParameters } from "@/domain/activities/testing/executionParametersFixtures";
 import { exerciseActivity, structuredSession } from "@/domain/execution/testing/simulation";
@@ -132,9 +132,10 @@ describe("PRE-11 T2 — EMOM à l'écran", () => {
     const { at, repository, service } = await started();
     expect(screen.getByTestId("execution-title")).toHaveTextContent("Mouvement E");
     expect(screen.getByTestId("execution-timer")).toHaveTextContent("01:00");
-    // Barre du For time : Arrêt, Pause désactivée, Suivant (72).
+    // Barre du For time : Arrêt, Pause, Suivant (72).
+    // [Pause désactivée (16/11 et 18/11/2026) — remplacé le 02/12/2026 (D-635, réponse de Hermann « Réactiver la Pause ») : Pause active pendant le travail d'un Format.]
     expect(screen.getByTestId("execution-stop")).toBeTruthy();
-    expect(screen.getByTestId("execution-pause").props.accessibilityState).toMatchObject({ disabled: true });
+    expect(screen.getByTestId("execution-pause").props.accessibilityState).toMatchObject({ disabled: false });
     await at(20);
     // Grand chrono : temps restant de la fenêtre (l'écran se rafraîchit sur son propre minuteur).
     expect(service.project()?.timer).toEqual({ kind: "COUNTDOWN", remainingMs: 40 * S, totalMs: 60 * S, elapsedMs: 20 * S });
@@ -165,12 +166,18 @@ describe("PRE-11 T2 — EMOM à l'écran", () => {
     expect(screen.getByTestId("execution-title")).toHaveTextContent("Mouvement B");
     expect(service.project()?.format).toBeNull();
     await at(400); // fin de la séance : synthèse, une ligne par Série de l'EMOM
-    expect(screen.getByTestId("execution-end", { includeHiddenElements: true })).toBeTruthy();
-    expect(screen.getAllByText(/^Série [0-9]/, { includeHiddenElements: true }).map((node) => node.props.children)).toEqual([
-      "Série 1 · Terminée · 10 / 10 rép.",
-      "Série 2 · Non terminée · 4 / 10 rép.",
-      "Série 3 · Terminée · 10 / 10 rép.",
-    ]);
+    // [Remplacé le 01/12/2026 (recette iPhone, constat c : ancienne synthèse retirée, D-616) : expect(screen.getByTestId("execution-end", { includeHiddenElements: true })).toBeTruthy();]
+    expect(screen.getByTestId("execution-end-host")).toBeTruthy();
+    // Hermann, 01/12/2026 : écran de fin en fondu, même vitesse que l’écran de démarrage.
+    expect(StyleSheet.flatten(screen.getByTestId("end-session-fade").props.style)).toMatchObject({ position: "absolute" });
+    expect(screen.queryByTestId("execution-end", { includeHiddenElements: true })).toBeNull();
+    // [Remplacé le 01/12/2026 (recette iPhone, constat c : ancienne synthèse retirée, D-616) :
+    // expect(screen.getAllByText(/^Série [0-9]/, { includeHiddenElements: true }).map((node) => node.props.children)).toEqual([
+    //   "Série 1 · Terminée · 10 / 10 rép.", "Série 2 · Non terminée · 4 / 10 rép.", "Série 3 · Terminée · 10 / 10 rép."]);]
+    // Les valeurs par série figurent dans les « Valeurs saisies » de l'écran de fin (D-613).
+    expect(screen.getByTestId("end-session-fixed-session/ex:E#1")).toHaveTextContent("10");
+    expect(screen.getByTestId("end-session-reps-session/ex:E#2").props.value).toBe("4");
+    expect(screen.getByTestId("end-session-fixed-session/ex:E#3")).toHaveTextContent("10");
     const windows = (await repository.listResults("exec-emom"))
       .flatMap((change) => (change.type === "SCOPE" && typeof (change.result as { window?: number }).window === "number" ? [change.result as EmomWindowResult] : []))
       .sort((a, b) => a.window - b.window);

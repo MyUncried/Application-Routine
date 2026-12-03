@@ -21,6 +21,13 @@ export type StartScreenBackend = {
   write(content: string): void;
 };
 
+/**
+ * Recette iPhone du 01/12/2026 (constat j, Hermann : « "Ne plus afficher cet écran" activé : il faut pouvoir le réactiver si besoin
+ * dans le paramétrage de la séance ») : masquage choisi depuis le paramétrage de la séance, dont l'empreinte n'est pas encore
+ * connue (la Composition ne calcule pas l'instantané) ; elle est relevée au lancement suivant (`resolvedDismissal`).
+ */
+export const PENDING_FINGERPRINT = "*";
+
 const DEFAULT_STATE: StartScreenState = { showStartScreen: true, dismissed: {} };
 
 type FileSystem = typeof import("expo-file-system");
@@ -76,7 +83,16 @@ function save(next: StartScreenState): void {
   }
 }
 
-export const startScreenStore = {
+export const startScreenStore: {
+  state(): StartScreenState;
+  setShowStartScreen(value: boolean): void;
+  dismiss(sessionId: string, fingerprint: string): void;
+  undismiss(sessionId: string): void;
+  dismissedFingerprint(sessionId: string): string | null;
+  isShownFor(sessionId: string): boolean;
+  setShownFor(sessionId: string, shown: boolean): void;
+  resolvedDismissal(sessionId: string, fingerprint: string): string | null;
+} = {
   state(): StartScreenState {
     return load();
   },
@@ -96,6 +112,26 @@ export const startScreenStore = {
   },
   dismissedFingerprint(sessionId: string): string | null {
     return load().dismissed[sessionId] ?? null;
+  },
+  /** Constat j du 01/12/2026 : l'écran « Avant la séance » est-il affiché pour cette séance (hors réglage du Profil) ? */
+  isShownFor(sessionId: string): boolean {
+    return !(sessionId in load().dismissed);
+  },
+  /**
+   * Constat j du 01/12/2026 : réglage « Afficher l'écran de démarrage de séance » du paramétrage de la séance. Activé, l'exclusion de
+   * la séance est retirée ; désactivé, la séance est masquée (empreinte relevée au lancement suivant), sans remplacer une exclusion
+   * déjà enregistrée.
+   */
+  setShownFor(sessionId: string, shown: boolean): void {
+    if (shown) startScreenStore.undismiss(sessionId);
+    else if (startScreenStore.isShownFor(sessionId)) startScreenStore.dismiss(sessionId, PENDING_FINGERPRINT);
+  },
+  /** Exclusion de la séance au lancement : un masquage en attente prend l'empreinte de la composition lancée. */
+  resolvedDismissal(sessionId: string, fingerprint: string): string | null {
+    const stored = startScreenStore.dismissedFingerprint(sessionId);
+    if (stored !== PENDING_FINGERPRINT) return stored;
+    startScreenStore.dismiss(sessionId, fingerprint);
+    return fingerprint;
   },
 };
 

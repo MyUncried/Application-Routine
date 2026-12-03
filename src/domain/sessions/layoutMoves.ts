@@ -45,7 +45,7 @@ import { copyCircuitReserveEntry } from "./circuitMembership";
 import { duplicateActivity } from "./composition";
 import { circuitOfExercise, currentLayout, settleLayoutCircuitMembership, withLayout, type LayoutCircuitMembershipSettlement } from "./layoutOperations";
 import { memberRemovalBlock, zonesOrdered } from "./circuitRoles";
-import { circuitRoleOf, isSinglePassage, type CircuitRole, type ElementFormatKey } from "./formats";
+import { circuitRoleOf, isSinglePassage, type CircuitRole } from "./formats";
 import {
   analyzeLayoutStopPoints,
   isLayoutStopPointAllowed,
@@ -112,6 +112,8 @@ export type LayoutItemMoveRefusal =
   | "PASSAGE_FIXED"
   | "LAST_TOUR"
   | "LAST_REPETITIONS"
+  /** Recette iPhone du 02/12/2026 (Hermann) : dernier exercice en Répétitions de la boucle d'un AMRAP (`memberRemovalBlock`). */
+  | "AMRAP_LAST_REPETITIONS"
   | "MEMBER_LIMIT"
   /** Réponse de Hermann du 08/11/2026 : un membre d'un Superset à deux ne sort pas (`memberRemovalBlock`). */
   | "MEMBER_MINIMUM";
@@ -207,17 +209,11 @@ export type LayoutItemMoveOutcome =
       readonly conflict: LayoutRepetitionConflictInfo;
       readonly resolutions: Readonly<Record<TourBoundaryChoice, LayoutItemMoveResult>>;
     }
-  /**
-   * PRE-9 C.4 (référence Formats §13, CE-FMT-03) : un Exercice sort d'un Circuit porteur d'un Format ;
-   * « Conserver le format » (`KEEP`, par défaut) ou « Adopter un format libre » (`FREE`) ; « Annuler » :
-   * rien ne change. Chaque résolution est l'issue complète à appliquer.
+  /*
+   * [PRE-9 C.4 (référence Formats §13, CE-FMT-03) : `FORMAT_EXIT_CHOICE` — un Exercice sort d'un Circuit porteur d'un Format ;
+   * « Conserver le format » (`KEEP`, par défaut) ou « Adopter un format libre » (`FREE`) ; « Annuler » : rien ne change. Retiré le
+   * 02/12/2026 (D-622, Hermann) : l'exercice sorti devient libre, sans choix ni confirmation (`settleLayoutCircuitMembership`).]
    */
-  | {
-      readonly status: "FORMAT_EXIT_CHOICE";
-      readonly exerciseId: string;
-      readonly formatKey: ElementFormatKey;
-      readonly resolutions: Readonly<Record<"KEEP" | "FREE", LayoutItemMoveOutcome>>;
-    }
   /** Destination identique à la position actuelle : rien à faire. */
   | { readonly status: "UNCHANGED" }
   | { readonly status: "REFUSED"; readonly reason: LayoutItemMoveRefusal; readonly controlReason?: string };
@@ -252,7 +248,7 @@ export function moveLayoutItem(
   if (source.kind === "EXERCISE" && destination.container.kind === "CIRCUIT" && entryExceedsMemberLimit(layout, source.id, destination.container.id)) {
     return { status: "REFUSED", reason: "MEMBER_LIMIT" };
   }
-  // Dernier membre de la boucle (buy-in ou buy-out présents), ou dernier en Répétitions d'un For time : pas de sortie.
+  // Dernier membre de la boucle (buy-in ou buy-out présents), ou dernier en Répétitions d'un For time ou d'une boucle AMRAP : pas de sortie.
   if (source.kind === "EXERCISE") {
     const from = circuitOfExercise(layout, source.id);
     const leaves = from !== undefined && !(destination.container.kind === "CIRCUIT" && destination.container.id === from.id);
@@ -272,20 +268,8 @@ export function moveLayoutItem(
   if (settlement.refusedExerciseIds.length > 0) {
     return { status: "REFUSED", reason: "FORMAT_INCOMPATIBLE" };
   }
-  // PRE-9 C.4 (§13) : sortie d'un Circuit porteur — choix demandé avant toute écriture.
-  const [exit] = settlement.pendingExits;
-  if (exit !== undefined) {
-    const resolve = (exercises: readonly SessionDraftExercise[]) => settleMove(draft, layout, moved, removed, exercises, settlement, source, destination, control);
-    return {
-      status: "FORMAT_EXIT_CHOICE",
-      exerciseId: exit.exerciseId,
-      formatKey: exit.formatKey,
-      resolutions: {
-        KEEP: resolve(settlement.exercises),
-        FREE: resolve(settlement.exercises.map((exercise) => (exercise.id === exit.exerciseId ? exit.free : exercise))),
-      },
-    };
-  }
+  // [PRE-9 C.4 (§13) : sortie d'un Circuit porteur — choix demandé avant toute écriture. Retiré le 02/12/2026 (D-622) : la sortie
+  // est réglée sans choix par `settleLayoutCircuitMembership` (exercice libre, tous ses paramètres).]
   return settleMove(draft, layout, moved, removed, settlement.exercises, settlement, source, destination, control);
 }
 
@@ -471,7 +455,7 @@ export type LayoutExerciseEditOutcome =
    * source, avant le Point qui la suivait).
    */
   /** Recette du 08/11/2026 au soir : `MEMBER_LIMIT` (duplication seule) — la copie serait un troisième membre d'un Superset. */
-  | { readonly status: "REFUSED"; readonly reason: "NOT_FOUND" | "STOP_POINT_CONFLICT" | "LAST_TOUR" | "LAST_REPETITIONS" | "MEMBER_LIMIT" | "MEMBER_MINIMUM" };
+  | { readonly status: "REFUSED"; readonly reason: "NOT_FOUND" | "STOP_POINT_CONFLICT" | "LAST_TOUR" | "LAST_REPETITIONS" | "AMRAP_LAST_REPETITIONS" | "MEMBER_LIMIT" | "MEMBER_MINIMUM" };
 
 /**
  * PRE-9 B.5 (epics B.5 ; COMP §1 : « Il disparaît lorsque son dernier membre en sort ») — suppression
@@ -491,7 +475,8 @@ export type LayoutExerciseEditOutcome =
 export function removeLayoutExercise(draft: SessionDraft, exerciseId: string, newContainerId: () => string): LayoutExerciseEditOutcome {
   const layout = currentLayout(draft, newContainerId);
   // MAJ 04/11 §6 bis 2 : le dernier membre de la boucle ne se supprime pas tant qu'un buy-in ou buy-out reste ;
-  // For time : ni le dernier Exercice en Répétitions de l'ensemble du Circuit.
+  // For time : ni le dernier Exercice en Répétitions de l'ensemble du Circuit ; AMRAP (recette iPhone du 02/12/2026) : ni le dernier
+  // Exercice de la boucle en Répétitions quand les autres sont en Durée.
   const block = memberRemovalBlock(draft, layout, exerciseId);
   if (block !== null) return { status: "REFUSED", reason: block };
   const detached = detach(layout, { kind: "EXERCISE", id: exerciseId });

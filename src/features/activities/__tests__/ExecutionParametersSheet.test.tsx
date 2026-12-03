@@ -3580,7 +3580,8 @@ describe("ExecutionParametersSheet — PRE-4 story 3.6 (Q44)", () => {
     for (const id of [targetID(1), "execution-sheet-table-row-1-pause"]) {
       expect(StyleSheet.flatten(screen.getByTestId(`${id}-cell`, hidden).props.style)).toMatchObject({ width: 71 });
       const { drawn, touch } = extent(id);
-      expect([drawn[0], drawn[1], touch[1]]).toEqual(["100%", 32, 36]); // Recette iPhone du 28/11/2026 (textes à 13, cadres à 32).
+      // Recette iPhone du 30/11/2026 (r29-libelle-focus) : case ajustée à sa valeur (marge de 12). [`width: "100%"` — remplacé.]
+      expect([drawn[0], drawn[1], touch[1]]).toEqual(["auto", 32, 36]); // Recette iPhone du 28/11/2026 (textes à 13, cadres à 32).
     }
     const cell = screen.getByTestId(targetID(2));
     expect(cell.props.accessibilityLabel).toBe("Série 2, Durée");
@@ -4564,8 +4565,10 @@ describe("ExecutionParametersSheet — PRE-5 story 2.4", () => {
         borderRadius: 12,
         paddingHorizontal: 12,
       });
-      // Cadres espacés de 8 : marge haute sur les trois derniers.
-      expect(styleOf(`execution-sheet-frame-${frame}`).marginTop).toBe(index === 0 ? undefined : 8);
+      // Recette iPhone du 30/11/2026 (constat H, « N'utiliser qu'un cadre ») : groupes joints (aucun écart), trait en tête de chacun
+      // sauf le premier. [Cadres espacés de 8 : marge haute sur les trois derniers — remplacé.]
+      expect(styleOf(`execution-sheet-frame-${frame}`).marginTop).toBe(index === 0 ? undefined : 0);
+      if (index > 0) expect(get(`execution-sheet-frame-${frame}-divider`)).toBeTruthy();
       // Transition de place (Q39) sans entrée propre à l'ouverture.
       expect(get(`execution-sheet-frame-${frame}`).props.layout).toBeDefined();
     });
@@ -4808,7 +4811,8 @@ describe("ExecutionParametersSheet — PRE-5 story 2.6", () => {
       expect(styleOf(`execution-sheet-table-row-${row}`)).toMatchObject({ height: 36, borderTopWidth: 1 });
       for (const column of ["target", "pause"] as const) {
         expect(styleOf(`${cell(row, column)}-cell`)).toMatchObject({ width: 71, flexShrink: 1 });
-        expect(styleOf(cell(row, column))).toMatchObject({ width: "100%", minHeight: 32, borderRadius: 8 }); // Recette iPhone du 28/11/2026 (textes à 13, cadres à 32).
+        // Recette iPhone du 30/11/2026 (r29-libelle-focus) : case ajustée à sa valeur (marge de 12). [`width: "100%"` — remplacé.]
+        expect(styleOf(cell(row, column))).toMatchObject({ width: "auto", minHeight: 32, borderRadius: 8, paddingHorizontal: 12 }); // Recette iPhone du 28/11/2026 (textes à 13, cadres à 32).
       }
     }
     const header = get("execution-sheet-table-header");
@@ -5121,7 +5125,8 @@ describe("ExecutionParametersSheet — PRE-5 story 2.2", () => {
     const { onApply } = renderSheet(variableLoads([0, 20, 5, 6, 7, 8]));
     expect(within(get("execution-sheet-table-header")).getByText("Charge", hidden)).toBeTruthy();
     // Largeur de la colonne de 71 (qui peut rétrécir), cellule 24 de haut, cible tactile de 36.
-    expect(styleOf(cell(1))).toMatchObject({ width: "100%", minHeight: 32, borderRadius: 8 }); // Recette iPhone du 28/11/2026 (textes à 13, cadres à 32).
+    // Recette iPhone du 30/11/2026 (r29-libelle-focus) : case ajustée à sa valeur (marge de 12). [`width: "100%"` — remplacé.]
+    expect(styleOf(cell(1))).toMatchObject({ width: "auto", minHeight: 32, borderRadius: 8, paddingHorizontal: 12 }); // Recette iPhone du 28/11/2026 (textes à 13, cadres à 32).
     expect(styleOf("execution-sheet-table-row-1-load-cell")).toMatchObject({ width: 71, flexShrink: 1 });
     expect(get(cell(1)).props.hitSlop).toEqual({ top: 2, bottom: 2 }); // Recette iPhone du 28/11/2026 (textes à 13, cadres à 32).
     expect([1, 2, 6].map((row) => shown(cell(row)))).toEqual(["0 kg", "20 kg", "8 kg"]);
@@ -5135,38 +5140,47 @@ describe("ExecutionParametersSheet — PRE-5 story 2.2", () => {
     expect(get("execution-sheet-keyboard-next").props.accessibilityState).toMatchObject({ disabled: false });
     // Le focus d'une cellule sélectionne le tableau (Q40).
     expect(styleOf("execution-sheet-variable-group").backgroundColor).toBeUndefined(); // Point B du 26/11/2026 : tableau non surligné pendant la saisie d'une cellule [« #F2F2FF » — remplacé].
-    // Ligne 1 de gauche à droite : Cible → Pause → Charge, puis Cible de la ligne 2.
-    fireEvent.press(get("execution-sheet-keyboard-next"));
-    expect(activeCell(pause(1))).toBe(true);
-    expect(activeCell(target(1))).toBe(false);
-    blur(target(1));
-    focus(pause(1));
-    fireEvent.press(get("execution-sheet-keyboard-next"));
-    expect(activeCell(cell(1))).toBe(true);
-    blur(pause(1));
-    focus(cell(1));
+    // Recette iPhone du 01/12/2026 (Hermann : « le déplacement se fasse sur les lignes d'une même colonne, puis sur les lignes de la
+    // colonne suivante ») : Cible 1 → … → Cible 6, puis Pause 1 → … → Pause 6, puis Charge 1 → … → Charge 6.
+    // [Remplacé le 01/12/2026 — attente antérieure (QD-434-2, ligne par ligne) : Cible 1 → Pause 1 → Charge 1 → Cible 2 → Pause 2
+    // → Charge 2 ; Précédent depuis Charge 2 → Pause 2.]
     fireEvent.press(get("execution-sheet-keyboard-next"));
     expect(activeCell(target(2))).toBe(true);
-    blur(cell(1));
-    focus(target(2));
+    expect(activeCell(target(1))).toBe(false);
+    blur(target(1));
+    // Bas de la colonne Cible → haut de la colonne Pause.
+    focus(target(6));
     fireEvent.press(get("execution-sheet-keyboard-next"));
-    blur(target(2));
-    focus(pause(2));
+    expect(activeCell(pause(1))).toBe(true);
+    blur(target(6));
+    focus(pause(1));
+    fireEvent.press(get("execution-sheet-keyboard-next"));
+    expect(activeCell(pause(2))).toBe(true);
+    blur(pause(1));
+    // Bas de la colonne Pause → haut de la colonne Charge.
+    focus(pause(6));
+    fireEvent.press(get("execution-sheet-keyboard-next"));
+    expect(activeCell(cell(1))).toBe(true);
+    blur(pause(6));
+    focus(cell(1));
     fireEvent.press(get("execution-sheet-keyboard-next"));
     expect(activeCell(cell(2))).toBe(true);
-    // Système : le focus passe de la Pause 2 à la Charge 2 (perte puis prise), clavier ouvert.
-    blur(pause(2));
+    // Système : le focus passe de la Charge 1 à la Charge 2 (perte puis prise), clavier ouvert.
+    blur(cell(1));
     focus(cell(2));
     type(cell(2), "");
     fireEvent.press(get("execution-sheet-keyboard-previous"));
     blur(cell(2));
-    focus(pause(2));
+    focus(cell(1));
     // Toutes les charges à 0, mais aucune normalisation pendant Précédent : colonne présente.
     expect(shown(cell(2))).toBe("0 kg");
     expect(loadChoice()).toBe("WITH");
-    expect(activeCell(pause(2))).toBe(true);
+    expect(activeCell(cell(1))).toBe(true);
+    // Haut de la colonne Charge : Précédent → bas de la colonne Pause.
+    fireEvent.press(get("execution-sheet-keyboard-previous"));
+    expect(activeCell(pause(6))).toBe(true);
+    blur(cell(1));
     // Dernière cellule du tableau (Charge 6) : Suivant indisponible, sans boucle.
-    blur(pause(2));
     expect(loadChoice()).toBe("WITH");
     focus(cell(6));
     expect(get("execution-sheet-keyboard-next").props.accessibilityState).toMatchObject({ disabled: true });
@@ -5344,21 +5358,23 @@ describe("ExecutionParametersSheet — PRE-5 story 2.2 (focus natif et applicati
     expect(targets(blurSpy)).toEqual([input(UNIFORM)]);
   });
 
-  it("PRE5-2.2/AC2, D-434 — Suivant et Précédent donnent le focus natif au champ voisin (Charge 2 → Cible 3), sans retirer celui du champ courant", () => {
+  // Recette iPhone du 01/12/2026 (parcours colonne par colonne) : voisin en fin de colonne = Cible 3 → Pause 1.
+  // [Remplacé le 01/12/2026 — attente antérieure (ligne par ligne) : Charge 2 → Cible 3, puis Précédent → Charge 2.]
+  it("PRE5-2.2/AC2, D-434 — Suivant et Précédent donnent le focus natif au champ voisin (Cible 3 → Pause 1), sans retirer celui du champ courant", () => {
     const focusSpy = spyOn("focus");
     const blurSpy = spyOn("blur");
     renderSheet(variableLoads([10, 20, 30]));
-    focus(cell(2));
+    focus("execution-sheet-table-row-3-target");
     keyboard.show();
     focusSpy.mockClear();
     blurSpy.mockClear();
     fireEvent.press(get("execution-sheet-keyboard-next"));
-    expect(targets(focusSpy)).toEqual(["execution-sheet-table-row-3-target-input"]);
-    blur(cell(2));
-    focus("execution-sheet-table-row-3-target");
+    expect(targets(focusSpy)).toEqual(["execution-sheet-table-row-1-pause-input"]);
+    blur("execution-sheet-table-row-3-target");
+    focus("execution-sheet-table-row-1-pause");
     focusSpy.mockClear();
     fireEvent.press(get("execution-sheet-keyboard-previous"));
-    expect(targets(focusSpy)).toEqual([input(cell(2))]);
+    expect(targets(focusSpy)).toEqual(["execution-sheet-table-row-3-target-input"]);
     expect(blurSpy).not.toHaveBeenCalled();
   });
 
@@ -6954,15 +6970,18 @@ describe("ExecutionParametersSheet — PRE-7 story B.2", () => {
     });
 
     it("Sans : Précédent / Suivant ne passent jamais par une cellule Charge", () => {
+      // Recette iPhone du 01/12/2026 (colonne par colonne) : Pause 1 → Pause 2 ; la dernière Pause clôt le parcours (Suivant
+      // indisponible, aucune colonne Charge). [Remplacé le 01/12/2026 — attente antérieure (ligne par ligne) : Pause 1 → Cible 2.]
       renderSheet(variableLoads([10, 0, 15], false));
       focus(pause(1));
       keyboard.show();
       fireEvent.press(get("execution-sheet-keyboard-next"));
-      expect(activeCell(target(2))).toBe(true);
+      expect(activeCell(pause(2))).toBe(true);
       blur(pause(1));
-      focus(target(2));
+      focus(pause(3));
+      expect(get("execution-sheet-keyboard-next").props.accessibilityState).toMatchObject({ disabled: true });
       fireEvent.press(get("execution-sheet-keyboard-previous"));
-      expect(activeCell(pause(1))).toBe(true);
+      expect(activeCell(pause(2))).toBe(true);
     });
 
     it("Sans → Avec : en-tête et emplacements de la colonne restent montés ; les champs y apparaissent avec les valeurs conservées", () => {
@@ -7025,8 +7044,9 @@ describe("ExecutionParametersSheet — PRE-9, ordre de Hermann du 01/11/2026 (po
     expect(within(get("execution-sheet-frame-phases")).getByText("Phases du mouvement", hidden)).toBeTruthy();
     expect(screen.queryByText("Phases de l’exercice", hidden)).toBeNull();
     expect(within(get("execution-sheet-frame-series")).queryByTestId("execution-sheet-row-phases", hidden)).toBeNull();
-    expect(flat("execution-sheet-frame-phases").marginTop).toBe(8);
-    expect(flat("execution-sheet-frame-series").marginTop).toBe(8);
+    // Recette iPhone du 30/11/2026 (constat H) : groupes joints en un seul cadre. [Écart de 8 — remplacé.]
+    expect(flat("execution-sheet-frame-phases").marginTop).toBe(0);
+    expect(flat("execution-sheet-frame-series").marginTop).toBe(0);
   });
 
   it("point 4 — identiques + Durée : « Objectif de durée » (titre et nom accessible) ; Répétitions : « Nombre de répétitions » ; « Durée de l’exercice » et en-têtes du tableau variable inchangés", () => {

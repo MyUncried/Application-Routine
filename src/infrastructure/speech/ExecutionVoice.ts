@@ -56,6 +56,40 @@ export function bestVoiceFor(voices: readonly VoiceInfo[], tag: string = EXECUTI
   return best(voices.filter((voice) => normalized(voice.language).split("-")[0] === language));
 }
 
+/**
+ * Média de l'écran d'exécution (02/12/2026, CONCEPTION-EXECUTION-MEDIA § 6 : « Lors d'une annonce vocale KODJO, le volume de la
+ * vidéo est temporairement abaissé puis restauré après l'annonce ») : signal de début et de fin d'annonce. Il ne change ni le
+ * texte prononcé, ni la voix, ni la session audio : il informe seulement ceux qui s'y abonnent (lecteur vidéo de l'Exécution).
+ */
+export type AnnouncementListener = (speaking: boolean) => void;
+
+const announcementListeners = new Set<AnnouncementListener>();
+let announcementSpeaking = false;
+
+function setAnnouncementSpeaking(speaking: boolean): void {
+  if (announcementSpeaking === speaking) return;
+  announcementSpeaking = speaking;
+  for (const listener of [...announcementListeners]) {
+    try {
+      listener(speaking);
+    } catch {
+      // Un abonné en échec n'interrompt jamais les annonces.
+    }
+  }
+}
+
+export const voiceAnnouncements = {
+  /** Une annonce est en cours de parole. */
+  isSpeaking: (): boolean => announcementSpeaking,
+  /** Abonnement au début (`true`) et à la fin (`false`) des annonces ; rend la fonction de désabonnement. */
+  subscribe(listener: AnnouncementListener): () => void {
+    announcementListeners.add(listener);
+    return () => {
+      announcementListeners.delete(listener);
+    };
+  },
+};
+
 export class ExecutionVoice implements VoicePort {
   private voiceId: Promise<string | null> | null = null;
   private generation = 0;
@@ -70,7 +104,8 @@ export class ExecutionVoice implements VoicePort {
   }
 
   say(text: string): void {
-    void this.sayAsync(text).catch(() => undefined);
+    // Échec natif : pas d'annonce, le signal de fin rend le volume de la vidéo.
+    void this.sayAsync(text).catch(() => setAnnouncementSpeaking(false));
   }
 
   private voice(): Promise<string | null> {
@@ -84,6 +119,7 @@ export class ExecutionVoice implements VoicePort {
     const text = this.current;
     this.current = null;
     this.generation += 1;
+    setAnnouncementSpeaking(false);
     if (hasNativeModule("ExpoSpeech")) void import("expo-speech").then((Speech) => Speech.stop()).catch(() => undefined);
     return text;
   }
@@ -93,7 +129,10 @@ export class ExecutionVoice implements VoicePort {
     const generation = ++this.generation;
     this.current = text;
     const done = () => {
-      if (generation === this.generation) this.current = null;
+      if (generation === this.generation) {
+        this.current = null;
+        setAnnouncementSpeaking(false);
+      }
     };
     const Speech = await import("expo-speech");
     const voice = await this.voice().catch(() => null);
@@ -103,12 +142,16 @@ export class ExecutionVoice implements VoicePort {
     // instant que la synthèse soit prête.
     await new Promise((resolve) => setTimeout(resolve, VOICE_START_DELAY_MS));
     if (generation !== this.generation) return;
+    setAnnouncementSpeaking(true);
     Speech.speak(text, {
       language: EXECUTION_VOICE_LANGUAGE,
       ...(voice === null ? {} : { voice }),
       useApplicationAudioSession: true,
       onDone: done,
       onError: done,
+      onStopped: () => {
+        if (generation === this.generation) setAnnouncementSpeaking(false);
+      },
     });
   }
 }

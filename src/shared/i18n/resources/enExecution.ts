@@ -89,7 +89,11 @@ export const execution: Widen<typeof frExecution> = {
     /** Recette e1 du 12/11/2026 (e) : boutons de la Pause, sans fenêtre. */
     resume: "Resume workout",
     stop: "Stop workout",
+    /** D-635 (ex-D-623 de la branche docs/planification-grille-creneaux) : « Abandon format », annoncé avec son effet. */
+    abandonFormat: "Abandon the format and go to the next exercise",
   },
+  /** D-635 : libellé du bouton « Abandon format » (rond de 72), sur deux lignes. */
+  abandonFormatLines: ["Abandon", "format"] as const,
   resetDialog: {
     title: "Reset exercise?",
     message: "The current exercise will restart from the beginning. Workout progress will be kept.",
@@ -117,7 +121,7 @@ export const execution: Widen<typeof frExecution> = {
     freeCircuit: "Free circuit",
     painLabel: "Pain felt before the workout",
     painValue: (value: number) => `Pain ${value} out of 10`,
-    startSession: "Tap to start the workout",
+    startSession: "Start the workout", // [« Tap to start the workout » — remplacé le 01/12/2026, aligné sur le français.]
     startRoute: "Tap to start the track",
     startRank: (rank: number) => `Tap to start the ${rank}${ordinalSuffixEn(rank)} workout`,
     startDisabledHint: "Choose the pain felt first",
@@ -137,6 +141,7 @@ export const execution: Widen<typeof frExecution> = {
     repetitionsOf: (name: string, series: number) => `Reps for ${name}, set ${series}`,
     seriesColumn: (series: number) => `S${series}`,
     durationOf: (name: string, series: number, value: string) => `Time for ${name}, set ${series}: ${value}, not editable`,
+    repetitionsFixedOf: (name: string, series: number, value: number) => `Reps for ${name}, set ${series}: ${value}, not editable`,
     feelingQuestion: "How did the workout go?",
     feelings: { VERY_BAD: "Very bad", BAD: "Bad", NEUTRAL: "Neutral", GOOD: "Good", VERY_GOOD: "Very good" },
     painLabel: "Pain felt",
@@ -221,6 +226,21 @@ export const execution: Widen<typeof frExecution> = {
   closureCapReached: "Cap reached",
   closurePartial: (name: string | null) => (name === null || name === "" ? "Reps done" : `Reps done — ${name}`),
   validate: "Done",
+  media: {
+    showMedia: "Show media",
+    showInfo: "Show details",
+    previous: "Previous media",
+    next: "Next media",
+    play: "Play video",
+    pause: "Pause video",
+    expand: "Expand media",
+    close: "Close full screen",
+    progress: "Video progress",
+    position: (rank: number, total: number) => `Media ${rank} of ${total}`,
+    photo: (rank: number, total: number) => `Photo ${rank} of ${total}`,
+    video: (rank: number, total: number) => `Video ${rank} of ${total}`,
+    unavailable: "Media unavailable",
+  },
 };
 
 /**

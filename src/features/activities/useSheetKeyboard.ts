@@ -111,8 +111,11 @@ export const KEYBOARD_ALERT_RETURN_MS = 800;
 
 /**
  * D-434 (QD-434-2) — ordre de Précédent / Suivant : en séries variables effectives, tableau
- * déplié, chaque ligne de gauche à droite (Cible si un Mode est choisi, Pause, Charge si la
- * charge est Avec), puis la ligne suivante ; aucun champ hors du tableau. Sinon, les champs
+ * déplié, colonne par colonne (recette du 01/12/2026, Hermann) : toutes les lignes de la Cible
+ * (si un Mode est choisi), puis toutes celles de la Pause (ou de l'Intervalle), puis toutes
+ * celles de la Charge (si la charge est Avec) ; aucun champ hors du tableau. [Remplacé le
+ * 01/12/2026 : « chaque ligne de gauche à droite (Cible, Pause, Charge), puis la ligne
+ * suivante ».] Sinon, les champs
  * de charge (`loadFieldOrder` : la charge commune en identiques effectives).
  *
  * Décision de Hermann du 06/11/2026 (constat c, saisie au clavier de tous les champs de la fiche
@@ -146,11 +149,18 @@ export function keyboardFieldOrder(
   }
   if (!tableVisible) return [];
   const withTarget = effectiveParameters(draft).mode !== null;
-  return draft.rowIds.slice(0, draft.rows.length).flatMap((row): KeyboardFieldId[] => [
-    ...(withTarget ? [{ kind: "rowTarget", row } as const] : []),
-    ...(withInterval ? [{ kind: "rowInterval", row } as const] : withPause ? [{ kind: "rowPause", row } as const] : []),
-    ...(draft.loadEnabled ? [{ kind: "load", row } as const] : []),
-  ]);
+  // Recette iPhone du 01/12/2026 (Hermann) : « Paramètres d'exécution, déplacement dans un tableau en appuyant sur suivant /
+  // précédent : il faut que le déplacement se fasse sur les lignes d'une même colonne, puis sur les lignes de la colonne
+  // suivante, etc. » — Cible de chaque série, puis Pause (ou Intervalle) de chaque série, puis Charge de chaque série.
+  // [Remplacé le 01/12/2026 : D-434 (QD-434-2) « chaque ligne de gauche à droite (Cible, Pause, Charge), puis la ligne
+  // suivante » (parcours ligne par ligne).]
+  const rows = draft.rowIds.slice(0, draft.rows.length);
+  const restKind = withInterval ? "rowInterval" : withPause ? "rowPause" : null;
+  return [
+    ...(withTarget ? rows.map((row): KeyboardFieldId => ({ kind: "rowTarget", row })) : []),
+    ...(restKind !== null ? rows.map((row): KeyboardFieldId => ({ kind: restKind, row })) : []),
+    ...(draft.loadEnabled ? rows.map((row): KeyboardFieldId => ({ kind: "load", row })) : []),
+  ];
 }
 
 /**
@@ -225,6 +235,13 @@ export function keyboardGlideProgress(height: number, startHeight: number, endHe
  */
 export type SheetKeyboardGlide = {
   readonly bodyTopAt: (keyboardTop: number, measuredBodyTop: number) => number;
+  /**
+   * Recette iPhone du 30/11/2026 (constat B, Hermann : « Focus sur « Pause entre les côtés » et « Récupération » : le clavier remonte
+   * mais par dessus le champ avec le focus. ») — haut du clavier (`keyboardTop`, écran) exprimé dans le repère des mesures du corps
+   * (`measuredBodyTop`). Absent : même repère (écran). Page dans une feuille native : les mesures peuvent être relatives à la feuille ;
+   * la Feuille le déduit du bas du corps, à hauteur connue au-dessus du bas de l'écran (hypothèse, à confirmer sur iPhone).
+   */
+  readonly keyboardTopIn?: (keyboardTop: number, measuredBodyTop: number) => number;
   readonly restingOffset: (offset: number) => number;
   readonly start: (from: number, to: number, endHeight: number) => void;
   readonly stop: () => void;
@@ -562,7 +579,8 @@ export function useSheetKeyboard({
       const rowTop = center - entry.rowHeight / 2;
       const rowBottom = center + entry.rowHeight / 2;
       body.measureInWindow((_bx, bodyTop) => {
-        const delta = revealDelta(rowTop, rowBottom, bodyTop, keyboardTop);
+        const localKeyboardTop = glideRef.current?.keyboardTopIn?.(keyboardTop, bodyTop) ?? keyboardTop;
+        const delta = revealDelta(rowTop, rowBottom, bodyTop, localKeyboardTop);
         if (delta === 0) return;
         scroll.scrollTo({ y: Math.max(0, offsetRef.current + delta), animated: !reduceMotionRef.current });
       });
@@ -587,7 +605,8 @@ export function useSheetKeyboard({
     const plan = () => {
       if (row === null || bodyTop === null) return;
       const top = current.bodyTopAt(keyboardTop, bodyTop);
-      const delta = revealDelta(row.top - bodyTop, row.bottom - bodyTop, 0, keyboardTop - top);
+      const localKeyboardTop = current.keyboardTopIn?.(keyboardTop, bodyTop) ?? keyboardTop;
+      const delta = revealDelta(row.top - bodyTop, row.bottom - bodyTop, 0, localKeyboardTop - top);
       if (delta <= 0) return;
       const from = offsetRef.current;
       current.start(from, from + delta, keyboardHeight);

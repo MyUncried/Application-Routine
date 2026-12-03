@@ -84,7 +84,8 @@ function valuesOf(model: FormatModelKey, exercise: SessionDraftExercise): Moveme
       // Complément du 5 novembre 2026 (Hermann), §11, §14 : valeurs effectives de chaque série, sans réinitialisation.
       return { mode, cells: cells(), ...loadOn };
     case "DEATH_BY":
-      return { mode, start: firstNumber(rows), startIncrement: typeof settings.incrementPerRound === "number" ? settings.incrementPerRound : 1, loadKg: loadOf(loads[0]), ...loadOn };
+      // D-622, réponse de Hermann du 02/12/2026 (2) : incrément absent relu absent (case rouge à renseigner), jamais 1. [`: 1` — remplacé le 02/12/2026.]
+      return { mode, start: firstNumber(rows), startIncrement: typeof settings.incrementPerRound === "number" ? settings.incrementPerRound : null, loadKg: loadOf(loads[0]), ...loadOn };
     case "FOR_TIME":
       return forTimeValuesOf(parameters);
     case "PROGRESSION":
@@ -357,7 +358,24 @@ export function applyModelReedit(draft: SessionDraft, circuitId: string, opened:
   const beforeCircuit = builtCircuit(before);
   const afterCircuit = builtCircuit(after);
   const shape = (item: StructureCircuit<unknown> | null) => (item === null ? null : { nature: item.nature, repeatCount: item.repeatCount, format: item.format ?? null });
-  const circuitPatch = applyDelta(shape(circuit as StructureCircuit<unknown>), shape(beforeCircuit), shape(afterCircuit));
+  /*
+   * Recette iPhone du 01/12/2026, constat « I » (Hermann : « Fort Time, deux mouvements en répétition, 3 tours, sauvegardé : ouverture,
+   * suppression d'un mouvement, modification du nombre de tours sur la Page > le nombre de tours ne change pas ») — cause : un For time
+   * d'un seul mouvement se construit en Exercice seul (`buildModelElements`, sans Circuit) ; la forme « après » du Circuit était donc
+   * nulle et `applyDelta` laissait le Circuit rouvert, qui reste en place, avec son ancien nombre de tours. Le Circuit conservé reçoit
+   * désormais la forme qu'aurait le Circuit For time de ce mouvement : nombre de tours, repos et temps limite des réponses, nature
+   * inchangée. [Forme nulle pour un seul mouvement — remplacé le 01/12/2026 pour le For time.]
+   */
+  const stateShape = (state: ModelReeditState, built: StructureCircuit<unknown> | null) => {
+    if (built !== null || state.model !== "FOR_TIME" || state.movements.length !== 1) return shape(built);
+    const cap = state.answers.timeCapSeconds ?? null;
+    return {
+      nature: circuit.nature,
+      repeatCount: state.answers.roundCount ?? 1,
+      format: { key: "FOR_TIME", settings: { restBetweenRoundsSeconds: state.answers.restBetweenRoundsSeconds ?? 0, ...(cap === null ? {} : { timeCapSeconds: cap }) } },
+    } as ReturnType<typeof shape>;
+  };
+  const circuitPatch = applyDelta(shape(circuit as StructureCircuit<unknown>), stateShape(opened, beforeCircuit), stateShape(edited, afterCircuit));
   const nextCircuit: StructureCircuit<string> = {
     ...circuit,
     ...(circuitPatch === null ? {} : { nature: circuitPatch.nature, repeatCount: circuitPatch.repeatCount }),

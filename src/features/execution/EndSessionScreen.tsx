@@ -8,15 +8,16 @@ import { AgendaStateIcon } from "@/features/planning/AgendaStatusIcon";
 import { strings } from "@/shared/i18n";
 import { PrimaryActionButton } from "@/shared/ui/PrimaryActionZone";
 
-import { END_STATE_STYLE, formatRealDuration, SESSION_FEELINGS, type CapturedValue, type EndState, type SessionFeeling } from "./endSession";
+import { END_STATE_STYLE, formatRealDuration, isEditableCell, SESSION_FEELINGS, type CapturedValue, type EndState, type SessionFeeling } from "./endSession";
 import { FeelingFace } from "./FeelingFace";
 import { EXEC_FONT } from "./executionFonts";
 import { PainScale } from "./PainScale";
 
 /**
  * D-578 à D-581 / D-427 (décisions de Hermann du 27/11/2026) — écran de fin de séance (CE-UI-08), un seul écran à trois états :
- * terminée (vert), partielle (orange), arrêtée (rouge, statut `Interrompue`). Posé au-dessus de l'écran d'exécution (rendu en fond
- * par `ExecutionScreen`, inchangé) : voile blanc 50 % puis voile de l'état à 35 % ; pas de bouton Retour. Figma `1992:8718`,
+ * terminée (vert), partielle (orange), arrêtée (rouge, statut `Interrompue`). Fond blanc opaque, voile blanc 50 % puis voile de
+ * l'état à 35 %, sans aucun écran dessous (recette du 01/12/2026, constat c) ; pas de bouton Retour. [Posé au-dessus de l'écran
+ * d'exécution rendu en fond par `ExecutionScreen` — remplacé le 01/12/2026.] Figma `1992:8718`,
  * `13441:48061`, `13441:48253` ; prompt `docs/PROMPT-CLAUDE-CODE-FIN-SEANCE-2026-11-27.md`.
  *
  * Un seul cadre (378, rayon 20, textes blancs) en trois zones séparées par un trait fin blanc à 22 % : statut (symbole de l'Agenda
@@ -36,9 +37,15 @@ import { PainScale } from "./PainScale";
  * Valeurs par série (Figma « Valeurs par série » `13461:27870`, décision de Hermann du 27/11/2026) : une colonne par série (S1, S2,
  * S3 visibles, défilement horizontal au-delà), champs 68 × 34, texte 14 ; la valeur corrigée d'une série remplace sa valeur d'origine,
  * enregistrée par Enregistrer ; quitter sans enregistrer ne change rien ; aucun total, aucun report d'écart.
+ * Recette iPhone du 01/12/2026 (constat h, Hermann : « seules les valeurs saisies manuellement par l'utilisateur à la fin d'un exercice
+ * peuvent être modifiée, les autre ne sont affichées qu'en lecture ») : seule une série saisie dans une modale (Arrêt, Durée maximum,
+ * fin de bloc ou de fenêtre) garde le champ blanc ; une série validée (Suivant, + Tour, Succès) montre la même valeur dans le cadre en
+ * pointillés non modifiable des durées. [Toutes les répétitions modifiables — remplacé le 01/12/2026.]
  */
 const t = strings.execution.endSession;
 const WHITE_VEIL = "rgba(255, 255, 255, 0.5)";
+/** Fond opaque sous les voiles (recette du 01/12/2026, constat c) : aucun écran visible derrière. */
+const OPAQUE_BASE = "#FFFFFF";
 const SEPARATOR = "rgba(255, 255, 255, 0.22)";
 const COMMENT_MAX = 200;
 
@@ -94,9 +101,10 @@ export function EndSessionScreen({
   const [feeling, setFeeling] = useState<SessionFeeling | null>(null);
   const [pain, setPain] = useState<number | null>(null);
   const [comment, setComment] = useState("");
-  // Brouillon des répétitions, par série ; rien n'est écrit avant Enregistrer (décision de Hermann du 27/11/2026).
+  // Brouillon des répétitions, par série ; rien n'est écrit avant Enregistrer (décision de Hermann du 27/11/2026). Recette du 01/12/2026
+  // (constat h) : seulement les séries saisies à la main.
   const [repetitions, setRepetitions] = useState<Readonly<Record<string, string>>>(() =>
-    Object.fromEntries(values.flatMap((value) => value.cells.flatMap((cell) => (cell.mode === "REPETITIONS" && cell.value !== null ? [[cell.seriesKey, String(cell.value)] as const] : [])))),
+    Object.fromEntries(values.flatMap((value) => value.cells.flatMap((cell) => (isEditableCell(cell) ? [[cell.seriesKey, String(cell.value)] as const] : [])))),
   );
   const columnCount = Math.max(0, ...values.map((value) => value.cells.length));
   const [photo, setPhoto] = useState<string | null>(null);
@@ -131,7 +139,7 @@ export function EndSessionScreen({
       values.flatMap((value) =>
         value.cells.flatMap((cell) => {
           const text = repetitions[cell.seriesKey] ?? "";
-          if (cell.mode !== "REPETITIONS" || cell.value === null || text === "") return [];
+          if (!isEditableCell(cell) || text === "") return [];
           const next = Number(text);
           return Number.isInteger(next) && next !== cell.value ? [[cell.seriesKey, next] as const] : [];
         }),
@@ -153,6 +161,10 @@ export function EndSessionScreen({
 
   return (
     <View style={StyleSheet.absoluteFill} accessibilityViewIsModal testID={`end-session-${state}`}>
+      {/* Recette iPhone du 01/12/2026 (Hermann, constat c : « il ne faut pas de fond d'écran derrière le voile (faire comme pour la page
+          de démarrage) ») : fond blanc opaque sous les voiles, comme la version « séances suivantes » de l'écran « Avant la séance » ;
+          plus aucun écran dessous. [Voiles posés sur l'écran d'exécution rendu en fond — remplacé le 01/12/2026.] */}
+      <View pointerEvents="none" style={[StyleSheet.absoluteFill, { backgroundColor: OPAQUE_BASE }]} testID="end-session-opaque-base" />
       <View pointerEvents="none" style={[StyleSheet.absoluteFill, { backgroundColor: WHITE_VEIL }]} testID="end-session-white-veil" />
       <View pointerEvents="none" style={[StyleSheet.absoluteFill, { backgroundColor: style.veil }]} testID="end-session-veil" />
       <KeyboardAvoidingView style={StyleSheet.absoluteFill} behavior={Platform.OS === "ios" ? "padding" : undefined}>
@@ -221,6 +233,17 @@ export function EndSessionScreen({
                           {value.cells.map((cell, column) =>
                             cell.value === null ? (
                               <View key={cell.seriesKey} style={styles.valueCell} testID={`end-session-cell-empty-${cell.seriesKey}`} />
+                            ) : cell.mode === "REPETITIONS" && !isEditableCell(cell) ? (
+                              // Recette du 01/12/2026 (constat h) : série validée — même valeur, cadre en pointillés, aucune saisie.
+                              <View
+                                key={cell.seriesKey}
+                                style={[styles.valueCell, styles.valueFixed]}
+                                accessible
+                                accessibilityLabel={t.repetitionsFixedOf(value.name, column + 1, cell.value)}
+                                testID={`end-session-fixed-${cell.seriesKey}`}
+                              >
+                                <Text style={styles.valueFixedText}>{String(cell.value)}</Text>
+                              </View>
                             ) : cell.mode === "REPETITIONS" ? (
                               <TextInput
                                 key={cell.seriesKey}
@@ -266,7 +289,10 @@ export function EndSessionScreen({
                     style={[styles.face, selected ? [styles.faceSelected, { borderColor: "#FFFFFF" }] : null]}
                     testID={`end-session-feeling-${level}`}
                   >
-                    <FeelingFace feeling={level} color={selected ? style.card : "#1C1C1E"} />
+                    {/* Hermann, 01/12/2026 : sélection plus clairement identifiée — « laisser le fond blanc et les traits noirs, mais
+                        1. grossir un peu plus le symbole et 2. entourer les traits du symbole en jaune ». [Visage de la couleur de l’état,
+                        même taille — remplacé.] */}
+                    <FeelingFace feeling={level} color="#1C1C1E" {...(selected ? { size: 34, halo: FEELING_HALO } : {})} />
                   </Pressable>
                 );
               })}
@@ -355,8 +381,13 @@ function CameraGlyph() {
   );
 }
 
+/** Halo jaune du ressenti sélectionné (Hermann, 01/12/2026 : « en jaune par exemple ») — jaune système iOS. */
+const FEELING_HALO = "#FFCC00";
+
 const styles = StyleSheet.create({
-  scroll: { paddingHorizontal: 12, flexGrow: 1, justifyContent: "flex-end" },
+  // Demande de Hermann du 01/12/2026 : « centre verticalement le cadre de la séance terminée » — cadre centré entre le haut
+  // (zone sûre + 40) et le bouton du bas, comme l’écran « Avant la séance ». [Ancré en bas (« flex-end ») — remplacé.]
+  scroll: { paddingHorizontal: 12, flexGrow: 1, justifyContent: "center" },
   card: { borderRadius: 20, paddingHorizontal: 12, paddingTop: 34, paddingBottom: 16 },
   symbol: { position: "absolute", top: -22, alignSelf: "center", width: 44, height: 44, alignItems: "center", justifyContent: "center" },
   symbolScale: { transform: [{ scale: 44 / 28 }] },

@@ -600,7 +600,10 @@ describe("Contre-recette iPhone du 30/10/2026 — séparateurs du tableau des ph
     expect(within(get("execution-sheet-frame-phases")).getByTestId(TABLE, hidden)).toBeTruthy();
     expect(within(get("execution-sheet-frame-series")).queryByTestId(TABLE, hidden)).toBeNull();
     expect(separatorsUnder("execution-sheet-phases-group")).toHaveLength(0);
-    expect(separatorsUnder("execution-sheet-frame-phases")).toHaveLength(0);
+    // Recette iPhone du 30/11/2026 (constat H, « N'utiliser qu'un cadre ») : un seul trait dans le groupe Phases — celui qui le
+    // sépare du groupe Exécution (joint) ; aucun dans le bloc des phases. [Attendu avant : aucun trait dans le cadre — remplacé.]
+    expect(separatorsUnder("execution-sheet-frame-phases")).toHaveLength(1);
+    expect(within(get("execution-sheet-frame-phases")).getByTestId("execution-sheet-frame-phases-divider", hidden)).toBeTruthy();
     expect(query("execution-sheet-phases-separator")).toBeNull();
   });
 

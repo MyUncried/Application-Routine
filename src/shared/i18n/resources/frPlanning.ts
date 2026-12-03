@@ -67,7 +67,8 @@ export const planning = {
     // D-532 (19/11/2026) ; D-542 (20/11/2026) : onglets Journal · Agenda. [Avant : Jour, Semaine, Mois ; puis troisième
     // onglet « Vue d’ensemble », indisponible — retiré.]
     // D-554 (21/11/2026) : troisième onglet « Plan ».
-    views: { day: "Journal", week: "Agenda", plan: "Plan" },
+    // Hermann, 02/12/2026 : « Écrans du calendrier : Modifie le Titre "Journal" par "Routines" ». [« Journal » — remplacé.]
+    views: { day: "Routines", week: "Agenda", plan: "Plan" },
     today: "Aujourd’hui",
     // [plan : « Planifier » (bouton de la zone de contexte du Journal, de l'Agenda et du Plan) — retiré le 24/11/2026, UI-FAB-01.]
     previousWeek: "Semaine précédente",

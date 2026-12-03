@@ -7,7 +7,18 @@ import type { SessionSnapshot } from "@/domain/sessions/sessionSnapshot";
 import { TestSafeAreaProvider } from "@/shared/ui/TestSafeAreaProvider";
 import { colors } from "@/shared/ui/tokens";
 
-import { capturedValues, endStateOf, END_STATE_STYLE, exerciseTally, formatRealDuration, plannedExerciseCount, SESSION_FEELINGS, seriesRepetitionWrites, type EndState } from "../endSession";
+import {
+  capturedValues,
+  endStateOf,
+  END_STATE_STYLE,
+  exerciseTally,
+  formatRealDuration,
+  isEditableCell,
+  plannedExerciseCount,
+  SESSION_FEELINGS,
+  seriesRepetitionWrites,
+  type EndState,
+} from "../endSession";
 import { EndSessionScreen } from "../EndSessionScreen";
 
 /**
@@ -85,11 +96,14 @@ describe("logique (D-578 à D-581)", () => {
     expect(capturedValues(plan, occurrences, new Map(), leafOf)[2]!.cells).toEqual([{ seriesKey: "o3#1", mode: "REPETITIONS", value: null, stepKey: "p1", partialKey: null }]);
     // Écritures à Enregistrer : toutes les séries de répétitions affichées (cible par défaut, valeur corrigée) ; ni durée ni case vide.
     const values = capturedValues(plan, occurrences, new Map([["p1", 18]]), leafOf);
-    expect(seriesRepetitionWrites(values, { "o1#2": 10 })).toEqual([
+    // Recette du 01/12/2026 (constat h) : seule la série saisie à la main (p1) prend la valeur corrigée ; une série validée (s2) garde
+    // sa valeur affichée. [01/12/2026 — ancienne attente : { "o1#2": 10 } → s2 écrit à 10.]
+    expect(seriesRepetitionWrites(values, { "o1#2": 10, "o3#1": 15 })).toEqual([
       { stepKey: "s1", partialKey: null, repetitions: 12 },
-      { stepKey: "s2", partialKey: null, repetitions: 10 },
-      { stepKey: "p1", partialKey: "p1", repetitions: 18 },
+      { stepKey: "s2", partialKey: null, repetitions: 12 },
+      { stepKey: "p1", partialKey: "p1", repetitions: 15 },
     ]);
+    expect(values.flatMap((value) => value.cells.map(isEditableCell))).toEqual([false, false, false, true]);
     expect(seriesRepetitionWrites(capturedValues(plan, occurrences, new Map(), leafOf), {})).toEqual([
       { stepKey: "s1", partialKey: null, repetitions: 12 },
       { stepKey: "s2", partialKey: null, repetitions: 12 },
@@ -105,7 +119,8 @@ const VALUES = [
       { seriesKey: "o1#1", mode: "REPETITIONS" as const, value: 10, stepKey: "o1/s1", partialKey: null },
       { seriesKey: "o1#2", mode: "REPETITIONS" as const, value: 8, stepKey: "o1/s2", partialKey: null },
       { seriesKey: "o1#3", mode: "REPETITIONS" as const, value: 8, stepKey: "o1/s3", partialKey: null },
-      { seriesKey: "o1#4", mode: "REPETITIONS" as const, value: 8, stepKey: "o1/s4", partialKey: null },
+      // Recette du 01/12/2026 (constat h) : S4 saisie à la main (modale d'arrêt), seule modifiable. [01/12/2026 — avant : partialKey: null.]
+      { seriesKey: "o1#4", mode: "REPETITIONS" as const, value: 8, stepKey: "o1/s4", partialKey: "o1/s4" },
     ],
   },
   { exerciseId: "gainage", name: "Gainage", cells: [{ seriesKey: "o2#1", mode: "DURATION" as const, value: 45_000, stepKey: "o2/s1", partialKey: null }] },
@@ -139,7 +154,8 @@ function renderEnd(props: Partial<Parameters<typeof EndSessionScreen>[0]> = {}) 
 describe("EndSessionScreen (D-578 à D-581)", () => {
   const STATES: readonly (readonly [EndState, string, string, string, string])[] = [
     ["COMPLETED", "Séance terminée", "#148061", "rgba(31, 158, 122, 0.35)", "12 / 12"],
-    ["PARTIAL", "Séance partielle", "#BD620B", "rgba(245, 140, 26, 0.35)", "9 / 12"],
+    // [« Séance partielle » — remplacé le 01/12/2026 (Hermann).]
+    ["PARTIAL", "Séance partiellement terminée", "#BD620B", "rgba(245, 140, 26, 0.35)", "9 / 12"],
     ["STOPPED", "Séance arrêtée", "#8E1F1F", "rgba(204, 56, 56, 0.35)", "5 / 12"],
   ];
   for (const [state, title, card, veil, tally] of STATES)
@@ -155,21 +171,32 @@ describe("EndSessionScreen (D-578 à D-581)", () => {
     expect(StyleSheet.flatten(screen.getByTestId("end-session-card").props.style).backgroundColor).toBe(card);
     expect(StyleSheet.flatten(screen.getByTestId("end-session-veil").props.style).backgroundColor).toBe(veil);
     expect(StyleSheet.flatten(screen.getByTestId("end-session-white-veil").props.style).backgroundColor).toBe("rgba(255, 255, 255, 0.5)");
+    // Recette iPhone du 01/12/2026 (constat c) : fond blanc opaque sous les voiles, aucun écran visible derrière.
+    expect(StyleSheet.flatten(screen.getByTestId("end-session-opaque-base").props.style).backgroundColor).toBe("#FFFFFF");
     // Ni bouton Retour, ni nom de séance, ni effort perçu 1–10, ni localisation de la douleur (D-578, D-581).
     expect(screen.queryByTestId("execution-back")).toBeNull();
     expect(screen.queryByText(/effort/i)).toBeNull();
     expect(screen.queryByText(/genou/i)).toBeNull();
   });
 
-  it("une colonne par série : répétitions modifiables (champ natif 68 × 34, texte 14), durées non modifiables (pointillés), série sans valeur vide", () => {
+  it("une colonne par série : répétitions saisies à la main modifiables (champ natif 68 × 34, texte 14), répétitions validées et durées non modifiables (pointillés), série sans valeur vide", () => {
     renderEnd();
-    const reps = screen.getByTestId("end-session-reps-o1#1");
+    // Recette du 01/12/2026 (constat h) : S1 validée — même valeur, cadre en pointillés, pas de champ. [01/12/2026 — ancienne attente :
+    // `end-session-reps-o1#1` TextInput de valeur « 10 », libellé « Répétitions de Squats assistés, série 1 », modifiable (« 9 »).]
+    const fixed = screen.getByTestId("end-session-fixed-o1#1");
+    expect(fixed.type).not.toBe("TextInput");
+    expect(fixed).toHaveTextContent("10");
+    expect(StyleSheet.flatten(fixed.props.style)).toEqual(expect.objectContaining({ width: 68, height: 34, borderStyle: "dashed" }));
+    expect(fixed.props.accessibilityLabel).toBe("Répétitions de Squats assistés, série 1 : 10, non modifiable");
+    expect(screen.queryByTestId("end-session-reps-o1#1")).toBeNull();
+    // S4 saisie à la main : champ modifiable.
+    const reps = screen.getByTestId("end-session-reps-o1#4");
     expect(reps.type).toBe("TextInput");
-    expect(reps.props.value).toBe("10");
+    expect(reps.props.value).toBe("8");
     expect(StyleSheet.flatten(reps.props.style)).toEqual(expect.objectContaining({ width: 68, height: 34, fontSize: 14 }));
-    expect(reps.props.accessibilityLabel).toBe("Répétitions de Squats assistés, série 1");
+    expect(reps.props.accessibilityLabel).toBe("Répétitions de Squats assistés, série 4");
     fireEvent.changeText(reps, "9");
-    expect(screen.getByTestId("end-session-reps-o1#1").props.value).toBe("9");
+    expect(screen.getByTestId("end-session-reps-o1#4").props.value).toBe("9");
     expect(screen.getByTestId("end-session-cell-empty-o3#1")).toBeTruthy();
     expect(screen.queryByTestId("end-session-reps-o3#1")).toBeNull();
     const duration = screen.getByTestId("end-session-duration-o2#1");
@@ -239,14 +266,16 @@ describe("EndSessionScreen (D-578 à D-581)", () => {
 
   it("correction par série : seule la série modifiée est transmise à Enregistrer", async () => {
     const { onSave } = renderEnd();
-    fireEvent.changeText(screen.getByTestId("end-session-reps-o1#2"), "6");
+    // Recette du 01/12/2026 (constat h) : seule une série saisie à la main se corrige (S4). [01/12/2026 — ancienne attente : S2
+    // (validée) corrigée à 6, `repetitions: { "o1#2": 6 }`.]
+    fireEvent.changeText(screen.getByTestId("end-session-reps-o1#4"), "6");
     // Le nombre d’exercices terminés ne change pas (décision de Hermann du 27/11/2026).
     expect(screen.getByTestId("end-session-exercises").props.children).toBe("12 / 12");
     fireEvent.press(screen.getByTestId("end-session-feeling-GOOD"));
     await act(async () => {
       fireEvent.press(screen.getByTestId("end-session-save"));
     });
-    expect(onSave).toHaveBeenCalledWith(expect.objectContaining({ repetitions: { "o1#2": 6 } }));
+    expect(onSave).toHaveBeenCalledWith(expect.objectContaining({ repetitions: { "o1#4": 6 } }));
   });
 
   it("photo : une seule, aperçu, « Reprendre » remplace (ancien fichier effacé), « Supprimer » retire ; ligne de partage seulement avec des destinataires", async () => {

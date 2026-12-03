@@ -23,7 +23,7 @@
  */
 
 import type { Ms, Pilot, PilotContext, PilotDecision, ResultChange } from "../kernel";
-import type { ChildSpec, EmomScopeConfig, LeafSpec, ScopeSpec } from "../plan";
+import { emomWindowMsOf, type ChildSpec, type EmomScopeConfig, type LeafSpec, type ScopeSpec } from "../plan";
 
 export const EMOM_PILOT = "EMOM";
 
@@ -144,7 +144,7 @@ function elementResult(config: EmomScopeConfig, ctx: PilotContext, outcomes: rea
 function openWindow(config: EmomScopeConfig, local: EmomLocal, window: number): PilotDecision {
   const spec = config.windows[window]!;
   const next: EmomLocal = { ...local, phase: "WORK", window, index: spec.start, workDone: false, workEndedMs: null, stepStartedMs: 0 };
-  return { local: next, openRefs: [{ name: "window", role: "WINDOW", budgetMs: config.windowMs }], next: { type: "CHILD", child: config.items[spec.start]! } };
+  return { local: next, openRefs: [{ name: "window", role: "WINDOW", budgetMs: emomWindowMsOf(config, window) }], next: { type: "CHILD", child: config.items[spec.start]! } };
 }
 
 /** Fenêtres dont les répétitions faites restent à déclarer (Clôture de l'EMOM, §12.2). */
@@ -187,7 +187,7 @@ function outcomeNow(config: EmomScopeConfig, local: EmomLocal, ctx: PilotContext
   const work = current !== null && current.kind === "ACTIVITY" ? current : null;
   const timed = work !== null && isTimedWork(work);
   const repetitions = work !== null && !timed;
-  const heldMs = timed ? Math.max(0, (ctx.refMs("window") ?? config.windowMs) - local.stepStartedMs) : null;
+  const heldMs = timed ? Math.max(0, (ctx.refMs("window") ?? emomWindowMsOf(config, local.window)) - local.stepStartedMs) : null;
   const given = payload?.partialRepetitions;
   return {
     window: number,

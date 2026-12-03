@@ -19,6 +19,10 @@ import { PainScale } from "./PainScale";
  * Présentation du 29/11/2026 (demande de Hermann, sans changement fonctionnel) : thème bleu neutre à la place du vert — voile
  * `#BFCBE0` à 100 % d'opacité (l'écran d'exécution n'est plus visible derrière), cadre `#3E5C8F`, cadre accroché `#2F4A78`.
  * [Voile vert `#1F9E7A` 35 %, cadres `#148061` et `#0D6950` — remplacés.]
+ * Recette iPhone du 01/12/2026 (Hermann, constat d : « il ne doit pas y avoir de fond d'écran, ce n'est plus un voile c'est un écran
+ * qui apparaît et disparaît en fondu ») : `ExecutionScreen` ne rend plus l'écran d'exécution dessous ; il fait apparaître et
+ * disparaître cet écran en fondu (`BEFORE_SESSION_FADE_MS`). [Posé au-dessus du premier écran d'exécution rendu en fond — remplacé
+ * le 01/12/2026.]
  *
  * Correction du 27/11/2026 (prompt « Fin de séance », complément ; DSF révisé §§ 3 à 6) : **un seul cadre vert** (titre, pointillés,
  * liste qui seule défile, puis, avec l'option douleur, trait fin blanc 22 % et zone douleur) ; **Bouton primaire** du Design system
@@ -125,6 +129,11 @@ export function BeforeSessionScreen({
 
   return (
     <View style={StyleSheet.absoluteFill} accessibilityViewIsModal testID="before-session">
+      {/* Recette iPhone du 30/11/2026 (d577-parcours v2, Hermann : « Celle-ci ne doit avoir uniquement le cadre vert, centré
+          verticalement sur la page, sur un fond d'écran de la couleur du voile vert, sans aucun autre écran dessous. ») : séance
+          suivante d'un parcours — fond opaque (blanc sous les voiles : couleur du voile vert), l'écran d'exécution n'est plus visible
+          dessous. [Voiles posés sur l'écran d'exécution — remplacé pour la séance suivante.] */}
+      {mode === "NEXT" ? <View pointerEvents="none" style={[StyleSheet.absoluteFill, styles.opaqueBase]} testID="before-session-opaque-base" /> : null}
       <View pointerEvents="none" style={[StyleSheet.absoluteFill, { backgroundColor: BEFORE_SESSION.whiteVeil }]} testID="before-session-white-veil" />
       <View pointerEvents="none" style={[StyleSheet.absoluteFill, { backgroundColor: BEFORE_SESSION.blueVeil }]} testID="before-session-blue-veil" />
       {/* Toucher ailleurs que sur le bouton : sans effet — la zone retient les touchers pour l'écran du fond. */}
@@ -175,6 +184,7 @@ export function BeforeSessionScreen({
 
 const styles = StyleSheet.create({
   content: { paddingHorizontal: 12 },
+  opaqueBase: { backgroundColor: "#FFFFFF" },
   back: { position: "absolute", left: 17 },
   centerZone: { flex: 1, justifyContent: "center" },
   cardColumn: { flexShrink: 1 },
@@ -187,9 +197,11 @@ const styles = StyleSheet.create({
   listContent: { paddingTop: 10, paddingHorizontal: 24 },
   line: { flexDirection: "row" },
   lineText: { ...EXEC_FONT.regular, fontSize: 22, lineHeight: 28, color: "#FFFFFF" },
-  bullet: { width: 18 },
+  // Demande de Hermann du 01/12/2026 : « mets les exercices en taille de texte un peu plus petit et pas en gras » —
+  // 22/28 Medium → 19/24 Regular (puce comprise). [22/28, Roboto Condensed Medium — remplacé.]
+  bullet: { width: 18, fontSize: 19, lineHeight: 24 },
   group: { ...EXEC_FONT.bold, flexShrink: 1 },
-  exercise: { ...EXEC_FONT.regular, flexShrink: 1 },
+  exercise: { ...EXEC_FONT.book, fontSize: 19, lineHeight: 24, flexShrink: 1 },
   painZone: { paddingHorizontal: 12 },
   separator: { height: 1, marginHorizontal: 12, marginTop: 16, backgroundColor: BEFORE_SESSION.separator },
   painLabel: { fontSize: 22, lineHeight: 26, ...EXEC_FONT.bold, color: "#FFFFFF", marginTop: 17 },

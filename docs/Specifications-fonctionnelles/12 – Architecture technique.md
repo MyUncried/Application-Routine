@@ -1834,14 +1834,23 @@ La conception D-203 impose des propriétés techniques observables sans imposer 
 - le lecteur média est découplé du moteur d’Exécution ; afficher ou lire un média ne suspend pas le moteur ;
 - la galerie consomme un ordre déterministe des médias ;
 - la face et l’index courant vivent dans un état de séance transitoire, non dans les données métier persistées ;
-- l’animation de retournement reste purement UI ;
+- l’animation de retournement reste purement UI ; [Remplacé le 02/12/2026 (décision de Hermann, annotation de D-611) : glissement horizontal qui suit le doigt, purement UI.]
 - le lecteur vidéo gère pause/reprise explicite et absence d’autoplay ;
 - le mixage audio permet un **ducking** temporaire de la vidéo pendant les annonces vocales KODJO ;
-- le plein écran autorise la rotation de l’appareil et conserve un overlay d’Exécution alimenté par l’état courant du moteur ;
+- le plein écran autorise la rotation de l’appareil et conserve un overlay d’Exécution alimenté par l’état courant du moteur ; [02/12/2026 : rotation non réalisée, application verrouillée en portrait — voir « Réalisation du 02/12/2026 » ci-dessous.]
 - une transition de fin d’Exercice ferme tout média de l’Exercice terminé avant d’afficher l’étape suivante ;
 - une erreur de chargement média reste confinée au média concerné.
 
 Cette cible fait partie du périmètre MVP (D-203, confirmation du 28/09/2026).
+
+**Réalisation du 02/12/2026 (mission EXEC-MEDIA ; D-611, D-627 et décisions de Hermann du 02/12/2026 en annotation).** Choix techniques :
+- module `src/features/execution/media/` ; l'écran d'exécution ne garde que des points de branchement (exercice courant, enveloppe de la zone du bas, plein écran) ;
+- médias lus dans l'instantané de la Séance préparée (ordre de la galerie) ; une Exécution reprise sans Séance préparée n'affiche pas de média (limite connue) ;
+- permutation infos ↔ média : `SwipeBetweenViews`, `Pan` natif de react-native-gesture-handler (règle unique `swipeReveal`) et translation `Animated`, réutilisable pour la zone du haut ;
+- lecteur natif `expo-video` (exception à AD-17) : un `VideoPlayer` par vidéo affichée (`createVideoPlayer`, `release` au changement), le même passé de la vue du demi-écran à celle du plein écran (une seule vue branchée à la fois, D-627), mode de mixage `duckOthers` aligné sur la session audio de l'Exécution ;
+- plein écran : vue KODJO superposée à l'écran d'exécution (fond `#0A0A0C`), pas un `Modal`, pour que les dialogues (`Modal`) et feuilles d'Exécution restent au-dessus ; le cadre flottant reprend la barre de commandes de l'écran telle quelle ;
+- ducking : signal `voiceAnnouncements` d'`ExecutionVoice` (début avant la parole, fin à onDone / onError / onStopped / interruption) ; volume vidéo 0,2 pendant l'annonce, puis 1 ;
+- rotation : l'application est verrouillée en portrait (`app.json`, `orientation: portrait`) ; la rotation du plein écran demande une évolution de configuration (orientation et verrouillage par écran), hors lot.
 
 ## 12.35 Source polymorphe des Routines — D-206
 
@@ -2157,3 +2166,22 @@ Classe D (technique), branche `feat/formats-reglages-d607-d608-20261126` ; règl
 - **Objectif de répétitions** (Tabata, 30/30, HIIT ; D-607 point 3) : clé facultative `repetitionsGoal` des paramètres d'exécution (entier ≥ 1), écrite seulement quand elle est renseignée ; la cible de durée n'est ni réutilisée ni modifiée. Aucun champ résultat (exécution hors périmètre). `src/domain/activities/ExecutionParameters.ts`.
 - **Intervalles EMOM** (D-607 point 6) : listes facultatives dans les réglages de Format (JSON versionné existant) — `intervalsSeconds` (un intervalle par série, à côté de `intervalSeconds`) et, sur le Circuit porteur « Dans chaque intervalle », `windowsSeconds` (un intervalle par tour, à côté de `windowSeconds`) ; écrites seulement quand les valeurs diffèrent ; absentes, l'intervalle unique vaut pour chaque série ou tour. L'exécution lit toujours l'intervalle unique (série ou tour 1). `src/domain/sessions/emomIntervals.ts`.
 - **Ordre des côtés sur iOS** (D-607 point 1) : menu natif `Menu` SwiftUI d'`@expo/ui` (hôte `Host` / `RNHostView`, comme le menu de nature du Circuit) dans `ExecutionParametersSheet.tsx` ; hors iOS, le déroulant de PRE-7 (D-447, B5) reste en place.
+
+## Format objet — schéma 046, sauvegarde et restauration (02/12/2026)
+
+Lot « Format objet », étape 2 (D-618 à D-626 ; plan `.github/orchestration/reports/2026-12-02_FORMAT-OBJET-PLAN.md`). Choix techniques, sans nouvelle règle fonctionnelle (classe A : le code rejoint D-625 et D-626).
+
+- **Schéma 046** (`migration046.ts`) : table `formats` (identifiant propre et stable, séance, emplacement — niveau principal, `tour_id` d'un circuit groupé ou `cycle_id` d'un cycle — rang partagé avec les autres éléments du conteneur, clé, option `IN_SEQUENCE` / `SHARED_INTERVAL`, réglages du conteneur en JSON versionné, modèle d'origine, nom) ; `activities.format_id` (exercice membre d'un Format, exclusif de `tour_id` et `cycle_id`, supprimé avec son Format) ; `tours.recovery_seconds` (récupération entre les passes, Q8) ; journal `format_migration_issues` (séances non migrées et cause). Transformation des séances par une copie figée des règles du domaine (`legacyToFormatStructure`, `legacyConversionBlocks`), dans la transaction de migration ; la table `executions` (instantanés, points de reprise) n'est pas touchée.
+- **Dépôt** (`SqliteSessionRepository`) : une séance en Formats est assemblée dans le modèle cible puis abaissée dans l'ancien modèle (`formatToLegacy`) pour l'interface et le moteur actuels, jusqu'aux étapes 3 et 4 du lot ; une séance sans Format persisté se relit comme avant. L'écriture convertit la structure reçue en Formats, sauf séance non convertible (écrite dans l'ancienne forme) ; l'identifiant d'un Format est conservé d'un enregistrement à l'autre.
+- **Sauvegarde** (`backupDatabase.ts`) : avant la migration 046, au démarrage, copie `VACUUM INTO` du fichier de base en `kodjo.db.bak-v<version>-<horodatage>`, dans le même dossier, puis contrôle (version, intégrité, nombre de séances et d'exercices). Un échec arrête le démarrage avant toute migration : la base reste dans sa version d'origine.
+- **Restauration** : application fermée, remplacer `kodjo.db` par la copie et supprimer `kodjo.db-wal` et `kodjo.db-shm` ; la base revient en version 45 avec ses données d'origine. Elle ne se rouvre durablement qu'avec une application en version 45 (une application en version 46 rejouerait la migration, sauvegarde comprise).
+- **Simulation hors appareil** : `node scripts/format-objet-dry-run.mjs <copie de la base> --out <rapport.md>` (Node 22.18 ou plus récent, `node:sqlite`) applique la migration livrée sur une copie temporaire et rend le rapport (séances migrées et non migrées, diagnostic EMOM, contrôles de sauvegarde, de restauration et d'idempotence).
+
+## Format objet — moteur sur la structure à Formats (02/12/2026)
+
+Lot « Format objet », étape 3 (D-618 à D-626, réponses Q6 et Q8 de Hermann ; rapport `.github/orchestration/reports/2026-12-02_FORMAT-OBJET-ETAPE3.md`). Choix techniques, sans nouvelle règle fonctionnelle (classe A).
+
+- **Instantané d'exécution v2** : `createExecutionSnapshot` (`sessionSnapshot.ts`) écrit au lancement l'instantané en structure à Formats (`snapshotVersion` 2), converti depuis la séance relue par le dépôt (`legacyToFormatStructure`) ; une séance non convertie par la migration 046 (`legacyConversionBlocks`) ou en défaut de forme reste écrite en v1. Les écrans d'avant et de fin de séance reçoivent toujours l'instantané dans la structure actuelle (`PreparedExecution.snapshot`) ; l'Agenda relit un v2 abaissé (`readSessionSnapshot`). Étape 4 : quand les écrans écriront des Formats sans équivalent dans l'ancien modèle ou modifieront la récupération d'un circuit, l'instantané devra être construit depuis la structure à Formats du dépôt plutôt que depuis la forme abaissée.
+- **Compilation** : `compileExecutablePlan(AnySessionSnapshot)` — v1 : chemin d'origine, inchangé (Q6 : une exécution en cours reprend sur son instantané, relu tel quel par `parseExecutionSnapshot`, jamais converti) ; v2 : développement `expandComposedStructure` (`composedExpansion.ts`), qui réutilise les fonctions de D.1 extraites sans modification (`createExpander`), chaque Format joué à chaque passage comme sa forme abaissée (`lowerFormat`). Les lectures par identité du compilateur (portées For time, EMOM, AMRAP, Death by) se font dans un registre des formes abaissées (`engineRegistry`).
+- **Format dans un circuit groupé** : étapes sous `…/passage:<circuit>#<tour>/…` et `PlanContext.pass` (une portée et un résultat par passage) ; buy-in et buy-out filtrés par passage (D-626 (1)), drapeau `playBuyIn` du segment AMRAP. Récupération du circuit entre les passes (Q8) à la place de la récupération du dernier membre.
+- **EMOM** : durée propre de chaque fenêtre (`EmomWindowSpec.ms`, lue par `emomWindowMsOf` dans le pilote et la projection) pour les listes d'intervalles ; absente sur l'ancien chemin.

@@ -13,13 +13,16 @@
  * **Sortie** (§13) : « Conserver le format » rend un Exercice formaté simple (paramètres compatibles de
  * l'Exercice et ceux jusque-là portés par le Circuit) ; « Adopter un format libre » rend un Exercice
  * standard, paramètres compatibles conservés. Buy-in et buy-out sortent directement libres (§6 point 4).
+ * [Remplacé le 02/12/2026 (D-622, Hermann, 01/12/2026 et réponses du 02/12/2026) : plus de choix de sortie ni de
+ * confirmation, pour tous les formats (Death by compris) — l'exercice sorti devient libre avec tous ses paramètres
+ * (`leaveFormat`). Entrée : valeurs propres compatibles reprises, rien n'est masqué (plus de `withFreeValues` pour un
+ * Circuit porteur) ; Death by : incrément jamais inventé (absent : à compléter).]
  *
  * Fonctions pures.
  */
 
 import {
   createFreeExerciseParameters,
-  failureTarget,
   seriesRowsOf,
   unsetTarget,
   type ExecutionParametersInput,
@@ -28,7 +31,6 @@ import {
 
 import {
   initialFormatSettings,
-  isSinglePassage,
   type ElementFormat,
 } from "./formats";
 import type { CircuitNature } from "./circuit";
@@ -126,12 +128,54 @@ export function enterCarrier(exercise: SessionDraftExercise, circuit: CarrierCir
     case "DEATH_BY": {
       // Départ repris s'il est chiffré ; incrément ≥ 1 ; intervalle propre en alternance. Complément du 5 novembre 2026 (Hermann), §13 : Répétitions ou Durée, le
       // Mode est conservé, sans conversion. [Répétitions imposées — remplacé.]
-      const settings: Record<string, number> = { incrementPerRound: keepIncrement(1) ?? 1 };
+      // D-622, réponse de Hermann du 02/12/2026 (2) : « l'incrément reste vide, rouge, à compléter, comme pour l'AMRAP » — repris s'il est
+      // compatible (≥ 1), sinon absent ; jamais 1 inventé. [`keepIncrement(1) ?? 1` (valeur initiale 1 du registre) — remplacé le 02/12/2026.]
+      const settings: Record<string, number> = increment !== undefined && increment >= 1 ? { incrementPerRound: increment } : {};
       if (circuit.nature === "SERIES") settings.intervalSeconds = ownSetting(exercise, "intervalSeconds") ?? initial.intervalSeconds ?? 60;
       return withFormat(exercise, { key: "DEATH_BY", settings }, uniform(parameters, parameters.mode ?? "REPETITIONS", 1, numeric, 0), 0);
     }
     default: {
       const unreachable: never = carried.key;
+      return unreachable;
+    }
+  }
+}
+
+/**
+ * Lot « Format objet » (D-618, D-622 (1), D-624) — règle d'entrée rebranchée sur le Format conteneur : la règle du circuit porteur
+ * (`enterCarrier`) s'applique telle quelle, l'option du Format jouant le rôle de la nature (« Dans chaque intervalle » = groupé ;
+ * « À la suite » du Death by = alterné, intervalle propre ; For time = tour par tour, Q1) et les tours du Format celui du compte.
+ * EMOM « À la suite » (Q2 : A, B, A, B…, chacun sur son propre intervalle) : une série par tour comme l'EMOM « Dans chaque
+ * intervalle », plus l'intervalle propre du mouvement — le sien s'il en a un, sinon l'intervalle de base du Format. Death by « À la
+ * suite » : intervalle propre repris, sinon celui du Format. Paramètres compatibles repris, le reste à compléter, rien n'est masqué
+ * ni signalé « à vérifier » (D-622 (1)).
+ */
+export function enterFormat(exercise: SessionDraftExercise, container: ElementFormat, option: "IN_SEQUENCE" | "SHARED_INTERVAL" | null, rounds: number): SessionDraftExercise {
+  if (exercise.type !== "EXERCISE") return exercise;
+  const baseInterval = typeof container.settings.intervalSeconds === "number" ? container.settings.intervalSeconds : undefined;
+  const ownInterval = ownSetting(exercise, "intervalSeconds");
+  switch (container.key) {
+    case "AMRAP":
+      return enterCarrier(exercise, { nature: "TOURS", repeatCount: 1, format: container });
+    case "FOR_TIME":
+      return enterCarrier(exercise, { nature: "SERIES", repeatCount: rounds, format: container });
+    case "DEATH_BY": {
+      const nature = option === "IN_SEQUENCE" ? "SERIES" : "TOURS";
+      const entered = enterCarrier(exercise, { nature, repeatCount: 1, format: container });
+      if (nature !== "SERIES" || ownInterval !== undefined || baseInterval === undefined || entered.format === undefined || entered.format === null) return entered;
+      return { ...entered, format: { key: "DEATH_BY", settings: { ...entered.format.settings, intervalSeconds: baseInterval } } };
+    }
+    case "EMOM": {
+      if (option !== "IN_SEQUENCE") return enterCarrier(exercise, { nature: "TOURS", repeatCount: rounds, format: container });
+      if (exercise.format?.key === "EMOM" && seriesRowsOf(exercise.executionParameters).length === Math.max(1, rounds) && ownInterval !== undefined) {
+        return (exercise.postActivityRecoverySeconds ?? 0) !== 0 ? { ...exercise, postActivityRecoverySeconds: 0 } : exercise;
+      }
+      const entered = enterCarrier(exercise, { nature: "TOURS", repeatCount: rounds, format: { key: "EMOM", settings: {} } });
+      const interval = ownInterval ?? baseInterval;
+      return { ...entered, format: { key: "EMOM", settings: interval === undefined ? {} : { intervalSeconds: interval } } };
+    }
+    default: {
+      const unreachable: never = container.key;
       return unreachable;
     }
   }
@@ -150,16 +194,9 @@ function isMemberShaped(exercise: SessionDraftExercise, key: ElementFormat["key"
   return true;
 }
 
-/** Décisions de Hermann du 07/11/2026 (EMOM), A2 : séries « à l'échec » d'un EMOM → à renseigner (les autres cibles et charges conservées). */
-function withoutFailureTargets(parameters: ExecutionParametersInput): ExecutionParametersInput {
-  if (parameters.series.kind !== "VARIABLE") {
-    return parameters.series.target.kind === "FAILURE" ? { ...parameters, series: { ...parameters.series, target: unsetTarget() } } : parameters;
-  }
-  if (!parameters.series.rows.some((row) => row.target.kind === "FAILURE")) return parameters;
-  return { ...parameters, series: { ...parameters.series, rows: parameters.series.rows.map((row) => (row.target.kind === "FAILURE" ? { ...row, target: unsetTarget() } : row)) } };
-}
-
 /**
+ * [Circuit porteur : n'est plus appelé à l'entrée depuis le 02/12/2026 (D-622 : valeurs propres compatibles reprises, rien n'est
+ * masqué) ; reste appliqué aux Circuits des départs rapides, hors périmètre de cette livraison.]
  * D-604 (Hermann, 25/11/2026 ; Formats § 9.7) : un exercice libre qui entre dans un format présente les champs du format ; ses autres
  * valeurs sont conservées, masquées et inactives (`freeValues`), et réapparaissent s'il sort du format. Un exercice déjà formaté, ou qui
  * garde des valeurs libres d'une entrée précédente, est rendu tel quel.
@@ -198,76 +235,21 @@ export function freeExerciseOf(exercise: SessionDraftExercise): SessionDraftExer
   };
 }
 
-export type CarrierExitChoice = "KEEP" | "FREE";
-
 /**
- * Exercice sorti du Circuit porteur `circuit` selon le choix (§13). Buy-in / buy-out : toujours libres,
- * sans choix (§6 point 4) — voir `exitNeedsChoice`.
+ * D-622 (2) (Hermann, 01/12/2026 ; réponses du 02/12/2026, 3 et 4) — exercice sorti d'un format (aujourd'hui : Circuit porteur d'un
+ * Format ; demain : conteneur de Format, D-618) vers un emplacement qui n'est pas un format : exercice libre avec tous ses paramètres.
+ * Mode, séries, cibles, pauses, charges, phases, côtés et Récupération sont repris tels quels (un exercice libre les admet tous) ; une
+ * valeur déjà non renseignée reste à compléter (« Paramètres à compléter »). Seuls les réglages du Format (incrément, intervalle, Rôle,
+ * Passage) disparaissent. Aucun choix ni confirmation, pour tous les formats (Death by compris) ; buy-in et buy-out de même (libres,
+ * inchangés). Valeurs libres masquées d'une entrée antérieure (`freeValues`, D-604) : abandonnées, l'exercice garde ses paramètres
+ * actuels. Fonction pure, réutilisable telle quelle par le futur conteneur de Format.
+ * [PRE-9 C.4 / Formats §13 : `exitCarrier` — « Conserver le format » (Exercice formaté simple : paramètres compatibles et ceux
+ * portés par le Circuit, AMRAP / For time / EMOM / Death by simples) ou « Adopter un format libre » (D-604 : valeurs par défaut d'un
+ * exercice libre, ou valeurs libres masquées rendues) ; `exitNeedsChoice` (choix sauf buy-in / buy-out) ; `CarrierExitChoice` ;
+ * `withoutFailureTargets` (sortie EMOM) — retirés le 02/12/2026 (D-622 : le choix et sa confirmation sont supprimés).]
  */
-export function exitCarrier(exercise: SessionDraftExercise, circuit: CarrierCircuit, choice: CarrierExitChoice): SessionDraftExercise {
-  const carried = circuit.format ?? null;
-  if (carried === null || exercise.type !== "EXERCISE") return exercise;
-  const parameters = exercise.executionParameters;
-  if (choice === "FREE" || isSinglePassage(exercise.format)) {
-    // D-604 (25/11/2026) : valeurs d'un exercice libre (freeExerciseOf). [Format libre : paramètres compatibles conservés ; Passage et
-    // réglages du Format retirés — remplacé.]
-    return freeExerciseOf(exercise);
-  }
-  const target = commonTarget(parameters);
-  const numeric: SeriesTarget = target.kind === "NUMBER" ? target : unsetTarget();
-  const setting = (id: string) => {
-    const value = carried.settings[id];
-    return typeof value === "number" ? value : undefined;
-  };
-  switch (carried.key) {
-    case "AMRAP": {
-      // AMRAP simple en Répétitions ; durée d'un bloc reprise ; aucune durée convertie en répétitions.
-      const kept = parameters.mode === "REPETITIONS" ? target : target.kind === "FAILURE" ? failureTarget() : unsetTarget();
-      return withFormat(
-        exercise,
-        // Recette iPhone du 26/11/2026 (après-midi), réponse de Hermann (D-607) : incrément absent s'il n'a jamais été saisi. [`?? 0` — remplacé.]
-        { key: "AMRAP", settings: { durationSeconds: setting("blockSeconds") ?? 720, ...incrementSetting(ownSetting(exercise, "incrementPerRound")) } },
-        uniform(parameters, "REPETITIONS", 1, kept, 0),
-      );
-    }
-    case "FOR_TIME": {
-      // For time simple : Séries = nombre de tours, mêmes volumes ; temps limite repris.
-      const cap = setting("timeCapSeconds");
-      return withFormat(exercise, { key: "FOR_TIME", settings: cap === undefined ? {} : { timeCapSeconds: cap } }, parameters);
-    }
-    case "EMOM": {
-      // EMOM simple : Intervalle = durée de chaque tour, Séries = nombre de tours.
-      // Complément du 5 novembre 2026 (Hermann), §14 : les séries effectives S1…Sn du membre sont conservées.
-      const tours = Math.max(1, circuit.repeatCount);
-      return withFormat(
-        exercise,
-        { key: "EMOM", settings: { intervalSeconds: setting("windowSeconds") ?? 60 } },
-        // Décisions de Hermann du 07/11/2026 (EMOM), A2 : « À l'objectif » seul — une cible « à l'échec » devient à renseigner. Point 15 : cibles et charges par
-        // série conservées, Récupération 0 s.
-        seriesRowsOf(parameters).length === tours && tours > 1
-          ? withoutFailureTargets(parameters)
-          : uniform(parameters, parameters.mode, tours, target.kind === "NUMBER" ? target : unsetTarget(), 0),
-        0,
-      );
-    }
-    case "DEATH_BY": {
-      // Death by simple : Jusqu'à l'échec ; départ et incrément conservés ; intervalle du Circuit, ou propre en alternance.
-      const interval = circuit.nature === "SERIES" ? (ownSetting(exercise, "intervalSeconds") ?? 60) : (setting("windowSeconds") ?? 60);
-      return withFormat(
-        exercise,
-        { key: "DEATH_BY", settings: { intervalSeconds: interval, incrementPerRound: ownSetting(exercise, "incrementPerRound") ?? 1 } },
-        uniform(parameters, parameters.mode ?? "REPETITIONS", 1, numeric, 0),
-      );
-    }
-    default: {
-      const unreachable: never = carried.key;
-      return unreachable;
-    }
-  }
+export function leaveFormat(exercise: SessionDraftExercise): SessionDraftExercise {
+  if (exercise.type !== "EXERCISE" || ((exercise.format ?? null) === null && exercise.freeValues === undefined)) return exercise;
+  const { format: _format, freeValues: _freeValues, ...rest } = exercise;
+  return rest;
 }
-
-/** Sortie d'un Circuit porteur : choix demandé, sauf buy-in / buy-out (libres d'office, §6 point 4). */
-export function exitNeedsChoice(exercise: SessionDraftExercise): boolean {
-  return !isSinglePassage(exercise.format);
-}
-

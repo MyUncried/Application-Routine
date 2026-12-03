@@ -323,7 +323,8 @@ describe("Recette du 07/11/2026 (y-format-cadres) — lignes propres aux rôles 
     renderWithRecovery("FOR_TIME", ["role", "inheritedCap"], forTime("BUY_OUT"));
     // D-604 (Hermann, 25/11/2026 ; Figma `11312:19895`) : en buy-in ou buy-out, Nombre de répétitions à la place de Séries.
     // [Buy-in et Buy-out avec Séries (FT-4) — remplacé.]
-    expect(query("execution-sheet-row-series-type")).toBeNull();
+    // Recette iPhone du 29/11/2026 (Hermann : « Exercice Buy In et Buy Out : il fait pouvoir entre un nombre de series, fixes ou variables ») : ligne Séries rétablie. [`toBeNull()` (D-604) — remplacé le 29/11/2026.]
+    expect(query("execution-sheet-row-series-type")).not.toBeNull();
     expect(query("execution-sheet-row-target")).not.toBeNull();
     expect(query("execution-sheet-row-pause")).toBeNull();
     screen.unmount();

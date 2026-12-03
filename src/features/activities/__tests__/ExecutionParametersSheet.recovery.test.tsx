@@ -117,11 +117,16 @@ describe("PRE-9 (01/11/2026, point 2) — bloc Récupération de Paramètres d'e
     expect(rows).toEqual(["execution-sheet-row-recovery"]);
     expect(within(get("execution-sheet-frame-recovery")).getByText(t.recovery, hidden)).toBeTruthy();
     expect(recoveryText()).toBe(formatPhraseDuration(45));
+    // Recette iPhone du 30/11/2026 (constat H, « N'utiliser qu'un cadre ») : dernier groupe, joint au précédent — arrondi en bas
+    // seulement, aucun écart, trait de séparation en tête. [Attendu avant : rayon 12, écart de 8 — remplacé.]
     expect(StyleSheet.flatten(get("execution-sheet-frame-recovery").props.style)).toMatchObject({
       backgroundColor: "#EFF0F2",
       borderRadius: 12,
-      marginTop: 8,
+      borderTopLeftRadius: 0,
+      borderTopRightRadius: 0,
+      marginTop: 0,
     });
+    expect(get("execution-sheet-frame-recovery-divider")).toBeTruthy();
   });
 
   it("ancien Exercice sans récupération : 0 s affiché ; aucun bloc sans `recovery` (Catalogue, fiche Mouvement)", () => {

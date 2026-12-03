@@ -7,6 +7,8 @@ import type { TextStyle } from "react-native";
  * la plus légère disponible (500). [Police du système, Roboto non embarquée (SCOPE_EXPANSION_REQUIRED) — remplacé.]
  */
 export const EXEC_FONT = {
+  /** Graisse normale (400) : exercices de l’écran « Avant la séance » (Hermann, 01/12/2026 : « pas en gras »). */
+  book: { fontFamily: "RobotoCondensed_400Regular", fontWeight: "400" },
   regular: { fontFamily: "RobotoCondensed_500Medium", fontWeight: "500" },
   semiBold: { fontFamily: "RobotoCondensed_600SemiBold", fontWeight: "600" },
   bold: { fontFamily: "RobotoCondensed_700Bold", fontWeight: "700" },

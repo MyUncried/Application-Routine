@@ -103,3 +103,13 @@ describe("formatOccurrencePrescription — carte d'exercice de la Composition (0
     );
   });
 });
+
+// D-622, réponse de Hermann du 02/12/2026 (2) : « l'incrément reste vide, rouge, à compléter, comme pour l'AMRAP » ; jamais « +1 » inventé.
+describe("D-622 — Death by sans incrément : « Paramètres à compléter. »", () => {
+  it("départ renseigné, incrément absent : carte à compléter (et non « 1 rép. +1/min ») ; renseigné : prescription", () => {
+    const parameters = uniform("REPETITIONS", 1, numberTarget(5));
+    expect(prescription(parameters, { key: "DEATH_BY", settings: { intervalSeconds: 60 } })).toBe(strings.executionParameters.card.incomplete);
+    expect(prescription(parameters, { key: "DEATH_BY", settings: {} }, 60)).toBe(strings.executionParameters.card.incomplete);
+    expect(prescription(parameters, { key: "DEATH_BY", settings: { incrementPerRound: 2, intervalSeconds: 60 } })).toBe("5 rép. +2/min");
+  });
+});

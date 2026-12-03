@@ -37,6 +37,9 @@ function exerciseName(exercise: SessionSnapshotExercise): string {
 function circuitHeader(circuit: StructureCircuit<SessionSnapshotExercise>): { readonly text: string; readonly formatted: boolean } {
   const key = circuit.format?.key ?? circuit.originModel ?? null;
   const name = key === null ? t().freeCircuit : formatModelName(key, circuit.exercises.length).toLocaleUpperCase("fr-FR");
+  // Recette iPhone du 02/12/2026 (Hermann : « Page de démarrage : le nombre de tours de circuit est affiché, mais cela correspond au
+  // nombre de blocs. Il faut écrire "N AMRAP" ») : AMRAP → « 2 AMRAP » (nombre de blocs). [« 2 tours · AMRAP » — remplacé.]
+  if (key === "AMRAP") return { text: `${circuit.repeatCount} ${name}`, formatted: true };
   return { text: `${t().tours(circuit.repeatCount)} · ${name}`, formatted: key !== null };
 }
 

@@ -197,14 +197,14 @@ describe("PRE-11 — For time, corrections 3 et 4", () => {
   // Seconde recette du 17/11/2026 (Hermann : « Temps de repos supprimés en For time » ; « aucun texte dans les autres cas ») : la série 2
   // aussitôt, sans pause ; après le For time, l'exercice suivant aussitôt ; aucune mention dans le cercle. [Pause entre les séries et
   // après le For time, « Appuyez à chaque tour terminé » — remplacés.]
-  it("(3a, 4b) en cours : Arrêt rouge, Pause désactivée ; « + Tour » enchaîne sans modale ni pause ; à la fin, exercice suivant aussitôt", async () => {
+  // [Pause désactivée (16/11 et 18/11/2026) — remplacé le 02/12/2026 (D-635, réponse de Hermann « Réactiver la Pause ») : Pause active pendant le travail d'un Format.]
+  it("(3a, 4b) en cours : Arrêt rouge, Pause active (D-635) ; « + Tour » enchaîne sans modale ni pause ; à la fin, exercice suivant aussitôt", async () => {
     const { at, service } = await started();
     expect(screen.queryByTestId("execution-reset")).toBeNull();
     expect(disabled("execution-stop")).toBe(false);
-    expect(disabled("execution-pause")).toBe(true);
+    expect(disabled("execution-pause")).toBe(false);
     expect(screen.queryByTestId("execution-validate")).toBeNull();
     expect(screen.queryByTestId("execution-next-command")).toBeNull();
-    await press("execution-pause");
     expect(service.project()?.status).toBe("RUNNING");
     expect(screen.queryByTestId("execution-duration-mention")).toBeNull();
     expect(disabled("execution-plus-tour")).toBe(false);
@@ -225,7 +225,9 @@ describe("PRE-11 — For time, corrections 3 et 4", () => {
   // Registre ch07 (16/11/2026, Hermann : « Le chrono continue ») : l'arrière-plan ne met pas le For time en Pause. Une Pause
   // venue d'ailleurs (reprise sans continuité) garde Arrêt et Redémarrer, « + Tour » désactivé. [(3b) Pause puis Redémarrer, ✓
   // inactif en Pause — remplacé.]
-  it("(3b) arrière-plan : pas de Pause, le chrono a compté l'absence ; une Pause de reprise garde Arrêt, Redémarrer, + Tour inactif", async () => {
+  // D-635 (ex-D-623 de la branche docs/planification-grille-creneaux, 02/12/2026) : en pause, un Format n'a plus de reprise — Arrêt,
+  // Pause désactivé, « Abandon format » (le For time est suivi de B). [Pause de reprise : Arrêt, Redémarrer, + Tour inactif — remplacé.]
+  it("(3b) arrière-plan : pas de Pause, le chrono a compté l'absence ; une Pause de reprise donne Arrêt, Pause désactivé, Abandon format (D-635)", async () => {
     const { at, service } = await started();
     await at(10);
     await act(async () => {
@@ -242,9 +244,15 @@ describe("PRE-11 — For time, corrections 3 et 4", () => {
     await act(async () => {
       await service.dispatch({ type: "PAUSE", reason: "USER" });
     });
-    expect(disabled("execution-plus-tour")).toBe(true);
     expect(screen.getByTestId("execution-stop")).toBeTruthy();
-    await press("execution-resume");
+    expect(disabled("execution-pause")).toBe(true);
+    expect(screen.queryByTestId("execution-resume")).toBeNull();
+    expect(screen.queryByTestId("execution-plus-tour")).toBeNull();
+    expect(screen.getByTestId("execution-abandon-format")).toBeTruthy();
+    // Reprise par le noyau (aucune commande de l'écran depuis D-635) : le chrono reprend sans compter la pause.
+    await act(async () => {
+      await service.dispatch({ type: "RESUME" });
+    });
     await at(75);
     expect(service.project()?.timer).toEqual({ kind: "STOPWATCH", elapsedMs: 75 * S, nominalMs: null });
     expect(disabled("execution-plus-tour")).toBe(false);
@@ -272,9 +280,14 @@ describe("PRE-11 — For time, corrections 3 et 4", () => {
     await press("execution-partial-value-7");
     await at(20); // le chrono continue derrière la modale
     await press("execution-partial-validate");
-    expect(screen.getByTestId("execution-end", { includeHiddenElements: true })).toBeTruthy();
+    // [Remplacé le 01/12/2026 (recette iPhone, constat c : ancienne synthèse retirée, D-616) : expect(screen.getByTestId("execution-end", { includeHiddenElements: true })).toBeTruthy();]
+    expect(screen.getByTestId("execution-end-host")).toBeTruthy();
+    expect(screen.queryByTestId("execution-end", { includeHiddenElements: true })).toBeNull();
     // Recette du 15/11/2026 (g7) : la fin de séance partielle montre les répétitions saisies.
-    expect(screen.getByTestId("execution-end", { includeHiddenElements: true })).toHaveTextContent(/Partielle · 7 rép./);
+    // [Remplacé le 01/12/2026 (recette iPhone, constat c : ancienne synthèse retirée, D-616) :
+    // expect(screen.getByTestId("execution-end", { includeHiddenElements: true })).toHaveTextContent(/Partielle · 7 rép./);]
+    // Les répétitions saisies figurent dans les « Valeurs saisies » de l'écran de fin (D-613).
+    expect(screen.getAllByTestId(/^end-session-(reps|fixed|duration|cell-empty)-/).map((node) => `${node.props.testID as string}=${node.props.value ?? node.props.accessibilityLabel ?? ""}`)).toEqual(["end-session-reps-session/ex:F#1=7"]);
     const results = await repository.listResults("exec-ft");
     const element = results.find((change) => change.type === "SCOPE" && (change.result as { format?: string }).format === "FOR_TIME");
     // Recette du 17/11/2026 (ft-arret-serie : « le temps enregistré doit être celui de l’instant où on a appuyé sur « Arrêt », pas
@@ -294,7 +307,9 @@ describe("PRE-11 — For time, corrections 3 et 4", () => {
     expect(screen.queryByTestId("execution-closure")).toBeNull();
     expect(screen.getByTestId("execution-partial-title")).toHaveTextContent("Arrêt du For Time");
     await press("execution-partial-validate");
-    expect(screen.getByTestId("execution-end", { includeHiddenElements: true })).toBeTruthy();
+    // [Remplacé le 01/12/2026 (recette iPhone, constat c : ancienne synthèse retirée, D-616) : expect(screen.getByTestId("execution-end", { includeHiddenElements: true })).toBeTruthy();]
+    expect(screen.getByTestId("execution-end-host")).toBeTruthy();
+    expect(screen.queryByTestId("execution-end", { includeHiddenElements: true })).toBeNull();
     const results = await repository.listResults("exec-ft");
     const element = results.find((change) => change.type === "SCOPE" && (change.result as { format?: string }).format === "FOR_TIME");
     expect(element?.result as ForTimeResult).toMatchObject({ measuredMs: 50 * S, capReached: false, partialRepetitions: 5 });

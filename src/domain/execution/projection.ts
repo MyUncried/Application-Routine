@@ -14,7 +14,7 @@ import { phaseGuidanceAt, workPhasesCycleSeconds } from "@/domain/activities/pha
 import type { SeriesTarget } from "@/domain/activities/ExecutionParameters";
 
 import { leafElapsedMs, leafStepRef, leafTarget, needsNextConfirmation, resettable, runningMs, sessionStopwatch, type EngineState, type FinishReason, type Ms, type PauseReason } from "./kernel";
-import { guidedPhases, type AmrapScopeConfig, type ChildSpec, type DeathByScopeConfig, type EmomScopeConfig, type ExecutablePlan, type ForTimeScopeConfig, type LeafKind, type LeafSpec } from "./plan";
+import { emomWindowMsOf, guidedPhases, type AmrapScopeConfig, type ChildSpec, type DeathByScopeConfig, type EmomScopeConfig, type ExecutablePlan, type ForTimeScopeConfig, type LeafKind, type LeafSpec } from "./plan";
 import {
   AMRAP_PILOT,
   amrapLeafOf,
@@ -467,8 +467,9 @@ function progressBefore(plan: ExecutablePlan, state: EngineState, atMs: Ms): num
     const local = emomFrame.local as EmomLocal;
     const rest = config.items[(config.windows[local.window]?.end ?? 0) - 1];
     const windowRef = state.refs.find((ref) => ref.owner === emomFrame.spec.key && ref.name === "window");
-    if (rest?.type === "LEAF" && windowRef !== undefined && config.windowMs > 0) {
-      value += weightOf(rest.leaf, weights) * Math.min(1, runningMs(windowRef, atMs) / config.windowMs);
+    const windowMs = emomWindowMsOf(config, local.window);
+    if (rest?.type === "LEAF" && windowRef !== undefined && windowMs > 0) {
+      value += weightOf(rest.leaf, weights) * Math.min(1, runningMs(windowRef, atMs) / windowMs);
     }
   } else if (leaf !== null && state.status !== "FINISHED" && leaf.spec.kind !== "CLOSURE") {
     const weight = weightOf(leaf.spec, weights);
@@ -806,7 +807,9 @@ function formatOf(plan: ExecutablePlan, state: EngineState, atMs: Ms): FormatVie
  */
 function emomFormatOf(plan: ExecutablePlan, state: EngineState, scopeKey: string, config: EmomScopeConfig, local: EmomLocal, atMs: Ms): FormatView {
   const windowRef = state.refs.find((ref) => ref.owner === scopeKey && ref.name === "window");
-  const elapsedMs = windowRef === undefined ? config.windowMs : Math.min(config.windowMs, runningMs(windowRef, atMs));
+  // Lot « Format objet », étape 3 : durée de la fenêtre en cours (listes d'intervalles) ; sans liste, `windowMs`.
+  const windowMs = emomWindowMsOf(config, Math.min(local.window, config.windows.length - 1));
+  const elapsedMs = windowRef === undefined ? windowMs : Math.min(windowMs, runningMs(windowRef, atMs));
   const nameOf = (leaf: LeafSpec | undefined) => (leaf?.exerciseId === undefined ? null : (plan.exercises[leaf.exerciseId]?.name ?? null));
   const leafOf = (key: string | null) => (key === null ? undefined : childLeaves(config.items).find((leaf) => leaf.key === key));
   const banner = bannerWindow(config, local);
@@ -839,9 +842,9 @@ function emomFormatOf(plan: ExecutablePlan, state: EngineState, scopeKey: string
     emom: {
       window: config.windows[Math.min(local.window, config.windows.length - 1)]?.number ?? 1,
       windows: config.windows.length,
-      windowMs: config.windowMs,
+      windowMs,
       elapsedMs,
-      remainingMs: Math.max(0, config.windowMs - elapsedMs),
+      remainingMs: Math.max(0, windowMs - elapsedMs),
       resting: local.phase === "WORK" && local.workDone,
       workEndedMs: local.workEndedMs,
       banner: banner === null ? null : { window: banner.window, name: nameOf(bannerLeaf), target: bannerLeaf === undefined || bannerLeaf.target === undefined ? null : bannerLeaf.target },

@@ -236,7 +236,9 @@ describe("PRE-10.3 — Exécution Libre depuis l'application", () => {
     // Suivant avant le terme d'une Durée : passage direct, sans confirmation (recette du 14/11/2026), Partielle.
     await press("execution-next-command");
     expect(screen.queryByTestId("execution-next-dialog")).toBeNull();
-    expect(screen.getByTestId("execution-end-status", { includeHiddenElements: true }).props.children).toBe("Séance partiellement exécutée");
+    // [Remplacé le 01/12/2026 (recette iPhone, constat c : ancienne synthèse retirée, D-616) : expect(screen.getByTestId("execution-end-status", { includeHiddenElements: true }).props.children).toBe("Séance partiellement exécutée");]
+    // [« Séance partielle » — remplacé le 01/12/2026 (Hermann).]
+    expect(screen.getByTestId("end-session-title").props.children).toBe("Séance partiellement terminée");
     const stored = await database.getFirstAsync<{ status: string; business_status: string }>("SELECT status, business_status FROM executions");
     expect(stored).toEqual({ status: "FINISHED", business_status: "PARTIAL" });
     expect(service.occurrences().map((occurrence) => occurrence.status)).toEqual(["COMPLETED", "COMPLETED", "COMPLETED", "PARTIAL"]);
@@ -254,7 +256,8 @@ describe("PRE-10.3 — Exécution Libre depuis l'application", () => {
     await at(10);
     await press("execution-pause");
     await press("execution-stop");
-    expect(screen.getByTestId("execution-end-status", { includeHiddenElements: true }).props.children).toBe("Séance interrompue");
+    // [Remplacé le 01/12/2026 (recette iPhone, constat c : ancienne synthèse retirée, D-616) : expect(screen.getByTestId("execution-end-status", { includeHiddenElements: true }).props.children).toBe("Séance interrompue");]
+    expect(screen.getByTestId("end-session-title").props.children).toBe("Séance arrêtée");
     expect(await database.getFirstAsync("SELECT business_status FROM executions")).toEqual({ business_status: "INTERRUPTED" });
     view.unmount();
   });
@@ -299,7 +302,8 @@ describe("fin de PRE-10 — écran maintenu actif", () => {
     await press("execution-pause");
     expect(awake).toEqual([true]);
     await press("execution-stop");
-    expect(screen.getByTestId("execution-end-status", { includeHiddenElements: true })).toBeTruthy();
+    // [Remplacé le 01/12/2026 (recette iPhone, constat c : ancienne synthèse retirée, D-616) : expect(screen.getByTestId("execution-end-status", { includeHiddenElements: true })).toBeTruthy();]
+    expect(screen.getByTestId("end-session-title")).toBeTruthy();
     expect(awake).toEqual([true, false]);
     view.unmount();
     expect(awake).toEqual([true, false]);

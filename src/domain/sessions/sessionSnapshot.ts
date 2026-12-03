@@ -28,10 +28,22 @@ import { cloneExecutionParameters, type ExecutionParameters } from "@/domain/act
 import type { Activity, ActivityType } from "./Session";
 import type { StructuredSession } from "./SessionRepository";
 import { cloneElementFormat, FORMAT_RULES_VERSION, type ElementFormat, type SessionOrigin } from "./formats";
+import { composedViolations, type ComposedStructure } from "./formatObject";
+import { formatToLegacy, legacyConversionBlocks, legacyToFormatStructure } from "./formatObjectConversion";
 import { normalizedGuidance, type SessionGuidance } from "./sessionGuidance";
 import { mapStructure, type SessionStructure, type StructureCircuit, type StructureElement } from "./structure";
 
+/**
+ * Version de l'instantané dans la structure actuelle (`createSessionSnapshot`, lu par les écrans d'avant et de fin de séance et par
+ * l'Agenda). Lot « Format objet », étape 1 (02/12/2026) : la version 2 (structure en Formats conteneurs, `SessionSnapshotV2`) est
+ * définie et relue (`upgradeSnapshot`, `readSessionSnapshot`). [« L'écriture reste en version 1 tant que le moteur ne lit pas les
+ * Formats (étape 3 du lot) » — remplacé le 02/12/2026 (étape 3) : l'instantané d'une exécution est écrit en version 2
+ * (`createExecutionSnapshot`), que le moteur compile directement ; un instantané v1 déjà enregistré garde l'ancien chemin (Q6).]
+ */
 export const SESSION_SNAPSHOT_VERSION = 1 as const;
+
+/** Lot « Format objet » : version de l'instantané dont la structure est en Formats conteneurs (D-618). */
+export const SESSION_SNAPSHOT_FORMAT_VERSION = 2 as const;
 
 /** Format figé d'un élément : clé, réglages effectifs et version des règles appliquées. */
 export type SnapshotFormat = ElementFormat & { readonly ruleVersion: number };
@@ -144,4 +156,79 @@ export function createSessionSnapshot(session: StructuredSession): SessionSnapsh
     ...(normalizedGuidance(session.guidance) !== undefined ? { guidance: normalizedGuidance(session.guidance)! } : {}),
     structure: { elements, stopPoints: mapped.stopPoints.map((point) => ({ ...point })) },
   });
+}
+
+// ---------------------------------------------------------------------------
+// Lot « Format objet » (D-618 à D-624) — instantané v2 et lecture des instantanés v1
+// ---------------------------------------------------------------------------
+
+/** Instantané v2 : même contenu, structure en Formats conteneurs (`formatObject.ts`). */
+export type SessionSnapshotV2 = Omit<SessionSnapshot, "snapshotVersion" | "structure"> & {
+  readonly snapshotVersion: typeof SESSION_SNAPSHOT_FORMAT_VERSION;
+  readonly structure: ComposedStructure<SessionSnapshotExercise>;
+};
+
+/** Instantané relu, quelle que soit sa version. */
+export type AnySessionSnapshot = SessionSnapshot | SessionSnapshotV2;
+
+export function isSessionSnapshotV2(snapshot: AnySessionSnapshot): snapshot is SessionSnapshotV2 {
+  return snapshot.snapshotVersion === SESSION_SNAPSHOT_FORMAT_VERSION;
+}
+
+/**
+ * Adaptateur de lecture (plan « Historique ») : un instantané v1 est converti en mémoire en v2 par les règles de la migration
+ * (`legacyToFormatStructure`) ; `snapshot_json` n'est jamais réécrit. Un instantané v2 est rendu tel quel. Fonction pure.
+ *
+ * Étape 2 (D-626, 02/12/2026) : la conversion n'est plus un inverse exact pour le For time « À la suite » (séries totalisées) et
+ * l'AMRAP d'un bloc avec repos par défaut. Q6 : la reprise d'une exécution ne passe **jamais** par cet adaptateur — elle relit son
+ * instantané v1 tel quel (`readSessionSnapshot`), avec la sémantique d'origine ; l'adaptateur sert à la lecture dans le modèle cible.
+ */
+export function upgradeSnapshot(snapshot: AnySessionSnapshot): SessionSnapshotV2 {
+  if (isSessionSnapshotV2(snapshot)) return snapshot;
+  const { snapshotVersion: _version, structure, ...rest } = snapshot;
+  return { ...rest, snapshotVersion: SESSION_SNAPSHOT_FORMAT_VERSION, structure: legacyToFormatStructure(structure) };
+}
+
+/**
+ * Lot « Format objet », étape 3 (02/12/2026) — instantané écrit au lancement d'une exécution : version 2 (structure à Formats, jouée
+ * par le moteur, D-618 à D-626). Exception conservatrice : une séance que la migration 046 n'a pas convertie
+ * (`legacyConversionBlocks`, séance laissée dans l'ancienne forme et listée pour arbitrage) ou dont la forme convertie enfreint une
+ * règle du Format conteneur reste écrite en version 1 et jouée comme avant.
+ */
+export function createExecutionSnapshot(session: StructuredSession): AnySessionSnapshot {
+  const v1 = createSessionSnapshot(session);
+  if (legacyConversionBlocks(v1.structure).length > 0) return v1;
+  const v2 = upgradeSnapshot(v1);
+  if (composedViolations(v2.structure).length > 0) return v1;
+  return deepFreeze(v2);
+}
+
+/**
+ * Instantané d'exécution relu pour la compilation du plan (reprise) : rendu tel qu'il a été écrit, v1 ou v2 (Q6, D-625 (7) : une
+ * séance en cours continue sur son instantané ; un v1 n'est jamais converti).
+ */
+export function parseExecutionSnapshot(raw: unknown): AnySessionSnapshot {
+  return raw as AnySessionSnapshot;
+}
+
+/** Instantané v2 abaissé dans la structure actuelle ; `null` si un Format n'a pas d'équivalent (étape moteur). */
+export function downgradeSnapshot(snapshot: SessionSnapshotV2): SessionSnapshot | null {
+  const lowered = formatToLegacy(snapshot.structure);
+  if (lowered.status !== "LOWERED") return null;
+  const { snapshotVersion: _version, structure: _structure, ...rest } = snapshot;
+  return { ...rest, snapshotVersion: SESSION_SNAPSHOT_VERSION, structure: lowered.structure };
+}
+
+/**
+ * Lecture d'un `snapshot_json` déjà décodé par les lecteurs actuels (reprise d'exécution, Agenda) : v1 rendu tel quel (aucun
+ * changement, jamais converti : Q6, D-625 (7) — une séance en cours continue sur son instantané, sans la transformation avec
+ * perte du For time « À la suite »), v2 abaissé dans la structure que le moteur et l'Agenda lisent encore. Lève une erreur pour un instantané v2 sans
+ * équivalent (Q6 : l'exécution n'est alors pas reprise).
+ */
+export function readSessionSnapshot(raw: unknown): SessionSnapshot {
+  const snapshot = raw as AnySessionSnapshot;
+  if (!isSessionSnapshotV2(snapshot)) return snapshot;
+  const lowered = downgradeSnapshot(snapshot);
+  if (lowered === null) throw new Error("Instantané de séance v2 illisible par le moteur actuel (Format sans équivalent).");
+  return lowered;
 }

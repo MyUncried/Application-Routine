@@ -224,7 +224,13 @@ export const DATABASE_NAME = "kodjo.db";
  * **Photo de fin de séance (version 45, `migration045`)** : colonne additive `execution_feedback.photo_path` (décision de Hermann du
  * 27/11/2026). 001..044 inchangées.
  */
-export const DATABASE_VERSION = 45;
+/**
+ * **Format objet (version 46, `migration046`)** : table `formats` (Format conteneur, identifiant stable), `activities.format_id`,
+ * `tours.recovery_seconds` et journal `format_migration_issues` ; séances transformées par une copie figée des règles D-618 à D-626,
+ * séances non migrables laissées intactes et listées ; copie contrôlée du fichier de base avant la migration (`backupDatabase`).
+ * 001..045 inchangées.
+ */
+export const DATABASE_VERSION = 46;
 export const LOCAL_USER_SINGLETON_KEY = 1;
 /** Même patron que `LOCAL_USER_SINGLETON_KEY` — le Profil reste un agrégat singleton unique (`migration007`, plan §3.2). */
 export const LOCAL_PROFILE_SINGLETON_KEY = 1;

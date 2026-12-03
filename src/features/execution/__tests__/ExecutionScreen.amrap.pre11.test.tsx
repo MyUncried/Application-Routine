@@ -127,7 +127,8 @@ describe("PRE-11 T3 — AMRAP à l'écran", () => {
     expect(screen.getByTestId("execution-title")).toHaveTextContent("Mouvement E");
     expect(screen.getByTestId("execution-timer")).toHaveTextContent("02:00");
     expect(screen.getByTestId("execution-stop")).toBeTruthy();
-    expect(screen.getByTestId("execution-pause").props.accessibilityState).toMatchObject({ disabled: true });
+    // [Pause désactivée (16/11 et 18/11/2026) — remplacé le 02/12/2026 (D-635, réponse de Hermann « Réactiver la Pause ») : Pause active pendant le travail d'un Format.]
+    expect(screen.getByTestId("execution-pause").props.accessibilityState).toMatchObject({ disabled: false });
     expect(screen.getByTestId("execution-tour")).toHaveTextContent("1");
     await at(30);
     expect(service.project()?.timer).toEqual({ kind: "COUNTDOWN", remainingMs: 90 * S, totalMs: 120 * S, elapsedMs: 30 * S });

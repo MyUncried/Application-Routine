@@ -54,7 +54,7 @@ export const planning: Widen<typeof frPlanning> = {
   },
   calendar: {
     title: "Calendar",
-    views: { day: "Log", week: "Agenda", plan: "Plan" },
+    views: { day: "Routines", week: "Agenda", plan: "Plan" }, // [« Log » — remplacé le 02/12/2026, aligné sur le français.]
     today: "Today",
     // [plan — retiré le 24/11/2026, UI-FAB-01.]
     previousWeek: "Previous week",
