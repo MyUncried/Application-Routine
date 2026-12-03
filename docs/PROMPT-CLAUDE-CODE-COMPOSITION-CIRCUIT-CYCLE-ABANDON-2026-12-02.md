@@ -4,6 +4,12 @@ Mission : appliquer D-618 à D-628 (chapitre 07 de `docs/Specifications-fonction
 
 Références Figma (page Prototype MVP, rangée des écrans de Composition) : « Exercice, format et circuit repliés (déroulé affiché) » `13531:24258`, « … (déroulé masqué) » `13635:24341`, « Format EMOM déplié dans un circuit » `13531:24564`, « … mouvement déployé » `13650:24348`, « Nombre de séries : clavier numérique » `13547:24251`, « Répétitions : clavier numérique » `13745:24860` ; contrôle Liste / Déroulé `13733:24539` (liste condensée) et `13733:24547` (déroulés affichés) ; écran d'abandon « Exécution d'une séance — AMRAP — En pause (arrêt ou abandon du format) » `13755:24887`. Les anciens écrans sont archivés dans la section « Archive — Composition et formats avant refonte ». Si un point du code diffère déjà de ces écrans, applique l'écran et signale-le ; si le code est déjà conforme, ne change rien.
 
+## Reprise et clôture (à lire en premier)
+
+**Reprise.** Avant tout : `git status` et `git log`. Identifie ce qui est déjà livré ou en cours (en-têtes de Circuit et de Cycle, dépliage des formats, etc.). Ne refais rien de livré, ne touche pas au travail non commité d'un autre agent, et reprends à la première étape non faite. Une étape partiellement faite se termine sans être réécrite. Liste dans le rapport ce que tu as trouvé déjà fait.
+
+**Clôture.** Tu ne déclares la mission terminée qu'après avoir comparé **chacun des 23 écrans** de la rangée des écrans de Composition (liste ci-dessous) à ton résultat, écran par écran : structure, contenu des cartes, réglages, tableaux, libellés, enchaînement. Le rapport contient un tableau « écran | conforme / écart | action ». Tout écart restant est soit corrigé, soit justifié comme hors périmètre ; une liste d'écarts non traités ne vaut pas livraison.
+
 ## Autorisation expresse de Hermann — substitutions décidées (03/12/2026)
 
 Cette mission **remplace** certains éléments existants, c'est son objet. Hermann autorise **expressément, dès maintenant**, les substitutions ci-dessous ; elles valent l'autorisation distincte exigée par le protocole (`CHANGE_REQUEST_REQUIRED`) et ne justifient **aucun arrêt**. Ne t'arrête pas pour elles ; commence directement. Un arrêt n'est permis que pour une substitution **absente** de cette liste.
