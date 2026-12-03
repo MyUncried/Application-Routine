@@ -121,6 +121,9 @@ export function createSessionSnapshot(session: StructuredSession): SessionSnapsh
       ...(format !== null ? { format } : {}),
       // Recette iPhone n° 3 du 03/11/2026 : modèle d'origine (nom affiché), sans effet sur l'exécution.
       ...((circuit.originModel ?? null) !== null ? { originModel: circuit.originModel } : {}),
+      // D-638 (Hermann, 03/12/2026, « Valeur propre au Circuit ») : repos entre les tours propre au Circuit, joué entre deux passes par
+      // le moteur (Q8, `composedExpansion`) une fois l'instantané relevé en v2 ; ignoré par le chemin v1 (inchangé).
+      ...(circuit.recoverySeconds !== undefined && circuit.recoverySeconds !== null ? { recoverySeconds: circuit.recoverySeconds } : {}),
       // MAJ 04/11/2026 §6 quinquies : nom du Circuit figé avec la Séance.
       ...((circuit.name ?? null) !== null ? { name: circuit.name } : {}),
       exercises: circuit.exercises,

@@ -203,6 +203,21 @@ export function replaceLayoutCircuitFormatSettings(draft: SessionDraft, circuitI
   return { ...draft, structure: withLayoutCircuit(draft.structure, circuitId, (current) => ({ ...current, format })) };
 }
 
+/** Bornes du repos entre les tours (colonne `tours.recovery_seconds`, migration 046). */
+export const CIRCUIT_RECOVERY_SECONDS_MAX = 5999;
+
+/**
+ * D-638 (réponse de Hermann du 03/12/2026, « Valeur propre au Circuit ») : repos entre les tours propre au Circuit standard désigné,
+ * borné `0..5999` s. La Récupération de son dernier exercice n'est pas modifiée. Sans effet sur un Circuit porteur d'un Format.
+ */
+export function setLayoutCircuitRecovery(draft: SessionDraft, circuitId: string, seconds: number): SessionDraft {
+  const circuit = layoutCircuit(draft, circuitId);
+  if (circuit === undefined || (circuit.format ?? null) !== null || draft.structure === undefined) return draft;
+  const recoverySeconds = Math.min(CIRCUIT_RECOVERY_SECONDS_MAX, Math.max(0, Math.round(seconds)));
+  if (circuit.recoverySeconds === recoverySeconds) return draft;
+  return { ...draft, structure: withLayoutCircuit(draft.structure, circuitId, (current) => ({ ...current, recoverySeconds })) };
+}
+
 /**
  * Compte du Circuit désigné, borné 1..99 (voir l'en-tête). PRE-9 B.6 : Points réglés selon D-442
  * (`layoutCircuitCountOutcome`) ; un passage qui demanderait le choix de début ou de fin de Tour

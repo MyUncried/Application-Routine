@@ -939,8 +939,10 @@ function richLayoutSignature(layout: SessionDraft["structure"]): string {
   // Recette iPhone n° 3 du 03/11/2026 : le modèle d'origine (nom affiché du Circuit) compte aussi.
   const origin = (item: StructureCircuit<string>) =>
     ((item.originModel ?? null) === null ? "" : `,o:${item.originModel}`) + ((item.name ?? null) === null ? "" : `,n:${JSON.stringify(item.name)}`);
+  // D-638 (Hermann, 03/12/2026) : le repos entre les tours propre au Circuit compte aussi.
+  const rest = (item: StructureCircuit<string>) => ((item.recoverySeconds ?? null) === null ? "" : `,r:${item.recoverySeconds}`);
   const circuit = (item: StructureCircuit<string>) =>
-    `C(${item.id},${item.repeatCount},${item.nature}${carried(item)}${origin(item)})[${item.exercises.join(",")}]`;
+    `C(${item.id},${item.repeatCount},${item.nature}${carried(item)}${origin(item)}${rest(item)})[${item.exercises.join(",")}]`;
   const elements = layout.elements.map((element) => {
     switch (element.kind) {
       case "EXERCISE":

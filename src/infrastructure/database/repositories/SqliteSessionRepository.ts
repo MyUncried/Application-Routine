@@ -18,7 +18,7 @@ import { DEFAULT_CIRCUIT_NATURE, isCircuitNature, type CircuitNature } from "@/d
 import { SessionValidationError } from "@/domain/sessions/errors";
 import { isFormatModelKey, type FormatModelKey } from "@/domain/sessions/formatModels";
 import { FORMAT_OPTIONS, formatOptionsOf, type ComposedCircuit, type ComposedCircuitMember, type ComposedCycleMember, type ComposedElement, type ComposedStructure, type FormatOption, type StructureFormat } from "@/domain/sessions/formatObject";
-import { formatToLegacy, legacyConversionBlocks, legacyToFormatStructure } from "@/domain/sessions/formatObjectConversion";
+import { formatToLegacy, legacyConversionBlocks, legacyToFormatStructure, ownCircuitRecovery } from "@/domain/sessions/formatObjectConversion";
 import {
   decodeFormatSettings,
   encodeFormatSettings,
@@ -1660,17 +1660,23 @@ function assembleLegacyStructure(
     throw contractError();
   }
 
-  const circuitOf = (row: CircuitRow): StructureCircuit<Activity> => ({
+  const baseCircuitOf = (row: CircuitRow): StructureCircuit<Activity> => ({
     id: row.id,
     repeatCount: row.repeat_count,
     nature: row.nature,
     ...formatField(row),
     ...originModelField(row),
     ...(row.name !== undefined && row.name !== null ? { name: row.name } : {}),
+    // D-638 (réponse de Hermann du 03/12/2026, « Valeur propre au Circuit ») : repos entre les tours du Circuit standard (migration 046),
+    // relu dans le brouillon d'édition et l'instantané. Absent (ancienne forme, `NULL`) : rien n'est porté, la règle Q8 s'applique.
     exercises: inRankOrder(activitiesByContainer.get(row.id) ?? []).map((activity, rank) =>
       toActivity(activity, movements, "IN_TOUR", rank),
     ),
   });
+  const circuitOf = (row: CircuitRow): StructureCircuit<Activity> => {
+    const circuit = baseCircuitOf(row);
+    return circuit.format === undefined ? { ...circuit, ...ownCircuitRecovery(row.recovery_seconds, circuit.exercises) } : circuit;
+  };
 
   type Ranked = { readonly position: number; readonly element: StructureElement<Activity> };
   const main: Ranked[] = [

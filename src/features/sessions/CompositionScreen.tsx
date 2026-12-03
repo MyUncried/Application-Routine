@@ -57,7 +57,9 @@ import {
   layoutCircuitCountOutcome,
   layoutCycleCountOutcome,
   prepareLayoutNatureChange,
+  CIRCUIT_RECOVERY_SECONDS_MAX,
   setLayoutCircuitFormatSetting,
+  setLayoutCircuitRecovery,
   toggleEnvelopeDesignation,
   wrapSpansInContainers,
   type EnvelopeEdge,
@@ -203,6 +205,8 @@ import {
   type LayoutShiftPiece,
 } from "@/features/sessions/layoutDragShifts";
 import { CycleHeader } from "@/features/sessions/CycleHeader";
+import { CircuitRestLine } from "@/features/sessions/CircuitRestLine";
+import { circuitRestBetweenRounds } from "@/domain/sessions/formatObjectConversion";
 import { sessionNamePromptShown } from "@/domain/sessions/sessionNaming";
 import { canonicalSessionNameKey } from "@/domain/sessions/validation";
 import {
@@ -2684,6 +2688,8 @@ export function CompositionScreen({ sessionId = null, modal = false }: Compositi
       Keyboard.dismiss();
       if (!changed) return;
       if (target.kind === "carrier") updateDraft((draftNow) => setLayoutCircuitFormatSetting(draftNow, target.circuitId, target.setting, next));
+      // D-638 (Hermann, 03/12/2026, « Valeur propre au Circuit ») : repos entre les tours du Circuit.
+      else if (target.kind === "circuitRecovery") updateDraft((draftNow) => setLayoutCircuitRecovery(draftNow, target.circuitId, next ?? 0));
       else updateDraft(target.kind === "countdown" ? { initialCountdownSeconds: next ?? 0 } : { finalPhaseSeconds: next ?? 0 });
     },
     [setDurationEntry, updateDraft],
@@ -2727,6 +2733,20 @@ export function CompositionScreen({ sessionId = null, modal = false }: Compositi
       // Décision de Hermann du 06/11/2026 (constat c) : durée saisie au clavier, avec le libellé du réglage.
       label: strings.screens.composition.carrier.durationLabels[setting],
       durationMin: 1,
+    });
+  };
+  /** D-638 (DSF §1 ; Hermann, 03/12/2026) : toucher de la ligne « Repos entre les tours » — saisie en place, comme la durée d'un Circuit porteur. */
+  const handleEditCircuitRecovery = (circuit: StructureCircuit<SessionDraftExercise>) => {
+    const seconds = circuitRestBetweenRounds(circuit);
+    if (seconds === null) return;
+    openDurationEntry({
+      target: { kind: "circuitRecovery", circuitId: circuit.id },
+      seconds,
+      value: seconds,
+      allowsNone: false,
+      label: strings.screens.composition.circuit.restBetweenRounds,
+      durationMin: 0,
+      durationMax: CIRCUIT_RECOVERY_SECONDS_MAX,
     });
   };
   const durationScrollBy = (delta: number) => bodyScrollRef.current?.scrollTo({ y: Math.max(0, bodyOffsetRef.current + delta), animated: true });
@@ -5116,6 +5136,8 @@ export function CompositionScreen({ sessionId = null, modal = false }: Compositi
             onCircuitCount={handleLayoutCircuitCount}
             onEditCarrierDuration={handleEditCarrierDuration}
             carrierDurationEditor={(circuitId) => durationEditorFor({ kind: "carrier", circuitId })}
+            onEditCircuitRecovery={handleEditCircuitRecovery}
+            circuitRecoveryEditor={(circuitId) => durationEditorFor({ kind: "circuitRecovery", circuitId })}
             emomOverflowIds={emomOverflowIds}
             circuitActions={circuitActions}
             onCycleCount={handleLayoutCycleCount}
@@ -8497,6 +8519,10 @@ type LayoutRenderContext = {
   readonly onEditCarrierDuration: (circuit: StructureCircuit<SessionDraftExercise>) => void;
   /** 08/11/2026 : case de saisie en place de la durée du Circuit `circuitId`, s'il est en saisie. */
   readonly carrierDurationEditor: (circuitId: string) => React.ReactNode | undefined;
+  /** D-638 (Hermann, 03/12/2026) : toucher de la ligne « Repos entre les tours » d'un Circuit. */
+  readonly onEditCircuitRecovery: (circuit: StructureCircuit<SessionDraftExercise>) => void;
+  /** D-638 : case de saisie en place du repos entre les tours du Circuit `circuitId`, s'il est en saisie. */
+  readonly circuitRecoveryEditor: (circuitId: string) => React.ReactNode | undefined;
   /** Décisions de Hermann du 07/11/2026 (EMOM), C12 et réponse 2 : Exercices dont l'intervalle est dépassé (cartes, Circuit et durée de tour en rouge). */
   readonly emomOverflowIds: ReadonlySet<string>;
   /** MAJ 04/11/2026 §6 quinquies et §6 sexies : actions glissées du Circuit replié et saisie de son nom. */
@@ -9551,6 +9577,8 @@ function LayoutCircuitBlock({
   const surfaceFill = collapsedToneFill(tone) ?? formatFill;
   const circuitContainer = useMemo<StopPointContainer>(() => ({ kind: "CIRCUIT", id: circuit.id }), [circuit.id]);
   const inPlacement = context.stops.placement !== null;
+  // D-638 (Hermann, 03/12/2026) : repos entre les tours (`null` : pas de ligne — un tour, ou Circuit qui devient un Format).
+  const restSeconds = circuitRestBetweenRounds(circuit);
   /**
    * Contre-recette n° 5 du 01/11/2026 : hauteur de la ligne des noms du Circuit replié (en-tête replié
    * moins sa ligne), relevée replié ; elle disparaît au déploiement.
@@ -9885,6 +9913,18 @@ function LayoutCircuitBlock({
             />,
           ])}
           <LayoutStopRows container={circuitContainer} position={circuit.exercises.length} gap={CIRCUIT_GAP} frameY={cardsFrameY} context={context} />
+          {/* D-638 (DSF §1 ; Hermann, 03/12/2026, « Valeur propre au Circuit ») : dernière ligne du Circuit de plusieurs tours. */}
+          {restSeconds === null ? null : (
+            <CircuitRestLine
+              value={formatCompactDuration(restSeconds)}
+              railCenterX={RAIL_CENTER_X_IN_COLUMN + CARD_OUTSET}
+              labelInset={SEQUENCE_LABEL_INSET + CARD_OUTSET}
+              onPress={() => context.onEditCircuitRecovery(circuit)}
+              editor={context.circuitRecoveryEditor(circuit.id)}
+              disabled={ghost || inPlacement}
+              testID={`${testID}-rest-between-rounds`}
+            />
+          )}
           </View>
         </Reanimated.View>
       )}
@@ -10431,13 +10471,22 @@ const RENAME_KEYBOARD_MARGIN = spacing[16];
 type DurationEntryTarget =
   | { readonly kind: "countdown" }
   | { readonly kind: "finalPhase" }
-  | { readonly kind: "carrier"; readonly circuitId: string; readonly setting?: "blockSeconds" | "windowSeconds" | "timeCapSeconds" };
+  | { readonly kind: "carrier"; readonly circuitId: string; readonly setting?: "blockSeconds" | "windowSeconds" | "timeCapSeconds" }
+  // D-638 (Hermann, 03/12/2026) : repos entre les tours propre au Circuit.
+  | { readonly kind: "circuitRecovery"; readonly circuitId: string };
 type ScreenDurationEntry = DurationEntry & {
-  readonly target: DurationEntryTarget & ({ readonly kind: "countdown" | "finalPhase" } | { readonly kind: "carrier"; readonly setting: "blockSeconds" | "windowSeconds" | "timeCapSeconds" });
+  readonly target: DurationEntryTarget &
+    (
+      | { readonly kind: "countdown" | "finalPhase" }
+      | { readonly kind: "carrier"; readonly setting: "blockSeconds" | "windowSeconds" | "timeCapSeconds" }
+      | { readonly kind: "circuitRecovery" }
+    );
 };
 function sameDurationTarget(a: DurationEntryTarget, b: DurationEntryTarget): boolean {
   if (a.kind !== b.kind) return false;
-  return a.kind !== "carrier" || (b.kind === "carrier" && a.circuitId === b.circuitId);
+  if (a.kind === "carrier") return b.kind === "carrier" && a.circuitId === b.circuitId;
+  if (a.kind === "circuitRecovery") return b.kind === "circuitRecovery" && a.circuitId === b.circuitId;
+  return true;
 }
 function withCarrierEditor(carrier: CarrierHeader | undefined, editor: React.ReactNode | undefined): CarrierHeader | undefined {
   return carrier === undefined || editor === undefined ? carrier : { ...carrier, editor };

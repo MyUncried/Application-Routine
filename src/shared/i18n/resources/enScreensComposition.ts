@@ -92,6 +92,8 @@ export const enScreensComposition: Pick<FrResource["screens"], "composition"> = 
       },
       // D-638 (ex-D-618 of the docs branch, 02/12/2026): second header line.
       natureLinePrefix: "Sets",
+      // D-638 (Hermann, 03/12/2026): last line of the Circuit, editable duration.
+      restBetweenRounds: "Rest between rounds",
       countAccessibilityLabel: "Number of rounds",
       // PRE-6 (story 7.3, D-442) : boutons − et + du stepper, éléments accessibles distincts du
       // réglage « Nombre de tours ». PRE-9 B.1a : stepper révélé au toucher du nombre (RM-027).
