@@ -3562,4 +3562,5 @@ Décision de Hermann du 03/12/2026, classe B (énoncé textuel).
 
 - **D-628.** Lorsqu'un format est choisi, il est posé sur la composition, déplié, et il fait alors définir ses paramètres globaux, choisir les mouvements, puis définir leurs paramètres, dans la composition, sans en sortir.
 - S'applique à tous les formats posés depuis la Composition. Les écrans de référence sont ceux de la rangée des écrans de Composition (format déplié, exercice déplié, création d'un format). Complète D-627 (carte dépliée dans la liste). Les règles, calculs et le stockage des formats sont inchangés.
+- **Choix des mouvements depuis la carte de format (précision du 03/12/2026).** Depuis la carte du format déplié, la modale de sélection d'un ou plusieurs mouvements s'ouvre et le choix se fait **strictement de la même manière** que dans l'écran de sélection existant. À la sélection, la modale se ferme et le ou les tableaux de mouvements du format, dans la composition, sont mis à jour. Simple adaptation de l'écran existant : aucune règle de sélection nouvelle.
 

@@ -45,3 +45,5 @@ Les écrans de Composition du Prototype MVP sont la cible à développer tels qu
 
 Lorsqu'un format est choisi, il est posé sur la composition, déplié ; il fait alors définir ses paramètres globaux, choisir les mouvements puis définir leurs paramètres, dans la composition, sans en sortir.
 
+Choix des mouvements depuis la carte de format : la modale de sélection d'un ou plusieurs mouvements s'ouvre et le choix se fait strictement de la même manière que dans l'écran de sélection existant ; à la sélection, la modale se ferme et le ou les tableaux de mouvements du format, dans la composition, sont mis à jour.
+
