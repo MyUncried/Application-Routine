@@ -77,7 +77,9 @@ export function FormatCard({
   const t = strings.screens.composition.formatCard;
   const tint = formatModelColors(model).background;
   return (
-    <View style={[styles.card, expanded ? { backgroundColor: tint } : null]} testID={testID}>
+    // Hermann, 03/12/2026 (affichage) : « Lorsque la carte d'un format est repliée, la couleur du fond doit rester celle de la couleur
+    // du format » — teinte du format repliée comme dépliée [auparavant : fond blanc replié (`rowCollapsed`)].
+    <View style={[styles.card, { backgroundColor: tint }]} testID={testID}>
       <Pressable
         onPress={onPress}
         onLongPress={onLongPress}
@@ -85,7 +87,7 @@ export function FormatCard({
         accessibilityLabel={`${title}, ${summary}, ${duration}`}
         accessibilityHint={expanded ? t.collapseHint : t.expandHint}
         accessibilityState={{ expanded }}
-        style={[styles.row, expanded ? null : styles.rowCollapsed]}
+        style={styles.row}
         testID={`${testID}-row`}
       >
         <FormatModelThumbnail model={model} testID={`${testID}-thumbnail`} />
