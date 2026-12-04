@@ -31,7 +31,8 @@ import { cloneElementFormat, FORMAT_RULES_VERSION, type ElementFormat, type Sess
 import { composedViolations, type ComposedStructure } from "./formatObject";
 import { formatToLegacy, legacyConversionBlocks, legacyToFormatStructure } from "./formatObjectConversion";
 import { normalizedGuidance, type SessionGuidance } from "./sessionGuidance";
-import { mapStructure, type SessionStructure, type StructureCircuit, type StructureElement } from "./structure";
+import { mapStructure, type SessionStructure, type StructureCircuit, type StructureElement, type StructureNestedFormat } from "./structure";
+import { circuitAsNestedFormat } from "./nestedFormats";
 
 /**
  * Version de l'instantané dans la structure actuelle (`createSessionSnapshot`, lu par les écrans d'avant et de fin de séance et par
@@ -127,6 +128,10 @@ export function createSessionSnapshot(session: StructuredSession): SessionSnapsh
       // MAJ 04/11/2026 §6 quinquies : nom du Circuit figé avec la Séance.
       ...((circuit.name ?? null) !== null ? { name: circuit.name } : {}),
       exercises: circuit.exercises,
+      // D-631 (étape 4) : Formats posés dans le Circuit (cartes complètes, mêmes champs recopiés).
+      ...(circuit.formats !== undefined && circuit.formats.length > 0
+        ? { formats: circuit.formats.map((nested: StructureNestedFormat<SessionSnapshotExercise>) => circuitAsNestedFormat(circuitOf(nested))) }
+        : {}),
     };
   };
   const elements = mapped.elements.map((element): StructureElement<SessionSnapshotExercise> => {

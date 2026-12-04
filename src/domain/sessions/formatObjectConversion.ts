@@ -84,6 +84,7 @@ import {
   type StructureFormat,
 } from "./formatObject";
 import { circuitRoleOf, isElementFormatKey, type ElementFormat, type ElementFormatKey, type FormatSettings } from "./formats";
+import { circuitAsNestedFormat, nestedFormatAnchoredBy, nestedFormatAsCircuit } from "./nestedFormats";
 import { mapStructure, type SessionStructure, type StructureCircuit, type StructureCycleMember, type StructureElement, type StructureStopPointLocation } from "./structure";
 
 /** Exercice convertible : identité, Format éventuel, Récupération, séries. */
@@ -352,8 +353,33 @@ function standardCircuit<E extends ConvertibleExercise>(circuit: StructureCircui
     // Recette du 04/12/2026 (Hermann, point 3) : aucune valeur héritée — sans valeur du Circuit, aucun repos entre les tours.
     // [Repli sur la Récupération du dernier exercice — remplacé le 04/12/2026.]
     recoverySeconds: circuit.recoverySeconds ?? null,
-    members: circuit.exercises.map(memberOf),
+    members: circuit.exercises.flatMap((exercise) => nestedMemberOf(circuit, exercise) ?? [memberOf(exercise)]),
   };
+}
+
+/**
+ * D-631 : Format posé dans un Circuit (carte de format portée par `circuit.formats`, ancrée sur `exercise`) → membre `FORMAT` du
+ * circuit, avec l'identité de la carte. `null` : `exercise` n'est pas une ancre. Une carte qui ne devient pas un Format (circuit
+ * standard, AMRAP à blocs : jamais admise dans un Circuit) garde ses mouvements comme membres du circuit.
+ */
+function nestedMemberOf<E extends ConvertibleExercise>(circuit: StructureCircuit<E>, exercise: E): ComposedCircuitMember<E>[] | null {
+  const nested = nestedFormatAnchoredBy(circuit, exercise);
+  if (nested === null) return null;
+  const converted = circuitToComposed(nestedFormatAsCircuit(nested));
+  if (converted.kind === "FORMAT") return [{ kind: "FORMAT", format: converted.format }];
+  // Carte d'un format à un seul mouvement (circuit d'origine format dont le mouvement porte le format) : exercice formaté, gardé
+  // comme objet Format avec l'identité de sa carte (nom du modèle, nom).
+  const only = nested.exercises.length === 1 ? nested.exercises[0]! : null;
+  if (only !== null && isFormatted(only)) {
+    return [{ kind: "FORMAT", format: { ...exerciseToFormat(only), id: nested.id, ...optionalFields(nested), originModel: nested.originModel ?? only.format!.key as ElementFormatKey } }];
+  }
+  return nested.exercises.map(memberOf);
+}
+
+/** D-631 : la carte `circuit` (Circuit d'origine format, ancien modèle) est-elle un format à identité propre (objet Format) ? */
+export function cardIsFormatObject<E extends ConvertibleExercise>(circuit: StructureCircuit<E>): boolean {
+  if (circuitToComposed(circuit).kind === "FORMAT") return true;
+  return (circuit.format ?? null) === null && circuit.exercises.length === 1 && isFormatted(circuit.exercises[0]!);
 }
 
 function carrierToComposed<E extends ConvertibleExercise>(circuit: StructureCircuit<E>, carried: ElementFormat & { readonly key: ElementFormatKey }): Converted<E> {
@@ -565,7 +591,10 @@ function lowerCircuit<E extends ConvertibleExercise>(circuit: ComposedCircuit<E>
   const formats = circuit.members.flatMap((member) => (member.kind === "FORMAT" ? [member.format] : []));
   // AMRAP à blocs (D-619, Q5) : circuit groupé contenant un seul AMRAP issu d'un circuit → circuit porteur de N blocs.
   const single = formats.length === 1 && circuit.members.length === 1 ? formats[0]! : null;
-  if (circuit.nature === "TOURS" && single !== null && single.format.key === "AMRAP" && !isExerciseBornFormat(single)) {
+  // D-631 : seul le circuit de blocs issu d'une carte AMRAP (reconnaissance, migration 046 : il garde le modèle d'origine de la carte)
+  // — un Circuit créé autour d'un AMRAP (sans modèle d'origine) garde l'AMRAP comme Format dans ce Circuit.
+  const fromCard = (circuit.originModel ?? null) !== null;
+  if (circuit.nature === "TOURS" && single !== null && single.format.key === "AMRAP" && !isExerciseBornFormat(single) && (fromCard || single.id === blockFormatId(circuit.id))) {
     const settings = defined({ blockSeconds: numberSetting(single.format.settings, "durationSeconds"), restBetweenBlocksSeconds: circuit.recoverySeconds ?? 0 });
     return { ...base, format: { ...single.format, settings }, exercises: single.members, ...optionalFields(circuit) };
   }
@@ -575,7 +604,14 @@ function lowerCircuit<E extends ConvertibleExercise>(circuit: ComposedCircuit<E>
     circuit.repeatCount === 1 &&
     formats.length > 0 &&
     formats.length === circuit.members.length &&
-    formats.every((format) => format.format.key === "FOR_TIME" && format.members.length === 1 && (format.originModel ?? null) !== null)
+    // D-631 : seulement le circuit issu d'une carte For time (il garde son modèle d'origine), jamais un Circuit créé autour de formats.
+    formats.every(
+      (format) =>
+        format.format.key === "FOR_TIME" &&
+        format.members.length === 1 &&
+        (format.originModel ?? null) !== null &&
+        (fromCard || format.id === exerciseFormatId(format.members[0]!.id)),
+    )
   ) {
     const first = formats[0]!;
     const settings = defined({
@@ -584,15 +620,29 @@ function lowerCircuit<E extends ConvertibleExercise>(circuit: ComposedCircuit<E>
     });
     return { ...base, repeatCount: formatRoundsOf(first), format: { ...first.format, settings }, exercises: formats.map((format) => format.members[0]!), ...optionalFields(circuit) };
   }
+  const nested: StructureCircuit<E>[] = [];
   const exercises = circuit.members.flatMap((member): E[] => {
     if (member.kind === "EXERCISE") return [member.exercise];
     if (isExerciseBornFormat(member.format)) return [formatToExercise(member.format)];
-    unavailable.push(member.format.id);
-    return member.format.members.slice();
+    // D-631 (étape 4) : un Format issu d'une carte est posé dans le Circuit (ancre + carte dans `formats`) ; seul un circuit alterné
+    // le refuse encore (D-620). [Refus « disponible après la mise à jour du moteur » — remplacé le 04/12/2026.]
+    const lowered = lowerFormat(member.format);
+    if (circuit.nature !== "TOURS" || lowered.kind !== "CIRCUIT" || lowered.circuit.exercises.length === 0) {
+      unavailable.push(member.format.id);
+      return member.format.members.slice();
+    }
+    nested.push(lowered.circuit);
+    return [lowered.circuit.exercises[0]!];
   });
   // D-638 (Hermann, 03/12/2026, « Valeur propre au Circuit ») : le repos entre les tours du Circuit passe dans l'ancien modèle (brouillon
   // d'édition, instantané) quand il diffère de la règle Q8 ; sinon rien n'est porté (aller-retour exact conservé, voir `ownCircuitRecovery`).
-  return { ...base, exercises, ...optionalFields(circuit), ...ownCircuitRecovery(circuit.recoverySeconds, exercises) };
+  return {
+    ...base,
+    exercises,
+    ...optionalFields(circuit),
+    ...ownCircuitRecovery(circuit.recoverySeconds, exercises),
+    ...(nested.length > 0 ? { formats: nested.map(circuitAsNestedFormat) } : {}),
+  };
 }
 
 /** Modèle cible → ancien modèle (voir l'en-tête) ; Points d'arrêt inchangés. */

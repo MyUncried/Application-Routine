@@ -94,6 +94,7 @@ import { TimelineFrame } from "@/features/sessions/FormatTimelineFrame";
 import { emomIntervalsOf } from "@/domain/sessions/emomIntervals";
 import { circuitOfExercise, currentLayout } from "@/domain/sessions/layoutOperations";
 import { structureCircuits } from "@/domain/sessions/structure";
+import { withNestedFormatCircuits } from "@/domain/sessions/nestedFormats";
 import type { MovementChoice } from "@/features/activities/ActivityDefinitionService";
 import { useActivityDefinitionService } from "@/features/activities/ActivityDefinitionServiceContext";
 import { KeyboardAccessoryBar } from "@/features/activities/KeyboardAccessoryBar";
@@ -568,7 +569,8 @@ export function FormatModelScreen({ stage: initialStage, model: chosenModel, onC
     const circuitId = inline !== undefined ? inline.circuitId : typeof params.circuitId === "string" ? params.circuitId : null;
     // Disposition courante (y compris une Séance représentable dans l'ancien modèle à Circuit unique).
     const structure = currentLayout(sessionDraft.draft, () => "layout");
-    const circuit = circuitId === null ? undefined : structureCircuits(structure).find((item) => item.id === circuitId);
+    // D-631 (étape 4) : carte de format posée dans un Circuit comprise.
+    const circuit = circuitId === null ? undefined : withNestedFormatCircuits(structureCircuits(structure)).find((item) => item.id === circuitId);
     if (circuitId === null || circuit === undefined) return null;
     const exercises = circuit.exercises.flatMap((id) => sessionDraft.draft.exercises.filter((exercise) => exercise.id === id));
     return { circuitId, opened: modelStateOfCircuit(routeModel, { ...circuit, exercises }) };

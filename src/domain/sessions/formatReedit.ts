@@ -34,6 +34,7 @@ import {
 import { currentLayout, withLayout } from "./layoutOperations";
 import type { SessionDraft, SessionDraftExercise } from "./SessionDraft";
 import { structureCircuits, type StructureCircuit, type StructureElement } from "./structure";
+import { replaceNestedFormat, withNestedFormatCircuits } from "./nestedFormats";
 
 /** État du formulaire reconstruit depuis le Circuit. */
 export type ModelReeditState = {
@@ -335,7 +336,8 @@ export function applyDelta<T>(current: T, before: T, after: T): T {
  */
 export function applyModelReedit(draft: SessionDraft, circuitId: string, opened: ModelReeditState, edited: ModelReeditState, newId: () => string): SessionDraft {
   const layout = currentLayout(draft, newId);
-  const circuit = structureCircuits(layout).find((item) => item.id === circuitId);
+  // D-631 (étape 4) : la carte peut être posée dans un Circuit (modification en place d'un Format imbriqué).
+  const circuit = withNestedFormatCircuits(structureCircuits(layout)).find((item) => item.id === circuitId);
   if (circuit === undefined) return draft;
   const fixedId = () => "reedit";
   const before = buildModelElements(opened.model, opened.answers, opened.movements, fixedId);
@@ -383,7 +385,7 @@ export function applyModelReedit(draft: SessionDraft, circuitId: string, opened:
   };
   const { format: _format, ...withoutFormat } = nextCircuit;
   const withFormat: StructureCircuit<string> = circuitPatch?.format ? { ...withoutFormat, format: circuitPatch.format } : withoutFormat;
-  const visit = (item: StructureCircuit<string>) => (item.id === circuitId ? withFormat : item);
+  const visit = (item: StructureCircuit<string>) => (item.id === circuitId ? withFormat : replaceNestedFormat(item, circuitId, () => withFormat));
   const exercises = [
     ...draft.exercises.filter((exercise) => !removed.has(exercise.id) && !afterById.has(exercise.id)),
     ...updated.map((exercise) => ({ ...exercise, structuralPosition: "BEFORE_TOUR" as const })),

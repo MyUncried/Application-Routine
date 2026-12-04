@@ -12,6 +12,7 @@ import { circuitOfExercise, insertExerciseInLayout, settleLayoutCircuitMembershi
 import { isEditedAsLegacy, computeStructureDuration, structureExercises, type SessionStructure, type StructureCircuit, type StructureCycleMember, type StructureElement, type StructureStopPointLocation } from "@/domain/sessions/structure";
 import type { SessionDraft, SessionDraftExercise } from "@/domain/sessions/SessionDraft";
 import { formatSessionDurationEstimate } from "@/features/sessions/compositionPresentation";
+import { mapCircuitMembers } from "@/domain/sessions/nestedFormats";
 
 export type ResolvedLayout = SessionStructure<SessionDraftExercise, StructureStopPointLocation>;
 export type ResolvedLayoutElement = StructureElement<SessionDraftExercise>;
@@ -47,7 +48,8 @@ export function resolveRichLayout(draft: Pick<SessionDraft, "structure" | "exerc
       case "EXERCISE":
         return resolve([element.exercise]).map((exercise) => ({ kind: "EXERCISE", exercise }));
       case "CIRCUIT":
-        return [{ kind: "CIRCUIT", circuit: { ...element.circuit, exercises: resolve(element.circuit.exercises) } }];
+        // D-631 : mouvements des Formats posés dans le Circuit compris.
+        return [{ kind: "CIRCUIT", circuit: mapCircuitMembers(element.circuit, (id) => resolve([id])[0] ?? null) }];
       case "CYCLE":
         return [
           {
@@ -56,7 +58,7 @@ export function resolveRichLayout(draft: Pick<SessionDraft, "structure" | "exerc
               ...element.cycle,
               members: element.cycle.members.flatMap((member): StructureCycleMember<SessionDraftExercise>[] =>
                 member.kind === "CIRCUIT"
-                  ? [{ kind: "CIRCUIT" as const, circuit: { ...member.circuit, exercises: resolve(member.circuit.exercises) } }]
+                  ? [{ kind: "CIRCUIT" as const, circuit: mapCircuitMembers(member.circuit, (id) => resolve([id])[0] ?? null) }]
                   : resolve([member.exercise]).map((exercise) => ({ kind: "EXERCISE" as const, exercise })),
               ),
             },

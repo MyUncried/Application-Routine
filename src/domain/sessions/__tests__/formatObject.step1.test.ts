@@ -289,11 +289,13 @@ describe("abaissement à la frontière (stockage, moteur) — aller-retour exact
       elements: [{ kind: "CIRCUIT", circuit: { id: "g", nature: "TOURS", repeatCount: 2, recoverySeconds: 60, members: [{ kind: "FORMAT", format: amrap }, { kind: "FORMAT", format: emom }] } }],
       stopPoints: [],
     };
-    expect(formatToLegacy(structure)).toEqual({ status: "UNAVAILABLE", formatIds: [amrap.id, emom.id] });
-    expect(formatsAwaitingEngine(structure)).toEqual([amrap.id, emom.id]);
+    // Étape 4 (D-631, 04/12/2026) : le Format est posé dans le circuit de la disposition des écrans (`StructureCircuit.formats`).
+    // [« UNAVAILABLE », formats en attente du moteur et durée `null` — remplacé le 04/12/2026.]
+    expect(formatToLegacy(structure).status).toBe("LOWERED");
+    expect(formatsAwaitingEngine(structure)).toEqual([]);
     // [« refusé (ENGINE_UPDATE_REQUIRED) » — remplacé le 02/12/2026, étape 3 : le moteur joue un Format dans un circuit groupé.]
     expect(composedConfigurationValidity(structure)).toEqual({ status: "valid" });
-    expect(computeComposedStructureDuration(structure)).toBeNull();
+    expect(computeComposedStructureDuration(structure)).not.toBeNull();
   });
 
   it("durée : la même que celle de l'ancienne forme, pour chaque sortie des constructeurs", () => {
@@ -487,9 +489,11 @@ describe("D-622 rebranché sur le Format conteneur (entrée, sortie libre, Forma
     const into = applied(moveComposedItem(draft, { kind: "FORMAT", id: amrap!.id }, { container: { kind: "CIRCUIT", id: tabata!.id }, index: 1 }, newId));
     const circuit = into.structure.elements.find((element) => element.kind === "CIRCUIT" && element.circuit.id === tabata!.id);
     expect(circuit?.kind === "CIRCUIT" && circuit.circuit.members[1]).toMatchObject({ kind: "FORMAT", format: { id: amrap!.id } });
+    // Étape 4 (D-631, 04/12/2026) : la carte est représentable dans un circuit, mais son déplacement par glisser vers un circuit n'est pas
+    // livré (création du Circuit autour du format seulement) : refus d'imbrication existant. [« ENGINE_UPDATE_REQUIRED » — remplacé.]
     expect(moveComposedItem(draft, { kind: "FORMAT", id: deathBy!.id }, { container: { kind: "CIRCUIT", id: tabata!.id }, index: 0 }, newId)).toEqual({
       status: "REFUSED",
-      reason: "ENGINE_UPDATE_REQUIRED",
+      reason: "NESTING",
     });
   });
 

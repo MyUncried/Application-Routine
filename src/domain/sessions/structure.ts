@@ -42,6 +42,7 @@ import {
 import { isCircuitNature, type CircuitNature } from "./circuit";
 import type { FormatModelKey } from "./formatModels";
 import type { ElementFormat } from "./formats/elementFormat";
+import { circuitAllExercises, circuitMemberViews, mapCircuitMembers, nestedFormatAsCircuit } from "./nestedFormats";
 import type { StructuralPosition } from "./Session";
 
 /** Borne du compte d'un Circuit, inchangée (D-058). */
@@ -92,7 +93,24 @@ export type StructureCircuit<E> = {
    * Q8 s'applique (Récupération du dernier exercice). `null` : aucun repos enregistré. Sans effet sur un Circuit porteur d'un Format.
    */
   readonly recoverySeconds?: number | null;
+  /**
+   * D-631 (Hermann, 04/12/2026, « Option complète » : étape 4 du lot « Format objet ») : **Formats posés dans ce Circuit** (objets
+   * Format, cartes de la Composition). Chacun est représenté dans `exercises` par son premier mouvement (son **ancre**, à la place de
+   * la carte) et porte ici tous ses mouvements avec son identité (Circuit porteur ou modèle d'origine de la carte). Un circuit ne
+   * contient jamais un autre circuit : seul un Format y entre (`nestedFormats.ts`). Absent : aucun.
+   */
+  // Type des mouvements volontairement ouvert : un Circuit recopié avec d'autres exercices (`{ ...circuit, exercises }`) reste
+  // assignable ; les transformations passent par `mapCircuitMembers` (nestedFormats.ts), qui transforme aussi les Formats, et la
+  // lecture par `nestedFormatsOf` (typée).
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  readonly formats?: readonly StructureNestedFormat<any>[];
 };
+
+/**
+ * D-631 : Format posé dans un Circuit — la carte de format (Circuit porteur ou Circuit d'origine format de l'ancien modèle) avec
+ * tous ses mouvements ; `exercises[0]` est son ancre dans le Circuit qui le contient.
+ */
+export type StructureNestedFormat<E> = Omit<StructureCircuit<E>, "formats" | "recoverySeconds">;
 
 /** Membre d'un Cycle (D-451) : Exercice direct ou Circuit. */
 export type StructureCycleMember<E> =
@@ -152,7 +170,8 @@ export function cycleCircuits<E>(cycle: StructureCycle<E>): readonly StructureCi
 
 /** Exercices d'un Cycle, directs et de ses Circuits, chacun une fois, dans l'ordre. */
 export function cycleExercises<E>(cycle: StructureCycle<E>): readonly E[] {
-  return cycle.members.flatMap((member) => (member.kind === "CIRCUIT" ? member.circuit.exercises : [member.exercise]));
+  // D-631 : mouvements des Formats posés dans un Circuit compris.
+  return cycle.members.flatMap((member) => (member.kind === "CIRCUIT" ? circuitAllExercises(member.circuit) : [member.exercise]));
 }
 
 /** Circuits de la structure, Cycles compris, dans l'ordre d'affichage. */
@@ -186,7 +205,8 @@ export function structureExercises<E>(structure: Pick<SessionStructure<E>, "elem
         exercises.push(element.exercise);
         break;
       case "CIRCUIT":
-        exercises.push(...element.circuit.exercises);
+        // D-631 : mouvements des Formats posés dans le Circuit compris.
+        exercises.push(...circuitAllExercises(element.circuit));
         break;
       case "CYCLE":
         exercises.push(...cycleExercises(element.cycle));
@@ -217,7 +237,8 @@ export function mapStructure<E, F, P extends StructureStopPointLocation>(
   structure: SessionStructure<E, P>,
   map: (exercise: E) => F,
 ): SessionStructure<F, P> {
-  const circuitOf = (circuit: StructureCircuit<E>): StructureCircuit<F> => ({ ...circuit, exercises: circuit.exercises.map(map) });
+  // D-631 : les Formats posés dans un Circuit sont transformés avec lui.
+  const circuitOf = (circuit: StructureCircuit<E>): StructureCircuit<F> => mapCircuitMembers(circuit, map);
   return {
     elements: structure.elements.map((element): StructureElement<F> => {
       switch (element.kind) {
@@ -259,6 +280,14 @@ function circuitContributions<E extends ActivityDurationFacts>(
   const carried = carrierCircuitDuration(circuit);
   if (carried !== null) {
     return [{ result: carried, multiplicity: cycleRepeatCount }];
+  }
+  // D-631 : un Format posé dans le Circuit compte pour sa propre durée, à chaque passage du Circuit.
+  if (circuit.formats !== undefined && circuit.formats.length > 0) {
+    return circuitMemberViews(circuit).flatMap((member) =>
+      member.kind === "FORMAT"
+        ? circuitContributions(nestedFormatAsCircuit(member.format), circuit.repeatCount * cycleRepeatCount)
+        : circuitContributions({ ...circuit, formats: undefined, exercises: [member.exercise] }, cycleRepeatCount),
+    );
   }
   switch (circuit.nature) {
     case "TOURS":

@@ -49,6 +49,7 @@ import { currentLayout, withLayout } from "./layoutOperations";
 import type { SessionDraft, SessionDraftExercise } from "./SessionDraft";
 import { computeStructureDuration, type StructureCircuit, type StructureElement } from "./structure";
 import type { SessionDurationResult } from "@/domain/activities/executionCalculations";
+import { mapCircuitMembers } from "./nestedFormats";
 
 export type FormatModelKey = ElementFormatKey | PreconfigurationKey;
 
@@ -1242,7 +1243,7 @@ export function appendModelToDraft(draft: SessionDraft, built: readonly BuiltEle
       case "EXERCISE":
         return { kind: "EXERCISE", exercise: element.exercise.id };
       case "CIRCUIT":
-        return { kind: "CIRCUIT", circuit: { ...element.circuit, exercises: element.circuit.exercises.map((exercise) => exercise.id) } };
+        return { kind: "CIRCUIT", circuit: mapCircuitMembers(element.circuit, (exercise) => exercise.id) };
       default:
         throw new Error("Un modèle ne produit pas de Cycle.");
     }

@@ -27,6 +27,7 @@
 import type { CircuitRole } from "@/domain/sessions/formats/carriers";
 import { circuitAtMemberLimit, circuitAtMemberMinimum } from "@/domain/sessions/circuitMemberLimit";
 import { breaksFixedPassage, type LayoutContainerRef, type LayoutDestination, type LayoutItemRef } from "@/domain/sessions/layoutMoves";
+import { mapCircuitMembers } from "@/domain/sessions/nestedFormats";
 import {
   mapStructure,
   structureCircuits,
@@ -80,7 +81,7 @@ function elementMember<E>(element: StructureElement<E> | StructureCycleMember<E>
     case "CIRCUIT":
       return {
         item: { kind: "CIRCUIT", id: element.circuit.id },
-        circuit: { ...element.circuit, exercises: element.circuit.exercises.map(idOf) },
+        circuit: mapCircuitMembers(element.circuit, idOf),
       };
     case "CYCLE":
       return { item: { kind: "CYCLE", id: element.cycle.id } };

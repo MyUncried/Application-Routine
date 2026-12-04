@@ -51,6 +51,7 @@ import {
 import { emomIntervalsOf } from "./emomIntervals";
 import { plannedWorkOfParameters } from "./formatModels";
 import type { ActivityType } from "./Session";
+import { withNestedFormatCircuits } from "./nestedFormats";
 import {
   structureCircuits,
   structureExercises,
@@ -149,7 +150,9 @@ export function configurationValidity<E extends ValidityExercise>(
   }
 
   const circuitOf = new Map<string, StructureCircuit<E>>();
-  for (const circuit of structureCircuits(structure)) {
+  // D-631 (étape 4) : chaque carte de format posée dans un Circuit est contrôlée comme une carte autonome ; ses mouvements relèvent
+  // de sa carte (parcourue après le Circuit qui la contient).
+  for (const circuit of withNestedFormatCircuits(structureCircuits(structure))) {
     for (const member of circuit.exercises) circuitOf.set(member.id, circuit);
     const carried = circuit.format ?? null;
     if (carried === null) continue;

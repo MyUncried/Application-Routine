@@ -211,6 +211,7 @@ import {
 import { CycleHeader } from "@/features/sessions/CycleHeader";
 import { CircuitRestLine } from "@/features/sessions/CircuitRestLine";
 import { circuitRestBetweenRounds } from "@/domain/sessions/formatObjectConversion";
+import { nestedFormatAnchoredBy, nestedFormatAsCircuit, withNestedFormatCircuits } from "@/domain/sessions/nestedFormats";
 import { sessionNamePromptShown } from "@/domain/sessions/sessionNaming";
 import { canonicalSessionNameKey } from "@/domain/sessions/validation";
 import {
@@ -2678,7 +2679,7 @@ export function CompositionScreen({ sessionId = null, modal = false }: Compositi
       // MAJ 04/11/2026 §4.4 : EMOM dans chaque intervalle — un intervalle commun atteint par la somme du travail prévu des
       // membres (seuil inclusif) est refusé ; la case reste ouverte.
       if (changed && target.kind === "carrier" && target.setting === "windowSeconds" && next !== null) {
-        const circuit = structureCircuits(currentDraftLayout(draftRef.current, () => Crypto.randomUUID())).find((item) => item.id === target.circuitId);
+        const circuit = withNestedFormatCircuits(structureCircuits(currentDraftLayout(draftRef.current, () => Crypto.randomUUID()))).find((item) => item.id === target.circuitId);
         // Décisions de Hermann du 07/11/2026 (EMOM), C11 : contrôle rang par rang (chaque série), pas seulement le premier.
         const workAt = (rank: number) =>
           (circuit?.exercises ?? []).reduce((sum, id) => {
@@ -2817,7 +2818,8 @@ export function CompositionScreen({ sessionId = null, modal = false }: Compositi
   }, []);
   const inlineFormatFor = (circuitId: string): React.ReactNode | undefined => {
     if (inlineFormat !== circuitId) return undefined;
-    const circuit = structureCircuits(currentDraftLayout(draft, () => "layout")).find((item) => item.id === circuitId);
+    // D-631 (étape 4) : carte de format posée dans un Circuit comprise.
+    const circuit = withNestedFormatCircuits(structureCircuits(currentDraftLayout(draft, () => "layout"))).find((item) => item.id === circuitId);
     const model = circuit?.originModel ?? null;
     if (circuit === undefined || !isFormatModelKey(model)) return undefined;
     return (
@@ -3433,14 +3435,14 @@ export function CompositionScreen({ sessionId = null, modal = false }: Compositi
     },
     [autoScroll, clearLayoutHover, closeCircuitControls, setNativeScrollLock],
   );
-  const moveLayoutDrag = useCallback(
-    (translationY: number) => {
   /**
    * Recette iPhone du 04/12/2026 (« soubresaut au déplacement ») : translation affichée de l'élément saisi, bornée pour que son
    * haut (`sourceTop` + translation) ne dépasse pas le haut le plus haut où il peut se poser (`layoutHighestLanding`, mêmes
    * emplacements que la destination) — il ne recouvre plus le Compte à rebours initial et ne saute pas au lâcher. Rendue au
    * geste, qui l'applique à la carte ou au bloc. [Translation du doigt non bornée — remplacé.]
    */
+  const moveLayoutDrag = useCallback(
+    (translationY: number): number => {
       const current = layoutDragRef.current;
       const layout = richLayoutRef.current;
       if (current === null || layout === null) return translationY;
@@ -3454,12 +3456,12 @@ export function CompositionScreen({ sessionId = null, modal = false }: Compositi
       retargetLayoutDrag(current, shown);
       // Recette n° 2 : la place visée s'ouvre, celle de l'élément saisi se referme (registre animé).
       refreshLayoutShifts();
+      return shown;
     },
     [refreshLayoutShifts, retargetLayoutDrag],
-      return shown;
   );
   const endLayoutDrag = useCallback(
-    (translationY: number): number => {
+    (translationY: number) => {
       moveLayoutDrag(translationY);
       const current = layoutDragRef.current;
       layoutDragRef.current = null;
@@ -6489,7 +6491,8 @@ function EnvelopeFrame({
   const isDesignated = placement !== null;
   const t = strings.screens.composition.envelope;
   const label = (
-    target.kind === "CIRCUIT"
+    // D-631 (étape 4) : une carte de format désignée pour un Circuit se lit comme un élément du Circuit.
+    target.kind === "CIRCUIT" && envelope.container === "CYCLE"
       ? t.circuitInCycleAccessibilityLabel
       : envelope.container === "CIRCUIT"
         ? t.exerciseInCircuitAccessibilityLabel
@@ -9470,6 +9473,92 @@ function LayoutCircuitCard({
   );
 }
 
+/**
+ * D-631 (Hermann, 04/12/2026 ; étape 4 du lot « Format objet ») : carte de format posée dans un Circuit — à la place de son ancre,
+ * la carte de format de la Composition (`FormatCard`, comme au niveau Séance) : nom du modèle, résumé, durée, réglage de durée,
+ * dépliage et modification en place (même hôte `FormatModelScreen`), barre de déroulé en mode « Déroulé » (Figma « Format EMOM
+ * déplié dans un circuit » `13531:24564`). Glisser à gauche : Supprimer (la carte et ses mouvements).
+ */
+function LayoutNestedFormatCard({
+  anchor,
+  card,
+  context,
+}: {
+  anchor: SessionDraftExercise;
+  card: StructureCircuit<SessionDraftExercise>;
+  context: LayoutRenderContext;
+}) {
+  const motion = useLayoutCardMotion(anchor.id, context);
+  const swipeX = useRef(new Animated.Value(0)).current;
+  const model = card.originModel as FormatModelKey;
+  const expanded = context.inlineFormatFor(card.id);
+  const testID = `composition-layout-nested-format-${card.id}`;
+  const actions = context.circuitActions;
+  const carrier = withCarrierEditor(
+    carrierHeaderOf(card, () => context.onEditCarrierDuration(card), card.format?.key === "EMOM" && card.exercises.some((member) => context.emomOverflowIds.has(member.id))),
+    context.carrierDurationEditor(card.id),
+  );
+  const setting =
+    carrier?.duration == null || carrier.onPressDuration === undefined
+      ? {}
+      : {
+          setting: {
+            text: carrier.duration.text,
+            onPress: carrier.onPressDuration,
+            ...(carrier.editor !== undefined ? { editor: carrier.editor } : {}),
+            ...(carrier.durationAccessibilityLabel !== undefined ? { accessibilityLabel: carrier.durationAccessibilityLabel } : {}),
+          },
+        };
+  return (
+    <CardMotionBlock mode={motion.mode} gap={CIRCUIT_GAP} onDone={motion.onDone} testID={`composition-layout-card-motion-${anchor.id}`}>
+      <View style={styles.formatCardOutset} testID={testID}>
+        <FormatCard
+          model={model}
+          title={card.name ?? circuitDisplayTitle(card) ?? formatModelName(model, card.exercises.length)}
+          summary={formatCardSummary(model, card)}
+          duration={formatLayoutDuration([{ kind: "CIRCUIT", circuit: card }])}
+          {...setting}
+          expanded={expanded !== undefined}
+          onPress={() => {
+            if (actions.revealedId === card.id) actions.onReveal(null);
+            else context.onToggleFormat(card.id);
+          }}
+          timeline={
+            context.view === "TIMELINE" ? (
+              <CircuitFormatTimeline circuit={card} testID={`${testID}-timeline`} containerStyle={[styles.formatCardTimeline, { backgroundColor: formatModelLightColor(model) }]} />
+            ) : null
+          }
+          // Recette du 04/12/2026 (remarque e) : seule la ligne de synthèse glisse, comme la carte d'un exercice libre.
+          wrapRow={(row) => (
+            <SwipeActionsRow
+              actions={[{ key: "delete", label: strings.screens.composition.circuitActions.delete, backgroundColor: colors.danger, onPress: () => actions.onDelete(card) }]}
+              translation={swipeX}
+              actionWidth={CIRCUIT_SWIPE_ACTION_WIDTH}
+              actionsRadius={CIRCUIT_RADIUS}
+              slideActions
+              nativeGesture
+              revealed={actions.revealedId === card.id}
+              onReveal={() => actions.onReveal(card.id)}
+              onHide={() => actions.onReveal(null)}
+              onPress={() => {
+                if (actions.revealedId === card.id) actions.onReveal(null);
+                else context.onToggleFormat(card.id);
+              }}
+              accessibilityLabel={card.name ?? circuitDisplayTitle(card) ?? formatModelName(model, card.exercises.length)}
+              testID={`${testID}-swipe`}
+            >
+              {row}
+            </SwipeActionsRow>
+          )}
+          testID={`${testID}-format-card`}
+        >
+          {expanded}
+        </FormatCard>
+      </View>
+    </CardMotionBlock>
+  );
+}
+
 /** PRE-9 B.2 : nom d'un Circuit dans le mode enveloppe — « le circuit », ou « le circuit A » (ARB-13). */
 function layoutCircuitName(circuitId: string, letters: ReadonlyMap<string, string>): string {
   const t = strings.screens.composition.envelope;
@@ -10209,6 +10298,10 @@ function LayoutCircuitBlock({
               frameY={cardsFrameY}
               context={context}
             />,
+            // D-631 (étape 4) : l'ancre d'un format posé dans le Circuit est rendue par la carte de ce format.
+            nestedFormatAnchoredBy(circuit, exercise) !== null && isFormatModelKey(nestedFormatAnchoredBy(circuit, exercise)!.originModel ?? null) ? (
+              <LayoutNestedFormatCard key={exercise.id} anchor={exercise} card={nestedFormatAsCircuit(nestedFormatAnchoredBy(circuit, exercise)!)} context={context} />
+            ) : (
             <LayoutCircuitCard
               key={exercise.id}
               exercise={exercise}
@@ -10217,7 +10310,8 @@ function LayoutCircuitBlock({
               rail={rail}
               context={context}
               cardsFrameY={cardsFrameY}
-            />,
+            />
+            ),
           ])}
           <LayoutStopRows container={circuitContainer} position={circuit.exercises.length} gap={CIRCUIT_GAP} frameY={cardsFrameY} context={context} />
           {/* D-638 (DSF §1 ; Hermann, 03/12/2026, « Valeur propre au Circuit ») : dernière ligne du Circuit de plusieurs tours. */}

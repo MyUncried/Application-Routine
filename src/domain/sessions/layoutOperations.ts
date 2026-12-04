@@ -59,6 +59,8 @@ import {
   type StopPointGroupingBoundary,
 } from "./layoutStopPoints";
 import { attach, detach, layoutItemLocation, pruneEmpty, withSettledStopPoints, type LayoutContainerRef } from "./layoutTree";
+import { cardIsFormatObject } from "./formatObjectConversion";
+import { circuitAsNestedFormat, replaceNestedFormat, withNestedFormatCircuits } from "./nestedFormats";
 import type { StructuralPosition } from "./Session";
 import type { SessionDraft, SessionDraftExercise } from "./SessionDraft";
 import type { StopPoint, TourBoundaryChoice } from "./StopPoint";
@@ -108,7 +110,10 @@ function withLayoutCircuit(layout: Layout, circuitId: string, update: (circuit: 
   let changed = false;
   const apply = (circuit: StructureCircuit<string>) => {
     if (circuit.id !== circuitId) {
-      return circuit;
+      // D-631 (étape 4) : carte de format posée dans ce Circuit.
+      const nested = replaceNestedFormat(circuit, circuitId, update);
+      changed ||= nested !== circuit;
+      return nested;
     }
     const next = update(circuit);
     changed ||= next !== circuit;
@@ -138,7 +143,8 @@ function withLayoutCircuit(layout: Layout, circuitId: string, update: (circuit: 
 }
 
 function layoutCircuit(draft: SessionDraft, circuitId: string): StructureCircuit<string> | undefined {
-  return draft.structure === undefined ? undefined : structureCircuits(draft.structure).find((circuit) => circuit.id === circuitId);
+  // D-631 (étape 4) : carte de format posée dans un Circuit comprise.
+  return draft.structure === undefined ? undefined : withNestedFormatCircuits(structureCircuits(draft.structure)).find((circuit) => circuit.id === circuitId);
 }
 
 /** Exercices du Circuit qui suivent N : ceux de type `EXERCISE` (AD-37). */
@@ -172,6 +178,8 @@ export function formattedMemberFits(exercise: SessionDraftExercise, nature: Circ
 function blockedByFormattedMember(draft: SessionDraft, circuit: StructureCircuit<string>, nature: CircuitNature, count: number): boolean {
   // Circuit porteur : ses membres suivent les règles du Format d'origine (§6), pas la matrice §6.1.
   if ((circuit.format ?? null) !== null) return false;
+  // D-631, D-620 : un Format posé dans un Circuit le garde en séries groupées (refus existant des séries alternées).
+  if (nature === "SERIES" && (circuit.formats?.length ?? 0) > 0) return true;
   const inCircuit = followsCount(draft, circuit);
   return draft.exercises.some((exercise) => inCircuit(exercise) && !formattedMemberFits(exercise, nature, count));
 }
@@ -489,10 +497,57 @@ function eligibleExercise(draft: SessionDraft, id: string, container: "CIRCUIT" 
   return container === "CIRCUIT" && formattedMemberFits(exercise, DEFAULT_CIRCUIT_NATURE, 1);
 }
 
-function wrapped(layout: Layout, target: EnvelopeTarget, container: "CIRCUIT" | "CYCLE", newId: string): Layout | null {
+/**
+ * D-631 (Hermann, 04/12/2026) — entrée d'une **carte de format** (Circuit d'origine format posé au niveau Séance ou Cycle) dans un
+ * Circuit. Règle générale, décidée d'après la nature du format, jamais d'après son nom : « un circuit ne contient jamais un autre
+ * circuit » ; un format à un seul mouvement est un exercice formaté et entre ; un format à plusieurs mouvements qui est un circuit
+ * standard n'entre pas ; un format à identité propre entre comme objet Format.
+ * - `FORMAT` : la carte entre telle quelle, objet Format (sa conversion vers le modèle à Formats est un Format) ;
+ * - `EXERCISE` : carte d'un circuit standard à un seul mouvement — son mouvement entre comme exercice ;
+ * - `null` : refusée (circuit standard à plusieurs mouvements, circuit sans origine format, AMRAP à blocs).
+ */
+export function nestedFormatEntry(draft: Pick<SessionDraft, "exercises">, circuit: StructureCircuit<string>): "FORMAT" | "EXERCISE" | null {
+  if ((circuit.originModel ?? null) === null && (circuit.format ?? null) === null) return null;
+  if ((circuit.formats?.length ?? 0) > 0 || circuit.exercises.length === 0) return null;
+  const byId = new Map(draft.exercises.map((exercise) => [exercise.id, exercise]));
+  const exercises = circuit.exercises.flatMap((id) => (byId.has(id) ? [byId.get(id)!] : []));
+  if (exercises.length !== circuit.exercises.length) return null;
+  if (cardIsFormatObject({ ...circuit, exercises })) return "FORMAT";
+  return exercises.length === 1 && (circuit.format ?? null) === null ? "EXERCISE" : null;
+}
+
+/** D-631 : contenu d'un nouveau Circuit apporté par une carte de format admise (`nestedFormatEntry`). */
+function cardMembers(entry: "FORMAT" | "EXERCISE", card: StructureCircuit<string>): Pick<StructureCircuit<string>, "exercises" | "formats"> {
+  return entry === "FORMAT" ? { exercises: [card.exercises[0]!], formats: [circuitAsNestedFormat(card)] } : { exercises: [card.exercises[0]!] };
+}
+
+function wrapped(layout: Layout, target: EnvelopeTarget, container: "CIRCUIT" | "CYCLE", newId: string, draft?: Pick<SessionDraft, "exercises">): Layout | null {
   const circuitAround = (id: string): StructureCircuit<string> => ({ id: newId, repeatCount: 1, nature: DEFAULT_CIRCUIT_NATURE, exercises: [id] });
+  // D-631 : Circuit posé autour d'une carte de format admise.
+  const circuitAroundCard = (card: StructureCircuit<string>): StructureCircuit<string> | null => {
+    const entry = draft === undefined ? null : nestedFormatEntry(draft, card);
+    return entry === null ? null : { id: newId, repeatCount: 1, nature: DEFAULT_CIRCUIT_NATURE, ...cardMembers(entry, card) };
+  };
   let found = false;
   const elements = layout.elements.map((element): StructureElement<string> => {
+    if (container === "CIRCUIT" && target.kind === "CIRCUIT") {
+      if (element.kind === "CIRCUIT" && element.circuit.id === target.id) {
+        const around = circuitAroundCard(element.circuit);
+        if (around === null) return element;
+        found = true;
+        return { kind: "CIRCUIT", circuit: around };
+      }
+      if (element.kind === "CYCLE" && element.cycle.members.some((member) => member.kind === "CIRCUIT" && member.circuit.id === target.id)) {
+        const members = element.cycle.members.map((member): StructureCycleMember<string> => {
+          if (member.kind !== "CIRCUIT" || member.circuit.id !== target.id) return member;
+          const around = circuitAroundCard(member.circuit);
+          if (around === null) return member;
+          found = true;
+          return { kind: "CIRCUIT", circuit: around };
+        });
+        return { kind: "CYCLE", cycle: { ...element.cycle, members } };
+      }
+    }
     if (container === "CIRCUIT" && target.kind === "EXERCISE") {
       if (element.kind === "EXERCISE" && element.exercise === target.id) {
         found = true;
@@ -531,15 +586,20 @@ export function envelopeCandidates(draft: SessionDraft, container: "CIRCUIT" | "
       targets.push({ kind: "EXERCISE", id: element.exercise });
     } else if (container === "CYCLE" && element.kind === "CIRCUIT") {
       targets.push({ kind: "CIRCUIT", id: element.circuit.id });
+    } else if (container === "CIRCUIT" && element.kind === "CIRCUIT" && nestedFormatEntry(draft, element.circuit) !== null) {
+      // D-631 : une carte de format admise (règle générale, d'après la nature du format).
+      targets.push({ kind: "CIRCUIT", id: element.circuit.id });
     } else if (container === "CIRCUIT" && element.kind === "CYCLE") {
       for (const member of element.cycle.members) {
         if (member.kind === "EXERCISE" && eligibleExercise(draft, member.exercise, container)) {
           targets.push({ kind: "EXERCISE", id: member.exercise });
+        } else if (member.kind === "CIRCUIT" && nestedFormatEntry(draft, member.circuit) !== null) {
+          targets.push({ kind: "CIRCUIT", id: member.circuit.id });
         }
       }
     }
   }
-  return targets.filter((target) => wrapped(layout, target, container, "candidate") !== null);
+  return targets.filter((target) => wrapped(layout, target, container, "candidate", draft) !== null);
 }
 
 /**
@@ -556,7 +616,7 @@ export function wrapInContainer(
   if (!envelopeCandidates(draft, container).some((candidate) => candidate.kind === target.kind && candidate.id === target.id)) {
     return draft;
   }
-  const result = wrapped(currentLayout(draft, newContainerId), target, container, newContainerId());
+  const result = wrapped(currentLayout(draft, newContainerId), target, container, newContainerId(), draft);
   return result === null ? draft : withLayout(draft, result);
 }
 
@@ -873,12 +933,23 @@ export function wrapSpansInContainers(
     }
     return result;
   };
-  const circuitOf = (members: readonly (StructureElement<string> | StructureCycleMember<string>)[]): StructureCircuit<string> => ({
-    id: newContainerId(),
-    repeatCount: 1,
-    nature: DEFAULT_CIRCUIT_NATURE,
-    exercises: members.flatMap((member) => (member.kind === "EXERCISE" ? [member.exercise] : [])),
-  });
+  const circuitOf = (members: readonly (StructureElement<string> | StructureCycleMember<string>)[]): StructureCircuit<string> => {
+    // D-631 : une carte de format admise entre comme objet Format (ancre + carte) ou, circuit standard à un mouvement, comme exercice.
+    const parts = members.map((member): Pick<StructureCircuit<string>, "exercises" | "formats"> => {
+      if (member.kind === "EXERCISE") return { exercises: [member.exercise] };
+      if (member.kind !== "CIRCUIT") return { exercises: [] };
+      const entry = nestedFormatEntry(draft, member.circuit);
+      return entry === null ? { exercises: [] } : cardMembers(entry, member.circuit);
+    });
+    const formats = parts.flatMap((part) => part.formats ?? []);
+    return {
+      id: newContainerId(),
+      repeatCount: 1,
+      nature: DEFAULT_CIRCUIT_NATURE,
+      exercises: parts.flatMap((part) => part.exercises),
+      ...(formats.length > 0 ? { formats } : {}),
+    };
+  };
   const session: StopPointContainer = { kind: "SESSION" };
   const elements =
     container === "CIRCUIT"

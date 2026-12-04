@@ -82,6 +82,7 @@ import { validateStructuredSessionInput, type StructureExerciseInput, type Struc
 import { withForTimeSeries } from "./forTimeSeries";
 import { cloneElementFormat, elementFormatsEqual, encodeFormatSettings, type ElementFormat, type SessionOrigin } from "./formats";
 import { normalizeInstruction, normalizeName, validateCreateSessionInput, validateUpdateSessionInput } from "./validation";
+import { mapCircuitMembers } from "./nestedFormats";
 
 /**
  * Mode d'exécution d'un Exercice dans un brouillon : celui du domaine des
@@ -1121,7 +1122,8 @@ function withDraftExercises(
       case "EXERCISE":
         return kept([element.exercise]).map((exercise) => ({ kind: "EXERCISE", exercise }));
       case "CIRCUIT":
-        return [{ kind: "CIRCUIT", circuit: { ...element.circuit, exercises: kept(element.circuit.exercises) } }];
+        // D-631 : mouvements des Formats posés dans le Circuit compris.
+        return [{ kind: "CIRCUIT", circuit: mapCircuitMembers(element.circuit, (id) => inputs.get(id) ?? null) }];
       case "CYCLE":
         return [
           {
@@ -1130,7 +1132,7 @@ function withDraftExercises(
               ...element.cycle,
               members: element.cycle.members.flatMap((member): StructureCycleMember<StructureExerciseInput>[] =>
                 member.kind === "CIRCUIT"
-                  ? [{ kind: "CIRCUIT" as const, circuit: { ...member.circuit, exercises: kept(member.circuit.exercises) } }]
+                  ? [{ kind: "CIRCUIT" as const, circuit: mapCircuitMembers(member.circuit, (id) => inputs.get(id) ?? null) }]
                   : kept([member.exercise]).map((exercise) => ({ kind: "EXERCISE" as const, exercise })),
               ),
             },

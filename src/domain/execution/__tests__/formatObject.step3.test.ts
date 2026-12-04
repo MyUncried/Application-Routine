@@ -271,7 +271,8 @@ const keysOf = (scope: ScopeSpec): readonly string[] =>
 describe("Format dans un circuit groupé (D-620, ENGINE_UPDATE_REQUIRED levé)", () => {
   it("le circuit groupé de Formats n'a pas d'équivalent dans l'ancien modèle, mais se lance", () => {
     const snapshot = v2Of([groupedCircuit(forTime("ft"), 2, 120)]);
-    expect(formatToLegacy(snapshot.structure).status).toBe("UNAVAILABLE");
+    // Étape 4 (D-631, 04/12/2026) : représentable dans la disposition des écrans. [« UNAVAILABLE » — remplacé le 04/12/2026.]
+    expect(formatToLegacy(snapshot.structure).status).toBe("LOWERED");
     expect(() => compileExecutablePlan(snapshot)).not.toThrow();
   });
 
