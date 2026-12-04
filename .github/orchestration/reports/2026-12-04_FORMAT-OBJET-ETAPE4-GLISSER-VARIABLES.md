@@ -74,3 +74,10 @@ Commits sur `recette/agenda-axe-20261124`, non poussés, aucune fusion : vidéos
 Jest complet (`npx jest --maxWorkers=3`) : 566 suites (555 vertes, 9 en échec, 2 ignorées) ; 7 581 tests (7 513 verts, 26 en échec, 42 ignorés). Les 26 échecs sont les préexistants relevés dans `2026-12-04_FORMAT-OBJET-ETAPE4.md` (mêmes 9 suites) ; aucun échec nouveau.
 
 Commits : `3563361cd` (vidéos p et a), puis « Variables », puis le commit du glisser des formats qui contient ce rapport.
+
+## Réponses de Hermann (04/12/2026) aux points À CLARIFIER
+
+1. 2e série ajoutée par Variables : pause et charge reprises de la 1re série — « ok » (comportement livré confirmé).
+2. Circuit qui impose une seule série : « Variables » reste grisé — « Ok » (comportement livré confirmé).
+
+Aucune modification de code ; points clos.
