@@ -8257,44 +8257,7 @@ function CompositionActivityRow({
         </Animated.View>
       ) : null}
 
-      {/* D-642 (DSF §5 ; Hermann, 03/12/2026 : « Oui, dépliage en place ») : carte dépliée dans la liste, sans feuille ni voile ; le
-          contenu commence à l'abscisse du texte des cartes, le rail passe à sa gauche. */}
-      {/* Hermann, 03/12/2026 : « Exercice libre : carte repliée : elle doit englober le déroulé, la couleur de fond de la carte et du
-          déroulé est a aligner avec le format. carte dépliée : idem pour le déroulé » — le déroulé est une zone de la carte, sur toute
-          sa largeur (comme celui de la carte de format) : fond `light` de l'exercice libre, blocs à la nuance du premier mouvement du
-          déroulé des formats. [Barre posée sous la carte, à l'abscisse du texte des cartes (`inlineParameters`) — remplacé.] */}
-      {/* Hermann, 03/12/2026 (« le rail ne doit pas traverser la carte ») : hauteur des zones qui prolongent la carte (déroulé,
-          paramètres), mesurée pour faire repartir le rail sous le bas de la carte entière. */}
-      <View
-        onLayout={(event) => {
-          const { height } = event.nativeEvent.layout;
-          setCardExtensionHeight((current) => (current === height ? current : height));
-        }}
-        testID={`composition-exercise-card-extension-${activity.id}`}
-      >
-      {seriesStripShown && placement === null ? (
-        <View
-          style={[styles.seriesStripSection, cardSectionBorder, inlineEditor !== undefined ? styles.seriesStripSectionOpen : null]}
-          testID={`composition-exercise-series-section-${activity.id}`}
-        >
-          <ExerciseSeriesStrip
-            parameters={activity.executionParameters}
-            blockColor={FREE_EXERCISE_STRIP_BLOCK}
-            containerStyle={styles.seriesStripInCard}
-            testID={`composition-exercise-series-strip-${activity.id}`}
-          />
-        </View>
-      ) : null}
-      {inlineEditor !== undefined && placement === null ? (
-        <View style={[styles.inlineParametersCard, cardSectionBorder]} testID={`composition-exercise-expanded-${activity.id}`}>
-          {/* [Hermann, 03/12/2026 : options alignées sur celles des formats dépliés — contenu ramené de 4 de chaque côté
-              (`inlineParametersOutset`), la carte d'exercice étant en retrait de 4 sur la carte de format. Retiré le même jour : la carte
-              de format a désormais les bords des cartes d'exercice.] */}
-          {/* D-646 (ex-D-629, Hermann, 03/12/2026) : options, champs de valeur et tableaux de l'exercice libre déplié à sa teinte. */}
-          <InlineFormatTintContext.Provider value={FREE_EXERCISE_TINT}>{inlineEditor}</InlineFormatTintContext.Provider>
-        </View>
-      ) : null}
-      </View>
+      {/* [Zones prolongeant la carte (déroulé, paramètres dépliés) — déplacées après le rail le 04/12/2026, voir plus bas.] */}
 
       {/*
        * [PRE-6 (story 5.2, D-435) : rail de l'occurrence, peint APRÈS la carte (il passe sur ses
@@ -8374,6 +8337,58 @@ function CompositionActivityRow({
       ) : null}
 
       {/*
+      {/* D-642 (DSF §5 ; Hermann, 03/12/2026 : « Oui, dépliage en place ») : carte dépliée dans la liste, sans feuille ni voile ; le
+          contenu commence à l'abscisse du texte des cartes, le rail passe à sa gauche. */}
+      {/* Hermann, 03/12/2026 : « Exercice libre : carte repliée : elle doit englober le déroulé, la couleur de fond de la carte et du
+          déroulé est a aligner avec le format. carte dépliée : idem pour le déroulé » — le déroulé est une zone de la carte, sur toute
+          sa largeur (comme celui de la carte de format) : fond `light` de l'exercice libre, blocs à la nuance du premier mouvement du
+          déroulé des formats. [Barre posée sous la carte, à l'abscisse du texte des cartes (`inlineParameters`) — remplacé.] */}
+      {/* Hermann, 03/12/2026 (« le rail ne doit pas traverser la carte ») : hauteur des zones qui prolongent la carte (déroulé,
+          paramètres), mesurée pour faire repartir le rail sous le bas de la carte entière. */}
+      {/* Recette du 04/12/2026 (remarque a, « Replier un exercice libre : le rail apparaît puis disparaît ») : au dépliage, la queue
+          du rail part encore de la hauteur mesurée AVANT le dépliage (`cardExtensionHeight`, relevée par `onLayout` une ou plusieurs
+          images plus tard) et traverse les paramètres dépliés jusqu'au bas de la rangée. Ces zones sont désormais peintes APRÈS le
+          rail (même place dans la mise en page : le rail est en position absolue) : leur fond couvre la queue tant que la mesure est
+          en retard. [Zones peintes avant le rail — remplacé le 04/12/2026.]
+          Recette du 04/12/2026 (remarque p, « la carte se coupe en deux à l'appui long ») : ces zones suivent la carte soulevée
+          (translation verticale `dragY`, gabarit agrandi de la carte soulevée) — la carte entière se déplace d'un bloc. Le balayage
+          ne les déplace pas (seule la ligne de synthèse glisse, remarque e). [Zones restées à leur place pendant le glisser — remplacé
+          le 04/12/2026.] */}
+      <Animated.View
+        onLayout={(event) => {
+          const { height } = event.nativeEvent.layout;
+          setCardExtensionHeight((current) => (current === height ? current : height));
+        }}
+        style={[
+          isDragged ? styles.cardExtensionDragged : null,
+          { transform: [{ translateY: dragY }, { translateY: isDragged ? dimensions.compositionActivityRow.heightDelta / 2 : 0 }] },
+        ]}
+        testID={`composition-exercise-card-extension-${activity.id}`}
+      >
+      {seriesStripShown && placement === null ? (
+        <View
+          style={[styles.seriesStripSection, cardSectionBorder, inlineEditor !== undefined ? styles.seriesStripSectionOpen : null]}
+          testID={`composition-exercise-series-section-${activity.id}`}
+        >
+          <ExerciseSeriesStrip
+            parameters={activity.executionParameters}
+            blockColor={FREE_EXERCISE_STRIP_BLOCK}
+            containerStyle={styles.seriesStripInCard}
+            testID={`composition-exercise-series-strip-${activity.id}`}
+          />
+        </View>
+      ) : null}
+      {inlineEditor !== undefined && placement === null ? (
+        <View style={[styles.inlineParametersCard, cardSectionBorder]} testID={`composition-exercise-expanded-${activity.id}`}>
+          {/* [Hermann, 03/12/2026 : options alignées sur celles des formats dépliés — contenu ramené de 4 de chaque côté
+              (`inlineParametersOutset`), la carte d'exercice étant en retrait de 4 sur la carte de format. Retiré le même jour : la carte
+              de format a désormais les bords des cartes d'exercice.] */}
+          {/* D-646 (ex-D-629, Hermann, 03/12/2026) : options, champs de valeur et tableaux de l'exercice libre déplié à sa teinte. */}
+          <InlineFormatTintContext.Provider value={FREE_EXERCISE_TINT}>{inlineEditor}</InlineFormatTintContext.Provider>
+        </View>
+      ) : null}
+      </Animated.View>
+
        * Rangée sous l'occurrence, en placement seulement (story 5.3) : emplacement de point d'arrêt
        * à l'écart de la zone sous la carte (`slotGap`). PRE-6 story 6.2 (D-441) : hors placement,
        * le Point d'arrêt est une rangée autonome de la séquence (`StopPointRow`), hors du bloc.
@@ -11707,6 +11722,10 @@ const styles = StyleSheet.create({
   boundaryRowSecondaryLine: {
     ...type.caption,
     color: colors.textSecondary,
+  },
+  // Recette du 04/12/2026 (remarque p) : zones prolongeant la carte soulevée, à la largeur de la carte soulevée.
+  cardExtensionDragged: {
+    marginHorizontal: -dimensions.compositionActivityRow.widthDelta / 2,
   },
   // R4-12 : conteneur Circuit, déborde de `inset` de chaque côté du contenu
   // (`marginHorizontal: -inset`), sans largeur codée en dur. REWORK07B : il

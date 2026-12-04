@@ -15,6 +15,7 @@ import { ReferentialServiceContext } from "@/features/reference-data/Referential
 import { CompositionScreen } from "@/features/sessions/CompositionScreen";
 import { SessionDraftContext, type SessionDraftContextValue, type SessionDraftUpdate } from "@/features/sessions/SessionDraftContext";
 import { TestSafeAreaProvider } from "@/shared/ui/TestSafeAreaProvider";
+import { dimensions } from "@/shared/ui/tokens";
 
 /**
  * Recette iPhone du 04/12/2026 — Composition (« Modifier une séance »), déplacement d'une carte par appui long puis glisser :
@@ -228,5 +229,53 @@ describe("Recette du 04/12/2026 — soubresaut au déplacement : pas plus haut q
     expect(translationOf("composition-layout-circuit-cb")).toBe(-340);
     fireEvent(block, "touchEnd", { nativeEvent: { pageX: 100, pageY: -500, touches: [] } });
     expect(shape(probe.draft)).toBe("cb[b1] e0 ca[a1,a2] e9");
+  });
+});
+
+describe("Recette du 04/12/2026 (remarque p) — mode Déroulé : la carte d'exercice soulevée garde sa barre de déroulé", () => {
+  const lift = (id: string, fromY: number, toY: number) => {
+    const container = screen.getByTestId(`composition-activity-${id}`, hidden);
+    fireEvent(container, "touchStart", { nativeEvent: { pageX: 200, pageY: fromY } });
+    fireEvent(screen.getByTestId(`composition-exercise-row-${id}`), "longPress");
+    fireEvent(container, "responderMove", { nativeEvent: { pageX: 200, pageY: toY } });
+    return container;
+  };
+
+  it.each([
+    ["dans la Séance", "e9", 530],
+    ["dans un Circuit", "a1", 180],
+  ])("%s : la barre suit la carte (même translation, gabarit soulevé) puis revient avec elle au lâcher", async (_label, id, fromY) => {
+    await renderComposition(twoCircuitsDraft());
+    fireEvent.press(screen.getByTestId("composition-view-control-list", hidden));
+    measureTwoCircuits();
+    expect(screen.getByTestId(`composition-exercise-series-section-${id}`, hidden)).toBeTruthy();
+    const container = lift(id, fromY, fromY - 60);
+    const card = translationOf(`composition-exercise-row-${id}`);
+    expect(card).not.toBe(0);
+    // [La barre restait à sa place (translation 0) — remplacé le 04/12/2026.]
+    expect(translationOf(`composition-exercise-card-extension-${id}`)).toBe(card + dimensions.compositionActivityRow.heightDelta / 2);
+    expect(StyleSheet.flatten(screen.getByTestId(`composition-exercise-card-extension-${id}`, hidden).props.style)).toMatchObject({
+      marginHorizontal: -dimensions.compositionActivityRow.widthDelta / 2,
+    });
+    fireEvent(container, "touchEnd", { nativeEvent: { pageX: 200, pageY: fromY - 60, touches: [] } });
+    await act(async () => undefined);
+    expect(translationOf(`composition-exercise-card-extension-${id}`)).toBe(0);
+  });
+});
+
+describe("Recette du 04/12/2026 (remarque a) — dépliage d'un exercice libre : la queue du rail ne traverse pas la carte dépliée", () => {
+  it("les zones qui prolongent la carte (déroulé, paramètres) sont peintes après le rail de la carte", async () => {
+    await renderComposition(twoCircuitsDraft());
+    fireEvent.press(screen.getByTestId("composition-view-control-list", hidden));
+    await act(async () => {
+      fireEvent.press(screen.getByTestId("composition-exercise-row-e9"));
+    });
+    const row = screen.getByTestId("composition-activity-e9", hidden);
+    const ids = row.findAll((node) => typeof node.props.testID === "string").map((node) => node.props.testID as string);
+    expect(ids).toContain("composition-exercise-expanded-e9");
+    // Toujours vrai pendant le retard de la mesure (`onLayout`) : le fond des zones couvre la queue. [Zones peintes avant le rail —
+    // remplacé le 04/12/2026.]
+    expect(ids.indexOf("composition-exercise-card-extension-e9")).toBeGreaterThan(ids.lastIndexOf("composition-rail-tail-e9"));
+    expect(ids.indexOf("composition-exercise-card-extension-e9")).toBeGreaterThan(ids.lastIndexOf("composition-rail-link-e9"));
   });
 });
