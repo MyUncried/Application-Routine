@@ -8,20 +8,19 @@ Constat : le développement des formats dépliés (D-625 à D-629) n'a pas repri
 
 | Format | Paramètres propres à afficher |
 |---|---|
-| Tabata, 30/30, HIIT | Cadence ; objectif de répétitions facultatif (s'il est renseigné : résultat saisi après l'exécution, sinon aucun résultat) ; paramètre global « Nombre de Tabata / de 30/30 / de HIIT » : nombre de tours du circuit en « À la suite », nombre de cycles en « En alternance » ; « Repos entre les cycles » seulement si ce nombre est supérieur à 1 |
+| Tabata, 30/30, HIIT | Cadence ; objectif de répétitions facultatif (s'il est renseigné : résultat saisi après l'exécution, sinon aucun résultat) |
 | Renforcement | Valeur (répétitions ou durée selon le Mode, validation possible en Durée) ; Cadence |
 | Superset | Tableau standard par tour (identiques ou variables), charge si besoin ; Cadence ; « Récupération après le tour » vide : « — » ; validation possible en Durée |
 | Progression | Cadence ; **aucune pause globale** (la pause se règle par série dans le tableau) |
-| EMOM | Intervalle propre à chaque mouvement et à chaque tour ; plus d'un tour : tableau par série (objectif, intervalle, charge) ; « Dans chaque intervalle » : intervalle de chaque tour partagé, la modification se répercute sur les autres mouvements ; paramètre global « Nombre d'EMOM » (mêmes règles que ci-dessus) |
+| EMOM | Intervalle propre à chaque mouvement et à chaque tour ; plus d'un tour : tableau par série (objectif, intervalle, charge) ; « Dans chaque intervalle » : intervalle de chaque tour partagé, la modification se répercute sur les autres mouvements |
 | AMRAP | Condition d'arrêt « À l'échec » ou « À l'objectif » |
-| For time | Condition d'arrêt toujours « À l'objectif » : ligne **non affichée** ; paramètre global « Nombre de For time » (mêmes règles) |
+| For time | Condition d'arrêt toujours « À l'objectif » : ligne **non affichée** |
 | À l'échec, Death by, Exercice libre | Champs de leurs sections respectives (§ 9.7, § 12) |
 
 Général : « De chaque côté » par le menu natif iOS ; 5 mouvements au plus par format ; le clavier ne masque jamais le champ saisi.
 
-## Écarts connus dans les écrans Figma (la liste prévaut, Figma sera corrigé)
-- Progression : l'écran dessine une ligne « Pause 1’00’’ » ; D-607 la supprime. Ne l'affiche pas.
-- Tabata, 30/30, HIIT, EMOM, For time : les écrans ne montrent pas le paramètre global « Nombre de Tabata / de 30/30 / d'EMOM / de For time ». Affiche-le selon D-607 en réutilisant la ligne « Nombre de tours » existante.
+## Écarts entre la liste et les écrans Figma
+Là où un écran Figma et la liste diffèrent, **ne tranche pas** : consigne l'écart dans le tableau d'audit et laisse Hermann arbitrer. Ne modifie pas un paramètre déjà conforme à la liste pour copier un écran (exemple : Progression, aucune pause globale, la pause se règle par série dans le tableau).
 
 ## À faire
 1. **Audit d'abord** : pour chaque format déplié, dresser dans le rapport le tableau « paramètre attendu | présent / absent / en trop ». Aucune correction avant ce tableau.
@@ -36,4 +35,4 @@ Livraison : rapport de mission dans `.github/orchestration/reports/` (tableau d'
 
 # Texte à coller dans la session Claude Code
 
-Les formats dépliés n'ont pas repris la liste simplifiée des paramètres par format (D-604, D-607, D-608). Lis docs/PROMPT-CLAUDE-CODE-FORMATS-PARAMETRES-D607-2026-12-04.md (branche docs/planification-grille-creneaux, sans la fusionner) : fais d'abord l'audit format par format (tableau attendu / présent / absent / en trop dans le rapport), puis corrige uniquement les écarts en réutilisant FormatModelScreen.tsx et la logique existante. Deux points où la liste prévaut sur Figma : Progression sans pause globale ; paramètre global « Nombre de Tabata / 30/30 / HIIT / EMOM / For time » affiché. Commit dédié sans fusion, rapport de mission dans .github/orchestration/reports/.
+Les formats dépliés n'ont pas repris la liste simplifiée des paramètres par format (D-604, D-607, D-608). Lis docs/PROMPT-CLAUDE-CODE-FORMATS-PARAMETRES-D607-2026-12-04.md (branche docs/planification-grille-creneaux, sans la fusionner) : fais d'abord l'audit format par format (tableau attendu / présent / absent / en trop dans le rapport), puis corrige uniquement les écarts en réutilisant FormatModelScreen.tsx et la logique existante. Là où la liste et Figma diffèrent, consigne l'écart sans trancher. Commit dédié sans fusion, rapport de mission dans .github/orchestration/reports/.
