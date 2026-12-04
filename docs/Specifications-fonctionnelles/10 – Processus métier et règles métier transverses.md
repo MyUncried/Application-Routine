@@ -2834,6 +2834,8 @@ Les lignes historiques RM-258 et RM-261 ci-dessus sont **supersédées pour les 
 
 ### RM-275 — Occurrences d'une routine et période de son programme (D-564, 23/11/2026)
 
+[Remplacée dans la cible le 04/12/2026 par D-650 (routine rattachée bornée à la période du programme) ; en vigueur jusqu'à la mise en œuvre de l'étape 1.]
+
 Une occurrence appartient au programme de sa routine seulement si sa date est comprise dans la période du programme ; sinon elle est sans programme. La suppression d'un programme avec ses routines ne supprime que les créneaux à venir compris dans sa période. Une routine appartient à un seul programme à la fois. Les dates de la routine suivent D-567 (fin et début ramenés à la période en cas de suppression ; extension = occurrences hors programme). Au rattachement ou à la modification d'une routine qui a des créneaux à venir hors de la période, l'utilisateur choisit de les garder (par défaut, hors programme) ou de les supprimer (D-566) ; les créneaux réalisés ne sont jamais touchés. Voir [compléments du 23/11/2026](../KODJO-Programme-recette-2026-11-23.md) § 4.
 
 ### RM-276 — Trace d'une occurrence supprimée (D-568, 23/11/2026)
