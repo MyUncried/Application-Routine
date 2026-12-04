@@ -3593,3 +3593,11 @@ Décision de Hermann du 04/12/2026, classe B (« Option complète » : finir l'�
 - **Circuit à séries alternées : exercice libre uniquement, et uniquement des exercices libres (aucun mélange avec un format).** Non compatible avec Tabata, 30/30, HIIT, Progression, Superset, Renforcement, À l'échec, ni avec AMRAP, EMOM, Death by, For time, pour lesquels un circuit alterné n'a pas de sens. Les refus et messages d'éligibilité existants sont réutilisés.
 - Remplace : « un format à plusieurs mouvements qui crée un circuit standard n'entre pas dans un Circuit » (version du 04/12/2026 du matin) ; l'admission d'un exercice EMOM formaté dans un Circuit alterné (D-626, § 6.1 du document Formats) ; les cas « Non » de la matrice précédente.
 - Aucun changement de calcul. Le changement de stockage est celui de l'étape 4 du lot « Format objet » ; aucune garantie de conservation des séances existantes n'est exigée (décision de Hermann : une perte de données à la migration est acceptée).
+
+## Progression : répétitions, charge et pause par série, régime Identiques / Variables (04/12/2026, soir) — D-632
+
+Décision de Hermann du 04/12/2026, classe B (complète D-604, D-607 et D-608 ; la pause par série n'avait pas de règle de réglage).
+
+- **D-632.** Dans le format Progression, le tableau déplié d'un mouvement porte, pour chaque série, **trois colonnes : Répétitions, Charge, Pause** (la pause se lit en regard des répétitions et de la charge). Il applique le principe de l'exercice libre : **Identiques** (une valeur de répétitions, de charge et de pause commune à toutes les séries) ou **Variables** (une ligne par série, S1, S2, S3…). Le régime est explicite, jamais déduit de l'égalité des valeurs ; en variable, la collection ordonnée des valeurs est l'unique source de vérité (chapitre 04, séries identiques et variables).
+- Le format n'a toujours **aucune pause globale** (D-607, point 2) : la pause se règle dans ce tableau. Le nombre de séries reste commun aux mouvements du format et se règle par « Nombre de séries ».
+- Le tableau déplié tel que codé (une ligne par série, colonnes Répétitions, Charge, Pause) est conforme ; l'ajout est le choix Identiques / Variables.

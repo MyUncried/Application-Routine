@@ -11,7 +11,7 @@ Constat : le développement des formats dépliés (D-625 à D-629) n'a pas repri
 | Tabata, 30/30, HIIT | Cadence ; objectif de répétitions facultatif (s'il est renseigné : résultat saisi après l'exécution, sinon aucun résultat) |
 | Renforcement | Valeur (répétitions ou durée selon le Mode, validation possible en Durée) ; Cadence |
 | Superset | Tableau standard par tour (identiques ou variables), charge si besoin ; Cadence ; « Récupération après le tour » vide : « — » ; validation possible en Durée |
-| Progression | Cadence ; **aucune pause globale** (la pause se règle par série dans le tableau) |
+| Progression | Cadence ; **aucune pause globale** ; tableau déplié du mouvement conservé tel que codé (une ligne par série : Répétitions, Charge, Pause) avec le choix **Identiques / Variables** de l'exercice libre (D-632) : Identiques = une valeur de répétitions, de charge et de pause pour toutes les séries ; Variables = une ligne par série ; régime explicite ; nombre de séries commun, réglé par « Nombre de séries » |
 | EMOM | Intervalle propre à chaque mouvement et à chaque tour ; plus d'un tour : tableau par série (objectif, intervalle, charge) ; « Dans chaque intervalle » : intervalle de chaque tour partagé, la modification se répercute sur les autres mouvements |
 | AMRAP | Condition d'arrêt « À l'échec » ou « À l'objectif » |
 | For time | Condition d'arrêt toujours « À l'objectif » : ligne **non affichée** |
