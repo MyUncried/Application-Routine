@@ -6,7 +6,7 @@ Document revu : KODJO\_Conception\_programmes\_phases\_paliers\_2026-12-04.docx 
 
 ## A. Synthèse exécutive
 
-**Avis : CONCEPTION\_CHANGES\_REQUESTED.** Le palier, porté par la routine avec une matrice de valeurs explicites, est mûr. La phase et la règle de rattachement bornée sont justifiées mais doivent être resserrées. Le point bloquant est l’absence de versions : tout est conçu pour être livré en une fois. La section M propose ce découpage.
+**Avis : CONCEPTION\_APPROVED\_WITH\_RESERVATIONS.** Le palier, porté par la routine avec une matrice de valeurs explicites, est mûr. La phase et la règle de rattachement bornée sont justifiées mais doivent être resserrées. L’absence de versions, seul point bloquant, est levée par le découpage en étapes de la section M ; les six arbitrages sont rendus (section K).
 
 **Forces**
 
@@ -20,9 +20,9 @@ Document revu : KODJO\_Conception\_programmes\_phases\_paliers\_2026-12-04.docx 
 
 - **Pas de versions** : phases successives, parallèles, synchronisées, dupliquées ; 10 déclencheurs ; dates fermes, indicatives, indéterminées ; segmentation, tout au même niveau.
 - **Vocabulaire de la validation** : « occurrence validée » et « palier validé » n’existent pas dans KODJO. Une validation n’a pas besoin d’un statut : c’est une décision manuelle (passer au palier suivant). Les dépendances doivent viser un palier « franchi ».
-- **Responsabilités de la phase trop larges** : phases parallèles, synchronisation maintenue, déclenchement croisé phase ↔ palier. Le cœur utile est plus étroit (section D).
+- **Responsabilités de la phase trop larges** : synchronisation maintenue, déclenchement croisé phase ↔ palier. Le cœur utile est plus étroit (section D).
 - **Segmentation trop générale** : segments « Avant » et « Après », suffixes systématiques, détection des recouvrements. Elle doit aussi conserver la rotation « x fois sur n » des séances, ce que le document ignore.
-- **Planification dans les paliers** (fréquence, jours, horaire) : la génération des occurrences dépendrait de l’historique des paliers, pour un gain faible.
+- **Planification dans les paliers** (fréquence, jours, horaire) : retenue (K3) ; le recalcul des occurrences futures à chaque passage de palier, l’ancrage des récurrences et le sort des exceptions restent à concevoir.
 
 **Risques structurants**
 
@@ -32,7 +32,7 @@ Document revu : KODJO\_Conception\_programmes\_phases\_paliers\_2026-12-04.docx 
 
 **Maturité** : bonne sur le palier, moyenne sur la phase et le rattachement, faible sur l’orchestration conditionnelle.
 
-**Recommandation globale** : trois versions (section M). V1 : paliers et rattachement borné. V2 : phases successives qui regroupent des routines. V3 : enchaînements conditionnels entre phases et paliers, dates prévisionnelles, phases parallèles.
+**Recommandation globale** : trois étapes de mise en œuvre d’une même cible (section M). Étape 1 : paliers, planification comprise, et rattachement borné. Étape 2 : phases, successives ou parallèles, qui regroupent des routines. Étape 3 : enchaînements conditionnels entre phases et paliers, objectifs mesurables, dates prévisionnelles.
 
 ## B. Vérification de l'existant
 
@@ -111,13 +111,13 @@ Responsabilités recommandées :
 - **Une période** : date de début et de fin, ou « à la suite de la phase précédente » avec une durée. Les phases successives sont contiguës par défaut.
 - **Des routines rattachées** : une routine de phase prend ses dates de la phase (début et fin liés) ; une routine transversale reste rattachée au programme seul.
 - **Un passage** : par date, ou « Terminer la phase » à la main, qui démarre la suivante.
-- **Hors V2** : phases parallèles (un second programme couvre les objectifs indépendants), synchronisation maintenue entre phases, et déclenchements croisés phase ↔ palier (V3).
+- **Hors V2** : synchronisation maintenue entre phases, et déclenchements croisés phase ↔ palier (V3). Les phases peuvent se chevaucher (phases parallèles) à condition qu'une routine n'appartienne qu'à une seule phase.
 
 Une phase vide de routine reste permise, comme repère de lecture, sans alerte.
 
 **Vocabulaire.** « Phase » désigne aussi les phases d’un mouvement (D-446). Les deux usages vivent dans des écrans distincts (modale d’un exercice, détail d’un programme) : risque faible, à préciser dans la documentation sans renommer.
 
-**Routines.** Une routine rattachée est entièrement contenue dans la période du programme (PAL-09, section E), ou dans celle de sa phase si elle lui est liée. Elle peut démarrer plus tard : à une date, à la fin d’une autre routine, ou au franchissement du dernier palier d’une autre routine. Tant que l’événement n’est pas survenu, elle est « en attente » et ne produit aucune occurrence ; l’événement fixe sa date de début et le moteur actuel reprend sans changement.
+**Routines.** Une routine rattachée est entièrement contenue dans la période du programme (PAL-09, section E), ou dans celle de sa phase si elle lui est liée. Elle peut démarrer plus tard : à une date, à la main, à la fin d’une autre routine, ou au franchissement d’un palier choisi d’une autre routine (K6). Tant que l’événement n’est pas survenu, elle est « en attente » et ne produit aucune occurrence ; l’événement fixe sa date de début et le moteur actuel reprend sans changement.
 
 **Paliers.** Le modèle est juste : zéro ou une suite ordonnée par routine, un seul palier actif, des valeurs explicites. Trois précisions manquent :
 
@@ -134,20 +134,20 @@ Une phase vide de routine reste permise, comme repère de lecture, sans alerte.
 | Programme | Période (existant) ; borne des routines et des paliers | V1 |
 | Phase | Période ou « à la suite » ; fin par date ou à la main | V2 |
 | Routine dans le programme | Début : date, lié à la phase, ou différé (fin d’une autre routine, dernier palier franchi) ; fin : date, phase ou programme | V1 (différé), V2 (phase) |
-| Routine (planification) | Créneau, jours, heure, répétition, rotation : **inchangés, hors paliers** | — |
-| Palier | Valeurs ; passage au suivant : à la main, durée écoulée, N créneaux complétés ; confirmation facultative | V1 |
+| Routine (planification) | Créneau, jours, heure, répétition, rotation : **variables par palier (K3)** | — |
+| Palier | Valeurs ; condition de franchissement propre à chaque palier (à la main, durée, N occurrences complétées) ; confirmation facultative | V1 |
 | Liens conditionnels | Phase qui active un palier ; palier franchi qui termine une phase ; conditions combinées | V3 |
 
 **Simplifications proposées**
 
 1. Validation = décision manuelle de passer au palier suivant ; pas de statut « validé ».
-2. Une seule règle de passage par routine, la même pour tous ses paliers ; exception par palier en V3.
+2. Une règle de franchissement par palier, proposée en commun par défaut et copiée à la création d’un palier (K6).
 3. Pas de date prévisionnelle avant la V3 : une routine en attente affiche « En attente de … » dans le Plan et le Journal, sans créneau.
-4. Phases successives seulement ; deux objectifs indépendants = deux programmes.
+4. Phases successives ou parallèles ; une routine appartient au plus à une phase, ce qui écarte toute double prescription.
 
 ## E. Revue des décisions
 
-**Sur 28 lignes (30 décisions, quatre ORC regroupées par paires) : 10 conformes, 11 partiellement conformes, 7 à clarifier, aucune non conforme.** Les réserves portent sur le périmètre de la segmentation (PAL-09), des phases (PHA) et des déclencheurs (ORC-03 à ORC-06), et sur le terme « validé ».
+**Sur 28 lignes (30 décisions, quatre ORC regroupées par paires) : 10 conformes, 12 partiellement conformes, 6 à clarifier, aucune non conforme.** Les réserves portent sur le périmètre de la segmentation (PAL-09), des phases (PHA) et des déclencheurs (ORC-03 à ORC-06), et sur le terme « validé ».
 
 | Réf. | Décision examinée | Statut doc | Conclusion | Évidence | Risque | Recommandation | Arbitrage |
 | --- | --- | --- | --- | --- | --- | --- | --- |
@@ -157,7 +157,7 @@ Une phase vide de routine reste permise, comme repère de lecture, sans alerte.
 | PAL-04 | Valeurs explicites, sans héritage | Acté | CONFORME | Cohérent avec la copie figée au lancement | Faible | Garder | Non |
 | PAL-05 | Une suite par routine, sans groupe | Acté | CONFORME | Cas des vitesses différentes couvert par la matrice | Faible | Garder | Non |
 | PAL-06 | Ajout, insertion, suppression ; passé protégé | Orientation | PARTIELLEMENT CONFORME | Références par rang fragiles | Une dépendance vise le mauvais palier après insertion | Références par identifiant ; supprimer un palier visé par une dépendance = refusé avec explication ; actif et passés non supprimables | Non |
-| PAL-07 | Référentiel des paramètres | À arbitrer | À CLARIFIER | Section F | — | Adopter la section F | Oui (K3) |
+| PAL-07 | Référentiel des paramètres | À arbitrer | À CLARIFIER | Section F | — | Section F, planification incluse (K3) | Oui (K3) |
 | PAL-08 | Conflit entre groupes supprimé | Sans objet | CONFORME | — | — | — | Non |
 | PAL-09 | Routine bornée au programme ; segmentation | Acté dans son principe | PARTIELLEMENT CONFORME | Remplace D-564, D-566, D-567, D-587, RM-275 ; rotation « x fois sur n » (D-329) ; noms uniques (D-580) | Rotation décalée, routines multipliées | Principe gardé ; segment créé pour la seule partie future hors période ; rang de rotation reporté ; suffixe seulement en cas de nom déjà pris | Oui (K1) |
 | PAL-10 | Paramètres modifiables en cours ; passé figé | Acté | PARTIELLEMENT CONFORME | Ajout d’un paramètre : valeur des paliers passés indéfinie | Valeurs « déduites » rétroactivement | Paliers passés : « — » (non suivi) ; actif et futurs : copie de la référence | Non |
@@ -167,7 +167,7 @@ Une phase vide de routine reste permise, comme repère de lecture, sans alerte.
 | UX-PAL-02 | Matrice principale | Acté | CONFORME | Format Progression `13705:25071` | Lisibilité mobile | Réutiliser le tableau du format Progression | Non |
 | PHA-01 | Phase facultative, sans sous-phase | Orientation | PARTIELLEMENT CONFORME | Regroupe des routines sur une période (section D) | Responsabilités trop larges | Garder, avec les responsabilités de la section D, en V2 | Oui (K2) |
 | PHA-02 | Routine transversale | Acté dans son principe | CONFORME | Déjà le cas sans phases | — | Garder | Non |
-| PHA-03 | Phases parallèles | Orientation | À CLARIFIER | Plusieurs programmes déjà possibles | Double prescription | Deux programmes si objectifs indépendants ; phases parallèles en V3 au plus tôt | Lié à K2 |
+| PHA-03 | Phases parallèles | Orientation | PARTIELLEMENT CONFORME | Plusieurs programmes déjà possibles | Double prescription | Autorisées en V2 si leurs routines sont distinctes : une routine appartient au plus à une phase | Lié à K2 |
 | PHA-04 | Duplication de phases | Orientation | PARTIELLEMENT CONFORME | Duplication de routine (RM-123) | Doublons de créneaux | Dupliquer la phase et ses routines de phase ; transversales jamais dupliquées | Lié à K2 |
 | PHA-05 | Ordre libre de création | Orientation | CONFORME | — | — | Garder | Non |
 | PHA-06 | Dates contiguës, synchronisation | Orientation | À CLARIFIER | — | Lien caché | Phase « à la suite » de la précédente = lien explicite ; pas de synchronisation entre phases parallèles | Lié à K2 |
@@ -201,7 +201,7 @@ Une phase vide de routine reste permise, comme repère de lecture, sans alerte.
 
 ## F. Référentiel des paramètres éligibles
 
-**Sont éligibles en V1 les valeurs numériques de l’exercice, du circuit et du cycle, la charge et la substitution de niveau ; la planification et la structure sont exclues.** Les noms de champs sont ceux du code (`ExecutionParametersField`, `SessionDraftExercise`, `StructureCircuit`, `StructureCycle`, `Routine`) au commit `55131e2`. Légende : I = modifiable individuellement ; C = configuration indissociable ; L = calculé ou lecture seule ; X = exclu (iso-structure) ; A = à arbitrer.
+**Sont éligibles les valeurs numériques de l’exercice, du circuit et du cycle, la charge, la substitution de niveau et la planification de la routine (K3) ; la structure de la séance est exclue.** Les noms de champs sont ceux du code (`ExecutionParametersField`, `SessionDraftExercise`, `StructureCircuit`, `StructureCycle`, `Routine`) au commit `55131e2`. Légende : I = modifiable individuellement ; C = configuration indissociable ; L = calculé ou lecture seule ; X = exclu (iso-structure) ; A = à arbitrer.
 
 | Objet | Paramètre exact | Classe | Type | Contraintes et dépendances | Effet sur la difficulté | Justification | Source |
 | --- | --- | --- | --- | --- | --- | --- | --- |
@@ -226,8 +226,10 @@ Une phase vide de routine reste permise, comme repère de lecture, sans alerte.
 | Séance | `initialCountdownSeconds`, `finalPhaseSeconds` | X | Secondes | — | — | Confort | `SessionDraft.ts` |
 | Séance | Points d’arrêt, ordre, ajout ou retrait d’éléments, activation | X | — | — | — | PAL-12 | `structure.ts` |
 | Séance | Durée totale | L | Calculée | — | — | Résultat des autres valeurs | ch04 |
-| Routine | `repetition` (unité, `every`, jours), `time`, `startDate` | X | — | Génération des occurrences | — | Voir CR-004 | `Routine.ts` |
-| Routine | Rotation « x fois sur n » d’une séance | X | — | Index de rang (D-329) | — | Idem | idem |
+| Routine | `repetition` : unité, `every`, jours de la semaine | C | Répétition | Recalcul des occurrences futures à l’activation ; anticipation si la date est connue (K3) | ▲ si plus fréquent | Progression de fréquence | `Routine.ts`, K3 |
+| Routine | `time` (heure du créneau) | I | Heure | Idem | Neutre | Organisation | idem |
+| Routine | Rotation « x fois sur n » d’une séance | A | Motif | Rang des occurrences à conserver (D-329) | Neutre | À étudier avec l’ancrage (K3) | idem |
+| Routine | `startDate`, borne de fin | X | Date | Portées par la routine, la phase ou les déclenchements | — | Pas deux règles concurrentes | idem |
 | Routine | `reminderMinutes` | X | — | — | — | Sans lien | idem |
 
 **Qualification de la difficulté.** Automatique pour les cibles, séries, tours, charge (▲ si hausse), pauses et récupérations (▼ si hausse), et pour la substitution dans une famille de niveaux. Neutre (« modifié ») pour le reste. Pas de qualification manuelle en V1.
@@ -258,7 +260,7 @@ Une phase vide de routine reste permise, comme repère de lecture, sans alerte.
 
 **Sélection des paramètres (UX-PAL-01).** Ouvrir directement la matrice, avec une seule ligne proposée et « + Paramètre ». Ce bouton ouvre en feuille la hiérarchie du croquis 1 (séance, élément, paramètre, valeur de référence). Cela retire un écran du parcours et rend l’ajout d’un paramètre en cours de programme identique à la création.
 
-**Déclenchement.** Une ligne « Passer au palier suivant » sous la matrice, avec trois choix : « À la main », « Au bout de \[N\] jours » ou « de \[N\] semaines », « Après \[N\] créneaux complétés » ; et un interrupteur « Me demander de confirmer ». L’écran « Déclenchement phase 2 » du croquis (cases + tous / au moins un) est reporté en V3.
+**Déclenchement.** Une ligne « Franchissement » dans la matrice, une cellule par palier (règle commune proposée par défaut), avec trois choix : « À la main », « Au bout de \[N\] jours » ou « de \[N\] semaines », « Après \[N\] créneaux complétés » ; et un interrupteur « Me demander de confirmer ». L’écran « Déclenchement phase 2 » du croquis (cases + tous / au moins un) est reporté en V3.
 
 **Erreurs et conflits.** Une seule zone d’alerte sur la carte de la routine (« 1 paramètre à vérifier »), qui ouvre la matrice sur la ligne en cause. Pas de blocage de l’exécution.
 
@@ -291,7 +293,7 @@ Une phase vide de routine reste permise, comme repère de lecture, sans alerte.
 **Contre-exemples**
 
 - **Régression automatique** : « si la douleur dépasse 4/10, revenir au palier précédent ». Courant en rééducation, non couvert par aucune version ; la donnée existe (douleur de fin de séance, D-551, D-613). Candidat V3.
-- **Fréquence progressive** : « 2 fois par semaine, puis 3 ». Exclu des paliers dans la V1 proposée ; contournement : deux routines successives (début différé).
+- **Fréquence progressive** : « 2 fois par semaine, puis 3 ». Couvert par les paliers (K3).
 - **Routine à deux séances en rotation** : « N créneaux complétés » compte des créneaux, pas des séances ; une séance désactivée sur un créneau ne compte pas. À écrire dans la règle.
 - **Programme sans fin** : la période est obligatoire ; une rééducation ouverte doit choisir une fin, puis la prolonger.
 
@@ -303,7 +305,7 @@ Une phase vide de routine reste permise, comme repère de lecture, sans alerte.
 | --- | --- | --- | --- |
 | Modèle fonctionnel | Palier, matrice, règle de passage, début différé | + Phase, liens phase–routine, conditions combinées | Ajoutée (phases) |
 | Données | Tables paliers, cellules ciblées (identifiant d’élément + champ), journal d’activation ; routine : début différé | + Phases, conditions, dates indicatives, segments | Intrinsèque pour la V1 |
-| Moteur de planification | Une routine en attente ne produit rien ; ensuite inchangé | Dates indéterminées ; planification par palier ; recalcul en cascade | Ajoutée (planification dans les paliers, dates indicatives) |
+| Moteur de planification | Routine en attente sans créneau ; recalcul des occurrences futures et des rappels à chaque passage de palier (K3) | Dates indéterminées ; planification par palier ; recalcul en cascade | Ajoutée (planification dans les paliers, dates indicatives) |
 | Moteur d’exécution | Appliquer les cellules du palier actif à la résolution, avant l’instantané | Idem | Intrinsèque, faible |
 | Notifications | Rappel inchangé ; notification « Palier franchi » si confirmation demandée | + Rappels conditionnels, H+24 | Ajoutée |
 | Occurrences | Comptage « créneaux complétés depuis l’activation » | + Segmentation, recouvrements | Ajoutée (PAL-09) |
@@ -334,7 +336,7 @@ Une phase vide de routine reste permise, comme repère de lecture, sans alerte.
 | CR-001 | Bloquant | Ensemble, « Ordre de travail » | Pas de versions ; tout est conçu pour une seule livraison | 10 déclencheurs, 6 configurations de phases, 3 modes de dates, segmentation | — | Conception impossible à stabiliser, recette très large | Découper en versions | Section M |
 | CR-002 | Majeur | PAL-09 | Segmentation trop générale | D-564 à D-587, RM-275 remplacés ; rotation D-329 ; noms uniques D-580 | Routine « Gainage » coupée en trois avec suffixes | Routines multipliées, rotation décalée | a) segments avant et après ; b) segment pour la seule partie future hors période | b), rang de rotation reporté, suffixe seulement si le nom est pris (K1) |
 | CR-003 | Majeur | PHA-01 à 06, ORC-04/05 | Responsabilités de la phase trop larges | Phases parallèles, synchronisation, déclenchements croisés | Phase 2 déclenchée quand trois paliers sont franchis | Blocages, transitions multiples, écrans nombreux | Resserrer | Phase = période + routines liées + passage par date ou à la main (V2) ; le reste en V3 (K2) |
-| CR-004 | Majeur | PAL-07, § 14 | Fréquence, jours et horaire dans les paliers | `occurrences.ts` : génération pure depuis la répétition | « 2 fois / semaine, puis 3 » en P2 | Occurrences dépendantes de l’historique des paliers | a) inclure ; b) exclure, deux routines | b) (K3) |
+| CR-004 | Majeur | PAL-07, § 14 | Fréquence, jours et horaire dans les paliers | `occurrences.ts` : génération pure depuis la répétition | « 2 fois / semaine, puis 3 » en P2 | Occurrences dépendantes de l’historique des paliers | a) inclure ; b) exclure, deux routines | a) retenu (K3) ; recalcul, ancrage et exceptions à concevoir |
 | CR-005 | Majeur | ORC-01/02, ORC-06 | Dates futures inconnues dans un moteur à date de début obligatoire | `Routine.startDate` obligatoire | R2 démarre quand R1 franchit son dernier palier | Occurrences fantômes ou dates fausses | a) dates projetées ; b) routine en attente sans occurrence | b) (K6) |
 | CR-006 | Majeur | PAL-11 | Priorité référence / cellule non tranchée | D-536 : pas d’exception sur les paramètres | Référence 20 → 22 kg, P1 = 20 kg | Valeurs imprévisibles | a) la référence écrase ; b) la cellule l’emporte, ligne marquée | b), règles section E (K4) |
 | CR-007 | Majeur | PAL-09, D-564 | La règle actuelle place une même routine dans et hors programme | Plan : même routine sous la bande du programme et sous « Sans programme » ; carte « N créneaux, jusqu’au … » (D-583) | Paliers qui cessent le jour de la fin du programme | Lecture ambiguë, prescription qui change sans action | a) garder ; b) borner | b), avec CR-002 |
@@ -352,50 +354,55 @@ Une phase vide de routine reste permise, comme repère de lecture, sans alerte.
 | CR-019 | Opportunité | V3 | Régression sur la douleur | Douleur saisie en fin de séance | « Douleur > 4/10 : revenir au palier précédent » | Usage réel en rééducation | Proposer, pas imposer | V3, en suggestion confirmée |
 | CR-020 | Opportunité | ORC-06, cas 12 | Reprise après interruption | Runna : sauter, décaler, prolonger, reconstruire | 2 semaines d’arrêt | Programme décalé à la main sinon | « Mettre en pause » un programme | V3 |
 
-## K. Arbitrages à soumettre
+## K. Décisions
 
-**Six décisions sont nécessaires ; je recommande une option pour chacune.**
+**Les six arbitrages ont été rendus par Hermann le 4 décembre 2026.** Ils priment sur les recommandations des autres sections quand elles diffèrent, et sont enregistrés au registre des décisions sous D-650 (K1) à D-655 (K6).
 
-**K1 — Comment borner une routine qui déborde de la période du programme ?**
+**K1 — Routine qui déborde de la période du programme : bornée.**
 
-- *A. Segmentation complète* (document) : segments « Avant », programme, « Après », suffixes systématiques, détection des recouvrements.
-- *B. Segmentation de la seule partie future* : la routine rattachée garde son identité et son historique, ses dates sont ramenées à la période. Si l’utilisateur veut continuer en dehors, une nouvelle routine reprend la partie future hors période, avec le même créneau et le rang de rotation reporté. Le suffixe n’est ajouté que si le nom est déjà pris (« Gainage (2) », D-580). Contrôle de recouvrement : même séance, même jour, à moins d’une heure ; simple alerte.
-- *C. Règle actuelle* (D-564 à D-587) : une routine dans et hors programme. Confuse dans le Plan et avec les paliers (CR-007).
-- *Exemple* : « Gainage » tous les jours depuis janvier ; programme du 1er au 31 mars. B : la routine rattachée couvre mars et garde son historique de janvier et février ; « Gainage (2) », si demandée, commence le 1er avril.
-- **Recommandation : B.** Les décisions D-564, D-566, D-567, D-587 et RM-275 sont alors remplacées.
+- La routine rattachée garde son identité et son historique ; ses dates sont ramenées à la période du programme.
+- Pour continuer en dehors, une nouvelle routine reprend la partie future hors période : même créneau, alternance des séances reprise au même point.
+- Suffixe « (2) » seulement si le nom est déjà pris (D-580).
+- Remplace D-564, D-566, D-567, D-587 et RM-275.
 
-**K2 — Quelle place pour la phase ?**
+**K2 — Phase resserrée, développée à l’étape 2.**
 
-- *A. Phase complète* (document) : successives et parallèles, synchronisées, déclenchements croisés avec les paliers.
-- *B. Phase resserrée* : une période (dates ou « à la suite »), des routines qui en prennent les dates, un passage par date ou à la main. Phases successives seulement ; deux objectifs indépendants = deux programmes.
-- *Exemple* : préparation générale (4 semaines, 3 routines), puis spécifique (4 semaines, 2 routines) ; « Course » reste transversale. Prolonger la phase 1 décale la phase 2 et ses 2 routines.
-- **Recommandation : B, en V2** ; les liens conditionnels phase ↔ palier en V3.
+- Une période : dates, ou « à la suite » de la phase précédente.
+- Des routines qui en prennent les dates ; routines transversales possibles.
+- Fin par date ou à la main ; prolonger une phase décale ses routines.
+- Phases successives ou parallèles ; une routine appartient au plus à une phase.
+- Liens conditionnels phase ↔ palier dans la cible, à l’étape 3.
 
-**K3 — La planification (fréquence, jours, heure) peut-elle varier par palier ?**
+**K3 — Planification dans les paliers.**
 
-- *A. Oui* : couvre « 2 fois, puis 3 fois par semaine » dans une seule routine. Rend le calendrier dépendant des passages de palier.
-- *B. Non* : une autre routine, qui démarre à la fin de la première.
-- **Recommandation : B.**
+- Fréquence, jours, heure et autres paramètres de planification éligibles peuvent varier d’un palier à l’autre : changer de fréquence est une dimension de la progression, compatible avec l’iso-structure.
+- Date de passage connue : l’Agenda applique par anticipation la planification du palier suivant.
+- Date indéterminée (passage manuel ou conditionnel) : l’Agenda suit le palier actif ; à l’activation du nouveau palier, occurrences futures et rappels sont recalculés.
+- Occurrences passées et commencées préservées ; exceptions manuelles futures traitées selon les règles existantes, après contrôle de compatibilité.
+- Une routine distincte reste possible quand la composition évolue ; elle n’est pas imposée pour une évolution de planification.
+- À étudier : modalités de recalcul, ancrage des récurrences, conservation des exceptions.
 
-**K4 — Quand la séance de référence change, que devient une valeur déjà saisie dans un palier ?**
+**K4 — La valeur du palier l’emporte sur la référence.**
 
-- *A. La référence écrase* les cellules des paliers non commencés.
-- *B. La cellule l’emporte* ; la ligne est marquée « Référence modifiée » et l’utilisateur aligne s’il le veut.
-- *Exemple* : référence 20 → 22 kg ; P1 (non commencé) = 20 kg. A : P1 passe à 22 kg sans le dire. B : P1 reste à 20 kg, signalé.
-- **Recommandation : B** (cohérent avec PAL-04 ; détail des 10 cas en section E).
+- Valeurs explicites des paliers prioritaires (PAL-04), sans héritage dynamique, premier palier compris.
+- Paramètres non suivis : suivent la référence pour les occurrences futures.
+- Paramètres suivis : valeurs conservées ; tout changement de leur référence est signalé, ancienne et nouvelle valeur visibles dans la matrice, et identifiable au programme, à la routine et au palier.
+- Palier actif : changements limités aux occurrences futures, tracés. Paliers terminés : configuration historique conservée (y compris la référence d’époque), grisée, non modifiable.
+- L’utilisateur conserve ou aligne explicitement les cellules choisies ; aucun alignement automatique.
+- Distinguer un changement non bloquant (signalé) d’une incompatibilité qui empêche d’appliquer la prescription : celle-ci est résolue explicitement avant l’exécution concernée. L’utilisateur peut confirmer l’exécution sans le paramètre si la composition reste valide ; la décision est tracée.
 
-**K5 — Comment signaler un écart de difficulté dans la matrice ?**
+**K5 — Flèches ▲ ▼, sans fond coloré.** Qualification automatique quand KODJO la connaît (section F), mention neutre « modifié » sinon.
 
-- *A. Fond rouge ou vert* (document). Conflit avec Complétée et Manquée (D-599).
-- *B. Flèche ▲ ou ▼* dans la cellule, teinte neutre, qualification automatique quand elle est connue (section F).
-- **Recommandation : B.**
+**K6 — Déclenchements.**
 
-**K6 — Quels déclenchements et quelle « validation » en V1 ?**
-
-- *A. Tous* ceux du document, dont conditions combinées et objectifs.
-- *B. Trois déclencheurs* : à la main ; au bout de N jours ou semaines ; après N créneaux complétés. Option « Me demander de confirmer » : la validation est cette décision manuelle, prise en voyant la douleur et le ressenti des dernières séances ; aucun statut « validé » n’est stocké. Début différé d’une routine : fin d’une autre routine ou dernier palier franchi. Pas de date indicative.
-- *Exemple* : reprise de la course. R1 passe d’un palier au suivant après 2 créneaux complétés, avec confirmation ; R2 attend le dernier palier de R1.
-- **Recommandation : B.**
+- Franchissement d’un palier : à la main ; après N jours ou semaines depuis son activation ; après N occurrences complétées de la routine à ce palier. Partielles, arrêtées, manquées et supprimées ne comptent pas.
+- **Règle par palier** : une règle commune est proposée par défaut ; un nouveau palier copie la règle du précédent, puis elle devient indépendante. Les conditions peuvent figurer dans la matrice.
+- « Me demander de confirmer » pour les déclenchements automatiques ; sans confirmation, le palier courant reste actif. Pas de statut de validation : un palier est « franchi ».
+- Le dernier palier a aussi une condition ; par défaut, sa prescription s’applique jusqu’à la fin de la routine. Son franchissement peut démarrer une autre routine (plus tard, une phase).
+- Démarrage différé d’une routine : à une date ; à la main ; à la fin effective d’une autre routine ; au franchissement d’un palier choisi d’une autre routine (pas forcément le dernier), sans arrêter cette dernière.
+- Une routine en attente sans date ne génère pas de créneau confirmé ; une routine active produit ses occurrences selon son palier actif.
+- Historiser activations, franchissements, confirmations et retours en arrière ; contrôler la cohérence des dépendances ; retour manuel à un palier précédent possible.
+- Étape 2 (phases) : palier activé au début d’une phase, routine démarrée par une phase, phase déclenchée par des franchissements. Étape 3 : objectifs mesurables, évaluation automatique du ressenti, conditions combinées ET / OU, dates prévisionnelles.
 
 ## M. Proposition de versions
 
@@ -403,11 +410,11 @@ Une phase vide de routine reste permise, comme repère de lecture, sans alerte.
 
 | Version | Contenu | Cas couverts (section H) | Hors version |
 | --- | --- | --- | --- |
-| **V1 — Paliers** | Matrice par routine (section F) ; passage à la main, au bout de N jours ou semaines, ou après N créneaux complétés ; confirmation facultative (= validation manuelle) ; retour au palier précédent ; routine qui démarre à la fin d’une autre ou au franchissement de son dernier palier ; rattachement borné au programme (K1, option B) ; palier visible dans le programme, le Journal et l’Agenda | 1, 2, 3, 4, 7, 8, 9, 10, 11, 13 (sans H+24) | Phases ; dates prévisionnelles ; planification dans les paliers |
-| **V2 — Phases** | Phases successives : période par dates ou « à la suite » ; routines de phase aux dates liées ; routines transversales ; fin par date ou à la main ; décalage groupé ; duplication d’une phase avec ses routines | 2 et 5 lus par blocs ; 12 mieux couvert (décalage groupé) | Phases parallèles ; liens phase ↔ palier |
+| **V1 — Paliers** | Matrice par routine (section F), planification comprise ; condition de franchissement par palier (à la main, au bout de N jours ou semaines, après N occurrences complétées) ; confirmation facultative (= validation manuelle) ; retour au palier précédent ; routine qui démarre à une date, à la main, à la fin d’une autre ou au franchissement d’un palier choisi d’une autre ; historique des activations et franchissements ; rattachement borné au programme (K1, option B) ; palier visible dans le programme, le Journal et l’Agenda | 1, 2, 3, 4, 7, 8, 9, 10, 11, 13 (sans H+24) | Phases ; dates prévisionnelles ; conditions combinées |
+| **V2 — Phases** | Phases successives ou parallèles (une routine dans une seule phase) : période par dates ou « à la suite » ; routines de phase aux dates liées ; routines transversales ; fin par date ou à la main ; décalage groupé ; duplication d’une phase avec ses routines | 2 et 5 lus par blocs ; 12 mieux couvert (décalage groupé) | Liens phase ↔ palier |
 | **V3 — Enchaînements** | Phase qui active un palier ; palier franchi qui termine une phase ; conditions combinées (toutes / au moins une) ; exception de règle par palier ; dates prévisionnelles distinctes des dates fermes ; reprise guidée après interruption ; régression proposée sur la douleur | 5 et 6 complets ; 12 complet | Adaptation automatique par algorithme ; parcours alternatifs |
 
-**Ce que la V1 suppose de décider d’abord** : K1, K3, K4, K5, K6, et le référentiel de la section F. K2 ne bloque que la V2.
+**Ce que la V1 suppose de décider d’abord** : les décisions K1 à K6 (section K) sont rendues ; reste à valider le référentiel de la section F.
 
 **Pourquoi les phases en V2.** La valeur immédiate pour l’utilisateur est la progression de la prescription, que seul le palier apporte. La phase organise des routines qui fonctionnent déjà sans elle, et elle gagne à être conçue une fois les paliers en usage, pour savoir ce que les utilisateurs veulent lire par blocs.
 
@@ -415,12 +422,12 @@ Une phase vide de routine reste permise, comme repère de lecture, sans alerte.
 
 ## L. Conclusion
 
-**Avis : CONCEPTION\_CHANGES\_REQUESTED.** Le palier est mûr ; la phase et le rattachement borné sont justifiés mais à resserrer. Le seul point bloquant est l’absence de versions (CR-001), pour lequel la section M fait une proposition.
+**Avis : CONCEPTION\_APPROVED\_WITH\_RESERVATIONS.** Le palier est mûr ; la phase et le rattachement borné sont justifiés mais à resserrer. Le seul point bloquant, l’absence de versions (CR-001), est levé par le découpage en étapes (section M) ; les six arbitrages sont rendus (section K).
 
 **Conditions d’une approbation définitive**
 
 1. Découpage en versions adopté (section M) et reporté dans le document.
-2. Arbitrages K1 à K6 rendus ; K2 peut attendre la V2.
+2. Décisions K1 à K6 reportées dans le document de conception, puis dans la documentation officielle (registre, ch04, ch10, ch13).
 3. Terme « validé » remplacé par « franchi », et validation décrite comme une décision manuelle.
 4. Référentiel de la section F validé, y compris les paramètres des formats portés par un circuit.
 5. Corrections factuelles : fréquence par séance et règles de comptage et de rotation (CR-010, CR-014), hypothèse du protocole de course et sources du benchmark (CR-016).

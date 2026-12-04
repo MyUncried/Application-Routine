@@ -60,7 +60,7 @@
 
 - **Créé :** `docs/KODJO-Contre-revue-programmes-phases-paliers-2026-12-04.md`, export du document partagé [KODJO — Contre-revue programmes, phases et paliers](https://claude.ai/artifact/QudFz6xFdJNCnpdrhwckZW).
 - **Créé :** ce rapport.
-- **Aucun fichier applicatif, aucune règle normative modifiée.** Synchronisation code / documentation : classe D (document de revue, sans changement de règle).
+- **Aucun fichier applicatif modifié.** Synchronisation code / documentation : classe B pour les arbitrages (registre ch07, ch10) ; aucun code concerné à ce stade.
 
 ## Éléments hors périmètre
 
@@ -73,6 +73,25 @@
 ## Vérifications restant à effectuer sur appareil réel
 
 Sans objet.
+
+## Complément — arbitrages du 4/12/2026
+
+- **Phases parallèles :** Hermann rappelle qu'elles ne sont pas écartées si leurs routines sont distinctes. Revue corrigée : une routine appartient au plus à une phase.
+- **K1 à K6 rendus par Hermann**, consignés en section K de la revue et au registre ch07 (classe B) :
+  - D-650 (K1) : routine rattachée bornée à la période du programme ;
+  - D-651 (K2) : phase resserrée, à l'étape 2 ;
+  - D-652 (K3) : planification dans les paliers ;
+  - D-653 (K4) : valeurs des paliers prioritaires sur la référence ; une incompatibilité est résolue explicitement ;
+  - D-654 (K5) : flèches ▲ ▼ ;
+  - D-655 (K6) : franchissement par palier, démarrage différé des routines.
+- **Règles remplacées dans la cible**, annotées, en vigueur jusqu'à la mise en œuvre de l'étape 1 : D-564, D-566, D-567, D-587 et RM-275 (ch10).
+- **Identifiants :** D-650 à D-655 vérifiés libres sur toutes les branches distantes (D-635, D-641, D-642, D-647 sont déjà utilisés ailleurs).
+- **Avis révisé :** `CONCEPTION_APPROVED_WITH_RESERVATIONS` (conditions en section L).
+- **Reste à faire :**
+  - report dans le document de conception ;
+  - intégration détaillée dans ch04, ch10 et ch13 ;
+  - référentiel de la section F ;
+  - maquettes Figma.
 
 ## Commit final et état Git
 
