@@ -117,8 +117,27 @@ const sessionOf = (elements: readonly StructureElement<SessionDraftExercise>[], 
 const plain = (id: string, recovery = 60): SessionDraftExercise => ({ ...base(id, repetitionParameters(12, 2, 30)), postActivityRecoverySeconds: recovery });
 
 /** Séance d'avant (instantané v1) et séance enregistrée après la migration 046 (forme abaissée relue par le dépôt). */
+/**
+ * Recette du 04/12/2026 (Hermann, point 3 : « aucune valeur héritée ») : le repos entre les tours n est plus la Récupération du dernier
+ * exercice par défaut. Une séance existante le porte explicitement (migration 046, Q8) : les circuits standards des fixtures reçoivent
+ * cette valeur, comme la migration. [Valeur héritée à la conversion — remplacé le 04/12/2026.]
+ */
+function withMigratedRecovery(elements: readonly StructureElement<SessionDraftExercise>[]): readonly StructureElement<SessionDraftExercise>[] {
+  const circuitOf = <C extends { readonly format?: unknown; readonly recoverySeconds?: number | null; readonly exercises: readonly SessionDraftExercise[] }>(circuit: C): C =>
+    (circuit.format ?? null) === null && circuit.recoverySeconds === undefined
+      ? { ...circuit, recoverySeconds: circuit.exercises[circuit.exercises.length - 1]?.postActivityRecoverySeconds ?? null }
+      : circuit;
+  return elements.map((element) =>
+    element.kind === "CIRCUIT"
+      ? { ...element, circuit: circuitOf(element.circuit) }
+      : element.kind === "CYCLE"
+        ? { ...element, cycle: { ...element.cycle, members: element.cycle.members.map((member) => (member.kind === "CIRCUIT" ? { ...member, circuit: circuitOf(member.circuit) } : member)) } }
+        : element,
+  );
+}
+
 function beforeAfter(elements: readonly StructureElement<SessionDraftExercise>[]) {
-  const session = sessionOf(elements);
+  const session = sessionOf(withMigratedRecovery(elements));
   const v1 = createSessionSnapshot(session);
   const migrated = formatToLegacy(legacyToFormatStructure(session.structure));
   if (migrated.status !== "LOWERED") throw new Error("forme migrée attendue");

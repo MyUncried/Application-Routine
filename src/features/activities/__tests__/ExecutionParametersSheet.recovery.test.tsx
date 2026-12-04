@@ -134,6 +134,8 @@ describe("PRE-9 (01/11/2026, point 2) — bloc Récupération de Paramètres d'e
   it("Exercice sans récupération : trait (aucune valeur par défaut), non bloquant ; aucun bloc sans `recovery` (Catalogue, fiche Mouvement)", () => {
     const { onRecovery, onApply } = renderSheet({ recoverySeconds: null });
     expect(recoveryText()).toBe("—");
+    // Recette du 04/12/2026 (Hermann, point 3) : « un trait horizontal sur fond orange […] optionnels et ne bloquent rien ».
+    expect(StyleSheet.flatten(get("execution-sheet-recovery").props.style)).toMatchObject({ backgroundColor: toVerifyColors.surface });
     validate();
     expect(onApply).toHaveBeenCalledTimes(1);
     expect(onRecovery).not.toHaveBeenCalled();
@@ -184,7 +186,9 @@ describe("PRE-9 (01/11/2026, point 2) — défauts du Profil sur fond orange jus
     const { onRecovery } = renderSheet({ pending: true, recoverySeconds: null });
     // Remarque m du 04/12/2026 : trait, sans valeur par défaut. [0 s affiché — remplacé.]
     expect(recoveryText()).toBe("—");
-    expect(background("execution-sheet-recovery")).not.toBe(ORANGE);
+    // Recette du 04/12/2026 (Hermann, point 3) : trait sur fond orange tant que rien n est saisi (valeur facultative, pas un défaut
+    // du Profil : aucune indication). [not.toBe(ORANGE) — remplacé le 04/12/2026.]
+    expect(background("execution-sheet-recovery")).toBe(ORANGE);
     expect(get("execution-sheet-recovery").props.accessibilityHint).toBeUndefined();
     enterRecovery(60);
     expect(background("execution-sheet-recovery")).not.toBe(ORANGE);

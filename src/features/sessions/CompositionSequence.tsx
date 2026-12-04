@@ -2,6 +2,7 @@ import { useMemo, type ReactNode, type Ref } from "react";
 import { Animated, Pressable, StyleSheet, Text, View } from "react-native";
 
 import { colors, fixedRadii, spacing, type } from "@/shared/ui/tokens";
+import { valueFieldColors } from "@/shared/ui/valueField";
 
 /**
  * Séquence de la Composition (PRE-6 story 2.1, AD-41 ; PRE-6 story 5.2, D-435, CE-T03-08 ch13
@@ -288,7 +289,11 @@ export function BoundaryStep({
  * Pastille de valeur modifiable des bornes (`DSF / Forms / Valeur modifiable`, `6944:26423`, Texte=13), extraite le 03/12/2026 sans
  * changement de rendu pour la ligne « Repos entre les tours » du Circuit (D-638, DSF §1 : durée modifiable, Inter SemiBold 13, bleu).
  */
-/** `missing` (recette du 04/12/2026, remarque l) : valeur à renseigner — trait sur fond rouge léger (`dangerSurface`, Q35). */
+/**
+ * `missing` (recette du 04/12/2026, remarque l) : valeur non saisie — trait sur fond orange (`valueFieldColors.toVerify`, Hermann,
+ * point 3 du 04/12/2026 : « trait horizontal sur fond orange […] optionnels et ne bloquent rien »). [Fond rouge léger `dangerSurface`
+ * — remplacé le 04/12/2026.]
+ */
 export function EditableValuePill({ value, missing = false, testID }: { value: string; missing?: boolean; testID?: string }) {
   return (
     <View style={[styles.valuePill, missing ? styles.valuePillMissing : null]} testID={testID}>
@@ -356,7 +361,7 @@ const styles = StyleSheet.create({
     paddingVertical: spacing[4],
   },
   valuePillMissing: {
-    backgroundColor: colors.dangerSurface,
+    backgroundColor: valueFieldColors.toVerify,
   },
   valueText: {
     ...type.editableValue,

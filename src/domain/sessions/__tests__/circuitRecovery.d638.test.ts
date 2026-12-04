@@ -47,7 +47,8 @@ describe("D-638 — valeur affichée par la ligne « Repos entre les tours »", 
   it("valeur propre du Circuit, sinon Récupération du dernier exercice (Q8), sinon 0 ; aucune ligne pour un tour ou un Format", () => {
     expect(circuitRestBetweenRounds(circuitOf({ recoverySeconds: 45 }))).toBe(45);
     expect(circuitRestBetweenRounds(circuitOf({ recoverySeconds: 0 }))).toBe(0);
-    expect(circuitRestBetweenRounds(circuitOf())).toBe(20);
+    // Recette du 04/12/2026 (Hermann, point 3) : aucune valeur héritée. [toBe(20) — remplacé le 04/12/2026.]
+    expect(circuitRestBetweenRounds(circuitOf())).toBe(0);
     expect(circuitRestBetweenRounds(circuitOf({ exercises: [activity("a")] }))).toBe(0);
     expect(circuitRestBetweenRounds(circuitOf({ repeatCount: 1, recoverySeconds: 45 }))).toBeNull();
     expect(circuitRestBetweenRounds(circuitOf({ format: { key: "AMRAP", settings: { blockSeconds: 300 } } }))).toBeNull();
@@ -69,7 +70,8 @@ describe("D-638 — aller-retour : écriture, relecture, instantané, moteur", (
 
   it("sans valeur propre : règle Q8 inchangée (Récupération du dernier exercice)", () => {
     const composed = legacyToFormatStructure({ elements: [{ kind: "CIRCUIT", circuit: circuitOf() }], stopPoints: [] });
-    expect(composedCircuits(composed)[0]!.recoverySeconds).toBe(20);
+    // Recette du 04/12/2026 (Hermann, point 3) : aucune valeur héritée. [toBe(20) — remplacé le 04/12/2026.]
+    expect(composedCircuits(composed)[0]!.recoverySeconds).toBeNull();
   });
 
   it("l'instantané d'exécution porte la valeur propre ; le moteur la joue entre deux passes (Q8)", () => {

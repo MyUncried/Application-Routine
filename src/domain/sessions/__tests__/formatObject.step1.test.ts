@@ -218,7 +218,8 @@ describe("legacyToFormatStructure — reconnaissance des sorties réelles des co
     const element = only(legacyToFormatStructure(structureOf(legacy)));
     if (element.kind !== "CIRCUIT" || legacy[0]!.kind !== "CIRCUIT") throw new Error("circuit attendu");
     const last = legacy[0]!.circuit.exercises[1]!;
-    expect(element.circuit.recoverySeconds).toBe(last.postActivityRecoverySeconds);
+    // Recette du 04/12/2026 (Hermann, point 3) : aucune valeur héritée. [toBe(last.postActivityRecoverySeconds) — remplacé le 04/12/2026.]
+    expect(element.circuit.recoverySeconds).toBeNull();
     expect(element.circuit.members[1]).toEqual({ kind: "EXERCISE", exercise: last });
   });
 

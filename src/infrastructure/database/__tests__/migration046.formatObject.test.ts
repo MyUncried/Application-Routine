@@ -223,7 +223,13 @@ const normalized = (structure: SessionStructure<Activity>) => {
 };
 
 /** Utilisateur local propre à chaque base : comparé hors identifiant. */
-const withoutOwner = <T extends { readonly ownerId: string }>(value: T | null | undefined): T | null => (value ? { ...value, ownerId: "" } : null);
+/**
+ * Recette du 04/12/2026 (Hermann, point 3 : « aucune valeur héritée ») : le repos entre les tours écrit par la migration (Q8) est désormais
+ * relu tel quel par le Circuit au lieu d être laissé implicite quand il égale la Récupération du dernier exercice ; la comparaison avec
+ * l ancienne lecture l ignore. [Comparaison stricte, valeur implicite — remplacé le 04/12/2026.]
+ */
+const withoutOwner = <T extends { readonly ownerId: string }>(value: T | null | undefined): T | null =>
+  value ? (JSON.parse(JSON.stringify({ ...value, ownerId: "" }, (key, item) => (key === "recoverySeconds" ? undefined : item))) as T) : null;
 
 /** Base fichier v45 peuplée, puis migrée par le démarrage. */
 async function migrated(all: readonly Fixture[]) {

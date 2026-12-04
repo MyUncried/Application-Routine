@@ -19,6 +19,7 @@ import { SessionDraftContext, type SessionDraftContextValue, type SessionDraftUp
 import { strings } from "@/shared/i18n";
 import { TestSafeAreaProvider } from "@/shared/ui/TestSafeAreaProvider";
 import { colors, dimensions } from "@/shared/ui/tokens";
+import { valueFieldColors } from "@/shared/ui/valueField";
 
 /**
  * Arbitrages de Hermann du 03/12/2026 (mission COMPOSITION-ARBITRAGES-0312) sur les écrans de Composition (DSF Circuit / Cycle / Liste /
@@ -141,7 +142,8 @@ describe("D-638 — ligne « Repos entre les tours » (Hermann, 03/12/2026 : « 
   it("plusieurs tours sans repos : trait sur fond rouge, sans valeur par défaut, modifiable (remarque l du 04/12/2026)", async () => {
     await renderComposition(draftOf([{ id: "ca", repeatCount: 2, nature: "TOURS", exercises: ["a1"] }], [exercise("a1")]));
     expect(screen.getByTestId("composition-layout-circuit-ca-rest-between-rounds", hidden).props.accessibilityValue.text).toBe("—");
-    expect(StyleSheet.flatten(screen.getByTestId("composition-layout-circuit-ca-rest-between-rounds-value", hidden).props.style)).toMatchObject({ backgroundColor: colors.dangerSurface });
+    // Recette du 04/12/2026 (Hermann, point 3) : trait sur fond orange. [colors.dangerSurface — remplacé le 04/12/2026.]
+    expect(StyleSheet.flatten(screen.getByTestId("composition-layout-circuit-ca-rest-between-rounds-value", hidden).props.style)).toMatchObject({ backgroundColor: valueFieldColors.toVerify });
   });
 
   it("le toucher ouvre la saisie en place existante (case de durée et clavier) ; la valeur saisie devient celle du Circuit", async () => {

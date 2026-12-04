@@ -209,8 +209,13 @@ export function circuitBecomesFormat(circuit: StructureCircuit<ConvertibleExerci
  * modifiée sur la ligne « Repos entre les tours » et différente est portée telle quelle. Choix technique — À CLARIFIER : tant que la
  * valeur du Circuit égale la Récupération du dernier exercice, une modification de cette dernière déplace aussi le repos entre les tours.
  */
-export function ownCircuitRecovery(recovery: number | null | undefined, exercises: readonly ConvertibleExercise[]): { readonly recoverySeconds?: number } {
-  return recovery === undefined || recovery === null || recovery === lastRecovery(exercises) ? {} : { recoverySeconds: recovery };
+/**
+ * Recette du 04/12/2026 (Hermann, point 3 : « Récupération et Repos entre les tours ont comme valeur par défaut un trait horizontal sur
+ * fond orange et aucune valeur héritée ») : la valeur du Circuit est toujours portée telle quelle, même égale à la Récupération du
+ * dernier exercice ; sans valeur, rien. [Valeur égale laissée implicite (règle Q8 d'héritage) — remplacé le 04/12/2026.]
+ */
+export function ownCircuitRecovery(recovery: number | null | undefined, _exercises: readonly ConvertibleExercise[]): { readonly recoverySeconds?: number } {
+  return recovery === undefined || recovery === null ? {} : { recoverySeconds: recovery };
 }
 
 /**
@@ -221,9 +226,9 @@ export function ownCircuitRecovery(recovery: number | null | undefined, exercise
  */
 export function circuitRestBetweenRounds(circuit: StructureCircuit<ConvertibleExercise>): number | null {
   if (circuit.repeatCount <= 1 || circuitBecomesFormat(circuit)) return null;
-  const own = circuit.recoverySeconds;
-  if (own !== undefined && own !== null) return own;
-  return lastRecovery(circuit.exercises) ?? 0;
+  // Recette du 04/12/2026 (Hermann, point 3) : aucune valeur héritée — sans valeur du Circuit, 0 (ligne affichée « — » sur fond orange).
+  // [Repli sur la Récupération du dernier exercice (Q8) — remplacé le 04/12/2026.]
+  return circuit.recoverySeconds ?? 0;
 }
 
 /**
@@ -344,7 +349,9 @@ function standardCircuit<E extends ConvertibleExercise>(circuit: StructureCircui
     ...optionalFields(circuit),
     // Q8 : récupération du circuit = celle de son dernier exercice ; celle-ci reste inchangée.
     // D-638 (Hermann, 03/12/2026, « Valeur propre au Circuit ») : la valeur propre du Circuit, quand il en porte une, prime.
-    recoverySeconds: circuit.recoverySeconds !== undefined ? circuit.recoverySeconds : lastRecovery(circuit.exercises),
+    // Recette du 04/12/2026 (Hermann, point 3) : aucune valeur héritée — sans valeur du Circuit, aucun repos entre les tours.
+    // [Repli sur la Récupération du dernier exercice — remplacé le 04/12/2026.]
+    recoverySeconds: circuit.recoverySeconds ?? null,
     members: circuit.exercises.map(memberOf),
   };
 }

@@ -2447,6 +2447,7 @@ export function ExecutionParametersSheet({
       invalid = false,
       invalidHint,
       profileDefault = false,
+      pendingOptional = false,
       inTable = false,
       testID,
     }: {
@@ -2457,6 +2458,8 @@ export function ExecutionParametersSheet({
       readonly invalid?: boolean;
       readonly invalidHint?: string;
       readonly profileDefault?: boolean;
+      /** Recette du 04/12/2026 (Hermann, point 3) : valeur facultative non saisie — trait sur fond orange, ne bloque rien. */
+      readonly pendingOptional?: boolean;
       readonly testID: string;
     },
   ) => {
@@ -2476,7 +2479,7 @@ export function ExecutionParametersSheet({
           accessibilityLabel={accessibilityLabel}
           accessibilityHint={invalid ? invalidHint : profileDefault ? t.profileDefaultHint : undefined}
           invalid={invalid}
-          toVerify={profileDefault}
+          toVerify={profileDefault || pendingOptional}
           hitSlop={VALUE_PILL_HIT_SLOP}
           style={inTable ? styles.formatTableCell : frameless ? [styles.valuePill, { minHeight: COMPACT_PILL_HEIGHT, paddingVertical: 0 }, tintedField] : styles.valuePill}
           valueStyle={inTable ? tableCellValueStyle : styles.valuePillText}
@@ -3516,6 +3519,9 @@ export function ExecutionParametersSheet({
           display: recoveryText,
           accessibilityLabel: t.recovery,
           // [Fond orange « défaut du Profil » — retiré le 14/11/2026 : plus de Récupération par défaut.]
+          // Recette du 04/12/2026 (Hermann, point 3) : « Récupération et Repos entre les tours ont comme valeur par défaut un trait
+          // horizontal sur fond orange et aucune valeur héritée. Ils sont optionnels et ne bloquent rien. »
+          pendingOptional: recoverySeconds === null,
           testID: "execution-sheet-recovery",
         })
       )}
