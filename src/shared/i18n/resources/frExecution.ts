@@ -82,6 +82,8 @@ export const execution = {
      * [« Abandonner le format et passer à l’exercice suivant » — remplacé le 03/12/2026 (D-635 « Passer », recette af-pause).]
      */
     skipEffort: "Passer cet effort",
+    /** Précision de Hermann du 04/12/2026 sur D-623 : en EMOM « Dans l’intervalle », l’effort est l’intervalle entier. */
+    skipInterval: "Passer cet intervalle",
     skipBlock: "Passer le reste du bloc et continuer",
     /** D-637 (ex-D-624 de la branche docs, 03/12/2026) : bouton de validation des Formats, symbole « Fait ». */
     done: "Fait",

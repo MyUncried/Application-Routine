@@ -122,14 +122,17 @@ beforeEach(() => {
 });
 
 describe("Circuit replié — actions glissées (MAJ 04/11 §6 quinquies, §6 sexies)", () => {
-  it("déplié : aucune action glissée ; replié et issu d'un modèle : quatre actions, « Modifier le format » rouvre le récapitulatif", async () => {
+  it("carte de format : trois actions (Renommer, Dupliquer, Supprimer) sur la seule ligne de synthèse ; plus de « Modifier le format » (remarque s du 04/12/2026)", async () => {
     await renderComposition(draftOf("TABATA"));
     // [Remplacé le 03/12/2026 — D-645 (ex-D-628) : un Circuit issu d'un modèle est une carte de format, sans repli ; ses actions glissées
     // sont toujours disponibles. Avant : rangée inerte déployée, actions après « header-collapse ».]
     const actions = screen.getByTestId("composition-layout-circuit-ca-swipe-card").props.accessibilityActions.map((item: { name: string }) => item.name);
-    expect(actions).toEqual(["rename", "edit-format", "duplicate", "delete"]);
-    await action("edit-format");
-    expect(mockPush).toHaveBeenCalledWith({ pathname: "/format-summary", params: { model: "TABATA", circuitId: "ca" } });
+    // [Quatre actions avec « Modifier le format » (rouvrait `/format-summary`) — remplacé le 04/12/2026, remarque s de Hermann : « Il faut
+    // retirer "Modifier le format" des options ».]
+    expect(actions).toEqual(["rename", "duplicate", "delete"]);
+    // Remarque e du 04/12/2026 : la rangée glissée est la ligne de synthèse de la carte (la zone dépliée n’y est pas).
+    expect(screen.getByTestId("composition-layout-circuit-ca-swipe-card")).toContainElement(screen.getByTestId("composition-layout-circuit-ca-format-card-row"));
+    expect(screen.getByTestId("composition-layout-circuit-ca-format-card")).toContainElement(screen.getByTestId("composition-layout-circuit-ca-swipe-card"));
   });
 
   it("Circuit composé à la main : trois actions ; Renommer — saisie en ligne validée par Retour, nom vide = nom par défaut", async () => {

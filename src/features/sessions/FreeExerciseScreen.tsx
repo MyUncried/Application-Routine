@@ -121,12 +121,23 @@ export function FreeExerciseScreen({ onClose, onDone }: { readonly onClose: () =
   const filterSummary =
     filterLabels.length === 0 ? null : filterLabels.length === 1 ? filterLabels[0]! : fillTemplate(tCatalogue.filters.activeSummary, { count: String(filterLabels.length) });
 
-  const openPage = useCallback((movement: Movement, levelRank: number | null) => {
-    Keyboard.dismiss();
-    recoveryRef.current = FREE_EXERCISE_RECOVERY_SECONDS;
-    pageCount.current += 1;
-    setPage({ movement, levelRank, id: pageCount.current });
-  }, []);
+  // Recette du 04/12/2026 (Hermann, remarque b et cf2-poser-format : « après la sélection l'ancienne modale de définition des paramètres
+  // d'exécution apparaît au lieu de poser le format déplié sur la composition de séance ») : comme un format (D-645), le mouvement choisi
+  // est remis à la Composition, qui pose l'exercice libre en bas, déjà déplié ; les modales de création se retirent. Remarque m : aucune
+  // Récupération par défaut (trait, non bloquant). [Page « Exercice libre » de réglage avant la pose (`setPage`, Récupération 30″) —
+  // remplacée le 04/12/2026.]
+  const openPage = useCallback(
+    (movement: Movement, _levelRank: number | null) => {
+      Keyboard.dismiss();
+      handFreeExerciseToComposition({
+        movement,
+        parameters: exerciseOfMovement(movement, "free-page", defaults, true).executionParameters,
+        recoverySeconds: null,
+      });
+      onDone();
+    },
+    [defaults, onDone],
+  );
 
   // Mouvement créé par la fiche de création (nom inexistant validé) : la page s'ouvre avec lui.
   useFocusEffect(

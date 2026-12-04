@@ -18,7 +18,7 @@ import { CompositionScreen } from "@/features/sessions/CompositionScreen";
 import { SessionDraftContext, type SessionDraftContextValue, type SessionDraftUpdate } from "@/features/sessions/SessionDraftContext";
 import { strings } from "@/shared/i18n";
 import { TestSafeAreaProvider } from "@/shared/ui/TestSafeAreaProvider";
-import { dimensions } from "@/shared/ui/tokens";
+import { colors, dimensions } from "@/shared/ui/tokens";
 
 /**
  * Arbitrages de Hermann du 03/12/2026 (mission COMPOSITION-ARBITRAGES-0312) sur les écrans de Composition (DSF Circuit / Cycle / Liste /
@@ -136,9 +136,12 @@ describe("D-638 — ligne « Repos entre les tours » (Hermann, 03/12/2026 : « 
     expect(screen.queryByTestId("composition-layout-circuit-cb-rest-between-rounds", hidden)).toBeNull();
   });
 
-  it("plusieurs tours sans repos : ligne à 0, modifiable (choix technique, À CLARIFIER)", async () => {
+  // [« ligne à 0 » — remplacé le 04/12/2026, remarque l de Hermann : « Repos entre les tours : il faut retirer la valeur par défaut, et
+  // mettre un trait sur fond rouge à la place ».]
+  it("plusieurs tours sans repos : trait sur fond rouge, sans valeur par défaut, modifiable (remarque l du 04/12/2026)", async () => {
     await renderComposition(draftOf([{ id: "ca", repeatCount: 2, nature: "TOURS", exercises: ["a1"] }], [exercise("a1")]));
-    expect(screen.getByTestId("composition-layout-circuit-ca-rest-between-rounds", hidden).props.accessibilityValue.text).toMatch(/0/);
+    expect(screen.getByTestId("composition-layout-circuit-ca-rest-between-rounds", hidden).props.accessibilityValue.text).toBe("—");
+    expect(StyleSheet.flatten(screen.getByTestId("composition-layout-circuit-ca-rest-between-rounds-value", hidden).props.style)).toMatchObject({ backgroundColor: colors.dangerSurface });
   });
 
   it("le toucher ouvre la saisie en place existante (case de durée et clavier) ; la valeur saisie devient celle du Circuit", async () => {

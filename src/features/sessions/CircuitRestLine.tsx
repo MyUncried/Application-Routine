@@ -34,6 +34,7 @@ export function CircuitRestLine({
   onPress,
   editor,
   disabled = false,
+  missing = false,
   testID,
 }: {
   /** Durée affichée, déjà formatée. */
@@ -46,6 +47,8 @@ export function CircuitRestLine({
   /** Case de saisie en place, posée à la place de la pastille pendant la saisie. */
   readonly editor?: ReactNode;
   readonly disabled?: boolean;
+  /** Recette du 04/12/2026 (remarque l) : aucun repos réglé — trait sur fond rouge, sans valeur par défaut. */
+  readonly missing?: boolean;
   readonly testID: string;
 }) {
   const label = strings.screens.composition.circuit.restBetweenRounds;
@@ -71,7 +74,7 @@ export function CircuitRestLine({
         {label}
       </Text>
       <View style={styles.trait} testID={`${testID}-trait`} />
-      {editor ?? <EditableValuePill value={value} testID={`${testID}-value`} />}
+      {editor ?? <EditableValuePill value={value} missing={missing} testID={`${testID}-value`} />}
     </Pressable>
   );
 }

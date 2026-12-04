@@ -233,15 +233,15 @@ describe("PRE-9 A.2b — durées des phases du Mouvement reprises dans un nouvel
       { label: "Descente", duration_seconds: 30 },
       { label: "Montée", duration_seconds: null },
     ]);
-    // Page « Exercice libre » du mouvement créé : durées des phases reprises ; Montée reste à renseigner, ✓ indisponible.
-    expect(screen.getByTestId("execution-sheet-page")).toBeTruthy();
+    // Recette du 04/12/2026 (remarque b) : le mouvement créé est posé dans la Composition, carte dépliée : durées des phases reprises ;
+    // Montée reste à renseigner (carte « Paramètres à compléter »). [Page « Exercice libre », ✓ indisponible, aucune carte — remplacé.]
+    expect(screen.getByTestId("execution-sheet-inline", { includeHiddenElements: true })).toBeTruthy();
     if (!screen.queryByTestId("execution-sheet-phases-table")) {
       fireEvent.press(screen.getByTestId("execution-sheet-phases-control-WITH"));
       await settle(300);
     }
     expect(sheetPhaseDurations()).toEqual(["30″", "—"]);
-    expect(screen.getByTestId("execution-sheet-validate").props.accessibilityState).toMatchObject({ disabled: true });
-    expect(cardNames()).toEqual([]);
+    expect(cardNames()).toEqual(["Squat"]);
   }, 40000);
 
   // [Test retiré — Complément du 5 novembre 2026 (§3) : « Utiliser des mouvements existants » retiré du menu Créer ; la reprise d'un mouvement existant passe par la fiche de création (suggestions, `useExistingMovement`).]

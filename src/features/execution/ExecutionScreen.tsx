@@ -27,6 +27,7 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { formatLocalDate } from "@/domain/planning/Routine";
 import { formatSkippable, type Frame } from "@/domain/execution/kernel";
+import type { EmomScopeConfig } from "@/domain/execution/plan";
 import { executionEnv } from "@/domain/execution/policies";
 import { AMRAP_PILOT, type AmrapLocal } from "@/domain/execution/policies/amrap";
 import { DEATH_BY_PILOT, type DeathByLocal } from "@/domain/execution/policies/deathBy";
@@ -1165,6 +1166,9 @@ export function ExecutionScreen({
   // « Passer » (toujours présent, grisé s'il ne reste rien après) qui saute l'effort en cours en EMOM, ou clôt le bloc avec son résultat
   // partiel en Death by, AMRAP et For time ») : « Passer » toujours présent, actif s'il reste un effort ou un élément.]
   const skipEmom = projection.format?.kind === "EMOM";
+  // Précision de Hermann du 04/12/2026 sur D-623 : en EMOM « Dans l’intervalle » (Circuit porteur), l’effort est l’intervalle entier ;
+  // « Passer » est annoncé « Passer cet intervalle ».
+  const skipInterval = skipEmom && active !== null && emomSharedInterval(active.state.frames);
   const abandonAvailable = formatPaused && active !== null && formatSkippable(executionEnv(active.plan), active.state);
   // Réponse de Hermann du 02/12/2026 (D-635, « Réactiver la Pause ») : la Pause des quatre Formats redevient active pendant leur
   // travail ; elle ouvre l'état En pause ci-dessus. Tabata inchangé (« Pas pour Tabata » : il n'est pas un Format du moteur).
@@ -1387,9 +1391,11 @@ export function ExecutionScreen({
           // recette af-pause) : « Passer », toujours présent, grisé s'il ne reste rien après — emplacement vide remplacé.]
           <AbandonFormatButton
             enabled={abandonAvailable}
-            label={skipEmom ? t.commands.skipEffort : t.commands.skipBlock}
+            label={skipInterval ? t.commands.skipInterval : skipEmom ? t.commands.skipEffort : t.commands.skipBlock}
             onPress={onAbandon}
-            style={veil.mounted ? styles.aboveVeil : undefined}
+            // Recette du 04/12/2026 (Hermann : « Passer » inactif du Format dernier élément « derrière le voile ») : grisé, il reste sous le
+            // voile de la Pause ; actif, au-dessus.
+            style={veil.mounted && abandonAvailable ? styles.aboveVeil : undefined}
           />
         ) : emomCommands ? (
           // PRE-11 (T2) : « Suivant » (72) — travail de la fenêtre terminé (FMT-24) ; inactif pendant une Série en Durée et le repos.
@@ -2391,6 +2397,12 @@ function PlusTourButton({ enabled, onPress, acquired }: { readonly enabled: bool
       </Text>
     </Pressable>
   );
+}
+
+/** Précision de Hermann du 04/12/2026 sur D-623 : EMOM « Dans l’intervalle » (Circuit porteur : les exercices partagent l’intervalle). */
+function emomSharedInterval(frames: readonly Frame[]): boolean {
+  const frame = [...frames].reverse().find((candidate) => candidate.spec.pilot === EMOM_PILOT);
+  return frame !== undefined && (frame.spec.config as EmomScopeConfig).elementKind === "CIRCUIT";
 }
 
 /**

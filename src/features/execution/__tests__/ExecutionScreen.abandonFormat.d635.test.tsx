@@ -1,7 +1,7 @@
 import { describe, expect, it, jest } from "@jest/globals";
 import { act, fireEvent, render, screen } from "@testing-library/react-native";
 import type { ReactNode } from "react";
-import { AppState, type AppStateStatus } from "react-native";
+import { AppState, StyleSheet, type AppStateStatus } from "react-native";
 
 import { durationParameters, repetitionParameters } from "@/domain/activities/testing/executionParametersFixtures";
 import { exerciseActivity, structuredSession } from "@/domain/execution/testing/simulation";
@@ -50,14 +50,33 @@ const FORMATS: readonly FormatCase[] = [
 /** D-635 « Passer » (03/12/2026) : Death by, AMRAP et For time closent le bloc par leur feuille de fin ; l'EMOM saute un effort. */
 const BLOCK_FORMATS: readonly FormatCase[] = FORMATS.filter((format) => format.key !== "EMOM");
 
-async function setup(format: FormatCase | null, withNext: boolean) {
+/** Précision de Hermann du 04/12/2026 sur D-623 : EMOM « Dans l'intervalle » (Circuit porteur, E et F dans chaque intervalle, 2 tours). */
+const EMOM_SHARED_INTERVAL = {
+  kind: "CIRCUIT" as const,
+  circuit: {
+    id: "c",
+    repeatCount: 2,
+    nature: "TOURS" as const,
+    format: { key: "EMOM" as const, settings: { windowSeconds: 60 } },
+    exercises: [exerciseActivity("E", repetitionParameters(10, 2, 0), { format: { key: "EMOM", settings: {} } }), exerciseActivity("F", repetitionParameters(10, 2, 0), { format: { key: "EMOM", settings: {} } })],
+  },
+};
+
+/** Recette du 04/12/2026 : « Passer » au-dessus du voile de la Pause (`zIndex` 2) seulement s'il est actif. */
+function aboveVeil(testID: string): boolean {
+  return (StyleSheet.flatten(screen.getByTestId(testID).props.style) as { zIndex?: number } | undefined)?.zIndex === 2;
+}
+
+async function setup(format: FormatCase | null, withNext: boolean, sharedInterval = false) {
   jest.spyOn(AppState, "addEventListener").mockImplementation(((_type: string, _listener: (state: AppStateStatus) => void) => ({ remove: () => undefined })) as never);
   const database = NodeSqliteDatabase.openInMemory();
   await migrateDatabase(database);
   const session = structuredSession(
     {
       elements: [
-        { kind: "EXERCISE", exercise: exerciseActivity("E", repetitionParameters(10, 3, 0), format === null ? {} : { format: { key: format.key, settings: format.settings } }) },
+        sharedInterval
+          ? EMOM_SHARED_INTERVAL
+          : { kind: "EXERCISE" as const, exercise: exerciseActivity("E", repetitionParameters(10, 3, 0), format === null ? {} : { format: { key: format.key, settings: format.settings } }) },
         ...(withNext ? [{ kind: "EXERCISE" as const, exercise: exerciseActivity("B", durationParameters(30, 1, 0)) }] : []),
       ],
       stopPoints: [],
@@ -170,6 +189,33 @@ describe("D-635 — abandon d'un format pendant l'exécution", () => {
     await press("execution-pause");
     expect(service.project()?.status).toBe("PAUSED");
     expect(screen.getByTestId("execution-abandon-format").props.accessibilityState).toMatchObject({ disabled: true });
+    // Recette du 04/12/2026 (Hermann : « Passer » inactif « derrière le voile ») : grisé, sous le voile ; Arrêt reste au-dessus.
+    expect(screen.getByTestId("execution-stop-veil")).toBeTruthy();
+    expect(aboveVeil("execution-abandon-format")).toBe(false);
+    expect(aboveVeil("execution-stop")).toBe(true);
+  });
+
+  it.each(BLOCK_FORMATS)("$key dernier élément : « Passer » grisé sous le voile de la Pause", async (format) => {
+    const { service, at } = await setup(format, false);
+    await inFormatWork(service, at);
+    await pause(service);
+    expect(screen.getByTestId("execution-abandon-format").props.accessibilityState).toMatchObject({ disabled: true });
+    expect(aboveVeil("execution-abandon-format")).toBe(false);
+  });
+
+  it("EMOM « Dans l'intervalle » en pause : « Passer » annoncé « Passer cet intervalle », actif au-dessus du voile", async () => {
+    const { service, at } = await setup(FORMATS[3]!, false, true);
+    await inFormatWork(service, at);
+    await pause(service);
+    const button = screen.getByTestId("execution-abandon-format");
+    expect(button.props.accessibilityLabel).toBe("Passer cet intervalle");
+    expect(button.props.accessibilityState).toMatchObject({ disabled: false });
+    expect(aboveVeil("execution-abandon-format")).toBe(true);
+    // Précision du 04/12/2026 : l'intervalle entier est sauté — E du tour 2, jamais F du tour 1.
+    await press("execution-abandon-format");
+    await at(20);
+    expect(service.project()?.format?.emom?.window).toBe(2);
+    expect(screen.getByTestId("execution-title")).toHaveTextContent("Mouvement E");
   });
 
   it.each(FORMATS)("$key en pause, suivi d'un élément : Arrêt à gauche, Pause désactivé, « Passer » à droite", async (format) => {
@@ -273,6 +319,8 @@ describe("D-635 — abandon d'un format pendant l'exécution", () => {
     expect(service.project()?.format?.emom?.window).toBe(3);
     await pause(service);
     expect(screen.getByTestId("execution-abandon-format").props.accessibilityState).toMatchObject({ disabled: true });
+    // Recette du 04/12/2026 : grisé, sous le voile de la Pause.
+    expect(aboveVeil("execution-abandon-format")).toBe(false);
   });
 
   it("EMOM suivi d'un élément : « Passer » sur le dernier effort lance l'élément suivant", async () => {

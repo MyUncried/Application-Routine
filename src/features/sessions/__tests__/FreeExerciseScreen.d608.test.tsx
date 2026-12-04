@@ -84,15 +84,14 @@ function renderScreen() {
 const validate = () => screen.getByTestId("free-exercise-choice-validate");
 // Recette iPhone du 27/11/2026 (matin) : « Ajouter ce mouvement » (zone d'action du bas) ouvre la page ; ✓ reste grisé.
 const add = () => screen.getByTestId("free-exercise-add");
+/** Recette du 04/12/2026 (remarque b) : le mouvement validé est posé dans la Composition (remis, sans Récupération) — plus de page. */
+function expectPosed() {
+  const handed = takeFreeExerciseHandedToComposition();
+  expect(handed).not.toBeNull();
+  expect(handed!.recoverySeconds).toBeNull();
+}
 const isSelected = (testID: string) => screen.getByTestId(testID).props.accessibilityState?.selected === true;
 
-async function openPage(card: string) {
-  fireEvent.press(await screen.findByTestId(card));
-  await act(async () => {
-    fireEvent.press(add());
-  });
-  await screen.findByTestId("free-exercise-page");
-}
 
 describe("D-608 — écran « Exercice libre — Choix du mouvement »", () => {
   beforeEach(() => {
@@ -159,9 +158,7 @@ describe("D-608 — écran « Exercice libre — Choix du mouvement »", () => {
     await act(async () => {
       fireEvent.press(add());
     });
-    expect(await screen.findByTestId("free-exercise-page")).toBeTruthy();
-    expect(screen.queryByTestId("free-exercise-choice")).toBeNull();
-    expect(screen.getByText("Gainage lent", hidden)).toBeTruthy();
+    expectPosed();
   });
 
   it("nom inexistant validé : la fiche de création s'ouvre avec ce nom ; le mouvement créé revient et ouvre la page", async () => {
@@ -176,12 +173,7 @@ describe("D-608 — écran « Exercice libre — Choix du mouvement »", () => {
     await act(async () => {
       focusEffects[focusEffects.length - 1]!();
     });
-    expect(await screen.findByTestId("free-exercise-page")).toBeTruthy();
-    expect(screen.getByText("Burpees croisés", hidden)).toBeTruthy();
-    // Recette du 26/11 (après-midi) : « Changer » retrouve le mouvement créé, choisi et figé.
-    fireEvent.press(screen.getByTestId("execution-sheet-change-movement", hidden));
-    expect(await screen.findByTestId("free-exercise-choice")).toBeTruthy();
-    expect(isSelected("free-exercise-pinned-mv-new")).toBe(true);
+    expectPosed();
   });
 
   // Recette iPhone du 30/11/2026 (constat F, Hermann : « rechercher un mouvement, sélectionner un mouvement recherché : La fiche du
@@ -193,7 +185,7 @@ describe("D-608 — écran « Exercice libre — Choix du mouvement »", () => {
     fireEvent.changeText(screen.getByTestId("free-exercise-search"), "squats sautés");
     fireEvent(screen.getByTestId("free-exercise-search"), "submitEditing");
     expect(mockPush).not.toHaveBeenCalled();
-    expect(screen.getByTestId("free-exercise-page")).toBeTruthy();
+    expectPosed();
     expect(screen.getByText("Squats sautés", hidden)).toBeTruthy();
   });
 
@@ -203,8 +195,7 @@ describe("D-608 — écran « Exercice libre — Choix du mouvement »", () => {
     fireEvent.changeText(screen.getByTestId("free-exercise-search"), "squats");
     fireEvent(screen.getByTestId("free-exercise-search"), "submitEditing");
     expect(mockPush).not.toHaveBeenCalled();
-    expect(screen.getByTestId("free-exercise-page")).toBeTruthy();
-    fireEvent.press(screen.getByTestId("execution-sheet-change-movement", hidden));
+    expectPosed();
     fireEvent.changeText(await screen.findByTestId("free-exercise-search"), "zzzz");
     fireEvent(screen.getByTestId("free-exercise-search"), "submitEditing");
     expect(mockPush).toHaveBeenCalledTimes(1);
@@ -222,12 +213,7 @@ describe("D-608 — écran « Exercice libre — Choix du mouvement »", () => {
       fireEvent.press(screen.getByTestId("free-exercise-card-mv-gainage"));
     });
     expect(mockPush).not.toHaveBeenCalled();
-    expect(screen.getByTestId("free-exercise-page")).toBeTruthy();
-    expect(screen.getByText("Gainage lent", hidden)).toBeTruthy();
-    // « Changer » retrouve le mouvement touché, choisi et figé.
-    fireEvent.press(screen.getByTestId("execution-sheet-change-movement", hidden));
-    expect(await screen.findByTestId("free-exercise-choice")).toBeTruthy();
-    expect(isSelected("free-exercise-pinned-mv-gainage")).toBe(true);
+    expectPosed();
   });
 
   it("recette 01/12 (r34-libre-recherche) : un seul mouvement trouvé dans une pile à variantes — Entrée ouvre sa page ; la photo d'un résultat ouvre toujours la fiche du mouvement", async () => {
@@ -264,7 +250,7 @@ describe("D-608 — écran « Exercice libre — Choix du mouvement »", () => {
     mockPush.mockReset();
     fireEvent(screen.getByTestId("free-exercise-search"), "submitEditing");
     expect(mockPush).not.toHaveBeenCalled();
-    expect(screen.getByTestId("free-exercise-page")).toBeTruthy();
+    expectPosed();
     expect(screen.getByText("Pompes", hidden)).toBeTruthy();
   });
 
@@ -403,123 +389,30 @@ describe("D-608 — écran « Exercice libre — Choix du mouvement »", () => {
   });
 });
 
-describe("D-608 — page « Exercice libre »", () => {
+// [D-608 — page « Exercice libre » de réglage avant la pose (Changer, valeurs par défaut, Récupération 30″, ✓) — remplacée le 04/12/2026 :
+// recette du 04/12/2026 (Hermann, remarque b et cf2-poser-format) — le mouvement choisi est posé dans la Composition, déplié, comme un
+// format ; remarque m : sans Récupération par défaut.]
+describe("Recette du 04/12/2026 — exercice libre posé dans la Composition dès le choix du mouvement", () => {
   beforeEach(() => {
-    mockPush.mockReset();
-    focusEffects.length = 0;
+    mockPush.mockClear();
     takeFreeExerciseHandedToComposition();
   });
 
-  it("recette 26/11 : le contenu de la page défile sous la zone de contexte (titre, boutons), jamais par-dessus", async () => {
-    renderScreen();
-    await openPage("free-exercise-card-mv-squats");
-    const style = (testID: string) => StyleSheet.flatten(screen.getByTestId(testID, hidden).props.style) as { zIndex?: number; overflow?: string };
-    const body = style("execution-sheet-body");
-    expect(body.overflow).toBe("hidden");
-    expect(style("execution-sheet-free-context").zIndex ?? 0).toBeGreaterThan(style("execution-sheet-free-fade").zIndex ?? 0);
-    expect(style("execution-sheet-free-fade").zIndex ?? 0).toBeGreaterThan(body.zIndex ?? 0);
-  });
-
-  it("coque : titre « Exercice libre », accroche, Retour ; cadres dans l'ordre ; Mouvement avec « Changer » ; sans phases : aucune ligne de phases", async () => {
-    renderScreen();
-    await openPage("free-exercise-card-mv-squats");
-    expect(screen.getByTestId("execution-sheet-page", hidden)).toBeTruthy();
-    expect(screen.queryByTestId("execution-sheet-modal", hidden)).toBeNull();
-    expect(screen.getByTestId("execution-sheet-title", hidden)).toHaveTextContent("Exercice libre");
-    expect(screen.getByTestId("execution-sheet-free-context", hidden)).toHaveStyle({ backgroundColor: "#F1F2F5" });
-    expect(screen.getByTestId("execution-sheet-free-tagline", hidden)).toHaveTextContent("Réglez librement chaque paramètre de l’exercice.");
-    const pageIcon: unknown = screen.getByTestId("execution-sheet-cancel-icon", hidden).props.source;
-    expect(screen.getByTestId("execution-sheet-change-movement", hidden)).toHaveTextContent("Changer");
-    expect(screen.getByText("Squats sautés", hidden)).toBeTruthy();
-    expect(screen.queryByTestId("execution-sheet-row-phases", hidden)).toBeNull();
-    for (const id of [
-      "execution-sheet-row-mode",
-      "execution-sheet-row-stop-condition",
-      "execution-sheet-row-series-type",
-      "execution-sheet-row-load",
-      "execution-sheet-row-side",
-      "execution-sheet-row-beep",
-      "execution-sheet-row-recovery",
-    ]) {
-      expect(screen.getByTestId(id, hidden)).toBeTruthy();
-    }
-    // Recette iPhone du 30/11/2026 (constat a, Hermann : « remplacer le bouton retour par un bouton croix ») : croix. [Retour (chevron)
-    // à la place de la croix (Figma `13269:26160`) — remplacé : `expect(pageIcon).toEqual(back)`, `not.toEqual(close)`.]
-    const back: unknown = render(<KodjoIcon name="control-back" testID="reference-back" />).getByTestId("reference-back").props.source;
-    const close: unknown = render(<KodjoIcon name="control-close" testID="reference-close" />).getByTestId("reference-close").props.source;
-    expect(pageIcon).toEqual(close);
-    expect(pageIcon).not.toEqual(back);
-  });
-
-  it("recette 01/12 (constat j) : toucher la photo de la carte du mouvement ouvre la fiche du mouvement, comme dans un format", async () => {
-    renderScreen();
-    await openPage("free-exercise-card-mv-squats");
-    mockPush.mockReset();
-    fireEvent.press(screen.getByTestId("execution-sheet-movement-card-photo-press", hidden));
-    expect(mockPush).toHaveBeenCalledWith({ pathname: "/movement-sheet", params: { movementId: "mv-squats" } });
-  });
-
-  it("mouvement avec phases : ligne « Phases du mouvement » avec « 3 phases »", async () => {
-    renderScreen();
-    await openPage("free-exercise-card-mv-gainage");
-    expect(screen.getByTestId("execution-sheet-row-phases", hidden)).toBeTruthy();
-    expect(screen.getByText("3 phases", hidden)).toBeTruthy();
-  });
-
-  it("valeurs par défaut : Mode Répétitions, Condition d'arrêt « À l'objectif », séries identiques, Récupération 30″", async () => {
-    renderScreen();
-    await openPage("free-exercise-card-mv-squats");
-    expect(screen.getByTestId("execution-sheet-mode-control-REPETITIONS", hidden).props.accessibilityState).toMatchObject({ selected: true });
-    expect(screen.getByTestId("execution-sheet-stop-condition-control-TARGET", hidden).props.accessibilityState).toMatchObject({ selected: true });
-    expect(screen.getByTestId("execution-sheet-series-type-control-UNIFORM", hidden).props.accessibilityState).toMatchObject({ selected: true });
-    expect(screen.getByTestId("execution-sheet-row-recovery", hidden)).toHaveTextContent(/30/);
-    expect(FREE_EXERCISE_RECOVERY_SECONDS).toBe(30);
-  });
-
-  // Recette du 30/11/2026 (constat a) : la croix ferme l'exercice libre (`onClose`). [Retour au choix du mouvement — remplacé.]
-  it("« Changer » : retour au choix du mouvement ; croix : fermeture sans ajouter", async () => {
-    const { onClose, onDone } = renderScreen();
-    await openPage("free-exercise-card-mv-squats");
-    fireEvent.press(screen.getByTestId("execution-sheet-change-movement", hidden));
-    expect(await screen.findByTestId("free-exercise-choice")).toBeTruthy();
-    // Recette du 26/11 (après-midi) : le mouvement reste choisi et figé en première ligne.
-    expect(isSelected("free-exercise-pinned-mv-squats")).toBe(true);
-    await openPage("free-exercise-card-mv-gainage");
-    fireEvent.press(screen.getByTestId("execution-sheet-cancel", hidden));
-    expect(onClose).toHaveBeenCalledTimes(1);
-    expect(onDone).not.toHaveBeenCalled();
-  });
-
-  it("parcours complet, séries identiques : ✓ remet l'exercice à la Composition (paramètres, Récupération 30″) et retire les modales", async () => {
+  it("« Ajouter ce mouvement » : exercice remis à la Composition (Répétitions, « À l’objectif », sans Récupération) et modales retirées, sans page de réglage", async () => {
     const { onDone } = renderScreen();
-    await openPage("free-exercise-card-mv-squats");
-    enterExecutionSheetValue("execution-sheet-target", 12, "integer");
+    fireEvent.press(await screen.findByTestId("free-exercise-card-mv-squats"));
     await act(async () => {
-      fireEvent.press(screen.getByTestId("execution-sheet-validate", hidden));
+      fireEvent.press(add());
     });
     expect(onDone).toHaveBeenCalledTimes(1);
-    const handed = takeFreeExerciseHandedToComposition();
-    expect(handed?.movement.id).toBe("mv-squats");
-    expect(handed?.recoverySeconds).toBe(30);
-    expect(handed?.parameters.mode).toBe("REPETITIONS");
-    expect(stopConditionOf(handed!.parameters)).toBe("TARGET");
-    expect(handed?.parameters.series).toMatchObject({ kind: "UNIFORM", count: 1, target: { kind: "NUMBER", value: 12 } });
-  });
-
-  it("séries variables : le tableau s'affiche et les séries variables sont remises", async () => {
-    const { onDone } = renderScreen();
-    await openPage("free-exercise-card-mv-squats");
-    enterExecutionSheetValue("execution-sheet-target", 10, "integer");
-    enterExecutionSheetValue("execution-sheet-series", 3, "integer");
-    fireEvent.press(screen.getByTestId("execution-sheet-series-type-control-VARIABLE", hidden));
-    await waitFor(() => expect(screen.getByTestId("execution-sheet-series-type-control-VARIABLE", hidden).props.accessibilityState).toMatchObject({ selected: true }));
-    await act(async () => {
-      fireEvent.press(screen.getByTestId("execution-sheet-validate", hidden));
-    });
-    expect(onDone).toHaveBeenCalledTimes(1);
-    const handed = takeFreeExerciseHandedToComposition();
-    expect(handed?.parameters.series.kind).toBe("VARIABLE");
-    expect(handed?.parameters.series.kind === "VARIABLE" && handed.parameters.series.rows.length).toBe(3);
+    expect(screen.queryByTestId("free-exercise-page")).toBeNull();
+    const handed = takeFreeExerciseHandedToComposition()!;
+    expect(handed.movement.id).toBe("mv-squats");
+    expect(handed.recoverySeconds).toBeNull();
+    expect(handed.parameters.mode).toBe("REPETITIONS");
+    expect(stopConditionOf(handed.parameters as ExecutionParameters)).toBe("TARGET");
+    const exercise = exerciseOfFreePage(handed, "e1", { countdownSeconds: 10, endSeconds: 5 });
+    expect(exercise.postActivityRecoverySeconds).toBeNull();
   });
 });
 

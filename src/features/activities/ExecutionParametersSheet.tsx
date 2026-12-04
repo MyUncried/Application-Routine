@@ -192,6 +192,8 @@ import { useReduceMotion } from "@/shared/ui/useReduceMotion";
  * (52) ajoutée à la marge, 64 — remplacée.]
  */
 const KEYBOARD_BAR_SCROLL_RESERVE = 12;
+/** Recette du 04/12/2026 (j, o) : corps de la feuille en place, jamais défilé par la saisie (la liste de la Composition défile). */
+const INLINE_NO_SCROLL: { readonly current: null } = { current: null };
 /**
  * Recette iPhone du 26/11/2026 (après-midi), point B : course du clavier sur laquelle la part de la barre (`KEYBOARD_BAR_SCROLL_RESERVE`)
  * s'ajoute progressivement à la remontée de la modale — aucun saut au premier instant de l'animation.
@@ -838,7 +840,9 @@ export function ExecutionParametersSheet({
    * PRE-9 (01/11/2026, point 2) : Récupération de l'Exercice dans la feuille, lue à l'ouverture
    * (0 s sans récupération antérieure) ; transmise au parent par le ✓ seulement.
    */
-  const [recoverySeconds, setRecoverySeconds] = useState(() => recovery?.seconds ?? 0);
+  // Recette du 04/12/2026 (remarque m, Hermann : « il ne doit pas y avoir de valeur par défaut dans le champ Récupération, mais un trait
+  // horizontal, non bloquant ») : `null` = aucune Récupération réglée (trait, ni rouge ni bloquant). [0 s par défaut — remplacé.]
+  const [recoverySeconds, setRecoverySeconds] = useState<number | null>(() => recovery?.seconds ?? null);
   // PRE-9 (CE-FMT-04) : réglages de Format, locaux jusqu'au ✓.
   const [formatValue, setFormatValue] = useState<FormatSheetValue | null>(() => (format === undefined ? null : initialFormatSheetValue(format)));
   /**
@@ -1863,7 +1867,7 @@ export function ExecutionParametersSheet({
         // Récupération ni affichée ni réappliquée — la valeur enregistrée reste telle quelle. [0 s appliqué comme une Récupération
         // absente — remplacé.]
         // D-604 : dans un format, la Récupération n'est ni affichée ni réappliquée — la valeur enregistrée reste telle quelle.
-        if (!forTimeSheet && !leanFormat && !quickScope) recovery?.onApply(appliedRecovery);
+        if (!forTimeSheet && !leanFormat && !quickScope && appliedRecovery !== null) recovery?.onApply(appliedRecovery);
         // Précision du 14/11/2026 (soir), For time : séries déjà ajustées au Rôle choisi (`chooseRole`) — le Rôle est enregistré
         // d'abord, pour que ces séries ne soient pas lues comme un nouveau nombre de séries de l'ancien bloc (`withForTimeSeries`).
         const roleFirst = format !== undefined && appliedFormat !== null && roleBase.current !== null && appliedFormat.role !== format.role?.current;
@@ -2375,9 +2379,14 @@ export function ExecutionParametersSheet({
       tablePause && !tablePauseLocked,
       emomIntervalColumn,
     ),
-    scrollRef,
+    // Recette du 04/12/2026 (remarques j et o ; ca-visible, ca-precedent, Hermann : « l’appui sur le champ de la récupération fait
+    // disparaitre le contenu des paramètres du mouvement » ; « le focus ne se fait pas correctement et l’écran saute ») — cause : en place,
+    // le corps de la feuille (ScrollView non défilable, mais défilé par programme) était encore défilé vers le haut pour révéler le
+    // champ au-dessus du clavier : son contenu sortait de la carte, pendant que la liste de la Composition défilait aussi. En place, seule
+    // la liste de la Composition défile (D-642) : ni révélation ni défilement synchronisé du corps.
+    scrollRef: inlineMode ? INLINE_NO_SCROLL : scrollRef,
     reduceMotion,
-    glide: keyboardGlide,
+    ...(inlineMode ? {} : { glide: keyboardGlide }),
     scalars: {
       editText: (field) => {
         const value = scalarValueOf(field, draft);
@@ -2853,7 +2862,7 @@ export function ExecutionParametersSheet({
   // PRE-9 (01/11/2026, point 2) : Récupération — valeur de la feuille, transmise par le ✓. [Roulette
   // de la Récupération (grille 0..300 s, 1 / 5 / 30 s) — remplacée le 06/11/2026 (décision de Hermann,
   // constat c) par la saisie au clavier « MM:SS », bornes 0..300 s (`RECOVERY_BOUNDS`).]
-  const recoveryText = pauseLabel(recoverySeconds);
+  const recoveryText = recoverySeconds === null ? "—" : pauseLabel(recoverySeconds);
   // PRE-5 story 2.5 (AC1, FR-15, FR-16, R-02, R-08) : « Changement de côté » en segmenté
   // `inline`, Avec à gauche, Sans à droite, sans direction ; Avec ⇔ `isBilateral` (un
   // historique `RIGHT_LEFT` ou `LEFT_RIGHT` s'affiche Avec). Non renseigné (`null`) : aucune
@@ -3356,7 +3365,8 @@ export function ExecutionParametersSheet({
   // corps redescend d'abord avec le clavier (`keyboardGlide`). [Retrait à `keyboardWillHide` (saut vers le bas) ; page : course ajoutée
   // par iOS (`automaticallyAdjustKeyboardInsets`) et réserve sous les cadres (`keyboardRoom`) — remplacés.]
   const keyboardScrollInset =
-    keyboard.insetFrame === null
+    // Recette du 04/12/2026 (j, o) : en place, aucune marge de défilement du corps (la liste de la Composition défile).
+    inlineMode || keyboard.insetFrame === null
       ? 0
       : Math.max(
           0,
@@ -4242,7 +4252,13 @@ export function ExecutionParametersSheet({
                   {/* Recette du 30/11/2026 (constat c) : exercice libre en identiques — Charge déjà rendue sous la valeur de la série. */}
                   {freeFormat && !showVariableTable ? null : (
                     <>
-                      {seriesLeadRows || formatShown("increment") || formatShown("interval") || quickRepetitionsGoal ? <Separator /> : null}
+                      {/* Recette du 04/12/2026 (remarque n, Hermann : « Exercice libre, tableau du nombre de séries : retirer la séparation
+                          horizontale juste en dessous du tableau ») : aucun séparateur sous un tableau des séries au rendu du format déplié. */}
+                      {(seriesLeadRows || formatShown("increment") || formatShown("interval") || quickRepetitionsGoal) &&
+                      !inlineUniformTable &&
+                      !(formatLook && showVariableTable && !isTableFolded) ? (
+                        <Separator />
+                      ) : null}
                       {loadRow}
                     </>
                   )}

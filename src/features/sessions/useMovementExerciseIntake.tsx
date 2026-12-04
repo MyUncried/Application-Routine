@@ -75,6 +75,11 @@ export type MovementExerciseIntake = {
     exerciseId: string,
     opening: { readonly parameters: ExecutionParametersInput; readonly baseline: ExecutionParametersInput | null },
   ) => ReactNode;
+  /**
+   * Recette du 04/12/2026 (remarque k, Hermann : « Paramètres à vérifier : la mention doit disparaitre dès qu’on déplie les paramètres
+   * d’exécution du mouvement ») : marque « à vérifier » levée à l’ouverture (dépliage en place), comme à la fermeture de la feuille.
+   */
+  readonly acknowledgeToVerify: (exerciseId: string) => void;
 };
 
 /**
@@ -108,6 +113,8 @@ export function useMovementExerciseIntake(
    * [Inutilisé depuis le 26/11/2026 : la carte de la Composition ouvre la modale commune ; paramètre conservé pour les appelants.]
    */
   _levelPositions: ReadonlyMap<string, MovementLevelPosition> = NO_LEVEL_POSITIONS,
+  /** Recette du 04/12/2026 (remarque b) : exercice libre posé par la création — la Composition le déplie en place, comme un format (D-645). */
+  onFreeExercisePlaced?: (exercise: SessionDraftExercise) => void,
 ): MovementExerciseIntake {
   const { draft, updateDraft } = useSessionDraft();
   const profileService = useContext(ProfileServiceContext);
@@ -161,8 +168,9 @@ export function useMovementExerciseIntake(
         exercises.forEach((exercise, index) => nextPhaseIdsRef.current.set(exercise.id, movements[index]!.nextPhaseId));
         setDefaults(profile);
         updateDraft((current) => withMovementExercises(current, exercises));
+        if (free !== null) onFreeExercisePlaced?.(exercises[exercises.length - 1]!);
       });
-    }, [readProfile, updateDraft]),
+    }, [onFreeExercisePlaced, readProfile, updateDraft]),
   );
 
   const openParameters = useCallback(
@@ -179,6 +187,22 @@ export function useMovementExerciseIntake(
   );
 
   type Opening = { readonly parameters: ExecutionParametersInput; readonly baseline: ExecutionParametersInput | null };
+  const acknowledgeToVerify = useCallback(
+    (exerciseId: string) => {
+      const target = draft.exercises.find((candidate) => candidate.id === exerciseId);
+      if (target === undefined) return;
+      const phases = (target.phasesToVerify ?? []).length > 0;
+      if (!phases && target.seriesToVerify !== true) return;
+      updateDraft((current) => ({
+        exercises: current.exercises.map((candidate) => (candidate.id === exerciseId ? withSeriesVerified(withoutPhasesToVerify(candidate)) : candidate)),
+      }));
+      if (!phases) return;
+      sessionService?.acknowledgeParametersToVerify(exerciseId).catch((error: unknown) => {
+        console.error("Impossible de retirer la marque « Paramètre à vérifier ».", error);
+      });
+    },
+    [draft.exercises, sessionService, updateDraft],
+  );
   /**
    * Feuille « Paramètres d'exécution » d'un Exercice de la Composition — modale ouverte par sa carte (`compositionCard`), ou, depuis le
    * 03/12/2026 (D-642, réponses de Hermann « Oui, dépliage en place » et « Non fait : le dépliage des formats dans la liste. Fais le ! » ;
@@ -284,7 +308,7 @@ export function useMovementExerciseIntake(
     setOpened(null);
   }
   if (opened === null || exercise === null) {
-    return { sheet: null, openParameters, inlineParameters };
+    return { sheet: null, openParameters, inlineParameters, acknowledgeToVerify };
   }
   if (opened.opening === undefined) {
     // Paramètres à l'ouverture, relus une fois (état ajusté au rendu). Carte « Paramètres à compléter » :
@@ -296,6 +320,7 @@ export function useMovementExerciseIntake(
   return {
     openParameters,
     inlineParameters,
+    acknowledgeToVerify,
     sheet: parametersElement(exercise, opening, "compositionCard", opened.nextPhaseId, () => setOpened(null)),
   };
 }

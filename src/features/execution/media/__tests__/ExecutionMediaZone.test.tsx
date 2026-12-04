@@ -162,6 +162,41 @@ describe("ExecutionMediaZone — zone du bas à deux vues", () => {
     expect(styleOf("execution-zone-second").opacity).toBeUndefined();
   });
 
+  // Recette du 04/12/2026 (me-glisse@v2 KO, Hermann : « Premier glissé gauche ok pour l'affichage de la photo. Ensuite problème après
+  // le glissé droit ») : une seule photo ; gauche → photo, droite → informations, droite encore → rien ; chaque page reste à sa place
+  // de repos (informations à 0 ou une largeur à gauche, média une largeur à droite des informations), sans position intermédiaire.
+  it("une photo : gauche, droite, droite sur les informations — pages posées à leur place à chaque étape", () => {
+    jest.useFakeTimers();
+    try {
+      render(<Zone executionId={freshExecution()} media={[photo("p1")]} />);
+      fireEvent(screen.getByTestId("execution-zone"), "layout", { nativeEvent: { layout: { x: 0, y: 0, width: 300, height: 200 } } });
+      const pan = getByGestureTestId("execution-zone-pan");
+      const x = (testID: string) =>
+        (StyleSheet.flatten(screen.getByTestId(testID, { includeHiddenElements: true }).props.style) as { transform?: { translateX?: number }[] }).transform?.[0]?.translateX;
+      const pages = () => [x("execution-zone-first"), x("execution-zone-second")];
+      const swipe = (dx: number) => {
+        fireGestureHandler(pan, [{ state: State.BEGAN, translationX: 0 }, { state: State.ACTIVE, translationX: dx * 0.5 }, { state: State.ACTIVE, translationX: dx * 0.75 }, { state: State.END, translationX: dx, velocityX: Math.sign(dx) * 400 }]);
+        act(() => jest.advanceTimersByTime(500));
+      };
+      expect(pages()).toEqual([0, 300]);
+      swipe(-160);
+      expect(mediaShown()).toBe(true);
+      expect(pages()).toEqual([-300, 0]);
+      swipe(160);
+      expect(mediaShown()).toBe(false);
+      expect(pages()).toEqual([0, 300]);
+      swipe(160);
+      expect(mediaShown()).toBe(false);
+      expect(pages()).toEqual([0, 300]);
+      // Le cycle recommence à l'identique.
+      swipe(-160);
+      expect(mediaShown()).toBe(true);
+      expect(pages()).toEqual([-300, 0]);
+    } finally {
+      jest.useRealTimers();
+    }
+  });
+
   // Recette du 02/12/2026 (me-glisse c, Hermann : « L'image doit prendre au maximum la surface du cadre gris, alors que là il y a
   // une marge en haut et en bas. ») : marges intérieures de la zone portées par les informations seules.
   it("le média occupe tout le cadre gris : marges intérieures de la zone sur les informations seulement", () => {
@@ -365,6 +400,44 @@ describe("ExecutionMediaFullscreen — plein écran et cadre flottant (CONCEPTIO
     expect(screen.queryByTestId("execution-media-fullscreen")).toBeNull();
     expect(mediaShown()).toBe(true);
     expect(screen.getByTestId("execution-media-photo").props.source).toEqual([{ uri: "file:///p2.jpg" }]);
+  });
+
+  // Recette du 04/12/2026 (Hermann) : cadre flottant un peu transparent ; déplacé par simple glisser vers le haut et vers le bas, avec la
+  // mécanique du bouton flottant des catalogues (seuil, ressorts, élan, bornes). Le simulacre de Reanimated pose les ressorts aussitôt.
+  it("cadre flottant un peu transparent, déplaçable verticalement par simple glisser, borné entre la zone sûre et la barre média", () => {
+    const element = () => <Zone executionId="exec-frame" media={[photo("p1")]} />;
+    const view = render(element());
+    switchView();
+    fireEvent.press(screen.getByTestId("execution-media-expand"));
+    const frameStyle = () => {
+      view.rerender(element());
+      return StyleSheet.flatten(screen.getByTestId("execution-floating-frame").props.style) as { backgroundColor?: string; transform?: { translateY?: number }[] };
+    };
+    expect(frameStyle().backgroundColor).toBe("rgba(244, 244, 246, 0.8)");
+    // Zone sûre du haut (47) + 8 : place de départ, comme avant.
+    expect(frameStyle().transform?.[0]?.translateY).toBe(55);
+    fireEvent(screen.getByTestId("execution-floating-layer"), "layout", { nativeEvent: { layout: { x: 0, y: 0, width: 402, height: 874 } } });
+    fireEvent(screen.getByTestId("execution-floating-frame"), "layout", { nativeEvent: { layout: { x: 16, y: 0, width: 370, height: 150 } } });
+    const drag = (translationY: number, velocityY = 0) =>
+      act(() => {
+        fireGestureHandler(getByGestureTestId("execution-floating-frame-pan"), [
+          { state: State.BEGAN, translationX: 0, translationY: 0 },
+          { state: State.ACTIVE, translationX: 0, translationY: translationY / 2 },
+          { state: State.ACTIVE, translationX: 0, translationY, velocityY },
+          { state: State.END, translationX: 0, translationY, velocityY },
+        ]);
+      });
+    drag(200);
+    expect(frameStyle().transform?.[0]?.translateY).toBe(255);
+    drag(-100);
+    expect(frameStyle().transform?.[0]?.translateY).toBe(155);
+    // Élan prolongé puis borné : en bas, le cadre entier reste au-dessus de la barre média (874 − 34 − 12 − 48 − 8 − 150).
+    drag(300, 3000);
+    expect(frameStyle().transform?.[0]?.translateY).toBe(622);
+    drag(-2000);
+    expect(frameStyle().transform?.[0]?.translateY).toBe(55);
+    // Les commandes restent dans le cadre.
+    expect(within(screen.getByTestId("execution-floating-frame")).getByTestId("commands")).toBeTruthy();
   });
 
   it("D-627 : vidéo en lecture → plein écran sans coupure (même lecteur), état conservé à la fermeture ; vidéo à l'arrêt : reste à l'arrêt", () => {

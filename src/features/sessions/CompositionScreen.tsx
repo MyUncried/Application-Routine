@@ -1048,10 +1048,13 @@ export function CompositionScreen({ sessionId = null, modal = false }: Compositi
   // PRE-7 (R-6, D-445 C06) : positions de niveau (suffixe « - Nn » des cartes), relues au retour au
   // premier plan (niveau ajouté ou réordonné depuis un éditeur).
   const levelPositions = useMovementLevelPositions(activityDefinitionService, categoriesFocusToken);
+  // Recette du 04/12/2026 (remarque b) : exercice libre posé par la création — déplié en place (état de dépliage défini plus bas).
+  const freeExercisePlacedRef = useRef<((exercise: SessionDraftExercise) => void) | null>(null);
+  const placedFreeExercise = useCallback((exercise: SessionDraftExercise) => freeExercisePlacedRef.current?.(exercise), []);
   // PRE-9 A.2 (ARB-22a, ARB-07) : Mouvements remis par la création ou la sélection, devenus
   // Exercices du brouillon au retour au premier plan. Demande de Hermann du 29/10/2026 : aucune
   // feuille à l'insertion ; la carte « Paramètres à compléter » ouvre la feuille de paramètres.
-  const { sheet: movementExerciseSheet, openParameters: openExerciseParameters, inlineParameters: inlineExerciseParameters } = useMovementExerciseIntake(levelPositions);
+  const { sheet: movementExerciseSheet, openParameters: openExerciseParameters, inlineParameters: inlineExerciseParameters, acknowledgeToVerify } = useMovementExerciseIntake(levelPositions, placedFreeExercise);
   // [V2-PRE-2 (plan §6.5, CE-T03-16) : puce Étiquette interactive (`LabelPickerModal`), référentiel des Étiquettes relu pour sa couleur
   // dérivée (`sessionLabel`, `sessionColor`, `labelsLoadToken`) — retirés le 03/12/2026 : D-641, réponse de Hermann « Retire l'accès à
   // l'étiquette pour l'instant ». L'Étiquette déjà affectée (`draft.labelId`) est conservée et réenregistrée telle quelle.]
@@ -2746,10 +2749,12 @@ export function CompositionScreen({ sessionId = null, modal = false }: Compositi
   const handleEditCircuitRecovery = (circuit: StructureCircuit<SessionDraftExercise>) => {
     const seconds = circuitRestBetweenRounds(circuit);
     if (seconds === null) return;
+    // Recette du 04/12/2026 (remarque l) : sans repos propre au Circuit, la saisie part d’une case vide (aucune valeur par défaut).
+    const own = circuit.recoverySeconds ?? null;
     openDurationEntry({
       target: { kind: "circuitRecovery", circuitId: circuit.id },
-      seconds,
-      value: seconds,
+      seconds: own,
+      value: own,
       allowsNone: false,
       label: strings.screens.composition.circuit.restBetweenRounds,
       durationMin: 0,
@@ -2761,6 +2766,16 @@ export function CompositionScreen({ sessionId = null, modal = false }: Compositi
    * ligne de base de son ouverture (AD-13, comme la feuille) ; cadre du clavier de sa saisie (réserve sous la liste).
    */
   const [inlineExercise, setInlineExercise] = useState<{ readonly id: string; readonly parameters: ExecutionParametersInput; readonly baseline: ExecutionParametersInput | null } | null>(null);
+  // Recette du 04/12/2026 (remarque k) : carte dépliée — la mention « Paramètres à vérifier » disparaît aussitôt.
+  const unfoldedExerciseId = inlineExercise?.id ?? null;
+  useEffect(() => {
+    if (unfoldedExerciseId !== null) acknowledgeToVerify(unfoldedExerciseId);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- une fois par dépliage.
+  }, [unfoldedExerciseId]);
+  freeExercisePlacedRef.current = (exercise) => {
+    setInlineFormat(null);
+    setInlineExercise({ id: exercise.id, parameters: cloneExecutionParameters(exercise.executionParameters), baseline: null });
+  };
   // Clavier d'une saisie de la carte dépliée (réserve sous la liste ; la case saisie est ramenée au-dessus du clavier et de sa barre).
   const inlineKeyboard = useDurationKeyboardFrame(inlineExercise !== null);
   useEffect(() => {
@@ -9955,7 +9970,62 @@ function LayoutCircuitBlock({
       >
       {(() => {
         const expandedFormat = formatModel !== null && !inPlacement ? context.inlineFormatFor(circuit.id) : undefined;
-        // Renommer (action glissée) : saisie en ligne de l'en-tête existant, le temps de la saisie.
+        // MAJ 04/11/2026 §6 quinquies : seul le Circuit replié se glisse (déplié, le geste concurrencerait celui des cartes).
+        // Recette iPhone du 04/11/2026 (« le soubresaut dû au redimensionnement du cadre du circuit a réapparu ») : la
+        // rangée glissée reste montée dans tous les états (inerte hors repli) — l'envelopper au seul repli remontait
+        // l'en-tête à chaque repli et déploiement, et relançait ses mesures et la ligne des noms
+        // (`CollapsedNamesLine`), dont l'animation garantit le repli sans à-coup (contre-recettes n° 4 et n° 5).
+        // Recette du 26/11/2026 (après-midi) : pas de glisser natif pendant que le Circuit est saisi (il annulerait son déplacement).
+        const swipeEnabled = (isCollapsed || formatModel !== null) && !ghost && !inPlacement && !isRenaming && !isDragged;
+        const actions = context.circuitActions;
+        const tc = strings.screens.composition.circuitActions;
+        const swipeActions = [
+          { key: "rename", label: tc.rename, backgroundColor: colors.primary, onPress: () => actions.onRename(circuit) },
+          // [« Modifier le format » (entre Renommer et Dupliquer, Circuit issu d’un format) — retiré le 04/12/2026 : recette du 04/12/2026,
+          // remarque s de Hermann (« Composition de séance, glisser gauche : Il faut retirer "Modifier le format" des options »).]
+          { key: "duplicate", label: tc.duplicate, backgroundColor: "#8E93A0", onPress: () => actions.onDuplicate(circuit) },
+          { key: "delete", label: tc.delete, backgroundColor: colors.danger, onPress: () => actions.onDelete(circuit) },
+        ];
+        const swipeRow = (children: React.ReactNode, rowOnly: boolean) => (
+          <SwipeActionsRow
+            actions={swipeActions}
+            passive={!swipeEnabled}
+            translation={swipeX}
+            // Recette du 04/11 : actions sur toute la hauteur du cadre du Circuit, alignées sur son bord droit ;
+            // CE-FMT-05 (§7.9.6) : actions de 70, extrémités du bloc au rayon du cadre du Circuit.
+            actionWidth={CIRCUIT_SWIPE_ACTION_WIDTH}
+            actionsRadius={CIRCUIT_RADIUS}
+            // Recette du 05/11/2026 (e-replie-glisse) : les options glissent avec le Circuit, à l'ouverture et à la fermeture.
+            slideActions
+            // [Remarque c du 26/11/2026 (matin) : glissement engagé verrouillé à l'horizontale (`lockSwipeDirection`) — remplacé :]
+            // recette du 26/11/2026 (après-midi) : règle unique du glisser-pour-options, portée par le `Pan` natif (comme les cartes).
+            nativeGesture
+            // Recette du 04/12/2026 (remarque e) : carte de format — seule sa ligne de synthèse glisse ; actions à sa hauteur.
+            {...(rowOnly
+              ? {}
+              : {
+                  actionsInsets: {
+                    top: CIRCUIT_PADDING_VERTICAL,
+                    bottom: blockHeight !== null && headerBottom !== null ? Math.max(0, blockHeight - headerBottom) : CIRCUIT_PADDING_VERTICAL,
+                    right: horizontalInset,
+                  },
+                })}
+            revealed={swipeEnabled && actions.revealedId === circuit.id}
+            onReveal={() => actions.onReveal(circuit.id)}
+            onHide={() => actions.onReveal(null)}
+            onPress={() => {
+              if (actions.revealedId === circuit.id) actions.onReveal(null);
+              else if (formatModel !== null) context.onToggleFormat(circuit.id);
+              else context.onToggleCollapsed(circuit);
+            }}
+            accessibilityLabel={circuit.name ?? circuitDisplayTitle(circuit) ?? strings.screens.composition.circuit.title}
+            // Recette du 04/11 : déplié (rangée inerte), l'appui long hors des cibles de l'en-tête saisit le bloc, comme sa surface.
+            {...(drag !== null && !ghost ? { onLongPress: () => surfaceGrabRef.current() } : {})}
+            testID={`${testID}-swipe`}
+          >
+            {children}
+          </SwipeActionsRow>
+        );
         const header = formatModel !== null && !isRenaming ? (
           // Hermann, 03/12/2026 : « La carte d'exercice est légèrement plus étroite que la carte des formats, il faut la réaligner » ; « Le
           // rail ne traverse pas le gabarit des formats au centre » — la carte de format prend les bords des cartes d'exercice (retrait
@@ -10004,6 +10074,8 @@ function LayoutCircuitBlock({
                 />
               ) : null
             }
+            // Recette du 04/12/2026 (remarque e) : seule la ligne de synthèse glisse, comme la carte d’un exercice libre.
+            wrapRow={(row) => swipeRow(row, true)}
             testID={`${testID}-format-card`}
           >
             {expandedFormat}
@@ -10070,57 +10142,7 @@ function LayoutCircuitBlock({
         testID={`${testID}-header`}
       />
         );
-        // MAJ 04/11/2026 §6 quinquies : seul le Circuit replié se glisse (déplié, le geste concurrencerait celui des cartes).
-        // Recette iPhone du 04/11/2026 (« le soubresaut dû au redimensionnement du cadre du circuit a réapparu ») : la
-        // rangée glissée reste montée dans tous les états (inerte hors repli) — l'envelopper au seul repli remontait
-        // l'en-tête à chaque repli et déploiement, et relançait ses mesures et la ligne des noms
-        // (`CollapsedNamesLine`), dont l'animation garantit le repli sans à-coup (contre-recettes n° 4 et n° 5).
-        // Recette du 26/11/2026 (après-midi) : pas de glisser natif pendant que le Circuit est saisi (il annulerait son déplacement).
-        const swipeEnabled = (isCollapsed || formatModel !== null) && !ghost && !inPlacement && !isRenaming && !isDragged;
-        const actions = context.circuitActions;
-        const fromModel = (circuit.originModel ?? null) !== null;
-        const tc = strings.screens.composition.circuitActions;
-        const swipeActions = [
-          { key: "rename", label: tc.rename, backgroundColor: colors.primary, onPress: () => actions.onRename(circuit) },
-          ...(fromModel ? [{ key: "edit-format", label: tc.editFormat, backgroundColor: "#7B61FF", onPress: () => actions.onEditFormat(circuit) }] : []),
-          { key: "duplicate", label: tc.duplicate, backgroundColor: "#8E93A0", onPress: () => actions.onDuplicate(circuit) },
-          { key: "delete", label: tc.delete, backgroundColor: colors.danger, onPress: () => actions.onDelete(circuit) },
-        ];
-        return (
-          <SwipeActionsRow
-            actions={swipeActions}
-            passive={!swipeEnabled}
-            translation={swipeX}
-            // Recette du 04/11 : actions sur toute la hauteur du cadre du Circuit, alignées sur son bord droit ;
-            // CE-FMT-05 (§7.9.6) : actions de 70, extrémités du bloc au rayon du cadre du Circuit.
-            actionWidth={CIRCUIT_SWIPE_ACTION_WIDTH}
-            actionsRadius={CIRCUIT_RADIUS}
-            // Recette du 05/11/2026 (e-replie-glisse) : les options glissent avec le Circuit, à l'ouverture et à la fermeture.
-            slideActions
-            // [Remarque c du 26/11/2026 (matin) : glissement engagé verrouillé à l'horizontale (`lockSwipeDirection`) — remplacé :]
-            // recette du 26/11/2026 (après-midi) : règle unique du glisser-pour-options, portée par le `Pan` natif (comme les cartes).
-            nativeGesture
-            actionsInsets={{
-              top: CIRCUIT_PADDING_VERTICAL,
-              bottom: blockHeight !== null && headerBottom !== null ? Math.max(0, blockHeight - headerBottom) : CIRCUIT_PADDING_VERTICAL,
-              right: horizontalInset,
-            }}
-            revealed={swipeEnabled && actions.revealedId === circuit.id}
-            onReveal={() => actions.onReveal(circuit.id)}
-            onHide={() => actions.onReveal(null)}
-            onPress={() => {
-              if (actions.revealedId === circuit.id) actions.onReveal(null);
-              else if (formatModel !== null) context.onToggleFormat(circuit.id);
-              else context.onToggleCollapsed(circuit);
-            }}
-            accessibilityLabel={circuit.name ?? circuitDisplayTitle(circuit) ?? strings.screens.composition.circuit.title}
-            // Recette du 04/11 : déplié (rangée inerte), l'appui long hors des cibles de l'en-tête saisit le bloc, comme sa surface.
-            {...(drag !== null && !ghost ? { onLongPress: () => surfaceGrabRef.current() } : {})}
-            testID={`${testID}-swipe`}
-          >
-            {header}
-          </SwipeActionsRow>
-        );
+        return formatModel !== null && !isRenaming ? header : swipeRow(header, false);
       })()}
       {/* Remarque c de Hermann (recette du 26/11/2026, après-midi : « le fond blanc du cercle du rail doit rester visible
           lorsqu'on fait glisser le circuit vers la gauche ») : Circuit replié (seul glissable) — l'anneau du rail est redessiné
@@ -10174,7 +10196,11 @@ function LayoutCircuitBlock({
           {/* D-638 (DSF §1 ; Hermann, 03/12/2026, « Valeur propre au Circuit ») : dernière ligne du Circuit de plusieurs tours. */}
           {restSeconds === null ? null : (
             <CircuitRestLine
-              value={formatCompactDuration(restSeconds)}
+              // Recette du 04/12/2026 (remarque l, Hermann : « Repos entre les tours : il faut retirer la valeur par défaut, et mettre un trait
+              // sur fond rouge à la place ») : sans repos propre au Circuit, trait sur fond rouge. [Valeur de repli affichée (Récupération du
+              // dernier exercice, Q8, ou 0) — remplacée.]
+              value={circuit.recoverySeconds === undefined || circuit.recoverySeconds === null ? "—" : formatCompactDuration(restSeconds)}
+              missing={circuit.recoverySeconds === undefined || circuit.recoverySeconds === null}
               railCenterX={RAIL_CENTER_X_IN_COLUMN + CARD_OUTSET}
               labelInset={SEQUENCE_LABEL_INSET + CARD_OUTSET}
               onPress={() => context.onEditCircuitRecovery(circuit)}

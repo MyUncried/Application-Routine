@@ -60,6 +60,7 @@ export function FormatCard({
   onLongPress,
   timeline,
   children,
+  wrapRow,
   testID,
 }: {
   readonly model: FormatModelKey;
@@ -79,60 +80,69 @@ export function FormatCard({
   readonly timeline: ReactNode;
   /** Contenu déplié (réglages et tableaux du format). */
   readonly children?: ReactNode;
+  /**
+   * Recette du 04/12/2026 (Hermann, remarque e : « pour les formats toute la hauteur de la carte glisse à gauche, pour l’exercice libre
+   * seul la zone de la synthèse de la carte glisse à gauche. Il faut que dans ce cas le comportement de l’exercice libre soit la règle ») :
+   * enveloppe de la seule ligne de synthèse (glisser-pour-options) ; la barre de déroulé et la zone dépliée restent en place.
+   */
+  readonly wrapRow?: (row: ReactNode) => ReactNode;
   readonly testID: string;
 }) {
   const t = strings.screens.composition.formatCard;
   const tint = formatModelColors(model).background;
+  const rowElement = (
+    <Pressable
+      onPress={onPress}
+      onLongPress={onLongPress}
+      accessibilityRole="button"
+      accessibilityLabel={`${title}, ${summary}, ${duration}`}
+      accessibilityHint={expanded ? t.collapseHint : t.expandHint}
+      accessibilityState={{ expanded }}
+      style={styles.row}
+      testID={`${testID}-row`}
+    >
+      <FormatModelThumbnail model={model} testID={`${testID}-thumbnail`} />
+      <View style={styles.texts}>
+        <Text style={styles.title} numberOfLines={1} testID={`${testID}-title`}>
+          {title}
+        </Text>
+        <Text style={styles.summary} numberOfLines={1} testID={`${testID}-summary`}>
+          {summary}
+        </Text>
+      </View>
+      {setting === undefined ? (
+        <Text style={styles.duration} numberOfLines={1} testID={`${testID}-duration`}>
+          {duration}
+        </Text>
+      ) : (
+        setting.editor ?? (
+          <Pressable
+            onPress={setting.onPress}
+            accessibilityRole="button"
+            {...(setting.accessibilityLabel !== undefined ? { accessibilityLabel: setting.accessibilityLabel } : {})}
+            hitSlop={spacing[8]}
+            testID={`${testID}-setting`}
+          >
+            {/* Hermann, 03/12/2026 : « Cadre "For Time" : écrire "Sans limite" et sur deux lignes ». [« sans limite », une ligne — remplacé.] */}
+            {setting.text === strings.screens.composition.carrier.noLimit ? (
+              <Text style={[styles.duration, styles.settingValue, styles.noLimit]} numberOfLines={2} testID={`${testID}-duration`}>
+                {setting.text.replace(" ", "\n")}
+              </Text>
+            ) : (
+              <Text style={[styles.duration, styles.settingValue]} numberOfLines={1} testID={`${testID}-duration`}>
+                {setting.text}
+              </Text>
+            )}
+          </Pressable>
+        )
+      )}
+    </Pressable>
+  );
   return (
     // Hermann, 03/12/2026 (affichage) : « Lorsque la carte d'un format est repliée, la couleur du fond doit rester celle de la couleur
     // du format » — teinte du format repliée comme dépliée [auparavant : fond blanc replié (`rowCollapsed`)].
     <View style={[styles.card, { backgroundColor: tint }]} testID={testID}>
-      <Pressable
-        onPress={onPress}
-        onLongPress={onLongPress}
-        accessibilityRole="button"
-        accessibilityLabel={`${title}, ${summary}, ${duration}`}
-        accessibilityHint={expanded ? t.collapseHint : t.expandHint}
-        accessibilityState={{ expanded }}
-        style={styles.row}
-        testID={`${testID}-row`}
-      >
-        <FormatModelThumbnail model={model} testID={`${testID}-thumbnail`} />
-        <View style={styles.texts}>
-          <Text style={styles.title} numberOfLines={1} testID={`${testID}-title`}>
-            {title}
-          </Text>
-          <Text style={styles.summary} numberOfLines={1} testID={`${testID}-summary`}>
-            {summary}
-          </Text>
-        </View>
-        {setting === undefined ? (
-          <Text style={styles.duration} numberOfLines={1} testID={`${testID}-duration`}>
-            {duration}
-          </Text>
-        ) : (
-          setting.editor ?? (
-            <Pressable
-              onPress={setting.onPress}
-              accessibilityRole="button"
-              {...(setting.accessibilityLabel !== undefined ? { accessibilityLabel: setting.accessibilityLabel } : {})}
-              hitSlop={spacing[8]}
-              testID={`${testID}-setting`}
-            >
-              {/* Hermann, 03/12/2026 : « Cadre "For Time" : écrire "Sans limite" et sur deux lignes ». [« sans limite », une ligne — remplacé.] */}
-              {setting.text === strings.screens.composition.carrier.noLimit ? (
-                <Text style={[styles.duration, styles.settingValue, styles.noLimit]} numberOfLines={2} testID={`${testID}-duration`}>
-                  {setting.text.replace(" ", "\n")}
-                </Text>
-              ) : (
-                <Text style={[styles.duration, styles.settingValue]} numberOfLines={1} testID={`${testID}-duration`}>
-                  {setting.text}
-                </Text>
-              )}
-            </Pressable>
-          )
-        )}
-      </Pressable>
+      {wrapRow === undefined ? rowElement : wrapRow(rowElement)}
       {timeline}
       {/* Hermann, 03/12/2026 : « Appuyer dans la zone des paramètres globaux ne doit pas replier le format » — la zone dépliée garde
           les touchers non pris par ses contrôles (ils ne remontent plus jusqu'à l'appui du bloc, qui repliait le format). */}

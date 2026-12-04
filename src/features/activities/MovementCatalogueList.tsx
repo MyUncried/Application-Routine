@@ -48,6 +48,7 @@ import {
   MOTION_SHIFT_DURATION_MS,
 } from "@/features/sessions/compositionMotion";
 import { DecisionDialog } from "@/features/sessions/DecisionDialog";
+import { withoutPinned } from "@/features/sessions/formatCatalogueSelection";
 import { useDragAutoScroll } from "@/features/sessions/useDragAutoScroll";
 import { strings } from "@/shared/i18n";
 import { pluralOf } from "@/shared/i18n/plural";
@@ -246,8 +247,14 @@ export function MovementCatalogueList({
   scrollTarget = null,
   onScrollTargetHandled,
   onlyIds,
+  excludedIds,
   readOnly = false,
 }: {
+  /**
+   * Recette du 04/12/2026 (cf2-modifier-mvts) : Mouvements figés en tête par l'écran hôte (sélection d'un format en modification, D-572),
+   * retirés de la liste qui défile dessous (`withoutPinned`). Absent : liste inchangée.
+   */
+  readonly excludedIds?: ReadonlySet<string>;
   /**
    * Bibliothèques personnelles (12/11/2026, Figma « Ma bibliothèque » 12210:26150) : liste restreinte à ces Mouvements
    * (membres d'une Bibliothèque), mêmes cartes, piles, recherche et filtres. Absent : tout le Catalogue.
@@ -412,7 +419,8 @@ export function MovementCatalogueList({
     if (state.status !== "ready") return [];
     // PRE-9 CAT.1 : le compteur actif (« familles » / « mouvements ») se cumule à la recherche et aux filtres.
     const source = onlyIds === undefined ? state.entries : state.entries.filter((entry) => onlyIds.has(entry.movement.id));
-    const visible = applyMovementCounter(visibleMovementItems(source, query, shownFilters), counter ?? null);
+    const shown = visibleMovementItems(source, query, shownFilters);
+    const visible = applyMovementCounter(excludedIds === undefined ? shown : withoutPinned(shown, excludedIds), counter ?? null);
     if (override === null || override.entries !== state.entries) return visible;
     return visible.map((item): MovementCatalogueItem => {
       if (item.kind !== "PILE" || item.key !== override.pileKey) return item;
@@ -420,7 +428,7 @@ export function MovementCatalogueList({
       const members = override.ids.map((id) => byId.get(id)).filter((member) => member !== undefined);
       return members.length === item.members.length ? { ...item, members } : item;
     });
-  }, [state, query, shownFilters, override, counter, onlyIds]);
+  }, [state, query, shownFilters, override, counter, onlyIds, excludedIds]);
 
   // Recette iPhone CAT.1 du 30/10/2026 (Hermann, cat-bascule : « appuyer sur mouvements déplie toutes
   // les listes affichées ») : à l'activation du compteur « mouvements », toutes les piles affichées se

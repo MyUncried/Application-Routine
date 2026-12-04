@@ -288,9 +288,10 @@ export function BoundaryStep({
  * Pastille de valeur modifiable des bornes (`DSF / Forms / Valeur modifiable`, `6944:26423`, Texte=13), extraite le 03/12/2026 sans
  * changement de rendu pour la ligne « Repos entre les tours » du Circuit (D-638, DSF §1 : durée modifiable, Inter SemiBold 13, bleu).
  */
-export function EditableValuePill({ value, testID }: { value: string; testID?: string }) {
+/** `missing` (recette du 04/12/2026, remarque l) : valeur à renseigner — trait sur fond rouge léger (`dangerSurface`, Q35). */
+export function EditableValuePill({ value, missing = false, testID }: { value: string; missing?: boolean; testID?: string }) {
   return (
-    <View style={styles.valuePill} testID={testID}>
+    <View style={[styles.valuePill, missing ? styles.valuePillMissing : null]} testID={testID}>
       <Text style={styles.valueText}>{value}</Text>
     </View>
   );
@@ -353,6 +354,9 @@ const styles = StyleSheet.create({
     borderRadius: fixedRadii[10],
     paddingHorizontal: BOUNDARY_VALUE_TEXT_INSET,
     paddingVertical: spacing[4],
+  },
+  valuePillMissing: {
+    backgroundColor: colors.dangerSurface,
   },
   valueText: {
     ...type.editableValue,

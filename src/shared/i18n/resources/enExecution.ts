@@ -91,6 +91,8 @@ export const execution: Widen<typeof frExecution> = {
     stop: "Stop workout",
     /** D-635 « Passer » (03/12/2026) : bouton de l’état En pause d’un Format, annoncé avec son effet. */
     skipEffort: "Skip this effort",
+    /** 04/12/2026 (D-623) : EMOM « Dans l’intervalle », the effort is the whole interval. */
+    skipInterval: "Skip this interval",
     skipBlock: "Skip the rest of the block and continue",
     /** D-637 (03/12/2026) : bouton de validation des Formats, symbole « Fait ». */
     done: "Done",

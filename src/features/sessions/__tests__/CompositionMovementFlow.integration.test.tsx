@@ -174,14 +174,15 @@ async function useExistingMovement(id: string) {
   await validateFreePage();
 }
 
-/** Page « Exercice libre » : Mode Durée, 45 s, ✓ (exercice remis à la Composition). */
+/**
+ * Recette du 04/12/2026 (remarque b et cf2-poser-format) : le mouvement choisi est posé dans la Composition, carte DÉPLIÉE (contenu de la
+ * feuille commune en place) — réglée là : Mode Durée, 45 s. [Page « Exercice libre » (Mode Durée, 45 s, ✓) — remplacée le 04/12/2026.]
+ */
 async function validateFreePage() {
-  expect(screen.getByTestId("execution-sheet-page")).toBeTruthy();
+  expect(screen.queryByTestId("execution-sheet-page")).toBeNull();
+  expect(screen.getByTestId("execution-sheet-inline", { includeHiddenElements: true })).toBeTruthy();
   chooseExecutionMode("Durée");
   enterExecutionSheetValue("execution-sheet-target", 45);
-  await act(async () => {
-    fireEvent.press(screen.getByTestId("execution-sheet-validate"));
-  });
   await settle(300);
 }
 
@@ -236,19 +237,25 @@ describe("PRE-9 A.2 — « Créer un exercice » [« Créer un nouveau mouvement
     });
     await settle(300);
 
-    // D-608 : le mouvement enregistré revient au choix du mouvement, qui ouvre la page « Exercice libre ».
-    expect(router.getPathname()).toBe("/formats-window");
+    // Recette du 04/12/2026 (remarque b) : le mouvement enregistré est posé, déplié, dans la Composition. [Retour au choix du mouvement,
+    // qui ouvrait la page « Exercice libre » — remplacé.]
+    expect(router.getPathname()).toBe("/composition");
     const saved = await database.getAllAsync<{ id: string; name: string }>("SELECT id, name FROM movements WHERE name = 'Burpees'");
     expect(saved).toHaveLength(1);
-    expect(screen.getByTestId("execution-sheet-title")).toHaveTextContent("Exercice libre");
     await validateFreePage();
 
     expect(router.getPathname()).toBe("/composition");
-    expect(screen.queryByTestId("execution-sheet")).toBeNull();
+    // Recette du 04/12/2026 (remarque b) : aucune modale — la dernière carte posée est dépliée en place (sans ✕).
+    expect(screen.queryByTestId("execution-sheet-cancel")).toBeNull();
     expect(cardNames()).toEqual(["Burpees"]);
-    // Réglé sur la page : carte complète, Récupération 30″ de la page (D-608). [Carte « Paramètres à compléter », sans Récupération — remplacé.]
+    // Réglé dans la carte dépliée : carte complète ; sans Récupération par défaut (remarque m du 04/12/2026). [Récupération 30″ de la page —
+    // remplacé.]
     expect(screen.queryByText(strings.executionParameters.card.incomplete)).toBeNull();
-    expect(String(card("Burpees").props.accessibilityLabel)).toMatch(/^Exercice, Burpees, 1 sur 1, .*récupération 30 secondes$/);
+    expect(String(card("Burpees").props.accessibilityLabel)).toMatch(/^Exercice, Burpees, 1 sur 1, /);
+    expect(String(card("Burpees").props.accessibilityLabel)).not.toMatch(/récupération/);
+    // Carte dépliée à la pose : un toucher la replie.
+    await tapCard("Burpees");
+    expect(screen.queryByTestId("execution-sheet-inline", { includeHiddenElements: true })).toBeNull();
     // La carte ouvre la modale « Paramètres d'exécution » commune (titre = nom du mouvement), pas la page « Exercice libre ».
     await tapCard("Burpees");
     expect(router.getPathname()).toBe("/composition");
@@ -292,7 +299,8 @@ describe("PRE-9 A.2 — « Créer un exercice » [« Créer un nouveau mouvement
     await useExistingMovement("pompes");
     expect(router.getPathname()).toBe("/composition");
     expect(await database.getAllAsync("SELECT id FROM movements WHERE name = 'Pompes'")).toHaveLength(1);
-    expect(screen.queryByTestId("execution-sheet")).toBeNull();
+    // Recette du 04/12/2026 (remarque b) : aucune modale — la dernière carte posée est dépliée en place (sans ✕).
+    expect(screen.queryByTestId("execution-sheet-cancel")).toBeNull();
     expect(cardNames()).toEqual(["Squats", "Pompes"]);
   }, 40000);
 
@@ -359,8 +367,8 @@ describe("PRE-9 A.2 — « Créer un exercice » [« Créer un nouveau mouvement
       fireEvent.press(within(await screen.findByTestId("movement-chosen-overlay")).getByTestId("screen-header-validate"));
     });
     await settle(300);
-    // D-608 : le mouvement choisi revient au choix du mouvement, qui ouvre la page.
-    expect(router.getPathname()).toBe("/formats-window");
+    // Recette du 04/12/2026 (remarque b) : le mouvement choisi est posé, déplié, dans la Composition.
+    expect(router.getPathname()).toBe("/composition");
     await validateFreePage();
     expect(router.getPathname()).toBe("/composition");
     expect(cardNames()).toEqual(["Pompes - N2"]);
@@ -452,7 +460,8 @@ describe("PRE-9 A.2 — Mouvements existants repris par « Créer un exercice »
 
     expect(router.getPathname()).toBe("/composition");
     expect(cardNames()).toEqual(["Abdos", "Gainage"]);
-    expect(screen.queryByTestId("execution-sheet")).toBeNull();
+    // Recette du 04/12/2026 (remarque b) : aucune modale — la dernière carte posée est dépliée en place (sans ✕).
+    expect(screen.queryByTestId("execution-sheet-cancel")).toBeNull();
     expect(screen.queryByText(strings.executionParameters.card.incomplete)).toBeNull();
     // Chaque carte ouvre la modale « Paramètres d'exécution » commune.
     for (const name of ["Abdos", "Gainage"]) {
@@ -465,8 +474,10 @@ describe("PRE-9 A.2 — Mouvements existants repris par « Créer un exercice »
     }
     expect(router.getPathname()).toBe("/composition");
     const [abdos, gainage] = screen.getAllByLabelText(new RegExp(`^${composition.occurrenceCard.accessibilityType}, `));
-    expect(String(abdos!.props.accessibilityLabel)).toMatch(/^Exercice, Abdos, 1 sur 2, .*récupération 30 secondes$/);
-    expect(String(gainage!.props.accessibilityLabel)).toMatch(/^Exercice, Gainage, 2 sur 2, .*récupération 30 secondes$/);
+    expect(String(abdos!.props.accessibilityLabel)).toMatch(/^Exercice, Abdos, 1 sur 2, /);
+    // Remarque m du 04/12/2026 : aucune Récupération par défaut. [« récupération 30 secondes » — remplacé.]
+    expect(String(abdos!.props.accessibilityLabel)).not.toMatch(/récupération/);
+    expect(String(gainage!.props.accessibilityLabel)).toMatch(/^Exercice, Gainage, 2 sur 2, /);
     // Aucun Mouvement créé ni modifié par la reprise.
     expect(await database.getAllAsync("SELECT id FROM movements")).toHaveLength(2);
   }, 40000);

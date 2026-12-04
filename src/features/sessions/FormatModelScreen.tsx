@@ -127,7 +127,7 @@ import {
 } from "@/features/sessions/FormatTables";
 import { FormatModelIllustration, formatModelColors, formatModelLightColor, formatModelTint } from "@/features/sessions/FormatsWindow";
 import { DimensionBlock, DimensionCell, DimensionText, ForTimeBlocks, FormatBlocks, SeriesBlock, type BlockRow, type RowKit, type SeriesAccess } from "@/features/sessions/ForTimeBlocks";
-import { withoutPinned } from "@/features/sessions/formatCatalogueSelection";
+import { markMovementsPinnedForSelection, withoutPinned } from "@/features/sessions/formatCatalogueSelection";
 import { exerciseOfMovement, inheritsCircuitSeriesCount, takeMovementsHandedToFormat, type MovementExerciseDefaults } from "@/features/sessions/movementExercises";
 import { useSessionDraft } from "@/features/sessions/SessionDraftContext";
 import { DOMAIN_DEFAULTS, profileDefaultsOf } from "@/features/sessions/useMovementExerciseIntake";
@@ -701,6 +701,33 @@ export function FormatModelScreen({ stage: initialStage, model: chosenModel, onC
     },
     [defaults, model, modelDraft, setMovements],
   );
+  /**
+   * « Modifier » (D-572) : les mouvements gardés (`kept`) conservent leurs valeurs ; les retirés disparaissent ; les nouveaux sont
+   * ajoutés. Seule la section modifiée est remplacée ; les mouvements des autres sections (buy-in, boucle, buy-out) restent. Partagé par
+   * le catalogue du format en modification et, depuis le 04/12/2026 (cf2-modifier-mvts), par la modale de sélection du format déplié.
+   */
+  const replaceSectionMovements = useCallback(
+    (role: SectionRole, kept: ReadonlySet<string>, chosen: readonly Movement[]) => {
+      setMovements((current) =>
+        current.filter((item) => sectionRoleOf(item) !== role || (item.exercise.sourceMovementId !== undefined && kept.has(item.exercise.sourceMovementId))),
+      );
+      addMovements(
+        chosen.filter((movement) => !kept.has(movement.id)),
+        role,
+      );
+    },
+    [addMovements, setMovements],
+  );
+  /** Mouvements de la section `role` déjà choisis et encore dans `chosen` (gardés par « Modifier »). */
+  const keptInSection = useCallback(
+    (role: SectionRole, chosen: ReadonlySet<string>) =>
+      new Set(
+        movements.flatMap((item) =>
+          sectionRoleOf(item) === role && item.exercise.sourceMovementId !== undefined && chosen.has(item.exercise.sourceMovementId) ? [item.exercise.sourceMovementId] : [],
+        ),
+      ),
+    [movements],
+  );
 
   // For time sans questionnaire (15/11/2026) : « un bloc est actif dès qu’il contient un mouvement » — les réponses Buy-in / Buy-out,
   // lues par la structure produite et la validation, suivent le contenu des blocs. [Interrupteurs Buy-in / Buy-out — remplacés.]
@@ -718,20 +745,28 @@ export function FormatModelScreen({ stage: initialStage, model: chosenModel, onC
   // Mouvements remis par la modale du Catalogue au retour sur l'écran.
   const movementsById = useRef(new Map<string, Movement>());
   // D-645 (03/12/2026) : section qui a ouvert la sélection des mouvements depuis le format déplié en place.
-  const inlineSelectionRoleRef = useRef<SectionRole | null>(null);
+  // Recette du 04/12/2026 (cf2-modifier-mvts) : `replacing` — ouverte par « + Modifier » (mouvements de la section figés en tête).
+  const inlineSelectionRoleRef = useRef<{ readonly role: SectionRole; readonly replacing: boolean } | null>(null);
   useFocusEffect(
     useCallback(() => {
       const handed = takeMovementsHandedToFormat();
       // D-645 (03/12/2026) : déplié en place, les mouvements choisis dans la modale de sélection existante s'ajoutent à la section
       // qui l'a ouverte (le buy-out passe par la même sélection multiple que la boucle).
+      // Recette du 04/12/2026 (cf2-modifier-mvts) : ouverte par « + Modifier », la sélection remplace celle de la section (comme le
+      // catalogue du format en modification, D-572) — un mouvement désélectionné en sort.
       if (inline !== undefined) {
-        const role = inlineSelectionRoleRef.current;
+        const opened = inlineSelectionRoleRef.current;
         inlineSelectionRoleRef.current = null;
-        if (handed !== null && role !== null) addMovements(handed.movements, role);
+        if (handed === null || opened === null) return;
+        if (opened.replacing) {
+          replaceSectionMovements(opened.role, keptInSection(opened.role, new Set(handed.movements.map((movement) => movement.id))), handed.movements);
+          return;
+        }
+        addMovements(handed.movements, opened.role);
         return;
       }
       if (handed !== null) addMovements(handed.movements, handed.role);
-    }, [addMovements, inline]),
+    }, [addMovements, inline, keptInSection, replaceSectionMovements]),
   );
 
   // Champ de saisie d'un mouvement (§7.1), ouvert dans une section : Mouvements (ou En boucle) ou Buy-in —
@@ -984,21 +1019,9 @@ export function FormatModelScreen({ stage: initialStage, model: chosenModel, onC
     if (catalogueClosing.current) return;
     if (replacing) {
       // « Modifier » : les mouvements gardés conservent leurs valeurs ; les retirés disparaissent ; les nouveaux sont ajoutés.
-      const kept = new Set(
-        movements.flatMap((item) =>
-          sectionRoleOf(item) === role && item.exercise.sourceMovementId !== undefined && picked.has(item.exercise.sourceMovementId) ? [item.exercise.sourceMovementId] : [],
-        ),
-      );
-      // D-572 : seule la section modifiée est remplacée ; les mouvements des autres sections (buy-in, boucle, buy-out) restent.
-      fadeCatalogueOut(() => {
-        setMovements((current) =>
-          current.filter((item) => sectionRoleOf(item) !== role || (item.exercise.sourceMovementId !== undefined && kept.has(item.exercise.sourceMovementId))),
-        );
-        addMovements(
-          ordered.filter((movement) => !kept.has(movement.id)),
-          role,
-        );
-      });
+      // D-572 : seule la section modifiée est remplacée (`replaceSectionMovements`).
+      const kept = keptInSection(role, new Set(picked.keys()));
+      fadeCatalogueOut(() => replaceSectionMovements(role, kept, ordered));
       return;
     }
     fadeCatalogueOut(() => addMovements(ordered, role));
@@ -1013,8 +1036,13 @@ export function FormatModelScreen({ stage: initialStage, model: chosenModel, onC
    * modale de sélection des mouvements existante (`/movement-selection`, finalité Format), sans aucun changement ; les mouvements choisis
    * reviennent au retour (`useFocusEffect` ci-dessus) et la réédition en place met le Circuit à jour.
    */
-  const openInlineSelection = (role: SectionRole) => {
-    inlineSelectionRoleRef.current = role;
+  // Recette du 04/12/2026 (cf2-modifier-mvts) : « + Modifier » (`replacing`) remet les mouvements de la section à la modale, qui les
+  // affiche sélectionnés et figés en tête (comme `editSection`, D-572) ; « + Ajouter » l'ouvre sans eux, inchangée.
+  const openInlineSelection = (role: SectionRole, replacing = false) => {
+    inlineSelectionRoleRef.current = { role, replacing };
+    markMovementsPinnedForSelection(
+      replacing ? movements.flatMap((item) => (sectionRoleOf(item) === role && item.exercise.sourceMovementId !== undefined ? [item.exercise.sourceMovementId] : [])) : null,
+    );
     router.push({ pathname: "/movement-selection", params: { purpose: role === "BUY_IN" ? "format-buy-in" : "format-loop" } });
   };
   const editSection = (role: SectionRole) => {
@@ -1938,7 +1966,7 @@ export function FormatModelScreen({ stage: initialStage, model: chosenModel, onC
    */
   const sectionAction = (role: SectionRole) =>
     movements.some((item) => sectionRoleOf(item) === role)
-      ? { text: t().editMovements, onPress: () => (inline !== undefined ? openInlineSelection(role) : editSection(role)) }
+      ? { text: t().editMovements, onPress: () => (inline !== undefined ? openInlineSelection(role, true) : editSection(role)) }
       : sectionLink(role, t().add);
   // Mode catalogue : en-tête de la section et ligne de recherche, figés dans la zone de contexte (recette du 04/11/2026,
   // f4-catalogue : « la zone colorée jusqu'à la ligne de recherche et avec les boutons de filtre, de tri et de pli doit

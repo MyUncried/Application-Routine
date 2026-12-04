@@ -129,9 +129,14 @@ describe("PRE-9 (01/11/2026, point 2) — bloc Récupération de Paramètres d'e
     expect(get("execution-sheet-frame-recovery-divider")).toBeTruthy();
   });
 
-  it("ancien Exercice sans récupération : 0 s affiché ; aucun bloc sans `recovery` (Catalogue, fiche Mouvement)", () => {
-    renderSheet({ recoverySeconds: null });
-    expect(recoveryText()).toBe(formatPhraseDuration(0));
+  // [« 0 s affiché » — remplacé le 04/12/2026, remarque m de Hermann : « il ne doit pas y avoir de valeur par défaut dans le champ
+  // Récupération, mais un trait horizontal, non bloquant ».]
+  it("Exercice sans récupération : trait (aucune valeur par défaut), non bloquant ; aucun bloc sans `recovery` (Catalogue, fiche Mouvement)", () => {
+    const { onRecovery, onApply } = renderSheet({ recoverySeconds: null });
+    expect(recoveryText()).toBe("—");
+    validate();
+    expect(onApply).toHaveBeenCalledTimes(1);
+    expect(onRecovery).not.toHaveBeenCalled();
     screen.unmount();
     renderSheet({ withRecovery: false });
     expect(query("execution-sheet-frame-recovery")).toBeNull();
@@ -177,7 +182,8 @@ describe("PRE-9 (01/11/2026, point 2) — défauts du Profil sur fond orange jus
   // valeur Récupération du Profil dans les paramètres d'exécution (plus de valeur par défaut pour la récupération) ».
   it("Exercice en attente : la Récupération n'est plus un défaut du Profil — jamais d'orange ni d'indication ; la valeur saisie est appliquée (14/11/2026)", () => {
     const { onRecovery } = renderSheet({ pending: true, recoverySeconds: null });
-    expect(recoveryText()).toBe(formatPhraseDuration(0));
+    // Remarque m du 04/12/2026 : trait, sans valeur par défaut. [0 s affiché — remplacé.]
+    expect(recoveryText()).toBe("—");
     expect(background("execution-sheet-recovery")).not.toBe(ORANGE);
     expect(get("execution-sheet-recovery").props.accessibilityHint).toBeUndefined();
     enterRecovery(60);

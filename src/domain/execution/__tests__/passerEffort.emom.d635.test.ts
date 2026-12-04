@@ -10,8 +10,10 @@ import { exerciseActivity, planOf, Simulation, structuredSession } from "../test
 /**
  * D-635 « Passer » (ex-D-623 de la branche docs/planification-grille-creneaux) — recette af-pause de Hermann du 03/12/2026 : « En pause,
  * remplacer le bouton de droite par un bouton « Passer » (toujours présent, grisé s'il ne reste rien après) qui saute l'effort en cours en
- * EMOM […] ». Effort suivant dans l'ordre d'exécution existant : « Dans l'intervalle », exercice suivant du même tour puis premier
- * exercice du tour suivant ; « À la suite », tour suivant du même exercice (A1 → A2 → B1 → B2 → élément suivant).
+ * EMOM […] ». Effort suivant dans l'ordre d'exécution existant : « À la suite », tour suivant du même exercice (A1 → A2 → B1 → B2 →
+ * élément suivant). Précision de Hermann du 04/12/2026 (PROMPT ABANDON-FORMAT, point 3 et cas (a)) : « Dans l'intervalle », l'effort est
+ * l'intervalle entier — « Passer » sur A ou sur B lance A du tour suivant (jamais B du même intervalle) ; dernier tour : élément suivant.
+ * [« Dans l'intervalle » : exercice suivant du même tour puis premier exercice du tour suivant — remplacé le 04/12/2026.]
  */
 
 const S = 1000;
@@ -53,29 +55,46 @@ function run(elements: readonly unknown[]) {
 }
 
 describe("D-635 « Passer » — EMOM, un effort à la fois", () => {
-  it("« Dans l'intervalle » (2 exercices × 2 tours) : exercice suivant du tour, puis premier exercice du tour suivant, puis élément suivant", () => {
+  /** « Suivant » (travail de A terminé) : B du même intervalle. */
+  const toB = (sim: Simulation) => {
+    expect(sim.send({ type: "NEXT" }, sim.now + S).outcome).toBe("APPLIED");
+    sim.advance(S);
+  };
+
+  it("« Dans l'intervalle » (2 exercices × 2 tours), pause sur A du tour 1 : « Passer » lance A du tour 2, jamais B du tour 1", () => {
     const { sim, effort, skip } = run([eachInterval(2), after]);
     expect(effort()).toBe("A1");
     expect(skip()).toBe(true);
-    expect(effort()).toBe("B1");
-    expect(skip()).toBe(true);
     expect(effort()).toBe("A2");
-    expect(skip()).toBe(true);
-    expect(effort()).toBe("B2");
     expect(skip()).toBe(true);
     expect(sim.state.leaf?.spec.exerciseId).toBe("z");
     expect(sim.state.status).toBe("RUNNING");
   });
 
-  it("« Dans l'intervalle », EMOM dernier élément : « Passer » grisé seulement sur le dernier effort", () => {
-    const { sim, effort, skip } = run([eachInterval(2)]);
-    for (const expected of ["A1", "B1", "A2"]) {
-      expect(effort()).toBe(expected);
-      expect(skip()).toBe(true);
-    }
+  it("« Dans l'intervalle », pause sur B du tour 1 : « Passer » lance A du tour 2 ; pause sur B du dernier tour : élément suivant", () => {
+    const { sim, effort, skip } = run([eachInterval(2), after]);
+    toB(sim);
+    expect(effort()).toBe("B1");
+    expect(skip()).toBe(true);
+    expect(effort()).toBe("A2");
+    toB(sim);
     expect(effort()).toBe("B2");
-    expect(skip()).toBe(false);
-    expect(sim.state.status).toBe("PAUSED");
+    expect(skip()).toBe(true);
+    expect(sim.state.leaf?.spec.exerciseId).toBe("z");
+  });
+
+  it("« Dans l'intervalle », EMOM dernier élément : « Passer » actif au tour 1, grisé sur A comme sur B du dernier tour", () => {
+    const onA = run([eachInterval(2)]);
+    expect(onA.skip()).toBe(true);
+    expect(onA.effort()).toBe("A2");
+    expect(onA.skip()).toBe(false);
+    expect(onA.sim.state.status).toBe("PAUSED");
+    const onB = run([eachInterval(2)]);
+    expect(onB.skip()).toBe(true);
+    toB(onB.sim);
+    expect(onB.effort()).toBe("B2");
+    expect(onB.skip()).toBe(false);
+    expect(onB.sim.state.status).toBe("PAUSED");
   });
 
   it("« À la suite » (2 exercices × 2 tours) : A1 → A2 → B1 → B2 → élément suivant ; jamais l'exercice suivant avant le dernier tour", () => {

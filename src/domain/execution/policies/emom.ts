@@ -286,18 +286,18 @@ export const emomPilot: Pilot = {
     const local = raw as EmomLocal | null;
     if (local === null || local.phase !== "WORK") return false;
     const config = emomConfig(spec);
-    return local.window + 1 < config.windows.length || nextEffortIndex(config, local) !== null;
+    return local.window + 1 < config.windows.length;
   },
 
   onSkip(raw, ctx, payload) {
     // D-635 « Passer » (recette af-pause de Hermann, 03/12/2026 : « saute l'effort en cours en EMOM ») : effort suivant dans l'ordre
-    // d'exécution existant — exercice suivant de la fenêtre (« Dans l'intervalle »), sinon fenêtre suivante (tour suivant ; en
-    // « À la suite », tour suivant du même exercice), sinon fin de l'élément. L'effort passé est une fenêtre non terminée, sans
-    // répétitions à déclarer.
+    // d'exécution existant — fenêtre suivante (tour suivant ; en « À la suite », tour suivant du même exercice), sinon fin de
+    // l'élément. L'effort passé est une fenêtre non terminée, sans répétitions à déclarer.
+    // Précision de Hermann du 04/12/2026 sur D-623 (PROMPT ABANDON-FORMAT, point 3) : en « Dans l'intervalle », l'effort est
+    // l'intervalle entier ; « Passer » sur A ou sur B lance A du tour suivant, jamais B du même intervalle. [Exercice suivant de la
+    // même fenêtre d'abord (`nextEffortIndex`) — remplacé le 04/12/2026.]
     const local = raw as EmomLocal;
     const config = emomConfig(ctx.spec);
-    const next = nextEffortIndex(config, local);
-    if (next !== null) return { local: { ...local, index: next, stepStartedMs: ctx.refMs("window") ?? 0 }, next: { type: "CHILD", child: config.items[next]! } };
     const given = (payload ?? null) as EmomDeclaration | null;
     const outcome: EmomWindowOutcome = { ...outcomeNow(config, local, ctx, given), toDeclare: false };
     const after: EmomLocal = { ...local, outcomes: [...local.outcomes, outcome] };
@@ -330,22 +330,6 @@ export const emomPilot: Pilot = {
     return [windowResult(config, ctx, stopped, local.workEndedMs), elementResult(config, ctx, [...local.outcomes, stopped], true)];
   },
 };
-
-/**
- * D-635 « Passer » : premier travail d'un autre exercice après l'étape en cours, dans la fenêtre en cours (membres d'un Circuit porteur
- * « dans chaque intervalle ») ; `null` s'il n'y en a pas, ou si le travail de la fenêtre est terminé (repos).
- */
-function nextEffortIndex(config: EmomScopeConfig, local: EmomLocal): number | null {
-  if (local.workDone) return null;
-  const spec = config.windows[local.window];
-  const current = itemLeaf(config, local.index);
-  if (spec === undefined || current === null) return null;
-  for (let index = local.index + 1; index < spec.end - 1; index += 1) {
-    const leaf = itemLeaf(config, index);
-    if (leaf !== null && leaf.kind === "ACTIVITY" && leaf.exerciseId !== current.exerciseId) return index;
-  }
-  return null;
-}
 
 /** Fenêtre dont le bandeau Q1 est à présenter : la précédente, non terminée, à déclarer, ni passée (T28). */
 export function bannerWindow(config: EmomScopeConfig, local: EmomLocal): EmomWindowOutcome | null {

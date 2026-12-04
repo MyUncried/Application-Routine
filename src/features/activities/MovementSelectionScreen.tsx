@@ -1,11 +1,13 @@
 import { useLocalSearchParams, useRouter } from "expo-router";
-import { useCallback, useMemo, useRef, useState } from "react";
-import { Pressable, StyleSheet, Text, View } from "react-native";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { Pressable, ScrollView, StyleSheet, Text, useWindowDimensions, View } from "react-native";
 
 import type { Movement } from "@/domain/activities/Movement";
 import { useActivityDefinitionService } from "@/features/activities/ActivityDefinitionServiceContext";
 import { MovementCatalogueList } from "@/features/activities/MovementCatalogueList";
+import type { MovementCatalogueEntry } from "@/features/activities/MovementCatalogueService";
 import { MovementCounterToggles } from "@/features/activities/MovementCounterToggles";
+import { SelectedMovementCard } from "@/features/activities/SelectedMovementCard";
 import { requestFilterSheet } from "@/features/activities/filterSheetRelay";
 import {
   sameMovementSummary,
@@ -20,6 +22,8 @@ import {
   type MovementCatalogueFilters,
 } from "@/features/activities/movementCatalogueView";
 import { fillTemplate } from "@/features/activities/movementChoicePresentation";
+import { clearMovementsPinnedForSelection, movementsPinnedForSelection } from "@/features/sessions/formatCatalogueSelection";
+import { PINNED_ZONE_MAX_RATIO } from "@/features/sessions/FormatModelScreen";
 import { handMovementsToComposition, handMovementsToFormat, movementsInSession } from "@/features/sessions/movementExercises";
 import { strings } from "@/shared/i18n";
 import { catalogueColors, CONTEXT_ZONE_GEOMETRY, countLabel } from "@/shared/ui/catalogueContext";
@@ -96,7 +100,38 @@ export function MovementSelectionScreen({ inSheet = false }: { readonly inSheet?
     });
     router.push("/selection-filters");
   };
+  /**
+   * Recette du 04/12/2026 (cf2-modifier-mvts, Hermann : « à la modification de la liste des mouvements déjà sélectionnés dans un format,
+   * la modale du catalogue doit s'afficher avec les mouvements déjà sélectionnés en première position, figés, la liste leur passe
+   * dessous. Si on désélectionne un mouvement, il sort de la liste figée ; sélectionner un ou plusieurs mouvements le/les place en
+   * position figée ») : « + Modifier » d'un format déplié en place remet les mouvements de la section (`markMovementsPinnedForSelection`)
+   * — même comportement que le catalogue du format en modification (D-572, Formats § 9.9) : sélection initiale, zone figée des
+   * mouvements sélectionnés dans l'ordre de la sélection, liste dessous sans eux (`excludedIds`). Hors modification : inchangé.
+   */
+  const [pinnedAtOpening] = useState(() => (purpose !== null ? movementsPinnedForSelection() : null));
+  useEffect(() => clearMovementsPinnedForSelection(), []);
+  const replacing = pinnedAtOpening !== null;
+  const { height: windowHeight } = useWindowDimensions();
   const [selected, setSelected] = useState<ReadonlyMap<string, Movement>>(new Map());
+  // En modification, Catalogue relu une fois : mouvements de la section sélectionnés à l'ouverture (dans leur ordre), Niveaux des
+  // cartes figées (comme la liste).
+  const [catalogueEntries, setCatalogueEntries] = useState<readonly MovementCatalogueEntry[]>([]);
+  useEffect(() => {
+    if (pinnedAtOpening === null || catalogue === null) return undefined;
+    let cancelled = false;
+    catalogue.listEntries().then(
+      (entries) => {
+        if (cancelled) return;
+        setCatalogueEntries(entries);
+        const byId = new Map(entries.map((entry) => [entry.movement.id, entry.movement] as const));
+        setSelected(new Map(pinnedAtOpening.flatMap((id) => (byId.has(id) ? [[id, byId.get(id)!] as const] : []))));
+      },
+      (error: unknown) => console.error("Le catalogue des mouvements n'a pas pu être lu.", error),
+    );
+    return () => {
+      cancelled = true;
+    };
+  }, [catalogue, pinnedAtOpening]);
   const [isAdding, setIsAdding] = useState(false);
   const [inSessionIds] = useState(movementsInSession);
   const [counter, setCounter] = useState<MovementCounter | null>(null);
@@ -120,6 +155,15 @@ export function MovementSelectionScreen({ inSheet = false }: { readonly inSheet?
         ? filterLabels[0]!
         : fillTemplate(tCatalogue.filters.activeSummary, { count: String(filterLabels.length) });
   const selectedIds = useMemo(() => new Set(selected.keys()), [selected]);
+  const pinnedEntries = useMemo(
+    () =>
+      replacing
+        ? [...selected.values()].map(
+            (movement) => catalogueEntries.find((entry) => entry.movement.id === movement.id) ?? { movement, level: null, exerciseCount: 0, archived: false },
+          )
+        : [],
+    [catalogueEntries, replacing, selected],
+  );
 
   function toggle(movement: Movement) {
     setSelected((current) => {
@@ -209,6 +253,23 @@ export function MovementSelectionScreen({ inSheet = false }: { readonly inSheet?
         />
       </ContextBand>
 
+      {pinnedEntries.length > 0 ? (
+        <View style={{ maxHeight: windowHeight * PINNED_ZONE_MAX_RATIO }} testID="movement-selection-pinned">
+          <ScrollView style={styles.pinnedScroll} contentContainerStyle={styles.pinnedContent} keyboardShouldPersistTaps="handled" testID="movement-selection-pinned-scroll">
+            {pinnedEntries.map((entry) => (
+              <SelectedMovementCard
+                key={entry.movement.id}
+                movement={entry.movement}
+                levelRank={entry.level?.rank ?? null}
+                selected
+                onPress={() => toggle(entry.movement)}
+                testID={`movement-selection-pinned-${entry.movement.id}`}
+              />
+            ))}
+          </ScrollView>
+        </View>
+      ) : null}
+
       <View style={styles.body} testID="movement-selection-body">
         <MovementCatalogueList
           reloadToken={0}
@@ -218,6 +279,7 @@ export function MovementSelectionScreen({ inSheet = false }: { readonly inSheet?
           onSummaryChange={handleSummary}
           onOpenMovement={() => undefined}
           onCreateVariant={() => undefined}
+          {...(replacing ? { excludedIds: selectedIds } : {})}
           selection={{ selectedIds, inSessionIds, onToggle: toggle, bottomInset: actionZone.scrollReserve }}
         />
       </View>
@@ -256,6 +318,9 @@ const styles = StyleSheet.create({
   body: {
     flex: 1,
   },
+  // Zone figée (D-572) : même retrait et même écart que dans le catalogue du format en modification.
+  pinnedScroll: { flexGrow: 0 },
+  pinnedContent: { marginHorizontal: 16, gap: 8, paddingTop: 4, paddingBottom: 8 },
   bottomAction: {
     flexDirection: "row",
     gap: spacing[12],

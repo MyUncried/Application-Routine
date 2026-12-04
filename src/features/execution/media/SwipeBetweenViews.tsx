@@ -1,4 +1,4 @@
-import { useLayoutEffect, useRef, useState, type ReactNode } from "react";
+import { useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { Animated, Easing, StyleSheet, View, type StyleProp, type ViewStyle } from "react-native";
 import { GestureDetector, GestureHandlerRootView } from "react-native-gesture-handler";
 
@@ -25,6 +25,14 @@ import { useSwipeRevealPan } from "@/shared/gestures/useSwipeRevealPan";
  *   recouvrait la vue affichée.
  * - Accessibilité : action nommée (`switchView`) qui permute sans geste ; la vue cachée est retirée de l'accessibilité et
  *   des touchers.
+ * - Recette du 04/12/2026 (me-glisse@v2 KO, Hermann : « Premier glissé gauche ok pour l'affichage de la photo. Ensuite problème
+ *   après le glissé droit ») : une seule position animée, celle de la piste des deux pages (0 : informations ; −largeur :
+ *   média), dont chaque page se déduit par un décalage fixe. La permutation se termine sur la place de repos de la nouvelle vue :
+ *   aucune remise à zéro ni échange de valeurs animées entre les deux pages, aucune interpolation recréée à chaque rendu. Le geste
+ *   tourne sur le fil JavaScript : l'animation aussi (`useNativeDriver: false`), une seule source pour la position.
+ *   [Translation de la vue courante remise à 0 après chaque permutation, autre vue placée par une interpolation à double
+ *   point 0 (`[-w, 0, 0, w]`), animations sur le pilote natif alternant avec les positions posées par le geste en JavaScript —
+ *   remplacé le 04/12/2026.]
  */
 export const SWITCH_VIEW_ACTION = "switchView";
 
@@ -53,7 +61,8 @@ export function SwipeBetweenViews({
   readonly testID: string;
 }) {
   const [width, setWidth] = useState(0);
-  const [translation] = useState(() => new Animated.Value(0));
+  // Position de la piste : 0 (informations affichées) ou −largeur (média affiché), plus le glissé en cours.
+  const [track] = useState(() => new Animated.Value(0));
   const settling = useRef(false);
   const callbacks = useRef({ onSwitch });
   const showingRef = useRef(showing);
@@ -62,11 +71,13 @@ export function SwipeBetweenViews({
     showingRef.current = showing;
   });
 
-  // Nouvelle vue affichée (geste terminé, action, ou changement venu de l'appelant) : les deux vues reprennent leur place.
+  // Nouvelle vue affichée (geste terminé, action, ou changement venu de l'appelant) ou nouvelle largeur : la piste se pose sur la
+  // place de repos de la vue affichée (déjà atteinte au terme d'un glissé : aucun saut).
   useLayoutEffect(() => {
-    translation.setValue(0);
+    track.stopAnimation();
+    track.setValue(restOf(showing, width));
     settling.current = false;
-  }, [showing, translation]);
+  }, [showing, width, track]);
 
   // Largeur lue par référence (mise à jour à la mesure) : le geste natif garde des rappels à jour avant le prochain rendu.
   const widthRef = useRef(0);
@@ -74,11 +85,11 @@ export function SwipeBetweenViews({
     enabled: true,
     testID: `${testID}-pan`,
     onBegin: () => {
-      translation.stopAnimation();
+      if (!settling.current) track.stopAnimation();
     },
     onUpdate: (dx) => {
       const span = widthRef.current;
-      if (!settling.current && span > 0) translation.setValue(towardOther(dx, showingRef.current, span));
+      if (!settling.current && span > 0) track.setValue(restOf(showingRef.current, span) + towardOther(dx, showingRef.current, span));
     },
     onRelease: (rawDx, vx) => {
       const span = widthRef.current;
@@ -87,22 +98,21 @@ export function SwipeBetweenViews({
       const dx = towardOther(rawDx, showingRef.current, span);
       const flick = Math.abs(vx) >= SWIPE_FLICK_VELOCITY && Math.sign(vx) === Math.sign(dx);
       const commit = dx !== 0 && (Math.abs(dx) >= span * SWITCH_RATIO || flick);
+      const rest = restOf(showingRef.current, span);
       if (!commit) {
-        Animated.timing(translation, { toValue: 0, duration: SETTLE_MS, easing: Easing.out(Easing.cubic), useNativeDriver: true }).start();
+        Animated.timing(track, { toValue: rest, duration: SETTLE_MS, easing: Easing.out(Easing.cubic), useNativeDriver: false }).start();
         return;
       }
       settling.current = true;
-      Animated.timing(translation, { toValue: Math.sign(dx) * span, duration: SETTLE_MS, easing: Easing.out(Easing.cubic), useNativeDriver: true }).start(() => {
+      Animated.timing(track, { toValue: rest + Math.sign(dx) * span, duration: SETTLE_MS, easing: Easing.out(Easing.cubic), useNativeDriver: false }).start(() => {
         callbacks.current.onSwitch();
       });
     },
   });
 
-  // Vue courante : suit le doigt. Autre vue : à côté, du côté opposé au glissé (entre par la droite quand on glisse à gauche).
-  const w = Math.max(width, 1);
-  const other = translation.interpolate({ inputRange: [-w, 0, 0, w], outputRange: [0, w, -w, 0], extrapolate: "clamp" });
-  const firstX = showing === 0 ? translation : other;
-  const secondX = showing === 1 ? translation : other;
+  // Deux pages côte à côte sur la piste : informations à sa position, média une largeur à droite.
+  const firstX = track;
+  const secondX = useMemo(() => Animated.add(track, width), [track, width]);
   // Vue cachée transparente tant que la largeur n'est pas mesurée (sinon elle recouvre la vue affichée, décalée d'un point).
   const hidden = width > 0 ? null : styles.unmeasured;
 
@@ -152,6 +162,11 @@ const styles = StyleSheet.create({
   first: { flexShrink: 1 },
   unmeasured: { opacity: 0 },
 });
+
+/** Place de repos de la piste : informations (0) ou média (une largeur à gauche). */
+function restOf(showing: 0 | 1, span: number): number {
+  return showing === 1 ? -span : 0;
+}
 
 /** Déplacement retenu : seulement vers l'autre vue (vers la gauche depuis la première, vers la droite depuis la seconde), borné à la largeur. */
 function towardOther(dx: number, showing: 0 | 1, span: number): number {

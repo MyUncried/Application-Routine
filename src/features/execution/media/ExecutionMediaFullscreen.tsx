@@ -1,11 +1,22 @@
 import { Host, Slider } from "@expo/ui/swift-ui";
 import type { VideoPlayer } from "expo-video";
 import { useEffect, useRef, useState, type ReactNode } from "react";
-import { Platform, Pressable, StatusBar, StyleSheet, Text, View } from "react-native";
+import { Platform, Pressable, StatusBar, StyleSheet, Text, useWindowDimensions, View, type LayoutChangeEvent } from "react-native";
+import { Gesture, GestureDetector, GestureHandlerRootView } from "react-native-gesture-handler";
+import Reanimated, { cancelAnimation, ReduceMotion, runOnJS, useAnimatedStyle, useSharedValue, withSpring } from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { strings } from "@/shared/i18n";
+import {
+  clampTop,
+  FLOATING_DRAG_THRESHOLD,
+  FLOATING_FOLLOW_SPRING,
+  FLOATING_MOMENTUM_SECONDS,
+  FLOATING_SETTLE_SPRING,
+  type FloatingBounds,
+} from "@/shared/ui/floatingCreatePosition";
 import { colors } from "@/shared/ui/tokens";
+import { useReduceMotion } from "@/shared/ui/useReduceMotion";
 
 import { ExecutionMediaStage } from "./ExecutionMediaStage";
 import { PauseGlyph, PlayGlyph } from "./mediaGlyphs";
@@ -39,6 +50,13 @@ export type FloatingFrameCommands = {
 /** Hauteur de la barre média et écarts autour d'elle. */
 const MEDIA_BAR_HEIGHT = 48;
 const MEDIA_BAR_GAP = 12;
+/** Écart du cadre flottant au haut de la zone sûre (place de départ) et à la barre média (butée basse). */
+const FRAME_GAP = 8;
+/**
+ * Recette du 04/12/2026 (Hermann : « le cadre flottant doit être un peu transparent pour deviner la vidéo derrière ») : fond du cadre
+ * (`#F4F4F6`) à 80 %, textes et commandes opaques. Valeur d'appréciation, jugée par Hermann en direct. [Fond opaque — remplacé.]
+ */
+export const FLOATING_FRAME_BACKGROUND = "rgba(244, 244, 246, 0.8)";
 
 /**
  * Plein écran média de l'Exécution (CONCEPTION § 7 et § 8, D-611 (4), D-627 ; décision 1 de Hermann du 02/12/2026) : écran KODJO
@@ -61,6 +79,8 @@ const MEDIA_BAR_GAP = 12;
  * - Superposé à l'écran d'exécution (pas un `Modal` : les dialogues d'Exécution, eux-mêmes en `Modal`, et les feuilles restent
  *   au-dessus). Orientation : celle de l'application (portrait, `app.json`) ; la rotation (D-627 « rotation suivie ») demande
  *   `expo-screen-orientation` et une nouvelle version installée, hors de cette correction (rapport EXEC-MEDIA-RECETTE-LOT39-CORRECTIONS).
+ * - Recette du 04/12/2026 (Hermann) : cadre flottant un peu transparent, déplaçable par simple glisser vers le haut et vers le bas,
+ *   avec la mécanique du bouton flottant des catalogues (`FloatingCreateButton`, D-594) — voir `FloatingFrameDrag`.
  */
 export function ExecutionMediaFullscreen({ media, frame, commands }: { media: ExecutionMediaController; frame: FloatingFrameInfo; commands: FloatingFrameCommands }) {
   const insets = useSafeAreaInsets();
@@ -84,7 +104,7 @@ export function ExecutionMediaFullscreen({ media, frame, commands }: { media: Ex
         chromeBottom={barBottom + MEDIA_BAR_HEIGHT}
         testID="execution-media-full"
       />
-      <View style={[styles.frame, { top: insets.top + 8 }]} testID="execution-floating-frame">
+      <FloatingFrameDrag minTop={insets.top + FRAME_GAP} bottomReserve={barBottom + MEDIA_BAR_HEIGHT + FRAME_GAP}>
         <View style={styles.frameRow}>
           <View style={styles.frameText}>
             <Text style={styles.frameTitle} numberOfLines={1} testID="execution-floating-title">
@@ -116,7 +136,7 @@ export function ExecutionMediaFullscreen({ media, frame, commands }: { media: Ex
             {commands.trailing}
           </View>
         </View>
-      </View>
+      </FloatingFrameDrag>
       <View style={[styles.mediaBar, { bottom: barBottom }]} testID="execution-media-bar">
         {isVideo && media.video.player !== null && !media.video.failed ? (
           <>
@@ -135,6 +155,85 @@ export function ExecutionMediaFullscreen({ media, frame, commands }: { media: Ex
         ) : null}
       </View>
     </View>
+  );
+}
+
+/**
+ * Recette du 04/12/2026 (Hermann : « pouvoir déplacer ce cadre exactement par simple glisser, vers le haut et vers le bas, avec la
+ * même fluidité que le bouton flottant déplaçable ») : geste et physique du bouton flottant des catalogues (`FloatingCreateButton`,
+ * D-594, constantes de `floatingCreatePosition`), sur l'axe vertical seulement :
+ * - saisie dès 10 pt de glissement (`FLOATING_DRAG_THRESHOLD`), sans appui long ; en deçà, les commandes du cadre reçoivent le toucher ;
+ * - suivi du doigt par le ressort de suivi (`FLOATING_FOLLOW_SPRING`), sur le fil d'interface (Reanimated) ;
+ * - relâchement : hauteur prolongée par l'élan (`FLOATING_MOMENTUM_SECONDS`), bornée entre le haut de la zone sûre et la barre
+ *   média (`clampTop`), ressort de pose (`FLOATING_SETTLE_SPRING`) partant de la vitesse du doigt ;
+ * - rattrapage en vol ; « Réduire les animations » : pose directe.
+ * Place de départ : en haut (comme avant) ; conservée tant que le plein écran reste ouvert.
+ */
+function FloatingFrameDrag({ minTop, bottomReserve, children }: { readonly minTop: number; readonly bottomReserve: number; readonly children: ReactNode }) {
+  // Couche mesurée ; avant la mesure, la fenêtre (la couche couvre l’écran entier), comme le bouton flottant.
+  const window = useWindowDimensions();
+  const [measuredHeight, setLayerHeight] = useState(0);
+  const layerHeight = measuredHeight > 0 ? measuredHeight : window.height;
+  const [frameHeight, setFrameHeight] = useState(0);
+  // Place de repos choisie par le dernier glisser (`null` : place de départ), ramenée dans les limites courantes, comme le bouton
+  // flottant (`FloatingCreateButton` : place de repos tenue par l'état React, valeurs animées parties de cette place).
+  const [chosenTop, setChosenTop] = useState<number | null>(null);
+  // Butée basse : le cadre entier reste au-dessus de la barre média (hauteur du cadre comptée dès sa mesure).
+  const maxTop = layerHeight > 0 ? layerHeight - bottomReserve - frameHeight : minTop;
+  const rest = clampTop(chosenTop ?? minTop, { width: 0, minTop, maxTop });
+  const y = useSharedValue(rest);
+  const startY = useSharedValue(rest);
+  const limits = useSharedValue<FloatingBounds>({ width: 0, minTop, maxTop });
+  useEffect(() => {
+    limits.set({ width: 0, minTop, maxTop });
+    // Place enregistrée au relâchement et toujours dans les limites : la pose en cours n'est pas coupée.
+    if (chosenTop !== null && Math.abs(rest - chosenTop) < 0.5) return;
+    // Aucune place choisie : le cadre reste où il est tant qu'il est dans les limites (mesures successives).
+    if (chosenTop === null) {
+      const current = y.get();
+      if (current >= minTop && current <= Math.max(minTop, maxTop)) return;
+    }
+    // Cadre ramené dans l'écran (limites changées).
+    y.set(rest);
+  }, [minTop, maxTop, rest, chosenTop, limits, y]);
+  const reduceMotion = useReduceMotion() ? ReduceMotion.Always : ReduceMotion.Never;
+  const follow = { ...FLOATING_FOLLOW_SPRING, reduceMotion };
+  const settle = { ...FLOATING_SETTLE_SPRING, reduceMotion };
+  const pan = Gesture.Pan()
+    .withTestId("execution-floating-frame-pan")
+    .minDistance(FLOATING_DRAG_THRESHOLD)
+    .onBegin(() => {
+      cancelAnimation(y);
+    })
+    .onStart(() => {
+      startY.set(y.get());
+    })
+    .onUpdate((event) => {
+      y.set(withSpring(startY.get() + event.translationY, follow));
+    })
+    .onEnd((event) => {
+      const target = clampTop(y.get() + event.velocityY * FLOATING_MOMENTUM_SECONDS, limits.get());
+      y.set(withSpring(target, { ...settle, velocity: event.velocityY }));
+      runOnJS(setChosenTop)(target);
+    });
+  const animatedStyle = useAnimatedStyle(() => ({ transform: [{ translateY: y.get() }] }));
+  return (
+    <GestureHandlerRootView
+      pointerEvents="box-none"
+      style={StyleSheet.absoluteFill}
+      onLayout={(event: LayoutChangeEvent) => setLayerHeight(event.nativeEvent.layout.height)}
+      testID="execution-floating-layer"
+    >
+      <GestureDetector gesture={pan}>
+        <Reanimated.View
+          style={[styles.frame, animatedStyle]}
+          onLayout={(event: LayoutChangeEvent) => setFrameHeight(event.nativeEvent.layout.height)}
+          testID="execution-floating-frame"
+        >
+          {children}
+        </Reanimated.View>
+      </GestureDetector>
+    </GestureHandlerRootView>
   );
 }
 
@@ -199,7 +298,9 @@ const COMMAND_SCALE = 0.7;
 const styles = StyleSheet.create({
   // Au-dessus du voile (1), des commandes (2) et des calques du Point d'arrêt (3) ; sous les feuilles d'Exécution (10).
   screen: { position: "absolute", top: 0, left: 0, right: 0, bottom: 0, zIndex: 5, backgroundColor: FULLSCREEN_BACKGROUND },
-  frame: { position: "absolute", left: 16, right: 16, borderRadius: 20, backgroundColor: "#F4F4F6", paddingHorizontal: 16, paddingTop: 12, paddingBottom: 4 },
+  // Recette du 04/12/2026 : fond un peu transparent ; position verticale portée par le geste (`FloatingFrameDrag`). [`#F4F4F6` opaque,
+  // `top` fixe sous la zone sûre — remplacés.]
+  frame: { position: "absolute", top: 0, left: 16, right: 16, borderRadius: 20, backgroundColor: FLOATING_FRAME_BACKGROUND, paddingHorizontal: 16, paddingTop: 12, paddingBottom: 4 },
   frameRow: { flexDirection: "row", justifyContent: "space-between", gap: 12 },
   frameText: { flexShrink: 1 },
   frameValues: { alignItems: "flex-end" },

@@ -1,4 +1,4 @@
-import { createEmptyExecutionParameters, createFreeExerciseParameters, type ExecutionParameters } from "@/domain/activities/ExecutionParameters";
+import { createEmptyExecutionParameters, createFreeExerciseParameters, type ExecutionParametersInput } from "@/domain/activities/ExecutionParameters";
 import { repriseExecutionParameters, type Movement } from "@/domain/activities/Movement";
 import { DEFAULT_CIRCUIT_NATURE } from "@/domain/sessions/circuit";
 import { settleCircuitMembership } from "@/domain/sessions/circuitMembership";
@@ -129,8 +129,9 @@ export const FREE_EXERCISE_RECOVERY_SECONDS = 30;
 /** Exercice libre réglé sur sa page de création : mouvement, paramètres validés (✓) et Récupération. */
 export type FreeExerciseHandoff = {
   readonly movement: Movement;
-  readonly parameters: ExecutionParameters;
-  readonly recoverySeconds: number;
+  readonly parameters: ExecutionParametersInput;
+  /** `null` (recette du 04/12/2026, remarque m) : aucune Récupération — trait, non bloquant. */
+  readonly recoverySeconds: number | null;
 };
 
 let handedFreeExercise: FreeExerciseHandoff | null = null;
@@ -211,7 +212,8 @@ export function exerciseOfMovement(movement: Movement, id: string, defaults: Mov
  */
 export function exerciseOfFreePage(handoff: FreeExerciseHandoff, id: string, defaults: MovementExerciseDefaults): SessionDraftExercise {
   const created = withProfileDefaultsValidated(exerciseOfMovement(handoff.movement, id, defaults, true));
-  return { ...withExerciseRecovery(created, handoff.recoverySeconds), executionParameters: handoff.parameters, sideMode: handoff.parameters.sideMode };
+  const recovered = handoff.recoverySeconds === null ? { ...created, postActivityRecoverySeconds: null } : withExerciseRecovery(created, handoff.recoverySeconds);
+  return { ...recovered, executionParameters: handoff.parameters, sideMode: handoff.parameters.sideMode ?? recovered.sideMode };
 }
 
 /**
