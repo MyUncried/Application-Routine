@@ -580,8 +580,21 @@ Référence : document de conception `Programme / Modèle de Programme` V1.2, §
 Trois écrans du parcours Programme n'existent pas encore et doivent être signalés comme tels :
 
 - la **création** d'un programme (nom, intention, période) ; [Conçue le 20/11/2026 — D-548, D-549 : modale « Créer ou configurer un programme » ; voir [spécification](../KODJO-Programme-catalogue-creation-configuration-2026-11-20.md#4-créer-ou-configurer-un-programme).] [23/11/2026 : écran « PROG — 13 Créer ou configurer un programme » conçu ; période D-577, routines D-578, voir `docs/DSF-PROGRAMMES-2026-11-23.md`.]
-- la **proposition de rattachement** automatique des occurrences existantes tombant dans la période ;
-- l'**avertissement** lorsqu'une occurrence tombe hors de la période du programme choisi.
+- la **proposition de rattachement** automatique des occurrences existantes tombant dans la période ; [Remplacée dans la cible le 04/12/2026 par D-650 : une routine rattachée est bornée à la période du programme ; plus aucune occurrence ne tombe hors période.]
+- l'**avertissement** lorsqu'une occurrence tombe hors de la période du programme choisi. [Remplacé dans la cible le 04/12/2026 par D-650 : sans objet une fois la routine bornée ; seule subsiste la proposition d'une nouvelle routine pour la partie hors période.]
+
+
+#### Programmes, phases et paliers (D-650 à D-655, 04/12/2026)
+
+Cible validée, mise en œuvre en trois étapes. Référence : [conception](../KODJO-Conception-programmes-phases-paliers-2026-12-04.md).
+
+- **Rattachement borné (D-650, étape 1).** Une routine rattachée est contenue dans la période de son programme, et de sa phase s'il y en a une. Une routine qui déborde garde son identité et son historique, ses dates sont ramenées à la période ; l'utilisateur peut créer une nouvelle routine pour la partie hors période (même créneau, mêmes séances, rang de rotation repris, suffixe « (2) » seulement si le nom est pris).
+- **Phase (D-651, étape 2).** Facultative : une période (dates, ou « à la suite » de la précédente) et des routines qui en prennent les dates. Fin par date ou à la main. Phases successives ou parallèles ; une routine appartient au plus à une phase. Distincte des phases de guidage cyclique d'un mouvement (PHC-20261026).
+- **Palier (étape 1).** Une routine a zéro palier ou une suite ordonnée de paliers, un seul actif. Un palier fixe explicitement les valeurs des paramètres suivis, planification comprise (D-652), à composition constante (iso-structure) ; un changement de composition passe par une autre séance et une autre routine. Le palier actif s'applique au lancement, quand le contenu est figé (instantané).
+- **Référence (D-653).** Les valeurs des paliers priment ; les paramètres non suivis suivent la référence ; un changement de référence d'un paramètre suivi est signalé, l'alignement est explicite ; une incompatibilité est résolue avant l'exécution, ou l'exécution sans le paramètre est confirmée et tracée.
+- **Franchissement et démarrage différé (D-655).** Condition par palier : à la main, après N jours ou semaines, ou après N occurrences complétées ; confirmation facultative ; un palier est « franchi ». Une routine peut démarrer à une date, à la main, à la fin d'une autre routine ou au franchissement d'un palier choisi. Tous les événements sont historisés.
+- **Affichage (D-654).** Flèches ▲ ▼ dans la matrice, sans fond coloré.
+- **Étape 3.** Liens conditionnels phase ↔ palier, conditions ET / OU, objectifs mesurables, dates prévisionnelles.
 
 ---
 

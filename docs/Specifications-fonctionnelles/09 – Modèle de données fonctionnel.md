@@ -980,7 +980,7 @@ La Routine porte le créneau et une liste ordonnée de références, non les con
 | Liste de contenus | Routine | Ordonnée, mixte SESSION/ACTIVITY ; une ou plusieurs entrées à la validation |
 | Type et référence de contenu, rang | Entrée de la liste | Référence source ; pas de copie SessionActivity lors du choix |
 | x, n, positions retenues | Entrée de la liste | Filtre sans unité ; n positions affichées ; valeur initiale à chaque fois |
-| Programme | Routine | Facultatif ; fenêtre borne les dates ; source Programme V1.2 à retrouver |
+| Programme | Routine | Facultatif ; fenêtre borne les dates ; source Programme V1.2 à retrouver [04/12/2026 — D-650, cible étape 1 : la routine rattachée est contenue dans la période du programme, et de sa phase le cas échéant ; voir complément du 04/12/2026] |
 | Début, heure | Routine | Une seule heure par créneau |
 | Répétition activée | Routine | Non : unique ; Oui : paramètres de récurrence |
 | Unité, multiplicateur | Routine | Jour/Semaine/Mois ; bornes Jour/Mois à préciser |
@@ -1606,3 +1606,19 @@ Une occurrence peut être **ajoutée** à une routine en dehors de sa répétiti
 ### Complément du 22/11/2026 — ordre des séances d'un créneau (D-557)
 
 Une occurrence modifiée à la main enregistre, dans son groupe « séances », les séances actives **et leur ordre**. Cet ordre prime sur celui de la routine pour cette occurrence. Règle : RM-274.
+
+### Complément du 04/12/2026 — phases, paliers et démarrage différé (D-650 à D-655)
+
+Modèle cible, classe B. Référence : [conception](../KODJO-Conception-programmes-phases-paliers-2026-12-04.md). Les noms d'entités sont fonctionnels ; le choix technique reste ouvert.
+
+| Entité | Attributs fonctionnels | Relations | Étape |
+| --- | --- | --- | --- |
+| Phase | Nom ; début et fin, ou « à la suite » avec une durée ; fin par date ou à la main ; état | 1 Programme ; 0..n Routines (une routine dans au plus une phase) | 2 |
+| Palier | Identifiant stable ; numéro d'ordre ; nom facultatif ; état (à venir, actif, franchi) ; règle de franchissement | 1 Routine ; 0..n valeurs de paramètres suivis | 1 |
+| Paramètre suivi | Chemin dans la hiérarchie de la routine (planification, séance, élément, paramètre) | 1 Routine ; une valeur par palier | 1 |
+| Valeur de palier | Valeur explicite, ou « — » (non suivi) pour un palier passé | 1 Palier ; 1 Paramètre suivi | 1 |
+| Règle de franchissement | Type (à la main, N jours ou semaines, N occurrences complétées) ; N ; confirmation demandée | 1 Palier | 1 |
+| Démarrage différé | Déclencheur (date, à la main, fin d'une routine, franchissement d'un palier) ; cible | 1 Routine en attente ; 0..1 Routine ou Palier cible | 1 |
+| Événement de palier | Type (activation, franchissement, confirmation, retour, alignement, exécution sans paramètre incompatible, modification) ; date ; origine (règle ou action) ; auteur | 1 Routine ; 0..1 Palier | 1 |
+
+Règles : RM-277 à RM-283. Une exécution conserve la copie figée de la prescription appliquée ; un palier passé conserve sa configuration et la référence de l'époque.

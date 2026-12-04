@@ -6415,6 +6415,19 @@ Classe B, D-543 à D-552. Référence : [spécification](../KODJO-Programme-cata
 - **Layout :** titre « Supprimer ce programme » ; message selon l'historique (« N créneaux non commencés seront supprimés. Le programme sera terminé. ») ; « Supprimer avec ses routines » (rouge) ; « Garder les routines dans le calendrier » (violet clair, texte bleu) ; « Annuler » (gris) ; sans croix.
 - **Règles :** [23/11/2026 — D-592 : message sans historique « Le programme sera supprimé. » ; programme terminé avec historique : reste Terminé.] sans exécution, le programme est supprimé ; avec historique, créneaux non commencés supprimés, programme Terminé ; le bouton violet n'apparaît que si des routines du programme ont des créneaux à venir, et les garde détachées. [21/11/2026 — D-574 : toutes les routines détachées, historique compris, aucun créneau supprimé ; Terminé avec historique, sinon supprimé ; historique porté par les exécutions (programme figé au lancement).]
 
+### CE-PROG-04 — Matrice des paliers d'une routine — À CONCEVOIR
+
+- **Statut :** à concevoir dans Figma (04/12/2026, D-652 à D-655). Référence : [conception](../KODJO-Conception-programmes-phases-paliers-2026-12-04.md), § 5, 10 et 11.
+- **Base :** tableau du format Progression (« Format Progression déplié, mouvement déployé », `13705:25071`).
+- **Layout attendu :** une ligne par paramètre suivi, une colonne par palier, une colonne Référence en lecture seule ; ligne « Franchissement » ; paliers passés grisés ; écarts signalés par ▲ ▼, sans fond coloré (D-654).
+- **Accès :** depuis la routine dans « PROG — 13 Créer ou configurer un programme ».
+- **Recette :** aucune couleur verte ou rouge pour les écarts ; « franchi », jamais « validé ».
+
+### CE-PROG-05 — Phases d'un programme — À CONCEVOIR
+
+- **Statut :** à concevoir, étape 2 (04/12/2026, D-651). Référence : [conception](../KODJO-Conception-programmes-phases-paliers-2026-12-04.md), § 4.
+- **Contenu attendu :** période de la phase (dates ou « à la suite »), routines de phase, « Terminer la phase », décalage groupé, duplication.
+
 ### CE-PRF-01 — Profil — onglets et Confidentialité
 
 - **Écrans Figma :** écrans du Profil de la page « Prototype MVP » ; « Profil — Confidentialité ».

@@ -652,3 +652,5 @@ L'Agenda présente les Séances planifiées et réellement exécutées, y compri
 ### Orientation validée du 21/11/2026 — Plan
 
 Le Calendrier a trois onglets : Journal (les routines), Agenda (les séances jour par jour) et Plan (la semaine routine par routine, regroupée par programme, où l'on planifie en touchant une case). Détail : [DSF Plan](DSF-PLAN-2026-11-21.md), D-554.
+
+**Programmes, phases et paliers (04/12/2026, D-650 à D-655)** : une routine rattachée est bornée à la période de son programme ; une phase facultative regroupe des routines sur une période ; un palier fait évoluer la prescription d'une routine (valeurs et planification) à composition constante, avec une condition de franchissement ; une routine peut démarrer au franchissement d'un palier ou à la fin d'une autre. Mise en œuvre en trois étapes : paliers, phases, enchaînements. [Conception](KODJO-Conception-programmes-phases-paliers-2026-12-04.md).
