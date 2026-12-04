@@ -6,6 +6,10 @@ Mission : lever l'arrêt sur « circuit autour d'un format » (r, cf-creer, cf-p
 
 Hermann choisit l'**option complète** : terminer l'étape 4 du lot « Format objet », telle que définie dans le plan de ce lot, sans la réinterpréter. Cette décision vaut l'autorisation distincte exigée par le protocole pour `CHANGE_REQUEST_REQUIRED` et `SCOPE_EXPANSION_REQUIRED`, **pour le seul périmètre ci-dessous**. L'option partielle (transformer un format à un seul mouvement en circuit ordinaire) est écartée.
 
+## Plan du lot « Format objet » (référence)
+
+La conception du lot est écrite dans la section 0 du document `docs/KODJO-Formats-entrainement-2026-11-02.md` **de la branche `docs/format-objet-unique`** (« Formats dans un circuit ou un cycle », objet Format unique, AMRAP sans blocs). **Attention** : les numéros D-619, D-620, D-626, D-627 de cette branche ne sont pas ceux de la branche courante (collision de numérotation, à renuméroter à la fusion) ; cite toujours la branche avec le numéro. Là où ce plan et D-631 diffèrent, **D-631 prévaut** : (1) Tabata, 30/30, HIIT, Renforcement, Progression, À l'échec et Superset sont aussi des formats, donc des objets ; (2) un circuit à séries alternées n'accepte plus que des exercices libres (l'admission d'un EMOM à un mouvement dans un circuit alterné disparaît) ; (3) un circuit à séries groupées accepte tous les formats.
+
 ## Règles à appliquer (D-631)
 
 1. Un format posé dans la Composition est un **objet de la séance** (type Format : nom du modèle, modification en place).
