@@ -11081,8 +11081,8 @@ function cardEntersCircuit(draft: SessionDraft, cardId: string, circuitId: strin
   const target = circuits.find((circuit) => circuit.id === circuitId);
   if (card === undefined || target === undefined) return false;
   if ((target.originModel ?? null) !== null || (target.format ?? null) !== null) return false;
-  const entry = nestedFormatEntry(draft, card);
-  return entry === "EXERCISE" || (entry === "FORMAT" && target.nature === "TOURS");
+  // D-631 (après-midi du 04/12/2026) : tout format est un objet, admis en séries groupées seulement.
+  return nestedFormatEntry(draft, card) === "FORMAT" && target.nature === "TOURS";
 }
 
 /** Recette iPhone n° 3 du 03/11/2026 : buy-in / buy-out (« Passage = Une fois »), fixés en tête ou en fin de leur Circuit porteur. */

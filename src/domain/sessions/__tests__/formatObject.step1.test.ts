@@ -10,6 +10,7 @@ import {
   composedFormats,
   composedPlacementRefusal,
   composedViolations,
+  type ComposedCircuitMember,
   type ComposedElement,
   type ComposedStructure,
   type StructureFormat,
@@ -110,7 +111,8 @@ const only = <E,>(structure: ComposedStructure<E>): ComposedElement<E> => {
   expect(structure.elements).toHaveLength(1);
   return structure.elements[0]!;
 };
-const formatOf = <E,>(element: ComposedElement<E> | undefined): StructureFormat<E> => {
+// D-631 (04/12/2026) : un membre de circuit peut aussi être le format d'un modèle (`MODEL`) — type élargi, attendu inchangé.
+const formatOf = <E,>(element: ComposedElement<E> | ComposedCircuitMember<E> | undefined): StructureFormat<E> => {
   if (element?.kind !== "FORMAT") throw new Error(`Format attendu, ${element?.kind} reçu.`);
   return element.format;
 };

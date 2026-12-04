@@ -128,10 +128,11 @@ export function insertAt<T>(items: readonly T[], index: number, item: T): T[] {
 }
 
 /**
- * D-631 (étape 4) : entrée d'une carte de format dans un Circuit — `FORMAT` (objet Format : ancre + carte), `EXERCISE` (circuit
- * standard à un mouvement : son mouvement seul), `null` (refusée : un circuit ne contient jamais un autre circuit).
+ * D-631 (étape 4) : entrée d'une carte de format dans un Circuit — `FORMAT` (objet Format : ancre + carte, tous les formats, dans un
+ * circuit groupé), `null` (refusée : un circuit ne contient jamais un autre circuit). [`EXERCISE` (circuit standard à un mouvement :
+ * son mouvement seul) — retiré l'après-midi du 04/12/2026, D-631 : tout format est un objet.]
  */
-export type CardEntry = (card: StructureCircuit<string>) => "FORMAT" | "EXERCISE" | null;
+export type CardEntry = (card: StructureCircuit<string>) => "FORMAT" | null;
 
 /** Insère le nœud à la destination ; `null` si le conteneur est absent ou si l'imbrication est interdite (D-451). */
 export function attach(layout: Layout, node: Detached, destination: LayoutDestination, cardEntry?: CardEntry): Layout | "NESTING" | null {

@@ -51,7 +51,7 @@ import {
 import { emomIntervalsOf } from "./emomIntervals";
 import { plannedWorkOfParameters } from "./formatModels";
 import type { ActivityType } from "./Session";
-import { withNestedFormatCircuits } from "./nestedFormats";
+import { alternatedCircuitRefusesFormats, withNestedFormatCircuits } from "./nestedFormats";
 import {
   structureCircuits,
   structureExercises,
@@ -235,7 +235,8 @@ export function configurationValidity<E extends ValidityExercise>(
           }
         }
         // Exercice formaté autonome dans un Circuit standard (§6.1).
-        if (circuit !== null && circuitCompatibility(format.key, circuit).status === "REFUSED") {
+        // D-631 (04/12/2026) : un circuit alterné de l'utilisateur n'accepte que des exercices libres.
+        if (circuit !== null && (alternatedCircuitRefusesFormats(circuit, circuit.nature) || circuitCompatibility(format.key, circuit).status === "REFUSED")) {
           add(exercise.id, "INCOMPATIBLE_CIRCUIT");
         }
       }

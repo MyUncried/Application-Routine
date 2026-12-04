@@ -47,6 +47,7 @@ import { applyMigration043, MIGRATION_043_PAIN_READINGS } from "./migrations/mig
 import { applyMigration044, MIGRATION_044_FEEDBACK } from "./migrations/migration044";
 import { applyMigration045 } from "./migrations/migration045";
 import { applyMigration046 } from "./migrations/migration046";
+import { applyMigration047 } from "./migrations/migration047";
 import { backupDatabase } from "./backupDatabase";
 import { repairOrphanRows, SESSION_TREE_TABLES } from "./repairOrphanRows";
 
@@ -459,6 +460,13 @@ export async function migrateDatabase(
     if (pending(45)) {
       await applyMigration046(transaction, { now });
       version = 46;
+    }
+
+    // D-631 (04/12/2026) : format d'un modèle (Tabata, Superset…) dans un circuit groupé — `tours.parent_tour_id`. Un échec laisse
+    // `user_version` à 46.
+    if (pending(46)) {
+      await applyMigration047(transaction);
+      version = 47;
     }
 
     if (version !== targetVersion) {

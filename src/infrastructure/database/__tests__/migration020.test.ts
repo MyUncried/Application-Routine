@@ -100,7 +100,7 @@ async function snapshot(database: Database): Promise<Record<string, unknown>> {
   const result: Record<string, unknown> = {};
   for (const table of TABLES) {
     const rows = await database.getAllAsync<Record<string, unknown>>(`SELECT * FROM ${table} ORDER BY 1`);
-    result[table] = rows.map((row) => Object.fromEntries(Object.entries(row).filter(([column]) => !(table === "tours" && column === "name") && !(table === "sessions" && column.startsWith("guidance_")) /* migration028 (fin de PRE-10) */ && column !== "origin_model" && column !== "recovery_seconds" && column !== "format_id" /* migration046 (Format objet) */)));
+    result[table] = rows.map((row) => Object.fromEntries(Object.entries(row).filter(([column]) => !(table === "tours" && column === "name") && !(table === "sessions" && column.startsWith("guidance_")) /* migration028 (fin de PRE-10) */ && column !== "origin_model" && column !== "recovery_seconds" && column !== "format_id" /* migration046 (Format objet) */ && column !== "parent_tour_id" /* migration047 (D-631) */)));
   }
   return result;
 }
@@ -175,7 +175,7 @@ const tabataInput = (): StructuredSessionInput => ({
 
 describe("PRE-9 recette n° 3 — migration 020 (modèle d'origine d'un Circuit)", () => {
   it("version courante 20 ; clés figées = les dix modèles de la fenêtre Formats", () => {
-    expect(DATABASE_VERSION).toBe(46);
+    expect(DATABASE_VERSION).toBe(47);
     // D-608 : la 020 reste figée aux dix modèles ; la 041 y ajoute HIIT, égale aux modèles du domaine.
     expect([...MIGRATION_020_MODEL_KEYS, "HIIT"].sort()).toEqual([...FORMAT_MODEL_KEYS].sort());
     expect([...MIGRATION_041_MODEL_KEYS].sort()).toEqual([...FORMAT_MODEL_KEYS].sort());

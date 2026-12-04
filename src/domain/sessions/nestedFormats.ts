@@ -123,3 +123,14 @@ export function replaceNestedFormat<E>(circuit: StructureCircuit<E>, id: string,
   );
   return settleNestedFormats({ ...circuit, exercises, formats });
 }
+
+/**
+ * D-631 (Hermann, 04/12/2026, branche docs/planification-grille-creneaux) : « Circuit à séries alternées : exercice libre uniquement, et
+ * uniquement des exercices libres (aucun mélange avec un format) ». Décidé d'après la nature de l'objet posé (exercice libre ou format),
+ * jamais d'après le nom du format. Vise le Circuit posé par l'utilisateur ; l'alternance interne d'une carte de format (Superset, EMOM
+ * « En alternance »…) est un réglage du format, inchangé. Remplace l'admission d'un exercice EMOM formaté dans un circuit alterné
+ * (D-626, § 6.1 du document Formats). [Matrice § 6.1 : EMOM admis en séries alternées — remplacé le 04/12/2026 pour le Circuit.]
+ */
+export function alternatedCircuitRefusesFormats(circuit: Pick<StructureCircuit<unknown>, "originModel" | "format">, nature: StructureCircuit<unknown>["nature"]): boolean {
+  return nature === "SERIES" && (circuit.originModel ?? null) === null && (circuit.format ?? null) === null;
+}

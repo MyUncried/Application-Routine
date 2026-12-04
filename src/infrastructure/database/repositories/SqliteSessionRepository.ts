@@ -17,7 +17,7 @@ import { phasesToVerifyField } from "@/domain/activities/parametersToVerify";
 import { DEFAULT_CIRCUIT_NATURE, isCircuitNature, type CircuitNature } from "@/domain/sessions/circuit";
 import { SessionValidationError } from "@/domain/sessions/errors";
 import { isFormatModelKey, type FormatModelKey } from "@/domain/sessions/formatModels";
-import { FORMAT_OPTIONS, formatOptionsOf, type ComposedCircuit, type ComposedCircuitMember, type ComposedCycleMember, type ComposedElement, type ComposedStructure, type FormatOption, type StructureFormat } from "@/domain/sessions/formatObject";
+import { FORMAT_OPTIONS, formatOptionsOf, type ComposedCircuit, type ComposedCircuitMember, type ComposedCycleMember, type ComposedElement, type ComposedStructure, type FormatOption, type StructureFormat, type StructureModelFormat } from "@/domain/sessions/formatObject";
 import { formatToLegacy, legacyConversionBlocks, legacyToFormatStructure, ownCircuitRecovery } from "@/domain/sessions/formatObjectConversion";
 import {
   decodeFormatSettings,
@@ -822,7 +822,11 @@ type StorageFormat = {
   readonly exercises: readonly StructureExerciseInput[];
 };
 
-type StorageMember = { readonly kind: "EXERCISE"; readonly exercise: StructureExerciseInput } | { readonly kind: "FORMAT"; readonly format: StorageFormat };
+type StorageMember =
+  | { readonly kind: "EXERCISE"; readonly exercise: StructureExerciseInput }
+  | { readonly kind: "FORMAT"; readonly format: StorageFormat }
+  /** D-631 (migration 047) : format d'un modèle posé dans un circuit groupé, écrit comme sa carte (`tours.parent_tour_id`). */
+  | { readonly kind: "MODEL"; readonly circuit: StorageCircuit };
 
 /** Circuit écrit : `format` seulement pour l'ancienne forme (séance non migrable) ; `recoverySeconds` (Q8) seulement pour la nouvelle. */
 type StorageCircuit = {
@@ -904,8 +908,24 @@ function composedStorageTree(structure: ComposedStructure<StructureExerciseInput
     name: format.name ?? null,
     exercises: format.members,
   });
-  const memberOf = (member: ComposedCircuitMember<StructureExerciseInput>): StorageMember =>
-    member.kind === "FORMAT" ? { kind: "FORMAT", format: formatOf(member.format) } : member;
+  const memberOf = (member: ComposedCircuitMember<StructureExerciseInput>): StorageMember => {
+    if (member.kind === "FORMAT") return { kind: "FORMAT", format: formatOf(member.format) };
+    if (member.kind === "EXERCISE") return member;
+    const { model } = member;
+    return {
+      kind: "MODEL",
+      circuit: {
+        id: model.id,
+        repeatCount: model.repeatCount,
+        nature: model.nature,
+        format: null,
+        originModel: model.originModel,
+        name: model.name ?? null,
+        recoverySeconds: null,
+        members: model.members.map((exercise) => ({ kind: "EXERCISE", exercise })),
+      },
+    };
+  };
   const circuitOf = (circuit: ComposedCircuit<StructureExerciseInput>): StorageCircuit => ({
     id: circuit.id,
     repeatCount: circuit.repeatCount,
@@ -1015,6 +1035,7 @@ async function writeStorageTree(
         element.format.exercises.forEach((exercise) => incomingActivities.add(exercise.id));
         break;
       case "CIRCUIT":
+      case "MODEL":
         incomingCircuits.add(element.circuit.id);
         element.circuit.members.forEach(collect);
         break;
@@ -1053,14 +1074,19 @@ async function writeStorageTree(
         await transaction.runAsync("DELETE FROM formats WHERE id = ? AND session_id = ?", [id, sessionId]);
       }
     }
+    // D-631 (migration 047) : tous les circuits conservés passent d'abord au niveau principal (hors de tout circuit) avant toute
+    // suppression — un format de modèle conservé n'est jamais supprimé avec le circuit retiré qui l'entourait.
     for (const id of existing.circuits) {
       if (incomingCircuits.has(id)) {
-        await transaction.runAsync("UPDATE tours SET cycle_id = NULL, position = ? WHERE id = ? AND session_id = ?", [
+        await transaction.runAsync("UPDATE tours SET cycle_id = NULL, parent_tour_id = NULL, position = ? WHERE id = ? AND session_id = ?", [
           staging++,
           id,
           sessionId,
         ]);
-      } else {
+      }
+    }
+    for (const id of existing.circuits) {
+      if (!incomingCircuits.has(id)) {
         await transaction.runAsync("DELETE FROM tours WHERE id = ? AND session_id = ?", [id, sessionId]);
       }
     }
@@ -1093,10 +1119,11 @@ async function writeStorageTree(
     if (member.kind === "EXERCISE") await writeActivity(transaction, sessionId, member.exercise, parent, position, existing, timestamp);
     else if (member.kind === "FORMAT") await writeFormat(member.format, parent, position);
     else if (member.kind === "CIRCUIT") await writeCircuit(member.circuit, parent.cycleId, position);
+    else if (member.kind === "MODEL" && parent.tourId !== null) await writeCircuit(member.circuit, null, position, parent.tourId);
     else throw contractError();
   };
 
-  const writeCircuit = async (circuit: StorageCircuit, cycleId: string | null, position: number) => {
+  const writeCircuit = async (circuit: StorageCircuit, cycleId: string | null, position: number, parentTourId: string | null = null) => {
     // Nouvelle forme : `recovery_seconds` (Q8) ; ancienne forme : colonne laissée telle quelle à la création (absente d'une base v45).
     const recovery = circuit.format === null ? [circuit.recoverySeconds] : [null];
     if (existing?.circuits.has(circuit.id)) {
@@ -1121,6 +1148,8 @@ async function writeStorageTree(
         [circuit.id, sessionId, cycleId, position, circuit.repeatCount, circuit.nature, ...formatSqlValues(circuit.format), circuit.originModel, circuit.name],
       );
     }
+    // D-631 (migration 047) : format de modèle posé dans un circuit groupé.
+    if (parentTourId !== null) await transaction.runAsync("UPDATE tours SET parent_tour_id = ? WHERE id = ? AND session_id = ?", [parentTourId, circuit.id, sessionId]);
     for (const [index, member] of circuit.members.entries()) {
       await writeMember(member, { tourId: circuit.id, cycleId: null, formatId: null }, index);
     }
@@ -1517,7 +1546,8 @@ async function readAssembledSessions(
   const circuits = await database.getAllAsync<CircuitRow>(
     // PRE-9 (réalignement C.1 du 02/11/2026) : Format d'origine des Circuits porteurs.
     // Lot « Format objet » (migration 046, Q8) : récupération du circuit.
-    `SELECT id, session_id, cycle_id, position, repeat_count, side_mode, nature, format_key, format_settings, origin_model, name, recovery_seconds FROM tours WHERE session_id IN (${placeholders})`,
+    // D-631 (migration 047) : circuit qui entoure un format de modèle.
+    `SELECT id, session_id, cycle_id, position, repeat_count, side_mode, nature, format_key, format_settings, origin_model, name, recovery_seconds, parent_tour_id FROM tours WHERE session_id IN (${placeholders})`,
     ids,
   );
   // PRE-9 (recette iPhone n° 2, constat e, `migration019`) : marque « à vérifier », lue seulement. Migration 046 : Format de l'Exercice.
@@ -1598,7 +1628,7 @@ export function assembleStructure(
 ): SessionStructure<Activity> {
   // Lot « Format objet », étape 2 : une Séance sans Format persisté (non migrée, ou sans format) se relit comme avant ; une Séance en
   // Formats est assemblée dans le modèle cible puis abaissée (`formatToLegacy`) pour l'interface et le moteur actuels (étapes 3 et 4).
-  if ((stored.formats ?? []).length === 0 && !stored.activities.some((row) => (row.format_id ?? null) !== null)) {
+  if ((stored.formats ?? []).length === 0 && !stored.activities.some((row) => (row.format_id ?? null) !== null) && !stored.circuits.some((row) => (row.parent_tour_id ?? null) !== null)) {
     return assembleLegacyStructure(stored, movements, options);
   }
   return assembleFormatStructure(stored, movements, options);
@@ -1896,7 +1926,27 @@ function assembleFormatStructure(stored: StoredSession, movements: ReadonlyMap<s
   type Ranked<T> = { readonly position: number; readonly item: T };
   const activitiesByParent = group(looseActivities);
   const formatsByParent = group(formatRows.map((row) => [parentKey(row.tour_id, row.cycle_id), row] as const));
-  const circuitsByCycle = group(stored.circuits.map((row) => [row.cycle_id ?? "main", row] as const));
+  // D-631 (migration 047) : un format de modèle posé dans un circuit (`parent_tour_id`) est un membre de ce circuit, jamais un circuit
+  // de la séance ou d'un cycle ; il ne contient que des exercices.
+  const nestedRows = stored.circuits.filter((row) => (row.parent_tour_id ?? null) !== null);
+  for (const row of nestedRows) {
+    const parent = stored.circuits.find((candidate) => candidate.id === row.parent_tour_id);
+    if (row.cycle_id !== null || parent === undefined || (parent.parent_tour_id ?? null) !== null || (row.origin_model ?? null) === null || (row.format_key ?? null) !== null) throw contractError();
+  }
+  const circuitsByCycle = group(stored.circuits.filter((row) => (row.parent_tour_id ?? null) === null).map((row) => [row.cycle_id ?? "main", row] as const));
+  const modelsByParent = group(nestedRows.map((row) => [row.parent_tour_id!, row] as const));
+  const modelOf = (row: CircuitRow): StructureModelFormat<Activity> => {
+    const members = inRankOrder(activitiesByParent.get(`t:${row.id}`) ?? []).map((activity, rank) => toActivity(activity, movements, "IN_TOUR", rank));
+    if (members.length === 0 || (formatsByParent.get(`t:${row.id}`) ?? []).length > 0) throw contractError();
+    return {
+      id: row.id,
+      originModel: originModelField(row).originModel!,
+      ...(row.name !== undefined && row.name !== null ? { name: row.name } : {}),
+      nature: row.nature,
+      repeatCount: row.repeat_count,
+      members,
+    };
+  };
 
   const circuitOf = (row: CircuitRow): ComposedCircuit<Activity> => ({
     id: row.id,
@@ -1908,6 +1958,7 @@ function assembleFormatStructure(stored: StoredSession, movements: ReadonlyMap<s
     members: inRankOrder<Ranked<ComposedCircuitMember<Activity>>>([
       ...(activitiesByParent.get(`t:${row.id}`) ?? []).map((activity) => ({ position: activity.position, item: { kind: "EXERCISE" as const, exercise: toActivity(activity, movements, "IN_TOUR", activity.position) } })),
       ...(formatsByParent.get(`t:${row.id}`) ?? []).map((format) => ({ position: format.position, item: { kind: "FORMAT" as const, format: formatOf(format) } })),
+      ...(modelsByParent.get(row.id) ?? []).map((model) => ({ position: model.position, item: { kind: "MODEL" as const, model: modelOf(model) } })),
     ]).map((ranked) => ranked.item),
   });
   const cycleMembers = (cycleId: string): ComposedCycleMember<Activity>[] =>

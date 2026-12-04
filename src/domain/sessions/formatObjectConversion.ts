@@ -359,27 +359,39 @@ function standardCircuit<E extends ConvertibleExercise>(circuit: StructureCircui
 
 /**
  * D-631 : Format posé dans un Circuit (carte de format portée par `circuit.formats`, ancrée sur `exercise`) → membre `FORMAT` du
- * circuit, avec l'identité de la carte. `null` : `exercise` n'est pas une ancre. Une carte qui ne devient pas un Format (circuit
- * standard, AMRAP à blocs : jamais admise dans un Circuit) garde ses mouvements comme membres du circuit.
+ * circuit, avec l'identité de la carte. `null` : `exercise` n'est pas une ancre. Version de l'après-midi du 04/12/2026 (D-631,
+ * branche docs/planification-grille-creneaux : « Tabata, 30/30, HIIT, Renforcement, Progression, À l'échec et Superset sont aussi des
+ * formats, donc des objets ») : une carte sans format d'exécution propre devient un membre `MODEL` (objet Format du modèle, mode et
+ * nombre de séries internes). [« Une carte qui ne devient pas un Format (circuit standard) garde ses mouvements comme membres du
+ * circuit » — remplacé le 04/12/2026.] Une carte jamais admise (AMRAP à blocs) garde ses mouvements.
  */
 function nestedMemberOf<E extends ConvertibleExercise>(circuit: StructureCircuit<E>, exercise: E): ComposedCircuitMember<E>[] | null {
   const nested = nestedFormatAnchoredBy(circuit, exercise);
   if (nested === null) return null;
   const converted = circuitToComposed(nestedFormatAsCircuit(nested));
   if (converted.kind === "FORMAT") return [{ kind: "FORMAT", format: converted.format }];
-  // Carte d'un format à un seul mouvement (circuit d'origine format dont le mouvement porte le format) : exercice formaté, gardé
-  // comme objet Format avec l'identité de sa carte (nom du modèle, nom).
-  const only = nested.exercises.length === 1 ? nested.exercises[0]! : null;
-  if (only !== null && isFormatted(only)) {
-    return [{ kind: "FORMAT", format: { ...exerciseToFormat(only), id: nested.id, ...optionalFields(nested), originModel: nested.originModel ?? only.format!.key as ElementFormatKey } }];
+  // [Carte d'un format à un seul mouvement dont le mouvement porte le format : « exercice formaté, gardé comme objet Format avec
+  // l'identité de sa carte » — remplacé l'après-midi du 04/12/2026 : abaissé en circuit porteur, un For time à un mouvement n'était plus
+  // valide (repos entre les tours absent). Toute carte sans format d'exécution propre, à un ou plusieurs mouvements, est désormais un
+  // membre `MODEL` rejoué comme sa carte (nature de l'objet, D-631).]
+  const model = (nested.format ?? null) === null ? (nested.originModel ?? null) : null;
+  if (model !== null && nested.exercises.length > 0) {
+    return [{ kind: "MODEL", model: { id: nested.id, originModel: model, ...((nested.name ?? null) !== null ? { name: nested.name } : {}), nature: nested.nature, repeatCount: nested.repeatCount, members: nested.exercises } }];
   }
   return nested.exercises.map(memberOf);
 }
 
-/** D-631 : la carte `circuit` (Circuit d'origine format, ancien modèle) est-elle un format à identité propre (objet Format) ? */
+/**
+ * D-631 : la carte `circuit` (Circuit d'origine format, ancien modèle) est-elle un objet Format qui peut entrer dans un circuit groupé ?
+ * Décidé d'après la nature de la carte, jamais d'après le nom du modèle : une carte qui porte un format d'exécution est un objet Format si
+ * sa conversion en est un (un AMRAP à blocs est un circuit de blocs, D-619 : un circuit ne contient jamais un autre circuit) ; une carte
+ * sans format d'exécution (modèle : Tabata, Superset, Renforcement…) est toujours un objet Format, ses modes étant internes.
+ * [Version du matin du 04/12/2026 : « un format à plusieurs mouvements qui est un circuit standard n'entre pas » — remplacé.]
+ */
 export function cardIsFormatObject<E extends ConvertibleExercise>(circuit: StructureCircuit<E>): boolean {
-  if (circuitToComposed(circuit).kind === "FORMAT") return true;
-  return (circuit.format ?? null) === null && circuit.exercises.length === 1 && isFormatted(circuit.exercises[0]!);
+  if (circuit.exercises.length === 0 || (circuit.formats?.length ?? 0) > 0) return false;
+  if ((circuit.format ?? null) === null) return (circuit.originModel ?? null) !== null;
+  return circuitToComposed(circuit).kind === "FORMAT";
 }
 
 function carrierToComposed<E extends ConvertibleExercise>(circuit: StructureCircuit<E>, carried: ElementFormat & { readonly key: ElementFormatKey }): Converted<E> {
@@ -623,6 +635,16 @@ function lowerCircuit<E extends ConvertibleExercise>(circuit: ComposedCircuit<E>
   const nested: StructureCircuit<E>[] = [];
   const exercises = circuit.members.flatMap((member): E[] => {
     if (member.kind === "EXERCISE") return [member.exercise];
+    if (member.kind === "MODEL") {
+      // D-631 : format d'un modèle posé dans un circuit groupé — sa carte (mode et séries internes), ancrée sur son premier mouvement.
+      const { model } = member;
+      if (circuit.nature !== "TOURS" || model.members.length === 0) {
+        unavailable.push(model.id);
+        return model.members.slice();
+      }
+      nested.push({ id: model.id, repeatCount: model.repeatCount, nature: model.nature, originModel: model.originModel, ...((model.name ?? null) !== null ? { name: model.name } : {}), exercises: model.members });
+      return [model.members[0]!];
+    }
     if (isExerciseBornFormat(member.format)) return [formatToExercise(member.format)];
     // D-631 (étape 4) : un Format issu d'une carte est posé dans le Circuit (ancre + carte dans `formats`) ; seul un circuit alterné
     // le refuse encore (D-620). [Refus « disponible après la mise à jour du moteur » — remplacé le 04/12/2026.]

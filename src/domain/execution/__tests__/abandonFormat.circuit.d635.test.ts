@@ -112,7 +112,7 @@ describe("D-635 — abandon d'un format dans un circuit (réponses du 03/12/2026
 
   it("circuit non groupé (alterné, EMOM seulement, D-621) : membre suivant du même tour, puis tour suivant, puis élément qui suit", () => {
     const emom = (id: string) => exerciseActivity(id, repetitionParameters(10, 2, 0), { format: { key: "EMOM", settings: { intervalSeconds: 60 } } });
-    const alternated = { kind: "CIRCUIT" as const, circuit: { id: "s", repeatCount: 2, nature: "SERIES" as const, exercises: [emom("A"), emom("B")] } };
+    const alternated = { kind: "CIRCUIT" as const, circuit: { id: "s", repeatCount: 2, nature: "SERIES" as const, originModel: "EMOM" as const /* D-631 : carte du modèle EMOM « En alternance » */, exercises: [emom("A"), emom("B")] } };
     const { plan, sim } = simOf(structuredSession({ elements: [alternated, { kind: "EXERCISE", exercise: free("z") }], stopPoints: [] }));
     const scope = () => sim.state.frames[1]?.spec.key ?? null;
     reach(sim, "A", null);

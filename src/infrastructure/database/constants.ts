@@ -230,7 +230,11 @@ export const DATABASE_NAME = "kodjo.db";
  * séances non migrables laissées intactes et listées ; copie contrôlée du fichier de base avant la migration (`backupDatabase`).
  * 001..045 inchangées.
  */
-export const DATABASE_VERSION = 46;
+/**
+ * **Format d'un modèle dans un circuit (version 47, `migration047`)** : colonne additive `tours.parent_tour_id` — carte d'un format sans
+ * format d'exécution propre (Tabata, Superset, Renforcement…) posée dans un circuit groupé (D-631, 04/12/2026). 001..046 inchangées.
+ */
+export const DATABASE_VERSION = 47;
 export const LOCAL_USER_SINGLETON_KEY = 1;
 /** Même patron que `LOCAL_USER_SINGLETON_KEY` — le Profil reste un agrégat singleton unique (`migration007`, plan §3.2). */
 export const LOCAL_PROFILE_SINGLETON_KEY = 1;

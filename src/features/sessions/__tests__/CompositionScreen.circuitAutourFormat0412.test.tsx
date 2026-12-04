@@ -138,13 +138,16 @@ describe("D-631 — Créer → Circuit autour d'une carte de format", () => {
     expect(screen.getByTestId("format-inline")).toBeTruthy();
   });
 
-  it("une carte Tabata à deux mouvements (circuit standard) n'est pas proposée", async () => {
+  // [« Une carte Tabata à deux mouvements (circuit standard) n'est pas proposée » — remplacé l'après-midi du 04/12/2026 par D-631
+  // (branche docs/planification-grille-creneaux) : le Tabata est un format, donc un objet, admis en séries groupées. Attendu d'origine :
+  // cible de la carte absente.]
+  it("une carte Tabata à deux mouvements est proposée (D-631 : tout format est un objet)", async () => {
     const { draft, cardId } = draftWithCard("TABATA", 2);
     renderScreen(draft);
     await act(async () => undefined);
     fireEvent.press(screen.getByTestId("composition-floating-create"));
     fireEvent.press(screen.getByTestId("composition-add-activity-tree-circuit"));
-    expect(screen.queryByTestId(`composition-envelope-circuit-${cardId}-target`)).toBeNull();
+    expect(screen.getByTestId(`composition-envelope-circuit-${cardId}-target`)).toBeTruthy();
     expect(screen.getByTestId("composition-envelope-exercise-a-target")).toBeTruthy();
   });
 });

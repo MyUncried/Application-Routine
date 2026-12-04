@@ -119,19 +119,17 @@ describe("EMOM — sorties et Circuits standards, décisions de Hermann du 07/11
     expect(free.postActivityRecoverySeconds).toBe(30);
   });
 
-  it("17 — EMOM simple déposé dans un Circuit standard alterné : admis, séries = tours, Récupération retirée", () => {
+  // [Décisions du 07/11/2026, point 17 : « EMOM simple déposé dans un Circuit standard alterné : admis, séries = tours, Récupération
+  // retirée » — remplacé le 04/12/2026 par D-631 (branche docs/planification-grille-creneaux) : « Circuit à séries alternées : exercice
+  // libre uniquement, et uniquement des exercices libres ». Attendus d origine : APPLIED, 4 séries, Récupération 0 s.]
+  it("D-631 — EMOM simple déposé dans un Circuit standard alterné : refusé, exercice inchangé", () => {
     const draft = draftOf(
       // Deux Circuits : structure riche (un Circuit seul se lit comme un ancien brouillon).
       [{ kind: "EXERCISE", exercise: "x" }, { kind: "CIRCUIT", circuit: { id: "s", nature: "SERIES", repeatCount: 4, exercises: ["y"] } }, { kind: "CIRCUIT", circuit: { id: "t", nature: "TOURS", repeatCount: 2, exercises: ["z"] } }],
       [emomSimple("x", 4, 45), emomSimple("y", 4, 0), exercise("z")],
     );
     const outcome = moveLayoutItem(draft, { kind: "EXERCISE", id: "x" }, { container: { kind: "CIRCUIT", id: "s" }, index: 1 }, newId);
-    expect(outcome.status).toBe("APPLIED");
-    if (outcome.status !== "APPLIED") return;
-    const moved = outcome.draft.exercises.find((item) => item.id === "x")!;
-    expect(moved.format).toEqual({ key: "EMOM", settings: { intervalSeconds: 60 } });
-    expect(seriesRowsOf(moved.executionParameters)).toHaveLength(4);
-    expect(moved.postActivityRecoverySeconds).toBe(0);
+    expect(outcome).toEqual({ status: "REFUSED", reason: "FORMAT_INCOMPATIBLE" });
   });
 
   // Réponses de Hermann du 07/11/2026 (points 1 et 3) : confirmation de perte seulement s'il y a plus de séries que de tours ; séries ajoutées à renseigner,
@@ -146,38 +144,21 @@ describe("EMOM — sorties et Circuits standards, décisions de Hermann du 07/11
       [incoming, emomSimple("y", 3, 0), exercise("z")],
     );
 
-  it("17 — plus de séries que de tours : confirmation de perte (séries au-delà des tours), puis séries = tours et Récupération 0 s", () => {
-    const outcome = moveLayoutItem(alternatedDraft(variableEmom("x", [10, 12, 14, 16, 18], 45)), { kind: "EXERCISE", id: "x" }, { container: { kind: "CIRCUIT", id: "s" }, index: 1 }, newId);
-    expect(outcome.status).toBe("CONFIRMATION_REQUIRED");
-    if (outcome.status !== "CONFIRMATION_REQUIRED") return;
-    expect(outcome.losses).toEqual([{ occurrenceId: "x", lostSeriesCount: 2 }]);
-    const moved = outcome.draft.exercises.find((item) => item.id === "x")!;
-    expect(seriesRowsOf(moved.executionParameters).map((row) => row.target)).toEqual([10, 12, 14].map((value) => ({ kind: "NUMBER", value })));
-    expect(moved.postActivityRecoverySeconds).toBe(0);
+  // [Point 17, « plus de séries que de tours » (confirmation de perte, séries = tours) et « moins de séries que de tours » (séries ajoutées
+  // à renseigner) — remplacés le 04/12/2026 par D-631 : l EMOM n entre plus dans un Circuit alterné, quel que soit son nombre de séries.]
+  it.each([[[10, 12, 14, 16, 18]], [[10]]])("D-631 — EMOM de séries %j déposé dans un Circuit alterné : refusé", (targets) => {
+    const outcome = moveLayoutItem(alternatedDraft(variableEmom("x", targets, 45)), { kind: "EXERCISE", id: "x" }, { container: { kind: "CIRCUIT", id: "s" }, index: 1 }, newId);
+    expect(outcome).toEqual({ status: "REFUSED", reason: "FORMAT_INCOMPATIBLE" });
   });
 
-  it("17 — moins de séries que de tours : sans confirmation, séries existantes gardées, séries ajoutées à renseigner (aucune recopie)", () => {
-    const outcome = moveLayoutItem(alternatedDraft(variableEmom("x", [10], 45)), { kind: "EXERCISE", id: "x" }, { container: { kind: "CIRCUIT", id: "s" }, index: 1 }, newId);
-    expect(outcome.status).toBe("APPLIED");
-    if (outcome.status !== "APPLIED") return;
-    const moved = outcome.draft.exercises.find((item) => item.id === "x")!;
-    const rows = seriesRowsOf(moved.executionParameters);
-    expect(rows.map((row) => row.target)).toEqual([{ kind: "NUMBER", value: 10 }, { kind: "UNSET" }, { kind: "UNSET" }]);
-    expect(rows.map((row) => row.pauseSeconds)).toEqual([15, 0, 0]);
-    expect(moved.postActivityRecoverySeconds).toBe(0);
-  });
-
-  it("3 — Circuit standard groupé passé en alterné : Récupération des EMOM simples à 0 s, séries ajoutées à renseigner", () => {
+  // [Point 3, « Circuit standard groupé passé en alterné : Récupération des EMOM simples à 0 s, séries ajoutées à renseigner » — remplacé
+  // le 04/12/2026 par D-631 : un Circuit qui contient un format ne passe pas en séries alternées (brouillon inchangé).]
+  it("D-631 — Circuit standard groupé avec un EMOM simple : passage en alterné refusé, brouillon inchangé", () => {
     const draft = draftOf(
       [{ kind: "CIRCUIT", circuit: { id: "g", nature: "TOURS", repeatCount: 3, exercises: ["x", "w"] } }, { kind: "CIRCUIT", circuit: { id: "t", nature: "TOURS", repeatCount: 2, exercises: ["z"] } }],
       [variableEmom("x", [10, 12], 45), exercise("w"), exercise("z")],
     );
-    const next = applyLayoutNatureChange(draft, "g", "SERIES");
-    const moved = next.exercises.find((item) => item.id === "x")!;
-    expect(seriesRowsOf(moved.executionParameters).map((row) => row.target.kind)).toEqual(["NUMBER", "NUMBER", "UNSET"]);
-    expect(moved.postActivityRecoverySeconds).toBe(0);
-    // Exercice libre : règle existante inchangée (Récupération conservée).
-    expect(next.exercises.find((item) => item.id === "w")!.postActivityRecoverySeconds).toBe(45);
+    expect(applyLayoutNatureChange(draft, "g", "SERIES")).toBe(draft);
   });
 
   it("3 — membre EMOM déjà au format du Circuit porteur, Récupération ancienne non nulle : ramenée à 0 s à l'entrée", () => {

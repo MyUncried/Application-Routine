@@ -210,6 +210,8 @@ export function detachComposed(layout: ComposedLayout, item: ComposedItemRef): {
         }
         return [member];
       }
+      // D-631 : format d'un modèle dans un circuit — objet entier, déplacé par son circuit (aucun exercice n'en sort ici).
+      if (member.kind === "MODEL") return [member];
       if (item.kind === "FORMAT" && member.format.id === item.id) {
         node = { kind: "FORMAT", format: member.format };
         return [];
@@ -351,7 +353,7 @@ export function pruneComposed(layout: ComposedLayout): { readonly layout: Compos
 /** Forme comparée (identités, genres, ordre, comptes, natures) : les contenus d'exercices et les réglages n'y entrent pas. */
 function shapeOf(layout: Pick<ComposedLayout, "elements">): string {
   const format = (item: StructureFormat<string>) => ["F", item.id, item.format.key, item.option, item.members];
-  const circuit = (item: ComposedCircuit<string>) => ["C", item.id, item.nature, item.repeatCount, item.members.map((member) => (member.kind === "FORMAT" ? format(member.format) : member.exercise))];
+  const circuit = (item: ComposedCircuit<string>) => ["C", item.id, item.nature, item.repeatCount, item.members.map((member) => (member.kind === "FORMAT" ? format(member.format) : member.kind === "MODEL" ? ["M", member.model.id, member.model.nature, member.model.repeatCount, member.model.members] : member.exercise))];
   const member = (item: ComposedElement<string> | ComposedCycleMember<string>): unknown =>
     item.kind === "EXERCISE"
       ? item.exercise

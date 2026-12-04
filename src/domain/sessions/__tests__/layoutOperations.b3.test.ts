@@ -278,7 +278,10 @@ describe("PRE-9 B.3 — Exercices formatés : refus sans altération (D-05, D-17
     expect(formattedMemberFits(exercise("libre"), "SERIES", 2)).toBe(true);
   });
 
-  it("déplacement d'un AMRAP vers un Circuit alterné refusé ; EMOM de 8 séries admis dans un alterné à 8", () => {
+  // [« EMOM de 8 séries admis dans un alterné à 8 » (vers un alterné à 3 : perte confirmée) — remplacé le 04/12/2026 par D-631 (branche
+  // docs/planification-grille-creneaux) : « Circuit à séries alternées : exercice libre uniquement, et uniquement des exercices libres ».
+  // Attendus d origine : c3 → CONFIRMATION_REQUIRED, c8 → APPLIED.]
+  it("déplacement d'un AMRAP vers un Circuit alterné refusé ; EMOM refusé aussi (D-631), quel que soit le compte", () => {
     const draft = draftOf(
       [
         { kind: "EXERCISE", exercise: "m" },
@@ -289,9 +292,8 @@ describe("PRE-9 B.3 — Exercices formatés : refus sans altération (D-05, D-17
       [formatted("m", "AMRAP", 1), formatted("t", "EMOM", 8), exercise("x", durationParameters(30, 8)), exercise("y")],
     );
     expect(moveExerciseToCircuit(draft, "m", "c8", 0, newId)).toEqual({ status: "REFUSED", reason: "FORMAT_INCOMPATIBLE" });
-    // EMOM de 8 séries vers un alterné à 3 : adapté comme un Exercice standard, perte confirmée (D-09, §6.1).
-    expect(moveExerciseToCircuit(draft, "t", "c3", 0, newId).status).toBe("CONFIRMATION_REQUIRED");
-    expect(moveExerciseToCircuit(draft, "t", "c8", 0, newId).status).toBe("APPLIED");
+    expect(moveExerciseToCircuit(draft, "t", "c3", 0, newId)).toEqual({ status: "REFUSED", reason: "FORMAT_INCOMPATIBLE" });
+    expect(moveExerciseToCircuit(draft, "t", "c8", 0, newId)).toEqual({ status: "REFUSED", reason: "FORMAT_INCOMPATIBLE" });
   });
 
   it("N : un membre EMOM alterné suit le compte (§6.1) ; nature qui refuserait un membre AMRAP : non appliquée", () => {
@@ -302,7 +304,9 @@ describe("PRE-9 B.3 — Exercices formatés : refus sans altération (D-05, D-17
       ],
       [formatted("t", "EMOM", 8), formatted("m", "AMRAP", 1)],
     );
-    expect(countOf(setLayoutCircuitCount(draft, "c8", 7), "t")).toBe(7);
+    // [« un membre EMOM alterné suit le compte » (7) — remplacé le 04/12/2026 (D-631) : un Circuit alterné de l utilisateur n admet plus
+    // de format ; son compte ne change pas tant qu il en contient un (donnée existante, aucune conservation exigée).]
+    expect(setLayoutCircuitCount(draft, "c8", 7)).toBe(draft);
     expect(applyLayoutNatureChange(draft, "g", "SERIES")).toBe(draft);
     expect(prepareLayoutNatureChange(draft, "g", "SERIES").losses).toEqual([]);
     // Groupées : compte libre, séries intrinsèques inchangées.

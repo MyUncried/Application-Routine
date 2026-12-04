@@ -11,8 +11,8 @@ describe("migration 033 — occurrence_executions", () => {
     await migrateDatabase(database, undefined, 32);
     const before = await database.getAllAsync<{ name: string }>("SELECT name FROM sqlite_master WHERE type = 'table'");
     await migrateDatabase(database);
-    expect(DATABASE_VERSION).toBe(46);
-    expect(await database.getFirstAsync("PRAGMA user_version")).toEqual({ user_version: 46 });
+    expect(DATABASE_VERSION).toBe(47);
+    expect(await database.getFirstAsync("PRAGMA user_version")).toEqual({ user_version: 47 });
     const after = await database.getAllAsync<{ name: string }>("SELECT name FROM sqlite_master WHERE type = 'table' ORDER BY name");
     expect(after.map((row) => row.name).filter((name) => !before.some((row) => row.name === name))).toEqual(["account_lifecycle", "account_link", "execution_feedback", "execution_pain_readings", "format_migration_issues", "formats", "occurrence_executions", "programs", "routine_occurrences", "user_privacy"]);
     await migrateDatabase(database);

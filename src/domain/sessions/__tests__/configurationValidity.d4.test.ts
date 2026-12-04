@@ -92,7 +92,9 @@ describe("PRE-9 D.4 — validité de configuration", () => {
     });
   });
 
-  it("Exercice formaté autonome dans un Circuit standard (§6.1) : AMRAP, For time et Death by alternés refusés ; EMOM admis ; groupées admises", () => {
+  // [« EMOM admis » en Circuit alterné — remplacé le 04/12/2026 par D-631 : un Circuit alterné de l utilisateur n accepte que des
+  // exercices libres. Attendu d origine : AMRAP et Death by signalés seuls.]
+  it("Exercice formaté autonome dans un Circuit standard (§6.1, D-631) : tout format alterné refusé, EMOM compris ; groupées admises", () => {
     const amrap: ElementFormat = { key: "AMRAP", settings: { durationSeconds: 720, incrementPerRound: 0 } };
     const deathBy: ElementFormat = { key: "DEATH_BY", settings: { intervalSeconds: 60, incrementPerRound: 1 } };
     const emom: ElementFormat = { key: "EMOM", settings: { intervalSeconds: 60 } };
@@ -115,6 +117,7 @@ describe("PRE-9 D.4 — validité de configuration", () => {
       issues: [
         { elementId: "amrap", reason: "INCOMPATIBLE_CIRCUIT" },
         { elementId: "death", reason: "INCOMPATIBLE_CIRCUIT" },
+        { elementId: "emom", reason: "INCOMPATIBLE_CIRCUIT" },
       ],
     });
   });

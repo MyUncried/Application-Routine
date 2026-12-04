@@ -54,7 +54,26 @@ export type StructureFormat<E> = {
   readonly name?: string | null;
 };
 
-export type ComposedCircuitMember<E> = { readonly kind: "EXERCISE"; readonly exercise: E } | { readonly kind: "FORMAT"; readonly format: StructureFormat<E> };
+/**
+ * D-631 (Hermann, 04/12/2026, branche docs/planification-grille-creneaux) : format sans format d'exécution propre (Tabata, 30/30, HIIT,
+ * Renforcement, Progression, À l'échec, Superset, EMOM « À la suite » ou « En alternance »…) posé dans un circuit groupé — objet de la
+ * séance (nom du modèle), dont le mode (« À la suite », « En alternance ») et le nombre de séries ou de tours sont des réglages
+ * **internes** (`nature`, `repeatCount`), pas un circuit posé par l'utilisateur. Joué en entier à chaque tour du circuit qui l'entoure.
+ */
+export type StructureModelFormat<E> = {
+  readonly id: string;
+  readonly originModel: FormatModelKey;
+  readonly name?: string | null;
+  /** Mode interne : « À la suite » (`TOURS`) ou « En alternance » (`SERIES`). */
+  readonly nature: CircuitNature;
+  readonly repeatCount: number;
+  readonly members: readonly E[];
+};
+
+export type ComposedCircuitMember<E> =
+  | { readonly kind: "EXERCISE"; readonly exercise: E }
+  | { readonly kind: "FORMAT"; readonly format: StructureFormat<E> }
+  | { readonly kind: "MODEL"; readonly model: StructureModelFormat<E> };
 
 export type ComposedCircuit<E> = {
   readonly id: string;
@@ -220,7 +239,8 @@ export function composedCircuits<E>(structure: Pick<ComposedStructure<E>, "eleme
 
 /** Exercices de la structure, chacun une fois, dans l'ordre d'affichage (membres des Formats compris). */
 export function composedExercises<E>(structure: Pick<ComposedStructure<E>, "elements">): readonly E[] {
-  const ofCircuitMember = (member: ComposedCircuitMember<E>): readonly E[] => (member.kind === "FORMAT" ? member.format.members : [member.exercise]);
+  const ofCircuitMember = (member: ComposedCircuitMember<E>): readonly E[] =>
+    member.kind === "FORMAT" ? member.format.members : member.kind === "MODEL" ? member.model.members : [member.exercise];
   return structure.elements.flatMap((element): readonly E[] => {
     switch (element.kind) {
       case "EXERCISE":
@@ -246,7 +266,13 @@ export function mapComposedStructure<E, F, P extends StructureStopPointLocation>
   const formatOf = (format: StructureFormat<E>): StructureFormat<F> => ({ ...format, members: format.members.map(map) });
   const circuitOf = (circuit: ComposedCircuit<E>): ComposedCircuit<F> => ({
     ...circuit,
-    members: circuit.members.map((member) => (member.kind === "FORMAT" ? { kind: "FORMAT", format: formatOf(member.format) } : { kind: "EXERCISE", exercise: map(member.exercise) })),
+    members: circuit.members.map((member): ComposedCircuitMember<F> =>
+      member.kind === "FORMAT"
+        ? { kind: "FORMAT", format: formatOf(member.format) }
+        : member.kind === "MODEL"
+          ? { kind: "MODEL", model: { ...member.model, members: member.model.members.map(map) } }
+          : { kind: "EXERCISE", exercise: map(member.exercise) },
+    ),
   });
   return {
     elements: structure.elements.map((element): ComposedElement<F> => {
@@ -349,6 +375,8 @@ export function composedViolations<E extends MemberLike, P extends StructureStop
     if (element.kind === "CYCLE") element.cycle.members.forEach((member) => member.kind === "FORMAT" && checkFormat(member.format));
     for (const circuit of circuits) {
       for (const member of circuit.members) {
+        // D-631 : un circuit alterné n'accepte que des exercices libres (aucun format, quel qu'il soit).
+        if (member.kind === "MODEL" && circuit.nature === "SERIES") push("FORMAT_IN_ALTERNATED_CIRCUIT", member.model.id);
         if (member.kind !== "FORMAT") continue;
         checkFormat(member.format);
         if (circuit.nature === "SERIES") push("FORMAT_IN_ALTERNATED_CIRCUIT", member.format.id);

@@ -68,6 +68,8 @@ export type CircuitRow = {
   name?: string | null;
   /** Lot « Format objet » (migration 046, Q8) : récupération entre les passes du circuit, `NULL` = aucune ; absente avant la 046. */
   recovery_seconds?: number | null;
+  /** D-631 (migration 047) : circuit groupé qui entoure ce format de modèle (Tabata, Superset…) ; `NULL` ou absent : séance ou cycle. */
+  parent_tour_id?: string | null;
 };
 
 /**

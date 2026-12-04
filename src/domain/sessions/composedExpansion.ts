@@ -23,7 +23,7 @@
  * Fonction pure, sans React ni SQLite.
  */
 
-import type { ComposedCircuit, ComposedCircuitMember, ComposedStructure, StructureFormat } from "./formatObject";
+import type { ComposedCircuit, ComposedCircuitMember, ComposedStructure, StructureFormat, StructureModelFormat } from "./formatObject";
 import { isExerciseBornFormat, lowerFormat, type ConvertibleExercise } from "./formatObjectConversion";
 import { circuitRoleOf } from "./formats";
 import {
@@ -120,6 +120,22 @@ export function expandComposedStructure<E extends PlanExercise & ConvertibleExer
     }
   };
 
+  /**
+   * D-631 (après-midi du 04/12/2026) : format d'un modèle (Tabata, Superset, Renforcement…) posé dans un circuit groupé — joué en entier
+   * à chaque tour du circuit (sa carte, mode et séries internes), comme un Format issu d'une carte ; étapes rattachées au passage.
+   */
+  const modelPass = (model: StructureModelFormat<E>, prefix: string, cycle: PlanCycleContext | null, outer: Outer) => {
+    const card: StructureCircuit<E> = { id: model.id, repeatCount: model.repeatCount, nature: model.nature, originModel: model.originModel, exercises: model.members };
+    const start = steps.length;
+    circuit(card, prefix, cycle);
+    const pass = `${outer.context.id}#${outer.context.tour}`;
+    for (let at = start; at < steps.length; at += 1) {
+      const step = steps[at]!;
+      if (step.kind === "COUNTDOWN" || step.kind === "FINAL_PHASE") continue;
+      replaceAt(at, { ...step, context: { ...step.context, pass } });
+    }
+  };
+
   /** Q8 : entre deux passes, la récupération du circuit remplace celle qui suit le dernier membre (voir l'en-tête). */
   const betweenPasses = (item: ComposedCircuit<E>, member: ComposedCircuitMember<E>, memberStart: number, tourPrefix: string, context: PlanContext) => {
     const seconds = item.recoverySeconds ?? 0;
@@ -148,7 +164,7 @@ export function expandComposedStructure<E extends PlanExercise & ConvertibleExer
       const plays = (member: ComposedCircuitMember<E>): boolean => {
         if (!alternated) return true;
         if (member.kind === "EXERCISE") return progressiveFormat(member.exercise) !== null || seriesCount(member.exercise) >= tour;
-        if (!isExerciseBornFormat(member.format)) return true;
+        if (member.kind === "MODEL" || !isExerciseBornFormat(member.format)) return true;
         const lowered = lowerFormat(member.format);
         return lowered.kind !== "EXERCISE" || progressiveFormat(lowered.exercise) !== null || seriesCount(lowered.exercise) >= tour;
       };
@@ -159,6 +175,7 @@ export function expandComposedStructure<E extends PlanExercise & ConvertibleExer
         const memberStart = steps.length;
         if (plays(member)) {
           if (member.kind === "EXERCISE") circuitExercise(member.exercise, tourPrefix, cycle, outer);
+          else if (member.kind === "MODEL") modelPass(member.model, `${prefix}/passage:${item.id}#${tour}`, cycle, outer);
           else if (isExerciseBornFormat(member.format)) formatPass(member.format, tourPrefix, cycle, passage, outer);
           else formatPass(member.format, `${prefix}/passage:${item.id}#${tour}`, cycle, passage, outer);
         }
@@ -226,7 +243,11 @@ export function composedEngineRegistry<E extends ConvertibleExercise, P extends 
     const hoisted: StructureElement<E>[] = [];
     for (const member of circuit.members) {
       if (member.kind === "EXERCISE") exercises.push(member.exercise);
-      else if (isExerciseBornFormat(member.format)) {
+      else if (member.kind === "MODEL") {
+        // D-631 : format d'un modèle, sorti à la suite du circuit sous la forme de sa carte (lectures par identité).
+        const { model } = member;
+        hoisted.push({ kind: "CIRCUIT", circuit: { id: model.id, repeatCount: model.repeatCount, nature: model.nature, originModel: model.originModel, ...((model.name ?? null) !== null ? { name: model.name } : {}), exercises: model.members } });
+      } else if (isExerciseBornFormat(member.format)) {
         const lowered = lowerFormat(member.format);
         if (lowered.kind === "EXERCISE") exercises.push(lowered.exercise);
       } else hoisted.push(lowerFormat(member.format));
