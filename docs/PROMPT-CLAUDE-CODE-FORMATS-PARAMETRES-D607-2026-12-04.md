@@ -20,7 +20,10 @@ Constat : le développement des formats dépliés (D-625 à D-629) n'a pas repri
 Général : « De chaque côté » par le menu natif iOS ; 5 mouvements au plus par format ; le clavier ne masque jamais le champ saisi.
 
 ## Écarts entre la liste et les écrans Figma
-Là où un écran Figma et la liste diffèrent, **ne tranche pas** : consigne l'écart dans le tableau d'audit et laisse Hermann arbitrer. Ne modifie pas un paramètre déjà conforme à la liste pour copier un écran (exemple : Progression, aucune pause globale, la pause se règle par série dans le tableau).
+Là où un écran Figma et la liste diffèrent, **ne tranche pas** : consigne l'écart dans le tableau d'audit et laisse Hermann arbitrer. Ne modifie pas un paramètre déjà conforme à la liste pour copier un écran (exemple : Progression, aucune pause globale).
+
+## Progression — pause par série (D-632, décision de Hermann du 04/12/2026)
+Dans le bloc du mouvement ouvert, le tableau en lignes **Répétitions | Pause | Charge** (Charge seulement si « Avec ») est **conservé** : c'est l'endroit où se règle la pause par série. Restrictions propres à la Progression : une ligne par série du « Nombre de séries » commun ; **pas de glissement, pas de croix de suppression, pas de « Ajouter une série »** ; répétitions et charge restent les mêmes données que le tableau du format (S1, S2, S3). Aucune ligne « Pause » globale. Réutilise le tableau standard des séries variables ; n'écris pas un second tableau. Signale aussi dans l'audit l'incohérence constatée sur cet écran : l'en-tête affiche « ≥ 1’15’’ » et « Durée totale » « ≥ 1’22’’ » pour le même bloc ; démontre laquelle des deux est exacte avant de corriger.
 
 ## À faire
 1. **Audit d'abord** : pour chaque format déplié, dresser dans le rapport le tableau « paramètre attendu | présent / absent / en trop ». Aucune correction avant ce tableau.
