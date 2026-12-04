@@ -429,7 +429,9 @@ describe("ExecutionParametersSheet — PRE-3", () => {
     expect(valueOf("execution-sheet-series")).toBe("1 série identique");
     // PRE-5 story 2.4 (P16) : à N = 1, le Type de série est non modifiable. Recette du 20/10
     // (RC-15) : Variables indisponible ; Identiques, sélectionné, porte le nombre (réglable).
-    expect(screen.getByTestId(`${SERIES_TYPE}-VARIABLE`).props.accessibilityState).toMatchObject({ disabled: true });
+    // [ancien attendu — remplacé le 04/12/2026] expect(screen.getByTestId(`${SERIES_TYPE}-VARIABLE`).props.accessibilityState).toMatchObject({ disabled: true });
+    // Demande de Hermann du 04/12/2026 : Variables actif tout le temps.
+    expect(screen.getByTestId(`${SERIES_TYPE}-VARIABLE`).props.accessibilityState).toMatchObject({ disabled: false });
     expect(screen.getByTestId(`${SERIES_TYPE}-UNIFORM`).props.accessibilityState).toMatchObject({ selected: true });
     expect(screen.queryByTestId("execution-sheet-table")).toBeNull();
     // Q38 (Hermann, 2026-10-17) : la ligne « Ordre des côtés » n'est plus atténuée ni
@@ -745,7 +747,10 @@ describe("ExecutionParametersSheet — PRE-3", () => {
     expect(valueOf("execution-sheet-series")).toBe("1 série identique");
     // RC-15 : à N = 1, Variables est indisponible et annoncé comme tel (P16).
     expect(screen.getByTestId(SERIES_TYPE).props.accessibilityLabel).toBe("Séries");
-    expect(screen.getByTestId(`${SERIES_TYPE}-VARIABLE`).props.accessibilityLabel).toBe("Variables, sans effet pour une seule série");
+    // [ancien attendu — remplacé le 04/12/2026] expect(screen.getByTestId(`${SERIES_TYPE}-VARIABLE`).props.accessibilityLabel).toBe("Variables, sans effet pour une seule série");
+    // Demande de Hermann du 04/12/2026 : Variables actif tout le temps, annoncé sans suffixe d'indisponibilité.
+    expect(screen.getByTestId(`${SERIES_TYPE}-VARIABLE`).props.accessibilityLabel).not.toBe("Variables, sans effet pour une seule série");
+    expect(screen.getByTestId(`${SERIES_TYPE}-VARIABLE`).props.accessibilityState).toMatchObject({ disabled: false });
     expect(screen.getByTestId("execution-sheet").props.accessibilityViewIsModal).toBe(true);
     // Champ clavier : nom du réglage, valeur courante annoncée.
     expect(screen.getByTestId("execution-sheet-target").props.accessibilityLabel).toBe("Objectif de durée");
@@ -822,7 +827,9 @@ describe("ExecutionParametersSheet — PRE-3", () => {
     tap("execution-sheet-series-decrement");
     expect(seriesTypeText()).toBe("Identiques");
     // PRE-5 story 2.4 (P16) ; RC-15 : Variables indisponible, Identiques sélectionné porte le nombre.
-    expect(screen.getByTestId(`${SERIES_TYPE}-VARIABLE`).props.accessibilityState).toMatchObject({ disabled: true });
+    // [ancien attendu — remplacé le 04/12/2026] expect(screen.getByTestId(`${SERIES_TYPE}-VARIABLE`).props.accessibilityState).toMatchObject({ disabled: true });
+    // Demande de Hermann du 04/12/2026 : Variables actif tout le temps.
+    expect(screen.getByTestId(`${SERIES_TYPE}-VARIABLE`).props.accessibilityState).toMatchObject({ disabled: false });
     expect(within(screen.getByTestId(SERIES_TYPE)).getByTestId("execution-sheet-series")).toBeTruthy();
   });
 
@@ -2550,8 +2557,11 @@ describe("ExecutionParametersSheet — PRE-4 story 3.3", () => {
       // Recette du 20/10 (RC-15) : le contrôle porte le nombre de séries, réglable ; seul Variables
       // est indisponible (P16).
       expect(control.props.accessibilityRole).toBe("tablist");
-      expect(get(`${SERIES_TYPE}-VARIABLE`).props.accessibilityState).toMatchObject({ selected: false, disabled: true });
-      expect(get(`${SERIES_TYPE}-VARIABLE`).props.accessibilityLabel).toBe("Variables, sans effet pour une seule série");
+      // [ancien attendu — remplacé le 04/12/2026] expect(get(`${SERIES_TYPE}-VARIABLE`).props.accessibilityState).toMatchObject({ selected: false, disabled: true });
+      // [ancien attendu — remplacé le 04/12/2026] expect(get(`${SERIES_TYPE}-VARIABLE`).props.accessibilityLabel).toBe("Variables, sans effet pour une seule série");
+      // Demande de Hermann du 04/12/2026 : Variables actif tout le temps.
+      expect(get(`${SERIES_TYPE}-VARIABLE`).props.accessibilityState).toMatchObject({ selected: false, disabled: false });
+      expect(get(`${SERIES_TYPE}-VARIABLE`).props.accessibilityLabel).not.toBe("Variables, sans effet pour une seule série");
       expect(get(`${SERIES_TYPE}-UNIFORM`).props.accessibilityState).toMatchObject({ selected: true, disabled: false });
       expect(styleOf(SERIES_TYPE).opacity).toBeUndefined();
       expect(query(TABLE_TOGGLE)).toBeNull();

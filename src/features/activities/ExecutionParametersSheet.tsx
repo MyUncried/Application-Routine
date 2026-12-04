@@ -72,8 +72,10 @@ import {
   setUniformPause,
   setUniformTarget,
   setVariable,
+  setVariableFromSingleSeries,
   setWorkPhaseCount,
   undoRemoval,
+  withoutUntouchedSecondSeries,
   type DefaultWorkPhaseLabel,
   type ExecutionSheetDraft,
   type StopConditionChoice,
@@ -888,6 +890,8 @@ export function ExecutionParametersSheet({
    * replie ou se ferme. Faux à l'ouverture de la Feuille : aucun geste encore.
    */
   const [isTableSelected, setIsTableSelected] = useState(false);
+  // Demande de Hermann du 04/12/2026 : deuxième série ajoutée par Variables à N = 1 (retirée au retour en Identiques sans saisie).
+  const addedSecondSeries = useRef<ReturnType<typeof setVariableFromSingleSeries>["added"] | null>(null);
   // Recette du 20/10 (RC-14) : texte saisi dans la charge commune pendant son focus (largeur de l'option).
   const [uniformLoadEntry, setUniformLoadEntry] = useState<string | null>(null);
   /**
@@ -1194,6 +1198,8 @@ export function ExecutionParametersSheet({
   const single = isSingleSeries(draft);
   const bilateral = isBilateral(draft.sideMode);
   const showVariableTable = draft.variable && !single;
+  // Demande de Hermann du 04/12/2026 : Variables toujours disponible ; seul un N = 1 imposé par un Circuit (AD-37) le laisse indisponible.
+  const variableUnavailable = single && draft.inheritedSeriesCount;
   // Type de série affiché : Variables seulement à N ≥ 2 ; à N = 1, l'état effectif est uniforme (P16).
   const seriesTypeValue: SeriesType = showVariableTable ? "VARIABLE" : "UNIFORM";
   // PRE-5 story 2.4 (FR-2) : avec des phases, Répétitions, À l'échec et Variables sont
@@ -2812,8 +2818,10 @@ export function ExecutionParametersSheet({
           value: "VARIABLE",
           label: t.seriesTypes.VARIABLE,
           // PRE-7 (D-446, complément du 26/10/2026) : Variables reste disponible avec des phases.
-          disabled: single,
-          accessibilityLabel: single ? `${t.seriesTypes.VARIABLE}, ${t.disabledSuffix}` : undefined,
+          // Demande de Hermann du 04/12/2026 (« Il faut rendre cette option active tout le temps ») : disponible à N = 1, sauf N imposé
+          // par un Circuit (AD-37 : le nombre ne peut pas passer à 2). [Indisponible à N = 1 (P16) — remplacé le 04/12/2026.]
+          disabled: variableUnavailable,
+          accessibilityLabel: variableUnavailable ? `${t.seriesTypes.VARIABLE}, ${t.disabledSuffix}` : undefined,
           chevron: showVariableTable ? (isTableFolded ? "down" : "up") : undefined,
           chevronAccessibilityLabel: isTableFolded ? t.showTable : t.hideTable,
           // Recette du 20/10 (RC-17) : stepper ouvert, chevron visible mais indisponible (comme RC-16).
@@ -3045,7 +3053,17 @@ export function ExecutionParametersSheet({
       // Recette 1 (A-01) : passer en Variables présente le tableau déployé ; les données
       // restent celles du Brouillon.
       if (variable) setIsTableFolded(false);
-      update(setVariable(base, variable));
+      // Demande de Hermann du 04/12/2026 : à N = 1, Variables ouvre le tableau à deux séries, la deuxième à renseigner ; retour en
+      // Identiques sans saisie dans cette deuxième série → une seule série. Sinon, conversions actuelles inchangées.
+      const added = addedSecondSeries.current;
+      addedSecondSeries.current = null;
+      if (variable && single) {
+        const opened = setVariableFromSingleSeries(base);
+        addedSecondSeries.current = opened.added;
+        update(opened.draft);
+      } else {
+        update(setVariable((!variable && added !== null ? withoutUntouchedSecondSeries(base, added) : null) ?? base, variable));
+      }
       // Q40 : passer en Variables ouvre le tableau sélectionné.
       if (variable) setIsTableSelected(true);
     } else if (base !== draft) {

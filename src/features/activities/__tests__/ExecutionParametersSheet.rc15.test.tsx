@@ -175,8 +175,10 @@ describe("RC-15 — contrôle segmenté Séries (recette du 20/10)", () => {
     renderSheet(params({ series: { kind: "UNIFORM", count: 2, target: numberTarget(30), pauseSeconds: 0, loadKg: 0, workPhases: [] } }));
     enterExecutionSheetValue(STEPPER, 0, "integer");
     expect(closedText()).toBe("1 série identique");
-    // P16 : à N = 1, Variables est indisponible ; le nombre reste réglable.
-    expect(get(VARIABLE).props.accessibilityState).toMatchObject({ disabled: true, selected: false });
+    // [ancien attendu — remplacé le 04/12/2026] P16 : à N = 1, Variables est indisponible ; le nombre reste réglable.
+    // expect(get(VARIABLE).props.accessibilityState).toMatchObject({ disabled: true, selected: false });
+    // Demande de Hermann du 04/12/2026 : Variables actif tout le temps (non sélectionné à N = 1) ; le nombre reste réglable.
+    expect(get(VARIABLE).props.accessibilityState).toMatchObject({ disabled: false, selected: false });
     enterExecutionSheetValue(STEPPER, 150, "integer");
     expect(closedText()).toBe("99 séries identiques");
   });

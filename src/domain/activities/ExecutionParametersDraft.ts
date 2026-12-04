@@ -98,6 +98,7 @@ import {
   resizeWithReserve,
   seriesCountOf,
   seriesRowsOf,
+  targetsEqual,
   unsetTarget,
   validateForSave,
   WORK_PHASE_LIMITS,
@@ -616,6 +617,60 @@ function toVariable(draft: ExecutionSheetDraft): ExecutionSheetDraft {
     nextId,
     pendingRemoval: null,
   };
+}
+
+/**
+ * Demande de Hermann du 04/12/2026 (« Il faut rendre cette option active tout le temps et si le nombre de séries identiques est égal
+ * à 1, alors appuyer sur Variables fait apparaître le tableau des séries variables avec une deuxième série, et les champs à renseigner
+ * avec un trait sur fond rouge ») : à N = 1, Variables passe en séries variables (première ligne : conversion Identiques → Variables
+ * inchangée) puis ajoute une deuxième ligne NOUVELLE (identité sans mémoire ni origine, AD-13) dont la Cible est à renseigner
+ * (`UNSET`, « — » sur fond rouge) ; Pause et charge reprennent la première ligne (règle de la ligne ajoutée). Les lignes réservées
+ * restent réservées. Retourne aussi l'identité et la valeur de la ligne ajoutée (retour sans saisie, voir
+ * `withoutUntouchedSecondSeries`).
+ */
+export function setVariableFromSingleSeries(draft: ExecutionSheetDraft): {
+  readonly draft: ExecutionSheetDraft;
+  readonly added: { readonly id: number; readonly row: SeriesRow };
+} {
+  const variable = draft.variable ? draft : toVariable(draft);
+  const first = variable.rows[0] ?? variable.uniform;
+  const firstId = variable.rowIds[0] ?? variable.uniformId;
+  const row: SeriesRow = { ...first, target: unsetTarget() };
+  const id = variable.nextId;
+  return {
+    draft: {
+      ...variable,
+      count: 2,
+      rows: [first, row],
+      rowIds: [firstId, id],
+      nextId: id + 1,
+      pendingRemoval: null,
+    },
+    added: { id, row },
+  };
+}
+
+/**
+ * Demande de Hermann du 04/12/2026 (« Si rien n'est renseigné et qu'on repasse en Identiques, le tableau se remet en mode fixe avec
+ * une seule série ») : si la deuxième ligne est encore celle ajoutée par `setVariableFromSingleSeries` (même identité, mêmes valeurs)
+ * et N = 2, elle est retirée (sans réserve) et N revient à 1 ; sinon `null` (conversion Variables → Identiques actuelle).
+ */
+export function withoutUntouchedSecondSeries(
+  draft: ExecutionSheetDraft,
+  added: { readonly id: number; readonly row: SeriesRow },
+): ExecutionSheetDraft | null {
+  const second = draft.rows[1];
+  const untouched =
+    draft.variable &&
+    draft.count === 2 &&
+    draft.rows.length === 2 &&
+    draft.rowIds[1] === added.id &&
+    second !== undefined &&
+    targetsEqual(second.target, added.row.target) &&
+    second.pauseSeconds === added.row.pauseSeconds &&
+    second.loadKg === added.row.loadKg;
+  if (!untouched) return null;
+  return { ...draft, count: 1, rows: draft.rows.slice(0, 1), rowIds: draft.rowIds.slice(0, 1), pendingRemoval: null };
 }
 
 /**
