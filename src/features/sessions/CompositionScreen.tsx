@@ -194,6 +194,7 @@ import {
   layoutBlockShiftKey,
   layoutDragShifts,
   layoutEdgeShiftKey,
+  layoutHighestLanding,
   layoutSessionRailLinks,
   layoutSettleOffset,
   layoutShiftKeys,
@@ -3434,16 +3435,31 @@ export function CompositionScreen({ sessionId = null, modal = false }: Compositi
   );
   const moveLayoutDrag = useCallback(
     (translationY: number) => {
+  /**
+   * Recette iPhone du 04/12/2026 (« soubresaut au déplacement ») : translation affichée de l'élément saisi, bornée pour que son
+   * haut (`sourceTop` + translation) ne dépasse pas le haut le plus haut où il peut se poser (`layoutHighestLanding`, mêmes
+   * emplacements que la destination) — il ne recouvre plus le Compte à rebours initial et ne saute pas au lâcher. Rendue au
+   * geste, qui l'applique à la carte ou au bloc. [Translation du doigt non bornée — remplacé.]
+   */
       const current = layoutDragRef.current;
-      if (current === null || richLayoutRef.current === null) return;
-      retargetLayoutDrag(current, translationY);
+      const layout = richLayoutRef.current;
+      if (current === null || layout === null) return translationY;
+      const stopPoints = current.stopPointId === undefined ? layoutDropStopPointsOf(layout) : NO_LAYOUT_DROP_STOP_POINTS;
+      const highest = layoutHighestLanding(
+        layoutBoxesRef.current,
+        current.lifted,
+        layoutDropCandidates(layout, current.source, layoutBoxesRef.current, (exercise) => exercise.id, layoutContainerGap, stopPoints, isFixedPassageExercise, fixedPassageRoleOf),
+      );
+      const shown = highest === null ? translationY : Math.max(translationY, highest - current.sourceTop);
+      retargetLayoutDrag(current, shown);
       // Recette n° 2 : la place visée s'ouvre, celle de l'élément saisi se referme (registre animé).
       refreshLayoutShifts();
     },
     [refreshLayoutShifts, retargetLayoutDrag],
+      return shown;
   );
   const endLayoutDrag = useCallback(
-    (translationY: number) => {
+    (translationY: number): number => {
       moveLayoutDrag(translationY);
       const current = layoutDragRef.current;
       layoutDragRef.current = null;
@@ -7202,8 +7218,11 @@ type CompositionActivityRowProps = {
   readonly onFocusConsumed: (token: number) => void;
   /** Interruption du glisser, avec la position atteinte (retour animé depuis elle, story 5.2b). */
   readonly onDragCancel: (translationY: number) => void;
-  /** PRE-6 (story 2.3b) : déplacement vertical courant de la carte glissée. */
-  readonly onDragMove: (translationY: number) => void;
+  /**
+   * PRE-6 (story 2.3b) : déplacement vertical courant de la carte glissée. Recette du 04/12/2026 : un nombre rendu est la
+   * translation à afficher (bornée par la disposition générale) ; sinon, celle du doigt.
+   */
+  readonly onDragMove: (translationY: number) => number | void;
   readonly onDragEnd: (translationY: number) => void;
   /**
    * PRE-6 (story 2.3b) : décalage vertical du bloc (carte, rangée du point d'arrêt, rail) pour
@@ -7504,9 +7523,12 @@ function CompositionActivityRow({
    * trame du défilement automatique (doigt immobile dans la bande de bord).
    */
   const applyDragTranslation = useCallback((translationY: number) => {
-    translationYRef.current = translationY;
-    setDragTranslationY(translationY);
-    onDragMoveRef.current(translationY);
+    // Recette du 04/12/2026 (« soubresaut au déplacement ») : la carte affiche la translation rendue par l'écran (bornée au haut
+    // de l'emplacement le plus haut), et la dépose part de celle-ci. [Translation du doigt affichée telle quelle — remplacé.]
+    const shown = onDragMoveRef.current(translationY);
+    const value = typeof shown === "number" ? shown : translationY;
+    translationYRef.current = value;
+    setDragTranslationY(value);
   }, []);
   /**
    * Décalage horizontal visuel de la carte (V2-CAT-01, CE-T03-08) — même
@@ -8441,7 +8463,8 @@ type LayoutDragContext = {
   readonly onStartStopPoint: (stopPointId: string) => boolean;
   /** PRE-9 B.6 : « Monter » / « Descendre » d'un Point (`stepLayoutStopPoint`), `null` si aucun déplacement accepté. */
   readonly stopPointStepAction: (stopPointId: string, direction: "UP" | "DOWN") => (() => void) | null;
-  readonly onMove: (translationY: number) => void;
+  /** Recette du 04/12/2026 : rend la translation à afficher (bornée au haut de l'emplacement le plus haut). */
+  readonly onMove: (translationY: number) => number;
   readonly onEnd: (translationY: number) => void;
   /** Geste interrompu ; `translationY` : position atteinte, d'où l'élément revient (story 5.2b). */
   readonly onCancel: (translationY?: number) => void;
@@ -9172,7 +9195,11 @@ function LayoutSequence({ layout, panelRight, ...context }: LayoutSequenceProps)
   const session: StopPointContainer = { kind: "SESSION" };
   return (
     <>
-      {layout.elements.map((element, elementIndex) => {
+      {/* Recette iPhone du 04/12/2026 (« carte coupée en deux » au lâcher d'une carte de format dépliée) : une seule liste à plat de
+          vues à clé. [`map` rendant un tableau par élément — remplacé : chaque tableau imbriqué recevait sa position pour clé
+          implicite ; la clé de l'élément ne valait que dans son tableau, et un élément déplacé était démonté puis remonté (format
+          déplié relu de zéro : ses mouvements absents une ou deux images).] */}
+      {layout.elements.flatMap((element, elementIndex) => {
         const key = layoutElementKey(element);
         const raised = layoutElementHolds(element, source);
         // PRE-9 B.6 : Points d'arrêt (ou emplacements du placement) avant l'élément, au niveau Séance.
@@ -10427,7 +10454,8 @@ function LayoutCycleBlock({
         </Reanimated.View>
         </StickyHeaderFrame>
       </Animated.View>
-      {cycle.members.map((member, memberIndex) => {
+      {/* Recette du 04/12/2026 : liste à plat de vues à clé — un membre déplacé dans le Cycle n'est pas remonté (voir `LayoutSequence`). */}
+      {cycle.members.flatMap((member, memberIndex) => {
         const key = layoutElementKey(member);
         const memberRaised = layoutElementHolds(member, context.lift?.source ?? null);
         // PRE-9 B.6 (ARB-02a) : Points d'arrêt du Cycle avant ce membre (rencontrés à chaque répétition).

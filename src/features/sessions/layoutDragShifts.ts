@@ -210,6 +210,30 @@ export function layoutSettleOffset(
   return box.top + translationY - landing;
 }
 
+/**
+ * Recette iPhone du 04/12/2026 (Composition, « soubresaut au déplacement ») : amenée tout en haut, la carte soulevée recouvrait la
+ * rangée « Compte à rebours initial » (≈ 25 pt au-dessus de son emplacement final) puis sautait vers le bas au lâcher — la
+ * translation du doigt n'était pas bornée, et la mise en place (`layoutSettleOffset`) la ramène au haut de l'emplacement visé.
+ * Haut le plus haut où l'élément saisi peut se poser parmi `candidates`, calculé comme sa mise en place au lâcher (place de
+ * l'élément refermée) ; `null` si l'élément n'est pas mesuré ou sans emplacement. La translation de l'élément saisi est bornée
+ * à ce haut : posé là, il ne saute pas.
+ */
+export function layoutHighestLanding(
+  boxes: ReadonlyMap<string, LayoutBox>,
+  source: LayoutLiftedSource,
+  candidates: readonly Pick<LayoutDropTarget, "insertTop">[],
+): number | null {
+  const box = boxes.get(source.boxKey);
+  if (box === undefined) return null;
+  const removed = box.top + box.height;
+  let highest: number | null = null;
+  for (const candidate of candidates) {
+    const landing = candidate.insertTop + (candidate.insertTop >= removed ? -(box.height + source.gap) : 0);
+    if (highest === null || landing < highest) highest = landing;
+  }
+  return highest;
+}
+
 /** Lien du rail d'un élément du niveau Séance : prédécesseur (clé de translation de son bas) et longueur ajoutée. */
 export type LayoutRailLink = { readonly prevKey: string; readonly extra: number };
 

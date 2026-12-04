@@ -299,7 +299,9 @@ describe("Recette iPhone n° 2 — glisser d'une disposition générale : les é
     // e9 : place refermée puis rouverte au-dessus, net 0 ; le contenu du Cycle suit le doigt, sans translation propre.
     expect(rowShift("e9")).toBe(0);
     expect(rowShift("a1")).toBe(0);
-    expect(translationOf("composition-layout-cycle-cy")).toBe(-119);
+    // [−119 (doigt de 111 à −8, Cycle au-dessus de l'emplacement de tête) — remplacé par la recette du 04/12/2026 (« soubresaut au
+    // déplacement ») : le bloc ne monte pas au-dessus de son emplacement possible le plus haut, haut de e0 (0 − 88).]
+    expect(translationOf("composition-layout-cycle-cy")).toBe(-88);
     expect(screen.queryByTestId("composition-layout-drop-line", hidden)).toBeNull();
     fireEvent(block, "touchEnd", { nativeEvent: { pageX: 100, pageY: -8, touches: [] } });
     expect(shape(probe.draft)).toBe("cy{a1} e0 e9");

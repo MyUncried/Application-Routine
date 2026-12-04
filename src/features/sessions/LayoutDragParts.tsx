@@ -43,8 +43,11 @@ const VANISH_EASING = ReanimatedEasing.bezier(0.4, 0, 0.2, 1);
 type BlockDragCallbacks = {
   /** Début du glisser ; `false` : refusé (un autre élément est saisi, géométrie incomplète). */
   readonly onStart: () => boolean;
-  /** Translation du bloc (doigt et défilement accumulé). */
-  readonly onMove: (translationY: number) => void;
+  /**
+   * Translation du bloc (doigt et défilement accumulé). Recette du 04/12/2026 : un nombre rendu est la translation à afficher
+   * (bornée au haut de l'emplacement le plus haut) ; sinon, celle du doigt.
+   */
+  readonly onMove: (translationY: number) => number | void;
   readonly onEnd: (translationY: number) => void;
   /** Recette n° 2 du 31/10 : translation atteinte, d'où le bloc revient à sa place. */
   readonly onCancel: (translationY: number) => void;
@@ -98,9 +101,12 @@ export function useBlockDragGesture({ onStart, onMove, onEnd, onCancel, autoScro
 
   const apply = useCallback(
     (value: number) => {
-      translationRef.current = value;
-      translation.setValue(value);
-      callbacks.current.onMove(value);
+      // Recette du 04/12/2026 (« soubresaut au déplacement ») : le bloc affiche la translation rendue par l'écran, et la dépose
+      // part de celle-ci. [Translation du doigt posée telle quelle avant l'appel — remplacé.]
+      const shown = callbacks.current.onMove(value);
+      const next = typeof shown === "number" ? shown : value;
+      translationRef.current = next;
+      translation.setValue(next);
     },
     [translation],
   );
