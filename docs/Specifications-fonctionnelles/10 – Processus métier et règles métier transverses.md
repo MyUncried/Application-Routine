@@ -2841,3 +2841,31 @@ Une occurrence appartient au programme de sa routine seulement si sa date est co
 ### RM-276 — Trace d'une occurrence supprimée (D-568, 23/11/2026)
 
 Une occurrence prévue par la répétition d'une routine et supprimée depuis l'Agenda reste enregistrée à l'état « Supprimée » : affichée en gris dans l'Agenda, rétablissable tant que sa date n'est pas passée, exclue du taux de réalisation. Une suppression qui porte sur la routine ou le programme ne laisse aucune trace ; un créneau ajouté à la main ou un créneau unique supprimé disparaît. Les séances réalisées sont toujours conservées. Voir [compléments du 23/11/2026](../KODJO-Programme-recette-2026-11-23.md) § 6.
+
+### RM-277 — Rattachement borné d'une routine (D-650, 04/12/2026)
+
+Une routine rattachée à un programme est contenue dans sa période, et dans celle de sa phase s'il y en a une. Une routine existante qui déborde garde son identité et son historique ; ses dates sont ramenées à la période ; les occurrences commencées ne sont jamais réaffectées. L'utilisateur peut créer une nouvelle routine pour la partie future hors période : même créneau, mêmes séances, rang de rotation « x fois sur n » repris, suffixe « (2) » seulement si le nom est déjà pris parmi les routines actives (D-580). Deux routines qui contiennent la même séance le même jour à moins d'une heure d'écart déclenchent une alerte, jamais une suppression. Remplace dans la cible RM-275 ; étape 1. Référence : [conception](../KODJO-Conception-programmes-phases-paliers-2026-12-04.md).
+
+### RM-278 — Phase de programme (D-651, 04/12/2026)
+
+Une phase, facultative, a une période : dates, ou « à la suite » de la précédente avec une durée. Une routine de phase prend ses dates ; une routine appartient au plus à une phase ; une routine transversale reste rattachée au programme seul. Les phases peuvent être successives ou parallèles. Fin par date ou « Terminer la phase » à la main, ce qui démarre la phase suivante « à la suite ». Prolonger ou décaler une phase décale ses routines et les phases « à la suite » ; une date fixe incompatible est signalée. Étape 2. Référence : [conception](../KODJO-Conception-programmes-phases-paliers-2026-12-04.md).
+
+### RM-279 — Palier d'une routine (04/12/2026)
+
+Une routine a zéro palier ou une suite ordonnée de paliers ; un seul est actif. Un palier fixe explicitement les valeurs des paramètres suivis, sans héritage dynamique ; le premier copie la référence, un nouveau copie le précédent. La composition reste constante (iso-structure) : seuls changent les valeurs éligibles et le niveau d'un mouvement dans sa famille. Le palier actif s'applique au lancement, quand le contenu est figé ; une exception d'occurrence (D-536) ne le modifie pas. Un palier passé est en lecture seule ; une modification du palier actif ne vaut que pour les occurrences non commencées. Le palier actif et les paliers passés ne se suppriment pas ; un palier visé par une dépendance non plus. Étape 1. Référence : [conception](../KODJO-Conception-programmes-phases-paliers-2026-12-04.md).
+
+### RM-280 — Planification par palier (D-652, 04/12/2026)
+
+La fréquence, les jours, l'heure et les autres paramètres de planification éligibles peuvent varier d'un palier à l'autre. Si la date de passage est connue, l'Agenda applique par anticipation la planification du palier suivant ; sinon, les occurrences futures et leurs rappels sont recalculés à l'activation. Les occurrences passées et commencées sont conservées. Ancrage de la répétition, exceptions devenues incompatibles et rang de rotation : À CLARIFIER (conception, § 7). Référence : [conception](../KODJO-Conception-programmes-phases-paliers-2026-12-04.md).
+
+### RM-281 — Séance de référence et paliers (D-653, 04/12/2026)
+
+Les valeurs des paliers priment sur la référence, premier palier compris. Les paramètres non suivis suivent la référence pour les occurrences futures. Un changement de référence d'un paramètre suivi est signalé (matrice, routine, programme) ; l'utilisateur conserve ou aligne explicitement les cellules choisies, jamais automatiquement. Une incompatibilité (élément supprimé, format changé, mouvement hors famille) est résolue avant l'exécution concernée, ou l'exécution sans le paramètre est confirmée et tracée. Une exécution en cours n'est pas touchée. Référence : [conception](../KODJO-Conception-programmes-phases-paliers-2026-12-04.md).
+
+### RM-282 — Franchissement d'un palier (D-655, 04/12/2026)
+
+Condition par palier, une règle commune proposée par défaut : à la main ; après N jours ou semaines depuis l'activation ; après N occurrences complétées à ce palier (partielles, arrêtées, manquées et supprimées exclues ; comptage par occurrence). « Me demander de confirmer » laisse le palier actif jusqu'à confirmation. Un palier est « franchi », jamais « validé ». Le dernier palier a une condition ; sinon sa prescription s'applique jusqu'à la fin de la routine. Revenir à un palier antérieur est toujours possible, sans réécrire le passé. Activations, franchissements, confirmations, retours, alignements et exécutions sans paramètre incompatible sont historisés avec date, origine et auteur. Référence : [conception](../KODJO-Conception-programmes-phases-paliers-2026-12-04.md).
+
+### RM-283 — Démarrage différé d'une routine (D-655, 04/12/2026)
+
+Une routine peut démarrer à une date, à la main, à la fin effective d'une autre routine, ou au franchissement d'un palier choisi d'une autre routine. En attente, elle ne génère aucun créneau confirmé ; le Plan et le Journal l'affichent « En attente de … ». L'événement fixe sa date de début. Les dépendances circulaires sont refusées ; une dépendance vers un palier supprimé ou une routine inactive est signalée. Référence : [conception](../KODJO-Conception-programmes-phases-paliers-2026-12-04.md).
