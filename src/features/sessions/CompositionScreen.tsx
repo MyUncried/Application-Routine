@@ -56,6 +56,7 @@ import {
   envelopeCandidates,
   envelopeSpanReach,
   layoutCircuitCountOutcome,
+  nestedFormatEntry,
   layoutCycleCountOutcome,
   prepareLayoutNatureChange,
   CIRCUIT_RECOVERY_SECONDS_MAX,
@@ -3023,7 +3024,7 @@ export function CompositionScreen({ sessionId = null, modal = false }: Compositi
         // dans les boîtes courantes — la place ouverte suit son bas, ses cartes ne reçoivent aucune
         // translation ; l'aperçu ne change pas à chaque mesure. La destination sous le doigt est
         // recalculée à la fin du déploiement (`finishLayoutExpansionRef`).
-        const candidates = layoutDropCandidates(layout, current.source, layoutBoxesRef.current, (exercise) => exercise.id, layoutContainerGap, stopPoints, isFixedPassageExercise, fixedPassageRoleOf);
+        const candidates = layoutDropCandidates(layout, current.source, layoutBoxesRef.current, (exercise) => exercise.id, layoutContainerGap, stopPoints, isFixedPassageExercise, fixedPassageRoleOf, (cardId, circuitId) => cardEntersCircuit(draftRef.current, cardId, circuitId));
         const end = circuitEndDrop(candidates, current.expandingCircuitId);
         if (end !== null) current.target = end;
         return;
@@ -3034,13 +3035,13 @@ export function CompositionScreen({ sessionId = null, modal = false }: Compositi
       const slot =
         current.stopPointId === undefined && current.source.kind === "EXERCISE" && layoutCollapsedRef.current.size > 0
           ? resolveDropOverCollapsedCircuits(
-              layoutDropCandidates(layout, current.source, layoutBoxesRef.current, (exercise) => exercise.id, layoutContainerGap, stopPoints, isFixedPassageExercise, fixedPassageRoleOf),
+              layoutDropCandidates(layout, current.source, layoutBoxesRef.current, (exercise) => exercise.id, layoutContainerGap, stopPoints, isFixedPassageExercise, fixedPassageRoleOf, (cardId, circuitId) => cardEntersCircuit(draftRef.current, cardId, circuitId)),
               pointerY,
               layoutCollapsedRef.current.keys(),
               layoutBoxesRef.current,
               current.shifts?.shifts ?? null,
             )
-          : resolveLayoutDrop(layout, current.source, pointerY, layoutBoxesRef.current, (exercise) => exercise.id, layoutContainerGap, stopPoints, isFixedPassageExercise, fixedPassageRoleOf);
+          : resolveLayoutDrop(layout, current.source, pointerY, layoutBoxesRef.current, (exercise) => exercise.id, layoutContainerGap, stopPoints, isFixedPassageExercise, fixedPassageRoleOf, (cardId, circuitId) => cardEntersCircuit(draftRef.current, cardId, circuitId));
       if (!(sameLayoutDrop(slot, current.target) && slot?.lineY === current.target?.lineY)) current.target = slot;
       // Lecture la plus prudente du constat (« l'arrêt d'une carte ») : une carte d'Exercice seulement,
       // pas un Point d'arrêt saisi (À CLARIFIER, spec-recette-2-corrections-composition.md).
@@ -3450,7 +3451,7 @@ export function CompositionScreen({ sessionId = null, modal = false }: Compositi
       const highest = layoutHighestLanding(
         layoutBoxesRef.current,
         current.lifted,
-        layoutDropCandidates(layout, current.source, layoutBoxesRef.current, (exercise) => exercise.id, layoutContainerGap, stopPoints, isFixedPassageExercise, fixedPassageRoleOf),
+        layoutDropCandidates(layout, current.source, layoutBoxesRef.current, (exercise) => exercise.id, layoutContainerGap, stopPoints, isFixedPassageExercise, fixedPassageRoleOf, (cardId, circuitId) => cardEntersCircuit(draftRef.current, cardId, circuitId)),
       );
       const shown = highest === null ? translationY : Math.max(translationY, highest - current.sourceTop);
       retargetLayoutDrag(current, shown);
@@ -8336,7 +8337,6 @@ function CompositionActivityRow({
         </>
       ) : null}
 
-      {/*
       {/* D-642 (DSF §5 ; Hermann, 03/12/2026 : « Oui, dépliage en place ») : carte dépliée dans la liste, sans feuille ni voile ; le
           contenu commence à l'abscisse du texte des cartes, le rail passe à sa gauche. */}
       {/* Hermann, 03/12/2026 : « Exercice libre : carte repliée : elle doit englober le déroulé, la couleur de fond de la carte et du
@@ -8389,6 +8389,7 @@ function CompositionActivityRow({
       ) : null}
       </Animated.View>
 
+      {/*
        * Rangée sous l'occurrence, en placement seulement (story 5.3) : emplacement de point d'arrêt
        * à l'écart de la zone sous la carte (`slotGap`). PRE-6 story 6.2 (D-441) : hors placement,
        * le Point d'arrêt est une rangée autonome de la séquence (`StopPointRow`), hors du bloc.
@@ -9497,14 +9498,36 @@ function LayoutCircuitCard({
 function LayoutNestedFormatCard({
   anchor,
   card,
+  rail,
   context,
+  cardsFrameY,
 }: {
   anchor: SessionDraftExercise;
   card: StructureCircuit<SessionDraftExercise>;
+  rail: SequenceRailContext;
   context: LayoutRenderContext;
+  cardsFrameY: number | null;
 }) {
   const motion = useLayoutCardMotion(anchor.id, context);
   const swipeX = useRef(new Animated.Value(0)).current;
+  // D-631 (étape 4, Hermann : « Oui » au glisser d'une carte de format dans et hors d'un Circuit) : la carte est saisie comme une
+  // carte du Circuit, par son ancre (`moveLayoutItem` déplace la carte entière) ; mesure, décalage de l'aperçu et translation du doigt
+  // des cartes de Circuit.
+  const { drag } = context;
+  const source = useMemo<LayoutItemRef>(() => ({ kind: "EXERCISE", id: anchor.id }), [anchor.id]);
+  const [motionY, setMotionY] = useMeasuredValue(0, context.lift !== null);
+  const onMotionLayout = useCallback((event: LayoutChangeEvent) => setMotionY(event.nativeEvent.layout.y), [setMotionY]);
+  const onBoxLayout = useReportedBox(layoutItemKey(source), cardsFrameY === null ? null : cardsFrameY + motionY, drag?.reportBox, context.lift !== null);
+  const gesture = useBlockDragGesture({
+    onStart: () => drag?.onStart(source) ?? false,
+    onMove: (translationY) => drag?.onMove(translationY),
+    onEnd: (translationY) => drag?.onEnd(translationY),
+    onCancel: (translationY) => drag?.onCancel(translationY),
+    autoScroll: context.autoScroll,
+  });
+  const isDragged = drag?.source?.kind === "EXERCISE" && drag.source.id === anchor.id;
+  const shift = rail.shiftOf(layoutItemKey(source));
+  const translateY = useMemo(() => Animated.add(shift, gesture.translation), [gesture.translation, shift]);
   const model = card.originModel as FormatModelKey;
   const expanded = context.inlineFormatFor(card.id);
   const testID = `composition-layout-nested-format-${card.id}`;
@@ -9525,8 +9548,13 @@ function LayoutNestedFormatCard({
           },
         };
   return (
-    <CardMotionBlock mode={motion.mode} gap={CIRCUIT_GAP} onDone={motion.onDone} testID={`composition-layout-card-motion-${anchor.id}`}>
-      <View style={styles.formatCardOutset} testID={testID}>
+    <CardMotionBlock mode={motion.mode} gap={CIRCUIT_GAP} onDone={motion.onDone} onLayout={onMotionLayout} testID={`composition-layout-card-motion-${anchor.id}`}>
+      <Animated.View
+        {...gesture.handlers}
+        onLayout={onBoxLayout}
+        style={[styles.formatCardOutset, { transform: [{ translateY }] }, isDragged ? styles.dragElevated : null]}
+        testID={testID}
+      >
         <FormatCard
           model={model}
           title={card.name ?? circuitDisplayTitle(card) ?? formatModelName(model, card.exercises.length)}
@@ -9538,6 +9566,8 @@ function LayoutNestedFormatCard({
             if (actions.revealedId === card.id) actions.onReveal(null);
             else context.onToggleFormat(card.id);
           }}
+          // Réponse A de Hermann (04/12/2026) : une carte de format dépliée se replie dès qu'on la saisit, puis se déplace repliée.
+          {...(drag !== null ? { onLongPress: () => grabFormatCard(expanded !== undefined, () => context.onToggleFormat(card.id), gesture.begin) } : {})}
           timeline={
             context.view === "TIMELINE" ? (
               <CircuitFormatTimeline circuit={card} testID={`${testID}-timeline`} containerStyle={[styles.formatCardTimeline, { backgroundColor: formatModelLightColor(model) }]} />
@@ -9569,9 +9599,23 @@ function LayoutNestedFormatCard({
         >
           {expanded}
         </FormatCard>
-      </View>
+      </Animated.View>
     </CardMotionBlock>
   );
+}
+
+/**
+ * Réponse A de Hermann (04/12/2026, carte voisine cachée par une carte de format dépliée pendant un déplacement) : « au moment de la
+ * saisir, replier la carte de format dépliée, comme un Circuit déployé ». Dépliée : repliée d'abord, saisie deux images plus tard
+ * (mesures de la carte repliée reportées) ; repliée : saisie tout de suite.
+ */
+function grabFormatCard(expanded: boolean, fold: () => void, begin: () => void): void {
+  if (!expanded) {
+    begin();
+    return;
+  }
+  fold();
+  requestAnimationFrame(() => requestAnimationFrame(begin));
 }
 
 /** PRE-9 B.2 : nom d'un Circuit dans le mode enveloppe — « le circuit », ou « le circuit A » (ARB-13). */
@@ -10151,7 +10195,15 @@ function LayoutCircuitBlock({
             }}
             accessibilityLabel={circuit.name ?? circuitDisplayTitle(circuit) ?? strings.screens.composition.circuit.title}
             // Recette du 04/11 : déplié (rangée inerte), l'appui long hors des cibles de l'en-tête saisit le bloc, comme sa surface.
-            {...(drag !== null && !ghost ? { onLongPress: () => surfaceGrabRef.current() } : {})}
+            // Réponse A de Hermann (04/12/2026) : une carte de format dépliée se replie dès qu'on la saisit.
+            {...(drag !== null && !ghost
+              ? {
+                  onLongPress: () =>
+                    formatModel !== null
+                      ? grabFormatCard(expandedFormat !== undefined, () => context.onToggleFormat(circuit.id), () => surfaceGrabRef.current())
+                      : surfaceGrabRef.current(),
+                }
+              : {})}
             testID={`${testID}-swipe`}
           >
             {children}
@@ -10190,7 +10242,10 @@ function LayoutCircuitBlock({
               if (context.circuitActions.revealedId === circuit.id) context.circuitActions.onReveal(null);
               else context.onToggleFormat(circuit.id);
             }}
-            {...(drag !== null && !ghost ? { onLongPress: () => surfaceGrabRef.current() } : {})}
+            // Réponse A de Hermann (04/12/2026) : la carte dépliée se replie dès qu'on la saisit.
+            {...(drag !== null && !ghost
+              ? { onLongPress: () => grabFormatCard(expandedFormat !== undefined, () => context.onToggleFormat(circuit.id), () => surfaceGrabRef.current()) }
+              : {})}
             // D-641 (Figma `13531:24258` / `13635:24341`) : barre de déroulé sur la carte en mode « Déroulé ».
             timeline={
               context.view === "TIMELINE" && !ghost ? (
@@ -10315,7 +10370,14 @@ function LayoutCircuitBlock({
             />,
             // D-631 (étape 4) : l'ancre d'un format posé dans le Circuit est rendue par la carte de ce format.
             nestedFormatAnchoredBy(circuit, exercise) !== null && isFormatModelKey(nestedFormatAnchoredBy(circuit, exercise)!.originModel ?? null) ? (
-              <LayoutNestedFormatCard key={exercise.id} anchor={exercise} card={nestedFormatAsCircuit(nestedFormatAnchoredBy(circuit, exercise)!)} context={context} />
+              <LayoutNestedFormatCard
+                key={exercise.id}
+                anchor={exercise}
+                card={nestedFormatAsCircuit(nestedFormatAnchoredBy(circuit, exercise)!)}
+                rail={rail}
+                context={context}
+                cardsFrameY={cardsFrameY}
+              />
             ) : (
             <LayoutCircuitCard
               key={exercise.id}
@@ -11007,6 +11069,22 @@ const ENVELOPE_FRAME_BORDER_WIDTH = 2;
 const LAYOUT_CIRCUIT_IN_CYCLE_OUTSET = CIRCUIT_OUTSET;
 const LAYOUT_CYCLE_GAP = CIRCUIT_GAP;
 /** Recette n° 2 du 31/10 : écart entre les membres d'un conteneur (place ouverte ou refermée par l'aperçu). */
+/**
+ * D-631 (étape 4, Hermann, 04/12/2026) : la carte de format `cardId` (posée au niveau Séance ou Cycle) peut-elle être déposée dans le
+ * Circuit `circuitId` ? Règle générale du domaine (`nestedFormatEntry`, nature du format) ; jamais dans une autre carte, ni dans un
+ * circuit alterné pour un objet Format (D-620).
+ */
+function cardEntersCircuit(draft: SessionDraft, cardId: string, circuitId: string): boolean {
+  if (draft.structure === undefined) return false;
+  const circuits = structureCircuits(draft.structure);
+  const card = circuits.find((circuit) => circuit.id === cardId);
+  const target = circuits.find((circuit) => circuit.id === circuitId);
+  if (card === undefined || target === undefined) return false;
+  if ((target.originModel ?? null) !== null || (target.format ?? null) !== null) return false;
+  const entry = nestedFormatEntry(draft, card);
+  return entry === "EXERCISE" || (entry === "FORMAT" && target.nature === "TOURS");
+}
+
 /** Recette iPhone n° 3 du 03/11/2026 : buy-in / buy-out (« Passage = Une fois »), fixés en tête ou en fin de leur Circuit porteur. */
 function isFixedPassageExercise(exercise: SessionDraftExercise): boolean {
   return isSinglePassage(exercise.format);
@@ -11645,6 +11723,10 @@ const styles = StyleSheet.create({
   // « Composer une séance / Modifier une séance — Réorganisation »). Sans cela, tout ce qui suit descendait de 4 alors que la géométrie figée du geste
   // (`originLayout`), les décalages (`resolveDragShifts`), le rail (`resolveRailLinks`) et le fond
   // du Circuit comptent la hauteur de repos : trou de 4 dans le rail pendant le glisser.
+  // Recette du 04/12/2026 (remarque p) : zones prolongeant la carte soulevée, à la largeur de la carte soulevée.
+  cardExtensionDragged: {
+    marginHorizontal: -dimensions.compositionActivityRow.widthDelta / 2,
+  },
   activityBlockDragged: {
     // D-511 (08/11/2026) : la carte au repos a un liseré de 0,5 ; l'état soulevé garde son contour de 1.
     borderWidth: OCCURRENCE_CARD_BORDER_WIDTH,
@@ -11722,10 +11804,6 @@ const styles = StyleSheet.create({
   boundaryRowSecondaryLine: {
     ...type.caption,
     color: colors.textSecondary,
-  },
-  // Recette du 04/12/2026 (remarque p) : zones prolongeant la carte soulevée, à la largeur de la carte soulevée.
-  cardExtensionDragged: {
-    marginHorizontal: -dimensions.compositionActivityRow.widthDelta / 2,
   },
   // R4-12 : conteneur Circuit, déborde de `inset` de chaque côté du contenu
   // (`marginHorizontal: -inset`), sans largeur codée en dur. REWORK07B : il

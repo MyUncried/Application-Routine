@@ -23,7 +23,8 @@ import {
 } from "./layoutStopPoints";
 import type { SessionDraft } from "./SessionDraft";
 import type { TourBoundaryChoice } from "./StopPoint";
-import type { SessionStructure, StructureCircuit, StructureCycle, StructureCycleMember, StructureElement, StructureStopPointLocation } from "./structure";
+import { circuitAsNestedFormat, nestedFormatAsCircuit, nestedFormatById } from "./nestedFormats";
+import type { SessionStructure, StructureCircuit, StructureCycle, StructureCycleMember, StructureElement, StructureNestedFormat, StructureStopPointLocation } from "./structure";
 
 type Layout = SessionStructure<string, StructureStopPointLocation>;
 
@@ -62,6 +63,15 @@ export function detach(layout: Layout, source: LayoutItemRef): { readonly layout
   const location = layoutItemLocation(layout, source);
   let node: Detached | null = null;
   const fromCircuit = (circuit: StructureCircuit<string>): StructureCircuit<string> => {
+    // D-631 (étape 4) : une carte de format posée dans ce Circuit en sort avec tous ses mouvements (son ancre retirée).
+    const card = source.kind === "CIRCUIT" ? nestedFormatById(circuit, source.id) : null;
+    if (card !== null) {
+      const nested = card as StructureNestedFormat<string>;
+      node = { kind: "CIRCUIT", circuit: nestedFormatAsCircuit(nested) };
+      const formats = (circuit.formats ?? []).filter((item: StructureNestedFormat<string>) => item.id !== source.id);
+      const { formats: _formats, ...rest } = circuit;
+      return { ...rest, exercises: circuit.exercises.filter((id) => id !== nested.exercises[0]), ...(formats.length > 0 ? { formats } : {}) };
+    }
     if (source.kind !== "EXERCISE" || !circuit.exercises.includes(source.id)) return circuit;
     node = { kind: "EXERCISE", id: source.id };
     return { ...circuit, exercises: circuit.exercises.filter((id) => id !== source.id) };
@@ -117,8 +127,14 @@ export function insertAt<T>(items: readonly T[], index: number, item: T): T[] {
   return [...items.slice(0, at), item, ...items.slice(at)];
 }
 
+/**
+ * D-631 (étape 4) : entrée d'une carte de format dans un Circuit — `FORMAT` (objet Format : ancre + carte), `EXERCISE` (circuit
+ * standard à un mouvement : son mouvement seul), `null` (refusée : un circuit ne contient jamais un autre circuit).
+ */
+export type CardEntry = (card: StructureCircuit<string>) => "FORMAT" | "EXERCISE" | null;
+
 /** Insère le nœud à la destination ; `null` si le conteneur est absent ou si l'imbrication est interdite (D-451). */
-export function attach(layout: Layout, node: Detached, destination: LayoutDestination): Layout | "NESTING" | null {
+export function attach(layout: Layout, node: Detached, destination: LayoutDestination, cardEntry?: CardEntry): Layout | "NESTING" | null {
   const { container, index } = destination;
   const afterStopPoints = destination.afterStopPoints === true;
   switch (container.kind) {
@@ -147,12 +163,25 @@ export function attach(layout: Layout, node: Detached, destination: LayoutDestin
       return size === null ? null : { elements, stopPoints: stopPointsAfterInsertion(layout.stopPoints, container, clampIndex(index, size), afterStopPoints) };
     }
     case "CIRCUIT": {
-      if (node.kind !== "EXERCISE") return "NESTING";
+      // D-631 (étape 4) : une carte de format admise entre (jamais dans un circuit alterné, D-620) ; tout autre circuit : refus existant.
+      const entry = node.kind === "CIRCUIT" && cardEntry !== undefined ? cardEntry(node.circuit) : null;
+      if (node.kind === "CYCLE" || (node.kind === "CIRCUIT" && entry === null)) return "NESTING";
       let size: number | null = null;
+      let refused = false;
       const into = (circuit: StructureCircuit<string>): StructureCircuit<string> => {
         if (circuit.id !== container.id) return circuit;
         size = circuit.exercises.length;
-        return { ...circuit, exercises: insertAt(circuit.exercises, index, node.id) };
+        if (node.kind === "EXERCISE") return { ...circuit, exercises: insertAt(circuit.exercises, index, node.id) };
+        const card = node.circuit;
+        // Une carte de format ne contient que des mouvements : aucune carte n'entre dans une carte (Circuit d'origine format).
+        const isCard = (circuit.originModel ?? null) !== null || (circuit.format ?? null) !== null;
+        if (isCard || (entry === "FORMAT" && circuit.nature !== "TOURS")) {
+          refused = true;
+          return circuit;
+        }
+        const anchor = card.exercises[0]!;
+        const formats = entry === "FORMAT" ? [...(circuit.formats ?? []), circuitAsNestedFormat(card)] : (circuit.formats ?? []);
+        return { ...circuit, exercises: insertAt(circuit.exercises, index, anchor), ...(formats.length > 0 ? { formats } : {}) };
       };
       const elements = layout.elements.map((element): StructureElement<string> => {
         switch (element.kind) {
@@ -174,6 +203,7 @@ export function attach(layout: Layout, node: Detached, destination: LayoutDestin
           }
         }
       });
+      if (refused) return "NESTING";
       return size === null ? null : { elements, stopPoints: stopPointsAfterInsertion(layout.stopPoints, container, clampIndex(index, size), afterStopPoints) };
     }
     default: {
@@ -268,7 +298,9 @@ export function withSettledStopPoints<R extends { readonly status: string }>(
 /** Emplacement actuel d'un élément : son conteneur et son rang. */
 export function layoutItemLocation(layout: Pick<Layout, "elements">, source: LayoutItemRef): LayoutDestination | null {
   const inCircuit = (circuit: StructureCircuit<string>): LayoutDestination | null => {
-    const index = source.kind === "EXERCISE" ? circuit.exercises.indexOf(source.id) : -1;
+    // D-631 (étape 4) : une carte de format posée dans le Circuit est au rang de son ancre.
+    const card = source.kind === "CIRCUIT" ? nestedFormatById(circuit, source.id) : null;
+    const index = source.kind === "EXERCISE" ? circuit.exercises.indexOf(source.id) : card !== null ? circuit.exercises.indexOf((card as StructureNestedFormat<string>).exercises[0]!) : -1;
     return index < 0 ? null : { container: { kind: "CIRCUIT", id: circuit.id }, index };
   };
   for (const [at, element] of layout.elements.entries()) {

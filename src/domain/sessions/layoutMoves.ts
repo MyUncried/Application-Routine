@@ -43,7 +43,7 @@ import type { CircuitLoss } from "./circuit";
 import { circuitAtMemberLimit, entryExceedsMemberLimit } from "./circuitMemberLimit";
 import { copyCircuitReserveEntry } from "./circuitMembership";
 import { duplicateActivity } from "./composition";
-import { circuitOfExercise, currentLayout, settleLayoutCircuitMembership, withLayout, type LayoutCircuitMembershipSettlement } from "./layoutOperations";
+import { circuitOfExercise, currentLayout, nestedFormatEntry, settleLayoutCircuitMembership, withLayout, type LayoutCircuitMembershipSettlement } from "./layoutOperations";
 import { memberRemovalBlock, zonesOrdered } from "./circuitRoles";
 import { circuitRoleOf, isSinglePassage, type CircuitRole } from "./formats";
 import {
@@ -71,7 +71,7 @@ import {
 } from "./layoutTree";
 import type { SessionDraft, SessionDraftExercise } from "./SessionDraft";
 import type { TourBoundaryChoice } from "./StopPoint";
-import type { SessionStructure, StructureCircuit, StructureStopPointLocation } from "./structure";
+import { structureCircuits, type SessionStructure, type StructureCircuit, type StructureStopPointLocation } from "./structure";
 
 export { layoutItemLocation } from "./layoutTree";
 export type { LayoutContainerRef, LayoutDestination, LayoutItemRef } from "./layoutTree";
@@ -233,6 +233,12 @@ export function moveLayoutItem(
   control: LayoutDropControl = neutralDropControl,
 ): LayoutItemMoveOutcome {
   const layout = currentLayout(draft, newContainerId);
+  // D-631 (étape 4) : une carte de format posée dans un Circuit est saisie à l'écran par son ancre ; c'est la carte entière qui se
+  // déplace.
+  if (source.kind === "EXERCISE") {
+    const card = structureCircuits(layout).flatMap((circuit) => (circuit.formats ?? []).filter((nested) => nested.exercises[0] === source.id))[0];
+    if (card !== undefined) return moveLayoutItem(draft, { kind: "CIRCUIT", id: card.id }, destination, newContainerId, control);
+  }
   const detached = detach(layout, source);
   if (detached === null || (source.kind === "EXERCISE" && !draft.exercises.some((exercise) => exercise.id === source.id))) {
     return { status: "REFUSED", reason: "NOT_FOUND" };
@@ -255,7 +261,8 @@ export function moveLayoutItem(
     const block = leaves ? memberRemovalBlock(draft, layout, source.id) : null;
     if (block !== null) return { status: "REFUSED", reason: block };
   }
-  const attached = attach(detached.layout, detached.node, destination);
+  // D-631 (étape 4) : une carte de format entre dans un Circuit selon la règle générale (nature du format, jamais son nom).
+  const attached = attach(detached.layout, detached.node, destination, (card) => nestedFormatEntry(draft, card));
   if (attached === "NESTING") return { status: "REFUSED", reason: "NESTING" };
   if (attached === null) return { status: "REFUSED", reason: "NOT_FOUND" };
   const { layout: moved, removed } = pruneEmpty(attached);

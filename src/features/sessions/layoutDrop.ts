@@ -134,6 +134,11 @@ export function layoutDropCandidates<E>(
    * `roleOf`, règle positionnelle d'origine.
    */
   roleOf?: (exercise: E, index: number) => CircuitRole,
+  /**
+   * D-631 (étape 4, Hermann, 04/12/2026) : la carte de format saisie (`source` Circuit) entre-t-elle dans le Circuit `circuitId` ?
+   * Règle générale du domaine (`nestedFormatEntry`, nature du format). Absent : aucun Circuit n'accueille un Circuit (D-451).
+   */
+  cardEnters?: (cardId: string, circuitId: string) => boolean,
 ): readonly LayoutDropTarget[] {
   const candidates: LayoutDropTarget[] = [];
   const bottom = (box: LayoutBox) => box.top + box.height;
@@ -205,7 +210,7 @@ export function layoutDropCandidates<E>(
   };
 
   const circuitCandidates = (circuit: StructureCircuit<string>) => {
-    if (source.kind !== "EXERCISE") return;
+    if (source.kind !== "EXERCISE" && !(source.kind === "CIRCUIT" && cardEnters !== undefined && cardEnters(source.id, circuit.id))) return;
     const header = boxes.get(layoutHeaderKey("CIRCUIT", circuit.id));
     const block = boxes.get(layoutItemKey({ kind: "CIRCUIT", id: circuit.id }));
     const head = header === undefined ? null : bottom(header) + LAYOUT_DROP_EDGE_INSET;
@@ -329,8 +334,10 @@ export function resolveLayoutDrop<E>(
   stopPoints: readonly LayoutDropStopPoint[] = [],
   singlePassage?: (exercise: E) => boolean,
   roleOf?: (exercise: E, index: number) => CircuitRole,
+  /** D-631 (étape 4) : voir `layoutDropCandidates`. */
+  cardEnters?: (cardId: string, circuitId: string) => boolean,
 ): LayoutDropTarget | null {
-  return nearestLayoutDrop(layoutDropCandidates(layout, source, boxes, idOf, gapOf, stopPoints, singlePassage, roleOf), pointerY);
+  return nearestLayoutDrop(layoutDropCandidates(layout, source, boxes, idOf, gapOf, stopPoints, singlePassage, roleOf, cardEnters), pointerY);
 }
 
 /** Emplacement le plus proche de `pointerY` parmi `candidates` (à égalité, le premier). */

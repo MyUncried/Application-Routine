@@ -193,3 +193,58 @@ describe("D-631 — Circuit autour d'un format : créé, enregistré, relu, exé
 });
 
 
+
+import { moveLayoutItem } from "@/domain/sessions/layoutMoves";
+
+describe("D-631 — glisser une carte de format dans un Circuit et hors d'un Circuit", () => {
+  /** Séance : carte `key`, exercice libre « free », puis un Circuit standard de deux exercices. */
+  function withCircuit(key: FormatModelKey, count: number, answers: ModelAnswers = {}) {
+    const { draft, cardId, freeId } = withCard(key, count, answers);
+    const a = base(`ca-${sequence}`);
+    const b = base(`cb-${sequence}`);
+    let next = appendModelToDraft(draft, [{ kind: "EXERCISE", exercise: a }, { kind: "EXERCISE", exercise: b }], newId);
+    next = wrapSpansInContainers(next, [{ members: [{ kind: "EXERCISE", id: a.id }, { kind: "EXERCISE", id: b.id }] }], "CIRCUIT", newId);
+    const circuit = structureCircuits(next.structure!).find((item) => item.exercises.includes(a.id))!;
+    return { draft: next, cardId, freeId, circuitId: circuit.id, a: a.id, b: b.id };
+  }
+  const applied = (outcome: ReturnType<typeof moveLayoutItem>): SessionDraft => {
+    if (outcome.status !== "APPLIED") throw new Error(JSON.stringify(outcome.status === "REFUSED" ? outcome.reason : outcome.status));
+    return outcome.draft;
+  };
+
+  it.each<[string, FormatModelKey, number, ModelAnswers]>([
+    ["AMRAP à deux mouvements", "AMRAP", 2, { restBetweenBlocksSeconds: 0 }],
+    ["EMOM à un mouvement", "EMOM", 1, {}],
+  ])("%s : entre dans le Circuit au rang visé, en sort au niveau Séance, mouvements intacts", (_label, key, count, answers) => {
+    const { draft, cardId, circuitId, a, b } = withCircuit(key, count, answers);
+    const card = cardOf(draft, cardId);
+    const into = applied(moveLayoutItem(draft, { kind: "CIRCUIT", id: cardId }, { container: { kind: "CIRCUIT", id: circuitId }, index: 1 }, newId));
+    const circuit = structureCircuits(into.structure!).find((item) => item.id === circuitId)!;
+    expect(circuit.exercises).toEqual([a, card.exercises[0], b]);
+    expect(circuit.formats?.map((nested) => nested.id)).toEqual([cardId]);
+    expect(structureCircuits(into.structure!).some((item) => item.id === cardId)).toBe(false);
+    // Les mouvements gardent leur format (aucune sortie de format).
+    expect(into.exercises.filter((exercise) => card.exercises.includes(exercise.id)).map((exercise) => exercise.format?.key ?? null)).toEqual(
+      draft.exercises.filter((exercise) => card.exercises.includes(exercise.id)).map((exercise) => exercise.format?.key ?? null),
+    );
+    const out = applied(moveLayoutItem(into, { kind: "CIRCUIT", id: cardId }, { container: { kind: "SESSION" }, index: 0 }, newId));
+    expect(cardOf(out, cardId).exercises).toEqual(card.exercises);
+    expect(structureCircuits(out.structure!).find((item) => item.id === circuitId)!.exercises).toEqual([a, b]);
+    expect(structureCircuits(out.structure!).find((item) => item.id === circuitId)!.formats).toBeUndefined();
+    // Enregistrable et relu à l'identique.
+    expect(savedAndReread(into).reread.status).toBe("LOWERED");
+  });
+
+  it("Tabata à deux mouvements (circuit standard) : refus d'imbrication existant", () => {
+    const { draft, cardId, circuitId } = withCircuit("TABATA", 2);
+    expect(moveLayoutItem(draft, { kind: "CIRCUIT", id: cardId }, { container: { kind: "CIRCUIT", id: circuitId }, index: 0 }, newId)).toEqual({ status: "REFUSED", reason: "NESTING" });
+  });
+
+  it("une carte n'entre pas dans une autre carte de format", () => {
+    const first = withCard("EMOM", 2, { execution: "EACH_INTERVAL" });
+    const other = withCard("AMRAP", 1);
+    let draft = appendModelToDraft(first.draft, structureCircuits(other.draft.structure!).map((circuit) => ({ kind: "CIRCUIT" as const, circuit: { ...circuit, exercises: circuit.exercises.map((id) => other.draft.exercises.find((e) => e.id === id)!) } })), newId);
+    draft = { ...draft, exercises: [...draft.exercises] };
+    expect(moveLayoutItem(draft, { kind: "CIRCUIT", id: other.cardId }, { container: { kind: "CIRCUIT", id: first.cardId }, index: 0 }, newId)).toEqual({ status: "REFUSED", reason: "NESTING" });
+  });
+});

@@ -1026,7 +1026,11 @@ export function insertExerciseInLayout(
 
 /** Circuit de la disposition qui contient l'Exercice `exerciseId` (Cycles compris), s'il existe. */
 export function circuitOfExercise(layout: Pick<Layout, "elements"> | undefined, exerciseId: string): StructureCircuit<string> | undefined {
-  return layout === undefined ? undefined : structureCircuits(layout).find((circuit) => circuit.exercises.includes(exerciseId));
+  if (layout === undefined) return undefined;
+  // D-631 (étape 4) : le Circuit d'un mouvement d'une carte de format posée dans un Circuit est cette carte (cherchée en premier).
+  const circuits = structureCircuits(layout);
+  const cards = withNestedFormatCircuits(circuits).slice(circuits.length);
+  return [...cards, ...circuits].find((circuit) => circuit.exercises.includes(exerciseId));
 }
 
 /** Réglage de l'appartenance aux Circuits après une opération de Composition (voir `settleLayoutCircuitMembership`). */
