@@ -33,6 +33,7 @@ import type { VariantPlacement } from "@/features/activities/MovementResultCard"
 import { useActivityDefinitionService } from "@/features/activities/ActivityDefinitionServiceContext";
 import { MediaPreview, firstMediaPreviewSource, useMediaUriResolver } from "@/features/activities/MediaPreview";
 import { preloadPhotoThumbnails } from "@/features/activities/photoThumbnails";
+import { SELECTED_MOVEMENT_CARD_HEIGHT, SelectedMovementCard } from "@/features/activities/SelectedMovementCard";
 import { levelPastilleLabel } from "@/features/activities/MovementLevelMenu";
 import { importedMovementInfo, personalLibraryTitlesContaining } from "@/features/catalogue/importedMovements";
 import {
@@ -309,12 +310,24 @@ export function MovementCatalogueList({
      * Rendu du choix : case (`CHOICE`, D-508, Séance) ou carte sélectionnée (`HIGHLIGHT`, Bibliothèques personnelles,
      * Figma 12206:26333 : fond #EAEAFF, contour 1,5 bleu Kodjo, sans case). Absent : `CHOICE`.
      */
-    readonly appearance?: "CHOICE" | "HIGHLIGHT";
+    readonly appearance?: "CHOICE" | "HIGHLIGHT" | "SELECTED_MOVEMENT";
+    /**
+     * Recette iPhone du 04/12/2026 (cf2-modifier-mvts, Hermann : « La carte des mouvements sélectionnés est au bon format, la
+     * carte des mouvements du catalogue est à un ancien format (uniquement pour les format, c'est ok pour l'exercice libre) » ;
+     * « Cliquer sur la photo doit faire apparaître la fiche du mouvement ») : avec `SELECTED_MOVEMENT`, chaque carte de la liste
+     * est la carte partagée « Mouvement sélectionné » (`SelectedMovementCard`, celle des mouvements figés, du catalogue d'un
+     * format et de l'exercice libre) ; le toucher de sa photo appelle `onPhotoPress` (Fiche du mouvement), le reste de la carte
+     * garde son comportement (cocher, ou déplier une pile repliée).
+     */
+    readonly onPhotoPress?: (movementId: string) => void;
   };
 }) {
   const { state, reload, catalogue } = useMovementCatalogue(reloadToken);
   // PRE-9 A.2 (Q6) : en sélection, le filtre d'état est ramené à « Actifs » (défaut, Q2).
   const selecting = selection !== undefined;
+  // Recette du 04/12/2026 (cf2-modifier-mvts) : cartes « Mouvement sélectionné » (format) — feuilles et filet des piles à leur hauteur.
+  const selectedMovementCards = selection?.appearance === "SELECTED_MOVEMENT";
+  const cardHeight = selectedMovementCards ? SELECTED_MOVEMENT_CARD_HEIGHT : CARD_HEIGHT;
   const shownFilters = useMemo(
     () => (!selecting ? filters : { ...filters, statuses: new Set<MovementStatusFilter>() }),
     [filters, selecting],
@@ -1052,14 +1065,26 @@ export function MovementCatalogueList({
           nativeGesture
           testID={`movement-card-${id}`}
         >
-          <MovementCatalogueCard
-            entry={entry}
-            level={level}
-            selection={choosing && !highlight ? (selected ? "CHECKED" : "EMPTY") : "NONE"}
-            highlighted={(highlight && selected) || catalogueOptions.pileHighlighted === true}
-            inSession={inSession}
-            newState={newState}
-          />
+          {selectedMovementCards ? (
+            // Recette du 04/12/2026 (cf2-modifier-mvts) : carte partagée « Mouvement sélectionné », sans `onPress` propre — le
+            // toucher de la carte reste celui de la rangée (cocher, déplier) ; sa photo ouvre la Fiche du mouvement.
+            <SelectedMovementCard
+              movement={entry.movement}
+              levelRank={level?.rank ?? null}
+              selected={selected}
+              {...(selection?.onPhotoPress !== undefined ? { onPhotoPress: () => selection.onPhotoPress!(id) } : {})}
+              testID={`movement-card-selected-${id}`}
+            />
+          ) : (
+            <MovementCatalogueCard
+              entry={entry}
+              level={level}
+              selection={choosing && !highlight ? (selected ? "CHECKED" : "EMPTY") : "NONE"}
+              highlighted={(highlight && selected) || catalogueOptions.pileHighlighted === true}
+              inSession={inSession}
+              newState={newState}
+            />
+          )}
         </SwipeActionsRow>
         {choicesOpen ? (
           <SheetMotionView style={[styles.variantChoices, { width: actions.length * SWIPE_ACTION_WIDTH }]} testID={`movement-card-${id}-variant-choices`}>
@@ -1118,7 +1143,7 @@ export function MovementCatalogueList({
               <Reanimated.View
                 key={`leaf-${depth}`}
                 entering={reduceMotion || gestureQuiet ? undefined : leafEntering}
-                style={[styles.leaf, { top: depth * LEAF_STEP, left: depth * LEAF_INSET, right: depth * LEAF_INSET }]}
+                style={[styles.leaf, { top: depth * LEAF_STEP, left: depth * LEAF_INSET, right: depth * LEAF_INSET }, selectedMovementCards ? { height: cardHeight } : null]}
                 accessible={false}
                 importantForAccessibility="no"
                 testID={`movement-pile-${item.key}-leaf-${depth}`}
@@ -1136,7 +1161,11 @@ export function MovementCatalogueList({
             testID={`movement-pile-${item.key}-collapse`}
           >
             <View
-              style={[styles.rail, leaving ? { bottom: CARD_HEIGHT / 2 + memberStep } : joiningAt !== null ? { bottom: CARD_HEIGHT / 2 - memberStep } : null]}
+              style={[
+                styles.rail,
+                selectedMovementCards ? { top: cardHeight / 2, bottom: cardHeight / 2 } : null,
+                leaving ? { bottom: cardHeight / 2 + memberStep } : joiningAt !== null ? { bottom: cardHeight / 2 - memberStep } : null,
+              ]}
               testID={`movement-pile-${item.key}-rail`}
             />
           </Pressable>

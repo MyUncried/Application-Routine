@@ -22,6 +22,12 @@ import { useBodyZonesReferential } from "./useBodyZonesReferential";
  * Mode catalogue : carte choisie (`selected`).
  */
 const CARD_HEIGHT = 52;
+/**
+ * Recette iPhone du 04/12/2026 (cf2-modifier-mvts, Hermann : « la carte des mouvements du catalogue est à un ancien format
+ * (uniquement pour les formats) ») : hauteur de la carte, reprise par la liste du Catalogue des mouvements quand elle affiche
+ * cette carte (feuilles et filet des piles, `MovementCatalogueList`).
+ */
+export const SELECTED_MOVEMENT_CARD_HEIGHT = CARD_HEIGHT;
 const PHOTO = 44;
 const INSET = 4;
 const BORDER_COLOR = "#E3E5EB";

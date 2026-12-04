@@ -111,10 +111,29 @@ export function MovementSelectionScreen({ inSheet = false }: { readonly inSheet?
   const [pinnedAtOpening] = useState(() => (purpose !== null ? movementsPinnedForSelection() : null));
   useEffect(() => clearMovementsPinnedForSelection(), []);
   const replacing = pinnedAtOpening !== null;
+  /**
+   * Recette iPhone du 04/12/2026 (cf2-modifier-mvts, Hermann) — modale ouverte depuis un format (`purpose`) seulement :
+   * - « la carte des mouvements du catalogue est à un ancien format (uniquement pour les format, c'est ok pour l'exercice libre) » :
+   *   cartes de la liste = carte partagée « Mouvement sélectionné » (`SelectedMovementCard`, `appearance: "SELECTED_MOVEMENT"`),
+   *   celle des mouvements figés ;
+   * - « Cliquer sur la photo doit faire apparaître la fiche du mouvement » : photo d'une carte figée ou de la liste → Fiche du
+   *   mouvement (`/movement-sheet`), même chemin que le catalogue d'un format et l'exercice libre ;
+   * - « Il faut retirer le bouton d'action Annuler en bas de l'écran, car il existe déjà la croix en haut de la modale » : seule la
+   *   croix ferme. Hors format (« Utiliser un mouvement existant » de la Composition) : inchangé.
+   */
+  const fromFormat = purpose !== null;
+  const openMovementSheet = (movementId: string) => router.push({ pathname: "/movement-sheet", params: { movementId } });
   const { height: windowHeight } = useWindowDimensions();
   const [selected, setSelected] = useState<ReadonlyMap<string, Movement>>(new Map());
   // En modification, Catalogue relu une fois : mouvements de la section sélectionnés à l'ouverture (dans leur ordre), Niveaux des
   // cartes figées (comme la liste).
+  // Recette iPhone du 04/12/2026 (cf2-modifier-mvts, Hermann : « Appuyer sur un autre mouvement : il se positionne en dernière
+  // position des mouvements sélectionnés puis disparait » ; « Désélectionner un mouvement sélectionné ne le fait pas retourner dans
+  // le catalogue, il se resélectionne automatiquement ») : les deux constats reviennent à la sélection de l'ouverture réimposée
+  // après un toucher. Elle n'est donc posée qu'une fois (`seededRef`), sans écraser les touchers déjà faits ; une nouvelle lecture
+  // du Catalogue ne met plus à jour que les Niveaux des cartes figées. [Chaque lecture réimposait la sélection de l'ouverture
+  // (`setSelected(new Map(pinnedAtOpening…))`) — remplacé le 04/12/2026.]
+  const seededRef = useRef(false);
   const [catalogueEntries, setCatalogueEntries] = useState<readonly MovementCatalogueEntry[]>([]);
   useEffect(() => {
     if (pinnedAtOpening === null || catalogue === null) return undefined;
@@ -123,8 +142,12 @@ export function MovementSelectionScreen({ inSheet = false }: { readonly inSheet?
       (entries) => {
         if (cancelled) return;
         setCatalogueEntries(entries);
+        if (seededRef.current) return;
+        seededRef.current = true;
         const byId = new Map(entries.map((entry) => [entry.movement.id, entry.movement] as const));
-        setSelected(new Map(pinnedAtOpening.flatMap((id) => (byId.has(id) ? [[id, byId.get(id)!] as const] : []))));
+        const opening = pinnedAtOpening.flatMap((id) => (byId.has(id) ? [[id, byId.get(id)!] as const] : []));
+        // Touchers faits avant la lecture (liste déjà affichée) : gardés, après les mouvements de l'ouverture.
+        setSelected((current) => new Map([...opening, ...[...current].filter(([id]) => !pinnedAtOpening.includes(id))]));
       },
       (error: unknown) => console.error("Le catalogue des mouvements n'a pas pu être lu.", error),
     );
@@ -263,6 +286,7 @@ export function MovementSelectionScreen({ inSheet = false }: { readonly inSheet?
                 levelRank={entry.level?.rank ?? null}
                 selected
                 onPress={() => toggle(entry.movement)}
+                onPhotoPress={() => openMovementSheet(entry.movement.id)}
                 testID={`movement-selection-pinned-${entry.movement.id}`}
               />
             ))}
@@ -280,7 +304,13 @@ export function MovementSelectionScreen({ inSheet = false }: { readonly inSheet?
           onOpenMovement={() => undefined}
           onCreateVariant={() => undefined}
           {...(replacing ? { excludedIds: selectedIds } : {})}
-          selection={{ selectedIds, inSessionIds, onToggle: toggle, bottomInset: actionZone.scrollReserve }}
+          selection={{
+            selectedIds,
+            inSessionIds,
+            onToggle: toggle,
+            bottomInset: actionZone.scrollReserve,
+            ...(fromFormat ? { appearance: "SELECTED_MOVEMENT" as const, onPhotoPress: openMovementSheet } : {}),
+          }}
         />
       </View>
 
@@ -290,15 +320,18 @@ export function MovementSelectionScreen({ inSheet = false }: { readonly inSheet?
         contentStyle={styles.bottomAction}
         testID="movement-selection-bottom-action"
       >
-        <Pressable
-          onPress={() => router.back()}
-          accessibilityRole="button"
-          accessibilityLabel={tSelection.cancelAccessibilityLabel}
-          style={styles.cancelAction}
-          testID="movement-selection-cancel"
-        >
-          <Text style={styles.cancelLabel}>{tSelection.cancelAccessibilityLabel}</Text>
-        </Pressable>
+        {/* Recette du 04/12/2026 (cf2-modifier-mvts) : depuis un format, plus d'Annuler — la croix du haut ferme la modale. */}
+        {fromFormat ? null : (
+          <Pressable
+            onPress={() => router.back()}
+            accessibilityRole="button"
+            accessibilityLabel={tSelection.cancelAccessibilityLabel}
+            style={styles.cancelAction}
+            testID="movement-selection-cancel"
+          >
+            <Text style={styles.cancelLabel}>{tSelection.cancelAccessibilityLabel}</Text>
+          </Pressable>
+        )}
         <PrimaryActionButton
           label={addLabel}
           onPress={() => {

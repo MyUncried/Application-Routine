@@ -94,6 +94,7 @@ import {
   type LayoutItemRef,
   type LayoutStopPointMoveOutcome,
 } from "@/domain/sessions/layoutMoves";
+import { layoutItemLocation } from "@/domain/sessions/layoutTree";
 import {
   applyLayoutPlacementDraft,
   layoutPlacementConfirmation,
@@ -186,6 +187,7 @@ import {
   layoutItemKey,
   layoutStopBoxKey,
   resolveLayoutDrop,
+  nearestLayoutDrop,
   sameLayoutDrop,
   type LayoutBox,
   type LayoutDropStopPoint,
@@ -1755,7 +1757,11 @@ export function CompositionScreen({ sessionId = null, modal = false }: Compositi
     const placements = new Map<string, EnvelopeSpanPlacement>();
     for (const span of spans) {
       const reach = envelopeSpanReach(draft, container, span, spans);
-      const wide = span.members.some((member) => member.kind === "CIRCUIT");
+      // Recette du 04/12/2026 (remarque a de Hermann : « le périmètre en pointillé ne suit pas toujours fidèlement le cadre de l'élément
+      // sélectionnable, les bords gauche et droit dépassent ») : une carte de format a les bords d'une carte d'exercice (D-642) — elle
+      // n'élargit pas le périmètre. [Tout Circuit, carte de format comprise — remplacé.]
+      const formatCards = new Set(draft.structure === undefined ? [] : structureCircuits(draft.structure).filter((circuit) => isFormatModelKey(circuit.originModel ?? null)).map((circuit) => circuit.id));
+      const wide = span.members.some((member) => member.kind === "CIRCUIT" && !formatCards.has(member.id));
       const adjustable = reach !== null && reach.run.length > 1;
       // Recette iPhone n° 2 du 31/10/2026 (b4b-saisie, b6-enveloppe) : les unités du périmètre — ses
       // contenus et les Points d'arrêt qu'il contient (entre ses contenus ou à son bord) — portent
@@ -2270,6 +2276,11 @@ export function CompositionScreen({ sessionId = null, modal = false }: Compositi
     () => new Map((richLayout === null ? [] : structureCircuits(richLayout)).map((circuit) => [circuit.id, circuit])),
     [richLayout],
   );
+  /** Remarque c du 04/12/2026 : Circuits de la disposition lus par le geste en cours (carte de format ou non). */
+  const layoutCircuitByIdRef = useRef(layoutCircuitById);
+  useLayoutEffect(() => {
+    layoutCircuitByIdRef.current = layoutCircuitById;
+  });
   /**
    * PRE-9 B.1b (ARB-12) : Circuits repliés d'une disposition générale — identifiant → contenu (ses
    * Exercices) au moment du repli. État de l'écran seul, non persisté ; tous dépliés à l'ouverture.
@@ -2289,10 +2300,31 @@ export function CompositionScreen({ sessionId = null, modal = false }: Compositi
       return next;
     });
   }
-  /** Recette n° 2 du 31/10 (arrêt sur un Circuit replié) : repli lu par le geste en cours. */
-  const layoutCollapsedRef = useRef(layoutCollapsed);
+  /**
+   * Recette du 04/12/2026 (remarque c de Hermann : « déplacement d'un exercice libre dans un format (arrêt long sur le format) :
+   * l'exercice disparaît, il faut ouvrir le format pour le retrouver. Le format doit s'ouvrir à l'appui long pour laisser l'utilisateur le
+   * déposer en Buy in, en mouvement en boucle ou en buy-out » ; écart h du même jour : l'exercice libre déplacé près d'un format
+   * disparaît) — une carte de format (Circuit d'origine format, D-642) se comporte, pendant un déplacement, comme un Circuit replié :
+   * elle n'offre que sa fin, l'arrêt d'une carte sur elle l'ouvre (`LAYOUT_COLLAPSED_HOVER_DELAY_MS`) et ses mouvements sont alors
+   * montrés en cartes de la Composition, emplacements compris (zones buy-in, boucle, buy-out : règles de Rôle existantes). Formats
+   * ainsi ouverts : refermés à la fin du geste. État de l'écran seul.
+   */
+  const [formatDropOpen, setFormatDropOpen] = useState<ReadonlySet<string>>(() => new Set());
+  const effectiveLayoutCollapsed = useMemo(() => {
+    if (richLayout === null) return layoutCollapsed;
+    let next: Map<string, string> | null = null;
+    for (const circuit of structureCircuits(richLayout)) {
+      if (!isFormatModelKey(circuit.originModel ?? null) || formatDropOpen.has(circuit.id) || layoutCollapsed.has(circuit.id)) continue;
+      next ??= new Map(layoutCollapsed);
+      next.set(circuit.id, layoutContentKeyOf(circuit));
+    }
+    return next ?? layoutCollapsed;
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [formatDropOpen, layoutCollapsed, richLayout]);
+  /** Recette n° 2 du 31/10 (arrêt sur un Circuit replié) : repli lu par le geste en cours (cartes de format repliées comprises). */
+  const layoutCollapsedRef = useRef(effectiveLayoutCollapsed);
   useLayoutEffect(() => {
-    layoutCollapsedRef.current = layoutCollapsed;
+    layoutCollapsedRef.current = effectiveLayoutCollapsed;
   });
   /**
    * Recette du 06/11/2026 (t-depli, Hermann : « lorsqu'on clique sur Créer > Ajouter un cycle, la séance doit avoir ses circuits
@@ -2832,6 +2864,19 @@ export function CompositionScreen({ sessionId = null, modal = false }: Compositi
             model,
             scrollBy: durationScrollBy,
             setOverlay: setInlineOverlay,
+            // Recette du 04/12/2026 (remarque e de Hermann : « déplacement d'un exercice en dehors d'un format : ce n'est plus possible ») :
+            // une ligne du tableau portée au-delà du format en fait sortir le mouvement, posé juste avant ou juste après la carte — règle
+            // de sortie existante (D-622 : aucune confirmation, exercice libre). Le format déplié est refermé (son état local ne suit pas
+            // une modification venue d'ailleurs).
+            onMovementOut: (exerciseId, side) => {
+              const layout = currentDraftLayout(draftRef.current, () => Crypto.randomUUID());
+              const at = layoutItemLocation(layout, { kind: "CIRCUIT", id: circuitId });
+              if (at === null) return;
+              setInlineFormat(null);
+              runLayoutMove(() =>
+                moveLayoutItem(draftRef.current, { kind: "EXERCISE", id: exerciseId }, { container: at.container, index: side === "BEFORE" ? at.index : at.index + 1 }, () => Crypto.randomUUID(), LAYOUT_DROP_CONTROL),
+              );
+            },
           }}
         />
       </FormatModelDraftProvider>
@@ -3060,12 +3105,18 @@ export function CompositionScreen({ sessionId = null, modal = false }: Compositi
         // la place ouverte à la fin du Circuit et ce qui le suit portés par la mise en page ; puis,
         // déploiement terminé, la destination sous le doigt et ses décalages animés (registre).
         current.expandingCircuitId = hovered;
-        setLayoutCollapsed((collapsed) => {
-          if (!collapsed.has(hovered)) return collapsed;
-          const next = new Map(collapsed);
-          next.delete(hovered);
-          return next;
-        });
+        // Remarque c du 04/12/2026 : une carte de format s'ouvre en cartes de mouvements (tableau déplié refermé : un seul affichage).
+        if (isFormatModelKey(layoutCircuitByIdRef.current.get(hovered)?.originModel ?? null)) {
+          setInlineFormat((open) => (open === hovered ? null : open));
+          setFormatDropOpen((open) => (open.has(hovered) ? open : new Set(open).add(hovered)));
+        } else {
+          setLayoutCollapsed((collapsed) => {
+            if (!collapsed.has(hovered)) return collapsed;
+            const next = new Map(collapsed);
+            next.delete(hovered);
+            return next;
+          });
+        }
         layoutHoverTimerRef.current = setTimeout(
           () => {
             layoutHoverTimerRef.current = null;
@@ -3461,6 +3512,17 @@ export function CompositionScreen({ sessionId = null, modal = false }: Compositi
     },
     [refreshLayoutShifts, retargetLayoutDrag],
   );
+  /** Écart h du 04/12/2026 : destination du lâcher, sans la fin d'une carte de format restée repliée (voir `endLayoutDrag`). */
+  const withoutFoldedFormatDrop = useCallback((current: LayoutDragGesture, translationY: number): LayoutDropTarget | null => {
+    const aimed = current.target;
+    const layout = richLayoutRef.current;
+    if (aimed === null || layout === null || aimed.container.kind !== "CIRCUIT" || current.stopPointId !== undefined) return aimed;
+    const id = aimed.container.id;
+    if (!layoutCollapsedRef.current.has(id) || !isFormatModelKey(layoutCircuitByIdRef.current.get(id)?.originModel ?? null)) return aimed;
+    const candidates = layoutDropCandidates(layout, current.source, layoutBoxesRef.current, (exercise) => exercise.id, layoutContainerGap, layoutDropStopPointsOf(layout), isFixedPassageExercise, fixedPassageRoleOf, (cardId, circuitId) => cardEntersCircuit(draftRef.current, cardId, circuitId));
+    const others = candidates.filter((candidate) => candidate.container.kind !== "CIRCUIT" || !layoutCollapsedRef.current.has(candidate.container.id) || !isFormatModelKey(layoutCircuitByIdRef.current.get(candidate.container.id)?.originModel ?? null));
+    return nearestLayoutDrop(others, current.handleY + translationY);
+  }, []);
   const endLayoutDrag = useCallback(
     (translationY: number) => {
       moveLayoutDrag(translationY);
@@ -3473,7 +3535,9 @@ export function CompositionScreen({ sessionId = null, modal = false }: Compositi
       const settle = layoutSettleFor(current, translationY);
       // `dropTarget` : emplacement de dépose (B.4), à ne pas confondre avec la Cible d'une série
       // (garde PRE4-1.1/AC1 de `legacyModeConfinement`).
-      const dropTarget = current.target;
+      // Écart h du 04/12/2026 (« déplacer l'exercice libre […] le fait disparaître ») : lâché sur une carte de format encore repliée
+      // (avant son ouverture), l'exercice ne rentre pas dans le format caché — il prend l'emplacement admis le plus proche hors de lui.
+      const dropTarget = withoutFoldedFormatDrop(current, translationY);
       if (dropTarget === null) {
         settle.release();
         return;
@@ -3490,7 +3554,7 @@ export function CompositionScreen({ sessionId = null, modal = false }: Compositi
       }
       runLayoutMove(() => moveLayoutItem(draftRef.current, current.source, dropTarget, () => Crypto.randomUUID(), LAYOUT_DROP_CONTROL), settle);
     },
-    [autoScroll, clearLayoutHover, layoutSettleFor, moveLayoutDrag, runLayoutMove, runLayoutStopPointMove, setNativeScrollLock],
+    [autoScroll, clearLayoutHover, layoutSettleFor, moveLayoutDrag, runLayoutMove, runLayoutStopPointMove, setNativeScrollLock, withoutFoldedFormatDrop],
   );
   const cancelLayoutDrag = useCallback(
     (translationY = 0) => {
@@ -3504,6 +3568,10 @@ export function CompositionScreen({ sessionId = null, modal = false }: Compositi
     },
     [autoScroll, clearLayoutHover, layoutSettleFor, setNativeScrollLock],
   );
+  // Remarque c du 04/12/2026 : formats ouverts par l'arrêt d'une carte refermés une fois l'élément posé (ou revenu à sa place).
+  useEffect(() => {
+    if (layoutLift === null && formatDropOpen.size > 0) setFormatDropOpen(new Set());
+  }, [formatDropOpen, layoutLift]);
   /** Recette n° 2 : fin du retour (ou de la mise en place) de l'élément lâché — il rejoint la chaîne du rail. */
   useEffect(() => {
     if (layoutLift === null || layoutLift.phase !== "SETTLING") return undefined;
@@ -5294,7 +5362,7 @@ export function CompositionScreen({ sessionId = null, modal = false }: Compositi
             natureFocusRequests={layoutNatureFocus}
             onOutsidePress={handleCircuitOutsidePress}
             isChoicePending={pendingNatureChange !== null}
-            collapsed={layoutCollapsed}
+            collapsed={effectiveLayoutCollapsed}
             onToggleCollapsed={toggleLayoutCircuitCollapsed}
             bodyZonesReferential={bodyZonesReferential}
             categoriesReferential={categoriesReferential}
@@ -9251,8 +9319,8 @@ function LayoutSequence({ layout, panelRight, ...context }: LayoutSequenceProps)
                 target={{ kind: "CIRCUIT", id: element.circuit.id }}
                 name={layoutCircuitName(element.circuit.id, context.letters)}
                 testID={`composition-envelope-circuit-${element.circuit.id}`}
-                outset={CIRCUIT_OUTSET}
-                radius={CIRCUIT_RADIUS}
+                // Remarque a du 04/12/2026 : cadre d'une carte de format sur les bords de la carte (`formatCardOutset`), arrondi d'une carte.
+                {...envelopeFrameShapeOf(element.circuit, CIRCUIT_OUTSET)}
                 raised={raised}
               >
               <LayoutCircuitBlock
@@ -9552,7 +9620,10 @@ function LayoutNestedFormatCard({
       <Animated.View
         {...gesture.handlers}
         onLayout={onBoxLayout}
-        style={[styles.formatCardOutset, { transform: [{ translateY }] }, isDragged ? styles.dragElevated : null]}
+        // Recette du 04/12/2026 (Hermann : « quand on déplace un format dans un circuit, il rétrécit en largeur ») : dans un Circuit, la carte
+        // de format prend la largeur des cartes d'exercice voisines (liste du Circuit déjà élargie, `layoutCircuitCardsClip`). [Retrait
+        // `formatCardOutset` du niveau Séance, 4 de chaque côté — remplacé : 8 de moins que les cartes voisines.]
+        style={[{ transform: [{ translateY }] }, isDragged ? styles.dragElevated : null]}
         testID={testID}
       >
         <FormatCard
@@ -9935,7 +10006,10 @@ function LayoutCircuitBlock({
   // Recette iPhone n° 3 du 03/11/2026 (autres constats) : Circuit replié teinté comme ses cartes masquées.
   // Réponse 2 de Hermann du 07/11/2026 (EMOM) : un membre en dépassement d'intervalle teinte aussi le Circuit replié.
   const hasEmomOverflow = circuit.exercises.some((member) => context.emomOverflowIds.has(member.id));
-  const tone = isCollapsed ? collapsedCircuitTone(circuit.exercises, hasEmomOverflow) : null;
+  // Remarque c du 04/12/2026 : une carte de format est « repliée » tant qu'elle n'est pas ouverte pour une dépose — sans tonalité de
+  // Circuit replié (rendu de la carte inchangé).
+  const isFormatCard = isFormatModelKey(circuit.originModel ?? null);
+  const tone = isCollapsed && !isFormatCard ? collapsedCircuitTone(circuit.exercises, hasEmomOverflow) : null;
   // Recette iPhone du 26/11/2026 (soir, remarque a, Hermann : « composition de séance : colorer le cadre du circuit de la couleur du
   // format ») : aplat du Circuit issu d'un format (ou porteur d'un format) à la couleur du format — celle de sa zone de contexte et de
   // l'en-tête de la modale de ses exercices (`formatModelColors(…).background`, même règle que `formatTintModelOf`). Les tonalités
@@ -9954,7 +10028,8 @@ function LayoutCircuitBlock({
    */
   const collapsedNamesHeightRef = useRef(0);
   useLayoutEffect(() => {
-    if (isCollapsed && headerBottom !== null) collapsedNamesHeightRef.current = Math.max(0, headerBottom - CIRCUIT_PADDING_VERTICAL - rowHeight);
+    // Remarque c du 04/12/2026 : une carte de format n'a pas de ligne des noms.
+    if (isCollapsed && headerBottom !== null) collapsedNamesHeightRef.current = isFormatCard ? 0 : Math.max(0, headerBottom - CIRCUIT_PADDING_VERTICAL - rowHeight);
   });
   const onCircuitReveal = drag?.onCircuitReveal;
   /**
@@ -10348,7 +10423,9 @@ function LayoutCircuitBlock({
       {/* [Déroulé et format déplié sous l'en-tête du Circuit — déplacés le 03/12/2026 dans la carte de format (`FormatCard`).] */}
       {/* ARB-12 : Circuit replié — ses cartes sont masquées, le brouillon est inchangé. */}
       {/* Recette du 29/10 (obs-3 b) : dévoilement et repli animés (`useCircuitCardsReveal`). */}
-      {formatModel !== null || !reveal.mounted || circuit.exercises.length === 0 ? null : (
+      {/* Remarque c du 04/12/2026 : les mouvements d'une carte de format sont montrés en cartes quand elle est ouverte pour une dépose
+          (arrêt d'une carte sur elle) ; sinon, rien sous la carte (D-642). [`formatModel !== null` : jamais de cartes — remplacé.] */}
+      {(formatModel !== null && isCollapsed) || !reveal.mounted || circuit.exercises.length === 0 ? null : (
         <Reanimated.View
           // Hermann, 09/11/2026 : « Le seul bug restant est le déplaceme… » : une carte saisie de ce Circuit passe au-dessus de son en-tête.
           style={[styles.layoutCircuitCardsClip, reveal.style, raised && context.lift?.source.kind === "EXERCISE" ? styles.dragElevated : null]}
@@ -10662,8 +10739,7 @@ function LayoutCycleBlock({
               target={{ kind: "CIRCUIT", id: member.circuit.id }}
               name={layoutCircuitName(member.circuit.id, context.letters)}
               testID={`composition-envelope-circuit-${member.circuit.id}`}
-              outset={LAYOUT_CIRCUIT_IN_CYCLE_OUTSET}
-              radius={CIRCUIT_RADIUS}
+              {...envelopeFrameShapeOf(member.circuit, LAYOUT_CIRCUIT_IN_CYCLE_OUTSET)}
               raised={memberRaised}
             >
               <LayoutCircuitBlock
@@ -10927,6 +11003,14 @@ const COMPOSITION_ROW_GAP = SEQUENCE_GAP;
 // (débord de 16, colonne à 16 depuis A01) — remplacé.]
 const CARD_OUTSET = -spacing[4];
 const CIRCUIT_OUTSET = spacing[6];
+/**
+ * Remarque a du 04/12/2026 (Hermann : « le périmètre en pointillé ne suit pas toujours fidèlement le cadre de l'élément sélectionnable, les
+ * bords gauche et droit dépassent ») : débord et arrondi du cadre d'enveloppe d'un Circuit — ceux du Circuit, sauf pour une carte de format
+ * (D-642), rendue en retrait de la colonne comme une carte d'exercice (`formatCardOutset`) : cadre sur ses bords, arrondi d'une carte.
+ */
+function envelopeFrameShapeOf(circuit: { readonly originModel?: string | null }, circuitOutset: number): { readonly outset: number; readonly radius: number } {
+  return isFormatModelKey(circuit.originModel ?? null) ? { outset: CARD_OUTSET, radius: dimensions.standardCard.radius } : { outset: circuitOutset, radius: CIRCUIT_RADIUS };
+}
 // Arbitrage du même soir (« 10 dans le cycle ») : Cycle de bord à bord (débord de 16), son Circuit à 10 de son bord (et non 12 :
 // impossible sans rompre le rail), cartes à 20 du bord de l'écran.
 const CYCLE_OUTSET = spacing[16];

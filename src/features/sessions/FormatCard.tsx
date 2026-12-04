@@ -98,7 +98,10 @@ export function FormatCard({
       accessibilityLabel={`${title}, ${summary}, ${duration}`}
       accessibilityHint={expanded ? t.collapseHint : t.expandHint}
       accessibilityState={{ expanded }}
-      style={styles.row}
+      // Recette du 04/12/2026 (remarque g de Hermann : « Composition de séance, glisser gauche : il faut un espace entre la carte du format
+      // et le cadre des options ») : ligne glissée (`wrapRow`) teintée elle-même — l'écart qui la sépare des options découvre le fond, au
+      // lieu de la teinte immobile de la carte.
+      style={wrapRow === undefined ? styles.row : [styles.row, { backgroundColor: tint }]}
       testID={`${testID}-row`}
     >
       <FormatModelThumbnail model={model} testID={`${testID}-thumbnail`} />
@@ -141,7 +144,9 @@ export function FormatCard({
   return (
     // Hermann, 03/12/2026 (affichage) : « Lorsque la carte d'un format est repliée, la couleur du fond doit rester celle de la couleur
     // du format » — teinte du format repliée comme dépliée [auparavant : fond blanc replié (`rowCollapsed`)].
-    <View style={[styles.card, { backgroundColor: tint }]} testID={testID}>
+    // Remarque g du 04/12/2026 : ligne glissée teintée elle-même ; le fond de la carte reste celui d'une carte sous la ligne (rendu au repos
+    // inchangé : la ligne couvre la carte). [Teinte sur la carte dans tous les cas — remplacé pour la ligne glissée.]
+    <View style={[styles.card, wrapRow === undefined ? { backgroundColor: tint } : null]} testID={testID}>
       {wrapRow === undefined ? rowElement : wrapRow(rowElement)}
       {timeline}
       {/* Hermann, 03/12/2026 : « Appuyer dans la zone des paramètres globaux ne doit pas replier le format » — la zone dépliée garde

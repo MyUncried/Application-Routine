@@ -1,5 +1,5 @@
 import { useFocusEffect, useRouter } from "expo-router";
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { Image } from "expo-image";
 import { Pressable, ScrollView, StyleSheet, Text, View, type NativeScrollEvent, type NativeSyntheticEvent } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
@@ -656,6 +656,14 @@ export function CalendarWeekScreen({
     () => (pendingScrollDay === null ? undefined : listDays.find((candidate) => candidate >= pendingScrollDay && (groupsByDay.get(candidate)?.length ?? 0) > 0)),
     [pendingScrollDay, listDays, groupsByDay],
   );
+  // Recette iPhone du 04/12/2026 (remarque q, Hermann : « Agenda, passage d'un jour à l'autre : décalage entre le moment où on
+  // appuie et le moment où la liste défile ») : le jour à placer est lu par la mise en page des sections au moment où elle
+  // arrive, sans faire dépendre les sections du jour touché — un toucher ne redessine plus toute la liste (règle du 21/11/2026
+  // ci-dessus). [Jour à placer parmi les dépendances des sections — remplacé : choix technique.]
+  const pendingTargetRef = useRef<LocalDate | undefined>(pendingTarget);
+  useLayoutEffect(() => {
+    pendingTargetRef.current = pendingTarget;
+  }, [pendingTarget]);
   const sections = useMemo(
     () =>
       listDays.map((day) => {
@@ -672,7 +680,7 @@ export function CalendarWeekScreen({
               setSectionHeights((current) => (current.get(day) === height ? current : new Map(current).set(day, height)));
               // Jour tenu en tête (recette du 22/11 et du 23/11/2026) : à chaque mise en page de sa section, jusqu'au défilement de
               // l'utilisateur. [Placé une seule fois — remplacé : la liste se remettait en page ensuite et le jour descendait.]
-              if (day === pendingTarget) setPendingScrollY({ y });
+              if (day === pendingTargetRef.current) setPendingScrollY({ y });
             }}
             testID={`calendar-section-${day}`}
           >
@@ -701,7 +709,7 @@ export function CalendarWeekScreen({
       }),
     // Les fonctions de rendu ne lisent que les valeurs ci-dessous, les références et les fonctions d'état.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [listDays, groupsByDay, expanded, revealed, routinesById, projections, isPlannable, zoneName, lastDay, pendingTarget],
+    [listDays, groupsByDay, expanded, revealed, routinesById, projections, isPlannable, zoneName, lastDay],
   );
   const bottomReserve = navigationBarTotalHeight() + insets.bottom + spacing[24];
   const anyItem = listDays.slice(0, 7).some((day) => (groupsByDay.get(day)?.length ?? 0) > 0);

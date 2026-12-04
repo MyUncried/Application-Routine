@@ -22,12 +22,13 @@ import { TestSafeAreaProvider } from "@/shared/ui/TestSafeAreaProvider";
  */
 
 const mockBack = jest.fn();
+const mockPush = jest.fn();
 jest.mock("@/infrastructure/media/VideoPoster", () => ({ generateVideoPoster: jest.fn(async () => null) }));
 jest.mock("expo-router", () => {
   const actual = jest.requireActual("expo-router") as object;
   return {
     ...actual,
-    useRouter: () => ({ push: jest.fn(), back: mockBack, setParams: jest.fn() }),
+    useRouter: () => ({ push: mockPush, back: mockBack, setParams: jest.fn() }),
     useLocalSearchParams: () => ({ purpose: "format-loop" }),
   };
 });
@@ -58,6 +59,7 @@ const referentials = {
 
 beforeEach(async () => {
   mockBack.mockReset();
+  mockPush.mockReset();
   database = NodeSqliteDatabase.openInMemory();
   await migrateDatabase(database);
   await movements().create(movement("fentes", "Fentes avant"));
@@ -71,26 +73,40 @@ afterEach(() => {
   database.close();
 });
 
-async function renderSelection(pinned: readonly string[] | null) {
-  markMovementsPinnedForSelection(pinned);
+function newService() {
   const service = new ActivityDefinitionService(undefined, undefined, undefined, undefined, movements());
-  // Cartes figées (`SelectedMovementCard`) : référentiel des Zones corporelles vide (aucun dépôt dans ce test).
+  // Cartes `SelectedMovementCard` : référentiel des Zones corporelles vide (aucun dépôt dans ce test).
   jest.spyOn(service, "listBodyZones").mockResolvedValue([]);
-  render(
-    <TestSafeAreaProvider>
-      <ReferentialServiceContext.Provider value={referentials}>
-        <ActivityDefinitionServiceContext.Provider value={service}>
-          <MovementSelectionScreen />
-        </ActivityDefinitionServiceContext.Provider>
-      </ReferentialServiceContext.Provider>
-    </TestSafeAreaProvider>,
-  );
-  await act(async () => {
-    await new Promise((resolve) => setTimeout(resolve, 20));
-  });
+  return service;
 }
 
-const listed = () => screen.queryAllByTestId(/^movement-card-name-/).map((node) => node.props.children as string);
+const tree = (service: ActivityDefinitionService) => (
+  <TestSafeAreaProvider>
+    <ReferentialServiceContext.Provider value={referentials}>
+      <ActivityDefinitionServiceContext.Provider value={service}>
+        <MovementSelectionScreen />
+      </ActivityDefinitionServiceContext.Provider>
+    </ReferentialServiceContext.Provider>
+  </TestSafeAreaProvider>
+);
+
+const settle = () =>
+  act(async () => {
+    await new Promise((resolve) => setTimeout(resolve, 20));
+  });
+
+async function renderSelection(pinned: readonly string[] | null) {
+  markMovementsPinnedForSelection(pinned);
+  const view = render(tree(newService()));
+  await settle();
+  return view;
+}
+
+const NAMES: Readonly<Record<string, string>> = { fentes: "Fentes avant", gainage: "Gainage", pompes: "Pompes" };
+// Recette iPhone du 04/12/2026 (cf2-modifier-mvts, point 2) : cartes de la liste = carte « Mouvement sélectionné ».
+// [Avant : `screen.queryAllByTestId(/^movement-card-name-/)` — noms de l'ancienne carte du Catalogue, remplacé le 04/12/2026.]
+const listed = () =>
+  screen.queryAllByTestId(/^movement-card-selected-[a-z]+$/).map((node) => NAMES[(node.props.testID as string).replace("movement-card-selected-", "")]);
 const pinnedIds = () =>
   screen
     .queryAllByTestId(/^movement-selection-pinned-[a-z]+$/)
@@ -138,5 +154,73 @@ describe("cf2-modifier-mvts (recette du 04/12/2026) — modale de sélection ouv
     await renderSelection(null);
     expect(screen.queryByTestId("movement-selection-pinned")).toBeNull();
     expect(listed()).toEqual(["Fentes avant", "Gainage", "Pompes"]);
+  });
+});
+
+/**
+ * Recette iPhone du 04/12/2026 (cf2-modifier-mvts, KO), retours de Hermann point par point : 1 « Appuyer sur un autre mouvement : il
+ * se positionne en dernière position des mouvements sélectionnés puis disparait » ; 2 « la carte des mouvements du catalogue est à un
+ * ancien format (uniquement pour les format) » ; 3 « Désélectionner un mouvement sélectionné ne le fait pas retourner dans le
+ * catalogue, il se resélectionne automatiquement » ; 4 « Cliquer sur la photo doit faire apparaître la fiche du mouvement » ; 5 « Il
+ * faut retirer le bouton d'action Annuler en bas de l'écran, car il existe déjà la croix en haut de la modale ».
+ */
+describe("cf2-modifier-mvts — retours de la recette iPhone du 04/12/2026", () => {
+  it("1 et 3 : une nouvelle lecture du Catalogue ne réimpose pas la sélection de l'ouverture", async () => {
+    const view = await renderSelection(["gainage", "fentes"]);
+    await act(async () => {
+      fireEvent.press(screen.getByText("Pompes"));
+    });
+    await act(async () => {
+      fireEvent.press(screen.getByTestId("movement-selection-pinned-gainage"));
+    });
+    expect(pinnedIds()).toEqual(["fentes", "pompes"]);
+    // Nouveau service (nouvelle lecture du Catalogue par l'écran) : la sélection en cours reste.
+    view.rerender(tree(newService()));
+    await settle();
+    expect(pinnedIds()).toEqual(["fentes", "pompes"]);
+    expect(listed()).toEqual(["Gainage"]);
+    expect(screen.getByTestId("movement-selection-add-label").props.children).toMatch(/2/);
+  });
+
+  it("2 : depuis un format, les cartes de la liste sont la carte « Mouvement sélectionné » des figés (plus l'ancienne carte)", async () => {
+    await renderSelection(["gainage"]);
+    expect(screen.getByTestId("movement-card-selected-pompes")).toBeTruthy();
+    expect(screen.getByTestId("movement-selection-pinned-gainage")).toBeTruthy();
+    expect(screen.queryAllByTestId(/^movement-card-surface-/)).toHaveLength(0);
+    // Toucher la carte (hors photo) la sélectionne toujours.
+    await act(async () => {
+      fireEvent.press(screen.getByTestId("movement-card-pompes"));
+    });
+    expect(pinnedIds()).toEqual(["gainage", "pompes"]);
+  });
+
+  it("2 (« + Ajouter ») : même carte ; une carte choisie reste dans la liste, à l'état sélectionné", async () => {
+    await renderSelection(null);
+    await act(async () => {
+      fireEvent.press(screen.getByTestId("movement-card-pompes"));
+    });
+    expect(screen.getByTestId("movement-card-selected-pompes").props.style).toEqual(
+      expect.arrayContaining([expect.objectContaining({ borderWidth: 2 })]),
+    );
+  });
+
+  it("4 : la photo d'une carte figée ou de la liste ouvre la fiche du mouvement, sans changer la sélection", async () => {
+    await renderSelection(["gainage", "fentes"]);
+    await act(async () => {
+      fireEvent.press(screen.getByTestId("movement-selection-pinned-gainage-photo-press"));
+    });
+    expect(mockPush).toHaveBeenLastCalledWith({ pathname: "/movement-sheet", params: { movementId: "gainage" } });
+    await act(async () => {
+      fireEvent.press(screen.getByTestId("movement-card-selected-pompes-photo-press"));
+    });
+    expect(mockPush).toHaveBeenLastCalledWith({ pathname: "/movement-sheet", params: { movementId: "pompes" } });
+    expect(pinnedIds()).toEqual(["gainage", "fentes"]);
+    expect(listed()).toEqual(["Pompes"]);
+  });
+
+  it("5 : depuis un format, plus de bouton Annuler en bas ; Ajouter reste", async () => {
+    await renderSelection(["gainage"]);
+    expect(screen.queryByTestId("movement-selection-cancel")).toBeNull();
+    expect(screen.getByTestId("movement-selection-add")).toBeTruthy();
   });
 });

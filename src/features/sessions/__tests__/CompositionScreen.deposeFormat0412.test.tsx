@@ -1,0 +1,273 @@
+import { afterAll, beforeAll, beforeEach, describe, expect, it, jest } from "@jest/globals";
+import { act, fireEvent, render, screen } from "@testing-library/react-native";
+import { useLayoutEffect, useMemo, useState, type ReactNode } from "react";
+import { Platform } from "react-native";
+import { State } from "react-native-gesture-handler";
+import { fireGestureHandler, getByGestureTestId } from "react-native-gesture-handler/jest-utils";
+
+import { durationParameters } from "@/domain/activities/testing/executionParametersFixtures";
+import { createExerciseDraft, type SessionDraft, type SessionDraftExercise } from "@/domain/sessions/SessionDraft";
+import { withLocalMovements } from "@/domain/sessions/testing/draftMovements";
+import type { ActivityDefinitionService } from "@/features/activities/ActivityDefinitionService";
+import { ActivityDefinitionServiceContext } from "@/features/activities/ActivityDefinitionServiceContext";
+import type { ReferentialService } from "@/features/reference-data/ReferentialService";
+import { ReferentialServiceContext } from "@/features/reference-data/ReferentialServiceContext";
+import { CompositionScreen } from "@/features/sessions/CompositionScreen";
+import { SessionDraftContext, type SessionDraftContextValue, type SessionDraftUpdate } from "@/features/sessions/SessionDraftContext";
+import { TestSafeAreaProvider } from "@/shared/ui/TestSafeAreaProvider";
+
+/**
+ * Recette iPhone du 04/12/2026 — Composition (« Modifier une séance »), déplacement d'une carte par appui long puis glisser :
+ * - « carte coupée en deux » au lâcher d'une carte de format dépliée : le bloc déplacé était démonté puis remonté (listes de la
+ *   disposition rendues en tableaux imbriqués, clés limitées à chaque tableau) — son contenu repartait de zéro ; il est désormais
+ *   déplacé sans remontage ;
+ * - « soubresaut au déplacement » : la carte (ou le bloc) soulevée ne monte plus au-dessus de son emplacement possible le plus
+ *   haut (sous le Compte à rebours initial), d'où aucun saut au lâcher.
+ * Harnais et mesures de B.4. Jest ne prouve ni le rendu ni le geste sur iPhone.
+ */
+
+jest.mock("expo-haptics", () => ({ selectionAsync: jest.fn(async () => undefined) }));
+jest.mock("expo-crypto", () => ({ randomUUID: jest.fn(() => "generated-id") }));
+jest.mock("expo-router", () => {
+  const actual = jest.requireActual("expo-router") as object;
+  // eslint-disable-next-line @typescript-eslint/no-require-imports
+  const ReactActual = require("react") as typeof import("react");
+  return {
+    ...actual,
+    useRouter: () => ({ push: jest.fn(), back: jest.fn(), dismissTo: jest.fn() }),
+    useNavigation: () => ({ getState: () => ({ routes: [] }), dispatch: jest.fn() }),
+    useLocalSearchParams: () => ({}),
+    useFocusEffect: (callback: () => void) => {
+      ReactActual.useEffect(() => callback(), []);
+    },
+  };
+});
+const mockExitGuard = jest.fn();
+jest.mock("@/features/sessions/useCompositionExitGuard", () => ({
+  useCompositionExitGuard: (shouldBlock: boolean, onConfirmExit: () => void) => mockExitGuard(shouldBlock, onConfirmExit),
+}));
+
+const activityDefinitionService = {
+  listBodyZones: jest.fn(async () => []),
+  listLabels: jest.fn(async () => []),
+  listCategories: jest.fn(async () => []),
+} as unknown as ActivityDefinitionService;
+const referentialService = { listLabels: jest.fn(async () => []) } as unknown as ReferentialService;
+
+const probe: { draft: SessionDraft | null } = { draft: null };
+
+function DraftHost({ initial, children }: { initial: SessionDraft; children: ReactNode }) {
+  const [draft, setDraft] = useState(initial);
+  useLayoutEffect(() => {
+    probe.draft = draft;
+  });
+  const value = useMemo<SessionDraftContextValue>(
+    () => ({
+      draft,
+      updateDraft: (update: SessionDraftUpdate) =>
+        setDraft((current) => ({ ...current, ...(typeof update === "function" ? update(current) : update) })),
+      resetDraft: jest.fn(),
+    }),
+    [draft],
+  );
+  return <SessionDraftContext.Provider value={value}>{children}</SessionDraftContext.Provider>;
+}
+
+/*
+ * D-631, étape 4 (Hermann, 04/12/2026 : « Oui » au glisser d'une carte de format dans un Circuit et hors d'un Circuit) ; réponse A
+ * (« une carte de format dépliée se replie dès qu'on la saisit »).
+ */
+
+async function renderComposition(draft: SessionDraft) {
+  render(
+    <TestSafeAreaProvider>
+      <ActivityDefinitionServiceContext.Provider value={activityDefinitionService}>
+        <ReferentialServiceContext.Provider value={referentialService}>
+          <DraftHost initial={draft}>
+            <CompositionScreen />
+          </DraftHost>
+        </ReferentialServiceContext.Provider>
+      </ActivityDefinitionServiceContext.Provider>
+    </TestSafeAreaProvider>,
+  );
+  await act(async () => undefined);
+}
+
+function exercise(id: string, format?: SessionDraftExercise["format"]): SessionDraftExercise {
+  return {
+    ...createExerciseDraft(id, 0),
+    name: `Exercice ${id}`,
+    structuralPosition: "BEFORE_TOUR",
+    executionParameters: durationParameters(30, 1),
+    ...(format !== undefined ? { format } : {}),
+  };
+}
+
+/** Circuit « ca » groupé × 2 [a1, carte EMOM « emom » (m1, m2) ancrée sur m1], puis e9. */
+const amrapFormat = { key: "EMOM" as const, settings: {} };
+const draftWithNestedCard = () =>
+  withLocalMovements({
+    name: "Séance",
+    labelId: null,
+    initialCountdownSeconds: 10,
+    finalPhaseSeconds: 5,
+    exercises: [exercise("a1"), exercise("m1", amrapFormat), exercise("m2", amrapFormat), exercise("e9")],
+    structure: {
+      elements: [
+        {
+          kind: "CIRCUIT",
+          circuit: {
+            id: "ca",
+            repeatCount: 2,
+            nature: "TOURS",
+            exercises: ["a1", "m1"],
+            formats: [{ id: "emom", repeatCount: 2, nature: "TOURS", format: { key: "EMOM", settings: { windowSeconds: 60 } }, originModel: "EMOM", exercises: ["m1", "m2"] }],
+          },
+        },
+        { kind: "EXERCISE", exercise: "e9" },
+      ],
+      stopPoints: [],
+    },
+  });
+
+const hidden = { includeHiddenElements: true } as const;
+function layout(testID: string, y: number, height: number) {
+  fireEvent(screen.getByTestId(testID, hidden), "layout", { nativeEvent: { layout: { x: 0, y, width: 354, height } } });
+}
+/** Circuit ca 0–260 (cartes à partir de 41 : a1 0–80, carte EMOM 89–169) ; e9 280–360. */
+function measure() {
+  layout("composition-layout-circuit-ca", 0, 260);
+  layout("composition-layout-circuit-ca-header", 14, 18);
+  layout("composition-layout-circuit-ca-exercises", 41, 169);
+  layout("composition-activity-a1", 0, 80);
+  layout("composition-layout-card-motion-m1", 89, 80);
+  layout("composition-layout-nested-format-emom", 0, 80);
+  layout("composition-layout-exercise-e9", 280, 80);
+}
+
+let originalPlatformOS: typeof Platform.OS;
+beforeAll(() => {
+  originalPlatformOS = Platform.OS;
+  Platform.OS = "ios";
+});
+afterAll(() => {
+  Platform.OS = originalPlatformOS;
+});
+beforeEach(() => {
+  mockExitGuard.mockReset();
+  mockExitGuard.mockReturnValue({ isPendingExit: false, cancelExit: jest.fn(), confirmExit: jest.fn() });
+});
+
+/*
+ * Recette du 04/12/2026 — écart h (régression : « déplacer l'exercice libre […] le fait disparaître ») et remarque c (« le format doit
+ * s'ouvrir à l'appui long pour laisser l'utilisateur le déposer en Buy in, en mouvement en boucle ou en buy-out ») : une carte de format
+ * repliée n'avale plus un exercice lâché sur elle ; l'arrêt d'un exercice sur elle l'ouvre en cartes de mouvements, refermées ensuite.
+ */
+describe("Écart h et remarque c (04/12/2026) — exercice déplacé près d'une carte de format", () => {
+  const amrap = { key: "AMRAP" as const, settings: { durationSeconds: 720, incrementPerRound: 0 } };
+  /** e1 (0–80), carte AMRAP « fa » à un mouvement m1 (100–180). */
+  const draft = () =>
+    withLocalMovements({
+      name: "Séance",
+      labelId: null,
+      initialCountdownSeconds: 10,
+      finalPhaseSeconds: 5,
+      exercises: [exercise("e1"), exercise("m1", amrap)],
+      structure: {
+        elements: [
+          { kind: "EXERCISE", exercise: "e1" },
+          { kind: "CIRCUIT", circuit: { id: "fa", repeatCount: 1, nature: "TOURS", originModel: "AMRAP", exercises: ["m1"] } },
+        ],
+        stopPoints: [],
+      },
+    });
+  const measureAll = () => {
+    layout("composition-layout-exercise-e1", 0, 80);
+    layout("composition-layout-circuit-fa", 100, 80);
+    layout("composition-layout-circuit-fa-header-frame", 0, 80);
+  };
+  const order = () => probe.draft!.structure!.elements.map((element) => (element.kind === "CIRCUIT" ? `${element.circuit.id}[${element.circuit.exercises.join(",")}]` : element.kind === "EXERCISE" ? element.exercise : element.kind));
+
+  it("e1 lâché aussitôt au milieu de la carte repliée : posé hors du format, jamais dedans", async () => {
+    await renderComposition(draft());
+    measureAll();
+    const card = screen.getByTestId("composition-activity-e1", hidden);
+    fireEvent(card, "touchStart", { nativeEvent: { pageX: 100, pageY: 40 } });
+    fireEvent(screen.getByTestId("composition-exercise-row-e1"), "longPress");
+    // Centre de e1 (40) amené sur la carte, sous son milieu (150) : sans arrêt, lâché — avant la correction, e1 entrait dans le format.
+    fireEvent(card, "responderMove", { nativeEvent: { pageX: 100, pageY: 150 } });
+    fireEvent(card, "touchEnd", { nativeEvent: { pageX: 100, pageY: 150, touches: [] } });
+    await act(async () => undefined);
+    expect(order()).toEqual(["fa[m1]", "e1"]);
+  });
+
+  it("arrêt de e1 sur la carte : elle s'ouvre en cartes de mouvements ; refermée après le geste", async () => {
+    await renderComposition(draft());
+    measureAll();
+    expect(screen.queryByTestId("composition-layout-circuit-fa-exercises", hidden)).toBeNull();
+    const card = screen.getByTestId("composition-activity-e1", hidden);
+    fireEvent(card, "touchStart", { nativeEvent: { pageX: 100, pageY: 40 } });
+    fireEvent(screen.getByTestId("composition-exercise-row-e1"), "longPress");
+    fireEvent(card, "responderMove", { nativeEvent: { pageX: 100, pageY: 140 } });
+    await act(async () => {
+      await new Promise((resolve) => setTimeout(resolve, 650));
+    });
+    expect(screen.queryByTestId("composition-layout-circuit-fa-exercises", hidden)).not.toBeNull();
+    fireEvent(card, "touchEnd", { nativeEvent: { pageX: 100, pageY: 140, touches: [] } });
+    await act(async () => {
+      await new Promise((resolve) => setTimeout(resolve, 900));
+    });
+    expect(screen.queryByTestId("composition-layout-circuit-fa-exercises", hidden)).toBeNull();
+  });
+});
+
+describe("Remarque e (04/12/2026) — sortir un mouvement d'un format déplié", () => {
+  const tabata = () =>
+    withLocalMovements({
+      name: "Séance",
+      labelId: null,
+      initialCountdownSeconds: 10,
+      finalPhaseSeconds: 5,
+      exercises: [exercise("e1"), exercise("t1"), exercise("t2")],
+      structure: {
+        elements: [
+          { kind: "EXERCISE", exercise: "e1" },
+          { kind: "CIRCUIT", circuit: { id: "tb", repeatCount: 8, nature: "TOURS", originModel: "TABATA", exercises: ["t1", "t2"] } },
+        ],
+        stopPoints: [],
+      },
+    });
+  const shape = () => probe.draft!.structure!.elements.map((element) => (element.kind === "CIRCUIT" ? `${element.circuit.id}[${element.circuit.exercises.join(",")}]` : element.kind === "EXERCISE" ? element.exercise : element.kind));
+  const dragRow = (local: number, translationY: number) =>
+    act(() => {
+      fireGestureHandler(getByGestureTestId(`format-movements-drag-${local}`), [
+        { state: State.BEGAN },
+        { state: State.ACTIVE, translationY: 0 },
+        { translationY: translationY / 2 },
+        { state: State.END, translationY },
+      ]);
+    });
+
+  it.each([
+    ["au-dessus du tableau : posé juste avant la carte", 0, -400, ["e1", "t1", "tb[t2]"]],
+    ["au-dessous du tableau : posé juste après la carte", 1, 400, ["e1", "tb[t1]", "t2"]],
+  ])("ligne portée %s, sans dialogue ; le format se replie", async (_label, local, dy, expected) => {
+    await renderComposition(tabata());
+    fireEvent.press(screen.getByTestId("composition-layout-circuit-tb-format-card-row", hidden));
+    await act(async () => undefined);
+    expect(screen.queryByTestId("composition-layout-circuit-tb-format-card-expanded", hidden)).not.toBeNull();
+    dragRow(local as number, dy as number);
+    await act(async () => undefined);
+    expect(shape()).toEqual(expected);
+    expect(screen.queryByTestId("composition-layout-circuit-tb-format-card-expanded", hidden)).toBeNull();
+  });
+
+  it("ligne portée d'une ligne dans son bloc : réordonnée, reste dans le format (inchangé)", async () => {
+    await renderComposition(tabata());
+    fireEvent.press(screen.getByTestId("composition-layout-circuit-tb-format-card-row", hidden));
+    await act(async () => undefined);
+    dragRow(0, 50);
+    await act(async () => undefined);
+    expect(shape()).toEqual(["e1", "tb[t2,t1]"]);
+  });
+});

@@ -86,7 +86,18 @@ function heights(values: readonly (number | null)[]): number[] {
  * seul (Progression), ou constantes (Renforcement, EMOM, Superset) — remplacé.]
  */
 /** Objectif d'un bloc pour sa hauteur : valeur et unité ; `null` : hauteur inchangée (à renseigner, « max », « échec », générique). */
-type BlockAmount = { readonly duration: boolean; readonly value: number } | null;
+type BlockAmount ={ readonly duration: boolean; readonly value: number } | null;
+
+/**
+ * Règle de hauteur des blocs du Déroulé (§15 règle 3 ; recette iPhone du 16/11/2026, fmt-entree et constat c) : hauteur relative de
+ * chaque objectif, rapportée au plus grand objectif de même unité (Répétitions et Durées séparément), plancher 0,35 ; `null` : hauteur
+ * inchangée. Extraite le 04/12/2026 de `scaleRepetitions`, sans changement de calcul.
+ */
+function objectiveHeights(amounts: readonly BlockAmount[]): (number | null)[] {
+  const maxOf = (duration: boolean) => Math.max(1, ...amounts.flatMap((amount) => (amount !== null && amount.duration === duration ? [amount.value] : [])));
+  const max = { repetitions: maxOf(false), duration: maxOf(true) };
+  return amounts.map((amount) => (amount === null ? null : Math.max(0.35, amount.value / (amount.duration ? max.duration : max.repetitions))));
+}
 
 /** Durée compacte « M′SS″ » ou « S″ » relue en secondes. */
 function primeSeconds(label: string): number | null {
@@ -117,14 +128,12 @@ function scaleRepetitions(
   // Recette iPhone du 16/11/2026 (constat c, Hermann : « hauteur relative : le principe de présentation doit être appliqué de la même
   // manière aux autres formats tabata, AMRAP, 30/30, For Time, Death by ») : Répétitions rapportées au plus grand volume du Déroulé,
   // Durées à la plus longue durée — les deux unités ne se comparent pas entre elles.
-  const amounts = blocks.map((block) => amountOf(block));
-  const maxOf = (duration: boolean) => Math.max(1, ...amounts.flatMap((amount) => (amount !== null && amount.duration === duration ? [amount.value] : [])));
-  const max = { repetitions: maxOf(false), duration: maxOf(true) };
+  // 04/12/2026 : calcul extrait dans `objectiveHeights` (inchangé).
+  const relative = objectiveHeights(blocks.map((block) => amountOf(block)));
   return blocks.map((block, index) => {
-    const amount = amounts[index];
+    const height = relative[index];
     if (block.kind !== "WORK") return block;
-    if (amount === null || amount === undefined) return openTop && block.label === "n" ? { ...block, height: 1 } : block;
-    const height = Math.max(0.35, amount.value / (amount.duration ? max.duration : max.repetitions));
+    if (height === null || height === undefined) return openTop && block.label === "n" ? { ...block, height: 1 } : block;
     return { ...block, height: openTop ? height * OPEN_TOP_SHARE : height };
   });
 }
@@ -202,11 +211,27 @@ export function modelTimeline(key: FormatModelKey, answers: ModelAnswers, moveme
       // Renforcement (recette du 26/11/2026 après-midi) : nombre de séries propre à chaque mouvement (commun en alternance).
       // À l'échec : même règle (recette du 29/11/2026, lot 24, constat b).
       const seriesOf = (item: ModelMovement) => (key === "STRENGTH" || key === "UNTIL_FAILURE" ? strengthSeriesCount(answers, item.values, execution === "ALTERNATED") : n);
-      const lists = movements.map((item, movement) => Array.from({ length: seriesOf(item) }, () => work(movement, count === 1 && label === null ? null : labelOf(item))));
-      if (count === 1 && label === null) return { blocks: generic(n).map((block) => ({ ...block, movement: 0 })), end: duration, legendRecovery: false };
-      const recovery = key === "TABATA" && several && execution === "SEQUENCE" && (answers.recoveryBetweenSeconds ?? 0) > 0;
+      // Recette du 04/12/2026 (Hermann : « Déroulé renforcement et Tabata / HIIT / 30/30 / Ren : les hauteurs des colonnes doivent varier
+      // en fonction de la valeur des objectifs. ») : un bloc par série porte l'objectif de SA série quand les séries du mouvement sont
+      // variables (paramètres d'exécution validés de l'Exercice) — même règle de hauteur (§15 règle 3, recette du 16/11/2026). Séries
+      // identiques : objectif du mouvement, comme avant. Renforcement : le libellé du bloc est cet objectif. [Objectif du mouvement
+      // (sa première série) pour tous ses blocs — remplacé le 04/12/2026.]
+      const ownSeries = new Map<TimelineBlock, BlockAmount>();
+      const seriesAmount = (item: ModelMovement, at: number): BlockAmount => {
+        if (key === "UNTIL_FAILURE") return null;
+        const parameters = item.exercise.executionParameters;
+        if (parameters.series.kind !== "VARIABLE") return null;
+        const target = parameters.series.rows[at]?.target;
+        return target !== undefined && target.kind === "NUMBER" ? { duration: (parameters.mode ?? item.values.mode) === "DURATION", value: target.value } : null;
+      };
+      const seriesBlock = (item: ModelMovement, movement: number, at: number, blockLabel: string | null) => {
+        const own = seriesAmount(item, at);
+        const block = work(movement, own !== null && key === "STRENGTH" ? (own.duration ? compactBlockDuration(own.value) : String(own.value)) : blockLabel);
+        if (own !== null) ownSeries.set(block, own);
+        return block;
+      };
       // Tabata, 30/30 (constat c du 16/11/2026) : hauteur selon l'objectif de chaque mouvement (sa durée de travail, ou ses répétitions).
-      const objectiveOf = (block: TimelineBlock): BlockAmount => {
+      const movementObjective = (block: TimelineBlock): BlockAmount => {
         if (block.kind !== "WORK" || block.movement === null) return null;
         if (key === "STRENGTH") return labelAmount(block, movements);
         if (key === "UNTIL_FAILURE") return null;
@@ -216,6 +241,21 @@ export function modelTimeline(key: FormatModelKey, answers: ModelAnswers, moveme
         const value = values.repetitions !== undefined ? values.repetitions : mode === "DURATION" ? (answers.workSeconds ?? null) : null;
         return value === null ? null : { duration: mode === "DURATION", value };
       };
+      // 04/12/2026 : objectif de la série d'abord (séries variables), sinon celui du mouvement.
+      const objectiveOf = (block: TimelineBlock): BlockAmount => ownSeries.get(block) ?? movementObjective(block);
+      const lists = movements.map((item, movement) => Array.from({ length: seriesOf(item) }, (_, at) => seriesBlock(item, movement, at, count === 1 && label === null ? null : labelOf(item))));
+      // Recette du 04/12/2026 (même citation) : format à un seul mouvement — blocs numérotés 1…n inchangés, hauteur selon l'objectif de
+      // chaque série. [Blocs de hauteur égale, sans objectif — remplacé le 04/12/2026.]
+      if (count === 1 && label === null) {
+        const blocks = Array.from({ length: n }, (_, at) => {
+          const numbered = work(0, String(at + 1));
+          const own = seriesAmount(movements[0]!, at);
+          if (own !== null) ownSeries.set(numbered, own);
+          return numbered;
+        });
+        return { blocks: scaleRepetitions(blocks, movements, objectiveOf), end: duration, legendRecovery: false };
+      }
+      const recovery = key === "TABATA" && several && execution === "SEQUENCE" && (answers.recoveryBetweenSeconds ?? 0) > 0;
       const ordered = execution === "ALTERNATED" ? interleave(lists) : sequence(lists, recovery, restWeight(answers.recoveryBetweenSeconds, answers.workSeconds));
       return { blocks: scaleRepetitions(ordered, movements, objectiveOf), end: duration, legendRecovery: recovery };
     }

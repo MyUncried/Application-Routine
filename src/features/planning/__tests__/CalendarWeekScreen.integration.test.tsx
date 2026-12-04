@@ -2,7 +2,7 @@ import { act, fireEvent, render, screen, within } from "@testing-library/react-n
 import { afterEach, beforeEach, describe, expect, it, jest } from "@jest/globals";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
-import { StyleSheet } from "react-native";
+import { ScrollView, StyleSheet } from "react-native";
 
 import { durationParameters } from "@/domain/activities/testing/executionParametersFixtures";
 import { addDays, EVERY_TIME, mondayOf, type RoutineDraft } from "@/domain/planning/Routine";
@@ -843,6 +843,28 @@ describe("Calendrier Semaine", () => {
     await new SessionService(sessions).archiveSession(created.id);
     await renderCalendar();
     expect(sectionDays()).toEqual([]);
+  });
+
+  // Recette iPhone du 04/12/2026 (remarque q, Hermann : « Agenda, passage d'un jour à l'autre : décalage entre le moment où on
+  // appuie et le moment où la liste défile ») : toucher un jour ne redessine pas les sections de la liste (même élément mémoïsé,
+  // même gestionnaire de mise en page) ; le jour touché reste placé en tête quand sa section se remet en page. Jest n'exerce ni
+  // la mise en page ni la latence : vérification sur iPhone nécessaire.
+  it("toucher un jour : sections de la liste inchangées, jour touché placé en tête à la mise en page de sa section", async () => {
+    const created = await sessions.createStructured(input("Gainage"));
+    await plan({ entries: [entry(created.id)], repetition: { unit: "WEEK", every: 1, weekdays: [1, 4], end: { kind: "UNTIL", date: addDays(MONDAY, 6) } } });
+    await renderCalendar();
+    expect(sectionDays()).toEqual([MONDAY, THURSDAY]);
+    const handlers = () => [MONDAY, THURSDAY].map((day) => screen.getByTestId(`calendar-section-${day}`).props.onLayout as unknown);
+    const before = handlers();
+    const scrollTo = jest.spyOn(screen.UNSAFE_getByType(ScrollView).instance as { scrollTo: (options: object) => void }, "scrollTo");
+    fireEvent.press(screen.getByTestId(`calendar-day-${THURSDAY}`));
+    expect(screen.getByTestId(`calendar-day-${THURSDAY}`).props.accessibilityState).toMatchObject({ selected: true });
+    handlers().forEach((handler, index) => expect(handler).toBe(before[index]));
+    // Mise en page de la section du jeudi après le toucher : elle passe en tête (sous la part fondue de la bande).
+    fireEvent(screen.getByTestId(`calendar-section-${THURSDAY}`), "layout", { nativeEvent: { layout: { x: 0, y: 600, width: 400, height: 200 } } });
+    expect(scrollTo).toHaveBeenLastCalledWith(expect.objectContaining({ animated: false }));
+    expect((scrollTo.mock.calls.at(-1)![0] as { y: number }).y).toBeGreaterThan(0);
+    scrollTo.mockRestore();
   });
 
   it("sélection d'un jour : il devient le jour sélectionné", async () => {

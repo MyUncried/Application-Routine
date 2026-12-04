@@ -98,6 +98,12 @@ export type RowKit = {
    * long ») : déplacement d'une ligne dans son bloc, de `from` à `to` (rangs dans la liste complète du Format).
    */
   readonly onReorder?: (from: number, to: number) => void;
+  /**
+   * Recette du 04/12/2026 (remarque e de Hermann : « déplacement d'un exercice en dehors d'un format : ce n'est plus possible ») : ligne
+   * portée lâchée à plus d'une ligne au-delà du haut (`-1`) ou du bas (`1`) de son bloc — le mouvement `index` quitte le format (format
+   * déplié dans la Composition). Absent : la ligne reste dans son bloc (comportement d'origine).
+   */
+  readonly onDragOut?: (index: number, direction: -1 | 1) => void;
   readonly revealedId: string | null;
   readonly onReveal: (id: string | null) => void;
   /** Préfixe des identifiants de test d'une ligne. */
@@ -145,7 +151,8 @@ function useRowDrag(rows: readonly BlockRow[], kit: RowKit, testID: string) {
   };
   const targetOf = (current: { readonly from: number; readonly dy: number }) =>
     Math.max(0, Math.min(rows.length - 1, current.from + Math.round(current.dy / BLOCK.rowHeight)));
-  const enabled = kit.onReorder !== undefined && rows.length > 1;
+  // Remarque e du 04/12/2026 : une ligne seule se porte aussi quand elle peut sortir du format.
+  const enabled = (kit.onReorder !== undefined && rows.length > 1) || (kit.onDragOut !== undefined && rows.length > 0);
   const gesture = (local: number) =>
     Gesture.Pan()
       .enabled(enabled)
@@ -163,6 +170,14 @@ function useRowDrag(rows: readonly BlockRow[], kit: RowKit, testID: string) {
         const current = dragRef.current;
         update(null);
         if (!success || current === null) return;
+        // Remarque e du 04/12/2026 : lâchée au-delà de son bloc (plus d'une ligne), la ligne sort du format.
+        const reach = current.from + Math.round(current.dy / BLOCK.rowHeight);
+        const leaving = reach < -1 ? -1 : reach > rows.length ? 1 : null;
+        const row = rows[current.from];
+        if (leaving !== null && kit.onDragOut !== undefined && row !== undefined) {
+          kit.onDragOut(row.index, leaving);
+          return;
+        }
         const to = targetOf(current);
         const from = rows[current.from];
         const target = rows[to];
@@ -238,6 +253,7 @@ export function ForTimeBlocks({
   onRemove,
   onMove,
   onReorder,
+  onDragOut,
   revealedId,
   onReveal,
   cell,
@@ -257,6 +273,8 @@ export function ForTimeBlocks({
   readonly onRemove: (index: number) => void;
   readonly onMove: (index: number, direction: -1 | 1) => void;
   readonly onReorder?: (from: number, to: number) => void;
+  /** Remarque e du 04/12/2026 : sortie d'un mouvement du format (voir `RowKit.onDragOut`). */
+  readonly onDragOut?: (index: number, direction: -1 | 1) => void;
   readonly revealedId: string | null;
   readonly onReveal: (id: string | null) => void;
   readonly cell: CellBinding;
@@ -273,6 +291,7 @@ export function ForTimeBlocks({
     onRemove,
     onMove,
     ...(onReorder !== undefined ? { onReorder } : {}),
+    ...(onDragOut !== undefined ? { onDragOut } : {}),
     revealedId,
     onReveal,
     rowTestID: (index) => `format-for-time-${index}`,
