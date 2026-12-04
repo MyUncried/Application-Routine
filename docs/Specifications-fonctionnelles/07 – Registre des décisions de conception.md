@@ -3583,3 +3583,11 @@ Décision de Hermann du 03/12/2026, classe B (écran Figma « Composition — D�
 - **D-630.** Le contrôle Liste | Déroulé de la Composition a deux options. Liste = composition actuelle (D-621). **Déroulé = la chronologie de la séance** : la suite ordonnée des étapes telles qu'elles seront exécutées (compte à rebours, séries et pauses, formats, circuits tour par tour, cycles, récupérations, points d'arrêt), en lecture seule, avec la durée de chaque étape et le total de la séance. **Aucune heure de début n'est affichée à gauche** : elle n'a de sens que pour une occurrence planifiée.
 - Remplace, pour l'option « Déroulé », la lecture de D-621 selon laquelle le contrôle ne bascule que l'affichage des illustrations de déroulé : cette bascule reste le rôle du symbole de l'option Liste.
 - Mise en forme et règles de lecture : DSF § 8. Aucun changement de stockage ni de calcul : la vue s'appuie sur le développement du plan existant.
+
+## Composition — un circuit peut entourer un format ; le format devient un objet (04/12/2026) — D-631
+
+Décision de Hermann du 04/12/2026, classe B (« Option complète » : finir l'étape 4 du lot « Format objet »).
+
+- **D-631.** Un **format** posé dans la Composition est un **objet de la séance** (type Format, avec son nom de modèle et sa modification en place), et non plus un simple circuit ordinaire. Un **Circuit peut contenir un ou plusieurs formats**, et un format peut être posé à l'intérieur d'un Circuit ou d'un Cycle, comme un exercice (D-626, D-628).
+- **Un circuit ne contient jamais un autre circuit.** Un format qui se réduit à un circuit standard sans identité de format et à **plusieurs mouvements** (Renforcement, Superset, Progression, À l'échec, 30/30, Tabata…) **n'entre pas** dans un Circuit ; pour répéter l'ensemble, on utilise le Cycle. Un **Renforcement à un seul mouvement** est un exercice formaté : il entre dans un Circuit (D-626).
+- Aucun changement de calcul. Le changement de stockage est celui de l'étape 4 du lot « Format objet » (migration des séances existantes sans perte).
