@@ -202,3 +202,31 @@ Les points 1 et 2 ne demandent pas de nouveau build.
 - **Essai à l'intérieur :** il n'est pas représentatif de la précision (AC01, AC02).
 
 **Cause confirmée par Hermann :** le rôle de l'exercice était resté sur « Aucun ». `NO_WINDOW` correspond donc au comportement attendu : aucun défaut du prototype n'est mis en évidence. Le manque d'informations dans l'en-tête du journal reste à traiter, sous réserve d'autorisation.
+
+## Recette du 05/12/2026 : deuxième essai (extérieur, 12:48–12:57 UTC)
+
+**Configuration :** séance `32193517…`, exercice `704d14a0…` en rôle CIBLE, objectif 400 m, seuils par défaut. Permission : premier plan accordé, arrière-plan refusé (`background=denied`), précision exacte. Journal exporté par Hermann, sans coordonnées.
+
+**Ce que le journal démontre :**
+- **Fenêtre de travail :** ouverte au début de la Série 1 (12:48:30.969). Pendant le compte à rebours initial, les points sont ignorés (`NO_WINDOW`).
+- **Positions :** environ 1 par seconde.
+  - 29 points comptés (ancrages compris), 222 sous le pas anti-dérive, 1 seul rejet (`OUT_OF_WINDOW`), aucun rejet pour précision ou vitesse.
+  - Précision médiane 14,2 m, d'où un pas effectif d'environ 14 m : un ajout toutes les 7 à 10 s, par pas de 10 à 20 m.
+- **Pause et reprise (AC05) :**
+  - pause de 12:50:44 à 12:54:25 ; fenêtre fermée, suivi arrêté ;
+  - à la reprise, le premier point (acquis 1,5 s avant) est rejeté `OUT_OF_WINDOW` et un nouvel ancrage est pris ;
+  - le compteur reprend à 233,5 m, sans corde à travers la pause.
+- **Franchissement (AC03) :**
+  - 401,3 m à 12:56:23.083 ; franchissement interpolé à 12:56:22.204 (acquisition) ;
+  - `NEXT` demandé dans la même milliseconde, `APPLIED` 9 ms plus tard ;
+  - signal de transition émis à +8 ms, soit environ 0,9 s entre le franchissement et le signal émis ;
+  - une seule transition. Le repos qui suit est exclu (`NO_WINDOW`), et le suivi s'arrête à la Pause de 12:56:26.
+- **Arrière-plan avec la seule permission « au premier plan » :**
+  - deux passages en arrière-plan pendant la Série (12:49:28 → 12:49:54 et 12:50:02 → 12:50:11), avec `tracking=true`, points à 1 Hz et signal MINUTE émis (+25 ms) ;
+  - un suivi démarré au premier plan se poursuit donc écran verrouillé, pour une durée courte. Le franchissement lui-même a eu lieu application active : **AC04 n'est pas démontré**.
+- **Pulse :** les deux écarts signalés (`1651516 ms` et `218486 ms`) correspondent aux périodes hors exécution, entre deux séances et pendant la Pause. Ce ne sont pas des trous en cours d'exécution.
+
+**Non démontré :**
+- **Exactitude (AC01) :** la distance réelle du parcours est inconnue.
+- **Origine de la Pause de 12:50:44 :** à confirmer (geste de Hermann ou autre). Elle précède de 12 ms un passage `inactive`.
+- **Signaux :** émission seulement ; l'audibilité dépend du témoignage de Hermann.
