@@ -433,3 +433,53 @@ Réponse aux trois questions ci-dessus (Hermann les a intitulées « Concernant 
   - iOS n'affiche pas la qualité du GPS. Les barres de la barre d'état mesurent le réseau mobile.
   - La seule mesure de qualité de localisation disponible est la précision du journal : médiane de 15,4 m, avec des passages au-delà de 20 m.
   - Un réseau mobile faible peut dégrader l'aide à la localisation, mais n'explique pas à lui seul la dérive. Effet non démontré.
+
+## Conclusion du spike proposée pour revue (05/12/2026)
+
+**Décision de Hermann (05/12/2026) :** « Ok pour ce plan en trois étapes. Je ferai la sortie dehors sur la solution consolidée. »
+1. Conclusion du spike rédigée ici et publiée sur l'Issue #465.
+2. PR #466 laissée en brouillon, **non fusionnée** : le spike n'a pas vocation à rejoindre `main`.
+3. Le lot Distance s'ouvrira dans l'application principale selon le protocole : spécification, plan, revue ChatGPT, `PLAN_APPROVED`, développement.
+
+**Statut proposé :** `IMPLEMENTATION_READY_FOR_REVIEW` → clôture du spike soumise à la revue ChatGPT. Claude ne déclare pas la clôture.
+
+### Verdict de faisabilité
+
+**FAISABLE.** La distance GPS peut piloter la fin d'une Série sur iPhone, y compris écran verrouillé, avec la seule permission « Lorsque l'app est active ».
+
+### Critères d'acceptation après recette iPhone (essais 1 à 6)
+
+| AC | Statut | Preuve ou motif |
+|---|---|---|
+| AC01 précision | PARTIEL, indicatif | Écart de −3 à −5 % contre Runkeeper sur 2 essais (413,9 m contre 430 m ; 1 224 m contre environ 1 270 m). Runkeeper n'est pas une vérité terrain ; pas de distance connue. Reporté. |
+| AC02 dérive immobile | CONFORME à l'hypothèse, cas défavorable | 30,0 m à 10 min, 48,9 m à 11 min 45 s, à l'intérieur, en 3 sauts isolés. Extérieur non vérifié, reporté. |
+| AC03 « Suivant » manuel | NON VÉRIFIÉ | Reporté au lot Distance (branchement du spike destiné à être réécrit). |
+| AC04 écran verrouillé | CONFORME sur 1 essai | 3 Séries, 8 min en arrière-plan continu : 3 `NEXT APPLIED`, fin de séance et arrêt du suivi ; sons entendus. Reste : essai plus long, musique d'une autre application. |
+| AC05 repos, Pause, Réinitialiser | PARTIEL | Repos exclus (`NO_WINDOW`) ; Pause et reprise sans corde à travers la pause (essai 2). Réinitialiser et changement de côté non testés. |
+| AC06 permission, perte de signal | PARTIEL | Perte de signal (`LOSS`, 92 s) et ré-ancrage sans rattrapage démontrés (essai 6). Refus de permission non testé. |
+| AC07 Durée et EMOM | NON VÉRIFIÉ | Reporté. |
+| AC08 batterie | NON VÉRIFIÉ | 60 % → 60 % en 12 min, soit moins de 1 % ; résolution insuffisante. Reporté. |
+| AC09 arrêt, abandon, fermeture forcée | PARTIEL | Arrêt du suivi à `FINISHED` démontré (essais 3 à 5). Abandon et fermeture forcée non testés. |
+
+### Constats techniques à reporter au lot Distance
+
+1. **Retard de déclenchement :** de 1,0 à 5,5 s, avec un dépassement de 2,8 à 15,4 m. Cause démontrée : le pas anti-dérive d'environ 14 m (précision iOS quasi constante de 14,2 m). Pistes : déclencher sur le franchissement estimé, et adapter le pas pendant le mouvement.
+2. **Dérive immobile :** elle tient en sauts isolés de 12 à 19 m, liés aux dégradations de précision ou de source. Piste : rejeter un saut non confirmé par les points voisins. Le compromis avec le retard de déclenchement reste à calibrer.
+3. **Audio écran verrouillé :** fonctionne via la bibliothèque de sons courts (catégorie `playback`). Mon attribution antérieure à `shouldPlayInBackground` était erronée et a été corrigée.
+4. **Configuration externe :** un identifiant d'application différent impose une déclaration Supabase (connexion Apple). Ce point n'avait pas été anticipé par le plan.
+5. **Le journal** ne reporte pas les rôles appliqués dans son en-tête. C'est à prévoir dans l'outillage de recette du lot.
+
+### Décision produit reçue pendant la recette (classe B, non implémentée)
+
+Annonce d'approche de l'objectif de distance : annonces **vocales à 100, 50 et 10 m restants**, une ligne dans « Guidage sonore » **activée par défaut**, rendu à finaliser par Hermann dans Figma. Points à préciser et réserve sur le seuil de 10 m : voir plus haut. À recopier dans la spécification du lot Distance ou au registre (chapitre 07).
+
+### Reporté à la recette de la solution consolidée (décision de Hermann)
+
+AC02 en extérieur, AC08 batterie sur 30 à 60 min, AC01 sur une distance connue, ainsi que AC03, AC05 (Réinitialiser), AC06 (refus de permission), AC07 et AC09 (abandon, fermeture forcée).
+
+### État de livraison
+
+- **Branche :** `spike/distance-gps-20261204`, à jour avec `origin`.
+- **Code :** aucune modification de code depuis le commit d'implémentation `1ebe4e29`. Les commits suivants ne touchent que ce rapport.
+- **Tests automatisés :** pas de nouvelle exécution depuis la livraison ; voir la section des tests en début de rapport.
+- **Vérifications restant sur appareil réel :** voir « Reporté » ci-dessus.
