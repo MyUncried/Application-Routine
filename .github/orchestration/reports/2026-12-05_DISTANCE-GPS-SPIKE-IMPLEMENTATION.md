@@ -175,3 +175,28 @@ Hash et état communiqués dans le commentaire IMPLEMENTATION_READY_FOR_REVIEW d
 3. Apple Developer → Identifiers → `com.ankusha.kodjo.gpsspike` : vérifier que Sign in with Apple est coché. Si la capacité a dû être ajoutée, refaire le build pour régénérer le profil.
 
 Les points 1 et 2 ne demandent pas de nouveau build.
+
+## Recette du 05/12/2026 : premier essai (intérieur, 12:19–12:22 UTC)
+
+**Séance utilisée :** 2 Séries × 100 répétitions, séance de recette `32193517…`. Journal exporté par Hermann, sans coordonnées.
+
+**Ce que le journal démontre :**
+- **Démarrage et arrêt du suivi :** démarré à l'entrée en exécution (`TRACKING_STARTED reason=STATUS_RUNNING`), arrêté à la Pause (`TRACKING_STOPPED reason=STATUS_PAUSED`).
+- **Fréquence des positions :** environ 1 par seconde, âge 9 à 85 ms à réception. Le premier point avait 5,4 s d'âge : c'est une position mise en cache.
+- **Pulse :** 270 appels, aucun trou > 1,5 s, maximum 271 ms.
+- **Signaux :** émis avec 7 à 31 ms de retard. C'est une émission, pas une audibilité constatée.
+- **Écran actif :** pas de verrouillage pendant l'exécution.
+
+**Anomalie :** aucun point n'a été attribué à une étape. Tous les lots indiquent `target=- NO_WINDOW=1`, y compris pendant la Série 1 (12:19:52 → 12:20:41). Il n'y a eu aucun comptage et aucun passage automatique. La fin de la Série 1 et la Pause ne sont pas d'origine GPS : aucune entrée `AUTO_NEXT`.
+
+**Analyse :**
+- Le suivi a démarré : séance et activation étaient donc reconnues (`isRecetteExecution` vrai).
+- `NO_WINDOW` pendant une Série signifie qu'aucun rôle n'était enregistré pour l'exercice (`config.roles[exerciseId]` absent). Les identifiants d'exercice du diagnostic et du moteur ont la même source (`activity.id`, dans `sessionSnapshot.ts` et `plan.ts`).
+- **Causes probables, non tranchées :**
+  - rôle non choisi avant « Appliquer » ;
+  - séance retouchée dans la liste après « Appliquer ». Ce geste remet volontairement les rôles à zéro (`GpsDiagnosticScreen`, sélection de séance).
+- **Défaut de diagnostic :** l'en-tête du journal n'inclut ni les rôles ni les objectifs appliqués, ce qui empêche de trancher. Corriger cela demande une autorisation ; rien n'est modifié ici.
+
+**Autres constats :**
+- **Permission en arrière-plan refusée** (`background=denied`) : l'autorisation « Toujours » n'est pas accordée. Elle est indispensable pour AC04 (écran verrouillé).
+- **Essai à l'intérieur :** il n'est pas représentatif de la précision (AC01, AC02).
