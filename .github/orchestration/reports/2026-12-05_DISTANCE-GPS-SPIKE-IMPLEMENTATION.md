@@ -236,3 +236,4 @@ Les points 1 et 2 ne demandent pas de nouveau build.
 - **Interprétation (plausible, non démontrée) :** appui involontaire sur le bouton Pause au moment de verrouiller l'écran ou de ranger le téléphone, juste avant le passage `inactive` (+12 ms).
 - **Reprise :** Hermann a rouvert l'application et relancé la séance à 12:54:25.
 - **Conséquence pour AC04 :** l'essai écran verrouillé doit éviter tout contact avec l'écran au verrouillage. Ce n'est pas un défaut du suivi GPS.
+- **Confirmé par Hermann :** « Oui j'ai appuyé sur pause ». La Pause de 12:50:44 est un geste volontaire. Le comportement observé (fenêtre fermée, suivi arrêté, reprise sans corde) est conforme à AC05.
