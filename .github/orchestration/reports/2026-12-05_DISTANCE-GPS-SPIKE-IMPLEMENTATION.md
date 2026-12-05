@@ -378,3 +378,27 @@ Les points 1 et 2 ne demandent pas de nouveau build.
   - comportement si le seuil est franchi pendant le retard de déclenchement, qui peut atteindre environ 15 m.
 - **Contrainte technique relevée par le spike :** avec un pas d'environ 14 m, l'instant de passage d'un seuil d'approche serait lui aussi connu avec un retard de 0 à 6 s. Cette contrainte est commune avec l'amélioration du déclenchement.
 - **Suite :** à reporter dans la spécification du lot Distance qui suivra le spike, après arbitrage.
+
+## Recette du 05/12/2026 : sixième essai, immobilité (AC02), écran verrouillé (13:48–14:00 UTC)
+
+**Configuration :** même séance réduite à une Série, rôle CIBLE, objectif 400 m, seuils par défaut. Téléphone immobile, écran verrouillé de 13:48:51 à 14:00:33 (arrière-plan continu). Arrêt par **Pause** à 14:00:35 (et non par « Suivant ») : fenêtre fermée, `TRACKING_STOPPED reason=STATUS_PAUSED`. Lieu (extérieur ou intérieur) et batterie : en attente de Hermann.
+
+**Résultat :**
+- Fenêtre de 13:48:50.257 à 14:00:35.252, soit **11 min 45 s**.
+- Distance comptée immobile : **30,0 m à 10 min** (13:58:50), **48,9 m à la fermeture**.
+- Hypothèse de recette (< 50 m en 10 min) : respectée. La marge est faible : 48,9 m en 11 min 45 s.
+- Le résumé indique `complet=false incomplet=LOSS` : la mesure a traversé une perte de signal, ce qui est le comportement attendu.
+
+**Déroulé (démontré par le journal) :**
+1. **13:48:52 → 13:55:39 (≈ 7 min) :** un point toutes les 5 à 7 s (âge 7 à 23 ms), tous sous le pas anti-dérive, donc **0 m**. Un trou de 17 s (13:50:34 → 13:50:52) dépasse `lossGapMs` (10 s) et provoque une nouvelle ancre, sans corde à travers le trou.
+2. **13:55:39 :** la cadence passe brusquement à un point par seconde (âge 74 à 90 ms), ce qui suggère un changement de source de position côté iOS. Hypothèse plausible, non démontrée.
+   - Deux sauts dépassent le pas : +12,5 m (13:55:40) et +17,5 m (13:55:54), soit 30,0 m.
+3. **13:56:30 → 13:58:01 :** précision dégradée au-delà de 20 m, 149 rejets `ACCURACY` au total. 92 s sans point accepté (`écartMax = 92,2 s`), puis ré-ancrages à 13:58:02, 13:58:28 et 13:58:51. La perte n'est pas comblée.
+4. **14:00:08 :** un troisième saut de +18,9 m, soit 48,9 m.
+
+**Analyse :**
+- Toute la dérive tient en **trois sauts isolés de 12 à 19 m**, pas en une accumulation lente. Le filtre anti-dérive (pas ≈ 0,5 × somme des précisions, soit environ 14 à 20 m) a écarté 207 petits déplacements. Seuls passent les sauts supérieurs au pas, qui coïncident avec la transition de source et les dégradations de précision.
+- Points acceptés : 8 ; précision médiane 15,4 m (contre 14,2 m en course).
+- Sur un objectif de 400 m, 49 m de dérive représentent environ 12 %. Cette dérive n'intervient que si l'utilisateur reste immobile pendant la fenêtre, ce qui n'est pas le cas d'usage visé.
+- **Piste, sans décision ni autorisation :** rejeter un saut isolé dont la vitesse implicite est incohérente avec les points voisins, ou exiger deux points consécutifs concordants avant de compter. Un réglage `jitterFactor` plus élevé réduirait la dérive mais aggraverait le retard de déclenchement (voir les essais 3 à 5). Ce compromis est à calibrer, les seuils restant des hypothèses de recette.
+- **AC02 :** conforme à l'hypothèse sur cet essai unique, avec une marge faible. La batterie (AC08) est en attente des relevés de Hermann.
