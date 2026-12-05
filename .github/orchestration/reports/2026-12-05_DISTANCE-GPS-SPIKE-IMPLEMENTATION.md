@@ -469,6 +469,24 @@ Réponse aux trois questions ci-dessus (Hermann les a intitulées « Concernant 
 4. **Configuration externe :** un identifiant d'application différent impose une déclaration Supabase (connexion Apple). Ce point n'avait pas été anticipé par le plan.
 5. **Le journal** ne reporte pas les rôles appliqués dans son en-tête. C'est à prévoir dans l'outillage de recette du lot.
 
+### Calibration du GPS pendant la recette du lot Distance (à inscrire au plan)
+
+Demande de Hermann (05/12/2026) : « Pourrons-nous affiner le réglage du GPS pendant les tests du développement principal », puis « Oui, ajoute ces quatre points au rapport ».
+
+1. **Réglages centralisés :** précision maximale, pas anti-dérive, délai de perte, etc., regroupés en un seul endroit, comme `recetteConfig` dans le spike, et modifiables sans toucher au reste du code.
+2. **Écran de réglage et export du journal réservés aux builds de recette :** ajustement d'un seuil sur le téléphone, nouvel essai et envoi du journal, sans nouveau build. Absents de la version publiée, dont les valeurs sont figées.
+3. **Journal sans coordonnées repris du spike**, avec les réglages appliqués dans l'en-tête (rôles et seuils) pour que les essais soient comparables.
+4. **Étape de calibration explicite dans la recette :**
+   - immobilité en extérieur ;
+   - distance connue ;
+   - retard de déclenchement ;
+   - batterie.
+   Les valeurs retenues deviennent les valeurs par défaut, avec leur justification tirée des journaux ; c'est un choix technique à consigner au chapitre 12.
+
+**Réserves :**
+- Un réglage de seuil prévu au plan approuvé ne demande pas de nouvelle approbation à chaque essai. Un changement de méthode en demande une, par exemple le rejet des sauts isolés ou le déclenchement sur le franchissement estimé.
+- Une calibration sur un seul iPhone reste indicative : prévoir une marge, ou un contrôle sur un second appareil si possible.
+
 ### Décision produit reçue pendant la recette (classe B, non implémentée)
 
 Annonce d'approche de l'objectif de distance : annonces **vocales à 100, 50 et 10 m restants**, une ligne dans « Guidage sonore » **activée par défaut**, rendu à finaliser par Hermann dans Figma. Points à préciser et réserve sur le seuil de 10 m : voir plus haut. À recopier dans la spécification du lot Distance ou au registre (chapitre 07).
