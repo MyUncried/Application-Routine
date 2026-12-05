@@ -516,6 +516,8 @@ Les réglages et structures initiales déjà définis pour ces départs sont rep
 - **Désactivé** : le tableau n'affiche que les répétitions, et aucune charge n'est créée sur les Exercices.
 - **Après l'enregistrement**, la charge se modifie dans la modale de l'Exercice, comme pour tout Exercice standard. L'interrupteur n'est pas reporté dans le récapitulatif ni dans la Séance.
 
+[Précisé le 04/12/2026 (D-632) : dans la Composition, le tableau déplié d'un mouvement de Progression porte, pour chaque série, Répétitions, Charge et Pause, avec le choix **Identiques / Variables** de l'exercice libre (Identiques : une ligne « Chaque série » ; Variables : une ligne par série, sans ajout, suppression ni déplacement de série, le nombre de séries étant commun et réglé par « Nombre de séries »). Sur la carte repliée du mouvement, les répétitions sont affichées par série, la charge (si « Avec ») sous les répétitions, et la pause n'est jamais affichée. Ordre du bloc déplié : Mode, Séries et son tableau, Charge, De chaque côté, Cadence.]
+
 **Valeur par défaut.** Désactivé (Sans charge). L'écran « Progression — Questionnaire » le représente activé, pour correspondre au récapitulatif « Progression — Récapitulatif » (charges sur « Fentes avant », aucune sur « Squats sautés »).
 
 **Tableau des séries.** Le tableau affiche au plus **4 colonnes visibles** à côté du nom du mouvement : la première pour l'**unité** de l'objectif (« rép. », ou « durée »), puis une colonne par série (S1, S2, S3). Au-delà de trois séries, les colonnes de séries défilent horizontalement ; le nom et l'unité restent fixes. Les cases de l'objectif ne portent que des nombres (« 12 ») ; la durée s'affiche au format de l'application (« 30 s », « 1 min 30 »). La ligne de charge apparaît sous l'objectif quand l'interrupteur est activé, avec l'unité à côté de la valeur (« 10 kg »), en bleu KODJO comme toute valeur modifiable. Le déroulé garde les nombres seuls. [Remplacé le 08/11/2026 (spécification de Hermann, A, §9.5) : plus de colonne Unité (« rép. » ou « durée » dans l'étiquette sous le nom) ; durées au format M′SS″ (« 30″ », « 1′30″ ») ; colonnes de 44 espacées de 12 ; charge « (12 kg) » en Regular 11 sous la cellule, sans cadre.]
@@ -646,7 +648,7 @@ Ces règles décrivent le contenu de la modale « Paramètres d'exécution » al
 | Tabata, 30/30 | Cadence ; objectif de répétitions facultatif ; s'il est renseigné, résultat (total de répétitions par exercice) saisi après l'exécution, facultatif ; sinon aucun résultat |
 | Renforcement | Valeur (répétitions ou durée selon le Mode, validation possible en Durée) ; Cadence |
 | Superset | Tableau standard par tour (identiques ou variables), charge si besoin ; Cadence ; « Récupération après le tour » vide : « — » ; validation possible en Durée |
-| Progression | Cadence ; pas de pause globale |
+| Progression | Cadence ; pas de pause globale ; pause, répétitions et charge par série dans le tableau du mouvement déplié, régime Identiques / Variables [précisé le 04/12/2026, D-632] |
 | EMOM | Intervalle propre à chaque mouvement et à chaque tour ; plus d'un tour : tableau par série (objectif, intervalle, charge) ; « Dans chaque intervalle » : intervalle de chaque tour partagé, la modification se répercute sur les autres mouvements |
 | AMRAP | Condition d'arrêt « À l'échec » ou « À l'objectif » (le terme « Max » disparaît) |
 | For time | Condition d'arrêt toujours « À l'objectif » : ligne non affichée |
@@ -1098,7 +1100,7 @@ Ces règles décrivent le contenu de la modale « Paramètres d'exécution » al
 | Tabata, 30/30 | Cadence ; objectif de répétitions facultatif ; s'il est renseigné, résultat (total de répétitions par exercice) saisi après l'exécution, facultatif ; sinon aucun résultat |
 | Renforcement | Valeur (répétitions ou durée selon le Mode, validation possible en Durée) ; Cadence |
 | Superset | Tableau standard par tour (identiques ou variables), charge si besoin ; Cadence ; « Récupération après le tour » vide : « — » ; validation possible en Durée |
-| Progression | Cadence ; pas de pause globale |
+| Progression | Cadence ; pas de pause globale ; pause, répétitions et charge par série dans le tableau du mouvement déplié, régime Identiques / Variables [précisé le 04/12/2026, D-632] |
 | EMOM | Intervalle propre à chaque mouvement et à chaque tour ; plus d'un tour : tableau par série (objectif, intervalle, charge) ; « Dans chaque intervalle » : intervalle de chaque tour partagé, la modification se répercute sur les autres mouvements |
 | AMRAP | Condition d'arrêt « À l'échec » ou « À l'objectif » (le terme « Max » disparaît) |
 | For time | Condition d'arrêt toujours « À l'objectif » : ligne non affichée |
