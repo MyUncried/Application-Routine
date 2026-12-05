@@ -365,3 +365,16 @@ Les points 1 et 2 ne demandent pas de nouveau build.
   - Une éventuelle annonce d'approche (par exemple « 50 m restants ») serait une **règle produit non arbitrée** (classe C), hors du périmètre du spike. Aucune décision n'est prise ici.
 
 **Statut AC04 révisé :** suivi, transitions automatiques et signaux sonores écran verrouillé **constatés sur un essai** (3 Séries, 8 min). La demande d'autorisation sur l'audio en arrière-plan devient sans objet pour cette configuration (bibliothèque de sons présente). Reste non vérifié : un essai plus long, et l'interaction avec une musique d'une autre application.
+
+**Annonce d'approche de l'objectif de distance : souhait exprimé, non arbitré**
+
+> Hermann, 05/12/2026, en réponse à « Prévenir à l'approche de l'objectif, par exemple « 50 m restants », serait une nouvelle règle à décider » : « oui, par exemple. »
+
+- **Classement :** souhait produit (classe C), et non décision complète. Seuils, forme du signal (bip, voix) et réglage restent à fixer. Le spike n'en implémente rien (périmètre du `PLAN_APPROVED`).
+- **Questions à trancher avant toute règle :**
+  - seuil ou seuils d'approche, en mètres fixes ou en pourcentage ;
+  - forme du signal : bips analogues aux dernières secondes, annonce vocale, ou les deux ;
+  - réglage associé dans « Guidage sonore » et sa valeur par défaut ;
+  - comportement si le seuil est franchi pendant le retard de déclenchement, qui peut atteindre environ 15 m.
+- **Contrainte technique relevée par le spike :** avec un pas d'environ 14 m, l'instant de passage d'un seuil d'approche serait lui aussi connu avec un retard de 0 à 6 s. Cette contrainte est commune avec l'amélioration du déclenchement.
+- **Suite :** à reporter dans la spécification du lot Distance qui suivra le spike, après arbitrage.
