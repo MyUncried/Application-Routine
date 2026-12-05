@@ -271,3 +271,27 @@ Les points 1 et 2 ne demandent pas de nouveau build.
 - **Signal de minute :** incertain.
 - **Conclusion :** écran allumé, les signaux, y compris la transition GPS, sont joués. Les signaux non entendus du deuxième essai ne sont pas expliqués par un défaut de délégation.
 - **Écran verrouillé :** le blocage `shouldPlayInBackground: false` reste valable.
+
+## Recette du 05/12/2026 : quatrième essai (extérieur, ligne quasi droite, Runkeeper en parallèle, 13:13–13:17 UTC)
+
+**Routine GPS (journal, sans coordonnées) :**
+- Série de 13:13:41.000 (ouverture de la fenêtre) à 13:16:08.083 (`NEXT APPLIED` à +7 ms), soit 147,1 s.
+- 413,9 m mesurés au déclenchement ; franchissement de 400 m interpolé à 13:16:02.852.
+- 27 points acceptés, 121 sous le pas, 1 rejet `OUT_OF_WINDOW` (point acquis avant l'ouverture). Précision médiane 14,2 m.
+- Fin de séance : `TRACKING_STOPPED reason=STATUS_FINISHED` à 13:16:43.137.
+- Suivi maintenu en arrière-plan pendant les bascules vers Runkeeper (13:13:40–13:13:51, ouverture de la fenêtre comprise ; 13:16:13–13:16:24, repos).
+
+**Runkeeper (capture de Hermann) :** départ 14:13 heure locale (13:13 UTC), **0,43 km en 2:48**, allure 6:29/km, tracé quasi rectiligne.
+
+**Comparaison (estimation, non démontrée) :**
+- Les bascules d'application du journal (`inactive` à 13:13:22, retour à 13:13:29 ; `inactive` à 13:16:11.982) situent Runkeeper d'environ 13:13:25 à 13:16:13, ce qui est cohérent avec 2:48.
+- Runkeeper inclut donc environ 16 s avant la Série (compte à rebours) et environ 5 s après le déclenchement.
+- Runkeeper arrondit à 10 m (0,43 km, soit 425 à 435 m).
+- Routine GPS : 413,9 m sur la Série seule. Écart avec Runkeeper de 11 à 21 m (2,7 à 5 %), dans le sens d'une sous-estimation par Routine GPS, ou nul si Hermann a marché pendant le compte à rebours ou après l'arrêt.
+- Cohérent avec le seuil proposé de 5 %, sans valeur de preuve pour AC01 : Runkeeper n'est pas une vérité terrain et les intervalles diffèrent.
+
+**Retard de déclenchement, confirmé et plus marqué :**
+- 5,2 s entre le franchissement interpolé (13:16:02.852) et la demande (13:16:08.083), soit un dépassement d'environ 14 m au déclenchement (413,9 m pour un objectif de 400 m).
+- Cause démontrée : le pas anti-dérive ≈ max(3, 0,5 × (14 + 14)) ≈ 14 m impose des ajouts toutes les 5 à 6 s ; dernier ajout avant l'objectif à 397,7 m (13:16:02.093), le suivant à 413,9 m.
+- Ordre de grandeur : jusqu'à environ un pas (≈ 15 m ou ≈ 6 s) au-delà de l'objectif.
+- Pistes, sans décision ni autorisation : déclenchement sur le franchissement estimé au lieu du dernier ajout, pas anti-dérive réduit pendant le mouvement, facteur de dérive à recalibrer (avec AC02). Toute modification relève d'une nouvelle autorisation ; les seuils restent des hypothèses de recette.
