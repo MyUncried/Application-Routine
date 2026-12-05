@@ -1,0 +1,160 @@
+# Spike Distance / GPS : implémentation (Issue #465)
+
+## Identification
+
+- Mission : `DISTANCE-GPS-SPIKE-IMPLEMENTATION`. Prototype de mesure de distance GPS et de passage automatique de série (Issue #465).
+- Autorisation : `[ChatGPT] PLAN_APPROVED` (commentaire 7436476505). Elle couvre le plan 7435604515 et le delta R1 7435797225.
+- Dépôt : MyUncried/Application-Routine.
+- Branche : `spike/distance-gps-20261204`. Baseline `main@55131e26`.
+- Point de départ autorisé : HEAD `75f7316c`.
+- Mode : `CLOUD`. Écrivain unique : session Claude Code 01CHGR5RKQUbYjdGNcA8K9zj.
+- Statut : **IMPLEMENTATION_READY_FOR_REVIEW**, suivi de **USER_VALIDATION** pour la recette physique sur iPhone, qui n'a pas encore eu lieu.
+
+## Périmètre
+
+- **Demandé** : le plan approuvé et le delta R1, instrumentation expérimentale comprise.
+- **Réellement traité** :
+  - tous les points du plan et de R1 ;
+  - aucune migration SQLite, aucune modification du moteur, de Figma, d'une règle produit ou de `main` ;
+  - aucun build EAS lancé et aucun coût engagé.
+
+## Modifications réalisées
+
+### Configuration native, isolée dans la variante `gps-spike`
+
+- `package.json` / `package-lock.json` : ajout de `expo-location ~57.0.24` et `expo-task-manager ~57.0.24`, choisis par `npx expo install`.
+  - Le plan citait ~57.0.13. La version 57.0.24 satisfait ~57.0.13, et `expo install --check` ne signale rien.
+- `app.config.js` : nouvelle variante `APP_VARIANT=gps-spike`.
+  - Identité : « Routine GPS », `com.ankusha.kodjo.gpsspike`, schéma `routine-gps`, OTA désactivées, `extra.gpsSpike: true`.
+  - Plugins : `expo-location` en arrière-plan (Always iOS, sans permission Motion) et `expo-dev-client` sans schéma généré.
+  - Les quatre autres variantes reçoivent le mod `withoutGpsSpikeNative`, qui retire les clés de localisation et `fetch` / `location` de l'Info.plist. Elles bloquent aussi les quatre permissions Android de localisation (`blockedPermissions`).
+- `eas.json` : profils `development-gps-spike` et `recette-gps-spike`, réservés à l'initiative du propriétaire.
+
+### Module `src/features/distance-spike/` (nouveau)
+
+**Modules purs**
+- `distanceUnits` : unités m, km, ft, yd et mi, conversion, bornes 1 à 180 000 m.
+- `geo` : formule de haversine.
+- `distanceAccumulator` :
+  - compteur par étape `clé#tentative`, avec des fenêtres de travail fondées sur l'instant d'acquisition ;
+  - filtres : précision, âge, monotonie, vitesse ;
+  - anti-dérive, pertes, absence d'ancrage, franchissement interpolé ;
+  - aucune coordonnée dans l'instantané.
+- `distanceRouting` :
+  - rôles CIBLE, COMPLÉMENTAIRE et ÉCHEC_DÉCLARÉ ;
+  - une CIBLE sur une étape chronométrée ou portée par un format pilote est rétrogradée en COMPLÉMENTAIRE.
+- `recetteConfig` : configuration de recette en mémoire seulement.
+- `spikeJournal` : journal borné sans coordonnées, exportable.
+
+**Contrôleur et runtime**
+- `GpsSpikeController` : file sérialisée.
+  - Il démarre et arrête le suivi selon l'état d'exécution, gère les permissions et la précision réduite, et tient une génération par suivi (rappel tardif → `LATE_CALLBACK` et arrêt).
+  - Il émet `NEXT` sur la cible exacte une seule fois (verrou local et garde `STALE_TARGET` existante), sans nouvelle tentative.
+  - Il libère l'audio à l'arrêt en arrière-plan.
+- `GpsSpikeRuntime` : tâche sans contrôleur ⇒ journal `ORPHAN_*` et arrêt du suivi.
+- `locationTask` : tâche `TaskManager` définie au chargement, uniquement dans la variante spike. Paramètres : BestForNavigation, Fitness, pas de pause automatique, indicateur iOS visible.
+- `signalRecorder` : `SIGNAL_EMITTED` et `SIGNAL_SCHEDULED` avec leur retard, `PULSE_GAP` au-delà de 1,5 s. Aucun rattrapage n'est ajouté.
+- `GpsSpikeBridge` : montage du contrôleur et journal des changements d'état de l'application.
+
+### Diagnostic
+
+- Écran `GpsDiagnosticScreen`, route `app/diagnostic-gps.tsx`, lien `routine-gps://diagnostic-gps`.
+- Fonctions : permissions, activation, choix de séance, rôle, objectif et unité par exercice, seuils, résumés en direct, export et effacement du journal.
+- Hors variante, l'écran affiche « indisponible ».
+
+### Branchements minimaux (27 lignes modifiées)
+
+- `app/_layout.tsx` : import de la tâche et montage de `<GpsSpikeBridge />`.
+- `ExecutionScreen.tsx` : la Pause automatique et la libération audio en arrière-plan sont neutralisées seulement si `gpsSpikeKeepsRunning()`. C'est le point R1 F1.
+- `SessionServiceProvider.tsx` : enregistreur de signaux branché seulement si la variante spike est active. Les callbacks d'origine sont appelés sans modification.
+
+## PRESERVE / CHANGE / FORBIDDEN
+
+- **PRESERVE** : `src/domain/**`, `src/infrastructure/**`, `ExecutionService`, adaptateurs audio, `docs/**`, Figma.
+  - Preuve : `git diff --stat 75f7316c -- src/domain src/infrastructure src/features/execution/ExecutionService.ts src/features/execution/audio docs` est vide.
+- **PRESERVE** : configuration des 4 variantes existantes.
+  - Preuve : `npx expo config --type introspect` par variante, comparé à la baseline. `ios.infoPlist`, entitlements, `android.permissions`, nom, schéma, `extra` et `updates` sont IDENTIQUES pour production, development, bmad et catalogue.
+  - Le test `appConfigVariants.test.ts` vérifie la même chose.
+- **CHANGE** : uniquement les fichiers listés ci-dessus.
+- **FORBIDDEN, respecté** : migration, moteur, règles produit, fusion dans `main`, build EAS, coordonnées persistées ou exportées.
+
+## Preuves et tests
+
+| Commande | Résultat |
+|---|---|
+| `npx jest src/features/distance-spike src/features/diagnostics/__tests__/GpsDiagnosticScreen.test.tsx` | PASS, 39 tests |
+| `npx jest src/features/distance-spike src/features/diagnostics src/features/execution src/domain/execution` | PASS, 48 suites, 347 tests |
+| `npx jest` (suite complète) | 7 180 réussis, 6 échecs, 33 ignorés |
+| `npx tsc --noEmit` | PASS |
+| `npx eslint` sur les fichiers touchés | PASS, 0 erreur, 0 avertissement |
+| `npx expo config --type introspect` sur les 5 variantes | conforme (voir PRESERVE) |
+
+**Les 6 échecs de la suite complète sont préexistants.** Ce sont exactement les mêmes noms de tests sur un worktree de `75f7316c` :
+- `CompositionScreen` : 1 test ;
+- `ExerciseScreen` : 3 tests (PRE-7 A2.1) ;
+- `CatalogueLifecycle.e7` : 1 test ;
+- `pre4Story11Controls` : 1 test (empreinte de `tokens.ts`, fichier non modifié).
+
+Un 7ᵉ échec venait du spike : du texte français dans l'export du journal, signalé par `hardcodedUserText`. Il a été corrigé : la ligne d'export devient `DROPPED count=N`.
+
+Couverture simulée (Node SQLite, horloge et ordonnanceur simulés, vrai `ExecutionService`) :
+- précision de la mesure : moins de 1 % d'écart sur 400 m ;
+- immobilité bruitée de 10 min : dérive ≤ 10 m, aucun déclenchement ;
+- rejets ;
+- pré-acquisition, Pause, lots tardifs, perte, absence d'ancrage ;
+- un seul `NEXT APPLIED`, repos exclu ;
+- course avec un appui manuel → `IGNORED STALE_TARGET` ;
+- Réinitialiser ;
+- objectif complémentaire en Durée sans commande ;
+- rétrogradation TIMED et format ;
+- permission refusée, précision réduite, autre séance ;
+- arrêt, rappel tardif, libération audio ;
+- échec d'envoi sans nouvelle tentative ;
+- course démarrage/arrêt et tâche orpheline, restauration, échec de démarrage ;
+- garde de l'écran de diagnostic ;
+- cinq variantes de configuration.
+
+## Critères d'acceptation
+
+- **AC10** (tests automatisés, non-régression, TypeScript) : **CONFORME**. Preuves ci-dessus. Les résultats simulés sont distingués des résultats physiques.
+- **AC01 à AC09** : **NON VÉRIFIABLE** avant la recette iPhone.
+  - Les mécanismes sont implémentés et couverts en simulation.
+  - Le protocole physique proposé figure dans le plan 7435604515, avec ses critères.
+  - En particulier, la faisabilité écran verrouillé (AC04) reste NON VÉRIFIABLE.
+
+## Hypothèses non démontrées
+
+- **Seuils** : précision 20 m, âge 5 s, vitesse 12 m/s, pas de 3 m, facteur 0,5, ancrage 10 s, perte 10 s, fraîcheur 3 s. Ce sont des hypothèses de recette, réglables depuis le diagnostic.
+- **Signaux sonores** : un signal émis ou programmé n'est pas un signal audible. Le journal distingue trou de pulse, émission et programmation ; l'audibilité ne peut se constater que sur l'appareil.
+- **iOS écran verrouillé** : rien ne prouve encore que la localisation en arrière-plan maintient le pulse et l'audio.
+
+## Éléments non corrigés ou hors périmètre
+
+- **Module natif** : `expo-location` et `expo-task-manager` sont autolinkés dans toute variante construite depuis cette branche. Il reste inerte hors spike : pas de permission, pas de clé, pas de tâche définie.
+- **`fetch`** : `UIBackgroundModes` contient `fetch` dans la variante spike, ajouté par `expo-task-manager`.
+- **Configuration de recette** : en mémoire seulement, perdue en cas de fermeture forcée.
+- **Formats spécialisés** : le passage automatique (auto-NEXT) dans les formats est exclu de la preuve. Il est rétrogradé en complémentaire.
+- **Android** : non testé physiquement.
+- **Synchronisation code/documentation : classe D (technique, spike).** Aucun comportement de production n'est modifié hors variante spike, et aucune source normative n'est touchée, conformément à l'Issue.
+
+## Vérifications restant à faire sur appareil réel (Hermann)
+
+1. Build, à l'initiative du propriétaire : `eas build --profile recette-gps-spike --platform ios`, ou `development-gps-spike` pour un client de développement.
+2. Ouvrir `routine-gps://diagnostic-gps`. Accorder la localisation « Toujours » en précision exacte, activer le GPS, choisir la séance et attribuer les rôles et objectifs.
+3. Dérouler AC01 à AC09 selon le protocole du plan, puis exporter le journal (aucune coordonnée) et le joindre à l'Issue.
+
+## Fichiers modifiés
+
+`app.config.js`, `eas.json`, `package.json`, `package-lock.json`, `app/_layout.tsx`, `app/diagnostic-gps.tsx` (nouveau), `src/features/execution/ExecutionScreen.tsx`, `src/features/sessions/SessionServiceProvider.tsx`, `src/features/diagnostics/GpsDiagnosticScreen.tsx` (nouveau) et son test, `src/features/distance-spike/**` (nouveau : 13 sources, 7 tests, 1 fixture), et ce rapport.
+
+## Performance
+
+- Durée IA et coût : NON VÉRIFIABLE.
+- Contexte : ÉLEVÉ, avec un compactage de session pendant l'implémentation.
+- Permissions refusées : aucune.
+- Inefficacités : une première tentative de filtrage du manifeste Android a été inefficace et remplacée par `blockedPermissions`.
+- Action : CONTINUER.
+
+## Commit final et état Git
+
+Hash et état communiqués dans le commentaire IMPLEMENTATION_READY_FOR_REVIEW de l'Issue #465 et dans la PR brouillon. Branche `spike/distance-gps-20261204`, poussée vers `origin`, non fusionnée.
