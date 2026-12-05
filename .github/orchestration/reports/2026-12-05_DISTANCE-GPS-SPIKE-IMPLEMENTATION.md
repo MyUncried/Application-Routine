@@ -295,3 +295,58 @@ Les points 1 et 2 ne demandent pas de nouveau build.
 - Cause démontrée : le pas anti-dérive ≈ max(3, 0,5 × (14 + 14)) ≈ 14 m impose des ajouts toutes les 5 à 6 s ; dernier ajout avant l'objectif à 397,7 m (13:16:02.093), le suivant à 413,9 m.
 - Ordre de grandeur : jusqu'à environ un pas (≈ 15 m ou ≈ 6 s) au-delà de l'objectif.
 - Pistes, sans décision ni autorisation : déclenchement sur le franchissement estimé au lieu du dernier ajout, pas anti-dérive réduit pendant le mouvement, facteur de dérive à recalibrer (avec AC02). Toute modification relève d'une nouvelle autorisation ; les seuils restent des hypothèses de recette.
+
+## Recette du 05/12/2026 : cinquième essai, écran verrouillé (AC04), 3 Séries, Runkeeper en parallèle (13:25–13:33 UTC)
+
+**Configuration observée dans le journal :** 3 Séries, rôle CIBLE, objectif **400 m** (et non 200 m comme envisagé), repos de 10 s entre les Séries, récupération finale de 30 s. Seuils par défaut. Permission : premier plan accordée, arrière-plan refusée, précise. Hermann immobile pendant le compte à rebours et les repos ; il déclare avoir marché 15 à 20 m à la fin, avant d'arrêter Runkeeper.
+
+**Écran verrouillé, démontré par le journal :**
+- Passage en arrière-plan à 13:25:15.070, 2,3 s après l'ouverture de la première fenêtre. Aucun `APP_STATE` ensuite jusqu'au retour `active` à 13:33:29.094, soit **8 min 14 s en arrière-plan sans interruption**, toute la séance comprise.
+- Pendant toute cette durée :
+  - points GPS reçus et traités environ toutes les secondes (`TICK_APPLIED`, âge du point de 75 à 104 ms) ;
+  - aucun `PULSE_GAP` ; le seul relevé (13:25:03, 500 s) précède la séance et correspond à l'arrière-plan antérieur au départ.
+- Les compteurs d'en-tête (5 écarts, maximum ≈ 27,5 min) couvrent, présomption non démontrée, la vie de l'application et non cette seule séance.
+- Deux trous de points de 3 s et 5 s (13:32:58 → 13:33:06) pendant la récupération finale, hors fenêtre : sans effet sur la mesure.
+- Le suivi est maintenu écran verrouillé avec la seule permission « Lorsque l'app est active », comme aux essais précédents.
+
+**Transitions automatiques écran verrouillé (cœur d'AC04) : démontrées fonctionnellement.**
+
+| Série | Fenêtre | Durée | Mesure | Franchissement interpolé → demande | Retard | Réponse |
+|---|---|---|---|---|---|---|
+| 1 | 13:25:12.754 → 13:27:37.081 | 144,3 s | 402,8 m | 13:27:36.045 → 13:27:37.080 | 1,0 s | `APPLIED` +12 ms |
+| 2 | 13:27:47.081 → 13:30:15.081 | 148,0 s | 415,4 m | 13:30:09.589 → 13:30:15.081 | 5,5 s | `APPLIED` +11 ms |
+| 3 | 13:30:25.081 → 13:32:48.081 | 143,0 s | 406,0 m | 13:32:45.117 → 13:32:48.080 | 3,0 s | `APPLIED` +8 ms |
+
+- Les trois `NEXT` ont été appliqués en arrière-plan. Les transitions suivantes ont toutes eu lieu écran verrouillé :
+  - `SERIES_PAUSE` ×2 ;
+  - `POST_ACTIVITY_RECOVERY` ;
+  - `SESSION_END` ;
+  - `FINISH` ;
+  - `TRACKING_STOPPED reason=STATUS_FINISHED background=true`, 39 ms après `FINISH`.
+- Aucune Série supplémentaire, aucun double `NEXT`. Une seule fenêtre par Série (`#1`). Repos et récupération exclus (`NO_WINDOW`).
+- Série 3 : un rejet `OUT_OF_WINDOW`, pour un point acquis 10 ms avant l'ouverture de la fenêtre ; l'ancre est prise au point suivant. Comportement attendu.
+- Série 1 : un rejet `SPEED` à 13:26:40 (saut ponctuel). L'ajout suivant (+19,2 m en 2 s) reste plausible.
+
+**Signaux écran verrouillé :**
+- **Émis, démontré :** compte à rebours, minutes, transitions et fin, avec 6 à 27 ms de retard. Les minuteries JS s'exécutent donc en arrière-plan.
+- **Audibles : non démontré.** Le blocage `shouldPlayInBackground: false` (`ExecutionSounds.ts:58`) reste la cause attendue.
+- **À confirmer par Hermann :** ce qu'il a entendu ou non, et comment il a su que chaque Série était terminée.
+
+**Retard de déclenchement, confirmé sur trois Séries :**
+- Retards de 1,0 s, 5,5 s et 3,0 s ; dépassements de 2,8 m, 15,4 m et 6,0 m.
+- Série 2 : dernier ajout à 398,3 m (13:30:09.087), à 1,7 m de l'objectif, puis 6 s sous le pas avant l'ajout à 415,4 m. C'est le cas le plus défavorable du pas anti-dérive d'environ 14 m.
+- Série 3 : dernier ajout à 385,1 m, puis 10 s sous le pas avant l'ajout à 406,0 m.
+- La précision médiane est identique dans les trois Séries (14,2459… m) et dans les essais précédents. Il s'agit vraisemblablement d'une valeur quantifiée par iOS ; cette constante fixe le pas à environ 14 m.
+
+**Comparaison Runkeeper (estimation, non démontrée) :**
+- **Runkeeper :** départ 14:25 heure locale (13:25 UTC), **1,29 km en 8:59**, soit 1 285 à 1 295 m avec l'arrondi. En retirant les 15 à 20 m de marche finale déclarés, il reste environ 1 265 à 1 280 m.
+- **Routine GPS :** 402,8 + 415,4 + 406,0 = **1 224,2 m** sur les seules fenêtres.
+- **Écart :** environ 41 à 56 m (3,3 à 4,4 %), dans le sens d'une sous-estimation par Routine GPS, comme au quatrième essai (2,7 à 5 %).
+- Runkeeper inclut ce que la fenêtre exclut : la course après le déclenchement jusqu'à l'arrêt réel (non connue, l'écran étant verrouillé) et tout déplacement pendant les repos. Runkeeper a aussi duré environ 38 s de plus que la séance (8:59 contre 8:21).
+- Résultat cohérent avec le seuil proposé de 5 %, mais sans valeur de preuve pour AC01.
+- **Batterie :** 62 % sur la capture, sans valeur de départ. Pas de mesure pour AC08.
+
+**Statut AC04 après cet essai :**
+- Suivi et transitions automatiques écran verrouillé : **démontrés** sur 3 Séries.
+- Signaux sonores écran verrouillé : **non audibles attendus**, blocage hors plan soumis à autorisation.
+- AC04 reste donc **partiellement conforme**.
