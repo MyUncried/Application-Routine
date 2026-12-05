@@ -244,3 +244,24 @@ Les points 1 et 2 ne demandent pas de nouveau build.
   - Le lever demande de modifier le mode audio pour la variante spike : changement hors du plan approuvé, soumis à autorisation (`CHANGE_REQUEST_REQUIRED`).
 - **Signaux émis application active, cause indéterminée :** compte à rebours de 12:48:27 à 12:48:31, transition de 12:56:23. Pistes : volume, téléphone en poche, bruit, réglages sonores du profil de « Routine GPS » (installation neuve, valeur par défaut `soundsEnabled = true`). Vérification proposée : écran de diagnostic des sons et compte à rebours écouté écran allumé, avant le départ.
 - **Distance réelle du deuxième essai :** inconnue (Hermann). Essai comparatif proposé avec Runkeeper en parallèle. Runkeeper est une référence GPS indépendante, pas une vérité terrain.
+
+## Recette du 05/12/2026 : troisième essai (extérieur, 13:06–13:09 UTC, Runkeeper en parallèle)
+
+**Configuration :** même séance, rôle CIBLE, objectif 400 m, seuils par défaut. Permission en arrière-plan toujours refusée. Journal exporté par Hermann, sans coordonnées.
+
+**Ce que le journal démontre :**
+- **Durée de la Série :** fenêtre ouverte à 13:06:10.850, franchissement à 13:08:50, soit environ 159 s et une vitesse moyenne d'environ 2,5 m/s.
+- **Points :** 29 acceptés, 131 sous le pas, aucun rejet. Précision médiane 14,2 m, délai du premier point 173 ms, écart maximal 1,0 s.
+- **Franchissement :**
+  - mesure finale 406,1 m ;
+  - franchissement interpolé à 13:08:47.720 (instant d'acquisition) ;
+  - `NEXT` demandé à 13:08:50.080, `APPLIED` 9 ms plus tard.
+- **Retard de déclenchement :** 2,36 s entre l'instant interpolé du franchissement et la demande, soit environ 6 m de dépassement à cette vitesse.
+  - Cause : la granularité du pas anti-dérive. Avec une précision médiane de 14 m, un ajout n'a lieu que tous les 5 à 7 s, par pas de 14 à 17 m ; le dernier ajout est à 390 m (13:08:44), le suivant à 406,1 m.
+  - Le dépassement possible va jusqu'à environ un pas, soit environ 15 m ou 6 s.
+- **Repos :** points exclus (`NO_WINDOW`). Arrière-plan de 13:08:55 à 13:09:16 avec suivi maintenu.
+- **Fin de séance (AC09, partiel) :** `FINISH` à 13:09:25.090, puis `TRACKING_STOPPED reason=STATUS_FINISHED` 44 ms plus tard.
+
+**En attente de Hermann :**
+- distance affichée par Runkeeper au déclenchement ;
+- audibilité des signaux écran allumé.
