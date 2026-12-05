@@ -237,3 +237,10 @@ Les points 1 et 2 ne demandent pas de nouveau build.
 - **Reprise :** Hermann a rouvert l'application et relancé la séance à 12:54:25.
 - **Conséquence pour AC04 :** l'essai écran verrouillé doit éviter tout contact avec l'écran au verrouillage. Ce n'est pas un défaut du suivi GPS.
 - **Confirmé par Hermann :** « Oui j'ai appuyé sur pause ». La Pause de 12:50:44 est un geste volontaire. Le comportement observé (fenêtre fermée, suivi arrêté, reprise sans corde) est conforme à AC05.
+
+**Signaux non entendus (déclaration de Hermann, deuxième essai) :**
+- Le journal montre les signaux émis (`SIGNAL_EMITTED`, 7 à 36 ms de retard). La délégation `onSignal` → `ExecutionSignalAdapter.play` est inchangée (diff de `SessionServiceProvider.tsx`).
+- **Cause démontrée pour les signaux émis en arrière-plan :** la session audio d'exécution est ouverte avec `shouldPlayInBackground: false` (`src/infrastructure/audio/ExecutionSounds.ts:58`, code de production non modifié par le spike). Écran verrouillé, les sons ne peuvent donc pas être joués. C'est un blocage pour la partie sonore d'AC04.
+  - Le lever demande de modifier le mode audio pour la variante spike : changement hors du plan approuvé, soumis à autorisation (`CHANGE_REQUEST_REQUIRED`).
+- **Signaux émis application active, cause indéterminée :** compte à rebours de 12:48:27 à 12:48:31, transition de 12:56:23. Pistes : volume, téléphone en poche, bruit, réglages sonores du profil de « Routine GPS » (installation neuve, valeur par défaut `soundsEnabled = true`). Vérification proposée : écran de diagnostic des sons et compte à rebours écouté écran allumé, avant le départ.
+- **Distance réelle du deuxième essai :** inconnue (Hermann). Essai comparatif proposé avec Runkeeper en parallèle. Runkeeper est une référence GPS indépendante, pas une vérité terrain.
