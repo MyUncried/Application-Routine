@@ -158,3 +158,20 @@ Couverture simulée (Node SQLite, horloge et ordonnanceur simulés, vrai `Execut
 ## Commit final et état Git
 
 Hash et état communiqués dans le commentaire IMPLEMENTATION_READY_FOR_REVIEW de l'Issue #465 et dans la PR brouillon. Branche `spike/distance-gps-20261204`, poussée vers `origin`, non fusionnée.
+
+## Recette du 05/12/2026 : connexion refusée dans « Routine GPS »
+
+**Constat de Hermann (capture iPhone, 13:00) :** l'écran de connexion de « Routine GPS » affiche « La connexion n'a pas abouti. Réessayez. ». Le bouton utilisé (Apple ou Google) n'est pas connu.
+
+**Cause probable (déduite du code et de `_bmad-output/compte/reglages-externes-T1.md`, non vérifiée dans les consoles) :** la variante introduit une nouvelle identité, `com.ankusha.kodjo.gpsspike` avec le schéma `routine-gps`. Les réglages externes de la connexion ne la connaissent pas :
+- **Apple sur iOS (natif) :** Supabase vérifie que le jeton Apple est émis pour un des Client IDs du fournisseur Apple. `com.ankusha.kodjo.gpsspike` n'y figure pas. L'App ID doit aussi avoir la capacité Sign in with Apple.
+- **Google (page web) :** l'adresse de retour `routine-gps://auth/callback` (`Linking.createURL("auth/callback")`) ne figure pas dans les Redirect URLs de Supabase.
+
+**Écart du plan :** cet impact des nouveaux identifiants sur les réglages externes de connexion n'avait pas été anticipé. Aucun code n'est modifié : la correction relève des consoles du propriétaire.
+
+**Réglages à faire par Hermann :**
+1. Supabase → Authentication → Providers → Apple → Client IDs : ajouter `com.ankusha.kodjo.gpsspike` à la fin de la liste, en gardant le Services ID en premier.
+2. Supabase → Authentication → URL Configuration → Redirect URLs : ajouter `routine-gps://auth/callback`.
+3. Apple Developer → Identifiers → `com.ankusha.kodjo.gpsspike` : vérifier que Sign in with Apple est coché. Si la capacité a dû être ajoutée, refaire le build pour régénérer le profil.
+
+Les points 1 et 2 ne demandent pas de nouveau build.
