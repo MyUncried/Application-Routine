@@ -3602,3 +3602,10 @@ Décision de Hermann du 04/12/2026, classe B (complète D-604, D-607 et D-608 ; 
 - Le format n'a toujours **aucune pause globale** (D-607, point 2) : la pause se règle dans ce tableau. Le nombre de séries reste commun aux mouvements du format et se règle par « Nombre de séries ».
 - Le tableau déplié tel que codé (une ligne par série, colonnes Répétitions, Charge, Pause) est conforme ; l'ajout est le choix Identiques / Variables.
 - **Carte repliée du mouvement :** les valeurs de répétitions sont affichées par série (S1, S2, S3) ; lorsque la charge est « Avec », la **charge s'affiche sous la valeur de répétitions** de chaque série, en petit et entre parenthèses (« (20 kg) »), comme dans les autres formats (D-610). La **pause n'est jamais affichée sur la carte repliée** : elle ne figure que dans le tableau déplié. Dans le bloc du mouvement déplié, l'ordre est : Mode, Séries (Identiques | Variables) et son tableau, Charge (Avec / Sans), De chaque côté, Cadence. En Variables, le tableau n'a ni ajout, ni suppression, ni déplacement de série.
+
+## Formats : ligne de charge sous la valeur et ordre Charge / De chaque côté (06/12/2026) — D-633
+
+Décision de Hermann du 06/12/2026, classe B (précise D-610 et D-632 ; levée de deux incohérences relevées entre les écrans Figma des formats).
+
+- **D-633.** (1) Dans la carte repliée d'un mouvement, la **charge sous la valeur** (« (20 kg) », en petit, entre parenthèses) n'est affichée **que si l'option Charge est activée (« Avec »)** pour ce mouvement. Sinon aucune ligne n'est affichée : plus de « (— kg) ». S'applique à tous les formats. (2) Dans le bloc déplié d'un mouvement, la ligne **Charge précède « De chaque côté »**, dans tous les formats.
+- Remplace : l'affichage « (— kg) » sous la valeur d'un mouvement sans charge (EMOM, Death By, For time) et l'ordre « De chaque côté » avant « Charge » de ces trois formats. Aucun changement de calcul ni de stockage.
