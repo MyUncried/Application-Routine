@@ -424,3 +424,8 @@ Réponse aux trois questions ci-dessus (Hermann les a intitulées « Concernant 
 - La consommation n'est pas mesurable à cette résolution, qui est de 1 % ; la seule conclusion est qu'elle est inférieure à 1 % pour 12 min.
 - AC08 reste **non vérifié** : il faut un essai plus long (au moins 30 à 60 min) avec relevé avant et après, ou les statistiques de batterie d'iOS par application.
 - Lieu de l'essai : toujours en attente.
+
+**Sixième essai, lieu (déclaration de Hermann) :** téléphone **à l'intérieur**.
+- Cette condition est défavorable au GPS : signal atténué, réflexions sur les murs, bascules probables vers la localisation Wi-Fi ou cellulaire. Elle concorde avec la précision médiane plus mauvaise (15,4 m contre 14,2 m) et les 149 rejets `ACCURACY`. Le lien de causalité avec les trois sauts reste plausible, non démontré.
+- Cet essai n'est pas représentatif de l'usage visé, en extérieur. Il constitue plutôt un **cas défavorable** : 30 m à 10 min, sous l'hypothèse de 50 m.
+- **AC02 extérieur non vérifié :** un essai immobile de 10 min dehors, à découvert, reste à faire pour couvrir le cas nominal.
