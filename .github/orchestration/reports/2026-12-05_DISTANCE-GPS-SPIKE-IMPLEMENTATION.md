@@ -240,7 +240,7 @@ Les points 1 et 2 ne demandent pas de nouveau build.
 
 **Signaux non entendus (déclaration de Hermann, deuxième essai) :**
 - Le journal montre les signaux émis (`SIGNAL_EMITTED`, 7 à 36 ms de retard). La délégation `onSignal` → `ExecutionSignalAdapter.play` est inchangée (diff de `SessionServiceProvider.tsx`).
-- **Cause démontrée pour les signaux émis en arrière-plan :** la session audio d'exécution est ouverte avec `shouldPlayInBackground: false` (`src/infrastructure/audio/ExecutionSounds.ts:58`, code de production non modifié par le spike). Écran verrouillé, les sons ne peuvent donc pas être joués. C'est un blocage pour la partie sonore d'AC04.
+- **Cause démontrée pour les signaux émis en arrière-plan :** la session audio d'exécution est ouverte avec `shouldPlayInBackground: false` (`src/infrastructure/audio/ExecutionSounds.ts:58`, code de production non modifié par le spike). Écran verrouillé, les sons ne peuvent donc pas être joués. C'est un blocage pour la partie sonore d'AC04. [Remplacé le 05/12/2026 : contredit par le cinquième essai, où les sons ont été entendus écran verrouillé ; voir « Cinquième essai : audibilité ».]
   - Le lever demande de modifier le mode audio pour la variante spike : changement hors du plan approuvé, soumis à autorisation (`CHANGE_REQUEST_REQUIRED`).
 - **Signaux émis application active, cause indéterminée :** compte à rebours de 12:48:27 à 12:48:31, transition de 12:56:23. Pistes : volume, téléphone en poche, bruit, réglages sonores du profil de « Routine GPS » (installation neuve, valeur par défaut `soundsEnabled = true`). Vérification proposée : écran de diagnostic des sons et compte à rebours écouté écran allumé, avant le départ.
 - **Distance réelle du deuxième essai :** inconnue (Hermann). Essai comparatif proposé avec Runkeeper en parallèle. Runkeeper est une référence GPS indépendante, pas une vérité terrain.
@@ -270,7 +270,7 @@ Les points 1 et 2 ne demandent pas de nouveau build.
 - **Entendus :** compte à rebours initial, fin de Série (transition déclenchée par le GPS), fin de séance.
 - **Signal de minute :** incertain.
 - **Conclusion :** écran allumé, les signaux, y compris la transition GPS, sont joués. Les signaux non entendus du deuxième essai ne sont pas expliqués par un défaut de délégation.
-- **Écran verrouillé :** le blocage `shouldPlayInBackground: false` reste valable.
+- **Écran verrouillé :** le blocage `shouldPlayInBackground: false` reste valable. [Remplacé le 05/12/2026 : contredit par le cinquième essai, où les sons ont été entendus écran verrouillé ; voir « Cinquième essai : audibilité ».]
 
 ## Recette du 05/12/2026 : quatrième essai (extérieur, ligne quasi droite, Runkeeper en parallèle, 13:13–13:17 UTC)
 
@@ -329,7 +329,7 @@ Les points 1 et 2 ne demandent pas de nouveau build.
 
 **Signaux écran verrouillé :**
 - **Émis, démontré :** compte à rebours, minutes, transitions et fin, avec 6 à 27 ms de retard. Les minuteries JS s'exécutent donc en arrière-plan.
-- **Audibles : non démontré.** Le blocage `shouldPlayInBackground: false` (`ExecutionSounds.ts:58`) reste la cause attendue.
+- **Audibles : non démontré.** Le blocage `shouldPlayInBackground: false` (`ExecutionSounds.ts:58`) reste la cause attendue. [Remplacé le 05/12/2026 : contredit par le cinquième essai, où les sons ont été entendus écran verrouillé ; voir « Cinquième essai : audibilité ».]
 - **À confirmer par Hermann :** ce qu'il a entendu ou non, et comment il a su que chaque Série était terminée.
 
 **Retard de déclenchement, confirmé sur trois Séries :**
@@ -350,3 +350,18 @@ Les points 1 et 2 ne demandent pas de nouveau build.
 - Suivi et transitions automatiques écran verrouillé : **démontrés** sur 3 Séries.
 - Signaux sonores écran verrouillé : **non audibles attendus**, blocage hors plan soumis à autorisation.
 - AC04 reste donc **partiellement conforme**.
+
+**Cinquième essai : audibilité écran verrouillé (déclaration de Hermann) et correction d'analyse**
+
+> « J'ai entendu les compte à rebours, les annonces. Pas de compte à rebours avant la fin des séries, arrêt direct sur la récupération. Pas de bip à la minute. »
+
+- **Sons audibles écran verrouillé : constaté.** Comptes à rebours et annonces entendus pendant 8 min d'arrière-plan continu, y compris l'annonce de la transition déclenchée par le GPS.
+- **Correction de mon analyse antérieure :** le « blocage `shouldPlayInBackground: false` » était une attribution erronée. Je l'avais présentée comme démontrée ; elle était seulement déduite du code, sans essai. Les trois mentions précédentes sont annotées comme remplacées, texte d'origine conservé.
+  - Le réglage `shouldPlayInBackground: false` ne concerne que la session `expo-audio` (`ExecutionSounds.ts:58`).
+  - Quand le module natif `react-native-audio-api` est présent, les sons passent par `ScheduledSounds`. Celui-ci règle la session iOS en catégorie `playback` (`ScheduledSounds.ts:50`), qui joue en arrière-plan tant que l'application reste active — ici, maintenue par le suivi de localisation.
+  - Attribution **plausible**, non démontrée par une trace native.
+- **Pas de bip à la minute : conforme au réglage par défaut.** Les signaux `MINUTE` sont bien émis (journal), mais le réglage par défaut « Toutes les minutes » est `sound: "NONE"` (`src/domain/preferences/guidanceSettings.ts:58`). L'installation neuve de « Routine GPS » applique ce défaut. Ce n'est pas un défaut du spike ; cela explique aussi le « signal de minute incertain » du troisième essai.
+- **Pas de compte à rebours avant la fin d'une Série en distance : conséquence attendue.** Les bips des dernières secondes ne sont produits que pour une fin dont l'instant est connu d'avance. Une Série terminée par le GPS n'a pas d'instant de fin prévisible : le passage se fait directement à la phase suivante, avec son annonce.
+  - Une éventuelle annonce d'approche (par exemple « 50 m restants ») serait une **règle produit non arbitrée** (classe C), hors du périmètre du spike. Aucune décision n'est prise ici.
+
+**Statut AC04 révisé :** suivi, transitions automatiques et signaux sonores écran verrouillé **constatés sur un essai** (3 Séries, 8 min). La demande d'autorisation sur l'audio en arrière-plan devient sans objet pour cette configuration (bibliothèque de sons présente). Reste non vérifié : un essai plus long, et l'interaction avec une musique d'une autre application.
