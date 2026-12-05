@@ -419,3 +419,8 @@ Réponse aux trois questions ci-dessus (Hermann les a intitulées « Concernant 
 - Libellé exact de l'annonce, par exemple « 100 mètres », ainsi que sa langue et sa forme.
 - Priorité ou fusion avec une autre annonce simultanée.
 - Seuil de 10 m et granularité actuelle : avec un pas d'environ 14 m et un retard de 0 à 6 s (essais 3 à 5), le passage à 10 m restants serait souvent détecté au même point que la fin de Série, voire après. L'annonce « 10 m » est donc peu fiable tant que le déclenchement n'est pas amélioré.
+
+**Sixième essai, batterie (déclaration de Hermann) :** 60 % avant et 60 % après, sur environ 12 min de suivi écran verrouillé.
+- La consommation n'est pas mesurable à cette résolution, qui est de 1 % ; la seule conclusion est qu'elle est inférieure à 1 % pour 12 min.
+- AC08 reste **non vérifié** : il faut un essai plus long (au moins 30 à 60 min) avec relevé avant et après, ou les statistiques de batterie d'iOS par application.
+- Lieu de l'essai : toujours en attente.
