@@ -47,5 +47,8 @@ Sans objet (aucun code) ; propagation documentaire définitive exclue avant conc
 ## Statut
 `PLAN_READY_FOR_REVIEW` — attente de revue indépendante et `[ChatGPT] PLAN_APPROVED`.
 
+## Approbation du propriétaire (05/12/2026)
+Hermann : « J'approuve le plan ». À sa demande, la barrière est maintenue : attente de `[ChatGPT] PLAN_APPROVED` (mode CLOUD + écrivain) avant tout code. État de reprise publié : https://github.com/MyUncried/Application-Routine/issues/465#issuecomment-7435670927
+
 ## Commit final / état Git
 Commit documentaire sur `spike/distance-gps-20261204`, poussé ; arbre propre (voir compte rendu de session).
