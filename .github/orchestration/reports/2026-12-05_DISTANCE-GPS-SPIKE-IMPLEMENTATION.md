@@ -429,3 +429,7 @@ Réponse aux trois questions ci-dessus (Hermann les a intitulées « Concernant 
 - Cette condition est défavorable au GPS : signal atténué, réflexions sur les murs, bascules probables vers la localisation Wi-Fi ou cellulaire. Elle concorde avec la précision médiane plus mauvaise (15,4 m contre 14,2 m) et les 149 rejets `ACCURACY`. Le lien de causalité avec les trois sauts reste plausible, non démontré.
 - Cet essai n'est pas représentatif de l'usage visé, en extérieur. Il constitue plutôt un **cas défavorable** : 30 m à 10 min, sous l'hypothèse de 50 m.
 - **AC02 extérieur non vérifié :** un essai immobile de 10 min dehors, à découvert, reste à faire pour couvrir le cas nominal.
+- **Indicateur de signal (déclaration de Hermann) :** « deux barres ».
+  - iOS n'affiche pas la qualité du GPS. Les barres de la barre d'état mesurent le réseau mobile.
+  - La seule mesure de qualité de localisation disponible est la précision du journal : médiane de 15,4 m, avec des passages au-delà de 20 m.
+  - Un réseau mobile faible peut dégrader l'aide à la localisation, mais n'explique pas à lui seul la dérive. Effet non démontré.
