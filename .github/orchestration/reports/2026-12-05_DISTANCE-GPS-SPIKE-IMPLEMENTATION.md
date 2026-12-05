@@ -200,3 +200,5 @@ Les points 1 et 2 ne demandent pas de nouveau build.
 **Autres constats :**
 - **Permission en arrière-plan refusée** (`background=denied`) : l'autorisation « Toujours » n'est pas accordée. Elle est indispensable pour AC04 (écran verrouillé).
 - **Essai à l'intérieur :** il n'est pas représentatif de la précision (AC01, AC02).
+
+**Cause confirmée par Hermann :** le rôle de l'exercice était resté sur « Aucun ». `NO_WINDOW` correspond donc au comportement attendu : aucun défaut du prototype n'est mis en évidence. Le manque d'informations dans l'en-tête du journal reste à traiter, sous réserve d'autorisation.
