@@ -50,5 +50,12 @@ Sans objet (aucun code) ; propagation documentaire définitive exclue avant conc
 ## Approbation du propriétaire (05/12/2026)
 Hermann : « J'approuve le plan ». À sa demande, la barrière est maintenue : attente de `[ChatGPT] PLAN_APPROVED` (mode CLOUD + écrivain) avant tout code. État de reprise publié : https://github.com/MyUncried/Application-Routine/issues/465#issuecomment-7435670927
 
+## Révision R1 (05/12/2026) — réponse à la revue PLAN_CHANGES_REQUESTED
+- Revue : https://github.com/MyUncried/Application-Routine/issues/465#issuecomment-7435718942 (rapport `bf3db05f`). HEAD avancé de `7b25f48f` à `bf3db05f` par avance rapide (aucune divergence, aucun code dans le delta).
+- Delta publié (F1 audio / TICK-pulse, F2 routage explicite par séance et rôles, F3 temporalité des lots, F4 tâche sans interface et permissions, compléments de qualification) : lien dans le compte rendu de session et dans l'Issue.
+- Vérifications nouvelles : `ExecutionScreen` l.313-337, `ExecutionService.pulse` / `scheduleAhead`, `kernel.transition` l.936-944, `systemClock` = `Date.now()`, matrice `bundledNativeModules.json` (`expo-location` / `expo-task-manager` ~57.0.13).
+- Aucune modification applicative ; aucun test exécuté (plan).
+- Statut : `PLAN_READY_FOR_REVIEW`.
+
 ## Commit final / état Git
 Commit documentaire sur `spike/distance-gps-20261204`, poussé ; arbre propre (voir compte rendu de session).
