@@ -18,7 +18,46 @@ const isBmadVariant = process.env.APP_VARIANT === 'bmad';
 // l'atteigne ni qu'elle n'en consomme une.
 const isCatalogueVariant = process.env.APP_VARIANT === 'catalogue';
 
+// Variante expérimentale « Routine GPS » (Issue #465, spike Distance / GPS,
+// PLAN_APPROVED du 05/12/2026) : application distincte, installée à côté des
+// autres, avec sa propre base SQLite. Seule variante qui déclare la
+// localisation (textes de permission, `UIBackgroundModes` location) ; OTA
+// désactivées ; `extra.gpsSpike` active le diagnostic et le pont GPS, inertes
+// ailleurs. Branche `spike/distance-gps-20261204` uniquement.
+const isGpsSpikeVariant = process.env.APP_VARIANT === 'gps-spike';
+
 function variantConfig() {
+  if (isGpsSpikeVariant) {
+    return {
+      ...base.expo,
+      name: 'Routine GPS',
+      scheme: 'routine-gps',
+      updates: { ...base.expo.updates, enabled: false },
+      ios: {
+        ...base.expo.ios,
+        bundleIdentifier: 'com.ankusha.kodjo.gpsspike',
+      },
+      android: { ...base.expo.android, package: 'com.ankusha.kodjo.gpsspike' },
+      extra: { ...base.expo.extra, gpsSpike: true },
+      plugins: [
+        ...base.expo.plugins,
+        ['expo-dev-client', { addGeneratedScheme: false }],
+        [
+          'expo-location',
+          {
+            locationWhenInUsePermission:
+              'Routine GPS mesure la distance parcourue pendant les séries de la séance de recette (prototype). Aucune position n’est enregistrée.',
+            locationAlwaysAndWhenInUsePermission:
+              'Routine GPS continue de mesurer la distance écran verrouillé pendant la séance de recette (prototype). Aucune position n’est enregistrée.',
+            locationAlwaysPermission: false,
+            motionUsagePermission: false,
+            isIosBackgroundLocationEnabled: true,
+            isAndroidBackgroundLocationEnabled: true,
+          },
+        ],
+      ],
+    };
+  }
   if (isCatalogueVariant) {
     return {
       ...base.expo,
@@ -70,8 +109,43 @@ const withoutPushEntitlement = (config) =>
     return mod;
   });
 
-const expo = variantConfig();
+// Spike GPS (Issue #465) : `expo-location` / `expo-task-manager` installés, leurs
+// plugins sont appliqués automatiquement à toute variante (textes de
+// localisation, `UIBackgroundModes` fetch, permissions Android ; le manifeste
+// de la bibliothèque déclare aussi la localisation Android). Hors variante
+// « Routine GPS », on rétablit la configuration native d'avant le spike :
+// iOS — clés retirées ; Android — permissions bloquées (`blockedPermissions`,
+// retrait à la fusion des manifestes). Contrôle `expo config --type introspect`
+// des cinq variantes : rapport de mission.
+const { withInfoPlist } = require('expo/config-plugins');
+const LOCATION_PLIST_KEYS = [
+  'NSLocationAlwaysAndWhenInUseUsageDescription',
+  'NSLocationAlwaysUsageDescription',
+  'NSLocationWhenInUseUsageDescription',
+  'NSMotionUsageDescription',
+];
+const LOCATION_ANDROID_PERMISSIONS = [
+  'android.permission.ACCESS_COARSE_LOCATION',
+  'android.permission.ACCESS_FINE_LOCATION',
+  'android.permission.ACCESS_BACKGROUND_LOCATION',
+  'android.permission.FOREGROUND_SERVICE_LOCATION',
+];
+const withoutGpsSpikeNative = (config) => {
+  config = withInfoPlist(config, (mod) => {
+    for (const key of LOCATION_PLIST_KEYS) delete mod.modResults[key];
+    if (Array.isArray(mod.modResults.UIBackgroundModes)) {
+      mod.modResults.UIBackgroundModes = mod.modResults.UIBackgroundModes.filter((value) => value !== 'fetch' && value !== 'location');
+    }
+    return mod;
+  });
+  return config;
+};
+
+const variant = variantConfig();
+const expo = isGpsSpikeVariant
+  ? variant
+  : { ...variant, android: { ...variant.android, blockedPermissions: [...(variant.android?.blockedPermissions ?? []), ...LOCATION_ANDROID_PERMISSIONS] } };
 module.exports = {
   ...base,
-  expo: { ...expo, plugins: [withoutPushEntitlement, 'expo-notifications', ...(expo.plugins ?? [])] },
+  expo: { ...expo, plugins: [withoutPushEntitlement, 'expo-notifications', ...(expo.plugins ?? []), ...(isGpsSpikeVariant ? [] : [withoutGpsSpikeNative])] },
 };

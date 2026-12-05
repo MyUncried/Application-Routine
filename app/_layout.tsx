@@ -16,6 +16,9 @@ import { movementRouteOptions } from "@/features/activities/movementRoutePresent
 import { AccountGate } from "@/features/account/AccountGate";
 import { creationRouteOptions } from "@/features/sessions/compositionRoutePresentation";
 import { ExecutionRecoveryGate } from "@/features/execution/ExecutionRecoveryGate";
+// Spike Distance / GPS (Issue #465) : définition globale de la tâche de localisation (inerte hors variante « Routine GPS »).
+import "@/features/distance-spike/locationTask";
+import { GpsSpikeBridge } from "@/features/distance-spike/GpsSpikeBridge";
 import { MigrationNoticeGate } from "@/features/migration/MigrationNoticeGate";
 import { ReminderOpenGate } from "@/features/planning/ReminderOpenGate";
 import { CreationDraftProviders } from "@/features/sessions/CreationDraftProviders";
@@ -153,6 +156,8 @@ export default function RootLayout() {
     <RootErrorBoundary fallback={<RootErrorFallback />} onError={handleRootError}>
       <SessionServiceProvider onReady={handleDatabaseReady}>
         <View style={styles.root}>
+          {/* Spike Distance / GPS (Issue #465) : pont sans rendu, inerte hors variante « Routine GPS ». */}
+          <GpsSpikeBridge />
           {fontsSettled && databaseReady ? (
             // Règle de Hermann du 06/11/2026 (registre ch07) : brouillons de séance et de Format au niveau de l'application.
             // T1 Compte (CPT-02) : porte d'entrée É1 tant qu'aucun compte n'est rattaché.

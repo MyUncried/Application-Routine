@@ -61,6 +61,8 @@ import {
 } from "./ExecutionService";
 import { PlanningServiceContext } from "@/features/planning/PlanningServiceContext";
 
+import { gpsSpikeKeepsRunning } from "@/features/distance-spike/GpsSpikeRuntime";
+
 import { useExecution } from "./ExecutionServiceContext";
 import { strings } from "@/shared/i18n";
 
@@ -320,7 +322,10 @@ export function ExecutionScreen({
       // autre application, il faut une interruption de la séance, par défaut ») : la séance passe en Pause dès que
       // l'application quitte le premier plan. [À CLARIFIER : iOS ne distingue pas le verrouillage de l'écran, qui met
       // aussi la séance en Pause ; la poursuite explicite en arrière-plan (petit écran flottant) reste à définir.]
-      if (state === "background") {
+      // Spike Distance / GPS (Issue #465, PLAN_APPROVED R1, F1) : exécution GPS de recette réellement suivie (variante « Routine
+      // GPS » seulement) — ni Pause ni libération audio en arrière-plan, pour l'essai écran verrouillé. Partout ailleurs, garde fausse :
+      // comportement inchangé.
+      if (state === "background" && !gpsSpikeKeepsRunning()) {
         // Recette du 13/11/2026 (Hermann : « Au point d’arrêt sortir de l’application met la séance en pause ; mais quand on
         // revient on a un écran sans voile et d’autres valeurs, il faut réappuyer sur démarrer pour atteindre le point
         // d’arrêt de nouveau ») : le Point d’arrêt attend déjà ; il n’est pas mis en Pause.

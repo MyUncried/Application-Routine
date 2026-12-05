@@ -28,6 +28,8 @@ import { deviceScreenAwake } from "@/infrastructure/device/ScreenAwake";
 import { ExecutionSignalAdapter } from "@/infrastructure/haptics/ExecutionSignalAdapter";
 import { systemClock, systemScheduler } from "@/infrastructure/time/systemClock";
 import { ExecutionService } from "@/features/execution/ExecutionService";
+import { gpsSpikeSignalRecorder } from "@/features/distance-spike/signalRecorder";
+import { gpsSpikeEnabled } from "@/features/distance-spike/spikeEnabled";
 import { ExecutionServiceContext, type ExecutionContextValue } from "@/features/execution/ExecutionServiceContext";
 import { ActivityDefinitionService } from "@/features/activities/ActivityDefinitionService";
 import { ActivityDefinitionServiceProvider } from "@/features/activities/ActivityDefinitionServiceProvider";
@@ -255,17 +257,27 @@ function SessionServiceInitializer({
   // lancement pour être figée (instantané D.2), jamais pendant l'Exécution.
   const execution = useMemo((): ExecutionContextValue => {
     const signals = new ExecutionSignalAdapter();
+    // Spike Distance / GPS (Issue #465, R1 F1) : observation des signaux et de `pulse()` dans la variante « Routine GPS » seulement ;
+    // délégation inchangée. Ailleurs : `null`, aucun effet.
+    const spikeRecorder = gpsSpikeEnabled() ? gpsSpikeSignalRecorder : null;
     const service = new ExecutionService({
       repository: new SqliteExecutionRepository(new ExpoDatabase(nativeDatabase)),
       clock: systemClock,
       scheduler: systemScheduler,
       newId: () => Crypto.randomUUID(),
       loadSession: (sessionId) => sessionService.getSessionForConsultation(sessionId),
-      onSignal: (signal) => signals.play(signal),
+      onSignal: (signal) => {
+        spikeRecorder?.emitted(signal);
+        signals.play(signal);
+      },
       // Sons programmés à l'avance (spec `spec-guidage-reglages` §8, étape 3).
-      onScheduleSignal: (signal, delayMs) => signals.schedule(signal, delayMs),
+      onScheduleSignal: (signal, delayMs) => {
+        spikeRecorder?.scheduled(signal, delayMs);
+        signals.schedule(signal, delayMs);
+      },
       onCancelScheduled: () => signals.cancelScheduled(),
     });
+    spikeRecorder?.instrumentPulse(service);
     return { service, signals, screenAwake: deviceScreenAwake() };
   }, [nativeDatabase, sessionService]);
 

@@ -72,6 +72,26 @@
       "env": {
         "APP_VARIANT": "development"
       }
+    },
+    "development-gps-spike": {
+      "developmentClient": true,
+      "distribution": "internal",
+      "ios": {
+        "simulator": false
+      },
+      "env": {
+        "APP_VARIANT": "gps-spike"
+      }
+    },
+    "recette-gps-spike": {
+      "developmentClient": false,
+      "distribution": "internal",
+      "ios": {
+        "simulator": false
+      },
+      "env": {
+        "APP_VARIANT": "gps-spike"
+      }
     }
   },
   "submit": {
