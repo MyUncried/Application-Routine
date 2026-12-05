@@ -230,3 +230,9 @@ Les points 1 et 2 ne demandent pas de nouveau build.
 - **Exactitude (AC01) :** la distance réelle du parcours est inconnue.
 - **Origine de la Pause de 12:50:44 :** à confirmer (geste de Hermann ou autre). Elle précède de 12 ms un passage `inactive`.
 - **Signaux :** émission seulement ; l'audibilité dépend du témoignage de Hermann.
+
+**Pause de 12:50:44 (précision de Hermann : « J'ai dû réouvrir la page après ») :**
+- **Source dans le code :** un signal `PAUSE` n'est émis que pour une Pause `reason: "USER"` (`ExecutionService.ts:455`). Le gestionnaire d'arrière-plan d'`ExecutionScreen` est neutralisé dans cette variante ; de plus, il ne réagit qu'à l'état `background`, arrivé ici à 12:50:45.583, après la Pause.
+- **Interprétation (plausible, non démontrée) :** appui involontaire sur le bouton Pause au moment de verrouiller l'écran ou de ranger le téléphone, juste avant le passage `inactive` (+12 ms).
+- **Reprise :** Hermann a rouvert l'application et relancé la séance à 12:54:25.
+- **Conséquence pour AC04 :** l'essai écran verrouillé doit éviter tout contact avec l'écran au verrouillage. Ce n'est pas un défaut du suivi GPS.
