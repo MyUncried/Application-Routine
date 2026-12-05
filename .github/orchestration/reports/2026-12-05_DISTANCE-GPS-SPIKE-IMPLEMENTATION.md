@@ -265,3 +265,9 @@ Les points 1 et 2 ne demandent pas de nouveau build.
 **En attente de Hermann :**
 - distance affichée par Runkeeper au déclenchement ;
 - audibilité des signaux écran allumé.
+
+**Audibilité des signaux, troisième essai (écran allumé, déclaration de Hermann) :**
+- **Entendus :** compte à rebours initial, fin de Série (transition déclenchée par le GPS), fin de séance.
+- **Signal de minute :** incertain.
+- **Conclusion :** écran allumé, les signaux, y compris la transition GPS, sont joués. Les signaux non entendus du deuxième essai ne sont pas expliqués par un défaut de délégation.
+- **Écran verrouillé :** le blocage `shouldPlayInBackground: false` reste valable.
