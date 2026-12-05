@@ -402,3 +402,20 @@ Les points 1 et 2 ne demandent pas de nouveau build.
 - Sur un objectif de 400 m, 49 m de dérive représentent environ 12 %. Cette dérive n'intervient que si l'utilisateur reste immobile pendant la fenêtre, ce qui n'est pas le cas d'usage visé.
 - **Piste, sans décision ni autorisation :** rejeter un saut isolé dont la vitesse implicite est incohérente avec les points voisins, ou exiger deux points consécutifs concordants avant de compter. Un réglage `jitterFactor` plus élevé réduirait la dérive mais aggraverait le retard de déclenchement (voir les essais 3 à 5). Ce compromis est à calibrer, les seuils restant des hypothèses de recette.
 - **AC02 :** conforme à l'hypothèse sur cet essai unique, avec une marge faible. La batterie (AC08) est en attente des relevés de Hermann.
+
+**Annonce d'approche : réponses de Hermann (05/12/2026), décision produit**
+
+> « 1. 100, 50, 10 / 2. Annonce vocale, un bip ne dit rien / 3. Une ligne dans guidage sonore, activée au départ. Je finaliserai dans Figma »
+
+Réponse aux trois questions ci-dessus (Hermann les a intitulées « Concernant AC02 », mais elles portent sur l'annonce d'approche) :
+- **Seuils :** 100 m, 50 m et 10 m restants.
+- **Forme :** annonce vocale, sans bip seul.
+- **Réglage :** une ligne dans « Guidage sonore », activée par défaut. Le rendu sera finalisé par Hermann dans Figma.
+
+**Classement :** évolution validée (classe B) pour le futur lot Distance. Elle n'est pas implémentée dans le spike, faute d'autorisation, et le registre des décisions (chapitre 07) n'est pas modifié sur cette branche. Le texte ci-dessus est à recopier dans la spécification du lot Distance ou au registre à l'ouverture du lot.
+
+**Points restant à préciser lors de la spécification (non tranchés ici) :**
+- Objectif inférieur ou égal à un seuil (par exemple 80 m) : seuils sans objet ignorés ou non.
+- Libellé exact de l'annonce, par exemple « 100 mètres », ainsi que sa langue et sa forme.
+- Priorité ou fusion avec une autre annonce simultanée.
+- Seuil de 10 m et granularité actuelle : avec un pas d'environ 14 m et un retard de 0 à 6 s (essais 3 à 5), le passage à 10 m restants serait souvent détecté au même point que la fin de Série, voire après. L'annonce « 10 m » est donc peu fiable tant que le déclenchement n'est pas amélioré.
