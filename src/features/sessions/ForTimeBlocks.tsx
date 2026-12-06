@@ -11,6 +11,7 @@ import { ChargeValue, INLINE_TABLE_FRAME, INLINE_TABLE_INSET, InlineTableContext
 import { strings } from "@/shared/i18n";
 import { colors, type } from "@/shared/ui/tokens";
 import { valueFieldColors } from "@/shared/ui/valueField";
+import { FadeView } from "@/shared/ui/Fade";
 
 /**
  * For time — tableau unique, sans questionnaire (décision de Hermann du 15/11/2026, registre ch07, « For time — tableau unique, sans
@@ -560,13 +561,13 @@ export function SeriesBlock({
               </View>
             </ScrollView>
             {count > VISIBLE_COLUMNS && atEnd ? (
-              <View style={styles.triangleBefore} pointerEvents="none" accessibilityElementsHidden importantForAccessibility="no" testID={`${testID}-more-before`} />
+              <FadeView style={styles.triangleBefore} pointerEvents="none" accessibilityElementsHidden importantForAccessibility="no" testID={`${testID}-more-before`} />
             ) : null}
             <View style={styles.gutter}>
               {s === 0 ? (
               <View style={[styles.header, { height: BLOCK.headerHeight + 2 * tableHead.delta }]}>
                 {count > VISIBLE_COLUMNS && !atEnd ? (
-                  <View style={styles.triangle} accessibilityElementsHidden importantForAccessibility="no" testID={`${testID}-more`} />
+                  <FadeView style={styles.triangle} accessibilityElementsHidden importantForAccessibility="no" testID={`${testID}-more`} />
                 ) : null}
               </View>
               ) : null}
@@ -690,9 +691,9 @@ export function DimensionCell({ charged = false, cell, charge = null }: { readon
         {cell}
       </View>
       {charge !== null ? (
-        <View style={styles.chargeAt} pointerEvents="box-none">
+        <FadeView style={styles.chargeAt} pointerEvents="box-none">
           {charge}
-        </View>
+        </FadeView>
       ) : null}
     </>
   );
@@ -892,7 +893,7 @@ function ValueColumn({
         />
       </View>
       {charged ? (
-        <View style={styles.chargeAt} pointerEvents="box-none">
+        <FadeView style={styles.chargeAt} pointerEvents="box-none">
           <ChargeValue
             value={access.load(values, at)}
             onChange={(value) => onChange(index, access.write(values, at, { load: value }))}
@@ -900,7 +901,7 @@ function ValueColumn({
             label={label.replace("{kind}", tt().loadKind)}
             testID={access.loadTestID(index, at)}
           />
-        </View>
+        </FadeView>
       ) : null}
     </View>
   );

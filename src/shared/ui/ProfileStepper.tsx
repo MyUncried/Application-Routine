@@ -6,6 +6,7 @@ import { nextGridValue, previousGridValue } from "@/domain/preferences/Profile";
 import { strings } from "@/shared/i18n";
 import { KodjoIcon } from "@/shared/ui/KodjoIcon";
 import { colors, fixedRadii, minTouchTarget, spacing, type } from "@/shared/ui/tokens";
+import { FadeText } from "@/shared/ui/Fade";
 
 /**
  * Alignement DSF 07/10 — `DSF / Controls / Stepper / Profil` (`5544:4732`) :
@@ -608,9 +609,9 @@ export function ProfileStepper({
         </View>
       </View>
       {errorMessage ? (
-        <Text style={styles.errorText} testID={`${testID}-error`}>
+        <FadeText style={styles.errorText} testID={`${testID}-error`}>
           {errorMessage}
-        </Text>
+        </FadeText>
       ) : null}
     </View>
   );

@@ -15,6 +15,7 @@ import { UNSELECTED_OPACITY } from "@/shared/ui/opacity";
 import { toVerifyColors } from "@/shared/ui/toVerifyColors";
 import { colors, dimensions, fixedRadii, type } from "@/shared/ui/tokens";
 import { MOTION_MOVE_MS } from "@/shared/ui/motion";
+import { FadeView } from "@/shared/ui/Fade";
 
 export type SegmentedControlOption<T extends string> = {
   readonly value: T;
@@ -474,7 +475,7 @@ export function SegmentedControl<T extends string>({
           return (
             <View key={option.value} style={[styles.inlineOption, { width: option.width ?? optionWidth, height: inlineOptionHeight }]}>
               {flag !== null && !option.ownSurface ? (
-                <View
+                <FadeView
                   pointerEvents="none"
                   style={[styles.inlineFlagSurface, flag === "invalid" ? styles.inlineInvalidSurface : styles.inlineToVerifySurface]}
                   testID={testID ? `${testID}-${option.value}-${flag === "invalid" ? "invalid" : "to-verify"}-surface` : undefined}
@@ -540,13 +541,13 @@ export function SegmentedControl<T extends string>({
                 )}
               </View>
               {flag === "invalid" && option.invalidWithoutFrame !== true ? (
-                <View
+                <FadeView
                   pointerEvents="none"
                   style={styles.inlineInvalidFrame}
                   testID={testID ? `${testID}-${option.value}-invalid-frame` : undefined}
                 />
               ) : flag === "toVerify" ? (
-                <View
+                <FadeView
                   pointerEvents="none"
                   style={[styles.inlineInvalidFrame, styles.inlineToVerifyFrame]}
                   testID={testID ? `${testID}-${option.value}-to-verify-frame` : undefined}

@@ -11,6 +11,7 @@ import { formatModelColors, formatModelTint, FormatModelThumbnail } from "@/feat
 import { occurrenceCardSurface } from "@/features/sessions/OccurrenceCard";
 import { strings } from "@/shared/i18n";
 import { colors, spacing, type } from "@/shared/ui/tokens";
+import { FadeView } from "@/shared/ui/Fade";
 
 /**
  * D-642 / D-645 (ex-D-628, réponses de Hermann du 03/12/2026 : « Non fait : le dépliage des formats dans la liste. Fais le ! » et recadrage
@@ -165,9 +166,9 @@ export function FormatCard({
       {expanded && children !== undefined ? (
         // D-646 (ex-D-629, Hermann, 03/12/2026) : zone dépliée sur le jeton `params` du format (fond des paramètres) ; l'en-tête de la
         // carte garde la teinte `background` (décision du 03/12/2026 ci-dessus).
-        <View onStartShouldSetResponder={() => true} style={{ backgroundColor: formatModelTint(model).params }} testID={`${testID}-expanded`}>
+        <FadeView onStartShouldSetResponder={() => true} style={{ backgroundColor: formatModelTint(model).params }} testID={`${testID}-expanded`}>
           {children}
-        </View>
+        </FadeView>
       ) : null}
     </View>
   );

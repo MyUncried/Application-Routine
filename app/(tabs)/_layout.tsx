@@ -1,5 +1,6 @@
 import { GlassView } from "expo-glass-effect";
 import { Tabs, type BottomTabBarProps } from "expo-router/js-tabs";
+import { fadeScreenLayout } from "@/shared/ui/Fade";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import {
   Animated,
@@ -52,7 +53,7 @@ export default function TabsLayout() {
     <View style={styles.root}>
       {/* D-594 (24/11/2026) : le bouton flottant « Créer » de l'écran affiché est rendu ici, devant la barre de navigation. */}
       <FloatingCreateHost>
-      <Tabs
+      <Tabs screenLayout={fadeScreenLayout}
         tabBar={(props) => <BottomTabBar {...props} />}
         screenOptions={{ headerShown: false }}
         // D-562 (23/11/2026) : onglet quitté, pour l'onglet ouvert à l'arrivée dans le calendrier.

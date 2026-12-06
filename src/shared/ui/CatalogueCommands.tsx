@@ -3,6 +3,7 @@ import { Pressable, StyleSheet, Text, TextInput, View } from "react-native";
 
 import { KodjoIcon } from "@/shared/ui/KodjoIcon";
 import { colors, dimensions, spacing, type } from "@/shared/ui/tokens";
+import { FadePressable } from "@/shared/ui/Fade";
 
 /**
  * PRE-8, recette A/B (D01 à D05 ; ch13 §4.5 ; Figma `10579:21580`, `10465:23141`) — commandes de
@@ -196,7 +197,7 @@ export function CatalogueSearchField({
           testID={testID}
         />
         {value.length > 0 ? (
-          <Pressable
+          <FadePressable
             onPress={() => onChangeText("")}
             accessibilityRole="button"
             accessibilityLabel={clearLabel}
@@ -206,7 +207,7 @@ export function CatalogueSearchField({
           >
             <View style={[styles.clearBar, styles.clearBarForward]} />
             <View style={[styles.clearBar, styles.clearBarBackward]} />
-          </Pressable>
+          </FadePressable>
         ) : null}
       </View>
     </View>

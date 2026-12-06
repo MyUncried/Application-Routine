@@ -22,6 +22,7 @@ import { colors } from "@/shared/ui/tokens";
 import { useReduceMotion } from "@/shared/ui/useReduceMotion";
 import { valueFieldColors, valueFieldStyles } from "@/shared/ui/valueField";
 import { MOTION_MOVE_MS } from "@/shared/ui/motion";
+import { FadeView } from "@/shared/ui/Fade";
 
 /**
  * PRE-9 — tableaux des récapitulatifs des modèles de la fenêtre Formats (mise à jour consolidée des écrans Formats
@@ -654,9 +655,9 @@ function ValueSlot({ charged, cell, charge = null, testID }: { readonly charged:
         {cell}
       </View>
       {charge !== null ? (
-        <View style={styles.chargeAt} pointerEvents="box-none" testID={testID === undefined ? undefined : `${testID}-charge`}>
+        <FadeView style={styles.chargeAt} pointerEvents="box-none" testID={testID === undefined ? undefined : `${testID}-charge`}>
           {charge}
-        </View>
+        </FadeView>
       ) : null}
     </View>
   );

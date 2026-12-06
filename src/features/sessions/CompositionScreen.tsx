@@ -362,6 +362,7 @@ import { useSwipeRevealPan } from "@/shared/gestures/useSwipeRevealPan";
 import { SwipeScrollLockContext, useSwipeScrollLock } from "@/shared/ui/swipeScrollLock";
 import { useReduceMotion } from "@/shared/ui/useReduceMotion";
 import { MOTION_FADE_MS } from "@/shared/ui/motion";
+import { Fade, FadeText, FadeView } from "@/shared/ui/Fade";
 
 /** D-646 (ex-D-629, 03/12/2026) : jetons de teinte de l'exercice libre déplié. */
 const FREE_EXERCISE_TINT = formatModelTint("FREE_EXERCISE");
@@ -5879,16 +5880,19 @@ export function CompositionScreen({ sessionId = null, modal = false }: Compositi
          */}
         {/* PRE-6 (story 4.1, `8328:29423`) : en placement, la barre remplace « Continuer ». */}
         {confirmation !== null ? (
-          <PlacementBar
-            confirmation={confirmation}
-            onConfirm={confirmPlacement}
-            onCancel={cancelPlacement}
-            testID="composition-placement-bar"
-          />
+          <Fade>
+            <PlacementBar
+              confirmation={confirmation}
+              onConfirm={confirmPlacement}
+              onCancel={cancelPlacement}
+              testID="composition-placement-bar"
+            />
+          </Fade>
         ) : null}
         {/* PRE-9 B.2 (ARB-06, ARB-19 ; Figma `10819:20344`, `10836:20478`) : en mode enveloppe, la même barre
             porte « Confirmer le circuit / le cycle », disponible une fois un contenu désigné, et « Annuler ». */}
         {envelope !== null ? (
+          <Fade>
           <PlacementBar
             // PRE-9 B.4b : plusieurs périmètres désignés — « Confirmer les circuits / les cycles » (libellé choisi, à valider).
             confirmLabel={
@@ -5905,24 +5909,25 @@ export function CompositionScreen({ sessionId = null, modal = false }: Compositi
             onCancel={cancelEnvelope}
             testID="composition-envelope-bar"
           />
+          </Fade>
         ) : null}
         {placement === null && forTimeNoRepetitions ? (
-          <Text style={styles.saveErrorText} accessibilityRole="alert" testID="composition-for-time-no-repetitions">
+          <FadeText style={styles.saveErrorText} accessibilityRole="alert" testID="composition-for-time-no-repetitions">
             {composition.forTimeNoRepetitions}
-          </Text>
+          </FadeText>
         ) : placement === null && emomOverflowIds.size > 0 ? (
           // Décisions de Hermann du 07/11/2026 (EMOM), C12 : message du contrôle EMOM (bloquant).
-          <Text style={styles.saveErrorText} accessibilityRole="alert" testID="composition-emom-overflow">
+          <FadeText style={styles.saveErrorText} accessibilityRole="alert" testID="composition-emom-overflow">
             {/* [Texte générique de la feuille (« La durée atteint ou dépasse l’intervalle… ») — remplacé le 08/11/2026 (y-rouge).] */}
             {composition.emomOverflow}
-          </Text>
+          </FadeText>
         ) : null}
         {/* [Message « Ce nom est déjà utilisé… » aussi affiché ici, au bas de l'écran — retiré le 26/11/2026, remarque f de
             Hermann : il n'apparaît qu'une fois, sous le nom, dans la zone de contexte (`nameError`).] */}
         {placement === null && (saveState === "error" || saveState === "nameTaken") ? (
-          <Text style={styles.saveErrorText} accessibilityLiveRegion="polite" testID="composition-save-error">
+          <FadeText style={styles.saveErrorText} accessibilityLiveRegion="polite" testID="composition-save-error">
             {saveState === "nameTaken" ? composition.nameTakenError : composition.saveError}
-          </Text>
+          </FadeText>
         ) : null}
         {readOnly ? (
           <Text style={styles.readOnlyNotice} accessibilityLiveRegion="polite" testID="composition-read-only-notice">
@@ -5932,7 +5937,7 @@ export function CompositionScreen({ sessionId = null, modal = false }: Compositi
         {/* Remarques b et g de Hermann (26/11/2026) : « Enregistrer » (ex-« Continuer ») ; en Modifier une séance,
             « Fermer » tant que rien n'a été modifié — il referme comme le X, sans enregistrer. */}
         {placement === null && envelope === null && !readOnly ? (
-          (() => {
+          <Fade>{(() => {
             const startTrailing =
               modal && sessionId !== null
                 ? {
@@ -5963,7 +5968,7 @@ export function CompositionScreen({ sessionId = null, modal = false }: Compositi
                 {...startTrailing}
               />
             );
-          })()
+          })()}</Fade>
         ) : null}
       </PrimaryActionZone>
 
@@ -8443,7 +8448,7 @@ function CompositionActivityRow({
         testID={`composition-exercise-card-extension-${activity.id}`}
       >
       {seriesStripShown && placement === null ? (
-        <View
+        <FadeView
           style={[styles.seriesStripSection, cardSectionBorder, inlineEditor !== undefined ? styles.seriesStripSectionOpen : null]}
           testID={`composition-exercise-series-section-${activity.id}`}
         >
@@ -8453,16 +8458,16 @@ function CompositionActivityRow({
             containerStyle={styles.seriesStripInCard}
             testID={`composition-exercise-series-strip-${activity.id}`}
           />
-        </View>
+        </FadeView>
       ) : null}
       {inlineEditor !== undefined && placement === null ? (
-        <View style={[styles.inlineParametersCard, cardSectionBorder]} testID={`composition-exercise-expanded-${activity.id}`}>
+        <FadeView style={[styles.inlineParametersCard, cardSectionBorder]} testID={`composition-exercise-expanded-${activity.id}`}>
           {/* [Hermann, 03/12/2026 : options alignées sur celles des formats dépliés — contenu ramené de 4 de chaque côté
               (`inlineParametersOutset`), la carte d'exercice étant en retrait de 4 sur la carte de format. Retiré le même jour : la carte
               de format a désormais les bords des cartes d'exercice.] */}
           {/* D-646 (ex-D-629, Hermann, 03/12/2026) : options, champs de valeur et tableaux de l'exercice libre déplié à sa teinte. */}
           <InlineFormatTintContext.Provider value={FREE_EXERCISE_TINT}>{inlineEditor}</InlineFormatTintContext.Provider>
-        </View>
+        </FadeView>
       ) : null}
       </Animated.View>
 

@@ -28,6 +28,7 @@ import { RootErrorFallback } from "@/shared/ui/RootErrorFallback";
 import { installDevPerformanceGuard } from "@/shared/utils/devPerformanceGuard";
 import { installDevSoundDiagnosticMenu } from "@/shared/utils/devSoundDiagnosticMenu";
 import { MOTION_FADE_MS } from "@/shared/ui/motion";
+import { fadeScreenLayout } from "@/shared/ui/Fade";
 
 // Recette PRE-8 A/B : garde de développement contre l’échec natif de la mesure de rendu de React
 // (écran de démarrage bloqué au rechargement) ; sans effet hors __DEV__.
@@ -161,7 +162,7 @@ export default function RootLayout() {
             // T1 Compte (CPT-02) : porte d'entrée É1 tant qu'aucun compte n'est rattaché.
             <AccountGate>
             <CreationDraftProviders>
-            <Stack screenOptions={{ headerShown: false }}>
+            <Stack screenOptions={{ headerShown: false }} screenLayout={fadeScreenLayout}>
               <Stack.Screen name="(tabs)" />
               {/* D-602 (25/11/2026) : Composition ouverte par une carte du catalogue des séances en modale iOS ; autres ouvertures inchangées. */}
               <Stack.Screen name="(creation)" options={({ route }) => creationRouteOptions(route.params)} />

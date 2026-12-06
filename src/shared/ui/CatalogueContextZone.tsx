@@ -1,9 +1,10 @@
 import type { ReactNode } from "react";
-import { StyleSheet, Text, View, type LayoutChangeEvent } from "react-native";
+import { StyleSheet, View, type LayoutChangeEvent } from "react-native";
 
 import { CONTEXT_SEARCH_WIDTH, CONTEXT_TEXT_COLOR, CONTEXT_ZONE_GEOMETRY } from "@/shared/ui/catalogueContext";
 import { CatalogueSearchField, CommandCircle } from "@/shared/ui/CatalogueCommands";
 import { dimensions, type } from "@/shared/ui/tokens";
+import { FadeText } from "@/shared/ui/Fade";
 
 /**
  * PRE-9 CAT.1 (spécification « Zones de contexte des Catalogues » du 30/10/2026 §2 et §5 ;
@@ -69,9 +70,9 @@ export function CatalogueContextZone({
       <View style={styles.line1} testID="catalogue-context-line1">
         <View style={styles.summary}>{summary}</View>
         {results !== null && results.length > 0 ? (
-          <Text style={[styles.results, summaryAccessory !== undefined ? styles.resultsBeforeAccessory : null]} numberOfLines={1} testID="catalogue-results">
+          <FadeText style={[styles.results, summaryAccessory !== undefined ? styles.resultsBeforeAccessory : null]} numberOfLines={1} testID="catalogue-results">
             {results}
-          </Text>
+          </FadeText>
         ) : null}
         {summaryAccessory !== undefined ? <View style={styles.accessory}>{summaryAccessory}</View> : null}
       </View>

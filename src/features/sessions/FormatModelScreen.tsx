@@ -142,6 +142,7 @@ import { InlineFormatTintContext } from "@/shared/ui/SegmentedControl";
 import { colors as tokenColors, dimensions, minTouchTarget, spacing, switchOffColors } from "@/shared/ui/tokens";
 import { useReduceMotion } from "@/shared/ui/useReduceMotion";
 import { MOTION_FADE_MS, MOTION_ZONE_MS } from "@/shared/ui/motion";
+import { FadePressable, FadeText, FadeView } from "@/shared/ui/Fade";
 
 /**
  * PRE-9 C.3 — questionnaire et récapitulatif d'un modèle de la fenêtre Formats (référence Formats du
@@ -2003,7 +2004,7 @@ export function FormatModelScreen({ stage: initialStage, model: chosenModel, onC
                 testID="format-catalogue-search"
               />
               {query.length > 0 ? (
-                <Pressable
+                <FadePressable
                   onPress={() => setQuery("")}
                   accessibilityRole="button"
                   accessibilityLabel={strings.screens.movement.catalogue.searchClear}
@@ -2012,7 +2013,7 @@ export function FormatModelScreen({ stage: initialStage, model: chosenModel, onC
                   testID="format-catalogue-search-clear"
                 >
                   <KodjoIcon name="control-close" size={12} />
-                </Pressable>
+                </FadePressable>
               ) : null}
             </Reanimated.View>
             {commandsShown ? (
@@ -2092,9 +2093,9 @@ export function FormatModelScreen({ stage: initialStage, model: chosenModel, onC
               {/* Recette du 05/11/2026 (k-aucun-resultat, Hermann : « je ne vois pas de message ») : « Aucun résultat » aussi en
                   mode catalogue. */}
               {query.trim().length > 0 && listedItems.length === 0 ? (
-                <Text style={styles.noResult} testID="format-catalogue-empty">
+                <FadeText style={styles.noResult} testID="format-catalogue-empty">
                   {t().noSearchResult}
-                </Text>
+                </FadeText>
               ) : null}
               {familyCards(
                 // D-572 : en modification, les cartes figées en haut ne figurent plus dans la liste.
@@ -2158,7 +2159,7 @@ export function FormatModelScreen({ stage: initialStage, model: chosenModel, onC
             à sa place (marge négative égale au retrait + liseré), traits rognés au cadre. */}
         {inline !== undefined ? (
           // Hermann, 03/12/2026 : « Mettre la couleur de fond des tableaux comme celle du déroulé du même tableau » [blanc auparavant].
-          <View testID="format-inline-table-frame">
+          <FadeView testID="format-inline-table-frame">
             {/* [Cadre commun à tous les blocs — remplacé le 03/12/2026 par un cadre par bloc (`InlineBlockFrame`, ForTimeBlocks).] */}
             {/* Hermann, 03/12/2026 : « La couleur de fond du tableau doit être blanche. La hauteur de la première ligne doit respecter les
                 dimensions de Figma » — fond blanc, bande d'en-tête de 32 (Figma `13638:24367`), cadre à 10 des bords (`13638:24368`). */}
@@ -2175,7 +2176,7 @@ export function FormatModelScreen({ stage: initialStage, model: chosenModel, onC
             </View>
             </InlineTableContext.Provider>
             </TableHeaderHeightContext.Provider>
-          </View>
+          </FadeView>
         ) : model === "FOR_TIME" ? (
           forTimeBlocks()
         ) : (
@@ -2187,28 +2188,28 @@ export function FormatModelScreen({ stage: initialStage, model: chosenModel, onC
             objectifs ») : contrôle EMOM des durées (MAJ 04/11 §4.4 ; Complément du 5 novembre 2026 (Hermann), §14) — message, cadres rouges,
             validation bloquée. [Message sous le cadre des paramètres qui suit le tableau — remplacé.] */}
         {model === "EMOM" && movements.length > 0 && emomOverflow.length > 0 ? (
-          <Text style={styles.alert} accessibilityRole="alert" testID="format-emom-overflow">
+          <FadeText style={styles.alert} accessibilityRole="alert" testID="format-emom-overflow">
             {t().emomOverflow.replace("{interval}", formatDuration(answers.intervalSeconds ?? 60))}
-          </Text>
+          </FadeText>
         ) : null}
         {/* Recette du 05/11/2026 (n-charge-colonne, Hermann) : « Pour le seul exercice restant en Répétitions, l'option Durée est
             désactivée, avec un message court » (AMRAP, For time). */}
         {unitRow !== null && lastRepetitionsLocked(model, movements, unitRow) ? (
-          <Text style={styles.unitNote} accessibilityRole="alert" testID="format-last-repetitions">
+          <FadeText style={styles.unitNote} accessibilityRole="alert" testID="format-last-repetitions">
             {t().lastRepetitionsLocked}
-          </Text>
+          </FadeText>
         ) : null}
         {/* D-531 / RM-271 (Hermann, 19/11/2026) : Max grisé dans une boucle de plusieurs mouvements, message court au même endroit. */}
         {maxNoteShown ? (
-          <Text style={styles.unitNote} accessibilityRole="alert" testID="format-max-locked">
+          <FadeText style={styles.unitNote} accessibilityRole="alert" testID="format-max-locked">
             {t().maxLocked}
-          </Text>
+          </FadeText>
         ) : null}
         {/* Complément du 5 novembre 2026 (Hermann), §13 : avertissement non bloquant du Death by, seulement si le premier rang ne tient pas dans l'intervalle. */}
         {model === "DEATH_BY" && deathByFirstRankWarning(answers, movements) ? (
-          <Text style={styles.alert} accessibilityRole="alert" testID="format-death-by-warning">
+          <FadeText style={styles.alert} accessibilityRole="alert" testID="format-death-by-warning">
             {t().deathByFirstRankWarning}
-          </Text>
+          </FadeText>
         ) : null}
     </>
   );
@@ -2420,7 +2421,7 @@ export function FormatModelScreen({ stage: initialStage, model: chosenModel, onC
               recherche, fond blanc opaque, plafonnée à environ 40 % de la hauteur avec son propre défilement, cartes contiguës (écart de
               la liste) et marge sous la dernière ; la liste défile dessous et disparaît à son bord. */}
           {pinnedEntries.length > 0 ? (
-            <View style={[styles.pinnedZone, { maxHeight: windowHeight * PINNED_ZONE_MAX_RATIO }]} testID="format-catalogue-pinned">
+            <FadeView style={[styles.pinnedZone, { maxHeight: windowHeight * PINNED_ZONE_MAX_RATIO }]} testID="format-catalogue-pinned">
               <ScrollView style={styles.pinnedScroll} contentContainerStyle={styles.pinnedContent} keyboardShouldPersistTaps="handled" testID="format-catalogue-pinned-scroll">
                 {pinnedEntries.map((entry) => (
                   <View key={entry.movement.id} style={styles.familySingle}>
@@ -2435,7 +2436,7 @@ export function FormatModelScreen({ stage: initialStage, model: chosenModel, onC
                   </View>
                 ))}
               </ScrollView>
-            </View>
+            </FadeView>
           ) : null}
           {/* Recette du 04/11/2026 (f4-catalogue : « lorsqu'un texte est tapé dans la zone de recherche on doit pouvoir continuer de
               faire défiler la liste des mouvements ») : défilement jamais figé ; clavier gardé (f3s-recherche). */}
