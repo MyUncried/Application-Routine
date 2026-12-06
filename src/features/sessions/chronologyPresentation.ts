@@ -99,12 +99,21 @@ export function compositionExecutablePlan(draft: SessionDraft): { readonly plan:
   }
 }
 
-/** Objectif d'une étape : « 45″ », « 12 rép. », « échec » ; charge « @8 kg ». `bare` : nombre de répétitions sans unité (lignes groupées). */
+/**
+ * Audit Figma du 07/12/2026 (13818:24906 ; DSF §8 : « S1 · 0’45’’ ») : la cible en durée d'une ligne s'écrit toujours en minutes et
+ * secondes (« 0′45″ », « 1′30″ ») ; la colonne des durées garde `formatPrimeDuration`. [Avant : `formatPrimeDuration` (« 45″ ») — remplacé.]
+ */
+function minutesSeconds(totalSeconds: number): string {
+  const total = Math.max(0, Math.round(totalSeconds));
+  return `${Math.floor(total / 60)}′${String(total % 60).padStart(2, "0")}″`;
+}
+
+/** Objectif d'une étape : « 0′45″ », « 12 rép. », « échec » ; charge « @8 kg ». `bare` : nombre de répétitions sans unité (lignes groupées). */
 function targetText(leaf: LeafSpec, bare = false): string {
   const target: SeriesTarget | undefined = leaf.target;
   let text = "";
   if (target?.kind === "NUMBER") {
-    text = leaf.mode === "DURATION" ? formatPrimeDuration(target.value) : bare ? String(target.value) : `${target.value} ${strings.executionParameters.sheet.repetitionsUnit}`;
+    text = leaf.mode === "DURATION" ? minutesSeconds(target.value) : bare ? String(target.value) : `${target.value} ${strings.executionParameters.sheet.repetitionsUnit}`;
   } else if (target?.kind === "FAILURE") {
     text = strings.screens.composition.seriesStrip.failure;
   }

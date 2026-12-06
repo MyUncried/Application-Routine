@@ -55,12 +55,13 @@ const lineOf = (item: ChronologyItem) => (item.kind === "TITLE" ? `# ${item.text
 describe("D-630 — chronologie de la séance (03/12/2026)", () => {
   it("ordre d'exécution et durées : compte à rebours, séries et pauses, point d'arrêt, EMOM, circuit tour par tour, AMRAP, cycle, fin", () => {
     const compiled = compositionExecutablePlan(fullDraft())!;
+  // Audit Figma du 07/12/2026 (13818:24906, DSF §8 « S1 · 0’45’’ ») : cible en durée toujours en minutes et secondes. [Avant : « S1 · 45″ »… — remplacé.]
     expect(chronologyOf(compiled.plan, compiled.structure).map(lineOf)).toEqual([
       "~ Compte à rebours | 10″",
       "# EX E1 · 2 SÉRIES",
-      "- S1 · 45″ | 45″",
+      "- S1 · 0′45″ | 45″",
       "~ Pause | 15″",
-      "- S2 · 45″ | 45″",
+      "- S2 · 0′45″ | 45″",
       "~ Récupération | 20″",
       "~ Point d’arrêt | ",
       "# EMOM · 3 INTERVALLES · 2 MVTS DANS CHAQUE",
@@ -68,21 +69,21 @@ describe("D-630 — chronologie de la séance (03/12/2026)", () => {
       "- I2 · Ex m1 10 · Ex m2 5 | 1′00″",
       "- I3 · Ex m1 10 · Ex m2 5 | 1′00″",
       "# CIRCUIT B · PASSAGE 1 / 3",
-      "- Ex c1 · 40″ | 40″",
-      "- Ex c2 · 20″ | 20″",
+      "- Ex c1 · 0′40″ | 40″",
+      "- Ex c2 · 0′20″ | 20″",
       "# CIRCUIT B · PASSAGE 2 / 3",
-      "- Ex c1 · 40″ | 40″",
-      "- Ex c2 · 20″ | 20″",
+      "- Ex c1 · 0′40″ | 40″",
+      "- Ex c2 · 0′20″ | 20″",
       "# CIRCUIT B · PASSAGE 3 / 3",
-      "- Ex c1 · 40″ | 40″",
-      "- Ex c2 · 20″ | 20″",
+      "- Ex c1 · 0′40″ | 40″",
+      "- Ex c2 · 0′20″ | 20″",
       "# AMRAP · 5′00″",
-      "- Buy-in · Ex b1 40″ | 40″",
+      "- Buy-in · Ex b1 0′40″ | 40″",
       "- Tours · Ex l1 12 (+2/t) | 4′20″",
       "# CYCLE · PASSAGE 1 / 2",
-      "- Ex y1 · 30″ | 30″",
+      "- Ex y1 · 0′30″ | 30″",
       "# CYCLE · PASSAGE 2 / 2",
-      "- Ex y1 · 30″ | 30″",
+      "- Ex y1 · 0′30″ | 30″",
       "~ Fin de séance | 5″",
     ]);
   });
