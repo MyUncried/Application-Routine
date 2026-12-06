@@ -77,6 +77,7 @@ import { dragIntent, placedOrder, previewLevels, reorderAnchor, type DragIntent,
 import { SheetMotionProvider, SheetMotionScrollView, SheetMotionView } from "./SheetMotion";
 import { SWIPE_ACTION_WIDTH, SwipeActionsRow, type SwipeAccessibilityAction, type SwipeAction } from "./SwipeActionsRow";
 import { MOTION_ZONE_MS } from "@/shared/ui/motion";
+import { FadeText, FadeView } from "@/shared/ui/Fade";
 
 /**
  * PRE-8 — segment « Mouvements » du Catalogue : catalogue d'ENTRETIEN des Mouvements persistants,
@@ -1279,7 +1280,7 @@ export function MovementCatalogueList({
     return (
       <View>
         {forming !== null ? (
-          <View
+          <FadeView
             // La place s'ouvre au-dessus (carte visée décalée d'un pas) ou en dessous : le filet relie les deux centres.
             style={[styles.formationRail, { top: CARD_HEIGHT / 2, height: memberStep }]}
             testID={`movement-card-${id}-formation-rail`}
@@ -1311,22 +1312,22 @@ export function MovementCatalogueList({
     <View style={styles.container} testID="movement-catalogue">
       {/* Familles : échec signalé par le message d'action existant, aucun libellé inventé (CE-MVT-03). */}
       {actionFailed || reorderFailed || familyFailed ? (
-        <Text style={styles.actionError} accessibilityLiveRegion="polite" testID="movement-catalogue-action-error">
+        <FadeText style={styles.actionError} accessibilityLiveRegion="polite" testID="movement-catalogue-action-error">
           {reorderFailed ? t.reorderError : t.actionError}
-        </Text>
+        </FadeText>
       ) : null}
       {state.status === "loading" ? (
-        <View style={styles.centered} testID="movement-catalogue-loading">
+        <FadeView style={styles.centered} testID="movement-catalogue-loading">
           <ActivityIndicator color={colors.primary} />
-        </View>
+        </FadeView>
       ) : null}
       {state.status === "error" ? (
-        <View style={styles.centered} testID="movement-catalogue-error">
+        <FadeView style={styles.centered} testID="movement-catalogue-error">
           <Text style={styles.message}>{t.loadError}</Text>
           <Pressable onPress={reload} accessibilityRole="button" accessibilityLabel={t.retry} style={styles.retry} testID="movement-catalogue-retry">
             <Text style={styles.retryLabel}>{t.retry}</Text>
           </Pressable>
-        </View>
+        </FadeView>
       ) : null}
       {state.status === "ready" ? (
         // B05 : monté avec la liste prête — les entrées présentes à l'ouverture ne s'animent pas ;
@@ -1353,9 +1354,9 @@ export function MovementCatalogueList({
                   testID="movement-catalogue-list"
                 >
                   {items.length === 0 ? (
-                    <Text style={styles.message} testID="movement-catalogue-empty">
+                    <FadeText style={styles.message} testID="movement-catalogue-empty">
                       {state.entries.length === 0 ? t.empty : searching ? t.noResult : t.noMatch}
-                    </Text>
+                    </FadeText>
                   ) : null}
                   {/* Familles : un seul suivi du doigt pour toute la liste — la carte portée peut quitter sa pile. */}
                   <View

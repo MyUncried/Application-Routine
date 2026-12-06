@@ -12,6 +12,7 @@ import { MOSAIC_SIZE, mosaicLayout } from "@/features/sessions/sessionMosaic";
 import { strings } from "@/shared/i18n";
 import { toVerifyColors } from "@/shared/ui/toVerifyColors";
 import { colors, fixedRadii, spacing, type } from "@/shared/ui/tokens";
+import { FadePressable } from "@/shared/ui/Fade";
 
 /**
  * PRE-8 (epic E, story E.2) — carte UNIQUE d'une Séance dans le Catalogue. Présentation pure : elle ne lit ni n'écrit rien ;
@@ -178,9 +179,9 @@ export function SessionCard({ projection, expanded = false, onOpen, onStart, con
       ) : null}
       {expanded ? (
         // Variante Déployée (conservée) : toute la zone déployée ouvre la Séance en modification.
-        <Pressable onPress={onOpen} accessible={false} testID={`session-card-${id}-expanded-open`}>
+        <FadePressable onPress={onOpen} accessible={false} testID={`session-card-${id}-expanded-open`}>
           {children}
-        </Pressable>
+        </FadePressable>
       ) : null}
     </View>
   );

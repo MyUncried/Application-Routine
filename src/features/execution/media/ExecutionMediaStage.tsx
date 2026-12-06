@@ -8,6 +8,7 @@ import { colors } from "@/shared/ui/tokens";
 import { canStepMedia, type ExecutionMediaItem } from "./executionMedia";
 import { ChevronGlyph, FullscreenGlyph, PlayGlyph } from "./mediaGlyphs";
 import { loadExecutionVideo, type ExecutionVideoState } from "./useExecutionVideoPlayer";
+import { FadePressable } from "@/shared/ui/Fade";
 
 const t = strings.execution.media;
 
@@ -70,10 +71,10 @@ export function ExecutionMediaStage({
         )}
         {item.kind === "VIDEO" && full && onTogglePlay !== undefined && !video.failed && video.player !== null ? (
           // Toucher la vidéo : Lecture/Pause (même action que la barre média, qui porte le libellé accessible).
-          <Pressable onPress={onTogglePlay} accessible={false} style={StyleSheet.absoluteFill} testID={`${testID}-toggle`} />
+          <FadePressable onPress={onTogglePlay} accessible={false} style={StyleSheet.absoluteFill} testID={`${testID}-toggle`} />
         ) : null}
         {item.kind === "VIDEO" && !full && !video.failed && video.player !== null && !video.playing ? (
-          <Pressable
+          <FadePressable
             onPress={onPlay}
             accessibilityRole="button"
             accessibilityLabel={t.play}
@@ -83,7 +84,7 @@ export function ExecutionMediaStage({
             <View style={styles.playCircle}>
               <PlayGlyph color={colors.background} size={22} />
             </View>
-          </Pressable>
+          </FadePressable>
         ) : null}
         <StepArrow direction={-1} enabled={canStepMedia(index, -1, count)} onPress={() => onStep(-1)} testID={`${testID}-previous`} />
         <StepArrow direction={1} enabled={canStepMedia(index, 1, count)} onPress={() => onStep(1)} testID={`${testID}-next`} />

@@ -28,6 +28,7 @@ import { strings } from "@/shared/i18n";
 import { CloseCircleAction } from "@/shared/ui/HeaderCircleAction";
 import { KodjoIcon } from "@/shared/ui/KodjoIcon";
 import { colors, dimensions, fixedRadii, minTouchTarget, spacing, type } from "@/shared/ui/tokens";
+import { FadeText, FadeView } from "@/shared/ui/Fade";
 
 export type BodyZonePickerModalProps = {
   selectedIds: readonly string[];
@@ -348,15 +349,15 @@ export function BodyZonePickerModal({
         >
 
           {writeError ? (
-            <Text style={styles.errorText} testID="body-zone-picker-write-error">
+            <FadeText style={styles.errorText} testID="body-zone-picker-write-error">
               {strings.referenceData.writeError}
-            </Text>
+            </FadeText>
           ) : null}
 
           {atLeastOneNotice ? (
-            <Text style={styles.notice} testID="body-zone-picker-at-least-one-notice">
+            <FadeText style={styles.notice} testID="body-zone-picker-at-least-one-notice">
               {t.atLeastOneRequired}
-            </Text>
+            </FadeText>
           ) : null}
 
           {/* Story 4.6 (FR-22-10, AC9) : menu ouvert, la liste est retirée de l'accessibilité sur
@@ -378,7 +379,7 @@ export function BodyZonePickerModal({
               création, dont le texte est conservé et revient ensuite. « Saisie inline » 4683:6336 : ↑ dans
               le champ en création ; en modification, Annuler / Enregistrer sous le champ. */}
           {isEntryFormOpen ? (
-            <View style={styles.newEntryContainer} testID={editTarget ? "body-zone-picker-edit-row" : "body-zone-picker-new-row"}>
+            <FadeView style={styles.newEntryContainer} testID={editTarget ? "body-zone-picker-edit-row" : "body-zone-picker-new-row"}>
               <View style={styles.inlineField}>
                 <TextInput
                   ref={entryInputRef}
@@ -417,12 +418,12 @@ export function BodyZonePickerModal({
                 )}
               </View>
               {duplicateError ? (
-                <Text style={styles.errorText} testID={editTarget ? "body-zone-picker-edit-error" : "body-zone-picker-new-error"}>
+                <FadeText style={styles.errorText} testID={editTarget ? "body-zone-picker-edit-error" : "body-zone-picker-new-error"}>
                   {strings.referenceData.renameDialog.duplicateError}
-                </Text>
+                </FadeText>
               ) : null}
               {editTarget ? (
-                <View style={styles.newEntryActionsRow}>
+                <FadeView style={styles.newEntryActionsRow}>
                   <Pressable
                     onPress={() => {
                       recordKeyboardJournal("Zones : Annuler la modification");
@@ -448,9 +449,9 @@ export function BodyZonePickerModal({
                   >
                     <Text style={styles.primaryActionLabel}>{strings.referenceData.renameDialog.saveAction}</Text>
                   </Pressable>
-                </View>
+                </FadeView>
               ) : null}
-            </View>
+            </FadeView>
           ) : (
             <Pressable
               onPress={() => setIsCreating(true)}

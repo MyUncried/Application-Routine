@@ -67,6 +67,7 @@ import { InlineStepper } from "@/shared/ui/ProfileStepper";
 import { TestSafeAreaProvider } from "@/shared/ui/TestSafeAreaProvider";
 import { colors } from "@/shared/ui/tokens";
 import { MOTION_FADE_MS, MOTION_MOVE_MS, MOTION_ZONE_MS } from "@/shared/ui/motion";
+import { FADE_ENTERING, FADE_EXITING } from "@/shared/ui/Fade";
 
 /**
  * PRE-3 (CE-UI-10) — rendu et actions de la feuille Paramètres. Les montants
@@ -2048,9 +2049,12 @@ describe("ExecutionParametersSheet — PRE-4 Q41 (révélation par le bas, panne
     );
     expect(animated.length).toBeGreaterThan(0);
     for (const node of animated) {
-      // E-20 : le tableau n'a pas d'entrée propre (`undefined`), jamais une animation d'opacité.
-      expect([...REVEAL_FUNCTIONS, undefined]).toContain(node.props.entering);
-      expect(REVEAL_FUNCTIONS).toContain(node.props.exiting);
+      // Règle générale des mouvements (Hermann, 06/12/2026 : « rien ne doit jamais se faire brusquement mais toujours en fondu […]
+      // pour toute la solution ») : une apparition de la Feuille peut aussi être un fondu commun (`Fade.tsx`). [Avant (PRE4-Q41) : révélation
+      // par le bas seulement, « aucune opacité animée » — remplacé pour les apparitions ; la révélation des lignes est inchangée.]
+      // E-20 : le tableau n'a pas d'entrée propre (`undefined`).
+      expect([...REVEAL_FUNCTIONS, undefined, FADE_ENTERING]).toContain(node.props.entering);
+      expect([...REVEAL_FUNCTIONS, FADE_EXITING]).toContain(node.props.exiting);
     }
     // Aucun style d'opacité animée dans les quatre animations (entrée et sortie, cadre et contenu).
     const entering = { targetHeight: 58, targetWidth: 330, targetOriginX: 0, targetOriginY: 0, targetBorderRadius: 0, targetGlobalOriginX: 0, targetGlobalOriginY: 0, windowWidth: 402, windowHeight: 874 };

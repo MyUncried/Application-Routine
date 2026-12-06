@@ -37,6 +37,7 @@ import { SwipeScrollLockContext } from "@/shared/ui/swipeScrollLock";
 import { TabbedScreen } from "@/shared/ui/TabbedScreen";
 import { colors, layout, minTouchTarget, spacing, type } from "@/shared/ui/tokens";
 import { TransientNotification } from "@/shared/ui/TransientNotification";
+import { FadeText, FadeView } from "@/shared/ui/Fade";
 
 /**
  * Calendrier — Journal des routines (D-535, DSF Journal du 19/11/2026 ; Figma « Calendrier — Journal — MVP »
@@ -274,24 +275,24 @@ export function JournalScreen({ onChangeView }: { readonly onChangeView: (view: 
         testID="journal-list"
       >
         {loadFailed ? (
-          <Text style={styles.message} testID="journal-load-error">
+          <FadeText style={styles.message} testID="journal-load-error">
             {t.loadError}
-          </Text>
+          </FadeText>
         ) : null}
         {routines !== null && !loadFailed && all.length === 0 ? (
-          <Text style={styles.message} testID="journal-empty">
+          <FadeText style={styles.message} testID="journal-empty">
             {t.empty}
-          </Text>
+          </FadeText>
         ) : null}
         {actionFailed ? (
-          <Text style={styles.error} accessibilityLiveRegion="polite" testID="journal-action-error">
+          <FadeText style={styles.error} accessibilityLiveRegion="polite" testID="journal-action-error">
             {strings.planning.calendar.actionError}
-          </Text>
+          </FadeText>
         ) : null}
         {all.length > 0 && visible.length === 0 ? (
-          <Text style={styles.message} testID="journal-no-result">
+          <FadeText style={styles.message} testID="journal-no-result">
             {t.noResult}
-          </Text>
+          </FadeText>
         ) : null}
         {visible.map((routine) => {
           const sessions = sessionsOf(routine);
@@ -372,7 +373,7 @@ export function JournalScreen({ onChangeView }: { readonly onChangeView: (view: 
                 // Recette du 21/11/2026 (a31-journal — Hermann : « supprimer la première ligne avec les jours de la semaine
                 // affichés (informations visible en regardant la planification) ») : plus de récurrence en tête. [« Chaque
                 // lundi… » en tête du déployé (r20-j-deploye) — remplacé.]
-                <View style={styles.expanded} testID={`journal-item-${routine.id}-expanded`}>
+                <FadeView style={styles.expanded} testID={`journal-item-${routine.id}-expanded`}>
                   <View style={styles.expandedSessions}>
                     {sessions.map((session, rank) => (
                       <View key={`${session.id}-${rank}`} testID={`journal-item-${routine.id}-session-${rank}`}>
@@ -387,7 +388,7 @@ export function JournalScreen({ onChangeView }: { readonly onChangeView: (view: 
                       </View>
                     ))}
                   </View>
-                </View>
+                </FadeView>
               ) : null}
             </View>
           );

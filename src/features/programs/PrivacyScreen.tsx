@@ -13,6 +13,7 @@ import { colors, layout, spacing, type } from "@/shared/ui/tokens";
 import { formatDayMonthYear, usedByLine } from "./programPresentation";
 import type { PainTrackingState } from "./ProgramService";
 import { useProgramService } from "./ProgramServiceContext";
+import { FadeText, FadeView } from "@/shared/ui/Fade";
 
 /**
  * Profil › Confidentialité (CE-PRF-01 ; D-551, D-552 ; Figma « Profil — Confidentialité » `12839:4036`).
@@ -81,11 +82,11 @@ export function PrivacyScreen() {
           {t.painTitle}
         </Text>
         {state === null ? null : state.kind === "NONE" ? (
-          <View style={styles.card} testID="privacy-pain-none">
+          <FadeView style={styles.card} testID="privacy-pain-none">
             <View style={styles.row}>
               <Text style={styles.rowLabel}>{t.painUnused}</Text>
             </View>
-          </View>
+          </FadeView>
         ) : (
           <View style={styles.card} testID="privacy-pain-granted">
             <View style={[styles.row, styles.twoLines]}>
@@ -113,7 +114,7 @@ export function PrivacyScreen() {
             </Pressable>
           </View>
         )}
-        {failed ? <Text style={styles.error}>{t.withdrawFailed}</Text> : null}
+        {failed ? <FadeText style={styles.error}>{t.withdrawFailed}</FadeText> : null}
         <Text style={styles.note}>{t.painNote}</Text>
 
         {/* Partage communautaire : grisé et inactif tant que la gestion des comptes n'existe pas (mission §5). */}

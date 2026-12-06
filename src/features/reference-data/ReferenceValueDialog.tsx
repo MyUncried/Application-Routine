@@ -5,6 +5,7 @@ import { recordKeyboardJournal } from "@/features/diagnostics/keyboardJournal";
 import { strings } from "@/shared/i18n";
 import { CloseCircleAction } from "@/shared/ui/HeaderCircleAction";
 import { colors, dimensions, spacing, type } from "@/shared/ui/tokens";
+import { FadeView } from "@/shared/ui/Fade";
 
 export type ReferenceValueDialogProps = {
   /** Nom COURANT de la valeur — utilisé tel quel dans le titre de confirmation de suppression (§4.10 L134). */
@@ -123,7 +124,7 @@ export function ReferenceValueDialog({
       testID={step === "delete" ? `${testIDPrefix}-delete-confirm-backdrop` : `${testIDPrefix}-backdrop`}
     >
       {step === "delete" ? (
-        <View style={styles.card} accessibilityRole="alert" testID={`${testIDPrefix}-delete-confirm-card`}>
+        <FadeView style={styles.card} accessibilityRole="alert" testID={`${testIDPrefix}-delete-confirm-card`}>
           <Text ref={confirmTitleRef} style={styles.title}>{`${t.deleteConfirm.titlePrefix}${name}${t.deleteConfirm.titleSuffix}`}</Text>
           <Text style={styles.message}>{isUsed ? (usedMessage ?? t.deleteConfirm.usedMessage) : t.deleteConfirm.unusedMessage}</Text>
           <View style={styles.actions} testID={`${testIDPrefix}-delete-confirm-actions`}>
@@ -146,7 +147,7 @@ export function ReferenceValueDialog({
               <Text style={styles.actionLabel}>{t.deleteConfirm.confirm}</Text>
             </Pressable>
           </View>
-        </View>
+        </FadeView>
       ) : (
         <View style={styles.card} accessibilityRole="menu" accessibilityLabel={name} testID={`${testIDPrefix}-card`}>
           <View style={styles.header}>

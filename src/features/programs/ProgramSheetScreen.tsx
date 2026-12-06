@@ -47,6 +47,7 @@ import { requestProgramSheet, type AttachedRoutine } from "./programSheetRelay";
 import { useProgramService } from "./ProgramServiceContext";
 import { postPlanningNotice, removedSlotsNotice } from "@/features/planning/planningNotice";
 import { PainConsentDialog } from "./PainConsentSheet";
+import { FadeText, FadeView } from "@/shared/ui/Fade";
 
 /**
  * Créer ou configurer un programme (CE-PROG-02 ; D-548, D-549, D-551 ; Figma « PROG — 13 » `12848:47314`) — modale iOS
@@ -520,14 +521,14 @@ export function ProgramSheetScreen({ params }: { readonly params: Params }) {
                   testID="program-period-mode"
                 />
                 {periodMode === "DATES" ? (
-                  <View ref={endRef} collapsable={false}>
+                  <FadeView ref={endRef} collapsable={false}>
                     <Pill
                       label={draft.endDate === null ? t.chooseDate : formatDayMonthYear(draft.endDate)}
                       onPress={() => openDate("END")}
                       accessibilityLabel={`${t.endAccessibility}, ${draft.endDate === null ? t.chooseDate : formatDayMonthYear(draft.endDate)}`}
                       testID="program-end-date"
                     />
-                  </View>
+                  </FadeView>
                 ) : (
                   <>
                     <View ref={countRef} collapsable={false}>
@@ -621,9 +622,9 @@ export function ProgramSheetScreen({ params }: { readonly params: Params }) {
                 </Pressable>
               </View>
               {hint ? (
-                <Text style={styles.notice} accessibilityLiveRegion="polite" testID="program-save-first">
+                <FadeText style={styles.notice} accessibilityLiveRegion="polite" testID="program-save-first">
                   {t.saveBeforePlanning}
-                </Text>
+                </FadeText>
               ) : null}
 
               {/* Suivi de la douleur (D-551) : interrupteur natif, désactivé par défaut. */}
@@ -640,9 +641,9 @@ export function ProgramSheetScreen({ params }: { readonly params: Params }) {
                 />
               </View>
               {saveFailed ? (
-                <Text style={styles.error} accessibilityLiveRegion="polite" testID="program-save-error">
+                <FadeText style={styles.error} accessibilityLiveRegion="polite" testID="program-save-error">
                   {t.saveFailed}
-                </Text>
+                </FadeText>
               ) : null}
             </ScrollView>
           </SwipeScrollLockContext.Provider>

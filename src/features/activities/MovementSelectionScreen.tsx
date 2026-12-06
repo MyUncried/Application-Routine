@@ -33,6 +33,7 @@ import { FINAL_ACTION_BUTTON_HEIGHT } from "@/shared/ui/finalAction";
 import { PrimaryActionButton, PrimaryActionZone, usePrimaryActionZone } from "@/shared/ui/PrimaryActionZone";
 import { ContextBand, FixedHeader, ScreenShell } from "@/shared/ui/ScreenShell";
 import { colors, spacing, type } from "@/shared/ui/tokens";
+import { FadeView } from "@/shared/ui/Fade";
 
 /**
  * PRE-9 A.2 (ARB-22a : « La sélection des Mouvements réutilise le parcours existant du Catalogue ;
@@ -285,7 +286,7 @@ export function MovementSelectionScreen({ inSheet = false }: { readonly inSheet?
           qui la découpe — elle ne peut plus passer sur l'en-tête ni sur la zone de contexte quand la hauteur disponible diminue
           (clavier, feuille des filtres). [Zone figée sœur de l'en-tête et du corps — remplacé.] */}
       {pinnedEntries.length > 0 ? (
-        <View style={[styles.pinnedZone, { maxHeight: windowHeight * PINNED_ZONE_MAX_RATIO }]} testID="movement-selection-pinned">
+        <FadeView style={[styles.pinnedZone, { maxHeight: windowHeight * PINNED_ZONE_MAX_RATIO }]} testID="movement-selection-pinned">
           <ScrollView style={styles.pinnedScroll} contentContainerStyle={styles.pinnedContent} keyboardShouldPersistTaps="handled" testID="movement-selection-pinned-scroll">
             {pinnedEntries.map((entry) => (
               <SelectedMovementCard
@@ -299,7 +300,7 @@ export function MovementSelectionScreen({ inSheet = false }: { readonly inSheet?
               />
             ))}
           </ScrollView>
-        </View>
+        </FadeView>
       ) : null}
 
         <MovementCatalogueList

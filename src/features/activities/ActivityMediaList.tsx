@@ -24,6 +24,7 @@ import { generateVideoPoster, type VideoPosterHandle } from "@/infrastructure/me
 import { strings } from "@/shared/i18n";
 import { KodjoIcon } from "@/shared/ui/KodjoIcon";
 import { colors, fixedRadii, minTouchTarget, spacing, type } from "@/shared/ui/tokens";
+import { FadePressable, FadeView } from "@/shared/ui/Fade";
 
 /**
  * PRE-3 (D-333/D-334/D-335, P3-23) — médias ORDONNÉS de l'Exercice dans
@@ -186,7 +187,7 @@ export function ActivityMediaList({
       </ScrollView>
 
       {notice ? (
-        <View style={styles.notice} accessibilityLiveRegion="polite" testID="media-notice">
+        <FadeView style={styles.notice} accessibilityLiveRegion="polite" testID="media-notice">
           <Text style={styles.noticeText}>
             {notice === "LIMITED"
               ? m.limitedAccess
@@ -195,7 +196,7 @@ export function ActivityMediaList({
                 : m.permissionDenied}
           </Text>
           {notice === "PERMISSION_DENIED_FINAL" || notice === "LIMITED" ? (
-            <Pressable
+            <FadePressable
               onPress={() => {
                 Linking.openSettings().catch(() => undefined);
               }}
@@ -205,9 +206,9 @@ export function ActivityMediaList({
               testID="media-open-settings"
             >
               <Text style={styles.retryLabel}>{m.openSettings}</Text>
-            </Pressable>
+            </FadePressable>
           ) : null}
-        </View>
+        </FadeView>
       ) : null}
     </View>
   );

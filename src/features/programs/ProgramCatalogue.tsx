@@ -13,6 +13,7 @@ import { colors, layout, minTouchTarget, spacing, type } from "@/shared/ui/token
 
 import { cardCountsLine, cardStatusLine, deletionMessage, type ProgramCounts } from "./programPresentation";
 import type { ProgramDeletionMode, ProgramDeletionPlan, ProgramService, ProgramSummary } from "./ProgramService";
+import { FadeText } from "@/shared/ui/Fade";
 
 /**
  * Catalogue des programmes (CE-PROG-01, CE-PROG-03 ; D-544 à D-547 ; Figma « PROG — 7 » `12848:47040`, « PROG — 7b »
@@ -275,14 +276,14 @@ export function ProgramCatalogueBody({
           testID="program-catalogue-list"
         >
           {actionFailed ? (
-            <Text style={styles.error} accessibilityLiveRegion="polite" testID="program-catalogue-action-error">
+            <FadeText style={styles.error} accessibilityLiveRegion="polite" testID="program-catalogue-action-error">
               {t.actionError}
-            </Text>
+            </FadeText>
           ) : null}
           {visible.length === 0 ? (
-            <Text style={styles.message} testID="program-catalogue-no-match">
+            <FadeText style={styles.message} testID="program-catalogue-no-match">
               {t.noMatch}
-            </Text>
+            </FadeText>
           ) : null}
           {visible.map((summary) => {
             const id = summary.program.id;

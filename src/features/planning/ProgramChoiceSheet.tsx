@@ -1,6 +1,6 @@
 import { Image } from "expo-image";
 import { useEffect, useMemo, useState } from "react";
-import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text } from "react-native";
+import { ActivityIndicator, Pressable, ScrollView, StyleSheet } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { programStatus as statusOf, type ProgramStatus } from "@/domain/programs/Program";
@@ -12,6 +12,7 @@ import { catalogueColors, CONTEXT_ZONE_GEOMETRY } from "@/shared/ui/catalogueCon
 import { ScreenShell } from "@/shared/ui/ScreenShell";
 import { NativeSheetTop } from "@/shared/ui/SheetFixedTop";
 import { colors, layout, spacing, type } from "@/shared/ui/tokens";
+import { FadeText } from "@/shared/ui/Fade";
 
 /** « DSF / Controls / Radio » (`5544:4736` sélectionné, `5544:4739` vide) — mêmes visuels que les cartes du catalogue des mouvements (D-508). */
 const RADIO_CHECKED = require("../../../assets/icons/radio-selectionne.svg");
@@ -74,7 +75,7 @@ export function ProgramChoiceSheet({
             testID="program-choice-list"
           >
             {summaries === null && !failed ? <ActivityIndicator color={colors.primary} /> : null}
-            {failed ? <Text style={styles.message}>{t.loadError}</Text> : null}
+            {failed ? <FadeText style={styles.message}>{t.loadError}</FadeText> : null}
             {visible.map((summary) => {
               const id = summary.program.id;
               const selected = id === selectedId;

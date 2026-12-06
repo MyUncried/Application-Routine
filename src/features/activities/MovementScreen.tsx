@@ -42,6 +42,7 @@ import { ScreenShell } from "@/shared/ui/ScreenShell";
 import { colors, minTouchTarget, spacing, type } from "@/shared/ui/tokens";
 import { useReduceMotion } from "@/shared/ui/useReduceMotion";
 import { MOTION_FADE_MS } from "@/shared/ui/motion";
+import { FadeView } from "@/shared/ui/Fade";
 
 /**
  * PRE-8 (story B.2, CE-MVT-01, DSF Mouvements §3) — fiche d'un Mouvement depuis le Catalogue
@@ -704,7 +705,7 @@ export function MovementSheet({
         <ImportedMovementInfoPanel info={importedFrom} onClose={() => setImportedInfoOpen(false)} />
       ) : null}
       {loadState === "error" ? (
-        <View style={[styles.loadErrorBody, { paddingHorizontal: sideMargin }]} testID="movement-load-error">
+        <FadeView style={[styles.loadErrorBody, { paddingHorizontal: sideMargin }]} testID="movement-load-error">
           <Text style={styles.loadErrorMessage}>{t.loadError}</Text>
           <Pressable
             onPress={() => {
@@ -718,7 +719,7 @@ export function MovementSheet({
           >
             <Text style={styles.loadErrorRetryLabel}>{t.retry}</Text>
           </Pressable>
-        </View>
+        </FadeView>
       ) : null}
       {loadState === "ready" ? (
         <ActivityEditorForm

@@ -9,6 +9,7 @@ import { PrimaryActionButton } from "@/shared/ui/PrimaryActionZone";
 import type { OutlineLine } from "./beforeSession";
 import { EXEC_FONT } from "./executionFonts";
 import { PainScale } from "./PainScale";
+import { FadeText } from "@/shared/ui/Fade";
 
 /**
  * D-577 / D-427 (décisions de Hermann du 27/11/2026) — écran « Avant la séance », posé au-dessus du premier écran d'exécution de
@@ -157,7 +158,7 @@ export function BeforeSessionScreen({
                   testID="before-session-dismiss"
                 >
                   <View style={[styles.dismissBox, dismiss ? styles.dismissBoxChecked : null]} testID={`before-session-dismiss-${dismiss ? "checked" : "unchecked"}`}>
-                    {dismiss ? <Text style={styles.dismissMark}>✓</Text> : null}
+                    {dismiss ? <FadeText style={styles.dismissMark}>✓</FadeText> : null}
                   </View>
                   <Text style={styles.dismissLabel}>{t.beforeSession.dismiss}</Text>
                 </Pressable>

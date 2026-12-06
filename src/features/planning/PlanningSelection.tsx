@@ -1,6 +1,6 @@
 import { useRouter } from "expo-router";
 import { useMemo, useState } from "react";
-import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
+import { ActivityIndicator, Pressable, ScrollView, StyleSheet, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { fillTemplate } from "@/features/activities/movementChoicePresentation";
@@ -17,6 +17,7 @@ import { catalogueColors, CONTEXT_ZONE_GEOMETRY, countLabel } from "@/shared/ui/
 import { ScreenShell } from "@/shared/ui/ScreenShell";
 import { NativeSheetTop } from "@/shared/ui/SheetFixedTop";
 import { colors, layout, spacing, type } from "@/shared/ui/tokens";
+import { FadeText } from "@/shared/ui/Fade";
 
 /**
  * « Catalogue des séances » ouvert depuis la planification (CE-UI-04 ; Figma `7599:14197` une séance, `7594:34809`
@@ -80,7 +81,7 @@ export function PlanningSelection({
           <SessionCard projection={projection} context="planning" />
         </View>
         <View style={[styles.check, checked ? styles.checkOn : null]} pointerEvents="none" testID={`planning-selection-${projection.id}-${checked ? "checked" : "unchecked"}`}>
-          {checked ? <Text style={styles.checkOrder}>{order}</Text> : null}
+          {checked ? <FadeText style={styles.checkOrder}>{order}</FadeText> : null}
         </View>
       </Pressable>
     );
@@ -147,11 +148,11 @@ export function PlanningSelection({
             testID="planning-selection-list"
           >
             {loading ? <ActivityIndicator color={colors.primary} /> : null}
-            {failed ? <Text style={styles.message}>{t.loadError}</Text> : null}
+            {failed ? <FadeText style={styles.message}>{t.loadError}</FadeText> : null}
             {!loading && !failed && sessions.length === 0 ? (
-              <Text style={styles.message} testID="planning-selection-empty">
+              <FadeText style={styles.message} testID="planning-selection-empty">
                 {t.empty}
-              </Text>
+              </FadeText>
             ) : null}
             {context.visible.filter((projection) => !selected.includes(projection.id)).map(renderItem)}
           </ScrollView>

@@ -40,6 +40,7 @@ import { TabbedScreen } from "@/shared/ui/TabbedScreen";
 import type { Program } from "@/domain/programs/Program";
 import { useOptionalProgramService } from "@/features/programs/ProgramServiceContext";
 import { colors, spacing, type } from "@/shared/ui/tokens";
+import { FadeText, FadeView } from "@/shared/ui/Fade";
 
 /**
  * Calendrier — Plan (D-554, 21/11/2026 ; DSF Plan ; CE-UI-16 ; Figma « P-Calendrier — Plan » `12983:19`, mois de cinq semaines
@@ -363,9 +364,9 @@ export function PlanScreen({
                 testID={`plan-cell-${row.key}-${day}-empty`}
               >
                 {highlighted ? (
-                  <View style={styles.touchedCell} testID={`plan-cell-${row.key}-${day}-touched`}>
+                  <FadeView style={styles.touchedCell} testID={`plan-cell-${row.key}-${day}-touched`}>
                     <Text style={styles.touchedPlus}>+</Text>
-                  </View>
+                  </FadeView>
                 ) : null}
               </Pressable>
             );
@@ -510,14 +511,14 @@ export function PlanScreen({
           </View>
         </View>
         {loadFailed ? (
-          <Text style={styles.message} testID="plan-load-error">
+          <FadeText style={styles.message} testID="plan-load-error">
             {t.calendar.loadError}
-          </Text>
+          </FadeText>
         ) : null}
         {!loadFailed && loadedMonday === monday && week.groups.length === 0 ? (
-          <Text style={styles.message} testID="plan-week-empty">
+          <FadeText style={styles.message} testID="plan-week-empty">
             {t.calendar.emptyWeek}
-          </Text>
+          </FadeText>
         ) : null}
         {week.groups.map((group) => (
           <View key={group.key} testID={`plan-group-${group.key}`}>

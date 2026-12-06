@@ -19,6 +19,7 @@ import { TabbedScreen } from "@/shared/ui/TabbedScreen";
 import { profileTabs } from "@/features/preferences/profileTabs";
 import { navigationBarTotalHeight } from "@/shared/ui/navigationLayout";
 import { colors, layout, minTouchTarget, spacing, type } from "@/shared/ui/tokens";
+import { FadeText, FadeView } from "@/shared/ui/Fade";
 
 
 /**
@@ -346,23 +347,23 @@ export function ProfileEditScreen() {
           testID="profile-edit-body"
         >
           {nameError || photoError || saveError ? (
-            <View style={styles.messages} testID="profile-edit-messages">
+            <FadeView style={styles.messages} testID="profile-edit-messages">
               {nameError ? (
-                <Text style={styles.errorText} testID="profile-edit-name-error">
+                <FadeText style={styles.errorText} testID="profile-edit-name-error">
                   {nameError === "REQUIRED" ? t.name.errorRequired : t.name.errorTooLong}
-                </Text>
+                </FadeText>
               ) : null}
               {photoError ? (
-                <Text style={styles.errorText} testID="profile-edit-photo-error">
+                <FadeText style={styles.errorText} testID="profile-edit-photo-error">
                   {t.photo.errorMessage}
-                </Text>
+                </FadeText>
               ) : null}
               {saveError ? (
-                <Text style={styles.errorText} testID="profile-edit-save-error">
+                <FadeText style={styles.errorText} testID="profile-edit-save-error">
                   {t.saveError}
-                </Text>
+                </FadeText>
               ) : null}
-            </View>
+            </FadeView>
           ) : null}
 
           {/* T1 Compte (25/11/2026, CPT-13, CPT-16, É2) : section Compte active — fournisseur, nom, e-mail, « Supprimer mon

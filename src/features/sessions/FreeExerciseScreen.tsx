@@ -28,6 +28,7 @@ import { CommandCircle, FilterCommand } from "@/shared/ui/CatalogueCommands";
 import { KodjoIcon } from "@/shared/ui/KodjoIcon";
 import { ModalHeader } from "@/shared/ui/ModalHeaderActions";
 import { PrimaryActionButton, PrimaryActionZone, usePrimaryActionZone } from "@/shared/ui/PrimaryActionZone";
+import { FadePressable, FadeText, FadeView } from "@/shared/ui/Fade";
 
 /**
  * D-608 (D-573 point 5, Hermann, 26/11/2026 ; Formats § 9.10 ; registre ch07 D-571 (2) et D-573 (5) de la branche de documentation) —
@@ -305,7 +306,7 @@ export function FreeExerciseScreen({ onClose, onDone }: { readonly onClose: () =
               testID="free-exercise-search"
             />
             {query.length > 0 ? (
-              <Pressable
+              <FadePressable
                 onPress={() => setQuery("")}
                 accessibilityRole="button"
                 accessibilityLabel={tCatalogue.searchClear}
@@ -314,7 +315,7 @@ export function FreeExerciseScreen({ onClose, onDone }: { readonly onClose: () =
                 testID="free-exercise-search-clear"
               >
                 <KodjoIcon name="control-close" size={12} />
-              </Pressable>
+              </FadePressable>
             ) : null}
           </View>
           <FilterCommand
@@ -364,7 +365,7 @@ export function FreeExerciseScreen({ onClose, onDone }: { readonly onClose: () =
           que la zone figée du catalogue des formats en modification (D-572) : fond blanc opaque, plafonnée à environ 40 % de la
           hauteur, mêmes retrait et écart que les cartes de la liste, marge sous la carte ; la liste défile dessous. */}
       {pinnedEntries.length > 0 ? (
-        <View style={[styles.pinnedZone, { maxHeight: windowHeight * PINNED_ZONE_MAX_RATIO }]} testID="free-exercise-pinned">
+        <FadeView style={[styles.pinnedZone, { maxHeight: windowHeight * PINNED_ZONE_MAX_RATIO }]} testID="free-exercise-pinned">
           <ScrollView style={styles.pinnedScroll} contentContainerStyle={styles.pinnedContent} keyboardShouldPersistTaps="handled" testID="free-exercise-pinned-scroll">
             {pinnedEntries.map((entry) => (
               <View key={entry.movement.id} style={styles.single}>
@@ -379,7 +380,7 @@ export function FreeExerciseScreen({ onClose, onDone }: { readonly onClose: () =
               </View>
             ))}
           </ScrollView>
-        </View>
+        </FadeView>
       ) : null}
       <ScrollView
         ref={listRef}
@@ -390,9 +391,9 @@ export function FreeExerciseScreen({ onClose, onDone }: { readonly onClose: () =
         testID="free-exercise-list"
       >
         {query.trim().length > 0 && listedItems.length === 0 ? (
-          <Text style={styles.noResult} testID="free-exercise-empty">
+          <FadeText style={styles.noResult} testID="free-exercise-empty">
             {tFormat.noSearchResult}
-          </Text>
+          </FadeText>
         ) : null}
         {listedItems.map((item) => {
           if (item.kind === "SINGLE") {

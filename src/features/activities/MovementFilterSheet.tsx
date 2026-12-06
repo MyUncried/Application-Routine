@@ -14,6 +14,7 @@ import {
   type MovementPresenceFilter,
   type MovementStatusFilter,
 } from "./movementCatalogueView";
+import { FadeView } from "@/shared/ui/Fade";
 
 /**
  * PRE-8 (story B.7, Figma `10462:23370`) — feuille des filtres du Catalogue des Mouvements :
@@ -207,7 +208,7 @@ function FilterGroup({
   return (
     <View style={filterSheetStyles.group} testID={`movement-filter-section-${section}`}>
       <FilterSectionToggle title={title} open={open} onPress={onToggle} testID={`movement-filter-section-${section}-toggle`} />
-      {open ? <View style={filterSheetStyles.chips}>{children}</View> : null}
+      {open ? <FadeView style={filterSheetStyles.chips}>{children}</FadeView> : null}
     </View>
   );
 }

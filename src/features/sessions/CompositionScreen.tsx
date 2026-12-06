@@ -362,7 +362,7 @@ import { useSwipeRevealPan } from "@/shared/gestures/useSwipeRevealPan";
 import { SwipeScrollLockContext, useSwipeScrollLock } from "@/shared/ui/swipeScrollLock";
 import { useReduceMotion } from "@/shared/ui/useReduceMotion";
 import { MOTION_FADE_MS } from "@/shared/ui/motion";
-import { Fade, FadeText, FadeView } from "@/shared/ui/Fade";
+import { Fade, FadePressable, FadeText, FadeView } from "@/shared/ui/Fade";
 
 /** D-646 (ex-D-629, 03/12/2026) : jetons de teinte de l'exercice libre déplié. */
 const FREE_EXERCISE_TINT = formatModelTint("FREE_EXERCISE");
@@ -9381,7 +9381,7 @@ function LayoutSequence({ layout, panelRight, ...context }: LayoutSequenceProps)
        * au-dessus des éléments suivants ; jamais rendu avant la mesure de l'en-tête.
        */}
       {natureCircuit !== undefined && natureAnchor !== undefined ? (
-        <View pointerEvents="box-none" style={styles.layoutPanelLayer} testID="composition-layout-nature-panel-layer">
+        <FadeView pointerEvents="box-none" style={styles.layoutPanelLayer} testID="composition-layout-nature-panel-layer">
           <CircuitNaturePanel
             nature={natureCircuit.nature}
             placement={{ top: natureAnchor + CIRCUIT_NATURE_PANEL_GAP, right: panelRight }}
@@ -9389,7 +9389,7 @@ function LayoutSequence({ layout, panelRight, ...context }: LayoutSequenceProps)
             onSelect={(nature) => context.onSelectNature(natureCircuit.id, nature)}
             testID={`composition-layout-circuit-${natureCircuit.id}-header-counter-nature-panel`}
           />
-        </View>
+        </FadeView>
       ) : null}
     </>
   );
@@ -10964,14 +10964,14 @@ function CompositionEditState({
                   : t.errorMessage}
             </Text>
             {status === "error" ? (
-              <Pressable
+              <FadePressable
                 onPress={onRetry}
                 accessibilityRole="button"
                 accessibilityLabel={t.retry}
                 style={styles.editStatePrimaryAction}
               >
                 <Text style={styles.editStatePrimaryLabel}>{t.retry}</Text>
-              </Pressable>
+              </FadePressable>
             ) : null}
             <Pressable
               onPress={onBackToCatalogue}

@@ -75,6 +75,7 @@ import { useOptionalProgramService } from "@/features/programs/ProgramServiceCon
 import { colors, layout, minTouchTarget, spacing, type } from "@/shared/ui/tokens";
 import { TransientNotification } from "@/shared/ui/TransientNotification";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { FadeText, FadeView } from "@/shared/ui/Fade";
 
 /**
  * Planifier un parcours / une séance (CE-UI-12, D-519 à D-526, RM-253 à RM-264 ; 18/11/2026). Figma « Prototype MVP » :
@@ -780,9 +781,9 @@ export function PlanningScreen({ params }: { readonly params: Params }) {
             {/* D-553 (21/11/2026) : nom vidé → « Nom obligatoire ». D-563 nom (Hermann, 23/11/2026) : nom pris par une routine
                 active → « Ce nom est déjà utilisé ». [D-553 : doublons autorisés — remplacé pour les routines actives.] */}
             {nameMissing || nameTaken ? (
-              <Text style={styles.nameError} accessibilityLiveRegion="polite" testID="planning-name-error">
+              <FadeText style={styles.nameError} accessibilityLiveRegion="polite" testID="planning-name-error">
                 {nameMissing ? t.nameRequired : t.nameTaken}
-              </Text>
+              </FadeText>
             ) : null}
             {/* RM-259 : synthèse en 14 ; « X jours par semaine » quand les jours ne tiennent pas. */}
             <Text
@@ -808,9 +809,9 @@ export function PlanningScreen({ params }: { readonly params: Params }) {
             testID="planning-form"
           >
             {removed > 0 ? (
-              <Text style={styles.notice} testID="planning-unavailable">
+              <FadeText style={styles.notice} testID="planning-unavailable">
                 {fillTemplate(t.unavailableContent, { count: String(removed) })}
-              </Text>
+              </FadeText>
             ) : null}
 
             {/* Carte 1 (D-521) : Programme ; Début le [date] à [heure]. Programme : aucune notion de programme dans KODJO. */}
@@ -882,7 +883,7 @@ export function PlanningScreen({ params }: { readonly params: Params }) {
                     ) : null}
                   </View>
                   {form.repetitionOn ? (
-                    <View style={styles.wrapLine}>
+                    <FadeView style={styles.wrapLine}>
                       {/* Recette du 19/11/2026 (d4) : « jusqu'au » ↔ « pendant » (D-331), pour les semaines et, depuis la recette
                           du 19/11/2026 au soir, pour les jours. */}
                       <Pill
@@ -908,11 +909,11 @@ export function PlanningScreen({ params }: { readonly params: Params }) {
                           <Pill label={formatShortDate(form.endDate)} onPress={() => openPopover("END", endDateRef)} accessibilityLabel={`${t.endDatePicker}, ${formatShortDate(form.endDate)}`} testID="planning-end-date" />
                         </View>
                       )}
-                    </View>
+                    </FadeView>
                   ) : null}
                   {/* D-520 : jours de la semaine pour l'unité semaines seulement, de « toutes les » au bord droit. */}
                   {form.repetitionOn && form.unit === "WEEK" ? (
-                    <View style={styles.weekdays} testID="planning-weekdays">
+                    <FadeView style={styles.weekdays} testID="planning-weekdays">
                       {WEEKDAYS.map((day: Weekday) => {
                         const selected = form.weekdays.includes(day);
                         return (
@@ -929,7 +930,7 @@ export function PlanningScreen({ params }: { readonly params: Params }) {
                           </Pressable>
                         );
                       })}
-                    </View>
+                    </FadeView>
                   ) : null}
                 </View>
               </View>
@@ -965,9 +966,9 @@ export function PlanningScreen({ params }: { readonly params: Params }) {
                 onDraggingChange={setReordering}
               />
               {shown.grid.cycle > CYCLE_MAX ? (
-                <Text style={styles.notice} testID="planning-cycle-too-long">
+                <FadeText style={styles.notice} testID="planning-cycle-too-long">
                   {fillTemplate(t.cycleTooLong, { n: String(shown.grid.cycle) })}
-                </Text>
+                </FadeText>
               ) : null}
             </View>
 
@@ -993,9 +994,9 @@ export function PlanningScreen({ params }: { readonly params: Params }) {
             </View>
 
             {saveFailed ? (
-              <Text style={styles.error} accessibilityLiveRegion="polite" testID="planning-save-error">
+              <FadeText style={styles.error} accessibilityLiveRegion="polite" testID="planning-save-error">
                 {t.saveError}
-              </Text>
+              </FadeText>
             ) : null}
           </ScrollView>
         )}

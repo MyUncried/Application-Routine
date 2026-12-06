@@ -82,6 +82,7 @@ import { ExecutionMediaZone } from "./media/ExecutionMediaZone";
 import { ExecutionMediaFullscreen } from "./media/ExecutionMediaFullscreen";
 import { useExecutionMedia } from "./media/useExecutionMedia";
 import { MOTION_FADE_MS } from "@/shared/ui/motion";
+import { FadePressable } from "@/shared/ui/Fade";
 
 const t = strings.execution;
 
@@ -1752,7 +1753,7 @@ export function ExecutionScreen({
         ) : null}
         </View>
         {active?.saveError ? (
-          <Pressable
+          <FadePressable
             onPress={() => void service.retry()}
             accessibilityRole="button"
             style={styles.saveError}
@@ -1761,7 +1762,7 @@ export function ExecutionScreen({
             <Text style={styles.saveErrorText}>
               {t.saveError} {t.retry}
             </Text>
-          </Pressable>
+          </FadePressable>
         ) : null}
       </ScrollView>
 

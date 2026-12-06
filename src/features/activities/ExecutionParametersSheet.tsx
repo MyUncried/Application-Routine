@@ -189,6 +189,7 @@ import { toVerifyColors } from "@/shared/ui/toVerifyColors";
 import { useHostScreenFocused } from "@/shared/ui/useHostScreenFocused";
 import { useReduceMotion } from "@/shared/ui/useReduceMotion";
 import { MOTION_FADE_MS, MOTION_ZONE_MS } from "@/shared/ui/motion";
+import { Fade, FadeText, FadeView } from "@/shared/ui/Fade";
 
 /**
  * Constat C du 07/11/2026 : marge de révélation (12) réservée sous le contenu, au-dessus du clavier. Recette du 26/11/2026 (soir) : la
@@ -3636,6 +3637,7 @@ export function ExecutionParametersSheet({
           séparation entre la ligne de paramètres et son tableau ») : le tableau
           déployé suit sa ligne sans séparateur. */}
       {hasWorkPhases && !isPhasesFolded ? (
+        <Fade>
         <WorkPhasesTable
           phases={draft.workPhases}
           activePhase={activePhase}
@@ -3661,6 +3663,7 @@ export function ExecutionParametersSheet({
           // `toggleWorkPhaseSound`) — retiré de la modale ; son emplacement est À CLARIFIER.]
           style={styles.tableBlock}
         />
+        </Fade>
       ) : null}
       {adjustment?.kind === "phaseRemoval" ? adjustmentMessage : null}
     </SheetMotionView>
@@ -4123,6 +4126,7 @@ export function ExecutionParametersSheet({
                         « Type de série » et son tableau déployé ; le séparateur sous le tableau
                         est celui de la ligne « Charge ». */}
                     {showVariableTable && !isTableFolded ? (
+                      <Fade>
                       <VariableTable
                         formatLook={formatLook}
                         draft={draft}
@@ -4145,6 +4149,7 @@ export function ExecutionParametersSheet({
                         cell={keyboardCell}
                         activeRow={openSurface.kind === "keyboard" ? keyboardFieldRow(openSurface.field) : null}
                       />
+                      </Fade>
                     ) : null}
                     {adjustment?.kind === "removal" ? adjustmentMessage : null}
                   </SheetMotionView>
@@ -4163,7 +4168,7 @@ export function ExecutionParametersSheet({
                     // Hermann, 03/12/2026 : « Il n'y a pas de raison pour que l'exercice libre utilise des composants vraiment différents » —
                     // cadre, bande d'en-tête, cellules et séparateur du tableau des mouvements du format déplié. [Tableau sur mesure
                     // (`inlineUniform*` : liseré gris clair, rayon 12, en-têtes Regular 12, ligne de 40) — remplacé.]
-                    <View style={[styles.formatTableFrame, tintedTable]} testID="execution-sheet-uniform-table">
+                    <FadeView style={[styles.formatTableFrame, tintedTable]} testID="execution-sheet-uniform-table">
                       <View style={[styles.formatTableHead, styles.formatUniformLine]}>
                         {[progressionUniformTable ? "" : t.series, t.columns[effective.mode === "DURATION" ? "DURATION" : "REPETITIONS"], t.columns.load, t.columns.pause].map((head) => (
                           <View key={head} style={styles.formatUniformColumn}>
@@ -4176,9 +4181,9 @@ export function ExecutionParametersSheet({
                       <View style={[styles.formatUniformLine, styles.formatTableRow, styles.formatUniformValues]} testID="execution-sheet-uniform-table-row">
                         <View style={styles.formatUniformColumn}>
                           {progressionUniformTable ? (
-                            <Text style={tableCellValueStyle} numberOfLines={1} testID="execution-sheet-uniform-each-series">
+                            <FadeText style={tableCellValueStyle} numberOfLines={1} testID="execution-sheet-uniform-each-series">
                               {t.eachSeries}
-                            </Text>
+                            </FadeText>
                           ) : (
                             scalarField("count", { display: String(draft.count), accessibilityLabel: t.seriesCountRow, inTable: true, testID: "execution-sheet-uniform-count" })
                           )}
@@ -4193,7 +4198,7 @@ export function ExecutionParametersSheet({
                           {scalarField("pause", { display: pauseLabel(effectiveFirst.pauseSeconds), accessibilityLabel: t.pause, inTable: true, testID: "execution-sheet-pause" })}
                         </View>
                       </View>
-                    </View>
+                    </FadeView>
                   ) : null}
                   {!inlineUniformTable && uniformTargetShown && (effective.mode === "DURATION" || effective.mode === "REPETITIONS") ? (
                     <>
@@ -4288,6 +4293,7 @@ export function ExecutionParametersSheet({
                   {/* D-607 (D-572 point 3) et D-608 (D-573 point 8 ; Figma « HIIT — Modale exercice » `13300:26522`) : Tabata, 30/30, HIIT —
                       « Objectif de répétitions » (facultatif, « — » sans valeur) puis « Charge », dans un même cadre. */}
                   {quickRepetitionsGoal ? (
+                    <Fade>
                     <Row label={t.repetitionsGoal} selected={isOpen(scalarSurface("repetitionsGoal"))} testID="execution-sheet-row-repetitions-goal">
                       {scalarField("repetitionsGoal", {
                         display: draft.repetitionsGoal === undefined ? t.unset : `${draft.repetitionsGoal} ${t.repetitionsUnit}`,
@@ -4295,6 +4301,7 @@ export function ExecutionParametersSheet({
                         testID: "execution-sheet-repetitions-goal",
                       })}
                     </Row>
+                    </Fade>
                   ) : null}
                   {/* Recette du 30/11/2026 (constat c) : exercice libre en identiques — Charge déjà rendue sous la valeur de la série. */}
                   {freeFormat && !showVariableTable ? null : (
@@ -4399,32 +4406,32 @@ export function ExecutionParametersSheet({
                 ) : null}
                 {/* Recette du 30/11/2026 (constat H) : messages sous le cadre unique (ils étaient entre deux cadres). */}
                 {durationRefused ? (
-                  <Text style={styles.durationRefusedNote} accessibilityRole="alert" testID="execution-sheet-duration-refused">
+                  <FadeText style={styles.durationRefusedNote} accessibilityRole="alert" testID="execution-sheet-duration-refused">
                     {strings.screens.formatModel.lastRepetitionsLocked}
-                  </Text>
+                  </FadeText>
                 ) : loopWithoutRepetitions ? (
-                  <Text style={styles.emomOverflowAlert} accessibilityRole="alert" testID="execution-sheet-loop-without-repetitions">
+                  <FadeText style={styles.emomOverflowAlert} accessibilityRole="alert" testID="execution-sheet-loop-without-repetitions">
                     {strings.screens.formatModel.loopWithoutRepetitions}
-                  </Text>
+                  </FadeText>
                 ) : null}
                 {failureRefused ? (
-                  <Text style={styles.durationRefusedNote} accessibilityRole="alert" testID="execution-sheet-max-refused">
+                  <FadeText style={styles.durationRefusedNote} accessibilityRole="alert" testID="execution-sheet-max-refused">
                     {strings.screens.formatModel.maxLocked}
-                  </Text>
+                  </FadeText>
                 ) : null}
                 {/* Recette iPhone du 08/11/2026 au soir (e-emom-message, Hermann : « Mettre le texte sous le tableau, sans le cadre gris
                     - mettre les valeurs à modifier en fond rouge - un message différent si la durée de la série d'un exercice dépasse déjà
                     l'intervalle « la durée de la série dépasse la durée de l'intervalle » ») : message sous le cadre Séries, hors cadre. */}
                 {emomOverflow ? (
-                  <Text style={styles.emomOverflowAlert} accessibilityRole="alert" testID="execution-sheet-format-emom-overflow">
+                  <FadeText style={styles.emomOverflowAlert} accessibilityRole="alert" testID="execution-sheet-format-emom-overflow">
                     {emomOverflowDetail.alone ? formatT.emomSeriesOverflow : strings.screens.composition.emomOverflow}
-                  </Text>
+                  </FadeText>
                 ) : null}
                 {/* Décision du 09/11/2026 (recette PRE-10, constat d) : même place et même style que le message EMOM. */}
                 {phaseBelow && phaseIssues.cycleSeconds !== null ? (
-                  <Text style={styles.emomOverflowAlert} accessibilityRole="alert" testID="execution-sheet-phase-cycle-below">
+                  <FadeText style={styles.emomOverflowAlert} accessibilityRole="alert" testID="execution-sheet-phase-cycle-below">
                     {t.phaseCycleBelow.replace("{cycle}", formatPhraseDuration(phaseIssues.cycleSeconds))}
-                  </Text>
+                  </FadeText>
                 ) : null}
 
                 {/* Recette iPhone du 07/11/2026 (constat C, Hermann : « Paramètre d’exécution : la dernière ligne Récupération ne s’affiche
@@ -4554,7 +4561,7 @@ function VariableTable({
             horizontalement à équidistance ») : sans Pause, trois espaces égaux (avant Cible, entre Cible et Charge, après Charge). */}
         <View style={withPause ? tableStyles.leadGap : tableStyles.spacer} testID="execution-sheet-table-header-lead-gap" />
         {mode !== null ? (
-          <Text style={formatLook ? [tableStyles.columnHeader, tableHeadTextStyle] : tableStyles.columnHeader}>{t.columns[mode]}</Text>
+          <FadeText style={formatLook ? [tableStyles.columnHeader, tableHeadTextStyle] : tableStyles.columnHeader}>{t.columns[mode]}</FadeText>
         ) : (
           <View style={tableStyles.emptyCell} />
         )}
@@ -4698,9 +4705,9 @@ function SeriesTableRow({
       >
         {withPause ? null : <View style={tableStyles.spacer} testID={`${testID}-lead-space`} />}
         {mode !== null ? (
-          <View style={styles.tableCellSlot} testID={`${testID}-target-cell`}>
+          <FadeView style={styles.tableCellSlot} testID={`${testID}-target-cell`}>
             {cell("rowTarget")}
-          </View>
+          </FadeView>
         ) : (
           <View style={tableStyles.emptyCell} />
         )}

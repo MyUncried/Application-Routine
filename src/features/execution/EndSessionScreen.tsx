@@ -12,6 +12,7 @@ import { END_STATE_STYLE, formatRealDuration, isEditableCell, SESSION_FEELINGS, 
 import { FeelingFace } from "./FeelingFace";
 import { EXEC_FONT } from "./executionFonts";
 import { PainScale } from "./PainScale";
+import { FadeText, FadeView } from "@/shared/ui/Fade";
 
 /**
  * D-578 à D-581 / D-427 (décisions de Hermann du 27/11/2026) — écran de fin de séance (CE-UI-08), un seul écran à trois états :
@@ -329,7 +330,7 @@ export function EndSessionScreen({
               </Pressable>
             </View>
             {photo !== null ? (
-              <View style={styles.photoBlock} testID="end-session-photo">
+              <FadeView style={styles.photoBlock} testID="end-session-photo">
                 <Image source={{ uri: photo }} style={styles.photo} contentFit="cover" accessibilityLabel={t.photoTaken} testID="end-session-photo-preview" />
                 <View style={styles.photoActions}>
                   <Pressable onPress={capture} accessibilityRole="button" accessibilityLabel={t.photoRetake} style={styles.photoAction} testID="end-session-photo-retake">
@@ -340,21 +341,21 @@ export function EndSessionScreen({
                   </Pressable>
                 </View>
                 {recipients.length > 0 ? (
-                  <Text style={styles.note} testID="end-session-photo-recipients">
+                  <FadeText style={styles.note} testID="end-session-photo-recipients">
                     {t.photoSharedWith(recipients.join(", "))}
-                  </Text>
+                  </FadeText>
                 ) : null}
-              </View>
+              </FadeView>
             ) : null}
             {tooLong ? (
-              <Text style={styles.note} accessibilityLiveRegion="polite" testID="end-session-comment-too-long">
+              <FadeText style={styles.note} accessibilityLiveRegion="polite" testID="end-session-comment-too-long">
                 {t.commentTooLong(comment.length)}
-              </Text>
+              </FadeText>
             ) : null}
             {failed ? (
-              <Text style={styles.note} accessibilityLiveRegion="assertive" testID="end-session-save-error">
+              <FadeText style={styles.note} accessibilityLiveRegion="assertive" testID="end-session-save-error">
                 {t.saveError}
-              </Text>
+              </FadeText>
             ) : null}
           </View>
         </ScrollView>

@@ -5,6 +5,7 @@ import { NAME_MAX_LENGTH } from "@/domain/sessions/validation";
 import { strings } from "@/shared/i18n";
 import { ListTimelineToggle, type ListTimelineView } from "@/shared/ui/ListTimelineToggle";
 import { colors, spacing, type } from "@/shared/ui/tokens";
+import { FadeText } from "@/shared/ui/Fade";
 
 /**
  * Cible tactile des actions de la bande de contexte (Figma `8328:28619`,
@@ -140,9 +141,9 @@ export function CompositionContextHeader({
         />
       </View>
       {nameError !== null ? (
-        <Text style={styles.nameError} accessibilityRole="alert" testID="composition-session-name-taken">
+        <FadeText style={styles.nameError} accessibilityRole="alert" testID="composition-session-name-taken">
           {nameError}
-        </Text>
+        </FadeText>
       ) : null}
       <View style={styles.infoRow} testID="composition-info-row">
         <View style={styles.infoGroup} testID="composition-info-group">

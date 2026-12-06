@@ -36,6 +36,7 @@ import { agendaRoutineFilter, setAgendaRoutineFilter } from "@/features/planning
 import { CONTEXT_BAND_FADE_HEIGHT } from "@/shared/ui/ScreenShell";
 import { TabbedScreen } from "@/shared/ui/TabbedScreen";
 import { colors, layout, spacing, type } from "@/shared/ui/tokens";
+import { FadeText, FadeView } from "@/shared/ui/Fade";
 
 /**
  * Calendrier — vue Agenda (ancienne vue Semaine, CE-UI-03 ; D-532 à D-534, CE-UI-15, DSF Agenda — Planning du
@@ -560,7 +561,7 @@ export function CalendarWeekScreen({
         {isExpanded && card.projection !== undefined ? (
           // DSF Agenda § 6 : composition de la Séance sous la carte. D-553 : le nom de la Séance, titre de la carte, n'est pas
           // répété. [Nom de chaque séance au-dessus de sa composition (r20-recap) — remplacé.]
-          <View style={styles.expandedInParcours} testID={`calendar-item-${card.key}-expanded-wrapper`}>
+          <FadeView style={styles.expandedInParcours} testID={`calendar-item-${card.key}-expanded-wrapper`}>
             {/* Contre-recette du 23/11/2026 (constat k — Hermann : « agenda, séance déployée dans un parcours : étendre les deux
                 traits verticaux de couleur de la séance à gauche et à droite ») : les traits de la carte se prolongent le long de
                 la composition déployée. Lot 5, 23/11/2026 (y7 — Hermann : « Ce doit être le même format pour les séances que pour
@@ -581,7 +582,7 @@ export function CalendarWeekScreen({
                   l'exercice ») : composition sans filet en tête. */}
               <SessionCompositionTree tree={card.projection.tree} divider={false} testID={`calendar-item-${card.key}-composition`} />
             </Pressable>
-          </View>
+          </FadeView>
         ) : null}
       </View>
     );
@@ -884,19 +885,19 @@ export function CalendarWeekScreen({
         testID="calendar-week-list"
       >
         {loadFailed ? (
-          <Text style={styles.message} testID="calendar-load-error">
+          <FadeText style={styles.message} testID="calendar-load-error">
             {t.calendar.loadError}
-          </Text>
+          </FadeText>
         ) : null}
         {actionFailed ? (
-          <Text style={styles.error} accessibilityLiveRegion="polite" testID="calendar-action-error">
+          <FadeText style={styles.error} accessibilityLiveRegion="polite" testID="calendar-action-error">
             {t.calendar.actionError}
-          </Text>
+          </FadeText>
         ) : null}
         {!loadFailed && !anyItem && loadedStart === range.start ? (
-          <Text style={styles.message} testID="calendar-week-empty">
+          <FadeText style={styles.message} testID="calendar-week-empty">
             {t.calendar.emptyWeek}
-          </Text>
+          </FadeText>
         ) : null}
         {sections}
       </ScrollView>
