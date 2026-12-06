@@ -927,7 +927,8 @@ export const fr = {
         allParametersHint: "Ouvre la feuille des paramètres d’exécution",
       },
       countdown: {
-        label: "Compte à rebours initial",
+        // Audit Figma du 07/12/2026 (13531:24258) : « Compte à rebours ». [Avant : « Compte à rebours initial » — remplacé.]
+        label: "Compte à rebours",
       },
       // Fin de PRE-10 (spec `spec-guidage-reglages` §3.2) : guidage propre à la Séance, sinon le Profil.
       guidance: {

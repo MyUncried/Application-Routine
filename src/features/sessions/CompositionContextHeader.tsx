@@ -234,8 +234,9 @@ const styles = StyleSheet.create({
   // Recette iPhone du 26/11/2026 (après-midi, Hermann : « Zone de contexte : la durée totale est alignée à droite, en texte noir ») :
   // poussée au bord droit de la colonne (la rangée dépasse de `CONTEXT_COMMAND_INSET`), `text-primary`. [`text-tertiary`, à la suite
   // de la puce Étiquette — remplacé.]
+  // Audit Figma du 07/12/2026 (13531:24258) : durée totale en Inter Bold 18 (`type.containerCount`). [Avant : `type.body` (Regular 14) — remplacé.]
   sessionDuration: {
-    ...type.body,
+    ...type.containerCount,
     color: colors.textPrimary,
     flexShrink: 1,
     minWidth: 0,

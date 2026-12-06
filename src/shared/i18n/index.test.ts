@@ -199,7 +199,8 @@ describe("strings", () => {
       accessibilityLabel: "Étiquette de la séance",
       placeholder: "Étiquette",
     });
-    expect(strings.screens.composition.countdown.label).toBe("Compte à rebours initial");
+    // Audit Figma du 07/12/2026 (13531:24258). [Avant : « Compte à rebours initial » — remplacé.]
+    expect(strings.screens.composition.countdown.label).toBe("Compte à rebours");
     expect(strings.screens.composition.finalPhase.label).toBe("Fin de séance");
     expect(strings.screens.composition.circuit).toEqual({
       title: "Circuit",

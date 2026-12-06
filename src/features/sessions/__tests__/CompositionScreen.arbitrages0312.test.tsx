@@ -198,7 +198,9 @@ describe("D-641 — contrôle Liste | Déroulé à la place de la puce Étiquett
     fireEvent.press(screen.getByTestId("composition-view-control-list", hidden));
     expect(screen.getByTestId("composition-view-control-symbol-timeline", hidden)).toBeTruthy();
     expect(screen.getByTestId("composition-layout-circuit-ct-timeline", hidden)).toBeTruthy();
-    expect(screen.getByTestId("composition-layout-circuit-ct-timeline-end", hidden)).toBeTruthy();
+    // Audit Figma du 07/12/2026 (13531:24258) : frise sans la rangée de repères « 0 … durée » dans la Composition.
+    // [Avant : `expect(screen.getByTestId("composition-layout-circuit-ct-timeline-end", hidden)).toBeTruthy()` — remplacé.]
+    expect(screen.queryByTestId("composition-layout-circuit-ct-timeline-end", hidden)).toBeNull();
     expect(screen.queryByTestId("composition-layout-circuit-cm-timeline", hidden)).toBeNull();
     fireEvent.press(screen.getByTestId("composition-view-control-list", hidden));
     expect(screen.queryByTestId("composition-layout-circuit-ct-timeline", hidden)).toBeNull();

@@ -89,7 +89,7 @@ export const enScreensComposition: Pick<FrResource["screens"], "composition"> = 
       allParametersHint: "Opens the execution parameters sheet",
     },
     countdown: {
-      label: "Initial countdown",
+      label: "Countdown", // Audit Figma du 07/12/2026 (13531:24258). [Before: "Initial countdown".]
     },
     // Fin de PRE-10 (spec `spec-guidage-reglages` §3.2) : guidage propre à la Séance, sinon le Profil.
     guidance: {

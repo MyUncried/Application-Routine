@@ -66,6 +66,7 @@ export function TimelineFrame({
   names,
   testID,
   containerStyle,
+  marks = true,
 }: {
   timeline: Timeline;
   endLabel: string;
@@ -74,6 +75,8 @@ export function TimelineFrame({
   testID: string;
   /** 03/12/2026 (D-641) : marges du cadre dans la Composition ; absent : rendu de la page du format, inchangé. */
   containerStyle?: StyleProp<ViewStyle>;
+  /** Audit Figma du 07/12/2026 (13531:24258) : frise de la Composition sans la rangée de repères « 0 … durée » ; page du format inchangée. */
+  marks?: boolean;
 }) {
   const height = 22;
   const buyInMovements = new Set(timeline.blocks.flatMap((block) => (block.kind === "WORK" && block.buyIn === true && block.movement !== null ? [block.movement] : [])));
@@ -118,12 +121,14 @@ export function TimelineFrame({
             )
           : timeline.blocks.map((block, index) => renderBlock(block, index))}
       </View>
-      <View style={styles.timelineMarks}>
-        <Text style={styles.timelineMark}>0</Text>
-        <Text style={styles.timelineMark} testID={`${testID}-end`}>
-          {endLabel}
-        </Text>
-      </View>
+      {marks ? (
+        <View style={styles.timelineMarks}>
+          <Text style={styles.timelineMark}>0</Text>
+          <Text style={styles.timelineMark} testID={`${testID}-end`}>
+            {endLabel}
+          </Text>
+        </View>
+      ) : null}
       {names.length > 1 || timeline.legendRecovery ? (
         <View style={styles.legend}>
           {names.map((name, index) => (
@@ -176,7 +181,7 @@ export function CircuitFormatTimeline({ circuit, testID, containerStyle }: { cir
     }
   }, [circuit]);
   if (computed === null) return null;
-  return <TimelineFrame timeline={computed.timeline} endLabel={computed.endLabel} band={computed.band} names={computed.names} testID={testID} containerStyle={containerStyle} />;
+  return <TimelineFrame timeline={computed.timeline} endLabel={computed.endLabel} band={computed.band} names={computed.names} testID={testID} containerStyle={containerStyle} marks={false} />;
 }
 
 const styles = StyleSheet.create({
