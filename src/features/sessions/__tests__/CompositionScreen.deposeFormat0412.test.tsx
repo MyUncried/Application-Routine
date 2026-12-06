@@ -1,18 +1,21 @@
 import { afterAll, beforeAll, beforeEach, describe, expect, it, jest } from "@jest/globals";
 import { act, fireEvent, render, screen } from "@testing-library/react-native";
 import { useLayoutEffect, useMemo, useState, type ReactNode } from "react";
-import { Platform } from "react-native";
+import { Platform, StyleSheet } from "react-native";
 import { State } from "react-native-gesture-handler";
 import { fireGestureHandler, getByGestureTestId } from "react-native-gesture-handler/jest-utils";
 
 import { durationParameters } from "@/domain/activities/testing/executionParametersFixtures";
-import { createExerciseDraft, type SessionDraft, type SessionDraftExercise } from "@/domain/sessions/SessionDraft";
+import { appendModelToDraft, buildModelElements, initialAnswers, initialMovementValues, type FormatModelKey } from "@/domain/sessions/formatModels";
+import { createEmptyDraft, createExerciseDraft, type SessionDraft, type SessionDraftExercise } from "@/domain/sessions/SessionDraft";
+import { structureCircuits } from "@/domain/sessions/structure";
 import { withLocalMovements } from "@/domain/sessions/testing/draftMovements";
 import type { ActivityDefinitionService } from "@/features/activities/ActivityDefinitionService";
 import { ActivityDefinitionServiceContext } from "@/features/activities/ActivityDefinitionServiceContext";
 import type { ReferentialService } from "@/features/reference-data/ReferentialService";
 import { ReferentialServiceContext } from "@/features/reference-data/ReferentialServiceContext";
 import { CompositionScreen } from "@/features/sessions/CompositionScreen";
+import { formatModelColors } from "@/features/sessions/FormatsWindow";
 import { SessionDraftContext, type SessionDraftContextValue, type SessionDraftUpdate } from "@/features/sessions/SessionDraftContext";
 import { TestSafeAreaProvider } from "@/shared/ui/TestSafeAreaProvider";
 
@@ -219,9 +222,35 @@ describe("Écart h et remarque c (04/12/2026) — exercice déplacé près d'une
     });
     expect(screen.queryByTestId("composition-layout-circuit-fa-exercises", hidden)).toBeNull();
   });
+
+  // Lot 51 du 06/12/2026 (r0412-format-ouvert, KO : « La carte du format ne s'ouvre pas, mais les exercices du format sortent de la
+  // carte […] il faut ouvrir le format pour afficher les cartes avec l'exercice inséré »).
+  it("ouverte pour la dépose, la carte a l'aplat du format (mouvements dans la carte) ; e1 déposé dedans : format laissé déplié", async () => {
+    await renderComposition(draft());
+    measureAll();
+    const surface = () => StyleSheet.flatten(screen.getByTestId("composition-layout-circuit-fa-surface", hidden).props.style) as { backgroundColor?: string };
+    expect(surface().backgroundColor).toBeUndefined();
+    const card = screen.getByTestId("composition-activity-e1", hidden);
+    fireEvent(card, "touchStart", { nativeEvent: { pageX: 100, pageY: 40 } });
+    fireEvent(screen.getByTestId("composition-exercise-row-e1"), "longPress");
+    fireEvent(card, "responderMove", { nativeEvent: { pageX: 100, pageY: 140 } });
+    await act(async () => {
+      await new Promise((resolve) => setTimeout(resolve, 650));
+    });
+    expect(surface().backgroundColor).toBe(formatModelColors("AMRAP").background);
+    fireEvent(card, "touchEnd", { nativeEvent: { pageX: 100, pageY: 140, touches: [] } });
+    await act(async () => {
+      await new Promise((resolve) => setTimeout(resolve, 900));
+    });
+    expect(order()).toEqual(["fa[m1,e1]"]);
+    expect(screen.queryByTestId("composition-layout-circuit-fa-format-card-expanded", hidden)).not.toBeNull();
+  });
 });
 
-describe("Remarque e (04/12/2026) — sortir un mouvement d'un format déplié", () => {
+// [Remarque e du 04/12/2026 — une ligne portée au-delà du tableau sortait le mouvement du format (avant / après la carte) : remplacé le
+// 06/12/2026 (lot 51, r0412-sortir-format, Hermann : « Je ne veux pas de la fonction de sortir un exercice d'un format. »). Attendus
+// d'origine : ["e1", "t1", "tb[t2]"] au-dessus, ["e1", "tb[t1]", "t2"] au-dessous, format replié.]
+describe("Lot 51 (06/12/2026) — aucune sortie d'un mouvement par le tableau d'un format déplié", () => {
   const tabata = () =>
     withLocalMovements({
       name: "Séance",
@@ -249,9 +278,9 @@ describe("Remarque e (04/12/2026) — sortir un mouvement d'un format déplié",
     });
 
   it.each([
-    ["au-dessus du tableau : posé juste avant la carte", 0, -400, ["e1", "t1", "tb[t2]"]],
-    ["au-dessous du tableau : posé juste après la carte", 1, 400, ["e1", "tb[t1]", "t2"]],
-  ])("ligne portée %s, sans dialogue ; le format se replie", async (_label, local, dy, expected) => {
+    ["au-dessus du tableau", 0, -400, ["e1", "tb[t1,t2]"]],
+    ["au-dessous du tableau", 1, 400, ["e1", "tb[t1,t2]"]],
+  ])("ligne portée %s : le mouvement reste dans le format", async (_label, local, dy, expected) => {
     await renderComposition(tabata());
     fireEvent.press(screen.getByTestId("composition-layout-circuit-tb-format-card-row", hidden));
     await act(async () => undefined);
@@ -259,7 +288,6 @@ describe("Remarque e (04/12/2026) — sortir un mouvement d'un format déplié",
     dragRow(local as number, dy as number);
     await act(async () => undefined);
     expect(shape()).toEqual(expected);
-    expect(screen.queryByTestId("composition-layout-circuit-tb-format-card-expanded", hidden)).toBeNull();
   });
 
   it("ligne portée d'une ligne dans son bloc : réordonnée, reste dans le format (inchangé)", async () => {
@@ -269,5 +297,50 @@ describe("Remarque e (04/12/2026) — sortir un mouvement d'un format déplié",
     dragRow(0, 50);
     await act(async () => undefined);
     expect(shape()).toEqual(["e1", "tb[t2,t1]"]);
+  });
+});
+
+/*
+ * Lot 51 du 06/12/2026 (e4-deplacement, KO, Hermann : « Le déplacement d'un format en première place est bloqué », vidéo) : une carte
+ * de format dernière de la séance, montée au-dessus de l'exercice qui la précède, prend la première place dès qu'elle en franchit le
+ * milieu (comme une carte d'exercice), sans devoir dépasser toute sa hauteur.
+ */
+describe("Lot 51 — carte de format dernière, montée en première place", () => {
+  const withCard = (key: FormatModelKey, buyIn: boolean) => {
+    let n = 0;
+    const newId = () => `${key.toLowerCase()}-${++n}`;
+    const answers = { ...initialAnswers(key), ...(buyIn ? { buyIn: true } : {}) };
+    const movements = ["m1", "m2", "m3"].map((id, at) => ({
+      exercise: exercise(id),
+      values: { ...initialMovementValues(key, answers, exercise(id)), volumes: [10], repetitions: 10 },
+      ...(buyIn && at === 0 ? { buyIn: true as const } : {}),
+    }));
+    const built = buildModelElements(key, answers, movements, newId);
+    const draft = appendModelToDraft(appendModelToDraft({ ...createEmptyDraft(), name: "Séance" } as SessionDraft, [{ kind: "EXERCISE", exercise: exercise("e1") }], newId), built, newId);
+    return withLocalMovements(draft);
+  };
+
+  it.each<[FormatModelKey, boolean]>([
+    ["FOR_TIME", true],
+    ["FOR_TIME", false],
+    ["EMOM", false],
+    ["AMRAP", true],
+  ])("%s (buy-in : %s) : portée de 85 (milieu de e1 franchi) — première place", async (key, buyIn) => {
+    const draft = withCard(key, buyIn);
+    const cardId = structureCircuits(draft.structure!)[0]!.id;
+    await renderComposition(draft);
+    layout("composition-layout-exercise-e1", 0, 80);
+    layout(`composition-layout-circuit-${cardId}`, 100, 80);
+    layout(`composition-layout-circuit-${cardId}-header-frame`, 0, 80);
+    const block = screen.getByTestId(`composition-layout-circuit-${cardId}`, hidden);
+    fireEvent(block, "touchStart", { nativeEvent: { pageX: 100, pageY: 140 } });
+    fireEvent(screen.getByTestId(`composition-layout-circuit-${cardId}-format-card-row`, hidden), "longPress");
+    fireEvent(block, "responderMove", { nativeEvent: { pageX: 100, pageY: 100 } });
+    fireEvent(block, "responderMove", { nativeEvent: { pageX: 100, pageY: 55 } });
+    fireEvent(block, "touchEnd", { nativeEvent: { pageX: 100, pageY: 55, touches: [] } });
+    await act(async () => {
+      await new Promise((resolve) => setTimeout(resolve, 400));
+    });
+    expect(probe.draft!.structure!.elements.map((element) => (element.kind === "CIRCUIT" ? element.circuit.id : element.kind === "EXERCISE" ? element.exercise : element.kind))).toEqual([cardId, "e1"]);
   });
 });

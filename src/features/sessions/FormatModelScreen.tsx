@@ -516,11 +516,6 @@ export type InlineFormatHost = {
   readonly scrollBy: (delta: number) => void;
   /** Calque posé par la Composition au niveau de l'écran : barre du clavier existante et carte d'arrondi. */
   readonly setOverlay: (node: React.ReactNode | null) => void;
-  /**
-   * Recette du 04/12/2026 (remarque e de Hermann : « déplacement d'un exercice en dehors d'un format : ce n'est plus possible ») : le
-   * mouvement `exerciseId` quitte le format, posé juste avant (`BEFORE`) ou juste après (`AFTER`) sa carte dans la Composition.
-   */
-  readonly onMovementOut?: (exerciseId: string, side: "BEFORE" | "AFTER") => void;
   // [`onOpenPage` (« + Ajouter » / « + Modifier » vers la page du format) — remplacé le 03/12/2026 par D-645 (ex-D-628, Hermann : « Le
   // choix des mouvements depuis la carte de format ouvre la modale de sélection existante, strictement inchangée ; à la sélection, elle se
   // ferme et le ou les tableaux de mouvements du format sont mis à jour dans la composition »), voir `openInlineSelection`.]
@@ -1668,22 +1663,6 @@ export function FormatModelScreen({ stage: initialStage, model: chosenModel, onC
    * déplacement d'un mouvement dans son bloc. [Appui long des cartes de mouvement — retiré le 15/11/2026 avec les cartes, rétabli
    * sur les lignes du tableau.]
    */
-  /**
-   * Remarque e du 04/12/2026 : ligne portée au-delà du haut du premier bloc (ou du bas du dernier) du format déplié dans la Composition
-   * — le mouvement sort du format, avant (ou après) sa carte. Un bloc intérieur (boucle entre buy-in et buy-out) ne fait pas sortir.
-   */
-  const onMovementOut = inline?.onMovementOut;
-  const dragOut =
-    onMovementOut === undefined
-      ? undefined
-      : (index: number, direction: -1 | 1) => {
-          const moved = movements[index];
-          const first = movements[0];
-          const last = movements[movements.length - 1];
-          if (moved === undefined || first === undefined || last === undefined) return;
-          if (direction === -1 && movementRole(moved) === movementRole(first)) onMovementOut(moved.exercise.id, "BEFORE");
-          else if (direction === 1 && movementRole(moved) === movementRole(last)) onMovementOut(moved.exercise.id, "AFTER");
-        };
   const reorderMovement = (from: number, to: number) =>
     setMovements((current) => {
       const moved = current[from];
@@ -2528,7 +2507,6 @@ export function FormatModelScreen({ stage: initialStage, model: chosenModel, onC
           })
         }
         onReorder={reorderMovement}
-        {...(dragOut !== undefined ? { onDragOut: dragOut } : {})}
         revealedId={revealedId}
         onReveal={setRevealedId}
         cell={cellBinding}
@@ -2592,7 +2570,6 @@ export function FormatModelScreen({ stage: initialStage, model: chosenModel, onC
         setMovements((current) => current.filter((_, at) => at !== index));
       },
       onReorder: reorderMovement,
-      ...(dragOut !== undefined ? { onDragOut: dragOut } : {}),
       onMove: (index, direction) =>
         setMovements((current) => {
           const target = index + direction;

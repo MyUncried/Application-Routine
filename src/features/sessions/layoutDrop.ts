@@ -179,13 +179,20 @@ export function layoutDropCandidates<E>(
       const firstPoint = points[0];
       const lastPoint = points[points.length - 1];
       const below = firstPoint ?? after;
+      // Lot 51 du 06/12/2026 (e4-deplacement, Hermann : « Le déplacement d'un format en première place est bloqué », vidéo : For time
+      // dernier de la séance, porté jusqu'au haut de la carte précédente, puis revenu à sa place) : la place que l'élément saisi quitte,
+      // en fin (ou en tête) d'une suite sans fin (ou tête) mesurée, a son ordonnée au milieu de ce qu'il occupait — comme entre deux
+      // éléments —, et non plus collée à son voisin : franchir le milieu du voisin suffit, au lieu de toute sa hauteur. Voisin carte d'exercice
+      // seulement : un voisin Circuit (ou Cycle) offre ses propres places à sa fin, inchangées.
+      const neighbour = kept[index - 1] ?? kept[index];
+      const left = sourceIndex === index && neighbour?.item.kind === "EXERCISE" && points.length === 0 ? boxes.get(layoutItemKey(members[sourceIndex]!.item)) : undefined;
       const lineY =
         before !== undefined && below !== undefined
           ? (bottom(before) + below.top) / 2
           : below !== undefined
-            ? (head ?? below.top - 2 * LAYOUT_DROP_EDGE_INSET)
+            ? (head ?? (left !== undefined ? (left.top - gap + below.top) / 2 : below.top - 2 * LAYOUT_DROP_EDGE_INSET))
             : before !== undefined
-              ? (end ?? bottom(before) + 2 * LAYOUT_DROP_EDGE_INSET)
+              ? (end ?? (left !== undefined ? (bottom(before) + bottom(left) + gap) / 2 : bottom(before) + 2 * LAYOUT_DROP_EDGE_INSET))
               : head;
       if (lineY !== null && lineY !== undefined) {
         // Insertion juste après le membre qui précède (avant les Points d'arrêt de ce rang, convention

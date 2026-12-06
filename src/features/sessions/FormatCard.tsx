@@ -101,7 +101,18 @@ export function FormatCard({
       // Recette du 04/12/2026 (remarque g de Hermann : « Composition de séance, glisser gauche : il faut un espace entre la carte du format
       // et le cadre des options ») : ligne glissée (`wrapRow`) teintée elle-même — l'écart qui la sépare des options découvre le fond, au
       // lieu de la teinte immobile de la carte.
-      style={wrapRow === undefined ? styles.row : [styles.row, { backgroundColor: tint }]}
+      // Lot 51 du 06/12/2026 (remarque g de Hermann : « il manque l'arrondi en haut à droite du cadre de la carte déplacée à gauche ») :
+      // la ligne glissée garde l'arrondi de la carte à sa droite (en haut ; en bas aussi quand elle est toute la carte, sans déroulé ni
+      // zone dépliée). Au repos, ces arrondis épousent ceux de la carte.
+      style={
+        wrapRow === undefined
+          ? styles.row
+          : [
+              styles.row,
+              { backgroundColor: tint, borderTopRightRadius: ROW_RADIUS },
+              timeline == null && !(expanded && children !== undefined) ? { borderBottomRightRadius: ROW_RADIUS } : null,
+            ]
+      }
       testID={`${testID}-row`}
     >
       <FormatModelThumbnail model={model} testID={`${testID}-thumbnail`} />
@@ -161,6 +172,9 @@ export function FormatCard({
     </View>
   );
 }
+
+/** Lot 51 (remarque g) : arrondi intérieur de la carte (son rayon moins son filet), porté par la ligne glissée. */
+const ROW_RADIUS = occurrenceCardSurface.borderRadius - occurrenceCardSurface.borderWidth;
 
 const styles = StyleSheet.create({
   card: {

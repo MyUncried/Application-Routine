@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, jest } from "@jest/globals";
-import { act, fireEvent, render, screen } from "@testing-library/react-native";
+import { act, fireEvent, render, screen, within } from "@testing-library/react-native";
 
 import type { Movement } from "@/domain/activities/Movement";
 import { ActivityDefinitionService } from "@/features/activities/ActivityDefinitionService";
@@ -117,6 +117,11 @@ describe("cf2-modifier-mvts (recette du 04/12/2026) — modale de sélection ouv
   it("les mouvements déjà choisis sont sélectionnés et figés en tête, dans leur ordre ; la liste dessous ne les montre plus", async () => {
     await renderSelection(["gainage", "fentes"]);
     expect(screen.getByTestId("movement-selection-pinned")).toBeTruthy();
+    // Lot 51 du 06/12/2026 (KO : cartes figées passées sur le titre et la recherche) : zone figée dans le corps découpé, sous un en-tête
+    // et une zone de contexte non comprimables.
+    expect(within(screen.getByTestId("movement-selection-body")).getByTestId("movement-selection-pinned")).toBeTruthy();
+    expect(screen.getByTestId("movement-selection-body").props.style).toMatchObject({ flex: 1, minHeight: 0, overflow: "hidden" });
+    expect(screen.getByTestId("movement-selection-top").props.style).toMatchObject({ flexShrink: 0 });
     expect(pinnedIds()).toEqual(["gainage", "fentes"]);
     expect(listed()).toEqual(["Pompes"]);
     expect(screen.getByTestId("movement-selection-add-label").props.children).toMatch(/2/);

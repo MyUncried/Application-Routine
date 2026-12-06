@@ -94,7 +94,6 @@ import {
   type LayoutItemRef,
   type LayoutStopPointMoveOutcome,
 } from "@/domain/sessions/layoutMoves";
-import { layoutItemLocation } from "@/domain/sessions/layoutTree";
 import {
   applyLayoutPlacementDraft,
   layoutPlacementConfirmation,
@@ -2864,19 +2863,8 @@ export function CompositionScreen({ sessionId = null, modal = false }: Compositi
             model,
             scrollBy: durationScrollBy,
             setOverlay: setInlineOverlay,
-            // Recette du 04/12/2026 (remarque e de Hermann : « déplacement d'un exercice en dehors d'un format : ce n'est plus possible ») :
-            // une ligne du tableau portée au-delà du format en fait sortir le mouvement, posé juste avant ou juste après la carte — règle
-            // de sortie existante (D-622 : aucune confirmation, exercice libre). Le format déplié est refermé (son état local ne suit pas
-            // une modification venue d'ailleurs).
-            onMovementOut: (exerciseId, side) => {
-              const layout = currentDraftLayout(draftRef.current, () => Crypto.randomUUID());
-              const at = layoutItemLocation(layout, { kind: "CIRCUIT", id: circuitId });
-              if (at === null) return;
-              setInlineFormat(null);
-              runLayoutMove(() =>
-                moveLayoutItem(draftRef.current, { kind: "EXERCISE", id: exerciseId }, { container: at.container, index: side === "BEFORE" ? at.index : at.index + 1 }, () => Crypto.randomUUID(), LAYOUT_DROP_CONTROL),
-              );
-            },
+            // [Remarque e du 04/12/2026 — sortie d'un mouvement par une ligne du tableau portée au-delà du format (`onMovementOut`) : retirée
+            // le 06/12/2026 (lot 51, r0412-sortir-format, Hermann : « Je ne veux pas de la fonction de sortir un exercice d'un format. »).]
           }}
         />
       </FormatModelDraftProvider>
@@ -3553,6 +3541,13 @@ export function CompositionScreen({ sessionId = null, modal = false }: Compositi
         return;
       }
       runLayoutMove(() => moveLayoutItem(draftRef.current, current.source, dropTarget, () => Crypto.randomUUID(), LAYOUT_DROP_CONTROL), settle);
+      // Lot 51 du 06/12/2026 (r0412-format-ouvert, Hermann : « Les cartes disparaissent ensuite et il faut ouvrir le format pour afficher
+      // les cartes avec l'exercice inséré ») : un exercice déposé dans une carte de format la laisse dépliée (D-645), l'exercice visible
+      // dans son tableau.
+      const into = dropTarget.container;
+      if (current.source.kind === "EXERCISE" && into.kind === "CIRCUIT" && isFormatModelKey(layoutCircuitByIdRef.current.get(into.id)?.originModel ?? null)) {
+        setInlineFormat(into.id);
+      }
     },
     [autoScroll, clearLayoutHover, layoutSettleFor, moveLayoutDrag, runLayoutMove, runLayoutStopPointMove, setNativeScrollLock, withoutFoldedFormatDrop],
   );
@@ -10106,6 +10101,8 @@ function LayoutCircuitBlock({
    * la structure (Circuit et exercices) est inchangée.
    */
   const formatModel = isFormatModelKey(circuit.originModel ?? null) ? (circuit.originModel as FormatModelKey) : null;
+  // Lot 51 : carte de format repliée (hors ouverture pour une dépose).
+  const formatFolded = formatModel !== null && isCollapsed;
   // Recette n° 2 : fond en trois couches qui suivent les bords pendant l'aperçu ; au repos, aplat.
   const layered = formatModel === null && motion.active && blockHeight !== null && blockHeight > 0;
   // Contre-recette n° 4 du 01/11/2026 (constat a, Hermann : « la partie du rail qui va du cercle au bord
@@ -10155,9 +10152,12 @@ function LayoutCircuitBlock({
         pointerEvents="none"
         style={[
           StyleSheet.absoluteFill,
-          layered || formatModel !== null ? null : styles.layoutCircuitSurface,
-          layered || formatFill === undefined || formatModel !== null ? null : { backgroundColor: formatFill },
-          layered || formatModel !== null ? null : collapsedToneSurface(tone),
+          // Lot 51 du 06/12/2026 (r0412-format-ouvert, Hermann : « La carte du format ne s'ouvre pas, mais les exercices du format sortent
+          // de la carte ») : une carte de format ouverte pour une dépose a l'aplat d'un Circuit déployé, à la couleur du format — ses
+          // mouvements sont dans la carte. Repliée : aucun aplat (la carte de format porte le sien, D-642).
+          layered || formatFolded ? null : styles.layoutCircuitSurface,
+          layered || formatFill === undefined || formatFolded ? null : { backgroundColor: formatFill },
+          layered || formatFolded ? null : collapsedToneSurface(tone),
         ]}
         testID={`${testID}-surface`}
       >

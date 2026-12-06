@@ -231,6 +231,8 @@ export function MovementSelectionScreen({ inSheet = false }: { readonly inSheet?
 
   return (
     <ScreenShell backgroundColor={palette.background}>
+      {/* Lot 51 (cf2-modifier-mvts) : en-tête et zone de contexte jamais comprimés quand la hauteur disponible diminue. */}
+      <View style={styles.top} testID="movement-selection-top">
       <FixedHeader
         title={purpose === "BUY_IN" ? strings.screens.formatModel.buyInPickerTitle : strings.screens.activities.addToSession.existingActivity}
         onBack={() => router.back()}
@@ -275,9 +277,15 @@ export function MovementSelectionScreen({ inSheet = false }: { readonly inSheet?
           }
         />
       </ContextBand>
+      </View>
 
+      <View style={styles.body} testID="movement-selection-body">
+      {/* Lot 51 du 06/12/2026 (cf2-modifier-mvts, KO, Hermann : « Appuyer sur Rechercher déplace les cartes figées vers le haut, idem
+          après avoir appuyé sur filtrer », capture : cartes figées sur le titre et la recherche) : zone figée dans le corps de l'écran,
+          qui la découpe — elle ne peut plus passer sur l'en-tête ni sur la zone de contexte quand la hauteur disponible diminue
+          (clavier, feuille des filtres). [Zone figée sœur de l'en-tête et du corps — remplacé.] */}
       {pinnedEntries.length > 0 ? (
-        <View style={{ maxHeight: windowHeight * PINNED_ZONE_MAX_RATIO }} testID="movement-selection-pinned">
+        <View style={[styles.pinnedZone, { maxHeight: windowHeight * PINNED_ZONE_MAX_RATIO }]} testID="movement-selection-pinned">
           <ScrollView style={styles.pinnedScroll} contentContainerStyle={styles.pinnedContent} keyboardShouldPersistTaps="handled" testID="movement-selection-pinned-scroll">
             {pinnedEntries.map((entry) => (
               <SelectedMovementCard
@@ -294,7 +302,6 @@ export function MovementSelectionScreen({ inSheet = false }: { readonly inSheet?
         </View>
       ) : null}
 
-      <View style={styles.body} testID="movement-selection-body">
         <MovementCatalogueList
           reloadToken={0}
           query={query}
@@ -350,7 +357,11 @@ export function MovementSelectionScreen({ inSheet = false }: { readonly inSheet?
 const styles = StyleSheet.create({
   body: {
     flex: 1,
+    minHeight: 0,
+    overflow: "hidden",
   },
+  pinnedZone: { flexShrink: 0 },
+  top: { flexShrink: 0 },
   // Zone figée (D-572) : même retrait et même écart que dans le catalogue du format en modification.
   pinnedScroll: { flexGrow: 0 },
   pinnedContent: { marginHorizontal: 16, gap: 8, paddingTop: 4, paddingBottom: 8 },
