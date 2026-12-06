@@ -175,6 +175,7 @@ import {
   InlineFormatTintContext,
   InlineSegmentedSizeContext,
   SegmentedControl,
+  type SegmentedControlOption,
   inlineChevronFrameStyle,
   inlineLabelStyle,
   inlineSelectedLabelStyle,
@@ -1289,6 +1290,13 @@ export function ExecutionParametersSheet({
   // Recette iPhone du 29/11/2026 : en séries variables, le tableau porte le nombre de séries (pas de ligne « Nombre de séries »).
   const quickValueRow = quickScope && quickFormatKey === "STRENGTH" && !(quickVariableTable && showVariableTable);
   const quickSeriesTable = quickScope && quickFormatKey === "SUPERSET";
+  // D-632 (Hermann, 04/12/2026 ; Figma 13844:24930 et 13844:25132) : Progression — ligne Séries (Identiques | Variables, option
+  // sélectionnée à droite) et son tableau ; nombre de séries commun au format (« Nombre de séries ») : ni nombre dans l'option, ni
+  // ajout, ni croix, ni déplacement de série ; colonnes Répétitions, Charge, Pause.
+  const quickProgression = quickScope && quickFormatKey === "PROGRESSION";
+  // D-632 : Progression en séries identiques — une seule ligne « Chaque série » (Répétitions, Charge, Pause), même tableau.
+  const progressionUniformTable =
+    inlineMode && quickProgression && !showVariableTable && (effective.mode === "DURATION" || effective.mode === "REPETITIONS");
   // Recette iPhone du 30/11/2026 (constat G, Hermann : « Page à l'échec, modale des paramètres d'exécution : - ajouter la ligne du
   // nombre de séries sous la ligne mode - ajouter la ligne de la pause après la série. ») : À l'échec — « Nombre de séries » dans le
   // cadre Exécution, sous Mode ; « Pause après chaque série » dans le cadre Séries. Séries variables : le tableau porte le nombre et
@@ -1305,7 +1313,7 @@ export function ExecutionParametersSheet({
   // son tableau restent, comme dans les formats (`leanSeriesRow`), depuis la Composition seulement (`quickVariableTable` ; l'écran du
   // format porte son propre tableau, D-604). [Superset seul — remplacé le 29/11/2026.]
   const deathBySeriesRow = quickScope
-    ? quickSeriesTable || (quickVariableTable && showVariableTable)
+    ? quickSeriesTable || quickProgression || (quickVariableTable && showVariableTable)
     : leanFormat
       ? // D-607 (D-572 point 6) : EMOM — le tableau par série s'affiche sans la ligne Séries (nombre de séries ou de tours réglé par
         // l'écran du format, D-604).
@@ -2326,6 +2334,8 @@ export function ExecutionParametersSheet({
     ...(hasWorkPhases && !structureLocked ? [scalarKeyboardField("phaseCount")] : []),
     ...(draft.inheritedSeriesCount || !deathBySeriesRow ? [] : [scalarKeyboardField("count")]),
     ...(uniformTargetEditable ? [scalarKeyboardField("uniformTarget")] : []),
+    // D-632 : Progression en séries identiques — Répétitions puis Pause de la ligne « Chaque série ».
+    ...(progressionUniformTable ? [scalarKeyboardField("uniformTarget"), scalarKeyboardField("pause")] : []),
     // Recette du 30/11/2026 (constat c) : exercice libre — Charge sous la valeur de la série, avant la Pause.
     ...(freeFormat && uniformLoadShown ? [UNIFORM_LOAD_FIELD] : []),
     // Renforcement (recette du 26/11/2026 après-midi) : Nombre de séries après le nombre de répétitions.
@@ -2779,15 +2789,16 @@ export function ExecutionParametersSheet({
    * règles, même état (`count`, `uniformTarget`, `pause`) ; seul leur rendu change. La feuille hors Composition est inchangée.
    */
   const inlineUniformTable =
-    inlineMode &&
-    !showVariableTable &&
-    !noPauseRow &&
-    uniformTargetShown &&
-    (effective.mode === "DURATION" || effective.mode === "REPETITIONS") &&
-    !freeFormat &&
-    format === undefined &&
-    quickFormatName === undefined &&
-    !formatShown("interval");
+    progressionUniformTable ||
+    (inlineMode &&
+      !showVariableTable &&
+      !noPauseRow &&
+      uniformTargetShown &&
+      (effective.mode === "DURATION" || effective.mode === "REPETITIONS") &&
+      !freeFormat &&
+      format === undefined &&
+      quickFormatName === undefined &&
+      !formatShown("interval"));
   // Hermann, 03/12/2026 : « le cadre des options "variables" et "identiques" des séries doit avoir la même largeur que celle du mode et
   // de la condition d'arrêt » — en place (formats et exercice libre, `frameless`) : largeur totale de deux options d'Exécution (Mode,
   // Condition d'arrêt) ; libellés seuls : deux options égales ; nombre de séries affiché dans l'option choisie : elle garde sa largeur
@@ -2800,7 +2811,9 @@ export function ExecutionParametersSheet({
     seriesFramelessTotal - SIDE_SEGMENT_GAP - seriesSelectedFramelessWidth,
   );
   const seriesTypeOption = (seriesType: SeriesType) =>
-    frameless
+    quickProgression
+      ? { width: EXECUTION_OPTION_WIDTH }
+      : frameless
       ? seriesType === seriesTypeValue && !inlineUniformTable
         ? { width: seriesSelectedFramelessWidth, selectedContent: seriesCountContent, ownSurface: seriesCountOpen }
         : { width: inlineUniformTable ? EXECUTION_OPTION_WIDTH : seriesOtherFramelessWidth }
@@ -2809,11 +2822,7 @@ export function ExecutionParametersSheet({
           ? { width: seriesUnselectedWidth }
           : { width: seriesSelectedWidth, selectedContent: seriesCountContent, ownSurface: seriesCountOpen }
         : { width: seriesUnselectedWidth };
-  const seriesTypeControl = (
-    <SegmentedControl<SeriesType>
-      variant="inline"
-      optionWidth={INLINE_OPTION_WIDTHS.wide}
-      options={[
+  const seriesTypeOptions: readonly SegmentedControlOption<SeriesType>[] = [
         {
           value: "VARIABLE",
           label: t.seriesTypes.VARIABLE,
@@ -2822,7 +2831,7 @@ export function ExecutionParametersSheet({
           // par un Circuit (AD-37 : le nombre ne peut pas passer à 2). [Indisponible à N = 1 (P16) — remplacé le 04/12/2026.]
           disabled: variableUnavailable,
           accessibilityLabel: variableUnavailable ? `${t.seriesTypes.VARIABLE}, ${t.disabledSuffix}` : undefined,
-          chevron: showVariableTable ? (isTableFolded ? "down" : "up") : undefined,
+          chevron: showVariableTable && !quickProgression ? (isTableFolded ? "down" : "up") : undefined,
           chevronAccessibilityLabel: isTableFolded ? t.showTable : t.hideTable,
           // Recette du 20/10 (RC-17) : stepper ouvert, chevron visible mais indisponible (comme RC-16).
           chevronDisabled: seriesCountOpen,
@@ -2833,7 +2842,13 @@ export function ExecutionParametersSheet({
           label: t.seriesTypes.UNIFORM,
           ...seriesTypeOption("UNIFORM"),
         },
-      ]}
+      ];
+  const seriesTypeControl = (
+    <SegmentedControl<SeriesType>
+      variant="inline"
+      optionWidth={INLINE_OPTION_WIDTHS.wide}
+      // D-632 : Progression — option sélectionnée à droite (Figma 13844:24930 / 13844:25132).
+      options={quickProgression && seriesTypeValue === "VARIABLE" ? [...seriesTypeOptions].reverse() : seriesTypeOptions}
       value={seriesTypeValue}
       onChange={chooseSeriesType}
       // RC-17 : chevron indisponible touché pendant le réglage — fermeture du stepper (« toucher
@@ -4115,6 +4130,7 @@ export function ExecutionParametersSheet({
                         pauseHeader={emomIntervalColumn ? t.columns.interval : undefined}
                         onRemove={handleRemove}
                         removalActive={removalEnabled(surface)}
+                        fixedRows={quickProgression}
                         onMove={(from, to) => updateInTable(moveRow(keyboard.flush(draft), from, to))}
                         onDraggingChange={(dragging) => {
                           setIsDraggingRow(dragging);
@@ -4148,7 +4164,7 @@ export function ExecutionParametersSheet({
                     // (`inlineUniform*` : liseré gris clair, rayon 12, en-têtes Regular 12, ligne de 40) — remplacé.]
                     <View style={[styles.formatTableFrame, tintedTable]} testID="execution-sheet-uniform-table">
                       <View style={[styles.formatTableHead, styles.formatUniformLine]}>
-                        {[t.series, t.columns[effective.mode === "DURATION" ? "DURATION" : "REPETITIONS"], t.columns.load, t.columns.pause].map((head) => (
+                        {[progressionUniformTable ? "" : t.series, t.columns[effective.mode === "DURATION" ? "DURATION" : "REPETITIONS"], t.columns.load, t.columns.pause].map((head) => (
                           <View key={head} style={styles.formatUniformColumn}>
                             <Text style={[tableHeadTextStyle, styles.formatUniformHeadText]} numberOfLines={1}>
                               {head}
@@ -4158,7 +4174,13 @@ export function ExecutionParametersSheet({
                       </View>
                       <View style={[styles.formatUniformLine, styles.formatTableRow, styles.formatUniformValues]} testID="execution-sheet-uniform-table-row">
                         <View style={styles.formatUniformColumn}>
-                          {scalarField("count", { display: String(draft.count), accessibilityLabel: t.seriesCountRow, inTable: true, testID: "execution-sheet-uniform-count" })}
+                          {progressionUniformTable ? (
+                            <Text style={tableCellValueStyle} numberOfLines={1} testID="execution-sheet-uniform-each-series">
+                              {t.eachSeries}
+                            </Text>
+                          ) : (
+                            scalarField("count", { display: String(draft.count), accessibilityLabel: t.seriesCountRow, inTable: true, testID: "execution-sheet-uniform-count" })
+                          )}
                         </View>
                         <View style={styles.formatUniformColumn}>{uniformTargetFieldOf(true)}</View>
                         <View style={styles.formatUniformColumn}>
@@ -4467,7 +4489,13 @@ function VariableTable({
   onDraggingChange,
   cell,
   activeRow = null,
+  fixedRows = false,
 }: {
+  /**
+   * D-632 (Hermann, 04/12/2026) : Progression — nombre de séries commun au format : ni croix, ni déplacement de série ; colonnes
+   * Répétitions, Charge, Pause. Défaut faux : rendu inchangé.
+   */
+  fixedRows?: boolean;
   /** Hermann, 03/12/2026 : exercice déplié de la Composition — cadre, en-tête, lignes et séparateurs du tableau du format déplié. */
   formatLook?: boolean;
   draft: ExecutionSheetDraft;
@@ -4529,7 +4557,7 @@ function VariableTable({
         ) : (
           <View style={tableStyles.emptyCell} />
         )}
-        {withPause ? (
+        {withPause && !fixedRows ? (
           <>
             <View style={tableStyles.cellGap} />
             <Text style={formatLook ? [tableStyles.columnHeader, tableHeadTextStyle] : tableStyles.columnHeader} testID="execution-sheet-table-header-pause">
@@ -4543,6 +4571,14 @@ function VariableTable({
         <Text style={formatLook ? [tableStyles.columnHeader, tableHeadTextStyle] : tableStyles.columnHeader} testID="execution-sheet-table-header-load">
           {t.columns.load}
         </Text>
+        {withPause && fixedRows ? (
+          <>
+            <View style={tableStyles.cellGap} />
+            <Text style={formatLook ? [tableStyles.columnHeader, tableHeadTextStyle] : tableStyles.columnHeader} testID="execution-sheet-table-header-pause">
+              {pauseHeader ?? t.columns.pause}
+            </Text>
+          </>
+        ) : null}
         <View style={tableStyles.spacer} />
         {/* Story 3.6 : place de la colonne des croix de retrait. */}
         <View style={tableStyles.removeColumn} />
@@ -4574,6 +4610,7 @@ function VariableTable({
               inheritedSeriesCount={draft.inheritedSeriesCount}
               withPause={withPause}
               formatLook={formatLook}
+              fixedRows={fixedRows}
             />
           </Fragment>
         );
@@ -4606,7 +4643,10 @@ function SeriesTableRow({
   inheritedSeriesCount,
   withPause,
   formatLook = false,
+  fixedRows = false,
 }: {
+  /** D-632 : Progression — ligne non déplaçable, sans croix, Charge avant Pause. */
+  fixedRows?: boolean;
   /** Hermann, 03/12/2026 : exercice déplié — ligne au retrait et au séparateur du tableau du format déplié. */
   formatLook?: boolean;
   index: number;
@@ -4652,6 +4692,7 @@ function SeriesTableRow({
         labels={SERIES_ROW_LABELS}
         testIDPrefix={SERIES_ROW_TEST_ID}
         leadGap={withPause}
+        movable={!fixedRows}
         {...(formatLook ? { style: styles.formatTableRow } : {})}
       >
         {withPause ? null : <View style={tableStyles.spacer} testID={`${testID}-lead-space`} />}
@@ -4662,7 +4703,7 @@ function SeriesTableRow({
         ) : (
           <View style={tableStyles.emptyCell} />
         )}
-        {withPause ? (
+        {withPause && !fixedRows ? (
           <>
             <View style={tableStyles.cellGap} />
             <View style={styles.tableCellSlot} testID={`${testID}-pause-cell`}>
@@ -4676,7 +4717,16 @@ function SeriesTableRow({
         <View style={styles.tableCellSlot} testID={`${testID}-load-cell`}>
           {cell("load")}
         </View>
+        {withPause && fixedRows ? (
+          <>
+            <View style={tableStyles.cellGap} />
+            <View style={styles.tableCellSlot} testID={`${testID}-pause-cell`}>
+              {cell("rowPause")}
+            </View>
+          </>
+        ) : null}
         <View style={tableStyles.spacer} />
+        {fixedRows ? <View style={tableStyles.removeColumn} /> : (
         <RemoveRowButton
           accessibilityLabel={t.removeRow.replace("{n}", String(number))}
           closesFieldHint={t.removeRowClosesFieldHint}
@@ -4689,6 +4739,7 @@ function SeriesTableRow({
           }}
           testID={`${testID}-remove`}
         />
+        )}
       </DraggableRow>
     </SheetMotionView>
   );

@@ -62,6 +62,7 @@ export const executionParameters: Widen<typeof frExecutionParameters> = {
     unsetSpoken: "no value",
     series: "Sets",
     seriesCountRow: "Number of sets",
+    eachSeries: "Each set",
     seriesSingular: "set",
     seriesPlural: "sets",
     // PRE-5 story 2.4 (PR-01, FR-26, FR-27, FR-44) : ligne « Type de série » (Variables à

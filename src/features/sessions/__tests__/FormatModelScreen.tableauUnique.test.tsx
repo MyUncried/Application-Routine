@@ -318,7 +318,9 @@ describe("Formats à tableau — écran unique, sans questionnaire (décision de
     await inSheet(0, () => {
       fireEvent.press(screen.getByTestId("execution-sheet-mode-control-REPETITIONS"));
       // D-607 (D-572 point 5, 25/11/2026) : Superset — tableau standard par tour (identiques ou variables) de nouveau dans la modale.
-      if (model === "SUPERSET") expect(screen.getByTestId("execution-sheet-row-series-type", { includeHiddenElements: true })).toBeTruthy();
+      // [« Progression : pas de ligne Séries » — remplacé le 06/12/2026 par D-632 (Hermann, 04/12/2026) : ligne Séries (Identiques |
+      // Variables) et son tableau dans le mouvement de la Progression ; nombre de séries commun, réglé par sa ligne.]
+      if (model === "SUPERSET" || model === "PROGRESSION") expect(screen.getByTestId("execution-sheet-row-series-type", { includeHiddenElements: true })).toBeTruthy();
       else expect(screen.queryByTestId("execution-sheet-row-series-type", { includeHiddenElements: true })).toBeNull();
       fillTargets(8);
     });

@@ -185,6 +185,8 @@ describe("D-604 — modale d'un exercice d'un format à départ rapide, ouverte 
       ...(value ? ["execution-sheet-row-target"] : []),
       ...(table ? ["execution-sheet-row-series-type", "execution-sheet-row-pause"] : []),
       ...(strength || model === "UNTIL_FAILURE" ? ["execution-sheet-row-pause"] : []),
+      // [Progression sans ligne Séries — remplacé le 06/12/2026 par D-632 (Hermann, 04/12/2026) : ligne Séries (Identiques | Variables).]
+      ...(model === "PROGRESSION" ? ["execution-sheet-row-series-type"] : []),
     ]);
     // Superset : Cible et Pause selon le Mode choisi et le type de série (identiques ou variables) — non imposées ici.
     const optional = new Set(table ? ["execution-sheet-row-target", "execution-sheet-row-pause"] : []);

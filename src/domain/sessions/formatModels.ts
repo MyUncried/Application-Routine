@@ -256,7 +256,15 @@ export function withAnswer(answers: ModelAnswers, id: ModelAnswerKey, value: num
 // ---------------------------------------------------------------------------
 
 /** Cellule d'une série (Progression) : objectif et charge ; `null` = à renseigner (objectif) ou sans charge. */
-export type SeriesCell = { readonly repetitions: number | null; readonly loadKg: number | null };
+export type SeriesCell = {
+  readonly repetitions: number | null;
+  readonly loadKg: number | null;
+  /**
+   * D-632 (Hermann, 04/12/2026) : Progression — pause de la série, réglée dans le tableau du mouvement déplié (aucune pause globale) ;
+   * absente : la pause de l'Exercice (comportement antérieur).
+   */
+  readonly pauseSeconds?: number | null;
+};
 
 export type MovementValues = {
   /**
@@ -975,9 +983,18 @@ function buildFormatElements(
         const pause = pauseOf(answers, exercise);
         const cells = resizeList(values.cells ?? [], count);
         const active = chargeActive(answers, values);
-        const rows = cells.map((cell, at) => ({ target: target(cell?.repetitions ?? null), pauseSeconds: pause, loadKg: active ? (cell?.loadKg ?? 0) : baseRowLoad(exercise, at) }));
+        // D-632 (Hermann, 04/12/2026) : pause propre à chaque série (tableau du mouvement déplié), à défaut celle de l'Exercice.
+        const rows = cells.map((cell, at) => ({ target: target(cell?.repetitions ?? null), pauseSeconds: cell?.pauseSeconds ?? pause, loadKg: active ? (cell?.loadKg ?? 0) : baseRowLoad(exercise, at) }));
         const anyLoad = active && cells.some((cell) => cell?.loadKg != null && cell.loadKg > 0);
-        return withParameters(exercise, withLoadSwitch(variable(exercise.executionParameters, values.mode ?? "REPETITIONS", rows), active, anyLoad), exercise.postActivityRecoverySeconds ?? 0, null);
+        const mode = values.mode ?? "REPETITIONS";
+        // D-632 : régime Identiques choisi dans le tableau du mouvement — séries identiques écrites Identiques (même règle que le For
+        // time, FT-5 : des séries Identiques toutes égales restent Identiques).
+        const same = rows.every((row) => JSON.stringify(row) === JSON.stringify(rows[0]));
+        const built =
+          values.seriesKind === "UNIFORM" && same && rows[0] !== undefined
+            ? { ...exercise.executionParameters, mode, series: { kind: "UNIFORM" as const, count, target: rows[0].target, pauseSeconds: rows[0].pauseSeconds, loadKg: rows[0].loadKg, workPhases: exercise.executionParameters.series.workPhases } }
+            : variable(exercise.executionParameters, mode, rows);
+        return withParameters(exercise, withLoadSwitch(built, active, anyLoad), exercise.postActivityRecoverySeconds ?? 0, null);
       });
       return execution === "ALTERNATED" ? [standardCircuit(key, newId(), "SERIES", count, exercises)] : inSequence(key, newId, exercises, undefined);
     }

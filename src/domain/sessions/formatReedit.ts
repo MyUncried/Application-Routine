@@ -89,8 +89,11 @@ function valuesOf(model: FormatModelKey, exercise: SessionDraftExercise): Moveme
       return { mode, start: firstNumber(rows), startIncrement: typeof settings.incrementPerRound === "number" ? settings.incrementPerRound : null, loadKg: loadOf(loads[0]), ...loadOn };
     case "FOR_TIME":
       return forTimeValuesOf(parameters);
-    case "PROGRESSION":
-      return { mode, cells: cells(), ...loadOn };
+    case "PROGRESSION": {
+      // D-632 (Hermann, 04/12/2026) : pause de chaque série et régime Identiques / Variables relus de la configuration enregistrée.
+      const read = cells();
+      return { mode, cells: rows.map((row, at) => ({ ...read[at]!, pauseSeconds: row.pauseSeconds })), seriesKind: parameters.series.kind, ...loadOn };
+    }
     case "TABATA":
     case "INTERVALS_30_30":
     case "HIIT":

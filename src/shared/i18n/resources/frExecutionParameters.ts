@@ -67,6 +67,9 @@ export const executionParameters = {
     seriesPlural: "séries",
     // Recette iPhone du 26/11/2026 (après-midi, Hermann) : modale du Renforcement — ligne « Nombre de séries » (cadre 2).
     seriesCountRow: "Nombre de séries",
+    // D-632 (Hermann, 04/12/2026 ; Figma « Format Progression déplié, mouvement déployé — séries identiques » 13844:25132) : ligne
+    // unique du tableau des séries identiques de la Progression.
+    eachSeries: "Chaque série",
     // PRE-5 story 2.4 (PR-01, FR-26, FR-27, FR-44) : ligne « Type de série » (Variables à
     // gauche avec son chevron, Identiques à droite) et ligne « Condition d’arrêt » (À l’échec
     // à gauche, À l’objectif à droite ; résultat dérivé mixte en variables, FR-20). Le Régime

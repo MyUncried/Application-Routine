@@ -1,0 +1,225 @@
+import { afterAll, beforeAll, beforeEach, describe, expect, it, jest } from "@jest/globals";
+import { act, fireEvent, render, screen } from "@testing-library/react-native";
+import { useLayoutEffect, useMemo, useState, type ReactNode } from "react";
+import { Platform } from "react-native";
+
+import { durationParameters } from "@/domain/activities/testing/executionParametersFixtures";
+import { appendModelToDraft, buildModelElements, initialAnswers, initialMovementValues, type FormatModelKey } from "@/domain/sessions/formatModels";
+import { createEmptyDraft, createExerciseDraft, type SessionDraft, type SessionDraftExercise } from "@/domain/sessions/SessionDraft";
+import { structureCircuits } from "@/domain/sessions/structure";
+import type { ActivityDefinitionService } from "@/features/activities/ActivityDefinitionService";
+import { ActivityDefinitionServiceContext } from "@/features/activities/ActivityDefinitionServiceContext";
+import type { ReferentialService } from "@/features/reference-data/ReferentialService";
+import { ReferentialServiceContext } from "@/features/reference-data/ReferentialServiceContext";
+import { CompositionScreen } from "@/features/sessions/CompositionScreen";
+import { SessionDraftContext, type SessionDraftContextValue, type SessionDraftUpdate } from "@/features/sessions/SessionDraftContext";
+import { TestSafeAreaProvider } from "@/shared/ui/TestSafeAreaProvider";
+
+/**
+ * Mouvements des formats dans la Composition, repliés (carte) et dépliés (bloc) — prompt du 06/12/2026 (D-610, D-632, D-633) :
+ * lignes affichées par format, charge sous la valeur seulement « Avec », Charge avant « De chaque côté », Progression (D-632).
+ */
+jest.mock("expo-haptics", () => ({ selectionAsync: jest.fn(async () => undefined) }));
+jest.mock("expo-crypto", () => {
+  let counter = 0;
+  return { randomUUID: jest.fn(() => `generated-${++counter}`) };
+});
+jest.mock("expo-router", () => {
+  const actual = jest.requireActual("expo-router") as object;
+  // eslint-disable-next-line @typescript-eslint/no-require-imports
+  const ReactActual = require("react") as typeof import("react");
+  return {
+    ...actual,
+    useRouter: () => ({ push: jest.fn(), back: jest.fn(), dismissTo: jest.fn() }),
+    useNavigation: () => ({ getState: () => ({ routes: [] }), dispatch: jest.fn() }),
+    useLocalSearchParams: () => ({}),
+    useFocusEffect: (callback: () => void) => {
+      ReactActual.useEffect(() => callback(), []);
+    },
+  };
+});
+jest.mock("@/features/sessions/useCompositionExitGuard", () => ({
+  useCompositionExitGuard: () => ({ isPendingExit: false, cancelExit: jest.fn(), confirmExit: jest.fn() }),
+}));
+
+const activityDefinitionService = {
+  listBodyZones: jest.fn(async () => []),
+  listLabels: jest.fn(async () => []),
+  listCategories: jest.fn(async () => []),
+} as unknown as ActivityDefinitionService;
+const referentialService = { listLabels: jest.fn(async () => []) } as unknown as ReferentialService;
+const probe: { draft: SessionDraft | null } = { draft: null };
+
+function DraftHost({ initial, children }: { initial: SessionDraft; children: ReactNode }) {
+  const [draft, setDraft] = useState(initial);
+  useLayoutEffect(() => {
+    probe.draft = draft;
+  });
+  const value = useMemo<SessionDraftContextValue>(
+    () => ({
+      draft,
+      updateDraft: (update: SessionDraftUpdate) => setDraft((current) => ({ ...current, ...(typeof update === "function" ? update(current) : update) })),
+      resetDraft: jest.fn(),
+    }),
+    [draft],
+  );
+  return <SessionDraftContext.Provider value={value}>{children}</SessionDraftContext.Provider>;
+}
+
+function exercise(id: string): SessionDraftExercise {
+  return { ...createExerciseDraft(id, 0), name: `Mvt ${id}`, sourceMovementId: `movement-${id}`, structuralPosition: "BEFORE_TOUR", executionParameters: durationParameters(30, 1) };
+}
+
+/** Carte de format posée (D-645) à deux mouvements : le premier avec charge (« Avec », 20 kg), le second sans. */
+function draftWithCard(key: FormatModelKey): { readonly draft: SessionDraft; readonly cardId: string } {
+  let n = 0;
+  const newId = () => `f${++n}`;
+  const answers = { ...initialAnswers(key), withLoad: true };
+  const movements = [0, 1].map((index) => {
+    const base = exercise(`m${index + 1}`);
+    const charged = index === 0;
+    const cells = Array.from({ length: 6 }, () => ({ repetitions: 8, loadKg: charged ? 20 : null }));
+    return {
+      exercise: base,
+      values: {
+        ...initialMovementValues(key, answers, base),
+        repetitions: 10,
+        increment: 1,
+        start: 3,
+        startIncrement: 1,
+        ...(key === "EMOM" || key === "SUPERSET" || key === "PROGRESSION" ? { cells } : {}),
+        ...(key === "FOR_TIME" ? { volumes: [21, 15, 9], loads: charged ? [20, 20, 20] : [null, null, null] } : {}),
+        ...(charged ? { loadKg: 20, loadOn: true } : { loadKg: null, loadOn: false }),
+      },
+    };
+  });
+  const built = buildModelElements(key, answers, movements, newId).map((element) =>
+    element.kind === "EXERCISE" ? { kind: "CIRCUIT" as const, circuit: { id: newId(), repeatCount: 1, nature: "TOURS" as const, originModel: key, exercises: [element.exercise] } } : element,
+  );
+  const draft = appendModelToDraft({ ...createEmptyDraft(), name: "Séance" } as SessionDraft, built, newId);
+  return { draft, cardId: structureCircuits(draft.structure!)[0]!.id };
+}
+
+type Json = { readonly type: string; readonly props: Record<string, unknown>; readonly children: readonly (Json | string)[] | null };
+/** Textes affichés, dans l'ordre de l'arbre, chacun avec l'identifiant de test le plus proche. */
+function textsOf(node: unknown, out: { id: string; text: string }[] = [], id = ""): { id: string; text: string }[] {
+  const json = node as Json;
+  const own = typeof json.props.testID === "string" ? (json.props.testID as string) : id;
+  for (const child of json.children ?? []) {
+    if (typeof child === "string") out.push({ id: own, text: child });
+    else textsOf(child, out, own);
+  }
+  return out;
+}
+
+const hidden = { includeHiddenElements: true };
+
+async function openFormat(key: FormatModelKey): Promise<string> {
+  const { draft, cardId } = draftWithCard(key);
+  render(
+    <TestSafeAreaProvider>
+      <ActivityDefinitionServiceContext.Provider value={activityDefinitionService}>
+        <ReferentialServiceContext.Provider value={referentialService}>
+          <DraftHost initial={draft}>
+            <CompositionScreen />
+          </DraftHost>
+        </ReferentialServiceContext.Provider>
+      </ActivityDefinitionServiceContext.Provider>
+    </TestSafeAreaProvider>,
+  );
+  await act(async () => undefined);
+  fireEvent.press(screen.getByTestId(`composition-layout-circuit-${cardId}-format-card-row`, hidden));
+  await act(async () => undefined);
+  return cardId;
+}
+
+/** Déploie le premier mouvement ; lignes du bloc déplié, dans l'ordre. */
+async function openedLines(): Promise<string[]> {
+  fireEvent.press(screen.queryAllByTestId(/-name-open$/, hidden)[0]!);
+  await act(async () => undefined);
+  return textsOf(screen.getByTestId("format-inline", hidden))
+    .filter((item) => /^execution-sheet-.*row.*-(line|label)$/.test(item.id))
+    .map((item) => item.text);
+}
+
+beforeAll(() => {
+  Platform.OS = "ios";
+});
+afterAll(() => undefined);
+
+describe("Mouvements des formats — bloc déplié : lignes affichées, Charge avant « De chaque côté » (D-633)", () => {
+  it.each<[FormatModelKey, readonly string[]]>([
+    ["AMRAP", ["Mode", "Condition d’arrêt", "Rôle", "Nombre de répétitions", "Incrément par tour", "Charge", "De chaque côté"]],
+    ["FOR_TIME", ["Mode", "Rôle", "Séries", "Charge", "De chaque côté"]],
+    ["EMOM", ["Mode", "Condition d’arrêt", "Charge", "De chaque côté"]],
+    ["DEATH_BY", ["Mode", "Condition d’arrêt", "Nombre de répétitions", "Incrément par intervalle", "Intervalle", "Charge", "De chaque côté"]],
+    ["TABATA", ["Objectif de répétitions", "Charge", "De chaque côté", "Cadence"]],
+    ["INTERVALS_30_30", ["Objectif de répétitions", "Charge", "De chaque côté", "Cadence"]],
+    ["HIIT", ["Objectif de répétitions", "Charge", "De chaque côté", "Cadence"]],
+    ["STRENGTH", ["Mode", "Nombre de répétitions", "Nombre de séries", "Pause après chaque série", "Charge", "De chaque côté", "Cadence"]],
+    ["UNTIL_FAILURE", ["Mode", "Nombre de séries", "Pause après chaque série", "Charge", "De chaque côté"]],
+    ["SUPERSET", ["Mode", "Séries", "Nombre de répétitions", "Pause après chaque série", "Charge", "De chaque côté", "Cadence"]],
+    ["PROGRESSION", ["Mode", "Séries", "Charge", "De chaque côté", "Cadence"]],
+  ])("%s", async (key, expected) => {
+    await openFormat(key);
+    const lines = await openedLines();
+    expect(lines).toEqual(expected);
+    expect(lines.indexOf("Charge")).toBeLessThan(lines.indexOf("De chaque côté"));
+  });
+});
+
+describe("Mouvements des formats — carte repliée : charge sous la valeur seulement « Avec » (D-610, D-633)", () => {
+  it.each<FormatModelKey>(["AMRAP", "FOR_TIME", "EMOM", "DEATH_BY", "TABATA", "INTERVALS_30_30", "HIIT", "STRENGTH", "UNTIL_FAILURE", "SUPERSET", "PROGRESSION"])(
+    "%s : « (20 kg) » sous la valeur du mouvement avec charge, aucune ligne de charge pour le mouvement sans charge",
+    async (key) => {
+      await openFormat(key);
+      // Identifiants : format-amrap-load-<m>, format-line-<m>-load, format-<format>-<m>-<colonne>-load (suivis de « -focus-scale »).
+      const movementOf = (id: string) => /^format-(?:amrap-load-(\d+)|line-(\d+)-load|[a-z-]+?-(\d+)-\d+-load)-focus-scale$/.exec(id)?.slice(1).find((part) => part !== undefined);
+      const loads = textsOf(screen.getByTestId("format-inline", hidden)).filter((item) => movementOf(item.id) !== undefined);
+      const first = loads.filter((item) => movementOf(item.id) === "0");
+      const second = loads.filter((item) => movementOf(item.id) === "1");
+      expect(first.length).toBeGreaterThan(0);
+      expect(first.every((item) => item.text === "(20 kg)")).toBe(true);
+      expect(second).toEqual([]);
+      expect(loads.some((item) => item.text.includes("— kg"))).toBe(false);
+    },
+  );
+});
+
+describe("Progression (D-632)", () => {
+  it("carte repliée : répétitions S1…S3, charge dessous, aucune pause ; aucune pause globale", async () => {
+    await openFormat("PROGRESSION");
+    const texts = textsOf(screen.getByTestId("format-inline", hidden));
+    expect(texts.filter((item) => /^format-movements-head-/.test(item.id)).map((item) => item.text)).toEqual(["S1", "S2", "S3"]);
+    expect(texts.filter((item) => item.id === "format-progression-0-1-load-focus-scale").map((item) => item.text)).toEqual(["(20 kg)"]);
+    expect(texts.some((item) => /pause/i.test(item.id) || /Pause/.test(item.text))).toBe(false);
+    expect(texts.filter((item) => /^format-row-[a-zA-Z]+$/.test(item.id)).map((item) => item.text)).toEqual(["Nombre de séries", "Exécution", "Durée totale"]);
+  });
+
+  it("Variables : option choisie à droite ; colonnes Répétitions, Charge, Pause ; ni croix, ni déplacement de série", async () => {
+    await openFormat("PROGRESSION");
+    await openedLines();
+    const texts = textsOf(screen.getByTestId("format-inline", hidden));
+    expect(texts.filter((item) => item.id === "execution-sheet-series-type-control").map((item) => item.text)).toEqual(["Identiques", "Variables"]);
+    expect(texts.filter((item) => /^execution-sheet-table-header/.test(item.id)).map((item) => item.text)).toEqual(["Répétitions", "Charge", "Pause"]);
+    expect(texts.filter((item) => /^execution-sheet-table-row-\d$/.test(item.id)).map((item) => item.text)).toEqual(["1", "2", "3"]);
+    expect(screen.queryAllByTestId(/^execution-sheet-table-row-\d-remove$/, hidden)).toEqual([]);
+    // Poignées des lignes : aucune action Monter / Descendre (ligne non déplaçable).
+    for (const handle of screen.getAllByLabelText(/série \d/i, hidden)) expect(handle.props.accessibilityActions ?? []).toEqual([]);
+    expect(screen.queryByText("Ajouter une série", hidden)).toBeNull();
+  });
+
+  it("Identiques : une ligne « Chaque série » (Répétitions, Charge, Pause), régime enregistré, option choisie à droite", async () => {
+    const cardId = await openFormat("PROGRESSION");
+    await openedLines();
+    fireEvent.press(screen.getByTestId("execution-sheet-series-type-control-UNIFORM", hidden));
+    await act(async () => undefined);
+    const texts = textsOf(screen.getByTestId("format-inline", hidden));
+    expect(texts.filter((item) => item.id === "execution-sheet-series-type-control").map((item) => item.text)).toEqual(["Variables", "Identiques"]);
+    expect(screen.getByTestId("execution-sheet-uniform-each-series", hidden).props.children).toBe("Chaque série");
+    expect(screen.queryAllByTestId(/^execution-sheet-table-row-\d$/, hidden)).toEqual([]);
+    const circuit = structureCircuits(probe.draft!.structure!).find((item) => item.id === cardId)!;
+    const first = probe.draft!.exercises.find((item) => item.id === circuit.exercises[0])!;
+    expect(first.executionParameters.series.kind).toBe("UNIFORM");
+  });
+});

@@ -3212,7 +3212,8 @@ export function FormatModelScreen({ stage: initialStage, model: chosenModel, onC
         baseline={parent}
         profileSideRecoverySecondsDefault={sideDefault}
         exerciseSignals="absent"
-        inheritedSeriesCount={inheritsCircuitSeriesCount(opening, exercise)}
+        // D-632 (Hermann, 04/12/2026) : Progression — nombre de séries commun aux mouvements, réglé par « Nombre de séries » seulement.
+        inheritedSeriesCount={model === "PROGRESSION" || inheritsCircuitSeriesCount(opening, exercise)}
         seriesWording={seriesWordingOf(opening, exercise.id)}
         // D-642 (Hermann, 03/12/2026 : « Non fait : le dépliage des formats dans la liste. Fais le ! » ; Figma `13705:24401`) : format
         // déplié en place — le mouvement se déploie dans la carte du format (mêmes lignes que la modale), plus de voile ni de ✕ / ✓.
