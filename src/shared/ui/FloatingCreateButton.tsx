@@ -44,6 +44,7 @@ import {
 import { UNSELECTED_OPACITY } from "@/shared/ui/opacity";
 import { useReduceMotion } from "@/shared/ui/useReduceMotion";
 import { colors } from "@/shared/ui/tokens";
+import { MOTION_FADE_MS } from "@/shared/ui/motion";
 
 /**
  * UI-FAB-01 — bouton flottant « Créer » (D-558, D-559 ; DSF Bouton flottant du 22/11/2026 ; Figma « DSF / Actions /
@@ -240,7 +241,7 @@ export const FLOATING_CREATE_LAYER = 9;
  * d'un point d'arrêt, le bouton disparaît en fondu lent au lieu d'être atténué, puis réapparaît de même. Durée reprise de
  * l'apparition lente du menu Créer (600 ms).
  */
-export const FLOATING_FADE_MS = 600;
+export const FLOATING_FADE_MS = MOTION_FADE_MS; // Règle générale des mouvements (06/12/2026, motion.ts). [Avant : 600 — remplacé.]
 
 export type FloatingCreateAnchor = { readonly centerX: number; readonly centerY: number; readonly side: FloatingPosition["side"] };
 

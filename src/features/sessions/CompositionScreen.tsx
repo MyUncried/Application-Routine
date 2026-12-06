@@ -198,6 +198,7 @@ import {
   layoutEdgeShiftKey,
   layoutHighestLanding,
   layoutHighestLandingDrop,
+  layoutDragPointerY,
   layoutSessionRailLinks,
   layoutSettleOffset,
   layoutShiftKeys,
@@ -360,6 +361,7 @@ import { resolveSwipeRelease } from "@/shared/gestures/swipeReveal";
 import { useSwipeRevealPan } from "@/shared/gestures/useSwipeRevealPan";
 import { SwipeScrollLockContext, useSwipeScrollLock } from "@/shared/ui/swipeScrollLock";
 import { useReduceMotion } from "@/shared/ui/useReduceMotion";
+import { MOTION_FADE_MS } from "@/shared/ui/motion";
 
 /** D-646 (ex-D-629, 03/12/2026) : jetons de teinte de l'exercice libre déplié. */
 const FREE_EXERCISE_TINT = formatModelTint("FREE_EXERCISE");
@@ -3063,7 +3065,7 @@ export function CompositionScreen({ sessionId = null, modal = false }: Compositi
         if (end !== null) current.target = end;
         return;
       }
-      const pointerY = current.handleY + translationY;
+      const pointerY = layoutDragPointerY(current, translationY, layoutBoxesRef.current);
       // Recette iPhone du 06/12/2026 (première place inaccessible depuis la deuxième) : carte en butée haute, destination = place la
       // plus haute, où elle est affichée (`layoutHighestLandingDrop`).
       const atTop = layoutHighestLandingDrop(
@@ -3521,7 +3523,7 @@ export function CompositionScreen({ sessionId = null, modal = false }: Compositi
     if (!layoutCollapsedRef.current.has(id) || !isFormatModelKey(layoutCircuitByIdRef.current.get(id)?.originModel ?? null)) return aimed;
     const candidates = layoutDropCandidates(layout, current.source, layoutBoxesRef.current, (exercise) => exercise.id, layoutContainerGap, layoutDropStopPointsOf(layout), isFixedPassageExercise, fixedPassageRoleOf, (cardId, circuitId) => cardEntersCircuit(draftRef.current, cardId, circuitId));
     const others = candidates.filter((candidate) => candidate.container.kind !== "CIRCUIT" || !layoutCollapsedRef.current.has(candidate.container.id) || !isFormatModelKey(layoutCircuitByIdRef.current.get(candidate.container.id)?.originModel ?? null));
-    return nearestLayoutDrop(others, current.handleY + translationY);
+    return nearestLayoutDrop(others, layoutDragPointerY(current, translationY, layoutBoxesRef.current));
   }, []);
   const endLayoutDrag = useCallback(
     (translationY: number) => {
@@ -11143,7 +11145,7 @@ const CYCLE_ENTERING = FadeIn.duration(MOTION_FADE_DURATION_MS).reduceMotion(Red
  * déploiement de ses cartes (`CIRCUIT_REVEAL_DURATION_MS`, 700 ms) — valeur de conception, Figma
  * muet ; immédiat si « Réduire les animations » est actif.
  */
-const CIRCUIT_ENTERING = FadeIn.duration(CIRCUIT_REVEAL_DURATION_MS).reduceMotion(ReduceMotion.System);
+const CIRCUIT_ENTERING = FadeIn.duration(MOTION_FADE_MS).reduceMotion(ReduceMotion.System);
 /**
  * Contre-recette n° 5 du 01/11/2026 : translations du registre lancées avec le déploiement d'un
  * Circuit pendant un glisser (place ouverte à sa fin, compensation de l'élément saisi) — même durée et

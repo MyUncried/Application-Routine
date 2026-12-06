@@ -264,6 +264,29 @@ export function layoutHighestLandingDrop<T extends Pick<LayoutDropTarget, "inser
   return best !== null && sourceTop + translationY <= highest + 0.5 ? best : null;
 }
 
+/**
+ * Recette iPhone du 06/12/2026 (Hermann : « Il y a un saut lorsque je déplace une carte, ou plutôt une disparition / apparition »,
+ * vidéo : la carte portée recouvre entièrement sa voisine — HIIT, Progression — avant que celle-ci ne s'écarte) — cause : la place
+ * visée se lisait au centre de la poignée ; la voisine ne s'écartait qu'une fois ce centre passé au-delà de son milieu, déjà
+ * recouverte. Point de lecture : il part du centre de la poignée et rejoint le bord avant de la carte portée (haut en montant, bas en
+ * descendant) à mesure qu'elle s'éloigne de sa place ; la voisine s'écarte dès que ce bord entre dans elle. Au repos : centre,
+ * inchangé. [Avant : `handleY + translationY` — remplacé.]
+ */
+/** Part du chemin centre → bord avant (0,5 : un quart de carte en avant du centre ; la voisine s’écarte à mi-recouvrement). */
+export const LAYOUT_DRAG_LEAD = 0.5;
+export function layoutDragPointerY(
+  current: { readonly handleY: number; readonly lifted: LayoutLiftedSource },
+  translationY: number,
+  boxes: ReadonlyMap<string, LayoutBox>,
+): number {
+  const box = boxes.get(current.lifted.boxKey);
+  const centre = current.handleY + translationY;
+  if (box === undefined || translationY === 0) return centre;
+  return translationY < 0
+    ? centre - Math.min(-translationY, Math.max(0, current.handleY - box.top) * LAYOUT_DRAG_LEAD)
+    : centre + Math.min(translationY, Math.max(0, box.top + box.height - current.handleY) * LAYOUT_DRAG_LEAD);
+}
+
 /** Lien du rail d'un élément du niveau Séance : prédécesseur (clé de translation de son bas) et longueur ajoutée. */
 export type LayoutRailLink = { readonly prevKey: string; readonly extra: number };
 

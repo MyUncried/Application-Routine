@@ -41,6 +41,7 @@ import { strings } from "@/shared/i18n";
 import { ScreenShell } from "@/shared/ui/ScreenShell";
 import { colors, minTouchTarget, spacing, type } from "@/shared/ui/tokens";
 import { useReduceMotion } from "@/shared/ui/useReduceMotion";
+import { MOTION_FADE_MS } from "@/shared/ui/motion";
 
 /**
  * PRE-8 (story B.2, CE-MVT-01, DSF Mouvements §3) — fiche d'un Mouvement depuis le Catalogue
@@ -860,7 +861,7 @@ export function MovementSheet({
 }
 
 /** Fondu d'apparition de la fiche d'un mouvement choisi (m-carte, r-creer). */
-const CHOSEN_FADE_MS = 300;
+const CHOSEN_FADE_MS = MOTION_FADE_MS; // Règle générale des mouvements (06/12/2026, motion.ts). [Avant : 300 — remplacé.]
 /** Au-dessus de toutes les couches de l'éditeur de création (la plus haute, le voile du menu Niveau, est à 10). */
 const CHOSEN_OVERLAY_Z_INDEX = 100;
 

@@ -5,10 +5,10 @@ import Reanimated, { FadeIn, ReduceMotion, useAnimatedStyle, useSharedValue, wit
 import { scheduleOnRN } from "react-native-worklets";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
-import { CREATE_MENU_FADE_IN_MS } from "@/features/sessions/CreateMenu";
 import { CloseCircleAction } from "@/shared/ui/HeaderCircleAction";
 import { KodjoIcon } from "@/shared/ui/KodjoIcon";
 import { colors, dimensions, fixedRadii, minTouchTarget, spacing, type } from "@/shared/ui/tokens";
+import { MOTION_FADE_MS, MOTION_ZONE_MS } from "@/shared/ui/motion";
 
 /**
  * PRE-8 (epic E, E.6 ; extraites de `MovementFilterSheet`, B.7 et recette A/B du 27/10) — primitives
@@ -33,8 +33,8 @@ const CHEVRON_ICON = require("../../../assets/icons/filtre-chevron-modifier.svg"
  * l'activation du bouton Créer dans la composition de séance ») : le voile apparaît en fondu, à la
  * durée du menu Créer ; seule la feuille monte du bas (durée d'une feuille système, choix).
  */
-const scrimEntering = FadeIn.duration(CREATE_MENU_FADE_IN_MS).reduceMotion(ReduceMotion.System);
-const SHEET_SLIDE_IN_MS = 300;
+const scrimEntering = FadeIn.duration(MOTION_FADE_MS).reduceMotion(ReduceMotion.System);
+const SHEET_SLIDE_IN_MS = MOTION_ZONE_MS; // Règle générale des mouvements (06/12/2026, motion.ts). [Avant : 300 — remplacé.]
 /** Hauteur de l'en-tête de la feuille native avant sa mesure : marge haute 12, en-tête 56, filet 1. */
 const NATIVE_HEADER_ESTIMATE = 69;
 /**
@@ -56,8 +56,8 @@ const SHEET_TIMING = { duration: SHEET_SLIDE_IN_MS, reduceMotion: ReduceMotion.S
  * lentement, jusqu'à la limite de la zone de contexte » ; « la disparition de la page du filtre doit se faire de haut
  * en bas, plus lentement ») : variante `docked` — montée et descente plus lentes, haut de la feuille à la limite donnée.
  */
-const DOCKED_IN = { duration: 480, reduceMotion: ReduceMotion.System };
-const DOCKED_OUT = { duration: 380, reduceMotion: ReduceMotion.System };
+const DOCKED_IN = { duration: MOTION_ZONE_MS, reduceMotion: ReduceMotion.System };
+const DOCKED_OUT = { duration: MOTION_ZONE_MS, reduceMotion: ReduceMotion.System };
 
 export function FilterSheetFrame({
   title,

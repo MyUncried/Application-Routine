@@ -27,6 +27,7 @@ import { RootErrorBoundary } from "@/shared/ui/RootErrorBoundary";
 import { RootErrorFallback } from "@/shared/ui/RootErrorFallback";
 import { installDevPerformanceGuard } from "@/shared/utils/devPerformanceGuard";
 import { installDevSoundDiagnosticMenu } from "@/shared/utils/devSoundDiagnosticMenu";
+import { MOTION_FADE_MS } from "@/shared/ui/motion";
 
 // Recette PRE-8 A/B : garde de développement contre l’échec natif de la mesure de rendu de React
 // (écran de démarrage bloqué au rechargement) ; sans effet hors __DEV__.
@@ -139,7 +140,7 @@ export default function RootLayout() {
 
     const animation = Animated.timing(splashOpacity, {
       toValue: 0,
-      duration: 300,
+      duration: MOTION_FADE_MS, // Règle générale des mouvements (06/12/2026). [Avant : 300 — remplacé.]
       useNativeDriver: true,
     });
     animation.start(({ finished }) => {

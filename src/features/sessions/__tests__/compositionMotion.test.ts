@@ -18,14 +18,18 @@ import {
 } from "@/features/sessions/compositionMotion";
 import { DRAG_SHIFT_DURATION_MS } from "@/features/sessions/useAnimatedShift";
 import { DELETE_FADE_DURATION_MS } from "@/features/sessions/CompositionScreen";
+import { MOTION_FADE_MS, MOTION_MOVE_MS, MOTION_ZONE_MS } from "@/shared/ui/motion";
 
 /** PRE-6 story 7.6 (recette J6b) : douceur des mouvements de la Composition. */
 describe("jeu de mouvements partagé (story 7.6)", () => {
   it("un seul jeu de durées : glissements et mise en place 320 ms, fondu 450 ms (story 7.7), glissement lancé pendant le fondu", () => {
     expect(DRAG_SHIFT_DURATION_MS).toBe(MOTION_SHIFT_DURATION_MS);
     expect(DELETE_FADE_DURATION_MS).toBe(MOTION_FADE_DURATION_MS);
-    expect(MOTION_SHIFT_DURATION_MS).toBe(320);
-    expect(MOTION_FADE_DURATION_MS).toBe(450);
+    // Règle générale des mouvements (Hermann, 06/12/2026, « Trois niveaux », `motion.ts`) : déplacement 500, fondu 600, zone 800.
+    // [Avant : 320 et 450 — remplacé.]
+    expect(MOTION_SHIFT_DURATION_MS).toBe(MOTION_MOVE_MS);
+    expect(MOTION_FADE_DURATION_MS).toBe(MOTION_FADE_MS);
+    expect([MOTION_MOVE_MS, MOTION_FADE_MS, MOTION_ZONE_MS]).toEqual([500, 600, 800]);
     expect(MOTION_FADE_TO_SLIDE_DELAY_MS).toBe(200);
     expect(MOTION_FADE_TO_SLIDE_DELAY_MS).toBeLessThan(MOTION_FADE_DURATION_MS);
     // L'écriture (fin du glissement) suit toujours la fin du fondu.

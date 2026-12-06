@@ -36,6 +36,7 @@ import {
 } from "@/shared/ui/ProfileStepper";
 import { colors, dimensions, spacing, type } from "@/shared/ui/tokens";
 import { useReduceMotion } from "@/shared/ui/useReduceMotion";
+import { MOTION_ZONE_MS } from "@/shared/ui/motion";
 
 /**
  * PRE-9, recette iPhone du 29/10 (obs-3 b, Hermann : « l'ouverture et la fermeture d'un circuit doit
@@ -51,8 +52,8 @@ import { useReduceMotion } from "@/shared/ui/useReduceMotion";
  * (450 auparavant), repli 900 ms (700 auparavant) — valeurs de conception, Figma muet. Le Circuit
  * qui vient d'être posé apparaît en fondu à la durée du déploiement.]
  */
-export const CIRCUIT_REVEAL_DURATION_MS = 700;
-export const CIRCUIT_HIDE_DURATION_MS = 900;
+export const CIRCUIT_REVEAL_DURATION_MS = MOTION_ZONE_MS; // Règle générale des mouvements (06/12/2026, motion.ts). [Avant : 700 — remplacé.]
+export const CIRCUIT_HIDE_DURATION_MS = MOTION_ZONE_MS; // Règle générale des mouvements (06/12/2026, motion.ts). [Avant : 900 — remplacé.]
 /**
  * Courbe du repli et du déploiement (points de contrôle de la courbe de Bézier). Contre-recette n° 5
  * du 01/11/2026 : partagée avec les translations du registre qui accompagnent un déploiement pendant

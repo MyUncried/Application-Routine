@@ -9155,7 +9155,8 @@ describe("CompositionScreen — réorganisation animée pendant le glisser (PRE-
             expect(fading).toBeGreaterThan(0);
             // Fondu et glissement (chevauchés), rendus appliqués à la sortie de chaque `act`.
             frames(12);
-            frames(30);
+            // Règle générale des mouvements (06/12/2026) : fondu 600, glissement 500 (fin à 700 ms). [Avant : `frames(30)` — remplacé.]
+            frames(60);
             expect(order()).toEqual(["B:BEFORE_TOUR", "X:IN_TOUR"]);
             expect(pointsOf()).toEqual([]);
             expect(announce).toHaveBeenCalledWith(composition.stopPointsRemovedAnnouncement.singular);

@@ -66,6 +66,7 @@ import { strings } from "@/shared/i18n";
 import { InlineStepper } from "@/shared/ui/ProfileStepper";
 import { TestSafeAreaProvider } from "@/shared/ui/TestSafeAreaProvider";
 import { colors } from "@/shared/ui/tokens";
+import { MOTION_FADE_MS, MOTION_MOVE_MS, MOTION_ZONE_MS } from "@/shared/ui/motion";
 
 /**
  * PRE-3 (CE-UI-10) — rendu et actions de la feuille Paramètres. Les montants
@@ -1852,8 +1853,8 @@ describe("ExecutionParametersSheet — PRE-4 Q40 (vitesse, sens, sélection)", (
   };
 
   it("PRE4-Q40 — durées : entrée, sortie, transition de place et repli des sélecteurs à 350 ms", () => {
-    expect(SHEET_MOTION_MS).toBe(350);
-    expect(SELECTOR_SETTLE_MS).toBe(350);
+    expect(SHEET_MOTION_MS).toBe(MOTION_ZONE_MS); // Règle générale des mouvements (06/12/2026, `motion.ts`). [Avant : 350.]
+    expect(SELECTOR_SETTLE_MS).toBe(MOTION_ZONE_MS); // Règle générale des mouvements (06/12/2026, `motion.ts`). [Avant : 350.]
   });
 
   // Q41 (Hermann, 2026-10-17, E-15) remplace le test Q40 « entrée par le bas en fondu
@@ -2057,7 +2058,7 @@ describe("ExecutionParametersSheet — PRE-4 Q41 (révélation par le bas, panne
     for (const animation of [revealClipEntering(entering), revealClipExiting(exiting), revealContentEntering(entering), revealContentExiting(exiting)]) {
       expect(JSON.stringify(animation)).not.toContain("opacity");
     }
-    expect(SHEET_MOTION_MS).toBe(350);
+    expect(SHEET_MOTION_MS).toBe(MOTION_ZONE_MS); // Règle générale des mouvements (06/12/2026, `motion.ts`). [Avant : 350.]
   });
 
   it("PRE4-Q41 — révélation par le bas : cadre de découpe overflow hidden (s'ouvre de 0 à sa hauteur, se referme à 0), contenu qui monte de sa hauteur et redescend ; voisines en transition de place", () => {
@@ -5516,7 +5517,7 @@ describe("ExecutionParametersSheet — recette iPhone du 19/10 (RC-4, RC-5)", ()
   it("RC-5 — à la dépose : la ligne prend sa place sous le doigt (écart restant) puis y glisse en TABLE_ROW_DROP_MS (≈ 280 ms, comme le décalage des autres lignes) ; reposée ensuite", () => {
     expect(TABLE_ROW_DROP_MS).toBe(SHEET_ROW_SHIFT_MS);
     expect(SHEET_ROW_SHIFT_MS).toBeGreaterThanOrEqual(250);
-    expect(SHEET_ROW_SHIFT_MS).toBeLessThanOrEqual(300);
+    expect(SHEET_ROW_SHIFT_MS).toBe(MOTION_MOVE_MS); // Règle générale des mouvements (06/12/2026, `motion.ts`). [Avant : ≤ 300.]
     renderSheet(params({ series: variableRows([[30, 5], [45, 10], [60, 15]]) }));
     jest.useFakeTimers();
     try {
@@ -7153,7 +7154,7 @@ describe("ExecutionParametersSheet — recette du 01/11 (m11-objectif) : titre d
     // Titre présent à l'ouverture : aucune apparition.
     expect(label().props.entering).toBeUndefined();
     expect(label().props.exiting).toBeTruthy();
-    expect(ROW_LABEL_CROSSFADE_MS).toBe(350);
+    expect(ROW_LABEL_CROSSFADE_MS).toBe(MOTION_FADE_MS); // Règle générale des mouvements (06/12/2026, `motion.ts`). [Avant : 350.]
 
     chooseMode("Répétitions");
     expect(screen.getAllByTestId("execution-sheet-row-target", hidden)).toHaveLength(1);

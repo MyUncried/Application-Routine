@@ -4,6 +4,7 @@ import { GestureDetector, GestureHandlerRootView } from "react-native-gesture-ha
 
 import { SWIPE_FLICK_VELOCITY } from "@/shared/gestures/swipeReveal";
 import { useSwipeRevealPan } from "@/shared/gestures/useSwipeRevealPan";
+import { MOTION_MOVE_MS } from "@/shared/ui/motion";
 
 /**
  * Permutation de deux vues par glissé horizontal (D-611 (1), décision 5 de Hermann du 02/12/2026 : « glissement horizontal qui
@@ -38,7 +39,7 @@ export const SWITCH_VIEW_ACTION = "switchView";
 
 /** Part de la largeur au-delà de laquelle un glissé relâché permute. */
 const SWITCH_RATIO = 0.25;
-const SETTLE_MS = 180;
+const SETTLE_MS = MOTION_MOVE_MS; // Règle générale des mouvements (06/12/2026, motion.ts). [Avant : 180 — remplacé.]
 
 export function SwipeBetweenViews({
   showing,

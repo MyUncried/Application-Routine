@@ -81,6 +81,7 @@ import { exerciseMediaOf, mediaExerciseIdOf } from "./media/executionMedia";
 import { ExecutionMediaZone } from "./media/ExecutionMediaZone";
 import { ExecutionMediaFullscreen } from "./media/ExecutionMediaFullscreen";
 import { useExecutionMedia } from "./media/useExecutionMedia";
+import { MOTION_FADE_MS } from "@/shared/ui/motion";
 
 const t = strings.execution;
 
@@ -2017,7 +2018,7 @@ export function ExecutionScreen({
  * n'est documentée : choix technique, proche du fondu du voile du Point d'arrêt (`VEIL_FADE_MS`, 250 ms). Mouvement réduit du système
  * respecté (fondu supprimé), comme les autres fondus Reanimated de l'application.
  */
-export const BEFORE_SESSION_FADE_MS = 300;
+export const BEFORE_SESSION_FADE_MS = MOTION_FADE_MS; // Règle générale des mouvements (06/12/2026, motion.ts). [Avant : 300 — remplacé.]
 
 /**
  * Hermann, 01/12/2026 : « Ralenti la disparition de l’écran de démarrage en fondu, il doit être à la même vitesse que son
@@ -2086,8 +2087,8 @@ function BeforeSessionFade({ children }: { readonly children: ReactNode }) {
  * s'effacent pendant la dernière demi-seconde d'un compte à rebours et apparaissent en fondu au début de l'étape
  * suivante (et à chaque reprise d'une étape réinitialisée). Les positions ne changent pas.
  */
-export const FADE_OUT_MS = 500;
-const FADE_IN_MS = 500;
+export const FADE_OUT_MS = MOTION_FADE_MS; // Règle générale des mouvements (06/12/2026, motion.ts). [Avant : 500 — remplacé.]
+const FADE_IN_MS = MOTION_FADE_MS; // Règle générale des mouvements (06/12/2026, motion.ts). [Avant : 500 — remplacé.]
 
 function Fade({
   stepKey,
@@ -2535,7 +2536,7 @@ const PRESS_START_TOP = 109;
 /** Haut du chronomètre de l'attente : ligne du bas de l'anneau (13 + 30 + 30 + 22 + 8 + 108 + 30 = 241) sous 67. */
 const WAIT_CLOCK_TOP = 308;
 /** Fondu rapide du voile (recette du 13/11/2026). */
-const VEIL_FADE_MS = 250;
+const VEIL_FADE_MS = MOTION_FADE_MS; // Règle générale des mouvements (06/12/2026, motion.ts). [Avant : 250 — remplacé.]
 
 /** Voile du Point d'arrêt : monté pendant son fondu d'entrée et de sortie. */
 function useVeil(visible: boolean): { readonly opacity: Animated.Value; readonly mounted: boolean } {

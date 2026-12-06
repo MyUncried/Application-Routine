@@ -14,6 +14,7 @@ import { KodjoIcon } from "@/shared/ui/KodjoIcon";
 import { UNSELECTED_OPACITY } from "@/shared/ui/opacity";
 import { toVerifyColors } from "@/shared/ui/toVerifyColors";
 import { colors, dimensions, fixedRadii, type } from "@/shared/ui/tokens";
+import { MOTION_MOVE_MS } from "@/shared/ui/motion";
 
 export type SegmentedControlOption<T extends string> = {
   readonly value: T;
@@ -311,7 +312,7 @@ export function SegmentedControl<T extends string>({
     }
     const animation = Animated.timing(indicatorPosition, {
       toValue: selectedIndex,
-      duration: 220,
+      duration: MOTION_MOVE_MS, // Règle générale des mouvements (06/12/2026). [Avant : 220 — remplacé.]
       useNativeDriver: false,
     });
     animation.start();

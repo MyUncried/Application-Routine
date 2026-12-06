@@ -76,6 +76,7 @@ import {
 import { dragIntent, placedOrder, previewLevels, reorderAnchor, type DragIntent, type DragSlot } from "./movementFamilyDrag";
 import { SheetMotionProvider, SheetMotionScrollView, SheetMotionView } from "./SheetMotion";
 import { SWIPE_ACTION_WIDTH, SwipeActionsRow, type SwipeAccessibilityAction, type SwipeAction } from "./SwipeActionsRow";
+import { MOTION_ZONE_MS } from "@/shared/ui/motion";
 
 /**
  * PRE-8 — segment « Mouvements » du Catalogue : catalogue d'ENTRETIEN des Mouvements persistants,
@@ -1529,7 +1530,7 @@ function DragShift({
  * voisines), plus lent ; les membres d'une pile glissent depuis la carte du dessus (`slideFrom`). Aucune animation sous
  * « Réduire les animations » (`CatalogueMotionContext` faux).
  */
-const CATALOGUE_MOTION_MS = MOTION_FADE_DURATION_MS;
+const CATALOGUE_MOTION_MS = MOTION_ZONE_MS; // Règle générale des mouvements (06/12/2026, motion.ts). [Avant : MOTION_FADE_DURATION_MS — remplacé.]
 const CATALOGUE_TIMING = {
   duration: CATALOGUE_MOTION_MS,
   easing: ReanimatedEasing.bezier(0.33, 1, 0.68, 1),

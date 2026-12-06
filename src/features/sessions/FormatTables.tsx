@@ -21,6 +21,7 @@ import { InlineFormatTintContext } from "@/shared/ui/SegmentedControl";
 import { colors } from "@/shared/ui/tokens";
 import { useReduceMotion } from "@/shared/ui/useReduceMotion";
 import { valueFieldColors, valueFieldStyles } from "@/shared/ui/valueField";
+import { MOTION_MOVE_MS } from "@/shared/ui/motion";
 
 /**
  * PRE-9 — tableaux des récapitulatifs des modèles de la fenêtre Formats (mise à jour consolidée des écrans Formats
@@ -132,7 +133,7 @@ const SERIES_VISIBLE_COLUMNS = 3;
  * Remarque B du 06/11/2026 (Hermann : « déplacement dynamique du tableau : déplacer le tableau lentement ») : décalage
  * automatique des colonnes animé, 450 ms (instantané si « Réduire les animations »).
  */
-const COLUMN_SHIFT_MS = 450;
+const COLUMN_SHIFT_MS = MOTION_MOVE_MS; // Règle générale des mouvements (06/12/2026, motion.ts). [Avant : 450 — remplacé.]
 
 const t = () => strings.screens.formatModel;
 

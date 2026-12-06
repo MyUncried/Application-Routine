@@ -13,6 +13,7 @@ import { FormatModelScreen } from "@/features/sessions/FormatModelScreen";
 import { SessionDraftContext, type SessionDraftContextValue } from "@/features/sessions/SessionDraftContext";
 import { KodjoIcon, preloadedKodjoIcon, resetPreloadedKodjoIconsForTests } from "@/shared/ui/KodjoIcon";
 import { TestSafeAreaProvider } from "@/shared/ui/TestSafeAreaProvider";
+import { MOTION_FADE_MS } from "@/shared/ui/motion";
 
 /**
  * Recette iPhone du 07/11/2026 (Hermann) — mode catalogue d'un Format (« + Ajouter ») :
@@ -192,7 +193,7 @@ describe("Recette iPhone du 07/11/2026 — mode catalogue d'un Format", () => {
   it("E : « Fermer sans sélectionner », « Ajouter X mouvement » et « Revenir aux paramètres » ferment en fondu de 450 ms, puis les paramètres reviennent", async () => {
     const timing = jest.spyOn(Reanimated, "withTiming");
     await openCatalogue();
-    const fadesOut = () => timing.mock.calls.filter(([toValue, config]) => toValue === 0 && (config as { duration?: number })?.duration === 450);
+    const fadesOut = () => timing.mock.calls.filter(([toValue, config]) => toValue === 0 && (config as { duration?: number })?.duration === MOTION_FADE_MS) // Règle générale (06/12/2026). [Avant : 450.];
 
     await act(async () => {
       fireEvent.press(screen.getByTestId("format-catalogue-add"));

@@ -13,6 +13,7 @@ import Reanimated, {
 } from "react-native-reanimated";
 
 import { SwipeScrollLockContext } from "@/shared/ui/swipeScrollLock";
+import { MOTION_MOVE_MS, MOTION_ZONE_MS } from "@/shared/ui/motion";
 
 /**
  * PRE-4 Q39 (Hermann, 2026-10-17, recette iPhone, E-13 ; NFR-10) — apparitions
@@ -54,7 +55,7 @@ import { SwipeScrollLockContext } from "@/shared/ui/swipeScrollLock";
  * Limite : Jest ne joue aucune animation. La synchronisation réelle du bord du
  * cadre et de la barre qui glisse, et l'absence de fondu, se jugent sur iPhone.
  */
-export const SHEET_MOTION_MS = 350;
+export const SHEET_MOTION_MS = MOTION_ZONE_MS; // Règle générale des mouvements (06/12/2026, motion.ts). [Avant : 350 — remplacé.]
 /** Q40 : courbe commune à l'entrée, à la sortie et à la transition de place. */
 const SHEET_MOTION_EASING = Easing.out(Easing.cubic);
 const SHEET_TIMING = { duration: SHEET_MOTION_MS, easing: SHEET_MOTION_EASING, reduceMotion: ReduceMotion.System };
@@ -105,7 +106,7 @@ const sheetLayout = LinearTransition.duration(SHEET_MOTION_MS)
  * place, plus lentement et visiblement, au lieu de sauter. La ligne déposée s'insère avec
  * la même durée et la même courbe (`DraggableRow`, `sheetTable.tsx`).
  */
-export const SHEET_ROW_SHIFT_MS = 280;
+export const SHEET_ROW_SHIFT_MS = MOTION_MOVE_MS; // Règle générale des mouvements (06/12/2026, motion.ts). [Avant : 280 — remplacé.]
 const ROW_SHIFT_TIMING = { duration: SHEET_ROW_SHIFT_MS, easing: SHEET_MOTION_EASING, reduceMotion: ReduceMotion.System };
 
 /**

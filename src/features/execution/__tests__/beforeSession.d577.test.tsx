@@ -29,6 +29,7 @@ import { BEFORE_SESSION_FADE_MS, CHAIN_AUTO_NEXT_MS, ExecutionScreen } from "../
 import { ExecutionService } from "../ExecutionService";
 import { ExecutionServiceContext } from "../ExecutionServiceContext";
 import { setStartScreenBackendForTests, startScreenStore } from "../startScreenStore";
+import { MOTION_FADE_MS } from "@/shared/ui/motion";
 
 /**
  * D-577 / D-427 (27/11/2026) — écran « Avant la séance » : liste, règles d'affichage (réglage global, case par séance), douleur
@@ -376,7 +377,7 @@ describe("ExecutionScreen — écran « Avant la séance » (D-577)", () => {
     // [Remplacé le 01/12/2026 (Hermann : disparition à la même vitesse que l’apparition) : expect(fade.props.entering).toBeDefined();
     // expect(fade.props.exiting).toBeDefined(); — fondu piloté par une seule opacité, même durée dans les deux sens.]
     expect(fade.props.style).toBeDefined();
-    expect(BEFORE_SESSION_FADE_MS).toBe(300);
+    expect(BEFORE_SESSION_FADE_MS).toBe(MOTION_FADE_MS); // Règle générale des mouvements (06/12/2026, `motion.ts`). [Avant : 300.]
     expect(screen.getByTestId("before-session-title").props.children).toBe("Alpha");
     // [« Appuyer pour démarrer la séance » — remplacé le 01/12/2026 (Hermann : « Démarrer la séance »).]
     expect(screen.getByTestId("before-session-start-label").props.children).toBe("Démarrer la séance");

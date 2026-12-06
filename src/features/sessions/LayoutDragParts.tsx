@@ -20,7 +20,7 @@ import { Animated, StyleSheet, View, type GestureResponderEvent, type LayoutChan
 import Reanimated, { Easing as ReanimatedEasing, useAnimatedStyle, useSharedValue, withDelay, withTiming } from "react-native-reanimated";
 import { scheduleOnRN } from "react-native-worklets";
 
-import { CIRCUIT_HIDE_DURATION_MS, CIRCUIT_REVEAL_DURATION_MS } from "@/features/sessions/CircuitHeader";
+import { CIRCUIT_REVEAL_DURATION_MS } from "@/features/sessions/CircuitHeader";
 import { LONG_PRESS_DELAY_MS, TOUCH_SLOP } from "@/features/sessions/compositionGesture";
 import {
   MOTION_APPEAR_DURATION_MS,
@@ -30,13 +30,14 @@ import {
 } from "@/features/sessions/compositionMotion";
 import type { DragAutoScroll } from "@/features/sessions/useDragAutoScroll";
 import { useReduceMotion } from "@/shared/ui/useReduceMotion";
+import { MOTION_FADE_MS } from "@/shared/ui/motion";
 
 /**
  * Durées du retrait d'un conteneur vidé (valeurs de conception, Figma muet), alignées sur les
  * mouvements du Circuit de la contre-recette du 30/10 : fondu à la durée du repli (900 ms), puis
  * fermeture de la place à la durée du déploiement (700 ms). « Réduire les animations » : immédiat.
  */
-export const LAYOUT_VANISH_FADE_MS = CIRCUIT_HIDE_DURATION_MS;
+export const LAYOUT_VANISH_FADE_MS = MOTION_FADE_MS; // Règle générale des mouvements (06/12/2026, motion.ts). [Avant : CIRCUIT_HIDE_DURATION_MS — remplacé.]
 export const LAYOUT_VANISH_CLOSE_MS = CIRCUIT_REVEAL_DURATION_MS;
 const VANISH_EASING = ReanimatedEasing.bezier(0.4, 0, 0.2, 1);
 

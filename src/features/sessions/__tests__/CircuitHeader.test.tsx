@@ -670,7 +670,9 @@ describe("useCircuitCardsReveal", () => {
   }
 
   it("expanded at mount; collapse unmounts the cards once the (slower) hide ends; expand mounts them again", async () => {
-    expect(CIRCUIT_HIDE_DURATION_MS).toBeGreaterThan(CIRCUIT_REVEAL_DURATION_MS);
+    // Règle générale des mouvements (06/12/2026, « Trois niveaux ») : ouverture et fermeture d’une zone à la même durée.
+    // [Avant : `expect(CIRCUIT_HIDE_DURATION_MS).toBeGreaterThan(CIRCUIT_REVEAL_DURATION_MS)` — remplacé.]
+    expect(CIRCUIT_HIDE_DURATION_MS).toBe(CIRCUIT_REVEAL_DURATION_MS);
     const view = render(<Cards collapsed={false} />);
     expect(screen.getByTestId("cards")).toBeTruthy();
     view.rerender(<Cards collapsed />);

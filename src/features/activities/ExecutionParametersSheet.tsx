@@ -188,6 +188,7 @@ import { VALUE_FIELD_HEIGHT, VALUE_FIELD_RADIUS } from "@/shared/ui/valueField";
 import { toVerifyColors } from "@/shared/ui/toVerifyColors";
 import { useHostScreenFocused } from "@/shared/ui/useHostScreenFocused";
 import { useReduceMotion } from "@/shared/ui/useReduceMotion";
+import { MOTION_FADE_MS, MOTION_ZONE_MS } from "@/shared/ui/motion";
 
 /**
  * Constat C du 07/11/2026 : marge de révélation (12) réservée sous le contenu, au-dessus du clavier. Recette du 26/11/2026 (soir) : la
@@ -663,14 +664,14 @@ type Adjustment =
 const PANEL_OUTSIDE_INSETS = { top: spacing[12], right: spacing[24], bottom: spacing[24], left: spacing[24] };
 
 /** Durée de montée de la feuille (prototype figé : ouverture 0,25 s, ease-out). */
-const SHEET_ENTRY_DURATION_MS = 250;
+const SHEET_ENTRY_DURATION_MS = MOTION_ZONE_MS; // Règle générale des mouvements (06/12/2026, motion.ts). [Avant : 250 — remplacé.]
 /**
  * PRE-9, recette iPhone n° 2 du 31/10/2026 (constat d) : feuille ouverte depuis une carte de la
  * Composition — montée plus lente, décélération plus douce (ease-out cubique sur 0,45 s au lieu de
  * 0,25 s) ; descente de fermeture à la même durée, courbe inverse (ease-in). Valeurs CHOISIES, à
  * valider sur iPhone.
  */
-export const CARD_SHEET_MOTION_MS = 450;
+export const CARD_SHEET_MOTION_MS = MOTION_ZONE_MS; // Règle générale des mouvements (06/12/2026, motion.ts). [Avant : 450 — remplacé.]
 /**
  * Hauteur minimale des lignes de la Feuille : 44 pt, pour que les ± et les pastilles
  * aient une cible tactile verticale de 44 pt (NFR-09). Décision Q42 de Hermann du
@@ -4865,7 +4866,7 @@ function Row({
  * titre. « Réduire les animations » : changement immédiat (`useSheetMotionReduced`, filet
  * `ReduceMotion.System`). Le premier texte n'est pas animé (titre présent à l'ouverture).
  */
-export const ROW_LABEL_CROSSFADE_MS = SHEET_MOTION_MS;
+export const ROW_LABEL_CROSSFADE_MS = MOTION_FADE_MS; // Règle générale des mouvements (06/12/2026, motion.ts). [Avant : SHEET_MOTION_MS — remplacé.]
 const rowLabelFadeIn = FadeIn.duration(ROW_LABEL_CROSSFADE_MS).reduceMotion(ReduceMotion.System);
 const rowLabelFadeOut = FadeOut.duration(ROW_LABEL_CROSSFADE_MS).reduceMotion(ReduceMotion.System);
 

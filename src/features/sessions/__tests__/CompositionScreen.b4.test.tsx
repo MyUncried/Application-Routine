@@ -224,8 +224,9 @@ describe("B.4 — glisser-déposer dans une disposition générale (COMP §6, AR
     await renderComposition(twoCircuitsDraft({ e0: exercise("e0", 3) }));
     measureTwoCircuits();
     const before = probe.draft;
-    // Centre de e0 : 40 ; sous b1 (fin du Circuit B) : 465.
-    release(liftCard("e0", 40, 465), 465);
+    // Centre de e0 : 40 ; sous b1 (fin du Circuit B) : 445. Recette du 06/12/2026 : la place se lit un quart de carte en avant du
+    // centre (`layoutDragPointerY`) — doigt à 445 au lieu de 465. [Avant : `liftCard("e0", 40, 465), 465` — remplacé.]
+    release(liftCard("e0", 40, 445), 445);
     const t = strings.screens.composition.circuitEntryConfirmModal;
     expect(screen.getByTestId("circuit-entry-confirm-card")).toBeTruthy();
     expect(probe.draft).toBe(before);
@@ -234,7 +235,7 @@ describe("B.4 — glisser-déposer dans une disposition générale (COMP §6, AR
     expect(probe.draft).toBe(before);
 
     measureTwoCircuits();
-    release(liftCard("e0", 40, 465), 465);
+    release(liftCard("e0", 40, 445), 445); // Recette du 06/12/2026 : voir plus haut. [Avant : 465.]
     fireEvent.press(screen.getByLabelText(t.confirm));
     expect(shape(probe.draft)).toBe("ca[a1,a2] cb[b1,e0] e9");
     expect(seriesCountOf(probe.draft!.exercises.find((item) => item.id === "e0")!.executionParameters)).toBe(2);
@@ -246,7 +247,7 @@ describe("B.4 — glisser-déposer dans une disposition générale (COMP §6, AR
     await renderComposition(twoCircuitsDraft({ e0: amrap }));
     measureTwoCircuits();
     const before = probe.draft;
-    release(liftCard("e0", 40, 465), 465);
+    release(liftCard("e0", 40, 445), 445); // Recette du 06/12/2026 : voir plus haut. [Avant : 465.]
     expect(probe.draft).toBe(before);
     expect(screen.queryByTestId("circuit-entry-confirm-card")).toBeNull();
     expect(announce).toHaveBeenCalledWith(strings.screens.composition.layoutMove.refused.FORMAT_INCOMPATIBLE);

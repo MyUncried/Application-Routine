@@ -137,11 +137,11 @@ import { pluralOf } from "@/shared/i18n/plural";
 import { CommandCircle, FilterCommand } from "@/shared/ui/CatalogueCommands";
 import { ModalValidateAction } from "@/shared/ui/ModalHeaderActions";
 import { KodjoIcon, preloadKodjoIcons, whenKodjoIconsReady, type KodjoIconName } from "@/shared/ui/KodjoIcon";
-import { MOTION_FADE_DURATION_MS } from "@/features/sessions/compositionMotion";
 import { PrimaryActionButton, PrimaryActionZone, usePrimaryActionZone } from "@/shared/ui/PrimaryActionZone";
 import { InlineFormatTintContext } from "@/shared/ui/SegmentedControl";
 import { colors as tokenColors, dimensions, minTouchTarget, spacing, switchOffColors } from "@/shared/ui/tokens";
 import { useReduceMotion } from "@/shared/ui/useReduceMotion";
+import { MOTION_FADE_MS, MOTION_ZONE_MS } from "@/shared/ui/motion";
 
 /**
  * PRE-9 C.3 — questionnaire et récapitulatif d'un modèle de la fenêtre Formats (référence Formats du
@@ -234,7 +234,7 @@ const PILE_LEAF_INSET = 8;
  * progressif lent. ») : fondus et glissements du mode catalogue à la durée de fondu du projet (`MOTION_FADE_DURATION_MS`,
  * 450 ms), courbes du Catalogue des mouvements ; aucune animation sous « Réduire les animations ».
  */
-const CATALOGUE_MOTION_MS = MOTION_FADE_DURATION_MS;
+const CATALOGUE_MOTION_MS = MOTION_ZONE_MS; // Règle générale des mouvements (06/12/2026, motion.ts). [Avant : MOTION_FADE_DURATION_MS — remplacé.]
 /**
  * Recette iPhone du 08/11/2026 (b-cat-fondu : « puis arrivent les zones corporelles bien après ») : icônes des cartes du mode
  * catalogue, préchargées en image native à l'ouverture du Format ; le fondu d'apparition les attend au plus 300 ms (préchargement
@@ -242,7 +242,7 @@ const CATALOGUE_MOTION_MS = MOTION_FADE_DURATION_MS;
  */
 const CATALOGUE_ICONS: readonly KodjoIconName[] = ["card-body-zone-badge"];
 const CATALOGUE_ICON_WAIT_MS = 300;
-const CATALOGUE_FADE_TIMING = { duration: CATALOGUE_MOTION_MS, easing: ReanimatedEasing.bezier(0.4, 0, 0.2, 1), reduceMotion: ReduceMotion.System };
+const CATALOGUE_FADE_TIMING = { duration: MOTION_FADE_MS, easing: ReanimatedEasing.bezier(0.4, 0, 0.2, 1), reduceMotion: ReduceMotion.System };
 const CATALOGUE_SLIDE_TIMING = { duration: CATALOGUE_MOTION_MS, easing: ReanimatedEasing.bezier(0.33, 1, 0.68, 1), reduceMotion: ReduceMotion.System };
 const catalogueLayoutTransition = LinearTransition.duration(CATALOGUE_MOTION_MS)
   .easing(ReanimatedEasing.bezier(0.33, 1, 0.68, 1))

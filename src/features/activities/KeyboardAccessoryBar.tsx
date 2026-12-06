@@ -5,6 +5,7 @@ import type { ExecutionMode } from "@/domain/activities/ExecutionParameters";
 import type { KeyboardFrame } from "@/features/activities/useSheetKeyboard";
 import { strings } from "@/shared/i18n";
 import { colors } from "@/shared/ui/tokens";
+import { MOTION_MOVE_MS } from "@/shared/ui/motion";
 
 /**
  * PRE-5 story 2.2 (FR-25, §9-8, AD-26) — barre du clavier de la Feuille : « ← Précédent »
@@ -84,7 +85,7 @@ const BAR_DISABLED_OPACITY = 0.35;
  * pendant la frappe, y reste lorsqu'on appuie dessus pour afficher l'autre option, qui elle apparaît à sa droite. Si
  * celle-ci est sélectionnée, elle se déplace lentement vers la gauche et éclipse l'option non sélectionnée. »
  */
-const UNIT_ANIMATION_MS = 450;
+const UNIT_ANIMATION_MS = MOTION_MOVE_MS; // Règle générale des mouvements (06/12/2026, motion.ts). [Avant : 450 — remplacé.]
 /** Durée de la première montée quand l'événement du clavier n'en donne aucune. */
 const BAR_FALLBACK_DURATION_MS = 250;
 /** Courbe proche de celle du clavier iOS. */
