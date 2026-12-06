@@ -234,6 +234,36 @@ export function layoutHighestLanding(
   return highest;
 }
 
+/**
+ * Recette iPhone du 06/12/2026 (Hermann : « un exercice libre en deuxième position, je ne peux pas le mettre en première position
+ * devant Progression, ni aucun autre format » ; « je peux faire passer les formats de la troisième ou de la quatrième position à la
+ * première, mais pas le format qui est en deuxième ») — cause démontrée au banc : la carte soulevée est bornée au haut de la place
+ * la plus haute (`layoutHighestLanding`), mais la destination se lit au centre de sa poignée ; une carte nettement plus haute que la
+ * première de la séance, arrêtée en butée, a ce centre plus près de sa propre place que de la première, qu'elle ne peut donc jamais
+ * viser. En butée, la destination est la place la plus haute — celle où la carte est affichée. `null` : pas en butée (ou non mesuré).
+ */
+export function layoutHighestLandingDrop<T extends Pick<LayoutDropTarget, "insertTop">>(
+  boxes: ReadonlyMap<string, LayoutBox>,
+  source: LayoutLiftedSource,
+  candidates: readonly T[],
+  sourceTop: number,
+  translationY: number,
+): T | null {
+  const box = boxes.get(source.boxKey);
+  if (box === undefined) return null;
+  const removed = box.top + box.height;
+  let best: T | null = null;
+  let highest = 0;
+  for (const candidate of candidates) {
+    const landing = candidate.insertTop + (candidate.insertTop >= removed ? -(box.height + source.gap) : 0);
+    if (best === null || landing < highest) {
+      best = candidate;
+      highest = landing;
+    }
+  }
+  return best !== null && sourceTop + translationY <= highest + 0.5 ? best : null;
+}
+
 /** Lien du rail d'un élément du niveau Séance : prédécesseur (clé de translation de son bas) et longueur ajoutée. */
 export type LayoutRailLink = { readonly prevKey: string; readonly extra: number };
 

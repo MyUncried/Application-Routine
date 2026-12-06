@@ -197,6 +197,7 @@ import {
   layoutDragShifts,
   layoutEdgeShiftKey,
   layoutHighestLanding,
+  layoutHighestLandingDrop,
   layoutSessionRailLinks,
   layoutSettleOffset,
   layoutShiftKeys,
@@ -3063,10 +3064,21 @@ export function CompositionScreen({ sessionId = null, modal = false }: Compositi
         return;
       }
       const pointerY = current.handleY + translationY;
+      // Recette iPhone du 06/12/2026 (première place inaccessible depuis la deuxième) : carte en butée haute, destination = place la
+      // plus haute, où elle est affichée (`layoutHighestLandingDrop`).
+      const atTop = layoutHighestLandingDrop(
+        layoutBoxesRef.current,
+        current.lifted,
+        layoutDropCandidates(layout, current.source, layoutBoxesRef.current, (exercise) => exercise.id, layoutContainerGap, stopPoints, isFixedPassageExercise, fixedPassageRoleOf, (cardId, circuitId) => cardEntersCircuit(draftRef.current, cardId, circuitId)),
+        current.sourceTop,
+        translationY,
+      );
       // Contre-recette du 01/11/2026 (m12-levee : le Circuit replié « a tendance à fuir ») : une carte
       // d'Exercice vise un Circuit replié tel qu'il est affiché (`resolveDropOverCollapsedCircuits`).
       const slot =
-        current.stopPointId === undefined && current.source.kind === "EXERCISE" && layoutCollapsedRef.current.size > 0
+        atTop !== null
+          ? atTop
+          : current.stopPointId === undefined && current.source.kind === "EXERCISE" && layoutCollapsedRef.current.size > 0
           ? resolveDropOverCollapsedCircuits(
               layoutDropCandidates(layout, current.source, layoutBoxesRef.current, (exercise) => exercise.id, layoutContainerGap, stopPoints, isFixedPassageExercise, fixedPassageRoleOf, (cardId, circuitId) => cardEntersCircuit(draftRef.current, cardId, circuitId)),
               pointerY,
