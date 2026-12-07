@@ -205,6 +205,8 @@ export function modelStateOfCircuit(model: FormatModelKey, circuit: StructureCir
       set("pauseSeconds", common(exercises.map((exercise) => rowsOf(exercise)[0]?.pauseSeconds ?? 0)));
       if (model === "STRENGTH") set("repetitions", common(exercises.map((exercise) => firstNumber(rowsOf(exercise)))));
       if (model === "PROGRESSION") answers.withLoad = exercises.some((exercise) => exercise.executionParameters.loadEnabled);
+      // Décision de Hermann du 07/12/2026 (« tabata + à la suite : c'est une récupération entre les mouvements ») : « Récupération entre les mouvements » dans tout format « À la suite » à plusieurs mouvements.
+      if (answers.execution === "SEQUENCE" && exercises.length > 1) set("recoveryBetweenSeconds", common(recovery.slice(0, -1)));
       break;
     case "SUPERSET":
       answers.roundCount = circuit.repeatCount;

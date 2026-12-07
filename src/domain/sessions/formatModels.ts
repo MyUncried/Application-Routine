@@ -988,7 +988,8 @@ function buildFormatElements(
         return withParameters(exercise, withCommonLoad(parameters, answers, values), 0, null);
       });
       if (execution === "ALTERNATED") return [standardCircuit(key, newId(), "SERIES", count, exercises)];
-      return inSequence(key, newId, exercises, key === "TABATA" && several ? answers.recoveryBetweenSeconds : undefined);
+      // Décision de Hermann du 07/12/2026 (« tabata + à la suite : c'est une récupération entre les mouvements ») : « Récupération entre les mouvements » dans tout format « À la suite » à plusieurs mouvements. [`key === "TABATA" && several` — remplacé : 30/30 et HIIT aussi.]
+      return inSequence(key, newId, exercises, several ? answers.recoveryBetweenSeconds : undefined);
     }
     case "STRENGTH":
     case "UNTIL_FAILURE": {
@@ -1003,7 +1004,7 @@ function buildFormatElements(
         const parameters = uniform(exercise.executionParameters, mode, own, seriesTarget, values.pause ?? pauseOf(answers, exercise));
         return withParameters(exercise, withCommonLoad(parameters, answers, values), exercise.postActivityRecoverySeconds ?? 0, null);
       });
-      return execution === "ALTERNATED" ? [standardCircuit(key, newId(), "SERIES", count, exercises)] : inSequence(key, newId, exercises, undefined);
+      return execution === "ALTERNATED" ? [standardCircuit(key, newId(), "SERIES", count, exercises)] : inSequence(key, newId, exercises, several ? answers.recoveryBetweenSeconds : undefined); // Décision de Hermann du 07/12/2026 (« récupération entre les mouvements »). [`undefined` — remplacé.]
     }
     case "PROGRESSION": {
       const count = answers.seriesCount ?? 1;
@@ -1025,7 +1026,7 @@ function buildFormatElements(
             : variable(exercise.executionParameters, mode, rows);
         return withParameters(exercise, withLoadSwitch(built, active, anyLoad), exercise.postActivityRecoverySeconds ?? 0, null);
       });
-      return execution === "ALTERNATED" ? [standardCircuit(key, newId(), "SERIES", count, exercises)] : inSequence(key, newId, exercises, undefined);
+      return execution === "ALTERNATED" ? [standardCircuit(key, newId(), "SERIES", count, exercises)] : inSequence(key, newId, exercises, several ? answers.recoveryBetweenSeconds : undefined); // Décision de Hermann du 07/12/2026 (« récupération entre les mouvements »). [`undefined` — remplacé.]
     }
     case "SUPERSET": {
       // Complément du 5 novembre 2026 (Hermann), §11, §17 : Circuit standard à séries alternées (A1, B1, récupération, A2, B2…), N tours ; chaque membre porte N

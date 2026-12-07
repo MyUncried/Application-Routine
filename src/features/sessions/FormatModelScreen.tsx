@@ -1498,6 +1498,8 @@ export function FormatModelScreen({ stage: initialStage, model: chosenModel, onC
         {/* Recette iPhone du 26/11/2026 (après-midi, Hermann : « Progression : la Durée totale vient après la ligne Exécution »).
             [Durée totale avant l'Exécution — remplacé.] */}
         {showExecution ? executionRow(stage !== "summary") : null}
+        {/* Décision de Hermann du 07/12/2026 (« tabata + à la suite : c'est une récupération entre les mouvements ») : « Récupération entre les mouvements » dans tout format « À la suite » à plusieurs mouvements. */}
+        {stage === "summary" && movements.length > 1 && execution === "SEQUENCE" ? stepRow("recoveryBetweenSeconds", t().rows.recoveryBetweenSeconds) : null}
         {stage === "summary" ? totalRow(true) : null}
       </>
     );
@@ -1530,7 +1532,8 @@ export function FormatModelScreen({ stage: initialStage, model: chosenModel, onC
           ...loadSwitch,
           ...single,
           ...(showExecution ? [executionRow(false)] : []),
-          ...(model === "TABATA" && several && sequence ? [stepRow("recoveryBetweenSeconds", r.recoveryBetweenSeconds)] : []),
+          // Décision de Hermann du 07/12/2026 (« tabata + à la suite : c'est une récupération entre les mouvements ») : « Récupération entre les mouvements » dans tout format « À la suite » à plusieurs mouvements. [`model === "TABATA" && several && sequence` — remplacé : 30/30 et HIIT aussi.]
+          ...(several && sequence ? [stepRow("recoveryBetweenSeconds", r.recoveryBetweenSeconds)] : []),
           totalRow(true),
         ];
       case "EMOM":
@@ -1619,6 +1622,8 @@ export function FormatModelScreen({ stage: initialStage, model: chosenModel, onC
           ...loadSwitch,
           ...single,
           ...(showExecution ? [executionRow(false)] : []),
+          // Décision de Hermann du 07/12/2026 (« tabata + à la suite : c'est une récupération entre les mouvements ») : « Récupération entre les mouvements » dans tout format « À la suite » à plusieurs mouvements.
+          ...(several && sequence ? [stepRow("recoveryBetweenSeconds", r.recoveryBetweenSeconds)] : []),
           totalRow(true),
         ];
       case "UNTIL_FAILURE":
@@ -1634,7 +1639,10 @@ export function FormatModelScreen({ stage: initialStage, model: chosenModel, onC
               ]),
           ...loadSwitch,
           ...single,
-        ]);
+        ]).concat(
+          // Décision de Hermann du 07/12/2026 (« tabata + à la suite : c'est une récupération entre les mouvements ») : « Récupération entre les mouvements » dans tout format « À la suite » à plusieurs mouvements.
+          several && sequence ? [stepRow("recoveryBetweenSeconds", r.recoveryBetweenSeconds, { last: true })] : [],
+        );
       case "PROGRESSION":
         // Suivies du tableau (récapitulatif), de la Pause, de la durée totale et de l'Exécution (sous le tableau).
         // Formats à tableau (15/11/2026, Figma `12445:26518`) : Pause, Durée totale et Exécution dans le même cadre, tableau dessous.
