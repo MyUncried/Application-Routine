@@ -5648,10 +5648,11 @@ const FORMAT_TABLE_CONTENT_INSET = GROUP_PADDING - INLINE_TABLE_INSET - INLINE_T
 const EXECUTION_OPTION_WIDTH = dimensions.parametersSheet.executionOptionWidth;
 /**
  * Lot 1 Distance (Figma `13885:25033`) : option Distance sélectionnée, bouton GPS de 20. Recette iPhone du 07/12/2026 (Hermann :
- * « réduit la largeur du cadre distance uniquement pour que le titre "Mode" tienne sur une seule ligne ») : 88 (76 + 12), écart de 4
- * après le libellé. [101 (76 + 25), écart de 10 — remplacé.]
+ * « réduit la largeur du cadre distance uniquement pour que le titre "Mode" tienne sur une seule ligne » ; puis « le "e" de mode est
+ * encore sur la deuxième ligne, réduit encore les marges du bouton distance ») : 80 (76 + 4), écart de 2 après le libellé.
+ * [101 (76 + 25), écart de 10 ; puis 88, écart de 4 — remplacés.]
  */
-const DISTANCE_GPS_OPTION_EXTRA = 12;
+const DISTANCE_GPS_OPTION_EXTRA = 4;
 const DISTANCE_GPS_ICON_SIZE = 20;
 /** D-659 : bouton GPS de « Distance parcourue » — cible tactile de 44 autour d'un bouton de 28. */
 const RESULT_GPS_HIT_SLOP = { top: 8, bottom: 8, left: 8, right: 8 } as const;
@@ -5775,11 +5776,11 @@ const SHEET_ROW_SIDE_WIDTH = spacing[24] * 2 + FRAME_BORDER_WIDTH * 2 + GROUP_PA
 const PHASE_LABEL_CELL_RADIUS = 8;
 
 const styles = StyleSheet.create({
-  // Lot 1 Distance (Figma `13885:25033`) : libellé puis bouton GPS ; écart de 4 (recette du 07/12/2026, cadre réduit).
+  // Lot 1 Distance (Figma `13885:25033`) : libellé puis bouton GPS ; écart de 2 (recette du 07/12/2026, cadre réduit à 80).
   distanceOptionContent: {
     flexDirection: "row",
     alignItems: "center",
-    gap: 4,
+    gap: 2,
   },
   // D-659 (Figma `13911:25123`) : menu (valeur et chevron) puis bouton GPS, écart de 8.
   resultMeasureControl: {
