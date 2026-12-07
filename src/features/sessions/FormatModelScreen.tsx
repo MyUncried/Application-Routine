@@ -386,6 +386,8 @@ const SECONDS_KEYS: ReadonlySet<ModelAnswerKey> = new Set([
   "timeCapSeconds",
   "restBetweenRoundsSeconds",
   "recoveryBetweenSeconds",
+  // Décision de Hermann du 07/12/2026 (« C'est une récupération entre les blocs »).
+  "blockRecoverySeconds",
 ]);
 
 // ---------------------------------------------------------------------------
@@ -1340,7 +1342,8 @@ export function FormatModelScreen({ stage: initialStage, model: chosenModel, onC
           missing={missingNow || options.missing === true || (id === "intervalSeconds" && stage === "summary" && emomOverflow.length > 0) || (model === "DEATH_BY" && (id === "startRepetitions" || id === "increment") && numeric === null)}
           onChange={(entered) => {
             if (entered === null) {
-              if (id === "timeCapSeconds") setAnswers((current) => withAnswer(current, id, null));
+              // Décision de Hermann du 07/12/2026 (« C'est une récupération entre les blocs ») : case vidée — plus de récupération (« — »).
+              if (id === "timeCapSeconds" || id === "blockRecoverySeconds") setAnswers((current) => withAnswer(current, id, null));
               return;
             }
             setAnswers((current) => withAnswer(current, id, entered));
@@ -1463,7 +1466,18 @@ export function FormatModelScreen({ stage: initialStage, model: chosenModel, onC
   }, [setMovements, keyboardAlertHoldRef]);
 
   const rows = parameterRows();
-  const parametersEmpty = model !== "PROGRESSION" && Array.isArray(rows) && rows.filter((row) => row !== null && row !== false).length === 0;
+  /**
+   * Décision de Hermann du 07/12/2026 (« C'est une récupération entre les blocs ») : « À la fin d'un bloc de format, ou d'un
+   * exercice libre, il y a une ligne de récupération » ; pour tous les formats, « charge à l'utilisateur de l'utiliser ou pas ». Ligne
+   * « Récupération » en dernière ligne du cadre des paramètres (après la Durée totale, l'Exécution, etc.), au récapitulatif et dans le
+   * bloc déplié en place ; absente : « — », facultative (jamais à renseigner). Distincte de « Récupération entre les mouvements ».
+   */
+  // Recette du 29/11/2026 (lot 24, constat b) conservée : sans mouvement, pas de bloc, donc pas de ligne « Récupération » (À l'échec sans
+  // mouvement reste sans cadre de paramètres).
+  const blockRecoveryRow = (stage === "summary" || inline !== undefined) && movements.length > 0 ? stepRow("blockRecoverySeconds", t().rows.blockRecovery, { placeholder: t().dash, seconds: true, last: true }) : null;
+  // Décision de Hermann du 07/12/2026 (« C'est une récupération entre les blocs ») : la ligne « Récupération » suffit à montrer le cadre (À
+  // l'échec sans autre ligne). [Cadre masqué sans ligne de paramètre — remplacé le 07/12/2026.]
+  const parametersEmpty = model !== "PROGRESSION" && blockRecoveryRow === null && Array.isArray(rows) && rows.filter((row) => row !== null && row !== false).length === 0;
   // Complément du 5 novembre 2026 (Hermann), §12 : lignes posées au-dessus du tableau (nombre de séries, de tours, intervalle du Death by, durée de l'AMRAP),
   // les autres dans le cadre qui le suit.
   // For time sans questionnaire (15/11/2026) : carte des paramètres entière, puis les trois blocs (`ForTimeBlocks`), hors du cadre des
@@ -1759,7 +1773,8 @@ export function FormatModelScreen({ stage: initialStage, model: chosenModel, onC
       ? [answerFieldKey("startRepetitions"), answerFieldKey("increment"), ...(movements[0]!.values.loadOn === true ? [cellKey("load", 0)] : [])]
       : [];
   // Formats à tableau (15/11/2026) : lignes du cadre des paramètres (Progression : Pause comprise), puis cases du tableau.
-  const fieldOrder = [...rowFields, ...deathBySingleFields, ...cellOrder];
+  // Décision de Hermann du 07/12/2026 (« C'est une récupération entre les blocs ») : la ligne « Récupération » ferme le cadre des paramètres.
+  const fieldOrder = [...rowFields, ...(blockRecoveryRow !== null ? [answerFieldKey("blockRecoverySeconds")] : []), ...deathBySingleFields, ...cellOrder];
   const focusedAt = focusedCell === null ? -1 : fieldOrder.indexOf(focusedCell);
   // Recette iPhone du 16/11/2026 (Hermann, fmt-entree : « après le choix de l'unité, le focus doit aller directement sur le premier champ
   // éditable de la ligne ») : une fois la ligne rendue dans sa nouvelle unité, le clavier s'ouvre sur sa première case (Death by à un
@@ -2151,6 +2166,7 @@ export function FormatModelScreen({ stage: initialStage, model: chosenModel, onC
         >
           {rows}
           {progressionTail()}
+          {blockRecoveryRow}
         </Panel>
         )}
         {/* Hermann, 03/12/2026 (affichage, capture du Figma) : « Le cadre du tableau des mouvements doit avoir un liseré, sans changer le

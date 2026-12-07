@@ -193,7 +193,7 @@ describe("Progression (D-632)", () => {
     expect(texts.filter((item) => /^format-movements-head-/.test(item.id)).map((item) => item.text)).toEqual(["S1", "S2", "S3"]);
     expect(texts.filter((item) => item.id === "format-progression-0-1-load-focus-scale").map((item) => item.text)).toEqual(["(20 kg)"]);
     expect(texts.some((item) => /pause/i.test(item.id) || /Pause/.test(item.text))).toBe(false);
-    expect(texts.filter((item) => /^format-row-[a-zA-Z]+$/.test(item.id)).map((item) => item.text)).toEqual(["Nombre de séries", "Exécution", "Durée totale"]);
+    expect(texts.filter((item) => /^format-row-[a-zA-Z]+$/.test(item.id)).map((item) => item.text)).toEqual(["Nombre de séries", "Exécution", "Durée totale", "Récupération"]); // Décision de Hermann du 07/12/2026 (« C'est une récupération entre les blocs »). [Avant : sans « Récupération ».]
   });
 
   it("Variables : option choisie à droite ; colonnes Répétitions, Charge, Pause ; ni croix, ni déplacement de série", async () => {

@@ -116,6 +116,13 @@ export type ModelAnswers = {
   readonly recoveryBetweenSeconds?: number;
   readonly execution?: ModelExecution;
   /**
+   * Décision de Hermann du 07/12/2026 (« C'est une récupération entre les blocs ») : « Récupération », dernière ligne du cadre des
+   * paramètres de tout format — Récupération entre les blocs du circuit produit (`blockRecoverySeconds`), jouée une fois après le bloc
+   * entier ; un format construit en Exercice seul : Récupération de cet exercice. Absente ou `null` : aucune (aucune valeur par défaut,
+   * « — »), « charge à l'utilisateur de l'utiliser ou pas ».
+   */
+  readonly blockRecoverySeconds?: number | null;
+  /**
    * D-607 (D-572 point 6, Hermann, 25/11/2026 ; Formats § 9.9) : EMOM « Dans chaque intervalle » — intervalle de chaque tour, partagé
    * par les mouvements (réglé dans leur modale) ; absent : `intervalSeconds` pour chaque tour. Remis à zéro quand l'Intervalle du
    * questionnaire change (`withAnswer`).
@@ -233,6 +240,8 @@ const ANSWER_BOUNDS: Readonly<Record<ModelAnswerKey, { readonly min: number; rea
   timeCapSeconds: { min: MINUTE, max: 180 * MINUTE },
   restBetweenRoundsSeconds: { min: 0, max: 3600 },
   recoveryBetweenSeconds: { min: 0, max: 3600 },
+  // Décision de Hermann du 07/12/2026 (« C'est une récupération entre les blocs ») : bornes de `block_recovery_seconds` (migration 048).
+  blockRecoverySeconds: { min: 0, max: 5999 },
 };
 
 export function answerBounds(id: ModelAnswerKey): { readonly min: number; readonly max: number } {
@@ -920,8 +929,28 @@ export function buildModelElements(
   movements: readonly ModelMovement[],
   newId: () => string,
 ): readonly BuiltElement[] {
-  const built = buildFormatElements(key, answers, movements, newId);
-  // Récupération réglée dans la modale (16/11/2026) : celle du mouvement prime sur celle du Format.
+  return withBlockRecovery(withMovementRecoveries(buildFormatElements(key, answers, movements, newId), movements), answers);
+}
+
+/**
+ * Décision de Hermann du 07/12/2026 (« C'est une récupération entre les blocs ») : la réponse « Récupération » est posée sur le
+ * circuit produit (`blockRecoverySeconds`) ; un format construit en Exercice seul (un mouvement) : elle règle la Récupération de cet
+ * exercice, qui suit le bloc. Absente : éléments inchangés.
+ */
+function withBlockRecovery(built: readonly BuiltElement[], answers: ModelAnswers): readonly BuiltElement[] {
+  const seconds = answers.blockRecoverySeconds;
+  if (typeof seconds !== "number") return built;
+  return built.map((element): BuiltElement =>
+    element.kind === "EXERCISE"
+      ? { kind: "EXERCISE", exercise: { ...element.exercise, postActivityRecoverySeconds: seconds } }
+      : element.kind === "CIRCUIT"
+        ? { kind: "CIRCUIT", circuit: { ...element.circuit, blockRecoverySeconds: seconds } }
+        : element,
+  );
+}
+
+/** Récupération réglée dans la modale (16/11/2026) : celle du mouvement prime sur celle du Format. */
+function withMovementRecoveries(built: readonly BuiltElement[], movements: readonly ModelMovement[]): readonly BuiltElement[] {
   const recoveries = new Map(movements.flatMap((movement) => (movement.values.recovery !== undefined ? [[movement.exercise.id, movement.values.recovery] as const] : [])));
   if (recoveries.size === 0) return built;
   const recovered = (exercise: SessionDraftExercise): SessionDraftExercise => {

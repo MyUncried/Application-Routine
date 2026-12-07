@@ -701,6 +701,9 @@ export const fr = {
         recoveryBetweenSeconds: "Récupération entre les mouvements",
         // Complément du 5 novembre 2026 (§11) : « Récupération après le tour ». [« … après la paire » — remplacé.]
         recoveryAfterPair: "Récupération après le tour",
+        // Décision de Hermann du 07/12/2026 (« C'est une récupération entre les blocs ») : dernière ligne du cadre des paramètres de
+        // tout format — Récupération entre les blocs, jouée une fois après le bloc entier.
+        blockRecovery: "Récupération",
         // Complément du 5 novembre 2026 (§16) : ligne Charge d’un mouvement seul, sous Durée totale.
         load: "Charge",
         rest: "Repos",

@@ -307,6 +307,13 @@ export function modelStateOfCircuit(model: FormatModelKey, circuit: StructureCir
       ...(roles[index] === "BUY_IN" ? { buyIn: true as const } : roles[index] === "BUY_OUT" ? { buyOut: true as const } : {}),
     };
   });
+  // Décision de Hermann du 07/12/2026 (« C'est une récupération entre les blocs ») : ligne « Récupération » — valeur du circuit ; un
+  // format qui se construit en Exercice seul (un mouvement) : Récupération de cet exercice, quand elle est jouée (> 0). Sinon « — ».
+  if (typeof circuit.blockRecoverySeconds === "number") answers.blockRecoverySeconds = circuit.blockRecoverySeconds;
+  else if (exercises.length === 1 && buildModelElements(model, answers as ModelAnswers, movements, () => "reedit")[0]?.kind === "EXERCISE") {
+    const own = exercises[0]!.postActivityRecoverySeconds;
+    if (typeof own === "number" && own > 0) answers.blockRecoverySeconds = own;
+  }
   return { model, answers: answers as ModelAnswers, movements, variable };
 }
 
@@ -362,7 +369,10 @@ export function applyModelReedit(draft: SessionDraft, circuitId: string, opened:
   const builtCircuit = (elements: readonly StructureElement<SessionDraftExercise>[]) => (elements[0]?.kind === "CIRCUIT" ? elements[0].circuit : null);
   const beforeCircuit = builtCircuit(before);
   const afterCircuit = builtCircuit(after);
-  const shape = (item: StructureCircuit<unknown> | null) => (item === null ? null : { nature: item.nature, repeatCount: item.repeatCount, format: item.format ?? null });
+  // Décision de Hermann du 07/12/2026 (« C'est une récupération entre les blocs ») : la Récupération entre les blocs du circuit fait
+  // partie de la forme patchée (modification en place du bloc déplié).
+  const shape = (item: StructureCircuit<unknown> | null) =>
+    item === null ? null : { nature: item.nature, repeatCount: item.repeatCount, format: item.format ?? null, blockRecoverySeconds: item.blockRecoverySeconds ?? null };
   /*
    * Recette iPhone du 01/12/2026, constat « I » (Hermann : « Fort Time, deux mouvements en répétition, 3 tours, sauvegardé : ouverture,
    * suppression d'un mouvement, modification du nombre de tours sur la Page > le nombre de tours ne change pas ») — cause : un For time
@@ -378,6 +388,8 @@ export function applyModelReedit(draft: SessionDraft, circuitId: string, opened:
       nature: circuit.nature,
       repeatCount: state.answers.roundCount ?? 1,
       format: { key: "FOR_TIME", settings: { restBetweenRoundsSeconds: state.answers.restBetweenRoundsSeconds ?? 0, ...(cap === null ? {} : { timeCapSeconds: cap }) } },
+      // Décision de Hermann du 07/12/2026 (« C'est une récupération entre les blocs ») : For time d'un mouvement — portée par l'exercice.
+      blockRecoverySeconds: null,
     } as ReturnType<typeof shape>;
   };
   const circuitPatch = applyDelta(shape(circuit as StructureCircuit<unknown>), stateShape(opened, beforeCircuit), stateShape(edited, afterCircuit));
@@ -386,8 +398,11 @@ export function applyModelReedit(draft: SessionDraft, circuitId: string, opened:
     ...(circuitPatch === null ? {} : { nature: circuitPatch.nature, repeatCount: circuitPatch.repeatCount }),
     exercises: afterOrder,
   };
-  const { format: _format, ...withoutFormat } = nextCircuit;
-  const withFormat: StructureCircuit<string> = circuitPatch?.format ? { ...withoutFormat, format: circuitPatch.format } : withoutFormat;
+  const { format: _format, blockRecoverySeconds: _blockRecovery, ...withoutFormat } = nextCircuit;
+  // Décision de Hermann du 07/12/2026 (« C'est une récupération entre les blocs ») : valeur patchée (retirée par « — »).
+  const blockRecovery = circuitPatch === null ? (nextCircuit.blockRecoverySeconds ?? null) : (circuitPatch.blockRecoverySeconds ?? null);
+  const withoutFormatKept: StructureCircuit<string> = blockRecovery === null ? withoutFormat : { ...withoutFormat, blockRecoverySeconds: blockRecovery };
+  const withFormat: StructureCircuit<string> = circuitPatch?.format ? { ...withoutFormatKept, format: circuitPatch.format } : withoutFormatKept;
   const visit = (item: StructureCircuit<string>) => (item.id === circuitId ? withFormat : replaceNestedFormat(item, circuitId, () => withFormat));
   const exercises = [
     ...draft.exercises.filter((exercise) => !removed.has(exercise.id) && !afterById.has(exercise.id)),

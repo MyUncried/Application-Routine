@@ -616,16 +616,19 @@ describe("Formats à tableau — écran unique, sans questionnaire (décision de
     await open("TABATA");
     await pick("Squ", "mv-squats");
     await pick("Fen", "mv-fentes");
-    expect(rowOrder().slice(-3)).toEqual(["format-row-execution", "format-row-recoveryBetweenSeconds", "format-row-total"]);
+    // Décision de Hermann du 07/12/2026 (« C'est une récupération entre les blocs ») : « Récupération » (entre les blocs) en dernière ligne, après la Durée totale ; distincte de la Récupération entre les
+    // mouvements. [Avant : la Durée totale en dernière ligne.]
+    expect(rowOrder().slice(-4)).toEqual(["format-row-execution", "format-row-recoveryBetweenSeconds", "format-row-total", "format-row-blockRecoverySeconds"]);
     fireEvent.press(screen.getByTestId("format-execution-ALTERNATED"));
-    expect(rowOrder().slice(-2)).toEqual(["format-row-execution", "format-row-total"]);
+    expect(rowOrder().slice(-3)).toEqual(["format-row-execution", "format-row-total", "format-row-blockRecoverySeconds"]);
   });
 
   it.each(["INTERVALS_30_30", "HIIT", "PROGRESSION"] as const)("%s : Durée totale après Exécution", async (model) => {
     await open(model);
     await pick("Squ", "mv-squats");
     await pick("Fen", "mv-fentes");
-    expect(rowOrder().slice(-2)).toEqual(["format-row-execution", "format-row-total"]);
+    // Décision de Hermann du 07/12/2026 (« C'est une récupération entre les blocs »). [Avant : `slice(-2)` sans "format-row-blockRecoverySeconds".]
+    expect(rowOrder().slice(-3)).toEqual(["format-row-execution", "format-row-total", "format-row-blockRecoverySeconds"]);
   });
 
   it("Renforcement : plus de ligne « Nombre de séries » ; colonne Séries propre à chaque mouvement, durée totale recalculée ; Durée totale après Exécution", async () => {
@@ -633,7 +636,8 @@ describe("Formats à tableau — écran unique, sans questionnaire (décision de
     await pick("Squ", "mv-squats");
     await pick("Fen", "mv-fentes");
     expect(screen.queryByTestId("format-row-seriesCount")).toBeNull();
-    expect(rowOrder().slice(-2)).toEqual(["format-row-execution", "format-row-total"]);
+    // Décision de Hermann du 07/12/2026 (« C'est une récupération entre les blocs »). [Avant : `slice(-2)` sans "format-row-blockRecoverySeconds".]
+    expect(rowOrder().slice(-3)).toEqual(["format-row-execution", "format-row-total", "format-row-blockRecoverySeconds"]);
     expect(shown("series-0")).toBe("3");
     expect(shown("series-1")).toBe("3");
     // Pause connue : la durée totale (minimum estimé en Répétitions) dépend du nombre de pauses, donc du nombre de séries.

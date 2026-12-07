@@ -1138,7 +1138,8 @@ describe("FormatModelScreen", () => {
       await openedFormat();
       await pick("Squ", "mv-squats", "format-loop");
       await pick("Fen", "mv-fentes", "format-loop");
-      expect(rowIds()).toEqual(["roundCount", "timeCapSeconds", "execution"]);
+      // Décision de Hermann du 07/12/2026 (« C'est une récupération entre les blocs ») : ligne « Récupération » en dernière ligne du format. [Avant : sans "blockRecoverySeconds".]
+      expect(rowIds()).toEqual(["roundCount", "timeCapSeconds", "execution", "blockRecoverySeconds"]);
       expect(screen.getByTestId("format-row-execution")).toHaveTextContent(t.executions.ALTERNATED, { exact: false });
       expect(screen.getByTestId("format-row-roundCount")).toHaveTextContent(t.rows.roundCount, { exact: false });
       expect(screen.queryByTestId("format-row-restBetweenRoundsSeconds")).toBeNull();
