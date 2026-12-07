@@ -88,7 +88,7 @@ import {
   totalDurationRange,
   totalDurationRoundings,
 } from "@/domain/activities/executionCalculations";
-import { formatPhraseDuration, spokenDurations } from "@/domain/activities/durationFormat";
+import { formatPhraseDuration, formatPrimeDuration, spokenDurations } from "@/domain/activities/durationFormat";
 import { incrementCycleRounding, phaseCycleIssues, type PhaseCycleIssues } from "@/domain/activities/phaseCycleFit";
 import { formatLoadKg, loadToFill } from "@/domain/activities/exerciseLoad";
 import { plannedWorkOfParameters } from "@/domain/sessions/formatModels";
@@ -927,6 +927,12 @@ export function ExecutionParametersSheet({
   // D-608 (D-573 point 5) : page « Exercice libre » de la création, rendue dans l'écran hôte (sans `Modal`).
   // D-642 (03/12/2026) : le mode en place suit la page (aucune `Modal`), sauf l'en-tête et le défilement (voir `inlineMode`).
   const inlineMode = presentation === "inline";
+  // Audit Figma du 07/12/2026 (exercice libre déplié 13531:24738 / 13543:24368 / 13574:24318 ; D-627) : exercice libre déplié — Récupération sous le tableau des séries, puis « Paramètres avancés » repliable (De chaque
+  // côté, Cadence), replié par défaut. [Avant : cadres Côtés, Cadence et durée, puis Récupération, toujours visibles — remplacé en place
+  // pour l'exercice libre ; feuille et formats inchangés.]
+  // Exercice libre déplié : en place, hors format (ni départ rapide, ni porteur).
+  const advancedInline = inlineMode && (freeFormat || (quickFormatName === undefined && format === undefined));
+  const [advancedOpen, setAdvancedOpen] = useState(false);
   // Hermann, 03/12/2026 : « les lignes des paramètres des mouvements ne sont pas toutes de la même hauteur, il faut standardiser.
   // Notamment les dernières lignes "de chaque côté" et "récupération" » — en place (`frameless`), le cadre d'une valeur (± / pastille)
   // n'impose plus 44 : même hauteur que les autres lignes (30 + trait).
@@ -2984,7 +2990,14 @@ export function ExecutionParametersSheet({
       options={CADENCE_OPTIONS.map((option) => {
         const base =
           option === "OTHER" && cadenceCustomLabel !== null && !beepPending
-            ? { value: option, label: cadenceCustomLabel, accessibilityLabel: spokenDurations(`${t.cadenceOptions.OTHER}, ${cadenceCustomLabel}`) }
+            ? {
+                value: option,
+                // Audit Figma du 07/12/2026 (exercice libre 13543:24368) : « Autre · 4″ » dans l'exercice libre déplié (option élargie) ;
+                // feuille et formats inchangés (« 4″ », règle PRE-5).
+                label: advancedInline ? `${t.cadenceOptions.OTHER} · ${cadenceCustomLabel}` : cadenceCustomLabel,
+                ...(advancedInline ? { width: INLINE_OPTION_WIDTHS.wide } : {}),
+                accessibilityLabel: spokenDurations(`${t.cadenceOptions.OTHER}, ${cadenceCustomLabel}`),
+              }
             : // Accessibilité (08/11/2026 au soir) : « 1″ » lu « 1 seconde ».
               { value: option, label: t.cadenceOptions[option], accessibilityLabel: spokenDurations(t.cadenceOptions[option]) };
         if (option !== "OTHER" || !beepFieldShown) return base;
@@ -4137,6 +4150,8 @@ export function ExecutionParametersSheet({
                         onRemove={handleRemove}
                         removalActive={removalEnabled(surface)}
                         fixedRows={quickProgression}
+                        // Audit Figma du 07/12/2026 (exercice libre, séries variables 13531:24738) : Série | Répétitions | Charge | Pause, lignes « Série n » (poignée et croix conservées).
+                        figmaColumns={advancedInline}
                         onMove={(from, to) => updateInTable(moveRow(keyboard.flush(draft), from, to))}
                         onDraggingChange={(dragging) => {
                           setIsDraggingRow(dragging);
@@ -4178,6 +4193,8 @@ export function ExecutionParametersSheet({
                             </Text>
                           </View>
                         ))}
+                        {/* Audit Figma du 07/12/2026 (exercice libre, séries identiques 13543:24368) : place de la croix inactive en fin de ligne. */}
+                        {advancedInline ? <View style={tableStyles.removeColumn} /> : null}
                       </View>
                       <View style={[styles.formatUniformLine, styles.formatTableRow, styles.formatUniformValues]} testID="execution-sheet-uniform-table-row">
                         <View style={styles.formatUniformColumn}>
@@ -4198,6 +4215,17 @@ export function ExecutionParametersSheet({
                         <View style={styles.formatUniformColumn}>
                           {scalarField("pause", { display: pauseLabel(effectiveFirst.pauseSeconds), accessibilityLabel: t.pause, inTable: true, testID: "execution-sheet-pause" })}
                         </View>
+                        {/* Audit Figma du 07/12/2026 (exercice libre, séries identiques 13543:24368) : croix inactive en fin de ligne (une seule ligne : rien à retirer). */}
+                        {advancedInline ? (
+                          <RemoveRowButton
+                            accessibilityLabel={t.removeRow.replace("{n}", "1")}
+                            closesFieldHint={t.removeRowClosesFieldHint}
+                            disabled
+                            active={false}
+                            onPress={() => undefined}
+                            testID="execution-sheet-uniform-remove"
+                          />
+                        ) : null}
                       </View>
                     </FadeView>
                   ) : null}
@@ -4319,6 +4347,45 @@ export function ExecutionParametersSheet({
                   )}
                 </SheetMotionView>
 
+                {/* Audit Figma du 07/12/2026 (exercice libre déplié 13531:24738 / 13543:24368 / 13574:24318 ; D-627) : Récupération juste sous le tableau, puis la ligne « Paramètres avancés ». */}
+                {advancedInline && recoveryShown ? (
+                  <SheetMotionView appear={false} style={frameStyle("recovery")} testID="execution-sheet-frame-recovery">
+                    {frameDivider("recovery")}
+                    {recoveryRow}
+                  </SheetMotionView>
+                ) : null}
+                {advancedInline ? (
+                  <View style={frameStyle("sides")} testID="execution-sheet-frame-advanced">
+                    <Row
+                      label={t.advancedParameters}
+                      labelAccessory={
+                        <DisclosureControl
+                          expanded={advancedOpen}
+                          onPress={() => setAdvancedOpen((open) => !open)}
+                          framed={false}
+                          accessibilityLabel={advancedOpen ? t.hideAdvancedParameters : t.showAdvancedParameters}
+                          testID="execution-sheet-advanced-disclosure"
+                        />
+                      }
+                      testID="execution-sheet-row-advanced"
+                    >
+                      {advancedOpen ? null : (
+                        <Text style={styles.advancedSummary} numberOfLines={1} testID="execution-sheet-advanced-summary">
+                          {[
+                            bilateral ? t.sideModeRow : null,
+                            draft.cadenceBeepIntervalSeconds !== null && draft.cadenceBeepIntervalSeconds > 0
+                              ? `${t.cadence.toLowerCase()} ${formatPrimeDuration(draft.cadenceBeepIntervalSeconds)}`
+                              : null,
+                          ]
+                            .filter((part) => part !== null)
+                            .join(" · ") || t.unset}
+                        </Text>
+                      )}
+                    </Row>
+                  </View>
+                ) : null}
+                {!advancedInline || advancedOpen ? (
+                <>
                 {/* Cadre Côtés : Changement de côté (portant l'Enchainement, RC-6), Pause entre
                     les côtés. PRE-5 story 2.5 (AC1, AC2 ; Figma `9230:19534`) : lignes non
                     indentées (marge 12, comme le cadre Séries), libellés Regular 12, lignes de 44. */}
@@ -4387,6 +4454,8 @@ export function ExecutionParametersSheet({
                 </SheetMotionView>
 
                 {cadenceFrame}
+                </>
+                ) : null}
 
                 {/* PRE-9 — bloc 6 « Récupération » (ordre de Hermann du 01/11/2026, point 2 ; CE-UI-10
                     ligne 14 ; ch07 « Récupération de l'Exercice et défauts du Profil ») : seule ligne
@@ -4394,7 +4463,7 @@ export function ExecutionParametersSheet({
                     la ligne sur iOS, en ligne ailleurs, comme Durée de l'exercice). Exercice de
                     Séance seulement. `revealSignals` défile jusqu'au bas du contenu : ce cadre suit
                     Cadence et durée, dont Compte à rebours et Fin restent au-dessus de lui. */}
-                {recoveryShown ? (
+                {recoveryShown && !advancedInline ? (
                   <SheetMotionView
                     appear={false}
                     onLayout={trackFrame("recovery")}
@@ -4499,7 +4568,10 @@ function VariableTable({
   cell,
   activeRow = null,
   fixedRows = false,
+  figmaColumns = false,
 }: {
+  /** Audit Figma du 07/12/2026 (exercice libre, séries variables 13531:24738) : exercice libre déplié — en-tête « Série », lignes « Série n », Charge avant Pause. */
+  figmaColumns?: boolean;
   /**
    * D-632 (Hermann, 04/12/2026) : Progression — nombre de séries commun au format : ni croix, ni déplacement de série ; colonnes
    * Répétitions, Charge, Pause. Défaut faux : rendu inchangé.
@@ -4557,7 +4629,7 @@ function VariableTable({
       <SheetMotionGroupMount>
       <View style={formatLook ? [tableStyles.header, styles.formatTableHead] : tableStyles.header} testID="execution-sheet-table-header">
         {/* Audit Figma du 07/12/2026 (Progression 13844:24930) : Progression — en-tête « Série » au-dessus des libellés « Série n ». */}
-        {fixedRows ? (
+        {fixedRows || figmaColumns ? (
           <View style={[tableStyles.headerLead, { width: TABLE_LABELLED_LEAD_WIDTH, justifyContent: "center" }]}>
             <Text style={formatLook ? [tableStyles.columnHeader, tableHeadTextStyle, { textAlign: "left" }] : [tableStyles.columnHeader, { textAlign: "left" }]} testID="execution-sheet-table-header-series">
               {t.seriesColumn}
@@ -4575,7 +4647,7 @@ function VariableTable({
         ) : (
           <View style={tableStyles.emptyCell} />
         )}
-        {withPause && !fixedRows ? (
+        {withPause && !fixedRows && !figmaColumns ? (
           <>
             <View style={tableStyles.cellGap} />
             <Text style={formatLook ? [tableStyles.columnHeader, tableHeadTextStyle] : tableStyles.columnHeader} testID="execution-sheet-table-header-pause">
@@ -4589,7 +4661,7 @@ function VariableTable({
         <Text style={formatLook ? [tableStyles.columnHeader, tableHeadTextStyle] : tableStyles.columnHeader} testID="execution-sheet-table-header-load">
           {t.columns.load}
         </Text>
-        {withPause && fixedRows ? (
+        {withPause && (fixedRows || figmaColumns) ? (
           <>
             <View style={tableStyles.cellGap} />
             <Text style={formatLook ? [tableStyles.columnHeader, tableHeadTextStyle] : tableStyles.columnHeader} testID="execution-sheet-table-header-pause">
@@ -4629,6 +4701,7 @@ function VariableTable({
               withPause={withPause}
               formatLook={formatLook}
               fixedRows={fixedRows}
+              figmaColumns={figmaColumns}
             />
           </Fragment>
         );
@@ -4662,9 +4735,12 @@ function SeriesTableRow({
   withPause,
   formatLook = false,
   fixedRows = false,
+  figmaColumns = false,
 }: {
   /** D-632 : Progression — ligne non déplaçable, sans croix, Charge avant Pause. */
   fixedRows?: boolean;
+  /** Audit Figma du 07/12/2026 (exercice libre, séries variables 13531:24738) : « Série n », Charge avant Pause, ligne déplaçable avec sa croix. */
+  figmaColumns?: boolean;
   /** Hermann, 03/12/2026 : exercice déplié — ligne au retrait et au séparateur du tableau du format déplié. */
   formatLook?: boolean;
   index: number;
@@ -4712,7 +4788,7 @@ function SeriesTableRow({
         leadGap={withPause}
         movable={!fixedRows}
         // Audit Figma du 07/12/2026 (Progression 13844:24930) : Progression (lignes figées) — « Série n », sans poignée (D-632).
-        labelled={fixedRows}
+        labelled={fixedRows || figmaColumns}
         handleHidden={fixedRows}
         {...(formatLook ? { style: styles.formatTableRow } : {})}
       >
@@ -4724,7 +4800,7 @@ function SeriesTableRow({
         ) : (
           <View style={tableStyles.emptyCell} />
         )}
-        {withPause && !fixedRows ? (
+        {withPause && !fixedRows && !figmaColumns ? (
           <>
             <View style={tableStyles.cellGap} />
             <View style={styles.tableCellSlot} testID={`${testID}-pause-cell`}>
@@ -4738,7 +4814,7 @@ function SeriesTableRow({
         <View style={styles.tableCellSlot} testID={`${testID}-load-cell`}>
           {cell("load")}
         </View>
-        {withPause && fixedRows ? (
+        {withPause && (fixedRows || figmaColumns) ? (
           <>
             <View style={tableStyles.cellGap} />
             <View style={styles.tableCellSlot} testID={`${testID}-pause-cell`}>
@@ -5955,6 +6031,8 @@ const styles = StyleSheet.create({
   },
   // Recette du 08/11/2026 au soir : message du dépassement EMOM sous le cadre Séries, sans cadre.
   // Message court de la Durée refusée (même texte et même place, sous le cadre, que l'écran du Format).
+  // Audit Figma du 07/12/2026 (13531:24738) : résumé de la ligne « Paramètres avancés » repliée.
+  advancedSummary: { ...type.parametersText, color: colors.textSecondary, flexShrink: 1, textAlign: "right" },
   durationRefusedNote: {
     ...type.parametersText,
     color: colors.textSecondary,

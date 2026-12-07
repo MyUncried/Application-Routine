@@ -2,7 +2,7 @@ import { describe, expect, it, jest } from "@jest/globals";
 import { act, fireEvent, render, screen } from "@testing-library/react-native";
 import { useLayoutEffect, useMemo, useState, type ReactNode } from "react";
 
-import { durationParameters } from "@/domain/activities/testing/executionParametersFixtures";
+import { durationParameters, variableParameters } from "@/domain/activities/testing/executionParametersFixtures";
 import { appendModelToDraft, buildModelElements, initialAnswers, initialMovementValues, type FormatModelKey } from "@/domain/sessions/formatModels";
 import { createEmptyDraft, createExerciseDraft, type SessionDraft, type SessionDraftExercise } from "@/domain/sessions/SessionDraft";
 import { structureCircuits } from "@/domain/sessions/structure";
@@ -218,5 +218,94 @@ describe("Écran 11 — Format For time déplié (13677:24309)", () => {
     fireEvent.press(screen.getByTestId(`composition-layout-circuit-${cardId}-format-card-row`, hidden));
     await act(async () => undefined);
     expect(textsOf(screen.getByTestId("format-inline", hidden)).map((item) => item.text)).toContain("Temps limite (optionnel)");
+  });
+});
+
+describe("Écrans 4 à 6 — Exercice libre déplié (13531:24738 / 13543:24368 / 13574:24318 ; D-627)", () => {
+  it("Récupération sous le tableau des séries, puis « Paramètres avancés » replié ; dépliés : De chaque côté et Cadence", async () => {
+    let n = 0;
+    const newId = () => `x${++n}`;
+    const free = { ...exercise("e1"), postActivityRecoverySeconds: 30 };
+    const draft = appendModelToDraft({ ...createEmptyDraft(), name: "Séance" } as SessionDraft, [{ kind: "EXERCISE", exercise: free }], newId);
+    render(
+      <TestSafeAreaProvider>
+        <ActivityDefinitionServiceContext.Provider value={activityDefinitionService}>
+          <ReferentialServiceContext.Provider value={referentialService}>
+            <DraftHost initial={draft}>
+              <CompositionScreen />
+            </DraftHost>
+          </ReferentialServiceContext.Provider>
+        </ActivityDefinitionServiceContext.Provider>
+      </TestSafeAreaProvider>,
+    );
+    await act(async () => undefined);
+    await act(async () => {
+      fireEvent.press(screen.getByTestId("composition-exercise-row-e1"));
+    });
+    const expanded = screen.getByTestId("composition-exercise-expanded-e1", hidden);
+    const ids = expanded.findAll((node) => typeof node.props.testID === "string").map((node) => node.props.testID as string);
+    const at = (id: string) => ids.indexOf(id);
+    expect(at("execution-sheet-frame-series")).toBeGreaterThanOrEqual(0);
+    expect(at("execution-sheet-frame-recovery")).toBeGreaterThan(at("execution-sheet-frame-series"));
+    expect(at("execution-sheet-row-advanced")).toBeGreaterThan(at("execution-sheet-frame-recovery"));
+    expect(at("execution-sheet-row-side")).toBe(-1);
+    expect(at("execution-sheet-row-beep")).toBe(-1);
+    await act(async () => {
+      fireEvent.press(screen.getByLabelText("Afficher les paramètres avancés", hidden));
+    });
+    expect(screen.getByTestId("execution-sheet-row-side", hidden)).toBeTruthy();
+    expect(screen.getByTestId("execution-sheet-row-beep", hidden)).toBeTruthy();
+  });
+});
+
+describe("Écran 4 — Exercice libre déplié, séries variables (13531:24738)", () => {
+  it("tableau : « Série » | Répétitions | Charge | Pause ; lignes « Série n »", async () => {
+    let n = 0;
+    const newId = () => `v${++n}`;
+    const free = { ...exercise("e1"), executionParameters: variableParameters({ mode: "REPETITIONS", rows: [[10, 60], [12, 60], [14, 90]] }) };
+    const draft = appendModelToDraft({ ...createEmptyDraft(), name: "Séance" } as SessionDraft, [{ kind: "EXERCISE", exercise: free }], newId);
+    render(
+      <TestSafeAreaProvider>
+        <ActivityDefinitionServiceContext.Provider value={activityDefinitionService}>
+          <ReferentialServiceContext.Provider value={referentialService}>
+            <DraftHost initial={draft}>
+              <CompositionScreen />
+            </DraftHost>
+          </ReferentialServiceContext.Provider>
+        </ActivityDefinitionServiceContext.Provider>
+      </TestSafeAreaProvider>,
+    );
+    await act(async () => undefined);
+    await act(async () => {
+      fireEvent.press(screen.getByTestId("composition-exercise-row-e1"));
+    });
+    const header = textsOf(screen.getByTestId("execution-sheet-table-header", hidden)).map((item) => item.text);
+    expect(header).toEqual(["Série", "Répétitions", "Charge", "Pause"]);
+    expect(screen.getAllByText(/^Série [123]$/, hidden).length).toBe(3);
+  });
+});
+
+describe("Écran 5 — Exercice libre déplié, séries identiques (13543:24368)", () => {
+  it("tableau d'une ligne terminé par une croix inactive", async () => {
+    let n = 0;
+    const newId = () => `u${++n}`;
+    const draft = appendModelToDraft({ ...createEmptyDraft(), name: "Séance" } as SessionDraft, [{ kind: "EXERCISE", exercise: exercise("e1") }], newId);
+    render(
+      <TestSafeAreaProvider>
+        <ActivityDefinitionServiceContext.Provider value={activityDefinitionService}>
+          <ReferentialServiceContext.Provider value={referentialService}>
+            <DraftHost initial={draft}>
+              <CompositionScreen />
+            </DraftHost>
+          </ReferentialServiceContext.Provider>
+        </ActivityDefinitionServiceContext.Provider>
+      </TestSafeAreaProvider>,
+    );
+    await act(async () => undefined);
+    await act(async () => {
+      fireEvent.press(screen.getByTestId("composition-exercise-row-e1"));
+    });
+    const cross = screen.getByTestId("execution-sheet-uniform-remove", hidden);
+    expect(cross.props.accessibilityState).toMatchObject({ disabled: true });
   });
 });

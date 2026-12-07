@@ -200,6 +200,9 @@ export const executionParameters: Widen<typeof frExecutionParameters> = {
     // Changement de côté s’intitule « De chaque côté », sur une ligne (même texte pour le nom
     // accessible du segmenté, comme « Séries », RC-17). Le concept reste Changement de côté.
     sideModeRow: "Each side",
+    advancedParameters: "Advanced settings",
+    showAdvancedParameters: "Show advanced settings",
+    hideAdvancedParameters: "Hide advanced settings",
     sideModeChoices: { WITH: "With", WITHOUT: "Without" },
     // PRE-5 story 2.5 (FR-17, D-431) ; recette du 19/10 (RC-6) : plus de ligne « Enchainement » ;
     // l’option Avec porte la notation et ouvre le menu des deux notations, nommé « Enchainement » ;

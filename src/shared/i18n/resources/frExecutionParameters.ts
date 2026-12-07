@@ -208,6 +208,10 @@ export const executionParameters = {
     // Changement de côté s’intitule « De chaque côté », sur une ligne (même texte pour le nom
     // accessible du segmenté, comme « Séries », RC-17). Le concept reste Changement de côté.
     sideModeRow: "De chaque côté",
+    // Audit Figma du 07/12/2026 (exercice libre déplié 13531:24738 / 13543:24368 / 13574:24318 ; D-627) : groupe repliable de l'exercice libre déplié.
+    advancedParameters: "Paramètres avancés",
+    showAdvancedParameters: "Afficher les paramètres avancés",
+    hideAdvancedParameters: "Masquer les paramètres avancés",
     sideModeChoices: { WITH: "Avec", WITHOUT: "Sans" },
     // PRE-5 story 2.5 (FR-17, D-431) ; recette du 19/10 (RC-6) : plus de ligne « Enchainement » ;
     // l’option Avec porte la notation et ouvre le menu des deux notations, nommé « Enchainement » ;
