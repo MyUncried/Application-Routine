@@ -2941,7 +2941,9 @@ export function ExecutionParametersSheet({
       !showVariableTable &&
       !noPauseRow &&
       uniformTargetShown &&
-      (effective.mode === "DURATION" || effective.mode === "REPETITIONS") &&
+      // Recette iPhone du 07/12/2026 (Hermann : « En mode Distance le tableau des séries disparaît, pourquoi ? ») : tout Mode renseigné,
+      // Distance comprise. [Durée ou Répétitions seulement — oubli de la revue des modes du lot 1, corrigé.]
+      effective.mode !== null &&
       !freeFormat &&
       format === undefined &&
       quickFormatName === undefined &&

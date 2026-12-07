@@ -42,7 +42,7 @@ function params(overrides: Partial<ExecutionParametersInput> = {}): ExecutionPar
   };
 }
 
-function renderSheet(parent: ExecutionParametersInput = params(), unitSystem: "METRIC" | "IMPERIAL" = "METRIC", withDistance = true) {
+function renderSheet(parent: ExecutionParametersInput = params(), unitSystem: "METRIC" | "IMPERIAL" = "METRIC", withDistance = true, inline = false) {
   const onApply = jest.fn<(value: ExecutionParameters) => void>();
   const onNotice = jest.fn<(message: string) => void>();
   render(
@@ -52,6 +52,7 @@ function renderSheet(parent: ExecutionParametersInput = params(), unitSystem: "M
         profileSideRecoverySecondsDefault={10}
         exerciseSignals="absent"
         {...(withDistance ? { distance: { unitSystem, onNotice } } : {})}
+        {...(inline ? { presentation: "inline" as const, frameless: true, formatLook: true } : {})}
         onApply={onApply}
         onCancel={() => undefined}
       />
@@ -85,6 +86,15 @@ describe("option Distance du Mode (D-656, D-658)", () => {
     fireEvent.press(get("execution-sheet-mode-control-DISTANCE"));
     expect(query("execution-sheet-mode-gps-on")).not.toBeNull();
     expect(onNotice).toHaveBeenLastCalledWith("GPS activé : distance mesurée par le téléphone");
+  });
+});
+
+describe("exercice libre déplié en place (Composition)", () => {
+  it("séries identiques en Distance : le tableau « Séries | Distance | Charge | Pause » reste affiché, avec « 400 m » (recette du 07/12/2026)", () => {
+    renderSheet(params({ mode: "DISTANCE", distance: { unit: "m", measurement: "GPS" }, series: { kind: "UNIFORM", count: 3, target: numberTarget(400 * M), pauseSeconds: 45, loadKg: 0, workPhases: [] } }), "METRIC", true, true);
+    expect(query("execution-sheet-uniform-table")).not.toBeNull();
+    expect(screen.getAllByText("Distance", hidden).length).toBeGreaterThan(0);
+    expect(String(get("execution-sheet-target-value").props.children)).toBe("400 m");
   });
 });
 
@@ -169,7 +179,7 @@ describe("« Mesure du résultat » (D-659, CE-DIST-02)", () => {
 
   it("en Durée à l'objectif seulement (ni à l'échec, ni en Répétitions, ni hors exercice libre) ; « Aucune » par défaut", () => {
     renderSheet(timed(uniform("NUMBER")));
-    expect(String(get("execution-sheet-result-measure-value").props.children)).toBe("Aucune");
+    expect(String(get("execution-sheet-result-measure-value").props.children)).toBe("Aucun");
     screen.unmount();
     renderSheet(timed(uniform("FAILURE")));
     expect(query("execution-sheet-row-result-measure")).toBeNull();

@@ -71,7 +71,8 @@ export const executionParameters = {
       unitSpoken: "Unité : {unit}. Toucher pour changer d’unité",
       // Recette iPhone du 07/12/2026 (Hermann : « Remplacer "Mesure du résultat" par "Résultat mesuré" ») ; D-666 (3). [« Mesure du résultat » — remplacé.]
       resultMeasure: "Résultat mesuré",
-      resultMeasures: { NONE: "Aucune", REPETITIONS: "Nombre de répétitions", DISTANCE: "Distance parcourue" },
+      // Recette iPhone du 07/12/2026 (Hermann : « Remplacer "Aucune" par "Aucun" », avec « Résultat mesuré »). [« Aucune » — remplacé.]
+      resultMeasures: { NONE: "Aucun", REPETITIONS: "Nombre de répétitions", DISTANCE: "Distance parcourue" },
     },
     unset: "—",
     // PRE-4 story 3.8 (AC2, AC4, FR-22-08, H23) : annonce VoiceOver d’une valeur affichée
