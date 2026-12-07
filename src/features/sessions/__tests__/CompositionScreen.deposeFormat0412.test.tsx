@@ -15,7 +15,6 @@ import { ActivityDefinitionServiceContext } from "@/features/activities/Activity
 import type { ReferentialService } from "@/features/reference-data/ReferentialService";
 import { ReferentialServiceContext } from "@/features/reference-data/ReferentialServiceContext";
 import { CompositionScreen } from "@/features/sessions/CompositionScreen";
-import { formatModelColors } from "@/features/sessions/FormatsWindow";
 import { SessionDraftContext, type SessionDraftContextValue, type SessionDraftUpdate } from "@/features/sessions/SessionDraftContext";
 import { TestSafeAreaProvider } from "@/shared/ui/TestSafeAreaProvider";
 
@@ -204,7 +203,55 @@ describe("Écart h et remarque c (04/12/2026) — exercice déplacé près d'une
     expect(order()).toEqual(["fa[m1]", "e1"]);
   });
 
-  it("arrêt de e1 sur la carte : elle s'ouvre en cartes de mouvements ; refermée après le geste", async () => {
+  /*
+   * D-649 (décision de Hermann du 07/12/2026, recette r0412-format-ouvert : « Ce déplacement ne marche pas bien : décision de ne plus
+   * autoriser de déplacement d'un exercice libre dans un format, et inversement, d'un format vers un exercice libre, ou d'un format vers
+   * un autre format. ») : la carte de format ne s'ouvre plus à l'arrêt d'une carte et l'exercice n'y entre jamais. [Avant (remarque c du
+   * 04/12/2026 ; lot 51 du 06/12/2026) — remplacés le 07/12/2026, tests d'origine conservés ci-dessous en commentaire :
+   *   it("arrêt de e1 sur la carte : elle s'ouvre en cartes de mouvements ; refermée après le geste", async () => {
+   *     await renderComposition(draft());
+   *     measureAll();
+   *     expect(screen.queryByTestId("composition-layout-circuit-fa-exercises", hidden)).toBeNull();
+   *     const card = screen.getByTestId("composition-activity-e1", hidden);
+   *     fireEvent(card, "touchStart", { nativeEvent: { pageX: 100, pageY: 40 } });
+   *     fireEvent(screen.getByTestId("composition-exercise-row-e1"), "longPress");
+   *     fireEvent(card, "responderMove", { nativeEvent: { pageX: 100, pageY: 140 } });
+   *     await act(async () => {
+   *       await new Promise((resolve) => setTimeout(resolve, 650));
+   *     });
+   *     expect(screen.queryByTestId("composition-layout-circuit-fa-exercises", hidden)).not.toBeNull();
+   *     fireEvent(card, "touchEnd", { nativeEvent: { pageX: 100, pageY: 140, touches: [] } });
+   *     await act(async () => {
+   *       await new Promise((resolve) => setTimeout(resolve, 900));
+   *     });
+   *     expect(screen.queryByTestId("composition-layout-circuit-fa-exercises", hidden)).toBeNull();
+   *   });
+   *
+   *   // Lot 51 du 06/12/2026 (r0412-format-ouvert, KO : « La carte du format ne s'ouvre pas, mais les exercices du format sortent de la
+   *   // carte […] il faut ouvrir le format pour afficher les cartes avec l'exercice inséré »).
+   *   it("ouverte pour la dépose, la carte a l'aplat du format (mouvements dans la carte) ; e1 déposé dedans : format laissé déplié", async () => {
+   *     await renderComposition(draft());
+   *     measureAll();
+   *     const surface = () => StyleSheet.flatten(screen.getByTestId("composition-layout-circuit-fa-surface", hidden).props.style) as { backgroundColor?: string };
+   *     expect(surface().backgroundColor).toBeUndefined();
+   *     const card = screen.getByTestId("composition-activity-e1", hidden);
+   *     fireEvent(card, "touchStart", { nativeEvent: { pageX: 100, pageY: 40 } });
+   *     fireEvent(screen.getByTestId("composition-exercise-row-e1"), "longPress");
+   *     fireEvent(card, "responderMove", { nativeEvent: { pageX: 100, pageY: 140 } });
+   *     await act(async () => {
+   *       await new Promise((resolve) => setTimeout(resolve, 650));
+   *     });
+   *     expect(surface().backgroundColor).toBe(formatModelColors("AMRAP").background);
+   *     fireEvent(card, "touchEnd", { nativeEvent: { pageX: 100, pageY: 140, touches: [] } });
+   *     await act(async () => {
+   *       await new Promise((resolve) => setTimeout(resolve, 900));
+   *     });
+   *     expect(order()).toEqual(["fa[m1,e1]"]);
+   *     expect(screen.queryByTestId("composition-layout-circuit-fa-format-card-expanded", hidden)).not.toBeNull();
+   *   });
+   * ]
+   */
+  it("D-649 — arrêt de e1 sur la carte puis lâcher : la carte ne s'ouvre pas, e1 n'entre pas, le format reste une carte", async () => {
     await renderComposition(draft());
     measureAll();
     expect(screen.queryByTestId("composition-layout-circuit-fa-exercises", hidden)).toBeNull();
@@ -215,35 +262,15 @@ describe("Écart h et remarque c (04/12/2026) — exercice déplacé près d'une
     await act(async () => {
       await new Promise((resolve) => setTimeout(resolve, 650));
     });
-    expect(screen.queryByTestId("composition-layout-circuit-fa-exercises", hidden)).not.toBeNull();
-    fireEvent(card, "touchEnd", { nativeEvent: { pageX: 100, pageY: 140, touches: [] } });
-    await act(async () => {
-      await new Promise((resolve) => setTimeout(resolve, 900));
-    });
+    // Aucune ouverture pendant le glisser : ni cartes de mouvements, ni aplat du format.
     expect(screen.queryByTestId("composition-layout-circuit-fa-exercises", hidden)).toBeNull();
-  });
-
-  // Lot 51 du 06/12/2026 (r0412-format-ouvert, KO : « La carte du format ne s'ouvre pas, mais les exercices du format sortent de la
-  // carte […] il faut ouvrir le format pour afficher les cartes avec l'exercice inséré »).
-  it("ouverte pour la dépose, la carte a l'aplat du format (mouvements dans la carte) ; e1 déposé dedans : format laissé déplié", async () => {
-    await renderComposition(draft());
-    measureAll();
-    const surface = () => StyleSheet.flatten(screen.getByTestId("composition-layout-circuit-fa-surface", hidden).props.style) as { backgroundColor?: string };
-    expect(surface().backgroundColor).toBeUndefined();
-    const card = screen.getByTestId("composition-activity-e1", hidden);
-    fireEvent(card, "touchStart", { nativeEvent: { pageX: 100, pageY: 40 } });
-    fireEvent(screen.getByTestId("composition-exercise-row-e1"), "longPress");
-    fireEvent(card, "responderMove", { nativeEvent: { pageX: 100, pageY: 140 } });
-    await act(async () => {
-      await new Promise((resolve) => setTimeout(resolve, 650));
-    });
-    expect(surface().backgroundColor).toBe(formatModelColors("AMRAP").background);
+    expect((StyleSheet.flatten(screen.getByTestId("composition-layout-circuit-fa-surface", hidden).props.style) as { backgroundColor?: string }).backgroundColor).toBeUndefined();
     fireEvent(card, "touchEnd", { nativeEvent: { pageX: 100, pageY: 140, touches: [] } });
     await act(async () => {
       await new Promise((resolve) => setTimeout(resolve, 900));
     });
-    expect(order()).toEqual(["fa[m1,e1]"]);
-    expect(screen.queryByTestId("composition-layout-circuit-fa-format-card-expanded", hidden)).not.toBeNull();
+    expect(order()).toEqual(["fa[m1]", "e1"]);
+    expect(screen.queryByTestId("composition-layout-circuit-fa-format-card-expanded", hidden)).toBeNull();
   });
 });
 

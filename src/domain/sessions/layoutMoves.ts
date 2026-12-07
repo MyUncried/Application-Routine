@@ -46,6 +46,7 @@ import { duplicateActivity } from "./composition";
 import { circuitOfExercise, currentLayout, nestedFormatEntry, settleLayoutCircuitMembership, withLayout, type LayoutCircuitMembershipSettlement } from "./layoutOperations";
 import { memberRemovalBlock, zonesOrdered } from "./circuitRoles";
 import { circuitRoleOf, isSinglePassage, type CircuitRole } from "./formats";
+import { isFormatModelKey } from "./formatModels";
 import {
   analyzeLayoutStopPoints,
   isLayoutStopPointAllowed,
@@ -66,6 +67,7 @@ import {
   sameLayout,
   separatorsOfDraft,
   withSettledStopPoints,
+  type LayoutContainerRef,
   type LayoutDestination,
   type LayoutItemRef,
 } from "./layoutTree";
@@ -116,7 +118,25 @@ export type LayoutItemMoveRefusal =
   | "AMRAP_LAST_REPETITIONS"
   | "MEMBER_LIMIT"
   /** Réponse de Hermann du 08/11/2026 : un membre d'un Superset à deux ne sort pas (`memberRemovalBlock`). */
-  | "MEMBER_MINIMUM";
+  | "MEMBER_MINIMUM"
+  /**
+   * D-649 (décision de Hermann du 07/12/2026, recette r0412-format-ouvert) : « Ce déplacement ne marche pas bien : décision de ne plus autoriser de déplacement d'un exercice libre dans un format, et inversement, d'un format vers un exercice libre, ou d'un format vers un autre format. » — un exercice n'entre pas dans une carte de
+   * format et n'en sort pas (`formatCrossing`).
+   */
+  | "FORMAT_CROSSING";
+
+/**
+ * D-649 (Hermann, 07/12/2026) : « Ce déplacement ne marche pas bien : décision de ne plus autoriser de déplacement d'un exercice libre dans un format, et inversement, d'un format vers un exercice libre, ou d'un format vers un autre format. » Carte de format = Circuit d'un modèle de format (`originModel`, D-642). Vrai si l'exercice
+ * `exerciseId` passerait d'un exercice libre (ou d'un Circuit de l'utilisateur) à une carte de format, d'une carte de format à
+ * l'extérieur, ou d'une carte de format à une autre. Le déplacement des cartes entières (format, circuit, cycle) n'est pas concerné ;
+ * le réordonnancement à l'intérieur d'une même carte non plus.
+ */
+export function formatCrossing<E>(layout: Pick<SessionStructure<E>, "elements">, idOf: (exercise: E) => string, exerciseId: string, destination: LayoutContainerRef): boolean {
+  const circuits = structureCircuits(layout);
+  const formatCard = (id: string | null) => (id !== null && isFormatModelKey(circuits.find((circuit) => circuit.id === id)?.originModel ?? null) ? id : null);
+  const from = circuits.find((circuit) => circuit.exercises.some((exercise) => idOf(exercise) === exerciseId))?.id ?? null;
+  return formatCard(from) !== formatCard(destination.kind === "CIRCUIT" ? destination.id : null);
+}
 
 /**
  * Recette iPhone n° 3 du 03/11/2026 (autres constats, Hermann : « La carte d'exercice Buy-In ne doit pas
@@ -260,6 +280,9 @@ export function moveLayoutItem(
     const leaves = from !== undefined && !(destination.container.kind === "CIRCUIT" && destination.container.id === from.id);
     const block = leaves ? memberRemovalBlock(draft, layout, source.id) : null;
     if (block !== null) return { status: "REFUSED", reason: block };
+    // D-649 (Hermann, 07/12/2026) : ni entrée d'un exercice dans une carte de format, ni sortie, ni passage d'une carte à une autre
+    // (après les gardes existantes, dont les refus restent annoncés tels quels).
+    if (formatCrossing(layout, (id) => id, source.id, destination.container)) return { status: "REFUSED", reason: "FORMAT_CROSSING" };
   }
   // D-631 (étape 4) : une carte de format entre dans un Circuit selon la règle générale (nature du format, jamais son nom).
   const attached = attach(detached.layout, detached.node, destination, (card) => nestedFormatEntry(draft, card));
@@ -414,7 +437,8 @@ export function stepLayoutItem(
     // une position inchangée — « Monter » / « Descendre » mène au premier emplacement admis (le buy-in
     // sort du Circuit, une autre carte passe hors du Circuit plutôt qu'avant lui).
     // Recette du 08/11/2026 au soir (Superset limité) : un Circuit plein est franchi de même — la carte passe hors de lui.
-    if (outcome.status !== "UNCHANGED" && !(outcome.status === "REFUSED" && (outcome.reason === "PASSAGE_FIXED" || outcome.reason === "MEMBER_LIMIT"))) return outcome;
+    // D-649 (07/12/2026) : une carte de format est franchie de même — l'exercice passe hors d'elle, un mouvement n'en sort pas.
+    if (outcome.status !== "UNCHANGED" && !(outcome.status === "REFUSED" && (outcome.reason === "PASSAGE_FIXED" || outcome.reason === "MEMBER_LIMIT" || outcome.reason === "FORMAT_CROSSING"))) return outcome;
   }
   return { status: "REFUSED", reason: "AT_BOUNDARY" };
 }

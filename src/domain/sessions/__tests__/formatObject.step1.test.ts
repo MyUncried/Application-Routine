@@ -19,7 +19,6 @@ import { formatToLegacy, formatsAwaitingEngine, legacyConversionBlocks, legacyTo
 import {
   composedDraftOf,
   duplicateComposedFormat,
-  findComposedFormat,
   legacyDraftOf,
   moveComposedItem,
   removeComposedExercise,
@@ -428,56 +427,83 @@ describe("D-622 rebranché sur le Format conteneur (entrée, sortie libre, Forma
   const draftWith = (...items: readonly (readonly StructureElement<SessionDraftExercise>[])[]): ComposedDraft =>
     composedDraftOf(items.reduce((draft, elements) => appendModelToDraft(draft, elements, newId), createEmptyDraft()), newId);
   const free = (id: string, parameters = repetitionParameters(12, 3, 30)): readonly StructureElement<SessionDraftExercise>[] => [{ kind: "EXERCISE", exercise: base(id, parameters) }];
-  const exercise = (draft: ComposedDraft, id: string) => draft.exercises.find((item) => item.id === id)!;
-  const applied = (outcome: ReturnType<typeof moveComposedItem>): ComposedDraft => {
-    if (outcome.status !== "APPLIED") throw new Error(`issue ${outcome.status}${outcome.status === "REFUSED" ? ` ${outcome.reason}` : ""}`);
-    return outcome.draft;
-  };
+  // [D-649 (07/12/2026) : aides `exercise` et `applied` (et l'import `findComposedFormat`) retirées avec les tests d'entrée et de
+  // sortie qu'elles servaient (conservés en commentaire).]
 
-  it("entrée dans un AMRAP : valeurs compatibles reprises, incrément à compléter (absent), rien de masqué ni d'orange ; aucune confirmation", () => {
+  // D-649 (décision de Hermann du 07/12/2026 : « Ce déplacement ne marche pas bien : décision de ne plus autoriser de déplacement d'un exercice libre dans un format, et inversement, d'un format vers un exercice libre, ou d'un format vers un autre format. ») : un exercice libre n'entre plus dans un AMRAP. [Avant (test d'origine, remplacé le 07/12/2026) :
+  // it("entrée dans un AMRAP : valeurs compatibles reprises, incrément à compléter (absent), rien de masqué ni d'orange ; aucune confirmation", () => {
+  //   const draft = draftWith(built(byLabel("AMRAP, 2 mouvements, 1 bloc sans repos")), free("X"));
+  //   const amrap = composedFormats(draft.structure)[0]!;
+  //   const next = applied(moveComposedItem(draft, { kind: "EXERCISE", id: "X" }, { container: { kind: "FORMAT", id: amrap.id }, index: 2 }, newId));
+  //   expect(findComposedFormat(next.structure, amrap.id)!.members).toEqual([...amrap.members, "X"]);
+  //   const entered = exercise(next, "X");
+  //   expect(entered.format).toEqual({ key: "AMRAP", settings: {} });
+  //   expect(entered.freeValues).toBeUndefined();
+  //   expect(entered.phasesToVerify).toBeUndefined();
+  //   expect(seriesRowsOf(entered.executionParameters).map((row) => row.target)).toEqual([{ kind: "NUMBER", value: 12 }]);
+  // });
+  // ]
+  it("D-649 — entrée dans un AMRAP : refusée, rien ne change", () => {
     const draft = draftWith(built(byLabel("AMRAP, 2 mouvements, 1 bloc sans repos")), free("X"));
     const amrap = composedFormats(draft.structure)[0]!;
-    const next = applied(moveComposedItem(draft, { kind: "EXERCISE", id: "X" }, { container: { kind: "FORMAT", id: amrap.id }, index: 2 }, newId));
-    expect(findComposedFormat(next.structure, amrap.id)!.members).toEqual([...amrap.members, "X"]);
-    const entered = exercise(next, "X");
-    expect(entered.format).toEqual({ key: "AMRAP", settings: {} });
-    expect(entered.freeValues).toBeUndefined();
-    expect(entered.phasesToVerify).toBeUndefined();
-    expect(seriesRowsOf(entered.executionParameters).map((row) => row.target)).toEqual([{ kind: "NUMBER", value: 12 }]);
+    expect(moveComposedItem(draft, { kind: "EXERCISE", id: "X" }, { container: { kind: "FORMAT", id: amrap.id }, index: 2 }, newId)).toEqual({ status: "REFUSED", reason: "FORMAT_CROSSING" });
   });
 
-  it("sortie d'un Format vers la Séance : exercice libre avec tous ses paramètres, sans dialogue ; le dernier membre sorti supprime le Format (D-622 (3))", () => {
+  // D-649 (décision de Hermann du 07/12/2026 : « Ce déplacement ne marche pas bien : décision de ne plus autoriser de déplacement d'un exercice libre dans un format, et inversement, d'un format vers un exercice libre, ou d'un format vers un autre format. ») : un mouvement ne sort plus d'un format. [Avant (test d'origine, remplacé le 07/12/2026) :
+  // it("sortie d'un Format vers la Séance : exercice libre avec tous ses paramètres, sans dialogue ; le dernier membre sorti supprime le Format (D-622 (3))", () => {
+  //   const draft = draftWith(built(byLabel("Death by, dans chaque intervalle")));
+  //   const format = composedFormats(draft.structure)[0]!;
+  //   const [first, second] = format.members as [string, string];
+  //   const before = exercise(draft, first);
+  //   const out = applied(moveComposedItem(draft, { kind: "EXERCISE", id: first }, { container: { kind: "SESSION" }, index: 1 }, newId));
+  //   expect(exercise(out, first).format).toBeUndefined();
+  //   expect(exercise(out, first).executionParameters).toEqual(before.executionParameters);
+  //   const outcome = moveComposedItem(out, { kind: "EXERCISE", id: second }, { container: { kind: "SESSION" }, index: 0 }, newId);
+  //   expect(outcome.status).toBe("APPLIED");
+  //   if (outcome.status !== "APPLIED") return;
+  //   expect(outcome.removedContainers).toEqual([{ kind: "FORMAT", id: format.id }]);
+  //   expect(composedFormats(outcome.draft.structure)).toHaveLength(0);
+  // });
+  // ]
+  it("D-649 — sortie d'un Format vers la Séance : refusée, le Format garde ses mouvements", () => {
     const draft = draftWith(built(byLabel("Death by, dans chaque intervalle")));
     const format = composedFormats(draft.structure)[0]!;
-    const [first, second] = format.members as [string, string];
-    const before = exercise(draft, first);
-    const out = applied(moveComposedItem(draft, { kind: "EXERCISE", id: first }, { container: { kind: "SESSION" }, index: 1 }, newId));
-    expect(exercise(out, first).format).toBeUndefined();
-    expect(exercise(out, first).executionParameters).toEqual(before.executionParameters);
-    const outcome = moveComposedItem(out, { kind: "EXERCISE", id: second }, { container: { kind: "SESSION" }, index: 0 }, newId);
-    expect(outcome.status).toBe("APPLIED");
-    if (outcome.status !== "APPLIED") return;
-    expect(outcome.removedContainers).toEqual([{ kind: "FORMAT", id: format.id }]);
-    expect(composedFormats(outcome.draft.structure)).toHaveLength(0);
+    expect(moveComposedItem(draft, { kind: "EXERCISE", id: format.members[0]! }, { container: { kind: "SESSION" }, index: 1 }, newId)).toEqual({ status: "REFUSED", reason: "FORMAT_CROSSING" });
   });
 
-  it("EMOM « À la suite » (ancien circuit alterné d'exercices EMOM) : l'entrée donne une série par tour et l'intervalle de base ; la sortie rend un exercice libre", () => {
+  // D-649 (décision de Hermann du 07/12/2026 : « Ce déplacement ne marche pas bien : décision de ne plus autoriser de déplacement d'un exercice libre dans un format, et inversement, d'un format vers un exercice libre, ou d'un format vers un autre format. ») : ni entrée dans un EMOM, ni sortie. [Avant (test d'origine, remplacé le 07/12/2026) :
+  // it("EMOM « À la suite » (ancien circuit alterné d'exercices EMOM) : l'entrée donne une série par tour et l'intervalle de base ; la sortie rend un exercice libre", () => {
+  //   const draft = draftWith(built(byLabel("EMOM, en alternance")), free("X"));
+  //   const emom = composedFormats(draft.structure)[0]!;
+  //   expect(emom.option).toBe("IN_SEQUENCE");
+  //   const next = applied(moveComposedItem(draft, { kind: "EXERCISE", id: "X" }, { container: { kind: "FORMAT", id: emom.id }, index: 0 }, newId));
+  //   const entered = exercise(next, "X");
+  //   expect(entered.format).toEqual({ key: "EMOM", settings: { intervalSeconds: 60 } });
+  //   expect(seriesRowsOf(entered.executionParameters)).toHaveLength(6);
+  //   const back = applied(moveComposedItem(next, { kind: "EXERCISE", id: "X" }, { container: { kind: "SESSION" }, index: 0 }, newId));
+  //   expect(exercise(back, "X").format).toBeUndefined();
+  // });
+  // ]
+  it("D-649 — EMOM « À la suite » : entrée d'un exercice libre refusée ; un mouvement n'en sort pas", () => {
     const draft = draftWith(built(byLabel("EMOM, en alternance")), free("X"));
     const emom = composedFormats(draft.structure)[0]!;
     expect(emom.option).toBe("IN_SEQUENCE");
-    const next = applied(moveComposedItem(draft, { kind: "EXERCISE", id: "X" }, { container: { kind: "FORMAT", id: emom.id }, index: 0 }, newId));
-    const entered = exercise(next, "X");
-    expect(entered.format).toEqual({ key: "EMOM", settings: { intervalSeconds: 60 } });
-    expect(seriesRowsOf(entered.executionParameters)).toHaveLength(6);
-    const back = applied(moveComposedItem(next, { kind: "EXERCISE", id: "X" }, { container: { kind: "SESSION" }, index: 0 }, newId));
-    expect(exercise(back, "X").format).toBeUndefined();
+    expect(moveComposedItem(draft, { kind: "EXERCISE", id: "X" }, { container: { kind: "FORMAT", id: emom.id }, index: 0 }, newId)).toEqual({ status: "REFUSED", reason: "FORMAT_CROSSING" });
+    expect(moveComposedItem(draft, { kind: "EXERCISE", id: emom.members[0]! }, { container: { kind: "SESSION" }, index: 0 }, newId)).toEqual({ status: "REFUSED", reason: "FORMAT_CROSSING" });
   });
 
-  it("un exercice déplacé dans un Format à un mouvement en fait un Format à deux mouvements, de même identité", () => {
+  // D-649 (décision de Hermann du 07/12/2026 : « Ce déplacement ne marche pas bien : décision de ne plus autoriser de déplacement d'un exercice libre dans un format, et inversement, d'un format vers un exercice libre, ou d'un format vers un autre format. ») : un exercice libre n'entre plus dans un Format, même à un mouvement. [Avant (test d'origine, remplacé le 07/12/2026) :
+  // it("un exercice déplacé dans un Format à un mouvement en fait un Format à deux mouvements, de même identité", () => {
+  //   const draft = draftWith(built(byLabel("AMRAP, 1 mouvement")), free("X"));
+  //   const amrap = composedFormats(draft.structure)[0]!;
+  //   const next = applied(moveComposedItem(draft, { kind: "EXERCISE", id: "X" }, { container: { kind: "FORMAT", id: amrap.id }, index: 1 }, newId));
+  //   expect(findComposedFormat(next.structure, amrap.id)).toMatchObject({ id: amrap.id, members: [amrap.members[0], "X"] });
+  // });
+  // ]
+  it("D-649 — un exercice déplacé dans un Format à un mouvement : refusé", () => {
     const draft = draftWith(built(byLabel("AMRAP, 1 mouvement")), free("X"));
     const amrap = composedFormats(draft.structure)[0]!;
-    const next = applied(moveComposedItem(draft, { kind: "EXERCISE", id: "X" }, { container: { kind: "FORMAT", id: amrap.id }, index: 1 }, newId));
-    expect(findComposedFormat(next.structure, amrap.id)).toMatchObject({ id: amrap.id, members: [amrap.members[0], "X"] });
+    expect(moveComposedItem(draft, { kind: "EXERCISE", id: "X" }, { container: { kind: "FORMAT", id: amrap.id }, index: 1 }, newId)).toEqual({ status: "REFUSED", reason: "FORMAT_CROSSING" });
   });
 
   it("D-620 : un Format est refusé dans un circuit alterné ; à un mouvement il entre dans un circuit groupé comme un exercice ; à plusieurs, après l'étape moteur", () => {
@@ -488,9 +514,9 @@ describe("D-622 rebranché sur le Format conteneur (entrée, sortie libre, Forma
       status: "REFUSED",
       reason: "FORMAT_IN_ALTERNATED_CIRCUIT",
     });
-    const into = applied(moveComposedItem(draft, { kind: "FORMAT", id: amrap!.id }, { container: { kind: "CIRCUIT", id: tabata!.id }, index: 1 }, newId));
-    const circuit = into.structure.elements.find((element) => element.kind === "CIRCUIT" && element.circuit.id === tabata!.id);
-    expect(circuit?.kind === "CIRCUIT" && circuit.circuit.members[1]).toMatchObject({ kind: "FORMAT", format: { id: amrap!.id } });
+    // D-649 (Hermann, 07/12/2026 : « […] ou d'un format vers un autre format. ») : le Tabata est un format — l'AMRAP à un mouvement n'y
+    // entre plus. [Avant : appliqué, `members[1]` = `{ kind: "FORMAT", format: { id: amrap.id } }` — remplacé le 07/12/2026.]
+    expect(moveComposedItem(draft, { kind: "FORMAT", id: amrap!.id }, { container: { kind: "CIRCUIT", id: tabata!.id }, index: 1 }, newId)).toEqual({ status: "REFUSED", reason: "FORMAT_CROSSING" });
     // Étape 4 (D-631, 04/12/2026) : la carte est représentable dans un circuit, mais son déplacement par glisser vers un circuit n'est pas
     // livré (création du Circuit autour du format seulement) : refus d'imbrication existant. [« ENGINE_UPDATE_REQUIRED » — remplacé.]
     expect(moveComposedItem(draft, { kind: "FORMAT", id: deathBy!.id }, { container: { kind: "CIRCUIT", id: tabata!.id }, index: 0 }, newId)).toEqual({

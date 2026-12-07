@@ -26,11 +26,12 @@
 
 import type { CircuitRole } from "@/domain/sessions/formats/carriers";
 import { circuitAtMemberLimit, circuitAtMemberMinimum } from "@/domain/sessions/circuitMemberLimit";
-import { breaksFixedPassage, type LayoutContainerRef, type LayoutDestination, type LayoutItemRef } from "@/domain/sessions/layoutMoves";
+import { breaksFixedPassage, formatCrossing, type LayoutContainerRef, type LayoutDestination, type LayoutItemRef } from "@/domain/sessions/layoutMoves";
 import { mapCircuitMembers } from "@/domain/sessions/nestedFormats";
 import {
   mapStructure,
   structureCircuits,
+  structureExercises,
   type SessionStructure,
   type StructureCircuit,
   type StructureCycleMember,
@@ -277,7 +278,14 @@ export function layoutDropCandidates<E>(
       }
     }
   }
-  const admitted = withoutFullCircuits(layout, source, idOf, candidates);
+  // D-649 (décision de Hermann du 07/12/2026, recette r0412-format-ouvert : « Ce déplacement ne marche pas bien : décision de ne plus
+  // autoriser de déplacement d'un exercice libre dans un format, et inversement, d'un format vers un exercice libre, ou d'un format vers
+  // un autre format. ») : aucun emplacement dans une carte de format pour un exercice qui n'en est pas membre, aucun hors d'elle pour
+  // un de ses mouvements (`formatCrossing`, même règle que `moveLayoutItem`). Cartes entières inchangées.
+  // Point d'arrêt saisi (repère fictif, absent de la disposition) : non concerné.
+  const isExercise = source.kind === "EXERCISE" && structureExercises(layout).some((exercise) => idOf(exercise) === source.id);
+  const crossing = isExercise ? (candidate: LayoutDropTarget) => formatCrossing(layout, idOf, source.id, candidate.container) : () => false;
+  const admitted = withoutFullCircuits(layout, source, idOf, candidates).filter((candidate) => !crossing(candidate));
   if (singlePassage === undefined) return admitted;
   const fixed = new Set<string>();
   const byId = new Map<string, E>();

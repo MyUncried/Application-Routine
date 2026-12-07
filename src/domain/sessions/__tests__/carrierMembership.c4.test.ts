@@ -2,7 +2,8 @@ import { describe, expect, it } from "@jest/globals";
 
 import { durationParameters, repetitionParameters, variableParameters } from "@/domain/activities/testing/executionParametersFixtures";
 import { seriesCountOf, seriesRowsOf } from "@/domain/activities/ExecutionParameters";
-import { enterCarrier, freeExerciseOf, leaveFormat, withFreeValues } from "@/domain/sessions/carrierMembership";
+// D-649 (07/12/2026) : `freeExerciseOf` et `withFreeValues` n'étaient lus que par les tests remplacés (conservés en commentaire).
+import { enterCarrier, leaveFormat } from "@/domain/sessions/carrierMembership";
 import type { ElementFormat } from "@/domain/sessions/formats";
 import { duplicateLayoutExercise, moveLayoutItem } from "@/domain/sessions/layoutMoves";
 import { applyLayoutNatureChange, setLayoutCircuitCount, setLayoutCircuitFormatSetting } from "@/domain/sessions/layoutOperations";
@@ -428,25 +429,39 @@ describe("D-604 — sortie et entrée d'un format (déplacements)", () => {
     circuit: { id: "tab", nature: "SERIES", repeatCount: 8, originModel: "TABATA", exercises: [...ids] },
   });
 
-  it("Tabata : exercice créé dans le format, déplacé hors du format — valeurs par défaut d'un exercice libre, rien du bloc", () => {
+  // D-649 (décision de Hermann du 07/12/2026 : « Ce déplacement ne marche pas bien : décision de ne plus autoriser de déplacement d'un exercice libre dans un format, et inversement, d'un format vers un exercice libre, ou d'un format vers un autre format. ») : un mouvement ne sort plus du Tabata. [Avant (test d'origine, remplacé le 07/12/2026) :
+  // it("Tabata : exercice créé dans le format, déplacé hors du format — valeurs par défaut d'un exercice libre, rien du bloc", () => {
+  //   const member = { ...exercise("t1", { ...durationParameters(20), countdownSeconds: 5, endSeconds: 3 }), postActivityRecoverySeconds: 0 };
+  //   const draft = draftOf([tabata(["t1", "t2"])], [member, exercise("t2", durationParameters(20))]);
+  //   const out = at(applied(moveLayoutItem(draft, { kind: "EXERCISE", id: "t1" }, { container: { kind: "SESSION" }, index: 1 }, newId)), "t1");
+  //   expect(out).not.toHaveProperty("format");
+  //   expect(out.executionParameters).toMatchObject({ mode: "REPETITIONS" /* D-606 (25/11/2026) [Durée — remplacé] */, countdownSeconds: 5, endSeconds: 3, series: { kind: "UNIFORM", count: 1, target: { kind: "UNSET" }, pauseSeconds: 0 } });
+  //   expect(out.postActivityRecoverySeconds).toBeNull();
+  //   expect(out.profileDefaultsPending).toBe(true);
+  // });
+  // ]
+  it("D-649 — Tabata : mouvement déplacé hors du format — refusé, rien ne change", () => {
     const member = { ...exercise("t1", { ...durationParameters(20), countdownSeconds: 5, endSeconds: 3 }), postActivityRecoverySeconds: 0 };
     const draft = draftOf([tabata(["t1", "t2"])], [member, exercise("t2", durationParameters(20))]);
-    const out = at(applied(moveLayoutItem(draft, { kind: "EXERCISE", id: "t1" }, { container: { kind: "SESSION" }, index: 1 }, newId)), "t1");
-    expect(out).not.toHaveProperty("format");
-    expect(out.executionParameters).toMatchObject({ mode: "REPETITIONS" /* D-606 (25/11/2026) [Durée — remplacé] */, countdownSeconds: 5, endSeconds: 3, series: { kind: "UNIFORM", count: 1, target: { kind: "UNSET" }, pauseSeconds: 0 } });
-    expect(out.postActivityRecoverySeconds).toBeNull();
-    expect(out.profileDefaultsPending).toBe(true);
+    expect(moveLayoutItem(draft, { kind: "EXERCISE", id: "t1" }, { container: { kind: "SESSION" }, index: 1 }, newId)).toEqual({ status: "REFUSED", reason: "FORMAT_CROSSING" });
   });
 
-  it("Tabata : exercice libre entré puis ressorti — ses valeurs libres, conservées et masquées dans le format, réapparaissent", () => {
+  // D-649 (décision de Hermann du 07/12/2026 : « Ce déplacement ne marche pas bien : décision de ne plus autoriser de déplacement d'un exercice libre dans un format, et inversement, d'un format vers un exercice libre, ou d'un format vers un autre format. ») : un exercice libre n'entre plus dans le Tabata. [Avant (test d'origine, remplacé le 07/12/2026) :
+  // it("Tabata : exercice libre entré puis ressorti — ses valeurs libres, conservées et masquées dans le format, réapparaissent", () => {
+  //   const free = { ...exercise("x", repetitionParameters(12, 3, 30)), postActivityRecoverySeconds: 45 };
+  //   const draft = draftOf([{ kind: "EXERCISE", exercise: "x" }, tabata(["t1", "t2"])], [free, exercise("t1", durationParameters(20)), exercise("t2", durationParameters(20))]);
+  //   const inside = applied(moveLayoutItem(draft, { kind: "EXERCISE", id: "x" }, { container: { kind: "CIRCUIT", id: "tab" }, index: 2 }, newId));
+  //   expect(at(inside, "x").freeValues).toEqual({ executionParameters: free.executionParameters, postActivityRecoverySeconds: 45 });
+  //   const back = at(applied(moveLayoutItem(inside, { kind: "EXERCISE", id: "x" }, { container: { kind: "SESSION" }, index: 0 }, newId)), "x");
+  //   expect(back.executionParameters).toEqual(free.executionParameters);
+  //   expect(back.postActivityRecoverySeconds).toBe(45);
+  //   expect(back).not.toHaveProperty("freeValues");
+  // });
+  // ]
+  it("D-649 — Tabata : exercice libre déposé dans le format — refusé, rien ne change", () => {
     const free = { ...exercise("x", repetitionParameters(12, 3, 30)), postActivityRecoverySeconds: 45 };
     const draft = draftOf([{ kind: "EXERCISE", exercise: "x" }, tabata(["t1", "t2"])], [free, exercise("t1", durationParameters(20)), exercise("t2", durationParameters(20))]);
-    const inside = applied(moveLayoutItem(draft, { kind: "EXERCISE", id: "x" }, { container: { kind: "CIRCUIT", id: "tab" }, index: 2 }, newId));
-    expect(at(inside, "x").freeValues).toEqual({ executionParameters: free.executionParameters, postActivityRecoverySeconds: 45 });
-    const back = at(applied(moveLayoutItem(inside, { kind: "EXERCISE", id: "x" }, { container: { kind: "SESSION" }, index: 0 }, newId)), "x");
-    expect(back.executionParameters).toEqual(free.executionParameters);
-    expect(back.postActivityRecoverySeconds).toBe(45);
-    expect(back).not.toHaveProperty("freeValues");
+    expect(moveLayoutItem(draft, { kind: "EXERCISE", id: "x" }, { container: { kind: "CIRCUIT", id: "tab" }, index: 2 }, newId)).toEqual({ status: "REFUSED", reason: "FORMAT_CROSSING" });
   });
 
   /*

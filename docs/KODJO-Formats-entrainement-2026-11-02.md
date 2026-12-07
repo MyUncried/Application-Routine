@@ -655,7 +655,7 @@ Les réglages et structures initiales déjà définis pour ces départs sont rep
 
 Retirés dans les quatre derniers formats : Phases du mouvement, Cadence, Durée de l'exercice (ou durée maximum), Récupération, Pause. [Remplacé en partie le 26/11/2026 (recette iPhone de l'après-midi, D-608 point 6, § 9.10) : avec phases, la ligne « n phases » et son tableau figurent dans toutes les modales.]
 
-**Sortie et entrée d'un format.**
+**Sortie et entrée d'un format.** [Remplacé le 07/12/2026 par D-649 (Hermann : « Ce déplacement ne marche pas bien : décision de ne plus autoriser de déplacement d'un exercice libre dans un format, et inversement, d'un format vers un exercice libre, ou d'un format vers un autre format. ») : dans la Composition, un exercice libre n'entre plus dans un format et un mouvement n'en sort plus ; les deux règles ci-dessous ne s'appliquent plus aux déplacements.]
 - Un exercice déplacé hors du format prend les champs d'un exercice libre, avec les valeurs par défaut d'un exercice libre ; aucune valeur du bloc d'origine n'est reprise.
 - Un exercice libre qui entre dans un format présente les champs du format ; ses autres valeurs sont conservées, masquées et inactives, et réapparaissent s'il sort du format.
 

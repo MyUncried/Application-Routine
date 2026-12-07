@@ -375,6 +375,9 @@ export const enScreensComposition: Pick<FrResource["screens"], "composition"> = 
         MEMBER_MINIMUM: "Exactly two exercises in a Superset", // [« Deux exercices au minimum dans un Superset » — remplacé le 08/11/2026, Hermann : « Deux exercices exactement dans un superset »]
         NOT_FOUND: "",
         AT_BOUNDARY: "",
+        // D-649 (Hermann, 07/12/2026) : un exercice n'entre pas dans une carte de format et n'en sort pas — emplacement jamais proposé,
+        // aucun message (comme `AT_BOUNDARY`).
+        FORMAT_CROSSING: "",
       },
       // PRE-9 B.6 (D-441, RM-251, ARB-06) : dépose d'un Point d'arrêt refusée sans mutation (position
       // interdite, occupée, ou consécutive à un autre Point). Formulation à valider.

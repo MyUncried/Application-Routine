@@ -2311,19 +2311,20 @@ export function CompositionScreen({ sessionId = null, modal = false }: Compositi
    * elle n'offre que sa fin, l'arrêt d'une carte sur elle l'ouvre (`LAYOUT_COLLAPSED_HOVER_DELAY_MS`) et ses mouvements sont alors
    * montrés en cartes de la Composition, emplacements compris (zones buy-in, boucle, buy-out : règles de Rôle existantes). Formats
    * ainsi ouverts : refermés à la fin du geste. État de l'écran seul.
+   * [Ouverture d'une carte de format à l'arrêt d'une carte et dépose dans le format — remplacées le 07/12/2026 par D-649 (Hermann :
+   * « Ce déplacement ne marche pas bien : décision de ne plus autoriser de déplacement d'un exercice libre dans un format, et inversement, d'un format vers un exercice libre, ou d'un format vers un autre format. ») : une carte de format reste une carte pendant tout déplacement (repliée, sans emplacement intérieur pour un exercice).]
    */
-  const [formatDropOpen, setFormatDropOpen] = useState<ReadonlySet<string>>(() => new Set());
   const effectiveLayoutCollapsed = useMemo(() => {
     if (richLayout === null) return layoutCollapsed;
     let next: Map<string, string> | null = null;
     for (const circuit of structureCircuits(richLayout)) {
-      if (!isFormatModelKey(circuit.originModel ?? null) || formatDropOpen.has(circuit.id) || layoutCollapsed.has(circuit.id)) continue;
+      if (!isFormatModelKey(circuit.originModel ?? null) || layoutCollapsed.has(circuit.id)) continue;
       next ??= new Map(layoutCollapsed);
       next.set(circuit.id, layoutContentKeyOf(circuit));
     }
     return next ?? layoutCollapsed;
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [formatDropOpen, layoutCollapsed, richLayout]);
+  }, [layoutCollapsed, richLayout]);
   /** Recette n° 2 du 31/10 (arrêt sur un Circuit replié) : repli lu par le geste en cours (cartes de format repliées comprises). */
   const layoutCollapsedRef = useRef(effectiveLayoutCollapsed);
   useLayoutEffect(() => {
@@ -3093,7 +3094,8 @@ export function CompositionScreen({ sessionId = null, modal = false }: Compositi
       if (!(sameLayoutDrop(slot, current.target) && slot?.lineY === current.target?.lineY)) current.target = slot;
       // Lecture la plus prudente du constat (« l'arrêt d'une carte ») : une carte d'Exercice seulement,
       // pas un Point d'arrêt saisi (À CLARIFIER, spec-recette-2-corrections-composition.md).
-      const isCollapsed = (id: string) => current.stopPointId === undefined && layoutCollapsedRef.current.has(id);
+      // D-649 (07/12/2026) : une carte de format ne s'ouvre jamais pendant un déplacement.
+      const isCollapsed = (id: string) => current.stopPointId === undefined && layoutCollapsedRef.current.has(id) && !isFormatModelKey(layoutCircuitByIdRef.current.get(id)?.originModel ?? null);
       const hovered = hoveredCollapsedCircuit(current.target, isCollapsed);
       if (hovered === current.hoverCircuitId) return;
       clearLayoutHover();
@@ -3108,18 +3110,13 @@ export function CompositionScreen({ sessionId = null, modal = false }: Compositi
         // la place ouverte à la fin du Circuit et ce qui le suit portés par la mise en page ; puis,
         // déploiement terminé, la destination sous le doigt et ses décalages animés (registre).
         current.expandingCircuitId = hovered;
-        // Remarque c du 04/12/2026 : une carte de format s'ouvre en cartes de mouvements (tableau déplié refermé : un seul affichage).
-        if (isFormatModelKey(layoutCircuitByIdRef.current.get(hovered)?.originModel ?? null)) {
-          setInlineFormat((open) => (open === hovered ? null : open));
-          setFormatDropOpen((open) => (open.has(hovered) ? open : new Set(open).add(hovered)));
-        } else {
-          setLayoutCollapsed((collapsed) => {
-            if (!collapsed.has(hovered)) return collapsed;
-            const next = new Map(collapsed);
-            next.delete(hovered);
-            return next;
-          });
-        }
+        // [Remarque c du 04/12/2026 : une carte de format s'ouvrait en cartes de mouvements — retiré le 07/12/2026 (D-649).]
+        setLayoutCollapsed((collapsed) => {
+          if (!collapsed.has(hovered)) return collapsed;
+          const next = new Map(collapsed);
+          next.delete(hovered);
+          return next;
+        });
         layoutHoverTimerRef.current = setTimeout(
           () => {
             layoutHoverTimerRef.current = null;
@@ -3556,13 +3553,8 @@ export function CompositionScreen({ sessionId = null, modal = false }: Compositi
         return;
       }
       runLayoutMove(() => moveLayoutItem(draftRef.current, current.source, dropTarget, () => Crypto.randomUUID(), LAYOUT_DROP_CONTROL), settle);
-      // Lot 51 du 06/12/2026 (r0412-format-ouvert, Hermann : « Les cartes disparaissent ensuite et il faut ouvrir le format pour afficher
-      // les cartes avec l'exercice inséré ») : un exercice déposé dans une carte de format la laisse dépliée (D-645), l'exercice visible
-      // dans son tableau.
-      const into = dropTarget.container;
-      if (current.source.kind === "EXERCISE" && into.kind === "CIRCUIT" && isFormatModelKey(layoutCircuitByIdRef.current.get(into.id)?.originModel ?? null)) {
-        setInlineFormat(into.id);
-      }
+      // [Lot 51 du 06/12/2026 (r0412-format-ouvert) : un exercice déposé dans une carte de format la laissait dépliée — retiré le
+      // 07/12/2026 par D-649 : aucun exercice n'est plus déposé dans un format.]
     },
     [autoScroll, clearLayoutHover, layoutSettleFor, moveLayoutDrag, runLayoutMove, runLayoutStopPointMove, setNativeScrollLock, withoutFoldedFormatDrop],
   );
@@ -3578,10 +3570,7 @@ export function CompositionScreen({ sessionId = null, modal = false }: Compositi
     },
     [autoScroll, clearLayoutHover, layoutSettleFor, setNativeScrollLock],
   );
-  // Remarque c du 04/12/2026 : formats ouverts par l'arrêt d'une carte refermés une fois l'élément posé (ou revenu à sa place).
-  useEffect(() => {
-    if (layoutLift === null && formatDropOpen.size > 0) setFormatDropOpen(new Set());
-  }, [formatDropOpen, layoutLift]);
+  // [Remarque c du 04/12/2026 : formats ouverts par l'arrêt d'une carte refermés une fois l'élément posé — retiré le 07/12/2026 (D-649).]
   /** Recette n° 2 : fin du retour (ou de la mise en place) de l'élément lâché — il rejoint la chaîne du rail. */
   useEffect(() => {
     if (layoutLift === null || layoutLift.phase !== "SETTLING") return undefined;
