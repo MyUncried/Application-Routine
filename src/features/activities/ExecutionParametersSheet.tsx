@@ -4314,7 +4314,7 @@ export function ExecutionParametersSheet({
                         « Type de série » et son tableau déployé ; le séparateur sous le tableau
                         est celui de la ligne « Charge ». */}
                     {showVariableTable && !isTableFolded ? (
-                      <Fade>
+                      <Fade style={advancedInline ? styles.tableKeepSpacing : undefined}>
                       <VariableTable
                         formatLook={formatLook}
                         draft={draft}
@@ -4376,7 +4376,7 @@ export function ExecutionParametersSheet({
                     <SheetMotionView
                       enter={false}
                       bleed={FORMAT_TABLE_BLEED}
-                      style={[styles.formatTableFrame, styles.formatVariableFrame, formatTint !== null ? { backgroundColor: formatTint.light } : null]}
+                      style={[styles.formatTableFrame, styles.formatVariableFrame, formatTint !== null ? { backgroundColor: formatTint.light } : null, styles.tableKeepSpacing]}
                       testID="execution-sheet-uniform-table"
                     >
                       <View style={[tableStyles.header, styles.formatTableHead]}>
@@ -6470,6 +6470,9 @@ const styles = StyleSheet.create({
   advancedChevron: { marginLeft: -8 },
   advancedTitle: { flexShrink: 0 },
   advancedIndent: { marginLeft: 12 },
+  // Recette du 08/12/2026 (Hermann : « ne pas changer l'espace avant et après le tableau des séries ») : les 2 ajoutés aux lignes voisines
+  // sont repris de chaque côté du tableau.
+  tableKeepSpacing: { marginTop: -2, marginBottom: -2 },
   // Angle « |_ » de 8 dans la marge du retrait (le libellé ne bouge pas : -11 + 8 + 3 = 0), coin à mi-hauteur du texte.
   indentLabel: { flexDirection: "row", alignItems: "center", flexShrink: 1 },
   // Recette du 07/12/2026 (Hermann : « existe-t-il le même symbole plus petit, et mettre un espace après ») : 6 × 6, espace de 5.
