@@ -2726,10 +2726,12 @@ export function ExecutionParametersSheet({
   const gpsOn = draft.distance?.measurement !== "MANUAL";
   const distanceOptionSelectedContent = (
     <View pointerEvents="none" style={styles.distanceOptionContent} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
-      <Text style={selectedLabelStyle}>{t.modes.DISTANCE}</Text>
+      <Text style={selectedLabelStyle} numberOfLines={1}>
+        {t.modes.DISTANCE}
+      </Text>
       <KodjoIcon
         name={gpsOn ? "gps-on" : "gps-off"}
-        size={DISTANCE_GPS_ICON_SIZE}
+        size={DISTANCE_GPS_OPTION_ICON_SIZE}
         tintColor={formatTint !== null ? colors.primary : colors.background}
         testID={gpsOn ? "execution-sheet-mode-gps-on" : "execution-sheet-mode-gps-off"}
       />
@@ -5649,10 +5651,12 @@ const EXECUTION_OPTION_WIDTH = dimensions.parametersSheet.executionOptionWidth;
 /**
  * Lot 1 Distance (Figma `13885:25033`) : option Distance sélectionnée, bouton GPS de 20. Recette iPhone du 07/12/2026 (Hermann :
  * « réduit la largeur du cadre distance uniquement pour que le titre "Mode" tienne sur une seule ligne » ; puis « le "e" de mode est
- * encore sur la deuxième ligne, réduit encore les marges du bouton distance ») : 80 (76 + 4), écart de 2 après le libellé.
- * [101 (76 + 25), écart de 10 ; puis 88, écart de 4 — remplacés.]
+ * encore sur la deuxième ligne, réduit encore les marges du bouton distance » ; enfin « met la largeur du cadre distance égale aux deux
+ * autres, réduit la marge à droite et à gauche dans le cadre ») : largeur des autres options (76), écart de 2, bouton GPS de 18 dans
+ * l'option, libellé sur une ligne. [101 (76 + 25), écart de 10 ; 88, écart de 4 ; 80, écart de 2 — remplacés.]
  */
-const DISTANCE_GPS_OPTION_EXTRA = 4;
+const DISTANCE_GPS_OPTION_EXTRA = 0;
+const DISTANCE_GPS_OPTION_ICON_SIZE = 18;
 const DISTANCE_GPS_ICON_SIZE = 20;
 /** D-659 : bouton GPS de « Distance parcourue » — cible tactile de 44 autour d'un bouton de 28. */
 const RESULT_GPS_HIT_SLOP = { top: 8, bottom: 8, left: 8, right: 8 } as const;
@@ -5776,7 +5780,7 @@ const SHEET_ROW_SIDE_WIDTH = spacing[24] * 2 + FRAME_BORDER_WIDTH * 2 + GROUP_PA
 const PHASE_LABEL_CELL_RADIUS = 8;
 
 const styles = StyleSheet.create({
-  // Lot 1 Distance (Figma `13885:25033`) : libellé puis bouton GPS ; écart de 2 (recette du 07/12/2026, cadre réduit à 80).
+  // Lot 1 Distance (Figma `13885:25033`) : libellé puis bouton GPS ; écart de 2 (recette du 07/12/2026, cadre de 76, sans marge).
   distanceOptionContent: {
     flexDirection: "row",
     alignItems: "center",
