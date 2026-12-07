@@ -1,4 +1,4 @@
-# Règles métier et calculs
+ [0..999 depuis le 08/12/2026, D-666 (6)]# Règles métier et calculs
 
 > **Cible actualisée le 17/11/2026 :** les dispositions antérieures concernant les champs retirés, les accès après suppression et les arbitrages désormais clos sont supersédées par les [décisions consolidées](../KODJO-Mouvements-Etape2-Modele-cible-et-migrations-2026-11-11.md). Voir aussi la section finale de ce document.
 

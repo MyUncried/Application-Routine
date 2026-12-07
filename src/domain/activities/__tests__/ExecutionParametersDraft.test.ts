@@ -456,15 +456,15 @@ describe("PRE-4 story 1.1 — brouillon à Cibles typées", () => {
   });
 
   it("PRE4-1.1/AC7 — valeur héritée modifiée : seule la nouvelle valeur est soumise aux bornes", () => {
-    const repetitions = parameters(uniform(2, 150, 10), { mode: "REPETITIONS", cadenceBeepIntervalSeconds: 11 });
+    const repetitions = parameters(uniform(2, 1500, 10), { mode: "REPETITIONS", cadenceBeepIntervalSeconds: 11 });
     const withTarget = (value: number) => ({
       ...openSheetDraft(repetitions),
       uniform: { target: numberTarget(value), pauseSeconds: 10, loadKg: 0 },
     });
-    expect(commitSheetDraft(withTarget(100), repetitions).ok).toBe(true);
-    expect(commitSheetDraft(withTarget(101), repetitions).ok).toBe(false);
-    expect(commitSheetDraft(setCadenceBeep(withTarget(100), 12), repetitions).ok).toBe(false);
-    expect(commitSheetDraft(setCadenceBeep(withTarget(100), 10), repetitions).ok).toBe(true);
+    expect(commitSheetDraft(withTarget(999), repetitions).ok).toBe(true);
+    expect(commitSheetDraft(withTarget(1000), repetitions).ok).toBe(false);
+    expect(commitSheetDraft(setCadenceBeep(withTarget(999), 12), repetitions).ok).toBe(false);
+    expect(commitSheetDraft(setCadenceBeep(withTarget(999), 10), repetitions).ok).toBe(true);
 
     const duration = parameters(uniform(2, 5999, 10));
     const withDuration = (value: number) => ({
@@ -1038,7 +1038,7 @@ describe("PRE-4 story 3.2 — Brouillon de Feuille", () => {
       const otherMode = setUniformTarget(setMode(openSheetDraft(uniformLegacy), "REPETITIONS"), numberTarget(5999));
       expect(commitSheetDraft(otherMode, uniformLegacy)).toEqual({
         ok: false,
-        violations: [{ code: "OUT_OF_RANGE", field: "target", level: "INPUT", details: { min: 0, max: 100 } }],
+        violations: [{ code: "OUT_OF_RANGE", field: "target", level: "INPUT", details: { min: 0, max: 999 } }],
       });
       expect(committedWith(setMode(otherMode, "DURATION"), uniformLegacy).series).toEqual(uniform(2, 5999, 10));
 

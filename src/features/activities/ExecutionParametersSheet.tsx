@@ -6,7 +6,7 @@ import {
   frame as swiftUIFrame,
   shapes as swiftUIShapes,
 } from "@expo/ui/swift-ui/modifiers";
-import { createContext, Fragment, useCallback, useContext, useEffect, useMemo, useReducer, useRef, useState, type ReactNode } from "react";
+import { createContext, Fragment, useCallback, useContext, useEffect, useMemo, useReducer, useRef, useState, type ReactElement, type ReactNode } from "react";
 import {
   Platform,
   Alert,
@@ -615,6 +615,8 @@ const FreeLayoutContext = createContext(false);
  * comme les lignes des paramètres globaux), segmentés de 26 (options de 20), pastilles de 24. Ailleurs : inchangé.
  */
 const CompactRowsContext = createContext(false);
+/** Recette iPhone du 07/12/2026 (Hermann : « Augmenter la marge en haut et en bas de chaque ligne de 2px ») : exercice libre déplié. */
+const RowExtraPaddingContext = createContext(0);
 const COMPACT_ROW_HEIGHT = 30;
 // Hermann, 03/12/2026 : « compare "À la suite" avec "Répétitions" » — options de 26, comme le menu Exécution des paramètres
 // globaux (`chip`, 26), cadre sans marge [cadre 26, options 20 — remplacé].
@@ -3620,14 +3622,15 @@ export function ExecutionParametersSheet({
       {/* D-608 (D-573 point 5) : exercice libre — la Cadence est dans le dernier cadre. */}
       {freeFormat ? null : (
       // Point C du 26/11/2026 : plus de champ révélé sous la ligne (`below`, `execution-sheet-beep-motion`) — saisie dans l'option Autre.
-      <Row label={t.cadence} testID="execution-sheet-row-beep">
+      <Row indentMark={advancedInline} label={t.cadence} testID="execution-sheet-row-beep">
         {cadenceControl}
       </Row>
       )}
 
       {/* D-433 : ligne « Durée de l'exercice » toujours présente, même place. [Sauf Death by : absente,
           mesurée à l'exécution — Formats §12, recette iPhone du 07/11/2026.] */}
-      {noCadenceDuration ? null : (
+      {/* Recette iPhone du 07/12/2026 (Hermann : « supprimer la ligne Durée de l'exercice ») : exercice libre déplié — ligne retirée. */}
+      {noCadenceDuration || advancedInline ? null : (
       <>
         {freeFormat ? null : <Separator />}
         {formatDurationRow ?? (
@@ -4049,7 +4052,7 @@ export function ExecutionParametersSheet({
                 // Recette iPhone du 26/11/2026 (après-midi), point A, Hermann : « La hauteur de la modale s'adapte au contenu : aucun espace
                 // superflu entre le dernier cadre et le bord de l'écran. » — modale : sous le dernier cadre, l'écart entre deux cadres
                 // (puis la zone de l'indicateur d'accueil). [Marge basse de 24 — remplacée pour la modale ; page inchangée.]
-                contentContainerStyle={inlineMode ? [styles.bodyContent, styles.inlineBodyContent, formatLook ? styles.inlineBodyFormatLook : null, frameless ? styles.inlineBodyFrameless : null] : pageMode ? styles.bodyContent : [styles.bodyContent, styles.bodyContentModal]}
+                contentContainerStyle={inlineMode ? [styles.bodyContent, styles.inlineBodyContent, formatLook ? styles.inlineBodyFormatLook : null, frameless ? styles.inlineBodyFrameless : null, advancedInline ? styles.inlineBodyAdvanced : null] : pageMode ? styles.bodyContent : [styles.bodyContent, styles.bodyContentModal]}
                 keyboardShouldPersistTaps="handled"
                 // PRE-5 story 2.2 (FR-24, AD-26) : course de défilement sous le clavier (prop
                 // standard iOS) et offset suivi pour ramener la ligne active au-dessus du clavier.
@@ -4089,6 +4092,7 @@ export function ExecutionParametersSheet({
                     Non accessible : n'altère pas le parcours VoiceOver des lignes. */}
                 <FreeLayoutContext.Provider value={freeFormat}>
                 <CompactRowsContext.Provider value={frameless}>
+                <RowExtraPaddingContext.Provider value={advancedInline ? 2 : 0}>
                 <InlineSegmentedSizeContext.Provider value={frameless ? COMPACT_SEGMENTED_SIZE : null}>
                 {/* Point B du 26/11/2026 : champ actif agrandi dans la modale. Recette iPhone du 27/11/2026 (matin), Hermann :
                     « Exercice libre, modale paramètres d'exécution : le focus sur les champs ne respecte pas ce format » — aussi dans
@@ -4594,9 +4598,19 @@ export function ExecutionParametersSheet({
                 ) : null}
                 {advancedInline ? (
                   <View style={frameStyle("sides")} testID="execution-sheet-frame-advanced">
+                    {/* Recette iPhone du 07/12/2026 (Hermann : « remettre la ligne de séparation entre Récupération et Paramètres avancés »). */}
+                    {recoveryShown ? <Separator testID="execution-sheet-frame-advanced-divider" /> : null}
                     <Row
                       label={t.advancedParameters}
+                      // Recette du 07/12/2026 (Hermann : « Paramètres dépliés, le titre doit rester sur une ligne »).
+                      labelNode={
+                        <Text style={[styles.label, styles.advancedTitle]} numberOfLines={1}>
+                          {t.advancedParameters}
+                        </Text>
+                      }
                       labelAccessory={
+                        // Recette iPhone du 07/12/2026 (Hermann : « rapprocher un peu le chevron du texte ») : écart de 8 au lieu de 12.
+                        <View style={styles.advancedChevron}>
                         <DisclosureControl
                           expanded={advancedOpen}
                           onPress={() => setAdvancedOpen((open) => !open)}
@@ -4604,6 +4618,7 @@ export function ExecutionParametersSheet({
                           accessibilityLabel={advancedOpen ? t.hideAdvancedParameters : t.showAdvancedParameters}
                           testID="execution-sheet-advanced-disclosure"
                         />
+                        </View>
                       }
                       testID="execution-sheet-row-advanced"
                     >
@@ -4623,7 +4638,9 @@ export function ExecutionParametersSheet({
                   </View>
                 ) : null}
                 {!advancedInline || advancedOpen ? (
-                <>
+                // Recette iPhone du 07/12/2026 (Hermann : « indenter De chaque côté et Cadence » ; « indenter "Pause entre les côtés" ») :
+                // exercice libre déplié — lignes des paramètres avancés en retrait de 12, Pause entre les côtés de 24.
+                indentWrap(advancedInline, <>
                 {/* Cadre Côtés : Changement de côté (portant l'Enchainement, RC-6), Pause entre
                     les côtés. PRE-5 story 2.5 (AC1, AC2 ; Figma `9230:19534`) : lignes non
                     indentées (marge 12, comme le cadre Séries), libellés Regular 12, lignes de 44. */}
@@ -4635,6 +4652,7 @@ export function ExecutionParametersSheet({
                 >
                   {frameDivider("sides")}
                   <Row
+                    indentMark={advancedInline}
                     label={t.sideModeRow}
                     // PRE-7 B.3 (B5) : repère du déroulant de l'Enchainement, relatif au cadre Côtés.
                     onLayout={(event) => {
@@ -4656,7 +4674,9 @@ export function ExecutionParametersSheet({
                           effective « Un côté après l’autre » à N = 1 est inchangée (FR-12-04).
                           Le stepper du nombre de séries n'en est pas modifié (NR Δ38). */}
                       <Separator />
+                      {indentWrap(advancedInline, <>
                       <Row
+                        indentMark={advancedInline}
                         label={t.sideRecovery}
                         longLabel
                         selected={isOpen(scalarSurface("sideRecovery"))}
@@ -4672,6 +4692,7 @@ export function ExecutionParametersSheet({
                           profileDefault: openedPendingDefaults && !openedBilateral,
                         })}
                       </Row>
+                      </>)}
                     </>
                   ) : null}
                   {/* D-607 (D-572 point 2) et D-608 (D-573 point 8 ; Figma « HIIT — Modale exercice » `13300:26522`) : format à départ
@@ -4692,7 +4713,7 @@ export function ExecutionParametersSheet({
                 </SheetMotionView>
 
                 {cadenceFrame}
-                </>
+                </>)
                 ) : null}
 
                 {/* PRE-9 — bloc 6 « Récupération » (ordre de Hermann du 01/11/2026, point 2 ; CE-UI-10
@@ -4760,6 +4781,7 @@ export function ExecutionParametersSheet({
                 </KeyboardAccessoryContext.Provider>
                 </KeyboardFieldGrowContext.Provider>
                 </InlineSegmentedSizeContext.Provider>
+                </RowExtraPaddingContext.Provider>
                 </CompactRowsContext.Provider>
                 </FreeLayoutContext.Provider>
               </SheetMotionScrollView>
@@ -5110,6 +5132,7 @@ function SeriesTableRow({
  * masqué pour l'accessibilité, annonce inchangée) : le chevron reste un élément à part.
  */
 function Row({
+  indentMark = false,
   label,
   labelNode,
   labelAccessory = null,
@@ -5147,6 +5170,8 @@ function Row({
    * d'accessibilité portant cette annonce ; absent, rendu et accessibilité inchangés.
    */
   accessibilityLabel?: string;
+  /** Recette iPhone du 07/12/2026 (Hermann : « mettre un petit symbole de type "|_" à gauche des textes indentés ») : angle devant le libellé. */
+  indentMark?: boolean;
   children: ReactNode;
   testID: string;
 }) {
@@ -5156,8 +5181,9 @@ function Row({
   // avoir la même hauteur. ») : une seule hauteur de ligne (44), exercice libre compris. [D-608 (D-573 point 5) : lignes de 38 dans
   // la page de l'exercice libre (`rowFree`) — remplacé.]
   const compactRows = useContext(CompactRowsContext);
-  const rowStyle = compactRows ? [styles.row, { minHeight: COMPACT_ROW_HEIGHT }] : styles.row;
-  const labelText = labelNode ?? (
+  const extraPadding = useContext(RowExtraPaddingContext);
+  const rowStyle = [styles.row, compactRows ? { minHeight: COMPACT_ROW_HEIGHT } : null, extraPadding > 0 ? { paddingVertical: extraPadding } : null];
+  const labelTextOnly = labelNode ?? (
     <Text
       style={[styles.label, longLabel ? styles.longLabel : null]}
       // Regroupement porté par la valeur : le libellé n'est pas annoncé une seconde fois.
@@ -5166,6 +5192,14 @@ function Row({
     >
       {label}
     </Text>
+  );
+  const labelText = indentMark ? (
+    <View style={styles.indentLabel}>
+      <View pointerEvents="none" style={styles.indentMark} testID={`${testID}-indent-mark`} />
+      {labelTextOnly}
+    </View>
+  ) : (
+    labelTextOnly
   );
   return (
     <SheetMotionView bleed={GROUP_PADDING} onLayout={onLayout} testID={testID}>
@@ -5523,6 +5557,11 @@ function SideOrderTrigger({
  * Lot 1 Distance / GPS (D-659) : menu natif iOS de « Mesure du résultat » (`Menu` SwiftUI d'`@expo/ui`, patron de
  * `NativeSideOrderMenu`) : le déclencheur dessiné (valeur et chevron, sur la teinte de l'exercice) reçoit le toucher par l'hôte du menu.
  */
+/** Recette du 07/12/2026 : retrait des paramètres avancés de l'exercice libre déplié ; ailleurs, structure inchangée (fragment). */
+function indentWrap(active: boolean, children: ReactElement): ReactElement {
+  return active ? <View style={styles.advancedIndent}>{children}</View> : children;
+}
+
 function NativeResultMeasureMenu({
   width,
   height,
@@ -6103,6 +6142,11 @@ const styles = StyleSheet.create({
     paddingTop: spacing[4],
     paddingBottom: spacing[8],
   },
+  // Recette iPhone du 07/12/2026 (Hermann : « Aligner la marge entre la ligne Cadence et le bord bas du cadre ») : exercice libre déplié —
+  // même marge sous la dernière ligne qu'au-dessus de la première (4).
+  inlineBodyAdvanced: {
+    paddingBottom: spacing[4],
+  },
   // Hermann, 03/12/2026 : exercice déplié — marges du format déplié (lignes à 12 du bord de la carte, 4 en haut, 8 sous le contenu).
   // Hermann, 03/12/2026 : « aligner les cadres des options des paramètres des mouvements à droite avec les cadres des options des
   // paramètres globaux » — en place (formats et exercice libre), lignes à 12 du bord de la carte, comme les paramètres globaux.
@@ -6419,7 +6463,17 @@ const styles = StyleSheet.create({
   addSeriesInline: { paddingHorizontal: 0, paddingTop: 2, paddingBottom: spacing[8] },
   addSeriesText: { ...type.parametersText, color: colors.primary },
   // Audit Figma du 07/12/2026 (13531:24738) : résumé de la ligne « Paramètres avancés » repliée.
-  advancedSummary: { ...type.parametersText, color: colors.textSecondary, flexShrink: 1, textAlign: "right" },
+  // Recette iPhone du 07/12/2026 (Hermann : « aligner le trait et le texte de synthèse à droite avec la récupération ») : bord droit du
+  // texte au bord droit de la valeur de la Récupération (marge intérieure de la pastille).
+  advancedSummary: { ...type.parametersText, color: colors.textSecondary, flexShrink: 1, textAlign: "right", paddingRight: SHEET_FIELD_INSET },
+  // Recette du 07/12/2026 (Hermann : « Rapprocher le chevron du texte Paramètres avancés ») : écart de 4.
+  advancedChevron: { marginLeft: -8 },
+  advancedTitle: { flexShrink: 0 },
+  advancedIndent: { marginLeft: 12 },
+  // Angle « |_ » de 8 dans la marge du retrait (le libellé ne bouge pas : -11 + 8 + 3 = 0), coin à mi-hauteur du texte.
+  indentLabel: { flexDirection: "row", alignItems: "center", flexShrink: 1 },
+  // Recette du 07/12/2026 (Hermann : « existe-t-il le même symbole plus petit, et mettre un espace après ») : 6 × 6, espace de 5.
+  indentMark: { width: 6, height: 6, marginLeft: -9, marginRight: 5, marginTop: -5, borderLeftWidth: 1, borderBottomWidth: 1, borderColor: colors.textSecondary },
   durationRefusedNote: {
     ...type.parametersText,
     color: colors.textSecondary,

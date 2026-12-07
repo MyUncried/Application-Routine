@@ -138,11 +138,11 @@ describe("D-434 — sortie de la cellule (QD-434-3, QD-434-4)", () => {
     expect(cellDurationSeconds("", { min: 1, max: 3535 })).toBeNull();
   });
 
-  it("entier (Répétitions 1..100) : bornes existantes ; vidé → à renseigner", () => {
+  it("entier (Répétitions 1..999, D-666 (6)) : bornes existantes ; vidé → à renseigner", () => {
     const repetitions = EXECUTION_BOUNDS.repetitionTarget;
     expect(cellIntegerValue("12", repetitions)).toBe(12);
-    expect(cellIntegerValue("150", repetitions)).toBe(100);
-    expect(cellIntegerValue("0", repetitions)).toBe(0); // PRE-9 (B.3, COMP §3) : 0..100.
+    expect(cellIntegerValue("150", repetitions)).toBe(150);
+    expect(cellIntegerValue("0", repetitions)).toBe(0); // PRE-9 (B.3, COMP §3) : 0..999.
     expect(cellIntegerValue("0", { min: 1, max: 100 })).toBe(1);
     expect(cellIntegerValue("", { min: 1, max: 100 })).toBeNull();
     expect(cellIntegerValue("", { min: 0, max: 10 })).toBe(0);

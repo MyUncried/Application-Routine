@@ -206,7 +206,7 @@ describe("D-434 — champs clavier des cellules du tableau des séries", () => {
     expect(applyRowTargetEdit(draft, row, "105")).toBe(draft);
     expect(applyRowTargetEdit(draft, 999, "30")).toBe(draft);
     const repetitions = rows([numberTarget(12), numberTarget(10)], "REPETITIONS");
-    expect(applyRowTargetEdit(repetitions, repetitions.rowIds[0]!, "150").rows[0]!.target).toEqual(numberTarget(100));
+    expect(applyRowTargetEdit(repetitions, repetitions.rowIds[0]!, "150").rows[0]!.target).toEqual(numberTarget(150));
     expect(applyRowTargetEdit(repetitions, repetitions.rowIds[0]!, "0").rows[0]!.target).toEqual(numberTarget(0));
     expect(applyRowTargetEdit(repetitions, repetitions.rowIds[0]!, "").rows[0]!.target).toEqual(unsetTarget());
     expect(applyRowTargetEdit(repetitions, repetitions.rowIds[0]!, "").rows[0]!.target).toEqual(unsetTarget());

@@ -3150,7 +3150,7 @@ describe("ExecutionParametersSheet — PRE-4 story 3.5", () => {
       expect(screen.getByTestId("execution-sheet-table-row-1-target-input").props.keyboardType).toBe("number-pad");
     }));
 
-  it("PRE4-3.5/AC4 — saisie : 12 → « 12 » ; ancienne 150 inchangée sans frappe, ramenée à 100 par une saisie au-delà", () =>
+  it("PRE4-3.5/AC4 — saisie : 12 → « 12 » ; ancienne 150 inchangée sans frappe ; 200 saisi gardé (borne 999, D-666 (6))", () =>
     withPlatform("ios", () => {
       const twelve = renderSheetView(repetitionsTarget(numberTarget(12)));
       openExecutionSheetField(TARGET);
@@ -3164,7 +3164,7 @@ describe("ExecutionParametersSheet — PRE-4 story 3.5", () => {
       closeExecutionSheetField(TARGET);
       expect(shown()).toBe("150 rép.");
       enterExecutionSheetValue(TARGET, 200, "integer");
-      expect(shown()).toBe("100 rép.");
+      expect(shown()).toBe("200 rép.");
     }));
 
   it("PRE4-3.5/AC4 — Cible à renseigner (P37) : saisie sur « 0 » atténué ; sortie sans frappe : « — » ; 1 saisi rend ✓ disponible", () =>
@@ -3196,15 +3196,15 @@ describe("ExecutionParametersSheet — PRE-4 story 3.5", () => {
       expect(shown()).toBe("0");
     }));
 
-  it("PRE4-3.5/AC5 — bornes : 1 et 100 atteignables ; 0 ramené à 1, 101 ramené à 100 (trois chiffres au plus)", () =>
+  it("PRE4-3.5/AC5 — bornes : 1 et 999 atteignables (D-666 (6)) ; 0 ramené à 1 ; trois chiffres au plus", () =>
     withPlatform("ios", () => {
       renderSheet(repetitionsTarget(numberTarget(10)));
-      enterExecutionSheetValue(TARGET, 100, "integer");
-      expect(shown()).toBe("100 rép.");
+      enterExecutionSheetValue(TARGET, 999, "integer");
+      expect(shown()).toBe("999 rép.");
       enterExecutionSheetValue(TARGET, 1, "integer");
       expect(shown()).toBe("1 rép.");
       enterExecutionSheetValue(TARGET, 101, "integer");
-      expect(shown()).toBe("100 rép.");
+      expect(shown()).toBe("101 rép.");
       enterExecutionSheetValue(TARGET, 0, "integer");
       expect(shown()).toBe("1 rép.");
       openExecutionSheetField(TARGET);
@@ -6783,7 +6783,7 @@ describe("ExecutionParametersSheet — D-434 (saisie au clavier des cellules)", 
     expect(shown(target(1))).toBe("à l’échec");
   });
 
-  it("QD-434-1 : Répétitions — cible entière au clavier (bornes 1..100), « À l'échec » dans la barre ; plus de roue de cellule", () => {
+  it("QD-434-1 : Répétitions — cible entière au clavier (bornes 1..999, D-666 (6)), « À l'échec » dans la barre ; plus de roue de cellule", () => {
     const { onApply } = renderSheet(variable([[numberTarget(12), 20], [numberTarget(10), 10]], "REPETITIONS"));
     focus(target(1));
     expect(get(`${target(1)}-input`).props.keyboardType).toBe("number-pad");
@@ -6791,7 +6791,7 @@ describe("ExecutionParametersSheet — D-434 (saisie au clavier des cellules)", 
     expect(query("number-wheel-column")).toBeNull();
     typeInExecutionSheetCell(target(1), "150");
     blur(target(1));
-    expect(shown(target(1))).toBe("100 rép.");
+    expect(shown(target(1))).toBe("150 rép.");
     focus(target(2));
     showExecutionSheetKeyboard();
     fireEvent.press(get("execution-sheet-keyboard-failure"));
@@ -6800,7 +6800,7 @@ describe("ExecutionParametersSheet — D-434 (saisie au clavier des cellules)", 
     hideExecutionSheetKeyboard();
     expect(shown(target(2))).toBe("à l’échec");
     validate();
-    expect(applied(onApply).series).toMatchObject({ kind: "VARIABLE", rows: [{ target: numberTarget(100) }, { target: failureTarget() }] });
+    expect(applied(onApply).series).toMatchObject({ kind: "VARIABLE", rows: [{ target: numberTarget(150) }, { target: failureTarget() }] });
   });
 
   it("tableau entièrement « À l'échec » : la Durée de l'exercice reste « — » (comportement actuel)", () => {

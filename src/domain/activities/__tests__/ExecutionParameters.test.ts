@@ -272,11 +272,11 @@ describe("PRE4-1.1/AC6 — niveau saisie en création (aucune ligne de base)", (
     }
   });
 
-  it("Cible Répétitions : 1..100 entiers", () => {
-    for (const repetitions of [1, 100]) {
+  it("Cible Répétitions : 1..999 (D-666 (6)) entiers", () => {
+    for (const repetitions of [1, 999]) {
       expect(accepted(repetitionParameters(repetitions), null)).toBe(true);
     }
-    for (const repetitions of [0, 101, 1.5]) {
+    for (const repetitions of [0, 1000, 1.5]) {
       expect({ repetitions, ok: accepted(repetitionParameters(repetitions), null) }).toEqual({ repetitions, ok: false });
     }
   });
@@ -316,15 +316,15 @@ describe("PRE4-1.1/AC7 — tolérance historique (H25), champ par champ avec la 
   const renamedOnly = (baseline: ExecutionParameters) => accepted(cloneExecutionParameters(baseline), baseline);
 
   it("tableau unique d'AC7", () => {
-    const reps150 = repetitionParameters(150, 3, 30);
+    const reps1500 = repetitionParameters(1500, 3, 30);
     const duration5999 = durationParameters(5999, 2, 30);
     const beep11 = repetitionParameters(10, 3, 30, { cadenceBeepIntervalSeconds: 11 });
     const rows: readonly [string, ExecutionParametersInput, ExecutionParameters, boolean][] = [
-      ["Répétitions 150 inchangée", cloneExecutionParameters(reps150), reps150, true],
-      ["Répétitions 150 inchangée, Pause modifiée dans ses bornes", repetitionParameters(150, 3, 45), reps150, true],
-      ["Répétitions 150 → 100", repetitionParameters(100, 3, 30), reps150, true],
-      ["Répétitions 150 → 101", repetitionParameters(101, 3, 30), reps150, false],
-      ["Répétitions 150 → 120", repetitionParameters(120, 3, 30), reps150, false],
+      ["Répétitions 1500 inchangée", cloneExecutionParameters(reps1500), reps1500, true],
+      ["Répétitions 1500 inchangée, Pause modifiée dans ses bornes", repetitionParameters(1500, 3, 45), reps1500, true],
+      ["Répétitions 1500 → 999", repetitionParameters(999, 3, 30), reps1500, true],
+      ["Répétitions 1500 → 1000", repetitionParameters(1000, 3, 30), reps1500, false],
+      ["Répétitions 1500 → 1200", repetitionParameters(1200, 3, 30), reps1500, false],
       ["Durée 5999 inchangée", cloneExecutionParameters(duration5999), duration5999, true],
       ["Durée 5999 → 5995", durationParameters(5995, 2, 30), duration5999, false],
       ["Durée 5999 → 3535", durationParameters(3535, 2, 30), duration5999, true],
@@ -358,7 +358,7 @@ describe("PRE4-1.1/AC7 — tolérance historique (H25), champ par champ avec la 
 
   it("une Cible n'est tolérée que si le Mode est celui de la ligne de base", () => {
     const baseline = durationParameters(150);
-    expect(accepted(repetitionParameters(150), baseline)).toBe(false);
+    expect(accepted(repetitionParameters(1500), baseline)).toBe(false);
   });
 
   it("une Cible UNSET héritée reste toujours une violation (bloque ✓ et Terminer)", () => {
@@ -515,13 +515,13 @@ describe("PRE4-3.4 — position d’ouverture du Sélecteur de cible (AD-16, Q21
     expect(nearestGridValue("DURATION", Number.NEGATIVE_INFINITY)).toBe(0);
     expect(nearestGridValue("DURATION", Number.NaN)).toBe(0);
     expect(nearestGridValue("DURATION", -30)).toBe(0);
-    expect(nearestGridValue("REPETITIONS", Number.POSITIVE_INFINITY)).toBe(100);
+    expect(nearestGridValue("REPETITIONS", Number.POSITIVE_INFINITY)).toBe(999);
     expect(nearestGridValue("REPETITIONS", Number.NaN)).toBe(0);
   });
 
-  it("PRE4-3.4/AC4 — nearestGridValue en Répétitions : 1..100, sans multiple de 5 (150 → 100, 0 → 1, 7 → 7)", () => {
-    expect(nearestGridValue("REPETITIONS", 150)).toBe(100);
-    expect(nearestGridValue("REPETITIONS", 0)).toBe(0); // PRE-9 (B.3, COMP §3) : 0..100.
+  it("PRE4-3.4/AC4 — nearestGridValue en Répétitions : 1..999, sans multiple de 5 (1500 → 999, 0 → 1, 7 → 7)", () => {
+    expect(nearestGridValue("REPETITIONS", 1500)).toBe(999);
+    expect(nearestGridValue("REPETITIONS", 0)).toBe(0); // PRE-9 (B.3, COMP §3) : 0..999.
     expect(nearestGridValue("REPETITIONS", 7)).toBe(7);
     expect(nearestGridValue("REPETITIONS", 100)).toBe(100);
   });
@@ -534,18 +534,18 @@ describe("PRE4-3.4 — position d’ouverture du Sélecteur de cible (AD-16, Q21
     expect(selectorOpeningPosition("DURATION", numberTarget(30))).toEqual({ kind: "NUMBER", value: 30 });
     expect(selectorOpeningPosition("DURATION", numberTarget(5999))).toEqual({ kind: "NUMBER", value: 3535 });
     expect(selectorOpeningPosition("DURATION", numberTarget(7))).toEqual({ kind: "NUMBER", value: 7 });
-    expect(selectorOpeningPosition("REPETITIONS", numberTarget(150))).toEqual({ kind: "NUMBER", value: 100 });
+    expect(selectorOpeningPosition("REPETITIONS", numberTarget(1500))).toEqual({ kind: "NUMBER", value: 999 });
   });
 });
 
 describe("PRE4-3.6 — `stepTarget` et `stepWithinBounds` (AD-16, Q13, Q26, Q36, P38)", () => {
-  it("PRE4-3.6/AC5 — depuis 7 s (valide depuis Q36) : + → 8 s, − → 6 s ; depuis 5999 s : + indisponible, − → 3535 s ; depuis 150 rép. : + indisponible, − → 100", () => {
+  it("PRE4-3.6/AC5 — depuis 7 s (valide depuis Q36) : + → 8 s, − → 6 s ; depuis 5999 s : + indisponible, − → 3535 s ; depuis 1500 rép. : + indisponible, − → 999", () => {
     expect(stepTarget("DURATION", numberTarget(7), 1)).toEqual(numberTarget(8));
     expect(stepTarget("DURATION", numberTarget(7), -1)).toEqual(numberTarget(6));
     expect(stepTarget("DURATION", numberTarget(5999), 1)).toBe("unavailable");
     expect(stepTarget("DURATION", numberTarget(5999), -1)).toEqual(numberTarget(3535));
-    expect(stepTarget("REPETITIONS", numberTarget(150), 1)).toBe("unavailable");
-    expect(stepTarget("REPETITIONS", numberTarget(150), -1)).toEqual(numberTarget(100));
+    expect(stepTarget("REPETITIONS", numberTarget(1500), 1)).toBe("unavailable");
+    expect(stepTarget("REPETITIONS", numberTarget(1500), -1)).toEqual(numberTarget(999));
     // Bornes atteintes : saturation, sans rebouclage.
     expect(stepTarget("DURATION", numberTarget(3535), 1)).toBe("unavailable");
     // D-430 : 5 s n'est plus la borne ; − depuis 5 s donne 4 s, et la borne basse est 1 s.
@@ -555,7 +555,7 @@ describe("PRE4-3.6 — `stepTarget` et `stepWithinBounds` (AD-16, Q13, Q26, Q36,
     expect(stepTarget("REPETITIONS", numberTarget(1), -1)).toEqual(numberTarget(0));
     expect(stepTarget("DURATION", numberTarget(0), -1)).toBe("unavailable");
     expect(stepTarget("REPETITIONS", numberTarget(0), -1)).toBe("unavailable");
-    expect(stepTarget("REPETITIONS", numberTarget(100), 1)).toBe("unavailable");
+    expect(stepTarget("REPETITIONS", numberTarget(999), 1)).toBe("unavailable");
   });
 
   it("PRE4-3.6/AC4 — Cible `UNSET` : + donne la valeur minimale (1 s depuis D-430, 1), − indisponible ; `FAILURE` : indisponible dans les deux sens (Q13, Q26)", () => {
