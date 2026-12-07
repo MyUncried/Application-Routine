@@ -239,7 +239,13 @@ export const DATABASE_NAME = "kodjo.db";
  * aucune) sur `tours` et `formats` — valeur propre à chaque format, jouée une fois après le bloc entier (décision de Hermann du
  * 07/12/2026, « C'est une récupération entre les blocs »). Aucune reprise de données. 001..047 inchangées.
  */
-export const DATABASE_VERSION = 48;
+/**
+ * **Distance (version 49, `migration049`)** : mode d'exécution `DISTANCE` admis par `activities` (table reconstruite, lignes
+ * recopiées à l'identique), table singleton `distance_preferences` (unités de distance du Profil, ligne absente = à initialiser) et
+ * `guidance_preferences.announce_distance_approach_enabled` (activée par défaut) — lot 1 Distance / GPS, D-656, RM-284, RM-285, RM-290.
+ * Copie contrôlée du fichier avant la migration. 001..048 inchangées.
+ */
+export const DATABASE_VERSION = 49;
 export const LOCAL_USER_SINGLETON_KEY = 1;
 /** Même patron que `LOCAL_USER_SINGLETON_KEY` — le Profil reste un agrégat singleton unique (`migration007`, plan §3.2). */
 export const LOCAL_PROFILE_SINGLETON_KEY = 1;

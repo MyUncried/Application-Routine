@@ -65,3 +65,11 @@ PRE-9 (story A.3, version 21, `migration021`, décision de Hermann du 04/11/2026
 ## Récupération entre les blocs, schéma 048 (07/12/2026)
 
 - **Schéma 048** (`migration048.ts`) : colonne additive `block_recovery_seconds` (0..5999, `NULL` : aucune) sur `tours` (formats de modèle, cartes posées dans un circuit) et sur `formats` (formats porteurs). Aucune reprise de données. Décision D-648 (Hermann, 07/12/2026 : « C'est une récupération entre les blocs »). Domaine : `blockRecoverySeconds` (structure actuelle et modèle cible), jouée une fois après le bloc (`planExpansion`, `composedExpansion`), comptée dans `computeStructureDuration`.
+
+## Distance, schéma 049 (07/12/2026)
+
+- **Schéma 049** (`migration049.ts`) : lot 1 Distance / GPS (D-656, RM-284, RM-285, RM-290 ; plan validé par Hermann le 07/12/2026).
+  - `activities` reconstruite : le mode d'exécution admet `DISTANCE` (branche du `CHECK` composite sans durée ni répétitions scalaires ; la prescription exacte vit dans `execution_parameters`, JSON v6). Définition relue dans `sqlite_master` et modifiée par deux remplacements vérifiés ; lignes recopiées à l'identique (contrôle `EXCEPT` dans les deux sens) ; index recréés.
+  - Table singleton `distance_preferences` (`distance_unit_system` `METRIC` / `IMPERIAL`), jointe au Profil comme `catalogue_preferences` ; ligne absente = à initialiser depuis le système de mesure d'iOS.
+  - `guidance_preferences.announce_distance_approach_enabled` (annonce d'approche, 1 par défaut).
+  - Copie contrôlée du fichier avant la migration (`backupDatabase`, `.bak-v48-…`). Un échec laisse la base en version 48, intacte.
