@@ -240,6 +240,31 @@ export function setLayoutCircuitRecovery(draft: SessionDraft, circuitId: string,
   return { ...draft, structure: withLayoutCircuit(draft.structure, circuitId, (current) => ({ ...current, recoverySeconds })) };
 }
 
+/** Bornes de la Récupération entre les blocs (colonnes `tours.block_recovery_seconds`, `formats.block_recovery_seconds`, migration 048). */
+export const FORMAT_BLOCK_RECOVERY_SECONDS_MAX = 5999;
+
+/**
+ * Décision de Hermann du 07/12/2026 (« C'est une récupération entre les blocs ») : Récupération entre les blocs du format désigné —
+ * Circuit d'un modèle (`originModel`) ou Circuit porteur (`format`), au niveau Séance, dans un Cycle ou posé dans un Circuit (D-631) —,
+ * bornée `0..5999` s ; `null` la retire (aucune). Sans effet sur un Circuit standard (ni modèle ni format : il a déjà son repos entre
+ * les tours, D-638). La Récupération de chaque exercice et le repos entre les tours ne sont pas modifiés.
+ */
+export function setLayoutFormatBlockRecovery(draft: SessionDraft, circuitId: string, seconds: number | null): SessionDraft {
+  const circuit = layoutCircuit(draft, circuitId);
+  if (circuit === undefined || draft.structure === undefined) return draft;
+  if ((circuit.originModel ?? null) === null && (circuit.format ?? null) === null) return draft;
+  const blockRecoverySeconds = seconds === null ? null : Math.min(FORMAT_BLOCK_RECOVERY_SECONDS_MAX, Math.max(0, Math.round(seconds)));
+  if ((circuit.blockRecoverySeconds ?? null) === blockRecoverySeconds) return draft;
+  return {
+    ...draft,
+    structure: withLayoutCircuit(draft.structure, circuitId, (current) => {
+      if (blockRecoverySeconds !== null) return { ...current, blockRecoverySeconds };
+      const { blockRecoverySeconds: _removed, ...rest } = current;
+      return rest;
+    }),
+  };
+}
+
 /**
  * Compte du Circuit désigné, borné 1..99 (voir l'en-tête). PRE-9 B.6 : Points réglés selon D-442
  * (`layoutCircuitCountOutcome`) ; un passage qui demanderait le choix de début ou de fin de Tour

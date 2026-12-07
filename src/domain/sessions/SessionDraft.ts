@@ -942,8 +942,12 @@ function richLayoutSignature(layout: SessionDraft["structure"]): string {
     ((item.originModel ?? null) === null ? "" : `,o:${item.originModel}`) + ((item.name ?? null) === null ? "" : `,n:${JSON.stringify(item.name)}`);
   // D-638 (Hermann, 03/12/2026) : le repos entre les tours propre au Circuit compte aussi.
   const rest = (item: StructureCircuit<string>) => ((item.recoverySeconds ?? null) === null ? "" : `,r:${item.recoverySeconds}`);
+  // Décision de Hermann du 07/12/2026 (« C'est une récupération entre les blocs ») : la Récupération entre les blocs du format compte
+  // aussi, celle des formats posés dans le Circuit (D-631) comprise.
+  const block = (item: { readonly id: string; readonly blockRecoverySeconds?: number | null }) =>
+    (item.blockRecoverySeconds ?? null) === null ? "" : `,b:${item.id}:${item.blockRecoverySeconds}`;
   const circuit = (item: StructureCircuit<string>) =>
-    `C(${item.id},${item.repeatCount},${item.nature}${carried(item)}${origin(item)}${rest(item)})[${item.exercises.join(",")}]`;
+    `C(${item.id},${item.repeatCount},${item.nature}${carried(item)}${origin(item)}${rest(item)}${block(item)}${(item.formats ?? []).map(block).join("")})[${item.exercises.join(",")}]`;
   const elements = layout.elements.map((element) => {
     switch (element.kind) {
       case "EXERCISE":

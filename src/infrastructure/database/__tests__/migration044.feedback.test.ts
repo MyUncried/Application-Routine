@@ -28,8 +28,8 @@ describe("migration044 — fin de séance", () => {
     await new SqliteProgramRepository(database).recordPainBefore("exec-1", 3, "a");
     await expect(database.runAsync(AFTER_INSERT)).rejects.toThrow();
     await migrateDatabase(database);
-    expect(DATABASE_VERSION).toBe(47);
-    expect(await database.getFirstAsync("PRAGMA user_version")).toEqual({ user_version: 47 });
+    expect(DATABASE_VERSION).toBe(48);
+    expect(await database.getFirstAsync("PRAGMA user_version")).toEqual({ user_version: 48 });
     expect(await database.getAllAsync("SELECT execution_id, moment, value FROM execution_pain_readings")).toEqual([{ execution_id: "exec-1", moment: "BEFORE", value: 3 }]);
     await database.runAsync(AFTER_INSERT);
     expect(await database.getAllAsync("PRAGMA foreign_key_check")).toEqual([]);

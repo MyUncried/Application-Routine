@@ -85,7 +85,7 @@ const UNTOUCHED = ["users", "profiles", "categories", "body_zones", "labels", "s
 // [Recette iPhone n° 2 du 31/10/2026 : `phases_to_verify` (019) ignorée de même.]
 // [Recette iPhone n° 3 du 03/11/2026 : `tours.origin_model` (020) ignorée de même.]
 // [Lot « Format objet » du 02/12/2026 : `tours.recovery_seconds` et `activities.format_id` (046) ignorées de même.]
-const MIGRATION_017_COLUMNS = new Set(["origin", "format_key", "format_settings", "phases_to_verify", "origin_model", "recovery_seconds", "format_id", "parent_tour_id"]);
+const MIGRATION_017_COLUMNS = new Set(["origin", "format_key", "format_settings", "phases_to_verify", "origin_model", "recovery_seconds", "format_id", "parent_tour_id", "block_recovery_seconds"]);
 
 async function snapshot(database: Database): Promise<Record<string, unknown>> {
   const result: Record<string, unknown> = {};
@@ -176,7 +176,7 @@ async function seededVersion15(): Promise<NodeSqliteDatabase> {
 
 describe("PRE-9 A.1 — migration 016 (Exercice direct de Cycle, Point dans un Cycle)", () => {
   it("version courante 19 (016 à 019, PRE-9 C.1, A.2b et recette n° 2 constat e)", () => {
-    expect(DATABASE_VERSION).toBe(47);
+    expect(DATABASE_VERSION).toBe(48);
   });
 
   it("reconstruit activities et session_stop_points sans perte : lignes identiques, cycle_id NULL, aucune autre table touchée", async () => {

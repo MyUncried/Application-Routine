@@ -245,8 +245,8 @@ describe("migration 046 — Format objet (D-618 à D-626) sur SQLite réelle", (
   it("version 46 ; sauvegarde contrôlée ; transformation de chaque forme ; séances non migrables intactes et listées", async () => {
     const all = fixtures();
     const { database, before } = await migrated(all);
-    expect(DATABASE_VERSION).toBe(47);
-    expect(await database.getFirstAsync("PRAGMA user_version")).toEqual({ user_version: 47 });
+    expect(DATABASE_VERSION).toBe(48);
+    expect(await database.getFirstAsync("PRAGMA user_version")).toEqual({ user_version: 48 });
     expect(await database.getAllAsync("PRAGMA foreign_key_check")).toEqual([]);
     expect((await database.getFirstAsync<{ n: number }>("SELECT COUNT(*) AS n FROM activities"))?.n).toBe((before.activities as unknown[]).length);
 
@@ -313,7 +313,7 @@ describe("migration 046 — Format objet (D-618 à D-626) sur SQLite réelle", (
     // Séances non migrables : lignes identiques, listées avec leur cause.
     for (const [sessionId, reason] of BLOCKED) {
       const beforeRows = Object.fromEntries(Object.entries(before).map(([table, rows]) => [table, (rows as { id?: string; session_id?: string }[]).filter((row) => (table === "sessions" ? row.id : row.session_id) === sessionId)]));
-      expect(await dump(database, TREE, sessionId)).toEqual(Object.fromEntries(Object.entries(beforeRows).map(([table, rows]) => [table, (rows as Record<string, unknown>[]).map((row) => ({ ...row, ...(table === "tours" ? { recovery_seconds: null, parent_tour_id: null } : {}), ...(table === "activities" ? { format_id: null } : {}) }))])));
+      expect(await dump(database, TREE, sessionId)).toEqual(Object.fromEntries(Object.entries(beforeRows).map(([table, rows]) => [table, (rows as Record<string, unknown>[]).map((row) => ({ ...row, ...(table === "tours" ? { recovery_seconds: null, parent_tour_id: null, block_recovery_seconds: null } : {}), ...(table === "activities" ? { format_id: null } : {}) }))])));
       expect(await database.getAllAsync("SELECT reason FROM format_migration_issues WHERE session_id = ?", [sessionId])).toEqual([{ reason }]);
     }
     expect((await database.getAllAsync("SELECT DISTINCT session_id FROM format_migration_issues ORDER BY session_id")).length).toBe(BLOCKED.size);
@@ -455,7 +455,7 @@ describe("migration 046 — Format objet (D-618 à D-626) sur SQLite réelle", (
     await migrateDatabase(database, () => T, 45);
     await populate(database, fixtures());
     await migrateDatabase(database, () => T);
-    expect(await database.getFirstAsync("PRAGMA user_version")).toEqual({ user_version: 47 });
+    expect(await database.getFirstAsync("PRAGMA user_version")).toEqual({ user_version: 48 });
   });
 });
 

@@ -127,6 +127,13 @@ const optionalFields = (source: { readonly originModel?: FormatModelKey | null; 
   ...(source.name !== undefined ? { name: source.name } : {}),
 });
 
+/**
+ * Décision de Hermann du 07/12/2026 (« C'est une récupération entre les blocs ») : Récupération entre les blocs d'un format, recopiée
+ * telle quelle dans les deux sens (aller-retour exact) ; absente ou `null` : rien n'est porté (aucune valeur par défaut).
+ */
+const blockRecoveryField = (source: { readonly blockRecoverySeconds?: number | null }): { readonly blockRecoverySeconds?: number } =>
+  typeof source.blockRecoverySeconds === "number" ? { blockRecoverySeconds: source.blockRecoverySeconds } : {};
+
 const lastRecovery = (exercises: readonly ConvertibleExercise[]): number | null => exercises[exercises.length - 1]?.postActivityRecoverySeconds ?? null;
 
 // ---------------------------------------------------------------------------
@@ -353,6 +360,8 @@ function standardCircuit<E extends ConvertibleExercise>(circuit: StructureCircui
     // Recette du 04/12/2026 (Hermann, point 3) : aucune valeur héritée — sans valeur du Circuit, aucun repos entre les tours.
     // [Repli sur la Récupération du dernier exercice — remplacé le 04/12/2026.]
     recoverySeconds: circuit.recoverySeconds ?? null,
+    // Décision de Hermann du 07/12/2026 (« C'est une récupération entre les blocs ») : circuit d'un modèle (Tabata, Superset…).
+    ...blockRecoveryField(circuit),
     members: circuit.exercises.flatMap((exercise) => nestedMemberOf(circuit, exercise) ?? [memberOf(exercise)]),
   };
 }
@@ -376,7 +385,8 @@ function nestedMemberOf<E extends ConvertibleExercise>(circuit: StructureCircuit
   // membre `MODEL` rejoué comme sa carte (nature de l'objet, D-631).]
   const model = (nested.format ?? null) === null ? (nested.originModel ?? null) : null;
   if (model !== null && nested.exercises.length > 0) {
-    return [{ kind: "MODEL", model: { id: nested.id, originModel: model, ...((nested.name ?? null) !== null ? { name: nested.name } : {}), nature: nested.nature, repeatCount: nested.repeatCount, members: nested.exercises } }];
+    // Décision de Hermann du 07/12/2026 (« C'est une récupération entre les blocs ») : celle de la carte, jouée à chaque passage.
+    return [{ kind: "MODEL", model: { id: nested.id, originModel: model, ...((nested.name ?? null) !== null ? { name: nested.name } : {}), nature: nested.nature, repeatCount: nested.repeatCount, members: nested.exercises, ...blockRecoveryField(nested) } }];
   }
   return nested.exercises.map(memberOf);
 }
@@ -396,7 +406,9 @@ export function cardIsFormatObject<E extends ConvertibleExercise>(circuit: Struc
 
 function carrierToComposed<E extends ConvertibleExercise>(circuit: StructureCircuit<E>, carried: ElementFormat & { readonly key: ElementFormatKey }): Converted<E> {
   const settings = carried.settings;
-  const origin = { originModel: circuit.originModel ?? carried.key, ...(circuit.name !== undefined ? { name: circuit.name } : {}) };
+  // Décision de Hermann du 07/12/2026 (« C'est une récupération entre les blocs ») : la Récupération entre les blocs du circuit porteur
+  // passe au Format (ou au circuit qui le remplace : AMRAP à blocs, For time « À la suite » non convertible).
+  const origin = { originModel: circuit.originModel ?? carried.key, ...(circuit.name !== undefined ? { name: circuit.name } : {}), ...blockRecoveryField(circuit) };
   const asFormat = (format: FormatSettings, option: FormatOption | null): Converted<E> => ({
     kind: "FORMAT",
     format: { id: circuit.id, format: { ...carried, settings: format }, option, members: circuit.exercises, ...origin },
@@ -411,7 +423,7 @@ function carrierToComposed<E extends ConvertibleExercise>(circuit: StructureCirc
       const inner: StructureFormat<E> = { id: blockFormatId(circuit.id), format: { ...carried, settings: container }, option: null, members: circuit.exercises, originModel: carried.key };
       return {
         kind: "CIRCUIT",
-        circuit: { id: circuit.id, repeatCount: circuit.repeatCount, nature: "TOURS", ...optionalFields(circuit), recoverySeconds: rest ?? null, members: [{ kind: "FORMAT", format: inner }] },
+        circuit: { id: circuit.id, repeatCount: circuit.repeatCount, nature: "TOURS", ...optionalFields(circuit), recoverySeconds: rest ?? null, ...blockRecoveryField(circuit), members: [{ kind: "FORMAT", format: inner }] },
       };
     }
     case "FOR_TIME": {
@@ -443,6 +455,7 @@ function carrierToComposed<E extends ConvertibleExercise>(circuit: StructureCirc
           nature: "TOURS",
           ...optionalFields(circuit),
           recoverySeconds: lastRecovery(circuit.exercises),
+          ...blockRecoveryField(circuit),
           members: circuit.exercises.map((exercise) => ({
             kind: "FORMAT",
             format: { id: exerciseFormatId(exercise.id), format: { ...carried, settings: container }, option: null, members: [exercise], originModel: carried.key },
@@ -480,6 +493,8 @@ function circuitToComposed<E extends ConvertibleExercise>(circuit: StructureCirc
         option: "IN_SEQUENCE",
         members: circuit.exercises,
         ...optionalFields(circuit),
+        // Décision de Hermann du 07/12/2026 (« C'est une récupération entre les blocs »).
+        ...blockRecoveryField(circuit),
       },
     };
   }
@@ -567,6 +582,8 @@ function carrier<E>(format: StructureFormat<E>, nature: StructureCircuit<E>["nat
     ...(settings !== null ? { format: { ...format.format, settings } } : {}),
     exercises: format.members,
     ...optionalFields(format),
+    // Décision de Hermann du 07/12/2026 (« C'est une récupération entre les blocs ») : portée par le circuit porteur abaissé.
+    ...blockRecoveryField(format),
   };
 }
 
@@ -608,7 +625,8 @@ function lowerCircuit<E extends ConvertibleExercise>(circuit: ComposedCircuit<E>
   const fromCard = (circuit.originModel ?? null) !== null;
   if (circuit.nature === "TOURS" && single !== null && single.format.key === "AMRAP" && !isExerciseBornFormat(single) && (fromCard || single.id === blockFormatId(circuit.id))) {
     const settings = defined({ blockSeconds: numberSetting(single.format.settings, "durationSeconds"), restBetweenBlocksSeconds: circuit.recoverySeconds ?? 0 });
-    return { ...base, format: { ...single.format, settings }, exercises: single.members, ...optionalFields(circuit) };
+    // Décision de Hermann du 07/12/2026 (« C'est une récupération entre les blocs ») : celle du circuit de blocs, après le dernier bloc.
+    return { ...base, format: { ...single.format, settings }, exercises: single.members, ...optionalFields(circuit), ...blockRecoveryField(circuit) };
   }
   // For time « À la suite » (Q1) : circuit groupé d'un tour de For time à un mouvement issus d'un circuit → circuit porteur groupé.
   if (
@@ -630,7 +648,7 @@ function lowerCircuit<E extends ConvertibleExercise>(circuit: ComposedCircuit<E>
       restBetweenRoundsSeconds: numberSetting(first.format.settings, "restBetweenRoundsSeconds"),
       timeCapSeconds: numberSetting(first.format.settings, "timeCapSeconds"),
     });
-    return { ...base, repeatCount: formatRoundsOf(first), format: { ...first.format, settings }, exercises: formats.map((format) => format.members[0]!), ...optionalFields(circuit) };
+    return { ...base, repeatCount: formatRoundsOf(first), format: { ...first.format, settings }, exercises: formats.map((format) => format.members[0]!), ...optionalFields(circuit), ...blockRecoveryField(circuit) };
   }
   const nested: StructureCircuit<E>[] = [];
   const exercises = circuit.members.flatMap((member): E[] => {
@@ -642,7 +660,7 @@ function lowerCircuit<E extends ConvertibleExercise>(circuit: ComposedCircuit<E>
         unavailable.push(model.id);
         return model.members.slice();
       }
-      nested.push({ id: model.id, repeatCount: model.repeatCount, nature: model.nature, originModel: model.originModel, ...((model.name ?? null) !== null ? { name: model.name } : {}), exercises: model.members });
+      nested.push({ id: model.id, repeatCount: model.repeatCount, nature: model.nature, originModel: model.originModel, ...((model.name ?? null) !== null ? { name: model.name } : {}), exercises: model.members, ...blockRecoveryField(model) });
       return [model.members[0]!];
     }
     if (isExerciseBornFormat(member.format)) return [formatToExercise(member.format)];
@@ -663,6 +681,8 @@ function lowerCircuit<E extends ConvertibleExercise>(circuit: ComposedCircuit<E>
     exercises,
     ...optionalFields(circuit),
     ...ownCircuitRecovery(circuit.recoverySeconds, exercises),
+    // Décision de Hermann du 07/12/2026 (« C'est une récupération entre les blocs ») : circuit d'un modèle (Tabata, Superset…).
+    ...blockRecoveryField(circuit),
     ...(nested.length > 0 ? { formats: nested.map(circuitAsNestedFormat) } : {}),
   };
 }

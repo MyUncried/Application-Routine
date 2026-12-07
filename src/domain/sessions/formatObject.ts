@@ -52,6 +52,11 @@ export type StructureFormat<E> = {
   readonly originModel?: FormatModelKey | null;
   /** Nom choisi par Renommer (repris du circuit d'origine) ; absent : nom du format. */
   readonly name?: string | null;
+  /**
+   * Décision de Hermann du 07/12/2026 (« C'est une récupération entre les blocs ») : Récupération entre les blocs du Format, jouée une
+   * fois après le Format entier (à chacun de ses passages) ; `0..5999` s ; absente (`null`) : aucune. `formats.block_recovery_seconds`.
+   */
+  readonly blockRecoverySeconds?: number | null;
 };
 
 /**
@@ -68,6 +73,11 @@ export type StructureModelFormat<E> = {
   readonly nature: CircuitNature;
   readonly repeatCount: number;
   readonly members: readonly E[];
+  /**
+   * Décision de Hermann du 07/12/2026 (« C'est une récupération entre les blocs ») : Récupération entre les blocs du format, jouée une
+   * fois après sa carte entière, à chaque tour du circuit qui l'entoure ; absente (`null`) : aucune. `tours.block_recovery_seconds`.
+   */
+  readonly blockRecoverySeconds?: number | null;
 };
 
 export type ComposedCircuitMember<E> =
@@ -84,6 +94,12 @@ export type ComposedCircuit<E> = {
   readonly name?: string | null;
   /** Q8 (Hermann, 02/12/2026) : récupération entre les passes du circuit ; absente (`null`) : aucune. */
   readonly recoverySeconds?: number | null;
+  /**
+   * Décision de Hermann du 07/12/2026 (« C'est une récupération entre les blocs ») : Récupération entre les blocs d'un circuit issu
+   * d'un format (modèle d'origine : Tabata, Superset… ; AMRAP à blocs), jouée une fois après sa dernière passe ; distincte de
+   * `recoverySeconds` (entre les passes). Absente (`null`) : aucune. `tours.block_recovery_seconds`.
+   */
+  readonly blockRecoverySeconds?: number | null;
 };
 
 export type ComposedCycleMember<E> =

@@ -94,6 +94,16 @@ export type StructureCircuit<E> = {
    */
   readonly recoverySeconds?: number | null;
   /**
+   * Décision de Hermann du 07/12/2026 (« C'est une récupération entre les blocs ») : **Récupération entre les blocs** propre à un
+   * format — Circuit d'un modèle (`originModel` : Tabata, 30/30, HIIT, Renforcement, Progression, À l'échec, Superset, EMOM…) ou
+   * Circuit porteur (`format` : AMRAP, For time, EMOM, Death by) —, `0..5999` s, jouée **une fois après le bloc entier** (après tous
+   * ses tours, séries ou passes et ses autres repos internes), avant l'élément suivant ; dans un Cycle × k, à chaque répétition ; dans
+   * un Circuit qui contient le format (D-631), à chaque passage du format. Distincte de la Récupération de chaque exercice
+   * (`postActivityRecoverySeconds`) et du repos entre les tours d'un Circuit (`recoverySeconds`, D-638). Absente ou `null` : aucune
+   * (aucune valeur par défaut). Colonnes `tours.block_recovery_seconds` et `formats.block_recovery_seconds` (migration 048).
+   */
+  readonly blockRecoverySeconds?: number | null;
+  /**
    * D-631 (Hermann, 04/12/2026, « Option complète » : étape 4 du lot « Format objet ») : **Formats posés dans ce Circuit** (objets
    * Format, cartes de la Composition). Chacun est représenté dans `exercises` par son premier mouvement (son **ancre**, à la place de
    * la carte) et porte ici tous ses mouvements avec son identité (Circuit porteur ou modèle d'origine de la carte). Un circuit ne
@@ -272,7 +282,27 @@ export function mapStructure<E, F, P extends StructureStopPointLocation>(
 // Durée
 // ---------------------------------------------------------------------------
 
+/**
+ * Décision de Hermann du 07/12/2026 (« C'est une récupération entre les blocs ») : Récupération entre les blocs d'un format, en
+ * secondes ; absente, `null` ou nulle : 0 (rien n'est joué ni compté).
+ */
+export function blockRecoveryOf(circuit: { readonly blockRecoverySeconds?: number | null }): number {
+  const seconds = circuit.blockRecoverySeconds ?? 0;
+  return seconds > 0 ? seconds : 0;
+}
+
 function circuitContributions<E extends ActivityDurationFacts>(
+  circuit: StructureCircuit<E>,
+  cycleRepeatCount: number,
+): SessionDurationContribution[] {
+  // Décision de Hermann du 07/12/2026 (« C'est une récupération entre les blocs ») : comptée une fois après le bloc entier, à chaque
+  // passage du bloc (× répétitions du Cycle ; × passages du Circuit qui contient le format, D-631).
+  const block = blockRecoveryOf(circuit);
+  const body = circuitBodyContributions(circuit, cycleRepeatCount);
+  return block === 0 ? body : [...body, { result: { kind: "exact", knownSeconds: block, seconds: block, events: [] }, multiplicity: cycleRepeatCount }];
+}
+
+function circuitBodyContributions<E extends ActivityDurationFacts>(
   circuit: StructureCircuit<E>,
   cycleRepeatCount: number,
 ): SessionDurationContribution[] {
@@ -286,7 +316,7 @@ function circuitContributions<E extends ActivityDurationFacts>(
     return circuitMemberViews(circuit).flatMap((member) =>
       member.kind === "FORMAT"
         ? circuitContributions(nestedFormatAsCircuit(member.format), circuit.repeatCount * cycleRepeatCount)
-        : circuitContributions({ ...circuit, formats: undefined, exercises: [member.exercise] }, cycleRepeatCount),
+        : circuitBodyContributions({ ...circuit, formats: undefined, exercises: [member.exercise] }, cycleRepeatCount),
     );
   }
   switch (circuit.nature) {

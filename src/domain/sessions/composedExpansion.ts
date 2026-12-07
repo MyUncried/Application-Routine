@@ -70,7 +70,7 @@ function passageCarrier<E extends PlanExercise>(carrier: StructureCircuit<E>, pa
 /** Développement de la structure à Formats (voir l'en-tête). Ne modifie rien. */
 export function expandComposedStructure<E extends PlanExercise & ConvertibleExercise>(input: ComposedExpansionInput<E>): readonly PlanStep[] {
   const expander = createExpander<E>(input.structure.stopPoints);
-  const { steps, separators, pointsAt, occurrence, progressive, directExercise, progressiveFormat, circuit } = expander;
+  const { steps, separators, pointsAt, occurrence, progressive, directExercise, progressiveFormat, circuit, blockRecovery } = expander;
 
   /** Remplace l'étape `at` (les séparatrices de Points suivent leur étape). */
   const replaceAt = (at: number, next: PlanStep) => {
@@ -125,7 +125,15 @@ export function expandComposedStructure<E extends PlanExercise & ConvertibleExer
    * à chaque tour du circuit (sa carte, mode et séries internes), comme un Format issu d'une carte ; étapes rattachées au passage.
    */
   const modelPass = (model: StructureModelFormat<E>, prefix: string, cycle: PlanCycleContext | null, outer: Outer) => {
-    const card: StructureCircuit<E> = { id: model.id, repeatCount: model.repeatCount, nature: model.nature, originModel: model.originModel, exercises: model.members };
+    // Décision de Hermann du 07/12/2026 (« C'est une récupération entre les blocs ») : jouée après la carte entière, à chaque passage.
+    const card: StructureCircuit<E> = {
+      id: model.id,
+      repeatCount: model.repeatCount,
+      nature: model.nature,
+      originModel: model.originModel,
+      exercises: model.members,
+      ...(typeof model.blockRecoverySeconds === "number" ? { blockRecoverySeconds: model.blockRecoverySeconds } : {}),
+    };
     const start = steps.length;
     circuit(card, prefix, cycle);
     const pass = `${outer.context.id}#${outer.context.tour}`;
@@ -183,6 +191,9 @@ export function expandComposedStructure<E extends PlanExercise & ConvertibleExer
         pointsAt({ circuitId: item.id, cycleId: null }, index + 1, tourPrefix, context);
       });
     }
+    // Décision de Hermann du 07/12/2026 (« C'est une récupération entre les blocs ») : circuit issu d'un format (modèle d'origine, AMRAP
+    // à blocs) — une fois après sa dernière passe (et la Récupération de son dernier membre), jamais entre deux passes.
+    blockRecovery(item, prefix, cycle);
   };
 
   const { structure } = input;

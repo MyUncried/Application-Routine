@@ -25,8 +25,8 @@ describe("migration045 — photo de fin de séance", () => {
     await seedExecution(database, "exec-1");
     await database.runAsync("INSERT INTO execution_feedback (execution_id, feeling, comment, recorded_at) VALUES ('exec-1', 'GOOD', NULL, 'a')");
     await migrateDatabase(database);
-    expect(DATABASE_VERSION).toBe(47);
-    expect(await database.getFirstAsync("PRAGMA user_version")).toEqual({ user_version: 47 });
+    expect(DATABASE_VERSION).toBe(48);
+    expect(await database.getFirstAsync("PRAGMA user_version")).toEqual({ user_version: 48 });
     expect(await new SqliteExecutionFeedbackRepository(database).get("exec-1")).toEqual({ executionId: "exec-1", feeling: "GOOD", comment: null, painAfter: null, photoPath: null });
     expect(await database.getFirstAsync("SELECT COUNT(*) AS count FROM sqlite_master WHERE name = 'execution_repetition_corrections'")).toEqual({ count: 0 });
   });

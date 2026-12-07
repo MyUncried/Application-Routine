@@ -125,6 +125,9 @@ export function createSessionSnapshot(session: StructuredSession): SessionSnapsh
       // D-638 (Hermann, 03/12/2026, « Valeur propre au Circuit ») : repos entre les tours propre au Circuit, joué entre deux passes par
       // le moteur (Q8, `composedExpansion`) une fois l'instantané relevé en v2 ; ignoré par le chemin v1 (inchangé).
       ...(circuit.recoverySeconds !== undefined && circuit.recoverySeconds !== null ? { recoverySeconds: circuit.recoverySeconds } : {}),
+      // Décision de Hermann du 07/12/2026 (« C'est une récupération entre les blocs ») : Récupération entre les blocs du format, jouée
+      // une fois après le bloc entier par le moteur (v1 et v2).
+      ...(typeof circuit.blockRecoverySeconds === "number" ? { blockRecoverySeconds: circuit.blockRecoverySeconds } : {}),
       // MAJ 04/11/2026 §6 quinquies : nom du Circuit figé avec la Séance.
       ...((circuit.name ?? null) !== null ? { name: circuit.name } : {}),
       exercises: circuit.exercises,

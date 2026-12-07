@@ -67,7 +67,7 @@ import { seriesRowsOf, type ExecutionParametersInput } from "@/domain/activities
 
 import type { ActivityType } from "./Session";
 import { circuitRoleOf, ELEMENT_FORMAT_KEYS, FORMAT_CAPABILITIES, type ElementFormat } from "./formats";
-import { type SessionStructure, type StructureCircuit, type StructureStopPointLocation } from "./structure";
+import { blockRecoveryOf, type SessionStructure, type StructureCircuit, type StructureStopPointLocation } from "./structure";
 
 /** Formats développés en segment progressif : expansion `PROGRESSIVE` de leur descripteur (D.3). */
 const PROGRESSIVE_FORMATS: ReadonlySet<ElementFormat["key"]> = new Set(
@@ -299,7 +299,26 @@ export function createExpander<E extends PlanExercise>(stopPoints: readonly (Str
     return format !== null && PROGRESSIVE_FORMATS.has(format.key) ? format : null;
   };
 
+  /**
+   * Décision de Hermann du 07/12/2026 (« C'est une récupération entre les blocs ») : Récupération entre les blocs d'un format (Circuit
+   * d'un modèle ou Circuit porteur), une étape `RECOVERY` après le bloc entier — après son dernier tour, sa dernière série ou son
+   * dernier segment et leurs repos internes —, une fois par passage du bloc (chaque répétition d'un Cycle, chaque passage d'un Circuit
+   * qui le contient). Rattachée au format (`exerciseId` : identité du format, comme les repos de Circuit `…/rest`, `…/circuit-recovery`),
+   * hors de sa portée For time ou EMOM (aucun élément formaté ni circuit dans son contexte). Absente ou nulle : aucune étape.
+   */
+  const blockRecovery = (item: { readonly id: string; readonly blockRecoverySeconds?: number | null }, prefix: string, cycle: PlanCycleContext | null) => {
+    const seconds = blockRecoveryOf(item);
+    if (seconds > 0) {
+      steps.push({ kind: "RECOVERY", stepId: `${prefix}/circuit:${item.id}/block-recovery`, exerciseId: item.id, seconds, context: { cycle, circuit: null, formattedElementId: null } });
+    }
+  };
+
   const circuit = (item: StructureCircuit<E>, prefix: string, cycle: PlanCycleContext | null) => {
+    circuitBody(item, prefix, cycle);
+    blockRecovery(item, prefix, cycle);
+  };
+
+  const circuitBody = (item: StructureCircuit<E>, prefix: string, cycle: PlanCycleContext | null) => {
     const carried = item.format ?? null;
     if (carried !== null && PROGRESSIVE_FORMATS.has(carried.key)) {
       carrierSegments(item, carried, prefix, cycle);
@@ -399,7 +418,7 @@ export function createExpander<E extends PlanExercise>(stopPoints: readonly (Str
     }
   };
 
-  return { steps, separators, pointsAt, occurrence, progressive, directExercise, progressiveFormat, circuit };
+  return { steps, separators, pointsAt, occurrence, progressive, directExercise, progressiveFormat, circuit, blockRecovery };
 }
 
 /** Question ouverte d'un segment progressif membre d'un Circuit (voir l'en-tête) ; `null` si aucune. */

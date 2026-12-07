@@ -819,6 +819,8 @@ type StorageFormat = {
   readonly settings: ElementFormat["settings"];
   readonly originModel: FormatModelKey | null;
   readonly name: string | null;
+  /** Décision de Hermann du 07/12/2026 (« C'est une récupération entre les blocs ») : `formats.block_recovery_seconds` (migration 048). */
+  readonly blockRecoverySeconds: number | null;
   readonly exercises: readonly StructureExerciseInput[];
 };
 
@@ -837,6 +839,8 @@ type StorageCircuit = {
   readonly originModel: FormatModelKey | null;
   readonly name: string | null;
   readonly recoverySeconds: number | null;
+  /** Décision de Hermann du 07/12/2026 (« C'est une récupération entre les blocs ») : `tours.block_recovery_seconds` (migration 048), ancienne et nouvelle forme. */
+  readonly blockRecoverySeconds: number | null;
   readonly members: readonly StorageMember[];
 };
 
@@ -857,6 +861,7 @@ function legacyStorageTree(structure: StructureInput): StorageTree {
     originModel: item.originModel ?? null,
     name: item.name ?? null,
     recoverySeconds: null,
+    blockRecoverySeconds: item.blockRecoverySeconds ?? null,
     members: item.exercises.map((exercise) => ({ kind: "EXERCISE", exercise })),
   });
   return {
@@ -906,6 +911,7 @@ function composedStorageTree(structure: ComposedStructure<StructureExerciseInput
     settings: format.format.settings,
     originModel: format.originModel ?? null,
     name: format.name ?? null,
+    blockRecoverySeconds: format.blockRecoverySeconds ?? null,
     exercises: format.members,
   });
   const memberOf = (member: ComposedCircuitMember<StructureExerciseInput>): StorageMember => {
@@ -922,6 +928,7 @@ function composedStorageTree(structure: ComposedStructure<StructureExerciseInput
         originModel: model.originModel,
         name: model.name ?? null,
         recoverySeconds: null,
+        blockRecoverySeconds: model.blockRecoverySeconds ?? null,
         members: model.members.map((exercise) => ({ kind: "EXERCISE", exercise })),
       },
     };
@@ -934,6 +941,7 @@ function composedStorageTree(structure: ComposedStructure<StructureExerciseInput
     originModel: circuit.originModel ?? null,
     name: circuit.name ?? null,
     recoverySeconds: circuit.recoverySeconds ?? null,
+    blockRecoverySeconds: circuit.blockRecoverySeconds ?? null,
     members: circuit.members.map(memberOf),
   });
   const elementOf = (element: ComposedElement<StructureExerciseInput> | ComposedCycleMember<StructureExerciseInput>): StorageElement => {
@@ -1110,6 +1118,11 @@ async function writeStorageTree(
         [format.id, sessionId, ...values],
       );
     }
+    // Décision de Hermann du 07/12/2026 (« C'est une récupération entre les blocs ») : colonne de la migration 048, écrite à part — toujours
+    // à la modification (retrait compris), seulement si renseignée à la création (bases antérieures des tests de migration).
+    if (existing?.formats?.has(format.id) || format.blockRecoverySeconds !== null) {
+      await transaction.runAsync("UPDATE formats SET block_recovery_seconds = ? WHERE id = ? AND session_id = ?", [format.blockRecoverySeconds, format.id, sessionId]);
+    }
     for (const [index, exercise] of format.exercises.entries()) {
       await writeActivity(transaction, sessionId, exercise, { tourId: null, cycleId: null, formatId: format.id }, index, existing, timestamp);
     }
@@ -1150,6 +1163,11 @@ async function writeStorageTree(
     }
     // D-631 (migration 047) : format de modèle posé dans un circuit groupé.
     if (parentTourId !== null) await transaction.runAsync("UPDATE tours SET parent_tour_id = ? WHERE id = ? AND session_id = ?", [parentTourId, circuit.id, sessionId]);
+    // Décision de Hermann du 07/12/2026 (« C'est une récupération entre les blocs ») : colonne de la migration 048, écrite à part — toujours
+    // à la modification (retrait compris), seulement si renseignée à la création (bases v45 des tests de la migration 046).
+    if (existing?.circuits.has(circuit.id) || circuit.blockRecoverySeconds !== null) {
+      await transaction.runAsync("UPDATE tours SET block_recovery_seconds = ? WHERE id = ? AND session_id = ?", [circuit.blockRecoverySeconds, circuit.id, sessionId]);
+    }
     for (const [index, member] of circuit.members.entries()) {
       await writeMember(member, { tourId: circuit.id, cycleId: null, formatId: null }, index);
     }
@@ -1234,6 +1252,18 @@ function originModelField(row: { readonly origin_model?: string | null }): { rea
   if (value === null) return {};
   if (!isFormatModelKey(value)) throw contractError();
   return { originModel: value };
+}
+
+/**
+ * Décision de Hermann du 07/12/2026 (« C'est une récupération entre les blocs ») : Récupération entre les blocs relue d'une ligne
+ * `tours` ou `formats` (migration 048) ; `NULL` ou colonne absente → rien (aucune valeur par défaut) ; hors `0..5999` → contrat rompu
+ * (reflet du CHECK).
+ */
+function blockRecoveryField(row: { readonly block_recovery_seconds?: number | null }): { readonly blockRecoverySeconds?: number } {
+  const value = row.block_recovery_seconds ?? null;
+  if (value === null) return {};
+  if (!Number.isInteger(value) || value < 0 || value > 5999) throw contractError();
+  return { blockRecoverySeconds: value };
 }
 
 function structureCarriesFormat(structure: SessionStructure<Activity>): boolean {
@@ -1546,8 +1576,8 @@ async function readAssembledSessions(
   const circuits = await database.getAllAsync<CircuitRow>(
     // PRE-9 (réalignement C.1 du 02/11/2026) : Format d'origine des Circuits porteurs.
     // Lot « Format objet » (migration 046, Q8) : récupération du circuit.
-    // D-631 (migration 047) : circuit qui entoure un format de modèle.
-    `SELECT id, session_id, cycle_id, position, repeat_count, side_mode, nature, format_key, format_settings, origin_model, name, recovery_seconds, parent_tour_id FROM tours WHERE session_id IN (${placeholders})`,
+    // D-631 (migration 047) : circuit qui entoure un format de modèle. Décision de Hermann du 07/12/2026 (« C'est une récupération entre les blocs ») : migration 048.
+    `SELECT id, session_id, cycle_id, position, repeat_count, side_mode, nature, format_key, format_settings, origin_model, name, recovery_seconds, parent_tour_id, block_recovery_seconds FROM tours WHERE session_id IN (${placeholders})`,
     ids,
   );
   // PRE-9 (recette iPhone n° 2, constat e, `migration019`) : marque « à vérifier », lue seulement. Migration 046 : Format de l'Exercice.
@@ -1556,7 +1586,7 @@ async function readAssembledSessions(
     ids,
   );
   const formats = await database.getAllAsync<FormatRow>(
-    `SELECT id, session_id, tour_id, cycle_id, position, format_key, format_option, format_settings, origin_model, name FROM formats WHERE session_id IN (${placeholders})`,
+    `SELECT id, session_id, tour_id, cycle_id, position, format_key, format_option, format_settings, origin_model, name, block_recovery_seconds FROM formats WHERE session_id IN (${placeholders})`,
     ids,
   );
   const stopPoints = await database.getAllAsync<StopPointRow>(
@@ -1697,6 +1727,8 @@ function assembleLegacyStructure(
     ...formatField(row),
     ...originModelField(row),
     ...(row.name !== undefined && row.name !== null ? { name: row.name } : {}),
+    // Décision de Hermann du 07/12/2026 (« C'est une récupération entre les blocs ») : migration 048.
+    ...blockRecoveryField(row),
     // D-638 (réponse de Hermann du 03/12/2026, « Valeur propre au Circuit ») : repos entre les tours du Circuit standard (migration 046),
     // relu dans le brouillon d'édition et l'instantané. Absent (ancienne forme, `NULL`) : rien n'est porté, la règle Q8 s'applique.
     exercises: inRankOrder(activitiesByContainer.get(row.id) ?? []).map((activity, rank) =>
@@ -1920,6 +1952,8 @@ function assembleFormatStructure(stored: StoredSession, movements: ReadonlyMap<s
       members,
       ...originModelField(row),
       ...(row.name !== null ? { name: row.name } : {}),
+      // Décision de Hermann du 07/12/2026 (« C'est une récupération entre les blocs ») : migration 048.
+      ...blockRecoveryField(row),
     };
   };
 
@@ -1945,6 +1979,8 @@ function assembleFormatStructure(stored: StoredSession, movements: ReadonlyMap<s
       nature: row.nature,
       repeatCount: row.repeat_count,
       members,
+      // Décision de Hermann du 07/12/2026 (« C'est une récupération entre les blocs ») : migration 048.
+      ...blockRecoveryField(row),
     };
   };
 
@@ -1955,6 +1991,8 @@ function assembleFormatStructure(stored: StoredSession, movements: ReadonlyMap<s
     ...originModelField(row),
     ...(row.name !== undefined && row.name !== null ? { name: row.name } : {}),
     recoverySeconds: row.recovery_seconds ?? null,
+    // Décision de Hermann du 07/12/2026 (« C'est une récupération entre les blocs ») : migration 048.
+    ...blockRecoveryField(row),
     members: inRankOrder<Ranked<ComposedCircuitMember<Activity>>>([
       ...(activitiesByParent.get(`t:${row.id}`) ?? []).map((activity) => ({ position: activity.position, item: { kind: "EXERCISE" as const, exercise: toActivity(activity, movements, "IN_TOUR", activity.position) } })),
       ...(formatsByParent.get(`t:${row.id}`) ?? []).map((format) => ({ position: format.position, item: { kind: "FORMAT" as const, format: formatOf(format) } })),

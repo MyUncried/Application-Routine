@@ -70,6 +70,8 @@ export type CircuitRow = {
   recovery_seconds?: number | null;
   /** D-631 (migration 047) : circuit groupé qui entoure ce format de modèle (Tabata, Superset…) ; `NULL` ou absent : séance ou cycle. */
   parent_tour_id?: string | null;
+  /** Décision de Hermann du 07/12/2026 (migration 048) : Récupération entre les blocs du format, `NULL` = aucune ; absente avant la 048. */
+  block_recovery_seconds?: number | null;
 };
 
 /**
@@ -88,6 +90,8 @@ export type FormatRow = {
   format_settings: string;
   origin_model: string | null;
   name: string | null;
+  /** Décision de Hermann du 07/12/2026 (migration 048) : Récupération entre les blocs du Format, `NULL` = aucune ; absente avant la 048. */
+  block_recovery_seconds?: number | null;
 };
 
 /**

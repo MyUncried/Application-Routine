@@ -48,6 +48,7 @@ import { applyMigration044, MIGRATION_044_FEEDBACK } from "./migrations/migratio
 import { applyMigration045 } from "./migrations/migration045";
 import { applyMigration046 } from "./migrations/migration046";
 import { applyMigration047 } from "./migrations/migration047";
+import { applyMigration048 } from "./migrations/migration048";
 import { backupDatabase } from "./backupDatabase";
 import { repairOrphanRows, SESSION_TREE_TABLES } from "./repairOrphanRows";
 
@@ -467,6 +468,13 @@ export async function migrateDatabase(
     if (pending(46)) {
       await applyMigration047(transaction);
       version = 47;
+    }
+
+    // Décision de Hermann du 07/12/2026 (« C'est une récupération entre les blocs ») : Récupération entre les blocs propre à chaque
+    // format — `tours.block_recovery_seconds`, `formats.block_recovery_seconds`. Un échec laisse `user_version` à 47.
+    if (pending(47)) {
+      await applyMigration048(transaction);
+      version = 48;
     }
 
     if (version !== targetVersion) {

@@ -234,7 +234,12 @@ export const DATABASE_NAME = "kodjo.db";
  * **Format d'un modèle dans un circuit (version 47, `migration047`)** : colonne additive `tours.parent_tour_id` — carte d'un format sans
  * format d'exécution propre (Tabata, Superset, Renforcement…) posée dans un circuit groupé (D-631, 04/12/2026). 001..046 inchangées.
  */
-export const DATABASE_VERSION = 47;
+/**
+ * **Récupération entre les blocs (version 48, `migration048`)** : colonne additive `block_recovery_seconds` (`0..5999` s, `NULL` =
+ * aucune) sur `tours` et `formats` — valeur propre à chaque format, jouée une fois après le bloc entier (décision de Hermann du
+ * 07/12/2026, « C'est une récupération entre les blocs »). Aucune reprise de données. 001..047 inchangées.
+ */
+export const DATABASE_VERSION = 48;
 export const LOCAL_USER_SINGLETON_KEY = 1;
 /** Même patron que `LOCAL_USER_SINGLETON_KEY` — le Profil reste un agrégat singleton unique (`migration007`, plan §3.2). */
 export const LOCAL_PROFILE_SINGLETON_KEY = 1;
