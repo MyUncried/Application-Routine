@@ -2839,3 +2839,35 @@ Une occurrence appartient au programme de sa routine seulement si sa date est co
 ### RM-276 — Trace d'une occurrence supprimée (D-568, 23/11/2026)
 
 Une occurrence prévue par la répétition d'une routine et supprimée depuis l'Agenda reste enregistrée à l'état « Supprimée » : affichée en gris dans l'Agenda, rétablissable tant que sa date n'est pas passée, exclue du taux de réalisation. Une suppression qui porte sur la routine ou le programme ne laisse aucune trace ; un créneau ajouté à la main ou un créneau unique supprimé disparaît. Les séances réalisées sont toujours conservées. Voir [compléments du 23/11/2026](../KODJO-Programme-recette-2026-11-23.md) § 6.
+
+### RM-284 — Mode Distance (D-656), 07/12/2026
+
+Distance est le troisième mode de l'Exercice. Cible positive de 1 m à 180 km sur valeur physique exacte, aucune valeur inventée ; 0 volontaire distinct de non renseigné et d'À l'échec. À l'échec : fin déclarée, jamais automatique. Une unité pour toutes les séries. Durée de série omise ; total exprimé avec « ≥ » quand seules les pauses sont connues. Compatibilité des formats : voir conception § 5 ; une distance mesurée en résultat ne compte pas comme membre fixe de l'AMRAP ou du For time. Référence : [conception](../KODJO-Conception-distance-GPS-2026-12-07.md).
+
+### RM-285 — Unités de distance (D-657), 07/12/2026
+
+Préférence Métrique / Impérial du Profil, indépendante de la langue et de la charge ; changer de préférence ne convertit pas les prescriptions. Valeur et unité d'origine font foi ; conversions exactes à la demande (1 ft = 0,3048 m ; 1 yd = 0,9144 m ; 1 mi = 1 609,344 m). Saisie au pavé décimal (virgule ou point) ; bouton d'unité du clavier : unités du Profil de la plus petite à la plus grande, puis l'autre système. Résultat saisi : plus petite unité du Profil par défaut, choix mémorisé par exercice ; résultat GPS affiché dans l'unité la plus lisible du Profil. Référence : [conception](../KODJO-Conception-distance-GPS-2026-12-07.md).
+
+### RM-286 — Mesure GPS par exercice (D-658), 07/12/2026
+
+Le GPS se choisit sur l'exercice (option Distance du Mode, ou Distance parcourue) ; message temporaire à chaque bascule. La séance mesure dès qu'un exercice est en GPS ; autorisation au premier choix ; refus : saisie manuelle. Seules les étapes de travail en GPS sont mesurées ; cumul suspendu en pause, repos et récupération, nouvel ancrage à la reprise ; lots tardifs attribués par horodatage, exécution, série, côté et fenêtre. Cible atteinte avec mesure fiable : transition existante, une fois. Signal perdu : mesure incomplète, saisie de repli, jamais un échec sportif. Coordonnées transitoires, aucun tracé ni partage. Référence : [conception](../KODJO-Conception-distance-GPS-2026-12-07.md).
+
+### RM-287 — Mesure du résultat (D-659, D-660), 07/12/2026
+
+Exercice en Durée à l'objectif : Aucune (défaut), Nombre de répétitions ou Distance parcourue, sans cible ; le temps termine la série. Exercice libre, EMOM en Durée, Tabata, 30/30, HIIT seulement. Tabata, 30/30, HIIT : pas de ligne Mode. Référence : [conception](../KODJO-Conception-distance-GPS-2026-12-07.md).
+
+### RM-288 — Exécution d'une série en distance (D-661), 07/12/2026
+
+La grande valeur est la grandeur qui termine la série (distance en mode Distance, temps en Durée), sauf formats à horloge propre où l'horloge reste au centre. Objectif en haut à gauche. Ligne secondaire : une seule information. États GPS : recherche, mesure incomplète, valeur figée en pause ; pas de distance pendant un repos d'EMOM. Référence : [conception](../KODJO-Conception-distance-GPS-2026-12-07.md).
+
+### RM-289 — Arrière-plan avec GPS (D-662), 07/12/2026
+
+GPS actif et disponible : poursuite en arrière-plan, repos et efforts déclaratifs compris. Sinon, Pause automatique à la sortie du premier plan. Pause manuelle toujours possible ; appel entrant, perte du GPS en cours et audio à qualifier. Référence : [conception](../KODJO-Conception-distance-GPS-2026-12-07.md).
+
+### RM-290 — Annonce d'approche (D-663), 07/12/2026
+
+Annonce vocale à 100, 50, 10 m (ou 100, 50, 10 yd) restants, activée par défaut. Proposé pour la recette : seuils strictement inférieurs à la cible ; plusieurs seuils franchis : le plus proche ; la fin prime ; réarmement à nouvelle série, nouveau côté ou remise à zéro, pas à la reprise d'une pause ; pas d'annonce en mesure non fiable. Référence : [conception](../KODJO-Conception-distance-GPS-2026-12-07.md).
+
+### RM-291 — Résultats de distance (D-664), 07/12/2026
+
+Valeur et unité enregistrées ; origine GPS, saisie ou correction tracée, une seule valeur effective. Mesure incomplète : à saisir. Vitesse = somme des distances / somme des temps valides ; allure non calculée pour une distance nulle. Pas de suivi longitudinal au MVP. Référence : [conception](../KODJO-Conception-distance-GPS-2026-12-07.md).

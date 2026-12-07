@@ -1606,3 +1606,17 @@ Une occurrence peut être **ajoutée** à une routine en dehors de sa répétiti
 ### Complément du 22/11/2026 — ordre des séances d'un créneau (D-557)
 
 Une occurrence modifiée à la main enregistre, dans son groupe « séances », les séances actives **et leur ordre**. Cet ordre prime sur celui de la routine pour cette occurrence. Règle : RM-274.
+
+### Complément du 07/12/2026 — distance et mesure GPS (D-656 à D-664)
+
+Besoins fonctionnels, sans schéma imposé. Référence : [conception](../KODJO-Conception-distance-GPS-2026-12-07.md).
+
+| Donnée | Règle |
+|---|---|
+| Mode d'exécution | Durée, Répétitions ou Distance (contrainte `execution_mode` à étendre par migration) |
+| Prescription de distance | Valeur et unité d'origine ; une unité par exercice ; conversion à la demande |
+| Mesure GPS | Choix par exercice (mode Distance ou mesure du résultat) ; figé dans l'instantané d'exécution |
+| Mesure du résultat | Aucune, Nombre de répétitions ou Distance parcourue, sur un exercice en Durée à l'objectif |
+| Résultat de distance | Valeur, unité, origine (GPS, saisie, correction), mesure initiale utile, statut incomplet ; non renseigné distinct de 0 |
+| Préférence | Unités de distance (Métrique / Impérial) au Profil ; unité de saisie mémorisée par exercice ; annonce d'approche (héritage Profil → Séance) |
+| Positions | Transitoires, jamais enregistrées |

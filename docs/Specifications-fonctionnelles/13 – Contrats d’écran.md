@@ -4532,6 +4532,8 @@ Une information, un coin, dans tous les formats. Au plus quatre informations, un
 
 Scénarios relevés pour les formats connus de la documentation ; les autres modèles et les écrans Figma de l’exécution sont à rapprocher de ce tableau. Toute extension du décompte en Durée à un autre Format doit respecter l'affectation bas droite et conserver la charge en bas gauche. Le rendu exact reste à vérifier sur iPhone.
 
+- **Complément du 07/12/2026 (D-661) :** objectif de distance en haut à gauche ; distance mesurée sur la ligne sous le grand chiffre, exclusive de la consigne AMRAP / For time ; en mode Distance, la distance devient la grande valeur, sauf formats à horloge propre. Voir CE-DIST-03.
+
 ### CE-UI-15 — Agenda — Planning (proposition) (D-533, 19/11/2026)
 
 [Carte et parcours remplacés le 21/11/2026 (D-553) : voir « Complément CE-UI-15 / Journal / filtre — 21/11/2026 ».]
@@ -6162,7 +6164,7 @@ Le For time n'a pas d'Incrément par tour.
 
 **Données et développement.** Le champ « Passage » (Une fois / À chaque tour) devient « Rôle dans le circuit » (Buy-in / Tour / Buy-out). La règle qui réservait « Une fois » au premier ou au dernier Exercice, la limite à un seul buy-in et l'interdiction de dupliquer isolément un buy-in sont retirées : dupliquer un buy-in crée un second buy-in, exécuté une seule fois, placé juste après l'original dans la zone buy-in ; il en va de même pour un buy-out, dont la copie est placée juste après l'original dans la zone buy-out. Les règles de réordonnancement des buy-in et buy-out (§6, points 4 et suivants) sont remplacées par le découpage en zones ci-dessus.
 
-**Point ouvert, à décider séparément : la distance.** KODJO ne connaît que les Modes Répétitions et Durée. Un Mode Distance (en mètres) toucherait la saisie, l'exécution, les résultats et les records de tous les formats ; il n'est pas introduit par cette règle.
+[Décidé le 07/12/2026 — D-656 à D-664 : mode Distance et mesure GPS, voir CE-DIST-01 à CE-DIST-03.] **Point ouvert, à décider séparément : la distance.** KODJO ne connaît que les Modes Répétitions et Durée. Un Mode Distance (en mètres) toucherait la saisie, l'exécution, les résultats et les records de tous les formats ; il n'est pas introduit par cette règle.
 
 **Écrans :** ligne « Rôle » sur « AMRAP — Modale exercice, buy-in », « … dans un circuit », « … dans un circuit, durée à l'échec », « For time — Modale exercice, dans un circuit » et « … buy-in ou buy-out » ; Durée activable sur les modales de buy-in et buy-out et sur « For time — Modale exercice, dans un circuit », et À l'échec sur « AMRAP — Modale exercice, buy-in » ; ligne Incrément grisée sur « AMRAP — Modale exercice, buy-in », « … simple, à l'échec (Max) » et « … dans un circuit, durée à l'échec ».
 
@@ -6487,3 +6489,29 @@ Classe B. Décisions CPT-02, CPT-13 à CPT-16, CPT-29 et CPT-32 (chapitre 07, «
 **CE-CPT-05 — É4-R5, refus après suppression du compte (alerte native, CPT-32)**
 - **Titre** : « Ce téléphone contient les données d'un compte supprimé ».
 - **Message** : le texte validé, sans fournisseur ni e-mail.
+
+## Distance et mesure GPS (07/12/2026)
+
+Classe B, D-656 à D-664. Référence : [conception](../KODJO-Conception-distance-GPS-2026-12-07.md).
+
+### CE-DIST-01 — Exercice en mode Distance
+
+- **Écrans Figma :** « Exercice libre déplié — Distance, mesure GPS » (avec message temporaire) ; « Profil — Préférences » (Unités de distance).
+- **Mode :** option « Distance » avec bouton GPS (icône `icon/localisation` pleine, `icon/localisation-desactivee` barrée), option sélectionnée à droite ; toucher l'option sélectionnée bascule le GPS ; message temporaire « GPS activé : distance mesurée par le téléphone » / « GPS désactivé : distance saisie en fin de série », 12 px au-dessus du bouton principal.
+- **Tableau des séries :** en-tête « Distance », valeur avec unité (« 400 m »).
+- **Saisie (spécifiée, non dessinée) :** pavé décimal iOS ; bouton d'unité dans la barre au-dessus du clavier.
+- **Recette :** pas de chevron ni d'unité dans les en-têtes ; le GPS se règle sans popover.
+
+### CE-DIST-02 — Mesure du résultat
+
+- **Écrans Figma :** « Exercice libre déplié — Durée, mesure du résultat », « … (popover) », « … distance parcourue (GPS) » ; « Format EMOM déplié dans un circuit, mouvement en durée — mesure du résultat » (GPS désactivé) ; formats Tabata, 30/30, HIIT dépliés.
+- **Layout :** ligne « Mesure du résultat » sous Condition d'arrêt (exercice libre), sous Mode (EMOM), en première ligne (Tabata, 30/30, HIIT) ; menu déroulant « Aucune » ; popover : Aucune, Nombre de répétitions, Distance parcourue ; pour la distance : libellé et chevron (6 px), puis bouton GPS (14 px d'écart).
+- **États :** ligne visible en Durée à l'objectif seulement ; Tabata, 30/30, HIIT sans ligne Mode ni « (durée) ».
+- **Recette :** deux zones tactiles (menu ; bouton GPS de 44 pt) ; aucune cible saisissable.
+
+### CE-DIST-03 — Exécution d'une série en distance
+
+- **Écrans Figma :** « Exécution d'une séance — Objectif en distance, GPS actif » ; « Exécution d'une séance — Objectif en durée, distance mesurée (GPS) ».
+- **Layout :** objectif en haut à gauche ; mode Distance : « 238 m » au centre, bouton GPS au-dessus de l'unité, temps de la série en ligne secondaire, anneau sur la distance ; Durée avec mesure : chronomètre au centre, ligne secondaire « bouton GPS + distance », anneau sur le temps.
+- **États (spécifiés) :** recherche (icône grisée, « Recherche GPS… ») ; mesure incomplète (icône barrée orange, « Mesure incomplète ») ; pause : valeur figée en gris.
+- **Recette :** coins vides sans information ; aucune fin automatique à l'échec.
