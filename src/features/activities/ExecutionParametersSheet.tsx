@@ -149,6 +149,8 @@ import {
 } from "@/features/activities/sheetSurface";
 import {
   DraggableRow,
+  StaticTableRow,
+  TABLE_LABEL_OFFSET,
   InsertionGuide,
   RemoveRowButton,
   TABLE_BLOCK_SIDE_INSET,
@@ -4351,7 +4353,62 @@ export function ExecutionParametersSheet({
                    * inversement) en fondu croisé (`CrossFadeLabel`). [Avant : deux lignes distinctes,
                    * l'une retirée, l'autre révélée par le bas (Q41).]
                    */}
-                  {inlineUniformTable ? (
+                  {inlineUniformTable && advancedInline && !progressionUniformTable ? (
+                    // Recette iPhone du 07/12/2026 (Hermann : « la position des colonnes et des valeurs doit être strictement identique entre
+                    // les deux tableaux » ; « séries identiques : le titre de la colonne doit être "Nb de séries" ») : même cadre, même en-tête,
+                    // même ligne et mêmes colonnes que le tableau des séries variables de l'exercice libre déplié.
+                    <SheetMotionView
+                      enter={false}
+                      bleed={FORMAT_TABLE_BLEED}
+                      style={[styles.formatTableFrame, styles.formatVariableFrame, formatTint !== null ? { backgroundColor: formatTint.light } : null]}
+                      testID="execution-sheet-uniform-table"
+                    >
+                      <View style={[tableStyles.header, styles.formatTableHead]}>
+                        <View style={[tableStyles.headerLead, styles.seriesLeadHead]}>
+                          <Text style={[tableStyles.columnHeader, tableHeadTextStyle, styles.seriesLeadHeadText]} numberOfLines={1} testID="execution-sheet-uniform-header-count">
+                            {t.seriesCountColumn}
+                          </Text>
+                        </View>
+                        <View style={tableStyles.spacer} />
+                        <Text style={[tableStyles.columnHeader, tableHeadTextStyle]}>{t.columns[effective.mode ?? "REPETITIONS"]}</Text>
+                        <View style={tableStyles.cellGap} />
+                        <Text style={[tableStyles.columnHeader, tableHeadTextStyle]}>{t.columns.load}</Text>
+                        <View style={tableStyles.cellGap} />
+                        <Text style={[tableStyles.columnHeader, tableHeadTextStyle]}>{t.columns.pause}</Text>
+                        <View style={tableStyles.cellGap} />
+                        <View style={tableStyles.removeColumn} />
+                      </View>
+                      <SheetMotionView enter={false} bleed={TABLE_ROW_INSET}>
+                        <StaticTableRow
+                          lead={scalarField("count", { display: String(draft.count), accessibilityLabel: t.seriesCountRow, inTable: true, testID: "execution-sheet-uniform-count" })}
+                          style={styles.formatTableRow}
+                          testID="execution-sheet-uniform-table-row"
+                        >
+                          <View style={tableStyles.spacer} />
+                          <View style={styles.tableCellSlot}>{uniformTargetFieldOf(true)}</View>
+                          <View style={tableStyles.cellGap} />
+                          <View style={[styles.tableCellSlot, styles.uniformLoadSlot]}>
+                            <Text style={[tableCellValueStyle, uniformLoadShown ? null : styles.tableCellUnset]} testID="execution-sheet-uniform-load">
+                              {uniformLoadShown ? uniformLoadText : t.unset}
+                            </Text>
+                          </View>
+                          <View style={tableStyles.cellGap} />
+                          <View style={styles.tableCellSlot}>
+                            {scalarField("pause", { display: pauseLabel(effectiveFirst.pauseSeconds), accessibilityLabel: t.pause, inTable: true, testID: "execution-sheet-pause" })}
+                          </View>
+                          <View style={tableStyles.cellGap} />
+                          <RemoveRowButton
+                            accessibilityLabel={t.removeRow.replace("{n}", "1")}
+                            closesFieldHint={t.removeRowClosesFieldHint}
+                            disabled
+                            active={false}
+                            onPress={() => undefined}
+                            testID="execution-sheet-uniform-remove"
+                          />
+                        </StaticTableRow>
+                      </SheetMotionView>
+                    </SheetMotionView>
+                  ) : inlineUniformTable ? (
                     // Hermann, 03/12/2026 : « Il n'y a pas de raison pour que l'exercice libre utilise des composants vraiment différents » —
                     // cadre, bande d'en-tête, cellules et séparateur du tableau des mouvements du format déplié. [Tableau sur mesure
                     // (`inlineUniform*` : liseré gris clair, rayon 12, en-têtes Regular 12, ligne de 40) — remplacé.]
@@ -4800,7 +4857,14 @@ function VariableTable({
       <SheetMotionGroupMount>
       <View style={formatLook ? [tableStyles.header, styles.formatTableHead] : tableStyles.header} testID="execution-sheet-table-header">
         {/* Audit Figma du 07/12/2026 (Progression 13844:24930) : Progression — en-tête « Série » au-dessus des libellés « Série n ». */}
-        {fixedRows || figmaColumns ? (
+        {figmaColumns && !fixedRows ? (
+          // Recette iPhone du 07/12/2026 (Hermann : « remplacer le titre de colonne par "#", le centrer par rapport aux champs "Série N" »).
+          <View style={[tableStyles.headerLead, styles.seriesLeadHead]}>
+            <Text style={[tableStyles.columnHeader, tableHeadTextStyle, styles.seriesLeadHeadText]} numberOfLines={1} testID="execution-sheet-table-header-series">
+              {t.seriesNumberColumn}
+            </Text>
+          </View>
+        ) : fixedRows || figmaColumns ? (
           <View style={[tableStyles.headerLead, { width: TABLE_LABELLED_LEAD_WIDTH, justifyContent: "center" }]}>
             <Text style={formatLook ? [tableStyles.columnHeader, tableHeadTextStyle, { textAlign: "left" }] : [tableStyles.columnHeader, { textAlign: "left" }]} testID="execution-sheet-table-header-series">
               {t.seriesColumn}
@@ -4812,7 +4876,9 @@ function VariableTable({
         {/* PRE-5 story 2.7 : même écart d'amorce rétrécissable que les lignes. */}
         {/* Recette iPhone du 07/11/2026 (a-emom-table, Hermann : « Les colonnes cible et charge ne sont pas distribuées
             horizontalement à équidistance ») : sans Pause, trois espaces égaux (avant Cible, entre Cible et Charge, après Charge). */}
-        <View style={withPause ? tableStyles.leadGap : tableStyles.spacer} testID="execution-sheet-table-header-lead-gap" />
+        {/* Recette iPhone du 07/12/2026 (Hermann : « Décaler les colonnes Distance, Charge et Pause vers la droite (il y a de l'espace avant
+            la croix) ») : exercice libre déplié — l'espace libre passe après la colonne de tête. */}
+        <View style={withPause && !figmaColumns ? tableStyles.leadGap : tableStyles.spacer} testID="execution-sheet-table-header-lead-gap" />
         {mode !== null ? (
           <FadeText style={formatLook ? [tableStyles.columnHeader, tableHeadTextStyle] : tableStyles.columnHeader}>{t.columns[mode]}</FadeText>
         ) : (
@@ -4840,7 +4906,7 @@ function VariableTable({
             </Text>
           </>
         ) : null}
-        <View style={tableStyles.spacer} />
+        <View style={figmaColumns ? tableStyles.cellGap : tableStyles.spacer} />
         {/* Story 3.6 : place de la colonne des croix de retrait. */}
         <View style={tableStyles.removeColumn} />
       </View>
@@ -4956,14 +5022,14 @@ function SeriesTableRow({
         onLiftedChange={onLiftedChange}
         labels={SERIES_ROW_LABELS}
         testIDPrefix={SERIES_ROW_TEST_ID}
-        leadGap={withPause}
+        leadGap={withPause && !figmaColumns}
         movable={!fixedRows}
         // Audit Figma du 07/12/2026 (Progression 13844:24930) : Progression (lignes figées) — « Série n », sans poignée (D-632).
         labelled={fixedRows || figmaColumns}
         handleHidden={fixedRows}
         {...(formatLook ? { style: styles.formatTableRow } : {})}
       >
-        {withPause ? null : <View style={tableStyles.spacer} testID={`${testID}-lead-space`} />}
+        {withPause && !figmaColumns ? null : <View style={tableStyles.spacer} testID={`${testID}-lead-space`} />}
         {mode !== null ? (
           <FadeView style={styles.tableCellSlot} testID={`${testID}-target-cell`}>
             {cell("rowTarget")}
@@ -4993,7 +5059,7 @@ function SeriesTableRow({
             </View>
           </>
         ) : null}
-        <View style={tableStyles.spacer} />
+        <View style={figmaColumns ? tableStyles.cellGap : tableStyles.spacer} />
         {fixedRows ? <View style={tableStyles.removeColumn} /> : (
         <RemoveRowButton
           accessibilityLabel={t.removeRow.replace("{n}", String(number))}
@@ -5805,6 +5871,23 @@ const SHEET_ROW_SIDE_WIDTH = spacing[24] * 2 + FRAME_BORDER_WIDTH * 2 + GROUP_PA
 const PHASE_LABEL_CELL_RADIUS = 8;
 
 const styles = StyleSheet.create({
+  // Recette iPhone du 07/12/2026 : titre de la colonne de tête (« # », « Nb séries ») centré sur la zone des libellés « Série n », après la
+  // place de la poignée ; texte plus large que la zone centré de part et d'autre.
+  seriesLeadHead: {
+    width: TABLE_LABELLED_LEAD_WIDTH,
+    paddingLeft: TABLE_LABEL_OFFSET,
+    alignItems: "center",
+    justifyContent: "center",
+    overflow: "visible",
+  },
+  seriesLeadHeadText: {
+    width: 80,
+    textAlign: "center",
+  },
+  uniformLoadSlot: {
+    alignItems: "center",
+    justifyContent: "center",
+  },
   // Lot 1 Distance (Figma `13885:25033`) : libellé puis bouton GPS ; écart de 2 (recette du 07/12/2026, cadre de 76, sans marge).
   distanceOptionContent: {
     flexDirection: "row",

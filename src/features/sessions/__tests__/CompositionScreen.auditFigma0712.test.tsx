@@ -281,7 +281,8 @@ describe("Écran 4 — Exercice libre déplié, séries variables (13531:24738)"
       fireEvent.press(screen.getByTestId("composition-exercise-row-e1"));
     });
     const header = textsOf(screen.getByTestId("execution-sheet-table-header", hidden)).map((item) => item.text);
-    expect(header).toEqual(["Série", "Répétitions", "Charge", "Pause"]);
+    // Recette iPhone du 07/12/2026 (Hermann : « séries variables : remplacer le titre de colonne par "#" »). [« Série » — remplacé.]
+    expect(header).toEqual(["#", "Répétitions", "Charge", "Pause"]);
     expect(screen.getAllByText(/^Série [123]$/, hidden).length).toBe(3);
   });
 });

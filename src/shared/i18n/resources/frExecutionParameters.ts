@@ -138,6 +138,10 @@ export const executionParameters = {
     row: "Série {n}",
     // Audit Figma du 07/12/2026 (Progression 13844:24930) : en-tête de la colonne des séries.
     seriesColumn: "Série",
+    // Recette iPhone du 07/12/2026 (Hermann) : exercice libre déplié — « séries variables : remplacer le titre de colonne par "#" » ;
+    // « séries identiques : le titre de la colonne doit être "Nb de séries" (si tu peux raccourcir c'est ok) ».
+    seriesNumberColumn: "#",
+    seriesCountColumn: "Nb séries",
     rowTarget: "Série {n}, {field}",
     rowPause: "Série {n}, pause",
     rowInterval: "Série {n}, intervalle",

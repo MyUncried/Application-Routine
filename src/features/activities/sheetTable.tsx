@@ -185,6 +185,24 @@ export type DraggableRowLabels = {
  * portée par l'état du composant (rendu atomique avec la nouvelle place, aucun saut) ;
  * « Réduire les animations » : aucune glissade, ligne posée.
  */
+/**
+ * Recette iPhone du 07/12/2026 (Hermann : « la position des colonnes et des valeurs doit être strictement identique entre les deux
+ * tableaux ») : ligne immobile du tableau des séries identiques de l'exercice libre déplié — même ligne et même colonne de tête
+ * (« Série n » : 64) que `DraggableRow` libellée ; la tête porte `lead` (nombre de séries) dans la zone du libellé, après la place de la
+ * poignée. Écart d'amorce : aucun (colonnes poussées à droite par l'appelant).
+ */
+export const TABLE_LABEL_OFFSET = HANDLE_WIDTH + 6;
+export function StaticTableRow({ lead, style, testID, children }: { lead: ReactNode; style?: StyleProp<ViewStyle>; testID?: string; children: ReactNode }) {
+  return (
+    <View style={[styles.tableRow, style]} testID={testID}>
+      <View style={[styles.leadColumn, styles.leadColumnLabelled]}>
+        <View style={styles.staticLead}>{lead}</View>
+      </View>
+      {children}
+    </View>
+  );
+}
+
 export function DraggableRow({
   index,
   count,
@@ -602,6 +620,8 @@ const styles = StyleSheet.create({
   },
   // Audit Figma du 07/12/2026 (Progression 13844:24930) : amorce élargie pour « Série n ».
   leadColumnLabelled: { width: TABLE_LABELLED_LEAD_WIDTH },
+  // Recette du 07/12/2026 : contenu de tête d'une ligne immobile, centré sur la zone du libellé « Série n ».
+  staticLead: { flex: 1, paddingLeft: HANDLE_WIDTH + 6, alignItems: "center", overflow: "visible" },
   rowLabel: { flex: 0, textAlign: "left", marginLeft: 6 },
   rowLabelAlone: { marginLeft: 0 },
   dragHandle: {

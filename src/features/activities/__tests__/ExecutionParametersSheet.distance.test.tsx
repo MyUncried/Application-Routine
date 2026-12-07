@@ -93,6 +93,9 @@ describe("exercice libre déplié en place (Composition)", () => {
   it("séries identiques en Distance : le tableau « Séries | Distance | Charge | Pause » reste affiché, avec « 400 m » (recette du 07/12/2026)", () => {
     renderSheet(params({ mode: "DISTANCE", distance: { unit: "m", measurement: "GPS" }, series: { kind: "UNIFORM", count: 3, target: numberTarget(400 * M), pauseSeconds: 45, loadKg: 0, workPhases: [] } }), "METRIC", true, true);
     expect(query("execution-sheet-uniform-table")).not.toBeNull();
+    // Recette du 07/12/2026 : titre « Nb séries », colonnes et croix placées comme dans le tableau des séries variables.
+    expect(String(get("execution-sheet-uniform-header-count").props.children)).toBe("Nb séries");
+    expect(query("execution-sheet-uniform-remove")).not.toBeNull();
     expect(screen.getAllByText("Distance", hidden).length).toBeGreaterThan(0);
     expect(String(get("execution-sheet-target-value").props.children)).toBe("400 m");
   });
