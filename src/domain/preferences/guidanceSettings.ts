@@ -8,7 +8,9 @@
  */
 
 // D-530 / RM-269 (Hermann, 18/11/2026) : septième annonce, « Annonce des tours » (AMRAP, For time), activée par défaut.
-export const VOICE_ANNOUNCEMENTS = ["session", "names", "phases", "objective", "pauses", "sides", "rounds"] as const;
+// D-663 / RM-290 (07/12/2026) : « Approche de l'objectif de distance », après les objectifs (Figma « Profil — Préférences »), activée par
+// défaut ; une Séance enregistrée sans cette clé la reçoit activée (lecture ci-dessous).
+export const VOICE_ANNOUNCEMENTS = ["session", "names", "phases", "objective", "distanceApproach", "pauses", "sides", "rounds"] as const;
 export type VoiceAnnouncement = (typeof VOICE_ANNOUNCEMENTS)[number];
 export type VoiceAnnouncements = Readonly<Record<VoiceAnnouncement, boolean>>;
 

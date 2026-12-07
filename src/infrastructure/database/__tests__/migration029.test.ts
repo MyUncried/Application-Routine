@@ -64,7 +64,7 @@ describe("migration029 — guidage sonore par événement", () => {
     const repository = new SqliteSessionRepository(database, newId, () => "2026-11-11T10:00:00.000Z");
     const profileBefore = await new SqliteProfileRepository(database).get();
     const own: GuidanceSettings = {
-      announcements: { session: true, names: true, phases: true, objective: true, pauses: true, sides: false, rounds: true },
+      announcements: { session: true, names: true, phases: true, objective: true, distanceApproach: true, pauses: true, sides: false, rounds: true },
       events: { ...DEFAULT_GUIDANCE_EVENTS, HALF_TIME: { sound: "NONE", vibration: true } },
     };
     const input = toStructuredSessionInput(draft(own), newId);

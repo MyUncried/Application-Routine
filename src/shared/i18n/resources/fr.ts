@@ -1738,7 +1738,9 @@ export const fr = {
         session: "Début et fin de séance",
         names: "Nom des exercices",
         phases: "Nom des phases",
-        objective: "Objectifs de durée et de répétition",
+        // D-663 (07/12/2026). [« Objectifs de durée et de répétition » — remplacé.]
+        objective: "Objectifs : durée, répétitions, distance",
+        distanceApproach: "Approche de l’objectif de distance",
         pauses: "Pauses, récupérations et points d’arrêt",
         sides: "Changements de côté",
         // D-530 / RM-269 (Hermann, 18/11/2026) : libellé de Hermann.

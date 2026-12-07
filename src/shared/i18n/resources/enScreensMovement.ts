@@ -313,7 +313,9 @@ export const enScreensMovement: Pick<
       session: "Workout start and end",
       names: "Exercise names",
       phases: "Phase names",
-      objective: "Duration and rep targets",
+      // D-663 (07/12/2026). [« Duration and rep targets » — replaced.]
+      objective: "Targets: duration, reps, distance",
+      distanceApproach: "Approaching the distance target",
       pauses: "Rest, recovery and holds",
       sides: "Side switches",
       rounds: "Round announcements",

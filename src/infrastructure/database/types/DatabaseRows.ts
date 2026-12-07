@@ -272,6 +272,10 @@ export type ProfileRow = {
   announce_rounds_enabled: 0 | 1;
   /** `migration030` (`catalogue_preferences`, jointe) : catalogue des Mouvements en grille (1) ou en liste (0, ligne absente). */
   movement_catalogue_grid: 0 | 1;
+  /** `migration049` (`guidance_preferences`) : annonce d'approche de l'objectif de distance. */
+  announce_distance_approach_enabled: 0 | 1;
+  /** `migration049` (`distance_preferences`, jointe) : unités de distance, `NULL` = à initialiser. */
+  distance_unit_system: string | null;
   /** `migration029` : son et vibration des neuf événements (JSON), `NULL` = valeurs par défaut. */
   guidance_events_json?: string | null;
   display_name: string | null;

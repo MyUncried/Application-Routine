@@ -2,7 +2,9 @@ import * as Crypto from "expo-crypto";
 import { SQLiteProvider, useSQLiteContext, type SQLiteDatabase } from "expo-sqlite";
 import { useCallback, useEffect, useMemo, useState, type ReactNode } from "react";
 
+import { distanceSystemFromMeasurementSystem } from "@/domain/activities/distance";
 import { DATABASE_NAME } from "@/infrastructure/database/constants";
+import { deviceMeasurementSystem } from "@/shared/i18n/locale";
 import { ExpoDatabase } from "@/infrastructure/database/ExpoDatabase";
 import { initializeDatabase } from "@/infrastructure/database/initializeDatabase";
 import { SqliteBodyZoneRepository } from "@/infrastructure/database/repositories/SqliteBodyZoneRepository";
@@ -232,7 +234,8 @@ function SessionServiceInitializer({
 
   const profileService = useMemo(() => {
     const database = new ExpoDatabase(nativeDatabase);
-    return new ProfileService(new SqliteProfileRepository(database));
+    // Lot 1 Distance / GPS : « Unités de distance » initialisées depuis le système de mesure d'iOS (réponse 7).
+    return new ProfileService(new SqliteProfileRepository(database), () => distanceSystemFromMeasurementSystem(deviceMeasurementSystem()));
   }, [nativeDatabase]);
 
   const referentialService = useMemo(() => {

@@ -1,3 +1,4 @@
+import type { DistanceUnitSystem } from "@/domain/activities/distance";
 import type { EventGuidance, GuidanceEvent } from "@/domain/preferences/guidanceSettings";
 import {
   profileDurationBounds,
@@ -28,10 +29,25 @@ export type SaveIdentityResult =
  * `SessionService`).
  */
 export class ProfileService {
-  constructor(private readonly repository: ProfileRepository) {}
+  constructor(
+    private readonly repository: ProfileRepository,
+    /**
+     * Système de mesure d'iOS (réponse 7 de Hermann, `deviceDistanceUnitSystem`), lu une seule fois pour initialiser les « Unités de
+     * distance » du Profil ; sans lecteur (tests), le Profil reste non initialisé.
+     */
+    private readonly deviceDistanceUnitSystem: (() => DistanceUnitSystem) | null = null,
+  ) {}
 
+  /** D-657 : un Profil sans unités de distance les reçoit du système de mesure d'iOS, une fois, puis les garde. */
   async getProfile(): Promise<Profile> {
-    return this.repository.get();
+    const profile = await this.repository.get();
+    if (profile.distanceUnitSystem !== null || this.deviceDistanceUnitSystem === null) return profile;
+    return this.repository.updateDistanceUnitSystem(this.deviceDistanceUnitSystem());
+  }
+
+  /** « Unités de distance » (D-657, RM-285) : un changement ne convertit aucune prescription enregistrée. */
+  async setDistanceUnitSystem(system: DistanceUnitSystem): Promise<Profile> {
+    return this.repository.updateDistanceUnitSystem(system);
   }
 
   /**

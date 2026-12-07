@@ -53,6 +53,8 @@ const ANNOUNCEMENT_PREFERENCES: Readonly<Record<VoiceAnnouncement, ProfilePrefer
   pauses: "announcePausesEnabled",
   sides: "announceSidesEnabled",
   rounds: "announceRoundsEnabled",
+  // D-663 (07/12/2026).
+  distanceApproach: "announceDistanceApproachEnabled",
 };
 
 
