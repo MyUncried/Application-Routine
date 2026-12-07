@@ -4176,7 +4176,8 @@ export function ExecutionParametersSheet({
                   testID="execution-sheet-frame-execution"
                 >
                   {frameDivider("execution")}
-                  <Row label={t.mode} testID="execution-sheet-row-mode">
+                  {/* Recette du 08/12/2026 (Hermann : « ajoute 2px au dessus de la ligne des modes »). */}
+                  <Row topSpace={advancedInline ? 2 : 0} label={t.mode} testID="execution-sheet-row-mode">
                     {modeControl}
                   </Row>
                   {/* Recette du 30/11/2026 (constat G) : À l'échec — Nombre de séries sous Mode. */}
@@ -4295,7 +4296,7 @@ export function ExecutionParametersSheet({
                         />
                       </Row>
                     ) : (
-                    <Row label={t.seriesType} testID="execution-sheet-row-series-type">
+                    <Row extraBottom={!(showVariableTable && !isTableFolded) && !inlineUniformTable} label={t.seriesType} testID="execution-sheet-row-series-type">
                       {single ? (
                         // P16, T23 : l'information non modifiable (Variables indisponible) absorbe
                         // l'appui (comme l'ancienne pastille du Régime) ; un champ ± ouvert reste
@@ -4314,7 +4315,7 @@ export function ExecutionParametersSheet({
                         « Type de série » et son tableau déployé ; le séparateur sous le tableau
                         est celui de la ligne « Charge ». */}
                     {showVariableTable && !isTableFolded ? (
-                      <Fade style={advancedInline ? styles.tableKeepSpacing : undefined}>
+                      <Fade>
                       <VariableTable
                         formatLook={formatLook}
                         draft={draft}
@@ -4376,7 +4377,7 @@ export function ExecutionParametersSheet({
                     <SheetMotionView
                       enter={false}
                       bleed={FORMAT_TABLE_BLEED}
-                      style={[styles.formatTableFrame, styles.formatVariableFrame, formatTint !== null ? { backgroundColor: formatTint.light } : null, styles.tableKeepSpacing]}
+                      style={[styles.formatTableFrame, styles.formatVariableFrame, formatTint !== null ? { backgroundColor: formatTint.light } : null]}
                       testID="execution-sheet-uniform-table"
                     >
                       <View style={[tableStyles.header, styles.formatTableHead]}>
@@ -5133,6 +5134,8 @@ function SeriesTableRow({
  */
 function Row({
   indentMark = false,
+  extraBottom = true,
+  topSpace = 0,
   label,
   labelNode,
   labelAccessory = null,
@@ -5172,6 +5175,10 @@ function Row({
   accessibilityLabel?: string;
   /** Recette iPhone du 07/12/2026 (Hermann : « mettre un petit symbole de type "|_" à gauche des textes indentés ») : angle devant le libellé. */
   indentMark?: boolean;
+  /** Recette du 08/12/2026 : sans les 2 du bas (ligne posée sur le tableau des séries). */
+  extraBottom?: boolean;
+  /** Espace ajouté au-dessus de la ligne seulement. */
+  topSpace?: number;
   children: ReactNode;
   testID: string;
 }) {
@@ -5185,7 +5192,14 @@ function Row({
   // Recette du 08/12/2026 (Hermann : « j'ai demandé d'ajouter 2px à ce qui existait déjà ») : hauteur de ligne existante + 2 en haut et
   // + 2 en bas, contenu centré — un remplissage à l'intérieur de la hauteur minimale ne changeait que les lignes à contrôle haut.
   const baseRowHeight = compactRows ? COMPACT_ROW_HEIGHT : SHEET_ROW_MIN_HEIGHT;
-  const rowStyle = [styles.row, compactRows || extraPadding > 0 ? { minHeight: baseRowHeight + 2 * extraPadding } : null];
+  // Recette du 08/12/2026 (Hermann : « ne pas changer l'espace avant et après le tableau des séries » ; « laisse le format du tableau tel
+  // qu'il est ») : la ligne posée sur le tableau ne gagne que ses 2 du haut ; le tableau n'est pas touché.
+  const rowStyle = [
+    styles.row,
+    compactRows || extraPadding > 0 ? { minHeight: baseRowHeight + (extraBottom ? 2 : 1) * extraPadding } : null,
+    extraBottom ? null : { paddingTop: extraPadding },
+    topSpace > 0 ? { marginTop: topSpace } : null,
+  ];
   const labelTextOnly = labelNode ?? (
     <Text
       style={[styles.label, longLabel ? styles.longLabel : null]}
@@ -6473,9 +6487,6 @@ const styles = StyleSheet.create({
   advancedChevron: { marginLeft: -8 },
   advancedTitle: { flexShrink: 0 },
   advancedIndent: { marginLeft: 12 },
-  // Recette du 08/12/2026 (Hermann : « ne pas changer l'espace avant et après le tableau des séries ») : les 2 ajoutés aux lignes voisines
-  // sont repris de chaque côté du tableau.
-  tableKeepSpacing: { marginTop: -2, marginBottom: -2 },
   // Angle « |_ » de 8 dans la marge du retrait (le libellé ne bouge pas : -11 + 8 + 3 = 0), coin à mi-hauteur du texte.
   indentLabel: { flexDirection: "row", alignItems: "center", flexShrink: 1 },
   // Recette du 07/12/2026 (Hermann : « existe-t-il le même symbole plus petit, et mettre un espace après ») : 6 × 6, espace de 5.
