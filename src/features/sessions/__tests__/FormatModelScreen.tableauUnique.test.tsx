@@ -352,18 +352,18 @@ describe("Formats à tableau — écran unique, sans questionnaire (décision de
     fireEvent.press(screen.getByTestId("execution-sheet-mode-control-REPETITIONS"));
     fillTargets(10);
     await validateSheet();
-    expect(parametersLine(0)).toHaveTextContent(new RegExp(`^${t.table.repetitionsUnitShort.replace(".", "\\.")}$`));
+    expect(parametersLine(0)).toHaveTextContent(new RegExp(`^\\(${t.table.repetitionsUnitShort.replace(".", "\\.")}\\)$`)); // Audit Figma du 07/12/2026 : unité entre parenthèses. [Avant : sans parenthèses — remplacé.]
     expect(color(parametersLine(0)).color).toBe(valueFieldColors.editable);
     expect(screen.getByTestId(`${prefix}-0-0-reps`).props.editable).not.toBe(false);
     await inSheet(0, () => fireEvent.press(screen.getByTestId("execution-sheet-side-control-WITH")));
-    expect(parametersLine(0)).toHaveTextContent(`${t.table.repetitionsUnitShort} · bilatéral`);
+    expect(parametersLine(0)).toHaveTextContent(`(${t.table.repetitionsUnitShort} · bilatéral)`); // Audit Figma du 07/12/2026 : unité entre parenthèses. [Avant : sans parenthèses — remplacé.]
   });
 
   it("Tabata : pas de « Paramètres à compléter » (Durée imposée) ; « durée » en bleu, sans popover (recettes du 16/11/2026)", async () => {
     await open("TABATA");
     await pick("Squ", "mv-squats");
     // Mission du 16/11/2026, règle 2 : paramètres renseignés — l'unité, en bleu ; ni popover ni charge sous le nom.
-    expect(parametersLine(0)).toHaveTextContent(new RegExp(`^${t.table.durationUnitShort}$`));
+    expect(parametersLine(0)).toHaveTextContent(new RegExp(`^\\(${t.table.durationUnitShort}\\)$`)); // Audit Figma du 07/12/2026 : unité entre parenthèses. [Avant : sans parenthèses — remplacé.]
     expect(color(parametersLine(0)).color).toBe(valueFieldColors.editable);
     expect(screen.queryByTestId("format-line-0-unit-menu")).toBeNull();
     expect(screen.queryByTestId("format-line-0-charge")).toBeNull();
@@ -399,7 +399,7 @@ describe("Formats à tableau — écran unique, sans questionnaire (décision de
       enterExecutionSheetValue("execution-sheet-format-increment", 1, "integer");
     });
     expect(shown("death-by-increment-0")).toBe("+ 1");
-    expect(parametersLine(0)).toHaveTextContent("rép.");
+    expect(parametersLine(0)).toHaveTextContent("(rép.)"); // Audit Figma du 07/12/2026 : unité entre parenthèses. [Avant : « rép. » — remplacé.]
     expect(color(parametersLine(0)).color).toBe(valueFieldColors.editable);
     expect(shown("death-by-start-0")).toBe("3");
     expect(shown("death-by-increment-0")).toBe("+ 1");
@@ -498,10 +498,10 @@ describe("Formats à tableau — écran unique, sans questionnaire (décision de
   it("À l'échec : unité Répétitions ou Durée ; « À l'échec » sur une ligne, plus petit (recette du 29/11/2026)", async () => {
     await open("UNTIL_FAILURE");
     await pick("Squ", "mv-squats");
-    expect(parametersLine(0)).toHaveTextContent(t.table.repetitionsUnitShort);
+    expect(parametersLine(0)).toHaveTextContent(`(${t.table.repetitionsUnitShort})`); // Audit Figma du 07/12/2026 : unité entre parenthèses. [Avant : sans parenthèses — remplacé.]
     expect(screen.getByTestId("format-objective-0").props.numberOfLines).toBe(1);
     await chooseUnit(0, "DURATION");
-    expect(parametersLine(0)).toHaveTextContent(t.table.durationUnitShort);
+    expect(parametersLine(0)).toHaveTextContent(`(${t.table.durationUnitShort})`); // Audit Figma du 07/12/2026 : unité entre parenthèses. [Avant : sans parenthèses — remplacé.]
     expect(screen.getByTestId("format-objective-0").props.children).toBe(t.atFailureOneLine);
     expect(t.atFailureOneLine).toBe("À l’échec");
     // Plus petit que les valeurs (13) : Semi Bold 12 (`type.cardDuration`).

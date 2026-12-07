@@ -840,7 +840,9 @@ function NameRow({
 export function parametersLine(mode: ExecutionMode | undefined, bilateral: boolean): { readonly text: string; readonly missing: boolean } {
   if (mode === undefined) return { text: tt().parametersToComplete, missing: true };
   const unit = mode === "DURATION" ? tt().durationUnitShort : tt().repetitionsUnitShort;
-  return { text: bilateral ? `${unit}${tt().bilateralSuffix}` : unit, missing: false };
+  // Audit Figma du 07/12/2026 (AMRAP 13590:24362, EMOM 13531:24564, Tabata 13703:24378…) : entre parenthèses, « (rép.) », « (durée) »,
+  // « (rép. · bilatéral) ». [Avant : sans parenthèses — remplacé.]
+  return { text: `(${bilateral ? `${unit}${tt().bilateralSuffix}` : unit})`, missing: false };
 }
 
 /** Valeur d'une colonne : case au clavier, charge « (10 kg) » dessous ; « – » grisé tant que l'unité n'est pas choisie. */

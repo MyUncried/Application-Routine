@@ -989,7 +989,7 @@ describe("FormatModelScreen", () => {
       expect(screen.queryByTestId("format-buy-in-head-1")).toBeNull();
       expect(shown("for-time-0-0")).toBe("50");
       // Règle 2 : l'unité, en bleu.
-      expect(parametersLine(0)).toHaveTextContent(/^rép\.$/);
+      expect(parametersLine(0)).toHaveTextContent(/^\(rép\.\)$/); // Audit Figma du 07/12/2026 : unité entre parenthèses. [Avant : sans parenthèses — remplacé.]
       expect(StyleSheet.flatten(parametersLine(0).props.style).color).toBe(valueFieldColors.editable);
       // La modale de la boucle compte en tours (écart b), nombre imposé par le Nombre de tours.
       fireEvent(screen.getByTestId("format-roundCount"), "focus");
@@ -1039,7 +1039,7 @@ describe("FormatModelScreen", () => {
       await pick("Squ", "mv-squats", "format-loop");
       await pick("Fen", "mv-fentes", "format-loop");
       await fillForTime(0, ["30", "30", "30"], "DURATION");
-      expect(parametersLine(0)).toHaveTextContent(/^durée$/);
+      expect(parametersLine(0)).toHaveTextContent(/^\(durée\)$/); // Audit Figma du 07/12/2026 : unité entre parenthèses. [Avant : sans parenthèses — remplacé.]
       // Recette du 17/11/2026 (autres remarques, a) : modale commune à la Composition — pour le dernier exercice en Répétitions, l'option
       // Durée est grisée, avec le message court sous le cadre Exécution (règle du 05/11/2026). [Durée choisie puis refusée par une
       // alerte au ✓ — remplacé.]
@@ -1065,12 +1065,12 @@ describe("FormatModelScreen", () => {
       expect(within(screen.getByTestId("format-movement-0")).getByTestId("format-for-time-0-parameters")).toBeTruthy();
       // Mouvement seul : exercice seul, une série par tour (3), comme dans la Composition.
       await fillForTime(0, ["45", "45", "45"], "DURATION");
-      expect(parametersLine(0)).toHaveTextContent(/^durée$/);
+      expect(parametersLine(0)).toHaveTextContent(/^\(durée\)$/); // Audit Figma du 07/12/2026 : unité entre parenthèses. [Avant : sans parenthèses — remplacé.]
       await pick("Fen", "mv-fentes", "format-loop");
       // Seul exercice de la boucle : il reste en Répétitions (au moins un en Répétitions, FMT-31) — Durée grisée dans la modale
       // (recette du 17/11/2026, autres remarques, a). [Durée refusée par une alerte au ✓ — remplacé.]
       await fillForTime(1, ["21", "15", "9"]);
-      expect(parametersLine(1)).toHaveTextContent(/^rép\.$/);
+      expect(parametersLine(1)).toHaveTextContent(/^\(rép\.\)$/); // Audit Figma du 07/12/2026 : unité entre parenthèses. [Avant : sans parenthèses — remplacé.]
     });
   });
 
@@ -1187,7 +1187,7 @@ describe("FormatModelScreen", () => {
       const reopened = render(<Harness draftRef={second} initialStage="summary" />);
       expect(await screen.findByTestId("format-summary")).toBeTruthy();
       // Réouverture (« Modifier le format ») : unité et valeurs relues, cases actives.
-      expect(parametersLine(0)).toHaveTextContent(/^rép\.$/);
+      expect(parametersLine(0)).toHaveTextContent(/^\(rép\.\)$/); // Audit Figma du 07/12/2026 : unité entre parenthèses. [Avant : sans parenthèses — remplacé.]
       typeValue("for-time-0-1", "12");
       typeValue("for-time-0-2", "14");
       await act(async () => {

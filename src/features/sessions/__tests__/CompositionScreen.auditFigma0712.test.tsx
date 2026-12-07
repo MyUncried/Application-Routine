@@ -12,6 +12,7 @@ import type { ReferentialService } from "@/features/reference-data/ReferentialSe
 import { ReferentialServiceContext } from "@/features/reference-data/ReferentialServiceContext";
 import { CompositionScreen } from "@/features/sessions/CompositionScreen";
 import { SessionDraftContext, type SessionDraftContextValue, type SessionDraftUpdate } from "@/features/sessions/SessionDraftContext";
+import { parametersLine } from "@/features/sessions/ForTimeBlocks";
 import { TimelineFrame } from "@/features/sessions/FormatTimelineFrame";
 import type { Timeline } from "@/domain/sessions/formatTimeline";
 import { strings } from "@/shared/i18n";
@@ -155,5 +156,13 @@ describe("Écran 2 — Exercice, format et circuit repliés (13531:24258 / 13635
     expect(screen.queryByTestId("frise-end")).toBeNull();
     view.rerender(<TimelineFrame timeline={timeline} endLabel="1′00″" band="#888888" names={["A"]} testID="frise" />);
     expect(screen.getByTestId("frise-end")).toBeTruthy();
+  });
+});
+
+describe("Tableaux de tous les formats — unité sous le nom du mouvement (AMRAP 13590:24362, EMOM 13531:24564, Tabata 13703:24378…)", () => {
+  it("entre parenthèses : « (rép.) », « (durée) », « (rép. · bilatéral) »", () => {
+    expect(parametersLine("REPETITIONS", false).text).toBe("(rép.)");
+    expect(parametersLine("DURATION", false).text).toBe("(durée)");
+    expect(parametersLine("REPETITIONS", true).text).toBe("(rép. · bilatéral)");
   });
 });
