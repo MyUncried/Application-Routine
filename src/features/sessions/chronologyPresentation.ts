@@ -162,6 +162,25 @@ export function chronologyOf(plan: ExecutablePlan, structure: ChronologyStructur
   const items: ChronologyItem[] = [];
   const letters = containerLetters(structure);
   const circuits = new Map(structureCircuits(structure).map((circuit) => [circuit.id, circuit]));
+  /**
+   * Recette du 07/12/2026 (constat a, Hermann : « Circuit 2 tours avec un Tabata 2 series avec deux mouvements à la suite et un exercice
+   * libre : la liste Déroulé est incorrecte : circuit passage 1/1 (tabata), puis circuit passage 1/2 (exercice libre) […] au lieu de
+   * circuit passage 1/2 (tabata + exercice libre), puis circuit passage 2/2 (tabata + exercice libre). ») : carte de format posée dans
+   * un circuit groupé (D-631, `circuit.formats`) → circuit qui l'entoure. Le plan joue la carte à chaque passage, sous
+   * `…/passage:<circuit>#<passage>/…` (`expandComposedStructure`) ; ses étapes portent le contexte de la carte (son propre tour), d'où
+   * l'ancien titre « passage 1 / 1 ». [Carte inconnue de `circuits` : titre de circuit propre « passage 1 / 1 » — remplacé le 07/12/2026.]
+   */
+  const nested = new Map(
+    structureCircuits(structure).flatMap((outer) => (outer.formats ?? []).map((card) => [card.id, { outer, model: (card.originModel ?? null) as FormatModelKey | null }] as const)),
+  );
+  /** Passage du circuit `outerId` pendant lequel une étape de carte imbriquée est jouée (`/passage:<id>#<n>/` de sa clé), `null` sinon. */
+  const passOf = (leafKey: string, outerId: string): number | null => {
+    const marker = `/passage:${outerId}#`;
+    const at = leafKey.indexOf(marker);
+    if (at < 0) return null;
+    const digits = /^\d+/.exec(leafKey.slice(at + marker.length));
+    return digits === null ? null : Number(digits[0]);
+  };
   let cycleKey: string | null = null;
   let containerKey: string | null = null;
   let occurrenceKey: string | null = null;
@@ -199,6 +218,22 @@ export function chronologyOf(plan: ExecutablePlan, structure: ChronologyStructur
     const model = modelOf(circuit?.id);
     const name = leaf.exerciseId === undefined ? "" : (plan.exercises[leaf.exerciseId]?.name ?? "");
     const estimated = leaf.contribution === "estimated";
+    const card = circuit === null ? undefined : nested.get(circuit.id);
+    const cardPass = card === undefined ? null : passOf(leaf.key, card.outer.id);
+    if (card !== undefined && cardPass !== null && toneOverride === null) {
+      // Carte de format dans un circuit groupé : rangée dans le passage du circuit qui l'entoure, aux couleurs de son format.
+      const next = `${card.outer.id}#${cardPass}`;
+      if (next !== containerKey) {
+        containerKey = next;
+        occurrenceKey = null;
+        const letter = letters.get(card.outer.id);
+        const named = card.outer.name?.trim() || (letter === undefined ? t().circuit : `${t().circuit} ${letter}`);
+        title(`${named} · ${passage(card.outer.repeatCount, cardPass)}`, { kind: "CIRCUIT" });
+      }
+      const seriesLabel = (leaf.seriesCount ?? 1) > 1 && leaf.series != null ? ` · S${leaf.series}` : "";
+      row(`${name}${sideSuffix(leaf)}`, `${seriesLabel} · ${targetText(leaf)}`, leaf.plannedMs, estimated, false, card.model !== null ? { kind: "FORMAT", model: card.model } : { kind: "EXERCISE" });
+      return;
+    }
     if (circuit !== null && toneOverride === null) {
       const next = model !== null ? `format:${circuit.id}` : `${circuit.id}#${circuit.tour}`;
       if (next !== containerKey) {
