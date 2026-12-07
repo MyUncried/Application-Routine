@@ -49,7 +49,7 @@ Même démarche que les lots de composition ci-dessous (relevé des écarts, dé
 ## Réponses aux questions du plan du lot 1 (Hermann, 07/12/2026)
 
 1. Partir de la branche de recette ; pousser d'abord ses commits ; PR vers la branche de recette.
-2. Changement d'unité : le nombre en cours de saisie garde sa valeur avec la nouvelle unité ; les autres séries sont converties (distance réelle conservée) à la validation ; annulé si le clavier se ferme sans valider.
+2. Changement d'unité : le nombre en cours de saisie garde sa valeur avec la nouvelle unité ; les autres séries sont converties (distance réelle conservée) à la validation ; annulé si le clavier se ferme sans valider. Stockage : longueur exacte de chaque série en micromètres entiers (toute valeur saisible — 0,001 mi, 0,1 ft, 0,1 yd, 0,1 m — y est exacte), avec l'unité commune de l'exercice ; une valeur convertie s'affiche arrondie aux décimales de l'unité (400 m → « 1 312,3 ft ») ; rouvrir puis valider une valeur convertie sans la modifier ne remplace pas la longueur exacte par la valeur arrondie.
 3. Décimales : 3 au plus en km et mi, 1 en m, ft et yd. Unité de départ : la plus petite du Profil (m ou ft).
 4. Unité du résultat saisi : mémorisée sur l'exercice de la séance.
 5. Origine : « correction » = valeur modifiée dans « Valeurs saisies » après la fin, seule la valeur effective est gardée ; repli d'une mesure GPS incomplète = « saisie », la distance partielle mesurée est conservée en trace.
