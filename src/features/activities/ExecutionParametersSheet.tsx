@@ -2269,7 +2269,8 @@ export function ExecutionParametersSheet({
   function applyScalar(base: ExecutionSheetDraft, field: SheetScalarField, text: string): ExecutionSheetDraft {
     // Lot 1 Distance (réponse 2, RM-285) : nombre lu dans l'unité choisie, longueur exacte.
     if (field === "uniformTarget" && effectiveParameters(base).mode === "DISTANCE") {
-      const current = seriesRowsOf(effectiveParameters(base))[0]?.target ?? unsetTarget();
+      const firstRow = seriesRowsOf(effectiveParameters(base))[0];
+      const current = firstRow === undefined ? unsetTarget() : firstRow.target;
       return applyDistanceTargetText(base, current, text, setUniformTarget);
     }
     const { kind, bounds } = scalarEntryOf(field, base);

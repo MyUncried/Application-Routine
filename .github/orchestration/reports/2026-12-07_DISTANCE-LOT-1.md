@@ -54,7 +54,12 @@ Le message du commit `73b680dfa` cite D-660 et RM-288 ; les références exactes
 - `npx jest src/domain src/infrastructure --maxWorkers=2` : 3 630 réussis, 2 ignorés, 0 échec (après les étapes 1 à 7).
 - `npx jest src/features src/shared --maxWorkers=2` (avant les derniers écrans) : 21 échecs — 18 préexistants connus (rail ×7, ExerciseScreen ×3, ExerciseRecovery ×2, a2b, e7, r7, CompositionScreen ×2, empreinte des jetons) et 3 nouveaux, corrigés depuis (manifeste des icônes GPS ; contrats de libellés des modes).
 - Après les derniers écrans : `src/features/activities`, `src/features/preferences` : verts (hors préexistants) ; `ExecutionParametersSheet.test.tsx` : 278/278 ; `ExecutionParametersSheet.distance.test.tsx` : 9/9 ; `visualAssets`, `i18n/index` : verts.
-- **Non exécuté** : la suite complète après les derniers écrans — arrêtée par le système faute de mémoire (avec Metro). À relancer sur accord de Hermann avant le push.
+- Suite complète après les derniers écrans (relancée sur accord de Hermann, par morceaux, `--maxWorkers=1`, après un premier essai arrêté par le système faute de mémoire) :
+  - `src/domain src/infrastructure src/shared` : 3 666 réussis ; 1 échec préexistant (empreinte des jetons) ; 1 nouveau échec corrigé (garde PRE4-1.1/AC1 « aucun repli `target ??` » : fallback réécrit dans `ExecutionParametersSheet.tsx`) ;
+  - `src/features/{activities,preferences,execution,catalogue}` : 1 460/1 460 ;
+  - autres `src/features` hors séances : 463/463 ;
+  - `src/features/sessions` : 2 128 réussis, 17 échecs, tous préexistants (rail ×7, ExerciseScreen ×3, ExerciseRecovery ×2, a2b, e7, r7, CompositionScreen ×2).
+  - Bilan : aucun échec nouveau ; 18 échecs préexistants connus.
 - Nouveaux tests : `migration049.distance`, `distance`, `distanceParameters`, `formatDistanceCompatibility`, `SqliteProfileRepository.distance`, `guidanceSettings.distance`, `distanceResult`, `sessionSnapshot.distance`, `ProfileService` (unités), `ExecutionParametersSheet.distance`.
 
 ## PRESERVE / CHANGE / FORBIDDEN — contrôle
@@ -83,4 +88,4 @@ Le message du commit `73b680dfa` cite D-660 et RM-288 ; les références exactes
 
 ## Fichiers, commit final, état Git
 
-Voir `git show --stat` des commits ci-dessus. Commit de livraison : celui qui contient ce rapport. Branche non poussée, aucune PR ouverte tant que la suite complète n'a pas été relancée ; aucune fusion.
+Voir `git show --stat` des commits ci-dessus. Commit de livraison : celui qui contient ce rapport. Branche poussée, PR vers `recette/agenda-axe-20261124` sans fusion (lien dans le compte rendu) ; état Git propre.
