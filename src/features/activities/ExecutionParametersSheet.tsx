@@ -2055,12 +2055,10 @@ export function ExecutionParametersSheet({
   // Recette iPhone du 29/11/2026 (lot 24, constat b, Hermann : « page à l'échec : […] Lorsque c'est bilatéral, ajouter le paramètre de
   // la "Pause au changement de côté" ») : À l'échec, mouvement de chaque côté : ligne Pause entre les côtés dans sa modale.
   // [Interprétation : la modale du mouvement porte ses réglages de côté (De chaque côté) ; la page n'a pas de ligne par mouvement.]
-  const sideSettingsShown =
-    bilateral &&
-    !forTimeSheet &&
-    !(emomSheet && draft.mode === "REPETITIONS") &&
-    format === undefined &&
-    (quickFormatName === undefined || quickFormatKey === "UNTIL_FAILURE");
+  // Recette du 07/12/2026 (Hermann : « Si le changement de côté est activé, la pause au changement de côté est une variable avec une ligne visible, pourquoi a-t-elle disparu ? ») — régression de D-604 (25/11, commit 7d68c994c) corrigée : « De chaque côté » sur Avec montre toujours sa ligne Pause entre les côtés, dans tous les formats, sauf les deux
+  // retraits écrits (For time, 17/11 ; EMOM en Répétitions, 18/11). [`format === undefined && (quickFormatName === undefined ||
+  // quickFormatKey === "UNTIL_FAILURE")` (D-604, 25/11, puis lot 24, 29/11) — remplacé : la valeur comptait dans la durée sans ligne.]
+  const sideSettingsShown = bilateral && !forTimeSheet && !(emomSheet && draft.mode === "REPETITIONS");
   const sideOrderShown = !single;
   // AC3 : tant que la saisie de la Cadence est ouverte (Autre touché), l'option affichée est Autre.
   // [Décision du 06/11/2026 : la valeur se saisit au clavier, dans le champ révélé sous la ligne — remplacé le 26/11/2026 (recette

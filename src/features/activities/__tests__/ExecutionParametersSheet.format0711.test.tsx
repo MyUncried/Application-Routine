@@ -404,14 +404,16 @@ describe("Recette du 07/11/2026 (y-format-cadres) — lignes propres aux rôles 
       sideRecoverySeconds: 20,
       series: { kind: "UNIFORM", count: 1, target: numberTarget(20), pauseSeconds: 0, loadKg: 0, workPhases: [] },
     }));
-    expect(query("execution-sheet-row-side-recovery")).toBeNull();
+    // Recette du 07/12/2026 (Hermann : « Si le changement de côté est activé, la pause au changement de côté est une variable avec une ligne visible, pourquoi a-t-elle disparu ? ») — régression de D-604 (25/11, commit 7d68c994c) corrigée : en Durée, la ligne est visible. [`toBeNull()` (D-604) — remplacé.]
+    expect(query("execution-sheet-row-side-recovery")).not.toBeNull();
   });
 
   // D-604 (25/11/2026) : tout exercice d'un format perd Pause entre les côtés et Récupération dans la modale (valeurs gardées).
   // [AMRAP autonome : Pause entre les côtés et Récupération inchangées — remplacé.]
-  it("D-604 — AMRAP autonome : ni Pause entre les côtés ni Récupération ; valeurs gardées au ✓", () => {
+  // Recette du 07/12/2026 (Hermann : « Si le changement de côté est activé, la pause au changement de côté est une variable avec une ligne visible, pourquoi a-t-elle disparu ? ») — régression de D-604 (25/11, commit 7d68c994c) corrigée : la Pause entre les côtés est visible (De chaque côté sur Avec). [« ni Pause entre les côtés » — remplacé.]
+  it("D-604 — AMRAP autonome : Pause entre les côtés visible, pas de Récupération ; valeurs gardées au ✓", () => {
     const { onRecovery } = renderWithRecovery("AMRAP", ["duration", "increment"], {}, params({ sideMode: "RIGHT_LEFT", sideRecoverySeconds: 20 }));
-    expect(query("execution-sheet-row-side-recovery")).toBeNull();
+    expect(query("execution-sheet-row-side-recovery")).not.toBeNull();
     expect(query("execution-sheet-recovery")).toBeNull();
     validate();
     expect(onRecovery).not.toHaveBeenCalled();

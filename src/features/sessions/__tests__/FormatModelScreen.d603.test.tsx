@@ -134,7 +134,7 @@ describe("D-604 — modale d'un exercice d'un format à départ rapide, ouverte 
     "execution-sheet-frame-cadence",
     "execution-sheet-frame-recovery",
     "execution-sheet-row-stop-condition",
-    "execution-sheet-row-side-recovery",
+    // [« execution-sheet-row-side-recovery » — retiré le 07/12/2026 : la Pause entre les côtés suit « De chaque côté » (Avec).]
   ];
 
   it.each([
