@@ -123,11 +123,18 @@ export type CapturedValue = {
  * durées restent enregistrées (`capturedValues` et l'enregistrement sont inchangés). [Durées capturées affichées en pointillés
  * (D-613) — remplacé le 07/12/2026.]
  */
+/*
+ * D-650 (réponse de Hermann du 07/12/2026 à la question « répétitions des séries validées sans saisie (Suivant, + Tour, Succès),
+ * affichées en pointillés : les garder, les rendre modifiables ou les retirer de la zone ? » : « les retirer de la zone. ») : seules
+ * les séries saisies à la main (`isEditableCell`) sont affichées ; un exercice sans aucune n'a pas de ligne. Dans une ligne gardée,
+ * les autres séries restent des cases vides, pour que chaque colonne garde sa série (S1, S2…). Affichage seulement : les valeurs
+ * validées restent enregistrées comme avant (`seriesRepetitionWrites` lit `values`). [Séries de répétitions validées gardées, en
+ * pointillés (D-665 du 07/12/2026) — remplacé le même jour.]
+ */
 export function enteredValues(values: readonly CapturedValue[]): readonly CapturedValue[] {
-  return values.flatMap((value) => {
-    const cells = value.cells.filter((cell) => cell.mode === "REPETITIONS");
-    return cells.length === 0 ? [] : [cells.length === value.cells.length ? value : { ...value, cells }];
-  });
+  return values.flatMap((value) =>
+    value.cells.some(isEditableCell) ? [{ ...value, cells: value.cells.map((cell) => (isEditableCell(cell) ? cell : { ...cell, value: null })) }] : [],
+  );
 }
 
 export function seriesKeyOf(occurrenceKey: string, series: number): string {

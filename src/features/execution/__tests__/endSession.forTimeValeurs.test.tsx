@@ -167,16 +167,14 @@ describe("Séance terminée — valeurs saisies manuellement seules modifiables 
   it("scénario 1 : tour validé par « + Tour » — valeur affichée en lecture seule ; scénario 2 : tour arrêté — valeur saisie modifiable", async () => {
     const ctx = await setup();
     await stoppedForTime(ctx);
+    // D-650 (réponse de Hermann du 07/12/2026 : « les retirer de la zone. ») : série 1 (tour validé) — plus de case en pointillés, case vide. [Avant : deux cases, la première `end-session-fixed-`
+    // « 10 » non modifiable — remplacé le 07/12/2026.]
     const keys = screen.getAllByTestId(/^end-session-(reps|fixed)-/).map((node) => node.props.testID as string);
-    expect(keys).toHaveLength(2);
-    // Série 1 (tour validé) : même valeur, aucun champ de saisie.
-    const validated = screen.getByTestId(keys[0]!);
-    expect(keys[0]).toMatch(/^end-session-fixed-/);
-    expect(validated.type).not.toBe("TextInput");
-    expect(validated).toHaveTextContent("10");
+    expect(keys).toHaveLength(1);
+    expect(screen.getAllByTestId(/^end-session-cell-empty-/)).toHaveLength(1);
     // Série 2 (tour arrêté, saisie de la modale) : champ modifiable avec la valeur saisie.
-    const typed = screen.getByTestId(keys[1]!);
-    expect(keys[1]).toMatch(/^end-session-reps-/);
+    const typed = screen.getByTestId(keys[0]!);
+    expect(keys[0]).toMatch(/^end-session-reps-/);
     expect(typed.type).toBe("TextInput");
     expect(typed.props.value).toBe("7");
   });
@@ -212,7 +210,10 @@ describe("Séance terminée — valeurs saisies manuellement seules modifiables 
     await press("execution-stop");
     await press("execution-partial-value-7");
     await press("execution-partial-validate");
-    expect(screen.getByTestId("end-session-fixed-session/circuit:c#1/ex:squat#1")).toHaveTextContent("10");
+    // D-650 (réponse de Hermann du 07/12/2026 : « les retirer de la zone. ») : squats validés par « Suivant » sans saisie — pas de ligne. [Avant : `end-session-fixed-…/ex:squat#1` « 10 » —
+    // remplacé le 07/12/2026.]
+    expect(screen.queryByTestId("end-session-fixed-session/circuit:c#1/ex:squat#1")).toBeNull();
+    expect(screen.queryByTestId("end-session-value-squat")).toBeNull();
     const typed = screen.getByTestId("end-session-reps-session/circuit:c#1/ex:pompes#1");
     expect(typed.props.value).toBe("7");
     fireEvent.changeText(typed, "5");

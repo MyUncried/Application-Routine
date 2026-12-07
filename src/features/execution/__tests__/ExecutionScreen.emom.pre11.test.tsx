@@ -175,9 +175,11 @@ describe("PRE-11 T2 — EMOM à l'écran", () => {
     // expect(screen.getAllByText(/^Série [0-9]/, { includeHiddenElements: true }).map((node) => node.props.children)).toEqual([
     //   "Série 1 · Terminée · 10 / 10 rép.", "Série 2 · Non terminée · 4 / 10 rép.", "Série 3 · Terminée · 10 / 10 rép."]);]
     // Les valeurs par série figurent dans les « Valeurs saisies » de l'écran de fin (D-613).
-    expect(screen.getByTestId("end-session-fixed-session/ex:E#1")).toHaveTextContent("10");
+    // D-650 (réponse de Hermann du 07/12/2026 : « les retirer de la zone. ») : séries 1 et 3 validées sans saisie — cases vides. [Avant : `end-session-fixed-session/ex:E#1` et `…#3` en pointillés
+    // « 10 » — remplacé le 07/12/2026.]
+    expect(screen.getByTestId("end-session-cell-empty-session/ex:E#1")).toBeTruthy();
     expect(screen.getByTestId("end-session-reps-session/ex:E#2").props.value).toBe("4");
-    expect(screen.getByTestId("end-session-fixed-session/ex:E#3")).toHaveTextContent("10");
+    expect(screen.getByTestId("end-session-cell-empty-session/ex:E#3")).toBeTruthy();
     const windows = (await repository.listResults("exec-emom"))
       .flatMap((change) => (change.type === "SCOPE" && typeof (change.result as { window?: number }).window === "number" ? [change.result as EmomWindowResult] : []))
       .sort((a, b) => a.window - b.window);

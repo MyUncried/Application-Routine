@@ -167,8 +167,10 @@ describe("répétitions faites par série (arbitrage de Hermann du 28/11/2026)",
     // Recette du 01/12/2026 (constat h) : séries validées par Suivant — valeurs en lecture seule, aucun champ. [01/12/2026 — ancienne
     // attente : deux champs `end-session-reps-` (« 12 », « 12 »), S2 corrigée à 10 puis écrite à 10.]
     expect(screen.queryAllByTestId(/^end-session-reps-/)).toHaveLength(0);
-    const cells = screen.getAllByTestId(/^end-session-fixed-/);
-    expect(cells.map((cell) => cell.props.accessibilityLabel)).toEqual(["Répétitions de Squat, série 1 : 12, non modifiable", "Répétitions de Squat, série 2 : 12, non modifiable"]);
+    // D-650 (réponse de Hermann du 07/12/2026 : « les retirer de la zone. ») : séries validées sans saisie retirées de la zone (aucune ligne, zone absente). [Avant : deux cases `end-session-fixed-`
+    // « Répétitions de Squat, série 1 : 12, non modifiable » et « …, série 2 : 12, … » — remplacé le 07/12/2026.]
+    expect(screen.queryAllByTestId(/^end-session-fixed-/)).toHaveLength(0);
+    expect(screen.queryByTestId("end-session-values")).toBeNull();
     const tally = screen.getByTestId("end-session-exercises").props.children as string;
     // Sortie sans Enregistrer (pas encore) : rien n'est écrit.
     expect((await ctx.rawSteps()).filter((step) => step.leafKind === "ACTIVITY").every((step) => step.repetitionsDone === undefined)).toBe(true);

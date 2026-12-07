@@ -61,13 +61,33 @@ const durationCells = () => screen.queryAllByTestId(/^end-session-duration-o/);
 
 describe("D-665 — « Valeurs saisies » limitées aux valeurs saisies à la main", () => {
   it("règle pure : séries de répétitions gardées, exercice en durée retiré, séance sans valeur saisie → aucune ligne", () => {
-    expect(enteredValues([SQUATS, GAINAGE])).toEqual([SQUATS]);
+    // D-650 (réponse de Hermann du 07/12/2026 : « les retirer de la zone. ») : séries validées sans saisie vidées (la colonne reste). [Avant : `toEqual([SQUATS])` — remplacé le 07/12/2026.]
+    expect(enteredValues([SQUATS, GAINAGE])).toEqual([{ ...SQUATS, cells: [reps("o1#1", null), reps("o1#2", null), reps("o1#3", 8, true)] }]);
     expect(enteredValues([GAINAGE, PLANCHE])).toEqual([]);
     // Durées toujours présentes dans la source de l'enregistrement ; seules les répétitions s'écrivent (inchangé).
     expect(seriesRepetitionWrites([SQUATS, GAINAGE], { "o1#3": 9 })).toEqual([
       { stepKey: "o1#1", partialKey: null, repetitions: 10 },
       { stepKey: "o1#2", partialKey: null, repetitions: 10 },
       { stepKey: "o1#3", partialKey: "o1#3", repetitions: 9 },
+    ]);
+  });
+
+  it("D-650 — série validée sans saisie (Suivant, + Tour, Succès) : pas de case en pointillés ; exercice sans saisie : pas de ligne ; aucune : pas de zone", () => {
+    const validated: CapturedValue = { exerciseId: "pompes", name: "Pompes", cells: [reps("p#1", 12), reps("p#2", 12)] };
+    expect(enteredValues([validated])).toEqual([]);
+    renderEnd([validated, SQUATS]);
+    expect(screen.queryByTestId("end-session-value-pompes")).toBeNull();
+    expect(screen.queryAllByTestId(/^end-session-fixed-/)).toHaveLength(0);
+    expect(screen.getByTestId("end-session-reps-o1#3").props.value).toBe("8");
+    screen.unmount();
+    renderEnd([validated]);
+    expect(screen.queryByTestId("end-session-values")).toBeNull();
+    expect(screen.queryByText(t.values)).toBeNull();
+    expect(separators()).toHaveLength(1);
+    // Enregistrement inchangé : les séries validées restent écrites avec leur valeur.
+    expect(seriesRepetitionWrites([validated], {})).toEqual([
+      { stepKey: "p#1", partialKey: null, repetitions: 12 },
+      { stepKey: "p#2", partialKey: null, repetitions: 12 },
     ]);
   });
 

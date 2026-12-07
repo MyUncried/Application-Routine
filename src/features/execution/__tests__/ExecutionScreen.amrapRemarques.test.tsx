@@ -216,7 +216,8 @@ describe("amrap-1 — AMRAP : Série grisée et synthèse par tour", () => {
     expect(screen.getAllByTestId(/^end-session-(reps|fixed|duration|cell-empty)-/).map((node) => `${node.props.testID as string}=${node.props.value ?? node.props.accessibilityLabel ?? ""}`)).toEqual([
       "end-session-cell-empty-session/circuit:c#1/segment/amrap/r1/ex:A#1=",
       "end-session-reps-session/circuit:c#1/segment/amrap/r2/ex:A#1=4",
-      "end-session-cell-empty-session/circuit:c#1/segment/amrap/r1/ex:P#1=",
+      // D-650 (réponse de Hermann du 07/12/2026 : « les retirer de la zone. ») : Mouvement P, sans valeur saisie, n'a plus de ligne. [Avant :
+      // « end-session-cell-empty-session/circuit:c#1/segment/amrap/r1/ex:P#1= » — remplacé le 07/12/2026.]
     ]);
   });
 });
