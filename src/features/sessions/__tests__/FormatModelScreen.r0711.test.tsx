@@ -135,7 +135,10 @@ describe("Recette iPhone du 07/11/2026 — mode catalogue d'un Format", () => {
     expect(bottomLabel().getByText("Fermer sans sélectionner")).toBeTruthy();
     // Carte de la pile dépliée (la carte du dessus comprise) : sélection.
     fireEvent.press(screen.getByTestId("format-catalogue-card-sq-3"));
-    expect(screen.getByTestId("format-catalogue-card-sq-3").props.accessibilityState).toMatchObject({ selected: true });
+    // Recette du 07/12/2026 (cf2-modifier-mvts v4, Hermann : « Les mouvements sont figés lors d'une modification, mais ne le sont pas à la première sélection, ils doivent l'être aussi lors de la première sélection. ») : la carte choisie quitte la liste et se fige en tête. [Avant : `format-catalogue-card-sq-3` sélectionnée dans la
+    // liste — remplacé le 07/12/2026.]
+    expect(screen.queryByTestId("format-catalogue-card-sq-3")).toBeNull();
+    expect(screen.getByTestId("format-catalogue-pinned-sq-3").props.accessibilityState).toMatchObject({ selected: true });
     expect(bottomLabel().getByText("Ajouter 1 mouvement")).toBeTruthy();
     fireEvent.press(screen.getByTestId("format-catalogue-card-sq-1"));
     expect(bottomLabel().getByText("Ajouter 2 mouvements")).toBeTruthy();

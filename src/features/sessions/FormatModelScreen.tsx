@@ -822,15 +822,16 @@ export function FormatModelScreen({ stage: initialStage, model: chosenModel, onC
   const catalogueItems = useMemo(() => (catalogueMode ? visibleMovementItems(entries, query, catalogueFilters) : []), [catalogueFilters, catalogueMode, entries, query]);
   // Catalogue en modification (D-572, Hermann, 25/11/2026 ; Formats § 9.9) : les mouvements sélectionnés sont figés en haut, en état
   // sélectionné, dans l'ordre de la sélection, sans recherche ni filtre ; la liste dessous ne les montre plus. Désélectionner une carte
-  // figée la rend à la liste ; sélectionner une carte de la liste la fige. Hors modification (« + Ajouter ») : liste inchangée.
+  // figée la rend à la liste ; sélectionner une carte de la liste la fige. [Hors modification (« + Ajouter ») : liste inchangée —
+  // remplacé le 07/12/2026.]
+  // Recette du 07/12/2026 (cf2-modifier-mvts v4, Hermann : « Les mouvements sont figés lors d'une modification, mais ne le sont pas à
+  // la première sélection, ils doivent l'être aussi lors de la première sélection. ») : zone figée et liste sans les sélectionnés dès
+  // la première sélection (format neuf, « + Ajouter »), même composant ; `replacing` ne règle plus que l'effet de « Ajouter ».
   const pinnedEntries = useMemo(
-    () =>
-      replacing
-        ? [...picked.values()].map((movement) => entries.find((entry) => entry.movement.id === movement.id) ?? { movement, level: null, exerciseCount: 0, archived: false })
-        : [],
-    [entries, picked, replacing],
+    () => [...picked.values()].map((movement) => entries.find((entry) => entry.movement.id === movement.id) ?? { movement, level: null, exerciseCount: 0, archived: false }),
+    [entries, picked],
   );
-  const listedItems = useMemo(() => (replacing ? withoutPinned(catalogueItems, new Set(picked.keys())) : catalogueItems), [catalogueItems, picked, replacing]);
+  const listedItems = useMemo(() => withoutPinned(catalogueItems, new Set(picked.keys())), [catalogueItems, picked]);
   // Complément du 5 novembre 2026 (Hermann), §19 : « + Ajouter » (ou « Changer ») ouvre directement le mode catalogue — champ de
   // recherche actif, clavier ouvert, filtres, tri et piles à côté du champ. [Étape intermédiaire de saisie avec suggestions et lien
   // « Ouvrir / Fermer le mode catalogue » (recette n° 3 du 03/11/2026, f3r-recherche ; MAJ 04/11 §3) — remplacés.]

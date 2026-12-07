@@ -156,10 +156,31 @@ describe("D-572 — « + Ajouter » / « + Modifier » et plafond de cinq mouvem
   it.each([1, 2, 3, 4, 5])("%i sélection(s) acceptée(s), ajoutées au format", async (count) => {
     await open("STRENGTH");
     await choose("format-movements", MOVES.slice(0, count).map((item) => item.id));
-    for (const item of MOVES.slice(0, count)) expect(isSelected(`format-catalogue-card-${item.id}`)).toBe(true);
+    // Recette du 07/12/2026 (cf2-modifier-mvts v4, Hermann : « Les mouvements sont figés lors d'une modification, mais ne le sont pas à la première sélection, ils doivent l'être aussi lors de la première sélection. ») : à la première sélection, les cartes choisies sont figées en tête. [Avant : `format-catalogue-card-…` sélectionnée dans la liste — remplacé le 07/12/2026.]
+    for (const item of MOVES.slice(0, count)) expect(isSelected(`format-catalogue-pinned-${item.id}`)).toBe(true);
     expect(alert).not.toHaveBeenCalled();
     await validateCatalogue();
     expect(rows()).toBe(count);
+  });
+
+  // Recette du 07/12/2026 (cf2-modifier-mvts v4, Hermann : « Les mouvements sont figés lors d'une modification, mais ne le sont pas à la
+  // première sélection, ils doivent l'être aussi lors de la première sélection. »).
+  it("recette du 07/12 — format neuf : deux mouvements touchés sont figés en tête (même zone qu'en modification), hors de la liste", async () => {
+    await open("TABATA");
+    expect(screen.queryByTestId("format-catalogue-pinned")).toBeNull();
+    await choose("format-movements", ["mv-d", "mv-b"]);
+    const zone = screen.getByTestId("format-catalogue-pinned");
+    expect(within(screen.getByTestId("format-catalogue-layer")).getByTestId("format-catalogue-pinned")).toBe(zone);
+    expect(within(zone).getAllByTestId(/^format-catalogue-pinned-mv-[a-f]$/).map((node) => node.props.testID)).toEqual([
+      "format-catalogue-pinned-mv-d",
+      "format-catalogue-pinned-mv-b",
+    ]);
+    const list = screen.getByTestId("format-catalogue-results");
+    expect(within(list).queryByTestId("format-catalogue-card-mv-b")).toBeNull();
+    expect(within(list).queryByTestId("format-catalogue-card-mv-d")).toBeNull();
+    expect(within(list).getByTestId("format-catalogue-card-mv-a")).toBeTruthy();
+    await validateCatalogue();
+    expect(rows()).toBe(2);
   });
 
   it("la 6e sélection est refusée (message « J'ai compris », catalogue et sélection en place) ; refusée aussi en modification", async () => {
@@ -175,7 +196,8 @@ describe("D-572 — « + Ajouter » / « + Modifier » et plafond de cinq mouvem
     expect(buttons[0]?.text).toBe(t.supersetLimitAcknowledge);
     act(() => buttons[0]?.onPress?.());
     expect(screen.getByTestId("format-catalogue-results")).toBeTruthy();
-    expect(isSelected("format-catalogue-card-mv-e")).toBe(true);
+    // Recette du 07/12/2026 (cf2-modifier-mvts v4, Hermann : « Les mouvements sont figés lors d'une modification, mais ne le sont pas à la première sélection, ils doivent l'être aussi lors de la première sélection. ») : la carte choisie est figée en tête. [Avant : `isSelected("format-catalogue-card-mv-e")` — remplacé le 07/12/2026.]
+    expect(isSelected("format-catalogue-pinned-mv-e")).toBe(true);
     // Superset : cinq mouvements admis (D-572 : de deux à cinq). [Plafond de deux — remplacé.]
     await validateCatalogue();
     expect(rows()).toBe(5);

@@ -681,7 +681,7 @@ Figma : modales de « 30/30 — Modale exercice », EMOM (standard, en alternanc
 
 Ces règles décrivent le contenu de la modale « Paramètres d'exécution » allégée.
 
-**Général.** Le clavier ne masque jamais le champ saisi ; « De chaque côté » : menu natif iOS ; « + Ajouter » devient « + Modifier » dès qu'un mouvement est choisi ; 5 mouvements au plus par format. Catalogue en modification : sélectionnés figés en haut (zone plafonnée à environ 40 % de la hauteur, défilement interne), liste qui défile dessous et disparaît derrière la zone figée, marge sous la dernière carte ; désélectionner une carte la libère.
+**Général.** Le clavier ne masque jamais le champ saisi ; « De chaque côté » : menu natif iOS ; « + Ajouter » devient « + Modifier » dès qu'un mouvement est choisi ; 5 mouvements au plus par format. Catalogue en modification : sélectionnés figés en haut (zone plafonnée à environ 40 % de la hauteur, défilement interne), liste qui défile dessous et disparaît derrière la zone figée, marge sous la dernière carte ; désélectionner une carte la libère. [Étendu le 07/12/2026 (recette cf2-modifier-mvts v4, Hermann : « Les mouvements sont figés lors d'une modification, mais ne le sont pas à la première sélection, ils doivent l'être aussi lors de la première sélection. ») : même zone figée dès la première sélection (format neuf, « + Ajouter »), catalogue du format et modale de sélection.]
 
 | Format | Réglages d'exercice (ajouts à D-604) |
 |---|---|
@@ -1139,7 +1139,7 @@ Aucun token ajouté. Couleurs saisies en dur, à transformer en tokens si le dé
 
 Ces règles décrivent le contenu de la modale « Paramètres d'exécution » allégée.
 
-**Général.** Le clavier ne masque jamais le champ saisi ; « De chaque côté » : menu natif iOS ; « + Ajouter » devient « + Modifier » dès qu'un mouvement est choisi ; 5 mouvements au plus par format. Catalogue en modification : sélectionnés figés en haut (zone plafonnée à environ 40 % de la hauteur, défilement interne), liste qui défile dessous et disparaît derrière la zone figée, marge sous la dernière carte ; désélectionner une carte la libère.
+**Général.** Le clavier ne masque jamais le champ saisi ; « De chaque côté » : menu natif iOS ; « + Ajouter » devient « + Modifier » dès qu'un mouvement est choisi ; 5 mouvements au plus par format. Catalogue en modification : sélectionnés figés en haut (zone plafonnée à environ 40 % de la hauteur, défilement interne), liste qui défile dessous et disparaît derrière la zone figée, marge sous la dernière carte ; désélectionner une carte la libère. [Étendu le 07/12/2026 (recette cf2-modifier-mvts v4, Hermann : « Les mouvements sont figés lors d'une modification, mais ne le sont pas à la première sélection, ils doivent l'être aussi lors de la première sélection. ») : même zone figée dès la première sélection (format neuf, « + Ajouter »), catalogue du format et modale de sélection.]
 
 | Format | Réglages d'exercice (ajouts à D-604) |
 |---|---|

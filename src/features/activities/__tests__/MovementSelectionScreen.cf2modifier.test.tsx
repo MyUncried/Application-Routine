@@ -155,10 +155,29 @@ describe("cf2-modifier-mvts (recette du 04/12/2026) — modale de sélection ouv
     expect(takeMovementsHandedToFormat()).toEqual({ movements: [expect.objectContaining({ id: "fentes" })], role: "LOOP" });
   });
 
-  it("« + Ajouter » (aucun mouvement remis) : modale habituelle, sans zone figée ni sélection", async () => {
+  // Recette du 07/12/2026 (cf2-modifier-mvts v4, Hermann : « Les mouvements sont figés lors d'une modification, mais ne le sont pas à la
+  // première sélection, ils doivent l'être aussi lors de la première sélection. ») : à l'ouverture, rien de sélectionné ni de figé ;
+  // deux mouvements touchés se figent en tête comme en modification. [Avant : « modale habituelle, sans zone figée ni sélection »,
+  // sans toucher — remplacé le 07/12/2026.]
+  it("« + Ajouter » (aucun mouvement remis, première sélection) : rien de figé à l'ouverture ; deux mouvements touchés se figent en tête", async () => {
     await renderSelection(null);
     expect(screen.queryByTestId("movement-selection-pinned")).toBeNull();
     expect(listed()).toEqual(["Fentes avant", "Gainage", "Pompes"]);
+    await act(async () => {
+      fireEvent.press(screen.getByText("Pompes"));
+    });
+    await act(async () => {
+      fireEvent.press(screen.getByText("Gainage"));
+    });
+    expect(within(screen.getByTestId("movement-selection-body")).getByTestId("movement-selection-pinned")).toBeTruthy();
+    expect(pinnedIds()).toEqual(["pompes", "gainage"]);
+    expect(listed()).toEqual(["Fentes avant"]);
+    // Désélectionner une carte figée la rend à la liste, comme en modification.
+    await act(async () => {
+      fireEvent.press(screen.getByTestId("movement-selection-pinned-pompes"));
+    });
+    expect(pinnedIds()).toEqual(["gainage"]);
+    expect(listed()).toEqual(["Fentes avant", "Pompes"]);
   });
 });
 
@@ -199,12 +218,15 @@ describe("cf2-modifier-mvts — retours de la recette iPhone du 04/12/2026", () 
     expect(pinnedIds()).toEqual(["gainage", "pompes"]);
   });
 
-  it("2 (« + Ajouter ») : même carte ; une carte choisie reste dans la liste, à l'état sélectionné", async () => {
+  // Recette du 07/12/2026 (cf2-modifier-mvts v4, Hermann : « Les mouvements sont figés lors d'une modification, mais ne le sont pas à la première sélection, ils doivent l'être aussi lors de la première sélection. ») : la carte choisie quitte la liste et se fige en tête, à l'état sélectionné (même carte partagée). [Avant : « une carte
+  // choisie reste dans la liste, à l'état sélectionné » (`movement-card-selected-pompes` bordée) — remplacé le 07/12/2026.]
+  it("2 (« + Ajouter ») : même carte ; une carte choisie se fige en tête, à l'état sélectionné", async () => {
     await renderSelection(null);
     await act(async () => {
       fireEvent.press(screen.getByTestId("movement-card-pompes"));
     });
-    expect(screen.getByTestId("movement-card-selected-pompes").props.style).toEqual(
+    expect(screen.queryByTestId("movement-card-selected-pompes")).toBeNull();
+    expect(screen.getByTestId("movement-selection-pinned-pompes").props.style).toEqual(
       expect.arrayContaining([expect.objectContaining({ borderWidth: 2 })]),
     );
   });

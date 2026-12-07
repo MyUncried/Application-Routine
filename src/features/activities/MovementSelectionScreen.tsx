@@ -107,11 +107,11 @@ export function MovementSelectionScreen({ inSheet = false }: { readonly inSheet?
    * dessous. Si on désélectionne un mouvement, il sort de la liste figée ; sélectionner un ou plusieurs mouvements le/les place en
    * position figée ») : « + Modifier » d'un format déplié en place remet les mouvements de la section (`markMovementsPinnedForSelection`)
    * — même comportement que le catalogue du format en modification (D-572, Formats § 9.9) : sélection initiale, zone figée des
-   * mouvements sélectionnés dans l'ordre de la sélection, liste dessous sans eux (`excludedIds`). Hors modification : inchangé.
+   * mouvements sélectionnés dans l'ordre de la sélection, liste dessous sans eux (`excludedIds`). [Hors modification : inchangé —
+   * remplacé le 07/12/2026, voir `pinning`.]
    */
   const [pinnedAtOpening] = useState(() => (purpose !== null ? movementsPinnedForSelection() : null));
   useEffect(() => clearMovementsPinnedForSelection(), []);
-  const replacing = pinnedAtOpening !== null;
   /**
    * Recette iPhone du 04/12/2026 (cf2-modifier-mvts, Hermann) — modale ouverte depuis un format (`purpose`) seulement :
    * - « la carte des mouvements du catalogue est à un ancien format (uniquement pour les format, c'est ok pour l'exercice libre) » :
@@ -123,6 +123,11 @@ export function MovementSelectionScreen({ inSheet = false }: { readonly inSheet?
    *   croix ferme. Hors format (« Utiliser un mouvement existant » de la Composition) : inchangé.
    */
   const fromFormat = purpose !== null;
+  // Recette du 07/12/2026 (cf2-modifier-mvts v4, Hermann : « Les mouvements sont figés lors d'une modification, mais ne le sont pas à
+  // la première sélection, ils doivent l'être aussi lors de la première sélection. ») : depuis un format, zone figée et liste sans les
+  // sélectionnés aussi à la première sélection (« + Ajouter », aucun mouvement remis), même composant qu'en modification.
+  // [Mouvements remis par « + Modifier » (`replacing`) seuls — remplacé le 07/12/2026.]
+  const pinning = fromFormat;
   const openMovementSheet = (movementId: string) => router.push({ pathname: "/movement-sheet", params: { movementId } });
   const { height: windowHeight } = useWindowDimensions();
   const [selected, setSelected] = useState<ReadonlyMap<string, Movement>>(new Map());
@@ -137,7 +142,7 @@ export function MovementSelectionScreen({ inSheet = false }: { readonly inSheet?
   const seededRef = useRef(false);
   const [catalogueEntries, setCatalogueEntries] = useState<readonly MovementCatalogueEntry[]>([]);
   useEffect(() => {
-    if (pinnedAtOpening === null || catalogue === null) return undefined;
+    if (!pinning || catalogue === null) return undefined;
     let cancelled = false;
     catalogue.listEntries().then(
       (entries) => {
@@ -146,16 +151,17 @@ export function MovementSelectionScreen({ inSheet = false }: { readonly inSheet?
         if (seededRef.current) return;
         seededRef.current = true;
         const byId = new Map(entries.map((entry) => [entry.movement.id, entry.movement] as const));
-        const opening = pinnedAtOpening.flatMap((id) => (byId.has(id) ? [[id, byId.get(id)!] as const] : []));
+        const openingIds = pinnedAtOpening ?? [];
+        const opening = openingIds.flatMap((id) => (byId.has(id) ? [[id, byId.get(id)!] as const] : []));
         // Touchers faits avant la lecture (liste déjà affichée) : gardés, après les mouvements de l'ouverture.
-        setSelected((current) => new Map([...opening, ...[...current].filter(([id]) => !pinnedAtOpening.includes(id))]));
+        setSelected((current) => new Map([...opening, ...[...current].filter(([id]) => !openingIds.includes(id))]));
       },
       (error: unknown) => console.error("Le catalogue des mouvements n'a pas pu être lu.", error),
     );
     return () => {
       cancelled = true;
     };
-  }, [catalogue, pinnedAtOpening]);
+  }, [catalogue, pinnedAtOpening, pinning]);
   const [isAdding, setIsAdding] = useState(false);
   const [inSessionIds] = useState(movementsInSession);
   const [counter, setCounter] = useState<MovementCounter | null>(null);
@@ -181,12 +187,12 @@ export function MovementSelectionScreen({ inSheet = false }: { readonly inSheet?
   const selectedIds = useMemo(() => new Set(selected.keys()), [selected]);
   const pinnedEntries = useMemo(
     () =>
-      replacing
+      pinning
         ? [...selected.values()].map(
             (movement) => catalogueEntries.find((entry) => entry.movement.id === movement.id) ?? { movement, level: null, exerciseCount: 0, archived: false },
           )
         : [],
-    [catalogueEntries, replacing, selected],
+    [catalogueEntries, pinning, selected],
   );
 
   function toggle(movement: Movement) {
@@ -311,7 +317,7 @@ export function MovementSelectionScreen({ inSheet = false }: { readonly inSheet?
           onSummaryChange={handleSummary}
           onOpenMovement={() => undefined}
           onCreateVariant={() => undefined}
-          {...(replacing ? { excludedIds: selectedIds } : {})}
+          {...(pinning ? { excludedIds: selectedIds } : {})}
           selection={{
             selectedIds,
             inSessionIds,
