@@ -19,7 +19,12 @@ La conception Distance / GPS est validée et documentée. Le Figma est finalisé
 - Après implémentation : tests, rapport de mission (`.github/orchestration/reports/YYYY-MM-DD_DISTANCE-LOT-<n>.md`), commit, push, PR vers `main` sans fusion, puis liste des vérifications à faire sur iPhone.
 - Un lot ne touche qu'aux écrans de son périmètre. Un écran n'est développé qu'une fois : l'écart de composition et la distance d'un format se traitent ensemble.
 
-## Lot 0 — Socle des données (aucun écran visible)
+## Lot 1 — Socle des données et exercice libre (un seul plan, une seule validation)
+
+### Partie A — Socle des données (aucun écran visible)
+
+**Premier commit du lot, isolé** : la migration de base de données, avec un test de migration montante sur une base existante. C'est la seule étape difficile à défaire sur l'iPhone de Hermann. Les autres changements du socle suivent dans des commits distincts.
+
 
 - Mode d'exécution `DISTANCE` : migration de la contrainte SQL (`CHECK execution_mode IN ('DURATION','REPETITIONS')`, migration010) ; corriger `results.ts` (ligne ~133 : tout mode non Durée est aujourd'hui classé Répétitions).
 - Prescription de distance : valeur et unité d'origine (m, km, ft, yd, mi), une unité par exercice, bornes 1 m – 180 km sur la valeur physique exacte, conversions exactes à la demande (1 ft = 0,3048 m ; 1 yd = 0,9144 m ; 1 mi = 1 609,344 m), aucun arrondi intermédiaire, 0 volontaire distinct de « non renseigné ».
@@ -29,7 +34,11 @@ La conception Distance / GPS est validée et documentée. Le Figma est finalisé
 - Compatibilité des formats (conception § 5) dans les validations du modèle.
 - Tests unitaires complets (conversions, bornes, compatibilités, migration montante sur une base existante).
 
-## Lot GPS — Moteur de mesure (en parallèle des lots d'écrans, après le lot 0)
+### Partie B — Exercice libre (dans le même lot 1 ; référence, ses contrôles sont réutilisés ensuite)
+
+Même démarche que les lots de composition ci-dessous (relevé des écarts, développement, recette iPhone) : option « Distance » du contrôle Mode avec bouton GPS (cercle plein / barré ; toucher l'option sélectionnée bascule) et message temporaire à chaque bascule ; tableau des séries au format de référence, valeur « 400 m », en-tête « Distance » ; saisie au pavé décimal iOS (`decimal-pad`) avec bouton d'unité dans la barre au-dessus du clavier (défilement : unités du Profil de la plus petite à la plus grande, puis l'autre système) ; « Mesure du résultat » en Durée à l'objectif uniquement, sous « Condition d'arrêt » (menu à trois choix, bouton GPS à droite du chevron, deux zones tactiles). Inclure « Profil — Préférences » (Unités de distance, annonce d'approche, libellé « Objectifs : durée, répétitions, distance ») et « Guidage sonore » de la composition.
+
+## Lot GPS — Moteur de mesure (en parallèle des lots d'écrans, dès que le commit de socle du lot 1 existe)
 
 - **Reprendre du prototype**, en les copiant dans la structure définitive et en les relisant : `distanceAccumulator`, `geo`, `distanceUnits`, `distanceRouting` et leurs tests ; `locationTask` (arrière-plan) ; configuration iOS dans `app.config.js` (textes d'autorisation, mode arrière-plan) et dépendances. **Ne pas reprendre** : contrôleur, runtime et pont du prototype, écran de diagnostic dans l'application publiée, `eas.json`, `recetteConfig`, `spikeEnabled`, branchements provisoires de l'écran d'exécution. Donne la liste fichier par fichier dans le plan.
 - Règles : RM-286, RM-289. Mesure des seules étapes de travail en GPS ; cumul suspendu en pause, repos et récupération, nouvel ancrage à la reprise ; lots tardifs attribués par horodatage, exécution, série, côté et fenêtre ; cible atteinte avec mesure fiable : transition existante, une seule fois ; perte de signal : mesure incomplète, saisie de repli, jamais un échec ; poursuite en arrière-plan quand le GPS est actif et disponible, sinon Pause automatique existante ; sécurité de 2 h conservée, une progression GPS fiable valant activité ; coordonnées transitoires, jamais enregistrées ni journalisées.
@@ -44,13 +53,12 @@ Pour chaque lot, dans cet ordre :
 2. **Développement** : correction des écarts et intégration de la distance du format, dans la même branche.
 3. **Tests et recette iPhone** listée dans le rapport.
 
-- **Lot 1 — Exercice libre** (référence, ses contrôles sont réutilisés ensuite) : option « Distance » du contrôle Mode avec bouton GPS (cercle plein / barré ; toucher l'option sélectionnée bascule) et message temporaire à chaque bascule ; tableau des séries au format de référence, valeur « 400 m », en-tête « Distance » ; saisie au pavé décimal iOS (`decimal-pad`) avec bouton d'unité dans la barre au-dessus du clavier (défilement : unités du Profil de la plus petite à la plus grande, puis l'autre système) ; « Mesure du résultat » en Durée à l'objectif uniquement, sous « Condition d'arrêt » (menu à trois choix, bouton GPS à droite du chevron, deux zones tactiles). Inclure « Profil — Préférences » (Unités de distance, annonce d'approche, libellé « Objectifs : durée, répétitions, distance ») et « Guidage sonore » de la composition.
 - **Lot 2 — Renforcement, Progression, Superset / Tri-set / Giant set, À l'échec** : mode Distance ; tableau des séries standardisé (Progression : cadre, en-tête, poignées et suppression en séries variables, pastille du nombre de séries en séries identiques, pas de « + Ajouter une série »).
 - **Lot 3 — Tabata, 30/30, HIIT** : ligne Mode retirée, mention « (durée) » retirée, « Mesure du résultat » en menu (remplace l'objectif de répétitions, D-660).
 - **Lot 4 — EMOM** : mode Distance à l'objectif ; exercice en Durée avec « Mesure du résultat » sous Mode.
 - **Lot 5 — AMRAP, For time, Death by** : mode Distance (au moins un membre fixe en Répétitions ou Distance ; une distance mesurée en résultat ne compte pas ; incréments d'au moins 1 m).
 
-## Lot final — Exécution et fin de séance (après le lot GPS et le lot 0)
+## Lot final — Exécution et fin de séance (après le lot GPS et le lot 1)
 
 - Écran d'exécution commun (CE-DIST-03, D-661) : objectif en haut à gauche ; mode Distance : distance au centre, bouton GPS au-dessus de l'unité, temps en ligne secondaire, anneau sur la distance ; Durée avec distance mesurée : chronomètre au centre, distance en ligne secondaire ; formats à horloge propre : horloge au centre ; ligne secondaire exclusive (la distance GPS remplace la consigne AMRAP / For time) ; états GPS spécifiés (recherche, mesure incomplète, figé en pause).
 - Annonce d'approche (RM-290 : 100 / 50 / 10 m ou yd, règles de déclenchement et de réarmement).
