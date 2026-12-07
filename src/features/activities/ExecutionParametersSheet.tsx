@@ -4370,12 +4370,11 @@ export function ExecutionParametersSheet({
                           </Text>
                         </View>
                         <View style={tableStyles.spacer} />
-                        <Text style={[tableStyles.columnHeader, tableHeadTextStyle]}>{t.columns[effective.mode ?? "REPETITIONS"]}</Text>
-                        <View style={tableStyles.cellGap} />
-                        <Text style={[tableStyles.columnHeader, tableHeadTextStyle]}>{t.columns.load}</Text>
-                        <View style={tableStyles.cellGap} />
-                        <Text style={[tableStyles.columnHeader, tableHeadTextStyle]}>{t.columns.pause}</Text>
-                        <View style={tableStyles.cellGap} />
+                        <Text style={[tableStyles.columnHeader, tableHeadTextStyle, styles.figmaColumn]}>{t.columns[effective.mode ?? "REPETITIONS"]}</Text>
+                        <View style={styles.figmaGap} />
+                        <Text style={[tableStyles.columnHeader, tableHeadTextStyle, styles.figmaColumn]}>{t.columns.load}</Text>
+                        <View style={styles.figmaGap} />
+                        <Text style={[tableStyles.columnHeader, tableHeadTextStyle, styles.figmaColumn]}>{t.columns.pause}</Text>
                         <View style={tableStyles.removeColumn} />
                       </View>
                       <SheetMotionView enter={false} bleed={TABLE_ROW_INSET}>
@@ -4385,18 +4384,17 @@ export function ExecutionParametersSheet({
                           testID="execution-sheet-uniform-table-row"
                         >
                           <View style={tableStyles.spacer} />
-                          <View style={styles.tableCellSlot}>{uniformTargetFieldOf(true)}</View>
-                          <View style={tableStyles.cellGap} />
-                          <View style={[styles.tableCellSlot, styles.uniformLoadSlot]}>
+                          <View style={[styles.tableCellSlot, styles.figmaColumn]}>{uniformTargetFieldOf(true)}</View>
+                          <View style={styles.figmaGap} />
+                          <View style={[styles.tableCellSlot, styles.figmaColumn, styles.uniformLoadSlot]}>
                             <Text style={[tableCellValueStyle, uniformLoadShown ? null : styles.tableCellUnset]} testID="execution-sheet-uniform-load">
                               {uniformLoadShown ? uniformLoadText : t.unset}
                             </Text>
                           </View>
-                          <View style={tableStyles.cellGap} />
-                          <View style={styles.tableCellSlot}>
+                          <View style={styles.figmaGap} />
+                          <View style={[styles.tableCellSlot, styles.figmaColumn]}>
                             {scalarField("pause", { display: pauseLabel(effectiveFirst.pauseSeconds), accessibilityLabel: t.pause, inTable: true, testID: "execution-sheet-pause" })}
                           </View>
-                          <View style={tableStyles.cellGap} />
                           <RemoveRowButton
                             accessibilityLabel={t.removeRow.replace("{n}", "1")}
                             closesFieldHint={t.removeRowClosesFieldHint}
@@ -4880,33 +4878,33 @@ function VariableTable({
             la croix) ») : exercice libre déplié — l'espace libre passe après la colonne de tête. */}
         <View style={withPause && !figmaColumns ? tableStyles.leadGap : tableStyles.spacer} testID="execution-sheet-table-header-lead-gap" />
         {mode !== null ? (
-          <FadeText style={formatLook ? [tableStyles.columnHeader, tableHeadTextStyle] : tableStyles.columnHeader}>{t.columns[mode]}</FadeText>
+          <FadeText style={formatLook ? [tableStyles.columnHeader, tableHeadTextStyle, figmaColumns ? styles.figmaColumn : null] : tableStyles.columnHeader}>{t.columns[mode]}</FadeText>
         ) : (
           <View style={tableStyles.emptyCell} />
         )}
         {withPause && !fixedRows && !figmaColumns ? (
           <>
-            <View style={tableStyles.cellGap} />
-            <Text style={formatLook ? [tableStyles.columnHeader, tableHeadTextStyle] : tableStyles.columnHeader} testID="execution-sheet-table-header-pause">
+            <View style={figmaColumns ? styles.figmaGap : tableStyles.cellGap} />
+            <Text style={formatLook ? [tableStyles.columnHeader, tableHeadTextStyle, figmaColumns ? styles.figmaColumn : null] : tableStyles.columnHeader} testID="execution-sheet-table-header-pause">
               {pauseHeader ?? t.columns.pause}
             </Text>
           </>
         ) : null}
         {/* PRE-5 story 2.2 : colonne Charge (titre non interactif), après la Pause. PRE-7 story
             B.2 (B10) : toujours présente, sous Avec comme sous Sans (jamais recréée au passage). */}
-        <View style={withPause ? tableStyles.cellGap : tableStyles.spacer} />
-        <Text style={formatLook ? [tableStyles.columnHeader, tableHeadTextStyle] : tableStyles.columnHeader} testID="execution-sheet-table-header-load">
+        <View style={withPause ? (figmaColumns ? styles.figmaGap : tableStyles.cellGap) : tableStyles.spacer} />
+        <Text style={formatLook ? [tableStyles.columnHeader, tableHeadTextStyle, figmaColumns ? styles.figmaColumn : null] : tableStyles.columnHeader} testID="execution-sheet-table-header-load">
           {t.columns.load}
         </Text>
         {withPause && (fixedRows || figmaColumns) ? (
           <>
-            <View style={tableStyles.cellGap} />
-            <Text style={formatLook ? [tableStyles.columnHeader, tableHeadTextStyle] : tableStyles.columnHeader} testID="execution-sheet-table-header-pause">
+            <View style={figmaColumns ? styles.figmaGap : tableStyles.cellGap} />
+            <Text style={formatLook ? [tableStyles.columnHeader, tableHeadTextStyle, figmaColumns ? styles.figmaColumn : null] : tableStyles.columnHeader} testID="execution-sheet-table-header-pause">
               {pauseHeader ?? t.columns.pause}
             </Text>
           </>
         ) : null}
-        <View style={figmaColumns ? tableStyles.cellGap : tableStyles.spacer} />
+        {figmaColumns ? null : <View style={tableStyles.spacer} />}
         {/* Story 3.6 : place de la colonne des croix de retrait. */}
         <View style={tableStyles.removeColumn} />
       </View>
@@ -5031,7 +5029,7 @@ function SeriesTableRow({
       >
         {withPause && !figmaColumns ? null : <View style={tableStyles.spacer} testID={`${testID}-lead-space`} />}
         {mode !== null ? (
-          <FadeView style={styles.tableCellSlot} testID={`${testID}-target-cell`}>
+          <FadeView style={[styles.tableCellSlot, figmaColumns ? styles.figmaColumn : null]} testID={`${testID}-target-cell`}>
             {cell("rowTarget")}
           </FadeView>
         ) : (
@@ -5039,27 +5037,27 @@ function SeriesTableRow({
         )}
         {withPause && !fixedRows && !figmaColumns ? (
           <>
-            <View style={tableStyles.cellGap} />
-            <View style={styles.tableCellSlot} testID={`${testID}-pause-cell`}>
+            <View style={figmaColumns ? styles.figmaGap : tableStyles.cellGap} />
+            <View style={[styles.tableCellSlot, figmaColumns ? styles.figmaColumn : null]} testID={`${testID}-pause-cell`}>
               {cell("rowPause")}
             </View>
           </>
         ) : null}
         {/* PRE-5 story 2.2 (FR-23) : cellule Charge au clavier décimal, après un écart de 7.
             PRE-7 story B.2 (B10) : emplacement toujours monté ; sous Sans, `cell` y rend le tiret. */}
-        <View style={withPause ? tableStyles.cellGap : tableStyles.spacer} />
-        <View style={styles.tableCellSlot} testID={`${testID}-load-cell`}>
+        <View style={withPause ? (figmaColumns ? styles.figmaGap : tableStyles.cellGap) : tableStyles.spacer} />
+        <View style={[styles.tableCellSlot, figmaColumns ? styles.figmaColumn : null]} testID={`${testID}-load-cell`}>
           {cell("load")}
         </View>
         {withPause && (fixedRows || figmaColumns) ? (
           <>
-            <View style={tableStyles.cellGap} />
-            <View style={styles.tableCellSlot} testID={`${testID}-pause-cell`}>
+            <View style={figmaColumns ? styles.figmaGap : tableStyles.cellGap} />
+            <View style={[styles.tableCellSlot, figmaColumns ? styles.figmaColumn : null]} testID={`${testID}-pause-cell`}>
               {cell("rowPause")}
             </View>
           </>
         ) : null}
-        <View style={figmaColumns ? tableStyles.cellGap : tableStyles.spacer} />
+        {figmaColumns ? null : <View style={tableStyles.spacer} />}
         {fixedRows ? <View style={tableStyles.removeColumn} /> : (
         <RemoveRowButton
           accessibilityLabel={t.removeRow.replace("{n}", String(number))}
@@ -5884,6 +5882,11 @@ const styles = StyleSheet.create({
     width: 80,
     textAlign: "center",
   },
+  // Recette iPhone du 07/12/2026 (Hermann : « décaler les colonnes vers la droite, il y a trop d'espace avec la croix, pas assez avec la colonne
+  // des séries ») : exercice libre déplié — géométrie Figma (`13885:25006`, `13531:24738`) : colonnes de 60, écart de 20, aucun écart
+  // avant la croix ; l'espace libre est entre la colonne de tête et la première colonne.
+  figmaColumn: { width: 60, flexShrink: 1 },
+  figmaGap: { width: 20, flexShrink: 1 },
   uniformLoadSlot: {
     alignItems: "center",
     justifyContent: "center",
