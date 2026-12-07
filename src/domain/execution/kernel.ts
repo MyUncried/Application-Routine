@@ -33,6 +33,7 @@
  */
 
 import type { ChildSpec, ExecutablePlan, LeafSpec, ScopeSpec } from "./plan";
+import type { DistanceResult } from "./distanceResult";
 
 export const ENGINE_STATE_VERSION = 1 as const;
 
@@ -134,6 +135,11 @@ export type StepResult = {
    * (lecture : calcul d'origine, `results.ts`).
    */
   readonly repetitionsDone?: number;
+  /**
+   * Lot 1 Distance / GPS (D-664, RM-291) : distance réalisée de la série, avec son unité et son origine (`distanceResult.ts`). Socle
+   * seulement : écrite par la mesure GPS et la saisie de fin de série (lot GPS, lot final), jamais par le moteur actuel.
+   */
+  readonly distanceDone?: DistanceResult;
 };
 
 export type ResultChange =

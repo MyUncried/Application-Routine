@@ -55,7 +55,8 @@ describe("migration029 — guidage sonore par événement", () => {
     expect(reread.guidanceEvents.HALF_TIME).toEqual({ sound: "NONE", vibration: true });
     expect(reread.guidanceEvents.CADENCE).toEqual({ sound: "DING", vibration: true });
     expect(reread.guidanceEvents.COUNTDOWN).toEqual(DEFAULT_GUIDANCE_EVENTS.COUNTDOWN);
-    expect(profileGuidance(reread).announcements).toEqual({ session: true, names: true, phases: true, objective: true, pauses: true, sides: true, rounds: true });
+    // D-663 (lot 1 Distance) : huitième annonce, activée par défaut.
+    expect(profileGuidance(reread).announcements).toEqual({ session: true, names: true, phases: true, objective: true, distanceApproach: true, pauses: true, sides: true, rounds: true });
   });
 
   it("Séance : réglages validés enregistrés, relus, copiés dans l'instantané ; le Profil n'est pas modifié", async () => {

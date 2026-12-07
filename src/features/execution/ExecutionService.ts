@@ -22,6 +22,7 @@
  * Aucune règle métier de parcours ici : elles sont dans le noyau (`@/domain/execution`).
  */
 
+import type { DistanceUnitSystem } from "@/domain/activities/distance";
 import type { ExecutionRepository } from "@/domain/execution/ExecutionRepository";
 import type { OccurrenceLink } from "@/domain/planning/occurrenceExecutions";
 import {
@@ -103,6 +104,8 @@ export type ExecutionServiceDeps = {
   readonly scheduler: Scheduler;
   readonly newId: () => string;
   readonly loadSession: (sessionId: string) => Promise<StructuredSession | null>;
+  /** Lot 1 Distance / GPS : « Unités de distance » du Profil, figées dans l'instantané au lancement (D-657) ; absent : non figées. */
+  readonly loadDistanceUnitSystem?: () => Promise<DistanceUnitSystem | null>;
   readonly onSignal?: (signal: ExecutionSignal) => void;
   /**
    * Fin de PRE-10, sons programmés à l'avance (spec `spec-guidage-reglages` §8, étape 3 ; Hermann, 12/11/2026 :
@@ -221,9 +224,10 @@ export class ExecutionService {
   async prepare(sessionId: string): Promise<PreparedExecution> {
     const session = await this.deps.loadSession(sessionId);
     if (session === null) return { status: "not-found" };
-    const snapshot = createSessionSnapshot(session);
+    const distanceUnitSystem = (await this.deps.loadDistanceUnitSystem?.()) ?? null;
+    const snapshot = createSessionSnapshot(session, distanceUnitSystem);
     // Lot « Format objet », étape 3 : le plan est compilé depuis l'instantané d'exécution (v2, structure à Formats).
-    const stored = createExecutionSnapshot(session);
+    const stored = createExecutionSnapshot(session, distanceUnitSystem);
     const launchability = launchabilityOf(stored);
     if (launchability.status !== "launchable") return { status: "not-launchable", launchability };
     const plan = compileExecutablePlan(stored);

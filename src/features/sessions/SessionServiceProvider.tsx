@@ -264,13 +264,14 @@ function SessionServiceInitializer({
       scheduler: systemScheduler,
       newId: () => Crypto.randomUUID(),
       loadSession: (sessionId) => sessionService.getSessionForConsultation(sessionId),
+      loadDistanceUnitSystem: async () => (await profileService.getProfile()).distanceUnitSystem,
       onSignal: (signal) => signals.play(signal),
       // Sons programmés à l'avance (spec `spec-guidage-reglages` §8, étape 3).
       onScheduleSignal: (signal, delayMs) => signals.schedule(signal, delayMs),
       onCancelScheduled: () => signals.cancelScheduled(),
     });
     return { service, signals, screenAwake: deviceScreenAwake() };
-  }, [nativeDatabase, sessionService]);
+  }, [nativeDatabase, sessionService, profileService]);
 
   useEffect(() => {
     onExecutionReady(execution);
