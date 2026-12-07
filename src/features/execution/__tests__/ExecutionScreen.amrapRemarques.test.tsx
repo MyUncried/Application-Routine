@@ -185,7 +185,8 @@ describe("amrap-1 — AMRAP : Série grisée et synthèse par tour", () => {
       "end-session-cell-empty-session/segment:E/amrap/r1/ex:E#1=",
       "end-session-cell-empty-session/segment:E/amrap/r2/ex:E#1=",
       "end-session-reps-session/segment:E/amrap/r3/ex:E#1=6",
-      "end-session-duration-session/ex:B#1=Durée de Mouvement B, série 1 : 00’30’’, non modifiable",
+      // D-665 (Hermann, 07/12/2026) : durée capturée de Mouvement B non affichée. [Avant : « end-session-duration-session/ex:B#1=Durée de
+      // Mouvement B, série 1 : 00’30’’, non modifiable » — remplacé le 07/12/2026.]
     ]);
   });
 

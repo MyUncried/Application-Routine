@@ -113,6 +113,23 @@ export type CapturedValue = {
   readonly cells: readonly CapturedCell[];
 };
 
+/**
+ * D-665 (décision de Hermann du 07/12/2026, remplace en partie D-613 ; RM-291, CE-UI-08) : « La zone « Valeurs saisies » de l'écran de
+ * fin de séance n'affiche que les valeurs saisies à la main par l'utilisateur, pour qu'il puisse les corriger : répétitions déclarées
+ * (préremplies avec la cible, modifiables) […]. Ne sont plus affichées : les durées capturées par le chronomètre (cases en pointillés,
+ * ex. « Gainage 00’45’’ ») […]. Un exercice sans valeur saisie n'a pas de ligne. Une séance sans aucune valeur saisie n'affiche pas la
+ * zone « Valeurs saisies » (titre et séparateur compris). » — lignes affichées : séries de répétitions seules (champs et cases telles
+ * qu'avant, constat h du 01/12/2026 inchangé) ; un exercice sans série de répétitions n'a pas de ligne. Affichage seulement : les
+ * durées restent enregistrées (`capturedValues` et l'enregistrement sont inchangés). [Durées capturées affichées en pointillés
+ * (D-613) — remplacé le 07/12/2026.]
+ */
+export function enteredValues(values: readonly CapturedValue[]): readonly CapturedValue[] {
+  return values.flatMap((value) => {
+    const cells = value.cells.filter((cell) => cell.mode === "REPETITIONS");
+    return cells.length === 0 ? [] : [cells.length === value.cells.length ? value : { ...value, cells }];
+  });
+}
+
 export function seriesKeyOf(occurrenceKey: string, series: number): string {
   return `${occurrenceKey}#${series}`;
 }

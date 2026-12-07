@@ -8,7 +8,7 @@ import { AgendaStateIcon } from "@/features/planning/AgendaStatusIcon";
 import { strings } from "@/shared/i18n";
 import { PrimaryActionButton } from "@/shared/ui/PrimaryActionZone";
 
-import { END_STATE_STYLE, formatRealDuration, isEditableCell, SESSION_FEELINGS, type CapturedValue, type EndState, type SessionFeeling } from "./endSession";
+import { END_STATE_STYLE, enteredValues, formatRealDuration, isEditableCell, SESSION_FEELINGS, type CapturedValue, type EndState, type SessionFeeling } from "./endSession";
 import { FeelingFace } from "./FeelingFace";
 import { EXEC_FONT } from "./executionFonts";
 import { PainScale } from "./PainScale";
@@ -23,7 +23,7 @@ import { FadeText, FadeView } from "@/shared/ui/Fade";
  *
  * Un seul cadre (378, rayon 20, textes blancs) en trois zones séparées par un trait fin blanc à 22 % : statut (symbole de l'Agenda
  * de 44 pt à cheval sur le bord haut, titre, date et heure, durée réelle « 16’30’’ » et exercices terminés), « Valeurs saisies »
- * (répétitions dans un champ blanc modifiable, durées dans un cadre en pointillés non modifiable), feedback (ressenti à cinq visages,
+ * (répétitions dans un champ blanc modifiable ; [durées dans un cadre en pointillés non modifiable — retirées le 07/12/2026, D-665]), feedback (ressenti à cinq visages,
  * douleur 0–10 si l'option du Programme est active, commentaire facultatif avec bouton d'appareil photo natif). « Enregistrer » est le
  * Bouton primaire du Design system, hors du cadre, en bas d'écran, désactivé sans ressenti (et sans douleur quand elle est demandée,
  * D-427). Nom de la séance et liste détaillée des exercices retirés (D-578).
@@ -107,7 +107,10 @@ export function EndSessionScreen({
   const [repetitions, setRepetitions] = useState<Readonly<Record<string, string>>>(() =>
     Object.fromEntries(values.flatMap((value) => value.cells.flatMap((cell) => (isEditableCell(cell) ? [[cell.seriesKey, String(cell.value)] as const] : [])))),
   );
-  const columnCount = Math.max(0, ...values.map((value) => value.cells.length));
+  // D-665 (Hermann, 07/12/2026) : seules les valeurs saisies à la main sont affichées (`enteredValues`) ; `values` reste la source de
+  // l'enregistrement (durées capturées conservées).
+  const shown = enteredValues(values);
+  const columnCount = Math.max(0, ...shown.map((value) => value.cells.length));
   const [photo, setPhoto] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
   const [failed, setFailed] = useState(false);
@@ -202,8 +205,8 @@ export function EndSessionScreen({
               </View>
             </View>
             <View style={styles.separator} />
-            {/* Valeurs saisies */}
-            {values.length > 0 ? (
+            {/* Valeurs saisies — D-665 (07/12/2026) : absente (titre et séparateur compris) sans aucune valeur saisie à la main. */}
+            {shown.length > 0 ? (
               <>
                 {/* Valeurs par série (Figma `13461:27870`) : noms à gauche ; colonnes S1, S2, S3… et leurs libellés dans un seul défilement
                     horizontal natif (trois colonnes visibles). */}
@@ -212,7 +215,7 @@ export function EndSessionScreen({
                     <View style={styles.valuesHeader}>
                       <Text style={[styles.heading, styles.valuesHeading]}>{t.values}</Text>
                     </View>
-                    {values.map((value) => (
+                    {shown.map((value) => (
                       <View key={value.exerciseId} style={styles.valueRow} testID={`end-session-value-${value.exerciseId}`}>
                         <Text style={styles.valueName} numberOfLines={2} ellipsizeMode="tail">
                           {value.name}
@@ -229,7 +232,7 @@ export function EndSessionScreen({
                           </Text>
                         ))}
                       </View>
-                      {values.map((value) => (
+                      {shown.map((value) => (
                         <View key={value.exerciseId} style={[styles.valueRow, styles.valuesColumns]}>
                           {value.cells.map((cell, column) =>
                             cell.value === null ? (

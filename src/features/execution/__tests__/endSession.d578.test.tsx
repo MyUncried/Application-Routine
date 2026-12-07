@@ -179,7 +179,9 @@ describe("EndSessionScreen (D-578 à D-581)", () => {
     expect(screen.queryByText(/genou/i)).toBeNull();
   });
 
-  it("une colonne par série : répétitions saisies à la main modifiables (champ natif 68 × 34, texte 14), répétitions validées et durées non modifiables (pointillés), série sans valeur vide", () => {
+  // D-665 (Hermann, 07/12/2026) : durées capturées non affichées, exercice sans valeur saisie sans ligne. [Titre « … répétitions validées
+  // et durées non modifiables (pointillés) … » — remplacé le 07/12/2026.]
+  it("une colonne par série : répétitions saisies à la main modifiables (champ natif 68 × 34, texte 14), répétitions validées non modifiables (pointillés), série sans valeur vide ; durées non affichées (D-665)", () => {
     renderEnd();
     // Recette du 01/12/2026 (constat h) : S1 validée — même valeur, cadre en pointillés, pas de champ. [01/12/2026 — ancienne attente :
     // `end-session-reps-o1#1` TextInput de valeur « 10 », libellé « Répétitions de Squats assistés, série 1 », modifiable (« 9 »).]
@@ -199,9 +201,12 @@ describe("EndSessionScreen (D-578 à D-581)", () => {
     expect(screen.getByTestId("end-session-reps-o1#4").props.value).toBe("9");
     expect(screen.getByTestId("end-session-cell-empty-o3#1")).toBeTruthy();
     expect(screen.queryByTestId("end-session-reps-o3#1")).toBeNull();
-    const duration = screen.getByTestId("end-session-duration-o2#1");
-    expect(StyleSheet.flatten(duration.props.style)).toEqual(expect.objectContaining({ borderStyle: "dashed" }));
-    expect(screen.getByText("00’45’’")).toBeTruthy();
+    // D-665 (Hermann, 07/12/2026 : « Ne sont plus affichées : les durées capturées par le chronomètre (cases en pointillés, ex. « Gainage
+    // 00’45’’ ») ») : ni case ni ligne pour Gainage. [Avant : `end-session-duration-o2#1` en pointillés, texte « 00’45’’ » — remplacé le
+    // 07/12/2026.]
+    expect(screen.queryByTestId("end-session-duration-o2#1")).toBeNull();
+    expect(screen.queryByText("00’45’’")).toBeNull();
+    expect(screen.queryByTestId("end-session-value-gainage")).toBeNull();
     expect(screen.queryByTestId("end-session-reps-o2#1")).toBeNull();
   });
 
