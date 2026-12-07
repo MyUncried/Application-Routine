@@ -4853,6 +4853,8 @@ SESSION/ACTIVITY, statuts, source modifiée/supprimée, instantané conservé, a
 
 ### CE-UI-08 — Synthèse de Séance
 
+[Complété le 07/12/2026 — D-665 : la zone « Valeurs saisies » n'affiche que les valeurs saisies à la main (répétitions, distances sans GPS, cases d'une mesure GPS incomplète) ; la ligne « Gainage » (durée capturée) est retirée des écrans Figma ; sans valeur saisie, pas de zone.]
+
 **Complément Formats actif :** Tabata et 30/30 standards modifiables ; contraintes effectives des Formats spécialisés selon CE-FMT-04 et la référence du 02/11.
 
 #### 1. Identification

@@ -2,7 +2,7 @@
 
 **Date :** 7 décembre 2026.
 
-**Décisions :** D-656 à D-664 (registre ch07), classe B. Règles : RM-284 à RM-291 (ch10). Contrats d'écran : CE-DIST-01 à CE-DIST-03 (ch13).
+**Décisions :** D-656 à D-665 (registre ch07), classe B. Règles : RM-284 à RM-291 (ch10). Contrats d'écran : CE-DIST-01 à CE-DIST-03 (ch13).
 
 **Sources :**
 - conception « Distance et mesure GPS » v1.2 du 7 décembre 2026 (document de travail de Hermann), qui consolide les décisions DIST-01 à DIST-24, UNI-01 à UNI-13, FMT-D01 à FMT-D16, GPS-01 à GPS-04 et les arbitrages ARB-1 à ARB-3 du 5 décembre ;
@@ -99,10 +99,10 @@ Une distance **mesurée en résultat** sur un exercice en Durée ne compte pas c
 
 ## 9. Résultats et synthèse
 
-- **« Valeurs saisies »** (D-613) : une ligne par exercice, une case par série.
-  - Distance : case « 400 m », modifiable (une mesure GPS peut être corrigée).
-  - Deux résultats pour une même série (temps et distance) : une ligne par grandeur, la durée en lecture seule.
+- **« Valeurs saisies »** (D-613, D-665) : l'écran de fin n'affiche que les valeurs saisies à la main, pour pouvoir les corriger.
+  - Distance saisie sans GPS : case « 400 m », modifiable.
   - Mesure GPS incomplète : case vide, à saisir.
+  - Durées capturées et distances mesurées par GPS : non affichées ; un exercice sans valeur saisie n'a pas de ligne.
 - **Données.** Résultat avec sa valeur et son unité d'enregistrement ; origine (GPS, saisie, correction) tracée avec une seule valeur effective ; non renseigné ≠ 0 m. Vitesse et allure calculées à partir des couples distance / temps valides (vitesse = somme des distances / somme des temps), jamais avec une distance nulle.
 - **Suivi.** Pas de suivi par exercice, de records ni d'évolution longitudinale au MVP (D-262, MFN-13) ; restitution dans la synthèse et les vues existantes.
 

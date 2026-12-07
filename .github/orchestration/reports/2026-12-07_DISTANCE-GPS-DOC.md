@@ -22,6 +22,8 @@ Demandé : « mets à jour la documentation, la prochaine étape est le dévelop
 | ch13 | Point ouvert « distance » annoté ; complément CE-UI-14 ; CE-DIST-01 à CE-DIST-03 |
 | Formats | Point ouvert et limite connue annotés ; For time, AMRAP simple, Tabata / 30/30 annotés ; § 17 |
 | PRODUCT.md, INDEX.md | Entrées Distance |
+| ch07, ch10, ch13 CE-UI-08, conception § 9 | D-665 : « Valeurs saisies » limitées aux données saisies à la main ; D-613 annotée |
+| Figma (hors dépôt) | Ligne « Gainage » retirée des cinq écrans de synthèse |
 | Politique de confidentialité provisoire | Section « Localisation » (à valider juridiquement) |
 
 ## Constats

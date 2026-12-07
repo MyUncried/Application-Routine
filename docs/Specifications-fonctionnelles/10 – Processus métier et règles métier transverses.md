@@ -2868,6 +2868,6 @@ GPS actif et disponible : poursuite en arrière-plan, repos et efforts déclarat
 
 Annonce vocale à 100, 50, 10 m (ou 100, 50, 10 yd) restants, activée par défaut. Seuils strictement inférieurs à la cible ; plusieurs seuils franchis : le plus proche ; la fin prime ; réarmement à nouvelle série, nouveau côté ou remise à zéro, pas à la reprise d'une pause ; pas d'annonce en mesure non fiable. Référence : [conception](../KODJO-Conception-distance-GPS-2026-12-07.md).
 
-### RM-291 — Résultats de distance (D-664), 07/12/2026
+### RM-291 — Résultats de distance et valeurs saisies (D-664, D-665), 07/12/2026
 
-Valeur et unité enregistrées ; origine GPS, saisie ou correction tracée, une seule valeur effective. Mesure incomplète : à saisir. Vitesse = somme des distances / somme des temps valides ; allure non calculée pour une distance nulle. Pas de suivi longitudinal au MVP. Référence : [conception](../KODJO-Conception-distance-GPS-2026-12-07.md).
+Valeur et unité enregistrées ; origine GPS, saisie ou correction tracée, une seule valeur effective. « Valeurs saisies » de fin de séance (D-665) : seules les valeurs saisies à la main (répétitions, distances sans GPS, cases d'une mesure GPS incomplète) ; ni durées capturées, ni distances GPS. Vitesse = somme des distances / somme des temps valides ; allure non calculée pour une distance nulle. Pas de suivi longitudinal au MVP. Référence : [conception](../KODJO-Conception-distance-GPS-2026-12-07.md).
