@@ -350,7 +350,6 @@ export function DraggableRow({
         )}
         <Text
           style={[styles.rowNumber, compactNumber ? styles.rowNumberCompact : null, labelled ? styles.rowLabel : null, labelled && handleHidden ? styles.rowLabelAlone : null]}
-          numberOfLines={1}
           accessibilityLabel={fill(labels.row, number)}
         >
           {labelled ? fill(labels.row, number) : number}
