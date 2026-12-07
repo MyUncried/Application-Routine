@@ -49,6 +49,7 @@ import {
   type FormatRole,
 } from "./formats";
 import { emomIntervalsOf } from "./emomIntervals";
+import { countsAsFixedLoopMember, distanceCompatibilityIssue } from "./formatDistanceCompatibility";
 import { plannedWorkOfParameters } from "./formatModels";
 import type { ActivityType } from "./Session";
 import { alternatedCircuitRefusesFormats, withNestedFormatCircuits } from "./nestedFormats";
@@ -95,8 +96,9 @@ function breaksImposedValues(exercise: ValidityExercise, format: ElementFormat, 
   const parameters = exercise.executionParameters;
   // Complément du 5 novembre 2026 (Hermann), §13 : le Death by admet Répétitions ou Durée (le Mode appartient à l'Exercice). [Death by en Répétitions
   // seulement — remplacé.] L'AMRAP autonome reste en Répétitions (§17 : « ne généralise pas Durée à l'AMRAP autonome »).
+  // Lot 1 Distance (conception § 5) : membre fixe en Répétitions ou en Distance. [Répétitions seules — complété le 07/12/2026.]
   const repetitionsOnly = role.kind === "EXERCISE" && (format.key === "AMRAP" || format.key === "FOR_TIME");
-  if (repetitionsOnly && parameters.mode !== "REPETITIONS") {
+  if (repetitionsOnly && !countsAsFixedLoopMember(parameters)) {
     return true;
   }
   // For time : Condition d'arrêt À l'objectif, buy-in et buy-out compris (§3, §11 ; MAJ 04/11 §6 bis 2 : le buy-in
@@ -201,6 +203,11 @@ export function configurationValidity<E extends ValidityExercise>(
     const circuit = circuitOf.get(exercise.id) ?? null;
     const role = exerciseFormatRole(circuit);
     const format = exercise.format ?? null;
+    // Lot 1 Distance (conception § 5, réponse 9) : mode Distance et mesure du résultat selon le format de l'exercice.
+    const formatContext = format?.key ?? circuit?.format?.key ?? circuit?.originModel ?? null;
+    if (exercise.type === "EXERCISE" && distanceCompatibilityIssue(exercise.executionParameters, formatContext) !== null) {
+      add(exercise.id, "LOCKED_CONSTANT_CHANGED");
+    }
     if (role.kind === "MEMBER") {
       // Membre d'un Circuit porteur : clé du Format d'origine, réglages de membre (§1, §6).
       if (format === null || format.key !== circuit!.format!.key || elementFormatViolations(format, role).length > 0) {
