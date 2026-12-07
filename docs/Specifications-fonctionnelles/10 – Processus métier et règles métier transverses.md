@@ -2850,7 +2850,7 @@ Préférence Métrique / Impérial du Profil, indépendante de la langue et de l
 
 ### RM-286 — Mesure GPS par exercice (D-658), 07/12/2026
 
-Le GPS se choisit sur l'exercice (option Distance du Mode, ou Distance parcourue) ; message temporaire à chaque bascule. La séance mesure dès qu'un exercice est en GPS ; autorisation au premier choix ; refus : saisie manuelle. Seules les étapes de travail en GPS sont mesurées ; cumul suspendu en pause, repos et récupération, nouvel ancrage à la reprise ; lots tardifs attribués par horodatage, exécution, série, côté et fenêtre. Cible atteinte avec mesure fiable : transition existante, une fois. Signal perdu : mesure incomplète, saisie de repli, jamais un échec sportif. Coordonnées transitoires, aucun tracé ni partage. Référence : [conception](../KODJO-Conception-distance-GPS-2026-12-07.md).
+Le GPS se choisit sur l'exercice (option Distance du Mode, ou Distance parcourue), activé par défaut ; message temporaire à chaque bascule. La séance mesure dès qu'un exercice est en GPS ; autorisation au premier choix ; refus : saisie manuelle. Seules les étapes de travail en GPS sont mesurées ; cumul suspendu en pause, repos et récupération, nouvel ancrage à la reprise ; lots tardifs attribués par horodatage, exécution, série, côté et fenêtre. Cible atteinte avec mesure fiable : transition existante, une fois. Signal perdu : mesure incomplète, saisie de repli, jamais un échec sportif. Coordonnées transitoires, aucun tracé ni partage. Référence : [conception](../KODJO-Conception-distance-GPS-2026-12-07.md).
 
 ### RM-287 — Mesure du résultat (D-659, D-660), 07/12/2026
 
@@ -2862,11 +2862,11 @@ La grande valeur est la grandeur qui termine la série (distance en mode Distanc
 
 ### RM-289 — Arrière-plan avec GPS (D-662), 07/12/2026
 
-GPS actif et disponible : poursuite en arrière-plan, repos et efforts déclaratifs compris. Sinon, Pause automatique à la sortie du premier plan. Pause manuelle toujours possible ; appel entrant, perte du GPS en cours et audio à qualifier. Référence : [conception](../KODJO-Conception-distance-GPS-2026-12-07.md).
+GPS actif et disponible : poursuite en arrière-plan, repos et efforts déclaratifs compris. Sinon, Pause automatique à la sortie du premier plan. Pause manuelle toujours possible ; appel entrant, perte du GPS en cours et audio à qualifier. Sécurité de 2 h sans activité : une progression GPS fiable vaut activité, pas un simple point reçu. Référence : [conception](../KODJO-Conception-distance-GPS-2026-12-07.md).
 
 ### RM-290 — Annonce d'approche (D-663), 07/12/2026
 
-Annonce vocale à 100, 50, 10 m (ou 100, 50, 10 yd) restants, activée par défaut. Proposé pour la recette : seuils strictement inférieurs à la cible ; plusieurs seuils franchis : le plus proche ; la fin prime ; réarmement à nouvelle série, nouveau côté ou remise à zéro, pas à la reprise d'une pause ; pas d'annonce en mesure non fiable. Référence : [conception](../KODJO-Conception-distance-GPS-2026-12-07.md).
+Annonce vocale à 100, 50, 10 m (ou 100, 50, 10 yd) restants, activée par défaut. Seuils strictement inférieurs à la cible ; plusieurs seuils franchis : le plus proche ; la fin prime ; réarmement à nouvelle série, nouveau côté ou remise à zéro, pas à la reprise d'une pause ; pas d'annonce en mesure non fiable. Référence : [conception](../KODJO-Conception-distance-GPS-2026-12-07.md).
 
 ### RM-291 — Résultats de distance (D-664), 07/12/2026
 

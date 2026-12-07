@@ -10,7 +10,7 @@
 - mandat Figma du 7/12/2026 et décisions de Hermann prises pendant sa réalisation (même jour) ;
 - spike GPS : Issue #465, PR #466 (prototype, **ne pas fusionner**), revue finale `5022d5ff`.
 
-**Statut :** conception validée ; Figma finalisé (page « Prototype MVP ») ; prochaine étape : plan technique puis développement. Les points non tranchés sont regroupés au § 12.
+**Statut :** conception validée ; Figma finalisé (page « Prototype MVP ») ; prochaine étape : plan technique puis développement.
 
 ## 1. Principes
 
@@ -28,7 +28,7 @@
 - **De chaque côté.** Sémantique de dédoublement existante : 3 × 10 m de chaque côté = 60 m de travail. Le GPS ne détermine pas le côté.
 - **Cadence et phases.** Règles de compatibilité existantes inchangées ; aucune phase ni cadence métrique.
 - **Durée calculée.** Une série en distance n'a pas de durée nominale : classe « omise », comme les répétitions non cadencées. La durée d'un exercice se présente avec « ≥ » quand seules les pauses sont connues. Aucun temps n'est inventé.
-- **Sécurité de 2 h sans activité (RM-069).** Conservée. Une progression GPS fiable vaut preuve d'activité (proposition à confirmer au plan technique).
+- **Sécurité de 2 h sans activité (RM-069).** Conservée. Une progression GPS fiable vaut preuve d'activité (un simple point reçu ne suffit pas) ; sans GPS, la garde existante s'applique.
 
 ## 3. Unités
 
@@ -44,7 +44,7 @@
 - **Choix par exercice.** Pas de réglage de séance. Le choix GPS ou saisie se fait sur l'exercice :
   - en mode Distance : l'option « Distance » du contrôle Mode porte un bouton GPS (icône de localisation dans un cercle, pleine si actif, barrée si désactivé) ; toucher l'option déjà sélectionnée bascule le GPS ;
   - en mesure du résultat « Distance parcourue » (§ 6) : bouton GPS à droite du chevron.
-- **Valeur par défaut.** GPS activé pour « Distance parcourue ». Pour le mode Distance : À CLARIFIER (§ 12).
+- **Valeur par défaut.** GPS activé, en mode Distance comme pour « Distance parcourue » ; l'utilisateur le désactive en intérieur.
 - **Confirmation.** Un message temporaire à chaque bascule : « GPS activé : distance mesurée par le téléphone » / « GPS désactivé : distance saisie en fin de série ». Pas de message au simple choix du mode.
 - **Séance.** La séance mesure le GPS dès qu'un de ses exercices est en GPS. L'autorisation de localisation est demandée au premier choix GPS ; en cas de refus, le choix est conservé et la saisie manuelle prend le relais, de façon visible.
 - **Mesure.** Seules les étapes de travail choisies en GPS sont mesurées. Pause, repos et récupération : cumul suspendu, nouvel ancrage à la reprise, aucun segment reliant deux fenêtres. Lots de positions tardifs attribués par horodatage d'acquisition, exécution, série, côté et fenêtre ; jamais à l'effort suivant.
@@ -93,7 +93,7 @@ Une distance **mesurée en résultat** sur un exercice en Durée ne compte pas c
 ## 8. Guidage sonore
 
 - **Annonce d'approche.** Ligne « Approche de l'objectif de distance » dans « Annonces vocales » (Profil, modale « Guidage sonore » de la composition), activée par défaut, héritage Profil → Séance existant. Seuils : 100, 50, 10 m en métrique ; 100, 50, 10 yd en impérial.
-- **Règles d'approche** (proposées pour la recette) : seulement les seuils strictement inférieurs à la cible ; plusieurs seuils franchis d'un coup : annoncer le plus proche de la cible ; la fin prime ; réarmement à une nouvelle série, un nouveau côté ou une remise à zéro, pas à la reprise d'une pause ; pas d'annonce en mesure non fiable ; 10 m à qualifier.
+- **Règles d'approche** : seulement les seuils strictement inférieurs à la cible ; plusieurs seuils franchis d'un coup : annoncer le plus proche de la cible ; la fin prime ; réarmement à une nouvelle série, un nouveau côté ou une remise à zéro, pas à la reprise d'une pause ; pas d'annonce en mesure non fiable. Le seuil de 10 m est vérifié en recette sur appareil.
 - **Libellé.** « Objectifs de durée et de répétition » devient « Objectifs : durée, répétitions, distance » : l'objectif de série en mode Distance est annoncé comme les autres.
 - Pas de nouvelle table de sons, pas d'annonce de kilométrage ni d'allure.
 
@@ -132,9 +132,3 @@ Non dessinés, spécifiés ici : pavé décimal, bouton d'unité du clavier, ét
 - Version des paramètres et des instantanés d'exécution ; préférences ; permissions natives (`NSLocationWhenInUseUsageDescription`, Android) ; politique de confidentialité.
 - Android : faisabilité non démontrée, à qualifier en début de lot (permissions, service de premier plan, optimisation de la batterie).
 - Le spike n'est ni fusionné ni repris tel quel ; ses seuils sont expérimentaux (pas anti-dérive environ 14 m, dérive à l'immobilité 30 à 49 m en intérieur).
-
-## 12. À CLARIFIER
-
-1. **GPS par défaut en mode Distance.** Recommandation : activé par défaut, comme pour « Distance parcourue » ; l'utilisateur le désactive en intérieur.
-2. **Sécurité de 2 h** : la progression GPS fiable comme preuve d'activité, à confirmer au plan technique.
-3. **Règles d'approche** (§ 8) : à confirmer en recette, notamment le seuil de 10 m.

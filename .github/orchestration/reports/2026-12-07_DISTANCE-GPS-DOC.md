@@ -43,11 +43,13 @@ Demandé : « mets à jour la documentation, la prochaine étape est le dévelop
 - Android : faisabilité non démontrée.
 - La PR expérimentale #466 n'est ni fusionnée ni reprise.
 
-## À CLARIFIER
+## Arbitrages rendus (07/12/2026, Hermann)
 
-1. GPS par défaut en mode Distance — recommandation : activé.
-2. Sécurité de 2 h : progression GPS fiable comme preuve d'activité, à confirmer au plan technique.
-3. Règles d'annonce d'approche, à confirmer en recette.
+1. GPS activé par défaut, y compris en mode Distance.
+2. Sécurité de 2 h : une progression GPS fiable vaut activité.
+3. Règles d'annonce d'approche validées ; le seuil de 10 m est vérifié en recette.
+
+Aucun point À CLARIFIER restant.
 
 ## Vérifications sur appareil réel
 
