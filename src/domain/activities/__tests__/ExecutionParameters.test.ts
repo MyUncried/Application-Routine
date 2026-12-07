@@ -285,8 +285,9 @@ describe("PRE4-1.1/AC6 — niveau saisie en création (aucune ligne de base)", (
     expect(accepted(durationParameters(30, 1), null)).toBe(true);
     expect(accepted(durationParameters(30, 99), null)).toBe(true);
     expect(accepted(durationParameters(30, 100), null)).toBe(false);
-    expect(accepted(durationParameters(30, 2, 300), null)).toBe(true);
-    expect(accepted(durationParameters(30, 2, 301), null)).toBe(false);
+    // D-666 (4), Hermann, 07/12/2026 : pause entre les séries 0..5 400 s (90 min). [0..300 — remplacé.]
+    expect(accepted(durationParameters(30, 2, 5400), null)).toBe(true);
+    expect(accepted(durationParameters(30, 2, 5401), null)).toBe(false);
     expect(accepted(durationParameters(30, 2, 0, { sideMode: "RIGHT_LEFT", sideRecoverySeconds: 300 }), null)).toBe(true);
     expect(accepted(durationParameters(30, 2, 0, { sideMode: "RIGHT_LEFT", sideRecoverySeconds: 301 }), null)).toBe(false);
     for (const beep of [0, 10]) {

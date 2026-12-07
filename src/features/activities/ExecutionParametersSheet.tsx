@@ -2553,7 +2553,9 @@ export function ExecutionParametersSheet({
           invalid={invalid}
           toVerify={profileDefault || pendingOptional}
           hitSlop={VALUE_PILL_HIT_SLOP}
-          style={inTable ? styles.formatTableCell : frameless ? [styles.valuePill, { minHeight: COMPACT_PILL_HEIGHT, paddingVertical: 0 }, tintedField] : styles.valuePill}
+          // Recette iPhone du 07/12/2026 (Hermann : « laisser suffisamment de largeur à ce champ pour accueillir 1500 m ») : exercice libre
+          // déplié — la valeur peut déborder de sa colonne de 60 de part et d'autre (80), centrée.
+          style={inTable ? [styles.formatTableCell, advancedInline ? styles.figmaCell : null] : frameless ? [styles.valuePill, { minHeight: COMPACT_PILL_HEIGHT, paddingVertical: 0 }, tintedField] : styles.valuePill}
           valueStyle={inTable ? tableCellValueStyle : styles.valuePillText}
           entryGeneration={keyboard.entryGeneration}
           testID={testID}
@@ -3303,7 +3305,11 @@ export function ExecutionParametersSheet({
    * focus sélectionne le tableau ; la saisie est appliquée à la sortie (`useSheetKeyboard`).
    */
   // Hermann, 03/12/2026 : exercice déplié — cellule des tableaux des formats (24, rayon 10 des champs de valeur), mêmes champs clavier.
-  const tableCellFrame = formatLook ? [tableCellStyle, styles.keyboardCell, styles.formatTableCell] : [tableCellStyle, styles.keyboardCell];
+  // Recette iPhone du 07/12/2026 (Hermann : « "à l'échec" doit être centré horizontalement sur sa colonne ») : exercice libre déplié —
+  // la cellule peut déborder de sa colonne de 60 de part et d'autre (80), centrée.
+  const tableCellFrame = formatLook
+    ? [tableCellStyle, styles.keyboardCell, styles.formatTableCell, advancedInline ? styles.figmaCell : null]
+    : [tableCellStyle, styles.keyboardCell];
   const keyboardCell = (kind: RowCellKind, row: number, number: number): ReactNode => {
     const index = draft.rowIds.indexOf(row);
     const seriesRow = draft.rows[index];
@@ -4370,11 +4376,11 @@ export function ExecutionParametersSheet({
                           </Text>
                         </View>
                         <View style={tableStyles.spacer} />
-                        <Text style={[tableStyles.columnHeader, tableHeadTextStyle, styles.figmaColumn]}>{t.columns[effective.mode ?? "REPETITIONS"]}</Text>
+                        <Text style={[tableStyles.columnHeader, tableHeadTextStyle, styles.figmaHeaderText, styles.figmaTargetHeader]}>{t.columns[effective.mode ?? "REPETITIONS"]}</Text>
                         <View style={styles.figmaGap} />
-                        <Text style={[tableStyles.columnHeader, tableHeadTextStyle, styles.figmaColumn]}>{t.columns.load}</Text>
-                        <View style={styles.figmaGap} />
-                        <Text style={[tableStyles.columnHeader, tableHeadTextStyle, styles.figmaColumn]}>{t.columns.pause}</Text>
+                        <Text style={[tableStyles.columnHeader, tableHeadTextStyle, styles.figmaHeaderText]}>{t.columns.load}</Text>
+                        <View style={styles.figmaGapAfterLoad} />
+                        <Text style={[tableStyles.columnHeader, tableHeadTextStyle, styles.figmaHeaderText]}>{t.columns.pause}</Text>
                         <View style={tableStyles.removeColumn} />
                       </View>
                       <SheetMotionView enter={false} bleed={TABLE_ROW_INSET}>
@@ -4384,14 +4390,14 @@ export function ExecutionParametersSheet({
                           testID="execution-sheet-uniform-table-row"
                         >
                           <View style={tableStyles.spacer} />
-                          <View style={[styles.tableCellSlot, styles.figmaColumn]}>{uniformTargetFieldOf(true)}</View>
+                          <View style={[styles.tableCellSlot, styles.figmaColumn, styles.figmaTargetSlot]}>{uniformTargetFieldOf(true)}</View>
                           <View style={styles.figmaGap} />
                           <View style={[styles.tableCellSlot, styles.figmaColumn, styles.uniformLoadSlot]}>
                             <Text style={[tableCellValueStyle, uniformLoadShown ? null : styles.tableCellUnset]} testID="execution-sheet-uniform-load">
                               {uniformLoadShown ? uniformLoadText : t.unset}
                             </Text>
                           </View>
-                          <View style={styles.figmaGap} />
+                          <View style={styles.figmaGapAfterLoad} />
                           <View style={[styles.tableCellSlot, styles.figmaColumn]}>
                             {scalarField("pause", { display: pauseLabel(effectiveFirst.pauseSeconds), accessibilityLabel: t.pause, inTable: true, testID: "execution-sheet-pause" })}
                           </View>
@@ -4878,7 +4884,7 @@ function VariableTable({
             la croix) ») : exercice libre déplié — l'espace libre passe après la colonne de tête. */}
         <View style={withPause && !figmaColumns ? tableStyles.leadGap : tableStyles.spacer} testID="execution-sheet-table-header-lead-gap" />
         {mode !== null ? (
-          <FadeText style={formatLook ? [tableStyles.columnHeader, tableHeadTextStyle, figmaColumns ? styles.figmaColumn : null] : tableStyles.columnHeader}>{t.columns[mode]}</FadeText>
+          <FadeText style={formatLook ? [tableStyles.columnHeader, tableHeadTextStyle, figmaColumns ? [styles.figmaHeaderText, styles.figmaTargetHeader] : null] : tableStyles.columnHeader}>{t.columns[mode]}</FadeText>
         ) : (
           <View style={tableStyles.emptyCell} />
         )}
@@ -4893,13 +4899,13 @@ function VariableTable({
         {/* PRE-5 story 2.2 : colonne Charge (titre non interactif), après la Pause. PRE-7 story
             B.2 (B10) : toujours présente, sous Avec comme sous Sans (jamais recréée au passage). */}
         <View style={withPause ? (figmaColumns ? styles.figmaGap : tableStyles.cellGap) : tableStyles.spacer} />
-        <Text style={formatLook ? [tableStyles.columnHeader, tableHeadTextStyle, figmaColumns ? styles.figmaColumn : null] : tableStyles.columnHeader} testID="execution-sheet-table-header-load">
+        <Text style={formatLook ? [tableStyles.columnHeader, tableHeadTextStyle, figmaColumns ? styles.figmaHeaderText : null] : tableStyles.columnHeader} testID="execution-sheet-table-header-load">
           {t.columns.load}
         </Text>
         {withPause && (fixedRows || figmaColumns) ? (
           <>
-            <View style={figmaColumns ? styles.figmaGap : tableStyles.cellGap} />
-            <Text style={formatLook ? [tableStyles.columnHeader, tableHeadTextStyle, figmaColumns ? styles.figmaColumn : null] : tableStyles.columnHeader} testID="execution-sheet-table-header-pause">
+            <View style={figmaColumns ? styles.figmaGapAfterLoad : tableStyles.cellGap} />
+            <Text style={formatLook ? [tableStyles.columnHeader, tableHeadTextStyle, figmaColumns ? styles.figmaHeaderText : null] : tableStyles.columnHeader} testID="execution-sheet-table-header-pause">
               {pauseHeader ?? t.columns.pause}
             </Text>
           </>
@@ -5029,7 +5035,7 @@ function SeriesTableRow({
       >
         {withPause && !figmaColumns ? null : <View style={tableStyles.spacer} testID={`${testID}-lead-space`} />}
         {mode !== null ? (
-          <FadeView style={[styles.tableCellSlot, figmaColumns ? styles.figmaColumn : null]} testID={`${testID}-target-cell`}>
+          <FadeView style={[styles.tableCellSlot, figmaColumns ? [styles.figmaColumn, styles.figmaTargetSlot] : null]} testID={`${testID}-target-cell`}>
             {cell("rowTarget")}
           </FadeView>
         ) : (
@@ -5051,7 +5057,7 @@ function SeriesTableRow({
         </View>
         {withPause && (fixedRows || figmaColumns) ? (
           <>
-            <View style={figmaColumns ? styles.figmaGap : tableStyles.cellGap} />
+            <View style={figmaColumns ? styles.figmaGapAfterLoad : tableStyles.cellGap} />
             <View style={[styles.tableCellSlot, figmaColumns ? styles.figmaColumn : null]} testID={`${testID}-pause-cell`}>
               {cell("rowPause")}
             </View>
@@ -5885,8 +5891,15 @@ const styles = StyleSheet.create({
   // Recette iPhone du 07/12/2026 (Hermann : « décaler les colonnes vers la droite, il y a trop d'espace avec la croix, pas assez avec la colonne
   // des séries ») : exercice libre déplié — géométrie Figma (`13885:25006`, `13531:24738`) : colonnes de 60, écart de 20, aucun écart
   // avant la croix ; l'espace libre est entre la colonne de tête et la première colonne.
-  figmaColumn: { width: 60, flexShrink: 1 },
+  figmaColumn: { width: 60, flexShrink: 1, alignItems: "center" },
   figmaGap: { width: 20, flexShrink: 1 },
+  // Recette iPhone du 07/12/2026 (Hermann : « décale les colonnes Charge et Répétition à droite de 4x » ; « Répétition est sur deux
+  // lignes ») : colonne de la cible et Charge décalées de 4 (écart Charge → Pause de 16) ; titres sur 80, centrés sur leur colonne.
+  figmaTargetSlot: { marginLeft: 4 },
+  figmaGapAfterLoad: { width: 16, flexShrink: 1 },
+  figmaHeaderText: { width: 80, marginHorizontal: -10 },
+  figmaTargetHeader: { marginLeft: -6 },
+  figmaCell: { marginHorizontal: -10 },
   uniformLoadSlot: {
     alignItems: "center",
     justifyContent: "center",

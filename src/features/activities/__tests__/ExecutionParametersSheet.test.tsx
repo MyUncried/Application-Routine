@@ -784,13 +784,14 @@ describe("ExecutionParametersSheet — PRE-3", () => {
   });
 
   it("INTERACTION/keyboard — Pause : borne 5′00″ respectée ; pas de 1″ au clavier", () => {
-    renderSheet(params({ series: { kind: "UNIFORM", count: 3, target: numberTarget(90), pauseSeconds: 300, loadKg: 0, workPhases: [] } }));
+    // D-666 (4), Hermann, 07/12/2026 : pause entre les séries 0..5 400 s (90 min). [0..300 — remplacé.]
+    renderSheet(params({ series: { kind: "UNIFORM", count: 3, target: numberTarget(90), pauseSeconds: 5400, loadKg: 0, workPhases: [] } }));
     tap("execution-sheet-pause-increment");
-    expect(valueOf("execution-sheet-pause")).toBe("5′00″");
+    expect(valueOf("execution-sheet-pause")).toBe(formatPhraseDuration(5400));
     tap("execution-sheet-pause-decrement");
-    expect(valueOf("execution-sheet-pause")).toBe("4′59″");
+    expect(valueOf("execution-sheet-pause")).toBe(formatPhraseDuration(5399));
     tap("execution-sheet-pause-increment");
-    expect(valueOf("execution-sheet-pause")).toBe("5′00″");
+    expect(valueOf("execution-sheet-pause")).toBe(formatPhraseDuration(5400));
   });
 
   // [Cadence : ± ajustable (« adjustable », actions incrémenter / décrémenter) — remplacé le 06/11/2026,
@@ -3556,8 +3557,9 @@ describe("ExecutionParametersSheet — PRE-4 story 3.6 (Q44)", () => {
     expect(cellValue(1)).toBe("99:59");
     closeCell(1);
     expect(cellValue(1)).toBe(formatPhraseDuration(5999));
-    enterExecutionSheetCell("execution-sheet-table-row-1-pause", "999");
-    expect(cellValue(1, "pause")).toBe(formatPhraseDuration(300));
+    // D-666 (4), Hermann, 07/12/2026 : pause entre les séries 0..5 400 s (90 min). [0..300 — remplacé.]
+    enterExecutionSheetCell("execution-sheet-table-row-1-pause", "9999");
+    expect(cellValue(1, "pause")).toBe(formatPhraseDuration(5400));
     fireEvent.press(screen.getByTestId("execution-sheet-table-row-2-remove"));
     fireEvent.press(screen.getByTestId("execution-sheet-adjusted-undo"));
     validate();
@@ -3565,7 +3567,7 @@ describe("ExecutionParametersSheet — PRE-4 story 3.6 (Q44)", () => {
     expect(view.onApply.mock.calls[0]![0].series).toEqual({
       kind: "VARIABLE",
       rows: [
-        { target: numberTarget(5999), pauseSeconds: 300, loadKg: 0 },
+        { target: numberTarget(5999), pauseSeconds: 5400, loadKg: 0 },
         { target: numberTarget(45), pauseSeconds: 20, loadKg: 0 },
       ],
       workPhases: [],
@@ -6644,13 +6646,14 @@ describe("ExecutionParametersSheet — D-434 (saisie au clavier des cellules)", 
     // PRE-9 (B.3, COMP §3) : 0 saisi est une Cible 0 (participation volontairement absente).
     enterExecutionSheetCell(target(3), "0");
     expect(shown(target(3))).toBe("0″");
-    enterExecutionSheetCell(pause(1), "1000");
-    expect(shown(pause(1))).toBe(formatPhraseDuration(300));
+    // D-666 (4), Hermann, 07/12/2026 : pause entre les séries 0..5 400 s (90 min). [0..300 — remplacé.]
+    enterExecutionSheetCell(pause(1), "9999");
+    expect(shown(pause(1))).toBe(formatPhraseDuration(5400));
     validate();
     expect(applied(onApply).series).toEqual({
       kind: "VARIABLE",
       rows: [
-        { target: numberTarget(135), pauseSeconds: 300, loadKg: 20 },
+        { target: numberTarget(135), pauseSeconds: 5400, loadKg: 20 },
         { target: numberTarget(3535), pauseSeconds: 20, loadKg: 20 },
         { target: numberTarget(0), pauseSeconds: 30, loadKg: 20 },
       ],

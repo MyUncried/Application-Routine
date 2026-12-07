@@ -165,7 +165,9 @@ export const EXECUTION_BOUNDS = {
    */
   durationTarget: { min: 0, max: 3535 },
   repetitionTarget: { min: 0, max: 100 },
-  pauseSeconds: { min: 0, max: 300 },
+  // Recette iPhone du 07/12/2026 (Hermann : « Pause : changer le seuil de 5 minutes pour la pause entre les séries […], mettre 90
+  // minutes ») : 0 à 5 400 s (D-666 (4)). [0..300 s (D-232, RM-234) — remplacé.]
+  pauseSeconds: { min: 0, max: 5400 },
   sideRecoverySeconds: { min: 0, max: 300 },
   cadenceBeepIntervalSeconds: { min: 0, max: 10 },
   countdownSeconds: { min: 0, max: 60 },

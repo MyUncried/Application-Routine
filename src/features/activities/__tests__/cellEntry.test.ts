@@ -126,7 +126,8 @@ describe("D-434 — sortie de la cellule (QD-434-3, QD-434-4)", () => {
     // PRE-9 (B.3, COMP §3) : borne basse de la Cible 0 (1 auparavant) — 0 saisi reste 0.
     expect(cellDurationSeconds("0", target)).toBe(0);
     expect(cellDurationSeconds("0000", target)).toBe(0);
-    expect(cellDurationSeconds("999", pause)).toBe(300);
+    // D-666 (4), Hermann, 07/12/2026 : pause entre les séries 0..5 400 s (90 min). [0..300 — remplacé.]
+    expect(cellDurationSeconds("9999", pause)).toBe(5400);
     expect(cellDurationSeconds("0", pause)).toBe(0);
   });
 

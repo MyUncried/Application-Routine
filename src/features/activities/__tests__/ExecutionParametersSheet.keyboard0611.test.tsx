@@ -3,6 +3,7 @@ import { fireEvent, render, screen } from "@testing-library/react-native";
 import { Platform } from "react-native";
 
 import { numberTarget, unsetTarget, type ExecutionParameters, type ExecutionParametersInput } from "@/domain/activities/ExecutionParameters";
+import { formatPhraseDuration } from "@/domain/activities/durationFormat";
 import { ExecutionParametersSheet } from "@/features/activities/ExecutionParametersSheet";
 import {
   CELL_BACKSPACE,
@@ -111,13 +112,14 @@ describe("Feuille Paramètres d'exécution — saisie au clavier de toutes les v
 
   it("valeur hors bornes ramenée à la borne (Pause 0..300 s, Fin 0..60 s)", () => {
     const { onApply } = renderSheet();
-    enterExecutionSheetValue("execution-sheet-pause", 600);
-    expect(text("execution-sheet-pause")).toBe("5′00″");
+    // D-666 (4), Hermann, 07/12/2026 : pause entre les séries 0..5 400 s (90 min). [0..300 — remplacé.]
+    enterExecutionSheetValue("execution-sheet-pause", 5999);
+    expect(text("execution-sheet-pause")).toBe(formatPhraseDuration(5400));
     showExerciseDurationSignals();
     enterExecutionSheetValue("execution-sheet-end", 90);
     expect(text("execution-sheet-end")).toBe("1′00″");
     validate();
-    expect(onApply.mock.calls[0]![0]).toMatchObject({ endSeconds: 60, series: { pauseSeconds: 300 } });
+    expect(onApply.mock.calls[0]![0]).toMatchObject({ endSeconds: 60, series: { pauseSeconds: 5400 } });
   });
 
   it("champ vidé : 0 si permis (Pause entre les côtés) ; nombre de séries inchangé", () => {

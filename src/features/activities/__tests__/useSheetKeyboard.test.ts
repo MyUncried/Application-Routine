@@ -215,7 +215,8 @@ describe("D-434 — champs clavier des cellules du tableau des séries", () => {
   it("sortie de la Pause : bornes 0..300, vidée → 0 s ; valeur inchangée → Brouillon tel quel", () => {
     const draft = rows([numberTarget(30), numberTarget(45)]);
     const row = draft.rowIds[1]!;
-    expect(applyRowPauseEdit(draft, row, "999").rows[1]!.pauseSeconds).toBe(300);
+    // D-666 (4), Hermann, 07/12/2026 : pause entre les séries 0..5 400 s (90 min). [0..300 — remplacé.]
+    expect(applyRowPauseEdit(draft, row, "9999").rows[1]!.pauseSeconds).toBe(5400);
     expect(applyRowPauseEdit(draft, row, "").rows[1]!.pauseSeconds).toBe(0);
     expect(applyRowPauseEdit(draft, row, "130").rows[1]!.pauseSeconds).toBe(90);
     expect(applyRowPauseEdit(draft, row, "10")).toBe(draft);
