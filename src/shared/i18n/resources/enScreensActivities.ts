@@ -356,7 +356,7 @@ export const enScreensActivities: Pick<FrResource["screens"], "activities" | "fo
       // Mise à jour consolidée du 04/11/2026 §6 quater et §6 quater bis.
       withLoad: "With weight",
       roundCount: "Number of rounds",
-      supersetRounds: "Circuit",
+      supersetRounds: "Number of rounds", // Figma audit, 07/12/2026. [Before: "Circuit".]
       timeCapSeconds: "Time cap",
       restBetweenRoundsSeconds: "Rest between rounds",
       // « Correction — For time : ajouter le mode d’exécution « En alternance » / « À la suite » » (FT-20 à FT-23) : For time « À la suite ».

@@ -166,3 +166,14 @@ describe("Tableaux de tous les formats — unité sous le nom du mouvement (AMRA
     expect(parametersLine("REPETITIONS", true).text).toBe("(rép. · bilatéral)");
   });
 });
+
+describe("Écran 14 — Format Superset déplié (13705:25289)", () => {
+  it("1re ligne des paramètres : « Nombre de tours », valeur « 3 » (plus « Circuit », « 3 tours »)", async () => {
+    await openFormat("SUPERSET");
+    const texts = textsOf(screen.getByTestId("format-inline", hidden)).map((item) => item.text);
+    expect(texts).toContain("Nombre de tours");
+    expect(texts).not.toContain("Circuit");
+    expect(texts).not.toContain("3 tours");
+    expect(texts[texts.indexOf("Nombre de tours") + 1]).toBe("3");
+  });
+});

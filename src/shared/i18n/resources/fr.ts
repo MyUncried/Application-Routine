@@ -691,7 +691,8 @@ export const fr = {
         // Mise à jour consolidée du 04/11/2026 §6 quater et §6 quater bis.
         withLoad: "Avec charge",
         roundCount: "Nombre de tours",
-        supersetRounds: "Circuit",
+        // Audit Figma du 07/12/2026 (Superset 13705:25289) : « Nombre de tours ». [Avant : « Circuit » (complément du 05/11) — remplacé.]
+        supersetRounds: "Nombre de tours",
         timeCapSeconds: "Temps limite",
         restBetweenRoundsSeconds: "Repos entre les tours",
         // « Correction — For time : ajouter le mode d’exécution « En alternance » / « À la suite » » (FT-20 à FT-23) : For time « À la suite ».
