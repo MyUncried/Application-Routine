@@ -305,7 +305,6 @@ export const executionParameters = {
     names: { AMRAP: "AMRAP", FOR_TIME: "For time", EMOM: "EMOM", DEATH_BY: "Death by" },
     role: "Rôle",
     roles: { BUY_IN: "Buy-in", TOUR: "Tour", BUY_OUT: "Buy-out" },
-    lastTourHint: "Dernier exercice de la boucle : passez d’abord un autre exercice en Tour.",
     incrementPerRound: "Incrément par tour",
     incrementPerInterval: "Incrément par intervalle",
     // Recette iPhone du 07/11/2026 (Figma « Death by — Modale exercice, standard » `8598:31210` et « …, dans chaque intervalle » `11373:20396` ; référence Formats §12 et §14) : valeur du champ Séries d'un Death by autonome.

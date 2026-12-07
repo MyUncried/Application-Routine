@@ -2520,15 +2520,11 @@ export function ExecutionParametersSheet({
     formatShown("role") && roleContext !== undefined && formatValue !== null && formatValue.role !== null ? (
       <>
         <Separator />
+        {/* Recette du 07/12/2026 (Hermann) : « For Time : supprimer le texte " Dernier exercice de la boucle..."
+            lorsqu'il apparaît, quel que soit le format. » — l'indication sous la ligne Rôle est retirée ;
+            l'option Tour indisponible reste grisée (gardes inchangées). */}
         <Row
           label={formatT.role}
-          below={
-            roleContext.available.length === 1 && roleContext.admitted.length > 1 ? (
-              <Text style={styles.formatHint} testID="execution-sheet-format-role-hint">
-                {formatT.lastTourHint}
-              </Text>
-            ) : null
-          }
           testID="execution-sheet-format-role-row"
         >
           <SegmentedControl<CircuitRole>
@@ -6035,11 +6031,6 @@ const styles = StyleSheet.create({
   // D-607 / D-608 : titre grisé d'une ligne affichée sans saisie (AMRAP à l'échec).
   formatLockedLabel: {
     color: colors.disabled,
-  },
-  formatHint: {
-    ...type.parametersText,
-    color: colors.textSecondary,
-    paddingBottom: spacing[8],
   },
   formatAlert: {
     ...type.parametersText,

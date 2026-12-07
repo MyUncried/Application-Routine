@@ -296,7 +296,6 @@ export const executionParameters: Widen<typeof frExecutionParameters> = {
     names: { AMRAP: "AMRAP", FOR_TIME: "For time", EMOM: "EMOM", DEATH_BY: "Death by" },
     role: "Role",
     roles: { BUY_IN: "Buy-in", TOUR: "Round", BUY_OUT: "Buy-out" },
-    lastTourHint: "Last exercise in the loop: switch another exercise to Round first.",
     incrementPerRound: "Increment per round",
     incrementPerInterval: "Increment per interval",
     // Recette iPhone du 07/11/2026 (Figma « Death by — Modale exercice, standard » `8598:31210` et « …, dans chaque intervalle » `11373:20396` ; référence Formats §12 et §14) : valeur du champ Séries d'un Death by autonome.

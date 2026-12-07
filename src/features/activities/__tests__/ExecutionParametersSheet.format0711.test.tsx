@@ -254,6 +254,18 @@ describe("Recette du 07/11/2026 — réglages de Format dans les cadres existant
     expect(query("execution-sheet-row-series-type")).not.toBeNull();
   });
 
+  // Recette du 07/12/2026 (Hermann : « For Time : supprimer le texte " Dernier exercice de la boucle..." lorsqu'il apparaît, quel que
+  // soit le format. ») : dernier Tour de la boucle (seul rôle disponible), Tour toujours grisé ailleurs, plus aucune indication.
+  it.each(["FOR_TIME", "AMRAP"] as const)("recette du 07/12 — %s, dernier exercice en Tour : aucun texte « Dernier exercice de la boucle… »", (key) => {
+    renderSheet(key, ["role"], {}, {
+      role: { current: "TOUR", admitted: ["BUY_IN", "TOUR", "BUY_OUT"], available: ["TOUR"] },
+    });
+    expect(query("execution-sheet-format-role-row")).not.toBeNull();
+    expect(query("execution-sheet-format-role-hint")).toBeNull();
+    expect(screen.queryByText(/Dernier exercice de la boucle/, hidden)).toBeNull();
+    expect(screen.getByLabelText(f.roles.BUY_IN).props.accessibilityState).toMatchObject({ disabled: true });
+  });
+
   // D-604 : durée maximum retirée de la modale, gardée telle quelle. [For time seul : Durée maximum saisie, vidée → « Aucune » — remplacé.]
   it("D-604 — For time seul : ni Durée maximum ni cadre Cadence ; Séries ; durée maximum gardée au ✓", () => {
     const { onFormat } = renderSheet("FOR_TIME", ["timeCap"], { timeCapSeconds: 600 });
