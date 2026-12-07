@@ -32,11 +32,14 @@
 
 ## 3. Unités
 
-- **Profil.** Ligne « Unités de distance » dans « Langue et unités » : Métrique ou Impérial, initialisée selon la région du téléphone, indépendante de la langue et de l'unité de charge. Un changement de préférence ne convertit pas les prescriptions enregistrées.
+- **Profil.** Ligne « Unités de distance » dans « Langue et unités » : Métrique ou Impérial, initialisée selon le système de mesure réglé dans iOS (Réglages › Langue et région) — « métrique » et « Royaume-Uni » donnent Métrique, « États-Unis » donne Impérial —, indépendante de la langue et de l'unité de charge. Un changement de préférence ne convertit pas les prescriptions enregistrées.
 - **Référentiel.** m, km (métrique) ; ft, yd, mi (impérial). Facteurs exacts : 1 ft = 0,3048 m ; 1 yd = 0,9144 m ; 1 mi = 1 609,344 m. Exemple : 6 × 25 yd = 150 yd = 137,16 m (jamais 138 m).
 - **Saisie.** Pavé décimal iOS (`decimal-pad`) : séparateur décimal selon la région, virgule ou point acceptés. Un bouton d'unité dans la barre au-dessus du clavier (à gauche de « Précédent · Suivant · Fermer ») fait défiler les unités : celles du système du Profil, de la plus petite à la plus grande, puis celles de l'autre système (métrique : m → km → ft → yd → mi).
+- **Unité de départ.** La plus petite du système du Profil : m en métrique, ft en impérial.
+- **Décimales.** Au plus 3 en km et mi, au plus 1 en m, ft et yd.
+- **Changement d'unité avec des séries déjà remplies.** Le bouton d'unité qualifie le nombre en cours de saisie : ce nombre garde sa valeur avec la nouvelle unité (« 2,4 » puis km = 2,4 km) ; les autres séries gardent leur distance réelle, converties dans l'unité commune à la validation (400 m → 0,4 km), sans arrondi intermédiaire en mémoire. Fermer le clavier sans valider annule le changement.
 - **Affichage.** L'unité figure dans la valeur (« 400 m ») ; l'en-tête de colonne reste « Distance », sans unité ni chevron.
-- **Résultat sans GPS.** Unité par défaut : la plus petite du système du Profil (m ou ft) ; si l'utilisateur en choisit une autre, elle est mémorisée pour cet exercice.
+- **Résultat sans GPS.** Unité par défaut : la plus petite du système du Profil (m ou ft) ; si l'utilisateur en choisit une autre, elle est mémorisée sur l'exercice de la séance (pas sur le mouvement, pas seulement pour l'exécution en cours).
 - **Résultat GPS.** Présenté dans l'unité la plus lisible du système du Profil (m puis km ; yd puis mi).
 
 ## 4. Mesure GPS
@@ -103,7 +106,7 @@ Une distance **mesurée en résultat** sur un exercice en Durée ne compte pas c
   - Distance saisie sans GPS : case « 400 m », modifiable.
   - Mesure GPS incomplète : case vide, à saisir.
   - Durées capturées et distances mesurées par GPS : non affichées ; un exercice sans valeur saisie n'a pas de ligne.
-- **Données.** Résultat avec sa valeur et son unité d'enregistrement ; origine (GPS, saisie, correction) tracée avec une seule valeur effective ; non renseigné ≠ 0 m. Vitesse et allure calculées à partir des couples distance / temps valides (vitesse = somme des distances / somme des temps), jamais avec une distance nulle.
+- **Données.** Résultat avec sa valeur et son unité d'enregistrement ; origine GPS ou saisie, et « correction » quand une valeur est modifiée dans « Valeurs saisies » après la fin (seule la valeur effective est gardée) ; la saisie de repli d'une mesure GPS incomplète a l'origine « saisie » et conserve la distance partielle mesurée comme trace ; une seule valeur effective ; non renseigné ≠ 0 m. Vitesse et allure calculées à partir des couples distance / temps valides (vitesse = somme des distances / somme des temps), jamais avec une distance nulle.
 - **Suivi.** Pas de suivi par exercice, de records ni d'évolution longitudinale au MVP (D-262, MFN-13) ; restitution dans la synthèse et les vues existantes.
 
 ## 10. Figma

@@ -2846,7 +2846,7 @@ Distance est le troisième mode de l'Exercice. Cible positive de 1 m à 180 km s
 
 ### RM-285 — Unités de distance (D-657), 07/12/2026
 
-Préférence Métrique / Impérial du Profil, indépendante de la langue et de la charge ; changer de préférence ne convertit pas les prescriptions. Valeur et unité d'origine font foi ; conversions exactes à la demande (1 ft = 0,3048 m ; 1 yd = 0,9144 m ; 1 mi = 1 609,344 m). Saisie au pavé décimal (virgule ou point) ; bouton d'unité du clavier : unités du Profil de la plus petite à la plus grande, puis l'autre système. Résultat saisi : plus petite unité du Profil par défaut, choix mémorisé par exercice ; résultat GPS affiché dans l'unité la plus lisible du Profil. Référence : [conception](../KODJO-Conception-distance-GPS-2026-12-07.md).
+Préférence Métrique / Impérial du Profil, indépendante de la langue et de la charge ; changer de préférence ne convertit pas les prescriptions. Valeur et unité d'origine font foi ; conversions exactes à la demande (1 ft = 0,3048 m ; 1 yd = 0,9144 m ; 1 mi = 1 609,344 m). Saisie au pavé décimal (virgule ou point) ; bouton d'unité du clavier : unités du Profil de la plus petite à la plus grande, puis l'autre système. Unité de départ : la plus petite du Profil ; décimales : 3 au plus en km et mi, 1 en m, ft et yd ; changer d'unité garde le nombre en cours de saisie et convertit les autres séries à la validation (annulé si le clavier se ferme sans valider). Résultat saisi : plus petite unité du Profil par défaut, choix mémorisé sur l'exercice de la séance ; résultat GPS affiché dans l'unité la plus lisible du Profil. Référence : [conception](../KODJO-Conception-distance-GPS-2026-12-07.md).
 
 ### RM-286 — Mesure GPS par exercice (D-658), 07/12/2026
 

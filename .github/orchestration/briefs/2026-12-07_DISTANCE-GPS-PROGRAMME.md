@@ -14,9 +14,9 @@ La conception Distance / GPS est validée et documentée. Le Figma est finalisé
 
 ## Organisation
 
-- Une branche par lot, depuis `main` à jour : `feat/distance-lot-<n>-<sujet>`.
+- Une branche par lot, depuis la **branche de recette** à jour (elle porte l'exercice libre déplié, les formats et les migrations 046 à 048, absents de `main`) : `feat/distance-lot-<n>-<sujet>`. Pousser d'abord les commits de recette non poussés. **PR vers la branche de recette**, sans fusion ; le passage de la recette vers `main` suit son processus habituel.
 - **Pour chaque lot : plan d'abord, puis arrêt.** Présente le plan (périmètre, fichiers, liste PRESERVE / CHANGE / FORBIDDEN, migrations, tests, risques, ambiguïtés) et attends la validation de Hermann avant d'écrire du code.
-- Après implémentation : tests, rapport de mission (`.github/orchestration/reports/YYYY-MM-DD_DISTANCE-LOT-<n>.md`), commit, push, PR vers `main` sans fusion, puis liste des vérifications à faire sur iPhone.
+- Après implémentation : tests, rapport de mission (`.github/orchestration/reports/YYYY-MM-DD_DISTANCE-LOT-<n>.md`), commit, push, PR vers la branche de recette sans fusion, puis liste des vérifications à faire sur iPhone.
 - Un lot ne touche qu'aux écrans de son périmètre. Un écran n'est développé qu'une fois : l'écart de composition et la distance d'un format se traitent ensemble.
 
 ## Lot 1 — Socle des données et exercice libre (un seul plan, une seule validation)
@@ -45,6 +45,19 @@ Même démarche que les lots de composition ci-dessous (relevé des écarts, dé
 - **Correction d'algorithme avant calibrage** : déclencher la fin de série sur le franchissement interpolé de la cible (déjà calculé par le prototype), et non sur le dernier ajout ; réduire le pas anti-dérive pendant le mouvement.
 - **Calibrage** des réglages (précision max, âge, vitesse max, pas minimal, facteur anti-dérive, délai d'ancrage, perte, fraîcheur) : écran de diagnostic et export de journal sans coordonnées **uniquement dans une version de test** ; protocole sur iPhone (piste 400 m en 3 séries, trajet urbain, 10 min à l'arrêt dehors et à l'intérieur). Critères proposés, à faire valider par Hermann dans le plan : écart < 5 % sur distance connue ; dépassement de la cible < 5 m au passage de série ; dérive < 10 m en 10 min à l'arrêt, sans déclenchement. Valeurs figées dans le code ; journaux convertis en tests de non-régression.
 - Android : qualifier la faisabilité en début de lot (permissions, service de premier plan, batterie) et en rendre compte avant de poursuivre.
+
+## Réponses aux questions du plan du lot 1 (Hermann, 07/12/2026)
+
+1. Partir de la branche de recette ; pousser d'abord ses commits ; PR vers la branche de recette.
+2. Changement d'unité : le nombre en cours de saisie garde sa valeur avec la nouvelle unité ; les autres séries sont converties (distance réelle conservée) à la validation ; annulé si le clavier se ferme sans valider.
+3. Décimales : 3 au plus en km et mi, 1 en m, ft et yd. Unité de départ : la plus petite du Profil (m ou ft).
+4. Unité du résultat saisi : mémorisée sur l'exercice de la séance.
+5. Origine : « correction » = valeur modifiée dans « Valeurs saisies » après la fin, seule la valeur effective est gardée ; repli d'une mesure GPS incomplète = « saisie », la distance partielle mesurée est conservée en trace.
+6. Avant le lot final : exécution autorisée telle quelle avec « Suivant » ; l'objectif « 400 m » en haut à gauche s'il s'obtient sans adapter l'écran.
+7. Initialisation : système de mesure d'iOS (Réglages › Langue et région), pas la langue ; Royaume-Uni = Métrique.
+8. Nouvelle version 6 des paramètres.
+9. Règles de compatibilité de base dans le lot 1 ; incréments AMRAP / Death by au lot 5.
+10. Tabata, 30/30, HIIT : au lot 3.
 
 ## Lots de composition — format par format
 
