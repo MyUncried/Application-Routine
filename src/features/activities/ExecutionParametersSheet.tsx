@@ -5892,13 +5892,14 @@ const styles = StyleSheet.create({
   // des séries ») : exercice libre déplié — géométrie Figma (`13885:25006`, `13531:24738`) : colonnes de 60, écart de 20, aucun écart
   // avant la croix ; l'espace libre est entre la colonne de tête et la première colonne.
   figmaColumn: { width: 60, flexShrink: 1, alignItems: "center" },
-  figmaGap: { width: 20, flexShrink: 1 },
+  // Recette du 07/12/2026 (Hermann : « décaler charge de 6px à droite, répétition de 4 px ») : écart cible → Charge 22, Charge → Pause 10.
+  figmaGap: { width: 22, flexShrink: 1 },
   // Recette iPhone du 07/12/2026 (Hermann : « décale les colonnes Charge et Répétition à droite de 4x » ; « Répétition est sur deux
   // lignes ») : colonne de la cible et Charge décalées de 4 (écart Charge → Pause de 16) ; titres sur 80, centrés sur leur colonne.
-  figmaTargetSlot: { marginLeft: 4 },
-  figmaGapAfterLoad: { width: 16, flexShrink: 1 },
+  figmaTargetSlot: { marginLeft: 8 },
+  figmaGapAfterLoad: { width: 10, flexShrink: 1 },
   figmaHeaderText: { width: 80, marginHorizontal: -10 },
-  figmaTargetHeader: { marginLeft: -6 },
+  figmaTargetHeader: { marginLeft: -2 },
   figmaCell: { marginHorizontal: -10 },
   uniformLoadSlot: {
     alignItems: "center",
