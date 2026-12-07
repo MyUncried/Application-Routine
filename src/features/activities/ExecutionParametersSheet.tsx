@@ -4267,7 +4267,9 @@ export function ExecutionParametersSheet({
                     // levée pendant un glisser, pour que la ligne portée suive le doigt.
                     style={[
                       styles.variableGroup,
-                      tableSelected ? styles.variableGroupSelected : null,
+                      // Recette iPhone du 07/12/2026 (Hermann : « Passage en séries variables, ne pas changer la couleur de fond de la zone ») :
+                      // exercice libre déplié — aucun fond de sélection du tableau.
+                      tableSelected && !advancedInline ? styles.variableGroupSelected : null,
                       isDraggingRow ? null : styles.variableGroupClip,
                     ]}
                     testID="execution-sheet-variable-group"
@@ -4343,7 +4345,8 @@ export function ExecutionParametersSheet({
                         accessibilityRole="button"
                         accessibilityState={{ disabled: draft.inheritedSeriesCount || draft.count >= EXECUTION_BOUNDS.seriesCount.max }}
                         hitSlop={8}
-                        style={styles.addSeries}
+                        // Recette iPhone du 07/12/2026 (Hermann : « décaler à gauche avec la ligne "Séries", rapprocher du bord du tableau »).
+                        style={[styles.addSeries, styles.addSeriesInline]}
                         testID="execution-sheet-add-series"
                       >
                         <Text style={[styles.addSeriesText, draft.inheritedSeriesCount ? { color: colors.disabled } : null]}>{t.addSeries}</Text>
@@ -6413,6 +6416,7 @@ const styles = StyleSheet.create({
   // Message court de la Durée refusée (même texte et même place, sous le cadre, que l'écran du Format).
   // Audit Figma du 07/12/2026 (exercice libre, séries variables 13531:24738) : action « + Ajouter une série » sous le tableau.
   addSeries: { alignSelf: "flex-start", paddingHorizontal: spacing[12], paddingVertical: spacing[8] },
+  addSeriesInline: { paddingHorizontal: 0, paddingTop: 2, paddingBottom: spacing[8] },
   addSeriesText: { ...type.parametersText, color: colors.primary },
   // Audit Figma du 07/12/2026 (13531:24738) : résumé de la ligne « Paramètres avancés » repliée.
   advancedSummary: { ...type.parametersText, color: colors.textSecondary, flexShrink: 1, textAlign: "right" },
