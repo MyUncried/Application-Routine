@@ -19,7 +19,7 @@ const styleOf = (testID: string) => StyleSheet.flatten(get(testID).props.style) 
 
 function uniform(overrides: Partial<ExecutionParametersInput> = {}): ExecutionParametersInput {
   return {
-    version: 5,
+    version: 6,
     mode: "REPETITIONS",
     series: { kind: "UNIFORM", count: 3, target: { kind: "FAILURE" }, pauseSeconds: 90, loadKg: 0, workPhases: [] },
     sideMode: "UNILATERAL",

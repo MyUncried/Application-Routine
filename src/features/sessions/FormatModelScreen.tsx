@@ -1720,7 +1720,8 @@ export function FormatModelScreen({ stage: initialStage, model: chosenModel, onC
   const unitsBar =
     deathByRow !== null && movements[deathByRow] !== undefined
       ? {
-          current: movements[deathByRow]!.values.mode ?? ("REPETITIONS" as const),
+          // Lot 1 Distance : la Distance n'entre pas dans le Death by avant le lot 5 (type seulement, valeur inchangée).
+          current: movements[deathByRow]!.values.mode === "DURATION" ? ("DURATION" as const) : ("REPETITIONS" as const),
           picking: unitPicking,
           allowed: ["REPETITIONS" as const, "DURATION" as const],
           onPick: (mode: "REPETITIONS" | "DURATION") => {
@@ -1740,7 +1741,7 @@ export function FormatModelScreen({ stage: initialStage, model: chosenModel, onC
       : unitRow === null || movements[unitRow] === undefined || model === "TABATA" || model === "INTERVALS_30_30" || model === "HIIT"
       ? null
       : {
-          current: movements[unitRow]!.values.mode ?? ("REPETITIONS" as const),
+          current: movements[unitRow]!.values.mode === "DURATION" ? ("DURATION" as const) : ("REPETITIONS" as const),
           // Ligne sans unité (EMOM, recette du 04/11/2026) : la barre propose d'abord Répétitions | Durée.
           picking: unitPicking || movements[unitRow]!.values.mode === undefined,
           allowed: allowedModes(model, movements, unitRow),
@@ -3066,7 +3067,7 @@ export function FormatModelScreen({ stage: initialStage, model: chosenModel, onC
     const sideDefault = (defaults as { readonly sideRecoverySeconds?: number } | null)?.sideRecoverySeconds ?? DOMAIN_DEFAULTS.sideRecoverySeconds;
     // Unité à choisir : la modale s'ouvre sur « — » (Paramètres à compléter), comme un Exercice de la Composition.
     const unitPending = movement.values.mode === undefined && (model === "FOR_TIME" || UNIT_CHOICE_AT_ADD.has(model));
-    const accepts = (mode: ExecutionMode | null) => mode !== null && allowedUnitsOf(index).includes(mode);
+    const accepts = (mode: ExecutionMode | null) => mode !== null && mode !== "DISTANCE" && allowedUnitsOf(index).includes(mode);
     // Recette du 05/11/2026 (n-charge-colonne, Hermann : « Pour le seul exercice restant en Répétitions, l'option Durée est désactivée,
     // avec un message court ») : la modale propose les deux unités ; une Durée refusée est annoncée par ce message court, le tableau
     // garde son unité. Tabata et 30/30 : Durée imposée, sans message.

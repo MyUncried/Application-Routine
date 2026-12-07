@@ -55,7 +55,7 @@ const validateDisabled = () => stateOf("execution-sheet-validate").disabled === 
 
 function params(overrides: Partial<ExecutionParametersInput> = {}): ExecutionParametersInput {
   return {
-    version: 5,
+    version: 6,
     mode: "DURATION",
     series: { kind: "UNIFORM", count: 3, target: numberTarget(9), pauseSeconds: 15, loadKg: 0, workPhases: [] },
     sideMode: "UNILATERAL",

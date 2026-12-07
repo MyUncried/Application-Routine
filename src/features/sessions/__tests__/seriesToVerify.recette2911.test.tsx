@@ -72,7 +72,7 @@ describe("entrée en alternance : séries recopiées « à vérifier »", () => 
 
 function params(overrides: Partial<ExecutionParametersInput> = {}): ExecutionParametersInput {
   return {
-    version: 5,
+    version: 6,
     mode: "REPETITIONS",
     series: { kind: "VARIABLE", rows: [12, 12, 12].map((value) => ({ target: numberTarget(value), pauseSeconds: 0, loadKg: 0 })), workPhases: [] },
     sideMode: "UNILATERAL",

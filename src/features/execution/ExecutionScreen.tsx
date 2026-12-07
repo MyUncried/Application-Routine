@@ -64,6 +64,7 @@ import { PlanningServiceContext } from "@/features/planning/PlanningServiceConte
 
 import { useExecution } from "./ExecutionServiceContext";
 import { strings } from "@/shared/i18n";
+import { formatDistanceValue } from "@/shared/i18n/format";
 
 import { nextInChain, type ExecutionChain, type ExecutionOrigin } from "./executionChain";
 import { compositionFingerprint, sessionOutline, startScreenMode } from "./beforeSession";
@@ -2597,6 +2598,8 @@ function repetitionsText(projection: ExecutionProjection): string | null {
   // Seconde recette du 17/11/2026 (« utiliser le format 00:00 pour toutes les durées »). [« M′SS″ » — remplacé.]
   if (projection.mode === "DURATION") return target.kind === "NUMBER" ? formatClock(target.value * 1000) : null;
   if (target.kind === "FAILURE") return t.failure;
+  // Lot 1 Distance (réponse 6 de Hermann) : objectif de distance par le formateur partagé (« 400 m »), sans adapter l'écran.
+  if (projection.mode === "DISTANCE") return target.kind === "NUMBER" && projection.distanceUnit !== null ? formatDistanceValue(target.value, projection.distanceUnit) : null;
   return target.kind === "NUMBER" ? t.repetitions(target.value) : null;
 }
 

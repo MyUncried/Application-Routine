@@ -146,7 +146,7 @@ describe("PRE5-1.1/AC11 — aller-retour v3 sur node:sqlite réel (AD-18)", () =
     expect(await storedActivityJsons()).toEqual([occurrenceJson(pre4())]);
     // PRE-7 (R-2, D-446) : forme canonique et forme résolue confondues en v5 ; la v3 et la v4 ne sont plus lues des copies.
     const current = serializeExecutionParameters(pre4());
-    for (const legacy of [serializeV2(pre4()), current.replace('"version":5', '"version":3'), current.replace('"version":5', '"version":4')]) {
+    for (const legacy of [serializeV2(pre4()), current.replace('"version":6', '"version":3'), current.replace('"version":6', '"version":4')]) {
       await database.runAsync("UPDATE activities SET execution_parameters = ? WHERE type = 'EXERCISE'", [legacy]);
       await expect(sessions().findById(session.id)).rejects.toThrow(ExecutionParametersDataError);
     }

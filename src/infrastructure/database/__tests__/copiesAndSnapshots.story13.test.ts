@@ -819,7 +819,7 @@ describe("PRE-4 story 1.3 — copies, duplications, Instantanés et Médias (Nod
     }
     const stored = await database.getAllAsync<{ execution_parameters: string }>("SELECT execution_parameters FROM activities ORDER BY rowid");
     // PRE-7 (R-3, C05) : forme Catalogue v5 des copies (durées par `phaseId`).
-    expect(stored.every((row) => row.execution_parameters.startsWith('{"version":5,'))).toBe(true);
+    expect(stored.every((row) => row.execution_parameters.startsWith('{"version":6,'))).toBe(true);
 
     // Instantané : phases et charge sous Sans conservées.
     const snapshot = parseExerciseSnapshot(

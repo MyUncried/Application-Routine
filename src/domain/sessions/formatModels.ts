@@ -36,6 +36,7 @@ import {
   numberTarget,
   unsetTarget,
   type ExecutionMode,
+  type TimedOrCountedMode,
   type ExecutionParametersInput,
   type SeriesRow,
   type SeriesTarget,
@@ -569,8 +570,8 @@ export function amrapLastRepetitionsRemovalLocked(key: FormatModelKey, movements
 }
 
 /** Unités proposées au clavier selon le contexte (MAJ 04/11 §4.5). */
-export function allowedModes(key: FormatModelKey, movements: readonly ModelMovement[], index: number): readonly ExecutionMode[] {
-  const both: readonly ExecutionMode[] = ["REPETITIONS", "DURATION"];
+export function allowedModes(key: FormatModelKey, movements: readonly ModelMovement[], index: number): readonly TimedOrCountedMode[] {
+  const both: readonly TimedOrCountedMode[] = ["REPETITIONS", "DURATION"];
   // Recette du 05/11/2026 (n-tabata ; décision de Hermann du 05/11/2026, « Durée seule, sans choix ») : objectif du Tabata et du
   // 30/30 toujours en Durée. [Complément du 5 novembre 2026, §15 : « modifiable au clavier, Répétitions ou Durée » — remplacé.]
   // D-608 : HIIT comme le 30/30.

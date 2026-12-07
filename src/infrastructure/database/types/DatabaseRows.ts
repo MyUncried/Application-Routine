@@ -7,7 +7,7 @@ import type { SideMode } from "@/domain/sessions/sideMode";
  * SQL déclaré localement, comme dans `migration010` — jamais importé du lecteur
  * v1 (garde de cantonnement, AC4).
  */
-export type LegacyExecutionMode = "DURATION" | "REPETITIONS" | "TO_FAILURE";
+export type LegacyExecutionMode = "DURATION" | "REPETITIONS" | "TO_FAILURE" | "DISTANCE";
 
 /**
  * PRE-8 (A.4, `migration014`) : en-tête d'une Séance. V2-PRE-1 (plan §3.3) : Étiquette

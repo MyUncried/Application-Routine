@@ -298,6 +298,8 @@ export type ExecutionProjection = {
   readonly sideRank: 1 | 2 | null;
   readonly mode: LeafSpec["mode"] | null;
   readonly seriesTarget: SeriesTarget | null;
+  /** Mode Distance : unité de l'exercice (`LeafSpec.distanceUnit`) ; `null` sinon. */
+  readonly distanceUnit: NonNullable<LeafSpec["distanceUnit"]> | null;
   readonly loadKg: number | null;
   readonly timer: TimerView;
   /**
@@ -1060,6 +1062,7 @@ export function projectExecution(plan: ExecutablePlan, state: EngineState, atMs:
     sideRank: spec?.sideRank ?? null,
     mode: spec?.mode ?? null,
     seriesTarget: spec === null || spec.target === undefined ? null : spec.target,
+    distanceUnit: spec?.distanceUnit ?? null,
     loadKg: spec?.loadKg ?? null,
     timer: timerOf(state, atMs, format),
     guidance: guidanceOf(plan, state, atMs),

@@ -38,7 +38,7 @@ const selected = (testID: string) => get(testID).props.accessibilityState?.selec
 
 
 const phased: ExecutionParametersInput = {
-  version: 5,
+  version: 6,
   mode: "DURATION",
   series: {
     kind: "UNIFORM",

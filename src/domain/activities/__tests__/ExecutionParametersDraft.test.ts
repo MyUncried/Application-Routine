@@ -574,7 +574,7 @@ describe("PRE-4 story 3.2 — Brouillon de Feuille", () => {
     const created = openSheetDraft({ ...createEmptyExecutionParameters({ countdownSeconds: 10, endSeconds: 5 }), mode: null, sideMode: null });
     expect(created.variable).toBe(false);
     expect(effectiveParameters(created)).toEqual({
-      version: 5,
+      version: 6,
       mode: null,
       series: { kind: "UNIFORM", count: 1, target: { kind: "UNSET" }, pauseSeconds: 0, loadKg: 0, workPhases: [] },
       sideMode: null,
@@ -636,7 +636,7 @@ describe("PRE-4 story 3.2 — Brouillon de Feuille", () => {
     const repetitions = setMode(openSheetDraft(parent), "REPETITIONS");
     expect(repetitions.variable).toBe(true);
     expect(effectiveParameters(repetitions)).toEqual({
-      version: 5,
+      version: 6,
       mode: "REPETITIONS",
       series: {
         kind: "VARIABLE",
@@ -913,7 +913,7 @@ describe("PRE-4 story 3.2 — Brouillon de Feuille", () => {
     expect(result).toEqual({
       ok: true,
       value: {
-        version: 5,
+        version: 6,
         mode: "DURATION",
         series: {
           kind: "VARIABLE",
@@ -1111,7 +1111,7 @@ describe("PRE-4 story 3.2 — Brouillon de Feuille", () => {
 
     // FR-11-06 : Bip commun et Cible typée de chaque Série, sans état intermédiaire.
     expect(committedWith(openSheetDraft(variableParent), variableParent)).toEqual({
-      version: 5,
+      version: 6,
       mode: "DURATION",
       series: {
         kind: "VARIABLE",

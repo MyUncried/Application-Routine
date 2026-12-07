@@ -42,6 +42,7 @@
  */
 
 import { buildExecutionLedger, type LedgerEvent, type LedgerSide } from "@/domain/activities/executionCalculations";
+import type { DistanceUnit } from "@/domain/activities/distance";
 import { seriesRowsOf, type ExecutionMode, type SeriesTarget, type WorkPhase } from "@/domain/activities/ExecutionParameters";
 import { configurationValidity, engineAvailability, type ConfigurationIssue } from "@/domain/sessions/configurationValidity";
 import type { ElementFormat } from "@/domain/sessions/formats";
@@ -106,6 +107,8 @@ export type LeafSpec = {
   readonly sideRank?: 1 | 2;
   readonly mode?: ExecutionMode;
   readonly target?: SeriesTarget;
+  /** Mode Distance (lot 1) : unité commune de l'exercice, pour écrire la Cible (« 400 m ») ; la Cible porte des micromètres. */
+  readonly distanceUnit?: DistanceUnit;
   /** Charge active de la Série (RM-241), en kg ; absente si la charge est inactive. */
   readonly loadKg?: number;
   /** Intervalle de cadence en ms (> 0) ; absent sans bip. */
@@ -295,6 +298,7 @@ function activityLeaf(
     ...(bilateral ? { sideRank: step.side === firstSide ? 1 : 2 } : {}),
     ...(parameters.mode !== null ? { mode: parameters.mode } : {}),
     ...(target !== undefined ? { target } : {}),
+    ...(parameters.mode === "DISTANCE" && parameters.distance !== undefined ? { distanceUnit: parameters.distance.unit } : {}),
     ...(parameters.loadEnabled && row !== undefined && row.loadKg > 0 ? { loadKg: row.loadKg } : {}),
     ...(cadence !== undefined ? { cadenceMs: cadence } : {}),
     context: leafContext(step.context),

@@ -24,7 +24,7 @@ const get = (testID: string) => screen.getByTestId(testID, hidden);
 const f = strings.executionParameters.format;
 
 const twoSeries: ExecutionParametersInput = {
-  version: 5,
+  version: 6,
   mode: "REPETITIONS",
   series: {
     kind: "VARIABLE",

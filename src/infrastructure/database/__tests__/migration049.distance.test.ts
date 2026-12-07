@@ -176,7 +176,7 @@ describe("migration 049 — Distance (D-656, RM-284, RM-285)", () => {
     await insertExercise(database, "dist-ok", "DISTANCE", null, null);
     await expect(insertExercise(database, "dist-duration", "DISTANCE", 30, null)).rejects.toThrow(/CHECK/);
     await expect(insertExercise(database, "dist-reps", "DISTANCE", null, 10)).rejects.toThrow(/CHECK/);
-    await expect(insertExercise(database, "other-mode", "TO_FAILURE", null, null)).rejects.toThrow(/CHECK/);
+    await expect(insertExercise(database, "other-mode", "SPRINT", null, null)).rejects.toThrow(/CHECK/);
     // Les deux autres modes restent contraints comme avant.
     await expect(insertExercise(database, "dur-reps", "DURATION", null, 10)).rejects.toThrow(/CHECK/);
     await insertExercise(database, "rep-ok", "REPETITIONS", null, 10);

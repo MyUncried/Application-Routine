@@ -50,13 +50,20 @@
  * Fonctions pures — sans React, SQLite, Expo, Profil implicite ni horloge.
  */
 
+import { DISTANCE_BOUNDS_MICROMETRES, isDistanceUnit, isDistanceWithinBounds, type DistanceUnit } from "@/domain/activities/distance";
 import { isSideMode, type SideMode } from "@/domain/sessions/sideMode";
 
 /**
  * Version du JSON canonique (AD-18, FR-39), écrite par `serializeExecutionParameters`.
  * PRE-7 (D-446, R-2) : v5, phases dans les deux régimes de séries.
+ * Lot 1 Distance / GPS (réponse 8 de Hermann, 07/12/2026) : v6 — mode `DISTANCE` et sa prescription (`distance`), mesure du
+ * résultat d'un exercice en Durée (`resultMeasure`), unité mémorisée du résultat saisi (`resultDistanceUnit`). La v5 reste lue
+ * (même grammaire, sans ces clés) ; toute écriture est en v6.
  */
-export const EXECUTION_PARAMETERS_VERSION = 5 as const;
+export const EXECUTION_PARAMETERS_VERSION = 6 as const;
+
+/** Version PRE-7 (D-446, R-2), lue telle quelle (aucune clé de distance). */
+export const EXECUTION_PARAMETERS_V5 = 5 as const;
 
 /** Version PRE-5 (AD-18) : phases dans le seul régime identique ; lue par `readExecutionParameters`. */
 export const EXECUTION_PARAMETERS_V3 = 3 as const;
@@ -67,11 +74,33 @@ export const EXECUTION_PARAMETERS_V3 = 3 as const;
  */
 export const EXECUTION_PARAMETERS_V2 = 2 as const;
 
-/** Mode d'un Exercice : deux valeurs seulement (FR-05-01, AD-1). */
-export type ExecutionMode = "DURATION" | "REPETITIONS";
+/** Mode d'un Exercice (FR-05-01, AD-1) ; `DISTANCE` depuis le lot 1 Distance / GPS (D-656, RM-284). */
+export type ExecutionMode = "DURATION" | "REPETITIONS" | "DISTANCE";
 export type SideOrder = "BY_SIDE" | "BY_SERIES";
 
-export const EXECUTION_MODES: readonly ExecutionMode[] = ["DURATION", "REPETITIONS"];
+export const EXECUTION_MODES: readonly ExecutionMode[] = ["DURATION", "REPETITIONS", "DISTANCE"];
+
+/**
+ * Modes d'une ligne de format (bascule Répétitions | Durée de la barre du clavier) : la Distance n'entre dans les formats qu'aux lots 2
+ * à 5 du programme Distance / GPS.
+ */
+export type TimedOrCountedMode = Exclude<ExecutionMode, "DISTANCE">;
+
+/** Mesure d'une distance (D-658, RM-286) : par le GPS du téléphone, ou saisie en fin de série. GPS par défaut. */
+export type DistanceMeasurement = "GPS" | "MANUAL";
+export const DISTANCE_MEASUREMENTS: readonly DistanceMeasurement[] = ["GPS", "MANUAL"];
+
+/**
+ * Prescription d'un exercice en mode `DISTANCE` (D-657, RM-285) : unité commune à toutes les séries et choix de mesure. Les Cibles
+ * `NUMBER` portent la longueur exacte de chaque série en micromètres entiers (`distance.ts`).
+ */
+export type DistancePrescription = { readonly unit: DistanceUnit; readonly measurement: DistanceMeasurement };
+
+/**
+ * Mesure du résultat d'un exercice en Durée à l'objectif (D-659, RM-287) : « Nombre de répétitions » ou « Distance parcourue » (avec
+ * son choix de mesure), sans cible. Absente : « Aucune ».
+ */
+export type ResultMeasure = { readonly kind: "REPETITIONS" } | { readonly kind: "DISTANCE"; readonly measurement: DistanceMeasurement };
 export const SIDE_ORDERS: readonly SideOrder[] = ["BY_SIDE", "BY_SERIES"];
 
 /**
@@ -262,6 +291,15 @@ export type ExecutionParameters = {
    * seulement s'il est renseigné : les paramètres existants sont relus et réécrits à l'identique.
    */
   readonly repetitionsGoal?: number;
+  /** v6 — prescription de distance : présente si et seulement si le Mode est `DISTANCE`. */
+  readonly distance?: DistancePrescription;
+  /** v6 — mesure du résultat : Mode `DURATION` à l'objectif seulement ; absente = « Aucune ». */
+  readonly resultMeasure?: ResultMeasure;
+  /**
+   * v6 — unité du résultat saisi choisie par l'utilisateur, mémorisée sur l'exercice de la séance (réponse 4 de Hermann) ; absente :
+   * la plus petite unité du Profil. Admise seulement quand l'exercice produit une distance (mode Distance ou distance parcourue).
+   */
+  readonly resultDistanceUnit?: DistanceUnit;
 };
 
 /**
@@ -289,7 +327,10 @@ export type ExecutionParametersField =
   | "endSeconds"
   | "loadEnabled"
   | "loadKg"
-  | "workPhases";
+  | "workPhases"
+  | "distance"
+  | "resultMeasure"
+  | "resultDistanceUnit";
 
 /** Niveau de la règle violée (AD-13) : forme et types, ou bornes de saisie. */
 export type ExecutionValidationLevel = "STRUCTURE" | "INPUT";
@@ -897,7 +938,73 @@ function workPhasesProblemReason(problem: WorkPhasesProblem): string {
 }
 
 function targetBounds(mode: ExecutionMode): Bounds {
+  if (mode === "DISTANCE") return { min: 0, max: DISTANCE_BOUNDS_MICROMETRES.max };
   return mode === "DURATION" ? EXECUTION_BOUNDS.durationTarget : EXECUTION_BOUNDS.repetitionTarget;
+}
+
+/** Bornes de saisie d'une Cible : en Distance, 0 volontaire ou 1 m à 180 km sur la valeur exacte (conception § 2). */
+function checkTargetInputBounds(mode: ExecutionMode, value: number, violations: ExecutionParametersViolation[], seriesNumber?: number): void {
+  if (mode !== "DISTANCE") {
+    checkInputBounds(value, "target", targetBounds(mode), violations, seriesNumber);
+    return;
+  }
+  if (!isDistanceWithinBounds(value)) {
+    violations.push({
+      code: "OUT_OF_RANGE",
+      field: "target",
+      level: "INPUT",
+      ...(seriesNumber !== undefined ? { seriesNumber } : {}),
+      details: { min: DISTANCE_BOUNDS_MICROMETRES.min, max: DISTANCE_BOUNDS_MICROMETRES.max },
+    });
+  }
+}
+
+function isDistancePrescription(value: unknown): value is DistancePrescription {
+  return (
+    isRecord(value) &&
+    !Array.isArray(value) &&
+    isDistanceUnit(value.unit) &&
+    DISTANCE_MEASUREMENTS.includes(value.measurement as DistanceMeasurement)
+  );
+}
+
+function isResultMeasure(value: unknown): value is ResultMeasure {
+  if (!isRecord(value) || Array.isArray(value)) return false;
+  if (value.kind === "REPETITIONS") return true;
+  return value.kind === "DISTANCE" && DISTANCE_MEASUREMENTS.includes(value.measurement as DistanceMeasurement);
+}
+
+/** L'exercice produit-il une distance (prescrite ou mesurée en résultat) ? */
+export function producesDistance(parameters: Pick<ExecutionParametersInput, "mode" | "resultMeasure">): boolean {
+  return parameters.mode === "DISTANCE" || parameters.resultMeasure?.kind === "DISTANCE";
+}
+
+/**
+ * Invariants v6 (structurels) : prescription présente si et seulement si le Mode est `DISTANCE` ; mesure du résultat en Durée à
+ * l'objectif seulement ; unité du résultat seulement quand l'exercice produit une distance.
+ */
+function checkDistanceFields(raw: Record<string, unknown>, mode: unknown, violations: ExecutionParametersViolation[]): void {
+  if (mode === "DISTANCE") {
+    if (raw.distance === undefined || raw.distance === null) {
+      violations.push({ code: "REQUIRED", field: "distance", level: "STRUCTURE" });
+    } else if (!isDistancePrescription(raw.distance)) {
+      violations.push({ code: "UNRECOGNIZED", field: "distance", level: "STRUCTURE" });
+    }
+  } else if (raw.distance !== undefined) {
+    violations.push({ code: "UNRECOGNIZED", field: "distance", level: "STRUCTURE" });
+  }
+  if (raw.resultMeasure !== undefined) {
+    const atTarget = mode === "DURATION" && stopConditionOf(raw as unknown as ExecutionParametersInput) === "TARGET";
+    if (!isResultMeasure(raw.resultMeasure) || !atTarget) {
+      violations.push({ code: "UNRECOGNIZED", field: "resultMeasure", level: "STRUCTURE" });
+    }
+  }
+  if (raw.resultDistanceUnit !== undefined) {
+    const distanceProduced = mode === "DISTANCE" || (isResultMeasure(raw.resultMeasure) && raw.resultMeasure.kind === "DISTANCE");
+    if (!isDistanceUnit(raw.resultDistanceUnit) || !distanceProduced) {
+      violations.push({ code: "UNRECOGNIZED", field: "resultDistanceUnit", level: "STRUCTURE" });
+    }
+  }
 }
 
 /**
@@ -997,6 +1104,9 @@ export function validateForSave(
   if (!SIDE_ORDERS.includes(raw.sideOrder as SideOrder)) {
     violations.push({ code: "UNRECOGNIZED", field: "sideOrder", level: "STRUCTURE" });
   }
+  if (isWellFormedSeries(raw.series)) {
+    checkDistanceFields(raw, mode, violations);
+  }
   // PRE-5 (AD-19) : l'activation de la charge est un booléen obligatoire.
   if (raw.loadEnabled === null || raw.loadEnabled === undefined) {
     violations.push({ code: "REQUIRED", field: "loadEnabled", level: "STRUCTURE" });
@@ -1048,7 +1158,7 @@ export function validateForSave(
       const target = row.target as SeriesTarget;
       const tolerated = targetToleratedMode && baseRow !== undefined && targetsEqual(baseRow.target, target);
       if (target.kind === "NUMBER" && !tolerated) {
-        checkInputBounds(target.value, "target", targetBounds(mode as ExecutionMode), violations, seriesNumber);
+        checkTargetInputBounds(mode as ExecutionMode, target.value, violations, seriesNumber);
       }
     }
     if (
@@ -1274,7 +1384,56 @@ function encodeResolvedParameters(parameters: ExecutionParameters, version: type
     loadEnabled: parameters.loadEnabled,
     // D-607 : clé facultative, après `loadEnabled`, écrite seulement si l'objectif est renseigné.
     ...(parameters.repetitionsGoal !== undefined ? { repetitionsGoal: parameters.repetitionsGoal } : {}),
+    ...encodeDistanceFields(parameters),
   });
+}
+
+/** v6 : clés de distance, facultatives, après `repetitionsGoal`, écrites seulement si présentes. */
+function encodeDistanceFields(parameters: Pick<ExecutionParameters, "distance" | "resultMeasure" | "resultDistanceUnit">): Record<string, unknown> {
+  return {
+    ...(parameters.distance !== undefined ? { distance: { unit: parameters.distance.unit, measurement: parameters.distance.measurement } } : {}),
+    ...(parameters.resultMeasure !== undefined
+      ? {
+          resultMeasure:
+            parameters.resultMeasure.kind === "DISTANCE"
+              ? { kind: "DISTANCE", measurement: parameters.resultMeasure.measurement }
+              : { kind: "REPETITIONS" },
+        }
+      : {}),
+    ...(parameters.resultDistanceUnit !== undefined ? { resultDistanceUnit: parameters.resultDistanceUnit } : {}),
+  };
+}
+
+/**
+ * v6 : clés de distance lues strictement, avec leurs invariants (prescription si et seulement si le Mode est `DISTANCE`, mesure du
+ * résultat en Durée seulement, unité du résultat quand une distance est produite) ; v2, v3 et v5 n'en portent aucune.
+ */
+function readDistanceFields(
+  value: Record<string, unknown>,
+  mode: ExecutionMode,
+  withDistance: boolean,
+): Pick<ExecutionParameters, "distance" | "resultMeasure" | "resultDistanceUnit"> {
+  if (!withDistance) {
+    if (mode === "DISTANCE") throw new ExecutionParametersDataError("Unknown execution mode.");
+    return {};
+  }
+  if (mode === "DISTANCE" ? !isDistancePrescription(value.distance) : value.distance !== undefined) {
+    throw new ExecutionParametersDataError("Malformed distance.");
+  }
+  if (value.resultMeasure !== undefined && (mode !== "DURATION" || !isResultMeasure(value.resultMeasure))) {
+    throw new ExecutionParametersDataError("Malformed resultMeasure.");
+  }
+  const distanceProduced = mode === "DISTANCE" || (isResultMeasure(value.resultMeasure) && value.resultMeasure.kind === "DISTANCE");
+  if (value.resultDistanceUnit !== undefined && (!isDistanceUnit(value.resultDistanceUnit) || !distanceProduced)) {
+    throw new ExecutionParametersDataError("Malformed resultDistanceUnit.");
+  }
+  return {
+    ...(mode === "DISTANCE" ? { distance: { unit: (value.distance as DistancePrescription).unit, measurement: (value.distance as DistancePrescription).measurement } } : {}),
+    ...(isResultMeasure(value.resultMeasure)
+      ? { resultMeasure: value.resultMeasure.kind === "DISTANCE" ? { kind: "DISTANCE" as const, measurement: value.resultMeasure.measurement } : { kind: "REPETITIONS" as const } }
+      : {}),
+    ...(value.resultDistanceUnit !== undefined ? { resultDistanceUnit: value.resultDistanceUnit as DistanceUnit } : {}),
+  };
 }
 
 /** D-607 : objectif de répétitions facultatif — absent ; présent, entier strictement positif (sinon erreur). */
@@ -1398,6 +1557,7 @@ function readV2Object(value: Record<string, unknown>): ExecutionParameters {
   } else {
     throw new ExecutionParametersDataError("Unknown series kind.");
   }
+  if (mode === "DISTANCE") throw new ExecutionParametersDataError("Unknown execution mode.");
   return { version: EXECUTION_PARAMETERS_VERSION, mode, series, ...root, loadEnabled: false };
 }
 
@@ -1420,7 +1580,7 @@ function readWorkPhases(value: unknown): WorkPhase[] {
  * phases rompu → erreur. `variablePhases` : v5 (D-446), le régime variable porte `workPhases`
  * (obligatoire) ; v3, il n'en porte aucune (`[]`, clé ignorée).
  */
-function readResolvedObject(value: Record<string, unknown>, variablePhases: boolean): ExecutionParameters {
+function readResolvedObject(value: Record<string, unknown>, variablePhases: boolean, withDistance = false): ExecutionParameters {
   const { mode, seriesValue, root } = readRootFields(value);
   if (typeof value.loadEnabled !== "boolean") {
     throw new ExecutionParametersDataError("Malformed loadEnabled.");
@@ -1444,7 +1604,15 @@ function readResolvedObject(value: Record<string, unknown>, variablePhases: bool
   } else {
     throw new ExecutionParametersDataError("Unknown series kind.");
   }
-  return { version: EXECUTION_PARAMETERS_VERSION, mode, series, ...root, loadEnabled: value.loadEnabled, ...readRepetitionsGoal(value) };
+  return {
+    version: EXECUTION_PARAMETERS_VERSION,
+    mode,
+    series,
+    ...root,
+    loadEnabled: value.loadEnabled,
+    ...readRepetitionsGoal(value),
+    ...readDistanceFields(value, mode, withDistance),
+  };
 }
 
 /**
@@ -1491,8 +1659,11 @@ export function readExecutionParameters(json: string | null | undefined): Execut
   if (value.version === EXECUTION_PARAMETERS_V3) {
     return readResolvedObject(value, false);
   }
-  if (value.version === EXECUTION_PARAMETERS_VERSION) {
+  if (value.version === EXECUTION_PARAMETERS_V5) {
     return readResolvedObject(value, true);
+  }
+  if (value.version === EXECUTION_PARAMETERS_VERSION) {
+    return readResolvedObject(value, true, true);
   }
   return unknownVersion(value.version);
 }
@@ -1507,8 +1678,9 @@ export function readExecutionParameters(json: string | null | undefined): Execut
  * RÉSOLUE (`ExecutionParameters`, avec les libellés) reste celle des
  * copies, de la Feuille, de la phrase, des calculs et de l'Instantané.
  * PRE-7 (R-2, D-446) : version 5, durées de phases dans les deux régimes.
+ * Lot 1 Distance / GPS : version 6, mêmes clés de distance que la forme résolue ; la v5 reste lue.
  */
-export const CATALOG_EXECUTION_PARAMETERS_VERSION = 5 as const;
+export const CATALOG_EXECUTION_PARAMETERS_VERSION = 6 as const;
 
 /**
  * Durée d'une phase dans la forme Catalogue (MFN-02) : associée à la phase du
@@ -1642,6 +1814,7 @@ export function serializeCatalogExecutionParameters(parameters: CatalogExecution
     countdownSeconds: parameters.countdownSeconds,
     endSeconds: parameters.endSeconds,
     loadEnabled: parameters.loadEnabled,
+    ...encodeDistanceFields(parameters),
   });
 }
 
@@ -1665,10 +1838,11 @@ function readPhaseDurations(value: unknown): PhaseDuration[] {
  */
 export function readCatalogExecutionParameters(json: string | null | undefined): CatalogExecutionParameters {
   const value = parseParametersJson(json);
-  if (value.version !== CATALOG_EXECUTION_PARAMETERS_VERSION) {
+  if (value.version !== CATALOG_EXECUTION_PARAMETERS_VERSION && value.version !== EXECUTION_PARAMETERS_V5) {
     unknownVersion(value.version);
   }
   const { mode, seriesValue, root } = readRootFields(value);
+  const distanceFields = readDistanceFields(value, mode, value.version === CATALOG_EXECUTION_PARAMETERS_VERSION);
   if (typeof value.loadEnabled !== "boolean") {
     throw new ExecutionParametersDataError("Malformed loadEnabled.");
   }
@@ -1691,7 +1865,7 @@ export function readCatalogExecutionParameters(json: string | null | undefined):
   } else {
     throw new ExecutionParametersDataError("Unknown series kind.");
   }
-  return { version: CATALOG_EXECUTION_PARAMETERS_VERSION, mode, series, ...root, loadEnabled: value.loadEnabled };
+  return { version: CATALOG_EXECUTION_PARAMETERS_VERSION, mode, series, ...root, loadEnabled: value.loadEnabled, ...distanceFields };
 }
 
 // --- Forme résolue des copies (PRE-7, A1.2, D-437, D-440, MFN-02 ; v5 depuis R-2) ---
@@ -1732,10 +1906,10 @@ export function serializeResolvedExecutionParameters(parameters: ExecutionParame
  */
 export function readResolvedExecutionParameters(json: string | null | undefined): ExecutionParameters {
   const value = parseParametersJson(json);
-  if (value.version !== RESOLVED_EXECUTION_PARAMETERS_VERSION) {
+  if (value.version !== RESOLVED_EXECUTION_PARAMETERS_VERSION && value.version !== EXECUTION_PARAMETERS_V5) {
     unknownVersion(value.version);
   }
-  return readResolvedObject(value, true);
+  return readResolvedObject(value, true, value.version === RESOLVED_EXECUTION_PARAMETERS_VERSION);
 }
 
 /**
@@ -1863,6 +2037,11 @@ export function executionParametersEqual(
     a.endSeconds !== b.endSeconds ||
     a.loadEnabled !== b.loadEnabled ||
     a.repetitionsGoal !== b.repetitionsGoal ||
+    a.distance?.unit !== b.distance?.unit ||
+    a.distance?.measurement !== b.distance?.measurement ||
+    a.resultMeasure?.kind !== b.resultMeasure?.kind ||
+    (a.resultMeasure?.kind === "DISTANCE" && b.resultMeasure?.kind === "DISTANCE" && a.resultMeasure.measurement !== b.resultMeasure.measurement) ||
+    a.resultDistanceUnit !== b.resultDistanceUnit ||
     a.series.kind !== b.series.kind
   ) {
     return false;
@@ -1898,6 +2077,8 @@ export function executionParametersEqual(
 export function cloneExecutionParameters<T extends ExecutionParametersInput>(parameters: T): T {
   return {
     ...parameters,
+    ...(parameters.distance !== undefined ? { distance: { ...parameters.distance } } : {}),
+    ...(parameters.resultMeasure !== undefined ? { resultMeasure: { ...parameters.resultMeasure } } : {}),
     series:
       parameters.series.kind === "UNIFORM"
         ? {

@@ -13,6 +13,7 @@ import type { ExecutablePlan, LeafSpec } from "@/domain/execution/plan";
 import { seriesLines, type BusinessStatus, type OccurrenceResult } from "@/domain/execution/results";
 import type { SessionSnapshot } from "@/domain/sessions/sessionSnapshot";
 import { FEEDBACK_FEELINGS, type FeedbackFeeling, type SeriesRepetitionsWrite } from "@/domain/feedback/ExecutionFeedbackRepository";
+import type { ExecutionMode } from "@/domain/activities/ExecutionParameters";
 import { strings } from "@/shared/i18n";
 
 /** Ressenti à cinq niveaux (D-579), du plus négatif au plus positif : le modèle enregistré (`FeedbackFeeling`). */
@@ -70,7 +71,7 @@ export function exerciseTally(occurrences: readonly OccurrenceResult[], planned:
  */
 export type CapturedCell = {
   readonly seriesKey: string;
-  readonly mode: "REPETITIONS" | "DURATION";
+  readonly mode: ExecutionMode;
   readonly value: number | null;
   /** Résultat de la série où écrire les répétitions faites (`SeriesLine.stepKey`, `SeriesLine.partialKey`). */
   readonly stepKey: string;

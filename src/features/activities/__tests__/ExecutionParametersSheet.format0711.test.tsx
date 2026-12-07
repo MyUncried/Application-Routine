@@ -30,7 +30,7 @@ const query = (testID: string) => screen.queryByTestId(testID, hidden);
 
 function params(overrides: Partial<ExecutionParametersInput> = {}): ExecutionParametersInput {
   return {
-    version: 5,
+    version: 6,
     mode: "REPETITIONS",
     series: { kind: "UNIFORM", count: 1, target: numberTarget(10), pauseSeconds: 0, loadKg: 0, workPhases: [] },
     sideMode: "UNILATERAL",

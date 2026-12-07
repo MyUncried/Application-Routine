@@ -69,13 +69,14 @@ function withRaw(input: ExecutionParametersInput, patch: Record<string, unknown>
 }
 
 describe("PRE4-1.1/AC1 — deux Modes, une Cible typée unique", () => {
-  it("le Mode n'a que deux valeurs ; la Cible est NUMBER, FAILURE ou UNSET, jamais un nombre ou null", () => {
-    expect(EXECUTION_MODES).toEqual(["DURATION", "REPETITIONS"]);
+  // Lot 1 Distance / GPS (D-656, RM-284) : troisième Mode `DISTANCE`. [Deux valeurs seulement — remplacé le 07/12/2026.]
+  it("le Mode a trois valeurs (Distance depuis D-656) ; la Cible est NUMBER, FAILURE ou UNSET, jamais un nombre ou null", () => {
+    expect(EXECUTION_MODES).toEqual(["DURATION", "REPETITIONS", "DISTANCE"]);
     expect(numberTarget(30)).toEqual({ kind: "NUMBER", value: 30 });
     expect(failureTarget()).toEqual({ kind: "FAILURE" });
     expect(unsetTarget()).toEqual({ kind: "UNSET" });
-    // PRE-7 (D-446, R-2) : la version courante est 5 ; la v3 (PRE-5) et la v2 figée gardent leur littéral.
-    expect(EXECUTION_PARAMETERS_VERSION).toBe(5);
+    // PRE-7 (D-446, R-2) : version 5 ; lot 1 Distance (réponse 8 de Hermann) : version courante 6. La v3 (PRE-5) et la v2 figée gardent leur littéral.
+    expect(EXECUTION_PARAMETERS_VERSION).toBe(6);
     expect(EXECUTION_PARAMETERS_V3).toBe(3);
     expect(EXECUTION_PARAMETERS_V2).toBe(2);
   });
@@ -478,7 +479,7 @@ describe("Création", () => {
   // remplace « Mode et côté non renseignés » (v13 §6) pour les nouveaux Exercices.
   it("brouillon de création : Mode Durée et côté Sans présélectionnés, Série 1 à Cible à renseigner, Pause 0, Bip 0, CR/Fin du Profil", () => {
     expect(createEmptyExecutionParameters({ countdownSeconds: 10, endSeconds: 5 })).toEqual({
-      version: 5,
+      version: 6,
       mode: "DURATION",
       series: { kind: "UNIFORM", count: 1, target: { kind: "UNSET" }, pauseSeconds: 0, loadKg: 0, workPhases: [] },
       sideMode: "UNILATERAL",
@@ -610,12 +611,12 @@ type UniformOf = Extract<ExecutionParameters["series"], { kind: "UNIFORM" }>;
 describe("PRE5-1.1/AC2 — écrivain unique (AD-18 ; v5 depuis PRE-7, D-446)", () => {
   it("forme exacte d'AD-18 : clés et ordre de la v2, loadEnabled après endSeconds, loadKg et workPhases toujours écrits ; PRE-7 (D-446) : workPhases après rows en variables", () => {
     expect(serializeExecutionParameters(durationParameters(30, 3, 10))).toBe(
-      '{"version":5,"mode":"DURATION","series":{"kind":"UNIFORM","count":3,"target":{"kind":"NUMBER","value":30},"pauseSeconds":10,"loadKg":0,"workPhases":[]},"sideMode":"UNILATERAL","sideOrder":"BY_SIDE","sideRecoverySeconds":0,"cadenceBeepIntervalSeconds":0,"countdownSeconds":0,"endSeconds":0,"loadEnabled":false}',
+      '{"version":6,"mode":"DURATION","series":{"kind":"UNIFORM","count":3,"target":{"kind":"NUMBER","value":30},"pauseSeconds":10,"loadKg":0,"workPhases":[]},"sideMode":"UNILATERAL","sideOrder":"BY_SIDE","sideRecoverySeconds":0,"cadenceBeepIntervalSeconds":0,"countdownSeconds":0,"endSeconds":0,"loadEnabled":false}',
     );
     expect(
       serializeExecutionParameters(variableParameters({ mode: "REPETITIONS", rows: [[12, 10, 20], ["FAILURE", 0, 0]], loadEnabled: true })),
     ).toBe(
-      '{"version":5,"mode":"REPETITIONS","series":{"kind":"VARIABLE","rows":[{"target":{"kind":"NUMBER","value":12},"pauseSeconds":10,"loadKg":20},{"target":{"kind":"FAILURE"},"pauseSeconds":0,"loadKg":0}],"workPhases":[]},"sideMode":"UNILATERAL","sideOrder":"BY_SIDE","sideRecoverySeconds":0,"cadenceBeepIntervalSeconds":0,"countdownSeconds":0,"endSeconds":0,"loadEnabled":true}',
+      '{"version":6,"mode":"REPETITIONS","series":{"kind":"VARIABLE","rows":[{"target":{"kind":"NUMBER","value":12},"pauseSeconds":10,"loadKg":20},{"target":{"kind":"FAILURE"},"pauseSeconds":0,"loadKg":0}],"workPhases":[]},"sideMode":"UNILATERAL","sideOrder":"BY_SIDE","sideRecoverySeconds":0,"cadenceBeepIntervalSeconds":0,"countdownSeconds":0,"endSeconds":0,"loadEnabled":true}',
     );
     expect(serializeExecutionParameters(withPhases(phases(["Descente", 6], ["Maintien", 3])))).toContain(
       '"series":{"kind":"UNIFORM","count":3,"target":{"kind":"NUMBER","value":9},"pauseSeconds":15,"loadKg":0,"workPhases":[{"id":1,"label":"Descente","durationSeconds":6},{"id":2,"label":"Maintien","durationSeconds":3}]}',
@@ -668,7 +669,7 @@ describe("PRE5-1.1/AC3 — lecteur unique v2 + v3 (AD-18, NFR-10)", () => {
       // Même lecture que `readV2` (grammaire inchangée) ; un réenregistrement écrit du v5 (PRE-7), relu à l'identique.
       expect(readExecutionParameters(json)).toEqual(readV2(json));
       const rewritten = serializeExecutionParameters(readExecutionParameters(json));
-      expect(rewritten.startsWith('{"version":5,')).toBe(true);
+      expect(rewritten.startsWith('{"version":6,')).toBe(true);
       expect(readExecutionParameters(rewritten)).toEqual(readV2(json));
     }
   });
@@ -684,11 +685,11 @@ describe("PRE5-1.1/AC3 — lecteur unique v2 + v3 (AD-18, NFR-10)", () => {
     ];
     for (const sample of samples) {
       const json = serializeExecutionParameters(sample);
-      expect(json.startsWith('{"version":5,')).toBe(true);
+      expect(json.startsWith('{"version":6,')).toBe(true);
       expect(readExecutionParameters(json)).toEqual(sample);
       expect(serializeExecutionParameters(readExecutionParameters(json))).toBe(json);
       // v3 (PRE-5) : mêmes clés ; en variables, la clé `workPhases` est ignorée (aucune phase).
-      const v3 = json.replace('"version":5', '"version":3');
+      const v3 = json.replace('"version":6', '"version":3');
       const asV3: ExecutionParameters =
         sample.series.kind === "VARIABLE" ? { ...sample, series: { ...sample.series, workPhases: [] } } : sample;
       expect(readV3(v3)).toEqual(asV3);
@@ -712,7 +713,7 @@ describe("PRE5-1.1/AC3 — lecteur unique v2 + v3 (AD-18, NFR-10)", () => {
       variableJson.replace('"loadKg":2.5', '"loadKg":null'),
     ];
     // PRE-7 : la donnée est écrite en v5 ; la même rupture est refusée en v5 et sous l'étiquette v3.
-    const asV3 = (value: string) => value.replace('"version":5', '"version":3');
+    const asV3 = (value: string) => value.replace('"version":6', '"version":3');
     for (const value of broken) {
       expect(value).not.toBe(json);
       expect(() => readV3(asV3(value))).toThrow(ExecutionParametersDataError);
@@ -741,7 +742,7 @@ describe("PRE5-1.1/AC3 — lecteur unique v2 + v3 (AD-18, NFR-10)", () => {
       variableParameters({ rows: [[30, 10], [45, 10]], workPhases: [{ id: 1, label: "Descente", durationSeconds: 5 }] }),
     );
     expect(v5).toContain('"workPhases":[{"id":1,"label":"Descente","durationSeconds":5}]');
-    const v3 = v5.replace('"version":5', '"version":3');
+    const v3 = v5.replace('"version":6', '"version":3');
     expect(readExecutionParameters(v3).series.workPhases).toEqual([]);
     expect(readExecutionParameters(v3)).toEqual(variableParameters({ rows: [[30, 10], [45, 10]] }));
     const withoutPhases = v5.replace(/,"workPhases":\[[^\]]*\]/, "");
@@ -751,15 +752,15 @@ describe("PRE5-1.1/AC3 — lecteur unique v2 + v3 (AD-18, NFR-10)", () => {
 
   it("version inconnue (7), v1, v4 (PRE-7, Q2), NULL ou JSON corrompu → ExecutionParametersDataError ; readV2 refuse la v3 et la v5, readV3 la v2 et la v5", () => {
     const v5 = serializeExecutionParameters(durationParameters(30));
-    const v3 = v5.replace('"version":5', '"version":3');
+    const v3 = v5.replace('"version":6', '"version":3');
     for (const json of [
       null,
       undefined,
       "{not json",
       "[]",
-      v5.replace('"version":5', '"version":7'),
-      v5.replace('"version":5', '"version":1'),
-      v5.replace('"version":5', '"version":4'),
+      v5.replace('"version":6', '"version":7'),
+      v5.replace('"version":6', '"version":1'),
+      v5.replace('"version":6', '"version":4'),
     ]) {
       expect(() => readExecutionParameters(json)).toThrow(ExecutionParametersDataError);
     }

@@ -38,7 +38,7 @@ const validateDisabled = () => get("execution-sheet-validate").props.accessibili
 
 function params(workPhases: readonly WorkPhase[] = []): ExecutionParametersInput {
   return {
-    version: 5,
+    version: 6,
     mode: "DURATION",
     series: { kind: "UNIFORM", count: 3, target: numberTarget(30), pauseSeconds: 60, loadKg: 0, workPhases: [...workPhases] },
     sideMode: "UNILATERAL",

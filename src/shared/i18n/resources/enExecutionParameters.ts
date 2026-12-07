@@ -112,7 +112,7 @@ export const executionParameters: Widen<typeof frExecutionParameters> = {
     durationPerRound: "Duration per round",
     repetitionsUnit: "reps",
     pause: "Rest after each set",
-    columns: { DURATION: "Duration", REPETITIONS: "Reps", pause: "Rest", interval: "Interval", load: "Weight" },
+    columns: { DURATION: "Duration", REPETITIONS: "Reps", DISTANCE: "Distance", pause: "Rest", interval: "Interval", load: "Weight" },
     row: "Set {n}",
     seriesColumn: "Set",
     rowTarget: "Set {n}, {field}",

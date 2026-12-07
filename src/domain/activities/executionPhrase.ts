@@ -23,6 +23,7 @@ import {
   seriesRowsOf,
   type ExecutionParametersInput,
 } from "./ExecutionParameters";
+import { formatDistance } from "./distance";
 import { formatPhraseDuration } from "./durationFormat";
 import { formatLoadKg, formatLoadValue, normalizeLoad } from "./exerciseLoad";
 import { computeIntrinsicDuration, isCalculable, type ExerciseDurationResult } from "./executionCalculations";
@@ -200,6 +201,8 @@ export function generateExecutionPhrase(input: ExecutionParametersInput): readon
   // Valeurs des seules Cibles `NUMBER` (toutes, hors mélange et tout échec).
   const targets = rows.flatMap((row) => (isNumberTarget(row.target) ? [row.target.value] : []));
   const cadenced = mode === "REPETITIONS" && parameters.cadenceBeepIntervalSeconds > 0;
+  const distanceUnit = parameters.distance?.unit ?? "m";
+  const distanceText = (micrometres: number) => formatDistance(micrometres, distanceUnit);
   const builder = new SegmentBuilder();
 
   builder.bold(seriesLabel(count));
@@ -208,9 +211,9 @@ export function generateExecutionPhrase(input: ExecutionParametersInput): readon
   if (failure) {
     builder.text(count === 1 ? " menée jusqu’à l’échec" : " menées jusqu’à l’échec");
   } else if (mixed) {
-    const formatValue = mode === "DURATION" ? formatPhraseDuration : String;
+    const formatValue = mode === "DURATION" ? formatPhraseDuration : mode === "DISTANCE" ? distanceText : String;
     if (count <= 3) {
-      builder.text(mode === "DURATION" ? " de durée variable (" : " de répétitions variables (");
+      builder.text(mode === "DURATION" ? " de durée variable (" : mode === "DISTANCE" ? " de distance variable (" : " de répétitions variables (");
       const items = rows.map((row) => (isNumberTarget(row.target) ? formatValue(row.target.value) : "jusqu’à l’échec"));
       enumerate(builder, items, (index) => rows[index]!.target.kind === "NUMBER");
       builder.text(")");
@@ -218,7 +221,7 @@ export function generateExecutionPhrase(input: ExecutionParametersInput): readon
       const minimum = Math.min(...targets);
       builder
         .text(" variables, de ")
-        .bold(mode === "DURATION" ? formatPhraseDuration(minimum) : `${minimum} rép.`)
+        .bold(mode === "DURATION" ? formatPhraseDuration(minimum) : mode === "DISTANCE" ? distanceText(minimum) : `${minimum} rép.`)
         .text(" à l’échec");
     }
   } else if (mode === "DURATION") {
@@ -234,6 +237,17 @@ export function generateExecutionPhrase(input: ExecutionParametersInput): readon
         .bold(formatPhraseDuration(Math.min(...targets)))
         .text(" à ")
         .bold(formatPhraseDuration(Math.max(...targets)));
+    }
+  } else if (mode === "DISTANCE") {
+    // Lot 1 Distance (D-657) : « 3 séries de 400 m » ; valeurs dans l'unité commune de l'exercice.
+    if (!variable) {
+      builder.text(" de ").bold(distanceText(targets[0]!));
+    } else if (count <= 3) {
+      builder.text(" de distance variable (");
+      enumerate(builder, targets.map(distanceText), () => true);
+      builder.text(")");
+    } else {
+      builder.text(" variables, de ").bold(distanceText(Math.min(...targets))).text(" à ").bold(distanceText(Math.max(...targets)));
     }
   } else if (mode === "REPETITIONS") {
     if (!variable) {

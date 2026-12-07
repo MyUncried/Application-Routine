@@ -1,7 +1,7 @@
 import { createContext, useContext, useEffect, useId, useRef, useState, type ReactNode } from "react";
 import { Animated, Easing, InputAccessoryView, Platform, Pressable, StyleSheet, Text, View } from "react-native";
 
-import type { ExecutionMode } from "@/domain/activities/ExecutionParameters";
+import type { TimedOrCountedMode } from "@/domain/activities/ExecutionParameters";
 import type { KeyboardFrame } from "@/features/activities/useSheetKeyboard";
 import { strings } from "@/shared/i18n";
 import { colors } from "@/shared/ui/tokens";
@@ -217,10 +217,10 @@ export function KeyboardAccessoryBar({
    * l'unité choisie, sélectionnée, puis Précédent, Suivant et Fermer — la toucher repropose les deux unités.
    */
   units?: {
-    readonly current: ExecutionMode;
+    readonly current: TimedOrCountedMode;
     readonly picking: boolean;
-    readonly allowed: readonly ExecutionMode[];
-    readonly onPick: (mode: ExecutionMode) => void;
+    readonly allowed: readonly TimedOrCountedMode[];
+    readonly onPick: (mode: TimedOrCountedMode) => void;
     readonly onReopen: () => void;
   } | null;
 }) {
@@ -268,7 +268,7 @@ export function KeyboardAccessoryBar({
   const hasSign = sign !== null;
   const unitsPicking = units?.picking ?? false;
   // Dernière unité affichée, gardée pendant l'effacement de la barre d'unité (case de charge).
-  const [shownCurrent, setShownCurrent] = useState<ExecutionMode>(units?.current ?? "REPETITIONS");
+  const [shownCurrent, setShownCurrent] = useState<TimedOrCountedMode>(units?.current ?? "REPETITIONS");
   if (units !== null && units.current !== shownCurrent) setShownCurrent(units.current);
   const [shownNegative, setShownNegative] = useState(sign?.negative ?? false);
   if (sign !== null && sign.negative !== shownNegative) setShownNegative(sign.negative);

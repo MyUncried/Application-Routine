@@ -34,6 +34,7 @@ import { createExecutionSnapshot } from "@/domain/sessions/sessionSnapshot";
 import { mapStructure, structureCircuits, type SessionStructure, type StructureStopPointLocation } from "@/domain/sessions/structure";
 import { formatModelName } from "@/features/sessions/carrierPresentation";
 import { strings } from "@/shared/i18n";
+import { formatDistanceValue } from "@/shared/i18n/format";
 
 /** Structure enregistrable de la Composition (identifiants d’Exercices), lue pour les Circuits et Cycles. */
 export type ChronologyStructure = SessionStructure<string, StructureStopPointLocation>;
@@ -113,7 +114,14 @@ function targetText(leaf: LeafSpec, bare = false): string {
   const target: SeriesTarget | undefined = leaf.target;
   let text = "";
   if (target?.kind === "NUMBER") {
-    text = leaf.mode === "DURATION" ? minutesSeconds(target.value) : bare ? String(target.value) : `${target.value} ${strings.executionParameters.sheet.repetitionsUnit}`;
+    text =
+      leaf.mode === "DURATION"
+        ? minutesSeconds(target.value)
+        : leaf.mode === "DISTANCE" && leaf.distanceUnit !== undefined
+          ? formatDistanceValue(target.value, leaf.distanceUnit)
+          : bare
+            ? String(target.value)
+            : `${target.value} ${strings.executionParameters.sheet.repetitionsUnit}`;
   } else if (target?.kind === "FAILURE") {
     text = strings.screens.composition.seriesStrip.failure;
   }
