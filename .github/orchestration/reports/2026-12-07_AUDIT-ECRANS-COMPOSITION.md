@@ -251,12 +251,57 @@ Charge entre parenthèses sous la valeur seulement si « Avec » (D-610, D-633) 
 - **A-27** À l'échec : Nombre de séries, Pause absents du bloc / Hermann 30/11 (constat G).
 - **A-28** À l'échec : Cadence dessinée / D-604, D-607 point 2.
 - **A-29** Superset : Séries, Nombre de répétitions, Pause absents du bloc / D-607 point 5.
+- **A-30** AMRAP : ligne Durée dans le cadre des paramètres et « Repos après chaque tour de boucle » avant les tableaux / décision de Hermann du 16/11/2026 (registre ch07, « AMRAP — réglages conservés » : Durée ; Nombre d'AMRAP ; Repos entre deux AMRAP ; Repos après chaque tour de boucle). *Reclassé en phase 2* (classé « corriger » à l'audit).
+- **A-31** AMRAP : colonne du buy-in « Tour 1 » / « Objectif » (référence Formats : « Lignes des buy-in : Objectif en Répétitions ou Durée » ; décision du 15/11 « Buy-in (Objectif) »). *Reclassé en phase 2* (correction faite puis annulée avant commit).
+- **A-32** EMOM et Death By : ordre des paramètres (Exécution en 2e / 1re ligne) / D-359 (« dernière ligne « Exécution » »). *Reclassé en phase 2*.
+- **A-33** Carte EMOM : durée calculée en noir (Figma) / durée du tour en bleu, réglable ; carte Death By : « À l'échec » (Figma) / durée de l'intervalle — réglage d'en-tête des Circuits porteurs (PRE-9 C.4, référence Formats §10 à §12, CE-FMT-03). *Reclassé en phase 2*.
+- **A-34** For time : case vide du Temps limite « — » (Figma) / « Sans limite » (règle du clavier, Hermann 05/11 : « le Temps limite repasse à « Sans limite » »). *Reclassé en phase 2*.
+- **A-35** EMOM et Death By : Intervalle « Global · 1’00’’ \| Variable » (paramètres, cellules, bloc du mouvement) / D-607 point 6 (intervalle de chaque série dans le tableau par série du bloc) et Formats §12 (« Intervalle propre » à chaque mouvement) : Figma déplace la saisie des intervalles variables ; à arbitrer avec A-18. *Reclassé en phase 2*.
 - Points connus du prompt : ligne « Mode » de Tabata, HIIT, 30/30 ; « Durée totale » ; « Nombre de Tabata / Repos entre les cycles ».
 - À signaler au designer : Fin de séance sans valeur sur 13635:24341 ; « (20 kg) » sous un mouvement « Sans » (13685:1528).
 
 ## Phase 2 — résolution
 
-(Complété à chaque commit de correction.)
+Avant chaque correction, la règle écrite applicable a été recherchée (registre ch07, référence Formats, commentaires de décision du code). Six points classés « corriger » à l'audit sont reclassés « À arbitrer » (A-30 à A-35) : une décision écrite les contredit.
+
+| Écran / format | Correction | Commit | Test |
+|---|---|---|---|
+| Composition repliée (13531:24258 / 13635:24341) | « Compte à rebours » ; durée totale Inter Bold 18 ; frise de format sans la rangée de repères « 0 … durée » (page du format inchangée) | `b925cf5f8`, `895e20d91` | auditFigma0712 (écran 2) ; arbitrages0312 et CompositionScreen.test annotés |
+| Déroulé (13818:24906) | cible des lignes en minutes et secondes (« S1 · 0′45″ ») ; colonne des durées inchangée | `7df64d2b8` | chronologyPresentation.d630 (attendus annotés) |
+| Tableaux de tous les formats | unité sous le nom entre parenthèses (« (rép.) », « (durée) », « (rép. · bilatéral) ») | `66b373d38` | auditFigma0712 ; FormatModelScreen.c3 et tableauUnique annotés |
+| Superset (13705:25289) | « Nombre de tours », valeur « 3 » | `bba30a405` | auditFigma0712 (écran 14) |
+| Progression (13844:24930 / 13844:25132) | résumé « 3 séries · 2 mouvements » ; colonne « Série », lignes « Série n », sans poignée | `5e0354fbe`, `34ae88805` | auditFigma0712 (écran 15) ; mouvementsFormats0612 annoté |
+| For time (13677:24309) | « Temps limite (optionnel) » (Formats §11) ; résumé « Buy-in · 3 tours · 2 mouvements » | `602ceb826` | auditFigma0712 (écran 11) |
+| Exercice libre déplié (13531:24738 / 13543:24368 / 13574:24318, D-627) | Récupération sous le tableau ; « Paramètres avancés » repliable (De chaque côté, Cadence, résumé « De chaque côté · cadence 4″ ») ; tableau Variables « Série » \| Répétitions \| Charge \| Pause, lignes « Série n » ; croix inactive du tableau Identiques ; cadence « Autre · 4″ » ; option Variables à droite, sans nombre ni chevron ; « + Ajouter une série » ; phases « Phase » / « Phase n » | `b33784825`, `084ba0b63` | auditFigma0712 (écrans 4 à 6) ; d608 annoté |
+
+Non corrigés (à arbitrer) : AMRAP (A-30, A-31), EMOM (A-32, A-33, A-35), Death By (A-32, A-33, A-35), For time « — » (A-34) et tous les points A-1 à A-29.
+
+Classement de synchronisation : **classe A** (conformité à Figma, D-625, et aux règles écrites D-627, D-632, Formats §11) pour toutes les corrections ; aucune règle nouvelle (classe B) ; les contradictions sont en « À arbitrer » (classe C), sans promouvoir le code en règle. Aucun document modifié.
+
+## Preuves et tests
+
+- `npx tsc --noEmit -p .` : 0 erreur à chaque commit.
+- `CompositionScreen.auditFigma0712.test.tsx` (nouveau) : un bloc par écran corrigé (écrans 2, 4, 5, 6, 11, 14, 15, tableaux), 11 tests verts.
+- Suites des formats, de la feuille et de la Composition (`src/features/sessions/__tests__/CompositionScreen*`, `FormatModelScreen*`, `ExecutionParametersSheet*`, `WorkPhases*`, `FreeExercise*`, `ExerciseEditingPaths*`, `chronology*`, `src/shared/i18n`) : vertes, sauf 2 échecs préexistants connus (`CompositionScreen.r7` couleur de fond, `CompositionScreen.test` « composition-save-action » de la modale plein écran), présents avant la mission.
+- Attendus modifiés : annotés et datés, ancienne valeur conservée (arbitrages0312, CompositionScreen.test, chronologyPresentation.d630, FormatModelScreen.c3, tableauUnique, mouvementsFormats0612, d608).
+- Jest complet en une passe : non exécuté (mémoire du poste) ; suites ciblées ci-dessus.
+
+## PRESERVE démontré
+
+- Calculs, stockage, exécution : aucun fichier de `src/domain` modifié par les corrections (`git diff 5323fb47a..HEAD --stat -- src/domain` : vide).
+- Feuille des paramètres hors exercice libre déplié : nouvelles options (`figmaColumns`, `labelled`, `handleHidden`, `advancedInline`) à défaut faux ; suite `ExecutionParametersSheet` verte.
+- Page du format : frise avec ses repères (option `marks` à vrai par défaut) ; suites `FormatModelScreen*` vertes.
+- Primitive native « De chaque côté » (menu iOS) inchangée.
+
+## Vérifications restant à faire sur iPhone
+
+1. Composition repliée : « Compte à rebours » ; durée totale en gras 18 ; frise d'un format sans « 0 … durée ».
+2. Déroulé : « S1 · 0′45″ ».
+3. Tableaux des formats : « (rép.) » / « (durée) » sous le nom.
+4. Superset : « Nombre de tours  3 ».
+5. Progression : carte « 3 séries · 2 mouvements » ; tableau Variables « Série » / « Série 1… » sans poignée.
+6. For time avec buy-in : carte « Buy-in · 3 tours · 2 mouvements » ; « Temps limite (optionnel) ».
+7. Exercice libre déplié : Récupération sous le tableau ; « Paramètres avancés » replié puis déplié ; tableau Série \| Répétitions \| Charge \| Pause ; « + Ajouter une série » ; Identiques avec croix grise ; cadence « Autre · 4″ » ; phases « Phase 1… ». Vérifier que les libellés « Série n » et « Phase n » tiennent dans leur colonne (largeur choisie : 64).
 
 ## PRESERVE / CHANGE / FORBIDDEN
 
@@ -264,6 +309,10 @@ Charge entre parenthèses sous la valeur seulement si « Avec » (D-610, D-633) 
 |---|---|---|
 | Calculs, stockage, modale de sélection des mouvements, exécution, Déroulé (hors libellé de cible), ce qui est conforme, tests existants | Lignes, champs, ordre, libellés, états des écrans listés | Primitive native remplacée, tests réécrits en masse, modèle de données ou calcul changé, point « à arbitrer » tranché |
 
+## Fichiers modifiés
+
+`git diff --stat 5323fb47a..HEAD` (corrections) et ce rapport.
+
 ## Commit final et état Git
 
-Commit d'audit seul (phase 1) sur `recette/agenda-axe-20261124`, non poussé, aucune fusion ; corrections dans des commits suivants.
+Phase 1 : `5323fb47a` (rapport d'audit seul). Phase 2 : commits du tableau ci-dessus. Commit final : ce rapport complété (hash dans le compte rendu). Branche `recette/agenda-axe-20261124`, non poussée, aucune fusion, arbre propre.
