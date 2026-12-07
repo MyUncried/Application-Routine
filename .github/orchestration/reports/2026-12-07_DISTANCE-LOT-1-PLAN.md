@@ -1,8 +1,10 @@
-# Distance / GPS — lot 1 (socle des données et exercice libre) : PLAN révisé (v2), en attente de validation
+# Distance / GPS — lot 1 (socle des données et exercice libre) : PLAN validé (v3)
 
 > **Révision v2 du 07/12/2026.** Elle intègre les réponses de Hermann aux questions Q1 à Q10, publiées dans le programme, section « Réponses aux questions du plan du lot 1 », commit `110b751d6` de `docs/distance-gps-20261207`. Elle intègre aussi les mises à jour de la conception (§ 3 et § 9), de D-657, D-664 et RM-285. La v1 est conservée ci-dessous, après la section « Révision v2 ».
+>
+> **v3 du 07/12/2026 : plan validé par Hermann.** Réponse à QA : « longueur exacte de chaque série en micromètres entiers (toute valeur saisissable y est exacte), unité commune de l'exercice, affichage arrondi aux décimales de l'unité (400 m → « 1 312,3 ft »). Précision : rouvrir puis valider une valeur convertie sans la modifier ne remplace pas la longueur exacte par la valeur arrondie. » Règle reportée dans la conception § 3, RM-285 et le programme (commit `0f8257390` de `docs/distance-gps-20261207`). Les mentions « nanomètres » de la v2 sont remplacées par « micromètres ».
 
-## Révision v2 — plan à valider
+## Révision v2 (validée en v3)
 
 **Branche** :
 - commits de recette poussés (`origin/recette/agenda-axe-20261124` = `e071ccb7d`) ;
@@ -25,28 +27,28 @@
 | 9 | Compatibilité de base au lot 1, incréments AMRAP / Death by au lot 5 | Prédicats de mode et de mesure (conception § 5) et validations au lot 1. Réglages d'incrément en distance au lot 5. |
 | 10 | Tabata, 30/30, HIIT au lot 3 | `repetitionsGoal` (D-607) inchangé au lot 1. |
 
-### Choix technique découlant de Q2 (classe D, à confirmer)
+### Stockage découlant de Q2 (validé, règle RM-285)
 
 « Conserver la distance réelle sans arrondi en mémoire » est impossible avec un nombre décimal dans l'unité commune : 400 m = 1 312,335958… ft, développement infini.
 
-Le plan stocke donc **pour chaque série la longueur physique exacte en nanomètres entiers**, et l'**unité commune** de l'exercice. Toute saisie autorisée tombe sur un nombre entier de nanomètres :
-- 0,1 ft = 30 480 000 nm ;
-- 0,001 mi = 1 609 344 000 nm ;
-- borne haute 180 km = 1,8·10¹⁴ nm, sous `Number.MAX_SAFE_INTEGER`.
+Le plan stocke donc **pour chaque série la longueur physique exacte en micromètres entiers**, et l'**unité commune** de l'exercice. Toute saisie autorisée tombe sur un nombre entier de micromètres :
+- 0,1 m = 100 000 µm ; 0,1 ft = 30 480 µm ; 0,1 yd = 91 440 µm ;
+- 0,001 km = 1 000 µm ; 0,001 mi = 1 609 344 µm ;
+- borne haute 180 km = 1,8·10¹¹ µm, sous `Number.MAX_SAFE_INTEGER`.
 
 « Valeur et unité d'origine font foi » (RM-285) : la valeur saisie dans son unité est restituée exactement.
 
 Affichage d'une valeur convertie : arrondie au nombre de décimales de l'unité (400 m en ft → « 1 312,3 ft »). La valeur exacte reste en mémoire ; une reconversion vers m redonne « 400 m ».
 
-**Question restante (QA)** : cet affichage arrondi d'une valeur convertie te convient-il ? Seule autre voie : un affichage avec plus de décimales que la saisie n'en permet.
+**QA — validé** : affichage arrondi aux décimales de l'unité. Rouvrir puis valider une valeur convertie sans la modifier conserve la longueur exacte ; seule une valeur modifiée est remplacée par le nombre saisi.
 
 ### Autres points du plan v1 inchangés
 
 - Migration 049 isolée en premier commit, avec reconstruction d'`activities`, sauvegarde, test de migration montante.
 - Ordre des commits, PRESERVE / CHANGE / FORBIDDEN, tests et risques du plan v1.
 - Écarts avec la v1 :
-  - le test « 6 × 25 yd = 137,16 m » porte maintenant sur les nanomètres ;
-  - nouveaux tests : décimales par unité, annulation du changement d'unité à la fermeture du clavier, `resultDistanceUnit`, trace `partialMeasured`, `measurementSystem` → Métrique / Impérial.
+  - le test « 6 × 25 yd = 137,16 m » porte maintenant sur les micromètres ;
+  - nouveaux tests : décimales par unité, valeur convertie rouverte puis validée sans modification (longueur exacte conservée), annulation du changement d'unité à la fermeture du clavier, `resultDistanceUnit`, trace `partialMeasured`, `measurementSystem` → Métrique / Impérial.
 
 ### Signalé, hors lot
 
@@ -146,7 +148,7 @@ Collision de numéros : D-650 sur la recette (Valeurs saisies) contre D-650 à D
 - `distance?: { unit, measurement: GPS | MANUAL }` : présent si et seulement si le mode est DISTANCE.
 - `resultMeasure?: { kind: REPETITIONS } | { kind: DISTANCE, measurement }` : en Durée à l'objectif seulement.
 - Cible : `NUMBER.value` dans l'unité de l'exercice, décimale en DISTANCE seulement ; UNSET, 0 et FAILURE restent distincts.
-- Conversions en entiers, nanomètres : facteurs exacts, bornes exactes.
+- Conversions en entiers, micromètres (v3 ; nanomètres en v2) : facteurs exacts, bornes exactes.
 - Résultat : `distanceDone?: { value, unit, origin: GPS | MANUAL | CORRECTION, incomplete }` dans `payload_json`.
 - Profil : `distanceUnitSystem` (NULL = à initialiser) et `announceDistanceApproachEnabled` (1 par défaut).
 - Séance : clé `distanceApproach` du guidage.
