@@ -5182,7 +5182,10 @@ function Row({
   // la page de l'exercice libre (`rowFree`) — remplacé.]
   const compactRows = useContext(CompactRowsContext);
   const extraPadding = useContext(RowExtraPaddingContext);
-  const rowStyle = [styles.row, compactRows ? { minHeight: COMPACT_ROW_HEIGHT } : null, extraPadding > 0 ? { paddingVertical: extraPadding } : null];
+  // Recette du 08/12/2026 (Hermann : « j'ai demandé d'ajouter 2px à ce qui existait déjà ») : hauteur de ligne existante + 2 en haut et
+  // + 2 en bas, contenu centré — un remplissage à l'intérieur de la hauteur minimale ne changeait que les lignes à contrôle haut.
+  const baseRowHeight = compactRows ? COMPACT_ROW_HEIGHT : SHEET_ROW_MIN_HEIGHT;
+  const rowStyle = [styles.row, compactRows || extraPadding > 0 ? { minHeight: baseRowHeight + 2 * extraPadding } : null];
   const labelTextOnly = labelNode ?? (
     <Text
       style={[styles.label, longLabel ? styles.longLabel : null]}
