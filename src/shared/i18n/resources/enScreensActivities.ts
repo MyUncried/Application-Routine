@@ -357,7 +357,7 @@ export const enScreensActivities: Pick<FrResource["screens"], "activities" | "fo
       withLoad: "With weight",
       roundCount: "Number of rounds",
       supersetRounds: "Number of rounds", // Figma audit, 07/12/2026. [Before: "Circuit".]
-      timeCapSeconds: "Time cap",
+      timeCapSeconds: "Time cap (optional)",
       restBetweenRoundsSeconds: "Rest between rounds",
       // « Correction — For time : ajouter le mode d’exécution « En alternance » / « À la suite » » (FT-20 à FT-23) : For time « À la suite ».
       restBetweenSeriesSeconds: "Rest between sets",

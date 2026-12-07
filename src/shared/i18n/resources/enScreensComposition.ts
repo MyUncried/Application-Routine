@@ -78,6 +78,7 @@ export const enScreensComposition: Pick<FrResource["screens"], "composition"> = 
       movements: { one: "{count} movement", other: "{count} movements" },
       series: { one: "{count} set", other: "{count} sets" },
       buyIn: "Buy-in {prescription} + {movements}",
+      forTimeBuyIn: "Buy-in · {rounds} · {movements}",
       expandHint: "Expands the format in the list",
       collapseHint: "Collapses the format",
     },

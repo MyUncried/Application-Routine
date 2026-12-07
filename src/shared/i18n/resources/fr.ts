@@ -693,7 +693,8 @@ export const fr = {
         roundCount: "Nombre de tours",
         // Audit Figma du 07/12/2026 (Superset 13705:25289) : « Nombre de tours ». [Avant : « Circuit » (complément du 05/11) — remplacé.]
         supersetRounds: "Nombre de tours",
-        timeCapSeconds: "Temps limite",
+        // Audit Figma du 07/12/2026 (For time 13677:24309) ; Formats §11 « Temps limite optionnel ». [Avant : « Temps limite » — remplacé.]
+        timeCapSeconds: "Temps limite (optionnel)",
         restBetweenRoundsSeconds: "Repos entre les tours",
         // « Correction — For time : ajouter le mode d’exécution « En alternance » / « À la suite » » (FT-20 à FT-23) : For time « À la suite ».
         restBetweenSeriesSeconds: "Repos entre les séries",
@@ -915,6 +916,8 @@ export const fr = {
       formatCard: {
         rounds: { one: "{count} tour", other: "{count} tours" },
         movements: { one: "{count} mouvement", other: "{count} mouvements" },
+        // Audit Figma du 07/12/2026 (For time 13677:24309) : résumé d'un For time avec buy-in « Buy-in · 3 tours · 2 mouvements ».
+        forTimeBuyIn: "Buy-in · {rounds} · {movements}",
         // Audit Figma du 07/12/2026 (Progression 13844:24930) : résumé de la Progression « 3 séries · 2 mouvements ».
         series: { one: "{count} série", other: "{count} séries" },
         buyIn: "Buy-in {prescription} + {movements}",

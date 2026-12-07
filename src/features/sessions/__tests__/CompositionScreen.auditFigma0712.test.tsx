@@ -189,3 +189,34 @@ describe("Écran 15 — Format Progression déplié, séries variables / identiq
     expect(screen.getAllByText(/^Série [123]$/, hidden).length).toBe(3);
   });
 });
+
+describe("Écran 11 — Format For time déplié (13677:24309)", () => {
+  it("carte avec buy-in : « Buy-in · 3 tours · 2 mouvements » ; ligne « Temps limite (optionnel) »", async () => {
+    let n = 0;
+    const newId = () => `t${++n}`;
+    const answers = { ...initialAnswers("FOR_TIME"), buyIn: true };
+    const movements = ["b1", "l1", "l2"].map((id, at) => ({
+      exercise: exercise(id),
+      values: { ...initialMovementValues("FOR_TIME", answers, exercise(id)), volumes: [10] },
+      ...(at === 0 ? { buyIn: true as const } : {}),
+    }));
+    const draft = appendModelToDraft({ ...createEmptyDraft(), name: "Séance" } as SessionDraft, buildModelElements("FOR_TIME", answers, movements, newId), newId);
+    const cardId = structureCircuits(draft.structure!)[0]!.id;
+    render(
+      <TestSafeAreaProvider>
+        <ActivityDefinitionServiceContext.Provider value={activityDefinitionService}>
+          <ReferentialServiceContext.Provider value={referentialService}>
+            <DraftHost initial={draft}>
+              <CompositionScreen />
+            </DraftHost>
+          </ReferentialServiceContext.Provider>
+        </ActivityDefinitionServiceContext.Provider>
+      </TestSafeAreaProvider>,
+    );
+    await act(async () => undefined);
+    expect(screen.getByTestId(`composition-layout-circuit-${cardId}-format-card-summary`, hidden).props.children).toBe("Buy-in · 3 tours · 2 mouvements");
+    fireEvent.press(screen.getByTestId(`composition-layout-circuit-${cardId}-format-card-row`, hidden));
+    await act(async () => undefined);
+    expect(textsOf(screen.getByTestId("format-inline", hidden)).map((item) => item.text)).toContain("Temps limite (optionnel)");
+  });
+});

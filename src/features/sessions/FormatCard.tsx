@@ -33,6 +33,8 @@ export function formatCardSummary(model: FormatModelKey, circuit: StructureCircu
   const buyIns = circuit.exercises.filter((_, index) => roles[index] === "BUY_IN");
   const loopCount = circuit.exercises.length - buyIns.length - roles.filter((role) => role === "BUY_OUT").length;
   const movementsText = plural(t.movements, loopCount);
+  // Audit Figma du 07/12/2026 (For time 13677:24309) : For time avec buy-in — « Buy-in · N tours · M mouvements ». [Avant : « Buy-in {prescription} + … », modèle de l'AMRAP — remplacé pour le For time.]
+  if (buyIns[0] !== undefined && model === "FOR_TIME") return t.forTimeBuyIn.replace("{rounds}", plural(t.rounds, circuit.repeatCount)).replace("{movements}", movementsText);
   if (buyIns[0] !== undefined) return t.buyIn.replace("{prescription}", formatOccurrenceCardPrescription(buyIns[0])).replace("{movements}", movementsText);
   const parts: string[] = [];
   if (circuit.repeatCount > 1) parts.push(plural(t.rounds, circuit.repeatCount));
