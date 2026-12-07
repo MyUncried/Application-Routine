@@ -4853,7 +4853,7 @@ SESSION/ACTIVITY, statuts, source modifiée/supprimée, instantané conservé, a
 
 ### CE-UI-08 — Synthèse de Séance
 
-[Complété le 07/12/2026 — D-665 : la zone « Valeurs saisies » n'affiche que les valeurs saisies à la main (répétitions, distances sans GPS, cases d'une mesure GPS incomplète) ; la ligne « Gainage » (durée capturée) est retirée des écrans Figma ; sans valeur saisie, pas de zone.]
+[Complété le 07/12/2026 — D-665 : la zone « Valeurs saisies » n'affiche que les valeurs saisies à la main (répétitions, distances sans GPS, cases d'une mesure GPS incomplète) ; la ligne « Gainage » (durée capturée) est retirée des écrans Figma ; sans valeur saisie, pas de zone. Présentation (écran Figma « P-Synthèse de séance — Terminée — Valeurs par série », référence pour tous les états de fin) : sans titre de section ; colonnes Exercice (sans titre), « Cycle », « Série / Tour », « Valeur saisie » ; une ligne par valeur, dans l'ordre d'exécution ; cycle « C1 », série « S1 » ou tour de circuit « T1 », « — » hors cycle ; une valeur identique à la ligne précédente dans la même colonne et le même groupe n'est pas répétée (nom d'exercice, cycle, série ou tour) ; la case affiche la valeur avec son unité (« 10 rép. », « 400 m », « 2,45 km ») ; bloc centré verticalement entre les séparateurs.]
 
 **Complément Formats actif :** Tabata et 30/30 standards modifiables ; contraintes effectives des Formats spécialisés selon CE-FMT-04 et la référence du 02/11.
 
