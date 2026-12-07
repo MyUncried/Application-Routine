@@ -32,7 +32,7 @@ const t = strings.executionParameters.sheet;
 const hidden = { includeHiddenElements: true } as const;
 const get = (testID: string) => screen.getByTestId(testID, hidden);
 const query = (testID: string) => screen.queryByTestId(testID, hidden);
-const ORANGE = toVerifyColors.surface;
+const ORANGE = "#FFE0C2";
 
 function params(overrides: Partial<ExecutionParametersInput> = {}): ExecutionParametersInput {
   return {
@@ -135,7 +135,7 @@ describe("PRE-9 (01/11/2026, point 2) — bloc Récupération de Paramètres d'e
     const { onRecovery, onApply } = renderSheet({ recoverySeconds: null });
     expect(recoveryText()).toBe("—");
     // Recette du 04/12/2026 (Hermann, point 3) : « un trait horizontal sur fond orange […] optionnels et ne bloquent rien ».
-    expect(StyleSheet.flatten(get("execution-sheet-recovery").props.style)).toMatchObject({ backgroundColor: toVerifyColors.surface });
+    expect(StyleSheet.flatten(get("execution-sheet-recovery").props.style)).toMatchObject({ backgroundColor: "#FFE0C2" });
     validate();
     expect(onApply).toHaveBeenCalledTimes(1);
     expect(onRecovery).not.toHaveBeenCalled();

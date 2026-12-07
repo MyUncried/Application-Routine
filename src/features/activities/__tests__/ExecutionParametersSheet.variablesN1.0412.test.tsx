@@ -70,9 +70,9 @@ describe.each(["default", "inline"] as const)("Variables à 1 série identique (
     expect(rowCount()).toBe(2);
     expect(cellValue(1)).toBe("1′30″");
     expect(cellValue(1, "pause")).toBe("15″");
-    expect(cellBackground(targetID(1))).not.toBe(colors.dangerSurface);
+    expect(cellBackground(targetID(1))).not.toBe("#FFD6D3");
     expect(cellValue(2)).toBe("—");
-    expect(cellBackground(targetID(2))).toBe(colors.dangerSurface);
+    expect(cellBackground(targetID(2))).toBe("#FFD6D3");
   });
 
   it("retour en Identiques sans saisie : une seule série, valeurs de la première conservées", () => {
@@ -91,7 +91,7 @@ describe.each(["default", "inline"] as const)("Variables à 1 série identique (
     choose("VARIABLE");
     enterExecutionSheetCell(targetID(2), "45");
     expect(cellValue(2)).toBe("45″");
-    expect(cellBackground(targetID(2))).not.toBe(colors.dangerSurface);
+    expect(cellBackground(targetID(2))).not.toBe("#FFD6D3");
     choose("UNIFORM");
     if (presentation === "default") expect(seriesValue()).toBe("2 séries identiques");
     if (presentation === "default") fireEvent.press(screen.getByTestId("execution-sheet-validate"));

@@ -196,7 +196,7 @@ import {
 } from "@/shared/ui/SegmentedControl";
 import { TRANSIENT_NOTIFICATION_DURATION_MS } from "@/shared/ui/TransientNotification";
 import { colors, dimensions, fixedRadii, spacing, type } from "@/shared/ui/tokens";
-import { VALUE_FIELD_HEIGHT, VALUE_FIELD_RADIUS } from "@/shared/ui/valueField";
+import { VALUE_FIELD_HEIGHT, VALUE_FIELD_RADIUS, valueFieldColors } from "@/shared/ui/valueField";
 import { toVerifyColors } from "@/shared/ui/toVerifyColors";
 import { useHostScreenFocused } from "@/shared/ui/useHostScreenFocused";
 import { useReduceMotion } from "@/shared/ui/useReduceMotion";
@@ -3148,8 +3148,9 @@ export function ExecutionParametersSheet({
                 value: option,
                 // Audit Figma du 07/12/2026 (exercice libre 13543:24368) : « Autre · 4″ » dans l'exercice libre déplié (option élargie) ;
                 // feuille et formats inchangés (« 4″ », règle PRE-5).
-                label: advancedInline ? `${t.cadenceOptions.OTHER} · ${cadenceCustomLabel}` : cadenceCustomLabel,
-                ...(advancedInline ? { width: INLINE_OPTION_WIDTHS.wide } : {}),
+                // Recette du 08/12/2026 (Hermann : « Bouton "Autre" de la cadence : lorsqu'une valeur est renseignée ne pas changer la
+                // largeur du cadre (même largeur que pour Sans et 1") ») : valeur seule, largeur commune. [« Autre · 4″ » élargi — remplacé.]
+                label: cadenceCustomLabel,
                 accessibilityLabel: spokenDurations(`${t.cadenceOptions.OTHER}, ${cadenceCustomLabel}`),
               }
             : // Accessibilité (08/11/2026 au soir) : « 1″ » lu « 1 seconde ».
@@ -4585,6 +4586,8 @@ export function ExecutionParametersSheet({
                       !(formatLook && showVariableTable && !isTableFolded) ? (
                         <Separator />
                       ) : null}
+                      {/* Recette du 08/12/2026 (Hermann : « Remettre une ligne de séparation entre "Ajouter une série" et la ligne Charge »). */}
+                      {advancedInline && showVariableTable && !isTableFolded ? <Separator testID="execution-sheet-add-series-divider" /> : null}
                       {loadRow}
                     </>
                   )}
@@ -6436,7 +6439,7 @@ const styles = StyleSheet.create({
   // Valeur à renseigner : fond rouge léger, sans liseré (Q35, 2026-10-17 ; jeton
   // `color.dangerSurface`, #FFF1F0).
   valuePillInvalid: {
-    backgroundColor: colors.dangerSurface,
+    backgroundColor: valueFieldColors.toComplete,
   },
   // PRE-9 (ordre de Hermann du 01/11/2026, point 2 ; ch07 « Récupération de l'Exercice et défauts du
   // Profil ») : valeur initialisée depuis un défaut du Profil, avant le premier ✓ de l'Exercice — fond
@@ -6444,7 +6447,7 @@ const styles = StyleSheet.create({
   // l'état « Paramètre à vérifier » (`toVerifyColors.surface`) réutilisé : rendu choisi sans maquette,
   // texte inchangé ; à juger en recette.
   valuePillProfileDefault: {
-    backgroundColor: toVerifyColors.surface,
+    backgroundColor: valueFieldColors.toVerify,
   },
   valuePillText: {
     ...type.editableValue,

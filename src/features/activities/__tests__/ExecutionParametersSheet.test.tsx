@@ -619,13 +619,13 @@ describe("ExecutionParametersSheet — PRE-3", () => {
     expect(screen.queryByTestId("execution-sheet-message")).toBeNull();
     expect(screen.getByTestId("execution-sheet-table-row-2-target").props.accessibilityHint).toBe("Valeur à renseigner");
     expect(screen.getByTestId("execution-sheet-table-row-2-target").props.accessibilityLabel).toMatch(/2/);
-    // Décision Q35 (2026-10-17) : fond rouge léger #FFF1F0 (dangerSurface), sans liseré —
+    // Décision Q35 (2026-10-17) : fond rouge léger #FFD6D3 (dangerSurface), sans liseré —
     // remplace le contour figé de la recette 1 (A-02/A-07).
     const invalidCell = StyleSheet.flatten(screen.getByTestId("execution-sheet-table-row-2-target").props.style);
-    expect(invalidCell.backgroundColor).toBe("#FFF1F0");
+    expect(invalidCell.backgroundColor).toBe("#FFD6D3");
     expect(invalidCell.borderWidth).toBeUndefined();
     expect(invalidCell.borderColor).toBeUndefined();
-    expect(StyleSheet.flatten(screen.getByTestId("execution-sheet-table-row-1-target").props.style).backgroundColor).not.toBe("#FFF1F0");
+    expect(StyleSheet.flatten(screen.getByTestId("execution-sheet-table-row-1-target").props.style).backgroundColor).not.toBe("#FFD6D3");
     // PRE-4 story 2.1 (AC9, H10, H28) : jamais « 0 s ». D-433 : une Cible à renseigner ne
     // masque plus la ligne Durée de l'exercice — elle affiche « — », annoncée « données
     // manquantes » (rétablit l'attendu PRE-3 « total — »).
@@ -1674,7 +1674,7 @@ describe("ExecutionParametersSheet — PRE-4 story 3.1", () => {
       expect(pill.props.accessibilityHint).toBe("Valeur à renseigner");
       // Q35 : fond rouge léger, sans liseré.
       const pillStyle = StyleSheet.flatten(pill.props.style);
-      expect(pillStyle.backgroundColor).toBe("#FFF1F0");
+      expect(pillStyle.backgroundColor).toBe("#FFD6D3");
       expect(pillStyle.borderColor).toBeUndefined();
       expect(text("execution-sheet-target-value")).toBe("—");
     }));
@@ -2757,12 +2757,12 @@ describe("ExecutionParametersSheet — PRE-4 story 3.3", () => {
     expect(applied(onApply)).toMatchObject({ sideMode: "UNILATERAL", series: { pauseSeconds: 0 } });
   });
 
-  it("PRE4-3.3/AC10 — Mode à renseigner ou Cible commune « — » : ✓ indisponible, fond #FFF1F0 sans contour, aucun message ; Pause 0″ valide", () => {
+  it("PRE4-3.3/AC10 — Mode à renseigner ou Cible commune « — » : ✓ indisponible, fond #FFD6D3 sans contour, aucun message ; Pause 0″ valide", () => {
     const view = renderSheetView(creation());
     expect(screen.getByTestId("execution-sheet-validate").props.accessibilityState).toMatchObject({ disabled: true });
     chooseMode("Durée");
     const pill = styleOf("execution-sheet-target");
-    expect(pill.backgroundColor).toBe("#FFF1F0");
+    expect(pill.backgroundColor).toBe("#FFD6D3");
     expect(pill.borderWidth).toBeUndefined();
     expect(screen.queryByTestId("execution-sheet-message")).toBeNull();
     expect(screen.getByTestId("execution-sheet-validate").props.accessibilityState).toMatchObject({ disabled: true });
@@ -3020,7 +3020,7 @@ describe("ExecutionParametersSheet — PRE-4 story 3.4", () => {
       expect(shown()).toBe("00:00");
       closeExecutionSheetField(TARGET);
       expect(shown()).toBe("—");
-      expect(StyleSheet.flatten(screen.getByTestId(TARGET).props.style).backgroundColor).toBe("#FFF1F0");
+      expect(StyleSheet.flatten(screen.getByTestId(TARGET).props.style).backgroundColor).toBe("#FFD6D3");
       expect(sheetValidateDisabled()).toBe(true);
       enterExecutionSheetValue(TARGET, 60);
       expect(shown()).toBe("1′00″");
@@ -3071,7 +3071,7 @@ describe("ExecutionParametersSheet — PRE-4 story 3.4", () => {
       expect(sheetValidateDisabled()).toBe(false);
     }));
 
-  it("PRE4-3.4/AC10, PRE5-2.4/AC4 — ligne commune : à l’échec, ligne masquée (Condition d’arrêt « À l’échec ») ; « — » sur #FFF1F0 sans contour avec ✓ de la Feuille indisponible, ou la durée formatée ; aucun écran « Série à l’échec »", () =>
+  it("PRE4-3.4/AC10, PRE5-2.4/AC4 — ligne commune : à l’échec, ligne masquée (Condition d’arrêt « À l’échec ») ; « — » sur #FFD6D3 sans contour avec ✓ de la Feuille indisponible, ou la durée formatée ; aucun écran « Série à l’échec »", () =>
     withPlatform("ios", () => {
       const failure = renderSheetView(durationTarget(failureTarget()));
       expect(screen.queryByTestId("execution-sheet-row-target")).toBeNull();
@@ -3082,7 +3082,7 @@ describe("ExecutionParametersSheet — PRE-4 story 3.4", () => {
       const unset = renderSheetView(durationTarget(unsetTarget()));
       expect(shown()).toBe("—");
       const pill = StyleSheet.flatten(screen.getByTestId(TARGET).props.style);
-      expect(pill.backgroundColor).toBe("#FFF1F0");
+      expect(pill.backgroundColor).toBe("#FFD6D3");
       expect(pill.borderWidth).toBeUndefined();
       expect(sheetValidateDisabled()).toBe(true);
       unset.unmount();
@@ -3171,7 +3171,7 @@ describe("ExecutionParametersSheet — PRE-4 story 3.5", () => {
     withPlatform("ios", () => {
       renderSheet(repetitionsTarget(unsetTarget()));
       expect(shown()).toBe("—");
-      expect(StyleSheet.flatten(screen.getByTestId(TARGET).props.style).backgroundColor).toBe("#FFF1F0");
+      expect(StyleSheet.flatten(screen.getByTestId(TARGET).props.style).backgroundColor).toBe("#FFD6D3");
       expect(screen.getByTestId(TARGET).props.accessibilityHint).toBe("Valeur à renseigner");
       expect(sheetValidateDisabled()).toBe(true);
       openExecutionSheetField(TARGET);
@@ -3316,21 +3316,21 @@ describe("ExecutionParametersSheet — PRE-4 story 3.6 (Q44)", () => {
     expect(cellValue(2)).toBe("00:45");
   });
 
-  it("PRE4-3.6/AC4, PRE5-2.6/AC3, D-434 — cellules sans ± : Cible `FAILURE` ou `UNSET` réglée par la seule saisie de sa cellule ; `UNSET` sur #FFF1F0, annoncée « aucune valeur », « 00:00 » en saisie (« 0 » en Répétitions) ; le fond disparaît après la saisie", () => {
+  it("PRE4-3.6/AC4, PRE5-2.6/AC3, D-434 — cellules sans ± : Cible `FAILURE` ou `UNSET` réglée par la seule saisie de sa cellule ; `UNSET` sur #FFD6D3, annoncée « aucune valeur », « 00:00 » en saisie (« 0 » en Répétitions) ; le fond disparaît après la saisie", () => {
     const view = renderSheetView(variableSheet([["FAILURE", 10], [null, 20]]));
     for (const row of [1, 2]) {
       expect(screen.queryByTestId(`${targetID(row)}-increment`, hidden)).toBeNull();
       expect(screen.queryByTestId(`${targetID(row)}-decrement`, hidden)).toBeNull();
     }
     expect(cellValue(1)).toBe("à l’échec");
-    expect(cellBackground(targetID(2))).toBe("#FFF1F0");
+    expect(cellBackground(targetID(2))).toBe("#FFD6D3");
     expect(screen.getByTestId(targetID(2)).props.accessibilityValue).toEqual({ text: "aucune valeur" });
     openCell(2);
     expect(cellValue(2)).toBe("00:00");
     typeInExecutionSheetCell(targetID(2), "1");
     closeCell(2);
     expect(cellValue(2)).toBe("1″");
-    expect(cellBackground(targetID(2))).not.toBe("#FFF1F0");
+    expect(cellBackground(targetID(2))).not.toBe("#FFD6D3");
     view.unmount();
 
     renderSheet(variableSheet([[null, 10], [4, 20]], "REPETITIONS"));
@@ -3341,13 +3341,13 @@ describe("ExecutionParametersSheet — PRE-4 story 3.6 (Q44)", () => {
     expect(cellValue(1)).toBe("1 rép.");
   });
 
-  it("PRE4-3.6/AC7 — Cible `UNSET` après un changement de Mode : fond #FFF1F0 sans contour, ✓ indisponible, aucun message, déplié ou replié ; jamais convertie en échec", () => {
+  it("PRE4-3.6/AC7 — Cible `UNSET` après un changement de Mode : fond #FFD6D3 sans contour, ✓ indisponible, aucun message, déplié ou replié ; jamais convertie en échec", () => {
     const { onApply } = renderSheet(variableSheet([[30, 10], [45, 20]]));
     chooseMode("Répétitions");
     for (const row of [1, 2]) {
       expect(cellValue(row)).toBe("—");
       const style = StyleSheet.flatten(screen.getByTestId(targetID(row)).props.style);
-      expect(style.backgroundColor).toBe("#FFF1F0");
+      expect(style.backgroundColor).toBe("#FFD6D3");
       expect(style.borderWidth).toBeUndefined();
     }
     expect(sheetValidateDisabled()).toBe(true);
@@ -4669,7 +4669,7 @@ describe("ExecutionParametersSheet — PRE-5 story 2.4", () => {
     expect(screen.getByTestId("execution-sheet-validate").props.accessibilityState).toMatchObject({ disabled: false });
     fireEvent.press(screen.getByTestId(`${STOP_CONTROL}-TARGET`));
     expect(text("execution-sheet-target-value")).toBe("—");
-    expect(StyleSheet.flatten(screen.getByTestId("execution-sheet-target").props.style).backgroundColor).toBe("#FFF1F0");
+    expect(StyleSheet.flatten(screen.getByTestId("execution-sheet-target").props.style).backgroundColor).toBe("#FFD6D3");
     expect(screen.getByTestId("execution-sheet-validate").props.accessibilityState).toMatchObject({ disabled: true });
   });
 
@@ -5038,10 +5038,10 @@ describe("ExecutionParametersSheet — PRE-5 story 2.2", () => {
     expect(screen.queryByTestId("execution-sheet-load-control-WITH-invalid-frame", { includeHiddenElements: true })).toBeNull();
     focus(UNIFORM);
     expect(shown(UNIFORM)).toBe("");
-    expect(styleOf(UNIFORM).backgroundColor).toBe(colors.dangerSurface);
+    expect(styleOf(UNIFORM).backgroundColor).toBe("#FFD6D3");
     expect(get(UNIFORM).props.accessibilityState).toMatchObject({ selected: true });
     type(UNIFORM, "0");
-    expect(styleOf(UNIFORM).backgroundColor).toBe(colors.dangerSurface);
+    expect(styleOf(UNIFORM).backgroundColor).toBe("#FFD6D3");
     type(UNIFORM, "⌫");
     type(UNIFORM, "1,3");
     expect(shown(UNIFORM)).toBe("1,3");
@@ -6046,7 +6046,7 @@ describe("ExecutionParametersSheet — PRE-5 story 2.7", () => {
       fontFamily: "Inter_600SemiBold",
       color: colors.primary,
     });
-    expect(styleOf(UNIFORM).backgroundColor).toBe(colors.dangerSurface);
+    expect(styleOf(UNIFORM).backgroundColor).toBe("#FFD6D3");
     // Recette du 16/11/2026 (mq-charge-rouge) : fond rouge sans liseré. [Cadre rouge de l’option — remplacé.]
     expect(screen.queryByTestId(`${LOAD_CONTROL}-WITH-invalid-frame`, { includeHiddenElements: true })).toBeNull();
     expect(styleOf(UNIFORM).minWidth).toBeUndefined();
@@ -6661,13 +6661,13 @@ describe("ExecutionParametersSheet — D-434 (saisie au clavier des cellules)", 
     });
   });
 
-  it("QD-434-4 : cellule vidée par Retour arrière → Pause 0″ ; Cible « — » à renseigner (#FFF1F0), ✓ indisponible", () => {
+  it("QD-434-4 : cellule vidée par Retour arrière → Pause 0″ ; Cible « — » à renseigner (#FFD6D3), ✓ indisponible", () => {
     renderSheet(variable([[numberTarget(45), 20], [numberTarget(30), 10]]));
     enterExecutionSheetCell(pause(1), CELL_BACKSPACE.repeat(4));
     expect(shown(pause(1))).toBe("0″");
     enterExecutionSheetCell(target(1), CELL_BACKSPACE.repeat(4));
     expect(shown(target(1))).toBe("—");
-    expect(styleOf(target(1)).backgroundColor).toBe("#FFF1F0");
+    expect(styleOf(target(1)).backgroundColor).toBe("#FFD6D3");
     expect(get("execution-sheet-validate").props.accessibilityState).toMatchObject({ disabled: true });
   });
 

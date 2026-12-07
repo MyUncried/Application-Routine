@@ -6,6 +6,7 @@ import { nextGridValue, previousGridValue } from "@/domain/preferences/Profile";
 import { strings } from "@/shared/i18n";
 import { KodjoIcon } from "@/shared/ui/KodjoIcon";
 import { colors, fixedRadii, minTouchTarget, spacing, type } from "@/shared/ui/tokens";
+import { valueFieldColors } from "@/shared/ui/valueField";
 import { FadeText } from "@/shared/ui/Fade";
 
 /**
@@ -670,7 +671,7 @@ const styles = StyleSheet.create({
   // 2026-10-17, recette iPhone PRE-4 ; remplace le contour figé #FF8D28 de la recette 1,
   // A-02/A-07). Jeton existant `color.dangerSurface` (#FFF1F0, ch. 12).
   controlsInvalid: {
-    backgroundColor: colors.dangerSurface,
+    backgroundColor: valueFieldColors.toComplete,
   },
   controls: {
     flexDirection: "row",

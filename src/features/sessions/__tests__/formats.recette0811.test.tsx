@@ -181,7 +181,7 @@ describe("tableau « séries en colonnes » (A) — EMOM", () => {
     expect(StyleSheet.flatten(name.props.style)).toMatchObject({ fontFamily: "Inter_400Regular", fontSize: 13, lineHeight: 16, color: "#141414" });
   });
 
-  it("cellules de 44 × 24 sans fond, durées M′SS″ ; cellule vide « — » rouge (#D92D20) sur #FFF1F0", () => {
+  it("cellules de 44 × 24 sans fond, durées M′SS″ ; cellule vide « — » rouge (#D92D20) sur #FFD6D3", () => {
     render2(false);
     const filled = screen.getByTestId("format-emom-1-0-reps");
     expect(filled.props.value).toBe("22′39″");
@@ -190,7 +190,7 @@ describe("tableau « séries en colonnes » (A) — EMOM", () => {
     expect(empty.props.value).toBe("");
     expect(empty.props.placeholder).toBe("—");
     expect(empty.props.placeholderTextColor).toBe("#D92D20");
-    expect(StyleSheet.flatten(empty.props.style)).toMatchObject({ width: 44, backgroundColor: "#FFF1F0" });
+    expect(StyleSheet.flatten(empty.props.style)).toMatchObject({ width: 44, backgroundColor: "#FFD6D3" });
   });
 
   // b-emom-table (Hermann, 08/11/2026) : « Mesurer une bonne fois pour toute cet écart et arrêter d'en changer à chaque fois. »

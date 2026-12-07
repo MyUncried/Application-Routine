@@ -6,6 +6,7 @@ import { fieldFocusTokens } from "@/shared/ui/fieldFocus";
 import { KodjoIcon } from "@/shared/ui/KodjoIcon";
 import { UNSELECTED_OPACITY } from "@/shared/ui/opacity";
 import { colors, dimensions, fixedRadii, spacing, type } from "@/shared/ui/tokens";
+import { valueFieldColors } from "@/shared/ui/valueField";
 
 /**
  * PRE-5 story 2.6 (AD-27, FR-4, FR-29, UX-DR3) — briques partagées des tableaux de la
@@ -670,7 +671,7 @@ const styles = StyleSheet.create({
   },
   // Valeur à renseigner : fond rouge léger, sans liseré (Q35 ; jeton `color.dangerSurface`, #FFF1F0).
   cellInvalid: {
-    backgroundColor: colors.dangerSurface,
+    backgroundColor: valueFieldColors.toComplete,
   },
   cellValue: {
     ...type.editableValue,

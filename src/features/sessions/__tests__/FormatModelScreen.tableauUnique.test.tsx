@@ -394,7 +394,7 @@ describe("Formats à tableau — écran unique, sans questionnaire (décision de
     await inSheet(0, () => {
       const increment = screen.getByTestId("execution-sheet-format-increment", { includeHiddenElements: true });
       expect(within(increment).getByText("—")).toBeTruthy();
-      expect(StyleSheet.flatten(increment.props.style).backgroundColor).toBe(colors.dangerSurface);
+      expect(StyleSheet.flatten(increment.props.style).backgroundColor).toBe("#FFD6D3");
       expect(screen.getByTestId("execution-sheet-validate").props.accessibilityState).toMatchObject({ disabled: true });
       enterExecutionSheetValue("execution-sheet-format-increment", 1, "integer");
     });

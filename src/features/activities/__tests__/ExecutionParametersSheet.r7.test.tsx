@@ -87,7 +87,7 @@ describe("R-7 — Feuille des paramètres", () => {
     const expected = computeIntrinsicDuration(params()).seconds!;
     expect(totalText()).toBe(formatPhraseDuration(expected));
     expect(shownDuration(2)).toBe(t.unset);
-    expect(styleOf(duration(2)).backgroundColor).toBe(colors.dangerSurface);
+    expect(styleOf(duration(2)).backgroundColor).toBe("#FFD6D3");
     expect(validateDisabled()).toBe(true);
     fireEvent.press(get("execution-sheet-validate"));
     expect(onApply).not.toHaveBeenCalled();
@@ -108,7 +108,7 @@ describe("R-7 — Feuille des paramètres", () => {
     expect(validateDisabled()).toBe(false);
     enterDuration(1, "0000");
     expect(shownDuration(1)).toBe(formatPhraseDuration(0));
-    expect(styleOf(duration(1)).backgroundColor).toBe(colors.dangerSurface);
+    expect(styleOf(duration(1)).backgroundColor).toBe("#FFD6D3");
     expect(validateDisabled()).toBe(true);
     fireEvent.press(get("execution-sheet-validate"));
     expect(onApply).not.toHaveBeenCalled();
@@ -151,6 +151,6 @@ describe("R-7 — Feuille des paramètres", () => {
     ]);
     renderSheet(transferred);
     expect([shownDuration(1), shownDuration(2), shownDuration(3)]).toEqual(["5″", "2″", t.unset]);
-    expect(styleOf(duration(3)).backgroundColor).toBe(colors.dangerSurface);
+    expect(styleOf(duration(3)).backgroundColor).toBe("#FFD6D3");
   });
 });

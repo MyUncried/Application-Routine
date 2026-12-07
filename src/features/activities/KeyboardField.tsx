@@ -13,6 +13,7 @@ import { TABLE_CELL_ACTIVE_BACKGROUND } from "@/features/activities/sheetTable";
 import { FieldFocusFrame, fieldFocusTokens, fieldFocusTransform, useFieldFocusScale } from "@/shared/ui/fieldFocus";
 import { toVerifyColors } from "@/shared/ui/toVerifyColors";
 import { colors } from "@/shared/ui/tokens";
+import { valueFieldColors } from "@/shared/ui/valueField";
 
 /**
  * PRE-5 story 2.2 (AD-26, FR-23 à FR-25, FR-6 composant) — champ clavier UNIQUE de la
@@ -335,11 +336,11 @@ const styles = StyleSheet.create({
   },
   // Valeur à renseigner : fond rouge léger (Q35 ; jeton `color.dangerSurface`, #FFF1F0).
   invalid: {
-    backgroundColor: colors.dangerSurface,
+    backgroundColor: valueFieldColors.toComplete,
   },
   // PRE-9, recette iPhone n° 2 (constat e) : valeur « à vérifier », fond orange pâle (rendu choisi).
   toVerify: {
-    backgroundColor: toVerifyColors.surface,
+    backgroundColor: valueFieldColors.toVerify,
   },
   // [Recette iPhone du 26/11/2026 (soir) : `grownFrame` (liseré de 1, couleur primaire) — déplacé le 27/11/2026 (matin) dans le
   // standard unique du focus (`FieldFocusFrame`, `fieldFocusTokens`).]
