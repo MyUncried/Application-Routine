@@ -66,7 +66,8 @@ Aucune correction n'est faite tant que la cause n'est pas observée : une remise
 
 - Point 2 : voir ci-dessus.
 - Point 1 : la carte de format est reconnue par son `originModel` (critère de l'écran) ; un ancien Circuit porteur sans modèle d'origine (sans carte de format affichée) n'est pas concerné. Le Superset (`originModel` SUPERSET) est un format : un exercice libre n'y entre plus et un membre n'en sort plus (attendus du 08/11 annotés).
-- Point 6 : les répétitions de séries validées sans saisie (pointillés, constat h du 01/12) restent affichées (question posée dans le rapport D-665).
+  - Réponses de Hermann du 07/12/2026, consignées dans D-649 : Superset — « oui, c'est un format comme un autre. » (rien à changer) ; anciens circuits For time / AMRAP sans modèle d'origine — « non, ce ne sont que des données de test. » (rien à changer).
+- Point 6 : [les répétitions de séries validées sans saisie restaient affichées — tranché le 07/12/2026 :] réponse de Hermann « les retirer de la zone. » — D-650, commit `a471fbaf2` (voir le rapport D-665).
 
 ## Vérifications restant à effectuer sur appareil réel
 

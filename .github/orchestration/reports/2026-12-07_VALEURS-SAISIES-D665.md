@@ -46,9 +46,17 @@ Cas de recette 1 à 6 ; tests Jest des cas 1 à 4 et 6 ; classe A de la synchron
 - Les séries de répétitions **validées** (Suivant, + Tour, Succès), affichées en pointillés non modifiables depuis le constat h du 01/12, restent affichées : la demande ne cite que les durées comme « plus affichées », et le cas 1 attend la ligne de l'exercice en répétitions. Voir question ci-dessous.
 - Cas 5, partie historique : l'écriture en base de la valeur corrigée n'est pas retestée ici (chemin `seriesRepetitionWrites` → `finalizeExecution` inchangé, couvert par `endSession.repetitionsDone.test.tsx`).
 
-## Question pour Hermann
+## Question pour Hermann (tranchée le 07/12/2026, D-650)
 
-- D-665 dit « répétitions déclarées (préremplies avec la cible, modifiables) ». Les séries de répétitions validées sans saisie (Suivant, + Tour) sont aujourd'hui en pointillés, non modifiables (constat h du 01/12). Faut-il les garder ainsi, les rendre modifiables, ou les retirer de la zone ? Rien n'a été changé pour elles.
+- Réponse de Hermann : « les retirer de la zone. » — appliquée par `a471fbaf2` (voir « Complément D-650 » ci-dessous).
+- Question d'origine : D-665 dit « répétitions déclarées (préremplies avec la cible, modifiables) ». Les séries de répétitions validées sans saisie (Suivant, + Tour) sont aujourd'hui en pointillés, non modifiables (constat h du 01/12). Faut-il les garder ainsi, les rendre modifiables, ou les retirer de la zone ? Rien n'a été changé pour elles.
+
+## Complément D-650 (07/12/2026)
+
+- **Règle** : la zone « Valeurs saisies » n'affiche que les séries saisies à la main (`isEditableCell`) ; une série validée sans saisie (Suivant, + Tour, Succès) n'y apparaît plus : case vide dans la ligne d'un exercice qui a une saisie (chaque colonne garde sa série), pas de ligne pour un exercice sans saisie, zone absente sans aucune ligne. Enregistrement inchangé.
+- **Code** : `enteredValues` (`src/features/execution/endSession.ts`) — commit `a471fbaf2`.
+- **Tests** : nouveau test « D-650 — série validée sans saisie… » (`endSession.d665.test.tsx`) ; attendus annotés et datés dans `endSession.d578`, `endSession.d665`, `endSession.repetitionsDone`, `endSession.forTimeValeurs`, `ExecutionScreen.amrapRemarques`, `ExecutionScreen.emom.pre11`. `npx jest --maxWorkers=2 src/features/execution` : 252 tests, PASS ; `npx tsc --noEmit -p .` : aucune erreur.
+- **Synchronisation code / documentation** : classe B — registre ch07, D-650 ajoutée après D-649 (question et réponse citées, précise D-665) ; D-631 (1) de cette branche annotée « Remplacé le 07/12/2026 par D-650 ». La règle D-665 elle-même reste sur `docs/distance-gps-20261207` (non fusionnée) : D-650 est à reporter à côté de D-665 lors de l'intégration documentaire.
 
 ## Éléments non corrigés ou hors périmètre
 
