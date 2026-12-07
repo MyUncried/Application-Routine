@@ -57,6 +57,7 @@ export type CompositionSummaryFacts = {
  * PRE-6 story 7.8 (D-443, « Durée de la Séance ») : pas d'arrondi (15 s) de la durée de la Séance
  * affichée dans la zone de contexte.
  */
+/** [Tranche de 15 s de la durée affichée — sans effet depuis la décision du 07/12/2026 (valeur exacte).] */
 export const SESSION_DURATION_ROUNDING_SECONDS = 15;
 
 /**
@@ -64,6 +65,7 @@ export const SESSION_DURATION_ROUNDING_SECONDS = 15;
  * TOUTES les occurrences, développées selon la nature du Circuit (`computeStructuredSessionDuration`,
  * autorité unique du Domaine), sans Compte à rebours initial ni Fin de séance.
  *
+ * [D-647, 07/12/2026 : valeur exacte, sans tranche de 15 s ni « ≈ » d'une durée exacte — remplace l'estimation ci-dessous.]
  * PRE-6 story 7.8 (D-443, remplace l'arrondi à la minute supérieure de cet affichage) : une
  * ESTIMATION arrondie aux 15 secondes les plus proches (`Math.round`, une demi-tranche monte),
  * précédée de « ≥ » si un travail est inconnu (borne minimale) et de « ≈ » sinon — même règle de
@@ -125,7 +127,7 @@ function formatSessionDurationResult(duration: SessionDurationResult): string {
 }
 
 /**
- * Story 7.8 : estimation par tranches de 15 s (voir `formatCompositionSessionDuration`).
+ * [Story 7.8 : estimation par tranches de 15 s — remplacé le 07/12/2026 par D-647 : valeur exacte, voir le corps de la fonction.]
  * - « ≈ » (exacte ou estimée) : tranche la plus proche (`Math.round`) ; une durée positive ne
  *   s'affiche jamais « ≈ 0 s » (au moins une tranche, 15 s).
  * - « ≥ » (borne minimale) : tranche inférieure (`Math.floor`), pour que le minimum affiché reste
@@ -133,16 +135,18 @@ function formatSessionDurationResult(duration: SessionDurationResult): string {
  * - Séance vide (exactement 0) : « 0 s », sans préfixe. Durée non finie : traitée comme 0.
  */
 export function formatSessionDurationEstimate(duration: SessionDurationResult): string {
+  // Décision de Hermann du 07/12/2026 (« Pas d'arrondi, la valeur exacte partout ») : valeur exacte, sans tranche de 15 s ;
+  // « ≥ » si un travail est inconnu, « ≈ » si une contribution est estimée, aucun symbole si la durée est exacte.
+  // [Story 7.8, D-443 : tranches de 15 s (`Math.floor` pour « ≥ », `Math.round` sinon) et « ≈ » sur toute durée positive — remplacé.]
   const seconds = Number.isFinite(duration.seconds) ? Math.max(0, duration.seconds) : 0;
   const { estimatedPrefix, lowerBoundPrefix } = strings.shared.durationNature;
-  const step = SESSION_DURATION_ROUNDING_SECONDS;
   if (duration.kind === "lowerBound") {
-    return `${lowerBoundPrefix}${formatPhraseDuration(Math.floor(seconds / step) * step)}`;
+    return `${lowerBoundPrefix}${formatPhraseDuration(seconds)}`;
   }
-  if (seconds === 0) {
-    return formatPhraseDuration(0);
+  if (seconds === 0 || duration.kind === "exact") {
+    return formatPhraseDuration(seconds);
   }
-  return `${estimatedPrefix}${formatPhraseDuration(Math.max(step, Math.round(seconds / step) * step))}`;
+  return `${estimatedPrefix}${formatPhraseDuration(seconds)}`;
 }
 
 /** Story 7.8 : valeur d'une borne de séance, en secondes seulement, bornée à 0..60 (« 45 s »). */

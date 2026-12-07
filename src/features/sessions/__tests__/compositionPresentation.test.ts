@@ -305,7 +305,8 @@ describe("formatCompositionSessionDuration (PRE-6 story 2.1)", () => {
       { ...createExerciseDraft("after"), structuralPosition: "AFTER_TOUR", executionParameters: durationParameters(60) },
     ];
     // 60 + 60 × 3 + 60 = 300 s → « ≈ 5 min » (story 7.8 : estimation arrondie aux 15 s).
-    expect(formatCompositionSessionDuration({ exercises, tourRepeatCount: 3 })).toBe("≈ 5′00″");
+    // D-647 (Hermann, 07/12/2026 : « Pas d'arrondi, la valeur exacte partout ») : valeur exacte, sans « ≈ » pour une durée exacte. [Avant : "≈ 5′00″" — remplacé.]
+    expect(formatCompositionSessionDuration({ exercises, tourRepeatCount: 3 })).toBe("5′00″");
   });
 
   it("PRE6-2.1 — une cible À l'échec donne une borne minimale « ≥ … »", () => {
@@ -321,10 +322,9 @@ describe("formatCompositionSessionDuration (PRE-6 story 2.1)", () => {
     expect(formatCompositionSessionDuration({ exercises, tourRepeatCount: 2, circuitNature: "TOURS" })).not.toBe(
       formatCompositionSessionDuration({ exercises, tourRepeatCount: 1, circuitNature: "TOURS" }),
     );
-    expect(formatCompositionSessionDuration({ exercises, tourRepeatCount: 2, circuitNature: "SERIES" })).toMatch(/^≈ /u);
-    // Revue 7.8 : valeurs exactes (Séries ≠ Tours).
-    expect(formatCompositionSessionDuration({ exercises, tourRepeatCount: 2, circuitNature: "TOURS" })).toBe("≈ 6′00″");
-    expect(formatCompositionSessionDuration({ exercises, tourRepeatCount: 2, circuitNature: "SERIES" })).toBe("≈ 2′00″");
+    // D-647 (Hermann, 07/12/2026 : « Pas d'arrondi, la valeur exacte partout ») : durée exacte, sans « ≈ ». [Avant : `toMatch(/^≈ /u)`, "≈ 6′00″", "≈ 2′00″" — remplacé.]
+    expect(formatCompositionSessionDuration({ exercises, tourRepeatCount: 2, circuitNature: "TOURS" })).toBe("6′00″");
+    expect(formatCompositionSessionDuration({ exercises, tourRepeatCount: 2, circuitNature: "SERIES" })).toBe("2′00″");
   });
 });
 
@@ -540,14 +540,14 @@ describe("PRE-4 story 2.4 — durées et résumés des cartes", () => {
       formatCompositionSessionDuration({
         exercises: [{ ...inTourExercise("e"), postActivityRecoverySeconds: 0, executionParameters: durationParameters(55, 3, 0) }],
       }),
-    ).toBe("≈ 2′45″");
-    // exact : 2 × 60 s = 120 s → « ≈ 2 min ».
+    ).toBe("2′45″"); // D-647 (Hermann, 07/12/2026 : « Pas d'arrondi, la valeur exacte partout »). [Avant : "≈ 2′45″".]
+    // exact : 2 × 60 s = 120 s.
     expect(
       formatCompositionSessionDuration({
         exercises: [{ ...inTourExercise("e"), postActivityRecoverySeconds: 0, executionParameters: durationParameters(60, 2, 0) }],
       }),
-    ).toBe("≈ 2′00″");
-    // estimé : 2 × 13 rép. × 4 s = 104 s → 105 s, « ≈ 1 min 45 s ».
+    ).toBe("2′00″"); // D-647. [Avant : "≈ 2′00″".]
+    // estimé : 2 × 13 rép. × 4 s = 104 s.
     expect(
       formatCompositionSessionDuration({
         exercises: [
@@ -558,7 +558,7 @@ describe("PRE-4 story 2.4 — durées et résumés des cartes", () => {
           },
         ],
       }),
-    ).toBe("≈ 1′45″");
+    ).toBe("≈ 1′44″"); // D-647. [Avant : "≈ 1′45″" (tranche de 15 s).]
   });
 
   it("PRE4-2.4/AC5 — la ligne Exercice de Composition n’acquiert aucune durée propre (Q4)", () => {
@@ -899,21 +899,22 @@ describe("resolveOccurrenceCategory (PRE-6 story 2.2)", () => {
 describe("formatSessionDurationEstimate / formatBoundarySecondsValue (PRE-6 story 7.8)", () => {
   it.each([
     [{ kind: "exact", seconds: 0 }, "0″"],
-    [{ kind: "exact", seconds: 45 }, "≈ 45″"],
-    [{ kind: "exact", seconds: 52 }, "≈ 45″"],
-    [{ kind: "exact", seconds: 53 }, "≈ 1′00″"],
-    [{ kind: "exact", seconds: 7.5 }, "≈ 15″"],
-    [{ kind: "exact", seconds: 734 }, "≈ 12′15″"],
-    [{ kind: "exact", seconds: 180 }, "≈ 3′00″"],
-    [{ kind: "estimated", seconds: 104 }, "≈ 1′45″"],
+    // D-647 (Hermann, 07/12/2026 : « Pas d'arrondi, la valeur exacte partout ») : valeur exacte ; « ≈ » seulement si estimée, « ≥ » si borne minimale. [Avant : tranches de 15 s — « ≈ 45″ » (45, 52),
+    // « ≈ 1′00″ » (53), « ≈ 15″ » (7,5 ; 5 ; estimé 7), « ≈ 12′15″ » (734), « ≈ 3′00″ » (180), « ≈ 1′45″ » (estimé 104),
+    // « ≥ 1′30″ » (97, 104) — remplacé.]
+    [{ kind: "exact", seconds: 45 }, "45″"],
+    [{ kind: "exact", seconds: 52 }, "52″"],
+    [{ kind: "exact", seconds: 53 }, "53″"],
+    [{ kind: "exact", seconds: 7.5 }, "8″"],
+    [{ kind: "exact", seconds: 734 }, "12′14″"],
+    [{ kind: "exact", seconds: 180 }, "3′00″"],
+    [{ kind: "estimated", seconds: 104 }, "≈ 1′44″"],
     [{ kind: "lowerBound", seconds: 0 }, "≥ 0″"],
-    // Revue 7.8 : « ≥ » prend la tranche inférieure (le minimum affiché reste vrai).
-    [{ kind: "lowerBound", seconds: 97 }, "≥ 1′30″"],
-    [{ kind: "lowerBound", seconds: 104 }, "≥ 1′30″"],
+    [{ kind: "lowerBound", seconds: 97 }, "≥ 1′37″"],
+    [{ kind: "lowerBound", seconds: 104 }, "≥ 1′44″"],
     [{ kind: "lowerBound", seconds: 105 }, "≥ 1′45″"],
-    // Revue 7.8 : une durée positive n'affiche jamais « ≈ 0 s ».
-    [{ kind: "exact", seconds: 5 }, "≈ 15″"],
-    [{ kind: "estimated", seconds: 7 }, "≈ 15″"],
+    [{ kind: "exact", seconds: 5 }, "5″"],
+    [{ kind: "estimated", seconds: 7 }, "≈ 7″"],
     [{ kind: "exact", seconds: Number.NaN }, "0″"],
     [{ kind: "lowerBound", seconds: 210 }, "≥ 3′30″"],
   ] as [SessionDurationResult, string][])("%o → « %s »", (duration, expected) => {

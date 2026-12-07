@@ -80,7 +80,7 @@ export function resolveRichLayout(draft: Pick<SessionDraft, "structure" | "exerc
  * Durée affichée d'une partie de la disposition (Circuit, Cycle, Séance entière) : calcul de la
  * structure (`computeStructureDuration` : un Circuit développe ses Exercices selon sa nature et N ;
  * un Cycle multiplie ses Exercices directs et ses Circuits, RM-252), formateur de la Séance
- * (`formatSessionDurationEstimate`, « ≈ » / « ≥ », tranches de 15 s) — même convention que la durée
+ * (`formatSessionDurationEstimate`, « ≈ » / « ≥ », valeur exacte depuis D-647 [tranches de 15 s — remplacé le 07/12/2026]) — même convention que la durée
  * du Circuit de B.1a ; l'arrondi du Cycle reste à qualifier (COMP §4, ARB-11, B.7).
  */
 export function formatLayoutDuration(elements: readonly ResolvedLayoutElement[]): string {

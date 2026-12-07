@@ -1228,8 +1228,8 @@ describe("CompositionScreen — Phase 2 Shell Foundation (CMP-01/02/03/04/05/06,
       { ...createExerciseDraft("ex-1"), name: "Gainage", executionParameters: durationParameters(45), structuralPosition: "IN_TOUR" },
     ]);
 
-    expect(screen.getByTestId("composition-circuit-header-duration", { includeHiddenElements: true }).props.children).toBe("≈ 45″");
-    expect(screen.getByTestId("composition-session-duration").props.children).toBe("≈ 45″");
+    expect(screen.getByTestId("composition-circuit-header-duration", { includeHiddenElements: true }).props.children).toBe("45″"); // D-647 (07/12/2026, valeur exacte). [Avant : "≈ 45″".]
+    expect(screen.getByTestId("composition-session-duration").props.children).toBe("45″"); // D-647 (07/12/2026, valeur exacte). [Avant : "≈ 45″".]
   });
 
   it("REWORK13 (R13-02) — confirming Compte à rebours initial or Fin de séance updates only their own card, never the session duration", () => {
@@ -1238,7 +1238,7 @@ describe("CompositionScreen — Phase 2 Shell Foundation (CMP-01/02/03/04/05/06,
     ]);
 
     const sessionBefore = screen.getByTestId("composition-session-duration").props.children;
-    expect(sessionBefore).toBe("≈ 45″");
+    expect(sessionBefore).toBe("45″"); // D-647 (07/12/2026, valeur exacte). [Avant : "≈ 45″".]
 
     // Compte à rebours initial : ouvre, change, confirme.
     fireEvent.press(screen.getByLabelText(composition.countdown.label));
@@ -1265,7 +1265,7 @@ describe("CompositionScreen — Phase 2 Shell Foundation (CMP-01/02/03/04/05/06,
     ]);
 
     // 45 + 30 = 75 s → « ≈ 1 min 15 s ».
-    expect(screen.getByTestId("composition-session-duration").props.children).toBe("≈ 1′15″");
+    expect(screen.getByTestId("composition-session-duration").props.children).toBe("1′15″"); // D-647 (07/12/2026, valeur exacte). [Avant : "≈ 1′15″".]
   });
 
   // PRE-6 story 2.1 (Figma `8328:28636`) : borne = repère, libellé, pastille de valeur à droite
@@ -3798,24 +3798,24 @@ describe("CompositionScreen — recalcul immédiat de la durée du Circuit (T02-
     ]);
 
     // Hors Tour : `600 + 600` comptés une seule fois, plus le Circuit `60 × 1`.
-    expect(sessionDuration()).toBe("≈ 21′00″");
+    expect(sessionDuration()).toBe("21′00″"); // D-647 (07/12/2026, valeur exacte). [Avant : "≈ 21′00″".]
 
     setCircuitCountWithStepper(3);
 
     // Seule la zone `IN_TOUR` est développée : `1 200 + 60 × 3 = 23 min`.
-    expect(sessionDuration()).toBe("≈ 23′00″");
+    expect(sessionDuration()).toBe("23′00″"); // D-647 (07/12/2026, valeur exacte). [Avant : "≈ 23′00″".]
     // PRE-9 B.1a (D-451, complément du 28/10, remplace la clause de D-443) : durée du Circuit seul.
-    expect(screen.getByTestId("composition-circuit-header-duration", { includeHiddenElements: true }).props.children).toBe("≈ 3′00″");
+    expect(screen.getByTestId("composition-circuit-header-duration", { includeHiddenElements: true }).props.children).toBe("3′00″"); // D-647 (07/12/2026, valeur exacte). [Avant : "≈ 3′00″".]
   });
 
   it("recomputes immediately after a DUPLICATION", () => {
     renderScreenWithDraft([anActivity("core", "IN_TOUR", { name: "Gainage", executionParameters: durationParameters(60) })]);
-    expect(sessionDuration()).toBe("≈ 1′00″");
+    expect(sessionDuration()).toBe("1′00″"); // D-647 (07/12/2026, valeur exacte). [Avant : "≈ 1′00″".]
 
     fireSwipeLeft("core");
     fireEvent.press(screen.getByTestId("composition-activity-duplicate-core"));
 
-    expect(sessionDuration()).toBe("≈ 2′00″");
+    expect(sessionDuration()).toBe("2′00″"); // D-647 (07/12/2026, valeur exacte). [Avant : "≈ 2′00″".]
   });
 
   it("recomputes immediately after a DELETION (story 7.5 : once the animated deletion is written)", () => {
@@ -3825,13 +3825,13 @@ describe("CompositionScreen — recalcul immédiat de la durée du Circuit (T02-
         anActivity("core-1", "IN_TOUR", { name: "Gainage", executionParameters: durationParameters(60) }),
         anActivity("core-2", "IN_TOUR", { name: "Squats", executionParameters: durationParameters(60) }),
       ]);
-      expect(sessionDuration()).toBe("≈ 2′00″");
+      expect(sessionDuration()).toBe("2′00″"); // D-647 (07/12/2026, valeur exacte). [Avant : "≈ 2′00″".]
 
       fireSwipeLeft("core-1");
       fireEvent.press(screen.getByTestId("composition-activity-delete-core-1"));
 
       finishDeletionAnimation();
-      expect(sessionDuration()).toBe("≈ 1′00″");
+      expect(sessionDuration()).toBe("1′00″"); // D-647 (07/12/2026, valeur exacte). [Avant : "≈ 1′00″".]
     } finally {
       restoreTiming();
     }
@@ -3843,7 +3843,7 @@ describe("CompositionScreen — recalcul immédiat de la durée du Circuit (T02-
       { tourRepeatCount: 3 },
     );
     // Dans le Circuit à 3 tours : 60 × 3.
-    expect(sessionDuration()).toBe("≈ 3′00″");
+    expect(sessionDuration()).toBe("3′00″"); // D-647 (07/12/2026, valeur exacte). [Avant : "≈ 3′00″".]
 
     // Structure Tour `230–400` ; liste `IN_TOUR` à `y = 20` DANS cette
     // structure (donc `250` en absolu) ; carte `250–310`, centre `280`.
@@ -3858,7 +3858,7 @@ describe("CompositionScreen — recalcul immédiat de la durée du Circuit (T02-
     fireEvent(container(), "touchEnd", { nativeEvent: { pageX: 200, pageY: 100 } });
 
     // Sortie du Circuit : l'occurrence ne compte plus qu'une fois.
-    expect(sessionDuration()).toBe("≈ 1′00″");
+    expect(sessionDuration()).toBe("1′00″"); // D-647 (07/12/2026, valeur exacte). [Avant : "≈ 1′00″".]
   });
 });
 
@@ -3985,31 +3985,33 @@ describe("CompositionScreen — en-tête du Circuit et compteur (PRE-6 story 3.1
 
   it("each step updates N, the Circuit and session durations, without any message; the unit agrees", () => {
     renderScreenWithDraft(oneActivity);
-    expect(circuitDuration()).toBe("≈ 1′00″");
-    expect(sessionDuration()).toBe("≈ 1′00″");
+    expect(circuitDuration()).toBe("1′00″"); // D-647 (07/12/2026, valeur exacte). [Avant : "≈ 1′00″".]
+    expect(sessionDuration()).toBe("1′00″"); // D-647 (07/12/2026, valeur exacte). [Avant : "≈ 1′00″".]
 
     setCircuitCountWithStepper(3);
 
     expect(counterValue()).toBe(3);
     expect(unitText()).toBe("tours");
-    expect(sessionDuration()).toBe("≈ 3′00″");
-    expect(circuitDuration()).toBe("≈ 3′00″");
+    expect(sessionDuration()).toBe("3′00″"); // D-647 (07/12/2026, valeur exacte). [Avant : "≈ 3′00″".]
+    expect(circuitDuration()).toBe("3′00″"); // D-647 (07/12/2026, valeur exacte). [Avant : "≈ 3′00″".]
     // Sans message : aucun dialogue de confirmation.
     expect(screen.queryByText("Confirmer")).toBeNull();
 
     const minus = screen.getByTestId("composition-circuit-header-counter-stepper-decrement");
     fireEvent(minus, "pressIn");
     fireEvent(minus, "pressOut");
-    expect(sessionDuration()).toBe("≈ 2′00″");
+    expect(sessionDuration()).toBe("2′00″"); // D-647 (07/12/2026, valeur exacte). [Avant : "≈ 2′00″".]
   });
 
-  it("story 7.8 — the session duration is rounded to the nearest 15″, prefixed « ≈ » (replaces the story 7.3 minute rounding)", () => {
-    // 2 × 95 s = 190 s → 195 s (190 / 15 = 12,67 → 13 tranches) : « ≈ 3 min 15 s ».
+  // D-647 (07/12/2026) : valeur exacte, sans arrondi ni « ≈ » pour une durée exacte. [Titre d'avant : « story 7.8 — the session duration is
+  // rounded to the nearest 15″, prefixed « ≈ » (replaces the story 7.3 minute rounding) » — remplacé.]
+  it("D-647 — the session duration is the exact value (no 15″ rounding), without « ≈ » when exact", () => {
+    // 2 × 95 s = 190 s : « 3′10″ ».
     renderScreenWithDraft(
       [anActivity("ex-1", "IN_TOUR", { name: "Gainage", executionParameters: durationParameters(95), postActivityRecoverySeconds: 0 })],
       { tourRepeatCount: 2 },
     );
-    expect(sessionDuration()).toBe("≈ 3′15″");
+    expect(sessionDuration()).toBe("3′10″"); // D-647 (07/12/2026, valeur exacte). [Avant : "≈ 3′15″".]
   });
 
   it("Series 4 → 3 → 4 goes through setCircuitCount: the 4th row goes to the reserve, then is restored (original rows)", () => {
@@ -4026,19 +4028,19 @@ describe("CompositionScreen — en-tête du Circuit et compteur (PRE-6 story 3.1
       ],
       { tourRepeatCount: 4, circuitNature: "SERIES" },
     );
-    expect(sessionDuration()).toBe("≈ 10′00″");
+    expect(sessionDuration()).toBe("10′00″"); // D-647 (07/12/2026, valeur exacte). [Avant : "≈ 10′00″".]
 
     openCircuitStepper();
     const minus = screen.getByTestId("composition-circuit-header-counter-stepper-decrement");
     fireEvent(minus, "pressIn");
     fireEvent(minus, "pressOut");
-    expect(sessionDuration()).toBe("≈ 6′00″");
+    expect(sessionDuration()).toBe("6′00″"); // D-647 (07/12/2026, valeur exacte). [Avant : "≈ 6′00″".]
     expect(unitText()).toBe("tours");
 
     const plus = screen.getByTestId("composition-circuit-header-counter-stepper-increment");
     fireEvent(plus, "pressIn");
     fireEvent(plus, "pressOut");
-    expect(sessionDuration()).toBe("≈ 10′00″");
+    expect(sessionDuration()).toBe("10′00″"); // D-647 (07/12/2026, valeur exacte). [Avant : "≈ 10′00″".]
   });
 
   // PRE-9 B.1a (RM-027, RC-4 de la story 3.1, comme avant D-442) : le stepper révélé se referme par
@@ -4087,7 +4089,7 @@ describe("CompositionScreen — en-tête du Circuit et compteur (PRE-6 story 3.1
 
     stepCircuitCounter("increment");
     expect(counter().props.accessibilityValue).toMatchObject({ now: 4, text: "4 tours" });
-    expect(sessionDuration()).toBe("≈ 4′00″");
+    expect(sessionDuration()).toBe("4′00″"); // D-647 (07/12/2026, valeur exacte). [Avant : "≈ 4′00″".]
 
     stepCircuitCounter("decrement", 3);
     expect(counter().props.accessibilityValue).toMatchObject({ now: 1, text: "1 tour" });
@@ -4132,7 +4134,7 @@ describe("CompositionScreen — en-tête du Circuit et compteur (PRE-6 story 3.1
       { tourRepeatCount: 5 },
     );
     // 600 (une fois) + 60 × 5 = 900 s.
-    expect(sessionDuration()).toBe("≈ 15′00″");
+    expect(sessionDuration()).toBe("15′00″"); // D-647 (07/12/2026, valeur exacte). [Avant : "≈ 15′00″".]
   });
 
   it("PRE-6 (story 1.3) — a Series Circuit's contribution follows the passes of the draft's nature (session duration, story 7.8)", () => {
@@ -4142,7 +4144,7 @@ describe("CompositionScreen — en-tête du Circuit et compteur (PRE-6 story 3.1
       [anActivity("ex-1", "IN_TOUR", { name: "Squats", executionParameters: durationParameters(60, 3, 30) })],
       { tourRepeatCount: 2, circuitNature: "SERIES" },
     );
-    expect(sessionDuration()).toBe("≈ 3′00″");
+    expect(sessionDuration()).toBe("3′00″"); // D-647 (07/12/2026, valeur exacte). [Avant : "≈ 3′00″".]
   });
 });
 
@@ -4189,7 +4191,7 @@ describe("CompositionScreen — repli du Circuit (PRE-9 B.1a, ARB-12)", () => {
   it("the Circuit is expanded when the screen opens: chevron up, cards shown, no names line", () => {
     renderWithProbe(exercises, { tourRepeatCount: 3 });
     expect(isExpanded()).toBe(true);
-    expect(screen.getByTestId(COLLAPSE).props.accessibilityLabel).toBe("Circuit, ≈ 6 minutes");
+    expect(screen.getByTestId(COLLAPSE).props.accessibilityLabel).toBe("Circuit, 6 minutes"); // D-647 (07/12/2026, valeur exacte). [Avant : "Circuit, ≈ 6 minutes".]
     expect(screen.getByTestId("composition-zone-in-tour")).toBeTruthy();
     expect(screen.getByTestId("composition-activity-squat")).toBeTruthy();
     expect(screen.queryByTestId("composition-circuit-header-names", hidden)).toBeNull();
@@ -4210,7 +4212,7 @@ describe("CompositionScreen — repli du Circuit (PRE-9 B.1a, ARB-12)", () => {
     expect(screen.queryByTestId("composition-activity-pompes", hidden)).toBeNull();
     // Hors du Circuit, rien ne change ; la durée et le compteur restent sur la ligne d'en-tête.
     expect(screen.getByTestId("composition-activity-warmup")).toBeTruthy();
-    expect(screen.getByTestId("composition-circuit-header-duration", hidden).props.children).toBe("≈ 6′00″");
+    expect(screen.getByTestId("composition-circuit-header-duration", hidden).props.children).toBe("6′00″"); // D-647 (07/12/2026, valeur exacte). [Avant : "≈ 6′00″".]
     expect(screen.getByTestId("composition-circuit-header-counter-value").props.children).toBe(3);
     // Recette du 29/10 : l'en-tête replié n'a plus de hauteur imposée (68 = Circuit replié entier).
     expect(StyleSheet.flatten(screen.getByTestId("composition-circuit-header").props.style).minHeight).toBe(CIRCUIT_HEADER_HEIGHT);
@@ -4758,10 +4760,10 @@ describe("CompositionScreen — PRE-6 story 2.1 (en-tête, bornes, Continuer)", 
       { tourRepeatCount: 3, initialCountdownSeconds: 600, finalPhaseSeconds: 600 },
     );
     // 60 + 60 × 3 + 60 = 300 s → « ≈ 5 min » (story 7.8) ; Compte à rebours et Fin exclus.
-    expect(headerDuration()).toBe("≈ 5′00″");
+    expect(headerDuration()).toBe("5′00″"); // D-647 (07/12/2026, valeur exacte). [Avant : "≈ 5′00″".]
     // PRE-9 B.1a — D-451, complément du 28/10 (remplace la clause de D-443) : durée du Circuit
     // seul, 60 × 3 = 180 s.
-    expect(screen.getByTestId("composition-circuit-header-duration", { includeHiddenElements: true }).props.children).toBe("≈ 3′00″");
+    expect(screen.getByTestId("composition-circuit-header-duration", { includeHiddenElements: true }).props.children).toBe("3′00″"); // D-647 (07/12/2026, valeur exacte). [Avant : "≈ 3′00″".]
   });
 
   it("PRE6-2.1 — une cible À l'échec : « ≥ … » dans l'en-tête", () => {
@@ -4828,8 +4830,9 @@ describe("CompositionScreen — PRE-6 story 2.1 (en-tête, bornes, Continuer)", 
   it("story 7.8 — the session duration's accessible name carries the rounded value and its sign (≈ / ≥)", () => {
     renderScreenWithDraft([{ ...createExerciseDraft("ex-1"), name: "Gainage", executionParameters: durationParameters(734) }]);
     const duration = () => screen.getByTestId("composition-session-duration");
-    expect(duration().props.children).toBe("≈ 12′15″");
-    expect(duration().props.accessibilityLabel).toBe(`${composition.sessionDurationAccessibilityLabel} ≈ 12 minutes 15 secondes`);
+    expect(duration().props.children).toBe("12′14″"); // D-647 (07/12/2026, valeur exacte). [Avant : "≈ 12′15″".]
+    // D-647 (07/12/2026, valeur exacte). [Avant : « ≈ 12 minutes 15 secondes ».]
+    expect(duration().props.accessibilityLabel).toBe(`${composition.sessionDurationAccessibilityLabel} 12 minutes 14 secondes`);
 
     renderScreenWithDraft([{ ...createExerciseDraft("ex-1"), name: "Pompes", executionParameters: allFailureParameters(3, 20) }]);
     expect(duration().props.children).toMatch(/^≥ /u);
@@ -4865,10 +4868,10 @@ describe("CompositionScreen — PRE-6 story 2.1 (en-tête, bornes, Continuer)", 
     // Séries : (60 + 30) × 2 = 180 s → « 3 min » ; en Tours, 540 s → « 9 min ».
     const exercises = [anActivity("ex-1", "IN_TOUR", { name: "Squats", executionParameters: durationParameters(60, 3, 30) })];
     renderScreenWithDraft(exercises, { tourRepeatCount: 2, circuitNature: "SERIES" });
-    expect(headerDuration()).toBe("≈ 3′00″");
+    expect(headerDuration()).toBe("3′00″"); // D-647 (07/12/2026, valeur exacte). [Avant : "≈ 3′00″".]
 
     renderScreenWithDraft(exercises, { tourRepeatCount: 2, circuitNature: "TOURS" });
-    expect(headerDuration()).toBe("≈ 9′00″");
+    expect(headerDuration()).toBe("9′00″"); // D-647 (07/12/2026, valeur exacte). [Avant : "≈ 9′00″".]
   });
 
   it("PRE6-2.1 — une Récupération positive d'une occurrence du Circuit compte à chaque Tour", () => {
@@ -4877,13 +4880,13 @@ describe("CompositionScreen — PRE-6 story 2.1 (en-tête, bornes, Continuer)", 
       [anActivity("ex-1", "IN_TOUR", { name: "Gainage", executionParameters: durationParameters(60), postActivityRecoverySeconds: 30 })],
       { tourRepeatCount: 2 },
     );
-    expect(headerDuration()).toBe("≈ 3′00″");
+    expect(headerDuration()).toBe("3′00″"); // D-647 (07/12/2026, valeur exacte). [Avant : "≈ 3′00″".]
 
     renderScreenWithDraft(
       [anActivity("ex-1", "IN_TOUR", { name: "Gainage", executionParameters: durationParameters(60), postActivityRecoverySeconds: 0 })],
       { tourRepeatCount: 2 },
     );
-    expect(headerDuration()).toBe("≈ 2′00″");
+    expect(headerDuration()).toBe("2′00″"); // D-647 (07/12/2026, valeur exacte). [Avant : "≈ 2′00″".]
   });
 
   // PRE-6 story 5.1 : la récupération est dans la carte ; la rangée sous la carte ne porte plus qu'un point.
