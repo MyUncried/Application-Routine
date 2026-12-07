@@ -2774,7 +2774,10 @@ export function ExecutionParametersSheet({
    * choix (« Aucune » par défaut, « Nombre de répétitions », « Distance parcourue »), sans cible ; pour la distance, bouton GPS à droite
    * du chevron (activé par défaut), message temporaire à chaque bascule. Deux zones tactiles : libellé et chevron (menu), bouton GPS (44).
    */
-  const resultMeasureShown = distanceContext !== undefined && effective.mode === "DURATION" && stopCondition === "TARGET";
+  // Recette iPhone du 07/12/2026 (Hermann : « En mode durée + série variable le résultat mesuré n'apparaît que lorsque les durées sont
+  // renseignées pour toutes les lignes du tableau, elle doit apparaître dès que le mode durée est sélectionné ») : masquée seulement quand
+  // toutes les séries sont à l'échec. [À l'objectif seulement — précisé.]
+  const resultMeasureShown = distanceContext !== undefined && effective.mode === "DURATION" && stopCondition !== "FAILURE";
   const resultChoice: ResultMeasureChoice = draft.resultMeasure?.kind ?? "NONE";
   const resultGpsOn = draft.resultMeasure?.kind === "DISTANCE" && draft.resultMeasure.measurement === "GPS";
   /*

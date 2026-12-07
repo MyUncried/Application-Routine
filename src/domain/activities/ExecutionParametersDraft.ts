@@ -409,7 +409,7 @@ function requestedBase(draft: ExecutionSheetDraft): ExecutionParametersInput {
 function withDistanceFields(base: ExecutionParametersInput, draft: ExecutionSheetDraft): ExecutionParametersInput {
   const distance = base.mode === "DISTANCE" && draft.distance !== undefined ? { distance: draft.distance } : {};
   const resultMeasure =
-    base.mode === "DURATION" && draft.resultMeasure !== undefined && stopConditionOf(base) === "TARGET" ? { resultMeasure: draft.resultMeasure } : {};
+    base.mode === "DURATION" && draft.resultMeasure !== undefined && stopConditionOf(base) !== "FAILURE" ? { resultMeasure: draft.resultMeasure } : {};
   const withMeasures: ExecutionParametersInput = { ...base, ...distance, ...resultMeasure };
   return draft.resultDistanceUnit !== undefined && producesDistance(withMeasures)
     ? { ...withMeasures, resultDistanceUnit: draft.resultDistanceUnit }

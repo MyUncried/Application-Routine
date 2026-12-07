@@ -194,6 +194,17 @@ describe("« Mesure du résultat » (D-659, CE-DIST-02)", () => {
     expect(query("execution-sheet-row-result-measure")).toBeNull();
   });
 
+  it("séries variables en Durée : la ligne apparaît dès le choix de Durée, lignes vides comprises ; toutes à l'échec : absente (recette du 07/12/2026)", () => {
+    renderSheet(timed({ kind: "VARIABLE", rows: [{ target: { kind: "UNSET" }, pauseSeconds: 0, loadKg: 0 }, { target: { kind: "UNSET" }, pauseSeconds: 0, loadKg: 0 }], workPhases: [] }));
+    expect(query("execution-sheet-row-result-measure")).not.toBeNull();
+    screen.unmount();
+    renderSheet(timed({ kind: "VARIABLE", rows: [{ target: numberTarget(60), pauseSeconds: 0, loadKg: 0 }, { target: { kind: "UNSET" }, pauseSeconds: 0, loadKg: 0 }], workPhases: [] }));
+    expect(query("execution-sheet-row-result-measure")).not.toBeNull();
+    screen.unmount();
+    renderSheet(timed({ kind: "VARIABLE", rows: [{ target: { kind: "FAILURE" }, pauseSeconds: 0, loadKg: 0 }, { target: { kind: "FAILURE" }, pauseSeconds: 0, loadKg: 0 }], workPhases: [] }));
+    expect(query("execution-sheet-row-result-measure")).toBeNull();
+  });
+
   it("menu natif à trois choix ; « Distance parcourue » : bouton GPS activé par défaut, bascule avec message ; appliqué sans cible", () => {
     const { onApply, onNotice } = renderSheet(timed(uniform("NUMBER")));
     expect(resultMenuButtons().map((button) => button.key)).toEqual(["NONE", "REPETITIONS", "DISTANCE"]);

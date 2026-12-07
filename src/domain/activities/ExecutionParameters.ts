@@ -996,7 +996,8 @@ function checkDistanceFields(raw: Record<string, unknown>, mode: unknown, violat
     violations.push({ code: "UNRECOGNIZED", field: "distance", level: "STRUCTURE" });
   }
   if (raw.resultMeasure !== undefined) {
-    const atTarget = mode === "DURATION" && stopConditionOf(raw as unknown as ExecutionParametersInput) === "TARGET";
+    // Recette du 07/12/2026 : admise en Durée dès qu'une série n'est pas à l'échec (séries variables en cours de saisie comprises).
+    const atTarget = mode === "DURATION" && stopConditionOf(raw as unknown as ExecutionParametersInput) !== "FAILURE";
     if (!isResultMeasure(raw.resultMeasure) || !atTarget) {
       violations.push({ code: "UNRECOGNIZED", field: "resultMeasure", level: "STRUCTURE" });
     }
