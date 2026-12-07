@@ -25,7 +25,6 @@ Demandé : « mets à jour la documentation, la prochaine étape est le dévelop
 | ch07, ch10, ch13 CE-UI-08, conception § 9 | D-665 : « Valeurs saisies » limitées aux données saisies à la main ; D-613 annotée |
 | Figma (hors dépôt) | Ligne « Gainage » retirée des cinq écrans de synthèse ; écran « Distance : clavier numérique » ; tableaux des séries de la Progression standardisés (Formats § 16 annoté) |
 | Politique de confidentialité provisoire | Section « Localisation » (à valider juridiquement) |
-
 | `.github/orchestration/briefs/2026-12-07_DISTANCE-GPS-PROGRAMME.md` | Nouveau : programme de développement en lots (prompt de la session de développement) |
 
 ## Constats
