@@ -21,6 +21,9 @@ import type { MovementLevelPosition } from "@/domain/activities/movementSuggesti
 import type { DistanceUnitSystem } from "@/domain/activities/distance";
 import { ExecutionParametersSheet } from "@/features/activities/ExecutionParametersSheet";
 import { TransientNotification } from "@/shared/ui/TransientNotification";
+
+/** Recette iPhone du 07/12/2026 (Hermann) : message de bascule GPS affiché 2 secondes. */
+export const GPS_NOTICE_DURATION_MS = 2000;
 import { ProfileServiceContext } from "@/features/preferences/ProfileServiceContext";
 import {
   exerciseOfFreePage,
@@ -318,7 +321,8 @@ export function useMovementExerciseIntake(
   };
   /** D-642 (03/12/2026) : contenu complet de la feuille de l'Exercice `exerciseId`, déplié en place (ligne de base de son dépliage). */
   const notice = (
-    <TransientNotification message={distanceNotice} onDismiss={() => setDistanceNotice(null)} testID="composition-gps-notice" />
+    // Recette iPhone du 07/12/2026 (Hermann : « gps activé / désactivé : le snackbar doit apparaître 2 secondes »).
+    <TransientNotification message={distanceNotice} onDismiss={() => setDistanceNotice(null)} durationMs={GPS_NOTICE_DURATION_MS} testID="composition-gps-notice" />
   );
 
   const inlineParameters = (exerciseId: string, opening: Opening): ReactNode => {

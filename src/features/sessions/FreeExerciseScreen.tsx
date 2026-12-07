@@ -22,7 +22,7 @@ import {
   handFreeExerciseToComposition,
   takeMovementHandedToFreeExercise,
 } from "@/features/sessions/movementExercises";
-import { DOMAIN_DEFAULTS, profileDefaultsOf } from "@/features/sessions/useMovementExerciseIntake";
+import { DOMAIN_DEFAULTS, GPS_NOTICE_DURATION_MS, profileDefaultsOf } from "@/features/sessions/useMovementExerciseIntake";
 import { TransientNotification } from "@/shared/ui/TransientNotification";
 import { strings } from "@/shared/i18n";
 import { CommandCircle, FilterCommand } from "@/shared/ui/CatalogueCommands";
@@ -226,7 +226,7 @@ export function FreeExerciseScreen({ onClose, onDone }: { readonly onClose: () =
           onCancel={onClose}
         />
         <View pointerEvents="box-none" style={styles.gpsNoticeAnchor}>
-          <TransientNotification message={gpsNotice} onDismiss={() => setGpsNotice(null)} testID="free-exercise-gps-notice" />
+          <TransientNotification message={gpsNotice} onDismiss={() => setGpsNotice(null)} durationMs={GPS_NOTICE_DURATION_MS} testID="free-exercise-gps-notice" />
         </View>
       </View>
     );
