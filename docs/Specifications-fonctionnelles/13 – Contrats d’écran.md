@@ -6501,7 +6501,7 @@ Classe B, D-656 à D-664. Référence : [conception](../KODJO-Conception-distanc
 - **Écrans Figma :** « Exercice libre déplié — Distance, mesure GPS » (avec message temporaire) ; « Profil — Préférences » (Unités de distance).
 - **Mode :** option « Distance » avec bouton GPS (icône `icon/localisation` pleine, `icon/localisation-desactivee` barrée), option sélectionnée à droite ; toucher l'option sélectionnée bascule le GPS ; message temporaire « GPS activé : distance mesurée par le téléphone » / « GPS désactivé : distance saisie en fin de série », 12 px au-dessus du bouton principal.
 - **Tableau des séries :** en-tête « Distance », valeur avec unité (« 400 m »).
-- **Saisie (spécifiée, non dessinée) :** pavé décimal iOS ; bouton d'unité dans la barre au-dessus du clavier.
+- **Saisie :** écran « Distance : clavier numérique » : pavé décimal iOS (`decimal-pad`, touche virgule) ; bouton d'unité « m » dans la barre au-dessus du clavier, à gauche de « Précédent · Suivant · Fermer » ; cellule en cours de saisie au cadre bleu.
 - **Recette :** pas de chevron ni d'unité dans les en-têtes ; le GPS se règle sans popover.
 
 ### CE-DIST-02 — Mesure du résultat

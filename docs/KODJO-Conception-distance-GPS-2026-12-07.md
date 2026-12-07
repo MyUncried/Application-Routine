@@ -111,6 +111,7 @@ Une distance **mesurée en résultat** sur un exercice en Durée ne compte pas c
 Page « Prototype MVP » :
 - **créés :**
   - « Exercice libre déplié — Distance, mesure GPS » ;
+  - « Distance : clavier numérique » (bouton d'unité dans la barre du clavier, touche virgule) ;
   - « Exercice libre déplié — Durée, mesure du résultat » et « … (popover) » ;
   - « Exercice libre déplié — Durée, distance parcourue (GPS) » ;
   - « Format EMOM déplié dans un circuit, mouvement en durée — mesure du résultat » ;
@@ -124,7 +125,7 @@ Page « Prototype MVP » :
 
 Design system : « DSF / Forms / Mode d'exécution » (Durée · Distance · Répétitions) ; icônes `icon/localisation` et `icon/localisation-desactivee`.
 
-Non dessinés, spécifiés ici : pavé décimal, bouton d'unité du clavier, états GPS de l'exécution, popover des unités.
+Non dessinés, spécifiés ici : états GPS de l'exécution.
 
 ## 11. Plan technique — points d'attention
 

@@ -1046,6 +1046,8 @@ Pour un AMRAP à plusieurs blocs, le questionnaire représente la séquence des 
 
 ## 16. Inventaire Figma
 
+[Complété le 07/12/2026 — standardisation, demande de Hermann : sur « Format Progression déplié, mouvement déployé — séries variables » et « — séries identiques », le tableau des séries reprend le format de l'exercice libre (cadre arrondi et bordé, bande d'en-tête, Séries / Répétitions / Charge / Pause, poignées et suppression en séries variables, pastille du nombre de séries en séries identiques), dans les marges intérieures du mouvement ; pas de « + Ajouter une série », le nombre de séries étant porté par le format.]
+
 Fichier `G6RY5Ebhgwb4AHIOYDwwvg`, page « Prototype MVP » (`510:101`). Inventaire actualisé sur Figma le 3 novembre 2026 ; ce périmètre ne couvre pas les modifications hors du travail sur les Formats.
 
 ### 16.1 Écrans

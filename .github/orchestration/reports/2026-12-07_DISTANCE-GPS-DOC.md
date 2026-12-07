@@ -23,7 +23,7 @@ Demandé : « mets à jour la documentation, la prochaine étape est le dévelop
 | Formats | Point ouvert et limite connue annotés ; For time, AMRAP simple, Tabata / 30/30 annotés ; § 17 |
 | PRODUCT.md, INDEX.md | Entrées Distance |
 | ch07, ch10, ch13 CE-UI-08, conception § 9 | D-665 : « Valeurs saisies » limitées aux données saisies à la main ; D-613 annotée |
-| Figma (hors dépôt) | Ligne « Gainage » retirée des cinq écrans de synthèse |
+| Figma (hors dépôt) | Ligne « Gainage » retirée des cinq écrans de synthèse ; écran « Distance : clavier numérique » ; tableaux des séries de la Progression standardisés (Formats § 16 annoté) |
 | Politique de confidentialité provisoire | Section « Localisation » (à valider juridiquement) |
 
 ## Constats
