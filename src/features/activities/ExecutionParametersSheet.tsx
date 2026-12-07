@@ -5646,8 +5646,12 @@ const FORMAT_TABLE_CONTENT_INSET = GROUP_PADDING - INLINE_TABLE_INSET - INLINE_T
 // Recette iPhone du 28/11/2026, Hermann : « Sur la modale des paramètres […], mets tous les textes à 13, et les cadres à 32 de hauteur, ajuste les largeurs si nécessaires » ; « Réduis un peu la marge à l'intérieur des cadres de la condition d'arrêt et du mode, de manière à ce que le titre condition d'arrêt puisse se retrouver sur une seule ligne » ; « Applique ce format pour toutes les modales des paramètres d'exécution, sans exception […] assure-toi de bien utiliser les tokens ».
 // Mode et Condition d'arrêt : options de 94 (`dimensions.parametersSheet.executionOptionWidth`). [106 (`INLINE_OPTION_WIDTHS.wide`) — remplacé.]
 const EXECUTION_OPTION_WIDTH = dimensions.parametersSheet.executionOptionWidth;
-/** Lot 1 Distance (Figma `13885:25033`) : option Distance sélectionnée de 101 (76 + 25), bouton GPS de 20, écart de 10 après le libellé. */
-const DISTANCE_GPS_OPTION_EXTRA = 25;
+/**
+ * Lot 1 Distance (Figma `13885:25033`) : option Distance sélectionnée, bouton GPS de 20. Recette iPhone du 07/12/2026 (Hermann :
+ * « réduit la largeur du cadre distance uniquement pour que le titre "Mode" tienne sur une seule ligne ») : 88 (76 + 12), écart de 4
+ * après le libellé. [101 (76 + 25), écart de 10 — remplacé.]
+ */
+const DISTANCE_GPS_OPTION_EXTRA = 12;
 const DISTANCE_GPS_ICON_SIZE = 20;
 /** D-659 : bouton GPS de « Distance parcourue » — cible tactile de 44 autour d'un bouton de 28. */
 const RESULT_GPS_HIT_SLOP = { top: 8, bottom: 8, left: 8, right: 8 } as const;
@@ -5771,11 +5775,11 @@ const SHEET_ROW_SIDE_WIDTH = spacing[24] * 2 + FRAME_BORDER_WIDTH * 2 + GROUP_PA
 const PHASE_LABEL_CELL_RADIUS = 8;
 
 const styles = StyleSheet.create({
-  // Lot 1 Distance (Figma `13885:25033`) : libellé puis bouton GPS, écart de 10.
+  // Lot 1 Distance (Figma `13885:25033`) : libellé puis bouton GPS ; écart de 4 (recette du 07/12/2026, cadre réduit).
   distanceOptionContent: {
     flexDirection: "row",
     alignItems: "center",
-    gap: 10,
+    gap: 4,
   },
   // D-659 (Figma `13911:25123`) : menu (valeur et chevron) puis bouton GPS, écart de 8.
   resultMeasureControl: {
