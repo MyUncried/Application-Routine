@@ -26,6 +26,8 @@ Demandé : « mets à jour la documentation, la prochaine étape est le dévelop
 | Figma (hors dépôt) | Ligne « Gainage » retirée des cinq écrans de synthèse ; écran « Distance : clavier numérique » ; tableaux des séries de la Progression standardisés (Formats § 16 annoté) |
 | Politique de confidentialité provisoire | Section « Localisation » (à valider juridiquement) |
 
+| `.github/orchestration/briefs/2026-12-07_DISTANCE-GPS-PROGRAMME.md` | Nouveau : programme de développement en lots (prompt de la session de développement) |
+
 ## Constats
 
 - Les numéros D-650 à D-655 et RM-277 à RM-283 sont pris par la PR #464 non fusionnée : la numérotation commence à D-656 et RM-284 pour éviter toute collision.
