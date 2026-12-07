@@ -1089,7 +1089,8 @@ describe("CompositionScreen — Phase 2 Shell Foundation (CMP-01/02/03/04/05/06,
     expect(duration.props.children).toBe("0″");
     // [Durée en tertiaire (TEXT_TERTIARY) — remplacé le 26/11/2026 : recette iPhone (Hermann, confirmé) « la durée totale est
     // alignée à droite, en texte noir ».]
-    expect(StyleSheet.flatten(duration.props.style)).toMatchObject({ fontSize: 14, fontWeight: "400", color: colors.textPrimary });
+    // Audit Figma du 07/12/2026 (13531:24258) : durée totale en Inter Bold 18. [Avant : `fontSize: 14, fontWeight: "400"` — remplacé.]
+    expect(StyleSheet.flatten(duration.props.style)).toMatchObject({ fontSize: 18, fontWeight: "700", color: colors.textPrimary });
     // Revue 5.1b : la bande de 32 est une boîte de 44 (cibles contenues) aux marges verticales de −6 :
     // encombrement 32 inchangé.
     const infoRow = StyleSheet.flatten(screen.getByTestId("composition-info-row").props.style);
