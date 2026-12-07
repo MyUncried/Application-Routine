@@ -69,7 +69,8 @@ export const executionParameters = {
       off: "désactivée",
       goal: "Distance",
       unitSpoken: "Unité : {unit}. Toucher pour changer d’unité",
-      resultMeasure: "Mesure du résultat",
+      // Recette iPhone du 07/12/2026 (Hermann : « Remplacer "Mesure du résultat" par "Résultat mesuré" ») ; D-666 (3). [« Mesure du résultat » — remplacé.]
+      resultMeasure: "Résultat mesuré",
       resultMeasures: { NONE: "Aucune", REPETITIONS: "Nombre de répétitions", DISTANCE: "Distance parcourue" },
     },
     unset: "—",

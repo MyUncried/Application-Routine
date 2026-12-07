@@ -2773,9 +2773,24 @@ export function ExecutionParametersSheet({
   const resultMeasureShown = distanceContext !== undefined && effective.mode === "DURATION" && stopCondition === "TARGET";
   const resultChoice: ResultMeasureChoice = draft.resultMeasure?.kind ?? "NONE";
   const resultGpsOn = draft.resultMeasure?.kind === "DISTANCE" && draft.resultMeasure.measurement === "GPS";
-  const resultMeasureControl = (
-    <View style={styles.resultMeasureControl}>
+  /*
+   * Recette iPhone du 07/12/2026 (Hermann, largeur du cadre « Mesure du résultat ») : « "Aucune" : même largeur que Variables /
+   * Identiques ; Nombre de répétitions : même largeur que les deux cadres Variables et Identiques réunis (alignement bords gauche et
+   * droit) ; Distance parcourue : aligner le bord du cadre à gauche avec le cadre Variables » — largeurs tirées des options du segmenté
+   * Séries (largeur d'option, écart de 2, marge intérieure du cadre) ; le bouton GPS, carré de la hauteur d'une option, finit au bord
+   * droit d'Identiques. Rendu à l'appel (après le calcul des largeurs des Séries).
+   */
+  const resultMeasureControl = () => {
+    const seriesOptionWidth = quickProgression || advancedInline ? EXECUTION_OPTION_WIDTH : frameless ? seriesOtherFramelessWidth : seriesUnselectedWidth;
+    const size = frameless ? COMPACT_SEGMENTED_SIZE : { optionHeight: INLINE_OPTION_CONTENT_HEIGHT, padding: dimensions.parametersSheet.segmentedPadding };
+    const pair = 2 * seriesOptionWidth + RESULT_MEASURE_OPTION_GAP;
+    const triggerWidth =
+      resultChoice === "NONE" ? seriesOptionWidth : resultChoice === "REPETITIONS" ? pair : pair - RESULT_GPS_GAP - size.optionHeight;
+    return (
+    <View style={[styles.resultMeasureControl, { paddingRight: size.padding }]}>
       <NativeResultMeasureMenu
+        width={triggerWidth}
+        height={size.optionHeight}
         value={resultChoice}
         tint={formatTint}
         labelStyle={selectedLabelStyle}
@@ -2791,14 +2806,15 @@ export function ExecutionParametersSheet({
           accessibilityRole="button"
           accessibilityLabel={t.distance.gpsToggleSpoken.replace("{state}", resultGpsOn ? t.distance.on : t.distance.off)}
           hitSlop={RESULT_GPS_HIT_SLOP}
-          style={[styles.resultGpsButton, formatTint !== null ? { backgroundColor: formatTint.tint } : styles.resultGpsButtonPlain]}
+          style={[styles.resultGpsButton, { width: size.optionHeight, height: size.optionHeight }, formatTint !== null ? { backgroundColor: formatTint.tint } : styles.resultGpsButtonPlain]}
           testID="execution-sheet-result-measure-gps"
         >
           <KodjoIcon name={resultGpsOn ? "gps-on" : "gps-off"} size={DISTANCE_GPS_ICON_SIZE} tintColor={colors.primary} testID={resultGpsOn ? "execution-sheet-result-gps-on" : "execution-sheet-result-gps-off"} />
         </Pressable>
       ) : null}
     </View>
-  );
+    );
+  };
   const modeControl = (
     <SegmentedControl<ExecutionMode>
       variant="inline"
@@ -4172,7 +4188,7 @@ export function ExecutionParametersSheet({
                     <>
                       <Separator />
                       <Row label={t.distance.resultMeasure} testID="execution-sheet-row-result-measure">
-                        {resultMeasureControl}
+                        {resultMeasureControl()}
                       </Row>
                     </>
                   ) : null}
@@ -5430,12 +5446,16 @@ function SideOrderTrigger({
  * `NativeSideOrderMenu`) : le déclencheur dessiné (valeur et chevron, sur la teinte de l'exercice) reçoit le toucher par l'hôte du menu.
  */
 function NativeResultMeasureMenu({
+  width,
+  height,
   value,
   tint,
   labelStyle,
   onChoose,
   testID,
 }: {
+  width: number;
+  height: number;
   value: ResultMeasureChoice;
   tint: { readonly tint: string; readonly dark: string } | null;
   labelStyle: StyleProp<TextStyle>;
@@ -5454,10 +5474,10 @@ function NativeResultMeasureMenu({
           const { width, height } = event.nativeEvent.layout;
           setSize((current) => (current?.width === width && current.height === height ? current : { width, height }));
         }}
-        style={[styles.resultMeasureTrigger, tint !== null ? { backgroundColor: tint.tint } : styles.resultMeasureTriggerPlain]}
+        style={[styles.resultMeasureTrigger, { width, height }, tint !== null ? { backgroundColor: tint.tint } : styles.resultMeasureTriggerPlain]}
         testID={`${testID}-trigger`}
       >
-        <Text style={labelStyle} testID={`${testID}-value`}>
+        <Text style={labelStyle} numberOfLines={1} testID={`${testID}-value`}>
           {t.distance.resultMeasures[value]}
         </Text>
         <KodjoIcon name="control-chevron-down" size={dimensions.catalogueDisclosure.chevronDisplaySize} tintColor={tint?.dark ?? colors.background} />
@@ -5659,7 +5679,10 @@ const DISTANCE_GPS_OPTION_EXTRA = 0;
 const DISTANCE_GPS_OPTION_ICON_SIZE = 18;
 const DISTANCE_GPS_ICON_SIZE = 20;
 /** D-659 : bouton GPS de « Distance parcourue » — cible tactile de 44 autour d'un bouton de 28. */
-const RESULT_GPS_HIT_SLOP = { top: 8, bottom: 8, left: 8, right: 8 } as const;
+const RESULT_GPS_HIT_SLOP = { top: 9, bottom: 9, left: 4, right: 9 } as const;
+/** Écart entre deux options d'un segmenté `inline` (`SegmentedControl`, INLINE_GAP) et entre le menu et le bouton GPS. */
+const RESULT_MEASURE_OPTION_GAP = 2;
+const RESULT_GPS_GAP = 8;
 const MIXED_STOP_CONDITION_WIDTH = EXECUTION_OPTION_WIDTH * 2 + 2;
 /** RC-6 (Figma `9462:18988`) : écart entre la notation de l'Enchainement et son chevron. */
 const SIDE_ORDER_CHEVRON_GAP = 6;
@@ -5786,7 +5809,7 @@ const styles = StyleSheet.create({
     alignItems: "center",
     gap: 2,
   },
-  // D-659 (Figma `13911:25123`) : menu (valeur et chevron) puis bouton GPS, écart de 8.
+  // D-659 (Figma `13911:25123`) : menu (valeur et chevron) puis bouton GPS, écart de 8 ; cadres alignés sur les options des Séries.
   resultMeasureControl: {
     flexDirection: "row",
     alignItems: "center",
@@ -5795,18 +5818,16 @@ const styles = StyleSheet.create({
   resultMeasureTrigger: {
     flexDirection: "row",
     alignItems: "center",
+    justifyContent: "center",
     gap: 4,
-    height: 28,
-    paddingHorizontal: 8,
-    borderRadius: 7,
+    paddingHorizontal: 4,
+    borderRadius: INLINE_OPTION_CONTENT_RADIUS,
   },
   resultMeasureTriggerPlain: {
     backgroundColor: colors.selection,
   },
   resultGpsButton: {
-    width: 28,
-    height: 28,
-    borderRadius: 7,
+    borderRadius: INLINE_OPTION_CONTENT_RADIUS,
     alignItems: "center",
     justifyContent: "center",
   },

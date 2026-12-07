@@ -66,7 +66,7 @@ export const executionParameters: Widen<typeof frExecutionParameters> = {
       off: "off",
       goal: "Distance",
       unitSpoken: "Unit: {unit}. Tap to change unit",
-      resultMeasure: "Result tracking",
+      resultMeasure: "Measured result",
       resultMeasures: { NONE: "None", REPETITIONS: "Number of reps", DISTANCE: "Distance covered" },
     },
     unset: "—",
