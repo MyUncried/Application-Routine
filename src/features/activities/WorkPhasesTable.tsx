@@ -11,6 +11,7 @@ import {
   TABLE_CELL_HEIGHT,
   TABLE_ROW_HEIGHT,
   TABLE_ROW_INSET,
+  TABLE_LABELLED_LEAD_WIDTH,
   tableStyles,
   type DraggableRowLabels,
 } from "@/features/activities/sheetTable";
@@ -86,7 +87,10 @@ export function WorkPhasesTable({
   structureLocked = false,
   onToggleSound,
   style,
+  labelled = false,
 }: {
+  /** Audit Figma du 07/12/2026 (paramètres avancés dépliés, phases 13574:24318) : en-tête « Phase » et lignes « Phase n » (exercice libre déplié). Défaut faux : rendu inchangé. */
+  labelled?: boolean;
   phases: readonly DraftWorkPhase[];
   /** Identité de la phase dont une cellule est en saisie (repère de ligne active), ou `null`. */
   activePhase: number | null;
@@ -125,7 +129,15 @@ export function WorkPhasesTable({
       {/* E-20 : à l'apparition du tableau, ses lignes ne se révèlent pas séparément. */}
       <SheetMotionGroupMount>
         <View style={tableStyles.header} testID="execution-sheet-phases-table-header">
-          <View style={tableStyles.headerLead} />
+          {labelled ? (
+            <View style={[tableStyles.headerLead, { width: TABLE_LABELLED_LEAD_WIDTH, justifyContent: "center" }]}>
+              <Text style={[tableStyles.columnHeader, { textAlign: "left" }]} testID="execution-sheet-phases-table-header-phase">
+                {t.phaseColumns.phase}
+              </Text>
+            </View>
+          ) : (
+            <View style={tableStyles.headerLead} />
+          )}
           <View style={tableStyles.leadGap} />
           <Text style={[tableStyles.columnHeader, styles.column]}>{t.phaseColumns.label}</Text>
           <View style={styles.cellGap} />
@@ -151,6 +163,7 @@ export function WorkPhasesTable({
               }
               clip={!unclipped}
               structureLocked={structureLocked}
+              labelled={labelled}
               {...(onToggleSound !== undefined ? { sound: { off: phase.soundOff === true, onToggle: () => onToggleSound(phase.id) } } : {})}
               cell={(kind) => cell(kind, phase.id, index + 1)}
             />
@@ -178,7 +191,9 @@ function WorkPhaseRow({
   structureLocked,
   sound,
   cell,
+  labelled,
 }: {
+  labelled: boolean;
   index: number;
   phaseId: number;
   count: number;
@@ -228,6 +243,7 @@ function WorkPhaseRow({
         labels={PHASE_ROW_LABELS}
         testIDPrefix={PHASE_ROW_TEST_ID}
         movable={!structureLocked}
+        labelled={labelled}
       >
         <View style={styles.column} testID={`${testID}-label-cell`}>
           {cell("phaseLabel")}

@@ -178,7 +178,7 @@ export const executionParameters = {
     // Recette du 20/10 (RC-16) : pendant le réglage du nombre de phases, le chevron du tableau est
     // visible mais indisponible ; l’indice est annoncé par le réglage ajustable.
     phasesTableToggleUnavailableHint: "Tableau des phases : chevron indisponible pendant le réglage",
-    phaseColumns: { label: "Libellé", duration: "Durée" },
+    phaseColumns: { phase: "Phase", label: "Libellé", duration: "Durée" },
     phaseDefault: "Phase {n}",
     phaseRow: "Phase {n}",
     phaseLabel: "Phase {n}, libellé",
@@ -210,6 +210,7 @@ export const executionParameters = {
     sideModeRow: "De chaque côté",
     // Audit Figma du 07/12/2026 (exercice libre déplié 13531:24738 / 13543:24368 / 13574:24318 ; D-627) : groupe repliable de l'exercice libre déplié.
     advancedParameters: "Paramètres avancés",
+    addSeries: "+ Ajouter une série",
     showAdvancedParameters: "Afficher les paramètres avancés",
     hideAdvancedParameters: "Masquer les paramètres avancés",
     sideModeChoices: { WITH: "Avec", WITHOUT: "Sans" },

@@ -12,6 +12,7 @@ import type { ReferentialService } from "@/features/reference-data/ReferentialSe
 import { ReferentialServiceContext } from "@/features/reference-data/ReferentialServiceContext";
 import { CompositionScreen } from "@/features/sessions/CompositionScreen";
 import { SessionDraftContext, type SessionDraftContextValue, type SessionDraftUpdate } from "@/features/sessions/SessionDraftContext";
+import { WorkPhasesTable } from "@/features/activities/WorkPhasesTable";
 import { parametersLine } from "@/features/sessions/ForTimeBlocks";
 import { TimelineFrame } from "@/features/sessions/FormatTimelineFrame";
 import type { Timeline } from "@/domain/sessions/formatTimeline";
@@ -307,5 +308,61 @@ describe("Écran 5 — Exercice libre déplié, séries identiques (13543:24368)
     });
     const cross = screen.getByTestId("execution-sheet-uniform-remove", hidden);
     expect(cross.props.accessibilityState).toMatchObject({ disabled: true });
+  });
+});
+
+describe("Écran 4 — Exercice libre déplié, séries variables : option et ajout (13531:24738)", () => {
+  it("« Identiques | Variables » (choisie à droite, sans nombre) ; « + Ajouter une série » ajoute une ligne", async () => {
+    let n = 0;
+    const newId = () => `w${++n}`;
+    const free = { ...exercise("e1"), executionParameters: variableParameters({ mode: "REPETITIONS", rows: [[10, 60], [12, 60], [14, 90]] }) };
+    const draft = appendModelToDraft({ ...createEmptyDraft(), name: "Séance" } as SessionDraft, [{ kind: "EXERCISE", exercise: free }], newId);
+    render(
+      <TestSafeAreaProvider>
+        <ActivityDefinitionServiceContext.Provider value={activityDefinitionService}>
+          <ReferentialServiceContext.Provider value={referentialService}>
+            <DraftHost initial={draft}>
+              <CompositionScreen />
+            </DraftHost>
+          </ReferentialServiceContext.Provider>
+        </ActivityDefinitionServiceContext.Provider>
+      </TestSafeAreaProvider>,
+    );
+    await act(async () => undefined);
+    await act(async () => {
+      fireEvent.press(screen.getByTestId("composition-exercise-row-e1"));
+    });
+    const options = textsOf(screen.getByTestId("execution-sheet-series-type-control", hidden)).map((item) => item.text);
+    expect(options).toEqual(["Identiques", "Variables"]);
+    await act(async () => {
+      fireEvent.press(screen.getByTestId("execution-sheet-add-series", hidden));
+    });
+    expect(screen.getAllByText(/^Série [1-4]$/, hidden).length).toBe(4);
+  });
+});
+
+describe("Écran 6 — Paramètres avancés dépliés, phases (13574:24318)", () => {
+  it("tableau des phases de l'exercice libre déplié : en-tête « Phase », lignes « Phase n »", () => {
+    const phases = [
+      { id: 1, label: "Descente", durationSeconds: 3 },
+      { id: 2, label: "Remontée", durationSeconds: 2 },
+    ];
+    render(
+      <WorkPhasesTable
+        phases={phases}
+        activePhase={null}
+        onRemove={() => undefined}
+        removalActive={false}
+        onMove={() => undefined}
+        onDraggingChange={() => undefined}
+        cell={() => null}
+        bleed={0}
+        structureLocked
+        labelled
+      />,
+    );
+    expect(screen.getByTestId("execution-sheet-phases-table-header-phase").props.children).toBe("Phase");
+    expect(screen.getByText("Phase 1")).toBeTruthy();
+    expect(screen.getByText("Phase 2")).toBeTruthy();
   });
 });

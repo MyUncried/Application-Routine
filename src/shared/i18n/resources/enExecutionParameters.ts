@@ -171,7 +171,7 @@ export const executionParameters: Widen<typeof frExecutionParameters> = {
     // Recette du 20/10 (RC-16) : pendant le réglage du nombre de phases, le chevron du tableau est
     // visible mais indisponible ; l’indice est annoncé par le réglage ajustable.
     phasesTableToggleUnavailableHint: "Phases table: chevron unavailable while adjusting",
-    phaseColumns: { label: "Label", duration: "Duration" },
+    phaseColumns: { phase: "Phase", label: "Label", duration: "Duration" },
     phaseDefault: "Phase {n}",
     phaseRow: "Phase {n}",
     phaseLabel: "Phase {n}, label",
@@ -201,6 +201,7 @@ export const executionParameters: Widen<typeof frExecutionParameters> = {
     // accessible du segmenté, comme « Séries », RC-17). Le concept reste Changement de côté.
     sideModeRow: "Each side",
     advancedParameters: "Advanced settings",
+    addSeries: "+ Add a set",
     showAdvancedParameters: "Show advanced settings",
     hideAdvancedParameters: "Hide advanced settings",
     sideModeChoices: { WITH: "With", WITHOUT: "Without" },

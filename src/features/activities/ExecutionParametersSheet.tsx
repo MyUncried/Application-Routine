@@ -2820,7 +2820,9 @@ export function ExecutionParametersSheet({
     seriesFramelessTotal - SIDE_SEGMENT_GAP - seriesSelectedFramelessWidth,
   );
   const seriesTypeOption = (seriesType: SeriesType) =>
-    quickProgression
+    // Audit Figma du 07/12/2026 (exercice libre, séries variables 13531:24738) : exercice libre déplié — option seule, sans nombre ni chevron (le nombre se règle par « + Ajouter une série » et
+    // la croix des lignes).
+    quickProgression || advancedInline
       ? { width: EXECUTION_OPTION_WIDTH }
       : frameless
       ? seriesType === seriesTypeValue && !inlineUniformTable
@@ -2840,7 +2842,7 @@ export function ExecutionParametersSheet({
           // par un Circuit (AD-37 : le nombre ne peut pas passer à 2). [Indisponible à N = 1 (P16) — remplacé le 04/12/2026.]
           disabled: variableUnavailable,
           accessibilityLabel: variableUnavailable ? `${t.seriesTypes.VARIABLE}, ${t.disabledSuffix}` : undefined,
-          chevron: showVariableTable && !quickProgression ? (isTableFolded ? "down" : "up") : undefined,
+          chevron: showVariableTable && !quickProgression && !advancedInline ? (isTableFolded ? "down" : "up") : undefined,
           chevronAccessibilityLabel: isTableFolded ? t.showTable : t.hideTable,
           // Recette du 20/10 (RC-17) : stepper ouvert, chevron visible mais indisponible (comme RC-16).
           chevronDisabled: seriesCountOpen,
@@ -2857,7 +2859,8 @@ export function ExecutionParametersSheet({
       variant="inline"
       optionWidth={INLINE_OPTION_WIDTHS.wide}
       // D-632 : Progression — option sélectionnée à droite (Figma 13844:24930 / 13844:25132).
-      options={quickProgression && seriesTypeValue === "VARIABLE" ? [...seriesTypeOptions].reverse() : seriesTypeOptions}
+      // Audit Figma du 07/12/2026 (exercice libre, séries variables 13531:24738) : exercice libre déplié aussi — option sélectionnée à droite.
+      options={(quickProgression || advancedInline) && seriesTypeValue === "VARIABLE" ? [...seriesTypeOptions].reverse() : seriesTypeOptions}
       value={seriesTypeValue}
       onChange={chooseSeriesType}
       // RC-17 : chevron indisponible touché pendant le réglage — fermeture du stepper (« toucher
@@ -3671,6 +3674,8 @@ export function ExecutionParametersSheet({
           cell={phaseCell}
           bleed={TABLE_BLOCK_BLEED}
           structureLocked={structureLocked}
+          // Audit Figma du 07/12/2026 (paramètres avancés dépliés, phases 13574:24318) : « Phase » / « Phase n » dans l'exercice libre déplié.
+          labelled={advancedInline}
           // Recette iPhone du 26/11/2026 (soir), ligne d607-phases, Hermann : « Remettre les symboles de croix inactifs à chaque ligne,
           // ils ont été remplacés par des symboles paramétrage » — croix indisponible (structure fixée, D-608) à chaque ligne.
           // [Interrupteur du son de chaque phase à la place de la croix (D-608, D-573 point 6, `onToggleSound` →
@@ -4166,6 +4171,20 @@ export function ExecutionParametersSheet({
                         activeRow={openSurface.kind === "keyboard" ? keyboardFieldRow(openSurface.field) : null}
                       />
                       </Fade>
+                    ) : null}
+                    {/* Audit Figma du 07/12/2026 (exercice libre, séries variables 13531:24738) : « + Ajouter une série » sous le tableau (même commande que le nombre de séries). */}
+                    {advancedInline && showVariableTable && !isTableFolded ? (
+                      <Pressable
+                        onPress={() => updateInTable(setSeriesCount(keyboard.flush(draft), draft.count + 1))}
+                        disabled={draft.inheritedSeriesCount || draft.count >= EXECUTION_BOUNDS.seriesCount.max}
+                        accessibilityRole="button"
+                        accessibilityState={{ disabled: draft.inheritedSeriesCount || draft.count >= EXECUTION_BOUNDS.seriesCount.max }}
+                        hitSlop={8}
+                        style={styles.addSeries}
+                        testID="execution-sheet-add-series"
+                      >
+                        <Text style={[styles.addSeriesText, draft.inheritedSeriesCount ? { color: colors.disabled } : null]}>{t.addSeries}</Text>
+                      </Pressable>
                     ) : null}
                     {adjustment?.kind === "removal" ? adjustmentMessage : null}
                   </SheetMotionView>
@@ -6031,6 +6050,9 @@ const styles = StyleSheet.create({
   },
   // Recette du 08/11/2026 au soir : message du dépassement EMOM sous le cadre Séries, sans cadre.
   // Message court de la Durée refusée (même texte et même place, sous le cadre, que l'écran du Format).
+  // Audit Figma du 07/12/2026 (exercice libre, séries variables 13531:24738) : action « + Ajouter une série » sous le tableau.
+  addSeries: { alignSelf: "flex-start", paddingHorizontal: spacing[12], paddingVertical: spacing[8] },
+  addSeriesText: { ...type.parametersText, color: colors.primary },
   // Audit Figma du 07/12/2026 (13531:24738) : résumé de la ligne « Paramètres avancés » repliée.
   advancedSummary: { ...type.parametersText, color: colors.textSecondary, flexShrink: 1, textAlign: "right" },
   durationRefusedNote: {
