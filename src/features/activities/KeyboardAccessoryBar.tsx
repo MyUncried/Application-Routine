@@ -4,6 +4,7 @@ import { Animated, Easing, InputAccessoryView, Platform, Pressable, StyleSheet, 
 import type { TimedOrCountedMode } from "@/domain/activities/ExecutionParameters";
 import type { KeyboardFrame } from "@/features/activities/useSheetKeyboard";
 import { strings } from "@/shared/i18n";
+import { KodjoIcon } from "@/shared/ui/KodjoIcon";
 import { colors } from "@/shared/ui/tokens";
 import { MOTION_MOVE_MS } from "@/shared/ui/motion";
 
@@ -76,7 +77,8 @@ const BAR_BUTTON_INSET = 2;
 /** D-434 : largeur minimale d'un bouton (flèche seule comprise), zone tactile préservée. */
 const BAR_BUTTON_MIN_WIDTH = 44;
 /** D-434 : largeur offerte à la mesure des libellés complets (hors écran, jamais affichée). */
-const BAR_MEASURE_WIDTH = 2000;
+/** Écart entre les deux chevrons d'un emplacement (décision de Hermann du 07/12/2026). */
+const BAR_CHEVRON_GAP = 4;
 /** Bouton indisponible (extrémité) : atténué. */
 const BAR_DISABLED_OPACITY = 0.35;
 /**
@@ -180,6 +182,7 @@ export function KeyboardAccessoryBar({
   units = null,
   sign = null,
   option = null,
+  distanceUnit = null,
   animated = false,
   attached = false,
 }: {
@@ -194,6 +197,11 @@ export function KeyboardAccessoryBar({
    * d'option du clavier à gauche de "Précédent" »). Ignorée si des unités ou le signe occupent cet emplacement.
    */
   option?: { readonly label: string; readonly selected: boolean; readonly onPress: () => void; readonly testID: string } | null;
+  /**
+   * Lot 1 Distance / GPS (conception § 3, Figma « Distance : clavier numérique ») : bouton d'unité à gauche de « Précédent » — unité de
+   * la distance en cours de saisie ; chaque appui passe à l'unité suivante (`unitCycle`). Barre des tableaux : premier emplacement.
+   */
+  distanceUnit?: { readonly label: string; readonly accessibilityLabel: string; readonly onPress: () => void } | null;
   /** Barre des tableaux de Formats : quatre emplacements fixes, apparitions, disparitions et déplacements en fondu lent. */
   animated?: boolean;
   /** Hermann, 04/11/2026 : « l'incrément de charge peut être négatif » ; bouton ± dans la barre du clavier ; « Arrêter à 0 — Les séries concernées passent sans charge (0), une simple mention en gris sous la ligne, sans alerte ni blocage : "sans charge à partir de la série X" » : « ± » inverse le signe de la case (incrément de charge EMOM). */
@@ -247,9 +255,6 @@ export function KeyboardAccessoryBar({
   }, [translateY, lift, frameDuration, reduceMotion, attached]);
   // D-434 ; B9 : largeur de la barre et largeurs naturelles des libellés complets de Précédent et Suivant.
   const [barWidth, setBarWidth] = useState(0);
-  const [labelWidths, setLabelWidths] = useState<{ readonly previous: number; readonly next: number }>({ previous: 0, next: 0 });
-  const widestLabel = labelWidths.previous > 0 && labelWidths.next > 0 ? Math.max(labelWidths.previous, labelWidths.next) : 0;
-  const compact = keyboardBarCompact(barWidth, widestLabel);
 
   // Barre des tableaux de Formats (`animated`) — Hermann, 04/11/2026 : « Appuyer sur Suivant / Précédent fait apparaître ou
   // disparaître l'unité choisie, active / désactive le bouton Précédent / Suivant. Toutes ces apparitions / disparitions,
@@ -326,17 +331,29 @@ export function KeyboardAccessoryBar({
       </Text>
     </Pressable>
   );
-  const measureLabel = (label: string, key: "previous" | "next") => (
-    <View
-      style={styles.measureItem}
-      onLayout={(event) => {
-        const { width } = event.nativeEvent.layout;
-        setLabelWidths((current) => (current[key] === width ? current : { ...current, [key]: width }));
-      }}
-      testID={tid(`execution-sheet-keyboard-bar-measure-${key}`)}
+  /*
+   * Décision de Hermann du 07/12/2026 (lot 1 Distance / GPS) : « remplacer « ← Précédent » et « Suivant → » par les deux chevrons d'iOS,
+   * ⌃ et ⌄, comme dans la barre standard des formulaires iOS (Safari, Réglages). La place gagnée accueille les deux boutons à gauche » —
+   * les deux chevrons partagent un emplacement (3e) ; le 2e reçoit le bouton d'unité de la distance, à droite d'« À l'échec ».
+   * [« ← Précédent » et « Suivant → » (libellés, flèches seules en largeur réduite, B9) — remplacés.]
+   */
+  const chevronWidth = Math.max(0, (slotWidth - BAR_CHEVRON_GAP) / 2);
+  const chevron = (direction: "up" | "down", enabled: boolean, onPress: () => void, testID: string, spoken: string, animatedLayout: boolean) => (
+    <Pressable
+      onPress={onPress}
+      disabled={!enabled}
+      accessibilityRole="button"
+      accessibilityLabel={spoken}
+      accessibilityState={{ disabled: !enabled }}
+      hitSlop={BAR_BUTTON_HIT_SLOP}
+      style={[animatedLayout ? styles.unitButton : { width: chevronWidth, height: BAR_BUTTON_HEIGHT }, styles.button, animatedLayout || enabled ? null : styles.disabled]}
+      testID={tid(testID)}
     >
-      <Text style={styles.label}>{label}</Text>
-    </View>
+      <KodjoIcon name={direction === "up" ? "control-chevron-up" : "control-chevron-down"} tintColor={BAR_TEXT_COLOR} />
+    </Pressable>
+  );
+  const emptySlot = (testID: string) => (
+    <View style={styles.slot} pointerEvents="none" accessible={false} accessibilityElementsHidden importantForAccessibility="no-hide-descendants" testID={tid(testID)} />
   );
   return (
     <Animated.View
@@ -345,17 +362,6 @@ export function KeyboardAccessoryBar({
       onLayout={(event) => onHeight?.(event.nativeEvent.layout.height)}
       testID={tid("execution-sheet-keyboard-bar-host")}
     >
-      {/* D-434 ; B9 : mesure hors écran des libellés complets de Précédent et Suivant. */}
-      <View
-        style={styles.measureHost}
-        pointerEvents="none"
-        accessibilityElementsHidden
-        importantForAccessibility="no-hide-descendants"
-        testID={tid("execution-sheet-keyboard-bar-measure")}
-      >
-        {measureLabel(labels.previous, "previous")}
-        {measureLabel(labels.next, "next")}
-      </View>
       <View
         style={styles.bar}
         onLayout={(event) => {
@@ -432,33 +438,16 @@ export function KeyboardAccessoryBar({
                 {button(option.label, option.label, true, option.onPress, option.testID, { selected: option.selected })}
               </View>
             ) : null}
-            <Animated.View pointerEvents={canPrevious && !(hasUnits && unitsPicking) ? "auto" : "none"} style={[styles.unitSlot, { width: slotWidth, left: step, opacity: anim.previous }]}>
-              <Pressable
-                onPress={onPrevious}
-                disabled={!canPrevious}
-                accessibilityRole="button"
-                accessibilityLabel={labels.previousSpoken}
-                accessibilityState={{ disabled: !canPrevious }}
-                hitSlop={BAR_BUTTON_HIT_SLOP}
-                style={[styles.unitButton, styles.button]}
-                testID={tid("execution-sheet-keyboard-previous")}
-              >
-                <Text style={styles.label}>{compact ? labels.previousArrow : labels.previous}</Text>
-              </Pressable>
+            {distanceUnit !== null && !hasUnits ? (
+              <View style={[styles.unitSlot, { width: slotWidth, left: step }]}>
+                {button(distanceUnit.label, distanceUnit.accessibilityLabel, true, distanceUnit.onPress, "keyboard-distance-unit", { selected: true })}
+              </View>
+            ) : null}
+            <Animated.View pointerEvents={canPrevious && !(hasUnits && unitsPicking) ? "auto" : "none"} style={[styles.unitSlot, { width: chevronWidth, left: 2 * step, opacity: anim.previous }]}>
+              {chevron("up", canPrevious, onPrevious, "execution-sheet-keyboard-previous", labels.previousSpoken, true)}
             </Animated.View>
-            <Animated.View pointerEvents={canNext && !(hasUnits && unitsPicking) ? "auto" : "none"} style={[styles.unitSlot, { width: slotWidth, left: 2 * step, opacity: anim.next }]}>
-              <Pressable
-                onPress={onNext}
-                disabled={!canNext}
-                accessibilityRole="button"
-                accessibilityLabel={labels.nextSpoken}
-                accessibilityState={{ disabled: !canNext }}
-                hitSlop={BAR_BUTTON_HIT_SLOP}
-                style={[styles.unitButton, styles.button]}
-                testID={tid("execution-sheet-keyboard-next")}
-              >
-                <Text style={styles.label}>{compact ? labels.nextArrow : labels.next}</Text>
-              </Pressable>
+            <Animated.View pointerEvents={canNext && !(hasUnits && unitsPicking) ? "auto" : "none"} style={[styles.unitSlot, { width: chevronWidth, left: 2 * step + chevronWidth + BAR_CHEVRON_GAP, opacity: anim.next }]}>
+              {chevron("down", canNext, onNext, "execution-sheet-keyboard-next", labels.nextSpoken, true)}
             </Animated.View>
             <View style={[styles.unitSlot, { width: slotWidth, left: 3 * step }]}>
               {button(labels.close, labels.close, true, onClose, "execution-sheet-keyboard-close", { primary: true })}
@@ -479,14 +468,17 @@ export function KeyboardAccessoryBar({
             selected: failure.selected,
           })
         )}
-        {animated ? null : button(
-          compact ? labels.previousArrow : labels.previous,
-          labels.previousSpoken,
-          canPrevious,
-          onPrevious,
-          "execution-sheet-keyboard-previous",
+        {animated
+          ? null
+          : distanceUnit !== null
+            ? button(distanceUnit.label, distanceUnit.accessibilityLabel, true, distanceUnit.onPress, "keyboard-distance-unit", { selected: true })
+            : emptySlot("execution-sheet-keyboard-unit-slot")}
+        {animated ? null : (
+          <View style={[styles.slot, styles.chevronPair]}>
+            {chevron("up", canPrevious, onPrevious, "execution-sheet-keyboard-previous", labels.previousSpoken, false)}
+            {chevron("down", canNext, onNext, "execution-sheet-keyboard-next", labels.nextSpoken, false)}
+          </View>
         )}
-        {animated ? null : button(compact ? labels.nextArrow : labels.next, labels.nextSpoken, canNext, onNext, "execution-sheet-keyboard-next")}
         {animated ? null : button(labels.close, labels.close, true, onClose, "execution-sheet-keyboard-close", { primary: true })}
       </View>
     </Animated.View>
@@ -587,16 +579,9 @@ const styles = StyleSheet.create({
   labelPrimary: {
     color: colors.background,
   },
-  // Mesure : hors écran, invisible, sans effet sur la mise en page de la barre.
-  measureHost: {
-    position: "absolute",
-    top: 0,
-    left: 0,
-    width: BAR_MEASURE_WIDTH,
-    opacity: 0,
-    alignItems: "flex-start",
-  },
-  measureItem: {
-    alignSelf: "flex-start",
+  // Décision de Hermann du 07/12/2026 : chevrons ⌃ ⌄ côte à côte dans un emplacement.
+  chevronPair: {
+    flexDirection: "row",
+    justifyContent: "space-between",
   },
 });

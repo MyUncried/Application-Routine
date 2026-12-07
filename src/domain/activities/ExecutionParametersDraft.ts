@@ -95,22 +95,28 @@ import {
   failureTarget,
   normalizeEffective,
   numberTarget,
+  producesDistance,
   resizeWithReserve,
+  stopConditionOf,
   seriesCountOf,
   seriesRowsOf,
   targetsEqual,
   unsetTarget,
   validateForSave,
   WORK_PHASE_LIMITS,
+  type DistanceMeasurement,
+  type DistancePrescription,
   type ExecutionMode,
   type ExecutionParameters,
   type ExecutionParametersInput,
   type ExecutionParametersViolation,
+  type ResultMeasure,
   type SeriesRow,
   type SeriesTarget,
   type SideOrder,
   type WorkPhase,
 } from "./ExecutionParameters";
+import { parseDistanceInput, type DistanceUnit } from "./distance";
 import { invertTotalDuration, isTotalDurationInvertible, type TotalDurationInversion } from "./executionCalculations";
 import { loadToFill, normalizeLoad, reactivateLoad, roundLoadUp } from "./exerciseLoad";
 import type { SideMode } from "@/domain/sessions/sideMode";
@@ -243,6 +249,22 @@ export type ExecutionSheetDraft = {
   readonly loadEnabled: boolean;
   /** D-607 (Tabata, 30/30, HIIT) : objectif de répétitions facultatif, distinct de la Cible ; absent : aucun. */
   readonly repetitionsGoal?: number;
+  /**
+   * Lot 1 Distance / GPS (D-657, D-658) : prescription de distance (unité commune, GPS ou saisie). Gardée quand le Mode change pendant
+   * l'ouverture (retour à Distance : mêmes unité et mesure) ; transmise seulement en mode Distance.
+   */
+  readonly distance?: DistancePrescription;
+  /**
+   * D-659 : mesure du résultat (« Aucune » si absente). Gardée pendant l'ouverture ; transmise seulement en Durée à l'objectif.
+   */
+  readonly resultMeasure?: ResultMeasure;
+  /** Réponse 4 de Hermann : unité mémorisée du résultat saisi ; transmise seulement quand l'exercice produit une distance. */
+  readonly resultDistanceUnit?: DistanceUnit;
+  /**
+   * Réponse 2 de Hermann : unité choisie par le bouton du clavier pendant la saisie d'une distance, en attente — appliquée avec le nombre
+   * saisi quand la cellule est validée (`applyDistanceTargetText`), jamais transmise. Volatile.
+   */
+  readonly pendingDistanceUnit?: DistanceUnit;
 };
 
 /** Copie des paramètres du parent à l'ouverture — aucune réserve héritée. */
@@ -311,6 +333,9 @@ export function openSheetDraft(parent: ExecutionParametersInput, options: OpenSh
     disabledWorkPhases: null,
     loadEnabled: parameters.loadEnabled,
     ...(parameters.repetitionsGoal !== undefined ? { repetitionsGoal: parameters.repetitionsGoal } : {}),
+    ...(parameters.distance !== undefined ? { distance: { ...parameters.distance } } : {}),
+    ...(parameters.resultMeasure !== undefined ? { resultMeasure: { ...parameters.resultMeasure } } : {}),
+    ...(parameters.resultDistanceUnit !== undefined ? { resultDistanceUnit: parameters.resultDistanceUnit } : {}),
   };
   // PRE-7 (D-446, remplace l'ouverture de D à renseigner d'A2.1) : la Cible est lue telle quelle,
   // liste de phases complète ou non (`requestedParameters(openSheetDraft(p))` = `p`).
@@ -341,6 +366,11 @@ function plain(row: SeriesRow): SeriesRow {
  * validation refuse. Exportée pour le test d'aller-retour.
  */
 export function requestedParameters(draft: ExecutionSheetDraft): ExecutionParametersInput {
+  const base: ExecutionParametersInput = requestedBase(draft);
+  return withDistanceFields(base, draft);
+}
+
+function requestedBase(draft: ExecutionSheetDraft): ExecutionParametersInput {
   // PRE-7 (D-446) : une seule liste de phases, écrite dans le régime courant.
   const workPhases = draft.workPhases.map((phase) => ({
     id: phase.id,
@@ -370,6 +400,86 @@ export function requestedParameters(draft: ExecutionSheetDraft): ExecutionParame
     loadEnabled: draft.loadEnabled,
     ...(draft.repetitionsGoal !== undefined ? { repetitionsGoal: draft.repetitionsGoal } : {}),
   };
+}
+
+/**
+ * Lot 1 Distance / GPS : clés de distance transmises selon le Mode et la Condition d'arrêt (invariants de `validateForSave`) ;
+ * les autres restent dans le brouillon, restituées si l'utilisateur y revient pendant l'ouverture.
+ */
+function withDistanceFields(base: ExecutionParametersInput, draft: ExecutionSheetDraft): ExecutionParametersInput {
+  const distance = base.mode === "DISTANCE" && draft.distance !== undefined ? { distance: draft.distance } : {};
+  const resultMeasure =
+    base.mode === "DURATION" && draft.resultMeasure !== undefined && stopConditionOf(base) === "TARGET" ? { resultMeasure: draft.resultMeasure } : {};
+  const withMeasures: ExecutionParametersInput = { ...base, ...distance, ...resultMeasure };
+  return draft.resultDistanceUnit !== undefined && producesDistance(withMeasures)
+    ? { ...withMeasures, resultDistanceUnit: draft.resultDistanceUnit }
+    : withMeasures;
+}
+
+/**
+ * Lot 1 Distance / GPS (D-656, D-657, D-658) : Mode Distance choisi. Première fois : unité de départ (la plus petite du Profil,
+ * réponse 3) et GPS activé par défaut ; ensuite, la prescription gardée pendant l'ouverture. Cibles par Mode : mémoire existante.
+ */
+export function setModeWithDistance(draft: ExecutionSheetDraft, mode: ExecutionMode, startUnit: DistanceUnit): ExecutionSheetDraft {
+  const next = setMode(draft, mode);
+  if (mode !== "DISTANCE" || next.distance !== undefined) return next;
+  return { ...next, distance: { unit: startUnit, measurement: "GPS" } };
+}
+
+/** D-658 : bascule GPS / saisie de l'exercice en Distance (toucher l'option déjà sélectionnée). */
+export function toggleDistanceMeasurement(draft: ExecutionSheetDraft): ExecutionSheetDraft {
+  if (draft.mode !== "DISTANCE" || draft.distance === undefined) return draft;
+  const measurement: DistanceMeasurement = draft.distance.measurement === "GPS" ? "MANUAL" : "GPS";
+  return { ...draft, distance: { ...draft.distance, measurement } };
+}
+
+/** Bouton d'unité du clavier (réponse 2) : unité en attente, `null` la retire. */
+export function setPendingDistanceUnit(draft: ExecutionSheetDraft, unit: DistanceUnit | null): ExecutionSheetDraft {
+  const { pendingDistanceUnit: _pending, ...rest } = draft;
+  return unit === null || unit === draft.distance?.unit ? rest : { ...rest, pendingDistanceUnit: unit };
+}
+
+/**
+ * Validation d'une cellule de distance (réponse 2 de Hermann ; RM-285) : le nombre saisi garde sa valeur dans l'unité choisie (en attente,
+ * sinon l'unité commune), qui devient l'unité commune ; les autres séries gardent leur longueur exacte (affichées converties). Champ vidé :
+ * à renseigner ; valeur hors bornes ou décimales en trop : Cible inchangée. Valeur inchangée : Brouillon rendu tel quel (une valeur
+ * convertie rouverte puis validée sans modification garde sa longueur exacte).
+ */
+export function applyDistanceTargetText(
+  draft: ExecutionSheetDraft,
+  current: SeriesTarget,
+  text: string,
+  set: (base: ExecutionSheetDraft, target: SeriesTarget) => ExecutionSheetDraft,
+): ExecutionSheetDraft {
+  const unit = draft.pendingDistanceUnit ?? draft.distance?.unit;
+  if (unit === undefined) return draft;
+  const base = setDistanceUnit(setPendingDistanceUnit(draft, null), unit);
+  if (text.trim() === "") return current.kind === "UNSET" ? base : set(base, unsetTarget());
+  const parsed = parseDistanceInput(text, unit);
+  if (!parsed.ok) return base;
+  return current.kind === "NUMBER" && current.value === parsed.micrometres ? base : set(base, numberTarget(parsed.micrometres));
+}
+
+/** Unité commune de l'exercice en Distance (bouton d'unité du clavier, validé) : les longueurs exactes sont inchangées (RM-285). */
+export function setDistanceUnit(draft: ExecutionSheetDraft, unit: DistanceUnit): ExecutionSheetDraft {
+  if (draft.distance === undefined || draft.distance.unit === unit) return draft;
+  return { ...draft, distance: { ...draft.distance, unit } };
+}
+
+/** Choix de « Mesure du résultat » (D-659) : « Aucune », « Nombre de répétitions », « Distance parcourue » (GPS par défaut). */
+export type ResultMeasureChoice = "NONE" | "REPETITIONS" | "DISTANCE";
+
+export function setResultMeasure(draft: ExecutionSheetDraft, choice: ResultMeasureChoice): ExecutionSheetDraft {
+  const { resultMeasure: current, ...rest } = draft;
+  if (choice === "NONE") return rest;
+  if (choice === "REPETITIONS") return { ...rest, resultMeasure: { kind: "REPETITIONS" } };
+  return { ...rest, resultMeasure: current?.kind === "DISTANCE" ? current : { kind: "DISTANCE", measurement: "GPS" } };
+}
+
+/** D-659 : bouton GPS à droite du chevron de « Distance parcourue ». */
+export function toggleResultMeasurement(draft: ExecutionSheetDraft): ExecutionSheetDraft {
+  if (draft.resultMeasure?.kind !== "DISTANCE") return draft;
+  return { ...draft, resultMeasure: { kind: "DISTANCE", measurement: draft.resultMeasure.measurement === "GPS" ? "MANUAL" : "GPS" } };
 }
 
 /** D-607 : objectif de répétitions facultatif — `null` le retire (aucun objectif). */

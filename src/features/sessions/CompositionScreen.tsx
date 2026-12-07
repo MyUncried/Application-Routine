@@ -356,7 +356,7 @@ import { KodjoIcon } from "@/shared/ui/KodjoIcon";
 import { SecondaryActionButton } from "@/shared/ui/SecondaryActionButton";
 import { PrimaryActionButton, PrimaryActionZone, usePrimaryActionZone } from "@/shared/ui/PrimaryActionZone";
 import { CONTEXT_BAND_FADE_HEIGHT, ContextBand, FixedHeader, HeaderSeparator, ScreenShell } from "@/shared/ui/ScreenShell";
-import { colors, dimensions, layout, spacing, type } from "@/shared/ui/tokens";
+import { colors, dimensions, layout, minTouchTarget, spacing, type } from "@/shared/ui/tokens";
 import { resolveSwipeRelease } from "@/shared/gestures/swipeReveal";
 import { useSwipeRevealPan } from "@/shared/gestures/useSwipeRevealPan";
 import { SwipeScrollLockContext, useSwipeScrollLock } from "@/shared/ui/swipeScrollLock";
@@ -1062,7 +1062,13 @@ export function CompositionScreen({ sessionId = null, modal = false }: Compositi
   // PRE-9 A.2 (ARB-22a, ARB-07) : Mouvements remis par la création ou la sélection, devenus
   // Exercices du brouillon au retour au premier plan. Demande de Hermann du 29/10/2026 : aucune
   // feuille à l'insertion ; la carte « Paramètres à compléter » ouvre la feuille de paramètres.
-  const { sheet: movementExerciseSheet, openParameters: openExerciseParameters, inlineParameters: inlineExerciseParameters, acknowledgeToVerify } = useMovementExerciseIntake(levelPositions, placedFreeExercise);
+  const {
+    sheet: movementExerciseSheet,
+    openParameters: openExerciseParameters,
+    inlineParameters: inlineExerciseParameters,
+    acknowledgeToVerify,
+    notice: movementExerciseNotice,
+  } = useMovementExerciseIntake(levelPositions, placedFreeExercise);
   // [V2-PRE-2 (plan §6.5, CE-T03-16) : puce Étiquette interactive (`LabelPickerModal`), référentiel des Étiquettes relu pour sa couleur
   // dérivée (`sessionLabel`, `sessionColor`, `labelsLoadToken`) — retirés le 03/12/2026 : D-641, réponse de Hermann « Retire l'accès à
   // l'étiquette pour l'instant ». L'Étiquette déjà affectée (`draft.labelId`) est conservée et réenregistrée telle quelle.]
@@ -6198,6 +6204,10 @@ export function CompositionScreen({ sessionId = null, modal = false }: Compositi
       {/* [Durée d'un Circuit porteur : carte flottante — remplacée le 08/11/2026 par la saisie en place (w-circuit-duree).] */}
 
       {/* PRE-9 A.2 (ARB-22a) : paramètres des Exercices créés depuis des Mouvements. */}
+      {/* Lot 1 Distance / GPS (D-658 ; Figma `13885:25006`, « Message temporaire — Mesure GPS activée ») : au-dessus de « Continuer ». */}
+      <View pointerEvents="box-none" style={[styles.gpsNoticeAnchor, { bottom: actionZone.scrollReserve }]}>
+        {movementExerciseNotice}
+      </View>
       {movementExerciseSheet}
 
       {/* D-642 (03/12/2026) : calque de l'écran du format déplié en place — barre du clavier existante, carte d'arrondi. */}
@@ -11486,6 +11496,13 @@ const DRAG_SHIFT_GAPS = {
 } as const;
 
 const styles = StyleSheet.create({
+  // Lot 1 Distance / GPS (Figma `13885:25006`) : message temporaire de la bascule GPS, marges de 24, juste au-dessus de « Continuer ».
+  gpsNoticeAnchor: {
+    position: "absolute",
+    left: spacing[24],
+    right: spacing[24],
+    height: minTouchTarget,
+  },
   // Figma `13203:26037` : Démarrer dans l'action finale — cercle de 48 couleur principale collé au bout droit du bouton,
   // liseré blanc de 2 À L'EXTÉRIEUR du cercle (recette 25/11 : liseré translucide visible sur le bleu du bouton, pas un
   // anneau blanc intérieur) : 52 de côté, décalé de 2 vers la droite ; anneau bleu de 4 autour de l'icône de 40.

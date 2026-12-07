@@ -18,7 +18,9 @@ import { exitCircuit } from "@/domain/sessions/circuit";
 import { withExerciseRecovery, withoutPhasesToVerify, withProfileDefaultsValidated, withSeriesVerified, type SessionDraft, type SessionDraftExercise } from "@/domain/sessions/SessionDraft";
 import type { PreconfigurationKey } from "@/domain/sessions/formats";
 import type { MovementLevelPosition } from "@/domain/activities/movementSuggestion";
+import type { DistanceUnitSystem } from "@/domain/activities/distance";
 import { ExecutionParametersSheet } from "@/features/activities/ExecutionParametersSheet";
+import { TransientNotification } from "@/shared/ui/TransientNotification";
 import { ProfileServiceContext } from "@/features/preferences/ProfileServiceContext";
 import {
   exerciseOfFreePage,
@@ -39,6 +41,8 @@ type ProfileDefaults = {
   readonly countdownSeconds: number;
   readonly endSeconds: number;
   readonly sideRecoverySeconds: number;
+  /** Lot 1 Distance / GPS : « Unités de distance » du Profil (unité de départ et défilement des unités) ; Métrique tant qu'inconnues. */
+  readonly distanceUnitSystem: DistanceUnitSystem;
   /** [PRE-9 (01/11/2026, point 2) : « Récupération après un exercice », reprise par un nouvel Exercice — retiré le 14/11/2026.] */
 };
 
@@ -48,17 +52,20 @@ export const DOMAIN_DEFAULTS: ProfileDefaults = {
   countdownSeconds: DEFAULT_EXERCISE_COUNTDOWN_SECONDS,
   endSeconds: DEFAULT_EXERCISE_END_SECONDS,
   sideRecoverySeconds: DEFAULT_SIDE_CHANGE_RECOVERY_SECONDS,
+  distanceUnitSystem: "METRIC",
 };
 
 export function profileDefaultsOf(profile: {
   readonly exerciseCountdownSecondsDefault: number;
   readonly exerciseEndSecondsDefault: number;
   readonly sideChangeRecoverySecondsDefault: number;
+  readonly distanceUnitSystem?: DistanceUnitSystem | null;
 }): ProfileDefaults {
   return {
     countdownSeconds: profile.exerciseCountdownSecondsDefault,
     endSeconds: profile.exerciseEndSecondsDefault,
     sideRecoverySeconds: profile.sideChangeRecoverySecondsDefault,
+    distanceUnitSystem: profile.distanceUnitSystem ?? "METRIC",
   };
 }
 
@@ -80,6 +87,8 @@ export type MovementExerciseIntake = {
    * d’exécution du mouvement ») : marque « à vérifier » levée à l’ouverture (dépliage en place), comme à la fermeture de la feuille.
    */
   readonly acknowledgeToVerify: (exerciseId: string) => void;
+  /** Lot 1 Distance / GPS (D-658) : message temporaire de la bascule GPS d'un exercice libre, à placer au-dessus de « Continuer ». */
+  readonly notice: ReactNode;
 };
 
 /**
@@ -120,6 +129,7 @@ export function useMovementExerciseIntake(
   const profileService = useContext(ProfileServiceContext);
   const sessionService = useContext(SessionServiceContext);
   const [defaults, setDefaults] = useState<ProfileDefaults>(DOMAIN_DEFAULTS);
+  const [distanceNotice, setDistanceNotice] = useState<string | null>(null);
   /**
    * Feuille ouverte : Exercice, compteur de phases et — recette iPhone n° 2 du 31/10/2026 (constat c :
    * toute carte d'Exercice ouvre la feuille) — paramètres à l'ouverture (`opening`, lus au premier rendu) :
@@ -151,6 +161,13 @@ export function useMovementExerciseIntake(
         : Promise.resolve(DOMAIN_DEFAULTS),
     [profileService],
   );
+
+  // Lot 1 Distance / GPS : unités du Profil connues dès l'affichage (exercice libre déplié en place, sans lecture préalable).
+  useEffect(() => {
+    void readProfile().then((profile) => {
+      if (mountedRef.current) setDefaults(profile);
+    });
+  }, [readProfile]);
 
   useFocusEffect(
     useCallback(() => {
@@ -234,6 +251,8 @@ export function useMovementExerciseIntake(
     const formatContext = formatSheetContextOf(draft, exercise.id, (change) => updateDraft((current) => change(current)));
     const quickFormat = quickFormatOf(draft, exercise.id);
     const tintModel = formatTintModelOf(draft, exercise.id);
+    // Lot 1 Distance / GPS : exercice libre seulement (ni format, ni départ rapide, ni modèle) — les formats prennent la distance aux lots 2 à 5.
+    const freeExercise = formatContext === undefined && quickFormat === undefined && tintModel === undefined;
     const movementId = (exercise.sourceMovementId ?? "").trim();
     const nextPhaseId = openedNextPhaseId ?? draft.movements?.[movementId]?.nextPhaseId;
     return (
@@ -273,6 +292,7 @@ export function useMovementExerciseIntake(
         {...withFormat(formatContext)}
         // D-604 (25/11/2026) : membre d'un format à départ rapide — Charge et De chaque côté seulement.
         {...quickFormatProps(quickFormat)}
+        {...(freeExercise ? { distance: { unitSystem: defaults.distanceUnitSystem, onNotice: setDistanceNotice } } : {})}
         // D-608 (D-573 point 5, Hermann, 26/11/2026 ; Formats § 9.10) : « Une fois créé, l'exercice se modifie depuis la Composition par
         // la modale « Paramètres d'exécution » allégée, comme tout exercice » — la page « Exercice libre » est celle de la création.
         // [D-606 (25/11/2026) : la carte d'un exercice libre ouvrait la modale de type format (`freeFormat`, `freeMovement`) — remplacé.]
@@ -297,6 +317,10 @@ export function useMovementExerciseIntake(
     );
   };
   /** D-642 (03/12/2026) : contenu complet de la feuille de l'Exercice `exerciseId`, déplié en place (ligne de base de son dépliage). */
+  const notice = (
+    <TransientNotification message={distanceNotice} onDismiss={() => setDistanceNotice(null)} testID="composition-gps-notice" />
+  );
+
   const inlineParameters = (exerciseId: string, opening: Opening): ReactNode => {
     const target = draft.exercises.find((candidate) => candidate.id === exerciseId);
     return target === undefined ? null : parametersElement(target, opening, "inline", undefined, () => undefined);
@@ -308,7 +332,7 @@ export function useMovementExerciseIntake(
     setOpened(null);
   }
   if (opened === null || exercise === null) {
-    return { sheet: null, openParameters, inlineParameters, acknowledgeToVerify };
+    return { sheet: null, openParameters, inlineParameters, acknowledgeToVerify, notice };
   }
   if (opened.opening === undefined) {
     // Paramètres à l'ouverture, relus une fois (état ajusté au rendu). Carte « Paramètres à compléter » :
@@ -321,6 +345,7 @@ export function useMovementExerciseIntake(
     openParameters,
     inlineParameters,
     acknowledgeToVerify,
+    notice,
     sheet: parametersElement(exercise, opening, "compositionCard", opened.nextPhaseId, () => setOpened(null)),
   };
 }

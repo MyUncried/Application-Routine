@@ -61,6 +61,13 @@ import {
   setCountdown,
   setEnd,
   setMode,
+  setModeWithDistance,
+  setPendingDistanceUnit,
+  setResultMeasure,
+  toggleResultMeasurement,
+  type ResultMeasureChoice,
+  applyDistanceTargetText,
+  toggleDistanceMeasurement,
   setLoadEnabled,
   setSeriesCount,
   setSideMode,
@@ -164,7 +171,9 @@ import { PHASE_ROW_TEST_ID, WorkPhasesTable, type WorkPhaseCellKind } from "@/fe
 import { ChoiceDialogCard, type ChoiceDialogChoice } from "@/features/sessions/DecisionDialog";
 import { INLINE_TABLE_FRAME, INLINE_TABLE_HEADER_HEIGHT, INLINE_TABLE_INSET, TABLE_ROW_SEPARATOR, tableHeadTextStyle } from "@/features/sessions/FormatTables";
 import { RECOVERY_WHEEL_VALUES, WHEEL_TOTAL_DURATION_SECONDS_MAX } from "@/features/sessions/wheelPickerMath";
+import { distanceInputText, nextUnit, smallestUnit, type DistanceUnitSystem } from "@/domain/activities/distance";
 import { strings } from "@/shared/i18n";
+import { decimalSeparator, formatDistanceValue } from "@/shared/i18n/format";
 import { DisclosureControl } from "@/shared/ui/DisclosureControl";
 import { KodjoIcon } from "@/shared/ui/KodjoIcon";
 import { ModalHeader } from "@/shared/ui/ModalHeaderActions";
@@ -540,6 +549,12 @@ export type ExecutionParametersSheetProps = {
    * être complété. Tabata et 30/30 (Durée imposée) : absente.
    */
   readonly quickFormatUnitOpen?: boolean;
+  /**
+   * Lot 1 Distance / GPS (D-656 à D-659 ; CE-DIST-01, CE-DIST-02) : exercice libre — option « Distance » du Mode (bouton GPS), unité
+   * de départ et défilement des unités selon les « Unités de distance » du Profil, « Mesure du résultat » en Durée à l'objectif.
+   * `onNotice` : message temporaire de chaque bascule GPS, affiché par l'hôte. Absent (formats, lots 2 à 5) : rendu inchangé.
+   */
+  readonly distance?: { readonly unitSystem: DistanceUnitSystem; readonly onNotice?: (message: string) => void };
 };
 
 const t = strings.executionParameters.sheet;
@@ -813,6 +828,7 @@ export function ExecutionParametersSheet({
   format,
   quickFormatName,
   quickFormatUnitOpen = false,
+  distance: distanceContext,
   freeFormat = false,
   freeMovement,
   onChangeMovement,
@@ -1967,7 +1983,10 @@ export function ExecutionParametersSheet({
     });
   }
 
-  const targetLabel = effective.mode === "REPETITIONS" ? repetitionsLabel : secondsLabel;
+  // Lot 1 Distance : « 400 m » dans l'unité commune de l'exercice (formateur partagé), « — » à renseigner.
+  const distanceLabel = (value: number | null) =>
+    value === null || draft.distance === undefined ? t.unset : formatDistanceValue(value, draft.distance.unit);
+  const targetLabel = effective.mode === "REPETITIONS" ? repetitionsLabel : effective.mode === "DISTANCE" ? distanceLabel : secondsLabel;
   // MAJ 04/11 §4.4 : contrôle EMOM des durées au seuil inclusif, dans la modale comme au récapitulatif.
   const emomOverflowDetail =
     format !== undefined && formatValue !== null && validation.ok
@@ -2002,7 +2021,7 @@ export function ExecutionParametersSheet({
   // Story 3.4 (FR-08-02) ; PRE-5 story 2.4 (FR-21) : la Cible commune n'est saisie que si sa ligne
   // est affichée (masquée à l'échec). PRE-7 (D-446) : aussi avec des phases, la durée de série étant
   // indépendante du motif.
-  const uniformTargetEditable = uniformTargetShown && (effective.mode === "DURATION" || effective.mode === "REPETITIONS");
+  const uniformTargetEditable = uniformTargetShown && effective.mode !== null;
   // Story 3.7 (AC3, FR-14-02) : Durée de l'exercice modifiable seulement si l'Inversion est
   // disponible (Durée, `identiques`, Cible numérique, N libre) et le montant connu ; sinon lecture seule.
   //
@@ -2248,6 +2267,11 @@ export function ExecutionParametersSheet({
    * l'exercice inchangés. Valeur inchangée : Brouillon rendu tel quel.
    */
   function applyScalar(base: ExecutionSheetDraft, field: SheetScalarField, text: string): ExecutionSheetDraft {
+    // Lot 1 Distance (réponse 2, RM-285) : nombre lu dans l'unité choisie, longueur exacte.
+    if (field === "uniformTarget" && effectiveParameters(base).mode === "DISTANCE") {
+      const current = seriesRowsOf(effectiveParameters(base))[0]?.target ?? unsetTarget();
+      return applyDistanceTargetText(base, current, text, setUniformTarget);
+    }
     const { kind, bounds } = scalarEntryOf(field, base);
     const value = kind === "duration" ? cellDurationSeconds(text, bounds) : cellIntegerValue(text, bounds);
     if (field === "uniformTarget") {
@@ -2414,6 +2438,10 @@ export function ExecutionParametersSheet({
       editText: (field) => {
         const value = scalarValueOf(field, draft);
         if (value === null) return "";
+        // Lot 1 Distance : nombre dans l'unité commune, décimales de l'unité.
+        if (field === "uniformTarget" && effectiveParameters(draft).mode === "DISTANCE" && draft.distance !== undefined) {
+          return distanceInputText(value, draft.distance.unit, decimalSeparator);
+        }
         return scalarEntryOf(field, draft).kind === "duration" ? mmssDigitsOf(value) : String(value);
       },
       apply: applyScalar,
@@ -2443,6 +2471,22 @@ export function ExecutionParametersSheet({
   // Décision du 06/11/2026 : la barre du clavier d'un champ hors tableau suit celle des Formats
   // (`animated` : apparitions, disparitions et états de Précédent / Suivant en fondu lent).
   const activeKeyboardField = keyboard.activeField;
+  // Lot 1 Distance (conception § 3 ; réponse 2 de Hermann) : unité de la cellule de distance active (en attente, sinon commune) ; chaque
+  // appui passe à l'unité suivante du défilement du Profil, appliquée avec le nombre saisi à la validation de la cellule.
+  const distanceFieldActive =
+    distanceContext !== undefined &&
+    effective.mode === "DISTANCE" &&
+    draft.distance !== undefined &&
+    activeKeyboardField !== null &&
+    (activeKeyboardField.kind === "rowTarget" || (activeKeyboardField.kind === "scalar" && activeKeyboardField.field === "uniformTarget"));
+  const shownDistanceUnit = draft.pendingDistanceUnit ?? draft.distance?.unit ?? "m";
+  const distanceUnitButton = distanceFieldActive
+    ? {
+        label: shownDistanceUnit,
+        accessibilityLabel: t.distance.unitSpoken.replace("{unit}", shownDistanceUnit),
+        onPress: () => setDraft((current) => setPendingDistanceUnit(current, nextUnit(distanceContext.unitSystem, current.pendingDistanceUnit ?? current.distance?.unit ?? "m"))),
+      }
+    : null;
   const outsideKeyboardActive =
     activeKeyboardField !== null &&
     (activeKeyboardField.kind === "scalar" || (activeKeyboardField.kind === "load" && activeKeyboardField.row === "uniform"));
@@ -2490,7 +2534,9 @@ export function ExecutionParametersSheet({
     return (
       <View style={inTable ? styles.formatTableCellSlot : [styles.stepperFrame, compactStepperFrame, { width: STEPPER_WIDTH }]} testID={`${testID}-frame`}>
         <KeyboardField
-          mode={scalarEntryOf(field, draft).kind === "duration" ? "cellDuration" : "cellInteger"}
+          mode={
+            field === "uniformTarget" && effective.mode === "DISTANCE" ? "cellDecimal" : scalarEntryOf(field, draft).kind === "duration" ? "cellDuration" : "cellInteger"
+          }
           displayValue={display}
           spokenDisplayValue={spokenValue(display)}
           editText={keyboard.editText(keyboardField)}
@@ -2546,7 +2592,7 @@ export function ExecutionParametersSheet({
   // D-604 : lignes au-dessus des lignes de format dans le cadre Séries (sinon, pas de séparateur de tête).
   const seriesLeadRows =
     deathBySeriesRow ||
-    (uniformTargetShown && (effective.mode === "DURATION" || effective.mode === "REPETITIONS")) ||
+    (uniformTargetShown && effective.mode !== null) ||
     amrapFailureTargetShown ||
     (!showVariableTable && !noPauseRow && !formatShown("interval"));
   const formatSeriesRows = (
@@ -2672,17 +2718,96 @@ export function ExecutionParametersSheet({
   // PRE-5 story 2.4 (AC3, FR-27, R-01) : Mode en segmenté `inline`, « Répétitions | Durée »
   // (PR-01, Figma `8328:38193`) ; `null` : aucun segment sélectionné. PRE-7 (D-446) :
   // Répétitions reste disponible avec des phases (durées toujours en secondes).
+  // Lot 1 Distance / GPS (D-656, D-658 ; CE-DIST-01, Figma « Exercice libre déplié — Distance, mesure GPS » `13885:25006`) : option
+  // « Distance » en tête (ordre de « … Durée, mesure du résultat » `13910:25087` : Distance · Répétitions · Durée — ordre de l'écran
+  // Distance `13885:25006` différent, À CLARIFIER) ; sélectionnée, elle porte le bouton GPS (cercle plein ou barré) et s'élargit (101) ;
+  // la toucher alors bascule GPS / saisie, avec un message temporaire. Choisir le mode n'affiche aucun message.
+  const gpsOn = draft.distance?.measurement !== "MANUAL";
+  const distanceOptionSelectedContent = (
+    <View pointerEvents="none" style={styles.distanceOptionContent} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
+      <Text style={selectedLabelStyle}>{t.modes.DISTANCE}</Text>
+      <KodjoIcon
+        name={gpsOn ? "gps-on" : "gps-off"}
+        size={DISTANCE_GPS_ICON_SIZE}
+        tintColor={formatTint !== null ? colors.primary : colors.background}
+        testID={gpsOn ? "execution-sheet-mode-gps-on" : "execution-sheet-mode-gps-off"}
+      />
+    </View>
+  );
+  const distanceOption =
+    distanceContext === undefined
+      ? []
+      : [
+          {
+            value: "DISTANCE" as const,
+            label: t.modes.DISTANCE,
+            selectedContent: distanceOptionSelectedContent,
+            ...(draft.mode === "DISTANCE"
+              ? {
+                  width: EXECUTION_OPTION_WIDTH + DISTANCE_GPS_OPTION_EXTRA,
+                  accessibilityLabel: `${t.modes.DISTANCE}. ${t.distance.gpsToggleSpoken.replace("{state}", gpsOn ? t.distance.on : t.distance.off)}`,
+                }
+              : {}),
+          },
+        ];
+  const chooseMode = (mode: ExecutionMode) => {
+    if (distanceContext !== undefined && mode === "DISTANCE" && draft.mode === "DISTANCE") {
+      // D-658 : toucher l'option déjà sélectionnée bascule le GPS ; message temporaire à chaque bascule.
+      chooseInline((base) => toggleDistanceMeasurement(base));
+      distanceContext.onNotice?.(gpsOn ? t.distance.gpsOffNotice : t.distance.gpsOnNotice);
+      return;
+    }
+    chooseInline((base) =>
+      distanceContext === undefined ? setMode(base, mode) : setModeWithDistance(base, mode, smallestUnit(distanceContext.unitSystem)),
+    );
+  };
+  /*
+   * Lot 1 Distance / GPS (D-659, CE-DIST-02 ; Figma « Exercice libre déplié — Durée, mesure du résultat » `13910:25087` et « … distance
+   * parcourue (GPS) » `13911:25123`) : exercice libre en Durée à l'objectif seulement, sous « Condition d'arrêt » — menu natif à trois
+   * choix (« Aucune » par défaut, « Nombre de répétitions », « Distance parcourue »), sans cible ; pour la distance, bouton GPS à droite
+   * du chevron (activé par défaut), message temporaire à chaque bascule. Deux zones tactiles : libellé et chevron (menu), bouton GPS (44).
+   */
+  const resultMeasureShown = distanceContext !== undefined && effective.mode === "DURATION" && stopCondition === "TARGET";
+  const resultChoice: ResultMeasureChoice = draft.resultMeasure?.kind ?? "NONE";
+  const resultGpsOn = draft.resultMeasure?.kind === "DISTANCE" && draft.resultMeasure.measurement === "GPS";
+  const resultMeasureControl = (
+    <View style={styles.resultMeasureControl}>
+      <NativeResultMeasureMenu
+        value={resultChoice}
+        tint={formatTint}
+        labelStyle={selectedLabelStyle}
+        onChoose={(choice) => chooseInline((base) => setResultMeasure(base, choice))}
+        testID="execution-sheet-result-measure"
+      />
+      {resultChoice === "DISTANCE" ? (
+        <Pressable
+          onPress={() => {
+            chooseInline((base) => toggleResultMeasurement(base));
+            distanceContext?.onNotice?.(resultGpsOn ? t.distance.gpsOffNotice : t.distance.gpsOnNotice);
+          }}
+          accessibilityRole="button"
+          accessibilityLabel={t.distance.gpsToggleSpoken.replace("{state}", resultGpsOn ? t.distance.on : t.distance.off)}
+          hitSlop={RESULT_GPS_HIT_SLOP}
+          style={[styles.resultGpsButton, formatTint !== null ? { backgroundColor: formatTint.tint } : styles.resultGpsButtonPlain]}
+          testID="execution-sheet-result-measure-gps"
+        >
+          <KodjoIcon name={resultGpsOn ? "gps-on" : "gps-off"} size={DISTANCE_GPS_ICON_SIZE} tintColor={colors.primary} testID={resultGpsOn ? "execution-sheet-result-gps-on" : "execution-sheet-result-gps-off"} />
+        </Pressable>
+      ) : null}
+    </View>
+  );
   const modeControl = (
     <SegmentedControl<ExecutionMode>
       variant="inline"
       optionWidth={EXECUTION_OPTION_WIDTH}
       options={[
+        ...distanceOption,
         { value: "REPETITIONS", label: t.modes.REPETITIONS },
         // Recette du 17/11/2026 (Hermann, autres remarques, a : « je suis capable de créer un for time avec deux exercices en durée si j'entre les paramètres dans la composition de séance. Par contre le démarrage de la est bloqué ») ; règle du 05/11/2026 (n-charge-colonne : « Pour le seul exercice restant en Répétitions, l'option Durée est désactivée, avec un message court ») et du 16/11/2026 (mp-duree-refusee : « Il faut au moins un exercice en répétition sur les exercices en boucle ») : Durée grisée, message court sous le cadre.
         { value: "DURATION", label: t.modes.DURATION, ...(durationRefused ? { disabled: true } : {}) },
       ]}
       value={draft.mode}
-      onChange={(mode) => chooseInline((base) => setMode(base, mode))}
+      onChange={chooseMode}
       accessibilityLabel={t.mode}
       testID="execution-sheet-mode-control"
     />
@@ -2880,11 +3005,13 @@ export function ExecutionParametersSheet({
       ? t.failureTarget
       : effective.mode === "REPETITIONS"
         ? repetitionsLabel(targetNumber(effectiveFirst.target))
-        : secondsLabel(targetNumber(effectiveFirst.target));
+        : effective.mode === "DISTANCE"
+          ? distanceLabel(targetNumber(effectiveFirst.target))
+          : secondsLabel(targetNumber(effectiveFirst.target));
   const uniformTargetFieldOf = (inTable: boolean) => scalarField("uniformTarget", {
     inTable,
     display: uniformTargetText,
-    accessibilityLabel: effective.mode === "REPETITIONS" ? t.repetitionsTarget : t.durationGoal,
+    accessibilityLabel: effective.mode === "REPETITIONS" ? t.repetitionsTarget : effective.mode === "DISTANCE" ? t.distance.goal : t.durationGoal,
     // Recette du 08/11/2026 au soir : Cible commune en fond rouge si une série dépasse l'intervalle EMOM.
     invalid: uniformTargetInvalid || emomOverflow || phaseBelow,
     invalidHint: uniformTargetHint,
@@ -3231,14 +3358,14 @@ export function ExecutionParametersSheet({
       entryGeneration: keyboard.entryGeneration,
     };
     if (kind === "rowTarget") {
-      const mode = effective.mode === "REPETITIONS" ? "REPETITIONS" : "DURATION";
+      const mode = effective.mode === "REPETITIONS" || effective.mode === "DISTANCE" ? effective.mode : "DURATION";
       // Story 3.6 (FR-06-05) : « à l’échec » pour une Cible à l'échec, sinon la valeur ou « — ».
       const text = seriesRow.target.kind === "FAILURE" ? t.failureTarget : targetLabel(targetNumber(seriesRow.target));
       const hint = invalidRows.get(index);
       return (
         <KeyboardField
           {...common}
-          mode={mode === "DURATION" ? "cellDuration" : "cellInteger"}
+          mode={mode === "DURATION" ? "cellDuration" : mode === "DISTANCE" ? "cellDecimal" : "cellInteger"}
           displayValue={text}
           // Story 3.8 (AC2) : une Cible « — » est annoncée « aucune valeur », jamais « tiret ».
           spokenDisplayValue={spokenValue(text)}
@@ -3779,6 +3906,8 @@ export function ExecutionParametersSheet({
             ? { negative: formatIncrement < 0, onPress: () => setFormatSetting("incrementPerRound", -formatIncrement) }
             : null
         }
+        // Lot 1 Distance (conception § 3) : bouton d'unité de la distance en cours de saisie.
+        distanceUnit={distanceUnitButton}
         // Décision du 06/11/2026 (constat c) : champs hors tableau — barre des Formats (fondu lent).
         animated={barAnimated}
       />
@@ -4036,6 +4165,14 @@ export function ExecutionParametersSheet({
                       </Row>
                     </>
                   )}
+                  {resultMeasureShown ? (
+                    <>
+                      <Separator />
+                      <Row label={t.distance.resultMeasure} testID="execution-sheet-row-result-measure">
+                        {resultMeasureControl}
+                      </Row>
+                    </>
+                  ) : null}
                   {formatRoleRow}
                 </SheetMotionView>
                 )}
@@ -4199,7 +4336,7 @@ export function ExecutionParametersSheet({
                     // (`inlineUniform*` : liseré gris clair, rayon 12, en-têtes Regular 12, ligne de 40) — remplacé.]
                     <FadeView style={[styles.formatTableFrame, tintedTable]} testID="execution-sheet-uniform-table">
                       <View style={[styles.formatTableHead, styles.formatUniformLine]}>
-                        {[progressionUniformTable ? "" : t.series, t.columns[effective.mode === "DURATION" ? "DURATION" : "REPETITIONS"], t.columns.load, t.columns.pause].map((head) => (
+                        {[progressionUniformTable ? "" : t.series, t.columns[effective.mode ?? "REPETITIONS"], t.columns.load, t.columns.pause].map((head) => (
                           <View key={head} style={styles.formatUniformColumn}>
                             <Text style={[tableHeadTextStyle, styles.formatUniformHeadText]} numberOfLines={1}>
                               {head}
@@ -4242,7 +4379,7 @@ export function ExecutionParametersSheet({
                       </View>
                     </FadeView>
                   ) : null}
-                  {!inlineUniformTable && uniformTargetShown && (effective.mode === "DURATION" || effective.mode === "REPETITIONS") ? (
+                  {!inlineUniformTable && uniformTargetShown && effective.mode !== null ? (
                     <>
                       {deathBySeriesRow ? <Separator /> : null}
                       <Row
@@ -5285,6 +5422,67 @@ function SideOrderTrigger({
  * l'option, avec un libellé SwiftUI vide qui en prend toute la surface au toucher (`frame`, `contentShape`). Le menu reste le menu
  * natif iOS (D-607). [Libellé du menu = `RNHostView matchContents` hébergeant le déclencheur — remplacé.]
  */
+/**
+ * Lot 1 Distance / GPS (D-659) : menu natif iOS de « Mesure du résultat » (`Menu` SwiftUI d'`@expo/ui`, patron de
+ * `NativeSideOrderMenu`) : le déclencheur dessiné (valeur et chevron, sur la teinte de l'exercice) reçoit le toucher par l'hôte du menu.
+ */
+function NativeResultMeasureMenu({
+  value,
+  tint,
+  labelStyle,
+  onChoose,
+  testID,
+}: {
+  value: ResultMeasureChoice;
+  tint: { readonly tint: string; readonly dark: string } | null;
+  labelStyle: StyleProp<TextStyle>;
+  onChoose: (choice: ResultMeasureChoice) => void;
+  testID: string;
+}) {
+  const choices: readonly ResultMeasureChoice[] = ["NONE", "REPETITIONS", "DISTANCE"];
+  const [size, setSize] = useState<{ readonly width: number; readonly height: number } | null>(null);
+  return (
+    <View>
+      <View
+        pointerEvents="none"
+        accessibilityElementsHidden
+        importantForAccessibility="no-hide-descendants"
+        onLayout={(event) => {
+          const { width, height } = event.nativeEvent.layout;
+          setSize((current) => (current?.width === width && current.height === height ? current : { width, height }));
+        }}
+        style={[styles.resultMeasureTrigger, tint !== null ? { backgroundColor: tint.tint } : styles.resultMeasureTriggerPlain]}
+        testID={`${testID}-trigger`}
+      >
+        <Text style={labelStyle} testID={`${testID}-value`}>
+          {t.distance.resultMeasures[value]}
+        </Text>
+        <KodjoIcon name="control-chevron-down" size={dimensions.catalogueDisclosure.chevronDisplaySize} tintColor={tint?.dark ?? colors.background} />
+      </View>
+      {size === null ? null : (
+        <Host key={value} style={[StyleSheet.absoluteFill, size]} testID={`${testID}-host`}>
+          <Menu
+            label={
+              <SwiftUIText modifiers={[swiftUIFrame({ width: size.width, height: size.height }), swiftUIContentShape(swiftUIShapes.rectangle())]}>
+                {" "}
+              </SwiftUIText>
+            }
+            modifiers={[swiftUIAccessibilityLabel(t.distance.resultMeasure), swiftUIAccessibilityValue(t.distance.resultMeasures[value])]}
+          >
+            {choices.map((choice) => (
+              <SwiftUIButton key={choice} modifiers={[swiftUIAccessibilityLabel(t.distance.resultMeasures[choice])]} onPress={() => onChoose(choice)} testID={`${testID}-${choice}`}>
+                {choice === value
+                  ? [<SwiftUIText key="title">{t.distance.resultMeasures[choice]}</SwiftUIText>, <SwiftUIImage key="check" systemName="checkmark" />]
+                  : [<SwiftUIText key="title">{t.distance.resultMeasures[choice]}</SwiftUIText>]}
+              </SwiftUIButton>
+            ))}
+          </Menu>
+        </Host>
+      )}
+    </View>
+  );
+}
+
 function NativeSideOrderMenu({ value, onChoose, testID }: { value: SideOrder | null; onChoose: (order: SideOrder) => void; testID: string }) {
   const hostSize = { width: value === null ? INLINE_OPTION_WIDTHS.narrow : sideOrderOptionWidth(value), height: INLINE_OPTION_CONTENT_HEIGHT };
   return (
@@ -5447,6 +5645,11 @@ const FORMAT_TABLE_CONTENT_INSET = GROUP_PADDING - INLINE_TABLE_INSET - INLINE_T
 // Recette iPhone du 28/11/2026, Hermann : « Sur la modale des paramètres […], mets tous les textes à 13, et les cadres à 32 de hauteur, ajuste les largeurs si nécessaires » ; « Réduis un peu la marge à l'intérieur des cadres de la condition d'arrêt et du mode, de manière à ce que le titre condition d'arrêt puisse se retrouver sur une seule ligne » ; « Applique ce format pour toutes les modales des paramètres d'exécution, sans exception […] assure-toi de bien utiliser les tokens ».
 // Mode et Condition d'arrêt : options de 94 (`dimensions.parametersSheet.executionOptionWidth`). [106 (`INLINE_OPTION_WIDTHS.wide`) — remplacé.]
 const EXECUTION_OPTION_WIDTH = dimensions.parametersSheet.executionOptionWidth;
+/** Lot 1 Distance (Figma `13885:25033`) : option Distance sélectionnée de 101 (76 + 25), bouton GPS de 20, écart de 10 après le libellé. */
+const DISTANCE_GPS_OPTION_EXTRA = 25;
+const DISTANCE_GPS_ICON_SIZE = 20;
+/** D-659 : bouton GPS de « Distance parcourue » — cible tactile de 44 autour d'un bouton de 28. */
+const RESULT_GPS_HIT_SLOP = { top: 8, bottom: 8, left: 8, right: 8 } as const;
 const MIXED_STOP_CONDITION_WIDTH = EXECUTION_OPTION_WIDTH * 2 + 2;
 /** RC-6 (Figma `9462:18988`) : écart entre la notation de l'Enchainement et son chevron. */
 const SIDE_ORDER_CHEVRON_GAP = 6;
@@ -5567,6 +5770,39 @@ const SHEET_ROW_SIDE_WIDTH = spacing[24] * 2 + FRAME_BORDER_WIDTH * 2 + GROUP_PA
 const PHASE_LABEL_CELL_RADIUS = 8;
 
 const styles = StyleSheet.create({
+  // Lot 1 Distance (Figma `13885:25033`) : libellé puis bouton GPS, écart de 10.
+  distanceOptionContent: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 10,
+  },
+  // D-659 (Figma `13911:25123`) : menu (valeur et chevron) puis bouton GPS, écart de 8.
+  resultMeasureControl: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 8,
+  },
+  resultMeasureTrigger: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 4,
+    height: 28,
+    paddingHorizontal: 8,
+    borderRadius: 7,
+  },
+  resultMeasureTriggerPlain: {
+    backgroundColor: colors.selection,
+  },
+  resultGpsButton: {
+    width: 28,
+    height: 28,
+    borderRadius: 7,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  resultGpsButtonPlain: {
+    backgroundColor: colors.segmentedInactiveSurface,
+  },
   // RC-16 : contenu fermé de l'option Avec des phases — libellé, écart 6, chevron.
   // Décision du 06/11/2026 (constat c) : nombre de séries ou de phases saisi au clavier dans l'option —
   // champ de la hauteur du contenu de l'option, libellé centré ; en saisie, fond `#EAEAFF` du champ actif

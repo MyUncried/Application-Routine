@@ -57,7 +57,21 @@ export const executionParameters = {
     mode: "Mode",
     // PRE-4 (story 1.1, AC22, FR-05-01) : deux Modes seulement ; « à l’échec »
     // désigne une Cible, jamais un Mode (FR-05-04) : voir `failureTarget`.
-    modes: { DURATION: "Durée", REPETITIONS: "Répétitions" },
+    modes: { DURATION: "Durée", REPETITIONS: "Répétitions", DISTANCE: "Distance" },
+    // Lot 1 Distance / GPS (D-658, D-659 ; Figma « Exercice libre déplié — Distance, mesure GPS », « … Durée, mesure du résultat »).
+    distance: {
+      gpsOnNotice: "GPS activé : distance mesurée par le téléphone",
+      gpsOffNotice: "GPS désactivé : distance saisie en fin de série",
+      gpsOnSpoken: "Mesure GPS activée",
+      gpsOffSpoken: "Mesure GPS désactivée, saisie en fin de série",
+      gpsToggleSpoken: "Mesure GPS : {state}. Toucher pour basculer",
+      on: "activée",
+      off: "désactivée",
+      goal: "Distance",
+      unitSpoken: "Unité : {unit}. Toucher pour changer d’unité",
+      resultMeasure: "Mesure du résultat",
+      resultMeasures: { NONE: "Aucune", REPETITIONS: "Nombre de répétitions", DISTANCE: "Distance parcourue" },
+    },
     unset: "—",
     // PRE-4 story 3.8 (AC2, AC4, FR-22-08, H23) : annonce VoiceOver d’une valeur affichée
     // « — » (Mode, Changement de côté, Cible non renseignés) : jamais lue « tiret ».

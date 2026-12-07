@@ -1799,6 +1799,11 @@ export const fr = {
         sectionTitle: "Langue et unités",
         label: "Langue",
         hint: "Ouvre les réglages de l’application pour changer de langue",
+        // Lot 1 Distance / GPS (D-657, Figma `1992:684`, `13883:1431`).
+        distanceUnits: "Unités de distance",
+        distanceSystems: { METRIC: "Métrique", IMPERIAL: "Impérial" },
+        // D-663 (Figma `13883:1440`) : sous-titre de l'annonce d'approche, selon les unités du Profil.
+        approachThresholds: { METRIC: "100, 50 et 10 m restants", IMPERIAL: "100, 50 et 10 yd restants" },
       },
       /** Nom de chaque langue dans sa propre langue (usage iOS) : identique dans tous les catalogues. */
       languageNames: { fr: "Français", en: "English" },

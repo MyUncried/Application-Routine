@@ -55,8 +55,7 @@ describe("instantané et plan d'une séance en Distance", () => {
   it("paramètres v6 figés ; étapes de travail manuelles (« Suivant »), objectif en micromètres et unité de l'exercice", () => {
     const stored = createExecutionSnapshot(session, "METRIC");
     const plan = compileExecutablePlan(JSON.parse(JSON.stringify(stored)));
-    const leaves = Object.values(plan.leaves ?? {}) as { kind: string; mode?: string; end?: string; target?: unknown; distanceUnit?: string }[];
-    const work = (leaves.length > 0 ? leaves : collect(plan)).filter((leaf) => leaf.kind === "ACTIVITY");
+    const work = (collect(plan) as { kind: string; mode?: string; end?: string; target?: unknown; distanceUnit?: string }[]).filter((leaf) => leaf.kind === "ACTIVITY");
     expect(work).toHaveLength(3);
     for (const leaf of work) {
       expect(leaf).toEqual(expect.objectContaining({ mode: "DISTANCE", end: "MANUAL", target: { kind: "NUMBER", value: 400 * M }, distanceUnit: "m" }));

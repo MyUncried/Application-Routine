@@ -373,6 +373,9 @@ export const enScreensMovement: Pick<
       sectionTitle: "Language and units",
       label: "Language",
       hint: "Opens the app’s settings to change the language",
+      distanceUnits: "Distance units",
+      distanceSystems: { METRIC: "Metric", IMPERIAL: "Imperial" },
+      approachThresholds: { METRIC: "100, 50 and 10 m to go", IMPERIAL: "100, 50 and 10 yd to go" },
     },
     /** Nom de chaque langue dans sa propre langue (usage iOS) : identique dans tous les catalogues. */
     languageNames: { fr: "Français", en: "English" },

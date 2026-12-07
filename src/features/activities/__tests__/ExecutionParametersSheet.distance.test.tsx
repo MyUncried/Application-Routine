@@ -1,0 +1,199 @@
+import { Menu } from "@expo/ui/swift-ui";
+import { describe, expect, it, jest } from "@jest/globals";
+import { act, fireEvent, render, screen } from "@testing-library/react-native";
+import type { ReactElement } from "react";
+
+import { numberTarget, unsetTarget, type ExecutionParameters, type ExecutionParametersInput } from "@/domain/activities/ExecutionParameters";
+import { ExecutionParametersSheet } from "@/features/activities/ExecutionParametersSheet";
+import {
+  closeExecutionSheetField,
+  openExecutionSheetField,
+  showExecutionSheetKeyboard,
+  typeInExecutionSheetCell,
+} from "@/features/activities/testing/executionSheetActions";
+import { TestSafeAreaProvider } from "@/shared/ui/TestSafeAreaProvider";
+
+/**
+ * Lot 1 Distance / GPS — exercice libre (CE-DIST-01 ; D-656, D-657, D-658 ; réponses 2 et 3 de Hermann, stockage validé le 07/12/2026) :
+ * option « Distance » du Mode avec bouton GPS (actif par défaut), bascule par un second toucher avec message temporaire, cible en
+ * micromètres saisie au pavé décimal dans l'unité de départ du Profil, bouton d'unité de la barre du clavier.
+ */
+
+jest.mock("expo-haptics", () => ({ selectionAsync: jest.fn(async () => undefined) }));
+
+const hidden = { includeHiddenElements: true } as const;
+const get = (testID: string) => screen.getByTestId(testID, hidden);
+const query = (testID: string) => screen.queryByTestId(testID, hidden);
+const M = 1_000_000;
+
+function params(overrides: Partial<ExecutionParametersInput> = {}): ExecutionParametersInput {
+  return {
+    version: 6,
+    mode: "REPETITIONS",
+    series: { kind: "UNIFORM", count: 3, target: numberTarget(12), pauseSeconds: 45, loadKg: 0, workPhases: [] },
+    sideMode: "UNILATERAL",
+    sideOrder: "BY_SIDE",
+    sideRecoverySeconds: 5,
+    cadenceBeepIntervalSeconds: 0,
+    countdownSeconds: 10,
+    endSeconds: 5,
+    loadEnabled: false,
+    ...overrides,
+  };
+}
+
+function renderSheet(parent: ExecutionParametersInput = params(), unitSystem: "METRIC" | "IMPERIAL" = "METRIC", withDistance = true) {
+  const onApply = jest.fn<(value: ExecutionParameters) => void>();
+  const onNotice = jest.fn<(message: string) => void>();
+  render(
+    <TestSafeAreaProvider>
+      <ExecutionParametersSheet
+        parent={parent}
+        profileSideRecoverySecondsDefault={10}
+        exerciseSignals="absent"
+        {...(withDistance ? { distance: { unitSystem, onNotice } } : {})}
+        onApply={onApply}
+        onCancel={() => undefined}
+      />
+    </TestSafeAreaProvider>,
+  );
+  return { onApply, onNotice };
+}
+
+const applied = (onApply: jest.Mock<(value: ExecutionParameters) => void>) => {
+  fireEvent.press(get("execution-sheet-validate"));
+  return onApply.mock.calls.at(-1)?.[0];
+};
+
+describe("option Distance du Mode (D-656, D-658)", () => {
+  it("absente hors exercice libre (formats : lots 2 à 5) ; présente, en tête, pour l'exercice libre", () => {
+    renderSheet(params(), "METRIC", false);
+    expect(query("execution-sheet-mode-control-DISTANCE")).toBeNull();
+    screen.unmount();
+    renderSheet();
+    expect(query("execution-sheet-mode-control-DISTANCE")).not.toBeNull();
+  });
+
+  it("choisir Distance : GPS activé par défaut, aucun message ; toucher l'option sélectionnée bascule le GPS avec un message", () => {
+    const { onNotice } = renderSheet();
+    fireEvent.press(get("execution-sheet-mode-control-DISTANCE"));
+    expect(query("execution-sheet-mode-gps-on")).not.toBeNull();
+    expect(onNotice).not.toHaveBeenCalled();
+    fireEvent.press(get("execution-sheet-mode-control-DISTANCE"));
+    expect(query("execution-sheet-mode-gps-off")).not.toBeNull();
+    expect(onNotice).toHaveBeenLastCalledWith("GPS désactivé : distance saisie en fin de série");
+    fireEvent.press(get("execution-sheet-mode-control-DISTANCE"));
+    expect(query("execution-sheet-mode-gps-on")).not.toBeNull();
+    expect(onNotice).toHaveBeenLastCalledWith("GPS activé : distance mesurée par le téléphone");
+  });
+});
+
+describe("cible en Distance : saisie au pavé décimal, unité de départ, bouton d'unité (réponses 2 et 3)", () => {
+  it("3 × 400 m en Métrique : longueur exacte en micromètres, unité m, GPS ; « 400 m » affiché", () => {
+    const { onApply } = renderSheet(params({ mode: "DISTANCE", distance: { unit: "m", measurement: "GPS" }, series: { kind: "UNIFORM", count: 3, target: unsetTarget(), pauseSeconds: 45, loadKg: 0, workPhases: [] } }));
+    showExecutionSheetKeyboard();
+    openExecutionSheetField("execution-sheet-target");
+    typeInExecutionSheetCell("execution-sheet-target", "400");
+    closeExecutionSheetField("execution-sheet-target");
+    expect(String(get("execution-sheet-target-value").props.children)).toBe("400 m");
+    const value = applied(onApply)!;
+    expect(value.mode).toBe("DISTANCE");
+    expect(value.distance).toEqual({ unit: "m", measurement: "GPS" });
+    expect(value.series).toEqual(expect.objectContaining({ kind: "UNIFORM", count: 3, target: { kind: "NUMBER", value: 400 * M } }));
+  });
+
+  it("Impérial : choisir Distance part en ft ; le bouton d'unité fait défiler ft → yd, et le nombre saisi garde sa valeur dans l'unité choisie", () => {
+    const { onApply } = renderSheet(params(), "IMPERIAL");
+    fireEvent.press(get("execution-sheet-mode-control-DISTANCE"));
+    showExecutionSheetKeyboard();
+    openExecutionSheetField("execution-sheet-target");
+    expect(String(get("keyboard-distance-unit").props.accessibilityLabel)).toContain("ft");
+    typeInExecutionSheetCell("execution-sheet-target", "25");
+    fireEvent.press(get("keyboard-distance-unit"));
+    expect(String(get("keyboard-distance-unit").props.accessibilityLabel)).toContain("yd");
+    closeExecutionSheetField("execution-sheet-target");
+    const value = applied(onApply)!;
+    expect(value.distance?.unit).toBe("yd");
+    expect(value.series).toEqual(expect.objectContaining({ target: { kind: "NUMBER", value: 25 * 914_400 } }));
+  });
+
+  it("valeur convertie rouverte puis validée sans modification : longueur exacte conservée (réponse de Hermann du 07/12/2026)", () => {
+    // 400 m affichés en ft (« 1312,3 ») : rouvrir et fermer sans frappe ne remplace pas 400 m par 1 312,3 ft.
+    const { onApply } = renderSheet(params({ mode: "DISTANCE", distance: { unit: "ft", measurement: "MANUAL" }, series: { kind: "UNIFORM", count: 2, target: numberTarget(400 * M), pauseSeconds: 0, loadKg: 0, workPhases: [] } }));
+    expect(String(get("execution-sheet-target-value").props.children)).toBe("1 312,3 ft");
+    showExecutionSheetKeyboard();
+    openExecutionSheetField("execution-sheet-target");
+    closeExecutionSheetField("execution-sheet-target");
+    const value = applied(onApply)!;
+    expect(value.series).toEqual(expect.objectContaining({ target: { kind: "NUMBER", value: 400 * M } }));
+    expect(value.distance).toEqual({ unit: "ft", measurement: "MANUAL" });
+  });
+
+  it("bouton d'unité et « À l'échec » à gauche des chevrons ⌃ ⌄ (décision de Hermann du 07/12/2026) — séries variables en Distance", () => {
+    renderSheet(params({ mode: "DISTANCE", distance: { unit: "m", measurement: "GPS" }, series: { kind: "VARIABLE", rows: [{ target: numberTarget(400 * M), pauseSeconds: 30, loadKg: 0 }, { target: numberTarget(800 * M), pauseSeconds: 0, loadKg: 0 }], workPhases: [] } }));
+    showExecutionSheetKeyboard();
+    openExecutionSheetField("execution-sheet-table-row-1-target");
+    const bar = get("execution-sheet-keyboard-bar");
+    const ordered = bar.findAll((node) => typeof node.props.testID === "string" && /^(execution-sheet-keyboard-(failure|previous|next|close)|keyboard-distance-unit)$/u.test(node.props.testID) && typeof node.type === "string");
+    expect([...new Set(ordered.map((node) => node.props.testID))]).toEqual([
+      "execution-sheet-keyboard-failure",
+      "keyboard-distance-unit",
+      "execution-sheet-keyboard-previous",
+      "execution-sheet-keyboard-next",
+      "execution-sheet-keyboard-close",
+    ]);
+  });
+
+  it("valeur hors bornes (3 ft, sous 1 m) : refusée, la cible reste à renseigner", () => {
+    const { onApply } = renderSheet(params(), "IMPERIAL");
+    fireEvent.press(get("execution-sheet-mode-control-DISTANCE"));
+    showExecutionSheetKeyboard();
+    openExecutionSheetField("execution-sheet-target");
+    typeInExecutionSheetCell("execution-sheet-target", "3");
+    closeExecutionSheetField("execution-sheet-target");
+    fireEvent.press(get("execution-sheet-validate"));
+    expect(onApply).not.toHaveBeenCalled();
+  });
+});
+
+type NativeButton = ReactElement<{ onPress: () => void; children: unknown[] }> & { key: string };
+function resultMenuButtons(): readonly NativeButton[] {
+  fireEvent(get("execution-sheet-result-measure-trigger"), "layout", { nativeEvent: { layout: { x: 0, y: 0, width: 120, height: 28 } } });
+  const menu = get("execution-sheet-result-measure-host").findByType(Menu);
+  return ([] as NativeButton[]).concat(menu.props.children as NativeButton[]);
+}
+
+describe("« Mesure du résultat » (D-659, CE-DIST-02)", () => {
+  const timed = (target: ExecutionParametersInput["series"]) => params({ mode: "DURATION", series: target });
+  const uniform = (kind: "NUMBER" | "FAILURE") => ({ kind: "UNIFORM" as const, count: 1, target: kind === "NUMBER" ? numberTarget(720) : { kind: "FAILURE" as const }, pauseSeconds: 0, loadKg: 0, workPhases: [] });
+
+  it("en Durée à l'objectif seulement (ni à l'échec, ni en Répétitions, ni hors exercice libre) ; « Aucune » par défaut", () => {
+    renderSheet(timed(uniform("NUMBER")));
+    expect(String(get("execution-sheet-result-measure-value").props.children)).toBe("Aucune");
+    screen.unmount();
+    renderSheet(timed(uniform("FAILURE")));
+    expect(query("execution-sheet-row-result-measure")).toBeNull();
+    screen.unmount();
+    renderSheet(params());
+    expect(query("execution-sheet-row-result-measure")).toBeNull();
+    screen.unmount();
+    renderSheet(timed(uniform("NUMBER")), "METRIC", false);
+    expect(query("execution-sheet-row-result-measure")).toBeNull();
+  });
+
+  it("menu natif à trois choix ; « Distance parcourue » : bouton GPS activé par défaut, bascule avec message ; appliqué sans cible", () => {
+    const { onApply, onNotice } = renderSheet(timed(uniform("NUMBER")));
+    expect(resultMenuButtons().map((button) => button.key)).toEqual(["NONE", "REPETITIONS", "DISTANCE"]);
+    act(() => resultMenuButtons().find((button) => button.key === "DISTANCE")!.props.onPress());
+    expect(query("execution-sheet-result-gps-on")).not.toBeNull();
+    expect(applied(onApply)).toMatchObject({ mode: "DURATION", resultMeasure: { kind: "DISTANCE", measurement: "GPS" } });
+    fireEvent.press(get("execution-sheet-result-measure-gps"));
+    expect(onNotice).toHaveBeenLastCalledWith("GPS désactivé : distance saisie en fin de série");
+    expect(applied(onApply)).toMatchObject({ resultMeasure: { kind: "DISTANCE", measurement: "MANUAL" } });
+    act(() => resultMenuButtons().find((button) => button.key === "REPETITIONS")!.props.onPress());
+    expect(query("execution-sheet-result-measure-gps")).toBeNull();
+    expect(applied(onApply)).toMatchObject({ resultMeasure: { kind: "REPETITIONS" } });
+    act(() => resultMenuButtons().find((button) => button.key === "NONE")!.props.onPress());
+    expect(applied(onApply)?.resultMeasure).toBeUndefined();
+  });
+});

@@ -14,6 +14,11 @@ const sources = {
   "control-close": require("../../../assets/icons/icon-fermer.svg"),
   "control-chevron-down": require("../../../assets/icons/control-chevron-down.svg"),
   "control-chevron-up": require("../../../assets/icons/control-chevron-up.svg"),
+  // Lot 1 Distance / GPS (D-658) : `icon/localisation` (`13890:3424`, GPS actif, SF Symbol location.fill) et
+  // `icon/localisation-desactivee` (`13890:3433`, location.slash.fill), exports SVG exacts (`exportAsync` en lecture seule) ;
+  // tracé monochrome `#1A1A1A`, recoloré par `tintColor` selon l'état de l'option.
+  "gps-on": require("../../../assets/icons/icon-localisation.svg"),
+  "gps-off": require("../../../assets/icons/icon-localisation-desactivee.svg"),
   "navigation-sessions-active": require("../../../assets/icons/navigation-sessions.svg"),
   "navigation-sessions-inactive": require("../../../assets/icons/navigation-sessions-inactive.svg"),
   "navigation-calendar-active": require("../../../assets/icons/navigation-calendar-active.svg"),
@@ -207,6 +212,8 @@ const sizes = {
   "control-close": [24, 24],
   "control-chevron-down": [24, 24],
   "control-chevron-up": [24, 24],
+  "gps-on": [24, 24],
+  "gps-off": [24, 24],
   "navigation-sessions-active": [24, 24],
   "navigation-sessions-inactive": [24, 24],
   "navigation-calendar-active": [24, 24],

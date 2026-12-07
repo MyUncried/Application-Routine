@@ -11,7 +11,9 @@ import {
 } from "react-native";
 
 import { EXECUTION_BOUNDS, numberTarget, seriesRowsOf, unsetTarget, WORK_PATTERN_DURATION_BOUNDS } from "@/domain/activities/ExecutionParameters";
+import { distanceInputText } from "@/domain/activities/distance";
 import {
+  applyDistanceTargetText,
   effectiveParameters,
   isSingleSeries,
   normalizeDraftLoad,
@@ -33,7 +35,7 @@ import {
   type SheetSurfaceEvent,
   type SheetSurfaceState,
 } from "@/features/activities/sheetSurface";
-import { formatDecimal } from "@/shared/i18n/format";
+import { decimalSeparator, formatDecimal } from "@/shared/i18n/format";
 
 /**
  * PRE-5 story 2.2 (AD-26, AD-27, FR-23 à FR-25, NFR-6) — hook UNIQUE de synchronisation
@@ -270,6 +272,8 @@ export function rowTargetEditText(draft: ExecutionSheetDraft, row: number): stri
   const target = draft.rows[draft.rowIds.indexOf(row)]?.target;
   const mode = effectiveParameters(draft).mode;
   if (target === undefined || target.kind !== "NUMBER" || mode === null) return "";
+  // Lot 1 Distance : nombre affiché dans l'unité commune (décimales de l'unité, séparateur de la région).
+  if (mode === "DISTANCE") return draft.distance === undefined ? "" : distanceInputText(target.value, draft.distance.unit, decimalSeparator);
   return mode === "DURATION" ? mmssDigitsOf(target.value) : String(target.value);
 }
 
@@ -291,6 +295,7 @@ export function applyRowTargetEdit(draft: ExecutionSheetDraft, row: number, text
   const current = draft.rows[index]?.target;
   const mode = effectiveParameters(draft).mode;
   if (current === undefined || mode === null) return draft;
+  if (mode === "DISTANCE") return applyDistanceTargetText(draft, current, text, (base, target) => setRowTarget(base, index, target));
   const value =
     text === ""
       ? null
@@ -392,7 +397,9 @@ function applyEdit(
   edit: Pick<Edit, "field" | "text" | "initial">,
   scalars: ScalarKeyboardFields = NO_SCALARS,
 ): ExecutionSheetDraft {
-  if (edit.text === edit.initial) return draft;
+  // Réponse 2 de Hermann : une unité choisie au clavier s'applique au nombre en cours, même inchangé.
+  const pendingUnit = draft.pendingDistanceUnit !== undefined && (edit.field.kind === "rowTarget" || (edit.field.kind === "scalar" && edit.field.field === "uniformTarget"));
+  if (edit.text === edit.initial && !pendingUnit) return draft;
   switch (edit.field.kind) {
     case "scalar":
       return scalars.apply(draft, edit.field.field, edit.text);

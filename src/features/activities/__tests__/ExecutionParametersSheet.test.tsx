@@ -5250,7 +5250,8 @@ describe("ExecutionParametersSheet — PRE-5 story 2.2", () => {
     keyboard.show();
     const bar = strings.executionParameters.sheet.keyboardBar;
     expect([bar.previous, bar.next, bar.close]).toEqual(["← Précédent", "Suivant →", "Fermer"]);
-    expect(within(get("execution-sheet-keyboard-previous")).getByText(bar.previous, hidden)).toBeTruthy();
+    // Décision de Hermann du 07/12/2026 : chevrons ⌃ ⌄ sans texte ; les noms accessibles restent ceux du lexique.
+    expect(within(get("execution-sheet-keyboard-previous")).queryByText(bar.previous, hidden)).toBeNull();
     expect(get("execution-sheet-keyboard-previous").props.accessibilityLabel).toBe("Précédent");
     expect(get("execution-sheet-keyboard-next").props.accessibilityLabel).toBe("Suivant");
     expect(within(get("execution-sheet-keyboard-close")).getByText("Fermer", hidden)).toBeTruthy();
@@ -6684,20 +6685,20 @@ describe("ExecutionParametersSheet — D-434 (saisie au clavier des cellules)", 
     expect(get("execution-sheet-keyboard-failure").props.accessibilityState).toMatchObject({ selected: false });
     // PRE-7 B.3 (B9, arbitrage A4) : quatre emplacements égaux (base nulle, même part), boutons
     // arrondis sur le blanc des touches ; Fermer bleu KODJO, texte blanc ; fond de barre conservé.
-    const slotIDs = [
-      "execution-sheet-keyboard-failure",
-      "execution-sheet-keyboard-previous",
-      "execution-sheet-keyboard-next",
-      "execution-sheet-keyboard-close",
-    ];
+    // Décision de Hermann du 07/12/2026 : « ← Précédent » et « Suivant → » remplacés par les chevrons ⌃ ⌄, côte à côte dans un
+    // emplacement ; l'emplacement libéré (2e) reçoit le bouton d'unité d'une distance. [Quatre boutons égaux — remplacé.]
+    const slotIDs = ["execution-sheet-keyboard-failure", "execution-sheet-keyboard-unit-slot", "execution-sheet-keyboard-close"];
     for (const id of slotIDs) {
-      expect(styleOf(id)).toMatchObject({ flexGrow: 1, flexShrink: 1, flexBasis: 0, minWidth: 44, minHeight: 36, borderRadius: 8, paddingHorizontal: 2 });
+      expect(styleOf(id)).toMatchObject({ flexGrow: 1, flexShrink: 1, flexBasis: 0, minWidth: 44, minHeight: 36 });
+    }
+    for (const id of ["execution-sheet-keyboard-previous", "execution-sheet-keyboard-next"]) {
+      expect(styleOf(id)).toMatchObject({ height: 36, borderRadius: 8 });
     }
     expect(styleOf("execution-sheet-keyboard-bar")).toMatchObject({ backgroundColor: "#E1E4E8", gap: 6, paddingHorizontal: 8 });
     expect(styleOf("execution-sheet-keyboard-previous").backgroundColor).toBe("#FFFFFF");
     expect(styleOf("execution-sheet-keyboard-close").backgroundColor).toBe("#0508E5");
     expect(StyleSheet.flatten(within(get("execution-sheet-keyboard-close")).getByText("Fermer", hidden).props.style).color).toBe("#FFFFFF");
-    expect(StyleSheet.flatten(within(get("execution-sheet-keyboard-next")).getByText(/Suivant|→/u, hidden).props.style).color).toBe("#5C4DFF");
+    expect(within(get("execution-sheet-keyboard-next")).queryByText(/Suivant|→/u, hidden)).toBeNull();
     expect(query("execution-sheet-keyboard-failure-slot")).toBeNull();
     fireEvent.press(get("execution-sheet-keyboard-next"));
     blur(target(1));
@@ -6718,9 +6719,10 @@ describe("ExecutionParametersSheet — D-434 (saisie au clavier des cellules)", 
       "execution-sheet-keyboard-next",
       "execution-sheet-keyboard-close",
     ]);
-    const { backgroundColor: _previousBackground, ...previousSlot } = styleOf("execution-sheet-keyboard-previous");
-    const { backgroundColor: _closeBackground, ...closeSlot } = styleOf("execution-sheet-keyboard-close");
-    expect(previousSlot).toEqual(closeSlot);
+    // Décision de Hermann du 07/12/2026 : chevrons ⌃ ⌄ dans un emplacement ; l'emplacement d'unité (vide hors distance) a la largeur de
+    // Fermer. [Précédent de même largeur que Fermer — remplacé.]
+    const { backgroundColor: _closeBackground, paddingHorizontal: _closePadding, borderRadius: _closeRadius, alignItems: _a, justifyContent: _j, ...closeSlot } = styleOf("execution-sheet-keyboard-close");
+    expect(styleOf("execution-sheet-keyboard-unit-slot")).toMatchObject(closeSlot);
     fireEvent.press(get("execution-sheet-keyboard-next"));
     blur(pause(1));
     focus(load(1));
@@ -6817,33 +6819,18 @@ describe("ExecutionParametersSheet — D-434 (saisie au clavier des cellules)", 
     renderSheet(variable([[numberTarget(45), 20], [numberTarget(30), 10]]));
     focus(target(1));
     showExecutionSheetKeyboard();
-    const labels = strings.executionParameters.sheet.keyboardBar;
-    expect(within(get("execution-sheet-keyboard-previous")).getByText(labels.previous, hidden)).toBeTruthy();
-    const measure = (key: "previous" | "next", width: number) =>
-      fireEvent(get(`execution-sheet-keyboard-bar-measure-${key}`), "layout", { nativeEvent: { layout: { x: 0, y: 0, width, height: 20 } } });
-    // Barre de 402 (emplacement 92). Garde : tant qu'une mesure manque, rien n'est réduit, même
-    // si la seule mesure connue (100) ne tiendrait pas.
+    // Décision de Hermann du 07/12/2026 : chevrons ⌃ ⌄ de la barre des formulaires iOS, sans texte, deux par emplacement (barre de 402 :
+    // emplacement de 92, chevrons de 44). [Libellés complets, ou flèches seules en largeur réduite (B9) — remplacés.]
     fireEvent(get("execution-sheet-keyboard-bar"), "layout", { nativeEvent: { layout: { x: 0, y: 0, width: 402, height: 44 } } });
-    measure("previous", 100);
-    expect(within(get("execution-sheet-keyboard-previous")).getByText(labels.previous, hidden)).toBeTruthy();
-    expect(within(get("execution-sheet-keyboard-next")).getByText(labels.next, hidden)).toBeTruthy();
-    // Les deux mesures connues : le plus large (100 + 2 × 2 > 92) ne tient pas — flèches seules.
-    measure("next", 60);
-    expect(within(get("execution-sheet-keyboard-previous")).getByText("←", hidden)).toBeTruthy();
-    expect(within(get("execution-sheet-keyboard-next")).getByText("→", hidden)).toBeTruthy();
-    // « ← Précédent » de 85,4 tient à 402 (85,4 + 4 ≤ 92) : libellés complets.
-    measure("previous", 85.4);
-    expect(within(get("execution-sheet-keyboard-previous")).getByText(labels.previous, hidden)).toBeTruthy();
-    expect(within(get("execution-sheet-keyboard-next")).getByText(labels.next, hidden)).toBeTruthy();
-    // Barre de 360 (emplacement 81,5) : le plus large (85,4) ne tient plus — flèches seules, pour les deux.
-    fireEvent(get("execution-sheet-keyboard-bar"), "layout", { nativeEvent: { layout: { x: 0, y: 0, width: 360, height: 44 } } });
-    expect(within(get("execution-sheet-keyboard-previous")).getByText("←", hidden)).toBeTruthy();
-    expect(within(get("execution-sheet-keyboard-next")).getByText("→", hidden)).toBeTruthy();
+    expect(styleOf("execution-sheet-keyboard-previous")).toMatchObject({ width: 44 });
+    expect(styleOf("execution-sheet-keyboard-next")).toMatchObject({ width: 44 });
+    expect(within(get("execution-sheet-keyboard-previous")).queryByText(/Précédent|←/u, hidden)).toBeNull();
+    expect(within(get("execution-sheet-keyboard-next")).queryByText(/Suivant|→/u, hidden)).toBeNull();
     expect(get("execution-sheet-keyboard-previous").props.accessibilityLabel).toBe("Précédent");
     expect(get("execution-sheet-keyboard-next").props.accessibilityLabel).toBe("Suivant");
     expect(within(get("execution-sheet-keyboard-failure")).getByText("À l’échec", hidden)).toBeTruthy();
     // Zone tactile de 52 de haut (recette du 29/10/2026) : bouton de 36 au moins, débord de 8 en haut et en bas.
-    expect(styleOf("execution-sheet-keyboard-previous")).toMatchObject({ minHeight: 36 });
+    expect(styleOf("execution-sheet-keyboard-previous")).toMatchObject({ height: 36 });
     expect(get("execution-sheet-keyboard-previous").props.hitSlop).toMatchObject({ top: 8, bottom: 8 });
     blur(target(1));
     hideExecutionSheetKeyboard();

@@ -8,6 +8,7 @@ import { FilterSheetFrame } from "@/features/activities/FilterSheetPrimitives";
 import { startScreenStore } from "@/features/execution/startScreenStore";
 import { GuidanceSection, GuidanceSettingsForm, GuidanceSwitchRow, SoundChoiceList } from "@/features/preferences/GuidanceSettingsForm";
 import { useProfileService } from "@/features/preferences/ProfileServiceContext";
+import type { DistanceUnitSystem } from "@/domain/activities/distance";
 import { strings } from "@/shared/i18n";
 
 /**
@@ -56,6 +57,20 @@ export function SessionGuidanceSheet({
       startScreenStore.setShownFor(sessionId, startScreenShown);
   };
   const [choosing, setChoosing] = useState<{ readonly event: GuidanceEvent; readonly sound: SoundChoice } | null>(null);
+  // Lot 1 Distance / GPS (D-663, Figma `12132:27436`) : seuils de l'annonce d'approche selon les unités du Profil.
+  const [distanceSystem, setDistanceSystem] = useState<DistanceUnitSystem>("METRIC");
+  useEffect(() => {
+    let cancelled = false;
+    profileService.getProfile().then(
+      (profile) => {
+        if (!cancelled && profile.distanceUnitSystem !== null) setDistanceSystem(profile.distanceUnitSystem);
+      },
+      () => undefined,
+    );
+    return () => {
+      cancelled = true;
+    };
+  }, [profileService]);
 
   useEffect(() => {
     if (initial !== undefined) return;
@@ -119,6 +134,7 @@ export function SessionGuidanceSheet({
       {settings === null ? null : (
         <View style={styles.sections}>
           <GuidanceSettingsForm
+            announcementSubtitles={{ distanceApproach: strings.screens.profile.language.approachThresholds[distanceSystem] }}
             settings={settings}
             onAnnouncementChange={(announcement, value) =>
               setSettings({ ...settings, announcements: { ...settings.announcements, [announcement]: value } })
