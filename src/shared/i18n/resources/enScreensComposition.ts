@@ -76,6 +76,7 @@ export const enScreensComposition: Pick<FrResource["screens"], "composition"> = 
     formatCard: {
       rounds: { one: "{count} round", other: "{count} rounds" },
       movements: { one: "{count} movement", other: "{count} movements" },
+      series: { one: "{count} set", other: "{count} sets" },
       buyIn: "Buy-in {prescription} + {movements}",
       expandHint: "Expands the format in the list",
       collapseHint: "Collapses the format",

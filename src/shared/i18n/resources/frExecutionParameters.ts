@@ -120,6 +120,8 @@ export const executionParameters = {
     // D-607 (D-572 point 6, Hermann, 25/11/2026) : EMOM — colonne Intervalle du tableau par série.
     columns: { DURATION: "Durée", REPETITIONS: "Répétitions", pause: "Pause", interval: "Intervalle", load: "Charge" },
     row: "Série {n}",
+    // Audit Figma du 07/12/2026 (Progression 13844:24930) : en-tête de la colonne des séries.
+    seriesColumn: "Série",
     rowTarget: "Série {n}, {field}",
     rowPause: "Série {n}, pause",
     rowInterval: "Série {n}, intervalle",

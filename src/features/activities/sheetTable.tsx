@@ -45,6 +45,8 @@ const TABLE_HEADER_HEIGHT = 32;
 export const TABLE_ROW_INSET = 4;
 /** Amorce de ligne : poignée 12 × 18 à x 0, numéro aligné à droite sur x 14-38, puis 20 avant la 1re cellule. */
 export const TABLE_LEAD_WIDTH = 38;
+/** Audit Figma du 07/12/2026 (Progression 13844:24930) : amorce des lignes libellées « Série n » (et de leur en-tête « Série »). */
+export const TABLE_LABELLED_LEAD_WIDTH = 64;
 export const TABLE_LEAD_GAP = 20;
 /**
  * PRE-5 story 2.7 (tenue à 375, `deferred-work.md`) : l'écart de 20 après l'amorce absorbe
@@ -194,6 +196,8 @@ export function DraggableRow({
   movable = true,
   leadGap = true,
   compactNumber = false,
+  labelled = false,
+  handleHidden = false,
   style,
   children,
 }: {
@@ -218,6 +222,10 @@ export function DraggableRow({
   leadGap?: boolean;
   /** Recette iPhone du 28/11/2026 : numéro à 13 (modales « Paramètres d'exécution »). Défaut faux : 14, rendu antérieur. */
   compactNumber?: boolean;
+  /** Audit Figma du 07/12/2026 (Progression 13844:24930) : libellé « Série n » (`labels.row`) au lieu du numéro seul ; amorce élargie (`TABLE_LABELLED_LEAD_WIDTH`). */
+  labelled?: boolean;
+  /** Audit Figma du 07/12/2026 (Progression 13844:24930) : ligne figée sans poignée (D-632 : ni déplacement de série). */
+  handleHidden?: boolean;
   /** Hermann, 03/12/2026 : retrait et séparateur propres à l'hôte (exercice déplié de la Composition). Absent : rendu inchangé. */
   style?: StyleProp<ViewStyle>;
   children: ReactNode;
@@ -285,7 +293,8 @@ export function DraggableRow({
       ]}
       testID={`${testIDPrefix}-${number}`}
     >
-      <View style={styles.leadColumn}>
+      <View style={labelled ? [styles.leadColumn, styles.leadColumnLabelled] : styles.leadColumn}>
+        {handleHidden ? null : (
         <View
           // PRE-7 (A2.1) : ligne verrouillée — aucun répondeur, le geste n'est jamais saisi.
           onStartShouldSetResponder={() => movable}
@@ -338,8 +347,13 @@ export function DraggableRow({
         >
           <DragHandleDots />
         </View>
-        <Text style={[styles.rowNumber, compactNumber ? styles.rowNumberCompact : null]} accessibilityLabel={fill(labels.row, number)}>
-          {number}
+        )}
+        <Text
+          style={[styles.rowNumber, compactNumber ? styles.rowNumberCompact : null, labelled ? styles.rowLabel : null, labelled && handleHidden ? styles.rowLabelAlone : null]}
+          numberOfLines={1}
+          accessibilityLabel={fill(labels.row, number)}
+        >
+          {labelled ? fill(labels.row, number) : number}
         </Text>
       </View>
       {/* PRE-5 story 2.7 : écart d'amorce rétrécissable, identique à celui de l'en-tête. */}
@@ -587,6 +601,10 @@ const styles = StyleSheet.create({
     flexDirection: "row",
     alignItems: "center",
   },
+  // Audit Figma du 07/12/2026 (Progression 13844:24930) : amorce élargie pour « Série n ».
+  leadColumnLabelled: { width: TABLE_LABELLED_LEAD_WIDTH },
+  rowLabel: { flex: 0, textAlign: "left", marginLeft: 6 },
+  rowLabelAlone: { marginLeft: 0 },
   dragHandle: {
     width: HANDLE_WIDTH,
     height: HANDLE_HEIGHT,

@@ -38,6 +38,8 @@ export function formatCardSummary(model: FormatModelKey, circuit: StructureCircu
   if (circuit.repeatCount > 1) parts.push(plural(t.rounds, circuit.repeatCount));
   try {
     const state = modelStateOfCircuit(model, circuit);
+    // Audit Figma du 07/12/2026 (Progression 13844:24930) : Progression — « N séries · M mouvements », sans l'exécution. [Avant : « À la suite · 2 mouvements » — remplacé.]
+    if (model === "PROGRESSION" && state.answers.seriesCount !== undefined) return [plural(t.series, state.answers.seriesCount), movementsText].join(" · ");
     const execution = state.answers.execution;
     if (execution !== undefined && showsExecution(model, state.movements)) {
       const label = strings.screens.formatModel.executions[execution];

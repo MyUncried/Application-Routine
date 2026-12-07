@@ -177,3 +177,15 @@ describe("Écran 14 — Format Superset déplié (13705:25289)", () => {
     expect(texts[texts.indexOf("Nombre de tours") + 1]).toBe("3");
   });
 });
+
+describe("Écran 15 — Format Progression déplié, séries variables / identiques (13844:24930 / 13844:25132)", () => {
+  it("carte : « 3 séries · 2 mouvements » ; tableau Variables : « Série » | Répétitions | Charge | Pause, lignes « Série n » sans poignée", async () => {
+    const cardId = await openFormat("PROGRESSION");
+    expect(screen.getByTestId(`composition-layout-circuit-${cardId}-format-card-summary`, hidden).props.children).toBe("3 séries · 2 mouvements");
+    fireEvent.press(screen.queryAllByTestId(/-name-open$/, hidden)[0]!);
+    await act(async () => undefined);
+    expect(screen.getByTestId("execution-sheet-table-header-series", hidden).props.children).toBe("Série");
+    expect(screen.queryAllByTestId(/^execution-sheet-table-row-\d-handle$/, hidden)).toEqual([]);
+    expect(screen.getAllByText(/^Série [123]$/, hidden).length).toBe(3);
+  });
+});

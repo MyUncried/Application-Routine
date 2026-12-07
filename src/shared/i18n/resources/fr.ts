@@ -915,6 +915,8 @@ export const fr = {
       formatCard: {
         rounds: { one: "{count} tour", other: "{count} tours" },
         movements: { one: "{count} mouvement", other: "{count} mouvements" },
+        // Audit Figma du 07/12/2026 (Progression 13844:24930) : résumé de la Progression « 3 séries · 2 mouvements ».
+        series: { one: "{count} série", other: "{count} séries" },
         buyIn: "Buy-in {prescription} + {movements}",
         expandHint: "Déplie le format dans la liste",
         collapseHint: "Replie le format",

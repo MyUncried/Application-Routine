@@ -114,6 +114,7 @@ export const executionParameters: Widen<typeof frExecutionParameters> = {
     pause: "Rest after each set",
     columns: { DURATION: "Duration", REPETITIONS: "Reps", pause: "Rest", interval: "Interval", load: "Weight" },
     row: "Set {n}",
+    seriesColumn: "Set",
     rowTarget: "Set {n}, {field}",
     rowPause: "Set {n}, rest",
     rowInterval: "Set {n}, interval",

@@ -201,8 +201,10 @@ describe("Progression (D-632)", () => {
     await openedLines();
     const texts = textsOf(screen.getByTestId("format-inline", hidden));
     expect(texts.filter((item) => item.id === "execution-sheet-series-type-control").map((item) => item.text)).toEqual(["Identiques", "Variables"]);
-    expect(texts.filter((item) => /^execution-sheet-table-header/.test(item.id)).map((item) => item.text)).toEqual(["Répétitions", "Charge", "Pause"]);
-    expect(texts.filter((item) => /^execution-sheet-table-row-\d$/.test(item.id)).map((item) => item.text)).toEqual(["1", "2", "3"]);
+    // Audit Figma du 07/12/2026 (13844:24930) : en-tête « Série », lignes « Série n », sans poignée. [Avant : en-têtes sans « Série », lignes « 1 », « 2 », « 3 » — remplacé.]
+    expect(texts.filter((item) => /^execution-sheet-table-header/.test(item.id)).map((item) => item.text)).toEqual(["Série", "Répétitions", "Charge", "Pause"]);
+    expect(texts.filter((item) => /^execution-sheet-table-row-\d$/.test(item.id)).map((item) => item.text)).toEqual(["Série 1", "Série 2", "Série 3"]);
+    expect(screen.queryAllByTestId(/^execution-sheet-table-row-\d-handle$/, hidden)).toEqual([]);
     expect(screen.queryAllByTestId(/^execution-sheet-table-row-\d-remove$/, hidden)).toEqual([]);
     // Poignées des lignes : aucune action Monter / Descendre (ligne non déplaçable).
     for (const handle of screen.getAllByLabelText(/série \d/i, hidden)) expect(handle.props.accessibilityActions ?? []).toEqual([]);

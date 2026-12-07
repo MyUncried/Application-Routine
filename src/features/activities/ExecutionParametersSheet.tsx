@@ -147,6 +147,7 @@ import {
   TABLE_BLOCK_SIDE_INSET,
   TABLE_CELL_HEIGHT,
   TABLE_CELL_WIDTH,
+  TABLE_LABELLED_LEAD_WIDTH,
   TABLE_ROW_HEIGHT,
   TABLE_ROW_INSET,
   tableCellStyle,
@@ -4555,7 +4556,16 @@ function VariableTable({
       {/* E-20 : à l'apparition du tableau, ses lignes ne se révèlent pas séparément. */}
       <SheetMotionGroupMount>
       <View style={formatLook ? [tableStyles.header, styles.formatTableHead] : tableStyles.header} testID="execution-sheet-table-header">
-        <View style={tableStyles.headerLead} />
+        {/* Audit Figma du 07/12/2026 (Progression 13844:24930) : Progression — en-tête « Série » au-dessus des libellés « Série n ». */}
+        {fixedRows ? (
+          <View style={[tableStyles.headerLead, { width: TABLE_LABELLED_LEAD_WIDTH, justifyContent: "center" }]}>
+            <Text style={formatLook ? [tableStyles.columnHeader, tableHeadTextStyle, { textAlign: "left" }] : [tableStyles.columnHeader, { textAlign: "left" }]} testID="execution-sheet-table-header-series">
+              {t.seriesColumn}
+            </Text>
+          </View>
+        ) : (
+          <View style={tableStyles.headerLead} />
+        )}
         {/* PRE-5 story 2.7 : même écart d'amorce rétrécissable que les lignes. */}
         {/* Recette iPhone du 07/11/2026 (a-emom-table, Hermann : « Les colonnes cible et charge ne sont pas distribuées
             horizontalement à équidistance ») : sans Pause, trois espaces égaux (avant Cible, entre Cible et Charge, après Charge). */}
@@ -4701,6 +4711,9 @@ function SeriesTableRow({
         testIDPrefix={SERIES_ROW_TEST_ID}
         leadGap={withPause}
         movable={!fixedRows}
+        // Audit Figma du 07/12/2026 (Progression 13844:24930) : Progression (lignes figées) — « Série n », sans poignée (D-632).
+        labelled={fixedRows}
+        handleHidden={fixedRows}
         {...(formatLook ? { style: styles.formatTableRow } : {})}
       >
         {withPause ? null : <View style={tableStyles.spacer} testID={`${testID}-lead-space`} />}
