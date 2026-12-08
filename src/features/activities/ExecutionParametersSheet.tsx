@@ -183,6 +183,7 @@ import { DisclosureControl } from "@/shared/ui/DisclosureControl";
 import { KodjoIcon } from "@/shared/ui/KodjoIcon";
 import { ModalHeader } from "@/shared/ui/ModalHeaderActions";
 import { UNSELECTED_OPACITY } from "@/shared/ui/opacity";
+import { useSwipeScrollLock } from "@/shared/ui/swipeScrollLock";
 import {
   INLINE_OPTION_CONTENT_HEIGHT,
   INLINE_OPTION_CONTENT_RADIUS,
@@ -982,6 +983,9 @@ export function ExecutionParametersSheet({
   // Sinon le défilement natif d’iOS prend le geste, déplace la feuille et
   // interrompt le responder : la ligne n’est jamais déposée.
   const [isDraggingRow, setIsDraggingRow] = useState(false);
+  // Recette du 08/12/2026 (Hermann, i) : verrou de défilement de la liste hôte (Composition) pendant le glisser d'une série variable ;
+  // sans hôte (modale, page) : sans effet. Rendu au démontage.
+  const rowDragScrollLock = useSwipeScrollLock();
   // Q41 : géométrie des panneaux sans flèche (relevée à la mise en page, jamais estimée).
   // PRE-5 story 2.4 (AD-28) : boîte de chaque cadre dans le contenu défilant.
   const [frameBoxes, setFrameBoxes] = useState<Partial<Record<SheetFrame, FrameBox>>>({});
@@ -4389,6 +4393,12 @@ export function ExecutionParametersSheet({
                         onMove={(from, to) => updateInTable(moveRow(keyboard.flush(draft), from, to))}
                         onDraggingChange={(dragging) => {
                           setIsDraggingRow(dragging);
+                          // Recette iPhone du 08/12/2026 (Hermann, i : « tableau de séries variables : déplacement d'une ligne : après
+                          // l'appui long, l'écran bouge en même temps que la ligne, il faut que l'écran reste figé pendant le
+                          // déplacement. ») : déplié en place, la liste qui porte la feuille (Composition) ne défile plus pendant le
+                          // glisser — verrou existant des cartes (`SwipeScrollLockContext`), rendu au lâcher.
+                          if (dragging) rowDragScrollLock.hold();
+                          else rowDragScrollLock.release();
                           if (dragging) {
                             // PRE-5 story 2.2 (AD-27) : saisie appliquée avant le glisser.
                             const base = keyboard.flush(draft);
