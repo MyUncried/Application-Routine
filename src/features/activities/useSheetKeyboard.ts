@@ -444,6 +444,11 @@ export type SheetKeyboard = {
   /** D-434 : bascule cible numérique ↔ À l'échec de la cellule Cible active. */
   toggleFailure: () => void;
   /**
+   * Recette du 08/12/2026 (système d'unités de la distance) : applique la saisie en cours, transforme le Brouillon et reprend le texte
+   * d'édition du champ actif (`textOf`), sans sortie du champ.
+   */
+  replaceActiveValue: (update: (applied: ExecutionSheetDraft) => ExecutionSheetDraft, textOf: (next: ExecutionSheetDraft) => string) => void;
+  /**
    * D-434 : génération de la saisie en cours ; change quand la valeur du champ actif est
    * remplacée sans sortie du champ (« À l'échec ») : le champ reprend alors son texte
    * d'édition et la frappe suivante remplace de nouveau.
@@ -796,6 +801,22 @@ export function useSheetKeyboard({
     setEntryGeneration((generation) => generation + 1);
   }
 
+  function replaceActiveValue(update: (applied: ExecutionSheetDraft) => ExecutionSheetDraft, textOf: (next: ExecutionSheetDraft) => string) {
+    const field = wantedRef.current;
+    if (field === null) return;
+    const edit = editRef.current !== null && sameKeyboardField(editRef.current.field, field) ? editRef.current : null;
+    const taken = edit === null ? null : { field: edit.field, text: edit.text, initial: edit.initial };
+    const apply = (base: ExecutionSheetDraft) => update(taken === null ? base : applyEdit(base, taken, scalars));
+    const text = textOf(apply(draft));
+    if (edit !== null) {
+      edit.text = text;
+      edit.initial = text;
+    }
+    commit(apply);
+    setTyped(false);
+    setEntryGeneration((generation) => generation + 1);
+  }
+
   function flush(base: ExecutionSheetDraft): ExecutionSheetDraft {
     const edit = editRef.current;
     if (edit === null) return base;
@@ -899,6 +920,7 @@ export function useSheetKeyboard({
     failureAvailable: activeTarget !== undefined,
     failureSelected: activeTarget?.kind === "FAILURE" && !typed,
     toggleFailure,
+    replaceActiveValue,
     entryGeneration,
     setAccessoryHeight: (height) => {
       if (height <= 0 || height === accessoryHeightRef.current) return;

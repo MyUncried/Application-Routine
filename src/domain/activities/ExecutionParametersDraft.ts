@@ -116,7 +116,7 @@ import {
   type SideOrder,
   type WorkPhase,
 } from "./ExecutionParameters";
-import { parseDistanceInput, type DistanceUnit } from "./distance";
+import { parseDistanceInput, readableUnit, type DistanceUnit, type DistanceUnitSystem } from "./distance";
 import { invertTotalDuration, isTotalDurationInvertible, type TotalDurationInversion } from "./executionCalculations";
 import { loadToFill, normalizeLoad, reactivateLoad, roundLoadUp } from "./exerciseLoad";
 import type { SideMode } from "@/domain/sessions/sideMode";
@@ -468,6 +468,21 @@ export function applyDistanceTargetText(
 export function setDistanceUnit(draft: ExecutionSheetDraft, unit: DistanceUnit): ExecutionSheetDraft {
   if (draft.distance === undefined || draft.distance.unit === unit) return draft;
   return { ...draft, distance: { ...draft.distance, unit } };
+}
+
+/**
+ * Appui long sur le bouton d'unité (recette iPhone du 08/12/2026, Hermann : « un appui long doit ouvrir une fenêtre avec pour choix
+ * Système métrique ou Système impérial, au choix de l'un ou de l'autre la valeur est convertie dans l'unité la plus petite (si c'est le
+ * plus pertinent) du système, et le bouton permet alors de changer d'unité dans ce système ») : la longueur exacte de la cellule est
+ * gardée, son unité devient la plus lisible du système choisi (m ou km ; yd ou mi) ; sans valeur, m ou yd. `row` : rang de la série
+ * variable, `null` : séries identiques.
+ */
+export function convertDistanceCellToSystem(draft: ExecutionSheetDraft, row: number | null, system: DistanceUnitSystem): ExecutionSheetDraft {
+  const base = setPendingDistanceUnit(draft, null);
+  const target = row === null ? base.uniform.target : base.rows[row]?.target;
+  if (target === undefined) return base;
+  const unit = target.kind === "NUMBER" && target.value > 0 ? readableUnit(target.value, system) : system === "METRIC" ? "m" : "yd";
+  return row === null ? setDistanceUnit(base, unit) : setRowDistanceUnit(base, row, unit);
 }
 
 /** Unité propre d'une série variable (08/12/2026). */

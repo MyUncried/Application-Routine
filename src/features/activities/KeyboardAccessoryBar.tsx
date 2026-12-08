@@ -1,6 +1,7 @@
 import * as Haptics from "expo-haptics";
+import { Fade } from "@/shared/ui/Fade";
 import { createContext, useContext, useEffect, useId, useRef, useState, type ReactNode } from "react";
-import { ActionSheetIOS, Animated, Easing, InputAccessoryView, Platform, Pressable, StyleSheet, Text, View } from "react-native";
+import { Animated, Easing, InputAccessoryView, Platform, Pressable, StyleSheet, Text, View } from "react-native";
 
 import type { TimedOrCountedMode } from "@/domain/activities/ExecutionParameters";
 import type { KeyboardFrame } from "@/features/activities/useSheetKeyboard";
@@ -207,10 +208,12 @@ export function KeyboardAccessoryBar({
     readonly accessibilityLabel: string;
     readonly onPress: () => void;
     /**
-     * Changement validé par Hermann le 08/12/2026 : « appui long = menu contextuel iOS natif listant toutes les unités (m, km, ft, yd,
-     * mi), avec retour haptique ; petit triangle dans le coin inférieur droit du bouton pour signaler le menu ».
+     * Recette iPhone du 08/12/2026 (Hermann : « un appui long doit ouvrir une fenêtre avec pour choix Système métrique ou Système impérial
+     * […] » ; « à l'ouverture de la fenêtre, le clavier ne doit pas disparaître pour réapparaître lorsque la sélection est faite ») :
+     * choix du système, avec retour haptique ; petit triangle dans le coin inférieur droit du bouton. [Menu de toutes les unités (m, km,
+     * ft, yd, mi) — remplacé.]
      */
-    readonly menu?: readonly { readonly unit: string; readonly label: string; readonly onSelect: () => void }[];
+    readonly systems?: readonly { readonly key: string; readonly label: string; readonly selected: boolean; readonly onSelect: () => void }[];
   } | null;
   /** Barre des tableaux de Formats : quatre emplacements fixes, apparitions, disparitions et déplacements en fondu lent. */
   animated?: boolean;
@@ -265,6 +268,9 @@ export function KeyboardAccessoryBar({
   }, [translateY, lift, frameDuration, reduceMotion, attached]);
   // D-434 ; B9 : largeur de la barre et largeurs naturelles des libellés complets de Précédent et Suivant.
   const [barWidth, setBarWidth] = useState(0);
+  // Recette du 08/12/2026 : choix du système de distance ouvert par un appui long sur le bouton d'unité.
+  const [systemPicking, setSystemPicking] = useState(false);
+  if (systemPicking && distanceUnit?.systems === undefined) setSystemPicking(false);
 
   // Barre des tableaux de Formats (`animated`) — Hermann, 04/11/2026 : « Appuyer sur Suivant / Précédent fait apparaître ou
   // disparaître l'unité choisie, active / désactive le bouton Précédent / Suivant. Toutes ces apparitions / disparitions,
@@ -368,17 +374,27 @@ export function KeyboardAccessoryBar({
    * [Menu contextuel `ContextMenu` d'`@expo/ui` dans la barre du clavier — retiré le 08/12/2026 : l'app s'arrêtait à l'ouverture du clavier
    * (vue SwiftUI dans l'`InputAccessoryView`) ; repli sur la feuille d'actions native (`ActionSheetIOS`), comme AD-17 pour les Médias.]
    */
+  // Choix du système : panneau posé sur la barre (dans l'`InputAccessoryView`, sans nouvelle fenêtre : le clavier reste affiché).
+  const systemChoices = distanceUnit?.systems;
+  const systemPanel =
+    systemPicking && systemChoices !== undefined ? (
+      <Fade style={styles.systemPanel} testID={tid("keyboard-distance-systems")}>
+        {systemChoices.map((choice) =>
+          button(choice.label, choice.label, true, () => {
+            setSystemPicking(false);
+            choice.onSelect();
+          }, `keyboard-distance-system-${choice.key}`, { selected: choice.selected }),
+        )}
+      </Fade>
+    ) : null;
   const distanceUnitControl = (fill: boolean) => {
     if (distanceUnit === null) return null;
-    const menu = distanceUnit.menu;
+    const menu = distanceUnit.systems;
     const openMenu =
-      Platform.OS === "ios" && menu !== undefined
+      menu !== undefined
         ? () => {
             void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
-            ActionSheetIOS.showActionSheetWithOptions(
-              { options: [...menu.map((item) => item.label), strings.executionParameters.media.menuCancel], cancelButtonIndex: menu.length },
-              (index) => menu[index]?.onSelect(),
-            );
+            setSystemPicking(true);
           }
         : undefined;
     return (
@@ -525,6 +541,7 @@ export function KeyboardAccessoryBar({
           </View>
         )}
         {animated ? null : button(labels.close, labels.close, true, onClose, "execution-sheet-keyboard-close", { primary: true })}
+        {systemPanel}
       </View>
     </Animated.View>
   );
@@ -585,6 +602,19 @@ const styles = StyleSheet.create({
   },
   unitButton: {
     flex: 1,
+  },
+  // Choix du système de distance : couvre la barre, deux boutons sur toute la largeur.
+  systemPanel: {
+    position: "absolute",
+    top: 0,
+    bottom: 0,
+    left: 0,
+    right: 0,
+    flexDirection: "row",
+    gap: BAR_SLOT_GAP,
+    paddingHorizontal: BAR_SIDE_INSET,
+    paddingVertical: BAR_VERTICAL_INSET,
+    backgroundColor: BAR_BACKGROUND,
   },
   // Triangle indicateur du menu (coin inférieur droit du bouton d'unité), 5 × 5.
   menuTriangle: {

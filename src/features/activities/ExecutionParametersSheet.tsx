@@ -68,6 +68,7 @@ import {
   toggleResultMeasurement,
   type ResultMeasureChoice,
   applyDistanceTargetText,
+  convertDistanceCellToSystem,
   toggleDistanceMeasurement,
   setLoadEnabled,
   setSeriesCount,
@@ -170,12 +171,12 @@ import {
 } from "@/features/activities/sheetTable";
 import type { Movement } from "@/domain/activities/Movement";
 import { SelectedMovementCard } from "@/features/activities/SelectedMovementCard";
-import { keyboardFieldOrder, keyboardGlideProgress, SHEET_KEYBOARD_BAR_ENABLED, useSheetKeyboard, type SheetKeyboardGlide } from "@/features/activities/useSheetKeyboard";
+import { keyboardFieldOrder, keyboardGlideProgress, rowTargetEditText, SHEET_KEYBOARD_BAR_ENABLED, useSheetKeyboard, type SheetKeyboardGlide } from "@/features/activities/useSheetKeyboard";
 import { PHASE_ROW_TEST_ID, WorkPhasesTable, type WorkPhaseCellKind } from "@/features/activities/WorkPhasesTable";
 import { ChoiceDialogCard, type ChoiceDialogChoice } from "@/features/sessions/DecisionDialog";
 import { INLINE_TABLE_FRAME, INLINE_TABLE_HEADER_HEIGHT, INLINE_TABLE_INSET, TABLE_ROW_SEPARATOR, tableHeadTextStyle } from "@/features/sessions/FormatTables";
 import { RECOVERY_WHEEL_VALUES, WHEEL_TOTAL_DURATION_SECONDS_MAX } from "@/features/sessions/wheelPickerMath";
-import { DISTANCE_UNITS, distanceInputText, smallestUnit, toggledUnit, type DistanceUnit, type DistanceUnitSystem } from "@/domain/activities/distance";
+import { distanceInputText, smallestUnit, systemOfUnit, toggledUnit, type DistanceUnit, type DistanceUnitSystem } from "@/domain/activities/distance";
 import { strings } from "@/shared/i18n";
 import { decimalSeparator, formatDistanceValue } from "@/shared/i18n/format";
 import { DisclosureControl } from "@/shared/ui/DisclosureControl";
@@ -2496,12 +2497,36 @@ export function ExecutionParametersSheet({
     return current.distance?.unit ?? "m";
   };
   const shownDistanceUnit = draft.pendingDistanceUnit ?? activeCellUnit(draft);
+  const distanceUniformEditText = (next: ExecutionSheetDraft): string => {
+    const value = scalarValueOf("uniformTarget", next);
+    return value === null || next.distance === undefined ? "" : distanceInputText(value, next.distance.unit, decimalSeparator);
+  };
   const distanceUnitButton = distanceFieldActive
     ? {
         label: shownDistanceUnit,
         accessibilityLabel: t.distance.unitSpoken.replace("{unit}", shownDistanceUnit),
-        onPress: () => setDraft((current) => setPendingDistanceUnit(current, toggledUnit(distanceContext.unitSystem, current.pendingDistanceUnit ?? activeCellUnit(current)))),
-        menu: DISTANCE_UNITS.map((unit) => ({ unit, label: unit, onSelect: () => setDraft((current) => setPendingDistanceUnit(current, unit)) })),
+        // Recette du 08/12/2026 (Hermann : « le bouton permet alors de changer d'unité dans ce système, sans voir les unités de l'autre
+        // système ») : bascule dans le système de l'unité de la cellule.
+        onPress: () =>
+          setDraft((current) => {
+            const unit = current.pendingDistanceUnit ?? activeCellUnit(current);
+            return setPendingDistanceUnit(current, toggledUnit(systemOfUnit(unit), unit));
+          }),
+        // Appui long : système métrique ou impérial ; la longueur de la cellule est convertie (unité la plus lisible du système).
+        systems: (["METRIC", "IMPERIAL"] as const).map((system) => ({
+          key: system,
+          label: t.distance.systems[system],
+          selected: systemOfUnit(shownDistanceUnit) === system,
+          onSelect: () => {
+            const field = activeKeyboardField;
+            if (field === null) return;
+            const row = field.kind === "rowTarget" ? field.row : null;
+            keyboard.replaceActiveValue(
+              (applied) => convertDistanceCellToSystem(applied, row === null ? null : applied.rowIds.indexOf(row), system),
+              (next) => (row === null ? distanceUniformEditText(next) : rowTargetEditText(next, row)),
+            );
+          },
+        })),
       }
     : null;
   const outsideKeyboardActive =
