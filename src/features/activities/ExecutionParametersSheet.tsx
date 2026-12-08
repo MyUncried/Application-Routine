@@ -69,6 +69,7 @@ import {
   type ResultMeasureChoice,
   applyDistanceTargetText,
   convertDistanceCellToSystem,
+  setDistanceCellUnit,
   toggleDistanceMeasurement,
   setLoadEnabled,
   setSeriesCount,
@@ -2557,17 +2558,31 @@ export function ExecutionParametersSheet({
     const value = scalarValueOf("uniformTarget", next);
     return value === null || next.distance === undefined ? "" : distanceInputText(value, next.distance.unit, decimalSeparator);
   };
+  /** Texte d'édition de la Cible commune d'un Brouillon (vide : à l'échec ou à renseigner). */
+  const uniformTargetEditTextOf = (next: ExecutionSheetDraft): string => {
+    const value = scalarValueOf("uniformTarget", next);
+    if (value === null) return "";
+    if (effectiveParameters(next).mode === "DISTANCE" && next.distance !== undefined) return distanceInputText(value, next.distance.unit, decimalSeparator);
+    return scalarEntryOf("uniformTarget", next).kind === "duration" ? mmssDigitsOf(value) : String(value);
+  };
   const distanceUnitButton = distanceFieldActive
     ? {
         label: shownDistanceUnit,
         accessibilityLabel: t.distance.unitSpoken.replace("{unit}", shownDistanceUnit),
         // Recette du 08/12/2026 (Hermann : « le bouton permet alors de changer d'unité dans ce système, sans voir les unités de l'autre
-        // système ») : bascule dans le système de l'unité de la cellule.
-        onPress: () =>
-          setDraft((current) => {
-            const unit = current.pendingDistanceUnit ?? activeCellUnit(current);
-            return setPendingDistanceUnit(current, toggledUnit(systemOfUnit(unit), unit));
-          }),
+        // système ») : bascule dans le système de l'unité de la cellule. Même jour (autres remarques, a : « la valeur doit être convertie
+        // dans l'unité choisie ») : la valeur tapée est validée, puis affichée convertie dans la nouvelle unité (`setDistanceCellUnit`).
+        // [Unité en attente, nombre tapé gardé tel quel — remplacé.]
+        onPress: () => {
+          const field = activeKeyboardField;
+          if (field === null) return;
+          const row = field.kind === "rowTarget" ? field.row : null;
+          const unit = toggledUnit(systemOfUnit(shownDistanceUnit), shownDistanceUnit);
+          keyboard.replaceActiveValue(
+            (applied) => setDistanceCellUnit(applied, row === null ? null : applied.rowIds.indexOf(row), unit),
+            (next) => (row === null ? distanceUniformEditText(next) : rowTargetEditText(next, row)),
+          );
+        },
         // Appui long : système métrique ou impérial ; la longueur de la cellule est convertie (unité la plus lisible du système).
         systems: (["METRIC", "IMPERIAL"] as const).map((system) => ({
           key: system,
@@ -2585,6 +2600,30 @@ export function ExecutionParametersSheet({
         })),
       }
     : null;
+  /**
+   * Recette iPhone du 08/12/2026 (Hermann, autres remarques, c : « clavier du tableau des séries fixes : le bouton "à l'échec" doit être
+   * présenté aussi ») : Cible commune du tableau des séries identiques (exercice libre déplié, où la case reste affichée à l'échec) en
+   * saisie — même bouton que les séries variables ; il bascule la Condition d'arrêt (`setStopCondition`), là où elle est modifiable (ni
+   * imposée, ni refusée, ni For time).
+   */
+  const uniformFailureAllowed =
+    advancedInline &&
+    !showVariableTable &&
+    !(quickScope || forTimeSheet) &&
+    !format?.rows.includes("stopImposed") &&
+    !format?.rows.includes("stopTarget") &&
+    !failureRefused;
+  const uniformFailureButton =
+    uniformFailureAllowed && activeKeyboardField !== null && activeKeyboardField.kind === "scalar" && activeKeyboardField.field === "uniformTarget"
+      ? {
+          selected: effectiveFirst.target.kind === "FAILURE",
+          onPress: () =>
+            keyboard.replaceActiveValue(
+              (applied) => setStopCondition(applied, seriesRowsOf(effectiveParameters(applied))[0]?.target.kind === "FAILURE" ? "TARGET" : "FAILURE"),
+              (next) => uniformTargetEditTextOf(next),
+            ),
+        }
+      : null;
   const outsideKeyboardActive =
     activeKeyboardField !== null &&
     (activeKeyboardField.kind === "scalar" || (activeKeyboardField.kind === "load" && activeKeyboardField.row === "uniform"));
@@ -2653,6 +2692,8 @@ export function ExecutionParametersSheet({
           style={inTable ? [styles.formatTableCell, advancedInline ? styles.figmaCell : null] : frameless ? [styles.valuePill, { minHeight: COMPACT_PILL_HEIGHT, paddingVertical: 0 }, tintedField] : styles.valuePill}
           valueStyle={inTable ? tableCellValueStyle : styles.valuePillText}
           entryGeneration={keyboard.entryGeneration}
+          // Recette du 08/12/2026 (autres remarques, b et c) : Cible commune à l'échec — « À l'échec » affiché aussitôt, clavier ouvert.
+          {...(field === "uniformTarget" && effectiveFirst.target.kind === "FAILURE" ? { focusedEmptyDisplay: t.failureTarget } : {})}
           testID={testID}
         />
       </View>
@@ -3534,6 +3575,8 @@ export function ExecutionParametersSheet({
           invalid={hint !== undefined || emomOverflowRankSet.has(index) || phaseBelowRankSet.has(index)}
           // Recette iPhone du 29/11/2026 : valeur recopiée à l'entrée en alternance, « à vérifier » (orange).
           toVerify={seriesToVerify}
+          // Recette du 08/12/2026 (autres remarques, b) : « À l'échec » affiché aussitôt, clavier ouvert.
+          {...(seriesRow.target.kind === "FAILURE" ? { focusedEmptyDisplay: t.failureTarget } : {})}
           accessibilityHint={hint}
           accessibilityLabel={t.rowTarget.replace("{n}", String(number)).replace("{field}", t.columns[mode])}
           testID={`${prefix}-target`}
@@ -4137,6 +4180,8 @@ export function ExecutionParametersSheet({
         onNext={keyboard.next}
         onClose={keyboard.close}
         failure={keyboard.failureAvailable ? { selected: keyboard.failureSelected, onPress: keyboard.toggleFailure } : null}
+        // Recette du 08/12/2026 (autres remarques, c) : Cible commune — « À l'échec » au premier emplacement de la barre des champs.
+        option={uniformFailureButton === null ? null : { ...uniformFailureButton, label: strings.executionParameters.sheet.keyboardBar.failure, testID: "execution-sheet-keyboard-failure" }}
         // Recette du 07/11/2026 : Incrément par tour AMRAP signé (complément du 5 novembre, §8) — « ± » de la barre.
         sign={
           format?.key === "AMRAP" &&

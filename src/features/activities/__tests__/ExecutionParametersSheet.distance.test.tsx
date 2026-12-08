@@ -126,7 +126,7 @@ describe("cible en Distance : saisie au pavé décimal, unité de départ, bouto
     expect(value.series).toEqual(expect.objectContaining({ kind: "UNIFORM", count: 3, target: { kind: "NUMBER", value: 400 * M } }));
   });
 
-  it("Impérial : choisir Distance part en ft ; le bouton d'unité fait défiler ft → yd, et le nombre saisi garde sa valeur dans l'unité choisie", () => {
+  it("Impérial : choisir Distance part en ft ; le bouton d'unité fait défiler ft → yd, et la valeur saisie est convertie dans l'unité choisie (autres remarques a du 08/12/2026)", () => {
     const { onApply } = renderSheet(params(), "IMPERIAL");
     fireEvent.press(get("execution-sheet-mode-control-DISTANCE"));
     showExecutionSheetKeyboard();
@@ -138,7 +138,8 @@ describe("cible en Distance : saisie au pavé décimal, unité de départ, bouto
     closeExecutionSheetField("execution-sheet-target");
     const value = applied(onApply)!;
     expect(value.distance?.unit).toBe("yd");
-    expect(value.series).toEqual(expect.objectContaining({ target: { kind: "NUMBER", value: 25 * 914_400 } }));
+    // 25 ft = 8,333 yd : la longueur saisie est conservée, affichée en yd. [25 yd — remplacé.]
+    expect(value.series).toEqual(expect.objectContaining({ target: { kind: "NUMBER", value: 25 * 304_800 } }));
   });
 
   it("valeur convertie rouverte puis validée sans modification : longueur exacte conservée (réponse de Hermann du 07/12/2026)", () => {

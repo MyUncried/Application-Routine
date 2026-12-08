@@ -205,7 +205,7 @@ export type EnteredRow = {
   readonly cell: CapturedCell;
   /** Case de distance (pavé décimal et bouton d'unité) ou de répétitions (pavé numérique). */
   readonly kind: "DISTANCE" | "REPETITIONS";
-  /** « S1 » ou « T1 », toujours renseigné (annonce VoiceOver de la case) ; `stepLabel` : affiché ou non (non-répétition). */
+  /** « S1 » ou « T1 », toujours renseigné (annonce VoiceOver de la case) ; `stepLabel` : affiché, toujours écrit depuis le 08/12/2026. */
   readonly step: string;
   readonly exerciseLabel: string | null;
   readonly cycleLabel: string | null;
@@ -217,7 +217,9 @@ export type EnteredRow = {
  * une valeur identique à celle de la ligne précédente n'est pas réécrite (cellule vide), tant qu'on reste dans le même groupe » —
  * - Cycle : groupe = répétition du cycle ; hors cycle, « — » une fois par occurrence de l'exercice (première ligne de l'exercice) ;
  * - Exercice : nom réécrit à chaque changement d'exercice ou de groupe de cycle ;
- * - Série / Tour : « S » change à chaque série ; « T1 » écrit une fois quand plusieurs exercices se suivent dans le même tour.
+ * - Série / Tour : toujours écrit (recette iPhone du 08/12/2026, autres remarques, e : « l'information du nombre de tours TN ou de
+ *   séries SN doit toujours être affichée »). [« S » change à chaque série ; « T1 » écrit une fois quand plusieurs exercices se suivent
+ *   dans le même tour — remplacé le 08/12/2026.]
  * [Interprétation technique : « C » + numéro de la répétition du cycle (C1, C2… comme T1, T2… pour les tours) ; groupe d'un « T » : le
  * circuit dans la même répétition de cycle.]
  */
@@ -238,7 +240,6 @@ export function enteredValueRows(values: readonly CapturedValue[]): readonly Ent
     const stepGroup = `${cycleGroup}|${tour === null ? `occ:${occurrence}` : `tour:${tour.id}`}`;
     const newCycle = previous === null || previous.cycleGroup !== cycleGroup;
     const newExercise = newCycle || previous === null || previous.exerciseId !== value.exerciseId;
-    const newStep = previous === null || previous.stepGroup !== stepGroup || previous.stepLabel !== stepLabel;
     previous = { exerciseId: value.exerciseId, cycleGroup, stepGroup, stepLabel };
     return {
       key: cell.seriesKey,
@@ -249,7 +250,7 @@ export function enteredValueRows(values: readonly CapturedValue[]): readonly Ent
       step: stepLabel,
       exerciseLabel: newExercise ? value.name : null,
       cycleLabel: newCycle ? (cycle === null ? labels.noCycle : labels.cycleColumn(cycle.repetition)) : null,
-      stepLabel: newStep ? stepLabel : null,
+      stepLabel,
     };
   });
 }

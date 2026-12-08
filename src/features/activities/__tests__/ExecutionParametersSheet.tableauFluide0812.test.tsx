@@ -3,6 +3,7 @@ import { fireEvent, render, screen } from "@testing-library/react-native";
 
 import { numberTarget, type ExecutionParameters, type ExecutionParametersInput } from "@/domain/activities/ExecutionParameters";
 import { ExecutionParametersSheet } from "@/features/activities/ExecutionParametersSheet";
+import { closeExecutionSheetField, hideExecutionSheetKeyboard, openExecutionSheetField, showExecutionSheetKeyboard } from "@/features/activities/testing/executionSheetActions";
 import { TestSafeAreaProvider } from "@/shared/ui/TestSafeAreaProvider";
 
 /**
@@ -38,6 +39,7 @@ const parent: ExecutionParametersInput = {
 };
 
 function renderInline() {
+  const onApply = jest.fn<(value: ExecutionParameters) => void>();
   render(
     <TestSafeAreaProvider>
       <ExecutionParametersSheet
@@ -47,12 +49,33 @@ function renderInline() {
         presentation="inline"
         frameless
         formatLook
-        onApply={jest.fn<(value: ExecutionParameters) => void>()}
+        onApply={onApply}
         onCancel={() => undefined}
       />
     </TestSafeAreaProvider>,
   );
+  return { onApply };
 }
+
+describe("Clavier du tableau des séries identiques (autres remarques b et c du 08/12/2026)", () => {
+  it("« À l'échec » dans la barre du clavier de la Cible commune ; affiché aussitôt dans la case ; de nouveau : la valeur revient", () => {
+    renderInline();
+    openExecutionSheetField("execution-sheet-target");
+    showExecutionSheetKeyboard();
+    const failure = () => get("execution-sheet-keyboard-failure");
+    const shown = () => String(get("execution-sheet-target-value").props.children);
+    expect(failure().props.accessibilityState).toMatchObject({ selected: false });
+    fireEvent.press(failure());
+    expect(shown()).toBe("à l’échec");
+    expect(failure().props.accessibilityState).toMatchObject({ selected: true });
+    fireEvent.press(failure());
+    expect(shown()).toBe("12");
+    fireEvent.press(failure());
+    closeExecutionSheetField("execution-sheet-target");
+    hideExecutionSheetKeyboard();
+    expect(shown()).toBe("à l’échec");
+  });
+});
 
 describe("Tableau des séries de l'exercice libre déplié — bascule Identiques ↔ Variables fluide (recette du 08/12/2026)", () => {
   it("un seul cadre de tableau, le même, au travers de la bascule ; en-tête des colonnes communes et valeurs de la première ligne conservés", () => {

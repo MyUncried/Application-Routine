@@ -2896,6 +2896,9 @@ export function FormatModelScreen({ stage: initialStage, model: chosenModel, onC
                     false,
                     chargeBelow(row),
                   ),
+                  // Recette iPhone du 08/12/2026 (Hermann, autres remarques, g : « Death by : la valeur de l'incrément n'est pas centrée
+                  // horizontalement dans son cadre ») : valeur centrée dans sa case. [Texte calé à droite de la case (recette du 26/11/2026,
+                  // dernière colonne alignée à droite) — remplacé pour cette case.]
                   numberCell(
                     row,
                     increment,
@@ -2905,7 +2908,7 @@ export function FormatModelScreen({ stage: initialStage, model: chosenModel, onC
                     `format-death-by-increment-${index}`,
                     true,
                     null,
-                    true,
+                    false,
                   ),
                 ];
               }}

@@ -120,6 +120,12 @@ type CellProps = CommonProps & {
   accessibilityHint?: string;
   /** D-434 : génération de la saisie (`useSheetKeyboard.entryGeneration`). */
   entryGeneration?: number;
+  /**
+   * Recette iPhone du 08/12/2026 (Hermann, autres remarques, b : « lorsqu'on sélectionne la valeur "A l'échec", elle n'apparaît pas
+   * immédiatement dans le champ, il faut attendre de fermer le clavier pour voir apparaître la valeur ») : texte affiché pendant le
+   * focus tant que rien n'est tapé (Cible à l'échec : « À l'échec »), à la place de « 00:00 » / « 0 » atténué. Absent : inchangé.
+   */
+  focusedEmptyDisplay?: string;
   // [Retiré le 31/10/2026, PRE-9 — contrôle de la recette n° 2 (cr2-phases KO) : `onSubmitEditing`
   // (touche « Next » du clavier numérique, fiche Mouvement) ; l'utilisateur touche lui-même le champ
   // suivant.]
@@ -220,6 +226,7 @@ function CellEntryField({
   invalidWhileEmpty = false,
   accessibilityHint,
   entryGeneration = 0,
+  focusedEmptyDisplay,
   testID,
 }: CellProps) {
   const kind = CELL_ENTRY_KIND[mode];
@@ -246,8 +253,10 @@ function CellEntryField({
   }, [entry]);
   // Recette du 26/11/2026 (soir) : barre native rattachée au clavier, si l'hôte la fournit (`KeyboardAccessoryContext`).
   const bar = useAttachedKeyboardBar(active);
-  const shown = focused ? cellEntryDisplay(kind, entry.text) : displayValue;
-  const empty = focused && cellEntryEmpty(kind, entry.text);
+  const emptyEntry = focused && cellEntryEmpty(kind, entry.text);
+  const emptyLabel = emptyEntry && focusedEmptyDisplay !== undefined && focusedEmptyDisplay !== "" ? focusedEmptyDisplay : null;
+  const shown = emptyLabel ?? (focused ? cellEntryDisplay(kind, entry.text) : displayValue);
+  const empty = emptyEntry && emptyLabel === null;
   // Point B du 26/11/2026 : champ actif agrandi dans la modale « Paramètres d'exécution » (`KeyboardFieldGrowContext`).
   const growContext = useContext(KeyboardFieldGrowContext);
   const growEnabled = growContext !== null;

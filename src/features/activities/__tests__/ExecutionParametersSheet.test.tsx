@@ -3022,7 +3022,7 @@ describe("ExecutionParametersSheet — PRE-4 story 3.4", () => {
       renderSheet(cellTarget(failureTarget()));
       expect(cellText()).toBe("à l’échec");
       openCell();
-      expect(cellText()).toBe("00:00");
+      expect(cellText()).toBe("à l’échec"); // Autres remarques b du 08/12/2026 : « À l’échec » affiché clavier ouvert. [« 00:00 » atténué — remplacé.]
       showExecutionSheetKeyboard();
       expect(screen.getByTestId("execution-sheet-keyboard-failure").props.accessibilityState).toMatchObject({ selected: true });
     }));
@@ -3641,7 +3641,7 @@ describe("ExecutionParametersSheet — PRE-4 story 3.6 (Q44)", () => {
     expect(screen.queryByTestId("execution-sheet-table-row-1-pause-field")).toBeNull();
     openCell(1);
     showExecutionSheetKeyboard();
-    expect(cellValue(1)).toBe("00:00");
+    expect(cellValue(1)).toBe("à l’échec"); // Autres remarques b du 08/12/2026. [« 00:00 » — remplacé.]
     expect(screen.getByTestId("execution-sheet-keyboard-failure").props.accessibilityState).toMatchObject({ selected: true });
   });
 
@@ -6755,7 +6755,7 @@ describe("ExecutionParametersSheet — D-434 (saisie au clavier des cellules)", 
     focus(target(1));
     showExecutionSheetKeyboard();
     fireEvent.press(get("execution-sheet-keyboard-failure"));
-    expect(shown(target(1))).toBe("00:00");
+    expect(shown(target(1))).toBe("à l’échec"); // Autres remarques b du 08/12/2026 : affiché aussitôt. [« 00:00 » — remplacé.]
     expect(get("execution-sheet-keyboard-failure").props.accessibilityState).toMatchObject({ selected: true });
     expect(get(STOP_CONTROL).props.accessibilityLabel).toBe("Condition d’arrêt, À l’objectif et à l’échec");
     // De nouveau : la valeur numérique revient (« 00:45 »), la frappe suivante remplace.
@@ -6767,8 +6767,9 @@ describe("ExecutionParametersSheet — D-434 (saisie au clavier des cellules)", 
     expect(shown(target(1))).toBe("à l’échec");
     expect(shown(target(2))).toBe("30″");
     // Cellule à l'échec : focus « 00:00 », une frappe la rend numérique à la sortie.
+    // Autres remarques b du 08/12/2026 : focus « à l’échec ». [« 00:00 » — remplacé.]
     focus(target(1));
-    expect(shown(target(1))).toBe("00:00");
+    expect(shown(target(1))).toBe("à l’échec");
     typeInExecutionSheetCell(target(1), "50");
     expect(get("execution-sheet-keyboard-failure").props.accessibilityState).toMatchObject({ selected: false });
     blur(target(1));
@@ -6810,7 +6811,7 @@ describe("ExecutionParametersSheet — D-434 (saisie au clavier des cellules)", 
     focus(target(2));
     showExecutionSheetKeyboard();
     fireEvent.press(get("execution-sheet-keyboard-failure"));
-    expect(shown(target(2))).toBe("0");
+    expect(shown(target(2))).toBe("à l’échec"); // Autres remarques b du 08/12/2026. [« 0 » — remplacé.]
     blur(target(2));
     hideExecutionSheetKeyboard();
     expect(shown(target(2))).toBe("à l’échec");

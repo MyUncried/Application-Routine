@@ -953,6 +953,8 @@ Décision de Hermann du 18/11/2026 (« Prends en considération ce qui a été f
 
 [Remplacé le 01/12/2026 (Hermann, D-622) : plus de choix de sortie ni de confirmation. Un exercice sorti d'un format devient un exercice libre, avec tous ses paramètres : paramètres compatibles repris, autres à compléter (« Paramètres à compléter », rouge, si une valeur manque). Il n'existe plus d'exercice autonome portant un format (D-618). Le dernier exercice sorti supprime le format vide, comme pour un circuit (§6.7). Un buy-in ou buy-out sorti devient libre, inchangé. Les circuits d'exercices EMOM « À la suite » / « En alternance » restent régis par §0.4 (validation en attente).]
 
+[Complété le 08/12/2026, recette iPhone, Hermann (autres remarques, f) : « Format "Paramètres à compléter" : un liseré rouge doit faire le tour du cadre du format, replié ou déployé. » — la carte d'un format dont un mouvement a des paramètres à compléter (ou dépasse l'intervalle d'un EMOM) porte le liseré rouge de la carte d'exercice à compléter, autour de toute la carte, zone dépliée comprise ; la teinte du format est gardée.]
+
 Lorsqu'un exercice sort d'un circuit qui porte un format (AMRAP, For time, EMOM ou Death by en alternance ou dans chaque intervalle), ou lorsque l'utilisateur veut faire sortir de son format un exercice qui le porte lui-même, une confirmation propose deux options :
 
 1. **« Conserver le format [nom du format] »** (option par défaut) : l’Exercice devient un Exercice formaté simple. Il reprend les paramètres compatibles de l’Exercice et ceux jusque-là portés par le Circuit ; les autres restent à renseigner dans la modale. Aucune conversion de valeur ni confirmation de perte supplémentaire.

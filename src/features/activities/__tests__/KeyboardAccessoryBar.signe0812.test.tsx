@@ -10,7 +10,7 @@ import { KeyboardAccessoryBar } from "@/features/activities/KeyboardAccessoryBar
  * Aucun contrôle visuel : le rendu est vérifié par Hermann sur iPhone.
  */
 describe("Bouton ± de la barre du clavier — signes resserrés (recette du 08/12/2026, g)", () => {
-  it("« + » sur sa ligne, « − » remonté de 8 juste en dessous", () => {
+  it("« + » puis « − » juste en dessous, centres à 9 (signes dessinés, autres remarques g)", () => {
     render(
       <KeyboardAccessoryBar
         keyboardFrame={{ screenY: 500, duration: 0 }}
@@ -27,9 +27,10 @@ describe("Bouton ± de la barre du clavier — signes resserrés (recette du 08/
       />,
     );
     const style = (testID: string) => StyleSheet.flatten(screen.getByTestId(testID, { includeHiddenElements: true }).props.style);
-    expect(style("keyboard-sign-plus").lineHeight).toBe(17);
-    expect(style("keyboard-sign-plus").marginTop ?? 0).toBe(0);
-    expect(style("keyboard-sign-minus").lineHeight).toBe(17);
-    expect(style("keyboard-sign-minus").marginTop).toBe(-8);
+    // Autres remarques g du 08/12/2026 : signes dessinés, centres à 9 l'un de l'autre, groupe sans marge (centré dans le bouton).
+    expect(style("keyboard-sign-plus")).toMatchObject({ width: 11, height: 11 });
+    expect(style("keyboard-sign-minus")).toMatchObject({ width: 11, height: 2 });
+    // Centre du « − » : 11 + marge + 1 = 5,5 + 9.
+    expect(11 + Number(style("keyboard-sign-minus").marginTop) + 1).toBe(5.5 + 9);
   });
 });

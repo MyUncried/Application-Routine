@@ -257,8 +257,10 @@ describe("Formats à tableau — écran unique, sans questionnaire (décision de
     await pick("Squ", "mv-squats");
     expect(screen.queryByTestId("format-line-0-load-off")).toBeNull();
     expect(screen.queryByTestId("format-line-0-load")).toBeNull();
-    const last = model === "TABATA" ? "format-pause-0" : "format-death-by-increment-0";
-    expect(StyleSheet.flatten(screen.getByTestId(last).props.style)).toMatchObject({ textAlign: "right" });
+    // Autres remarques g du 08/12/2026 : Death by, valeur de l'incrément centrée dans sa case (en-tête de colonne toujours à droite).
+    // [Valeur de l'incrément calée à droite — remplacé.]
+    if (model === "TABATA") expect(StyleSheet.flatten(screen.getByTestId("format-pause-0").props.style)).toMatchObject({ textAlign: "right" });
+    else expect(StyleSheet.flatten(screen.getByTestId("format-death-by-increment-0").props.style).textAlign).not.toBe("right");
     expect(StyleSheet.flatten(screen.getByTestId("format-movements-head-1").props.style)).toMatchObject({ textAlign: "right" });
     // Mission du 16/11/2026, règle 5 : plus de « (+ kg) » / « (− kg) » sous le nom ; rien sur la charge dans la ligne des paramètres.
     expect(screen.queryByTestId("format-line-0-charge")).toBeNull();

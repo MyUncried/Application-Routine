@@ -116,7 +116,9 @@ describe("« Valeurs saisies » en liste (demande de Hermann du 08/12/2026)", ()
     ]);
   });
 
-  it("circuit à tours : « T1 » écrit une fois pour les exercices du même tour, nom écrit à chaque changement d'exercice ; jamais S et T", () => {
+  // Autres remarques e du 08/12/2026 : « l'information du nombre de tours TN ou de séries SN doit toujours être affichée ». [« T1 » écrit
+  // une fois pour les exercices du même tour — remplacé.]
+  it("circuit à tours : « T1 » écrit sur chaque ligne du tour, nom écrit à chaque changement d'exercice ; jamais S et T", () => {
     const tour = (number: number) => ({ id: "circuit-1", number });
     const values: readonly CapturedValue[] = [
       { exerciseId: "a", name: "Pompes", cells: [reps("t1a#1", 10, { order: 1, tour: tour(1), cycle: C1 }), reps("t2a#1", 9, { order: 3, tour: tour(2), cycle: C1 })] },
@@ -124,9 +126,9 @@ describe("« Valeurs saisies » en liste (demande de Hermann du 08/12/2026)", ()
     ];
     expect(enteredValueRows(values).map((row) => [row.exerciseLabel, row.cycleLabel, row.stepLabel, row.step])).toEqual([
       ["Pompes", "C1", "T1", "T1"],
-      ["Fentes", null, null, "T1"],
+      ["Fentes", null, "T1", "T1"],
       ["Pompes", null, "T2", "T2"],
-      ["Fentes", null, null, "T2"],
+      ["Fentes", null, "T2", "T2"],
     ]);
   });
 
@@ -162,17 +164,19 @@ describe("« Valeurs saisies » en liste (demande de Hermann du 08/12/2026)", ()
     expect(screen.getByTestId("end-session-distance-i#1").props.accessibilityValue).toEqual({ text: "à saisir" });
   });
 
-  it("modification d'une distance : pavé décimal, bouton d'unité dans la barre du clavier (le nombre garde sa valeur), origine « correction »", async () => {
+  it("modification d'une distance : pavé décimal, bouton d'unité dans la barre du clavier (valeur convertie, autres remarques a du 08/12/2026), origine « correction »", async () => {
     const { onSave } = renderEnd(FIGMA);
     const input = screen.getByTestId("end-session-distance-co#1-input");
     expect(input.props.keyboardType).toBe("decimal-pad");
     fireEvent(input, "focus");
-    fireEvent.changeText(input, "2,5");
     // Barre partagée rattachée au clavier : bouton d'unité de la case en saisie.
     const unit = screen.getByTestId("keyboard-distance-unit");
     expect(screen.getByTestId("end-session-distance-co#1-input").props.inputAccessoryViewID).toBeTruthy();
     expect(unit.props.accessibilityLabel).toContain("m");
+    // Autres remarques a du 08/12/2026 : la valeur en saisie (400 m) est convertie dans l'unité choisie (0,4 km).
     fireEvent.press(unit);
+    expect(screen.getByTestId("end-session-distance-co#1-input").props.value).toBe("0,4");
+    fireEvent.changeText(screen.getByTestId("end-session-distance-co#1-input"), "2,5");
     fireEvent(screen.getByTestId("end-session-distance-co#1-input"), "blur");
     expect(text("end-session-distance-co#1-value")).toBe(d(2.5, "km"));
     const input2 = await save(onSave);

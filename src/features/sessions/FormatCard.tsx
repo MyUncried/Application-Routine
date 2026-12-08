@@ -10,7 +10,7 @@ import type { StructureCircuit } from "@/domain/sessions/structure";
 import { formatOccurrenceCardPrescription } from "@/features/sessions/compositionPresentation";
 import { formatModelColors, formatModelTint, FormatModelThumbnail } from "@/features/sessions/FormatsWindow";
 import { useCircuitCardsReveal } from "@/features/sessions/CircuitHeader";
-import { occurrenceCardSurface } from "@/features/sessions/OccurrenceCard";
+import { occurrenceCardIncompleteSurface, occurrenceCardSurface } from "@/features/sessions/OccurrenceCard";
 import { strings } from "@/shared/i18n";
 import { colors, spacing, type } from "@/shared/ui/tokens";
 
@@ -67,6 +67,7 @@ export function FormatCard({
   timeline,
   children,
   wrapRow,
+  incomplete = false,
   testID,
 }: {
   readonly model: FormatModelKey;
@@ -92,6 +93,12 @@ export function FormatCard({
    * enveloppe de la seule ligne de synthèse (glisser-pour-options) ; la barre de déroulé et la zone dépliée restent en place.
    */
   readonly wrapRow?: (row: ReactNode) => ReactNode;
+  /**
+   * Recette iPhone du 08/12/2026 (Hermann, autres remarques, f : « Format "Paramètres à compléter" : un liseré rouge doit faire le tour
+   * du cadre du format, replié ou déployé ») : un mouvement du format a des paramètres à compléter — liseré rouge de la carte
+   * d'exercice à compléter (`occurrenceCardIncompleteSurface`) autour de toute la carte, zone dépliée comprise ; teinte du format gardée.
+   */
+  readonly incomplete?: boolean;
   readonly testID: string;
 }) {
   const t = strings.screens.composition.formatCard;
@@ -171,7 +178,7 @@ export function FormatCard({
     // du format » — teinte du format repliée comme dépliée [auparavant : fond blanc replié (`rowCollapsed`)].
     // Remarque g du 04/12/2026 : ligne glissée teintée elle-même ; le fond de la carte reste celui d'une carte sous la ligne (rendu au repos
     // inchangé : la ligne couvre la carte). [Teinte sur la carte dans tous les cas — remplacé pour la ligne glissée.]
-    <View style={[styles.card, wrapRow === undefined ? { backgroundColor: tint } : null]} testID={testID}>
+    <View style={[styles.card, wrapRow === undefined ? { backgroundColor: tint } : null, incomplete ? styles.cardIncomplete : null]} testID={testID}>
       {wrapRow === undefined ? rowElement : wrapRow(rowElement)}
       {timeline}
       {/* Hermann, 03/12/2026 : « Appuyer dans la zone des paramètres globaux ne doit pas replier le format » — la zone dépliée garde
@@ -198,6 +205,10 @@ const styles = StyleSheet.create({
   card: {
     ...occurrenceCardSurface,
     overflow: "hidden",
+  },
+  cardIncomplete: {
+    borderWidth: occurrenceCardIncompleteSurface.borderWidth,
+    borderColor: occurrenceCardIncompleteSurface.borderColor,
   },
   row: {
     flexDirection: "row",

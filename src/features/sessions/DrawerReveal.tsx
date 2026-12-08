@@ -44,11 +44,20 @@ export function DrawerReveal({
     setArmed(true);
   }, []);
   const drawer = useCircuitCardsReveal(!(open && armed), 0, 0, true, undefined, true);
+  // Le conteneur n'est prévenu qu'aux changements (départ, fin) : aucun rendu du conteneur au montage ni au démontage d'un tiroir immobile.
   const reportMotion = useContext(DrawerMotionContext);
+  const reportedRef = useRef(false);
   useEffect(() => {
+    if (reportedRef.current === drawer.animating) return;
+    reportedRef.current = drawer.animating;
     reportMotion?.(drawer.animating);
   }, [drawer.animating, reportMotion]);
-  useEffect(() => () => reportMotion?.(false), [reportMotion]);
+  useEffect(
+    () => () => {
+      if (reportedRef.current) reportMotion?.(false);
+    },
+    [reportMotion],
+  );
   const onClosedRef = useRef(onClosed);
   useEffect(() => {
     onClosedRef.current = onClosed;

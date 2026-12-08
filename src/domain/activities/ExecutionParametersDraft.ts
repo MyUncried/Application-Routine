@@ -485,6 +485,18 @@ export function convertDistanceCellToSystem(draft: ExecutionSheetDraft, row: num
   return row === null ? setDistanceUnit(base, unit) : setRowDistanceUnit(base, row, unit);
 }
 
+/**
+ * Recette iPhone du 08/12/2026 (Hermann, autres remarques, a : « changement d'unité dans le clavier : lorsqu'on a saisi une unité de
+ * longueur, puis qu'on passe d'une unité à l'autre sans quitter le focus, la valeur doit être convertie dans l'unité choisie ») — la
+ * longueur de la cellule (micromètres) est conservée ; seule son unité change, la valeur affichée est donc convertie. [« Le nombre tapé
+ * garde sa valeur avec la nouvelle unité » (conception Distance § 3) — remplacé.] `row` : indice de la série variable, `null` : séries
+ * identiques.
+ */
+export function setDistanceCellUnit(draft: ExecutionSheetDraft, row: number | null, unit: DistanceUnit): ExecutionSheetDraft {
+  const base = setPendingDistanceUnit(draft, null);
+  return row === null ? setDistanceUnit(base, unit) : setRowDistanceUnit(base, row, unit);
+}
+
 /** Unité propre d'une série variable (08/12/2026). */
 export function setRowDistanceUnit(draft: ExecutionSheetDraft, index: number, unit: DistanceUnit): ExecutionSheetDraft {
   const row = draft.rows[index];

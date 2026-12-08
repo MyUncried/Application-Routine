@@ -270,15 +270,25 @@ describe("Recette iPhone du 04/11/2026 — Circuit replié glissé", () => {
     }) as unknown as typeof Keyboard.addListener);
     const emit = (name: string) =>
       act(async () => listeners.get(name)?.forEach((listener) => listener({ endCoordinates: { screenX: 0, screenY: 500, width: 390, height: 344 } })));
+    // Autres remarques d du 08/12/2026 : la place réservée est la vue de fin de contenu `composition-keyboard-reserve`, retirée pendant
+    // la descente du clavier. [Marge basse du contenu, retirée d'un coup — remplacé.]
     const padding = () => (StyleSheet.flatten(screen.getByTestId("composition-body").props.contentContainerStyle) as { paddingBottom: number }).paddingBottom;
+    const reserve = () => Number(StyleSheet.flatten(screen.getByTestId("composition-keyboard-reserve").props.style).height);
     await renderComposition(draftOf(null));
     const before = padding();
+    expect(reserve()).toBe(0);
     fireEvent.press(screen.getByTestId("composition-layout-circuit-ca-header-collapse"));
     await action("rename");
     await emit("keyboardWillShow");
-    expect(padding()).toBe(before + 344);
-    await emit("keyboardWillHide");
+    expect(reserve()).toBe(344);
     expect(padding()).toBe(before);
+    await emit("keyboardWillHide");
+    // Retirée pendant la descente du clavier (pas d'un coup), puis nulle.
+    expect(reserve()).toBeGreaterThan(0);
+    await act(async () => {
+      await new Promise((resolve) => setTimeout(resolve, 600));
+    });
+    expect(reserve()).toBe(0);
     spy.mockRestore();
   });
 });

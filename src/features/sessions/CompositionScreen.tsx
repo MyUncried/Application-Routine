@@ -2853,6 +2853,18 @@ export function CompositionScreen({ sessionId = null, modal = false }: Compositi
   const inlineOverlayRef = useRef<((node: React.ReactNode | null) => void) | null>(null);
   const setInlineOverlay = useCallback((node: React.ReactNode | null) => inlineOverlayRef.current?.(node), []);
   const formatKeyboard = useDurationKeyboardFrame(inlineFormat !== null);
+  /**
+   * Recette iPhone du 08/12/2026 (Hermann, autres remarques, d : « Ouverture du clavier : lorsqu'il se ferme le contenu de l'écran saute
+   * à sa position initiale au lieu de glisser de manière synchronisée avec le clavier ») — cause : la place réservée au clavier, sous la
+   * liste, était retirée d'un coup à `keyboardWillHide` ; la liste, défilée dans cette place, revenait aussitôt en butée. Elle est
+   * désormais retirée pendant la descente du clavier (même durée), la liste redescend avec lui. À l'apparition : posée aussitôt.
+   */
+  const keyboardReserveGlide = useKeyboardReserveGlide(
+    (renameKeyboard?.height ?? 0) +
+      (durationKeyboard !== null ? windowHeight - durationKeyboard.screenY + durationBarHeight : 0) +
+      (inlineKeyboard !== null ? windowHeight - inlineKeyboard.screenY + INLINE_FORMAT_BAR_RESERVE : 0) +
+      (formatKeyboard !== null ? windowHeight - formatKeyboard.screenY + INLINE_FORMAT_BAR_RESERVE : 0),
+  );
   // D-645 (ex-D-628, Hermann, 03/12/2026 : « à la pose, le format est déplié ») : format choisi dans la modale de création — posé à la fin
   // de la Composition, vide, et déplié en place (réglages globaux, puis choix des mouvements, puis leurs paramètres).
   useFocusEffect(
@@ -5288,8 +5300,9 @@ export function CompositionScreen({ sessionId = null, modal = false }: Compositi
         style={styles.body}
         contentContainerStyle={[
           styles.bodyContent,
-          // Recette du 04/11 : clavier de la saisie du nom d'un Circuit — place réservée pour le remonter au-dessus.
-          { paddingBottom: actionZone.scrollReserve + (renameKeyboard?.height ?? 0) + (durationKeyboard !== null ? windowHeight - durationKeyboard.screenY + durationBarHeight : 0) + (inlineKeyboard !== null ? windowHeight - inlineKeyboard.screenY + INLINE_FORMAT_BAR_RESERVE : 0) + (formatKeyboard !== null ? windowHeight - formatKeyboard.screenY + INLINE_FORMAT_BAR_RESERVE : 0) },
+          // Recette du 04/11 : clavier de la saisie du nom d'un Circuit — place réservée pour le remonter au-dessus. Recette iPhone du
+          // 08/12/2026 (autres remarques, d) : la place réservée au clavier est portée par `keyboardReserveSpacer` (fin du contenu).
+          { paddingBottom: actionZone.scrollReserve },
           // Contre-recette n° 4 (constat a) : hauteur gardée pendant le glisser d'un Circuit (voir `layoutContentFloor`).
           layoutContentFloor !== null ? { minHeight: layoutContentFloor } : null,
         ]}
@@ -5846,6 +5859,7 @@ export function CompositionScreen({ sessionId = null, modal = false }: Compositi
           />
         ) : null}
         </ReadOnlyFrame>
+        <Animated.View style={[styles.keyboardReserveSpacer, { height: keyboardReserveGlide }]} pointerEvents="none" testID="composition-keyboard-reserve" />
       </Animated.ScrollView>
       </SwipeScrollLockContext.Provider>
       </StickyScrollContext.Provider>
@@ -10409,6 +10423,9 @@ function LayoutCircuitBlock({
             }
             // Recette du 04/12/2026 (remarque e) : seule la ligne de synthèse glisse, comme la carte d’un exercice libre.
             wrapRow={(row) => swipeRow(row, true)}
+            // Recette du 08/12/2026 (autres remarques, f) : format à compléter — liseré rouge autour de la carte, repliée ou dépliée (même
+            // règle que la teinte d'un Circuit replié : un mouvement à compléter, ou un dépassement d'intervalle EMOM).
+            incomplete={collapsedCircuitTone(circuit.exercises, hasEmomOverflow) === "INCOMPLETE"}
             testID={`${testID}-format-card`}
           >
             {expandedFormat}
@@ -11549,6 +11566,36 @@ const DRAG_SHIFT_GAPS = {
   circuit: CIRCUIT_GAP,
 } as const;
 
+/**
+ * Recette iPhone du 08/12/2026 (autres remarques, d) : réserve du clavier sous la liste de la Composition. Elle grandit d'un coup (la
+ * place doit exister avant que la liste défile vers le champ) et rapetisse pendant la descente du clavier, à sa durée
+ * (`keyboardWillHide`), avec la courbe d'iOS : la liste défilée dans la réserve redescend avec le clavier au lieu de sauter.
+ */
+const KEYBOARD_EASING = Easing.bezier(0.17, 0.59, 0.4, 0.77);
+function useKeyboardReserveGlide(target: number): Animated.Value {
+  const value = useRef(new Animated.Value(target)).current;
+  const hideDuration = useRef(250);
+  const previous = useRef(target);
+  useEffect(() => {
+    const ios = Platform.OS === "ios";
+    const hide = Keyboard.addListener(ios ? "keyboardWillHide" : "keyboardDidHide", (event) => {
+      hideDuration.current = event?.duration ?? 250;
+    });
+    return () => hide.remove();
+  }, []);
+  useEffect(() => {
+    const from = previous.current;
+    previous.current = target;
+    value.stopAnimation();
+    if (target >= from || hideDuration.current <= 0) {
+      value.setValue(target);
+      return;
+    }
+    Animated.timing(value, { toValue: target, duration: hideDuration.current, easing: KEYBOARD_EASING, useNativeDriver: false }).start();
+  }, [target, value]);
+  return value;
+}
+
 const styles = StyleSheet.create({
   // Lot 1 Distance / GPS (Figma `13885:25006`) : message temporaire de la bascule GPS, marges de 24, juste au-dessus de « Continuer ».
   gpsNoticeAnchor: {
@@ -11648,6 +11695,11 @@ const styles = StyleSheet.create({
     ...type.supporting,
     color: colors.textSecondary,
     textAlign: "center",
+  },
+  // Recette iPhone du 08/12/2026 (autres remarques, d) : réserve du clavier en fin de contenu ; la marge négative annule l'écart de la
+  // colonne (`gap`), la réserve nulle ne change donc rien à la mise en page.
+  keyboardReserveSpacer: {
+    marginTop: -COMPOSITION_ROW_GAP,
   },
   bodyContent: {
     // PRE-6 (story 5.2, D-435) : colonne de la séquence à x 24 ; le rail est dessiné par chaque

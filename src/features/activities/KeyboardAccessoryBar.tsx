@@ -70,8 +70,15 @@ const BAR_SLOT_COUNT = 4;
 /** PRE-7 B.3 (B9) : marge verticale de la barre ; recette du 29/10/2026 : 8, boutons de 36 dans la ligne de 52. */
 const BAR_VERTICAL_INSET = 8;
 const BAR_BUTTON_HEIGHT = BAR_HEIGHT - 2 * BAR_VERTICAL_INSET;
-/** Recette du 08/12/2026 (Hermann, g) : remontée du « − » sous le « + » du bouton ± (lignes de 17 → centres à 9). */
-const SIGN_STACK_TIGHTEN = 8;
+/**
+ * Recette du 08/12/2026 (Hermann, g) : « − » juste sous le « + » du bouton ± (centres à 9). Même jour (autres remarques, g : « AMRAP :
+ * le symbole +/- n'est pas centré verticalement dans son cadre ») : signes dessinés (traits), non plus des caractères — la position
+ * d'un caractère dans sa ligne dépend de la police ; des traits se centrent exactement. Bras de 11, trait de 2 (« + » Inter Semi Bold 22).
+ * [« + » et « − » en texte, « − » remonté de 8 — remplacé.]
+ */
+const SIGN_ARM = 11;
+const SIGN_STROKE = 2;
+const SIGN_CENTER_GAP = 9;
 /**
  * PRE-7 B.3 (B9, arbitrage A4) : rayon local des boutons et marge horizontale du libellé dans son
  * bouton (valeur d'intégration, même justification que les marges de la barre).
@@ -487,12 +494,11 @@ export function KeyboardAccessoryBar({
                     inversement quand - est activé le + est clair ») : « + » au-dessus du « − », le signe inactif en bleu clair (atténué).
                     [Glyphe « ± » unique, signe actif non montré — remplacé.] */}
                 <View style={styles.signStack} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
-                  <Text style={[styles.label, styles.signPart, shownNegative ? styles.signPartOff : null]} testID="keyboard-sign-plus">
-                    +
-                  </Text>
-                  <Text style={[styles.label, styles.signPart, styles.signPartBelow, shownNegative ? null : styles.signPartOff]} testID="keyboard-sign-minus">
-                    −
-                  </Text>
+                  <View style={[styles.signPlus, shownNegative ? styles.signPartOff : null]} testID="keyboard-sign-plus">
+                    <View style={styles.signPlusBar} />
+                    <View style={styles.signPlusStem} />
+                  </View>
+                  <View style={[styles.signMinus, shownNegative ? null : styles.signPartOff]} testID="keyboard-sign-minus" />
                 </View>
               </Pressable>
             </Animated.View>
@@ -643,17 +649,36 @@ const styles = StyleSheet.create({
     alignItems: "center",
     justifyContent: "center",
   },
-  signPart: {
-    fontFamily: "Inter_600SemiBold",
-    fontWeight: "600",
-    fontSize: 22,
-    lineHeight: 17,
+  // Recette iPhone du 08/12/2026 (Hermann, g, puis autres remarques g) : « + » (deux traits) puis « − » dont le centre est à 9 sous
+  // celui du « + » ; le groupe, sans marge interne, est centré exactement dans le bouton.
+  signPlus: {
+    width: SIGN_ARM,
+    height: SIGN_ARM,
   },
-  // Recette iPhone du 08/12/2026 (Hermann, g : « le bouton +/- a changé : les deux signes doivent être l'un juste au dessus de l'autre,
-  // sans cet espace important qu'il y a entre les deux ») : le « − » remonte sous le « + » (centres à 9 au lieu de 17), le groupe
-  // restant centré dans le bouton. [« − » sur sa propre ligne de 17 sous le « + » — remplacé.]
-  signPartBelow: {
-    marginTop: -SIGN_STACK_TIGHTEN,
+  signPlusBar: {
+    position: "absolute",
+    left: 0,
+    top: (SIGN_ARM - SIGN_STROKE) / 2,
+    width: SIGN_ARM,
+    height: SIGN_STROKE,
+    borderRadius: SIGN_STROKE / 2,
+    backgroundColor: BAR_TEXT_COLOR,
+  },
+  signPlusStem: {
+    position: "absolute",
+    top: 0,
+    left: (SIGN_ARM - SIGN_STROKE) / 2,
+    width: SIGN_STROKE,
+    height: SIGN_ARM,
+    borderRadius: SIGN_STROKE / 2,
+    backgroundColor: BAR_TEXT_COLOR,
+  },
+  signMinus: {
+    marginTop: SIGN_CENTER_GAP - SIGN_ARM / 2 - SIGN_STROKE / 2,
+    width: SIGN_ARM,
+    height: SIGN_STROKE,
+    borderRadius: SIGN_STROKE / 2,
+    backgroundColor: BAR_TEXT_COLOR,
   },
   // Signe inactif : bleu clair (texte de la barre atténué).
   signPartOff: {

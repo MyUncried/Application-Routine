@@ -240,8 +240,17 @@ export function EndSessionScreen({
             : {
                 label: activeDistance.unit,
                 accessibilityLabel: distanceLabels.unitSpoken.replace("{unit}", activeDistance.unit),
-                // « Le nombre tapé garde sa valeur avec la nouvelle unité » (conception Distance § 3).
-                onPress: () => updateDistance(activeRow.key, (draft) => ({ ...draft, unit: toggledUnit(systemOfUnit(draft.unit), draft.unit) })),
+                // Recette du 08/12/2026 (Hermann, autres remarques, a : « la valeur doit être convertie dans l'unité choisie ») : la longueur
+                // tapée est convertie. [« Le nombre tapé garde sa valeur avec la nouvelle unité » (conception Distance § 3) — remplacé.]
+                onPress: () => {
+                  updateDistance(activeRow.key, (draft) => {
+                    const unit = toggledUnit(systemOfUnit(draft.unit), draft.unit);
+                    const parsed = draft.text === "" ? null : parseDistanceInput(draft.text, draft.unit);
+                    if (parsed === null || !parsed.ok) return { ...draft, unit };
+                    return { text: distanceInputText(parsed.micrometres, unit, decimalSeparator), unit };
+                  });
+                  setEntryGeneration((generation) => generation + 1);
+                },
                 // Appui long : la longueur tapée est convertie dans l'unité la plus lisible du système choisi (comme la modale).
                 systems: DISTANCE_UNIT_SYSTEMS.map((system) => ({
                   key: system,
