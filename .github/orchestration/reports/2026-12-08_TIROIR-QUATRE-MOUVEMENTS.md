@@ -141,3 +141,12 @@ Classe A : le code rejoint la demande déjà consignée ci-dessus.
 - Modification : contenu du tiroir dans `SheetMotionGroupMount` (entrées ignorées au montage) ; seul le tiroir le dévoile.
 - La modification précédente (corps sans transition pendant le déploiement, `56093f758`) est retirée : hypothèse démentie (« le comportement n'a pas changé »).
 - Tests : `ExecutionParametersSheet` 279 / 279 ; `tsc` : 0 erreur.
+
+### Paramètres avancés, déploiement (vidéo `ScreenRecording_12-08-2026_20-36-18`)
+
+- Lecture à 30 i/s : au départ, la ligne « Cadence » (dernière) apparaît en haut de la zone, comme attendu ; elle sort ensuite par le bas, et « De chaque côté » se dévoile de haut en bas, la zone découpant le bas du contenu. Le contenu descend plus vite que le bord de la zone.
+- Cause retenue : à l'ouverture, le contenu suit une translation (`transform`, appliquée aussitôt) ; la hauteur de la zone (`minHeight` / `maxHeight`, mise en page) passe par la validation de la mise en page de la feuille et de la Composition, et arrive en retard.
+- Modification : option `anchorsBottom` de `useCircuitCardsReveal` / `DrawerReveal`, posée sur les paramètres avancés seulement. Pendant l'ouverture, le contenu hors du flux est accroché au bord bas de la zone (`bottom: 0`, même calcul de mise en page), sans translation. Fermeture, carte d'exercice libre et paramètres d'un mouvement inchangés.
+- La modification `SheetMotionGroupMount` (lignes dévoilées par le seul tiroir) est conservée.
+- Tests : `drawerSettle`, `CircuitHeader*`, `FormatCard*`, `ExecutionParametersSheet` : 334 / 334 ; `tsc` : 0 erreur.
+- « Repos entre les tours » : alignement visible dans la même vidéo (pastille sur le bord droit des cadres de valeurs).

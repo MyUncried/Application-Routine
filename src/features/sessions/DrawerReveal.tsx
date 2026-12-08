@@ -16,12 +16,15 @@ export function DrawerReveal({
   open,
   onClosed,
   testID,
+  anchorsBottom = false,
   children,
 }: {
   readonly open: boolean;
   /** Appelé une fois la fermeture terminée (zone démontée). */
   readonly onClosed?: () => void;
   readonly testID?: string;
+  /** Ouverture : contenu accroché au bord bas de la zone (`useCircuitCardsReveal`, `anchorsBottom`). */
+  readonly anchorsBottom?: boolean;
   readonly children: ReactNode;
 }) {
   const lastChildrenRef = useRef<ReactNode>(children);
@@ -33,7 +36,7 @@ export function DrawerReveal({
   useEffect(() => {
     setArmed(true);
   }, []);
-  const drawer = useCircuitCardsReveal(!(open && armed), 0, 0, true, undefined, true);
+  const drawer = useCircuitCardsReveal(!(open && armed), 0, 0, true, undefined, true, anchorsBottom);
   const onClosedRef = useRef(onClosed);
   useEffect(() => {
     onClosedRef.current = onClosed;
