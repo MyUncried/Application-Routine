@@ -2949,7 +2949,10 @@ export function ExecutionParametersSheet({
     (inlineMode &&
       !showVariableTable &&
       !noPauseRow &&
-      uniformTargetShown &&
+      // Recette du 08/12/2026 (Hermann : « Condition d'arrêt à l'échec : le tableau des séries fixes et variables doivent être visibles
+      // […] simplement la valeur du champ (répétitions, ou durée, ou distance) est "à l'échec" ») : exercice libre déplié — tableau aussi
+      // à l'échec. [Masqué à l'échec avec la ligne de cible (FR-21) — remplacé pour ce rendu.]
+      (uniformTargetShown || (advancedInline && !showVariableTable && stopCondition === "FAILURE")) &&
       // Recette iPhone du 07/12/2026 (Hermann : « En mode Distance le tableau des séries disparaît, pourquoi ? ») : tout Mode renseigné,
       // Distance comprise. [Durée ou Répétitions seulement — oubli de la revue des modes du lot 1, corrigé.]
       effective.mode !== null &&
@@ -3192,7 +3195,9 @@ export function ExecutionParametersSheet({
               inputRef={keyboard.register(beepField, SHEET_ROW_MIN_HEIGHT)}
               accessibilityLabel={t.cadence}
               hitSlop={LOAD_SEGMENT_HIT_SLOP}
-              style={[styles.loadSegmentInput, { width: INLINE_OPTION_WIDTHS.narrow }]}
+              // Recette du 08/12/2026 (Hermann : « le cadre du champ cadence n'est pas à hauteur règlementaire lorsqu'il y a le focus, prendre
+              // exemple sur le champ récupération ») : rendu compact — hauteur 24 et rayon du champ Récupération.
+              style={[styles.loadSegmentInput, { width: INLINE_OPTION_WIDTHS.narrow }, frameless ? styles.cadenceInputCompact : null]}
               valueStyle={[selectedLabelStyle, beepFocused || beepPending ? styles.loadSegmentInputActive : null]}
               entryGeneration={keyboard.entryGeneration}
               testID="execution-sheet-beep"
@@ -6565,6 +6570,7 @@ const styles = StyleSheet.create({
   // au repos, libellé blanc Semi Bold 12 de l'option sélectionnée sur le cadre violet. Recette
   // du 20/10 (RC-14) : cellule `cellDecimal` (D-434 : valeur dessinée par un `Text`, entrée
   // native transparente), de la largeur de l'option (élargie si la valeur ne tient pas).
+  cadenceInputCompact: { height: COMPACT_PILL_HEIGHT, borderRadius: SHEET_CONTROL_RADIUS },
   loadSegmentInput: {
     height: INLINE_OPTION_CONTENT_HEIGHT,
     borderRadius: INLINE_OPTION_CONTENT_RADIUS,

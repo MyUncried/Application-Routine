@@ -67,6 +67,17 @@ const applied = (onApply: jest.Mock<(value: ExecutionParameters) => void>) => {
 };
 
 describe("option Distance du Mode (D-656, D-658)", () => {
+  it("à l'échec : tableaux des séries identiques et variables visibles, valeur « à l’échec » (recette du 08/12/2026)", () => {
+    const failure = { kind: "FAILURE" as const };
+    renderSheet(params({ series: { kind: "UNIFORM", count: 3, target: failure, pauseSeconds: 45, loadKg: 0, workPhases: [] } }), "METRIC", true, true);
+    expect(query("execution-sheet-uniform-table")).not.toBeNull();
+    expect(screen.getAllByText("à l’échec", hidden).length).toBeGreaterThan(0);
+    screen.unmount();
+    renderSheet(params({ series: { kind: "VARIABLE", rows: [{ target: failure, pauseSeconds: 0, loadKg: 0 }, { target: failure, pauseSeconds: 0, loadKg: 0 }], workPhases: [] } }), "METRIC", true, true);
+    expect(query("execution-sheet-variable-group")).not.toBeNull();
+    expect(query("execution-sheet-table-row-1-target")).not.toBeNull();
+  });
+
   it("absente hors exercice libre (formats : lots 2 à 5) ; présente, en tête, pour l'exercice libre", () => {
     renderSheet(params(), "METRIC", false);
     expect(query("execution-sheet-mode-control-DISTANCE")).toBeNull();
