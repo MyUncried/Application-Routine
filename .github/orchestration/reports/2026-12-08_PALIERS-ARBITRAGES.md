@@ -19,7 +19,7 @@ Demandé et traité : points 1 à 5 du § 14 de la conception.
 ## Complément — règle de passage et écran de la matrice
 
 - Règle de passage unique pour la routine (D-666, D-655 annotée, RM-282 annotée, conception § 4, § 10.1, § 11, § 12).
-- Première proposition Figma « PROG — 14 Paliers d'une routine — Matrice » (`13973:25338`), page « Prototype MVP », après « PROG — 5 » ; CE-PROG-04 mis à jour.
+- Première proposition Figma « PROG — 14 Paliers d'une routine — Matrice » (`13973:25338`), page « Prototype MVP », après « PROG — 5 » ; écran « PROG — 14b … Paramètres suivis » (`13993:25406`) ; CE-PROG-04 mis à jour.
 
 ## Preuves et tests
 

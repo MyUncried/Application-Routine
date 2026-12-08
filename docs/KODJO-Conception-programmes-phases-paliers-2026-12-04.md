@@ -83,7 +83,7 @@
 ### 5.2 Matrice
 
 - **Présentation.** La matrice est le support principal de conception. Une ligne par paramètre suivi, une colonne par palier, et une colonne Référence en lecture seule.
-- **Paramètres suivis.** L'utilisateur ajoute un paramètre depuis la matrice, en choisissant dans la hiérarchie de la routine : planification, séances, éléments, paramètres.
+- **Paramètres suivis.** L'utilisateur ajoute un paramètre depuis la matrice, en choisissant dans la hiérarchie de la routine : planification, séances, éléments, paramètres. « + Paramètre » ouvre l'écran « Paramètres suivis » (Figma `13993:25406`) : Planification, puis chaque séance et ses éléments en cartes repliables (photo, nom, « N suivis ») ; seuls les réglages éligibles (§ 6) sont listés, cochés quand ils sont suivis ; ✓ valide. Décocher un paramètre suivi le retire de la matrice.
 - **Création d'un palier.** Le premier palier copie la référence. Un nouveau palier copie les valeurs et la condition du palier précédent ; chaque valeur devient ensuite indépendante.
 - **Organisation :**
   - ajout en fin de suite, insertion et suppression ; pas de réorganisation libre ;
