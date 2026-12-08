@@ -2,14 +2,14 @@
 
 **Date :** 4 décembre 2026.
 
-**Décisions :** D-650 à D-655 (registre ch07), arbitrages de Hermann du 4/12/2026, classe B.
+**Décisions :** D-650 à D-655 et D-666 (registre ch07), arbitrages de Hermann des 4 et 8/12/2026, classe B.
 
 **Sources :**
 - document de travail « KODJO_Conception_programmes_phases_paliers_2026-12-04.docx » (version du 4 décembre) ;
 - [contre-revue du 4/12/2026](KODJO-Contre-revue-programmes-phases-paliers-2026-12-04.md) ;
 - modèle existant au commit `55131e2` : `Routine.ts`, `occurrences.ts`, `Program.ts`, `programMembership.ts`, `structure.ts`, `ExecutionParameters.ts`.
 
-**Statut :** conception validée. La mise en œuvre se fait en trois étapes (§ 12). Les points non tranchés sont marqués À CLARIFIER et regroupés au § 14.
+**Statut :** conception validée. La mise en œuvre se fait en trois étapes (§ 12). Le seul point non tranché est au § 14.
 
 ## 1. Principes
 
@@ -44,7 +44,13 @@
 - **Recouvrements.** Si deux routines contiennent la même séance au même jour, à moins d'une heure d'écart, une alerte s'affiche. Ce n'est jamais une suppression automatique.
 - **Règles remplacées.** D-564, D-566, D-567, D-587 et RM-275 sont remplacées dans la cible. Elles restent en vigueur jusqu'à la mise en œuvre de l'étape 1.
 
-À CLARIFIER : le sort d'une routine rattachée quand la période du programme est ensuite raccourcie ou prolongée. Recommandation : appliquer les mêmes bornes, avec la confirmation déjà prévue quand des créneaux sont supprimés (D-577).
+**Changement de la période du programme (D-666).**
+- **Décalage de tout le programme.** Toutes ses routines sont décalées du même nombre de jours. Les jours de la semaine restent ceux fixés par la répétition de chaque routine. Seules les occurrences à venir bougent ; les séances réalisées restent dans le Journal.
+- **Changement d'une seule borne.**
+  - Une routine qui commençait au début du programme, ou se terminait à sa fin, suit la borne déplacée.
+  - Les autres routines ne bougent pas. Une routine qui déborde de la nouvelle période est coupée à la nouvelle borne, sans décalage : les occurrences hors période disparaissent.
+  - Une routine entièrement hors de la nouvelle période est déplacée dans la période, durée conservée : elle commence à la nouvelle date de début, ou se termine à la nouvelle date de fin. Si elle est plus longue que la période, elle est coupée.
+- **Les deux bornes changent sans même durée.** La règle d'une seule borne s'applique à chacune.
 
 ## 4. Phases (D-651)
 
@@ -124,18 +130,19 @@ Ce journal sert aussi au comptage « depuis l'activation ».
 
 Les noms sont ceux du code au commit `55131e2`.
 
-**Statut du référentiel : proposé, à valider par Hermann.**
+**Statut du référentiel : validé par Hermann le 8/12/2026 (D-666)**, sauf les paramètres des formats portés par un circuit, à recenser format par format avant l'étape 1.
 
 | Objet | Paramètre | Classe | Effet sur la difficulté |
 | --- | --- | --- | --- |
 | Exercice | `seriesCount` (régime identique) | I | ▲ si hausse |
-| Exercice | `target` : durée, répétitions ; « Échec » non comparable | I | ▲ si hausse ; Échec : neutre |
+| Exercice | `target` : objectif en durée, répétitions ou distance (nature fixée par le mode, unité de distance libre, comparaison sur la longueur exacte) ; « Échec » non comparable | I | ▲ si hausse ; Échec : neutre |
+| Exercice | GPS, mesure du résultat (distance, D-656 et suivantes) | X | — |
 | Exercice | `series` (régime variables) | C | Neutre (« modifié ») |
 | Exercice | `mode` | X | — |
 | Exercice | `loadEnabled` + `loadKg` | C | ▲ si hausse |
 | Exercice | `pauseSeconds`, `postActivityRecoverySeconds`, `sideRecoverySeconds` | I | ▼ si hausse |
 | Exercice | `sideMode`, `sideOrder` | X | — |
-| Exercice | `cadenceBeepIntervalSeconds` | A | Neutre |
+| Exercice | `cadenceBeepIntervalSeconds` | X | — |
 | Exercice | `countdownSeconds`, `endSeconds` | X | — |
 | Exercice | `workPhases` (durées des phases du mouvement) | C | Neutre |
 | Exercice | Mouvement (`sourceMovementId`), dans sa famille de niveaux | C | ▲ ou ▼ selon l'ordre des niveaux |
@@ -149,7 +156,7 @@ Les noms sont ceux du code au commit `55131e2`.
 | Séance | Durée totale | L | — |
 | Routine | `repetition` : unité, `every`, jours (D-652) | C | ▲ si plus fréquent |
 | Routine | `time` (D-652) | I | Neutre |
-| Routine | Rotation « x fois sur n » | A | Neutre |
+| Routine | Rotation « x fois sur n » (quelle séance sur quel créneau) | X | — |
 | Routine | `startDate`, borne de fin, `reminderMinutes` | X | — |
 
 Il n'existe pas de fréquence propre à chaque séance. Les séances d'une routine partagent le créneau, et la rotation « x fois sur n » filtre les occurrences (D-329).
@@ -163,10 +170,9 @@ Il n'existe pas de fréquence propre à chaque séance. Les séances d'une routi
 - **Exceptions.** Les exceptions manuelles des occurrences futures sont traitées selon les règles existantes (D-536), après un contrôle de compatibilité avec la nouvelle planification.
 - **Routine distincte.** Elle reste possible quand la composition change. Elle n'est pas imposée pour une simple évolution de la planification.
 
-À CLARIFIER :
-- **Ancrage de la nouvelle répétition.** Faut-il partir de la date d'activation, ou conserver l'ancrage d'origine (semaine 0 de la routine) ? Recommandation : la date d'activation, qui est le comportement attendu par l'utilisateur.
-- **Exception devenue incompatible.** Que faire d'une exception future devenue incompatible, par exemple une occurrence déplacée un jour qui n'existe plus ? Recommandation : la conserver, la signaler, et la laisser à l'utilisateur.
-- **Rang de rotation.** Le rang de la rotation « x fois sur n » se poursuit-il après le changement ? Recommandation : oui, le rang continue.
+- **Ancrage de la nouvelle répétition (D-666).** Elle part de la date d'activation du palier.
+- **Exception devenue incompatible (D-666).** Elle est conservée et signalée ; l'utilisateur la traite.
+- **Rang de rotation (D-666).** Le rang de la rotation « x fois sur n » continue après le changement.
 
 ## 8. Séance de référence et paliers (D-653)
 
@@ -251,7 +257,7 @@ Ces évolutions passent par une autre séance et une autre routine, qui démarre
 
 ## 12. Dates et étapes de mise en œuvre
 
-- **Programme.** Sa date de fin est ferme. Une routine en attente n'a pas de date de début tant que l'événement attendu n'est pas survenu.
+- **Programme.** Sa date de fin est obligatoire et ferme, y compris pour une rééducation ouverte ; la prolonger reste simple (D-666). Une routine en attente n'a pas de date de début tant que l'événement attendu n'est pas survenu.
 - **Dates prévisionnelles.** Les dates indicatives, recalculées et distinctes des dates fermes, arrivent à l'étape 3.
 
 | Étape | Contenu |
@@ -279,8 +285,4 @@ Chaque étape est utilisable seule et ne modifie pas la précédente.
 
 ## 14. À CLARIFIER
 
-1. **Bornes après changement de la période du programme (§ 3).** Recommandation : mêmes bornes, avec la confirmation de D-577.
-2. **Ancrage, exceptions et rotation au changement de planification (§ 7).** Recommandations au § 7.
-3. **Paramètres des formats portés par un circuit, cadence, rotation.** Faut-il les rendre éligibles ? Recommandation : les recenser format par format avant l'étape 1, et laisser la cadence et la rotation hors palier tant qu'aucun cas réel ne le demande.
-4. **Programme à fin indéterminée** (rééducation ouverte). Recommandation : garder une fin obligatoire et faciliter la prolongation.
-5. **Validation du référentiel § 6 par Hermann.**
+1. **Paramètres des formats portés par un circuit** (Tabata, 30/30, AMRAP, EMOM…) : à recenser format par format avant l'étape 1.
