@@ -247,6 +247,7 @@ export function SheetMotionView({
   raised = false,
   exit = "reveal",
   drawer = false,
+  fixedTop,
   onLayout,
   style,
   testID,
@@ -257,6 +258,13 @@ export function SheetMotionView({
   exit?: "reveal" | "hold" | "none";
   /** Tiroir (08/12/2026) : le contenu sort de sous l'élément du dessus et y rentre (au lieu de la barre du dessous). */
   drawer?: boolean;
+  /**
+   * Recette iPhone du 08/12/2026 (Hermann, ligne « Mesure du résultat » : « la ligne de séparation […] doit être présente tout le
+   * temps, se dédoubler au début (l'une reste sur place, l'autre descend) » ; au retrait, « la ligne de séparation sous "Condition
+   * d'arrêt" doit rester visible tout le temps et se confondre à la fin avec celle qui remonte vers elle ») : élément posé en haut du
+   * cadre de découpe, immobile (il ne glisse pas avec le contenu), devant lui.
+   */
+  fixedTop?: ReactNode;
   transition?: boolean | "row";
   clip?: boolean;
   bleed?: number;
@@ -295,6 +303,7 @@ export function SheetMotionView({
       ]}
       testID={testID}
     >
+      {fixedTop === undefined ? null : <Reanimated.View style={styles.raised}>{fixedTop}</Reanimated.View>}
       <Reanimated.View
         entering={enter ? (drawer ? motion.drawerContentEntering : motion.contentEntering) : undefined}
         exiting={exit === "reveal" ? (drawer ? motion.drawerContentExiting : motion.contentExiting) : undefined}

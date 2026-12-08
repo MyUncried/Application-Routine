@@ -4401,8 +4401,8 @@ export function ExecutionParametersSheet({
                   {resultMeasureShown ? (
                     // Recette iPhone du 08/12/2026 (« Affichage / Disparition de la ligne des résultats mesurés ») : ligne en tiroir.
                     // [Ligne posée et retirée d'un coup — remplacé.]
-                    <SheetMotionView drawer testID="execution-sheet-result-measure-motion">
-                      <Separator />
+                    // Recette du 08/12/2026 (« la ligne de séparation […] doit être présente tout le temps ») : séparateur immobile.
+                    <SheetMotionView drawer fixedTop={<Separator />} testID="execution-sheet-result-measure-motion">
                       <Row label={t.distance.resultMeasure} testID="execution-sheet-row-result-measure">
                         {resultMeasureControl()}
                       </Row>
@@ -4531,7 +4531,9 @@ export function ExecutionParametersSheet({
                     {advancedInline && showVariableTable && !isTableFolded ? (
                       <SheetMotionView
                         appear={false}
-                        transition={false}
+                        // Recette iPhone du 08/12/2026 (Hermann : « Tableau des séries : […] pas pour la suppression ("+ Ajouter une série"
+                        // chevauche la ligne supprimée) ») : la zone glisse vers sa place avec le tiroir de la ligne retirée. [`transition={false}`
+                        // : elle sautait à sa place — remplacé.]
                         exit={seriesSwitch === "closing" ? "hold" : "reveal"}
                         testID="execution-sheet-add-series-zone"
                       >

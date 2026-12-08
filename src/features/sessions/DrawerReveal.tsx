@@ -1,4 +1,4 @@
-import { useEffect, useRef, type ReactNode } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import Reanimated from "react-native-reanimated";
 
 import { useCircuitCardsReveal } from "@/features/sessions/CircuitHeader";
@@ -26,7 +26,14 @@ export function DrawerReveal({
 }) {
   const lastChildrenRef = useRef<ReactNode>(children);
   if (open) lastChildrenRef.current = children;
-  const drawer = useCircuitCardsReveal(!open, 0, 0, true, undefined, true);
+  // Recette iPhone du 08/12/2026 (Hermann : « Paramètre des mouvements : Déploiement : KO, il n'y a pas d'effet tiroir, juste une
+  // apparition très rapide ») : une zone montée déjà ouverte (paramètres d'un mouvement, montés au toucher) était posée ouverte, sans
+  // mouvement. Elle est d'abord vue fermée, puis s'ouvre au rendu suivant.
+  const [armed, setArmed] = useState(false);
+  useEffect(() => {
+    setArmed(true);
+  }, []);
+  const drawer = useCircuitCardsReveal(!(open && armed), 0, 0, true, undefined, true);
   const onClosedRef = useRef(onClosed);
   useEffect(() => {
     onClosedRef.current = onClosed;

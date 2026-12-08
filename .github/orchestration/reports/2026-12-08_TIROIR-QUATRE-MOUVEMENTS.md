@@ -85,3 +85,23 @@ Classe B : demande explicite de Hermann.
 ## Commit final et état Git
 
 Voir le commit qui contient ce rapport (`git log`) ; branche poussée sur la PR #468.
+
+## Complément — même jour : retours de Hermann sur iPhone
+
+> « Paramètres avancés : ok pour le repli, pas pour le déploiement (voir la vidéo) ; Tableau des séries : ok pour l'ajout de série, pas pour la suppression ("+ Ajouter une série" chevauche la ligne supprimée) ; Ligne "Mesure du résultat" : Affichage : KO, la ligne de séparation apparaît à la fin. Elle doit être présente tout le temps, se dédoubler au début (l'une reste sur place, l'autre descend). […] Retrait : KO, la ligne de séparation sous "Condition d'arrêt" doit rester visible tout le temps et se confondre à la fin avec celle qui remonte vers elle. Paramètre des mouvements : Repli : ok ; Déploiement : KO, il n'y a pas d'effet tiroir, juste une apparition très rapide. »
+
+### Constats et modifications
+
+- **Paramètres d'un mouvement, déploiement** : la zone est montée au toucher, déjà ouverte ; le tiroir la posait ouverte, sans mouvement. `DrawerReveal` la voit d'abord fermée, puis l'ouvre au rendu suivant.
+- **Suppression d'une série** : la zone « + Ajouter une série » n'avait pas de transition de place (`transition={false}`). Elle sautait à sa place pendant que la ligne retirée se refermait. Elle glisse désormais avec la même transition que le tableau.
+- **Ligne « Mesure du résultat »** : son séparateur était dans le contenu qui glisse ; il sortait en dernier. Nouvelle option `fixedTop` de `SheetMotionView` : le séparateur reste immobile en haut du cadre de découpe, et la ligne du cadre suivant descend ou remonte avec le bord du tiroir.
+- **Paramètres avancés, déploiement** : vidéo non reçue ; non traité.
+
+### Tests
+
+- `ExecutionParametersSheet`, `drawerSettle.r0812`, `FormatModel*` : 448 réussis, 0 échec.
+- `npx tsc --noEmit -p .` : 0 erreur.
+
+### Synchronisation
+
+Classe A : le code rejoint la demande déjà consignée ci-dessus.
