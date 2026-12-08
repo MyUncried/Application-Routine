@@ -1626,7 +1626,11 @@ describe("migration009 — paramètres canoniques, Catégorie des copies, média
     expect([occurrence?.post_activity_recovery_seconds, occurrence?.present]).toEqual([30, 1]);
     // Saisie nouvelle (aucune ligne de base) : les bornes s'appliquent ; valeur
     // héritée non modifiée (ligne de base) : tolérée (H25).
-    const revalidated = validateForSave(definition.executionParameters, null);
+    // [Pause de 900 s hors bornes (0..300) — remplacé le 07/12/2026 : pause entre séries portée à 0..5400 s (recette, Hermann) ;
+    // 900 s est désormais une saisie admise.]
+    expect(validateForSave(definition.executionParameters, null).ok).toBe(true);
+    const beyond = durationParameters(45, 4, 5401, { sideMode: "RIGHT_LEFT", sideOrder: "BY_SIDE", sideRecoverySeconds: 7 });
+    const revalidated = validateForSave(beyond, null);
     expect(revalidated.ok).toBe(false);
     expect(!revalidated.ok && revalidated.violations).toEqual([
       expect.objectContaining({ field: "pauseSeconds", code: "OUT_OF_RANGE" }),

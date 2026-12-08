@@ -351,7 +351,7 @@ export function splitResolvedParameters(parameters: ExecutionParameters): SplitP
         ...root,
         series: {
           kind: "VARIABLE",
-          rows: series.rows.map((row) => ({ target: { ...row.target }, pauseSeconds: row.pauseSeconds, loadKg: row.loadKg })),
+          rows: series.rows.map((row) => ({ target: { ...row.target }, pauseSeconds: row.pauseSeconds, loadKg: row.loadKg, ...(row.distanceUnit !== undefined ? { distanceUnit: row.distanceUnit } : {}) })),
           phaseDurations,
         },
       },
@@ -433,7 +433,7 @@ export function resolveCatalogParameters(
       ...root,
       series: {
         kind: "VARIABLE",
-        rows: series.rows.map((row) => ({ target: { ...row.target }, pauseSeconds: row.pauseSeconds, loadKg: row.loadKg })),
+        rows: series.rows.map((row) => ({ target: { ...row.target }, pauseSeconds: row.pauseSeconds, loadKg: row.loadKg, ...(row.distanceUnit !== undefined ? { distanceUnit: row.distanceUnit } : {}) })),
         workPhases,
       },
     };

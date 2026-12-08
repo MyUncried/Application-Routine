@@ -1829,6 +1829,7 @@ export function serializeCatalogExecutionParameters(parameters: CatalogExecution
             target: encodeTarget(row.target),
             pauseSeconds: row.pauseSeconds,
             loadKg: row.loadKg,
+            ...(row.distanceUnit !== undefined ? { distanceUnit: row.distanceUnit } : {}),
           })),
           phaseDurations,
         };
@@ -1888,6 +1889,7 @@ export function readCatalogExecutionParameters(json: string | null | undefined):
       rows: seriesValue.rows.map((row: unknown) => ({
         ...readTargetAndPause(row),
         loadKg: readLoadKg((row as { loadKg?: unknown }).loadKg),
+        ...readRowDistanceUnit(row, distanceFields.distance !== undefined),
       })),
       phaseDurations: readPhaseDurations(seriesValue.phaseDurations),
     };
