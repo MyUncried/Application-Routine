@@ -1614,7 +1614,7 @@ Besoins fonctionnels, sans schéma imposé. Référence : [conception](../KODJO-
 | Donnée | Règle |
 |---|---|
 | Mode d'exécution | Durée, Répétitions ou Distance (contrainte `execution_mode` à étendre par migration) |
-| Prescription de distance | Valeur et unité d'origine ; une unité par exercice ; conversion à la demande |
+| Prescription de distance | Valeur et unité d'origine ; une unité par série ; conversion à la demande |
 | Mesure GPS | Choix par exercice (mode Distance ou mesure du résultat) ; figé dans l'instantané d'exécution |
 | Mesure du résultat | Aucune, Nombre de répétitions ou Distance parcourue, sur un exercice en Durée à l'objectif |
 | Résultat de distance | Valeur, unité, origine (GPS, saisie, correction), mesure initiale utile, statut incomplet ; non renseigné distinct de 0 |
