@@ -43,7 +43,7 @@
 
 import { buildExecutionLedger, type LedgerEvent, type LedgerSide } from "@/domain/activities/executionCalculations";
 import type { DistanceUnit } from "@/domain/activities/distance";
-import { seriesRowsOf, type ExecutionMode, type SeriesTarget, type WorkPhase } from "@/domain/activities/ExecutionParameters";
+import { rowDistanceUnit, seriesRowsOf, type ExecutionMode, type SeriesTarget, type WorkPhase } from "@/domain/activities/ExecutionParameters";
 import { configurationValidity, engineAvailability, type ConfigurationIssue } from "@/domain/sessions/configurationValidity";
 import type { ElementFormat } from "@/domain/sessions/formats";
 import { expandStructure, type PlanContext, type PlanStep } from "@/domain/sessions/planExpansion";
@@ -298,7 +298,8 @@ function activityLeaf(
     ...(bilateral ? { sideRank: step.side === firstSide ? 1 : 2 } : {}),
     ...(parameters.mode !== null ? { mode: parameters.mode } : {}),
     ...(target !== undefined ? { target } : {}),
-    ...(parameters.mode === "DISTANCE" && parameters.distance !== undefined ? { distanceUnit: parameters.distance.unit } : {}),
+    // Unité par série (08/12/2026) : l'objectif s'affiche dans l'unité de sa série.
+    ...(parameters.mode === "DISTANCE" && parameters.distance !== undefined ? { distanceUnit: row !== undefined ? rowDistanceUnit(row, parameters) : parameters.distance.unit } : {}),
     ...(parameters.loadEnabled && row !== undefined && row.loadKg > 0 ? { loadKg: row.loadKg } : {}),
     ...(cadence !== undefined ? { cadenceMs: cadence } : {}),
     context: leafContext(step.context),

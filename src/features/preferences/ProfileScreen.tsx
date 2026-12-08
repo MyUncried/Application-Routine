@@ -21,6 +21,7 @@ import { navigationBarTotalHeight } from "@/shared/ui/navigationLayout";
 import { ProfileNumberField } from "@/shared/ui/ProfileNumberField";
 import { TabbedScreen } from "@/shared/ui/TabbedScreen";
 import { layout, spacing } from "@/shared/ui/tokens";
+import { setDisplayDistanceSystem } from "@/shared/i18n/format";
 
 /**
  * Profil › Préférences — Figma `1992:684` et `12093:25010` (deux positions de défilement), documentation publiée sur
@@ -96,6 +97,7 @@ export function ProfileScreen() {
   /** D-657 : « Unités de distance » enregistrées immédiatement (comme les autres préférences). */
   async function commitDistanceUnitSystem(system: DistanceUnitSystem) {
     if (!profile) return;
+    setDisplayDistanceSystem(system);
     setProfile({ ...profile, distanceUnitSystem: system });
     try {
       setProfile(await profileService.setDistanceUnitSystem(system));

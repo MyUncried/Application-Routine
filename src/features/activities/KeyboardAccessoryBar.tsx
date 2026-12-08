@@ -1,3 +1,4 @@
+import { Button as SwiftUIButton, ContextMenu, Host, RNHostView } from "@expo/ui/swift-ui";
 import { createContext, useContext, useEffect, useId, useRef, useState, type ReactNode } from "react";
 import { Animated, Easing, InputAccessoryView, Platform, Pressable, StyleSheet, Text, View } from "react-native";
 
@@ -201,7 +202,16 @@ export function KeyboardAccessoryBar({
    * Lot 1 Distance / GPS (conception § 3, Figma « Distance : clavier numérique ») : bouton d'unité à gauche de « Précédent » — unité de
    * la distance en cours de saisie ; chaque appui passe à l'unité suivante (`unitCycle`). Barre des tableaux : premier emplacement.
    */
-  distanceUnit?: { readonly label: string; readonly accessibilityLabel: string; readonly onPress: () => void } | null;
+  distanceUnit?: {
+    readonly label: string;
+    readonly accessibilityLabel: string;
+    readonly onPress: () => void;
+    /**
+     * Changement validé par Hermann le 08/12/2026 : « appui long = menu contextuel iOS natif listant toutes les unités (m, km, ft, yd,
+     * mi), avec retour haptique ; petit triangle dans le coin inférieur droit du bouton pour signaler le menu ».
+     */
+    readonly menu?: readonly { readonly unit: string; readonly label: string; readonly onSelect: () => void }[];
+  } | null;
   /** Barre des tableaux de Formats : quatre emplacements fixes, apparitions, disparitions et déplacements en fondu lent. */
   animated?: boolean;
   /** Hermann, 04/11/2026 : « l'incrément de charge peut être négatif » ; bouton ± dans la barre du clavier ; « Arrêter à 0 — Les séries concernées passent sans charge (0), une simple mention en gris sous la ligne, sans alerte ni blocage : "sans charge à partir de la série X" » : « ± » inverse le signe de la case (incrément de charge EMOM). */
@@ -352,6 +362,44 @@ export function KeyboardAccessoryBar({
       <KodjoIcon name={direction === "up" ? "control-chevron-up" : "control-chevron-down"} tintColor={BAR_TEXT_COLOR} />
     </Pressable>
   );
+  /*
+   * Bouton d'unité de la distance (changement validé par Hermann le 08/12/2026) : toucher → bascule entre les deux unités du Profil ;
+   * appui long → menu contextuel natif d'iOS (`ContextMenu` d'`@expo/ui`, même intégration que les tuiles des Médias : `Host` →
+   * `ContextMenu.Trigger` → `RNHostView` → `Pressable`), dont iOS joue lui-même le retour haptique ; triangle indicateur dans le coin
+   * inférieur droit. Hors iOS : toucher seul.
+   */
+  const distanceUnitControl = (fill: boolean) => {
+    if (distanceUnit === null) return null;
+    const pressable = (
+      <Pressable
+        onPress={distanceUnit.onPress}
+        accessibilityRole="button"
+        accessibilityLabel={distanceUnit.accessibilityLabel}
+        accessibilityState={{ selected: true }}
+        hitSlop={BAR_BUTTON_HIT_SLOP}
+        style={[fill ? styles.unitButton : styles.slot, styles.button, Platform.OS === "ios" ? { width: slotWidth, height: BAR_BUTTON_HEIGHT } : null]}
+        testID={tid("keyboard-distance-unit")}
+      >
+        <Text style={[styles.label, styles.labelSelected]}>{distanceUnit.label}</Text>
+        {distanceUnit.menu !== undefined ? <View pointerEvents="none" style={styles.menuTriangle} testID={tid("keyboard-distance-unit-menu-mark")} /> : null}
+      </Pressable>
+    );
+    if (Platform.OS !== "ios" || distanceUnit.menu === undefined) return pressable;
+    return (
+      <Host style={{ width: slotWidth, height: BAR_BUTTON_HEIGHT }} testID={tid("keyboard-distance-unit-menu")}>
+        <ContextMenu>
+          <ContextMenu.Items>
+            {distanceUnit.menu.map((item) => (
+              <SwiftUIButton key={item.unit} label={item.label} onPress={item.onSelect} testID={tid(`keyboard-distance-unit-menu-${item.unit}`)} />
+            ))}
+          </ContextMenu.Items>
+          <ContextMenu.Trigger>
+            <RNHostView matchContents>{pressable}</RNHostView>
+          </ContextMenu.Trigger>
+        </ContextMenu>
+      </Host>
+    );
+  };
   const emptySlot = (testID: string) => (
     <View style={styles.slot} pointerEvents="none" accessible={false} accessibilityElementsHidden importantForAccessibility="no-hide-descendants" testID={tid(testID)} />
   );
@@ -440,7 +488,7 @@ export function KeyboardAccessoryBar({
             ) : null}
             {distanceUnit !== null && !hasUnits ? (
               <View style={[styles.unitSlot, { width: slotWidth, left: step }]}>
-                {button(distanceUnit.label, distanceUnit.accessibilityLabel, true, distanceUnit.onPress, "keyboard-distance-unit", { selected: true })}
+                {distanceUnitControl(true)}
               </View>
             ) : null}
             <Animated.View pointerEvents={canPrevious && !(hasUnits && unitsPicking) ? "auto" : "none"} style={[styles.unitSlot, { width: chevronWidth, left: 2 * step, opacity: anim.previous }]}>
@@ -471,7 +519,7 @@ export function KeyboardAccessoryBar({
         {animated
           ? null
           : distanceUnit !== null
-            ? button(distanceUnit.label, distanceUnit.accessibilityLabel, true, distanceUnit.onPress, "keyboard-distance-unit", { selected: true })
+            ? distanceUnitControl(false)
             : emptySlot("execution-sheet-keyboard-unit-slot")}
         {animated ? null : (
           <View style={[styles.slot, styles.chevronPair]}>
@@ -540,6 +588,18 @@ const styles = StyleSheet.create({
   },
   unitButton: {
     flex: 1,
+  },
+  // Triangle indicateur du menu (coin inférieur droit du bouton d'unité), 5 × 5.
+  menuTriangle: {
+    position: "absolute",
+    right: 3,
+    bottom: 3,
+    width: 0,
+    height: 0,
+    borderLeftWidth: 5,
+    borderLeftColor: "transparent",
+    borderBottomWidth: 5,
+    borderBottomColor: BAR_TEXT_COLOR,
   },
   layer: {
     position: "absolute",

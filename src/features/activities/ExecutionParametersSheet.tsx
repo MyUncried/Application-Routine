@@ -36,6 +36,7 @@ import {
   hasMissingPhaseDuration,
   isBilateral,
   numberTarget,
+  rowDistanceUnit,
   seriesRowsOf,
   stopConditionOf,
   unsetTarget,
@@ -75,6 +76,7 @@ import {
   setRepetitionsGoal,
   setSideRecovery,
   setStopCondition,
+  setDistanceUnit,
   setRowTarget,
   setUniformPause,
   setUniformTarget,
@@ -173,7 +175,7 @@ import { PHASE_ROW_TEST_ID, WorkPhasesTable, type WorkPhaseCellKind } from "@/fe
 import { ChoiceDialogCard, type ChoiceDialogChoice } from "@/features/sessions/DecisionDialog";
 import { INLINE_TABLE_FRAME, INLINE_TABLE_HEADER_HEIGHT, INLINE_TABLE_INSET, TABLE_ROW_SEPARATOR, tableHeadTextStyle } from "@/features/sessions/FormatTables";
 import { RECOVERY_WHEEL_VALUES, WHEEL_TOTAL_DURATION_SECONDS_MAX } from "@/features/sessions/wheelPickerMath";
-import { distanceInputText, nextUnit, smallestUnit, type DistanceUnitSystem } from "@/domain/activities/distance";
+import { DISTANCE_UNITS, distanceInputText, smallestUnit, toggledUnit, type DistanceUnit, type DistanceUnitSystem } from "@/domain/activities/distance";
 import { strings } from "@/shared/i18n";
 import { decimalSeparator, formatDistanceValue } from "@/shared/i18n/format";
 import { DisclosureControl } from "@/shared/ui/DisclosureControl";
@@ -1988,8 +1990,9 @@ export function ExecutionParametersSheet({
   }
 
   // Lot 1 Distance : « 400 m » dans l'unité commune de l'exercice (formateur partagé), « — » à renseigner.
-  const distanceLabel = (value: number | null) =>
-    value === null || draft.distance === undefined ? t.unset : formatDistanceValue(value, draft.distance.unit);
+  // Unité par série (08/12/2026) : une cellule de série variable passe sa propre unité.
+  const distanceLabel = (value: number | null, unit?: DistanceUnit) =>
+    value === null || draft.distance === undefined ? t.unset : formatDistanceValue(value, unit ?? draft.distance.unit);
   const targetLabel = effective.mode === "REPETITIONS" ? repetitionsLabel : effective.mode === "DISTANCE" ? distanceLabel : secondsLabel;
   // MAJ 04/11 §4.4 : contrôle EMOM des durées au seuil inclusif, dans la modale comme au récapitulatif.
   const emomOverflowDetail =
@@ -2275,7 +2278,7 @@ export function ExecutionParametersSheet({
     if (field === "uniformTarget" && effectiveParameters(base).mode === "DISTANCE") {
       const firstRow = seriesRowsOf(effectiveParameters(base))[0];
       const current = firstRow === undefined ? unsetTarget() : firstRow.target;
-      return applyDistanceTargetText(base, current, text, setUniformTarget);
+      return applyDistanceTargetText(base, current, base.distance?.unit ?? "m", text, (next, target, unit) => setDistanceUnit(setUniformTarget(next, target), unit));
     }
     const { kind, bounds } = scalarEntryOf(field, base);
     const value = kind === "duration" ? cellDurationSeconds(text, bounds) : cellIntegerValue(text, bounds);
@@ -2484,12 +2487,21 @@ export function ExecutionParametersSheet({
     draft.distance !== undefined &&
     activeKeyboardField !== null &&
     (activeKeyboardField.kind === "rowTarget" || (activeKeyboardField.kind === "scalar" && activeKeyboardField.field === "uniformTarget"));
-  const shownDistanceUnit = draft.pendingDistanceUnit ?? draft.distance?.unit ?? "m";
+  // Unité par série (changement validé par Hermann le 08/12/2026) : le bouton montre l'unité de la cellule en cours de saisie.
+  const activeCellUnit = (current: ExecutionSheetDraft): DistanceUnit => {
+    if (activeKeyboardField !== null && activeKeyboardField.kind === "rowTarget") {
+      const row = current.rows[current.rowIds.indexOf(activeKeyboardField.row)];
+      if (row !== undefined) return rowDistanceUnit(row, current);
+    }
+    return current.distance?.unit ?? "m";
+  };
+  const shownDistanceUnit = draft.pendingDistanceUnit ?? activeCellUnit(draft);
   const distanceUnitButton = distanceFieldActive
     ? {
         label: shownDistanceUnit,
         accessibilityLabel: t.distance.unitSpoken.replace("{unit}", shownDistanceUnit),
-        onPress: () => setDraft((current) => setPendingDistanceUnit(current, nextUnit(distanceContext.unitSystem, current.pendingDistanceUnit ?? current.distance?.unit ?? "m"))),
+        onPress: () => setDraft((current) => setPendingDistanceUnit(current, toggledUnit(distanceContext.unitSystem, current.pendingDistanceUnit ?? activeCellUnit(current)))),
+        menu: DISTANCE_UNITS.map((unit) => ({ unit, label: unit, onSelect: () => setDraft((current) => setPendingDistanceUnit(current, unit)) })),
       }
     : null;
   const outsideKeyboardActive =
@@ -3400,7 +3412,12 @@ export function ExecutionParametersSheet({
     if (kind === "rowTarget") {
       const mode = effective.mode === "REPETITIONS" || effective.mode === "DISTANCE" ? effective.mode : "DURATION";
       // Story 3.6 (FR-06-05) : « à l’échec » pour une Cible à l'échec, sinon la valeur ou « — ».
-      const text = seriesRow.target.kind === "FAILURE" ? t.failureTarget : targetLabel(targetNumber(seriesRow.target));
+      const text =
+        seriesRow.target.kind === "FAILURE"
+          ? t.failureTarget
+          : effective.mode === "DISTANCE"
+            ? distanceLabel(targetNumber(seriesRow.target), rowDistanceUnit(seriesRow, draft))
+            : targetLabel(targetNumber(seriesRow.target));
       const hint = invalidRows.get(index);
       return (
         <KeyboardField

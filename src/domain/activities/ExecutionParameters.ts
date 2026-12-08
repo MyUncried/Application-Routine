@@ -242,7 +242,18 @@ export type SeriesRow = {
   readonly target: SeriesTarget;
   readonly pauseSeconds: number;
   readonly loadKg: number;
+  /**
+   * Mode Distance, séries variables : unité propre à la série (D-656, D-657, RM-285 ; changement validé par Hermann le 08/12/2026,
+   * « Unité par série : chaque série garde sa propre unité », remplace « une unité par exercice »). Absente : unité de l'exercice
+   * (`distance.unit`, celle des séries identiques).
+   */
+  readonly distanceUnit?: DistanceUnit;
 };
+
+/** Unité d'affichage et de saisie d'une série en Distance : la sienne, sinon celle de l'exercice. */
+export function rowDistanceUnit(row: Pick<SeriesRow, "distanceUnit">, parameters: { readonly distance?: DistancePrescription }): DistanceUnit {
+  return row.distanceUnit ?? parameters.distance?.unit ?? "m";
+}
 
 /**
  * Séries identiques. PRE-5 : `loadKg` est la charge commune (AD-19) et
@@ -647,6 +658,10 @@ export function normalizeEffective<T extends ExecutionParametersInput>(parameter
       loadKg: first.loadKg,
       workPhases: series.workPhases,
     };
+    // Unité par série (08/12/2026) : l'uniforme reprend l'unité de la première ligne.
+    if (first.distanceUnit !== undefined && parameters.distance !== undefined) {
+      return { ...parameters, series, distance: { ...parameters.distance, unit: first.distanceUnit }, sideOrder: "BY_SIDE" };
+    }
   }
   return {
     ...parameters,
@@ -1366,6 +1381,7 @@ function encodeResolvedParameters(parameters: ExecutionParameters, version: type
             target: encodeTarget(row.target),
             pauseSeconds: row.pauseSeconds,
             loadKg: row.loadKg,
+            ...(row.distanceUnit !== undefined ? { distanceUnit: row.distanceUnit } : {}),
           })),
           // PRE-7 (D-446) : motif commun, après les lignes.
           workPhases: series.workPhases.map((phase) => ({
@@ -1481,6 +1497,14 @@ function readTargetAndPause(value: unknown): { readonly target: SeriesTarget; re
 }
 
 /** Charge v3, stricte (AD-18, AD-19) : absente ou invalide → `ExecutionParametersDataError`. */
+/** Unité propre à une série (v6, Distance) : absente ou unité connue ; toute autre valeur est une donnée illisible. */
+function readRowDistanceUnit(row: unknown, withDistance: boolean): { readonly distanceUnit?: DistanceUnit } {
+  const unit = (row as { distanceUnit?: unknown }).distanceUnit;
+  if (unit === undefined) return {};
+  if (!withDistance || !isDistanceUnit(unit)) throw new ExecutionParametersDataError("Invalid series distance unit.");
+  return { distanceUnit: unit };
+}
+
 function readLoadKg(value: unknown): number {
   if (!isValidLoadKg(value)) {
     throw new ExecutionParametersDataError("Malformed load.");
@@ -1602,6 +1626,7 @@ function readResolvedObject(value: Record<string, unknown>, variablePhases: bool
       rows: seriesValue.rows.map((row: unknown) => ({
         ...readTargetAndPause(row),
         loadKg: readLoadKg((row as { loadKg?: unknown }).loadKg),
+        ...readRowDistanceUnit(row, withDistance),
       })),
       workPhases: variablePhases ? readWorkPhases(seriesValue.workPhases) : [],
     };
@@ -2069,7 +2094,8 @@ export function executionParametersEqual(
       (row, index) =>
         targetsEqual(row.target, rowsB[index]!.target) &&
         row.pauseSeconds === rowsB[index]!.pauseSeconds &&
-        row.loadKg === rowsB[index]!.loadKg,
+        row.loadKg === rowsB[index]!.loadKg &&
+        row.distanceUnit === rowsB[index]!.distanceUnit,
     )
   );
 }
@@ -2101,6 +2127,7 @@ export function cloneExecutionParameters<T extends ExecutionParametersInput>(par
               target: cloneTarget(row.target),
               pauseSeconds: row.pauseSeconds,
               loadKg: row.loadKg,
+              ...(row.distanceUnit !== undefined ? { distanceUnit: row.distanceUnit } : {}),
             })),
             workPhases: parameters.series.workPhases.map((phase) => ({
               id: phase.id,

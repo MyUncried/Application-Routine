@@ -10,7 +10,7 @@ import {
   type TextInput,
 } from "react-native";
 
-import { EXECUTION_BOUNDS, numberTarget, seriesRowsOf, unsetTarget, WORK_PATTERN_DURATION_BOUNDS } from "@/domain/activities/ExecutionParameters";
+import { EXECUTION_BOUNDS, numberTarget, rowDistanceUnit, seriesRowsOf, unsetTarget, WORK_PATTERN_DURATION_BOUNDS } from "@/domain/activities/ExecutionParameters";
 import { distanceInputText } from "@/domain/activities/distance";
 import {
   applyDistanceTargetText,
@@ -19,6 +19,7 @@ import {
   normalizeDraftLoad,
   setLoadValue,
   setRowPause,
+  setRowDistanceUnit,
   setRowTarget,
   setWorkPhaseDuration,
   setWorkPhaseLabel,
@@ -273,7 +274,7 @@ export function rowTargetEditText(draft: ExecutionSheetDraft, row: number): stri
   const mode = effectiveParameters(draft).mode;
   if (target === undefined || target.kind !== "NUMBER" || mode === null) return "";
   // Lot 1 Distance : nombre affiché dans l'unité commune (décimales de l'unité, séparateur de la région).
-  if (mode === "DISTANCE") return draft.distance === undefined ? "" : distanceInputText(target.value, draft.distance.unit, decimalSeparator);
+  if (mode === "DISTANCE") return draft.distance === undefined ? "" : distanceInputText(target.value, rowDistanceUnit(draft.rows[draft.rowIds.indexOf(row)]!, draft), decimalSeparator);
   return mode === "DURATION" ? mmssDigitsOf(target.value) : String(target.value);
 }
 
@@ -295,7 +296,12 @@ export function applyRowTargetEdit(draft: ExecutionSheetDraft, row: number, text
   const current = draft.rows[index]?.target;
   const mode = effectiveParameters(draft).mode;
   if (current === undefined || mode === null) return draft;
-  if (mode === "DISTANCE") return applyDistanceTargetText(draft, current, text, (base, target) => setRowTarget(base, index, target));
+  // Unité par série (08/12/2026) : l'unité choisie ne vaut que pour cette série.
+  if (mode === "DISTANCE") {
+    return applyDistanceTargetText(draft, current, rowDistanceUnit(draft.rows[index]!, draft), text, (base, target, unit) =>
+      setRowDistanceUnit(setRowTarget(base, index, target), index, unit),
+    );
+  }
   const value =
     text === ""
       ? null

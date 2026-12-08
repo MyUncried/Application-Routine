@@ -19,6 +19,7 @@ import { withExerciseRecovery, withoutPhasesToVerify, withProfileDefaultsValidat
 import type { PreconfigurationKey } from "@/domain/sessions/formats";
 import type { MovementLevelPosition } from "@/domain/activities/movementSuggestion";
 import type { DistanceUnitSystem } from "@/domain/activities/distance";
+import { setDisplayDistanceSystem } from "@/shared/i18n/format";
 import { ExecutionParametersSheet } from "@/features/activities/ExecutionParametersSheet";
 import { TransientNotification } from "@/shared/ui/TransientNotification";
 
@@ -64,6 +65,7 @@ export function profileDefaultsOf(profile: {
   readonly sideChangeRecoverySecondsDefault: number;
   readonly distanceUnitSystem?: DistanceUnitSystem | null;
 }): ProfileDefaults {
+  setDisplayDistanceSystem(profile.distanceUnitSystem ?? "METRIC");
   return {
     countdownSeconds: profile.exerciseCountdownSecondsDefault,
     endSeconds: profile.exerciseEndSecondsDefault,

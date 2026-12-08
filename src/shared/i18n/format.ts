@@ -3,7 +3,7 @@
  * séparateur décimal et dates selon la balise régionale de l'interface (`fr-FR` : « 1,25 », `en-US` : « 1.25 »).
  * Le nombre garde son écriture actuelle (pas de séparateur de milliers, toutes ses décimales).
  */
-import { formatDistance, type DistanceUnit } from "@/domain/activities/distance";
+import { formatDistance, readableUnit, type DistanceUnit, type DistanceUnitSystem } from "@/domain/activities/distance";
 
 import { appLocaleTag, appUses24HourClock } from "./locale";
 
@@ -20,6 +20,21 @@ export const decimalSeparator: string = separatorOf(appLocaleTag);
 /** Nombre au séparateur décimal de la région (« 1,25 » en français, « 1.25 » en anglais). */
 export function formatDecimal(value: number, separator: string = decimalSeparator): string {
   return String(value).replace(".", separator);
+}
+
+/**
+ * Système d'unités de distance du Profil pour les résumés (changement validé par Hermann le 08/12/2026 : « Le résumé de la carte et la
+ * frise s'affichent dans l'unité la plus lisible du système du Profil »). Tenu à jour à la lecture du Profil et à son changement.
+ */
+let displayDistanceSystem: DistanceUnitSystem = "METRIC";
+
+export function setDisplayDistanceSystem(system: DistanceUnitSystem): void {
+  displayDistanceSystem = system;
+}
+
+/** Distance dans l'unité la plus lisible du système du Profil (m puis km dès 1 km ; yd puis mi dès 1 mi). */
+export function formatReadableDistance(micrometres: number, separator: string = decimalSeparator): string {
+  return formatDistance(micrometres, readableUnit(micrometres, displayDistanceSystem), separator);
 }
 
 /** Distance au séparateur décimal de la région, avec son unité (« 400 m », « 1 312,3 ft » ; lot 1 Distance / GPS). */

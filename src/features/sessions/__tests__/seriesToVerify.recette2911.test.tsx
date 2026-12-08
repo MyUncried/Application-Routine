@@ -122,12 +122,12 @@ describe("modale d'un départ rapide en séries variables", () => {
     for (const n of [1, 2, 3]) {
       const cell = screen.getByTestId(`execution-sheet-table-row-${n}-target`, hidden);
       const backgrounds = [cell, ...cell.findAll(() => true)].map((node) => StyleSheet.flatten(node.props.style)?.backgroundColor);
-      expect(backgrounds).toContain(toVerifyColors.surface);
+      expect(backgrounds).toContain("#FFE0C2");
     }
     screen.unmount();
     renderQuick("PROGRESSION", false);
     const cell = screen.getByTestId("execution-sheet-table-row-1-target", hidden);
     const backgrounds = [cell, ...cell.findAll(() => true)].map((node) => StyleSheet.flatten(node.props.style)?.backgroundColor);
-    expect(backgrounds).not.toContain(toVerifyColors.surface);
+    expect(backgrounds).not.toContain("#FFE0C2");
   });
 });

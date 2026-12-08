@@ -62,6 +62,15 @@ export function unitCycle(system: DistanceUnitSystem): readonly DistanceUnit[] {
   return [...UNITS_OF_SYSTEM[system], ...UNITS_OF_SYSTEM[other]];
 }
 
+/**
+ * Toucher du bouton d'unité (changement validé par Hermann le 08/12/2026) : bascule entre les deux unités du système du Profil — m ↔ km
+ * en Métrique, yd ↔ mi en Impérial ; depuis une autre unité, la première des deux.
+ */
+export function toggledUnit(system: DistanceUnitSystem, unit: DistanceUnit): DistanceUnit {
+  const [small, large]: readonly [DistanceUnit, DistanceUnit] = system === "METRIC" ? ["m", "km"] : ["yd", "mi"];
+  return unit === small ? large : small;
+}
+
 /** Unité suivante du défilement ; après la dernière, retour à la première. */
 export function nextUnit(system: DistanceUnitSystem, unit: DistanceUnit): DistanceUnit {
   const cycle = unitCycle(system);

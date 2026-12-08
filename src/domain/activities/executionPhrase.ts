@@ -23,7 +23,7 @@ import {
   seriesRowsOf,
   type ExecutionParametersInput,
 } from "./ExecutionParameters";
-import { formatDistance } from "./distance";
+import { formatDistance, readableUnit, systemOfUnit } from "./distance";
 import { formatPhraseDuration } from "./durationFormat";
 import { formatLoadKg, formatLoadValue, normalizeLoad } from "./exerciseLoad";
 import { computeIntrinsicDuration, isCalculable, type ExerciseDurationResult } from "./executionCalculations";
@@ -201,8 +201,9 @@ export function generateExecutionPhrase(input: ExecutionParametersInput): readon
   // Valeurs des seules Cibles `NUMBER` (toutes, hors mélange et tout échec).
   const targets = rows.flatMap((row) => (isNumberTarget(row.target) ? [row.target.value] : []));
   const cadenced = mode === "REPETITIONS" && parameters.cadenceBeepIntervalSeconds > 0;
-  const distanceUnit = parameters.distance?.unit ?? "m";
-  const distanceText = (micrometres: number) => formatDistance(micrometres, distanceUnit);
+  // Unité par série (08/12/2026) : valeurs dans l'unité la plus lisible du système de l'exercice.
+  const distanceSystem = systemOfUnit(parameters.distance?.unit ?? "m");
+  const distanceText = (micrometres: number) => formatDistance(micrometres, readableUnit(micrometres, distanceSystem));
   const builder = new SegmentBuilder();
 
   builder.bold(seriesLabel(count));
