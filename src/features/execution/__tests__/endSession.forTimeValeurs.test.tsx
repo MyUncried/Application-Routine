@@ -169,14 +169,14 @@ describe("Séance terminée — valeurs saisies manuellement seules modifiables 
     await stoppedForTime(ctx);
     // D-650 (réponse de Hermann du 07/12/2026 : « les retirer de la zone. ») : série 1 (tour validé) — plus de case en pointillés, case vide. [Avant : deux cases, la première `end-session-fixed-`
     // « 10 » non modifiable — remplacé le 07/12/2026.]
-    const keys = screen.getAllByTestId(/^end-session-(reps|fixed)-/).map((node) => node.props.testID as string);
+    // Demande de Hermann du 08/12/2026 : une ligne par valeur saisie (série 1 sans ligne) ; case du champ clavier partagé, valeur avec son
+    // unité. [Avant : une case vide (`end-session-cell-empty-`) et un `TextInput` de valeur « 7 » — remplacé le 08/12/2026.]
+    const keys = screen.getAllByTestId(/^end-session-row-/).map((node) => node.props.testID as string);
     expect(keys).toHaveLength(1);
-    expect(screen.getAllByTestId(/^end-session-cell-empty-/)).toHaveLength(1);
     // Série 2 (tour arrêté, saisie de la modale) : champ modifiable avec la valeur saisie.
-    const typed = screen.getByTestId(keys[0]!);
-    expect(keys[0]).toMatch(/^end-session-reps-/);
-    expect(typed.type).toBe("TextInput");
-    expect(typed.props.value).toBe("7");
+    const key = keys[0]!.replace("end-session-row-", "");
+    expect(screen.getByTestId(`end-session-reps-${key}-value`).props.children).toBe("7 rép.");
+    expect(screen.getByTestId(`end-session-reps-${key}-input`).props.keyboardType).toBe("number-pad");
   });
 
   it("scénario 2 : la valeur modifiée sur l'écran de fin remplace la saisie de la modale dans l'enregistrement", async () => {
@@ -184,8 +184,10 @@ describe("Séance terminée — valeurs saisies manuellement seules modifiables 
     await stoppedForTime(ctx);
     expect((await ctx.scope())?.partialRepetitions).toBe(7);
     // Seule la série saisie à la main a un champ.
-    expect(screen.getAllByTestId(/^end-session-reps-/)).toHaveLength(1);
-    fireEvent.changeText(screen.getAllByTestId(/^end-session-reps-/)[0]!, "5");
+    const inputs = screen.getAllByTestId(/^end-session-reps-.*-input$/);
+    expect(inputs).toHaveLength(1);
+    fireEvent(inputs[0]!, "focus");
+    fireEvent.changeText(inputs[0]!, "5");
     await press("end-session-feeling-GOOD");
     await press("end-session-save");
     expect(screen.queryByTestId("end-session-save-error")).toBeNull();
@@ -213,9 +215,10 @@ describe("Séance terminée — valeurs saisies manuellement seules modifiables 
     // D-650 (réponse de Hermann du 07/12/2026 : « les retirer de la zone. ») : squats validés par « Suivant » sans saisie — pas de ligne. [Avant : `end-session-fixed-…/ex:squat#1` « 10 » —
     // remplacé le 07/12/2026.]
     expect(screen.queryByTestId("end-session-fixed-session/circuit:c#1/ex:squat#1")).toBeNull();
-    expect(screen.queryByTestId("end-session-value-squat")).toBeNull();
-    const typed = screen.getByTestId("end-session-reps-session/circuit:c#1/ex:pompes#1");
-    expect(typed.props.value).toBe("7");
+    expect(screen.queryByTestId("end-session-row-session/circuit:c#1/ex:squat#1")).toBeNull();
+    expect(screen.getByTestId("end-session-reps-session/circuit:c#1/ex:pompes#1-value").props.children).toBe("7 rép.");
+    const typed = screen.getByTestId("end-session-reps-session/circuit:c#1/ex:pompes#1-input");
+    fireEvent(typed, "focus");
     fireEvent.changeText(typed, "5");
     await press("end-session-feeling-GOOD");
     await press("end-session-save");

@@ -69,7 +69,7 @@ import { formatDistanceValue } from "@/shared/i18n/format";
 import { nextInChain, type ExecutionChain, type ExecutionOrigin } from "./executionChain";
 import { compositionFingerprint, sessionOutline, startScreenMode } from "./beforeSession";
 import { BeforeSessionScreen } from "./BeforeSessionScreen";
-import { capturedValues, endStateOf, exerciseTally, plannedExerciseCount, seriesRepetitionWrites } from "./endSession";
+import { capturedValues, endStateOf, exerciseTally, plannedExerciseCount, seriesDistanceWrites, seriesRepetitionWrites } from "./endSession";
 import { EndSessionScreen } from "./EndSessionScreen";
 import { SESSION_CAMERA_IN_BUILD, takeSessionPhoto } from "@/infrastructure/media/SessionPhotoCamera";
 import { deleteSessionPhoto, storeSessionPhoto } from "@/infrastructure/media/SessionPhotoStore";
@@ -794,13 +794,15 @@ export function ExecutionScreen({
           onTakePhoto={takeSessionPhoto}
           onDiscardPhoto={deleteSessionPhoto}
           recipients={photoRecipients}
-          onSave={async ({ photoUri, repetitions, ...input }) => {
+          onSave={async ({ photoUri, repetitions, distances, ...input }) => {
             // Arbitrage de Hermann du 28/11/2026 (option A ajustée) : répétitions faites de toutes les séries affichées (cible par défaut,
             // ou valeur corrigée), écrites dans le résultat de chaque série, avec le reste ; statut, durées et exercices terminés inchangés.
             const seriesRepetitions = seriesRepetitionWrites(values, repetitions);
+            // Demande de Hermann du 08/12/2026 (point 3) : distance modifiée → origine « correction » (D-664), seule valeur effective.
+            const seriesDistances = seriesDistanceWrites(values, distances);
             // Photo (point 4) : copie privée compressée, rattachée à l'enregistrement de la séance ; le fichier pris est ensuite effacé.
             const photoPath = photoUri === null ? null : await storeSessionPhoto(photoUri, executionId);
-            if (programService !== null) await programService.finalizeExecution({ executionId, ...input, photoPath, seriesRepetitions });
+            if (programService !== null) await programService.finalizeExecution({ executionId, ...input, photoPath, seriesRepetitions, seriesDistances });
             if (photoUri !== null && photoUri !== photoPath) deleteSessionPhoto(photoUri);
             // Point 3 : dans un parcours, la douleur « avant » de la séance suivante est la douleur ressentie saisie ici.
             if (input.painAfter !== null) chosenPain.current = input.painAfter;

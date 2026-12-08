@@ -177,9 +177,12 @@ describe("PRE-11 T2 — EMOM à l'écran", () => {
     // Les valeurs par série figurent dans les « Valeurs saisies » de l'écran de fin (D-613).
     // D-650 (réponse de Hermann du 07/12/2026 : « les retirer de la zone. ») : séries 1 et 3 validées sans saisie — cases vides. [Avant : `end-session-fixed-session/ex:E#1` et `…#3` en pointillés
     // « 10 » — remplacé le 07/12/2026.]
-    expect(screen.getByTestId("end-session-cell-empty-session/ex:E#1")).toBeTruthy();
-    expect(screen.getByTestId("end-session-reps-session/ex:E#2").props.value).toBe("4");
-    expect(screen.getByTestId("end-session-cell-empty-session/ex:E#3")).toBeTruthy();
+    // Demande de Hermann du 08/12/2026 : une ligne par valeur saisie — séries 1 et 3 sans ligne, série 2 « S2 · 4 rép. ». [Avant : cases
+    // vides `end-session-cell-empty-session/ex:E#1` et `…#3`, champ `props.value` « 4 » — remplacé le 08/12/2026.]
+    expect(screen.queryByTestId("end-session-row-session/ex:E#1")).toBeNull();
+    expect(screen.queryByTestId("end-session-row-session/ex:E#3")).toBeNull();
+    expect(screen.getByTestId("end-session-step-session/ex:E#2").props.children).toBe("S2");
+    expect(screen.getByTestId("end-session-reps-session/ex:E#2-value").props.children).toBe("4 rép.");
     const windows = (await repository.listResults("exec-emom"))
       .flatMap((change) => (change.type === "SCOPE" && typeof (change.result as { window?: number }).window === "number" ? [change.result as EmomWindowResult] : []))
       .sort((a, b) => a.window - b.window);

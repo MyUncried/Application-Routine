@@ -138,6 +138,18 @@ export const execution = {
     repetitionsUnit: "rép.",
     repetitionsOf: (name: string, series: number) => `Répétitions de ${name}, série ${series}`,
     seriesColumn: (series: number) => `S${series}`,
+    // Demande de Hermann du 08/12/2026 (D-665, CE-UI-08) : liste en quatre colonnes — Exercice (sans titre), Cycle, Série / Tour, Valeur
+    // saisie ; « C1 », « — » hors cycle, « S1 » ou « T1 » ; valeur avec son unité (« 10 rép. », « 400 m »).
+    columnCycle: "Cycle",
+    columnStep: "Série / Tour",
+    columnValue: "Valeur saisie",
+    cycleColumn: (repetition: number) => `C${repetition}`,
+    noCycle: "—",
+    tourColumn: (tour: number) => `T${tour}`,
+    repetitionsValue: (value: number) => `${value} rép.`,
+    repetitionsAt: (name: string, step: string) => `Répétitions de ${name}, ${step}`,
+    distanceAt: (name: string, step: string) => `Distance de ${name}, ${step}`,
+    distanceToEnter: "à saisir",
     durationOf: (name: string, series: number, value: string) => `Durée de ${name}, série ${series} : ${value}, non modifiable`,
     // Recette du 01/12/2026 (constat h) : répétitions non saisies à la main, affichées en lecture seule.
     repetitionsFixedOf: (name: string, series: number, value: number) => `Répétitions de ${name}, série ${series} : ${value}, non modifiable`,

@@ -7,13 +7,17 @@
  * - `endStateStyle` : couleurs du voile et du cadre et symbole de l'Agenda par état (D-580).
  * - `formatRealDuration` : durée réelle au format minutes’secondes’’ (« 16’30’’ »).
  * - `exerciseTally` : exercices terminés / exercices de la séance (CE-UI-08 : le nombre terminé exclut les partiels).
- * - `capturedValues` : « Valeurs saisies », une ligne par exercice et une colonne par série (répétitions, durées capturées).
+ * - `capturedValues` : valeurs de chaque série (répétitions, durées capturées, distances), source de l'enregistrement ;
+ *   `enteredValueRows` : lignes de « Valeurs saisies », une par valeur saisie à la main (demande de Hermann du 08/12/2026).
+ *   [« Valeurs saisies », une ligne par exercice et une colonne par série — remplacé le 08/12/2026.]
  */
 import type { ExecutablePlan, LeafSpec } from "@/domain/execution/plan";
 import { seriesLines, type BusinessStatus, type OccurrenceResult } from "@/domain/execution/results";
 import type { SessionSnapshot } from "@/domain/sessions/sessionSnapshot";
-import { FEEDBACK_FEELINGS, type FeedbackFeeling, type SeriesRepetitionsWrite } from "@/domain/feedback/ExecutionFeedbackRepository";
+import { FEEDBACK_FEELINGS, type FeedbackFeeling, type SeriesDistanceWrite, type SeriesRepetitionsWrite } from "@/domain/feedback/ExecutionFeedbackRepository";
 import type { ExecutionMode } from "@/domain/activities/ExecutionParameters";
+import type { DistanceUnit } from "@/domain/activities/distance";
+import { correctedDistanceResult, manualDistanceResult, type DistanceResult } from "@/domain/execution/distanceResult";
 import { strings } from "@/shared/i18n";
 
 /** Ressenti à cinq niveaux (D-579), du plus négatif au plus positif : le modèle enregistré (`FeedbackFeeling`). */
@@ -76,6 +80,17 @@ export type CapturedCell = {
   /** Résultat de la série où écrire les répétitions faites (`SeriesLine.stepKey`, `SeriesLine.partialKey`). */
   readonly stepKey: string;
   readonly partialKey: string | null;
+  /** D-665 (présentation du 07/12/2026) : rang d'exécution de la série (fin de sa première étape) ; absent : ordre de la liste. */
+  readonly order?: number;
+  /** Numéro de série affiché « S1 », « S2 »… (`SeriesLine.series`) ; absent : rang dans la ligne de l'exercice. */
+  readonly series?: number;
+  /** Cycle de la série (répétition du Cycle, « C1 ») ; absent ou `null` : hors cycle (« — »). */
+  readonly cycle?: { readonly id: string; readonly repetition: number } | null;
+  /** Tour de circuit de la série (« T1 ») ; absent ou `null` : exercice exécuté en séries (« S1 »). */
+  readonly tour?: { readonly id: string; readonly number: number } | null;
+  /** Résultat de distance de la série (D-664) et étape qui le porte ; absent : aucun résultat de distance. */
+  readonly distance?: DistanceResult | null;
+  readonly distanceStepKey?: string | null;
 };
 
 /**
@@ -92,6 +107,29 @@ export function seriesRepetitionWrites(values: readonly CapturedValue[], edited:
         ? []
         : [{ stepKey: cell.stepKey, partialKey: cell.partialKey, repetitions: (isEditableCell(cell) ? edited[cell.seriesKey] : undefined) ?? cell.value }],
     ),
+  );
+}
+
+/** Distance tapée dans une case de « Valeurs saisies » : longueur exacte et unité choisie (RM-285). */
+export type EditedDistance = { readonly micrometres: number; readonly unit: DistanceUnit };
+
+/**
+ * Distances écrites à Enregistrer (demande de Hermann du 08/12/2026, point 3 : « La valeur modifiée prend l'origine « correction »
+ * (D-664) ; seule la valeur effective est conservée. ») : seulement les cases modifiées. Une distance saisie (ou déjà corrigée) modifiée
+ * devient une correction ; la case vide d'une mesure GPS incomplète, une fois remplie, est la saisie de repli (origine « saisie », distance
+ * partielle gardée en trace, D-664) [interprétation, À CLARIFIER : case vide remplie = repli plutôt que correction].
+ */
+export function seriesDistanceWrites(values: readonly CapturedValue[], edited: Readonly<Record<string, EditedDistance>>): readonly SeriesDistanceWrite[] {
+  return values.flatMap((value) =>
+    value.cells.flatMap((cell) => {
+      const next = edited[cell.seriesKey];
+      const original = cell.distance ?? null;
+      if (next === undefined || original === null || !isEnteredDistance(cell)) return [];
+      const stepKey = cell.distanceStepKey ?? cell.stepKey;
+      if (original.origin === "GPS") return [{ stepKey, distance: manualDistanceResult(next.micrometres, next.unit, original) }];
+      if (next.micrometres === original.micrometres && next.unit === original.unit) return [];
+      return [{ stepKey, distance: correctedDistanceResult(next.micrometres, next.unit) }];
+    }),
   );
 }
 
@@ -134,9 +172,89 @@ export type CapturedValue = {
  */
 export function enteredValues(values: readonly CapturedValue[]): readonly CapturedValue[] {
   return values.flatMap((value) =>
-    value.cells.some(isEditableCell) ? [{ ...value, cells: value.cells.map((cell) => (isEditableCell(cell) ? cell : { ...cell, value: null })) }] : [],
+    value.cells.some(isEnteredCell) ? [{ ...value, cells: value.cells.map((cell) => (isEnteredCell(cell) ? cell : { ...cell, value: null })) }] : [],
   );
 }
+
+/**
+ * D-664 / D-665 (Hermann, 07/12/2026 ; conception Distance § 9) : distance saisie à la main — « Distance saisie sans GPS : case
+ * « 400 m », modifiable » (origine saisie, ou déjà corrigée) ; « Mesure GPS incomplète : case vide, à saisir ». Une distance mesurée par
+ * le GPS jusqu'au bout n'est pas affichée.
+ */
+export function isEnteredDistance(cell: CapturedCell): boolean {
+  const distance = cell.distance ?? null;
+  if (distance === null) return false;
+  return distance.origin === "MANUAL" || distance.origin === "CORRECTION" || (distance.origin === "GPS" && distance.incomplete === true);
+}
+
+/** Valeur saisie à la main (D-665) : distance saisie (ou case d'une mesure GPS incomplète), sinon répétitions saisies (constat h). */
+export function isEnteredCell(cell: CapturedCell): boolean {
+  return isEnteredDistance(cell) || isEditableCell(cell);
+}
+
+/**
+ * Ligne de « Valeurs saisies » (D-665, présentation du 07/12/2026 ; demande de Hermann du 08/12/2026, Figma « P-Synthèse de séance —
+ * Terminée — Valeurs par série ») : une ligne par valeur saisie, dans l'ordre d'exécution, en quatre colonnes — Exercice, Cycle
+ * (« C1 », « — » hors cycle), Série / Tour (« S1 » pour un exercice exécuté en séries, « T1 » pour un exercice d'un circuit à tours ;
+ * jamais les deux), Valeur saisie. `null` dans une colonne : valeur identique à la ligne précédente du même groupe, non réécrite.
+ */
+export type EnteredRow = {
+  readonly key: string;
+  readonly exerciseId: string;
+  readonly name: string;
+  readonly cell: CapturedCell;
+  /** Case de distance (pavé décimal et bouton d'unité) ou de répétitions (pavé numérique). */
+  readonly kind: "DISTANCE" | "REPETITIONS";
+  /** « S1 » ou « T1 », toujours renseigné (annonce VoiceOver de la case) ; `stepLabel` : affiché ou non (non-répétition). */
+  readonly step: string;
+  readonly exerciseLabel: string | null;
+  readonly cycleLabel: string | null;
+  readonly stepLabel: string | null;
+};
+
+/**
+ * Lignes affichées et non-répétition (demande de Hermann du 08/12/2026, point 2) : « dans les colonnes Exercice, Cycle et Série / Tour,
+ * une valeur identique à celle de la ligne précédente n'est pas réécrite (cellule vide), tant qu'on reste dans le même groupe » —
+ * - Cycle : groupe = répétition du cycle ; hors cycle, « — » une fois par occurrence de l'exercice (première ligne de l'exercice) ;
+ * - Exercice : nom réécrit à chaque changement d'exercice ou de groupe de cycle ;
+ * - Série / Tour : « S » change à chaque série ; « T1 » écrit une fois quand plusieurs exercices se suivent dans le même tour.
+ * [Interprétation technique : « C » + numéro de la répétition du cycle (C1, C2… comme T1, T2… pour les tours) ; groupe d'un « T » : le
+ * circuit dans la même répétition de cycle.]
+ */
+export function enteredValueRows(values: readonly CapturedValue[]): readonly EnteredRow[] {
+  const cells = values.flatMap((value) =>
+    value.cells.flatMap((cell, index) => (isEnteredCell(cell) ? [{ value, cell, series: cell.series ?? index + 1 }] : [])),
+  );
+  const ordered = cells
+    .map((entry, index) => ({ ...entry, index }))
+    .sort((a, b) => (a.cell.order ?? a.index) - (b.cell.order ?? b.index) || a.index - b.index);
+  let previous: { exerciseId: string; cycleGroup: string; stepGroup: string; stepLabel: string } | null = null;
+  return ordered.map(({ value, cell, series }) => {
+    const cycle = cell.cycle ?? null;
+    const tour = cell.tour ?? null;
+    const occurrence = cell.seriesKey.replace(/#[^#]*$/, "");
+    const cycleGroup = cycle === null ? `none:${occurrence}` : `cycle:${cycle.id}#${cycle.repetition}`;
+    const stepLabel = tour === null ? labels.seriesColumn(series) : labels.tourColumn(tour.number);
+    const stepGroup = `${cycleGroup}|${tour === null ? `occ:${occurrence}` : `tour:${tour.id}`}`;
+    const newCycle = previous === null || previous.cycleGroup !== cycleGroup;
+    const newExercise = newCycle || previous === null || previous.exerciseId !== value.exerciseId;
+    const newStep = previous === null || previous.stepGroup !== stepGroup || previous.stepLabel !== stepLabel;
+    previous = { exerciseId: value.exerciseId, cycleGroup, stepGroup, stepLabel };
+    return {
+      key: cell.seriesKey,
+      exerciseId: value.exerciseId,
+      name: value.name,
+      cell,
+      kind: isEnteredDistance(cell) ? "DISTANCE" : "REPETITIONS",
+      step: stepLabel,
+      exerciseLabel: newExercise ? value.name : null,
+      cycleLabel: newCycle ? (cycle === null ? labels.noCycle : labels.cycleColumn(cycle.repetition)) : null,
+      stepLabel: newStep ? stepLabel : null,
+    };
+  });
+}
+
+const labels = strings.execution.endSession;
 
 export function seriesKeyOf(occurrenceKey: string, series: number): string {
   return `${occurrenceKey}#${series}`;
@@ -159,7 +277,23 @@ export function capturedValues(
   for (const occurrence of occurrences) {
     const cells = byExercise.get(occurrence.exerciseId) ?? [];
     for (const line of seriesLines(occurrence, leafOf, partials)) {
-      cells.push({ seriesKey: seriesKeyOf(occurrence.occurrenceKey, line.series), mode: line.mode, value: line.done, stepKey: line.stepKey, partialKey: line.partialKey });
+      // D-665 (présentation du 07/12/2026) : rang d'exécution, cycle, tour et résultat de distance de la série.
+      const steps = occurrence.series.filter((step) => (step.series ?? 1) === line.series);
+      const context = steps[0]?.context ?? null;
+      const carrier = steps.find((step) => step.distanceDone !== undefined) ?? null;
+      cells.push({
+        seriesKey: seriesKeyOf(occurrence.occurrenceKey, line.series),
+        mode: line.mode,
+        value: line.done,
+        stepKey: line.stepKey,
+        partialKey: line.partialKey,
+        order: Math.min(...steps.map((step) => step.endedAtMs)),
+        series: line.series,
+        cycle: context?.cycle ? { id: context.cycle.id, repetition: context.cycle.repetition } : null,
+        tour: context?.circuit ? { id: context.circuit.id, number: context.circuit.tour } : null,
+        distance: carrier?.distanceDone ?? null,
+        distanceStepKey: carrier?.key ?? null,
+      });
     }
     byExercise.set(occurrence.exerciseId, cells);
   }

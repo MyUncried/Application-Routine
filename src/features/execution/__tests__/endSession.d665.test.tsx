@@ -76,9 +76,10 @@ describe("D-665 — « Valeurs saisies » limitées aux valeurs saisies à la ma
     const validated: CapturedValue = { exerciseId: "pompes", name: "Pompes", cells: [reps("p#1", 12), reps("p#2", 12)] };
     expect(enteredValues([validated])).toEqual([]);
     renderEnd([validated, SQUATS]);
-    expect(screen.queryByTestId("end-session-value-pompes")).toBeNull();
+    expect(screen.queryByText("Pompes")).toBeNull();
     expect(screen.queryAllByTestId(/^end-session-fixed-/)).toHaveLength(0);
-    expect(screen.getByTestId("end-session-reps-o1#3").props.value).toBe("8");
+    // Demande de Hermann du 08/12/2026 : valeur affichée avec son unité. [Avant : `props.value` « 8 » — remplacé le 08/12/2026.]
+    expect(screen.getByTestId("end-session-reps-o1#3-value").props.children).toBe("8 rép.");
     screen.unmount();
     renderEnd([validated]);
     expect(screen.queryByTestId("end-session-values")).toBeNull();
@@ -94,15 +95,14 @@ describe("D-665 — « Valeurs saisies » limitées aux valeurs saisies à la ma
   it("cas 1 — séance mixte terminée : seule la ligne de l'exercice en répétitions ; la durée n'apparaît pas", () => {
     renderEnd([SQUATS, GAINAGE]);
     expect(screen.getByTestId("end-session-values")).toBeTruthy();
-    expect(screen.getByText(t.values)).toBeTruthy();
-    expect(screen.getByTestId("end-session-value-squat")).toBeTruthy();
-    expect(screen.queryByTestId("end-session-value-gainage")).toBeNull();
+    // Demande de Hermann du 08/12/2026 : plus de titre « Valeurs saisies » ni de colonnes S1 / S2 / S3 ; une ligne par valeur saisie.
+    // [Avant : titre affiché, colonnes S1 à S3 — remplacé le 08/12/2026.]
+    expect(screen.queryByText(t.values)).toBeNull();
+    expect(screen.getByText("Squats")).toBeTruthy();
     expect(screen.queryByText("Gainage")).toBeNull();
     expect(durationCells()).toHaveLength(0);
     expect(screen.queryByText("00’45’’")).toBeNull();
-    // Colonnes d'après les séries de répétitions : S1 à S3.
-    expect(screen.getByTestId("end-session-column-3")).toBeTruthy();
-    expect(screen.queryByTestId("end-session-column-4")).toBeNull();
+    expect(screen.getAllByTestId(/^end-session-row-/).map((node) => node.props.testID)).toEqual(["end-session-row-o1#3"]);
     // Statut et feedback : deux séparateurs (après le statut, après les valeurs).
     expect(separators()).toHaveLength(2);
   });
@@ -123,10 +123,10 @@ describe("D-665 — « Valeurs saisies » limitées aux valeurs saisies à la ma
     const partialSquats: CapturedValue = { ...SQUATS, cells: [reps("o1#1", 10), reps("o1#2", 6, true)] };
     renderEnd([GAINAGE, partialSquats], state);
     expect(screen.getByTestId(`end-session-${state}`)).toBeTruthy();
-    expect(screen.getByTestId("end-session-value-squat")).toBeTruthy();
-    expect(screen.queryByTestId("end-session-value-gainage")).toBeNull();
+    expect(screen.getByText("Squats")).toBeTruthy();
+    expect(screen.queryByText("Gainage")).toBeNull();
     expect(durationCells()).toHaveLength(0);
-    expect(screen.getByTestId("end-session-reps-o1#2").props.value).toBe("6");
+    expect(screen.getByTestId("end-session-reps-o1#2-value").props.children).toBe("6 rép.");
     screen.unmount();
     renderEnd([GAINAGE], state);
     expect(screen.queryByTestId("end-session-values")).toBeNull();
@@ -141,12 +141,13 @@ describe("D-665 — « Valeurs saisies » limitées aux valeurs saisies à la ma
     };
     const amrapHold: CapturedValue = { exerciseId: "chaise", name: "Chaise", cells: [duration("amrap/r1/ex:C#1", 30_000), duration("amrap/r2/ex:C#1", 30_000)] };
     const { onSave } = renderEnd([amrapReps, amrapHold]);
-    expect(screen.getByTestId("end-session-value-burpees")).toBeTruthy();
-    expect(screen.queryByTestId("end-session-value-chaise")).toBeNull();
+    expect(screen.getByText("Burpees")).toBeTruthy();
+    expect(screen.queryByText("Chaise")).toBeNull();
     expect(durationCells()).toHaveLength(0);
-    const field = screen.getByTestId("end-session-reps-amrap/r3/ex:B#1");
-    expect(field.props.value).toBe("6");
-    fireEvent.changeText(field, "7");
+    expect(screen.getByTestId("end-session-reps-amrap/r3/ex:B#1-value").props.children).toBe("6 rép.");
+    const input = screen.getByTestId("end-session-reps-amrap/r3/ex:B#1-input");
+    fireEvent(input, "focus");
+    fireEvent.changeText(input, "7");
     fireEvent.press(screen.getByTestId("end-session-feeling-GOOD"));
     await act(async () => {
       fireEvent.press(screen.getByTestId("end-session-save"));
@@ -178,7 +179,7 @@ describe("D-665 — « Valeurs saisies » limitées aux valeurs saisies à la ma
       fireEvent.press(screen.getByTestId("end-session-save"));
     });
     expect(onSave).toHaveBeenCalledWith(
-      expect.objectContaining({ feeling: "GOOD", painAfter: 3, comment: "ok", photoUri: "file:///photo.jpg", repetitions: {} }),
+      expect.objectContaining({ feeling: "GOOD", painAfter: 3, comment: "ok", photoUri: "file:///photo.jpg", repetitions: {}, distances: {} }),
     );
   });
 });
