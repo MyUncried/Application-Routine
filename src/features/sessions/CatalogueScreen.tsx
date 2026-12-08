@@ -51,6 +51,7 @@ import { catalogueArrivalSegment, noteCatalogueSegment } from "@/features/planni
 import { TabbedScreen } from "@/shared/ui/TabbedScreen";
 import { navigationBarTotalHeight } from "@/shared/ui/navigationLayout";
 import { colors, dimensions, layout, spacing, type } from "@/shared/ui/tokens";
+import { traceLatency } from "@/shared/utils/latencyTrace";
 
 /**
  * Segment de TYPE de contenu du Catalogue (V2-CAT-01, D-108). Seuls `activities` et `sessions` sont fonctionnels ; `circuits` reste visible mais désactivé.
@@ -221,6 +222,7 @@ export function CatalogueScreen() {
     });
   }, [navigation]);
   const changeSegment = (segment: CatalogueContentType) => {
+    traceLatency(`Catalogue : appui sur le segment ${segment}`, { press: true });
     // t-niveau : changer de vue par la barre du haut retire les pastilles.
     if (segment !== activeSegment) clearDisplayedNewMovements();
     setActiveSegment(segment);

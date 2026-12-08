@@ -1,5 +1,5 @@
 import { useFocusEffect, useRouter } from "expo-router";
-import { useCallback, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { ScrollView, StyleSheet, Text, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
@@ -38,6 +38,7 @@ import { TabbedScreen } from "@/shared/ui/TabbedScreen";
 import { colors, layout, minTouchTarget, spacing, type } from "@/shared/ui/tokens";
 import { TransientNotification } from "@/shared/ui/TransientNotification";
 import { FadeText, FadeView } from "@/shared/ui/Fade";
+import { traceLatency } from "@/shared/utils/latencyTrace";
 
 /**
  * Calendrier — Journal des routines (D-535, DSF Journal du 19/11/2026 ; Figma « Calendrier — Journal — MVP »
@@ -98,8 +99,10 @@ export function JournalScreen({ onChangeView }: { readonly onChangeView: (view: 
     const id = ++requestId.current;
     // D-540 : état actif / terminé calculé par le service (créneaux commencés, rattrapables, expirés).
     // Recette iPhone du 08/12/2026 (Agenda <> Routines) : une seule lecture des routines et des Exécutions liées.
+    traceLatency("Routines : lecture");
     planning.journalData().then(
       ({ routines: list, activity, isStarted: started }) => {
+        traceLatency(`Routines : ${list.length} routines lues`);
         if (id !== requestId.current) return;
         setRoutines(list);
         setActiveRoutines(activity);
@@ -128,6 +131,9 @@ export function JournalScreen({ onChangeView }: { readonly onChangeView: (view: 
     }, [reloadCatalogue, cancelPending, load]),
   );
 
+  useEffect(() => {
+    if (routines !== null) traceLatency("Routines : liste rendue");
+  }, [routines]);
   const projections = useMemo(() => {
     const map = new Map<string, SessionCatalogueProjection>();
     if (catalogue.status === "ready") for (const projection of catalogue.sessions) map.set(projection.id, projection);

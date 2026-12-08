@@ -8,7 +8,8 @@
  *
  * Un littéral est signalé s'il contient une lettre accentuée, une apostrophe typographique ou des guillemets
  * français, ou s'il s'agit d'un texte JSX de plusieurs mots. Sont ignorés : commentaires, imports, types littéraux,
- * `testID`, arguments de `console.*`, messages d'`Error`.
+ * `testID`, arguments de `console.*` et de `traceLatency` (traces de la console de Metro, désactivées par défaut — mission
+ * PERFORMANCE-LATENCES du 08/12/2026), messages d'`Error`.
  */
 import { describe, expect, it } from "@jest/globals";
 import fs from "node:fs";
@@ -58,7 +59,7 @@ function isIgnoredContext(node: ts.Node): boolean {
   for (let current: ts.Node | undefined = node.parent; current !== undefined; current = current.parent) {
     if (ts.isImportDeclaration(current) || ts.isExportDeclaration(current) || ts.isLiteralTypeNode(current)) return true;
     if (ts.isJsxAttribute(current) && current.name.getText() === "testID") return true;
-    if (ts.isCallExpression(current) && /^console\./.test(current.expression.getText())) return true;
+    if (ts.isCallExpression(current) && /^console\.|^traceLatency$/.test(current.expression.getText())) return true;
     if (ts.isNewExpression(current) && /Error$/.test(current.expression.getText())) return true;
     if (ts.isCallExpression(current) && /^(require|describe|it|test)$|Journal$/.test(current.expression.getText())) return true;
   }

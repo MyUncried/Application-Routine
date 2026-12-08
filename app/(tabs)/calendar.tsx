@@ -7,6 +7,7 @@ import { CalendarWeekScreen } from "@/features/planning/CalendarWeekScreen";
 import type { CalendarView } from "@/features/planning/CalendarViewTabs";
 import { JournalScreen } from "@/features/planning/JournalScreen";
 import { PlanScreen } from "@/features/planning/PlanScreen";
+import { traceLatency } from "@/shared/utils/latencyTrace";
 
 /**
  * Onglet « Calendrier » — vue Agenda (ancienne vue Semaine, CE-UI-03, D-533) par défaut, comme avant. D-535
@@ -56,7 +57,10 @@ export default function CalendarScreen() {
     requestedDay !== undefined && at !== tabPress.at ? requestedDay : undefined;
   const view: CalendarView =
     pendingDay !== undefined && chosen.at !== at ? "agenda" : chosen.view;
-  const setView = (next: CalendarView) => setChosen({ view: next, at });
+  const setView = (next: CalendarView) => {
+    traceLatency(`Calendrier : appui sur la vue ${next}`, { press: true });
+    setChosen({ view: next, at });
+  };
   // Contre-recette du 23/11/2026 (constats f et g) : vue affichée, pour le segment ouvert en arrivant dans le catalogue (Plan →
   // Programmes, Agenda → Séances).
   useEffect(() => noteCalendarView(view), [view]);

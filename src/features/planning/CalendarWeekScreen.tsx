@@ -37,6 +37,7 @@ import { CONTEXT_BAND_FADE_HEIGHT } from "@/shared/ui/ScreenShell";
 import { TabbedScreen } from "@/shared/ui/TabbedScreen";
 import { colors, layout, spacing, type } from "@/shared/ui/tokens";
 import { FadeText, FadeView } from "@/shared/ui/Fade";
+import { traceLatency } from "@/shared/utils/latencyTrace";
 
 /**
  * Calendrier — vue Agenda (ancienne vue Semaine, CE-UI-03 ; D-532 à D-534, CE-UI-15, DSF Agenda — Planning du
@@ -188,6 +189,11 @@ export function CalendarWeekScreen({
     scrollRef.current?.scrollTo({ y: Math.max(0, pendingScrollY.y - CONTEXT_BAND_FADE_HEIGHT), animated: false });
   }, [pendingScrollY]);
   const requestId = useRef(0);
+  // Traces de latence (désactivées par défaut) : premier défilement qui suit l'appui sur un jour.
+  const awaitingScrollTrace = useRef(false);
+  useEffect(() => {
+    if (loadedAt !== 0) traceLatency("Agenda : liste rendue avec les données");
+  }, [loadedAt]);
   // Recette du 17/11/2026 (f3) : la dernière section doit pouvoir monter en tête ; la réserve basse suit sa hauteur.
   const [listHeight, setListHeight] = useState(0);
   // Hauteur de chaque section (recette du 23/11/2026) : la réserve basse suit la VRAIE dernière section. [Hauteur de la section
@@ -207,9 +213,11 @@ export function CalendarWeekScreen({
   const load = useCallback(
     (window: AgendaRange) => {
       const id = ++requestId.current;
+      traceLatency("Agenda : lecture");
       planning.agendaData(window.start, addDays(window.start, window.weeks * 7 - 1)).then(
         ({ routines: list, occurrences: weekItems, executions: linked, allExecutions: everything, snapshots: executed, deletedOccurrences: traces }) => {
           if (id !== requestId.current) return;
+          traceLatency(`Agenda : ${weekItems.length} créneaux lus`);
           setRoutines(list);
           setOccurrences(weekItems);
           setDeletedOccurrences(traces ?? []);
@@ -326,6 +334,8 @@ export function CalendarWeekScreen({
   };
 
   const selectDay = (day: LocalDate) => {
+    traceLatency(`Agenda : appui sur le jour ${day}`, { press: true });
+    awaitingScrollTrace.current = true;
     setSelectedDay(day);
     // RM-046 : la section du jour (ou la suivante s'il est vide) passe en tête de liste.
     const target = listDays
@@ -336,12 +346,17 @@ export function CalendarWeekScreen({
     setPendingScrollDay(day);
     if (y !== undefined) {
       programmaticScroll.current = true;
+      traceLatency("Agenda : défilement demandé");
       scrollRef.current?.scrollTo({ y: Math.max(0, y - CONTEXT_BAND_FADE_HEIGHT), animated: true });
     }
   };
 
   const onScroll = (event: NativeSyntheticEvent<NativeScrollEvent>) => {
     const { contentOffset, contentSize, layoutMeasurement } = event.nativeEvent;
+    if (awaitingScrollTrace.current) {
+      awaitingScrollTrace.current = false;
+      traceLatency("Agenda : premier événement de défilement");
+    }
     // Recette du 23/11/2026 (plantage de 00h15 pendant le test de la liste) : seul le défilement de l'utilisateur ajoute des
     // semaines. [Aussi le défilement automatique — remplacé : le jour tenu en tête, replacé à chaque mise en page, pouvait
     // enchaîner les ajouts jusqu'à 52 semaines.]

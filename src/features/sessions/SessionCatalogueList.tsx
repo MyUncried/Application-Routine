@@ -1,5 +1,5 @@
 import * as Crypto from "expo-crypto";
-import { useCallback, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { StyleSheet, View } from "react-native";
 
 import { spokenDurations } from "@/domain/activities/durationFormat";
@@ -15,6 +15,7 @@ import { TransientNotification } from "@/shared/ui/TransientNotification";
 import { colors, layout, minTouchTarget, spacing, type } from "@/shared/ui/tokens";
 import { useReduceMotion } from "@/shared/ui/useReduceMotion";
 import { FadeText } from "@/shared/ui/Fade";
+import { traceLatency } from "@/shared/utils/latencyTrace";
 
 /**
  * PRE-8 (epic E) — liste du segment Séances du Catalogue unifié : cartes uniques (E.2), 12 entre deux
@@ -104,6 +105,9 @@ export function SessionCatalogueList({
 }) {
   const sessionService = useSessionService();
   const reduceMotion = useReduceMotion();
+  // Traces de latence (désactivées par défaut) : liste montée et rendue. Aucune suppression de règle de lint ici : elle ferait
+  // renoncer le React Compiler à ce composant.
+  useEffect(() => traceLatency("Séances : liste rendue"), []);
   const [revealedId, setRevealedId] = useState<string | null>(null);
   const [notice, setNotice] = useState<Notice | null>(null);
   const [deleteCandidate, setDeleteCandidate] = useState<string | null>(null);
