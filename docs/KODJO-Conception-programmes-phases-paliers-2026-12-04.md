@@ -9,7 +9,7 @@
 - [contre-revue du 4/12/2026](KODJO-Contre-revue-programmes-phases-paliers-2026-12-04.md) ;
 - modèle existant au commit `55131e2` : `Routine.ts`, `occurrences.ts`, `Program.ts`, `programMembership.ts`, `structure.ts`, `ExecutionParameters.ts`.
 
-**Statut :** conception validée. La mise en œuvre se fait en trois étapes (§ 12). Le seul point non tranché est au § 14.
+**Statut :** conception validée. La mise en œuvre se fait en trois étapes (§ 12). Tous les points sont tranchés.
 
 ## 1. Principes
 
@@ -121,43 +121,60 @@ Ce journal sert aussi au comptage « depuis l'activation ».
 
 ## 6. Paramètres éligibles
 
-**Classes :**
-- **I** : modifiable individuellement ;
-- **C** : fait partie d'une configuration indissociable ;
-- **L** : calculé, en lecture seule ;
-- **X** : exclu (iso-structure) ;
-- **A** : à arbitrer.
+**Statut : validé par Hermann le 8/12/2026 (D-666).**
 
-Les noms sont ceux du code au commit `55131e2`.
+**Principe.** Un palier ne change que des valeurs. La composition, la nature des choix (mode, format, organisation) et le guidage restent ceux de la séance de référence. Tabata, 30/30, HIIT, Renforcement, Superset, Progression et À l'échec produisent des exercices standards : ils sont couverts par la partie Exercice. Seuls AMRAP, For time, Death by et EMOM ont des réglages propres.
 
-**Statut du référentiel : validé par Hermann le 8/12/2026 (D-666)**, sauf les paramètres des formats portés par un circuit, à recenser format par format avant l'étape 1.
+**Effet sur la difficulté :** ▲ plus difficile, ▼ plus facile, « modifié » quand il n'est pas qualifiable (D-654).
 
-| Objet | Paramètre | Classe | Effet sur la difficulté |
+**Exercice**
+
+| Réglage | Palier | Effet |
+| --- | --- | --- |
+| Objectif : durée, répétitions ou distance (nature fixée par le mode ; unité de distance libre, comparaison sur la longueur exacte) | Oui | ▲ si hausse ; « À l'échec » : modifié |
+| Nombre de séries (séries identiques) | Oui | ▲ si hausse |
+| Tableau des séries variables | Oui, en bloc | modifié |
+| Charge | Oui | ▲ si hausse |
+| Pause, Pause entre les côtés, Récupération | Oui | ▼ si hausse |
+| Mouvement : autre niveau de sa famille | Oui | ▲ ou ▼ selon l'ordre des niveaux |
+| Durées des phases du mouvement | Non | Rythme, pas difficulté |
+| Mode, De chaque côté, Condition d'arrêt | Non | Structure |
+| Cadence, Compte à rebours, Fin d'exercice | Non | Guidage |
+| GPS, Mesure du résultat | Non | Façon de mesurer |
+| Durée de l'exercice | Non | Calculée |
+
+**Circuit et cycle**
+
+| Réglage | Palier | Effet |
+| --- | --- | --- |
+| Nombre de tours | Oui | ▲ si hausse |
+| Nature (groupées, alternées) | Non | Structure |
+
+**Formats à réglages propres**
+
+| Format | Réglage | Palier | Effet |
 | --- | --- | --- | --- |
-| Exercice | `seriesCount` (régime identique) | I | ▲ si hausse |
-| Exercice | `target` : objectif en durée, répétitions ou distance (nature fixée par le mode, unité de distance libre, comparaison sur la longueur exacte) ; « Échec » non comparable | I | ▲ si hausse ; Échec : neutre |
-| Exercice | GPS, mesure du résultat (distance, D-656 et suivantes) | X | — |
-| Exercice | `series` (régime variables) | C | Neutre (« modifié ») |
-| Exercice | `mode` | X | — |
-| Exercice | `loadEnabled` + `loadKg` | C | ▲ si hausse |
-| Exercice | `pauseSeconds`, `postActivityRecoverySeconds`, `sideRecoverySeconds` | I | ▼ si hausse |
-| Exercice | `sideMode`, `sideOrder` | X | — |
-| Exercice | `cadenceBeepIntervalSeconds` | X | — |
-| Exercice | `countdownSeconds`, `endSeconds` | X | — |
-| Exercice | `workPhases` (durées des phases du mouvement) | C | Neutre |
-| Exercice | Mouvement (`sourceMovementId`), dans sa famille de niveaux | C | ▲ ou ▼ selon l'ordre des niveaux |
-| Exercice | `format` | X | — |
-| Circuit | `repeatCount` | I | ▲ si hausse |
-| Circuit | `nature` | X | — |
-| Circuit | Paramètres d'un format porté (Tabata, 30/30, AMRAP, EMOM…) | A | Selon paramètre |
-| Cycle | `repeatCount` | I | ▲ si hausse |
-| Séance | `initialCountdownSeconds`, `finalPhaseSeconds` | X | — |
-| Séance | Structure : éléments, ordre, points d'arrêt, activation | X | — |
-| Séance | Durée totale | L | — |
-| Routine | `repetition` : unité, `every`, jours (D-652) | C | ▲ si plus fréquent |
-| Routine | `time` (D-652) | I | Neutre |
-| Routine | Rotation « x fois sur n » (quelle séance sur quel créneau) | X | — |
-| Routine | `startDate`, borne de fin, `reminderMinutes` | X | — |
+| AMRAP | Durée | Oui | ▲ si hausse |
+| AMRAP | Incrément par tour | Oui | ▲ si hausse |
+| AMRAP | Rôle buy-in | Non | Structure |
+| For time | Temps limite | Oui | ▼ si hausse ; « Sans limite » : modifié |
+| For time | Exécution (en alternance, à la suite) | Non | Structure |
+| Death by | Objectif de départ | Oui (objectif) | ▲ si hausse |
+| Death by | Incrément par intervalle | Oui | ▲ si hausse |
+| Death by | Intervalle | Oui | ▼ si hausse |
+| EMOM | Intervalle | Oui | ▼ si hausse |
+| EMOM | Nombre d'intervalles | Oui (nombre de séries) | ▲ si hausse |
+
+**Séance et planification**
+
+| Réglage | Palier | Effet |
+| --- | --- | --- |
+| Fréquence, jours de la répétition (D-652) | Oui, en bloc | ▲ si plus fréquent |
+| Heure (D-652) | Oui | Neutre |
+| Rotation « x fois sur n » | Non | La fréquence suffit |
+| Compte à rebours initial, phase finale | Non | Guidage |
+| Structure de la séance : éléments, ordre, points d'arrêt, activation | Non | Iso-structure (§ 9) |
+| Dates, borne de fin, rappel | Non | Routine |
 
 Il n'existe pas de fréquence propre à chaque séance. Les séances d'une routine partagent le créneau, et la rotation « x fois sur n » filtre les occurrences (D-329).
 
@@ -282,7 +299,3 @@ Chaque étape est utilisable seule et ne modifie pas la précédente.
 - **Routine 2.** Course continue, durée à partir de 10 minutes. Elle démarre au franchissement du dernier palier de la routine 1, avec confirmation.
 - **Routine 3.** La réintroduction des changements de direction change la composition : une troisième séance et une troisième routine sont nécessaires.
 - **Non couvert à l'étape 1.** L'appréciation à H+24 n'est pas recueillie. La confirmation se fait manuellement, le lendemain.
-
-## 14. À CLARIFIER
-
-1. **Paramètres des formats portés par un circuit** (Tabata, 30/30, AMRAP, EMOM…) : à recenser format par format avant l'étape 1.
