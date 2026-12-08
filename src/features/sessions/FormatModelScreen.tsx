@@ -129,7 +129,7 @@ import {
 import { FormatModelIllustration, formatModelColors, formatModelLightColor, formatModelTint } from "@/features/sessions/FormatsWindow";
 import { DimensionBlock, DimensionCell, DimensionText, ForTimeBlocks, FormatBlocks, SeriesBlock, type BlockRow, type RowKit, type SeriesAccess } from "@/features/sessions/ForTimeBlocks";
 import { markMovementsPinnedForSelection, withoutPinned } from "@/features/sessions/formatCatalogueSelection";
-import { exerciseOfMovement, inheritsCircuitSeriesCount, takeMovementsHandedToFormat, type MovementExerciseDefaults } from "@/features/sessions/movementExercises";
+import { exerciseOfMovement, inheritsCircuitSeriesCount, isExerciseParametersIncomplete, takeMovementsHandedToFormat, type MovementExerciseDefaults } from "@/features/sessions/movementExercises";
 import { useSessionDraft } from "@/features/sessions/SessionDraftContext";
 import { DOMAIN_DEFAULTS, profileDefaultsOf } from "@/features/sessions/useMovementExerciseIntake";
 import { strings } from "@/shared/i18n";
@@ -560,6 +560,12 @@ export function FormatModelScreen({ stage: initialStage, model: chosenModel, onC
   const openParametersOf = (index: number) => setParametersOf((current) => (inline !== undefined && current === index ? null : index));
   // D-645 (03/12/2026) : contenu déployé sous la ligne du mouvement (feuille en place), déclaré plus bas (`parametersSheet`).
   const inlineExpanded = (index: number): React.ReactNode | null => (parametersOf === index ? parametersSheet() : null);
+  /**
+   * Recette iPhone du 08/12/2026 (constat e, Hermann : « Tous les formats, ajout d'un ou plusieurs mouvements : à la validation de la
+   * sélection, le premier mouvement non complet doit être déplié sur la carte ») : après un ajout, déplié en place, le premier mouvement
+   * « à compléter » du Circuit (même règle que la carte, `isExerciseParametersIncomplete`) est déplié, dès que l'ajout est appliqué.
+   */
+  const expandFirstIncompleteRef = useRef(false);
   const sessionDraft = useSessionDraft();
   /**
    * Mise à jour consolidée du 04/11/2026 (§6 sexies) : « Modifier le format » — récapitulatif du Modèle d'origine
@@ -700,10 +706,11 @@ export function FormatModelScreen({ stage: initialStage, model: chosenModel, onC
         return [...current.filter((item) => item.buyOut !== true), ...mapped, ...outs];
       });
       for (const { movement } of entries) movementsById.current.set(movement.id, movement);
+      if (inline !== undefined && entries.length > 0) expandFirstIncompleteRef.current = true;
       // Recette n° 3 du 03/11/2026 : le choix d'un mouvement reste sur l'écran (plus de passage automatique
       // au récapitulatif) — « Valider ces paramètres » ou « Enregistrer dans la séance » (`validatesFirst`).
     },
-    [defaults, model, modelDraft, setMovements],
+    [defaults, inline, model, modelDraft, setMovements],
   );
   /**
    * « Modifier » (D-572) : les mouvements gardés (`kept`) conservent leurs valeurs ; les retirés disparaissent ; les nouveaux sont
@@ -1169,6 +1176,19 @@ export function FormatModelScreen({ stage: initialStage, model: chosenModel, onC
       // Structure pas encore constructible (réglage requis manquant) : appliquée à la modification suivante.
       console.warn("Format déplié : modification pas encore applicable.", error);
     }
+  });
+  // Constat e du 08/12/2026 (voir `expandFirstIncompleteRef`) : ajout appliqué au Circuit — premier mouvement à compléter déplié.
+  useEffect(() => {
+    if (!expandFirstIncompleteRef.current || inline === undefined) return;
+    const structure = sessionDraft.draft.structure;
+    const circuit = structure === undefined ? undefined : withNestedFormatCircuits(structureCircuits(structure)).find((item) => item.id === inline.circuitId);
+    if (circuit === undefined || circuit.exercises.length !== movements.length) return;
+    expandFirstIncompleteRef.current = false;
+    const index = circuit.exercises.findIndex((id) => {
+      const exercise = sessionDraft.draft.exercises.find((candidate) => candidate.id === id);
+      return exercise !== undefined && isExerciseParametersIncomplete(exercise);
+    });
+    if (index >= 0) setParametersOf(index);
   });
 
   // Recette n° 3 du 03/11/2026 (autres constats : « Enregistrer > Cela ouvre un écran de composition de

@@ -1637,9 +1637,14 @@ export function CompositionScreen({ sessionId = null, modal = false }: Compositi
    * Entrée en mode enveloppe, comme l'entrée en placement : toute surface ouverte se referme, un
    * aperçu de glisser se termine, une suppression animée est écrite ; rien n'est désigné.
    */
+  // Recette iPhone du 08/12/2026 (constat a, Hermann : « ajout d'un circuit : les cartes de formats et d'exercices doivent se replier
+  // lors du choix de l'option "Ajout d'un circuit" et "Ajout d'un cycle" ») : repli de la carte dépliée en place (exercice ou format),
+  // fourni plus bas (`inlineExercise`, `inlineFormat`).
+  const collapseInlineRef = useRef<() => void>(() => undefined);
   const enterEnvelope = useCallback(
     (container: EnvelopeContainer) => {
       if (draggedKeyRef.current !== null || placement !== null) return;
+      collapseInlineRef.current();
       flushDeletion();
       Keyboard.dismiss();
       setOpenOverlay(null);
@@ -2840,6 +2845,10 @@ export function CompositionScreen({ sessionId = null, modal = false }: Compositi
    * de modèle ; sa barre du clavier et ses cartes d'arrondi sont posées dans le calque de l'écran (`InlineOverlaySlot`).
    */
   const [inlineFormat, setInlineFormat] = useState<string | null>(null);
+  collapseInlineRef.current = () => {
+    setInlineExercise(null);
+    setInlineFormat(null);
+  };
   const inlineOverlayRef = useRef<((node: React.ReactNode | null) => void) | null>(null);
   const setInlineOverlay = useCallback((node: React.ReactNode | null) => inlineOverlayRef.current?.(node), []);
   const formatKeyboard = useDurationKeyboardFrame(inlineFormat !== null);
@@ -7540,6 +7549,12 @@ function CompositionActivityRow({
   const inLayout = layoutRailGap !== undefined;
   // D-642 (Hermann, 03/12/2026) : carte dépliée en place (Séries / Répétitions), hors placement.
   const inlineEditor = useContext(InlineExerciseEditorContext)(activity.id);
+  // Recette iPhone du 08/12/2026 (tiroir, voir `useCircuitCardsReveal`) : paramètres dépliés révélés et repliés comme un tiroir, avec la
+  // durée d'ouverture d'une zone (MOTION_ZONE_MS) ; pendant le repli, le dernier contenu reste affiché jusqu'à la fin du mouvement.
+  const inlineExpanded = inlineEditor !== undefined && placement === null;
+  const lastInlineEditorRef = useRef<React.ReactNode | undefined>(inlineEditor);
+  if (inlineEditor !== undefined) lastInlineEditorRef.current = inlineEditor;
+  const inlineDrawer = useCircuitCardsReveal(!inlineExpanded, 0, 0, true, undefined, true);
   // Écart 3 (03/12/2026, Figma `13531:24738`) : en mode « Déroulé », barre des séries telles que prescrites sous la carte.
   const timelineView = useContext(CompositionViewContext) === "TIMELINE";
   /** PRE-9 B.4 : glisser actif (ancien modèle, ou disposition générale). B.5 : balayage de même. */
@@ -8032,6 +8047,9 @@ function CompositionActivityRow({
   const cardSectionBorder = [
     { borderWidth: cardBorderWidth, borderTopWidth: 0 },
     isSessionLevel && !isDragged && !isIncomplete && !isToVerify ? { borderColor: OCCURRENCE_CARD_SESSION_LEVEL_BORDER_COLOR } : null,
+    // Recette iPhone du 08/12/2026 (constat b, Hermann : « Carte d'exercice libre "Paramètres à compléter" le liseré rouge doit faire
+    // le tour du cadre déployé aussi ») : zones dépliées au liseré rouge de la carte à compléter.
+    isIncomplete && !isDragged ? { borderColor: occurrenceCardIncompleteSurface.borderColor } : null,
   ];
   /**
    * PRE-6 (story 5.3, D-435) : emplacement de l'occurrence en placement (Domaine, `placementSlots`)
@@ -8459,14 +8477,18 @@ function CompositionActivityRow({
           />
         </FadeView>
       ) : null}
-      {inlineEditor !== undefined && placement === null ? (
-        <FadeView style={[styles.inlineParametersCard, cardSectionBorder]} testID={`composition-exercise-expanded-${activity.id}`}>
+      {inlineDrawer.mounted && placement === null ? (
+        <Reanimated.View style={inlineDrawer.style} onLayout={inlineDrawer.onLayout} testID={`composition-exercise-drawer-${activity.id}`}>
+        <Reanimated.View onLayout={inlineDrawer.onContentLayout} style={[inlineDrawer.contentStyle, inlineDrawer.contentAnimatedStyle]}>
+        <View style={[styles.inlineParametersCard, cardSectionBorder]} testID={inlineExpanded ? `composition-exercise-expanded-${activity.id}` : undefined}>
           {/* [Hermann, 03/12/2026 : options alignées sur celles des formats dépliés — contenu ramené de 4 de chaque côté
               (`inlineParametersOutset`), la carte d'exercice étant en retrait de 4 sur la carte de format. Retiré le même jour : la carte
               de format a désormais les bords des cartes d'exercice.] */}
           {/* D-646 (ex-D-629, Hermann, 03/12/2026) : options, champs de valeur et tableaux de l'exercice libre déplié à sa teinte. */}
-          <InlineFormatTintContext.Provider value={FREE_EXERCISE_TINT}>{inlineEditor}</InlineFormatTintContext.Provider>
-        </FadeView>
+          <InlineFormatTintContext.Provider value={FREE_EXERCISE_TINT}>{inlineEditor ?? lastInlineEditorRef.current}</InlineFormatTintContext.Provider>
+        </View>
+        </Reanimated.View>
+        </Reanimated.View>
       ) : null}
       </Animated.View>
 

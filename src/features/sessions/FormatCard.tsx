@@ -1,5 +1,6 @@
-import type { ReactNode } from "react";
+import { useRef, type ReactNode } from "react";
 import { Pressable, StyleSheet, Text, View } from "react-native";
+import Reanimated from "react-native-reanimated";
 
 import { circuitRoleOf } from "@/domain/sessions/formats";
 import { showsExecution, type FormatModelKey } from "@/domain/sessions/formatModels";
@@ -8,10 +9,10 @@ import type { SessionDraftExercise } from "@/domain/sessions/SessionDraft";
 import type { StructureCircuit } from "@/domain/sessions/structure";
 import { formatOccurrenceCardPrescription } from "@/features/sessions/compositionPresentation";
 import { formatModelColors, formatModelTint, FormatModelThumbnail } from "@/features/sessions/FormatsWindow";
+import { useCircuitCardsReveal } from "@/features/sessions/CircuitHeader";
 import { occurrenceCardSurface } from "@/features/sessions/OccurrenceCard";
 import { strings } from "@/shared/i18n";
 import { colors, spacing, type } from "@/shared/ui/tokens";
-import { FadeView } from "@/shared/ui/Fade";
 
 /**
  * D-642 / D-645 (ex-D-628, réponses de Hermann du 03/12/2026 : « Non fait : le dépliage des formats dans la liste. Fais le ! » et recadrage
@@ -95,6 +96,14 @@ export function FormatCard({
 }) {
   const t = strings.screens.composition.formatCard;
   const tint = formatModelColors(model).background;
+  // Recette iPhone du 08/12/2026 (constat d, Hermann : « Ouverture et fermeture d'une carte ou d'un mouvement, tout format : le mouvement
+  // d'apparition (du haut en bas) et de disparition (de bas en haut) doit se faire lentement » ; « le mouvement replier / déplier sont
+  // comme pour un tiroir, le contenu apparaît et disparaît avec le tiroir ») : zone dépliée en tiroir (`useCircuitCardsReveal`), dernier
+  // contenu gardé pendant le repli.
+  const open = expanded && children !== undefined;
+  const lastChildrenRef = useRef<ReactNode>(children);
+  if (open) lastChildrenRef.current = children;
+  const drawer = useCircuitCardsReveal(!open, 0, 0, true, undefined, true);
   const rowElement = (
     <Pressable
       onPress={onPress}
@@ -167,12 +176,16 @@ export function FormatCard({
       {timeline}
       {/* Hermann, 03/12/2026 : « Appuyer dans la zone des paramètres globaux ne doit pas replier le format » — la zone dépliée garde
           les touchers non pris par ses contrôles (ils ne remontent plus jusqu'à l'appui du bloc, qui repliait le format). */}
-      {expanded && children !== undefined ? (
+      {drawer.mounted ? (
         // D-646 (ex-D-629, Hermann, 03/12/2026) : zone dépliée sur le jeton `params` du format (fond des paramètres) ; l'en-tête de la
         // carte garde la teinte `background` (décision du 03/12/2026 ci-dessus).
-        <FadeView onStartShouldSetResponder={() => true} style={{ backgroundColor: formatModelTint(model).params }} testID={`${testID}-expanded`}>
-          {children}
-        </FadeView>
+        <Reanimated.View style={drawer.style} onLayout={drawer.onLayout}>
+          <Reanimated.View onLayout={drawer.onContentLayout} style={[drawer.contentStyle, drawer.contentAnimatedStyle]}>
+            <View onStartShouldSetResponder={() => true} style={{ backgroundColor: formatModelTint(model).params }} testID={open ? `${testID}-expanded` : undefined}>
+              {open ? children : lastChildrenRef.current}
+            </View>
+          </Reanimated.View>
+        </Reanimated.View>
       ) : null}
     </View>
   );

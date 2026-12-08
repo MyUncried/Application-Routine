@@ -879,6 +879,15 @@ export function useCircuitCardsReveal(
   bottomOverlap = 0,
   measuresContent = false,
   onRevealStart?: (naturalHeight: number) => void,
+  /**
+   * Recette iPhone du 08/12/2026 (Hermann : « Déplier la carte d'exercice : […] Il faut une extension de la carte de haut en bas,
+   * LENTEMENT, et une apparition dans le même mouvement du contenu (de haut en bas synchronisée avec l'extension de la carte, comme si
+   * le contenu sort de la carte principale et descend avec l'extension) » ; « Replier la carte d'exercices : […] Il faut un
+   * raccourcissement de la carte, de bas en haut, LENTEMENT, qui fait disparaître le contenu sous la carte principale » ; « le mouvement
+   * replier / déplier sont comme pour un tiroir, le contenu apparaît et disparaît avec le tiroir ») : tiroir — le contenu, opaque, glisse
+   * avec le bord bas de la zone (`contentAnimatedStyle`), au lieu d'un fondu sur place.
+   */
+  drawer = false,
 ) {
   const reduceMotion = useReduceMotion();
   const [mounted, setMounted] = useState(!collapsed);
@@ -965,11 +974,17 @@ export function useCircuitCardsReveal(
     // t-depli : à l'aveugle, la liste reste vue fermée (aucune marge ni hauteur ne bouge avant la mesure).
     const shown = blind.value === 1 ? 0 : progress.value;
     return {
-      opacity: shown,
+      opacity: drawer ? 1 : shown,
       marginTop: (shown - 1) * gap,
       marginBottom: -shown * bottomOverlap,
       maxHeight: circuitRevealMaxHeight(shown, naturalHeight.value, measuresContent),
     };
+  });
+  // Tiroir (08/12/2026) : le contenu suit le bord bas de la zone qui s'ouvre ou se referme.
+  const contentAnimatedStyle = useAnimatedStyle(() => {
+    if (!drawer) return {};
+    const shown = blind.value === 1 ? 0 : progress.value;
+    return { transform: [{ translateY: shown >= 1 ? 0 : -(1 - shown) * naturalHeight.value }] };
   });
   /** Mesure de la liste au repos (hauteur naturelle), base de l'animation suivante. */
   const onLayout = useCallback(
@@ -1008,6 +1023,8 @@ export function useCircuitCardsReveal(
      * (position absolue, même largeur) : sa hauteur naturelle est mesurée aussitôt, et le déploiement part avec elle.
      */
     contentStyle: waiting ? styles.revealMeasure : null,
+    /** Tiroir : translation du contenu (vide hors tiroir). */
+    contentAnimatedStyle,
   };
 }
 
