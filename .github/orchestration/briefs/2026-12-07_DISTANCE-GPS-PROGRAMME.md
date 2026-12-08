@@ -58,7 +58,7 @@ Même démarche que les lots de composition ci-dessous (relevé des écarts, dé
 8. Nouvelle version 6 des paramètres.
 9. Règles de compatibilité de base dans le lot 1 ; incréments AMRAP / Death by au lot 5.
 10. Tabata, 30/30, HIIT : au lot 3.
-11. Barre du clavier (séries variables en Distance) : « À l'échec » à gauche puis le bouton d'unité à sa droite, de même largeur ; « ← Précédent » et « Suivant → » remplacés par les chevrons iOS ⌃ ⌄, chacun dans un cadre carré à bords arrondis, puis « Fermer » ; même disposition pour tous les claviers (sans le bouton d'unité hors Distance). Écran Figma « Distance : clavier numérique ».
+11. Barre du clavier (séries variables en Distance) : « À l'échec » à gauche puis le bouton d'unité à sa droite, de même largeur ; « ← Précédent » et « Suivant → » remplacés par les chevrons iOS ⌃ ⌄ (deux cadres occupant ensemble la largeur d'un bouton), puis « Fermer » ; tous les éléments dans le même cadre bleu clair à bords arrondis ; même disposition pour tous les claviers (sans le bouton d'unité hors Distance). Écran Figma « Distance : clavier numérique ».
 
 ## Lots de composition — format par format
 
