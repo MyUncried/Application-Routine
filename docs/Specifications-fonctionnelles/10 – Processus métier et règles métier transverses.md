@@ -2856,7 +2856,7 @@ Une routine a zéro palier ou une suite ordonnée de paliers ; un seul est actif
 
 ### RM-280 — Planification par palier (D-652, 04/12/2026)
 
-La fréquence, les jours, l'heure et les autres paramètres de planification éligibles peuvent varier d'un palier à l'autre. [Remplacé le 09/12/2026 (D-666) : seuls la fréquence et les jours varient ; l'heure ne varie pas.] Si la date de passage est connue, l'Agenda applique par anticipation la planification du palier suivant ; sinon, les occurrences futures et leurs rappels sont recalculés à l'activation. Les occurrences passées et commencées sont conservées. La nouvelle répétition part de la date d'activation ; une exception future devenue incompatible est conservée et signalée ; le rang de rotation « x fois sur n » continue (D-666). Référence : [conception](../KODJO-Conception-programmes-phases-paliers-2026-12-04.md).
+La fréquence, les jours, l'heure et les autres paramètres de planification éligibles peuvent varier d'un palier à l'autre. [Remplacé le 09/12/2026 (D-666) : varient la répétition (fréquence, jours) et la grille des séances ; l'heure ne varie pas.] Si la date de passage est connue, l'Agenda applique par anticipation la planification du palier suivant ; sinon, les occurrences futures et leurs rappels sont recalculés à l'activation. Les occurrences passées et commencées sont conservées. La nouvelle répétition part de la date d'activation ; une exception future devenue incompatible est conservée et signalée ; le rang de rotation « x fois sur n » continue (D-666). Référence : [conception](../KODJO-Conception-programmes-phases-paliers-2026-12-04.md).
 
 ### RM-281 — Séance de référence et paliers (D-653, 04/12/2026)
 

@@ -171,9 +171,9 @@ Ce journal sert aussi au comptage « depuis l'activation ».
 
 | Réglage | Palier | Effet |
 | --- | --- | --- |
-| Fréquence, jours de la répétition (D-652) | Oui, en bloc | ▲ si plus fréquent |
+| Répétition : chaque jour, tous les N jours, jours de la semaine, chaque mois (D-652) | Oui, en bloc | ▲ si plus fréquent |
 | Heure | Non | Ne fait pas progresser l'effort ; se change dans la routine |
-| Rotation « x fois sur n » | Non | La fréquence suffit |
+| Grille des séances : quelle séance sur quel créneau (D-519), si la routine a plusieurs séances | Oui, en bloc | modifié |
 | Compte à rebours initial, phase finale | Non | Guidage |
 | Structure de la séance : éléments, ordre, points d'arrêt, activation | Non | Iso-structure (§ 9) |
 | Dates, borne de fin, rappel | Non | Routine |
@@ -182,7 +182,7 @@ Il n'existe pas de fréquence propre à chaque séance. Les séances d'une routi
 
 ## 7. Planification dans les paliers (D-652)
 
-- **Principe.** La fréquence et les jours de la répétition peuvent varier d'un palier à l'autre (« Jours / sem. » dans la matrice) ; l'heure ne varie pas (D-666). Changer de fréquence fait partie de la progression ; cela respecte l'iso-structure.
+- **Principe.** La répétition (fréquence, jours) et la grille des séances peuvent varier d'un palier à l'autre ; l'heure ne varie pas (D-666). Changer de fréquence fait partie de la progression ; cela respecte l'iso-structure.
 - **Date de passage connue** (condition temporelle). L'Agenda applique par anticipation la planification du palier suivant à partir de cette date.
 - **Date de passage indéterminée** (à la main, par comptage, avec confirmation). L'Agenda suit le palier actif. À l'activation du nouveau palier, les occurrences futures et leurs rappels sont recalculés.
 - **Préservation.** Les occurrences passées et commencées sont conservées, ainsi que leur historique.
@@ -191,7 +191,7 @@ Il n'existe pas de fréquence propre à chaque séance. Les séances d'une routi
 
 - **Ancrage de la nouvelle répétition (D-666).** Elle part de la date d'activation du palier.
 - **Exception devenue incompatible (D-666).** Elle est conservée et signalée ; l'utilisateur la traite.
-- **Rang de rotation (D-666).** Le rang de la rotation « x fois sur n » continue après le changement.
+- **Rang de rotation (D-666).** Le rang de la grille des séances continue après un changement de répétition ; une nouvelle grille de palier repart de sa première position.
 
 ## 8. Séance de référence et paliers (D-653)
 
