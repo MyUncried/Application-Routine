@@ -917,6 +917,14 @@ export function useCircuitCardsReveal(
   const naturalHeight = useSharedValue(0);
   /** t-depli (06/11/2026) : 1 pendant un déploiement parti sans mesure — la liste est vue fermée (progression 0). */
   const blind = useSharedValue(0);
+  /**
+   * Tiroir, recette iPhone du 08/12/2026 (« La fermeture fonctionne, l'ouverture pas du tout » ; traces Metro : contenu mesuré 291 hors
+   * du flux, puis 5 dès sa remise dans la zone encore fermée, jusqu'à +857 ms) : remis dans le flux d'une zone bornée, le contenu (options
+   * natives) se mesure à la hauteur disponible, presque nulle — contenu tassé, zone bloquée puis ouverte d'un coup. À l'ouverture, le
+   * contenu reste donc hors du flux pendant tout le mouvement ; la zone tient sa hauteur (`minHeight`, part de la hauteur naturelle) et
+   * la garde jusqu'au retour du contenu dans le flux, à la fin. 1 : hauteur tenue.
+   */
+  const holding = useSharedValue(0);
   const previous = useRef(collapsed);
   /** Contre-recette n° 5 : hauteur naturelle du contenu connue du fil JS (dernière mesure). */
   const naturalRef = useRef(0);
@@ -966,7 +974,10 @@ export function useCircuitCardsReveal(
             start();
           }
         : null;
-      if (!isBlind) setWaiting(false);
+      // Tiroir : à l'ouverture, le contenu reste hors du flux jusqu'à la fin du mouvement (`holding`).
+      const drawerOpening = drawer && !collapsed && duration > 0;
+      if (drawerOpening) holding.set(1);
+      if (!isBlind && !drawerOpening) setWaiting(false);
       progress.set(
         withTiming(collapsed ? 0 : 1, { duration, easing: CIRCUIT_REVEAL_EASING }, (finished) => {
           if (finished === true) scheduleOnRN(finish, collapsed);
@@ -985,7 +996,11 @@ export function useCircuitCardsReveal(
     }
     pendingStartRef.current = null;
     start();
-  }, [blind, collapsed, drawer, measuresContent, progress, reduceMotion]);
+  }, [blind, collapsed, drawer, holding, measuresContent, progress, reduceMotion]);
+  // Tiroir : le contenu est revenu dans le flux (rendu validé) — la zone ne tient plus sa hauteur.
+  useEffect(() => {
+    if (!waiting) holding.set(0);
+  }, [holding, waiting]);
   const animatedStyle = useAnimatedStyle(() => {
     // t-depli : à l'aveugle, la liste reste vue fermée (aucune marge ni hauteur ne bouge avant la mesure).
     const shown = blind.value === 1 ? 0 : progress.value;
@@ -994,6 +1009,7 @@ export function useCircuitCardsReveal(
       marginTop: (shown - 1) * gap,
       marginBottom: -shown * bottomOverlap,
       maxHeight: circuitRevealMaxHeight(shown, naturalHeight.value, measuresContent),
+      ...(drawer ? { minHeight: holding.value === 1 ? Math.min(shown, 1) * naturalHeight.value : 0 } : null),
     };
   });
   // Tiroir (08/12/2026) : le contenu suit le bord bas de la zone qui s'ouvre ou se referme.

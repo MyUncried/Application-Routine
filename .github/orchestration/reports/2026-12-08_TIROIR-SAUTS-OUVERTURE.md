@@ -81,3 +81,33 @@ Voir le commit qui contient ce rapport (`git log`) ; branche poussée sur la PR 
 ### Hypothèse non démontrée
 
 Le lien entre ces rendus à chaque image et les sauts est déduit de la vidéo et du code ; aucun profilage n'a été fait sur l'iPhone. D'autres rendus pendant le mouvement (Circuit, écran) restent possibles s'ils persistent.
+
+## Complément 2 — même jour : « J'ai fermé ou ouvert l'application. La fermeture fonctionne, l'ouverture pas du tout »
+
+### Constats
+
+- Vidéo `ScreenRecording_12-08-2026_14-54-22` (60 i/s) : fermeture continue ; à l'ouverture, la zone alterne ouverte / fermée toutes les 2 à 3 images, contenu tassé puis étiré.
+- Trace temporaire dans Metro (non committée, retirée), une ouverture puis une fermeture sur l'iPhone :
+  - contenu mesuré 291 hors du flux (+139 ms), départ par stabilité (+245 ms) ;
+  - dès sa remise dans le flux de la zone encore fermée, le contenu se mesure à 5, puis 1 (+279 à +857 ms). Les options natives prennent la hauteur disponible, presque nulle. La zone reste donc à 0–5 points, puis passe d'un coup à 217–291 (+881 ms) ;
+  - fermeture : la zone décroît régulièrement de 291 à 0.
+- **Cause** : le correctif précédent (départ sur une hauteur stable) remettait le contenu dans le flux au départ du mouvement ; dans une zone bornée par `maxHeight`, le contenu natif se remesurait à la place disponible.
+
+### Modification
+
+`CircuitHeader.tsx`, `useCircuitCardsReveal`, mode tiroir, ouverture seulement :
+- le contenu reste hors du flux pendant tout le mouvement ;
+- la zone tient sa hauteur par `minHeight` (progression × hauteur naturelle), jusqu'au retour du contenu dans le flux, à la fin.
+
+La fermeture et les Circuits (hors tiroir) sont inchangés.
+
+### Preuves et tests
+
+- Trace après correction (iPhone) : contenu mesuré une seule fois (291) ; la zone croît régulièrement de 0 à 291 en environ 800 ms, sans nouvelle mesure du contenu pendant le mouvement.
+- `drawerSettle.r0812`, `CircuitHeader*`, `FormatCard*`, `CompositionScreen.tdepli` : 62 / 62.
+- `npx tsc --noEmit -p .` : 0 erreur.
+
+### Restant
+
+- Le rendu visuel est à juger par Hermann sur l'iPhone.
+- La trace montre encore un rendu React de la rangée à chaque image pendant le mouvement, à l'ouverture comme à la fermeture. La fermeture reste fluide malgré ces rendus ; ils ne sont pas traités ici.
