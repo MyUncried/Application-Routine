@@ -1,6 +1,6 @@
-import { Button as SwiftUIButton, ContextMenu, Host, RNHostView } from "@expo/ui/swift-ui";
+import * as Haptics from "expo-haptics";
 import { createContext, useContext, useEffect, useId, useRef, useState, type ReactNode } from "react";
-import { Animated, Easing, InputAccessoryView, Platform, Pressable, StyleSheet, Text, View } from "react-native";
+import { ActionSheetIOS, Animated, Easing, InputAccessoryView, Platform, Pressable, StyleSheet, Text, View } from "react-native";
 
 import type { TimedOrCountedMode } from "@/domain/activities/ExecutionParameters";
 import type { KeyboardFrame } from "@/features/activities/useSheetKeyboard";
@@ -364,40 +364,37 @@ export function KeyboardAccessoryBar({
   );
   /*
    * Bouton d'unité de la distance (changement validé par Hermann le 08/12/2026) : toucher → bascule entre les deux unités du Profil ;
-   * appui long → menu contextuel natif d'iOS (`ContextMenu` d'`@expo/ui`, même intégration que les tuiles des Médias : `Host` →
-   * `ContextMenu.Trigger` → `RNHostView` → `Pressable`), dont iOS joue lui-même le retour haptique ; triangle indicateur dans le coin
-   * inférieur droit. Hors iOS : toucher seul.
+   * appui long → liste native d'iOS de toutes les unités, avec retour haptique ; triangle indicateur dans le coin inférieur droit.
+   * [Menu contextuel `ContextMenu` d'`@expo/ui` dans la barre du clavier — retiré le 08/12/2026 : l'app s'arrêtait à l'ouverture du clavier
+   * (vue SwiftUI dans l'`InputAccessoryView`) ; repli sur la feuille d'actions native (`ActionSheetIOS`), comme AD-17 pour les Médias.]
    */
   const distanceUnitControl = (fill: boolean) => {
     if (distanceUnit === null) return null;
-    const pressable = (
+    const menu = distanceUnit.menu;
+    const openMenu =
+      Platform.OS === "ios" && menu !== undefined
+        ? () => {
+            void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
+            ActionSheetIOS.showActionSheetWithOptions(
+              { options: [...menu.map((item) => item.label), strings.executionParameters.media.menuCancel], cancelButtonIndex: menu.length },
+              (index) => menu[index]?.onSelect(),
+            );
+          }
+        : undefined;
+    return (
       <Pressable
         onPress={distanceUnit.onPress}
+        onLongPress={openMenu}
         accessibilityRole="button"
         accessibilityLabel={distanceUnit.accessibilityLabel}
         accessibilityState={{ selected: true }}
         hitSlop={BAR_BUTTON_HIT_SLOP}
-        style={[fill ? styles.unitButton : styles.slot, styles.button, Platform.OS === "ios" ? { width: slotWidth, height: BAR_BUTTON_HEIGHT } : null]}
+        style={[fill ? styles.unitButton : styles.slot, styles.button]}
         testID={tid("keyboard-distance-unit")}
       >
         <Text style={[styles.label, styles.labelSelected]}>{distanceUnit.label}</Text>
-        {distanceUnit.menu !== undefined ? <View pointerEvents="none" style={styles.menuTriangle} testID={tid("keyboard-distance-unit-menu-mark")} /> : null}
+        {menu !== undefined ? <View pointerEvents="none" style={styles.menuTriangle} testID={tid("keyboard-distance-unit-menu-mark")} /> : null}
       </Pressable>
-    );
-    if (Platform.OS !== "ios" || distanceUnit.menu === undefined) return pressable;
-    return (
-      <Host style={{ width: slotWidth, height: BAR_BUTTON_HEIGHT }} testID={tid("keyboard-distance-unit-menu")}>
-        <ContextMenu>
-          <ContextMenu.Items>
-            {distanceUnit.menu.map((item) => (
-              <SwiftUIButton key={item.unit} label={item.label} onPress={item.onSelect} testID={tid(`keyboard-distance-unit-menu-${item.unit}`)} />
-            ))}
-          </ContextMenu.Items>
-          <ContextMenu.Trigger>
-            <RNHostView matchContents>{pressable}</RNHostView>
-          </ContextMenu.Trigger>
-        </ContextMenu>
-      </Host>
     );
   };
   const emptySlot = (testID: string) => (
