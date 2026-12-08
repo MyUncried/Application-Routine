@@ -28,7 +28,7 @@ Demandé et traité : points 1 à 5 du § 14 de la conception.
 
 ## Hors périmètre / restant
 
-- Matrice des paliers : proposition en revue. Écrans des phases (CE-PROG-05) et modifications des écrans existants (PROG — 13, PROG — 6, Journal, Plan, Agenda, planification) à concevoir.
+- Matrice des paliers et écrans des phases « PROG — 15 » / « PROG — 15b » : propositions en revue. modifications des écrans existants (PROG — 13, PROG — 6, Journal, Plan, Agenda, planification) à concevoir.
 - Dépendance : les lignes GPS / mesure du résultat renvoient à D-656 et suivantes, sur la branche Distance / GPS (PR #467) non fusionnée.
 
 ## Commit final et état Git

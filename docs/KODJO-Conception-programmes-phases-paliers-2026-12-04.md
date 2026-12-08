@@ -62,6 +62,7 @@
 - **Phases parallèles.** Les phases peuvent se chevaucher : leurs routines sont distinctes, il n'y a donc pas de double prescription.
 - **Fin.** Par date, ou « Terminer la phase » à la main, ce qui démarre la phase suivante si elle est « à la suite ».
 - **Décalage.** Prolonger ou décaler une phase décale les routines liées et les phases « à la suite ». Une date fixe incompatible est signalée.
+- **Affectation.** Une routine change de phase par appui long (menu natif « Phase ») ; une routine rattachée ou planifiée hors d'une phase est transversale (« Toutes les phases »). Écrans Figma « PROG — 15 » et « PROG — 15b ».
 - **Phase vide.** Une phase sans routine est permise : elle sert de repère de lecture.
 - **Duplication.** Dupliquer une phase copie ses routines de phase et leurs paliers. Les routines transversales ne sont pas dupliquées.
 - **Passage de palier au changement de phase.** Règle générique de la routine (§ 10.1), à l'étape 2.
