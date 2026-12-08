@@ -335,13 +335,19 @@ export function SheetMotionGroupMount({ children }: { children?: ReactNode }) {
 }
 
 /** Q39 : corps défilant dont la hauteur suit le contenu en glissant (transition de mise en page seule). */
-export function SheetMotionScrollView({ ref, scrollEnabled = true, ...props }: ScrollViewProps & { ref?: Ref<ScrollView> }) {
+/**
+ * Recette iPhone du 08/12/2026 (Hermann : « Paramètres avancés lorsqu'on les déplie : le contenu des lignes apparaît en décalé par
+ * rapport à l'extension de la carte, et n'apparaît pas de bas en haut ») : `transition={false}` pendant le mouvement d'un tiroir de
+ * carte (`DrawerReveal`) qu'il contient — il suit alors la hauteur de son contenu sans transition propre. Sa transition, relancée à
+ * chaque image par ce tiroir, laissait son cadre (qui découpe le contenu) en retard sur la carte, qui suit la mise en page aussitôt.
+ */
+export function SheetMotionScrollView({ ref, scrollEnabled = true, transition = true, ...props }: ScrollViewProps & { ref?: Ref<ScrollView>; transition?: boolean }) {
   const motion = useContext(SheetMotionContext);
   // Recette du 16/11/2026 (constat f) : la liste ne défile pas pendant le glisser gauche d'une carte (`swipeScrollLock`).
   const [swipeLocked, setSwipeLocked] = useState(false);
   return (
     <SwipeScrollLockContext.Provider value={setSwipeLocked}>
-      <Reanimated.ScrollView {...props} scrollEnabled={scrollEnabled && !swipeLocked} ref={ref} layout={motion.layout} />
+      <Reanimated.ScrollView {...props} scrollEnabled={scrollEnabled && !swipeLocked} ref={ref} layout={transition ? motion.layout : undefined} />
     </SwipeScrollLockContext.Provider>
   );
 }

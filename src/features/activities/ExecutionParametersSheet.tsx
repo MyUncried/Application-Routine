@@ -987,6 +987,8 @@ export function ExecutionParametersSheet({
   // Exercice libre déplié : en place, hors format (ni départ rapide, ni porteur).
   const advancedInline = inlineMode && (freeFormat || (quickFormatName === undefined && format === undefined));
   const [advancedOpen, setAdvancedOpen] = useState(false);
+  /** Tiroir des paramètres avancés en mouvement (attente de mesure comprise). */
+  const [advancedMoving, setAdvancedMoving] = useState(false);
   /**
    * Recette iPhone du 08/12/2026 (Hermann : « La même animation doit être appliquée pour les mouvements suivants : […] Déploiement et
    * repli des paramètres avancés […] ») : exercice libre déplié — paramètres avancés en tiroir, comme la carte dépliée. [Lignes posées et
@@ -1000,7 +1002,7 @@ export function ExecutionParametersSheet({
   // bien) » — `SheetMotionView drawer` retiré, tiroir de la carte (`DrawerReveal`) rétabli.]
   const advancedDrawer = (content: ReactNode): ReactNode =>
     advancedInline ? (
-      <DrawerReveal open={advancedOpen} testID="execution-sheet-advanced-drawer">
+      <DrawerReveal open={advancedOpen} onMovingChange={setAdvancedMoving} testID="execution-sheet-advanced-drawer">
         {content}
       </DrawerReveal>
     ) : (
@@ -4250,6 +4252,9 @@ export function ExecutionParametersSheet({
 
               <SheetMotionScrollView
                 ref={bodyRef}
+                // Recette iPhone du 08/12/2026 (paramètres avancés dépliés « en décalé par rapport à l'extension de la carte ») : corps
+                // sans transition propre pendant le déploiement des paramètres avancés (`SheetMotionScrollView`) ; repli inchangé.
+                transition={!(advancedMoving && advancedOpen)}
                 style={pageMode ? [styles.body, styles.pageBody] : styles.body}
                 // Recette iPhone du 26/11/2026 (après-midi), point A, Hermann : « La hauteur de la modale s'adapte au contenu : aucun espace
                 // superflu entre le dernier cadre et le bord de l'écran. » — modale : sous le dernier cadre, l'écart entre deux cadres

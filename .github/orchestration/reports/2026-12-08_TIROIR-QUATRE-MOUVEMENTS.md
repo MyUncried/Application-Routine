@@ -121,3 +121,14 @@ Classe A : le code rejoint la demande déjà consignée ci-dessus.
 - **Paramètres avancés** : retour au tiroir de la carte (`DrawerReveal`), repli comme avant. L'ouverture n'a pas changé avec l'autre mécanisme : l'hypothèse « transitions non synchronisées » est donc écartée. Cause à établir : trace temporaire `[tiroir]` posée dans Metro (non committée).
 - Test ajusté : `contre-recette du 30/10` ignore le trait de tête immobile (double du bord de ligne, pas un séparateur).
 - Tests : `ExecutionParametersSheet*`, `FreeExercise*` : 487 / 487 après ajustement ; `tsc` : 0 erreur.
+
+### Paramètres avancés, déploiement (suite)
+
+> Hermann : « Tout est ok, sauf paramètres avancés lorsqu'on les déplie. Le contenu des lignes apparaît en décalé par rapport à l'extension de la carte, et n'apparaît pas de bas en haut. »
+
+- Trace Metro (retirée) : la zone du tiroir s'ouvre régulièrement de 0 à 70 points en 800 ms, contenu mesuré une fois (70) ; le tiroir lui-même est correct.
+- Vidéo `ScreenRecording_12-08-2026_19-09-09` : la carte s'allonge d'avance, vide, puis le contenu apparaît, découpé.
+- Cause retenue (déduite, non tracée) : le corps défilant de la feuille (`SheetMotionScrollView`) a une transition de mise en page. Le tiroir change la hauteur à chaque image ; la transition repart à chaque image et le cadre du corps, qui découpe le contenu, reste en retard sur la carte de la Composition, qui suit la mise en page aussitôt.
+- Modification : pendant le déploiement des paramètres avancés seulement (`DrawerReveal onMovingChange`), le corps n'a pas de transition propre (`SheetMotionScrollView transition={false}`). Le repli est inchangé.
+- Essai abandonné (non livré) : contenu gardé monté tiroir fermé.
+- Tests : `ExecutionParametersSheet`, `drawerSettle.r0812` : 282 / 282 ; `tsc` : 0 erreur.

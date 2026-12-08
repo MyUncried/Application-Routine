@@ -15,12 +15,15 @@ import { useCircuitCardsReveal } from "@/features/sessions/CircuitHeader";
 export function DrawerReveal({
   open,
   onClosed,
+  onMovingChange,
   testID,
   children,
 }: {
   readonly open: boolean;
   /** Appelé une fois la fermeture terminée (zone démontée). */
   readonly onClosed?: () => void;
+  /** Mouvement en cours (attente de la mesure comprise) : vrai au départ, faux à la fin. */
+  readonly onMovingChange?: (moving: boolean) => void;
   readonly testID?: string;
   readonly children: ReactNode;
 }) {
@@ -38,6 +41,13 @@ export function DrawerReveal({
   useEffect(() => {
     onClosedRef.current = onClosed;
   });
+  const onMovingChangeRef = useRef(onMovingChange);
+  useEffect(() => {
+    onMovingChangeRef.current = onMovingChange;
+  });
+  useEffect(() => {
+    onMovingChangeRef.current?.(drawer.animating);
+  }, [drawer.animating]);
   const wasMountedRef = useRef(drawer.mounted);
   useEffect(() => {
     if (wasMountedRef.current && !drawer.mounted) onClosedRef.current?.();
