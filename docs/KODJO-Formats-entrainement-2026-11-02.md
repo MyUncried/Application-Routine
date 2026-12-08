@@ -167,15 +167,15 @@ Le For time n'a pas d'Incrément par tour.
 
 [Précisé le 25/11/2026 (D-604, § 9.7) : dans la modale, Séries (tableau des répétitions et pauses) ; en buy-in ou buy-out, Nombre de répétitions à la place de Séries ; ni durée maximum, ni Cadence, ni Récupération, ni Pause.]
 
-**Boucle du For time.** Un Exercice de rôle Tour peut être en Répétitions ou en Durée (par exemple « 3 tours : 20 burpees, puis 30 s de gainage » : le chrono mesure toujours la performance). **Au moins un Exercice de la boucle (Rôle Tour) reste en Répétitions** ; les buy-in et buy-out ne comptent pas (décision de Hermann du 16/11/2026, recette mp-duree-refusee : « Les mouvements en buy-in et buy out doivent être exclus de cette vérification. Il faut au moins un exercice en répétition sur les exercices en boucle. ») : le travail de la boucle ne doit pas être entièrement défini par des durées fixes. Pour le dernier Exercice en Répétitions de la boucle, l’option Durée est refusée, avec un message court ; un buy-in ou un buy-out peut toujours passer en Durée. [Remplacé le 16/11/2026 : « Au moins un Exercice de l’ensemble du Circuit reste en Répétitions, buy-in et buy-out compris : le travail du Circuit ne doit pas être entièrement défini par des durées fixes. Pour le dernier Exercice en Répétitions du Circuit, l’option Durée est désactivée, avec un message court. »] Ce contrôle s’applique aussi à la suppression, au déplacement hors du Circuit et aux autres modifications de mode. Une boucle entièrement en Durée est possible si un buy-in ou un buy-out reste en Répétitions.
+**Boucle du For time.** Un Exercice de rôle Tour peut être en Répétitions ou en Durée (par exemple « 3 tours : 20 burpees, puis 30 s de gainage » : le chrono mesure toujours la performance). **Au moins un Exercice de la boucle (Rôle Tour) reste en Répétitions** [Complété le 07/12/2026 — D-656 : ou en Distance.] ; les buy-in et buy-out ne comptent pas (décision de Hermann du 16/11/2026, recette mp-duree-refusee : « Les mouvements en buy-in et buy out doivent être exclus de cette vérification. Il faut au moins un exercice en répétition sur les exercices en boucle. ») : le travail de la boucle ne doit pas être entièrement défini par des durées fixes. Pour le dernier Exercice en Répétitions de la boucle, l’option Durée est refusée, avec un message court ; un buy-in ou un buy-out peut toujours passer en Durée. [Remplacé le 16/11/2026 : « Au moins un Exercice de l’ensemble du Circuit reste en Répétitions, buy-in et buy-out compris : le travail du Circuit ne doit pas être entièrement défini par des durées fixes. Pour le dernier Exercice en Répétitions du Circuit, l’option Durée est désactivée, avec un message court. »] Ce contrôle s’applique aussi à la suppression, au déplacement hors du Circuit et aux autres modifications de mode. Une boucle entièrement en Durée est possible si un buy-in ou un buy-out reste en Répétitions.
 
 **Données et développement.** Le champ « Passage » (Une fois / À chaque tour) devient « Rôle dans le circuit » (Buy-in / Tour / Buy-out). La règle qui réservait « Une fois » au premier ou au dernier Exercice, la limite à un seul buy-in et l'interdiction de dupliquer isolément un buy-in sont retirées : dupliquer un buy-in crée un second buy-in, exécuté une seule fois, placé juste après l'original dans la zone buy-in ; il en va de même pour un buy-out, dont la copie est placée juste après l'original dans la zone buy-out. Les règles de réordonnancement des buy-in et buy-out (§6, points 4 et suivants) sont remplacées par le découpage en zones ci-dessus.
 
-**Point ouvert, à décider séparément : la distance.** KODJO ne connaît que les Modes Répétitions et Durée. Un Mode Distance (en mètres) toucherait la saisie, l'exécution, les résultats et les records de tous les formats ; il n'est pas introduit par cette règle.
+[Décidé le 07/12/2026 — D-656 à D-664 : mode Distance, voir § 17.] **Point ouvert, à décider séparément : la distance.** KODJO ne connaît que les Modes Répétitions et Durée. Un Mode Distance (en mètres) toucherait la saisie, l'exécution, les résultats et les records de tous les formats ; il n'est pas introduit par cette règle.
 
 **Écrans :** ligne « Rôle » sur « AMRAP — Modale exercice, buy-in », « … dans un circuit », « … dans un circuit, durée à l'échec », « For time — Modale exercice, dans un circuit » et « … buy-in ou buy-out » ; Durée activable sur les modales de buy-in et buy-out et sur « For time — Modale exercice, dans un circuit », et À l'échec sur « AMRAP — Modale exercice, buy-in » ; ligne Incrément grisée sur « AMRAP — Modale exercice, buy-in », « … simple, à l'échec (Max) » et « … dans un circuit, durée à l'échec ».
 
-**AMRAP simple :** Mode Répétitions ; en Circuit, Répétitions ou Durée. Le guidage de cadence AMRAP/For time reste facultatif et sans incidence sur les durées, cibles, transitions et comptages réels.
+**AMRAP simple :** Mode Répétitions ; [Complété le 07/12/2026 — D-656 : ou Distance ; au moins un membre fixe en Répétitions ou Distance dans la boucle.] en Circuit, Répétitions ou Durée. Le guidage de cadence AMRAP/For time reste facultatif et sans incidence sur les durées, cibles, transitions et comptages réels.
 
 ## 4. Résultat
 
@@ -508,7 +508,7 @@ Le glissé à gauche sur un **Circuit replié issu d'un modèle** (Modèle d'ori
 
 ## 8. Limite connue
 
-Pas de mode Distance ni Calories pour l'instant. Leur ajout se fera par une valeur supplémentaire du Mode, qui reste exclusif car il pilote l'exécution, avec un impact limité. Les précisions descriptives (Charge, Hauteur, Distance descriptive) seront des attributs cumulables qui ne pilotent pas l'exécution.
+[Remplacé le 07/12/2026 pour la distance — D-656 : mode Distance introduit, voir § 17 ; Calories reste hors périmètre.] Pas de mode Distance ni Calories pour l'instant. Leur ajout se fera par une valeur supplémentaire du Mode, qui reste exclusif car il pilote l'exécution, avec un impact limité. Les précisions descriptives (Charge, Hauteur, Distance descriptive) seront des attributs cumulables qui ne pilotent pas l'exécution.
 
 ## 9. Application de la règle au Tabata
 
@@ -685,7 +685,7 @@ Ces règles décrivent le contenu de la modale « Paramètres d'exécution » al
 
 | Format | Réglages d'exercice (ajouts à D-604) |
 |---|---|
-| Tabata, 30/30 | Cadence ; objectif de répétitions facultatif ; s'il est renseigné, résultat (total de répétitions par exercice) saisi après l'exécution, facultatif ; sinon aucun résultat |
+| Tabata, 30/30 | [Remplacé le 07/12/2026 — D-660 : mesure du résultat sans cible, plus de ligne Mode.] Cadence ; objectif de répétitions facultatif ; s'il est renseigné, résultat (total de répétitions par exercice) saisi après l'exécution, facultatif ; sinon aucun résultat |
 | Renforcement | Valeur (répétitions ou durée selon le Mode, validation possible en Durée) ; Cadence |
 | Superset | Tableau standard par tour (identiques ou variables), charge si besoin ; Cadence ; « Récupération après le tour » vide : « — » ; validation possible en Durée |
 | Progression | Cadence ; pas de pause globale |
@@ -1046,6 +1046,8 @@ Pour un AMRAP à plusieurs blocs, le questionnaire représente la séquence des 
 
 ## 16. Inventaire Figma
 
+[Complété le 07/12/2026 — standardisation, demande de Hermann : sur « Format Progression déplié, mouvement déployé — séries variables » et « — séries identiques », le tableau des séries reprend le format de l'exercice libre (cadre arrondi et bordé, bande d'en-tête, Séries / Répétitions / Charge / Pause, poignées et suppression en séries variables, pastille du nombre de séries en séries identiques), dans les marges intérieures du mouvement ; pas de « + Ajouter une série », le nombre de séries étant porté par le format.]
+
 Fichier `G6RY5Ebhgwb4AHIOYDwwvg`, page « Prototype MVP » (`510:101`). Inventaire actualisé sur Figma le 3 novembre 2026 ; ce périmètre ne couvre pas les modifications hors du travail sur les Formats.
 
 ### 16.1 Écrans
@@ -1143,7 +1145,7 @@ Ces règles décrivent le contenu de la modale « Paramètres d'exécution » al
 
 | Format | Réglages d'exercice (ajouts à D-604) |
 |---|---|
-| Tabata, 30/30 | Cadence ; objectif de répétitions facultatif ; s'il est renseigné, résultat (total de répétitions par exercice) saisi après l'exécution, facultatif ; sinon aucun résultat |
+| Tabata, 30/30 | [Remplacé le 07/12/2026 — D-660 : mesure du résultat sans cible, plus de ligne Mode.] Cadence ; objectif de répétitions facultatif ; s'il est renseigné, résultat (total de répétitions par exercice) saisi après l'exécution, facultatif ; sinon aucun résultat |
 | Renforcement | Valeur (répétitions ou durée selon le Mode, validation possible en Durée) ; Cadence |
 | Superset | Tableau standard par tour (identiques ou variables), charge si besoin ; Cadence ; « Récupération après le tour » vide : « — » ; validation possible en Durée |
 | Progression | Cadence ; pas de pause globale |
@@ -1154,3 +1156,13 @@ Ces règles décrivent le contenu de la modale « Paramètres d'exécution » al
 **Paramètre global « Nombre de Tabata / de 30/30 / d'EMOM / de For time ».** Nombre de tours du circuit en « À la suite », nombre de cycles en « En alternance ». « Repos entre les cycles » n'apparaît que si le nombre est supérieur à 1.
 
 **Nom du Superset.** 2 mouvements : Superset ; 3 : Tri-set ; 4 et plus : Giant set. Le nom de la modale, la proposition de préfixe du nom de séance et le nom du format sur la carte du catalogue suivent la sélection.
+
+## 17. Distance et mesure GPS (07/12/2026)
+
+Décisions D-656 à D-664 ; référence : [conception](KODJO-Conception-distance-GPS-2026-12-07.md), § 5 et 6.
+
+- **Mode Distance** admis : Libre, Renforcement, Superset / Tri-set / Giant set, Progression, À l'échec, EMOM (à l'objectif), AMRAP (au moins un membre fixe en Répétitions ou Distance ; incrément signé, cible calculée d'au moins 1 m), For time (au moins un membre de rôle Tour en Répétitions ou Distance, buy-in et buy-out exclus), Death by (départ et incrément d'au moins 1 m).
+- **Tabata, 30/30, HIIT** : Durée seule ; plus de ligne Mode ni de mention « (durée) » ; ligne « Mesure du résultat » (Aucune, Nombre de répétitions, Distance parcourue), sans cible.
+- **EMOM** : un exercice en Durée porte la ligne « Mesure du résultat », sous Mode.
+- **Mesure du résultat** absente de Renforcement, Superset, Progression, À l'échec, AMRAP, For time et Death by ; une distance mesurée en résultat ne compte pas comme membre fixe.
+- **Exécution** : dans les formats à horloge propre, l'horloge reste la grande valeur ; la distance mesurée occupe la ligne secondaire, exclusive de la consigne « Appuyez… ».

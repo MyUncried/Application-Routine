@@ -37,6 +37,10 @@ Vos Séances, Mouvements, Programmes, préférences et votre historique d'exécu
 
 KODJO n'interprète pas ces informations et ne fournit aucun avis médical.
 
+### Localisation (mesure de distance)
+
+[Ajouté le 07/12/2026, tranche Distance, à valider juridiquement.] Si vous choisissez la mesure GPS pour un exercice, KODJO utilise la position de votre téléphone pendant l'effort, uniquement pour calculer la distance parcourue. Les positions ne sont **ni enregistrées, ni envoyées** à nos serveurs : seule la distance obtenue est conservée sur votre téléphone, avec vos résultats. Vous pouvez refuser ou retirer l'autorisation de localisation à tout moment ; la distance se saisit alors à la main.
+
 ### Données techniques
 
 Pour vous proposer les mises à jour de l'application, celle-ci contacte le service de mise à jour d'Expo, qui reçoit des informations techniques : plateforme, version de l'application. [À compléter selon la configuration effective : statistiques, rapports d'erreur.]

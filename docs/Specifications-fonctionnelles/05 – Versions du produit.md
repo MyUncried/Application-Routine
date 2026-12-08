@@ -139,6 +139,10 @@ Le MVP inclut jusqu’à six phases chronométrées et nommées par exercice, en
 
 - D-200 intègre directement au MVP la suppression des Étiquettes, Catégories et Zones corporelles depuis leurs modales de sélection par appui long puis confirmation ; toutes les valeurs, initiales comme personnalisées, sont concernées.
 
+### Distance et mesure GPS (07/12/2026, D-656 à D-664)
+
+Intégré au MVP : mode Distance, unités métriques et impériales, mesure GPS par exercice, mesure du résultat en Durée, exécution en arrière-plan avec GPS, annonce d'approche. Hors MVP : suivi longitudinal, records, allure comparée, tracé. Android à qualifier en début de lot. [Conception](../KODJO-Conception-distance-GPS-2026-12-07.md).
+
 ## V2 – Réutilisation avancée des séances
 
 ### Objectif

@@ -97,7 +97,7 @@ Les mêmes termes sont utilisés dans toute l’application :
 
 - `Séance` : contenu complet d’un entraînement ;
 - `Routine` : créneau portant une liste ordonnée de Séances et/ou Exercices persistants ;
-- `Exercice` : action élémentaire exécutée en mode Durée ou Répétitions, avec cible chiffrée ou À l’échec par série, avec Pause après chaque série et, en bilatéral, Pause entre les côtés éventuelle ;
+- `Exercice` : action élémentaire exécutée en mode Durée ou Répétitions, avec cible chiffrée ou À l’échec par série, avec Pause après chaque série et, en bilatéral, Pause entre les côtés éventuelle ; [Complété le 07/12/2026 — D-656 : mode Distance, troisième mode ; [conception](../KODJO-Conception-distance-GPS-2026-12-07.md).]
 - `Pause entre les côtés` : durée intrinsèque facultative d’un Exercice bilatéral, exécutée selon l’Ordre des côtés ;
 - `Récupération après exercice` : durée propre à l’Exercice, réglée dans ses paramètres et affichée dans la Composition ;
 - `Série` : répétition propre à un Exercice ;
@@ -378,7 +378,7 @@ Modale Résultat de série (8937:35362) : saisie proposée zéro, minimum zéro,
 
 ### Paramètres et brouillon d’un exercice — Modèle et terminologie
 
-Un Exercice possède un mode unique : Durée ou Répétitions, avec cible chiffrée ou À l’échec par série. Une Série est une définition subordonnée à l’Exercice, numérotée 1..N : une cible éventuelle et une Pause. Elle n’est pas une entité autonome, ni un groupe d’exercices. En bilatéral, N signifie N Séries **par côté**, avec les mêmes paramètres pour les deux côtés.
+Un Exercice possède un mode unique : Durée ou Répétitions, avec cible chiffrée ou À l’échec par série. Une Série est une définition subordonnée à l’Exercice, numérotée 1..N : une cible éventuelle et une Pause. Elle n’est pas une entité autonome, ni un groupe d’exercices. En bilatéral, N signifie N Séries **par côté**, avec les mêmes paramètres pour les deux côtés. [Complété le 07/12/2026 — D-656 : mode Distance, troisième mode ; [conception](../KODJO-Conception-distance-GPS-2026-12-07.md).]
 
 - **Condition d’arrêt** : libellé visible de la ligne `À l’échec` / `À l’objectif` ; choix commun en séries identiques, résultat dérivé non modifiable en séries variables ; le type de cible par Série reste la seule donnée (D-411, RM-248, RM-249 ; libellés D-447).
 - **Séries variables** : état explicite, indépendant de l’égalité éventuelle des valeurs.
@@ -429,7 +429,7 @@ Un **Point d’arrêt** est un élément de Composition sans écran dédié. Il 
 
 Le modèle distingue trois mesures temporelles. La **Durée synthétique des Exercices**, utilisée dans le Catalogue, développe les occurrences d’Exercices mais exclut le Compte à rebours initial et la Fin de séance ; le total affiché sous le titre du Circuit de la Composition concerne exclusivement ce Circuit (D-382). La **Durée estimée d’exécution**, utilisée pendant l’Exécution de Séance, couvre le Plan complet et inclut ces deux phases structurelles. Le **temps total écoulé** et la **Durée réelle** couvrent toutes les phases effectivement exécutées, mais excluent les Pauses déclenchées manuellement par l’utilisateur.
 
-Un **Exercice** possède un mode Durée ou Répétitions, avec une cible chiffrée ou À l’échec par Série, un nombre de Séries propre, une Pause facultative après chaque Série, dernière comprise (D-248), et, lorsqu’elle est bilatérale, une `sideRecoverySeconds` facultative entre les deux côtés. La Récupération après exercice appartient à cet Exercice et se règle dans la modale de ses paramètres. L’Exercice peut également définir un Compte à rebours propre et une Fin d’exercice propre, distincts des phases structurelles de la Séance.
+Un **Exercice** possède un mode Durée ou Répétitions, avec une cible chiffrée ou À l’échec par Série, un nombre de Séries propre, une Pause facultative après chaque Série, dernière comprise (D-248), et, lorsqu’elle est bilatérale, une `sideRecoverySeconds` facultative entre les deux côtés. La Récupération après exercice appartient à cet Exercice et se règle dans la modale de ses paramètres. L’Exercice peut également définir un Compte à rebours propre et une Fin d’exercice propre, distincts des phases structurelles de la Séance. [Complété le 07/12/2026 — D-656 : mode Distance, troisième mode ; [conception](../KODJO-Conception-distance-GPS-2026-12-07.md).]
 
 Dans l’interface de Composition, un appui long sur la carte d’une **Exercice** amorce son déplacement. L’état soulevé est transitoire et ne modifie aucune donnée ; seule la dépose à une position valide déclenche la mise à jour de la position structurelle et de l’ordre. Un toucher court conserve l’ouverture de l’Exercice en modification. Cette règle ne s’applique ni au Compte à rebours initial ni à la Fin de séance. La Récupération après exercice accompagne l’occurrence déplacée ; les Points d’arrêt ne la suivent pas et gardent leur position dans la séquence. Une dépose d’Exercice qui laisserait un Point d’arrêt à une position non autorisée (juste après le Compte à rebours, juste avant la Fin, ou consécutif à un autre Point) est appliquée : le ou les Points en cause sont retirés, sans message ; pour deux Points devenus consécutifs, le premier est conservé (D-442, qui remplace le refus de D-441 ; RM-251). Un Point d’arrêt se déplace lui-même par appui long, qui le marque visuellement comme une carte soulevée, puis glisser-déposer, vers une position autorisée, tête de Circuit comprise (D-442) ; une dépose de Point interdite est refusée sans modification (D-441). Pendant un glisser, l’approche du bord haut ou bas de la zone visible fait défiler la liste (D-442). La suppression d’un Exercice suit la même règle que son déplacement : elle est appliquée et le ou les Points en cause sont retirés, sans message (D-442, recette J6 du 22/10, qui remplace le refus doux de D-441).
 
@@ -473,7 +473,7 @@ Pause / Ajouter un arrêt ouvre uniquement le placement des Points d’arrêt, a
 
 L’Exercice possède deux formes distinctes dans le MVP T03 : la **référence autonome** du Catalogue et la **copie de Séance**. L’ajout d’une référence copie toutes ses propriétés métier applicables ; la position avant, dans ou après le Circuit appartient uniquement à la copie. Aucune modification ne se propage ensuite entre ces objets.
 
-Un Exercice accepte Durée ou Répétitions. Chaque Série porte une cible chiffrée ou À l’échec ; cette dernière ne prescrit aucun nombre. La Récupération éventuelle reste une phase chronométrée indépendante du mode.
+Un Exercice accepte Durée ou Répétitions. Chaque Série porte une cible chiffrée ou À l’échec ; cette dernière ne prescrit aucun nombre. La Récupération éventuelle reste une phase chronométrée indépendante du mode. [Complété le 07/12/2026 — D-656 : mode Distance, troisième mode ; [conception](../KODJO-Conception-distance-GPS-2026-12-07.md).]
 
 L’Exécution directe d’Exercice T03 développe uniquement le sous-ensemble autonome nécessaire aux Séries, Pauses et côtés, sans Récupération après exercice (D-208, RM-211). T04 porte l’orchestration complète des Séances, notamment les Tours du Circuit et les passages bilatéraux décrits dans le Plan d’Exécution.
 

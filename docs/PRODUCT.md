@@ -330,6 +330,10 @@ Le MVP comporte cinq destinations principales :
 
 Le composant DSF canonique de navigation est `Navigation / Bottom — 5 onglets` (`6513:20151`). Les dessins des cinq destinations ont une dimension maximale de `24 pt`, sont centrés dans leur boîte optique `32 × 32 pt` et conservent une cible tactile conforme aux règles communes.
 
+### Distance et mesure GPS (07/12/2026)
+
+Le MVP ajoute le mode Distance (1 m à 180 km, unités métriques ou impériales choisies au Profil), la mesure GPS choisie par exercice, la mesure du résultat d'un exercice en Durée (répétitions ou distance parcourue, sans cible), l'exécution en arrière-plan quand le GPS mesure, et l'annonce vocale d'approche de l'objectif. Aucun tracé ni historique de positions. D-656 à D-664 ; [conception](KODJO-Conception-distance-GPS-2026-12-07.md).
+
 ## 6. Hors périmètre du MVP
 
 - compte utilisateur distant ; [Remplacé le 17/11/2026 pour la cible Compte — décisions CPT-01 à CPT-06 de Hermann (chapitre 07, « Gestion de compte — premier lot ») : le compte, livré par le premier lot (compte et trois partages, CPT-01 révisée le 19/11/2026), est **obligatoire** ; connexion **Apple ou Google uniquement** ; backend **Supabase** sous réserve de vérification. Ce lot fait partie du MVP (CPT-07, 17/11/2026).]
