@@ -1,5 +1,5 @@
 import { createContext, useContext, useState, type ComponentProps, type ReactNode, type Ref } from "react";
-import { StyleSheet, type ScrollView, type ScrollViewProps, type ViewProps } from "react-native";
+import { StyleSheet, View, type ScrollView, type ScrollViewProps, type ViewProps } from "react-native";
 import Reanimated, {
   Easing,
   LayoutAnimationConfig,
@@ -262,7 +262,10 @@ export function SheetMotionView({
    * Recette iPhone du 08/12/2026 (Hermann, ligne « Mesure du résultat » : « la ligne de séparation […] doit être présente tout le
    * temps, se dédoubler au début (l'une reste sur place, l'autre descend) » ; au retrait, « la ligne de séparation sous "Condition
    * d'arrêt" doit rester visible tout le temps et se confondre à la fin avec celle qui remonte vers elle ») : élément posé en haut du
-   * cadre de découpe, immobile (il ne glisse pas avec le contenu), devant lui.
+   * cadre de découpe, immobile (il ne glisse pas avec le contenu), devant lui. Retours du même jour (« à aucun moment la ligne de
+   * séparation après la condition d'arrêt ne doit disparaître » ; ajout d'une série : « la ligne de séparation entre les deux dernières
+   * lignes apparaît en dernier, elle ne doit jamais disparaître (lorsque le bord bas descend, cette ligne le remplace immédiatement) ») :
+   * posé par-dessus le contenu, hors du flux (aucune hauteur ajoutée), aux bords du contenu (`bleed` déduit), sans animation propre.
    */
   fixedTop?: ReactNode;
   transition?: boolean | "row";
@@ -303,7 +306,6 @@ export function SheetMotionView({
       ]}
       testID={testID}
     >
-      {fixedTop === undefined ? null : <Reanimated.View style={styles.raised}>{fixedTop}</Reanimated.View>}
       <Reanimated.View
         entering={enter ? (drawer ? motion.drawerContentEntering : motion.contentEntering) : undefined}
         exiting={exit === "reveal" ? (drawer ? motion.drawerContentExiting : motion.contentExiting) : undefined}
@@ -312,6 +314,11 @@ export function SheetMotionView({
       >
         {children}
       </Reanimated.View>
+      {fixedTop === undefined ? null : (
+        <View pointerEvents="none" style={[styles.fixedTop, { left: bleed, right: bleed }]}>
+          {fixedTop}
+        </View>
+      )}
     </Reanimated.View>
   );
 }
@@ -345,5 +352,9 @@ const styles = StyleSheet.create({
   },
   raised: {
     zIndex: 1,
+  },
+  fixedTop: {
+    position: "absolute",
+    top: 0,
   },
 });

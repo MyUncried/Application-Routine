@@ -112,3 +112,12 @@ Classe A : le code rejoint la demande déjà consignée ci-dessus.
 - Cause probable (non tracée sur l'iPhone) : dans la feuille, les cadres et le corps suivent les changements de place par des transitions de mise en page ; le tiroir de la carte (`DrawerReveal`), qui change la hauteur à chaque image, ne leur est pas synchronisé.
 - Modification : paramètres avancés en tiroir de la feuille (`SheetMotionView drawer`), comme les lignes du tableau des séries, dont l'ajout est validé : le cadre de découpe et les voisins suivent la même transition. Le repli passe aussi par ce tiroir (même sens : bas vers haut, contenu sous la ligne « Paramètres avancés »).
 - Tests : `ExecutionParametersSheet*`, `FreeExercise*` : 487 / 487 ; `tsc` : 0 erreur.
+
+### Retours suivants (même jour)
+
+> « Mesure de résultat : à aucun moment la ligne de séparation après la condition d'arrêt ne doit disparaître. Ajout d'une série : la ligne de séparation entre les deux dernières lignes apparaît en dernier, elle ne doit jamais disparaître (lorsque le bord bas descend, cette ligne le remplace immédiatement). Paramètres avancés : l'apparition n'a pas changé, le retrait a été changé et n'est plus correct (il faut remettre le retrait comme avant, c'était bien). »
+
+- **Séparateurs** : le trait immobile (`fixedTop`) était un `Separator`, lui-même animé (cadre de 0 à 1 point sur 800 ms) : il n'apparaissait qu'à la fin. Il devient un trait simple, sans animation, posé par-dessus le contenu, hors du flux (aucune hauteur ajoutée). Même trait en tête de chaque ligne du tableau des séries (sauf ligne saisie) : le bord de la ligne glissait avec son contenu et n'arrivait qu'en dernier.
+- **Paramètres avancés** : retour au tiroir de la carte (`DrawerReveal`), repli comme avant. L'ouverture n'a pas changé avec l'autre mécanisme : l'hypothèse « transitions non synchronisées » est donc écartée. Cause à établir : trace temporaire `[tiroir]` posée dans Metro (non committée).
+- Test ajusté : `contre-recette du 30/10` ignore le trait de tête immobile (double du bord de ligne, pas un séparateur).
+- Tests : `ExecutionParametersSheet*`, `FreeExercise*` : 487 / 487 après ajustement ; `tsc` : 0 erreur.

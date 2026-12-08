@@ -174,6 +174,7 @@ import { SelectedMovementCard } from "@/features/activities/SelectedMovementCard
 import { keyboardFieldOrder, keyboardGlideProgress, rowTargetEditText, SHEET_KEYBOARD_BAR_ENABLED, useSheetKeyboard, type SheetKeyboardGlide } from "@/features/activities/useSheetKeyboard";
 import { PHASE_ROW_TEST_ID, WorkPhasesTable, type WorkPhaseCellKind } from "@/features/activities/WorkPhasesTable";
 import { ChoiceDialogCard, type ChoiceDialogChoice } from "@/features/sessions/DecisionDialog";
+import { DrawerReveal } from "@/features/sessions/DrawerReveal";
 import { INLINE_TABLE_FRAME, INLINE_TABLE_HEADER_HEIGHT, INLINE_TABLE_INSET, TABLE_ROW_SEPARATOR, tableHeadTextStyle } from "@/features/sessions/FormatTables";
 import { RECOVERY_WHEEL_VALUES, WHEEL_TOTAL_DURATION_SECONDS_MAX } from "@/features/sessions/wheelPickerMath";
 import { distanceInputText, smallestUnit, systemOfUnit, toggledUnit, type DistanceUnit, type DistanceUnitSystem } from "@/domain/activities/distance";
@@ -995,13 +996,13 @@ export function ExecutionParametersSheet({
    * la carte s'allongeait d'avance, vide, et le contenu le rejoignait ensuite. Tiroir de la feuille (`SheetMotionView drawer`), comme les
    * lignes du tableau des séries : le cadre et les voisins suivent le bord du tiroir par la même transition. [`DrawerReveal` — remplacé.]
    */
+  // [Retour de Hermann du même jour : « le retrait a été changé et n'est plus correct (il faut remettre le retrait comme avant, c'était
+  // bien) » — `SheetMotionView drawer` retiré, tiroir de la carte (`DrawerReveal`) rétabli.]
   const advancedDrawer = (content: ReactNode): ReactNode =>
     advancedInline ? (
-      advancedOpen ? (
-        <SheetMotionView drawer testID="execution-sheet-advanced-drawer">
-          {content}
-        </SheetMotionView>
-      ) : null
+      <DrawerReveal open={advancedOpen} testID="execution-sheet-advanced-drawer">
+        {content}
+      </DrawerReveal>
     ) : (
       content
     );
@@ -4407,7 +4408,8 @@ export function ExecutionParametersSheet({
                     // Recette iPhone du 08/12/2026 (« Affichage / Disparition de la ligne des résultats mesurés ») : ligne en tiroir.
                     // [Ligne posée et retirée d'un coup — remplacé.]
                     // Recette du 08/12/2026 (« la ligne de séparation […] doit être présente tout le temps ») : séparateur immobile.
-                    <SheetMotionView drawer fixedTop={<Separator />} testID="execution-sheet-result-measure-motion">
+                    <SheetMotionView drawer fixedTop={<View style={styles.separator} />} testID="execution-sheet-result-measure-motion">
+                      <Separator hidden />
                       <Row label={t.distance.resultMeasure} testID="execution-sheet-row-result-measure">
                         {resultMeasureControl()}
                       </Row>
@@ -5264,6 +5266,9 @@ function SeriesTableRow({
       exit={closing ? (index === 0 ? "none" : "hold") : "reveal"}
       // Recette iPhone du 08/12/2026 (« Ajout / suppression d'une ligne du tableau des séries ») : ligne ajoutée ou retirée en tiroir.
       drawer
+      // Recette du 08/12/2026 (« la ligne de séparation entre les deux dernières lignes […] ne doit jamais disparaître ») : trait de tête
+      // immobile (sauf ligne saisie, portée par le doigt).
+      {...(lifted ? {} : { fixedTop: <View style={[seriesRowSeparatorStyles.line, formatLook ? seriesRowSeparatorStyles.format : null]} testID={`${testID}-fixed-separator`} /> })}
       raised={lifted || active}
       clip={clip && !active}
       // La marge des lignes porte la zone tactile de la poignée (AD-28).
@@ -5979,6 +5984,11 @@ function SideOrderDropdown({
 }
 
 /** Q40 : `hidden` garde la place du séparateur, rendu transparent (groupe sélectionné). */
+const seriesRowSeparatorStyles = StyleSheet.create({
+  line: { height: 1, backgroundColor: colors.divider },
+  format: { backgroundColor: TABLE_ROW_SEPARATOR },
+});
+
 function Separator({ hidden = false, testID }: { hidden?: boolean; testID?: string }) {
   return <SheetMotionView style={[styles.separator, hidden ? styles.separatorHidden : null]} testID={testID} />;
 }

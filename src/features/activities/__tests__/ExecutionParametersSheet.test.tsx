@@ -2193,6 +2193,8 @@ describe("ExecutionParametersSheet — PRE-4 Q41 (révélation par le bas, panne
     renderSheet(params({ series: variableRows([[30, 5], [45, 10]]) }));
     const separators = screen.getByTestId("execution-sheet-variable-group", { includeHiddenElements: true }).findAll((node) => {
       if (typeof node.type !== "string") return false;
+      // Recette du 08/12/2026 : trait de tête immobile des lignes en tiroir (double du bord de la ligne, pas un séparateur).
+      if (typeof node.props.testID === "string" && node.props.testID.endsWith("-fixed-separator")) return false;
       const style = StyleSheet.flatten(node.props.style) ?? {};
       return style.height === 1 && (style.backgroundColor === colors.divider || style.backgroundColor === "transparent");
     });
