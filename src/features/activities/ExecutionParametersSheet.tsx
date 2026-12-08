@@ -205,7 +205,7 @@ import { toVerifyColors } from "@/shared/ui/toVerifyColors";
 import { useHostScreenFocused } from "@/shared/ui/useHostScreenFocused";
 import { useReduceMotion } from "@/shared/ui/useReduceMotion";
 import { MOTION_FADE_MS, MOTION_ZONE_MS } from "@/shared/ui/motion";
-import { Fade, FadeText, FadeView } from "@/shared/ui/Fade";
+import { Fade, FADE_ENTERING, FadeText, FadeView } from "@/shared/ui/Fade";
 
 /**
  * Constat C du 07/11/2026 : marge de révélation (12) réservée sous le contenu, au-dessus du clavier. Recette du 26/11/2026 (soir) : la
@@ -722,6 +722,21 @@ const STEPPER_WIDTH = 137;
 /** PRE-5 story 2.6 : libellés de la ligne déplaçable du tableau des séries (gabarits à `{n}`). */
 const SERIES_ROW_LABELS: DraggableRowLabels = { handle: t.moveHandle, row: t.row, moveUp: t.moveUp, moveDown: t.moveDown };
 const SERIES_ROW_TEST_ID = "execution-sheet-table-row";
+
+/**
+ * Recette iPhone du 08/12/2026 (Hermann : « Lors du passage de la série fixe à variable, le tableau et les colonnes du tableau
+ * s'effacent et réapparaissent. Les colonnes identiques ne doivent pas changer, le tableau doit s'étendre et se raccourcir de manière
+ * fluide, sans apparition / disparition. ») — étape de la bascule Identiques ↔ Variables de l'exercice libre déplié :
+ * - `"open"` : rendu où le tableau passe en Variables — la tête « Série 1 » apparaît en fondu à la place du nombre de séries, les
+ *   lignes 2..N sont révélées par l'agrandissement du tableau (transition de place, aucune révélation propre) ;
+ * - `"closing"` : rendu préparatoire du retour en Identiques (aucun changement visible) — il pose la sortie de chaque élément : tête
+ *   « Série 1 » en fondu, lignes 2..N et « + Ajouter une série » affichées pendant que le tableau se raccourcit (`exit="hold"`) ;
+ * - `"closed"` : rendu du retour en Identiques — le nombre de séries apparaît en fondu à la place de « Série 1 » ;
+ * - `null` : aucune bascule en cours.
+ */
+type SeriesSwitch = "open" | "closing" | "closed" | null;
+/** 08/12/2026 : tableau unique de l'exercice libre déplié — ligne des séries identiques (`null` en Variables) et étape de bascule. */
+type SeriesTablePersistence = { readonly uniformRow: ReactNode | null; readonly switching: SeriesSwitch };
 /** PRE-5 story 2.2 (AD-28), D-434 : cellule clavier de 24 (Cible, Pause, Charge), cible tactile de 36. */
 const KEYBOARD_CELL_HIT_SLOP = { top: (TABLE_ROW_HEIGHT - TABLE_CELL_HEIGHT) / 2, bottom: (TABLE_ROW_HEIGHT - TABLE_CELL_HEIGHT) / 2 };
 /** PRE-5 story 2.2 : champ de la charge commune. */
@@ -896,6 +911,12 @@ export function ExecutionParametersSheet({
   const openKey = openSurface.kind === "none" ? null : openSurface.key;
   const isOpen = (target: SheetSurface) => sameSurface(openSurface, target);
   const [isTableFolded, setIsTableFolded] = useState(false);
+  /**
+   * Recette iPhone du 08/12/2026 (Hermann : « Lors du passage de la série fixe à variable, le tableau et les colonnes du tableau
+   * s'effacent et réapparaissent. Les colonnes identiques ne doivent pas changer, le tableau doit s'étendre et se raccourcir de manière
+   * fluide, sans apparition / disparition. ») — exercice libre déplié : bascule Identiques ↔ Variables en cours (`SeriesSwitch`).
+   */
+  const [seriesSwitch, setSeriesSwitch] = useState<SeriesSwitch>(null);
   /**
    * PRE-5 story 2.8 (FR-4, FR-28) : tableau des phases replié par le chevron de l'option Avec ;
    * déployé à l'ouverture et à chaque activation. Le nombre et les phases n'en dépendent pas.
@@ -3287,8 +3308,17 @@ export function ExecutionParametersSheet({
       toggleSeriesCount();
       return;
     }
+    // Recette iPhone du 08/12/2026 (Hermann : « le tableau doit s'étendre et se raccourcir de manière fluide, sans apparition /
+    // disparition ») : exercice libre déplié, Variables → Identiques en deux temps — ce rendu prépare la sortie des lignes (voir
+    // `seriesSwitch`), le passage est appliqué par l'effet qui suit, au rendu suivant.
+    if (advancedInline && seriesType === "UNIFORM" && showVariableTable && !isTableFolded && seriesSwitch !== "closing") {
+      setSeriesSwitch("closing");
+      return;
+    }
     foldPhasesTable();
     const variable = seriesType === "VARIABLE";
+    // 08/12/2026 : Identiques → Variables — la tête « Série 1 » apparaît en fondu à la place de « Nb séries ».
+    if (advancedInline && variable) setSeriesSwitch("open");
     // PRE-5 story 2.2 (AD-27) : la saisie en cours est appliquée avant la transition.
     const base = keyboard.flush(draft);
     // Seul un passage effectif change le Brouillon et l'affichage.
@@ -3314,6 +3344,17 @@ export function ExecutionParametersSheet({
     }
     dispatchSurface({ type: "closeAll" });
   }
+  // 08/12/2026 (voir `seriesSwitch`) : retour en Identiques appliqué après le rendu préparatoire ; fin de l'ouverture en Variables.
+  // Rendu en cascade voulu : chaque étape de la bascule est un rendu distinct (sortie des éléments posée avant leur retrait).
+  /* eslint-disable react-hooks/set-state-in-effect */
+  useEffect(() => {
+    if (seriesSwitch === "closing") {
+      chooseSeriesType("UNIFORM");
+      setSeriesSwitch("closed");
+    } else if (seriesSwitch !== null) setSeriesSwitch(null);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- appliqué au seul changement de l'étape de bascule.
+  }, [seriesSwitch]);
+  /* eslint-enable react-hooks/set-state-in-effect */
 
   /**
    * Recette du 20/10 (RC-15, RC-4) : ouvre ou referme le stepper du nombre de séries (surface
@@ -3923,6 +3964,84 @@ export function ExecutionParametersSheet({
     </AnchoredPanel>
   ) : null;
 
+  /**
+   * Recette iPhone du 08/12/2026 (Hermann : « Lors du passage de la série fixe à variable, le tableau et les colonnes du tableau
+   * s'effacent et réapparaissent. Les colonnes identiques ne doivent pas changer, le tableau doit s'étendre et se raccourcir de manière
+   * fluide, sans apparition / disparition. ») — exercice libre déplié : un seul tableau des séries (`VariableTable`, `persistent`),
+   * monté au travers de la bascule Identiques ↔ Variables ; en Identiques, sa ligne est celle-ci (mêmes champs, mêmes colonnes et même
+   * croix inactive qu'avant). Seule la tête de la ligne (nombre de séries) apparaît et disparaît, en fondu.
+   * [Avant : tableau des séries identiques distinct, sous le groupe, démonté à la bascule pendant que le tableau des séries variables
+   * apparaissait en fondu — remplacé pour ce rendu.]
+   */
+  const uniformInlineTable = inlineUniformTable && advancedInline && !progressionUniformTable;
+  const uniformInlineRow = (
+    <SheetMotionView enter={false} exit="none" bleed={TABLE_ROW_INSET}>
+      <StaticTableRow
+        lead={
+          <FadeView entering={seriesSwitch === "closed" ? FADE_ENTERING : undefined}>
+            {scalarField("count", { display: String(draft.count), accessibilityLabel: t.seriesCountRow, inTable: true, testID: "execution-sheet-uniform-count" })}
+          </FadeView>
+        }
+        style={styles.formatTableRow}
+        testID="execution-sheet-uniform-table-row"
+      >
+        <View style={tableStyles.spacer} />
+        <View style={[styles.tableCellSlot, styles.figmaColumn, styles.figmaTargetSlot]}>{uniformTargetFieldOf(true)}</View>
+        <View style={styles.figmaGap} />
+        <View style={[styles.tableCellSlot, styles.figmaColumn, styles.uniformLoadSlot]}>
+          <Text style={[tableCellValueStyle, uniformLoadShown ? null : styles.tableCellUnset]} testID="execution-sheet-uniform-load">
+            {uniformLoadShown ? uniformLoadText : t.unset}
+          </Text>
+        </View>
+        <View style={styles.figmaGapAfterLoad} />
+        <View style={[styles.tableCellSlot, styles.figmaColumn]}>
+          {scalarField("pause", { display: pauseLabel(effectiveFirst.pauseSeconds), accessibilityLabel: t.pause, inTable: true, testID: "execution-sheet-pause" })}
+        </View>
+        <RemoveRowButton
+          accessibilityLabel={t.removeRow.replace("{n}", "1")}
+          closesFieldHint={t.removeRowClosesFieldHint}
+          disabled
+          active={false}
+          onPress={() => undefined}
+          testID="execution-sheet-uniform-remove"
+        />
+      </StaticTableRow>
+    </SheetMotionView>
+  );
+  const seriesTable = (persistent?: SeriesTablePersistence) => (
+    <VariableTable
+      formatLook={formatLook}
+      draft={draft}
+      mode={effective.mode}
+      withPause={tablePause || emomIntervalColumn}
+      pauseHeader={emomIntervalColumn ? t.columns.interval : undefined}
+      onRemove={handleRemove}
+      removalActive={removalEnabled(surface)}
+      fixedRows={quickProgression}
+      // Audit Figma du 07/12/2026 (exercice libre, séries variables 13531:24738) : Série | Répétitions | Charge | Pause, lignes « Série n » (poignée et croix conservées).
+      figmaColumns={advancedInline}
+      persistent={persistent}
+      onMove={(from, to) => updateInTable(moveRow(keyboard.flush(draft), from, to))}
+      onDraggingChange={(dragging) => {
+        setIsDraggingRow(dragging);
+        // Recette iPhone du 08/12/2026 (Hermann, i : « tableau de séries variables : déplacement d'une ligne : après
+        // l'appui long, l'écran bouge en même temps que la ligne, il faut que l'écran reste figé pendant le
+        // déplacement. ») : déplié en place, la liste qui porte la feuille (Composition) ne défile plus pendant le
+        // glisser — verrou existant des cartes (`SwipeScrollLockContext`), rendu au lâcher.
+        if (dragging) rowDragScrollLock.hold();
+        else rowDragScrollLock.release();
+        if (dragging) {
+          // PRE-5 story 2.2 (AD-27) : saisie appliquée avant le glisser.
+          const base = keyboard.flush(draft);
+          if (base !== draft) commitKeyboard(() => base);
+          selectTable();
+        }
+      }}
+      cell={keyboardCell}
+      activeRow={openSurface.kind === "keyboard" ? keyboardFieldRow(openSurface.field) : null}
+    />
+  );
+
   // RC-1 : bas réel de la zone de la `Modal` (coordonnées de la fenêtre), repère de la barre du clavier. Page : bas de l'écran hôte.
   const measureContainerBottom = () => {
     scrimRef.current?.measureInWindow((_x, y, _width, height) => {
@@ -4377,42 +4496,29 @@ export function ExecutionParametersSheet({
                     {/* Contre-recette iPhone du 30/10 (Hermann) : aucun séparateur entre la ligne
                         « Type de série » et son tableau déployé ; le séparateur sous le tableau
                         est celui de la ligne « Charge ». */}
-                    {showVariableTable && !isTableFolded ? (
-                      <Fade>
-                      <VariableTable
-                        formatLook={formatLook}
-                        draft={draft}
-                        mode={effective.mode}
-                        withPause={tablePause || emomIntervalColumn}
-                        pauseHeader={emomIntervalColumn ? t.columns.interval : undefined}
-                        onRemove={handleRemove}
-                        removalActive={removalEnabled(surface)}
-                        fixedRows={quickProgression}
-                        // Audit Figma du 07/12/2026 (exercice libre, séries variables 13531:24738) : Série | Répétitions | Charge | Pause, lignes « Série n » (poignée et croix conservées).
-                        figmaColumns={advancedInline}
-                        onMove={(from, to) => updateInTable(moveRow(keyboard.flush(draft), from, to))}
-                        onDraggingChange={(dragging) => {
-                          setIsDraggingRow(dragging);
-                          // Recette iPhone du 08/12/2026 (Hermann, i : « tableau de séries variables : déplacement d'une ligne : après
-                          // l'appui long, l'écran bouge en même temps que la ligne, il faut que l'écran reste figé pendant le
-                          // déplacement. ») : déplié en place, la liste qui porte la feuille (Composition) ne défile plus pendant le
-                          // glisser — verrou existant des cartes (`SwipeScrollLockContext`), rendu au lâcher.
-                          if (dragging) rowDragScrollLock.hold();
-                          else rowDragScrollLock.release();
-                          if (dragging) {
-                            // PRE-5 story 2.2 (AD-27) : saisie appliquée avant le glisser.
-                            const base = keyboard.flush(draft);
-                            if (base !== draft) commitKeyboard(() => base);
-                            selectTable();
-                          }
-                        }}
-                        cell={keyboardCell}
-                        activeRow={openSurface.kind === "keyboard" ? keyboardFieldRow(openSurface.field) : null}
-                      />
-                      </Fade>
+                    {/* Recette iPhone du 08/12/2026 (Hermann : « le tableau doit s'étendre et se raccourcir de manière fluide, sans
+                        apparition / disparition ») : exercice libre déplié — un seul tableau, en Identiques comme en Variables
+                        (`seriesTable`, `persistent`), sans fondu d'ensemble ; il s'agrandit et se raccourcit par sa transition de place. */}
+                    {advancedInline ? (
+                      (showVariableTable && !isTableFolded) || uniformInlineTable ? (
+                        seriesTable({ uniformRow: showVariableTable ? null : uniformInlineRow, switching: seriesSwitch })
+                      ) : null
+                    ) : showVariableTable && !isTableFolded ? (
+                      <Fade>{seriesTable()}</Fade>
                     ) : null}
                     {/* Audit Figma du 07/12/2026 (exercice libre, séries variables 13531:24738) : « + Ajouter une série » sous le tableau (même commande que le nombre de séries). */}
+                    {/* Recette iPhone du 08/12/2026 (Hermann : « […] se raccourcir de manière fluide, sans apparition / disparition ») :
+                        « + Ajouter une série », le message d'annulation d'un retrait et le séparateur qui les suit restent affichés au retour
+                        en Identiques pendant que le groupe se raccourcit (sortie « tiroir », `exit="hold"`) ; dans le groupe, ils sont
+                        révélés par son agrandissement au passage en Variables. [Séparateur auparavant sous le groupe, au-dessus de
+                        « Charge » — même place à l'écran.] */}
                     {advancedInline && showVariableTable && !isTableFolded ? (
+                      <SheetMotionView
+                        appear={false}
+                        transition={false}
+                        exit={seriesSwitch === "closing" ? "hold" : "reveal"}
+                        testID="execution-sheet-add-series-zone"
+                      >
                       <Pressable
                         onPress={() => updateInTable(setSeriesCount(keyboard.flush(draft), draft.count + 1))}
                         disabled={draft.inheritedSeriesCount || draft.count >= EXECUTION_BOUNDS.seriesCount.max}
@@ -4425,8 +4531,13 @@ export function ExecutionParametersSheet({
                       >
                         <Text style={[styles.addSeriesText, draft.inheritedSeriesCount ? { color: colors.disabled } : null]}>{t.addSeries}</Text>
                       </Pressable>
+                      {adjustment?.kind === "removal" ? adjustmentMessage : null}
+                      {/* Recette du 08/12/2026 (Hermann : « Remettre une ligne de séparation entre "Ajouter une série" et la ligne Charge »). */}
+                      <Separator testID="execution-sheet-add-series-divider" />
+                      </SheetMotionView>
+                    ) : adjustment?.kind === "removal" ? (
+                      adjustmentMessage
                     ) : null}
-                    {adjustment?.kind === "removal" ? adjustmentMessage : null}
                   </SheetMotionView>
 
                   {/* PRE-5 story 2.4 (FR-21) : à l'échec, la ligne de cible est masquée ; la
@@ -4439,60 +4550,11 @@ export function ExecutionParametersSheet({
                    * inversement) en fondu croisé (`CrossFadeLabel`). [Avant : deux lignes distinctes,
                    * l'une retirée, l'autre révélée par le bas (Q41).]
                    */}
-                  {inlineUniformTable && advancedInline && !progressionUniformTable ? (
-                    // Recette iPhone du 07/12/2026 (Hermann : « la position des colonnes et des valeurs doit être strictement identique entre
-                    // les deux tableaux » ; « séries identiques : le titre de la colonne doit être "Nb de séries" ») : même cadre, même en-tête,
-                    // même ligne et mêmes colonnes que le tableau des séries variables de l'exercice libre déplié.
-                    <SheetMotionView
-                      enter={false}
-                      bleed={FORMAT_TABLE_BLEED}
-                      style={[styles.formatTableFrame, styles.formatVariableFrame, formatTint !== null ? { backgroundColor: formatTint.light } : null]}
-                      testID="execution-sheet-uniform-table"
-                    >
-                      <View style={[tableStyles.header, styles.formatTableHead]}>
-                        <View style={[tableStyles.headerLead, styles.seriesLeadHead]}>
-                          <Text style={[tableStyles.columnHeader, tableHeadTextStyle, styles.seriesLeadHeadText]} numberOfLines={1} testID="execution-sheet-uniform-header-count">
-                            {t.seriesCountColumn}
-                          </Text>
-                        </View>
-                        <View style={tableStyles.spacer} />
-                        <Text style={[tableStyles.columnHeader, tableHeadTextStyle, styles.figmaHeaderText, styles.figmaTargetHeader]}>{t.columns[effective.mode ?? "REPETITIONS"]}</Text>
-                        <View style={styles.figmaGap} />
-                        <Text style={[tableStyles.columnHeader, tableHeadTextStyle, styles.figmaHeaderText]}>{t.columns.load}</Text>
-                        <View style={styles.figmaGapAfterLoad} />
-                        <Text style={[tableStyles.columnHeader, tableHeadTextStyle, styles.figmaHeaderText]}>{t.columns.pause}</Text>
-                        <View style={tableStyles.removeColumn} />
-                      </View>
-                      <SheetMotionView enter={false} bleed={TABLE_ROW_INSET}>
-                        <StaticTableRow
-                          lead={scalarField("count", { display: String(draft.count), accessibilityLabel: t.seriesCountRow, inTable: true, testID: "execution-sheet-uniform-count" })}
-                          style={styles.formatTableRow}
-                          testID="execution-sheet-uniform-table-row"
-                        >
-                          <View style={tableStyles.spacer} />
-                          <View style={[styles.tableCellSlot, styles.figmaColumn, styles.figmaTargetSlot]}>{uniformTargetFieldOf(true)}</View>
-                          <View style={styles.figmaGap} />
-                          <View style={[styles.tableCellSlot, styles.figmaColumn, styles.uniformLoadSlot]}>
-                            <Text style={[tableCellValueStyle, uniformLoadShown ? null : styles.tableCellUnset]} testID="execution-sheet-uniform-load">
-                              {uniformLoadShown ? uniformLoadText : t.unset}
-                            </Text>
-                          </View>
-                          <View style={styles.figmaGapAfterLoad} />
-                          <View style={[styles.tableCellSlot, styles.figmaColumn]}>
-                            {scalarField("pause", { display: pauseLabel(effectiveFirst.pauseSeconds), accessibilityLabel: t.pause, inTable: true, testID: "execution-sheet-pause" })}
-                          </View>
-                          <RemoveRowButton
-                            accessibilityLabel={t.removeRow.replace("{n}", "1")}
-                            closesFieldHint={t.removeRowClosesFieldHint}
-                            disabled
-                            active={false}
-                            onPress={() => undefined}
-                            testID="execution-sheet-uniform-remove"
-                          />
-                        </StaticTableRow>
-                      </SheetMotionView>
-                    </SheetMotionView>
-                  ) : inlineUniformTable ? (
+                  {/* Recette iPhone du 08/12/2026 (Hermann : « Lors du passage de la série fixe à variable, le tableau et les colonnes du
+                      tableau s'effacent et réapparaissent […] ») : exercice libre déplié — le tableau des séries identiques est le
+                      tableau unique du groupe (`seriesTable`, ligne `uniformInlineRow`). [Recette du 07/12/2026 : tableau distinct rendu
+                      ici, même cadre, même en-tête et mêmes colonnes — remplacé.] */}
+                  {uniformInlineTable ? null : inlineUniformTable ? (
                     // Hermann, 03/12/2026 : « Il n'y a pas de raison pour que l'exercice libre utilise des composants vraiment différents » —
                     // cadre, bande d'en-tête, cellules et séparateur du tableau des mouvements du format déplié. [Tableau sur mesure
                     // (`inlineUniform*` : liseré gris clair, rayon 12, en-têtes Regular 12, ligne de 40) — remplacé.]
@@ -4654,8 +4716,8 @@ export function ExecutionParametersSheet({
                       !(formatLook && showVariableTable && !isTableFolded) ? (
                         <Separator />
                       ) : null}
-                      {/* Recette du 08/12/2026 (Hermann : « Remettre une ligne de séparation entre "Ajouter une série" et la ligne Charge »). */}
-                      {advancedInline && showVariableTable && !isTableFolded ? <Separator testID="execution-sheet-add-series-divider" /> : null}
+                      {/* Recette du 08/12/2026 (Hermann : « Remettre une ligne de séparation entre "Ajouter une série" et la ligne Charge ») :
+                          séparateur rendu dans le groupe, sous « + Ajouter une série » (tableau des séries fluide, même date). */}
                       {loadRow}
                     </>
                   )}
@@ -4901,9 +4963,15 @@ function VariableTable({
   activeRow = null,
   fixedRows = false,
   figmaColumns = false,
+  persistent,
 }: {
   /** Audit Figma du 07/12/2026 (exercice libre, séries variables 13531:24738) : exercice libre déplié — en-tête « Série », lignes « Série n », Charge avant Pause. */
   figmaColumns?: boolean;
+  /**
+   * Recette iPhone du 08/12/2026 (bascule Identiques ↔ Variables fluide) : exercice libre déplié — tableau unique, monté dans les deux
+   * types de série ; `uniformRow` : ligne des séries identiques (Identiques) ou `null` (Variables). Absent : rendu antérieur inchangé.
+   */
+  persistent?: SeriesTablePersistence;
   /**
    * D-632 (Hermann, 04/12/2026) : Progression — nombre de séries commun au format : ni croix, ni déplacement de série ; colonnes
    * Répétitions, Charge, Pause. Défaut faux : rendu inchangé.
@@ -4941,79 +5009,78 @@ function VariableTable({
   const [liftedRow, setLiftedRow] = useState<number | null>(null);
   const unclipped = drag !== null || liftedRow !== null;
   const insertionGuide = (before: number) => <InsertionGuide testID={`execution-sheet-table-insertion-guide-before-${before}`} />;
-  return (
-    // Q39 : la hauteur du tableau suit les lignes en glissant. Q41 : le tableau et
-    // chaque ligne ajoutée ou retirée (N change) sont révélés par le bas, sans fondu.
-    // Recette du 19/10 (RC-5) : les lignes portent une transition de place (les autres
-    // lignes se décalent visiblement à la dépose), sauf la ligne saisie, portée par
-    // `DraggableRow` jusqu'à la fin de son insertion ; pendant le glisser et l'insertion,
-    // la découpe est levée pour que la ligne portée suive le doigt.
-    // PRE-5 story 2.6 (UX-DR3) : le cadre de découpe déborde de la marge du groupe jusqu'à
-    // `TABLE_BLOCK_SIDE_INSET` du contour (`bleed`) ; le bloc blanc le remplit.
-    <SheetMotionView
-      enter={false}
-      clip={!unclipped}
-      bleed={formatLook ? FORMAT_TABLE_BLEED : TABLE_BLOCK_BLEED}
-      style={formatLook ? [styles.formatTableFrame, styles.formatVariableFrame, formatTint !== null ? { backgroundColor: formatTint.light } : null] : [tableStyles.block, styles.tableBlock]}
-      testID="execution-sheet-table"
-    >
-      {/* E-20 : à l'apparition du tableau, ses lignes ne se révèlent pas séparément. */}
-      <SheetMotionGroupMount>
-      <View style={formatLook ? [tableStyles.header, styles.formatTableHead] : tableStyles.header} testID="execution-sheet-table-header">
-        {/* Audit Figma du 07/12/2026 (Progression 13844:24930) : Progression — en-tête « Série » au-dessus des libellés « Série n ». */}
-        {figmaColumns && !fixedRows ? (
-          // Recette iPhone du 07/12/2026 (Hermann : « remplacer le titre de colonne par "#", le centrer par rapport aux champs "Série N" »).
-          <View style={[tableStyles.headerLead, styles.seriesLeadHead]}>
+  const uniform = persistent !== undefined && persistent.uniformRow !== null;
+  const persistentSwitch = persistent?.switching;
+  const header = (
+    <View style={formatLook ? [tableStyles.header, styles.formatTableHead] : tableStyles.header} testID={uniform ? "execution-sheet-uniform-table-header" : "execution-sheet-table-header"}>
+      {/* Audit Figma du 07/12/2026 (Progression 13844:24930) : Progression — en-tête « Série » au-dessus des libellés « Série n ». */}
+      {figmaColumns && !fixedRows ? (
+        // Recette iPhone du 07/12/2026 (Hermann : « remplacer le titre de colonne par "#", le centrer par rapport aux champs "Série N" »).
+        <View style={[tableStyles.headerLead, styles.seriesLeadHead]}>
+          {persistent === undefined ? (
             <Text style={[tableStyles.columnHeader, tableHeadTextStyle, styles.seriesLeadHeadText]} numberOfLines={1} testID="execution-sheet-table-header-series">
               {t.seriesNumberColumn}
             </Text>
-          </View>
-        ) : fixedRows || figmaColumns ? (
-          <View style={[tableStyles.headerLead, { width: TABLE_LABELLED_LEAD_WIDTH, justifyContent: "center" }]}>
-            <Text style={formatLook ? [tableStyles.columnHeader, tableHeadTextStyle, { textAlign: "left" }] : [tableStyles.columnHeader, { textAlign: "left" }]} testID="execution-sheet-table-header-series">
-              {t.seriesColumn}
-            </Text>
-          </View>
-        ) : (
-          <View style={tableStyles.headerLead} />
-        )}
-        {/* PRE-5 story 2.7 : même écart d'amorce rétrécissable que les lignes. */}
-        {/* Recette iPhone du 07/11/2026 (a-emom-table, Hermann : « Les colonnes cible et charge ne sont pas distribuées
-            horizontalement à équidistance ») : sans Pause, trois espaces égaux (avant Cible, entre Cible et Charge, après Charge). */}
-        {/* Recette iPhone du 07/12/2026 (Hermann : « Décaler les colonnes Distance, Charge et Pause vers la droite (il y a de l'espace avant
-            la croix) ») : exercice libre déplié — l'espace libre passe après la colonne de tête. */}
-        <View style={withPause && !figmaColumns ? tableStyles.leadGap : tableStyles.spacer} testID="execution-sheet-table-header-lead-gap" />
-        {mode !== null ? (
-          <FadeText style={formatLook ? [tableStyles.columnHeader, tableHeadTextStyle, figmaColumns ? [styles.figmaHeaderText, styles.figmaTargetHeader] : null] : tableStyles.columnHeader}>{t.columns[mode]}</FadeText>
-        ) : (
-          <View style={tableStyles.emptyCell} />
-        )}
-        {withPause && !fixedRows && !figmaColumns ? (
-          <>
-            <View style={figmaColumns ? styles.figmaGap : tableStyles.cellGap} />
-            <Text style={formatLook ? [tableStyles.columnHeader, tableHeadTextStyle, figmaColumns ? styles.figmaColumn : null] : tableStyles.columnHeader} testID="execution-sheet-table-header-pause">
-              {pauseHeader ?? t.columns.pause}
-            </Text>
-          </>
-        ) : null}
-        {/* PRE-5 story 2.2 : colonne Charge (titre non interactif), après la Pause. PRE-7 story
-            B.2 (B10) : toujours présente, sous Avec comme sous Sans (jamais recréée au passage). */}
-        <View style={withPause ? (figmaColumns ? styles.figmaGap : tableStyles.cellGap) : tableStyles.spacer} />
-        <Text style={formatLook ? [tableStyles.columnHeader, tableHeadTextStyle, figmaColumns ? styles.figmaHeaderText : null] : tableStyles.columnHeader} testID="execution-sheet-table-header-load">
-          {t.columns.load}
-        </Text>
-        {withPause && (fixedRows || figmaColumns) ? (
-          <>
-            <View style={figmaColumns ? styles.figmaGapAfterLoad : tableStyles.cellGap} />
-            <Text style={formatLook ? [tableStyles.columnHeader, tableHeadTextStyle, figmaColumns ? styles.figmaHeaderText : null] : tableStyles.columnHeader} testID="execution-sheet-table-header-pause">
-              {pauseHeader ?? t.columns.pause}
-            </Text>
-          </>
-        ) : null}
-        {figmaColumns ? null : <View style={tableStyles.spacer} />}
-        {/* Story 3.6 : place de la colonne des croix de retrait. */}
-        <View style={tableStyles.removeColumn} />
-      </View>
+          ) : uniform ? (
+            // 08/12/2026 : titre de la colonne de tête en fondu enchaîné sur place (« Nb séries » ↔ « # »), seul titre qui change.
+            <FadeText key="count" style={[tableStyles.columnHeader, tableHeadTextStyle, styles.seriesLeadHeadText]} numberOfLines={1} testID="execution-sheet-uniform-header-count">
+              {t.seriesCountColumn}
+            </FadeText>
+          ) : (
+            <FadeText key="number" style={[tableStyles.columnHeader, tableHeadTextStyle, styles.seriesLeadHeadText]} numberOfLines={1} testID="execution-sheet-table-header-series">
+              {t.seriesNumberColumn}
+            </FadeText>
+          )}
+        </View>
+      ) : fixedRows || figmaColumns ? (
+        <View style={[tableStyles.headerLead, { width: TABLE_LABELLED_LEAD_WIDTH, justifyContent: "center" }]}>
+          <Text style={formatLook ? [tableStyles.columnHeader, tableHeadTextStyle, { textAlign: "left" }] : [tableStyles.columnHeader, { textAlign: "left" }]} testID="execution-sheet-table-header-series">
+            {t.seriesColumn}
+          </Text>
+        </View>
+      ) : (
+        <View style={tableStyles.headerLead} />
+      )}
+      {/* PRE-5 story 2.7 : même écart d'amorce rétrécissable que les lignes. */}
+      {/* Recette iPhone du 07/11/2026 (a-emom-table, Hermann : « Les colonnes cible et charge ne sont pas distribuées
+          horizontalement à équidistance ») : sans Pause, trois espaces égaux (avant Cible, entre Cible et Charge, après Charge). */}
+      {/* Recette iPhone du 07/12/2026 (Hermann : « Décaler les colonnes Distance, Charge et Pause vers la droite (il y a de l'espace avant
+          la croix) ») : exercice libre déplié — l'espace libre passe après la colonne de tête. */}
+      <View style={withPause && !figmaColumns ? tableStyles.leadGap : tableStyles.spacer} testID="execution-sheet-table-header-lead-gap" />
+      {mode !== null ? (
+        <FadeText style={formatLook ? [tableStyles.columnHeader, tableHeadTextStyle, figmaColumns ? [styles.figmaHeaderText, styles.figmaTargetHeader] : null] : tableStyles.columnHeader}>{t.columns[mode]}</FadeText>
+      ) : (
+        <View style={tableStyles.emptyCell} />
+      )}
+      {withPause && !fixedRows && !figmaColumns ? (
+        <>
+          <View style={figmaColumns ? styles.figmaGap : tableStyles.cellGap} />
+          <Text style={formatLook ? [tableStyles.columnHeader, tableHeadTextStyle, figmaColumns ? styles.figmaColumn : null] : tableStyles.columnHeader} testID="execution-sheet-table-header-pause">
+            {pauseHeader ?? t.columns.pause}
+          </Text>
+        </>
+      ) : null}
+      {/* PRE-5 story 2.2 : colonne Charge (titre non interactif), après la Pause. PRE-7 story
+          B.2 (B10) : toujours présente, sous Avec comme sous Sans (jamais recréée au passage). */}
+      <View style={withPause ? (figmaColumns ? styles.figmaGap : tableStyles.cellGap) : tableStyles.spacer} />
+      <Text style={formatLook ? [tableStyles.columnHeader, tableHeadTextStyle, figmaColumns ? styles.figmaHeaderText : null] : tableStyles.columnHeader} testID="execution-sheet-table-header-load">
+        {t.columns.load}
+      </Text>
+      {withPause && (fixedRows || figmaColumns) ? (
+        <>
+          <View style={figmaColumns ? styles.figmaGapAfterLoad : tableStyles.cellGap} />
+          <Text style={formatLook ? [tableStyles.columnHeader, tableHeadTextStyle, figmaColumns ? styles.figmaHeaderText : null] : tableStyles.columnHeader} testID="execution-sheet-table-header-pause">
+            {pauseHeader ?? t.columns.pause}
+          </Text>
+        </>
+      ) : null}
+      {figmaColumns ? null : <View style={tableStyles.spacer} />}
+      {/* Story 3.6 : place de la colonne des croix de retrait. */}
+      <View style={tableStyles.removeColumn} />
+    </View>
+  );
+  const rowNodes = (
+    <>
       {rows.map((row, index) => {
         // Identité de la ligne (AD-2), jamais son rang : sans identité (Brouillon incohérent),
         // la ligne reste affichée, mais sans champ ni croix, qui la désignent.
@@ -5043,11 +5110,62 @@ function VariableTable({
               formatLook={formatLook}
               fixedRows={fixedRows}
               figmaColumns={figmaColumns}
+              persistentSwitch={persistentSwitch}
             />
           </Fragment>
         );
       })}
       {guideBefore === rows.length ? insertionGuide(rows.length + 1) : null}
+    </>
+  );
+  if (persistent !== undefined) {
+    // Recette iPhone du 08/12/2026 (Hermann : « Lors du passage de la série fixe à variable, le tableau et les colonnes du tableau
+    // s'effacent et réapparaissent. Les colonnes identiques ne doivent pas changer, le tableau doit s'étendre et se raccourcir de
+    // manière fluide, sans apparition / disparition. ») — exercice libre déplié : un seul cadre et un seul en-tête, montés au travers
+    // de la bascule Identiques ↔ Variables ; seule la tête de colonne et de la première ligne change, en fondu enchaîné sur place.
+    // Le cadre porte sa découpe et sa transition de place (E-20) : il s'agrandit vers le bas en révélant les lignes 2..N, et se
+    // raccourcit de bas en haut en recouvrant les lignes retirées, restées affichées (`exit="hold"`, `SeriesTableRow`).
+    return (
+      <SheetMotionView
+        appear={false}
+        style={[
+          ...(formatLook ? [styles.formatTableFrame, styles.formatVariableFrame, formatTint !== null ? { backgroundColor: formatTint.light } : null] : [tableStyles.block, styles.tableBlock]),
+          unclipped ? null : styles.variableGroupClip,
+        ]}
+        testID={uniform ? "execution-sheet-uniform-table" : "execution-sheet-table"}
+      >
+        {header}
+        {uniform ? (
+          persistent.uniformRow
+        ) : (
+          // E-20 : lignes montées d'un bloc au passage en Variables, sans révélation propre (le cadre les révèle en s'agrandissant).
+          <SheetMotionGroupMount>
+            {rowNodes}
+          </SheetMotionGroupMount>
+        )}
+      </SheetMotionView>
+    );
+  }
+  return (
+    // Q39 : la hauteur du tableau suit les lignes en glissant. Q41 : le tableau et
+    // chaque ligne ajoutée ou retirée (N change) sont révélés par le bas, sans fondu.
+    // Recette du 19/10 (RC-5) : les lignes portent une transition de place (les autres
+    // lignes se décalent visiblement à la dépose), sauf la ligne saisie, portée par
+    // `DraggableRow` jusqu'à la fin de son insertion ; pendant le glisser et l'insertion,
+    // la découpe est levée pour que la ligne portée suive le doigt.
+    // PRE-5 story 2.6 (UX-DR3) : le cadre de découpe déborde de la marge du groupe jusqu'à
+    // `TABLE_BLOCK_SIDE_INSET` du contour (`bleed`) ; le bloc blanc le remplit.
+    <SheetMotionView
+      enter={false}
+      clip={!unclipped}
+      bleed={formatLook ? FORMAT_TABLE_BLEED : TABLE_BLOCK_BLEED}
+      style={formatLook ? [styles.formatTableFrame, styles.formatVariableFrame, formatTint !== null ? { backgroundColor: formatTint.light } : null] : [tableStyles.block, styles.tableBlock]}
+      testID="execution-sheet-table"
+    >
+      {/* E-20 : à l'apparition du tableau, ses lignes ne se révèlent pas séparément. */}
+      <SheetMotionGroupMount>
+      {header}
+      {rowNodes}
       </SheetMotionGroupMount>
     </SheetMotionView>
   );
@@ -5077,7 +5195,15 @@ function SeriesTableRow({
   formatLook = false,
   fixedRows = false,
   figmaColumns = false,
+  persistentSwitch,
 }: {
+  /**
+   * Recette iPhone du 08/12/2026 (bascule Identiques ↔ Variables fluide, voir `SeriesSwitch`) : ligne du tableau unique de l'exercice
+   * libre déplié — tête en fondu (« Série 1 » à la bascule) ; au retour en Identiques (`"closing"`), la première ligne est retirée sans
+   * animation propre (ses cellules sont remplacées sur place par celles, identiques, de la ligne des séries identiques ; seule sa tête
+   * disparaît en fondu), les suivantes restent affichées pendant que le tableau se raccourcit. Absent : rendu antérieur inchangé.
+   */
+  persistentSwitch?: SeriesSwitch;
   /** D-632 : Progression — ligne non déplaçable, sans croix, Charge avant Pause. */
   fixedRows?: boolean;
   /** Audit Figma du 07/12/2026 (exercice libre, séries variables 13531:24738) : « Série n », Charge avant Pause, ligne déplaçable avec sa croix. */
@@ -5107,10 +5233,12 @@ function SeriesTableRow({
 }) {
   const number = index + 1;
   const testID = `${SERIES_ROW_TEST_ID}-${number}`;
+  const closing = persistentSwitch === "closing";
   return (
     <SheetMotionView
       // RC-5 : les autres lignes se décalent visiblement ; la ligne saisie est portée par `DraggableRow`.
       transition={lifted ? false : "row"}
+      exit={closing ? (index === 0 ? "none" : "hold") : "reveal"}
       raised={lifted || active}
       clip={clip && !active}
       // La marge des lignes porte la zone tactile de la poignée (AD-28).
@@ -5131,11 +5259,17 @@ function SeriesTableRow({
         // Audit Figma du 07/12/2026 (Progression 13844:24930) : Progression (lignes figées) — « Série n », sans poignée (D-632).
         labelled={fixedRows || figmaColumns}
         handleHidden={fixedRows}
+        leadFade={persistentSwitch === undefined ? undefined : { enter: persistentSwitch === "open" && index === 0, exit: closing && index === 0 }}
         {...(formatLook ? { style: styles.formatTableRow } : {})}
       >
         {withPause && !figmaColumns ? null : <View style={tableStyles.spacer} testID={`${testID}-lead-space`} />}
         {mode !== null ? (
-          <FadeView style={[styles.tableCellSlot, figmaColumns ? [styles.figmaColumn, styles.figmaTargetSlot] : null]} testID={`${testID}-target-cell`}>
+          <FadeView
+            // 08/12/2026 : au retour en Identiques, la cible reste affichée telle quelle (remplacée sur place, ou recouverte par le tableau qui se raccourcit).
+            {...(closing ? { exiting: undefined } : null)}
+            style={[styles.tableCellSlot, figmaColumns ? [styles.figmaColumn, styles.figmaTargetSlot] : null]}
+            testID={`${testID}-target-cell`}
+          >
             {cell("rowTarget")}
           </FadeView>
         ) : (

@@ -96,6 +96,21 @@ export function revealContentExiting(values: ExitAnimationsValues): LayoutAnimat
   };
 }
 
+/**
+ * Recette iPhone du 08/12/2026 (Hermann : « Lors du passage de la série fixe à variable, le tableau et les colonnes du tableau
+ * s'effacent et réapparaissent. Les colonnes identiques ne doivent pas changer, le tableau doit s'étendre et se raccourcir de manière
+ * fluide, sans apparition / disparition. ») — sortie « tiroir » : l'élément retiré reste affiché tel quel, immobile, pendant la durée
+ * de la transition de place ; le cadre qui le contient se raccourcit (même durée, même courbe) et le recouvre de bas en haut par sa
+ * découpe.
+ */
+export function revealHoldExiting(): LayoutAnimation {
+  "worklet";
+  return {
+    initialValues: { opacity: 1 },
+    animations: { opacity: withTiming(1, SHEET_TIMING) },
+  };
+}
+
 const sheetLayout = LinearTransition.duration(SHEET_MOTION_MS)
   .easing(SHEET_MOTION_EASING)
   .reduceMotion(ReduceMotion.System);
@@ -135,6 +150,7 @@ type SheetMotion = {
   readonly clipExiting?: typeof revealClipExiting;
   readonly contentEntering?: typeof revealContentEntering;
   readonly contentExiting?: typeof revealContentExiting;
+  readonly holdExiting?: typeof revealHoldExiting;
   readonly layout?: typeof sheetLayout;
   readonly rowLayout?: typeof rowShiftLayout;
 };
@@ -145,6 +161,7 @@ const SHEET_MOTION: SheetMotion = {
   clipExiting: revealClipExiting,
   contentEntering: revealContentEntering,
   contentExiting: revealContentExiting,
+  holdExiting: revealHoldExiting,
   layout: sheetLayout,
   rowLayout: rowShiftLayout,
 };
@@ -185,6 +202,10 @@ export function useSheetMotionReduced(): boolean {
  * - `enter={false}` : pas de révélation propre à l'apparition (le parent la porte, par
  *   ex. le groupe « Séries variables » qui découpe le tableau en s'agrandissant, E-20) ;
  *   la disparition reste celle de `appear`.
+ * - `exit` (08/12/2026, tableau des séries de l'exercice libre déplié) : sortie de l'élément retiré — `"reveal"` (défaut) celle
+ *   décrite ci-dessus (aucune pour `appear={false}`) ; `"hold"` l'élément reste affiché, immobile, pendant la transition de place
+ *   (`revealHoldExiting` : son cadre, qui se raccourcit, le recouvre par sa découpe) ; `"none"` retiré sans animation propre (ses
+ *   enfants animés jouent la leur).
  * - `bleed` élargit le cadre de découpe de part et d'autre (marge négative
  *   compensée par un padding égal : aucun texte ne bouge), pour qu'un fond de
  *   sélection débordant ne soit pas rogné.
@@ -196,6 +217,7 @@ export function SheetMotionView({
   clip = true,
   bleed = 0,
   raised = false,
+  exit = "reveal",
   onLayout,
   style,
   testID,
@@ -203,6 +225,7 @@ export function SheetMotionView({
 }: {
   appear?: boolean;
   enter?: boolean;
+  exit?: "reveal" | "hold" | "none";
   transition?: boolean | "row";
   clip?: boolean;
   bleed?: number;
@@ -217,7 +240,13 @@ export function SheetMotionView({
   const layout = transition === "row" ? motion.rowLayout : transition ? motion.layout : undefined;
   if (!appear) {
     return (
-      <Reanimated.View layout={layout} onLayout={onLayout} style={[style, raised ? styles.raised : null]} testID={testID}>
+      <Reanimated.View
+        exiting={exit === "hold" ? motion.holdExiting : undefined}
+        layout={layout}
+        onLayout={onLayout}
+        style={[style, raised ? styles.raised : null]}
+        testID={testID}
+      >
         {children}
       </Reanimated.View>
     );
@@ -225,7 +254,7 @@ export function SheetMotionView({
   return (
     <Reanimated.View
       entering={enter ? motion.clipEntering : undefined}
-      exiting={motion.clipExiting}
+      exiting={exit === "reveal" ? motion.clipExiting : exit === "hold" ? motion.holdExiting : undefined}
       layout={layout}
       onLayout={onLayout}
       style={[
@@ -237,7 +266,7 @@ export function SheetMotionView({
     >
       <Reanimated.View
         entering={enter ? motion.contentEntering : undefined}
-        exiting={motion.contentExiting}
+        exiting={exit === "reveal" ? motion.contentExiting : undefined}
         style={style}
         testID={testID === undefined ? undefined : `${testID}-content`}
       >
