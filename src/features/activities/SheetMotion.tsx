@@ -1,4 +1,4 @@
-import { createContext, useContext, useState, type ComponentProps, type ReactNode, type Ref } from "react";
+import { createContext, useContext, useMemo, useState, type ComponentProps, type ReactNode, type Ref } from "react";
 import { StyleSheet, View, type ScrollView, type ScrollViewProps, type ViewProps } from "react-native";
 import Reanimated, {
   Easing,
@@ -207,6 +207,27 @@ export function SheetMotionProvider({ reduceMotion, children }: { reduceMotion: 
   );
 }
 
+/**
+ * Recette iPhone du 08/12/2026 (paramètres avancés ; Hermann : « chaque ligne semble se dévoiler de haut en bas indépendamment sur sa
+ * ligne, mais elles n'apparaissent pas de dessous la ligne Paramètres avancés » ; vidéo `ScreenRecording_12-08-2026_23-10-00`, image
+ * par image : la ligne « Cadence » coupée par son propre cadre de découpe, qui s'ouvre de haut en bas pendant le tiroir) : contenu
+ * d'un tiroir — aucune révélation propre à l'apparition de ses éléments, quel que soit le moment de leur montage ; seul le tiroir les
+ * dévoile. Sorties et transitions de place inchangées.
+ */
+export function SheetMotionWithoutEntering({ active = true, children }: { active?: boolean; children?: ReactNode }) {
+  const motion = useContext(SheetMotionContext);
+  // Recette du 08/12/2026 (Hermann : « seule la dernière ligne a un problème, la ligne de chaque côté fonctionne très bien ») : pendant
+  // le tiroir, ni entrée ni transition de place — un cadre qui suit la ligne Cadence (cadre « Cadence » de l'exercice libre, vide, au
+  // fond de la carte) glissait vers sa nouvelle place pendant 800 ms quand les lignes du dessus prenaient leur hauteur, et passait
+  // par-dessus la dernière ligne. Hors mouvement (`active` faux) : animations de la feuille inchangées.
+  const value = useMemo<SheetMotion>(() => {
+    if (!active) return motion;
+    const { clipEntering: _clip, contentEntering: _content, drawerContentEntering: _drawer, layout: _layout, rowLayout: _row, ...rest } = motion;
+    return rest;
+  }, [active, motion]);
+  return <SheetMotionContext.Provider value={value}>{children}</SheetMotionContext.Provider>;
+}
+
 /** RC-5 : vrai sous « Réduire les animations » (aucune animation transmise par le fournisseur). */
 export function useSheetMotionReduced(): boolean {
   return useContext(SheetMotionContext) === NO_MOTION;
@@ -335,13 +356,19 @@ export function SheetMotionGroupMount({ children }: { children?: ReactNode }) {
 }
 
 /** Q39 : corps défilant dont la hauteur suit le contenu en glissant (transition de mise en page seule). */
-export function SheetMotionScrollView({ ref, scrollEnabled = true, ...props }: ScrollViewProps & { ref?: Ref<ScrollView> }) {
+/**
+ * Recette iPhone du 08/12/2026 (paramètres avancés ; vidéo de diagnostic `ScreenRecording_12-08-2026_23-43-39`, zones colorées) : le
+ * bas du tiroir est coupé par un bord situé au-dessus du bas de la carte, qui ne le rejoint qu'à la fin — celui du corps défilant, dont
+ * la transition de place repart à chaque image quand la hauteur de son contenu change (il découpe son contenu). `transition={false}` :
+ * corps sans transition de place pendant le tiroir.
+ */
+export function SheetMotionScrollView({ ref, scrollEnabled = true, transition = true, ...props }: ScrollViewProps & { ref?: Ref<ScrollView>; transition?: boolean }) {
   const motion = useContext(SheetMotionContext);
   // Recette du 16/11/2026 (constat f) : la liste ne défile pas pendant le glisser gauche d'une carte (`swipeScrollLock`).
   const [swipeLocked, setSwipeLocked] = useState(false);
   return (
     <SwipeScrollLockContext.Provider value={setSwipeLocked}>
-      <Reanimated.ScrollView {...props} scrollEnabled={scrollEnabled && !swipeLocked} ref={ref} layout={motion.layout} />
+      <Reanimated.ScrollView {...props} scrollEnabled={scrollEnabled && !swipeLocked} ref={ref} layout={transition ? motion.layout : undefined} />
     </SwipeScrollLockContext.Provider>
   );
 }

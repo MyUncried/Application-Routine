@@ -1007,6 +1007,7 @@ export type CompositionScreenProps = {
  * système.
  */
 export function CompositionScreen({ sessionId = null, modal = false }: CompositionScreenProps = {}) {
+  console.log(`[tiroir] ${Date.now() % 100000} rendu écran`); // TRACE TEMPORAIRE
   const router = useRouter();
   // Recette du 25/11/2026 (Hermann : « je ne vois pas le bouton démarrer sur la modale en mode modification, pour pouvoir lancer
   // l'exécution directement de la modale ») : Démarrer enregistre d'abord les modifications éventuelles, puis lance l'exécution.
@@ -8068,8 +8069,16 @@ function CompositionActivityRow({
   // Recette iPhone du 08/12/2026 (paramètres avancés : « La cible est déjà réalisée sur d'autres objets, ne peux tu pas reprendre la
   // même solution ? ») : même règle pendant le mouvement d'un tiroir contenu dans la carte (`DrawerMotionContext`).
   const [innerDrawerMoving, setInnerDrawerMoving] = useState(false);
+  // Recette du 08/12/2026 : mouvement d'un tiroir de la carte — mesures de la carte et des blocs de la disposition gardées (voir
+  // `holdLayoutMeasures`).
+  const reportInnerDrawerMotion = useCallback((moving: boolean) => {
+    setInnerDrawerMoving(moving);
+    holdLayoutMeasures(moving);
+  }, []);
+  if (inlineExpanded) console.log(`[tiroir] ${Date.now() % 100000} rendu rangée moving=${innerDrawerMoving} carte=${inlineDrawer.animating}`); // TRACE TEMPORAIRE
   const extensionDeferred = inlineDrawer.animating || innerDrawerMoving;
   const handleExtensionLayout = (height: number) => {
+    console.log(`[tiroir] ${Date.now() % 100000} extension h=${height.toFixed(1)} différée=${inlineDrawer.animating || innerDrawerMoving}`); // TRACE TEMPORAIRE
     if (extensionDeferred) {
       extensionHeightRef.current.latest = height;
       return;
@@ -8529,7 +8538,7 @@ function CompositionActivityRow({
               (`inlineParametersOutset`), la carte d'exercice étant en retrait de 4 sur la carte de format. Retiré le même jour : la carte
               de format a désormais les bords des cartes d'exercice.] */}
           {/* D-646 (ex-D-629, Hermann, 03/12/2026) : options, champs de valeur et tableaux de l'exercice libre déplié à sa teinte. */}
-          <DrawerMotionContext.Provider value={setInnerDrawerMoving}>
+          <DrawerMotionContext.Provider value={reportInnerDrawerMotion}>
             <InlineFormatTintContext.Provider value={FREE_EXERCISE_TINT}>{inlineEditor ?? lastInlineEditorRef.current}</InlineFormatTintContext.Provider>
           </DrawerMotionContext.Provider>
         </View>
@@ -8825,6 +8834,23 @@ function sameMeasure(a: number, b: number): boolean {
 }
 
 /** Applique une mise à jour de mesure : aussitôt pendant le glisser, en transition au repos. */
+/**
+ * Recette iPhone du 08/12/2026 (paramètres avancés d'un exercice libre déplié ; trace Metro : un rendu de la rangée et de la feuille à
+ * chaque image du tiroir) — les blocs de la disposition mesurent leur cadre (`useMeasuredFrame`, `useReportedBox`) et en font un état ;
+ * pendant le tiroir, la carte grandit à chaque image, d'où un rendu par image, qui ramène la zone animée à sa valeur React (bord en
+ * retard sur le contenu). Pendant le mouvement d'un tiroir contenu dans une carte (`DrawerMotionContext`), ces mesures sont gardées
+ * (la dernière de chaque bloc) et posées à la fin du mouvement.
+ */
+const layoutMeasureHold = { count: 0, pending: new Map<object, () => void>() };
+function holdLayoutMeasures(moving: boolean): void {
+  layoutMeasureHold.count = Math.max(0, layoutMeasureHold.count + (moving ? 1 : -1));
+  console.log(`[tiroir] ${Date.now() % 100000} maintien des mesures=${layoutMeasureHold.count}`); // TRACE TEMPORAIRE
+  if (layoutMeasureHold.count > 0) return;
+  const pending = [...layoutMeasureHold.pending.values()];
+  layoutMeasureHold.pending.clear();
+  if (pending.length > 0) startTransition(() => pending.forEach((update) => update()));
+}
+
 function useMeasureUpdate(urgent: boolean): (update: () => void) => void {
   const urgentRef = useRef(urgent);
   const burstRef = useRef<MeasureBurst>({ since: 0, count: 0 });
@@ -8832,6 +8858,11 @@ function useMeasureUpdate(urgent: boolean): (update: () => void) => void {
     urgentRef.current = urgent;
   });
   return useCallback((update: () => void) => {
+    // Recette du 08/12/2026 : tiroir en mouvement — mesure gardée, posée à sa fin (`holdLayoutMeasures`).
+    if (layoutMeasureHold.count > 0) {
+      layoutMeasureHold.pending.set(burstRef, update);
+      return;
+    }
     // Recette du 10/11/2026 (c1) : rafale de mesures reportée à l'image suivante (voir `measureDelivery`).
     const delivery = measureDelivery(burstRef.current, Date.now());
     burstRef.current = delivery.burst;
@@ -9613,6 +9644,7 @@ function LayoutCircuitCard({
   context: LayoutRenderContext;
   cardsFrameY: number | null;
 }) {
+  console.log(`[tiroir] ${Date.now() % 100000} rendu carte de circuit`); // TRACE TEMPORAIRE
   const motion = useLayoutCardMotion(exercise.id, context);
   // Incident du 01/11/2026 : mesure filtrée, en transition au repos (`LAYOUT_MEASURE_TOLERANCE`).
   const [motionY, setMotionY] = useMeasuredValue(0, context.lift !== null);
@@ -10035,6 +10067,11 @@ function LayoutCircuitBlock({
   /** PRE-9 B.4c (CS-D4) : dans un Cycle, bas de l'en-tête collé du Cycle, sous lequel il colle. */
   stickBelow?: number;
 }) {
+  // eslint-disable-next-line prefer-rest-params
+  const __props = arguments[0] as Record<string, unknown>; // TRACE TEMPORAIRE
+  const __prev = useRef<Record<string, unknown> | null>(null); // TRACE TEMPORAIRE
+  console.log(`[tiroir] ${Date.now() % 100000} rendu circuit maintien=${layoutMeasureHold.count} props=${__prev.current === null ? "montage" : Object.keys(__props).filter((k) => __prev.current![k] !== __props[k]).join(",")}`); // TRACE TEMPORAIRE
+  __prev.current = __props; // TRACE TEMPORAIRE
   // Incident du 01/11/2026 : mesures filtrées, en transition au repos (`LAYOUT_MEASURE_TOLERANCE`).
   const urgent = context.lift !== null;
   const [rowHeight, setRowHeight] = useMeasuredValue(CIRCUIT_HEADER_HEIGHT, urgent);
@@ -10601,6 +10638,11 @@ function LayoutCycleBlock({
   onAnchor: (circuitId: string, y: number) => void;
   ghost?: boolean;
 }) {
+  // eslint-disable-next-line prefer-rest-params
+  const __props = arguments[0] as Record<string, unknown>; // TRACE TEMPORAIRE
+  const __prev = useRef<Record<string, unknown> | null>(null); // TRACE TEMPORAIRE
+  console.log(`[tiroir] ${Date.now() % 100000} rendu cycle maintien=${layoutMeasureHold.count} props=${__prev.current === null ? "montage" : Object.keys(__props).filter((k) => __prev.current![k] !== __props[k]).join(",")}`); // TRACE TEMPORAIRE
+  __prev.current = __props; // TRACE TEMPORAIRE
   // Incident du 01/11/2026 (« Maximum update depth exceeded » au repli d'un Circuit du Cycle) :
   // position et hauteur en un seul état, filtrées, en transition au repos (`LAYOUT_MEASURE_TOLERANCE`).
   const urgent = context.lift !== null;

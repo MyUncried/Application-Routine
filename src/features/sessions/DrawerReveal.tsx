@@ -1,4 +1,4 @@
-import { createContext, useContext, useEffect, useRef, useState, type ReactNode } from "react";
+import { createContext, useContext, useEffect, useRef, useState, type ReactElement, type ReactNode } from "react";
 import Reanimated from "react-native-reanimated";
 
 import { useCircuitCardsReveal } from "@/features/sessions/CircuitHeader";
@@ -26,12 +26,15 @@ export function DrawerReveal({
   open,
   onClosed,
   testID,
+  flowOpening = false,
   children,
 }: {
   readonly open: boolean;
   /** Appelé une fois la fermeture terminée (zone démontée). */
   readonly onClosed?: () => void;
   readonly testID?: string;
+  /** 09/12/2026 : ouverture dans le flux (`useCircuitCardsReveal`, `flowOpening`), contenu à sa hauteur mesurée pendant le mouvement. */
+  readonly flowOpening?: boolean;
   readonly children: ReactNode;
 }) {
   const lastChildrenRef = useRef<ReactNode>(children);
@@ -43,21 +46,31 @@ export function DrawerReveal({
   useEffect(() => {
     setArmed(true);
   }, []);
-  const drawer = useCircuitCardsReveal(!(open && armed), 0, 0, true, undefined, true);
+  const drawer = useCircuitCardsReveal(!(open && armed), 0, 0, true, undefined, true, flowOpening);
+  // 09/12/2026 : ouverture dans le flux — hauteur du contenu fixée à sa mesure pendant le mouvement (commandes natives non tassées).
+  const fixedHeight = flowOpening && open && drawer.animating && !drawer.waiting && drawer.measuredHeight > 0 ? drawer.measuredHeight : null;
   // Le conteneur n'est prévenu qu'aux changements (départ, fin) : aucun rendu du conteneur au montage ni au démontage d'un tiroir immobile.
+  // Rappel du conteneur lu par référence : un rappel recréé à chaque rendu ne relance aucun effet (sinon le nettoyage le prévenait, à
+  // tort, de la fin du mouvement).
   const reportMotion = useContext(DrawerMotionContext);
+  const reportMotionRef = useRef(reportMotion);
+  useEffect(() => {
+    reportMotionRef.current = reportMotion;
+  });
   const reportedRef = useRef(false);
   useEffect(() => {
     if (reportedRef.current === drawer.animating) return;
     reportedRef.current = drawer.animating;
-    reportMotion?.(drawer.animating);
-  }, [drawer.animating, reportMotion]);
+    console.log(`[tiroir] ${Date.now() % 100000} ${testID} mouvement=${drawer.animating} conteneur=${reportMotion !== null}`); // TRACE TEMPORAIRE
+    reportMotionRef.current?.(drawer.animating);
+  }, [drawer.animating]);
   useEffect(
     () => () => {
-      if (reportedRef.current) reportMotion?.(false);
+      if (reportedRef.current) reportMotionRef.current?.(false);
     },
-    [reportMotion],
+    [],
   );
+  const frozenRef = useRef<{ readonly key: string; readonly element: ReactElement } | null>(null);
   const onClosedRef = useRef(onClosed);
   useEffect(() => {
     onClosedRef.current = onClosed;
@@ -68,11 +81,29 @@ export function DrawerReveal({
     wasMountedRef.current = drawer.mounted;
   }, [drawer.mounted]);
   if (!drawer.mounted) return null;
-  return (
-    <Reanimated.View style={drawer.style} onLayout={drawer.onLayout} {...(testID !== undefined ? { testID } : {})}>
-      <Reanimated.View onLayout={drawer.onContentLayout} style={[drawer.contentStyle, drawer.contentAnimatedStyle]}>
+  /*
+   * Recette iPhone du 08/12/2026 (Hermann : « je vois […] comme un calque qui monte et descend sur la dernière ligne pendant son
+   * mouvement ») — un nouveau rendu de la zone pendant le mouvement (rendus du conteneur, image par image) renvoyait à Reanimated les
+   * valeurs de départ de sa hauteur animée ; la zone revenait un instant à sa hauteur React puis reprenait la hauteur animée : le bord
+   * du tiroir montait et descendait sur la dernière ligne. Pendant le mouvement, la zone rendue est gardée telle quelle (même élément :
+   * React ne la rend pas de nouveau) tant que l'état du tiroir ne change pas (départ, attente, fin).
+   */
+  const frameKey = `${open}|${drawer.animating}|${drawer.waiting}|${drawer.mounted}|${fixedHeight}`;
+  if (drawer.animating && frozenRef.current !== null && frozenRef.current.key === frameKey) return frozenRef.current.element;
+  const element = (
+    <Reanimated.View
+      style={[drawer.style, testID === "execution-sheet-advanced-drawer" ? { backgroundColor: "rgba(0,200,0,0.35)" } : null /* DIAGNOSTIC TEMPORAIRE : zone en vert */]}
+      onLayout={(event) => {
+        if (testID === "execution-sheet-advanced-drawer") console.log(`[tiroir] ${Date.now() % 100000} zone h=${event.nativeEvent.layout.height.toFixed(1)} animating=${drawer.animating}`); // TRACE TEMPORAIRE
+        drawer.onLayout(event);
+      }}
+      {...(testID !== undefined ? { testID } : {})}
+    >
+      <Reanimated.View onLayout={drawer.onContentLayout} style={[drawer.contentStyle, drawer.contentAnimatedStyle, fixedHeight === null ? null : { height: fixedHeight }, testID === "execution-sheet-advanced-drawer" ? { borderWidth: 2, borderColor: "blue" } : null /* DIAGNOSTIC TEMPORAIRE : contenu en bleu */]}>
         {open ? children : lastChildrenRef.current}
       </Reanimated.View>
     </Reanimated.View>
   );
+  frozenRef.current = { key: frameKey, element };
+  return element;
 }

@@ -136,6 +136,7 @@ import {
   SheetMotionProvider,
   SheetMotionScrollView,
   SheetMotionView,
+  SheetMotionWithoutEntering,
   useSheetMotionReduced,
 } from "@/features/activities/SheetMotion";
 import {
@@ -175,7 +176,7 @@ import { SelectedMovementCard } from "@/features/activities/SelectedMovementCard
 import { keyboardFieldOrder, keyboardGlideProgress, rowTargetEditText, SHEET_KEYBOARD_BAR_ENABLED, useSheetKeyboard, type SheetKeyboardGlide } from "@/features/activities/useSheetKeyboard";
 import { PHASE_ROW_TEST_ID, WorkPhasesTable, type WorkPhaseCellKind } from "@/features/activities/WorkPhasesTable";
 import { ChoiceDialogCard, type ChoiceDialogChoice } from "@/features/sessions/DecisionDialog";
-import { DrawerReveal } from "@/features/sessions/DrawerReveal";
+import { DrawerMotionContext, DrawerReveal } from "@/features/sessions/DrawerReveal";
 import { INLINE_TABLE_FRAME, INLINE_TABLE_HEADER_HEIGHT, INLINE_TABLE_INSET, TABLE_ROW_SEPARATOR, tableHeadTextStyle } from "@/features/sessions/FormatTables";
 import { RECOVERY_WHEEL_VALUES, WHEEL_TOTAL_DURATION_SECONDS_MAX } from "@/features/sessions/wheelPickerMath";
 import { distanceInputText, smallestUnit, systemOfUnit, toggledUnit, type DistanceUnit, type DistanceUnitSystem } from "@/domain/activities/distance";
@@ -869,6 +870,7 @@ export function ExecutionParametersSheet({
   quickFormatKey,
   headerTint = SHEET_HEADER_NEUTRAL,
 }: ExecutionParametersSheetProps) {
+  if (presentation === "inline") console.log(`[tiroir] ${Date.now() % 100000} rendu feuille`); // TRACE TEMPORAIRE
   const insets = useSafeAreaInsets();
   const { height: windowHeight, width: windowWidth } = useWindowDimensions();
   const [draft, setDraft] = useState<ExecutionSheetDraft>(() => {
@@ -988,6 +990,13 @@ export function ExecutionParametersSheet({
   // Exercice libre déplié : en place, hors format (ni départ rapide, ni porteur).
   const advancedInline = inlineMode && (freeFormat || (quickFormatName === undefined && format === undefined));
   const [advancedOpen, setAdvancedOpen] = useState(false);
+  // Recette du 08/12/2026 : paramètres avancés au repos (aucun tiroir en mouvement) ; faux dès le toucher, jusqu'à la fin du mouvement.
+  const [advancedStill, setAdvancedStill] = useState(true);
+  const [seenAdvancedOpen, setSeenAdvancedOpen] = useState(advancedOpen);
+  if (seenAdvancedOpen !== advancedOpen) {
+    setSeenAdvancedOpen(advancedOpen);
+    setAdvancedStill(false);
+  }
   /**
    * Recette iPhone du 08/12/2026 (Hermann : « La même animation doit être appliquée pour les mouvements suivants : […] Déploiement et
    * repli des paramètres avancés […] ») : exercice libre déplié — paramètres avancés en tiroir, comme la carte dépliée. [Lignes posées et
@@ -1001,12 +1010,16 @@ export function ExecutionParametersSheet({
   // bien) » — `SheetMotionView drawer` retiré, tiroir de la carte (`DrawerReveal`) rétabli.]
   const advancedDrawer = (content: ReactNode): ReactNode =>
     advancedInline ? (
-      <DrawerReveal open={advancedOpen} testID="execution-sheet-advanced-drawer">
+      <DrawerMotionContext.Provider value={reportAdvancedMotion}>
+      <DrawerReveal open={advancedOpen} flowOpening testID="execution-sheet-advanced-drawer">
         {/* Recette iPhone du 08/12/2026 (Hermann : « chaque ligne semble se dévoiler de haut en bas [corrigé par Hermann ; « de bas en haut » au premier message] indépendamment sur sa ligne, mais elles
             n'apparaissent pas de dessous la ligne Paramètres avancés ») : les lignes montées avec le tiroir ne jouent plus leur propre
             révélation par le bas (séparateurs, lignes) ; seul le tiroir les dévoile, d'un seul bloc. */}
-        <SheetMotionGroupMount>{content}</SheetMotionGroupMount>
+        <SheetMotionWithoutEntering active={!advancedStill}>
+          <SheetMotionGroupMount>{content}</SheetMotionGroupMount>
+        </SheetMotionWithoutEntering>
       </DrawerReveal>
+      </DrawerMotionContext.Provider>
     ) : (
       content
     );
@@ -3781,7 +3794,7 @@ export function ExecutionParametersSheet({
     <SheetMotionView
       appear={false}
       onLayout={trackFrame("cadence")}
-      style={frameStyle("cadence")}
+      style={[frameStyle("cadence"), advancedInline ? { backgroundColor: "rgba(255,0,0,0.6)" } : null /* DIAGNOSTIC TEMPORAIRE : cadre Cadence en rouge */]}
       testID="execution-sheet-frame-cadence"
     >
       {frameDivider("cadence")}
@@ -4109,10 +4122,26 @@ export function ExecutionParametersSheet({
   );
 
   // RC-1 : bas réel de la zone de la `Modal` (coordonnées de la fenêtre), repère de la barre du clavier. Page : bas de l'écran hôte.
+  /**
+   * Recette iPhone du 08/12/2026 (paramètres avancés, trace Metro : un rendu de la feuille à chaque image du tiroir, la carte n'en
+   * faisant plus) — cause : le cadre de la feuille en place mesure son bas à chaque changement de taille (`measureContainerBottom`,
+   * `setScrimBottom`), donc à chaque image du tiroir ; ces rendus, validés pendant que Reanimated anime la hauteur de la zone, la
+   * ramenaient à sa valeur React (même cause que la carte d'exercice libre). Pendant le mouvement du tiroir, la mesure attend sa fin.
+   */
+  const drawerMovingRef = useRef(false);
+  const outerDrawerMotion = useContext(DrawerMotionContext);
   const measureContainerBottom = () => {
+    if (drawerMovingRef.current) return;
     scrimRef.current?.measureInWindow((_x, y, _width, height) => {
       if (height > 0) setScrimBottom((current) => (current === y + height ? current : y + height));
     });
+  };
+  /** Tiroir des paramètres avancés : mouvement suivi ici (mesure retenue), et transmis au conteneur (carte de la Composition). */
+  const reportAdvancedMotion = (moving: boolean) => {
+    drawerMovingRef.current = moving;
+    if (!moving) setAdvancedStill(true);
+    outerDrawerMotion?.(moving);
+    if (!moving) measureContainerBottom();
   };
   // D-608 (D-573 point 5) : page « Exercice libre » — contenu posé dans l'écran hôte, sans `Modal` ni voile.
   const frame = (content: ReactNode) =>
@@ -4298,7 +4327,10 @@ export function ExecutionParametersSheet({
 
               <SheetMotionScrollView
                 ref={bodyRef}
-                style={pageMode ? [styles.body, styles.pageBody] : styles.body}
+                // Recette iPhone du 08/12/2026 : pendant le tiroir des paramètres avancés, corps sans transition de place.
+                transition={!inlineMode && advancedStill} // DIAGNOSTIC TEMPORAIRE : aucune transition du corps en place
+                // DIAGNOSTIC TEMPORAIRE : contour orange du corps défilant
+                style={pageMode ? [styles.body, styles.pageBody] : [styles.body, advancedInline ? { borderWidth: 2, borderColor: "orange" } : null]}
                 // Recette iPhone du 26/11/2026 (après-midi), point A, Hermann : « La hauteur de la modale s'adapte au contenu : aucun espace
                 // superflu entre le dernier cadre et le bord de l'écran. » — modale : sous le dernier cadre, l'écart entre deux cadres
                 // (puis la zone de l'indicateur d'accueil). [Marge basse de 24 — remplacée pour la modale ; page inchangée.]
@@ -4910,9 +4942,12 @@ export function ExecutionParametersSheet({
                     <>
                       <Separator />
                       {/* Point C du 26/11/2026 : saisie de la Cadence dans l'option Autre (plus de champ révélé sous la ligne). */}
+                      {/* DIAGNOSTIC TEMPORAIRE : ligne Cadence sur fond jaune */}
+                      <View style={advancedInline ? { backgroundColor: "rgba(255,220,0,0.6)" } : null}>
                       <Row label={t.cadence} testID="execution-sheet-row-beep">
                         {cadenceControl}
                       </Row>
+                      </View>
                     </>
                   ) : null}
                   {/* Recette du 30/11/2026 (constat d) : exercice libre — Durée de l'exercice sous la Cadence (cadre « Cadence et durée »,
