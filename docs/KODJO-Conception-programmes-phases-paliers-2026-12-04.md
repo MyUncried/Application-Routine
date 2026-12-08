@@ -133,8 +133,8 @@ Ce journal sert aussi au comptage « depuis l'activation ».
 | Réglage | Palier | Effet |
 | --- | --- | --- |
 | Mouvement : autre niveau de sa famille | Oui | ▲ ou ▼ selon l'ordre des niveaux |
-| Objectif : durée, répétitions ou distance (nature fixée par le mode ; unité de distance libre, comparaison sur la longueur exacte) | Oui | ▲ si hausse ; « À l'échec » : modifié |
 | Nombre de séries (séries identiques) | Oui | ▲ si hausse |
+| Objectif : durée, répétitions ou distance (nature fixée par le mode ; unité de distance libre, comparaison sur la longueur exacte) | Oui | ▲ si hausse ; « À l'échec » : modifié |
 | Tableau des séries variables | Oui, en bloc | modifié |
 | Charge | Oui | ▲ si hausse |
 | Pause (entre les séries) | Oui | ▼ si hausse |
