@@ -97,6 +97,30 @@ export function revealContentExiting(values: ExitAnimationsValues): LayoutAnimat
 }
 
 /**
+ * Recette iPhone du 08/12/2026 (Hermann : « La même animation doit être appliquée pour les mouvements suivants : […] Ajout / suppression
+ * d'une ligne du tableau des séries ; Affichage / Disparition de la ligne des résultats mesurés ») — même mouvement que le tiroir de la
+ * carte dépliée : le cadre de découpe s'ouvre de haut en bas (`revealClipEntering`) et le contenu sort de sous l'élément du dessus, en
+ * descendant avec le bord bas du cadre ; à la sortie, le cadre se referme de bas en haut et le contenu remonte sous l'élément du dessus.
+ * [Pour ces éléments, contenu sorti de sous la barre du dessous (`revealContentEntering`) — remplacé.]
+ */
+export function drawerContentEntering(values: EntryAnimationsValues): LayoutAnimation {
+  "worklet";
+  return {
+    initialValues: { transform: [{ translateY: -values.targetHeight }] },
+    animations: { transform: [{ translateY: withTiming(0, SHEET_TIMING) }] },
+  };
+}
+
+/** Tiroir (08/12/2026) : le contenu remonte de sa hauteur, sous l'élément du dessus, pendant que le cadre se referme. */
+export function drawerContentExiting(values: ExitAnimationsValues): LayoutAnimation {
+  "worklet";
+  return {
+    initialValues: { transform: [{ translateY: 0 }] },
+    animations: { transform: [{ translateY: withTiming(-values.currentHeight, SHEET_TIMING) }] },
+  };
+}
+
+/**
  * Recette iPhone du 08/12/2026 (Hermann : « Lors du passage de la série fixe à variable, le tableau et les colonnes du tableau
  * s'effacent et réapparaissent. Les colonnes identiques ne doivent pas changer, le tableau doit s'étendre et se raccourcir de manière
  * fluide, sans apparition / disparition. ») — sortie « tiroir » : l'élément retiré reste affiché tel quel, immobile, pendant la durée
@@ -150,6 +174,8 @@ type SheetMotion = {
   readonly clipExiting?: typeof revealClipExiting;
   readonly contentEntering?: typeof revealContentEntering;
   readonly contentExiting?: typeof revealContentExiting;
+  readonly drawerContentEntering?: typeof drawerContentEntering;
+  readonly drawerContentExiting?: typeof drawerContentExiting;
   readonly holdExiting?: typeof revealHoldExiting;
   readonly layout?: typeof sheetLayout;
   readonly rowLayout?: typeof rowShiftLayout;
@@ -161,6 +187,8 @@ const SHEET_MOTION: SheetMotion = {
   clipExiting: revealClipExiting,
   contentEntering: revealContentEntering,
   contentExiting: revealContentExiting,
+  drawerContentEntering,
+  drawerContentExiting,
   holdExiting: revealHoldExiting,
   layout: sheetLayout,
   rowLayout: rowShiftLayout,
@@ -218,6 +246,7 @@ export function SheetMotionView({
   bleed = 0,
   raised = false,
   exit = "reveal",
+  drawer = false,
   onLayout,
   style,
   testID,
@@ -226,6 +255,8 @@ export function SheetMotionView({
   appear?: boolean;
   enter?: boolean;
   exit?: "reveal" | "hold" | "none";
+  /** Tiroir (08/12/2026) : le contenu sort de sous l'élément du dessus et y rentre (au lieu de la barre du dessous). */
+  drawer?: boolean;
   transition?: boolean | "row";
   clip?: boolean;
   bleed?: number;
@@ -265,8 +296,8 @@ export function SheetMotionView({
       testID={testID}
     >
       <Reanimated.View
-        entering={enter ? motion.contentEntering : undefined}
-        exiting={exit === "reveal" ? motion.contentExiting : undefined}
+        entering={enter ? (drawer ? motion.drawerContentEntering : motion.contentEntering) : undefined}
+        exiting={exit === "reveal" ? (drawer ? motion.drawerContentExiting : motion.contentExiting) : undefined}
         style={style}
         testID={testID === undefined ? undefined : `${testID}-content`}
       >

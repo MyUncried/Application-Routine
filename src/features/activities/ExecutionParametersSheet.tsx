@@ -174,6 +174,7 @@ import { SelectedMovementCard } from "@/features/activities/SelectedMovementCard
 import { keyboardFieldOrder, keyboardGlideProgress, rowTargetEditText, SHEET_KEYBOARD_BAR_ENABLED, useSheetKeyboard, type SheetKeyboardGlide } from "@/features/activities/useSheetKeyboard";
 import { PHASE_ROW_TEST_ID, WorkPhasesTable, type WorkPhaseCellKind } from "@/features/activities/WorkPhasesTable";
 import { ChoiceDialogCard, type ChoiceDialogChoice } from "@/features/sessions/DecisionDialog";
+import { DrawerReveal } from "@/features/sessions/DrawerReveal";
 import { INLINE_TABLE_FRAME, INLINE_TABLE_HEADER_HEIGHT, INLINE_TABLE_INSET, TABLE_ROW_SEPARATOR, tableHeadTextStyle } from "@/features/sessions/FormatTables";
 import { RECOVERY_WHEEL_VALUES, WHEEL_TOTAL_DURATION_SECONDS_MAX } from "@/features/sessions/wheelPickerMath";
 import { distanceInputText, smallestUnit, systemOfUnit, toggledUnit, type DistanceUnit, type DistanceUnitSystem } from "@/domain/activities/distance";
@@ -986,6 +987,19 @@ export function ExecutionParametersSheet({
   // Exercice libre déplié : en place, hors format (ni départ rapide, ni porteur).
   const advancedInline = inlineMode && (freeFormat || (quickFormatName === undefined && format === undefined));
   const [advancedOpen, setAdvancedOpen] = useState(false);
+  /**
+   * Recette iPhone du 08/12/2026 (Hermann : « La même animation doit être appliquée pour les mouvements suivants : […] Déploiement et
+   * repli des paramètres avancés […] ») : exercice libre déplié — paramètres avancés en tiroir (`DrawerReveal`), comme la carte dépliée.
+   * [Lignes posées et retirées d'un coup — remplacé.] Hors exercice libre déplié : toujours affichés, sans tiroir (inchangé).
+   */
+  const advancedDrawer = (content: ReactNode): ReactNode =>
+    advancedInline ? (
+      <DrawerReveal open={advancedOpen} testID="execution-sheet-advanced-drawer">
+        {content}
+      </DrawerReveal>
+    ) : (
+      content
+    );
   // Hermann, 03/12/2026 : « les lignes des paramètres des mouvements ne sont pas toutes de la même hauteur, il faut standardiser.
   // Notamment les dernières lignes "de chaque côté" et "récupération" » — en place (`frameless`), le cadre d'une valeur (± / pastille)
   // n'impose plus 44 : même hauteur que les autres lignes (30 + trait).
@@ -4385,12 +4399,14 @@ export function ExecutionParametersSheet({
                     </>
                   )}
                   {resultMeasureShown ? (
-                    <>
+                    // Recette iPhone du 08/12/2026 (« Affichage / Disparition de la ligne des résultats mesurés ») : ligne en tiroir.
+                    // [Ligne posée et retirée d'un coup — remplacé.]
+                    <SheetMotionView drawer testID="execution-sheet-result-measure-motion">
                       <Separator />
                       <Row label={t.distance.resultMeasure} testID="execution-sheet-row-result-measure">
                         {resultMeasureControl()}
                       </Row>
-                    </>
+                    </SheetMotionView>
                   ) : null}
                   {formatRoleRow}
                 </SheetMotionView>
@@ -4771,7 +4787,7 @@ export function ExecutionParametersSheet({
                     </Row>
                   </View>
                 ) : null}
-                {!advancedInline || advancedOpen ? (
+                {advancedDrawer(
                 // Recette iPhone du 07/12/2026 (Hermann : « indenter De chaque côté et Cadence » ; « indenter "Pause entre les côtés" ») :
                 // exercice libre déplié — lignes des paramètres avancés en retrait de 12, Pause entre les côtés de 24.
                 indentWrap(advancedInline, <>
@@ -4848,7 +4864,7 @@ export function ExecutionParametersSheet({
 
                 {cadenceFrame}
                 </>)
-                ) : null}
+                )}
 
                 {/* PRE-9 — bloc 6 « Récupération » (ordre de Hermann du 01/11/2026, point 2 ; CE-UI-10
                     ligne 14 ; ch07 « Récupération de l'Exercice et défauts du Profil ») : seule ligne
@@ -5239,6 +5255,8 @@ function SeriesTableRow({
       // RC-5 : les autres lignes se décalent visiblement ; la ligne saisie est portée par `DraggableRow`.
       transition={lifted ? false : "row"}
       exit={closing ? (index === 0 ? "none" : "hold") : "reveal"}
+      // Recette iPhone du 08/12/2026 (« Ajout / suppression d'une ligne du tableau des séries ») : ligne ajoutée ou retirée en tiroir.
+      drawer
       raised={lifted || active}
       clip={clip && !active}
       // La marge des lignes porte la zone tactile de la poignée (AD-28).

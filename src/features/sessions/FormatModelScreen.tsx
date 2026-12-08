@@ -90,6 +90,7 @@ import { formatModelName } from "@/features/sessions/carrierPresentation";
 import { ExecutionParametersSheet } from "@/features/activities/ExecutionParametersSheet";
 import { modelTimeline } from "@/domain/sessions/formatTimeline";
 // D-641 (03/12/2026) : illustration du Déroulé extraite sans changement de rendu, partagée avec la Composition.
+import { DrawerReveal } from "@/features/sessions/DrawerReveal";
 import { TimelineFrame } from "@/features/sessions/FormatTimelineFrame";
 import { emomIntervalsOf } from "@/domain/sessions/emomIntervals";
 import { circuitOfExercise, currentLayout } from "@/domain/sessions/layoutOperations";
@@ -559,7 +560,28 @@ export function FormatModelScreen({ stage: initialStage, model: chosenModel, onC
   // D-642 (Hermann, 03/12/2026 ; Figma `13705:24401`) : déplié en place, toucher de nouveau le mouvement déployé le replie.
   const openParametersOf = (index: number) => setParametersOf((current) => (inline !== undefined && current === index ? null : index));
   // D-645 (03/12/2026) : contenu déployé sous la ligne du mouvement (feuille en place), déclaré plus bas (`parametersSheet`).
-  const inlineExpanded = (index: number): React.ReactNode | null => (parametersOf === index ? parametersSheet() : null);
+  // Recette iPhone du 08/12/2026 (Hermann : « La même animation doit être appliquée pour les mouvements suivants : Déploiement et repli
+  // des paramètres d'un mouvement […] » ; « Dans un format déplié, cliquer sur un mouvement pour faire apparaître ses paramètres, ou les
+  // cacher. ») : paramètres déployés en tiroir (`DrawerReveal`) ; un mouvement replié garde sa zone, en fermeture, jusqu'à la fin du
+  // mouvement (`closingParameters`). [Paramètres posés et retirés d'un coup — remplacé.]
+  const [seenParametersOf, setSeenParametersOf] = useState(parametersOf);
+  const [closingParameters, setClosingParameters] = useState<readonly number[]>([]);
+  if (seenParametersOf !== parametersOf) {
+    setSeenParametersOf(parametersOf);
+    const closed = seenParametersOf;
+    setClosingParameters((current) => [...current.filter((index) => index !== parametersOf && index !== closed), ...(closed !== null && closed !== parametersOf ? [closed] : [])]);
+  }
+  const inlineExpanded = (index: number): React.ReactNode | null =>
+    parametersOf === index || closingParameters.includes(index) ? (
+      <DrawerReveal
+        key={`parameters-${index}`}
+        open={parametersOf === index}
+        onClosed={() => setClosingParameters((current) => current.filter((closing) => closing !== index))}
+        testID={`format-parameters-drawer-${index}`}
+      >
+        {parametersOf === index ? parametersSheet() : null}
+      </DrawerReveal>
+    ) : null;
   /**
    * Recette iPhone du 08/12/2026 (constat e, Hermann : « Tous les formats, ajout d'un ou plusieurs mouvements : à la validation de la
    * sélection, le premier mouvement non complet doit être déplié sur la carte ») : après un ajout, déplié en place, le premier mouvement

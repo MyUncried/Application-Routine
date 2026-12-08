@@ -27,6 +27,8 @@ import {
   tableRowIdentity,
 } from "@/features/activities/ExecutionParametersSheet";
 import {
+  drawerContentEntering,
+  drawerContentExiting,
   revealClipEntering,
   revealClipExiting,
   revealContentEntering,
@@ -2032,7 +2034,8 @@ describe("ExecutionParametersSheet — PRE-4 Q40 (vitesse, sens, sélection)", (
 describe("ExecutionParametersSheet — PRE-4 Q41 (révélation par le bas, panneaux sans flèche, sélection)", () => {
   const { AccessibilityInfo } = jest.requireActual<typeof import("react-native")>("react-native");
   const SELECTED_SURFACE = "#F2F2FF";
-  const REVEAL_FUNCTIONS: readonly unknown[] = [revealClipEntering, revealClipExiting, revealContentEntering, revealContentExiting];
+  // Recette iPhone du 08/12/2026 (tiroir : lignes du tableau des séries, ligne « Résultat mesuré ») : contenu en tiroir admis.
+  const REVEAL_FUNCTIONS: readonly unknown[] = [revealClipEntering, revealClipExiting, revealContentEntering, revealContentExiting, drawerContentEntering, drawerContentExiting];
   type Instance = ReturnType<typeof screen.getByTestId>;
   const hidden = { includeHiddenElements: true } as const;
   const get = (testID: string) => screen.getByTestId(testID, hidden);
@@ -2064,6 +2067,16 @@ describe("ExecutionParametersSheet — PRE-4 Q41 (révélation par le bas, panne
       expect(JSON.stringify(animation)).not.toContain("opacity");
     }
     expect(SHEET_MOTION_MS).toBe(MOTION_ZONE_MS); // Règle générale des mouvements (06/12/2026, `motion.ts`). [Avant : 350.]
+  });
+
+  it("r0812 tiroir — lignes du tableau des séries : contenu sorti de sous l'élément du dessus, et remonté dessous à la sortie", () => {
+    const entering = { targetHeight: 42, targetWidth: 330, targetOriginX: 0, targetOriginY: 0, targetBorderRadius: 0, targetGlobalOriginX: 0, targetGlobalOriginY: 0, windowWidth: 402, windowHeight: 874 };
+    const exiting = { currentHeight: 42, currentWidth: 330, currentOriginX: 0, currentOriginY: 0, currentBorderRadius: 0, currentGlobalOriginX: 0, currentGlobalOriginY: 0, windowWidth: 402, windowHeight: 874 };
+    expect(drawerContentEntering(entering)).toEqual({ initialValues: { transform: [{ translateY: -42 }] }, animations: { transform: [{ translateY: 0 }] } });
+    expect(drawerContentExiting(exiting)).toEqual({ initialValues: { transform: [{ translateY: 0 }] }, animations: { transform: [{ translateY: -42 }] } });
+    renderSheet(params({ series: variableRows([[30, 5], [45, 10]]) }));
+    expect(propsOf("execution-sheet-table-row-2-motion")).toMatchObject({ entering: revealClipEntering, exiting: revealClipExiting });
+    expect(propsOf("execution-sheet-table-row-2-motion-content")).toMatchObject({ entering: drawerContentEntering, exiting: drawerContentExiting });
   });
 
   it("PRE4-Q41 — révélation par le bas : cadre de découpe overflow hidden (s'ouvre de 0 à sa hauteur, se referme à 0), contenu qui monte de sa hauteur et redescend ; voisines en transition de place", () => {

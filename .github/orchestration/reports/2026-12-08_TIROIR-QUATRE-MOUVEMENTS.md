@@ -1,0 +1,87 @@
+# 2026-12-08 — TIROIR-QUATRE-MOUVEMENTS
+
+## Identifiant et objectif
+
+Demande de Hermann du 08/12/2026, pendant la recette iPhone, après la validation du tiroir de la carte d'exercice libre (`2026-12-08_TIROIR-SAUTS-OUVERTURE.md`) :
+
+> « La même animation doit être appliquée pour les mouvements suivants :
+> * Déploiement et repli des paramètres d'un mouvements
+> * Déploiement et repli des paramètres avancés
+> * Ajout / suppression d'un ligne de du tableau des séries
+> * Affichage / Disparition de la ligne des résultats mesurés »
+
+Précision de Hermann : « Paramètres d'un mouvement : Dans un format déplié, cliquer sur un mouvement pour faire apparaître ses paramètres, ou les cacher. »
+
+## Branche et commit de départ
+
+`feat/distance-lot-1-socle-exercice-libre` (worktree `C:\Dev\KODJO-DISTANCE`, servi par Metro à l'iPhone), départ `61d7347f1`. PR #468, sans fusion.
+
+## Périmètre demandé / traité
+
+Les quatre mouvements cités, et seulement eux. Les autres apparitions de la feuille des paramètres gardent la révélation par le bas.
+
+## Constats
+
+- **Paramètres d'un mouvement (format déplié)** et **paramètres avancés (exercice libre déplié)** : posés et retirés d'un coup, sans animation.
+- **Lignes du tableau des séries** : révélation par le bas (`SheetMotionView`). Le contenu sortait de sous la barre du dessous ; c'est l'inverse du tiroir.
+- **Ligne « Résultat mesuré »** : posée et retirée d'un coup.
+- Contrainte technique : dans la feuille, les cadres voisins suivent les changements de place par des transitions de mise en page Reanimated (`LinearTransition`). Le proxy des animations de mise en page traite chaque mutation, celles de Reanimated comprises. Un tiroir qui change la mise en page à chaque image ferait relancer ces transitions à chaque image, et les voisins traîneraient derrière le bord du tiroir. Pour les deux éléments placés entre de tels voisins (lignes des séries, ligne « Résultat mesuré »), le tiroir est donc fait avec les animations de mise en page de la feuille : même durée et même courbe que la transition des voisins.
+
+## Modifications
+
+- `src/features/sessions/DrawerReveal.tsx` (nouveau) : zone en tiroir commune. Elle reprend `useCircuitCardsReveal` en mode tiroir, le mécanisme validé sur la carte d'exercice libre et la carte de format. Elle garde le dernier contenu pendant la fermeture et prévient l'appelant à la fin (`onClosed`).
+- `FormatModelScreen.tsx` : les paramètres d'un mouvement du format déplié sont en tiroir. Un mouvement replié garde sa zone jusqu'à la fin du mouvement (`closingParameters`).
+- `ExecutionParametersSheet.tsx` :
+  - paramètres avancés de l'exercice libre déplié en tiroir (`advancedDrawer`) ;
+  - lignes du tableau des séries : `SheetMotionView drawer` ;
+  - ligne « Résultat mesuré » dans un `SheetMotionView drawer`.
+- `SheetMotion.tsx` :
+  - nouvelle option `drawer` : le contenu entre depuis le haut (`drawerContentEntering`, translation de −hauteur à 0) et sort vers le haut (`drawerContentExiting`) ;
+  - le cadre de découpe s'ouvre toujours de haut en bas.
+- Test : `ExecutionParametersSheet.test.tsx`.
+  - Les fonctions de tiroir sont admises dans le contrôle « aucune opacité animée ».
+  - Nouveau test `r0812 tiroir` : sens du contenu, et lignes du tableau des séries branchées sur le tiroir.
+
+## Preuves et tests
+
+- `src/features/activities` (sans la partie formats) : 1 225 réussis. Le seul échec relevé était le contrôle Q41, mis à jour pour admettre les nouvelles fonctions de tiroir. Après correction, `ExecutionParametersSheet.test.tsx` passe à 279 / 279.
+- `src/features/sessions` : 2 132 réussis et 17 échecs, tous préexistants :
+  - 3 déjà relevés (`r7`, `CompositionScreen.test` ×2) ;
+  - 14 dans `CatalogueLifecycle.e7`, `ExerciseRecovery`, `ExerciseScreen`, `compositionDeletion`, `compositionRail` et `movementPhaseDurations.a2b`. Ces 14 ont été relancés sur le commit de départ, dans un worktree temporaire (retiré, jonction supprimée d'abord) : ils échouent aussi, 14 / 14.
+- `npx tsc --noEmit -p .` : 0 erreur.
+
+## Hypothèses non démontrées
+
+- Aucun test automatique ne joue les animations.
+- La synchronisation sur iPhone n'a pas été vérifiée : bord du tiroir et voisins, contenu natif hors du flux pendant l'ouverture.
+- Dans la carte d'exercice libre dépliée, le bas de la carte et les cartes de la Composition situées dessous suivent la mise en page de la feuille. Pour les lignes des séries et la ligne « Résultat mesuré », ce déplacement reste celui d'aujourd'hui : il n'a pas été changé.
+
+## Éléments non corrigés / hors périmètre
+
+Les autres révélations de la feuille (Côtés, Phases, tableau à l'ouverture, etc.) ne sont pas citées et restent inchangées.
+
+## Vérifications sur iPhone
+
+Vérification de mouvement faite en direct par Hermann, sans ligne au cahier (règle « pas de test visuel ») :
+
+- format déplié : toucher un mouvement, puis le toucher de nouveau ;
+- exercice libre déplié : ouvrir et fermer « Paramètres avancés » ;
+- séries variables : augmenter puis diminuer le nombre de séries, et retirer une ligne ;
+- Distance : afficher et masquer la ligne « Résultat mesuré ».
+
+Attendu : extension lente de haut en bas, contenu qui sort de sous l'élément du dessus ; repli de bas en haut, contenu qui disparaît dessous.
+
+## Synchronisation code / documentation
+
+Classe B : demande explicite de Hermann.
+
+- `docs/Specifications-fonctionnelles/12 – Architecture technique.md` § « Animations de mise en page » : complément daté ajouté, texte d'origine conservé.
+- Aucun autre document dépendant n'a été trouvé (recherche « révélation par le bas »). Les mentions restantes sont dans des artefacts PRE-4 historiques, non normatifs pour ce lot.
+
+## Fichiers modifiés
+
+`src/features/sessions/DrawerReveal.tsx`, `src/features/sessions/FormatModelScreen.tsx`, `src/features/activities/ExecutionParametersSheet.tsx`, `src/features/activities/SheetMotion.tsx`, `src/features/activities/__tests__/ExecutionParametersSheet.test.tsx`, `docs/Specifications-fonctionnelles/12 – Architecture technique.md`, ce rapport.
+
+## Commit final et état Git
+
+Voir le commit qui contient ce rapport (`git log`) ; branche poussée sur la PR #468.
