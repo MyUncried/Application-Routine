@@ -105,3 +105,10 @@ Voir le commit qui contient ce rapport (`git log`) ; branche poussée sur la PR 
 ### Synchronisation
 
 Classe A : le code rejoint la demande déjà consignée ci-dessus.
+
+### Paramètres avancés, déploiement (vidéo `ScreenRecording_12-08-2026_18-19-45`)
+
+- Lecture à 30 i/s : au toucher, la zone s'ouvre de quelques points ; puis le cadre de la carte s'allonge jusqu'à sa hauteur finale, vide, en 0,5 s environ, et le contenu (« De chaque côté », « Cadence ») descend ensuite dans cet espace. Le cadre devance le tiroir.
+- Cause probable (non tracée sur l'iPhone) : dans la feuille, les cadres et le corps suivent les changements de place par des transitions de mise en page ; le tiroir de la carte (`DrawerReveal`), qui change la hauteur à chaque image, ne leur est pas synchronisé.
+- Modification : paramètres avancés en tiroir de la feuille (`SheetMotionView drawer`), comme les lignes du tableau des séries, dont l'ajout est validé : le cadre de découpe et les voisins suivent la même transition. Le repli passe aussi par ce tiroir (même sens : bas vers haut, contenu sous la ligne « Paramètres avancés »).
+- Tests : `ExecutionParametersSheet*`, `FreeExercise*` : 487 / 487 ; `tsc` : 0 erreur.

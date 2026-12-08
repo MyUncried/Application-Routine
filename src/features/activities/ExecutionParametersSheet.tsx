@@ -174,7 +174,6 @@ import { SelectedMovementCard } from "@/features/activities/SelectedMovementCard
 import { keyboardFieldOrder, keyboardGlideProgress, rowTargetEditText, SHEET_KEYBOARD_BAR_ENABLED, useSheetKeyboard, type SheetKeyboardGlide } from "@/features/activities/useSheetKeyboard";
 import { PHASE_ROW_TEST_ID, WorkPhasesTable, type WorkPhaseCellKind } from "@/features/activities/WorkPhasesTable";
 import { ChoiceDialogCard, type ChoiceDialogChoice } from "@/features/sessions/DecisionDialog";
-import { DrawerReveal } from "@/features/sessions/DrawerReveal";
 import { INLINE_TABLE_FRAME, INLINE_TABLE_HEADER_HEIGHT, INLINE_TABLE_INSET, TABLE_ROW_SEPARATOR, tableHeadTextStyle } from "@/features/sessions/FormatTables";
 import { RECOVERY_WHEEL_VALUES, WHEEL_TOTAL_DURATION_SECONDS_MAX } from "@/features/sessions/wheelPickerMath";
 import { distanceInputText, smallestUnit, systemOfUnit, toggledUnit, type DistanceUnit, type DistanceUnitSystem } from "@/domain/activities/distance";
@@ -989,14 +988,20 @@ export function ExecutionParametersSheet({
   const [advancedOpen, setAdvancedOpen] = useState(false);
   /**
    * Recette iPhone du 08/12/2026 (Hermann : « La même animation doit être appliquée pour les mouvements suivants : […] Déploiement et
-   * repli des paramètres avancés […] ») : exercice libre déplié — paramètres avancés en tiroir (`DrawerReveal`), comme la carte dépliée.
-   * [Lignes posées et retirées d'un coup — remplacé.] Hors exercice libre déplié : toujours affichés, sans tiroir (inchangé).
+   * repli des paramètres avancés […] ») : exercice libre déplié — paramètres avancés en tiroir, comme la carte dépliée. [Lignes posées et
+   * retirées d'un coup — remplacé.] Hors exercice libre déplié : toujours affichés, sans tiroir (inchangé).
+   * Recette iPhone du 08/12/2026 (Hermann : « Paramètres avancés : ok pour le repli, pas pour le déploiement », vidéo
+   * `ScreenRecording_12-08-2026_18-19-45`) : avec le tiroir de la carte (`DrawerReveal`, hauteur changée à chaque image), le cadre de
+   * la carte s'allongeait d'avance, vide, et le contenu le rejoignait ensuite. Tiroir de la feuille (`SheetMotionView drawer`), comme les
+   * lignes du tableau des séries : le cadre et les voisins suivent le bord du tiroir par la même transition. [`DrawerReveal` — remplacé.]
    */
   const advancedDrawer = (content: ReactNode): ReactNode =>
     advancedInline ? (
-      <DrawerReveal open={advancedOpen} testID="execution-sheet-advanced-drawer">
-        {content}
-      </DrawerReveal>
+      advancedOpen ? (
+        <SheetMotionView drawer testID="execution-sheet-advanced-drawer">
+          {content}
+        </SheetMotionView>
+      ) : null
     ) : (
       content
     );
