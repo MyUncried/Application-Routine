@@ -27,7 +27,7 @@ La conception Distance / GPS est validée et documentée. Le Figma est finalisé
 
 
 - Mode d'exécution `DISTANCE` : migration de la contrainte SQL (`CHECK execution_mode IN ('DURATION','REPETITIONS')`, migration010) ; corriger `results.ts` (ligne ~133 : tout mode non Durée est aujourd'hui classé Répétitions).
-- Prescription de distance : valeur et unité d'origine (m, km, ft, yd, mi), une unité par exercice, bornes 1 m – 180 km sur la valeur physique exacte, conversions exactes à la demande (1 ft = 0,3048 m ; 1 yd = 0,9144 m ; 1 mi = 1 609,344 m), aucun arrondi intermédiaire, 0 volontaire distinct de « non renseigné ».
+- Prescription de distance : valeur et unité d'origine (m, km, ft, yd, mi), une unité par série, bornes 1 m – 180 km sur la valeur physique exacte, conversions exactes à la demande (1 ft = 0,3048 m ; 1 yd = 0,9144 m ; 1 mi = 1 609,344 m), aucun arrondi intermédiaire, 0 volontaire distinct de « non renseigné ».
 - Choix de mesure par exercice (GPS / saisie, GPS activé par défaut), mesure du résultat d'un exercice en Durée (`Aucune` / `Nombre de répétitions` / `Distance parcourue`, sans cible), figés dans l'instantané d'exécution ; versionnement des paramètres.
 - Résultats : valeur, unité, origine (GPS, saisie, correction), statut incomplet ; une seule valeur effective.
 - Préférence Profil « Unités de distance » (Métrique / Impérial, initialisée selon la région, indépendante de la langue et de la charge) ; unité de saisie mémorisée par exercice ; préférence d'annonce d'approche (héritage Profil → Séance).
@@ -49,7 +49,7 @@ Même démarche que les lots de composition ci-dessous (relevé des écarts, dé
 ## Réponses aux questions du plan du lot 1 (Hermann, 07/12/2026)
 
 1. Partir de la branche de recette ; pousser d'abord ses commits ; PR vers la branche de recette.
-2. Changement d'unité : le nombre en cours de saisie garde sa valeur avec la nouvelle unité ; les autres séries sont converties (distance réelle conservée) à la validation ; annulé si le clavier se ferme sans valider. Stockage : longueur exacte de chaque série en micromètres entiers (toute valeur saisible — 0,001 mi, 0,1 ft, 0,1 yd, 0,1 m — y est exacte), avec l'unité commune de l'exercice ; une valeur convertie s'affiche arrondie aux décimales de l'unité (400 m → « 1 312,3 ft ») ; rouvrir puis valider une valeur convertie sans la modifier ne remplace pas la longueur exacte par la valeur arrondie.
+2. Unité par série (remplace « une unité par exercice ») : le bouton d'unité ne s'applique qu'à la série en cours de saisie, aucune conversion des autres séries ; stockage en micromètres entiers avec l'unité de chaque série ; résumé de la carte et frise dans l'unité la plus lisible du Profil. Bouton d'unité : toucher = bascule m ↔ km (yd ↔ mi en impérial) ; appui long = menu contextuel iOS de toutes les unités, retour haptique, triangle indicateur dans le coin inférieur droit du bouton.
 3. Décimales : 3 au plus en km et mi, 1 en m, ft et yd. Unité de départ : la plus petite du Profil (m ou ft).
 4. Unité du résultat saisi : mémorisée sur l'exercice de la séance.
 5. Origine : « correction » = valeur modifiée dans « Valeurs saisies » après la fin, seule la valeur effective est gardée ; repli d'une mesure GPS incomplète = « saisie », la distance partielle mesurée est conservée en trace.
