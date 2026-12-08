@@ -111,3 +111,7 @@ La fermeture et les Circuits (hors tiroir) sont inchangés.
 
 - Le rendu visuel est à juger par Hermann sur l'iPhone.
 - La trace montre encore un rendu React de la rangée à chaque image pendant le mouvement, à l'ouverture comme à la fermeture. La fermeture reste fluide malgré ces rendus ; ils ne sont pas traités ici.
+
+### Validation
+
+Hermann, 08/12/2026, sur iPhone : « Ok vu et testé, ça marche bien » (ouverture et fermeture du tiroir).
