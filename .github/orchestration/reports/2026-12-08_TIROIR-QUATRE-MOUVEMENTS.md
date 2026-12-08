@@ -132,3 +132,12 @@ Classe A : le code rejoint la demande déjà consignée ci-dessus.
 - Modification : pendant le déploiement des paramètres avancés seulement (`DrawerReveal onMovingChange`), le corps n'a pas de transition propre (`SheetMotionScrollView transition={false}`). Le repli est inchangé.
 - Essai abandonné (non livré) : contenu gardé monté tiroir fermé.
 - Tests : `ExecutionParametersSheet`, `drawerSettle.r0812` : 282 / 282 ; `tsc` : 0 erreur.
+
+### Paramètres avancés, déploiement (cause trouvée)
+
+> Hermann : « le comportement n'a pas changé : chaque ligne semble se dévoiler de haut en bas indépendamment sur sa ligne, mais elles n'apparaissent pas de dessous la ligne Paramètres avancés. Ce que je cherche c'est que, comme pour l'apparition des paramètres des mouvements, les lignes déroulent de bas en haut en sortant de derrière la ligne des paramètres avancés. »
+
+- Cause : les lignes et séparateurs du contenu sont des `SheetMotionView` avec leur propre révélation à l'entrée ; montés avec le tiroir, ils la jouaient chacun sur sa ligne, par-dessus le mouvement du tiroir.
+- Modification : contenu du tiroir dans `SheetMotionGroupMount` (entrées ignorées au montage) ; seul le tiroir le dévoile.
+- La modification précédente (corps sans transition pendant le déploiement, `56093f758`) est retirée : hypothèse démentie (« le comportement n'a pas changé »).
+- Tests : `ExecutionParametersSheet` 279 / 279 ; `tsc` : 0 erreur.
