@@ -89,3 +89,14 @@ Le message du commit `73b680dfa` cite D-660 et RM-288 ; les références exactes
 ## Fichiers, commit final, état Git
 
 Voir `git show --stat` des commits ci-dessus. Commit de livraison : celui qui contient ce rapport. Branche poussée, PR vers `recette/agenda-axe-20261124` sans fusion (lien dans le compte rendu) ; état Git propre.
+
+## Complément du 08/12/2026 — unité par série (changement validé par Hermann)
+
+- **Demande** : « Unité par série : chaque série garde sa propre unité (ex. 400 m · 800 m · 1,2 km). Le bouton d'unité ne s'applique qu'à la série en cours de saisie ; plus aucune conversion des autres séries. Stockage : longueur exacte en micromètres entiers + unité propre à la série. Le résumé de la carte et la frise s'affichent dans l'unité la plus lisible du système du Profil » ; « Bouton d'unité : toucher = bascule entre les deux unités du système du Profil (m ↔ km ; yd ↔ mi en impérial) ; appui long = menu contextuel iOS natif listant toutes les unités, avec retour haptique ; petit triangle dans le coin inférieur droit ». Remplace « une unité par exercice » et la réponse 2 précédente.
+- **Sources** : branche `docs/distance-gps-20261207`, commits `254ed9a98` et `207891f75` (D-656, D-657, RM-284, RM-285, CE-DIST-01, ch09, programme réponse 2) — non fusionnée ici ; classe A pour le code.
+- **Commit** : `fad6e5cc6`.
+- **Modèle** : `SeriesRow.distanceUnit` (séries variables ; séries identiques : `distance.unit`), écrite et relue en v6 (valeur inconnue : donnée illisible) ; Identiques → Variables : chaque série part avec l'unité des identiques ; Variables → Identiques et N = 1 : unité de la première série. Aucune migration (v6 non publiée hors de cette PR).
+- **Bouton** : `toggledUnit` ; appui long : `ContextMenu` d'`@expo/ui` (intégration des tuiles des Médias) ; le retour haptique est celui d'iOS à l'ouverture du menu (aucun appel `expo-haptics` ajouté).
+- **Affichage** : carte, frise et phrase dans l'unité la plus lisible (`readableUnit` ; système du Profil pour la carte et la frise, système de l'unité de l'exercice pour la phrase) ; exécution : unité de la série.
+- **Tests** : `distancePerSeriesUnit.test.ts` (4) ; `src/domain`, `src/features/activities`, `src/shared` : 4 051 réussis, 1 échec préexistant (empreinte des jetons) ; tests de séances et d'exécution touchant la distance : verts, hors 2 échecs préexistants (ExerciseRecovery).
+- **À vérifier sur iPhone** : le menu contextuel dans la barre du clavier (`InputAccessoryView`) — toucher reçu à travers `RNHostView`, appui long ouvrant le menu ; cahier, lignes 397 v2, 398 v2 et 405.
