@@ -69,6 +69,14 @@ const CIRCUIT_REVEAL_EASING = ReanimatedEasing.bezier(...CIRCUIT_REVEAL_BEZIER);
  * (cartes et ligne des noms immobiles) ; la mesure tardive relance le déploiement depuis 0, avec elle.
  */
 export const CIRCUIT_REVEAL_START_FALLBACK_MS = 120;
+/**
+ * Recette iPhone du 08/12/2026 (vidéo de Hermann, « deux ouvertures de carte d'exercice libre, pour que tu constates les sauts à
+ * l'ouverture ») : le contenu d'un tiroir (options natives, tableau des séries) se mesure par à-coups — plusieurs hauteurs
+ * successives en quelques centaines de millisecondes. Le tiroir ne part qu'une fois la hauteur stable : aucune nouvelle mesure
+ * pendant `DRAWER_SETTLE_MS` (temps d'attente, pas une durée de mouvement : motion.ts), au plus tard après `DRAWER_SETTLE_MAX_MS`.
+ */
+export const DRAWER_SETTLE_MS = 90;
+export const DRAWER_SETTLE_MAX_MS = 450;
 /** Hauteur maximale « libre » hors animation (aucune contrainte sur le contenu). */
 const UNCONSTRAINED_HEIGHT = 100000;
 
@@ -902,7 +910,8 @@ export function useCircuitCardsReveal(
     setSeenCollapsed(collapsed);
     setAnimating(true);
     setMounted(true);
-    setWaiting(!collapsed && measuresContent && !hasMeasure && !reduceMotion);
+    // Tiroir (08/12/2026) : chaque ouverture attend la mesure stable de son contenu, remonté à neuf.
+    setWaiting(!collapsed && measuresContent && (drawer || !hasMeasure) && !reduceMotion);
   }
   const progress = useSharedValue(collapsed ? 0 : 1);
   const naturalHeight = useSharedValue(0);
@@ -916,6 +925,8 @@ export function useCircuitCardsReveal(
   /** t-depli : déploiement parti à l'aveugle, relancé par la mesure tardive (`null` : aucun). */
   const lateStartRef = useRef<(() => void) | null>(null);
   const fallbackRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  /** Tiroir (08/12/2026) : attente d'une mesure stable du contenu (relancée à chaque nouvelle mesure). */
+  const settleRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const onRevealStartRef = useRef(onRevealStart);
   useLayoutEffect(() => {
     onRevealStartRef.current = onRevealStart;
@@ -923,6 +934,7 @@ export function useCircuitCardsReveal(
   useEffect(
     () => () => {
       if (fallbackRef.current !== null) clearTimeout(fallbackRef.current);
+      if (settleRef.current !== null) clearTimeout(settleRef.current);
     },
     [],
   );
@@ -942,6 +954,8 @@ export function useCircuitCardsReveal(
       pendingStartRef.current = null;
       if (fallbackRef.current !== null) clearTimeout(fallbackRef.current);
       fallbackRef.current = null;
+      if (settleRef.current !== null) clearTimeout(settleRef.current);
+      settleRef.current = null;
       // t-depli : déploiement sans hauteur connue (délai de secours écoulé) — à l'aveugle, relancé par la mesure.
       const isBlind = !collapsed && measuresContent && naturalRef.current <= 0 && duration > 0;
       blind.set(isBlind ? 1 : 0);
@@ -961,15 +975,17 @@ export function useCircuitCardsReveal(
       if (!collapsed && measuresContent && naturalRef.current > 0) onRevealStartRef.current?.(naturalRef.current);
     };
     // Contre-recette n° 5 : un déploiement attend la hauteur naturelle du contenu (voir l'en-tête).
+    // Tiroir (08/12/2026) : contenu remonté à neuf à chaque ouverture — l'ancienne mesure ne vaut plus, on attend la nouvelle, stable.
+    if (drawer && !collapsed && measuresContent && duration > 0) naturalRef.current = 0;
     if (!collapsed && measuresContent && naturalRef.current <= 0 && duration > 0) {
       pendingStartRef.current = start;
       if (fallbackRef.current !== null) clearTimeout(fallbackRef.current);
-      fallbackRef.current = setTimeout(() => pendingStartRef.current?.(), CIRCUIT_REVEAL_START_FALLBACK_MS);
+      fallbackRef.current = setTimeout(() => pendingStartRef.current?.(), drawer ? DRAWER_SETTLE_MAX_MS : CIRCUIT_REVEAL_START_FALLBACK_MS);
       return;
     }
     pendingStartRef.current = null;
     start();
-  }, [blind, collapsed, measuresContent, progress, reduceMotion]);
+  }, [blind, collapsed, drawer, measuresContent, progress, reduceMotion]);
   const animatedStyle = useAnimatedStyle(() => {
     // t-depli : à l'aveugle, la liste reste vue fermée (aucune marge ni hauteur ne bouge avant la mesure).
     const shown = blind.value === 1 ? 0 : progress.value;
@@ -1001,12 +1017,18 @@ export function useCircuitCardsReveal(
       naturalHeight.set(height);
       naturalRef.current = height;
       setHasMeasure(true);
+      // Tiroir (08/12/2026) : le départ attend que la hauteur ne change plus (`DRAWER_SETTLE_MS` sans nouvelle mesure).
+      if (drawer && pendingStartRef.current !== null) {
+        if (settleRef.current !== null) clearTimeout(settleRef.current);
+        settleRef.current = setTimeout(() => pendingStartRef.current?.(), DRAWER_SETTLE_MS);
+        return;
+      }
       // Contre-recette n° 5 : le déploiement en attente part avec cette mesure ; t-depli : un déploiement
       // parti à l'aveugle (mesure arrivée après le délai de secours) repart depuis 0 avec elle.
       if (pendingStartRef.current !== null) pendingStartRef.current();
       else lateStartRef.current?.();
     },
-    [naturalHeight],
+    [drawer, naturalHeight],
   );
   return {
     /** Faux une fois le repli terminé : la liste n'est pas rendue. */
