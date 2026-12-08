@@ -3238,6 +3238,19 @@ export function FormatModelScreen({ stage: initialStage, model: chosenModel, onC
         // couleur du format.
         movementName={exercise.name}
         headerTint={colors.background}
+        // Recette iPhone du 08/12/2026 (Hermann, f : « AMRAP un seul exercice en boucle : sélection du mode durée, après le message la durée
+        // reste sélectionnée. Il faut que durée ne soit pas sélectionné (si un autre mode était déjà sélectionné, revenir dessus, si aucun
+        // mode ne l'était, n'en sélectionner aucun). ») : AMRAP déplié en place — la Durée refusée est annoncée par le même message dès le
+        // choix et n'est pas sélectionnée ; le Mode reste celui d'avant, ou aucun.
+        {...(inline !== undefined && model === "AMRAP"
+          ? {
+              modeRefused: (mode: ExecutionMode) => {
+                if (accepts(mode)) return false;
+                refused(mode);
+                return true;
+              },
+            }
+          : {})}
         onApply={(value) => {
           applied = value;
           later();

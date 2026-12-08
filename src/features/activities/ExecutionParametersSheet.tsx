@@ -560,6 +560,13 @@ export type ExecutionParametersSheetProps = {
    * `onNotice` : message temporaire de chaque bascule GPS, affiché par l'hôte. Absent (formats, lots 2 à 5) : rendu inchangé.
    */
   readonly distance?: { readonly unitSystem: DistanceUnitSystem; readonly onNotice?: (message: string) => void };
+  /**
+   * Recette iPhone du 08/12/2026 (Hermann, f : « AMRAP un seul exercice en boucle : sélection du mode durée, après le message la durée
+   * reste sélectionnée. Il faut que durée ne soit pas sélectionné (si un autre mode était déjà sélectionné, revenir dessus, si aucun mode
+   * ne l'était, n'en sélectionner aucun). ») : mode refusé par l'hôte (format déplié en place) — l'hôte annonce le refus et renvoie
+   * `true` ; le Mode du Brouillon reste celui d'avant (ou aucun). Absent : tout mode proposé est appliqué.
+   */
+  readonly modeRefused?: (mode: ExecutionMode) => boolean;
 };
 
 const t = strings.executionParameters.sheet;
@@ -836,6 +843,7 @@ export function ExecutionParametersSheet({
   quickFormatName,
   quickFormatUnitOpen = false,
   distance: distanceContext,
+  modeRefused,
   freeFormat = false,
   freeMovement,
   onChangeMovement,
@@ -2797,6 +2805,9 @@ export function ExecutionParametersSheet({
           },
         ];
   const chooseMode = (mode: ExecutionMode) => {
+    // Recette du 08/12/2026 (Hermann, f) : « Il faut que durée ne soit pas sélectionné » — mode refusé : Brouillon inchangé, le segmenté
+    // (contrôlé par `draft.mode`) reste sur le mode d'avant, ou sans sélection.
+    if (mode !== draft.mode && modeRefused?.(mode) === true) return;
     if (distanceContext !== undefined && mode === "DISTANCE" && draft.mode === "DISTANCE") {
       // D-658 : toucher l'option déjà sélectionnée bascule le GPS ; message temporaire à chaque bascule.
       chooseInline((base) => toggleDistanceMeasurement(base));
