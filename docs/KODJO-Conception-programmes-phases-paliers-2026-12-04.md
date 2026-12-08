@@ -64,7 +64,8 @@
 - **Décalage.** Prolonger ou décaler une phase décale les routines liées et les phases « à la suite ». Une date fixe incompatible est signalée.
 - **Phase vide.** Une phase sans routine est permise : elle sert de repère de lecture.
 - **Duplication.** Dupliquer une phase copie ses routines de phase et leurs paliers. Les routines transversales ne sont pas dupliquées.
-- **Étape 3.** Les liens conditionnels sont prévus à l'étape 3 : palier activé au début d'une phase, routine démarrée par une phase, phase déclenchée par le franchissement de paliers, conditions ET / OU.
+- **Passage de palier au changement de phase.** Règle générique de la routine (§ 10.1), à l'étape 2.
+- **Étape 3.** Les liens conditionnels ciblés sont prévus à l'étape 3 : tel palier activé par telle phase, routine démarrée par une phase, phase déclenchée par le franchissement de paliers, conditions ET / OU.
 
 ## 5. Paliers
 
@@ -238,12 +239,13 @@ Ces évolutions passent par une autre séance et une autre routine, qui démarre
 
 ### 10.1 Franchissement d'un palier
 
-- **Conditions possibles :**
+- **Règle de passage, unique pour la routine (D-666).** « Passer au palier suivant » se choisit une fois, au-dessus de la matrice :
   - à la main ;
-  - après N jours ou semaines depuis l'activation du palier ;
-  - après N occurrences complétées de la routine à ce palier. Les occurrences partielles, arrêtées, manquées et supprimées ne comptent pas. Le comptage porte sur les occurrences, pas sur les séances.
-- **Règle par palier.** Une règle commune est proposée par défaut et appliquée à tous les paliers. Un nouveau palier copie la règle du précédent. La condition figure dans la matrice, sur une ligne « Franchissement ».
-- **Confirmation.** « Me demander de confirmer » est disponible pour les conditions automatiques. Tant que la confirmation n'est pas donnée, le palier courant reste actif. C'est la validation manuelle : elle se prend en voyant la douleur et le ressenti des dernières séances (D-551, D-613). Il n'existe pas de statut « validé » : un palier est « franchi ».
+  - après N séances complétées à ce palier (occurrences de la routine ; partielles, arrêtées, manquées et supprimées exclues) ;
+  - après N semaines depuis l'activation du palier ;
+  - au changement de phase : chaque nouvelle phase active le palier suivant. Étape 2, routines transversales seulement.
+- **Nombre par palier.** Avec « séances » ou « semaines », la ligne « Passage après » de la matrice porte le nombre de chaque palier (un nouveau palier copie celui du précédent). Avec « à la main » ou « au changement de phase », cette ligne n'apparaît pas.
+- **Confirmation.** « Me demander de confirmer » se règle une fois pour la routine, pour les règles automatiques. Tant que la confirmation n'est pas donnée, le palier courant reste actif. C'est la validation manuelle : elle se prend en voyant la douleur et le ressenti des dernières séances (D-551, D-613). Il n'existe pas de statut « validé » : un palier est « franchi ».
 - **Dernier palier.** Il a lui aussi une condition. Son franchissement peut démarrer une autre routine, et plus tard une phase.
 
 ### 10.2 Démarrage différé d'une routine
@@ -270,7 +272,7 @@ Ces évolutions passent par une autre séance et une autre routine, qui démarre
   - « PROG — 6 Détail d'un programme » : palier actif de chaque routine ;
   - Journal : palier actif et action de passage manuel ;
   - Agenda : mention du palier sur la carte, sans action. Changer de palier depuis une occurrence se confondrait avec une exception d'occurrence.
-- **Composant.** La matrice reprend le tableau du format Progression (Figma « Format Progression déplié, mouvement déployé », `13705:25071`). Ce point est À CONCEVOIR dans Figma.
+- **Écran.** Figma « PROG — 14 Paliers d'une routine — Matrice » (`13973:25338`), première proposition du 8/12/2026 : règle de passage et confirmation au-dessus ; matrice reprenant le tableau du format Progression (lignes regroupées par élément, colonne Référence, palier actif sur fond lavande, paliers franchis grisés, ▲ ▼) ; « + Ajouter un palier » dessous. Au-delà de 4 paliers, défilement horizontal, colonne des libellés fixe.
 
 ## 12. Dates et étapes de mise en œuvre
 
@@ -279,8 +281,8 @@ Ces évolutions passent par une autre séance et une autre routine, qui démarre
 
 | Étape | Contenu |
 | --- | --- |
-| 1 — Paliers | Matrice, planification comprise ; condition de franchissement par palier ; confirmation ; retour ; démarrage différé ; rattachement borné (D-650) ; historique ; affichage |
-| 2 — Phases | Phases successives ou parallèles, routines de phase, décalage groupé, duplication |
+| 1 — Paliers | Matrice, planification comprise ; règle de passage de la routine (main, séances, semaines) et nombre par palier ; confirmation ; retour ; démarrage différé ; rattachement borné (D-650) ; historique ; affichage |
+| 2 — Phases | Phases successives ou parallèles, routines de phase, décalage groupé, duplication ; passage de palier au changement de phase |
 | 3 — Enchaînements | Liens conditionnels phase ↔ palier ; conditions ET / OU ; objectifs mesurables ; évaluation automatique du ressenti ; dates prévisionnelles ; reprise guidée après interruption ; régression proposée sur la douleur |
 
 Chaque étape est utilisable seule et ne modifie pas la précédente.

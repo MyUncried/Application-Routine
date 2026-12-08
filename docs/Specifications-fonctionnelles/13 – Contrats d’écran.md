@@ -6417,9 +6417,9 @@ Classe B, D-543 à D-552. Référence : [spécification](../KODJO-Programme-cata
 
 ### CE-PROG-04 — Matrice des paliers d'une routine — À CONCEVOIR
 
-- **Statut :** à concevoir dans Figma (04/12/2026, D-652 à D-655). Référence : [conception](../KODJO-Conception-programmes-phases-paliers-2026-12-04.md), § 5, 10 et 11.
+- **Statut :** première proposition Figma « PROG — 14 Paliers d'une routine — Matrice » (`13973:25338`), 08/12/2026, en revue (D-652 à D-655, D-666). Référence : [conception](../KODJO-Conception-programmes-phases-paliers-2026-12-04.md), § 5, 10 et 11.
 - **Base :** tableau du format Progression (« Format Progression déplié, mouvement déployé », `13705:25071`).
-- **Layout attendu :** une ligne par paramètre suivi, une colonne par palier, une colonne Référence en lecture seule ; ligne « Franchissement » ; paliers passés grisés ; écarts signalés par ▲ ▼, sans fond coloré (D-654).
+- **Layout attendu :** carte « Passer au palier suivant » (règle de la routine) et « Me demander de confirmer » au-dessus de la matrice ; une ligne par paramètre suivi, regroupées par élément, une colonne par palier, une colonne Référence en lecture seule ; ligne « Passage après » (nombre par palier, absente pour « à la main » et « au changement de phase ») ; palier actif sur fond lavande avec la mention « actif » ; « + Paramètre » en en-tête, « + Ajouter un palier » sous la matrice ; au-delà de 4 paliers, défilement horizontal, libellés fixes ; paliers passés grisés ; écarts signalés par ▲ ▼, sans fond coloré (D-654).
 - **Accès :** depuis la routine dans « PROG — 13 Créer ou configurer un programme ».
 - **Recette :** aucune couleur verte ou rouge pour les écarts ; « franchi », jamais « validé ».
 

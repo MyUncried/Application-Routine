@@ -16,6 +16,11 @@ Demandé et traité : points 1 à 5 du § 14 de la conception.
 | ch07 Registre | D-666 (numéro choisi après D-656 à D-665 de la branche Distance / GPS, pour éviter une collision) |
 | ch10 Règles | RM-277 et RM-280 complétés |
 
+## Complément — règle de passage et écran de la matrice
+
+- Règle de passage unique pour la routine (D-666, D-655 annotée, RM-282 annotée, conception § 4, § 10.1, § 11, § 12).
+- Première proposition Figma « PROG — 14 Paliers d'une routine — Matrice » (`13973:25338`), page « Prototype MVP », après « PROG — 5 » ; CE-PROG-04 mis à jour.
+
 ## Preuves et tests
 
 - Recherche des formulations « À CLARIFIER » restantes dans les fichiers touchés : aucune dans la conception.
@@ -23,7 +28,7 @@ Demandé et traité : points 1 à 5 du § 14 de la conception.
 
 ## Hors périmètre / restant
 
-- Écrans Figma CE-PROG-04 (matrice des paliers) et CE-PROG-05 (phases) à concevoir.
+- Matrice des paliers : proposition en revue. Écrans des phases (CE-PROG-05) et modifications des écrans existants (PROG — 13, PROG — 6, Journal, Plan, Agenda, planification) à concevoir.
 - Dépendance : les lignes GPS / mesure du résultat renvoient à D-656 et suivantes, sur la branche Distance / GPS (PR #467) non fusionnée.
 
 ## Commit final et état Git
