@@ -56,3 +56,28 @@ Classe A : le code rejoint des règles déjà écrites (tiroir demandé le 08/12
 ## Commit final et état Git
 
 Voir le commit qui contient ce rapport (`git log`) ; branche poussée sur la PR #468.
+
+## Complément — même jour : « Le problème à corriger est l'animation, fermeture et ouverture de la carte »
+
+### Constats (vidéo mesurée à la cadence native, 60 i/s : position du bas de la zone dépliée à chaque image)
+
+- **Fermeture** : le mouvement se fige pendant 3 à 4 images, puis saute (457 px de 12,400 à 12,450 s, puis 407 px à 12,467 s), et cela plusieurs fois. Moins de la moitié des images sont nouvelles.
+- **Ouverture** : la zone alterne fermée (277) et ouverte (338 → 482) environ toutes les 4 images, entre 10,000 et 10,600 s.
+- **Cause** : la vue qui porte les zones prolongeant la carte (`composition-exercise-card-extension-…`) mesure sa hauteur à chaque image et l'envoie à React (`setCardExtensionHeight`, utilisée pour placer la queue du rail). Chaque image provoque donc un rendu React de la rangée. Ces rendus, validés pendant que Reanimated anime `maxHeight`, interrompent le mouvement : images figées puis sauts à la fermeture, retour à l'état validé (fermé) à l'ouverture.
+
+### Modifications
+
+- `CompositionScreen.tsx` (`CompositionActivityRow`) :
+  - pendant le mouvement du tiroir, la hauteur mesurée est gardée sans rendu et posée à la fin ;
+  - au repli, la queue du rail repart tout de suite du bas de la carte repliée (hauteur relevée avant le dépliage). Le tiroir, peint après le rail, la couvre en se refermant.
+- `CircuitHeader.tsx` : `useCircuitCardsReveal` expose `animating`.
+
+### Tests
+
+- `drawerSettle.r0812`, `CircuitHeader`, `CompositionScreen*` : 805 réussis et 3 échecs. Les 3 échecs sont les mêmes que ci-dessus, préexistants.
+- `npx tsc --noEmit -p .` : 0 erreur.
+- Aucun test automatique ne peut reproduire la fluidité : la vérification se fait sur l'iPhone.
+
+### Hypothèse non démontrée
+
+Le lien entre ces rendus à chaque image et les sauts est déduit de la vidéo et du code ; aucun profilage n'a été fait sur l'iPhone. D'autres rendus pendant le mouvement (Circuit, écran) restent possibles s'ils persistent.

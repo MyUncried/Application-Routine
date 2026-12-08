@@ -8044,6 +8044,34 @@ function CompositionActivityRow({
   // (en-tête, déroulé et paramètres compris), comme pour une carte de format.
   const [cardExtensionHeight, setCardExtensionHeight] = useState(0);
   const railTailTop = blockHeight + cardExtensionHeight;
+  // Recette iPhone du 08/12/2026 (vidéo, puis « Le problème à corriger est l'animation, fermeture et ouverture de la carte ») : la
+  // hauteur relevée à chaque image du tiroir faisait un rendu React par image — mouvement figé 3 à 4 images puis par sauts de 50 px à
+  // la fermeture, zone fermée / ouverte en alternance à l'ouverture. Pendant le tiroir, la mesure est gardée (`latest`) et posée à
+  // la fin ; au repli, la queue du rail repart tout de suite du bas de la carte repliée (`closed`) — le tiroir, peint après le rail,
+  // la couvre en se refermant.
+  const extensionHeightRef = useRef<{ latest: number | null; closed: number | null }>({ latest: null, closed: 0 });
+  const handleExtensionLayout = (height: number) => {
+    if (inlineDrawer.animating) {
+      extensionHeightRef.current.latest = height;
+      return;
+    }
+    if (!inlineExpanded) extensionHeightRef.current.closed = height;
+    setCardExtensionHeight((current) => (current === height ? current : height));
+  };
+  const [seenInlineExpanded, setSeenInlineExpanded] = useState(inlineExpanded);
+  if (seenInlineExpanded !== inlineExpanded) {
+    setSeenInlineExpanded(inlineExpanded);
+    const closed = extensionHeightRef.current.closed;
+    if (!inlineExpanded && closed !== null) setCardExtensionHeight(closed);
+  }
+  useEffect(() => {
+    if (inlineDrawer.animating) return;
+    const { latest } = extensionHeightRef.current;
+    if (latest === null) return;
+    extensionHeightRef.current.latest = null;
+    if (!inlineExpanded) extensionHeightRef.current.closed = latest;
+    setCardExtensionHeight((current) => (current === latest ? current : latest));
+  }, [inlineDrawer.animating, inlineExpanded]);
   const cardSectionBorder = [
     { borderWidth: cardBorderWidth, borderTopWidth: 0 },
     isSessionLevel && !isDragged && !isIncomplete && !isToVerify ? { borderColor: OCCURRENCE_CARD_SESSION_LEVEL_BORDER_COLOR } : null,
@@ -8454,10 +8482,7 @@ function CompositionActivityRow({
           ne les déplace pas (seule la ligne de synthèse glisse, remarque e). [Zones restées à leur place pendant le glisser — remplacé
           le 04/12/2026.] */}
       <Animated.View
-        onLayout={(event) => {
-          const { height } = event.nativeEvent.layout;
-          setCardExtensionHeight((current) => (current === height ? current : height));
-        }}
+        onLayout={(event) => handleExtensionLayout(event.nativeEvent.layout.height)}
         style={[
           isDragged ? styles.cardExtensionDragged : null,
           { transform: [{ translateY: dragY }, { translateY: isDragged ? dimensions.compositionActivityRow.heightDelta / 2 : 0 }] },

@@ -1047,6 +1047,11 @@ export function useCircuitCardsReveal(
     contentStyle: waiting ? styles.revealMeasure : null,
     /** Tiroir : translation du contenu (vide hors tiroir). */
     contentAnimatedStyle,
+    /**
+     * Recette iPhone du 08/12/2026 (« Le problème à corriger est l'animation, fermeture et ouverture de la carte ») : mouvement en
+     * cours. Pendant ce temps, l'écran ne renvoie aucune mesure à React (rendu à chaque image : mouvement figé puis par sauts).
+     */
+    animating,
   };
 }
 
