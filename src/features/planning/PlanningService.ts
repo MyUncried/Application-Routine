@@ -414,6 +414,22 @@ export class PlanningService {
   }
 
   /**
+   * Données du Journal (Routines) en une lecture — recette iPhone du 08/12/2026 (Hermann : « Agenda <> Routines : 0,5 s écran
+   * blanc avant affichage du contenu ») : routines, état actif / terminé (D-540) et test des créneaux commencés (constat c du
+   * 22/11/2026), identiques à `listRoutines`, `routineActivity` et `occurrenceStartedTest`. [Avant : ces trois lectures en
+   * parallèle, soit les routines et les Exécutions liées lues deux fois chacune — choix technique.]
+   */
+  async journalData(): Promise<{
+    readonly routines: readonly Routine[];
+    readonly activity: ReadonlyMap<string, boolean>;
+    readonly isStarted: IsOccurrenceStarted;
+  }> {
+    const [routines, isStarted] = await Promise.all([this.deps.repository.list(), this.startedTest()]);
+    const now = this.deps.now();
+    return { routines, activity: new Map(routines.map((routine) => [routine.id, isRoutineActiveAt(routine, now, isStarted)])), isStarted };
+  }
+
+  /**
    * D-539 (20/11/2026) : routines proposées par le filtre de l'Agenda — au moins un créneau, terminées comprises, par ordre
    * alphabétique [liste et ordre retenus par Claude, D-539] ; créneaux à venir (instant ≥ maintenant).
    * D-553 (21/11/2026, arbitrage 3) : les routines actives d'abord, puis les terminées, chaque groupe par ordre alphabétique du

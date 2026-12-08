@@ -97,8 +97,9 @@ export function JournalScreen({ onChangeView }: { readonly onChangeView: (view: 
   const load = useCallback(() => {
     const id = ++requestId.current;
     // D-540 : état actif / terminé calculé par le service (créneaux commencés, rattrapables, expirés).
-    Promise.all([planning.listRoutines(), planning.routineActivity(), planning.occurrenceStartedTest()]).then(
-      ([list, activity, started]) => {
+    // Recette iPhone du 08/12/2026 (Agenda <> Routines) : une seule lecture des routines et des Exécutions liées.
+    planning.journalData().then(
+      ({ routines: list, activity, isStarted: started }) => {
         if (id !== requestId.current) return;
         setRoutines(list);
         setActiveRoutines(activity);
