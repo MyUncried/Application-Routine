@@ -164,6 +164,7 @@ import { useBodyZonesReferentialVersion } from "@/features/reference-data/Refere
 import { AgendaPlayIcon } from "@/features/planning/AgendaStatusIcon";
 import { AbandonCreationModal } from "@/features/sessions/AbandonCreationModal";
 import { CircuitEntryConfirmModal } from "@/features/sessions/CircuitEntryConfirmModal";
+import { DrawerMotionContext } from "@/features/sessions/DrawerReveal";
 import {
   CIRCUIT_HEADER_HEIGHT,
   CIRCUIT_REVEAL_BEZIER,
@@ -8050,8 +8051,12 @@ function CompositionActivityRow({
   // la fin ; au repli, la queue du rail repart tout de suite du bas de la carte repliée (`closed`) — le tiroir, peint après le rail,
   // la couvre en se refermant.
   const extensionHeightRef = useRef<{ latest: number | null; closed: number | null }>({ latest: null, closed: 0 });
+  // Recette iPhone du 08/12/2026 (paramètres avancés : « La cible est déjà réalisée sur d'autres objets, ne peux tu pas reprendre la
+  // même solution ? ») : même règle pendant le mouvement d'un tiroir contenu dans la carte (`DrawerMotionContext`).
+  const [innerDrawerMoving, setInnerDrawerMoving] = useState(false);
+  const extensionDeferred = inlineDrawer.animating || innerDrawerMoving;
   const handleExtensionLayout = (height: number) => {
-    if (inlineDrawer.animating) {
+    if (extensionDeferred) {
       extensionHeightRef.current.latest = height;
       return;
     }
@@ -8065,13 +8070,13 @@ function CompositionActivityRow({
     if (!inlineExpanded && closed !== null) setCardExtensionHeight(closed);
   }
   useEffect(() => {
-    if (inlineDrawer.animating) return;
+    if (extensionDeferred) return;
     const { latest } = extensionHeightRef.current;
     if (latest === null) return;
     extensionHeightRef.current.latest = null;
     if (!inlineExpanded) extensionHeightRef.current.closed = latest;
     setCardExtensionHeight((current) => (current === latest ? current : latest));
-  }, [inlineDrawer.animating, inlineExpanded]);
+  }, [extensionDeferred, inlineExpanded]);
   const cardSectionBorder = [
     { borderWidth: cardBorderWidth, borderTopWidth: 0 },
     isSessionLevel && !isDragged && !isIncomplete && !isToVerify ? { borderColor: OCCURRENCE_CARD_SESSION_LEVEL_BORDER_COLOR } : null,
@@ -8510,7 +8515,9 @@ function CompositionActivityRow({
               (`inlineParametersOutset`), la carte d'exercice étant en retrait de 4 sur la carte de format. Retiré le même jour : la carte
               de format a désormais les bords des cartes d'exercice.] */}
           {/* D-646 (ex-D-629, Hermann, 03/12/2026) : options, champs de valeur et tableaux de l'exercice libre déplié à sa teinte. */}
-          <InlineFormatTintContext.Provider value={FREE_EXERCISE_TINT}>{inlineEditor ?? lastInlineEditorRef.current}</InlineFormatTintContext.Provider>
+          <DrawerMotionContext.Provider value={setInnerDrawerMoving}>
+            <InlineFormatTintContext.Provider value={FREE_EXERCISE_TINT}>{inlineEditor ?? lastInlineEditorRef.current}</InlineFormatTintContext.Provider>
+          </DrawerMotionContext.Provider>
         </View>
         </Reanimated.View>
         </Reanimated.View>

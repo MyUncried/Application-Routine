@@ -1000,7 +1000,7 @@ export function ExecutionParametersSheet({
   // bien) » — `SheetMotionView drawer` retiré, tiroir de la carte (`DrawerReveal`) rétabli.]
   const advancedDrawer = (content: ReactNode): ReactNode =>
     advancedInline ? (
-      <DrawerReveal open={advancedOpen} anchorsBottom testID="execution-sheet-advanced-drawer">
+      <DrawerReveal open={advancedOpen} testID="execution-sheet-advanced-drawer">
         {/* Recette iPhone du 08/12/2026 (Hermann : « chaque ligne semble se dévoiler de haut en bas [corrigé par Hermann ; « de bas en haut » au premier message] indépendamment sur sa ligne, mais elles
             n'apparaissent pas de dessous la ligne Paramètres avancés ») : les lignes montées avec le tiroir ne jouent plus leur propre
             révélation par le bas (séparateurs, lignes) ; seul le tiroir les dévoile, d'un seul bloc. */}

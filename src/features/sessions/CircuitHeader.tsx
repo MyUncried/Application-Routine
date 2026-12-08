@@ -896,13 +896,6 @@ export function useCircuitCardsReveal(
    * avec le bord bas de la zone (`contentAnimatedStyle`), au lieu d'un fondu sur place.
    */
   drawer = false,
-  /**
-   * Recette iPhone du 08/12/2026 (paramètres avancés, vidéo `ScreenRecording_12-08-2026_20-36-18` : la dernière ligne, visible au
-   * départ, sort par le bas de la zone ; les lignes du haut se dévoilent ensuite de haut en bas) : à l'ouverture, le contenu hors du flux
-   * est accroché au bord bas de la zone (même mise en page) au lieu de suivre une translation calculée — la hauteur de la zone, propriété
-   * de mise en page, arrivait en retard sur la translation, appliquée aussitôt. Fermeture inchangée.
-   */
-  anchorsBottom = false,
 ) {
   const reduceMotion = useReduceMotion();
   const [mounted, setMounted] = useState(!collapsed);
@@ -1023,7 +1016,6 @@ export function useCircuitCardsReveal(
   const contentAnimatedStyle = useAnimatedStyle(() => {
     if (!drawer) return {};
     const shown = blind.value === 1 ? 0 : progress.value;
-    if (anchorsBottom && holding.value === 1) return { transform: [{ translateY: 0 }] };
     return { transform: [{ translateY: shown >= 1 ? 0 : -(1 - shown) * naturalHeight.value }] };
   });
   /** Mesure de la liste au repos (hauteur naturelle), base de l'animation suivante. */
@@ -1068,7 +1060,7 @@ export function useCircuitCardsReveal(
      * — d'où « déploie brutalement … puis se replie ». En attente de sa première mesure, le contenu est posé hors du flux
      * (position absolue, même largeur) : sa hauteur naturelle est mesurée aussitôt, et le déploiement part avec elle.
      */
-    contentStyle: waiting ? (anchorsBottom ? styles.revealMeasureBottom : styles.revealMeasure) : null,
+    contentStyle: waiting ? styles.revealMeasure : null,
     /** Tiroir : translation du contenu (vide hors tiroir). */
     contentAnimatedStyle,
     /**
@@ -1700,13 +1692,6 @@ const styles = StyleSheet.create({
   revealMeasure: {
     position: "absolute",
     top: 0,
-    left: 0,
-    right: 0,
-  },
-  // Tiroir accroché (`anchorsBottom`) : hors du flux, bord bas du contenu sur le bord bas de la zone.
-  revealMeasureBottom: {
-    position: "absolute",
-    bottom: 0,
     left: 0,
     right: 0,
   },

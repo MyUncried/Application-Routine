@@ -1,7 +1,17 @@
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import { createContext, useContext, useEffect, useRef, useState, type ReactNode } from "react";
 import Reanimated from "react-native-reanimated";
 
 import { useCircuitCardsReveal } from "@/features/sessions/CircuitHeader";
+
+/**
+ * Recette iPhone du 08/12/2026 (Hermann, paramètres avancés : « L'animation n'a pas du tout changé […] La cible est déjà réalisée sur
+ * d'autres objets, ne peux tu pas reprendre la même solution ? ») — même solution que la carte d'exercice libre
+ * (`2026-12-08_TIROIR-SAUTS-OUVERTURE.md`, complément) : la carte qui contient un tiroir mesure sa hauteur à chaque image et en faisait
+ * un rendu React par image ; ces rendus, validés pendant que Reanimated anime la hauteur de la zone, la ramenaient à sa valeur React
+ * (bord en retard sur le contenu, qui glisse par translation). Un tiroir prévient ici son conteneur de son mouvement (vrai au départ,
+ * faux à la fin) ; le conteneur garde ses mesures pendant ce temps et les pose à la fin. `null` : aucun conteneur à prévenir.
+ */
+export const DrawerMotionContext = createContext<((moving: boolean) => void) | null>(null);
 
 /**
  * Recette iPhone du 08/12/2026 (Hermann : « La même animation doit être appliquée pour les mouvements suivants : Déploiement et repli
@@ -16,15 +26,12 @@ export function DrawerReveal({
   open,
   onClosed,
   testID,
-  anchorsBottom = false,
   children,
 }: {
   readonly open: boolean;
   /** Appelé une fois la fermeture terminée (zone démontée). */
   readonly onClosed?: () => void;
   readonly testID?: string;
-  /** Ouverture : contenu accroché au bord bas de la zone (`useCircuitCardsReveal`, `anchorsBottom`). */
-  readonly anchorsBottom?: boolean;
   readonly children: ReactNode;
 }) {
   const lastChildrenRef = useRef<ReactNode>(children);
@@ -36,7 +43,12 @@ export function DrawerReveal({
   useEffect(() => {
     setArmed(true);
   }, []);
-  const drawer = useCircuitCardsReveal(!(open && armed), 0, 0, true, undefined, true, anchorsBottom);
+  const drawer = useCircuitCardsReveal(!(open && armed), 0, 0, true, undefined, true);
+  const reportMotion = useContext(DrawerMotionContext);
+  useEffect(() => {
+    reportMotion?.(drawer.animating);
+  }, [drawer.animating, reportMotion]);
+  useEffect(() => () => reportMotion?.(false), [reportMotion]);
   const onClosedRef = useRef(onClosed);
   useEffect(() => {
     onClosedRef.current = onClosed;
