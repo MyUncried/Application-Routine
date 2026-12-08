@@ -70,6 +70,8 @@ const BAR_SLOT_COUNT = 4;
 /** PRE-7 B.3 (B9) : marge verticale de la barre ; recette du 29/10/2026 : 8, boutons de 36 dans la ligne de 52. */
 const BAR_VERTICAL_INSET = 8;
 const BAR_BUTTON_HEIGHT = BAR_HEIGHT - 2 * BAR_VERTICAL_INSET;
+/** Recette du 08/12/2026 (Hermann, g) : remontée du « − » sous le « + » du bouton ± (lignes de 17 → centres à 9). */
+const SIGN_STACK_TIGHTEN = 8;
 /**
  * PRE-7 B.3 (B9, arbitrage A4) : rayon local des boutons et marge horizontale du libellé dans son
  * bouton (valeur d'intégration, même justification que les marges de la barre).
@@ -488,7 +490,7 @@ export function KeyboardAccessoryBar({
                   <Text style={[styles.label, styles.signPart, shownNegative ? styles.signPartOff : null]} testID="keyboard-sign-plus">
                     +
                   </Text>
-                  <Text style={[styles.label, styles.signPart, shownNegative ? null : styles.signPartOff]} testID="keyboard-sign-minus">
+                  <Text style={[styles.label, styles.signPart, styles.signPartBelow, shownNegative ? null : styles.signPartOff]} testID="keyboard-sign-minus">
                     −
                   </Text>
                 </View>
@@ -646,6 +648,12 @@ const styles = StyleSheet.create({
     fontWeight: "600",
     fontSize: 22,
     lineHeight: 17,
+  },
+  // Recette iPhone du 08/12/2026 (Hermann, g : « le bouton +/- a changé : les deux signes doivent être l'un juste au dessus de l'autre,
+  // sans cet espace important qu'il y a entre les deux ») : le « − » remonte sous le « + » (centres à 9 au lieu de 17), le groupe
+  // restant centré dans le bouton. [« − » sur sa propre ligne de 17 sous le « + » — remplacé.]
+  signPartBelow: {
+    marginTop: -SIGN_STACK_TIGHTEN,
   },
   // Signe inactif : bleu clair (texte de la barre atténué).
   signPartOff: {
