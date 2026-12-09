@@ -123,3 +123,8 @@ Ne figurent pas dans cette modale : les indicateurs de résultats, l'enrôlement
 
 - **Suivi.** Les écrans de résultats d'un programme (« PROG — 6 Détail d’un programme — Indicateurs et contenu », « PROG — 11 … Indicateur expliqué », « PROG — 12 … Détail d’un indicateur », « PROG — 5 Détail — planification hors période »), rangés sur la ligne Suivi, sont à concevoir avec l'onglet Suivi.
 - **Rattachement automatique et avertissement.** La proposition automatique de rattachement des occurrences existantes et l'avertissement « hors période » (ch04, « Ce qui reste à concevoir ») ne sont pas couverts par cette spécification. « Rattacher une routine existante » est le rattachement manuel.
+
+
+## Complément cible — programmes, phases, paliers et repos (09/12/2026)
+
+**Conception en cours, non implémentée — [D-628 à D-631](Specifications-fonctionnelles/07%20%E2%80%93%20Registre%20des%20d%C3%A9cisions%20de%20conception.md).** L'ordre de création suggéré devient : informations du programme, phases (ou aucune), routines, paliers et dépendances. Les phases d'exécution sont successives, continues et sans chevauchement ; les routines restent rattachées au programme. Repos ponctuel/périodique et choix A/B à l'ajout du repos périodique (D-631) : réutiliser les contrôles du programme et ajouter seulement les interactions nouvelles. La transition de phase d'exécution peut porter les bornes de routine et le franchissement des paliers, sans phase nommée. Le rendu de ces contrôles n'est pas encore validé.
