@@ -665,3 +665,8 @@ Un catalogue source par compte ; une fiche source dans plusieurs bibliothèques,
 ### Complément du 21/11/2026 — Routine, Parcours et Séance dans l'Agenda
 
 La Routine demeure l'objet de planification et garde une identité stable ; son nom par défaut dérive des Séances, peut être personnalisé et n'est plus unique. Une Routine à plusieurs Séances est présentée comme Parcours, sans Exécution ni statut global propres. L'Agenda présente chaque Séance individuellement ; le Journal présente chaque Routine individuellement. Voir [décisions du 21/11/2026](../KODJO-Agenda-seances-journal-filtre-2026-11-21.md), qui supersèdent les seules descriptions antérieures incompatibles. [Remplacé le 23/11/2026 (D-580) : nom unique parmi les Routines actives, suffixe proposé à la création ; une Routine terminée garde son nom.]
+
+
+## Complément cible — programmes, phases, paliers et repos (09/12/2026)
+
+**Conception en cours, non implémentée — [D-628 à D-631](07%20%E2%80%93%20Registre%20des%20d%C3%A9cisions%20de%20conception.md).** Les phases d'exécution sont des étapes facultatives, contiguës et non chevauchantes du programme ; le repos est une interruption ponctuelle/périodique qui ne constitue pas une phase d'exécution. La routine appartient au programme, sa participation aux phases est déduite des occurrences ; ses bornes peuvent dépendre d'une transition. Le palier est porté par la routine, à iso-structure, avec nature de franchissement commune et valeur propre à chaque palier. Le choix de maintien/prolongation est porté par le repos périodique. Aucune duplication de routine à la reprise du repos.
