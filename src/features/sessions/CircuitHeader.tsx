@@ -896,6 +896,15 @@ export function useCircuitCardsReveal(
    * avec le bord bas de la zone (`contentAnimatedStyle`), au lieu d'un fondu sur place.
    */
   drawer = false,
+  /**
+   * Recette iPhone du 09/12/2026 (paramètres avancés ; vidéos de diagnostic du 08/12 au soir : le bloc posé hors du flux et la zone qui
+   * le découvre s'affichent en retard sur la place que la carte leur réserve — bande vide sous la zone, dernière ligne coupée ;
+   * Hermann : « je ne comprends pas à quoi il sert ») : ouverture dans le flux. Le contenu, mesuré hors du flux pendant l'attente, revient
+   * dans le flux au départ du mouvement, à sa hauteur mesurée (fixée par l'appelant : ses commandes ne se tassent pas) ; la zone le
+   * découvre par sa hauteur et il descend avec elle par sa marge haute — zone, contenu et carte suivent ainsi le même calcul de mise en
+   * page. Fermeture inchangée.
+   */
+  flowOpening = false,
 ) {
   const reduceMotion = useReduceMotion();
   const [mounted, setMounted] = useState(!collapsed);
@@ -925,7 +934,14 @@ export function useCircuitCardsReveal(
    * la garde jusqu'au retour du contenu dans le flux, à la fin. 1 : hauteur tenue.
    */
   const holding = useSharedValue(0);
+  /** 09/12/2026 : 1 pendant une ouverture dans le flux (`flowOpening`). */
+  const flow = useSharedValue(0);
   const previous = useRef(collapsed);
+  // Essai du 09/12/2026 : une fin déjà envoyée au fil RN ne doit pas terminer le mouvement suivant lors d'une inversion rapide.
+  const transitionRevision = useRef(0);
+  useLayoutEffect(() => {
+    transitionRevision.current += 1;
+  }, [collapsed]);
   /** Contre-recette n° 5 : hauteur naturelle du contenu connue du fil JS (dernière mesure). */
   const naturalRef = useRef(0);
   /** Contre-recette n° 5 : déploiement en attente de la mesure du contenu (`null` : aucun). */
@@ -941,6 +957,7 @@ export function useCircuitCardsReveal(
   });
   useEffect(
     () => () => {
+      transitionRevision.current += 1;
       if (fallbackRef.current !== null) clearTimeout(fallbackRef.current);
       if (settleRef.current !== null) clearTimeout(settleRef.current);
     },
@@ -949,7 +966,9 @@ export function useCircuitCardsReveal(
   useEffect(() => {
     if (previous.current === collapsed) return;
     previous.current = collapsed;
+    const revision = transitionRevision.current;
     const finish = (isCollapsed: boolean) => {
+      if (transitionRevision.current !== revision) return;
       setAnimating(false);
       // t-depli : fin d'un déploiement resté sans mesure — l'état déployé est posé, la ligne des noms se referme.
       lateStartRef.current = null;
@@ -959,6 +978,7 @@ export function useCircuitCardsReveal(
     };
     const duration = reduceMotion ? 0 : collapsed ? CIRCUIT_HIDE_DURATION_MS : CIRCUIT_REVEAL_DURATION_MS;
     const start = () => {
+      if (transitionRevision.current !== revision) return;
       pendingStartRef.current = null;
       if (fallbackRef.current !== null) clearTimeout(fallbackRef.current);
       fallbackRef.current = null;
@@ -969,6 +989,7 @@ export function useCircuitCardsReveal(
       blind.set(isBlind ? 1 : 0);
       lateStartRef.current = isBlind
         ? () => {
+            if (transitionRevision.current !== revision) return;
             lateStartRef.current = null;
             progress.set(0);
             start();
@@ -976,8 +997,11 @@ export function useCircuitCardsReveal(
         : null;
       // Tiroir : à l'ouverture, le contenu reste hors du flux jusqu'à la fin du mouvement (`holding`).
       const drawerOpening = drawer && !collapsed && duration > 0;
-      if (drawerOpening) holding.set(1);
-      if (!isBlind && !drawerOpening) setWaiting(false);
+      // 09/12/2026 : ouverture dans le flux (`flowOpening`) — ni hauteur tenue, ni contenu hors du flux pendant le mouvement.
+      const holdingOpening = drawerOpening && !flowOpening;
+      flow.set(drawerOpening && flowOpening ? 1 : 0);
+      if (holdingOpening) holding.set(1);
+      if (!isBlind && !holdingOpening) setWaiting(false);
       progress.set(
         withTiming(collapsed ? 0 : 1, { duration, easing: CIRCUIT_REVEAL_EASING }, (finished) => {
           if (finished === true) scheduleOnRN(finish, collapsed);
@@ -996,7 +1020,7 @@ export function useCircuitCardsReveal(
     }
     pendingStartRef.current = null;
     start();
-  }, [blind, collapsed, drawer, holding, measuresContent, progress, reduceMotion]);
+  }, [blind, collapsed, drawer, flow, flowOpening, holding, measuresContent, progress, reduceMotion]);
   // Tiroir : le contenu est revenu dans le flux (rendu validé) — la zone ne tient plus sa hauteur.
   useEffect(() => {
     if (!waiting) holding.set(0);
@@ -1016,7 +1040,9 @@ export function useCircuitCardsReveal(
   const contentAnimatedStyle = useAnimatedStyle(() => {
     if (!drawer) return {};
     const shown = blind.value === 1 ? 0 : progress.value;
-    return { transform: [{ translateY: shown >= 1 ? 0 : -(1 - shown) * naturalHeight.value }] };
+    // 09/12/2026 : ouverture dans le flux — le contenu descend par sa marge haute (mise en page), sans translation.
+    if (flow.value === 1) return { marginTop: shown >= 1 ? 0 : -(1 - shown) * naturalHeight.value, transform: [{ translateY: 0 }] };
+    return { marginTop: 0, transform: [{ translateY: shown >= 1 ? 0 : -(1 - shown) * naturalHeight.value }] };
   });
   /** Mesure de la liste au repos (hauteur naturelle), base de l'animation suivante. */
   const onLayout = useCallback(
@@ -1068,6 +1094,8 @@ export function useCircuitCardsReveal(
      * cours. Pendant ce temps, l'écran ne renvoie aucune mesure à React (rendu à chaque image : mouvement figé puis par sauts).
      */
     animating,
+    /** 09/12/2026 : hauteur naturelle mesurée du contenu (fil JS), pour fixer sa hauteur pendant une ouverture dans le flux. */
+    measuredHeight: naturalRef.current,
   };
 }
 

@@ -8068,6 +8068,12 @@ function CompositionActivityRow({
   // Recette iPhone du 08/12/2026 (paramètres avancés : « La cible est déjà réalisée sur d'autres objets, ne peux tu pas reprendre la
   // même solution ? ») : même règle pendant le mouvement d'un tiroir contenu dans la carte (`DrawerMotionContext`).
   const [innerDrawerMoving, setInnerDrawerMoving] = useState(false);
+  // Recette du 08/12/2026 : mouvement d'un tiroir de la carte — mesures de la carte et des blocs de la disposition gardées (voir
+  // `holdLayoutMeasures`).
+  const reportInnerDrawerMotion = useCallback((moving: boolean) => {
+    setInnerDrawerMoving(moving);
+    holdLayoutMeasures(moving);
+  }, []);
   const extensionDeferred = inlineDrawer.animating || innerDrawerMoving;
   const handleExtensionLayout = (height: number) => {
     if (extensionDeferred) {
@@ -8529,7 +8535,7 @@ function CompositionActivityRow({
               (`inlineParametersOutset`), la carte d'exercice étant en retrait de 4 sur la carte de format. Retiré le même jour : la carte
               de format a désormais les bords des cartes d'exercice.] */}
           {/* D-646 (ex-D-629, Hermann, 03/12/2026) : options, champs de valeur et tableaux de l'exercice libre déplié à sa teinte. */}
-          <DrawerMotionContext.Provider value={setInnerDrawerMoving}>
+          <DrawerMotionContext.Provider value={reportInnerDrawerMotion}>
             <InlineFormatTintContext.Provider value={FREE_EXERCISE_TINT}>{inlineEditor ?? lastInlineEditorRef.current}</InlineFormatTintContext.Provider>
           </DrawerMotionContext.Provider>
         </View>
@@ -8825,6 +8831,22 @@ function sameMeasure(a: number, b: number): boolean {
 }
 
 /** Applique une mise à jour de mesure : aussitôt pendant le glisser, en transition au repos. */
+/**
+ * Recette iPhone du 08/12/2026 (paramètres avancés d'un exercice libre déplié ; trace Metro : un rendu de la rangée et de la feuille à
+ * chaque image du tiroir) — les blocs de la disposition mesurent leur cadre (`useMeasuredFrame`, `useReportedBox`) et en font un état ;
+ * pendant le tiroir, la carte grandit à chaque image, d'où un rendu par image, qui ramène la zone animée à sa valeur React (bord en
+ * retard sur le contenu). Pendant le mouvement d'un tiroir contenu dans une carte (`DrawerMotionContext`), ces mesures sont gardées
+ * (la dernière de chaque bloc) et posées à la fin du mouvement.
+ */
+const layoutMeasureHold = { count: 0, pending: new Map<object, () => void>() };
+function holdLayoutMeasures(moving: boolean): void {
+  layoutMeasureHold.count = Math.max(0, layoutMeasureHold.count + (moving ? 1 : -1));
+  if (layoutMeasureHold.count > 0) return;
+  const pending = [...layoutMeasureHold.pending.values()];
+  layoutMeasureHold.pending.clear();
+  if (pending.length > 0) startTransition(() => pending.forEach((update) => update()));
+}
+
 function useMeasureUpdate(urgent: boolean): (update: () => void) => void {
   const urgentRef = useRef(urgent);
   const burstRef = useRef<MeasureBurst>({ since: 0, count: 0 });
@@ -8832,6 +8854,11 @@ function useMeasureUpdate(urgent: boolean): (update: () => void) => void {
     urgentRef.current = urgent;
   });
   return useCallback((update: () => void) => {
+    // Recette du 08/12/2026 : tiroir en mouvement — mesure gardée, posée à sa fin (`holdLayoutMeasures`).
+    if (layoutMeasureHold.count > 0) {
+      layoutMeasureHold.pending.set(burstRef, update);
+      return;
+    }
     // Recette du 10/11/2026 (c1) : rafale de mesures reportée à l'image suivante (voir `measureDelivery`).
     const delivery = measureDelivery(burstRef.current, Date.now());
     burstRef.current = delivery.burst;

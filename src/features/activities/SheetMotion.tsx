@@ -1,4 +1,4 @@
-import { createContext, useContext, useState, type ComponentProps, type ReactNode, type Ref } from "react";
+import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ComponentProps, type ReactNode, type Ref } from "react";
 import { StyleSheet, View, type ScrollView, type ScrollViewProps, type ViewProps } from "react-native";
 import Reanimated, {
   Easing,
@@ -10,7 +10,10 @@ import Reanimated, {
   type ExitAnimationsValues,
   type LayoutAnimation,
   type LayoutAnimationsValues,
+  type SharedValue,
+  useSharedValue,
 } from "react-native-reanimated";
+import { runOnUISync, scheduleOnUI } from "react-native-worklets";
 
 import { SwipeScrollLockContext } from "@/shared/ui/swipeScrollLock";
 import { MOTION_MOVE_MS, MOTION_ZONE_MS } from "@/shared/ui/motion";
@@ -196,6 +199,91 @@ const SHEET_MOTION: SheetMotion = {
 
 const SheetMotionContext = createContext<SheetMotion>(NO_MOTION);
 
+/**
+ * Essai du 09/12/2026 : le tiroir fournit déjà chaque hauteur intermédiaire. Ses ancêtres suivent ces cibles sans une seconde
+ * interpolation ; hors tiroir, leur transition habituelle reste intacte. La fonction est installée une seule fois et lit le garde UI.
+ * Les quatre animations numériques remplacent aussi celles d'une transition encore en cours (Reanimated fusionne les animations).
+ */
+/** Tenue d'une cible suivie (valeur constante, invisible) : plusieurs trames à 60 et 120 Hz avant la fin de l'animation. */
+const DRAWER_FOLLOW_HOLD_MS = 100;
+
+export function followDrawerLayout(
+  normalLayout: (values: LayoutAnimationsValues) => LayoutAnimation,
+  active: SharedValue<boolean>,
+): (values: LayoutAnimationsValues) => LayoutAnimation {
+  return (values) => {
+    "worklet";
+    if (!active.value) return normalLayout(values);
+    const target = {
+      originX: values.targetOriginX,
+      originY: values.targetOriginY,
+      width: values.targetWidth,
+      height: values.targetHeight,
+    };
+    // Recette iPhone du 09/12/2026 (vidéo 11-24-18) : avec des cibles numériques (withTiming de durée 0), progression et fin tombent
+    // dans la même trame ; le proxy Fabric (LayoutAnimationsProxy_Legacy) efface alors l'animation « réglée » et sa dernière mise à
+    // jour avant de l'appliquer, après avoir retenu la mutation de mise en page : la surface restait à son ancienne hauteur.
+    // Valeur constante (départ = cible) tenue quelques trames, pour que la cible soit montée avant la fin : aucun mouvement visible.
+    const hold = { duration: DRAWER_FOLLOW_HOLD_MS };
+    return {
+      initialValues: { ...target },
+      animations: {
+        originX: withTiming(target.originX, hold),
+        originY: withTiming(target.originY, hold),
+        width: withTiming(target.width, hold),
+        height: withTiming(target.height, hold),
+      },
+    };
+  };
+}
+
+function useDrawerFollowingLayout(layout: SheetMotion["layout"] | SheetMotion["rowLayout"], active?: SharedValue<boolean>) {
+  return useMemo(() => {
+    if (layout === undefined || active === undefined) return layout;
+    return followDrawerLayout(typeof layout === "function" ? layout : layout.build(), active);
+  }, [active, layout]);
+}
+
+/**
+ * Essai du 09/12/2026 : armer avant le changement React ; terminer depuis l'effet qui suit la remise dans le flux. Deux trames UI
+ * gardent le suivi pendant cette remise en place. Ce séquencement n'est pas une preuve de montage natif : recette iPhone requise.
+ * Une nouvelle demande invalide toute libération déjà programmée, y compris ouvrir → fermer → ouvrir.
+ */
+export function useDrawerLayoutFollow() {
+  const active = useSharedValue(false);
+  const generation = useSharedValue(0);
+  const request = useRef(0);
+  const begin = useCallback(() => {
+    const current = ++request.current;
+    runOnUISync(() => {
+      "worklet";
+      generation.value = current;
+      active.value = true;
+    });
+  }, [active, generation]);
+  const finish = useCallback(() => {
+    const current = request.current;
+    scheduleOnUI(() => {
+      "worklet";
+      if (generation.value !== current || !active.value) return;
+      requestAnimationFrame(() => {
+        requestAnimationFrame(() => {
+          if (generation.value === current) active.value = false;
+        });
+      });
+    });
+  }, [active, generation]);
+  useEffect(() => () => {
+    const current = ++request.current;
+    runOnUISync(() => {
+      "worklet";
+      generation.value = current;
+      active.value = false;
+    });
+  }, [active, generation]);
+  return useMemo(() => ({ active, begin, finish }), [active, begin, finish]);
+}
+
 /** Q39 : fournit les animations de mise en page à la Feuille ; aucune si « Réduire les animations ». */
 export function SheetMotionProvider({ reduceMotion, children }: { reduceMotion: boolean; children: ReactNode }) {
   return (
@@ -205,6 +293,27 @@ export function SheetMotionProvider({ reduceMotion, children }: { reduceMotion: 
       </LayoutAnimationConfig>
     </SheetMotionContext.Provider>
   );
+}
+
+/**
+ * Recette iPhone du 08/12/2026 (paramètres avancés ; Hermann : « chaque ligne semble se dévoiler de haut en bas indépendamment sur sa
+ * ligne, mais elles n'apparaissent pas de dessous la ligne Paramètres avancés » ; vidéo `ScreenRecording_12-08-2026_23-10-00`, image
+ * par image : la ligne « Cadence » coupée par son propre cadre de découpe, qui s'ouvre de haut en bas pendant le tiroir) : contenu
+ * d'un tiroir — aucune révélation propre à l'apparition de ses éléments, quel que soit le moment de leur montage ; seul le tiroir les
+ * dévoile. Sorties et transitions de place inchangées.
+ */
+export function SheetMotionWithoutEntering({ active = true, children }: { active?: boolean; children?: ReactNode }) {
+  const motion = useContext(SheetMotionContext);
+  // Recette du 08/12/2026 (Hermann : « seule la dernière ligne a un problème, la ligne de chaque côté fonctionne très bien ») : pendant
+  // le tiroir, ni entrée ni transition de place — un cadre qui suit la ligne Cadence (cadre « Cadence » de l'exercice libre, vide, au
+  // fond de la carte) glissait vers sa nouvelle place pendant 800 ms quand les lignes du dessus prenaient leur hauteur, et passait
+  // par-dessus la dernière ligne. Hors mouvement (`active` faux) : animations de la feuille inchangées.
+  const value = useMemo<SheetMotion>(() => {
+    if (!active) return motion;
+    const { clipEntering: _clip, contentEntering: _content, drawerContentEntering: _drawer, layout: _layout, rowLayout: _row, ...rest } = motion;
+    return rest;
+  }, [active, motion]);
+  return <SheetMotionContext.Provider value={value}>{children}</SheetMotionContext.Provider>;
 }
 
 /** RC-5 : vrai sous « Réduire les animations » (aucune animation transmise par le fournisseur). */
@@ -242,6 +351,7 @@ export function SheetMotionView({
   appear = true,
   enter = true,
   transition = true,
+  followDrawer,
   clip = true,
   bleed = 0,
   raised = false,
@@ -269,6 +379,8 @@ export function SheetMotionView({
    */
   fixedTop?: ReactNode;
   transition?: boolean | "row";
+  /** Essai du 09/12/2026 : suivre directement le layout d'un tiroir pendant son mouvement, sans retirer la configuration native. */
+  followDrawer?: SharedValue<boolean>;
   clip?: boolean;
   bleed?: number;
   raised?: boolean;
@@ -279,7 +391,7 @@ export function SheetMotionView({
   children?: ReactNode;
 }) {
   const motion = useContext(SheetMotionContext);
-  const layout = transition === "row" ? motion.rowLayout : transition ? motion.layout : undefined;
+  const layout = useDrawerFollowingLayout(transition === "row" ? motion.rowLayout : transition ? motion.layout : undefined, followDrawer);
   if (!appear) {
     return (
       <Reanimated.View
@@ -335,13 +447,20 @@ export function SheetMotionGroupMount({ children }: { children?: ReactNode }) {
 }
 
 /** Q39 : corps défilant dont la hauteur suit le contenu en glissant (transition de mise en page seule). */
-export function SheetMotionScrollView({ ref, scrollEnabled = true, ...props }: ScrollViewProps & { ref?: Ref<ScrollView> }) {
+/**
+ * Essai du 09/12/2026 : le tiroir fournit déjà les hauteurs intermédiaires ; le corps et la surface ne doivent pas les réinterpoler.
+ * La désactivation du seul corps n'avait pas corrigé la découpe observée (rapport de diagnostic du 09/12). `transition={false}` garde
+ * un corps sans transition de place ; `followDrawer` conserve sa configuration installée et suit les cibles pendant le tiroir,
+ * y compris si une transition précédente était encore en cours.
+ */
+export function SheetMotionScrollView({ ref, scrollEnabled = true, transition = true, followDrawer, ...props }: ScrollViewProps & { ref?: Ref<ScrollView>; transition?: boolean; followDrawer?: SharedValue<boolean> }) {
   const motion = useContext(SheetMotionContext);
+  const layout = useDrawerFollowingLayout(transition ? motion.layout : undefined, followDrawer);
   // Recette du 16/11/2026 (constat f) : la liste ne défile pas pendant le glisser gauche d'une carte (`swipeScrollLock`).
   const [swipeLocked, setSwipeLocked] = useState(false);
   return (
     <SwipeScrollLockContext.Provider value={setSwipeLocked}>
-      <Reanimated.ScrollView {...props} scrollEnabled={scrollEnabled && !swipeLocked} ref={ref} layout={motion.layout} />
+      <Reanimated.ScrollView {...props} scrollEnabled={scrollEnabled && !swipeLocked} ref={ref} layout={layout} />
     </SwipeScrollLockContext.Provider>
   );
 }
