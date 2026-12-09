@@ -3526,3 +3526,48 @@ Décisions de Hermann du 30/11/2026, classe B. Source normative : [Formats d'ent
 - **D-626 — Buy-in et buy-out joués une seule fois ; For time « à la suite » en un seul Format.** Décisions de Hermann du 02/12/2026, classe B. (1) Le rôle Buy-in est joué une seule fois, au premier passage du Format ; le rôle Buy-out une seule fois, au dernier passage ; quel que soit le contenant (circuit, cycle). Ils restent dans le Format et consomment son chrono (temps du premier passage pour le buy-in AMRAP ; temps total pour le For time). Ils n’existent qu’en AMRAP et en For time. (2) Migration d’un AMRAP de N blocs avec buy-in : circuit groupé de N tours contenant un seul AMRAP, buy-in au tour 1, récupération du circuit égale au repos entre blocs. (3) Le circuit ne porte aucun paramètre de Format (limite de temps, intervalle). (4) Migration du For time « à la suite » : un seul Format For time à un tour, mouvements dans l’ordre, chacun avec le total de ses séries (21-15-9 devient 45), limite de temps portée par le Format, buy-in et buy-out en rôles. Les séances dont les séries d’un mouvement diffèrent par la charge ou l’unité ne sont pas migrées : elles sont listées pour arbitrage. (5) AMRAP d’un seul bloc avec le repos de 120 s par défaut : migré en Format seul, repos supprimé (jamais joué). (6) Les Formats à un mouvement reçoivent un identifiant propre et stable, non dérivé de l’exercice. Dépendants : D-619, D-624, D-625.
 
 - **D-627 — Vidéo d’exécution : lecture continue au passage en plein écran.** Décision de Hermann du 02/12/2026, classe B. Une vidéo en cours de lecture dans la zone du bas continue sans coupure quand on ouvre le plein écran par le bouton d’extension, et à la fermeture elle reste dans l’état où elle est (lecture ou pause). Une vidéo à l’arrêt reste à l’arrêt : le plein écran ne lance jamais la lecture. Précise D-203 et D-611 ; aucune autre règle modifiée. Dépendant : CONCEPTION-EXECUTION-MEDIA § 7.
+
+
+## Programme — phases, paliers et repos périodiques (09/12/2026)
+
+**Classe B — conception cible en cours, non implémentée.** Source : échanges de Hermann du 9 décembre 2026 ; document autonome « KODJO — Conception des programmes, phases et paliers », v1.1 du 09/12/2026, issu de la version du 04/12/2026 (Word indépendant, non stocké dans ce dépôt). Les règles du programme actuellement livré restent identifiées comme telles jusqu'au lot de réalisation. Aucun arbitrage de périmètre MVP ni autorisation de développement n'est déduit de ces décisions.
+
+### D-628 — Organisation des phases et association des routines
+
+Décisions de Hermann : « On adopte effectivement l’option A des phases consécutives, l’idée est étant d’encadrer la structuration d’un programme. » ; « la fin d’une routine doit pouvoir être définie en fonction de la fin d’une phase par exemple, et non seulement en fonction de la fin d’un programme, de la même manière que le passage, un palier différent peut être défini en fonction de la fin d’une phase ».
+
+- Les phases d'exécution sont facultatives, successives, continues et sans chevauchement. Le parallélisme concerne les routines ou des programmes indépendants, non les phases d'un même programme. Un repos intercalé suspend l'exécution sans créer de phase d'exécution supplémentaire (D-630).
+- Ordre de création suggéré, non bloquant : informations générales, phases une à une (ou aucune), routines, paliers et dépendances. Les routines et les phases appartiennent au programme ; une routine peut traverser plusieurs phases sans duplication. Sa participation temporelle découle de l'intersection des périodes de phase et de ses occurrences. Une dépendance explicite permet d'exprimer l'intention quand les dates ne sont pas encore connues.
+- Le début et la fin d'une routine peuvent dépendre d'une transition de phase d'exécution. Les dates indépendantes ne sont pas automatiquement déplacées par une modification de phase. Ne pas modifier les occurrences déjà commencées ou historiques (D-536).
+- Remplace, dans la conception indépendante du 04/12, la proposition de phases parallèles et de désynchronisation des phases. Ne remplace pas les règles existantes de débordement D-564/D-566/D-567/RM-275 : la segmentation PAL-09 demeure à consolider séparément.
+
+### D-629 — Nature unique de franchissement des paliers et transition de phase
+
+Décisions de Hermann : « la nature ne doit pas changer pour une routine » ; « je persiste à penser qu’il ne faut qu’une seule condition “à la transition de phase.” » ; « Je ne pense pas qu’il faille préciser la phase de destination. »
+
+- Une routine rattachée à un programme peut porter une suite ordonnée de paliers. Une seule nature de franchissement est définie pour toute la routine ; chaque palier porte sa valeur propre. Les natures envisagées sont Manuel (aucune valeur), après une durée (jours/semaines), après N occurrences complétées et à la transition de phase. Aucun mélange de natures par palier.
+- Une seule référence « À la transition de phase », utilisable notamment pour le passage de palier et les bornes de routine ; aucun sélecteur nominatif de phase de destination. La transition vise la prochaine phase d'exécution, pas un repos. La reprise de la même phase d'exécution après un repos périodique ne déclenche pas ce franchissement.
+- La règle commune et les valeurs individuelles doivent être distinguées dans la matrice. Une transition ne modifie pas une occurrence commencée ni l'historique.
+- À CLARIFIER : valeur « nombre de transitions » par palier (proposée, non explicitement arbitrée), ancrage de la référence à la prochaine phase pour un début/une fin de routine différés, fin du dernier palier et conditions de fin de phase. La suppression de la confirmation additionnelle des déclenchements automatiques est une orientation, non un arbitrage formel explicite ; le manuel reste une nature distincte. Ne pas promouvoir les conditions composées ou les critères mesurables en règle validée. Remplace la proposition K6 B+ de nature variable par palier du document indépendant.
+
+### D-630 — Repos ponctuel et périodique
+
+Décisions de Hermann : « Je parle uniquement de la périodicité d’une phase de repos, définir une semaine de repos toutes les cinq semaines par exemple » ; « OK, alors en effet je suis aligné sur l’option A » (convention calendaire).
+
+- Un repos ponctuel ou périodique interdit les occurrences et l'exécution des séances de ce programme pendant sa période ; les activités indépendantes ne sont pas concernées. Reprise automatique sans recréer les routines. Une récupération active avec séances reste une phase d'exécution.
+- La périodicité est propre au repos, exprimée en semaines calendaires entre deux débuts successifs de repos. Exemple : durée une semaine, périodicité cinq semaines = repos S5, S10, S15… (quatre semaines actives entre deux repos). Cette convention est inchangée par D-631.
+- Un repos intercalé dans une phase d'exécution suspend les occurrences ; il ne constitue pas un franchissement par transition de phase. Un repos entre deux phases d'exécution reporte cette transition à l'entrée dans la prochaine phase d'exécution. Une période de repos ne génère pas d'occurrences ni de rappels de séance du programme.
+- À CLARIFIER : ancrage initial de la récurrence si ajout en cours de programme, chevauchements de repos, repos partiels aux bornes, séances déjà engagées à une borne de repos et durée des paliers temporels pendant le repos. Aucun écrasement de l'historique.
+
+### D-631 — Choix d'intégration d'un repos périodique
+
+Décisions de Hermann : « Je propose un message qui propose les deux options lorsqu’on ajoute une période de repos périodique » ; « Ok validé. Mets à jour la documentation. »
+
+Lors de l'ajout d'un repos périodique, afficher une modale « Intégration des périodes de repos » : « Comment souhaites-tu intégrer les périodes de repos dans ton programme ? »
+
+- **Maintenir la durée du programme** (A, présélectionnée) : « Les périodes de repos remplacent les périodes d'entraînement, sans prolonger le programme. »
+- **Prolonger la durée du programme** (B) : « Les périodes de repos s'ajoutent aux périodes d'entraînement, en préservant leur durée. »
+
+Afficher une projection concrète des conséquences, puis Valider / Annuler. Exemple validé : dix semaines prescrites, une semaine de repos toutes les cinq semaines calendaires ; A = huit semaines actives + deux semaines de repos, total dix ; B = dix semaines actives + deux semaines de repos, total douze. Le choix est enregistré dans les paramètres du repos périodique et reste modifiable. Recalculer les projections et occurrences futures/rappels des phases, routines et paliers concernés ; préserver les occurrences commencées/passées. La périodicité reste calendaire dans les deux cas.
+
+À CLARIFIER avant le plan technique : effet exact A/B sur les durées des paliers et des phases, palier arrivé à échéance pendant le repos, échéance ferme incompatible et repos aux bornes. Le choix de maintien/prolongation est validé, pas l'intégralité des algorithmes de projection. Figma contrôlé en lecture le 09/12 : création 12848:47314 ; phases 14016:25474 et 14016:25662 ; paliers 13973:25338 et 13993:25406 (page Prototype MVP 510:101). Le rendu de la nouvelle modale reste à concevoir.
