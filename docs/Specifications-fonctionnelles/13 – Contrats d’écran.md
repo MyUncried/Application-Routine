@@ -6487,3 +6487,8 @@ Classe B. Décisions CPT-02, CPT-13 à CPT-16, CPT-29 et CPT-32 (chapitre 07, «
 **CE-CPT-05 — É4-R5, refus après suppression du compte (alerte native, CPT-32)**
 - **Titre** : « Ce téléphone contient les données d'un compte supprimé ».
 - **Message** : le texte validé, sans fournisseur ni e-mail.
+
+
+## Complément cible — programmes, phases, paliers et repos (09/12/2026)
+
+**Conception en cours, non implémentée — [D-628 à D-631](07%20%E2%80%93%20Registre%20des%20d%C3%A9cisions%20de%20conception.md).** Complément cible à CE-PROG-02 et aux contrats de planification : à l'ajout d'un repos périodique, présenter la modale D-631 (A « Maintenir la durée du programme » présélectionnée, B « Prolonger la durée du programme », projections, Valider/Annuler). Le choix validé est enregistré et modifiable ; aucune modification si annulé. La nature du franchissement est commune à la routine, les valeurs sont individuelles par palier ; transition vers la prochaine phase d'exécution sans sélecteur de destination. Rendu à préciser dans Figma, sans refonte des composants existants.
