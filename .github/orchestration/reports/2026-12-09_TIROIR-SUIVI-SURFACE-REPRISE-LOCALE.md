@@ -87,3 +87,7 @@ Voir le commit qui contient ce rapport, sur `diag/tiroir-suivi-surface-20261209`
 **Correction** (`SheetMotion.tsx`, `followDrawerLayout`) : animations `withTiming(cible, { duration: 100 })` partant de la cible (`initialValues` = cible) : valeur constante, aucun mouvement visible, la cible est montée avant la fin. Rien d'autre ne change (garde, libération, courbe, 800 ms, tiroir).
 
 **Contrôles** : `tsc` 0 erreur ; Babel (worklets 12) ; Jest `SheetMotion.drawerFollow`, `ExecutionParametersSheet.drawerFollow`, `drawerCompletion` : 12 / 12 (le simulacre Reanimated rend `withTiming` → valeur : il ne juge pas ce point). Recette iPhone à refaire (Box jump, même procédure).
+
+## Recette iPhone après correction (09/12/2026)
+
+Hermann : « ça y est, là ça marche correctement » (ouverture des paramètres avancés, après reload sur `6000a053f`). Le défaut de la dernière ligne disparaît avec le suivi de la surface et du corps : l'hypothèse (ancêtres qui réinterpolent et découpent) est soutenue par l'appareil. Restent à vérifier : cas avec cycle et circuit, inversions rapides, tiroirs de la carte et des paramètres d'un mouvement, « Réduire les animations ». Report sur la branche de la PR #468 (sans traces ni couleurs) : non fait.
