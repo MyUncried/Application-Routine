@@ -730,3 +730,8 @@ Les modalités détaillées de relation, confidentialité, avis de mise à jour 
 Le retrait volontaire avertit avant action ; la révocation reçue notifie. Un clic donne les séances concernées, à corriger avant tout nouveau démarrage. Le partage personnalisé se fait dans la relation, sans bibliothèque fictive.
 
 [Inventaire et règles validées](../KODJO-Mouvements-Etape2-Modele-cible-et-migrations-2026-11-11.md). Les descriptions antérieures de formats et de livraison restent des constats datés, pas des exigences contraires à cette cible.
+
+
+## Complément cible — programmes, phases, paliers et repos (09/12/2026)
+
+**Conception en cours, non implémentée — [D-628 à D-631](07%20%E2%80%93%20Registre%20des%20d%C3%A9cisions%20de%20conception.md).** Parcours suggéré (non bloquant) : créer le programme, définir ses phases une par une (ou aucune), puis ses routines et leurs paliers. Lors de l'ajout d'un repos périodique, afficher la modale D-631, présélectionner le maintien de la durée, présenter les deux projections et enregistrer le choix uniquement après validation. Les contrôles existants restent la référence pour les autres opérations.
