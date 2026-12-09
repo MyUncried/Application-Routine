@@ -53,6 +53,7 @@ export const enScreensComposition: Pick<FrResource["screens"], "composition"> = 
       sessionEnd: "End of workout",
       series: "{count} sets",
       passage: "round {current} / {count}",
+      tour: "round {current} / {count}",
       circuit: "Circuit",
       cycle: "Cycle",
       rounds: "{count} rounds",

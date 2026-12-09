@@ -68,10 +68,10 @@ describe("recette du 07/12/2026 (constat a) — Déroulé d'un circuit groupé c
     // [Avant (constat a) : « # CIRCUIT · PASSAGE 1 / 1 » (Tabata), « # CIRCUIT · PASSAGE 1 / 2 » (Ex f1), « # CIRCUIT · PASSAGE 1 / 1 »
     // (Tabata), « # CIRCUIT · PASSAGE 2 / 2 » (Ex f1) — corrigé le 07/12/2026.]
     expect(items.map(lineOf)).toEqual([
-      "# CIRCUIT · PASSAGE 1 / 2",
+      "# CIRCUIT · TOUR 1 / 2", // Recette iPhone du 09/12/2026 (cahier, d630-chr. [« PASSAGE » — remplacé.]
       ...tabata,
       "- Ex f1 · 0′30″ | 30″",
-      "# CIRCUIT · PASSAGE 2 / 2",
+      "# CIRCUIT · TOUR 2 / 2", // Recette iPhone du 09/12/2026 (cahier, d630-chr. [« PASSAGE » — remplacé.]
       ...tabata,
       "- Ex f1 · 0′30″ | 30″",
       "~ Fin de séance | 0″",

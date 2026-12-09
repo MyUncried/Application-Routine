@@ -896,6 +896,7 @@ export const fr = {
         sessionEnd: "Fin de séance",
         series: "{count} séries",
         passage: "passage {current} / {count}",
+        tour: "tour {current} / {count}",
         circuit: "Circuit",
         cycle: "Cycle",
         rounds: "{count} tours",
