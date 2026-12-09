@@ -3651,3 +3651,8 @@ Les écrans des catalogues, du Journal, de l'Agenda et de la composition de séa
 ## Compte — porte d'entrée (T1, 25/11/2026)
 
 Classe B, décisions CPT-02 et CPT-16. Au lancement, tant qu'aucun compte n'est rattaché au téléphone, ou si une nouvelle connexion est requise, l'écran de connexion É1 (CE-CPT-01) remplace la navigation principale. Une fois le compte rattaché, l'application s'ouvre directement, hors ligne compris. La section Compte (CE-CPT-02) se trouve dans l'onglet Compte du Profil, écran « Modifier le profil ».
+
+
+## Complément cible — programmes, phases, paliers et repos (09/12/2026)
+
+**Conception en cours, non implémentée — [D-628 à D-631](07%20%E2%80%93%20Registre%20des%20d%C3%A9cisions%20de%20conception.md).** Points d'entrée Figma repérés : création/configuration du programme (12848:47314), phases (14016:25474, 14016:25662), matrice et paramètres de paliers (13973:25338, 13993:25406). La modale « Intégration des périodes de repos » est à dessiner à l'ajout d'un repos périodique ; définir les contrôles de transition de phase et de franchissement commun, sans nouvelle navigation imposée. Les maquettes existantes ne sont pas déclarées conformes à ces nouvelles décisions.
