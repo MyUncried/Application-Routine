@@ -74,3 +74,16 @@ Classe A (comportement déjà documenté : chapitre 12 complément du 08/12, reg
 ## Commit final et état Git
 
 Voir le commit qui contient ce rapport, sur `diag/tiroir-suivi-surface-20261209` (parent `19fdd70`), poussé sur `origin`. Non fusionné ; PR #468 intacte.
+
+## Complément — recette iPhone 11:24 et correction de l'essai (option B, Hermann)
+
+**Constat (vidéo `ScreenRecording_12-09-2026_11-24-18_1.mp4`, lue image par image à 10 i/s)** : essai chargé (contour magenta visible). Pendant l'ouverture et tout le temps où le tiroir est ouvert (≈ 0,7 s → 3,0 s), le contour magenta (surface) reste à sa hauteur fermée ; la carte réserve la place (≈ 70 pt vides) ; le contenu n'apparaît qu'en mince bande au départ (0,9–1,1 s) puis à la fermeture (3,1–3,4 s). Régression par rapport à la baseline ; elle désigne la surface comme le bord qui découpe.
+
+**Cause trouvée dans Reanimated 4.5.1 (lecture du code, non tracée sur l'appareil)** :
+- `LayoutAnimationsProxy_Legacy.cpp` (mutation `Update`, l. 339–366) : quand une animation de layout démarre, la mutation est retenue ; la vue native ne reçoit sa géométrie que par la progression de l'animation (`progressLayoutAnimation` → `updateMap`).
+- `endLayoutAnimation` (l. 102–137) marque l'animation « réglée » ; au début de la transaction suivante (l. 47–55), une animation réglée est effacée **avec sa mise à jour en attente** (`updateMap.erase`).
+- `styleAnimation.ts` (l. 213–225) : une cible numérique devient `withTiming(valeur, { duration: 0 })` ; `animationsManager.ts` : progression puis fin dans la même exécution. La cible est donc effacée avant d'être montée : la surface garde son ancienne géométrie.
+
+**Correction** (`SheetMotion.tsx`, `followDrawerLayout`) : animations `withTiming(cible, { duration: 100 })` partant de la cible (`initialValues` = cible) : valeur constante, aucun mouvement visible, la cible est montée avant la fin. Rien d'autre ne change (garde, libération, courbe, 800 ms, tiroir).
+
+**Contrôles** : `tsc` 0 erreur ; Babel (worklets 12) ; Jest `SheetMotion.drawerFollow`, `ExecutionParametersSheet.drawerFollow`, `drawerCompletion` : 12 / 12 (le simulacre Reanimated rend `withTiming` → valeur : il ne juge pas ce point). Recette iPhone à refaire (Box jump, même procédure).

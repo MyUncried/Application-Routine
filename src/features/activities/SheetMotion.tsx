@@ -204,6 +204,9 @@ const SheetMotionContext = createContext<SheetMotion>(NO_MOTION);
  * interpolation ; hors tiroir, leur transition habituelle reste intacte. La fonction est installée une seule fois et lit le garde UI.
  * Les quatre animations numériques remplacent aussi celles d'une transition encore en cours (Reanimated fusionne les animations).
  */
+/** Tenue d'une cible suivie (valeur constante, invisible) : plusieurs trames à 60 et 120 Hz avant la fin de l'animation. */
+const DRAWER_FOLLOW_HOLD_MS = 100;
+
 export function followDrawerLayout(
   normalLayout: (values: LayoutAnimationsValues) => LayoutAnimation,
   active: SharedValue<boolean>,
@@ -217,8 +220,20 @@ export function followDrawerLayout(
       width: values.targetWidth,
       height: values.targetHeight,
     };
-    // Reanimated transforme les cibles numériques en objets d'animation : ne pas partager leur objet avec les valeurs initiales.
-    return { initialValues: { ...target }, animations: target };
+    // Recette iPhone du 09/12/2026 (vidéo 11-24-18) : avec des cibles numériques (withTiming de durée 0), progression et fin tombent
+    // dans la même trame ; le proxy Fabric (LayoutAnimationsProxy_Legacy) efface alors l'animation « réglée » et sa dernière mise à
+    // jour avant de l'appliquer, après avoir retenu la mutation de mise en page : la surface restait à son ancienne hauteur.
+    // Valeur constante (départ = cible) tenue quelques trames, pour que la cible soit montée avant la fin : aucun mouvement visible.
+    const hold = { duration: DRAWER_FOLLOW_HOLD_MS };
+    return {
+      initialValues: { ...target },
+      animations: {
+        originX: withTiming(target.originX, hold),
+        originY: withTiming(target.originY, hold),
+        width: withTiming(target.width, hold),
+        height: withTiming(target.height, hold),
+      },
+    };
   };
 }
 
