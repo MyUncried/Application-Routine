@@ -661,3 +661,8 @@ Les détails d'accès payant, les restrictions de droits ultérieures et les con
 Les services de transfert conservent identité source, phases et droits ; ils excluent les notes internes de la vue destinataire. Les opérations de retrait/révocation exposent les séances impactées et l’accès restant. L’import et les mises à jour acceptées transmettent les phases. Autorisation centrale par révision, synthèse bibliothèque/catalogue. Partage et suivi nécessitent les autorisations explicites documentées ; signatures techniques à définir.
 
 [Inventaire et règles validées](../KODJO-Mouvements-Etape2-Modele-cible-et-migrations-2026-11-11.md). Les descriptions antérieures de formats et de livraison restent des constats datés, pas des exigences contraires à cette cible.
+
+
+## Complément cible — programmes, phases, paliers et repos (09/12/2026)
+
+**Conception en cours, non implémentée — [D-628 à D-631](07%20%E2%80%93%20Registre%20des%20d%C3%A9cisions%20de%20conception.md).** Contrats à compléter lors du lot Programme : configurer les phases, les repos et leurs paramètres, la règle de franchissement de routine et les valeurs de palier ; prévisualiser les conséquences A/B avant validation ; appliquer le choix et recalculer les occurrences futures, sans réécriture du passé. Aucun nouveau nom d'endpoint, structure de payload ou mécanisme d'implémentation n'est fixé à ce stade.
