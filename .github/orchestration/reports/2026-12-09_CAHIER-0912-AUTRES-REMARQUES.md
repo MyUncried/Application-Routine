@@ -109,3 +109,35 @@ KO du cahier (artifact `65974203-…`, collection `results`) :
 ## Commit final et état Git
 
 Code et rapport dans le commit qui suit `5a194884c` (hash donné dans le compte rendu). Poussé sur `origin/feat/distance-lot-1-socle-exercice-libre`.
+
+## Complément — même jour : Dupliquer un Format, tiroir des mouvements d'un format
+
+Vidéos de Hermann : `ScreenRecording_12-09-2026_12-54-16` (Dupliquer) et `ScreenRecording_12-09-2026_13-35-25` (tiroir).
+
+### Dupliquer un Format
+
+- **Constat** : la copie passe aussitôt en saisie de son nom (règle PRE-9 du 04/11, inchangée), mais elle était affichée avec l'en-tête de Circuit d'origine (« AMRAP (C) · 1 bloc · Séries groupées ») à la place de la carte de format, jusqu'à la fermeture du clavier.
+- **Cause démontrée** : la Composition remplaçait la carte de format par l'en-tête de Circuit pendant tout renommage (`!isRenaming`). Le bouton Renommer d'une carte de format avait le même défaut.
+- **Correction** : la carte de format porte elle-même le champ du nom (`RenameField`, celui de l'en-tête de Circuit, exporté). Classe D : rendu seul.
+
+### Tiroir des paramètres d'un mouvement de format
+
+- **Constat** : la fermeture glisse ; l'ouverture est instantanée (aucune image intermédiaire entre 0,5 et 0,6 s).
+- **Historique** :
+  - ce déploiement était déjà KO le 08/12 (« pas d'effet tiroir, juste une apparition très rapide ») ;
+  - le correctif du même jour (`386a310da`, zone d'abord vue fermée, hauteur tenue hors du flux) n'a jamais été confirmé sur iPhone ;
+  - aucun changement d'aujourd'hui ne touche ce tiroir ;
+  - attribution : défaut **non corrigé depuis le 08/12** (plausible), pas une régression d'aujourd'hui (aucune modification de ce chemin).
+- **Correction** : ouverture dans le flux (`flowOpening`), le mécanisme des paramètres avancés validé sur iPhone le 09/12 (`a74192ecd`). Classe D.
+
+### Tests
+
+- `CompositionScreen.circuitActions0411` : 10/10. Le test Dupliquer exige désormais la carte de format avec son champ de nom, sans en-tête de Circuit ; il échoue sans le correctif.
+- `src/features/sessions` : 2143 réussis, 40 ignorés, 17 échecs, tous antérieurs (mêmes fichiers qu'au commit `a95233ca9`).
+- Le tiroir n'a pas de test d'animation (Jest ne joue pas Reanimated) : à juger sur iPhone.
+
+### À vérifier sur iPhone
+
+- Dupliquer un format : la copie reste une carte de format, nom en saisie dans la carte.
+- Renommer un format : même affichage.
+- Format déplié, toucher un mouvement : ses paramètres s'ouvrent en tiroir, lentement.

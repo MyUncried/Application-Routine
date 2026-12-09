@@ -128,7 +128,7 @@ const TITLE_TEXT = type.compactCardTitle;
  * clavier ouvert, texte sélectionné, validation par la touche Retour (ou en quittant le champ) ; un nom vide
  * reprend le nom par défaut (appelant).
  */
-function RenameField({ initial, onSubmit, style, testID }: { readonly initial: string; readonly onSubmit: (name: string) => void; readonly style: StyleProp<ViewStyle>; readonly testID: string }) {
+export function RenameField({ initial, onSubmit, style, testID }: { readonly initial: string; readonly onSubmit: (name: string) => void; readonly style: StyleProp<ViewStyle>; readonly testID: string }) {
   const [text, setText] = useState(initial);
   const submitted = useRef(false);
   const submit = () => {

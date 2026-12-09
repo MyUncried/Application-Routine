@@ -10533,7 +10533,8 @@ function LayoutCircuitBlock({
             {children}
           </SwipeActionsRow>
         );
-        const header = formatModel !== null && !isRenaming ? (
+        // Recette iPhone du 09/12/2026 (Hermann : « Dupliquer […] KO pou : la carte de format reste affichée pendant la saisie de son nom.
+        const header = formatModel !== null ? (
           // Hermann, 03/12/2026 : « La carte d'exercice est légèrement plus étroite que la carte des formats, il faut la réaligner » ; « Le
           // rail ne traverse pas le gabarit des formats au centre » — la carte de format prend les bords des cartes d'exercice (retrait
           // `-CARD_OUTSET` de la colonne, cartes à 20 du bord de l'écran comme sur Figma `13664:24286`) : sa vignette est centrée sur le
@@ -10589,6 +10590,9 @@ function LayoutCircuitBlock({
             // Recette du 08/12/2026 (autres remarques, f) : format à compléter — liseré rouge autour de la carte, repliée ou dépliée (même
             // règle que la teinte d'un Circuit replié : un mouvement à compléter, ou un dépassement d'intervalle EMOM).
             incomplete={collapsedCircuitTone(circuit.exercises, hasEmomOverflow) === "INCOMPLETE"}
+            {...(isRenaming
+              ? { rename: { initial: circuit.name ?? circuitDisplayTitle(circuit) ?? formatModelName(formatModel, circuit.exercises.length), onSubmit: (name: string) => context.circuitActions.onSubmitName(circuit.id, name) } }
+              : {})}
             testID={`${testID}-format-card`}
           >
             {expandedFormat}
@@ -10655,7 +10659,7 @@ function LayoutCircuitBlock({
         testID={`${testID}-header`}
       />
         );
-        return formatModel !== null && !isRenaming ? header : swipeRow(header, false);
+        return formatModel !== null ? header : swipeRow(header, false);
       })()}
       {/* Remarque c de Hermann (recette du 26/11/2026, après-midi : « le fond blanc du cercle du rail doit rester visible
           lorsqu'on fait glisser le circuit vers la gauche ») : Circuit replié (seul glissable) — l'anneau du rail est redessiné

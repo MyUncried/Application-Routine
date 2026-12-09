@@ -576,6 +576,10 @@ export function FormatModelScreen({ stage: initialStage, model: chosenModel, onC
       <DrawerReveal
         key={`parameters-${index}`}
         open={parametersOf === index}
+        // Recette iPhone du 09/12/2026 (Hermann : « l'ouverture du tiroir d'une carte de mouvement ne marche plus correctement pour un
+        // format », vidéo `ScreenRecording_12-09-2026_13-35-25`) : les paramètres apparaissaient d'un coup (hauteur tenue hors du flux) ;
+        // ouverture dans le flux, comme les paramètres avancés (validée sur iPhone le 09/12). [Ouverture avec hauteur tenue — remplacée.]
+        flowOpening
         onClosed={() => setClosingParameters((current) => current.filter((closing) => closing !== index))}
         testID={`format-parameters-drawer-${index}`}
       >

@@ -9,7 +9,7 @@ import type { SessionDraftExercise } from "@/domain/sessions/SessionDraft";
 import type { StructureCircuit } from "@/domain/sessions/structure";
 import { formatOccurrenceCardPrescription } from "@/features/sessions/compositionPresentation";
 import { formatModelColors, formatModelTint, FormatModelThumbnail } from "@/features/sessions/FormatsWindow";
-import { useCircuitCardsReveal } from "@/features/sessions/CircuitHeader";
+import { RenameField, useCircuitCardsReveal } from "@/features/sessions/CircuitHeader";
 import { occurrenceCardIncompleteSurface, occurrenceCardSurface } from "@/features/sessions/OccurrenceCard";
 import { strings } from "@/shared/i18n";
 import { colors, spacing, type } from "@/shared/ui/tokens";
@@ -68,6 +68,7 @@ export function FormatCard({
   children,
   wrapRow,
   incomplete = false,
+  rename,
   testID,
 }: {
   readonly model: FormatModelKey;
@@ -99,6 +100,12 @@ export function FormatCard({
    * d'exercice à compléter (`occurrenceCardIncompleteSurface`) autour de toute la carte, zone dépliée comprise ; teinte du format gardée.
    */
   readonly incomplete?: boolean;
+  /**
+   * Recette iPhone du 09/12/2026 (Hermann : « Dupliquer […] KO pour un Format, la carte n'est pas correctement affichée, je vois un ancien format ») : saisie en ligne du nom (Renommer, copie dupliquée) dans la
+   * carte de format elle-même — même champ que l'en-tête de Circuit (`RenameField`), à la place du titre. [En-tête de Circuit d'origine
+   * affiché à la place de la carte pendant la saisie — remplacé.]
+   */
+  readonly rename?: { readonly initial: string; readonly onSubmit: (name: string) => void };
   readonly testID: string;
 }) {
   const t = strings.screens.composition.formatCard;
@@ -138,9 +145,13 @@ export function FormatCard({
     >
       <FormatModelThumbnail model={model} testID={`${testID}-thumbnail`} />
       <View style={styles.texts}>
-        <Text style={styles.title} numberOfLines={1} testID={`${testID}-title`}>
-          {title}
-        </Text>
+        {rename !== undefined ? (
+          <RenameField initial={rename.initial} onSubmit={rename.onSubmit} style={styles.renameSlot} testID={`${testID}-rename`} />
+        ) : (
+          <Text style={styles.title} numberOfLines={1} testID={`${testID}-title`}>
+            {title}
+          </Text>
+        )}
         <Text style={styles.summary} numberOfLines={1} testID={`${testID}-summary`}>
           {summary}
         </Text>
@@ -228,6 +239,12 @@ const styles = StyleSheet.create({
   title: {
     ...type.compactCardTitle,
     color: colors.textPrimary,
+  },
+  // Champ du nom à la place du titre, sans agrandir la ligne.
+  renameSlot: {
+    minWidth: 0,
+    minHeight: 0,
+    alignSelf: "stretch",
   },
   summary: {
     fontFamily: "Inter_400Regular",

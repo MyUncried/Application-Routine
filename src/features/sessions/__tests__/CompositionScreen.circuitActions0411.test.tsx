@@ -171,7 +171,19 @@ describe("Circuit replié — actions glissées (MAJ 04/11 §6 quinquies, §6 se
     const circuits = structureCircuits(probe.draft!.structure!);
     expect(circuits).toHaveLength(3);
     expect(circuits[1]).toMatchObject({ name: "Tabata (C)", originModel: "TABATA" });
-    expect(screen.getByTestId(`composition-layout-circuit-${circuits[1]!.id}-header-rename`).props.value).toBe("Tabata (C)");
+    // Recette iPhone du 09/12/2026 (Hermann : « KO pour un Format, la carte n'est pas correctement affichée, je vois un ancien format ») :
+    // la copie reste une carte de format, son nom en saisie dans la carte. [Champ de l'en-tête de Circuit d'origine
+    // (`…-header-rename`) — remplacé.]
+    const copy = `composition-layout-circuit-${circuits[1]!.id}`;
+    expect(screen.getByTestId(`${copy}-format-card-rename`).props.value).toBe("Tabata (C)");
+    expect(screen.queryByTestId(`${copy}-header-rename`)).toBeNull();
+    expect(screen.getByTestId(`${copy}-format-card-row`)).toBeTruthy();
+    // Validation du nom : la carte garde son titre.
+    await act(async () => {
+      fireEvent(screen.getByTestId(`${copy}-format-card-rename`), "submitEditing");
+    });
+    expect(screen.queryByTestId(`${copy}-format-card-rename`)).toBeNull();
+    expect(screen.getByTestId(`${copy}-format-card-title`).props.children).toBe("Tabata (C)");
   });
 });
 
