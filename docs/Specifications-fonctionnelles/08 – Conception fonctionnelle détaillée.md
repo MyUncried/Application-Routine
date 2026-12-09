@@ -1048,3 +1048,8 @@ Le détail du rendu visuel, les conflits de **réconciliation historique** et le
 L’inventaire de champs MOUV-ADM-20261117 fait foi : matériel et sécurité facultatifs ; notes éditoriales internes ; sources et champs de classification historiques supprimés. Alias administrables, phases transmises, classification conservée exploitable dans les filtres mobiles. Détail Figma à définir.
 
 [Inventaire et règles validées](../KODJO-Mouvements-Etape2-Modele-cible-et-migrations-2026-11-11.md). Les descriptions antérieures de formats et de livraison restent des constats datés, pas des exigences contraires à cette cible.
+
+
+## Complément cible — programmes, phases, paliers et repos (09/12/2026)
+
+**Conception en cours, non implémentée — [D-628 à D-631](07%20%E2%80%93%20Registre%20des%20d%C3%A9cisions%20de%20conception.md).** Dans un programme doté de phases, les transitions sont ordonnées, sans interstice ni chevauchement d'exécution. Une période de repos peut interrompre une phase ou séparer deux phases ; la reprise d'une même phase n'est pas une transition. Les routines et paliers suivent leur règle propre ; transition vers la prochaine phase d'exécution sans choix nominatif. Un repos périodique se définit par durée, périodicité calendaire et choix d'intégration A/B ; la modale et l'exemple normatifs figurent dans D-631. Aucun effet rétroactif.
