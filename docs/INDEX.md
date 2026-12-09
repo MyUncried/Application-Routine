@@ -187,3 +187,8 @@ Arbitrages clos : inventaire des 30 champs, identité et multi-appartenance, acc
 **Programme — recette du 23/11/2026 (D-561 à D-565, RM-275, classe B)** : [compléments](KODJO-Programme-recette-2026-11-23.md) — bande du programme dans le Plan, arrivée dans le calendrier, période dans le calendrier natif, occurrences bornées par la période, actions glissées. Astérisque « hors routine » : D-560.
 
 **Consolidation du 24/11/2026** : renumérotation unique des décisions (PROG-CAT-01 → D-570 à D-576 ; Programmes de la branche Planification → D-577 à D-580) et report de la recette du Programme du 23/11/2026 (D-581 à D-592) — registre, chapitre 07, sections « Programme — précisions de mise en œuvre (21/11/2026, PROG-CAT-01) », « Programme et calendrier — recette du 23/11/2026 … » et « Renumérotation du 24/11/2026 (consolidation) » ; [DSF Programmes](DSF-PROGRAMMES-2026-11-23.md).
+
+
+## Complément cible — programmes, phases, paliers et repos (09/12/2026)
+
+**Conception en cours, non implémentée — [D-628 à D-631](Specifications-fonctionnelles/07%20%E2%80%93%20Registre%20des%20d%C3%A9cisions%20de%20conception.md).** **Programmes — conception phases / paliers / repos, 09/12/2026 (D-628 à D-631, classe B).** Document autonome Word « KODJO — Conception des programmes, phases et paliers », v1.1 du 09/12, 22 pages (livraison indépendante, hors dépôt) ; décisions traçables au registre. Impacts ciblés : parcours, modèle, périmètre, écrans, conception, données, processus, API, architecture, contrats, PRODUCT, documents Programme/DSF et calendrier. Statut : conception en cours, non implémentée ; Figma consulté en lecture, pas modifié.
