@@ -1,0 +1,52 @@
+# Prototype e4 — déplacement des cartes avec Reanimated (09/12/2026)
+
+## Identifiant et objectif
+
+- Mission : `E4-PROTOTYPE-REANIMATED`.
+- Écart : `e4-deplacement@v4`. Hermann : « Le soubresaut des cartes existe toujours. »
+- Choix de Hermann (09/12/2026) : option B, « Prototype d'abord ».
+- But : juger sur iPhone, avant toute migration de la Composition, si Reanimated supprime l'image de saut au lâcher.
+
+## Branche et commit de départ
+
+- Branche dédiée : `spike/e4-reanimated-deplacement`, créée depuis `b07648c8b` (branche du lot Distance, PR #468).
+- Worktree : `C:\Dev\KODJO-E4-PROTO`. Son `node_modules` est une jonction vers `C:\Dev\Application-routine\node_modules`. Avant de supprimer le worktree, supprimer cette jonction seule.
+
+## Périmètre
+
+- **Demandé :** un prototype, puis la migration seulement si le prototype est concluant.
+- **Traité :** le prototype seul. La Composition et `useAnimatedShift.ts` ne sont pas modifiés.
+
+## Constats préalables (mesure du code)
+
+- Les décalages du registre sont combinés à la translation du doigt, aux rails et aux fonds de Circuit (étirement). Une migration complète toucherait donc d'un bloc les cartes, les gestes, les rails, les fonds de Circuit et `layoutDragShifts`.
+- Reanimated 4.5.1 réapplique ses valeurs à chaque rendu de React (`ReanimatedCommitHook`). En revanche, une valeur posée depuis JS reste appliquée de façon asynchrone. Le seul changement de bibliothèque (B1) ne supprime donc pas à coup sûr le saut ; des positions portées entièrement par Reanimated (B2) le suppriment par construction. Ces deux points sont déduits de la lecture du code et de la documentation, pas démontrés.
+
+## Réalisation
+
+- Écran technique `app/diagnostic-deplacement.tsx` → `src/features/diagnostics/ShiftPrototypeScreen.tsx`. Aucun écran du produit n'y mène.
+- Six cartes de hauteurs différentes, réordonnées par appui long puis glisser. Durée et courbe des mouvements reprises de `compositionMotion.ts` / `motion.ts`.
+- Trois modes :
+  - **A :** le registre actuel (`AnimatedShiftRegistry`, `pose` pendant le glisser, `prepareLayoutCommit` au lâcher). Il doit reproduire le soubresaut, ce qui valide la représentativité du prototype.
+  - **B1 :** le même enchaînement avec des valeurs Reanimated.
+  - **B2 :** les positions portées par Reanimated (cartes posées en absolu) ; le rendu du nouvel ordre ne déplace rien.
+
+## Preuves et tests
+
+- `tsc` et ESLint sur les fichiers ajoutés : propres. Une désactivation ciblée de `react-hooks/refs` est justifiée en commentaire : les rappels du geste ne lisent la référence qu'aux événements.
+- Jest : `src/features/diagnostics/__tests__/ShiftPrototypeScreen.test.tsx`, 1/1. Les trois modes s'affichent sans erreur.
+- Metro 8083 (tunnel `https://su9cfl0-uncried-8083.exp.direct`) : bundle iOS construit (HTTP 200).
+
+## À faire sur iPhone (Hermann)
+
+Dans Routine BMAD, comparer le lâcher en A, B1 et B2 :
+
+- A doit montrer le soubresaut ; sinon le prototype n'est pas représentatif.
+- B1 ou B2 sans soubresaut → migration de la Composition selon le mode retenu (demande de changement formelle).
+- B2 implique de poser les cartes de la Composition en positions calculées (hauteurs mesurées), ce qui est plus lourd que B1.
+
+## Modifications et état
+
+- Fichiers ajoutés : `app/diagnostic-deplacement.tsx`, `src/features/diagnostics/ShiftPrototypeScreen.tsx`, `src/features/diagnostics/__tests__/ShiftPrototypeScreen.test.tsx`, ce rapport.
+- Commit du prototype : `df233300a`. Le commit de ce rapport le suit sur la même branche, poussée.
+- Synchronisation code / documentation : classe D (écran technique, sans effet sur le produit).
