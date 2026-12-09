@@ -937,6 +937,11 @@ export function useCircuitCardsReveal(
   /** 09/12/2026 : 1 pendant une ouverture dans le flux (`flowOpening`). */
   const flow = useSharedValue(0);
   const previous = useRef(collapsed);
+  // Essai du 09/12/2026 : une fin déjà envoyée au fil RN ne doit pas terminer le mouvement suivant lors d'une inversion rapide.
+  const transitionRevision = useRef(0);
+  useLayoutEffect(() => {
+    transitionRevision.current += 1;
+  }, [collapsed]);
   /** Contre-recette n° 5 : hauteur naturelle du contenu connue du fil JS (dernière mesure). */
   const naturalRef = useRef(0);
   /** Contre-recette n° 5 : déploiement en attente de la mesure du contenu (`null` : aucun). */
@@ -952,6 +957,7 @@ export function useCircuitCardsReveal(
   });
   useEffect(
     () => () => {
+      transitionRevision.current += 1;
       if (fallbackRef.current !== null) clearTimeout(fallbackRef.current);
       if (settleRef.current !== null) clearTimeout(settleRef.current);
     },
@@ -960,7 +966,9 @@ export function useCircuitCardsReveal(
   useEffect(() => {
     if (previous.current === collapsed) return;
     previous.current = collapsed;
+    const revision = transitionRevision.current;
     const finish = (isCollapsed: boolean) => {
+      if (transitionRevision.current !== revision) return;
       setAnimating(false);
       // t-depli : fin d'un déploiement resté sans mesure — l'état déployé est posé, la ligne des noms se referme.
       lateStartRef.current = null;
@@ -970,6 +978,7 @@ export function useCircuitCardsReveal(
     };
     const duration = reduceMotion ? 0 : collapsed ? CIRCUIT_HIDE_DURATION_MS : CIRCUIT_REVEAL_DURATION_MS;
     const start = () => {
+      if (transitionRevision.current !== revision) return;
       pendingStartRef.current = null;
       if (fallbackRef.current !== null) clearTimeout(fallbackRef.current);
       fallbackRef.current = null;
@@ -980,6 +989,7 @@ export function useCircuitCardsReveal(
       blind.set(isBlind ? 1 : 0);
       lateStartRef.current = isBlind
         ? () => {
+            if (transitionRevision.current !== revision) return;
             lateStartRef.current = null;
             progress.set(0);
             start();

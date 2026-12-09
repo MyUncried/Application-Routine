@@ -1,0 +1,77 @@
+import { afterEach, beforeEach, describe, expect, it, jest } from "@jest/globals";
+import { fireEvent, render, screen } from "@testing-library/react-native";
+
+import { durationParameters } from "@/domain/activities/testing/executionParametersFixtures";
+import { ExecutionParametersSheet, type ExecutionParametersSheetProps } from "@/features/activities/ExecutionParametersSheet";
+import { SheetMotionScrollView, SheetMotionView } from "@/features/activities/SheetMotion";
+import { TestSafeAreaProvider } from "@/shared/ui/TestSafeAreaProvider";
+
+// Le mock livré recrée ses valeurs à chaque rendu ; ce test conserve leur identité, comme le hook natif.
+jest.mock("react-native-reanimated", () => {
+  const mock = require("react-native-reanimated/mock");
+  const { useRef } = require("react");
+  return {
+    ...mock,
+    useSharedValue: (initial: unknown) => useRef(mock.useSharedValue(initial)).current,
+  };
+});
+jest.mock("expo-haptics", () => ({ selectionAsync: jest.fn(async () => undefined) }));
+
+function renderSheet(extra: Partial<ExecutionParametersSheetProps> = {}) {
+  return render(
+    <TestSafeAreaProvider>
+      <ExecutionParametersSheet
+        parent={durationParameters(30)}
+        profileSideRecoverySecondsDefault={10}
+        presentation="inline"
+        exerciseSignals="absent"
+        onApply={jest.fn()}
+        onCancel={jest.fn()}
+        {...extra}
+      />
+    </TestSafeAreaProvider>,
+  );
+}
+
+const surface = () => screen.UNSAFE_getAllByType(SheetMotionView).find((node) => node.props.testID === "execution-sheet-surface")!;
+const body = () => screen.UNSAFE_getByType(SheetMotionScrollView);
+
+describe("r0912 — suivi des ancêtres du tiroir avancé", () => {
+  beforeEach(() => {
+    jest.useFakeTimers();
+  });
+  afterEach(() => {
+    jest.useRealTimers();
+  });
+
+  it("surface et corps partagent un garde stable, armé dès le clic et sans retirer leur transition", () => {
+    renderSheet();
+    const guard = surface().props.followDrawer;
+    expect(guard).toBeDefined();
+    expect(body().props.followDrawer).toBe(guard);
+    expect(guard.value).toBe(false);
+    expect(body().props.transition).toBe(true);
+    fireEvent.press(screen.getByRole("button", { name: "Afficher les paramètres avancés" }));
+    expect(guard.value).toBe(true);
+    expect(surface().props.followDrawer).toBe(guard);
+    expect(body().props.followDrawer).toBe(guard);
+    expect(body().props.transition).toBe(true);
+    expect(screen.getByTestId("execution-sheet-advanced-drawer")).toBeTruthy();
+  });
+
+  it("page : aucun garde et transition de surface inchangée", () => {
+    renderSheet({ presentation: "page" });
+    expect(surface().props.followDrawer).toBeUndefined();
+    expect(body().props.followDrawer).toBeUndefined();
+    expect(body().props.transition).toBe(true);
+    expect(screen.queryByRole("button", { name: "Afficher les paramètres avancés" })).toBeNull();
+  });
+
+  it("paramètres inline d'un format : aucun garde ajouté et politique du diagnostic conservée", () => {
+    renderSheet({ quickFormatName: "AMRAP" });
+    expect(surface().props.followDrawer).toBeUndefined();
+    expect(body().props.followDrawer).toBeUndefined();
+    expect(body().props.transition).toBe(false);
+    expect(screen.queryByRole("button", { name: "Afficher les paramètres avancés" })).toBeNull();
+  });
+});

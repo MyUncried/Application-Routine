@@ -137,6 +137,7 @@ import {
   SheetMotionScrollView,
   SheetMotionView,
   SheetMotionWithoutEntering,
+  useDrawerLayoutFollow,
   useSheetMotionReduced,
 } from "@/features/activities/SheetMotion";
 import {
@@ -990,6 +991,12 @@ export function ExecutionParametersSheet({
   // Exercice libre déplié : en place, hors format (ni départ rapide, ni porteur).
   const advancedInline = inlineMode && (freeFormat || (quickFormatName === undefined && format === undefined));
   const [advancedOpen, setAdvancedOpen] = useState(false);
+  const advancedLayoutFollow = useDrawerLayoutFollow();
+  const toggleAdvanced = () => {
+    // Essai du 09/12/2026 : garde UI posé avant toute nouvelle géométrie React, y compris pendant une transition de feuille en cours.
+    advancedLayoutFollow.begin();
+    setAdvancedOpen((open) => !open);
+  };
   // Recette du 08/12/2026 : paramètres avancés au repos (aucun tiroir en mouvement) ; faux dès le toucher, jusqu'à la fin du mouvement.
   const [advancedStill, setAdvancedStill] = useState(true);
   const [seenAdvancedOpen, setSeenAdvancedOpen] = useState(advancedOpen);
@@ -4139,7 +4146,11 @@ export function ExecutionParametersSheet({
   /** Tiroir des paramètres avancés : mouvement suivi ici (mesure retenue), et transmis au conteneur (carte de la Composition). */
   const reportAdvancedMotion = (moving: boolean) => {
     drawerMovingRef.current = moving;
-    if (!moving) setAdvancedStill(true);
+    if (!moving) {
+      // L'effet de DrawerReveal arrive après le retour dans le flux ; le garde reste actif pendant les deux trames UI suivantes.
+      advancedLayoutFollow.finish();
+      setAdvancedStill(true);
+    }
     outerDrawerMotion?.(moving);
     if (!moving) measureContainerBottom();
   };
@@ -4240,6 +4251,7 @@ export function ExecutionParametersSheet({
           <SheetMotionProvider reduceMotion={reduceMotion}>
             <SheetMotionView
               appear={false}
+              followDrawer={advancedInline ? advancedLayoutFollow.active : undefined}
               // Point B du 26/11/2026 : place libre au-dessus de la feuille, limite de sa remontée avec le clavier.
               {...(pageMode
                 ? {}
@@ -4252,7 +4264,7 @@ export function ExecutionParametersSheet({
                   })}
               style={
                 inlineMode
-                  ? [styles.sheet, styles.inlineSheet]
+                  ? [styles.sheet, styles.inlineSheet, advancedInline ? { borderWidth: StyleSheet.hairlineWidth, borderColor: "magenta" } : null /* ESSAI TEMPORAIRE : bord natif de la surface */]
                   : pageMode
                   ? [styles.sheet, styles.pageSheet, { paddingBottom: insets.bottom }]
                   : [styles.sheet, { maxHeight: sheetMaxHeight, paddingBottom: insets.bottom }, keyboardLiftStyle]
@@ -4327,10 +4339,11 @@ export function ExecutionParametersSheet({
 
               <SheetMotionScrollView
                 ref={bodyRef}
-                // Recette iPhone du 08/12/2026 : pendant le tiroir des paramètres avancés, corps sans transition de place.
-                transition={!inlineMode && advancedStill} // DIAGNOSTIC TEMPORAIRE : aucune transition du corps en place
+                // Essai du 09/12/2026 : surface et corps suivent le même garde ; leurs transitions habituelles restent actives au repos.
+                followDrawer={advancedInline ? advancedLayoutFollow.active : undefined}
+                transition={advancedInline || (!inlineMode && advancedStill)}
                 // DIAGNOSTIC TEMPORAIRE : contour orange du corps défilant
-                style={pageMode ? [styles.body, styles.pageBody] : [styles.body, advancedInline ? { borderWidth: 2, borderColor: "orange" } : null]}
+                style={[styles.body, pageMode ? styles.pageBody : null, advancedInline ? { borderWidth: StyleSheet.hairlineWidth, borderColor: "orange" } : null]}
                 // Recette iPhone du 26/11/2026 (après-midi), point A, Hermann : « La hauteur de la modale s'adapte au contenu : aucun espace
                 // superflu entre le dernier cadre et le bord de l'écran. » — modale : sous le dernier cadre, l'écart entre deux cadres
                 // (puis la zone de l'indicateur d'accueil). [Marge basse de 24 — remplacée pour la modale ; page inchangée.]
@@ -4852,7 +4865,7 @@ export function ExecutionParametersSheet({
                         <View style={styles.advancedChevron}>
                         <DisclosureControl
                           expanded={advancedOpen}
-                          onPress={() => setAdvancedOpen((open) => !open)}
+                          onPress={toggleAdvanced}
                           framed={false}
                           accessibilityLabel={advancedOpen ? t.hideAdvancedParameters : t.showAdvancedParameters}
                           testID="execution-sheet-advanced-disclosure"
