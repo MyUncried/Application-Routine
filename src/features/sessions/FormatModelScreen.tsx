@@ -1802,8 +1802,30 @@ export function FormatModelScreen({ stage: initialStage, model: chosenModel, onC
   // Complément du 5 novembre 2026 (Hermann), §8 : « ± | Précédent | Suivant | Fermer » sur l'Incrément par tour AMRAP (incrément signé). [EMOM : incrément de
   // charge signé (Hermann, 04/11/2026) — remplacé : l'EMOM n'a plus d'incrément, §14.]
   const signRow = focusedCellKey !== null && focusedCellKey.kind === "inc" && model === "AMRAP" ? focusedCellKey.row : null;
+  // Recette iPhone du 09/12/2026 (Hermann, autres remarques b, arbitrage A) : « ± » sur l'incrément du Death by — case de chaque mouvement (`sinc`), ou réponse commune à un mouvement.
+  const deathBySign = (() => {
+    if (model !== "DEATH_BY" || focusedCell === null) return null;
+    const single = movements.length === 1;
+    if (single ? focusedCell !== answerFieldKey("increment") : focusedCellKey?.kind !== "sinc") return null;
+    const row = single ? 0 : focusedCellKey!.row;
+    const values = movements[row]?.values;
+    if (values === undefined) return null;
+    const current = single ? (modelDraft?.answers.increment ?? values.startIncrement ?? null) : (values.startIncrement ?? null);
+    const negative = (cellSigns[focusedCell] ?? ((current ?? 0) < 0 ? -1 : 1)) < 0;
+    return {
+      negative,
+      onPress: () => {
+        setCellSigns((signs) => ({ ...signs, [focusedCell]: negative ? 1 : -1 }));
+        if (current == null || current === 0) return;
+        if (single) setAnswers((answers) => withAnswer(answers, "increment", -current));
+        else updateValues(row, { ...values, startIncrement: -current });
+      },
+    };
+  })();
   const signBar =
-    signRow === null || focusedCell === null || movements[signRow] === undefined
+    deathBySign !== null
+      ? deathBySign
+      : signRow === null || focusedCell === null || movements[signRow] === undefined
       ? null
       : (() => {
           const values = movements[signRow]!.values;

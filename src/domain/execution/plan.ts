@@ -835,7 +835,8 @@ function deathByScopeOf(
   const seconds = (value: unknown) => (typeof value === "number" && value > 0 ? value : 60);
   const incrementOf = (format: ElementFormat | null | undefined) => {
     const value = format?.settings.incrementPerRound;
-    return typeof value === "number" && value > 0 ? value : 1;
+    // Recette iPhone du 09/12/2026 (Hermann, autres remarques b, arbitrage A) : incrément signé ; 0 ou absent : + 1. [Valeur ≤ 0 ramenée à 1 — remplacé.]
+    return typeof value === "number" && value !== 0 ? value : 1;
   };
   const memberOf = (exercise: SessionSnapshotExercise, increment: number): DeathByMemberSpec => ({
     exerciseId: exercise.id,

@@ -93,6 +93,8 @@ export type FormatParameter = {
   readonly unit: FormatParameterUnit;
   /** Borne de saisie (entier ≥ `min`) ; les valeurs calculées peuvent la dépasser (§14.1). */
   readonly min?: number;
+  /** Recette iPhone du 09/12/2026 (Death by, incrément signé) : toute valeur entière sauf 0. */
+  readonly nonZero?: true;
   /** Valeur initiale (questionnaire ou entrée dans le rôle). Absente : facultatif ou à renseigner. */
   readonly initial?: number;
   /** Réglage facultatif (absence = « Aucune », « Sans limite », « À chaque tour »). */
@@ -154,7 +156,8 @@ const LEGACY_PASSAGE: FormatParameter = { id: "passageOnce", unit: "FLAG", min: 
  */
 const AMRAP_INCREMENT: FormatParameter = { id: "incrementPerRound", unit: "TARGET", optional: true, sources: ["§2", "§14.1", "MAJ 04/11 §6 bis 2", "complément du 05/11 §8"] };
 /** Complément du 5 novembre 2026 (Hermann), §13 : incrément ≥ + 1 dans l'unité de l'Exercice (Répétitions ou Durée). [Répétitions seulement — remplacé.] */
-const DEATH_BY_INCREMENT: FormatParameter = { id: "incrementPerRound", unit: "TARGET", min: 1, initial: 1, sources: ["§12", "§14.1", "complément du 05/11 §13"] };
+// Recette iPhone du 09/12/2026 (Hermann, autres remarques b, arbitrage A) : incrément signé (« ± »), la cible ne descend pas sous 1. [min 1 — remplacé.]
+const DEATH_BY_INCREMENT: FormatParameter = { id: "incrementPerRound", unit: "TARGET", nonZero: true, initial: 1, sources: ["§12", "§14.1", "complément du 05/11 §13"] };
 const INTERVAL: FormatParameter = { id: "intervalSeconds", unit: "SECONDS", min: 1, initial: MINUTE, sources: ["§10", "§12", "§14"] };
 /** D-607 (D-572 point 6, Hermann, 25/11/2026 ; Formats § 9.9) : EMOM — intervalle de chaque série (ou tour), liste facultative. */
 const EMOM_SERIES_INTERVALS: FormatParameter = { id: "intervalsSeconds", unit: "SECONDS", min: 1, optional: true, list: true, sources: ["§ 9.9", "D-572"] };

@@ -7,7 +7,8 @@ import { createSessionSnapshot } from "@/domain/sessions/sessionSnapshot";
 
 import { launchabilityOf } from "../plan";
 import { executionEnv } from "../policies";
-import type { DeathByResult } from "../policies/deathBy";
+import { deathByRankValue, type DeathByResult } from "../policies/deathBy";
+import { deathByRankTarget } from "@/domain/sessions/deathByLimit";
 import { estimatedDuration, projectExecution } from "../projection";
 import { stepSignalsBetween } from "../signals";
 import { exerciseActivity, planOf, Simulation, structuredSession } from "../testing/simulation";
@@ -279,5 +280,17 @@ describe("PRE-11 T4 — Death by", () => {
     const { sim } = single();
     sim.send({ type: "START" }, 0);
     expect(stepSignalsBetween(sim.state, 50 * S, 60 * S).filter((signal) => signal.kind === "COUNTDOWN").map((signal) => signal.atMs)).toEqual([57 * S, 58 * S, 59 * S]);
+  });
+});
+
+// Recette iPhone du 09/12/2026 (Hermann, autres remarques b, arbitrage A) : incrément négatif — la cible baisse à chaque intervalle,
+// jamais sous 1 (répétition ou seconde) ; la séance continue jusqu'à l'échec. [Incrément ≥ + 1 (complément du 5 novembre, §13) — remplacé.]
+describe("Death by — incrément négatif (09/12/2026)", () => {
+  it("cible : départ − n, plancher à 1", () => {
+    expect([1, 2, 3, 4, 5, 6].map((rank) => deathByRankValue(4, -1, rank))).toEqual([4, 3, 2, 1, 1, 1]);
+    expect(deathByRankValue(3, 2, 3)).toBe(7);
+  });
+  it("limite de l'intervalle : objectif décroissant plancher à 1", () => {
+    expect([1, 2, 3, 4].map((rank) => deathByRankTarget({ start: 30, increment: -10 }, rank))).toEqual([30, 20, 10, 1]);
   });
 });

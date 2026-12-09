@@ -4230,8 +4230,9 @@ export function ExecutionParametersSheet({
         // Recette du 08/12/2026 (autres remarques, c) : Cible commune — « À l'échec » au premier emplacement de la barre des champs.
         option={uniformFailureButton === null ? null : { ...uniformFailureButton, label: strings.executionParameters.sheet.keyboardBar.failure, testID: "execution-sheet-keyboard-failure" }}
         // Recette du 07/11/2026 : Incrément par tour AMRAP signé (complément du 5 novembre, §8) — « ± » de la barre.
+        // Recette iPhone du 09/12/2026 (Hermann, autres remarques b, arbitrage A) : même « ± » pour l'incrément par intervalle du Death by.
         sign={
-          format?.key === "AMRAP" &&
+          (format?.key === "AMRAP" || format?.key === "DEATH_BY") &&
           activeKeyboardField !== null &&
           activeKeyboardField.kind === "scalar" &&
           activeKeyboardField.field === "formatIncrement"

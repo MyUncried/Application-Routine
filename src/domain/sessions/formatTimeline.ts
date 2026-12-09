@@ -305,7 +305,8 @@ export function modelTimeline(key: FormatModelKey, answers: ModelAnswers, moveme
         const values = movement === null ? undefined : movements[movement]?.values;
         const start = (several ? values?.start : (answers.startRepetitions ?? values?.start)) ?? 1;
         const increment = (several ? values?.startIncrement : (answers.increment ?? values?.startIncrement)) ?? 1;
-        return start + index * increment;
+        // Recette iPhone du 09/12/2026 (Hermann, autres remarques b, arbitrage A) : incrément négatif, valeur jamais sous 1.
+        return increment < 0 ? Math.max(1, start + index * increment) : start + index * increment;
       };
       const ranks = Array.from({ length: OPEN_FIRST }, (_, index) => index);
       // Complément du 5 novembre 2026 (Hermann), §13 : valeurs dans l'unité du mouvement (« 10 s », « 20 s »…).

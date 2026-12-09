@@ -1066,7 +1066,8 @@ function buildFormatElements(
       // Complément du 5 novembre 2026 (Hermann), §13 : Répétitions ou Durée (Mode de l'Exercice) ; départ et incrément dans cette unité, incrément ≥ + 1 ; charge
       // commune par mouvement (§16).
       const startOf = (values: MovementValues) => target(several ? (values.start ?? null) : (answers.startRepetitions ?? null));
-      const incrementOf = (values: MovementValues) => Math.max(1, (several ? values.startIncrement : null) ?? answers.increment ?? 1);
+      // Recette iPhone du 09/12/2026 (Hermann, autres remarques b, arbitrage A) : incrément signé ; 0 : + 1. [Valeur ramenée à 1 au moins — remplacé.]
+      const incrementOf = (values: MovementValues) => ((several ? values.startIncrement : null) ?? answers.increment ?? 1) || 1;
       const params = (exercise: SessionDraftExercise, values: MovementValues) =>
         withCommonLoad(uniform(exercise.executionParameters, values.mode ?? "REPETITIONS", 1, startOf(values), 0), answers, values);
       if (execution === "EACH_INTERVAL") {

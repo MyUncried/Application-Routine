@@ -141,3 +141,23 @@ Vidéos de Hermann : `ScreenRecording_12-09-2026_12-54-16` (Dupliquer) et `Scree
 - Dupliquer un format : la copie reste une carte de format, nom en saisie dans la carte.
 - Renommer un format : même affichage.
 - Format déplié, toucher un mouvement : ses paramètres s'ouvrent en tiroir, lentement.
+
+## Complément — même jour : Death by, incrément négatif (arbitrage A)
+
+Réponse de Hermann : « 1. A. » — la cible ne descend pas sous 1 (répétition ou seconde) ; la séance continue jusqu'à l'échec. Centrage de l'incrément : « C'est peut-être que je n'ai simplement pas vérifié lors du test » — rien à corriger, à revérifier.
+
+### Modifications (classe B, D-667)
+
+- « ± » de la barre du clavier sur l'incrément du Death by : tableau du format (case de chaque mouvement, ou réponse commune à un mouvement) et feuille des paramètres.
+- Registre : incrément Death by signé, jamais nul (`nonZero`) ; 0 reste refusé.
+- Exécution (`plan.ts`) : incrément négatif conservé (avant : ramené à 1). Cible du rang et limite de l'intervalle : plancher à 1 (`deathByRankValue`, `deathByRankTarget`). Conversion du format et illustration du déroulé : idem.
+- Documentation : ch07 D-667 ajoutée ; ch09 (modèle de données) et ch10 (FMT-33 ×2, « Death by — cible du 5 novembre ») annotés.
+
+### Tests
+
+- Nouveaux : `deathBy.pre11` (cible 4, 3, 2, 1, 1, 1 ; limite 30, 20, 10, 1), `formats.c1` (−2 admis, 0 refusé), `FormatModelScreen.tableauUnique` (« ± » à deux puis à un mouvement ; absent sur Départ).
+- `src/domain`, `src/features/activities`, `src/features/sessions` : 5919 réussis, 43 ignorés, 18 échecs. Les 17 échecs antérieurs restent ; `CompositionScreen.recette1` échoue de façon intermittente (relancé seul : 11/11), sans lien avec ce changement.
+
+### À vérifier sur iPhone
+
+- Death by : « ± » sur l'incrément (tableau et feuille), séance avec incrément négatif jusqu'à 1 puis jusqu'à l'échec.
