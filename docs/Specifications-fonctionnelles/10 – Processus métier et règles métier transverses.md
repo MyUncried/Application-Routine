@@ -2839,3 +2839,8 @@ Une occurrence appartient au programme de sa routine seulement si sa date est co
 ### RM-276 — Trace d'une occurrence supprimée (D-568, 23/11/2026)
 
 Une occurrence prévue par la répétition d'une routine et supprimée depuis l'Agenda reste enregistrée à l'état « Supprimée » : affichée en gris dans l'Agenda, rétablissable tant que sa date n'est pas passée, exclue du taux de réalisation. Une suppression qui porte sur la routine ou le programme ne laisse aucune trace ; un créneau ajouté à la main ou un créneau unique supprimé disparaît. Les séances réalisées sont toujours conservées. Voir [compléments du 23/11/2026](../KODJO-Programme-recette-2026-11-23.md) § 6.
+
+
+## Complément cible — programmes, phases, paliers et repos (09/12/2026)
+
+**Conception en cours, non implémentée — [D-628 à D-631](07%20%E2%80%93%20Registre%20des%20d%C3%A9cisions%20de%20conception.md).** Règles cibles : exclure les occurrences et rappels du programme pendant les repos ; reprise automatique sans recréation de routine. Une semaine de repos toutes les cinq semaines calendaires = S5, S10, etc., pour l'exemple ancré au début du programme. Le mode A substitue le repos aux périodes actives ; B conserve la durée d'entraînement et prolonge le programme. Recalcul prospectif, pas de réaffectation du passé. Le repos seul ne déclenche pas une transition d'exécution ; la règle de palier est unique par routine. Les règles RM-275/276 actuelles restent distinctes de cette cible ; points temporels détaillés ouverts dans D-629/630/631.
