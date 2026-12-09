@@ -362,7 +362,7 @@ import { resolveSwipeRelease } from "@/shared/gestures/swipeReveal";
 import { useSwipeRevealPan } from "@/shared/gestures/useSwipeRevealPan";
 import { SwipeScrollLockContext, useSwipeScrollLock } from "@/shared/ui/swipeScrollLock";
 import { useReduceMotion } from "@/shared/ui/useReduceMotion";
-import { MOTION_FADE_MS } from "@/shared/ui/motion";
+import { MOTION_FADE_MS, MOTION_MOVE_MS } from "@/shared/ui/motion";
 import { Fade, FadePressable, FadeText, FadeView } from "@/shared/ui/Fade";
 
 /** D-646 (ex-D-629, 03/12/2026) : jetons de teinte de l'exercice libre déplié. */
@@ -480,6 +480,15 @@ function InlineOverlaySlot({ register }: { readonly register: (set: (node: React
 const CompositionViewContext = createContext<CompositionView>("LIST");
 
 const InlineExerciseEditorContext = createContext<(exerciseId: string) => React.ReactNode | undefined>(() => undefined);
+
+/**
+ * Recette iPhone du 09/12/2026 (repli d'un tiroir sans mouvement de la carte, voir `drawerFloor`) : un tiroir de la Composition prévient
+ * l'écran du début (`true`) et de la fin (`false`) de son mouvement, sous une clé propre. `null` : aucun écran à prévenir.
+ */
+const CompositionDrawerFloorContext = createContext<((key: string, moving: boolean) => void) | null>(null);
+
+/** Courbe du défilement doux vers le haut après un repli (même courbe que les tiroirs). */
+const DRAWER_FLOOR_SCROLL_EASING = Easing.bezier(0.4, 0, 0.2, 1);
 
 /**
  * D-642 : carte dépliable en place — Exercice complet (ni « à compléter », ni « à vérifier », ni défauts du Profil en attente : leurs
@@ -1244,10 +1253,43 @@ export function CompositionScreen({ sessionId = null, modal = false }: Compositi
   useLayoutEffect(() => {
     autoScrollRef.current = autoScroll;
   });
+  /**
+   * Recette iPhone du 09/12/2026 (Hermann : « lorsqu'on replie un tiroir, c'est le contenu qui doit monter, pas le haut qui doit
+   * descendre […] la carte […] ne doit pas bouger et c'est le tiroir qui doit se refermer » ; puis : « d'abord on ferme totalement le
+   * tiroir sans bouger la carte, puis lorsqu'il est refermé on peut repositionner le compte à rebours en haut si on peut voir toute la
+   * composition uniquement, sinon il ne faut rien bouger d'autre ») — cause : liste défilée vers son bas, le contenu raccourci par le
+   * tiroir ramenait le décalage de défilement dans ses bornes (iOS) : toute la liste, carte comprise, descendait. Pendant le mouvement
+   * d'un tiroir, le contenu garde au moins sa hauteur du départ (`minHeight`) ; à la fin d'une fermeture, si toute la composition tient
+   * à l'écran, défilement doux vers le haut (`MOTION_MOVE_MS`) ; sinon la place gardée sous la fin de la liste ne diminue qu'avec le
+   * défilement de l'utilisateur (aucun mouvement de lui-même).
+   */
+  const [drawerFloor, setDrawerFloor] = useState<number | null>(null);
+  const drawerFloorRef = useRef<{ readonly keys: Set<string>; startHeight: number; floor: number | null; frame: number | null }>({
+    keys: new Set(),
+    startHeight: 0,
+    floor: null,
+    frame: null,
+  });
+  const bodyViewportHeightRef = useRef(0);
+  /** Fin du contenu naturel (haut de la réserve du clavier plus sa hauteur), hors marge basse de la zone d'action. */
+  const contentEndRef = useRef<number | null>(null);
+  const applyDrawerFloor = useCallback((floor: number | null) => {
+    drawerFloorRef.current.floor = floor;
+    setDrawerFloor(floor);
+  }, []);
+  const releaseDrawerFloor = useCallback((offset: number) => {
+    const state = drawerFloorRef.current;
+    if (state.floor === null || state.keys.size > 0) return;
+    const natural = contentEndRef.current === null ? null : contentEndRef.current + actionZoneReserveRef.current;
+    const needed = offset + bodyViewportHeightRef.current;
+    if (natural === null || offset <= 0.5 || needed <= natural) applyDrawerFloor(null);
+    else if (needed < state.floor - 0.5) applyDrawerFloor(needed);
+  }, [applyDrawerFloor]);
   const handleBodyScroll = useCallback((offset: number) => {
     bodyOffsetRef.current = offset;
     autoScrollRef.current.handleScroll(offset);
-  }, []);
+    releaseDrawerFloor(offset);
+  }, [releaseDrawerFloor]);
   // PRE-9 B.4c : le décalage alimente les en-têtes collantes sur le pilote natif ; l'écouteur garde le
   // défilement automatique (story 7.4) et le dernier décalage connu.
   const bodyScrollEvent = useMemo(
@@ -3001,6 +3043,55 @@ export function CompositionScreen({ sessionId = null, modal = false }: Compositi
   const [layoutContentFloor, setLayoutContentFloor] = useState<number | null>(null);
   const bodyContentHeightRef = useRef<number | null>(null);
   if (layoutLift === null && layoutContentFloor !== null) setLayoutContentFloor(null);
+  /** Recette iPhone du 09/12/2026 (voir `drawerFloor`) : arrête le défilement doux vers le haut (toucher, nouveau tiroir). */
+  const stopDrawerFloorGlide = useCallback(() => {
+    const state = drawerFloorRef.current;
+    if (state.frame !== null) cancelAnimationFrame(state.frame);
+    state.frame = null;
+  }, []);
+  /** Recette iPhone du 09/12/2026 (voir `drawerFloor`) : début et fin du mouvement d'un tiroir de la Composition. */
+  const reportDrawerFloor = useCallback(
+    (key: string, moving: boolean) => {
+      const state = drawerFloorRef.current;
+      const natural = () => (contentEndRef.current === null ? null : contentEndRef.current + actionZoneReserveRef.current);
+      if (moving) {
+        stopDrawerFloorGlide();
+        if (state.keys.size === 0) state.startHeight = natural() ?? bodyContentHeightRef.current ?? 0;
+        state.keys.add(key);
+        const height = bodyContentHeightRef.current;
+        if (height !== null && (state.floor === null || height > state.floor)) applyDrawerFloor(height);
+        return;
+      }
+      if (!state.keys.delete(key) || state.keys.size > 0) return;
+      // Fin des mouvements : mesures du contenu reçues aux images suivantes.
+      state.frame = requestAnimationFrame(() => {
+        state.frame = requestAnimationFrame(() => {
+          state.frame = null;
+          if (state.keys.size > 0 || state.floor === null) return;
+          const end = natural();
+          const from = bodyOffsetRef.current;
+          const closed = end !== null && end < state.startHeight - 0.5;
+          if (!closed || end > bodyViewportHeightRef.current || from <= 0.5) {
+            releaseDrawerFloor(from);
+            return;
+          }
+          // Toute la composition tient à l'écran : défilement doux vers le haut, une fois le tiroir refermé.
+          if (reduceMotion) {
+            bodyScrollRef.current?.scrollTo({ y: 0, animated: false });
+            return;
+          }
+          const start = Date.now();
+          const step = () => {
+            const t = Math.min(1, (Date.now() - start) / MOTION_MOVE_MS);
+            bodyScrollRef.current?.scrollTo({ y: from * (1 - DRAWER_FLOOR_SCROLL_EASING(t)), animated: false });
+            state.frame = t < 1 ? requestAnimationFrame(step) : null;
+          };
+          state.frame = requestAnimationFrame(step);
+        });
+      });
+    },
+    [applyDrawerFloor, reduceMotion, releaseDrawerFloor, stopDrawerFloorGlide],
+  );
   const layoutLiftRef = useRef(layoutLift);
   useLayoutEffect(() => {
     layoutLiftRef.current = layoutLift;
@@ -5293,6 +5384,7 @@ export function CompositionScreen({ sessionId = null, modal = false }: Compositi
       ) : (
       <CompositionViewContext.Provider value={compositionView}>
       <InlineExerciseEditorContext.Provider value={inlineEditorFor}>
+      <CompositionDrawerFloorContext.Provider value={reportDrawerFloor}>
       <StickyScrollContext.Provider value={stickyScroll}>
       <SwipeScrollLockContext.Provider value={lockSwipeScroll}>
       <Animated.ScrollView
@@ -5304,7 +5396,8 @@ export function CompositionScreen({ sessionId = null, modal = false }: Compositi
           // 08/12/2026 (autres remarques, d) : la place réservée au clavier est portée par `keyboardReserveSpacer` (fin du contenu).
           { paddingBottom: actionZone.scrollReserve },
           // Contre-recette n° 4 (constat a) : hauteur gardée pendant le glisser d'un Circuit (voir `layoutContentFloor`).
-          layoutContentFloor !== null ? { minHeight: layoutContentFloor } : null,
+          // Recette iPhone du 09/12/2026 : et pendant le repli d'un tiroir (voir `drawerFloor`).
+          layoutContentFloor !== null || drawerFloor !== null ? { minHeight: Math.max(layoutContentFloor ?? 0, drawerFloor ?? 0) } : null,
         ]}
         // Story 7.10 (revue) : l'indicateur de défilement s'arrête au haut de la zone d'action.
         scrollIndicatorInsets={{ bottom: actionZone.scrollReserve }}
@@ -5325,9 +5418,15 @@ export function CompositionScreen({ sessionId = null, modal = false }: Compositi
           bodyContentHeightRef.current = height;
           autoScroll.handleContentSize(height);
         }}
-        onLayout={(event) => autoScroll.handleLayout(event.nativeEvent.layout.height)}
+        onLayout={(event) => {
+          bodyViewportHeightRef.current = event.nativeEvent.layout.height;
+          autoScroll.handleLayout(event.nativeEvent.layout.height);
+        }}
         // PRE-6 (story 3.1, RC-4) : faire défiler la liste referme le choix de nature du Circuit.
-        onScrollBeginDrag={closeCircuitControls}
+        onScrollBeginDrag={() => {
+          stopDrawerFloorGlide();
+          closeCircuitControls();
+        }}
         testID="composition-body"
       >
         <ReadOnlyFrame readOnly={readOnly} style={styles.readOnlyBody}>
@@ -5859,10 +5958,19 @@ export function CompositionScreen({ sessionId = null, modal = false }: Compositi
           />
         ) : null}
         </ReadOnlyFrame>
-        <Animated.View style={[styles.keyboardReserveSpacer, { height: keyboardReserveGlide }]} pointerEvents="none" testID="composition-keyboard-reserve" />
+        <Animated.View
+          style={[styles.keyboardReserveSpacer, { height: keyboardReserveGlide }]}
+          pointerEvents="none"
+          // Recette iPhone du 09/12/2026 (voir `drawerFloor`) : fin du contenu naturel, sous la place gardée.
+          onLayout={(event) => {
+            contentEndRef.current = event.nativeEvent.layout.y + event.nativeEvent.layout.height;
+          }}
+          testID="composition-keyboard-reserve"
+        />
       </Animated.ScrollView>
       </SwipeScrollLockContext.Provider>
       </StickyScrollContext.Provider>
+      </CompositionDrawerFloorContext.Provider>
       </InlineExerciseEditorContext.Provider>
       </CompositionViewContext.Provider>
       )}
@@ -8070,10 +8178,29 @@ function CompositionActivityRow({
   const [innerDrawerMoving, setInnerDrawerMoving] = useState(false);
   // Recette du 08/12/2026 : mouvement d'un tiroir de la carte — mesures de la carte et des blocs de la disposition gardées (voir
   // `holdLayoutMeasures`).
+  // Recette iPhone du 09/12/2026 (voir `drawerFloor`) : l'écran garde la hauteur du contenu pendant le mouvement des tiroirs de la carte.
+  const reportDrawerFloor = useContext(CompositionDrawerFloorContext);
+  const reportDrawerFloorRef = useRef(reportDrawerFloor);
+  useEffect(() => {
+    reportDrawerFloorRef.current = reportDrawerFloor;
+  });
   const reportInnerDrawerMotion = useCallback((moving: boolean) => {
     setInnerDrawerMoving(moving);
     holdLayoutMeasures(moving);
-  }, []);
+    reportDrawerFloorRef.current?.(`inner:${activity.id}`, moving);
+  }, [activity.id]);
+  const cardDrawerReportedRef = useRef(false);
+  useEffect(() => {
+    if (cardDrawerReportedRef.current === inlineDrawer.animating) return;
+    cardDrawerReportedRef.current = inlineDrawer.animating;
+    reportDrawerFloorRef.current?.(`card:${activity.id}`, inlineDrawer.animating);
+  }, [activity.id, inlineDrawer.animating]);
+  useEffect(
+    () => () => {
+      if (cardDrawerReportedRef.current) reportDrawerFloorRef.current?.(`card:${activity.id}`, false);
+    },
+    [activity.id],
+  );
   const extensionDeferred = inlineDrawer.animating || innerDrawerMoving;
   const handleExtensionLayout = (height: number) => {
     if (extensionDeferred) {

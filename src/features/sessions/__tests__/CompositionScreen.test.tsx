@@ -3110,9 +3110,10 @@ describe("CompositionScreen — actions glissées Dupliquer/Supprimer (T02-S01, 
     fireSwipeLeft("ex-1");
     fireEvent.press(screen.getByTestId("composition-activity-duplicate-ex-1"));
 
-    // PRE-6 (story 2.3, D-124, ch13) : la copie est nommée « Gainage (copie) ».
-    expect(screen.getAllByText("Gainage")).toHaveLength(1);
-    expect(screen.getByText("Gainage (copie)")).toBeTruthy();
+    // PRE-6 (story 2.3, D-124, ch13) : la copie est nommée « Gainage (copie) ». [Remplacé le 09/12/2026 (recette iPhone, Hermann :
+    // « il faut retirer l'information "(copie N)" dans le titre de l'exercice ») : même titre que la source.]
+    expect(screen.getAllByText("Gainage")).toHaveLength(2);
+    expect(screen.queryByText("Gainage (copie)")).toBeNull();
     expect(
       testIdOrder(screen.toJSON(), [
         "composition-exercise-row-ex-1",
@@ -5198,15 +5199,15 @@ describe("CompositionScreen — organisation des occurrences et Circuit (PRE-6, 
       .mockReturnValueOnce("copy-2");
     renderWithProbe([anActivity("ex-1", "BEFORE_TOUR", { name: "Squat" })]);
     a11yAction("ex-1", "duplicate");
-    expect(screen.getByText("Squat (copie)")).toBeTruthy();
     a11yAction("ex-1", "duplicate");
-    // PRE-7 (R-3, Q3) : même nom (celui du Mouvement), suffixe porté par le numéro de copie.
+    // PRE-7 (R-3, Q3) : même nom (celui du Mouvement). [Suffixe porté par le numéro de copie — retiré le 09/12/2026 (recette
+    // iPhone) : aucune copie numérotée, même titre que la source.]
     expect(probe.draft!.exercises.map((exercise) => [exercise.name, exercise.copyNumber ?? null])).toEqual([
       ["Squat", null],
-      ["Squat", 2],
-      ["Squat", 1],
+      ["Squat", null],
+      ["Squat", null],
     ]);
-    expect(screen.getByText("Squat (copie 2)")).toBeTruthy();
+    expect(screen.getAllByText("Squat")).toHaveLength(3);
   });
 
   it("story 7.5 (D-442 amendée) — Supprimer une occurrence suivie d'un point qui deviendrait premier : appliqué, le point retiré", () => {

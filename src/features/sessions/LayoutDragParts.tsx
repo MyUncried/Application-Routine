@@ -268,6 +268,8 @@ export function VanishingBlock({ gap, onDone, testID, children }: { gap: number;
  */
 const CARD_SHIFT_EASING = ReanimatedEasing.bezier(0.33, 1, 0.68, 1);
 const CARD_FADE_EASING = ReanimatedEasing.bezier(0.4, 0, 0.2, 1);
+/** Recette iPhone du 09/12/2026 (Dupliquer) : délai au-delà duquel la copie s'ouvre même sans mesure reçue (voir `CardMotionBlock`). */
+const APPEARING_MEASURE_FALLBACK_MS = 150;
 /** Hauteur maximale « libre » d'une carte au repos (aucune contrainte ; `undefined` n'est pas appliqué par Reanimated). */
 const CARD_MOTION_UNCONSTRAINED_HEIGHT = 100000;
 
@@ -363,6 +365,35 @@ export function CardMotionBlock({
     },
     [height],
   );
+  /*
+   * Recette iPhone du 09/12/2026 (Hermann : « appuyer sur Dupliquer ne fait rien, rien ne se passe à l'écran. Mais le bouton Fermer
+   * devient Enregistrer, et si on enregistre et qu'on ouvre de nouveau la séance, les copies sont bien présentes » ; vidéo
+   * `ScreenRecording_12-09-2026_12-49-41`, copie de SkiErg, exercice direct de la Séance) — la copie attendait sa mesure (`onLayout` de
+   * la vue intérieure) pour s'ouvrir ; sur l'appareil, cette mesure n'arrivait pas pour une carte posée dans sa place fermée (hauteur 0,
+   * découpée) : la copie restait invisible, sans place. Si aucune mesure n'est reçue à l'image suivante, la hauteur est lue sur la mise
+   * en page (`measure`) ; à défaut, l'ouverture part quand même (`APPEARING_MEASURE_FALLBACK_MS`) : la copie n'est jamais laissée cachée.
+   * [Attente de la seule mesure `onLayout` — complété.]
+   */
+  const innerRef = useRef<View>(null);
+  useEffect(() => {
+    if (mode !== "APPEARING" || measured) return undefined;
+    let cancelled = false;
+    const frame = requestAnimationFrame(() => {
+      innerRef.current?.measure((_x, _y, _width, measuredHeight) => {
+        if (cancelled || !(measuredHeight > 0)) return;
+        height.set(measuredHeight);
+        setMeasured(true);
+      });
+    });
+    const fallback = setTimeout(() => {
+      if (!cancelled) setMeasured(true);
+    }, APPEARING_MEASURE_FALLBACK_MS);
+    return () => {
+      cancelled = true;
+      cancelAnimationFrame(frame);
+      clearTimeout(fallback);
+    };
+  }, [height, measured, mode]);
   const leaving = mode === "LEAVING";
   return (
     <Reanimated.View
@@ -373,7 +404,9 @@ export function CardMotionBlock({
       onLayout={onLayout}
       testID={testID}
     >
-      <View onLayout={onInnerLayout}>{children}</View>
+      <View ref={innerRef} onLayout={onInnerLayout}>
+        {children}
+      </View>
     </Reanimated.View>
   );
 }

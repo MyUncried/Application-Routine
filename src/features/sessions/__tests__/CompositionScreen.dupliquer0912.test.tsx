@@ -6,11 +6,13 @@ import { Platform } from "react-native";
 import { durationParameters } from "@/domain/activities/testing/executionParametersFixtures";
 import { createExerciseDraft, type SessionDraft, type SessionDraftExercise } from "@/domain/sessions/SessionDraft";
 import type { SessionStructure, StructureStopPointLocation } from "@/domain/sessions/structure";
+import { freeExerciseOf } from "@/domain/sessions/carrierMembership";
 import { withLocalMovements } from "@/domain/sessions/testing/draftMovements";
 import type { ActivityDefinitionService } from "@/features/activities/ActivityDefinitionService";
 import { ActivityDefinitionServiceContext } from "@/features/activities/ActivityDefinitionServiceContext";
 import type { ReferentialService } from "@/features/reference-data/ReferentialService";
 import { ReferentialServiceContext } from "@/features/reference-data/ReferentialServiceContext";
+import { CardMotionBlock } from "@/features/sessions/LayoutDragParts";
 import { CompositionScreen } from "@/features/sessions/CompositionScreen";
 import { SessionDraftContext, type SessionDraftContextValue, type SessionDraftUpdate } from "@/features/sessions/SessionDraftContext";
 import { TestSafeAreaProvider } from "@/shared/ui/TestSafeAreaProvider";
@@ -127,6 +129,74 @@ describe("Dupliquer (recette du 09/12/2026)", () => {
     await act(async () => undefined);
     const rows = screen.queryAllByTestId(/^composition-exercise-row-/, { includeHiddenElements: true }).map((n) => n.props.testID);
     expect(rows.length).toBe(before + 1);
+  });
+  const freeDraft = (elements: SessionStructure<string, StructureStopPointLocation>["elements"], ids: readonly string[]): SessionDraft =>
+    withLocalMovements({
+      name: "Séance",
+      labelId: null,
+      initialCountdownSeconds: 10,
+      finalPhaseSeconds: 5,
+      exercises: ids.map((id) => freeExerciseOf(exercise(id))),
+      structure: { elements, stopPoints: [] },
+    });
+  const duplicate = async (id: string) => {
+    const before = screen.queryAllByTestId(/^composition-exercise-row-/, { includeHiddenElements: true }).length;
+    await act(async () => {
+      fireEvent(screen.getByTestId(`composition-exercise-row-${id}`), "accessibilityAction", { nativeEvent: { actionName: "duplicate" } });
+    });
+    await act(async () => undefined);
+    return { before, after: screen.queryAllByTestId(/^composition-exercise-row-/, { includeHiddenElements: true }).length };
+  };
+  it("exercice libre seul dans la séance (ancien modèle) : la copie apparaît aussitôt", async () => {
+    await renderComposition(freeDraft([{ kind: "EXERCISE", exercise: "f0" }, { kind: "EXERCISE", exercise: "f1" }], ["f0", "f1"]));
+    const { before, after } = await duplicate("f0");
+    expect(after).toBe(before + 1);
+  });
+  it("exercice libre dans un Cycle : la copie apparaît aussitôt", async () => {
+    await renderComposition(
+      freeDraft([{ kind: "CYCLE", cycle: { id: "y1", repeatCount: 2, members: [{ kind: "EXERCISE", exercise: "f0" }, { kind: "EXERCISE", exercise: "f1" }] } }], ["f0", "f1"]),
+    );
+    const { before, after } = await duplicate("f0");
+    expect(after).toBe(before + 1);
+  });
+  // Vidéo `ScreenRecording_12-09-2026_12-49-41` : SkiErg, exercice direct de la Séance après un Cycle (exercice, Circuit).
+  it("exercice direct après un Cycle (vidéo du 09/12) : la copie apparaît aussitôt", async () => {
+    await renderComposition(
+      freeDraft(
+        [
+          { kind: "CYCLE", cycle: { id: "y1", repeatCount: 2, members: [{ kind: "EXERCISE", exercise: "f0" }, { kind: "CIRCUIT", circuit: { id: "k1", repeatCount: 2, nature: "TOURS", exercises: ["a1", "a2"] } }] } },
+          { kind: "EXERCISE", exercise: "sk" },
+        ],
+        ["f0", "a1", "a2", "sk"],
+      ),
+    );
+    const { before, after } = await duplicate("sk");
+    expect(after).toBe(before + 1);
+  });
+  // Vidéo du 09/12 : sur l'iPhone, la copie ne recevait pas sa mesure et restait cachée. Sans aucune mesure reçue (Jest n'en envoie
+  // pas), la copie finit ouverte et opaque.
+  it("copie sans mesure reçue : elle s'ouvre quand même (vidéo du 09/12)", async () => {
+    await renderComposition(
+      freeDraft(
+        [
+          { kind: "CYCLE", cycle: { id: "y1", repeatCount: 2, members: [{ kind: "EXERCISE", exercise: "f0" }, { kind: "CIRCUIT", circuit: { id: "k1", repeatCount: 2, nature: "TOURS", exercises: ["a1", "a2"] } }] } },
+          { kind: "EXERCISE", exercise: "sk" },
+        ],
+        ["f0", "a1", "a2", "sk"],
+      ),
+    );
+    await duplicate("sk");
+    const appearing = screen.UNSAFE_getAllByType(CardMotionBlock).filter((n) => n.props.mode === "APPEARING");
+    expect(appearing).toHaveLength(1);
+    const copyId = String(appearing[0]!.props.testID);
+    const copyBlock = () => screen.UNSAFE_getAllByType(CardMotionBlock).find((n) => n.props.testID === copyId)!;
+    await act(async () => {
+      await new Promise((resolve) => setTimeout(resolve, 300));
+    });
+    expect(copyBlock().props.mode).toBe("IDLE");
+    expect(screen.getByTestId(copyId).props.style).toEqual(
+      expect.arrayContaining([expect.objectContaining({ opacity: 1, maxHeight: 100000 })]),
+    );
   });
   it("membre de Circuit : la copie apparaît aussitôt", async () => {
     await renderComposition(draftOf());
