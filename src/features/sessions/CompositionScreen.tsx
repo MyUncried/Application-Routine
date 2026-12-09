@@ -20,12 +20,15 @@ import {
   type NativeScrollEvent,
   type NativeSyntheticEvent,
   type ViewProps,
+  type ViewStyle,
   useWindowDimensions,
   TextInput,
 } from "react-native";
 import { GestureDetector, GestureHandlerRootView } from "react-native-gesture-handler";
-import Reanimated, { FadeIn, ReduceMotion } from "react-native-reanimated";
+import Reanimated, { FadeIn, KeyboardState, ReduceMotion, scrollTo, useAnimatedKeyboard, useAnimatedReaction, useAnimatedRef, useAnimatedStyle, useSharedValue, type SharedValue } from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
+
+import { keyboardGlideProgress } from "@/features/activities/useSheetKeyboard";
 
 import type { BodyZone } from "@/domain/body-zones/BodyZone";
 import type { Category } from "@/domain/categories/Category";
@@ -2695,7 +2698,7 @@ export function CompositionScreen({ sessionId = null, modal = false }: Compositi
   }, [isRenamingCircuit]);
   const circuitActions: CircuitActionsContext = {
     keyboardTop: renameKeyboard?.top ?? null,
-    scrollBy: (delta) => bodyScrollRef.current?.scrollTo({ y: Math.max(0, bodyOffsetRef.current + delta), animated: true }),
+    scrollBy: (delta) => keyboardScrollBy(delta),
     revealedId: revealedCircuitId,
     onReveal: setRevealedCircuitId,
     renamingId: renamingCircuitId,
@@ -2877,10 +2880,13 @@ export function CompositionScreen({ sessionId = null, modal = false }: Compositi
       const focused = TextInput.State.currentlyFocusedInput() as unknown as View | null;
       focused?.measureInWindow?.((_x, y, _width, height) => {
         const overlap = y + height + INLINE_FORMAT_BAR_RESERVE + spacing[8] - inlineKeyboard.screenY;
-        if (overlap > 0) bodyScrollRef.current?.scrollTo({ y: Math.max(0, bodyOffsetRef.current + overlap), animated: true });
+        // Recette iPhone du 09/12/2026 (Hermann, autres remarques a et : la case monte avec le clavier, image par image.
+        if (overlap > 0) keyboardScrollBy(overlap);
       });
     });
     return () => cancelAnimationFrame(frame);
+    // `keyboardScrollBy` : fonction stable (`useCallback`) déclarée plus bas (réserve du clavier) ; la citer ici la lirait avant sa déclaration.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [inlineKeyboard]);
   /**
    * D-642 (réponse de Hermann du 03/12/2026 : « Non fait : le dépliage des formats dans la liste. Fais le ! ») : format déplié EN PLACE
@@ -2901,7 +2907,9 @@ export function CompositionScreen({ sessionId = null, modal = false }: Compositi
    * liste, était retirée d'un coup à `keyboardWillHide` ; la liste, défilée dans cette place, revenait aussitôt en butée. Elle est
    * désormais retirée pendant la descente du clavier (même durée), la liste redescend avec lui. À l'apparition : posée aussitôt.
    */
-  const keyboardReserveGlide = useKeyboardReserveGlide(
+  const { reserveStyle: keyboardReserveStyle, scrollBy: keyboardScrollBy, bodyRef: keyboardBodyRef } = useKeyboardReserve(
+    bodyScrollRef,
+    bodyOffsetRef,
     (renameKeyboard?.height ?? 0) +
       (durationKeyboard !== null ? windowHeight - durationKeyboard.screenY + durationBarHeight : 0) +
       (inlineKeyboard !== null ? windowHeight - inlineKeyboard.screenY + INLINE_FORMAT_BAR_RESERVE : 0) +
@@ -2952,7 +2960,8 @@ export function CompositionScreen({ sessionId = null, modal = false }: Compositi
     // D-642 (Figma `13531:24738`) : contenu complet de la feuille « Paramètres d'exécution », rendu en place dans la carte.
     return <View testID={`composition-inline-parameters-${exerciseId}`}>{inlineExerciseParameters(exerciseId, { parameters: inlineExercise.parameters, baseline: inlineExercise.baseline })}</View>;
   };
-  const durationScrollBy = (delta: number) => bodyScrollRef.current?.scrollTo({ y: Math.max(0, bodyOffsetRef.current + delta), animated: true });
+  // Recette iPhone du 09/12/2026 (autres remarques a et c) : défilement porté par le clavier pendant sa montée.
+  const durationScrollBy = (delta: number) => keyboardScrollBy(delta);
   /** Case de saisie en place de la cible `target`, ou `undefined` si une autre valeur (ou aucune) est en saisie. */
   const durationEditorFor = (target: DurationEntryTarget) =>
     durationEntry !== null && sameDurationTarget(durationEntry.target, target) ? (
@@ -5388,7 +5397,7 @@ export function CompositionScreen({ sessionId = null, modal = false }: Compositi
       <StickyScrollContext.Provider value={stickyScroll}>
       <SwipeScrollLockContext.Provider value={lockSwipeScroll}>
       <Animated.ScrollView
-        ref={bodyScrollRef}
+        ref={keyboardBodyRef}
         style={styles.body}
         contentContainerStyle={[
           styles.bodyContent,
@@ -5958,8 +5967,8 @@ export function CompositionScreen({ sessionId = null, modal = false }: Compositi
           />
         ) : null}
         </ReadOnlyFrame>
-        <Animated.View
-          style={[styles.keyboardReserveSpacer, { height: keyboardReserveGlide }]}
+        <Reanimated.View
+          style={[styles.keyboardReserveSpacer, keyboardReserveStyle]}
           pointerEvents="none"
           // Recette iPhone du 09/12/2026 (voir `drawerFloor`) : fin du contenu naturel, sous la place gardée.
           onLayout={(event) => {
@@ -11721,33 +11730,129 @@ const DRAG_SHIFT_GAPS = {
 } as const;
 
 /**
- * Recette iPhone du 08/12/2026 (autres remarques, d) : réserve du clavier sous la liste de la Composition. Elle grandit d'un coup (la
- * place doit exister avant que la liste défile vers le champ) et rapetisse pendant la descente du clavier, à sa durée
- * (`keyboardWillHide`), avec la courbe d'iOS : la liste défilée dans la réserve redescend avec le clavier au lieu de sauter.
+ * Recette iPhone du 09/12/2026 (Hermann, autres remarques a et c : « lorsqu'il se ferme le contenu de l'écran saute à sa position initiale au lieu de glisser de manière synchronisée avec le clavier » ; « le clavier ne s'ouvre et ne se ferme pas de manière synchronisée avec le glissement du contenu de l'écran » ; « le contenu de l'écran est caché par le clavier ») :
+ * réserve du clavier sous la liste et défilement vers la case saisie portés par la position réelle du clavier natif, image par image
+ * (`useAnimatedKeyboard`, fil UI ; même mécanisme que la feuille des paramètres, recette du 27/11/2026). La réserve vaut `held`
+ * multiplié par l'avancement du clavier (hauteur courante / hauteur finale) : elle grandit pendant la montée et rapetisse pendant la
+ * descente, au même rythme ; le défilement demandé pendant la montée (`scrollBy`) est porté par la course restante du clavier.
+ * [Réserve posée d'un coup puis retirée en minuterie JS à la courbe d'iOS (08/12/2026) et défilement animé par défaut, en deux temps
+ * pour les formats dépliés — remplacés.]
  */
-const KEYBOARD_EASING = Easing.bezier(0.17, 0.59, 0.4, 0.77);
-function useKeyboardReserveGlide(target: number): Animated.Value {
-  const value = useRef(new Animated.Value(target)).current;
-  const hideDuration = useRef(250);
-  const previous = useRef(target);
+export function keyboardReserveHeight(held: number, keyboardHeight: number, finalHeight: number, open = false): number {
+  "worklet";
+  if (held <= 0 || keyboardHeight <= 0) return 0;
+  // Clavier arrivé : réserve entière, même si la hauteur suivie diffère de celle annoncée (barre rattachée au clavier).
+  if (open || finalHeight <= 0) return held;
+  return held * Math.min(1, keyboardHeight / finalHeight);
+}
+
+const GLIDE_IDLE = -1;
+const GLIDE_ARMED = -2;
+
+function useKeyboardReserve(
+  bodyScrollRef: React.RefObject<ScrollView | null>,
+  bodyOffsetRef: React.RefObject<number>,
+  target: number,
+): {
+  readonly reserveStyle: ReturnType<typeof useAnimatedStyle<ViewStyle>>;
+  readonly scrollBy: (delta: number) => void;
+  readonly bodyRef: (node: ScrollView | null) => void;
+} {
+  const keyboard = useAnimatedKeyboard();
+  const held = useSharedValue(target);
+  const wanted = useSharedValue(target);
+  const finalHeight = useSharedValue(0);
+  const moving = useRef(false);
   useEffect(() => {
     const ios = Platform.OS === "ios";
-    const hide = Keyboard.addListener(ios ? "keyboardWillHide" : "keyboardDidHide", (event) => {
-      hideDuration.current = event?.duration ?? 250;
+    const show = Keyboard.addListener(ios ? "keyboardWillShow" : "keyboardDidShow", (event) => {
+      finalHeight.set(event?.endCoordinates?.height ?? 0);
+      moving.current = true;
     });
-    return () => hide.remove();
-  }, []);
+    const shown = Keyboard.addListener("keyboardDidShow", () => {
+      moving.current = false;
+    });
+    const hide = Keyboard.addListener(ios ? "keyboardWillHide" : "keyboardDidHide", () => {
+      moving.current = false;
+    });
+    return () => {
+      show.remove();
+      shown.remove();
+      hide.remove();
+    };
+  }, [finalHeight]);
   useEffect(() => {
-    const from = previous.current;
-    previous.current = target;
-    value.stopAnimation();
-    if (target >= from || hideDuration.current <= 0) {
-      value.setValue(target);
-      return;
-    }
-    Animated.timing(value, { toValue: target, duration: hideDuration.current, easing: KEYBOARD_EASING, useNativeDriver: false }).start();
-  }, [target, value]);
-  return value;
+    wanted.set(target);
+    // Clavier qui descend : la réserve garde sa valeur et rapetisse avec lui ; clavier fermé : elle reprend la valeur demandée.
+    if (target > 0 || keyboard.height.get() <= 0) held.set(target);
+  }, [target, held, wanted, keyboard]);
+  useAnimatedReaction(
+    () => keyboard.height.get(),
+    (height) => {
+      if (height <= 0) held.set(wanted.get());
+    },
+  );
+  const reserveStyle = useAnimatedStyle<ViewStyle>(() => ({
+    height: keyboardReserveHeight(held.get(), keyboard.height.get(), finalHeight.get(), keyboard.state.get() === KeyboardState.OPEN),
+  }));
+  const animatedRef = useAnimatedRef<ScrollView>();
+  const glideFrom = useSharedValue(0);
+  const glideTo = useSharedValue(0);
+  const glideStart = useSharedValue(GLIDE_IDLE);
+  useKeyboardGlide(keyboard.height, finalHeight, glideStart, glideFrom, glideTo, animatedRef);
+  const scrollBy = useCallback(
+    (delta: number) => {
+      const from = bodyOffsetRef.current ?? 0;
+      const to = Math.max(0, from + delta);
+      if (moving.current && Platform.OS === "ios") {
+        glideFrom.set(from);
+        glideTo.set(to);
+        glideStart.set(GLIDE_ARMED);
+        return;
+      }
+      bodyScrollRef.current?.scrollTo({ y: to, animated: true });
+    },
+    [bodyOffsetRef, bodyScrollRef, glideFrom, glideStart, glideTo],
+  );
+  const bodyRef = useCallback(
+    (node: ScrollView | null) => {
+      (bodyScrollRef as React.RefObject<ScrollView | null>).current = node;
+      if (typeof animatedRef === "function") animatedRef(node);
+    },
+    [animatedRef, bodyScrollRef],
+  );
+  return { reserveStyle, scrollBy, bodyRef };
+}
+
+/** Défilement de `glideFrom` à `glideTo` porté par la course restante du clavier jusqu'à `finalHeight` (fil UI). */
+function useKeyboardGlide(
+  height: SharedValue<number>,
+  finalHeight: SharedValue<number>,
+  glideStart: SharedValue<number>,
+  glideFrom: SharedValue<number>,
+  glideTo: SharedValue<number>,
+  animatedRef: ReturnType<typeof useAnimatedRef<ScrollView>>,
+): void {
+  useAnimatedReaction(
+    () => height.get(),
+    (current) => {
+      const start = glideStart.get();
+      if (start === GLIDE_IDLE) return;
+      const end = finalHeight.get();
+      if (start === GLIDE_ARMED) {
+        if (Math.abs(end - current) < 1) {
+          // Clavier déjà arrivé : défilement direct.
+          scrollTo(animatedRef, 0, glideTo.get(), true);
+          glideStart.set(GLIDE_IDLE);
+        } else glideStart.set(current);
+        return;
+      }
+      const progress = keyboardGlideProgress(current, start, end);
+      const from = glideFrom.get();
+      scrollTo(animatedRef, 0, from + (glideTo.get() - from) * progress, false);
+      if (progress >= 1) glideStart.set(GLIDE_IDLE);
+    },
+  );
 }
 
 const styles = StyleSheet.create({

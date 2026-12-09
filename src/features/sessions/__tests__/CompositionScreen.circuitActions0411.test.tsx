@@ -11,7 +11,7 @@ import type { ActivityDefinitionService } from "@/features/activities/ActivityDe
 import { ActivityDefinitionServiceContext } from "@/features/activities/ActivityDefinitionServiceContext";
 import type { ReferentialService } from "@/features/reference-data/ReferentialService";
 import { ReferentialServiceContext } from "@/features/reference-data/ReferentialServiceContext";
-import { CompositionScreen } from "@/features/sessions/CompositionScreen";
+import { CompositionScreen, keyboardReserveHeight } from "@/features/sessions/CompositionScreen";
 import { fireSwipeReveal } from "@/shared/gestures/testing/fireSwipeReveal";
 import { SessionDraftContext, type SessionDraftContextValue, type SessionDraftUpdate } from "@/features/sessions/SessionDraftContext";
 import { TestSafeAreaProvider } from "@/shared/ui/TestSafeAreaProvider";
@@ -260,8 +260,20 @@ describe("Recette iPhone du 04/11/2026 — Circuit replié glissé", () => {
     // Position de repos fermée (le retour à 0 lui-même passe par le pilote natif, non simulé sous Jest).
     expect(screen.queryByTestId(`${swipe}-actions`)).toBeNull();
   });
+  it("réserve du clavier : proportionnelle à l'avancement du clavier, à la montée comme à la descente (recette du 09/12/2026)", () => {
+    expect(keyboardReserveHeight(400, 0, 344)).toBe(0);
+    expect(keyboardReserveHeight(400, 86, 344)).toBe(100);
+    expect(keyboardReserveHeight(400, 344, 344)).toBe(400);
+    expect(keyboardReserveHeight(0, 344, 344)).toBe(0);
+  });
+
   it("Renommer : clavier ouvert, place réservée sous le contenu pour remonter le Circuit au-dessus du clavier", async () => {
     const listeners = new Map<string, Set<(event: unknown) => void>>();
+    // Recette du 09/12/2026 (autres remarques a et c) : la réserve suit la hauteur réelle du clavier (`useAnimatedKeyboard`, simulée ici).
+    const keyboardHeight = { value: 0, get: () => keyboardHeight.value };
+    // eslint-disable-next-line @typescript-eslint/no-require-imports
+    const reanimated = require("react-native-reanimated") as { useAnimatedKeyboard: () => unknown };
+    const keyboardSpy = jest.spyOn(reanimated, "useAnimatedKeyboard").mockReturnValue({ height: keyboardHeight, state: { value: 0, get: () => 0 } });
     const spy = jest.spyOn(Keyboard, "addListener").mockImplementation(((name: string, listener: (event: unknown) => void) => {
       const set = listeners.get(name) ?? new Set<(event: unknown) => void>();
       set.add(listener);
@@ -279,16 +291,17 @@ describe("Recette iPhone du 04/11/2026 — Circuit replié glissé", () => {
     expect(reserve()).toBe(0);
     fireEvent.press(screen.getByTestId("composition-layout-circuit-ca-header-collapse"));
     await action("rename");
+    keyboardHeight.value = 344;
     await emit("keyboardWillShow");
     expect(reserve()).toBe(344);
     expect(padding()).toBe(before);
+    // Descente du clavier : la réserve rapetisse au rythme du clavier (fil UI, `keyboardReserveHeight` ci-dessus). Le simulacre de
+    // Reanimated ne garde pas les valeurs partagées d'un rendu à l'autre : la retenue pendant la descente se juge sur iPhone.
+    // [Retirée en minuterie JS (réserve > 0 juste après `keyboardWillHide`, 0 après 600 ms) — remplacé le 09/12/2026.]
+    keyboardHeight.value = 0;
     await emit("keyboardWillHide");
-    // Retirée pendant la descente du clavier (pas d'un coup), puis nulle.
-    expect(reserve()).toBeGreaterThan(0);
-    await act(async () => {
-      await new Promise((resolve) => setTimeout(resolve, 600));
-    });
     expect(reserve()).toBe(0);
+    keyboardSpy.mockRestore();
     spy.mockRestore();
   });
 });
