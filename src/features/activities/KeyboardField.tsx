@@ -254,7 +254,9 @@ function CellEntryField({
   // Recette du 26/11/2026 (soir) : barre native rattachée au clavier, si l'hôte la fournit (`KeyboardAccessoryContext`).
   const bar = useAttachedKeyboardBar(active);
   const emptyEntry = focused && cellEntryEmpty(kind, entry.text);
-  const emptyLabel = emptyEntry && focusedEmptyDisplay !== undefined && focusedEmptyDisplay !== "" ? focusedEmptyDisplay : null;
+  // Recette iPhone du 09/12/2026 (cahier, r0812-echec-affiche et r0812-echec-identiques KO, Hermann : « la valeur A l'échec n'est pas affichée dans le champ de valeur tout de suite ») : libellé affiché pour toute saisie vide,
+  // champ décimal (Distance) compris — `cellEntryEmpty` l'excluait, la case restait blanche. [`emptyEntry &&` — remplacé.]
+  const emptyLabel = focused && entry.text === "" && focusedEmptyDisplay !== undefined && focusedEmptyDisplay !== "" ? focusedEmptyDisplay : null;
   const shown = emptyLabel ?? (focused ? cellEntryDisplay(kind, entry.text) : displayValue);
   const empty = emptyEntry && emptyLabel === null;
   // Point B du 26/11/2026 : champ actif agrandi dans la modale « Paramètres d'exécution » (`KeyboardFieldGrowContext`).

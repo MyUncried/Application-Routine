@@ -154,6 +154,23 @@ describe("cible en Distance : saisie au pavé décimal, unité de départ, bouto
     expect(value.distance).toEqual({ unit: "ft", measurement: "MANUAL" });
   });
 
+  // Recette iPhone du 09/12/2026 (cahier, r0812-echec-affiche et r0812-echec-identiques KO, Hermann : « la valeur A l'échec n'est pas affichée dans le champ de valeur tout de suite ») : en Distance (pavé décimal), la case affiche « à l’échec » aussitôt, clavier ouvert.
+  it("Distance, séries variables puis identiques : « À l'échec » affiché aussitôt dans la case, clavier ouvert", () => {
+    renderSheet(params({ mode: "DISTANCE", distance: { unit: "m", measurement: "GPS" }, series: { kind: "VARIABLE", rows: [{ target: numberTarget(400 * M), pauseSeconds: 30, loadKg: 0 }, { target: numberTarget(800 * M), pauseSeconds: 0, loadKg: 0 }], workPhases: [] } }));
+    showExecutionSheetKeyboard();
+    openExecutionSheetField("execution-sheet-table-row-1-target");
+    fireEvent.press(get("execution-sheet-keyboard-failure"));
+    expect(String(get("execution-sheet-table-row-1-target-value").props.children)).toBe("à l’échec");
+  });
+
+  it("Distance, séries identiques déplié : « À l'échec » affiché aussitôt dans la Cible commune, clavier ouvert", () => {
+    renderSheet(params({ mode: "DISTANCE", distance: { unit: "m", measurement: "GPS" }, series: { kind: "UNIFORM", count: 3, target: numberTarget(400 * M), pauseSeconds: 45, loadKg: 0, workPhases: [] } }), "METRIC", true, true);
+    showExecutionSheetKeyboard();
+    openExecutionSheetField("execution-sheet-target");
+    fireEvent.press(get("execution-sheet-keyboard-failure"));
+    expect(String(get("execution-sheet-target-value").props.children)).toBe("à l’échec");
+  });
+
   it("bouton d'unité et « À l'échec » à gauche des chevrons ⌃ ⌄ (décision de Hermann du 07/12/2026) — séries variables en Distance", () => {
     renderSheet(params({ mode: "DISTANCE", distance: { unit: "m", measurement: "GPS" }, series: { kind: "VARIABLE", rows: [{ target: numberTarget(400 * M), pauseSeconds: 30, loadKg: 0 }, { target: numberTarget(800 * M), pauseSeconds: 0, loadKg: 0 }], workPhases: [] } }));
     showExecutionSheetKeyboard();
