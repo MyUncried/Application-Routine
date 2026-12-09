@@ -578,3 +578,8 @@ L'archivage est indépendant de la diffusion ; l'arrêt du partage ne supprime p
 Les champs validés mais reportés restent documentés. Partage interutilisateurs et contrôle central de publication : lot futur. Accès utilisateur au glossaire : chantier futur des aides. Ces décisions ne sont pas une preuve de livraison.
 
 [Inventaire et règles validées](../KODJO-Mouvements-Etape2-Modele-cible-et-migrations-2026-11-11.md). Les descriptions antérieures de formats et de livraison restent des constats datés, pas des exigences contraires à cette cible.
+
+
+## Complément cible — programmes, phases, paliers et repos (09/12/2026)
+
+**Conception en cours, non implémentée — [D-628 à D-631](07%20%E2%80%93%20Registre%20des%20d%C3%A9cisions%20de%20conception.md).** Les décisions D-628 à D-631 sont une cible de conception validée sur les principes explicités, sans arbitrage d'intégration au MVP ni autorisation de réalisation. Le document indépendant v1.1 (09/12) distingue les points restant ouverts : durée des paliers pendant repos, modalités de fin de phase, valeur de la règle de transition, ancrage et limites de récurrence. Les anciennes règles du produit actuel ne sont pas déclarées remplacées avant le lot correspondant.
