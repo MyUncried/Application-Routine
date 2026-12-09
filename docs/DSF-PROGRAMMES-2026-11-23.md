@@ -40,3 +40,8 @@ La ligne « Programme » de l'écran « P-Planifier une séance — Création »
 - Contenu : champ Rechercher, filtre et tri, libellé « Actifs 2 · Terminés 1 », puis les cartes du « PROG — 7 Catalogue des programmes — Liste » (nom, période · état, nombre de planifications et de séances).
 - **Sélection unique** : un bouton radio (composant DSF / Controls / Radio) à droite de chaque carte. Toucher une carte non sélectionnée la sélectionne et ferme la modale. Toucher la carte déjà sélectionnée retire le rattachement (valeur « Aucun », D-332) et ferme la modale. À l'ouverture, le programme actuel est sélectionné.
 - Le Programme reste facultatif ; sa période borne les dates (D-332).
+
+
+## Complément cible — programmes, phases, paliers et repos (09/12/2026)
+
+**Conception en cours, non implémentée — [D-628 à D-631](Specifications-fonctionnelles/07%20%E2%80%93%20Registre%20des%20d%C3%A9cisions%20de%20conception.md).** Contrôle Figma du 09/12/2026 : « PROG — 13 Créer ou configurer un programme » (12848:47314), « PROG — 15 Phases d’un programme » (14016:25474, 14016:25662), matrice et paramètres des paliers (13973:25338, 13993:25406). Les nouveaux états à concevoir sont le repos ponctuel/périodique, le choix A/B avec projection, et le paramétrage d'une règle de franchissement commune à la routine avec valeurs par palier. Le rendu des cartes et les contrôles existants sont conservés sauf adaptation démontrée ; aucune nouvelle disposition graphique n'est actée par cette annotation.
