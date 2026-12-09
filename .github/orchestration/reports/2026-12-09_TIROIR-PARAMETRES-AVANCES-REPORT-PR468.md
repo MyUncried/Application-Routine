@@ -19,7 +19,7 @@ Cause (soutenue par l'appareil, lue dans Reanimated 4.5.1) : pendant le tiroir, 
 ## Preuves et tests
 
 - `npx tsc --noEmit -p .` : 0 erreur ; `git diff --check` : rien.
-- Jest (`--maxWorkers=2`) : feuille, tiroirs, CircuitHeader, Composition — 67 suites, 1 309 réussis, 8 ignorés, 4 échecs : `r7` (1), `CompositionScreen.test` (2), `recette1` (1) — voir « Échecs » ci-dessous.
+- Jest (`--maxWorkers=2`) : feuille, tiroirs, CircuitHeader, Composition — 67 suites, 1 309 réussis, 8 ignorés, 4 échecs : `r7` (1), `CompositionScreen.test` (2), `recette1` (1) ; les quatre échouent aussi sur `d5f3148` (vérifié pour `recette1` et `r7` : « toucher d'une carte à compléter », et rapport du 08/12 pour `r7` et `CompositionScreen.test`).
 - ESLint : nouvelles erreurs `react-hooks/refs` (lecture de référence pendant le rendu) dans `CircuitHeader.tsx` (+2) et `DrawerReveal.tsx` (+7) — viennent des essais validés (`measuredHeight`, élément figé) ; `CompositionScreen.tsx` en avait déjà 8.
 
 ## Hypothèses non démontrées
