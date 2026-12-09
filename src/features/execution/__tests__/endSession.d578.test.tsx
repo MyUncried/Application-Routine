@@ -273,13 +273,11 @@ describe("EndSessionScreen (D-578 à D-581)", () => {
     expect(onSave).toHaveBeenCalledWith({ feeling: "NEUTRAL", comment: null, painAfter: 0, photoUri: null, repetitions: {}, distances: {} });
   });
 
-  it("commentaire de plus de 200 caractères : signalé, Enregistrer désactivé (pas de troncature)", () => {
+  // Recette iPhone du 09/12/2026 (cahier, d578-commentaire, Hermann : « Au delà de 200 caratères il faut bloquer la saisie. ») : la saisie s'arrête à 200 caractères
+  // (limite native du champ). [Saisie de 201 caractères signalée, Enregistrer désactivé — remplacé.]
+  it("commentaire : saisie bloquée à 200 caractères", () => {
     renderEnd();
-    fireEvent.press(screen.getByTestId("end-session-feeling-GOOD"));
-    fireEvent.changeText(screen.getByTestId("end-session-comment"), "x".repeat(201));
-    expect(screen.getByTestId("end-session-comment").props.value).toHaveLength(201);
-    expect(screen.getByTestId("end-session-comment-too-long")).toBeTruthy();
-    expect(screen.getByTestId("end-session-save").props.accessibilityState).toEqual({ disabled: true });
+    expect(screen.getByTestId("end-session-comment").props.maxLength).toBe(200);
   });
 
   it("correction par série : seule la série modifiée est transmise à Enregistrer", async () => {

@@ -4723,7 +4723,7 @@ Tap et saisie/scroll. Aucun swipe métier.
 
 #### 14. Validation
 
-Ressenti obligatoire dès présentation de Synthèse, même Interrompue ; Commentaire≤200 caractères. Au-delà, ne pas enregistrer : conserver la saisie et signaler la limite ; validation serveur/service identique. Pas de suppression silencieuse du commentaire.
+Ressenti obligatoire dès présentation de Synthèse, même Interrompue ; Commentaire≤200 caractères. Au-delà, ne pas enregistrer : conserver la saisie et signaler la limite ; validation serveur/service identique. Pas de suppression silencieuse du commentaire. [09/12/2026, Recette iPhone du 09/12/2026 (cahier, d578-commentaire, Hermann : « Au delà de 200 caratères il faut bloquer la saisie. ») : remplacé pour l'écran de fin de séance — la saisie est bloquée à 200 caractères ; aucun message ni Enregistrer grisé.]
 
 #### 15. Brouillon et persistance
 
@@ -4735,7 +4735,7 @@ Enregistrer → contexte appelant : Catalogue Exercices avec filtre/scroll resta
 
 #### 17. Erreurs et cas limites
 
-Commentaire>200 : indiquer la limite et empêcher Enregistrer, conserver saisie. Erreur DB : rester Synthèse avec brouillon ; Exécution déjà finalisée : aucun doublon.
+Commentaire>200 : indiquer la limite et empêcher Enregistrer, conserver saisie. [09/12/2026, Recette iPhone du 09/12/2026 (cahier, d578-commentaire, Hermann : « Au delà de 200 caratères il faut bloquer la saisie. ») : remplacé pour l'écran de fin de séance — la saisie est bloquée à 200 caractères ; aucun message ni Enregistrer grisé.] Erreur DB : rester Synthèse avec brouillon ; Exécution déjà finalisée : aucun doublon.
 
 #### 18. Accessibilité
 

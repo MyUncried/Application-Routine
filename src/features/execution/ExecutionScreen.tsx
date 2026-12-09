@@ -301,7 +301,8 @@ export function ExecutionScreen({
   const settingMode = useMemo(() => {
     if (fingerprint === null || painOption === null || prepared?.status !== "ready") return null;
     return startScreenMode({
-      showSetting: startScreenStore.state().showStartScreen,
+      // Recette iPhone du 09/12/2026 (cahier, d577-reglage, Hermann : « Si l'option est activée au niveau de la séance, alors il faut afficher l'écran. »).
+      showSetting: startScreenStore.showSettingFor(prepared.snapshot.sessionId),
       // Recette du 01/12/2026 (constat j) : un masquage choisi dans le paramétrage de la séance prend ici l'empreinte de la composition.
       // [`dismissedFingerprint` — remplacé le 01/12/2026.]
       dismissedFingerprint: startScreenStore.resolvedDismissal(prepared.snapshot.sessionId, fingerprint),

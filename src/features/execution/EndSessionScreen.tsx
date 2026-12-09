@@ -467,6 +467,9 @@ export function EndSessionScreen({
               <TextInput
                 value={comment}
                 onChangeText={setComment}
+                // Recette iPhone du 09/12/2026 (cahier, d578-commentaire, Hermann : « Au delà de 200 caratères il faut bloquer la saisie. ») : saisie bloquée à
+                // 200 caractères. [Saisie libre, message et Enregistrer grisé au-delà — remplacé.]
+                maxLength={COMMENT_MAX}
                 placeholder={t.commentPlaceholder}
                 placeholderTextColor="#7A7F7D"
                 multiline

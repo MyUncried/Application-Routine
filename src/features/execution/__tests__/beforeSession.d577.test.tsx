@@ -401,6 +401,20 @@ describe("ExecutionScreen — écran « Avant la séance » (D-577)", () => {
     view.unmount();
   });
 
+  // Recette iPhone du 09/12/2026 (cahier, d577-reglage, Hermann : « Si l'option est activée au niveau de la séance, alors il faut afficher l'écran. »).
+  it("réglage du Profil désactivé, affichage activé dans le paramétrage de la séance : l'écran est affiché pour cette séance", async () => {
+    startScreenStore.setShowStartScreen(false);
+    const { show, first } = await setup();
+    expect(startScreenStore.isShownFor(first)).toBe(false);
+    startScreenStore.setShownFor(first, true);
+    expect(startScreenStore.isShownFor(first)).toBe(true);
+    const view = show(first);
+    expect(await screen.findByTestId("before-session-FULL")).toBeTruthy();
+    view.unmount();
+    startScreenStore.setShownFor(first, false);
+    expect(startScreenStore.isShownFor(first)).toBe(false);
+  });
+
   it("case « Ne plus afficher » : écran masqué pour cette séance seulement ; réapparaît quand le contenu change, pas quand seuls les paramètres changent", async () => {
     const ctx = await setup();
     let view = ctx.show(ctx.first);
