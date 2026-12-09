@@ -706,7 +706,8 @@ export function summaryIssues(key: FormatModelKey, answers: ModelAnswers, moveme
           return Array.from({ length: count }, (_, at) => values.cells?.[at]?.repetitions ?? null).every((value) => value !== null);
         }
         case "DEATH_BY":
-          return !several || (values.start != null && values.start >= 1 && values.startIncrement != null && values.startIncrement >= 1);
+          // D-667 (09/12/2026) : incrément signé, jamais nul. [`startIncrement >= 1` — remplacé le 09/12/2026 au soir (r0912-deathby-decroissant).]
+          return !several || (values.start != null && values.start >= 1 && values.startIncrement != null && values.startIncrement !== 0);
         case "TABATA":
         case "INTERVALS_30_30":
         case "HIIT":

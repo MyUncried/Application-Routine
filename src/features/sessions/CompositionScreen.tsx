@@ -11779,6 +11779,15 @@ export function keyboardReserveHeight(held: number, keyboardHeight: number, fina
 
 const GLIDE_IDLE = -1;
 
+/**
+ * Recette iPhone du 09/12/2026 au soir (r0912-clavier-synchro) : la liste suit la montée du clavier seulement s'il lui reste une course
+ * (au moins 1 point) ; sinon — clavier déjà arrivé, ou annonce répétée par iOS au changement de case, sans mouvement — elle défile aussitôt.
+ */
+export function keyboardGlideFollows(opening: boolean, height: number, finalHeight: number): boolean {
+  "worklet";
+  return opening && finalHeight - height >= 1;
+}
+
 function useKeyboardReserve(
   bodyScrollRef: React.RefObject<ScrollView | null>,
   bodyOffsetRef: React.RefObject<number>,
@@ -11816,7 +11825,7 @@ function useKeyboardReserve(
   const glideFrom = useSharedValue(0);
   const glideTo = useSharedValue(0);
   const glideStart = useSharedValue(GLIDE_IDLE);
-  useKeyboardGlide(keyboard.height, finalHeight, glideStart, glideFrom, glideTo, animatedRef);
+  useKeyboardGlide(keyboard.height, keyboard.state, finalHeight, glideStart, glideFrom, glideTo, animatedRef);
   /*
    * Recette iPhone du 09/12/2026, 17 h (Hermann, autres remarques a : « le clavier ne s'ouvre et ne se ferme pas de manière
    * synchronisée avec le glissement du contenu de l'écran » ; vidéos `17-26-32` et `17-30-27`) — image par image : le clavier
@@ -11826,11 +11835,17 @@ function useKeyboardReserve(
    * elle attendait un changement de hauteur du clavier qui ne venait plus — défilement oublié, rejoué au mouvement suivant du clavier.
    * Désormais l'état du clavier est lu sur le fil UI au moment d'armer : clavier en montée → la liste suit sa course restante ;
    * sinon → défilement aussitôt. [Drapeau JS `moving` et armement différé (`GLIDE_ARMED`) — remplacés.]
+   * Recette iPhone du 09/12/2026 au soir (r0912-clavier-synchro, Hermann : « Trois exemples d'échecs » ; vidéos `20-42-36`, `20-43-21`,
+   * `20-44-19`) — image par image : case d'un tableau de format déplié (For time, Death by), ou passage d'une case à l'autre par ↓, la
+   * liste ne défile jamais, la case reste sous le clavier. Cause (lecture du code) : la demande armée « clavier en montée » attendait un
+   * changement de hauteur ; armée alors que le clavier était déjà à sa hauteur finale (fin de montée, ou annonce répétée d'iOS au
+   * changement de case, sans mouvement), elle n'en recevait plus — défilement jamais fait. Désormais : course restante nulle →
+   * défilement aussitôt ; et l'arrivée du clavier (état « ouvert ») termine toute demande encore en attente.
    */
   const armGlide = useCallback(
     (from: number, to: number) => {
       "worklet";
-      if (keyboard.state.get() === KeyboardState.OPENING) {
+      if (keyboardGlideFollows(keyboard.state.get() === KeyboardState.OPENING, keyboard.height.get(), finalHeight.get())) {
         glideFrom.set(from);
         glideTo.set(to);
         glideStart.set(keyboard.height.get());
@@ -11839,7 +11854,7 @@ function useKeyboardReserve(
       glideStart.set(GLIDE_IDLE);
       scrollTo(animatedRef, 0, to, true);
     },
-    [animatedRef, glideFrom, glideStart, glideTo, keyboard],
+    [animatedRef, finalHeight, glideFrom, glideStart, glideTo, keyboard],
   );
   const scrollBy = useCallback(
     (delta: number) => {
@@ -11866,6 +11881,7 @@ function useKeyboardReserve(
 /** Défilement de `glideFrom` à `glideTo` porté par la course restante du clavier jusqu'à `finalHeight` (fil UI). */
 function useKeyboardGlide(
   height: SharedValue<number>,
+  state: SharedValue<KeyboardState>,
   finalHeight: SharedValue<number>,
   glideStart: SharedValue<number>,
   glideFrom: SharedValue<number>,
@@ -11873,8 +11889,8 @@ function useKeyboardGlide(
   animatedRef: ReturnType<typeof useAnimatedRef<ScrollView>>,
 ): void {
   useAnimatedReaction(
-    () => height.get(),
-    (current) => {
+    () => ({ current: height.get(), open: state.get() === KeyboardState.OPEN }),
+    ({ current, open }) => {
       const start = glideStart.get();
       if (start === GLIDE_IDLE) return;
       const end = finalHeight.get();
@@ -11883,7 +11899,8 @@ function useKeyboardGlide(
         glideStart.set(GLIDE_IDLE);
         return;
       }
-      const progress = keyboardGlideProgress(current, start, end);
+      // Clavier arrivé : la demande encore en attente est terminée (recette du 09/12/2026 au soir, r0912-clavier-synchro).
+      const progress = open ? 1 : keyboardGlideProgress(current, start, end);
       const from = glideFrom.get();
       scrollTo(animatedRef, 0, from + (glideTo.get() - from) * progress, false);
       if (progress >= 1) glideStart.set(GLIDE_IDLE);

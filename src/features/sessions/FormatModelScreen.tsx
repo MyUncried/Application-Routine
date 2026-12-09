@@ -637,6 +637,24 @@ export function FormatModelScreen({ stage: initialStage, model: chosenModel, onC
   const model = modelDraft?.model ?? routeModel;
   const answers = useMemo(() => (fresh ? modelDraft?.answers : undefined) ?? initialAnswers(routeModel), [fresh, modelDraft, routeModel]);
   const movements = useMemo(() => (fresh ? modelDraft?.movements : undefined) ?? [], [fresh, modelDraft]);
+  /**
+   * Recette iPhone du 09/12/2026 au soir (r0912-deathby-decroissant, Hermann : « J'entre les valeurs dans le tableau, mais les champs
+   * correspondants du mouvement ne sont pas mis à jour. […] Ils sont supposés être identiques » ; « La valeur négative n'est jamais
+   * enregistrée ») : les paramètres déployés d'un mouvement lisaient le tableau une seule fois, à leur ouverture. Une valeur changée
+   * ensuite dans le tableau (Départ, ± / tour, Objectif, Pause…) ou dans les lignes du format n'y paraissait pas, et la retouche suivante
+   * des paramètres réécrivait le tableau avec leurs anciennes valeurs (incrément positif). Toute modification venue d'ailleurs que de ces
+   * paramètres les relit (`parametersRevision`) ; leurs propres modifications ne les relisent pas (saisie en cours conservée).
+   */
+  const [parametersCommits, setParametersCommits] = useState(0);
+  const [parametersRevision, setParametersRevision] = useState(0);
+  const parametersSignature = parametersOf === null ? null : JSON.stringify([parametersOf, movements[parametersOf]?.values ?? null, answers]);
+  const parametersSeenRef = useRef({ signature: parametersSignature, commits: parametersCommits });
+  useLayoutEffect(() => {
+    const seen = parametersSeenRef.current;
+    parametersSeenRef.current = { signature: parametersSignature, commits: parametersCommits };
+    if (seen.signature === parametersSignature || seen.commits !== parametersCommits) return;
+    if (seen.signature !== null && parametersSignature !== null) setParametersRevision((revision) => revision + 1);
+  }, [parametersSignature, parametersCommits]);
   // D-607 (Formats § 9.9) : le nom du Superset suit le nombre de mouvements choisis (Superset, Tri-set, Giant set).
   const modelName = formatModelName(model, movements.length);
   const colors = formatModelColors(model);
@@ -3267,6 +3285,7 @@ export function FormatModelScreen({ stage: initialStage, model: chosenModel, onC
       const read = sheetValuesOf(model, movement!.values, { ...exercise!, executionParameters: parameters }, { objective: shownObjective, pause: shownPause });
       // Death by à un mouvement : Départ commun du Format (réponses), comme la case du tableau.
       const commonStart = model === "DEATH_BY" && !several ? (read.start ?? null) : null;
+      setParametersCommits((count) => count + 1);
       const values: MovementValues = {
         ...(unitKept ? read : movement!.values),
         ...(recoverySeconds !== null && recoverySeconds !== initialRecovery ? { recovery: recoverySeconds } : {}),
@@ -3312,7 +3331,7 @@ export function FormatModelScreen({ stage: initialStage, model: chosenModel, onC
 
     return (
       <ExecutionParametersSheet
-        key={movement.exercise.id}
+        key={`${movement.exercise.id}:${parametersRevision}`}
         parent={parent}
         baseline={parent}
         profileSideRecoverySecondsDefault={sideDefault}

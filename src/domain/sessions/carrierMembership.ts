@@ -130,7 +130,8 @@ export function enterCarrier(exercise: SessionDraftExercise, circuit: CarrierCir
       // Mode est conservé, sans conversion. [Répétitions imposées — remplacé.]
       // D-622, réponse de Hermann du 02/12/2026 (2) : « l'incrément reste vide, rouge, à compléter, comme pour l'AMRAP » — repris s'il est
       // compatible (≥ 1), sinon absent ; jamais 1 inventé. [`keepIncrement(1) ?? 1` (valeur initiale 1 du registre) — remplacé le 02/12/2026.]
-      const settings: Record<string, number> = increment !== undefined && increment >= 1 ? { incrementPerRound: increment } : {};
+      // D-667 (09/12/2026) : incrément signé, jamais nul — compatible s'il est non nul. [`increment >= 1` — remplacé le 09/12/2026 au soir.]
+      const settings: Record<string, number> = increment !== undefined && increment !== 0 ? { incrementPerRound: increment } : {};
       if (circuit.nature === "SERIES") settings.intervalSeconds = ownSetting(exercise, "intervalSeconds") ?? initial.intervalSeconds ?? 60;
       return withFormat(exercise, { key: "DEATH_BY", settings }, uniform(parameters, parameters.mode ?? "REPETITIONS", 1, numeric, 0), 0);
     }
