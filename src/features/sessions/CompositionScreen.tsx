@@ -25,6 +25,7 @@ import {
   TextInput,
 } from "react-native";
 import { GestureDetector, GestureHandlerRootView } from "react-native-gesture-handler";
+import { scheduleOnUI } from "react-native-worklets";
 import Reanimated, { FadeIn, KeyboardState, ReduceMotion, scrollTo, useAnimatedKeyboard, useAnimatedReaction, useAnimatedRef, useAnimatedStyle, useSharedValue, type SharedValue } from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
@@ -2874,20 +2875,27 @@ export function CompositionScreen({ sessionId = null, modal = false }: Compositi
   };
   // Clavier d'une saisie de la carte dépliée (réserve sous la liste ; la case saisie est ramenée au-dessus du clavier et de sa barre).
   const inlineKeyboard = useDurationKeyboardFrame(inlineExercise !== null);
+  /*
+   * Recette iPhone du 09/12/2026, 17 h (autres remarques a, vidéo `17-26-32`, Récupération du Bird-dog) : la case est mesurée et le
+   * défilement demandé dans l'annonce même du clavier, sans attendre le rendu de la Composition (cadre du clavier en état React, effet,
+   * image suivante) qui le faisait partir après le clavier. [Effet sur `inlineKeyboard` + `requestAnimationFrame` — remplacés.]
+   */
+  const inlineExerciseOpen = inlineExercise !== null;
   useEffect(() => {
-    if (inlineKeyboard === null) return undefined;
-    const frame = requestAnimationFrame(() => {
+    if (!inlineExerciseOpen) return undefined;
+    const show = Keyboard.addListener(Platform.OS === "ios" ? "keyboardWillShow" : "keyboardDidShow", (event) => {
+      const screenY = event?.endCoordinates?.screenY ?? 0;
+      if (!(screenY > 0)) return;
       const focused = TextInput.State.currentlyFocusedInput() as unknown as View | null;
       focused?.measureInWindow?.((_x, y, _width, height) => {
-        const overlap = y + height + INLINE_FORMAT_BAR_RESERVE + spacing[8] - inlineKeyboard.screenY;
-        // Recette iPhone du 09/12/2026 (Hermann, autres remarques a et : la case monte avec le clavier, image par image.
+        const overlap = y + height + INLINE_FORMAT_BAR_RESERVE + spacing[8] - screenY;
         if (overlap > 0) keyboardScrollBy(overlap);
       });
     });
-    return () => cancelAnimationFrame(frame);
+    return () => show.remove();
     // `keyboardScrollBy` : fonction stable (`useCallback`) déclarée plus bas (réserve du clavier) ; la citer ici la lirait avant sa déclaration.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [inlineKeyboard]);
+  }, [inlineExerciseOpen]);
   /**
    * D-642 (réponse de Hermann du 03/12/2026 : « Non fait : le dépliage des formats dans la liste. Fais le ! ») : format déplié EN PLACE
    * (un seul à la fois) — l'écran du format en mode « en place » (`FormatModelScreen` + `InlineFormatHost`), avec son propre brouillon
@@ -3154,6 +3162,23 @@ export function CompositionScreen({ sessionId = null, modal = false }: Compositi
     if (sameLayoutDragShifts(next, current.shifts)) return;
     if ((current.shifts?.shifts.get(current.liftedKey) ?? 0) !== -drift) shiftRegistryRef.current?.pose(nativeShiftKey(current.liftedKey), -drift);
     current.shifts = next;
+    /*
+     * Recette iPhone du 09/12/2026 (cahier e4-deplacement v3, KO, Hermann : « Les cartes déplacées disparaissent et réapparaissent
+     * après que je lâche la carte. Si trois cartes sont déplacées par le mouvement, les trois disparaissent et réapparaissent. » ;
+     * vidéo `ScreenRecording_12-09-2026 17-24-13`) — image par image : la carte poussée ne glisse pas dans la place ouverte, elle
+     * reste sous la carte tenue (masquée) pendant 150 à 250 ms, ou jusqu'au lâcher si le doigt va plus vite. Cause : les translations
+     * des voisines n'étaient animées qu'après le rendu complet de la Composition (`setLayoutLift` → cibles du registre), en retard
+     * sur le doigt quand le fil JS est chargé. Elles sont désormais lancées aussitôt sur le pilote natif (`retarget`, même durée et
+     * même courbe que l'aperçu) ; le rendu qui suit porte les mêmes cibles et ne relance rien.
+     */
+    const registry = shiftRegistryRef.current;
+    if (registry !== null) {
+      const timed = new Map<string, number>([[nativeShiftKey(RAIL_KEYS.end), next?.end ?? 0]]);
+      for (const key of layoutShiftKeys(layoutPiecesRef.current)) {
+        if (key !== current.liftedKey) timed.set(nativeShiftKey(key), next?.shifts.get(key) ?? 0);
+      }
+      registry.retarget(timed, reduceMotionRef.current ? null : LAYOUT_PREVIEW_SHIFT_TIMING);
+    }
     setLayoutLift((lift) => (lift === null || lift.phase !== "DRAGGING" ? lift : { ...lift, shifts: next }));
   }, []);
   /**
@@ -11393,7 +11418,9 @@ const CIRCUIT_ENTERING = FadeIn.duration(MOTION_FADE_MS).reduceMotion(ReduceMoti
  * Circuit pendant un glisser (place ouverte à sa fin, compensation de l'élément saisi) — même durée et
  * même courbe que ce déploiement (`useCircuitCardsReveal`), sur le pilote natif.
  */
-const CIRCUIT_REVEAL_SHIFT_TIMING: ShiftTiming = { duration: CIRCUIT_REVEAL_DURATION_MS, easing: Easing.bezier(...CIRCUIT_REVEAL_BEZIER) };
+/** Aperçu du glisser (voisines décalées) : durée et courbe de l'animation par défaut du registre (`useAnimatedShift`). */
+const LAYOUT_PREVIEW_SHIFT_TIMING: ShiftTiming = { duration: MOTION_SHIFT_DURATION_MS, easing: MOTION_EASING };
+const CIRCUIT_REVEAL_SHIFT_TIMING: ShiftTiming ={ duration: CIRCUIT_REVEAL_DURATION_MS, easing: Easing.bezier(...CIRCUIT_REVEAL_BEZIER) };
 /**
  * Recette du 29/10 (obs-3 c) : anneau extérieur du Cycle (Figma `10748:20132`, 16 de diamètre, trait
  * 1), concentrique au repère de 10 ; le rail s'arrête à son bord (3 au-delà du repère).
@@ -11751,7 +11778,6 @@ export function keyboardReserveHeight(held: number, keyboardHeight: number, fina
 }
 
 const GLIDE_IDLE = -1;
-const GLIDE_ARMED = -2;
 
 function useKeyboardReserve(
   bodyScrollRef: React.RefObject<ScrollView | null>,
@@ -11766,24 +11792,11 @@ function useKeyboardReserve(
   const held = useSharedValue(target);
   const wanted = useSharedValue(target);
   const finalHeight = useSharedValue(0);
-  const moving = useRef(false);
   useEffect(() => {
-    const ios = Platform.OS === "ios";
-    const show = Keyboard.addListener(ios ? "keyboardWillShow" : "keyboardDidShow", (event) => {
+    const show = Keyboard.addListener(Platform.OS === "ios" ? "keyboardWillShow" : "keyboardDidShow", (event) => {
       finalHeight.set(event?.endCoordinates?.height ?? 0);
-      moving.current = true;
     });
-    const shown = Keyboard.addListener("keyboardDidShow", () => {
-      moving.current = false;
-    });
-    const hide = Keyboard.addListener(ios ? "keyboardWillHide" : "keyboardDidHide", () => {
-      moving.current = false;
-    });
-    return () => {
-      show.remove();
-      shown.remove();
-      hide.remove();
-    };
+    return () => show.remove();
   }, [finalHeight]);
   useEffect(() => {
     wanted.set(target);
@@ -11804,19 +11817,41 @@ function useKeyboardReserve(
   const glideTo = useSharedValue(0);
   const glideStart = useSharedValue(GLIDE_IDLE);
   useKeyboardGlide(keyboard.height, finalHeight, glideStart, glideFrom, glideTo, animatedRef);
+  /*
+   * Recette iPhone du 09/12/2026, 17 h (Hermann, autres remarques a : « le clavier ne s'ouvre et ne se ferme pas de manière
+   * synchronisée avec le glissement du contenu de l'écran » ; vidéos `17-26-32` et `17-30-27`) — image par image : le clavier
+   * monte en 170 ms, la liste ne part qu'ensuite (Bird-dog) ; dans un Death by déplié, elle ne monte pas du tout pendant 7 s, puis
+   * d'un coup. Causes démontrées par lecture du code : la demande de défilement était armée d'après un drapeau du fil JS (« clavier
+   * en mouvement », levé à `keyboardDidShow`) ; arrivée après la fin du clavier mais avant ce `keyboardDidShow` (fil JS chargé),
+   * elle attendait un changement de hauteur du clavier qui ne venait plus — défilement oublié, rejoué au mouvement suivant du clavier.
+   * Désormais l'état du clavier est lu sur le fil UI au moment d'armer : clavier en montée → la liste suit sa course restante ;
+   * sinon → défilement aussitôt. [Drapeau JS `moving` et armement différé (`GLIDE_ARMED`) — remplacés.]
+   */
+  const armGlide = useCallback(
+    (from: number, to: number) => {
+      "worklet";
+      if (keyboard.state.get() === KeyboardState.OPENING) {
+        glideFrom.set(from);
+        glideTo.set(to);
+        glideStart.set(keyboard.height.get());
+        return;
+      }
+      glideStart.set(GLIDE_IDLE);
+      scrollTo(animatedRef, 0, to, true);
+    },
+    [animatedRef, glideFrom, glideStart, glideTo, keyboard],
+  );
   const scrollBy = useCallback(
     (delta: number) => {
       const from = bodyOffsetRef.current ?? 0;
       const to = Math.max(0, from + delta);
-      if (moving.current && Platform.OS === "ios") {
-        glideFrom.set(from);
-        glideTo.set(to);
-        glideStart.set(GLIDE_ARMED);
+      if (Platform.OS !== "ios") {
+        bodyScrollRef.current?.scrollTo({ y: to, animated: true });
         return;
       }
-      bodyScrollRef.current?.scrollTo({ y: to, animated: true });
+      scheduleOnUI(armGlide, from, to);
     },
-    [bodyOffsetRef, bodyScrollRef, glideFrom, glideStart, glideTo],
+    [armGlide, bodyOffsetRef, bodyScrollRef],
   );
   const bodyRef = useCallback(
     (node: ScrollView | null) => {
@@ -11843,12 +11878,9 @@ function useKeyboardGlide(
       const start = glideStart.get();
       if (start === GLIDE_IDLE) return;
       const end = finalHeight.get();
-      if (start === GLIDE_ARMED) {
-        if (Math.abs(end - current) < 1) {
-          // Clavier déjà arrivé : défilement direct.
-          scrollTo(animatedRef, 0, glideTo.get(), true);
-          glideStart.set(GLIDE_IDLE);
-        } else glideStart.set(current);
+      // Clavier qui redescend avant la fin du défilement : défilement abandonné (la réserve rapetisse avec lui).
+      if (current < start) {
+        glideStart.set(GLIDE_IDLE);
         return;
       }
       const progress = keyboardGlideProgress(current, start, end);

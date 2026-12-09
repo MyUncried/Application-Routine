@@ -8,7 +8,7 @@ import {
 } from "@expo/ui/swift-ui/modifiers";
 import * as Crypto from "expo-crypto";
 import { useFocusEffect, useLocalSearchParams, useNavigation, useRouter } from "expo-router";
-import { createContext, isValidElement, useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
+import { createContext, isValidElement, useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import {
   Alert,
   Keyboard,
@@ -1873,35 +1873,65 @@ export function FormatModelScreen({ stage: initialStage, model: chosenModel, onC
   // de la feuille (racine à y = 0, hauteur 780 puis 802 quand le clavier s'ouvre), alors que le clavier est situé depuis le
   // haut de l'écran. Chaque mesure est ramenée à l'écran par la position de la feuille relevée au même moment (bas de la
   // feuille au bas de l'écran) ; la barre, elle, part du bas de la fenêtre (placement constaté juste).
+  /*
+   * D-642 (03/12/2026) : déplié en place — même règle (bas du tableau au-dessus du clavier et de sa barre, sinon la case saisie),
+   * mesures déjà en coordonnées de l'écran ; c'est la Composition qui défile.
+   * Recette iPhone du 09/12/2026, 17 h (Hermann, autres remarques a : « le clavier ne s'ouvre et ne se ferme pas de manière synchronisée
+   * avec le glissement du contenu de l'écran » ; vidéo `17-30-27`, Death by déplié) : l'alignement part de l'annonce même du clavier
+   * (case focalisée lue à ce moment), sans attendre le rendu du cadre du clavier ; une seule fois, sans réalignement après la durée du
+   * clavier. [Effet sur le cadre du clavier + réalignement à `duration + 120 ms` — remplacés en place ; restent pour la feuille.]
+   */
+  const inlineAlignedRef = useRef<string | null>(null);
+  const alignInlineRef = useRef<(cell: string, screenY: number) => void>(() => undefined);
+  useLayoutEffect(() => {
+    alignInlineRef.current = (cell, screenY) => {
+      if (inline === undefined) return;
+      inlineAlignedRef.current = `${cell}@${Math.round(screenY)}`;
+      const limit = screenY - (Platform.OS === "ios" ? barHeight : 0) - CELL_REVEAL_MARGIN;
+      const revealCellInline = () =>
+        cellInputs.current.get(cell)?.measureInWindow((_x, y, _width, height) => {
+          const delta = y + height - limit;
+          if (delta > 0) inline.scrollBy(delta);
+        });
+      const table = tableRef.current;
+      if (table === null || cell.startsWith(ANSWER_FIELD_PREFIX)) {
+        revealCellInline();
+        return;
+      }
+      table.measureInWindow((_x, y, _width, height) => {
+        if (height > limit * 0.6) {
+          revealCellInline();
+          return;
+        }
+        const delta = y + height - limit;
+        if (delta > 0) inline.scrollBy(delta);
+      });
+    };
+  });
+  const inlineHosted = inline !== undefined;
+  useEffect(() => {
+    if (!inlineHosted) return undefined;
+    const show = Keyboard.addListener(Platform.OS === "ios" ? "keyboardWillShow" : "keyboardDidShow", (event) => {
+      const screenY = event?.endCoordinates?.screenY ?? 0;
+      if (!(screenY > 0) || screenY >= windowHeight) return;
+      const focused = TextInput.State.currentlyFocusedInput() as unknown;
+      let cell: string | null = null;
+      for (const [key, input] of cellInputs.current) if (input !== null && (input as unknown) === focused) cell = key;
+      if (cell !== null) alignInlineRef.current(cell, screenY);
+    });
+    return () => show.remove();
+  }, [inlineHosted, windowHeight]);
   useEffect(() => {
     // Position de clavier parasite (0 relevé sur iPhone) : aucun alignement.
     if (focusedCell === null || keyboardFrame === null || keyboardFrame.screenY <= 0 || keyboardFrame.screenY >= windowHeight) return;
     const limit = keyboardFrame.screenY - (Platform.OS === "ios" ? barHeight : 0) - CELL_REVEAL_MARGIN;
     const scrollBy = (delta: number) => scrollRef.current?.scrollTo({ y: Math.max(0, scrollY.current + delta), animated: !reduceMotion });
+    if (inline !== undefined) {
+      // Déjà aligné à l'annonce du clavier pour cette case : rien à refaire (changement de case, clavier ouvert : alignement ici).
+      if (inlineAlignedRef.current !== `${focusedCell}@${Math.round(keyboardFrame.screenY)}`) alignInlineRef.current(focusedCell, keyboardFrame.screenY);
+      return;
+    }
     const align = () => {
-      // D-642 (03/12/2026) : déplié en place — même règle (bas du tableau au-dessus du clavier et de sa barre, sinon la case saisie),
-      // mesures déjà en coordonnées de l'écran ; c'est la Composition qui défile.
-      if (inline !== undefined) {
-        const revealCellInline = () =>
-          cellInputs.current.get(focusedCell)?.measureInWindow((_x, y, _width, height) => {
-            const delta = y + height - limit;
-            if (delta > 0) inline.scrollBy(delta);
-          });
-        const table = tableRef.current;
-        if (table === null || focusedCell.startsWith(ANSWER_FIELD_PREFIX)) {
-          revealCellInline();
-          return;
-        }
-        table.measureInWindow((_x, y, _width, height) => {
-          if (height > limit * 0.6) {
-            revealCellInline();
-            return;
-          }
-          const delta = y + height - limit;
-          if (delta > 0) inline.scrollBy(delta);
-        });
-        return;
-      }
       const root = rootRef.current;
       if (root === null) return;
       root.measureInWindow((_rootX, rootY, _rootWidth, rootHeight) => {
