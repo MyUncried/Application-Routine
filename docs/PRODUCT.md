@@ -652,3 +652,8 @@ L'Agenda présente les Séances planifiées et réellement exécutées, y compri
 ### Orientation validée du 21/11/2026 — Plan
 
 Le Calendrier a trois onglets : Journal (les routines), Agenda (les séances jour par jour) et Plan (la semaine routine par routine, regroupée par programme, où l'on planifie en touchant une case). Détail : [DSF Plan](DSF-PLAN-2026-11-21.md), D-554.
+
+
+## Complément cible — programmes, phases, paliers et repos (09/12/2026)
+
+**Conception en cours, non implémentée — [D-628 à D-631](Specifications-fonctionnelles/07%20%E2%80%93%20Registre%20des%20d%C3%A9cisions%20de%20conception.md).** Cible de conception en cours : phases d'exécution facultatives, consécutives, sans chevauchement ; routines transversales et paliers à nature de franchissement unique par routine ; condition unique « À la transition de phase » vers la prochaine phase d'exécution, sans phase nommée ; repos ponctuel/périodique calendaire, excluant l'activité du programme. À l'ajout d'un repos périodique, choix entre maintien et prolongation de la durée du programme. Cette cible ne constitue ni une fonctionnalité livrée ni une décision d'extension du MVP. Les modalités de projection et de franchissement non arbitrées restent ouvertes.
