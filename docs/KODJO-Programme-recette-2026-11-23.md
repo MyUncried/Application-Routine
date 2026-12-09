@@ -71,3 +71,8 @@ Dans la modale du programme, toucher « Du » ou « au » ouvre **un seul calend
 - créneau ajouté à la main (RM-273) ou créneau unique : il disparaît.
 
 Les séances réalisées restent toujours dans l'historique.
+
+
+## Complément cible — programmes, phases, paliers et repos (09/12/2026)
+
+**Conception en cours, non implémentée — [D-628 à D-631](Specifications-fonctionnelles/07%20%E2%80%93%20Registre%20des%20d%C3%A9cisions%20de%20conception.md).** Pour la cible en conception, les repos excluent les occurrences du programme, sans les qualifier de séances manquées. La récurrence est calendaire ; maintien ou prolongation de la période selon D-631, avec recalcul prospectif des occurrences et rappels. Les dépendances de phase suivent les transitions d'exécution, pas les entrées/sorties de repos au sein d'une même phase. Les dispositions de débordement D-564/D-566/D-567 et RM-275 de cette recette restent celles du produit actuel ; ne pas les remplacer implicitement par la segmentation PAL-09 non finalisée.
