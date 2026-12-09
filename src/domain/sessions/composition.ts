@@ -298,7 +298,9 @@ export function nextCopyNumber(activities: readonly SessionDraftExercise[], move
  * PRE-7 (R-3, D-445 C05, arbitrage de Hermann du 26/10/2026, Q3) : la copie référence le MÊME
  * Mouvement que sa source — créé localement ou non — avec des paramètres d'exécution
  * indépendants ; son contenu est celui du Mouvement partagé, sans aucun mécanisme propre à la
- * copie. Le suffixe est son numéro de copie (`nextCopyNumber`), jamais un nom.
+ * copie. Le suffixe est son numéro de copie (`nextCopyNumber`), jamais un nom. [Recette iPhone du 09/12/2026 (Hermann : « lorsqu'on
+ * copie un exercice, il faut retirer l'information "(copie N)" dans le titre de l'exercice. Il n'est plus nécessaire de changer le
+ * nom. ») : remplacé — la copie ne porte plus de numéro de copie (ni celui de sa source) : même titre que la source.]
  *
  * La source reste inchangée. Un identifiant inconnu retourne la collection
  * inchangée.
@@ -315,7 +317,7 @@ export function duplicateActivity(
 
   // PRE-9, recette iPhone n° 2 du 31/10/2026 (constat e) : la marque « à vérifier » reste à la source ;
   // la copie, nouvelle occurrence jamais enregistrée, n'en porte pas.
-  const { phasesToVerify: _phasesToVerify, ...source } = activities[index]!;
+  const { phasesToVerify: _phasesToVerify, copyNumber: _copyNumber, ...source } = activities[index]!;
   const copy: SessionDraftExercise = {
     ...source,
     id: newId,
@@ -325,9 +327,6 @@ export function duplicateActivity(
     // est conservée.
     executionParameters: cloneExecutionParameters(source.executionParameters),
     ...(source.media ? { media: source.media.map((item) => ({ assetId: item.assetId, asset: { ...item.asset } })) } : {}),
-    ...(source.sourceMovementId !== undefined
-      ? { copyNumber: nextCopyNumber(activities, source.sourceMovementId) }
-      : {}),
   };
 
   const next = [...activities];

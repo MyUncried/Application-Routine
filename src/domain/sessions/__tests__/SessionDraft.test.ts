@@ -1352,13 +1352,13 @@ describe("R-3 — copies d'une création locale à la conversion", () => {
   const referencesOf = (activities: readonly { readonly id?: string; readonly sourceMovementId?: string; readonly copyNumber?: number | null }[]) =>
     activities.map((activity) => [activity.id, activity.sourceMovementId, activity.copyNumber ?? null]);
 
-  it("création : un seul Mouvement NEW, référencé par l'original et la copie (numéro 1)", () => {
+  it("création : un seul Mouvement NEW, référencé par l'original et la copie (sans numéro depuis le 09/12/2026)", () => {
     const created = toCreateSessionInput(draftWithCopy());
     expect(created.ok).toBe(true);
     if (created.ok) {
       expect(referencesOf(created.value.exercises)).toEqual([
         ["S", "S", null],
-        ["C1", "S", 1],
+        ["C1", "S", null], // 09/12/2026 : copie sans numéro
       ]);
       expect(created.value.movements?.map((movement) => [movement.id, movement.change, movement.name])).toEqual([["S", "NEW", "Gainage"]]);
     }
@@ -1377,7 +1377,7 @@ describe("R-3 — copies d'une création locale à la conversion", () => {
     if (result.ok) {
       expect(referencesOf(result.value.activities)).toEqual([
         ["S", "S", null],
-        ["C1", "S", 1],
+        ["C1", "S", null], // 09/12/2026 : copie sans numéro
       ]);
       expect(result.value.movements?.map((movement) => [movement.id, movement.name, movement.description])).toEqual([
         ["S", "Planche", "Dos droit"],
