@@ -59,6 +59,18 @@ describe("r0912 — suivi des ancêtres du tiroir avancé", () => {
     expect(screen.getByTestId("execution-sheet-advanced-drawer")).toBeTruthy();
   });
 
+  // Recette iPhone du 09/12/2026 (« Résultat mesuré » en tiroir) : ligne posée ouverte avec la carte, dans un tiroir sous un séparateur
+  // immobile ; la quitter (mode Répétitions) arme le garde de suivi partagé par la feuille avant la nouvelle géométrie.
+  it("« Résultat mesuré » : tiroir posé ouvert, garde armé au retrait de la ligne", () => {
+    renderSheet({ distance: { unitSystem: "METRIC" }, frameless: true, formatLook: true });
+    const guard = surface().props.followDrawer;
+    expect(screen.getByTestId("execution-sheet-result-measure-drawer")).toBeTruthy();
+    expect(screen.getByTestId("execution-sheet-row-result-measure")).toBeTruthy();
+    expect(guard.value).toBe(false);
+    fireEvent.press(screen.getByTestId("execution-sheet-mode-control-REPETITIONS"));
+    expect(guard.value).toBe(true);
+  });
+
   it("page : aucun garde et transition de surface inchangée", () => {
     renderSheet({ presentation: "page" });
     expect(surface().props.followDrawer).toBeUndefined();

@@ -131,6 +131,7 @@ import {
   seriesUnselectedOptionWidth,
 } from "@/features/activities/seriesTypeOptionWidths";
 import {
+  DrawerFollowContext,
   SHEET_MOTION_MS,
   SheetMotionGroupMount,
   SheetMotionProvider,
@@ -2936,6 +2937,13 @@ export function ExecutionParametersSheet({
   // renseignées pour toutes les lignes du tableau, elle doit apparaître dès que le mode durée est sélectionné ») : masquée seulement quand
   // toutes les séries sont à l'échec. [À l'objectif seulement — précisé.]
   const resultMeasureShown = distanceContext !== undefined && effective.mode === "DURATION" && stopCondition !== "FAILURE";
+  // Recette iPhone du 09/12/2026 (« Résultat mesuré » en tiroir) : garde de suivi posé dès le rendu qui montre ou retire la ligne, avant
+  // toute nouvelle géométrie ; libéré à la fin du tiroir (`reportAdvancedMotion`).
+  const [seenResultMeasureShown, setSeenResultMeasureShown] = useState(resultMeasureShown);
+  if (seenResultMeasureShown !== resultMeasureShown) {
+    setSeenResultMeasureShown(resultMeasureShown);
+    if (advancedInline) advancedLayoutFollow.begin();
+  }
   const resultChoice: ResultMeasureChoice = draft.resultMeasure?.kind ?? "NONE";
   const resultGpsOn = draft.resultMeasure?.kind === "DISTANCE" && draft.resultMeasure.measurement === "GPS";
   /*
@@ -4248,6 +4256,7 @@ export function ExecutionParametersSheet({
           testID="execution-sheet"
         >
           <SheetMotionProvider reduceMotion={reduceMotion}>
+            <DrawerFollowContext.Provider value={advancedInline ? advancedLayoutFollow.active : undefined}>
             <SheetMotionView
               appear={false}
               followDrawer={advancedInline ? advancedLayoutFollow.active : undefined}
@@ -4495,7 +4504,32 @@ export function ExecutionParametersSheet({
                       </Row>
                     </>
                   )}
-                  {resultMeasureShown ? (
+                  {advancedInline && distanceContext !== undefined ? (
+                    /*
+                     * Recette iPhone du 09/12/2026 (Hermann : « je me rends compte que l'animation n'est pas en mode tiroir », vidéo
+                     * `ScreenRecording_12-09-2026_11-43-45`) : exercice libre déplié — ligne en tiroir, comme « Paramètres avancés »
+                     * (`DrawerReveal`, 800 ms) : à l'apparition la zone s'étend et la ligne sort de sous « Condition d'arrêt » ; au
+                     * retrait la zone se referme vers le haut. Séparateur immobile au-dessus (recette du 08/12). Posée ouverte avec la
+                     * carte. [`SheetMotionView drawer` — remplacé en place ; feuille inchangée.]
+                     */
+                    <DrawerMotionContext.Provider value={reportAdvancedMotion}>
+                      <DrawerReveal
+                        open={resultMeasureShown}
+                        appearOpen
+                        flowOpening
+                        fixedTop={<View style={styles.separator} />}
+                        testID="execution-sheet-result-measure-drawer"
+                      >
+                        <SheetMotionWithoutEntering>
+                          <SheetMotionGroupMount>
+                            <Row label={t.distance.resultMeasure} testID="execution-sheet-row-result-measure">
+                              {resultMeasureControl()}
+                            </Row>
+                          </SheetMotionGroupMount>
+                        </SheetMotionWithoutEntering>
+                      </DrawerReveal>
+                    </DrawerMotionContext.Provider>
+                  ) : resultMeasureShown ? (
                     // Recette iPhone du 08/12/2026 (« Affichage / Disparition de la ligne des résultats mesurés ») : ligne en tiroir.
                     // [Ligne posée et retirée d'un coup — remplacé.]
                     // Recette du 08/12/2026 (« la ligne de séparation […] doit être présente tout le temps ») : séparateur immobile.
@@ -5036,6 +5070,7 @@ export function ExecutionParametersSheet({
                 </FreeLayoutContext.Provider>
               </SheetMotionScrollView>
             </SheetMotionView>
+            </DrawerFollowContext.Provider>
           </SheetMotionProvider>
           {choiceDialog !== null ? (
             <Reanimated.View style={[styles.choiceDialogBackdrop, choiceDialogPlaceStyle]} testID="execution-sheet-choice-dialog">

@@ -237,7 +237,15 @@ export function followDrawerLayout(
   };
 }
 
-function useDrawerFollowingLayout(layout: SheetMotion["layout"] | SheetMotion["rowLayout"], active?: SharedValue<boolean>) {
+/**
+ * Recette iPhone du 09/12/2026 (« Résultat mesuré » en tiroir, au milieu de la carte) : garde de suivi transmis à toutes les vues de la
+ * feuille — celles sous le tiroir suivent son bord comme la surface et le corps, sans seconde interpolation. `undefined` : aucun garde.
+ */
+export const DrawerFollowContext = createContext<SharedValue<boolean> | undefined>(undefined);
+
+function useDrawerFollowingLayout(layout: SheetMotion["layout"] | SheetMotion["rowLayout"], explicit?: SharedValue<boolean>) {
+  const inherited = useContext(DrawerFollowContext);
+  const active = explicit ?? inherited;
   return useMemo(() => {
     if (layout === undefined || active === undefined) return layout;
     return followDrawerLayout(typeof layout === "function" ? layout : layout.build(), active);

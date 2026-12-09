@@ -27,6 +27,8 @@ export function DrawerReveal({
   onClosed,
   testID,
   flowOpening = false,
+  appearOpen = false,
+  fixedTop,
   children,
 }: {
   readonly open: boolean;
@@ -35,6 +37,16 @@ export function DrawerReveal({
   readonly testID?: string;
   /** 09/12/2026 : ouverture dans le flux (`useCircuitCardsReveal`, `flowOpening`), contenu à sa hauteur mesurée pendant le mouvement. */
   readonly flowOpening?: boolean;
+  /**
+   * Recette iPhone du 09/12/2026 (« Résultat mesuré ») : zone déjà ouverte à son premier montage posée ouverte, sans mouvement (elle
+   * apparaît avec son conteneur) ; ses ouvertures suivantes restent en tiroir.
+   */
+  readonly appearOpen?: boolean;
+  /**
+   * Recette iPhone du 09/12/2026 (« Résultat mesuré ») : élément immobile posé au-dessus de la zone tant qu'elle est montée (séparateur
+   * sous la ligne du dessus, présent pendant tout le mouvement — recette du 08/12) ; le contenu sort de sous lui.
+   */
+  readonly fixedTop?: ReactNode;
   readonly children: ReactNode;
 }) {
   const lastChildrenRef = useRef<ReactNode>(children);
@@ -42,7 +54,7 @@ export function DrawerReveal({
   // Recette iPhone du 08/12/2026 (Hermann : « Paramètre des mouvements : Déploiement : KO, il n'y a pas d'effet tiroir, juste une
   // apparition très rapide ») : une zone montée déjà ouverte (paramètres d'un mouvement, montés au toucher) était posée ouverte, sans
   // mouvement. Elle est d'abord vue fermée, puis s'ouvre au rendu suivant.
-  const [armed, setArmed] = useState(false);
+  const [armed, setArmed] = useState(appearOpen && open);
   useEffect(() => {
     setArmed(true);
   }, []);
@@ -89,7 +101,7 @@ export function DrawerReveal({
    */
   const frameKey = `${open}|${drawer.animating}|${drawer.waiting}|${drawer.mounted}|${fixedHeight}`;
   if (drawer.animating && frozenRef.current !== null && frozenRef.current.key === frameKey) return frozenRef.current.element;
-  const element = (
+  const zone = (
     <Reanimated.View
       style={drawer.style}
       onLayout={drawer.onLayout}
@@ -100,6 +112,15 @@ export function DrawerReveal({
       </Reanimated.View>
     </Reanimated.View>
   );
+  const element =
+    fixedTop === undefined ? (
+      zone
+    ) : (
+      <>
+        {fixedTop}
+        {zone}
+      </>
+    );
   frozenRef.current = { key: frameKey, element };
   return element;
 }
