@@ -1606,3 +1606,8 @@ Une occurrence peut être **ajoutée** à une routine en dehors de sa répétiti
 ### Complément du 22/11/2026 — ordre des séances d'un créneau (D-557)
 
 Une occurrence modifiée à la main enregistre, dans son groupe « séances », les séances actives **et leur ordre**. Cet ordre prime sur celui de la routine pour cette occurrence. Règle : RM-274.
+
+
+## Complément cible — programmes, phases, paliers et repos (09/12/2026)
+
+**Conception en cours, non implémentée — [D-628 à D-631](07%20%E2%80%93%20Registre%20des%20d%C3%A9cisions%20de%20conception.md).** Besoins de données cibles, sans schéma technique imposé : phases ordonnées et périodes effectives/prévisionnelles ; repos ponctuel ou périodique (durée, périodicité en semaines calendaires, choix d'intégration A/B pour le périodique) ; bornes de routine et dépendance de transition ; nature de franchissement portée par la routine et valeur par palier. Association phase/routine dérivée des occurrences, distincte d'une dépendance explicite. Préserver la prescription effective et l'historique des occurrences commencées ; ancrage et sémantique temporelle détaillée restent à préciser.
