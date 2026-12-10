@@ -206,3 +206,5 @@ D-669 (10/12/2026) : arbitrages de la revue indépendante (A01 à A12, P1 à P3)
 [Calendrier d'un programme : repos, phases et transitions](KODJO-Programme-calendrier-repos-phases-2026-12-10.md) (10/12/2026) : placement des repos (intégré, inséré), phases, mutations, modifications en cours, exemples datés ; propositions P1 à P9 à valider.
 
 D-670 (10/12/2026) : propositions P1 à P9 du calendrier validées ; changer la durée d'une phase ou la terminer demande à l'utilisateur de décaler la fin du programme ou de compenser sur la phase suivante.
+
+[Paliers : réconciliation de la PR #464](KODJO-Paliers-reconciliation-2026-12-10.md) (10/12/2026, D-671) : contenu des paliers retenu (matrice, paramètres éligibles, référence, affichage), franchissement adapté, éléments remplacés ou reportés ; conception et contre-revue du 04/12/2026 importées comme historiques.

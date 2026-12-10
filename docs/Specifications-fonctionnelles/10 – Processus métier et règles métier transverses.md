@@ -2854,3 +2854,5 @@ D-635 : bornage strict ; contrôles au rattachement, à la modification des born
 D-668 : nature « À la transition de phase » : un passage de palier à chaque transition vers la prochaine phase d'exécution (reprise après repos exclue, D-629/D-630) ; un palier aux valeurs identiques permet de franchir une transition sans changement ; une fois le dernier palier atteint, plus aucun passage jusqu'à la fin de la routine.
 
 D-669 : règles de calcul des repos, des phases et des transitions, avec exemples datés : [calendrier d'un programme](../KODJO-Programme-calendrier-repos-phases-2026-12-10.md) (premier repos à la fin du premier intervalle, durée de repos inférieure à la cadence, période calendaire partielle permise, palier en durée suspendu pendant un repos inséré, créneaux complétés comptés).
+
+D-671 : paliers d'une routine, règles retenues de la PR #464 et franchissement adapté : [réconciliation des paliers](../KODJO-Paliers-reconciliation-2026-12-10.md).

@@ -6521,3 +6521,19 @@ D-668 : dans la matrice « Paliers », le choix « À la transition de phase » 
 - **Bouton « + »** : ajouter une phase ; ajouter une routine existante (dialogue Ajuster / Annuler de D-635 si elle déborde) ; planifier une séance.
 - **Ligne de titre du plan** : période ou mois à gauche, flèches ‹ › à position fixe, contrôle « Vue du plan » (frise au jour, frise à la semaine, calendrier). Pas de pincement. Vue à l'ouverture selon D-633, puis dernière vue choisie mémorisée par programme. Le calendrier du programme n'est pas la vue Plan générale (CE-UI-16).
 - **À compléter** (revue indépendante, I01 à I03, B06) : conditions d'activation de « Enregistrer » ; effet de « Terminer la phase » sur un brouillon non enregistré (A07) ; fin ferme ou indicative (A01) ; comptage « réalisées / prévues », couleurs des agrégats et états Expirée / Supprimée (A12) ; période affichée initiale et navigation aux bornes.
+
+### CE-PROG-04 — Matrice des paliers d'une routine (cible, 10/12/2026)
+
+- **Statut :** cible de conception, non implémentée. Repris de la PR #464 (contrat du 08/12/2026) et adapté par D-671. Référence : [réconciliation des paliers](../KODJO-Paliers-reconciliation-2026-12-10.md), § 2.
+- **Figma :** « PROG — 14 Paliers d'une routine — Matrice » (`13973:25338`) et « PROG — 14b Paramètres suivis » (`13993:25406`). À aligner sur ce contrat (carte de confirmation, libellé de la nature de passage).
+- **Accès :** depuis la ligne « Paliers » de la planification d'une routine rattachée (CE-PROG-02-C, D-633).
+- **Base :** tableau du format Progression (« Format Progression déplié, mouvement déployé », `13705:25071`).
+- **En-tête :** « Passer au palier suivant », réglé une fois pour la routine (D-629) : Manuel, Après une durée (jours ou semaines), Après N séances, À la transition de phase (programme avec phases). Pas de ligne « Me demander de confirmer » (D-633).
+- **Matrice :**
+  - une ligne par paramètre suivi, regroupées par élément ; une colonne par palier ; une colonne Référence en lecture seule ;
+  - ligne « Passage après » pour les natures durée et séances (valeur propre à chaque palier), absente pour Manuel et À la transition de phase ;
+  - palier actif sur fond lavande avec la mention « actif » ; paliers passés grisés ;
+  - écarts signalés par ▲ ▼, sans fond coloré, « modifié » si non qualifiable (D-654 de la PR #464, retenu par D-671).
+- **Actions :** « + Paramètre » en en-tête ; « + Ajouter un palier » sous la matrice. Au-delà de 4 paliers, défilement horizontal, libellés fixes.
+- **Paramètres suivis (PROG 14b) :** même feuille (✕ titre ✓) ; chaque séance, puis chaque élément en carte repliable (photo, nom, réglages suivis listés en gris sous le nom, chevron) ; seuls les réglages éligibles, dans l'ordre du référentiel (niveau du mouvement, séries, objectif, charge, pause) ; « Objectif (répétitions | durée | distance) » selon le mode ; coche bleue à droite pour un réglage suivi. La section Planification (répétition, grille des séances) relève du second lot (D-669 P1).
+- **Recette :** aucune couleur verte ou rouge pour les écarts ; « franchi », jamais « validé ».

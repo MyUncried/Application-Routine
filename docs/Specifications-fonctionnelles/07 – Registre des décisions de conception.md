@@ -3676,7 +3676,7 @@ Décisions de Hermann du 10/12/2026 : « Je suis ok avec toutes les recommandati
 - **A08 — Retour arrière sur un palier (ORC-10)** : pas dans le premier lot.
 - **A09 — Natures et comptage** : la nature « après une durée » s'exprime en jours ou en semaines. La nature « après N » compte les créneaux complétés ; les créneaux partiels, arrêtés, manqués et supprimés ne comptent pas.
 - **A10 — Suppression des phases** : si des paliers passent « À la transition de phase », la suppression des phases (retour à « Sans phase ») convertit leur passage en Manuel, avec un message, comme au détachement (D-635). Les paliers et le palier en cours sont conservés ; l'historique est intact.
-- **P1 — Planification par palier (D-652, PR #464)** : retenue, mais dans un second lot. Le premier lot de paliers ne fait varier que les paramètres d'exécution.
+- [Numéros D-652, D-653, D-654 et D-666 cités en P1 et P2 : ceux de la PR #464, non fusionnée ; correspondance dans D-671.] **P1 — Planification par palier (D-652, PR #464)** : retenue, mais dans un second lot. Le premier lot de paliers ne fait varier que les paramètres d'exécution.
 - **P2 — Contenu des paliers (PR #464)** : à garder tels quels :
   - le référentiel des paramètres éligibles et exclus de D-666 ;
   - la priorité des valeurs explicites du palier sur la référence, avec signalement des changements de référence (D-653) ;
@@ -3711,3 +3711,36 @@ Décisions de Hermann du 10/12/2026 sur le [calendrier d'un programme](../KODJO-
 Raccourcissement (même question dans l'autre sens), dernière phase (la fin du programme suit, sans question) et « Terminer la phase » : confirmés par Hermann le 10/12/2026 (« Donc je valide ces trois points »).
 
 Classe B, cible de conception. Pas de modification du code ni de Figma.
+
+### D-671 — Réconciliation des paliers de la PR #464
+
+Décisions de Hermann du 10/12/2026 : liste unique des arbitrages, P2 : « garder tels quels » le référentiel des paramètres éligibles, la priorité des valeurs explicites et les flèches ▲ ▼ ; P1 : planification par palier dans un second lot ; P3 : démarrage différé reporté (« A. ») ; A08 : pas de retour arrière au premier lot. Réponse : « Je suis ok avec toutes les recommandations ». Ces décisions sont enregistrées dans D-669.
+
+- La PR #464 (`docs/conception-paliers-integ-20261204`) n'est pas fusionnée telle quelle. Ses numéros de décision (D-650 à D-655, D-666) sont utilisés sur d'autres branches pour d'autres sujets : ils ne sont pas repris dans ce registre. Les documents de conception et de contre-revue du 04/12/2026 sont importés comme historiques, annotés.
+- Correspondance décision par décision : [réconciliation des paliers](../KODJO-Paliers-reconciliation-2026-12-10.md), § 1.
+- **Retenus :**
+  - définition et matrice ;
+  - application ;
+  - modification en cours ;
+  - historique (réduit) ;
+  - paramètres éligibles ;
+  - séance de référence ;
+  - iso-structure ;
+  - affichage.
+- **Retenu et modifié, le franchissement :**
+  - natures de D-629, avec la durée en jours ou en semaines ;
+  - « À la transition de phase » selon D-668 ;
+  - repos selon D-669 A04 ;
+  - aucune confirmation (D-633).
+- **Second lot :** planification par palier, avec son ancrage, ses exceptions et son rang de rotation.
+- **Remplacés :**
+  - le bornage et le changement de période par D-635 et D-669 A11 ;
+  - les phases par D-628 à D-633 et D-670 ;
+  - la fin ferme obligatoire par D-669 A01.
+- **Reportés :**
+  - le démarrage différé et les dépendances ;
+  - le retour arrière ;
+  - « continuer hors du programme ».
+- Contrat d'écran de la matrice : CE-PROG-04 (chapitre 13), adapté.
+
+Classe B. Pas de modification du code. Figma PROG 14 reste à aligner sur ce contrat, sous réserve d'autorisation.
