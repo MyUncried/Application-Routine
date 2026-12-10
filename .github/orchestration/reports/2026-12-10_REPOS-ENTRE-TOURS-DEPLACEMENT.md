@@ -130,3 +130,12 @@ Conséquences :
 - `tsc` : propre pour `sessions/`.
 
 **À vérifier sur iPhone.** Une carte de format posée dans un Circuit doit se décaler quand une autre carte passe ; après chaque dépôt, elle doit être à sa place.
+
+## Fin de recette et fusion (10/12/2026)
+
+Hermann : « J'ai terminé les tests. Il reste un problème de synchronisation du clavier, mais je reviendrai dessus plus tard. Peut-on fusionner ? »
+
+- La PR #468 (`feat/distance-lot-1-socle-exercice-libre`) est fusionnée dans sa base `recette/agenda-axe-20261124`. Ce n'est pas `main` ; la PR #466 (spike) n'est pas touchée.
+- La fusion est faite par commit de fusion, sans rebase ni squash. La base est contenue dans la branche et GitHub indique la PR « mergeable / CLEAN ».
+- Le worktree `C:\Dev\KODJO-SERVE`, qui a la base extraite, n'a pas été mis à jour localement.
+- Point ouvert, reporté par Hermann : la synchronisation du clavier, non décrite à ce jour.
