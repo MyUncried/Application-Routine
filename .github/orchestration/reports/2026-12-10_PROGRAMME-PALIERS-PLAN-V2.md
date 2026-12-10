@@ -1,4 +1,4 @@
-# 2026-12-10 — PROGRAMME-PALIERS-PLAN-V2 — Plan de développement : programmes, phases, repos, paliers
+# **Validé.** | — |**Validé.** | — |**Validé.** | — |2026-12-10 — PROGRAMME-PALIERS-PLAN-V2 — Plan de développement : programmes, phases, repos, paliers
 
 ## Mission
 
@@ -32,7 +32,7 @@
 | B01, B02, I01, I07, M01 | Corrigés (doc) | PR #470 |
 | B03, B04 | Corrigés (doc) | Calendrier, D-670 (PR #472) |
 | B05, I06 | Corrigés (doc), sauf les points A-P1 à A-P3 ci-dessous | D-671 (PR #474) |
-| B06 | Partiel : brouillon et « Terminer la phase » réglés (D-669 A07, D-670). Restent les conditions d'activation de « Enregistrer » et le marquage d'une échéance ferme | Ambiguïtés A-E1, A-E2 |
+| B06 | Partiel : brouillon et « Terminer la phase » réglés (D-669 A07, D-670). « Enregistrer » arbitré (A-E1). Échéance ferme intégrée aux lots 1 et 3 ; son rendu est en conception par Hermann (A-E2) | A-E1, A-E2 |
 | I02, I03 | Corrigés (doc) | D-672 (PR #474) |
 | I04 | La règle existe (D-634) ; elle s'applique ici à l'écran du programme | Lot 3 |
 | I05 | Traité par ce plan (besoins de données) | § Migration |
@@ -81,9 +81,10 @@ Les lots 3, 4 et 5 demandent une validation visuelle par Hermann.
     - suppression (P6, A10) ;
     - changement de durée avec les deux choix de D-670 ;
     - « Terminer la phase » (calendaire, ou glissant selon P7) ;
-    - refus de changer de mode (M8).
+    - refus de changer de mode (M8) ;
+    - échéance ferme (A-E2) : toute mutation qui déplacerait la fin rend l'option concernée indisponible, avec la raison du conflit (D-669 A01, D-670).
     Chaque mutation retourne le nouvel état et la liste de ses conséquences, que l'écran affiche.
-- **Persistance** : nouvelle migration ; `SqliteProgramRepository` et le port `ProgramRepository`.
+- **Persistance** : nouvelle migration, dont l'indicateur d'échéance ferme du programme ; `SqliteProgramRepository` et le port `ProgramRepository`.
 - **Occurrences** : dans `occurrences.ts`, une routine rattachée ne produit aucune occurrence un jour de repos de son programme. Le passé et les occurrences commencées ne changent pas. Une modification de repos ne s'applique qu'à partir du lendemain (P8). Les rappels suivent, puisqu'ils sont calculés à partir des occurrences.
 - **Rappels** : `ProgramService` appelle `refreshReminders` après toute écriture qui change des occurrences. Ce n'est pas le cas aujourd'hui pour `setRoutineProgram`.
 
@@ -100,6 +101,7 @@ Les lots 3, 4 et 5 demandent une validation visuelle par Hermann.
 
 - La feuille est remplacée par un écran plein écran au gabarit de la composition : en-tête fixe (croix et titre), « Enregistrer » en bas, bouton « + » flottant. La route `app/program-sheet.tsx` passe en présentation plein écran.
 - Zone de contexte : nom, puis Début, Durée et Fin. Début et Fin ouvrent le calendrier natif ; Durée ouvre une roue native `@expo/ui` à deux colonnes. Durée et Fin se recalculent l'une l'autre.
+- Échéance ferme (A-E2) : un interrupteur dans les modales de sélection de la date de fin et de la durée, et un astérisque ou un symbole à côté de la fin quand elle est ferme. Le rendu exact attend la conception de Hermann (autre session) et sa maquette Figma ; cette partie du lot 3 en dépend.
 - Phrase de réglage : un composant « Valeur modifiable » par valeur, avec la conséquence entre parenthèses. L'option « inséré » est grisée si elle est incompatible.
 - Phases :
   - cadre « Sans phase » ;
@@ -171,7 +173,7 @@ Répétition et grille des séances par palier : ancrage, exception incompatible
 
 ### ORDRE
 
-Lot 1, puis 2, 3, 4, 2b, 5 et 6. Le lot 2b peut être fait en parallèle du lot 3 ou 4, sur une branche distincte. Le lot 5 dépend des lots 1 et 3 (cartes, transitions) et de la résolution de A-P1 à A-P3.
+Lot 1, puis 2, 3, 4, 2b, 5 et 6. Le lot 2b peut être fait en parallèle du lot 3 ou 4, sur une branche distincte. Le lot 5 dépend des lots 1 et 3 (cartes, transitions) et des règles A-P1 à A-P3 (validées).
 
 ### MIGRATION / DONNÉES
 
@@ -194,7 +196,7 @@ Besoins fonctionnels (I05) et proposition de schéma, à confirmer au codage de 
 **Contraintes :**
 - L'objectif reste stocké, mais il n'est plus affiché ni saisi.
 - Aucune migration ne modifie des occurrences passées ou commencées, ni des exécutions.
-- Les routines qui débordent déjà du programme (héritage de D-564) ne sont pas modifiées par la migration (A-E3).
+- Les routines qui débordent déjà du programme (héritage de D-564) ne sont pas modifiées par la migration. Le dialogue de D-635 (« Ajuster les dates » / « Annuler ») s'affiche à leur prochaine modification ou à celle du programme (A-E3).
 
 ### TESTS PRÉVUS
 
@@ -262,13 +264,13 @@ Besoins fonctionnels (I05) et proposition de schéma, à confirmer au codage de 
 
 ### AMBIGUÏTÉS
 
-Chacune ne bloque que le lot indiqué.
+Arbitrées par Hermann le 10/12/2026 : « AE2- à intégrer des à présent. […] Pour le reste, c'est validé » ; puis « D635 est juste » ; « Non par un interrupteur visible à l'écran, ou plutôt dans les modales de sélection de date de fin et de durée, et une astérisque ou un symbole pour le mentionner. Je regarde ça dans une autre session. »
 
-| ID | Question | Proposition | Bloque |
+| ID | Question | Décision | Reste ouvert |
 |---|---|---|---|
-| A-E1 | Conditions d'activation de « Enregistrer » (CE-PROG-02-C, « à compléter ») | Actif dès qu'une modification valide existe ; grisé si le brouillon est invalide (nom vide, incompatibilité) ou s'il n'y a aucune modification. En création, actif dès qu'il y a un nom. | Lot 3 |
-| A-E2 | Marquage d'une échéance ferme (D-669 A01 : « reste à concevoir ») | Pas d'échéance ferme dans les lots 1 à 4 : la fin est toujours recalculable, et le dépassement reste signalé comme prévu par D-633. L'échéance ferme fera l'objet d'une conception ultérieure. | Rien, si exclue |
-| A-E3 | Routines qui débordent déjà au moment de la migration | La migration ne modifie rien. Le dialogue Ajuster / Annuler s'affiche à la prochaine modification de la routine ou du programme. | Lot 2 |
+| A-E1 | Conditions d'activation de « Enregistrer » (CE-PROG-02-C, « à compléter ») | Actif dès qu'une modification valide existe ; grisé si le brouillon est invalide (nom vide, incompatibilité) ou s'il n'y a aucune modification. En création, actif dès qu'il y a un nom. **Validé.** | — |
+| A-E2 | Marquage d'une échéance ferme (D-669 A01 : « reste à concevoir ») | **Intégrée dès les lots 1 et 3.** Marquage : interrupteur dans les modales de sélection de la date de fin et de la durée (pas sur l'écran), astérisque ou symbole pour la signaler. Effet : D-669 A01 et D-670. | Rendu exact, en conception par Hermann ; bloque seulement cette partie du lot 3 |
+| A-E3 | Routines qui débordent déjà au moment de la migration | D-635 inchangé (« Ajuster les dates » / « Annuler », pas de seconde routine). La migration ne modifie rien ; le dialogue s'affiche à la prochaine modification de la routine ou du programme. **Validé.** | — |
 | A-P1 | « Créneau complété » pour un parcours de plusieurs séances (revue I06) | Le créneau est complété quand toutes ses séances sont complétées. | Lot 5 |
 | A-P2 | Changement de nature de passage en cours de routine (revue I06) | Permis. Le palier actif reste actif, et le compteur de la nouvelle nature part de l'activation du palier actif. Un passage « à la transition » ne compte que les transitions postérieures au changement. | Lot 5 |
 | A-P3 | Paramètre suivi d'un élément ensuite supprimé de la séance de référence | Incompatibilité D-653 : signalée ; exécution sans le paramètre, confirmée et tracée. | Lot 5 |
