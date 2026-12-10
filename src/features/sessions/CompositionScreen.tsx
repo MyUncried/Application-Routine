@@ -6940,6 +6940,14 @@ function ActivityZoneList({
     top: (index === 0 ? precededByPlacementRow : hasPlacementRowAt(index - 1)) ? gap / 2 : gap,
     bottom: followedByPlacementRow(index) ? gap / 2 : gap,
   });
+  // Essai e4 v6 (vidéo 09-50-09, journal : séance sans disposition générale, clés `rail:row:…`) : les
+  // rangées dont le rang change sont recréées, comme dans `LayoutSequence` (v3), avec la valeur neuve
+  // du registre (v5).
+  const zoneGenerations = useRemountDisplaced(items.map(zoneItemKey), true, null);
+  const zoneViewKey = (reactKey: string, railKey: string): string => {
+    const gen = zoneGenerations.get(railKey) ?? 0;
+    return gen === 0 ? reactKey : `${reactKey}#${gen}`;
+  };
   return (
     <Reanimated.View
       style={[
@@ -6991,7 +6999,7 @@ function ActivityZoneList({
           const key = railStopKey(item.point.id);
           const stopPointRow = (
             <StopPointRow
-              key={key}
+              key={zoneViewKey(key, key)}
               point={item.point}
               accessibilityLabel={stopPointRowAccessibilityLabel(items, itemIndex, zone, allOccurrences, levelPositions)}
               isDragged={draggedKey === key}
@@ -7019,7 +7027,7 @@ function ActivityZoneList({
             stopPointRow
           ) : (
             <EnvelopeFrame
-              key={key}
+              key={zoneViewKey(key, key)}
               envelope={envelope}
               target={{ kind: "STOP_POINT", id: item.point.id }}
               name=""
@@ -7034,7 +7042,7 @@ function ActivityZoneList({
         const key = railRowKey(activity.id);
         const row = (
         <CompositionActivityRow
-          key={activity.id}
+          key={zoneViewKey(activity.id, key)}
           activity={activity}
           position={{ index: occurrences.indexOf(item), count: occurrences.length }}
           areActionsRevealed={revealedActionsId === activity.id}
@@ -7078,7 +7086,7 @@ function ActivityZoneList({
           row
         ) : (
           <EnvelopeFrame
-            key={activity.id}
+            key={zoneViewKey(activity.id, key)}
             envelope={envelope}
             target={{ kind: "EXERCISE", id: activity.id }}
             name={occurrenceCardName(activity, levelPositions)}

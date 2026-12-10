@@ -113,7 +113,9 @@ export class AnimatedShiftRegistry {
   /** Essai e4 v5 : nouvelle valeur pour `key` (voir `prepareLayoutCommit`). */
   private renew(key: string, value: number): Animated.Value {
     const shift = new Animated.Value(value);
-    makeNativeAtCreation(shift);
+    // v6 : une clé `rail:…` reste JS jusqu'à sa première animation (comme à sa création, `value`) : sa
+    // translation part alors avec les propriétés du rendu, dans la même transaction que la mise en page.
+    if (key.startsWith(NATIVE_SHIFT_KEY_PREFIX)) makeNativeAtCreation(shift);
     this.guardNativeEcho(key, shift);
     this.values.set(key, shift);
     return shift;
@@ -236,7 +238,12 @@ export class AnimatedShiftRegistry {
       // Cible posée d'abord : la recopie filtrée (`guardNativeEcho`) la reconnaît.
       this.applied.set(key, posed);
       this.carried.set(key, posed);
-      if (key.startsWith(NATIVE_SHIFT_KEY_PREFIX)) {
+      // Essai e4 v6 : toutes les clés (aussi `rail:row:…` des séances sans disposition générale), mais
+      // seulement pour un dépôt (`pose` non nul) ; ailleurs (feuille, placement), comportement d'origine.
+      if (pose === null) {
+        setJsValue(shift, posed);
+        this.nativeStale.add(key);
+      } else {
         // Essai e4 v5 (journal E4-TRACE + vidéo 09-35-11) : une écriture native sur la valeur existante
         // (`apply.stale`, minuterie) atteignait les ANCIENNES vues environ 4 images avant le montage de la
         // nouvelle disposition (voisine revenue à son ancienne place, carte lâchée décalée). La clé reçoit
@@ -244,9 +251,6 @@ export class AnimatedShiftRegistry {
         // montage ; l'ancienne valeur, que plus rien n'écrit, garde les anciennes vues en place.
         this.renew(key, posed);
         this.nativeStale.delete(key);
-      } else {
-        setJsValue(shift, posed);
-        this.nativeStale.add(key);
       }
       e4Trace("commit.pose", { key, posed });
     }

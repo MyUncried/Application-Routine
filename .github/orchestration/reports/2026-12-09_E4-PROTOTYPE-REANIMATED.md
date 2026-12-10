@@ -270,3 +270,17 @@ Tests :
   - une vue conservée (rail, format déplié) ;
   - l'image isolée observée pendant la saisie dans `09-35-11`.
 - Reste à faire : tester la séance simple, puis filmer le prochain saut pour le relier au journal.
+
+## Séance simple : v5 sans effet, essai v6 (10/12/2026)
+
+- Hermann, vidéo `09-50-09` : « Séance simple de nombreux sauts ».
+- Journal : la séance simple n'a pas de disposition générale (`richLayout` nul). Ses rangées passent par `ActivityZoneList` avec des clés `rail:row:…`, et non `native|layout:…`.
+- On n'y trouve ni `drop` ni `remount` : v3 à v5 ne s'appliquaient pas à ce chemin. À chaque lâcher, en revanche, on trouve `pose`, puis `commit.pose`, puis **`apply.stale`**. C'est le même écrivain que celui démontré sur la séance lourde (traces JS). Pas de nouvelle vidéo lue image par image pour ce chemin.
+- v6 :
+  - `ActivityZoneList` recrée les rangées (cartes, Points d'arrêt) dont le rang change, comme v3 ;
+  - au dépôt seulement (`prepareLayoutCommit` avec une pose), toutes les clés reçoivent une nouvelle valeur. Une clé `rail:` reste JS jusqu'à sa première animation : sa translation part avec les propriétés du rendu, dans la même transaction que la mise en page ;
+  - hors dépôt (feuille, placement), le comportement d'origine est conservé. Renouveler aussi dans ces cas cassait la fermeture de la feuille de paramètres (`recette1`).
+- Tests :
+  - 783 réussis, 7 échecs ;
+  - attendus par construction : 3 tests de non-recréation, plus 1 test unitaire du registre (pose JS sur la même valeur au dépôt) ;
+  - sans lien avec les animations : 3 (D-511, R-7, T01-S10).
