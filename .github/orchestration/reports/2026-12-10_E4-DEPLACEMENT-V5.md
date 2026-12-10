@@ -61,3 +61,11 @@
 - `src/features/sessions/__tests__/CompositionScreen.deplacement0412.test.tsx`
 - `src/features/sessions/__tests__/useAnimatedShift.test.ts`
 - ce rapport
+
+## Nettoyage du prototype (10/12/2026, accord de Hermann)
+
+- Metro 8083 arrêté ; port 8083 libéré.
+- Worktree `C:\Dev\KODJO-E4-PROTO` retiré (jonction `node_modules` supprimée seule d'abord ; `C:\Dev\KODJO-DISTANCE\node_modules` vérifié intact).
+- Branche `spike/e4-reanimated-deplacement` conservée, propre et poussée (`1a2b07dbb`).
+- Dossier temporaire `scratchpad\metro8083tmp` supprimé.
+- Aucun fichier applicatif modifié ; aucun test applicable.
