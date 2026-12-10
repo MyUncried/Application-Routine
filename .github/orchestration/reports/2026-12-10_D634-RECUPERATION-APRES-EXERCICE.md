@@ -53,12 +53,12 @@
 
 ## Complément du 10/12/2026 (17:53)
 
-Décision de Hermann : la Récupération après l'exercice et la Pause entre les mouvements sont facultatives, sans valeur par défaut, affichées « — ». Reporté : D-634 point 4 (registre), contrats d'écran, document Formats, prompt d'audit ; Figma : « — » à la place de « 0’’ » sur les 17 lignes Récupération après l'exercice. **Non reporté dans Figma :** la ligne « Pause entre les mouvements » des écrans Tabata, HIIT, 30/30 et Death By montre encore 1’00’’, ce qui impose de refaire totaux et frise (Tabata à la suite 8’50’’ → 8’00’’) ; en attente de validation.
+Décision de Hermann : la Récupération après l'exercice et la Pause entre les mouvements sont facultatives, sans valeur par défaut, affichées « — ». Reporté : D-634 point 4 (registre), contrats d'écran, document Formats, prompt d'audit ; Figma : « — » à la place de « 0’’ » sur les 17 lignes Récupération après l'exercice. **Cascade Figma « Pause entre les mouvements » faite (validée « ok » par Hermann) :** valeur « — » sur Tabata, HIIT, 30/30, Death By et les trois récapitulatifs (P-Tabata, EMOM, Death by) ; totaux Tabata à la suite 8’50’’ → 8’00’’ (écran déplié et récapitulatif P-Tabata) et EMOM récapitulatif 13’ → 12’ ; case grise de récupération entre mouvements retirée des frises (déplié Tabata, 3 récapitulatifs), cellules recalées sur la largeur d’origine ; entrée de légende « Récupération » retirée (la légende « Pause » des pauses entre séries du Tabata est conservée). Archive d’origine du 15/11/2026 (`13109:*`) volontairement non modifiée. Vérification par relecture de la structure (le téléchargement des captures est bloqué par le réseau de la session).
 
 ## Éléments non corrigés ou hors périmètre
 
 - Les écrans Renforcement, À l'échec, Progression, EMOM, For time et Superset n'ont pas de ligne « Pause entre les mouvements » alors que le document Formats prévoit une récupération entre les mouvements à la suite ; non ajoutée (non demandée).
-- La légende « Récupération » de la frise (Déroulé du format) désigne encore les blocs gris entre mouvements ou tours ; son libellé n'a pas été changé (arbitrage demandé à Hermann).
+- Légende « Récupération » : retirée des frises où plus aucune récupération n'est dessinée ; aucun renommage nécessaire.
 - Ancien écran Progression `13705:25071` : conservé, déclaré remplacé.
 - Documents `PROMPT-CLAUDE-CODE-MOUVEMENTS-REPLIES-DEPLIES-2026-12-06.md`, `PROMPT-CLAUDE-CODE-FORMATS-RECETTE-2026-11-25.md`, `PROMPT-CLAUDE-CODE-FORMATS-PARAMETRES-D607-2026-12-04.md` et copies sous `docs/preparation/`, `docs/sources/`, `docs/archives/` : non modifiés (remplacés, historiques ou instantanés).
 
