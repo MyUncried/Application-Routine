@@ -62,6 +62,13 @@ const NATIVE_START_LAG_MS = 16;
  *   et met les valeurs JS à 0 : le rendu de la nouvelle disposition porte des translations nulles ;
  *   le pilote natif est mis à 0 juste après, par `apply`.
  */
+/** Essai e4 : journal des écritures du registre (Metro, préfixe `E4-TRACE`), en développement seulement. */
+export function e4Trace(event: string, data: Record<string, unknown>): void {
+  if (typeof __DEV__ !== "undefined" && __DEV__ && process.env.NODE_ENV !== "test") {
+    console.log(`E4-TRACE ${Date.now() % 100000} ${event} ${JSON.stringify(data)}`);
+  }
+}
+
 export class AnimatedShiftRegistry {
   private readonly values = new Map<string, Animated.Value>();
   /** Dernière cible posée par clé. */
@@ -130,6 +137,7 @@ export class AnimatedShiftRegistry {
       if (this.nativeStale.delete(key)) {
         // Story 7.4 : le pilote natif rejoint la valeur JS posée avant le rendu.
         shift.setValue(this.applied.get(key) ?? target);
+        e4Trace("apply.stale", { key, value: this.applied.get(key) ?? target });
       }
       const busy = this.running.has(key) || this.pending.has(key);
       if (this.applied.get(key) === target && (animated || !busy)) continue;
@@ -141,8 +149,10 @@ export class AnimatedShiftRegistry {
         shift.stopAnimation();
         shift.setValue(target);
         this.carried.delete(key);
+        e4Trace("apply.set", { key, target });
         continue;
       }
+      e4Trace("apply.anim", { key, from: at, target });
       this.carried.set(key, at);
       const token = ++this.nextToken;
       this.pending.set(key, token);
@@ -208,6 +218,7 @@ export class AnimatedShiftRegistry {
       setJsValue(shift, posed);
       this.carried.set(key, posed);
       this.nativeStale.add(key);
+      e4Trace("commit.pose", { key, posed });
     }
     if (this.nativeSyncTimer === null && this.nativeStale.size > 0) {
       this.nativeSyncTimer = setTimeout(() => {
@@ -215,6 +226,7 @@ export class AnimatedShiftRegistry {
         for (const key of [...this.nativeStale]) {
           this.nativeStale.delete(key);
           this.values.get(key)?.setValue(this.applied.get(key) ?? 0);
+          e4Trace("timer.sync", { key, value: this.applied.get(key) ?? 0 });
         }
       }, 0);
     }
@@ -255,6 +267,7 @@ export class AnimatedShiftRegistry {
     this.cancel(key);
     shift.stopAnimation();
     shift.setValue(value);
+    e4Trace("pose", { key, value });
     this.applied.set(key, value);
     this.carried.delete(key);
     this.motions.delete(key);
@@ -361,6 +374,7 @@ export class AnimatedShiftRegistry {
     this.carried.delete(key);
     // Revue 7.6 : l'animation native ne part qu'à l'image suivante — l'estimation en tient compte.
     this.motions.set(key, { from, to: target, start: Date.now() + NATIVE_START_LAG_MS, timing });
+    e4Trace("start", { key, from, target, js: jsValueOf(shift) });
     const animation = Animated.timing(shift, {
       toValue: target,
       duration: timing.duration,
@@ -370,7 +384,8 @@ export class AnimatedShiftRegistry {
       useNativeDriver: true,
     });
     this.running.set(key, animation);
-    animation.start(() => {
+    animation.start(({ finished }) => {
+      e4Trace("end", { key, finished });
       if (this.running.get(key) === animation) {
         this.running.delete(key);
         this.motions.delete(key);

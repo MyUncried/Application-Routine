@@ -340,6 +340,7 @@ import { SessionServiceContext } from "@/features/sessions/SessionServiceContext
 import { TourBoundaryChoiceDialog } from "@/features/sessions/TourBoundaryChoiceDialog";
 import {
   type AnimatedShiftRegistry,
+  e4Trace,
   makeAnimatedValueNative,
   nativeShiftKey,
   type ShiftRelease,
@@ -3678,6 +3679,7 @@ export function CompositionScreen({ sessionId = null, modal = false }: Compositi
   }, []);
   const endLayoutDrag = useCallback(
     (translationY: number) => {
+      e4Trace("drop", { translationY });
       moveLayoutDrag(translationY);
       const current = layoutDragRef.current;
       layoutDragRef.current = null;
@@ -9552,6 +9554,7 @@ function useRemountDisplaced(keys: readonly string[], dropping: boolean, keepKey
       if (key !== keepKey && before.get(key) !== index) gens.set(key, (gens.get(key) ?? 0) + 1);
     });
   }
+  e4Trace("remount", { gens: [...gens].filter(([key, gen]) => gen !== (state.gens.get(key) ?? 0)).map(([key]) => key) });
   setState({ signature, keys, gens });
   return gens;
 }
