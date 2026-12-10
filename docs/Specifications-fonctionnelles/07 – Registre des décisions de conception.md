@@ -3768,3 +3768,15 @@ Demande de Hermann du 10/12/2026 : « Décrire comment le plan compte les séanc
 
 Classe B, cible de conception. Figma : PROG 19, 20, 21. Pas de modification du code.
 
+### D-673 — Période du programme : sélecteur unique et date de fin fixe
+
+Décisions de Hermann du 10/12/2026, sur le modèle de l'app Rappels d'iOS : « Peut-on s'inspirer de ça pour un sélecteur unique pour la date de début, pendant (pour la durée) et la date de fin, avec un interrupteur en dernier pour une date de fin fixe ? » ; « On garde le sélecteur unique, tout est fait au même endroit, une fois. »
+
+- Les blocs Début, Durée et Fin de la zone de contexte restent un résumé. Toucher l'un d'eux ouvre, sous la zone de contexte, une seule carte : lignes Début, Pendant, Fin, puis « Date de fin fixe » avec un interrupteur, en dernier.
+- La ligne touchée se déploie sous son libellé, valeur surlignée : calendrier pour Début et Fin, roues natives (nombre ; jours | semaines) pour Pendant. On passe d'une ligne à l'autre sans refermer la carte. Pendant et Fin se recalculent (D-633).
+- Fermeture : toucher la ligne ouverte replie son sélecteur ; toucher hors de la carte ou le bloc qui l'a ouverte referme la carte. Le défilement ne la referme pas. Aucune fermeture n'annule : les valeurs s'appliquent au fil de la saisie, « Enregistrer » valide le programme, la croix l'abandonne.
+- Date de fin fixe (A01, D-669) : interrupteur activé, un cadenas bleu suit la date de fin dans le résumé. Une fin fixe n'est jamais reportée silencieusement ; un dépassement est signalé (D-633).
+- Pas de feuille ni de fenêtre flottante pour la période.
+
+Figma : PROG 13c Créer un programme — Période, sélecteur unique (14409:25937). Classe B, cible de conception. Pas de modification du code.
+

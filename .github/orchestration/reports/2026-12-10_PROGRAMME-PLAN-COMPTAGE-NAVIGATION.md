@@ -55,3 +55,9 @@ Aucune (conception non implémentée).
 ## Commit final et état Git
 
 Communiqués dans le compte rendu de livraison.
+
+## Complément du 10/12/2026 — sélecteur de période (D-673)
+
+- Demande de Hermann : sélecteur unique de la période (Début, Pendant, Fin, interrupteur « Date de fin fixe »), sur le modèle de Rappels ; règle le marquage d'une échéance ferme (A01).
+- Figma : PROG 13c Créer un programme — Période, sélecteur unique (14409:25937) ; variantes à sélecteurs séparés supprimées.
+- Registre D-673 ; CE-PROG-02-C (zone de contexte, sélecteur de période, « À compléter » réduit à « Enregistrer »). Aucun test applicable.
