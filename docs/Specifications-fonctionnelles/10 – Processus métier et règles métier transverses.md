@@ -2849,6 +2849,8 @@ Une occurrence prévue par la répétition d'une routine et supprimée depuis l'
 
 D-633 : une phase se termine à la fin de sa durée ; [Remplacé le 10/12/2026 par D-670 pour le décalage : choix entre décaler la fin du programme et compenser sur la phase suivante.] « Terminer la phase » avance la transition (fin de semaine en calendaire) et décale en bloc les phases suivantes ; changement de mode interdit dès qu'une occurrence est passée ou commencée ; repos intégré = date de fin inchangée, inséré = date de fin reportée ; un passage de palier qui tombe dans un repos est décalé selon l'intégration choisie ; la périodicité d'un repos ajouté en cours de programme se compte depuis le début du programme.
 
+D-672 : le plan du programme compte en séances ; « réalisées » = séances complétées, « prévues » = séances des occurrences de la période hors supprimées et hors repos ; durée réalisée = durée enregistrée des séances complétées. Le choix de vue du plan est mémorisé par programme et ne modifie pas le programme.
+
 D-635 : bornage strict ; contrôles au rattachement, à la modification des bornes de la routine ou du programme, bornes liées suivies, de la fréquence et de la composition ; ni suppression ni fusion automatiques en cas de recouvrement ; recalcul des seules occurrences futures et rappels.
 
 D-668 : nature « À la transition de phase » : un passage de palier à chaque transition vers la prochaine phase d'exécution (reprise après repos exclue, D-629/D-630) ; un palier aux valeurs identiques permet de franchir une transition sans changement ; une fois le dernier palier atteint, plus aucun passage jusqu'à la fin de la routine.
