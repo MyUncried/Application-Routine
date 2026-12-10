@@ -21,7 +21,7 @@ Aucun test applicable (conception et documentation). Contrôle Figma par relectu
 - Le réordonnancement des séries (poignée du tableau en lignes) disparaît ; la correction se fait en modifiant les valeurs.
 
 ## Modifications réalisées
-- Figma : `13685:1528` reçoit la ligne « Pause entre les séries » (Sans sélectionné, à droite) ; nouvel écran `14430:1329` : ligne sur Avec (à droite) et « Pause — » sous la charge des tours 1 et 2 (pas sur le dernier).
+- Figma : `13685:1528` reçoit la ligne « Autres paramètres » (dépliée) avec les sous-lignes « De chaque côté » et « Pause entre les séries » (Sans sélectionné, à droite) ; nouvel écran `14430:1329` : sous-ligne sur Avec (à droite) et « Pause — » sous la charge des tours 1 et 2 (pas sur le dernier).
 - Docs : registre ch07 (D-635), référence Formats (modale For time et tableau des champs), contrats d'écran (modale ouverte depuis le tableau).
 
 ## Éléments non corrigés ou hors périmètre
@@ -40,3 +40,6 @@ Affichage de la ligne « Pause » sous la charge à la largeur d'un iPhone, avec
 
 ## Commit final / état Git
 Voir le compte rendu de clôture (hash communiqué à la livraison) ; branche `docs/planification-grille-creneaux`, arbre propre, poussée sur `origin`.
+
+## Complément (00:28)
+La Pause entre les séries avait d'abord été placée comme ligne autonome sous « De chaque côté » ; déplacée sous « Autres paramètres » comme dans l'application développée (demande de Hermann).
