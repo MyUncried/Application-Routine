@@ -60,3 +60,12 @@ Le lot 1 Distance couvrait seulement l'exercice libre. Afficher l'option sans ce
 ## État Git
 
 Le commit de livraison contient ce rapport ; il est poussé sur `feat/formats-presentation-champs`.
+
+## Complément — tableau retiré
+
+Hermann, 10/12/2026 : « For Time : 1. Supprime le tableau en ligne pour les séries fixes et variables ».
+
+- `ExecutionParametersSheet.tsx` : `forTimeInlineNoTable` (For time déplié). Plus de tableau ni de « + Ajouter une série », en Variables comme en Identiques. La ligne « Séries » garde les options de l'exercice libre. L'extension du tableau d'une ligne au For time est retirée.
+- Test `mouvementsFormats0612` remplacé : pas de tableau dans les deux cas.
+- Tests : `mouvementsFormats0612` et `src/features/activities/__tests__`, 1117 réussis. `tsc` OK.
+- Registre : D-679 (1) annoté.

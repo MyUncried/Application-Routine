@@ -1404,6 +1404,9 @@ export function ExecutionParametersSheet({
    */
   const forTimeSheet = format?.key === "FOR_TIME";
   const freeSeriesInline = advancedInline || (inlineMode && forTimeSheet);
+  // Hermann, 10/12/2026 (For time : « Supprime le tableau en ligne pour les séries fixes et variables ») : For time déplié — ligne
+  // « Séries » seule, sans tableau ni « + Ajouter une série » (valeurs saisies sur la carte, tour par tour ; Figma `13685:1528`).
+  const forTimeInlineNoTable = inlineMode && forTimeSheet;
   const durationRefused = format?.durationRefused === true && draft.mode !== "DURATION";
   // Recette du 17/11/2026 (Hermann, captures de « For time a changer » : « le problème de vérification du mode d'exécution n'est pas réglé. C'est au niveau de la composition de séance que le problème se pose ») : boucle déjà sans Répétitions (séance antérieure) — erreur en rouge, ✓ refusé tant que Répétitions n'est pas choisi.
   const loopWithoutRepetitions = format?.durationRefused === true && draft.mode === "DURATION";
@@ -3178,9 +3181,9 @@ export function ExecutionParametersSheet({
       !freeFormat &&
       format === undefined &&
       quickFormatName === undefined &&
-      !formatShown("interval")) ||
-    // Hermann, 10/12/2026 : For time déplié, séries identiques — tableau d'une ligne de l'exercice libre (Pause en tiret, recette du 16/11).
-    (inlineMode && forTimeSheet && !showVariableTable && effective.mode !== null);
+      !formatShown("interval"));
+  // [Hermann, 10/12/2026 : For time déplié, séries identiques — tableau d'une ligne de l'exercice libre — remplacé le même jour (« Supprime
+  // le tableau en ligne pour les séries fixes et variables ») : les valeurs du For time se saisissent sur la carte, tour par tour.]
   // Hermann, 03/12/2026 : « le cadre des options "variables" et "identiques" des séries doit avoir la même largeur que celle du mode et
   // de la condition d'arrêt » — en place (formats et exercice libre, `frameless`) : largeur totale de deux options d'Exécution (Mode,
   // Condition d'arrêt) ; libellés seuls : deux options égales ; nombre de séries affiché dans l'option choisie : elle garde sa largeur
@@ -4713,7 +4716,7 @@ export function ExecutionParametersSheet({
                     {/* Recette iPhone du 08/12/2026 (Hermann : « le tableau doit s'étendre et se raccourcir de manière fluide, sans
                         apparition / disparition ») : exercice libre déplié — un seul tableau, en Identiques comme en Variables
                         (`seriesTable`, `persistent`), sans fondu d'ensemble ; il s'agrandit et se raccourcit par sa transition de place. */}
-                    {freeSeriesInline ? (
+                    {forTimeInlineNoTable ? null : freeSeriesInline ? (
                       (showVariableTable && !isTableFolded) || uniformInlineTable ? (
                         seriesTable({ uniformRow: showVariableTable ? null : uniformInlineRow, switching: seriesSwitch })
                       ) : null
@@ -4726,7 +4729,7 @@ export function ExecutionParametersSheet({
                         en Identiques pendant que le groupe se raccourcit (sortie « tiroir », `exit="hold"`) ; dans le groupe, ils sont
                         révélés par son agrandissement au passage en Variables. [Séparateur auparavant sous le groupe, au-dessus de
                         « Charge » — même place à l'écran.] */}
-                    {freeSeriesInline && showVariableTable && !isTableFolded ? (
+                    {freeSeriesInline && !forTimeInlineNoTable && showVariableTable && !isTableFolded ? (
                       <SheetMotionView
                         appear={false}
                         // Recette iPhone du 08/12/2026 (Hermann : « Tableau des séries : […] pas pour la suppression ("+ Ajouter une série"

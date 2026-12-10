@@ -281,21 +281,24 @@ describe("Recette iPhone du 10/12/2026 — charge saisie sur la carte du mouveme
   });
 });
 
-describe("For time déplié — tableau des séries de l'exercice libre (Hermann, 10/12/2026)", () => {
-  // « séries variables : mettre le tableau au format d'exercice libre ; séries identiques : mettre un tableau au format d'exercice libre ».
-  it("Variables : lignes « Série n », « + Ajouter une série », Pause en tiret ; Identiques : tableau d'une ligne (Nb séries, objectif, charge, Pause en tiret)", async () => {
+describe("For time déplié — ligne Séries sans tableau (Hermann, 10/12/2026)", () => {
+  // [« séries variables / identiques : mettre le tableau au format d'exercice libre » — remplacé le même jour : « Supprime le tableau en
+  // ligne pour les séries fixes et variables » (valeurs saisies sur la carte, tour par tour).]
+  it("Variables comme Identiques : ligne « Séries » (options de l'exercice libre), ni tableau ni « + Ajouter une série »", async () => {
     await openFormat("FOR_TIME");
     fireEvent.press(screen.queryAllByTestId(/-name-open$/, hidden)[0]!);
     await act(async () => undefined);
     const inline = screen.getByTestId("format-inline", hidden);
-    expect(within(inline).getByText("Série 1", hidden)).toBeTruthy();
-    expect(within(inline).getByTestId("execution-sheet-add-series", hidden)).toBeTruthy();
-    expect(within(inline).getByTestId("execution-sheet-table-row-1-pause-unset", hidden)).toBeTruthy();
+    const none = () => {
+      expect(within(inline).queryByTestId("execution-sheet-table", hidden)).toBeNull();
+      expect(within(inline).queryByTestId("execution-sheet-uniform-table", hidden)).toBeNull();
+      expect(within(inline).queryByTestId("execution-sheet-add-series", hidden)).toBeNull();
+    };
+    expect(within(inline).getByTestId("execution-sheet-row-series-type-line", hidden)).toBeTruthy();
+    none();
     fireEvent.press(screen.UNSAFE_getAllByProps({ testID: "execution-sheet-series-type-control-UNIFORM" })[0]!);
     await act(async () => undefined);
     await act(async () => undefined);
-    expect(within(inline).getByTestId("execution-sheet-uniform-header-count", hidden)).toBeTruthy();
-    expect(within(inline).getByTestId("execution-sheet-pause-unset", hidden)).toBeTruthy();
-    expect(within(inline).getByTestId("execution-sheet-uniform-load", hidden).props.children).toBe("20 kg");
+    none();
   });
 });
