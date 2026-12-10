@@ -3720,3 +3720,11 @@ Hermann, 10/12/2026 : « Quand l'exercice est bilatéral et avec une cadence de 
 - **D-677.** Le groupe repliable des paramètres d’un mouvement (exercice libre déplié et formats dépliés, D-673 (2)) s’intitule « Autres paramètres » ; noms accessibles « Afficher / Masquer les autres paramètres ». Dans son résumé replié, le changement de côté s’écrit « Chaque côté » (« Chaque côté · cadence 10″ »). La ligne « De chaque côté » du groupe déplié est inchangée.
 - [Remplace : le libellé « Paramètres avancés » (audit Figma du 07/12/2026, D-673 (2)) ; « De chaque côté » dans le résumé.]
 - État d’implémentation : rapport `.github/orchestration/reports/2026-12-10_AUTRES-PARAMETRES.md`, branche `feat/formats-presentation-champs`.
+
+## Cartes dépliées : ouverture et fermeture manuelles (10/12/2026) — D-678
+
+Hermann, 10/12/2026 : « Lorsqu'on ouvre une carte d'exercice ou de format, si une autre carte était ouverte, elle se ferme. Arrêter ce comportement. Ouverture et fermeture doivent se faire manuellement. » Classe B.
+
+- **D-678.** Dans la Composition, plusieurs cartes d’exercice et de format peuvent être dépliées en même temps. Déplier une carte, toucher une autre carte, poser un exercice libre ou un format ne replie aucune autre carte ; chaque carte se replie par son propre toucher.
+- [Remplace : une seule carte dépliée à la fois (implémentation de D-642, non écrite dans les spécifications).] Le repli de toutes les cartes au choix « Ajout d’un circuit » / « Ajout d’un cycle » (recette du 08/12/2026, constat a) est une demande explicite distincte : il est conservé.
+- État d’implémentation : rapport `.github/orchestration/reports/2026-12-10_CARTES-DEPLIEES-MANUELLES.md`, branche `feat/formats-presentation-champs`.
