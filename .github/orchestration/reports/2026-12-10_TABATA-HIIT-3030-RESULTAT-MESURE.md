@@ -58,3 +58,16 @@ Constat de Hermann (captures HIIT, « Distance parcourue » et « Nombre de rép
 ## Complément — séparateur sous « Charge » (recette du 10/12/2026)
 
 Demande de Hermann : « Mettre la ligne de séparation sous la ligne charge ». La ligne « Paramètres avancés » n'avait de séparateur au-dessus que lorsqu'une ligne « Récupération » la précédait, ce qui n'est pas le cas dans les formats. Le séparateur est maintenant affiché aussi pour le Tabata, le 30/30 et le HIIT ; les autres formats sont inchangés. Classe A (rendu). Le test `mouvementsFormats0612` contrôle sa présence pour ces trois formats et son absence pour les autres. Tests : 1124/1124, avec `src/features/activities`.
+
+## Complément — cadre de la charge en saisie et ordre de Suivant (recette du 10/12/2026, 22:33)
+
+Constats de Hermann (capture HIIT, champ « Charge » en saisie) :
+
+- « La taille de ce cadre lors du focus n'est pas standard » : le champ de la charge gardait la hauteur des options en cadre, alors que les options sont compactes ici (sans cadre). Il prend maintenant `cadenceInputCompact`, comme la Cadence. Classe A.
+- « La séquence du focus lorsqu'on appuie sur la flèche suivante n'est pas correcte : il faut objectif > charge > pause > pause entre les côtés > cadence (si ces deux derniers champs sont déjà sélectionnés avec une valeur) » — classe B, annotée dans D-676 et D-673 (4). Trois changements :
+  - Tabata, 30/30 et HIIT dépliés : `tableCellOrder` parcourt le tableau mouvement par mouvement (objectif, charge, pause) ; les autres formats restent colonne par colonne.
+  - Chaîne partagée : nouvelle prop `keyboardChain` de `ExecutionParametersSheet`. La feuille annonce ses champs affichés, sans « De chaque côté » ni Cadence quand les Paramètres avancés sont fermés. L'écran du format les insère dans son ordre avec `withSheetFields` : la Charge après l'objectif du mouvement déployé, à la place de sa case de charge, puis Pause entre les côtés et Cadence après sa pause. Les barres du clavier du format et de la feuille suivent cet ordre commun.
+  - Page du format (modale) : inchangée.
+- Tests : `formats.recette0611` (ordre mouvement par mouvement, Renforcement inchangé, fusion `withSheetFields`), `mouvementsFormats0612`, `d603` : 61/61.
+- Non exécuté : la suite complète `src/domain`, `src/features/sessions` et `src/features/activities` a été lancée, puis arrêtée par le système faute de mémoire. Elle n'a pas été relancée.
+- À vérifier sur iPhone : enchaînement Suivant / Précédent entre le tableau et la feuille ; hauteur du champ de charge en saisie.

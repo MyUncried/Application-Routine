@@ -207,6 +207,7 @@ export function hasSummaryTable(model: FormatModelKey, movements: readonly Model
  */
 export function tableCellOrder(model: FormatModelKey, movements: readonly ModelMovement[], answers: ModelAnswers): string[] {
   const cells: { readonly key: string; readonly group: number; readonly column: number; readonly row: number }[] = [];
+  const intervalFamily = model === "TABATA" || model === "INTERVALS_30_30" || model === "HIIT";
   /** Bloc d'une ligne, dans l'ordre d'affichage (AMRAP : Buy-in, En boucle ; For time : Buy-in, En boucle, Buy-out). */
   const groupOf = (item: ModelMovement): number => {
     if (model === "AMRAP") return item.buyIn === true ? 0 : 1;
@@ -262,8 +263,10 @@ export function tableCellOrder(model: FormatModelKey, movements: readonly ModelM
         // À l'échec : même colonne en premier (recette du 29/11/2026, lot 24, constat b).
         if (model === "STRENGTH" || model === "UNTIL_FAILURE") push(cellKey("ser", row), 0);
         if (model !== "UNTIL_FAILURE") push(cellKey("obj", row), 1);
+        // Recette iPhone du 10/12/2026 (Hermann, Tabata / 30/30 / HIIT : « objectif > charge > pause ») : charge entre l'objectif et la pause.
+        if (charged(values) && intervalFamily) push(cellKey("load", row), 1.5);
         push(cellKey("pause", row), 2);
-        if (charged(values)) push(cellKey("load", row), 3);
+        if (charged(values) && !intervalFamily) push(cellKey("load", row), 3);
         return;
       case "EMOM":
       case "SUPERSET":
@@ -282,8 +285,45 @@ export function tableCellOrder(model: FormatModelKey, movements: readonly ModelM
         return;
     }
   });
-  // Tri stable : bloc, colonne, puis ligne.
-  return [...cells].sort((a, b) => a.group - b.group || a.column - b.column || a.row - b.row).map((cell) => cell.key);
+  // Tri stable : bloc, colonne, puis ligne. Recette iPhone du 10/12/2026 (Hermann, Tabata / 30/30 / HIIT : « il faut objectif > charge >
+  // pause > pause entre les côtés > cadence ») : ces trois formats, mouvement par mouvement (ligne, puis colonne). [Colonne par colonne
+  // (D-673) — remplacé pour ces trois formats.]
+  return [...cells]
+    .sort((a, b) => a.group - b.group || (intervalFamily ? a.row - b.row || a.column - b.column : a.column - b.column || a.row - b.row))
+    .map((cell) => cell.key);
+}
+
+/**
+ * Recette iPhone du 10/12/2026 (Hermann, Tabata / 30/30 / HIIT : « il faut objectif > charge > pause > pause entre les côtés > cadence (si
+ * ces deux derniers champs sont déjà sélectionnés avec une valeur) ») : ordre du clavier du format déplié, mouvement `row` déployé — les
+ * champs de sa feuille s'insèrent dans l'ordre des cases : `loads` (Charge) après son objectif, à la place de sa case de charge ; `rest`
+ * (Pause entre les côtés, Cadence) après sa pause.
+ */
+export function withSheetFields(cells: readonly string[], row: number, loads: readonly string[], rest: readonly string[]): string[] {
+  const own = (key: string) => parseCellKey(key)?.row === row;
+  const kept = cells.filter((key) => !(loads.length > 0 && own(key) && parseCellKey(key)?.kind === "load"));
+  const out: string[] = [];
+  let loadsPlaced = loads.length === 0;
+  let restPlaced = rest.length === 0;
+  kept.forEach((key) => {
+    const kind = own(key) ? parseCellKey(key)?.kind : undefined;
+    if (kind === "pause" && !loadsPlaced) {
+      out.push(...loads);
+      loadsPlaced = true;
+    }
+    out.push(key);
+    if (kind === "obj" && !loadsPlaced) {
+      out.push(...loads);
+      loadsPlaced = true;
+    }
+    if (kind === "pause" && !restPlaced) {
+      out.push(...rest);
+      restPlaced = true;
+    }
+  });
+  if (!loadsPlaced) out.push(...loads);
+  if (!restPlaced) out.push(...rest);
+  return out;
 }
 
 /**

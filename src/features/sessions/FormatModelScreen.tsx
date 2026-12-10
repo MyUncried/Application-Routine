@@ -1,3 +1,4 @@
+import type { KeyboardFieldId } from "@/features/activities/sheetSurface";
 import { Button as SwiftUIButton, Host, Image as SwiftUIImage, Menu, Text as SwiftUIText } from "@expo/ui/swift-ui";
 import {
   accessibilityLabel as swiftUIAccessibilityLabel,
@@ -124,6 +125,7 @@ import {
   parseCellKey,
   signedText,
   tableCellOrder,
+  withSheetFields,
   valueText,
   type CellBinding,
 } from "@/features/sessions/FormatTables";
@@ -391,6 +393,10 @@ const SECONDS_KEYS: ReadonlySet<ModelAnswerKey> = new Set([
   "blockRecoverySeconds",
 ]);
 
+/** Champ de la feuille du mouvement déployé dans l'ordre du clavier du format (recette du 10/12/2026). */
+const SHEET_FIELD_PREFIX = "sheet:";
+const sheetFieldKey = (field: KeyboardFieldId): string => `${SHEET_FIELD_PREFIX}${JSON.stringify(field)}`;
+
 /** Repos des paramètres globaux, sans valeur par défaut (D-675, Hermann, 10/12/2026). */
 const REST_KEYS: ReadonlySet<ModelAnswerKey> = new Set(["recoveryBetweenSeconds", "restBetweenBlocksSeconds", "loopRestSeconds", "restBetweenRoundsSeconds"]);
 
@@ -569,6 +575,9 @@ export function FormatModelScreen({ stage: initialStage, model: chosenModel, onC
   const { draft: modelDraft, start, startWith, setAnswers, setMovements } = useFormatModelDraft();
   // For time (FT-3, 14/11/2026) : rang du mouvement dont la modale des paramètres est ouverte.
   const [parametersOf, setParametersOf] = useState<number | null>(null);
+  // Recette iPhone du 10/12/2026 (chaîne du clavier partagée avec la feuille du mouvement déployé ; Tabata, 30/30, HIIT dépliés).
+  const [sheetFields, setSheetFields] = useState<readonly KeyboardFieldId[]>([]);
+  const sheetFocusRef = useRef<((field: KeyboardFieldId) => void) | null>(null);
   // D-642 (Hermann, 03/12/2026 ; Figma `13705:24401`) : déplié en place, toucher de nouveau le mouvement déployé le replie.
   const openParametersOf = (index: number) => setParametersOf((current) => (inline !== undefined && current === index ? null : index));
   // D-645 (03/12/2026) : contenu déployé sous la ligne du mouvement (feuille en place), déclaré plus bas (`parametersSheet`).
@@ -1321,7 +1330,13 @@ export function FormatModelScreen({ stage: initialStage, model: chosenModel, onC
   const [unitPicking, setUnitPicking] = useState(false);
   const [cellSigns, setCellSigns] = useState<Readonly<Record<string, 1 | -1>>>({});
   const focusCell = (key: string | undefined) => {
-    if (key !== undefined) cellInputs.current.get(key)?.focus();
+    if (key === undefined) return;
+    // Champ de la feuille du mouvement déployé (chaîne du clavier partagée, recette du 10/12/2026).
+    if (key.startsWith(SHEET_FIELD_PREFIX)) {
+      sheetFocusRef.current?.(JSON.parse(key.slice(SHEET_FIELD_PREFIX.length)) as KeyboardFieldId);
+      return;
+    }
+    cellInputs.current.get(key)?.focus();
   };
   // Recette iPhone du 27/11/2026 (matin, DEATHBY3) : dernière case focalisée (focus rendu après une alerte native), « Fermer » demandé
   // (aucune retenue du clavier), contrôles à faire à la sortie d'une case (alerte d'arrondi de l'incrément du Death by).
@@ -1895,7 +1910,20 @@ export function FormatModelScreen({ stage: initialStage, model: chosenModel, onC
       : [];
   // Formats à tableau (15/11/2026) : lignes du cadre des paramètres (Progression : Pause comprise), puis cases du tableau.
   // Décision de Hermann du 07/12/2026 (« C'est une récupération entre les blocs ») : la ligne « Récupération » ferme le cadre des paramètres.
-  const fieldOrder = [...rowFields, ...(blockRecoveryRow !== null ? [answerFieldKey("blockRecoverySeconds")] : []), ...deathBySingleFields, ...cellOrder];
+  // Recette iPhone du 10/12/2026 (Hermann, Tabata / 30/30 / HIIT : « il faut objectif > charge > pause > pause entre les côtés > cadence
+  // (si ces deux derniers champs sont déjà sélectionnés avec une valeur) ») : format déplié, mouvement déployé — Charge de sa feuille après
+  // son objectif, Pause entre les côtés et Cadence après sa pause (champs affichés seulement).
+  const keyboardChained = inline !== undefined && (model === "TABATA" || model === "INTERVALS_30_30" || model === "HIIT");
+  const chainedCells =
+    !keyboardChained || parametersOf === null || sheetFields.length === 0
+      ? cellOrder
+      : withSheetFields(
+          cellOrder,
+          parametersOf,
+          sheetFields.filter((field) => field.kind === "load").map(sheetFieldKey),
+          sheetFields.filter((field) => field.kind !== "load").map(sheetFieldKey),
+        );
+  const fieldOrder = [...rowFields, ...(blockRecoveryRow !== null ? [answerFieldKey("blockRecoverySeconds")] : []), ...deathBySingleFields, ...chainedCells];
   const focusedAt = focusedCell === null ? -1 : fieldOrder.indexOf(focusedCell);
   // Recette iPhone du 16/11/2026 (Hermann, fmt-entree : « après le choix de l'unité, le focus doit aller directement sur le premier champ
   // éditable de la ligne ») : une fois la ligne rendue dans sa nouvelle unité, le clavier s'ouvre sur sa première case (Death by à un
@@ -3385,6 +3413,19 @@ export function FormatModelScreen({ stage: initialStage, model: chosenModel, onC
         // couleur du format.
         movementName={exercise.name}
         headerTint={colors.background}
+        {...(keyboardChained
+          ? {
+              keyboardChain: {
+                onFields: setSheetFields,
+                focusRef: sheetFocusRef,
+                step: (field: KeyboardFieldId, delta: -1 | 1) => {
+                  const at = fieldOrder.indexOf(sheetFieldKey(field));
+                  const target = at < 0 ? undefined : fieldOrder[at + delta];
+                  return target === undefined ? null : () => focusCell(target);
+                },
+              },
+            }
+          : {})}
         // Recette iPhone du 08/12/2026 (Hermann, f : « AMRAP un seul exercice en boucle : sélection du mode durée, après le message la durée
         // reste sélectionnée. Il faut que durée ne soit pas sélectionné (si un autre mode était déjà sélectionné, revenir dessus, si aucun
         // mode ne l'était, n'en sélectionner aucun). ») : AMRAP déplié en place — la Durée refusée est annoncée par le même message dès le

@@ -4,7 +4,7 @@ import { act } from "react";
 import { ScrollView, StyleSheet, Text } from "react-native";
 
 import type { ModelMovement, MovementValues } from "@/domain/sessions/formatModels";
-import { AmrapTable, ObjectivePauseTable, SeriesTable, TableCell, tableCellOrder, type CellBinding } from "@/features/sessions/FormatTables";
+import { AmrapTable, ObjectivePauseTable, SeriesTable, TableCell, tableCellOrder, withSheetFields, type CellBinding } from "@/features/sessions/FormatTables";
 
 /**
  * Recette iPhone du 06/11/2026 (Hermann) — tableaux des Formats :
@@ -55,14 +55,25 @@ describe("charges des tableaux à une ligne par mouvement (c-tabata-recap, 08/11
   // changements suivants : […] Clavier ») : colonne par colonne, comme l'exercice libre (D-633 (2)).]
   it("Suivant : colonne Objectif, puis Pause, puis Charge (toutes les lignes) ; seule une charge affichée (« +kg ») est parcourue (Tabata, Death by, AMRAP)", () => {
     const two = [movement("a", { mode: "DURATION", repetitions: 20, loadOn: true }), movement("b", { mode: "DURATION", repetitions: 20, loadOn: true })];
-    expect(tableCellOrder("TABATA", two, { withLoad: true })).toEqual(["obj-0", "obj-1", "pause-0", "pause-1", "load-0", "load-1"].map((key) => `${key}-0`));
+    // Recette iPhone du 10/12/2026 (Hermann : « objectif > charge > pause ») : Tabata, 30/30, HIIT — mouvement par mouvement.
+    expect(tableCellOrder("TABATA", two, { withLoad: true })).toEqual(["obj-0", "load-0", "pause-0", "obj-1", "load-1", "pause-1"].map((key) => `${key}-0`));
+    expect(tableCellOrder("STRENGTH", two, { withLoad: true })).toEqual(["ser-0", "ser-1", "obj-0", "obj-1", "pause-0", "pause-1", "load-0", "load-1"].map((key) => `${key}-0`));
     expect(tableCellOrder("DEATH_BY", two, { withLoad: true })).toEqual(["start-0", "start-1", "sinc-0", "sinc-1", "load-0", "load-1"].map((key) => `${key}-0`));
     expect(tableCellOrder("AMRAP", two, { withLoad: true })).toEqual(["obj-0", "obj-1", "load-0", "load-1"].map((key) => `${key}-0`));
     const unloaded = [movement("a", { mode: "DURATION", repetitions: 20 }), movement("b", { mode: "DURATION", repetitions: 20, loadOn: true })];
-    expect(tableCellOrder("TABATA", unloaded, { withLoad: true })).toEqual(["obj-0", "obj-1", "pause-0", "pause-1", "load-1"].map((key) => `${key}-0`));
+    expect(tableCellOrder("TABATA", unloaded, { withLoad: true })).toEqual(["obj-0", "pause-0", "obj-1", "load-1", "pause-1"].map((key) => `${key}-0`));
     expect(tableCellOrder("DEATH_BY", unloaded, { withLoad: true })).toEqual(["start-0", "start-1", "sinc-0", "sinc-1", "load-1"].map((key) => `${key}-0`));
     // Sans « Avec charge » : pas de case de charge.
-    expect(tableCellOrder("TABATA", two, { withLoad: false })).toEqual(["obj-0", "obj-1", "pause-0", "pause-1"].map((key) => `${key}-0`));
+    expect(tableCellOrder("TABATA", two, { withLoad: false })).toEqual(["obj-0", "pause-0", "obj-1", "pause-1"].map((key) => `${key}-0`));
+  });
+
+  it("recette iPhone du 10/12/2026 (Tabata, 30/30, HIIT) : objectif > charge > pause > pause entre les côtés > cadence — champs de la feuille du mouvement déployé insérés dans sa ligne", () => {
+    const cells = ["obj-0-0", "load-0-0", "pause-0-0", "obj-1-0", "load-1-0", "pause-1-0"];
+    expect(withSheetFields(cells, 1, ["sheet:load"], ["sheet:side", "sheet:beep"])).toEqual([
+      "obj-0-0", "load-0-0", "pause-0-0", "obj-1-0", "sheet:load", "pause-1-0", "sheet:side", "sheet:beep",
+    ]);
+    // Sans charge dans la feuille : la case de charge du tableau reste ; Pause entre les côtés et Cadence après la pause.
+    expect(withSheetFields(cells, 0, [], ["sheet:beep"])).toEqual(["obj-0-0", "load-0-0", "pause-0-0", "sheet:beep", "obj-1-0", "load-1-0", "pause-1-0"]);
   });
 
   it("Hermann, 10/12/2026 (Clavier) : tableau des séries parcouru série par série (objectifs, puis charges) ; blocs parcourus l'un après l'autre", () => {

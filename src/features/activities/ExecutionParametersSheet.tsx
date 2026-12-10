@@ -573,9 +573,24 @@ export type ExecutionParametersSheetProps = {
    * `true` ; le Mode du Brouillon reste celui d'avant (ou aucun). Absent : tout mode proposé est appliqué.
    */
   readonly modeRefused?: (mode: ExecutionMode) => boolean;
+  /**
+   * Recette iPhone du 10/12/2026 (Hermann, Tabata / 30/30 / HIIT : « il faut objectif > charge > pause > pause entre les côtés > cadence
+   * (si ces deux derniers champs sont déjà sélectionnés avec une valeur) ») : format déplié en place — Précédent / Suivant de la feuille
+   * enchaînent avec les cases du tableau du format. `onFields` : champs affichés de la feuille, dans l'ordre ; `focusRef` : donne le
+   * focus à un champ de la feuille ; `step` : action vers le voisin d'un champ de la feuille dans l'ordre de l'hôte (`null` : aucun).
+   * Absent : la feuille garde sa propre chaîne.
+   */
+  readonly keyboardChain?: SheetKeyboardChain;
 };
 
 const t = strings.executionParameters.sheet;
+
+/** Chaîne du clavier partagée avec l'hôte (format déplié en place ; voir `keyboardChain`). */
+export type SheetKeyboardChain = {
+  readonly onFields: (fields: readonly KeyboardFieldId[]) => void;
+  readonly focusRef: { current: ((field: KeyboardFieldId) => void) | null };
+  readonly step: (field: KeyboardFieldId, delta: -1 | 1) => (() => void) | null;
+};
 /**
  * Recette du 07/11/2026 (Figma `11312:19699`) : Rôle à trois options (For time), segments de 70. [Remplacé le 29/11/2026 — Hermann,
  * recette du lot 24, constat a : « Largeur des cadres des options du champ Rôle (Buy_in, Tour, Buy-out) : ils doivent avoir la même
@@ -865,6 +880,7 @@ export function ExecutionParametersSheet({
   quickFormatUnitOpen = false,
   distance: distanceContext,
   modeRefused,
+  keyboardChain,
   freeFormat = false,
   freeMovement,
   onChangeMovement,
@@ -2564,6 +2580,20 @@ export function ExecutionParametersSheet({
   // Décision du 06/11/2026 : la barre du clavier d'un champ hors tableau suit celle des Formats
   // (`animated` : apparitions, disparitions et états de Précédent / Suivant en fondu lent).
   const activeKeyboardField = keyboard.activeField;
+  // Recette iPhone du 10/12/2026 (chaîne du clavier partagée, voir `keyboardChain`) : champs affichés seulement — De chaque côté et
+  // Cadence sont sous « Paramètres avancés » fermés.
+  const chainFields = keyboardChain === undefined ? [] : outsideFields.filter((field) => !(alignedInline && !advancedOpen && field.kind === "scalar" && (field.field === "sideRecovery" || field.field === "beep")));
+  const chainSignature = JSON.stringify(chainFields);
+  useEffect(() => {
+    keyboardChain?.onFields(JSON.parse(chainSignature) as KeyboardFieldId[]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [chainSignature]);
+  useEffect(() => {
+    if (keyboardChain === undefined) return;
+    keyboardChain.focusRef.current = keyboard.focusField;
+  });
+  const chainPrevious = keyboardChain !== undefined && activeKeyboardField !== null ? keyboardChain.step(activeKeyboardField, -1) : null;
+  const chainNext = keyboardChain !== undefined && activeKeyboardField !== null ? keyboardChain.step(activeKeyboardField, 1) : null;
   // Lot 1 Distance (conception § 3 ; réponse 2 de Hermann) : unité de la cellule de distance active (en attente, sinon commune) ; chaque
   // appui passe à l'unité suivante du défilement du Profil, appliquée avec le nombre saisi à la validation de la cellule.
   const distanceFieldActive =
@@ -3982,7 +4012,9 @@ export function ExecutionParametersSheet({
                 inputRef={keyboard.register(UNIFORM_LOAD_FIELD, SHEET_ROW_MIN_HEIGHT)}
                 accessibilityLabel={t.loadValue}
                 hitSlop={LOAD_SEGMENT_HIT_SLOP}
-                style={[styles.loadSegmentInput, { width: uniformLoadWidth }]}
+                // Recette iPhone du 10/12/2026 (Hermann : « La taille de ce cadre lors du focus n'est pas standard ») : sans cadre, hauteur
+                // compacte du champ, comme la Cadence. [Hauteur des options en cadre — remplacée sans cadre.]
+                style={[styles.loadSegmentInput, { width: uniformLoadWidth }, frameless ? styles.cadenceInputCompact : null]}
                 // Charge à renseigner (fond rouge clair, 16/11/2026) : « — » en texte primaire, lisible comme sur le champ actif.
                 valueStyle={[selectedLabelStyle, uniformLoadActive || loadPending ? styles.loadSegmentInputActive : null]}
                 entryGeneration={keyboard.entryGeneration}
@@ -4230,10 +4262,10 @@ export function ExecutionParametersSheet({
         key={barAnimated ? "outside" : "table"}
         attached
         reduceMotion={reduceMotion}
-        canPrevious={keyboard.canPrevious}
-        canNext={keyboard.canNext}
-        onPrevious={keyboard.previous}
-        onNext={keyboard.next}
+        canPrevious={keyboardChain !== undefined ? chainPrevious !== null : keyboard.canPrevious}
+        canNext={keyboardChain !== undefined ? chainNext !== null : keyboard.canNext}
+        onPrevious={keyboardChain !== undefined ? () => chainPrevious?.() : keyboard.previous}
+        onNext={keyboardChain !== undefined ? () => chainNext?.() : keyboard.next}
         onClose={keyboard.close}
         failure={keyboard.failureAvailable ? { selected: keyboard.failureSelected, onPress: keyboard.toggleFailure } : null}
         // Recette du 08/12/2026 (autres remarques, c) : Cible commune — « À l'échec » au premier emplacement de la barre des champs.
