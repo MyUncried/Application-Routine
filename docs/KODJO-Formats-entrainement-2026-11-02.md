@@ -50,7 +50,7 @@ Le Format est porté selon le partage temporel décrit ci-dessus. L’état du c
 | **À la suite** (Tabata, EMOM, Death by) et départs rapides à plusieurs mouvements (30/30, Renforcement, Progression, À l'échec) | **Circuit standard, nature « groupées », 1 tour** |
 
 **Correspondance « À la suite ».** La nature « groupées » avec 1 tour reproduit exactement l'exécution À la suite : chaque Exercice fait toutes ses séries, puis le suivant démarre. Les paramètres des Exercices sont inchangés :
-- la récupération entre les mouvements reste la Récupération de chaque Exercice, 0 s sur le dernier ;
+- la récupération entre les mouvements reste la Récupération de chaque Exercice, 0 s sur le dernier ; [Remplacé le 10/12/2026 (D-634) : la « Pause entre les mouvements » est un paramètre global du format ; les mouvements n'ont pas de Récupération propre.]
 - les durées sont identiques (Tabata À la suite : 8 min 50 s) ;
 - les Exercices EMOM et Death by gardent leur propre Format, comme tout Exercice formaté simple dans un Circuit standard groupé : un Death by qui échoue termine ce membre, puis le Circuit passe au suivant ; les résultats restent distincts.
 
@@ -70,7 +70,7 @@ Le Format est porté selon le partage temporel décrit ci-dessus. L’état du c
 | Objectif par tour | Exercice | Nombre de répétitions (lu « par tour ») |
 | Max | Exercice | Condition d'arrêt = À l'échec ; l’objectif et l’incrément sont grisés et inactifs, sans masquer ; Charge reste modifiable [Remplacé le 26/11/2026 par D-607 point 7 pour l'AMRAP : la Condition d'arrêt se choisit librement, « À l'échec » ou « À l'objectif », l'option n'est plus grisée dans une boucle de plusieurs mouvements ; le terme « Max » disparaît au profit du terme unique « À l'échec ». For time inchangé : toujours à l'objectif, ligne non affichée.] |
 | Incrément | Exercice | Nouveau champ **Incrément par tour**, ≥ 0, mode Répétitions uniquement |
-| Repos après chaque tour de boucle | Dernier Exercice de la boucle à l’enregistrement | Initialise sa Récupération ; les autres Exercices de boucle sont initialisés à 0 s ; buy-in fixé à 0 s |
+| Repos après chaque tour de boucle | Dernier Exercice de la boucle à l’enregistrement | Initialise sa Récupération ; les autres Exercices de boucle sont initialisés à 0 s ; buy-in fixé à 0 s [Remplacé le 10/12/2026 (D-634) : paramètre propre « Repos entre les tours » ; n'initialise plus aucune Récupération] |
 | Buy-in | Exercice | **Rôle dans le circuit** : Buy-in, sinon Tour par défaut ; plusieurs buy-in possibles |
 | Organisation | — | Sans objet : les exercices s'enchaînent dans l'ordre |
 
@@ -92,7 +92,7 @@ Le questionnaire initialise la récupération du dernier Exercice de la boucle �
 
 Cette récupération est comprise dans la durée AMRAP : le chronomètre continue. À l’échéance, le bloc se termine, y compris pendant cette récupération ; le repos entre deux blocs AMRAP s’applique ensuite s’il reste un bloc. Les deux repos ne sont pas confondus.
 
-Après enregistrement, la récupération appartient à cet Exercice et se règle dans sa modale. Elle le suit s’il est réordonné ; elle n’est pas transférée automatiquement au nouveau dernier membre. La préconfiguration « après chaque tour » décrit donc l’organisation produite à l’enregistrement, pas un nouvel objet de repos indépendant de l’Exercice.
+Après enregistrement, la récupération appartient à cet Exercice et se règle dans sa modale. Elle le suit s’il est réordonné ; elle n’est pas transférée automatiquement au nouveau dernier membre. La préconfiguration « après chaque tour » décrit donc l’organisation produite à l’enregistrement, pas un nouvel objet de repos indépendant de l’Exercice. [Remplacé le 10/12/2026 (D-634) : le Repos entre les tours (ancien « Repos après chaque tour de boucle ») est un paramètre propre de la boucle, distinct de la Récupération après l'exercice, qui est globale au format, exécutée une fois après le dernier mouvement et hors chronomètre.]
 
 ## 3. Rôle dans le circuit, modes et incréments
 
@@ -109,7 +109,7 @@ La ligne n'existe que dans ces deux Circuits, et y est toujours présente ; « T
 - **Au moins un Exercice reste en Tour** : pour le dernier Exercice de la boucle, les options Buy-in et Buy-out sont désactivées ; il ne peut pas non plus être supprimé ni sorti du Circuit tant qu'un buy-in ou un buy-out reste présent (message court invitant à passer d'abord un autre Exercice en Tour).
 - **Changer de rôle** ne perd rien : passer en Buy-in ou Buy-out conserve l'Incrément et la Récupération de l'Exercice sans les appliquer (ligne grisée, Récupération à 0 s) ; revenir à Tour les rétablit. En For time, un Exercice à l'échec passé en Buy-in ou Buy-out passe À l'objectif, son objectif « à renseigner ».
 
-**Ce qu'impose un buy-in ou un buy-out.** Pas d'incrément (ligne grisée), une seule exécution, Récupération 0 s verrouillée. [For time — remplacé le 14/11/2026 (règles de Hermann FT-1, FT-4) : la zone buy-in ou buy-out s'exécute une fois, mais chaque exercice y porte ses propres séries (au moins une, identiques ou variables).] Condition d'arrêt :
+**Ce qu'impose un buy-in ou un buy-out.** Pas d'incrément (ligne grisée), une seule exécution, Récupération 0 s verrouillée. [For time — remplacé le 14/11/2026 (règles de Hermann FT-1, FT-4) : la zone buy-in ou buy-out s'exécute une fois, mais chaque exercice y porte ses propres séries (au moins une, identiques ou variables).] Condition d'arrêt : [Précisé le 10/12/2026 (D-634) : « Récupération 0 s verrouillée » et « Récupération conservée sans être appliquée » ne s'appliquent plus ; les mouvements n'ont pas de Récupération propre et la Récupération après l'exercice, globale au format, n'a pas de cas particulier pour le buy-in et le buy-out.]
 - **AMRAP** : À l'objectif ou **À l'échec** (par exemple un max de pompes avant l'AMRAP). Le temps passé est pris sur le premier bloc. « Terminé » lance immédiatement la boucle : aucune saisie ne s'intercale pendant que le temps du bloc court. Les répétitions réalisées sur le buy-in se saisissent **à la clôture du bloc**, avec le résultat de l'AMRAP (tours complets et partiel) ;
 - **For time** : À l'objectif uniquement. Le résultat est le temps mis pour finir : un buy-in ou buy-out à l'échec le rendrait dépendant de l'effort fourni sur le max, et non comparable d'une séance à l'autre. « For time puis max en 1 min » se compose avec deux éléments successifs.
 
@@ -479,7 +479,7 @@ Exemple ci-dessous : 2 mouvements, 8 séries, 20 s / 10 s.
 | Exécution | Ce qui se passe | Structure créée | Paramétrage de chaque exercice (champs standards) | Durée |
 |---|---|---|---|---|
 | Un seul mouvement | Un Tabata | 1 exercice | Mode Durée ; Séries « 8 séries identiques » ; Objectif de durée 20 s ; Pause 10 s ; Durée de l'exercice 4 min ; Récupération 0 s | 4 min |
-| **À la suite** | Tabata de A, récupération, Tabata de B | Circuit standard groupé, 1 tour | Mode Durée ; Séries « 8 séries identiques » ; Objectif de durée 20 s ; Pause 10 s ; Durée de l'exercice 4 min ; Récupération = récupération entre les mouvements (1 min) sur le premier, 0 s sur le dernier ; elle remplace la dernière Pause du premier Exercice | 8 min 50 s |
+| **À la suite** | Tabata de A, récupération, Tabata de B | Circuit standard groupé, 1 tour | Mode Durée ; Séries « 8 séries identiques » ; Objectif de durée 20 s ; Pause 10 s ; Durée de l'exercice 4 min ; Récupération = récupération entre les mouvements (1 min) sur le premier, 0 s sur le dernier [Remplacé le 10/12/2026 (D-634) : Pause entre les mouvements de 1 min, paramètre du format ; Récupération après l'exercice du format, 0 s par défaut] ; elle remplace la dernière Pause du premier Exercice | 8 min 50 s |
 | **En alternance** | Deux Tabata entrelacés (A, B, A, B… 16 séries), chaque mouvement fait ses 8 séries | Circuit standard : 8 tours, nature « alternées » | Mode Durée ; Séries « 8 séries identiques » ; Objectif de durée 20 s ; Pause 10 s ; Durée de l'exercice 4 min ; Récupération 0 s | 8 min |
 
 [Décision de Hermann du 03/11/2026, recette iPhone n° 3, toujours applicable : « Tabata deux mouvements en alterné : il faut que le nom du circuit soit "Tabata", idem pour tous les formats, remplacer le nom mot "Circuit" par le nom du format. » Tout Circuit créé par un modèle de la fenêtre Formats porte son **modèle d'origine** et l'affiche à la place de « Circuit » (« Tabata · 8 tours · alternées ») ; nom conservé après un changement de tours, de nature ou un déplacement ; un Circuit créé par enveloppe reste « Circuit ». Compteur à position identique et nom tronqué (contre-recette n° 3 bis, f3s-nom). Le Circuit reste standard, sans Format d'origine. Donnée : `tours.origin_model` (migration 020). Le 04/11/2026, « À la suite » crée aussi un Circuit standard groupé à un tour (ligne ci-dessus ; « 2 exercices successifs, sans circuit » remplacé). Fusion du 04/11/2026 de `main` 560f87bd dans `pre9-bmad/dev`.]
@@ -492,7 +492,7 @@ Règles :
 
 ### 9.1 Pause terminale du Tabata À la suite
 
-La règle générale s’applique : une récupération après l’Exercice remplace sa dernière Pause ; elle ne s’y ajoute pas. Pour deux mouvements à 8 séries de 20 s / 10 s, avec 1 min de récupération après le premier et 0 s après le second : **8 × 20 + 7 × 10 + 60 + 8 × (20 + 10) = 530 s, soit 8 min 50 s**.
+La règle générale s’applique : une récupération après l’Exercice remplace sa dernière Pause ; elle ne s’y ajoute pas. [Précisé le 10/12/2026 (D-634) : la récupération entre les mouvements s'appelle « Pause entre les mouvements » ; la Récupération après l'exercice du format suit la même règle et précède le Repos entre les tours.] Pour deux mouvements à 8 séries de 20 s / 10 s, avec 1 min de récupération après le premier et 0 s après le second : **8 × 20 + 7 × 10 + 60 + 8 × (20 + 10) = 530 s, soit 8 min 50 s**.
 
 A1 remplace B06 : aucune exception liée à l’origine Tabata n’est conservée. Les Exercices restent standards et librement modifiables. Les 4 minutes du premier bloc dans le questionnaire décrivent le 20/10 sans récupération ; sa durée effective avec récupération est de 4 min 50 s ; le second Exercice dure 4 min, soit 8 min 50 s au total.
 
@@ -740,7 +740,7 @@ Exemple chiffré ci-dessous : 2 mouvements, 6 séries, intervalle 1 min, 10 rép
 | Exécution | Ce qui se passe | Structure créée | Paramétrage de chaque exercice | Durée |
 |---|---|---|---|---|
 | Un seul mouvement | Une série par intervalle | 1 exercice EMOM | Mode Répétitions ; Condition d’arrêt À l’objectif ; Séries « 6 séries identiques » ; Nombre de répétitions 10 ; Intervalle 1 min ; Durée de l'exercice 6 min ; Récupération 0 s | 6 min |
-| **À la suite** | EMOM de A, récupération, EMOM de B | Circuit standard groupé, 1 tour ; Formats locaux EMOM | Comme ci-dessus ; Récupération entre les mouvements (1 min) sur le premier | 13 min |
+| **À la suite** | EMOM de A, récupération, EMOM de B | Circuit standard groupé, 1 tour ; Formats locaux EMOM | Comme ci-dessus ; Récupération entre les mouvements (1 min) sur le premier [Remplacé le 10/12/2026 (D-634) : Pause entre les mouvements] | 13 min |
 | **En alternance** | Intervalle 1 : A, intervalle 2 : B… chacun fait ses 6 séries | Circuit standard : 6 tours, « alternées » | Comme pour un seul mouvement [Précisé le 07/11/2026, Hermann : « Le cas 3 suit la logique du cas 4 : une récupération décalerait le top de la minute suivante. » — Récupération absente ; Séries « N = tours du circuit, non modifiable dans la modale » ; Intervalle propre modifiable ; Durée de l’exercice en lecture seule ; voir ch07 « EMOM — champs de la modale … (Hermann, 07/11/2026) »] | 12 min |
 | **Dans chaque intervalle** | A puis B dans le même intervalle, repos jusqu'à l'intervalle suivant | Circuit **porteur du format** (Format d'origine = EMOM) : 6 tours, nature fixée « groupées », **Durée de chaque tour** = intervalle (1 min), modifiable | Mode Répétitions ; Nombre de répétitions 10 ; ni Séries, ni Intervalle, ni Durée de l'exercice (portés par le circuit) ; Récupération 0 s [Remplacé en partie le 26/11/2026 par D-607 point 6 et D-608 point 1 : l'intervalle du tour, porté par le circuit, est affiché dans la modale et modifiable ; le modifier pour un mouvement le modifie pour les autres ; il peut différer d'un tour à l'autre] | 6 min |
 
