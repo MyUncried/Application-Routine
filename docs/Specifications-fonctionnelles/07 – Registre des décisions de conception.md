@@ -3663,7 +3663,7 @@ Décisions de Hermann du 10/12/2026 : « Je suis ok avec toutes les recommandati
 
 **Dates et calendrier**
 
-- **A01 — Fin du programme** : la date de fin reste recalculable (Durée et Fin liées, D-633). Une échéance ferme doit être identifiée explicitement ; elle n'est jamais reportée silencieusement. Un dépassement est signalé (D-633). Le moyen de marquer une échéance ferme reste à concevoir, sans nouveau contrôle déduit des maquettes.
+- **A01 — Fin du programme** : la date de fin reste recalculable (Durée et Fin liées, D-633). Une échéance ferme doit être identifiée explicitement ; elle n'est jamais reportée silencieusement. Un dépassement est signalé (D-633). [Complété le 10/12/2026 (A-E2 du plan de développement ; Hermann, 10/12/2026 : « AE2- à intégrer des à présent. […] Pour le reste, c'est validé » ; « Non par un interrupteur visible à l'écran, ou plutôt dans les modales de sélection de date de fin et de durée, et une astérisque ou un symbole pour le mentionner. Je regarde ça dans une autre session. ») : marquage par un interrupteur dans les modales de sélection de la date de fin et de la durée, et un astérisque ou un symbole qui signale la fin ferme ; rendu exact en conception par Hermann. Une fin n'est ferme que si elle est marquée : un programme existant n'a pas de fin ferme.] Le moyen de marquer une échéance ferme reste à concevoir, sans nouveau contrôle déduit des maquettes.
 - **A02 — Premier repos** : le premier repos commence à la fin du premier intervalle compté depuis le début du programme. Exemple : repos de 2 jours tous les 10 jours, programme commençant le 15/09 ; repos les 23 et 24/09, puis tous les 10 jours. La durée du repos est strictement inférieure à sa cadence. Le calcul s'arrête à la fin utile du programme.
 - **A03 — Repos inséré** : il se place à sa date de récurrence. Une règle explicite garantit l'alignement des phases et des périodes calendaires ; elle est à spécifier avec les exemples de la revue (C07). La règle du multiple de 7 jours en calendaire (D-632) est inchangée.
 - **A05 — Ajout de phase impossible** : si le programme est trop court pour créer deux phases de durée positive, l'ajout est désactivé avec une invitation à allonger le programme. Aucune phase de durée nulle.
@@ -3742,6 +3742,10 @@ Décisions de Hermann du 10/12/2026 : liste unique des arbitrages, P2 : « garde
   - le retour arrière ;
   - « continuer hors du programme ».
 - Contrat d'écran de la matrice : CE-PROG-04 (chapitre 13), adapté.
+- [Complété le 10/12/2026, arbitrages A-P1 à A-P3 du plan de développement (Hermann : « Pour le reste, c'est validé ») :]
+  - **A-P1** : un créneau à plusieurs séances (parcours) est complété quand toutes ses séances sont complétées ; c'est l'unité comptée par « Après N séances ».
+  - **A-P2** : la nature de passage peut changer en cours de routine. Le palier actif reste actif ; le compteur de la nouvelle nature part de l'activation du palier actif ; « À la transition de phase » ne compte que les transitions postérieures au changement.
+  - **A-P3** : un paramètre suivi dont l'élément a été supprimé de la séance de référence est une incompatibilité (référence, § 2.6) : signalée ; la séance peut être lancée sans ce paramètre, avec une confirmation tracée.
 
 Classe B. Pas de modification du code ni de Figma (PROG 14 vérifié conforme le 10/12/2026).
 
