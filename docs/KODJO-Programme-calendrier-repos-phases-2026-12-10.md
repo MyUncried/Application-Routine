@@ -15,7 +15,7 @@ Aucune règle de ce document ne modifie le comportement livré.
 | Début S, fin E | Dates du programme, bornes incluses. | Acté |
 | Durée prescrite L | Nombre de jours saisi dans « Durée ». En repos intégré, L = nombre de jours du calendrier de S à E. En repos inséré, L = nombre de **jours d'entraînement** ; E est calculée. | Acté (D-633 : « intégré : date de fin inchangée » ; « inséré : jours d'entraînement préservés, date de fin reportée ») ; affichage proposé (P1) |
 | Repos périodique | Durée r jours, cadence c jours (c = X jours, ou 7 × N semaines). Contrainte : 1 ≤ r < c. | Acté (D-633, D-669 A02) |
-| Jour de repos | Jour sans occurrence ni rappel des routines du programme (D-630). | Acté |
+| Jour de repos | Jour sans occurrence ni rappel des routines du programme (D-630). Exception : une séance déplacée à la main peut y être posée ; elle reste prévue, rappelée et comptée. | Acté (D-630 ; exception : AR-2, Hermann, 10/12/2026 : « 2. Ko. Je propose qu'une séance déplacée à la main puisse être posée sur un repos. ») |
 | Jour actif | Tout jour du programme qui n'est pas un jour de repos. | Acté |
 | Période | Glissante : N jours, comptés depuis S. Calendaire : semaine du calendrier de l'appareil ; la première et la dernière peuvent être partielles. | Acté (D-632, D-633, D-669 A06) |
 

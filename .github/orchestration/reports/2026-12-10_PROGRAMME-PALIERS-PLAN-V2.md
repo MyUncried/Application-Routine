@@ -27,7 +27,7 @@
 | Constat | Réponse | Où dans ce plan | État |
 |---|---|---|---|
 | F01 Calendrier historique | Calendrier **versionné par date d'effet** : chaque modification du réglage (repos, périodes, durée, phases) crée une version qui ne s'applique qu'à partir de sa date d'effet ; un jour est toujours calculé avec la version en vigueur ce jour-là. Invariant testé : la projection d'une nouvelle version est identique à l'ancienne sur tous les jours antérieurs à sa date d'effet. | § T1 ; Lot 1 ; Migration (lot 1) ; Tests F01 | Corrigé |
-| F02 Repos dans les occurrences | Règle appliquée **une seule fois**, dans `collectOccurrences`, sur la **date effective**, après résolution des exceptions ; le rang de rotation n'est pas modifié ; les occurrences commencées ne sont jamais filtrées. Contexte transmis par un champ de donnée de la routine, rempli à un seul point de chargement. Conflit D-536 / D-630 isolé en arbitrage (AR-2). | § T2 ; Lot 1 ; Tests F02 ; Ambiguïtés AR-2 | Corrigé, sauf AR-2 |
+| F02 Repos dans les occurrences | Règle appliquée **une seule fois**, dans `collectOccurrences`, sur la **date effective**, après résolution des exceptions ; le rang de rotation n'est pas modifié ; les occurrences commencées ne sont jamais filtrées ; une occurrence déplacée à la main peut être posée sur un repos (AR-2, arbitré). Contexte transmis par un champ de donnée de la routine, rempli à un seul point de chargement. | § T2 ; Lot 1 ; Tests F02 ; Ambiguïtés | Corrigé, sauf AR-3 (créneau ajouté) |
 | F03 Numéros de migration | Inventaire fait : la chaîne 46–49 est **commune** (mêmes fichiers) à toutes les branches concurrentes. Protocole de coordination avant chaque migration et avant fusion ; renumérotation seulement d'une migration non fusionnée. | § T4 ; Risques | Corrigé |
 | F04 Modifications atomiques | Brouillon en mémoire → projection pure des conséquences → confirmations → **une transaction SQLite** (`withExclusiveTransactionAsync`, déjà utilisé par le catalogue) → rappels reconstruits **après** validation, hors transaction. Interfaces lot 1 → lot 2 et comportement entre deux PR définis. | § T3 ; table des lots ; Tests F04 | Corrigé |
 | F05 Palier avant le figement | Flux cible et huit chemins de préparation listés, avec l'attendu de chacun ; le lien d'occurrence est porté par la séance préparée, ce qui rend impossible un lancement pour une autre occurrence. | Lot 5, § Application ; Tests F05 | Exigences intégrées ; détail au plan du lot 5 |
@@ -37,7 +37,7 @@
 | F09 Recouvrements, B16 | Lot 2b : distinction recouvrement informatif / collision effective / historique ; acceptation « Garder les deux » mémorisée par paire d'occurrences ; réévaluée seulement si l'une des deux change. | Lot 2b ; Migration (2b) ; Tests | Intégré ; détail au plan du lot 2b |
 | F10 Couverture des tests | Matrice scénario → lot → niveau → attendu → preuve. | § Matrice de couverture | Corrigé |
 | F11 Échéance ferme, « Enregistrer » | Indicateur `end_fixed` (valeur initiale : non ferme, D-669 A01 « identifiée explicitement ») ; A-E1, A-E2, A-E3, A-P1 à A-P3 consolidés dans CE-PROG-02-C, D-669, D-671, bornage et réconciliation. | Migration (lot 1) ; Lot 3 ; Documents modifiés | Corrigé ; rendu A-E2 attendu de Hermann |
-| F12 Périmètres et barrières | Table des dépendances, préconditions, critères de sortie et barrières par lot ; comportement intermédiaire de chaque PR ; repos ponctuel soumis à arbitrage (AR-1). | § Lots, table ; Ambiguïtés AR-1 | Corrigé, sauf AR-1 |
+| F12 Périmètres et barrières | Table des dépendances, préconditions, critères de sortie et barrières par lot ; comportement intermédiaire de chaque PR ; repos ponctuel reporté (AR-1, arbitré). | § Lots, table ; Ambiguïtés | Corrigé |
 | F13 PRESERVE / CHANGE / FORBIDDEN | Liste complétée (catalogue, identité des routines, reprise d'exécution, lancement libre, etc.) sans retrait. | § PRESERVE / CHANGE / FORBIDDEN | Corrigé |
 
 ## Suivi des constats de la revue documentaire précédente
@@ -89,11 +89,11 @@ PROG-PPR. Une Issue par lot ; les numéros `Txx-Sxx`, la base Git, le mode et l'
 - **Où s'applique la règle**, pour chaque occurrence résolue :
   - la règle porte sur la **date effective** (déplacée à la main, sinon d'origine), après rattachement des exceptions ;
   - une occurrence **commencée** n'est jamais retirée (D-536) ;
-  - une occurrence dont la date effective est un jour de repos n'est pas rendue : ni prévue, ni manquée, ni rappelée. C'est un filtre, pas une suppression : aucune donnée n'est effacée, et l'occurrence revient si le repos est retiré ;
-  - une occurrence produite un jour de repos mais **déplacée à la main** vers un jour actif reste rendue (D-536 : elle ne suit pas les changements de récurrence) ;
+  - une occurrence **non déplacée** dont la date effective est un jour de repos n'est pas rendue : ni prévue, ni manquée, ni rappelée. C'est un filtre, pas une suppression : aucune donnée n'est effacée, et l'occurrence revient si le repos est retiré ;
+  - une occurrence **déplacée à la main** est toujours rendue à sa date effective, qu'elle tombe sur un jour actif ou sur un jour de repos, y compris quand le repos est créé après le déplacement ; elle est alors prévue, rappelée et comptée comme une autre (AR-2, arbitré : D-630 complété) ;
   - le **rang de rotation** n'est pas modifié : il est compté sur toutes les dates produites, comme pour un retrait (convention déjà en vigueur dans `occurrences.ts` l.32–35, « un retrait ne décale pas le motif des suivantes ») ;
   - les **traces** de suppression (`deleted`) d'un jour de repos ne sont pas rendues ;
-  - un **créneau ajouté** (Plan) un jour de repos suit la même règle que l'occurrence déplacée ; son cas est soumis à arbitrage avec elle (AR-2).
+  - un **créneau ajouté** (Plan, D-554) un jour de repos : question ouverte AR-3.
 - **Journée en cours.** Garantie par T1 (aucune version n'a d'effet aujourd'hui).
 - **Rappels.** Calculés depuis les mêmes occurrences : aucun rappel un jour de repos.
 
@@ -247,7 +247,7 @@ Répétition et grille des séances par palier : ancrage, exception incompatible
 - continuer une routine hors du programme (D-671) ;
 - étape 3 de la PR #464 (D-671) ;
 - application de D-634 aux autres écrans ;
-- repos ponctuel : **soumis à arbitrage** (AR-1).
+- repos ponctuel (AR-1, arbitré : reporté ; son point d'entrée reste à concevoir ; T1 et T2 l'accueilleront sans changement de modèle).
 
 ### MIGRATION / DONNÉES
 
@@ -311,7 +311,7 @@ Niveaux : **D** domaine pur (Jest) ; **B** base de données (Jest, `NodeSqliteDa
 | A-P2 | 5 | D | Changement de nature : palier actif conservé, compteur depuis son activation, transitions postérieures seules |
 | A-P3 | 5 | S ; É | Élément supprimé : signalement, confirmation, trace |
 | F01 | 1 | D ; B | Repos 2 j / 10 j semaines 1–5 puis 3 j / 14 j : semaines 1–5 restituées à l'identique après réouverture, occurrences non exécutées comprises ; ajout, modification, suppression d'un repos ; modification de phase ; invariant de préfixe sur suites de mutations |
-| F02 | 1 | D ; S | Récurrence normale ; déplacée vers et hors d'un repos ; ajoutée ; commencée ; traces ; rotation x/n inchangée ; rappels ; Agenda, Journal, Semaine, Plan et statistiques cohérents ; routines sans programme identiques |
+| F02 | 1 | D ; S | Récurrence normale ; occurrence déplacée à la main vers un repos (rendue, rappelée, comptée) et hors d'un repos ; repos créé après un déplacement (occurrence conservée) ; ajoutée ; commencée ; traces ; rotation x/n inchangée ; rappels ; Agenda, Journal, Semaine, Plan et statistiques cohérents ; routines sans programme identiques |
 | F03 | 1 à 5 | B | Chaîne rejouée depuis 45 ; numéro consigné ; aucune migration fusionnée réécrite |
 | F04 | 1 ; 2 ; 3 | S | Annulation sans écriture ; échec simulé en milieu de transaction sans mutation partielle ; raccourcissement confirmé ; succès cohérent (programme, bornes, occurrences, rappels) ; D-536 |
 | F05 | 5 | S ; i | Les huit chemins du lot 5 ; palier appliqué depuis l'Agenda sur iPhone |
@@ -364,7 +364,7 @@ Niveaux : **D** domaine pur (Jest) ; **B** base de données (Jest, `NodeSqliteDa
 | Confirmation des passages automatiques de palier | FORBIDDEN |
 | Borne de routine liée à une phase | FORBIDDEN |
 | Modification structurelle de la séance par palier | FORBIDDEN |
-| Anticiper le lot 6 ou un report (P3, A08, continuer hors programme, repos ponctuel sans arbitrage) | FORBIDDEN |
+| Anticiper le lot 6 ou un report (P3, A08, continuer hors programme, repos ponctuel) | FORBIDDEN |
 | Tâche de fond pour les paliers ; création d'exécution à la lecture | FORBIDDEN |
 
 Le plan détaillé de chaque lot reprend ses lignes ; son rapport démontre la conservation de chaque PRESERVE.
@@ -382,12 +382,18 @@ Le plan détaillé de chaque lot reprend ses lignes ; son rapport démontre la c
 | A-P2 | Changement de nature permis ; palier actif conservé ; compteur depuis son activation ; transitions postérieures seules | D-671, réconciliation § 2.7 bis |
 | A-P3 | Élément supprimé : incompatibilité signalée ; exécution sans le paramètre confirmée et tracée | D-671, réconciliation § 2.7 bis |
 
-**Encore nécessaires** (ne bloquent que l'opération indiquée) :
+**Arbitrées ensuite** (Hermann, 10/12/2026 : « 1. Ok. » ; Hermann, 10/12/2026 : « 2. Ko. Je propose qu'une séance déplacée à la main puisse être posée sur un repos. ») :
+
+| ID | Décision | Consolidée dans |
+|---|---|---|
+| AR-1 | Repos ponctuel reporté à une évolution ultérieure ; point d'entrée à concevoir | Registre, D-630 |
+| AR-2 | Une séance déplacée à la main peut être posée sur un jour de repos ; elle y reste rendue, rappelée et comptée, y compris quand le repos est créé après le déplacement. Une séance non déplacée n'apparaît pas pendant un repos | Registre, D-630 ; calendrier § 1 |
+
+**Encore nécessaire** (ne bloque que l'opération indiquée) :
 
 | ID | Question | Sources | Proposition | Bloque |
 |---|---|---|---|---|
-| AR-1 | **Repos ponctuel** : D-630 le prévoit, mais l'écran D-633 et Figma n'ont aucun point d'entrée. Le reporter, ou l'inclure ? | D-630, D-633, Figma PROG 13/16/17 | Le reporter à une évolution ultérieure, avec son point d'entrée à concevoir ; T1 et T2 le permettront sans changement de modèle (un repos ponctuel est un intervalle de repos de plus) | Rien dans les lots 1–6 si reporté |
-| AR-2 | **Occurrence déplacée à la main, ou créneau ajouté, un jour qui devient jour de repos**, et déplacement à la main vers un jour de repos. D-536 : une occurrence déplacée ne suit pas les changements de récurrence ; D-630 : un repos interdit les occurrences du programme | D-536, D-630, D-554 | D-630 l'emporte : l'occurrence n'est pas rendue pendant le repos (filtre réversible, aucune donnée effacée) ; un déplacement ou un ajout vers un jour de repos est refusé avec un message | Lot 1 : ce seul cas ; le message relève du lot 3 |
+| AR-3 | **Créneau ajouté à la main** (Plan, D-554) sur un jour de repos, ou jour devenu repos après l'ajout : même règle qu'une séance déplacée à la main ? | D-554, D-630, AR-2 | Oui : c'est aussi un placement manuel ; il est rendu, rappelé et compté | Lot 1 : ce seul cas |
 
 ### STATUT
 
@@ -421,9 +427,10 @@ Le plan détaillé de chaque lot reprend ses lignes ; son rapport démontre la c
   - registre, D-671 : A-P1 à A-P3 ;
   - chapitre 13, CE-PROG-02-C : « Enregistrer » et échéance ferme (texte « à compléter » barré et annoté) ;
   - bornage § 1 : A-E3 ;
-  - réconciliation § 2.7 bis : A-P1 à A-P3.
+  - réconciliation § 2.7 bis : A-P1 à A-P3 ;
+  - registre, D-630, et calendrier § 1 : AR-1 (repos ponctuel reporté) et AR-2 (séance déplacée à la main sur un repos).
 - **Synchronisation code / doc** : classe B (arbitrages explicites de Hermann) ; aucun code.
-- **Non corrigé / hors périmètre** : AR-1 et AR-2 attendent Hermann ; rendu A-E2 en conception ; Figma non modifié ; PR non fusionnée ; branche de preuve de la revue non fusionnée.
+- **Non corrigé / hors périmètre** : AR-3 attend Hermann ; rendu A-E2 en conception ; Figma non modifié ; PR non fusionnée ; branche de preuve de la revue non fusionnée.
 - **À vérifier sur appareil réel** : rien à ce stade, faute de code.
 - **Tests** : aucun test applicable (plan et documentation).
 
@@ -433,5 +440,5 @@ Le plan détaillé de chaque lot reprend ses lignes ; son rapport démontre la c
 
 ## Fichiers modifiés, commit, état Git
 
-- **Fichiers** : ce rapport ; `docs/Specifications-fonctionnelles/07 – Registre des décisions de conception.md` ; `docs/Specifications-fonctionnelles/13 – Contrats d’écran.md` ; `docs/KODJO-Programme-bornage-routines-2026-12-10.md` ; `docs/KODJO-Paliers-reconciliation-2026-12-10.md`.
+- **Fichiers** : ce rapport ; `docs/KODJO-Programme-calendrier-repos-phases-2026-12-10.md` ; `docs/Specifications-fonctionnelles/07 – Registre des décisions de conception.md` ; `docs/Specifications-fonctionnelles/13 – Contrats d’écran.md` ; `docs/KODJO-Programme-bornage-routines-2026-12-10.md` ; `docs/KODJO-Paliers-reconciliation-2026-12-10.md`.
 - **Commit et état Git** : voir le message de livraison.
