@@ -4889,7 +4889,8 @@ export function ExecutionParametersSheet({
                 {alignedInline ? (
                   <View style={frameStyle("sides")} testID="execution-sheet-frame-advanced">
                     {/* Recette iPhone du 07/12/2026 (Hermann : « remettre la ligne de séparation entre Récupération et Paramètres avancés »). */}
-                    {recoveryShown ? <Separator testID="execution-sheet-frame-advanced-divider" /> : null}
+                    {/* Recette iPhone du 10/12/2026 (Hermann, Tabata / 30/30 / HIIT : « Mettre la ligne de séparation sous la ligne charge »). */}
+                    {recoveryShown || quickResultMeasure ? <Separator testID="execution-sheet-frame-advanced-divider" /> : null}
                     <Row
                       label={t.advancedParameters}
                       // Recette du 07/12/2026 (Hermann : « Paramètres dépliés, le titre doit rester sur une ligne »).

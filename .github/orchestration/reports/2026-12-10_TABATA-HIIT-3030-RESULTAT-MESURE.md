@@ -54,3 +54,7 @@ Le commit de livraison contient ce rapport ; il est poussé sur `feat/formats-pr
 ## Complément — recette iPhone du 10/12/2026 (22:30)
 
 Constat de Hermann (captures HIIT, « Distance parcourue » et « Nombre de répétitions ») : « Reprendre la largeur de champ tel qu'on l'utilise dans l'exercice libre. » Le cadre du menu prenait pour largeur de référence celle des Séries sans cadre. Il prend maintenant `EXECUTION_OPTION_WIDTH`, comme l'exercice libre déplié : « Aucun » occupe une option, « Nombre de répétitions » deux options, « Distance parcourue » deux options moins le bouton GPS. Classe A, retouche de rendu sans règle nouvelle. Tests `d603` et `mouvementsFormats0612` verts (52/52) ; la largeur se vérifie sur iPhone.
+
+## Complément — séparateur sous « Charge » (recette du 10/12/2026)
+
+Demande de Hermann : « Mettre la ligne de séparation sous la ligne charge ». La ligne « Paramètres avancés » n'avait de séparateur au-dessus que lorsqu'une ligne « Récupération » la précédait, ce qui n'est pas le cas dans les formats. Le séparateur est maintenant affiché aussi pour le Tabata, le 30/30 et le HIIT ; les autres formats sont inchangés. Classe A (rendu). Le test `mouvementsFormats0612` contrôle sa présence pour ces trois formats et son absence pour les autres. Tests : 1124/1124, avec `src/features/activities`.

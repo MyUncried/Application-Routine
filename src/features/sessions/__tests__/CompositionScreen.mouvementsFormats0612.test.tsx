@@ -169,6 +169,9 @@ describe("Mouvements des formats — bloc déplié : lignes affichées, Charge a
     const lines = await openedLines();
     expect(lines).toEqual(expected);
     expect(lines.indexOf("Charge")).toBeLessThan(lines.indexOf("Paramètres avancés"));
+    // Recette iPhone du 10/12/2026 (Hermann : « Mettre la ligne de séparation sous la ligne charge ») : Tabata, 30/30, HIIT.
+    const divider = screen.UNSAFE_queryAllByProps({ testID: "execution-sheet-frame-advanced-divider" }).length > 0;
+    expect(divider).toBe(key === "TABATA" || key === "INTERVALS_30_30" || key === "HIIT");
     // Paramètres avancés dépliés : leurs lignes, en retrait, sous la ligne « Paramètres avancés ».
     fireEvent.press(screen.UNSAFE_getAllByProps({ testID: "execution-sheet-advanced-disclosure" })[0]!);
     await act(async () => undefined);
