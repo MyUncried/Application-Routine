@@ -391,6 +391,9 @@ const SECONDS_KEYS: ReadonlySet<ModelAnswerKey> = new Set([
   "blockRecoverySeconds",
 ]);
 
+/** Repos des paramètres globaux, sans valeur par défaut (D-675, Hermann, 10/12/2026). */
+const REST_KEYS: ReadonlySet<ModelAnswerKey> = new Set(["recoveryBetweenSeconds", "restBetweenBlocksSeconds", "loopRestSeconds", "restBetweenRoundsSeconds"]);
+
 // ---------------------------------------------------------------------------
 // Ligne de paramètre
 // ---------------------------------------------------------------------------
@@ -1377,6 +1380,9 @@ export function FormatModelScreen({ stage: initialStage, model: chosenModel, onC
     options: { last?: boolean; format?: (value: number) => string; fallback?: number; seconds?: boolean; placeholder?: string; missing?: boolean } = {},
   ) => {
     const value = answers[id] ?? options.fallback;
+    // Hermann, 10/12/2026 (D-675) : « Pas de valeur par défaut pour les pauses et les repos » — repos des paramètres globaux à
+    // « — » tant qu'ils ne sont pas saisis ; une case vidée y revient (Superset inchangé : récupération du dernier exercice).
+    const restRow = REST_KEYS.has(id) && model !== "SUPERSET";
     const bounds = answerBounds(id);
     const isSeconds = options.seconds ?? SECONDS_KEYS.has(id);
     const numeric = typeof value === "number" ? value : null;
@@ -1410,7 +1416,7 @@ export function FormatModelScreen({ stage: initialStage, model: chosenModel, onC
           kind={isSeconds ? "duration" : "integer"}
           value={isVariable ? null : numeric}
           format={(entered) => (options.format !== undefined ? options.format(entered) : isSeconds ? formatDuration(entered) : String(entered))}
-          placeholder={isVariable ? t().variable : missingNow ? "" : (options.placeholder ?? t().noLimit)}
+          placeholder={isVariable ? t().variable : missingNow ? "" : (options.placeholder ?? (restRow ? t().dash : t().noLimit))}
           badge
           durationMin={bounds.min}
           missing={missingNow || options.missing === true || (id === "intervalSeconds" && stage === "summary" && emomOverflow.length > 0) || (model === "DEATH_BY" && (id === "startRepetitions" || id === "increment") && numeric === null)}
@@ -1418,6 +1424,11 @@ export function FormatModelScreen({ stage: initialStage, model: chosenModel, onC
             if (entered === null) {
               // Décision de Hermann du 07/12/2026 (« C'est une récupération entre les blocs ») : case vidée — plus de récupération (« — »).
               if (id === "timeCapSeconds" || id === "blockRecoverySeconds") setAnswers((current) => withAnswer(current, id, null));
+              else if (restRow)
+                setAnswers((current) => {
+                  const { [id]: _cleared, ...rest } = current;
+                  return rest;
+                });
               return;
             }
             setAnswers((current) => withAnswer(current, id, entered));

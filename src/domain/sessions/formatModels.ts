@@ -161,23 +161,29 @@ export function chargeActive(answers: ModelAnswers, values: MovementValues): boo
 export function initialAnswers(key: FormatModelKey): ModelAnswers {
   switch (key) {
     case "TABATA":
-      return { seriesCount: 8, workSeconds: 20, pauseSeconds: 10, recoveryBetweenSeconds: MINUTE, withLoad: false, execution: "SEQUENCE" };
+      // Hermann, 10/12/2026 (D-675) : « Pas de valeur par défaut pour les pauses et les repos » — paramètres globaux seuls (pauses des
+      // séries inchangées). [recoveryBetweenSeconds: MINUTE — remplacé.]
+      return { seriesCount: 8, workSeconds: 20, pauseSeconds: 10, withLoad: false, execution: "SEQUENCE" };
     case "INTERVALS_30_30":
       return { seriesCount: 6, workSeconds: 30, pauseSeconds: 30, withLoad: false, execution: "SEQUENCE" };
     case "HIIT":
       // D-608 (Formats § 9.10) : Mode Durée, 6 séries identiques, objectif 40 s, pause 20 s (Durée de l'exercice 6 min), Récupération 0 s.
       return { seriesCount: 6, workSeconds: 40, pauseSeconds: 20, withLoad: false, execution: "SEQUENCE" };
     case "EMOM":
-      return { seriesCount: 6, intervalSeconds: MINUTE, recoveryBetweenSeconds: MINUTE, withLoad: false, execution: "EACH_INTERVAL" };
+      // D-675 : aucun repos par défaut. [recoveryBetweenSeconds: MINUTE — remplacé le 10/12/2026.]
+      return { seriesCount: 6, intervalSeconds: MINUTE, withLoad: false, execution: "EACH_INTERVAL" };
     case "AMRAP":
-      return { durationSeconds: 12 * MINUTE, blockCount: 1, restBetweenBlocksSeconds: 2 * MINUTE, loopRestSeconds: 0, buyIn: false, increasingVolume: false, withLoad: false };
+      // D-675 : aucun repos par défaut. [restBetweenBlocksSeconds: 2 * MINUTE, loopRestSeconds: 0 — remplacés le 10/12/2026.]
+      return { durationSeconds: 12 * MINUTE, blockCount: 1, buyIn: false, increasingVolume: false, withLoad: false };
     case "FOR_TIME":
-      return { roundCount: 3, timeCapSeconds: null, restBetweenRoundsSeconds: 0, buyIn: false, buyOut: false, withLoad: false };
+      // D-675 : aucun repos par défaut. [restBetweenRoundsSeconds: 0 — remplacé le 10/12/2026.]
+      return { roundCount: 3, timeCapSeconds: null, buyIn: false, buyOut: false, withLoad: false };
     case "DEATH_BY":
       // Recette iPhone du 16/11/2026 (r16-deathby-depart, Hermann : « Un ou X mouvements : il ne doit pas y avoir de valeur par défaut dans
       // les cellules Départ et Incrément, uniquement un trait horizontal et un fond rouge ») : Départ et Incrément à renseigner.
       // [startRepetitions: 1, increment: 1 — remplacé le 16/11/2026.]
-      return { intervalSeconds: MINUTE, recoveryBetweenSeconds: MINUTE, withLoad: false, execution: "SEQUENCE" };
+      // D-675 : aucun repos par défaut. [recoveryBetweenSeconds: MINUTE — remplacé le 10/12/2026.]
+      return { intervalSeconds: MINUTE, withLoad: false, execution: "SEQUENCE" };
     case "STRENGTH":
       return { seriesCount: 3, repetitions: 15, withLoad: false, execution: "SEQUENCE" };
     case "SUPERSET":

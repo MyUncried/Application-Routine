@@ -477,10 +477,12 @@ describe("Formats à tableau — écran unique, sans questionnaire (décision de
     expect(shown("blockCount")).toBe("1");
     expect(screen.queryByTestId("format-row-restBetweenBlocksSeconds")).toBeNull();
     expect(screen.getByTestId("format-row-loopRestSeconds")).toHaveTextContent(new RegExp(`^${t.rows.loopRestSeconds}`));
-    expect(shown("loopRestSeconds")).toBe("0″");
+    // D-675 (Hermann, 10/12/2026) : pas de valeur par défaut pour les repos. [« 0″ » — remplacé.]
+    expect(shown("loopRestSeconds")).toBe("—");
     expect(screen.getByTestId("format-timeline-title")).toHaveTextContent(new RegExp(`^${t.timeline}$`));
     typeValue("blockCount", "3");
     expect(screen.getByTestId("format-row-restBetweenBlocksSeconds")).toHaveTextContent(new RegExp(`^${t.rows.restBetweenBlocksSeconds}`));
+    expect(shown("restBetweenBlocksSeconds")).toBe("—");
     // Constat h du 16/11/2026 : « Déroulé (3 fois) ».
     expect(screen.getByTestId("format-timeline-title")).toHaveTextContent(`${t.timeline} (3 fois)`);
     // Un seul mouvement, trois AMRAP : un Circuit de trois tours (Formats d'entraînement §3).

@@ -54,10 +54,14 @@ describe("valeurs initiales décidées (aucune valeur de maquette)", () => {
     expect(initialAnswers("TABATA")).toMatchObject({ seriesCount: 8, workSeconds: 20, pauseSeconds: 10 });
     expect(initialAnswers("INTERVALS_30_30")).toMatchObject({ seriesCount: 6, workSeconds: 30, pauseSeconds: 30 });
     expect(initialAnswers("EMOM")).toMatchObject({ seriesCount: 6, intervalSeconds: 60, execution: "EACH_INTERVAL" });
-    expect(initialAnswers("AMRAP")).toMatchObject({ durationSeconds: 720, blockCount: 1, restBetweenBlocksSeconds: 120, loopRestSeconds: 0, buyIn: false, increasingVolume: false });
+    expect(initialAnswers("AMRAP")).toMatchObject({ durationSeconds: 720, blockCount: 1, buyIn: false, increasingVolume: false });
+    // D-675 (Hermann, 10/12/2026) : « Pas de valeur par défaut pour les pauses et les repos » (paramètres globaux).
+    for (const key of ["TABATA", "EMOM", "DEATH_BY"] as const) expect(initialAnswers(key)).not.toHaveProperty("recoveryBetweenSeconds");
+    expect(initialAnswers("AMRAP")).not.toHaveProperty("restBetweenBlocksSeconds");
+    expect(initialAnswers("AMRAP")).not.toHaveProperty("loopRestSeconds");
     // MAJ 04/11 §6 quater bis : « Avec charge » désactivé par défaut.
     // Recette du 04/11/2026 : interrupteurs Buy-in et Buy-out du For time, désactivés par défaut.
-    expect(initialAnswers("FOR_TIME")).toEqual({ roundCount: 3, timeCapSeconds: null, restBetweenRoundsSeconds: 0, buyIn: false, buyOut: false, withLoad: false });
+    expect(initialAnswers("FOR_TIME")).toEqual({ roundCount: 3, timeCapSeconds: null, buyIn: false, buyOut: false, withLoad: false });
     // Recette du 16/11/2026 (r16-deathby-depart) : Départ et Incrément sans valeur par défaut. [1 et + 1 — remplacé.]
     expect(initialAnswers("DEATH_BY")).toMatchObject({ intervalSeconds: 60 });
     expect(initialAnswers("DEATH_BY")).not.toHaveProperty("startRepetitions");
@@ -89,7 +93,8 @@ describe("Tabata et 30/30 : Exercices standards (§9, FMT-10 à FMT-13)", () => 
   });
 
   it("À la suite : Circuit standard « groupées » à 1 tour (MAJ 04/11 §6 ter), récupération entre les mouvements (1 min) sur le premier : 8 min 50 s (A1) ; en alternance : Circuit standard 8 tours alternés, 8 min", () => {
-    const sequence = build("TABATA", answers, movementsOf("TABATA", answers, ["a", "b"]));
+    // D-675 : récupération entre les mouvements saisie (plus de valeur par défaut).
+    const sequence = build("TABATA", { ...answers, recoveryBetweenSeconds: 60 }, movementsOf("TABATA", answers, ["a", "b"]));
     expect(sequence.map((element) => element.kind)).toEqual(["CIRCUIT"]);
     const grouped = sequence[0]!.kind === "CIRCUIT" ? sequence[0]!.circuit : null;
     expect(grouped).toMatchObject({ nature: "TOURS", repeatCount: 1, originModel: "TABATA" });
@@ -129,7 +134,9 @@ describe("EMOM (§10, FMT-21) : 2 mouvements, 6 séries, 1 min", () => {
   });
 
   it("à la suite : 2 Exercices EMOM, récupération 1 min sur le premier : 13 min ; en alternance : Circuit standard 6 tours : 12 min", () => {
-    expect(seconds(build("EMOM", { ...answers, execution: "SEQUENCE" }, two()))).toBe(780);
+    // D-675 : récupération saisie ; sans valeur, aucune.
+    expect(seconds(build("EMOM", { ...answers, execution: "SEQUENCE", recoveryBetweenSeconds: 60 }, two()))).toBe(780);
+    expect(seconds(build("EMOM", { ...answers, execution: "SEQUENCE" }, two()))).toBe(720);
     const alternated = build("EMOM", { ...answers, execution: "ALTERNATED" }, two());
     expect(alternated[0]!.kind === "CIRCUIT" && alternated[0]!.circuit).toMatchObject({ nature: "SERIES", repeatCount: 6 });
     expect(alternated[0]!.kind === "CIRCUIT" && alternated[0]!.circuit).not.toHaveProperty("format");
@@ -193,7 +200,7 @@ describe("AMRAP (§1, §2, §2.1, §2.2)", () => {
   it("3 blocs de 12 min, repos 2 min : 40 min ; buy-in en premier, une fois, récupération 0 s ; repos de boucle sur le dernier membre seulement", () => {
     // Recette du 26/11/2026 (D-607, complément) : AMRAP toujours à volume croissant, incréments des exercices de la boucle renseignés (0) ;
     // le buy-in n'en a pas. [Sans incrément (volume non croissant) — remplacé.]
-    const changed: ModelAnswers = { ...withAnswer(answers, "blockCount", 3), buyIn: true, loopRestSeconds: 30, increasingVolume: true };
+    const changed: ModelAnswers = { ...withAnswer(answers, "blockCount", 3), restBetweenBlocksSeconds: 120, buyIn: true, loopRestSeconds: 30, increasingVolume: true };
     const movements = movementsOf("AMRAP", changed, ["in", "a", "b"]).map((item, index) =>
       index === 0 ? { ...item, buyIn: true as const } : { ...item, values: { ...item.values, increment: 0 } },
     );

@@ -3689,7 +3689,16 @@ Demande de Hermann du 10/12/2026 (« Ok, je veux maintenant reprendre chaque for
 Demande de Hermann du 10/12/2026 : « Tabata / HIIT / 30/30 : regarde Figma et la documentation, et mets à jour les paramètres globaux. » Écarts entre Figma (13703:24378, 13706:24547, 13705:24401) et la documentation, arbitrés par Hermann le 10/12/2026 : libellé « Figma : Pause… » ; « Figma : …après l’exercice » ; Durée totale « Retirer (Figma) » ; hauteur des lignes « Garder 35 ». Classe B.
 
 - **D-674.** Dans le Tabata, le 30/30 et le HIIT dépliés en place dans la Composition, les paramètres globaux sont, dans l’ordre : « Nombre de séries », « Exécution », « Pause entre les mouvements » (À la suite, à plusieurs mouvements ; c’est la récupération entre les mouvements de D-648 (2)), « Récupération après l’exercice » (récupération entre les blocs de D-648 (1)). Il n’y a pas de ligne « Durée totale » : la durée est dans l’en-tête de la carte. Les lignes gardent 31 + 2 + 2 (D-673).
-- Inchangés : la page du format et les autres formats ; les règles de durée et de récupération (D-648) ; les valeurs par défaut.
+- Inchangés : la page du format et les autres formats ; les règles de durée et de récupération (D-648) ; les valeurs par défaut. [Valeurs par défaut des repos remplacées le 10/12/2026 par D-675.]
 - Règle générale (Hermann, 10/12/2026 : « De manière générale respecte Figma pour la liste des champs, à retirer ou à conserver. ») : la liste des champs d’un écran (lignes affichées, retirées ou conservées) suit Figma ; un écart avec la documentation n’est plus soumis à arbitrage et la règle documentaire contraire est annotée comme remplacée.
 - [Remplace, pour ces trois formats dépliés : D-610 (1), « la Durée totale est la dernière ligne du cadre des paramètres » ; les libellés « Récupération entre les mouvements » et « Récupération » de D-648.]
 - État d’implémentation : rapport `.github/orchestration/reports/2026-12-10_TABATA-HIIT-3030-PARAMETRES-GLOBAUX.md`, branche `feat/formats-presentation-champs`.
+
+## Pauses et repos des paramètres globaux sans valeur par défaut (10/12/2026) — D-675
+
+Hermann, 10/12/2026 : « Pas de valeur par défaut pour les pauses et les repos » ; portée arbitrée : « Paramètres globaux seuls ». Classe B.
+
+- **D-675.** Dans tous les formats (page du format et format déplié de la Composition), les repos des paramètres globaux n’ont pas de valeur par défaut : ils affichent « — » tant qu’ils ne sont pas saisis, et une case vidée y revient. Lignes concernées : « Récupération entre les mouvements » / « Pause entre les mouvements » (Tabata, EMOM, Death by : 1′00″ jusqu’ici ; 30/30, HIIT, Renforcement, Progression, À l’échec : déjà sans valeur), « Repos entre les blocs » (AMRAP : 2′00″) et « Repos après chaque tour de boucle » (AMRAP : 0″), ainsi que la réponse « Repos entre les tours » du For time (0″, ligne non affichée). Sans valeur, aucun repos n’est joué ni compté.
+- Inchangés : la pause de chaque série dans les tableaux (Tabata 10″, 30/30 30″, HIIT 20″, pause reprise de l’exercice au Renforcement et à l’échec) ; la « Récupération après le tour » du Superset (récupération du dernier exercice, à renseigner si absente) ; la « Récupération » entre les blocs (D-648 (1)), déjà sans valeur.
+- [Remplace : les valeurs initiales correspondantes de `initialAnswers` (« Défauts validés ») ; CE-FMT AMRAP, « Repos après chaque tour de boucle » (0’’ par défaut).]
+- État d’implémentation : rapport `.github/orchestration/reports/2026-12-10_PAUSES-REPOS-SANS-DEFAUT.md`, branche `feat/formats-presentation-champs`.

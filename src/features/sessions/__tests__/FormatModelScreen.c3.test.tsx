@@ -600,9 +600,18 @@ describe("FormatModelScreen", () => {
     await openedFormat();
     await pick("Squ", "mv-squats");
     await pick("Fen", "mv-fentes");
+    // D-675 (Hermann, 10/12/2026) : pas de valeur par défaut pour les repos — « — », 8′00″ ; 1′00″ saisie : 8′50″.
+    expect(shown("recoveryBetweenSeconds")).toBe("—");
+    expect(screen.getByTestId("format-total")).toHaveTextContent("8′00″");
+    typeValue("recoveryBetweenSeconds", "100");
+    expect(shown("recoveryBetweenSeconds")).toBe("1′00″");
     expect(screen.getByTestId("format-total")).toHaveTextContent("8′50″");
     expect(screen.getByTestId("format-timeline-end")).toHaveTextContent("8′50″");
-    expect(shown("recoveryBetweenSeconds")).toBe("1′00″");
+    // Case vidée : retour à « — ».
+    fireEvent(screen.getByTestId("format-recoveryBetweenSeconds"), "focus");
+    fireEvent.changeText(screen.getByTestId("format-recoveryBetweenSeconds"), "");
+    fireEvent(screen.getByTestId("format-recoveryBetweenSeconds"), "blur");
+    expect(shown("recoveryBetweenSeconds")).toBe("—");
   });
 
   // [Remplacé le 15/11/2026 — décision de Hermann, registre ch07, « Formats à tableau — écran unique, sans redondance (15/11/2026) » :
