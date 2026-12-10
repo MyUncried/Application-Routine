@@ -97,3 +97,10 @@ Les chapitres 03, 04, 05, 06, 07, 08, 09, 10, 11, 12, 13, `DSF-PROGRAMMES-2026-1
 ## Commit final et état Git
 
 Voir le message de livraison (commit et PR vers `main`).
+
+## Complément du 10/12/2026 — arbitrages rendus (D-669)
+
+- Réponse de Hermann : toutes les recommandations acceptées ; P3, après explication, option A (pas dans le premier lot).
+- Enregistrement : D-669 dans le registre (D-669 était libre sur toutes les branches) ; ligne INDEX.
+- Propagation aux chapitres dépendants : avec la spécification des règles de calcul des repos et des phases (B03, B04), étape suivante.
+- Aucun test applicable.

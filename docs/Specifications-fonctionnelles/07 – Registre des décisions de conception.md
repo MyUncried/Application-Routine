@@ -3656,3 +3656,41 @@ Décisions de Hermann du 10/12/2026 : « Donc changer de palier au bout de N tra
 
 Classe B, cible de conception. Tranche les points « nombre de transitions par palier » et « fin du dernier palier » de D-629 (ORC-13 et ORC-09 du document indépendant). Pas de modification du code ni de Figma.
 
+
+### D-669 — Arbitrages de la revue indépendante du 10/12/2026 (programmes, phases, repos, paliers)
+
+Décisions de Hermann du 10/12/2026 : « Je suis ok avec toutes les recommandations. Sauf sur P3 : pourquoi non ? », puis, après explication, « A. » (P3 : pas dans le premier lot). Questions et recommandations : [revue indépendante](../../.github/orchestration/reports/2026-12-10_PROGRAMMES-PHASES-PALIERS-REVUE-INDEPENDANTE.md) § 6 et [liste unique](../../.github/orchestration/reports/2026-12-10_PROGRAMMES-CORRECTIONS-REVUE.md).
+
+**Dates et calendrier**
+
+- **A01 — Fin du programme** : la date de fin reste recalculable (Durée et Fin liées, D-633). Une échéance ferme doit être identifiée explicitement ; elle n'est jamais reportée silencieusement. Un dépassement est signalé (D-633). Le moyen de marquer une échéance ferme reste à concevoir, sans nouveau contrôle déduit des maquettes.
+- **A02 — Premier repos** : le premier repos commence à la fin du premier intervalle compté depuis le début du programme. Exemple : repos de 2 jours tous les 10 jours, programme commençant le 15/09 ; repos les 23 et 24/09, puis tous les 10 jours. La durée du repos est strictement inférieure à sa cadence. Le calcul s'arrête à la fin utile du programme.
+- **A03 — Repos inséré** : il se place à sa date de récurrence. Une règle explicite garantit l'alignement des phases et des périodes calendaires ; elle est à spécifier avec les exemples de la revue (C07). La règle du multiple de 7 jours en calendaire (D-632) est inchangée.
+- **A05 — Ajout de phase impossible** : si le programme est trop court pour créer deux phases de durée positive, l'ajout est désactivé avec une invitation à allonger le programme. Aucune phase de durée nulle.
+- **A06 — Calendaire, début en milieu de semaine** : le début reste libre ; la première période est partielle, comme la fraction finale. Aucun jour d'attente ni de repos n'est inventé.
+- **A07 — Brouillon et action immédiate** : « Terminer la phase » alors que l'écran contient des modifications non enregistrées demande d'abord Enregistrer ou Annuler. Aucune mutation partielle ni annulation trompeuse.
+
+**Paliers**
+
+- **A04 — Palier en durée pendant un repos** : avec un repos intégré, le temps du palier continue de s'écouler ; avec un repos inséré, il est suspendu. Un passage qui échoit pendant un repos s'applique à la reprise. Les compteurs de séances ne progressent pas pendant un repos. Plusieurs échéances dans un même repos ne sautent aucune prescription silencieusement.
+- **A08 — Retour arrière sur un palier (ORC-10)** : pas dans le premier lot.
+- **A09 — Natures et comptage** : la nature « après une durée » s'exprime en jours ou en semaines. La nature « après N » compte les créneaux complétés ; les créneaux partiels, arrêtés, manqués et supprimés ne comptent pas.
+- **A10 — Suppression des phases** : si des paliers passent « À la transition de phase », la suppression des phases (retour à « Sans phase ») convertit leur passage en Manuel, avec un message, comme au détachement (D-635). Les paliers et le palier en cours sont conservés ; l'historique est intact.
+- **P1 — Planification par palier (D-652, PR #464)** : retenue, mais dans un second lot. Le premier lot de paliers ne fait varier que les paramètres d'exécution.
+- **P2 — Contenu des paliers (PR #464)** : à garder tels quels :
+  - le référentiel des paramètres éligibles et exclus de D-666 ;
+  - la priorité des valeurs explicites du palier sur la référence, avec signalement des changements de référence (D-653) ;
+  - les flèches ▲ / ▼ (D-654).
+  Leur réintégration dans `main` se fait par la réconciliation de la PR #464, sans fusion telle quelle.
+- **P3 — Démarrage différé d'une routine** (à la fin d'une autre routine ou au passage de palier d'une autre) : pas dans le premier lot. Évolution identifiée, à concevoir plus tard (piste : routine « en attente » démarrée manuellement).
+
+**Bornage et suivi**
+
+- **A11 — D-635, points O1, O2, O3, O6** : les propositions de la matrice de bornage sont retenues :
+  - O1 : un programme raccourci demande une confirmation avec le nombre d'occurrences retirées, ou l'annulation ;
+  - O2 : les dates sont bornées par le programme dans l'éditeur de planification ;
+  - O3 : une collision est la même séance de référence le même jour ;
+  - O6 : libellés « Ajuster les dates » / « Annuler ».
+- **A12 — Compteur « réalisées »** : reprendre la convention existante de l'Agenda (RM-276) ; à défaut, seules les séances complétées comptent.
+
+Classe B, cible de conception. Pas de modification du code ni de Figma. Restent à faire : spécifier les règles de calcul des repos et des phases (B03, B04 de la revue), puis réconcilier la PR #464 et mettre à jour le plan.

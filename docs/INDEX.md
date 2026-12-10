@@ -200,3 +200,5 @@ La v1.3 du 10/12/2026 (p. 24–25) intègre D-633 : écran du programme en plein
 D-635 (10/12/2026) : [bornage des routines d'un programme](KODJO-Programme-bornage-routines-2026-12-10.md) — règles, matrice B01 à B24, dispositions remplacées, impacts Figma, points à arbitrer.
 
 D-668 (10/12/2026) : passage « À la transition de phase » à chaque transition, sans valeur N ; dernier palier conservé jusqu'à la fin de la routine.
+
+D-669 (10/12/2026) : arbitrages de la revue indépendante (A01 à A12, P1 à P3) : fin recalculable et échéance ferme explicite ; premier repos à la fin du premier intervalle ; période calendaire partielle permise ; « Terminer la phase » demande d'enregistrer d'abord ; palier en durée suspendu pendant un repos inséré ; comptage des créneaux complétés ; planification par palier et démarrage différé reportés.
