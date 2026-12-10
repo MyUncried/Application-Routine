@@ -1,5 +1,5 @@
 import { afterAll, beforeAll, beforeEach, describe, expect, it, jest } from "@jest/globals";
-import { act, fireEvent, render, screen } from "@testing-library/react-native";
+import { act, fireEvent, render, screen, within } from "@testing-library/react-native";
 import { useLayoutEffect, useMemo, useState, type ReactNode } from "react";
 import { Platform, StyleSheet, TextInput } from "react-native";
 
@@ -171,7 +171,8 @@ describe("Mouvements des formats — bloc déplié : lignes affichées, Charge a
     expect(lines.indexOf("Charge")).toBeLessThan(lines.indexOf("Autres paramètres"));
     // Recette iPhone du 10/12/2026 (Hermann : « Mettre la ligne de séparation sous la ligne charge ») : Tabata, 30/30, HIIT.
     const divider = screen.UNSAFE_queryAllByProps({ testID: "execution-sheet-frame-advanced-divider" }).length > 0;
-    expect(divider).toBe(key === "TABATA" || key === "INTERVALS_30_30" || key === "HIIT");
+    // Étendu le même jour à tous les formats (Hermann : « s'il manque une barre de séparation horizontale après Charge […], la rajouter »).
+    expect(divider).toBe(true);
     // Paramètres avancés dépliés : leurs lignes, en retrait, sous la ligne « Paramètres avancés ».
     fireEvent.press(screen.UNSAFE_getAllByProps({ testID: "execution-sheet-advanced-disclosure" })[0]!);
     await act(async () => undefined);
@@ -277,5 +278,24 @@ describe("Recette iPhone du 10/12/2026 — charge saisie sur la carte du mouveme
     expect(screen.queryByTestId("execution-sheet-load-input", hidden)).toBeNull();
     expect(focus).toHaveBeenCalled();
     focus.mockRestore();
+  });
+});
+
+describe("For time déplié — tableau des séries de l'exercice libre (Hermann, 10/12/2026)", () => {
+  // « séries variables : mettre le tableau au format d'exercice libre ; séries identiques : mettre un tableau au format d'exercice libre ».
+  it("Variables : lignes « Série n », « + Ajouter une série », Pause en tiret ; Identiques : tableau d'une ligne (Nb séries, objectif, charge, Pause en tiret)", async () => {
+    await openFormat("FOR_TIME");
+    fireEvent.press(screen.queryAllByTestId(/-name-open$/, hidden)[0]!);
+    await act(async () => undefined);
+    const inline = screen.getByTestId("format-inline", hidden);
+    expect(within(inline).getByText("Série 1", hidden)).toBeTruthy();
+    expect(within(inline).getByTestId("execution-sheet-add-series", hidden)).toBeTruthy();
+    expect(within(inline).getByTestId("execution-sheet-table-row-1-pause-unset", hidden)).toBeTruthy();
+    fireEvent.press(screen.UNSAFE_getAllByProps({ testID: "execution-sheet-series-type-control-UNIFORM" })[0]!);
+    await act(async () => undefined);
+    await act(async () => undefined);
+    expect(within(inline).getByTestId("execution-sheet-uniform-header-count", hidden)).toBeTruthy();
+    expect(within(inline).getByTestId("execution-sheet-pause-unset", hidden)).toBeTruthy();
+    expect(within(inline).getByTestId("execution-sheet-uniform-load", hidden).props.children).toBe("20 kg");
   });
 });
