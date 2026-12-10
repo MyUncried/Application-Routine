@@ -15,6 +15,8 @@ export function installDevSoundDiagnosticMenu(): void {
     void devMenu
       .registerDevMenuItems([
         { name: "Diagnostic des sons (K1 à K6)", callback: () => router.push("/diagnostic-sons"), shouldCollapse: true },
+        // Prototype e4 (spike, 09/12/2026) : le lien routine-bmad:// n’est pas reconnu sous la variante de développement.
+        { name: "Prototype déplacement (e4)", callback: () => router.push("/diagnostic-deplacement"), shouldCollapse: true },
         // Lot « Format objet », étape 2 (02/12/2026) : copie de la base pour valider la migration 046 hors appareil.
         { name: "Exporter la base", callback: runDatabaseExport, shouldCollapse: true },
       ])

@@ -50,3 +50,10 @@ Dans Routine BMAD, comparer le lâcher en A, B1 et B2 :
 - Fichiers ajoutés : `app/diagnostic-deplacement.tsx`, `src/features/diagnostics/ShiftPrototypeScreen.tsx`, `src/features/diagnostics/__tests__/ShiftPrototypeScreen.test.tsx`, ce rapport.
 - Commit du prototype : `df233300a`. Le commit de ce rapport le suit sur la même branche, poussée.
 - Synchronisation code / documentation : classe D (écran technique, sans effet sur le produit).
+
+## Addendum du 10/12/2026 — accès à l'écran sur iPhone
+
+- Constat de Hermann : `routine-bmad://diagnostic-deplacement` ouvert depuis Safari affiche « écran introuvable ».
+- Vérifié : le bundle servi par Metro 8083 contient bien la route (`diagnostic-deplacement.tsx`, `ShiftPrototypeScreen`) et l'iPhone est connecté à 8083.
+- Cause plausible (non démontrée sur appareil) : Metro 8083 tourne avec `APP_VARIANT=development` (obligatoire avec la jonction node_modules) ; le schéma de lien de cette variante n'est pas `routine-bmad`, donc le lien n'est pas reconnu par le routeur.
+- Correctif (branche du prototype seulement) : entrée « Prototype déplacement (e4) » dans le menu développeur (`src/shared/utils/devSoundDiagnosticMenu.ts`), comme le diagnostic des sons. Lint OK ; aucun test ajouté (menu de développement).
