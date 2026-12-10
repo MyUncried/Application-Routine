@@ -51,16 +51,29 @@ describe("charges des tableaux à une ligne par mouvement (c-tabata-recap, 08/11
     expect(onChange).toHaveBeenLastCalledWith(1, expect.objectContaining({ loadOn: false, loadKg: 12 }));
   });
 
-  it("Suivant : Objectif → Pause → Charge → ligne suivante ; seule une charge affichée (« +kg ») est parcourue (Tabata, Death by, AMRAP)", () => {
+  // [« Objectif → Pause → Charge → ligne suivante » — remplacé le 10/12/2026 (Hermann : « Tu peux déjà aligner tous les formats avec les
+  // changements suivants : […] Clavier ») : colonne par colonne, comme l'exercice libre (D-633 (2)).]
+  it("Suivant : colonne Objectif, puis Pause, puis Charge (toutes les lignes) ; seule une charge affichée (« +kg ») est parcourue (Tabata, Death by, AMRAP)", () => {
     const two = [movement("a", { mode: "DURATION", repetitions: 20, loadOn: true }), movement("b", { mode: "DURATION", repetitions: 20, loadOn: true })];
-    expect(tableCellOrder("TABATA", two, { withLoad: true })).toEqual(["obj-0", "pause-0", "load-0", "obj-1", "pause-1", "load-1"].map((key) => `${key}-0`));
-    expect(tableCellOrder("DEATH_BY", two, { withLoad: true })).toEqual(["start-0", "sinc-0", "load-0", "start-1", "sinc-1", "load-1"].map((key) => `${key}-0`));
-    expect(tableCellOrder("AMRAP", two, { withLoad: true })).toEqual(["obj-0", "load-0", "obj-1", "load-1"].map((key) => `${key}-0`));
+    expect(tableCellOrder("TABATA", two, { withLoad: true })).toEqual(["obj-0", "obj-1", "pause-0", "pause-1", "load-0", "load-1"].map((key) => `${key}-0`));
+    expect(tableCellOrder("DEATH_BY", two, { withLoad: true })).toEqual(["start-0", "start-1", "sinc-0", "sinc-1", "load-0", "load-1"].map((key) => `${key}-0`));
+    expect(tableCellOrder("AMRAP", two, { withLoad: true })).toEqual(["obj-0", "obj-1", "load-0", "load-1"].map((key) => `${key}-0`));
     const unloaded = [movement("a", { mode: "DURATION", repetitions: 20 }), movement("b", { mode: "DURATION", repetitions: 20, loadOn: true })];
-    expect(tableCellOrder("TABATA", unloaded, { withLoad: true })).toEqual(["obj-0", "pause-0", "obj-1", "pause-1", "load-1"].map((key) => `${key}-0`));
-    expect(tableCellOrder("DEATH_BY", unloaded, { withLoad: true })).toEqual(["start-0", "sinc-0", "start-1", "sinc-1", "load-1"].map((key) => `${key}-0`));
+    expect(tableCellOrder("TABATA", unloaded, { withLoad: true })).toEqual(["obj-0", "obj-1", "pause-0", "pause-1", "load-1"].map((key) => `${key}-0`));
+    expect(tableCellOrder("DEATH_BY", unloaded, { withLoad: true })).toEqual(["start-0", "start-1", "sinc-0", "sinc-1", "load-1"].map((key) => `${key}-0`));
     // Sans « Avec charge » : pas de case de charge.
-    expect(tableCellOrder("TABATA", two, { withLoad: false })).toEqual(["obj-0", "pause-0", "obj-1", "pause-1"].map((key) => `${key}-0`));
+    expect(tableCellOrder("TABATA", two, { withLoad: false })).toEqual(["obj-0", "obj-1", "pause-0", "pause-1"].map((key) => `${key}-0`));
+  });
+
+  it("Hermann, 10/12/2026 (Clavier) : tableau des séries parcouru série par série (objectifs, puis charges) ; blocs parcourus l'un après l'autre", () => {
+    const two = [movement("a", { mode: "REPETITIONS", repetitions: 10, loadOn: true }), movement("b", { mode: "REPETITIONS", repetitions: 10, loadOn: true })];
+    expect(tableCellOrder("EMOM", two, { withLoad: true, seriesCount: 2 })).toEqual([
+      "obj-0-0", "obj-1-0", "load-0-0", "load-1-0",
+      "obj-0-1", "obj-1-1", "load-0-1", "load-1-1",
+    ]);
+    // AMRAP : le bloc Buy-in (affiché en premier) est parcouru avant la boucle, quelle que soit la place du mouvement dans la liste.
+    const loopFirst: ModelMovement[] = [movement("loop", { mode: "REPETITIONS", repetitions: 10 }), { ...movement("in", { mode: "REPETITIONS", repetitions: 5 }), buyIn: true as const }];
+    expect(tableCellOrder("AMRAP", loopFirst, {})).toEqual(["obj-1-0", "obj-0-0"]);
   });
 });
 

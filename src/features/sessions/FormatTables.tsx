@@ -198,9 +198,24 @@ export function hasSummaryTable(model: FormatModelKey, movements: readonly Model
  * Ordre de Suivant (MAJ 04/11 §6 quater bis) : Progression et For time, objectif S1 → Sn (ou Tour 1 → n), puis
  * charges, puis ligne suivante ; AMRAP, Objectif → Par tour → Charge ; EMOM, Objectif → Charge → + / série ; Death
  * by, Départ → Incrément. Les cases grisées sont sautées.
+ *
+ * Hermann, 10/12/2026 (« Tu peux déjà aligner tous les formats avec les changements suivants : […] Clavier ») : comme l'exercice libre
+ * (D-633 (2)), Précédent / Suivant parcourent toute une colonne (toutes les lignes du tableau), puis la colonne suivante ; chaque bloc
+ * (Buy-in, En boucle, Buy-out) est parcouru en entier avant le suivant. Colonnes des tableaux à une ligne par mouvement : Séries,
+ * Objectif (Départ), Pause (Incrément, Par tour), puis Charge ; tableaux des séries : pour chaque série, les objectifs, puis les charges.
+ * [Ordre ligne par ligne (chaque ligne en entier, puis la suivante) — remplacé.]
  */
 export function tableCellOrder(model: FormatModelKey, movements: readonly ModelMovement[], answers: ModelAnswers): string[] {
-  const order: string[] = [];
+  const cells: { readonly key: string; readonly group: number; readonly column: number; readonly row: number }[] = [];
+  /** Bloc d'une ligne, dans l'ordre d'affichage (AMRAP : Buy-in, En boucle ; For time : Buy-in, En boucle, Buy-out). */
+  const groupOf = (item: ModelMovement): number => {
+    if (model === "AMRAP") return item.buyIn === true ? 0 : 1;
+    if (model === "FOR_TIME") {
+      const role = movementRole(item);
+      return role === "BUY_IN" ? 0 : role === "BUY_OUT" ? 2 : 1;
+    }
+    return 0;
+  };
   // Complément du 5 novembre 2026 (Hermann), §16 : seules les charges appliquées au mouvement (« (+ kg) ») sont des cases à parcourir —
   // tableau des séries (For time, Progression, EMOM, Superset).
   const charged = (values: MovementValues) => answers.withLoad === true && values.loadOn === true;
@@ -213,24 +228,29 @@ export function tableCellOrder(model: FormatModelKey, movements: readonly ModelM
   // Pause > Charge conservé). [Case de charge toujours parcourue avec « Avec charge » — remplacé le 08/11/2026.]
   movements.forEach((item, row) => {
     const values = item.values;
+    const group = groupOf(item);
+    const push = (key: string, column: number) => cells.push({ key, group, column, row });
     switch (model) {
       case "AMRAP": {
         const tour = movementRole(item) === "TOUR";
         // Unité à choisir (`UNIT_CHOICE_AT_ADD`) : cases désactivées tant que l'unité n'est pas choisie — sautées.
         if (values.mode === undefined && UNIT_CHOICE_AT_ADD.has(model)) {
-          if (charged(values)) order.push(cellKey("load", row));
+          if (charged(values)) push(cellKey("load", row), 2);
           return;
         }
         if (values.max !== true) {
-          order.push(cellKey("obj", row));
-          if (answers.increasingVolume === true && tour) order.push(cellKey("inc", row));
+          push(cellKey("obj", row), 0);
+          if (answers.increasingVolume === true && tour) push(cellKey("inc", row), 1);
         }
-        if (charged(values)) order.push(cellKey("load", row));
+        if (charged(values)) push(cellKey("load", row), 2);
         return;
       }
       case "DEATH_BY":
-        if (movements.length > 1) order.push(cellKey("start", row), cellKey("sinc", row));
-        if (movements.length > 1 && charged(values)) order.push(cellKey("load", row));
+        if (movements.length > 1) {
+          push(cellKey("start", row), 0);
+          push(cellKey("sinc", row), 1);
+        }
+        if (movements.length > 1 && charged(values)) push(cellKey("load", row), 2);
         return;
       case "TABATA":
       case "INTERVALS_30_30":
@@ -240,10 +260,10 @@ export function tableCellOrder(model: FormatModelKey, movements: readonly ModelM
         // Formats à tableau, écran unique (15/11/2026) : tableau dès un mouvement. [À partir de deux mouvements — remplacé.]
         // Renforcement (recette du 26/11/2026 après-midi) : la colonne « Séries » vient en premier.
         // À l'échec : même colonne en premier (recette du 29/11/2026, lot 24, constat b).
-        if (model === "STRENGTH" || model === "UNTIL_FAILURE") order.push(cellKey("ser", row));
-        if (model !== "UNTIL_FAILURE") order.push(cellKey("obj", row));
-        order.push(cellKey("pause", row));
-        if (charged(values)) order.push(cellKey("load", row));
+        if (model === "STRENGTH" || model === "UNTIL_FAILURE") push(cellKey("ser", row), 0);
+        if (model !== "UNTIL_FAILURE") push(cellKey("obj", row), 1);
+        push(cellKey("pause", row), 2);
+        if (charged(values)) push(cellKey("load", row), 3);
         return;
       case "EMOM":
       case "SUPERSET":
@@ -254,15 +274,16 @@ export function tableCellOrder(model: FormatModelKey, movements: readonly ModelM
           // Règles de Hermann du 14/11/2026 (For time, FT-4) : buy-in et buy-out, leurs propres séries. [Une case — remplacé.]
           model === "FOR_TIME" ? forTimeSeriesCount(answers, item) : model === "SUPERSET" ? (answers.roundCount ?? 1) : (answers.seriesCount ?? 1);
         // For time sans questionnaire (15/11/2026) : cases désactivées tant que l'unité n'est pas choisie — sautées.
-        if ((model !== "FOR_TIME" && !UNIT_CHOICE_AT_ADD.has(model)) || values.mode !== undefined) for (let column = 0; column < count; column += 1) order.push(cellKey("obj", row, column));
-        if (charged(values)) for (let column = 0; column < count; column += 1) order.push(cellKey("load", row, column));
+        if ((model !== "FOR_TIME" && !UNIT_CHOICE_AT_ADD.has(model)) || values.mode !== undefined) for (let column = 0; column < count; column += 1) push(cellKey("obj", row, column), 2 * column);
+        if (charged(values)) for (let column = 0; column < count; column += 1) push(cellKey("load", row, column), 2 * column + 1);
         return;
       }
       default:
         return;
     }
   });
-  return order;
+  // Tri stable : bloc, colonne, puis ligne.
+  return [...cells].sort((a, b) => a.group - b.group || a.column - b.column || a.row - b.row).map((cell) => cell.key);
 }
 
 /**

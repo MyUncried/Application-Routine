@@ -436,13 +436,22 @@ function Panel({
 const SummaryRowsContext = createContext<boolean | "forTime">(false);
 /** For time (Figma `12341:27052`) : lignes de 31, séparateur compris. */
 const FOR_TIME_ROW_HEIGHT = 31;
+/**
+ * Hermann, 10/12/2026 (« Tu peux déjà aligner tous les formats avec les changements suivants : Lignes, […] ») : format déplié en place —
+ * lignes des paramètres du format agrandies de 2 en haut et en bas, comme celles de l'exercice libre déplié (recette du 08/12/2026 :
+ * « +2 en haut et en bas de chaque ligne, sur la hauteur existante »). Page du format : inchangée.
+ */
+const INLINE_ROW_EXTRA = 2;
+const InlineRowsContext = createContext(false);
 const SUMMARY_ROW_HEIGHT = 40;
 
 function Row({ label, children, last = false, testID }: { label: string; children: React.ReactNode; last?: boolean; testID?: string }) {
   const summary = useContext(SummaryRowsContext);
+  const inlineRows = useContext(InlineRowsContext);
+  const extra = summary === "forTime" && inlineRows ? { minHeight: FOR_TIME_ROW_HEIGHT + 2 * INLINE_ROW_EXTRA, height: FOR_TIME_ROW_HEIGHT + 2 * INLINE_ROW_EXTRA } : null;
   return (
     <View
-      style={summary === "forTime" ? [styles.row, styles.forTimeRow] : summary ? [styles.row, styles.summaryRow] : [styles.row, last ? null : styles.rowSeparated]}
+      style={summary === "forTime" ? [styles.row, styles.forTimeRow, extra] : summary ? [styles.row, styles.summaryRow] : [styles.row, last ? null : styles.rowSeparated]}
       testID={testID}
     >
       <Text style={styles.rowLabel}>{label}</Text>
@@ -2281,6 +2290,7 @@ export function FormatModelScreen({ stage: initialStage, model: chosenModel, onC
         {parametersEmpty ? null : (
         // Hermann, 03/12/2026 (affichage) : « La couleur de fond de la zone des paramètres globaux du format doit être celle du format »
         // — format déplié en place : fond `formatModelColors(model).background` (page du format inchangée).
+        <InlineRowsContext.Provider value={inline !== undefined}>
         <Panel
           testID="format-parameters"
           summary={stage === "summary"}
@@ -2294,6 +2304,7 @@ export function FormatModelScreen({ stage: initialStage, model: chosenModel, onC
           {progressionTail()}
           {blockRecoveryRow}
         </Panel>
+        </InlineRowsContext.Provider>
         )}
         {/* Hermann, 03/12/2026 (affichage, capture du Figma) : « Le cadre du tableau des mouvements doit avoir un liseré, sans changer le
             positionnement du contenu du tableau des mouvements, les bords gauche et droit du tableau sont entre les bords du cadre du

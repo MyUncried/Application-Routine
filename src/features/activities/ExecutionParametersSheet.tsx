@@ -990,6 +990,11 @@ export function ExecutionParametersSheet({
   // pour l'exercice libre ; feuille et formats inchangés.]
   // Exercice libre déplié : en place, hors format (ni départ rapide, ni porteur).
   const advancedInline = inlineMode && (freeFormat || (quickFormatName === undefined && format === undefined));
+  // Hermann, 10/12/2026 (« Tu peux déjà aligner tous les formats avec les changements suivants : Lignes, Paramètres avancés, Tiroirs,
+  // Clavier ») : en place — exercice libre déplié et mouvements d'un format déplié — lignes (+2 en haut et en bas), « Paramètres avancés »
+  // repliable en tiroir, lignes en retrait. Géométrie et comportement des tableaux des séries : exercice libre seul (`advancedInline`),
+  // traités format par format (points de Hermann à venir).
+  const alignedInline = inlineMode;
   const [advancedOpen, setAdvancedOpen] = useState(false);
   const advancedLayoutFollow = useDrawerLayoutFollow();
   const toggleAdvanced = () => {
@@ -1007,7 +1012,7 @@ export function ExecutionParametersSheet({
   /**
    * Recette iPhone du 08/12/2026 (Hermann : « La même animation doit être appliquée pour les mouvements suivants : […] Déploiement et
    * repli des paramètres avancés […] ») : exercice libre déplié — paramètres avancés en tiroir, comme la carte dépliée. [Lignes posées et
-   * retirées d'un coup — remplacé.] Hors exercice libre déplié : toujours affichés, sans tiroir (inchangé).
+   * retirées d'un coup — remplacé.] [Hors exercice libre déplié : toujours affichés, sans tiroir (inchangé) — remplacé le 10/12/2026 (D-673) : mouvements des formats dépliés compris ; feuille et page inchangées.]
    * Recette iPhone du 08/12/2026 (Hermann : « Paramètres avancés : ok pour le repli, pas pour le déploiement », vidéo
    * `ScreenRecording_12-08-2026_18-19-45`) : avec le tiroir de la carte (`DrawerReveal`, hauteur changée à chaque image), le cadre de
    * la carte s'allongeait d'avance, vide, et le contenu le rejoignait ensuite. Tiroir de la feuille (`SheetMotionView drawer`), comme les
@@ -1016,7 +1021,7 @@ export function ExecutionParametersSheet({
   // [Retour de Hermann du même jour : « le retrait a été changé et n'est plus correct (il faut remettre le retrait comme avant, c'était
   // bien) » — `SheetMotionView drawer` retiré, tiroir de la carte (`DrawerReveal`) rétabli.]
   const advancedDrawer = (content: ReactNode): ReactNode =>
-    advancedInline ? (
+    alignedInline ? (
       <DrawerMotionContext.Provider value={reportAdvancedMotion}>
       <DrawerReveal open={advancedOpen} flowOpening testID="execution-sheet-advanced-drawer">
         {/* Recette iPhone du 08/12/2026 (Hermann : « chaque ligne semble se dévoiler de haut en bas [corrigé par Hermann ; « de bas en haut » au premier message] indépendamment sur sa ligne, mais elles
@@ -3819,7 +3824,7 @@ export function ExecutionParametersSheet({
       {/* D-608 (D-573 point 5) : exercice libre — la Cadence est dans le dernier cadre. */}
       {freeFormat ? null : (
       // Point C du 26/11/2026 : plus de champ révélé sous la ligne (`below`, `execution-sheet-beep-motion`) — saisie dans l'option Autre.
-      <Row indentMark={advancedInline} label={t.cadence} testID="execution-sheet-row-beep">
+      <Row indentMark={alignedInline} label={t.cadence} testID="execution-sheet-row-beep">
         {cadenceControl}
       </Row>
       )}
@@ -4257,10 +4262,10 @@ export function ExecutionParametersSheet({
           testID="execution-sheet"
         >
           <SheetMotionProvider reduceMotion={reduceMotion}>
-            <DrawerFollowContext.Provider value={advancedInline ? advancedLayoutFollow.active : undefined}>
+            <DrawerFollowContext.Provider value={alignedInline ? advancedLayoutFollow.active : undefined}>
             <SheetMotionView
               appear={false}
-              followDrawer={advancedInline ? advancedLayoutFollow.active : undefined}
+              followDrawer={alignedInline ? advancedLayoutFollow.active : undefined}
               // Point B du 26/11/2026 : place libre au-dessus de la feuille, limite de sa remontée avec le clavier.
               {...(pageMode
                 ? {}
@@ -4349,13 +4354,13 @@ export function ExecutionParametersSheet({
               <SheetMotionScrollView
                 ref={bodyRef}
                 // Essai du 09/12/2026 : surface et corps suivent le même garde ; leurs transitions habituelles restent actives au repos.
-                followDrawer={advancedInline ? advancedLayoutFollow.active : undefined}
-                transition={advancedInline || (!inlineMode && advancedStill)}
+                followDrawer={alignedInline ? advancedLayoutFollow.active : undefined}
+                transition={alignedInline || (!inlineMode && advancedStill)}
                 style={pageMode ? [styles.body, styles.pageBody] : styles.body}
                 // Recette iPhone du 26/11/2026 (après-midi), point A, Hermann : « La hauteur de la modale s'adapte au contenu : aucun espace
                 // superflu entre le dernier cadre et le bord de l'écran. » — modale : sous le dernier cadre, l'écart entre deux cadres
                 // (puis la zone de l'indicateur d'accueil). [Marge basse de 24 — remplacée pour la modale ; page inchangée.]
-                contentContainerStyle={inlineMode ? [styles.bodyContent, styles.inlineBodyContent, formatLook ? styles.inlineBodyFormatLook : null, frameless ? styles.inlineBodyFrameless : null, advancedInline ? styles.inlineBodyAdvanced : null] : pageMode ? styles.bodyContent : [styles.bodyContent, styles.bodyContentModal]}
+                contentContainerStyle={inlineMode ? [styles.bodyContent, styles.inlineBodyContent, formatLook ? styles.inlineBodyFormatLook : null, frameless ? styles.inlineBodyFrameless : null, alignedInline ? styles.inlineBodyAdvanced : null] : pageMode ? styles.bodyContent : [styles.bodyContent, styles.bodyContentModal]}
                 keyboardShouldPersistTaps="handled"
                 // PRE-5 story 2.2 (FR-24, AD-26) : course de défilement sous le clavier (prop
                 // standard iOS) et offset suivi pour ramener la ligne active au-dessus du clavier.
@@ -4395,7 +4400,7 @@ export function ExecutionParametersSheet({
                     Non accessible : n'altère pas le parcours VoiceOver des lignes. */}
                 <FreeLayoutContext.Provider value={freeFormat}>
                 <CompactRowsContext.Provider value={frameless}>
-                <RowExtraPaddingContext.Provider value={advancedInline ? 2 : 0}>
+                <RowExtraPaddingContext.Provider value={alignedInline ? 2 : 0}>
                 <InlineSegmentedSizeContext.Provider value={frameless ? COMPACT_SEGMENTED_SIZE : null}>
                 {/* Point B du 26/11/2026 : champ actif agrandi dans la modale. Recette iPhone du 27/11/2026 (matin), Hermann :
                     « Exercice libre, modale paramètres d'exécution : le focus sur les champs ne respecte pas ce format » — aussi dans
@@ -4480,7 +4485,7 @@ export function ExecutionParametersSheet({
                 >
                   {frameDivider("execution")}
                   {/* Recette du 08/12/2026 (Hermann : « ajoute 2px au dessus de la ligne des modes »). */}
-                  <Row topSpace={advancedInline ? 2 : 0} label={t.mode} testID="execution-sheet-row-mode">
+                  <Row topSpace={alignedInline ? 2 : 0} label={t.mode} testID="execution-sheet-row-mode">
                     {modeControl}
                   </Row>
                   {/* Recette du 30/11/2026 (constat G) : À l'échec — Nombre de séries sous Mode. */}
@@ -4875,13 +4880,13 @@ export function ExecutionParametersSheet({
                 </SheetMotionView>
 
                 {/* Audit Figma du 07/12/2026 (exercice libre déplié 13531:24738 / 13543:24368 / 13574:24318 ; D-627) : Récupération juste sous le tableau, puis la ligne « Paramètres avancés ». */}
-                {advancedInline && recoveryShown ? (
+                {alignedInline && recoveryShown ? (
                   <SheetMotionView appear={false} style={frameStyle("recovery")} testID="execution-sheet-frame-recovery">
                     {frameDivider("recovery")}
                     {recoveryRow}
                   </SheetMotionView>
                 ) : null}
-                {advancedInline ? (
+                {alignedInline ? (
                   <View style={frameStyle("sides")} testID="execution-sheet-frame-advanced">
                     {/* Recette iPhone du 07/12/2026 (Hermann : « remettre la ligne de séparation entre Récupération et Paramètres avancés »). */}
                     {recoveryShown ? <Separator testID="execution-sheet-frame-advanced-divider" /> : null}
@@ -4925,7 +4930,7 @@ export function ExecutionParametersSheet({
                 {advancedDrawer(
                 // Recette iPhone du 07/12/2026 (Hermann : « indenter De chaque côté et Cadence » ; « indenter "Pause entre les côtés" ») :
                 // exercice libre déplié — lignes des paramètres avancés en retrait de 12, Pause entre les côtés de 24.
-                indentWrap(advancedInline, <>
+                indentWrap(alignedInline, <>
                 {/* Cadre Côtés : Changement de côté (portant l'Enchainement, RC-6), Pause entre
                     les côtés. PRE-5 story 2.5 (AC1, AC2 ; Figma `9230:19534`) : lignes non
                     indentées (marge 12, comme le cadre Séries), libellés Regular 12, lignes de 44. */}
@@ -4937,7 +4942,7 @@ export function ExecutionParametersSheet({
                 >
                   {frameDivider("sides")}
                   <Row
-                    indentMark={advancedInline}
+                    indentMark={alignedInline}
                     label={t.sideModeRow}
                     // PRE-7 B.3 (B5) : repère du déroulant de l'Enchainement, relatif au cadre Côtés.
                     onLayout={(event) => {
@@ -4959,9 +4964,9 @@ export function ExecutionParametersSheet({
                           effective « Un côté après l’autre » à N = 1 est inchangée (FR-12-04).
                           Le stepper du nombre de séries n'en est pas modifié (NR Δ38). */}
                       <Separator />
-                      {indentWrap(advancedInline, <>
+                      {indentWrap(alignedInline, <>
                       <Row
-                        indentMark={advancedInline}
+                        indentMark={alignedInline}
                         label={t.sideRecovery}
                         longLabel
                         selected={isOpen(scalarSurface("sideRecovery"))}
@@ -4988,7 +4993,8 @@ export function ExecutionParametersSheet({
                     <>
                       <Separator />
                       {/* Point C du 26/11/2026 : saisie de la Cadence dans l'option Autre (plus de champ révélé sous la ligne). */}
-                      <Row label={t.cadence} testID="execution-sheet-row-beep">
+                      {/* Hermann, 10/12/2026 (formats alignés : Paramètres avancés) : format à départ rapide déplié — Cadence en retrait. */}
+                      <Row indentMark={alignedInline && !freeFormat} label={t.cadence} testID="execution-sheet-row-beep">
                         {cadenceControl}
                       </Row>
                     </>
@@ -5007,7 +5013,7 @@ export function ExecutionParametersSheet({
                     la ligne sur iOS, en ligne ailleurs, comme Durée de l'exercice). Exercice de
                     Séance seulement. `revealSignals` défile jusqu'au bas du contenu : ce cadre suit
                     Cadence et durée, dont Compte à rebours et Fin restent au-dessus de lui. */}
-                {recoveryShown && !advancedInline ? (
+                {recoveryShown && !alignedInline ? (
                   <SheetMotionView
                     appear={false}
                     onLayout={trackFrame("recovery")}

@@ -1,7 +1,7 @@
 import { afterAll, beforeAll, beforeEach, describe, expect, it, jest } from "@jest/globals";
 import { act, fireEvent, render, screen } from "@testing-library/react-native";
 import { useLayoutEffect, useMemo, useState, type ReactNode } from "react";
-import { Platform } from "react-native";
+import { Platform, StyleSheet } from "react-native";
 
 import { durationParameters } from "@/domain/activities/testing/executionParametersFixtures";
 import { appendModelToDraft, buildModelElements, initialAnswers, initialMovementValues, type FormatModelKey } from "@/domain/sessions/formatModels";
@@ -148,23 +148,33 @@ beforeAll(() => {
 afterAll(() => undefined);
 
 describe("Mouvements des formats — bloc déplié : lignes affichées, Charge avant « De chaque côté » (D-633)", () => {
-  it.each<[FormatModelKey, readonly string[]]>([
-    ["AMRAP", ["Mode", "Condition d’arrêt", "Rôle", "Nombre de répétitions", "Incrément par tour", "Charge", "De chaque côté"]],
-    ["FOR_TIME", ["Mode", "Rôle", "Séries", "Charge", "De chaque côté"]],
-    ["EMOM", ["Mode", "Condition d’arrêt", "Charge", "De chaque côté"]],
-    ["DEATH_BY", ["Mode", "Condition d’arrêt", "Nombre de répétitions", "Incrément par intervalle", "Intervalle", "Charge", "De chaque côté"]],
-    ["TABATA", ["Objectif de répétitions", "Charge", "De chaque côté", "Cadence"]],
-    ["INTERVALS_30_30", ["Objectif de répétitions", "Charge", "De chaque côté", "Cadence"]],
-    ["HIIT", ["Objectif de répétitions", "Charge", "De chaque côté", "Cadence"]],
-    ["STRENGTH", ["Mode", "Nombre de répétitions", "Nombre de séries", "Pause après chaque série", "Charge", "De chaque côté", "Cadence"]],
-    ["UNTIL_FAILURE", ["Mode", "Nombre de séries", "Pause après chaque série", "Charge", "De chaque côté"]],
-    ["SUPERSET", ["Mode", "Séries", "Nombre de répétitions", "Pause après chaque série", "Charge", "De chaque côté", "Cadence"]],
-    ["PROGRESSION", ["Mode", "Séries", "Charge", "De chaque côté", "Cadence"]],
-  ])("%s", async (key, expected) => {
+  // [Lignes « De chaque côté » (et « Cadence ») affichées sous « Charge » — remplacé le 10/12/2026 (Hermann : « Tu peux déjà aligner tous
+  // les formats avec les changements suivants : Lignes, Paramètres avancés, Tiroirs, Clavier ») : elles sont dans « Paramètres avancés »,
+  // replié par défaut, comme dans l'exercice libre déplié.]
+  it.each<[FormatModelKey, readonly string[], readonly string[]]>([
+    ["AMRAP", ["Mode", "Condition d’arrêt", "Rôle", "Nombre de répétitions", "Incrément par tour", "Charge", "Paramètres avancés"], ["De chaque côté"]],
+    ["FOR_TIME", ["Mode", "Rôle", "Séries", "Charge", "Paramètres avancés"], ["De chaque côté"]],
+    ["EMOM", ["Mode", "Condition d’arrêt", "Charge", "Paramètres avancés"], ["De chaque côté"]],
+    ["DEATH_BY", ["Mode", "Condition d’arrêt", "Nombre de répétitions", "Incrément par intervalle", "Intervalle", "Charge", "Paramètres avancés"], ["De chaque côté"]],
+    ["TABATA", ["Objectif de répétitions", "Charge", "Paramètres avancés"], ["De chaque côté", "Cadence"]],
+    ["INTERVALS_30_30", ["Objectif de répétitions", "Charge", "Paramètres avancés"], ["De chaque côté", "Cadence"]],
+    ["HIIT", ["Objectif de répétitions", "Charge", "Paramètres avancés"], ["De chaque côté", "Cadence"]],
+    ["STRENGTH", ["Mode", "Nombre de répétitions", "Nombre de séries", "Pause après chaque série", "Charge", "Paramètres avancés"], ["De chaque côté", "Cadence"]],
+    ["UNTIL_FAILURE", ["Mode", "Nombre de séries", "Pause après chaque série", "Charge", "Paramètres avancés"], ["De chaque côté"]],
+    ["SUPERSET", ["Mode", "Séries", "Nombre de répétitions", "Pause après chaque série", "Charge", "Paramètres avancés"], ["De chaque côté", "Cadence"]],
+    ["PROGRESSION", ["Mode", "Séries", "Charge", "Paramètres avancés"], ["De chaque côté", "Cadence"]],
+  ])("%s", async (key, expected, advanced) => {
     await openFormat(key);
     const lines = await openedLines();
     expect(lines).toEqual(expected);
-    expect(lines.indexOf("Charge")).toBeLessThan(lines.indexOf("De chaque côté"));
+    expect(lines.indexOf("Charge")).toBeLessThan(lines.indexOf("Paramètres avancés"));
+    // Paramètres avancés dépliés : leurs lignes, en retrait, sous la ligne « Paramètres avancés ».
+    fireEvent.press(screen.UNSAFE_getAllByProps({ testID: "execution-sheet-advanced-disclosure" })[0]!);
+    await act(async () => undefined);
+    const unfolded = textsOf(screen.getByTestId("format-inline", hidden))
+      .filter((item) => /^execution-sheet-.*row.*-(line|label)$/.test(item.id))
+      .map((item) => item.text);
+    expect(unfolded).toEqual([...expected, ...advanced]);
   });
 });
 
@@ -184,6 +194,18 @@ describe("Mouvements des formats — carte repliée : charge sous la valeur seul
       expect(loads.some((item) => item.text.includes("— kg"))).toBe(false);
     },
   );
+});
+
+describe("Hermann, 10/12/2026 (formats alignés sur l'exercice libre : Lignes)", () => {
+  it.each<FormatModelKey>(["TABATA", "EMOM", "AMRAP", "FOR_TIME", "STRENGTH"])("%s déplié : lignes des paramètres du format de 31 + 2 + 2", async (key) => {
+    await openFormat(key);
+    const panel = screen.getByTestId("format-parameters", hidden);
+    const heights = panel
+      .findAll((node) => typeof node.type === "string" && StyleSheet.flatten(node.props.style)?.borderBottomWidth === 1 && StyleSheet.flatten(node.props.style)?.flexDirection === "row")
+      .map((node) => StyleSheet.flatten(node.props.style)?.height);
+    expect(heights.length).toBeGreaterThan(0);
+    expect(heights.every((height) => height === 35)).toBe(true);
+  });
 });
 
 describe("Progression (D-632)", () => {
