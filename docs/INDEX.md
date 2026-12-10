@@ -195,4 +195,4 @@ Arbitrages clos : inventaire des 30 champs, identité et multi-appartenance, acc
 
 La v1.2 intègre D-632 (structuration fixe/glissante, compatibilité repos et positionnement initial des routines), p. 23 ; la récurrence des routines reste inchangée.
 
-La v1.3 du 10/12/2026 (p. 24–25) intègre D-633 : écran du programme (phrase de réglage, phases, plan, sélection, vues jour/semaine) et ligne « Paliers » de la planification ; Figma modifié pour cette décision (écrans « PROG — 13 Phases — Option 4 »).
+La v1.3 du 10/12/2026 (p. 24–25) intègre D-633 : écran du programme en plein écran (trois blocs de période, phrase de réglage, phases, frise au jour et à la semaine, calendrier mensuel, cartes, « Enregistrer » en bas) et paliers « à la transition de phase » ; Figma : PROG 13 et PROG 16 à 21. D-634 : marges de défilement sous les boutons d'action.

@@ -87,3 +87,10 @@ Renseignés dans le compte rendu de livraison (commit contenant ce rapport, bran
 ## Complément du 10/12/2026 — gabarit standard et bouton Enregistrer
 
 - Décision de Hermann : bouton « Enregistrer » en bas et positionnements standard de la composition. Figma : PROG 13, 16 à 21 reprennent l'en-tête fixe, le halo de la croix, l'action finale et le bouton flottant de la composition ; fond gris de l'en-tête retiré. Registre D-633 et chapitre 13 mis à jour. Aucun test applicable.
+
+## Complément du 10/12/2026 — vérification finale de cohérence
+
+- Contrôle des paragraphes D-633 dans DSF Programmes, PRODUCT, INDEX, documents Programme (catalogue, recette), chapitres 03, 08, 10, 13 et registre : alignés sur l'état final (plein écran, Enregistrer, trois blocs, vues du plan, calendrier, paliers depuis la carte de routine, D-634).
+- Word v1.3 : statuts ORC-01/02, ORC-04/05, ORC-14, ORC-15 mis à jour.
+- Points encore ouverts : ORC-06 (dates fermes/indicatives), ORC-09/10 (dernier palier, retour arrière), ORC-13 (nombre de transitions par palier), échéances fermes d'ORC-15 ; réconciliation PR #464 (D-650 à D-666).
+- Aucun test applicable.
