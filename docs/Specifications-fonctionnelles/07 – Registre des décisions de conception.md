@@ -3613,3 +3613,14 @@ Décisions de Hermann des 9 et 10/12/2026, conçues dans Figma sur « PROG — 1
 - Figma (Prototype MVP 510:101) : PROG 13 Créer un programme — État vide 12848:47314 ; PROG 16 Programme sans phase 14232:25861 ; PROG 17 Programme avec phases 14068:26247 ; PROG 18 Programme — Détail d’une routine 14171:25857 ; PROG 19 Programme en cours — Frise au jour 14207:25691 ; PROG 20 Programme en cours — Frise à la semaine 14227:25776 ; PROG 21 Programme en cours — Calendrier 14259:25942 ; planification avec paliers 14177:25942 ; PROG 13b consentement 12848:47353 ; PROG 14 et 14b paliers 13973:25338 et 13993:25406. Composants « Contrôle — Vue du plan » (14267:26042, 14328:1329, 14267:26046).
 
 Classe B, cible de conception. Document indépendant v1.3 du 10/12/2026, p. 24–25. Décision de Hermann du 10/12/2026 : « il faut le choix à la transition de phase, qui se substitue aux deux autres options […] supprimer l’option de demande de confirmation ». Pas de modification du périmètre MVP ni du code.
+
+### D-634 — Marges de défilement sous les boutons d'action
+
+Décision de Hermann du 10/12/2026 : « La marge doit exister quelque soit l’écran : ne pas recouvrir les boutons d’action en haut et en bas. »
+
+- Règle générale, tous écrans : un contenu qui défile prévoit en haut et en bas une marge au moins égale à l'encombrement des boutons d'action fixes ou flottants (en-tête de modale, bouton flottant, barre d'actions), pour qu'en fin de défilement le premier et le dernier élément s'affichent entièrement hors de ces boutons.
+- Bouton flottant (D-558, D-594) : marge basse égale à sa hauteur plus l'espacement standard, calculée sur sa position par défaut ; le bouton reste flottant et déplaçable.
+- Exemple : sur PROG 19 et 20, la ligne « Terminer la phase » remonte au-dessus du bouton « + » en fin de défilement.
+
+Classe B. Règle de conception transverse, sans écran Figma supplémentaire. Pas de modification du périmètre MVP ni du code.
+

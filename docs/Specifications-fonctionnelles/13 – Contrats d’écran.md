@@ -6442,6 +6442,7 @@ Sur les catalogues, le Journal, l'Agenda et la composition de séance, la créat
 - toucher le bouton déclenche l'action ;
 - [glisser déplace le bouton, qui se range contre le bord le plus proche ; la position est conservée — remplacé le 24/11/2026 par D-594 :] dès 10 pt de glissement, le bouton suit le doigt avec un retard ; relâché, il garde son élan et se range contre le bord gauche ou droit vers lequel l'élan le porte, à la hauteur où il s'arrête, sur tout l'écran (barre de navigation comprise) ; la position est conservée ;
 - le bouton passe sous les feuilles modales ;
+- [ajouté le 10/12/2026, D-634 :] tout contenu qui défile garde en haut et en bas une marge au moins égale à l'encombrement des boutons d'action (en-tête, bouton flottant à sa position par défaut, barre d'actions), pour que le premier et le dernier élément puissent s'afficher hors de ces boutons ;
 - en composition, le menu Créer s'ouvre vers le haut, avec quatre options [complété le 24/11/2026, D-594 : vers le bas quand il n'y a pas la place au-dessus].
 
 L'Agenda crée un créneau unique au jour sélectionné ; le Plan n'a pas de bouton flottant.

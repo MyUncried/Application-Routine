@@ -75,3 +75,7 @@ Renseignés dans le compte rendu de livraison (commit contenant ce rapport, bran
 - Décisions de Hermann : vue calendrier mensuelle (un mois à la fois), contrôle « Vue du plan » à trois symboles (frise au jour, frise à la semaine, calendrier), aucun pincement, ligne de titre avec flèches, repos hachurés en calendrier, règle du repos à une transition de phase, accès direct aux paliers depuis la carte de routine, renumérotation des écrans (PROG 16 à 21).
 - Figma : écrans PROG 13, 16 à 21 ; composants « Contrôle — Vue du plan » (14267:26042, 14328:1329, 14267:26046).
 - Registre D-633, chapitres 06, 12, 13, DSF Programmes et Word v1.3 mis à jour. Aucun test applicable.
+
+## Complément du 10/12/2026 — marges de défilement (D-634)
+
+- Décision de Hermann : marge haute et basse sur tout écran pour ne pas recouvrir les boutons d'action. Registre D-634, chapitre 13 et DSF Bouton flottant mis à jour. Aucun écran Figma ajouté. Aucun test applicable.
