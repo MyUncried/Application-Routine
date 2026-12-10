@@ -71,3 +71,7 @@ Constats de Hermann (capture HIIT, champ « Charge » en saisie) :
 - Tests : `formats.recette0611` (ordre mouvement par mouvement, Renforcement inchangé, fusion `withSheetFields`), `mouvementsFormats0612`, `d603` : 61/61.
 - Non exécuté : la suite complète `src/domain`, `src/features/sessions` et `src/features/activities` a été lancée, puis arrêtée par le système faute de mémoire. Elle n'a pas été relancée.
 - À vérifier sur iPhone : enchaînement Suivant / Précédent entre le tableau et la feuille ; hauteur du champ de charge en saisie.
+
+## En attente
+
+Hermann, 10/12/2026 : « Concernant ces deux points cela concerne tous les formats, on déploiera lorsque j'aurai validé sur ces trois formats. » Le champ de charge compact et l'ordre de Suivant (objectif > charge > pause > côtés > cadence) seront étendus aux autres formats après sa validation sur Tabata, 30/30 et HIIT. Rien n'est déployé d'ici là.
