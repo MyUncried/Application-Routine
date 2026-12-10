@@ -77,3 +77,77 @@ Dans Routine BMAD, comparer le lâcher en A, B1 et B2 :
   - le délai devient un filet de 1 000 ms si aucun rendu ne suit.
 - Tests : `useAnimatedShift`, `compositionMotion`, `CompositionScreen.recette2composition` : 94/94. Lint OK.
 - À vérifier sur iPhone (8083 contre 8081) : plus d'image de l'ancien ordre au lâcher ; aucun saut inverse (nouvel ordre avec les translations de l'aperçu) ; rails et fonds de Circuit continus.
+
+## Confrontation avec l'analyse ChatGPT (`db5705198`, 10/12/2026)
+
+Rapport lu : `.github/orchestration/reports/2026-12-10_COMPOSITION_SOUBRESAUT_ANIMATED_REANIMATED_ANALYSE.md` (branche `docs/analyse-soubresaut-composition-20261210`), sans changer de branche.
+
+### A. Contexte au moment de la lecture
+
+- Worktree `C:\Dev\KODJO-E4-PROTO`, branche `spike/e4-reanimated-deplacement`, HEAD `dfac12684` (essai A v1), qui contient le lot `b07648c8b`.
+- Fichier en jeu : `src/features/sessions/useAnimatedShift.ts`.
+- Résultat iPhone de l'essai v1 (vidéo `ScreenRecording_12-10-2026_08-06-16`, 55 i/s, un seul lâcher d'EMOM) : aucune image de l'ancien ordre au lâcher. En revanche, pendant le glisser, Death by reste sous EMOM environ 0,2 s, puis rejoint sa place après le lâcher (environ 0,3 s). Un seul essai : sans valeur causale.
+
+### B. Confrontation (lecture de code)
+
+| Point du rapport | Statut | Preuve |
+|---|---|---|
+| Chemin du geste : responder RN direct, priorité discrète | **Retenu, et c'est le chemin réel** | Cartes de la séquence : `handleTouchEnd` → `onDragEnd` (CompositionScreen.tsx, vers la l. 8027). Cartes de format et blocs : `useBlockDragGesture` → `onTouchEnd` / `onResponderRelease` → `finish` → `onEnd` (LayoutDragParts.tsx, l. 131-179). Pas de RNGH `.runOnJS(true)` pour le dépôt ; ma description à ChatGPT (« runOnJS ») était fausse. |
+| Scénario a (timer avant le commit) | **Non applicable au chemin réel** | En priorité discrète, le rendu et ses layout effects ont lieu dans la tâche de l'événement. Le `apply` du layout effect synchronise les clés `nativeStale` des cibles et efface le timer (`clearNativeSyncIfIdle`) : le timer à 0 ms ne partait pratiquement jamais. |
+| Scénario b (reset du layout effect avant le montage UIKit) | **Retenu comme hypothèse principale** | L'écrivain réel est `apply` (`if (this.nativeStale.delete(key)) shift.setValue(...)`), dans le layout effect, donc avant la fin de la tâche où le montage est demandé (scheduler moderne). |
+| Essai v1 (`flushNativeStale` dans un layout effect) | **Réfuté comme correctif** | Il s'exécute après `apply`, dans la même phase : il ne retarde aucune écriture. L'absence de soubresaut dans la vidéo de 08:06 n'est donc pas expliquée par v1. |
+| Consommation de `nativeStale` par un commit sans rapport | Risque faible | En priorité discrète, `settle.applied()` et `updateDraft` sont rendus dans le même commit. Seul un commit déjà en attente avant le dépôt pourrait s'intercaler. |
+| Autres écrivains | Vérifiés | `pose` (carte lâchée, ancien layout, même tâche que la remise à 0 du doigt) : cohérent. `resyncNative` (onLayout après un changement de taille) : peut écrire pendant la fenêtre, neutralisé en v2. `reset` / `stopAll` : nouveau geste ou démontage, ils annulent la retenue. Repli de `setJsValue` : non emprunté (`__onAnimatedValueUpdateReceived` existe, AnimatedValue.js l. 293). |
+| Scénario c (transformation périmée au changement de taille) | Restant à mesurer | Ne concerne que des vues qui changent de taille (fonds de Circuit) ; non concerné par la vidéo d'EMOM. |
+| Moteur Animated actif | Restant à relever | Entrée de menu « Moteur Animated (e4) » ajoutée ; elle écrit les drapeaux dans le journal Metro. |
+| B1 sans garantie, B2 sous conditions, poursuivre Animated | Retenu | Aucune migration engagée. |
+
+### C. Ce qui change dans le correctif : essai A v2
+
+- Pendant un dépôt (`prepareLayoutCommit` avec clés `nativeStale`), toutes les écritures natives du registre sont retenues :
+  - poses de synchronisation dans `apply` ;
+  - départs d'animation (`start`) ;
+  - `resyncNative`.
+- `flushNativeStale`, dans le layout effect du rendu, programme leur libération à la tâche JS suivante (`setTimeout(…, 0)`). Le montage du rendu a alors déjà été demandé : il est posté sur le fil principal à la fin de la tâche du rendu.
+- `releaseDeferred` pose les valeurs natives, puis lance les départs, dans cet ordre. Une clé en attente de départ est posée à son point de départ.
+- Filet de 1 000 ms si aucun rendu ne suit. `reset` et `stopAll` annulent la retenue.
+- Limite : ce n'est pas une garantie d'atomicité. Le saut inverse est possible (nouvel ordre avec encore les translations de l'aperçu pendant une image) si les opérations natives arrivent sur le fil principal une image après le montage. Seule une coordination native avec le montage le garantirait, ce qui demande un nouveau client de développement : hors du périmètre de l'essai.
+
+### E. Preuves
+
+- Lecture de code : ci-dessus.
+- Tests unitaires : `useAnimatedShift`, `compositionMotion`, `CompositionScreen.recette2composition` : 94/94. Deux tests adaptés à la retenue : `prepareLayoutCommit` et `prepareLayoutCommit(pose)`.
+- Traces natives : aucune (impossibles sans nouveau binaire). Relevé JS des drapeaux du moteur : en attente.
+- iPhone : en attente. Vidéos à 55-60 i/s, plusieurs lâchers vers le haut et vers le bas, à comparer au 8081. Rechercher l'image de l'ancien ordre (soubresaut) et l'image de double décalage (saut inverse).
+
+## Retour de Hermann et comparaison historique (10/12/2026)
+
+Hermann : « si tu ne vois pas le soubresaut et la disparition / apparition des cartes c'est que ton analyse vidéo n'est pas suffisamment précise. Elle existe entre deux exercices libres, entre plusieurs formats, sur une carte lourde ou plus légère (séance "Test saut simple"). Par ailleurs, sur une séance simple ce problème n'a pas toujours existé. »
+
+- Correction de ma lecture de la vidéo de 08:06 : Death by masqué sous EMOM, puis réapparu en glissant, est bien le défaut (disparition / apparition) ; je l'avais pris à tort pour un retard. L'essai v1 n'a donc rien corrigé.
+- L'essai v2 (retenue des écritures natives) n'est **pas enregistré** : il ne visait que la synchronisation du registre, pas l'origine du défaut. Sauvegardé hors dépôt (`scratchpad/e4v2_deferral.patch`). `useAnimatedShift.ts` est revenu à sa version du lot (`b07648c8b`), ce qui retire aussi v1.
+
+### Comparaison historique (règle VNext)
+
+- Parcours : déplacement d'une carte du niveau Séance (ou d'un Cycle), voisines décalées.
+- Dernier succès comparable : avant le 04/12. Selon Hermann, le défaut n'existait pas sur une séance simple. Le rapport du 07/12 signale déjà qu'aucun clignotement n'était relevé avant `e4-deplacement@v2`.
+- Premiers échecs conservés : `e4-deplacement@v2` (05/12, « les cartes sautent »), puis `@v3` (07/12, « les cartes déplacées disparaissent et réapparaissent »), `@v4` (09/12).
+- Commit introduisant le mécanisme : `81e214b9d` (04/12, « liste à plat »). Avant ce commit, chaque élément rendait un tableau imbriqué dont la clé implicite était son rang : un élément dont le rang changeait était démonté et remonté. Ses vues natives naissaient à leur nouvelle place avec la translation portée par le rendu (0), dans la même transaction de montage. Depuis, les mêmes vues sont déplacées par Fabric et gardent leur translation native d'aperçu, remise à 0 par un autre canal (Animated natif) : c'est la course décrite par le rapport ChatGPT (scénario b et saut inverse).
+- Le commit `81e214b9d` corrigeait la carte de format dépliée « coupée en deux » au lâcher (relue de zéro au remontage).
+- Attribution : **plausible et forte** (mécanisme et chronologie concordent) ; non démontrée sur appareil.
+
+### Essai v3 (branche spike) : remontage des seules voisines déplacées
+
+- `useRemountDisplaced` (CompositionScreen.tsx, listes de la Séance et du Cycle) : quand un dépôt change l'ordre des mêmes éléments, chaque voisine dont le rang change reçoit une nouvelle génération de clé (`clé#n`), donc un remontage, comme avant le 04/12.
+- L'élément saisi (`layoutElementHolds`) garde sa clé : le correctif de `81e214b9d` (carte de format non relue de zéro) est conservé pour lui.
+- Pas de remontage lors d'un ajout ou d'une suppression (ensemble de clés différent), ni en dehors d'un dépôt.
+- Hors périmètre de l'essai : les cartes à l'intérieur d'un Circuit (autre liste).
+- Tests :
+  - `CompositionScreen.recette2composition` et `CompositionScreen.deposeFormat0412` : verts.
+  - 3 échecs **attendus par construction**. Ces tests imposent que les voisines ne soient pas remontées :
+    - `CompositionScreen.lacherVoisines0712` (2 tests) ;
+    - `CompositionScreen.deplacement0412` : « … même bloc (aucun démontage), e0 aussi ». Le bloc déplacé reste bien le même ; seule l'assertion sur la voisine e0 échoue.
+  - Ils seront réécrits si l'essai est retenu, avant tout report sur le lot.
+- Risques à observer sur iPhone :
+  - une voisine qui est une carte de format dépliée peut être relue de zéro (une ou deux images sans ses mouvements) ;
+  - aucune animation d'aperçu ne doit être perdue au lâcher.
