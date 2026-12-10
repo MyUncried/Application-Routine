@@ -298,6 +298,7 @@ import {
   OCCURRENCE_CARD_SESSION_LEVEL_BORDER_COLOR,
   OCCURRENCE_CARD_MEDIA,
   OCCURRENCE_CARD_RADIUS,
+  OCCURRENCE_CARD_TEXT_LEFT,
   OccurrenceCard,
   occurrenceCardHeight,
   occurrenceCardIncompleteSurface,
@@ -10806,6 +10807,9 @@ function LayoutCircuitBlock({
           <LayoutStopRows container={circuitContainer} position={circuit.exercises.length} gap={CIRCUIT_GAP} frameY={cardsFrameY} context={context} />
           {/* D-638 (DSF §1 ; Hermann, 03/12/2026, « Valeur propre au Circuit ») : dernière ligne du Circuit de plusieurs tours. */}
           {restSeconds === null ? null : (
+            // Recette du 10/12/2026 (Hermann : « déplacement au dessus ou sous un circuit déplié, la ligne de repos entre les tours se
+            // déplace après ») : la ligne suit le bas du Circuit pendant l'aperçu, comme son fond et son rail (`motion.bottom`).
+            <Animated.View style={{ transform: [{ translateY: motion.bottom }] }} testID={`${testID}-rest-between-rounds-shift`}>
             <CircuitRestLine
               // Recette du 04/12/2026 (remarque l, Hermann : « Repos entre les tours : il faut retirer la valeur par défaut, et mettre un trait
               // sur fond rouge à la place ») : sans repos propre au Circuit, trait sur fond rouge. [Valeur de repli affichée (Récupération du
@@ -10813,12 +10817,15 @@ function LayoutCircuitBlock({
               value={circuit.recoverySeconds === undefined || circuit.recoverySeconds === null ? "—" : formatCompactDuration(restSeconds)}
               missing={circuit.recoverySeconds === undefined || circuit.recoverySeconds === null}
               railCenterX={RAIL_CENTER_X_IN_COLUMN + CARD_OUTSET}
-              labelInset={SEQUENCE_LABEL_INSET + CARD_OUTSET}
+              // Recette du 10/12/2026 (Hermann : « il faut que le texte soit aligné à gauche avec les autres textes ») : abscisse du texte
+              // des cartes (D-638, DSF §1), la rangée partant du bord des cartes. [Abscisse des bornes, `SEQUENCE_LABEL_INSET` — remplacé.]
+              labelInset={OCCURRENCE_CARD_TEXT_LEFT}
               onPress={() => context.onEditCircuitRecovery(circuit)}
               editor={context.circuitRecoveryEditor(circuit.id)}
               disabled={ghost || inPlacement}
               testID={`${testID}-rest-between-rounds`}
             />
+            </Animated.View>
           )}
           </View>
         </Reanimated.View>

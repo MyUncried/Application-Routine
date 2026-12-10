@@ -15,6 +15,7 @@ import { ActivityDefinitionServiceContext } from "@/features/activities/Activity
 import type { ReferentialService } from "@/features/reference-data/ReferentialService";
 import { ReferentialServiceContext } from "@/features/reference-data/ReferentialServiceContext";
 import { CompositionScreen } from "@/features/sessions/CompositionScreen";
+import { OCCURRENCE_CARD_TEXT_LEFT } from "@/features/sessions/OccurrenceCard";
 import { SessionDraftContext, type SessionDraftContextValue, type SessionDraftUpdate } from "@/features/sessions/SessionDraftContext";
 import { strings } from "@/shared/i18n";
 import { TestSafeAreaProvider } from "@/shared/ui/TestSafeAreaProvider";
@@ -135,6 +136,20 @@ describe("D-638 — ligne « Repos entre les tours » (Hermann, 03/12/2026 : « 
     // Valeur propre du Circuit (45 s), et non la Récupération du dernier exercice (20 s).
     expect(line.props.accessibilityValue.text).toMatch(/45/);
     expect(screen.queryByTestId("composition-layout-circuit-cb-rest-between-rounds", hidden)).toBeNull();
+  });
+
+  it("recette du 10/12/2026 : libellé à l'abscisse du texte des cartes ; ligne portée par la translation du bas du Circuit", async () => {
+    await renderComposition(
+      draftOf([{ id: "ca", repeatCount: 3, nature: "TOURS", exercises: ["a1", "a2"], recoverySeconds: 45 }], [exercise("a1"), exercise("a2", 20)]),
+    );
+    const line = screen.getByTestId("composition-layout-circuit-ca-rest-between-rounds", hidden);
+    // Espace avant le libellé : bord des cartes → texte des cartes (photo 4 + 48, puis 8).
+    const spacer = line.findAll((node) => typeof node.type === "string" && StyleSheet.flatten(node.props.style)?.width === OCCURRENCE_CARD_TEXT_LEFT);
+    expect(spacer.length).toBeGreaterThan(0);
+    expect(OCCURRENCE_CARD_TEXT_LEFT).toBe(60);
+    const shift = screen.getByTestId("composition-layout-circuit-ca-rest-between-rounds-shift", hidden);
+    expect(within(shift).getByTestId("composition-layout-circuit-ca-rest-between-rounds", hidden)).toBeTruthy();
+    expect(StyleSheet.flatten(shift.props.style).transform).toBeDefined();
   });
 
   // [« ligne à 0 » — remplacé le 04/12/2026, remarque l de Hermann : « Repos entre les tours : il faut retirer la valeur par défaut, et

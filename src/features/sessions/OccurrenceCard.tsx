@@ -328,6 +328,8 @@ export function OccurrenceCard({
 }
 
 const TEXT_LEFT = MEDIA_INSET + MEDIA_SIZE + MEDIA_TEXT_GAP;
+/** Abscisse du texte des cartes depuis leur bord extérieur (photo, puis 8). */
+export const OCCURRENCE_CARD_TEXT_LEFT = TEXT_LEFT;
 /*
  * [Bas du sablier sur la ligne de base du texte de 12 (D-582) : marge basse `HOURGLASS_BASELINE_LIFT` (≈ 3) et rangée en
  * `alignItems: "flex-end"` — remplacé le 01/12/2026, recette iPhone de Hermann, test KO « d582-recuperation » : « le sablier
