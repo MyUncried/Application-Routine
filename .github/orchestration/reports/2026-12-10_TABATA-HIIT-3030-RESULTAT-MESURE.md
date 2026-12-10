@@ -50,3 +50,7 @@ Hors périmètre, inchangés : autres formats ; place de « Charge », « De cha
 ## État Git
 
 Le commit de livraison contient ce rapport ; il est poussé sur `feat/formats-presentation-champs`.
+
+## Complément — recette iPhone du 10/12/2026 (22:30)
+
+Constat de Hermann (captures HIIT, « Distance parcourue » et « Nombre de répétitions ») : « Reprendre la largeur de champ tel qu'on l'utilise dans l'exercice libre. » Le cadre du menu prenait pour largeur de référence celle des Séries sans cadre. Il prend maintenant `EXECUTION_OPTION_WIDTH`, comme l'exercice libre déplié : « Aucun » occupe une option, « Nombre de répétitions » deux options, « Distance parcourue » deux options moins le bouton GPS. Classe A, retouche de rendu sans règle nouvelle. Tests `d603` et `mouvementsFormats0612` verts (52/52) ; la largeur se vérifie sur iPhone.

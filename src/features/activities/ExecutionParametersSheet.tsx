@@ -2961,7 +2961,9 @@ export function ExecutionParametersSheet({
    * droit d'Identiques. Rendu à l'appel (après le calcul des largeurs des Séries).
    */
   const resultMeasureControl = () => {
-    const seriesOptionWidth = quickProgression || advancedInline ? EXECUTION_OPTION_WIDTH : frameless ? seriesOtherFramelessWidth : seriesUnselectedWidth;
+    // Recette iPhone du 10/12/2026 (Hermann, Tabata / 30/30 / HIIT : « Reprendre la largeur de champ tel qu'on l'utilise dans l'exercice
+    // libre ») : mêmes largeurs que l'exercice libre déplié. [Largeur des Séries sans cadre — remplacée pour ces formats.]
+    const seriesOptionWidth = quickProgression || advancedInline || quickResultMeasure ? EXECUTION_OPTION_WIDTH : frameless ? seriesOtherFramelessWidth : seriesUnselectedWidth;
     const size = frameless ? COMPACT_SEGMENTED_SIZE : { optionHeight: INLINE_OPTION_CONTENT_HEIGHT, padding: dimensions.parametersSheet.segmentedPadding };
     const pair = 2 * seriesOptionWidth + RESULT_MEASURE_OPTION_GAP;
     const triggerWidth =
