@@ -1,0 +1,51 @@
+# 2026-12-10 — PROGRAMME-ECRAN-PHASES-DOC
+
+## Identifiant et objectif
+
+Mission documentaire : propager dans la documentation de la solution la conception de l'écran du programme (phrase de réglage, phases, plan, sélection, paliers) arbitrée par Hermann les 9 et 10/12/2026 dans Figma (« PROG — 13 Phases — Option 4 ») et consignée dans le document Word v1.3 du 10/12/2026, p. 24–25.
+
+## Branche et commit de départ
+
+- Branche : `docs/programmes-phases-paliers-20261209`
+- Commit de départ : `db4c02ed`
+
+## Périmètre demandé
+
+« Il faut maintenant mettre à jour le document de conception, puis la documentation de la solution. »
+
+## Périmètre traité
+
+- Document de conception Word v1.3 (hors dépôt, livré séparément).
+- Registre (chapitre 07) : nouvelle décision **D-633**, annotations datées de D-630 (périodicité), D-631 (modale remplacée par la phrase), D-632 (choix du jour supprimé, points À CLARIFIER tranchés). Textes d'origine conservés.
+- Propagation ciblée (lien D-628 à D-633 et paragraphe D-633) : DSF Programmes, INDEX, Programme catalogue/création/configuration, Programme recette, PRODUCT, chapitres 03, 04, 05, 06, 08, 09, 10, 11, 12, 13.
+
+## Constats
+
+- D-631 (modale « Intégration des périodes de repos ») et D-632 (jour de début de semaine modifiable, périodicité en semaines) sont contredits par les arbitrages du 10/12 ; annotés, non supprimés.
+- La branche PR #464 (`docs/conception-paliers-integ-20261204`, D-650 à D-666) n'est pas réconciliée avec D-628 à D-633 ; aucun merge effectué.
+
+## Preuves et tests
+
+Aucun test applicable (modification documentaire uniquement). Contrôle : chaque remplacement a été vérifié par occurrence unique (script avec assertions) ; `git diff --stat` relu.
+
+## Hypothèses non démontrées
+
+Aucune nouvelle règle n'est tirée du code ; classe B (évolution validée par Hermann).
+
+## Modifications réalisées / fichiers modifiés
+
+Voir `git show --stat` du commit de livraison : registre 07, 14 documents dépendants, ce rapport.
+
+## Non traité / hors périmètre
+
+- Réconciliation PR #464 ↔ D-628 à D-633.
+- Points À CLARIFIER listés dans D-633 (bornes des routines liées aux phases, matrice des paliers « À la transition de phase », ancrage du repos).
+- Aucun code modifié.
+
+## Vérifications sur appareil réel
+
+Aucune (conception non implémentée).
+
+## Commit final et état Git
+
+Renseignés dans le compte rendu de livraison (commit contenant ce rapport, branche poussée sur `origin`).
