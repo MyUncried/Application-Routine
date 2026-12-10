@@ -30,7 +30,7 @@
 - **Contrats d'écran (ch13), Modèle fonctionnel (04), PRODUCT, INDEX, chapitres 08, 10, 11 :** annotations aux passages dépendants.
 - **Prompt d'audit des écrans de Composition :** règle D-634 ajoutée aux règles communes.
 - **Figma (fichier G6RY5Ebhgwb4AHIOYDwwvg, page Prototype MVP) :**
-  - ligne « Récupération après l'exercice » (0’’) ajoutée aux écrans `13703:24378` (Tabata), `13706:24547` (HIIT), `13705:24401` (30/30), `13705:24627` (Renforcement), `13705:24858` (À l'échec), `13844:24930` et `13844:25132` (Progression), `13705:25289` (Superset), `13531:24564` et `13650:24348` (EMOM), `13664:24286` (Death By), `13677:24309`, `13685:1333`, `13685:1528` (For time), `13590:24362`, `13608:24324`, `13627:24347` (AMRAP) ; cadres, filets, fonds, rail et « Fin de séance » décalés de 40 px en conséquence ;
+  - ligne « Récupération après l'exercice » (valeur « — », facultative) ajoutée aux écrans `13703:24378` (Tabata), `13706:24547` (HIIT), `13705:24401` (30/30), `13705:24627` (Renforcement), `13705:24858` (À l'échec), `13844:24930` et `13844:25132` (Progression), `13705:25289` (Superset), `13531:24564` et `13650:24348` (EMOM), `13664:24286` (Death By), `13677:24309`, `13685:1333`, `13685:1528` (For time), `13590:24362`, `13608:24324`, `13627:24347` (AMRAP) ; cadres, filets, fonds, rail et « Fin de séance » décalés de 40 px en conséquence ;
   - « Récupération entre les mouvements » → « Pause entre les mouvements » : Tabata, HIIT, 30/30, Death By et récapitulatifs `12455:26713`, `12455:27153`, `12455:27627` ;
   - « Repos après chaque tour de boucle » → « Repos entre les tours » (AMRAP, 9 écrans) ; « Récupération après le tour » → « Repos entre les tours » (Superset, écran déplié et récapitulatif `12445:27095`).
 
@@ -50,6 +50,10 @@
 
 - La Récupération après l'exercice, appliquée après chaque passage du format lorsqu'un Circuit l'entoure, suppose que le Repos entre les tours s'ajoute après elle (ordre Récupération → Repos). Écrit dans D-634, non éprouvé sur appareil.
 - Le stockage de la Récupération au niveau du format (et non plus de chaque mouvement) n'est pas spécifié ici : il relève du développement.
+
+## Complément du 10/12/2026 (17:53)
+
+Décision de Hermann : la Récupération après l'exercice et la Pause entre les mouvements sont facultatives, sans valeur par défaut, affichées « — ». Reporté : D-634 point 4 (registre), contrats d'écran, document Formats, prompt d'audit ; Figma : « — » à la place de « 0’’ » sur les 17 lignes Récupération après l'exercice. **Non reporté dans Figma :** la ligne « Pause entre les mouvements » des écrans Tabata, HIIT, 30/30 et Death By montre encore 1’00’’, ce qui impose de refaire totaux et frise (Tabata à la suite 8’50’’ → 8’00’’) ; en attente de validation.
 
 ## Éléments non corrigés ou hors périmètre
 
