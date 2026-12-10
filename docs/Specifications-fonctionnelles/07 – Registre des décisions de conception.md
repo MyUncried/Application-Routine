@@ -3744,3 +3744,27 @@ Décisions de Hermann du 10/12/2026 : liste unique des arbitrages, P2 : « garde
 - Contrat d'écran de la matrice : CE-PROG-04 (chapitre 13), adapté.
 
 Classe B. Pas de modification du code ni de Figma (PROG 14 vérifié conforme le 10/12/2026).
+
+### D-672 — Plan du programme : comptage des séances et navigation
+
+Demande de Hermann du 10/12/2026 : « Décrire comment le plan compte les séances et comment on y navigue » (revue indépendante, I02 et I03). Application de D-599, D-633, RM-276 et D-669 (A09, A12) ; aucune nouvelle notion.
+
+**Comptage**
+
+- Unité : la séance. Un créneau à plusieurs séances (parcours) porte une marque et compte une unité par séance ; le compteur de franchissement des paliers reste défini en créneaux complétés (A09).
+- Marques (états de l'Agenda, D-599) : complétée, rond plein vert ; partielle, demi-rond orange ; arrêtée, rond plein rouge ; en retard ou expirée, rond cerclé rouge ; à venir, rond blanc cerclé gris ; une séance lancée non terminée garde la marque « à venir » jusqu'à son état final. Une occurrence supprimée (RM-276) n'a pas de marque dans le plan ; elle reste visible et rétablissable dans l'Agenda. Un repos ne porte aucune séance, donc aucune marque.
+- « Prévues » : séances des occurrences de la période (phase ou semaine) comprises dans le programme, hors occurrences supprimées. « Réalisées » : séances complétées (A12 ; aucune convention existante ne compte les partielles). Les séances exécutées hors du programme ne comptent pas.
+- Durées : prévue, somme des durées estimées des séances prévues, avec la qualification existante (« ≈ », « ≥ ») ; réalisée, somme des durées enregistrées des séances complétées. Affichage « réalisées / prévues » seulement une fois la période commencée.
+- Frise à la semaine, couleur de « réalisées / prévues » par routine : semaine passée, vert si toutes les séances prévues sont complétées, orange si une partie, rouge si aucune ; semaine en cours en bleu ; semaine à venir en gris, avec le seul nombre prévu. Une semaine entièrement en repos n'affiche rien.
+
+**Navigation**
+
+- Vue à l'ouverture : la dernière vue choisie pour ce programme ; à défaut, frise au jour si le programme dure jusqu'à 6 semaines, frise à la semaine au-delà, calendrier une fois le programme commencé. Le choix de vue est mémorisé aussitôt ; ce n'est pas une modification du programme (ni « Enregistrer » ni « Annuler »).
+- Période affichée à l'ouverture : celle qui contient aujourd'hui si le programme est en cours ; sinon le début du programme.
+- Fenêtre : frise au jour, 6 semaines ; frise à la semaine, 13 semaines ; calendrier, un mois. Les flèches avancent ou reculent d'une fenêtre entière ; le défilement horizontal de la frise reste possible et le titre suit la plage visible. La première et la dernière fenêtre s'arrêtent aux bornes du programme ; la flèche correspondante est alors grisée. Le calendrier va du mois du début au mois de la fin du programme.
+- Changement de vue : la nouvelle vue affiche la période qui contient le jour sélectionné, sinon le premier jour visible de la vue précédente.
+- Sélection : une phase ou une routine sélectionnée le reste en changeant de vue ou de fenêtre, et sa carte reste affichée ; un jour sélectionné n'existe qu'en calendrier. Un élément supprimé n'est plus sélectionné et sa carte disparaît. Les actions de la carte suivent les règles d'édition (« Terminer la phase » seulement sur la phase en cours).
+- Le calendrier du programme n'est pas le Plan général (CE-UI-16), qui garde son parcours.
+
+Classe B, cible de conception. Figma : PROG 19, 20, 21. Pas de modification du code.
+
