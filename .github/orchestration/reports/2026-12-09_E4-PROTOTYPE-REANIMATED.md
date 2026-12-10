@@ -57,3 +57,11 @@ Dans Routine BMAD, comparer le lâcher en A, B1 et B2 :
 - Vérifié : le bundle servi par Metro 8083 contient bien la route (`diagnostic-deplacement.tsx`, `ShiftPrototypeScreen`) et l'iPhone est connecté à 8083.
 - Cause plausible (non démontrée sur appareil) : Metro 8083 tourne avec `APP_VARIANT=development` (obligatoire avec la jonction node_modules) ; le schéma de lien de cette variante n'est pas `routine-bmad`, donc le lien n'est pas reconnu par le routeur.
 - Correctif (branche du prototype seulement) : entrée « Prototype déplacement (e4) » dans le menu développeur (`src/shared/utils/devSoundDiagnosticMenu.ts`), comme le diagnostic des sons. Lint OK ; aucun test ajouté (menu de développement).
+
+### Suite de l'addendum (10/12/2026, 02:20) — cause démontrée
+
+- L'entrée du menu affichait elle aussi « Écran introuvable ». Trace temporaire : l'appui sur l'entrée est bien reçu (`router.push`), mais l'écran « introuvable » affiché n'était pas celui du prototype.
+- Preuve : le bundle exact demandé par l'iPhone (URL du manifeste, `transform.bytecode=1`, `reactCompiler=true`) listait les routes de `C:\Dev\KODJO-DISTANCE\app` (pas de `diagnostic-deplacement.tsx`), tandis que `src/` venait bien de `KODJO-E4-PROTO`.
+- Cause : les deux Metro (8081, recette du lot, et 8083) partagent le même `node_modules` par la jonction et le même cache de transformation (dossier temporaire système). Le module de contexte d'expo-router, qui porte le chemin du dossier `app` du projet, a été relu depuis le cache écrit par 8081. Le lien `routine-bmad://` n'était donc pas la cause (l'hypothèse de l'addendum précédent est remplacée).
+- Correctif : Metro 8083 redémarré avec `TEMP`/`TMP` dédiés (cache séparé). Vérifié : le bundle de l'iPhone ne cite plus `KODJO-DISTANCE` et contient `./diagnostic-deplacement.tsx`. Metro 8081 n'a pas été touché ; son cache ne contient que des transformations faites avec ses propres chemins.
+- Traces temporaires retirées (`git restore`) ; l'entrée du menu est conservée.
