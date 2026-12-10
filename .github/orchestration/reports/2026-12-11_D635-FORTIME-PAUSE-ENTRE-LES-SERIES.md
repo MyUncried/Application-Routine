@@ -46,3 +46,6 @@ La Pause entre les séries avait d'abord été placée comme ligne autonome sous
 
 ## Complément (00:37)
 À la demande de Hermann, l'écran `13685:1528` montre la pause sélectionnée (Avec, à droite) et la ligne « Pause — » sous la charge (tours 1 et 2). L'écran `14430:1329`, créé plus tôt dans la mission, lui est désormais identique ; conservé en attente de décision.
+
+## Complément (00:41)
+Ligne « Séries » (Identiques / Variables, Variables à droite) ajoutée sous « Mode » sur `13685:1528` et `14430:1329` ; absente de Figma auparavant. Ligne « Rôle » non représentée (décision de Hermann : l'utilisateur ne change pas le rôle d'un exercice).
