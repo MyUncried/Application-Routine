@@ -1,0 +1,42 @@
+# Mission D-635 — For time : Pause entre les séries facultative, tableau unique
+
+## Identifiant et objectif
+D-635 (11/12/2026). Autoriser la Pause entre les séries en For time à titre facultatif, supprimer le doublon tableau en lignes / tableau en colonnes, représenter l'état « Pause sélectionnée » dans Figma, mettre la documentation à jour.
+
+## Branche et commit de départ
+`docs/planification-grille-creneaux`, commit `1ec8d694`.
+
+## Périmètre demandé / traité
+Demandé : Figma (écran avec la pause sélectionnée et sa ligne de sélection) et documentation. Traité : idem ; aucun fichier applicatif touché.
+
+## Constats
+- L'écran Figma « For time : mouvement en boucle déployé » n'avait que le tableau en colonnes ; le tableau en lignes existe dans l'application développée (capture de Hermann) : doublon avec le tableau en colonnes, le nombre de séries étant le nombre de tours en For time.
+- D-604 avait retiré la Pause de la modale du For time.
+
+## Preuves et tests
+Aucun test applicable (conception et documentation). Contrôle Figma par relecture structurelle des positions (les captures ne peuvent pas être téléchargées depuis la session).
+
+## Hypothèses non démontrées
+- Libellé de la ligne du tableau « Pause — » (valeur saisie : « Pause 30’’ »), à confirmer à la recette.
+- Le réordonnancement des séries (poignée du tableau en lignes) disparaît ; la correction se fait en modifiant les valeurs.
+
+## Modifications réalisées
+- Figma : `13685:1528` reçoit la ligne « Pause entre les séries » (Sans sélectionné, à droite) ; nouvel écran `14430:1329` : ligne sur Avec (à droite) et « Pause — » sous la charge des tours 1 et 2 (pas sur le dernier).
+- Docs : registre ch07 (D-635), référence Formats (modale For time et tableau des champs), contrats d'écran (modale ouverte depuis le tableau).
+
+## Éléments non corrigés ou hors périmètre
+- Autres écrans For time (`13677:24309`, `13685:1333`) non modifiés.
+- Développement du changement (suppression du tableau en lignes) : hors périmètre.
+- Écran Figma `13685:1528` : l'option Charge est sur Sans alors que « (20 kg) » est affiché ; écart préexistant, non traité.
+
+## Vérifications restant à effectuer sur appareil réel
+Affichage de la ligne « Pause » sous la charge à la largeur d'un iPhone, avec une valeur saisie.
+
+## Fichiers modifiés
+`docs/Specifications-fonctionnelles/07 – Registre des décisions de conception.md`, `13 – Contrats d’écran.md`, `docs/KODJO-Formats-entrainement-2026-11-02.md`, ce rapport.
+
+## Classe de synchronisation code / documentation
+**B** — évolution validée de Hermann (11/12/2026) ; documents mis à jour : ceux listés ; aucune correction préparée mais non appliquée.
+
+## Commit final / état Git
+Voir le compte rendu de clôture (hash communiqué à la livraison) ; branche `docs/planification-grille-creneaux`, arbre propre, poussée sur `origin`.
