@@ -3708,6 +3708,6 @@ Décisions de Hermann du 10/12/2026 sur le [calendrier d'un programme](../KODJO-
 - **Échéance ferme** (D-669 A01) : l'option qui la déplacerait est indisponible et le conflit est expliqué.
 - Remplace, dans D-633, le « décalage en bloc des phases suivantes » automatique (annotation datée).
 
-Hors citation : la question en cas de raccourcissement et le traitement de la dernière phase suivent les recommandations présentées le 10/12, la réponse de Hermann portant explicitement sur l'allongement et sur « Terminer la phase ». À confirmer si besoin.
+Raccourcissement (même question dans l'autre sens), dernière phase (la fin du programme suit, sans question) et « Terminer la phase » : confirmés par Hermann le 10/12/2026 (« Donc je valide ces trois points »).
 
 Classe B, cible de conception. Pas de modification du code ni de Figma.
