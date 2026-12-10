@@ -246,6 +246,32 @@ describe("Recette iPhone n° 2 — glisser d'une disposition générale : les é
     expect(rowShift("e9")).toBe(0);
   });
 
+  it("recette du 10/12/2026, 13:33 : « Repos entre les tours » suit le bas du Circuit pendant le geste, puis reste à sa place après le dépôt", async () => {
+    const rounds: Layout = {
+      ...twoCircuits,
+      elements: twoCircuits.elements.map((element) =>
+        element.kind === "CIRCUIT" && element.circuit.id === "ca" ? { ...element, circuit: { ...element.circuit, repeatCount: 3, recoverySeconds: 45 } } : element,
+      ),
+    };
+    await renderComposition(draftOf(rounds, ["e0", "a1", "a2", "b1", "e9"]));
+    measureTwoCircuits();
+    const shiftID = "composition-layout-circuit-ca-rest-between-rounds-shift";
+    // Au repos : aucune translation sur la ligne.
+    expect(screen.queryByTestId(shiftID, hidden)).toBeNull();
+    const card = liftCard("e9", 530);
+    fireEvent(card, "responderMove", { nativeEvent: { pageX: 200, pageY: 225.5 } });
+    await settle();
+    // Pendant l'aperçu : la ligne suit le bord bas du Circuit, comme son fond.
+    expect(translationOf(shiftID)).toBe(translationOf("composition-layout-circuit-ca-surface-layers-bottom"));
+    expect(translationOf(shiftID)).toBeGreaterThan(0);
+    fireEvent(card, "touchEnd", { nativeEvent: { pageX: 200, pageY: 225.5, touches: [] } });
+    expect(shape(probe.draft)).toBe("e0 ca[a1,e9,a2] cb[b1]");
+    await settle();
+    // Après le dépôt : enveloppe retirée, la ligne est rendue à sa place de mise en page, sans translation résiduelle.
+    expect(screen.queryByTestId(shiftID, hidden)).toBeNull();
+    expect(screen.getByTestId("composition-layout-circuit-ca-rest-between-rounds", hidden)).toBeTruthy();
+  });
+
   it("b4-sortir : dernière carte d'un Circuit amenée au niveau Séance — le Circuit se rétracte, ce qui suit remonte", async () => {
     await renderComposition(draftOf(twoCircuits, ["e0", "a1", "a2", "b1", "e9"]));
     measureTwoCircuits();

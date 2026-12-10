@@ -45,3 +45,26 @@
 - Ces deux points sont visuels. Hermann les vérifie en direct ; ils ne sont pas ajoutés au cahier.
 - Déplacer une carte au-dessus puis au-dessous d'un Circuit déplié de plusieurs tours : la ligne doit suivre le bas du Circuit.
 - Le texte « Repos entre les tours » doit être aligné sur le nom des cartes.
+
+## Reprise — vidéo de recette du 10/12/2026, 13:33 (ligne disparue après un dépôt)
+
+**Constat (vidéo `ScreenRecording_12-10-2026_13-33-42_1.mp4`, planches à 8 images/s).** Le libellé est bien aligné sur le texte des cartes. Après le dépôt d'EMOM dans le Circuit (≈ 2,2 s), « Repos entre les tours » disparaît. Le fond du Circuit garde sa place, vide sous EMOM. La ligne ne réapparaît qu'au geste suivant (≈ 4,6 s).
+
+**Comparaison historique.**
+- Le défaut a été introduit par `71da4c4c6`, qui place la ligne en permanence dans une vue translatée par `motion.bottom`. La vidéo est postérieure à ce commit (10:59).
+- Avant ce commit, la ligne n'avait aucune translation : elle était en retard pendant le geste, mais ne disparaissait jamais.
+- Attribution : démontrée pour l'introduction, c'est-à-dire que la seule modification de cette ligne est l'enveloppe. Le mécanisme exact est plausible et non prouvé sur appareil : au dépôt, le registre renouvelle ses valeurs (`e4-deplacement@v5`) et la vue translatée garde la translation de l'aperçu, qui cache la ligne sous la carte suivante.
+- Les autres éléments du bord bas, le fond (`layered`) et la queue du rail (`LayoutRailTail`), n'utilisent ces translations que pendant le geste (`motion.active`). Ils ne présentent pas ce défaut.
+
+**Correction (classe D, aucun document).** `RestLineShift` enveloppe la ligne dans la translation seulement pendant le geste. Au repos, la ligne est rendue sans enveloppe : la vue est neuve et ne porte aucune translation résiduelle. C'est le même principe que pour le fond et le rail.
+
+**Tests.**
+- Nouveau test dans `CompositionScreen.recette2.test.tsx` :
+  - au repos, aucune translation ;
+  - pendant l'aperçu, la ligne suit le bas du fond (translation > 0) ;
+  - après le dépôt, l'enveloppe est retirée.
+- `arbitrages0312` : le test de 11:00 est ajusté, avec annotation de remplacement. Il vérifie qu'il n'y a pas de translation au repos.
+- `src/features/sessions` : 2151 réussis et 17 échecs. Ces 17 échecs sont identiques sur la base non modifiée `e79fd190e` (worktree temporaire, retiré). Ils sont donc préexistants et sans lien avec cette correction.
+- `tsc` : propre pour `sessions/`.
+
+**À vérifier sur iPhone.** Déposer une carte dans un Circuit de plusieurs tours, puis en retirer une : la ligne doit rester visible à sa place après chaque dépôt.

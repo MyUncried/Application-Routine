@@ -147,9 +147,9 @@ describe("D-638 — ligne « Repos entre les tours » (Hermann, 03/12/2026 : « 
     const spacer = line.findAll((node) => typeof node.type === "string" && StyleSheet.flatten(node.props.style)?.width === OCCURRENCE_CARD_TEXT_LEFT);
     expect(spacer.length).toBeGreaterThan(0);
     expect(OCCURRENCE_CARD_TEXT_LEFT).toBe(60);
-    const shift = screen.getByTestId("composition-layout-circuit-ca-rest-between-rounds-shift", hidden);
-    expect(within(shift).getByTestId("composition-layout-circuit-ca-rest-between-rounds", hidden)).toBeTruthy();
-    expect(StyleSheet.flatten(shift.props.style).transform).toBeDefined();
+    // [Translation présente au repos — remplacé le 10/12/2026, 13:33 (vidéo de Hermann : la ligne disparaît après un dépôt) : la
+    // translation ne porte la ligne que pendant le geste (CompositionScreen.recette2.test.tsx).]
+    expect(screen.queryByTestId("composition-layout-circuit-ca-rest-between-rounds-shift", hidden)).toBeNull();
   });
 
   // [« ligne à 0 » — remplacé le 04/12/2026, remarque l de Hermann : « Repos entre les tours : il faut retirer la valeur par défaut, et

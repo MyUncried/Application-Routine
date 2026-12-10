@@ -10173,6 +10173,20 @@ function useLayoutContainerMotion(kind: "CIRCUIT" | "CYCLE", id: string, context
 }
 
 /**
+ * Recette du 10/12/2026, 13:33 : « Repos entre les tours » suit le bord bas du Circuit pendant le geste
+ * seulement (comme son fond et la queue du rail) ; au repos, rendue sans enveloppe : la vue translatée
+ * est retirée, aucune translation d'un geste précédent ne peut rester appliquée.
+ */
+function RestLineShift({ active, shift, testID, children }: { active: boolean; shift: Animated.Value; testID: string; children: React.ReactNode }) {
+  if (!active) return <>{children}</>;
+  return (
+    <Animated.View style={{ transform: [{ translateY: shift }] }} testID={testID}>
+      {children}
+    </Animated.View>
+  );
+}
+
+/**
  * Recette n° 2 : queue du rail d'un conteneur (de son anneau à son bas) — pendant l'aperçu, son haut
  * suit le bord haut et son bas le bord bas (étirement par transformations seules, comme la bande de
  * `CircuitSurface`) ; au repos, segment ordinaire.
@@ -10809,7 +10823,11 @@ function LayoutCircuitBlock({
           {restSeconds === null ? null : (
             // Recette du 10/12/2026 (Hermann : « déplacement au dessus ou sous un circuit déplié, la ligne de repos entre les tours se
             // déplace après ») : la ligne suit le bas du Circuit pendant l'aperçu, comme son fond et son rail (`motion.bottom`).
-            <Animated.View style={{ transform: [{ translateY: motion.bottom }] }} testID={`${testID}-rest-between-rounds-shift`}>
+            // Recette du 10/12/2026, 13:33 (vidéo de Hermann : après le dépôt d'une carte dans le Circuit, la ligne disparaît jusqu'au geste
+            // suivant) : comme le fond (`layered`) et la queue du rail (`LayoutRailTail`), la translation ne porte la ligne que pendant le
+            // geste ; au repos, ligne à sa place de mise en page (enveloppe retirée, donc vue neuve, sans translation résiduelle).
+            // [Ligne toujours enveloppée dans la translation — remplacé.]
+            <RestLineShift active={motion.active} shift={motion.bottom} testID={`${testID}-rest-between-rounds-shift`}>
             <CircuitRestLine
               // Recette du 04/12/2026 (remarque l, Hermann : « Repos entre les tours : il faut retirer la valeur par défaut, et mettre un trait
               // sur fond rouge à la place ») : sans repos propre au Circuit, trait sur fond rouge. [Valeur de repli affichée (Récupération du
@@ -10825,7 +10843,7 @@ function LayoutCircuitBlock({
               disabled={ghost || inPlacement}
               testID={`${testID}-rest-between-rounds`}
             />
-            </Animated.View>
+            </RestLineShift>
           )}
           </View>
         </Reanimated.View>
