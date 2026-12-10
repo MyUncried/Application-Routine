@@ -51,4 +51,4 @@ La Pause entre les séries avait d'abord été placée comme ligne autonome sous
 Ligne « Séries » (Identiques / Variables, Variables à droite) ajoutée sous « Mode » sur `13685:1528` et `14430:1329` ; absente de Figma auparavant. Ligne « Rôle » non représentée (décision de Hermann : l'utilisateur ne change pas le rôle d'un exercice).
 
 ## Complément (00:50)
-Tableau en colonnes : titre « Pause » à gauche, valeurs 1’00’’ / 1’30’’, lignes charge et pause en police normale, Identiques / Variables centrés. Sous-ligne « Cadence » (Autre / 5 s / 2 s / 1 s / Sans, Sans par défaut) ajoutée sous « Autres paramètres » sur `13685:1528` et `14430:1329`. Contrôle Figma par relecture structurelle uniquement.
+Tableau en colonnes : titre « Pause » à gauche, valeurs 1’00’’ / 1’30’’, lignes charge et pause en police normale, Identiques / Variables centrés. Sous-ligne « Cadence » au format de l'exercice libre (Autre / 1’’ / Sans, Sans par défaut) ajoutée sous « Autres paramètres » sur `13685:1528` et `14430:1329`. Contrôle Figma par relecture structurelle uniquement.
