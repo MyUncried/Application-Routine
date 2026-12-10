@@ -218,3 +218,46 @@ Tests :
 - suites `CompositionScreen*` : 765 réussis, 6 échecs ;
   - 3 échecs attendus par construction (`lacherVoisines0712` ×2, `deplacement0412`) ;
   - 3 échecs sans lien avec les animations (D-511 `numberOfLines`, R-7 couleur de fond, réhydratation T01-S10). Je les crois antérieurs, sans l'avoir vérifié sur la base.
+
+## Complément ChatGPT (10/12/2026) : confrontation
+
+### Référentiels
+
+- Dépôt `MyUncried/Application-Routine`, branche `spike/e4-reanimated-deplacement`.
+- Vidéos `09-21-52` et `09-22-14` : v4, `06d54e798582627228201378233a2c8b08d37a8f`. Le registre y est identique à `b07648c8b` (blob `576b3443…`).
+- Rapport général ChatGPT : `db5705198` ; il n'intègre pas ce complément.
+- Mes analyses portent sur les fichiers d'origine (59,99 i/s, numérotation par temps). ChatGPT a travaillé sur des copies à 30 i/s (512 × 1112), d'où ses numéros d'image.
+- Vidéo de la preuve suivante : `09-35-11`, commit `82efd561a` (v4 + `E4-TRACE` + relevé `val`).
+
+### Ce que je retiens
+
+- v4 ne supprime pas le défaut, et le défaut existe avec deux exercices libres. Preuve visuelle, concordante avec mes lectures.
+- Point 6 : les nouvelles clés React (v3, v4) laissent la même `Animated.Value` au registre. Lecture de code, confirmée. Une écriture sur cette valeur déplace aussi les anciennes vues encore affichées.
+- Point 4 : à l'image fautive, le fond de sélection et « Enregistrer » sont encore présents. Ces indices visuels montrent que l'arbre affiché est encore l'ancien. Je n'en conclus pas que le brouillon React a été annulé puis réappliqué.
+- Point 7 : la piste `restoreDefaultValues` est écartée. Je ne l'avais pas retenue.
+- Point 8 : l'échec de v1 ne démontrait rien sur l'ordre des écritures. D'accord.
+
+### Ce que mes traces tranchent (vidéo `09-35-11`)
+
+- Traces JS :
+  - aucun `timer.sync` au lâcher ;
+  - ordre : `commit.pose` (14070), `remount` (14095), `apply.stale` (14207-14211).
+  - Ici, l'écrivain qui consomme `nativeStale` est donc **`apply.stale`**, pas la minuterie.
+- Preuve visuelle : pendant 4 images à 60 i/s (environ 67 ms), l'ancienne disposition est affichée avec les valeurs de la disposition suivante (Death by à −31,3 pt sous le doigt, EMOM à 0).
+- Le seul appel JS qui écrit nativement −31,3 et 0 est `apply.stale`. `pose` avait écrit −100,3, et les `val` renvoyés par le pilote natif passent de (69 ; −100,3) à (0 ; −31,3).
+- Conclusion **démontrée** par traces JS et preuve visuelle : la commande native d'`apply.stale` est appliquée aux anciennes vues avant que la nouvelle disposition soit visible.
+- **Non démontré** :
+  - l'ordre exact sur le fil principal (étiquettes des vues, transaction de montage) : pas de trace native UIKit ;
+  - le cas de la séance simple (`09-22-14`) n'a pas été journalisé. Il est compatible mais non mesuré.
+
+### Ce qui reste à mesurer
+
+- Avec v5 : refaire un lâcher rapide journalisé, sur la séance simple et sur la séance lourde.
+- Si le défaut persiste : identifiant de dépôt, ordres ancien et nouveau, générations, clés et écrivain par carte, comme ChatGPT le demande. Puis, si nécessaire, une corrélation native (étiquettes, écritures de transform, montage).
+- L'image isolée à +0,133 s de `09-35-11` (carte tenue affichée tout en haut, pendant la saisie) n'est pas analysée.
+
+### Impact sur le correctif
+
+- v5 (`c32424519`) découle directement de l'écrivain identifié : la clé reçoit une nouvelle valeur native, et l'ancienne n'est plus écrite.
+- Ce n'est pas une garantie. v5 protège les vues recréées au lâcher, pas les vues conservées (rails, format déplié).
+- Pas de changement de primitive, pas de migration. Le changement de clé et `useLayoutEffect` ne sont présentés comme garantie dans aucune des versions.
