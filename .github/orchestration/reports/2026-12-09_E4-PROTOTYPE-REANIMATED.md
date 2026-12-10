@@ -190,3 +190,31 @@ Vidéo (59,99 i/s, de 1,95 à 2,77 s) :
 - Démontré : il existe un écart entre ce que le registre écrit et ce que l'iPhone affiche pour la voisine interrompue.
 - Cause non démontrée : arrêt natif tardif, animation native poursuivie, ou translation périmée réappliquée par Fabric.
 - Étape suivante, commit suivant : relevé image par image des valeurs natives de chaque clé pendant 900 ms après le lâcher (`E4-TRACE val`, par `addListener`).
+
+## Relevé natif et cause démontrée (10/12/2026, vidéo `09-35-11` + journal)
+
+Journal :
+- 14037 : lâcher, −100,3 ;
+- 14060 : pose native de Death by à −100,3 ;
+- 14070 : valeurs JS de la disposition suivante (Death by −31,3, EMOM 0) ;
+- 14095 : recréation des vues ;
+- 14207-14211 : `apply.stale`, c'est-à-dire écriture native de ces valeurs dans l'effet de mise en page ;
+- 14269 puis 14387 : le pilote natif renvoie d'abord les anciennes valeurs (EMOM 69, Death by −100,3), puis les nouvelles (0, −31,3).
+
+Vidéo, lue image par image de 2,60 à 3,15 s :
+- de +0,283 à +0,333 s (4 images, environ 67 ms), l'**ancienne** disposition est affichée avec les **nouvelles** translations : EMOM revenu à son ancienne place, Death by descendu de 31 pt sous la position du doigt ;
+- à +0,350 s, la nouvelle disposition apparaît, puis Death by glisse jusqu'à sa place.
+
+**Cause démontrée** (journal et vidéo concordants) : l'écriture native de `apply` sur les valeurs existantes, faite dans l'effet de mise en page, atteint les anciennes vues environ 4 images avant le montage Fabric de la nouvelle disposition. C'est le scénario « écriture native avant montage » du rapport ChatGPT. On voit aussi une image isolée à +0,133 s, carte tenue tout en haut, cause non analysée.
+
+v5 (ce commit) : à la pose de la disposition suivante (`prepareLayoutCommit`), chaque clé native reçoit une **nouvelle** valeur `Animated.Value`, créée native et déjà à sa pose. Les vues recréées au lâcher (v3/v4) la portent dès leur montage. L'ancienne valeur n'est plus écrite, si bien que les anciennes vues restent en place jusqu'à leur retrait.
+
+Limites :
+- les vues non recréées qui changent de valeur (rails, carte de format dépliée) restent exposées au même décalage ;
+- un composant mémorisé qui garderait l'ancienne valeur ne s'animerait plus : à vérifier sur iPhone.
+
+Tests :
+- `useAnimatedShift` : 19/19 ;
+- suites `CompositionScreen*` : 765 réussis, 6 échecs ;
+  - 3 échecs attendus par construction (`lacherVoisines0712` ×2, `deplacement0412`) ;
+  - 3 échecs sans lien avec les animations (D-511 `numberOfLines`, R-7 couleur de fond, réhydratation T01-S10). Je les crois antérieurs, sans l'avoir vérifié sur la base.

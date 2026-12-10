@@ -110,6 +110,15 @@ export class AnimatedShiftRegistry {
    * même objet ; un double rendu ne crée rien de plus) et sans effet observable (aucune animation,
    * aucun abonnement) ; `apply`, dans un effet, pose ensuite les cibles.
    */
+  /** Essai e4 v5 : nouvelle valeur pour `key` (voir `prepareLayoutCommit`). */
+  private renew(key: string, value: number): Animated.Value {
+    const shift = new Animated.Value(value);
+    makeNativeAtCreation(shift);
+    this.guardNativeEcho(key, shift);
+    this.values.set(key, shift);
+    return shift;
+  }
+
   value(key: string, initial: number): Animated.Value {
     let shift = this.values.get(key);
     if (shift === undefined) {
@@ -226,9 +235,19 @@ export class AnimatedShiftRegistry {
       shift.stopAnimation();
       // Cible posée d'abord : la recopie filtrée (`guardNativeEcho`) la reconnaît.
       this.applied.set(key, posed);
-      setJsValue(shift, posed);
       this.carried.set(key, posed);
-      this.nativeStale.add(key);
+      if (key.startsWith(NATIVE_SHIFT_KEY_PREFIX)) {
+        // Essai e4 v5 (journal E4-TRACE + vidéo 09-35-11) : une écriture native sur la valeur existante
+        // (`apply.stale`, minuterie) atteignait les ANCIENNES vues environ 4 images avant le montage de la
+        // nouvelle disposition (voisine revenue à son ancienne place, carte lâchée décalée). La clé reçoit
+        // une nouvelle valeur, créée native à sa pose : les vues recréées au lâcher la portent dès leur
+        // montage ; l'ancienne valeur, que plus rien n'écrit, garde les anciennes vues en place.
+        this.renew(key, posed);
+        this.nativeStale.delete(key);
+      } else {
+        setJsValue(shift, posed);
+        this.nativeStale.add(key);
+      }
       e4Trace("commit.pose", { key, posed });
     }
     if (this.nativeSyncTimer === null && this.nativeStale.size > 0) {
