@@ -41,7 +41,7 @@ Statut : **Acté** (règle arbitrée) ; **Proposé** (découle des règles acté
 | B18 | Modification de bornes avec une occurrence commencée. | — | L'occurrence commencée reste telle quelle, même hors nouvelle période. | Prescription inchangée. | Intact. | Acté |
 | B19 | Programme prolongé par l'insertion d'un repos. | Comme B12. | Comme B12. | Passages de palier décalés selon l'intégration du repos (D-633). | Rappels recalculés. | Acté |
 | B20 | Modification de bornes sur une routine dotée de paliers. | Palier en cours et paliers restants identifiés. | Occurrences futures retirées ; paliers non atteints conservés. | Pas de recalcul rétroactif. | Paliers appliqués intacts. | Acté |
-| B21 | Rattacher une routine sans aucune date dans la période. | Rattachement refusé ; invitation à modifier les dates de la routine. | — | — | — | Proposé (O4) |
+| B21 | Rattacher une routine sans aucune date dans la période. | Message « Aucune séance de cette routine ne tombe dans le programme », choix « Modifier les dates » ou « Annuler ». « Modifier les dates » ouvre la planification de la routine, dates bornées par le programme ; à l'enregistrement, la routine est rattachée. | Routine rattachée avec ses nouvelles dates. | — | Passé intact ; rappels recalculés. | Acté |
 | B22 | Modification de fréquence créant une collision. | Contrôle de recouvrement. | Comme B15. | — | — | Acté (seuil O3) |
 | B23 | Modification de composition créant une collision. | Contrôle de recouvrement. | Comme B15. | — | — | Acté (seuil O3) |
 | B24 | Détacher une routine de son programme. | Confirmation. | Routine indépendante ; dates inchangées ; bornes liées deviennent des dates propres. | Paliers du programme retirés pour le futur. | Exécutions passées restent attribuées au programme (D-574). | Proposé (O5) |
@@ -65,7 +65,6 @@ Annotations datées dans chaque document ; textes d'origine conservés.
 | O1 | Programme raccourci qui exclut des occurrences futures (B10, B11) | Confirmation avec le nombre d'occurrences retirées, ou annulation de la modification. | Même logique qu'au rattachement ; pas de suppression silencieuse. |
 | O2 | Modifier une routine au-delà du programme (B13) | Dates bornées dans l'écran de planification. | Le débordement devient impossible : aucun dialogue nécessaire. |
 | O3 | Seuil de collision | Même séance de référence, même jour. | L'heure change souvent sans qu'il s'agisse d'un doublon voulu. |
-| O4 | Routine sans aucune date dans la période (B21) | Rattachement refusé, invitation à modifier ses dates. | Ajuster la viderait de toutes ses occurrences futures. |
 | O5 | Paliers d'une routine détachée (B24) | Retirés pour le futur ; passé intact. | Les paliers appartiennent au programme. |
 | O6 | Libellés | « Ajuster les dates » / « Annuler ». | Verbe d'action, cohérent avec les dialogues existants. |
 

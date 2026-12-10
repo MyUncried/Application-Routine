@@ -3636,7 +3636,8 @@ Principe acté de PAL-09 (document indépendant v1.2, p. 11) confirmé par D-633
 - Protection du passé (D-536) : aucune suppression de séance réalisée, aucune modification d'occurrence commencée, aucune réaffectation historique, aucun recalcul rétroactif des paliers, exceptions de planification conservées ; occurrences futures et rappels recalculés.
 - Recouvrements : détection et signalement à la création et à toute modification des dates, de la fréquence ou de la composition (périodes, collisions d'occurrences d'une même séance de référence entre routines, exécutions historiques) ; ni suppression ni fusion automatiques ; maintien volontaire possible.
 - Matrice des scénarios B01 à B24, dispositions remplacées, impacts Figma et points à valider : [KODJO — Bornage des routines d'un programme](../KODJO-Programme-bornage-routines-2026-12-10.md).
-- À CLARIFIER (propositions dans la matrice) : O1 programme raccourci ; O2 modification d'une routine au-delà du programme ; O3 seuil de collision ; O4 routine sans date dans la période ; O5 paliers d'une routine détachée ; O6 libellés.
+- Routine sans aucune date dans la période : « Modifier les dates » ouvre sa planification, dates bornées par le programme, et l'enregistrement la rattache ; ou « Annuler ». Hermann, 10/12/2026 : « ne peut-on pas dans le même mouvement demander et faire modifier les dates, puis accepter ? ».
+- À CLARIFIER (propositions dans la matrice) : O1 programme raccourci ; O2 modification d'une routine au-delà du programme ; O3 seuil de collision ; O5 paliers d'une routine détachée ; O6 libellés.
 - Remplace pour la cible : D-564, D-566, D-567, D-576 (complément « fin non bornée en modification »), D-583, D-587, RM-275 ; comportement implémenté inchangé jusqu'au lot concerné.
 
 Classe B, cible de conception. Pas de modification du code ni de Figma.
