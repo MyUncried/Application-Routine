@@ -103,3 +103,12 @@ Renseignés dans le compte rendu de livraison (commit contenant ce rapport, bran
 - Seconde passe : recherche des formulations du modèle de débordement (hors période, Sans programme, garder dans le calendrier, segmentation) : toutes annotées ou supprimées de la cible.
 - Points à valider : O1 programme raccourci ; O2 routine modifiée au-delà du programme ; O3 seuil de collision ; O4 routine sans date dans la période ; O5 paliers d'une routine détachée ; O6 libellés.
 - Aucun test applicable.
+
+## Complément du 10/12/2026 — passage « à la transition de phase » et dernier palier (D-668)
+
+- Demande : vérifier les points « À CLARIFIER » de D-629 (ligne « Tranché le 10/12/2026 par D-633 »), puis consigner les arbitrages de Hermann du 10/12 : pas de « nombre de transitions » par palier (un palier aux valeurs identiques permet de franchir une transition sans changement) ; dernier palier conservé jusqu'à la fin de la routine (« Oui »).
+- Constat de vérification : sur les quatre points listés, l'ancrage des bornes de routine était devenu sans objet (D-633, D-635) et les conditions de fin de phase étaient tranchées (D-633) ; seuls le nombre de transitions (ORC-13) et la fin du dernier palier (ORC-09) restaient ouverts.
+- Numérotation : D-636 à D-667 déjà employés sur d'autres branches non fusionnées (`docs/analyse-soubresaut-composition-20261210`, `feat/distance-lot-1-socle-exercice-libre`, PR #464) ; décision enregistrée sous D-668.
+- Livrables : D-668 (registre) ; annotation datée de la ligne À CLARIFIER de D-629, texte d'origine conservé ; propagation aux chapitres 04, 09, 10, 13, DSF Programmes, PRODUCT, INDEX ; liens « D-628 à D-635 » étendus à D-668 (chapitres 03, 04, 08 à 13, DSF Programmes, PRODUCT, INDEX, catalogue, recette).
+- Classe B (évolution validée). Code et Figma non modifiés. Restent ouverts : ORC-10 (retour arrière), ORC-06, échéances fermes d'ORC-15, effets A/B des repos sur les paliers temporels (D-631), O1/O2/O3/O6 (D-635), réconciliation PR #464.
+- Aucun test applicable.

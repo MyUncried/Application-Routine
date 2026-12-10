@@ -734,7 +734,7 @@ Le retrait volontaire avertit avant action ; la révocation reçue notifie. Un c
 
 ## Complément cible — programmes, phases, paliers et repos (09/12/2026)
 
-**Conception en cours, non implémentée — [D-628 à D-635](07%20%E2%80%93%20Registre%20des%20d%C3%A9cisions%20de%20conception.md).** Parcours suggéré (non bloquant) : créer le programme, définir ses phases une par une (ou aucune), puis ses routines et leurs paliers. Lors de l'ajout d'un repos périodique, afficher la modale D-631, présélectionner le maintien de la durée, présenter les projections compatibles et enregistrer le choix uniquement après validation. Les contrôles existants restent la référence pour les autres opérations.
+**Conception en cours, non implémentée — [D-628 à D-635, D-668](07%20%E2%80%93%20Registre%20des%20d%C3%A9cisions%20de%20conception.md).** Parcours suggéré (non bloquant) : créer le programme, définir ses phases une par une (ou aucune), puis ses routines et leurs paliers. Lors de l'ajout d'un repos périodique, afficher la modale D-631, présélectionner le maintien de la durée, présenter les projections compatibles et enregistrer le choix uniquement après validation. Les contrôles existants restent la référence pour les autres opérations.
 
 D-632 : paramétrer la maille commune (glissante N jours, 7 par défaut, ou fixe 7 jours, jour de référence modifiable). Renseigner un nombre de périodes par phase ; ajouter les routines depuis leur phase initiale, ou depuis le programme sans phases. Dans la modale D-631, conserver A présélectionnée et désactiver B avec explication si semaines fixes et repos non multiple de 7 jours. Aucun nouveau parcours de récurrence des routines.
 
