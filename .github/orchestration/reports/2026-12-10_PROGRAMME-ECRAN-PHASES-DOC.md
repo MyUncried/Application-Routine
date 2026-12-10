@@ -83,3 +83,7 @@ Renseignés dans le compte rendu de livraison (commit contenant ce rapport, bran
 ## Complément du 10/12/2026 — plein écran
 
 - Décision de Hermann : l'écran du programme en plein écran. Figma : PROG 13, 16 à 21 passés en plein écran (fond catalogue et voile retirés, en-tête sous la barre d'état, marges 24 pt) ; PROG 13b reprend PROG 16 en fond. Registre D-633 et chapitre 13 mis à jour. Aucun test applicable.
+
+## Complément du 10/12/2026 — gabarit standard et bouton Enregistrer
+
+- Décision de Hermann : bouton « Enregistrer » en bas et positionnements standard de la composition. Figma : PROG 13, 16 à 21 reprennent l'en-tête fixe, le halo de la croix, l'action finale et le bouton flottant de la composition ; fond gris de l'en-tête retiré. Registre D-633 et chapitre 13 mis à jour. Aucun test applicable.
