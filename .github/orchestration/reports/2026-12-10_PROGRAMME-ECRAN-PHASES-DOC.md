@@ -57,3 +57,9 @@ Renseignés dans le compte rendu de livraison (commit contenant ce rapport, bran
 - Figma : ligne « Me demander de confirmer » retirée de « PROG — 14 Paliers d’une routine — Matrice » (13973:25338), carte réduite, contenu remonté.
 - Word v1.3 : section « Restant à préciser » remplacée par « Bornes, paliers et repos ».
 - Aucun test applicable.
+
+## Complément du 10/12/2026 — état vide de création
+
+- Demande de Hermann : transformer l'écran PROG-13, devenu inutile, en écran vide de création.
+- Figma : 12848:47314 renommé « PROG — 13 Créer un programme — État vide », contenu remplacé par la modale de l'écran sans phase (nom vide, sans routine, invitation). Identifiant conservé.
+- Registre D-633 et chapitre 13 complétés ; Word v1.3 (références Figma) complété. Aucun test applicable.
