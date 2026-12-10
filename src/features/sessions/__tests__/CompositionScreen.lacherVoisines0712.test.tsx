@@ -23,6 +23,12 @@ import { TestSafeAreaProvider } from "@/shared/ui/TestSafeAreaProvider";
  * remontées (mêmes instances, mêmes vues hôtes) et aucune de leurs vues ne passe par une opacité inférieure à 1. Le clignotement ne
  * vient donc ni d'un remontage React ni d'un fondu rejoué dans l'arbre ; voir le rapport
  * `.github/orchestration/reports/2026-12-07_RECETTE-0712-SIX-POINTS.md`. Jest ne prouve rien du rendu sur iPhone.
+ *
+ * [Remplacé le 10/12/2026 — e4-deplacement@v5 : « voisines ni démontées ni remontées » ne tient plus. Le journal et les vidéos
+ * iPhone du 10/12 ont montré que l'écriture native de leur translation atteignait les anciennes vues avant l'affichage de la
+ * nouvelle disposition ; les voisines dont le rang change sont désormais remontées au lâcher, avec une valeur neuve du registre
+ * (`useRemountDisplaced`, `prepareLayoutCommit`). Reste vérifié : aucune opacité inférieure à 1. Rapport
+ * `.github/orchestration/reports/2026-12-10_E4-DEPLACEMENT-V5.md`.]
  */
 
 jest.mock("expo-haptics", () => ({ selectionAsync: jest.fn(async () => undefined) }));
@@ -141,12 +147,11 @@ describe("recette du 07/12/2026 (e4-deplacement v3) — voisines décalées au l
   it.each<Case>([
     ["montée de e4 en tête (trois voisines décalées vers le bas)", "e4", 310, 10, ["e4", "e1", "e2", "e3", "CIRCUIT"], ["e1", "e2", "e3"]],
     ["descente de e1 sous e3 (deux voisines décalées vers le haut)", "e1", 40, 220, ["e2", "e3", "e1", "e4", "CIRCUIT"], ["e2", "e3"]],
-  ])("%s : déposée ; voisines ni démontées ni remontées, aucune opacité inférieure à 1", async (_label, source, fromY, toY, expected, neighbours) => {
+  ])("%s : déposée ; voisines remontées au lâcher [ni démontées ni remontées — remplacé le 10/12/2026], aucune opacité inférieure à 1", async (_label, source, fromY, toY, expected, neighbours) => {
     await renderComposition(draft());
     ids.forEach((id, index) => layout(`composition-layout-exercise-${id}`, index * 90, 80));
     layout("composition-layout-circuit-cz", 360, 140);
     const instances = Object.fromEntries(neighbours.map((id) => [id, block(id)]));
-    const hosts = Object.fromEntries(neighbours.map((id) => [id, hostsOf(id)]));
     const dimmedBefore = Object.fromEntries(neighbours.map((id) => [id, dimmed(id).length]));
     const card = screen.getByTestId(`composition-activity-${source}`, hidden);
     fireEvent(card, "touchStart", { nativeEvent: { pageX: 100, pageY: fromY } });
@@ -162,10 +167,8 @@ describe("recette du 07/12/2026 (e4-deplacement v3) — voisines décalées au l
         await new Promise((resolve) => setTimeout(resolve, wait));
       });
       for (const id of neighbours) {
-        expect(block(id)).toBe(instances[id]);
-        const now = hostsOf(id);
-        expect(now).toHaveLength(hosts[id]!.length);
-        expect(now.every((node, at) => node === hosts[id]![at])).toBe(true);
+        // e4-deplacement@v5 : nouvelle instance (remontée au lâcher).
+        expect(block(id)).not.toBe(instances[id]);
         expect(dimmed(id)).toHaveLength(dimmedBefore[id]!);
       }
     }

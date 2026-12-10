@@ -340,6 +340,7 @@ import { SessionServiceContext } from "@/features/sessions/SessionServiceContext
 import { TourBoundaryChoiceDialog } from "@/features/sessions/TourBoundaryChoiceDialog";
 import {
   type AnimatedShiftRegistry,
+  deferFingerReset,
   makeAnimatedValueNative,
   nativeShiftKey,
   type ShiftRelease,
@@ -6937,6 +6938,13 @@ function ActivityZoneList({
     top: (index === 0 ? precededByPlacementRow : hasPlacementRowAt(index - 1)) ? gap / 2 : gap,
     bottom: followedByPlacementRow(index) ? gap / 2 : gap,
   });
+  // e4-deplacement@v5 (vidéo 09-50-09 : séance sans disposition générale, clés `rail:row:…`) : les rangées
+  // dont le rang change sont recréées, comme dans `LayoutSequence` (`useRemountDisplaced`).
+  const zoneGenerations = useRemountDisplaced(items.map(zoneItemKey), true, null);
+  const zoneViewKey = (reactKey: string, railKey: string): string => {
+    const gen = zoneGenerations.get(railKey) ?? 0;
+    return gen === 0 ? reactKey : `${reactKey}#${gen}`;
+  };
   return (
     <Reanimated.View
       style={[
@@ -6988,7 +6996,7 @@ function ActivityZoneList({
           const key = railStopKey(item.point.id);
           const stopPointRow = (
             <StopPointRow
-              key={key}
+              key={zoneViewKey(key, key)}
               point={item.point}
               accessibilityLabel={stopPointRowAccessibilityLabel(items, itemIndex, zone, allOccurrences, levelPositions)}
               isDragged={draggedKey === key}
@@ -7016,7 +7024,7 @@ function ActivityZoneList({
             stopPointRow
           ) : (
             <EnvelopeFrame
-              key={key}
+              key={zoneViewKey(key, key)}
               envelope={envelope}
               target={{ kind: "STOP_POINT", id: item.point.id }}
               name=""
@@ -7031,7 +7039,7 @@ function ActivityZoneList({
         const key = railRowKey(activity.id);
         const row = (
         <CompositionActivityRow
-          key={activity.id}
+          key={zoneViewKey(activity.id, key)}
           activity={activity}
           position={{ index: occurrences.indexOf(item), count: occurrences.length }}
           areActionsRevealed={revealedActionsId === activity.id}
@@ -7075,7 +7083,7 @@ function ActivityZoneList({
           row
         ) : (
           <EnvelopeFrame
-            key={activity.id}
+            key={zoneViewKey(activity.id, key)}
             envelope={envelope}
             target={{ kind: "EXERCISE", id: activity.id }}
             name={occurrenceCardName(activity, levelPositions)}
@@ -8034,8 +8042,10 @@ function CompositionActivityRow({
       isSwipingRef.current = false;
       // Contre-recette n° 3 du 31/10/2026 (cr4-replie, « Si je repose la carte à son emplacement initial
       // elle disparaît ») : voir `releaseDragY`.
-      releaseDragY();
+      // e4-deplacement@v5 : remise à 0 juste après la pose du registre (`deferFingerReset`), et non avant tout le calcul du dépôt.
+      const flushReset = deferFingerReset(releaseDragY);
       onDragEnd(translationYRef.current);
+      flushReset();
     }
   }, [onDragEnd, releaseDragY]);
 
@@ -9528,6 +9538,48 @@ function vanishingAt(
  * sortant de la chaîne (story 5.2b) ; l'élément lâché revient ou glisse jusqu'à sa place (stories
  * 5.2b, 7.6). Aucun éclairage ni repère d'insertion.
  */
+/**
+ * e4-deplacement@v5 (recette du 10/12/2026, régression de `81e214b9d` du 04/12) : avant la liste à plat, un élément dont
+ * le rang changeait était démonté puis remonté ; ses vues natives naissaient à leur nouvelle place. Depuis, les mêmes vues
+ * étaient déplacées, et l'écriture native de leur translation (registre) les atteignait avant l'affichage de la nouvelle
+ * disposition (journal + vidéos du 10/12 : soubresaut, cartes qui disparaissent puis réapparaissent). Au dépôt (`dropping`),
+ * tout élément dont le rang change est remonté, l'élément saisi compris, sauf `keepKey` (carte de format dépliée : son
+ * contenu serait relu de zéro, correctif de `81e214b9d`) ; il porte la valeur neuve du registre (`prepareLayoutCommit`).
+ * Rend la génération de clé de chaque élément.
+ */
+function useRemountDisplaced(keys: readonly string[], dropping: boolean, keepKey: string | null): ReadonlyMap<string, number> {
+  const signature = keys.join("|");
+  const [state, setState] = useState<{ readonly signature: string; readonly keys: readonly string[]; readonly gens: ReadonlyMap<string, number> }>(
+    () => ({ signature, keys, gens: new Map() }),
+  );
+  if (state.signature === signature) return state.gens;
+  const sameSet = state.keys.length === keys.length && keys.every((key) => state.keys.includes(key));
+  const gens = new Map(state.gens);
+  if (sameSet && dropping) {
+    const before = new Map(state.keys.map((key, index) => [key, index] as const));
+    keys.forEach((key, index) => {
+      if (key !== keepKey && before.get(key) !== index) gens.set(key, (gens.get(key) ?? 0) + 1);
+    });
+  }
+  setState({ signature, keys, gens });
+  return gens;
+}
+
+/** e4-deplacement@v5 : clé de l'élément saisi s'il est une carte de format dépliée (jamais remontée), sinon `null`. */
+function expandedFormatKey(
+  element: ResolvedLayoutElement | StructureCycleMember<SessionDraftExercise> | undefined,
+  inlineFormatFor: (circuitId: string) => React.ReactNode | undefined,
+): string | null {
+  if (element === undefined || element.kind !== "CIRCUIT") return null;
+  return inlineFormatFor(element.circuit.id) === undefined ? null : layoutElementKey(element);
+}
+
+/** e4-deplacement@v5 : clé React d'un élément selon sa génération (`useRemountDisplaced`). */
+function displacedKey(key: string, gens: ReadonlyMap<string, number>): string {
+  const gen = gens.get(key) ?? 0;
+  return gen === 0 ? key : `${key}#${gen}`;
+}
+
 function LayoutSequence({ layout, panelRight, ...context }: LayoutSequenceProps) {
   // Android / web : bas de l'en-tête de chaque Circuit dans le contenu défilant (panneau de nature).
   const [anchors, setAnchors] = useState<Readonly<Record<string, number>>>({});
@@ -9549,6 +9601,8 @@ function LayoutSequence({ layout, panelRight, ...context }: LayoutSequenceProps)
   // Élément saisi, tenu ou en retour : son bloc passe au premier plan.
   const source = lift?.source ?? null;
   const session: StopPointContainer = { kind: "SESSION" };
+  const movedElement = layout.elements.find((element) => layoutElementHolds(element, source));
+  const generations = useRemountDisplaced(keys, source !== null, expandedFormatKey(movedElement, context.inlineFormatFor));
   return (
     <>
       {/* Recette iPhone du 04/12/2026 (« carte coupée en deux » au lâcher d'une carte de format dépliée) : une seule liste à plat de
@@ -9557,6 +9611,7 @@ function LayoutSequence({ layout, panelRight, ...context }: LayoutSequenceProps)
           déplié relu de zéro : ses mouvements absents une ou deux images).] */}
       {layout.elements.flatMap((element, elementIndex) => {
         const key = layoutElementKey(element);
+        const viewKey = displacedKey(key, generations);
         const raised = layoutElementHolds(element, source);
         // PRE-9 B.6 : Points d'arrêt (ou emplacements du placement) avant l'élément, au niveau Séance.
         const stops = (
@@ -9567,7 +9622,7 @@ function LayoutSequence({ layout, panelRight, ...context }: LayoutSequenceProps)
           case "EXERCISE":
             node = (
               <LayoutDirectExercise
-                key={key}
+                key={viewKey}
                 exercise={element.exercise}
                 position={{ index: directExercises.indexOf(element.exercise), count: directExercises.length }}
                 frameY={0}
@@ -9583,7 +9638,7 @@ function LayoutSequence({ layout, panelRight, ...context }: LayoutSequenceProps)
             node = (
               // PRE-9 B.2 : Circuit du niveau Séance — éligible pour un Cycle, en bloc.
               <EnvelopeFrame
-                key={key}
+                key={viewKey}
                 envelope={context.envelope}
                 target={{ kind: "CIRCUIT", id: element.circuit.id }}
                 name={layoutCircuitName(element.circuit.id, context.letters)}
@@ -9593,7 +9648,7 @@ function LayoutSequence({ layout, panelRight, ...context }: LayoutSequenceProps)
                 raised={raised}
               >
               <LayoutCircuitBlock
-                key={key}
+                key={viewKey}
                 circuit={element.circuit}
                 inCycle={false}
                 offsetY={0}
@@ -9609,7 +9664,7 @@ function LayoutSequence({ layout, panelRight, ...context }: LayoutSequenceProps)
           case "CYCLE":
             node = (
               <LayoutCycleBlock
-                key={key}
+                key={viewKey}
                 cycle={element.cycle}
                 raised={raised}
                 rail={rail}
@@ -10877,6 +10932,10 @@ function LayoutCycleBlock({
   // Recette n° 2 : fond en trois couches qui suivent les bords pendant l'aperçu ; au repos, aplat.
   const layered = motion.active && cycleHeight !== null && cycleHeight > 0;
   const linkLength = SEQUENCE_GAP + ringTop - CYCLE_RING_OUTSET;
+  // e4-deplacement@v5 : éléments du Cycle déplacés par un dépôt remontés (voir `useRemountDisplaced`).
+  const memberOrderKeys = cycle.members.map(layoutElementKey);
+  const movedMember = cycle.members.find((member) => layoutElementHolds(member, context.lift?.source ?? null));
+  const memberGenerations = useRemountDisplaced(memberOrderKeys, context.lift?.source != null, expandedFormatKey(movedMember, context.inlineFormatFor));
   return (
     <Animated.View
       style={[
@@ -10986,6 +11045,7 @@ function LayoutCycleBlock({
       {/* Recette du 04/12/2026 : liste à plat de vues à clé — un membre déplacé dans le Cycle n'est pas remonté (voir `LayoutSequence`). */}
       {cycle.members.flatMap((member, memberIndex) => {
         const key = layoutElementKey(member);
+        const viewKey = displacedKey(key, memberGenerations);
         const memberRaised = layoutElementHolds(member, context.lift?.source ?? null);
         // PRE-9 B.6 (ARB-02a) : Points d'arrêt du Cycle avant ce membre (rencontrés à chaque répétition).
         const stops = (
@@ -11001,7 +11061,7 @@ function LayoutCycleBlock({
         const node =
           member.kind === "EXERCISE" ? (
             <LayoutDirectExercise
-              key={key}
+              key={viewKey}
               exercise={member.exercise}
               inCycle
               position={{ index: directExercises.indexOf(member.exercise), count: directExercises.length }}
@@ -11015,7 +11075,7 @@ function LayoutCycleBlock({
           ) : (
             // PRE-9 B.2 : Circuit d'un Cycle — jamais éligible (un Cycle ne s'imbrique pas), inactif.
             <EnvelopeFrame
-              key={key}
+              key={viewKey}
               envelope={context.envelope}
               target={{ kind: "CIRCUIT", id: member.circuit.id }}
               name={layoutCircuitName(member.circuit.id, context.letters)}
@@ -11024,7 +11084,7 @@ function LayoutCycleBlock({
               raised={memberRaised}
             >
               <LayoutCircuitBlock
-                key={key}
+                key={viewKey}
                 circuit={member.circuit}
                 inCycle
                 offsetY={cycleY}
