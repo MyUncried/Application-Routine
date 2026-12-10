@@ -152,23 +152,23 @@ describe("Mouvements des formats — bloc déplié : lignes affichées, Charge a
   // les formats avec les changements suivants : Lignes, Paramètres avancés, Tiroirs, Clavier ») : elles sont dans « Paramètres avancés »,
   // replié par défaut, comme dans l'exercice libre déplié.]
   it.each<[FormatModelKey, readonly string[], readonly string[]]>([
-    ["AMRAP", ["Mode", "Condition d’arrêt", "Rôle", "Nombre de répétitions", "Incrément par tour", "Charge", "Paramètres avancés"], ["De chaque côté"]],
-    ["FOR_TIME", ["Mode", "Rôle", "Séries", "Charge", "Paramètres avancés"], ["De chaque côté"]],
-    ["EMOM", ["Mode", "Condition d’arrêt", "Charge", "Paramètres avancés"], ["De chaque côté"]],
-    ["DEATH_BY", ["Mode", "Condition d’arrêt", "Nombre de répétitions", "Incrément par intervalle", "Intervalle", "Charge", "Paramètres avancés"], ["De chaque côté"]],
+    ["AMRAP", ["Mode", "Condition d’arrêt", "Rôle", "Nombre de répétitions", "Incrément par tour", "Charge", "Autres paramètres"], ["De chaque côté"]],
+    ["FOR_TIME", ["Mode", "Rôle", "Séries", "Charge", "Autres paramètres"], ["De chaque côté"]],
+    ["EMOM", ["Mode", "Condition d’arrêt", "Charge", "Autres paramètres"], ["De chaque côté"]],
+    ["DEATH_BY", ["Mode", "Condition d’arrêt", "Nombre de répétitions", "Incrément par intervalle", "Intervalle", "Charge", "Autres paramètres"], ["De chaque côté"]],
     // D-676 (Hermann, 10/12/2026) : « Résultat mesuré » remplace « Objectif de répétitions » (Tabata, 30/30, HIIT).
-    ["TABATA", ["Résultat mesuré", "Charge", "Paramètres avancés"], ["De chaque côté", "Cadence"]],
-    ["INTERVALS_30_30", ["Résultat mesuré", "Charge", "Paramètres avancés"], ["De chaque côté", "Cadence"]],
-    ["HIIT", ["Résultat mesuré", "Charge", "Paramètres avancés"], ["De chaque côté", "Cadence"]],
-    ["STRENGTH", ["Mode", "Nombre de répétitions", "Nombre de séries", "Pause après chaque série", "Charge", "Paramètres avancés"], ["De chaque côté", "Cadence"]],
-    ["UNTIL_FAILURE", ["Mode", "Nombre de séries", "Pause après chaque série", "Charge", "Paramètres avancés"], ["De chaque côté"]],
-    ["SUPERSET", ["Mode", "Séries", "Nombre de répétitions", "Pause après chaque série", "Charge", "Paramètres avancés"], ["De chaque côté", "Cadence"]],
-    ["PROGRESSION", ["Mode", "Séries", "Charge", "Paramètres avancés"], ["De chaque côté", "Cadence"]],
+    ["TABATA", ["Résultat mesuré", "Charge", "Autres paramètres"], ["De chaque côté", "Cadence"]],
+    ["INTERVALS_30_30", ["Résultat mesuré", "Charge", "Autres paramètres"], ["De chaque côté", "Cadence"]],
+    ["HIIT", ["Résultat mesuré", "Charge", "Autres paramètres"], ["De chaque côté", "Cadence"]],
+    ["STRENGTH", ["Mode", "Nombre de répétitions", "Nombre de séries", "Pause après chaque série", "Charge", "Autres paramètres"], ["De chaque côté", "Cadence"]],
+    ["UNTIL_FAILURE", ["Mode", "Nombre de séries", "Pause après chaque série", "Charge", "Autres paramètres"], ["De chaque côté"]],
+    ["SUPERSET", ["Mode", "Séries", "Nombre de répétitions", "Pause après chaque série", "Charge", "Autres paramètres"], ["De chaque côté", "Cadence"]],
+    ["PROGRESSION", ["Mode", "Séries", "Charge", "Autres paramètres"], ["De chaque côté", "Cadence"]],
   ])("%s", async (key, expected, advanced) => {
     await openFormat(key);
     const lines = await openedLines();
     expect(lines).toEqual(expected);
-    expect(lines.indexOf("Charge")).toBeLessThan(lines.indexOf("Paramètres avancés"));
+    expect(lines.indexOf("Charge")).toBeLessThan(lines.indexOf("Autres paramètres"));
     // Recette iPhone du 10/12/2026 (Hermann : « Mettre la ligne de séparation sous la ligne charge ») : Tabata, 30/30, HIIT.
     const divider = screen.UNSAFE_queryAllByProps({ testID: "execution-sheet-frame-advanced-divider" }).length > 0;
     expect(divider).toBe(key === "TABATA" || key === "INTERVALS_30_30" || key === "HIIT");

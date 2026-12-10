@@ -4958,7 +4958,7 @@ export function ExecutionParametersSheet({
                       {advancedOpen ? null : (
                         <Text style={styles.advancedSummary} numberOfLines={1} testID="execution-sheet-advanced-summary">
                           {[
-                            bilateral ? t.sideModeRow : null,
+                            bilateral ? t.advancedSummarySides : null,
                             draft.cadenceBeepIntervalSeconds !== null && draft.cadenceBeepIntervalSeconds > 0
                               ? `${t.cadence.toLowerCase()} ${formatPrimeDuration(draft.cadenceBeepIntervalSeconds)}`
                               : null,

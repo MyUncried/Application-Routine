@@ -252,7 +252,7 @@ describe("Écrans 4 à 6 — Exercice libre déplié (13531:24738 / 13543:24368 
     expect(at("execution-sheet-row-side")).toBe(-1);
     expect(at("execution-sheet-row-beep")).toBe(-1);
     await act(async () => {
-      fireEvent.press(screen.getByLabelText("Afficher les paramètres avancés", hidden));
+      fireEvent.press(screen.getByLabelText("Afficher les autres paramètres", hidden));
     });
     expect(screen.getByTestId("execution-sheet-row-side", hidden)).toBeTruthy();
     expect(screen.getByTestId("execution-sheet-row-beep", hidden)).toBeTruthy();
