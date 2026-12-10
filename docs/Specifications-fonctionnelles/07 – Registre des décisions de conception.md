@@ -3743,4 +3743,4 @@ Décisions de Hermann du 10/12/2026 : liste unique des arbitrages, P2 : « garde
   - « continuer hors du programme ».
 - Contrat d'écran de la matrice : CE-PROG-04 (chapitre 13), adapté.
 
-Classe B. Pas de modification du code. Figma PROG 14 reste à aligner sur ce contrat, sous réserve d'autorisation.
+Classe B. Pas de modification du code ni de Figma (PROG 14 vérifié conforme le 10/12/2026).

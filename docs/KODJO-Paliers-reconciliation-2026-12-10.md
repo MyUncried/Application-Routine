@@ -104,7 +104,7 @@ Ce journal sert au comptage « depuis l'activation ». Les confirmations (suppri
   - l'écran du programme (CE-PROG-02-C) : ligne « Paliers [Aucun | synthèse] » de la planification, palier actif dans le détail d'une routine (PROG 18) ;
   - le Journal : palier actif et action de passage manuel ;
   - l'Agenda : mention du palier, sans action.
-- Matrice Figma PROG 14 (`13973:25338`) et PROG 14b (`13993:25406`) : à mettre en conformité (§ 4).
+- Matrice Figma PROG 14 (`13973:25338`) et PROG 14b (`13993:25406`) : voir § 4.
 
 ### 2.9 Planification par palier (§ 7, second lot)
 
@@ -119,7 +119,7 @@ Le contenu du § 7 est retenu, y compris l'ancrage, l'exception incompatible et 
 
 ## 4. Points ouverts
 
-- **Figma PROG 14** : la carte « Me demander de confirmer » et la règle « au changement de phase » sont à aligner sur D-633 et le § 2.7 ; à vérifier, modification soumise à autorisation.
+- **Figma PROG 14** : vérifié le 10/12/2026 ; conforme au § 2.7 (pas de carte de confirmation, nature « Séances », ligne « Passage après »). La maquette montre aussi une ligne de planification (« Séances / sem. ») : elle relève du second lot (P1) et reste la cible de ce lot.
 - **Reportés** :
   - démarrage différé (P3) ;
   - retour arrière (A08) ;

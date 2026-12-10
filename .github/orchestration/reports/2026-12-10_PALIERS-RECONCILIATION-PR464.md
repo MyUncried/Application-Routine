@@ -26,7 +26,7 @@
 
 ## Non traité
 
-- La modification Figma de PROG 14 et PROG 18, soumise à autorisation.
+- Figma : PROG 14 vérifié conforme (aucune carte de confirmation ; l’indication contraire du premier commit venait du contrat du 08/12, non de la maquette). PROG 18 : texte déjà corrigé dans Figma (« du 29 sept. au 12 oct. ») ; reste le recouvrement de la carte Paliers par le bouton « + » (D-634), à vérifier sur appareil.
 - La fermeture de la PR #464, soumise à autorisation.
 - Les agrégats et la navigation des vues du plan (I02, I03).
 - La mise à jour du plan de développement.

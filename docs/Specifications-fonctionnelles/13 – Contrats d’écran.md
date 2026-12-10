@@ -6525,7 +6525,7 @@ D-668 : dans la matrice « Paliers », le choix « À la transition de phase » 
 ### CE-PROG-04 — Matrice des paliers d'une routine (cible, 10/12/2026)
 
 - **Statut :** cible de conception, non implémentée. Repris de la PR #464 (contrat du 08/12/2026) et adapté par D-671. Référence : [réconciliation des paliers](../KODJO-Paliers-reconciliation-2026-12-10.md), § 2.
-- **Figma :** « PROG — 14 Paliers d'une routine — Matrice » (`13973:25338`) et « PROG — 14b Paramètres suivis » (`13993:25406`). À aligner sur ce contrat (carte de confirmation, libellé de la nature de passage).
+- **Figma :** « PROG — 14 Paliers d'une routine — Matrice » (`13973:25338`) et « PROG — 14b Paramètres suivis » (`13993:25406`). Vérifié le 10/12/2026 : sans carte de confirmation, conforme. La ligne de planification de PROG 14 relève du second lot (D-669 P1).
 - **Accès :** depuis la ligne « Paliers » de la planification d'une routine rattachée (CE-PROG-02-C, D-633).
 - **Base :** tableau du format Progression (« Format Progression déplié, mouvement déployé », `13705:25071`).
 - **En-tête :** « Passer au palier suivant », réglé une fois pour la routine (D-629) : Manuel, Après une durée (jours ou semaines), Après N séances, À la transition de phase (programme avec phases). Pas de ligne « Me demander de confirmer » (D-633).
