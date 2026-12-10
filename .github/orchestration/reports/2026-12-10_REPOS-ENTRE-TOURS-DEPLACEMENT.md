@@ -106,3 +106,27 @@ Le défaut a été introduit par `c5d40ea65`. Sur le prototype validé (8083), s
 - Dans un Circuit déplié de plusieurs tours, enchaîner plusieurs déplacements, en y entrant, en en sortant et à l'intérieur. Après chaque dépôt, toutes les cartes doivent être à leur place et la ligne visible ; au geste suivant, toutes les cartes doivent se décaler.
 - La ligne doit passer sous la carte déplacée.
 - Les cartes de format posées dans un Circuit ne sont pas couvertes par la correction du remontage.
+
+## Reprise — cartes de format posées dans un Circuit (10/12/2026, demande de Hermann : « mais tu vas le corriger après ? »)
+
+**Cause.** La carte de format posée dans un Circuit (`LayoutNestedFormatCard`) lisait sa translation sous la clé `item:EXERCISE:<ancre>`. Or l'aperçu, la pose du lâcher et le retour animent la clé de rangée `rail:row:<ancre>`, comme pour les autres cartes du Circuit. La clé lue n'étant pas dans les cibles du registre, `apply` la retirait à chaque pose et le rendu suivant la recréait.
+
+Conséquences :
+- la carte de format restait immobile pendant l'aperçu, sans faire de place à la carte amenée ;
+- sa valeur changeait d'objet à chaque rendu, ce qui interdisait de lui appliquer `shiftValueKey`, puisque la remonter pendant le geste l'annulait.
+
+**Historique.** Le défaut existe depuis `865f58d77` (04/12/2026, D-631, glisser une carte de format dans et hors d'un Circuit). Ce n'est pas une régression des corrections du jour. Attribution : démontrée par le code et par le test, qui échoue avec l'ancienne clé.
+
+**Correction (classe D).**
+- La carte de format lit `rail.shiftOf(railRowKey(ancre))`.
+- Sa clé React suit l'identité de cette valeur (`shiftValueKey`), comme pour les autres cartes du Circuit.
+
+**Tests.**
+- Nouveau test dans `CompositionScreen.glisserFormat0412.test.tsx` :
+  - une carte amenée entre a1 et la carte EMOM fait descendre la carte EMOM (translation > 0) ;
+  - après le dépôt, la carte EMOM a une vue neuve, à translation nulle.
+- Le test échoue avec l'ancienne clé, ce qui a été vérifié.
+- `src/features/sessions` : 2153 réussis et 17 échecs. Ce sont les mêmes 17 échecs préexistants.
+- `tsc` : propre pour `sessions/`.
+
+**À vérifier sur iPhone.** Une carte de format posée dans un Circuit doit se décaler quand une autre carte passe ; après chaque dépôt, elle doit être à sa place.

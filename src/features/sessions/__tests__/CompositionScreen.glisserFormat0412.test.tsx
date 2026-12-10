@@ -1,7 +1,8 @@
 import { afterAll, beforeAll, beforeEach, describe, expect, it, jest } from "@jest/globals";
 import { act, fireEvent, render, screen } from "@testing-library/react-native";
+import type { ReactTestInstance } from "react-test-renderer";
 import { useLayoutEffect, useMemo, useState, type ReactNode } from "react";
-import { Platform } from "react-native";
+import { Animated, Platform, StyleSheet } from "react-native";
 
 import { durationParameters } from "@/domain/activities/testing/executionParametersFixtures";
 import { createExerciseDraft, type SessionDraft, type SessionDraftExercise } from "@/domain/sessions/SessionDraft";
@@ -227,5 +228,58 @@ describe("Réponse A (04/12/2026) — une carte de format dépliée se replie d�
     fireEvent(screen.getByTestId("composition-layout-nested-format-emom-format-card-row", hidden), "longPress");
     await act(async () => undefined);
     expect(screen.queryByTestId("composition-layout-nested-format-emom-format-card-expanded", hidden)).toBeNull();
+  });
+});
+
+describe("Recette du 10/12/2026, 14 h — carte de format posée dans un Circuit : elle fait la place, puis repart de sa place", () => {
+  /** Translation verticale d'une vue animée (valeurs animées lues à leur valeur courante). */
+  function translationOf(testID: string): number {
+    const transformOf = (instance: ReactTestInstance) =>
+      (StyleSheet.flatten(instance.props.style) as { transform?: Record<string, unknown>[] } | undefined)?.transform;
+    // Le plus haut des nœuds de ce `testID` qui porte une transformation (composant animé : valeurs animées).
+    let node: ReactTestInstance = screen.getByTestId(testID, hidden);
+    for (let parent = node.parent; parent !== null && parent.props.testID === testID; parent = parent.parent) {
+      if (transformOf(parent) !== undefined) node = parent;
+    }
+    return (transformOf(node) ?? []).reduce((sum: number, entry) => {
+      const value = entry.translateY;
+      if (value === undefined) return sum;
+      return sum + (typeof value === "number" ? value : (value as { __getValue: () => number }).__getValue());
+    }, 0);
+  }
+
+  it("une carte amenée entre a1 et la carte EMOM : la carte EMOM descend ; après le dépôt, vue neuve à sa place", async () => {
+    const timing = jest.spyOn(Animated, "timing").mockImplementation((value, config) => {
+      const animated = value as Animated.Value;
+      return {
+        start: (callback?: Animated.EndCallback) => {
+          animated.setValue(config.toValue as number);
+          callback?.({ finished: true });
+        },
+        stop: () => undefined,
+        reset: () => undefined,
+      };
+    });
+    await renderComposition(draftWithNestedCard());
+    measure();
+    const before = screen.getByTestId("composition-layout-nested-format-emom", hidden);
+    const card = screen.getByTestId("composition-activity-e9", hidden);
+    fireEvent(card, "touchStart", { nativeEvent: { pageX: 100, pageY: 320 } });
+    fireEvent(screen.getByTestId("composition-exercise-row-e9"), "longPress");
+    // Centre de e9 (320) amené entre a1 (41–121) et la carte EMOM (130–210).
+    fireEvent(card, "responderMove", { nativeEvent: { pageX: 100, pageY: 125.5 } });
+    await act(async () => undefined);
+    await act(async () => undefined);
+    // [Avant : clé de translation hors des cibles du registre — carte EMOM immobile pendant l'aperçu.]
+    expect(translationOf("composition-layout-nested-format-emom")).toBeGreaterThan(0);
+    fireEvent(card, "touchEnd", { nativeEvent: { pageX: 100, pageY: 125.5, touches: [] } });
+    await act(async () => undefined);
+    await act(async () => undefined);
+    const circuit = probe.draft!.structure!.elements.find((element) => element.kind === "CIRCUIT" && element.circuit.id === "ca");
+    expect(circuit?.kind === "CIRCUIT" ? circuit.circuit.exercises : null).toEqual(["a1", "e9", "m1"]);
+    const after = screen.getByTestId("composition-layout-nested-format-emom", hidden);
+    expect(after).not.toBe(before);
+    expect(translationOf("composition-layout-nested-format-emom")).toBe(0);
+    timing.mockRestore();
   });
 });

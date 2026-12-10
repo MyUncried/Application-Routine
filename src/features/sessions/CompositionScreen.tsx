@@ -9948,7 +9948,10 @@ function LayoutNestedFormatCard({
   const isDragged = drag?.source?.kind === "EXERCISE" && drag.source.id === anchor.id;
   // Recette du 10/12/2026, 14 h : carte saisie, tenue ou en retour au premier plan parmi les rangées du Circuit (voir `LayoutCircuitCard`).
   const raised = isDragged || (context.lift !== null && context.lift.source.kind === "EXERCISE" && context.lift.source.id === anchor.id);
-  const shift = rail.shiftOf(layoutItemKey(source));
+  // Recette du 10/12/2026, 14 h : clé de translation de la rangée de l'ancre (`railRowKey`), celle que l'aperçu, la pose du lâcher et
+  // le retour animent pour une carte du Circuit. [`layoutItemKey(source)` — remplacé : clé hors des cibles du registre, retirée à
+  // chaque pose (`apply`) puis recréée au rendu suivant — carte immobile pendant l'aperçu, nouvelle valeur à chaque rendu.]
+  const shift = rail.shiftOf(railRowKey(anchor.id));
   const translateY = useMemo(() => Animated.add(shift, gesture.translation), [gesture.translation, shift]);
   const model = card.originModel as FormatModelKey;
   const expanded = context.inlineFormatFor(card.id);
@@ -10835,7 +10838,8 @@ function LayoutCircuitBlock({
             // D-631 (étape 4) : l'ancre d'un format posé dans le Circuit est rendue par la carte de ce format.
             nestedFormatAnchoredBy(circuit, exercise) !== null && isFormatModelKey(nestedFormatAnchoredBy(circuit, exercise)!.originModel ?? null) ? (
               <LayoutNestedFormatCard
-                key={exercise.id}
+                // Recette du 10/12/2026, 14 h : vue neuve quand la valeur de translation de la carte change (`shiftValueKey`).
+                key={shiftValueKey(exercise.id, rail.shiftOf(railRowKey(exercise.id)))}
                 anchor={exercise}
                 card={nestedFormatAsCircuit(nestedFormatAnchoredBy(circuit, exercise)!)}
                 rail={rail}
