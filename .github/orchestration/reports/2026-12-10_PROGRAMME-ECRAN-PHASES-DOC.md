@@ -49,3 +49,11 @@ Aucune (conception non implémentée).
 ## Commit final et état Git
 
 Renseignés dans le compte rendu de livraison (commit contenant ce rapport, branche poussée sur `origin`).
+
+## Complément du 10/12/2026 — bornes, paliers, repos
+
+- Arbitrage de Hermann : bornes des routines par dates dans le programme ; « À la transition de phase » remplace fin/début de phase ; « Me demander de confirmer » supprimé ; repos sans point supplémentaire. Ancrage de la périodicité d'un repos ajouté en cours de programme fixé au début du programme.
+- Registre : D-633 complété ; D-628 et D-629 annotés. Chapitre 13 complété.
+- Figma : ligne « Me demander de confirmer » retirée de « PROG — 14 Paliers d’une routine — Matrice » (13973:25338), carte réduite, contenu remonté.
+- Word v1.3 : section « Restant à préciser » remplacée par « Bornes, paliers et repos ».
+- Aucun test applicable.
