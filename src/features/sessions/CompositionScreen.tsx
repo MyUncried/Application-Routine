@@ -3680,6 +3680,7 @@ export function CompositionScreen({ sessionId = null, modal = false }: Compositi
   const endLayoutDrag = useCallback(
     (translationY: number) => {
       e4Trace("drop", { translationY });
+      shiftRegistryRef.current?.e4Watch(900);
       moveLayoutDrag(translationY);
       const current = layoutDragRef.current;
       layoutDragRef.current = null;

@@ -172,3 +172,21 @@ Hermann : « si tu ne vois pas le soubresaut et la disparition / apparition des 
 - Vidéo `09-22-14` (séance simple, lue de 2,00 à 2,55 s) : pendant la saisie, Air squat reste environ 0,15 s cachée sous Bitilasana avant de s'écarter. Aucun saut au lâcher lent.
 - Conclusion : la recréation des vues au lâcher (v3, v4) n'est pas une correction démontrée. Les essais à l'aveugle sont arrêtés.
 - Commit `575df60f6` : journal `E4-TRACE` (lâcher, poses, `apply`, démarrages et fins d'animation, recréations), affiché dans le journal Metro 8083 en développement. En attente d'un lâcher rapide filmé et journalisé.
+
+## Premier journal E4-TRACE (10/12/2026, vidéo `09-29-05`, séance lourde, Death by lâché rapidement au-dessus d'EMOM)
+
+Journal (ms) :
+- 47342 : début de l'animation de la voisine EMOM (bords du Circuit `2fff…`, cible +69) ;
+- 47674 : lâcher, `translationY` −79 ;
+- 47691 : pose native de Death by à −79 ;
+- 47700-47701 : animation d'EMOM arrêtée en cours de route (`finished: false`), valeurs JS d'EMOM posées à 0 et de Death by à −10 ;
+- 47727 : recréation de Death by et d'EMOM ;
+- 47842-47846 : `apply` 168 ms après le lâcher, avec `apply.stale` (Death by −10, EMOM 0) ;
+- 47903 : départ de l'animation de Death by (−10 → 0), puis fin à 48414.
+
+Vidéo (59,99 i/s, de 1,95 à 2,77 s) :
+- Death by : passage de la dernière position du doigt jusqu'à sa place (−10 pt, glissé en 0,5 s). Le journal l'explique entièrement.
+- EMOM : à l'apparition de la nouvelle disposition, recul d'environ 13 px vers le haut, puis glissement vers le bas pendant environ 0,18 s. Le registre n'a relancé aucune animation pour EMOM : il l'a seulement posé à 0. Le mouvement observé ne vient donc pas des écritures du registre côté JS.
+- Démontré : il existe un écart entre ce que le registre écrit et ce que l'iPhone affiche pour la voisine interrompue.
+- Cause non démontrée : arrêt natif tardif, animation native poursuivie, ou translation périmée réappliquée par Fabric.
+- Étape suivante, commit suivant : relevé image par image des valeurs natives de chaque clé pendant 900 ms après le lâcher (`E4-TRACE val`, par `addListener`).

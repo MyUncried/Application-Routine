@@ -69,7 +69,18 @@ export function e4Trace(event: string, data: Record<string, unknown>): void {
   }
 }
 
+let e4WatchUntil = 0;
+
 export class AnimatedShiftRegistry {
+  /** Essai e4 : pendant `ms`, le pilote natif renvoie chaque image la valeur de chaque clé (`E4-VAL`). */
+  e4Watch(ms: number): void {
+    if (typeof __DEV__ === "undefined" || !__DEV__ || process.env.NODE_ENV === "test") return;
+    e4WatchUntil = Date.now() + ms;
+    const ids = [...this.values.values()].map((shift) => shift.addListener(() => undefined));
+    const shifts = [...this.values.values()];
+    setTimeout(() => shifts.forEach((shift, index) => shift.removeListener(ids[index]!)), ms);
+  }
+
   private readonly values = new Map<string, Animated.Value>();
   /** Dernière cible posée par clé. */
   private readonly applied = new Map<string, number>();
@@ -421,6 +432,7 @@ export class AnimatedShiftRegistry {
     const receive = internal.__onAnimatedValueUpdateReceived;
     if (typeof receive !== "function") return;
     internal.__onAnimatedValueUpdateReceived = (value: number, offset?: number) => {
+      if (Date.now() < e4WatchUntil) e4Trace("val", { key: key.slice(-14), value: Math.round(value * 10) / 10 });
       receive.call(shift, value, offset);
       if (this.values.get(key) !== shift) return;
       const moving = this.running.has(key) || this.pending.has(key);
