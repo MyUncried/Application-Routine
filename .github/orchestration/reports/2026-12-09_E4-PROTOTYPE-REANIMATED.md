@@ -284,3 +284,15 @@ Tests :
   - 783 réussis, 7 échecs ;
   - attendus par construction : 3 tests de non-recréation, plus 1 test unitaire du registre (pose JS sur la même valeur au dépôt) ;
   - sans lien avec les animations : 3 (D-511, R-7, T01-S10).
+
+## Résultat iPhone de v6 (10/12/2026)
+
+- Hermann : « Globalement ça ne saute plus. Il arrive que ça saute, souvent au premier déplacement. »
+- Journal depuis le rechargement :
+  - 85 poses de dépôt, 31 recréations ;
+  - **aucun** `apply.stale` ni `timer.sync`, sur les deux séances. L'écrivain identifié n'agit plus.
+- Le saut résiduel n'a pas été filmé, et sa cause n'est pas analysée. Pistes non démontrées :
+  - l'image isolée pendant la saisie (`09-35-11`, +0,133 s) ;
+  - un premier rendu plus lent après le rechargement ;
+  - le rechargement des images d'une rangée recréée.
+- Une vidéo d'un premier déplacement fautif est demandée.
