@@ -156,9 +156,10 @@ describe("Mouvements des formats — bloc déplié : lignes affichées, Charge a
     ["FOR_TIME", ["Mode", "Rôle", "Séries", "Charge", "Paramètres avancés"], ["De chaque côté"]],
     ["EMOM", ["Mode", "Condition d’arrêt", "Charge", "Paramètres avancés"], ["De chaque côté"]],
     ["DEATH_BY", ["Mode", "Condition d’arrêt", "Nombre de répétitions", "Incrément par intervalle", "Intervalle", "Charge", "Paramètres avancés"], ["De chaque côté"]],
-    ["TABATA", ["Objectif de répétitions", "Charge", "Paramètres avancés"], ["De chaque côté", "Cadence"]],
-    ["INTERVALS_30_30", ["Objectif de répétitions", "Charge", "Paramètres avancés"], ["De chaque côté", "Cadence"]],
-    ["HIIT", ["Objectif de répétitions", "Charge", "Paramètres avancés"], ["De chaque côté", "Cadence"]],
+    // D-676 (Hermann, 10/12/2026) : « Résultat mesuré » remplace « Objectif de répétitions » (Tabata, 30/30, HIIT).
+    ["TABATA", ["Résultat mesuré", "Charge", "Paramètres avancés"], ["De chaque côté", "Cadence"]],
+    ["INTERVALS_30_30", ["Résultat mesuré", "Charge", "Paramètres avancés"], ["De chaque côté", "Cadence"]],
+    ["HIIT", ["Résultat mesuré", "Charge", "Paramètres avancés"], ["De chaque côté", "Cadence"]],
     ["STRENGTH", ["Mode", "Nombre de répétitions", "Nombre de séries", "Pause après chaque série", "Charge", "Paramètres avancés"], ["De chaque côté", "Cadence"]],
     ["UNTIL_FAILURE", ["Mode", "Nombre de séries", "Pause après chaque série", "Charge", "Paramètres avancés"], ["De chaque côté"]],
     ["SUPERSET", ["Mode", "Séries", "Nombre de répétitions", "Pause après chaque série", "Charge", "Paramètres avancés"], ["De chaque côté", "Cadence"]],

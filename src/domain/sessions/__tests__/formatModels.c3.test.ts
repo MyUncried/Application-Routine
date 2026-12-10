@@ -366,3 +366,17 @@ describe("Enregistrer dans la séance (C.4) : ajout au brouillon, Composition mu
     expect(circuits.flatMap((circuit) => circuit.exercises).sort()).toEqual([...ids].sort());
   });
 });
+
+describe("D-676 — Tabata, 30/30, HIIT : « Résultat mesuré » du mouvement (Hermann, 10/12/2026)", () => {
+  it.each(["TABATA", "INTERVALS_30_30", "HIIT"] as const)("%s : la mesure choisie dans la feuille du mouvement est conservée par l'exercice produit", (key) => {
+    const answers = initialAnswers(key);
+    const [movement] = movementsOf(key, answers, ["a"]);
+    const measured: ModelMovement = {
+      ...movement!,
+      exercise: { ...movement!.exercise, executionParameters: { ...movement!.exercise.executionParameters, resultMeasure: { kind: "REPETITIONS" } } },
+    };
+    const [element] = build(key, answers, [measured]);
+    const exercise = element!.kind === "EXERCISE" ? element!.exercise : null;
+    expect(exercise!.executionParameters.resultMeasure).toEqual({ kind: "REPETITIONS" });
+  });
+});

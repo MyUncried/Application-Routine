@@ -1399,7 +1399,10 @@ export function ExecutionParametersSheet({
   const leanFormat = format !== undefined;
   const quickScope = quickFormatName !== undefined;
   // D-607 / D-608 : réglages rétablis ou ajoutés par format à départ rapide (voir `quickFormatKey`).
-  const quickRepetitionsGoal = quickScope && quickFormatKey !== undefined && ["TABATA", "INTERVALS_30_30", "HIIT"].includes(quickFormatKey);
+  // Hermann, 10/12/2026 (D-676 ; Figma « Format Tabata / 30/30 / HIIT déplié, mouvement déployé » `13703:24378`, `13705:24401`,
+  // `13706:24547`, « Mesure du résultat ») : « Résultat mesuré » remplace « Objectif de répétitions », juste avant « Charge ».
+  // [« Objectif de répétitions » (D-607 / D-608) — remplacé ; valeur déjà enregistrée conservée, non affichée.]
+  const quickResultMeasure = quickScope && quickFormatKey !== undefined && ["TABATA", "INTERVALS_30_30", "HIIT"].includes(quickFormatKey);
   const quickCadence = quickScope && quickFormatKey !== undefined && quickFormatKey !== "UNTIL_FAILURE";
   // Recette iPhone du 29/11/2026 : en séries variables, le tableau porte le nombre de séries (pas de ligne « Nombre de séries »).
   const quickValueRow = quickScope && quickFormatKey === "STRENGTH" && !(quickVariableTable && showVariableTable);
@@ -2465,7 +2468,6 @@ export function ExecutionParametersSheet({
     ...(showVariableTable || noPauseRow || formatShown("interval") ? [] : [scalarKeyboardField("pause")]),
     ...(formatShown("increment") && !formatIncrementLocked ? [scalarKeyboardField("formatIncrement")] : []),
     ...(emomIntervalRow ? [scalarKeyboardField("formatInterval")] : []),
-    ...(quickRepetitionsGoal ? [scalarKeyboardField("repetitionsGoal")] : []),
     ...(uniformLoadShown && !freeFormat ? [UNIFORM_LOAD_FIELD] : []),
     ...(sideSettingsShown ? [scalarKeyboardField("sideRecovery")] : []),
     ...(beepFieldShown && (!leanFormat || quickCadence) && (!quickScope || quickCadence) ? [scalarKeyboardField("beep")] : []),
@@ -2941,7 +2943,7 @@ export function ExecutionParametersSheet({
   // Recette iPhone du 07/12/2026 (Hermann : « En mode durée + série variable le résultat mesuré n'apparaît que lorsque les durées sont
   // renseignées pour toutes les lignes du tableau, elle doit apparaître dès que le mode durée est sélectionné ») : masquée seulement quand
   // toutes les séries sont à l'échec. [À l'objectif seulement — précisé.]
-  const resultMeasureShown = distanceContext !== undefined && effective.mode === "DURATION" && stopCondition !== "FAILURE";
+  const resultMeasureShown = (distanceContext !== undefined || quickResultMeasure) && effective.mode === "DURATION" && stopCondition !== "FAILURE";
   // Recette iPhone du 09/12/2026 (« Résultat mesuré » en tiroir) : garde de suivi posé dès le rendu qui montre ou retire la ligne, avant
   // toute nouvelle géométrie ; libéré à la fin du tiroir (`reportAdvancedMotion`).
   const [seenResultMeasureShown, setSeenResultMeasureShown] = useState(resultMeasureShown);
@@ -4535,7 +4537,7 @@ export function ExecutionParametersSheet({
                         </SheetMotionWithoutEntering>
                       </DrawerReveal>
                     </DrawerMotionContext.Provider>
-                  ) : resultMeasureShown ? (
+                  ) : resultMeasureShown && !quickResultMeasure ? (
                     // Recette iPhone du 08/12/2026 (« Affichage / Disparition de la ligne des résultats mesurés ») : ligne en tiroir.
                     // [Ligne posée et retirée d'un coup — remplacé.]
                     // Recette du 08/12/2026 (« la ligne de séparation […] doit être présente tout le temps ») : séparateur immobile.
@@ -4851,14 +4853,10 @@ export function ExecutionParametersSheet({
                   {formatSeriesRows}
                   {/* D-607 (D-572 point 3) et D-608 (D-573 point 8 ; Figma « HIIT — Modale exercice » `13300:26522`) : Tabata, 30/30, HIIT —
                       « Objectif de répétitions » (facultatif, « — » sans valeur) puis « Charge », dans un même cadre. */}
-                  {quickRepetitionsGoal ? (
+                  {quickResultMeasure && resultMeasureShown ? (
                     <Fade>
-                    <Row label={t.repetitionsGoal} selected={isOpen(scalarSurface("repetitionsGoal"))} testID="execution-sheet-row-repetitions-goal">
-                      {scalarField("repetitionsGoal", {
-                        display: draft.repetitionsGoal === undefined ? t.unset : `${draft.repetitionsGoal} ${t.repetitionsUnit}`,
-                        accessibilityLabel: t.repetitionsGoal,
-                        testID: "execution-sheet-repetitions-goal",
-                      })}
+                    <Row label={t.distance.resultMeasure} testID="execution-sheet-row-result-measure">
+                      {resultMeasureControl()}
                     </Row>
                     </Fade>
                   ) : null}
@@ -4867,7 +4865,7 @@ export function ExecutionParametersSheet({
                     <>
                       {/* Recette du 04/12/2026 (remarque n, Hermann : « Exercice libre, tableau du nombre de séries : retirer la séparation
                           horizontale juste en dessous du tableau ») : aucun séparateur sous un tableau des séries au rendu du format déplié. */}
-                      {(seriesLeadRows || formatShown("increment") || formatShown("interval") || quickRepetitionsGoal) &&
+                      {(seriesLeadRows || formatShown("increment") || formatShown("interval") || (quickResultMeasure && resultMeasureShown)) &&
                       !inlineUniformTable &&
                       !(formatLook && showVariableTable && !isTableFolded) ? (
                         <Separator />
