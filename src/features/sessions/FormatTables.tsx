@@ -207,7 +207,6 @@ export function hasSummaryTable(model: FormatModelKey, movements: readonly Model
  */
 export function tableCellOrder(model: FormatModelKey, movements: readonly ModelMovement[], answers: ModelAnswers): string[] {
   const cells: { readonly key: string; readonly group: number; readonly column: number; readonly row: number }[] = [];
-  const intervalFamily = model === "TABATA" || model === "INTERVALS_30_30" || model === "HIIT";
   /** Bloc d'une ligne, dans l'ordre d'affichage (AMRAP : Buy-in, En boucle ; For time : Buy-in, En boucle, Buy-out). */
   const groupOf = (item: ModelMovement): number => {
     if (model === "AMRAP") return item.buyIn === true ? 0 : 1;
@@ -219,7 +218,9 @@ export function tableCellOrder(model: FormatModelKey, movements: readonly ModelM
   };
   // Complément du 5 novembre 2026 (Hermann), §16 : seules les charges appliquées au mouvement (« (+ kg) ») sont des cases à parcourir —
   // tableau des séries (For time, Progression, EMOM, Superset).
-  const charged = (values: MovementValues) => answers.withLoad === true && values.loadOn === true;
+  // Hermann, 10/12/2026 (« Ces testé avec succès, tu peux déployer sur tous les formats ») : charge parcourue dès qu'elle est affichée
+  // sur la carte du mouvement (« Avec », `loadOn`), comme son rendu. [`withLoad` et `loadOn` — remplacé.]
+  const charged = (values: MovementValues) => values.loadOn === true;
   // Recette du 06/11/2026 (r-suivant, Hermann : « Le tableau des écrans de type Tabata, 30/30, Renforcement, Death by... » ; réponse C :
   // « ces 4 formats utilisent un tableau similaire. les "..." veut dire que s'il y a un autre format que j'ai oublié, il faut le corriger
   // aussi » ; t-coche-direct : « il faut que le bouton Suivant mette aussi le focus sur charge (Objectif > Pause > Charge > Ligne
@@ -236,14 +237,15 @@ export function tableCellOrder(model: FormatModelKey, movements: readonly ModelM
         const tour = movementRole(item) === "TOUR";
         // Unité à choisir (`UNIT_CHOICE_AT_ADD`) : cases désactivées tant que l'unité n'est pas choisie — sautées.
         if (values.mode === undefined && UNIT_CHOICE_AT_ADD.has(model)) {
-          if (charged(values)) push(cellKey("load", row), 2);
+          if (charged(values)) push(cellKey("load", row), 0.5);
           return;
         }
         if (values.max !== true) {
           push(cellKey("obj", row), 0);
           if (answers.increasingVolume === true && tour) push(cellKey("inc", row), 1);
         }
-        if (charged(values)) push(cellKey("load", row), 2);
+        // Charge juste après l'objectif (« objectif > charge > … », 10/12/2026).
+        if (charged(values)) push(cellKey("load", row), 0.5);
         return;
       }
       case "DEATH_BY":
@@ -251,7 +253,7 @@ export function tableCellOrder(model: FormatModelKey, movements: readonly ModelM
           push(cellKey("start", row), 0);
           push(cellKey("sinc", row), 1);
         }
-        if (movements.length > 1 && charged(values)) push(cellKey("load", row), 2);
+        if (movements.length > 1 && charged(values)) push(cellKey("load", row), 0.5);
         return;
       case "TABATA":
       case "INTERVALS_30_30":
@@ -266,9 +268,8 @@ export function tableCellOrder(model: FormatModelKey, movements: readonly ModelM
         // Recette iPhone du 10/12/2026 (Hermann, Tabata / 30/30 / HIIT : « objectif > charge > pause ») : charge entre l'objectif et la pause.
         // Recette iPhone du 10/12/2026 (Hermann : « objectif -> charge : il faut que ce soit le champ sur la carte mouvement, pas sur la
         // ligne Charge sous la carte ») : la charge affichée sous l'intervalle dès que le mouvement est chargé (« Avec »), comme son rendu.
-        if (values.loadOn === true && intervalFamily) push(cellKey("load", row), 1.5);
+        if (charged(values)) push(cellKey("load", row), 1.5);
         push(cellKey("pause", row), 2);
-        if (charged(values) && !intervalFamily) push(cellKey("load", row), 3);
         return;
       case "EMOM":
       case "SUPERSET":
@@ -287,46 +288,28 @@ export function tableCellOrder(model: FormatModelKey, movements: readonly ModelM
         return;
     }
   });
-  // Tri stable : bloc, colonne, puis ligne. Recette iPhone du 10/12/2026 (Hermann, Tabata / 30/30 / HIIT : « il faut objectif > charge >
-  // pause > pause entre les côtés > cadence ») : ces trois formats, mouvement par mouvement (ligne, puis colonne). [Colonne par colonne
-  // (D-673) — remplacé pour ces trois formats.]
+  // Tri stable : bloc, ligne, puis colonne. Recette iPhone du 10/12/2026 (Hermann, Tabata / 30/30 / HIIT : « il faut objectif > charge >
+  // pause > pause entre les côtés > cadence »), étendue à tous les formats le même jour (« tu peux déployer sur tous les formats ») :
+  // mouvement par mouvement ; tableaux des séries : pour chaque série, l'objectif puis sa charge. [Colonne par colonne (D-673) — remplacé.]
   return [...cells]
-    .sort((a, b) => a.group - b.group || (intervalFamily ? a.row - b.row || a.column - b.column : a.column - b.column || a.row - b.row))
+    .sort((a, b) => a.group - b.group || a.row - b.row || a.column - b.column)
     .map((cell) => cell.key);
 }
 
 /**
  * Recette iPhone du 10/12/2026 (Hermann, Tabata / 30/30 / HIIT : « il faut objectif > charge > pause > pause entre les côtés > cadence (si
  * ces deux derniers champs sont déjà sélectionnés avec une valeur) ») : ordre du clavier du format déplié, mouvement `row` déployé — les
- * champs de sa feuille s'insèrent dans l'ordre des cases : `loads` (Charge) après son objectif, à la place de sa case de charge ; `rest`
- * (Pause entre les côtés, Cadence) après sa pause. Recette du 10/12/2026 (« il faut que ce soit le champ sur la carte mouvement, pas sur
- * la ligne Charge sous la carte ») : l'écran du format ne passe plus de `loads` — la charge parcourue est celle de la ligne du tableau.
+ * champs de sa feuille (Pause entre les côtés, Cadence) s'insèrent après les cases de sa ligne. Recette du 10/12/2026 (« il faut que ce soit
+ * le champ sur la carte mouvement, pas sur la ligne Charge sous la carte ») : la charge parcourue est celle de la carte ; tous les formats
+ * (même jour). [Charge de la feuille après l'objectif — remplacé.]
  */
-export function withSheetFields(cells: readonly string[], row: number, loads: readonly string[], rest: readonly string[]): string[] {
-  const own = (key: string) => parseCellKey(key)?.row === row;
-  const kept = cells.filter((key) => !(loads.length > 0 && own(key) && parseCellKey(key)?.kind === "load"));
-  const out: string[] = [];
-  let loadsPlaced = loads.length === 0;
-  let restPlaced = rest.length === 0;
-  kept.forEach((key) => {
-    const kind = own(key) ? parseCellKey(key)?.kind : undefined;
-    if (kind === "pause" && !loadsPlaced) {
-      out.push(...loads);
-      loadsPlaced = true;
-    }
-    out.push(key);
-    if (kind === "obj" && !loadsPlaced) {
-      out.push(...loads);
-      loadsPlaced = true;
-    }
-    if (kind === "pause" && !restPlaced) {
-      out.push(...rest);
-      restPlaced = true;
-    }
+export function withSheetFields(cells: readonly string[], row: number, rest: readonly string[]): string[] {
+  // Après la dernière case de la ligne du mouvement (sa pause, sinon sa dernière case) ; aucune case : à la fin.
+  let last = -1;
+  cells.forEach((key, at) => {
+    if (parseCellKey(key)?.row === row) last = at;
   });
-  if (!loadsPlaced) out.push(...loads);
-  if (!restPlaced) out.push(...rest);
-  return out;
+  return last < 0 ? [...cells, ...rest] : [...cells.slice(0, last + 1), ...rest, ...cells.slice(last + 1)];
 }
 
 /**

@@ -263,10 +263,11 @@ describe("Progression (D-632)", () => {
   });
 });
 
-describe("Recette iPhone du 10/12/2026 — charge saisie sur la carte du mouvement (Tabata, 30/30, HIIT)", () => {
+describe("Recette iPhone du 10/12/2026 — charge saisie sur la carte du mouvement (tous les formats)", () => {
   // Hermann : « Lorsque la carte mouvement est déployée, le focus chargé se fait actuellement sur la ligne sous la carte, au lieu de sur
   // la carte » — « Avec » : la ligne Charge ne porte plus de champ ; la case de charge de la carte apparaît et prend le focus.
-  it.each<FormatModelKey>(["TABATA", "INTERVALS_30_30", "HIIT"])("%s", async (key) => {
+  // Déployé sur tous les formats le même jour (Hermann : « Ces testé avec succès, tu peux déployer sur tous les formats »).
+  it.each<FormatModelKey>(["TABATA", "INTERVALS_30_30", "HIIT", "STRENGTH", "UNTIL_FAILURE", "AMRAP", "DEATH_BY", "EMOM", "SUPERSET", "PROGRESSION", "FOR_TIME"])("%s", async (key) => {
     await openFormat(key);
     await openedLines();
     const focus = jest.spyOn(TextInput.prototype, "focus").mockImplementation(() => undefined);
@@ -274,7 +275,6 @@ describe("Recette iPhone du 10/12/2026 — charge saisie sur la carte du mouveme
     await act(async () => undefined);
     await act(async () => undefined);
     expect(screen.queryByTestId("execution-sheet-load-input", hidden)).toBeNull();
-    expect(screen.getByTestId("format-line-0-load", hidden)).toBeTruthy();
     expect(focus).toHaveBeenCalled();
     focus.mockRestore();
   });

@@ -1773,10 +1773,9 @@ export function ExecutionParametersSheet({
     if (next === draft) setIsTableSelected(false);
     else update(next);
     dispatchSurface({ type: "closeAll" });
-    if (enabled && !showVariableTable) {
-      if (keyboardChain?.focusLoad !== undefined) keyboardChain.focusLoad();
-      else keyboard.focusField(UNIFORM_LOAD_FIELD);
-    }
+    // Format déplié : charge de la carte du mouvement, tableau des séries de la feuille compris (10/12/2026, tous les formats).
+    if (enabled && keyboardChain?.focusLoad !== undefined) keyboardChain.focusLoad();
+    else if (enabled && !showVariableTable) keyboard.focusField(UNIFORM_LOAD_FIELD);
   }
 
   /**

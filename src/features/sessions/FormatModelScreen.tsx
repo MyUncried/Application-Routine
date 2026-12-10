@@ -395,6 +395,8 @@ const SECONDS_KEYS: ReadonlySet<ModelAnswerKey> = new Set([
 
 /** Champ de la feuille du mouvement déployé dans l'ordre du clavier du format (recette du 10/12/2026). */
 const SHEET_FIELD_PREFIX = "sheet:";
+/** Attente de la case de charge de la carte après « Avec » (rendu de la charge appliquée). */
+const LOAD_FOCUS_WAIT_MS = 1000;
 const sheetFieldKey = (field: KeyboardFieldId): string => `${SHEET_FIELD_PREFIX}${JSON.stringify(field)}`;
 
 /** Repos des paramètres globaux, sans valeur par défaut (D-675, Hermann, 10/12/2026). */
@@ -585,7 +587,13 @@ export function FormatModelScreen({ stage: initialStage, model: chosenModel, onC
   useEffect(() => {
     const row = pendingLoadFocusRef.current;
     if (row === null) return;
-    const input = cellInputs.current.get(cellKey("load", row));
+    // Première charge de la carte (tableaux des séries : celle de la première série).
+    const key = [...cellInputs.current.keys()]
+      .filter((candidate) => cellInputs.current.get(candidate) != null)
+      .map((candidate) => ({ candidate, cell: parseCellKey(candidate) }))
+      .filter(({ cell }) => cell !== null && cell.kind === "load" && cell.row === row)
+      .sort((a, b) => a.cell!.column - b.cell!.column)[0]?.candidate;
+    const input = key === undefined ? undefined : cellInputs.current.get(key);
     if (input == null) return;
     pendingLoadFocusRef.current = null;
     input.focus();
@@ -1926,18 +1934,17 @@ export function FormatModelScreen({ stage: initialStage, model: chosenModel, onC
   // Recette iPhone du 10/12/2026 (Hermann, Tabata / 30/30 / HIIT : « il faut objectif > charge > pause > pause entre les côtés > cadence
   // (si ces deux derniers champs sont déjà sélectionnés avec une valeur) ») : format déplié, mouvement déployé — Charge de sa feuille après
   // son objectif, Pause entre les côtés et Cadence après sa pause (champs affichés seulement).
-  const keyboardChained = inline !== undefined && (model === "TABATA" || model === "INTERVALS_30_30" || model === "HIIT");
+  // Hermann, 10/12/2026 (« tu peux déployer sur tous les formats ») : tous les formats dépliés. [Tabata, 30/30, HIIT — étendu.]
+  const keyboardChained = inline !== undefined;
   const chainedCells =
     !keyboardChained || parametersOf === null || sheetFields.length === 0
       ? cellOrder
       : withSheetFields(
           cellOrder,
           parametersOf,
-          // Recette iPhone du 10/12/2026 (« il faut que ce soit le champ sur la carte mouvement, pas sur la ligne Charge sous la carte ») :
-          // la charge parcourue est la case du tableau ; la ligne Charge de la feuille n'est pas dans la chaîne. [Charge de la feuille après
-          // l'objectif — remplacé.]
-          [],
-          sheetFields.filter((field) => field.kind !== "load").map(sheetFieldKey),
+          // Recette iPhone du 10/12/2026 : la charge parcourue est la case de la carte ; de la feuille, seules « Pause entre les côtés » et
+          // « Cadence » (si affichées) suivent la ligne du mouvement.
+          sheetFields.filter((field) => field.kind === "scalar" && (field.field === "sideRecovery" || field.field === "beep")).map(sheetFieldKey),
         );
   const fieldOrder = [...rowFields, ...(blockRecoveryRow !== null ? [answerFieldKey("blockRecoverySeconds")] : []), ...deathBySingleFields, ...chainedCells];
   const focusedAt = focusedCell === null ? -1 : fieldOrder.indexOf(focusedCell);
@@ -3442,6 +3449,10 @@ export function FormatModelScreen({ stage: initialStage, model: chosenModel, onC
                 focusLoad: () => {
                   pendingLoadFocusRef.current = index;
                   setLoadFocusRequest((request) => request + 1);
+                  // Case jamais rendue (unité à choisir) : demande abandonnée, sans focus tardif.
+                  setTimeout(() => {
+                    if (pendingLoadFocusRef.current === index) pendingLoadFocusRef.current = null;
+                  }, LOAD_FOCUS_WAIT_MS);
                 },
               },
             }
