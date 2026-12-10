@@ -71,6 +71,22 @@ export function e4Trace(event: string, data: Record<string, unknown>): void {
 
 let e4WatchUntil = 0;
 
+/**
+ * Essai e4 v7 (vidéo 10-20-29, premier lâcher) : la remise à 0 de la translation du doigt partait après tout le
+ * calcul du dépôt (≈ 30 ms), la pose du registre dès son début ; sans regroupement des commandes natives
+ * (`animatedShouldDebounceQueueFlush` faux), les deux décalages s'ajoutaient pendant ~2 images. Le geste dépose
+ * ici sa remise à 0 ; `pose` l'exécute juste après sa propre écriture ; à défaut de pose, le geste la fait lui-même.
+ */
+let pendingFingerReset: (() => void) | null = null;
+export function deferFingerReset(reset: () => void): () => void {
+  pendingFingerReset = reset;
+  return () => {
+    if (pendingFingerReset !== reset) return;
+    pendingFingerReset = null;
+    reset();
+  };
+}
+
 export class AnimatedShiftRegistry {
   /** Essai e4 : pendant `ms`, le pilote natif renvoie chaque image la valeur de chaque clé (`E4-VAL`). */
   e4Watch(ms: number): void {
@@ -301,7 +317,10 @@ export class AnimatedShiftRegistry {
     this.cancel(key);
     shift.stopAnimation();
     shift.setValue(value);
-    e4Trace("pose", { key, value });
+    const fingerReset = pendingFingerReset;
+    pendingFingerReset = null;
+    fingerReset?.();
+    e4Trace("pose", { key, value, fingerReset: fingerReset !== null });
     this.applied.set(key, value);
     this.carried.delete(key);
     this.motions.delete(key);

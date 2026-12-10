@@ -340,6 +340,7 @@ import { SessionServiceContext } from "@/features/sessions/SessionServiceContext
 import { TourBoundaryChoiceDialog } from "@/features/sessions/TourBoundaryChoiceDialog";
 import {
   type AnimatedShiftRegistry,
+  deferFingerReset,
   e4Trace,
   makeAnimatedValueNative,
   nativeShiftKey,
@@ -8045,8 +8046,10 @@ function CompositionActivityRow({
       isSwipingRef.current = false;
       // Contre-recette n° 3 du 31/10/2026 (cr4-replie, « Si je repose la carte à son emplacement initial
       // elle disparaît ») : voir `releaseDragY`.
-      releaseDragY();
+      // Essai e4 v7 : remise à 0 juste après la pose du registre (`deferFingerReset`), et non avant tout le calcul du dépôt.
+      const flushReset = deferFingerReset(releaseDragY);
       onDragEnd(translationYRef.current);
+      flushReset();
     }
   }, [onDragEnd, releaseDragY]);
 

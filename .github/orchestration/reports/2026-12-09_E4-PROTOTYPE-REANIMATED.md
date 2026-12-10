@@ -296,3 +296,19 @@ Tests :
   - un premier rendu plus lent après le rechargement ;
   - le rechargement des images d'une rangée recréée.
 - Une vidéo d'un premier déplacement fautif est demandée.
+
+## Saut du premier déplacement : cause et essai v7 (10/12/2026)
+
+Vidéo `10-20-29` (séance lourde, 5 déplacements), alignée sur le journal (début de la vidéo vers 29000 ms) :
+- 1er lâcher : For time (Circuit `a357…`) montée de −64 pt au-dessus de Bitilasana.
+  - Journal : `drop` à 31439, `pose` du bloc à −64 à 31446, puis `commit.pose` à 31478, environ 32 ms plus tard. Le calcul du dépôt (`runLayoutMove`) se fait entre les deux.
+  - Vidéo à 60 i/s : à +0,300 et +0,317 s, deux images avec For time environ 48 px (64 pt) **au-dessus** de sa place. Elle recouvre « Compte à rebours », dans l'ancienne disposition (Bitilasana à sa position d'aperçu). Puis retour normal.
+  - Lecture : la translation du registre (−64) et celle du doigt (−64, pas encore remise à 0) s'additionnent.
+  - Lecture de code : `useBlockDragGesture.finish` remettait la translation du doigt à 0 **après** `onEnd`, c'est-à-dire après tout le calcul du dépôt, alors que `pose` écrivait au début.
+  - Le moteur relevé (`animatedShouldDebounceQueueFlush: false`) ne regroupe pas les commandes natives : chacune part aussitôt. Ce point est déduit, il n'a pas été vérifié dans le code natif.
+- Plausible : la durée du calcul du dépôt est plus grande au premier geste, d'où « souvent au premier déplacement ». Non mesuré.
+- Côté carte (`handleTouchEnd`), le défaut inverse était possible : la remise à 0 du doigt partait **avant** le calcul du dépôt et la pose. Ce n'est pas observé dans cette vidéo.
+
+v7 : `deferFingerReset`. Le geste (bloc et carte) confie sa remise à 0 au registre, qui l'exécute juste après l'écriture de `pose`. S'il n'y a pas de pose, le geste l'exécute lui-même après `onEnd`.
+
+Tests : 798 réussis, 7 échecs, identiques à v6.

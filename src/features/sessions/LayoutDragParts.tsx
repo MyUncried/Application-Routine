@@ -28,6 +28,7 @@ import {
   MOTION_FADE_TO_SLIDE_DELAY_MS,
   MOTION_SHIFT_DURATION_MS,
 } from "@/features/sessions/compositionMotion";
+import { deferFingerReset } from "@/features/sessions/useAnimatedShift";
 import type { DragAutoScroll } from "@/features/sessions/useDragAutoScroll";
 import { useReduceMotion } from "@/shared/ui/useReduceMotion";
 import { MOTION_FADE_MS } from "@/shared/ui/motion";
@@ -137,8 +138,10 @@ export function useBlockDragGesture({ onStart, onMove, onEnd, onCancel, autoScro
       const value = translationRef.current;
       // Recette n° 2 du 31/10 : l'écran pose d'abord la translation du registre qui relaie celle du
       // doigt (retour ou mise en place animés), puis celle-ci est remise à 0, dans la même tâche.
+      // Essai e4 v7 : remise à 0 juste après la pose du registre (`deferFingerReset`).
+      const flushReset = deferFingerReset(() => translation.setValue(0));
       callbacks.current.onEnd(value);
-      translation.setValue(0);
+      flushReset();
     },
     [translation],
   );
