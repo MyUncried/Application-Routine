@@ -208,6 +208,17 @@ describe("Hermann, 10/12/2026 (formats alignés sur l'exercice libre : Lignes)",
   });
 });
 
+describe("Hermann, 10/12/2026 (D-674) : Tabata, 30/30, HIIT dépliés — paramètres globaux selon Figma", () => {
+  it.each<FormatModelKey>(["TABATA", "INTERVALS_30_30", "HIIT"])("%s", async (key) => {
+    await openFormat(key);
+    const panel = screen.getByTestId("format-parameters", hidden);
+    const labels = textsOf(panel).map((item) => item.text);
+    // Lignes de Figma (13703:24378, 13706:24547, 13705:24401), dans l'ordre ; ni « Durée totale », ni « Récupération » seule.
+    const titles = ["Nombre de séries", "Exécution", "Pause entre les mouvements", "Récupération après l’exercice"];
+    expect(labels.filter((text) => titles.includes(text) || text === "Durée totale" || text === "Récupération" || text === "Récupération entre les mouvements")).toEqual(titles);
+  });
+});
+
 describe("Progression (D-632)", () => {
   it("carte repliée : répétitions S1…S3, charge dessous, aucune pause ; aucune pause globale", async () => {
     await openFormat("PROGRESSION");

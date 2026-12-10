@@ -366,6 +366,8 @@ export const enScreensActivities: Pick<FrResource["screens"], "activities" | "fo
       recoveryAfterPair: "Recovery after the round",
       // Décision de Hermann du 07/12/2026 (« C'est une récupération entre les blocs ») : recovery after the whole format block.
       blockRecovery: "Recovery",
+      pauseBetweenMovements: "Rest between movements",
+      recoveryAfterExercise: "Recovery after the exercise",
       // Complément du 5 novembre 2026 (§16) : ligne Charge d’un mouvement seul, sous Durée totale.
       load: "Weight",
       rest: "Rest",

@@ -1548,7 +1548,9 @@ export function FormatModelScreen({ stage: initialStage, model: chosenModel, onC
    */
   // Recette du 29/11/2026 (lot 24, constat b) conservée : sans mouvement, pas de bloc, donc pas de ligne « Récupération » (À l'échec sans
   // mouvement reste sans cadre de paramètres).
-  const blockRecoveryRow = (stage === "summary" || inline !== undefined) && movements.length > 0 ? stepRow("blockRecoverySeconds", t().rows.blockRecovery, { placeholder: t().dash, seconds: true, last: true }) : null;
+  // Hermann, 10/12/2026 (D-674, Figma) : Tabata, 30/30, HIIT dépliés en place — « Récupération après l’exercice ».
+  const blockRecoveryLabel = inline !== undefined && (model === "TABATA" || model === "INTERVALS_30_30" || model === "HIIT") ? t().rows.recoveryAfterExercise : t().rows.blockRecovery;
+  const blockRecoveryRow = (stage === "summary" || inline !== undefined) && movements.length > 0 ? stepRow("blockRecoverySeconds", blockRecoveryLabel, { placeholder: t().dash, seconds: true, last: true }) : null;
   // Décision de Hermann du 07/12/2026 (« C'est une récupération entre les blocs ») : la ligne « Récupération » suffit à montrer le cadre (À
   // l'échec sans autre ligne). [Cadre masqué sans ligne de paramètre — remplacé le 07/12/2026.]
   const parametersEmpty = model !== "PROGRESSION" && blockRecoveryRow === null && Array.isArray(rows) && rows.filter((row) => row !== null && row !== false).length === 0;
@@ -1607,8 +1609,11 @@ export function FormatModelScreen({ stage: initialStage, model: chosenModel, onC
           ...single,
           ...(showExecution ? [executionRow(false)] : []),
           // Décision de Hermann du 07/12/2026 (« tabata + à la suite : c'est une récupération entre les mouvements ») : « Récupération entre les mouvements » dans tout format « À la suite » à plusieurs mouvements. [`model === "TABATA" && several && sequence` — remplacé : 30/30 et HIIT aussi.]
-          ...(several && sequence ? [stepRow("recoveryBetweenSeconds", r.recoveryBetweenSeconds)] : []),
-          totalRow(true),
+          // Hermann, 10/12/2026 (D-674, Figma) : format déplié en place — libellé « Pause entre les mouvements » ; page du format inchangée.
+          ...(several && sequence ? [stepRow("recoveryBetweenSeconds", inline !== undefined ? r.pauseBetweenMovements : r.recoveryBetweenSeconds)] : []),
+          // Hermann, 10/12/2026 (D-674, Figma) : format déplié en place — pas de ligne « Durée totale » (durée dans l'en-tête de la carte).
+          // [Durée totale en dernière ligne, déplié compris (D-610) — remplacé pour le format déplié ; page du format inchangée.]
+          ...(inline !== undefined ? [] : [totalRow(true)]),
         ];
       case "EMOM":
         // MAJ 04/11 §4.2 : ligne « Repos · jusqu'à la cadence » retirée ; §6 quater bis : « Avec charge » avant la durée totale.

@@ -704,6 +704,10 @@ export const fr = {
         // Décision de Hermann du 07/12/2026 (« C'est une récupération entre les blocs ») : dernière ligne du cadre des paramètres de
         // tout format — Récupération entre les blocs, jouée une fois après le bloc entier.
         blockRecovery: "Récupération",
+        // Hermann, 10/12/2026 (Tabata, 30/30, HIIT dépliés, Figma 13703:24378, 13706:24547, 13705:24401 — D-674) : libellés du format
+        // déplié en place.
+        pauseBetweenMovements: "Pause entre les mouvements",
+        recoveryAfterExercise: "Récupération après l’exercice",
         // Complément du 5 novembre 2026 (§16) : ligne Charge d’un mouvement seul, sous Durée totale.
         load: "Charge",
         rest: "Repos",
