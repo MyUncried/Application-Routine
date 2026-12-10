@@ -23,8 +23,8 @@ describe("migration 048 — Récupération entre les blocs", () => {
 
   it("appliquée : version 48, colonne facultative sans défaut sur tours et formats, CHECK 0..5999 ; idempotente", async () => {
     await migrateDatabase(database);
-    expect(DATABASE_VERSION).toBe(48);
-    expect(await database.getFirstAsync("PRAGMA user_version")).toEqual({ user_version: 48 });
+    expect(DATABASE_VERSION).toBe(49);
+    expect(await database.getFirstAsync("PRAGMA user_version")).toEqual({ user_version: 49 });
     for (const table of ["tours", "formats"]) {
       expect(await columnsOf(database, table)).toEqual([expect.objectContaining({ name: "block_recovery_seconds", type: "INTEGER", notnull: 0, dflt_value: null })]);
     }
@@ -32,7 +32,7 @@ describe("migration 048 — Récupération entre les blocs", () => {
     await applyMigration048(database);
     await migrateDatabase(database);
     for (const table of ["tours", "formats"]) expect(await columnsOf(database, table)).toHaveLength(1);
-    expect(await database.getFirstAsync("PRAGMA user_version")).toEqual({ user_version: 48 });
+    expect(await database.getFirstAsync("PRAGMA user_version")).toEqual({ user_version: 49 });
   });
 
   it("base v47 : les colonnes sont ajoutées, aucune reprise de données (NULL), version 47 → 48", async () => {
@@ -40,7 +40,7 @@ describe("migration 048 — Récupération entre les blocs", () => {
     expect(await database.getFirstAsync("PRAGMA user_version")).toEqual({ user_version: 47 });
     for (const table of ["tours", "formats"]) expect(await columnsOf(database, table)).toEqual([]);
     await migrateDatabase(database);
-    expect(await database.getFirstAsync("PRAGMA user_version")).toEqual({ user_version: 48 });
+    expect(await database.getFirstAsync("PRAGMA user_version")).toEqual({ user_version: 49 });
     expect(await database.getAllAsync("SELECT block_recovery_seconds FROM tours WHERE block_recovery_seconds IS NOT NULL")).toEqual([]);
     expect(await database.getAllAsync("SELECT block_recovery_seconds FROM formats WHERE block_recovery_seconds IS NOT NULL")).toEqual([]);
   });

@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it, jest } from "@jest/globals";
 import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react-native";
 import { useEffect, useState } from "react";
-import { Alert, StyleSheet } from "react-native";
+import { Alert, Keyboard, Platform, StyleSheet } from "react-native";
 import { State } from "react-native-gesture-handler";
 import { fireGestureHandler, getByGestureTestId } from "react-native-gesture-handler/jest-utils";
 
@@ -257,8 +257,10 @@ describe("Formats à tableau — écran unique, sans questionnaire (décision de
     await pick("Squ", "mv-squats");
     expect(screen.queryByTestId("format-line-0-load-off")).toBeNull();
     expect(screen.queryByTestId("format-line-0-load")).toBeNull();
-    const last = model === "TABATA" ? "format-pause-0" : "format-death-by-increment-0";
-    expect(StyleSheet.flatten(screen.getByTestId(last).props.style)).toMatchObject({ textAlign: "right" });
+    // Autres remarques g du 08/12/2026 : Death by, valeur de l'incrément centrée dans sa case (en-tête de colonne toujours à droite).
+    // [Valeur de l'incrément calée à droite — remplacé.]
+    if (model === "TABATA") expect(StyleSheet.flatten(screen.getByTestId("format-pause-0").props.style)).toMatchObject({ textAlign: "right" });
+    else expect(StyleSheet.flatten(screen.getByTestId("format-death-by-increment-0").props.style).textAlign).not.toBe("right");
     expect(StyleSheet.flatten(screen.getByTestId("format-movements-head-1").props.style)).toMatchObject({ textAlign: "right" });
     // Mission du 16/11/2026, règle 5 : plus de « (+ kg) » / « (− kg) » sous le nom ; rien sur la charge dans la ligne des paramètres.
     expect(screen.queryByTestId("format-line-0-charge")).toBeNull();
@@ -394,7 +396,7 @@ describe("Formats à tableau — écran unique, sans questionnaire (décision de
     await inSheet(0, () => {
       const increment = screen.getByTestId("execution-sheet-format-increment", { includeHiddenElements: true });
       expect(within(increment).getByText("—")).toBeTruthy();
-      expect(StyleSheet.flatten(increment.props.style).backgroundColor).toBe(colors.dangerSurface);
+      expect(StyleSheet.flatten(increment.props.style).backgroundColor).toBe("#FFD6D3");
       expect(screen.getByTestId("execution-sheet-validate").props.accessibilityState).toMatchObject({ disabled: true });
       enterExecutionSheetValue("execution-sheet-format-increment", 1, "integer");
     });
@@ -596,6 +598,56 @@ describe("Formats à tableau — écran unique, sans questionnaire (décision de
     expect(screen.getByTestId("format-line-0-name-title")).toHaveTextContent(FENTES.name);
     expect(shown("death-by-start-0")).toBe("4");
     expect(shown("death-by-increment-0")).toBe("+ 2");
+  });
+
+  // Recette iPhone du 09/12/2026 (Hermann, autres remarques b, arbitrage A) : incrément du Death by signé, « ± » de la barre du clavier,
+  // à un comme à plusieurs mouvements. [Incrément positif seulement (complément du 5 novembre, §13) — remplacé.]
+  it("Death by : « ± » sur l'incrément — à plusieurs mouvements (case du mouvement) et à un mouvement (réponse commune)", async () => {
+    // Barre du clavier : montrée une fois le clavier annoncé (écouteurs capturés).
+    const listeners = new Map<string, Set<(event: unknown) => void>>();
+    const keyboardSpy = jest.spyOn(Keyboard, "addListener").mockImplementation(((name: string, listener: (event: unknown) => void) => {
+      const set = listeners.get(name) ?? new Set<(event: unknown) => void>();
+      set.add(listener);
+      listeners.set(name, set);
+      return { remove: () => set.delete(listener) };
+    }) as unknown as typeof Keyboard.addListener);
+    const showKeyboard = () =>
+      act(() => {
+        for (const name of ["keyboardWillShow", "keyboardDidShow"]) {
+          listeners.get(name)?.forEach((listener) => listener({ endCoordinates: { screenX: 0, screenY: 500, width: 390, height: 344 }, duration: 0, easing: "keyboard" }));
+        }
+      });
+    const platform = Platform.OS;
+    Platform.OS = "ios";
+    await open("DEATH_BY");
+    await pick("Squ", "mv-squats");
+    await pick("Fen", "mv-fentes");
+    typeValue("death-by-increment-1", "2");
+    fireEvent(screen.getByTestId("format-death-by-increment-1"), "focus");
+    showKeyboard();
+    expect(screen.getByTestId("keyboard-sign")).toBeTruthy();
+    act(() => {
+      fireEvent.press(screen.getByTestId("keyboard-sign"));
+    });
+    expect(shown("death-by-increment-1")).toBe("−2");
+    fireEvent(screen.getByTestId("format-death-by-increment-1"), "blur");
+    expect(shown("death-by-increment-1")).toBe("− 2");
+    // Départ : aucun « ± ».
+    fireEvent(screen.getByTestId("format-death-by-start-1"), "focus");
+    expect(screen.queryByTestId("keyboard-sign")).toBeNull();
+    fireEvent(screen.getByTestId("format-death-by-start-1"), "blur");
+    act(() => {
+      fireEvent(screen.getByTestId("format-movement-0-card"), "accessibilityAction", { nativeEvent: { actionName: "delete" } });
+    });
+    expect(shown("death-by-increment-0")).toBe("− 2");
+    fireEvent(screen.getByTestId("format-death-by-increment-0"), "focus");
+    act(() => {
+      fireEvent.press(screen.getByTestId("keyboard-sign"));
+    });
+    fireEvent(screen.getByTestId("format-death-by-increment-0"), "blur");
+    expect(shown("death-by-increment-0")).toBe("+ 2");
+    Platform.OS = platform;
+    keyboardSpy.mockRestore();
   });
 
   it("Exécution : En alternance / À la suite changent la ligne Exécution et la récupération, le tableau reste le même", async () => {

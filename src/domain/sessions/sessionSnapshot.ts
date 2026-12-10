@@ -22,6 +22,7 @@
  * de configuration se contrôle avant (D.4).
  */
 
+import type { DistanceUnitSystem } from "@/domain/activities/distance";
 import { createExerciseSnapshot, type ExerciseSnapshot } from "@/domain/activities/exerciseSnapshot";
 import { cloneExecutionParameters, type ExecutionParameters } from "@/domain/activities/ExecutionParameters";
 
@@ -69,6 +70,11 @@ export type SessionSnapshot = {
   readonly finalPhaseSeconds: number;
   /** Fin de PRE-10 (spec `spec-guidage-reglages` §3.2) : guidage propre à la Séance ; absent = comme le Profil. Champ facultatif : les instantanés antérieurs restent lisibles (version inchangée). */
   readonly guidance?: SessionGuidance;
+  /**
+   * Lot 1 Distance / GPS : « Unités de distance » du Profil figées au lancement (D-657), pour présenter un résultat mesuré dans l'unité la
+   * plus lisible du système (lot final). Champ facultatif, version inchangée : un instantané antérieur reste lisible.
+   */
+  readonly distanceUnitSystem?: DistanceUnitSystem;
   readonly structure: SessionStructure<SessionSnapshotExercise>;
 };
 
@@ -109,7 +115,7 @@ function snapshotExercise(activity: Activity): SessionSnapshotExercise {
 }
 
 /** Instantané gelé d'une Séance relue dans sa structure générale (voir l'en-tête). */
-export function createSessionSnapshot(session: StructuredSession): SessionSnapshot {
+export function createSessionSnapshot(session: StructuredSession, distanceUnitSystem?: DistanceUnitSystem | null): SessionSnapshot {
   const mapped = mapStructure(session.structure, snapshotExercise);
   // Champs du Circuit recopiés un à un. Réalignement du 02/11/2026 : le Format d'origine d'un Circuit
   // porteur entre dans l'instantané avec sa version de règle (ch09 « Instantané »).
@@ -165,6 +171,7 @@ export function createSessionSnapshot(session: StructuredSession): SessionSnapsh
     initialCountdownSeconds: session.initialCountdownSeconds,
     finalPhaseSeconds: session.finalPhaseSeconds,
     ...(normalizedGuidance(session.guidance) !== undefined ? { guidance: normalizedGuidance(session.guidance)! } : {}),
+    ...(distanceUnitSystem != null ? { distanceUnitSystem } : {}),
     structure: { elements, stopPoints: mapped.stopPoints.map((point) => ({ ...point })) },
   });
 }
@@ -206,8 +213,8 @@ export function upgradeSnapshot(snapshot: AnySessionSnapshot): SessionSnapshotV2
  * (`legacyConversionBlocks`, séance laissée dans l'ancienne forme et listée pour arbitrage) ou dont la forme convertie enfreint une
  * règle du Format conteneur reste écrite en version 1 et jouée comme avant.
  */
-export function createExecutionSnapshot(session: StructuredSession): AnySessionSnapshot {
-  const v1 = createSessionSnapshot(session);
+export function createExecutionSnapshot(session: StructuredSession, distanceUnitSystem?: DistanceUnitSystem | null): AnySessionSnapshot {
+  const v1 = createSessionSnapshot(session, distanceUnitSystem);
   if (legacyConversionBlocks(v1.structure).length > 0) return v1;
   const v2 = upgradeSnapshot(v1);
   if (composedViolations(v2.structure).length > 0) return v1;

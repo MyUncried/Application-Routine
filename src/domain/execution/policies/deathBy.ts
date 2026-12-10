@@ -92,9 +92,13 @@ export type DeathByResult = {
 
 const MODEL = "/model/";
 
-/** Objectif du rang `rank` (1 = premier) : départ + incrément × (rang − 1) (FMT-33), sans plafond (T18). */
+/**
+ * Objectif du rang `rank` (1 = premier) : départ + incrément × (rang − 1) (FMT-33), sans plafond (T18). Recette iPhone du 09/12/2026 (Hermann, autres remarques b, arbitrage A) :
+ * incrément négatif, cible jamais sous 1 (répétition ou seconde), comme l'AMRAP ; la séance continue jusqu'à l'échec.
+ */
 export function deathByRankValue(start: number, increment: number, rank: number): number {
-  return start + increment * (rank - 1);
+  const value = start + increment * (rank - 1);
+  return increment < 0 ? Math.max(1, value) : value;
 }
 
 /** Étape de travail en Durée chiffrée (démarre seule, finit à son terme). */

@@ -2315,6 +2315,11 @@ export function satisfiesActivityCheck(row: ActivityCheckColumns): boolean {
         (row.repetition_count === null || row.repetition_count >= ACTIVITY_STORAGE_BOUNDS.repetitionTargetMin)
       );
     }
+    // Recette du 08/12/2026 (« 3 séries de 400 m, je ne peux pas enregistrer la séance ») : miroir de la branche `DISTANCE`
+    // du CHECK composite (`migration049`), absente jusque-là — toute Séance en Distance était refusée avant écriture.
+    if (row.execution_mode === "DISTANCE") {
+      return row.duration_seconds === null && row.repetition_count === null;
+    }
     return false;
   }
   if (row.activity_type === "RECOVERY") {

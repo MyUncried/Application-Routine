@@ -1,4 +1,62 @@
-# Distance / GPS — lot 1 (socle des données et exercice libre) : PLAN, en attente de validation
+# Distance / GPS — lot 1 (socle des données et exercice libre) : PLAN validé (v3)
+
+> **Révision v2 du 07/12/2026.** Elle intègre les réponses de Hermann aux questions Q1 à Q10, publiées dans le programme, section « Réponses aux questions du plan du lot 1 », commit `110b751d6` de `docs/distance-gps-20261207`. Elle intègre aussi les mises à jour de la conception (§ 3 et § 9), de D-657, D-664 et RM-285. La v1 est conservée ci-dessous, après la section « Révision v2 ».
+>
+> **v3 du 07/12/2026 : plan validé par Hermann.** Réponse à QA : « longueur exacte de chaque série en micromètres entiers (toute valeur saisissable y est exacte), unité commune de l'exercice, affichage arrondi aux décimales de l'unité (400 m → « 1 312,3 ft »). Précision : rouvrir puis valider une valeur convertie sans la modifier ne remplace pas la longueur exacte par la valeur arrondie. » Règle reportée dans la conception § 3, RM-285 et le programme (commit `0f8257390` de `docs/distance-gps-20261207`). Les mentions « nanomètres » de la v2 sont remplacées par « micromètres ».
+
+## Révision v2 (validée en v3)
+
+**Branche** :
+- commits de recette poussés (`origin/recette/agenda-axe-20261124` = `e071ccb7d`) ;
+- branche du lot `feat/distance-lot-1-socle-exercice-libre` créée depuis la recette, dans le worktree `C:DevKODJO-DISTANCE` (jonction `node_modules`) ;
+- PR vers `recette/agenda-axe-20261124`, sans fusion ;
+- migration **049**.
+
+### Réponses intégrées
+
+| Q | Réponse de Hermann | Effet sur le plan |
+|---|---|---|
+| 1 | Partir de la recette ; pousser ; PR vers la recette | Ci-dessus. |
+| 2 | Le nombre en cours garde sa valeur avec la nouvelle unité ; les autres séries sont converties à la validation (distance réelle conservée) ; annulé si le clavier se ferme sans valider | Brouillon de saisie : unité « en attente » portée par la barre du clavier. À la validation : unité commune = unité choisie ; autres séries converties **sans arrondi en mémoire**. À la fermeture sans validation : unité et valeurs d'avant restaurées. |
+| 3 | 3 décimales au plus en km et mi, 1 en m, ft et yd ; unité de départ = plus petite du Profil (m ou ft) | Garde de saisie par unité ; unité initiale de l'exercice Distance = m (Métrique) ou ft (Impérial). |
+| 4 | Unité du résultat saisi mémorisée sur l'exercice de la séance | Champ `resultDistanceUnit` dans les paramètres de l'exercice (JSON de `activities`), écrit quand l'utilisateur choisit une autre unité que celle par défaut. |
+| 5 | « correction » = valeur modifiée dans « Valeurs saisies » après la fin, seule la valeur effective gardée ; repli d'une mesure incomplète = « saisie », distance partielle conservée en trace | `origin: GPS / MANUAL / CORRECTION`. CORRECTION n'est posée que par la fin de séance (lot final), sans valeur précédente. Repli : MANUAL + `partialMeasured` (trace). Le lot 1 pose seulement le type et le stockage. |
+| 6 | Exécution autorisée telle quelle avec « Suivant » ; « 400 m » en haut à gauche seulement si cela s'obtient sans adapter l'écran | Étape Distance non chronométrée, « Suivant ». L'objectif du coin haut gauche n'est affiché que si ce libellé passe par un formateur partagé (domaine) qui sait déjà écrire « 400 m ». Sinon rien, et c'est dit dans le rapport. |
+| 7 | Système de mesure d'iOS (Réglages › Langue et région), pas la langue ; Royaume-Uni = Métrique | `expo-localization` : `getLocales()[0].measurementSystem` — `metric` et `uk` → Métrique, `us` → Impérial ; valeur absente → Métrique. Documentation Expo v57 vérifiée avant le code. |
+| 8 | Version 6 des paramètres | v6 écrite pour les formes canonique, résolue et catalogue ; lecture v5 et v6. |
+| 9 | Compatibilité de base au lot 1, incréments AMRAP / Death by au lot 5 | Prédicats de mode et de mesure (conception § 5) et validations au lot 1. Réglages d'incrément en distance au lot 5. |
+| 10 | Tabata, 30/30, HIIT au lot 3 | `repetitionsGoal` (D-607) inchangé au lot 1. |
+
+### Stockage découlant de Q2 (validé, règle RM-285)
+
+« Conserver la distance réelle sans arrondi en mémoire » est impossible avec un nombre décimal dans l'unité commune : 400 m = 1 312,335958… ft, développement infini.
+
+Le plan stocke donc **pour chaque série la longueur physique exacte en micromètres entiers**, et l'**unité commune** de l'exercice. Toute saisie autorisée tombe sur un nombre entier de micromètres :
+- 0,1 m = 100 000 µm ; 0,1 ft = 30 480 µm ; 0,1 yd = 91 440 µm ;
+- 0,001 km = 1 000 µm ; 0,001 mi = 1 609 344 µm ;
+- borne haute 180 km = 1,8·10¹¹ µm, sous `Number.MAX_SAFE_INTEGER`.
+
+« Valeur et unité d'origine font foi » (RM-285) : la valeur saisie dans son unité est restituée exactement.
+
+Affichage d'une valeur convertie : arrondie au nombre de décimales de l'unité (400 m en ft → « 1 312,3 ft »). La valeur exacte reste en mémoire ; une reconversion vers m redonne « 400 m ».
+
+**QA — validé** : affichage arrondi aux décimales de l'unité. Rouvrir puis valider une valeur convertie sans la modifier conserve la longueur exacte ; seule une valeur modifiée est remplacée par le nombre saisi.
+
+### Autres points du plan v1 inchangés
+
+- Migration 049 isolée en premier commit, avec reconstruction d'`activities`, sauvegarde, test de migration montante.
+- Ordre des commits, PRESERVE / CHANGE / FORBIDDEN, tests et risques du plan v1.
+- Écarts avec la v1 :
+  - le test « 6 × 25 yd = 137,16 m » porte maintenant sur les micromètres ;
+  - nouveaux tests : décimales par unité, valeur convertie rouverte puis validée sans modification (longueur exacte conservée), annulation du changement d'unité à la fermeture du clavier, `resultDistanceUnit`, trace `partialMeasured`, `measurementSystem` → Métrique / Impérial.
+
+### Signalé, hors lot
+
+Collision de numéros : D-650 sur la recette (Valeurs saisies) contre D-650 à D-655 de la PR #464 (paliers). La renumérotation sera faite à l'intégration (numérotation technique).
+
+---
+
+## Plan v1 (conservé)
 
 - **Mission** : programme `.github/orchestration/briefs/2026-12-07_DISTANCE-GPS-PROGRAMME.md`, lot 1. Lu sur `origin/docs/distance-gps-20261207` : PR #467 ouverte, non fusionnée, non modifiée.
 - **Statut** : `PLAN_READY_FOR_REVIEW`. Aucun code écrit. Arrêt pour validation de Hermann (programme : « plan d'abord, puis arrêt »).
@@ -90,7 +148,7 @@
 - `distance?: { unit, measurement: GPS | MANUAL }` : présent si et seulement si le mode est DISTANCE.
 - `resultMeasure?: { kind: REPETITIONS } | { kind: DISTANCE, measurement }` : en Durée à l'objectif seulement.
 - Cible : `NUMBER.value` dans l'unité de l'exercice, décimale en DISTANCE seulement ; UNSET, 0 et FAILURE restent distincts.
-- Conversions en entiers, nanomètres : facteurs exacts, bornes exactes.
+- Conversions en entiers, micromètres (v3 ; nanomètres en v2) : facteurs exacts, bornes exactes.
 - Résultat : `distanceDone?: { value, unit, origin: GPS | MANUAL | CORRECTION, incomplete }` dans `payload_json`.
 - Profil : `distanceUnitSystem` (NULL = à initialiser) et `announceDistanceApproachEnabled` (1 par défaut).
 - Séance : clé `distanceApproach` du guidage.

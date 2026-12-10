@@ -11,7 +11,7 @@ import type { ActivityDefinitionService } from "@/features/activities/ActivityDe
 import { ActivityDefinitionServiceContext } from "@/features/activities/ActivityDefinitionServiceContext";
 import type { ReferentialService } from "@/features/reference-data/ReferentialService";
 import { ReferentialServiceContext } from "@/features/reference-data/ReferentialServiceContext";
-import { CompositionScreen } from "@/features/sessions/CompositionScreen";
+import { CompositionScreen, keyboardReserveHeight } from "@/features/sessions/CompositionScreen";
 import { fireSwipeReveal } from "@/shared/gestures/testing/fireSwipeReveal";
 import { SessionDraftContext, type SessionDraftContextValue, type SessionDraftUpdate } from "@/features/sessions/SessionDraftContext";
 import { TestSafeAreaProvider } from "@/shared/ui/TestSafeAreaProvider";
@@ -171,7 +171,19 @@ describe("Circuit replié — actions glissées (MAJ 04/11 §6 quinquies, §6 se
     const circuits = structureCircuits(probe.draft!.structure!);
     expect(circuits).toHaveLength(3);
     expect(circuits[1]).toMatchObject({ name: "Tabata (C)", originModel: "TABATA" });
-    expect(screen.getByTestId(`composition-layout-circuit-${circuits[1]!.id}-header-rename`).props.value).toBe("Tabata (C)");
+    // Recette iPhone du 09/12/2026 (Hermann : « KO pour un Format, la carte n'est pas correctement affichée, je vois un ancien format ») :
+    // la copie reste une carte de format, son nom en saisie dans la carte. [Champ de l'en-tête de Circuit d'origine
+    // (`…-header-rename`) — remplacé.]
+    const copy = `composition-layout-circuit-${circuits[1]!.id}`;
+    expect(screen.getByTestId(`${copy}-format-card-rename`).props.value).toBe("Tabata (C)");
+    expect(screen.queryByTestId(`${copy}-header-rename`)).toBeNull();
+    expect(screen.getByTestId(`${copy}-format-card-row`)).toBeTruthy();
+    // Validation du nom : la carte garde son titre.
+    await act(async () => {
+      fireEvent(screen.getByTestId(`${copy}-format-card-rename`), "submitEditing");
+    });
+    expect(screen.queryByTestId(`${copy}-format-card-rename`)).toBeNull();
+    expect(screen.getByTestId(`${copy}-format-card-title`).props.children).toBe("Tabata (C)");
   });
 });
 
@@ -260,8 +272,20 @@ describe("Recette iPhone du 04/11/2026 — Circuit replié glissé", () => {
     // Position de repos fermée (le retour à 0 lui-même passe par le pilote natif, non simulé sous Jest).
     expect(screen.queryByTestId(`${swipe}-actions`)).toBeNull();
   });
+  it("réserve du clavier : proportionnelle à l'avancement du clavier, à la montée comme à la descente (recette du 09/12/2026)", () => {
+    expect(keyboardReserveHeight(400, 0, 344)).toBe(0);
+    expect(keyboardReserveHeight(400, 86, 344)).toBe(100);
+    expect(keyboardReserveHeight(400, 344, 344)).toBe(400);
+    expect(keyboardReserveHeight(0, 344, 344)).toBe(0);
+  });
+
   it("Renommer : clavier ouvert, place réservée sous le contenu pour remonter le Circuit au-dessus du clavier", async () => {
     const listeners = new Map<string, Set<(event: unknown) => void>>();
+    // Recette du 09/12/2026 (autres remarques a et c) : la réserve suit la hauteur réelle du clavier (`useAnimatedKeyboard`, simulée ici).
+    const keyboardHeight = { value: 0, get: () => keyboardHeight.value };
+    // eslint-disable-next-line @typescript-eslint/no-require-imports
+    const reanimated = require("react-native-reanimated") as { useAnimatedKeyboard: () => unknown };
+    const keyboardSpy = jest.spyOn(reanimated, "useAnimatedKeyboard").mockReturnValue({ height: keyboardHeight, state: { value: 0, get: () => 0 } });
     const spy = jest.spyOn(Keyboard, "addListener").mockImplementation(((name: string, listener: (event: unknown) => void) => {
       const set = listeners.get(name) ?? new Set<(event: unknown) => void>();
       set.add(listener);
@@ -270,15 +294,26 @@ describe("Recette iPhone du 04/11/2026 — Circuit replié glissé", () => {
     }) as unknown as typeof Keyboard.addListener);
     const emit = (name: string) =>
       act(async () => listeners.get(name)?.forEach((listener) => listener({ endCoordinates: { screenX: 0, screenY: 500, width: 390, height: 344 } })));
+    // Autres remarques d du 08/12/2026 : la place réservée est la vue de fin de contenu `composition-keyboard-reserve`, retirée pendant
+    // la descente du clavier. [Marge basse du contenu, retirée d'un coup — remplacé.]
     const padding = () => (StyleSheet.flatten(screen.getByTestId("composition-body").props.contentContainerStyle) as { paddingBottom: number }).paddingBottom;
+    const reserve = () => Number(StyleSheet.flatten(screen.getByTestId("composition-keyboard-reserve").props.style).height);
     await renderComposition(draftOf(null));
     const before = padding();
+    expect(reserve()).toBe(0);
     fireEvent.press(screen.getByTestId("composition-layout-circuit-ca-header-collapse"));
     await action("rename");
+    keyboardHeight.value = 344;
     await emit("keyboardWillShow");
-    expect(padding()).toBe(before + 344);
-    await emit("keyboardWillHide");
+    expect(reserve()).toBe(344);
     expect(padding()).toBe(before);
+    // Descente du clavier : la réserve rapetisse au rythme du clavier (fil UI, `keyboardReserveHeight` ci-dessus). Le simulacre de
+    // Reanimated ne garde pas les valeurs partagées d'un rendu à l'autre : la retenue pendant la descente se juge sur iPhone.
+    // [Retirée en minuterie JS (réserve > 0 juste après `keyboardWillHide`, 0 après 600 ms) — remplacé le 09/12/2026.]
+    keyboardHeight.value = 0;
+    await emit("keyboardWillHide");
+    expect(reserve()).toBe(0);
+    keyboardSpy.mockRestore();
     spy.mockRestore();
   });
 });

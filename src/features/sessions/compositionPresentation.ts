@@ -31,6 +31,7 @@ import type { SideMode } from "@/domain/sessions/sideMode";
 import { formatEstimatedDuration } from "@/features/sessions/formatSessionSummary";
 import { formatTwoDigits, fromTotalSeconds } from "@/features/sessions/wheelPickerMath";
 import { strings } from "@/shared/i18n";
+import { formatReadableDistance } from "@/shared/i18n/format";
 
 /**
  * Fonctions de présentation pures de l'écran Composition (T01-S07),
@@ -324,7 +325,9 @@ function exerciseRowSummaryOf(facts: ExerciseRowSummaryFacts): string {
   const activityLabel =
     parameters.mode === "DURATION"
       ? formatCompactDuration(target.value)
-      : formatCountWithUnit(target.value, exerciseRow.repetitionSingular, exerciseRow.repetitionPlural);
+      : parameters.mode === "DISTANCE" && parameters.distance !== undefined
+        ? formatReadableDistance(target.value)
+        : formatCountWithUnit(target.value, exerciseRow.repetitionSingular, exerciseRow.repetitionPlural);
 
   const base = `${seriesLabel} ${exerciseRow.of} ${activityLabel}`;
   const pauseSeconds = parameters.series.pauseSeconds;
@@ -587,6 +590,7 @@ function occurrenceSummaryOf(facts: Pick<ExerciseRowSummaryFacts, "executionPara
   const unit = mode === "REPETITIONS" ? ` ${strings.executionParameters.sheet.repetitionsUnit}` : "";
   const formatTarget = (target: SeriesTarget): string => {
     if (target.kind === "NUMBER") {
+      if (mode === "DISTANCE" && parameters.distance !== undefined) return formatReadableDistance(target.value);
       return mode === "DURATION" ? formatCompactDuration(target.value) : String(target.value);
     }
     return failure;

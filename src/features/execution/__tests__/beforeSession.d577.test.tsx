@@ -5,7 +5,7 @@ import { StyleSheet } from "react-native";
 
 import { durationParameters } from "@/domain/activities/testing/executionParametersFixtures";
 import type { SessionSnapshot } from "@/domain/sessions/sessionSnapshot";
-import { createEmptyDraft, createExerciseDraft } from "@/domain/sessions/SessionDraft";
+import { createEmptyDraft, createExerciseDraft, toSessionDraft } from "@/domain/sessions/SessionDraft";
 import { withLocalMovements } from "@/domain/sessions/testing/draftMovements";
 import { migrateDatabase } from "@/infrastructure/database/migrateDatabase";
 import { SqliteCategoryRepository } from "@/infrastructure/database/repositories/SqliteCategoryRepository";
@@ -401,6 +401,20 @@ describe("ExecutionScreen — écran « Avant la séance » (D-577)", () => {
     view.unmount();
   });
 
+  // Recette iPhone du 09/12/2026 (cahier, d577-reglage, Hermann : « Si l'option est activée au niveau de la séance, alors il faut afficher l'écran. »).
+  it("réglage du Profil désactivé, affichage activé dans le paramétrage de la séance : l'écran est affiché pour cette séance", async () => {
+    startScreenStore.setShowStartScreen(false);
+    const { show, first } = await setup();
+    expect(startScreenStore.isShownFor(first)).toBe(false);
+    startScreenStore.setShownFor(first, true);
+    expect(startScreenStore.isShownFor(first)).toBe(true);
+    const view = show(first);
+    expect(await screen.findByTestId("before-session-FULL")).toBeTruthy();
+    view.unmount();
+    startScreenStore.setShownFor(first, false);
+    expect(startScreenStore.isShownFor(first)).toBe(false);
+  });
+
   it("case « Ne plus afficher » : écran masqué pour cette séance seulement ; réapparaît quand le contenu change, pas quand seuls les paramètres changent", async () => {
     const ctx = await setup();
     let view = ctx.show(ctx.first);
@@ -522,6 +536,54 @@ describe("ExecutionScreen — écran « Avant la séance » (D-577)", () => {
     view.unmount();
   });
 
+  /*
+   * Recette iPhone du 09/12/2026 (cahier d577-ne-plus-afficher, KO, Hermann : « Ajout d'un exercice, déplacement d'un exercice : la page
+   * démarrer une séance ne revient pas. ») — séance réellement modifiée (service, base SQLite), réglage du Profil activé puis désactivé
+   * avec l'affichage activé dans la séance (d577-reglage, 09/12).
+   */
+  it.each([
+    ["réglage du Profil activé", true],
+    ["réglage du Profil désactivé, affichage activé dans la séance", false],
+  ])("case cochée puis exercice ajouté, puis déplacé (séance enregistrée) : l'écran revient, case cochée — %s", async (_label, profileOn) => {
+    startScreenStore.setShowStartScreen(profileOn);
+    const ctx = await setup();
+    if (!profileOn) startScreenStore.setShownFor(ctx.first, true);
+    let view = ctx.show(ctx.first);
+    await screen.findByTestId("before-session-FULL");
+    await press("before-session-dismiss");
+    await press("execution-start");
+    view.unmount();
+    await ctx.advance(20);
+    ctx.service.release();
+
+    const edited = async () => {
+      const loaded = await ctx.sessionService.getSessionForEdit(ctx.first);
+      if (loaded.status !== "OK") throw new Error(loaded.status);
+      return toSessionDraft(loaded.session);
+    };
+    const b = { ...createExerciseDraft("Alpha-b"), name: "Alpha B", structuralPosition: "BEFORE_TOUR" as const, executionParameters: durationParameters(5, 1, 0) };
+    const current = await edited();
+    const withB = withLocalMovements({ ...current, exercises: [...current.exercises, b] });
+    const added = await ctx.sessionService.updateSession(ctx.first, { ...withB, structure: withB.structure === undefined ? undefined : { ...withB.structure, elements: [...withB.structure.elements, { kind: "EXERCISE" as const, exercise: "Alpha-b" }] } });
+    expect(added.status).toBe("UPDATED");
+    view = ctx.show(ctx.first);
+    expect(await screen.findByTestId("before-session-FULL")).toBeTruthy();
+    expect(screen.getByTestId("before-session-dismiss").props.accessibilityState).toEqual({ checked: true });
+    await press("execution-start");
+    view.unmount();
+    await ctx.advance(20);
+    ctx.service.release();
+
+    const twice = await edited();
+    expect(twice.exercises.map((exercise) => exercise.name)).toEqual(["Alpha A", "Alpha B"]);
+    const reversed = twice.structure === undefined ? undefined : { ...twice.structure, elements: [...twice.structure.elements].reverse() };
+    const moved = await ctx.sessionService.updateSession(ctx.first, { ...twice, exercises: [...twice.exercises].reverse(), structure: reversed });
+    expect(moved.status).toBe("UPDATED");
+    view = ctx.show(ctx.first);
+    expect(await screen.findByTestId("before-session-FULL")).toBeTruthy();
+    view.unmount();
+  });
+
   it("aucune douleur sans option : rien n'est enregistré", async () => {
     const ctx = await setup();
     const view = ctx.show(ctx.first);
@@ -551,7 +613,7 @@ describe("ExecutionScreen — écran « Avant la séance » (D-577)", () => {
     await press("end-session-feeling-GOOD");
     await press("end-session-pain-1");
     await press("end-session-save");
-    expect(ctx.finalizeExecution).toHaveBeenCalledWith({ executionId: "exec-1", feeling: "GOOD", comment: null, painAfter: 1, photoPath: null, seriesRepetitions: [] });
+    expect(ctx.finalizeExecution).toHaveBeenCalledWith({ executionId: "exec-1", feeling: "GOOD", comment: null, painAfter: 1, photoPath: null, seriesRepetitions: [], seriesDistances: [] });
     expect(ctx.service.current()).toBeNull();
     view.unmount();
   });

@@ -21,6 +21,22 @@ const DEFAULT_SHIFT_TIMING: ShiftTiming = { duration: DRAG_SHIFT_DURATION_MS, ea
 const NATIVE_START_LAG_MS = 16;
 
 /**
+ * e4-deplacement@v5 (recette du 10/12/2026, vidéo 10-20-29, premier lâcher) : la remise à 0 de la translation du doigt partait après tout le
+ * calcul du dépôt (≈ 30 ms), la pose du registre dès son début ; sans regroupement des commandes natives
+ * (`animatedShouldDebounceQueueFlush` faux), les deux décalages s'ajoutaient pendant ~2 images. Le geste dépose
+ * ici sa remise à 0 ; `pose` l'exécute juste après sa propre écriture ; à défaut de pose, le geste la fait lui-même.
+ */
+let pendingFingerReset: (() => void) | null = null;
+export function deferFingerReset(reset: () => void): () => void {
+  pendingFingerReset = reset;
+  return () => {
+    if (pendingFingerReset !== reset) return;
+    pendingFingerReset = null;
+    reset();
+  };
+}
+
+/**
  * PRE-6 (story 2.3b, story 5.2) : translations animées PARTAGÉES de la séquence de la Composition,
  * une par élément (clé stable : occurrence, en-tête et bas du Circuit, rangée « après le Circuit »,
  * Fin de séance). Translation seule — aucun recalcul de mise en page —, durée et courbe partagées
@@ -85,6 +101,17 @@ export class AnimatedShiftRegistry {
   private readonly carried = new Map<string, number>();
   /** Revue 7.6 : clés dont l'animation arrêtée doit encore renvoyer sa valeur atteinte. */
   private readonly echoExpected = new Set<string>();
+
+  /** e4-deplacement@v5 : nouvelle valeur pour `key` au dépôt (voir `prepareLayoutCommit`). */
+  private renew(key: string, value: number): Animated.Value {
+    const shift = new Animated.Value(value);
+    // Une clé `rail:…` reste JS jusqu'à sa première animation (comme à sa création, `value`) : sa
+    // translation part alors avec les propriétés du rendu, dans la même transaction que la mise en page.
+    if (key.startsWith(NATIVE_SHIFT_KEY_PREFIX)) makeNativeAtCreation(shift);
+    this.guardNativeEcho(key, shift);
+    this.values.set(key, shift);
+    return shift;
+  }
 
   /**
    * Valeur animée d'une clé ; créée au besoin à `initial` (sa cible courante) — un élément qui
@@ -205,9 +232,21 @@ export class AnimatedShiftRegistry {
       shift.stopAnimation();
       // Cible posée d'abord : la recopie filtrée (`guardNativeEcho`) la reconnaît.
       this.applied.set(key, posed);
-      setJsValue(shift, posed);
       this.carried.set(key, posed);
-      this.nativeStale.add(key);
+      // e4-deplacement@v5 (recette du 10/12/2026) : toutes les clés (aussi `rail:row:…` des séances sans
+      // disposition générale), seulement pour un dépôt (`pose` non nul) ; ailleurs (feuille, placement), comportement d'origine.
+      if (pose === null) {
+        setJsValue(shift, posed);
+        this.nativeStale.add(key);
+      } else {
+        // e4-deplacement@v5 (journal de diagnostic + vidéo 09-35-11) : une écriture native sur la valeur existante
+        // (`apply.stale`, minuterie) atteignait les ANCIENNES vues environ 4 images avant le montage de la
+        // nouvelle disposition (voisine revenue à son ancienne place, carte lâchée décalée). La clé reçoit
+        // une nouvelle valeur, créée native à sa pose : les vues recréées au lâcher la portent dès leur
+        // montage ; l'ancienne valeur, que plus rien n'écrit, garde les anciennes vues en place.
+        this.renew(key, posed);
+        this.nativeStale.delete(key);
+      }
     }
     if (this.nativeSyncTimer === null && this.nativeStale.size > 0) {
       this.nativeSyncTimer = setTimeout(() => {
@@ -255,6 +294,9 @@ export class AnimatedShiftRegistry {
     this.cancel(key);
     shift.stopAnimation();
     shift.setValue(value);
+    const fingerReset = pendingFingerReset;
+    pendingFingerReset = null;
+    fingerReset?.();
     this.applied.set(key, value);
     this.carried.delete(key);
     this.motions.delete(key);

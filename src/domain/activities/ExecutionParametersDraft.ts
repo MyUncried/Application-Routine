@@ -95,22 +95,28 @@ import {
   failureTarget,
   normalizeEffective,
   numberTarget,
+  producesDistance,
   resizeWithReserve,
+  stopConditionOf,
   seriesCountOf,
   seriesRowsOf,
   targetsEqual,
   unsetTarget,
   validateForSave,
   WORK_PHASE_LIMITS,
+  type DistanceMeasurement,
+  type DistancePrescription,
   type ExecutionMode,
   type ExecutionParameters,
   type ExecutionParametersInput,
   type ExecutionParametersViolation,
+  type ResultMeasure,
   type SeriesRow,
   type SeriesTarget,
   type SideOrder,
   type WorkPhase,
 } from "./ExecutionParameters";
+import { parseDistanceInput, readableUnit, type DistanceUnit, type DistanceUnitSystem } from "./distance";
 import { invertTotalDuration, isTotalDurationInvertible, type TotalDurationInversion } from "./executionCalculations";
 import { loadToFill, normalizeLoad, reactivateLoad, roundLoadUp } from "./exerciseLoad";
 import type { SideMode } from "@/domain/sessions/sideMode";
@@ -243,6 +249,22 @@ export type ExecutionSheetDraft = {
   readonly loadEnabled: boolean;
   /** D-607 (Tabata, 30/30, HIIT) : objectif de répétitions facultatif, distinct de la Cible ; absent : aucun. */
   readonly repetitionsGoal?: number;
+  /**
+   * Lot 1 Distance / GPS (D-657, D-658) : prescription de distance (unité commune, GPS ou saisie). Gardée quand le Mode change pendant
+   * l'ouverture (retour à Distance : mêmes unité et mesure) ; transmise seulement en mode Distance.
+   */
+  readonly distance?: DistancePrescription;
+  /**
+   * D-659 : mesure du résultat (« Aucune » si absente). Gardée pendant l'ouverture ; transmise seulement en Durée à l'objectif.
+   */
+  readonly resultMeasure?: ResultMeasure;
+  /** Réponse 4 de Hermann : unité mémorisée du résultat saisi ; transmise seulement quand l'exercice produit une distance. */
+  readonly resultDistanceUnit?: DistanceUnit;
+  /**
+   * Réponse 2 de Hermann : unité choisie par le bouton du clavier pendant la saisie d'une distance, en attente — appliquée avec le nombre
+   * saisi quand la cellule est validée (`applyDistanceTargetText`), jamais transmise. Volatile.
+   */
+  readonly pendingDistanceUnit?: DistanceUnit;
 };
 
 /** Copie des paramètres du parent à l'ouverture — aucune réserve héritée. */
@@ -311,6 +333,9 @@ export function openSheetDraft(parent: ExecutionParametersInput, options: OpenSh
     disabledWorkPhases: null,
     loadEnabled: parameters.loadEnabled,
     ...(parameters.repetitionsGoal !== undefined ? { repetitionsGoal: parameters.repetitionsGoal } : {}),
+    ...(parameters.distance !== undefined ? { distance: { ...parameters.distance } } : {}),
+    ...(parameters.resultMeasure !== undefined ? { resultMeasure: { ...parameters.resultMeasure } } : {}),
+    ...(parameters.resultDistanceUnit !== undefined ? { resultDistanceUnit: parameters.resultDistanceUnit } : {}),
   };
   // PRE-7 (D-446, remplace l'ouverture de D à renseigner d'A2.1) : la Cible est lue telle quelle,
   // liste de phases complète ou non (`requestedParameters(openSheetDraft(p))` = `p`).
@@ -331,7 +356,7 @@ function openingNextPhaseId(workPhases: readonly WorkPhase[], counter: number | 
  * PRE-5 (AD-19, AD-25) : la charge suit la ligne.
  */
 function plain(row: SeriesRow): SeriesRow {
-  return { target: row.target, pauseSeconds: row.pauseSeconds, loadKg: row.loadKg };
+  return { target: row.target, pauseSeconds: row.pauseSeconds, loadKg: row.loadKg, ...(row.distanceUnit !== undefined ? { distanceUnit: row.distanceUnit } : {}) };
 }
 
 /**
@@ -341,6 +366,11 @@ function plain(row: SeriesRow): SeriesRow {
  * validation refuse. Exportée pour le test d'aller-retour.
  */
 export function requestedParameters(draft: ExecutionSheetDraft): ExecutionParametersInput {
+  const base: ExecutionParametersInput = requestedBase(draft);
+  return withDistanceFields(base, draft);
+}
+
+function requestedBase(draft: ExecutionSheetDraft): ExecutionParametersInput {
   // PRE-7 (D-446) : une seule liste de phases, écrite dans le régime courant.
   const workPhases = draft.workPhases.map((phase) => ({
     id: phase.id,
@@ -370,6 +400,124 @@ export function requestedParameters(draft: ExecutionSheetDraft): ExecutionParame
     loadEnabled: draft.loadEnabled,
     ...(draft.repetitionsGoal !== undefined ? { repetitionsGoal: draft.repetitionsGoal } : {}),
   };
+}
+
+/**
+ * Lot 1 Distance / GPS : clés de distance transmises selon le Mode et la Condition d'arrêt (invariants de `validateForSave`) ;
+ * les autres restent dans le brouillon, restituées si l'utilisateur y revient pendant l'ouverture.
+ */
+function withDistanceFields(base: ExecutionParametersInput, draft: ExecutionSheetDraft): ExecutionParametersInput {
+  const distance = base.mode === "DISTANCE" && draft.distance !== undefined ? { distance: draft.distance } : {};
+  // Unité par série (08/12/2026) : transmise seulement en Distance.
+  if (base.mode !== "DISTANCE" && base.series.kind === "VARIABLE" && base.series.rows.some((row) => row.distanceUnit !== undefined)) {
+    base = { ...base, series: { ...base.series, rows: base.series.rows.map(({ distanceUnit: _unit, ...row }) => row) } };
+  }
+  const resultMeasure =
+    base.mode === "DURATION" && draft.resultMeasure !== undefined && stopConditionOf(base) !== "FAILURE" ? { resultMeasure: draft.resultMeasure } : {};
+  const withMeasures: ExecutionParametersInput = { ...base, ...distance, ...resultMeasure };
+  return draft.resultDistanceUnit !== undefined && producesDistance(withMeasures)
+    ? { ...withMeasures, resultDistanceUnit: draft.resultDistanceUnit }
+    : withMeasures;
+}
+
+/**
+ * Lot 1 Distance / GPS (D-656, D-657, D-658) : Mode Distance choisi. Première fois : unité de départ (la plus petite du Profil,
+ * réponse 3) et GPS activé par défaut ; ensuite, la prescription gardée pendant l'ouverture. Cibles par Mode : mémoire existante.
+ */
+export function setModeWithDistance(draft: ExecutionSheetDraft, mode: ExecutionMode, startUnit: DistanceUnit): ExecutionSheetDraft {
+  const next = setMode(draft, mode);
+  if (mode !== "DISTANCE" || next.distance !== undefined) return next;
+  return { ...next, distance: { unit: startUnit, measurement: "GPS" } };
+}
+
+/** D-658 : bascule GPS / saisie de l'exercice en Distance (toucher l'option déjà sélectionnée). */
+export function toggleDistanceMeasurement(draft: ExecutionSheetDraft): ExecutionSheetDraft {
+  if (draft.mode !== "DISTANCE" || draft.distance === undefined) return draft;
+  const measurement: DistanceMeasurement = draft.distance.measurement === "GPS" ? "MANUAL" : "GPS";
+  return { ...draft, distance: { ...draft.distance, measurement } };
+}
+
+/** Bouton d'unité du clavier : unité choisie pour la cellule en cours de saisie, en attente ; `null` la retire. */
+export function setPendingDistanceUnit(draft: ExecutionSheetDraft, unit: DistanceUnit | null): ExecutionSheetDraft {
+  const { pendingDistanceUnit: _pending, ...rest } = draft;
+  return unit === null ? rest : { ...rest, pendingDistanceUnit: unit };
+}
+
+/**
+ * Validation d'une cellule de distance (RM-285 ; changement validé par Hermann le 08/12/2026, « Unité par série », remplace « une unité
+ * par exercice » et la réponse 2 précédente) : le nombre saisi garde sa valeur dans l'unité choisie (en attente, sinon celle de la
+ * cellule), qui devient l'unité de CETTE série seulement ; aucune autre série n'est touchée. Champ vidé : à renseigner ; valeur hors
+ * bornes ou décimales en trop : Cible et unité inchangées. Valeur et unité inchangées : Brouillon rendu tel quel.
+ */
+export function applyDistanceTargetText(
+  draft: ExecutionSheetDraft,
+  current: SeriesTarget,
+  cellUnit: DistanceUnit,
+  text: string,
+  set: (base: ExecutionSheetDraft, target: SeriesTarget, unit: DistanceUnit) => ExecutionSheetDraft,
+): ExecutionSheetDraft {
+  const unit = draft.pendingDistanceUnit ?? cellUnit;
+  const base = setPendingDistanceUnit(draft, null);
+  if (text.trim() === "") return current.kind === "UNSET" && unit === cellUnit ? base : set(base, unsetTarget(), unit);
+  const parsed = parseDistanceInput(text, unit);
+  if (!parsed.ok) return base;
+  return current.kind === "NUMBER" && current.value === parsed.micrometres && unit === cellUnit ? base : set(base, numberTarget(parsed.micrometres), unit);
+}
+
+/** Unité des séries identiques (celle de l'exercice). */
+export function setDistanceUnit(draft: ExecutionSheetDraft, unit: DistanceUnit): ExecutionSheetDraft {
+  if (draft.distance === undefined || draft.distance.unit === unit) return draft;
+  return { ...draft, distance: { ...draft.distance, unit } };
+}
+
+/**
+ * Appui long sur le bouton d'unité (recette iPhone du 08/12/2026, Hermann : « un appui long doit ouvrir une fenêtre avec pour choix
+ * Système métrique ou Système impérial, au choix de l'un ou de l'autre la valeur est convertie dans l'unité la plus petite (si c'est le
+ * plus pertinent) du système, et le bouton permet alors de changer d'unité dans ce système ») : la longueur exacte de la cellule est
+ * gardée, son unité devient la plus lisible du système choisi (m ou km ; yd ou mi) ; sans valeur, m ou yd. `row` : rang de la série
+ * variable, `null` : séries identiques.
+ */
+export function convertDistanceCellToSystem(draft: ExecutionSheetDraft, row: number | null, system: DistanceUnitSystem): ExecutionSheetDraft {
+  const base = setPendingDistanceUnit(draft, null);
+  const target = row === null ? base.uniform.target : base.rows[row]?.target;
+  if (target === undefined) return base;
+  const unit = target.kind === "NUMBER" && target.value > 0 ? readableUnit(target.value, system) : system === "METRIC" ? "m" : "yd";
+  return row === null ? setDistanceUnit(base, unit) : setRowDistanceUnit(base, row, unit);
+}
+
+/**
+ * Recette iPhone du 08/12/2026 (Hermann, autres remarques, a : « changement d'unité dans le clavier : lorsqu'on a saisi une unité de
+ * longueur, puis qu'on passe d'une unité à l'autre sans quitter le focus, la valeur doit être convertie dans l'unité choisie ») — la
+ * longueur de la cellule (micromètres) est conservée ; seule son unité change, la valeur affichée est donc convertie. [« Le nombre tapé
+ * garde sa valeur avec la nouvelle unité » (conception Distance § 3) — remplacé.] `row` : indice de la série variable, `null` : séries
+ * identiques.
+ */
+export function setDistanceCellUnit(draft: ExecutionSheetDraft, row: number | null, unit: DistanceUnit): ExecutionSheetDraft {
+  const base = setPendingDistanceUnit(draft, null);
+  return row === null ? setDistanceUnit(base, unit) : setRowDistanceUnit(base, row, unit);
+}
+
+/** Unité propre d'une série variable (08/12/2026). */
+export function setRowDistanceUnit(draft: ExecutionSheetDraft, index: number, unit: DistanceUnit): ExecutionSheetDraft {
+  const row = draft.rows[index];
+  if (row === undefined || row.distanceUnit === unit) return draft;
+  return { ...draft, rows: draft.rows.map((current, at) => (at === index ? { ...current, distanceUnit: unit } : current)) };
+}
+
+/** Choix de « Mesure du résultat » (D-659) : « Aucune », « Nombre de répétitions », « Distance parcourue » (GPS par défaut). */
+export type ResultMeasureChoice = "NONE" | "REPETITIONS" | "DISTANCE";
+
+export function setResultMeasure(draft: ExecutionSheetDraft, choice: ResultMeasureChoice): ExecutionSheetDraft {
+  const { resultMeasure: current, ...rest } = draft;
+  if (choice === "NONE") return rest;
+  if (choice === "REPETITIONS") return { ...rest, resultMeasure: { kind: "REPETITIONS" } };
+  return { ...rest, resultMeasure: current?.kind === "DISTANCE" ? current : { kind: "DISTANCE", measurement: "GPS" } };
+}
+
+/** D-659 : bouton GPS à droite du chevron de « Distance parcourue ». */
+export function toggleResultMeasurement(draft: ExecutionSheetDraft): ExecutionSheetDraft {
+  if (draft.resultMeasure?.kind !== "DISTANCE") return draft;
+  return { ...draft, resultMeasure: { kind: "DISTANCE", measurement: draft.resultMeasure.measurement === "GPS" ? "MANUAL" : "GPS" } };
 }
 
 /** D-607 : objectif de répétitions facultatif — `null` le retire (aucun objectif). */
@@ -548,13 +696,15 @@ function toUniform(draft: ExecutionSheetDraft): ExecutionSheetDraft {
   }
   const memory = rememberCurrentTargets(draft);
   const originById: Record<number, number> = { ...draft.originById };
-  const first = draft.rows[0] ?? draft.uniform;
+  const { distanceUnit: firstUnit, ...first } = draft.rows[0] ?? draft.uniform;
   const firstId = draft.rowIds[0] ?? draft.uniformId;
   const uniform = cloneIdentity(memory, firstId, draft.nextId);
   inheritOrigin(originById, uniform.id, firstId);
   return {
     ...draft,
     ...memory,
+    // Unité par série (08/12/2026) : les identiques reprennent l'unité de la première série.
+    ...(firstUnit !== undefined && draft.distance !== undefined ? { distance: { ...draft.distance, unit: firstUnit } } : {}),
     pendingRemoval: null,
     originById,
     variable: false,
@@ -601,7 +751,8 @@ function toVariable(draft: ExecutionSheetDraft): ExecutionSheetDraft {
         originById[clone.id] = index;
       }
       nextId = clone.nextId;
-      rows.push({ ...draft.uniform });
+      // Unité par série (08/12/2026) : chaque série part avec l'unité des identiques.
+      rows.push(draft.mode === "DISTANCE" && draft.distance !== undefined ? { ...draft.uniform, distanceUnit: draft.distance.unit } : { ...draft.uniform });
       rowIds.push(clone.id);
     }
   }

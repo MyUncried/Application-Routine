@@ -57,7 +57,25 @@ export const executionParameters = {
     mode: "Mode",
     // PRE-4 (story 1.1, AC22, FR-05-01) : deux Modes seulement ; « à l’échec »
     // désigne une Cible, jamais un Mode (FR-05-04) : voir `failureTarget`.
-    modes: { DURATION: "Durée", REPETITIONS: "Répétitions" },
+    modes: { DURATION: "Durée", REPETITIONS: "Répétitions", DISTANCE: "Distance" },
+    // Lot 1 Distance / GPS (D-658, D-659 ; Figma « Exercice libre déplié — Distance, mesure GPS », « … Durée, mesure du résultat »).
+    distance: {
+      gpsOnNotice: "GPS activé : distance mesurée par le téléphone",
+      gpsOffNotice: "GPS désactivé : distance saisie en fin de série",
+      gpsOnSpoken: "Mesure GPS activée",
+      gpsOffSpoken: "Mesure GPS désactivée, saisie en fin de série",
+      gpsToggleSpoken: "Mesure GPS : {state}. Toucher pour basculer",
+      on: "activée",
+      off: "désactivée",
+      goal: "Distance",
+      unitSpoken: "Unité : {unit}. Toucher pour changer d’unité, appui long pour changer de système",
+      // Recette iPhone du 08/12/2026 (Hermann : « Système métrique ou Système impérial »).
+      systems: { METRIC: "Système métrique", IMPERIAL: "Système impérial" },
+      // Recette iPhone du 07/12/2026 (Hermann : « Remplacer "Mesure du résultat" par "Résultat mesuré" ») ; D-666 (3). [« Mesure du résultat » — remplacé.]
+      resultMeasure: "Résultat mesuré",
+      // Recette iPhone du 07/12/2026 (Hermann : « Remplacer "Aucune" par "Aucun" », avec « Résultat mesuré »). [« Aucune » — remplacé.]
+      resultMeasures: { NONE: "Aucun", REPETITIONS: "Nombre de répétitions", DISTANCE: "Distance parcourue" },
+    },
     unset: "—",
     // PRE-4 story 3.8 (AC2, AC4, FR-22-08, H23) : annonce VoiceOver d’une valeur affichée
     // « — » (Mode, Changement de côté, Cible non renseignés) : jamais lue « tiret ».
@@ -118,10 +136,14 @@ export const executionParameters = {
     repetitionsUnit: "rép.",
     pause: "Pause après chaque série",
     // D-607 (D-572 point 6, Hermann, 25/11/2026) : EMOM — colonne Intervalle du tableau par série.
-    columns: { DURATION: "Durée", REPETITIONS: "Répétitions", pause: "Pause", interval: "Intervalle", load: "Charge" },
+    columns: { DURATION: "Durée", REPETITIONS: "Répétitions", DISTANCE: "Distance", pause: "Pause", interval: "Intervalle", load: "Charge" },
     row: "Série {n}",
     // Audit Figma du 07/12/2026 (Progression 13844:24930) : en-tête de la colonne des séries.
     seriesColumn: "Série",
+    // Recette iPhone du 07/12/2026 (Hermann) : exercice libre déplié — « séries variables : remplacer le titre de colonne par "#" » ;
+    // « séries identiques : le titre de la colonne doit être "Nb de séries" (si tu peux raccourcir c'est ok) ».
+    seriesNumberColumn: "#",
+    seriesCountColumn: "Nb séries",
     rowTarget: "Série {n}, {field}",
     rowPause: "Série {n}, pause",
     rowInterval: "Série {n}, intervalle",

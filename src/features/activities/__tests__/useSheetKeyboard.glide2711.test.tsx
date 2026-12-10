@@ -24,7 +24,7 @@ const KEYBOARD = { endCoordinates: { screenX: 0, screenY: 500, width: 390, heigh
 
 function params(): ExecutionParametersInput {
   return {
-    version: 5,
+    version: 6,
     mode: "REPETITIONS",
     series: { kind: "UNIFORM", count: 3, target: numberTarget(10), pauseSeconds: 15, loadKg: 20, workPhases: [] },
     sideMode: "UNILATERAL",

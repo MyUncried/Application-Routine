@@ -377,7 +377,10 @@ describe("AnimatedShiftRegistry.resyncNative (PRE-6 story 7.5, d-17)", () => {
 });
 
 describe("AnimatedShiftRegistry.prepareLayoutCommit(pose) (PRE-6 story 7.6)", () => {
-  it("l'élément déposé est posé à sa translation de lâcher (JS, sans pose native), puis animé vers 0 ; les autres à 0", async () => {
+  // [Remplacé le 10/12/2026 — e4-deplacement@v5 : « posé à sa translation de lâcher (JS, sans pose native) » sur la même valeur.
+  // Au dépôt, chaque clé reçoit une valeur neuve portant la translation posée (les vues recréées la portent dès leur montage) ;
+  // l'ancienne valeur n'est plus écrite. Rapport `.github/orchestration/reports/2026-12-10_E4-DEPLACEMENT-V5.md`.]
+  it("dépôt : valeurs neuves (déposé à sa translation de lâcher, les autres à 0), anciennes valeurs intouchées, puis animation vers 0", async () => {
     const registry = new AnimatedShiftRegistry();
     const dropped = registry.value("a", 0);
     const other = registry.value("b", 0);
@@ -390,8 +393,13 @@ describe("AnimatedShiftRegistry.prepareLayoutCommit(pose) (PRE-6 story 7.6)", ()
     );
     const setValue = jest.spyOn(Animated.Value.prototype, "setValue");
     registry.prepareLayoutCommit({ key: "a", from: 58 });
-    expect(valueOf(dropped)).toBe(58);
-    expect(valueOf(other)).toBe(0);
+    const droppedNext = registry.value("a", 0);
+    const otherNext = registry.value("b", 0);
+    expect(droppedNext).not.toBe(dropped);
+    expect(otherNext).not.toBe(other);
+    expect(valueOf(droppedNext)).toBe(58);
+    expect(valueOf(otherNext)).toBe(0);
+    expect(valueOf(other)).toBe(-80);
     expect(setValue).not.toHaveBeenCalled();
     registry.apply(
       new Map([
@@ -400,8 +408,8 @@ describe("AnimatedShiftRegistry.prepareLayoutCommit(pose) (PRE-6 story 7.6)", ()
       ]),
       true,
     );
-    // Pose native de départ, puis une seule animation : celle de l'élément déposé, vers 0.
-    expect(setValue.mock.calls.map(([value]) => value)).toEqual([58, 0]);
+    // Aucune écriture sur les anciennes valeurs ; une seule animation : celle de l'élément déposé, vers 0.
+    expect(setValue.mock.contexts.filter((value) => value === dropped || value === other)).toEqual([]);
     await flush();
     expect(animations.filter((animation) => animation.started).map((animation) => animation.toValue)).toEqual([0]);
   });

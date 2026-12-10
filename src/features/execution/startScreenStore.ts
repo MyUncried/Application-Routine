@@ -14,6 +14,11 @@ export type StartScreenState = {
   readonly showStartScreen: boolean;
   /** Séance → empreinte de la composition masquée par « Ne plus afficher cet écran ». */
   readonly dismissed: Readonly<Record<string, string>>;
+  /**
+   * Recette iPhone du 09/12/2026 (cahier, d577-reglage, Hermann : « Si l'option est activée au niveau de la séance, alors il faut afficher l'écran. ») :
+   * séances dont l'affichage a été activé dans leur paramétrage — l'écran y est affiché même si le réglage du Profil est désactivé.
+   */
+  readonly forced?: Readonly<Record<string, true>>;
 };
 
 export type StartScreenBackend = {
@@ -55,7 +60,10 @@ function parse(raw: string | null): StartScreenState {
     const dismissed: Record<string, string> = {};
     if (value.dismissed !== null && typeof value.dismissed === "object")
       for (const [sessionId, fingerprint] of Object.entries(value.dismissed)) if (typeof fingerprint === "string") dismissed[sessionId] = fingerprint;
-    return { showStartScreen: value.showStartScreen !== false, dismissed };
+    const forced: Record<string, true> = {};
+    if (value.forced !== null && typeof value.forced === "object")
+      for (const [sessionId, flag] of Object.entries(value.forced)) if (flag === true) forced[sessionId] = true;
+    return { showStartScreen: value.showStartScreen !== false, dismissed, forced };
   } catch {
     return DEFAULT_STATE;
   }
@@ -90,6 +98,7 @@ export const startScreenStore: {
   undismiss(sessionId: string): void;
   dismissedFingerprint(sessionId: string): string | null;
   isShownFor(sessionId: string): boolean;
+  showSettingFor(sessionId: string): boolean;
   setShownFor(sessionId: string, shown: boolean): void;
   resolvedDismissal(sessionId: string, fingerprint: string): string | null;
 } = {
@@ -115,7 +124,15 @@ export const startScreenStore: {
   },
   /** Constat j du 01/12/2026 : l'écran « Avant la séance » est-il affiché pour cette séance (hors réglage du Profil) ? */
   isShownFor(sessionId: string): boolean {
-    return !(sessionId in load().dismissed);
+    // Recette iPhone du 09/12/2026 (cahier, d577-reglage, Hermann : « Si l'option est activée au niveau de la séance, alors il faut afficher l'écran. ») :
+    // affiché pour cette séance = non masquée, et réglage du Profil activé ou affichage activé dans le paramétrage de la séance.
+    // [Non masquée seulement — complété.]
+    return !(sessionId in load().dismissed) && startScreenStore.showSettingFor(sessionId);
+  },
+  /** Réglage applicable à la séance : celui du Profil, ou l'activation choisie dans le paramétrage de la séance (09/12/2026). */
+  showSettingFor(sessionId: string): boolean {
+    const state = load();
+    return state.showStartScreen || state.forced?.[sessionId] === true;
   },
   /**
    * Constat j du 01/12/2026 : réglage « Afficher l'écran de démarrage de séance » du paramétrage de la séance. Activé, l'exclusion de
@@ -123,8 +140,18 @@ export const startScreenStore: {
    * déjà enregistrée.
    */
   setShownFor(sessionId: string, shown: boolean): void {
-    if (shown) startScreenStore.undismiss(sessionId);
-    else if (startScreenStore.isShownFor(sessionId)) startScreenStore.dismiss(sessionId, PENDING_FINGERPRINT);
+    const forced = { ...load().forced };
+    if (shown) {
+      startScreenStore.undismiss(sessionId);
+      // 09/12/2026 : activée ici, la séance affiche l'écran même si le réglage du Profil est désactivé.
+      save({ ...load(), forced: { ...forced, [sessionId]: true } });
+      return;
+    }
+    if (sessionId in forced) {
+      delete forced[sessionId];
+      save({ ...load(), forced });
+    }
+    if (!(sessionId in load().dismissed)) startScreenStore.dismiss(sessionId, PENDING_FINGERPRINT);
   },
   /** Exclusion de la séance au lancement : un masquage en attente prend l'empreinte de la composition lancée. */
   resolvedDismissal(sessionId: string, fingerprint: string): string | null {

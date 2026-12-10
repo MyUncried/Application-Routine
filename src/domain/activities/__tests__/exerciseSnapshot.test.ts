@@ -159,7 +159,7 @@ describe("PRE-4 story 1.1 — Instantanés versionnés (AD-3)", () => {
     const raw = JSON.parse(serializeExerciseSnapshot(snapshot));
     expect(raw.snapshotVersion).toBe(3);
     // PRE-7 (D-446, R-2) : paramètres sérialisés dans la version courante, v5.
-    expect(raw.executionParameters.version).toBe(5);
+    expect(raw.executionParameters.version).toBe(6);
     expect(raw.executionParameters.series.rows[0]).toEqual({ target: { kind: "NUMBER", value: 30 }, pauseSeconds: 10, loadKg: 0 });
     expect(parseExerciseSnapshot(serializeExerciseSnapshot(snapshot))).toEqual(snapshot);
   });

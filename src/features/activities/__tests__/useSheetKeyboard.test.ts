@@ -29,7 +29,7 @@ import {
 
 function params(overrides: Partial<ExecutionParametersInput> = {}): ExecutionParametersInput {
   return {
-    version: 5,
+    version: 6,
     mode: "DURATION",
     series: { kind: "UNIFORM", count: 3, target: numberTarget(30), pauseSeconds: 15, loadKg: 20, workPhases: [] },
     sideMode: "UNILATERAL",
@@ -206,7 +206,7 @@ describe("D-434 — champs clavier des cellules du tableau des séries", () => {
     expect(applyRowTargetEdit(draft, row, "105")).toBe(draft);
     expect(applyRowTargetEdit(draft, 999, "30")).toBe(draft);
     const repetitions = rows([numberTarget(12), numberTarget(10)], "REPETITIONS");
-    expect(applyRowTargetEdit(repetitions, repetitions.rowIds[0]!, "150").rows[0]!.target).toEqual(numberTarget(100));
+    expect(applyRowTargetEdit(repetitions, repetitions.rowIds[0]!, "150").rows[0]!.target).toEqual(numberTarget(150));
     expect(applyRowTargetEdit(repetitions, repetitions.rowIds[0]!, "0").rows[0]!.target).toEqual(numberTarget(0));
     expect(applyRowTargetEdit(repetitions, repetitions.rowIds[0]!, "").rows[0]!.target).toEqual(unsetTarget());
     expect(applyRowTargetEdit(repetitions, repetitions.rowIds[0]!, "").rows[0]!.target).toEqual(unsetTarget());
@@ -215,7 +215,8 @@ describe("D-434 — champs clavier des cellules du tableau des séries", () => {
   it("sortie de la Pause : bornes 0..300, vidée → 0 s ; valeur inchangée → Brouillon tel quel", () => {
     const draft = rows([numberTarget(30), numberTarget(45)]);
     const row = draft.rowIds[1]!;
-    expect(applyRowPauseEdit(draft, row, "999").rows[1]!.pauseSeconds).toBe(300);
+    // D-666 (4), Hermann, 07/12/2026 : pause entre les séries 0..5 400 s (90 min). [0..300 — remplacé.]
+    expect(applyRowPauseEdit(draft, row, "9999").rows[1]!.pauseSeconds).toBe(5400);
     expect(applyRowPauseEdit(draft, row, "").rows[1]!.pauseSeconds).toBe(0);
     expect(applyRowPauseEdit(draft, row, "130").rows[1]!.pauseSeconds).toBe(90);
     expect(applyRowPauseEdit(draft, row, "10")).toBe(draft);

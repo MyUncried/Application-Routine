@@ -1,5 +1,6 @@
-import type { ReactNode } from "react";
+import { useRef, type ReactNode } from "react";
 import { Pressable, StyleSheet, Text, View } from "react-native";
+import Reanimated from "react-native-reanimated";
 
 import { circuitRoleOf } from "@/domain/sessions/formats";
 import { showsExecution, type FormatModelKey } from "@/domain/sessions/formatModels";
@@ -8,10 +9,10 @@ import type { SessionDraftExercise } from "@/domain/sessions/SessionDraft";
 import type { StructureCircuit } from "@/domain/sessions/structure";
 import { formatOccurrenceCardPrescription } from "@/features/sessions/compositionPresentation";
 import { formatModelColors, formatModelTint, FormatModelThumbnail } from "@/features/sessions/FormatsWindow";
-import { occurrenceCardSurface } from "@/features/sessions/OccurrenceCard";
+import { RenameField, useCircuitCardsReveal } from "@/features/sessions/CircuitHeader";
+import { occurrenceCardIncompleteSurface, occurrenceCardSurface } from "@/features/sessions/OccurrenceCard";
 import { strings } from "@/shared/i18n";
 import { colors, spacing, type } from "@/shared/ui/tokens";
-import { FadeView } from "@/shared/ui/Fade";
 
 /**
  * D-642 / D-645 (ex-D-628, réponses de Hermann du 03/12/2026 : « Non fait : le dépliage des formats dans la liste. Fais le ! » et recadrage
@@ -66,6 +67,8 @@ export function FormatCard({
   timeline,
   children,
   wrapRow,
+  incomplete = false,
+  rename,
   testID,
 }: {
   readonly model: FormatModelKey;
@@ -91,10 +94,30 @@ export function FormatCard({
    * enveloppe de la seule ligne de synthèse (glisser-pour-options) ; la barre de déroulé et la zone dépliée restent en place.
    */
   readonly wrapRow?: (row: ReactNode) => ReactNode;
+  /**
+   * Recette iPhone du 08/12/2026 (Hermann, autres remarques, f : « Format "Paramètres à compléter" : un liseré rouge doit faire le tour
+   * du cadre du format, replié ou déployé ») : un mouvement du format a des paramètres à compléter — liseré rouge de la carte
+   * d'exercice à compléter (`occurrenceCardIncompleteSurface`) autour de toute la carte, zone dépliée comprise ; teinte du format gardée.
+   */
+  readonly incomplete?: boolean;
+  /**
+   * Recette iPhone du 09/12/2026 (Hermann : « Dupliquer […] KO pour un Format, la carte n'est pas correctement affichée, je vois un ancien format ») : saisie en ligne du nom (Renommer, copie dupliquée) dans la
+   * carte de format elle-même — même champ que l'en-tête de Circuit (`RenameField`), à la place du titre. [En-tête de Circuit d'origine
+   * affiché à la place de la carte pendant la saisie — remplacé.]
+   */
+  readonly rename?: { readonly initial: string; readonly onSubmit: (name: string) => void };
   readonly testID: string;
 }) {
   const t = strings.screens.composition.formatCard;
   const tint = formatModelColors(model).background;
+  // Recette iPhone du 08/12/2026 (constat d, Hermann : « Ouverture et fermeture d'une carte ou d'un mouvement, tout format : le mouvement
+  // d'apparition (du haut en bas) et de disparition (de bas en haut) doit se faire lentement » ; « le mouvement replier / déplier sont
+  // comme pour un tiroir, le contenu apparaît et disparaît avec le tiroir ») : zone dépliée en tiroir (`useCircuitCardsReveal`), dernier
+  // contenu gardé pendant le repli.
+  const open = expanded && children !== undefined;
+  const lastChildrenRef = useRef<ReactNode>(children);
+  if (open) lastChildrenRef.current = children;
+  const drawer = useCircuitCardsReveal(!open, 0, 0, true, undefined, true);
   const rowElement = (
     <Pressable
       onPress={onPress}
@@ -122,9 +145,13 @@ export function FormatCard({
     >
       <FormatModelThumbnail model={model} testID={`${testID}-thumbnail`} />
       <View style={styles.texts}>
-        <Text style={styles.title} numberOfLines={1} testID={`${testID}-title`}>
-          {title}
-        </Text>
+        {rename !== undefined ? (
+          <RenameField initial={rename.initial} onSubmit={rename.onSubmit} style={styles.renameSlot} testID={`${testID}-rename`} />
+        ) : (
+          <Text style={styles.title} numberOfLines={1} testID={`${testID}-title`}>
+            {title}
+          </Text>
+        )}
         <Text style={styles.summary} numberOfLines={1} testID={`${testID}-summary`}>
           {summary}
         </Text>
@@ -162,17 +189,21 @@ export function FormatCard({
     // du format » — teinte du format repliée comme dépliée [auparavant : fond blanc replié (`rowCollapsed`)].
     // Remarque g du 04/12/2026 : ligne glissée teintée elle-même ; le fond de la carte reste celui d'une carte sous la ligne (rendu au repos
     // inchangé : la ligne couvre la carte). [Teinte sur la carte dans tous les cas — remplacé pour la ligne glissée.]
-    <View style={[styles.card, wrapRow === undefined ? { backgroundColor: tint } : null]} testID={testID}>
+    <View style={[styles.card, wrapRow === undefined ? { backgroundColor: tint } : null, incomplete ? styles.cardIncomplete : null]} testID={testID}>
       {wrapRow === undefined ? rowElement : wrapRow(rowElement)}
       {timeline}
       {/* Hermann, 03/12/2026 : « Appuyer dans la zone des paramètres globaux ne doit pas replier le format » — la zone dépliée garde
           les touchers non pris par ses contrôles (ils ne remontent plus jusqu'à l'appui du bloc, qui repliait le format). */}
-      {expanded && children !== undefined ? (
+      {drawer.mounted ? (
         // D-646 (ex-D-629, Hermann, 03/12/2026) : zone dépliée sur le jeton `params` du format (fond des paramètres) ; l'en-tête de la
         // carte garde la teinte `background` (décision du 03/12/2026 ci-dessus).
-        <FadeView onStartShouldSetResponder={() => true} style={{ backgroundColor: formatModelTint(model).params }} testID={`${testID}-expanded`}>
-          {children}
-        </FadeView>
+        <Reanimated.View style={drawer.style} onLayout={drawer.onLayout}>
+          <Reanimated.View onLayout={drawer.onContentLayout} style={[drawer.contentStyle, drawer.contentAnimatedStyle]}>
+            <View onStartShouldSetResponder={() => true} style={{ backgroundColor: formatModelTint(model).params }} testID={open ? `${testID}-expanded` : undefined}>
+              {open ? children : lastChildrenRef.current}
+            </View>
+          </Reanimated.View>
+        </Reanimated.View>
       ) : null}
     </View>
   );
@@ -185,6 +216,10 @@ const styles = StyleSheet.create({
   card: {
     ...occurrenceCardSurface,
     overflow: "hidden",
+  },
+  cardIncomplete: {
+    borderWidth: occurrenceCardIncompleteSurface.borderWidth,
+    borderColor: occurrenceCardIncompleteSurface.borderColor,
   },
   row: {
     flexDirection: "row",
@@ -204,6 +239,12 @@ const styles = StyleSheet.create({
   title: {
     ...type.compactCardTitle,
     color: colors.textPrimary,
+  },
+  // Champ du nom à la place du titre, sans agrandir la ligne.
+  renameSlot: {
+    minWidth: 0,
+    minHeight: 0,
+    alignSelf: "stretch",
   },
   summary: {
     fontFamily: "Inter_400Regular",

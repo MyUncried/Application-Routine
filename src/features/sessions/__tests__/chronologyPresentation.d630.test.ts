@@ -5,6 +5,7 @@ import { compileExecutablePlan, type ChildSpec, type LeafSpec } from "@/domain/e
 import { createExerciseDraft, type SessionDraft, type SessionDraftExercise } from "@/domain/sessions/SessionDraft";
 import { withLocalMovements } from "@/domain/sessions/testing/draftMovements";
 import { chronologyOf, compositionExecutablePlan, type ChronologyItem } from "@/features/sessions/chronologyPresentation";
+import { chronologyItemHeight } from "@/features/sessions/CompositionChronology";
 
 /**
  * D-630 (03/12/2026 ; DSF § 8 ; Figma `13818:24906`) — chronologie de la séance : la suite ordonnée des étapes du plan exécutable
@@ -68,13 +69,13 @@ describe("D-630 — chronologie de la séance (03/12/2026)", () => {
       "- I1 · Ex m1 10 · Ex m2 5 | 1′00″",
       "- I2 · Ex m1 10 · Ex m2 5 | 1′00″",
       "- I3 · Ex m1 10 · Ex m2 5 | 1′00″",
-      "# CIRCUIT B · PASSAGE 1 / 3",
+      "# CIRCUIT B · TOUR 1 / 3", // Recette iPhone du 09/12/2026 (cahier, d630-chr. [« PASSAGE » — remplacé.]
       "- Ex c1 · 0′40″ | 40″",
       "- Ex c2 · 0′20″ | 20″",
-      "# CIRCUIT B · PASSAGE 2 / 3",
+      "# CIRCUIT B · TOUR 2 / 3", // Recette iPhone du 09/12/2026 (cahier, d630-chr. [« PASSAGE » — remplacé.]
       "- Ex c1 · 0′40″ | 40″",
       "- Ex c2 · 0′20″ | 20″",
-      "# CIRCUIT B · PASSAGE 3 / 3",
+      "# CIRCUIT B · TOUR 3 / 3", // Recette iPhone du 09/12/2026 (cahier, d630-chr. [« PASSAGE » — remplacé.]
       "- Ex c1 · 0′40″ | 40″",
       "- Ex c2 · 0′20″ | 20″",
       "# AMRAP · 5′00″",
@@ -86,6 +87,16 @@ describe("D-630 — chronologie de la séance (03/12/2026)", () => {
       "- Ex y1 · 0′30″ | 30″",
       "~ Fin de séance | 5″",
     ]);
+  });
+
+  // Recette iPhone du 09/12/2026 (cahier, d630-chronologie, Hermann) : « Réduire l'espace entre deux lignes d'un même exercice » ;
+  // « Supprimer l'espace entre la ligne d'une série d'un exercice et sa pause, les traits verticaux doivent être continus ».
+  it("lignes d'un même exercice rapprochées ; pause collée à sa série ; autres lignes inchangées", () => {
+    const compiled = compositionExecutablePlan(fullDraft())!;
+    const rows = chronologyOf(compiled.plan, compiled.structure).flatMap((item) => (item.kind === "ROW" ? [`${item.lead} ${item.link ?? ""}`.trim()] : []));
+    expect(rows.slice(0, 5)).toEqual(["Compte à rebours", "S1", "Pause ATTACHED", "S2 SAME", "Récupération"]);
+    // Circuit : deux exercices différents, espacement ordinaire.
+    expect(rows.filter((row) => row.startsWith("Ex c"))).toEqual(["Ex c1", "Ex c2", "Ex c1", "Ex c2", "Ex c1", "Ex c2"]);
   });
 
   it("chaque étape travaillée hors format du plan exécutable a sa ligne, dans le même ordre, avec la même durée", () => {
@@ -122,5 +133,16 @@ describe("D-630 — chronologie de la séance (03/12/2026)", () => {
 
   it("séance vide : aucune chronologie", () => {
     expect(compositionExecutablePlan(withLocalMovements({ name: "", labelId: null, initialCountdownSeconds: 10, finalPhaseSeconds: 5, exercises: [] } as SessionDraft))).toBeNull();
+  });
+});
+
+// Recette iPhone du 09/12/2026 (cahier, d630-chronologie) : hauteurs — traits à 8 dans un même exercice, 0 entre une série et sa pause.
+describe("D-630 — espacement des lignes (recette du 09/12/2026)", () => {
+  it("série puis pause collée puis série suivante : 32 chacune ; ligne ordinaire 40", () => {
+    const compiled = compositionExecutablePlan(fullDraft())!;
+    const items = chronologyOf(compiled.plan, compiled.structure);
+    const heights = items.map((item, index) => chronologyItemHeight(item, items[index + 1]));
+    // Compte à rebours, titre, S1, Pause, S2, Récupération.
+    expect(heights.slice(0, 6)).toEqual([40, 40, 32, 32, 32, 40]);
   });
 });

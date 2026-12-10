@@ -69,13 +69,14 @@ function withRaw(input: ExecutionParametersInput, patch: Record<string, unknown>
 }
 
 describe("PRE4-1.1/AC1 — deux Modes, une Cible typée unique", () => {
-  it("le Mode n'a que deux valeurs ; la Cible est NUMBER, FAILURE ou UNSET, jamais un nombre ou null", () => {
-    expect(EXECUTION_MODES).toEqual(["DURATION", "REPETITIONS"]);
+  // Lot 1 Distance / GPS (D-656, RM-284) : troisième Mode `DISTANCE`. [Deux valeurs seulement — remplacé le 07/12/2026.]
+  it("le Mode a trois valeurs (Distance depuis D-656) ; la Cible est NUMBER, FAILURE ou UNSET, jamais un nombre ou null", () => {
+    expect(EXECUTION_MODES).toEqual(["DURATION", "REPETITIONS", "DISTANCE"]);
     expect(numberTarget(30)).toEqual({ kind: "NUMBER", value: 30 });
     expect(failureTarget()).toEqual({ kind: "FAILURE" });
     expect(unsetTarget()).toEqual({ kind: "UNSET" });
-    // PRE-7 (D-446, R-2) : la version courante est 5 ; la v3 (PRE-5) et la v2 figée gardent leur littéral.
-    expect(EXECUTION_PARAMETERS_VERSION).toBe(5);
+    // PRE-7 (D-446, R-2) : version 5 ; lot 1 Distance (réponse 8 de Hermann) : version courante 6. La v3 (PRE-5) et la v2 figée gardent leur littéral.
+    expect(EXECUTION_PARAMETERS_VERSION).toBe(6);
     expect(EXECUTION_PARAMETERS_V3).toBe(3);
     expect(EXECUTION_PARAMETERS_V2).toBe(2);
   });
@@ -271,11 +272,11 @@ describe("PRE4-1.1/AC6 — niveau saisie en création (aucune ligne de base)", (
     }
   });
 
-  it("Cible Répétitions : 1..100 entiers", () => {
-    for (const repetitions of [1, 100]) {
+  it("Cible Répétitions : 1..999 (D-666 (6)) entiers", () => {
+    for (const repetitions of [1, 999]) {
       expect(accepted(repetitionParameters(repetitions), null)).toBe(true);
     }
-    for (const repetitions of [0, 101, 1.5]) {
+    for (const repetitions of [0, 1000, 1.5]) {
       expect({ repetitions, ok: accepted(repetitionParameters(repetitions), null) }).toEqual({ repetitions, ok: false });
     }
   });
@@ -284,8 +285,9 @@ describe("PRE4-1.1/AC6 — niveau saisie en création (aucune ligne de base)", (
     expect(accepted(durationParameters(30, 1), null)).toBe(true);
     expect(accepted(durationParameters(30, 99), null)).toBe(true);
     expect(accepted(durationParameters(30, 100), null)).toBe(false);
-    expect(accepted(durationParameters(30, 2, 300), null)).toBe(true);
-    expect(accepted(durationParameters(30, 2, 301), null)).toBe(false);
+    // D-666 (4), Hermann, 07/12/2026 : pause entre les séries 0..5 400 s (90 min). [0..300 — remplacé.]
+    expect(accepted(durationParameters(30, 2, 5400), null)).toBe(true);
+    expect(accepted(durationParameters(30, 2, 5401), null)).toBe(false);
     expect(accepted(durationParameters(30, 2, 0, { sideMode: "RIGHT_LEFT", sideRecoverySeconds: 300 }), null)).toBe(true);
     expect(accepted(durationParameters(30, 2, 0, { sideMode: "RIGHT_LEFT", sideRecoverySeconds: 301 }), null)).toBe(false);
     for (const beep of [0, 10]) {
@@ -314,15 +316,15 @@ describe("PRE4-1.1/AC7 — tolérance historique (H25), champ par champ avec la 
   const renamedOnly = (baseline: ExecutionParameters) => accepted(cloneExecutionParameters(baseline), baseline);
 
   it("tableau unique d'AC7", () => {
-    const reps150 = repetitionParameters(150, 3, 30);
+    const reps1500 = repetitionParameters(1500, 3, 30);
     const duration5999 = durationParameters(5999, 2, 30);
     const beep11 = repetitionParameters(10, 3, 30, { cadenceBeepIntervalSeconds: 11 });
     const rows: readonly [string, ExecutionParametersInput, ExecutionParameters, boolean][] = [
-      ["Répétitions 150 inchangée", cloneExecutionParameters(reps150), reps150, true],
-      ["Répétitions 150 inchangée, Pause modifiée dans ses bornes", repetitionParameters(150, 3, 45), reps150, true],
-      ["Répétitions 150 → 100", repetitionParameters(100, 3, 30), reps150, true],
-      ["Répétitions 150 → 101", repetitionParameters(101, 3, 30), reps150, false],
-      ["Répétitions 150 → 120", repetitionParameters(120, 3, 30), reps150, false],
+      ["Répétitions 1500 inchangée", cloneExecutionParameters(reps1500), reps1500, true],
+      ["Répétitions 1500 inchangée, Pause modifiée dans ses bornes", repetitionParameters(1500, 3, 45), reps1500, true],
+      ["Répétitions 1500 → 999", repetitionParameters(999, 3, 30), reps1500, true],
+      ["Répétitions 1500 → 1000", repetitionParameters(1000, 3, 30), reps1500, false],
+      ["Répétitions 1500 → 1200", repetitionParameters(1200, 3, 30), reps1500, false],
       ["Durée 5999 inchangée", cloneExecutionParameters(duration5999), duration5999, true],
       ["Durée 5999 → 5995", durationParameters(5995, 2, 30), duration5999, false],
       ["Durée 5999 → 3535", durationParameters(3535, 2, 30), duration5999, true],
@@ -356,7 +358,7 @@ describe("PRE4-1.1/AC7 — tolérance historique (H25), champ par champ avec la 
 
   it("une Cible n'est tolérée que si le Mode est celui de la ligne de base", () => {
     const baseline = durationParameters(150);
-    expect(accepted(repetitionParameters(150), baseline)).toBe(false);
+    expect(accepted(repetitionParameters(1500), baseline)).toBe(false);
   });
 
   it("une Cible UNSET héritée reste toujours une violation (bloque ✓ et Terminer)", () => {
@@ -478,7 +480,7 @@ describe("Création", () => {
   // remplace « Mode et côté non renseignés » (v13 §6) pour les nouveaux Exercices.
   it("brouillon de création : Mode Durée et côté Sans présélectionnés, Série 1 à Cible à renseigner, Pause 0, Bip 0, CR/Fin du Profil", () => {
     expect(createEmptyExecutionParameters({ countdownSeconds: 10, endSeconds: 5 })).toEqual({
-      version: 5,
+      version: 6,
       mode: "DURATION",
       series: { kind: "UNIFORM", count: 1, target: { kind: "UNSET" }, pauseSeconds: 0, loadKg: 0, workPhases: [] },
       sideMode: "UNILATERAL",
@@ -513,13 +515,13 @@ describe("PRE4-3.4 — position d’ouverture du Sélecteur de cible (AD-16, Q21
     expect(nearestGridValue("DURATION", Number.NEGATIVE_INFINITY)).toBe(0);
     expect(nearestGridValue("DURATION", Number.NaN)).toBe(0);
     expect(nearestGridValue("DURATION", -30)).toBe(0);
-    expect(nearestGridValue("REPETITIONS", Number.POSITIVE_INFINITY)).toBe(100);
+    expect(nearestGridValue("REPETITIONS", Number.POSITIVE_INFINITY)).toBe(999);
     expect(nearestGridValue("REPETITIONS", Number.NaN)).toBe(0);
   });
 
-  it("PRE4-3.4/AC4 — nearestGridValue en Répétitions : 1..100, sans multiple de 5 (150 → 100, 0 → 1, 7 → 7)", () => {
-    expect(nearestGridValue("REPETITIONS", 150)).toBe(100);
-    expect(nearestGridValue("REPETITIONS", 0)).toBe(0); // PRE-9 (B.3, COMP §3) : 0..100.
+  it("PRE4-3.4/AC4 — nearestGridValue en Répétitions : 1..999, sans multiple de 5 (1500 → 999, 0 → 1, 7 → 7)", () => {
+    expect(nearestGridValue("REPETITIONS", 1500)).toBe(999);
+    expect(nearestGridValue("REPETITIONS", 0)).toBe(0); // PRE-9 (B.3, COMP §3) : 0..999.
     expect(nearestGridValue("REPETITIONS", 7)).toBe(7);
     expect(nearestGridValue("REPETITIONS", 100)).toBe(100);
   });
@@ -532,18 +534,18 @@ describe("PRE4-3.4 — position d’ouverture du Sélecteur de cible (AD-16, Q21
     expect(selectorOpeningPosition("DURATION", numberTarget(30))).toEqual({ kind: "NUMBER", value: 30 });
     expect(selectorOpeningPosition("DURATION", numberTarget(5999))).toEqual({ kind: "NUMBER", value: 3535 });
     expect(selectorOpeningPosition("DURATION", numberTarget(7))).toEqual({ kind: "NUMBER", value: 7 });
-    expect(selectorOpeningPosition("REPETITIONS", numberTarget(150))).toEqual({ kind: "NUMBER", value: 100 });
+    expect(selectorOpeningPosition("REPETITIONS", numberTarget(1500))).toEqual({ kind: "NUMBER", value: 999 });
   });
 });
 
 describe("PRE4-3.6 — `stepTarget` et `stepWithinBounds` (AD-16, Q13, Q26, Q36, P38)", () => {
-  it("PRE4-3.6/AC5 — depuis 7 s (valide depuis Q36) : + → 8 s, − → 6 s ; depuis 5999 s : + indisponible, − → 3535 s ; depuis 150 rép. : + indisponible, − → 100", () => {
+  it("PRE4-3.6/AC5 — depuis 7 s (valide depuis Q36) : + → 8 s, − → 6 s ; depuis 5999 s : + indisponible, − → 3535 s ; depuis 1500 rép. : + indisponible, − → 999", () => {
     expect(stepTarget("DURATION", numberTarget(7), 1)).toEqual(numberTarget(8));
     expect(stepTarget("DURATION", numberTarget(7), -1)).toEqual(numberTarget(6));
     expect(stepTarget("DURATION", numberTarget(5999), 1)).toBe("unavailable");
     expect(stepTarget("DURATION", numberTarget(5999), -1)).toEqual(numberTarget(3535));
-    expect(stepTarget("REPETITIONS", numberTarget(150), 1)).toBe("unavailable");
-    expect(stepTarget("REPETITIONS", numberTarget(150), -1)).toEqual(numberTarget(100));
+    expect(stepTarget("REPETITIONS", numberTarget(1500), 1)).toBe("unavailable");
+    expect(stepTarget("REPETITIONS", numberTarget(1500), -1)).toEqual(numberTarget(999));
     // Bornes atteintes : saturation, sans rebouclage.
     expect(stepTarget("DURATION", numberTarget(3535), 1)).toBe("unavailable");
     // D-430 : 5 s n'est plus la borne ; − depuis 5 s donne 4 s, et la borne basse est 1 s.
@@ -553,7 +555,7 @@ describe("PRE4-3.6 — `stepTarget` et `stepWithinBounds` (AD-16, Q13, Q26, Q36,
     expect(stepTarget("REPETITIONS", numberTarget(1), -1)).toEqual(numberTarget(0));
     expect(stepTarget("DURATION", numberTarget(0), -1)).toBe("unavailable");
     expect(stepTarget("REPETITIONS", numberTarget(0), -1)).toBe("unavailable");
-    expect(stepTarget("REPETITIONS", numberTarget(100), 1)).toBe("unavailable");
+    expect(stepTarget("REPETITIONS", numberTarget(999), 1)).toBe("unavailable");
   });
 
   it("PRE4-3.6/AC4 — Cible `UNSET` : + donne la valeur minimale (1 s depuis D-430, 1), − indisponible ; `FAILURE` : indisponible dans les deux sens (Q13, Q26)", () => {
@@ -610,12 +612,12 @@ type UniformOf = Extract<ExecutionParameters["series"], { kind: "UNIFORM" }>;
 describe("PRE5-1.1/AC2 — écrivain unique (AD-18 ; v5 depuis PRE-7, D-446)", () => {
   it("forme exacte d'AD-18 : clés et ordre de la v2, loadEnabled après endSeconds, loadKg et workPhases toujours écrits ; PRE-7 (D-446) : workPhases après rows en variables", () => {
     expect(serializeExecutionParameters(durationParameters(30, 3, 10))).toBe(
-      '{"version":5,"mode":"DURATION","series":{"kind":"UNIFORM","count":3,"target":{"kind":"NUMBER","value":30},"pauseSeconds":10,"loadKg":0,"workPhases":[]},"sideMode":"UNILATERAL","sideOrder":"BY_SIDE","sideRecoverySeconds":0,"cadenceBeepIntervalSeconds":0,"countdownSeconds":0,"endSeconds":0,"loadEnabled":false}',
+      '{"version":6,"mode":"DURATION","series":{"kind":"UNIFORM","count":3,"target":{"kind":"NUMBER","value":30},"pauseSeconds":10,"loadKg":0,"workPhases":[]},"sideMode":"UNILATERAL","sideOrder":"BY_SIDE","sideRecoverySeconds":0,"cadenceBeepIntervalSeconds":0,"countdownSeconds":0,"endSeconds":0,"loadEnabled":false}',
     );
     expect(
       serializeExecutionParameters(variableParameters({ mode: "REPETITIONS", rows: [[12, 10, 20], ["FAILURE", 0, 0]], loadEnabled: true })),
     ).toBe(
-      '{"version":5,"mode":"REPETITIONS","series":{"kind":"VARIABLE","rows":[{"target":{"kind":"NUMBER","value":12},"pauseSeconds":10,"loadKg":20},{"target":{"kind":"FAILURE"},"pauseSeconds":0,"loadKg":0}],"workPhases":[]},"sideMode":"UNILATERAL","sideOrder":"BY_SIDE","sideRecoverySeconds":0,"cadenceBeepIntervalSeconds":0,"countdownSeconds":0,"endSeconds":0,"loadEnabled":true}',
+      '{"version":6,"mode":"REPETITIONS","series":{"kind":"VARIABLE","rows":[{"target":{"kind":"NUMBER","value":12},"pauseSeconds":10,"loadKg":20},{"target":{"kind":"FAILURE"},"pauseSeconds":0,"loadKg":0}],"workPhases":[]},"sideMode":"UNILATERAL","sideOrder":"BY_SIDE","sideRecoverySeconds":0,"cadenceBeepIntervalSeconds":0,"countdownSeconds":0,"endSeconds":0,"loadEnabled":true}',
     );
     expect(serializeExecutionParameters(withPhases(phases(["Descente", 6], ["Maintien", 3])))).toContain(
       '"series":{"kind":"UNIFORM","count":3,"target":{"kind":"NUMBER","value":9},"pauseSeconds":15,"loadKg":0,"workPhases":[{"id":1,"label":"Descente","durationSeconds":6},{"id":2,"label":"Maintien","durationSeconds":3}]}',
@@ -668,7 +670,7 @@ describe("PRE5-1.1/AC3 — lecteur unique v2 + v3 (AD-18, NFR-10)", () => {
       // Même lecture que `readV2` (grammaire inchangée) ; un réenregistrement écrit du v5 (PRE-7), relu à l'identique.
       expect(readExecutionParameters(json)).toEqual(readV2(json));
       const rewritten = serializeExecutionParameters(readExecutionParameters(json));
-      expect(rewritten.startsWith('{"version":5,')).toBe(true);
+      expect(rewritten.startsWith('{"version":6,')).toBe(true);
       expect(readExecutionParameters(rewritten)).toEqual(readV2(json));
     }
   });
@@ -684,11 +686,11 @@ describe("PRE5-1.1/AC3 — lecteur unique v2 + v3 (AD-18, NFR-10)", () => {
     ];
     for (const sample of samples) {
       const json = serializeExecutionParameters(sample);
-      expect(json.startsWith('{"version":5,')).toBe(true);
+      expect(json.startsWith('{"version":6,')).toBe(true);
       expect(readExecutionParameters(json)).toEqual(sample);
       expect(serializeExecutionParameters(readExecutionParameters(json))).toBe(json);
       // v3 (PRE-5) : mêmes clés ; en variables, la clé `workPhases` est ignorée (aucune phase).
-      const v3 = json.replace('"version":5', '"version":3');
+      const v3 = json.replace('"version":6', '"version":3');
       const asV3: ExecutionParameters =
         sample.series.kind === "VARIABLE" ? { ...sample, series: { ...sample.series, workPhases: [] } } : sample;
       expect(readV3(v3)).toEqual(asV3);
@@ -712,7 +714,7 @@ describe("PRE5-1.1/AC3 — lecteur unique v2 + v3 (AD-18, NFR-10)", () => {
       variableJson.replace('"loadKg":2.5', '"loadKg":null'),
     ];
     // PRE-7 : la donnée est écrite en v5 ; la même rupture est refusée en v5 et sous l'étiquette v3.
-    const asV3 = (value: string) => value.replace('"version":5', '"version":3');
+    const asV3 = (value: string) => value.replace('"version":6', '"version":3');
     for (const value of broken) {
       expect(value).not.toBe(json);
       expect(() => readV3(asV3(value))).toThrow(ExecutionParametersDataError);
@@ -741,7 +743,7 @@ describe("PRE5-1.1/AC3 — lecteur unique v2 + v3 (AD-18, NFR-10)", () => {
       variableParameters({ rows: [[30, 10], [45, 10]], workPhases: [{ id: 1, label: "Descente", durationSeconds: 5 }] }),
     );
     expect(v5).toContain('"workPhases":[{"id":1,"label":"Descente","durationSeconds":5}]');
-    const v3 = v5.replace('"version":5', '"version":3');
+    const v3 = v5.replace('"version":6', '"version":3');
     expect(readExecutionParameters(v3).series.workPhases).toEqual([]);
     expect(readExecutionParameters(v3)).toEqual(variableParameters({ rows: [[30, 10], [45, 10]] }));
     const withoutPhases = v5.replace(/,"workPhases":\[[^\]]*\]/, "");
@@ -751,15 +753,15 @@ describe("PRE5-1.1/AC3 — lecteur unique v2 + v3 (AD-18, NFR-10)", () => {
 
   it("version inconnue (7), v1, v4 (PRE-7, Q2), NULL ou JSON corrompu → ExecutionParametersDataError ; readV2 refuse la v3 et la v5, readV3 la v2 et la v5", () => {
     const v5 = serializeExecutionParameters(durationParameters(30));
-    const v3 = v5.replace('"version":5', '"version":3');
+    const v3 = v5.replace('"version":6', '"version":3');
     for (const json of [
       null,
       undefined,
       "{not json",
       "[]",
-      v5.replace('"version":5', '"version":7'),
-      v5.replace('"version":5', '"version":1'),
-      v5.replace('"version":5', '"version":4'),
+      v5.replace('"version":6', '"version":7'),
+      v5.replace('"version":6', '"version":1'),
+      v5.replace('"version":6', '"version":4'),
     ]) {
       expect(() => readExecutionParameters(json)).toThrow(ExecutionParametersDataError);
     }

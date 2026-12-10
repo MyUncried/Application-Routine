@@ -81,6 +81,8 @@ describe("PRE-9 C.1 — contrôle structurel d'un Format porté, selon son rôle
     expect(elementFormatViolations({ key: "EMOM", settings: { cadence: 60 } })).toEqual(["FORMAT_SETTING_UNKNOWN"]);
     expect(elementFormatViolations({ key: "EMOM", settings: { intervalSeconds: 0.5 } })).toEqual(["FORMAT_SETTING_INVALID"]);
     expect(elementFormatViolations({ key: "DEATH_BY", settings: { incrementPerRound: 0 } })).toEqual(["FORMAT_SETTING_INVALID"]);
+    // Recette iPhone du 09/12/2026 (Hermann, arbitrage A) : incrément négatif admis (sauf 0). [≥ 1 — remplacé.]
+    expect(elementFormatViolations({ key: "DEATH_BY", settings: { incrementPerRound: -2 } })).toEqual([]);
     expect(elementFormatViolations({ key: "AMRAP", settings: { incrementPerRound: 0 } })).toEqual([]);
     expect(elementFormatViolations({ key: "HIIT" as never, settings: {} })).toEqual(["FORMAT_UNKNOWN"]);
     expect(elementFormatViolations(AMRAP_CIRCUIT, { kind: "CIRCUIT", nature: "TOURS" })).toEqual([]);

@@ -25,7 +25,7 @@ const shown = (testID: string) => String(get(`${testID}-value`).props.children);
 
 function failure(overrides: Partial<ExecutionParametersInput> = {}): ExecutionParametersInput {
   return {
-    version: 5,
+    version: 6,
     mode: "REPETITIONS",
     series: { kind: "UNIFORM", count: 3, target: { kind: "FAILURE" }, pauseSeconds: 90, loadKg: 12, workPhases: [] },
     sideMode: "UNILATERAL",

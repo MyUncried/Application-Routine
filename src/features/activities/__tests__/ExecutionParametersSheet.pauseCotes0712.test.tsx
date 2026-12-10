@@ -15,7 +15,7 @@ const query = (testID: string) => screen.queryByTestId(testID, hidden);
 
 function parent(sideMode: "RIGHT_LEFT" | "UNILATERAL"): ExecutionParametersInput {
   return {
-    version: 5,
+    version: 6,
     mode: "REPETITIONS",
     series: { kind: "UNIFORM", count: 3, target: numberTarget(12), pauseSeconds: 0, loadKg: 0, workPhases: [] },
     sideMode,

@@ -78,6 +78,7 @@ import { SheetMotionProvider, SheetMotionScrollView, SheetMotionView } from "./S
 import { SWIPE_ACTION_WIDTH, SwipeActionsRow, type SwipeAccessibilityAction, type SwipeAction } from "./SwipeActionsRow";
 import { MOTION_ZONE_MS } from "@/shared/ui/motion";
 import { FadeText, FadeView } from "@/shared/ui/Fade";
+import { traceLatency } from "@/shared/utils/latencyTrace";
 
 /**
  * PRE-8 — segment « Mouvements » du Catalogue : catalogue d'ENTRETIEN des Mouvements persistants,
@@ -146,8 +147,10 @@ export function useMovementCatalogue(reloadToken: number): {
   const reload = useCallback(() => {
     const current = ++generation.current;
     if (!catalogue) return;
+    traceLatency("Mouvements : lecture du catalogue");
     catalogue.listEntries().then(
       (entries) => {
+        traceLatency(`Mouvements : ${entries.length} entrées lues`);
         if (generation.current === current) setState({ status: "ready", entries });
         // Recette iPhone du 19/11/2026 : miniatures préparées pour toute la liste (défilement, grille, retours).
         preloadPhotoThumbnails(entries.flatMap(({ movement }) => {
@@ -521,6 +524,7 @@ export function MovementCatalogueList({
   const [listAppear] = useState(() => new Animated.Value(0));
   useEffect(() => {
     if (!ready) return;
+    traceLatency("Mouvements : liste rendue, début du fondu d'apparition");
     if (reduceMotion) {
       listAppear.setValue(1);
       return;

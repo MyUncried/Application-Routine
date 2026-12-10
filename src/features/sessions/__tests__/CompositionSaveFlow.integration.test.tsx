@@ -325,7 +325,8 @@ describe("R-3 — création locale, copie et description corrigée depuis la cop
     const rows = screen.getAllByTestId(rowPattern).map((row) => String(row.props.testID).replace("composition-exercise-row-", ""));
     expect(rows).toHaveLength(2);
     const copyId = rows.find((id) => id !== sourceId)!;
-    expect(screen.getByText("Gainage (copie)")).toBeTruthy();
+    // Recette iPhone du 09/12/2026 (Hermann) : la copie garde le titre de la source. [« Gainage (copie) » — remplacé.]
+    expect(screen.getAllByText("Gainage")).toHaveLength(2);
 
     // Ouvrir la copie : contenu modifiable (Mouvement NEW du brouillon) ; description corrigée.
     openOccurrenceEditor(copyId); // [04/11/2026 : la photo ouvre la fiche en lecture seule (décision de Hermann) ; l'éditeur, par sa route.]
@@ -346,14 +347,14 @@ describe("R-3 — création locale, copie et description corrigée depuis la cop
       await database.getAllAsync("SELECT id, source_movement_id, copy_number FROM activities ORDER BY position ASC"),
     ).toEqual([
       { id: sourceId, source_movement_id: sourceId, copy_number: null },
-      { id: copyId, source_movement_id: sourceId, copy_number: 1 },
+      { id: copyId, source_movement_id: sourceId, copy_number: null }, // 09/12/2026 : copie sans numéro [1 — remplacé]
     ]);
     const sessionId = (await database.getFirstAsync<{ id: string }>("SELECT id FROM sessions"))!.id;
     const session = await new SqliteSessionRepository(database).findById(sessionId);
     const occurrences = [...(session?.cycle.beforeTour ?? []), ...(session?.cycle.tour.exercises ?? []), ...(session?.cycle.afterTour ?? [])];
     expect(occurrences.map((occurrence) => [occurrence.id, occurrence.name, occurrence.instruction, occurrence.copyNumber])).toEqual([
       [sourceId, "Gainage", "Dos droit", null],
-      [copyId, "Gainage", "Dos droit", 1],
+      [copyId, "Gainage", "Dos droit", null], // 09/12/2026 : copie sans numéro [1 — remplacé]
     ]);
     database.close();
   }, 60000);

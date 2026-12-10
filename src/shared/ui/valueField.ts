@@ -26,8 +26,10 @@ const VALUE_FIELD_LINE = 16;
 
 export const valueFieldColors = {
   surface: "#FFFFFF",
-  toVerify: toVerifyColors.surface,
-  toComplete: colors.dangerSurface,
+  // Recette du 08/12/2026 (Hermann : « mettre un rouge plus prononcé pour qu'on voit le contraste visuellement, idem pour l'orange.
+  // les teintes actuelles sont trop pâles ») : champs à vérifier et à compléter plus soutenus. [#FFF4EA et #FFF1F0 — remplacés.]
+  toVerify: "#FFE0C2",
+  toComplete: "#FFD6D3",
   /**
    * Champ en cours de saisie (MAJ 04/11 §4.5 : la case en cours de saisie est surlignée). Recette iPhone du 27/11/2026 (matin) :
    * jeton du standard unique du focus (`fieldFocusTokens.surface`, #EAEAFF, celui de la modale). [#E8E9FF — remplacé.]

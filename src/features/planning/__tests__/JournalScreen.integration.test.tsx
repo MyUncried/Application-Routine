@@ -171,6 +171,25 @@ describe("Journal des routines (D-535)", () => {
     expect(cards()[0]).toBe(`journal-card-${first.id}`);
   });
 
+  it("recette iPhone du 08/12/2026 (Agenda <> Routines) : routines et Exécutions liées lues une seule fois par chargement, même affichage", async () => {
+    const a = await sessions.createStructured(input("Alpha"));
+    const routine = await plan({ name: "Matin", entries: [entry(a.id)] });
+    const repository = new SqliteRoutineRepository(database);
+    const list = jest.spyOn(repository, "list");
+    const executions = jest.fn(() => Promise.resolve(linked));
+    planning = new PlanningService({ repository, newId: () => `routine-${++ids}`, now: () => new Date(Date.UTC(2026, 10, 1, 9, 0)), occurrenceExecutions: executions });
+    await renderJournal();
+    expect(cards()).toEqual([`journal-card-${routine.id}`]);
+    // Avant : trois lectures en parallèle (`listRoutines`, `routineActivity`, `occurrenceStartedTest`) — routines lues deux
+    // fois, Exécutions liées deux fois.
+    expect(list).toHaveBeenCalledTimes(1);
+    expect(executions).toHaveBeenCalledTimes(1);
+    // Même état que les trois lectures séparées.
+    const data = await planning.journalData();
+    expect(data.routines).toEqual(await planning.listRoutines());
+    expect(data.activity).toEqual(await planning.routineActivity());
+  });
+
   it("D-540 : compteurs Actives · Terminées ; liste par défaut = routines actives", async () => {
     const a = await sessions.createStructured(input("Alpha"));
     await plan({ name: "Avenir", entries: [entry(a.id, "c1")] });

@@ -245,8 +245,8 @@ describe("migration 046 — Format objet (D-618 à D-626) sur SQLite réelle", (
   it("version 46 ; sauvegarde contrôlée ; transformation de chaque forme ; séances non migrables intactes et listées", async () => {
     const all = fixtures();
     const { database, before } = await migrated(all);
-    expect(DATABASE_VERSION).toBe(48);
-    expect(await database.getFirstAsync("PRAGMA user_version")).toEqual({ user_version: 48 });
+    expect(DATABASE_VERSION).toBe(49);
+    expect(await database.getFirstAsync("PRAGMA user_version")).toEqual({ user_version: 49 });
     expect(await database.getAllAsync("PRAGMA foreign_key_check")).toEqual([]);
     expect((await database.getFirstAsync<{ n: number }>("SELECT COUNT(*) AS n FROM activities"))?.n).toBe((before.activities as unknown[]).length);
 
@@ -455,7 +455,7 @@ describe("migration 046 — Format objet (D-618 à D-626) sur SQLite réelle", (
     await migrateDatabase(database, () => T, 45);
     await populate(database, fixtures());
     await migrateDatabase(database, () => T);
-    expect(await database.getFirstAsync("PRAGMA user_version")).toEqual({ user_version: 48 });
+    expect(await database.getFirstAsync("PRAGMA user_version")).toEqual({ user_version: 49 });
   });
 });
 

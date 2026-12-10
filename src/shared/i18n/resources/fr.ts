@@ -896,6 +896,7 @@ export const fr = {
         sessionEnd: "Fin de séance",
         series: "{count} séries",
         passage: "passage {current} / {count}",
+        tour: "tour {current} / {count}",
         circuit: "Circuit",
         cycle: "Cycle",
         rounds: "{count} tours",
@@ -1738,7 +1739,9 @@ export const fr = {
         session: "Début et fin de séance",
         names: "Nom des exercices",
         phases: "Nom des phases",
-        objective: "Objectifs de durée et de répétition",
+        // D-663 (07/12/2026). [« Objectifs de durée et de répétition » — remplacé.]
+        objective: "Objectifs : durée, répétitions, distance",
+        distanceApproach: "Approche de l’objectif de distance",
         pauses: "Pauses, récupérations et points d’arrêt",
         sides: "Changements de côté",
         // D-530 / RM-269 (Hermann, 18/11/2026) : libellé de Hermann.
@@ -1797,6 +1800,11 @@ export const fr = {
         sectionTitle: "Langue et unités",
         label: "Langue",
         hint: "Ouvre les réglages de l’application pour changer de langue",
+        // Lot 1 Distance / GPS (D-657, Figma `1992:684`, `13883:1431`).
+        distanceUnits: "Unités de distance",
+        distanceSystems: { METRIC: "Métrique", IMPERIAL: "Impérial" },
+        // D-663 (Figma `13883:1440`) : sous-titre de l'annonce d'approche, selon les unités du Profil.
+        approachThresholds: { METRIC: "100, 50 et 10 m restants", IMPERIAL: "100, 50 et 10 yd restants" },
       },
       /** Nom de chaque langue dans sa propre langue (usage iOS) : identique dans tous les catalogues. */
       languageNames: { fr: "Français", en: "English" },

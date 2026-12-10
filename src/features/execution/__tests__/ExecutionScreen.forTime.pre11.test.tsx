@@ -287,7 +287,10 @@ describe("PRE-11 — For time, corrections 3 et 4", () => {
     // [Remplacé le 01/12/2026 (recette iPhone, constat c : ancienne synthèse retirée, D-616) :
     // expect(screen.getByTestId("execution-end", { includeHiddenElements: true })).toHaveTextContent(/Partielle · 7 rép./);]
     // Les répétitions saisies figurent dans les « Valeurs saisies » de l'écran de fin (D-613).
-    expect(screen.getAllByTestId(/^end-session-(reps|fixed|duration|cell-empty)-/).map((node) => `${node.props.testID as string}=${node.props.value ?? node.props.accessibilityLabel ?? ""}`)).toEqual(["end-session-reps-session/ex:F#1=7"]);
+    // Demande de Hermann du 08/12/2026 : case du champ clavier partagé, valeur avec son unité. [Avant : `end-session-reps-session/ex:F#1=7`.]
+    expect(screen.getAllByTestId(/^end-session-(reps|distance)-.*-value$/).map((node) => `${node.props.testID as string}=${node.props.children as string}`)).toEqual([
+      "end-session-reps-session/ex:F#1-value=7 rép.",
+    ]);
     const results = await repository.listResults("exec-ft");
     const element = results.find((change) => change.type === "SCOPE" && (change.result as { format?: string }).format === "FOR_TIME");
     // Recette du 17/11/2026 (ft-arret-serie : « le temps enregistré doit être celui de l’instant où on a appuyé sur « Arrêt », pas

@@ -20,12 +20,16 @@ import {
   type NativeScrollEvent,
   type NativeSyntheticEvent,
   type ViewProps,
+  type ViewStyle,
   useWindowDimensions,
   TextInput,
 } from "react-native";
 import { GestureDetector, GestureHandlerRootView } from "react-native-gesture-handler";
-import Reanimated, { FadeIn, ReduceMotion } from "react-native-reanimated";
+import { scheduleOnUI } from "react-native-worklets";
+import Reanimated, { FadeIn, KeyboardState, ReduceMotion, scrollTo, useAnimatedKeyboard, useAnimatedReaction, useAnimatedRef, useAnimatedStyle, useSharedValue, type SharedValue } from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
+
+import { keyboardGlideProgress } from "@/features/activities/useSheetKeyboard";
 
 import type { BodyZone } from "@/domain/body-zones/BodyZone";
 import type { Category } from "@/domain/categories/Category";
@@ -164,6 +168,7 @@ import { useBodyZonesReferentialVersion } from "@/features/reference-data/Refere
 import { AgendaPlayIcon } from "@/features/planning/AgendaStatusIcon";
 import { AbandonCreationModal } from "@/features/sessions/AbandonCreationModal";
 import { CircuitEntryConfirmModal } from "@/features/sessions/CircuitEntryConfirmModal";
+import { DrawerMotionContext } from "@/features/sessions/DrawerReveal";
 import {
   CIRCUIT_HEADER_HEIGHT,
   CIRCUIT_REVEAL_BEZIER,
@@ -293,6 +298,7 @@ import {
   OCCURRENCE_CARD_SESSION_LEVEL_BORDER_COLOR,
   OCCURRENCE_CARD_MEDIA,
   OCCURRENCE_CARD_RADIUS,
+  OCCURRENCE_CARD_TEXT_LEFT,
   OccurrenceCard,
   occurrenceCardHeight,
   occurrenceCardIncompleteSurface,
@@ -335,6 +341,7 @@ import { SessionServiceContext } from "@/features/sessions/SessionServiceContext
 import { TourBoundaryChoiceDialog } from "@/features/sessions/TourBoundaryChoiceDialog";
 import {
   type AnimatedShiftRegistry,
+  deferFingerReset,
   makeAnimatedValueNative,
   nativeShiftKey,
   type ShiftRelease,
@@ -356,12 +363,12 @@ import { KodjoIcon } from "@/shared/ui/KodjoIcon";
 import { SecondaryActionButton } from "@/shared/ui/SecondaryActionButton";
 import { PrimaryActionButton, PrimaryActionZone, usePrimaryActionZone } from "@/shared/ui/PrimaryActionZone";
 import { CONTEXT_BAND_FADE_HEIGHT, ContextBand, FixedHeader, HeaderSeparator, ScreenShell } from "@/shared/ui/ScreenShell";
-import { colors, dimensions, layout, spacing, type } from "@/shared/ui/tokens";
+import { colors, dimensions, layout, minTouchTarget, spacing, type } from "@/shared/ui/tokens";
 import { resolveSwipeRelease } from "@/shared/gestures/swipeReveal";
 import { useSwipeRevealPan } from "@/shared/gestures/useSwipeRevealPan";
 import { SwipeScrollLockContext, useSwipeScrollLock } from "@/shared/ui/swipeScrollLock";
 import { useReduceMotion } from "@/shared/ui/useReduceMotion";
-import { MOTION_FADE_MS } from "@/shared/ui/motion";
+import { MOTION_FADE_MS, MOTION_MOVE_MS } from "@/shared/ui/motion";
 import { Fade, FadePressable, FadeText, FadeView } from "@/shared/ui/Fade";
 
 /** D-646 (ex-D-629, 03/12/2026) : jetons de teinte de l'exercice libre déplié. */
@@ -479,6 +486,15 @@ function InlineOverlaySlot({ register }: { readonly register: (set: (node: React
 const CompositionViewContext = createContext<CompositionView>("LIST");
 
 const InlineExerciseEditorContext = createContext<(exerciseId: string) => React.ReactNode | undefined>(() => undefined);
+
+/**
+ * Recette iPhone du 09/12/2026 (repli d'un tiroir sans mouvement de la carte, voir `drawerFloor`) : un tiroir de la Composition prévient
+ * l'écran du début (`true`) et de la fin (`false`) de son mouvement, sous une clé propre. `null` : aucun écran à prévenir.
+ */
+const CompositionDrawerFloorContext = createContext<((key: string, moving: boolean) => void) | null>(null);
+
+/** Courbe du défilement doux vers le haut après un repli (même courbe que les tiroirs). */
+const DRAWER_FLOOR_SCROLL_EASING = Easing.bezier(0.4, 0, 0.2, 1);
 
 /**
  * D-642 : carte dépliable en place — Exercice complet (ni « à compléter », ni « à vérifier », ni défauts du Profil en attente : leurs
@@ -1062,7 +1078,13 @@ export function CompositionScreen({ sessionId = null, modal = false }: Compositi
   // PRE-9 A.2 (ARB-22a, ARB-07) : Mouvements remis par la création ou la sélection, devenus
   // Exercices du brouillon au retour au premier plan. Demande de Hermann du 29/10/2026 : aucune
   // feuille à l'insertion ; la carte « Paramètres à compléter » ouvre la feuille de paramètres.
-  const { sheet: movementExerciseSheet, openParameters: openExerciseParameters, inlineParameters: inlineExerciseParameters, acknowledgeToVerify } = useMovementExerciseIntake(levelPositions, placedFreeExercise);
+  const {
+    sheet: movementExerciseSheet,
+    openParameters: openExerciseParameters,
+    inlineParameters: inlineExerciseParameters,
+    acknowledgeToVerify,
+    notice: movementExerciseNotice,
+  } = useMovementExerciseIntake(levelPositions, placedFreeExercise);
   // [V2-PRE-2 (plan §6.5, CE-T03-16) : puce Étiquette interactive (`LabelPickerModal`), référentiel des Étiquettes relu pour sa couleur
   // dérivée (`sessionLabel`, `sessionColor`, `labelsLoadToken`) — retirés le 03/12/2026 : D-641, réponse de Hermann « Retire l'accès à
   // l'étiquette pour l'instant ». L'Étiquette déjà affectée (`draft.labelId`) est conservée et réenregistrée telle quelle.]
@@ -1237,10 +1259,43 @@ export function CompositionScreen({ sessionId = null, modal = false }: Compositi
   useLayoutEffect(() => {
     autoScrollRef.current = autoScroll;
   });
+  /**
+   * Recette iPhone du 09/12/2026 (Hermann : « lorsqu'on replie un tiroir, c'est le contenu qui doit monter, pas le haut qui doit
+   * descendre […] la carte […] ne doit pas bouger et c'est le tiroir qui doit se refermer » ; puis : « d'abord on ferme totalement le
+   * tiroir sans bouger la carte, puis lorsqu'il est refermé on peut repositionner le compte à rebours en haut si on peut voir toute la
+   * composition uniquement, sinon il ne faut rien bouger d'autre ») — cause : liste défilée vers son bas, le contenu raccourci par le
+   * tiroir ramenait le décalage de défilement dans ses bornes (iOS) : toute la liste, carte comprise, descendait. Pendant le mouvement
+   * d'un tiroir, le contenu garde au moins sa hauteur du départ (`minHeight`) ; à la fin d'une fermeture, si toute la composition tient
+   * à l'écran, défilement doux vers le haut (`MOTION_MOVE_MS`) ; sinon la place gardée sous la fin de la liste ne diminue qu'avec le
+   * défilement de l'utilisateur (aucun mouvement de lui-même).
+   */
+  const [drawerFloor, setDrawerFloor] = useState<number | null>(null);
+  const drawerFloorRef = useRef<{ readonly keys: Set<string>; startHeight: number; floor: number | null; frame: number | null }>({
+    keys: new Set(),
+    startHeight: 0,
+    floor: null,
+    frame: null,
+  });
+  const bodyViewportHeightRef = useRef(0);
+  /** Fin du contenu naturel (haut de la réserve du clavier plus sa hauteur), hors marge basse de la zone d'action. */
+  const contentEndRef = useRef<number | null>(null);
+  const applyDrawerFloor = useCallback((floor: number | null) => {
+    drawerFloorRef.current.floor = floor;
+    setDrawerFloor(floor);
+  }, []);
+  const releaseDrawerFloor = useCallback((offset: number) => {
+    const state = drawerFloorRef.current;
+    if (state.floor === null || state.keys.size > 0) return;
+    const natural = contentEndRef.current === null ? null : contentEndRef.current + actionZoneReserveRef.current;
+    const needed = offset + bodyViewportHeightRef.current;
+    if (natural === null || offset <= 0.5 || needed <= natural) applyDrawerFloor(null);
+    else if (needed < state.floor - 0.5) applyDrawerFloor(needed);
+  }, [applyDrawerFloor]);
   const handleBodyScroll = useCallback((offset: number) => {
     bodyOffsetRef.current = offset;
     autoScrollRef.current.handleScroll(offset);
-  }, []);
+    releaseDrawerFloor(offset);
+  }, [releaseDrawerFloor]);
   // PRE-9 B.4c : le décalage alimente les en-têtes collantes sur le pilote natif ; l'écouteur garde le
   // défilement automatique (story 7.4) et le dernier décalage connu.
   const bodyScrollEvent = useMemo(
@@ -1631,9 +1686,14 @@ export function CompositionScreen({ sessionId = null, modal = false }: Compositi
    * Entrée en mode enveloppe, comme l'entrée en placement : toute surface ouverte se referme, un
    * aperçu de glisser se termine, une suppression animée est écrite ; rien n'est désigné.
    */
+  // Recette iPhone du 08/12/2026 (constat a, Hermann : « ajout d'un circuit : les cartes de formats et d'exercices doivent se replier
+  // lors du choix de l'option "Ajout d'un circuit" et "Ajout d'un cycle" ») : repli de la carte dépliée en place (exercice ou format),
+  // fourni plus bas (`inlineExercise`, `inlineFormat`).
+  const collapseInlineRef = useRef<() => void>(() => undefined);
   const enterEnvelope = useCallback(
     (container: EnvelopeContainer) => {
       if (draggedKeyRef.current !== null || placement !== null) return;
+      collapseInlineRef.current();
       flushDeletion();
       Keyboard.dismiss();
       setOpenOverlay(null);
@@ -2641,7 +2701,7 @@ export function CompositionScreen({ sessionId = null, modal = false }: Compositi
   }, [isRenamingCircuit]);
   const circuitActions: CircuitActionsContext = {
     keyboardTop: renameKeyboard?.top ?? null,
-    scrollBy: (delta) => bodyScrollRef.current?.scrollTo({ y: Math.max(0, bodyOffsetRef.current + delta), animated: true }),
+    scrollBy: (delta) => keyboardScrollBy(delta),
     revealedId: revealedCircuitId,
     onReveal: setRevealedCircuitId,
     renamingId: renamingCircuitId,
@@ -2817,26 +2877,54 @@ export function CompositionScreen({ sessionId = null, modal = false }: Compositi
   };
   // Clavier d'une saisie de la carte dépliée (réserve sous la liste ; la case saisie est ramenée au-dessus du clavier et de sa barre).
   const inlineKeyboard = useDurationKeyboardFrame(inlineExercise !== null);
+  /*
+   * Recette iPhone du 09/12/2026, 17 h (autres remarques a, vidéo `17-26-32`, Récupération du Bird-dog) : la case est mesurée et le
+   * défilement demandé dans l'annonce même du clavier, sans attendre le rendu de la Composition (cadre du clavier en état React, effet,
+   * image suivante) qui le faisait partir après le clavier. [Effet sur `inlineKeyboard` + `requestAnimationFrame` — remplacés.]
+   */
+  const inlineExerciseOpen = inlineExercise !== null;
   useEffect(() => {
-    if (inlineKeyboard === null) return undefined;
-    const frame = requestAnimationFrame(() => {
+    if (!inlineExerciseOpen) return undefined;
+    const show = Keyboard.addListener(Platform.OS === "ios" ? "keyboardWillShow" : "keyboardDidShow", (event) => {
+      const screenY = event?.endCoordinates?.screenY ?? 0;
+      if (!(screenY > 0)) return;
       const focused = TextInput.State.currentlyFocusedInput() as unknown as View | null;
       focused?.measureInWindow?.((_x, y, _width, height) => {
-        const overlap = y + height + INLINE_FORMAT_BAR_RESERVE + spacing[8] - inlineKeyboard.screenY;
-        if (overlap > 0) bodyScrollRef.current?.scrollTo({ y: Math.max(0, bodyOffsetRef.current + overlap), animated: true });
+        const overlap = y + height + INLINE_FORMAT_BAR_RESERVE + spacing[8] - screenY;
+        if (overlap > 0) keyboardScrollBy(overlap);
       });
     });
-    return () => cancelAnimationFrame(frame);
-  }, [inlineKeyboard]);
+    return () => show.remove();
+    // `keyboardScrollBy` : fonction stable (`useCallback`) déclarée plus bas (réserve du clavier) ; la citer ici la lirait avant sa déclaration.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [inlineExerciseOpen]);
   /**
    * D-642 (réponse de Hermann du 03/12/2026 : « Non fait : le dépliage des formats dans la liste. Fais le ! ») : format déplié EN PLACE
    * (un seul à la fois) — l'écran du format en mode « en place » (`FormatModelScreen` + `InlineFormatHost`), avec son propre brouillon
    * de modèle ; sa barre du clavier et ses cartes d'arrondi sont posées dans le calque de l'écran (`InlineOverlaySlot`).
    */
   const [inlineFormat, setInlineFormat] = useState<string | null>(null);
+  collapseInlineRef.current = () => {
+    setInlineExercise(null);
+    setInlineFormat(null);
+  };
   const inlineOverlayRef = useRef<((node: React.ReactNode | null) => void) | null>(null);
   const setInlineOverlay = useCallback((node: React.ReactNode | null) => inlineOverlayRef.current?.(node), []);
   const formatKeyboard = useDurationKeyboardFrame(inlineFormat !== null);
+  /**
+   * Recette iPhone du 08/12/2026 (Hermann, autres remarques, d : « Ouverture du clavier : lorsqu'il se ferme le contenu de l'écran saute
+   * à sa position initiale au lieu de glisser de manière synchronisée avec le clavier ») — cause : la place réservée au clavier, sous la
+   * liste, était retirée d'un coup à `keyboardWillHide` ; la liste, défilée dans cette place, revenait aussitôt en butée. Elle est
+   * désormais retirée pendant la descente du clavier (même durée), la liste redescend avec lui. À l'apparition : posée aussitôt.
+   */
+  const { reserveStyle: keyboardReserveStyle, scrollBy: keyboardScrollBy, bodyRef: keyboardBodyRef } = useKeyboardReserve(
+    bodyScrollRef,
+    bodyOffsetRef,
+    (renameKeyboard?.height ?? 0) +
+      (durationKeyboard !== null ? windowHeight - durationKeyboard.screenY + durationBarHeight : 0) +
+      (inlineKeyboard !== null ? windowHeight - inlineKeyboard.screenY + INLINE_FORMAT_BAR_RESERVE : 0) +
+      (formatKeyboard !== null ? windowHeight - formatKeyboard.screenY + INLINE_FORMAT_BAR_RESERVE : 0),
+  );
   // D-645 (ex-D-628, Hermann, 03/12/2026 : « à la pose, le format est déplié ») : format choisi dans la modale de création — posé à la fin
   // de la Composition, vide, et déplié en place (réglages globaux, puis choix des mouvements, puis leurs paramètres).
   useFocusEffect(
@@ -2882,7 +2970,8 @@ export function CompositionScreen({ sessionId = null, modal = false }: Compositi
     // D-642 (Figma `13531:24738`) : contenu complet de la feuille « Paramètres d'exécution », rendu en place dans la carte.
     return <View testID={`composition-inline-parameters-${exerciseId}`}>{inlineExerciseParameters(exerciseId, { parameters: inlineExercise.parameters, baseline: inlineExercise.baseline })}</View>;
   };
-  const durationScrollBy = (delta: number) => bodyScrollRef.current?.scrollTo({ y: Math.max(0, bodyOffsetRef.current + delta), animated: true });
+  // Recette iPhone du 09/12/2026 (autres remarques a et c) : défilement porté par le clavier pendant sa montée.
+  const durationScrollBy = (delta: number) => keyboardScrollBy(delta);
   /** Case de saisie en place de la cible `target`, ou `undefined` si une autre valeur (ou aucune) est en saisie. */
   const durationEditorFor = (target: DurationEntryTarget) =>
     durationEntry !== null && sameDurationTarget(durationEntry.target, target) ? (
@@ -2973,6 +3062,55 @@ export function CompositionScreen({ sessionId = null, modal = false }: Compositi
   const [layoutContentFloor, setLayoutContentFloor] = useState<number | null>(null);
   const bodyContentHeightRef = useRef<number | null>(null);
   if (layoutLift === null && layoutContentFloor !== null) setLayoutContentFloor(null);
+  /** Recette iPhone du 09/12/2026 (voir `drawerFloor`) : arrête le défilement doux vers le haut (toucher, nouveau tiroir). */
+  const stopDrawerFloorGlide = useCallback(() => {
+    const state = drawerFloorRef.current;
+    if (state.frame !== null) cancelAnimationFrame(state.frame);
+    state.frame = null;
+  }, []);
+  /** Recette iPhone du 09/12/2026 (voir `drawerFloor`) : début et fin du mouvement d'un tiroir de la Composition. */
+  const reportDrawerFloor = useCallback(
+    (key: string, moving: boolean) => {
+      const state = drawerFloorRef.current;
+      const natural = () => (contentEndRef.current === null ? null : contentEndRef.current + actionZoneReserveRef.current);
+      if (moving) {
+        stopDrawerFloorGlide();
+        if (state.keys.size === 0) state.startHeight = natural() ?? bodyContentHeightRef.current ?? 0;
+        state.keys.add(key);
+        const height = bodyContentHeightRef.current;
+        if (height !== null && (state.floor === null || height > state.floor)) applyDrawerFloor(height);
+        return;
+      }
+      if (!state.keys.delete(key) || state.keys.size > 0) return;
+      // Fin des mouvements : mesures du contenu reçues aux images suivantes.
+      state.frame = requestAnimationFrame(() => {
+        state.frame = requestAnimationFrame(() => {
+          state.frame = null;
+          if (state.keys.size > 0 || state.floor === null) return;
+          const end = natural();
+          const from = bodyOffsetRef.current;
+          const closed = end !== null && end < state.startHeight - 0.5;
+          if (!closed || end > bodyViewportHeightRef.current || from <= 0.5) {
+            releaseDrawerFloor(from);
+            return;
+          }
+          // Toute la composition tient à l'écran : défilement doux vers le haut, une fois le tiroir refermé.
+          if (reduceMotion) {
+            bodyScrollRef.current?.scrollTo({ y: 0, animated: false });
+            return;
+          }
+          const start = Date.now();
+          const step = () => {
+            const t = Math.min(1, (Date.now() - start) / MOTION_MOVE_MS);
+            bodyScrollRef.current?.scrollTo({ y: from * (1 - DRAWER_FLOOR_SCROLL_EASING(t)), animated: false });
+            state.frame = t < 1 ? requestAnimationFrame(step) : null;
+          };
+          state.frame = requestAnimationFrame(step);
+        });
+      });
+    },
+    [applyDrawerFloor, reduceMotion, releaseDrawerFloor, stopDrawerFloorGlide],
+  );
   const layoutLiftRef = useRef(layoutLift);
   useLayoutEffect(() => {
     layoutLiftRef.current = layoutLift;
@@ -3026,6 +3164,23 @@ export function CompositionScreen({ sessionId = null, modal = false }: Compositi
     if (sameLayoutDragShifts(next, current.shifts)) return;
     if ((current.shifts?.shifts.get(current.liftedKey) ?? 0) !== -drift) shiftRegistryRef.current?.pose(nativeShiftKey(current.liftedKey), -drift);
     current.shifts = next;
+    /*
+     * Recette iPhone du 09/12/2026 (cahier e4-deplacement v3, KO, Hermann : « Les cartes déplacées disparaissent et réapparaissent
+     * après que je lâche la carte. Si trois cartes sont déplacées par le mouvement, les trois disparaissent et réapparaissent. » ;
+     * vidéo `ScreenRecording_12-09-2026 17-24-13`) — image par image : la carte poussée ne glisse pas dans la place ouverte, elle
+     * reste sous la carte tenue (masquée) pendant 150 à 250 ms, ou jusqu'au lâcher si le doigt va plus vite. Cause : les translations
+     * des voisines n'étaient animées qu'après le rendu complet de la Composition (`setLayoutLift` → cibles du registre), en retard
+     * sur le doigt quand le fil JS est chargé. Elles sont désormais lancées aussitôt sur le pilote natif (`retarget`, même durée et
+     * même courbe que l'aperçu) ; le rendu qui suit porte les mêmes cibles et ne relance rien.
+     */
+    const registry = shiftRegistryRef.current;
+    if (registry !== null) {
+      const timed = new Map<string, number>([[nativeShiftKey(RAIL_KEYS.end), next?.end ?? 0]]);
+      for (const key of layoutShiftKeys(layoutPiecesRef.current)) {
+        if (key !== current.liftedKey) timed.set(nativeShiftKey(key), next?.shifts.get(key) ?? 0);
+      }
+      registry.retarget(timed, reduceMotionRef.current ? null : LAYOUT_PREVIEW_SHIFT_TIMING);
+    }
     setLayoutLift((lift) => (lift === null || lift.phase !== "DRAGGING" ? lift : { ...lift, shifts: next }));
   }, []);
   /**
@@ -5265,17 +5420,20 @@ export function CompositionScreen({ sessionId = null, modal = false }: Compositi
       ) : (
       <CompositionViewContext.Provider value={compositionView}>
       <InlineExerciseEditorContext.Provider value={inlineEditorFor}>
+      <CompositionDrawerFloorContext.Provider value={reportDrawerFloor}>
       <StickyScrollContext.Provider value={stickyScroll}>
       <SwipeScrollLockContext.Provider value={lockSwipeScroll}>
       <Animated.ScrollView
-        ref={bodyScrollRef}
+        ref={keyboardBodyRef}
         style={styles.body}
         contentContainerStyle={[
           styles.bodyContent,
-          // Recette du 04/11 : clavier de la saisie du nom d'un Circuit — place réservée pour le remonter au-dessus.
-          { paddingBottom: actionZone.scrollReserve + (renameKeyboard?.height ?? 0) + (durationKeyboard !== null ? windowHeight - durationKeyboard.screenY + durationBarHeight : 0) + (inlineKeyboard !== null ? windowHeight - inlineKeyboard.screenY + INLINE_FORMAT_BAR_RESERVE : 0) + (formatKeyboard !== null ? windowHeight - formatKeyboard.screenY + INLINE_FORMAT_BAR_RESERVE : 0) },
+          // Recette du 04/11 : clavier de la saisie du nom d'un Circuit — place réservée pour le remonter au-dessus. Recette iPhone du
+          // 08/12/2026 (autres remarques, d) : la place réservée au clavier est portée par `keyboardReserveSpacer` (fin du contenu).
+          { paddingBottom: actionZone.scrollReserve },
           // Contre-recette n° 4 (constat a) : hauteur gardée pendant le glisser d'un Circuit (voir `layoutContentFloor`).
-          layoutContentFloor !== null ? { minHeight: layoutContentFloor } : null,
+          // Recette iPhone du 09/12/2026 : et pendant le repli d'un tiroir (voir `drawerFloor`).
+          layoutContentFloor !== null || drawerFloor !== null ? { minHeight: Math.max(layoutContentFloor ?? 0, drawerFloor ?? 0) } : null,
         ]}
         // Story 7.10 (revue) : l'indicateur de défilement s'arrête au haut de la zone d'action.
         scrollIndicatorInsets={{ bottom: actionZone.scrollReserve }}
@@ -5296,9 +5454,15 @@ export function CompositionScreen({ sessionId = null, modal = false }: Compositi
           bodyContentHeightRef.current = height;
           autoScroll.handleContentSize(height);
         }}
-        onLayout={(event) => autoScroll.handleLayout(event.nativeEvent.layout.height)}
+        onLayout={(event) => {
+          bodyViewportHeightRef.current = event.nativeEvent.layout.height;
+          autoScroll.handleLayout(event.nativeEvent.layout.height);
+        }}
         // PRE-6 (story 3.1, RC-4) : faire défiler la liste referme le choix de nature du Circuit.
-        onScrollBeginDrag={closeCircuitControls}
+        onScrollBeginDrag={() => {
+          stopDrawerFloorGlide();
+          closeCircuitControls();
+        }}
         testID="composition-body"
       >
         <ReadOnlyFrame readOnly={readOnly} style={styles.readOnlyBody}>
@@ -5830,9 +5994,19 @@ export function CompositionScreen({ sessionId = null, modal = false }: Compositi
           />
         ) : null}
         </ReadOnlyFrame>
+        <Reanimated.View
+          style={[styles.keyboardReserveSpacer, keyboardReserveStyle]}
+          pointerEvents="none"
+          // Recette iPhone du 09/12/2026 (voir `drawerFloor`) : fin du contenu naturel, sous la place gardée.
+          onLayout={(event) => {
+            contentEndRef.current = event.nativeEvent.layout.y + event.nativeEvent.layout.height;
+          }}
+          testID="composition-keyboard-reserve"
+        />
       </Animated.ScrollView>
       </SwipeScrollLockContext.Provider>
       </StickyScrollContext.Provider>
+      </CompositionDrawerFloorContext.Provider>
       </InlineExerciseEditorContext.Provider>
       </CompositionViewContext.Provider>
       )}
@@ -6198,6 +6372,10 @@ export function CompositionScreen({ sessionId = null, modal = false }: Compositi
       {/* [Durée d'un Circuit porteur : carte flottante — remplacée le 08/11/2026 par la saisie en place (w-circuit-duree).] */}
 
       {/* PRE-9 A.2 (ARB-22a) : paramètres des Exercices créés depuis des Mouvements. */}
+      {/* Lot 1 Distance / GPS (D-658 ; Figma `13885:25006`, « Message temporaire — Mesure GPS activée ») : au-dessus de « Continuer ». */}
+      <View pointerEvents="box-none" style={[styles.gpsNoticeAnchor, { bottom: actionZone.scrollReserve }]}>
+        {movementExerciseNotice}
+      </View>
       {movementExerciseSheet}
 
       {/* D-642 (03/12/2026) : calque de l'écran du format déplié en place — barre du clavier existante, carte d'arrondi. */}
@@ -6761,6 +6939,13 @@ function ActivityZoneList({
     top: (index === 0 ? precededByPlacementRow : hasPlacementRowAt(index - 1)) ? gap / 2 : gap,
     bottom: followedByPlacementRow(index) ? gap / 2 : gap,
   });
+  // e4-deplacement@v5 (vidéo 09-50-09 : séance sans disposition générale, clés `rail:row:…`) : les rangées
+  // dont le rang change sont recréées, comme dans `LayoutSequence` (`useRemountDisplaced`).
+  const zoneGenerations = useRemountDisplaced(items.map(zoneItemKey), true, null);
+  const zoneViewKey = (reactKey: string, railKey: string): string => {
+    const gen = zoneGenerations.get(railKey) ?? 0;
+    return gen === 0 ? reactKey : `${reactKey}#${gen}`;
+  };
   return (
     <Reanimated.View
       style={[
@@ -6812,7 +6997,7 @@ function ActivityZoneList({
           const key = railStopKey(item.point.id);
           const stopPointRow = (
             <StopPointRow
-              key={key}
+              key={zoneViewKey(key, key)}
               point={item.point}
               accessibilityLabel={stopPointRowAccessibilityLabel(items, itemIndex, zone, allOccurrences, levelPositions)}
               isDragged={draggedKey === key}
@@ -6840,7 +7025,7 @@ function ActivityZoneList({
             stopPointRow
           ) : (
             <EnvelopeFrame
-              key={key}
+              key={zoneViewKey(key, key)}
               envelope={envelope}
               target={{ kind: "STOP_POINT", id: item.point.id }}
               name=""
@@ -6855,7 +7040,7 @@ function ActivityZoneList({
         const key = railRowKey(activity.id);
         const row = (
         <CompositionActivityRow
-          key={activity.id}
+          key={zoneViewKey(activity.id, key)}
           activity={activity}
           position={{ index: occurrences.indexOf(item), count: occurrences.length }}
           areActionsRevealed={revealedActionsId === activity.id}
@@ -6899,7 +7084,7 @@ function ActivityZoneList({
           row
         ) : (
           <EnvelopeFrame
-            key={activity.id}
+            key={zoneViewKey(activity.id, key)}
             envelope={envelope}
             target={{ kind: "EXERCISE", id: activity.id }}
             name={occurrenceCardName(activity, levelPositions)}
@@ -7530,6 +7715,12 @@ function CompositionActivityRow({
   const inLayout = layoutRailGap !== undefined;
   // D-642 (Hermann, 03/12/2026) : carte dépliée en place (Séries / Répétitions), hors placement.
   const inlineEditor = useContext(InlineExerciseEditorContext)(activity.id);
+  // Recette iPhone du 08/12/2026 (tiroir, voir `useCircuitCardsReveal`) : paramètres dépliés révélés et repliés comme un tiroir, avec la
+  // durée d'ouverture d'une zone (MOTION_ZONE_MS) ; pendant le repli, le dernier contenu reste affiché jusqu'à la fin du mouvement.
+  const inlineExpanded = inlineEditor !== undefined && placement === null;
+  const lastInlineEditorRef = useRef<React.ReactNode | undefined>(inlineEditor);
+  if (inlineEditor !== undefined) lastInlineEditorRef.current = inlineEditor;
+  const inlineDrawer = useCircuitCardsReveal(!inlineExpanded, 0, 0, true, undefined, true);
   // Écart 3 (03/12/2026, Figma `13531:24738`) : en mode « Déroulé », barre des séries telles que prescrites sous la carte.
   const timelineView = useContext(CompositionViewContext) === "TIMELINE";
   /** PRE-9 B.4 : glisser actif (ancien modèle, ou disposition générale). B.5 : balayage de même. */
@@ -7852,8 +8043,10 @@ function CompositionActivityRow({
       isSwipingRef.current = false;
       // Contre-recette n° 3 du 31/10/2026 (cr4-replie, « Si je repose la carte à son emplacement initial
       // elle disparaît ») : voir `releaseDragY`.
-      releaseDragY();
+      // e4-deplacement@v5 : remise à 0 juste après la pose du registre (`deferFingerReset`), et non avant tout le calcul du dépôt.
+      const flushReset = deferFingerReset(releaseDragY);
       onDragEnd(translationYRef.current);
+      flushReset();
     }
   }, [onDragEnd, releaseDragY]);
 
@@ -8019,9 +8212,69 @@ function CompositionActivityRow({
   // (en-tête, déroulé et paramètres compris), comme pour une carte de format.
   const [cardExtensionHeight, setCardExtensionHeight] = useState(0);
   const railTailTop = blockHeight + cardExtensionHeight;
+  // Recette iPhone du 08/12/2026 (vidéo, puis « Le problème à corriger est l'animation, fermeture et ouverture de la carte ») : la
+  // hauteur relevée à chaque image du tiroir faisait un rendu React par image — mouvement figé 3 à 4 images puis par sauts de 50 px à
+  // la fermeture, zone fermée / ouverte en alternance à l'ouverture. Pendant le tiroir, la mesure est gardée (`latest`) et posée à
+  // la fin ; au repli, la queue du rail repart tout de suite du bas de la carte repliée (`closed`) — le tiroir, peint après le rail,
+  // la couvre en se refermant.
+  const extensionHeightRef = useRef<{ latest: number | null; closed: number | null }>({ latest: null, closed: 0 });
+  // Recette iPhone du 08/12/2026 (paramètres avancés : « La cible est déjà réalisée sur d'autres objets, ne peux tu pas reprendre la
+  // même solution ? ») : même règle pendant le mouvement d'un tiroir contenu dans la carte (`DrawerMotionContext`).
+  const [innerDrawerMoving, setInnerDrawerMoving] = useState(false);
+  // Recette du 08/12/2026 : mouvement d'un tiroir de la carte — mesures de la carte et des blocs de la disposition gardées (voir
+  // `holdLayoutMeasures`).
+  // Recette iPhone du 09/12/2026 (voir `drawerFloor`) : l'écran garde la hauteur du contenu pendant le mouvement des tiroirs de la carte.
+  const reportDrawerFloor = useContext(CompositionDrawerFloorContext);
+  const reportDrawerFloorRef = useRef(reportDrawerFloor);
+  useEffect(() => {
+    reportDrawerFloorRef.current = reportDrawerFloor;
+  });
+  const reportInnerDrawerMotion = useCallback((moving: boolean) => {
+    setInnerDrawerMoving(moving);
+    holdLayoutMeasures(moving);
+    reportDrawerFloorRef.current?.(`inner:${activity.id}`, moving);
+  }, [activity.id]);
+  const cardDrawerReportedRef = useRef(false);
+  useEffect(() => {
+    if (cardDrawerReportedRef.current === inlineDrawer.animating) return;
+    cardDrawerReportedRef.current = inlineDrawer.animating;
+    reportDrawerFloorRef.current?.(`card:${activity.id}`, inlineDrawer.animating);
+  }, [activity.id, inlineDrawer.animating]);
+  useEffect(
+    () => () => {
+      if (cardDrawerReportedRef.current) reportDrawerFloorRef.current?.(`card:${activity.id}`, false);
+    },
+    [activity.id],
+  );
+  const extensionDeferred = inlineDrawer.animating || innerDrawerMoving;
+  const handleExtensionLayout = (height: number) => {
+    if (extensionDeferred) {
+      extensionHeightRef.current.latest = height;
+      return;
+    }
+    if (!inlineExpanded) extensionHeightRef.current.closed = height;
+    setCardExtensionHeight((current) => (current === height ? current : height));
+  };
+  const [seenInlineExpanded, setSeenInlineExpanded] = useState(inlineExpanded);
+  if (seenInlineExpanded !== inlineExpanded) {
+    setSeenInlineExpanded(inlineExpanded);
+    const closed = extensionHeightRef.current.closed;
+    if (!inlineExpanded && closed !== null) setCardExtensionHeight(closed);
+  }
+  useEffect(() => {
+    if (extensionDeferred) return;
+    const { latest } = extensionHeightRef.current;
+    if (latest === null) return;
+    extensionHeightRef.current.latest = null;
+    if (!inlineExpanded) extensionHeightRef.current.closed = latest;
+    setCardExtensionHeight((current) => (current === latest ? current : latest));
+  }, [extensionDeferred, inlineExpanded]);
   const cardSectionBorder = [
     { borderWidth: cardBorderWidth, borderTopWidth: 0 },
     isSessionLevel && !isDragged && !isIncomplete && !isToVerify ? { borderColor: OCCURRENCE_CARD_SESSION_LEVEL_BORDER_COLOR } : null,
+    // Recette iPhone du 08/12/2026 (constat b, Hermann : « Carte d'exercice libre "Paramètres à compléter" le liseré rouge doit faire
+    // le tour du cadre déployé aussi ») : zones dépliées au liseré rouge de la carte à compléter.
+    isIncomplete && !isDragged ? { borderColor: occurrenceCardIncompleteSurface.borderColor } : null,
   ];
   /**
    * PRE-6 (story 5.3, D-435) : emplacement de l'occurrence en placement (Domaine, `placementSlots`)
@@ -8426,10 +8679,7 @@ function CompositionActivityRow({
           ne les déplace pas (seule la ligne de synthèse glisse, remarque e). [Zones restées à leur place pendant le glisser — remplacé
           le 04/12/2026.] */}
       <Animated.View
-        onLayout={(event) => {
-          const { height } = event.nativeEvent.layout;
-          setCardExtensionHeight((current) => (current === height ? current : height));
-        }}
+        onLayout={(event) => handleExtensionLayout(event.nativeEvent.layout.height)}
         style={[
           isDragged ? styles.cardExtensionDragged : null,
           { transform: [{ translateY: dragY }, { translateY: isDragged ? dimensions.compositionActivityRow.heightDelta / 2 : 0 }] },
@@ -8449,14 +8699,20 @@ function CompositionActivityRow({
           />
         </FadeView>
       ) : null}
-      {inlineEditor !== undefined && placement === null ? (
-        <FadeView style={[styles.inlineParametersCard, cardSectionBorder]} testID={`composition-exercise-expanded-${activity.id}`}>
+      {inlineDrawer.mounted && placement === null ? (
+        <Reanimated.View style={inlineDrawer.style} onLayout={inlineDrawer.onLayout} testID={`composition-exercise-drawer-${activity.id}`}>
+        <Reanimated.View onLayout={inlineDrawer.onContentLayout} style={[inlineDrawer.contentStyle, inlineDrawer.contentAnimatedStyle]}>
+        <View style={[styles.inlineParametersCard, cardSectionBorder]} testID={inlineExpanded ? `composition-exercise-expanded-${activity.id}` : undefined}>
           {/* [Hermann, 03/12/2026 : options alignées sur celles des formats dépliés — contenu ramené de 4 de chaque côté
               (`inlineParametersOutset`), la carte d'exercice étant en retrait de 4 sur la carte de format. Retiré le même jour : la carte
               de format a désormais les bords des cartes d'exercice.] */}
           {/* D-646 (ex-D-629, Hermann, 03/12/2026) : options, champs de valeur et tableaux de l'exercice libre déplié à sa teinte. */}
-          <InlineFormatTintContext.Provider value={FREE_EXERCISE_TINT}>{inlineEditor}</InlineFormatTintContext.Provider>
-        </FadeView>
+          <DrawerMotionContext.Provider value={reportInnerDrawerMotion}>
+            <InlineFormatTintContext.Provider value={FREE_EXERCISE_TINT}>{inlineEditor ?? lastInlineEditorRef.current}</InlineFormatTintContext.Provider>
+          </DrawerMotionContext.Provider>
+        </View>
+        </Reanimated.View>
+        </Reanimated.View>
       ) : null}
       </Animated.View>
 
@@ -8747,6 +9003,22 @@ function sameMeasure(a: number, b: number): boolean {
 }
 
 /** Applique une mise à jour de mesure : aussitôt pendant le glisser, en transition au repos. */
+/**
+ * Recette iPhone du 08/12/2026 (paramètres avancés d'un exercice libre déplié ; trace Metro : un rendu de la rangée et de la feuille à
+ * chaque image du tiroir) — les blocs de la disposition mesurent leur cadre (`useMeasuredFrame`, `useReportedBox`) et en font un état ;
+ * pendant le tiroir, la carte grandit à chaque image, d'où un rendu par image, qui ramène la zone animée à sa valeur React (bord en
+ * retard sur le contenu). Pendant le mouvement d'un tiroir contenu dans une carte (`DrawerMotionContext`), ces mesures sont gardées
+ * (la dernière de chaque bloc) et posées à la fin du mouvement.
+ */
+const layoutMeasureHold = { count: 0, pending: new Map<object, () => void>() };
+function holdLayoutMeasures(moving: boolean): void {
+  layoutMeasureHold.count = Math.max(0, layoutMeasureHold.count + (moving ? 1 : -1));
+  if (layoutMeasureHold.count > 0) return;
+  const pending = [...layoutMeasureHold.pending.values()];
+  layoutMeasureHold.pending.clear();
+  if (pending.length > 0) startTransition(() => pending.forEach((update) => update()));
+}
+
 function useMeasureUpdate(urgent: boolean): (update: () => void) => void {
   const urgentRef = useRef(urgent);
   const burstRef = useRef<MeasureBurst>({ since: 0, count: 0 });
@@ -8754,6 +9026,11 @@ function useMeasureUpdate(urgent: boolean): (update: () => void) => void {
     urgentRef.current = urgent;
   });
   return useCallback((update: () => void) => {
+    // Recette du 08/12/2026 : tiroir en mouvement — mesure gardée, posée à sa fin (`holdLayoutMeasures`).
+    if (layoutMeasureHold.count > 0) {
+      layoutMeasureHold.pending.set(burstRef, update);
+      return;
+    }
     // Recette du 10/11/2026 (c1) : rafale de mesures reportée à l'image suivante (voir `measureDelivery`).
     const delivery = measureDelivery(burstRef.current, Date.now());
     burstRef.current = delivery.burst;
@@ -9262,6 +9539,68 @@ function vanishingAt(
  * sortant de la chaîne (story 5.2b) ; l'élément lâché revient ou glisse jusqu'à sa place (stories
  * 5.2b, 7.6). Aucun éclairage ni repère d'insertion.
  */
+/**
+ * e4-deplacement@v5 (recette du 10/12/2026, régression de `81e214b9d` du 04/12) : avant la liste à plat, un élément dont
+ * le rang changeait était démonté puis remonté ; ses vues natives naissaient à leur nouvelle place. Depuis, les mêmes vues
+ * étaient déplacées, et l'écriture native de leur translation (registre) les atteignait avant l'affichage de la nouvelle
+ * disposition (journal + vidéos du 10/12 : soubresaut, cartes qui disparaissent puis réapparaissent). Au dépôt (`dropping`),
+ * tout élément dont le rang change est remonté, l'élément saisi compris, sauf `keepKey` (carte de format dépliée : son
+ * contenu serait relu de zéro, correctif de `81e214b9d`) ; il porte la valeur neuve du registre (`prepareLayoutCommit`).
+ * Rend la génération de clé de chaque élément.
+ */
+function useRemountDisplaced(keys: readonly string[], dropping: boolean, keepKey: string | null): ReadonlyMap<string, number> {
+  const signature = keys.join("|");
+  const [state, setState] = useState<{ readonly signature: string; readonly keys: readonly string[]; readonly gens: ReadonlyMap<string, number> }>(
+    () => ({ signature, keys, gens: new Map() }),
+  );
+  if (state.signature === signature) return state.gens;
+  const sameSet = state.keys.length === keys.length && keys.every((key) => state.keys.includes(key));
+  const gens = new Map(state.gens);
+  if (sameSet && dropping) {
+    const before = new Map(state.keys.map((key, index) => [key, index] as const));
+    keys.forEach((key, index) => {
+      if (key !== keepKey && before.get(key) !== index) gens.set(key, (gens.get(key) ?? 0) + 1);
+    });
+  }
+  setState({ signature, keys, gens });
+  return gens;
+}
+
+/** e4-deplacement@v5 : clé de l'élément saisi s'il est une carte de format dépliée (jamais remontée), sinon `null`. */
+function expandedFormatKey(
+  element: ResolvedLayoutElement | StructureCycleMember<SessionDraftExercise> | undefined,
+  inlineFormatFor: (circuitId: string) => React.ReactNode | undefined,
+): string | null {
+  if (element === undefined || element.kind !== "CIRCUIT") return null;
+  return inlineFormatFor(element.circuit.id) === undefined ? null : layoutElementKey(element);
+}
+
+/** e4-deplacement@v5 : clé React d'un élément selon sa génération (`useRemountDisplaced`). */
+function displacedKey(key: string, gens: ReadonlyMap<string, number>): string {
+  const gen = gens.get(key) ?? 0;
+  return gen === 0 ? key : `${key}#${gen}`;
+}
+
+const SHIFT_VALUE_IDS = new WeakMap<Animated.Value, number>();
+let nextShiftValueId = 0;
+
+/**
+ * Recette du 10/12/2026, 14 h (Hermann : « les cartes ne se déplacent pas toutes dans un circuit » ; « [le repos] se déplace mais
+ * disparaît ensuite », « réapparaît après avoir fait autre chose ») : au dépôt, le registre donne une NOUVELLE valeur à chaque clé
+ * déplacée (e4-deplacement@v5) ; une carte de Circuit gardée montée restait liée à l'ancienne — figée à sa translation d'aperçu
+ * (elle recouvrait la ligne de repos) et sourde au geste suivant, jusqu'à un autre rendu. Sa clé React suit donc l'identité de sa
+ * valeur : nouvelle valeur, vue neuve, comme les éléments remontés au niveau Séance.
+ */
+function shiftValueKey(key: string, value: Animated.Value): string {
+  let id = SHIFT_VALUE_IDS.get(value);
+  if (id === undefined) {
+    nextShiftValueId += 1;
+    id = nextShiftValueId;
+    SHIFT_VALUE_IDS.set(value, id);
+  }
+  return `${key}@${id}`;
+}
+
 function LayoutSequence({ layout, panelRight, ...context }: LayoutSequenceProps) {
   // Android / web : bas de l'en-tête de chaque Circuit dans le contenu défilant (panneau de nature).
   const [anchors, setAnchors] = useState<Readonly<Record<string, number>>>({});
@@ -9283,6 +9622,8 @@ function LayoutSequence({ layout, panelRight, ...context }: LayoutSequenceProps)
   // Élément saisi, tenu ou en retour : son bloc passe au premier plan.
   const source = lift?.source ?? null;
   const session: StopPointContainer = { kind: "SESSION" };
+  const movedElement = layout.elements.find((element) => layoutElementHolds(element, source));
+  const generations = useRemountDisplaced(keys, source !== null, expandedFormatKey(movedElement, context.inlineFormatFor));
   return (
     <>
       {/* Recette iPhone du 04/12/2026 (« carte coupée en deux » au lâcher d'une carte de format dépliée) : une seule liste à plat de
@@ -9291,6 +9632,7 @@ function LayoutSequence({ layout, panelRight, ...context }: LayoutSequenceProps)
           déplié relu de zéro : ses mouvements absents une ou deux images).] */}
       {layout.elements.flatMap((element, elementIndex) => {
         const key = layoutElementKey(element);
+        const viewKey = displacedKey(key, generations);
         const raised = layoutElementHolds(element, source);
         // PRE-9 B.6 : Points d'arrêt (ou emplacements du placement) avant l'élément, au niveau Séance.
         const stops = (
@@ -9301,7 +9643,7 @@ function LayoutSequence({ layout, panelRight, ...context }: LayoutSequenceProps)
           case "EXERCISE":
             node = (
               <LayoutDirectExercise
-                key={key}
+                key={viewKey}
                 exercise={element.exercise}
                 position={{ index: directExercises.indexOf(element.exercise), count: directExercises.length }}
                 frameY={0}
@@ -9317,7 +9659,7 @@ function LayoutSequence({ layout, panelRight, ...context }: LayoutSequenceProps)
             node = (
               // PRE-9 B.2 : Circuit du niveau Séance — éligible pour un Cycle, en bloc.
               <EnvelopeFrame
-                key={key}
+                key={viewKey}
                 envelope={context.envelope}
                 target={{ kind: "CIRCUIT", id: element.circuit.id }}
                 name={layoutCircuitName(element.circuit.id, context.letters)}
@@ -9327,7 +9669,7 @@ function LayoutSequence({ layout, panelRight, ...context }: LayoutSequenceProps)
                 raised={raised}
               >
               <LayoutCircuitBlock
-                key={key}
+                key={viewKey}
                 circuit={element.circuit}
                 inCycle={false}
                 offsetY={0}
@@ -9343,7 +9685,7 @@ function LayoutSequence({ layout, panelRight, ...context }: LayoutSequenceProps)
           case "CYCLE":
             node = (
               <LayoutCycleBlock
-                key={key}
+                key={viewKey}
                 cycle={element.cycle}
                 raised={raised}
                 rail={rail}
@@ -9539,12 +9881,19 @@ function LayoutCircuitCard({
   // Incident du 01/11/2026 : mesure filtrée, en transition au repos (`LAYOUT_MEASURE_TOLERANCE`).
   const [motionY, setMotionY] = useMeasuredValue(0, context.lift !== null);
   const onMotionLayout = useCallback((event: LayoutChangeEvent) => setMotionY(event.nativeEvent.layout.y), [setMotionY]);
+  // Recette du 10/12/2026, 14 h (Hermann : « le repos se déplace au dessus de la carte, il doit passer en dessous de la carte
+  // déplacée ») : la carte saisie, tenue ou en retour passe au premier plan parmi les rangées du Circuit (ligne de repos comprise) ;
+  // son élévation propre (`dragElevated` de la rangée) ne vaut qu'à l'intérieur de ce bloc.
+  const raised =
+    (context.drag?.source?.kind === "EXERCISE" && context.drag.source.id === exercise.id) ||
+    (context.lift !== null && context.lift.source.kind === "EXERCISE" && context.lift.source.id === exercise.id);
   return (
     <CardMotionBlock
       mode={motion.mode}
       gap={CIRCUIT_GAP}
       onDone={motion.onDone}
       onLayout={onMotionLayout}
+      {...(raised ? { style: styles.dragElevated } : {})}
       testID={`composition-layout-card-motion-${exercise.id}`}
     >
       <LayoutExerciseRow
@@ -9597,7 +9946,12 @@ function LayoutNestedFormatCard({
     autoScroll: context.autoScroll,
   });
   const isDragged = drag?.source?.kind === "EXERCISE" && drag.source.id === anchor.id;
-  const shift = rail.shiftOf(layoutItemKey(source));
+  // Recette du 10/12/2026, 14 h : carte saisie, tenue ou en retour au premier plan parmi les rangées du Circuit (voir `LayoutCircuitCard`).
+  const raised = isDragged || (context.lift !== null && context.lift.source.kind === "EXERCISE" && context.lift.source.id === anchor.id);
+  // Recette du 10/12/2026, 14 h : clé de translation de la rangée de l'ancre (`railRowKey`), celle que l'aperçu, la pose du lâcher et
+  // le retour animent pour une carte du Circuit. [`layoutItemKey(source)` — remplacé : clé hors des cibles du registre, retirée à
+  // chaque pose (`apply`) puis recréée au rendu suivant — carte immobile pendant l'aperçu, nouvelle valeur à chaque rendu.]
+  const shift = rail.shiftOf(railRowKey(anchor.id));
   const translateY = useMemo(() => Animated.add(shift, gesture.translation), [gesture.translation, shift]);
   const model = card.originModel as FormatModelKey;
   const expanded = context.inlineFormatFor(card.id);
@@ -9619,7 +9973,14 @@ function LayoutNestedFormatCard({
           },
         };
   return (
-    <CardMotionBlock mode={motion.mode} gap={CIRCUIT_GAP} onDone={motion.onDone} onLayout={onMotionLayout} testID={`composition-layout-card-motion-${anchor.id}`}>
+    <CardMotionBlock
+      mode={motion.mode}
+      gap={CIRCUIT_GAP}
+      onDone={motion.onDone}
+      onLayout={onMotionLayout}
+      {...(raised ? { style: styles.dragElevated } : {})}
+      testID={`composition-layout-card-motion-${anchor.id}`}
+    >
       <Animated.View
         {...gesture.handlers}
         onLayout={onBoxLayout}
@@ -9848,6 +10209,20 @@ function useLayoutContainerMotion(kind: "CIRCUIT" | "CYCLE", id: string, context
     active: !ghost && lift !== null,
     sessionLink: sessionLinks.get(topKey),
   };
+}
+
+/**
+ * Recette du 10/12/2026, 13:33 : « Repos entre les tours » suit le bord bas du Circuit pendant le geste
+ * seulement (comme son fond et la queue du rail) ; au repos, rendue sans enveloppe : la vue translatée
+ * est retirée, aucune translation d'un geste précédent ne peut rester appliquée.
+ */
+function RestLineShift({ active, shift, testID, children }: { active: boolean; shift: Animated.Value; testID: string; children: React.ReactNode }) {
+  if (!active) return <>{children}</>;
+  return (
+    <Animated.View style={{ transform: [{ translateY: shift }] }} testID={testID}>
+      {children}
+    </Animated.View>
+  );
 }
 
 /**
@@ -10292,7 +10667,8 @@ function LayoutCircuitBlock({
             {children}
           </SwipeActionsRow>
         );
-        const header = formatModel !== null && !isRenaming ? (
+        // Recette iPhone du 09/12/2026 (Hermann : « Dupliquer […] KO pou : la carte de format reste affichée pendant la saisie de son nom.
+        const header = formatModel !== null ? (
           // Hermann, 03/12/2026 : « La carte d'exercice est légèrement plus étroite que la carte des formats, il faut la réaligner » ; « Le
           // rail ne traverse pas le gabarit des formats au centre » — la carte de format prend les bords des cartes d'exercice (retrait
           // `-CARD_OUTSET` de la colonne, cartes à 20 du bord de l'écran comme sur Figma `13664:24286`) : sa vignette est centrée sur le
@@ -10345,6 +10721,12 @@ function LayoutCircuitBlock({
             }
             // Recette du 04/12/2026 (remarque e) : seule la ligne de synthèse glisse, comme la carte d’un exercice libre.
             wrapRow={(row) => swipeRow(row, true)}
+            // Recette du 08/12/2026 (autres remarques, f) : format à compléter — liseré rouge autour de la carte, repliée ou dépliée (même
+            // règle que la teinte d'un Circuit replié : un mouvement à compléter, ou un dépassement d'intervalle EMOM).
+            incomplete={collapsedCircuitTone(circuit.exercises, hasEmomOverflow) === "INCOMPLETE"}
+            {...(isRenaming
+              ? { rename: { initial: circuit.name ?? circuitDisplayTitle(circuit) ?? formatModelName(formatModel, circuit.exercises.length), onSubmit: (name: string) => context.circuitActions.onSubmitName(circuit.id, name) } }
+              : {})}
             testID={`${testID}-format-card`}
           >
             {expandedFormat}
@@ -10411,7 +10793,7 @@ function LayoutCircuitBlock({
         testID={`${testID}-header`}
       />
         );
-        return formatModel !== null && !isRenaming ? header : swipeRow(header, false);
+        return formatModel !== null ? header : swipeRow(header, false);
       })()}
       {/* Remarque c de Hermann (recette du 26/11/2026, après-midi : « le fond blanc du cercle du rail doit rester visible
           lorsqu'on fait glisser le circuit vers la gauche ») : Circuit replié (seul glissable) — l'anneau du rail est redessiné
@@ -10456,7 +10838,8 @@ function LayoutCircuitBlock({
             // D-631 (étape 4) : l'ancre d'un format posé dans le Circuit est rendue par la carte de ce format.
             nestedFormatAnchoredBy(circuit, exercise) !== null && isFormatModelKey(nestedFormatAnchoredBy(circuit, exercise)!.originModel ?? null) ? (
               <LayoutNestedFormatCard
-                key={exercise.id}
+                // Recette du 10/12/2026, 14 h : vue neuve quand la valeur de translation de la carte change (`shiftValueKey`).
+                key={shiftValueKey(exercise.id, rail.shiftOf(railRowKey(exercise.id)))}
                 anchor={exercise}
                 card={nestedFormatAsCircuit(nestedFormatAnchoredBy(circuit, exercise)!)}
                 rail={rail}
@@ -10465,7 +10848,8 @@ function LayoutCircuitBlock({
               />
             ) : (
             <LayoutCircuitCard
-              key={exercise.id}
+              // Recette du 10/12/2026, 14 h : vue neuve quand la valeur de translation de la carte change (`shiftValueKey`).
+              key={shiftValueKey(exercise.id, rail.shiftOf(railRowKey(exercise.id)))}
               exercise={exercise}
               circuit={circuit}
               position={{ index, count: circuit.exercises.length }}
@@ -10478,6 +10862,13 @@ function LayoutCircuitBlock({
           <LayoutStopRows container={circuitContainer} position={circuit.exercises.length} gap={CIRCUIT_GAP} frameY={cardsFrameY} context={context} />
           {/* D-638 (DSF §1 ; Hermann, 03/12/2026, « Valeur propre au Circuit ») : dernière ligne du Circuit de plusieurs tours. */}
           {restSeconds === null ? null : (
+            // Recette du 10/12/2026 (Hermann : « déplacement au dessus ou sous un circuit déplié, la ligne de repos entre les tours se
+            // déplace après ») : la ligne suit le bas du Circuit pendant l'aperçu, comme son fond et son rail (`motion.bottom`).
+            // Recette du 10/12/2026, 13:33 (vidéo de Hermann : après le dépôt d'une carte dans le Circuit, la ligne disparaît jusqu'au geste
+            // suivant) : comme le fond (`layered`) et la queue du rail (`LayoutRailTail`), la translation ne porte la ligne que pendant le
+            // geste ; au repos, ligne à sa place de mise en page (enveloppe retirée, donc vue neuve, sans translation résiduelle).
+            // [Ligne toujours enveloppée dans la translation — remplacé.]
+            <RestLineShift active={motion.active} shift={motion.bottom} testID={`${testID}-rest-between-rounds-shift`}>
             <CircuitRestLine
               // Recette du 04/12/2026 (remarque l, Hermann : « Repos entre les tours : il faut retirer la valeur par défaut, et mettre un trait
               // sur fond rouge à la place ») : sans repos propre au Circuit, trait sur fond rouge. [Valeur de repli affichée (Récupération du
@@ -10485,12 +10876,15 @@ function LayoutCircuitBlock({
               value={circuit.recoverySeconds === undefined || circuit.recoverySeconds === null ? "—" : formatCompactDuration(restSeconds)}
               missing={circuit.recoverySeconds === undefined || circuit.recoverySeconds === null}
               railCenterX={RAIL_CENTER_X_IN_COLUMN + CARD_OUTSET}
-              labelInset={SEQUENCE_LABEL_INSET + CARD_OUTSET}
+              // Recette du 10/12/2026 (Hermann : « il faut que le texte soit aligné à gauche avec les autres textes ») : abscisse du texte
+              // des cartes (D-638, DSF §1), la rangée partant du bord des cartes. [Abscisse des bornes, `SEQUENCE_LABEL_INSET` — remplacé.]
+              labelInset={OCCURRENCE_CARD_TEXT_LEFT}
               onPress={() => context.onEditCircuitRecovery(circuit)}
               editor={context.circuitRecoveryEditor(circuit.id)}
               disabled={ghost || inPlacement}
               testID={`${testID}-rest-between-rounds`}
             />
+            </RestLineShift>
           )}
           </View>
         </Reanimated.View>
@@ -10604,6 +10998,10 @@ function LayoutCycleBlock({
   // Recette n° 2 : fond en trois couches qui suivent les bords pendant l'aperçu ; au repos, aplat.
   const layered = motion.active && cycleHeight !== null && cycleHeight > 0;
   const linkLength = SEQUENCE_GAP + ringTop - CYCLE_RING_OUTSET;
+  // e4-deplacement@v5 : éléments du Cycle déplacés par un dépôt remontés (voir `useRemountDisplaced`).
+  const memberOrderKeys = cycle.members.map(layoutElementKey);
+  const movedMember = cycle.members.find((member) => layoutElementHolds(member, context.lift?.source ?? null));
+  const memberGenerations = useRemountDisplaced(memberOrderKeys, context.lift?.source != null, expandedFormatKey(movedMember, context.inlineFormatFor));
   return (
     <Animated.View
       style={[
@@ -10713,6 +11111,7 @@ function LayoutCycleBlock({
       {/* Recette du 04/12/2026 : liste à plat de vues à clé — un membre déplacé dans le Cycle n'est pas remonté (voir `LayoutSequence`). */}
       {cycle.members.flatMap((member, memberIndex) => {
         const key = layoutElementKey(member);
+        const viewKey = displacedKey(key, memberGenerations);
         const memberRaised = layoutElementHolds(member, context.lift?.source ?? null);
         // PRE-9 B.6 (ARB-02a) : Points d'arrêt du Cycle avant ce membre (rencontrés à chaque répétition).
         const stops = (
@@ -10728,7 +11127,7 @@ function LayoutCycleBlock({
         const node =
           member.kind === "EXERCISE" ? (
             <LayoutDirectExercise
-              key={key}
+              key={viewKey}
               exercise={member.exercise}
               inCycle
               position={{ index: directExercises.indexOf(member.exercise), count: directExercises.length }}
@@ -10742,7 +11141,7 @@ function LayoutCycleBlock({
           ) : (
             // PRE-9 B.2 : Circuit d'un Cycle — jamais éligible (un Cycle ne s'imbrique pas), inactif.
             <EnvelopeFrame
-              key={key}
+              key={viewKey}
               envelope={context.envelope}
               target={{ kind: "CIRCUIT", id: member.circuit.id }}
               name={layoutCircuitName(member.circuit.id, context.letters)}
@@ -10751,7 +11150,7 @@ function LayoutCycleBlock({
               raised={memberRaised}
             >
               <LayoutCircuitBlock
-                key={key}
+                key={viewKey}
                 circuit={member.circuit}
                 inCycle
                 offsetY={cycleY}
@@ -11145,7 +11544,9 @@ const CIRCUIT_ENTERING = FadeIn.duration(MOTION_FADE_MS).reduceMotion(ReduceMoti
  * Circuit pendant un glisser (place ouverte à sa fin, compensation de l'élément saisi) — même durée et
  * même courbe que ce déploiement (`useCircuitCardsReveal`), sur le pilote natif.
  */
-const CIRCUIT_REVEAL_SHIFT_TIMING: ShiftTiming = { duration: CIRCUIT_REVEAL_DURATION_MS, easing: Easing.bezier(...CIRCUIT_REVEAL_BEZIER) };
+/** Aperçu du glisser (voisines décalées) : durée et courbe de l'animation par défaut du registre (`useAnimatedShift`). */
+const LAYOUT_PREVIEW_SHIFT_TIMING: ShiftTiming = { duration: MOTION_SHIFT_DURATION_MS, easing: MOTION_EASING };
+const CIRCUIT_REVEAL_SHIFT_TIMING: ShiftTiming ={ duration: CIRCUIT_REVEAL_DURATION_MS, easing: Easing.bezier(...CIRCUIT_REVEAL_BEZIER) };
 /**
  * Recette du 29/10 (obs-3 c) : anneau extérieur du Cycle (Figma `10748:20132`, 16 de diamètre, trait
  * 1), concentrique au repère de 10 ; le rail s'arrête à son bord (3 au-delà du repère).
@@ -11485,7 +11886,162 @@ const DRAG_SHIFT_GAPS = {
   circuit: CIRCUIT_GAP,
 } as const;
 
+/**
+ * Recette iPhone du 09/12/2026 (Hermann, autres remarques a et c : « lorsqu'il se ferme le contenu de l'écran saute à sa position initiale au lieu de glisser de manière synchronisée avec le clavier » ; « le clavier ne s'ouvre et ne se ferme pas de manière synchronisée avec le glissement du contenu de l'écran » ; « le contenu de l'écran est caché par le clavier ») :
+ * réserve du clavier sous la liste et défilement vers la case saisie portés par la position réelle du clavier natif, image par image
+ * (`useAnimatedKeyboard`, fil UI ; même mécanisme que la feuille des paramètres, recette du 27/11/2026). La réserve vaut `held`
+ * multiplié par l'avancement du clavier (hauteur courante / hauteur finale) : elle grandit pendant la montée et rapetisse pendant la
+ * descente, au même rythme ; le défilement demandé pendant la montée (`scrollBy`) est porté par la course restante du clavier.
+ * [Réserve posée d'un coup puis retirée en minuterie JS à la courbe d'iOS (08/12/2026) et défilement animé par défaut, en deux temps
+ * pour les formats dépliés — remplacés.]
+ */
+export function keyboardReserveHeight(held: number, keyboardHeight: number, finalHeight: number, open = false): number {
+  "worklet";
+  if (held <= 0 || keyboardHeight <= 0) return 0;
+  // Clavier arrivé : réserve entière, même si la hauteur suivie diffère de celle annoncée (barre rattachée au clavier).
+  if (open || finalHeight <= 0) return held;
+  return held * Math.min(1, keyboardHeight / finalHeight);
+}
+
+const GLIDE_IDLE = -1;
+
+/**
+ * Recette iPhone du 09/12/2026 au soir (r0912-clavier-synchro) : la liste suit la montée du clavier seulement s'il lui reste une course
+ * (au moins 1 point) ; sinon — clavier déjà arrivé, ou annonce répétée par iOS au changement de case, sans mouvement — elle défile aussitôt.
+ */
+export function keyboardGlideFollows(opening: boolean, height: number, finalHeight: number): boolean {
+  "worklet";
+  return opening && finalHeight - height >= 1;
+}
+
+function useKeyboardReserve(
+  bodyScrollRef: React.RefObject<ScrollView | null>,
+  bodyOffsetRef: React.RefObject<number>,
+  target: number,
+): {
+  readonly reserveStyle: ReturnType<typeof useAnimatedStyle<ViewStyle>>;
+  readonly scrollBy: (delta: number) => void;
+  readonly bodyRef: (node: ScrollView | null) => void;
+} {
+  const keyboard = useAnimatedKeyboard();
+  const held = useSharedValue(target);
+  const wanted = useSharedValue(target);
+  const finalHeight = useSharedValue(0);
+  useEffect(() => {
+    const show = Keyboard.addListener(Platform.OS === "ios" ? "keyboardWillShow" : "keyboardDidShow", (event) => {
+      finalHeight.set(event?.endCoordinates?.height ?? 0);
+    });
+    return () => show.remove();
+  }, [finalHeight]);
+  useEffect(() => {
+    wanted.set(target);
+    // Clavier qui descend : la réserve garde sa valeur et rapetisse avec lui ; clavier fermé : elle reprend la valeur demandée.
+    if (target > 0 || keyboard.height.get() <= 0) held.set(target);
+  }, [target, held, wanted, keyboard]);
+  useAnimatedReaction(
+    () => keyboard.height.get(),
+    (height) => {
+      if (height <= 0) held.set(wanted.get());
+    },
+  );
+  const reserveStyle = useAnimatedStyle<ViewStyle>(() => ({
+    height: keyboardReserveHeight(held.get(), keyboard.height.get(), finalHeight.get(), keyboard.state.get() === KeyboardState.OPEN),
+  }));
+  const animatedRef = useAnimatedRef<ScrollView>();
+  const glideFrom = useSharedValue(0);
+  const glideTo = useSharedValue(0);
+  const glideStart = useSharedValue(GLIDE_IDLE);
+  useKeyboardGlide(keyboard.height, keyboard.state, finalHeight, glideStart, glideFrom, glideTo, animatedRef);
+  /*
+   * Recette iPhone du 09/12/2026, 17 h (Hermann, autres remarques a : « le clavier ne s'ouvre et ne se ferme pas de manière
+   * synchronisée avec le glissement du contenu de l'écran » ; vidéos `17-26-32` et `17-30-27`) — image par image : le clavier
+   * monte en 170 ms, la liste ne part qu'ensuite (Bird-dog) ; dans un Death by déplié, elle ne monte pas du tout pendant 7 s, puis
+   * d'un coup. Causes démontrées par lecture du code : la demande de défilement était armée d'après un drapeau du fil JS (« clavier
+   * en mouvement », levé à `keyboardDidShow`) ; arrivée après la fin du clavier mais avant ce `keyboardDidShow` (fil JS chargé),
+   * elle attendait un changement de hauteur du clavier qui ne venait plus — défilement oublié, rejoué au mouvement suivant du clavier.
+   * Désormais l'état du clavier est lu sur le fil UI au moment d'armer : clavier en montée → la liste suit sa course restante ;
+   * sinon → défilement aussitôt. [Drapeau JS `moving` et armement différé (`GLIDE_ARMED`) — remplacés.]
+   * Recette iPhone du 09/12/2026 au soir (r0912-clavier-synchro, Hermann : « Trois exemples d'échecs » ; vidéos `20-42-36`, `20-43-21`,
+   * `20-44-19`) — image par image : case d'un tableau de format déplié (For time, Death by), ou passage d'une case à l'autre par ↓, la
+   * liste ne défile jamais, la case reste sous le clavier. Cause (lecture du code) : la demande armée « clavier en montée » attendait un
+   * changement de hauteur ; armée alors que le clavier était déjà à sa hauteur finale (fin de montée, ou annonce répétée d'iOS au
+   * changement de case, sans mouvement), elle n'en recevait plus — défilement jamais fait. Désormais : course restante nulle →
+   * défilement aussitôt ; et l'arrivée du clavier (état « ouvert ») termine toute demande encore en attente.
+   */
+  const armGlide = useCallback(
+    (from: number, to: number) => {
+      "worklet";
+      if (keyboardGlideFollows(keyboard.state.get() === KeyboardState.OPENING, keyboard.height.get(), finalHeight.get())) {
+        glideFrom.set(from);
+        glideTo.set(to);
+        glideStart.set(keyboard.height.get());
+        return;
+      }
+      glideStart.set(GLIDE_IDLE);
+      scrollTo(animatedRef, 0, to, true);
+    },
+    [animatedRef, finalHeight, glideFrom, glideStart, glideTo, keyboard],
+  );
+  const scrollBy = useCallback(
+    (delta: number) => {
+      const from = bodyOffsetRef.current ?? 0;
+      const to = Math.max(0, from + delta);
+      if (Platform.OS !== "ios") {
+        bodyScrollRef.current?.scrollTo({ y: to, animated: true });
+        return;
+      }
+      scheduleOnUI(armGlide, from, to);
+    },
+    [armGlide, bodyOffsetRef, bodyScrollRef],
+  );
+  const bodyRef = useCallback(
+    (node: ScrollView | null) => {
+      (bodyScrollRef as React.RefObject<ScrollView | null>).current = node;
+      if (typeof animatedRef === "function") animatedRef(node);
+    },
+    [animatedRef, bodyScrollRef],
+  );
+  return { reserveStyle, scrollBy, bodyRef };
+}
+
+/** Défilement de `glideFrom` à `glideTo` porté par la course restante du clavier jusqu'à `finalHeight` (fil UI). */
+function useKeyboardGlide(
+  height: SharedValue<number>,
+  state: SharedValue<KeyboardState>,
+  finalHeight: SharedValue<number>,
+  glideStart: SharedValue<number>,
+  glideFrom: SharedValue<number>,
+  glideTo: SharedValue<number>,
+  animatedRef: ReturnType<typeof useAnimatedRef<ScrollView>>,
+): void {
+  useAnimatedReaction(
+    () => ({ current: height.get(), open: state.get() === KeyboardState.OPEN }),
+    ({ current, open }) => {
+      const start = glideStart.get();
+      if (start === GLIDE_IDLE) return;
+      const end = finalHeight.get();
+      // Clavier qui redescend avant la fin du défilement : défilement abandonné (la réserve rapetisse avec lui).
+      if (current < start) {
+        glideStart.set(GLIDE_IDLE);
+        return;
+      }
+      // Clavier arrivé : la demande encore en attente est terminée (recette du 09/12/2026 au soir, r0912-clavier-synchro).
+      const progress = open ? 1 : keyboardGlideProgress(current, start, end);
+      const from = glideFrom.get();
+      scrollTo(animatedRef, 0, from + (glideTo.get() - from) * progress, false);
+      if (progress >= 1) glideStart.set(GLIDE_IDLE);
+    },
+  );
+}
+
 const styles = StyleSheet.create({
+  // Lot 1 Distance / GPS (Figma `13885:25006`) : message temporaire de la bascule GPS, marges de 24, juste au-dessus de « Continuer ».
+  gpsNoticeAnchor: {
+    position: "absolute",
+    left: spacing[24],
+    right: spacing[24],
+    height: minTouchTarget,
+  },
   // Figma `13203:26037` : Démarrer dans l'action finale — cercle de 48 couleur principale collé au bout droit du bouton,
   // liseré blanc de 2 À L'EXTÉRIEUR du cercle (recette 25/11 : liseré translucide visible sur le bleu du bouton, pas un
   // anneau blanc intérieur) : 52 de côté, décalé de 2 vers la droite ; anneau bleu de 4 autour de l'icône de 40.
@@ -11577,6 +12133,11 @@ const styles = StyleSheet.create({
     ...type.supporting,
     color: colors.textSecondary,
     textAlign: "center",
+  },
+  // Recette iPhone du 08/12/2026 (autres remarques, d) : réserve du clavier en fin de contenu ; la marge négative annule l'écart de la
+  // colonne (`gap`), la réserve nulle ne change donc rien à la mise en page.
+  keyboardReserveSpacer: {
+    marginTop: -COMPOSITION_ROW_GAP,
   },
   bodyContent: {
     // PRE-6 (story 5.2, D-435) : colonne de la séquence à x 24 ; le rail est dessiné par chaque

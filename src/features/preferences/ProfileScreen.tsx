@@ -2,10 +2,11 @@ import { useFocusEffect, useRouter } from "expo-router";
 import { Fragment, useCallback, useState, type ReactNode } from "react";
 import { Linking, ScrollView, StyleSheet, View } from "react-native";
 
+import type { DistanceUnitSystem } from "@/domain/activities/distance";
 import type { GuidanceEvent, VoiceAnnouncement } from "@/domain/preferences/guidanceSettings";
 import { profileDurationBounds, profileGuidance, type Profile, type ProfileDurationSetting } from "@/domain/preferences/Profile";
 import type { ProfilePreference } from "@/domain/preferences/ProfileRepository";
-import { GuidanceSection, GuidanceSettingsForm, GuidanceSwitchRow, GuidanceValueRow } from "@/features/preferences/GuidanceSettingsForm";
+import { GuidanceSection, GuidanceSegmentRow, GuidanceSettingsForm, GuidanceSwitchRow, GuidanceValueRow } from "@/features/preferences/GuidanceSettingsForm";
 import { startScreenStore } from "@/features/execution/startScreenStore";
 import { useProfileService } from "@/features/preferences/ProfileServiceContext";
 import {
@@ -20,6 +21,7 @@ import { navigationBarTotalHeight } from "@/shared/ui/navigationLayout";
 import { ProfileNumberField } from "@/shared/ui/ProfileNumberField";
 import { TabbedScreen } from "@/shared/ui/TabbedScreen";
 import { layout, spacing } from "@/shared/ui/tokens";
+import { setDisplayDistanceSystem } from "@/shared/i18n/format";
 
 /**
  * Profil › Préférences — Figma `1992:684` et `12093:25010` (deux positions de défilement), documentation publiée sur
@@ -53,6 +55,8 @@ const ANNOUNCEMENT_PREFERENCES: Readonly<Record<VoiceAnnouncement, ProfilePrefer
   pauses: "announcePausesEnabled",
   sides: "announceSidesEnabled",
   rounds: "announceRoundsEnabled",
+  // D-663 (07/12/2026).
+  distanceApproach: "announceDistanceApproachEnabled",
 };
 
 
@@ -87,6 +91,18 @@ export function ProfileScreen() {
     } catch (error) {
       console.error("Le réglage n'a pas pu être enregistré.", error);
       return false;
+    }
+  }
+
+  /** D-657 : « Unités de distance » enregistrées immédiatement (comme les autres préférences). */
+  async function commitDistanceUnitSystem(system: DistanceUnitSystem) {
+    if (!profile) return;
+    setDisplayDistanceSystem(system);
+    setProfile({ ...profile, distanceUnitSystem: system });
+    try {
+      setProfile(await profileService.setDistanceUnitSystem(system));
+    } catch (error) {
+      console.error("Les unités de distance n'ont pas pu être enregistrées.", error);
     }
   }
 
@@ -165,6 +181,21 @@ export function ProfileScreen() {
               variant="screen"
               testID="profile-language"
             />
+            {/* Lot 1 Distance / GPS (D-657, Figma `13883:1431`) : « Unités de distance », Métrique | Impérial ; un changement ne convertit
+                aucune prescription enregistrée. La ligne « Unité de charge » (kg · lb, J3) n'est pas développée. */}
+            <View style={styles.divider} testID="profile-group-language-divider-distance" />
+            <GuidanceSegmentRow<DistanceUnitSystem>
+              label={t.language.distanceUnits}
+              value={profile.distanceUnitSystem ?? "METRIC"}
+              options={[
+                { value: "METRIC", label: t.language.distanceSystems.METRIC },
+                { value: "IMPERIAL", label: t.language.distanceSystems.IMPERIAL },
+              ]}
+              onChange={(system) => void commitDistanceUnitSystem(system)}
+              width={DISTANCE_UNITS_CONTROL_WIDTH}
+              variant="screen"
+              testID="profile-distance-units"
+            />
           </GuidanceSection>
           <GuidanceSection title={t.groups.notifications} variant="screen" testID="profile-group-notifications">
             <GuidanceSwitchRow
@@ -203,12 +234,16 @@ export function ProfileScreen() {
             onOpenSound={(event) => router.push({ pathname: "/profile-sound", params: { event } })}
             testIDPrefix="profile-guidance"
             variant="screen"
+            announcementSubtitles={{ distanceApproach: t.language.approachThresholds[profile.distanceUnitSystem ?? "METRIC"] }}
           />
         </ScrollView>
       ) : null}
     </TabbedScreen>
   );
 }
+
+/** Figma `13883:1432` : segmenté « Métrique | Impérial » de 189. */
+const DISTANCE_UNITS_CONTROL_WIDTH = 189;
 
 /** D-267 : un séparateur entre deux lignes consécutives d'un même groupe, jamais avant la première ni après la dernière. */
 function withSeparators(groupTestID: string, rows: readonly ReactNode[]): ReactNode {

@@ -77,7 +77,8 @@ describe("logique (D-578 à D-581)", () => {
     };
     const plan = { exercises: { squat: { name: "Squats assistés" }, gainage: { name: "Gainage" }, pont: { name: "Pont fessier" } } } as never;
     const leafOf = (key: string) => leaves[key] as never;
-    expect(capturedValues(plan, occurrences, new Map([["p1", 18]]), leafOf)).toEqual([
+    // Demande de Hermann du 08/12/2026 : chaque case porte aussi rang d'exécution, cycle, tour et distance (`toMatchObject`).
+    expect(capturedValues(plan, occurrences, new Map([["p1", 18]]), leafOf)).toMatchObject([
       {
         exerciseId: "squat",
         name: "Squats assistés",
@@ -93,7 +94,7 @@ describe("logique (D-578 à D-581)", () => {
     const saved = occurrences.map((occurrence, index) => (index === 0 ? { ...occurrence, series: [{ ...occurrence.series[0]!, repetitionsDone: 10 }, occurrence.series[1]!] } : occurrence));
     expect(capturedValues(plan, saved, new Map([["p1", 18]]), leafOf)[0]!.cells.map((cell) => cell.value)).toEqual([10, 12]);
     // Série interrompue sans saisie : case vide (valeur nulle), non modifiable.
-    expect(capturedValues(plan, occurrences, new Map(), leafOf)[2]!.cells).toEqual([{ seriesKey: "o3#1", mode: "REPETITIONS", value: null, stepKey: "p1", partialKey: null }]);
+    expect(capturedValues(plan, occurrences, new Map(), leafOf)[2]!.cells).toMatchObject([{ seriesKey: "o3#1", mode: "REPETITIONS", value: null, stepKey: "p1", partialKey: null }]);
     // Écritures à Enregistrer : toutes les séries de répétitions affichées (cible par défaut, valeur corrigée) ; ni durée ni case vide.
     const values = capturedValues(plan, occurrences, new Map([["p1", 18]]), leafOf);
     // Recette du 01/12/2026 (constat h) : seule la série saisie à la main (p1) prend la valeur corrigée ; une série validée (s2) garde
@@ -126,6 +127,13 @@ const VALUES = [
   { exerciseId: "gainage", name: "Gainage", cells: [{ seriesKey: "o2#1", mode: "DURATION" as const, value: 45_000, stepKey: "o2/s1", partialKey: null }] },
   { exerciseId: "pont", name: "Pont fessier unijambiste", cells: [{ seriesKey: "o3#1", mode: "REPETITIONS" as const, value: null, stepKey: "o3/s1", partialKey: null }] },
 ];
+
+/** Saisie dans un champ clavier partagé (`KeyboardField`) : focus puis frappe sur son entrée native. */
+function typeIn(testID: string, text: string) {
+  const input = screen.getByTestId(`${testID}-input`);
+  fireEvent(input, "focus");
+  fireEvent.changeText(input, text);
+}
 
 function renderEnd(props: Partial<Parameters<typeof EndSessionScreen>[0]> = {}) {
   const onSave = jest.fn(async (_input: unknown) => undefined);
@@ -181,47 +189,51 @@ describe("EndSessionScreen (D-578 à D-581)", () => {
 
   // D-665 (Hermann, 07/12/2026) : durées capturées non affichées, exercice sans valeur saisie sans ligne. [Titre « … répétitions validées
   // et durées non modifiables (pointillés) … » — remplacé le 07/12/2026.]
-  it("une colonne par série : répétitions saisies à la main modifiables (champ natif 68 × 34, texte 14), répétitions validées non modifiables (pointillés), série sans valeur vide ; durées non affichées (D-665)", () => {
+  // Demande de Hermann du 08/12/2026 (D-665, CE-UI-08) : une ligne par valeur saisie. [« une colonne par série : … champ natif 68 × 34 …
+  // série sans valeur vide » — remplacé le 08/12/2026.]
+  it("une ligne par valeur saisie : séries validées absentes, case « 8 rép. » modifiable (68 × 24, texte 14) ; durées non affichées (D-665)", () => {
     renderEnd();
-    // D-650 (réponse de Hermann du 07/12/2026 : « les retirer de la zone. ») : S1 validée sans saisie — plus de case en pointillés, case vide (la colonne garde sa série). [Avant (constat h du
-    // 01/12/2026) : `end-session-fixed-o1#1` en pointillés 68 × 34, texte « 10 », libellé « Répétitions de Squats assistés, série 1 : 10,
-    // non modifiable » — remplacé le 07/12/2026.]
-    expect(screen.queryByTestId("end-session-fixed-o1#1")).toBeNull();
-    expect(screen.getByTestId("end-session-cell-empty-o1#1")).toBeTruthy();
+    // D-650 / remarque h de Hermann (08/12/2026 : « n'afficher que celles qui ont été renseignées manuellement ») : S1 à S3 validées — aucune ligne.
+    expect(screen.queryByTestId("end-session-row-o1#1")).toBeNull();
     expect(screen.queryByTestId("end-session-reps-o1#1")).toBeNull();
-    // S4 saisie à la main : champ modifiable.
+    // S4 saisie à la main : champ clavier partagé, valeur avec son unité.
     const reps = screen.getByTestId("end-session-reps-o1#4");
-    expect(reps.type).toBe("TextInput");
-    expect(reps.props.value).toBe("8");
-    expect(StyleSheet.flatten(reps.props.style)).toEqual(expect.objectContaining({ width: 68, height: 34, fontSize: 14 }));
-    expect(reps.props.accessibilityLabel).toBe("Répétitions de Squats assistés, série 4");
-    fireEvent.changeText(reps, "9");
-    expect(screen.getByTestId("end-session-reps-o1#4").props.value).toBe("9");
-    // D-650 (réponse de Hermann du 07/12/2026 : « les retirer de la zone. ») : exercice sans valeur saisie (série sans valeur) — pas de ligne. [Avant : `end-session-cell-empty-o3#1` présente —
-    // remplacé le 07/12/2026.]
-    expect(screen.queryByTestId("end-session-cell-empty-o3#1")).toBeNull();
-    expect(screen.queryByTestId("end-session-value-pont")).toBeNull();
+    expect(screen.getByTestId("end-session-reps-o1#4-value").props.children).toBe("8 rép.");
+    expect(screen.getByTestId("end-session-reps-o1#4-input").props.keyboardType).toBe("number-pad");
+    expect(StyleSheet.flatten(reps.props.style)).toEqual(expect.objectContaining({ width: 68, height: 24 }));
+    expect(StyleSheet.flatten(screen.getByTestId("end-session-reps-o1#4-value").props.style)).toEqual(expect.objectContaining({ fontSize: 14 }));
+    expect(reps.props.accessibilityLabel).toBe("Répétitions de Squats assistés, S4");
+    expect(screen.getByTestId("end-session-name-o1#4").props.children).toBe("Squats assistés");
+    expect(screen.getByTestId("end-session-cycle-o1#4").props.children).toBe("—");
+    expect(screen.getByTestId("end-session-step-o1#4").props.children).toBe("S4");
+    typeIn("end-session-reps-o1#4", "9");
+    fireEvent(screen.getByTestId("end-session-reps-o1#4-input"), "blur");
+    expect(screen.getByTestId("end-session-reps-o1#4-value").props.children).toBe("9 rép.");
+    // D-650 (réponse de Hermann du 07/12/2026 : « les retirer de la zone. ») : exercice sans valeur saisie (série sans valeur) — pas de ligne.
+    expect(screen.queryByTestId("end-session-row-o3#1")).toBeNull();
+    expect(screen.queryByText("Pont fessier unijambiste")).toBeNull();
     expect(screen.queryByTestId("end-session-reps-o3#1")).toBeNull();
     // D-665 (Hermann, 07/12/2026 : « Ne sont plus affichées : les durées capturées par le chronomètre (cases en pointillés, ex. « Gainage
     // 00’45’’ ») ») : ni case ni ligne pour Gainage. [Avant : `end-session-duration-o2#1` en pointillés, texte « 00’45’’ » — remplacé le
     // 07/12/2026.]
     expect(screen.queryByTestId("end-session-duration-o2#1")).toBeNull();
     expect(screen.queryByText("00’45’’")).toBeNull();
-    expect(screen.queryByTestId("end-session-value-gainage")).toBeNull();
+    expect(screen.queryByText("Gainage")).toBeNull();
     expect(screen.queryByTestId("end-session-reps-o2#1")).toBeNull();
   });
 
-  it("au-delà de trois séries : colonnes et libellés S1, S2… dans un seul défilement horizontal natif, trois colonnes visibles", () => {
+  // Demande de Hermann du 08/12/2026 : « Plus de titre « Valeurs saisies » et plus de colonnes S1 / S2 / S3. » [« au-delà de trois
+  // séries : colonnes S1, S2… dans un seul défilement horizontal natif » — remplacé le 08/12/2026.]
+  it("titres de colonnes : Exercice sans titre, « Cycle », « Série / Tour », « Valeur saisie » centrés ; ni titre de zone, ni défilement horizontal", () => {
     renderEnd();
-    const scroll = screen.getByTestId("end-session-values-scroll");
-    expect(scroll.type).toBe("RCTScrollView");
-    expect(scroll.props.horizontal).toBe(true);
-    expect(StyleSheet.flatten(scroll.props.style).width).toBe(3 * 68 + 2 * 6);
-    expect(["end-session-column-1", "end-session-column-2", "end-session-column-3", "end-session-column-4"].map((id) => screen.getByTestId(id).props.children)).toEqual(["S1", "S2", "S3", "S4"]);
-    const inScroll = (node: { parent: unknown; props: { testID?: string } } | null): boolean => (node === null ? false : node.props.testID === "end-session-values-scroll" || inScroll(node.parent as never));
-    expect(inScroll(screen.getByTestId("end-session-column-4") as never)).toBe(true);
-    expect(inScroll(screen.getByTestId("end-session-reps-o1#4") as never)).toBe(true);
-    expect(inScroll(screen.getByTestId("end-session-value-squat") as never)).toBe(false);
+    expect(screen.queryByText("Valeurs saisies")).toBeNull();
+    expect(screen.queryByTestId("end-session-values-scroll")).toBeNull();
+    const titles = ["end-session-column-cycle", "end-session-column-step", "end-session-column-value"].map((id) => screen.getByTestId(id));
+    expect(titles.map((node) => node.props.children)).toEqual(["Cycle", "Série / Tour", "Valeur saisie"]);
+    for (const node of titles) expect(StyleSheet.flatten(node.props.style).textAlign).toBe("center");
+    // Colonnes alignées entre titres et lignes (mêmes largeurs).
+    expect(StyleSheet.flatten(titles[0]!.props.style).width).toBe(StyleSheet.flatten(screen.getByTestId("end-session-cycle-o1#4").props.style).width);
+    expect(StyleSheet.flatten(titles[1]!.props.style).width).toBe(StyleSheet.flatten(screen.getByTestId("end-session-step-o1#4").props.style).width);
   });
 
   it("ressenti : cinq visages dans l'ordre, un seul sélectionné ; Enregistrer désactivé sans ressenti, actif après", async () => {
@@ -242,7 +254,7 @@ describe("EndSessionScreen (D-578 à D-581)", () => {
     await act(async () => {
       fireEvent.press(screen.getByTestId("end-session-save"));
     });
-    expect(onSave).toHaveBeenCalledWith({ feeling: "VERY_GOOD", comment: "Genou un peu raide", painAfter: null, photoUri: null, repetitions: {} });
+    expect(onSave).toHaveBeenCalledWith({ feeling: "VERY_GOOD", comment: "Genou un peu raide", painAfter: null, photoUri: null, repetitions: {}, distances: {} });
   });
 
   it("douleur : absente sans l'option ; avec l'option, obligatoire et sans valeur par défaut ; contour blanc sur l'écran arrêté", async () => {
@@ -258,23 +270,21 @@ describe("EndSessionScreen (D-578 à D-581)", () => {
     await act(async () => {
       fireEvent.press(screen.getByTestId("end-session-save"));
     });
-    expect(onSave).toHaveBeenCalledWith({ feeling: "NEUTRAL", comment: null, painAfter: 0, photoUri: null, repetitions: {} });
+    expect(onSave).toHaveBeenCalledWith({ feeling: "NEUTRAL", comment: null, painAfter: 0, photoUri: null, repetitions: {}, distances: {} });
   });
 
-  it("commentaire de plus de 200 caractères : signalé, Enregistrer désactivé (pas de troncature)", () => {
+  // Recette iPhone du 09/12/2026 (cahier, d578-commentaire, Hermann : « Au delà de 200 caratères il faut bloquer la saisie. ») : la saisie s'arrête à 200 caractères
+  // (limite native du champ). [Saisie de 201 caractères signalée, Enregistrer désactivé — remplacé.]
+  it("commentaire : saisie bloquée à 200 caractères", () => {
     renderEnd();
-    fireEvent.press(screen.getByTestId("end-session-feeling-GOOD"));
-    fireEvent.changeText(screen.getByTestId("end-session-comment"), "x".repeat(201));
-    expect(screen.getByTestId("end-session-comment").props.value).toHaveLength(201);
-    expect(screen.getByTestId("end-session-comment-too-long")).toBeTruthy();
-    expect(screen.getByTestId("end-session-save").props.accessibilityState).toEqual({ disabled: true });
+    expect(screen.getByTestId("end-session-comment").props.maxLength).toBe(200);
   });
 
   it("correction par série : seule la série modifiée est transmise à Enregistrer", async () => {
     const { onSave } = renderEnd();
     // Recette du 01/12/2026 (constat h) : seule une série saisie à la main se corrige (S4). [01/12/2026 — ancienne attente : S2
     // (validée) corrigée à 6, `repetitions: { "o1#2": 6 }`.]
-    fireEvent.changeText(screen.getByTestId("end-session-reps-o1#4"), "6");
+    typeIn("end-session-reps-o1#4", "6");
     // Le nombre d’exercices terminés ne change pas (décision de Hermann du 27/11/2026).
     expect(screen.getByTestId("end-session-exercises").props.children).toBe("12 / 12");
     fireEvent.press(screen.getByTestId("end-session-feeling-GOOD"));

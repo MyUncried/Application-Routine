@@ -400,7 +400,7 @@ describe("legacyConversionBlocks — séances non migrées, listées pour arbitr
   it("charges différentes, objectif à renseigner, total hors bornes, repos entre les séries : non convertis, forme sans perte en mémoire", () => {
     expect(legacyConversionBlocks(forTimeSequence([{ target: 21, loadKg: 20 }, { target: 15, loadKg: 30 }]))).toEqual([{ elementId: "ft", reason: "FOR_TIME_SEQUENCE_LOADS_DIFFER" }]);
     expect(legacyConversionBlocks(forTimeSequence([{ target: 21 }, { target: null }]))).toEqual([{ elementId: "ft", reason: "FOR_TIME_SEQUENCE_TARGET_NOT_NUMBER" }]);
-    expect(legacyConversionBlocks(forTimeSequence([{ target: 60 }, { target: 50 }]))).toEqual([{ elementId: "ft", reason: "FOR_TIME_SEQUENCE_TOTAL_OUT_OF_BOUNDS" }]);
+    expect(legacyConversionBlocks(forTimeSequence([{ target: 600 }, { target: 500 }]))).toEqual([{ elementId: "ft", reason: "FOR_TIME_SEQUENCE_TOTAL_OUT_OF_BOUNDS" }]);
     expect(legacyConversionBlocks(forTimeSequence([{ target: 21 }, { target: 15 }], 30))).toEqual([{ elementId: "ft", reason: "FOR_TIME_SEQUENCE_REST_BETWEEN_SERIES" }]);
     const blocked = forTimeSequence([{ target: 21, loadKg: 20 }, { target: 15, loadKg: 30 }]);
     expect(formatToLegacy(legacyToFormatStructure(blocked))).toEqual({ status: "LOWERED", structure: blocked });

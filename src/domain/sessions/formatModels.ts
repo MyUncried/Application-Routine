@@ -36,6 +36,7 @@ import {
   numberTarget,
   unsetTarget,
   type ExecutionMode,
+  type TimedOrCountedMode,
   type ExecutionParametersInput,
   type SeriesRow,
   type SeriesTarget,
@@ -569,8 +570,8 @@ export function amrapLastRepetitionsRemovalLocked(key: FormatModelKey, movements
 }
 
 /** Unités proposées au clavier selon le contexte (MAJ 04/11 §4.5). */
-export function allowedModes(key: FormatModelKey, movements: readonly ModelMovement[], index: number): readonly ExecutionMode[] {
-  const both: readonly ExecutionMode[] = ["REPETITIONS", "DURATION"];
+export function allowedModes(key: FormatModelKey, movements: readonly ModelMovement[], index: number): readonly TimedOrCountedMode[] {
+  const both: readonly TimedOrCountedMode[] = ["REPETITIONS", "DURATION"];
   // Recette du 05/11/2026 (n-tabata ; décision de Hermann du 05/11/2026, « Durée seule, sans choix ») : objectif du Tabata et du
   // 30/30 toujours en Durée. [Complément du 5 novembre 2026, §15 : « modifiable au clavier, Répétitions ou Durée » — remplacé.]
   // D-608 : HIIT comme le 30/30.
@@ -705,7 +706,8 @@ export function summaryIssues(key: FormatModelKey, answers: ModelAnswers, moveme
           return Array.from({ length: count }, (_, at) => values.cells?.[at]?.repetitions ?? null).every((value) => value !== null);
         }
         case "DEATH_BY":
-          return !several || (values.start != null && values.start >= 1 && values.startIncrement != null && values.startIncrement >= 1);
+          // D-667 (09/12/2026) : incrément signé, jamais nul. [`startIncrement >= 1` — remplacé le 09/12/2026 au soir (r0912-deathby-decroissant).]
+          return !several || (values.start != null && values.start >= 1 && values.startIncrement != null && values.startIncrement !== 0);
         case "TABATA":
         case "INTERVALS_30_30":
         case "HIIT":
@@ -1065,7 +1067,8 @@ function buildFormatElements(
       // Complément du 5 novembre 2026 (Hermann), §13 : Répétitions ou Durée (Mode de l'Exercice) ; départ et incrément dans cette unité, incrément ≥ + 1 ; charge
       // commune par mouvement (§16).
       const startOf = (values: MovementValues) => target(several ? (values.start ?? null) : (answers.startRepetitions ?? null));
-      const incrementOf = (values: MovementValues) => Math.max(1, (several ? values.startIncrement : null) ?? answers.increment ?? 1);
+      // Recette iPhone du 09/12/2026 (Hermann, autres remarques b, arbitrage A) : incrément signé ; 0 : + 1. [Valeur ramenée à 1 au moins — remplacé.]
+      const incrementOf = (values: MovementValues) => ((several ? values.startIncrement : null) ?? answers.increment ?? 1) || 1;
       const params = (exercise: SessionDraftExercise, values: MovementValues) =>
         withCommonLoad(uniform(exercise.executionParameters, values.mode ?? "REPETITIONS", 1, startOf(values), 0), answers, values);
       if (execution === "EACH_INTERVAL") {

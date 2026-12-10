@@ -456,15 +456,15 @@ describe("PRE-4 story 1.1 — brouillon à Cibles typées", () => {
   });
 
   it("PRE4-1.1/AC7 — valeur héritée modifiée : seule la nouvelle valeur est soumise aux bornes", () => {
-    const repetitions = parameters(uniform(2, 150, 10), { mode: "REPETITIONS", cadenceBeepIntervalSeconds: 11 });
+    const repetitions = parameters(uniform(2, 1500, 10), { mode: "REPETITIONS", cadenceBeepIntervalSeconds: 11 });
     const withTarget = (value: number) => ({
       ...openSheetDraft(repetitions),
       uniform: { target: numberTarget(value), pauseSeconds: 10, loadKg: 0 },
     });
-    expect(commitSheetDraft(withTarget(100), repetitions).ok).toBe(true);
-    expect(commitSheetDraft(withTarget(101), repetitions).ok).toBe(false);
-    expect(commitSheetDraft(setCadenceBeep(withTarget(100), 12), repetitions).ok).toBe(false);
-    expect(commitSheetDraft(setCadenceBeep(withTarget(100), 10), repetitions).ok).toBe(true);
+    expect(commitSheetDraft(withTarget(999), repetitions).ok).toBe(true);
+    expect(commitSheetDraft(withTarget(1000), repetitions).ok).toBe(false);
+    expect(commitSheetDraft(setCadenceBeep(withTarget(999), 12), repetitions).ok).toBe(false);
+    expect(commitSheetDraft(setCadenceBeep(withTarget(999), 10), repetitions).ok).toBe(true);
 
     const duration = parameters(uniform(2, 5999, 10));
     const withDuration = (value: number) => ({
@@ -574,7 +574,7 @@ describe("PRE-4 story 3.2 — Brouillon de Feuille", () => {
     const created = openSheetDraft({ ...createEmptyExecutionParameters({ countdownSeconds: 10, endSeconds: 5 }), mode: null, sideMode: null });
     expect(created.variable).toBe(false);
     expect(effectiveParameters(created)).toEqual({
-      version: 5,
+      version: 6,
       mode: null,
       series: { kind: "UNIFORM", count: 1, target: { kind: "UNSET" }, pauseSeconds: 0, loadKg: 0, workPhases: [] },
       sideMode: null,
@@ -636,7 +636,7 @@ describe("PRE-4 story 3.2 — Brouillon de Feuille", () => {
     const repetitions = setMode(openSheetDraft(parent), "REPETITIONS");
     expect(repetitions.variable).toBe(true);
     expect(effectiveParameters(repetitions)).toEqual({
-      version: 5,
+      version: 6,
       mode: "REPETITIONS",
       series: {
         kind: "VARIABLE",
@@ -913,7 +913,7 @@ describe("PRE-4 story 3.2 — Brouillon de Feuille", () => {
     expect(result).toEqual({
       ok: true,
       value: {
-        version: 5,
+        version: 6,
         mode: "DURATION",
         series: {
           kind: "VARIABLE",
@@ -1038,7 +1038,7 @@ describe("PRE-4 story 3.2 — Brouillon de Feuille", () => {
       const otherMode = setUniformTarget(setMode(openSheetDraft(uniformLegacy), "REPETITIONS"), numberTarget(5999));
       expect(commitSheetDraft(otherMode, uniformLegacy)).toEqual({
         ok: false,
-        violations: [{ code: "OUT_OF_RANGE", field: "target", level: "INPUT", details: { min: 0, max: 100 } }],
+        violations: [{ code: "OUT_OF_RANGE", field: "target", level: "INPUT", details: { min: 0, max: 999 } }],
       });
       expect(committedWith(setMode(otherMode, "DURATION"), uniformLegacy).series).toEqual(uniform(2, 5999, 10));
 
@@ -1111,7 +1111,7 @@ describe("PRE-4 story 3.2 — Brouillon de Feuille", () => {
 
     // FR-11-06 : Bip commun et Cible typée de chaque Série, sans état intermédiaire.
     expect(committedWith(openSheetDraft(variableParent), variableParent)).toEqual({
-      version: 5,
+      version: 6,
       mode: "DURATION",
       series: {
         kind: "VARIABLE",

@@ -42,7 +42,8 @@
  */
 
 import { buildExecutionLedger, type LedgerEvent, type LedgerSide } from "@/domain/activities/executionCalculations";
-import { seriesRowsOf, type ExecutionMode, type SeriesTarget, type WorkPhase } from "@/domain/activities/ExecutionParameters";
+import type { DistanceUnit } from "@/domain/activities/distance";
+import { rowDistanceUnit, seriesRowsOf, type ExecutionMode, type SeriesTarget, type WorkPhase } from "@/domain/activities/ExecutionParameters";
 import { configurationValidity, engineAvailability, type ConfigurationIssue } from "@/domain/sessions/configurationValidity";
 import type { ElementFormat } from "@/domain/sessions/formats";
 import { expandStructure, type PlanContext, type PlanStep } from "@/domain/sessions/planExpansion";
@@ -106,6 +107,8 @@ export type LeafSpec = {
   readonly sideRank?: 1 | 2;
   readonly mode?: ExecutionMode;
   readonly target?: SeriesTarget;
+  /** Mode Distance (lot 1) : unité commune de l'exercice, pour écrire la Cible (« 400 m ») ; la Cible porte des micromètres. */
+  readonly distanceUnit?: DistanceUnit;
   /** Charge active de la Série (RM-241), en kg ; absente si la charge est inactive. */
   readonly loadKg?: number;
   /** Intervalle de cadence en ms (> 0) ; absent sans bip. */
@@ -295,6 +298,8 @@ function activityLeaf(
     ...(bilateral ? { sideRank: step.side === firstSide ? 1 : 2 } : {}),
     ...(parameters.mode !== null ? { mode: parameters.mode } : {}),
     ...(target !== undefined ? { target } : {}),
+    // Unité par série (08/12/2026) : l'objectif s'affiche dans l'unité de sa série.
+    ...(parameters.mode === "DISTANCE" && parameters.distance !== undefined ? { distanceUnit: row !== undefined ? rowDistanceUnit(row, parameters) : parameters.distance.unit } : {}),
     ...(parameters.loadEnabled && row !== undefined && row.loadKg > 0 ? { loadKg: row.loadKg } : {}),
     ...(cadence !== undefined ? { cadenceMs: cadence } : {}),
     context: leafContext(step.context),
@@ -830,7 +835,8 @@ function deathByScopeOf(
   const seconds = (value: unknown) => (typeof value === "number" && value > 0 ? value : 60);
   const incrementOf = (format: ElementFormat | null | undefined) => {
     const value = format?.settings.incrementPerRound;
-    return typeof value === "number" && value > 0 ? value : 1;
+    // Recette iPhone du 09/12/2026 (Hermann, autres remarques b, arbitrage A) : incrément signé ; 0 ou absent : + 1. [Valeur ≤ 0 ramenée à 1 — remplacé.]
+    return typeof value === "number" && value !== 0 ? value : 1;
   };
   const memberOf = (exercise: SessionSnapshotExercise, increment: number): DeathByMemberSpec => ({
     exerciseId: exercise.id,

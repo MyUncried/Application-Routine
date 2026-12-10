@@ -34,6 +34,7 @@ import { createExecutionSnapshot } from "@/domain/sessions/sessionSnapshot";
 import { mapStructure, structureCircuits, type SessionStructure, type StructureStopPointLocation } from "@/domain/sessions/structure";
 import { formatModelName } from "@/features/sessions/carrierPresentation";
 import { strings } from "@/shared/i18n";
+import { formatDistanceValue } from "@/shared/i18n/format";
 
 /** Structure enregistrable de la Composition (identifiants d’Exercices), lue pour les Circuits et Cycles. */
 export type ChronologyStructure = SessionStructure<string, StructureStopPointLocation>;
@@ -56,6 +57,13 @@ export type ChronologyItem =
       readonly durationSeconds: number | null;
       readonly muted: boolean;
       readonly tone: ChronologyTone;
+      /**
+       * Recette iPhone du 09/12/2026 (cahier, d630-chronologie, Hermann) : « Réduire l'espace entre deux lignes d'un même exercice » —
+       * `SAME` : ligne du même exercice que la précédente (série suivante) ; « Supprimer l'espace entre la ligne d'une série d'un
+       * exercice et sa pause, les traits verticaux doivent être continus » — `ATTACHED` : pause collée à sa série. Absent : espacement
+       * ordinaire.
+       */
+      readonly link?: "SAME" | "ATTACHED";
     };
 
 const t = () => strings.screens.composition.chronology;
@@ -113,7 +121,14 @@ function targetText(leaf: LeafSpec, bare = false): string {
   const target: SeriesTarget | undefined = leaf.target;
   let text = "";
   if (target?.kind === "NUMBER") {
-    text = leaf.mode === "DURATION" ? minutesSeconds(target.value) : bare ? String(target.value) : `${target.value} ${strings.executionParameters.sheet.repetitionsUnit}`;
+    text =
+      leaf.mode === "DURATION"
+        ? minutesSeconds(target.value)
+        : leaf.mode === "DISTANCE" && leaf.distanceUnit !== undefined
+          ? formatDistanceValue(target.value, leaf.distanceUnit)
+          : bare
+            ? String(target.value)
+            : `${target.value} ${strings.executionParameters.sheet.repetitionsUnit}`;
   } else if (target?.kind === "FAILURE") {
     text = strings.screens.composition.seriesStrip.failure;
   }
@@ -187,9 +202,24 @@ export function chronologyOf(plan: ExecutablePlan, structure: ChronologyStructur
   let index = 0;
   const key = (name: string) => `${name}-${(index += 1)}`;
   const title = (text: string, tone: ChronologyTone) => items.push({ kind: "TITLE", key: key("title"), text: text.toUpperCase(), tone });
-  const row = (lead: string, detail: string, ms: number | null, estimated: boolean, muted: boolean, tone: ChronologyTone) =>
-    items.push({ kind: "ROW", key: key("row"), lead, detail, ...durationOf(ms, estimated), muted, tone });
+  // Recette iPhone du 09/12/2026 (cahier, d630-chronologie, Hermann) : exercice de la dernière ligne de travail, tant que ses lignes se suivent.
+  let lastWork: string | null = null;
+  const row = (lead: string, detail: string, ms: number | null, estimated: boolean, muted: boolean, tone: ChronologyTone, leaf?: LeafSpec) => {
+    const previous = items[items.length - 1];
+    const afterRow = previous !== undefined && previous.kind === "ROW";
+    let link: "SAME" | "ATTACHED" | undefined;
+    if (leaf?.kind === "SERIES_PAUSE" && afterRow && !previous.muted && lastWork !== null) link = "ATTACHED";
+    else if (leaf?.kind === "ACTIVITY") {
+      const work = leaf.occurrenceKey ?? null;
+      if (work !== null && work === lastWork && afterRow) link = "SAME";
+      lastWork = work;
+    } else lastWork = null;
+    items.push({ kind: "ROW", key: key("row"), lead, detail, ...durationOf(ms, estimated), muted, tone, ...(link === undefined ? {} : { link }) });
+  };
   const passage = (count: number, at: number) => t().passage.replace("{current}", String(at)).replace("{count}", String(count));
+  // Recette iPhone du 09/12/2026 (cahier, d630-chronologie, Hermann) : « Terminologie pour un circuit : utiliser Tour, et non Passage ». [`passage` pour
+  // les circuits — remplacé ; le cycle garde « passage ».]
+  const tour = (count: number, at: number) => t().tour.replace("{current}", String(at)).replace("{count}", String(count));
   const enterCycle = (leaf: LeafSpec | undefined) => {
     const cycle = leaf?.context?.cycle ?? null;
     const next = cycle === null ? null : `${cycle.id}#${cycle.repetition}`;
@@ -209,7 +239,7 @@ export function chronologyOf(plan: ExecutablePlan, structure: ChronologyStructur
     const mutedLabel = MUTED_LABELS[leaf.kind];
     if (leaf.kind === "WINDOW_REST" || leaf.kind === "CLOSURE" || leaf.blockWeight === true) return;
     if (mutedLabel !== undefined) {
-      row(mutedLabel(), "", leaf.kind === "STOP_POINT" ? null : leaf.plannedMs, false, true, leaf.kind === "INITIAL_COUNTDOWN" ? { kind: "COUNTDOWN" } : { kind: "MUTED" });
+      row(mutedLabel(), "", leaf.kind === "STOP_POINT" ? null : leaf.plannedMs, false, true, leaf.kind === "INITIAL_COUNTDOWN" ? { kind: "COUNTDOWN" } : { kind: "MUTED" }, leaf);
       return;
     }
     if (leaf.kind !== "ACTIVITY") return;
@@ -228,10 +258,10 @@ export function chronologyOf(plan: ExecutablePlan, structure: ChronologyStructur
         occurrenceKey = null;
         const letter = letters.get(card.outer.id);
         const named = card.outer.name?.trim() || (letter === undefined ? t().circuit : `${t().circuit} ${letter}`);
-        title(`${named} · ${passage(card.outer.repeatCount, cardPass)}`, { kind: "CIRCUIT" });
+        title(`${named} · ${tour(card.outer.repeatCount, cardPass)}`, { kind: "CIRCUIT" });
       }
       const seriesLabel = (leaf.seriesCount ?? 1) > 1 && leaf.series != null ? ` · S${leaf.series}` : "";
-      row(`${name}${sideSuffix(leaf)}`, `${seriesLabel} · ${targetText(leaf)}`, leaf.plannedMs, estimated, false, card.model !== null ? { kind: "FORMAT", model: card.model } : { kind: "EXERCISE" });
+      row(`${name}${sideSuffix(leaf)}`, `${seriesLabel} · ${targetText(leaf)}`, leaf.plannedMs, estimated, false, card.model !== null ? { kind: "FORMAT", model: card.model } : { kind: "EXERCISE" }, leaf);
       return;
     }
     if (circuit !== null && toneOverride === null) {
@@ -245,11 +275,11 @@ export function chronologyOf(plan: ExecutablePlan, structure: ChronologyStructur
         } else {
           const letter = letters.get(circuit.id);
           const named = own?.name?.trim() || (letter === undefined ? t().circuit : `${t().circuit} ${letter}`);
-          title(`${named} · ${passage(circuit.count, circuit.tour)}`, { kind: "CIRCUIT" });
+          title(`${named} · ${tour(circuit.count, circuit.tour)}`, { kind: "CIRCUIT" });
         }
       }
       const seriesLabel = (leaf.seriesCount ?? 1) > 1 && leaf.series != null ? ` · S${leaf.series}` : "";
-      row(`${name}${sideSuffix(leaf)}`, `${seriesLabel} · ${targetText(leaf)}`, leaf.plannedMs, estimated, false, model !== null ? { kind: "FORMAT", model } : { kind: "EXERCISE" });
+      row(`${name}${sideSuffix(leaf)}`, `${seriesLabel} · ${targetText(leaf)}`, leaf.plannedMs, estimated, false, model !== null ? { kind: "FORMAT", model } : { kind: "EXERCISE" }, leaf);
       return;
     }
     if (circuit === null && toneOverride === null) containerKey = null;
@@ -259,11 +289,11 @@ export function chronologyOf(plan: ExecutablePlan, structure: ChronologyStructur
         occurrenceKey = leaf.occurrenceKey ?? null;
         title(`${name} · ${t().series.replace("{count}", String(leaf.seriesCount))}`, { kind: "MUTED" });
       }
-      row(`S${leaf.series ?? 1}${sideSuffix(leaf)}`, ` · ${targetText(leaf)}`, leaf.plannedMs, estimated, false, tone);
+      row(`S${leaf.series ?? 1}${sideSuffix(leaf)}`, ` · ${targetText(leaf)}`, leaf.plannedMs, estimated, false, tone, leaf);
       return;
     }
     occurrenceKey = leaf.occurrenceKey ?? null;
-    row(`${name}${sideSuffix(leaf)}`, ` · ${targetText(leaf)}`, leaf.plannedMs, estimated, false, tone);
+    row(`${name}${sideSuffix(leaf)}`, ` · ${targetText(leaf)}`, leaf.plannedMs, estimated, false, tone, leaf);
   };
 
   const scope = (spec: Extract<ChildSpec, { type: "SCOPE" }>["scope"]) => {

@@ -13,6 +13,7 @@ import { TABLE_CELL_ACTIVE_BACKGROUND } from "@/features/activities/sheetTable";
 import { FieldFocusFrame, fieldFocusTokens, fieldFocusTransform, useFieldFocusScale } from "@/shared/ui/fieldFocus";
 import { toVerifyColors } from "@/shared/ui/toVerifyColors";
 import { colors } from "@/shared/ui/tokens";
+import { valueFieldColors } from "@/shared/ui/valueField";
 
 /**
  * PRE-5 story 2.2 (AD-26, FR-23 à FR-25, FR-6 composant) — champ clavier UNIQUE de la
@@ -119,6 +120,12 @@ type CellProps = CommonProps & {
   accessibilityHint?: string;
   /** D-434 : génération de la saisie (`useSheetKeyboard.entryGeneration`). */
   entryGeneration?: number;
+  /**
+   * Recette iPhone du 08/12/2026 (Hermann, autres remarques, b : « lorsqu'on sélectionne la valeur "A l'échec", elle n'apparaît pas
+   * immédiatement dans le champ, il faut attendre de fermer le clavier pour voir apparaître la valeur ») : texte affiché pendant le
+   * focus tant que rien n'est tapé (Cible à l'échec : « À l'échec »), à la place de « 00:00 » / « 0 » atténué. Absent : inchangé.
+   */
+  focusedEmptyDisplay?: string;
   // [Retiré le 31/10/2026, PRE-9 — contrôle de la recette n° 2 (cr2-phases KO) : `onSubmitEditing`
   // (touche « Next » du clavier numérique, fiche Mouvement) ; l'utilisateur touche lui-même le champ
   // suivant.]
@@ -219,6 +226,7 @@ function CellEntryField({
   invalidWhileEmpty = false,
   accessibilityHint,
   entryGeneration = 0,
+  focusedEmptyDisplay,
   testID,
 }: CellProps) {
   const kind = CELL_ENTRY_KIND[mode];
@@ -245,8 +253,12 @@ function CellEntryField({
   }, [entry]);
   // Recette du 26/11/2026 (soir) : barre native rattachée au clavier, si l'hôte la fournit (`KeyboardAccessoryContext`).
   const bar = useAttachedKeyboardBar(active);
-  const shown = focused ? cellEntryDisplay(kind, entry.text) : displayValue;
-  const empty = focused && cellEntryEmpty(kind, entry.text);
+  const emptyEntry = focused && cellEntryEmpty(kind, entry.text);
+  // Recette iPhone du 09/12/2026 (cahier, r0812-echec-affiche et r0812-echec-identiques KO, Hermann : « la valeur A l'échec n'est pas affichée dans le champ de valeur tout de suite ») : libellé affiché pour toute saisie vide,
+  // champ décimal (Distance) compris — `cellEntryEmpty` l'excluait, la case restait blanche. [`emptyEntry &&` — remplacé.]
+  const emptyLabel = focused && entry.text === "" && focusedEmptyDisplay !== undefined && focusedEmptyDisplay !== "" ? focusedEmptyDisplay : null;
+  const shown = emptyLabel ?? (focused ? cellEntryDisplay(kind, entry.text) : displayValue);
+  const empty = emptyEntry && emptyLabel === null;
   // Point B du 26/11/2026 : champ actif agrandi dans la modale « Paramètres d'exécution » (`KeyboardFieldGrowContext`).
   const growContext = useContext(KeyboardFieldGrowContext);
   const growEnabled = growContext !== null;
@@ -335,11 +347,11 @@ const styles = StyleSheet.create({
   },
   // Valeur à renseigner : fond rouge léger (Q35 ; jeton `color.dangerSurface`, #FFF1F0).
   invalid: {
-    backgroundColor: colors.dangerSurface,
+    backgroundColor: valueFieldColors.toComplete,
   },
   // PRE-9, recette iPhone n° 2 (constat e) : valeur « à vérifier », fond orange pâle (rendu choisi).
   toVerify: {
-    backgroundColor: toVerifyColors.surface,
+    backgroundColor: valueFieldColors.toVerify,
   },
   // [Recette iPhone du 26/11/2026 (soir) : `grownFrame` (liseré de 1, couleur primaire) — déplacé le 27/11/2026 (matin) dans le
   // standard unique du focus (`FieldFocusFrame`, `fieldFocusTokens`).]

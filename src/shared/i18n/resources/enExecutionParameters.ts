@@ -55,7 +55,21 @@ export const executionParameters: Widen<typeof frExecutionParameters> = {
     mode: "Mode",
     // PRE-4 (story 1.1, AC22, FR-05-01) : deux Modes seulement ; « à l’échec »
     // désigne une Cible, jamais un Mode (FR-05-04) : voir `failureTarget`.
-    modes: { DURATION: "Duration", REPETITIONS: "Reps" },
+    modes: { DURATION: "Duration", REPETITIONS: "Reps", DISTANCE: "Distance" },
+    distance: {
+      gpsOnNotice: "GPS on: distance measured by the phone",
+      gpsOffNotice: "GPS off: distance entered at the end of the set",
+      gpsOnSpoken: "GPS measurement on",
+      gpsOffSpoken: "GPS measurement off, entered at the end of the set",
+      gpsToggleSpoken: "GPS measurement: {state}. Tap to switch",
+      on: "on",
+      off: "off",
+      goal: "Distance",
+      unitSpoken: "Unit: {unit}. Tap to change unit, long press to change system",
+      systems: { METRIC: "Metric system", IMPERIAL: "Imperial system" },
+      resultMeasure: "Measured result",
+      resultMeasures: { NONE: "None", REPETITIONS: "Number of reps", DISTANCE: "Distance covered" },
+    },
     unset: "—",
     // PRE-4 story 3.8 (AC2, AC4, FR-22-08, H23) : annonce VoiceOver d’une valeur affichée
     // « — » (Mode, Changement de côté, Cible non renseignés) : jamais lue « tiret ».
@@ -112,8 +126,10 @@ export const executionParameters: Widen<typeof frExecutionParameters> = {
     durationPerRound: "Duration per round",
     repetitionsUnit: "reps",
     pause: "Rest after each set",
-    columns: { DURATION: "Duration", REPETITIONS: "Reps", pause: "Rest", interval: "Interval", load: "Weight" },
+    columns: { DURATION: "Duration", REPETITIONS: "Reps", DISTANCE: "Distance", pause: "Rest", interval: "Interval", load: "Weight" },
     row: "Set {n}",
+    seriesNumberColumn: "#",
+    seriesCountColumn: "Sets",
     seriesColumn: "Set",
     rowTarget: "Set {n}, {field}",
     rowPause: "Set {n}, rest",

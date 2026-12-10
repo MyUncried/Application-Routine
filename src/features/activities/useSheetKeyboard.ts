@@ -10,13 +10,16 @@ import {
   type TextInput,
 } from "react-native";
 
-import { EXECUTION_BOUNDS, numberTarget, seriesRowsOf, unsetTarget, WORK_PATTERN_DURATION_BOUNDS } from "@/domain/activities/ExecutionParameters";
+import { EXECUTION_BOUNDS, numberTarget, rowDistanceUnit, seriesRowsOf, unsetTarget, WORK_PATTERN_DURATION_BOUNDS } from "@/domain/activities/ExecutionParameters";
+import { distanceInputText } from "@/domain/activities/distance";
 import {
+  applyDistanceTargetText,
   effectiveParameters,
   isSingleSeries,
   normalizeDraftLoad,
   setLoadValue,
   setRowPause,
+  setRowDistanceUnit,
   setRowTarget,
   setWorkPhaseDuration,
   setWorkPhaseLabel,
@@ -33,7 +36,7 @@ import {
   type SheetSurfaceEvent,
   type SheetSurfaceState,
 } from "@/features/activities/sheetSurface";
-import { formatDecimal } from "@/shared/i18n/format";
+import { decimalSeparator, formatDecimal } from "@/shared/i18n/format";
 
 /**
  * PRE-5 story 2.2 (AD-26, AD-27, FR-23 à FR-25, NFR-6) — hook UNIQUE de synchronisation
@@ -270,6 +273,8 @@ export function rowTargetEditText(draft: ExecutionSheetDraft, row: number): stri
   const target = draft.rows[draft.rowIds.indexOf(row)]?.target;
   const mode = effectiveParameters(draft).mode;
   if (target === undefined || target.kind !== "NUMBER" || mode === null) return "";
+  // Lot 1 Distance : nombre affiché dans l'unité commune (décimales de l'unité, séparateur de la région).
+  if (mode === "DISTANCE") return draft.distance === undefined ? "" : distanceInputText(target.value, rowDistanceUnit(draft.rows[draft.rowIds.indexOf(row)]!, draft), decimalSeparator);
   return mode === "DURATION" ? mmssDigitsOf(target.value) : String(target.value);
 }
 
@@ -291,6 +296,12 @@ export function applyRowTargetEdit(draft: ExecutionSheetDraft, row: number, text
   const current = draft.rows[index]?.target;
   const mode = effectiveParameters(draft).mode;
   if (current === undefined || mode === null) return draft;
+  // Unité par série (08/12/2026) : l'unité choisie ne vaut que pour cette série.
+  if (mode === "DISTANCE") {
+    return applyDistanceTargetText(draft, current, rowDistanceUnit(draft.rows[index]!, draft), text, (base, target, unit) =>
+      setRowDistanceUnit(setRowTarget(base, index, target), index, unit),
+    );
+  }
   const value =
     text === ""
       ? null
@@ -392,7 +403,9 @@ function applyEdit(
   edit: Pick<Edit, "field" | "text" | "initial">,
   scalars: ScalarKeyboardFields = NO_SCALARS,
 ): ExecutionSheetDraft {
-  if (edit.text === edit.initial) return draft;
+  // Réponse 2 de Hermann : une unité choisie au clavier s'applique au nombre en cours, même inchangé.
+  const pendingUnit = draft.pendingDistanceUnit !== undefined && (edit.field.kind === "rowTarget" || (edit.field.kind === "scalar" && edit.field.field === "uniformTarget"));
+  if (edit.text === edit.initial && !pendingUnit) return draft;
   switch (edit.field.kind) {
     case "scalar":
       return scalars.apply(draft, edit.field.field, edit.text);
@@ -430,6 +443,11 @@ export type SheetKeyboard = {
   readonly failureSelected: boolean;
   /** D-434 : bascule cible numérique ↔ À l'échec de la cellule Cible active. */
   toggleFailure: () => void;
+  /**
+   * Recette du 08/12/2026 (système d'unités de la distance) : applique la saisie en cours, transforme le Brouillon et reprend le texte
+   * d'édition du champ actif (`textOf`), sans sortie du champ.
+   */
+  replaceActiveValue: (update: (applied: ExecutionSheetDraft) => ExecutionSheetDraft, textOf: (next: ExecutionSheetDraft) => string) => void;
   /**
    * D-434 : génération de la saisie en cours ; change quand la valeur du champ actif est
    * remplacée sans sortie du champ (« À l'échec ») : le champ reprend alors son texte
@@ -783,6 +801,22 @@ export function useSheetKeyboard({
     setEntryGeneration((generation) => generation + 1);
   }
 
+  function replaceActiveValue(update: (applied: ExecutionSheetDraft) => ExecutionSheetDraft, textOf: (next: ExecutionSheetDraft) => string) {
+    const field = wantedRef.current;
+    if (field === null) return;
+    const edit = editRef.current !== null && sameKeyboardField(editRef.current.field, field) ? editRef.current : null;
+    const taken = edit === null ? null : { field: edit.field, text: edit.text, initial: edit.initial };
+    const apply = (base: ExecutionSheetDraft) => update(taken === null ? base : applyEdit(base, taken, scalars));
+    const text = textOf(apply(draft));
+    if (edit !== null) {
+      edit.text = text;
+      edit.initial = text;
+    }
+    commit(apply);
+    setTyped(false);
+    setEntryGeneration((generation) => generation + 1);
+  }
+
   function flush(base: ExecutionSheetDraft): ExecutionSheetDraft {
     const edit = editRef.current;
     if (edit === null) return base;
@@ -886,6 +920,7 @@ export function useSheetKeyboard({
     failureAvailable: activeTarget !== undefined,
     failureSelected: activeTarget?.kind === "FAILURE" && !typed,
     toggleFailure,
+    replaceActiveValue,
     entryGeneration,
     setAccessoryHeight: (height) => {
       if (height <= 0 || height === accessoryHeightRef.current) return;

@@ -363,20 +363,21 @@ describe("duplicateActivity (AC-06 ; T02-S02, D-138)", () => {
    * 26/10/2026) : le suffixe est le numéro de copie, attribut non éditable de
    * l'occurrence ; le nom reste celui du Mouvement, jamais renommé.
    */
-  it("gives the copy a new identifier, the same Movement and name, and copy number 1 (« (copie) »), leaving the source untouched", () => {
+  // [Copie numérotée « (copie) » — remplacé le 09/12/2026 : Recette iPhone du 09/12/2026 (Hermann) : la copie ne porte plus de numéro de copie, même titre que la source.]
+  it("gives the copy a new identifier, the same Movement and name, without copy number (same title), leaving the source untouched", () => {
     const next = duplicateActivity(activities, "in-1", "copy-1");
     expect(next[2]?.id).toBe("copy-1");
     expect(next[2]?.name).toBe("Gainage");
     expect(next[2]?.sourceMovementId).toBe("in-1");
-    expect(next[2]?.copyNumber).toBe(1);
-    expect(displayed(next)[2]).toBe("Gainage (copie)");
+    expect(next[2]?.copyNumber).toBeUndefined();
+    expect(displayed(next)[2]).toBe("Gainage");
     expect(next[1]).toBe(activities[1]);
   });
 
   it("copies every parameter and association of the source, Récupération attachée included", () => {
     const next = duplicateActivity(activities, "in-1", "copy-1");
-    // PRE-7 (R-3, C05) : même Mouvement que la source, numéro de copie propre ; aucune marque d'attente.
-    expect(next[2]).toEqual({ ...activities[1], id: "copy-1", copyNumber: 1 });
+    // PRE-7 (R-3, C05) : même Mouvement que la source ; aucune marque d'attente. [Numéro de copie propre — retiré le 09/12/2026.]
+    expect(next[2]).toEqual({ ...activities[1], id: "copy-1" });
     expect(next[2]?.postActivityRecoverySeconds).toBe(90);
     expect(next[2]?.executionParameters).toEqual(durationParameters(45, 3, 20));
     // AD-9 : clonage profond — aucune référence partagée des paramètres.
@@ -389,7 +390,8 @@ describe("duplicateActivity (AC-06 ; T02-S02, D-138)", () => {
     expect(next[2]?.bodyZoneIds).toEqual(activities[1]?.bodyZoneIds);
   });
 
-  it("numbers successive copies without collision: (copie), (copie 2), (copie 3)", () => {
+  // [Remplacé le 09/12/2026 : Recette iPhone du 09/12/2026 (Hermann) : la copie ne porte plus de numéro de copie.]
+  it.skip("[remplacé le 09/12/2026] numbers successive copies without collision: (copie), (copie 2), (copie 3)", () => {
     const once = duplicateActivity(activities, "in-1", "copy-1");
     const twice = duplicateActivity(once, "in-1", "copy-2");
     const thrice = duplicateActivity(twice, "in-1", "copy-3");
@@ -409,7 +411,8 @@ describe("duplicateActivity (AC-06 ; T02-S02, D-138)", () => {
 
   // PRE-7 (R-3, Q3) : la copie d'une copie est une occurrence du même Mouvement — numéro suivant,
   // jamais un suffixe empilé (« (copie) (copie) »).
-  it("numbers a copy of a copy within the same Movement (« (copie 2) »)", () => {
+  // [Remplacé le 09/12/2026 : Recette iPhone du 09/12/2026 (Hermann) : la copie ne porte plus de numéro de copie.]
+  it.skip("[remplacé le 09/12/2026] numbers a copy of a copy within the same Movement (« (copie 2) »)", () => {
     const once = duplicateActivity(activities, "in-1", "copy-1");
     const ofCopy = duplicateActivity(once, "copy-1", "copy-2");
     const copy = ofCopy.find((activity) => activity.id === "copy-2");
@@ -417,7 +420,8 @@ describe("duplicateActivity (AC-06 ; T02-S02, D-138)", () => {
     expect(occurrenceDisplayName(copy!.name, copy!.copyNumber)).toBe("Gainage (copie 2)");
   });
 
-  it("R-3 : deux copies → 1 puis 2, même Mouvement et même nom ; copie 1 supprimée puis nouvelle copie → 1 réattribué", () => {
+  // [Remplacé le 09/12/2026 : Recette iPhone du 09/12/2026 (Hermann) : la copie ne porte plus de numéro de copie.]
+  it.skip("[remplacé le 09/12/2026] R-3 : deux copies → 1 puis 2, même Mouvement et même nom ; copie 1 supprimée puis nouvelle copie → 1 réattribué", () => {
     const twice = duplicateActivity(duplicateActivity(activities, "in-1", "copy-1"), "in-1", "copy-2");
     const copies = twice.filter((activity) => activity.id.startsWith("copy-"));
     expect(copies.map((activity) => [activity.id, activity.copyNumber, activity.sourceMovementId, activity.name])).toEqual([
@@ -1223,7 +1227,7 @@ describe("copies d'un Mouvement local : contenu partagé (R-3, withDraftMovement
   it("Mouvement NEW corrigé depuis la copie : l'original et la copie affichent le nouveau contenu ; paramètres distincts ; durées conservées par identité de phase", () => {
     const draft = draftWithCopy();
     const copy = byId(draft, "C1");
-    expect([copy.sourceMovementId, copy.copyNumber, copy.name]).toEqual(["S", 1, "Fentes"]);
+    expect([copy.sourceMovementId, copy.copyNumber ?? null, copy.name]).toEqual(["S", null, "Fentes"]); // 09/12/2026 : copie sans numéro
     const corrected = {
       ...draftMovementOf(copy, "NEW"),
       name: "Fentes arrière",
@@ -1263,7 +1267,7 @@ describe("copies d'un Mouvement local : contenu partagé (R-3, withDraftMovement
     // Paramètres propres de chaque occurrence : inchangés et indépendants.
     expect([byId(next, "S").executionParameters.countdownSeconds, byId(next, "C1").executionParameters.countdownSeconds]).toEqual([0, 7]);
     expect([byId(next, "S").postActivityRecoverySeconds, byId(next, "C1").postActivityRecoverySeconds]).toEqual([null, 30]);
-    expect(byId(next, "C1").copyNumber).toBe(1);
+    expect(byId(next, "C1").copyNumber).toBeUndefined(); // 09/12/2026 : copie sans numéro
     // Le brouillon d'origine n'est pas modifié (fonction pure).
     expect(byId(draft, "S").name).toBe("Fentes");
   });
@@ -1283,7 +1287,7 @@ describe("copies d'un Mouvement local : contenu partagé (R-3, withDraftMovement
     expect(input.value.movements?.map((movement) => [movement.id, movement.change, movement.name])).toEqual([["S", "NEW", "Fentes avant"]]);
     expect(input.value.exercises.map((activity) => [activity.id, activity.sourceMovementId, activity.copyNumber ?? null])).toEqual([
       ["S", "S", null],
-      ["C1", "S", 1],
+      ["C1", "S", null], // 09/12/2026 : copie sans numéro
       ["O", "mov-cat", null],
     ]);
   });

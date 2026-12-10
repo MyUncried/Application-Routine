@@ -137,6 +137,15 @@ async function press(testID: string) {
   });
 }
 
+/** Lignes de « Valeurs saisies » de l'écran de fin (demande de Hermann du 08/12/2026) : Exercice, Cycle, Série / Tour, Valeur saisie. */
+function endRows(): string[][] {
+  return screen.getAllByTestId(/^end-session-row-/).map((row) => {
+    const key = (row.props.testID as string).replace("end-session-row-", "");
+    const cell = (id: string) => screen.getByTestId(id).props.children as string;
+    return [cell(`end-session-name-${key}`), cell(`end-session-cycle-${key}`), cell(`end-session-step-${key}`), cell(`end-session-reps-${key}-value`)];
+  });
+}
+
 // [`textOf` (texte d'un bloc de l'ancienne synthèse) — retiré le 01/12/2026 avec la synthèse (constat c, D-616).]
 
 describe("amrap-1 — AMRAP : Série grisée et synthèse par tour", () => {
@@ -181,13 +190,10 @@ describe("amrap-1 — AMRAP : Série grisée et synthèse par tour", () => {
     // // L'exercice libre qui suit garde sa ligne habituelle.
     // expect(textOf("execution-end")).toMatch(/Mouvement B.*Terminée/);]
     expect(screen.queryByTestId("execution-end", { includeHiddenElements: true })).toBeNull();
-    expect(screen.getAllByTestId(/^end-session-(reps|fixed|duration|cell-empty)-/).map((node) => `${node.props.testID as string}=${node.props.value ?? node.props.accessibilityLabel ?? ""}`)).toEqual([
-      "end-session-cell-empty-session/segment:E/amrap/r1/ex:E#1=",
-      "end-session-cell-empty-session/segment:E/amrap/r2/ex:E#1=",
-      "end-session-reps-session/segment:E/amrap/r3/ex:E#1=6",
-      // D-665 (Hermann, 07/12/2026) : durée capturée de Mouvement B non affichée. [Avant : « end-session-duration-session/ex:B#1=Durée de
-      // Mouvement B, série 1 : 00’30’’, non modifiable » — remplacé le 07/12/2026.]
-    ]);
+    // Demande de Hermann du 08/12/2026 : une ligne par valeur saisie (Exercice, Cycle, Série / Tour, Valeur saisie) ; tour d'AMRAP « T3 ».
+    // [Avant : cases vides des tours 1 et 2 (`end-session-cell-empty-…`), puis « …r3/ex:E#1=6 » — remplacé le 08/12/2026.]
+    // D-665 (Hermann, 07/12/2026) : durée capturée de Mouvement B non affichée.
+    expect(endRows()).toEqual([["Mouvement E", "—", "T3", "6 rép."]]);
   });
 
   // Recette iPhone du 01/12/2026 (constat c, D-616) : voir ci-dessus. [Titre « synthèse, plusieurs exercices : une ligne « Tour X »,
@@ -213,12 +219,9 @@ describe("amrap-1 — AMRAP : Série grisée et synthèse par tour", () => {
     // expect(tour2).toContain("Tour 2");
     // expect(tour2).toContain("Mouvement A · 4 rép. · 01:30");]
     expect(screen.queryByTestId("execution-end", { includeHiddenElements: true })).toBeNull();
-    expect(screen.getAllByTestId(/^end-session-(reps|fixed|duration|cell-empty)-/).map((node) => `${node.props.testID as string}=${node.props.value ?? node.props.accessibilityLabel ?? ""}`)).toEqual([
-      "end-session-cell-empty-session/circuit:c#1/segment/amrap/r1/ex:A#1=",
-      "end-session-reps-session/circuit:c#1/segment/amrap/r2/ex:A#1=4",
-      // D-650 (réponse de Hermann du 07/12/2026 : « les retirer de la zone. ») : Mouvement P, sans valeur saisie, n'a plus de ligne. [Avant :
-      // « end-session-cell-empty-session/circuit:c#1/segment/amrap/r1/ex:P#1= » — remplacé le 07/12/2026.]
-    ]);
+    // Demande de Hermann du 08/12/2026 : une ligne par valeur saisie. [Avant : case vide du tour 1 puis « …r2/ex:A#1=4 » — remplacé le
+    // 08/12/2026.] D-650 : Mouvement P, sans valeur saisie, n'a pas de ligne.
+    expect(endRows()).toEqual([["Mouvement A", "—", "T2", "4 rép."]]);
   });
 });
 

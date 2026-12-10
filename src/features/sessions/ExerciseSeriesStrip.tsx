@@ -3,6 +3,7 @@ import { StyleSheet, Text, View, type StyleProp, type ViewStyle } from "react-na
 import { formatPrimeDuration } from "@/domain/activities/durationFormat";
 import { seriesRowsOf, type ExecutionParametersInput } from "@/domain/activities/ExecutionParameters";
 import { strings } from "@/shared/i18n";
+import { formatReadableDistance } from "@/shared/i18n/format";
 import { colors, spacing } from "@/shared/ui/tokens";
 
 /**
@@ -14,7 +15,11 @@ import { colors, spacing } from "@/shared/ui/tokens";
 export function exerciseSeriesLabels(parameters: ExecutionParametersInput): readonly string[] {
   const t = strings.screens.composition.seriesStrip;
   return seriesRowsOf(parameters).map((row) => {
-    if (row.target.kind === "NUMBER") return parameters.mode === "DURATION" ? formatPrimeDuration(row.target.value) : String(row.target.value);
+    if (row.target.kind === "NUMBER") {
+      // Changement validé par Hermann le 08/12/2026 : frise dans l'unité la plus lisible du système du Profil.
+      if (parameters.mode === "DISTANCE" && parameters.distance !== undefined) return formatReadableDistance(row.target.value);
+      return parameters.mode === "DURATION" ? formatPrimeDuration(row.target.value) : String(row.target.value);
+    }
     if (row.target.kind === "FAILURE") return t.failure;
     return t.unset;
   });

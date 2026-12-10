@@ -655,7 +655,8 @@ describe("strings — PRE-3", () => {
     const pre3 = strings.executionParameters;
     expect(pre3.sheet.title).toBe("Paramètres d’exécution");
     // PRE-4 (story 1.1, AC22) : deux Modes seulement ; « à l’échec » reste le texte d’une Cible.
-    expect(pre3.sheet.modes).toEqual({ DURATION: "Durée", REPETITIONS: "Répétitions" });
+    // Lot 1 Distance / GPS (D-656) : troisième Mode. [Deux Modes — complété le 07/12/2026.]
+    expect(pre3.sheet.modes).toEqual({ DURATION: "Durée", REPETITIONS: "Répétitions", DISTANCE: "Distance" });
     expect(pre3.sheet.failureTarget).toBe("à l’échec");
     // PRE-5 story 2.5 (AC5) : libellés anatomiques `sideModes` retirés (voir « strings — PRE-5 story 2.5 »).
     // PRE-9 (ordre de Hermann du 01/11/2026, point 5) : libellé accessible de BY_SIDE remplacé.
@@ -681,7 +682,8 @@ describe("strings — PRE-3", () => {
 
 describe("strings — PRE-4 story 1.1", () => {
   it("PRE4-1.1/AC22 — liste des Modes à deux entrées, ordre Durée puis Répétitions ; « à l’échec » reste le texte d’une Cible ; résumé tout échec « à l’échec » (Q24)", () => {
-    expect(Object.keys(strings.executionParameters.sheet.modes)).toEqual(["DURATION", "REPETITIONS"]);
+    // Lot 1 Distance / GPS (D-656) : troisième Mode. [Deux entrées — complété le 07/12/2026.]
+    expect(Object.keys(strings.executionParameters.sheet.modes)).toEqual(["DURATION", "REPETITIONS", "DISTANCE"]);
     expect(Object.values(strings.executionParameters.sheet.modes)).not.toContain("À l’échec");
     expect(strings.executionParameters.sheet.failureTarget).toBe("à l’échec");
     expect(Object.keys(strings.screens.exercise.executionMode)).not.toContain("toFailure");

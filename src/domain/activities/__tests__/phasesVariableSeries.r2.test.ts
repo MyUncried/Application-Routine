@@ -93,7 +93,7 @@ describe("PRE-7 R-2 — domaine : phases et séries variables (D-446, complémen
   it("aller-retour canonique v5, résolu v5 et Catalogue v5 pour des variables à phases ; charges et pauses variables conservées", () => {
     for (const parameters of [durationVariable(), repetitionVariable()]) {
       const canonical = serializeExecutionParameters(parameters);
-      expect(JSON.parse(canonical).version).toBe(5);
+      expect(JSON.parse(canonical).version).toBe(6);
       expect(readExecutionParameters(canonical)).toEqual(parameters);
 
       const resolved = serializeResolvedExecutionParameters(parameters);

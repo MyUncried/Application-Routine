@@ -203,7 +203,7 @@ describe("PRE4-3.6 — ± des cellules du tableau et de la Cible commune : `step
     hold.advance(500);
     expect(hold.values.slice(0, 2)).toEqual([11, 12]);
     hold.advance(30_000);
-    expect(hold.values[hold.values.length - 1]).toBe(100);
+    expect(hold.values[hold.values.length - 1]).toBe(999);
     expect(hold.values.every((value, index) => index === 0 || value >= hold.values[index - 1]!)).toBe(true);
     hold.repeater.stop();
   });

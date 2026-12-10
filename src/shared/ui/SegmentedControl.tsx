@@ -14,6 +14,7 @@ import { KodjoIcon } from "@/shared/ui/KodjoIcon";
 import { UNSELECTED_OPACITY } from "@/shared/ui/opacity";
 import { toVerifyColors } from "@/shared/ui/toVerifyColors";
 import { colors, dimensions, fixedRadii, type } from "@/shared/ui/tokens";
+import { valueFieldColors } from "@/shared/ui/valueField";
 import { MOTION_MOVE_MS } from "@/shared/ui/motion";
 import { FadeView } from "@/shared/ui/Fade";
 
@@ -760,10 +761,10 @@ const styles = StyleSheet.create({
     borderRadius: INLINE_OPTION_RADIUS,
   },
   inlineInvalidSurface: {
-    backgroundColor: colors.dangerSurface,
+    backgroundColor: valueFieldColors.toComplete,
   },
   inlineToVerifySurface: {
-    backgroundColor: toVerifyColors.surface,
+    backgroundColor: valueFieldColors.toVerify,
   },
   inlineContent: {
     flexDirection: "row",

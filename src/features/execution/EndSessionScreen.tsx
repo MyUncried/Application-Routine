@@ -1,14 +1,38 @@
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { Image } from "expo-image";
 import { KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from "react-native";
 import Svg, { Circle, Path, Rect } from "react-native-svg";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
+import {
+  DISTANCE_UNIT_SYSTEMS,
+  distanceInputText,
+  parseDistanceInput,
+  readableUnit,
+  smallestUnit,
+  systemOfUnit,
+  toggledUnit,
+  type DistanceUnit,
+} from "@/domain/activities/distance";
+import { KeyboardAccessoryBar, KeyboardAccessoryContext } from "@/features/activities/KeyboardAccessoryBar";
+import { KeyboardField } from "@/features/activities/KeyboardField";
 import { AgendaStateIcon } from "@/features/planning/AgendaStatusIcon";
 import { strings } from "@/shared/i18n";
+import { decimalSeparator, formatDistanceValue } from "@/shared/i18n/format";
 import { PrimaryActionButton } from "@/shared/ui/PrimaryActionZone";
 
-import { END_STATE_STYLE, enteredValues, formatRealDuration, isEditableCell, SESSION_FEELINGS, type CapturedValue, type EndState, type SessionFeeling } from "./endSession";
+import {
+  END_STATE_STYLE,
+  enteredValueRows,
+  formatRealDuration,
+  isEditableCell,
+  SESSION_FEELINGS,
+  type CapturedValue,
+  type EditedDistance,
+  type EndState,
+  type EnteredRow,
+  type SessionFeeling,
+} from "./endSession";
 import { FeelingFace } from "./FeelingFace";
 import { EXEC_FONT } from "./executionFonts";
 import { PainScale } from "./PainScale";
@@ -42,8 +66,13 @@ import { FadeText, FadeView } from "@/shared/ui/Fade";
  * peuvent être modifiée, les autre ne sont affichées qu'en lecture ») : seule une série saisie dans une modale (Arrêt, Durée maximum,
  * fin de bloc ou de fenêtre) garde le champ blanc ; une série validée (Suivant, + Tour, Succès) montre la même valeur dans le cadre en
  * pointillés non modifiable des durées. [Toutes les répétitions modifiables — remplacé le 01/12/2026.]
+ * Demande de Hermann du 08/12/2026 (D-665, CE-UI-08, conception Distance § 9) : zone en liste, une ligne par valeur saisie (Exercice,
+ * Cycle, Série / Tour, Valeur saisie), répétitions et distances saisies à la main seulement (cases de mesure GPS incomplète comprises),
+ * dans le champ clavier partagé (`KeyboardField`) et sa barre (`KeyboardAccessoryBar`, bouton d'unité pour une distance). [Titre
+ * « Valeurs saisies » et colonnes S1, S2, S3 décrits ci-dessus — remplacés le 08/12/2026.]
  */
 const t = strings.execution.endSession;
+const distanceLabels = strings.executionParameters.sheet.distance;
 const WHITE_VEIL = "rgba(255, 255, 255, 0.5)";
 /** Fond opaque sous les voiles (recette du 01/12/2026, constat c) : aucun écran visible derrière. */
 const OPAQUE_BASE = "#FFFFFF";
@@ -61,6 +90,8 @@ export type EndSessionInput = {
    * les séries modifiées. Un champ vidé garde la valeur d'origine.
    */
   readonly repetitions: Readonly<Record<string, number>>;
+  /** Distances tapées (D-664), par série ; une case vidée ou mal saisie n'y figure pas (valeur d'origine gardée). */
+  readonly distances: Readonly<Record<string, EditedDistance>>;
 };
 
 export function EndSessionScreen({
@@ -107,10 +138,24 @@ export function EndSessionScreen({
   const [repetitions, setRepetitions] = useState<Readonly<Record<string, string>>>(() =>
     Object.fromEntries(values.flatMap((value) => value.cells.flatMap((cell) => (isEditableCell(cell) ? [[cell.seriesKey, String(cell.value)] as const] : [])))),
   );
-  // D-665 (Hermann, 07/12/2026) : seules les valeurs saisies à la main sont affichées (`enteredValues`) ; `values` reste la source de
-  // l'enregistrement (durées capturées conservées).
-  const shown = enteredValues(values);
-  const columnCount = Math.max(0, ...shown.map((value) => value.cells.length));
+  // D-665 (Hermann, 07/12/2026) : seules les valeurs saisies à la main sont affichées ; `values` reste la source de l'enregistrement
+  // (durées capturées conservées). Demande du 08/12/2026 : une ligne par valeur saisie (`enteredValueRows`).
+  const rows = enteredValueRows(values);
+  // Distances saisies (D-664) : texte du pavé décimal et unité de la case ; vide pour la case d'une mesure GPS incomplète.
+  const [distances, setDistances] = useState<Readonly<Record<string, { readonly text: string; readonly unit: DistanceUnit }>>>(() =>
+    Object.fromEntries(
+      rows.flatMap((row) => {
+        const distance = row.cell.distance ?? null;
+        if (row.kind !== "DISTANCE" || distance === null) return [];
+        const text = distance.origin === "GPS" ? "" : distanceInputText(distance.micrometres, distance.unit, decimalSeparator);
+        return [[row.key, { text, unit: distance.unit }] as const];
+      }),
+    ),
+  );
+  // Case en saisie et entrées natives, pour les chevrons ⌃ ⌄ et « Fermer » de la barre du clavier.
+  const [activeKey, setActiveKey] = useState<string | null>(null);
+  const [entryGeneration, setEntryGeneration] = useState(0);
+  const inputs = useRef<Record<string, TextInput | null>>({});
   const [photo, setPhoto] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
   const [failed, setFailed] = useState(false);
@@ -150,11 +195,152 @@ export function EndSessionScreen({
       ),
     );
 
+  // Distance lue dans son unité (RM-285) ; `null` : case vide ou saisie hors règles (décimales, bornes).
+  const parsedDistance = (key: string): EditedDistance | null => {
+    const draft = distances[key];
+    if (draft === undefined || draft.text === "") return null;
+    const parsed = parseDistanceInput(draft.text, draft.unit);
+    return parsed.ok ? { micrometres: parsed.micrometres, unit: draft.unit } : null;
+  };
+  // Une case vidée ou mal saisie garde la valeur d'origine (comme les répétitions) [interprétation, À CLARIFIER].
+  const editedDistances = (): Readonly<Record<string, EditedDistance>> =>
+    Object.fromEntries(Object.keys(distances).flatMap((key) => {
+      const parsed = parsedDistance(key);
+      return parsed === null ? [] : [[key, parsed] as const];
+    }));
+
+  // Barre du clavier partagée (`KeyboardAccessoryBar`, rattachée au clavier natif) : chevrons ⌃ ⌄ entre les cases, « Fermer » ; bouton
+  // d'unité pour une distance (toucher : autre unité du système de la case ; appui long : système métrique ou impérial — RM-285).
+  const keys = rows.map((row) => row.key);
+  const activeIndex = activeKey === null ? -1 : keys.indexOf(activeKey);
+  const activeRow = activeIndex < 0 ? null : rows[activeIndex]!;
+  const focusAt = (index: number) => {
+    const key = keys[index];
+    if (key !== undefined) inputs.current[key]?.focus();
+  };
+  const activeDistance = activeRow !== null && activeRow.kind === "DISTANCE" ? (distances[activeRow.key] ?? null) : null;
+  const updateDistance = (key: string, update: (draft: { readonly text: string; readonly unit: DistanceUnit }) => { readonly text: string; readonly unit: DistanceUnit }) =>
+    setDistances((current) => (current[key] === undefined ? current : { ...current, [key]: update(current[key]) }));
+  const keyboardAccessory = {
+    withText: false,
+    bar: (
+      <KeyboardAccessoryBar
+        attached
+        reduceMotion
+        canPrevious={activeIndex > 0}
+        canNext={activeIndex >= 0 && activeIndex < keys.length - 1}
+        onPrevious={() => focusAt(activeIndex - 1)}
+        onNext={() => focusAt(activeIndex + 1)}
+        onClose={() => {
+          if (activeKey !== null) inputs.current[activeKey]?.blur();
+        }}
+        distanceUnit={
+          activeRow === null || activeDistance === null
+            ? null
+            : {
+                label: activeDistance.unit,
+                accessibilityLabel: distanceLabels.unitSpoken.replace("{unit}", activeDistance.unit),
+                // Recette du 08/12/2026 (Hermann, autres remarques, a : « la valeur doit être convertie dans l'unité choisie ») : la longueur
+                // tapée est convertie. [« Le nombre tapé garde sa valeur avec la nouvelle unité » (conception Distance § 3) — remplacé.]
+                onPress: () => {
+                  updateDistance(activeRow.key, (draft) => {
+                    const unit = toggledUnit(systemOfUnit(draft.unit), draft.unit);
+                    const parsed = draft.text === "" ? null : parseDistanceInput(draft.text, draft.unit);
+                    if (parsed === null || !parsed.ok) return { ...draft, unit };
+                    return { text: distanceInputText(parsed.micrometres, unit, decimalSeparator), unit };
+                  });
+                  setEntryGeneration((generation) => generation + 1);
+                },
+                // Appui long : la longueur tapée est convertie dans l'unité la plus lisible du système choisi (comme la modale).
+                systems: DISTANCE_UNIT_SYSTEMS.map((system) => ({
+                  key: system,
+                  label: distanceLabels.systems[system],
+                  selected: systemOfUnit(activeDistance.unit) === system,
+                  onSelect: () => {
+                    updateDistance(activeRow.key, (draft) => {
+                      if (systemOfUnit(draft.unit) === system) return draft;
+                      const parsed = draft.text === "" ? null : parseDistanceInput(draft.text, draft.unit);
+                      if (parsed === null || !parsed.ok) return { ...draft, unit: smallestUnit(system) };
+                      const unit = readableUnit(parsed.micrometres, system);
+                      return { text: distanceInputText(parsed.micrometres, unit, decimalSeparator), unit };
+                    });
+                    setEntryGeneration((generation) => generation + 1);
+                  },
+                })),
+              }
+        }
+      />
+    ),
+  };
+
+  // Case « Valeur saisie » : champ clavier partagé (`KeyboardField`) — pavé numérique (répétitions) ou décimal (distance) ; la valeur est
+  // affichée avec son unité (« 10 rép. », « 400 m », « 2,45 km »).
+  const valueField = (row: EnteredRow) => {
+    const common = {
+      active: activeKey === row.key,
+      onFocus: () => setActiveKey(row.key),
+      onBlur: () => setActiveKey((current) => (current === row.key ? null : current)),
+      inputRef: (input: TextInput | null) => {
+        inputs.current[row.key] = input;
+      },
+      entryGeneration,
+      style: styles.valueCell,
+      valueStyle: styles.valueText,
+    };
+    if (row.kind === "DISTANCE") {
+      const draft = distances[row.key] ?? { text: "", unit: row.cell.distance?.unit ?? "m" };
+      const original = row.cell.distance ?? null;
+      const parsed = parsedDistance(row.key);
+      const invalid = draft.text !== "" && parsed === null;
+      const display =
+        parsed !== null
+          ? formatDistanceValue(parsed.micrometres, parsed.unit)
+          : invalid
+            ? `${draft.text} ${draft.unit}`
+            : original === null || original.origin === "GPS"
+              ? ""
+              : formatDistanceValue(original.micrometres, original.unit);
+      return (
+        <KeyboardField
+          {...common}
+          mode="cellDecimal"
+          displayValue={display}
+          spokenDisplayValue={display === "" ? t.distanceToEnter : display}
+          editText={draft.text}
+          invalid={invalid}
+          onChangeText={(text) => updateDistance(row.key, (current) => ({ ...current, text }))}
+          accessibilityLabel={t.distanceAt(row.name, row.step)}
+          testID={`end-session-distance-${row.key}`}
+        />
+      );
+    }
+    const text = repetitions[row.key] ?? "";
+    const shownValue = text === "" ? row.cell.value : Number(text);
+    return (
+      <KeyboardField
+        {...common}
+        mode="cellInteger"
+        displayValue={shownValue === null ? "" : t.repetitionsValue(shownValue)}
+        editText={text}
+        onChangeText={(next) => setRepetitions((current) => ({ ...current, [row.key]: next }))}
+        accessibilityLabel={t.repetitionsAt(row.name, row.step)}
+        testID={`end-session-reps-${row.key}`}
+      />
+    );
+  };
+
   const save = () => {
     if (!ready || feeling === null) return;
     setSaving(true);
     setFailed(false);
-    onSave({ feeling, comment: comment.trim() === "" ? null : comment, painAfter: painOption ? pain : null, photoUri: photo, repetitions: editedRepetitions() }).then(
+    onSave({
+      feeling,
+      comment: comment.trim() === "" ? null : comment,
+      painAfter: painOption ? pain : null,
+      photoUri: photo,
+      repetitions: editedRepetitions(),
+      distances: editedDistances(),
+    }).then(
       () => setSaving(false),
       () => {
         setSaving(false);
@@ -205,76 +391,45 @@ export function EndSessionScreen({
               </View>
             </View>
             <View style={styles.separator} />
-            {/* Valeurs saisies — D-665 (07/12/2026) : absente (titre et séparateur compris) sans aucune valeur saisie à la main. */}
-            {shown.length > 0 ? (
+            {/* Valeurs saisies — D-665 (07/12/2026) : absente (titres, lignes et séparateur compris) sans aucune valeur saisie à la main. */}
+            {rows.length > 0 ? (
               <>
-                {/* Valeurs par série (Figma `13461:27870`) : noms à gauche ; colonnes S1, S2, S3… et leurs libellés dans un seul défilement
-                    horizontal natif (trois colonnes visibles). */}
-                <View style={styles.valuesGrid} testID="end-session-values">
-                  <View style={styles.valuesNames}>
-                    <View style={styles.valuesHeader}>
-                      <Text style={[styles.heading, styles.valuesHeading]}>{t.values}</Text>
+                {/* Demande de Hermann du 08/12/2026 (D-665, CE-UI-08 ; Figma « P-Synthèse de séance — Terminée — Valeurs par série », pour
+                    tous les états de fin) : plus de titre « Valeurs saisies » ni de colonnes S1 / S2 / S3 ; une ligne de titres de colonnes
+                    (Exercice sans titre, « Cycle », « Série / Tour », « Valeur saisie », centrés au-dessus de leur colonne), puis une ligne
+                    par valeur saisie, dans l'ordre d'exécution. Bloc centré entre les deux séparateurs (marges égales) ; sa hauteur suit le
+                    nombre de lignes. [Titre « Valeurs saisies », une ligne par exercice et une colonne par série S1, S2, S3 en défilement
+                    horizontal (Figma `13461:27870`, 27/11/2026) — remplacé le 08/12/2026.] */}
+                <KeyboardAccessoryContext.Provider value={keyboardAccessory}>
+                  <View style={styles.valuesList} testID="end-session-values">
+                    <View style={styles.valuesHeaderRow} testID="end-session-values-header">
+                      <View style={styles.nameColumn} />
+                      <Text style={[styles.columnLabel, styles.cycleColumn]} testID="end-session-column-cycle">
+                        {t.columnCycle}
+                      </Text>
+                      <Text style={[styles.columnLabel, styles.stepColumn]} testID="end-session-column-step">
+                        {t.columnStep}
+                      </Text>
+                      <Text style={[styles.columnLabel, styles.valueColumn]} testID="end-session-column-value">
+                        {t.columnValue}
+                      </Text>
                     </View>
-                    {shown.map((value) => (
-                      <View key={value.exerciseId} style={styles.valueRow} testID={`end-session-value-${value.exerciseId}`}>
-                        <Text style={styles.valueName} numberOfLines={2} ellipsizeMode="tail">
-                          {value.name}
+                    {rows.map((row) => (
+                      <View key={row.key} style={styles.valueRow} testID={`end-session-row-${row.key}`}>
+                        <Text style={[styles.valueName, styles.nameColumn]} testID={`end-session-name-${row.key}`}>
+                          {row.exerciseLabel ?? ""}
                         </Text>
+                        <Text style={[styles.valueLabel, styles.cycleColumn]} testID={`end-session-cycle-${row.key}`}>
+                          {row.cycleLabel ?? ""}
+                        </Text>
+                        <Text style={[styles.valueLabel, styles.stepColumn]} testID={`end-session-step-${row.key}`}>
+                          {row.stepLabel ?? ""}
+                        </Text>
+                        <View style={styles.valueColumn}>{valueField(row)}</View>
                       </View>
                     ))}
                   </View>
-                  <ScrollView horizontal style={styles.valuesScroll} showsHorizontalScrollIndicator={false} bounces={false} testID="end-session-values-scroll">
-                    <View>
-                      <View style={[styles.valuesHeader, styles.valuesColumns]}>
-                        {Array.from({ length: columnCount }, (_, column) => (
-                          <Text key={column} style={styles.columnLabel} testID={`end-session-column-${column + 1}`}>
-                            {t.seriesColumn(column + 1)}
-                          </Text>
-                        ))}
-                      </View>
-                      {shown.map((value) => (
-                        <View key={value.exerciseId} style={[styles.valueRow, styles.valuesColumns]}>
-                          {value.cells.map((cell, column) =>
-                            cell.value === null ? (
-                              <View key={cell.seriesKey} style={styles.valueCell} testID={`end-session-cell-empty-${cell.seriesKey}`} />
-                            ) : cell.mode === "REPETITIONS" && !isEditableCell(cell) ? (
-                              // Recette du 01/12/2026 (constat h) : série validée — même valeur, cadre en pointillés, aucune saisie.
-                              <View
-                                key={cell.seriesKey}
-                                style={[styles.valueCell, styles.valueFixed]}
-                                accessible
-                                accessibilityLabel={t.repetitionsFixedOf(value.name, column + 1, cell.value)}
-                                testID={`end-session-fixed-${cell.seriesKey}`}
-                              >
-                                <Text style={styles.valueFixedText}>{String(cell.value)}</Text>
-                              </View>
-                            ) : cell.mode === "REPETITIONS" ? (
-                              <TextInput
-                                key={cell.seriesKey}
-                                value={repetitions[cell.seriesKey] ?? ""}
-                                onChangeText={(text) => setRepetitions((current) => ({ ...current, [cell.seriesKey]: text.replace(/[^0-9]/g, "") }))}
-                                keyboardType="number-pad"
-                                accessibilityLabel={t.repetitionsOf(value.name, column + 1)}
-                                style={[styles.valueCell, styles.valueEditable, styles.valueInput]}
-                                testID={`end-session-reps-${cell.seriesKey}`}
-                              />
-                            ) : (
-                              <View
-                                key={cell.seriesKey}
-                                style={[styles.valueCell, styles.valueFixed]}
-                                accessible
-                                accessibilityLabel={t.durationOf(value.name, column + 1, formatRealDuration(cell.value))}
-                                testID={`end-session-duration-${cell.seriesKey}`}
-                              >
-                                <Text style={styles.valueFixedText}>{formatRealDuration(cell.value)}</Text>
-                              </View>
-                            ),
-                          )}
-                        </View>
-                      ))}
-                    </View>
-                  </ScrollView>
-                </View>
+                </KeyboardAccessoryContext.Provider>
                 <View style={styles.separator} />
               </>
             ) : null}
@@ -312,6 +467,9 @@ export function EndSessionScreen({
               <TextInput
                 value={comment}
                 onChangeText={setComment}
+                // Recette iPhone du 09/12/2026 (cahier, d578-commentaire, Hermann : « Au delà de 200 caratères il faut bloquer la saisie. ») : saisie bloquée à
+                // 200 caractères. [Saisie libre, message et Enregistrer grisé au-delà — remplacé.]
+                maxLength={COMMENT_MAX}
                 placeholder={t.commentPlaceholder}
                 placeholderTextColor="#7A7F7D"
                 multiline
@@ -404,20 +562,21 @@ const styles = StyleSheet.create({
   metricLabel: { ...EXEC_FONT.regular, fontSize: 11, letterSpacing: 0.3, color: "rgba(255, 255, 255, 0.85)", marginTop: 2 },
   separator: { height: 1, backgroundColor: SEPARATOR, marginHorizontal: 12, marginVertical: 16 },
   heading: { fontSize: 18, lineHeight: 22, ...EXEC_FONT.bold, color: "#FFFFFF", marginTop: 8, marginBottom: 14 },
-  valuesGrid: { flexDirection: "row" },
-  valuesNames: { flex: 1, marginRight: 8 },
-  valuesHeader: { height: 30, justifyContent: "center" },
-  valuesHeading: { marginTop: 0, marginBottom: 0 },
-  valuesScroll: { width: 3 * 68 + 2 * 6, flexGrow: 0 },
-  valuesColumns: { flexDirection: "row", gap: 6, alignItems: "center" },
-  columnLabel: { ...EXEC_FONT.regular, width: 68, fontSize: 13, color: "rgba(255, 255, 255, 0.85)", textAlign: "center" },
-  valueCell: { width: 68, height: 34, borderRadius: 10, alignItems: "center", justifyContent: "center" },
-  valueRow: { height: 44, justifyContent: "center" },
+  // Demande de Hermann du 08/12/2026 — relevé Figma « P-Synthèse de séance — Terminée — Valeurs par série » (liste de 354 de large) :
+  // titres de colonnes (texte 14 de haut) puis 12 d'écart ; lignes espacées de 4 ; colonnes centrées à 176,5 (Cycle) et 234,5
+  // (Série / Tour) ; case « Valeur saisie » de 68 × 24 alignée à droite. [Grille S1 / S2 / S3 (cases 68 × 34) — remplacée le 08/12/2026.]
+  valuesList: { gap: 4 },
+  valuesHeaderRow: { flexDirection: "row", alignItems: "flex-end", marginBottom: 8 },
+  valueRow: { flexDirection: "row", alignItems: "center", minHeight: 24 },
+  nameColumn: { flex: 1 },
+  cycleColumn: { width: 46, marginRight: 4, textAlign: "center" },
+  stepColumn: { width: 63, marginRight: 19, textAlign: "center" },
+  valueColumn: { width: 68, alignItems: "center", textAlign: "center" },
+  columnLabel: { ...EXEC_FONT.regular, fontSize: 12, lineHeight: 14, color: "rgba(255, 255, 255, 0.85)" },
   valueName: { ...EXEC_FONT.regular, fontSize: 16, lineHeight: 19, color: "#FFFFFF" },
-  valueEditable: { backgroundColor: "#FFFFFF" },
-  valueInput: { padding: 0, fontSize: 14, ...EXEC_FONT.bold, color: "#1C1C1E", textAlign: "center" },
-  valueFixed: { borderWidth: 1.5, borderStyle: "dashed", borderColor: "rgba(255, 255, 255, 0.85)" },
-  valueFixedText: { fontSize: 14, ...EXEC_FONT.bold, color: "#FFFFFF", fontVariant: ["tabular-nums"] },
+  valueLabel: { ...EXEC_FONT.regular, fontSize: 14, lineHeight: 16, color: "#FFFFFF" },
+  valueCell: { width: 68, height: 24, borderRadius: 8, backgroundColor: "#FFFFFF", alignItems: "center", justifyContent: "center" },
+  valueText: { fontSize: 14, ...EXEC_FONT.bold, color: "#1C1C1E", textAlign: "center", fontVariant: ["tabular-nums"] },
   faces: { flexDirection: "row", justifyContent: "space-between", marginBottom: 8 },
   face: { width: 62, height: 46, borderRadius: 12, backgroundColor: "rgba(255, 255, 255, 0.92)", alignItems: "center", justifyContent: "center", borderWidth: 3, borderColor: "transparent" },
   faceSelected: { backgroundColor: "#FFFFFF", transform: [{ scale: 1.08 }], boxShadow: "0px 3px 6px rgba(0, 0, 0, 0.35)" },

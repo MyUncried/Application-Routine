@@ -190,7 +190,10 @@ beforeEach(() => {
 });
 
 describe("Recette du 04/12/2026 — carte coupée au lâcher : le bloc déplacé n'est pas remonté", () => {
-  it("Circuit déposé avant e0 : même bloc (aucun démontage), e0 aussi", async () => {
+  // [Remplacé le 10/12/2026 — e4-deplacement@v5 : « même bloc (aucun démontage), e0 aussi ». Un Circuit replié et ses voisines
+  // dont le rang change sont remontés au lâcher (voir `CompositionScreen.lacherVoisines0712`) ; seule une carte de format encore
+  // dépliée au lâcher garderait son instance (`expandedFormatKey` ; la carte saisie se replie à la saisie, réponse A du 04/12).]
+  it("Circuit replié déposé avant e0 : déposé, bloc et e0 remontés (e4-deplacement@v5)", async () => {
     await renderComposition(twoCircuitsDraft());
     measureTwoCircuits();
     const circuitBefore = screen.getByTestId("composition-layout-circuit-cb", hidden);
@@ -200,8 +203,8 @@ describe("Recette du 04/12/2026 — carte coupée au lâcher : le bloc déplacé
     await act(async () => undefined);
     expect(shape(probe.draft)).toBe("cb[b1] e0 ca[a1,a2] e9");
     // Identité de l'instance rendue (un remontage en crée une autre ; l'ancienne n'a plus de nœud).
-    expect(screen.getByTestId("composition-layout-circuit-cb", hidden) === circuitBefore).toBe(true);
-    expect(screen.getByTestId("composition-layout-exercise-e0", hidden) === exerciseBefore).toBe(true);
+    expect(screen.getByTestId("composition-layout-circuit-cb", hidden) === circuitBefore).toBe(false);
+    expect(screen.getByTestId("composition-layout-exercise-e0", hidden) === exerciseBefore).toBe(false);
   });
 });
 

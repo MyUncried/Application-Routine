@@ -49,6 +49,7 @@ import { applyMigration045 } from "./migrations/migration045";
 import { applyMigration046 } from "./migrations/migration046";
 import { applyMigration047 } from "./migrations/migration047";
 import { applyMigration048 } from "./migrations/migration048";
+import { applyMigration049 } from "./migrations/migration049";
 import { backupDatabase } from "./backupDatabase";
 import { repairOrphanRows, SESSION_TREE_TABLES } from "./repairOrphanRows";
 
@@ -114,7 +115,8 @@ export async function migrateDatabase(
 
   // Lot « Format objet », étape 2 (02/12/2026) : copie contrôlée du fichier de base avant la migration 046 (séances transformées en
   // Formats) ; un échec lève une erreur et aucune migration n'est appliquée (`backupDatabase`). Base en mémoire : sans objet.
-  if (currentVersion >= 1 && currentVersion < 46 && targetVersion >= 46) {
+  // Lot 1 Distance (07/12/2026) : même copie avant la migration 049 (reconstruction de la table des exercices).
+  if (currentVersion >= 1 && ((currentVersion < 46 && targetVersion >= 46) || (currentVersion < 49 && targetVersion >= 49))) {
     await backupDatabase(database, currentVersion, now);
   }
 
@@ -475,6 +477,11 @@ export async function migrateDatabase(
     if (pending(47)) {
       await applyMigration048(transaction);
       version = 48;
+    }
+
+    if (pending(48)) {
+      await applyMigration049(transaction);
+      version = 49;
     }
 
     if (version !== targetVersion) {

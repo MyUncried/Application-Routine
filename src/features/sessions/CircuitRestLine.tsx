@@ -24,6 +24,8 @@ const CIRCUIT_REST_STROKE = 1.33;
 const CIRCUIT_REST_ICON = 11;
 /** Hauteur de la rangée : celle d'une borne (24, contenu centré). */
 const CIRCUIT_REST_ROW_HEIGHT = 24;
+/** Retrait de droite de la pastille : alignée sur les cadres de valeurs des paramètres des mouvements (recette du 08/12/2026). */
+export const CIRCUIT_REST_TRAILING_INSET = spacing[8];
 /** Cible tactile portée à 44 (marges négatives compensées, comme `BoundaryStep`). */
 const TOUCH_EXTENT = (44 - CIRCUIT_REST_ROW_HEIGHT) / 2;
 
@@ -85,6 +87,10 @@ const styles = StyleSheet.create({
     alignItems: "center",
     height: CIRCUIT_REST_ROW_HEIGHT + 2 * TOUCH_EXTENT,
     marginVertical: -TOUCH_EXTENT,
+    // Recette iPhone du 08/12/2026 (Hermann : « Champ "Repos entre les tours" : il doit être aligné à droite avec les autres cadres de
+    // valeurs des paramètres du mouvement ») : cadres de valeurs des paramètres à 12 du bord de la carte ; la rangée, dans la colonne,
+    // est à 4 en deçà de ce bord (débord des cartes, `CARD_OUTSET`) — retrait de 8. [Pastille au bord de la colonne — remplacé.]
+    paddingRight: CIRCUIT_REST_TRAILING_INSET,
   },
   ring: {
     position: "absolute",

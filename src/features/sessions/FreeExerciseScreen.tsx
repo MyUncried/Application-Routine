@@ -22,7 +22,8 @@ import {
   handFreeExerciseToComposition,
   takeMovementHandedToFreeExercise,
 } from "@/features/sessions/movementExercises";
-import { DOMAIN_DEFAULTS, profileDefaultsOf } from "@/features/sessions/useMovementExerciseIntake";
+import { DOMAIN_DEFAULTS, GPS_NOTICE_DURATION_MS, profileDefaultsOf } from "@/features/sessions/useMovementExerciseIntake";
+import { TransientNotification } from "@/shared/ui/TransientNotification";
 import { strings } from "@/shared/i18n";
 import { CommandCircle, FilterCommand } from "@/shared/ui/CatalogueCommands";
 import { KodjoIcon } from "@/shared/ui/KodjoIcon";
@@ -55,6 +56,8 @@ export function FreeExerciseScreen({ onClose, onDone }: { readonly onClose: () =
   const tCatalogue = strings.screens.movement.catalogue;
 
   const [defaults, setDefaults] = useState(DOMAIN_DEFAULTS);
+  // Lot 1 Distance / GPS (D-658) : message temporaire de la bascule GPS.
+  const [gpsNotice, setGpsNotice] = useState<string | null>(null);
   useEffect(() => {
     let cancelled = false;
     if (profileService === null || profileService === undefined) return undefined;
@@ -200,6 +203,8 @@ export function FreeExerciseScreen({ onClose, onDone }: { readonly onClose: () =
             },
           }}
           freeFormat
+          // Lot 1 Distance / GPS (D-656 à D-659) : option Distance et mesure du résultat de l'exercice libre.
+          distance={{ unitSystem: defaults.distanceUnitSystem, onNotice: setGpsNotice }}
           freeMovement={{
             movement: page.movement,
             levelRank: page.levelRank,
@@ -220,6 +225,9 @@ export function FreeExerciseScreen({ onClose, onDone }: { readonly onClose: () =
           // Recette du 30/11/2026 (constat a) : croix de la page — ferme l'exercice libre sans l'ajouter. [Retour au choix — remplacé.]
           onCancel={onClose}
         />
+        <View pointerEvents="box-none" style={styles.gpsNoticeAnchor}>
+          <TransientNotification message={gpsNotice} onDismiss={() => setGpsNotice(null)} durationMs={GPS_NOTICE_DURATION_MS} testID="free-exercise-gps-notice" />
+        </View>
       </View>
     );
   }
@@ -462,6 +470,14 @@ const VALUE_COLOR = "#0508E5";
 const SEARCH_PLACEHOLDER = "#B4B8C2";
 
 const styles = StyleSheet.create({
+  // Lot 1 Distance / GPS : message temporaire au-dessus de l'action finale de la page (Figma `13885:25006` : marges 24, bas à 84).
+  gpsNoticeAnchor: {
+    position: "absolute",
+    left: 24,
+    right: 24,
+    bottom: 96,
+    height: 48,
+  },
   root: { flex: 1, backgroundColor: "#FFFFFF", overflow: "hidden" },
   // Recette du 26/11/2026 (soir) : premier enfant natif sans ScrollView (voir le rendu) ; aucune place dans la mise en page.
   sheetScrollGuard: { height: 0 },

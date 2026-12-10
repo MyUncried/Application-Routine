@@ -56,7 +56,7 @@ const remove = (n: number) => `${row(n)}-remove`;
 
 function params(target: SeriesTarget = numberTarget(9), overrides: Partial<ExecutionParametersInput> = {}): ExecutionParametersInput {
   return {
-    version: 5,
+    version: 6,
     mode: "DURATION",
     series: { kind: "UNIFORM", count: 3, target, pauseSeconds: 15, loadKg: 0, workPhases: [] },
     sideMode: "UNILATERAL",
@@ -188,8 +188,8 @@ describe("ExecutionParametersSheet — PRE-5 story 2.8 : phases de l'exercice", 
     expect(phaseRows()).toHaveLength(2);
     // Q5 (arbitrage du 26/10/2026) : la Cible de série n'est plus copiée dans la première phase.
     expect([shownDuration(1), shownDuration(2)]).toEqual(["—", "—"]);
-    expect(styleOf(duration(2)).backgroundColor).toBe(colors.dangerSurface);
-    expect(styleOf(duration(1)).backgroundColor).toBe(colors.dangerSurface);
+    expect(styleOf(duration(2)).backgroundColor).toBe("#FFD6D3");
+    expect(styleOf(duration(1)).backgroundColor).toBe("#FFD6D3");
     expect(get(duration(2)).props.accessibilityValue).toEqual({ text: t.unsetSpoken });
     expect(get(TABLE)).toBeTruthy();
     expect(chevronIcon()).toEqual(UP);
@@ -283,7 +283,7 @@ describe("ExecutionParametersSheet — PRE-5 story 2.8 : phases de l'exercice", 
     expect(seriesDurationText()).toBe("9″");
     enterDuration(1, "");
     expect(shownDuration(1)).toBe("—");
-    expect(styleOf(duration(1)).backgroundColor).toBe(colors.dangerSurface);
+    expect(styleOf(duration(1)).backgroundColor).toBe("#FFD6D3");
     // PRE-7 (D-446, remplace A2.1) : D n'est plus forcée à renseigner quand une durée manque.
     expect(seriesDurationText()).toBe("9″");
     enterDuration(1, "9999");
@@ -291,7 +291,7 @@ describe("ExecutionParametersSheet — PRE-5 story 2.8 : phases de l'exercice", 
     // PRE-7 (D-448, point 6, remplace 0 → 1 s) : 0 s reste 0 s, cellule rouge.
     enterDuration(1, "0");
     expect(shownDuration(1)).toBe("0″");
-    expect(styleOf(duration(1)).backgroundColor).toBe(colors.dangerSurface);
+    expect(styleOf(duration(1)).backgroundColor).toBe("#FFD6D3");
     expect(seriesDurationText()).toBe("9″");
   });
 
@@ -334,16 +334,16 @@ describe("ExecutionParametersSheet — PRE-5 story 2.8 : phases de l'exercice", 
     expect([shownDuration(1), shownDuration(2)]).toEqual(["9″", "—"]);
     // La cause est visible sur la cellule « — » seule ; PRE-7 (D-446, remplace A2.1) : « Durée
     // d'une série » garde sa valeur (9 s), non marquée.
-    expect(styleOf(duration(2)).backgroundColor).toBe(colors.dangerSurface);
+    expect(styleOf(duration(2)).backgroundColor).toBe("#FFD6D3");
     expect(styleOf(duration(1)).backgroundColor).toBeUndefined();
     expect(seriesDurationText()).toBe("9″");
-    expect(styleOf("execution-sheet-target").backgroundColor).not.toBe(colors.dangerSurface);
+    expect(styleOf("execution-sheet-target").backgroundColor).not.toBe("#FFD6D3");
     expect(seriesDurationPill().props.accessibilityHint).toBeUndefined();
   });
 
   it("PRE7-A1.1 (D-438) — phase relue à 0″ : cellule marquée comme « — », ✓ indisponible (une saisie de 0 donne 1″)", () => {
     renderSheet(withPhases([["A", 6], ["B", 0]]));
-    expect(styleOf(duration(2)).backgroundColor).toBe(colors.dangerSurface);
+    expect(styleOf(duration(2)).backgroundColor).toBe("#FFD6D3");
     expect(styleOf(duration(1)).backgroundColor).toBeUndefined();
     expect(get("execution-sheet-validate").props.accessibilityState).toMatchObject({ disabled: true });
     // PRE-7 (D-446, remplace A2.1) : D ouverte telle que lue (6 s), non forcée à renseigner.
@@ -406,10 +406,10 @@ describe("ExecutionParametersSheet — PRE-5 story 2.8 : phases de l'exercice", 
     expect(get("execution-sheet-validate").props.accessibilityState).toMatchObject({ disabled: true });
     // D-446 (remplace la marque de la revue PRE-5 sur « Durée d'une série ») : la Cible, valide,
     // n'est pas marquée ; toutes les cellules de durée portent la marque et l'indice.
-    expect(styleOf("execution-sheet-target").backgroundColor).not.toBe(colors.dangerSurface);
+    expect(styleOf("execution-sheet-target").backgroundColor).not.toBe("#FFD6D3");
     expect(seriesDurationPill().props.accessibilityHint).toBeUndefined();
     for (const n of [1, 2]) {
-      expect(styleOf(duration(n)).backgroundColor).toBe(colors.dangerSurface);
+      expect(styleOf(duration(n)).backgroundColor).toBe("#FFD6D3");
       expect(get(duration(n)).props.accessibilityHint).toBe(t.invalidValueHint);
     }
   });
@@ -447,11 +447,11 @@ describe("ExecutionParametersSheet — PRE-5 story 2.8 : phases de l'exercice", 
     expect(get(label(1)).props.editable).toBe(false);
   });
 
-  it("PRE5-2.8/AC7 — deux phases à renseigner, Cible « — » : « Durée d’une série » « — » marquée (fond #FFF1F0, indice annoncé), ✓ indisponible", () => {
+  it("PRE5-2.8/AC7 — deux phases à renseigner, Cible « — » : « Durée d’une série » « — » marquée (fond #FFD6D3, indice annoncé), ✓ indisponible", () => {
     // [Activation par l'option Avec — remplacé le 26/11/2026 par D-608 (D-573 point 6 : phases définies dans la fiche du mouvement, nombre fixé, plus d'option Avec / Sans).]
     renderSheet(missingPhases(unsetTarget()));
     expect(seriesDurationText()).toBe("—");
-    expect(styleOf("execution-sheet-target").backgroundColor).toBe(colors.dangerSurface);
+    expect(styleOf("execution-sheet-target").backgroundColor).toBe("#FFD6D3");
     expect(seriesDurationPill().props.accessibilityHint).toBe(t.invalidHint);
     expect(get("execution-sheet-validate").props.accessibilityState).toMatchObject({ disabled: true });
   });
@@ -628,14 +628,14 @@ describe("PRE-9 — recette iPhone n° 2 du 31/10/2026, constat a ; contrôle cr
     // Contre-recette n° 3 (cr4-rouge) : déployé, le champ est déjà rouge — plus de fond violet.
     expect(get(TABLE)).toBeTruthy();
     expect(styleOf(FRAME)).toMatchObject({ borderWidth: 1, borderColor: colors.danger });
-    expect(styleOf(SURFACE).backgroundColor).toBe(colors.dangerSurface);
+    expect(styleOf(SURFACE).backgroundColor).toBe("#FFD6D3");
     expect(query(INDICATOR)).toBeNull();
     expect(styleOf(COUNT_TEXT).color).toBe(colors.primary);
     // Le cadre épouse l'option (pas la ligne) : il est dans le segmenté, pas sous la ligne.
     expect(get("execution-sheet-phases-control").findAll((node) => node.props.testID === FRAME).length).toBeGreaterThan(0);
     // La ligne « Phases de l'exercice » reste neutre (cr2-phases-rouge).
     expect(styleOf(SELECTION).borderColor).toBeUndefined();
-    expect(styleOf(SELECTION).backgroundColor).not.toBe(colors.dangerSurface);
+    expect(styleOf(SELECTION).backgroundColor).not.toBe("#FFD6D3");
     fireEvent.press(get(CHEVRON));
     expect(query(TABLE)).toBeNull();
     expect(styleOf(FRAME)).toMatchObject({ borderWidth: 1, borderColor: colors.danger });
@@ -684,12 +684,12 @@ describe("PRE-9 — recette iPhone n° 2 du 31/10/2026, constat e : phases « à
   it("contre-recette n° 3 (cr4-verifier) : durée reprise du Mouvement — seul le champ « n phases » est orange (cadre et fond, sans violet), déployé ou replié ; la ligne reste neutre ; sa cellule orange, les autres normales", () => {
     renderMarked(withPhases([["A", 6], ["B", 3]]), [2]);
     expect(styleOf(TO_VERIFY_FRAME)).toMatchObject({ borderWidth: 1, borderColor: toVerifyColors.border });
-    expect(styleOf(TO_VERIFY_SURFACE).backgroundColor).toBe(toVerifyColors.surface);
+    expect(styleOf(TO_VERIFY_SURFACE).backgroundColor).toBe("#FFE0C2");
     expect(query(INDICATOR)).toBeNull();
     expect(styleOf(SELECTION).borderColor).toBeUndefined();
-    expect(styleOf(SELECTION).backgroundColor).not.toBe(toVerifyColors.surface);
-    expect(styleOf(duration(2)).backgroundColor).toBe(toVerifyColors.surface);
-    expect(styleOf(duration(1)).backgroundColor).not.toBe(toVerifyColors.surface);
+    expect(styleOf(SELECTION).backgroundColor).not.toBe("#FFE0C2");
+    expect(styleOf(duration(2)).backgroundColor).toBe("#FFE0C2");
+    expect(styleOf(duration(1)).backgroundColor).not.toBe("#FFE0C2");
     fireEvent.press(get(CHEVRON));
     expect(query(TABLE)).toBeNull();
     expect(styleOf(TO_VERIFY_FRAME).borderColor).toBe(toVerifyColors.border);
@@ -703,8 +703,8 @@ describe("PRE-9 — recette iPhone n° 2 du 31/10/2026, constat e : phases « à
     expect(query(TO_VERIFY_FRAME)).toBeNull();
     expect(styleOf(`${WITH}-invalid-frame`).borderColor).toBe(colors.danger);
     expect(styleOf(SELECTION).borderColor).toBeUndefined();
-    expect(styleOf(duration(2)).backgroundColor).toBe(colors.dangerSurface);
-    expect(styleOf(duration(1)).backgroundColor).toBe(toVerifyColors.surface);
+    expect(styleOf(duration(2)).backgroundColor).toBe("#FFD6D3");
+    expect(styleOf(duration(1)).backgroundColor).toBe("#FFE0C2");
   });
 
   it("sans marque : aucun orange", () => {
@@ -713,7 +713,7 @@ describe("PRE-9 — recette iPhone n° 2 du 31/10/2026, constat e : phases « à
     expect(query(TO_VERIFY_FRAME)).toBeNull();
     expect(get(INDICATOR)).toBeTruthy();
     expect(styleOf(SELECTION).borderColor).toBeUndefined();
-    expect(styleOf(duration(1)).backgroundColor).not.toBe(toVerifyColors.surface);
+    expect(styleOf(duration(1)).backgroundColor).not.toBe("#FFE0C2");
   });
 });
 
@@ -805,14 +805,14 @@ describe("Hermann, 01/11/2026 — tableau des phases replié à l'ouverture s'il
     expect(get(TABLE)).toBeTruthy();
     expect(phaseRows()).toHaveLength(2);
     expect(chevronIcon()).toEqual(UP);
-    expect(styleOf(duration(2)).backgroundColor).toBe(colors.dangerSurface);
+    expect(styleOf(duration(2)).backgroundColor).toBe("#FFD6D3");
   });
 
   it("une durée « à vérifier » : tableau déployé, sa cellule orange ; une marque d'une phase absente ne déploie pas", () => {
     renderOpening(withPhases([["A", 6], ["B", 3]]), { phasesToVerify: [2] });
     expect(get(TABLE)).toBeTruthy();
     expect(chevronIcon()).toEqual(UP);
-    expect(styleOf(duration(2)).backgroundColor).toBe(toVerifyColors.surface);
+    expect(styleOf(duration(2)).backgroundColor).toBe("#FFE0C2");
     screen.unmount();
     renderOpening(withPhases([["A", 6], ["B", 3]]), { phasesToVerify: [9] });
     expect(query(TABLE)).toBeNull();
@@ -874,7 +874,7 @@ describe("ExecutionParametersSheet — durée de série et durée des phases (d�
     enterExecutionSheetValue("execution-sheet-target", 5);
     expect(buttonsOf(alert).map((button) => button.text)).toEqual(["Arrondir à 9″"]);
     expect(screen.queryByTestId("execution-sheet-phase-cycle-below")).toBeNull();
-    expect(styleOf("execution-sheet-target").backgroundColor).not.toBe(colors.dangerSurface);
+    expect(styleOf("execution-sheet-target").backgroundColor).not.toBe("#FFD6D3");
     choose(alert, 0);
     validate();
     expect(applied(onApply).series).toMatchObject({ target: numberTarget(9) });

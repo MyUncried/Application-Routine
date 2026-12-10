@@ -29,7 +29,7 @@ const validate = () => fireEvent.press(get("execution-sheet-validate"));
 
 function params(count: number, mode: ExecutionMode = "REPETITIONS", target = 10): ExecutionParametersInput {
   return {
-    version: 5,
+    version: 6,
     mode,
     series: { kind: "UNIFORM", count, target: numberTarget(target), pauseSeconds: 0, loadKg: 0, workPhases: [] },
     sideMode: "UNILATERAL",

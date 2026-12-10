@@ -8,7 +8,7 @@ import {
 } from "@expo/ui/swift-ui/modifiers";
 import * as Crypto from "expo-crypto";
 import { useFocusEffect, useLocalSearchParams, useNavigation, useRouter } from "expo-router";
-import { createContext, isValidElement, useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
+import { createContext, isValidElement, useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import {
   Alert,
   Keyboard,
@@ -90,6 +90,7 @@ import { formatModelName } from "@/features/sessions/carrierPresentation";
 import { ExecutionParametersSheet } from "@/features/activities/ExecutionParametersSheet";
 import { modelTimeline } from "@/domain/sessions/formatTimeline";
 // D-641 (03/12/2026) : illustration du Déroulé extraite sans changement de rendu, partagée avec la Composition.
+import { DrawerReveal } from "@/features/sessions/DrawerReveal";
 import { TimelineFrame } from "@/features/sessions/FormatTimelineFrame";
 import { emomIntervalsOf } from "@/domain/sessions/emomIntervals";
 import { circuitOfExercise, currentLayout } from "@/domain/sessions/layoutOperations";
@@ -129,7 +130,7 @@ import {
 import { FormatModelIllustration, formatModelColors, formatModelLightColor, formatModelTint } from "@/features/sessions/FormatsWindow";
 import { DimensionBlock, DimensionCell, DimensionText, ForTimeBlocks, FormatBlocks, SeriesBlock, type BlockRow, type RowKit, type SeriesAccess } from "@/features/sessions/ForTimeBlocks";
 import { markMovementsPinnedForSelection, withoutPinned } from "@/features/sessions/formatCatalogueSelection";
-import { exerciseOfMovement, inheritsCircuitSeriesCount, takeMovementsHandedToFormat, type MovementExerciseDefaults } from "@/features/sessions/movementExercises";
+import { exerciseOfMovement, inheritsCircuitSeriesCount, isExerciseParametersIncomplete, takeMovementsHandedToFormat, type MovementExerciseDefaults } from "@/features/sessions/movementExercises";
 import { useSessionDraft } from "@/features/sessions/SessionDraftContext";
 import { DOMAIN_DEFAULTS, profileDefaultsOf } from "@/features/sessions/useMovementExerciseIntake";
 import { strings } from "@/shared/i18n";
@@ -559,7 +560,38 @@ export function FormatModelScreen({ stage: initialStage, model: chosenModel, onC
   // D-642 (Hermann, 03/12/2026 ; Figma `13705:24401`) : déplié en place, toucher de nouveau le mouvement déployé le replie.
   const openParametersOf = (index: number) => setParametersOf((current) => (inline !== undefined && current === index ? null : index));
   // D-645 (03/12/2026) : contenu déployé sous la ligne du mouvement (feuille en place), déclaré plus bas (`parametersSheet`).
-  const inlineExpanded = (index: number): React.ReactNode | null => (parametersOf === index ? parametersSheet() : null);
+  // Recette iPhone du 08/12/2026 (Hermann : « La même animation doit être appliquée pour les mouvements suivants : Déploiement et repli
+  // des paramètres d'un mouvement […] » ; « Dans un format déplié, cliquer sur un mouvement pour faire apparaître ses paramètres, ou les
+  // cacher. ») : paramètres déployés en tiroir (`DrawerReveal`) ; un mouvement replié garde sa zone, en fermeture, jusqu'à la fin du
+  // mouvement (`closingParameters`). [Paramètres posés et retirés d'un coup — remplacé.]
+  const [seenParametersOf, setSeenParametersOf] = useState(parametersOf);
+  const [closingParameters, setClosingParameters] = useState<readonly number[]>([]);
+  if (seenParametersOf !== parametersOf) {
+    setSeenParametersOf(parametersOf);
+    const closed = seenParametersOf;
+    setClosingParameters((current) => [...current.filter((index) => index !== parametersOf && index !== closed), ...(closed !== null && closed !== parametersOf ? [closed] : [])]);
+  }
+  const inlineExpanded = (index: number): React.ReactNode | null =>
+    parametersOf === index || closingParameters.includes(index) ? (
+      <DrawerReveal
+        key={`parameters-${index}`}
+        open={parametersOf === index}
+        // Recette iPhone du 09/12/2026 (Hermann : « l'ouverture du tiroir d'une carte de mouvement ne marche plus correctement pour un
+        // format », vidéo `ScreenRecording_12-09-2026_13-35-25`) : les paramètres apparaissaient d'un coup (hauteur tenue hors du flux) ;
+        // ouverture dans le flux, comme les paramètres avancés (validée sur iPhone le 09/12). [Ouverture avec hauteur tenue — remplacée.]
+        flowOpening
+        onClosed={() => setClosingParameters((current) => current.filter((closing) => closing !== index))}
+        testID={`format-parameters-drawer-${index}`}
+      >
+        {parametersOf === index ? parametersSheet() : null}
+      </DrawerReveal>
+    ) : null;
+  /**
+   * Recette iPhone du 08/12/2026 (constat e, Hermann : « Tous les formats, ajout d'un ou plusieurs mouvements : à la validation de la
+   * sélection, le premier mouvement non complet doit être déplié sur la carte ») : après un ajout, déplié en place, le premier mouvement
+   * « à compléter » du Circuit (même règle que la carte, `isExerciseParametersIncomplete`) est déplié, dès que l'ajout est appliqué.
+   */
+  const expandFirstIncompleteRef = useRef(false);
   const sessionDraft = useSessionDraft();
   /**
    * Mise à jour consolidée du 04/11/2026 (§6 sexies) : « Modifier le format » — récapitulatif du Modèle d'origine
@@ -605,6 +637,24 @@ export function FormatModelScreen({ stage: initialStage, model: chosenModel, onC
   const model = modelDraft?.model ?? routeModel;
   const answers = useMemo(() => (fresh ? modelDraft?.answers : undefined) ?? initialAnswers(routeModel), [fresh, modelDraft, routeModel]);
   const movements = useMemo(() => (fresh ? modelDraft?.movements : undefined) ?? [], [fresh, modelDraft]);
+  /**
+   * Recette iPhone du 09/12/2026 au soir (r0912-deathby-decroissant, Hermann : « J'entre les valeurs dans le tableau, mais les champs
+   * correspondants du mouvement ne sont pas mis à jour. […] Ils sont supposés être identiques » ; « La valeur négative n'est jamais
+   * enregistrée ») : les paramètres déployés d'un mouvement lisaient le tableau une seule fois, à leur ouverture. Une valeur changée
+   * ensuite dans le tableau (Départ, ± / tour, Objectif, Pause…) ou dans les lignes du format n'y paraissait pas, et la retouche suivante
+   * des paramètres réécrivait le tableau avec leurs anciennes valeurs (incrément positif). Toute modification venue d'ailleurs que de ces
+   * paramètres les relit (`parametersRevision`) ; leurs propres modifications ne les relisent pas (saisie en cours conservée).
+   */
+  const [parametersCommits, setParametersCommits] = useState(0);
+  const [parametersRevision, setParametersRevision] = useState(0);
+  const parametersSignature = parametersOf === null ? null : JSON.stringify([parametersOf, movements[parametersOf]?.values ?? null, answers]);
+  const parametersSeenRef = useRef({ signature: parametersSignature, commits: parametersCommits });
+  useLayoutEffect(() => {
+    const seen = parametersSeenRef.current;
+    parametersSeenRef.current = { signature: parametersSignature, commits: parametersCommits };
+    if (seen.signature === parametersSignature || seen.commits !== parametersCommits) return;
+    if (seen.signature !== null && parametersSignature !== null) setParametersRevision((revision) => revision + 1);
+  }, [parametersSignature, parametersCommits]);
   // D-607 (Formats § 9.9) : le nom du Superset suit le nombre de mouvements choisis (Superset, Tri-set, Giant set).
   const modelName = formatModelName(model, movements.length);
   const colors = formatModelColors(model);
@@ -700,10 +750,11 @@ export function FormatModelScreen({ stage: initialStage, model: chosenModel, onC
         return [...current.filter((item) => item.buyOut !== true), ...mapped, ...outs];
       });
       for (const { movement } of entries) movementsById.current.set(movement.id, movement);
+      if (inline !== undefined && entries.length > 0) expandFirstIncompleteRef.current = true;
       // Recette n° 3 du 03/11/2026 : le choix d'un mouvement reste sur l'écran (plus de passage automatique
       // au récapitulatif) — « Valider ces paramètres » ou « Enregistrer dans la séance » (`validatesFirst`).
     },
-    [defaults, model, modelDraft, setMovements],
+    [defaults, inline, model, modelDraft, setMovements],
   );
   /**
    * « Modifier » (D-572) : les mouvements gardés (`kept`) conservent leurs valeurs ; les retirés disparaissent ; les nouveaux sont
@@ -1169,6 +1220,19 @@ export function FormatModelScreen({ stage: initialStage, model: chosenModel, onC
       // Structure pas encore constructible (réglage requis manquant) : appliquée à la modification suivante.
       console.warn("Format déplié : modification pas encore applicable.", error);
     }
+  });
+  // Constat e du 08/12/2026 (voir `expandFirstIncompleteRef`) : ajout appliqué au Circuit — premier mouvement à compléter déplié.
+  useEffect(() => {
+    if (!expandFirstIncompleteRef.current || inline === undefined) return;
+    const structure = sessionDraft.draft.structure;
+    const circuit = structure === undefined ? undefined : withNestedFormatCircuits(structureCircuits(structure)).find((item) => item.id === inline.circuitId);
+    if (circuit === undefined || circuit.exercises.length !== movements.length) return;
+    expandFirstIncompleteRef.current = false;
+    const index = circuit.exercises.findIndex((id) => {
+      const exercise = sessionDraft.draft.exercises.find((candidate) => candidate.id === id);
+      return exercise !== undefined && isExerciseParametersIncomplete(exercise);
+    });
+    if (index >= 0) setParametersOf(index);
   });
 
   // Recette n° 3 du 03/11/2026 (autres constats : « Enregistrer > Cela ouvre un écran de composition de
@@ -1720,7 +1784,8 @@ export function FormatModelScreen({ stage: initialStage, model: chosenModel, onC
   const unitsBar =
     deathByRow !== null && movements[deathByRow] !== undefined
       ? {
-          current: movements[deathByRow]!.values.mode ?? ("REPETITIONS" as const),
+          // Lot 1 Distance : la Distance n'entre pas dans le Death by avant le lot 5 (type seulement, valeur inchangée).
+          current: movements[deathByRow]!.values.mode === "DURATION" ? ("DURATION" as const) : ("REPETITIONS" as const),
           picking: unitPicking,
           allowed: ["REPETITIONS" as const, "DURATION" as const],
           onPick: (mode: "REPETITIONS" | "DURATION") => {
@@ -1740,7 +1805,7 @@ export function FormatModelScreen({ stage: initialStage, model: chosenModel, onC
       : unitRow === null || movements[unitRow] === undefined || model === "TABATA" || model === "INTERVALS_30_30" || model === "HIIT"
       ? null
       : {
-          current: movements[unitRow]!.values.mode ?? ("REPETITIONS" as const),
+          current: movements[unitRow]!.values.mode === "DURATION" ? ("DURATION" as const) : ("REPETITIONS" as const),
           // Ligne sans unité (EMOM, recette du 04/11/2026) : la barre propose d'abord Répétitions | Durée.
           picking: unitPicking || movements[unitRow]!.values.mode === undefined,
           allowed: allowedModes(model, movements, unitRow),
@@ -1755,8 +1820,30 @@ export function FormatModelScreen({ stage: initialStage, model: chosenModel, onC
   // Complément du 5 novembre 2026 (Hermann), §8 : « ± | Précédent | Suivant | Fermer » sur l'Incrément par tour AMRAP (incrément signé). [EMOM : incrément de
   // charge signé (Hermann, 04/11/2026) — remplacé : l'EMOM n'a plus d'incrément, §14.]
   const signRow = focusedCellKey !== null && focusedCellKey.kind === "inc" && model === "AMRAP" ? focusedCellKey.row : null;
+  // Recette iPhone du 09/12/2026 (Hermann, autres remarques b, arbitrage A) : « ± » sur l'incrément du Death by — case de chaque mouvement (`sinc`), ou réponse commune à un mouvement.
+  const deathBySign = (() => {
+    if (model !== "DEATH_BY" || focusedCell === null) return null;
+    const single = movements.length === 1;
+    if (single ? focusedCell !== answerFieldKey("increment") : focusedCellKey?.kind !== "sinc") return null;
+    const row = single ? 0 : focusedCellKey!.row;
+    const values = movements[row]?.values;
+    if (values === undefined) return null;
+    const current = single ? (modelDraft?.answers.increment ?? values.startIncrement ?? null) : (values.startIncrement ?? null);
+    const negative = (cellSigns[focusedCell] ?? ((current ?? 0) < 0 ? -1 : 1)) < 0;
+    return {
+      negative,
+      onPress: () => {
+        setCellSigns((signs) => ({ ...signs, [focusedCell]: negative ? 1 : -1 }));
+        if (current == null || current === 0) return;
+        if (single) setAnswers((answers) => withAnswer(answers, "increment", -current));
+        else updateValues(row, { ...values, startIncrement: -current });
+      },
+    };
+  })();
   const signBar =
-    signRow === null || focusedCell === null || movements[signRow] === undefined
+    deathBySign !== null
+      ? deathBySign
+      : signRow === null || focusedCell === null || movements[signRow] === undefined
       ? null
       : (() => {
           const values = movements[signRow]!.values;
@@ -1804,35 +1891,65 @@ export function FormatModelScreen({ stage: initialStage, model: chosenModel, onC
   // de la feuille (racine à y = 0, hauteur 780 puis 802 quand le clavier s'ouvre), alors que le clavier est situé depuis le
   // haut de l'écran. Chaque mesure est ramenée à l'écran par la position de la feuille relevée au même moment (bas de la
   // feuille au bas de l'écran) ; la barre, elle, part du bas de la fenêtre (placement constaté juste).
+  /*
+   * D-642 (03/12/2026) : déplié en place — même règle (bas du tableau au-dessus du clavier et de sa barre, sinon la case saisie),
+   * mesures déjà en coordonnées de l'écran ; c'est la Composition qui défile.
+   * Recette iPhone du 09/12/2026, 17 h (Hermann, autres remarques a : « le clavier ne s'ouvre et ne se ferme pas de manière synchronisée
+   * avec le glissement du contenu de l'écran » ; vidéo `17-30-27`, Death by déplié) : l'alignement part de l'annonce même du clavier
+   * (case focalisée lue à ce moment), sans attendre le rendu du cadre du clavier ; une seule fois, sans réalignement après la durée du
+   * clavier. [Effet sur le cadre du clavier + réalignement à `duration + 120 ms` — remplacés en place ; restent pour la feuille.]
+   */
+  const inlineAlignedRef = useRef<string | null>(null);
+  const alignInlineRef = useRef<(cell: string, screenY: number) => void>(() => undefined);
+  useLayoutEffect(() => {
+    alignInlineRef.current = (cell, screenY) => {
+      if (inline === undefined) return;
+      inlineAlignedRef.current = `${cell}@${Math.round(screenY)}`;
+      const limit = screenY - (Platform.OS === "ios" ? barHeight : 0) - CELL_REVEAL_MARGIN;
+      const revealCellInline = () =>
+        cellInputs.current.get(cell)?.measureInWindow((_x, y, _width, height) => {
+          const delta = y + height - limit;
+          if (delta > 0) inline.scrollBy(delta);
+        });
+      const table = tableRef.current;
+      if (table === null || cell.startsWith(ANSWER_FIELD_PREFIX)) {
+        revealCellInline();
+        return;
+      }
+      table.measureInWindow((_x, y, _width, height) => {
+        if (height > limit * 0.6) {
+          revealCellInline();
+          return;
+        }
+        const delta = y + height - limit;
+        if (delta > 0) inline.scrollBy(delta);
+      });
+    };
+  });
+  const inlineHosted = inline !== undefined;
+  useEffect(() => {
+    if (!inlineHosted) return undefined;
+    const show = Keyboard.addListener(Platform.OS === "ios" ? "keyboardWillShow" : "keyboardDidShow", (event) => {
+      const screenY = event?.endCoordinates?.screenY ?? 0;
+      if (!(screenY > 0) || screenY >= windowHeight) return;
+      const focused = TextInput.State.currentlyFocusedInput() as unknown;
+      let cell: string | null = null;
+      for (const [key, input] of cellInputs.current) if (input !== null && (input as unknown) === focused) cell = key;
+      if (cell !== null) alignInlineRef.current(cell, screenY);
+    });
+    return () => show.remove();
+  }, [inlineHosted, windowHeight]);
   useEffect(() => {
     // Position de clavier parasite (0 relevé sur iPhone) : aucun alignement.
     if (focusedCell === null || keyboardFrame === null || keyboardFrame.screenY <= 0 || keyboardFrame.screenY >= windowHeight) return;
     const limit = keyboardFrame.screenY - (Platform.OS === "ios" ? barHeight : 0) - CELL_REVEAL_MARGIN;
     const scrollBy = (delta: number) => scrollRef.current?.scrollTo({ y: Math.max(0, scrollY.current + delta), animated: !reduceMotion });
+    if (inline !== undefined) {
+      // Déjà aligné à l'annonce du clavier pour cette case : rien à refaire (changement de case, clavier ouvert : alignement ici).
+      if (inlineAlignedRef.current !== `${focusedCell}@${Math.round(keyboardFrame.screenY)}`) alignInlineRef.current(focusedCell, keyboardFrame.screenY);
+      return;
+    }
     const align = () => {
-      // D-642 (03/12/2026) : déplié en place — même règle (bas du tableau au-dessus du clavier et de sa barre, sinon la case saisie),
-      // mesures déjà en coordonnées de l'écran ; c'est la Composition qui défile.
-      if (inline !== undefined) {
-        const revealCellInline = () =>
-          cellInputs.current.get(focusedCell)?.measureInWindow((_x, y, _width, height) => {
-            const delta = y + height - limit;
-            if (delta > 0) inline.scrollBy(delta);
-          });
-        const table = tableRef.current;
-        if (table === null || focusedCell.startsWith(ANSWER_FIELD_PREFIX)) {
-          revealCellInline();
-          return;
-        }
-        table.measureInWindow((_x, y, _width, height) => {
-          if (height > limit * 0.6) {
-            revealCellInline();
-            return;
-          }
-          const delta = y + height - limit;
-          if (delta > 0) inline.scrollBy(delta);
-        });
-        return;
-      }
       const root = rootRef.current;
       if (root === null) return;
       root.measureInWindow((_rootX, rootY, _rootWidth, rootHeight) => {
@@ -2853,6 +2970,9 @@ export function FormatModelScreen({ stage: initialStage, model: chosenModel, onC
                     false,
                     chargeBelow(row),
                   ),
+                  // Recette iPhone du 08/12/2026 (Hermann, autres remarques, g : « Death by : la valeur de l'incrément n'est pas centrée
+                  // horizontalement dans son cadre ») : valeur centrée dans sa case. [Texte calé à droite de la case (recette du 26/11/2026,
+                  // dernière colonne alignée à droite) — remplacé pour cette case.]
                   numberCell(
                     row,
                     increment,
@@ -2862,7 +2982,7 @@ export function FormatModelScreen({ stage: initialStage, model: chosenModel, onC
                     `format-death-by-increment-${index}`,
                     true,
                     null,
-                    true,
+                    false,
                   ),
                 ];
               }}
@@ -3066,7 +3186,7 @@ export function FormatModelScreen({ stage: initialStage, model: chosenModel, onC
     const sideDefault = (defaults as { readonly sideRecoverySeconds?: number } | null)?.sideRecoverySeconds ?? DOMAIN_DEFAULTS.sideRecoverySeconds;
     // Unité à choisir : la modale s'ouvre sur « — » (Paramètres à compléter), comme un Exercice de la Composition.
     const unitPending = movement.values.mode === undefined && (model === "FOR_TIME" || UNIT_CHOICE_AT_ADD.has(model));
-    const accepts = (mode: ExecutionMode | null) => mode !== null && allowedUnitsOf(index).includes(mode);
+    const accepts = (mode: ExecutionMode | null) => mode !== null && mode !== "DISTANCE" && allowedUnitsOf(index).includes(mode);
     // Recette du 05/11/2026 (n-charge-colonne, Hermann : « Pour le seul exercice restant en Répétitions, l'option Durée est désactivée,
     // avec un message court ») : la modale propose les deux unités ; une Durée refusée est annoncée par ce message court, le tableau
     // garde son unité. Tabata et 30/30 : Durée imposée, sans message.
@@ -3165,6 +3285,7 @@ export function FormatModelScreen({ stage: initialStage, model: chosenModel, onC
       const read = sheetValuesOf(model, movement!.values, { ...exercise!, executionParameters: parameters }, { objective: shownObjective, pause: shownPause });
       // Death by à un mouvement : Départ commun du Format (réponses), comme la case du tableau.
       const commonStart = model === "DEATH_BY" && !several ? (read.start ?? null) : null;
+      setParametersCommits((count) => count + 1);
       const values: MovementValues = {
         ...(unitKept ? read : movement!.values),
         ...(recoverySeconds !== null && recoverySeconds !== initialRecovery ? { recovery: recoverySeconds } : {}),
@@ -3210,7 +3331,7 @@ export function FormatModelScreen({ stage: initialStage, model: chosenModel, onC
 
     return (
       <ExecutionParametersSheet
-        key={movement.exercise.id}
+        key={`${movement.exercise.id}:${parametersRevision}`}
         parent={parent}
         baseline={parent}
         profileSideRecoverySecondsDefault={sideDefault}
@@ -3237,6 +3358,19 @@ export function FormatModelScreen({ stage: initialStage, model: chosenModel, onC
         // couleur du format.
         movementName={exercise.name}
         headerTint={colors.background}
+        // Recette iPhone du 08/12/2026 (Hermann, f : « AMRAP un seul exercice en boucle : sélection du mode durée, après le message la durée
+        // reste sélectionnée. Il faut que durée ne soit pas sélectionné (si un autre mode était déjà sélectionné, revenir dessus, si aucun
+        // mode ne l'était, n'en sélectionner aucun). ») : AMRAP déplié en place — la Durée refusée est annoncée par le même message dès le
+        // choix et n'est pas sélectionnée ; le Mode reste celui d'avant, ou aucun.
+        {...(inline !== undefined && model === "AMRAP"
+          ? {
+              modeRefused: (mode: ExecutionMode) => {
+                if (accepts(mode)) return false;
+                refused(mode);
+                return true;
+              },
+            }
+          : {})}
         onApply={(value) => {
           applied = value;
           later();

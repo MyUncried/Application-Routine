@@ -419,7 +419,7 @@ describe("Recette du 04/12/2026 — exercice libre posé dans la Composition dè
 describe("D-608 — exercice créé : champs standards ; échange avec les formats (D-604)", () => {
   const parameters = (): ExecutionParameters =>
     ({
-      version: 5,
+      version: 6,
       mode: "REPETITIONS",
       series: { kind: "UNIFORM", count: 4, target: numberTarget(12), pauseSeconds: 45, loadKg: 0, workPhases: [] },
       sideMode: "BILATERAL",

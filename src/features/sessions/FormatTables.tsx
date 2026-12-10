@@ -1008,7 +1008,7 @@ export function DeathByTable({
                   value={values.startIncrement ?? null}
                   format={(value) => signedText(value, mode)}
                   width={TABLE_LAYOUT.columnWidth}
-                  missing={values.startIncrement == null || values.startIncrement < 1}
+                  missing={values.startIncrement == null || values.startIncrement === 0}
                   onChange={(value) => onChange(index, { ...values, startIncrement: value })}
                   {...cell(cellKey("sinc", index))}
                   label={`${name}, ${tt.increment}`}

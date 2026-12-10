@@ -30,7 +30,7 @@ const query = (testID: string) => screen.queryByTestId(testID, hidden);
 
 function params(overrides: Partial<ExecutionParametersInput> = {}): ExecutionParametersInput {
   return {
-    version: 5,
+    version: 6,
     mode: "REPETITIONS",
     series: { kind: "UNIFORM", count: 1, target: numberTarget(10), pauseSeconds: 0, loadKg: 0, workPhases: [] },
     sideMode: "UNILATERAL",
@@ -474,7 +474,7 @@ describe("Recette du 08/11/2026 — message du dépassement EMOM sous le cadre S
       mode: "DURATION",
       series: { kind: "VARIABLE", rows: seconds.map((value) => ({ target: numberTarget(value), pauseSeconds: 0, loadKg: 0 })), workPhases: [] },
     } as Partial<ExecutionParametersInput>);
-  const red = (testID: string) => StyleSheet.flatten(get(testID).props.style).backgroundColor === colors.dangerSurface;
+  const red = (testID: string) => StyleSheet.flatten(get(testID).props.style).backgroundColor === "#FFD6D3";
   /** Le message est hors du cadre Séries (rendu juste après lui). */
   function expectBelowSeriesFrame() {
     expect(within(get("execution-sheet-frame-series")).queryByTestId("execution-sheet-format-emom-overflow", hidden)).toBeNull();
