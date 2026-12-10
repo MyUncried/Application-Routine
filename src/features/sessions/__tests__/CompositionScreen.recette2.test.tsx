@@ -272,6 +272,30 @@ describe("Recette iPhone n° 2 — glisser d'une disposition générale : les é
     expect(screen.getByTestId("composition-layout-circuit-ca-rest-between-rounds", hidden)).toBeTruthy();
   });
 
+  it("recette du 10/12/2026, 14 h : carte du Circuit décalée par l'aperçu → vue neuve au dépôt ; carte saisie au-dessus des rangées du Circuit", async () => {
+    await renderComposition(draftOf(twoCircuits, ["e0", "a1", "a2", "b1", "e9"]));
+    measureTwoCircuits();
+    const motionBlock = (id: string) => screen.getByTestId(`composition-layout-card-motion-${id}`, hidden);
+    const a1Before = motionBlock("a1");
+    const a2Before = motionBlock("a2");
+    const card = liftCard("e9", 530);
+    fireEvent(card, "responderMove", { nativeEvent: { pageX: 200, pageY: 225.5 } });
+    await settle();
+    expect(rowShift("a2")).toBe(89);
+    fireEvent(card, "touchEnd", { nativeEvent: { pageX: 200, pageY: 225.5, touches: [] } });
+    await settle();
+    // « les cartes ne se déplacent pas toutes dans un circuit » : a2, décalée par l'aperçu, n'est plus liée à l'ancienne valeur
+    // (figée) — vue neuve ; a1, jamais décalée, garde la sienne.
+    expect(motionBlock("a2")).not.toBe(a2Before);
+    expect(motionBlock("a1")).toBe(a1Before);
+    expect(rowShift("a2")).toBe(0);
+    // « le repos […] doit passer en dessous de la carte déplacée » : la carte saisie passe au premier plan parmi les rangées du Circuit.
+    expect(StyleSheet.flatten(motionBlock("a1").props.style)?.zIndex).toBeUndefined();
+    liftCard("a1", 181);
+    await settle();
+    expect(StyleSheet.flatten(motionBlock("a1").props.style)?.zIndex).toBe(3);
+  });
+
   it("b4-sortir : dernière carte d'un Circuit amenée au niveau Séance — le Circuit se rétracte, ce qui suit remonte", async () => {
     await renderComposition(draftOf(twoCircuits, ["e0", "a1", "a2", "b1", "e9"]));
     measureTwoCircuits();

@@ -9581,6 +9581,26 @@ function displacedKey(key: string, gens: ReadonlyMap<string, number>): string {
   return gen === 0 ? key : `${key}#${gen}`;
 }
 
+const SHIFT_VALUE_IDS = new WeakMap<Animated.Value, number>();
+let nextShiftValueId = 0;
+
+/**
+ * Recette du 10/12/2026, 14 h (Hermann : « les cartes ne se déplacent pas toutes dans un circuit » ; « [le repos] se déplace mais
+ * disparaît ensuite », « réapparaît après avoir fait autre chose ») : au dépôt, le registre donne une NOUVELLE valeur à chaque clé
+ * déplacée (e4-deplacement@v5) ; une carte de Circuit gardée montée restait liée à l'ancienne — figée à sa translation d'aperçu
+ * (elle recouvrait la ligne de repos) et sourde au geste suivant, jusqu'à un autre rendu. Sa clé React suit donc l'identité de sa
+ * valeur : nouvelle valeur, vue neuve, comme les éléments remontés au niveau Séance.
+ */
+function shiftValueKey(key: string, value: Animated.Value): string {
+  let id = SHIFT_VALUE_IDS.get(value);
+  if (id === undefined) {
+    nextShiftValueId += 1;
+    id = nextShiftValueId;
+    SHIFT_VALUE_IDS.set(value, id);
+  }
+  return `${key}@${id}`;
+}
+
 function LayoutSequence({ layout, panelRight, ...context }: LayoutSequenceProps) {
   // Android / web : bas de l'en-tête de chaque Circuit dans le contenu défilant (panneau de nature).
   const [anchors, setAnchors] = useState<Readonly<Record<string, number>>>({});
@@ -9861,12 +9881,19 @@ function LayoutCircuitCard({
   // Incident du 01/11/2026 : mesure filtrée, en transition au repos (`LAYOUT_MEASURE_TOLERANCE`).
   const [motionY, setMotionY] = useMeasuredValue(0, context.lift !== null);
   const onMotionLayout = useCallback((event: LayoutChangeEvent) => setMotionY(event.nativeEvent.layout.y), [setMotionY]);
+  // Recette du 10/12/2026, 14 h (Hermann : « le repos se déplace au dessus de la carte, il doit passer en dessous de la carte
+  // déplacée ») : la carte saisie, tenue ou en retour passe au premier plan parmi les rangées du Circuit (ligne de repos comprise) ;
+  // son élévation propre (`dragElevated` de la rangée) ne vaut qu'à l'intérieur de ce bloc.
+  const raised =
+    (context.drag?.source?.kind === "EXERCISE" && context.drag.source.id === exercise.id) ||
+    (context.lift !== null && context.lift.source.kind === "EXERCISE" && context.lift.source.id === exercise.id);
   return (
     <CardMotionBlock
       mode={motion.mode}
       gap={CIRCUIT_GAP}
       onDone={motion.onDone}
       onLayout={onMotionLayout}
+      {...(raised ? { style: styles.dragElevated } : {})}
       testID={`composition-layout-card-motion-${exercise.id}`}
     >
       <LayoutExerciseRow
@@ -9919,6 +9946,8 @@ function LayoutNestedFormatCard({
     autoScroll: context.autoScroll,
   });
   const isDragged = drag?.source?.kind === "EXERCISE" && drag.source.id === anchor.id;
+  // Recette du 10/12/2026, 14 h : carte saisie, tenue ou en retour au premier plan parmi les rangées du Circuit (voir `LayoutCircuitCard`).
+  const raised = isDragged || (context.lift !== null && context.lift.source.kind === "EXERCISE" && context.lift.source.id === anchor.id);
   const shift = rail.shiftOf(layoutItemKey(source));
   const translateY = useMemo(() => Animated.add(shift, gesture.translation), [gesture.translation, shift]);
   const model = card.originModel as FormatModelKey;
@@ -9941,7 +9970,14 @@ function LayoutNestedFormatCard({
           },
         };
   return (
-    <CardMotionBlock mode={motion.mode} gap={CIRCUIT_GAP} onDone={motion.onDone} onLayout={onMotionLayout} testID={`composition-layout-card-motion-${anchor.id}`}>
+    <CardMotionBlock
+      mode={motion.mode}
+      gap={CIRCUIT_GAP}
+      onDone={motion.onDone}
+      onLayout={onMotionLayout}
+      {...(raised ? { style: styles.dragElevated } : {})}
+      testID={`composition-layout-card-motion-${anchor.id}`}
+    >
       <Animated.View
         {...gesture.handlers}
         onLayout={onBoxLayout}
@@ -10808,7 +10844,8 @@ function LayoutCircuitBlock({
               />
             ) : (
             <LayoutCircuitCard
-              key={exercise.id}
+              // Recette du 10/12/2026, 14 h : vue neuve quand la valeur de translation de la carte change (`shiftValueKey`).
+              key={shiftValueKey(exercise.id, rail.shiftOf(railRowKey(exercise.id)))}
               exercise={exercise}
               circuit={circuit}
               position={{ index, count: circuit.exercises.length }}

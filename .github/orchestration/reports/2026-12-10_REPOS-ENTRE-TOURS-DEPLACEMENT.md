@@ -68,3 +68,41 @@
 - `tsc` : propre pour `sessions/`.
 
 **À vérifier sur iPhone.** Déposer une carte dans un Circuit de plusieurs tours, puis en retirer une : la ligne doit rester visible à sa place après chaque dépôt.
+
+## Reprise — retour de recette du 10/12/2026, 14 h (sans vidéo)
+
+**Retour de Hermann.**
+1. Le repos « se déplace mais disparaît ensuite ».
+2. Il « réapparaît après avoir fait autre chose, déployé un mouvement par exemple ».
+3. « Les cartes ne se déplacent pas toutes dans un circuit. »
+4. « Le repos se déplace au dessus de la carte, il doit passer en dessous de la carte déplacée. »
+
+**Analyse, à partir du code et de la vidéo de 13:33.**
+
+*Points 1 à 3.* Au dépôt, `prepareLayoutCommit(pose)` donne une nouvelle valeur à chaque clé déplacée (e4-deplacement@v5). Les éléments déplacés au niveau Séance et dans un Cycle sont remontés (`useRemountDisplaced`), mais les cartes d'un Circuit ne l'étaient pas (`key={exercise.id}`). Une carte décalée par l'aperçu et restée montée reste liée à l'ancienne valeur, que plus rien n'écrit. Elle est donc figée à sa translation d'aperçu et peut recouvrir la ligne de repos, ce qui explique les points 1 et 2. Elle ne réagit pas non plus au geste suivant, ce qui explique le point 3 : dans la vidéo de 13:33, entre 4,6 et 6,6 s, EMOM, déposée au geste précédent, ne descend pas quand Bhujangasana entre dans le Circuit. Un autre rendu la relie à la nouvelle valeur, d'où sa réapparition.
+
+Attribution :
+- démontrée pour l'absence de remontage des cartes de Circuit (code) et pour le point 3 (vidéo) ;
+- plausible pour le recouvrement de la ligne, faute de vidéo de ce cas.
+
+Le défaut a été introduit par `c5d40ea65`. Sur le prototype validé (8083), seuls les déplacements au niveau Séance avaient été éprouvés.
+
+*Point 4.* La carte saisie est élevée (`dragElevated`) à l'intérieur de son `CardMotionBlock`. Cette élévation ne vaut pas face aux rangées sœurs du Circuit : la ligne de repos, rendue après les cartes, passe au-dessus. C'est démontré par le code.
+
+**Corrections (classe D, aucun document).**
+- La clé React d'une carte de Circuit suit l'identité de sa valeur de translation (`shiftValueKey`) : une nouvelle valeur entraîne une nouvelle vue. Une carte jamais décalée garde sa vue.
+- La carte de format posée dans un Circuit garde sa clé. Sa valeur change d'objet pendant la saisie, ce qui casserait le geste (`glisserFormat0412`).
+- Le bloc d'une carte de Circuit saisie, tenue ou en retour reçoit `dragElevated` (`LayoutCircuitCard`, `LayoutNestedFormatCard`) et passe au-dessus de la ligne de repos.
+
+**Tests.**
+- Nouveau test dans `CompositionScreen.recette2.test.tsx` :
+  - a2, décalée par l'aperçu, reçoit une vue neuve au dépôt et sa translation est nulle ;
+  - a1, jamais décalée, garde la même vue ;
+  - la carte saisie a un zIndex de 3.
+- `src/features/sessions` : 2152 réussis et 17 échecs. Ce sont les mêmes 17 échecs préexistants que sur `e79fd190e`.
+- `tsc` : propre pour `sessions/`.
+
+**À vérifier sur iPhone.**
+- Dans un Circuit déplié de plusieurs tours, enchaîner plusieurs déplacements, en y entrant, en en sortant et à l'intérieur. Après chaque dépôt, toutes les cartes doivent être à leur place et la ligne visible ; au geste suivant, toutes les cartes doivent se décaler.
+- La ligne doit passer sous la carte déplacée.
+- Les cartes de format posées dans un Circuit ne sont pas couvertes par la correction du remontage.
