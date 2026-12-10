@@ -162,3 +162,13 @@ Hermann : « si tu ne vois pas le soubresaut et la disparition / apparition des 
   - Bitilasana, remontée, apparaît à son ancienne place, cachée sous Air squat, puis glisse vers la deuxième place en 0,2 s (suite de son chemin, comportement prévu).
 - v4 : l'élément saisi est remonté lui aussi, sauf s'il s'agit d'une carte de format dépliée (`expandedFormatKey`, pour conserver le correctif de `81e214b9d`).
 - Tests : mêmes 3 échecs attendus par construction ; les autres verts. Lint : aucune nouvelle erreur.
+
+## Résultat iPhone de v4 et journal (10/12/2026)
+
+- Hermann : « Seul le déplacement lent sur séance simple fonctionne ». Lâcher rapide sur la séance simple, puis lent et rapide sur la séance lourde : KO. v4 ne corrige pas.
+- Vidéo `09-21-52` (séance lourde, 59,99 i/s, lue image par image de 2,45 à 3,00 s) :
+  - Death by, lâché rapidement au-dessus d'EMOM, saute en une image de la position du doigt à sa place ;
+  - l'image d'avant, EMOM est absent de l'écran, puis il réapparaît sous Death by et glisse jusqu'à sa place.
+- Vidéo `09-22-14` (séance simple, lue de 2,00 à 2,55 s) : pendant la saisie, Air squat reste environ 0,15 s cachée sous Bitilasana avant de s'écarter. Aucun saut au lâcher lent.
+- Conclusion : la recréation des vues au lâcher (v3, v4) n'est pas une correction démontrée. Les essais à l'aveugle sont arrêtés.
+- Commit `575df60f6` : journal `E4-TRACE` (lâcher, poses, `apply`, démarrages et fins d'animation, recréations), affiché dans le journal Metro 8083 en développement. En attente d'un lâcher rapide filmé et journalisé.
