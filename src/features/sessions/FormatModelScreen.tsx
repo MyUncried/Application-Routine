@@ -1920,7 +1920,10 @@ export function FormatModelScreen({ stage: initialStage, model: chosenModel, onC
       : withSheetFields(
           cellOrder,
           parametersOf,
-          sheetFields.filter((field) => field.kind === "load").map(sheetFieldKey),
+          // Recette iPhone du 10/12/2026 (« il faut que ce soit le champ sur la carte mouvement, pas sur la ligne Charge sous la carte ») :
+          // la charge parcourue est la case du tableau ; la ligne Charge de la feuille n'est pas dans la chaîne. [Charge de la feuille après
+          // l'objectif — remplacé.]
+          [],
           sheetFields.filter((field) => field.kind !== "load").map(sheetFieldKey),
         );
   const fieldOrder = [...rowFields, ...(blockRecoveryRow !== null ? [answerFieldKey("blockRecoverySeconds")] : []), ...deathBySingleFields, ...chainedCells];

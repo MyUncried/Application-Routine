@@ -64,7 +64,9 @@ describe("charges des tableaux à une ligne par mouvement (c-tabata-recap, 08/11
     expect(tableCellOrder("TABATA", unloaded, { withLoad: true })).toEqual(["obj-0", "pause-0", "obj-1", "load-1", "pause-1"].map((key) => `${key}-0`));
     expect(tableCellOrder("DEATH_BY", unloaded, { withLoad: true })).toEqual(["start-0", "start-1", "sinc-0", "sinc-1", "load-1"].map((key) => `${key}-0`));
     // Sans « Avec charge » : pas de case de charge.
-    expect(tableCellOrder("TABATA", two, { withLoad: false })).toEqual(["obj-0", "pause-0", "obj-1", "pause-1"].map((key) => `${key}-0`));
+    // Recette du 10/12/2026 (« le champ sur la carte mouvement ») : Tabata — charge de la ligne parcourue dès qu'elle est affichée (« Avec »).
+    expect(tableCellOrder("TABATA", two, { withLoad: false })).toEqual(["obj-0", "load-0", "pause-0", "obj-1", "load-1", "pause-1"].map((key) => `${key}-0`));
+    expect(tableCellOrder("STRENGTH", two, { withLoad: false })).toEqual(["ser-0", "ser-1", "obj-0", "obj-1", "pause-0", "pause-1"].map((key) => `${key}-0`));
   });
 
   it("recette iPhone du 10/12/2026 (Tabata, 30/30, HIIT) : objectif > charge > pause > pause entre les côtés > cadence — champs de la feuille du mouvement déployé insérés dans sa ligne", () => {

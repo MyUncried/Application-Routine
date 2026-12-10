@@ -264,7 +264,9 @@ export function tableCellOrder(model: FormatModelKey, movements: readonly ModelM
         if (model === "STRENGTH" || model === "UNTIL_FAILURE") push(cellKey("ser", row), 0);
         if (model !== "UNTIL_FAILURE") push(cellKey("obj", row), 1);
         // Recette iPhone du 10/12/2026 (Hermann, Tabata / 30/30 / HIIT : « objectif > charge > pause ») : charge entre l'objectif et la pause.
-        if (charged(values) && intervalFamily) push(cellKey("load", row), 1.5);
+        // Recette iPhone du 10/12/2026 (Hermann : « objectif -> charge : il faut que ce soit le champ sur la carte mouvement, pas sur la
+        // ligne Charge sous la carte ») : la charge affichée sous l'intervalle dès que le mouvement est chargé (« Avec »), comme son rendu.
+        if (values.loadOn === true && intervalFamily) push(cellKey("load", row), 1.5);
         push(cellKey("pause", row), 2);
         if (charged(values) && !intervalFamily) push(cellKey("load", row), 3);
         return;
@@ -297,7 +299,8 @@ export function tableCellOrder(model: FormatModelKey, movements: readonly ModelM
  * Recette iPhone du 10/12/2026 (Hermann, Tabata / 30/30 / HIIT : « il faut objectif > charge > pause > pause entre les côtés > cadence (si
  * ces deux derniers champs sont déjà sélectionnés avec une valeur) ») : ordre du clavier du format déplié, mouvement `row` déployé — les
  * champs de sa feuille s'insèrent dans l'ordre des cases : `loads` (Charge) après son objectif, à la place de sa case de charge ; `rest`
- * (Pause entre les côtés, Cadence) après sa pause.
+ * (Pause entre les côtés, Cadence) après sa pause. Recette du 10/12/2026 (« il faut que ce soit le champ sur la carte mouvement, pas sur
+ * la ligne Charge sous la carte ») : l'écran du format ne passe plus de `loads` — la charge parcourue est celle de la ligne du tableau.
  */
 export function withSheetFields(cells: readonly string[], row: number, loads: readonly string[], rest: readonly string[]): string[] {
   const own = (key: string) => parseCellKey(key)?.row === row;
