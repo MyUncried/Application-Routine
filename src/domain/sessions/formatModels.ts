@@ -1152,7 +1152,8 @@ function buildFormatElements(
         return [
           {
             kind: "EXERCISE",
-            exercise: withParameters(exercise, parameters(exercise, values, rest, rounds), 0, {
+            // Hermann, 10/12/2026 : « Pause entre les séries » du mouvement ; absente : 0 (aucune valeur par défaut, D-675). [Repos entre les tours — remplacé.]
+            exercise: withParameters(exercise, parameters(exercise, values, values.pause ?? 0, rounds), 0, {
               key: "FOR_TIME",
               settings: cap === null ? {} : { timeCapSeconds: cap },
             }),
@@ -1170,7 +1171,8 @@ function buildFormatElements(
         // FT-4, FT-5 (14/11/2026) : en tour, autant de séries que de tours ; buy-in et buy-out, leurs propres séries. [Une seule
         // exécution pour le buy-in et le buy-out — remplacé.]
         const count = forTimeSeriesCount(answers, movement);
-        return withParameters(movement.exercise, parameters(movement.exercise, movement.values, 0, count, role), 0, withCircuitRole({ key: "FOR_TIME", settings: {} }, role));
+        // Hermann, 10/12/2026 : « Pause entre les séries » propre au mouvement ; absente : 0 (aucune valeur par défaut, D-675).
+        return withParameters(movement.exercise, parameters(movement.exercise, movement.values, movement.values.pause ?? 0, count, role), 0, withCircuitRole({ key: "FOR_TIME", settings: {} }, role));
       });
       return [
         carrierCircuit(

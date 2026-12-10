@@ -368,6 +368,9 @@ function compileSteps(snapshot: SessionSnapshot, steps: readonly PlanStep[], opt
     // dans un élément For time, aucune étape de repos n'est produite ; le second côté et l'exercice suivant enchaînent aussitôt.
     // [Pauses, changement de côté, repos entre les tours et Récupération joués dans le For time — remplacé.]
     if (group !== null && FOR_TIME_REST_KINDS.has(raw.kind)) return;
+    // Hermann, 10/12/2026 (« Pause entre les séries ») : seule la pause suivie d'une autre série du mouvement est jouée (ni entre les
+    // côtés d'une série, ni après la dernière série).
+    if (group !== null && raw.kind === "SERIES_PAUSE" && !BETWEEN_SERIES_PAUSES.has(raw)) return;
     const spec: LeafSpec = raw.kind === "ACTIVITY" && raw.exerciseId !== undefined && silenced.has(raw.exerciseId) ? { ...raw, phasesSilenced: true } : raw;
     (group === null ? items : group.items).push({ type: "LEAF", leaf: spec });
   };
@@ -881,8 +884,13 @@ function deathByScopeOf(
   return { scope: { pilot: "DEATH_BY", key, config }, after };
 }
 
-/** Étapes de repos retirées d'un élément For time (recette du 17/11/2026). */
-const FOR_TIME_REST_KINDS: ReadonlySet<LeafKind> = new Set<LeafKind>(["SERIES_PAUSE", "SIDE_RECOVERY", "POST_ACTIVITY_RECOVERY"]);
+/**
+ * Étapes de repos retirées d'un élément For time (recette du 17/11/2026). Hermann, 10/12/2026 (For time : « Ajoute une ligne "Pause
+ * entre les séries" sous Autres paramètres ») : la pause entre les séries est jouée. [`SERIES_PAUSE` retirée — remplacé.]
+ */
+const FOR_TIME_REST_KINDS: ReadonlySet<LeafKind> = new Set<LeafKind>(["SIDE_RECOVERY", "POST_ACTIVITY_RECOVERY"]);
+/** Pauses de série suivies d'une autre série du même mouvement (les seules jouées dans un For time). */
+const BETWEEN_SERIES_PAUSES = new WeakSet<LeafSpec>();
 
 type ForTimeElement = { readonly id: string; readonly kind: "EXERCISE" | "CIRCUIT"; readonly name: string; readonly capSeconds: number | null };
 
@@ -967,7 +975,9 @@ function emitOccurrence(
         // Substitution de la seule Pause terminale par la Récupération positive (D-248).
         if (position === lastIndex && recovery !== null) break;
         if (event.seconds > 0) {
-          leaf(timedLeaf("SERIES_PAUSE", `${base}/s${event.series}/${event.side}/pause`, event.seconds, { exerciseId: exercise.id, occurrenceKey: base, series: event.series, context }));
+          const spec = timedLeaf("SERIES_PAUSE", `${base}/s${event.series}/${event.side}/pause`, event.seconds, { exerciseId: exercise.id, occurrenceKey: base, series: event.series, context });
+          if (events.slice(position + 1).some((next) => next.kind === "WORK" && next.series !== event.series)) BETWEEN_SERIES_PAUSES.add(spec);
+          leaf(spec);
         }
         break;
       case "SIDE_PAUSE":

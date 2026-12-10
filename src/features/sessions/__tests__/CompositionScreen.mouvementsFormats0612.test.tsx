@@ -153,7 +153,8 @@ describe("Mouvements des formats — bloc déplié : lignes affichées, Charge a
   // replié par défaut, comme dans l'exercice libre déplié.]
   it.each<[FormatModelKey, readonly string[], readonly string[]]>([
     ["AMRAP", ["Mode", "Condition d’arrêt", "Rôle", "Nombre de répétitions", "Incrément par tour", "Charge", "Autres paramètres"], ["De chaque côté"]],
-    ["FOR_TIME", ["Mode", "Rôle", "Séries", "Charge", "Autres paramètres"], ["De chaque côté"]],
+    // Hermann, 10/12/2026 (For time) : « Retire la ligne Rôle » ; « Ajoute une ligne "Pause entre les séries" sous Autres paramètres ».
+    ["FOR_TIME", ["Mode", "Séries", "Charge", "Autres paramètres"], ["Pause entre les séries", "De chaque côté"]],
     ["EMOM", ["Mode", "Condition d’arrêt", "Charge", "Autres paramètres"], ["De chaque côté"]],
     ["DEATH_BY", ["Mode", "Condition d’arrêt", "Nombre de répétitions", "Incrément par intervalle", "Intervalle", "Charge", "Autres paramètres"], ["De chaque côté"]],
     // D-676 (Hermann, 10/12/2026) : « Résultat mesuré » remplace « Objectif de répétitions » (Tabata, 30/30, HIIT).

@@ -119,6 +119,8 @@ export function forTimeValuesOf(parameters: ExecutionParametersInput): MovementV
     volumes: rows.map((row) => (row.target.kind === "NUMBER" ? row.target.value : null)),
     loads: rows.map((row) => loadOf(row.loadKg)),
     seriesKind: parameters.series.kind,
+    // Hermann, 10/12/2026 (For time : « Pause entre les séries ») : pause du mouvement, lue dans sa première série.
+    pause: rows[0]?.pauseSeconds ?? null,
     ...(parameters.loadEnabled === true ? { loadOn: true as const } : {}),
   };
 }

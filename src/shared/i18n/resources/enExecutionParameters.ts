@@ -237,6 +237,7 @@ export const executionParameters: Widen<typeof frExecutionParameters> = {
     sideOrders: { BY_SIDE: "Each set on one side, then each set on the other", BY_SERIES: "Both sides in each set" },
     sideOrderSubtitles: { BY_SIDE: "AA… → BB…", BY_SERIES: "AB → AB → …" },
     sideRecovery: "Rest between sides",
+    seriesPause: "Rest between sets",
     // PRE-9 (ordre de Hermann du 01/11/2026, point 2 ; CE-UI-10 ligne 14) : bloc 6, seule ligne
     // « Récupération » (Récupération après exercice de l’Exercice de Séance).
     recovery: "Recovery",

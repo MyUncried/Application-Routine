@@ -69,3 +69,29 @@ Hermann, 10/12/2026 : « For Time : 1. Supprime le tableau en ligne pour les sé
 - Test `mouvementsFormats0612` remplacé : pas de tableau dans les deux cas.
 - Tests : `mouvementsFormats0612` et `src/features/activities/__tests__`, 1117 réussis. `tsc` OK.
 - Registre : D-679 (1) annoté.
+
+## Complément — ligne Rôle retirée, « Pause entre les séries » (D-680)
+
+Hermann, 10/12/2026 :
+
+> 2. Ajoute une ligne "Pause entre les séries" sous Autres paramètres
+> 3. Retire la ligne Rôle (on en change pas le rôle de l'exercice)
+> Ajoute la distance au Mode
+
+- **Feuille** (`ExecutionParametersSheet.tsx`) :
+  - plus de ligne Rôle pour un For time déplié ;
+  - « Pause entre les séries » est la première ligne des Autres paramètres, dans la chaîne du clavier quand le groupe est ouvert ;
+  - la saisie de la pause s'applique à toutes les séries.
+- **Domaine** :
+  - `forTimeValuesOf` relit `pause` ;
+  - la construction utilise `values.pause ?? 0`. Pour l'exercice seul, la pause n'est plus le repos entre les tours.
+- **Exécution** (`plan.ts`) :
+  - `SERIES_PAUSE` n'est plus retirée du For time ;
+  - seules les pauses suivies d'une autre série du même mouvement sont jouées (`BETWEEN_SERIES_PAUSES`) ;
+  - la pause entre côtés et la récupération restent retirées.
+- **Tests** :
+  - nouveaux : plan, avec une pause entre les séries et rien après la dernière ; domaine, relecture et construction ;
+  - fixtures mises à une pause nulle (avec une annotation) : `forTime.pre11`, `ExecutionScreen.forTime.pre11` ;
+  - lignes du For time : `mouvementsFormats0612`.
+- **Résultats** : tests For time et plan, 671 tests, tous réussis après mise à jour ; `mouvementsFormats0612` 45/45 ; `forTime.series.pre11` 7/7.
+- **Mode Distance** : traité dans le commit suivant.

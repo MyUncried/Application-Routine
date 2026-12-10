@@ -2418,7 +2418,10 @@ export function ExecutionParametersSheet({
       case "count":
         return base.inheritedSeriesCount ? base : setSeriesCount(base, value);
       case "pause":
-        return setUniformPause(base, value);
+        // For time déplié (« Pause entre les séries », 10/12/2026) : une pause pour toutes les séries du mouvement.
+        return forTimeInlineNoTable
+          ? { ...setUniformPause(base, value), rows: base.rows.map((row) => ({ ...row, pauseSeconds: value })) }
+          : setUniformPause(base, value);
       case "sideRecovery":
         return setSideRecovery(base, value);
       case "beep":
@@ -2504,6 +2507,8 @@ export function ExecutionParametersSheet({
     ...(formatShown("increment") && !formatIncrementLocked ? [scalarKeyboardField("formatIncrement")] : []),
     ...(emomIntervalRow ? [scalarKeyboardField("formatInterval")] : []),
     ...(uniformLoadShown && !freeFormat ? [UNIFORM_LOAD_FIELD] : []),
+    // Hermann, 10/12/2026 : For time déplié — « Pause entre les séries », première ligne des « Autres paramètres ».
+    ...(forTimeInlineNoTable ? [scalarKeyboardField("pause")] : []),
     ...(sideSettingsShown ? [scalarKeyboardField("sideRecovery")] : []),
     ...(beepFieldShown && (!leanFormat || quickCadence) && (!quickScope || quickCadence) ? [scalarKeyboardField("beep")] : []),
     // Recette du 30/11/2026 (constat d) : exercice libre — Durée de l'exercice sous la Cadence, comme les autres modales.
@@ -2601,7 +2606,7 @@ export function ExecutionParametersSheet({
   const activeKeyboardField = keyboard.activeField;
   // Recette iPhone du 10/12/2026 (chaîne du clavier partagée, voir `keyboardChain`) : champs affichés seulement — De chaque côté et
   // Cadence sont sous « Paramètres avancés » fermés.
-  const chainFields = keyboardChain === undefined ? [] : outsideFields.filter((field) => !(alignedInline && !advancedOpen && field.kind === "scalar" && (field.field === "sideRecovery" || field.field === "beep")));
+  const chainFields = keyboardChain === undefined ? [] : outsideFields.filter((field) => !(alignedInline && !advancedOpen && field.kind === "scalar" && (field.field === "sideRecovery" || field.field === "beep" || (forTimeInlineNoTable && field.field === "pause"))));
   const chainSignature = JSON.stringify(chainFields);
   useEffect(() => {
     keyboardChain?.onFields(JSON.parse(chainSignature) as KeyboardFieldId[]);
@@ -2779,8 +2784,10 @@ export function ExecutionParametersSheet({
   // Recette du 07/11/2026 — lignes de Format dans les cadres existants (voir `formatShown`).
   const formatT = strings.executionParameters.format;
   const roleContext = format?.role;
+  // Hermann, 10/12/2026 (For time : « Retire la ligne Rôle (on ne change pas le rôle de l'exercice) ») : For time déplié, sans ligne Rôle
+  // (le rôle se lit au bloc de la carte : Buy-in, Mouvements, Buy-out). Valeur inchangée.
   const formatRoleRow =
-    formatShown("role") && roleContext !== undefined && formatValue !== null && formatValue.role !== null ? (
+    formatShown("role") && !forTimeInlineNoTable && roleContext !== undefined && formatValue !== null && formatValue.role !== null ? (
       <>
         <Separator />
         {/* Recette du 07/12/2026 (Hermann) : « For Time : supprimer le texte " Dernier exercice de la boucle..."
@@ -5003,6 +5010,16 @@ export function ExecutionParametersSheet({
                   testID="execution-sheet-frame-sides"
                 >
                   {frameDivider("sides")}
+                  {/* Hermann, 10/12/2026 (For time : « Ajoute une ligne "Pause entre les séries" sous Autres paramètres ») : jouée à
+                      l'exécution entre les séries du mouvement (les autres repos du For time restent supprimés, recette du 17/11/2026). */}
+                  {forTimeInlineNoTable ? (
+                    <>
+                      <Row indentMark={alignedInline} label={t.seriesPause} longLabel selected={isOpen(scalarSurface("pause"))} testID="execution-sheet-row-series-pause">
+                        {scalarField("pause", { display: pauseLabel(effectiveFirst.pauseSeconds), accessibilityLabel: t.seriesPause, testID: "execution-sheet-series-pause" })}
+                      </Row>
+                      <Separator />
+                    </>
+                  ) : null}
                   <Row
                     indentMark={alignedInline}
                     label={t.sideModeRow}

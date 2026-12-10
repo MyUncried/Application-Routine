@@ -1944,7 +1944,9 @@ export function FormatModelScreen({ stage: initialStage, model: chosenModel, onC
           parametersOf,
           // Recette iPhone du 10/12/2026 : la charge parcourue est la case de la carte ; de la feuille, seules « Pause entre les côtés » et
           // « Cadence » (si affichées) suivent la ligne du mouvement.
-          sheetFields.filter((field) => field.kind === "scalar" && (field.field === "sideRecovery" || field.field === "beep")).map(sheetFieldKey),
+          sheetFields
+            .filter((field) => field.kind === "scalar" && (field.field === "sideRecovery" || field.field === "beep" || (model === "FOR_TIME" && field.field === "pause")))
+            .map(sheetFieldKey),
         );
   const fieldOrder = [...rowFields, ...(blockRecoveryRow !== null ? [answerFieldKey("blockRecoverySeconds")] : []), ...deathBySingleFields, ...chainedCells];
   const focusedAt = focusedCell === null ? -1 : fieldOrder.indexOf(focusedCell);
