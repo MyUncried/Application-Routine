@@ -55,3 +55,6 @@ Tableau en colonnes : titre « Pause » à gauche, valeurs 1’00’’ / 1’30
 
 ## Complément (00:55)
 Règles ajoutées au registre (D-635 points 6 à 8 : affichage conditionnel charge / pause, centrage vertical, Identiques / Variables) et prompt `docs/PROMPT-CLAUDE-CODE-FORTIME-TABLEAU-PAUSE-2026-12-11.md`. À CLARIFIER : modification d'une colonne suivante en séries Identiques. Écran Figma `13685:1528` : le centrage vertical des lignes n'est pas redessiné (règle documentée seulement).
+
+## Complément (01:00)
+Constat : la branche de code `feat/formats-presentation-champs` porte déjà D-679 et D-680 (For time) ; le prompt est réécrit comme delta sur ces décisions (pause par colonne remplace la pause unique de D-680 (2)). Numérotation D-635 provisoire.
