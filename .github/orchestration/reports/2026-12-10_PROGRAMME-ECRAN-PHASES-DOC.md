@@ -63,3 +63,9 @@ Renseignés dans le compte rendu de livraison (commit contenant ce rapport, bran
 - Demande de Hermann : transformer l'écran PROG-13, devenu inutile, en écran vide de création.
 - Figma : 12848:47314 renommé « PROG — 13 Créer un programme — État vide », contenu remplacé par la modale de l'écran sans phase (nom vide, sans routine, invitation). Identifiant conservé.
 - Registre D-633 et chapitre 13 complétés ; Word v1.3 (références Figma) complété. Aucun test applicable.
+
+## Complément du 10/12/2026 — période en trois blocs
+
+- Demande de Hermann : alléger la zone de contexte en trois blocs Début / Durée / Fin ; essai validé.
+- Figma : appliqué aux six écrans « PROG — 13 » (12848:47314, 14232:25861, 14068:26247, 14171:25857, 14207:25691, 14227:25776) ; écran d'essai supprimé.
+- Registre : D-633 complété, D-582 annoté (cible). Chapitre 13 et Word v1.3 complétés. Aucun test applicable.
