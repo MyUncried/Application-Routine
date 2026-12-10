@@ -79,3 +79,7 @@ Renseignés dans le compte rendu de livraison (commit contenant ce rapport, bran
 ## Complément du 10/12/2026 — marges de défilement (D-634)
 
 - Décision de Hermann : marge haute et basse sur tout écran pour ne pas recouvrir les boutons d'action. Registre D-634, chapitre 13 et DSF Bouton flottant mis à jour. Aucun écran Figma ajouté. Aucun test applicable.
+
+## Complément du 10/12/2026 — plein écran
+
+- Décision de Hermann : l'écran du programme en plein écran. Figma : PROG 13, 16 à 21 passés en plein écran (fond catalogue et voile retirés, en-tête sous la barre d'état, marges 24 pt) ; PROG 13b reprend PROG 16 en fond. Registre D-633 et chapitre 13 mis à jour. Aucun test applicable.
