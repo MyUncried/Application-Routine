@@ -202,3 +202,5 @@ D-635 (10/12/2026) : [bornage des routines d'un programme](KODJO-Programme-borna
 D-668 (10/12/2026) : passage « À la transition de phase » à chaque transition, sans valeur N ; dernier palier conservé jusqu'à la fin de la routine.
 
 D-669 (10/12/2026) : arbitrages de la revue indépendante (A01 à A12, P1 à P3) : fin recalculable et échéance ferme explicite ; premier repos à la fin du premier intervalle ; période calendaire partielle permise ; « Terminer la phase » demande d'enregistrer d'abord ; palier en durée suspendu pendant un repos inséré ; comptage des créneaux complétés ; planification par palier et démarrage différé reportés.
+
+[Calendrier d'un programme : repos, phases et transitions](KODJO-Programme-calendrier-repos-phases-2026-12-10.md) (10/12/2026) : placement des repos (intégré, inséré), phases, mutations, modifications en cours, exemples datés ; propositions P1 à P9 à valider.
