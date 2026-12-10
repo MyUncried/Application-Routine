@@ -151,3 +151,14 @@ Hermann : « si tu ne vois pas le soubresaut et la disparition / apparition des 
 - Risques à observer sur iPhone :
   - une voisine qui est une carte de format dépliée peut être relue de zéro (une ou deux images sans ses mouvements) ;
   - aucune animation d'aperçu ne doit être perdue au lâcher.
+
+## Essai v4 (10/12/2026)
+
+- Résultats iPhone de v3 (Hermann) : séance simple à deux exercices libres « ok », puis « des fois ça marche, des fois non » ; séance à 4 formats : KO.
+- Moteur relevé sur l'iPhone (journal Metro, `E4-MOTEUR`) : `bridgeless: true`, `cxxNativeAnimatedEnabled: false`, `useSharedAnimatedBackend: false`, `animatedShouldDebounceQueueFlush: false`, `enableFabricCommitBranching: false`. C'est le module Objective-C classique (`RCTNativeAnimatedTurboModule`), chemin étudié par le rapport ChatGPT.
+- Vidéo `09-08-11` (59,99 i/s, 4 déplacements, le dernier KO), lue image par image de 10,45 à 11,13 s :
+  - lâcher rapide d'Air squat, avant que Bitilasana ait commencé à s'écarter ;
+  - à 10,767 s (une image), Air squat passe d'un coup de sa position sous le doigt à la première place : c'est la carte lâchée, non remontée en v3, qui saute ;
+  - Bitilasana, remontée, apparaît à son ancienne place, cachée sous Air squat, puis glisse vers la deuxième place en 0,2 s (suite de son chemin, comportement prévu).
+- v4 : l'élément saisi est remonté lui aussi, sauf s'il s'agit d'une carte de format dépliée (`expandedFormatKey`, pour conserver le correctif de `81e214b9d`).
+- Tests : mêmes 3 échecs attendus par construction ; les autres verts. Lint : aucune nouvelle erreur.

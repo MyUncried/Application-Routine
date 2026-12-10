@@ -9536,7 +9536,9 @@ function vanishingAt(
  * voisines déplacées par un dépôt (mêmes éléments, ordre changé, élément saisi exclu : sa carte n'est pas relue de zéro).
  * Rend la génération de clé de chaque élément.
  */
-function useRemountDisplaced(keys: readonly string[], movedKey: string | null): ReadonlyMap<string, number> {
+// Essai e4 v4 (vidéo 09-08-11 : la carte lâchée, non remontée, sautait à sa place) : l'élément saisi est remonté aussi, sauf une
+// carte de format dépliée (`keepKey`, correctif de `81e214b9d` : son contenu serait relu de zéro).
+function useRemountDisplaced(keys: readonly string[], dropping: boolean, keepKey: string | null): ReadonlyMap<string, number> {
   const signature = keys.join("|");
   const [state, setState] = useState<{ readonly signature: string; readonly keys: readonly string[]; readonly gens: ReadonlyMap<string, number> }>(
     () => ({ signature, keys, gens: new Map() }),
@@ -9544,14 +9546,23 @@ function useRemountDisplaced(keys: readonly string[], movedKey: string | null): 
   if (state.signature === signature) return state.gens;
   const sameSet = state.keys.length === keys.length && keys.every((key) => state.keys.includes(key));
   const gens = new Map(state.gens);
-  if (sameSet && movedKey !== null) {
+  if (sameSet && dropping) {
     const before = new Map(state.keys.map((key, index) => [key, index] as const));
     keys.forEach((key, index) => {
-      if (key !== movedKey && before.get(key) !== index) gens.set(key, (gens.get(key) ?? 0) + 1);
+      if (key !== keepKey && before.get(key) !== index) gens.set(key, (gens.get(key) ?? 0) + 1);
     });
   }
   setState({ signature, keys, gens });
   return gens;
+}
+
+/** Essai e4 v4 : clé de l'élément saisi s'il est une carte de format dépliée (jamais remontée), sinon `null`. */
+function expandedFormatKey(
+  element: ResolvedLayoutElement | StructureCycleMember<SessionDraftExercise> | undefined,
+  inlineFormatFor: (circuitId: string) => React.ReactNode | undefined,
+): string | null {
+  if (element === undefined || element.kind !== "CIRCUIT") return null;
+  return inlineFormatFor(element.circuit.id) === undefined ? null : layoutElementKey(element);
 }
 
 /** Essai e4 : clé React d'un élément selon sa génération (`useRemountDisplaced`). */
@@ -9582,7 +9593,7 @@ function LayoutSequence({ layout, panelRight, ...context }: LayoutSequenceProps)
   const source = lift?.source ?? null;
   const session: StopPointContainer = { kind: "SESSION" };
   const movedElement = layout.elements.find((element) => layoutElementHolds(element, source));
-  const generations = useRemountDisplaced(keys, movedElement === undefined ? null : layoutElementKey(movedElement));
+  const generations = useRemountDisplaced(keys, source !== null, expandedFormatKey(movedElement, context.inlineFormatFor));
   return (
     <>
       {/* Recette iPhone du 04/12/2026 (« carte coupée en deux » au lâcher d'une carte de format dépliée) : une seule liste à plat de
@@ -10915,7 +10926,7 @@ function LayoutCycleBlock({
   // Essai e4 : voisines déplacées par un dépôt dans le Cycle remontées (voir `useRemountDisplaced`).
   const memberOrderKeys = cycle.members.map(layoutElementKey);
   const movedMember = cycle.members.find((member) => layoutElementHolds(member, context.lift?.source ?? null));
-  const memberGenerations = useRemountDisplaced(memberOrderKeys, movedMember === undefined ? null : layoutElementKey(movedMember));
+  const memberGenerations = useRemountDisplaced(memberOrderKeys, context.lift?.source != null, expandedFormatKey(movedMember, context.inlineFormatFor));
   return (
     <Animated.View
       style={[
