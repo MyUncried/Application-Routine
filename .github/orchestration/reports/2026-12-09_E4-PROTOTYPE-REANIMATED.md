@@ -261,3 +261,12 @@ Tests :
 - v5 (`c32424519`) découle directement de l'écrivain identifié : la clé reçoit une nouvelle valeur native, et l'ancienne n'est plus écrite.
 - Ce n'est pas une garantie. v5 protège les vues recréées au lâcher, pas les vues conservées (rails, format déplié).
 - Pas de changement de primitive, pas de migration. Le changement de clé et `useLayoutEffect` ne sont présentés comme garantie dans aucune des versions.
+
+## Résultat iPhone de v5 (10/12/2026)
+
+- Hermann, séance lourde : « J'ai observé une fois un saut mais de nombreux tests de déplacement sont concluants ».
+- Journal Metro depuis le rechargement : 28 lâchers. 102 poses de la disposition suivante, toutes sur une nouvelle valeur. **Aucun** `apply.stale` ni `timer.sync` : plus aucune écriture native sur une ancienne valeur au lâcher.
+- Le saut isolé n'a été ni filmé ni rattaché à un lâcher : cause non analysée. Pistes possibles, non démontrées :
+  - une vue conservée (rail, format déplié) ;
+  - l'image isolée observée pendant la saisie dans `09-35-11`.
+- Reste à faire : tester la séance simple, puis filmer le prochain saut pour le relier au journal.
