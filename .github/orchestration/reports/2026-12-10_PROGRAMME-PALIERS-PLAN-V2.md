@@ -27,7 +27,7 @@
 | Constat | Réponse | Où dans ce plan | État |
 |---|---|---|---|
 | F01 Calendrier historique | Calendrier **versionné par date d'effet** : chaque modification du réglage (repos, périodes, durée, phases) crée une version qui ne s'applique qu'à partir de sa date d'effet ; un jour est toujours calculé avec la version en vigueur ce jour-là. Invariant testé : la projection d'une nouvelle version est identique à l'ancienne sur tous les jours antérieurs à sa date d'effet. | § T1 ; Lot 1 ; Migration (lot 1) ; Tests F01 | Corrigé |
-| F02 Repos dans les occurrences | Règle appliquée **une seule fois**, dans `collectOccurrences`, sur la **date effective**, après résolution des exceptions ; le rang de rotation n'est pas modifié ; les occurrences commencées ne sont jamais filtrées ; une occurrence déplacée à la main peut être posée sur un repos (AR-2, arbitré). Contexte transmis par un champ de donnée de la routine, rempli à un seul point de chargement. | § T2 ; Lot 1 ; Tests F02 ; Ambiguïtés | Corrigé, sauf AR-3 (créneau ajouté) |
+| F02 Repos dans les occurrences | Règle appliquée **une seule fois**, dans `collectOccurrences`, sur la **date effective**, après résolution des exceptions ; le rang de rotation n'est pas modifié ; les occurrences commencées ne sont jamais filtrées ; une occurrence déplacée à la main ou un créneau ajouté à la main peut être posé sur un repos (AR-2, AR-3, arbitrés). Contexte transmis par un champ de donnée de la routine, rempli à un seul point de chargement. | § T2 ; Lot 1 ; Tests F02 ; Ambiguïtés | Corrigé |
 | F03 Numéros de migration | Inventaire fait : la chaîne 46–49 est **commune** (mêmes fichiers) à toutes les branches concurrentes. Protocole de coordination avant chaque migration et avant fusion ; renumérotation seulement d'une migration non fusionnée. | § T4 ; Risques | Corrigé |
 | F04 Modifications atomiques | Brouillon en mémoire → projection pure des conséquences → confirmations → **une transaction SQLite** (`withExclusiveTransactionAsync`, déjà utilisé par le catalogue) → rappels reconstruits **après** validation, hors transaction. Interfaces lot 1 → lot 2 et comportement entre deux PR définis. | § T3 ; table des lots ; Tests F04 | Corrigé |
 | F05 Palier avant le figement | Flux cible et huit chemins de préparation listés, avec l'attendu de chacun ; le lien d'occurrence est porté par la séance préparée, ce qui rend impossible un lancement pour une autre occurrence. | Lot 5, § Application ; Tests F05 | Exigences intégrées ; détail au plan du lot 5 |
@@ -93,7 +93,7 @@ PROG-PPR. Une Issue par lot ; les numéros `Txx-Sxx`, la base Git, le mode et l'
   - une occurrence **déplacée à la main** est toujours rendue à sa date effective, qu'elle tombe sur un jour actif ou sur un jour de repos, y compris quand le repos est créé après le déplacement ; elle est alors prévue, rappelée et comptée comme une autre (AR-2, arbitré : D-630 complété) ;
   - le **rang de rotation** n'est pas modifié : il est compté sur toutes les dates produites, comme pour un retrait (convention déjà en vigueur dans `occurrences.ts` l.32–35, « un retrait ne décale pas le motif des suivantes ») ;
   - les **traces** de suppression (`deleted`) d'un jour de repos ne sont pas rendues ;
-  - un **créneau ajouté** (Plan, D-554) un jour de repos : question ouverte AR-3.
+  - un **créneau ajouté à la main** (Plan, D-554) suit la même règle : rendu, rappelé et compté sur un jour de repos, y compris si le repos est créé après l'ajout (AR-3, arbitré) ;
 - **Journée en cours.** Garantie par T1 (aucune version n'a d'effet aujourd'hui).
 - **Rappels.** Calculés depuis les mêmes occurrences : aucun rappel un jour de repos.
 
@@ -311,7 +311,7 @@ Niveaux : **D** domaine pur (Jest) ; **B** base de données (Jest, `NodeSqliteDa
 | A-P2 | 5 | D | Changement de nature : palier actif conservé, compteur depuis son activation, transitions postérieures seules |
 | A-P3 | 5 | S ; É | Élément supprimé : signalement, confirmation, trace |
 | F01 | 1 | D ; B | Repos 2 j / 10 j semaines 1–5 puis 3 j / 14 j : semaines 1–5 restituées à l'identique après réouverture, occurrences non exécutées comprises ; ajout, modification, suppression d'un repos ; modification de phase ; invariant de préfixe sur suites de mutations |
-| F02 | 1 | D ; S | Récurrence normale ; occurrence déplacée à la main vers un repos (rendue, rappelée, comptée) et hors d'un repos ; repos créé après un déplacement (occurrence conservée) ; ajoutée ; commencée ; traces ; rotation x/n inchangée ; rappels ; Agenda, Journal, Semaine, Plan et statistiques cohérents ; routines sans programme identiques |
+| F02 | 1 | D ; S | Récurrence normale ; occurrence déplacée à la main vers un repos (rendue, rappelée, comptée) et hors d'un repos ; repos créé après un déplacement (occurrence conservée) ; créneau ajouté à la main sur un repos, et repos créé après l'ajout (rendu) ; commencée ; traces ; rotation x/n inchangée ; rappels ; Agenda, Journal, Semaine, Plan et statistiques cohérents ; routines sans programme identiques |
 | F03 | 1 à 5 | B | Chaîne rejouée depuis 45 ; numéro consigné ; aucune migration fusionnée réécrite |
 | F04 | 1 ; 2 ; 3 | S | Annulation sans écriture ; échec simulé en milieu de transaction sans mutation partielle ; raccourcissement confirmé ; succès cohérent (programme, bornes, occurrences, rappels) ; D-536 |
 | F05 | 5 | S ; i | Les huit chemins du lot 5 ; palier appliqué depuis l'Agenda sur iPhone |
@@ -388,12 +388,9 @@ Le plan détaillé de chaque lot reprend ses lignes ; son rapport démontre la c
 |---|---|---|
 | AR-1 | Repos ponctuel reporté à une évolution ultérieure ; point d'entrée à concevoir | Registre, D-630 |
 | AR-2 | Une séance déplacée à la main peut être posée sur un jour de repos ; elle y reste rendue, rappelée et comptée, y compris quand le repos est créé après le déplacement. Une séance non déplacée n'apparaît pas pendant un repos | Registre, D-630 ; calendrier § 1 |
+| AR-3 | Un créneau ajouté à la main (Plan, D-554) suit la même règle qu'une séance déplacée à la main : rendu, rappelé et compté sur un jour de repos, y compris si le repos est créé après l'ajout. Hermann, 10/12/2026, à la question « Un créneau ajouté à la main dans le Plan sur un jour de repos […] suit-il la même règle qu'une séance déplacée à la main ? » : « Oui. » | Registre, D-630 ; calendrier § 1 |
 
-**Encore nécessaire** (ne bloque que l'opération indiquée) :
-
-| ID | Question | Sources | Proposition | Bloque |
-|---|---|---|---|---|
-| AR-3 | **Créneau ajouté à la main** (Plan, D-554) sur un jour de repos, ou jour devenu repos après l'ajout : même règle qu'une séance déplacée à la main ? | D-554, D-630, AR-2 | Oui : c'est aussi un placement manuel ; il est rendu, rappelé et compté | Lot 1 : ce seul cas |
+**Encore nécessaires** : aucune.
 
 ### STATUT
 
@@ -428,9 +425,9 @@ Le plan détaillé de chaque lot reprend ses lignes ; son rapport démontre la c
   - chapitre 13, CE-PROG-02-C : « Enregistrer » et échéance ferme (texte « à compléter » barré et annoté) ;
   - bornage § 1 : A-E3 ;
   - réconciliation § 2.7 bis : A-P1 à A-P3 ;
-  - registre, D-630, et calendrier § 1 : AR-1 (repos ponctuel reporté) et AR-2 (séance déplacée à la main sur un repos).
+  - registre, D-630, et calendrier § 1 : AR-1 (repos ponctuel reporté), AR-2 (séance déplacée à la main sur un repos) et AR-3 (créneau ajouté à la main).
 - **Synchronisation code / doc** : classe B (arbitrages explicites de Hermann) ; aucun code.
-- **Non corrigé / hors périmètre** : AR-3 attend Hermann ; rendu A-E2 en conception ; Figma non modifié ; PR non fusionnée ; branche de preuve de la revue non fusionnée.
+- **Non corrigé / hors périmètre** : rendu A-E2 en conception ; Figma non modifié ; PR non fusionnée ; branche de preuve de la revue non fusionnée.
 - **À vérifier sur appareil réel** : rien à ce stade, faute de code.
 - **Tests** : aucun test applicable (plan et documentation).
 
