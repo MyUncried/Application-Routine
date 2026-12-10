@@ -1,7 +1,7 @@
 import { afterAll, beforeAll, beforeEach, describe, expect, it, jest } from "@jest/globals";
 import { act, fireEvent, render, screen } from "@testing-library/react-native";
 import { useLayoutEffect, useMemo, useState, type ReactNode } from "react";
-import { Platform, StyleSheet } from "react-native";
+import { Platform, StyleSheet, TextInput } from "react-native";
 
 import { durationParameters } from "@/domain/activities/testing/executionParametersFixtures";
 import { appendModelToDraft, buildModelElements, initialAnswers, initialMovementValues, type FormatModelKey } from "@/domain/sessions/formatModels";
@@ -260,5 +260,22 @@ describe("Progression (D-632)", () => {
     const circuit = structureCircuits(probe.draft!.structure!).find((item) => item.id === cardId)!;
     const first = probe.draft!.exercises.find((item) => item.id === circuit.exercises[0])!;
     expect(first.executionParameters.series.kind).toBe("UNIFORM");
+  });
+});
+
+describe("Recette iPhone du 10/12/2026 — charge saisie sur la carte du mouvement (Tabata, 30/30, HIIT)", () => {
+  // Hermann : « Lorsque la carte mouvement est déployée, le focus chargé se fait actuellement sur la ligne sous la carte, au lieu de sur
+  // la carte » — « Avec » : la ligne Charge ne porte plus de champ ; la case de charge de la carte apparaît et prend le focus.
+  it.each<FormatModelKey>(["TABATA", "INTERVALS_30_30", "HIIT"])("%s", async (key) => {
+    await openFormat(key);
+    await openedLines();
+    const focus = jest.spyOn(TextInput.prototype, "focus").mockImplementation(() => undefined);
+    fireEvent.press(screen.getByTestId("execution-sheet-load-control-WITH", hidden));
+    await act(async () => undefined);
+    await act(async () => undefined);
+    expect(screen.queryByTestId("execution-sheet-load-input", hidden)).toBeNull();
+    expect(screen.getByTestId("format-line-0-load", hidden)).toBeTruthy();
+    expect(focus).toHaveBeenCalled();
+    focus.mockRestore();
   });
 });

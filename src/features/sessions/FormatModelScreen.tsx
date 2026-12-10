@@ -578,6 +578,19 @@ export function FormatModelScreen({ stage: initialStage, model: chosenModel, onC
   // Recette iPhone du 10/12/2026 (chaîne du clavier partagée avec la feuille du mouvement déployé ; Tabata, 30/30, HIIT dépliés).
   const [sheetFields, setSheetFields] = useState<readonly KeyboardFieldId[]>([]);
   const sheetFocusRef = useRef<((field: KeyboardFieldId) => void) | null>(null);
+  // Recette iPhone du 10/12/2026 (« le focus chargé […] sur la carte ») : « Avec » de la feuille — focus sur la case de charge de la
+  // carte du mouvement, une fois la case rendue (charge appliquée).
+  const pendingLoadFocusRef = useRef<number | null>(null);
+  const [loadFocusRequest, setLoadFocusRequest] = useState(0);
+  useEffect(() => {
+    const row = pendingLoadFocusRef.current;
+    if (row === null) return;
+    const input = cellInputs.current.get(cellKey("load", row));
+    if (input == null) return;
+    pendingLoadFocusRef.current = null;
+    input.focus();
+  });
+  void loadFocusRequest;
   // D-642 (Hermann, 03/12/2026 ; Figma `13705:24401`) : déplié en place, toucher de nouveau le mouvement déployé le replie.
   const openParametersOf = (index: number) => setParametersOf((current) => (inline !== undefined && current === index ? null : index));
   // D-645 (03/12/2026) : contenu déployé sous la ligne du mouvement (feuille en place), déclaré plus bas (`parametersSheet`).
@@ -3425,6 +3438,10 @@ export function FormatModelScreen({ stage: initialStage, model: chosenModel, onC
                   const at = fieldOrder.indexOf(sheetFieldKey(field));
                   const target = at < 0 ? undefined : fieldOrder[at + delta];
                   return target === undefined ? null : () => focusCell(target);
+                },
+                focusLoad: () => {
+                  pendingLoadFocusRef.current = index;
+                  setLoadFocusRequest((request) => request + 1);
                 },
               },
             }

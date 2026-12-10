@@ -590,6 +590,12 @@ export type SheetKeyboardChain = {
   readonly onFields: (fields: readonly KeyboardFieldId[]) => void;
   readonly focusRef: { current: ((field: KeyboardFieldId) => void) | null };
   readonly step: (field: KeyboardFieldId, delta: -1 | 1) => (() => void) | null;
+  /**
+   * Recette iPhone du 10/12/2026 (Hermann : « Lorsque la carte mouvement est déployée, le focus chargé se fait actuellement sur la ligne
+   * sous la carte, au lieu de sur la carte ») : la valeur de la charge se saisit sur la carte du mouvement (case sous l'intervalle) — la
+   * ligne Charge ne porte que Avec / Sans ; « Avec » donne le focus à la case de la carte. Absent : champ dans l'option Avec.
+   */
+  readonly focusLoad?: () => void;
 };
 /**
  * Recette du 07/11/2026 (Figma `11312:19699`) : Rôle à trois options (For time), segments de 70. [Remplacé le 29/11/2026 — Hermann,
@@ -1485,7 +1491,9 @@ export function ExecutionParametersSheet({
   const rowKeyboardOpen = openSurface.kind === "keyboard" && keyboardFieldRow(openSurface.field) !== null;
   const tableSelected = isTableSelected && showVariableTable && !isTableFolded && (openSurface.kind === "none" || (pageMode && rowKeyboardOpen));
   // PRE-5 story 2.2 (FR-23) : champ de la charge commune, en identiques effectives avec la charge Avec.
-  const uniformLoadShown = draft.loadEnabled && !showVariableTable;
+  // Recette iPhone du 10/12/2026 (`keyboardChain.focusLoad`) : charge saisie sur la carte du mouvement, pas dans l'option Avec.
+  const loadOnHost = keyboardChain?.focusLoad !== undefined;
+  const uniformLoadShown = draft.loadEnabled && !showVariableTable && !loadOnHost;
   const uniformLoadActive = isOpen({ kind: "keyboard", field: UNIFORM_LOAD_FIELD });
   // Recette du 20/10 (RC-14) : option Avec de la Charge, de 62 si la charge commune (au repos, et
   // le texte saisi pendant le focus) y tient, sinon élargie au strict nécessaire.
@@ -1765,7 +1773,10 @@ export function ExecutionParametersSheet({
     if (next === draft) setIsTableSelected(false);
     else update(next);
     dispatchSurface({ type: "closeAll" });
-    if (enabled && !showVariableTable) keyboard.focusField(UNIFORM_LOAD_FIELD);
+    if (enabled && !showVariableTable) {
+      if (keyboardChain?.focusLoad !== undefined) keyboardChain.focusLoad();
+      else keyboard.focusField(UNIFORM_LOAD_FIELD);
+    }
   }
 
   /**

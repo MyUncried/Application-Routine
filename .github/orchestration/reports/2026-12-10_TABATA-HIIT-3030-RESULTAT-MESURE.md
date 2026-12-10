@@ -79,3 +79,7 @@ Hermann, 10/12/2026 : « Concernant ces deux points cela concerne tous les forma
 ## Complément — charge de la carte mouvement dans la séquence
 
 Hermann, 10/12/2026 : « Séquence : objectif -> charge : il faut que ce soit le champ sur la carte mouvement, pas sur la ligne Charge sous la carte ». La charge parcourue après l'objectif est la case de charge de la ligne du tableau, sous l'intervalle. Elle est dans l'ordre dès qu'elle est affichée (« Avec », `loadOn`), sans dépendre de la réponse `withLoad`. La ligne Charge de la feuille ne fait plus partie de la chaîne (`withSheetFields` reçoit `loads = []`). Pause entre les côtés et Cadence suivent toujours la pause. Tests `formats.recette0611` et `mouvementsFormats0612` : 42/42.
+
+## Complément — focus de la charge sur la carte
+
+Hermann, 10/12/2026 : « Lorsque la carte mouvement est déployée, le focus chargé se fait actuellement sur la ligne sous la carte, au lieu de sur la carte ». Dans le Tabata, le 30/30 et le HIIT dépliés, la ligne Charge de la feuille ne porte que Avec / Sans, sans champ dans l'option Avec (`keyboardChain.focusLoad`, `loadOnHost`). « Avec » donne le focus à la case de charge de la carte (`format-line-<n>-load`), une fois la case rendue. Test `mouvementsFormats0612` : ligne sans champ, case de la carte présente, focus donné ; tests 55/55 avec `d603`. À vérifier sur iPhone : appui sur Avec, puis clavier sur la carte.
