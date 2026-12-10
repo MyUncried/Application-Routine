@@ -4,7 +4,7 @@ Conception cible, non implémentée. Décisions de référence : D-630, D-631, D
 
 Il distingue :
 - **Acté** : la règle découle directement d'une décision ;
-- **Proposé** : la règle complète une décision là où elle ne tranche pas ; à valider (§ 6) avant le développement concerné.
+- **Proposé** : la règle complète une décision là où elle ne tranche pas. [Les propositions P1 à P9 ont été validées par Hermann le 10/12/2026 (D-670) ; elles ont valeur de règle actée.]
 
 Aucune règle de ce document ne modifie le comportement livré.
 
@@ -58,8 +58,8 @@ Aucune règle de ce document ne modifie le comportement livré.
 | M3 | Supprimer une phase future (trois phases ou plus) | Sa durée est rendue à la phase précédente ; à la phase suivante si c'est la première. Prend effet à l'enregistrement. | Proposé (P6) |
 | M4 | Supprimer quand il reste deux phases | Retour à « Sans phase » ; les paliers « À la transition de phase » passent en Manuel, avec un message. | Acté (D-633, D-669 A10) |
 | M5 | Phase passée ou en cours | Pas de suppression. Une phase passée reste dans l'historique. La phase en cours se termine par « Terminer la phase ». | Proposé (P6) |
-| M6 | Allonger ou raccourcir une phase | Les phases suivantes sont décalées en bloc. La fin indicative du programme suit. Une échéance ferme n'est jamais déplacée : le conflit est signalé. Les dates propres des routines ne bougent pas ; les bornes liées suivent (D-635). | Acté (D-633, D-635, D-669 A01) |
-| M7 | Terminer la phase | Calendaire : fin à la fin de la semaine en cours. Glissant : la phase se termine aujourd'hui et la suivante commence demain ; les séances du jour restent dans la phase terminée. Confirmation courte. Avec un brouillon non enregistré, Enregistrer ou Annuler d'abord. Effets ensuite comme M6. | Calendaire, confirmation et brouillon : acté (D-633, D-669 A07) ; glissant : proposé (P7) |
+| M6 | Allonger ou raccourcir une phase | Phase suivie d'une autre phase : l'utilisateur choisit. Allonger : « Repousser le programme » (phases suivantes décalées, fin reportée) ou « Réduire la phase suivante » (fin inchangée ; grisé si la phase suivante ne peut pas céder assez, elle garde au moins une période). Raccourcir : « Avancer la fin du programme » ou « Allonger la phase suivante ». Dernière phase : pas de question, la fin du programme suit. Une échéance ferme n'est jamais déplacée : l'option qui la déplace est grisée et le conflit expliqué (D-669 A01). Les dates propres des routines ne bougent pas ; les bornes liées suivent (D-635). | Acté (D-670, D-635, D-669 A01) |
+| M7 | Terminer la phase | Calendaire : fin à la fin de la semaine en cours. Glissant : la phase se termine aujourd'hui et la suivante commence demain ; les séances du jour restent dans la phase terminée. Confirmation courte. Avec un brouillon non enregistré, Enregistrer ou Annuler d'abord. Même choix que pour raccourcir (M6) : « Avancer la fin du programme » ou « Allonger la phase suivante », dans la même fenêtre que la confirmation. | Acté (D-633, D-669 A07, D-670) ; glissant : P7 validé |
 | M8 | Changer de mode (glissant ou calendaire) | Interdit dès qu'une occurrence du programme est passée ou commencée. | Acté (D-633) |
 
 ## 5. Modifications en cours de programme
@@ -79,9 +79,9 @@ Aucune règle de ce document ne modifie le comportement livré.
 | Palier en durée : le temps s'écoule pendant un repos intégré et il est suspendu pendant un repos inséré. Un passage qui échoit pendant un repos s'applique au premier jour actif suivant. | Acté (D-669 A04) |
 | Palier « après N » : compte les créneaux complétés ; aucun créneau pendant un repos. | Acté (D-669 A09) |
 
-## 7. Points proposés à valider
+## 7. Propositions P1 à P9 — validées le 10/12/2026 (D-670)
 
-| ID | Proposition | Raison |
+| ID | Proposition (validée) | Raison |
 |---|---|---|
 | P1 | En inséré, « Durée » affiche la durée d'entraînement prescrite et « Fin » la date calculée ; la conséquence entre parenthèses indique les jours de repos ajoutés. | Reprend l'exemple D-631 B (10 semaines prescrites, fin à 12 semaines). |
 | P2 | En intégré, un repos qui dépasse la fin du programme est tronqué. | Pas de prolongement implicite en intégré (revue B03 point 2). |

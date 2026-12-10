@@ -31,3 +31,11 @@
 - **Tests** : aucun test applicable (documentation seule).
 - **Fichiers** : le nouveau document, INDEX, chapitre 10, ce rapport.
 - **Commit final et état Git** : voir le message de livraison.
+
+## Complément du 10/12/2026 — validations et D-670
+
+- P1 à P9 validées par Hermann (P5 après explication).
+- Nouvelle règle : changer la durée d'une phase qui a une phase suivante, ou la terminer, demande à l'utilisateur de décaler la fin du programme ou de compenser sur la phase suivante. Elle remplace le décalage en bloc de D-633 (annoté dans le registre et le chapitre 10).
+- Mise à jour du document : M6, M7, § 7 ; D-670 au registre ; ligne INDEX.
+- Interprétation signalée dans D-670 : raccourcissement et dernière phase selon les recommandations du 10/12.
+- Aucun test applicable.

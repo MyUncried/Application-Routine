@@ -204,3 +204,5 @@ D-668 (10/12/2026) : passage « À la transition de phase » à chaque transitio
 D-669 (10/12/2026) : arbitrages de la revue indépendante (A01 à A12, P1 à P3) : fin recalculable et échéance ferme explicite ; premier repos à la fin du premier intervalle ; période calendaire partielle permise ; « Terminer la phase » demande d'enregistrer d'abord ; palier en durée suspendu pendant un repos inséré ; comptage des créneaux complétés ; planification par palier et démarrage différé reportés.
 
 [Calendrier d'un programme : repos, phases et transitions](KODJO-Programme-calendrier-repos-phases-2026-12-10.md) (10/12/2026) : placement des repos (intégré, inséré), phases, mutations, modifications en cours, exemples datés ; propositions P1 à P9 à valider.
+
+D-670 (10/12/2026) : propositions P1 à P9 du calendrier validées ; changer la durée d'une phase ou la terminer demande à l'utilisateur de décaler la fin du programme ou de compenser sur la phase suivante.
