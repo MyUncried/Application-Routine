@@ -52,3 +52,6 @@ Ligne « Séries » (Identiques / Variables, Variables à droite) ajoutée sous 
 
 ## Complément (00:50)
 Tableau en colonnes : titre « Pause » à gauche, valeurs 1’00’’ / 1’30’’, lignes charge et pause en police normale, Identiques / Variables centrés. Sous-ligne « Cadence » au format de l'exercice libre (Autre / 1’’ / Sans, Sans par défaut) ajoutée sous « Autres paramètres » sur `13685:1528` et `14430:1329`. Contrôle Figma par relecture structurelle uniquement.
+
+## Complément (00:55)
+Règles ajoutées au registre (D-635 points 6 à 8 : affichage conditionnel charge / pause, centrage vertical, Identiques / Variables) et prompt `docs/PROMPT-CLAUDE-CODE-FORTIME-TABLEAU-PAUSE-2026-12-11.md`. À CLARIFIER : modification d'une colonne suivante en séries Identiques. Écran Figma `13685:1528` : le centrage vertical des lignes n'est pas redessiné (règle documentée seulement).
