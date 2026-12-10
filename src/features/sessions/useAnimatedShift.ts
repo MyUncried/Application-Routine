@@ -17,6 +17,9 @@ export type ShiftTiming = { readonly duration: number; readonly easing: (value: 
 
 const DEFAULT_SHIFT_TIMING: ShiftTiming = { duration: DRAG_SHIFT_DURATION_MS, easing: MOTION_EASING };
 
+/** Essai e4 : filet de synchronisation native quand aucun rendu ne suit `prepareLayoutCommit`. */
+const NATIVE_SYNC_FALLBACK_MS = 1000;
+
 /** Revue 7.6 : retard estimé du départ natif d'une animation (une image). */
 const NATIVE_START_LAG_MS = 16;
 
@@ -209,16 +212,31 @@ export class AnimatedShiftRegistry {
       this.carried.set(key, posed);
       this.nativeStale.add(key);
     }
+    // Essai e4 (10/12/2026, branche spike) : [Avant : synchronisation native au plus tard une tâche plus
+    // tard (`setTimeout(…, 0)`). Elle pouvait partir AVANT le rendu de la nouvelle disposition : une image
+    // de l'ancien ordre à translations nulles — le soubresaut.] La synchronisation native suit désormais
+    // le rendu (`flushNativeStale`, appelé après chaque rendu par `useAnimatedShiftRegistry`) ; le délai
+    // ne reste qu'un filet si aucun rendu ne vient.
     if (this.nativeSyncTimer === null && this.nativeStale.size > 0) {
       this.nativeSyncTimer = setTimeout(() => {
         this.nativeSyncTimer = null;
-        for (const key of [...this.nativeStale]) {
-          this.nativeStale.delete(key);
-          this.values.get(key)?.setValue(this.applied.get(key) ?? 0);
-        }
-      }, 0);
+        this.flushNativeStale();
+      }, NATIVE_SYNC_FALLBACK_MS);
     }
     this.notifyIfSettled();
+  }
+
+  /**
+   * Essai e4 (10/12/2026) : renvoie au pilote natif la valeur posée des clés synchronisées seulement
+   * côté JS (`prepareLayoutCommit`), une fois le rendu de la nouvelle disposition validé.
+   */
+  flushNativeStale(): void {
+    for (const key of [...this.nativeStale]) {
+      this.nativeStale.delete(key);
+      if (this.running.has(key) || this.pending.has(key)) continue;
+      this.values.get(key)?.setValue(this.applied.get(key) ?? 0);
+    }
+    this.clearNativeSyncIfIdle();
   }
 
   /**
@@ -512,6 +530,10 @@ export function useAnimatedShiftRegistry(
   useLayoutEffect(() => {
     registry.apply(targets, animated, release);
   }, [animated, registry, release, targets]);
+  // Essai e4 : après chaque rendu, le pilote natif rejoint les valeurs posées avant ce rendu.
+  useLayoutEffect(() => {
+    registry.flushNativeStale();
+  });
   useLayoutEffect(() => () => registry.stopAll(), [registry]);
   return registry;
 }

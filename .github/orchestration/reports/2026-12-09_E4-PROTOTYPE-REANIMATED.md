@@ -65,3 +65,15 @@ Dans Routine BMAD, comparer le lâcher en A, B1 et B2 :
 - Cause : les deux Metro (8081, recette du lot, et 8083) partagent le même `node_modules` par la jonction et le même cache de transformation (dossier temporaire système). Le module de contexte d'expo-router, qui porte le chemin du dossier `app` du projet, a été relu depuis le cache écrit par 8081. Le lien `routine-bmad://` n'était donc pas la cause (l'hypothèse de l'addendum précédent est remplacée).
 - Correctif : Metro 8083 redémarré avec `TEMP`/`TMP` dédiés (cache séparé). Vérifié : le bundle de l'iPhone ne cite plus `KODJO-DISTANCE` et contient `./diagnostic-deplacement.tsx`. Metro 8081 n'a pas été touché ; son cache ne contient que des transformations faites avec ses propres chemins.
 - Traces temporaires retirées (`git restore`) ; l'entrée du menu est conservée.
+
+## Essai A dans la vraie Composition (10/12/2026)
+
+- Retour de Hermann sur le prototype : en A, les cartes ne sautent pas, et le rendu n'est pas celui de la Composition. Le prototype n'est donc pas représentatif.
+- B2 dans la vraie Composition : réécriture du placement de toute la séquence (12 566 lignes, 86 usages d'Animated). Choix de Hermann : « Essayer A sur la branche du prototype ».
+- Cause visée : `prepareLayoutCommit` programmait la synchronisation native par `setTimeout(…, 0)`. Le rendu React d'un lâcher (mise à jour hors événement React) peut arriver après ce délai : la remise à 0 native part alors avant le montage du nouvel ordre. Hypothèse plausible, non démontrée sur appareil.
+- Changement (`useAnimatedShift.ts`, primitive Animated conservée) :
+  - `flushNativeStale()` : renvoie au pilote natif les valeurs posées côté JS, hors clés en animation ;
+  - appelé après chaque rendu par un `useLayoutEffect` de `useAnimatedShiftRegistry` ;
+  - le délai devient un filet de 1 000 ms si aucun rendu ne suit.
+- Tests : `useAnimatedShift`, `compositionMotion`, `CompositionScreen.recette2composition` : 94/94. Lint OK.
+- À vérifier sur iPhone (8083 contre 8081) : plus d'image de l'ancien ordre au lâcher ; aucun saut inverse (nouvel ordre avec les translations de l'aperçu) ; rails et fonds de Circuit continus.
