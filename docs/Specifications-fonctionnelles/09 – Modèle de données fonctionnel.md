@@ -1616,4 +1616,4 @@ D-632 : le programme porte le mode de structuration et, selon ce mode, la durée
 
 D-633 : le mode calendaire n'a plus de jour de référence (semaine du calendrier) ; la périodicité du repos est exprimée en jours ou en semaines ; l'objectif du programme reste stocké sans être affiché ; pas d'attribut de fin manuelle de phase.
 
-D-635 : chaque borne de routine est soit liée à la borne correspondante du programme, soit une date propre ; le choix « garder les deux » d'une collision est mémorisé pour les occurrences concernées ; l'attribution historique des exécutions est inchangée (D-574).
+D-635 : une routine détachée conserve ses paliers (passage « à la transition de phase » converti en manuel) ; chaque borne de routine est soit liée à la borne correspondante du programme, soit une date propre ; le choix « garder les deux » d'une collision est mémorisé pour les occurrences concernées ; l'attribution historique des exécutions est inchangée (D-574).
