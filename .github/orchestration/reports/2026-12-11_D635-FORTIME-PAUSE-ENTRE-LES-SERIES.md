@@ -43,3 +43,6 @@ Voir le compte rendu de clôture (hash communiqué à la livraison) ; branche `d
 
 ## Complément (00:28)
 La Pause entre les séries avait d'abord été placée comme ligne autonome sous « De chaque côté » ; déplacée sous « Autres paramètres » comme dans l'application développée (demande de Hermann).
+
+## Complément (00:37)
+À la demande de Hermann, l'écran `13685:1528` montre la pause sélectionnée (Avec, à droite) et la ligne « Pause — » sous la charge (tours 1 et 2). L'écran `14430:1329`, créé plus tôt dans la mission, lui est désormais identique ; conservé en attente de décision.
