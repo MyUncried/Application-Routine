@@ -3747,7 +3747,7 @@ Classe B. Pas de modification du code ni de Figma (PROG 14 vérifié conforme le
 
 ### D-672 — Plan du programme : comptage des séances et navigation
 
-Demande de Hermann du 10/12/2026 : « Décrire comment le plan compte les séances et comment on y navigue » (revue indépendante, I02 et I03). Application de D-599, D-633, RM-276 et D-669 (A09, A12). Compléments N1 à N8 validés par Hermann le 10/12/2026 après vérification : « N1 convention de l’agenda ; N2 ok ; N3 ok ; […] N5 ok ; N6 ok ; N7 ok ; N8 ok » ; N4 : « A. Pourquoi vouloir proposer une règle différente de celle qu’on a défini... on passe d’une semaine à l’autre avec les flèches ou par glisser gauche - droit ». [Corrigé le 10/12/2026 : une marque par séance, séance supprimée selon l’Agenda, navigation par semaine.]
+Demande de Hermann du 10/12/2026 : « Décrire comment le plan compte les séances et comment on y navigue » (revue indépendante, I02 et I03). Application de D-599, D-633, RM-276 et D-669 (A09, A12). Compléments N1 à N8 validés par Hermann le 10/12/2026 après vérification : « N1 convention de l’agenda ; N2 ok ; N3 ok ; […] N5 ok ; N6 ok ; N7 ok ; N8 ok » ; N4 : « A. Pourquoi vouloir proposer une règle différente de celle qu’on a défini... on passe d’une semaine à l’autre avec les flèches ou par glisser gauche - droit ». [Corrigé le 10/12/2026 : une marque par séance, séance supprimée selon l’Agenda, navigation par semaine.] Pas d’une semaine aussi pour la frise au jour et glissement aussi sur le calendrier (d’un mois) : confirmés par Hermann le 10/12/2026 (« je suis ok pour les deux hypothèses »).
 
 **Comptage**
 
