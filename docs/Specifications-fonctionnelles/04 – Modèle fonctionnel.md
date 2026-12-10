@@ -581,7 +581,7 @@ Trois écrans du parcours Programme n'existent pas encore et doivent être signa
 
 - la **création** d'un programme (nom, intention, période) ; [Conçue le 20/11/2026 — D-548, D-549 : modale « Créer ou configurer un programme » ; voir [spécification](../KODJO-Programme-catalogue-creation-configuration-2026-11-20.md#4-créer-ou-configurer-un-programme).] [23/11/2026 : écran « PROG — 13 Créer ou configurer un programme » conçu ; période D-577, routines D-578, voir `docs/DSF-PROGRAMMES-2026-11-23.md`.]
 - la **proposition de rattachement** automatique des occurrences existantes tombant dans la période ;
-- l'**avertissement** lorsqu'une occurrence tombe hors de la période du programme choisi.
+[Remplacé pour la cible le 10/12/2026 par D-635 : dialogue de rattachement Ajuster / Annuler.] - l'**avertissement** lorsqu'une occurrence tombe hors de la période du programme choisi.
 
 ---
 
@@ -669,8 +669,10 @@ La Routine demeure l'objet de planification et garde une identité stable ; son 
 
 ## Complément cible — programmes, phases, paliers et repos (09/12/2026)
 
-**Conception en cours, non implémentée — [D-628 à D-633](07%20%E2%80%93%20Registre%20des%20d%C3%A9cisions%20de%20conception.md).** Les phases d'exécution sont des étapes facultatives, contiguës et non chevauchantes du programme ; le repos est une interruption ponctuelle/périodique qui ne constitue pas une phase d'exécution. La routine appartient au programme, sa participation aux phases est déduite des occurrences ; ses bornes peuvent dépendre d'une transition. Le palier est porté par la routine, à iso-structure, avec nature de franchissement commune et valeur propre à chaque palier. Le choix de maintien/prolongation est porté par le repos périodique. Aucune duplication de routine à la reprise du repos.
+**Conception en cours, non implémentée — [D-628 à D-635](07%20%E2%80%93%20Registre%20des%20d%C3%A9cisions%20de%20conception.md).** Les phases d'exécution sont des étapes facultatives, contiguës et non chevauchantes du programme ; le repos est une interruption ponctuelle/périodique qui ne constitue pas une phase d'exécution. La routine appartient au programme, sa participation aux phases est déduite des occurrences ; ses bornes peuvent dépendre d'une transition. Le palier est porté par la routine, à iso-structure, avec nature de franchissement commune et valeur propre à chaque palier. Le choix de maintien/prolongation est porté par le repos périodique. Aucune duplication de routine à la reprise du repos.
 
 D-632 : le mode de structuration et la maille (glissant N jours, 7 par défaut ; fixe 7 jours, jour de référence modifiable, lundi par défaut) sont portés par le programme, le nombre de périodes par chaque phase. La période n'est pas un objet métier supplémentaire. Le repos porte sa durée en jours et sa périodicité calendaire éventuelle ; B est compatible en fixe uniquement par multiples de 7 jours. La phase d'exécution initiale est un point de positionnement de la routine, non un conteneur ; planification et nature de franchissement indépendantes de la maille.
 
 D-633 : périodes calendaires = 7 jours alignés sur la semaine du calendrier (sans choix du jour) ; repos périodique tous les X jours ou N semaines ; une phase n'est jamais seule ; pas de fin de phase « à la main » ; objectif du programme non affiché.
+
+D-635 : une routine rattachée ne produit aucune occurrence future hors de la période du programme ; une borne de routine égale à celle du programme en dépend ; les paliers restent sur la routine rattachée ; pas de segmentation.

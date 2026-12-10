@@ -665,8 +665,10 @@ Les services de transfert conservent identité source, phases et droits ; ils ex
 
 ## Complément cible — programmes, phases, paliers et repos (09/12/2026)
 
-**Conception en cours, non implémentée — [D-628 à D-633](07%20%E2%80%93%20Registre%20des%20d%C3%A9cisions%20de%20conception.md).** Contrats à compléter lors du lot Programme : configurer les phases, les repos et leurs paramètres, la règle de franchissement de routine et les valeurs de palier ; prévisualiser les conséquences A/B avant validation ; appliquer le choix et recalculer les occurrences futures, sans réécriture du passé. Aucun nouveau nom d'endpoint, structure de payload ou mécanisme d'implémentation n'est fixé à ce stade.
+**Conception en cours, non implémentée — [D-628 à D-635](07%20%E2%80%93%20Registre%20des%20d%C3%A9cisions%20de%20conception.md).** Contrats à compléter lors du lot Programme : configurer les phases, les repos et leurs paramètres, la règle de franchissement de routine et les valeurs de palier ; prévisualiser les conséquences A/B avant validation ; appliquer le choix et recalculer les occurrences futures, sans réécriture du passé. Aucun nouveau nom d'endpoint, structure de payload ou mécanisme d'implémentation n'est fixé à ce stade.
 
 D-632 : les contrats de configuration et projection du programme doivent pouvoir exprimer mode fixe/glissant, maille en jours ou jour de référence, nombre de périodes de chaque phase, durée et périodicité du repos, choix A/B et compatibilité. Prévisualiser les conséquences et refuser l'addition incompatible en semaines fixes ; conserver les règles de récurrence des routines. Les contrats et structures de payload restent à définir au lot technique.
 
 D-633 : les contrats doivent exprimer périodicité du repos en jours ou semaines, mode calendaire sans jour de référence, action « terminer la phase », statistiques de volume prévu/réalisé par phase et par semaine de routine.
+
+D-635 : opérations à prévoir : rattacher avec ajustement, suivre les bornes liées, détecter les recouvrements (périodes, occurrences, historique), modifier les bornes du programme avec conséquences sur les routines.

@@ -191,8 +191,10 @@ Arbitrages clos : inventaire des 30 champs, identité et multi-appartenance, acc
 
 ## Complément cible — programmes, phases, paliers et repos (09/12/2026)
 
-**Conception en cours, non implémentée — [D-628 à D-633](Specifications-fonctionnelles/07%20%E2%80%93%20Registre%20des%20d%C3%A9cisions%20de%20conception.md).** **Programmes — conception phases / paliers / repos, 09/12/2026 (D-628 à D-633, classe B).** Document autonome Word « KODJO — Conception des programmes, phases et paliers », v1.2 du 09/12, 23 pages (livraison indépendante, hors dépôt) ; décisions traçables au registre. Impacts ciblés : parcours, modèle, périmètre, écrans, conception, données, processus, API, architecture, contrats, PRODUCT, documents Programme/DSF et calendrier. Statut : conception en cours, non implémentée ; Figma consulté en lecture, pas modifié.
+**Conception en cours, non implémentée — [D-628 à D-635](Specifications-fonctionnelles/07%20%E2%80%93%20Registre%20des%20d%C3%A9cisions%20de%20conception.md).** **Programmes — conception phases / paliers / repos, 09/12/2026 (D-628 à D-635, classe B).** Document autonome Word « KODJO — Conception des programmes, phases et paliers », v1.2 du 09/12, 23 pages (livraison indépendante, hors dépôt) ; décisions traçables au registre. Impacts ciblés : parcours, modèle, périmètre, écrans, conception, données, processus, API, architecture, contrats, PRODUCT, documents Programme/DSF et calendrier. Statut : conception en cours, non implémentée ; Figma consulté en lecture, pas modifié.
 
 La v1.2 intègre D-632 (structuration fixe/glissante, compatibilité repos et positionnement initial des routines), p. 23 ; la récurrence des routines reste inchangée.
 
 La v1.3 du 10/12/2026 (p. 24–25) intègre D-633 : écran du programme en plein écran (trois blocs de période, phrase de réglage, phases, frise au jour et à la semaine, calendrier mensuel, cartes, « Enregistrer » en bas) et paliers « à la transition de phase » ; Figma : PROG 13 et PROG 16 à 21. D-634 : marges de défilement sous les boutons d'action.
+
+D-635 (10/12/2026) : [bornage des routines d'un programme](KODJO-Programme-bornage-routines-2026-12-10.md) — règles, matrice B01 à B24, dispositions remplacées, impacts Figma, points à arbitrer.

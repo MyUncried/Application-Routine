@@ -94,3 +94,12 @@ Renseignés dans le compte rendu de livraison (commit contenant ce rapport, bran
 - Word v1.3 : statuts ORC-01/02, ORC-04/05, ORC-14, ORC-15 mis à jour.
 - Points encore ouverts : ORC-06 (dates fermes/indicatives), ORC-09/10 (dernier palier, retour arrière), ORC-13 (nombre de transitions par palier), échéances fermes d'ORC-15 ; réconciliation PR #464 (D-650 à D-666).
 - Aucun test applicable.
+
+## Complément du 10/12/2026 — bornage des routines (D-635)
+
+- Demande : consolider la règle de bornage des routines dans le programme et ses scénarios (brief ChatGPT), avec les arbitrages de Hermann du 10/12 : segmentation abandonnée ; borne de routine liée à celle du programme déjà définie (principe « recalculer uniquement les liens dépendants », document indépendant p. 6).
+- Livrables : décision D-635 (registre) ; matrice B01 à B24, dispositions remplacées, impacts Figma et points à valider dans `docs/KODJO-Programme-bornage-routines-2026-12-10.md` ; annotations datées de D-564, D-566, D-567, D-576, D-583, D-587, RM-275, D-628, DSF Plan, DSF Journal, chapitres 04, 05, 13, documents Programme ; propagation D-635 aux chapitres 03, 04, 08 à 13, DSF Programmes, PRODUCT, INDEX, documents Programme ; Word v1.3 (PAL-09 p. 11, statut PAL-09, p. 25).
+- Figma : non modifié ; impacts listés (PROG 5 obsolète, dialogue Ajuster / Annuler au rattachement et au raccourcissement du programme, Plan sans « Sans programme » pour une routine rattachée, dialogue de recouvrement).
+- Seconde passe : recherche des formulations du modèle de débordement (hors période, Sans programme, garder dans le calendrier, segmentation) : toutes annotées ou supprimées de la cible.
+- Points à valider : O1 programme raccourci ; O2 routine modifiée au-delà du programme ; O3 seuil de collision ; O4 routine sans date dans la période ; O5 paliers d'une routine détachée ; O6 libellés.
+- Aucun test applicable.
