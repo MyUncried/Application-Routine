@@ -69,3 +69,9 @@ Renseignés dans le compte rendu de livraison (commit contenant ce rapport, bran
 - Demande de Hermann : alléger la zone de contexte en trois blocs Début / Durée / Fin ; essai validé.
 - Figma : appliqué aux six écrans « PROG — 13 » (12848:47314, 14232:25861, 14068:26247, 14171:25857, 14207:25691, 14227:25776) ; écran d'essai supprimé.
 - Registre : D-633 complété, D-582 annoté (cible). Chapitre 13 et Word v1.3 complétés. Aucun test applicable.
+
+## Complément du 10/12/2026 — vues du plan et calendrier
+
+- Décisions de Hermann : vue calendrier mensuelle (un mois à la fois), contrôle « Vue du plan » à trois symboles (frise au jour, frise à la semaine, calendrier), aucun pincement, ligne de titre avec flèches, repos hachurés en calendrier, règle du repos à une transition de phase, accès direct aux paliers depuis la carte de routine, renumérotation des écrans (PROG 16 à 21).
+- Figma : écrans PROG 13, 16 à 21 ; composants « Contrôle — Vue du plan » (14267:26042, 14328:1329, 14267:26046).
+- Registre D-633, chapitres 06, 12, 13, DSF Programmes et Word v1.3 mis à jour. Aucun test applicable.

@@ -2165,4 +2165,4 @@ Classe D (technique), branche `feat/formats-reglages-d607-d608-20261126` ; règl
 
 D-632 : la projection existante devra intégrer la maille du programme sans la confondre avec la récurrence des routines. Le calcul de compatibilité vérifie le multiple de 7 jours pour l'addition de repos en semaines fixes ; en glissant, N jours est indépendant de la cadence des repos. Les modifications restent prospectives. Aucun nouveau moteur, endpoint, schéma ou algorithme de réalignement n'est imposé ; fin manuelle/conditionnelle hors jour de référence, durée non multiple et changement de maille sont à clarifier.
 
-D-633 : le plan du programme (grille jour/semaine, barres, marques de séance, sélection, pincement, défilement horizontal) est un composant sur mesure à prévoir ; le volume prévu/réalisé se calcule à partir des durées de séance et des statuts existants.
+D-633 : le plan du programme (frise au jour et à la semaine, calendrier mensuel, barres, marques de séance, sélection, navigation par flèches et contrôle de vue) est un composant sur mesure à prévoir ; le volume prévu/réalisé se calcule à partir des durées de séance et des statuts existants.
