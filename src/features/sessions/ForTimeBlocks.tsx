@@ -640,7 +640,7 @@ export function SeriesBlock({
                     <View style={styles.separator} pointerEvents="none" />
                     <PauseRule geometry={geometryOf(item)} />
                     {columns.map((at) => (
-                      <ValueColumn key={at} item={item} index={index} at={at} last={at === count - 1} geometry={geometryOf(item)} mode={kit.mode(item)} heading={heading(at)} access={access} onChange={onChange} bind={bind} />
+                      <ValueColumn key={at} item={item} index={index} at={at} last={at === count - 1 && local === rows.length - 1} geometry={geometryOf(item)} mode={kit.mode(item)} heading={heading(at)} access={access} onChange={onChange} bind={bind} />
                     ))}
                   </View>
                 ); })}

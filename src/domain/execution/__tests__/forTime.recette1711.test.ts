@@ -151,7 +151,9 @@ describe("For time — recette du 17/11/2026", () => {
     );
     const scope = plan.items.find((item) => item.type === "SCOPE");
     const kinds = scope?.type === "SCOPE" ? (scope.scope.config as { items: { type: string; leaf?: { kind: string } }[] }).items.map((item) => item.leaf?.kind) : [];
-    expect(kinds).toEqual(["ACTIVITY", "SERIES_PAUSE", "ACTIVITY", "SERIES_PAUSE", "ACTIVITY", "ACTIVITY"]);
+    // Recette du 11/12/2026 (autres remarques, a) : pause du dernier tour de « a » jouée (« b » le suit dans la boucle) ; aucune après
+    // le dernier tour du dernier mouvement. [Pause du dernier tour jamais jouée — remplacé.]
+    expect(kinds).toEqual(["ACTIVITY", "SERIES_PAUSE", "ACTIVITY", "SERIES_PAUSE", "ACTIVITY", "SERIES_PAUSE", "ACTIVITY"]);
   });
 
   it("aucun repos même saisi (récupération, repos entre les tours), sauf la pause de série entre deux tours (natures Séries et Tours)", () => {
@@ -172,8 +174,9 @@ describe("For time — recette du 17/11/2026", () => {
       const kinds = plan.items.flatMap((item) =>
         item.type === "SCOPE" ? (item.scope.config as { items: { type: string; leaf: { kind: string } }[] }).items.map((child) => child.leaf.kind) : [item.leaf.kind],
       );
-      // Recette du 11/12/2026 : seules les pauses de série entre deux tours d'un mouvement (2 tours × 2 mouvements). [Aucune — remplacé.]
-      expect(kinds.filter((kind) => kind !== "ACTIVITY" && kind !== "SESSION_END")).toEqual(["SERIES_PAUSE", "SERIES_PAUSE", "SERIES_PAUSE", "SERIES_PAUSE"]);
+      // Recette du 11/12/2026 : seules les pauses de série, sauf après le dernier tour du dernier mouvement (autres remarques, a) :
+      // 3 pour « a », 2 pour « b ». [Aucune ; puis 2 + 2 — remplacés.]
+      expect(kinds.filter((kind) => kind !== "ACTIVITY" && kind !== "SESSION_END")).toEqual(["SERIES_PAUSE", "SERIES_PAUSE", "SERIES_PAUSE", "SERIES_PAUSE", "SERIES_PAUSE"]);
     }
   });
 
