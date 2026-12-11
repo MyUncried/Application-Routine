@@ -64,3 +64,6 @@ Figma : ligne « Exécution » placée après « Temps limite » sur les quatre 
 
 ## Complément (10:20)
 Phrase « Au moins un exercice reste en répétitions… » : absente de Figma (recherche sur toute la page), présente dans le code (`lastRepetitionsLocked`) ; retrait demandé par Hermann, consigné dans le prompt avec l'option Durée grisée à la place du message.
+
+## Complément (10:35)
+Vocabulaire : « Séries » → « Tours », « Pause entre les séries » → « Pause entre les tours » (Figma `13685:1528`, `14430:1329`, registre D-635 points 9 et 10, Formats, contrats d'écran, prompt). Buy-in / buy-out : mêmes paramètres que la boucle sauf la pause ; la pause n'était pas dessinée sur `13685:1333`. Écart non traité : le panneau du buy-in sur `13685:1333` ne montre que Mode, Charge et De chaque côté (ni Tours, ni Cadence).
