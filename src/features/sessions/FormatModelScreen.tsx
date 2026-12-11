@@ -2484,12 +2484,9 @@ export function FormatModelScreen({ stage: initialStage, model: chosenModel, onC
           </FadeText>
         ) : null}
         {/* Recette du 05/11/2026 (n-charge-colonne, Hermann) : « Pour le seul exercice restant en Répétitions, l'option Durée est
-            désactivée, avec un message court » (AMRAP, For time). */}
-        {unitRow !== null && lastRepetitionsLocked(model, movements, unitRow) ? (
-          <FadeText style={styles.unitNote} accessibilityRole="alert" testID="format-last-repetitions">
-            {t().lastRepetitionsLocked}
-          </FadeText>
-        ) : null}
+            désactivée, avec un message court » (AMRAP, For time). [Message court sous le tableau — remplacé le 12/12/2026 (Hermann :
+            « For Time : Supprime le texte "au moins un exercice reste en répétition..." […] C'est valable pour tous les formats ») :
+            l'option reste désactivée, sans message.] */}
         {/* D-531 / RM-271 (Hermann, 19/11/2026) : Max grisé dans une boucle de plusieurs mouvements, message court au même endroit. */}
         {maxNoteShown ? (
           <FadeText style={styles.unitNote} accessibilityRole="alert" testID="format-max-locked">

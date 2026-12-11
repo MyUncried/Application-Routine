@@ -1055,7 +1055,9 @@ describe("FormatModelScreen", () => {
       fireEvent.press(screen.getByTestId("format-for-time-1-name-open"));
       await screen.findByTestId("execution-sheet");
       expect(screen.getByTestId("execution-sheet-mode-control-DURATION").props.accessibilityState).toMatchObject({ disabled: true });
-      expect(screen.getByTestId("execution-sheet-duration-refused")).toHaveTextContent(t.lastRepetitionsLocked);
+      // Recette du 12/12/2026 : plus de message sous les cadres, l'option reste grisée. [Message `lastRepetitionsLocked` — remplacé.]
+      expect(screen.queryByTestId("execution-sheet-duration-refused")).toBeNull();
+      expect(screen.queryByText(t.lastRepetitionsLocked)).toBeNull();
       await act(async () => {
         fireEvent.press(screen.getByTestId("execution-sheet-cancel"));
       });

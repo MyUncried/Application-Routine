@@ -5215,11 +5215,10 @@ export function ExecutionParametersSheet({
                   </SheetMotionView>
                 ) : null}
                 {/* Recette du 30/11/2026 (constat H) : messages sous le cadre unique (ils étaient entre deux cadres). */}
-                {durationRefused ? (
-                  <FadeText style={styles.durationRefusedNote} accessibilityRole="alert" testID="execution-sheet-duration-refused">
-                    {strings.screens.formatModel.lastRepetitionsLocked}
-                  </FadeText>
-                ) : loopWithoutRepetitions ? (
+                {/* Recette du 12/12/2026 (Hermann : « For Time : Supprime le texte "au moins un exercice reste en répétition..." qui se
+                    trouve sous autres paramètres. C'est valable pour tous les formats qui afficheraient ce type de message. ») : plus de
+                    message sous les cadres pour la Durée refusée ; l'option reste grisée. [Message `lastRepetitionsLocked` — remplacé.] */}
+                {loopWithoutRepetitions ? (
                   <FadeText style={styles.emomOverflowAlert} accessibilityRole="alert" testID="execution-sheet-loop-without-repetitions">
                     {strings.screens.formatModel.loopWithoutRepetitions}
                   </FadeText>
