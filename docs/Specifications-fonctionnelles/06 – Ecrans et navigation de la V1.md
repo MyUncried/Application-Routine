@@ -1601,6 +1601,8 @@ Variantes partielles illustrées ci-dessous, couvertes par CE-UI-08 :
 
 `Enregistrer` enregistre le ressenti et le Commentaire puis ouvre le `Suivi`.
 
+[11/12/2026, D-636 : une icône corbeille (cercle de 40 px, trait blanc) en haut à droite de la fenêtre permet de supprimer l'exécution après une alerte native de confirmation ; rien n'est enregistré et la Séance reste « à faire ». Seules sorties : Enregistrer et Supprimer. Voir [DSF Suppression d'une exécution](../DSF-SYNTHESE-SUPPRESSION-EXECUTION-2026-12-11.md).]
+
 Aucune action `Relancer la séance` n’est prévue dans le MVP.
 
 #### Vues principales et états intégrés

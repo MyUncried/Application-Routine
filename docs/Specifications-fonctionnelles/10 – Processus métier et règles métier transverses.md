@@ -2206,7 +2206,7 @@ Le préfixe s'accorde à l'unité : « **toutes les** 2 semaines », « **tous l
 
 | ID | Règle |
 | --- | --- |
-| RM-078 | Le Ressenti est obligatoire lorsque l’écran de Synthèse est présenté. Il peut être absent après une interruption technique sans passage par la Synthèse. |
+| RM-078 | Le Ressenti est obligatoire lorsque l’écran de Synthèse est présenté. Il peut être absent après une interruption technique sans passage par la Synthèse. [11/12/2026, D-636 : l'exécution peut aussi être supprimée depuis la Synthèse (alerte native de confirmation) ; rien n'est enregistré, la Séance n'est pas marquée comme exécutée, aucune donnée dérivée ne subsiste ; seules sorties : Enregistrer et Supprimer.] |
 | RM-079 | Le Commentaire de Synthèse est facultatif et limité à 200 caractères. |
 | RM-080 | `Enregistrer` reste désactivé tant qu’aucun Ressenti n’est sélectionné, puis enregistre la Synthèse et ouvre le Suivi. |
 | RM-081 | La cible Formats ajoute l’achèvement fonctionnel incomplet du Death by avec motif/résultat distincts ; son mapping physique reste à qualifier ; sa représentation sera définie dans le chantier Suivi (D-381, D-365). Le Suivi conserve les Exécutions `Terminées`, `Partielles` et `Interrompues`. |
