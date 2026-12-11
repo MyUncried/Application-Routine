@@ -291,7 +291,7 @@ const FOR_TIME_ACCESS: SeriesAccess = {
 export function ForTimeBlocks({
   movements,
   answers,
-  sequence,
+  sequence: _sequence,
   movementOf,
   onAdd,
   addTextOf,
@@ -344,7 +344,10 @@ export function ForTimeBlocks({
   const block = (role: ForTimeRole, title: string, addRole: "LOOP" | "BUY_IN" | "BUY_OUT", testID: string) => {
     const rows = indexed.filter(({ item }) => movementRole(item) === role);
     const count = role === "TOUR" ? (answers.roundCount ?? 1) : forTimeBlockSeries(answers, role);
-    const heading = (at: number) => (role === "TOUR" && !sequence ? tt().round : tt().series).replace("{n}", String(at + 1));
+    // Hermann, 11/12/2026 (For time, « modifier les intitulés (nombre de séries) et les titres de colonnes : Buy In / Buy Out : un mouvement : séries ; plusieurs mouvements : tour (les mouvements sont exécutés par tour et pas par serie) ; en boucle : tours »).
+    // [Boucle « À la suite » en séries ; buy-in et buy-out toujours en séries — remplacés.]
+    const rounds = role === "TOUR" || rows.length > 1;
+    const heading = (at: number) => (rounds ? tt().round : tt().series).replace("{n}", String(at + 1));
     return (
       <SeriesBlock
         key={role}

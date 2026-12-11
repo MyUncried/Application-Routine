@@ -1734,7 +1734,8 @@ export function FormatModelScreen({ stage: initialStage, model: chosenModel, onC
         // limite, puis Exécution ; la réponse `restBetweenRoundsSeconds` reste enregistrée telle quelle. [Ligne « Repos entre les tours » /
         // « Repos entre les séries » entre « Nombre de tours » et « Temps limite » — remplacé.]
         return [
-          stepRow("roundCount", showExecution && sequence ? r.seriesCount : r.roundCount),
+          // Hermann, 11/12/2026 (For time, « modifier les intitulés (nombre de séries) et les titres de colonnes : Buy In / Buy Out : un mouvement : séries ; plusieurs mouvements : tour (les mouvements sont exécutés par tour et pas par serie) ; en boucle : tours ») : « Nombre de tours ». [« Nombre de séries » en « À la suite » — remplacé.]
+          stepRow("roundCount", r.roundCount),
           stepRow("timeCapSeconds", r.timeCapSeconds, { last: !showExecution }),
           ...(showExecution ? [executionRow()] : []),
         ];
