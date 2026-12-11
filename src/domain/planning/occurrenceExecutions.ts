@@ -14,7 +14,23 @@ export type OccurrenceLink = {
   readonly occurrenceKey: string;
   /** Rang de la séance dans l'occurrence, à partir de 1. */
   readonly rank: number;
+  /**
+   * Lot 1 des programmes (T3, L1-P6) : date de l'occurrence présentée au lancement (non enregistrée). Présente : la création de
+   * l'Exécution vérifie, sous verrou, que l'occurrence est toujours prévue à cette date. Absente : présence de l'occurrence seule.
+   */
+  readonly expectedDate?: string;
 };
+
+/**
+ * Lot 1 des programmes (T3, R2-03) : l'occurrence d'un lancement n'est plus prévue telle que présentée (retirée par un repos, une
+ * exclusion ou une modification, ou déplacée) — l'Exécution n'est ni créée ni liée.
+ */
+export class OccurrenceUnavailableError extends Error {
+  constructor(readonly routineId: string, readonly occurrenceKey: string) {
+    super(`L'occurrence ${occurrenceKey} de la routine ${routineId} n'est plus prévue.`);
+    this.name = "OccurrenceUnavailableError";
+  }
+}
 
 export type OccurrenceExecution = OccurrenceLink & {
   readonly executionId: string;

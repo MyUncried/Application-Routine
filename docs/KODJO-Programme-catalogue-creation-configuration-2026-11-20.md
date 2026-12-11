@@ -65,11 +65,11 @@ Même règle que la suppression d'une routine :
 **Forme** : modale iOS (feuille flottante arrondie aux quatre coins, marges latérales de 8 px, poignée), présentée par-dessus le catalogue des programmes.
 
 **En-tête** (composant « En-tête de modale ») :
-- croix à gauche, titre au centre, coche à droite ;
+- [Cible, 10/12/2026 (Revue indépendante du 10/12/2026, I01) : plein écran, croix et titre, « Enregistrer » en bas au lieu de la coche (D-633). Texte d'origine conservé.] croix à gauche, titre au centre, coche à droite ;
 - titre **« Nouveau programme »** à la création, le nom du programme en configuration ;
 - la coche enregistre. Elle suit la règle commune des modales (D-499) : active quand les données sont complètes et cohérentes, c'est-à-dire quand le nom, la date de début et la date de fin sont renseignés.
 
-**Zone de contexte** (couleur Programmes, hauteur standard inchangée) : nom puis objectif, modifiables d'un toucher.
+[Cible, 10/12/2026 (I01) : la zone de contexte porte le nom puis Début / Durée / Fin ; objectif ni affiché ni saisi, donnée conservée (D-633). Texte d'origine conservé.] **Zone de contexte** (couleur Programmes, hauteur standard inchangée) : nom puis objectif, modifiables d'un toucher.
 
 **Corps**, sans titre de section sauf « Planifications » ; cartes séparées de 12 px, cartes à une ligne de 44 px :
 1. **Période** : une ligne « Du *15 sept. 2026* au *15 déc. 2026* ». Les dates sont en bleu, sans cadre, et se modifient d'un toucher.
@@ -122,4 +122,15 @@ Ne figurent pas dans cette modale : les indicateurs de résultats, l'enrôlement
 ## 8. Reste à faire
 
 - **Suivi.** Les écrans de résultats d'un programme (« PROG — 6 Détail d’un programme — Indicateurs et contenu », « PROG — 11 … Indicateur expliqué », « PROG — 12 … Détail d’un indicateur », « PROG — 5 Détail — planification hors période »), rangés sur la ligne Suivi, sont à concevoir avec l'onglet Suivi.
-- **Rattachement automatique et avertissement.** La proposition automatique de rattachement des occurrences existantes et l'avertissement « hors période » (ch04, « Ce qui reste à concevoir ») ne sont pas couverts par cette spécification. « Rattacher une routine existante » est le rattachement manuel.
+[Avertissement hors période remplacé pour la cible le 10/12/2026 par D-635.] - **Rattachement automatique et avertissement.** La proposition automatique de rattachement des occurrences existantes et l'avertissement « hors période » (ch04, « Ce qui reste à concevoir ») ne sont pas couverts par cette spécification. « Rattacher une routine existante » est le rattachement manuel.
+
+
+## Complément cible — programmes, phases, paliers et repos (09/12/2026)
+
+**Conception en cours, non implémentée — [D-628 à D-635, D-668](Specifications-fonctionnelles/07%20%E2%80%93%20Registre%20des%20d%C3%A9cisions%20de%20conception.md).** [Remplacé pour la cible le 10/12/2026 par D-633 et D-635 (Revue indépendante du 10/12/2026, B02) : les dates de début et de fin d'une routine sont des dates comprises dans le programme, liées à la borne du programme ou propres ; aucune borne de routine ne dépend d'une phase ou d'une transition ; les phases n'agissent que sur le passage des paliers ; la phase initiale n'est qu'un point d'entrée de création. Texte d'origine conservé.] L'ordre de création suggéré devient : informations du programme, phases (ou aucune), routines, paliers et dépendances. Les phases d'exécution sont successives, continues et sans chevauchement ; les routines restent rattachées au programme. Repos ponctuel/périodique et choix A/B à l'ajout du repos périodique (D-631) : réutiliser les contrôles du programme et ajouter seulement les interactions nouvelles. La transition de phase d'exécution peut porter les bornes de routine et le franchissement des paliers, sans phase nommée. Le rendu de ces contrôles n'est pas encore validé.
+
+[Remplacé pour la cible le 10/12/2026 par D-633 (Revue indépendante du 10/12/2026, B01) : aucune modale D-631 ; le choix intégré aux périodes (par défaut) ou inséré entre les périodes est une valeur de la phrase de réglage, suivie de sa conséquence, avec le contrôle de compatibilité ; périodes calendaires de 7 jours alignées sur la semaine du calendrier de l'appareil, sans jour de référence ni choix du jour ; périodicité du repos tous les X jours ou toutes les N semaines. Les exemples A/B et la règle du multiple de 7 jours (calendaire + inséré) restent valables. Texte d'origine conservé.] D-632 : en présence de phases, choisir au niveau du programme périodes glissantes (N jours, 7 par défaut) ou semaines fixes (7 jours, jour de référence modifiable, lundi par défaut). La durée d'une phase est un nombre de périodes. Poser la routine depuis sa phase initiale d'exécution sans l'y enfermer ; sans phases, ajout depuis le programme. Dans la modale du repos périodique, le maintien est toujours disponible ; la prolongation est indisponible en semaines fixes si la durée du repos n'est pas multiple de 7 jours.
+
+D-633 : l'écran passe en plein écran au gabarit de la composition (croix en haut, « Enregistrer » en bas) ; la zone de contexte ne porte plus que le nom et trois blocs Début / Durée / Fin (objectif retiré de l'écran, données conservées) ; la carte « Période » disparaît au profit de ces blocs et d'une phrase de réglage toujours affichée (découpage, repos, intégration du repos) ; « Suivi de la douleur » devient une ligne sous cette phrase ; « + Planifier une séance » et « Rattacher une routine existante » passent dans le bouton flottant « + », avec « Ajouter une phase » ; le plan s'affiche en frise ou en calendrier.
+
+D-635 : « Ajouter une routine existante » applique le bornage strict : routine comprise, rattachement direct ; routine qui déborde, choix Ajuster / Annuler ([scénarios](KODJO-Programme-bornage-routines-2026-12-10.md)).

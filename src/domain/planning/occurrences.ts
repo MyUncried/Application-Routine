@@ -10,6 +10,7 @@ import {
   type OccurrenceSession,
   type Routine,
 } from "./Routine";
+import { dayNumber, fromDayNumber } from "./dayNumber";
 
 /**
  * API-ROU-05 — calcul des occurrences d'une période : génération par le créneau, puis filtrage par le motif de
@@ -118,16 +119,6 @@ function producedDates(routine: Routine): LocalDate[] {
   return dates;
 }
 
-/** Jour civil en nombre de jours (UTC, sans heure : aucun effet de fuseau ni de changement d'heure). */
-function dayNumber(value: LocalDate): number {
-  return Date.UTC(Number(value.slice(0, 4)), Number(value.slice(5, 7)) - 1, Number(value.slice(8, 10))) / 86_400_000;
-}
-
-function fromDayNumber(day: number): LocalDate {
-  const date = new Date(day * 86_400_000);
-  return `${date.getUTCFullYear()}-${String(date.getUTCMonth() + 1).padStart(2, "0")}-${String(date.getUTCDate()).padStart(2, "0")}`;
-}
-
 /** Dernière date que le créneau peut produire (toute Routine livrée est bornée). */
 function lastPossibleDate(routine: Routine): LocalDate {
   const repetition = routine.repetition;
@@ -185,7 +176,7 @@ function effectiveOccurrence(
     started: (saved?.startedAt ?? null) !== null || isStarted(routine.id, key),
     expired: false,
     manual: {
-      dateTime: (saved?.date ?? null) !== null || (saved?.time ?? null) !== null,
+      dateTime: (saved?.date ?? null) !== null || (saved?.time ?? null) !== null || saved?.manualDateTime === true,
       sessions: (saved?.sessions ?? null) !== null,
       reminder: saved?.reminderOverridden === true,
     },
@@ -220,23 +211,76 @@ export function deletedOccurrences(routine: Routine, isStarted: IsOccurrenceStar
   return collectOccurrences(routine, isStarted, true).filter((occurrence) => occurrence.deleted === true);
 }
 
+/**
+ * Lot 1 des programmes (11/12/2026 ; plan directeur PR #475, T2 ; D-674, Hermann, 11/12/2026). Repos du programme rattaché,
+ * appliqués ici seulement. Le premier cas applicable l'emporte :
+ * 1. occurrence commencée : rendue à sa date, jamais retirée (D-536) ;
+ * 2. séance placée ou modifiée à la main (B2 : date ou heure changée, `manualDateTime` ; B3 : créneau ajouté, première séance d'une
+ *    routine créée avec un programme) : rendue à sa date, même un jour de repos ;
+ * 3. séance générée : en intégré, retirée un jour de repos (filtre : rien n'est effacé) ; en inséré, la répétition se déroule sur
+ *    les seuls jours qui ne sont pas des repos insérés — chaque repos décale les créneaux suivants de sa durée, dans le même ordre ;
+ * 4. trace de suppression : suit le sort de son occurrence.
+ * Identité (préalable L1-P1 du rapport R4) : la clé reste la date produite par la répétition (date nominale) ; exceptions,
+ * retraits, traces, liens d'exécution et rang de rotation lui restent attachés ; seule la date effective est décalée.
+ * B-1 (Hermann, 11/12/2026 : « La fin de la routine est ferme ») : une séance générée qu'un repos inséré décalerait après la
+ * dernière date de la routine n'est pas produite.
+ */
+type RestContext = { readonly integrated: ReadonlySet<LocalDate>; readonly inserted: readonly number[] };
+
+function restContext(routine: Routine): RestContext | null {
+  const rests = routine.programRestDays;
+  if (rests === undefined || (rests.integrated.length === 0 && rests.inserted.length === 0)) return null;
+  const start = dayNumber(routine.startDate);
+  return {
+    integrated: new Set(rests.integrated),
+    inserted: rests.inserted.map(dayNumber).filter((day) => day >= start).sort((a, b) => a - b),
+  };
+}
+
+/** Une occurrence que les repos ne déplacent ni ne retirent (cas 1 et 2). */
+function keepsItsDate(saved: OccurrenceOverride | undefined, started: boolean): boolean {
+  return started || saved?.manualDateTime === true || saved?.added === true;
+}
+
 function collectOccurrences(routine: Routine, isStarted: IsOccurrenceStarted, traces: boolean): Occurrence[] {
   const savedByDay = new Map<LocalDate, OccurrenceOverride>();
   // D-554 : un créneau ajouté n'est jamais rattaché à une occurrence produite par la répétition.
   for (const saved of routine.overrides ?? []) if (saved.added !== true) savedByDay.set(saved.key.slice(0, 10), saved);
   const excluded = new Set(routine.exclusions);
+  const rests = restContext(routine);
+  const lastDay = dayNumber(lastPossibleDate(routine));
   const result: Occurrence[] = [];
   const matched = new Set<LocalDate>();
   let index = 0;
+  // Décalage cumulé des repos insérés (dates produites dans l'ordre chronologique).
+  let shift = 0;
+  let restCursor = 0;
   // Parcours depuis le début : le rang de chaque occurrence dépend de toutes celles qui la précèdent.
   for (const date of producedDates(routine)) {
     index += 1;
     const saved = savedByDay.get(date);
     if (saved !== undefined) matched.add(date);
     const key = saved?.key ?? occurrenceKey(date, routine.time);
+    let effective = date;
+    if (rests !== null && rests.inserted.length > 0) {
+      let day = dayNumber(date) + shift;
+      while (restCursor < rests.inserted.length && rests.inserted[restCursor]! <= day) {
+        day += 1;
+        shift += 1;
+        restCursor += 1;
+      }
+      effective = fromDayNumber(day);
+    }
     if (excluded.has(key)) continue;
-    const occurrence = effectiveOccurrence(routine, key, date, index, saved, isStarted, traces);
-    if (occurrence !== null) result.push(occurrence);
+    const started = (saved?.startedAt ?? null) !== null || isStarted(routine.id, key);
+    const keeps = rests !== null && keepsItsDate(saved, started);
+    // Marque sans date enregistrée (D-674 B2) ou occurrence commencée (D-536) : jamais décalée. Une occurrence lancée à une date
+    // décalée a cette date figée au lancement (SqliteExecutionRepository) ; sans date enregistrée, la commencée garde son jour d'origine.
+    const origin = (saved?.manualDateTime === true || started) && (saved?.date ?? null) === null ? date : effective;
+    const occurrence = effectiveOccurrence(routine, key, origin, index, saved, isStarted, traces);
+    if (occurrence === null) continue;
+    if (rests !== null && !keeps && (dayNumber(effective) > lastDay || rests.integrated.has(occurrence.date))) continue;
+    result.push(occurrence);
   }
   for (const [day, saved] of savedByDay) {
     if (matched.has(day) || excluded.has(saved.key)) continue;

@@ -148,9 +148,10 @@ describe("migration 049 — Distance (D-656, RM-284, RM-285)", () => {
     expect((before.activities as unknown[]).length).toBeGreaterThanOrEqual(8);
     expect((before.formats as unknown[]).length).toBeGreaterThanOrEqual(3);
 
-    await migrateDatabase(database, () => T);
+    await migrateDatabase(database, () => T, 49);
 
-    expect(DATABASE_VERSION).toBe(49);
+    // Branche de recette du lot 1 des programmes (M-1) : la chaîne continue en 050 ; ce test reste borné à 49.
+    expect(DATABASE_VERSION).toBe(50);
     expect(await database.getFirstAsync("PRAGMA user_version")).toEqual({ user_version: 49 });
     expect(await dumpAll(database)).toEqual(before);
     expect(await indexesOf(database)).toEqual(indexesBefore);
@@ -189,7 +190,7 @@ describe("migration 049 — Distance (D-656, RM-284, RM-285)", () => {
       [T],
     );
     const profilesBefore = await database.getAllAsync("SELECT * FROM profiles");
-    await migrateDatabase(database, () => T);
+    await migrateDatabase(database, () => T, 49);
     expect(await database.getAllAsync("SELECT * FROM profiles")).toEqual(profilesBefore);
     expect(await database.getAllAsync("SELECT * FROM distance_preferences")).toEqual([]);
     await database.runAsync("INSERT INTO distance_preferences (singleton_key, distance_unit_system, updated_at) VALUES (1, 'IMPERIAL', ?)", [T]);
@@ -205,21 +206,21 @@ describe("migration 049 — Distance (D-656, RM-284, RM-285)", () => {
     const sqlBefore = await activitiesSql(database);
     // Table de transit déjà présente : la copie échoue au milieu de la migration.
     await database.runAsync("CREATE TABLE m049_activities (x INTEGER)");
-    await expect(migrateDatabase(database, () => T)).rejects.toThrow();
+    await expect(migrateDatabase(database, () => T, 49)).rejects.toThrow();
     expect(await database.getFirstAsync("PRAGMA user_version")).toEqual({ user_version: 48 });
     await database.runAsync("DROP TABLE m049_activities");
     expect(await dumpAll(database)).toEqual(before);
     expect(await activitiesSql(database)).toBe(sqlBefore);
     expect(await database.getFirstAsync("SELECT COUNT(*) AS count FROM sqlite_master WHERE name = 'distance_preferences'")).toEqual({ count: 0 });
     // Relancée ensuite (nouveau lancement, nouvelle copie horodatée), elle aboutit.
-    await migrateDatabase(database, () => "2026-12-07T09:05:00.000Z");
+    await migrateDatabase(database, () => "2026-12-07T09:05:00.000Z", 49);
     expect(await database.getFirstAsync("PRAGMA user_version")).toEqual({ user_version: 49 });
     expect(await dumpAll(database)).toEqual(before);
   });
 
   it("idempotente : rejouée sur une base déjà en 49, rien ne change", async () => {
     const database = await populatedVersion48();
-    await migrateDatabase(database, () => T);
+    await migrateDatabase(database, () => T, 49);
     const after = await dumpAll(database);
     const sql = await activitiesSql(database);
     await database.withExclusiveTransactionAsync((transaction) => applyMigration049(transaction));
@@ -236,7 +237,7 @@ describe("migration 049 — Distance (D-656, RM-284, RM-285)", () => {
   it("base neuve : la chaîne complète aboutit en 49 avec le mode DISTANCE", async () => {
     const database = NodeSqliteDatabase.openInMemory();
     opened.push(database);
-    await migrateDatabase(database, () => T);
+    await migrateDatabase(database, () => T, 49);
     expect(await database.getFirstAsync("PRAGMA user_version")).toEqual({ user_version: 49 });
     expect(await activitiesSql(database)).toContain("'DISTANCE'");
     expect(existsSync(path)).toBe(false);

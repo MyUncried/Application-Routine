@@ -24,6 +24,7 @@ const program = (patch: Partial<Program> = {}): Program => ({
   objective: "Retrouver mobilité",
   startDate: "2026-09-15",
   endDate: "2026-12-15",
+  endFixed: false,
   painTracking: false,
   terminatedAt: null,
   createdAt: "t",

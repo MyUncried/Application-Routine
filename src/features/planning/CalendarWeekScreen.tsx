@@ -464,7 +464,8 @@ export function CalendarWeekScreen({
     setRevealed(null);
     const occurrence = card.occurrence;
     if (occurrence === undefined || card.sessionId === null) return;
-    const origin = { routineId: occurrence.routineId, occurrenceKey: occurrence.key };
+    // Lot 1 des programmes (T3) : la date présentée accompagne le lancement, revalidée à la création de l'Exécution.
+    const origin = { routineId: occurrence.routineId, occurrenceKey: occurrence.key, date: occurrence.date };
     if (card.action === "CATCH_UP_ONE") {
       router.push({ pathname: "/execution", params: executionParams([card.sessionId], 1, { ...origin, rank: card.position ?? 1 }) });
       return;

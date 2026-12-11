@@ -187,3 +187,24 @@ Arbitrages clos : inventaire des 30 champs, identité et multi-appartenance, acc
 **Programme — recette du 23/11/2026 (D-561 à D-565, RM-275, classe B)** : [compléments](KODJO-Programme-recette-2026-11-23.md) — bande du programme dans le Plan, arrivée dans le calendrier, période dans le calendrier natif, occurrences bornées par la période, actions glissées. Astérisque « hors routine » : D-560.
 
 **Consolidation du 24/11/2026** : renumérotation unique des décisions (PROG-CAT-01 → D-570 à D-576 ; Programmes de la branche Planification → D-577 à D-580) et report de la recette du Programme du 23/11/2026 (D-581 à D-592) — registre, chapitre 07, sections « Programme — précisions de mise en œuvre (21/11/2026, PROG-CAT-01) », « Programme et calendrier — recette du 23/11/2026 … » et « Renumérotation du 24/11/2026 (consolidation) » ; [DSF Programmes](DSF-PROGRAMMES-2026-11-23.md).
+
+
+## Complément cible — programmes, phases, paliers et repos (09/12/2026)
+
+**Conception en cours, non implémentée — [D-628 à D-635, D-668](Specifications-fonctionnelles/07%20%E2%80%93%20Registre%20des%20d%C3%A9cisions%20de%20conception.md).** [Précisé le 10/12/2026 (Revue indépendante du 10/12/2026, I07) : la version de référence est la v1.3 du 10/12 (ligne ci-dessous), complétée par D-635 et D-668 ; les mentions v1.2 sont historiques. « Figma consulté en lecture, pas modifié » vaut pour la livraison du 09/12 ; des écrans PROG ont été modifiés ensuite (D-633). Le fichier Word v1.3 est hors dépôt et sa concordance avec le dépôt n'est pas vérifiée.] **Programmes — conception phases / paliers / repos, 09/12/2026 (D-628 à D-635, classe B).** Document autonome Word « KODJO — Conception des programmes, phases et paliers », v1.2 du 09/12, 23 pages (livraison indépendante, hors dépôt) ; décisions traçables au registre. Impacts ciblés : parcours, modèle, périmètre, écrans, conception, données, processus, API, architecture, contrats, PRODUCT, documents Programme/DSF et calendrier. Statut : conception en cours, non implémentée ; Figma consulté en lecture, pas modifié.
+
+La v1.2 intègre D-632 (structuration fixe/glissante, compatibilité repos et positionnement initial des routines), p. 23 ; la récurrence des routines reste inchangée.
+
+La v1.3 du 10/12/2026 (p. 24–25) intègre D-633 : écran du programme en plein écran (trois blocs de période, phrase de réglage, phases, frise au jour et à la semaine, calendrier mensuel, cartes, « Enregistrer » en bas) et paliers « à la transition de phase » ; Figma : PROG 13 et PROG 16 à 21. D-634 : marges de défilement sous les boutons d'action.
+
+D-635 (10/12/2026) : [bornage des routines d'un programme](KODJO-Programme-bornage-routines-2026-12-10.md) — règles, matrice B01 à B24, dispositions remplacées, impacts Figma, points à arbitrer.
+
+D-668 (10/12/2026) : passage « À la transition de phase » à chaque transition, sans valeur N ; dernier palier conservé jusqu'à la fin de la routine.
+
+D-669 (10/12/2026) : arbitrages de la revue indépendante (A01 à A12, P1 à P3) : fin recalculable et échéance ferme explicite ; premier repos à la fin du premier intervalle ; période calendaire partielle permise ; « Terminer la phase » demande d'enregistrer d'abord ; palier en durée suspendu pendant un repos inséré ; comptage des créneaux complétés ; planification par palier et démarrage différé reportés.
+
+[Calendrier d'un programme : repos, phases et transitions](KODJO-Programme-calendrier-repos-phases-2026-12-10.md) (10/12/2026) : placement des repos (intégré, inséré), phases, mutations, modifications en cours, exemples datés ; propositions P1 à P9 à valider.
+
+D-670 (10/12/2026) : propositions P1 à P9 du calendrier validées ; changer la durée d'une phase ou la terminer demande à l'utilisateur de décaler la fin du programme ou de compenser sur la phase suivante.
+
+[Paliers : réconciliation de la PR #464](KODJO-Paliers-reconciliation-2026-12-10.md) (10/12/2026, D-671) : contenu des paliers retenu (matrice, paramètres éligibles, référence, affichage), franchissement adapté, éléments remplacés ou reportés ; conception et contre-revue du 04/12/2026 importées comme historiques.

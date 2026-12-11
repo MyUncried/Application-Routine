@@ -22,15 +22,16 @@ describe("migration 048 — Récupération entre les blocs", () => {
   afterEach(() => database.close());
 
   it("appliquée : version 48, colonne facultative sans défaut sur tours et formats, CHECK 0..5999 ; idempotente", async () => {
-    await migrateDatabase(database);
-    expect(DATABASE_VERSION).toBe(49);
+    await migrateDatabase(database, undefined, 49);
+    // Branche de recette du lot 1 des programmes (M-1) : la chaîne continue en 050 ; ce test reste borné à 49.
+    expect(DATABASE_VERSION).toBe(50);
     expect(await database.getFirstAsync("PRAGMA user_version")).toEqual({ user_version: 49 });
     for (const table of ["tours", "formats"]) {
       expect(await columnsOf(database, table)).toEqual([expect.objectContaining({ name: "block_recovery_seconds", type: "INTEGER", notnull: 0, dflt_value: null })]);
     }
     // Idempotente : relancée sur une base déjà dotée des colonnes, rien ne change ni n'échoue.
     await applyMigration048(database);
-    await migrateDatabase(database);
+    await migrateDatabase(database, undefined, 49);
     for (const table of ["tours", "formats"]) expect(await columnsOf(database, table)).toHaveLength(1);
     expect(await database.getFirstAsync("PRAGMA user_version")).toEqual({ user_version: 49 });
   });
@@ -39,14 +40,14 @@ describe("migration 048 — Récupération entre les blocs", () => {
     await migrateDatabase(database, undefined, 47);
     expect(await database.getFirstAsync("PRAGMA user_version")).toEqual({ user_version: 47 });
     for (const table of ["tours", "formats"]) expect(await columnsOf(database, table)).toEqual([]);
-    await migrateDatabase(database);
+    await migrateDatabase(database, undefined, 49);
     expect(await database.getFirstAsync("PRAGMA user_version")).toEqual({ user_version: 49 });
     expect(await database.getAllAsync("SELECT block_recovery_seconds FROM tours WHERE block_recovery_seconds IS NOT NULL")).toEqual([]);
     expect(await database.getAllAsync("SELECT block_recovery_seconds FROM formats WHERE block_recovery_seconds IS NOT NULL")).toEqual([]);
   });
 
   it("CHECK 0..5999 (NULL admis) sur les deux tables", async () => {
-    await migrateDatabase(database);
+    await migrateDatabase(database, undefined, 49);
     for (const table of ["tours", "formats"]) {
       const schema = await database.getFirstAsync<{ sql: string }>("SELECT sql FROM sqlite_master WHERE type = 'table' AND name = ?", [table]);
       expect(schema?.sql).toContain("block_recovery_seconds INTEGER CHECK ((block_recovery_seconds IS NULL) OR (block_recovery_seconds BETWEEN 0 AND 5999))");

@@ -24,6 +24,8 @@ export type ExecutionRouteParams = {
   readonly occurrence?: string;
   /** D-553 : rang de la Séance dans l'occurrence, pour « Rattraper » une Séance seule d'un parcours commencé. */
   readonly occurrenceRank?: string;
+  /** Lot 1 des programmes (T3, L1-P6) : date de l'occurrence présentée au lancement, revalidée à la création de l'Exécution. */
+  readonly occurrenceDate?: string;
   /**
    * D-577 point 4 (27/11/2026) : douleur 0–10 choisie avant la première séance du parcours, appliquée à toute la chaîne. Elle voyage
    * avec la route (aucune persistance) ; absente : aucune réponse (jamais 0 par défaut, D-427).
@@ -35,7 +37,7 @@ export type ExecutionRouteParams = {
  * Occurrence d'origine : routine et date/heure d'origine. `rank` (D-553, 21/11/2026, arbitrage 8) : Séance seule d'un parcours
  * commencée hors chaîne (« Rattraper » sur sa carte) ; absent : rang de la chaîne, ou 1.
  */
-export type ExecutionOrigin = { readonly routineId: string; readonly occurrenceKey: string; readonly rank?: number };
+export type ExecutionOrigin = { readonly routineId: string; readonly occurrenceKey: string; readonly rank?: number; readonly date?: string };
 
 const SEPARATOR = ",";
 
@@ -45,16 +47,22 @@ export function executionParams(sessionIds: readonly string[], rank = 1, origin?
   const from =
     origin === undefined
       ? {}
-      : { routineId: origin.routineId, occurrence: origin.occurrenceKey, ...(origin.rank !== undefined ? { occurrenceRank: String(origin.rank) } : {}) };
+      : {
+          routineId: origin.routineId,
+          occurrence: origin.occurrenceKey,
+          ...(origin.rank !== undefined ? { occurrenceRank: String(origin.rank) } : {}),
+          ...(origin.date !== undefined ? { occurrenceDate: origin.date } : {}),
+        };
   if (sessionIds.length < 2) return { sessionId, ...from };
   return { sessionId, chain: sessionIds.join(SEPARATOR), rank: String(rank), ...from };
 }
 
 /** Occurrence d'origine lue dans les paramètres de route ; absente ou incomplète : `null`. */
-export function parseOrigin(routineId: unknown, occurrence: unknown, occurrenceRank?: unknown): ExecutionOrigin | null {
+export function parseOrigin(routineId: unknown, occurrence: unknown, occurrenceRank?: unknown, occurrenceDate?: unknown): ExecutionOrigin | null {
   if (typeof routineId !== "string" || routineId === "" || typeof occurrence !== "string" || occurrence === "") return null;
   const rank = typeof occurrenceRank === "string" ? Number(occurrenceRank) : Number.NaN;
-  return Number.isInteger(rank) && rank >= 1 ? { routineId, occurrenceKey: occurrence, rank } : { routineId, occurrenceKey: occurrence };
+  const date = typeof occurrenceDate === "string" && /^\d{4}-\d{2}-\d{2}$/.test(occurrenceDate) ? { date: occurrenceDate } : {};
+  return Number.isInteger(rank) && rank >= 1 ? { routineId, occurrenceKey: occurrence, rank, ...date } : { routineId, occurrenceKey: occurrence, ...date };
 }
 
 /** Chaîne lue dans les paramètres ; absente, incohérente ou d'une seule séance : `null` (séance isolée). */

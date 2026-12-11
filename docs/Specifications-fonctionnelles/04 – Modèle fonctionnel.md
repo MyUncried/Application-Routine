@@ -581,7 +581,7 @@ Trois écrans du parcours Programme n'existent pas encore et doivent être signa
 
 - la **création** d'un programme (nom, intention, période) ; [Conçue le 20/11/2026 — D-548, D-549 : modale « Créer ou configurer un programme » ; voir [spécification](../KODJO-Programme-catalogue-creation-configuration-2026-11-20.md#4-créer-ou-configurer-un-programme).] [23/11/2026 : écran « PROG — 13 Créer ou configurer un programme » conçu ; période D-577, routines D-578, voir `docs/DSF-PROGRAMMES-2026-11-23.md`.]
 - la **proposition de rattachement** automatique des occurrences existantes tombant dans la période ;
-- l'**avertissement** lorsqu'une occurrence tombe hors de la période du programme choisi.
+[Remplacé pour la cible le 10/12/2026 par D-635 : dialogue de rattachement Ajuster / Annuler.] - l'**avertissement** lorsqu'une occurrence tombe hors de la période du programme choisi.
 
 ---
 
@@ -665,3 +665,16 @@ Un catalogue source par compte ; une fiche source dans plusieurs bibliothèques,
 ### Complément du 21/11/2026 — Routine, Parcours et Séance dans l'Agenda
 
 La Routine demeure l'objet de planification et garde une identité stable ; son nom par défaut dérive des Séances, peut être personnalisé et n'est plus unique. Une Routine à plusieurs Séances est présentée comme Parcours, sans Exécution ni statut global propres. L'Agenda présente chaque Séance individuellement ; le Journal présente chaque Routine individuellement. Voir [décisions du 21/11/2026](../KODJO-Agenda-seances-journal-filtre-2026-11-21.md), qui supersèdent les seules descriptions antérieures incompatibles. [Remplacé le 23/11/2026 (D-580) : nom unique parmi les Routines actives, suffixe proposé à la création ; une Routine terminée garde son nom.]
+
+
+## Complément cible — programmes, phases, paliers et repos (09/12/2026)
+
+**Conception en cours, non implémentée — [D-628 à D-635, D-668](07%20%E2%80%93%20Registre%20des%20d%C3%A9cisions%20de%20conception.md).** [Remplacé pour la cible le 10/12/2026 par D-633 et D-635 (Revue indépendante du 10/12/2026, B02) : les dates de début et de fin d'une routine sont des dates comprises dans le programme, liées à la borne du programme ou propres ; aucune borne de routine ne dépend d'une phase ou d'une transition ; les phases n'agissent que sur le passage des paliers ; la phase initiale n'est qu'un point d'entrée de création. Texte d'origine conservé.] Les phases d'exécution sont des étapes facultatives, contiguës et non chevauchantes du programme ; le repos est une interruption ponctuelle/périodique qui ne constitue pas une phase d'exécution. La routine appartient au programme, sa participation aux phases est déduite des occurrences ; ses bornes peuvent dépendre d'une transition. Le palier est porté par la routine, à iso-structure, avec nature de franchissement commune et valeur propre à chaque palier. Le choix de maintien/prolongation est porté par le repos périodique. Aucune duplication de routine à la reprise du repos.
+
+[Remplacé pour la cible le 10/12/2026 par D-633 (Revue indépendante du 10/12/2026, B01) : aucune modale D-631 ; le choix intégré aux périodes (par défaut) ou inséré entre les périodes est une valeur de la phrase de réglage, suivie de sa conséquence, avec le contrôle de compatibilité ; périodes calendaires de 7 jours alignées sur la semaine du calendrier de l'appareil, sans jour de référence ni choix du jour ; périodicité du repos tous les X jours ou toutes les N semaines. Les exemples A/B et la règle du multiple de 7 jours (calendaire + inséré) restent valables. Texte d'origine conservé.] D-632 : le mode de structuration et la maille (glissant N jours, 7 par défaut ; fixe 7 jours, jour de référence modifiable, lundi par défaut) sont portés par le programme, le nombre de périodes par chaque phase. La période n'est pas un objet métier supplémentaire. Le repos porte sa durée en jours et sa périodicité calendaire éventuelle ; B est compatible en fixe uniquement par multiples de 7 jours. La phase d'exécution initiale est un point de positionnement de la routine, non un conteneur ; planification et nature de franchissement indépendantes de la maille.
+
+D-633 : périodes calendaires = 7 jours alignés sur la semaine du calendrier (sans choix du jour) ; repos périodique tous les X jours ou N semaines ; une phase n'est jamais seule ; pas de fin de phase « à la main » ; objectif du programme non affiché.
+
+D-635 : une routine rattachée ne produit aucune occurrence future hors de la période du programme ; une borne de routine égale à celle du programme en dépend ; les paliers restent sur la routine rattachée ; pas de segmentation.
+
+D-668 : avec « À la transition de phase », le palier change à chaque transition vers la prochaine phase d'exécution, sans valeur ; pour franchir une transition sans changement, la matrice porte un palier aux valeurs identiques ; le dernier palier atteint est conservé jusqu'à la fin de la routine.

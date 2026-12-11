@@ -9,9 +9,11 @@ import {
 import type { ResultChange } from "@/domain/execution/kernel";
 import type { BusinessStatus } from "@/domain/execution/results";
 
-import type { AgendaExecution } from "@/domain/planning/occurrenceExecutions";
+import { OccurrenceUnavailableError, type AgendaExecution, type OccurrenceLink } from "@/domain/planning/occurrenceExecutions";
+import { routineOccurrences } from "@/domain/planning/occurrences";
 
 import type { Database } from "../Database";
+import { SqliteRoutineRepository } from "./SqliteRoutineRepository";
 
 /**
  * PRE-10.2 — persistance SQLite des Exécutions (`migration024`). Checkpoint et résultats d'une transition
@@ -83,11 +85,46 @@ type AgendaExecutionRow = {
 
 const AGENDA_STATUSES: readonly BusinessStatus[] = ["COMPLETED", "PARTIAL", "INTERRUPTED"];
 
+/** Verrou d'écriture de la transaction (lot 1 des programmes, T3) : écriture sans effet, avant toute lecture. */
+const EXECUTION_WRITE_LOCK = "UPDATE executions SET id = id WHERE 0";
+
+/**
+ * Lot 1 des programmes (T3, L1-P6) : sous verrou, l'occurrence du lancement est recalculée (routine, repos du programme,
+ * exclusions, exceptions, occurrences commencées) ; elle doit exister, à la date présentée si elle est connue, avec la séance du
+ * rang lancé. Rend sa date effective ; sinon `OccurrenceUnavailableError`. Une occurrence commencée reste lançable (rattrapage
+ * d'une séance d'un parcours, D-553) ; aucune occurrence retirée n'est ressuscitée.
+ */
+async function resolveOccurrence(transaction: Database, link: OccurrenceLink): Promise<string> {
+  await transaction.runAsync(EXECUTION_WRITE_LOCK);
+  const routine = await new SqliteRoutineRepository(transaction, { inTransaction: true }).get(link.routineId);
+  if (routine === null) throw new OccurrenceUnavailableError(link.routineId, link.occurrenceKey);
+  const started = new Set(
+    (await transaction.getAllAsync<{ occurrence_key: string }>("SELECT occurrence_key FROM occurrence_executions WHERE routine_id = ?", [link.routineId])).map(
+      (row) => row.occurrence_key,
+    ),
+  );
+  const occurrence = routineOccurrences(routine, (_, key) => started.has(key)).find((item) => item.key === link.occurrenceKey);
+  if (occurrence === undefined || (link.expectedDate !== undefined && occurrence.date !== link.expectedDate) || link.rank > occurrence.sessions.length)
+    throw new OccurrenceUnavailableError(link.routineId, link.occurrenceKey);
+  // D-536 : commencée, l'occurrence garde sa date — décalée par un repos inséré, elle est figée là où elle a été lancée.
+  if (occurrence.date !== link.occurrenceKey.slice(0, 10))
+    await transaction.runAsync(
+      `INSERT INTO routine_occurrences (routine_id, occurrence_key, occurrence_index, occurrence_date, occurrence_time) VALUES (?, ?, ?, ?, ?)
+       ON CONFLICT (routine_id, occurrence_key) DO UPDATE SET occurrence_date = excluded.occurrence_date, occurrence_time = excluded.occurrence_time
+       WHERE routine_occurrences.occurrence_date IS NULL`,
+      [link.routineId, link.occurrenceKey, occurrence.index, occurrence.date, occurrence.time],
+    );
+  return occurrence.date;
+}
+
 export class SqliteExecutionRepository implements ExecutionRepository {
   constructor(private readonly database: Database) {}
 
   async create(record: Omit<ExecutionRecord, "revision" | "businessStatus" | "endedAt">, results: readonly ResultChange[]): Promise<void> {
     await this.database.withExclusiveTransactionAsync(async (transaction) => {
+      // Lot 1 des programmes (T3, R2-03) : verrou d'écriture pris d'abord, puis l'occurrence liée est résolue de nouveau sur l'état
+      // validé ; plus prévue telle que présentée : rien n'est écrit.
+      const occurrenceDate = record.occurrence === undefined ? null : await resolveOccurrence(transaction, record.occurrence);
       await transaction.runAsync(
         `INSERT INTO executions (id, origin, session_id, snapshot_json, snapshot_version, plan_version, engine_version, status, business_status,
            checkpoint_json, checkpoint_revision, started_at, ended_at, last_saved_at, clock_wall_ms)
@@ -119,13 +156,13 @@ export class SqliteExecutionRepository implements ExecutionRepository {
         // comprise dans la période du programme ; sinon l'exécution est hors programme (suivi de la douleur compris). [Programme de
         // la routine quelle que soit la date — remplacé.]
         await transaction.runAsync(
+          // Lot 1 : date effective de l'occurrence résolue (décalée par un repos inséré le cas échéant) ; identique à l'ancienne
+          // lecture (date enregistrée, sinon jour d'origine) pour une routine sans repos.
           `UPDATE executions SET program_id = (
              SELECT programs.id FROM routines JOIN programs ON programs.id = routines.program_id
-             WHERE routines.id = ?
-               AND COALESCE((SELECT occurrence_date FROM routine_occurrences WHERE routine_id = ? AND occurrence_key = ?), substr(?, 1, 10))
-                 BETWEEN programs.start_date AND programs.end_date
+             WHERE routines.id = ? AND ? BETWEEN programs.start_date AND programs.end_date
            ) WHERE id = ?`,
-          [record.occurrence.routineId, record.occurrence.routineId, record.occurrence.occurrenceKey, record.occurrence.occurrenceKey, record.id],
+          [record.occurrence.routineId, occurrenceDate, record.id],
         );
       }
     });

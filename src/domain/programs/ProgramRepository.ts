@@ -1,4 +1,5 @@
 import type { Program } from "./Program";
+import type { CalendarVersion } from "./ProgramStructure";
 
 /**
  * Port de persistance des Programmes (PROG-CAT-01, migration 035). Le rattachement d'une routine (`routines.program_id`) et
@@ -10,6 +11,16 @@ export interface ProgramRepository {
   get(programId: string): Promise<Program | null>;
   /** Crée ou remplace le programme `program.id`. */
   save(program: Program): Promise<void>;
+  /** Lot 1 (T1) : versions du calendrier du programme, par date d'effet ; vide pour un programme inconnu. */
+  calendarVersions(programId: string): Promise<readonly CalendarVersion[]>;
+  /** Lot 1 (T1, T3) : crée ou remplace le programme et remplace ses versions du calendrier, dans la même écriture. */
+  saveWithCalendar(program: Program, versions: readonly CalendarVersion[]): Promise<void>;
+  /**
+   * Lot 1 (T3, R3-03) : empreinte des faits qu'une édition du programme lit pour sa projection — ligne du programme, versions du
+   * calendrier, routines concernées (lignes, exclusions, exceptions, occurrences commencées, exécutions liées). Comparée, sous verrou,
+   * à celle de la projection.
+   */
+  editFingerprint(programId: string | null, routineIds: readonly string[]): Promise<string>;
   /** Supprime le programme ; ses routines restent, détachées (`ON DELETE SET NULL`). */
   delete(programId: string): Promise<boolean>;
   /** Rattache (`programId`) ou détache (`null`) une routine ; la routine n'est jamais supprimée. */

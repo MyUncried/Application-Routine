@@ -181,10 +181,15 @@ describe("D-536 — modification d'une occurrence seule (cas C)", () => {
     expect((await byKey("2030-08-08T08:00"))?.date).toBe("2030-08-11");
   });
 
-  it("revenir aux valeurs de la routine efface l'enregistrement (seuls les groupes modifiés sont enregistrés)", async () => {
+  it("revenir aux valeurs de la routine : groupes non enregistrés, marque de placement à la main conservée (D-674 B2)", async () => {
     await change("2030-08-12T08:00", { time: "09:00" });
     await change("2030-08-12T08:00", { time: "08:00" });
-    expect((await planning.getRoutine("r1"))?.overrides ?? []).toEqual([]);
+    // Lot 1 des programmes (Hermann, 11/12/2026, D-674 B2 ; Q1-1) : un retour aux valeurs prévues reste un placement à la main.
+    // [Avant : « revenir aux valeurs de la routine efface l'enregistrement » — remplacé.]
+    expect((await planning.getRoutine("r1"))?.overrides ?? []).toEqual([
+      { key: "2030-08-12T08:00", index: 3, date: null, time: null, sessions: null, reminderOverridden: false, reminderMinutes: null, startedAt: null, manualDateTime: true },
+    ]);
+    expect((await byKey("2030-08-12T08:00"))?.date).toBe("2030-08-12");
   });
 });
 

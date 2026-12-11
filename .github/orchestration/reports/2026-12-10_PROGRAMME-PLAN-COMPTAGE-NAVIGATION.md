@@ -1,0 +1,57 @@
+# 2026-12-10 — PROGRAMME-PLAN-COMPTAGE-NAVIGATION
+
+## Identifiant et objectif
+
+Traiter trois suites de la revue indépendante du 10/12/2026 demandées par Hermann :
+1. maquette Figma PROG 14 (matrice des paliers) : retirer la carte « Me demander de confirmer » ;
+2. corriger le texte de la maquette PROG 18 ;
+3. décrire comment le plan compte les séances et comment on y navigue (constats I02 et I03).
+
+Le quatrième point (plan de développement) est hors périmètre de cette mission, sur instruction de Hermann.
+
+## Branche et commit de départ
+
+- Branche : `docs/programmes-paliers-reconciliation-20261210`
+- Commit de départ : `9fd6f650`
+
+## Constats et modifications
+
+| Point | Constat | Action |
+|---|---|---|
+| PROG 14 (13973:25338) | La ligne « Me demander de confirmer » avait déjà été retirée le 10/12 au matin (D-633) ; la capture actuelle ne la montre plus (constat conforme à la revue, § 7). | Aucune modification nécessaire. |
+| PROG 18 (14171:25857) | Synthèse de la routine : « du 29 sept. à la transition de phase », contraire à D-633 et D-635. | Texte remplacé par « du 29 sept. au 12 oct. », cohérent avec l'écran de planification 14177:25942. |
+| I02, I03 | Comptage et navigation non spécifiés. | Décision D-672 (registre) ; contrat CE-PROG-02-C (chapitre 13) : sections « Comptage » et « Navigation », la ligne « À compléter » est réduite à « Enregistrer » et A01 ; chapitre 10 : règle résumée. |
+
+## Choix faits pour D-672, à contrôler en revue
+
+- « Réalisées » = séances complétées (A12 : aucune convention existante ne compte les partielles).
+- Durée réalisée = durée enregistrée des séances complétées, pour comparer des séances comparables.
+- Séance supprimée : aucune marque dans le plan (elle reste dans l'Agenda).
+- Séance lancée non terminée : marque « à venir » jusqu'à son état final.
+- Couleurs de la frise à la semaine : vert (toutes), orange (une partie), rouge (aucune) pour une semaine passée ; bleu en cours ; gris à venir.
+- Fenêtres : 6 semaines (frise au jour), 13 semaines (frise à la semaine), un mois (calendrier) ; flèches d'une fenêtre, grisées aux bornes.
+- Vue mémorisée prioritaire sur la vue par défaut ; choix de vue hors brouillon.
+
+## Preuves et tests
+
+Aucun test applicable (documentation et maquette). Figma vérifié par capture de PROG 14 et PROG 18.
+
+## Hors périmètre / non traité
+
+Plan de développement (autre mission). Conditions d'activation de « Enregistrer » et marquage d'une échéance ferme (A01), restés « à compléter » dans CE-PROG-02-C.
+
+## Vérifications sur appareil réel
+
+Aucune (conception non implémentée).
+
+## Fichiers modifiés
+
+- `docs/Specifications-fonctionnelles/07 – Registre des décisions de conception.md` (D-672)
+- `docs/Specifications-fonctionnelles/13 – Contrats d’écran.md` (CE-PROG-02-C)
+- `docs/Specifications-fonctionnelles/10 – Processus métier et règles métier transverses.md`
+- ce rapport
+- Figma : nœud 14187:1359 (PROG 18)
+
+## Commit final et état Git
+
+Communiqués dans le compte rendu de livraison.

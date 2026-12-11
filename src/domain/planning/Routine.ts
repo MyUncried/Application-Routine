@@ -147,9 +147,18 @@ export type Routine = {
    * (rattachement facultatif). La fenêtre du programme borne les dates de la routine (ch04, « Le Programme »).
    */
   readonly programId?: string | null;
+  /**
+   * Lot 1 des programmes (11/12/2026 ; plan directeur PR #475, T2) : jours de repos du programme rattaché, déjà classés par la
+   * version du calendrier de chaque jour (T1), par mode. Rempli au seul chargement des routines (`SqliteRoutineRepository`), jamais
+   * enregistré. Absent : aucun repos (routine sans programme, ou programme sans repos) — occurrences inchangées.
+   */
+  readonly programRestDays?: ProgramRestDays;
   readonly createdAt: string;
   readonly updatedAt: string;
 };
+
+/** Jours de repos d'un programme, par mode (D-633 ; D-674). */
+export type ProgramRestDays = { readonly integrated: readonly LocalDate[]; readonly inserted: readonly LocalDate[] };
 
 /**
  * Séance d'une occurrence enregistrée (D-536, point 4) : séance de la routine (`ROUTINE`, désactivable, jamais retirée)
@@ -197,6 +206,12 @@ export type OccurrenceOverride = {
    * la répétition.
    */
   readonly added?: boolean;
+  /**
+   * D-674 B2 et B3 (Hermann, 11/12/2026) : date ou heure changée à la main (Agenda), retour aux valeurs prévues compris, ou première
+   * séance d'une routine créée avec un programme. La séance reste à sa date, même un jour de repos, y compris si le repos est ajouté
+   * ensuite. `date` nul avec la marque : la date d'origine (`key`), jamais décalée. Absent : pas de marque (forme antérieure).
+   */
+  readonly manualDateTime?: boolean;
 };
 
 /** Brouillon du formulaire de planification (CE-UI-05) : la Routine sans identité ni horodatage. */

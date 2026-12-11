@@ -1,0 +1,240 @@
+import { dayNumber, fromDayNumber, isoWeekdayOf } from "@/domain/planning/dayNumber";
+import type { LocalDate } from "@/domain/planning/Routine";
+
+import type { CalendarSetting, CalendarVersion, RestMode } from "./ProgramStructure";
+
+/**
+ * Calendrier d'un programme (lot 1, 11/12/2026 ; plan directeur PR #475, T1 ; calendrier
+ * `docs/KODJO-Programme-calendrier-repos-phases-2026-12-10.md` § 1 à § 5). Fonction pure.
+ *
+ * Une seule marche, jour par jour depuis l'ancrage. Chaque jour est classé par la version en vigueur ce jour-là ; les quantités
+ * consommées (jours actifs, consommation de chaque phase) s'accumulent d'une version à l'autre. Une version dont l'ancrage
+ * change (nouveau début après le démarrage, Q3-1, Hermann, 11/12/2026 : « Changer la date de début recale tout ce qui est à venir
+ * sur le nouveau début […] ; le passé reste inchangé ») repart de l'état qu'aurait le programme commencé à ce nouveau début ; les
+ * jours qui précèdent sa date d'effet gardent leur classement.
+ *
+ * - Repos (§ 2) : le k-ième repos occupe les r derniers jours du k-ième intervalle de c jours depuis l'ancrage.
+ * - Intégré : E = ancrage + L − 1 ; un repos qui dépasse E est tronqué (P2).
+ * - Inséré : E est le L-ième jour actif ; aucun repos après le dernier jour actif.
+ * - Phases (§ 3) : durée = périodes × longueur + ajustements ; fraction initiale calendaire rattachée à la première phase (P4) ;
+ *   la dernière phase s'étend jusqu'à E (P3). Intégré : un repos à la frontière appartient à la phase qui commence et la consomme.
+ *   Inséré : il se place entre les deux phases, sans phase ; un repos au milieu d'une phase lui reste attribué sans la consommer.
+ *   [Attribution d'un repos inséré au milieu d'une phase : interprétation technique — la reprise de la même phase n'est pas une
+ *   transition (D-668).]
+ */
+
+export type CalendarDay = {
+  readonly date: LocalDate;
+  readonly rest: boolean;
+  /** Mode du repos de ce jour (version du jour) ; `null` pour un jour actif. */
+  readonly restMode: RestMode | null;
+  /** Phase du jour ; `null` : sans phase, ou repos inséré entre deux phases. */
+  readonly phaseId: string | null;
+};
+
+export type PhaseSpan = {
+  readonly id: string;
+  /** Bande de la phase (attribution calendaire) ; `null` tant qu'elle n'a aucun jour dans le programme. */
+  readonly bandStart: LocalDate | null;
+  readonly bandEnd: LocalDate | null;
+  /** Premier jour actif de la phase (passage de palier, lot 5). */
+  readonly firstActiveDay: LocalDate | null;
+};
+
+export type ProgramCalendar = {
+  readonly start: LocalDate;
+  readonly end: LocalDate;
+  /** Jours du programme, de `start` à `end`, hors jours sautés par un nouvel ancrage. */
+  readonly days: readonly CalendarDay[];
+  readonly activeDays: number;
+  /** Phases de la dernière version, dans l'ordre. */
+  readonly phases: readonly PhaseSpan[];
+  /** Dépassement des phases sur la durée prescrite (unités de consommation) ; 0 sinon (D-633, signalé, jamais ajusté). */
+  readonly overflow: number;
+};
+
+/** Garde-fou de la marche (une dizaine d'années). */
+const MAX_DAYS = 3_660;
+
+type Walk = { active: number; consumed: Map<string, number>; lastActivePhase: string | null };
+
+type PlannedPhase = { readonly id: string; readonly duration: number };
+
+function emptyWalk(): Walk {
+  return { active: 0, consumed: new Map(), lastActivePhase: null };
+}
+
+/** Jour de repos selon le réglage et l'ancrage d'une version (calendrier § 2). */
+export function isRestDay(setting: CalendarSetting, anchor: number, day: number): boolean {
+  const rest = setting.rest;
+  if (rest === null) return false;
+  const offset = day - anchor;
+  if (offset < 0) return false;
+  return offset % rest.cadenceDays >= rest.cadenceDays - rest.durationDays;
+}
+
+/**
+ * P4 : fraction initiale calendaire — jours de la première semaine partielle, en unités de consommation (jours du calendrier en
+ * intégré, jours actifs en inséré), rattachés à la première phase.
+ */
+function initialFraction(setting: CalendarSetting, anchor: number): number {
+  if (setting.periodMode !== "CALENDAR") return 0;
+  const weekday = isoWeekdayOf(anchor);
+  if (weekday === 1) return 0;
+  let count = 0;
+  for (let day = anchor; day < anchor + (8 - weekday); day += 1) if (setting.restMode === "INTEGRATED" || !isRestDay(setting, anchor, day)) count += 1;
+  return count;
+}
+
+/** Durées prévues des phases (unités de consommation) ; la dernière, illimitée, s'étend jusqu'à E (P3). */
+function plannedPhases(version: CalendarVersion, extendLast: boolean): PlannedPhase[] {
+  const setting = version.setting;
+  const anchor = dayNumber(version.anchorDate);
+  return setting.phases.map((phase, index) => {
+    const base = phase.periods * setting.periodDays + phase.adjustDays + (index === 0 ? initialFraction(setting, anchor) : 0);
+    return { id: phase.id, duration: extendLast && index === setting.phases.length - 1 ? Number.POSITIVE_INFINITY : base };
+  });
+}
+
+/** Un pas de la marche ; `null` : le programme est terminé avant ce jour. */
+function stepDay(version: CalendarVersion, phases: readonly PlannedPhase[], day: number, walk: Walk): CalendarDay | null {
+  const setting = version.setting;
+  const anchor = dayNumber(version.anchorDate);
+  if (setting.restMode === "INTEGRATED" ? day > anchor + setting.prescribedDays - 1 : walk.active >= setting.prescribedDays) return null;
+  const rest = isRestDay(setting, anchor, day);
+  let phaseId: string | null = null;
+  if (phases.length > 0) {
+    if (rest && setting.restMode === "INSERTED") {
+      const previous = phases.find((phase) => phase.id === walk.lastActivePhase);
+      phaseId = previous !== undefined && (walk.consumed.get(previous.id) ?? 0) < previous.duration ? previous.id : null;
+    } else {
+      const current = phases.find((phase) => (walk.consumed.get(phase.id) ?? 0) < phase.duration) ?? phases[phases.length - 1]!;
+      phaseId = current.id;
+      walk.consumed.set(current.id, (walk.consumed.get(current.id) ?? 0) + 1);
+    }
+  }
+  if (!rest) {
+    walk.active += 1;
+    walk.lastActivePhase = phaseId;
+  }
+  return { date: fromDayNumber(day), rest, restMode: rest ? setting.restMode : null, phaseId };
+}
+
+/** État consommé d'une version seule, de son ancrage à la veille de `until` (nouvel ancrage, Q3-1). */
+function virtualWalk(version: CalendarVersion, until: number): Walk {
+  const walk = emptyWalk();
+  const phases = plannedPhases(version, true);
+  for (let day = dayNumber(version.anchorDate); day < until; day += 1) if (stepDay(version, phases, day, walk) === null) break;
+  return walk;
+}
+
+function sortedVersions(versions: readonly CalendarVersion[]): CalendarVersion[] {
+  if (versions.length === 0) throw new Error("Calendrier sans version.");
+  return [...versions].sort((a, b) => (a.effectiveFrom < b.effectiveFrom ? -1 : a.effectiveFrom > b.effectiveFrom ? 1 : 0));
+}
+
+export function computeProgramCalendar(versions: readonly CalendarVersion[]): ProgramCalendar {
+  const sorted = sortedVersions(versions);
+  let index = 0;
+  let version = sorted[0]!;
+  let phases = plannedPhases(version, true);
+  let walk = emptyWalk();
+  let day = dayNumber(version.anchorDate);
+  const days: CalendarDay[] = [];
+  for (let guard = 0; guard < MAX_DAYS; guard += 1) {
+    const next = sorted[index + 1];
+    if (next !== undefined && dayNumber(next.effectiveFrom) <= day) {
+      index += 1;
+      if (next.anchorDate !== version.anchorDate) {
+        walk = virtualWalk(next, dayNumber(next.effectiveFrom));
+        day = Math.max(day, dayNumber(next.anchorDate));
+      }
+      version = next;
+      phases = plannedPhases(version, true);
+      continue;
+    }
+    const result = stepDay(version, phases, day, walk);
+    if (result === null) {
+      // Programme terminé sous cette version : une version ultérieure (prolongation) reprend à sa date d'effet.
+      if (next === undefined) break;
+      day = Math.max(day, dayNumber(next.effectiveFrom));
+      continue;
+    }
+    days.push(result);
+    day += 1;
+  }
+  const last = sorted[sorted.length - 1]!;
+  const spans = last.setting.phases.map((phase): PhaseSpan => {
+    const own = days.filter((item) => item.phaseId === phase.id);
+    return {
+      id: phase.id,
+      bandStart: own[0]?.date ?? null,
+      bandEnd: own[own.length - 1]?.date ?? null,
+      firstActiveDay: own.find((item) => !item.rest)?.date ?? null,
+    };
+  });
+  const planned = plannedPhases(last, false).reduce((total, phase) => total + phase.duration, 0);
+  return {
+    start: days[0]?.date ?? last.anchorDate,
+    end: days[days.length - 1]?.date ?? last.anchorDate,
+    days,
+    activeDays: days.filter((item) => !item.rest).length,
+    phases: spans,
+    overflow: last.setting.phases.length === 0 ? 0 : Math.max(0, planned - last.setting.prescribedDays),
+  };
+}
+
+/** Le programme a commencé : son premier jour est passé ou aujourd'hui. */
+export function isProgramStarted(versions: readonly CalendarVersion[], today: LocalDate): boolean {
+  return sortedVersions(versions)[0]!.anchorDate <= today;
+}
+
+/**
+ * Nouvelle version (T1). Avant le démarrage, la version unique est remplacée (pas de passé à protéger). Après, elle prend effet
+ * demain (P8) : les jours protégés (passés et aujourd'hui) gardent leur classement ; une version déjà prévue pour demain ou après
+ * est remplacée.
+ */
+export function withNewVersion(versions: readonly CalendarVersion[], setting: CalendarSetting, anchorDate: LocalDate, today: LocalDate): CalendarVersion[] {
+  if (versions.length === 0 || !isProgramStarted(versions, today)) return [{ effectiveFrom: anchorDate, anchorDate, setting }];
+  const tomorrow = fromDayNumber(dayNumber(today) + 1);
+  return [...sortedVersions(versions).filter((version) => version.effectiveFrom < tomorrow), { effectiveFrom: tomorrow, anchorDate, setting }];
+}
+
+/**
+ * Durée prescrite pour une fin donnée, depuis un ancrage : intégré, jours du calendrier ; inséré, jours actifs jusqu'à cette fin.
+ */
+export function prescribedDaysForEnd(setting: CalendarSetting, anchorDate: LocalDate, endDate: LocalDate): number {
+  const anchor = dayNumber(anchorDate);
+  const end = dayNumber(endDate);
+  if (setting.restMode === "INTEGRATED") return end - anchor + 1;
+  let active = 0;
+  for (let day = anchor; day <= end; day += 1) if (!isRestDay(setting, anchor, day)) active += 1;
+  return active;
+}
+
+/**
+ * D-673 (Hermann, 11/12/2026) : nouveau début. Fin fixe : la durée est la variable, la fin ne bouge pas (le début ne change
+ * jamais automatiquement : c'est l'utilisateur qui le change ici). Sans fin fixe : la durée est conservée et la fin suit.
+ */
+export function settingForNewStart(setting: CalendarSetting, newStart: LocalDate, currentEnd: LocalDate, endFixed: boolean): CalendarSetting {
+  if (!endFixed) return setting;
+  return { ...setting, prescribedDays: prescribedDaysForEnd(setting, newStart, currentEnd) };
+}
+
+/** Nouvelle fin choisie : la durée est recalculée depuis l'ancrage (fin fixe ou non, D-673). */
+export function settingForNewEnd(setting: CalendarSetting, anchorDate: LocalDate, newEnd: LocalDate): CalendarSetting {
+  return { ...setting, prescribedDays: prescribedDaysForEnd(setting, anchorDate, newEnd) };
+}
+
+/**
+ * Jours de repos d'un programme par mode, pour le moteur d'occurrences (T2) : chaque jour classé par la version de son jour.
+ */
+export function programRestDays(calendar: ProgramCalendar): { readonly integrated: readonly LocalDate[]; readonly inserted: readonly LocalDate[] } {
+  const integrated: LocalDate[] = [];
+  const inserted: LocalDate[] = [];
+  for (const day of calendar.days) {
+    if (day.restMode === "INTEGRATED") integrated.push(day.date);
+    else if (day.restMode === "INSERTED") inserted.push(day.date);
+  }
+  return { integrated, inserted };
+}

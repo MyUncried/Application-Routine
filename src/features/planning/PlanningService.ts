@@ -153,6 +153,15 @@ export class PlanningService {
 
   constructor(private readonly deps: PlanningServiceDeps) {}
 
+  /**
+   * Lot 1 des programmes (T3) : même service, écrivant par le dépôt d'une transaction d'édition du programme. Sans rappels : ils
+   * sont rafraîchis après la validation, hors transaction.
+   */
+  withRepository(repository: RoutineRepository): PlanningService {
+    const { reminders: _reminders, ...deps } = this.deps;
+    return new PlanningService({ ...deps, repository });
+  }
+
   /** Fenêtre glissante des rappels : après toute écriture et à l'ouverture de l'application (chapitre 12). */
   refreshReminders(): Promise<void> {
     const reminders = this.deps.reminders;
@@ -239,6 +248,8 @@ export class PlanningService {
         startedAt: at ?? null,
         // D-554 : un créneau ajouté le reste une fois figé.
         ...(current?.added === true ? { added: true } : {}),
+        // D-674 B2 : la marque de placement à la main est conservée.
+        ...(current?.manualDateTime === true ? { manualDateTime: true } : {}),
       });
       changed = true;
     }
@@ -279,7 +290,13 @@ export class PlanningService {
         const other = change.sessions[rank]!;
         return other.sessionId === session.sessionId && other.entryId === session.entryId && other.origin === session.origin && other.active === session.active;
       });
-    const moved = added || change.date !== originDate || change.time !== routine.time;
+    // D-674 B2 (Hermann, 11/12/2026 ; lot 1 des programmes) : date ou heure changée à la main par rapport à l'occurrence présentée,
+    // retour aux valeurs prévues compris — marque conservée ensuite. Sans changement de date ni d'heure, le groupe suit la routine
+    // (date présentée éventuellement décalée par un repos inséré). [Avant : enregistrées dès qu'elles différaient du jour d'origine
+    // et de l'heure de la routine.]
+    const saved = (routine.overrides ?? []).find((item) => item.key === occurrenceKey);
+    const manual = added || saved?.manualDateTime === true || change.date !== occurrence.date || change.time !== occurrence.time;
+    const moved = manual && (added || change.date !== originDate || change.time !== routine.time);
     const next: OccurrenceOverride = {
       key: occurrenceKey,
       index: occurrence.index,
@@ -290,9 +307,10 @@ export class PlanningService {
       reminderMinutes: reminder !== routine.reminderMinutes ? reminder : null,
       startedAt: null,
       ...(added ? { added: true } : {}),
+      ...(manual && !added ? { manualDateTime: true } : {}),
     };
     const others = (routine.overrides ?? []).filter((item) => item.key !== occurrenceKey);
-    const empty = !added && next.date === null && next.sessions === null && !next.reminderOverridden;
+    const empty = !added && next.date === null && next.sessions === null && !next.reminderOverridden && next.manualDateTime !== true;
     await this.deps.repository.save({ ...routine, overrides: empty ? others : [...others, next] });
     return this.written({ status: "SAVED" } as const);
   }
@@ -651,7 +669,7 @@ export class PlanningService {
 
   private newRoutine(draft: RoutineDraft, id: string): Routine {
     const at = this.deps.now().toISOString();
-    return {
+    const routine: Routine = {
       id,
       name: draft.name.trim(),
       ...(draft.nameGenerated === true ? { nameGenerated: true } : {}),
@@ -666,6 +684,24 @@ export class PlanningService {
       createdAt: at,
       updatedAt: at,
     };
+    if (routine.programId === undefined) return routine;
+    // D-674 B3 (Hermann, 11/12/2026) : la première séance d'une routine créée avec un programme — depuis le programme ou depuis
+    // l'Agenda (arbitrage B-2 du lot 1 : « Oui, même règle ») — est placée à la main : elle reste au jour choisi, même un jour de
+    // repos ; les suivantes sont générées (règle A).
+    const first = routineOccurrences(routine)[0];
+    if (first === undefined) return routine;
+    const mark: OccurrenceOverride = {
+      key: first.key,
+      index: first.index,
+      date: null,
+      time: null,
+      sessions: null,
+      reminderOverridden: false,
+      reminderMinutes: null,
+      startedAt: null,
+      manualDateTime: true,
+    };
+    return { ...routine, overrides: [mark] };
   }
 
   async createRoutine(draft: RoutineDraft): Promise<SaveRoutineResult> {
@@ -792,7 +828,8 @@ export class PlanningService {
       saved !== undefined
         ? { ...saved, sessions: followsRoutine ? null : sessions }
         : { key: occurrence.key, index: occurrence.index, date: null, time: null, sessions: followsRoutine ? null : sessions, reminderOverridden: false, reminderMinutes: null, startedAt: null };
-    const empty = next.sessions === null && next.date === null && next.time === null && !next.reminderOverridden && next.startedAt === null && next.added !== true;
+    const empty =
+      next.sessions === null && next.date === null && next.time === null && !next.reminderOverridden && next.startedAt === null && next.added !== true && next.manualDateTime !== true;
     const others = (routine.overrides ?? []).filter((item) => item.key !== occurrence.key);
     await this.deps.repository.save({ ...routine, overrides: empty ? others : [...others, next], updatedAt: this.deps.now().toISOString() });
   }
