@@ -165,3 +165,20 @@ Premier lancement de la recette :
 4. Migration 050 du lot 1.
 
 Le passage depuis 40 avec données est couvert par `migration041.hiit.test.ts` (version finale 50, comptes et clés étrangères identiques), qui passe sur la branche de recette.
+
+### Base vide constatée sur Routine Dev : aucune perte
+
+Constat de Hermann après le premier lancement : « La base de données est vide ». Hypothèse de Hermann : la base avait été créée avec son compte Google, et il s'est connecté avec son compte Apple.
+
+**Sonde 2**, en lecture seule, non committée, retirée aussitôt. Elle compte les données de la base et de ses copies (`ATTACH`, lecture seule) :
+
+> SONDE KODJO 2 — main : v50 users=1 sessions=0 activities=0 routines=0 programs=0 executions=0 formats=0 | fichiers : kodjo.db-shm, kodjo.db-wal, kodjo.db, kodjo.db.bak-v40-20261211T134658042Z | kodjo.db.bak-v40-20261211T134658042Z : v40 users=1 sessions=0 activities=0 routines=0 programs=0 executions=0
+
+**Conclusions :**
+- La base de Routine Dev était **déjà vide en version 40, avant la recette**. La migration de 40 à 50 n'a supprimé aucune donnée. Cause probable de ce vide antérieur : les essais de suppression du compte sur l'appareil, fin novembre (rapport `2026-11-26_RECETTE-COMPTE-INTEGRATION.md`). Cette cause n'est pas démontrée.
+- Le compte (Apple ou Google) n'est pas en cause. La base n'a qu'un utilisateur local (`users` singleton), et le rattachement au compte ne filtre ni ne réécrit les données métier (`migration042`).
+- La copie de sauvegarde avant migration a été créée et contrôlée sur l'appareil (`kodjo.db.bak-v40-20261211T134658042Z`).
+
+**Version 40 de Routine Dev.** C'est la version 40 de `compte/lot-1` (build du 25/11, `92393a4a0`, tables du compte), pas celle de `main` (colonnes `view_*` de `media_assets`). Ce cas est déjà réparé au démarrage par `repairMissingTables` (intégration du 26/11), avant les migrations : les colonnes sont ajoutées. Le test `repairMissingTables.test.ts` (« base en version 40 migrée par compte/lot-1 ») passe sur la branche de recette (5 sur 5). Aucune correction n'était nécessaire.
+
+**Écran du programme inchangé.** C'est attendu : le lot 1 n'ajoute aucun écran. Les réglages des phases et des repos relèvent du lot 2.
