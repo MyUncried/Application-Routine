@@ -66,7 +66,7 @@ Aucune règle de ce document ne modifie le comportement livré.
 
 | Règle | Contenu | Statut |
 |---|---|---|
-| Ancrage | Tout repos, même ajouté en cours de programme, se compte depuis S. | Acté (D-633) |
+| Ancrage | Tout repos, même ajouté en cours de programme, se compte depuis S. [Précisé le 11/12/2026 (Q3-1, Hermann : « B ») : changer la date de début après le démarrage recale tout l'avenir (repos, phases, fin selon D-673) sur le nouveau début ; le passé reste inchangé ; l'écart irrégulier entre le dernier repos passé et le premier repos recalculé est accepté.] | Acté (D-633 ; Q3-1, Hermann, 11/12/2026) |
 | Prospectif | Ajouter, modifier ou supprimer un repos ne change que les jours à partir de demain. Le passé, la journée en cours et les occurrences commencées sont intacts ; les occurrences futures et les rappels sont recalculés. | Prospectif et passé protégé : acté (D-536, D-630) ; « à partir de demain » : proposé (P8) |
 | Échéance ferme | Un réglage qui reporte E (inséré, phase allongée) au-delà d'une échéance ferme est signalé, jamais appliqué silencieusement. | Acté (D-669 A01) |
 | Unités | Semaines vers jours : conversion exacte (× 7). Jours vers semaines : proposé seulement si la valeur est un multiple de 7 ; sinon la valeur reste en jours. Jamais d'arrondi silencieux. | Proposé (P9), conforme à la revue B03 point 6 |
@@ -76,7 +76,7 @@ Aucune règle de ce document ne modifie le comportement livré.
 | Règle | Statut |
 |---|---|
 | « À la transition de phase » : un passage par transition réelle, aucun à la seule sortie d'un repos ; dernier palier conservé. | Acté (D-668) |
-| Palier en durée : le temps s'écoule pendant un repos intégré et il est suspendu pendant un repos inséré. Un passage qui échoit pendant un repos s'applique au premier jour actif suivant. | Acté (D-669 A04) |
+| Palier en durée : le temps s'écoule pendant un repos intégré et il est suspendu pendant un repos inséré. Un passage qui échoit pendant un repos s'applique au premier jour actif suivant. [Précisé le 11/12/2026 (Q5-3, Hermann : « A ») : un seul passage à la reprise, quel que soit le nombre d'échéances tombées pendant le repos ; le palier suivant compte sa durée à partir de la reprise ; en intégré, le programme peut finir sans atteindre le dernier palier.] | Acté (D-669 A04 ; Q5-3, Hermann, 11/12/2026) |
 | Palier « après N » : compte les créneaux complétés ; aucun créneau pendant un repos. [Complété le 11/12/2026 (contre-revue R2-02) : sauf séance déplacée ou créneau ajouté à la main (§ 1, AR-2, AR-3) ; leur prise en compte dans le compteur est la question Q5-1, à trancher avant le lot 5.] | Acté (D-669 A09) |
 
 ## 7. Propositions P1 à P9 — validées le 10/12/2026 (D-670)
