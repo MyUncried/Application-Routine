@@ -104,6 +104,26 @@ Installation : Routine Dev, Metro du lot 2 en réseau local (`http://192.168.0.1
 - Antécédent : même erreur le 01/11/2026 (onLayout du Cycle, non systématique) ; atténuation en place (tolérance de 0,5, mesures au repos en transition). Elle ne suffit pas ici : une mesure oscille encore entre deux valeurs écartées de plus de 0,5.
 - Attribution : indéterminée tant que l’écran et le geste ne sont pas connus (candidats : `useReportedBox` des exercices, cartes de format, Circuit, Cycle). Aucune correction faite ; question posée à Hermann sur l’écran, le geste et la suite (écran rouge ou simple bandeau).
 
+- Suite : Hermann, 11/12 : « Ne t'en occupe pas. » Rien n'est fait sur ce point dans le lot 2.
+
+## Corrections après la recette du 11/12/2026
+
+Résultats du cahier interactif : 7 OK, 1 sans objet (l2-ancienne), 5 KO. Le détail et les notes de Hermann sont dans la spec BMAD du lot, § « Recette du 11/12/2026 ».
+
+- **Snackbar retirée** (note sur l2-deborde-fin) : plus de message du nombre de créneaux supprimés après une confirmation qui l'affiche déjà (`ProgramSheetScreen.tsx` commit, `PlanningScreen.tsx` `afterSave`). Classe B.
+- **B21, dates proposées** (l2-aucune) : `reframedInWindow` (`programWindow.ts`) à l'ouverture depuis « Rattacher » et pour « Modifier les dates » du Journal. Début : celui du programme, ou le lendemain si le programme a commencé ; fin : celle du programme. Avant : `withinWindow` ramenait début et fin à la fin du programme pour une routine postérieure. Classe B.
+- **B24, confirmation du retrait** (l2-q-detacher) : fenêtre « Retirer « nom » du programme ? » avant le retrait différé. Classe A (matrice B24).
+- **Bouton bleu** (l2-q-rouge) : `DecisionDialog` reçoit `confirmTone` (`"primary"` : fond `colors.primary`) ; défaut inchangé (rouge) pour tous les autres appelants. Classe B.
+- **Non corrigé, à clarifier** (l2-allonger, l2-raccourcir : « seulement après l'enregistrement du programme ») : la règle actuelle n'écrit rien avant la coche (p4-croix). Question posée à Hermann sur le moment attendu.
+
+Tests :
+- `npx tsc --noEmit` : propre ; `eslint` sur les fichiers touchés : propre.
+- `jest -w 2 src/features/programs src/features/planning` : 34 suites, 339 réussis, 1 ignoré.
+- Autres utilisateurs de `DecisionDialog` (`EditorAccessibility.story46`, `DecisionDialog.confirmAfterDismiss`, `ExerciseExitConfirmModal`) : 26 réussis.
+- Ajouts : `programPresentation.test.ts` (B21, trois cas de `reframedInWindow`), `ProgramAttachSheet.test.tsx` (bouton bleu), `ProgramScreens.test.tsx` (confirmation du retrait, « Annuler » puis « Retirer ») ; deux attentes de snackbar de `PlanningScreen.integration.test.tsx` passées à `null`.
+
+À vérifier sur iPhone : l2-aucune (dates à l'ouverture), l2-q-rouge (bleu), l2-q-detacher (fenêtre), l2-deborde-fin et l2-raccourcir (plus de snackbar).
+
 ## Fichiers modifiés, commit, état Git
 
 - **Code, tests et spec** : commit `e598d8fa1`.

@@ -93,6 +93,7 @@ export function NoSessionInPeriodDialog({ onEdit, onCancel, testIDPrefix }: { re
       confirmLabel={t.noneEdit}
       confirmLabelStyle={type.dialogDestructiveActionLabel}
       confirmBordered={false}
+      confirmTone="primary"
       onCancel={onCancel}
       onConfirm={onEdit}
       testIDPrefix={testIDPrefix}

@@ -46,7 +46,6 @@ import { OutsidePeriodDialog } from "./OutsidePeriodDialog";
 import { formatDayMonthYear, routineProgramFrame, routineProgramLine } from "./programPresentation";
 import { requestProgramSheet, type AttachedRoutine } from "./programSheetRelay";
 import { useProgramService } from "./ProgramServiceContext";
-import { postPlanningNotice, removedSlotsNotice } from "@/features/planning/planningNotice";
 import { PainConsentDialog } from "./PainConsentSheet";
 import { FadeText, FadeView } from "@/shared/ui/Fade";
 
@@ -131,6 +130,9 @@ export function ProgramSheetScreen({ params }: { readonly params: Params }) {
   const [duration, setDuration] = useState<PeriodDuration>(DEFAULT_DURATION);
   const [countAnchor, setCountAnchor] = useState<PopoverAnchor | null>(null);
   const [shortening, setShortening] = useState<Shortening | null>(null);
+  // Recette du lot 2 (11/12/2026, B24, Hermann : « Il faut un message de confirmation ») : routine dont « Retirer » attend la
+  // confirmation. [Glisser puis la coche, sans fenêtre — remplacé.]
+  const [detachAsked, setDetachAsked] = useState<{ readonly id: string; readonly name: string } | null>(null);
   const countRef = useRef<View>(null);
   const [saving, setSaving] = useState(false);
   const [saveFailed, setSaveFailed] = useState(false);
@@ -312,8 +314,9 @@ export function ProgramSheetScreen({ params }: { readonly params: Params }) {
       .then((result) => {
         if (result.status !== "SAVED") return null;
         setStored(result.program);
-        // d3 (23/11, Hermann) : snackbar du nombre de créneaux supprimés, affichée par l'écran qui reprend le focus.
-        if (result.removed > 0) postPlanningNotice(removedSlotsNotice(result.removed));
+        // [d3 (23/11, Hermann) : snackbar du nombre de créneaux supprimés — remplacé le 11/12/2026, recette du lot 2 (Hermann : « Il
+        // n'est pas nécessaire d'afficher le snackbar avec le nombre de créneaux supprimés, il a déjà été mentionné dans la fenêtre
+        // de confirmation »).]
         return result.program;
       })
       .then(
@@ -400,6 +403,10 @@ export function ProgramSheetScreen({ params }: { readonly params: Params }) {
       return;
     }
     setDetaching((current) => new Set([...current, routineId]));
+  };
+  const askDetach = (routine: Pick<Routine, "id" | "name">) => {
+    setRevealed(null);
+    setDetachAsked({ id: routine.id, name: routine.name });
   };
   const listed = [...routines.filter((routine) => !detaching.has(routine.id)), ...attaching.map((item) => item.routine)];
 
@@ -602,14 +609,14 @@ export function ProgramSheetScreen({ params }: { readonly params: Params }) {
                   return (
                     <SwipeActionsRow
                       key={routine.id}
-                      actions={[{ key: "detach", label: t.detach, backgroundColor: colors.movementLevelAction, onPress: () => detach(routine.id) }]}
+                      actions={[{ key: "detach", label: t.detach, backgroundColor: colors.movementLevelAction, onPress: () => askDetach(routine) }]}
                       revealed={revealed === routine.id}
                       onReveal={() => setRevealed(routine.id)}
                       onHide={() => setRevealed((current) => (current === routine.id ? null : current))}
                       onPress={() => edit(routine.id)}
                       accessibilityLabel={`${routine.name}, ${line}`}
                       accessibilityHint={t.routineEditAccessibility}
-                      extraAccessibilityActions={[{ name: "detach", label: fillTemplate(t.detachAccessibility, { name: routine.name }), onAction: () => detach(routine.id) }]}
+                      extraAccessibilityActions={[{ name: "detach", label: fillTemplate(t.detachAccessibility, { name: routine.name }), onAction: () => askDetach(routine) }]}
                       actionWidth={ROW_ACTION_WIDTH}
                       nativeGesture
                       testID={`program-routine-${routine.id}-swipe`}
@@ -748,6 +755,26 @@ export function ProgramSheetScreen({ params }: { readonly params: Params }) {
             commit();
           }}
           testIDPrefix="program-shortened"
+        />
+      ) : null}
+      {detachAsked !== null ? (
+        <DecisionDialog
+          title={fillTemplate(t.detachTitle, { name: detachAsked.name })}
+          titleStyle={{ ...type.modalTitle, color: colors.dialogTitleText, textAlign: "center" }}
+          message={t.detachMessage}
+          messageStyle={{ ...type.dialogMessage, color: colors.dialogMessageText, textAlign: "center" }}
+          cancelLabel={t.detachCancel}
+          cancelLabelStyle={{ ...type.dialogNeutralActionLabel, color: colors.dialogNeutralActionText }}
+          confirmLabel={t.detach}
+          confirmLabelStyle={type.dialogDestructiveActionLabel}
+          confirmBordered={false}
+          onCancel={() => setDetachAsked(null)}
+          onConfirm={() => {
+            const id = detachAsked.id;
+            setDetachAsked(null);
+            detach(id);
+          }}
+          testIDPrefix="program-detach"
         />
       ) : null}
       <PainConsentDialog visible={consentAsked} onCancel={() => answerConsent(false)} onAllow={() => answerConsent(true)} />

@@ -52,7 +52,6 @@ import {
 import { gridIssues, rowMention, togglePoint, withCycle, type PlanningGrid } from "@/features/planning/planningGrid";
 import { occurrenceForm, occurrenceSessions, toggleOccurrencePoint, withOccurrenceSelection, type OccurrenceEditing } from "@/features/planning/occurrenceDraft";
 import { DecisionDialog } from "@/features/sessions/DecisionDialog";
-import { postPlanningNotice, removedSlotsNotice } from "@/features/planning/planningNotice";
 import { requestPlanningSheet } from "@/features/planning/planningSheetRelay";
 import { PlanningSelection } from "@/features/planning/PlanningSelection";
 import { formatPlanningSynthesis } from "@/features/planning/planningSummary";
@@ -68,7 +67,7 @@ import { SegmentedControl } from "@/shared/ui/SegmentedControl";
 import { ScreenShell } from "@/shared/ui/ScreenShell";
 import { NativeSheetTop } from "@/shared/ui/SheetFixedTop";
 import type { Program } from "@/domain/programs/Program";
-import { maxEndCount, windowStartMinimum, withinWindow, type ProgramWindow } from "@/features/planning/programWindow";
+import { maxEndCount, reframedInWindow, windowStartMinimum, withinWindow, type ProgramWindow } from "@/features/planning/programWindow";
 import { NoSessionInPeriodDialog, OutsidePeriodDialog } from "@/features/programs/OutsidePeriodDialog";
 import { pendingBoundedRoutineEdit, releaseBoundedRoutineEdit } from "@/features/programs/programSheetRelay";
 import { withinProgramPeriod } from "@/domain/programs/programMembership";
@@ -341,7 +340,7 @@ export function PlanningScreen({ params }: { readonly params: Params }) {
         const loaded = draftFromRoutine(routine);
         loadedForm.current = loaded;
         // B21 : dates ramenées dans la période dès l'ouverture.
-        setForm(boundedEdit === null ? loaded : withinWindow(loaded, boundedEdit.period, todayLocal()));
+        setForm(boundedEdit === null ? loaded : reframedInWindow(loaded, boundedEdit.period, todayLocal()));
       }, () => routerRef.current.back());
     } else if (params.duplicateOf !== undefined) {
       planning.prepareDuplicate(params.duplicateOf).then((draft) => {
@@ -605,12 +604,12 @@ export function PlanningScreen({ params }: { readonly params: Params }) {
   /** B21 : « Modifier les dates » — le brouillon est ramené dans la période ; l'écran reste ouvert. */
   const editDatesInPeriod = () => {
     setNoneInPeriod(false);
-    if (editWindow !== null) setForm((current) => (current === null ? current : withinWindow(current, editWindow, todayLocal())));
+    if (editWindow !== null) setForm((current) => (current === null ? current : reframedInWindow(current, editWindow, todayLocal())));
   };
 
   /**
-   * Après l'enregistrement : programme choisi (h, g2), puis D-566 « Supprimer » — snackbar du nombre de créneaux supprimés (d3),
-   * affichée par l'écran qui reprend le focus (`planningNotice`).
+   * Après l'enregistrement : programme choisi (h, g2), puis D-566 « Supprimer » (« Ajuster les dates »). [Snackbar du nombre de
+   * créneaux supprimés (d3) — remplacée le 11/12/2026, recette du lot 2.]
    */
   const afterSave = async <T extends { readonly status: string }>(result: T): Promise<T> => {
     const routineId = routineIdOf(mode);
@@ -621,8 +620,9 @@ export function PlanningScreen({ params }: { readonly params: Params }) {
     }
     const periodProgram = selectedProgram;
     if (removeOutsideRef.current && periodProgram !== null) {
-      const removedCount = await planning.removeOutsidePeriod(routineId, periodProgram.startDate, periodProgram.endDate);
-      if (removedCount > 0) postPlanningNotice(removedSlotsNotice(removedCount));
+      // [Snackbar du nombre de créneaux supprimés (d3) — remplacée le 11/12/2026, recette du lot 2 : le nombre figure déjà dans la
+      // fenêtre « Ajuster les dates ».]
+      await planning.removeOutsidePeriod(routineId, periodProgram.startDate, periodProgram.endDate);
     }
     boundedEdit?.onSaved();
     return result;

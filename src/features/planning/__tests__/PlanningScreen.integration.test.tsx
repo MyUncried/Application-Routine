@@ -965,8 +965,8 @@ describe("Recette du 23/11/2026 — programme d'une routine en modification", ()
     // d6 : la routine est ramenée à la fin du programme.
     expect((await planning.getRoutine(routineId))?.repetition?.end).toEqual({ kind: "UNTIL", date: "2030-08-31" });
     expect(await dates(routineId)).toEqual(["2030-08-05", "2030-08-12", "2030-08-19", "2030-08-26"]);
-    // d3 : snackbar du nombre de créneaux supprimés, lue par l'écran qui reprend le focus (Journal).
-    expect(takePlanningNotice()).toBe("4 créneaux supprimés");
+    // [d3 : snackbar du nombre de créneaux supprimés — remplacée le 11/12/2026 (recette du lot 2) : le nombre est dans la fenêtre.]
+    expect(takePlanningNotice()).toBeNull();
 
     // h : la routine est retirée du programme depuis la modale, et sa fin étendue au 16 septembre.
     screen.unmount();
@@ -1018,7 +1018,7 @@ describe("Recette du 23/11/2026 — programme d'une routine en modification", ()
     expect(routine?.programId).toBe(dos.id);
     expect(routine?.repetition?.end).toEqual({ kind: "UNTIL", date: "2030-08-20" });
     expect(await dates(routineId)).toEqual(["2030-08-05", "2030-08-12", "2030-08-19"]);
-    expect(takePlanningNotice()).toBe("6 créneaux supprimés");
+    expect(takePlanningNotice()).toBeNull();
   });
 
   it("r11 : rattachement d'une routine qui déborde — « Annuler » : rien n'est rattaché, le formulaire reste ouvert", async () => {

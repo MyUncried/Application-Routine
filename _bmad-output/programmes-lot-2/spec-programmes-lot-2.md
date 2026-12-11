@@ -54,15 +54,29 @@ Fichiers : `ProgramService.ts`, `ProgramSheetScreen.tsx`, `PlanningService.ts`.
 
 ## Interprétations à confirmer en recette (non bloquantes)
 
-- **B24, « Confirmation » du détachement** : le retrait d'une routine (glisser à gauche) reste différé dans la modale et n'est écrit qu'à la coche ; la croix annule tout (p4-croix). La coche tient lieu de confirmation, et aucune fenêtre supplémentaire n'est ajoutée. À confirmer par Hermann.
+- [**B24, « Confirmation » du détachement** : le retrait d'une routine (glisser à gauche) reste différé dans la modale et n'est écrit qu'à la coche ; la croix annule tout (p4-croix). La coche tient lieu de confirmation, et aucune fenêtre supplémentaire n'est ajoutée. À confirmer par Hermann. — Tranché le 11/12/2026 : voir « Recette du 11/12/2026 ».]
 - **B12, « incohérences des dates propres signalées »** : avec le bornage strict, une date propre reste dans la période, donc aucune incohérence ne peut naître d'une extension. Les routines qui débordaient déjà sont traitées par A-E3. Aucun signalement supplémentaire.
 - **B21 avec plusieurs routines choisies** : une routine sans séance à la fois. Les autres routines choisies restent à choisir de nouveau.
-- **Bouton « Modifier les dates »** : il garde le rouge de l'action principale des confirmations des programmes, car la fenêtre partagée n'a pas d'action principale neutre.
+- [**Bouton « Modifier les dates »** : il garde le rouge de l'action principale des confirmations des programmes, car la fenêtre partagée n'a pas d'action principale neutre. — Tranché le 11/12/2026 : bleu, voir « Recette du 11/12/2026 ».]
 - **B10, début retardé** : la règle D-567 s'applique. Le début de la routine est ramené au nouveau début s'il n'y a pas de séance réalisée avant. Les créneaux passés non réalisés d'avant ce début ne sont alors plus produits. Une séance réalisée n'est jamais touchée.
 
 ## PRESERVE
 
-Catalogue, duplication et suppression des programmes ; rattachement et détachement différés (p4-croix) ; planification depuis un programme (fenêtre bornée existante) ; occurrence de l'Agenda hors période (« Aucun », D-564) ; D-536 (confirmation des créneaux modifiés) ; snackbar des créneaux supprimés (d3) ; lot 1 (calendrier, repos, transaction, empreinte, revalidation du lancement).
+Catalogue, duplication et suppression des programmes ; rattachement et détachement différés (p4-croix) ; planification depuis un programme (fenêtre bornée existante) ; occurrence de l'Agenda hors période (« Aucun », D-564) ; D-536 (confirmation des créneaux modifiés) ; [snackbar des créneaux supprimés (d3) — remplacée le 11/12/2026, voir ci-dessous] ; lot 1 (calendrier, repos, transaction, empreinte, revalidation du lancement).
+
+## Recette du 11/12/2026 — décisions de Hermann et corrections
+
+Cahier interactif (12 points) : 7 OK, 1 sans objet, 5 KO. Notes de Hermann recopiées textuellement.
+
+| Point | Note de Hermann | Correction | Classe |
+|---|---|---|---|
+| l2-deborde-fin (OK avec note) | « Il n'est pas nécessaire d'afficher le snackbar avec le nombre de créneaux supprimés, il a déjà été mentionné dans la fenêtre de confirmation. » | Plus de snackbar après « Ajuster les dates » ou « Confirmer » : coche de la modale du programme et planification depuis le Journal. d3 est remplacé dans ces deux cas. | B |
+| l2-aucune (B21) | « lorsque la planification s'ouvre, la date de début et la date de fin sont égales à la date de fine du programme. La date de début doit correspondre à la date de début du programme ou au lendemain de la date du jour, et la date de fin à celle de la date de fin du programme. » | `reframedInWindow` : début = début du programme s'il est après aujourd'hui, sinon le lendemain (au plus la fin du programme) ; fin = « jusqu'au » la fin du programme. Appliqué à l'ouverture depuis « Rattacher » et à « Modifier les dates » dans la planification du Journal. [Interprétation : un programme qui commence aujourd'hui donne le lendemain, lecture littérale ; « pendant N » devient « jusqu'au ».] | B |
+| l2-q-detacher (B24) | « Il faut une message de confirmation. » | « Retirer » ouvre « Retirer « nom » du programme ? », message « La routine et ses créneaux restent dans le Journal. », « Annuler » / « Retirer ». Le retrait reste écrit à la coche (p4-croix). Rejoint la matrice B24 (« Confirmation »). [Interprétation : libellés.] | A |
+| l2-q-rouge | « Bouton d'action en bleu » | `DecisionDialog` : `confirmTone="primary"` (fond `colors.primary`), utilisé par « Modifier les dates ». | B |
+| l2-allonger, l2-raccourcir | « … mais seulement après l'enregistrement du programme. » | Non corrigé : moment attendu à confirmer par Hermann (aperçu immédiat dans la modale, et confirmation au choix de la date ?). | C — À CLARIFIER |
+
+Documents : la matrice `docs/KODJO-Programme-bornage-routines-2026-12-10.md` (B21 « dates bornées par le programme », B24 « Confirmation ») n'est pas contredite ; la précision des dates de B21 et la couleur du bouton sont portées ici, à reporter au registre (chapitre 07) lors de l'intégration documentaire, avec B-1, B-2 et M-1. La décision d3 (23/11) n'est pas écrite dans une source normative de cette branche : son remplacement est noté ici.
 
 ## Suivi
 

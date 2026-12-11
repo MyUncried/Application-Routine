@@ -3,7 +3,7 @@ import { describe, expect, it } from "@jest/globals";
 import { EVERY_TIME } from "@/domain/planning/Routine";
 import type { Program } from "@/domain/programs/Program";
 import { initialDraft, withEndKind } from "@/features/planning/planningDraft";
-import { maxEndCount, windowStartMinimum, withinWindow } from "@/features/planning/programWindow";
+import { maxEndCount, reframedInWindow, windowStartMinimum, withinWindow } from "@/features/planning/programWindow";
 import {
   cardCountsLine,
   cardStatusLine,
@@ -112,5 +112,18 @@ describe("fenêtre du programme dans la planification (Hermann, 21/11/2026, poin
     expect(withinWindow(bounded, window, "2030-08-01")).toBe(bounded);
     const during = withinWindow({ ...withEndKind(bounded), endCount: 10 }, window, "2030-08-01");
     expect(during.endCount).toBe(3);
+  });
+
+  it("B21, recette du lot 2 (11/12/2026) : « Modifier les dates » — début du programme ou lendemain, fin du programme", () => {
+    // Routine postérieure au programme (octobre) : plus ramenée à un seul jour, la fin du programme.
+    const later = { ...initialDraft("2030-10-05", [], new Date(2030, 7, 1, 9, 0)), repetitionOn: true };
+    const future = reframedInWindow(later, window, "2030-08-01");
+    expect([future.startDate, future.endKind, future.endDate]).toEqual(["2030-08-10", "UNTIL", "2030-08-31"]);
+    // Programme commencé : le lendemain d'aujourd'hui.
+    const started = reframedInWindow(later, window, "2030-08-15");
+    expect([started.startDate, started.endDate]).toEqual(["2030-08-16", "2030-08-31"]);
+    // Dernier jour du programme : au plus sa fin. « pendant N » devient « jusqu'au ».
+    const last = reframedInWindow({ ...withEndKind(later), endCount: 2 }, window, "2030-08-31");
+    expect([last.startDate, last.endKind, last.endDate]).toEqual(["2030-08-31", "UNTIL", "2030-08-31"]);
   });
 });

@@ -40,6 +40,11 @@ export type DecisionDialogProps = {
    */
   secondaryAction?: { readonly label: string; readonly onPress: () => void } | null;
   stacked?: boolean;
+  /**
+   * Recette du lot 2 des programmes (11/12/2026, Hermann, « Modifier les dates » : « Bouton d'action en bleu ») : action
+   * principale non destructive sur fond `primary`. Absent : rouge destructif (variantes d'origine).
+   */
+  confirmTone?: "destructive" | "primary";
 };
 
 /**
@@ -81,6 +86,7 @@ export function DecisionDialog({
   onCancel,
   onConfirm,
   confirmAfterDismiss = false,
+  confirmTone = "destructive",
   testIDPrefix,
   cancelOnTop = false,
   secondaryAction = null,
@@ -120,7 +126,7 @@ export function DecisionDialog({
                 onPress={confirmAfterDismiss ? () => setClosing(true) : onConfirm}
                 accessibilityRole="button"
                 accessibilityLabel={confirmLabel}
-                style={[styles.destructiveAction, styles.stackedAction, confirmBordered ? styles.destructiveActionBorder : null]}
+                style={[styles.destructiveAction, styles.stackedAction, confirmBordered ? styles.destructiveActionBorder : null, confirmTone === "primary" ? styles.primaryAction : null]}
                 testID={`${testIDPrefix}-confirm`}
               >
                 <Text style={[styles.destructiveLabel, confirmLabelStyle]}>{confirmLabel}</Text>
@@ -159,7 +165,7 @@ export function DecisionDialog({
                 onPress={confirmAfterDismiss ? () => setClosing(true) : onConfirm}
                 accessibilityRole="button"
                 accessibilityLabel={confirmLabel}
-                style={[styles.destructiveAction, styles.topConfirm, confirmBordered ? styles.destructiveActionBorder : null]}
+                style={[styles.destructiveAction, styles.topConfirm, confirmBordered ? styles.destructiveActionBorder : null, confirmTone === "primary" ? styles.primaryAction : null]}
                 testID={`${testIDPrefix}-confirm`}
               >
                 <Text style={[styles.destructiveLabel, confirmLabelStyle]}>{confirmLabel}</Text>
@@ -185,7 +191,7 @@ export function DecisionDialog({
               onPress={confirmAfterDismiss ? () => setClosing(true) : onConfirm}
               accessibilityRole="button"
               accessibilityLabel={confirmLabel}
-              style={[styles.destructiveAction, confirmBordered ? styles.destructiveActionBorder : null]}
+              style={[styles.destructiveAction, confirmBordered ? styles.destructiveActionBorder : null, confirmTone === "primary" ? styles.primaryAction : null]}
               testID={`${testIDPrefix}-confirm`}
             >
               <Text style={[styles.destructiveLabel, confirmLabelStyle]}>{confirmLabel}</Text>
@@ -261,6 +267,7 @@ const styles = StyleSheet.create({
     textAlign: "center",
     color: colors.background,
   },
+  primaryAction: { backgroundColor: colors.primary, borderColor: colors.primary },
   // Variantes « Titre seul » / « Titre et message » (`12759:24520`, `12759:24619`) : carte 370, rayon 18 ; « Annuler »
   // 88 × 32 à 16 du bord, rayon 16, fond #F3F4F6 ; titre à 16 sous la pastille ; message à 8 sous le titre ; « Confirmer »
   // 322 × 48 (marges 24), rayon 24, à 16 du texte ; marge basse 24.

@@ -296,6 +296,16 @@ describe("CE-PROG-02 — créer ou configurer un programme", () => {
     expect(screen.getByLabelText("Enregistrer le programme").props.accessibilityState).toMatchObject({ disabled: false });
     fireEvent(screen.getByTestId(`program-routine-${created.routine.id}-swipe-card`), "accessibilityAction", { nativeEvent: { actionName: "detach" } });
     await flush();
+    // Recette du lot 2 (11/12/2026, B24) : « Retirer » demande confirmation ; « Annuler » garde la routine.
+    expect(screen.getByText("Retirer « Routine du soir » du programme ?")).toBeTruthy();
+    expect(screen.getByText("La routine et ses créneaux restent dans le Journal.")).toBeTruthy();
+    fireEvent.press(screen.getByTestId("program-detach-cancel"));
+    await flush();
+    expect(screen.getByText("25 créneaux, jusqu’au 29 août")).toBeTruthy();
+    fireEvent(screen.getByTestId(`program-routine-${created.routine.id}-swipe-card`), "accessibilityAction", { nativeEvent: { actionName: "detach" } });
+    await flush();
+    fireEvent.press(screen.getByTestId("program-detach-confirm"));
+    await flush();
     // Recette du 23/11/2026 (p4-croix) : le retrait n'est écrit qu'à la coche.
     expect(screen.queryByText("25 créneaux, jusqu’au 29 août")).toBeNull();
     expect((await planning.getRoutine(created.routine.id))?.programId).toBe(program.id);

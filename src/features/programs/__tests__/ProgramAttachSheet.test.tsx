@@ -1,11 +1,13 @@
 import { act, fireEvent, render } from "@testing-library/react-native";
 import { describe, expect, it, jest } from "@jest/globals";
+import { StyleSheet } from "react-native";
 
 import type { Routine } from "@/domain/planning/Routine";
 import type { RoutineFilterChoice } from "@/features/planning/RoutineFilterSheet";
 import { attachChoiceDimmed, ProgramAttachSheet } from "@/features/programs/ProgramAttachSheet";
 import type { AttachChoice, ProgramService } from "@/features/programs/ProgramService";
 import { pendingBoundedRoutineEdit, releaseBoundedRoutineEdit, type AttachedRoutine } from "@/features/programs/programSheetRelay";
+import { colors } from "@/shared/ui/tokens";
 
 /**
  * Contre-recette du 23/11/2026 (c) — modale de rattachement d'un programme : la date d'une carte ouvre la planification en
@@ -111,6 +113,8 @@ describe("ProgramAttachSheet — lot 2 des programmes (D-635)", () => {
     const { view, attached, onClose, onEditRoutine, props } = await open([choice("a", 0, 2)], { routinesByIds } as unknown as Partial<ProgramService>);
     act(() => props.onValidate?.(["a"]));
     expect(view.getByText("Aucune séance de cette routine ne tombe dans le programme")).toBeTruthy();
+    // Recette du lot 2 (11/12/2026) : « Modifier les dates » en bleu (action non destructive).
+    expect(StyleSheet.flatten(view.getByTestId("program-attach-none-confirm").props.style).backgroundColor).toBe(colors.primary);
     fireEvent.press(view.getByTestId("program-attach-none-confirm"));
     expect(onEditRoutine).toHaveBeenCalledWith("a");
     const bounded = pendingBoundedRoutineEdit("a");
