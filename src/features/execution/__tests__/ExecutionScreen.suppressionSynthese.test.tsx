@@ -208,7 +208,7 @@ describe("D-683 — suppression d'une exécution depuis la synthèse", () => {
     expect(screen.getByTestId(`end-session-${state}`)).toBeTruthy();
   }
 
-  it.each(["COMPLETED", "PARTIAL", "STOPPED"] as const)("%s : alerte native, Supprimer — aucune trace en base, Séance « à faire », sortie d'Enregistrer", async (state) => {
+  it.each(["COMPLETED", "PARTIAL", "STOPPED"] as const)("%s : alerte native, Supprimer — aucune trace en base, Séance « à faire », retour à l'Agenda", async (state) => {
     const ctx = await setup();
     const spy = alertSpy();
     const view = ctx.show(ctx.first, null, origin);
@@ -226,20 +226,32 @@ describe("D-683 — suppression d'une exécution depuis la synthèse", () => {
     expect(await ctx.repository.listForAgenda()).toEqual([]);
     expect(ctx.finalizeExecution).not.toHaveBeenCalled();
     expect(ctx.service.current()).toBeNull();
-    // Séance liée à une occurrence : même sortie qu'après Enregistrer (retour).
+    // Séance lancée depuis l'Agenda (occurrence) : retour à l'Agenda.
     expect(mockBack).toHaveBeenCalledTimes(1);
+    expect(mockDismissTo).not.toHaveBeenCalled();
     view.unmount();
   });
 
-  it("lancée hors Agenda : même destination qu'après Enregistrer (Agenda au jour de l'exécution)", async () => {
+  // Recette du 11/12/2026 (r1112-synthese-suppression KO, Hermann : « Après Supprimer, un écran blanc avec retour et le nom de la séance
+  // s'affiche […] revenir directement soit au catalogue de séance, soit à l'agenda en fonction de l'écran à partir duquel on a lancé la
+  // séance ») : la synthèse reste affichée jusqu'à la sortie, puis retour à l'écran de départ. [Agenda au jour de l'exécution — remplacé.]
+  it("lancée du Catalogue : synthèse affichée jusqu'à la sortie (aucun écran de préparation), puis retour au Catalogue", async () => {
     const ctx = await setup();
     const spy = alertSpy();
     const view = ctx.show(ctx.first);
     await reach(ctx, "COMPLETED");
+    // Écran affiché au moment du retour : la synthèse, jamais l'écran de préparation de la séance.
+    const shownAtBack: string[] = [];
+    mockBack.mockImplementation(() => {
+      shownAtBack.push(screen.queryByTestId("end-session-COMPLETED") !== null ? "synthèse" : screen.queryByTestId("before-session") !== null ? "préparation" : "autre");
+    });
     await press("end-session-delete");
     await choose(spy, "Supprimer");
-    expect(mockDismissTo).toHaveBeenCalledWith({ pathname: "/calendar", params: expect.objectContaining({ day: "2026-12-01" }) });
     expect((await ctx.traces()).executions).toBe(0);
+    expect(shownAtBack).toEqual(["synthèse"]);
+    expect(mockBack).toHaveBeenCalledTimes(1);
+    expect(mockDismissTo).not.toHaveBeenCalled();
+    expect(ctx.service.current()).toBeNull();
     view.unmount();
   });
 

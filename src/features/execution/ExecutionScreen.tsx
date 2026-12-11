@@ -564,11 +564,15 @@ export function ExecutionScreen({
    * [À CLARIFIER (D-534) : après un arrêt volontaire, la suite doit être proposée (« Passer à la suivante » ou
    * « Terminer ») ; formulation et dessin à définir — en attendant, l'arrêt termine la chaîne.]
    */
-  // D-683 : après « Supprimer », l'Exécution n'existe plus ; sa fin et son départ, lus avant la suppression, donnent la même sortie
-  // qu'après Enregistrer.
-  const close = useCallback((ended?: { readonly finishedNormally: boolean; readonly startedAtMs: number | null }) => {
-    const finishedNormally = ended?.finishedNormally ?? service.current()?.state.finish?.reason === "COMPLETED";
-    const startedAtMs = ended === undefined ? (service.current()?.state.startedAtMs ?? null) : ended.startedAtMs;
+  // D-683 (recette du 11/12/2026) : après « Supprimer », retour à l'écran d'où la séance a été lancée (Catalogue ou Agenda).
+  const leave = useCallback(() => {
+    service.release();
+    if (router.canGoBack()) router.back();
+    else router.replace("/");
+  }, [router, service]);
+  const close = useCallback(() => {
+    const finishedNormally = service.current()?.state.finish?.reason === "COMPLETED";
+    const startedAtMs = service.current()?.state.startedAtMs ?? null;
     // D-577 point 4 : la douleur de la première séance suit la chaîne (paramètre de route, aucune persistance).
     const next = chain !== null && finishedNormally ? nextInChain(chain, origin, chosenPain.current) : null;
     service.release();
@@ -814,10 +818,12 @@ export function ExecutionScreen({
             fadeOut(close);
           }}
           onDelete={async () => {
-            // D-683, Hermann 11/12/2026 (« Synthèse : suppression d'une exécution ») : rien n'est enregistré, la Séance reste « à faire » ; même sortie qu'après Enregistrer.
-            const ended = { finishedNormally: active.state.finish?.reason === "COMPLETED", startedAtMs: active.state.startedAtMs ?? null };
+            // D-683, Hermann 11/12/2026 (« Synthèse : suppression d'une exécution ») : rien n'est enregistré, la Séance reste « à faire ».
+            // Recette du 11/12/2026 (r1112-synthese-suppression KO, Hermann : « revenir directement soit au catalogue de séance, soit à
+            // l'agenda en fonction de l'écran à partir duquel on a lancé la séance ») : retour à l'écran de départ, sans écran
+            // intermédiaire. [Même sortie qu'après Enregistrer (Agenda au jour de l'exécution pour une séance du Catalogue) — remplacé.]
             await service.discardFinished();
-            fadeOut(() => close(ended));
+            fadeOut(leave);
           }}
         />
           )}

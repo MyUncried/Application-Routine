@@ -358,6 +358,9 @@ export class ExecutionService {
    * D-683, Hermann 11/12/2026 (« Synthèse : suppression d'une exécution ») : depuis l'écran de synthèse, « Supprimer » efface l'Exécution terminée — rien n'est enregistré (ni historique, ni
    * statistiques, ni valeurs de référence) et la Séance reste « à faire » (lien à l'occurrence retiré). Mêmes tables que
    * `discardBeforeStart`. Renvoie `false` sans rien faire si aucune Exécution terminée n'est affichée.
+   * Recette du 11/12/2026 (r1112-synthese-suppression KO, Hermann : « Après Supprimer, un écran blanc avec retour et le nom de la séance
+   * s'affiche […] Il ne faut pas générer cet écran ») : l'Exécution reste en mémoire (synthèse affichée) jusqu'à `release()`, appelé à
+   * la sortie de l'écran. [Exécution retirée aussitôt (`active = null`, écran de préparation rendu avant la sortie) — remplacé.]
    */
   discardFinished(): Promise<boolean> {
     return this.enqueue(async () => {
@@ -369,8 +372,6 @@ export class ExecutionService {
       this.ahead = null;
       this.lastSignalCheckMs = null;
       this.deps.onCancelScheduled?.();
-      this.active = null;
-      this.notify();
       return true;
     });
   }
