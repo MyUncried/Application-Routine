@@ -86,6 +86,14 @@
 4. Modifier depuis le Journal une routine d'un programme : les calendriers « Début le » et « jusqu'au » s'arrêtent à la fin du programme.
 5. Allonger la fin du programme : une routine qui finissait à la fin du programme est prolongée, une routine qui finissait avant ne bouge pas.
 6. Raccourcir le programme (début retardé ou fin avancée) : « N créneaux seront supprimés » ; « Annuler » ne change rien.
+7. Routine rattachée avant le lot 2 qui déborde déjà (s'il en reste une) : la coche du programme, sans autre changement, propose « Ajuster les dates » / « Annuler ».
+
+À trancher pendant la recette :
+- détachement : le glisser à gauche, puis la coche, suffit-il comme confirmation (B24) ?
+- « Modifier les dates » en rouge : acceptable ?
+- lisibilité de « Ajuster les dates » dans le bouton et de la ligne « X avant le début, Y après la fin ».
+
+Installation : Routine Dev, Metro du lot 2 en réseau local (`http://192.168.0.16:8082`), base en version 50, aucune migration dans ce lot. Le tunnel `exp.direct` livrait l'application à l'ordinateur mais pas à l'iPhone.
 
 ## Fichiers modifiés, commit, état Git
 
