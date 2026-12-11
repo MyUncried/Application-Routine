@@ -386,7 +386,7 @@ Les points 1 et 2 ne demandent pas de nouveau build.
 **Résultat :**
 - Fenêtre de 13:48:50.257 à 14:00:35.252, soit **11 min 45 s**.
 - Distance comptée immobile : **30,0 m à 10 min** (13:58:50), **48,9 m à la fermeture**.
-- Hypothèse de recette (< 50 m en 10 min) : respectée. La marge est faible : 48,9 m en 11 min 45 s.
+- Hypothèse de recette (< 50 m en 10 min) : respectée. La marge est faible : 48,9 m en 11 min 45 s. [Remplacé le 11/12/2026 : critère mal lu. Voir « Correction AC02 » en fin de rapport.]
 - Le résumé indique `complet=false incomplet=LOSS` : la mesure a traversé une perte de signal, ce qui est le comportement attendu.
 
 **Déroulé (démontré par le journal) :**
@@ -401,7 +401,7 @@ Les points 1 et 2 ne demandent pas de nouveau build.
 - Points acceptés : 8 ; précision médiane 15,4 m (contre 14,2 m en course).
 - Sur un objectif de 400 m, 49 m de dérive représentent environ 12 %. Cette dérive n'intervient que si l'utilisateur reste immobile pendant la fenêtre, ce qui n'est pas le cas d'usage visé.
 - **Piste, sans décision ni autorisation :** rejeter un saut isolé dont la vitesse implicite est incohérente avec les points voisins, ou exiger deux points consécutifs concordants avant de compter. Un réglage `jitterFactor` plus élevé réduirait la dérive mais aggraverait le retard de déclenchement (voir les essais 3 à 5). Ce compromis est à calibrer, les seuils restant des hypothèses de recette.
-- **AC02 :** conforme à l'hypothèse sur cet essai unique, avec une marge faible. La batterie (AC08) est en attente des relevés de Hermann.
+- **AC02 :** conforme à l'hypothèse sur cet essai unique, avec une marge faible. La batterie (AC08) est en attente des relevés de Hermann. [Remplacé le 11/12/2026 : critère mal lu. Voir « Correction AC02 » en fin de rapport.]
 
 **Annonce d'approche : réponses de Hermann (05/12/2026), décision produit**
 
@@ -427,7 +427,7 @@ Réponse aux trois questions ci-dessus (Hermann les a intitulées « Concernant 
 
 **Sixième essai, lieu (déclaration de Hermann) :** téléphone **à l'intérieur**.
 - Cette condition est défavorable au GPS : signal atténué, réflexions sur les murs, bascules probables vers la localisation Wi-Fi ou cellulaire. Elle concorde avec la précision médiane plus mauvaise (15,4 m contre 14,2 m) et les 149 rejets `ACCURACY`. Le lien de causalité avec les trois sauts reste plausible, non démontré.
-- Cet essai n'est pas représentatif de l'usage visé, en extérieur. Il constitue plutôt un **cas défavorable** : 30 m à 10 min, sous l'hypothèse de 50 m.
+- Cet essai n'est pas représentatif de l'usage visé, en extérieur. Il constitue plutôt un **cas défavorable** : 30 m à 10 min, sous l'hypothèse de 50 m. [Remplacé le 11/12/2026 : critère mal lu. Voir « Correction AC02 » en fin de rapport.]
 - **AC02 extérieur non vérifié :** un essai immobile de 10 min dehors, à découvert, reste à faire pour couvrir le cas nominal.
 - **Indicateur de signal (déclaration de Hermann) :** « deux barres ».
   - iOS n'affiche pas la qualité du GPS. Les barres de la barre d'état mesurent le réseau mobile.
@@ -452,7 +452,7 @@ Réponse aux trois questions ci-dessus (Hermann les a intitulées « Concernant 
 | AC | Statut | Preuve ou motif |
 |---|---|---|
 | AC01 précision | PARTIEL, indicatif | Écart de −3 à −5 % contre Runkeeper sur 2 essais (413,9 m contre 430 m ; 1 224 m contre environ 1 270 m). Runkeeper n'est pas une vérité terrain ; pas de distance connue. Reporté. |
-| AC02 dérive immobile | CONFORME à l'hypothèse, cas défavorable | 30,0 m à 10 min, 48,9 m à 11 min 45 s, à l'intérieur, en 3 sauts isolés. Extérieur non vérifié, reporté. |
+| AC02 dérive immobile | CONFORME à l'hypothèse, cas défavorable | 30,0 m à 10 min, 48,9 m à 11 min 45 s, à l'intérieur, en 3 sauts isolés. Extérieur non vérifié, reporté. | [Remplacé le 11/12/2026 : critère mal lu. Voir « Correction AC02 » en fin de rapport.]
 | AC03 « Suivant » manuel | NON VÉRIFIÉ | Reporté au lot Distance (branchement du spike destiné à être réécrit). |
 | AC04 écran verrouillé | CONFORME sur 1 essai | 3 Séries, 8 min en arrière-plan continu : 3 `NEXT APPLIED`, fin de séance et arrêt du suivi ; sons entendus. Reste : essai plus long, musique d'une autre application. |
 | AC05 repos, Pause, Réinitialiser | PARTIEL | Repos exclus (`NO_WINDOW`) ; Pause et reprise sans corde à travers la pause (essai 2). Réinitialiser et changement de côté non testés. |
@@ -501,3 +501,26 @@ AC02 en extérieur, AC08 batterie sur 30 à 60 min, AC01 sur une distance connue
 - **Code :** aucune modification de code depuis le commit d'implémentation `1ebe4e29`. Les commits suivants ne touchent que ce rapport.
 - **Tests automatisés :** pas de nouvelle exécution depuis la livraison ; voir la section des tests en début de rapport.
 - **Vérifications restant sur appareil réel :** voir « Reporté » ci-dessus.
+
+## Correction AC02 (11/12/2026), à la suite de la revue indépendante finale
+
+**Source :** revue `.github/orchestration/reports/2026-12-05_DISTANCE-GPS-SPIKE-FINAL-REVIEW.md` (commit `5022d5ff`, intégré sur la branche par fusion autorisée par Hermann le 11/12/2026, sans réécriture d'historique).
+
+**Critère approuvé (plan, commentaire 7435604515) :** « AC02 : 10 min immobile, téléphone posé, objectif 50 m ; critère : dérive cumulée ≤ 10 m, 0 déclenchement. »
+
+**Erreur de ma part :** j'ai lu « objectif 50 m » comme le seuil de dérive. En conséquence :
+- j'ai fait conserver à Hermann un objectif de 400 m au lieu de 50 m ;
+- j'ai qualifié le sixième essai de « conforme à l'hypothèse ».
+
+Les quatre mentions correspondantes sont annotées comme remplacées, texte d'origine conservé.
+
+**Verdict corrigé :**
+- **Sixième essai (intérieur) : NON CONFORME.** Dérive cumulée de 30,0 m à 10 min, pour un maximum de 10 m.
+- **Déclenchement :** avec un objectif de 50 m, la Série se serait terminée seule. La mesure était à 48,9 m à 11 min 45 s ; le seuil n'était donc pas encore atteint à la fermeture, mais la marge était de 1,1 m et le critère « 0 déclenchement » n'est pas démontré.
+- **Extérieur : NON VÉRIFIABLE.** À refaire dans la recette du lot Distance, avec un objectif de 50 m, téléphone posé à découvert, 10 min.
+- **Ligne AC02 du tableau de conclusion :** à lire « NON CONFORME (intérieur) ; extérieur non vérifié, reporté ».
+
+**Autres réserves de la revue reprises pour le lot Distance (non corrigées dans le spike, qui n'est pas destiné à être fusionné) :**
+- `DistanceCounter.addFix` met à jour la fraîcheur et les statistiques de qualité avant le rejet `SPEED` : un point aberrant peut faire passer la mesure pour à jour.
+- `closeInterval` ne marque `NO_ANCHOR` qu'au-delà du délai : une Série courte sans aucun point peut apparaître complète. Il faut séparer distance nulle et absence de mesure.
+- La dérive immobile doit être réduite par une amélioration du filtre (rejet des sauts isolés), à calibrer avec le retard de déclenchement.
