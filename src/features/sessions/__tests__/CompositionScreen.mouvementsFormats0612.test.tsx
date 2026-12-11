@@ -420,6 +420,13 @@ describe("For time — pause entre les séries par tour (D-681, Hermann, 11/12/2
       fireEvent(cell("format-for-time-0-0-pause"), "blur");
     });
     expect(cell("format-for-time-0-0").props.editable).not.toBe(false);
+    // Hermann, 11/12/2026 : une valeur saisie au Tour 1 ne repasse pas l'option en Variables.
+    const selected = (id: string) => {
+      const node = screen.getByTestId(id, hidden);
+      return node.props.accessibilityState?.selected ?? node.props.accessibilityState?.checked;
+    };
+    expect(selected("execution-sheet-series-type-control-UNIFORM")).toBe(true);
+    expect(selected("execution-sheet-series-type-control-VARIABLE")).not.toBe(true);
     for (const at of [1, 2]) {
       expect(cell(`format-for-time-0-${at}`).props.editable).toBe(false);
       expect(cell(`format-for-time-0-${at}`).props.value).toBe(cell("format-for-time-0-0").props.value);

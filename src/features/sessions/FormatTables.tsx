@@ -558,7 +558,9 @@ export function TableCell({
       contextMenuHidden
       placeholder={placeholder ?? t().dash}
       // Tableau : cellule vide « — » en rouge (A §4.5, B §4.5).
-      placeholderTextColor={load ? LOAD_EMPTY : missing && fixed ? colors.danger : missing || badge ? valueFieldColors.editable : valueFieldColors.disabled}
+      // Hermann, 11/12/2026 (général) : charge activée, « (—) » du tableau en bleu (valeur modifiable), grisé seulement si la case l'est.
+      // [« (—) » toujours gris — remplacé.] Pause (sans texte d'attente propre) : inchangée.
+      placeholderTextColor={load ? (placeholder !== undefined && !disabled ? valueFieldColors.editable : LOAD_EMPTY) : missing && fixed ? colors.danger : missing || badge ? valueFieldColors.editable : valueFieldColors.disabled}
       accessibilityLabel={label}
       style={fixed ? [...fieldStyle, { width }] : [...fieldStyle, styles.cellOverlay]}
       testID={testID}

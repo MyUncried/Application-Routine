@@ -85,7 +85,9 @@ function rowGeometryOf(item: ModelMovement, kit: RowKit, access: SeriesAccess): 
   if (access.pause === undefined) return null;
   const shown = kit.mode(item) !== undefined;
   const pauseLine = shown && access.pause.shown(item.values);
-  const extra = (shown && item.values.loadOn === true ? 1 : 0) + (pauseLine ? 1 : 0);
+  // Hermann, 11/12/2026 (« la hauteur de la ligne d'objectifs doit rester la même, la pause est placée à la même hauteur avec ou sans
+  // ligne de charge ») : la pause garde la place de la charge, même sans charge. [Pause juste sous la valeur sans charge — remplacé.]
+  const extra = pauseLine ? 2 : shown && item.values.loadOn === true ? 1 : 0;
   return forTimeRowGeometry(extra, pauseLine);
 }
 

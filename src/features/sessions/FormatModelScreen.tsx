@@ -85,7 +85,7 @@ import { applyModelReedit, modelStateOfCircuit, sheetValuesOf, type ModelReeditS
 import { circuitRoleOf } from "@/domain/sessions/formats";
 import { seriesCountOf } from "@/domain/sessions/forTimeSeries";
 import { createEmptyDraft } from "@/domain/sessions/SessionDraft";
-import type { ExecutionMode, ExecutionParametersInput } from "@/domain/activities/ExecutionParameters";
+import { seriesRowsOf, type ExecutionMode, type ExecutionParametersInput } from "@/domain/activities/ExecutionParameters";
 import { formatSheetContextOf, quickFormatOf, seriesWordingOf } from "@/features/sessions/formatSheetContext";
 import { formatModelName } from "@/features/sessions/carrierPresentation";
 import { ExecutionParametersSheet } from "@/features/activities/ExecutionParametersSheet";
@@ -3289,7 +3289,19 @@ export function FormatModelScreen({ stage: initialStage, model: chosenModel, onC
     const opening = appendModelToDraft(createEmptyDraft(), buildModelElements(model, answers, movements, provisionalId), provisionalId);
     const exercise = opening.exercises.find((candidate) => candidate.id === movement.exercise.id);
     if (exercise === undefined) return null;
-    const parent: ExecutionParametersInput = unitPending ? { ...exercise.executionParameters, mode: null } : exercise.executionParameters;
+    // Hermann, 11/12/2026 (« Lorsqu'on passe en séries identiques, et qu'on modifie la valeur de l'objectif, l'option passe à variable
+    // automatiquement ») : For time — un mouvement en tour est enregistré tour par tour (FT-5) ; en Identiques, la feuille le relit en
+    // séries Identiques (valeurs de « Tour 1 »), comme le tableau.
+    const stored = exercise.executionParameters;
+    const uniformRows = model === "FOR_TIME" && movement.values.seriesKind === "UNIFORM" && stored.series.kind === "VARIABLE" ? seriesRowsOf(stored) : null;
+    const shownParameters: ExecutionParametersInput =
+      uniformRows !== null && uniformRows[0] !== undefined
+        ? {
+            ...stored,
+            series: { kind: "UNIFORM", count: uniformRows.length, target: uniformRows[0].target, pauseSeconds: uniformRows[0].pauseSeconds, loadKg: uniformRows[0].loadKg, workPhases: stored.series.workPhases },
+          }
+        : stored;
+    const parent: ExecutionParametersInput = unitPending ? { ...shownParameters, mode: null } : shownParameters;
     // Effets du ✓ sur la Composition provisoire (Rôle, réglages de Format), comme dans la Composition, puis relus en une fois.
     let working = opening;
     const built = formatSheetContextOf(opening, exercise.id, (change) => {
