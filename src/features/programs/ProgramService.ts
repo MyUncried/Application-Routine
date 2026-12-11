@@ -6,7 +6,10 @@ import {
   type ProgramDraft,
   type ProgramValidationIssue,
 } from "@/domain/programs/Program";
+import { computeProgramCalendar, settingForNewEnd, withNewVersion } from "@/domain/programs/programCalendar";
 import type { ProgramRepository } from "@/domain/programs/ProgramRepository";
+import { initialCalendarSetting, type CalendarVersion } from "@/domain/programs/ProgramStructure";
+import { ProgramEditConflictError, type ProgramTransaction } from "@/domain/programs/ProgramTransaction";
 import { FEEDBACK_COMMENT_MAX, FEEDBACK_FEELINGS, type ExecutionFeedback, type ExecutionFeedbackRepository } from "@/domain/feedback/ExecutionFeedbackRepository";
 import type { PlanningService } from "@/features/planning/PlanningService";
 import type { RoutineFilterChoice } from "@/features/planning/RoutineFilterSheet";
@@ -23,7 +26,25 @@ import type { RoutineFilterChoice } from "@/features/planning/RoutineFilterSheet
 export type SaveProgramResult =
   | { readonly status: "SAVED"; readonly program: Program }
   | { readonly status: "INVALID"; readonly issues: readonly ProgramValidationIssue[] }
-  | { readonly status: "NOT_FOUND" };
+  | { readonly status: "NOT_FOUND" }
+  /** Lot 1 (T3) : l'empreinte relue sous verrou diffère de celle de la projection ; rien n'est écrit. */
+  | { readonly status: "CONFLICT" };
+
+/**
+ * Lot 1 des programmes (T3) : édition validée par la coche de la modale — champs du programme, rattachements et détachements,
+ * suppression confirmée des créneaux d'une période raccourcie (D-543). `fingerprint` : empreinte prise à la projection, avant
+ * les confirmations (`editFingerprint`), avec les routines sur lesquelles elle porte ; `null` : aucune projection (création).
+ */
+export type ProgramEdit = {
+  readonly programId: string | null;
+  readonly draft: ProgramDraft;
+  readonly detach: readonly string[];
+  readonly attach: readonly { readonly routineId: string; readonly removeOutside: boolean }[];
+  readonly shorten: { readonly routineIds: readonly string[]; readonly previousEnd: LocalDate; readonly nextEnd: LocalDate } | null;
+  readonly fingerprint: { readonly value: string; readonly routineIds: readonly string[] } | null;
+};
+
+export type ProgramEditResult = Exclude<SaveProgramResult, { readonly status: "SAVED" }> | { readonly status: "SAVED"; readonly program: Program; readonly removed: number };
 
 /** Ligne d'une carte du catalogue (CE-PROG-01) : « N planifications · N séances » (Hermann, 21/11/2026, point 2). */
 export type ProgramSummary = {
@@ -71,6 +92,11 @@ export type ProgramServiceDeps = {
   /** D-578 à D-581 : finalisation d'une Exécution (écran de fin de séance) ; absente dans les tests qui ne la concernent pas. */
   readonly feedback?: ExecutionFeedbackRepository;
   readonly planning: PlanningService;
+  /**
+   * Lot 1 (T3) : transaction d'édition du programme (`sqliteProgramTransaction`). Absente (tests sur dépôts en mémoire) : les
+   * écritures sont faites une à une, par les dépôts du service.
+   */
+  readonly transaction?: ProgramTransaction;
   readonly newId: () => string;
   readonly now: () => Date;
 };
@@ -129,45 +155,122 @@ export class ProgramService {
   }
 
   async createProgram(draft: ProgramDraft): Promise<SaveProgramResult> {
-    const issues = validateProgramDraft(draft);
-    if (issues.length > 0 || draft.startDate === null || draft.endDate === null) return { status: "INVALID", issues };
-    const at = this.stamp();
-    const program: Program = {
-      id: this.deps.newId(),
-      name: draft.name.trim(),
-      objective: draft.objective.trim() === "" ? null : draft.objective.trim(),
-      startDate: draft.startDate,
-      endDate: draft.endDate,
-      painTracking: draft.painTracking,
-      terminatedAt: null,
-      createdAt: at,
-      updatedAt: at,
-    };
-    await this.deps.repository.save(program);
-    return { status: "SAVED", program };
+    const result = await this.commitEdit({ programId: null, draft, detach: [], attach: [], shorten: null, fingerprint: null });
+    return result.status === "SAVED" ? { status: "SAVED", program: result.program } : result;
   }
 
   async updateProgram(programId: string, draft: ProgramDraft): Promise<SaveProgramResult> {
-    const issues = validateProgramDraft(draft);
-    if (issues.length > 0 || draft.startDate === null || draft.endDate === null) return { status: "INVALID", issues };
-    const stored = await this.deps.repository.get(programId);
-    if (stored === null) return { status: "NOT_FOUND" };
-    const program: Program = {
-      ...stored,
-      name: draft.name.trim(),
-      objective: draft.objective.trim() === "" ? null : draft.objective.trim(),
-      startDate: draft.startDate,
-      endDate: draft.endDate,
-      painTracking: draft.painTracking,
-      updatedAt: this.stamp(),
-    };
-    await this.deps.repository.save(program);
-    return { status: "SAVED", program };
+    const result = await this.commitEdit({ programId, draft, detach: [], attach: [], shorten: null, fingerprint: null });
+    return result.status === "SAVED" ? { status: "SAVED", program: result.program } : result;
   }
 
-  /** D-549 : rattacher une routine existante. */
-  attachRoutine(routineId: string, programId: string): Promise<void> {
-    return this.deps.repository.setRoutineProgram(routineId, programId);
+  /** Lot 1 (T3, R3-03) : empreinte des faits lus par la projection, prise avant les confirmations. */
+  editFingerprint(programId: string | null, routineIds: readonly string[]): Promise<string> {
+    return this.deps.repository.editFingerprint(programId, routineIds);
+  }
+
+  /** Lot 1 : versions du calendrier du programme (T1). */
+  calendarVersions(programId: string): Promise<readonly CalendarVersion[]> {
+    return this.deps.repository.calendarVersions(programId);
+  }
+
+  /**
+   * Lot 1 des programmes (plan directeur, T3) : édition du programme en une seule transaction — sous verrou, l'empreinte de la
+   * projection est relue (divergente : `CONFLICT`, rien n'est écrit), puis programme et calendrier, détachements, rattachements
+   * (D-566 « Supprimer » compris) et créneaux d'une période raccourcie (D-543). Les rappels sont rafraîchis après la validation,
+   * hors transaction. Un échec annule tout.
+   *
+   * Calendrier (T1 ; D-673) : les dates saisies fixent l'ancrage (début) et la durée prescrite (fin − début + 1 en intégré) ; la
+   * nouvelle version remplace la version unique avant le démarrage, sinon prend effet demain (P8). Sans changement de dates,
+   * aucune version n'est ajoutée.
+   */
+  async commitEdit(edit: ProgramEdit): Promise<ProgramEditResult> {
+    const draft = edit.draft;
+    const issues = validateProgramDraft(draft);
+    if (issues.length > 0 || draft.startDate === null || draft.endDate === null) return { status: "INVALID", issues };
+    const startDate = draft.startDate;
+    const endDate = draft.endDate;
+    const fingerprint = edit.fingerprint;
+    try {
+      const result = await this.runEdit(async (programs, planning) => {
+        // T3 (R3-03) : relue sous verrou sur les mêmes faits que la projection.
+        if (edit.programId !== null && fingerprint !== null && (await programs.editFingerprint(edit.programId, fingerprint.routineIds)) !== fingerprint.value)
+          throw new ProgramEditConflictError();
+        const at = this.stamp();
+        const stored = edit.programId === null ? null : await programs.get(edit.programId);
+        if (edit.programId !== null && stored === null) return null;
+        const base: Program = stored ?? {
+          id: this.deps.newId(),
+          name: "",
+          objective: null,
+          startDate,
+          endDate,
+          endFixed: false,
+          painTracking: false,
+          terminatedAt: null,
+          createdAt: at,
+          updatedAt: at,
+        };
+        const versions = stored === null ? [] : await programs.calendarVersions(stored.id);
+        const nextVersions = this.calendarFor(versions, startDate, endDate);
+        const calendarEnd = computeProgramCalendar(nextVersions).end;
+        const last = nextVersions[nextVersions.length - 1]!.setting;
+        const program: Program = {
+          ...base,
+          name: draft.name.trim(),
+          objective: draft.objective.trim() === "" ? null : draft.objective.trim(),
+          startDate,
+          // Intégré : la fin saisie (comportement existant) ; inséré : la fin calculée (D-633).
+          endDate: last.restMode === "INTEGRATED" ? endDate : calendarEnd,
+          painTracking: draft.painTracking,
+          updatedAt: at,
+        };
+        await programs.saveWithCalendar(program, nextVersions);
+        let removed = 0;
+        for (const routineId of edit.detach) await programs.setRoutineProgram(routineId, null);
+        for (const { routineId, removeOutside } of edit.attach) {
+          await programs.setRoutineProgram(routineId, program.id);
+          // D-566 « Supprimer » : routine raccourcie quand c'est possible, pour qu'une extension ultérieure recrée les créneaux (d6, 23/11).
+          if (removeOutside) removed += await planning.removeOutsidePeriod(routineId, program.startDate, program.endDate);
+        }
+        const shorten = edit.shorten;
+        if (shorten !== null && shorten.nextEnd < shorten.previousEnd) {
+          for (const routineId of shorten.routineIds) removed += await planning.removeUpcomingSlots(routineId, (date) => date > shorten.nextEnd && date <= shorten.previousEnd);
+        }
+        return { program, removed };
+      });
+      if (result === null) return { status: "NOT_FOUND" };
+      await this.deps.planning.refreshReminders();
+      return { status: "SAVED", ...result };
+    } catch (error) {
+      if (error instanceof ProgramEditConflictError) return { status: "CONFLICT" };
+      throw error;
+    }
+  }
+
+  /** Versions du calendrier après une saisie de dates (T1) : inchangées si l'ancrage et la durée ne changent pas. */
+  private calendarFor(versions: readonly CalendarVersion[], startDate: LocalDate, endDate: LocalDate): CalendarVersion[] {
+    if (versions.length === 0) {
+      const setting = initialCalendarSetting(0);
+      return [{ effectiveFrom: startDate, anchorDate: startDate, setting: settingForNewEnd(setting, startDate, endDate) }];
+    }
+    const current = versions[versions.length - 1]!;
+    const setting = settingForNewEnd(current.setting, startDate, endDate);
+    if (current.anchorDate === startDate && setting.prescribedDays === current.setting.prescribedDays) return [...versions];
+    return withNewVersion(versions, setting, startDate, this.today());
+  }
+
+  /** T3 : dans la transaction d'édition si elle est fournie ; sinon par les dépôts du service. */
+  private runEdit<T>(work: (programs: ProgramRepository, planning: PlanningService) => Promise<T>): Promise<T> {
+    const transaction = this.deps.transaction;
+    if (transaction === undefined) return work(this.deps.repository, this.deps.planning);
+    return transaction((scope) => work(scope.programs, this.deps.planning.withRepository(scope.routines)));
+  }
+
+  /** D-549 : rattacher une routine existante. Lot 1 : ses occurrences suivent les repos du programme — rappels rafraîchis. */
+  async attachRoutine(routineId: string, programId: string): Promise<void> {
+    await this.deps.repository.setRoutineProgram(routineId, programId);
+    await this.deps.planning.refreshReminders();
   }
 
   /**
@@ -210,6 +313,9 @@ export class ProgramService {
       // D-566 « Supprimer » : routine raccourcie quand c'est possible, pour qu'une extension ultérieure recrée les créneaux (d6, 23/11).
       if (removeOutside) removed += await this.deps.planning.removeOutsidePeriod(routineId, program.startDate, program.endDate);
     }
+    // Lot 1 (plan directeur, lot 1 « Services ») : les rattachements changent les occurrences des routines (repos du programme) —
+    // rappels rafraîchis après l'écriture.
+    if (changes.detach.length > 0 || changes.attach.length > 0) await this.deps.planning.refreshReminders();
     return removed;
   }
 
@@ -247,9 +353,10 @@ export class ProgramService {
     if ((await this.deps.repository.executionCount(createdProgramId)) === 0) await this.deps.repository.delete(createdProgramId);
   }
 
-  /** D-549 : glisser une routine à gauche la retire du programme sans la supprimer. */
-  detachRoutine(routineId: string): Promise<void> {
-    return this.deps.repository.setRoutineProgram(routineId, null);
+  /** D-549 : glisser une routine à gauche la retire du programme sans la supprimer. Lot 1 : rappels rafraîchis. */
+  async detachRoutine(routineId: string): Promise<void> {
+    await this.deps.repository.setRoutineProgram(routineId, null);
+    await this.deps.planning.refreshReminders();
   }
 
   async deletionPlan(programId: string): Promise<ProgramDeletionPlan | null> {

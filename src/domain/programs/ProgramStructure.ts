@@ -1,0 +1,109 @@
+import type { LocalDate } from "@/domain/planning/Routine";
+
+/**
+ * Réglage temporel d'un programme (lot 1 des programmes, 11/12/2026 ; plan directeur PR #475, T1 ; calendrier
+ * `docs/KODJO-Programme-calendrier-repos-phases-2026-12-10.md` ; D-630, D-632, D-633, D-669, D-670, D-673).
+ *
+ * Le réglage est enregistré par versions datées (`CalendarVersion`) : le calendrier d'un jour se calcule avec la version en
+ * vigueur ce jour-là (`programCalendar.ts`). Aucun écran ne l'expose au lot 1 : un programme existant a une version unique, sans
+ * repos ni phase (migration du lot 1).
+ */
+
+/** Périodes glissantes (N jours depuis le début) ou calendaires (semaines du calendrier de l'appareil) — D-632. */
+export type PeriodMode = "ROLLING" | "CALENDAR";
+/** Repos intégré (fin inchangée, il consomme la durée) ou inséré (jours d'entraînement préservés, fin reportée) — D-633. */
+export type RestMode = "INTEGRATED" | "INSERTED";
+
+/** Repos périodique : `durationDays` jours tous les `cadenceDays` jours, comptés depuis le début (calendrier § 2). */
+export type RestSetting = { readonly durationDays: number; readonly cadenceDays: number };
+
+/**
+ * Phase : identité stable, nombre entier de périodes (D-632). `adjustDays` : ajustement validé en unités de consommation (jours
+ * du calendrier en intégré, jours actifs en inséré), par exemple la fin effective de « Terminer la phase » (M7). [Choix technique :
+ * la durée d'une phase n'est pas une stricte multiplication, T1 (R3-01).]
+ */
+export type PhaseSetting = { readonly id: string; readonly periods: number; readonly adjustDays: number };
+
+export type CalendarSetting = {
+  readonly periodMode: PeriodMode;
+  /** Longueur d'une période : N jours en glissant ; 7 en calendaire. */
+  readonly periodDays: number;
+  /** Durée prescrite L : jours du calendrier en intégré ; jours d'entraînement en inséré (calendrier § 1). */
+  readonly prescribedDays: number;
+  readonly rest: RestSetting | null;
+  readonly restMode: RestMode;
+  /** Vide : « Sans phase » ; sinon au moins deux phases (M1, M4). */
+  readonly phases: readonly PhaseSetting[];
+};
+
+/**
+ * Version du réglage (T1). `effectiveFrom` : premier jour où elle s'applique (demain, ou le début tant que le programme n'a pas
+ * commencé). `anchorDate` : début S en vigueur à sa création ; les repos d'un jour se comptent depuis l'ancrage de sa version,
+ * jamais depuis le début courant (D-633 ; Q3-1).
+ */
+export type CalendarVersion = { readonly effectiveFrom: LocalDate; readonly anchorDate: LocalDate; readonly setting: CalendarSetting };
+
+/** Réglage initial d'un programme : glissant 7 jours, sans repos ni phase, L = durée de la période du programme. */
+export function initialCalendarSetting(prescribedDays: number): CalendarSetting {
+  return { periodMode: "ROLLING", periodDays: 7, prescribedDays, rest: null, restMode: "INTEGRATED", phases: [] };
+}
+
+export type CalendarSettingIssue =
+  | "PRESCRIBED_INVALID"
+  | "PERIOD_INVALID"
+  | "REST_INVALID"
+  | "REST_INSERTED_CALENDAR_NOT_WEEKS"
+  | "REST_INSERTED_WITH_FIXED_END"
+  | "PHASES_SINGLE"
+  | "PHASE_PERIODS_INVALID"
+  | "PHASE_ID_DUPLICATE";
+
+/**
+ * Validation du domaine :
+ * - 1 ≤ durée du repos < cadence (D-633, D-669 A02) ;
+ * - calendaire et inséré : repos multiple de 7 jours (D-632, A03) ;
+ * - fin fixe (D-673) : la fin ne bouge jamais automatiquement ; un repos inséré la reporterait (D-633) — indisponible
+ *   [interprétation de D-673 et D-669 A01, plan du lot 1 : « aucune perte, extension ni changement de début silencieux »] ;
+ * - au moins deux phases si le programme en a (D-633), chacune d'au moins une période.
+ */
+export function validateCalendarSetting(setting: CalendarSetting, endFixed: boolean): CalendarSettingIssue[] {
+  const issues: CalendarSettingIssue[] = [];
+  if (!Number.isInteger(setting.prescribedDays) || setting.prescribedDays < 1) issues.push("PRESCRIBED_INVALID");
+  if (!Number.isInteger(setting.periodDays) || setting.periodDays < 1 || (setting.periodMode === "CALENDAR" && setting.periodDays !== 7)) issues.push("PERIOD_INVALID");
+  const rest = setting.rest;
+  if (rest !== null) {
+    if (!Number.isInteger(rest.durationDays) || !Number.isInteger(rest.cadenceDays) || rest.durationDays < 1 || rest.durationDays >= rest.cadenceDays) issues.push("REST_INVALID");
+    if (setting.restMode === "INSERTED" && setting.periodMode === "CALENDAR" && rest.durationDays % 7 !== 0) issues.push("REST_INSERTED_CALENDAR_NOT_WEEKS");
+    if (setting.restMode === "INSERTED" && endFixed) issues.push("REST_INSERTED_WITH_FIXED_END");
+  }
+  if (setting.phases.length === 1) issues.push("PHASES_SINGLE");
+  if (setting.phases.some((phase) => !Number.isInteger(phase.periods) || phase.periods < 1 || !Number.isInteger(phase.adjustDays))) issues.push("PHASE_PERIODS_INVALID");
+  if (new Set(setting.phases.map((phase) => phase.id)).size !== setting.phases.length) issues.push("PHASE_ID_DUPLICATE");
+  return issues;
+}
+
+/** Sérialisation de la colonne `program_calendar_versions.setting_json`. */
+export function serializeCalendarSetting(setting: CalendarSetting): string {
+  return JSON.stringify(setting);
+}
+
+/** Lecture tolérante : une valeur illisible est une erreur de données, signalée (jamais remplacée en silence). */
+export function parseCalendarSetting(value: string): CalendarSetting {
+  const raw = JSON.parse(value) as Record<string, unknown>;
+  const rest = raw.rest as Record<string, unknown> | null | undefined;
+  const phases = Array.isArray(raw.phases) ? raw.phases : [];
+  const setting: CalendarSetting = {
+    periodMode: raw.periodMode === "CALENDAR" ? "CALENDAR" : "ROLLING",
+    periodDays: Number(raw.periodDays),
+    prescribedDays: Number(raw.prescribedDays),
+    rest: rest === null || rest === undefined ? null : { durationDays: Number(rest.durationDays), cadenceDays: Number(rest.cadenceDays) },
+    restMode: raw.restMode === "INSERTED" ? "INSERTED" : "INTEGRATED",
+    phases: phases.map((item: unknown) => {
+      const phase = item as Record<string, unknown>;
+      return { id: String(phase.id), periods: Number(phase.periods), adjustDays: Number(phase.adjustDays ?? 0) };
+    }),
+  };
+  const issues = validateCalendarSetting(setting, false).filter((issue) => issue !== "REST_INSERTED_WITH_FIXED_END");
+  if (issues.length > 0) throw new Error(`Réglage du calendrier illisible : ${issues.join(", ")}`);
+  return setting;
+}

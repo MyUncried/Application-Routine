@@ -148,6 +148,8 @@ export function ProgramSheetScreen({ params }: { readonly params: Params }) {
   const startRef = useRef<View>(null);
   const endRef = useRef<View>(null);
   const savingRef = useRef(false);
+  /** Lot 1 (T3) : empreinte de la dernière projection ; `null` : aucune. */
+  const fingerprintRef = useRef<{ readonly value: string; readonly routineIds: readonly string[] } | null>(null);
   const routerRef = useRef(router);
   useEffect(() => {
     routerRef.current = router;
@@ -256,17 +258,23 @@ export function ProgramSheetScreen({ params }: { readonly params: Params }) {
     const previousEnd = stored?.endDate ?? null;
     const nextEnd = draft.endDate;
     const kept = routines.filter((routine) => !detaching.has(routine.id)).map((routine) => routine.id);
-    if (previousEnd === null || nextEnd === null || nextEnd >= previousEnd || kept.length === 0) {
-      commit(null);
-      return;
-    }
+    // Lot 1 des programmes (T3, R3-03) : empreinte des faits lus par la projection, prise avant toute confirmation ; relue sous verrou
+    // à l'enregistrement.
+    const concerned = [...kept, ...detaching, ...attaching.map((item) => item.routine.id)];
     savingRef.current = true;
     setSaving(true);
-    programs.shortenedSlotCount(kept, previousEnd, nextEnd).then(
+    programs
+      .editFingerprint(stored?.id ?? null, concerned)
+      .then(async (fingerprint) => {
+        fingerprintRef.current = { value: fingerprint, routineIds: concerned };
+        if (previousEnd === null || nextEnd === null || nextEnd >= previousEnd || kept.length === 0) return 0;
+        return programs.shortenedSlotCount(kept, previousEnd, nextEnd);
+      })
+      .then(
       (count) => {
         savingRef.current = false;
         setSaving(false);
-        if (count > 0) setShortening({ count, routineIds: kept, previousEnd, nextEnd });
+        if (count > 0 && previousEnd !== null && nextEnd !== null) setShortening({ count, routineIds: kept, previousEnd, nextEnd });
         else commit(null);
       },
       () => {
@@ -282,17 +290,24 @@ export function ProgramSheetScreen({ params }: { readonly params: Params }) {
     savingRef.current = true;
     setSaving(true);
     setSaveFailed(false);
-    persist()
-      .then(async (program) => {
-        if (program === null) return null;
-        const removed = await programs.applyRoutineChanges(program, {
-          detach: [...detaching],
-          attach: attaching.map((item) => ({ routineId: item.routine.id, removeOutside: item.removeOutside })),
-        });
-        if (shorten !== null) await programs.removeShortenedSlots(shorten.routineIds, shorten.previousEnd, shorten.nextEnd);
+    // Lot 1 des programmes (T3) : programme, rattachements et créneaux d'une période raccourcie en une seule transaction. Empreinte
+    // divergente (une occurrence a commencé entre-temps, par exemple) : rien n'est écrit, message d'échec existant ; la coche suivante
+    // refait la projection et les confirmations.
+    programs
+      .commitEdit({
+        programId: stored?.id ?? null,
+        draft,
+        detach: [...detaching],
+        attach: attaching.map((item) => ({ routineId: item.routine.id, removeOutside: item.removeOutside })),
+        shorten: shorten === null ? null : { routineIds: shorten.routineIds, previousEnd: shorten.previousEnd, nextEnd: shorten.nextEnd },
+        fingerprint: fingerprintRef.current,
+      })
+      .then((result) => {
+        if (result.status !== "SAVED") return null;
+        setStored(result.program);
         // d3 (23/11, Hermann) : snackbar du nombre de créneaux supprimés, affichée par l'écran qui reprend le focus.
-        if (removed > 0) postPlanningNotice(removedSlotsNotice(removed));
-        return program;
+        if (result.removed > 0) postPlanningNotice(removedSlotsNotice(result.removed));
+        return result.program;
       })
       .then(
       (program) => {

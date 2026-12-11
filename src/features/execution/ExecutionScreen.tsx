@@ -67,6 +67,7 @@ import { strings } from "@/shared/i18n";
 import { formatDistanceValue } from "@/shared/i18n/format";
 
 import { nextInChain, type ExecutionChain, type ExecutionOrigin } from "./executionChain";
+import { OccurrenceUnavailableError } from "@/domain/planning/occurrenceExecutions";
 import { compositionFingerprint, sessionOutline, startScreenMode } from "./beforeSession";
 import { BeforeSessionScreen } from "./BeforeSessionScreen";
 import { capturedValues, endStateOf, exerciseTally, plannedExerciseCount, seriesDistanceWrites, seriesRepetitionWrites } from "./endSession";
@@ -509,7 +510,12 @@ export function ExecutionScreen({
       // autonome éligible du jour ; sinon elle reste « Hors planification ». Le moteur est inchangé : seul le lien change.
       const link =
         origin !== null
-          ? { routineId: origin.routineId, occurrenceKey: origin.occurrenceKey, rank: chain?.rank ?? origin.rank ?? 1 }
+          ? {
+              routineId: origin.routineId,
+              occurrenceKey: origin.occurrenceKey,
+              rank: chain?.rank ?? origin.rank ?? 1,
+              ...(origin.date !== undefined ? { expectedDate: origin.date } : {}),
+            }
           : chain === null && planning !== null
             ? await planning.autoAttachment(prepared.snapshot.sessionId, new Date(service.now())).catch(() => null)
             : null;
@@ -522,10 +528,16 @@ export function ExecutionScreen({
         await programService.recordPainBefore(executionId, pain).catch((error: unknown) => console.error("La douleur n'a pas pu être enregistrée.", error));
     } catch (error) {
       if (error instanceof ExecutionBlockedError) setBlocked(true);
+      // Lot 1 des programmes (T3) : occurrence retirée ou déplacée entre l'affichage et le lancement — rien n'est lancé ; retour à
+      // l'Agenda, relu au retour.
+      else if (error instanceof OccurrenceUnavailableError) {
+        if (router.canGoBack()) router.back();
+        else router.replace("/");
+      }
     } finally {
       starting.current = false;
     }
-  }, [prepared, service, origin, chain, planning, programService]);
+  }, [prepared, service, origin, chain, planning, programService, router]);
 
   /**
    * D-577 : départ depuis l'écran « Avant la séance ». La douleur (option du Programme, D-427) est retenue pour la chaîne et

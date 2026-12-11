@@ -36,10 +36,10 @@ Dans la modale du programme, toucher « Du » ou « au » ouvre **un seul calend
 ## 4. Occurrences d'une routine et période du programme (D-564, RM-275)
 
 - Seules les occurrences d'une routine comprises dans la période de son programme appartiennent au programme. Les autres restent à la routine, sans programme.
-- Dans le Plan, une même routine figure sous la bande du programme pendant la période, et sous « Sans programme » en dehors.
+- [Remplacé pour la cible le 10/12/2026 par D-635 : bornage strict, plus d'occurrence future hors période pour une routine rattachée ; comportement implémenté inchangé.] Dans le Plan, une même routine figure sous la bande du programme pendant la période, et sous « Sans programme » en dehors.
 - « Supprimer avec ses routines » (D-547) ne supprime que les créneaux à venir compris dans la période du programme.
 - **Limite :** une routine appartient à un seul programme à la fois. Pour enchaîner deux programmes sur la même routine, on la duplique.
-- **Routine qui déborde (D-566).** Au rattachement d'une routine, ou à sa modification depuis le Journal, si des créneaux à venir tombent hors de la période, un message le signale : « N créneaux sont en dehors de la période du programme. » [Remplacé le 23/11/2026, contre-recette 3 (x9, x10) : titre sans point final, « … de ce programme » au rattachement, « … du programme » dans le Journal ; dans le Journal, remplacé par D-587 : fenêtre unique titrée « Modifier la routine », texte « N créneaux … », sans confirmation à la suite.]
+- [Remplacé pour la cible le 10/12/2026 par D-635 : bornage strict, plus d'occurrence future hors période pour une routine rattachée ; comportement implémenté inchangé.] **Routine qui déborde (D-566).** Au rattachement d'une routine, ou à sa modification depuis le Journal, si des créneaux à venir tombent hors de la période, un message le signale : « N créneaux sont en dehors de la période du programme. » [Remplacé le 23/11/2026, contre-recette 3 (x9, x10) : titre sans point final, « … de ce programme » au rattachement, « … du programme » dans le Journal ; dans le Journal, remplacé par D-587 : fenêtre unique titrée « Modifier la routine », texte « N créneaux … », sans confirmation à la suite.]
   - **Garder dans le calendrier** [« Les garder dans le calendrier » depuis le 23/11/2026] (par défaut) : la routine n'est pas coupée ; ces créneaux restent hors programme.
   - **Supprimer** [« Les supprimer » depuis le 23/11/2026, arbitrage de Hermann, dans les deux contextes] : les créneaux à venir hors période sont supprimés.
   - **Annuler** : rien n'est enregistré.
@@ -47,7 +47,7 @@ Dans la modale du programme, toucher « Du » ou « au » ouvre **un seul calend
   Sans créneau à venir hors période, aucune question. Les créneaux réalisés ne sont jamais touchés.
 - **Dates de la routine (D-567).**
   - « Supprimer » ramène la date de fin de la routine à celle du programme. Si la routine commençait avant le programme sans séance réalisée avant son début, sa date de début est aussi ramenée à celle du programme ; sinon elle ne bouge pas.
-  - Étendre la date de fin de la routine au-delà du programme crée des occurrences **hors programme** et pose la question ci-dessus.
+  - [Remplacé pour la cible le 10/12/2026 par D-635 : bornage strict, plus d'occurrence future hors période pour une routine rattachée ; comportement implémenté inchangé.] Étendre la date de fin de la routine au-delà du programme crée des occurrences **hors programme** et pose la question ci-dessus.
   - Supprimer des occurrences hors de la période n'a aucun effet sur le programme.
   - Détacher la routine du programme met toutes ses occurrences hors programme.
   - Une occurrence hors de la période n'est **jamais** rattachée au programme.
@@ -71,3 +71,14 @@ Dans la modale du programme, toucher « Du » ou « au » ouvre **un seul calend
 - créneau ajouté à la main (RM-273) ou créneau unique : il disparaît.
 
 Les séances réalisées restent toujours dans l'historique.
+
+
+## Complément cible — programmes, phases, paliers et repos (09/12/2026)
+
+**Conception en cours, non implémentée — [D-628 à D-635, D-668](Specifications-fonctionnelles/07%20%E2%80%93%20Registre%20des%20d%C3%A9cisions%20de%20conception.md).** Pour la cible en conception, les repos excluent les occurrences du programme, sans les qualifier de séances manquées. La récurrence est calendaire ; maintien ou prolongation de la période selon D-631, avec recalcul prospectif des occurrences et rappels. Les dépendances de phase suivent les transitions d'exécution, pas les entrées/sorties de repos au sein d'une même phase. Les dispositions de débordement D-564/D-566/D-567 et RM-275 de cette recette restent celles du produit actuel ; ne pas les remplacer implicitement par la segmentation PAL-09 non finalisée.
+
+D-632 : la maille des phases est configurable sans changer la récurrence des routines (RM-253–257). Glissant : N jours, 7 par défaut ; fixe : 7 jours, jour de référence configurable, lundi par défaut. La périodicité des repos reste calendaire ; l'addition est limitée aux multiples de 7 jours en fixe, sans contrainte de maille pour la substitution ni en glissant. Recalcul prospectif uniquement ; tester les quatre combinaisons et un jour de référence autre que lundi.
+
+D-633 : à recetter dans le futur lot : trois blocs Début / Durée / Fin liés, phrase de réglage (périodes glissantes/calendaires, repos sans/avec, intégrés/insérés), création de deux phases au premier ajout, absence de fin de phase « à la main », marques de séance colorées, contrôle de vue (frise au jour, frise à la semaine, calendrier) et flèches, calendrier mensuel (bandes de phase, repos hachurés, carte du jour), accès aux paliers depuis la carte de routine, « Enregistrer » en bas et marges de défilement (D-634).
+
+D-635 : à recetter dans le futur lot : scénarios B01 à B24 de [bornage des routines](KODJO-Programme-bornage-routines-2026-12-10.md).
