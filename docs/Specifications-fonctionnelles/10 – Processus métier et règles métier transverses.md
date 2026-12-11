@@ -2851,6 +2851,8 @@ D-633 : une phase se termine à la fin de sa durée ; [Remplacé le 10/12/2026 p
 
 D-672 : le plan du programme compte en séances ; « réalisées » = séances complétées, « prévues » = séances des occurrences de la période hors supprimées et hors repos ; durée réalisée = durée enregistrée des séances complétées. Le choix de vue du plan est mémorisé par programme et ne modifie pas le programme.
 
+D-674 : un jour de repos ne reçoit aucune séance générée (créneau décalé si le repos est inséré, supprimé s'il est intégré), y compris après modification globale d'une routine ou ajout d'un repos ; une séance créée ou modifiée à la main peut y être placée et y reste ; elle compte comme les autres.
+
 D-635 : bornage strict ; contrôles au rattachement, à la modification des bornes de la routine ou du programme, bornes liées suivies, de la fréquence et de la composition ; ni suppression ni fusion automatiques en cas de recouvrement ; recalcul des seules occurrences futures et rappels.
 
 D-668 : nature « À la transition de phase » : un passage de palier à chaque transition vers la prochaine phase d'exécution (reprise après repos exclue, D-629/D-630) ; un palier aux valeurs identiques permet de franchir une transition sans changement ; une fois le dernier palier atteint, plus aucun passage jusqu'à la fin de la routine.

@@ -3672,7 +3672,7 @@ Décisions de Hermann du 10/12/2026 : « Je suis ok avec toutes les recommandati
 
 **Paliers**
 
-- **A04 — Palier en durée pendant un repos** : avec un repos intégré, le temps du palier continue de s'écouler ; avec un repos inséré, il est suspendu. Un passage qui échoit pendant un repos s'applique à la reprise. Les compteurs de séances ne progressent pas pendant un repos. Plusieurs échéances dans un même repos ne sautent aucune prescription silencieusement.
+- **A04 — Palier en durée pendant un repos** : avec un repos intégré, le temps du palier continue de s'écouler ; avec un repos inséré, il est suspendu. Un passage qui échoit pendant un repos s'applique à la reprise. Les compteurs de séances ne progressent pas pendant un repos. [Précisé le 11/12/2026 par D-674 : une séance placée à la main un jour de repos et complétée compte.] Plusieurs échéances dans un même repos ne sautent aucune prescription silencieusement.
 - **A08 — Retour arrière sur un palier (ORC-10)** : pas dans le premier lot.
 - **A09 — Natures et comptage** : la nature « après une durée » s'exprime en jours ou en semaines. La nature « après N » compte les créneaux complétés ; les créneaux partiels, arrêtés, manqués et supprimés ne comptent pas.
 - **A10 — Suppression des phases** : si des paliers passent « À la transition de phase », la suppression des phases (retour à « Sans phase ») convertit leur passage en Manuel, avec un message, comme au détachement (D-635). Les paliers et le palier en cours sont conservés ; l'historique est intact.
@@ -3752,7 +3752,7 @@ Demande de Hermann du 10/12/2026 : « Décrire comment le plan compte les séanc
 **Comptage**
 
 - Unité : la séance. Un créneau à plusieurs séances (parcours) porte une marque et compte une unité par séance ; le compteur de franchissement des paliers reste défini en créneaux complétés (A09).
-- Marques (états de l'Agenda, D-599) : complétée, rond plein vert ; partielle, demi-rond orange ; arrêtée, rond plein rouge ; en retard ou expirée, rond cerclé rouge ; à venir, rond blanc cerclé gris ; une séance lancée non terminée garde la marque « à venir » jusqu'à son état final. Une occurrence supprimée (RM-276) n'a pas de marque dans le plan ; elle reste visible et rétablissable dans l'Agenda. Un repos ne porte aucune séance, donc aucune marque.
+- Marques (états de l'Agenda, D-599) : complétée, rond plein vert ; partielle, demi-rond orange ; arrêtée, rond plein rouge ; en retard ou expirée, rond cerclé rouge ; à venir, rond blanc cerclé gris ; une séance lancée non terminée garde la marque « à venir » jusqu'à son état final. Une occurrence supprimée (RM-276) n'a pas de marque dans le plan ; elle reste visible et rétablissable dans l'Agenda. Un repos ne porte aucune séance, donc aucune marque. [Précisé le 11/12/2026 par D-674 : une séance placée à la main un jour de repos porte sa marque et compte comme les autres.]
 - « Prévues » : séances des occurrences de la période (phase ou semaine) comprises dans le programme, hors occurrences supprimées. « Réalisées » : séances complétées (A12 ; aucune convention existante ne compte les partielles). Les séances exécutées hors du programme ne comptent pas.
 - Durées : prévue, somme des durées estimées des séances prévues, avec la qualification existante (« ≈ », « ≥ ») ; réalisée, somme des durées enregistrées des séances complétées. Affichage « réalisées / prévues » seulement une fois la période commencée.
 - Frise à la semaine, couleur de « réalisées / prévues » par routine : semaine passée, vert si toutes les séances prévues sont complétées, orange si une partie, rouge si aucune ; semaine en cours en bleu ; semaine à venir en gris, avec le seul nombre prévu. Une semaine entièrement en repos n'affiche rien.
@@ -3780,4 +3780,18 @@ Décisions de Hermann du 10/12/2026, sur le modèle de l'app Rappels d'iOS : « 
 - Pas de feuille ni de fenêtre flottante pour la période.
 
 Figma : PROG 13c Créer un programme — Période, sélecteur unique (14409:25937). Classe B, cible de conception. Pas de modification du code.
+
+### D-674 — Séances et jours de repos : générées ou placées à la main
+
+Décision de Hermann du 11/12/2026 : « concernant la gestion des jours de repos, j'ai l'impression qu'on se complique la vie » ; règles A et B proposées par Hermann, précisions 1 à 3 acceptées (« ok, on est d'accord »).
+
+- **A — Séances générées** : la planification d'une routine du programme ne place aucune séance un jour de repos. Un créneau qui tombe un jour de repos est décalé si le repos est inséré entre les périodes, supprimé s'il est intégré aux périodes. Règle actuelle, inchangée.
+- **B1 — Planification globale d'une routine modifiée** : même règle que A.
+- **B2 — Séance modifiée à la main** (date ou heure d'une séance) : elle peut être placée un jour de repos et y reste ; si un repos est ajouté plus tard ce jour-là, elle reste aussi.
+- **B3 — Séance créée à la main** et rattachée au programme, depuis une routine ou non, un jour de repos : même règle que B2.
+- **Ajout ou déplacement d'un repos** : les séances générées suivent A ; les séances placées ou modifiées à la main restent (B2).
+- **Modification globale d'une routine** : une séance déjà modifiée à la main garde sa date, même un jour de repos (exceptions de planification conservées).
+- **Comptage** : une séance faite un jour de repos compte comme les autres, dans « réalisées / prévues » (D-672) et pour le passage de palier « après N » (A09) ; elle porte sa marque dans le plan.
+
+Remplace en partie, pour ces séances : « aucune séance pendant un repos » (D-633, D-672), « les compteurs de séances ne progressent pas pendant un repos » (D-669 A04), « jour sans occurrence » (D-630, calendrier du programme). Classe B, cible de conception. Pas de modification du code ni de Figma.
 

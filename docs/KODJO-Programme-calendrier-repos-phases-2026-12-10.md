@@ -15,7 +15,7 @@ Aucune règle de ce document ne modifie le comportement livré.
 | Début S, fin E | Dates du programme, bornes incluses. | Acté |
 | Durée prescrite L | Nombre de jours saisi dans « Durée ». En repos intégré, L = nombre de jours du calendrier de S à E. En repos inséré, L = nombre de **jours d'entraînement** ; E est calculée. | Acté (D-633 : « intégré : date de fin inchangée » ; « inséré : jours d'entraînement préservés, date de fin reportée ») ; affichage proposé (P1) |
 | Repos périodique | Durée r jours, cadence c jours (c = X jours, ou 7 × N semaines). Contrainte : 1 ≤ r < c. | Acté (D-633, D-669 A02) |
-| Jour de repos | Jour sans occurrence ni rappel des routines du programme (D-630). | Acté |
+| Jour de repos | [Précisé le 11/12/2026 par D-674 : vaut pour les séances générées ; une séance placée ou modifiée à la main reste possible un jour de repos.] Jour sans occurrence ni rappel des routines du programme (D-630). | Acté |
 | Jour actif | Tout jour du programme qui n'est pas un jour de repos. | Acté |
 | Période | Glissante : N jours, comptés depuis S. Calendaire : semaine du calendrier de l'appareil ; la première et la dernière peuvent être partielles. | Acté (D-632, D-633, D-669 A06) |
 
@@ -77,7 +77,7 @@ Aucune règle de ce document ne modifie le comportement livré.
 |---|---|
 | « À la transition de phase » : un passage par transition réelle, aucun à la seule sortie d'un repos ; dernier palier conservé. | Acté (D-668) |
 | Palier en durée : le temps s'écoule pendant un repos intégré et il est suspendu pendant un repos inséré. Un passage qui échoit pendant un repos s'applique au premier jour actif suivant. | Acté (D-669 A04) |
-| Palier « après N » : compte les créneaux complétés ; aucun créneau pendant un repos. | Acté (D-669 A09) |
+| Palier « après N » : compte les créneaux complétés ; aucun créneau pendant un repos. [Précisé le 11/12/2026 par D-674 : un créneau placé à la main un jour de repos et complété compte.] | Acté (D-669 A09) |
 
 ## 7. Propositions P1 à P9 — validées le 10/12/2026 (D-670)
 

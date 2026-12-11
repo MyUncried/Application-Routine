@@ -62,3 +62,7 @@ Communiqués dans le compte rendu de livraison.
 - Figma : PROG 13c Créer un programme — Période, sélecteur unique (14409:25937) ; variantes à sélecteurs séparés supprimées.
 - Registre D-673 ; CE-PROG-02-C (zone de contexte, sélecteur de période, « À compléter » réduit à « Enregistrer »). Aucun test applicable.
 - Précision D-673 : avec une fin fixe, la durée est la variable (Pendant en lecture seule) ; le début ne change qu'à la main.
+
+## Complément du 11/12/2026 — séances et jours de repos (D-674)
+
+- Règles A et B de Hermann et précisions 1 à 3 : registre D-674 ; annotations D-669 A04, D-672, calendrier du programme ; chapitre 10 ; contrat CE-PROG-02-C. Aucun test applicable.
