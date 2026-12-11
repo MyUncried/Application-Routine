@@ -1,18 +1,17 @@
 ---
-name: Tranche de développement
-description: Contrat de travail pour une tranche Txx-Sxx
-title: "[Txx-Sxx] "
+name: Story ou lot de développement BMAD
+description: Périmètre, critères d'acceptation et tests d'un travail KODJO
+title: ""
 labels: []
 assignees: []
 ---
 
 ## IDENTIFICATION
 
-- ID : `Txx-Sxx`
-- Titre :
-- Tranche précédente requise :
+- Story, lot ou correction :
+- Référence de l'artefact BMAD (si applicable) :
+- Dépendances :
 - Baseline / commit de départ :
-- Mode d’exécution : `LOCAL` | `CLOUD`
 
 ## OBJECTIF
 
@@ -20,7 +19,7 @@ Résultat utilisateur observable attendu.
 
 ## PÉRIMÈTRE
 
-Ce qui doit être développé dans cette tranche.
+Ce qui doit être développé.
 
 ## HORS PÉRIMÈTRE
 
@@ -33,10 +32,9 @@ Ce qui ne doit pas être anticipé.
 - Figma :
 - Décisions applicables :
 
-## CRITÈRES D’ACCEPTATION
+## CRITÈRES D'ACCEPTATION
 
-- [ ] `AC-01` —
-- [ ] `AC-02` —
+- [ ] AC-01 —
 
 ## TESTS ATTENDUS
 
@@ -47,24 +45,18 @@ Ce qui ne doit pas être anticipé.
 
 ## CONTRAINTES
 
-- Modification minimale.
-- Ne pas anticiper une tranche ultérieure.
-- Ne pas modifier la documentation sauf dépendance réelle identifiée.
-- Toute ambiguïté non résolue par les sources déclenche `CLARIFICATION_REQUIRED`.
+- Modification minimale et conservation des acquis.
+- Ne pas anticiper les travaux suivants.
+- Synchronisation code/documentation selon la règle permanente.
+- Isoler les ambiguïtés produit réellement nécessaires et ne bloquer que le travail qui en dépend.
 
 ## LIVRABLES
 
-- Code.
-- Tests.
-- Preuves.
-- Rapport d’implémentation structuré, publié comme commentaire sur cette Issue.
-- Commit(s) sur la branche active de la stratégie en vigueur (voir `.github/AI_ORCHESTRATION.md` § Git et clôture — branche de bloc ou branche dédiée selon l’arbitrage en cours).
-- Pull Request liée à cette tranche ou à son bloc, selon la même stratégie.
+- Code et tests.
+- Preuves et résultats.
+- Rapport Markdown versionné, lien et commit.
+- Commit(s) et Pull Request selon le contexte Git autorisé.
 
-## ÉTAT INITIAL
+## DÉROULEMENT
 
-`SPEC_PREPARED`
-
-Claude Code doit produire un plan avec le statut `PLAN_READY_FOR_REVIEW`, le publier comme commentaire sur cette Issue, puis attendre un verdict ChatGPT (`PLAN_APPROVED` | `PLAN_CHANGES_REQUESTED` | `CLARIFICATION_REQUIRED`) publié dans cette même Issue et préfixé `[ChatGPT]`, avant toute implémentation.
-
-Le `[ChatGPT] PLAN_APPROVED` désigne explicitement le couple `mode + écrivain` autorisé pour l’exécution (voir `.github/AI_ORCHESTRATION.md` § Désignation de l’écrivain).
+Utiliser le workflow BMAD effectivement en place et les instructions de Hermann. Réutiliser les artefacts existants. Ne pas ajouter de cycle de validation ou d'état d'orchestration hérité d'un ancien protocole.
