@@ -90,9 +90,19 @@ Catalogue, duplication et suppression des programmes ; suivi de la douleur ; ide
 
 | Story | État | Commit | Tests |
 |---|---|---|---|
-| S1 | à faire | — | — |
-| S2 | à faire | — | — |
-| S3 | à faire | — | — |
-| S4 | à faire | — | — |
+| S1 | livrée, recette iPhone en attente (M-1) | commit de livraison du lot | `programCalendar.test.ts` (16), `phaseMutations.test.ts` (13) |
+| S2 | livrée, recette iPhone en attente (M-1) | commit de livraison du lot | `occurrencesRestDays.test.ts` (17), `occurrenceModification.test.ts` |
+| S3 | livrée, numéro de migration provisoire 46 → 50 (M-1) | commit de livraison du lot | `programLot1.persistence.test.ts` (migration 046), tests de migration 012 à 045 ajustés à la version 46 |
+| S4 | livrée, recette iPhone en attente (M-1) | commit de livraison du lot | `programLot1.persistence.test.ts` (transaction, conflit, revalidation, deux connexions WAL), `ExecutionService.pre10`, `beforeSession.d577`, `CalendarWeekScreen.integration` |
 
-Synchronisation code et documentation : à consigner par story (classes A à D).
+Suite complète (11/12/2026) : 4 suites et 6 tests en échec, tous présents à l'identique sur `main` (`a8f26feb`) avant le lot ; aucune régression. Détail dans `.github/orchestration/reports/2026-12-11_PROGRAMMES-LOT-1.md`.
+
+**Écarts au plan de la spec**
+- S4 : pas de fichier `programEditProjection.ts`. La projection existante de `ProgramSheetScreen` est conservée ; l'empreinte est calculée par le dépôt (`editFingerprint`), sur les routines de la projection, et relue sous verrou dans `ProgramService.commitEdit`.
+- S4 (relecture du 11/12) : une occurrence commencée n'est jamais décalée après coup ; lancée à une date décalée par un repos inséré, cette date est figée dans la transaction du lancement (D-536).
+- Interface du lot 1 vers les écrans de réglage (lot 2) : les mutations et le calendrier existent dans le domaine, sans écran (hors périmètre du lot 1).
+
+**Synchronisation code et documentation**
+- S1, S2 : classe A — conformité au plan directeur approuvé (`ee597b0c`) et aux décisions D-673 et D-674 (registre sur `docs/programmes-paliers-reconciliation-20261210`, recopiées dans `sources-normatives-hors-main.md`). Aucune spécification modifiée sur la branche ; ces sources ne sont pas sur `main` (pas de fusion des branches de documentation).
+- Arbitrages B-1, B-2, M-1 : classe B, recopiés textuellement ci-dessus ; leur report dans le registre (chapitre 07) se fera avec l'intégration de la documentation des programmes, **non appliqué ici**.
+- S3, S4 : classe D (migration, transaction, verrou, empreinte, revalidation) ; le gel de la date au lancement applique D-536 (classe A).

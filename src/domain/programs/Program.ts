@@ -17,6 +17,11 @@ export type Program = {
   readonly objective: string | null;
   readonly startDate: LocalDate;
   readonly endDate: LocalDate;
+  /**
+   * D-673 (Hermann, 11/12/2026 ; migration 046) : « Date de fin fixe ». Vrai : la fin ne bouge jamais automatiquement, la durée est
+   * la variable. Faux pour tout programme existant ; l'interrupteur est exposé au lot 3.
+   */
+  readonly endFixed: boolean;
   readonly painTracking: boolean;
   /** Programme terminé par une suppression avec historique (D-547) ; `null` sinon. */
   readonly terminatedAt: string | null;

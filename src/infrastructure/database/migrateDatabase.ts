@@ -46,6 +46,7 @@ import { applyMigration042, MIGRATION_042_ACCOUNT } from "./migrations/migration
 import { applyMigration043, MIGRATION_043_PAIN_READINGS } from "./migrations/migration043";
 import { applyMigration044, MIGRATION_044_FEEDBACK } from "./migrations/migration044";
 import { applyMigration045 } from "./migrations/migration045";
+import { applyMigration046 } from "./migrations/migration046";
 import { repairOrphanRows, SESSION_TREE_TABLES } from "./repairOrphanRows";
 
 type UserVersionRow = { user_version: number };
@@ -444,6 +445,13 @@ export async function migrateDatabase(
     if (pending(44)) {
       await applyMigration045(transaction);
       version = 45;
+    }
+
+    // Programmes, lot 1 (11/12/2026) : calendrier versionné, fin fixe (D-673), marque de placement à la main (D-674 B2). Numéro
+    // provisoire (arbitrage M-1 : 050 après les Formats). Un échec laisse `user_version` à 45.
+    if (pending(45)) {
+      await applyMigration046(transaction);
+      version = 46;
     }
 
     if (version !== targetVersion) {

@@ -1,5 +1,7 @@
-import type { ContentFrequency, OccurrenceOverride, OccurrenceSession, Routine, RoutineRepetition, Weekday } from "@/domain/planning/Routine";
+import type { ContentFrequency, OccurrenceOverride, OccurrenceSession, ProgramRestDays, Routine, RoutineRepetition, Weekday } from "@/domain/planning/Routine";
 import type { RoutineRepository } from "@/domain/planning/RoutineRepository";
+import { computeProgramCalendar, programRestDays } from "@/domain/programs/programCalendar";
+import { parseCalendarSetting, type CalendarVersion } from "@/domain/programs/ProgramStructure";
 
 import { LOCAL_USER_SINGLETON_KEY } from "../constants";
 import type { Database } from "../Database";
@@ -49,7 +51,11 @@ type OccurrenceRow = {
   reminder_overridden: number;
   reminder_minutes: number | null;
   started_at: string | null;
+  /** Migration 046 (lot 1 des programmes, D-674 B2) : 1 = date ou heure changée à la main. */
+  manual_date_time: number;
 };
+
+type CalendarVersionRow = { program_id: string; effective_from: string; anchor_date: string; setting_json: string };
 
 const ROUTINE_COLUMNS =
   "id, name, name_generated, start_date, start_time, repeat_unit, repeat_every, repeat_weekdays, end_kind, end_date, end_count, reminder_minutes, archived_at, program_id, created_at, updated_at";
@@ -87,7 +93,35 @@ function toOverride(row: OccurrenceRow): OccurrenceOverride {
     startedAt: row.started_at,
     // D-554 / RM-273 : présent seulement pour un créneau ajouté (forme antérieure inchangée).
     ...(row.added === 1 ? { added: true } : {}),
+    // D-674 B2 : présent seulement pour une occurrence marquée (forme antérieure inchangée).
+    ...(row.manual_date_time === 1 ? { manualDateTime: true } : {}),
   };
+}
+
+/**
+ * Lot 1 des programmes (plan directeur, T2) : jours de repos des programmes, calculés par version (T1) au seul chargement des
+ * routines. Programme sans repos : absent (occurrences inchangées).
+ */
+async function restDaysByProgram(database: Database, programIds: readonly string[]): Promise<Map<string, ProgramRestDays>> {
+  const result = new Map<string, ProgramRestDays>();
+  if (programIds.length === 0) return result;
+  const rows = await database.getAllAsync<CalendarVersionRow>(
+    `SELECT program_id, effective_from, anchor_date, setting_json FROM program_calendar_versions WHERE program_id IN (${programIds.map(() => "?").join(", ")})
+     ORDER BY program_id, effective_from`,
+    programIds,
+  );
+  const byProgram = new Map<string, CalendarVersion[]>();
+  for (const row of rows) {
+    const versions = byProgram.get(row.program_id) ?? [];
+    versions.push({ effectiveFrom: row.effective_from, anchorDate: row.anchor_date, setting: parseCalendarSetting(row.setting_json) });
+    byProgram.set(row.program_id, versions);
+  }
+  for (const [programId, versions] of byProgram) {
+    if (!versions.some((version) => version.setting.rest !== null)) continue;
+    const rests = programRestDays(computeProgramCalendar(versions));
+    if (rests.integrated.length > 0 || rests.inserted.length > 0) result.set(programId, rests);
+  }
+  return result;
 }
 
 function parseNumberList(value: string | null): number[] {
@@ -118,7 +152,14 @@ function toFrequency(row: EntryRow): ContentFrequency {
 
 /** Routines du propriétaire local (chapitre 12 : racine d'agrégat portant `ownerId`). */
 export class SqliteRoutineRepository implements RoutineRepository {
-  constructor(private readonly database: Database) {}
+  /**
+   * `inTransaction` (lot 1 des programmes, T3) : le dépôt écrit dans une transaction déjà ouverte (`sqliteProgramTransaction`),
+   * sans en ouvrir une seconde.
+   */
+  constructor(
+    private readonly database: Database,
+    private readonly options: { readonly inTransaction?: boolean } = {},
+  ) {}
 
   private async ownerId(database: Database = this.database): Promise<string> {
     const row = await database.getFirstAsync<{ id: string }>("SELECT id FROM users WHERE singleton_key = ?", [LOCAL_USER_SINGLETON_KEY]);
@@ -149,7 +190,8 @@ export class SqliteRoutineRepository implements RoutineRepository {
        WHERE routines.owner_id = ? ORDER BY routine_occurrences.occurrence_key`,
       [owner],
     );
-    return rows.map((row) => this.assemble(row, entries, exclusions, occurrences));
+    const rests = await restDaysByProgram(this.database, [...new Set(rows.flatMap((row) => (row.program_id === null ? [] : [row.program_id])))]);
+    return rows.map((row) => this.assemble(row, entries, exclusions, occurrences, rests));
   }
 
   async get(routineId: string): Promise<Routine | null> {
@@ -168,10 +210,18 @@ export class SqliteRoutineRepository implements RoutineRepository {
       "SELECT * FROM routine_occurrences WHERE routine_id = ? ORDER BY occurrence_key",
       [routineId],
     );
-    return this.assemble(row, entries, exclusions, occurrences);
+    const rests = await restDaysByProgram(this.database, row.program_id === null ? [] : [row.program_id]);
+    return this.assemble(row, entries, exclusions, occurrences, rests);
   }
 
-  private assemble(row: RoutineRow, entries: readonly EntryRow[], exclusions: readonly ExclusionRow[], occurrences: readonly OccurrenceRow[]): Routine {
+  private assemble(
+    row: RoutineRow,
+    entries: readonly EntryRow[],
+    exclusions: readonly ExclusionRow[],
+    occurrences: readonly OccurrenceRow[],
+    rests: ReadonlyMap<string, ProgramRestDays>,
+  ): Routine {
+    const programRest = row.program_id === null ? undefined : rests.get(row.program_id);
     return {
       id: row.id,
       name: row.name,
@@ -187,6 +237,7 @@ export class SqliteRoutineRepository implements RoutineRepository {
       reminderMinutes: row.reminder_minutes,
       // Champs absents tant que la Routine n'a ni occurrence enregistrée ni archivage (forme antérieure inchangée).
       ...this.extras(row, occurrences),
+      ...(programRest !== undefined ? { programRestDays: programRest } : {}),
       createdAt: row.created_at,
       updatedAt: row.updated_at,
     };
@@ -203,75 +254,79 @@ export class SqliteRoutineRepository implements RoutineRepository {
   }
 
   async save(routine: Routine): Promise<void> {
-    await this.database.withExclusiveTransactionAsync(async (transaction) => {
-      const owner = await this.ownerId(transaction);
-      const repetition = routine.repetition;
-      const parameters = [
-        routine.name,
-        routine.nameGenerated === true ? 1 : 0,
-        routine.startDate,
-        routine.time,
-        repetition === null ? null : repetition.unit,
-        repetition === null ? null : repetition.every,
-        repetition === null ? null : [...repetition.weekdays].sort((a, b) => a - b).join(","),
-        repetition === null ? null : repetition.end.kind,
-        repetition !== null && repetition.end.kind === "UNTIL" ? repetition.end.date : null,
-        repetition !== null && repetition.end.kind === "FOR" ? repetition.end.count : null,
-        routine.reminderMinutes,
-        routine.archivedAt ?? null,
-        routine.programId ?? null,
+    if (this.options.inTransaction === true) return this.write(this.database, routine);
+    await this.database.withExclusiveTransactionAsync((transaction) => this.write(transaction, routine));
+  }
+
+  private async write(transaction: Database, routine: Routine): Promise<void> {
+    const owner = await this.ownerId(transaction);
+    const repetition = routine.repetition;
+    const parameters = [
+      routine.name,
+      routine.nameGenerated === true ? 1 : 0,
+      routine.startDate,
+      routine.time,
+      repetition === null ? null : repetition.unit,
+      repetition === null ? null : repetition.every,
+      repetition === null ? null : [...repetition.weekdays].sort((a, b) => a - b).join(","),
+      repetition === null ? null : repetition.end.kind,
+      repetition !== null && repetition.end.kind === "UNTIL" ? repetition.end.date : null,
+      repetition !== null && repetition.end.kind === "FOR" ? repetition.end.count : null,
+      routine.reminderMinutes,
+      routine.archivedAt ?? null,
+      routine.programId ?? null,
+      routine.updatedAt,
+    ];
+    const existing = await transaction.getFirstAsync<{ id: string }>("SELECT id FROM routines WHERE id = ? AND owner_id = ?", [routine.id, owner]);
+    if (existing === null) {
+      await transaction.runAsync(
+        `INSERT INTO routines (name, name_generated, start_date, start_time, repeat_unit, repeat_every, repeat_weekdays, end_kind, end_date, end_count, reminder_minutes, archived_at, program_id, updated_at, id, owner_id, created_at)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+        [...parameters, routine.id, owner, routine.createdAt],
+      );
+    } else {
+      await transaction.runAsync(
+        `UPDATE routines SET name = ?, name_generated = ?, start_date = ?, start_time = ?, repeat_unit = ?, repeat_every = ?, repeat_weekdays = ?, end_kind = ?,
+         end_date = ?, end_count = ?, reminder_minutes = ?, archived_at = ?, program_id = ?, updated_at = ? WHERE id = ?`,
+        [...parameters, routine.id],
+      );
+      await transaction.runAsync("DELETE FROM routine_entries WHERE routine_id = ?", [routine.id]);
+      await transaction.runAsync("DELETE FROM routine_exclusions WHERE routine_id = ?", [routine.id]);
+      await transaction.runAsync("DELETE FROM routine_occurrences WHERE routine_id = ?", [routine.id]);
+    }
+    for (const [position, entry] of routine.entries.entries()) {
+      await transaction.runAsync(
+        `INSERT INTO routine_entries (id, routine_id, position, session_id, frequency_x, frequency_n, frequency_positions)
+         VALUES (?, ?, ?, ?, ?, ?, ?)`,
+        [entry.id, routine.id, position, entry.sessionId, entry.frequency.x, entry.frequency.n, entry.frequency.positions.join(",")],
+      );
+    }
+    for (const key of routine.exclusions) {
+      await transaction.runAsync("INSERT INTO routine_exclusions (routine_id, occurrence_key, created_at) VALUES (?, ?, ?)", [
+        routine.id,
+        key,
         routine.updatedAt,
-      ];
-      const existing = await transaction.getFirstAsync<{ id: string }>("SELECT id FROM routines WHERE id = ? AND owner_id = ?", [routine.id, owner]);
-      if (existing === null) {
-        await transaction.runAsync(
-          `INSERT INTO routines (name, name_generated, start_date, start_time, repeat_unit, repeat_every, repeat_weekdays, end_kind, end_date, end_count, reminder_minutes, archived_at, program_id, updated_at, id, owner_id, created_at)
-           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-          [...parameters, routine.id, owner, routine.createdAt],
-        );
-      } else {
-        await transaction.runAsync(
-          `UPDATE routines SET name = ?, name_generated = ?, start_date = ?, start_time = ?, repeat_unit = ?, repeat_every = ?, repeat_weekdays = ?, end_kind = ?,
-           end_date = ?, end_count = ?, reminder_minutes = ?, archived_at = ?, program_id = ?, updated_at = ? WHERE id = ?`,
-          [...parameters, routine.id],
-        );
-        await transaction.runAsync("DELETE FROM routine_entries WHERE routine_id = ?", [routine.id]);
-        await transaction.runAsync("DELETE FROM routine_exclusions WHERE routine_id = ?", [routine.id]);
-        await transaction.runAsync("DELETE FROM routine_occurrences WHERE routine_id = ?", [routine.id]);
-      }
-      for (const [position, entry] of routine.entries.entries()) {
-        await transaction.runAsync(
-          `INSERT INTO routine_entries (id, routine_id, position, session_id, frequency_x, frequency_n, frequency_positions)
-           VALUES (?, ?, ?, ?, ?, ?, ?)`,
-          [entry.id, routine.id, position, entry.sessionId, entry.frequency.x, entry.frequency.n, entry.frequency.positions.join(",")],
-        );
-      }
-      for (const key of routine.exclusions) {
-        await transaction.runAsync("INSERT INTO routine_exclusions (routine_id, occurrence_key, created_at) VALUES (?, ?, ?)", [
+      ]);
+    }
+    for (const saved of routine.overrides ?? []) {
+      await transaction.runAsync(
+        `INSERT INTO routine_occurrences (routine_id, occurrence_key, occurrence_index, occurrence_date, occurrence_time, sessions_json, reminder_overridden,
+         reminder_minutes, started_at, added, manual_date_time) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+        [
           routine.id,
-          key,
-          routine.updatedAt,
-        ]);
-      }
-      for (const saved of routine.overrides ?? []) {
-        await transaction.runAsync(
-          `INSERT INTO routine_occurrences (routine_id, occurrence_key, occurrence_index, occurrence_date, occurrence_time, sessions_json, reminder_overridden,
-           reminder_minutes, started_at, added) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-          [
-            routine.id,
-            saved.key,
-            saved.index,
-            saved.date,
-            saved.time,
-            saved.sessions === null ? null : JSON.stringify(saved.sessions),
-            saved.reminderOverridden ? 1 : 0,
-            saved.reminderMinutes,
-            saved.startedAt,
-            saved.added === true ? 1 : 0,
-          ],
-        );
-      }
-    });
+          saved.key,
+          saved.index,
+          saved.date,
+          saved.time,
+          saved.sessions === null ? null : JSON.stringify(saved.sessions),
+          saved.reminderOverridden ? 1 : 0,
+          saved.reminderMinutes,
+          saved.startedAt,
+          saved.added === true ? 1 : 0,
+          saved.manualDateTime === true ? 1 : 0,
+        ],
+      );
+    }
   }
 
   async delete(routineId: string): Promise<boolean> {
