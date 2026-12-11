@@ -23,13 +23,14 @@ import { TestSafeAreaProvider } from "@/shared/ui/TestSafeAreaProvider";
 
 const mockBack = jest.fn();
 const mockPush = jest.fn();
+let mockPurpose = "format-loop";
 jest.mock("@/infrastructure/media/VideoPoster", () => ({ generateVideoPoster: jest.fn(async () => null) }));
 jest.mock("expo-router", () => {
   const actual = jest.requireActual("expo-router") as object;
   return {
     ...actual,
     useRouter: () => ({ push: mockPush, back: mockBack, setParams: jest.fn() }),
-    useLocalSearchParams: () => ({ purpose: "format-loop" }),
+    useLocalSearchParams: () => ({ purpose: mockPurpose }),
   };
 });
 
@@ -68,6 +69,7 @@ beforeEach(async () => {
 });
 
 afterEach(() => {
+  mockPurpose = "format-loop";
   markMovementsPinnedForSelection(null);
   takeMovementsHandedToFormat();
   database.close();
@@ -153,6 +155,20 @@ describe("cf2-modifier-mvts (recette du 04/12/2026) — modale de sélection ouv
     });
     expect(mockBack).toHaveBeenCalled();
     expect(takeMovementsHandedToFormat()).toEqual({ movements: [expect.objectContaining({ id: "fentes" })], role: "LOOP" });
+  });
+
+  // Recette du 11/12/2026 (Hermann : « Il n'est plus possible d'ajouter plusieurs exercices en Buy-In sur un For Time ») : sélection
+  // multiple aussi pour le buy-in (recette du 08/11/2026). [Choix unique du buy-in — remplacé.]
+  it("buy-in : deux mouvements déjà choisis, un troisième ajouté, les trois remis au format", async () => {
+    mockPurpose = "format-buy-in";
+    await renderSelection(["gainage", "fentes"]);
+    await act(async () => {
+      fireEvent.press(screen.getByText("Pompes"));
+    });
+    await act(async () => {
+      fireEvent.press(screen.getByTestId("movement-selection-add"));
+    });
+    expect(takeMovementsHandedToFormat()?.movements.map((item) => item.id).sort()).toEqual(["fentes", "gainage", "pompes"]);
   });
 
   // Recette du 07/12/2026 (cf2-modifier-mvts v4, Hermann : « Les mouvements sont figés lors d'une modification, mais ne le sont pas à la
