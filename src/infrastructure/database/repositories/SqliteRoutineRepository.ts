@@ -51,7 +51,7 @@ type OccurrenceRow = {
   reminder_overridden: number;
   reminder_minutes: number | null;
   started_at: string | null;
-  /** Migration 046 (lot 1 des programmes, D-674 B2) : 1 = date ou heure changée à la main. */
+  /** Migration 050 (lot 1 des programmes, D-674 B2) : 1 = date ou heure changée à la main. */
   manual_date_time: number;
 };
 

@@ -37,8 +37,8 @@ describe("migration031 — Routines", () => {
     await migrateDatabase(database, undefined, 30);
     const before = await database.getAllAsync<{ name: string }>("SELECT name FROM sqlite_master WHERE type = 'table'");
     await migrateDatabase(database);
-    expect(DATABASE_VERSION).toBe(46);
-    expect(await database.getFirstAsync("PRAGMA user_version")).toEqual({ user_version: 46 });
+    expect(DATABASE_VERSION).toBe(50);
+    expect(await database.getFirstAsync("PRAGMA user_version")).toEqual({ user_version: 50 });
     const after = await database.getAllAsync<{ name: string }>("SELECT name FROM sqlite_master WHERE type = 'table' ORDER BY name");
     // Jusqu'à la version courante : la 033 ajoute le lien occurrence ↔ Exécution, la 034 les occurrences enregistrées.
     expect(after.map((row) => row.name).filter((name) => !before.some((row) => row.name === name))).toEqual([
@@ -47,7 +47,7 @@ describe("migration031 — Routines", () => {
       "execution_feedback",
       "execution_pain_readings",
       "occurrence_executions",
-      // Lot 1 des programmes (migration 046) : calendrier versionné.
+      // Lot 1 des programmes (migration 050) : calendrier versionné.
       "program_calendar_versions",
       "programs",
       "routine_entries",

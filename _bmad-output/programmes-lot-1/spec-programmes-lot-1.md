@@ -55,13 +55,13 @@ Fichiers : `src/domain/planning/occurrences.ts`, `Routine.ts`, `PlanningService.
 
 ### S3 — Persistance et migration
 
-Fichiers : migration du lot (numéro 50 à l'intégration, provisoirement 46, arbitrage M-1), `constants.ts`, `migrateDatabase.ts`, `SqliteProgramRepository.ts`, `ProgramRepository.ts`, `SqliteRoutineRepository.ts`.
+Fichiers : `migration050.ts` (arbitrage M-1), `constants.ts`, `migrateDatabase.ts`, `SqliteProgramRepository.ts`, `ProgramRepository.ts`, `SqliteRoutineRepository.ts`.
 
 - Migration : `programs.end_fixed` (0) ; `program_calendar_versions`, avec une version initiale par programme (début, L = fin − début + 1, glissant 7 jours, sans repos ni phase) ; `routine_occurrences.manual_date_time`, remplie pour les occurrences non commencées dont la date ou l'heure est enregistrée.
 - Aucune donnée existante réécrite, hors de ces ajouts.
 
 **Critères d'acceptation**
-- Étant donné une base à la version précédente avec données, quand on migre, alors chaque programme a sa version initiale, les occurrences gardent leurs dates, et la chaîne complète se rejoue depuis la version 45.
+- Étant donné une base à la version précédente avec données, quand on migre, alors chaque programme a sa version initiale, les occurrences gardent leurs dates, et la chaîne complète se rejoue depuis la version 49.
 
 ### S4 — Édition transactionnelle et lancement (T3, L1-P6)
 
@@ -82,7 +82,7 @@ Catalogue, duplication et suppression des programmes ; suivi de la douleur ; ide
 
 ## Arbitrages de Hermann (11/12/2026)
 
-- **M-1 — Ordre d'intégration des migrations** (T4) : « Formats d'abord, lot 1 en 50 ». La chaîne 46 à 49 est intégrée avant le lot 1, dont la migration prend le numéro 50. D'ici là, elle est enregistrée provisoirement à la suite de `main` (46) pour les tests de la branche, puis renumérotée à l'intégration. La recette iPhone du lot 1 attend cette intégration.
+- **M-1 — Ordre d'intégration des migrations** (T4) : « Formats d'abord, lot 1 en 50 ». La chaîne 46 à 49 est intégrée avant le lot 1, dont la migration prend le numéro 50. [Précisé le 11/12/2026 par Hermann : « M-1 ne doit pas bloquer la recette. Renumérote dès maintenant la migration du lot 1 en 50. Pour la recette, prépare une branche dédiée contenant la chaîne 46–49 actuelle (empreintes identiques sur toutes les branches) puis le lot 1 ; aucune fusion dans main. » — remplace : « D'ici là, elle est enregistrée provisoirement à la suite de `main` (46) pour les tests de la branche, puis renumérotée à l'intégration. La recette iPhone du lot 1 attend cette intégration. »] La migration est `migration050`, appliquée seulement depuis la version 49 : seule, la branche du lot ne migre pas au-delà de 45 (arrêt explicite, sans saut de 46 à 49) ; ses tests de base s'exécutent sur la branche de recette.
 - **B-1 — Créneau décalé au-delà de la fin propre de la routine** (L1-P3) : « La fin de la routine est ferme ». Une séance générée qu'un repos inséré décalerait après la dernière date de la routine n'est pas produite. Interprétation technique : la dernière date vaut pour « jusqu'au » comme pour « pendant N » (`lastPossibleDate`). Une borne liée au programme relève du lot 2.
 - **B-2 — Séance créée à la main depuis l'Agenda** (D-674 B3) : « Oui, même règle ». Toute routine créée par l'écran de planification avec un programme choisi, depuis le programme ou depuis l'Agenda, enregistre sa première séance avec la marque B2.
 
@@ -90,10 +90,10 @@ Catalogue, duplication et suppression des programmes ; suivi de la douleur ; ide
 
 | Story | État | Commit | Tests |
 |---|---|---|---|
-| S1 | livrée, recette iPhone en attente (M-1) | commit de livraison du lot | `programCalendar.test.ts` (16), `phaseMutations.test.ts` (13) |
-| S2 | livrée, recette iPhone en attente (M-1) | commit de livraison du lot | `occurrencesRestDays.test.ts` (17), `occurrenceModification.test.ts` |
-| S3 | livrée, numéro de migration provisoire 46 → 50 (M-1) | commit de livraison du lot | `programLot1.persistence.test.ts` (migration 046), tests de migration 012 à 045 ajustés à la version 46 |
-| S4 | livrée, recette iPhone en attente (M-1) | commit de livraison du lot | `programLot1.persistence.test.ts` (transaction, conflit, revalidation, deux connexions WAL), `ExecutionService.pre10`, `beforeSession.d577`, `CalendarWeekScreen.integration` |
+| S1 | livrée, recette iPhone sur la branche de recette | commit de livraison du lot | `programCalendar.test.ts` (16), `phaseMutations.test.ts` (13) |
+| S2 | livrée, recette iPhone sur la branche de recette | commit de livraison du lot | `occurrencesRestDays.test.ts` (17), `occurrenceModification.test.ts` |
+| S3 | livrée, migration 050 (M-1) | commit de livraison du lot | `programLot1.persistence.test.ts` (migration 050 depuis 49), tests de version ajustés à 50 |
+| S4 | livrée, recette iPhone sur la branche de recette | commit de livraison du lot | `programLot1.persistence.test.ts` (transaction, conflit, revalidation, deux connexions WAL), `ExecutionService.pre10`, `beforeSession.d577`, `CalendarWeekScreen.integration` |
 
 Suite complète (11/12/2026) : 4 suites et 6 tests en échec, tous présents à l'identique sur `main` (`a8f26feb`) avant le lot ; aucune régression. Détail dans `.github/orchestration/reports/2026-12-11_PROGRAMMES-LOT-1.md`.
 

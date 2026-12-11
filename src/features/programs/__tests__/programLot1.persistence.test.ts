@@ -12,7 +12,7 @@ import type { ProgramDraft } from "@/domain/programs/Program";
 import { PlanningService } from "@/features/planning/PlanningService";
 import { ProgramService } from "@/features/programs/ProgramService";
 import { migrateDatabase } from "@/infrastructure/database/migrateDatabase";
-import { applyMigration046 } from "@/infrastructure/database/migrations/migration046";
+import { applyMigration050 } from "@/infrastructure/database/migrations/migration050";
 import { sqliteProgramTransaction, WRITE_LOCK_STATEMENT } from "@/infrastructure/database/repositories/sqliteProgramTransaction";
 import { SqliteExecutionRepository } from "@/infrastructure/database/repositories/SqliteExecutionRepository";
 import { SqliteOccurrenceExecutionRepository } from "@/infrastructure/database/repositories/SqliteOccurrenceExecutionRepository";
@@ -21,7 +21,7 @@ import { SqliteRoutineRepository } from "@/infrastructure/database/repositories/
 import { NodeSqliteDatabase } from "@/infrastructure/database/testing/NodeSqliteDatabase";
 
 /**
- * Lot 1 des programmes (11/12/2026) — persistance (migration 046), repos dans les routines chargées, édition transactionnelle et
+ * Lot 1 des programmes (11/12/2026) — persistance (migration 050), repos dans les routines chargées, édition transactionnelle et
  * revalidation du lancement (plan directeur, T1 à T4 ; préalables L1-P1, L1-P2, L1-P6 du rapport R4). Une suite verte ne remplace pas
  * la recette sur iPhone.
  */
@@ -123,10 +123,10 @@ afterEach(() => {
   database.close();
 });
 
-describe("migration 046", () => {
-  it("depuis la version 45 avec données : version initiale par programme, marques des seules occurrences déplacées non commencées", async () => {
+describe("migration 050", () => {
+  it("depuis la version 49 avec données : version initiale par programme, marques des seules occurrences déplacées non commencées", async () => {
     const db = NodeSqliteDatabase.openInMemory();
-    await migrateDatabase(db, undefined, 45);
+    await migrateDatabase(db, undefined, 49);
     const owner = (await db.getFirstAsync<{ id: string }>("SELECT id FROM users"))!.id;
     await db.runAsync(
       "INSERT INTO programs (id, owner_id, name, objective, start_date, end_date, pain_tracking, terminated_at, created_at, updated_at) VALUES ('p', ?, 'P', NULL, '2030-08-01', '2030-08-31', 0, NULL, 'c', 'u')",
@@ -142,7 +142,7 @@ describe("migration 046", () => {
     await db.runAsync(insert, ["2030-08-07T08:00+A1", "2030-08-07", "08:00", null, 1]);
     await db.runAsync(insert, ["2030-08-08T08:00", null, null, null, 0]);
     await migrateDatabase(db);
-    expect(await db.getFirstAsync("PRAGMA user_version")).toEqual({ user_version: 46 });
+    expect(await db.getFirstAsync("PRAGMA user_version")).toEqual({ user_version: 50 });
     expect(await db.getAllAsync("SELECT program_id, effective_from, anchor_date, setting_json FROM program_calendar_versions")).toEqual([
       {
         program_id: "p",
@@ -159,7 +159,7 @@ describe("migration 046", () => {
     ]);
     expect(await db.getFirstAsync("SELECT end_fixed FROM programs")).toEqual({ end_fixed: 0 });
     // Rejouable.
-    await db.withExclusiveTransactionAsync(async (transaction) => applyMigration046(transaction));
+    await db.withExclusiveTransactionAsync(async (transaction) => applyMigration050(transaction));
     expect(await db.getFirstAsync<{ count: number }>("SELECT COUNT(*) AS count FROM program_calendar_versions")).toEqual({ count: 1 });
     db.close();
   });

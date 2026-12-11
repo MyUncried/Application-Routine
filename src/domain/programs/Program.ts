@@ -18,7 +18,7 @@ export type Program = {
   readonly startDate: LocalDate;
   readonly endDate: LocalDate;
   /**
-   * D-673 (Hermann, 11/12/2026 ; migration 046) : « Date de fin fixe ». Vrai : la fin ne bouge jamais automatiquement, la durée est
+   * D-673 (Hermann, 11/12/2026 ; migration 050) : « Date de fin fixe ». Vrai : la fin ne bouge jamais automatiquement, la durée est
    * la variable. Faux pour tout programme existant ; l'interrupteur est exposé au lot 3.
    */
   readonly endFixed: boolean;

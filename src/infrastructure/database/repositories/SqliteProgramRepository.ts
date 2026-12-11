@@ -11,7 +11,7 @@ type ProgramRow = {
   objective: string | null;
   start_date: string;
   end_date: string;
-  /** Migration 046 (D-673). */
+  /** Migration 050 (D-673). */
   end_fixed: number;
   pain_tracking: number;
   terminated_at: string | null;

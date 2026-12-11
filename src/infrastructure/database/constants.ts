@@ -225,11 +225,11 @@ export const DATABASE_NAME = "kodjo.db";
  * 27/11/2026). 001..044 inchangées.
  */
 /**
- * **Programmes, lot 1 (version 46, `migration046`, 11/12/2026)** : `programs.end_fixed` (D-673), table `program_calendar_versions`
- * (calendrier versionné, T1), `routine_occurrences.manual_date_time` (D-674 B2). 001..045 inchangées. [Numéro provisoire : 050
- * après l'intégration des Formats, arbitrage M-1 du 11/12/2026.]
+ * **Programmes, lot 1 (version 50, `migration050`, 11/12/2026)** : `programs.end_fixed` (D-673), table `program_calendar_versions`
+ * (calendrier versionné, T1), `routine_occurrences.manual_date_time` (D-674 B2). Arbitrage M-1 du 11/12/2026 : après la chaîne
+ * 046 à 049 des Formats, inchangée ; 001..049 inchangées.
  */
-export const DATABASE_VERSION = 46;
+export const DATABASE_VERSION = 50;
 export const LOCAL_USER_SINGLETON_KEY = 1;
 /** Même patron que `LOCAL_USER_SINGLETON_KEY` — le Profil reste un agrégat singleton unique (`migration007`, plan §3.2). */
 export const LOCAL_PROFILE_SINGLETON_KEY = 1;
