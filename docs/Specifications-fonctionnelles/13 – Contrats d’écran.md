@@ -4697,6 +4697,8 @@ Nom/durée/résultats = dynamiques ; options Ressenti = statiques ; commentaire 
 
 Shell Summary ; résumé Execution ; choix Ressenti ; Commentaire ; CTA Enregistrer.
 
+[11/12/2026, D-636 : icône corbeille en haut à droite de la fenêtre ; confirmation par l'alerte native « Supprimer cette exécution ? Rien ne sera enregistré. » ; supprimer n'enregistre rien et ne marque pas la Séance comme exécutée ; pas de croix de fermeture, seules sorties : Enregistrer et Supprimer (balayage et retour système désactivés).]
+
 #### 8. Éléments obligatoires
 
 Nom Exercice, statut, durée réalisée, trois options de Ressenti, indication obligatoire, Commentaire facultatif limité 200 caractères, Enregistrer. Pas de Tours/Cycles ni de Relancer.
@@ -4888,6 +4890,8 @@ Nom/date/nombres dynamiques ; labels Enregistrer/Commentaire statiques ; 12/12 e
 #### 7. Structure de l’écran
 
 Nom/statut → durée et bilan → question de Ressenti et cinq niveaux [27/11/2026, D-614 : remplace « trois choix »] → Commentaire → Enregistrer.
+
+[11/12/2026, D-636 : icône corbeille en haut à droite de la fenêtre ; confirmation par l'alerte native « Supprimer cette exécution ? Rien ne sera enregistré. » ; supprimer n'enregistre rien et ne marque pas la Séance comme exécutée ; pas de croix de fermeture, seules sorties : Enregistrer et Supprimer (balayage et retour système désactivés).]
 
 #### 8. Éléments obligatoires
 
