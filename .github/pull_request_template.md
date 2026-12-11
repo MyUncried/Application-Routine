@@ -1,70 +1,40 @@
-## TRANCHE
+## Travaux BMAD
 
-- ID : `Txx-Sxx` (ou bloc `Txx` si la PR couvre plusieurs tranches — voir `.github/AI_ORCHESTRATION.md` § Git et clôture)
-- Issue liée :
-- Baseline :
-- Branche (de bloc ou dédiée, selon la stratégie en vigueur) :
-- Mode d’exécution : `LOCAL` | `CLOUD`
-- Écrivain désigné (réf. commentaire `[ChatGPT]`) :
+- Story, lot ou correction :
+- Issue liée (si applicable) :
+- Artefact BMAD / spécification :
+- Baseline / commit de départ :
+- Branche :
 
-## PLAN
+## Résumé
 
-Statut : `PLAN_DRAFT | PLAN_CHANGES_REQUESTED | PLAN_APPROVED`
+Objectif et changements effectivement livrés.
 
-Lien / commentaire contenant le plan :
+## Périmètre et critères d'acceptation
 
-## IMPLÉMENTATION
+- [ ] Critères applicables satisfaits
+- Hors périmètre :
 
-Statut : `IMPLEMENTING | IMPLEMENTATION_READY_FOR_REVIEW | CHANGES_REQUESTED | RETEST_REQUIRED | FINAL_VERIFICATION | READY_TO_CLOSE`
+## Tests et preuves
 
-### Résumé
+- Commandes exécutées et résultats :
+- Non-régression :
+- Vérifications sur appareil réel, si nécessaires :
+- Limites ou tests non exécutés et raison :
 
-...
+## Documentation et décisions
 
-### Critères d’acceptation
+- Sources de vérité :
+- Synchronisation code/documentation (classe A, B, C ou D selon la règle permanente) :
+- Écarts au périmètre ou à la conception, décisions et justification :
+- Rapport Markdown versionné / commit :
 
-- [ ] `AC-01`
-- [ ] `AC-02`
+## Revue et intégration
 
-### Tests et preuves
+- [ ] Relecture du diff et des effets de bord effectuée
+- [ ] Contradictions documentaires concernées vérifiées
+- [ ] Points bloquants résolus ou explicitement signalés
+- [ ] Validation utilisateur effectuée si nécessaire
+- [ ] État Git propre et traçable
 
-- `commande` → `PASS | FAIL`
-
-### Écarts au plan approuvé
-
-Aucun | ...
-
-### Ressources IA — Claude
-
-- Modèle :
-- Décision de modèle : `défaut | renforcé` — justification :
-- Contexte : `OK | ÉLEVÉ | À COMPACTER | NON VÉRIFIABLE`
-- Quota : `OK | BAS | CRITIQUE | NON VÉRIFIABLE`
-- Coût additionnel :
-- Prochain reset :
-- Action : `CONTINUER | OPTIMISER | ATTENDRE_RESET | ARBITRAGE`
-
-## REVUE CHATGPT
-
-Statut : `À FAIRE | CONFORME | CHANGES_REQUESTED | RETEST_REQUIRED | CLARIFICATION_REQUIRED`
-
-Publiée comme commentaire sur cette PR (ou sur l’Issue liée), préfixé `[ChatGPT]`.
-
-La revue doit confronter : `spécification → plan approuvé → diff réel → tests → résultat`.
-
-## CONTRE-VÉRIFICATION FINALE
-
-Relecture indépendante **du travail** par Claude Code (même lignée que l’implémentation — pas une indépendance d’agent ; la revue ChatGPT ci-dessus reste le seul contrôle par un système distinct).
-
-- [ ] seconde passe indépendante effectuée ;
-- [ ] anciennes hypothèses / formulations recherchées ;
-- [ ] effets de bord contrôlés ;
-- [ ] contradictions résiduelles recherchées ;
-- [ ] validation utilisateur effectuée si nécessaire ;
-- [ ] aucun `À CLARIFIER` ouvert.
-
-## CLÔTURE
-
-- [ ] `READY_TO_CLOSE`
-- [ ] état Git propre, synchronisé avec `origin`, et traçable
-- [ ] branche prête à intégrer
+Revue de code selon le workflow BMAD en usage et les instructions de Hermann. Joindre les preuves, sans imposer une machine à états ou une contre-revue supplémentaire issue des anciens protocoles.
