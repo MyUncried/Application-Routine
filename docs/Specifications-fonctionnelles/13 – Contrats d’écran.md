@@ -565,7 +565,7 @@ L’inventaire ci-dessous suit les frames `P-` de la page Figma `Prototype MVP` 
 | [`1992:8132`](https://www.figma.com/design/G6RY5Ebhgwb4AHIOYDwwvg?node-id=1992-8132) | Exécution d'une séance — Démarrée | `CE-EXEC-SESSION-01` | — |
 | [`4968:8188`](https://www.figma.com/design/G6RY5Ebhgwb4AHIOYDwwvg?node-id=4968-8188) | Exécution d'un exercice — Démarrée | `CE-T03-10` | — |
 | [`1992:8718`](https://www.figma.com/design/G6RY5Ebhgwb4AHIOYDwwvg?node-id=1992-8718) | Synthèse de séance — Terminée —  Évaluation initiale | `CE-UI-08` | D-613 — présentation de l'écran « Avant la séance » : un seul cadre vert en trois zones séparées par un trait fin (statut, données enregistrées, feedback), symbole à cheval sur le bord haut (synthèse en deux colonnes, valeurs saisies — répétitions modifiables, durées non modifiables, en colonnes par tour ou série —, ressenti, douleur, commentaire avec bouton photo) sur l'écran d'exécution voilé ; Enregistrer hors cadre, « Bouton primaire » désactivé du Design system (354 × 48) sans ressenti ; symbole identique à « Complétée » de l'Agenda |
-| [`4968:8055`](https://www.figma.com/design/G6RY5Ebhgwb4AHIOYDwwvg?node-id=4968-8055) | Synthèse d'exécution — Exercice Terminé —  Évaluation initiale | `CE-T03-14` | — |
+| [`4968:8055`](https://www.figma.com/design/G6RY5Ebhgwb4AHIOYDwwvg?node-id=4968-8055) | Synthèse d'exécution — Exercice Terminé —  Évaluation initiale | `CE-T03-14` | [Écran supprimé le 11/12/2026 : ancienne version. La règle de suppression d'exécution (D-636) s'applique à la Synthèse d'Exécution directe sans écran dédié.] |
 | [`1992:8843`](https://www.figma.com/design/G6RY5Ebhgwb4AHIOYDwwvg?node-id=1992-8843) | Suivi — Séances — Liste condensée [écran supprimé le 20/11/2026 : historique présenté dans l’Agenda] | `CE-T03-15` | — |
 | [`1992:9910`](https://www.figma.com/design/G6RY5Ebhgwb4AHIOYDwwvg?node-id=1992-9910) | Catalogue des séances — Liste par défaut | `CE-T03-01` | — |
 | [`1992:10014`](https://www.figma.com/design/G6RY5Ebhgwb4AHIOYDwwvg?node-id=1992-10014) | Catalogue des séances — Séance déployée | `CE-T03-01` | — |
@@ -4663,7 +4663,7 @@ Règles métier, validations et points ouverts : [spécification du 08/10](08%20
 
 #### 1. Identification
 
-Synthèse ACTIVITY : 4968:8055 (initial),4968:8105 (Ressenti sélectionné). Pour SESSION voir CE-UI-08 ; ne pas utiliser les frames Séance comme seule preuve directe.
+[11/12/2026 : les écrans 4968:8055 et 4968:8105 ont été supprimés (anciennes versions) ; la Synthèse d'Exécution directe n'a plus d'écran Figma dédié, le contrat ci-dessous reste applicable.] Synthèse ACTIVITY : 4968:8055 (initial),4968:8105 (Ressenti sélectionné). Pour SESSION voir CE-UI-08 ; ne pas utiliser les frames Séance comme seule preuve directe.
 
 Règles applicables : RM-062, RM-078, RM-079, RM-101, RM-102, RM-103, RM-235, RM-236 (rattachement documentaire : règle citée, règle citant ce contrat, ou même condition et même résultat énoncés ; preuves dans l’annexe « Matrice de traçabilité »)
 
