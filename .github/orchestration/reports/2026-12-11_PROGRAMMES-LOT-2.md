@@ -80,6 +80,8 @@
 
 ## Vérifications à faire sur appareil réel (Routine Dev)
 
+Cahier de recette interactif (même format que la recette Programmes : verdicts OK / KO / Sans objet, notes, pièces jointes, réponses enregistrées) : https://claude.ai/artifact/2pp3UvcWrXCAqFgS21Y6JT — 12 points : les 7 vérifications ci-dessous, les 3 questions, plus le lancement (n° 1) et l’avancée du début (n° 8, B09).
+
 1. Rattacher une routine qui déborde après la fin : « N créneaux sont en dehors de la période de ce programme », puis « Ajuster les dates ». La fin de la routine devient celle du programme et la snackbar affiche le nombre retiré.
 2. Rattacher une routine qui déborde des deux côtés : deux nombres séparés.
 3. Rattacher une routine dont aucune séance ne tombe dans la période : « Modifier les dates » ouvre la planification bornée. Après l'enregistrement, la routine apparaît dans le programme ; la coche l'enregistre.
