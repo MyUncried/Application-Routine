@@ -61,3 +61,6 @@ Constat : la branche de code `feat/formats-presentation-champs` porte déjà D-6
 
 ## Complément (09:58)
 Figma : ligne « Exécution » placée après « Temps limite » sur les quatre écrans For time dépliés (`13677:24309`, `13685:1333`, `13685:1528`, `14430:1329`). Classe A : la référence Formats donne déjà cet ordre (Nombre de tours, Repos entre les tours, Temps limite, puis Exécution).
+
+## Complément (10:20)
+Phrase « Au moins un exercice reste en répétitions… » : absente de Figma (recherche sur toute la page), présente dans le code (`lastRepetitionsLocked`) ; retrait demandé par Hermann, consigné dans le prompt avec l'option Durée grisée à la place du message.
