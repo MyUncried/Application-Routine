@@ -181,4 +181,21 @@ describe("For time — pause entre les séries par tour (D-681, Hermann, 11/12/2
     expect(rows.map((row) => (row.target.kind === "NUMBER" ? row.target.value : null))).toEqual([12, 12, 12]);
     expect(rows.map((row) => row.pauseSeconds)).toEqual([60, 60, 0]);
   });
+  it("séries Identiques d'un mouvement en tour : relues Identiques à la réouverture, Variables si un tour a changé (Hermann, 11/12/2026, « Oui »)", () => {
+    const state = stateOf([[12, 60], [15, 90], [9, 0]]);
+    const movements = state.movements.map((movement) => (movement.exercise.id === "b" ? { ...movement, values: { ...movement.values, seriesKind: "UNIFORM" as const, pauseOn: true } } : movement));
+    const built = buildModelElements("FOR_TIME", state.answers, movements, () => "x")[0]!;
+    if (built.kind !== "CIRCUIT") throw new Error("circuit attendu");
+    const member = built.circuit.exercises.find((item) => item.id === "b")!;
+    expect(member.executionParameters.series.kind).toBe("VARIABLE");
+    expect(member.format?.settings.identicalSeries).toBe(1);
+    const reopened = modelStateOfCircuit("FOR_TIME", built.circuit);
+    expect(reopened.movements.find((movement) => movement.exercise.id === "b")!.values.seriesKind).toBe("UNIFORM");
+    expect(reopened.movements.find((movement) => movement.exercise.id === "a")!.values.seriesKind).toBe("VARIABLE");
+    const changed = {
+      ...built.circuit,
+      exercises: built.circuit.exercises.map((item) => (item.id === "b" ? { ...item, executionParameters: variableParameters({ mode: "REPETITIONS", rows: [[12, 60], [14, 60], [12, 0]] }) } : item)),
+    };
+    expect(modelStateOfCircuit("FOR_TIME", changed).movements.find((movement) => movement.exercise.id === "b")!.values.seriesKind).toBe("VARIABLE");
+  });
 });

@@ -45,7 +45,7 @@ import {
 
 import type { CircuitNature } from "./circuit";
 import { withEmomIntervals } from "./emomIntervals";
-import { withCircuitRole, type CircuitRole, type ElementFormat, type ElementFormatKey, type PreconfigurationKey } from "./formats";
+import { withCircuitRole, type CircuitRole, type ElementFormat, type ElementFormatKey, type FormatSettings, type PreconfigurationKey } from "./formats";
 import { valuesForRounds } from "./forTimeSeries";
 import { currentLayout, withLayout } from "./layoutOperations";
 import type { SessionDraft, SessionDraftExercise } from "./SessionDraft";
@@ -1190,7 +1190,9 @@ function buildFormatElements(
         // exécution pour le buy-in et le buy-out — remplacé.]
         const count = forTimeSeriesCount(answers, movement);
         // D-681 (11/12/2026) : pauses entre les séries propres à chaque tour du mouvement (`forTimeParameters`).
-        return withParameters(movement.exercise, parameters(movement.exercise, movement.values, count, role), 0, withCircuitRole({ key: "FOR_TIME", settings: {} }, role));
+        // Hermann, 11/12/2026 (« Oui ») : en tour, le choix Identiques est gardé avec le mouvement (`identicalSeries`), relu à la réouverture.
+        const identical: FormatSettings = role === "TOUR" && movement.values.seriesKind === "UNIFORM" ? { identicalSeries: 1 } : {};
+        return withParameters(movement.exercise, parameters(movement.exercise, movement.values, count, role), 0, withCircuitRole({ key: "FOR_TIME", settings: identical }, role));
       });
       return [
         carrierCircuit(
@@ -1262,6 +1264,7 @@ export function forTimeParameters(
   const prescribed: ExecutionParametersInput = mode === "DISTANCE" ? { ...base, distance: values.distance ?? { unit: "m", measurement: "GPS" } } : base;
   const built: ExecutionParametersInput =
     // Correction 1 du 14/11/2026 (FT-5) : en tour, toujours une valeur par tour (Variables) — « Identiques » n'est qu'un raccourci.
+    // [« raccourci » non conservé — remplacé le 11/12/2026 (Hermann, « Oui ») : le choix est gardé dans le réglage `identicalSeries` du membre.]
     role !== "TOUR" && values.seriesKind === "UNIFORM" && same && rows[0] !== undefined
       ? { ...prescribed, mode, series: { kind: "UNIFORM", count, target: rows[0].target, pauseSeconds, loadKg: rows[0].loadKg, workPhases: exercise.executionParameters.series.workPhases } }
       : variable(prescribed, mode, rows);

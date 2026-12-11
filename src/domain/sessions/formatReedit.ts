@@ -21,7 +21,7 @@
 import { seriesRowsOf, type ExecutionParametersInput, type SeriesRow } from "@/domain/activities/ExecutionParameters";
 
 import { emomIntervalsOf } from "./emomIntervals";
-import { circuitRoleOf } from "./formats";
+import { circuitRoleOf, type ElementFormat } from "./formats";
 import {
   buildModelElements,
   initialAnswers,
@@ -88,7 +88,7 @@ function valuesOf(model: FormatModelKey, exercise: SessionDraftExercise): Moveme
       // D-622, réponse de Hermann du 02/12/2026 (2) : incrément absent relu absent (case rouge à renseigner), jamais 1. [`: 1` — remplacé le 02/12/2026.]
       return { mode, start: firstNumber(rows), startIncrement: typeof settings.incrementPerRound === "number" ? settings.incrementPerRound : null, loadKg: loadOf(loads[0]), ...loadOn };
     case "FOR_TIME":
-      return forTimeValuesOf(parameters);
+      return forTimeValuesOf(parameters, exercise.format);
     case "PROGRESSION": {
       // D-632 (Hermann, 04/12/2026) : pause de chaque série et régime Identiques / Variables relus de la configuration enregistrée.
       const read = cells();
@@ -111,14 +111,19 @@ function valuesOf(model: FormatModelKey, exercise: SessionDraftExercise): Moveme
  * For time — valeurs du récapitulatif lues dans la configuration d'exécution de l'Exercice (règles de Hermann du 14/11/2026, FT-3,
  * FT-12) : ses séries réelles, nombre, cibles, charges et type (Identiques / Variables) ; rien n'est déduit du Rôle.
  */
-export function forTimeValuesOf(parameters: ExecutionParametersInput): MovementValues {
+export function forTimeValuesOf(parameters: ExecutionParametersInput, format?: ElementFormat | null): MovementValues {
   const rows = seriesRowsOf(parameters);
+  // Hermann, 11/12/2026 (« Oui ») : un mouvement en tour enregistré en Identiques (`identicalSeries`) se relit Identiques, tant que ses
+  // tours portent encore tous les valeurs du premier (dernière série sans pause) ; sinon Variables, rien n'est perdu.
+  const sameAsFirst = (row: SeriesRow, at: number) =>
+    JSON.stringify({ ...row, pauseSeconds: at === rows.length - 1 ? rows[0]?.pauseSeconds : row.pauseSeconds }) === JSON.stringify(rows[0]);
+  const identical = format?.settings.identicalSeries === 1 && circuitRoleOf(format) === "TOUR" && rows.every(sameAsFirst);
   const loadOf = (load: number | undefined) => (parameters.loadEnabled && load !== undefined && load > 0 ? load : null);
   return {
     mode: parameters.mode ?? "REPETITIONS",
     volumes: rows.map((row) => (row.target.kind === "NUMBER" ? row.target.value : null)),
     loads: rows.map((row) => loadOf(row.loadKg)),
-    seriesKind: parameters.series.kind,
+    seriesKind: identical ? "UNIFORM" : parameters.series.kind,
     // D-681 (Hermann, 11/12/2026) : une pause par tour, jamais dans la dernière colonne ; une pause saisie vaut « Avec ».
     // [Pause du mouvement lue dans sa première série (D-680 (2)) — remplacée.]
     pauses: rows.map((row, at) => (at < rows.length - 1 && row.pauseSeconds > 0 ? row.pauseSeconds : null)),
@@ -145,7 +150,7 @@ export function sheetValuesOf(
 ): MovementValues {
   const parameters = exercise.executionParameters;
   const rows = seriesRowsOf(parameters);
-  const read = model === "FOR_TIME" ? forTimeValuesOf(parameters) : valuesOf(model, exercise);
+  const read = model === "FOR_TIME" ? forTimeValuesOf(parameters, exercise.format) : valuesOf(model, exercise);
   const on = parameters.loadEnabled === true;
   const next: { -readonly [K in keyof MovementValues]: MovementValues[K] } = { ...previous, ...read, loadOn: on };
   if (!on && previous.loadKg !== undefined) next.loadKg = previous.loadKg;
