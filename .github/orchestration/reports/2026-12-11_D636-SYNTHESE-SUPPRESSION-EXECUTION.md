@@ -9,7 +9,7 @@
 ## Constats
 - Pas de croix de fermeture sur la fenêtre (confirmé par Hermann).
 - Aucun composant corbeille dans le fichier : icône dessinée en vecteur (5 tracés, 24×24, trait 1,25).
-- Sur les deux écrans « Synthèse d'exécution », le cadre est clair (0,98) : le trait blanc y serait invisible, trait sombre utilisé (écart à la consigne « blanc », à confirmer).
+- Sur les deux écrans « Synthèse d'exécution », le cadre est clair (0,98) : le trait blanc y serait invisible, résolu par un fond circulaire gris foncé (85 %) derrière un trait blanc.
 
 ## Preuves
 Relecture structurelle Figma (parent, position, nombre de tracés, fond du cadre supprimé). Rendu non vérifié visuellement (captures non téléchargeables). Aucun test applicable.
@@ -25,3 +25,6 @@ Alerte native, désactivation du balayage et du retour, absence de donnée déri
 
 ## Fichiers modifiés
 Registre ch. 07, contrats d'écran ch. 13, ce rapport.
+
+## Complément 17:50
+Sur demande de Hermann : fond circulaire 40 px ajouté derrière la corbeille (trait blanc conservé), marges 16 px haut et droite mesurées sur le cercle ; icône centrée (écart 0). Blanc 20 % sur cadres colorés, gris foncé 85 % sur les 2 écrans Exécution directe. Rendu non vérifié visuellement.
