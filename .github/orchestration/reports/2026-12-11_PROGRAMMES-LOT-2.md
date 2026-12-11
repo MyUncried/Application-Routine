@@ -114,7 +114,7 @@ Résultats du cahier interactif : 7 OK, 1 sans objet (l2-ancienne), 5 KO. Le dé
 - **B21, dates proposées** (l2-aucune) : `reframedInWindow` (`programWindow.ts`) à l'ouverture depuis « Rattacher » et pour « Modifier les dates » du Journal. Début : celui du programme, ou le lendemain si le programme a commencé ; fin : celle du programme. Avant : `withinWindow` ramenait début et fin à la fin du programme pour une routine postérieure. Classe B.
 - **B24, confirmation du retrait** (l2-q-detacher) : fenêtre « Retirer « nom » du programme ? » avant le retrait différé. Classe A (matrice B24).
 - **Bouton bleu** (l2-q-rouge) : `DecisionDialog` reçoit `confirmTone` (`"primary"` : fond `colors.primary`) ; défaut inchangé (rouge) pour tous les autres appelants. Classe B.
-- **Non corrigé, à clarifier** (l2-allonger, l2-raccourcir : « seulement après l'enregistrement du programme ») : la règle actuelle n'écrit rien avant la coche (p4-croix). Question posée à Hermann sur le moment attendu.
+- [**Non corrigé, à clarifier** (l2-allonger, l2-raccourcir) — tranché le 12/12, Hermann : « Cela me va ».] Commit suivant : la liste du programme montre les routines bornes liées suivies dès le changement de période ; un raccourcissement ouvre « N créneaux seront supprimés » à la fermeture du calendrier ou de la roulette (« Annuler » rend la période acceptée, « Confirmer » l'accepte) ; la coche ne redemande pas. Rien n'est écrit avant la coche. Tests : `ProgramScreens.test.tsx` (D-543 réécrit, nouveau test l2-allonger) ; `jest -w 2 src/features/programs src/features/planning` : 340 réussis, 1 ignoré ; tsc et eslint propres. Classe B.
 
 Tests :
 - `npx tsc --noEmit` : propre ; `eslint` sur les fichiers touchés : propre.

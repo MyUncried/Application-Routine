@@ -322,6 +322,14 @@ export class ProgramService {
    * (`PlanningService.periodSlotCountsFor`, aucune règle d'occurrence réécrite). [D-543 `shortenedSlotCount` : créneaux entre la
    * nouvelle et l'ancienne fin seulement — remplacé ; `applyRoutineChanges` et `removeShortenedSlots` : remplacés par `commitEdit`.]
    */
+  /**
+   * Recette du lot 2 (11/12/2026, l2-allonger — Hermann : « Cela me va ») : aperçu, dans la modale, des routines telles que la
+   * coche les écrira (bornes liées suivies), sans écriture.
+   */
+  followedRoutines(routines: readonly Routine[], before: ProgramPeriodBounds, after: ProgramPeriodBounds): Promise<readonly Routine[]> {
+    return this.deps.planning.followedRoutines(routines, before, after);
+  }
+
   async periodAdjustment(routineIds: readonly string[], before: ProgramPeriodBounds | null, after: ProgramPeriodBounds): Promise<PeriodAdjustment> {
     const shortened = before !== null && (after.start > before.start || after.end < before.end);
     if (routineIds.length === 0) return { count: 0, shortened };

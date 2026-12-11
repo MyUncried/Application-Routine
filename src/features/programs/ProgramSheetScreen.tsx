@@ -3,7 +3,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { Pressable, ScrollView, StyleSheet, Switch, Text, TextInput, View } from "react-native";
 import { GestureHandlerRootView } from "react-native-gesture-handler";
 
-import { formatLocalDate, type Routine } from "@/domain/planning/Routine";
+import { formatLocalDate, type LocalDate, type Routine } from "@/domain/planning/Routine";
 import {
   draftFromProgram,
   duplicateProgramDraft,
@@ -160,6 +160,56 @@ export function ProgramSheetScreen({ params }: { readonly params: Params }) {
   useEffect(() => {
     routerRef.current = router;
   }, [router]);
+  /**
+   * Recette du lot 2 (11/12/2026, l2-raccourcir — Hermann : « Cela me va ») : période déjà acceptée dans la modale (enregistrée,
+   * étendue, ou raccourcie puis confirmée). Un raccourcissement par rapport à elle ouvre « N créneaux seront supprimés » dès la
+   * fermeture du calendrier ou de la roulette ; « Annuler » rend cette période, « Confirmer » l'accepte et la coche enregistre
+   * sans redemander. Rien n'est écrit avant la coche (p4-croix). [Confirmation à la coche — remplacée.]
+   */
+  const acceptedRef = useRef<{ readonly start: LocalDate; readonly end: LocalDate; readonly duration: PeriodDuration } | null>(null);
+  const confirmedRef = useRef<{ readonly start: LocalDate; readonly end: LocalDate } | null>(null);
+  const [periodCheck, setPeriodCheck] = useState<number | null>(null);
+  // Recette du lot 2 (11/12/2026, l2-allonger) : routines affichées telles que la coche les écrira (bornes liées suivies).
+  const [followed, setFollowed] = useState<{ readonly source: readonly Routine[]; readonly key: string; readonly map: ReadonlyMap<string, Routine> } | null>(null);
+  const draftStart = draft?.startDate ?? null;
+  const draftEnd = draft?.endDate ?? null;
+  const pickerOpen = popover !== null || countAnchor !== null;
+  useEffect(() => {
+    if (stored === null || draftStart === null || draftEnd === null || routines.length === 0) return undefined;
+    let cancelled = false;
+    const key = `${draftStart}|${draftEnd}`;
+    programs.followedRoutines(routines, { start: stored.startDate, end: stored.endDate }, { start: draftStart, end: draftEnd }).then(
+      (list) => {
+        if (!cancelled) setFollowed({ source: routines, key, map: new Map(list.map((routine) => [routine.id, routine])) });
+      },
+      () => undefined,
+    );
+    return () => {
+      cancelled = true;
+    };
+  }, [programs, routines, stored, draftStart, draftEnd]);
+  useEffect(() => {
+    if (pickerOpen || periodCheck !== null || stored === null || draftStart === null || draftEnd === null) return undefined;
+    const accepted = acceptedRef.current ?? { start: stored.startDate, end: stored.endDate, duration };
+    if (draftStart <= accepted.start && draftEnd >= accepted.end) {
+      acceptedRef.current = { start: draftStart, end: draftEnd, duration };
+      return undefined;
+    }
+    let cancelled = false;
+    const kept = routines.filter((routine) => !detaching.has(routine.id)).map((routine) => routine.id);
+    const reconfirmed = attaching.filter((item) => item.period.start !== draftStart || item.period.end !== draftEnd).map((item) => item.routine.id);
+    programs.periodAdjustment([...kept, ...reconfirmed], { start: stored.startDate, end: stored.endDate }, { start: draftStart, end: draftEnd }).then(
+      (adjustment) => {
+        if (cancelled) return;
+        if (adjustment.shortened && adjustment.count > 0) setPeriodCheck(adjustment.count);
+        else acceptedRef.current = { start: draftStart, end: draftEnd, duration };
+      },
+      () => undefined,
+    );
+    return () => {
+      cancelled = true;
+    };
+  }, [programs, pickerOpen, periodCheck, stored, draftStart, draftEnd, duration, routines, detaching, attaching]);
 
   // Chargement : configuration (programme existant) ou copie (Dupliquer, décision de Hermann du 21/11/2026).
   useEffect(() => {
@@ -283,7 +333,10 @@ export function ProgramSheetScreen({ params }: { readonly params: Params }) {
       (adjustment) => {
         savingRef.current = false;
         setSaving(false);
-        if (adjustment.count > 0) setShortening(adjustment);
+        // Raccourcissement déjà confirmé à la fermeture du calendrier (recette du 11/12/2026) : la coche ne redemande pas.
+        const confirmed = confirmedRef.current;
+        const alreadyConfirmed = adjustment.shortened && confirmed !== null && confirmed.start === startDate && confirmed.end === endDate;
+        if (adjustment.count > 0 && !alreadyConfirmed) setShortening(adjustment);
         else commit();
       },
       () => {
@@ -408,7 +461,11 @@ export function ProgramSheetScreen({ params }: { readonly params: Params }) {
     setRevealed(null);
     setDetachAsked({ id: routine.id, name: routine.name });
   };
-  const listed = [...routines.filter((routine) => !detaching.has(routine.id)), ...attaching.map((item) => item.routine)];
+  const preview = followed !== null && followed.source === routines && followed.key === `${draft.startDate}|${draft.endDate}` ? followed.map : null;
+  const listed = [
+    ...routines.filter((routine) => !detaching.has(routine.id)).map((routine) => preview?.get(routine.id) ?? routine),
+    ...attaching.map((item) => item.routine),
+  ];
 
   // D-551 : activer sans accord ouvre la feuille de consentement ; Autoriser enregistre l'accord et active l'interrupteur ;
   // Annuler le laisse désactivé. Les activations suivantes ne redemandent pas l'accord.
@@ -755,6 +812,35 @@ export function ProgramSheetScreen({ params }: { readonly params: Params }) {
             commit();
           }}
           testIDPrefix="program-shortened"
+        />
+      ) : null}
+      {periodCheck !== null ? (
+        <DecisionDialog
+          title={periodCheck === 1 ? tp.shortenedOne : fillTemplate(tp.shortenedMany, { count: String(periodCheck) })}
+          titleStyle={{ ...type.modalTitle, color: colors.dialogTitleText }}
+          message=""
+          messageStyle={{ ...type.dialogMessage, color: colors.dialogMessageText, textAlign: "center" }}
+          cancelLabel={tp.shortenedCancel}
+          cancelLabelStyle={{ ...type.dialogNeutralActionLabel, color: colors.dialogNeutralActionText }}
+          confirmLabel={tp.shortenedConfirm}
+          confirmLabelStyle={type.dialogDestructiveActionLabel}
+          confirmBordered={false}
+          onCancel={() => {
+            const accepted = acceptedRef.current ?? (stored === null ? null : { start: stored.startDate, end: stored.endDate, duration });
+            if (accepted !== null) {
+              setDuration(accepted.duration);
+              update({ startDate: accepted.start, endDate: accepted.end });
+            }
+            setPeriodCheck(null);
+          }}
+          onConfirm={() => {
+            if (draft.startDate !== null && draft.endDate !== null) {
+              acceptedRef.current = { start: draft.startDate, end: draft.endDate, duration };
+              confirmedRef.current = { start: draft.startDate, end: draft.endDate };
+            }
+            setPeriodCheck(null);
+          }}
+          testIDPrefix="program-period-check"
         />
       ) : null}
       {detachAsked !== null ? (
