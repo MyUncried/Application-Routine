@@ -77,7 +77,7 @@ Aucune règle de ce document ne modifie le comportement livré.
 |---|---|
 | « À la transition de phase » : un passage par transition réelle, aucun à la seule sortie d'un repos ; dernier palier conservé. | Acté (D-668) |
 | Palier en durée : le temps s'écoule pendant un repos intégré et il est suspendu pendant un repos inséré. Un passage qui échoit pendant un repos s'applique au premier jour actif suivant. | Acté (D-669 A04) |
-| Palier « après N » : compte les créneaux complétés ; aucun créneau pendant un repos. | Acté (D-669 A09) |
+| Palier « après N » : compte les créneaux complétés ; aucun créneau pendant un repos. [Complété le 11/12/2026 (contre-revue R2-02) : sauf séance déplacée ou créneau ajouté à la main (§ 1, AR-2, AR-3) ; leur prise en compte dans le compteur est la question Q5-1, à trancher avant le lot 5.] | Acté (D-669 A09) |
 
 ## 7. Propositions P1 à P9 — validées le 10/12/2026 (D-670)
 
