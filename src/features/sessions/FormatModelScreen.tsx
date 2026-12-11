@@ -136,7 +136,7 @@ import { markMovementsPinnedForSelection, withoutPinned } from "@/features/sessi
 import { exerciseOfMovement, inheritsCircuitSeriesCount, isExerciseParametersIncomplete, takeMovementsHandedToFormat, type MovementExerciseDefaults } from "@/features/sessions/movementExercises";
 import { useSessionDraft } from "@/features/sessions/SessionDraftContext";
 import { DOMAIN_DEFAULTS, profileDefaultsOf } from "@/features/sessions/useMovementExerciseIntake";
-import type { DistanceUnitSystem } from "@/domain/activities/distance";
+import { readableUnit, systemOfUnit, type DistanceUnit, type DistanceUnitSystem } from "@/domain/activities/distance";
 import { strings } from "@/shared/i18n";
 import { CommandCircle, FilterCommand } from "@/shared/ui/CatalogueCommands";
 import { ModalValidateAction } from "@/shared/ui/ModalHeaderActions";
@@ -1887,6 +1887,66 @@ export function FormatModelScreen({ stage: initialStage, model: chosenModel, onC
           },
           onReopen: () => setUnitPicking(true),
         };
+  /*
+   * Recette du 11/12/2026 (Hermann, autres remarques, b) : bouton d'unité au premier emplacement de la barre ; un appui court ouvre la
+   * liste des unités sur 4 boutons (m / km, ou yd / mi, du système courant, puis Répétitions et Durée). Distance admise en For time
+   * seulement (Hermann, 10/12/2026), ailleurs grisée comme une unité refusée. Appui long en Distance : système métrique ou impérial.
+   * [Barre Répétitions | Durée (§4.5, §6 quater) ; aucun bouton d'unité en Distance — remplacés.]
+   */
+  const keyboardUnitMenu = (() => {
+    const row = deathByRow ?? unitRow;
+    const movement = row === null ? undefined : movements[row];
+    if (row === null || movement === undefined) return null;
+    const distanceRow = deathByRow === null && model === "FOR_TIME" && movement.values.mode === "DISTANCE";
+    if (unitsBar === null && !distanceRow) return null;
+    const bar = strings.executionParameters.sheet.keyboardBar;
+    const profileSystem = (defaults as { readonly distanceUnitSystem?: DistanceUnitSystem } | null)?.distanceUnitSystem ?? "METRIC";
+    const unit = movement.values.distance?.unit ?? null;
+    const system: DistanceUnitSystem = distanceRow && unit !== null ? systemOfUnit(unit) : profileSystem;
+    const [small, large]: readonly [DistanceUnit, DistanceUnit] = system === "METRIC" ? ["m", "km"] : ["yd", "mi"];
+    const withUnit = (next: DistanceUnit) => {
+      const current = movements[row]!;
+      const base = current.values.mode === "DISTANCE" ? current.values : withMovementMode(current.values, "DISTANCE");
+      updateValues(row, { ...base, distance: { measurement: current.values.distance?.measurement ?? "GPS", unit: next } });
+    };
+    const pickMode = (mode: "REPETITIONS" | "DURATION") => {
+      if (unitsBar !== null) return unitsBar.onPick(mode);
+      if (!allowedModes(model, movements, row).includes(mode)) return;
+      updateValues(row, withMovementMode(movements[row]!.values, mode));
+    };
+    const allowed = unitsBar?.allowed ?? allowedModes(model, movements, row);
+    const label = distanceRow ? (unit ?? small) : unitsBar?.current === "DURATION" ? bar.duration : bar.repetitions;
+    return {
+      label,
+      accessibilityLabel: bar.unitSpoken.replace("{unit}", label),
+      // Ligne sans unité (EMOM, recette du 04/11/2026) : la liste s'ouvre d'emblée.
+      open: movement.values.mode === undefined,
+      choices: [
+        ...[small, large].map((choice) => ({
+          key: choice,
+          label: choice,
+          selected: distanceRow && unit === choice,
+          enabled: deathByRow === null && model === "FOR_TIME",
+          onPick: () => withUnit(choice),
+        })),
+        { key: "REPETITIONS", label: bar.repetitions, selected: !distanceRow && movement.values.mode === "REPETITIONS", enabled: allowed.includes("REPETITIONS"), onPick: () => pickMode("REPETITIONS") },
+        { key: "DURATION", label: bar.duration, selected: !distanceRow && movement.values.mode === "DURATION", enabled: allowed.includes("DURATION"), onPick: () => pickMode("DURATION") },
+      ],
+      ...(distanceRow
+        ? {
+            systems: (["METRIC", "IMPERIAL"] as const).map((key) => ({
+              key,
+              label: strings.executionParameters.sheet.distance.systems[key],
+              selected: system === key,
+              onSelect: () => {
+                const first = movement.values.volumes?.find((value) => value !== null && value !== undefined) ?? null;
+                withUnit(first !== null ? readableUnit(first, key) : key === "METRIC" ? "m" : "yd");
+              },
+            })),
+          }
+        : {}),
+    };
+  })();
   // Complément du 5 novembre 2026 (Hermann), §8 : « ± | Précédent | Suivant | Fermer » sur l'Incrément par tour AMRAP (incrément signé). [EMOM : incrément de
   // charge signé (Hermann, 04/11/2026) — remplacé : l'EMOM n'a plus d'incrément, §14.]
   const signRow = focusedCellKey !== null && focusedCellKey.kind === "inc" && model === "AMRAP" ? focusedCellKey.row : null;
@@ -2461,7 +2521,7 @@ export function FormatModelScreen({ stage: initialStage, model: chosenModel, onC
           Keyboard.dismiss();
         }}
         animated
-        units={unitsBar}
+        unitMenu={keyboardUnitMenu}
         sign={signBar}
       />
     ) : null;

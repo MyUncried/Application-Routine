@@ -1163,8 +1163,8 @@ function buildFormatElements(
       const sequence = forTimeInSequence(answers, movements);
       const rest = answers.restBetweenRoundsSeconds ?? 0;
       const cap = answers.timeCapSeconds ?? null;
-      const parameters = (exercise: SessionDraftExercise, values: MovementValues, count: number, role?: CircuitRole) =>
-        forTimeParameters(answers, { exercise, values }, count, role);
+      const parameters = (exercise: SessionDraftExercise, values: MovementValues, count: number, role?: CircuitRole, followedInBlock = false) =>
+        forTimeParameters(answers, { exercise, values }, count, role, followedInBlock);
       if (!several) {
         const [{ exercise, values }] = movements as [ModelMovement];
         return [
@@ -1184,15 +1184,17 @@ function buildFormatElements(
         ...movements.filter((movement) => movementRole(movement) === "TOUR"),
         ...movements.filter((movement) => movementRole(movement) === "BUY_OUT"),
       ];
-      const members = ordered.map((movement) => {
+      const members = ordered.map((movement, position) => {
         const role = movementRole(movement);
+        // Recette du 11/12/2026 (Hermann, autres remarques, a : « seule la pause du dernier tour du dernier exercice ne doit pas exister, celle du dernier tour des autres mouvements doit être active », buy-in, boucle et buy-out).
+        const followedInBlock = ordered.slice(position + 1).some((next) => movementRole(next) === role);
         // FT-4, FT-5 (14/11/2026) : en tour, autant de séries que de tours ; buy-in et buy-out, leurs propres séries. [Une seule
         // exécution pour le buy-in et le buy-out — remplacé.]
         const count = forTimeSeriesCount(answers, movement);
         // D-681 (11/12/2026) : pauses entre les séries propres à chaque tour du mouvement (`forTimeParameters`).
         // Hermann, 11/12/2026 (« Oui ») : en tour, le choix Identiques est gardé avec le mouvement (`identicalSeries`), relu à la réouverture.
         const identical: FormatSettings = role === "TOUR" && movement.values.seriesKind === "UNIFORM" ? { identicalSeries: 1 } : {};
-        return withParameters(movement.exercise, parameters(movement.exercise, movement.values, count, role), 0, withCircuitRole({ key: "FOR_TIME", settings: identical }, role));
+        return withParameters(movement.exercise, parameters(movement.exercise, movement.values, count, role, followedInBlock), 0, withCircuitRole({ key: "FOR_TIME", settings: identical }, role));
       });
       return [
         carrierCircuit(
@@ -1237,6 +1239,8 @@ export function forTimeParameters(
   movement: Pick<ModelMovement, "exercise" | "values">,
   count: number,
   role?: CircuitRole,
+  /** Un autre mouvement du même bloc (buy-in, boucle, buy-out) suit celui-ci. */
+  followedInBlock = false,
 ): ExecutionParametersInput {
   const { exercise, values } = movement;
   const loads = resizeList(values.loads ?? [], count);
@@ -1247,7 +1251,8 @@ export function forTimeParameters(
   // Hermann, 11/12/2026 : séries Identiques — chaque tour hérite de « Tour 1 » (objectif, charge, pause ; dernière série sans pause).
   const from = (at: number) => (values.seriesKind === "UNIFORM" ? 0 : at);
   const volumes = resizeList(values.volumes ?? [], count);
-  const pauseOf = (at: number) => (values.pauseOn === true && at < count - 1 ? (pauses[from(at)] ?? 0) : 0);
+  // Recette du 11/12/2026 (Hermann, autres remarques, a : « seule la pause du dernier tour du dernier exercice ne doit pas exister, celle du dernier tour des autres mouvements doit être active », buy-in, boucle et buy-out) : la pause du dernier tour est gardée quand un autre mouvement du bloc suit. [Dernière série toujours sans pause — remplacé.]
+  const pauseOf = (at: number) => (values.pauseOn === true && (at < count - 1 || followedInBlock) ? (pauses[from(at)] ?? 0) : 0);
   const rows = volumes.map((_, at) => ({
     target: target(volumes[from(at)] ?? null),
     pauseSeconds: pauseOf(at),

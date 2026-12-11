@@ -126,8 +126,9 @@ export function forTimeValuesOf(parameters: ExecutionParametersInput, format?: E
     seriesKind: identical ? "UNIFORM" : parameters.series.kind,
     // D-681 (Hermann, 11/12/2026) : une pause par tour, jamais dans la dernière colonne ; une pause saisie vaut « Avec ».
     // [Pause du mouvement lue dans sa première série (D-680 (2)) — remplacée.]
-    pauses: rows.map((row, at) => (at < rows.length - 1 && row.pauseSeconds > 0 ? row.pauseSeconds : null)),
-    ...(rows.some((row, at) => at < rows.length - 1 && row.pauseSeconds > 0) ? { pauseOn: true as const } : {}),
+    // Recette du 11/12/2026 (Hermann, autres remarques, a : « seule la pause du dernier tour du dernier exercice ne doit pas exister, celle du dernier tour des autres mouvements doit être active », buy-in, boucle et buy-out) : la pause du dernier tour se relit aussi (écrite seulement quand un autre mouvement du bloc suit).
+    pauses: rows.map((row) => (row.pauseSeconds > 0 ? row.pauseSeconds : null)),
+    ...(rows.some((row) => row.pauseSeconds > 0) ? { pauseOn: true as const } : {}),
     // Hermann, 10/12/2026 (« Ajoute la distance au Mode ») : unité et mesure d'un mouvement en Distance.
     ...(parameters.mode === "DISTANCE" && parameters.distance !== undefined ? { distance: parameters.distance } : {}),
     ...(parameters.loadEnabled === true ? { loadOn: true as const } : {}),

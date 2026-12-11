@@ -172,6 +172,19 @@ describe("For time — pause entre les séries par tour (D-681, Hermann, 11/12/2
     expect(pausesOf(state, "b", () => ({ pauseOn: false, pauses: [30, 45, null] }))).toEqual([0, 0, 0]);
   });
 
+  // Recette du 11/12/2026 (Hermann, autres remarques, a : « seule la pause du dernier tour du dernier exercice ne doit pas exister, celle du
+  // dernier tour des autres mouvements doit être active ») : « a », suivi de « b » dans la boucle, garde la pause de son dernier tour ;
+  // « b », dernier de la boucle, jamais ; relue à la réouverture.
+  it("pause du dernier tour : gardée pour un mouvement suivi d'un autre du bloc, jamais pour le dernier ; relue", () => {
+    const state = stateOf([[12, 0], [12, 0], [12, 0]]);
+    expect(pausesOf(state, "a", () => ({ pauseOn: true, pauses: [30, 45, 99] }))).toEqual([30, 45, 99]);
+    expect(pausesOf(state, "b", () => ({ pauseOn: true, pauses: [30, 45, 99] }))).toEqual([30, 45, 0]);
+    const movements = state.movements.map((movement) => (movement.exercise.id === "a" ? { ...movement, values: { ...movement.values, pauseOn: true as const, pauses: [30, 45, 99] } } : movement));
+    const built = buildModelElements("FOR_TIME", state.answers, movements, () => "x")[0]!;
+    if (built.kind !== "CIRCUIT") throw new Error("circuit attendu");
+    expect(modelStateOfCircuit("FOR_TIME", built.circuit).movements.find((movement) => movement.exercise.id === "a")!.values.pauses).toEqual([30, 45, 99]);
+  });
+
   it("séries Identiques : chaque tour hérite de « Tour 1 » — objectif et pause (Hermann, 11/12/2026)", () => {
     const state = stateOf([[12, 60], [15, 90], [9, 0]]);
     const movements = state.movements.map((movement) => (movement.exercise.id === "b" ? { ...movement, values: { ...movement.values, seriesKind: "UNIFORM" as const } } : movement));

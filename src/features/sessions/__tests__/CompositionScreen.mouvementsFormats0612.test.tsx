@@ -346,7 +346,7 @@ describe("For time — pause entre les séries par tour (D-681, Hermann, 11/12/2
     expect(screen.queryByTestId("format-for-time-0-pause-title", hidden)).toBeNull();
     expect(screen.queryByTestId("format-for-time-pause-rule", hidden)).toBeNull();
   });
-  it("Sans par défaut : ni titre « Pause » ni pause ; Avec : titre une fois, une pause par tour sauf la dernière, « — » à saisir", async () => {
+  it("Sans par défaut : ni titre « Pause » ni pause ; Avec : titre une fois, une pause par tour (dernière comprise, un autre mouvement suit), « — » à saisir", async () => {
     await openFormat("FOR_TIME");
     fireEvent.press(screen.queryAllByTestId(/-name-open$/, hidden)[0]!);
     await act(async () => undefined);
@@ -358,7 +358,9 @@ describe("For time — pause entre les séries par tour (D-681, Hermann, 11/12/2
     expect(screen.getAllByTestId("format-for-time-0-pause-title", hidden)).toHaveLength(1);
     expect(screen.getByTestId("format-for-time-0-0-pause", hidden).props.value).toBe("");
     expect(screen.getByTestId("format-for-time-0-1-pause", hidden)).toBeTruthy();
-    expect(screen.queryByTestId("format-for-time-0-2-pause", hidden)).toBeNull();
+    // Recette du 11/12/2026 (Hermann, autres remarques, a : « celle du dernier tour des autres mouvements doit être active ») : « m1 »,
+    // suivi de « m2 » dans la boucle, a une pause au dernier tour. [Aucune pause dans la dernière colonne — remplacé.]
+    expect(screen.getByTestId("format-for-time-0-2-pause", hidden)).toBeTruthy();
     // Valeurs propres à chaque tour (Variables).
     await act(async () => {
       fireEvent(screen.getByTestId("format-for-time-0-0-pause", hidden), "focus");
