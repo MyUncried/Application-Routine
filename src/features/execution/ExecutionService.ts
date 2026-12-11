@@ -354,6 +354,27 @@ export class ExecutionService {
     });
   }
 
+  /**
+   * D-683, Hermann 11/12/2026 (« Synthèse : suppression d'une exécution ») : depuis l'écran de synthèse, « Supprimer » efface l'Exécution terminée — rien n'est enregistré (ni historique, ni
+   * statistiques, ni valeurs de référence) et la Séance reste « à faire » (lien à l'occurrence retiré). Mêmes tables que
+   * `discardBeforeStart`. Renvoie `false` sans rien faire si aucune Exécution terminée n'est affichée.
+   */
+  discardFinished(): Promise<boolean> {
+    return this.enqueue(async () => {
+      const active = this.active;
+      if (active === null || active.state.status !== "FINISHED") return false;
+      await this.deps.repository.discard(active.executionId);
+      this.clearWakeup();
+      this.pending = null;
+      this.ahead = null;
+      this.lastSignalCheckMs = null;
+      this.deps.onCancelScheduled?.();
+      this.active = null;
+      this.notify();
+      return true;
+    });
+  }
+
   // —————————————————————————————————————————— reprise après interruption du processus
 
   async findRecovery(): Promise<RecoveryCandidate | null> {

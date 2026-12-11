@@ -1,0 +1,115 @@
+diff --git "a/docs/Specifications-fonctionnelles/13 \342\200\223 Contrats d\342\200\231\303\251cran.md" "b/docs/Specifications-fonctionnelles/13 \342\200\223 Contrats d\342\200\231\303\251cran.md"
+index 5ade89136..7c001409d 100644
+--- "a/docs/Specifications-fonctionnelles/13 \342\200\223 Contrats d\342\200\231\303\251cran.md"	
++++ "b/docs/Specifications-fonctionnelles/13 \342\200\223 Contrats d\342\200\231\303\251cran.md"	
+@@ -4697,6 +4697,8 @@ Nom/durée/résultats = dynamiques ; options Ressenti = statiques ; commentaire
+ 
+ Shell Summary ; résumé Execution ; choix Ressenti ; Commentaire ; CTA Enregistrer.
+ 
++[11/12/2026, D-636 : icône corbeille en haut à droite de la fenêtre ; confirmation par l'alerte native « Supprimer cette exécution ? Rien ne sera enregistré. » ; supprimer n'enregistre rien et ne marque pas la Séance comme exécutée ; pas de croix de fermeture, seules sorties : Enregistrer et Supprimer (balayage et retour système désactivés).]
++
+ #### 8. Éléments obligatoires
+ 
+ Nom Exercice, statut, durée réalisée, trois options de Ressenti, indication obligatoire, Commentaire facultatif limité 200 caractères, Enregistrer. Pas de Tours/Cycles ni de Relancer.
+@@ -4889,6 +4891,8 @@ Nom/date/nombres dynamiques ; labels Enregistrer/Commentaire statiques ; 12/12 e
+ 
+ Nom/statut → durée et bilan → question de Ressenti et cinq niveaux [27/11/2026, D-614 : remplace « trois choix »] → Commentaire → Enregistrer.
+ 
++[11/12/2026, D-636 : icône corbeille en haut à droite de la fenêtre ; confirmation par l'alerte native « Supprimer cette exécution ? Rien ne sera enregistré. » ; supprimer n'enregistre rien et ne marque pas la Séance comme exécutée ; pas de croix de fermeture, seules sorties : Enregistrer et Supprimer (balayage et retour système désactivés).]
++
+ #### 8. Éléments obligatoires
+ 
+ Ressenti obligatoire, Commentaire facultatif≤200, Enregistrer désactivé sans Ressenti ; pas de Tours/Cycles ni détail des Exercices sur cet écran.
+diff --git "a/docs/Specifications-fonctionnelles/13 \342\200\223 Contrats d\342\200\231\303\251cran.md" "b/docs/Specifications-fonctionnelles/13 \342\200\223 Contrats d\342\200\231\303\251cran.md"
+index 7c001409d..80312d0ba 100644
+--- "a/docs/Specifications-fonctionnelles/13 \342\200\223 Contrats d\342\200\231\303\251cran.md"	
++++ "b/docs/Specifications-fonctionnelles/13 \342\200\223 Contrats d\342\200\231\303\251cran.md"	
+@@ -565,7 +565,7 @@ L’inventaire ci-dessous suit les frames `P-` de la page Figma `Prototype MVP`
+ | [`1992:8132`](https://www.figma.com/design/G6RY5Ebhgwb4AHIOYDwwvg?node-id=1992-8132) | Exécution d'une séance — Démarrée | `CE-EXEC-SESSION-01` | — |
+ | [`4968:8188`](https://www.figma.com/design/G6RY5Ebhgwb4AHIOYDwwvg?node-id=4968-8188) | Exécution d'un exercice — Démarrée | `CE-T03-10` | — |
+ | [`1992:8718`](https://www.figma.com/design/G6RY5Ebhgwb4AHIOYDwwvg?node-id=1992-8718) | Synthèse de séance — Terminée —  Évaluation initiale | `CE-UI-08` | D-613 — présentation de l'écran « Avant la séance » : un seul cadre vert en trois zones séparées par un trait fin (statut, données enregistrées, feedback), symbole à cheval sur le bord haut (synthèse en deux colonnes, valeurs saisies — répétitions modifiables, durées non modifiables, en colonnes par tour ou série —, ressenti, douleur, commentaire avec bouton photo) sur l'écran d'exécution voilé ; Enregistrer hors cadre, « Bouton primaire » désactivé du Design system (354 × 48) sans ressenti ; symbole identique à « Complétée » de l'Agenda |
+-| [`4968:8055`](https://www.figma.com/design/G6RY5Ebhgwb4AHIOYDwwvg?node-id=4968-8055) | Synthèse d'exécution — Exercice Terminé —  Évaluation initiale | `CE-T03-14` | — |
++| [`4968:8055`](https://www.figma.com/design/G6RY5Ebhgwb4AHIOYDwwvg?node-id=4968-8055) | Synthèse d'exécution — Exercice Terminé —  Évaluation initiale | `CE-T03-14` | [Écran supprimé le 11/12/2026 : ancienne version. La règle de suppression d'exécution (D-636) s'applique à la Synthèse d'Exécution directe sans écran dédié.] |
+ | [`1992:8843`](https://www.figma.com/design/G6RY5Ebhgwb4AHIOYDwwvg?node-id=1992-8843) | Suivi — Séances — Liste condensée [écran supprimé le 20/11/2026 : historique présenté dans l’Agenda] | `CE-T03-15` | — |
+ | [`1992:9910`](https://www.figma.com/design/G6RY5Ebhgwb4AHIOYDwwvg?node-id=1992-9910) | Catalogue des séances — Liste par défaut | `CE-T03-01` | — |
+ | [`1992:10014`](https://www.figma.com/design/G6RY5Ebhgwb4AHIOYDwwvg?node-id=1992-10014) | Catalogue des séances — Séance déployée | `CE-T03-01` | — |
+@@ -4663,7 +4663,7 @@ Règles métier, validations et points ouverts : [spécification du 08/10](08%20
+ 
+ #### 1. Identification
+ 
+-Synthèse ACTIVITY : 4968:8055 (initial),4968:8105 (Ressenti sélectionné). Pour SESSION voir CE-UI-08 ; ne pas utiliser les frames Séance comme seule preuve directe.
++[11/12/2026 : les écrans 4968:8055 et 4968:8105 ont été supprimés (anciennes versions) ; la Synthèse d'Exécution directe n'a plus d'écran Figma dédié, le contrat ci-dessous reste applicable.] Synthèse ACTIVITY : 4968:8055 (initial),4968:8105 (Ressenti sélectionné). Pour SESSION voir CE-UI-08 ; ne pas utiliser les frames Séance comme seule preuve directe.
+ 
+ Règles applicables : RM-062, RM-078, RM-079, RM-101, RM-102, RM-103, RM-235, RM-236 (rattachement documentaire : règle citée, règle citant ce contrat, ou même condition et même résultat énoncés ; preuves dans l’annexe « Matrice de traçabilité »)
+ 
+diff --git a/docs/DSF-SYNTHESE-SUPPRESSION-EXECUTION-2026-12-11.md b/docs/DSF-SYNTHESE-SUPPRESSION-EXECUTION-2026-12-11.md
+new file mode 100644
+index 000000000..f01ad949d
+--- /dev/null
++++ b/docs/DSF-SYNTHESE-SUPPRESSION-EXECUTION-2026-12-11.md
+@@ -0,0 +1,27 @@
++# DSF — Synthèse : suppression d'une exécution
++
++Date : 11/12/2026 — décision D-636 (registre, ch07 ; numéro provisoire, renuméroté à la fusion). Écrans Figma : les cinq « Synthèse de séance » (Terminée — Évaluation initiale ; Partielle ; Arrêtée ; Terminée — Valeurs par série ; Terminée — AMRAP — Proposition valeurs à vérifier). Rendu non vérifié visuellement (contrôle géométrique seul).
++
++## 1. Règle fonctionnelle
++
++Depuis l'écran de synthèse d'une exécution (Séance terminée, partielle ou arrêtée ; exercice lancé seul), l'utilisateur peut **supprimer l'exécution** :
++- rien n'est enregistré : ni historique, ni statistiques, ni valeurs de référence pour la prochaine exécution ;
++- la Séance n'est pas marquée comme exécutée : elle reste « à faire » ;
++- aucune donnée dérivée ne subsiste.
++
++## 2. Présentation
++
++- Icône corbeille en haut à droite de la fenêtre de synthèse (dans le cadre), traits fins blancs de 1,25 px, 24 × 24, centrée dans un fond circulaire de 40 px.
++- Fond circulaire : blanc à 20 % d'opacité sur le cadre coloré de la Séance ; sur un cadre clair, gris foncé (≈ 85 %).
++- Marges de 16 px en haut et à droite, mesurées sur le cercle.
++- Pas sur le bouton « Enregistrer » (risque de toucher accidentel).
++
++## 3. Confirmation et sorties
++
++- Confirmation par l'alerte native du système (aucune modale de l'application) : « Supprimer cette exécution ? Rien ne sera enregistré. » ; actions « Annuler » et « Supprimer » (rouge). Cas standard iOS, non dessiné.
++- La fenêtre n'a pas de croix de fermeture : les seules sorties sont « Enregistrer » et « Supprimer ». Le balayage vers le bas et le retour système sont désactivés.
++- Après suppression : retour au contexte appelant (même destination qu'après Enregistrer), la Séance restant « à faire ».
++
++## 4. Écrans
++
++Les deux anciens écrans « Synthèse d'exécution » ont été supprimés le 11/12/2026 ; la règle s'applique à la Synthèse d'Exécution directe sans écran dédié (contrat CE-T03-14).
+diff --git a/docs/INDEX.md b/docs/INDEX.md
+index 8d171c23a..81d880344 100644
+--- a/docs/INDEX.md
++++ b/docs/INDEX.md
+@@ -142,6 +142,7 @@ Les relations actives vers le mouvement doivent rester intègres, depuis les dé
+ - [PHC-20261026 — phases cycliques, compatibilité Répétitions/échec, cible de série indépendante](KODJO-Phases-Guidage-Cyclique-2026-10-26.md) : clarification normative du 26/10/2026 ; remplace les règles contraires antérieures.
+ 
+ - [Navigation : audit des 62 écrans, contrats et dix assets — 27/10/2026](DSF-NAVIGATION-CINQ-DESTINATIONS-2026-10-27.md).
++- [Synthèse : suppression d'une exécution — 11/12/2026](DSF-SYNTHESE-SUPPRESSION-EXECUTION-2026-12-11.md).
+ 
+ - [Carte et catalogue des séances — spécification du 27/10/2026](KODJO-Spec-Carte-et-catalogue-seances-2026-10-27.md).
+ - [Catalogue des séances — douze écrans, composants, tokens et écarts](DSF-CATALOGUE-SEANCES-2026-10-27.md).
+diff --git "a/docs/Specifications-fonctionnelles/06 \342\200\223 Ecrans et navigation de la V1.md" "b/docs/Specifications-fonctionnelles/06 \342\200\223 Ecrans et navigation de la V1.md"
+index 6dc7e45ab..f24af3dbb 100644
+--- "a/docs/Specifications-fonctionnelles/06 \342\200\223 Ecrans et navigation de la V1.md"	
++++ "b/docs/Specifications-fonctionnelles/06 \342\200\223 Ecrans et navigation de la V1.md"	
+@@ -1601,6 +1601,8 @@ Variantes partielles illustrées ci-dessous, couvertes par CE-UI-08 :
+ 
+ `Enregistrer` enregistre le ressenti et le Commentaire puis ouvre le `Suivi`.
+ 
++[11/12/2026, D-636 : une icône corbeille (cercle de 40 px, trait blanc) en haut à droite de la fenêtre permet de supprimer l'exécution après une alerte native de confirmation ; rien n'est enregistré et la Séance reste « à faire ». Seules sorties : Enregistrer et Supprimer. Voir [DSF Suppression d'une exécution](../DSF-SYNTHESE-SUPPRESSION-EXECUTION-2026-12-11.md).]
++
+ Aucune action `Relancer la séance` n’est prévue dans le MVP.
+ 
+ #### Vues principales et états intégrés
+diff --git "a/docs/Specifications-fonctionnelles/10 \342\200\223 Processus m\303\251tier et r\303\250gles m\303\251tier transverses.md" "b/docs/Specifications-fonctionnelles/10 \342\200\223 Processus m\303\251tier et r\303\250gles m\303\251tier transverses.md"
+index 3f62020ed..0a15d8cda 100644
+--- "a/docs/Specifications-fonctionnelles/10 \342\200\223 Processus m\303\251tier et r\303\250gles m\303\251tier transverses.md"	
++++ "b/docs/Specifications-fonctionnelles/10 \342\200\223 Processus m\303\251tier et r\303\250gles m\303\251tier transverses.md"	
+@@ -2206,7 +2206,7 @@ Le préfixe s'accorde à l'unité : « **toutes les** 2 semaines », « **tous l
+ 
+ | ID | Règle |
+ | --- | --- |
+-| RM-078 | Le Ressenti est obligatoire lorsque l’écran de Synthèse est présenté. Il peut être absent après une interruption technique sans passage par la Synthèse. |
++| RM-078 | Le Ressenti est obligatoire lorsque l’écran de Synthèse est présenté. Il peut être absent après une interruption technique sans passage par la Synthèse. [11/12/2026, D-636 : l'exécution peut aussi être supprimée depuis la Synthèse (alerte native de confirmation) ; rien n'est enregistré, la Séance n'est pas marquée comme exécutée, aucune donnée dérivée ne subsiste ; seules sorties : Enregistrer et Supprimer.] |
+ | RM-079 | Le Commentaire de Synthèse est facultatif et limité à 200 caractères. |
+ | RM-080 | `Enregistrer` reste désactivé tant qu’aucun Ressenti n’est sélectionné, puis enregistre la Synthèse et ouvre le Suivi. |
+ | RM-081 | La cible Formats ajoute l’achèvement fonctionnel incomplet du Death by avec motif/résultat distincts ; son mapping physique reste à qualifier ; sa représentation sera définie dans le chantier Suivi (D-381, D-365). Le Suivi conserve les Exécutions `Terminées`, `Partielles` et `Interrompues`. |
