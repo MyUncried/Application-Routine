@@ -3,7 +3,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { Pressable, ScrollView, StyleSheet, Switch, Text, TextInput, View } from "react-native";
 import { GestureHandlerRootView } from "react-native-gesture-handler";
 
-import { formatLocalDate, type LocalDate, type Routine } from "@/domain/planning/Routine";
+import { formatLocalDate, type Routine } from "@/domain/planning/Routine";
 import {
   draftFromProgram,
   duplicateProgramDraft,
@@ -42,6 +42,7 @@ import {
   type PeriodDuration,
   type PeriodMode,
 } from "./programPeriod";
+import { OutsidePeriodDialog } from "./OutsidePeriodDialog";
 import { formatDayMonthYear, routineProgramFrame, routineProgramLine } from "./programPresentation";
 import { requestProgramSheet, type AttachedRoutine } from "./programSheetRelay";
 import { useProgramService } from "./ProgramServiceContext";
@@ -82,8 +83,11 @@ const DURATION_COUNTS = Array.from({ length: DURATION_MAX - DURATION_MIN + 1 }, 
 const DEFAULT_DURATION: PeriodDuration = { unit: "DAY", count: DURATION_MIN };
 const tp = strings.programs.period;
 
-/** D-543 : raccourcissement confirmé (« N créneaux seront supprimés »), appliqué à la coche. */
-type Shortening = { readonly count: number; readonly routineIds: readonly string[]; readonly previousEnd: LocalDate; readonly nextEnd: LocalDate };
+/**
+ * Lot 2 (D-635 ; O1, A-E3) : créneaux à venir que la coche retirera. Période raccourcie : « N créneaux seront supprimés » (D-543,
+ * O1) ; sinon, créneaux déjà hors période (A-E3) : « Ajuster les dates » / « Annuler ». [D-543 : fin avancée seulement — remplacé.]
+ */
+type Shortening = { readonly count: number; readonly shortened: boolean };
 
 type Params = { readonly programId?: string; readonly duplicateOf?: string };
 type DateField = "START" | "END";
@@ -249,15 +253,18 @@ export function ProgramSheetScreen({ params }: { readonly params: Params }) {
   };
 
   /**
-   * D-543 (« Raccourcir la période : si des créneaux d'une planification dépassent la nouvelle fin, confirmation « N créneaux
-   * seront supprimés » ») : la coche compte d'abord les créneaux à venir des routines du programme entre la nouvelle fin et
-   * l'ancienne ; s'il y en a, la confirmation s'ouvre ; « Confirmer » enregistre et les supprime, « Annuler » n'enregistre rien.
+   * D-543 / lot 2 (D-635 ; B10, B11, O1, A-E3) : la coche compte d'abord les créneaux à venir des routines du programme qui
+   * sortiraient de la période, bornes liées suivies ; s'il y en a, la confirmation s'ouvre ; « Confirmer » (ou « Ajuster les
+   * dates ») enregistre et les retire, « Annuler » n'enregistre rien. Une routine rattachée dans la modale n'est comptée que si
+   * la période a changé depuis son « Ajuster les dates ».
    */
   const save = () => {
     if (!canSave || savingRef.current) return;
-    const previousEnd = stored?.endDate ?? null;
-    const nextEnd = draft.endDate;
+    const before = stored === null ? null : { start: stored.startDate, end: stored.endDate };
+    const startDate = draft.startDate;
+    const endDate = draft.endDate;
     const kept = routines.filter((routine) => !detaching.has(routine.id)).map((routine) => routine.id);
+    const reconfirmed = attaching.filter((item) => item.period.start !== startDate || item.period.end !== endDate).map((item) => item.routine.id);
     // Lot 1 des programmes (T3, R3-03) : empreinte des faits lus par la projection, prise avant toute confirmation ; relue sous verrou
     // à l'enregistrement.
     const concerned = [...kept, ...detaching, ...attaching.map((item) => item.routine.id)];
@@ -267,15 +274,15 @@ export function ProgramSheetScreen({ params }: { readonly params: Params }) {
       .editFingerprint(stored?.id ?? null, concerned)
       .then(async (fingerprint) => {
         fingerprintRef.current = { value: fingerprint, routineIds: concerned };
-        if (previousEnd === null || nextEnd === null || nextEnd >= previousEnd || kept.length === 0) return 0;
-        return programs.shortenedSlotCount(kept, previousEnd, nextEnd);
+        if (startDate === null || endDate === null) return { count: 0, shortened: false };
+        return programs.periodAdjustment([...kept, ...reconfirmed], before, { start: startDate, end: endDate });
       })
       .then(
-      (count) => {
+      (adjustment) => {
         savingRef.current = false;
         setSaving(false);
-        if (count > 0 && previousEnd !== null && nextEnd !== null) setShortening({ count, routineIds: kept, previousEnd, nextEnd });
-        else commit(null);
+        if (adjustment.count > 0) setShortening(adjustment);
+        else commit();
       },
       () => {
         savingRef.current = false;
@@ -285,12 +292,12 @@ export function ProgramSheetScreen({ params }: { readonly params: Params }) {
     );
   };
 
-  const commit = (shorten: Shortening | null) => {
+  const commit = () => {
     if (savingRef.current) return;
     savingRef.current = true;
     setSaving(true);
     setSaveFailed(false);
-    // Lot 1 des programmes (T3) : programme, rattachements et créneaux d'une période raccourcie en une seule transaction. Empreinte
+    // Lot 1 des programmes (T3) : programme, rattachements et créneaux hors période (lot 2) en une seule transaction. Empreinte
     // divergente (une occurrence a commencé entre-temps, par exemple) : rien n'est écrit, message d'échec existant ; la coche suivante
     // refait la projection et les confirmations.
     programs
@@ -298,8 +305,8 @@ export function ProgramSheetScreen({ params }: { readonly params: Params }) {
         programId: stored?.id ?? null,
         draft,
         detach: [...detaching],
-        attach: attaching.map((item) => ({ routineId: item.routine.id, removeOutside: item.removeOutside })),
-        shorten: shorten === null ? null : { routineIds: shorten.routineIds, previousEnd: shorten.previousEnd, nextEnd: shorten.nextEnd },
+        attach: attaching.map((item) => item.routine.id),
+        adjust: true,
         fingerprint: fingerprintRef.current,
       })
       .then((result) => {
@@ -712,7 +719,19 @@ export function ProgramSheetScreen({ params }: { readonly params: Params }) {
         }
         testID="program-period-count-popover"
       />
-      {shortening !== null ? (
+      {shortening !== null && !shortening.shortened ? (
+        <OutsidePeriodDialog
+          count={shortening.count}
+          context="JOURNAL"
+          onAdjust={() => {
+            setShortening(null);
+            commit();
+          }}
+          onCancel={() => setShortening(null)}
+          testIDPrefix="program-outside"
+        />
+      ) : null}
+      {shortening !== null && shortening.shortened ? (
         <DecisionDialog
           title={shortening.count === 1 ? tp.shortenedOne : fillTemplate(tp.shortenedMany, { count: String(shortening.count) })}
           titleStyle={{ ...type.modalTitle, color: colors.dialogTitleText }}
@@ -725,9 +744,8 @@ export function ProgramSheetScreen({ params }: { readonly params: Params }) {
           confirmBordered={false}
           onCancel={() => setShortening(null)}
           onConfirm={() => {
-            const confirmed = shortening;
             setShortening(null);
-            commit(confirmed);
+            commit();
           }}
           testIDPrefix="program-shortened"
         />

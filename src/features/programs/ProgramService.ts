@@ -1,4 +1,4 @@
-import { addDays, formatLocalDate, type LocalDate, type Routine } from "@/domain/planning/Routine";
+import { formatLocalDate, type LocalDate, type Routine } from "@/domain/planning/Routine";
 import {
   programStatus,
   validateProgramDraft,
@@ -11,7 +11,7 @@ import type { ProgramRepository } from "@/domain/programs/ProgramRepository";
 import { initialCalendarSetting, type CalendarVersion } from "@/domain/programs/ProgramStructure";
 import { ProgramEditConflictError, type ProgramTransaction } from "@/domain/programs/ProgramTransaction";
 import { FEEDBACK_COMMENT_MAX, FEEDBACK_FEELINGS, type ExecutionFeedback, type ExecutionFeedbackRepository } from "@/domain/feedback/ExecutionFeedbackRepository";
-import type { PlanningService } from "@/features/planning/PlanningService";
+import type { PlanningService, ProgramPeriodBounds } from "@/features/planning/PlanningService";
 import type { RoutineFilterChoice } from "@/features/planning/RoutineFilterSheet";
 
 /**
@@ -31,18 +31,31 @@ export type SaveProgramResult =
   | { readonly status: "CONFLICT" };
 
 /**
- * Lot 1 des programmes (T3) : édition validée par la coche de la modale — champs du programme, rattachements et détachements,
- * suppression confirmée des créneaux d'une période raccourcie (D-543). `fingerprint` : empreinte prise à la projection, avant
- * les confirmations (`editFingerprint`), avec les routines sur lesquelles elle porte ; `null` : aucune projection (création).
+ * Lot 1 des programmes (T3) : édition validée par la coche de la modale — champs du programme, rattachements et détachements.
+ * `fingerprint` : empreinte prise à la projection, avant les confirmations (`editFingerprint`), avec les routines sur lesquelles
+ * elle porte ; `null` : aucune projection (création).
+ *
+ * Lot 2 (D-635, bornage strict) : les routines rattachées (`attach`) ont reçu « Ajuster les dates » ; à l'enregistrement, toutes
+ * les routines du programme suivent ses bornes liées, puis leurs créneaux à venir hors de la période sont retirés — décompte
+ * confirmé à l'écran avant l'appel (`periodAdjustment` ; O1, A-E3). [Lot 1 : `removeOutside` par routine (D-566 « Garder dans le
+ * calendrier ») et `shorten` (D-543, créneaux entre la nouvelle et l'ancienne fin) — remplacés.]
  */
 export type ProgramEdit = {
   readonly programId: string | null;
   readonly draft: ProgramDraft;
   readonly detach: readonly string[];
-  readonly attach: readonly { readonly routineId: string; readonly removeOutside: boolean }[];
-  readonly shorten: { readonly routineIds: readonly string[]; readonly previousEnd: LocalDate; readonly nextEnd: LocalDate } | null;
+  readonly attach: readonly string[];
+  /** Retrait confirmé des créneaux à venir hors période ; `false` (enregistrement sans confirmation) : bornes liées suivies seulement. */
+  readonly adjust: boolean;
   readonly fingerprint: { readonly value: string; readonly routineIds: readonly string[] } | null;
 };
+
+/**
+ * Lot 2 (D-635 ; B05, B10, B11, O1, A-E3) : créneaux à venir que l'enregistrement retirera, une fois les bornes liées suivies.
+ * `shortened` : la période perd des jours (début retardé ou fin avancée) — confirmation « N créneaux seront supprimés » (D-543,
+ * O1) ; sinon, des créneaux déjà hors période (routines qui débordaient avant le bornage strict, A-E3) — « Ajuster les dates ».
+ */
+export type PeriodAdjustment = { readonly count: number; readonly shortened: boolean };
 
 export type ProgramEditResult = Exclude<SaveProgramResult, { readonly status: "SAVED" }> | { readonly status: "SAVED"; readonly program: Program; readonly removed: number };
 
@@ -70,7 +83,10 @@ export type ProgramDeletionPlan = {
 export type ProgramDeletionMode = "WITH_ROUTINES" | "KEEP_ROUTINES";
 
 /** Feuille « Rattacher » : choix du filtre des routines, avec les créneaux à venir dans la période et hors de celle-ci (D-566). */
-export type AttachChoice = RoutineFilterChoice & { readonly period: { readonly inside: number; readonly outside: number } };
+export type AttachChoice = RoutineFilterChoice & {
+  /** Lot 2 (D-635, B04) : `before` — créneaux à venir avant le début, compris dans `outside`. */
+  readonly period: { readonly inside: number; readonly outside: number; readonly before: number };
+};
 
 /** Profil › Confidentialité (D-551) : état déduit des programmes. */
 export type PainTrackingState =
@@ -155,12 +171,12 @@ export class ProgramService {
   }
 
   async createProgram(draft: ProgramDraft): Promise<SaveProgramResult> {
-    const result = await this.commitEdit({ programId: null, draft, detach: [], attach: [], shorten: null, fingerprint: null });
+    const result = await this.commitEdit({ programId: null, draft, detach: [], attach: [], adjust: false, fingerprint: null });
     return result.status === "SAVED" ? { status: "SAVED", program: result.program } : result;
   }
 
   async updateProgram(programId: string, draft: ProgramDraft): Promise<SaveProgramResult> {
-    const result = await this.commitEdit({ programId, draft, detach: [], attach: [], shorten: null, fingerprint: null });
+    const result = await this.commitEdit({ programId, draft, detach: [], attach: [], adjust: false, fingerprint: null });
     return result.status === "SAVED" ? { status: "SAVED", program: result.program } : result;
   }
 
@@ -227,15 +243,17 @@ export class ProgramService {
         };
         await programs.saveWithCalendar(program, nextVersions);
         let removed = 0;
-        for (const routineId of edit.detach) await programs.setRoutineProgram(routineId, null);
-        for (const { routineId, removeOutside } of edit.attach) {
-          await programs.setRoutineProgram(routineId, program.id);
-          // D-566 « Supprimer » : routine raccourcie quand c'est possible, pour qu'une extension ultérieure recrée les créneaux (d6, 23/11).
-          if (removeOutside) removed += await planning.removeOutsidePeriod(routineId, program.startDate, program.endDate);
-        }
-        const shorten = edit.shorten;
-        if (shorten !== null && shorten.nextEnd < shorten.previousEnd) {
-          for (const routineId of shorten.routineIds) removed += await planning.removeUpcomingSlots(routineId, (date) => date > shorten.nextEnd && date <= shorten.previousEnd);
+        const attached = new Set(edit.attach);
+        for (const routineId of edit.detach) if (!attached.has(routineId)) await programs.setRoutineProgram(routineId, null);
+        for (const routineId of edit.attach) await programs.setRoutineProgram(routineId, program.id);
+        // Lot 2 (D-635) : bornes liées suivies (B09, B12), puis créneaux à venir hors période retirés (« Ajuster les dates », B05,
+        // B10, B11, A-E3) ; passé et occurrences commencées intacts (B17, B18). Les routines rattachées ici ont déjà leurs dates.
+        const before = stored === null ? null : { start: stored.startDate, end: stored.endDate };
+        const after = { start: program.startDate, end: program.endDate };
+        const members = (await planning.listRoutines()).filter((routine) => routine.programId === program.id);
+        for (const routine of members) {
+          if (before !== null && !attached.has(routine.id)) await planning.followProgramPeriod(routine.id, before, after);
+          if (edit.adjust) removed += await planning.removeOutsidePeriod(routine.id, after.start, after.end);
         }
         return { program, removed };
       });
@@ -294,52 +312,25 @@ export class ProgramService {
       period.start,
       period.end,
     );
-    return choices.map((choice) => ({ ...choice, period: counts.get(choice.routine.id) ?? { inside: 0, outside: 0 } }));
+    return choices.map((choice) => ({ ...choice, period: counts.get(choice.routine.id) ?? { inside: 0, outside: 0, before: 0 } }));
   }
 
   /**
-   * Coche de la modale du programme (recette du 23/11/2026, p4-croix — Hermann : « La croix doit tout annuler ») : les retraits et
-   * rattachements faits dans la modale ne sont écrits qu'ici. D-566 : `removeOutside` — « Supprimer » choisi au rattachement, les
-   * créneaux à venir hors de la période sont retirés ; sinon (« Garder dans le calendrier ») ils restent, hors programme.
+   * Lot 2 (D-635 ; O1, A-E3) : décompte de la confirmation avant l'enregistrement. `routineIds` : routines du programme après la
+   * modale (conservées et rattachées) ; `before` : période enregistrée (`null` en création). Les bornes liées sont d'abord
+   * suivies (`PlanningService.followedRoutines`), puis les créneaux à venir hors de `after` sont comptés
+   * (`PlanningService.periodSlotCountsFor`, aucune règle d'occurrence réécrite). [D-543 `shortenedSlotCount` : créneaux entre la
+   * nouvelle et l'ancienne fin seulement — remplacé ; `applyRoutineChanges` et `removeShortenedSlots` : remplacés par `commitEdit`.]
    */
-  async applyRoutineChanges(
-    program: Program,
-    changes: { readonly detach: readonly string[]; readonly attach: readonly { readonly routineId: string; readonly removeOutside: boolean }[] },
-  ): Promise<number> {
-    let removed = 0;
-    for (const routineId of changes.detach) await this.deps.repository.setRoutineProgram(routineId, null);
-    for (const { routineId, removeOutside } of changes.attach) {
-      await this.deps.repository.setRoutineProgram(routineId, program.id);
-      // D-566 « Supprimer » : routine raccourcie quand c'est possible, pour qu'une extension ultérieure recrée les créneaux (d6, 23/11).
-      if (removeOutside) removed += await this.deps.planning.removeOutsidePeriod(routineId, program.startDate, program.endDate);
-    }
-    // Lot 1 (plan directeur, lot 1 « Services ») : les rattachements changent les occurrences des routines (repos du programme) —
-    // rappels rafraîchis après l'écriture.
-    if (changes.detach.length > 0 || changes.attach.length > 0) await this.deps.planning.refreshReminders();
-    return removed;
-  }
-
-  /**
-   * D-543 (23/11/2026, DSF Programmes § 1, chantier A du lot 4) : « Raccourcir la période : si des créneaux d'une planification
-   * dépassent la nouvelle fin, confirmation « N créneaux seront supprimés » ». Créneaux à venir des routines données entre la
-   * nouvelle fin (exclue) et l'ancienne (incluse) ; les créneaux déjà hors de l'ancienne période ne sont pas comptés.
-   * Délègue à `PlanningService.periodSlotCountsFor` (aucune règle d'occurrence réécrite).
-   */
-  async shortenedSlotCount(routineIds: readonly string[], previousEnd: LocalDate, nextEnd: LocalDate): Promise<number> {
-    if (nextEnd >= previousEnd || routineIds.length === 0) return 0;
+  async periodAdjustment(routineIds: readonly string[], before: ProgramPeriodBounds | null, after: ProgramPeriodBounds): Promise<PeriodAdjustment> {
+    const shortened = before !== null && (after.start > before.start || after.end < before.end);
+    if (routineIds.length === 0) return { count: 0, shortened };
     const routines = await this.routinesByIds(routineIds);
-    const counts = await this.deps.planning.periodSlotCountsFor(routines, addDays(nextEnd, 1), previousEnd);
-    let total = 0;
-    for (const count of counts.values()) total += count.inside;
-    return total;
-  }
-
-  /** D-543 : suppression confirmée des créneaux comptés par `shortenedSlotCount` (`PlanningService.removeUpcomingSlots`). */
-  async removeShortenedSlots(routineIds: readonly string[], previousEnd: LocalDate, nextEnd: LocalDate): Promise<number> {
-    if (nextEnd >= previousEnd) return 0;
-    let removed = 0;
-    for (const routineId of routineIds) removed += await this.deps.planning.removeUpcomingSlots(routineId, (date) => date > nextEnd && date <= previousEnd);
-    return removed;
+    const followed = before === null ? routines : await this.deps.planning.followedRoutines(routines, before, after);
+    const counts = await this.deps.planning.periodSlotCountsFor(followed, after.start, after.end);
+    let count = 0;
+    for (const value of counts.values()) count += value.outside;
+    return { count, shortened };
   }
 
   /**

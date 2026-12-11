@@ -124,9 +124,11 @@ export const programs: Widen<typeof frPrograms> = {
     outsideOne: "1 slot is outside this program’s period",
     outsideManyJournal: "{count} slots are outside the program’s period",
     outsideOneJournal: "1 slot is outside the program’s period",
-    outsideKeep: "Keep them in the calendar",
-    outsideDelete: "Delete them",
+    outsideAdjust: "Adjust the dates",
     outsideCancel: "Cancel",
+    outsideSides: "{before} before the start, {after} after the end",
+    noneTitle: "No session of this routine falls within the program",
+    noneEdit: "Edit the dates",
   },
   consent: {
     title: "Pain tracking",

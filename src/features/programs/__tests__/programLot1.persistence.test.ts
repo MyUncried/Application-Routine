@@ -278,7 +278,7 @@ describe("édition transactionnelle (T3)", () => {
       draft: programDraft({ name: "Changé" }),
       detach: [],
       attach: [],
-      shorten: { routineIds: [routine.routine.id], previousEnd: "2030-08-31", nextEnd: "2030-08-20" },
+      adjust: true,
       fingerprint: { value: fingerprint, routineIds: [routine.routine.id] },
     });
     expect(result).toEqual({ status: "CONFLICT" });
@@ -297,7 +297,7 @@ describe("édition transactionnelle (T3)", () => {
       draft: programDraft({ endDate: "2030-08-20" }),
       detach: [],
       attach: [],
-      shorten: { routineIds: [routine.routine.id], previousEnd: "2030-08-31", nextEnd: "2030-08-20" },
+      adjust: true,
       fingerprint: { value: fingerprint, routineIds: [routine.routine.id] },
     });
     expect(result.status === "SAVED" && result.removed).toBe(11);
