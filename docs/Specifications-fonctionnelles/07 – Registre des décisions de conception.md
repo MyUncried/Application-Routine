@@ -3783,12 +3783,12 @@ Figma : PROG 13c Créer un programme — Période, sélecteur unique (14409:2593
 
 ### D-674 — Séances et jours de repos : générées ou placées à la main
 
-Décision de Hermann du 11/12/2026 : « concernant la gestion des jours de repos, j'ai l'impression qu'on se complique la vie » ; règles A et B proposées par Hermann, précisions 1 à 3 acceptées (« ok, on est d'accord »).
+Décision de Hermann du 11/12/2026 : « concernant la gestion des jours de repos, j'ai l'impression qu'on se complique la vie » ; règles A et B proposées par Hermann, précisions 1 à 3 acceptées (« ok, on est d'accord »). Décalage en repos inséré et cas « + Planifier une séance » validés le même jour (« ok sur les deux »).
 
-- **A — Séances générées** : la planification d'une routine du programme ne place aucune séance un jour de repos. Un créneau qui tombe un jour de repos est décalé si le repos est inséré entre les périodes, supprimé s'il est intégré aux périodes. Règle actuelle, inchangée.
+- **A — Séances générées** : la planification d'une routine du programme ne place aucune séance un jour de repos. Un créneau qui tombe un jour de repos est décalé si le repos est inséré entre les périodes, supprimé s'il est intégré aux périodes. Règle actuelle, inchangée. Repos inséré : tout ce qui suit le début du repos est décalé de la durée du repos ; les séances reprennent après le repos, dans le même ordre et au même rythme ; la date de fin du programme recule d'autant ; aucune séance n'est perdue. En mode glissant, avec un repos qui n'est pas un nombre entier de semaines, une routine définie par jours de semaine change de jours après le repos ; accepté.
 - **B1 — Planification globale d'une routine modifiée** : même règle que A.
 - **B2 — Séance modifiée à la main** (date ou heure d'une séance) : elle peut être placée un jour de repos et y reste ; si un repos est ajouté plus tard ce jour-là, elle reste aussi.
-- **B3 — Séance créée à la main** et rattachée au programme, depuis une routine ou non, un jour de repos : même règle que B2.
+- **B3 — Séance créée à la main** et rattachée au programme, depuis une routine ou non, un jour de repos : même règle que B2 Pour une routine créée par « + Planifier une séance » depuis le plan, la séance du jour choisi relève de B3 ; ses répétitions suivantes sont générées et suivent A.
 - **Ajout ou déplacement d'un repos** : les séances générées suivent A ; les séances placées ou modifiées à la main restent (B2).
 - **Modification globale d'une routine** : une séance déjà modifiée à la main garde sa date, même un jour de repos (exceptions de planification conservées).
 - **Comptage** : une séance faite un jour de repos compte comme les autres, dans « réalisées / prévues » (D-672) et pour le passage de palier « après N » (A09) ; elle porte sa marque dans le plan.
