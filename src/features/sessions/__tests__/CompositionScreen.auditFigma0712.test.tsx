@@ -367,3 +367,20 @@ describe("Écran 6 — Paramètres avancés dépliés, phases (13574:24318)", ()
     expect(screen.getByText("Phase 2")).toBeTruthy();
   });
 });
+
+/**
+ * Recette du 12/12/2026 (Hermann : « Tous les formats : la marge en bas de la dernière carte d'un mouvement est trop grande de quelques
+ * pixels, vérifie. ») — Figma `13638:24364` (EMOM déplié) : « Lignes du tableau » 314 → 434, dernier mouvement 374 → 434 : le cadre du
+ * tableau se ferme au bas de la dernière ligne. Plus de retrait bas (3,5 ou 4) dans le cadre, pour aucun format déplié en place.
+ */
+describe("Recette du 12/12 — cadre du tableau fermé au bas du dernier mouvement", () => {
+  it.each<FormatModelKey>(["TABATA", "INTERVALS_30_30", "HIIT", "EMOM", "AMRAP", "FOR_TIME", "DEATH_BY", "STRENGTH", "SUPERSET", "PROGRESSION", "UNTIL_FAILURE"])("%s : aucun retrait bas dans le cadre du tableau", async (key) => {
+    await openFormat(key);
+    const frame = screen.getByTestId("format-inline-table-frame", hidden);
+    const insets = frame
+      .findAll((node) => typeof node.type === "string" && node.props.style !== undefined, { deep: true })
+      .map((node) => (StyleSheet.flatten(node.props.style) as { paddingBottom?: unknown } | undefined)?.paddingBottom)
+      .filter((value) => value === 3.5 || value === 4);
+    expect(insets).toEqual([]);
+  });
+});

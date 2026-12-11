@@ -1064,7 +1064,8 @@ const styles = StyleSheet.create({
   blocks: { marginTop: BLOCK.gap, gap: BLOCK.gap },
   blocksInline: { marginTop: 0 },
   // Format déplié en place : le fond est celui du cadre du tableau (couleur du déroulé), Hermann, 03/12/2026.
-  blockInline: { backgroundColor: "transparent" },
+  // Recette du 12/12/2026 : format déplié en place, cadre fermé au bas de la dernière ligne (Figma `13638:24364`). [Retrait bas de 4 — remplacé.]
+  blockInline: { backgroundColor: "transparent", paddingBottom: 0 },
   // Bloc pleine largeur, sans marge latérale (CE-FMT-02 §8).
   block: { backgroundColor: PANEL, paddingBottom: BLOCK.bottomInset },
   blockRow: { flexDirection: "row" },
