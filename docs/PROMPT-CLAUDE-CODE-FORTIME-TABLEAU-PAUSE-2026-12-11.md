@@ -27,7 +27,8 @@ Travaille sur `feat/formats-presentation-champs`. Ce prompt est écrit sur `docs
 4. **Centrage vertical :** le groupe de lignes affichées (valeur, puis charge, puis pause) est **centré verticalement** dans la hauteur de la ligne du mouvement (photo et nom) ; sans charge ni pause, la valeur seule est centrée verticalement sur la ligne. La hauteur de la ligne croît d'une ligne par information affichée.
 5. **Identiques / Variables (comme l'exercice libre) :** Variables : chaque colonne porte sa valeur, sa charge, sa pause, toutes modifiables. Identiques : seule la première colonne est renseignée ; les suivantes reprennent ses valeurs et restent modifiables. **À CLARIFIER (ne pas trancher seul)** : modification d'une colonne suivante en Identiques ; recommandation : bascule visible du contrôle « Séries » sur Variables en conservant les valeurs. Aucun changement silencieux.
 6. **Chronomètre :** la pause entre les séries **compte dans le chrono** du For time (le résultat est le temps total écoulé).
-7. Contrôles segmentés : option sélectionnée **à droite**, texte centré dans le cadre.
+7. **Ordre des paramètres globaux du format For time (Figma) :** Nombre de tours, Temps limite (optionnel), Exécution, puis Récupération après l'exercice. Si le code diffère, l'aligner (conformité à la référence, pas une nouvelle règle).
+8. Contrôles segmentés : option sélectionnée **à droite**, texte centré dans le cadre.
 
 ## PRESERVE / CHANGE / FORBIDDEN
 - **PRESERVE** : primitives natives (menu « De chaque côté » iOS, roulettes), clavier qui ne masque jamais le champ saisi, calculs et durées existants, Cadence et De chaque côté (logique inchangée), Récupération après l'exercice et Repos entre les tours (D-634), buy-in / buy-out.

@@ -58,3 +58,6 @@ Règles ajoutées au registre (D-635 points 6 à 8 : affichage conditionnel char
 
 ## Complément (01:00)
 Constat : la branche de code `feat/formats-presentation-champs` porte déjà D-679 et D-680 (For time) ; le prompt est réécrit comme delta sur ces décisions (pause par colonne remplace la pause unique de D-680 (2)). Numérotation D-635 provisoire.
+
+## Complément (09:58)
+Figma : ligne « Exécution » placée après « Temps limite » sur les quatre écrans For time dépliés (`13677:24309`, `13685:1333`, `13685:1528`, `14430:1329`). Classe A : la référence Formats donne déjà cet ordre (Nombre de tours, Repos entre les tours, Temps limite, puis Exécution).
