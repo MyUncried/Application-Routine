@@ -1242,11 +1242,14 @@ export function forTimeParameters(
   // D-681 (Hermann, 11/12/2026) : Pause entre les séries Avec — pause de chaque tour (à saisir : 0) ; Sans : aucune ; dernière série sans
   // pause (remplacée par la Récupération après l'exercice ou le Repos entre les tours). [Pause unique du mouvement (D-680 (2)) — remplacée.]
   const pauses = resizeList(values.pauses ?? [], count);
-  const pauseOf = (at: number) => (values.pauseOn === true && at < count - 1 ? (pauses[at] ?? 0) : 0);
-  const rows = resizeList(values.volumes ?? [], count).map((volume, at) => ({
-    target: target(volume ?? null),
+  // Hermann, 11/12/2026 : séries Identiques — chaque tour hérite de « Tour 1 » (objectif, charge, pause ; dernière série sans pause).
+  const from = (at: number) => (values.seriesKind === "UNIFORM" ? 0 : at);
+  const volumes = resizeList(values.volumes ?? [], count);
+  const pauseOf = (at: number) => (values.pauseOn === true && at < count - 1 ? (pauses[from(at)] ?? 0) : 0);
+  const rows = volumes.map((_, at) => ({
+    target: target(volumes[from(at)] ?? null),
     pauseSeconds: pauseOf(at),
-    loadKg: active ? (loads[at] ?? 0) : baseRowLoad(exercise, at),
+    loadKg: active ? (loads[from(at)] ?? 0) : baseRowLoad(exercise, at),
   }));
   const anyLoad = active && loads.some((load) => load != null && load > 0);
   const mode = values.mode ?? "REPETITIONS";

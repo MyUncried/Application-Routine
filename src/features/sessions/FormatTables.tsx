@@ -281,11 +281,13 @@ export function tableCellOrder(model: FormatModelKey, movements: readonly ModelM
           // Règles de Hermann du 14/11/2026 (For time, FT-4) : buy-in et buy-out, leurs propres séries. [Une case — remplacé.]
           model === "FOR_TIME" ? forTimeSeriesCount(answers, item) : model === "SUPERSET" ? (answers.roundCount ?? 1) : (answers.seriesCount ?? 1);
         // For time sans questionnaire (15/11/2026) : cases désactivées tant que l'unité n'est pas choisie — sautées.
-        if ((model !== "FOR_TIME" && !UNIT_CHOICE_AT_ADD.has(model)) || values.mode !== undefined) for (let column = 0; column < count; column += 1) push(cellKey("obj", row, column), 2 * column);
-        if (charged(values)) for (let column = 0; column < count; column += 1) push(cellKey("load", row, column), 2 * column + 1);
+        // Hermann, 11/12/2026 (For time, séries Identiques) : seule la colonne « Tour 1 » est active — les autres, grisées, sont sautées.
+        const span = model === "FOR_TIME" && values.seriesKind === "UNIFORM" ? Math.min(1, count) : count;
+        if ((model !== "FOR_TIME" && !UNIT_CHOICE_AT_ADD.has(model)) || values.mode !== undefined) for (let column = 0; column < span; column += 1) push(cellKey("obj", row, column), 2 * column);
+        if (charged(values)) for (let column = 0; column < span; column += 1) push(cellKey("load", row, column), 2 * column + 1);
         // D-681 (Hermann, 11/12/2026) : For time, Pause entre les séries Avec — pause de chaque tour après sa charge, sauf la dernière colonne.
         if (model === "FOR_TIME" && values.pauseOn === true && values.mode !== undefined)
-          for (let column = 0; column < count - 1; column += 1) push(cellKey("pause", row, column), 2 * column + 1.5);
+          for (let column = 0; column < Math.min(span, count - 1); column += 1) push(cellKey("pause", row, column), 2 * column + 1.5);
         return;
       }
       default:
@@ -745,6 +747,7 @@ export function ChargeValue({
   binding,
   label,
   tappable = false,
+  disabled = false,
   testID,
 }: {
   /**
@@ -752,6 +755,8 @@ export function ChargeValue({
    * elle est active ») : la charge active se touche comme une case. Sous une cellule : atteinte par Précédent / Suivant seulement.
    */
   readonly tappable?: boolean;
+  /** Hermann, 11/12/2026 (For time, séries Identiques) : charge héritée de « Tour 1 », grisée. */
+  readonly disabled?: boolean;
   readonly value: number | null;
   readonly onChange: (value: number | null) => void;
   readonly binding: ReturnType<CellBinding>;
@@ -774,6 +779,7 @@ export function ChargeValue({
       load
       // Recette du 05/11/2026 (e-fortime-charge) : la charge s'atteint par Précédent / Suivant.
       barOnly={!tappable}
+      disabled={disabled}
       onChange={onChange}
       {...binding}
       label={label}

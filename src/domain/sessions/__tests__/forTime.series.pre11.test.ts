@@ -171,4 +171,14 @@ describe("For time — pause entre les séries par tour (D-681, Hermann, 11/12/2
     expect(pausesOf(state, "b", () => ({ pauseOn: true, pauses: [30, 45, 99] }))).toEqual([30, 45, 0]);
     expect(pausesOf(state, "b", () => ({ pauseOn: false, pauses: [30, 45, null] }))).toEqual([0, 0, 0]);
   });
+
+  it("séries Identiques : chaque tour hérite de « Tour 1 » — objectif et pause (Hermann, 11/12/2026)", () => {
+    const state = stateOf([[12, 60], [15, 90], [9, 0]]);
+    const movements = state.movements.map((movement) => (movement.exercise.id === "b" ? { ...movement, values: { ...movement.values, seriesKind: "UNIFORM" as const } } : movement));
+    const built = buildModelElements("FOR_TIME", state.answers, movements, () => "x");
+    const members = built[0]!.kind === "CIRCUIT" ? built[0]!.circuit.exercises : [];
+    const rows = seriesRowsOf(members.find((item) => item.id === "b")!.executionParameters);
+    expect(rows.map((row) => (row.target.kind === "NUMBER" ? row.target.value : null))).toEqual([12, 12, 12]);
+    expect(rows.map((row) => row.pauseSeconds)).toEqual([60, 60, 0]);
+  });
 });

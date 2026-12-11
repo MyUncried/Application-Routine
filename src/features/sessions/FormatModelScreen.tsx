@@ -3392,7 +3392,16 @@ export function FormatModelScreen({ stage: initialStage, model: chosenModel, onC
           if (at !== index) return item;
           const { buyIn: _in, buyOut: _out, ...rest } = item;
           const placed: ModelMovement = roles ? { ...rest, ...(role === "BUY_IN" ? { buyIn: true as const } : role === "BUY_OUT" ? { buyOut: true as const } : {}) } : item;
-          return { ...placed, exercise: { ...item.exercise, executionParameters: parameters, sideMode: parameters.sideMode ?? item.exercise.sideMode }, values };
+          // D-681 : For time — Pause Sans / Avec et pauses par tour, réglées hors de cette application (ligne de la modale, tableau) :
+          // reprises de l'état courant (la feuille peut appliquer avec une fermeture antérieure au dernier choix Avec / Sans).
+          const kept: MovementValues =
+            model === "FOR_TIME"
+              ? (() => {
+                  const { pauseOn: _on, pauses: _pauses, ...others } = values;
+                  return { ...others, ...(item.values.pauseOn !== undefined ? { pauseOn: item.values.pauseOn } : {}), ...(item.values.pauses !== undefined ? { pauses: item.values.pauses } : {}) };
+                })()
+              : values;
+          return { ...placed, exercise: { ...item.exercise, executionParameters: parameters, sideMode: parameters.sideMode ?? item.exercise.sideMode }, values: kept };
         }),
       );
       setAnswers((current) => {
@@ -3459,8 +3468,12 @@ export function FormatModelScreen({ stage: initialStage, model: chosenModel, onC
               // D-681 (Hermann, 11/12/2026) : « Pause entre les séries » Sans / Avec ; les pauses se saisissent par tour dans le tableau.
               seriesPause: {
                 on: movement.values.pauseOn === true,
-                onChange: (on: boolean) =>
-                  setMovements((current) => current.map((item, at) => (at === index ? { ...item, values: { ...item.values, pauseOn: on } } : item))),
+                // Hermann, 11/12/2026 : « lorsqu'on change d'option Pause "Avec" et "Sans" la section Autres paramètres ne doit pas se
+                // fermer » — modification venue des paramètres eux-mêmes : comptée comme leur commit, donc sans relecture (qui les remontait).
+                onChange: (on: boolean) => {
+                  setParametersCommits((count) => count + 1);
+                  setMovements((current) => current.map((item, at) => (at === index ? { ...item, values: { ...item.values, pauseOn: on } } : item)));
+                },
               },
             }
           : {})}

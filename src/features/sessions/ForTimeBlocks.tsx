@@ -67,18 +67,26 @@ const BLOCK = {
  * si Avec, puis pause si Avec), centrées verticalement dans la ligne du mouvement ; la ligne croît d'une ligne par information au-delà
  * de deux. Lignes secondaires de 13, au pas de 14, à 23 sous le haut de la valeur (case de 24). Autres formats : géométrie inchangée.
  */
-type RowGeometry = { readonly height: number; readonly valueTop: number; readonly lineTops: readonly number[] };
-function forTimeRowGeometry(extra: number): RowGeometry {
-  const group = extra === 0 ? TABLE_LAYOUT.cellHeight : 23 + 14 * (extra - 1) + 13;
+type RowGeometry = { readonly height: number; readonly valueTop: number; readonly lineTops: readonly number[]; readonly ruleTop?: number };
+/**
+ * Hermann, 11/12/2026 (« il faut une ligne de séparation avant la ligne Pause dans le tableau en colonne (voir figma) » ; Figma
+ * `14442:1365`, « Filet — au-dessus de la ligne Pause ») : filet de 1 sur toute la largeur des colonnes, la ligne Pause 2 plus bas.
+ */
+const PAUSE_RULE_GAP = 2;
+function forTimeRowGeometry(extra: number, pauseLine: boolean): RowGeometry {
+  const gap = pauseLine ? PAUSE_RULE_GAP : 0;
+  const group = extra === 0 ? TABLE_LAYOUT.cellHeight : 23 + 14 * (extra - 1) + 13 + gap;
   const height = BLOCK.rowHeight + 14 * Math.max(0, extra - 1);
   const valueTop = (height - group) / 2;
-  return { height, valueTop, lineTops: Array.from({ length: extra }, (_, k) => valueTop + 23 + 14 * k) };
+  const lineTops = Array.from({ length: extra }, (_, k) => valueTop + 23 + 14 * k + (pauseLine && k === extra - 1 ? gap : 0));
+  return { height, valueTop, lineTops, ...(pauseLine ? { ruleTop: lineTops[extra - 1]! - gap } : {}) };
 }
 function rowGeometryOf(item: ModelMovement, kit: RowKit, access: SeriesAccess): RowGeometry | null {
   if (access.pause === undefined) return null;
   const shown = kit.mode(item) !== undefined;
-  const extra = (shown && item.values.loadOn === true ? 1 : 0) + (shown && access.pause.shown(item.values) ? 1 : 0);
-  return forTimeRowGeometry(extra);
+  const pauseLine = shown && access.pause.shown(item.values);
+  const extra = (shown && item.values.loadOn === true ? 1 : 0) + (pauseLine ? 1 : 0);
+  return forTimeRowGeometry(extra, pauseLine);
 }
 
 /** Triangle de défilement (ton des anciens glyphes « − » / « + »). */
@@ -231,6 +239,12 @@ export type SeriesAccess = {
    * « Pause entre les séries » est Avec ; jamais dans la dernière colonne. Absent : aucune ligne de pause (autres formats).
    */
   readonly pause?: { readonly shown: (values: MovementValues) => boolean; readonly value: (values: MovementValues, at: number) => number | null };
+  /**
+   * Hermann, 11/12/2026 (For time) : « lorsqu'on appui sur séries identiques, seule la première colonne "Tour 1" du tableau est active,
+   * les autres sont grisées, et héritent de la valeur renseignée dans Tours 1 pour l'objectif, la charge et la pause ». Absent : toutes
+   * les colonnes actives (autres formats).
+   */
+  readonly inherited?: (values: MovementValues, at: number) => boolean;
   /** Préfixes des identifiants de test d'une case et de sa charge. */
   readonly cellTestID: (index: number, at: number) => string;
   readonly loadTestID: (index: number, at: number) => string;
@@ -238,20 +252,21 @@ export type SeriesAccess = {
   readonly flagged?: (index: number, at: number) => boolean;
 };
 
+/** Séries Identiques (For time) : colonnes après « Tour 1 », grisées, qui en reprennent les valeurs. */
+const forTimeInherited = (values: MovementValues, at: number) => values.seriesKind === "UNIFORM" && at > 0;
 const FOR_TIME_ACCESS: SeriesAccess = {
-  objective: (values, at) => values.volumes?.[at] ?? null,
-  load: (values, at) => values.loads?.[at] ?? null,
+  objective: (values, at) => values.volumes?.[forTimeInherited(values, at) ? 0 : at] ?? null,
+  load: (values, at) => values.loads?.[forTimeInherited(values, at) ? 0 : at] ?? null,
   write: (values, at, patch) => {
-    // D-681 (Hermann, 11/12/2026, règle 5, comme l'exercice libre) : séries Identiques — la première colonne se renseigne, les suivantes
-    // reprennent sa valeur (celles encore vides ou égales à l'ancienne) et restent modifiables. [Une colonne modifiée seule : À CLARIFIER.]
+    // Hermann, 11/12/2026 : séries Identiques — seule la colonne « Tour 1 » se renseigne ; les suivantes, grisées, prennent sa valeur.
+    // [D-681 règle 5 : suivantes reprenant la valeur si vides ou égales à l'ancienne, et modifiables (colonne modifiée seule : À
+    // CLARIFIER) — remplacé le 11/12/2026.]
     const set = (list: readonly (number | null)[] | undefined, value: number | null | undefined, width: number) => {
       const next = [...(list ?? [])];
       while (next.length <= at) next.push(null);
       if (value === undefined) return next;
-      const before = next[at] ?? null;
       next[at] = value;
-      if (values.seriesKind === "UNIFORM" && at === 0)
-        for (let column = 1; column < width; column += 1) if ((next[column] ?? null) === null || next[column] === before) next[column] = value;
+      if (values.seriesKind === "UNIFORM" && at === 0) for (let column = 1; column < width; column += 1) next[column] = value;
       return next;
     };
     const width = values.volumes?.length ?? 0;
@@ -263,8 +278,9 @@ const FOR_TIME_ACCESS: SeriesAccess = {
   },
   pause: {
     shown: (values) => values.pauseOn === true,
-    value: (values, at) => values.pauses?.[at] ?? null,
+    value: (values, at) => values.pauses?.[forTimeInherited(values, at) ? 0 : at] ?? null,
   },
+  inherited: forTimeInherited,
   cellTestID: (index, at) => `format-for-time-${index}-${at}`,
   loadTestID: (index, at) => `format-for-time-${index}-${at}-load`,
 };
@@ -530,11 +546,17 @@ export function SeriesBlock({
     setAtEnd((current) => (current === next ? current : next));
   };
   const shownCount = useRef(count);
-  // Colonne ajoutée (modale, ligne « Nombre de séries ») : rendue visible (même procédé que le tableau des séries).
+  // Hermann, 11/12/2026 : « en série identiques, positionne le tableau des colonnes de manière à ce qu'on voit la colonne à renseigner,
+  // elle ne doit pas être cachée si il y a plus de 3 colonnes » — un mouvement en séries Identiques : « Tour 1 » reste visible.
+  const uniform = access.inherited !== undefined && rows.some(({ item }) => access.inherited!(item.values, 1));
+  // Colonne ajoutée (modale, ligne « Nombre de séries ») : rendue visible (même procédé que le tableau des séries), sauf en Identiques.
   useEffect(() => {
-    if (count > shownCount.current) scrollRef.current?.scrollToEnd({ animated: false });
+    if (count > shownCount.current && !uniform) scrollRef.current?.scrollToEnd({ animated: false });
     shownCount.current = count;
-  }, [count]);
+  }, [count, uniform]);
+  useEffect(() => {
+    if (uniform && scrollX.current > 0) scrollRef.current?.scrollTo({ x: 0, animated: true });
+  }, [uniform]);
   // Case prenant le focus hors de la fenêtre visible : les colonnes se décalent pour la montrer.
   const revealColumn = (at: number) => {
     const left = at * step;
@@ -610,6 +632,7 @@ export function SeriesBlock({
                 {segment.rows.map(({ item, index }, at) => { const local = segment.from + at; return (
                   <View key={item.exercise.id} style={[styles.valueLine, { height: heightOf(item) }, moved(local)]} testID={`${kit.rowTestID(index)}-values`}>
                     <View style={styles.separator} pointerEvents="none" />
+                    <PauseRule geometry={geometryOf(item)} />
                     {columns.map((at) => (
                       <ValueColumn key={at} item={item} index={index} at={at} last={at === count - 1} geometry={geometryOf(item)} mode={kit.mode(item)} heading={heading(at)} access={access} onChange={onChange} bind={bind} />
                     ))}
@@ -631,6 +654,7 @@ export function SeriesBlock({
               {segment.rows.map(({ item }, at) => (
                 <View key={item.exercise.id} style={[styles.gutterLine, { height: heightOf(item) }, moved(segment.from + at)]}>
                   <View style={styles.separator} pointerEvents="none" />
+                  <PauseRule geometry={geometryOf(item)} />
                 </View>
               ))}
             </View>
@@ -958,6 +982,8 @@ function ValueColumn({
   }
   const charged = values.loadOn === true;
   const objective = access.objective(values, at);
+  // Hermann, 11/12/2026 : séries Identiques — colonnes après « Tour 1 » grisées (valeur, charge, pause héritées), hors du clavier.
+  const inherited = access.inherited?.(values, at) === true;
   const label = tt().cellLabel.replace("{movement}", item.exercise.name).replace("{column}", heading);
   // D-681 : pause du tour sous la valeur (et la charge), si Avec ; jamais dans la dernière colonne.
   const pauseLine = access.pause !== undefined && access.pause.shown(values);
@@ -973,7 +999,8 @@ function ValueColumn({
           format={(value) => valueText(value, mode, values.distance?.unit)}
           // Hermann, 10/12/2026 (For time, « Ajoute la distance au Mode ») : objectif de distance du tour, dans l'unité du mouvement.
           {...(mode === "DISTANCE" ? { distanceUnit: values.distance?.unit ?? "m", entrySuffix: ` ${values.distance?.unit ?? "m"}` } : {})}
-          missing={objective === null || access.flagged?.(index, at) === true}
+          missing={!inherited && (objective === null || access.flagged?.(index, at) === true)}
+          disabled={inherited}
           width={TABLE_LAYOUT.columnWidth}
           onChange={(value) => onChange(index, access.write(values, at, { objective: value }))}
           {...bind(cellKey("obj", index, at), at)}
@@ -987,6 +1014,7 @@ function ValueColumn({
             value={access.load(values, at)}
             onChange={(value) => onChange(index, access.write(values, at, { load: value }))}
             binding={bind(cellKey("load", index, at), at)}
+            disabled={inherited}
             label={label.replace("{kind}", tt().loadKind)}
             testID={access.loadTestID(index, at)}
           />
@@ -1003,6 +1031,7 @@ function ValueColumn({
             fit
             load
             barOnly
+            disabled={inherited}
             onChange={(value) => onChange(index, access.write(values, at, { pause: value }))}
             {...bind(cellKey("pause", index, at), at)}
             label={label.replace("{kind}", tt().pause.toLowerCase())}
@@ -1012,6 +1041,12 @@ function ValueColumn({
       ) : null}
     </View>
   );
+}
+
+/** Filet au-dessus de la ligne Pause (Figma `14442:1365`), sur toute la largeur des colonnes ; en fondu, comme la ligne Pause. */
+function PauseRule({ geometry }: { readonly geometry: RowGeometry | null }) {
+  if (geometry?.ruleTop === undefined) return null;
+  return <FadeView style={[styles.pauseRule, { top: geometry.ruleTop }]} pointerEvents="none" testID="format-for-time-pause-rule" />;
 }
 
 function fillName(template: string, name: string): string {
@@ -1091,6 +1126,8 @@ const styles = StyleSheet.create({
   openedAfter: { backgroundColor: colors.background },
   nameOpened: { backgroundColor: colors.background },
   separator: { position: "absolute", top: 0, left: 0, right: 0, height: 1, backgroundColor: ROW_SEPARATOR },
+  // Figma `14442:1365` : filet #E3E6EE.
+  pauseRule: { position: "absolute", left: 0, right: 0, height: 1, backgroundColor: "#E3E6EE" },
   // Séparateur d'une ligne à dimensions : jusqu'au bord droit du bloc (retrait compris).
   separatorWide: { right: -BLOCK.sideInset },
   nameLine: { height: BLOCK.rowHeight },

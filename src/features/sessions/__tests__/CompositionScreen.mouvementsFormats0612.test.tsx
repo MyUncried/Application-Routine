@@ -380,7 +380,51 @@ describe("For time — pause entre les séries par tour (D-681, Hermann, 11/12/2
     await act(async () => undefined);
     await press("execution-sheet-advanced-disclosure");
     await press("execution-sheet-series-pause-control-WITH");
+    // Filet au-dessus de la ligne Pause (Hermann, 11/12/2026 ; Figma `14442:1365`) : la pause descend de 2, le groupe reste centré.
     expect(heightOf(0)).toBe(62);
-    expect(topOf(0)).toBe(6);
+    expect(topOf(0)).toBe(5);
+    expect(screen.getAllByTestId("format-for-time-pause-rule", hidden).length).toBeGreaterThan(0);
+  });
+
+  it("Avec / Sans ne referme pas « Autres paramètres » (Hermann, 11/12/2026)", async () => {
+    await openFormat("FOR_TIME");
+    fireEvent.press(screen.queryAllByTestId(/-name-open$/, hidden)[0]!);
+    await act(async () => undefined);
+    await press("execution-sheet-advanced-disclosure");
+    const expanded = () => screen.UNSAFE_getAllByProps({ testID: "execution-sheet-advanced-disclosure" })[0]!.props.expanded;
+    expect(expanded()).toBe(true);
+    await press("execution-sheet-series-pause-control-WITH");
+    expect(expanded()).toBe(true);
+    await press("execution-sheet-series-pause-control-WITHOUT");
+    expect(expanded()).toBe(true);
+  });
+
+  it("séries Identiques : seule « Tour 1 » est active ; les autres, grisées, héritent de sa valeur, de sa charge et de sa pause (Hermann, 11/12/2026)", async () => {
+    await openFormat("FOR_TIME");
+    fireEvent.press(screen.queryAllByTestId(/-name-open$/, hidden)[0]!);
+    await act(async () => undefined);
+    await press("execution-sheet-advanced-disclosure");
+    await press("execution-sheet-series-pause-control-WITH");
+    await press("execution-sheet-series-type-control-UNIFORM");
+    const cell = (id: string) => screen.getByTestId(id, hidden);
+    await act(async () => {
+      fireEvent(cell("format-for-time-0-0"), "focus");
+      fireEvent.changeText(cell("format-for-time-0-0"), "12");
+      fireEvent(cell("format-for-time-0-0"), "blur");
+    });
+    await act(async () => {
+      fireEvent(cell("format-for-time-0-0-pause"), "focus");
+      fireEvent.changeText(cell("format-for-time-0-0-pause"), "45");
+      fireEvent(cell("format-for-time-0-0-pause"), "blur");
+    });
+    expect(cell("format-for-time-0-0").props.editable).not.toBe(false);
+    for (const at of [1, 2]) {
+      expect(cell(`format-for-time-0-${at}`).props.editable).toBe(false);
+      expect(cell(`format-for-time-0-${at}`).props.value).toBe(cell("format-for-time-0-0").props.value);
+    }
+    expect(cell("format-for-time-0-1-pause").props.editable).toBe(false);
+    expect(cell("format-for-time-0-1-pause").props.value).toBe("45″");
+    expect(cell("format-for-time-0-0-load").props.editable).not.toBe(false);
+    expect(cell("format-for-time-0-1-load").props.editable).toBe(false);
   });
 });
