@@ -1,6 +1,15 @@
 @docs/AGENTS.md
-@.github/AI_ORCHESTRATION.md
-@.github/AI_ORCHESTRATION_CONTINUITY.md
+
+## Cadre de développement
+
+BMAD est la méthodologie de développement de KODJO (instruction de Hermann du 11/12/2026). Utiliser le workflow BMAD effectivement installé et les artefacts existants dans `_bmad-output/`. Les anciens protocoles d'orchestration et leurs machines à états ne constituent plus des instructions actives pour ce développement. Leurs fichiers et rapports sont conservés pour l'historique ; ne pas les charger comme instructions de travail ni réintroduire leurs barrières.
+
+- Sources de vérité : documentation fonctionnelle pour les comportements, documentation technique pour les contraintes et choix d'implémentation, registre des décisions pour les arbitrages validés, Figma pour le rendu et les états représentés. Le code et les tests attestent l'existant, pas une décision produit.
+- Préserver les comportements et choix déjà validés ; limiter le diff au périmètre de la story ou de la correction demandée. Ne pas anticiper les travaux suivants. Ne pas modifier un acquis ou une règle métier sans décision explicite de Hermann.
+- Privilégier les primitives natives iOS/Android lorsqu'elles existent ; ne pas les remplacer par une imitation personnalisée sans arbitrage. Respecter les contraintes techniques existantes, notamment la conservation des données et la coordination des migrations. Une suite de tests verte ne remplace pas une validation visuelle ou tactile sur appareil réel lorsqu'elle est nécessaire.
+- Laisser à Claude les choix techniques ordinaires compatibles avec les exigences. Isoler les seules ambiguïtés produit nécessaires, regrouper les questions et ne bloquer que le travail qui en dépend.
+- Revues ciblées sur le périmètre, les risques significatifs et le diff réel. Ne pas rouvrir systématiquement les décisions, stories ou plans approuvés. Appliquer les validations du workflow BMAD en usage et les demandes explicites de Hermann, sans surcouche d'orchestration.
+- Respecter le contexte Git autorisé, les travaux parallèles et les règles de publication. Ne pas fusionner, réinitialiser ou réaligner spontanément une branche.
 
 ## Livraison documentaire obligatoire de chaque mission
 
@@ -65,20 +74,6 @@ Convention de nommage : `YYYY-MM-DD_<identifiant-de-mission>.md`.
 Ne pas remplacer ou écraser les rapports antérieurs correspondant à une autre mission.
 
 > Note de consolidation (2026-09-03) : cette section remplace et rend normative la règle jusqu'ici uniquement conversationnelle appliquée depuis `T01_S01_S08_CONFORMITY_AUDIT_20260902.md` (jamais écrite dans un fichier suivi avant ce jour). Les deux rapports déjà produits sous l'ancienne convention informelle (`<PERIMETRE>_<TYPE>_YYYYMMDD.md` : `T01_S01_S08_CONFORMITY_AUDIT_20260902.md`, `T01_INTERACTIVE_CONTROLS_DIAGNOSTIC_20260903.md`) n'ont pas été renommés — un renommage changerait des chemins déjà référencés ailleurs et n'a pas été explicitement demandé. La convention `YYYY-MM-DD_<identifiant-de-mission>.md` ci-dessus s'applique à tout nouveau rapport à partir de cette consolidation.
-
-## Diagnostic historique obligatoire de VNext
-
-### Parcours demandé : pas de relance du test jetable
-
-Instructions utilisateur des 6 et 7 octobre 2026 : ne plus relancer le test jetable ni les qualifications Linux/Windows ; passer directement au parcours réel après correction. Ne lancer aucun parcours jetable, préflight jetable, session Claude préalable, matrix de qualification ou audit d'architecture préalable. Pour la tâche 2, utiliser FIGMA_INITIAL avec qualification_policy=DIRECT_REAL_USER_REQUEST : select-stage puis Real Figma INITIAL, sans admission-controls ni qualify-driver. Les vérifications de syntaxe et de publication restent des vérifications locales de fichiers ; elles ne doivent pas déclencher les suites de qualification. Conserver les protections d'identité du runner, de tête Git, de demande unique, de portée et les vérifications exécutées pendant le parcours réel. Aucun navigateur ni contrôle visuel. L'historique ne démarre qu'après succès du réel. Ne pas présenter une qualification comme une preuve du réel.
-
-### Validation visuelle : règle utilisateur du 6 octobre 2026
-
-Instruction utilisateur du 7 octobre 2026, 00:51 Paris : lancer le test REVISION. Le point d’entrée existant PREPARE_REVISION doit également respecter DIRECT_REAL_USER_REQUEST : aucune suite de superviseur préalable et aucune matrix qualify-driver. La revue réelle du plan négatif, sa révision causale et la revue réelle du plan révisé précèdent le handoff et le développement ; ne pas présenter la seule préparation du plan comme le succès du parcours complet.
-
-Le parcours de test VNext, ses qualifications automatiques et ses tests historiques ne doivent lancer aucun navigateur ni contrôler automatiquement un rendu HTML, une géométrie, des pixels ou des captures. Aucun contrôle visuel humain n’est non plus requis dans les tests jetables ou réels du protocole. Les vérifications visuelles réalisées exclusivement par l’utilisateur concernent le développement du produit, pas une étape de ces tests. Une lecture de sources Figma n’est pas une validation visuelle. Ne jamais déclarer une preuve visuelle PASS à partir des tests fonctionnels. Toute réintroduction d’un navigateur, d’un contrôle automatique de rendu ou d’un gate visuel humain dans ces tests nécessite une nouvelle autorisation utilisateur explicite ; une réserve de revue ne l’autorise pas.
-
-Instruction utilisateur du 6 octobre 2026 : pour chaque échec ou régression VNext, comparer systématiquement l'historique avant de définir un correctif. Identifier le parcours exact, sa dernière preuve de succès comparable, le premier échec conservé, les commits introduisant le mécanisme et ceux le corrigeant. Distinguer introduction du défaut et détection. Séparer optimisation de performance, transport, preuve, contrat et nettoyage, même dans un commit mixte. Citer commits et runs ; vérifier les sources et les preuves conservées. Classer l'attribution comme démontrée, plausible ou indéterminée ; ne pas attribuer automatiquement un défaut récemment détecté à l'optimisation. Une qualification verte ou le succès d'un autre scénario ne remplace pas le parcours comparable. Si une preuve manque, l'indiquer et proposer la vérification ciblée nécessaire. Consigner cette analyse dans le rapport de mission avant correction ou relance ; conserver les anciens succès et échecs sans les reclasser.
 
 ## Synchronisation code / documentation
 
