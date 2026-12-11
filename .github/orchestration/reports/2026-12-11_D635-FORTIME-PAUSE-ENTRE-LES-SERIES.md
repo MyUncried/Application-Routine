@@ -67,3 +67,6 @@ Phrase « Au moins un exercice reste en répétitions… » : absente de Figma (
 
 ## Complément (10:35)
 Vocabulaire : « Séries » → « Tours », « Pause entre les séries » → « Pause entre les tours » (Figma `13685:1528`, `14430:1329`, registre D-635 points 9 et 10, Formats, contrats d'écran, prompt). Buy-in / buy-out : mêmes paramètres que la boucle sauf la pause ; la pause n'était pas dessinée sur `13685:1333`. Écart non traité : le panneau du buy-in sur `13685:1333` ne montre que Mode, Charge et De chaque côté (ni Tours, ni Cadence).
+
+## Complément (10:50)
+Figma aligné sur le développement : ordre du Mode Distance / Durée / Répétitions sur les trois écrans For time dépliés comportant la ligne (mouvement en boucle, copie pause sélectionnée, mouvement du buy-in). Classe A (conformité au développé).

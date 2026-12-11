@@ -31,7 +31,8 @@ Travaille sur `feat/formats-presentation-champs`. Ce prompt est écrit sur `docs
 8. **Retirer la phrase** « Au moins un exercice reste en répétitions : la durée n’est pas disponible pour celui-ci. » (clé `lastRepetitionsLocked`, testID `execution-sheet-duration-refused`) affichée sous la Cadence ; elle n'existe pas dans Figma. La règle sous-jacente est conservée : quand le mode Durée n'est pas disponible, l'option « Durée » est simplement grisée et non sélectionnable, sans message. Ajuster le test `ExecutionParametersSheet.format0711`.
 9. **Vocabulaire :** « Tours » (ex-« Séries ») et « Pause entre les tours », dans les libellés, les clés i18n, l'accessibilité et les tests, pour le For time uniquement.
 10. **Buy-in et buy-out :** mêmes paramètres que les mouvements en boucle (trois modes, Cadence, De chaque côté, Charge, Tours propres au bloc) **sauf la pause** : ne pas afficher « Pause entre les tours » en buy-in ni en buy-out. Le mode Distance suit le lot Distance, hors périmètre ici.
-11. Contrôles segmentés : option sélectionnée **à droite**, texte centré dans le cadre.
+11. **Ordre du Mode :** Distance / Durée / Répétitions (Figma aligné sur le développement actuel, aucun changement de code).
+12. Contrôles segmentés : option sélectionnée **à droite**, texte centré dans le cadre.
 
 ## PRESERVE / CHANGE / FORBIDDEN
 - **PRESERVE** : primitives natives (menu « De chaque côté » iOS, roulettes), clavier qui ne masque jamais le champ saisi, calculs et durées existants, Cadence et De chaque côté (logique inchangée), Récupération après l'exercice et Repos entre les tours (D-634), buy-in / buy-out.
