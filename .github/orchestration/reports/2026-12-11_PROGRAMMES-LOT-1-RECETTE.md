@@ -132,3 +132,36 @@ Aucune règle fonctionnelle nouvelle.
 
 - La branche de recette et la branche du lot sont poussées sur `origin`, sans PR ni fusion.
 - Hash du commit du rapport : communiqué dans le compte rendu de la mission.
+
+## Complément — recette des programmes sur Routine Dev (11/12/2026)
+
+Demande de Hermann : « Je me rends compte que je ne peux plus tester en même temps les formats et les programmes si les deux sont sur BMAD... passé les programmes sur Routine dev ».
+
+### Répartition des applications
+
+| Application | Base | Code servi |
+|---|---|---|
+| Routine BMAD | version 49, inchangée | Formats, par le Metro de `C:\Dev\KODJO-DISTANCE` (port 8081), non touché |
+| Routine Dev | voir ci-dessous | branche de recette, Metro port 8082 (`APP_VARIANT=development`) |
+
+Aucun bundle de la branche de recette n'a été chargé par Routine BMAD (journal Metro), donc sa base n'a pas été migrée.
+
+### Compatibilité native de Routine Dev
+
+- Dernier build `development` : 25/11/2026, commit `92393a4a0`, build EAS `b86050e2`.
+- Différence native jusqu'à la recette : seulement `app.json`, `expo-image-picker`, `cameraPermission`. L'autorisation de l'appareil photo a été ajoutée pour la photo de fin de séance.
+- Conséquence : dans Routine Dev, prendre une photo avec l'appareil photo ferme l'application. Choisir une photo dans la photothèque fonctionne. Un nouveau build `development` corrige ce point ; il n'a pas été lancé.
+
+### Version de schéma de Routine Dev (avant installation)
+
+Sonde rejouée telle quelle (patch identique, non committé, retiré aussitôt), puis lue dans le journal Metro et dans le message de Hermann :
+
+> SONDE KODJO — base kodjo.db en version 40 ; tables : programs. Aucune migration appliquée.
+
+Premier lancement de la recette :
+1. Copie contrôlée `kodjo.db.bak-v40-<horodatage>`, avant toute migration.
+2. Chaîne 041 à 045.
+3. Chaîne Formats 046 à 049. La 046 transforme les séances ; les séances non migrables restent intactes et sont listées.
+4. Migration 050 du lot 1.
+
+Le passage depuis 40 avec données est couvert par `migration041.hiit.test.ts` (version finale 50, comptes et clés étrangères identiques), qui passe sur la branche de recette.
