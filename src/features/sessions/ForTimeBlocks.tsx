@@ -943,7 +943,8 @@ function NameRow({
  */
 export function parametersLine(mode: ExecutionMode | undefined, bilateral: boolean): { readonly text: string; readonly missing: boolean } {
   if (mode === undefined) return { text: tt().parametersToComplete, missing: true };
-  const unit = mode === "DURATION" ? tt().durationUnitShort : tt().repetitionsUnitShort;
+  // Recette du 11/12/2026 (r1112-mode-distance) : « (distance) » en Mode Distance. [« (rép.) » en Distance — anomalie corrigée.]
+  const unit = mode === "DURATION" ? tt().durationUnitShort : mode === "DISTANCE" ? tt().distanceUnitShort : tt().repetitionsUnitShort;
   // Audit Figma du 07/12/2026 (AMRAP 13590:24362, EMOM 13531:24564, Tabata 13703:24378…) : entre parenthèses, « (rép.) », « (durée) »,
   // « (rép. · bilatéral) ». [Avant : sans parenthèses — remplacé.]
   return { text: `(${bilateral ? `${unit}${tt().bilateralSuffix}` : unit})`, missing: false };

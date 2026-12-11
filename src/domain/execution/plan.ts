@@ -954,6 +954,7 @@ function emitOccurrence(
   leaf: (spec: LeafSpec) => void,
 ): void {
   const events = occurrenceEvents(exercise, group);
+  const fullLedger = buildExecutionLedger(exercise.executionParameters, 0);
   const context = leafContext(group[0]!.context);
   const bySideOrder = exercise.executionParameters.sideOrder === "BY_SIDE";
   // Réinitialiser (D-029, D-150) : en bilatéral côté par côté, la première Série du côté courant ; sinon la Série elle-même.
@@ -971,15 +972,22 @@ function emitOccurrence(
         leaf(activityLeaf(exercise, step, event, base, resetTo(step)));
         break;
       }
-      case "SERIES_PAUSE":
-        // Substitution de la seule Pause terminale par la Récupération positive (D-248).
-        if (position === lastIndex && recovery !== null) break;
+      case "SERIES_PAUSE": {
+        // Recette du 11/12/2026 (r1112-pause-execution, Hermann : « La pause ne s’exécute pas ») : la pause du tour est jouée dès
+        // qu'une autre série du mouvement suit, dans l'occurrence ou dans un tour suivant (« En alternance »). [Suite cherchée dans
+        // l'occurrence seule, pause jamais jouée en alternance (D-680 (2)) — remplacé.]
+        const at = fullLedger.findIndex((candidate) => candidate.kind === "SERIES_PAUSE" && candidate.series === event.series && candidate.side === event.side);
+        const betweenSeries = fullLedger.slice(at + 1).some((next) => next.kind === "WORK" && next.series !== event.series);
+        // Substitution de la seule Pause terminale par la Récupération positive (D-248). En For time, la récupération n'est pas jouée :
+        // elle ne remplace pas une pause entre deux tours du mouvement.
+        if (position === lastIndex && recovery !== null && !(betweenSeries && exercise.format?.key === "FOR_TIME")) break;
         if (event.seconds > 0) {
           const spec = timedLeaf("SERIES_PAUSE", `${base}/s${event.series}/${event.side}/pause`, event.seconds, { exerciseId: exercise.id, occurrenceKey: base, series: event.series, context });
-          if (events.slice(position + 1).some((next) => next.kind === "WORK" && next.series !== event.series)) BETWEEN_SERIES_PAUSES.add(spec);
+          if (betweenSeries) BETWEEN_SERIES_PAUSES.add(spec);
           leaf(spec);
         }
         break;
+      }
       case "SIDE_PAUSE":
         if (event.seconds > 0) {
           leaf(timedLeaf("SIDE_RECOVERY", `${base}/side-pause${event.series === null ? "" : `/s${event.series}`}`, event.seconds, { exerciseId: exercise.id, occurrenceKey: base, context }));

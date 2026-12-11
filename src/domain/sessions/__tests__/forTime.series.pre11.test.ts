@@ -5,7 +5,7 @@ import { repetitionParameters, variableParameters } from "@/domain/activities/te
 import { enterCarrier } from "@/domain/sessions/carrierMembership";
 import { setMemberRole } from "@/domain/sessions/circuitRoles";
 import { buildModelElements } from "@/domain/sessions/formatModels";
-import { applyModelReedit, modelStateOfCircuit } from "@/domain/sessions/formatReedit";
+import { applyModelReedit, modelStateOfCircuit, sheetValuesOf } from "@/domain/sessions/formatReedit";
 import { circuitRoleOf, type ElementFormat } from "@/domain/sessions/formats";
 import { setLayoutCircuitCount } from "@/domain/sessions/layoutOperations";
 import { createEmptyDraft, type SessionDraft, type SessionDraftExercise } from "@/domain/sessions/SessionDraft";
@@ -197,5 +197,11 @@ describe("For time — pause entre les séries par tour (D-681, Hermann, 11/12/2
       exercises: built.circuit.exercises.map((item) => (item.id === "b" ? { ...item, executionParameters: variableParameters({ mode: "REPETITIONS", rows: [[12, 60], [14, 60], [12, 0]] }) } : item)),
     };
     expect(modelStateOfCircuit("FOR_TIME", changed).movements.find((movement) => movement.exercise.id === "b")!.values.seriesKind).toBe("VARIABLE");
+  });
+
+  it("mouvement enregistré en Identiques : repasser sur Variables dans la feuille donne Variables (recette du 11/12/2026, r1112-identiques@v3)", () => {
+    const saved = exercise("b", variableParameters({ mode: "REPETITIONS", rows: [[12, 0], [12, 0], [12, 0]] }), { key: "FOR_TIME", settings: { identicalSeries: 1 } });
+    const previous = { mode: "REPETITIONS" as const, volumes: [12, 12, 12], seriesKind: "UNIFORM" as const };
+    expect(sheetValuesOf("FOR_TIME", previous, saved, { objective: null, pause: 0 }).seriesKind).toBe("VARIABLE");
   });
 });

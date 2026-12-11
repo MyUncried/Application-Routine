@@ -445,5 +445,9 @@ describe("For time — pause entre les séries par tour (D-681, Hermann, 11/12/2
     expect(cell("format-for-time-0-1-pause").props.value).toBe("45″");
     expect(cell("format-for-time-0-0-load").props.editable).not.toBe(false);
     expect(cell("format-for-time-0-1-load").props.editable).toBe(false);
+    // Recette du 11/12/2026 (r1112-identiques@v3) : retour sur Variables — toutes les colonnes redeviennent modifiables.
+    await press("execution-sheet-series-type-control-VARIABLE");
+    expect(selected("execution-sheet-series-type-control-VARIABLE")).toBe(true);
+    for (const at of [1, 2]) expect(cell(`format-for-time-0-${at}`).props.editable).not.toBe(false);
   });
 });

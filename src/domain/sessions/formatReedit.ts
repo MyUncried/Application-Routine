@@ -150,7 +150,9 @@ export function sheetValuesOf(
 ): MovementValues {
   const parameters = exercise.executionParameters;
   const rows = seriesRowsOf(parameters);
-  const read = model === "FOR_TIME" ? forTimeValuesOf(parameters, exercise.format) : valuesOf(model, exercise);
+  // Recette du 11/12/2026 (r1112-identiques@v3 : « quand on repasse variable les colonnes restent en format identique ») : la feuille
+  // applique le type de séries choisi ; le réglage `identicalSeries` ne vaut qu'à la réouverture. [`exercise.format` lu ici — remplacé.]
+  const read = model === "FOR_TIME" ? forTimeValuesOf(parameters) : valuesOf(model, exercise);
   const on = parameters.loadEnabled === true;
   const next: { -readonly [K in keyof MovementValues]: MovementValues[K] } = { ...previous, ...read, loadOn: on };
   if (!on && previous.loadKg !== undefined) next.loadKg = previous.loadKg;

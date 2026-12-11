@@ -417,6 +417,7 @@ export const enScreensActivities: Pick<FrResource["screens"], "activities" | "fo
       // rendue à part. [« rép », « +kg) », « −kg) » (recette du 05/11/2026, n-charge-switch) — remplacés le 08/11/2026.]
       repetitionsUnitShort: "reps",
       durationUnitShort: "duration",
+      distanceUnitShort: "distance",
       // Formats — saisie par la modale des paramètres d’exécution (décision de Hermann du 16/11/2026, CE-FMT-02 §8) : ligne sous le
       // nom — « Paramètres à compléter » (texte de la Composition, sans point), ou l’unité suivie de « · bilatéral ».
       parametersToComplete: "Settings to complete",
