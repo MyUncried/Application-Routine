@@ -96,3 +96,8 @@
 - Cadence (Autre / 1’’ / Sans) sous « Pause entre les séries ».
 - Mode Distance : saisie `400` → « 400 m ».
 - Exécution : chaque pause jouée après la série de son tour, mais pas en « En alternance ».
+
+## Commit final et état Git
+
+- Commit de livraison : `88f360654` (code, tests, registre, ce rapport), poussé sur `origin/feat/formats-presentation-champs`.
+- État Git après livraison : arbre propre, branche synchronisée avec `origin`.
