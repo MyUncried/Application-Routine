@@ -478,6 +478,12 @@ export type ExecutionParametersSheetProps = {
    */
   readonly recovery?: { readonly seconds: number | null; readonly onApply: (seconds: number) => void };
   /**
+   * D-681 (Hermann, 11/12/2026 ; Figma `13685:1528`) : For time déplié — « Pause entre les séries » Sans / Avec (Sans par défaut) ; les
+   * durées se saisissent par tour dans le tableau du For time (ligne « Pause »). [Durée unique saisie dans cette ligne (D-680 (2)) —
+   * remplacée.]
+   */
+  readonly seriesPause?: { readonly on: boolean; readonly onChange: (on: boolean) => void };
+  /**
    * PRE-9 (même décision, D-307) : l'Exercice n'a pas encore reçu le premier ✓ validant ses
    * paramètres. Chaque valeur initialisée depuis un défaut du Profil et présentée dans la feuille
    * est rendue dans son cadre (pastille de valeur) à fond orange : Récupération ; Pause entre les
@@ -878,6 +884,7 @@ export function ExecutionParametersSheet({
   formatLook = false,
   phasesToVerify,
   recovery,
+  seriesPause,
   profileDefaultsPending = false,
   seriesToVerify = false,
   quickVariableTable = false,
@@ -1407,6 +1414,16 @@ export function ExecutionParametersSheet({
   // Hermann, 10/12/2026 (For time : « Supprime le tableau en ligne pour les séries fixes et variables ») : For time déplié — ligne
   // « Séries » seule, sans tableau ni « + Ajouter une série » (valeurs saisies sur la carte, tour par tour ; Figma `13685:1528`).
   const forTimeInlineNoTable = inlineMode && forTimeSheet;
+  // D-681 : choix Sans / Avec de la pause entre les séries, affiché tout de suite (la carte peut rendre la feuille plus tard).
+  // Le tiroir des « Autres paramètres » garde son contenu pendant son mouvement (`DrawerReveal`) : choix lu dans des références à jour.
+  const [seriesPauseOn, setSeriesPauseOn] = useState(seriesPause?.on === true);
+  const seriesPauseOnRef = useRef(seriesPauseOn);
+  seriesPauseOnRef.current = seriesPauseOn;
+  const seriesPauseRef = useRef(seriesPause);
+  seriesPauseRef.current = seriesPause;
+  useEffect(() => {
+    setSeriesPauseOn(seriesPause?.on === true);
+  }, [seriesPause?.on]);
   const durationRefused = format?.durationRefused === true && draft.mode !== "DURATION";
   // Recette du 17/11/2026 (Hermann, captures de « For time a changer » : « le problème de vérification du mode d'exécution n'est pas réglé. C'est au niveau de la composition de séance que le problème se pose ») : boucle déjà sans Répétitions (séance antérieure) — erreur en rouge, ✓ refusé tant que Répétitions n'est pas choisi.
   const loopWithoutRepetitions = format?.durationRefused === true && draft.mode === "DURATION";
@@ -1997,8 +2014,21 @@ export function ExecutionParametersSheet({
       return;
     }
     // Recette iPhone du 26/11/2026 (après-midi), point C : Cadence « Autre » en attente de sa valeur — ✓ indisponible.
-    if (validation.ok && !emomOverflow && !phaseBelow && !formatIncrementMissing && !beepPending) {
-      const value = validation.value;
+    // Hermann, 10/12/2026 (For time, « Ajoute la distance au Mode ») : For time déplié — les objectifs des tours se saisissent sur la carte
+    // (cases rouges « — » à renseigner) ; un Mode choisi sans objectif encore saisi est appliqué, la carte demande les valeurs.
+    const forTimeTargetsToFill =
+      forTimeInlineNoTable &&
+      !validation.ok &&
+      effective.mode !== null &&
+      effective.sideMode !== null &&
+      validation.violations.every((violation) => violation.field === "target" && violation.code === "REQUIRED");
+    const applicable: ExecutionParameters | null = validation.ok
+      ? validation.value
+      : forTimeTargetsToFill && effective.mode !== null && effective.sideMode !== null
+        ? { ...effective, mode: effective.mode, sideMode: effective.sideMode }
+        : null;
+    if (applicable !== null && !emomOverflow && !phaseBelow && !formatIncrementMissing && !beepPending) {
+      const value = applicable;
       // Décisions de Hermann du 07/11/2026 (EMOM, points A2, A3, A5, A8, B, B9 ; Figma `8795:14588` et `8598:30515`) : Récupération absente (alternance, dans chaque intervalle) — 0 s appliqué.
       const appliedRecovery = recoveryShown && !recoveryLocked ? recoverySeconds : 0;
       const appliedFormat = formatValue;
@@ -2418,10 +2448,8 @@ export function ExecutionParametersSheet({
       case "count":
         return base.inheritedSeriesCount ? base : setSeriesCount(base, value);
       case "pause":
-        // For time déplié (« Pause entre les séries », 10/12/2026) : une pause pour toutes les séries du mouvement.
-        return forTimeInlineNoTable
-          ? { ...setUniformPause(base, value), rows: base.rows.map((row) => ({ ...row, pauseSeconds: value })) }
-          : setUniformPause(base, value);
+        // [For time déplié : une pause pour toutes les séries (D-680 (2)) — remplacé par une pause par tour au tableau (D-681).]
+        return setUniformPause(base, value);
       case "sideRecovery":
         return setSideRecovery(base, value);
       case "beep":
@@ -2507,10 +2535,10 @@ export function ExecutionParametersSheet({
     ...(formatShown("increment") && !formatIncrementLocked ? [scalarKeyboardField("formatIncrement")] : []),
     ...(emomIntervalRow ? [scalarKeyboardField("formatInterval")] : []),
     ...(uniformLoadShown && !freeFormat ? [UNIFORM_LOAD_FIELD] : []),
-    // Hermann, 10/12/2026 : For time déplié — « Pause entre les séries », première ligne des « Autres paramètres ».
-    ...(forTimeInlineNoTable ? [scalarKeyboardField("pause")] : []),
+    // [For time déplié : champ « Pause entre les séries » (D-680 (2)) — remplacé par Sans / Avec et les pauses du tableau (D-681).]
     ...(sideSettingsShown ? [scalarKeyboardField("sideRecovery")] : []),
-    ...(beepFieldShown && (!leanFormat || quickCadence) && (!quickScope || quickCadence) ? [scalarKeyboardField("beep")] : []),
+    // D-681 : For time déplié — Cadence (Autre / 1’’ / Sans) de l'exercice libre, dans « Autres paramètres ».
+    ...(beepFieldShown && (((!leanFormat || quickCadence) && (!quickScope || quickCadence)) || forTimeInlineNoTable) ? [scalarKeyboardField("beep")] : []),
     // Recette du 30/11/2026 (constat d) : exercice libre — Durée de l'exercice sous la Cadence, comme les autres modales.
     // [D-608 (D-573 point 5) : cadre de la Durée de l'exercice avant le dernier cadre — remplacé.]
     ...durationFields,
@@ -2606,7 +2634,7 @@ export function ExecutionParametersSheet({
   const activeKeyboardField = keyboard.activeField;
   // Recette iPhone du 10/12/2026 (chaîne du clavier partagée, voir `keyboardChain`) : champs affichés seulement — De chaque côté et
   // Cadence sont sous « Paramètres avancés » fermés.
-  const chainFields = keyboardChain === undefined ? [] : outsideFields.filter((field) => !(alignedInline && !advancedOpen && field.kind === "scalar" && (field.field === "sideRecovery" || field.field === "beep" || (forTimeInlineNoTable && field.field === "pause"))));
+  const chainFields = keyboardChain === undefined ? [] : outsideFields.filter((field) => !(alignedInline && !advancedOpen && field.kind === "scalar" && (field.field === "sideRecovery" || field.field === "beep")));
   const chainSignature = JSON.stringify(chainFields);
   useEffect(() => {
     keyboardChain?.onFields(JSON.parse(chainSignature) as KeyboardFieldId[]);
@@ -2999,7 +3027,8 @@ export function ExecutionParametersSheet({
   // Recette iPhone du 07/12/2026 (Hermann : « En mode durée + série variable le résultat mesuré n'apparaît que lorsque les durées sont
   // renseignées pour toutes les lignes du tableau, elle doit apparaître dès que le mode durée est sélectionné ») : masquée seulement quand
   // toutes les séries sont à l'échec. [À l'objectif seulement — précisé.]
-  const resultMeasureShown = (distanceContext !== undefined || quickResultMeasure) && effective.mode === "DURATION" && stopCondition !== "FAILURE";
+  // Hermann, 10/12/2026 (For time : « pas de ligne Mesure du résultat, elle n'est pas pertinente sur ce format »).
+  const resultMeasureShown = ((distanceContext !== undefined && !forTimeSheet) || quickResultMeasure) && effective.mode === "DURATION" && stopCondition !== "FAILURE";
   // Recette iPhone du 09/12/2026 (« Résultat mesuré » en tiroir) : garde de suivi posé dès le rendu qui montre ou retire la ligne, avant
   // toute nouvelle géométrie ; libéré à la fin du tiroir (`reportAdvancedMotion`).
   const [seenResultMeasureShown, setSeenResultMeasureShown] = useState(resultMeasureShown);
@@ -5010,16 +5039,6 @@ export function ExecutionParametersSheet({
                   testID="execution-sheet-frame-sides"
                 >
                   {frameDivider("sides")}
-                  {/* Hermann, 10/12/2026 (For time : « Ajoute une ligne "Pause entre les séries" sous Autres paramètres ») : jouée à
-                      l'exécution entre les séries du mouvement (les autres repos du For time restent supprimés, recette du 17/11/2026). */}
-                  {forTimeInlineNoTable ? (
-                    <>
-                      <Row indentMark={alignedInline} label={t.seriesPause} longLabel selected={isOpen(scalarSurface("pause"))} testID="execution-sheet-row-series-pause">
-                        {scalarField("pause", { display: pauseLabel(effectiveFirst.pauseSeconds), accessibilityLabel: t.seriesPause, testID: "execution-sheet-series-pause" })}
-                      </Row>
-                      <Separator />
-                    </>
-                  ) : null}
                   <Row
                     indentMark={alignedInline}
                     label={t.sideModeRow}
@@ -5068,7 +5087,34 @@ export function ExecutionParametersSheet({
                       rapide — Cadence rétablie, en dernier, dans le cadre de « De chaque côté » (hors À l'échec). */}
                   {/* D-608 (D-573 point 5, Figma `13269:26419` « Cadre — Côté, cadence et récupération ») : exercice libre — les trois
                       dernières lignes (De chaque côté, Cadence, Récupération) dans ce même cadre. */}
-                  {quickCadence || freeFormat ? (
+                  {/* D-681 (Hermann, 11/12/2026 ; Figma `13685:1528`) : For time déplié — « └ Pause entre les séries » Sans / Avec (Sans par
+                      défaut, option sélectionnée à droite) sous « De chaque côté » ; jouée entre deux séries (D-680). [Première ligne, durée
+                      unique (D-680 (2)) — remplacée.] */}
+                  {forTimeInlineNoTable && seriesPause !== undefined ? (
+                    <>
+                      <Separator />
+                      <Row indentMark={alignedInline} label={t.seriesPause} longLabel testID="execution-sheet-row-series-pause">
+                        <SegmentedControl<"WITH" | "WITHOUT">
+                          variant="inline"
+                          optionWidth={INLINE_OPTION_WIDTHS.narrow}
+                          options={[
+                            { value: "WITH", label: t.loadWith },
+                            { value: "WITHOUT", label: t.loadWithout },
+                          ]}
+                          value={seriesPauseOn ? "WITH" : "WITHOUT"}
+                          onChange={(choice) => {
+                            if ((choice === "WITH") === seriesPauseOnRef.current) return;
+                            seriesPauseOnRef.current = choice === "WITH";
+                            setSeriesPauseOn(choice === "WITH");
+                            seriesPauseRef.current?.onChange(choice === "WITH");
+                          }}
+                          accessibilityLabel={t.seriesPause}
+                          testID="execution-sheet-series-pause-control"
+                        />
+                      </Row>
+                    </>
+                  ) : null}
+                  {quickCadence || freeFormat || forTimeInlineNoTable ? (
                     <>
                       <Separator />
                       {/* Point C du 26/11/2026 : saisie de la Cadence dans l'option Autre (plus de champ révélé sous la ligne). */}

@@ -138,22 +138,37 @@ describe("For time — nombre de tours (FT-7) et ajout en tour (FT-8)", () => {
   });
 });
 
-describe("For time — « Pause entre les séries » (Hermann, 10/12/2026)", () => {
-  it("la pause du mouvement est relue de ses séries et reconstruite telle quelle ; sans pause : 0 (aucune valeur par défaut)", () => {
+// [D-680 (2), 10/12/2026 : une pause pour toutes les séries du mouvement (`values.pause`) — remplacé par D-681 (11/12/2026).]
+describe("For time — pause entre les séries par tour (D-681, Hermann, 11/12/2026)", () => {
+  const stateOf = (rows: readonly (readonly [number, number])[]) => {
     const draft = scenario();
     const paused = {
       ...draft,
-      exercises: draft.exercises.map((item) => (item.id === "b" ? { ...item, executionParameters: variableParameters({ mode: "REPETITIONS", rows: [[12, 25], [12, 25], [12, 25]] }) } : item)),
+      exercises: draft.exercises.map((item) => (item.id === "b" ? { ...item, executionParameters: variableParameters({ mode: "REPETITIONS", rows: rows.map((row) => [...row]) }) } : item)),
     };
     const circuit = structureCircuits(paused.structure!)[0]!;
-    const state = modelStateOfCircuit("FOR_TIME", { ...circuit, exercises: circuit.exercises.map((id) => paused.exercises.find((item) => item.id === id)!) });
-    expect(state.movements.find((movement) => movement.exercise.id === "b")!.values.pause).toBe(25);
-    const built = buildModelElements("FOR_TIME", state.answers, state.movements, () => "x");
+    return modelStateOfCircuit("FOR_TIME", { ...circuit, exercises: circuit.exercises.map((id) => paused.exercises.find((item) => item.id === id)!) });
+  };
+  const pausesOf = (state: ReturnType<typeof stateOf>, id: string, values?: (current: object) => object) => {
+    const movements = state.movements.map((movement) => (movement.exercise.id === id && values !== undefined ? { ...movement, values: { ...movement.values, ...values(movement.values) } } : movement));
+    const built = buildModelElements("FOR_TIME", state.answers, movements, () => "x");
     const members = built[0]!.kind === "CIRCUIT" ? built[0]!.circuit.exercises : [];
-    expect(seriesRowsOf(members.find((item) => item.id === "b")!.executionParameters).map((row) => row.pauseSeconds)).toEqual([25, 25, 25]);
-    const unpaused = state.movements.map((movement) => (movement.exercise.id === "a" ? { ...movement, values: { ...movement.values, pause: undefined } } : movement));
-    const rebuilt = buildModelElements("FOR_TIME", state.answers, unpaused, () => "x");
-    const rebuiltMembers = rebuilt[0]!.kind === "CIRCUIT" ? rebuilt[0]!.circuit.exercises : [];
-    expect(seriesRowsOf(rebuiltMembers.find((item) => item.id === "a")!.executionParameters).every((row) => row.pauseSeconds === 0)).toBe(true);
+    return seriesRowsOf(members.find((item) => item.id === id)!.executionParameters).map((row) => row.pauseSeconds);
+  };
+
+  it("pauses relues tour par tour (Avec), jamais dans la dernière colonne ; reconstruites telles quelles", () => {
+    const state = stateOf([[12, 60], [12, 90], [12, 0]]);
+    const values = state.movements.find((movement) => movement.exercise.id === "b")!.values;
+    expect(values.pauseOn).toBe(true);
+    expect(values.pauses).toEqual([60, 90, null]);
+    expect(pausesOf(state, "b")).toEqual([60, 90, 0]);
+  });
+
+  it("Sans par défaut : aucune pause ; Avec sans valeur saisie : 0 (aucune valeur par défaut, D-634) ; Sans garde les valeurs sans les jouer", () => {
+    const state = stateOf([[12, 0], [12, 0], [12, 0]]);
+    expect(state.movements.find((movement) => movement.exercise.id === "b")!.values.pauseOn).toBeUndefined();
+    expect(pausesOf(state, "b", () => ({ pauseOn: true }))).toEqual([0, 0, 0]);
+    expect(pausesOf(state, "b", () => ({ pauseOn: true, pauses: [30, 45, 99] }))).toEqual([30, 45, 0]);
+    expect(pausesOf(state, "b", () => ({ pauseOn: false, pauses: [30, 45, null] }))).toEqual([0, 0, 0]);
   });
 });

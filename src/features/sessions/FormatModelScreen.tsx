@@ -135,6 +135,7 @@ import { markMovementsPinnedForSelection, withoutPinned } from "@/features/sessi
 import { exerciseOfMovement, inheritsCircuitSeriesCount, isExerciseParametersIncomplete, takeMovementsHandedToFormat, type MovementExerciseDefaults } from "@/features/sessions/movementExercises";
 import { useSessionDraft } from "@/features/sessions/SessionDraftContext";
 import { DOMAIN_DEFAULTS, profileDefaultsOf } from "@/features/sessions/useMovementExerciseIntake";
+import type { DistanceUnitSystem } from "@/domain/activities/distance";
 import { strings } from "@/shared/i18n";
 import { CommandCircle, FilterCommand } from "@/shared/ui/CatalogueCommands";
 import { ModalValidateAction } from "@/shared/ui/ModalHeaderActions";
@@ -1863,7 +1864,13 @@ export function FormatModelScreen({ stage: initialStage, model: chosenModel, onC
           },
           onReopen: () => setUnitPicking(true),
         }
-      : unitRow === null || movements[unitRow] === undefined || model === "TABATA" || model === "INTERVALS_30_30" || model === "HIIT"
+      : unitRow === null ||
+          movements[unitRow] === undefined ||
+          model === "TABATA" ||
+          model === "INTERVALS_30_30" ||
+          model === "HIIT" ||
+          // For time en Distance (10/12/2026) : pas de choix Répétitions | Durée dans la barre ; le Mode se règle dans la feuille.
+          movements[unitRow]!.values.mode === "DISTANCE"
       ? null
       : {
           current: movements[unitRow]!.values.mode === "DURATION" ? ("DURATION" as const) : ("REPETITIONS" as const),
@@ -3266,7 +3273,10 @@ export function FormatModelScreen({ stage: initialStage, model: chosenModel, onC
     const sideDefault = (defaults as { readonly sideRecoverySeconds?: number } | null)?.sideRecoverySeconds ?? DOMAIN_DEFAULTS.sideRecoverySeconds;
     // Unité à choisir : la modale s'ouvre sur « — » (Paramètres à compléter), comme un Exercice de la Composition.
     const unitPending = movement.values.mode === undefined && (model === "FOR_TIME" || UNIT_CHOICE_AT_ADD.has(model));
-    const accepts = (mode: ExecutionMode | null) => mode !== null && mode !== "DISTANCE" && allowedUnitsOf(index).includes(mode);
+    // Hermann, 10/12/2026 (For time : « Ajoute la distance au Mode ») : Distance admise en For time (compatibilité des formats), membre
+    // fixe de la boucle comme les Répétitions.
+    const accepts = (mode: ExecutionMode | null) =>
+      mode !== null && (mode === "DISTANCE" ? model === "FOR_TIME" : allowedUnitsOf(index).includes(mode));
     // Recette du 05/11/2026 (n-charge-colonne, Hermann : « Pour le seul exercice restant en Répétitions, l'option Durée est désactivée,
     // avec un message court ») : la modale propose les deux unités ; une Durée refusée est annoncée par ce message court, le tableau
     // garde son unité. Tabata et 30/30 : Durée imposée, sans message.
@@ -3325,6 +3335,9 @@ export function FormatModelScreen({ stage: initialStage, model: chosenModel, onC
       model === "SUPERSET" ? "roundCount" : model === "DEATH_BY" || model === "AMRAP" || model === "FOR_TIME" || strengthOwnCount ? null : "seriesCount";
 
     function commit() {
+      // Déplié en place, la feuille peut appliquer plusieurs changements avec la même fermeture (avant un nouveau rendu de l'écran) :
+      // chaque application est validée (10/12/2026 — le second choix du Mode était perdu).
+      pending = false;
       if (applied === null) return;
       const parameters = applied;
       const after = working.exercises.find((candidate) => candidate.id === exercise!.id) ?? exercise!;
@@ -3438,6 +3451,19 @@ export function FormatModelScreen({ stage: initialStage, model: chosenModel, onC
         // couleur du format.
         movementName={exercise.name}
         headerTint={colors.background}
+        // Hermann, 10/12/2026 (For time : « Ajoute la distance au Mode » ; Figma `13685:1528`) : Mode Durée | Distance | Répétitions, unités
+        // du Profil ; sans « Résultat mesuré » (non pertinent sur ce format).
+        {...(model === "FOR_TIME"
+          ? {
+              distance: { unitSystem: (defaults as { readonly distanceUnitSystem?: DistanceUnitSystem } | null)?.distanceUnitSystem ?? "METRIC" },
+              // D-681 (Hermann, 11/12/2026) : « Pause entre les séries » Sans / Avec ; les pauses se saisissent par tour dans le tableau.
+              seriesPause: {
+                on: movement.values.pauseOn === true,
+                onChange: (on: boolean) =>
+                  setMovements((current) => current.map((item, at) => (at === index ? { ...item, values: { ...item.values, pauseOn: on } } : item))),
+              },
+            }
+          : {})}
         {...(keyboardChained
           ? {
               keyboardChain: {

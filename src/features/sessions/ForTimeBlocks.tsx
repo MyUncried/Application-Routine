@@ -7,7 +7,7 @@ import type { Movement } from "@/domain/activities/Movement";
 import { forTimeBlockSeries, movementRole, type ModelAnswers, type ModelMovement, type MovementValues } from "@/domain/sessions/formatModels";
 import { MediaPreview, firstMediaPreviewSource, useMediaUriResolver } from "@/features/activities/MediaPreview";
 import { SwipeActionsRow } from "@/features/activities/SwipeActionsRow";
-import { ChargeValue, INLINE_TABLE_FRAME, INLINE_TABLE_INSET, InlineTableContext, TABLE_LAYOUT, TableCell, cellKey, useTableHeader, valueText, type CellBinding } from "@/features/sessions/FormatTables";
+import { ChargeValue, INLINE_TABLE_FRAME, INLINE_TABLE_INSET, InlineTableContext, TABLE_LAYOUT, TableCell, cellKey, formatSeconds, useTableHeader, valueText, type CellBinding } from "@/features/sessions/FormatTables";
 import { strings } from "@/shared/i18n";
 import { colors, type } from "@/shared/ui/tokens";
 import { valueFieldColors } from "@/shared/ui/valueField";
@@ -62,6 +62,25 @@ const BLOCK = {
   /** Colonnes à dimensions : retrait droit de la dernière colonne (Figma `12455:26716`). */
   sideInset: 16,
 } as const;
+/**
+ * D-681 (Hermann, 11/12/2026, règle 4 ; Figma `13685:1528`) : tableau du For time — lignes affichées d'une colonne (valeur, puis charge
+ * si Avec, puis pause si Avec), centrées verticalement dans la ligne du mouvement ; la ligne croît d'une ligne par information au-delà
+ * de deux. Lignes secondaires de 13, au pas de 14, à 23 sous le haut de la valeur (case de 24). Autres formats : géométrie inchangée.
+ */
+type RowGeometry = { readonly height: number; readonly valueTop: number; readonly lineTops: readonly number[] };
+function forTimeRowGeometry(extra: number): RowGeometry {
+  const group = extra === 0 ? TABLE_LAYOUT.cellHeight : 23 + 14 * (extra - 1) + 13;
+  const height = BLOCK.rowHeight + 14 * Math.max(0, extra - 1);
+  const valueTop = (height - group) / 2;
+  return { height, valueTop, lineTops: Array.from({ length: extra }, (_, k) => valueTop + 23 + 14 * k) };
+}
+function rowGeometryOf(item: ModelMovement, kit: RowKit, access: SeriesAccess): RowGeometry | null {
+  if (access.pause === undefined) return null;
+  const shown = kit.mode(item) !== undefined;
+  const extra = (shown && item.values.loadOn === true ? 1 : 0) + (shown && access.pause.shown(item.values) ? 1 : 0);
+  return forTimeRowGeometry(extra);
+}
+
 /** Triangle de défilement (ton des anciens glyphes « − » / « + »). */
 const TRIANGLE = "#AEB4C6";
 const PANEL = "#F9FAFC";
@@ -202,7 +221,16 @@ function useRowDrag(rows: readonly BlockRow[], kit: RowKit, testID: string) {
 export type SeriesAccess = {
   readonly objective: (values: MovementValues, at: number) => number | null;
   readonly load: (values: MovementValues, at: number) => number | null;
-  readonly write: (values: MovementValues, at: number, patch: { readonly objective?: number | null; readonly load?: number | null }) => MovementValues;
+  readonly write: (
+    values: MovementValues,
+    at: number,
+    patch: { readonly objective?: number | null; readonly load?: number | null; readonly pause?: number | null },
+  ) => MovementValues;
+  /**
+   * D-681 (Hermann, 11/12/2026 ; Figma `13685:1528`) : For time — pause de chaque tour sous la valeur (et la charge), affichée si
+   * « Pause entre les séries » est Avec ; jamais dans la dernière colonne. Absent : aucune ligne de pause (autres formats).
+   */
+  readonly pause?: { readonly shown: (values: MovementValues) => boolean; readonly value: (values: MovementValues, at: number) => number | null };
   /** Préfixes des identifiants de test d'une case et de sa charge. */
   readonly cellTestID: (index: number, at: number) => string;
   readonly loadTestID: (index: number, at: number) => string;
@@ -214,13 +242,28 @@ const FOR_TIME_ACCESS: SeriesAccess = {
   objective: (values, at) => values.volumes?.[at] ?? null,
   load: (values, at) => values.loads?.[at] ?? null,
   write: (values, at, patch) => {
-    const volumes = [...(values.volumes ?? [])];
-    const loads = [...(values.loads ?? [])];
-    while (volumes.length <= at) volumes.push(null);
-    while (loads.length <= at) loads.push(null);
-    if (patch.objective !== undefined) volumes[at] = patch.objective;
-    if (patch.load !== undefined) loads[at] = patch.load;
-    return { ...values, volumes, loads };
+    // D-681 (Hermann, 11/12/2026, règle 5, comme l'exercice libre) : séries Identiques — la première colonne se renseigne, les suivantes
+    // reprennent sa valeur (celles encore vides ou égales à l'ancienne) et restent modifiables. [Une colonne modifiée seule : À CLARIFIER.]
+    const set = (list: readonly (number | null)[] | undefined, value: number | null | undefined, width: number) => {
+      const next = [...(list ?? [])];
+      while (next.length <= at) next.push(null);
+      if (value === undefined) return next;
+      const before = next[at] ?? null;
+      next[at] = value;
+      if (values.seriesKind === "UNIFORM" && at === 0)
+        for (let column = 1; column < width; column += 1) if ((next[column] ?? null) === null || next[column] === before) next[column] = value;
+      return next;
+    };
+    const width = values.volumes?.length ?? 0;
+    const volumes = set(values.volumes, patch.objective, width);
+    const loads = set(values.loads, patch.load, width);
+    // Dernière colonne sans pause : la reprise s'arrête à l'avant-dernière.
+    const pauses = set(values.pauses, patch.pause, width - 1);
+    return { ...values, volumes, loads, ...(patch.pause !== undefined || values.pauses !== undefined ? { pauses } : {}) };
+  },
+  pause: {
+    shown: (values) => values.pauseOn === true,
+    value: (values, at) => values.pauses?.[at] ?? null,
   },
   cellTestID: (index, at) => `format-for-time-${index}-${at}`,
   loadTestID: (index, at) => `format-for-time-${index}-${at}-load`,
@@ -329,9 +372,19 @@ function InlineBlockFrame({ color, children }: { readonly color: string | null; 
  * claire du format. `OpenedRowFill` : fond blanc de la ligne ouverte, sur toute la largeur du bloc, sous son contenu ; `OpenedAfter` :
  * fond blanc des réglages déployés, sous le filet du tableau (précision de Hermann du 03/12/2026). Hors format déplié en place : rien.
  */
-function OpenedRowFill({ inlineTable, opened, top }: { readonly inlineTable: string | null; readonly opened: boolean; readonly top: number }) {
+function OpenedRowFill({
+  inlineTable,
+  opened,
+  top,
+  height = BLOCK.rowHeight,
+}: {
+  readonly inlineTable: string | null;
+  readonly opened: boolean;
+  readonly top: number;
+  readonly height?: number;
+}) {
   if (inlineTable === null || !opened) return null;
-  return <View pointerEvents="none" style={[styles.openedFill, { top }]} testID="format-opened-row-fill" />;
+  return <View pointerEvents="none" style={[styles.openedFill, { top, height }]} testID="format-opened-row-fill" />;
 }
 
 function OpenedAfter({ inlineTable, children }: { readonly inlineTable: string | null; readonly children: React.ReactNode }) {
@@ -500,6 +553,9 @@ export function SeriesBlock({
     };
   };
   const segments = rowSegments(rows, kit);
+  // D-681 : For time — hauteur propre à chaque ligne (charge et pause affichées) ; autres formats : 48.
+  const geometryOf = (item: ModelMovement) => rowGeometryOf(item, kit, access);
+  const heightOf = (item: ModelMovement) => geometryOf(item)?.height ?? BLOCK.rowHeight;
   return (
     <InlineBlockFrame color={inlineTable}>
     <View style={[styles.block, inlineTable ? styles.blockInline : null]} testID={testID}>
@@ -509,7 +565,8 @@ export function SeriesBlock({
         <OpenedRowFill
           inlineTable={inlineTable}
           opened={segment.after !== null && segment.rows.length > 0}
-          top={(s === 0 ? BLOCK.headerHeight + 2 * tableHead.delta : 0) + (segment.rows.length - 1) * BLOCK.rowHeight}
+          top={(s === 0 ? BLOCK.headerHeight + 2 * tableHead.delta : 0) + segment.rows.slice(0, -1).reduce((sum, { item }) => sum + heightOf(item), 0)}
+          height={segment.rows.length > 0 ? heightOf(segment.rows[segment.rows.length - 1]!.item) : BLOCK.rowHeight}
         />
         {/* Noms : en-tête (titre, « + Ajouter ») puis photo, nom et ligne des paramètres de chaque ligne. */}
         <View style={styles.names}>
@@ -517,7 +574,7 @@ export function SeriesBlock({
           {segment.rows.map(({ item, index }, at) => { const local = segment.from + at; return (
             <GestureDetector key={item.exercise.id} gesture={gesture(local)}>
               <View style={moved(local)}>
-                <NameRow item={item} index={index} first={local === 0} last={local === rows.length - 1} kit={kit} lifted={lifted(local)} swipeEnabled={!dragging} opened={segment.after !== null && at === segment.rows.length - 1} />
+                <NameRow item={item} index={index} first={local === 0} last={local === rows.length - 1} kit={kit} lifted={lifted(local)} swipeEnabled={!dragging} opened={segment.after !== null && at === segment.rows.length - 1} geometry={geometryOf(item)} pauseShown={access.pause?.shown(item.values) === true && kit.mode(item) !== undefined} />
               </View>
             </GestureDetector>
           ); })}
@@ -551,10 +608,10 @@ export function SeriesBlock({
                 </View>
                 ) : null}
                 {segment.rows.map(({ item, index }, at) => { const local = segment.from + at; return (
-                  <View key={item.exercise.id} style={[styles.valueLine, moved(local)]} testID={`${kit.rowTestID(index)}-values`}>
+                  <View key={item.exercise.id} style={[styles.valueLine, { height: heightOf(item) }, moved(local)]} testID={`${kit.rowTestID(index)}-values`}>
                     <View style={styles.separator} pointerEvents="none" />
                     {columns.map((at) => (
-                      <ValueColumn key={at} item={item} index={index} at={at} mode={kit.mode(item)} heading={heading(at)} access={access} onChange={onChange} bind={bind} />
+                      <ValueColumn key={at} item={item} index={index} at={at} last={at === count - 1} geometry={geometryOf(item)} mode={kit.mode(item)} heading={heading(at)} access={access} onChange={onChange} bind={bind} />
                     ))}
                   </View>
                 ); })}
@@ -572,7 +629,7 @@ export function SeriesBlock({
               </View>
               ) : null}
               {segment.rows.map(({ item }, at) => (
-                <View key={item.exercise.id} style={[styles.gutterLine, moved(segment.from + at)]}>
+                <View key={item.exercise.id} style={[styles.gutterLine, { height: heightOf(item) }, moved(segment.from + at)]}>
                   <View style={styles.separator} pointerEvents="none" />
                 </View>
               ))}
@@ -743,12 +800,18 @@ function NameRow({
   lifted = false,
   swipeEnabled = true,
   opened = false,
+  geometry = null,
+  pauseShown = false,
 }: {
   readonly item: ModelMovement;
   readonly index: number;
   readonly first: boolean;
   readonly last: boolean;
   readonly kit: RowKit;
+  /** D-681 : For time — hauteur de la ligne et place de la ligne « Pause » ; `null` : 48 (autres formats). */
+  readonly geometry?: RowGeometry | null;
+  /** D-681 : titre « Pause » une seule fois, à gauche, aligné sur le nom, à la hauteur des pauses. */
+  readonly pauseShown?: boolean;
   /** Ligne portée par l'appui long : fond de la ligne portée. */
   readonly lifted?: boolean;
   /** Faux pendant un déplacement par appui long : pas de glissement « Supprimer ». */
@@ -767,7 +830,7 @@ function NameRow({
   const testID = kit.rowTestID(index);
   const parameters = parametersLine(kit.parametersMissing?.(item) === true ? undefined : mode, isBilateral(item.exercise.executionParameters.sideMode));
   return (
-    <View style={styles.nameLine}>
+    <View style={[styles.nameLine, geometry !== null ? { height: geometry.height } : null]}>
       {/* Retrait d'un mouvement : glissement de la ligne, comme les cartes qu'elle remplace ; Monter / Descendre à VoiceOver. */}
       <SwipeActionsRow
         actions={[{ key: "delete", label: strings.screens.formatModel.delete, backgroundColor: "#E5484D", onPress: () => kit.onRemove(index) }]}
@@ -785,7 +848,7 @@ function NameRow({
         nativeGesture
         testID={`format-movement-${index}`}
       >
-        <View style={[styles.nameContent, inlineTable !== null ? { backgroundColor: inlineTable } : null, inlineTable !== null && opened ? styles.nameOpened : null, lifted ? styles.nameLifted : null]} testID={`${testID}-name-content`}>
+        <View style={[styles.nameContent, geometry !== null ? { height: geometry.height } : null, inlineTable !== null ? { backgroundColor: inlineTable } : null, inlineTable !== null && opened ? styles.nameOpened : null, lifted ? styles.nameLifted : null]} testID={`${testID}-name-content`}>
           <Pressable
             onPress={movement === null ? undefined : () => kit.onOpenSheet(movement)}
             accessibilityRole="button"
@@ -821,6 +884,17 @@ function NameRow({
               {parameters.text}
             </Text>
           </Pressable>
+          {pauseShown && geometry !== null ? (
+            <Text
+              style={[styles.pauseTitle, { top: geometry.lineTops[geometry.lineTops.length - 1] }]}
+              numberOfLines={1}
+              importantForAccessibility="no"
+              accessibilityElementsHidden
+              testID={`${testID}-pause-title`}
+            >
+              {tt().pause}
+            </Text>
+          ) : null}
         </View>
       </SwipeActionsRow>
       {/* Recette iPhone du 16/11/2026 (Hermann, fmt-entree : « les lignes horizontales de séparation doivent faire toute la largeur ») :
@@ -850,6 +924,8 @@ function ValueColumn({
   item,
   index,
   at,
+  last = false,
+  geometry = null,
   mode,
   heading,
   access,
@@ -859,6 +935,10 @@ function ValueColumn({
   readonly item: ModelMovement;
   readonly index: number;
   readonly at: number;
+  /** D-681 : dernière colonne — sans pause. */
+  readonly last?: boolean;
+  /** D-681 : For time — lignes centrées dans la ligne du mouvement ; `null` : géométrie des autres formats. */
+  readonly geometry?: RowGeometry | null;
   readonly mode: ExecutionMode | undefined;
   readonly heading: string;
   readonly access: SeriesAccess;
@@ -879,13 +959,20 @@ function ValueColumn({
   const charged = values.loadOn === true;
   const objective = access.objective(values, at);
   const label = tt().cellLabel.replace("{movement}", item.exercise.name).replace("{column}", heading);
+  // D-681 : pause du tour sous la valeur (et la charge), si Avec ; jamais dans la dernière colonne.
+  const pauseLine = access.pause !== undefined && access.pause.shown(values);
+  const valueTop = geometry !== null ? geometry.valueTop : charged ? BLOCK.cellTopCharged : BLOCK.cellTop;
+  const chargeTop = geometry !== null ? geometry.lineTops[0] : undefined;
+  const pauseTop = geometry !== null ? geometry.lineTops[geometry.lineTops.length - 1] : undefined;
   return (
     <View style={styles.column} pointerEvents="box-none" testID={`${testID}-slot`}>
-      <View style={[styles.cellAt, { top: charged ? BLOCK.cellTopCharged : BLOCK.cellTop }]} pointerEvents="box-none">
+      <View style={[styles.cellAt, { top: valueTop }]} pointerEvents="box-none">
         <TableCell
-          kind={mode === "DURATION" ? "duration" : "integer"}
+          kind={mode === "DURATION" ? "duration" : mode === "DISTANCE" ? "decimal" : "integer"}
           value={objective}
-          format={(value) => valueText(value, mode)}
+          format={(value) => valueText(value, mode, values.distance?.unit)}
+          // Hermann, 10/12/2026 (For time, « Ajoute la distance au Mode ») : objectif de distance du tour, dans l'unité du mouvement.
+          {...(mode === "DISTANCE" ? { distanceUnit: values.distance?.unit ?? "m", entrySuffix: ` ${values.distance?.unit ?? "m"}` } : {})}
           missing={objective === null || access.flagged?.(index, at) === true}
           width={TABLE_LAYOUT.columnWidth}
           onChange={(value) => onChange(index, access.write(values, at, { objective: value }))}
@@ -895,13 +982,31 @@ function ValueColumn({
         />
       </View>
       {charged ? (
-        <FadeView style={styles.chargeAt} pointerEvents="box-none">
+        <FadeView style={[styles.chargeAt, chargeTop !== undefined ? { top: chargeTop } : null]} pointerEvents="box-none">
           <ChargeValue
             value={access.load(values, at)}
             onChange={(value) => onChange(index, access.write(values, at, { load: value }))}
             binding={bind(cellKey("load", index, at), at)}
             label={label.replace("{kind}", tt().loadKind)}
             testID={access.loadTestID(index, at)}
+          />
+        </FadeView>
+      ) : null}
+      {pauseLine && !last ? (
+        <FadeView style={[styles.chargeAt, { top: pauseTop }]} pointerEvents="box-none">
+          {/* D-681 (Hermann, 11/12/2026) : durée M′SS″, « — » tant qu'elle n'est pas saisie (facultative, sans défaut, D-634) ; police
+              normale, comme la charge ; atteinte par Précédent / Suivant, comme la charge. */}
+          <TableCell
+            kind="duration"
+            value={access.pause!.value(values, at)}
+            format={(seconds) => formatSeconds(seconds)}
+            fit
+            load
+            barOnly
+            onChange={(value) => onChange(index, access.write(values, at, { pause: value }))}
+            {...bind(cellKey("pause", index, at), at)}
+            label={label.replace("{kind}", tt().pause.toLowerCase())}
+            testID={`${testID}-pause`}
           />
         </FadeView>
       ) : null}
@@ -989,6 +1094,8 @@ const styles = StyleSheet.create({
   // Séparateur d'une ligne à dimensions : jusqu'au bord droit du bloc (retrait compris).
   separatorWide: { right: -BLOCK.sideInset },
   nameLine: { height: BLOCK.rowHeight },
+  // D-681 (Figma `13685:1528`) : titre « Pause », 10 Regular bleu, aligné sur le nom, à la hauteur des pauses (ligne de 13).
+  pauseTitle: { position: "absolute", left: BLOCK.nameLeft, fontFamily: "Inter_400Regular", fontSize: 10, lineHeight: 13, color: valueFieldColors.editable },
   nameContent: { height: BLOCK.rowHeight, flexDirection: "row", backgroundColor: PANEL },
   photo: { position: "absolute", top: 4, left: BLOCK.photoLeft, width: BLOCK.photo, height: BLOCK.photo, borderRadius: 8, overflow: "hidden" },
   photoFill: { width: BLOCK.photo, height: BLOCK.photo, borderRadius: 8 },

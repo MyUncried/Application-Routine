@@ -35,6 +35,7 @@ import {
   isBilateral,
   numberTarget,
   unsetTarget,
+  type DistancePrescription,
   type ExecutionMode,
   type TimedOrCountedMode,
   type ExecutionParametersInput,
@@ -334,6 +335,18 @@ export type MovementValues = {
    * FT-3, FT-5) ; absent : Variables. Des séries identiques restent Identiques à l'enregistrement.
    */
   readonly seriesKind?: "UNIFORM" | "VARIABLE";
+  /**
+   * For time — Hermann, 11/12/2026 (D-681, remplace D-680 (2) pour la saisie et l'affichage) : « Pause entre les séries » Sans / Avec
+   * (Sans par défaut) ; Avec : une pause par tour (`pauses`, `null` = à saisir, aucune valeur par défaut), jamais dans la dernière
+   * colonne. [Pause unique du mouvement (`pause`, D-680 (2)) — remplacée pour le For time.]
+   */
+  readonly pauseOn?: boolean;
+  readonly pauses?: readonly (number | null)[];
+  /**
+   * For time en mode Distance (Hermann, 10/12/2026 : « Ajoute la distance au Mode » ; Figma `13685:1528`) : unité et mesure de la
+   * prescription ; les objectifs (`volumes`) sont alors des longueurs en micromètres (`distance.ts`).
+   */
+  readonly distance?: DistancePrescription;
   /** Progression, EMOM (S1…Sn), Superset (Tour 1…n) : objectif et charge de chaque série (Complément du 5 novembre 2026 (Hermann), §11, §14, §17). */
   readonly cells?: readonly SeriesCell[];
   /**
@@ -553,12 +566,17 @@ export function maxLocked(key: FormatModelKey, movements: readonly ModelMovement
  */
 export function lastRepetitionsLocked(key: FormatModelKey, movements: readonly ModelMovement[], index: number): boolean {
   const current = movements[index];
-  if (current === undefined || (current.values.mode ?? "REPETITIONS") !== "REPETITIONS") return false;
+  // Hermann, 10/12/2026 (For time, mode Distance) : membre fixe de la boucle — Répétitions ou Distance (`countsAsFixedLoopMember`).
+  const fixed = (movement: ModelMovement) => {
+    const mode = movement.values.mode ?? "REPETITIONS";
+    return mode === "REPETITIONS" || (key === "FOR_TIME" && mode === "DISTANCE");
+  };
+  if (current === undefined || !fixed(current)) return false;
   // Recette du 16/11/2026 (mp-duree-refusee, Hermann : « Les mouvements en buy-in et buy out doivent être exclus de cette vérification. Il faut au moins un exercice en répétition sur les exercices en boucle. ») : For time comme
   // AMRAP. [For time : au moins un Exercice de l'ensemble du Circuit, buy-in et buy-out compris — remplacé le 16/11/2026.]
   if (key === "FOR_TIME" || key === "AMRAP") {
     if (movementRole(current) !== "TOUR") return false;
-    return movements.filter((movement, at) => at !== index && movementRole(movement) === "TOUR").every((movement) => (movement.values.mode ?? "REPETITIONS") !== "REPETITIONS");
+    return movements.filter((movement, at) => at !== index && movementRole(movement) === "TOUR").every((movement) => !fixed(movement));
   }
   return false;
 }
@@ -1145,15 +1163,15 @@ function buildFormatElements(
       const sequence = forTimeInSequence(answers, movements);
       const rest = answers.restBetweenRoundsSeconds ?? 0;
       const cap = answers.timeCapSeconds ?? null;
-      const parameters = (exercise: SessionDraftExercise, values: MovementValues, pauseSeconds: number, count: number, role?: CircuitRole) =>
-        forTimeParameters(answers, { exercise, values }, pauseSeconds, count, role);
+      const parameters = (exercise: SessionDraftExercise, values: MovementValues, count: number, role?: CircuitRole) =>
+        forTimeParameters(answers, { exercise, values }, count, role);
       if (!several) {
         const [{ exercise, values }] = movements as [ModelMovement];
         return [
           {
             kind: "EXERCISE",
-            // Hermann, 10/12/2026 : « Pause entre les séries » du mouvement ; absente : 0 (aucune valeur par défaut, D-675). [Repos entre les tours — remplacé.]
-            exercise: withParameters(exercise, parameters(exercise, values, values.pause ?? 0, rounds), 0, {
+            // D-681 (11/12/2026) : pauses entre les séries propres à chaque tour (`forTimeParameters`). [Repos entre les tours — remplacé.]
+            exercise: withParameters(exercise, parameters(exercise, values, rounds), 0, {
               key: "FOR_TIME",
               settings: cap === null ? {} : { timeCapSeconds: cap },
             }),
@@ -1171,8 +1189,8 @@ function buildFormatElements(
         // FT-4, FT-5 (14/11/2026) : en tour, autant de séries que de tours ; buy-in et buy-out, leurs propres séries. [Une seule
         // exécution pour le buy-in et le buy-out — remplacé.]
         const count = forTimeSeriesCount(answers, movement);
-        // Hermann, 10/12/2026 : « Pause entre les séries » propre au mouvement ; absente : 0 (aucune valeur par défaut, D-675).
-        return withParameters(movement.exercise, parameters(movement.exercise, movement.values, movement.values.pause ?? 0, count, role), 0, withCircuitRole({ key: "FOR_TIME", settings: {} }, role));
+        // D-681 (11/12/2026) : pauses entre les séries propres à chaque tour du mouvement (`forTimeParameters`).
+        return withParameters(movement.exercise, parameters(movement.exercise, movement.values, count, role), 0, withCircuitRole({ key: "FOR_TIME", settings: {} }, role));
       });
       return [
         carrierCircuit(
@@ -1215,26 +1233,35 @@ export function forTimeBlockSeries(answers: ModelAnswers, role: "BUY_IN" | "BUY_
 export function forTimeParameters(
   answers: ModelAnswers,
   movement: Pick<ModelMovement, "exercise" | "values">,
-  pauseSeconds: number,
   count: number,
   role?: CircuitRole,
 ): ExecutionParametersInput {
   const { exercise, values } = movement;
   const loads = resizeList(values.loads ?? [], count);
   const active = chargeActive(answers, values);
+  // D-681 (Hermann, 11/12/2026) : Pause entre les séries Avec — pause de chaque tour (à saisir : 0) ; Sans : aucune ; dernière série sans
+  // pause (remplacée par la Récupération après l'exercice ou le Repos entre les tours). [Pause unique du mouvement (D-680 (2)) — remplacée.]
+  const pauses = resizeList(values.pauses ?? [], count);
+  const pauseOf = (at: number) => (values.pauseOn === true && at < count - 1 ? (pauses[at] ?? 0) : 0);
   const rows = resizeList(values.volumes ?? [], count).map((volume, at) => ({
     target: target(volume ?? null),
-    pauseSeconds,
+    pauseSeconds: pauseOf(at),
     loadKg: active ? (loads[at] ?? 0) : baseRowLoad(exercise, at),
   }));
   const anyLoad = active && loads.some((load) => load != null && load > 0);
   const mode = values.mode ?? "REPETITIONS";
-  const same = rows.every((row) => JSON.stringify(row) === JSON.stringify(rows[0]));
+  // Séries identiques : la dernière série, sans pause, reste identique aux autres (la pause qui suivrait la dernière n'est jamais jouée).
+  const key = (row: (typeof rows)[number], at: number) => JSON.stringify({ ...row, pauseSeconds: at === rows.length - 1 ? rows[0]?.pauseSeconds : row.pauseSeconds });
+  const same = rows.every((row, at) => key(row, at) === key(rows[0]!, 0));
+  const pauseSeconds = rows[0]?.pauseSeconds ?? 0;
+  // Hermann, 10/12/2026 (« Ajoute la distance au Mode ») : prescription de distance présente si et seulement si le Mode est Distance.
+  const { distance: _distance, ...base } = exercise.executionParameters;
+  const prescribed: ExecutionParametersInput = mode === "DISTANCE" ? { ...base, distance: values.distance ?? { unit: "m", measurement: "GPS" } } : base;
   const built: ExecutionParametersInput =
     // Correction 1 du 14/11/2026 (FT-5) : en tour, toujours une valeur par tour (Variables) — « Identiques » n'est qu'un raccourci.
     role !== "TOUR" && values.seriesKind === "UNIFORM" && same && rows[0] !== undefined
-      ? { ...exercise.executionParameters, mode, series: { kind: "UNIFORM", count, target: rows[0].target, pauseSeconds, loadKg: rows[0].loadKg, workPhases: exercise.executionParameters.series.workPhases } }
-      : variable(exercise.executionParameters, mode, rows);
+      ? { ...prescribed, mode, series: { kind: "UNIFORM", count, target: rows[0].target, pauseSeconds, loadKg: rows[0].loadKg, workPhases: exercise.executionParameters.series.workPhases } }
+      : variable(prescribed, mode, rows);
   return withLoadSwitch(built, active, anyLoad);
 }
 

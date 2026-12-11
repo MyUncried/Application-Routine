@@ -1,6 +1,7 @@
 import { createContext, useContext, useEffect, useRef, useState } from "react";
 import { Animated, Pressable, ScrollView, StyleSheet, Text, TextInput, View, type StyleProp, type TextStyle, type ViewStyle } from "react-native";
 
+import { distanceInputText, formatDistance, parseDistanceInput, type DistanceUnit } from "@/domain/activities/distance";
 import { formatPrimeDuration } from "@/domain/activities/durationFormat";
 import type { ExecutionMode } from "@/domain/activities/ExecutionParameters";
 import {
@@ -282,6 +283,9 @@ export function tableCellOrder(model: FormatModelKey, movements: readonly ModelM
         // For time sans questionnaire (15/11/2026) : cases désactivées tant que l'unité n'est pas choisie — sautées.
         if ((model !== "FOR_TIME" && !UNIT_CHOICE_AT_ADD.has(model)) || values.mode !== undefined) for (let column = 0; column < count; column += 1) push(cellKey("obj", row, column), 2 * column);
         if (charged(values)) for (let column = 0; column < count; column += 1) push(cellKey("load", row, column), 2 * column + 1);
+        // D-681 (Hermann, 11/12/2026) : For time, Pause entre les séries Avec — pause de chaque tour après sa charge, sauf la dernière colonne.
+        if (model === "FOR_TIME" && values.pauseOn === true && values.mode !== undefined)
+          for (let column = 0; column < count - 1; column += 1) push(cellKey("pause", row, column), 2 * column + 1.5);
         return;
       }
       default:
@@ -390,8 +394,14 @@ export function TableCell({
   pending = false,
   fit = false,
   alignRight = false,
+  distanceUnit,
   testID,
 }: {
+  /**
+   * Hermann, 10/12/2026 (For time, « Ajoute la distance au Mode ») : case de distance — valeur en micromètres, saisie au pavé décimal
+   * dans cette unité (`parseDistanceInput`), mêmes règles que les cases de distance de l'exercice libre.
+   */
+  readonly distanceUnit?: DistanceUnit;
   /**
    * Recette iPhone du 26/11/2026 (après-midi, Hermann : « La dernière colonne du tableau est alignée à droite ») : texte calé à droite
    * de la case (dernière colonne des tableaux Tabata, 30/30, HIIT, Renforcement, Death by).
@@ -515,7 +525,15 @@ export function TableCell({
       value={shown}
       onFocus={() => {
         setFocused(true);
-        setEntry({ text: entryOf(kind, value === null ? null : Math.abs(value)), fresh: true });
+        setEntry({
+          text:
+            distanceUnit !== undefined
+              ? value === null
+                ? ""
+                : distanceInputText(Math.abs(value), distanceUnit)
+              : entryOf(kind, value === null ? null : Math.abs(value)),
+          fresh: true,
+        });
         onFocus?.();
       }}
       onBlur={() => {
@@ -525,7 +543,8 @@ export function TableCell({
       onChangeText={(next) => {
         const state = composeCellEntry(kind, entry, shown, next);
         setEntry(state);
-        const magnitude = valueOf(kind, state.text, durationMin);
+        const parsed = distanceUnit !== undefined ? parseDistanceInput(state.text, distanceUnit) : null;
+        const magnitude = parsed !== null ? (parsed.ok ? parsed.micrometres : null) : valueOf(kind, state.text, durationMin);
         onChange(magnitude === null ? null : effectiveSign * magnitude);
       }}
       editable={!disabled}
@@ -798,8 +817,9 @@ export function signedText(value: number, mode: ExecutionMode | undefined): stri
   return `${value < 0 ? "−" : "+"} ${mode === "DURATION" ? formatPrimeDuration(Math.abs(value)) : Math.abs(value)}`;
 }
 
-/** Valeur sans unité (« 10 ») ou durée au format M′SS″ (B §4.4). */
-export function valueText(value: number, mode: ExecutionMode | undefined): string {
+/** Valeur sans unité (« 10 ») ou durée au format M′SS″ (B §4.4) ; distance avec son unité (« 400 m », 10/12/2026). */
+export function valueText(value: number, mode: ExecutionMode | undefined, distanceUnit?: DistanceUnit): string {
+  if (mode === "DISTANCE") return formatDistance(value, distanceUnit ?? "m");
   return mode === "DURATION" ? formatPrimeDuration(value) : String(value);
 }
 

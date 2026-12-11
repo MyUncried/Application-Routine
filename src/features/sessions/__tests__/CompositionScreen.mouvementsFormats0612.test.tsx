@@ -154,7 +154,9 @@ describe("Mouvements des formats — bloc déplié : lignes affichées, Charge a
   it.each<[FormatModelKey, readonly string[], readonly string[]]>([
     ["AMRAP", ["Mode", "Condition d’arrêt", "Rôle", "Nombre de répétitions", "Incrément par tour", "Charge", "Autres paramètres"], ["De chaque côté"]],
     // Hermann, 10/12/2026 (For time) : « Retire la ligne Rôle » ; « Ajoute une ligne "Pause entre les séries" sous Autres paramètres ».
-    ["FOR_TIME", ["Mode", "Séries", "Charge", "Autres paramètres"], ["Pause entre les séries", "De chaque côté"]],
+    // D-681 (Hermann, 11/12/2026 ; Figma `13685:1528`) : « └ De chaque côté », « └ Pause entre les séries » (Sans / Avec), « └ Cadence ».
+    // [« Pause entre les séries » en première ligne, durée unique (D-680 (2)) — remplacé.]
+    ["FOR_TIME", ["Mode", "Séries", "Charge", "Autres paramètres"], ["De chaque côté", "Pause entre les séries", "Cadence"]],
     ["EMOM", ["Mode", "Condition d’arrêt", "Charge", "Autres paramètres"], ["De chaque côté"]],
     ["DEATH_BY", ["Mode", "Condition d’arrêt", "Nombre de répétitions", "Incrément par intervalle", "Intervalle", "Charge", "Autres paramètres"], ["De chaque côté"]],
     // D-676 (Hermann, 10/12/2026) : « Résultat mesuré » remplace « Objectif de répétitions » (Tabata, 30/30, HIIT).
@@ -301,5 +303,84 @@ describe("For time déplié — ligne Séries sans tableau (Hermann, 10/12/2026)
     await act(async () => undefined);
     await act(async () => undefined);
     none();
+  });
+});
+
+describe("For time déplié — Mode Durée | Distance | Répétitions (Hermann, 10/12/2026 : « Ajoute la distance au Mode »)", () => {
+  it("trois options, sans « Résultat mesuré » en Durée ; Distance : objectifs des tours saisis en distance sur la carte (« 400 m »)", async () => {
+    await openFormat("FOR_TIME");
+    fireEvent.press(screen.queryAllByTestId(/-name-open$/, hidden)[0]!);
+    await act(async () => undefined);
+    const inline = screen.getByTestId("format-inline", hidden);
+    expect(screen.UNSAFE_queryAllByProps({ testID: "execution-sheet-mode-control-DISTANCE" }).length).toBeGreaterThan(0);
+    fireEvent.press(screen.UNSAFE_getAllByProps({ testID: "execution-sheet-mode-control-DURATION" })[0]!);
+    await act(async () => undefined);
+    expect(within(inline).queryByTestId("execution-sheet-row-result-measure-line", hidden)).toBeNull();
+    fireEvent.press(screen.UNSAFE_getAllByProps({ testID: "execution-sheet-mode-control-DISTANCE" })[0]!);
+    await act(async () => undefined);
+    await act(async () => undefined);
+    const cell = screen.getByTestId("format-for-time-0-0", hidden);
+    expect(cell.props.keyboardType).toBe("decimal-pad");
+    await act(async () => {
+      fireEvent(cell, "focus");
+      fireEvent.changeText(cell, "400");
+      fireEvent(cell, "blur");
+    });
+    expect(screen.getByTestId("format-for-time-0-0", hidden).props.value).toMatch(/^400\s+m$/u);
+  });
+});
+
+describe("For time — pause entre les séries par tour (D-681, Hermann, 11/12/2026)", () => {
+  const press = async (testID: string) => {
+    fireEvent.press(screen.UNSAFE_getAllByProps({ testID })[0]!);
+    await act(async () => undefined);
+    await act(async () => undefined);
+  };
+  it("Sans par défaut : ni titre « Pause » ni pause ; Avec : titre une fois, une pause par tour sauf la dernière, « — » à saisir", async () => {
+    await openFormat("FOR_TIME");
+    fireEvent.press(screen.queryAllByTestId(/-name-open$/, hidden)[0]!);
+    await act(async () => undefined);
+    await press("execution-sheet-advanced-disclosure");
+    expect(screen.UNSAFE_queryAllByProps({ testID: "execution-sheet-series-pause-control" }).length).toBeGreaterThan(0);
+    expect(screen.queryByTestId("format-for-time-0-pause-title", hidden)).toBeNull();
+    expect(screen.queryByTestId("format-for-time-0-0-pause", hidden)).toBeNull();
+    await press("execution-sheet-series-pause-control-WITH");
+    expect(screen.getAllByTestId("format-for-time-0-pause-title", hidden)).toHaveLength(1);
+    expect(screen.getByTestId("format-for-time-0-0-pause", hidden).props.value).toBe("");
+    expect(screen.getByTestId("format-for-time-0-1-pause", hidden)).toBeTruthy();
+    expect(screen.queryByTestId("format-for-time-0-2-pause", hidden)).toBeNull();
+    // Valeurs propres à chaque tour (Variables).
+    await act(async () => {
+      fireEvent(screen.getByTestId("format-for-time-0-0-pause", hidden), "focus");
+      fireEvent.changeText(screen.getByTestId("format-for-time-0-0-pause", hidden), "100");
+      fireEvent(screen.getByTestId("format-for-time-0-0-pause", hidden), "blur");
+    });
+    await act(async () => {
+      fireEvent(screen.getByTestId("format-for-time-0-1-pause", hidden), "focus");
+      fireEvent.changeText(screen.getByTestId("format-for-time-0-1-pause", hidden), "130");
+      fireEvent(screen.getByTestId("format-for-time-0-1-pause", hidden), "blur");
+    });
+    expect(screen.getByTestId("format-for-time-0-0-pause", hidden).props.value).toBe("1′00″");
+    expect(screen.getByTestId("format-for-time-0-1-pause", hidden).props.value).toBe("1′30″");
+    // Retour à Sans : la ligne disparaît.
+    await press("execution-sheet-series-pause-control-WITHOUT");
+    expect(screen.queryByTestId("format-for-time-0-0-pause", hidden)).toBeNull();
+  });
+
+  it("centrage : la ligne croît d'une ligne avec charge et pause, le groupe reste centré ; sans charge ni pause, valeur seule centrée", async () => {
+    await openFormat("FOR_TIME");
+    const heightOf = (index: number) => StyleSheet.flatten(screen.getByTestId(`format-for-time-${index}-values`, hidden).props.style).height as number;
+    const topOf = (index: number) => StyleSheet.flatten(screen.getByTestId(`format-for-time-${index}-0-slot`, hidden).props.children[0].props.style).top as number;
+    // Mouvement 0 : chargé ; mouvement 1 : sans charge.
+    expect(heightOf(0)).toBe(48);
+    expect(topOf(0)).toBe(6);
+    expect(heightOf(1)).toBe(48);
+    expect(topOf(1)).toBe(12);
+    fireEvent.press(screen.queryAllByTestId(/-name-open$/, hidden)[0]!);
+    await act(async () => undefined);
+    await press("execution-sheet-advanced-disclosure");
+    await press("execution-sheet-series-pause-control-WITH");
+    expect(heightOf(0)).toBe(62);
+    expect(topOf(0)).toBe(6);
   });
 });

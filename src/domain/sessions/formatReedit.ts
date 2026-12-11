@@ -119,8 +119,12 @@ export function forTimeValuesOf(parameters: ExecutionParametersInput): MovementV
     volumes: rows.map((row) => (row.target.kind === "NUMBER" ? row.target.value : null)),
     loads: rows.map((row) => loadOf(row.loadKg)),
     seriesKind: parameters.series.kind,
-    // Hermann, 10/12/2026 (For time : « Pause entre les séries ») : pause du mouvement, lue dans sa première série.
-    pause: rows[0]?.pauseSeconds ?? null,
+    // D-681 (Hermann, 11/12/2026) : une pause par tour, jamais dans la dernière colonne ; une pause saisie vaut « Avec ».
+    // [Pause du mouvement lue dans sa première série (D-680 (2)) — remplacée.]
+    pauses: rows.map((row, at) => (at < rows.length - 1 && row.pauseSeconds > 0 ? row.pauseSeconds : null)),
+    ...(rows.some((row, at) => at < rows.length - 1 && row.pauseSeconds > 0) ? { pauseOn: true as const } : {}),
+    // Hermann, 10/12/2026 (« Ajoute la distance au Mode ») : unité et mesure d'un mouvement en Distance.
+    ...(parameters.mode === "DISTANCE" && parameters.distance !== undefined ? { distance: parameters.distance } : {}),
     ...(parameters.loadEnabled === true ? { loadOn: true as const } : {}),
   };
 }
@@ -145,6 +149,11 @@ export function sheetValuesOf(
   const on = parameters.loadEnabled === true;
   const next: { -readonly [K in keyof MovementValues]: MovementValues[K] } = { ...previous, ...read, loadOn: on };
   if (!on && previous.loadKg !== undefined) next.loadKg = previous.loadKg;
+  // D-681 (11/12/2026) : For time — Sans / Avec et pauses par tour réglés hors de la configuration (ligne de la modale, tableau) : gardés.
+  if (model === "FOR_TIME") {
+    if (previous.pauseOn !== undefined) next.pauseOn = previous.pauseOn;
+    if (previous.pauses !== undefined) next.pauses = previous.pauses;
+  }
   switch (model) {
     case "TABATA":
     case "INTERVALS_30_30":
