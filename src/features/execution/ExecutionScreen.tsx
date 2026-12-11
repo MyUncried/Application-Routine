@@ -397,14 +397,16 @@ export function ExecutionScreen({
     return () => screenAwake.keepAwake(false);
   }, [running, screenAwake]);
 
+  // D-683, Hermann 11/12/2026 (« Synthèse : suppression d'une exécution ») : sur l'écran de synthèse aussi, le retour système est sans effet (seules sorties : Enregistrer, Supprimer).
+  const holdBack = active !== null;
   useEffect(() => {
-    if (!running) return;
+    if (!holdBack) return;
     const subscription = BackHandler.addEventListener(
       "hardwareBackPress",
       () => true,
     );
     return () => subscription.remove();
-  }, [running]);
+  }, [holdBack]);
 
   const live = active === null ? null : service.project();
   // Recette du 17/11/2026 (ftr2-modale-borne, Hermann : « Lorsqu'on laisse le temps filer pendant que la modale d'arrêt défile : il faut
@@ -562,9 +564,11 @@ export function ExecutionScreen({
    * [À CLARIFIER (D-534) : après un arrêt volontaire, la suite doit être proposée (« Passer à la suivante » ou
    * « Terminer ») ; formulation et dessin à définir — en attendant, l'arrêt termine la chaîne.]
    */
-  const close = useCallback(() => {
-    const finishedNormally = service.current()?.state.finish?.reason === "COMPLETED";
-    const startedAtMs = service.current()?.state.startedAtMs ?? null;
+  // D-683 : après « Supprimer », l'Exécution n'existe plus ; sa fin et son départ, lus avant la suppression, donnent la même sortie
+  // qu'après Enregistrer.
+  const close = useCallback((ended?: { readonly finishedNormally: boolean; readonly startedAtMs: number | null }) => {
+    const finishedNormally = ended?.finishedNormally ?? service.current()?.state.finish?.reason === "COMPLETED";
+    const startedAtMs = ended === undefined ? (service.current()?.state.startedAtMs ?? null) : ended.startedAtMs;
     // D-577 point 4 : la douleur de la première séance suit la chaîne (paramètre de route, aucune persistance).
     const next = chain !== null && finishedNormally ? nextInChain(chain, origin, chosenPain.current) : null;
     service.release();
@@ -808,6 +812,12 @@ export function ExecutionScreen({
             // Point 3 : dans un parcours, la douleur « avant » de la séance suivante est la douleur ressentie saisie ici.
             if (input.painAfter !== null) chosenPain.current = input.painAfter;
             fadeOut(close);
+          }}
+          onDelete={async () => {
+            // D-683, Hermann 11/12/2026 (« Synthèse : suppression d'une exécution ») : rien n'est enregistré, la Séance reste « à faire » ; même sortie qu'après Enregistrer.
+            const ended = { finishedNormally: active.state.finish?.reason === "COMPLETED", startedAtMs: active.state.startedAtMs ?? null };
+            await service.discardFinished();
+            fadeOut(() => close(ended));
           }}
         />
           )}

@@ -1,6 +1,6 @@
 import { useRef, useState } from "react";
 import { Image } from "expo-image";
-import { KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from "react-native";
+import { Alert, KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from "react-native";
 import Svg, { Circle, Path, Rect } from "react-native-svg";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
@@ -108,6 +108,7 @@ export function EndSessionScreen({
   onDiscardPhoto = () => undefined,
   recipients = [],
   onSave,
+  onDelete = async () => undefined,
 }: {
   readonly state: EndState;
   readonly startedAt: Date;
@@ -127,6 +128,11 @@ export function EndSessionScreen({
   readonly recipients?: readonly string[];
   /** Enregistrement ; une erreur garde l'écran, le choix et le commentaire (CE-UI-08 § 17). */
   readonly onSave: (input: EndSessionInput) => Promise<void>;
+  /**
+   * D-683, Hermann 11/12/2026 (« Synthèse : suppression d'une exécution ») : suppression de l'Exécution après confirmation par l'alerte native (« Annuler » / « Supprimer », rouge). Seules sorties
+   * de l'écran : Enregistrer et Supprimer (pas de croix de fermeture).
+   */
+  readonly onDelete?: () => Promise<void>;
 }) {
   const insets = useSafeAreaInsets();
   const style = END_STATE_STYLE[state];
@@ -181,6 +187,32 @@ export function EndSessionScreen({
     if (photo === null || saving) return;
     onDiscardPhoto(photo);
     setPhoto(null);
+  };
+
+  // D-683, Hermann 11/12/2026 (« Synthèse : suppression d'une exécution ») : alerte native du système (pas de modale de l'application). Supprimer : photo prise effacée, puis suppression ; une
+  // erreur garde l'écran intact (comme Enregistrer).
+  const confirmDelete = () => {
+    if (saving) return;
+    Alert.alert(t.deleteTitle, undefined, [
+      { text: t.deleteCancel, style: "cancel" },
+      {
+        text: t.deleteConfirm,
+        style: "destructive",
+        onPress: () => {
+          setSaving(true);
+          setFailed(false);
+          onDelete().then(
+            () => {
+              if (photo !== null) onDiscardPhoto(photo);
+            },
+            () => {
+              setSaving(false);
+              setFailed(true);
+            },
+          );
+        },
+      },
+    ]);
   };
 
   const editedRepetitions = (): Readonly<Record<string, number>> =>
@@ -365,6 +397,20 @@ export function EndSessionScreen({
           testID="end-session-scroll"
         >
           <View style={[styles.card, { backgroundColor: style.card }]} testID="end-session-card">
+            {/* D-683, Hermann 11/12/2026 (« Synthèse : suppression d'une exécution ») : corbeille en haut à droite du cadre, traits fins blancs (1,25), 24 × 24 dans un cercle de 40 blanc à 20 %,
+                marges de 16 mesurées sur le cercle ; zone de toucher de 44. */}
+            <Pressable
+              onPress={confirmDelete}
+              disabled={saving}
+              hitSlop={2}
+              accessibilityRole="button"
+              accessibilityLabel={t.delete}
+              accessibilityState={{ disabled: saving }}
+              style={styles.delete}
+              testID="end-session-delete"
+            >
+              <TrashGlyph />
+            </Pressable>
             <View style={styles.symbol} testID="end-session-symbol">
               <View style={styles.symbolScale}>
                 <AgendaStateIcon kind={style.icon} accessibilityLabel={t.icon[state]} testID={`end-session-icon-${style.icon}`} />
@@ -533,6 +579,18 @@ export function EndSessionScreen({
   );
 }
 
+/** Corbeille (D-683) : traits blancs de 1,25 sur 24 × 24. */
+function TrashGlyph() {
+  return (
+    <Svg width={24} height={24} viewBox="0 0 24 24">
+      <Path d="M4 6.5 H20" stroke="#FFFFFF" strokeWidth={1.25} strokeLinecap="round" fill="none" />
+      <Path d="M9.5 6.5 V4.75 Q9.5 4 10.25 4 H13.75 Q14.5 4 14.5 4.75 V6.5" stroke="#FFFFFF" strokeWidth={1.25} strokeLinejoin="round" fill="none" />
+      <Path d="M6 6.5 L7 19 Q7.1 20 8.1 20 H15.9 Q16.9 20 17 19 L18 6.5" stroke="#FFFFFF" strokeWidth={1.25} strokeLinejoin="round" fill="none" />
+      <Path d="M10 10 V16.5 M14 10 V16.5" stroke="#FFFFFF" strokeWidth={1.25} strokeLinecap="round" fill="none" />
+    </Svg>
+  );
+}
+
 function CameraGlyph() {
   return (
     <Svg width={20} height={20} viewBox="0 0 24 24">
@@ -551,6 +609,8 @@ const styles = StyleSheet.create({
   // (zone sûre + 40) et le bouton du bas, comme l’écran « Avant la séance ». [Ancré en bas (« flex-end ») — remplacé.]
   scroll: { paddingHorizontal: 12, flexGrow: 1, justifyContent: "center" },
   card: { borderRadius: 20, paddingHorizontal: 12, paddingTop: 34, paddingBottom: 16 },
+  // D-683 : cercle de 40, marges de 16 en haut et à droite ; blanc à 20 % sur le cadre coloré (les trois cadres sont colorés).
+  delete: { position: "absolute", top: 16, right: 16, width: 40, height: 40, borderRadius: 20, backgroundColor: "rgba(255, 255, 255, 0.2)", alignItems: "center", justifyContent: "center", zIndex: 1 },
   symbol: { position: "absolute", top: -22, alignSelf: "center", width: 44, height: 44, alignItems: "center", justifyContent: "center" },
   symbolScale: { transform: [{ scale: 44 / 28 }] },
   title: { fontSize: 26, lineHeight: 32, ...EXEC_FONT.bold, color: "#FFFFFF", textAlign: "center" },
