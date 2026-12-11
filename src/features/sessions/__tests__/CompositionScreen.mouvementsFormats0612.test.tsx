@@ -71,10 +71,10 @@ function exercise(id: string): SessionDraftExercise {
 }
 
 /** Carte de format posée (D-645) à deux mouvements : le premier avec charge (« Avec », 20 kg), le second sans. */
-function draftWithCard(key: FormatModelKey): { readonly draft: SessionDraft; readonly cardId: string } {
+function draftWithCard(key: FormatModelKey, rounds?: number): { readonly draft: SessionDraft; readonly cardId: string } {
   let n = 0;
   const newId = () => `f${++n}`;
-  const answers = { ...initialAnswers(key), withLoad: true };
+  const answers = { ...initialAnswers(key), withLoad: true, ...(rounds !== undefined ? { roundCount: rounds } : {}) };
   const movements = [0, 1].map((index) => {
     const base = exercise(`m${index + 1}`);
     const charged = index === 0;
@@ -88,7 +88,7 @@ function draftWithCard(key: FormatModelKey): { readonly draft: SessionDraft; rea
         start: 3,
         startIncrement: 1,
         ...(key === "EMOM" || key === "SUPERSET" || key === "PROGRESSION" ? { cells } : {}),
-        ...(key === "FOR_TIME" ? { volumes: [21, 15, 9], loads: charged ? [20, 20, 20] : [null, null, null] } : {}),
+        ...(key === "FOR_TIME" ? { volumes: [21, 15, 9].slice(0, rounds ?? 3), loads: (charged ? [20, 20, 20] : [null, null, null]).slice(0, rounds ?? 3) } : {}),
         ...(charged ? { loadKg: 20, loadOn: true } : { loadKg: null, loadOn: false }),
       },
     };
@@ -114,8 +114,8 @@ function textsOf(node: unknown, out: { id: string; text: string }[] = [], id = "
 
 const hidden = { includeHiddenElements: true };
 
-async function openFormat(key: FormatModelKey): Promise<string> {
-  const { draft, cardId } = draftWithCard(key);
+async function openFormat(key: FormatModelKey, rounds?: number): Promise<string> {
+  const { draft, cardId } = draftWithCard(key, rounds);
   render(
     <TestSafeAreaProvider>
       <ActivityDefinitionServiceContext.Provider value={activityDefinitionService}>
@@ -336,6 +336,15 @@ describe("For time — pause entre les séries par tour (D-681, Hermann, 11/12/2
     await act(async () => undefined);
     await act(async () => undefined);
   };
+  it("un seul tour : ni ligne « Pause entre les séries », ni pause au tableau (Hermann, 11/12/2026)", async () => {
+    await openFormat("FOR_TIME", 1);
+    fireEvent.press(screen.queryAllByTestId(/-name-open$/, hidden)[0]!);
+    await act(async () => undefined);
+    await press("execution-sheet-advanced-disclosure");
+    expect(screen.UNSAFE_queryAllByProps({ testID: "execution-sheet-series-pause-control" })).toHaveLength(0);
+    expect(screen.queryByTestId("format-for-time-0-pause-title", hidden)).toBeNull();
+    expect(screen.queryByTestId("format-for-time-pause-rule", hidden)).toBeNull();
+  });
   it("Sans par défaut : ni titre « Pause » ni pause ; Avec : titre une fois, une pause par tour sauf la dernière, « — » à saisir", async () => {
     await openFormat("FOR_TIME");
     fireEvent.press(screen.queryAllByTestId(/-name-open$/, hidden)[0]!);

@@ -279,7 +279,8 @@ const FOR_TIME_ACCESS: SeriesAccess = {
     return { ...values, volumes, loads, ...(patch.pause !== undefined || values.pauses !== undefined ? { pauses } : {}) };
   },
   pause: {
-    shown: (values) => values.pauseOn === true,
+    // Hermann, 11/12/2026 : « Pause entre les séries ne doit pas s'afficher s'il n'y a qu'un tour » — une seule colonne : ni titre, ni filet, ni pause.
+    shown: (values) => values.pauseOn === true && (values.volumes?.length ?? 0) > 1,
     value: (values, at) => values.pauses?.[forTimeInherited(values, at) ? 0 : at] ?? null,
   },
   inherited: forTimeInherited,
