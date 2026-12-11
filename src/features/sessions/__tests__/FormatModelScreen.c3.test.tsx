@@ -1157,9 +1157,10 @@ describe("FormatModelScreen", () => {
         fireEvent.press(screen.getByTestId("format-execution-SEQUENCE"));
       });
       expect(screen.getByTestId("format-row-execution")).toHaveTextContent(t.executions.SEQUENCE, { exact: false });
-      expect(screen.getByTestId("format-row-roundCount")).toHaveTextContent(t.rows.seriesCount, { exact: false });
+      // Hermann, 11/12/2026 (For time, « en boucle : tours ») : « Nombre de tours » et colonnes « Tour n », aussi « À la suite ». [« Nombre de séries », S1… — remplacés.]
+      expect(screen.getByTestId("format-row-roundCount")).toHaveTextContent(t.rows.roundCount, { exact: false });
       expect(screen.queryByTestId("format-row-restBetweenRoundsSeconds")).toBeNull();
-      expect(screen.getByTestId("format-loop-head-0")).toHaveTextContent("S1");
+      expect(screen.getByTestId("format-loop-head-0")).toHaveTextContent("Tour 1");
       await fillForTime(0, ["21", "15", "9"]);
       await fillForTime(1, ["21", "15", "9"]);
       await act(async () => {

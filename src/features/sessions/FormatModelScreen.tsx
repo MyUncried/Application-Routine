@@ -64,6 +64,7 @@ import {
   roleSwitches,
   summaryIssues,
   forTimeBlockSeries,
+  forTimeSeriesCount,
   forTimeInSequence,
   movementRole,
   deathByFirstRankWarning,
@@ -1733,7 +1734,8 @@ export function FormatModelScreen({ stage: initialStage, model: chosenModel, onC
         // limite, puis Exécution ; la réponse `restBetweenRoundsSeconds` reste enregistrée telle quelle. [Ligne « Repos entre les tours » /
         // « Repos entre les séries » entre « Nombre de tours » et « Temps limite » — remplacé.]
         return [
-          stepRow("roundCount", showExecution && sequence ? r.seriesCount : r.roundCount),
+          // Hermann, 11/12/2026 (For time, « modifier les intitulés (nombre de séries) et les titres de colonnes : Buy In / Buy Out : un mouvement : séries ; plusieurs mouvements : tour (les mouvements sont exécutés par tour et pas par serie) ; en boucle : tours ») : « Nombre de tours ». [« Nombre de séries » en « À la suite » — remplacé.]
+          stepRow("roundCount", r.roundCount),
           stepRow("timeCapSeconds", r.timeCapSeconds, { last: !showExecution }),
           ...(showExecution ? [executionRow()] : []),
         ];
@@ -3478,7 +3480,8 @@ export function FormatModelScreen({ stage: initialStage, model: chosenModel, onC
           ? {
               distance: { unitSystem: (defaults as { readonly distanceUnitSystem?: DistanceUnitSystem } | null)?.distanceUnitSystem ?? "METRIC" },
               // D-681 (Hermann, 11/12/2026) : « Pause entre les séries » Sans / Avec ; les pauses se saisissent par tour dans le tableau.
-              seriesPause: {
+              // Hermann, 11/12/2026 : « Pause entre les séries ne doit pas s'afficher s'il n'y a qu'un tour » (une seule série).
+              ...(forTimeSeriesCount(answers, movement) > 1 ? { seriesPause: {
                 on: movement.values.pauseOn === true,
                 // Hermann, 11/12/2026 : « lorsqu'on change d'option Pause "Avec" et "Sans" la section Autres paramètres ne doit pas se
                 // fermer » — modification venue des paramètres eux-mêmes : comptée comme leur commit, donc sans relecture (qui les remontait).
@@ -3486,7 +3489,7 @@ export function FormatModelScreen({ stage: initialStage, model: chosenModel, onC
                   setParametersCommits((count) => count + 1);
                   setMovements((current) => current.map((item, at) => (at === index ? { ...item, values: { ...item.values, pauseOn: on } } : item)));
                 },
-              },
+              } } : {}),
             }
           : {})}
         {...(keyboardChained

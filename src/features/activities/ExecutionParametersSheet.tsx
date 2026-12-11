@@ -1389,6 +1389,8 @@ export function ExecutionParametersSheet({
   // Hermann, 11/12/2026 (For time) : « Lorsque je sélectionne séries identiques, la ligne nombre de répétitions / objectif de durée ne
   // doit pas apparaître » — la valeur se saisit dans le Tour 1 du tableau (D-681 (7)). Écran du For time (feuille en place) seulement : la
   // modale ouverte de la composition, sans tableau, garde sa ligne.
+  // Hermann, 11/12/2026 (For time, « en boucle : tours » ; buy-in / buy-out à plusieurs mouvements : tours) : ligne « Tours ».
+  const seriesTypeLabel = format?.key === "FOR_TIME" && seriesWording === "rounds" ? t.seriesTypeRounds : t.seriesType;
   const uniformTargetShown =
     !(inlineMode && format?.key === "FOR_TIME") &&
     !showVariableTable &&
@@ -3283,7 +3285,7 @@ export function ExecutionParametersSheet({
       // ailleurs »), sans changer le nombre ni l'état déployé / replié du tableau. Décision du
       // 06/11/2026 : pendant la saisie du nombre, le clavier se ferme (valeur appliquée).
       onChevronPress={seriesCountOpen ? keyboard.close : toggleTable}
-      accessibilityLabel={t.seriesType}
+      accessibilityLabel={seriesTypeLabel}
       testID="execution-sheet-series-type-control"
     />
   );
@@ -4735,7 +4737,7 @@ export function ExecutionParametersSheet({
                         />
                       </Row>
                     ) : (
-                    <Row extraBottom={!(showVariableTable && !isTableFolded) && !inlineUniformTable} label={t.seriesType} testID="execution-sheet-row-series-type">
+                    <Row extraBottom={!(showVariableTable && !isTableFolded) && !inlineUniformTable} label={seriesTypeLabel} testID="execution-sheet-row-series-type">
                       {single ? (
                         // P16, T23 : l'information non modifiable (Variables indisponible) absorbe
                         // l'appui (comme l'ancienne pastille du Régime) ; un champ ± ouvert reste

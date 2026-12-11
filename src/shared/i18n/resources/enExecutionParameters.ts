@@ -89,6 +89,7 @@ export const executionParameters: Widen<typeof frExecutionParameters> = {
     // Recette du 20/10 (RC-17, décision de Hermann, Figma `9436:18101`) : la ligne s’intitule
     // « Séries » (au lieu de « Type de série ») ; même texte pour le nom accessible du segmenté.
     seriesType: "Sets",
+    seriesTypeRounds: "Rounds",
     seriesCountUniform: "{n} identical sets",
     seriesCountUniformSingular: "{n} identical set",
     seriesCountVariable: "{n} variable sets",

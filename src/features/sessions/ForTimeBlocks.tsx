@@ -279,7 +279,8 @@ const FOR_TIME_ACCESS: SeriesAccess = {
     return { ...values, volumes, loads, ...(patch.pause !== undefined || values.pauses !== undefined ? { pauses } : {}) };
   },
   pause: {
-    shown: (values) => values.pauseOn === true,
+    // Hermann, 11/12/2026 : « Pause entre les séries ne doit pas s'afficher s'il n'y a qu'un tour » — une seule colonne : ni titre, ni filet, ni pause.
+    shown: (values) => values.pauseOn === true && (values.volumes?.length ?? 0) > 1,
     value: (values, at) => values.pauses?.[forTimeInherited(values, at) ? 0 : at] ?? null,
   },
   inherited: forTimeInherited,
@@ -290,7 +291,7 @@ const FOR_TIME_ACCESS: SeriesAccess = {
 export function ForTimeBlocks({
   movements,
   answers,
-  sequence,
+  sequence: _sequence,
   movementOf,
   onAdd,
   addTextOf,
@@ -343,7 +344,10 @@ export function ForTimeBlocks({
   const block = (role: ForTimeRole, title: string, addRole: "LOOP" | "BUY_IN" | "BUY_OUT", testID: string) => {
     const rows = indexed.filter(({ item }) => movementRole(item) === role);
     const count = role === "TOUR" ? (answers.roundCount ?? 1) : forTimeBlockSeries(answers, role);
-    const heading = (at: number) => (role === "TOUR" && !sequence ? tt().round : tt().series).replace("{n}", String(at + 1));
+    // Hermann, 11/12/2026 (For time, « modifier les intitulés (nombre de séries) et les titres de colonnes : Buy In / Buy Out : un mouvement : séries ; plusieurs mouvements : tour (les mouvements sont exécutés par tour et pas par serie) ; en boucle : tours »).
+    // [Boucle « À la suite » en séries ; buy-in et buy-out toujours en séries — remplacés.]
+    const rounds = role === "TOUR" || rows.length > 1;
+    const heading = (at: number) => (rounds ? tt().round : tt().series).replace("{n}", String(at + 1));
     return (
       <SeriesBlock
         key={role}

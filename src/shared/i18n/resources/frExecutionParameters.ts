@@ -98,6 +98,8 @@ export const executionParameters = {
     // Recette du 20/10 (RC-17, décision de Hermann, Figma `9436:18101`) : la ligne s’intitule
     // « Séries » (au lieu de « Type de série ») ; même texte pour le nom accessible du segmenté.
     seriesType: "Séries",
+    // Hermann, 11/12/2026 (For time) : ligne comptée en tours — en boucle, ou buy-in / buy-out à plusieurs mouvements.
+    seriesTypeRounds: "Tours",
     seriesCountUniform: "{n} séries identiques",
     seriesCountUniformSingular: "{n} série identique",
     seriesCountVariable: "{n} séries variables",
