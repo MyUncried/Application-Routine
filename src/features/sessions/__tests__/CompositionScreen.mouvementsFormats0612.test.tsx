@@ -234,7 +234,7 @@ describe("Progression (D-632)", () => {
     expect(texts.filter((item) => /^format-movements-head-/.test(item.id)).map((item) => item.text)).toEqual(["S1", "S2", "S3"]);
     expect(texts.filter((item) => item.id === "format-progression-0-1-load-focus-scale").map((item) => item.text)).toEqual(["(20 kg)"]);
     expect(texts.some((item) => /pause/i.test(item.id) || /Pause/.test(item.text))).toBe(false);
-    expect(texts.filter((item) => /^format-row-[a-zA-Z]+$/.test(item.id)).map((item) => item.text)).toEqual(["Nombre de séries", "Exécution", "Récupération entre les mouvements", "Durée totale", "Récupération"]); // Décision de Hermann du 07/12/2026 (« récupération entre les mouvements ») : ligne « Récupération entre les mouvements » après Exécution en « À la suite ». // Décision de Hermann du 07/12/2026 (« C'est une récupération entre les blocs »). [Avant : sans « Récupération ».]
+    expect(texts.filter((item) => /^format-row-[a-zA-Z]+$/.test(item.id)).map((item) => item.text)).toEqual(["Nombre de séries", "Exécution", "Récupération entre les mouvements", "Durée totale", "Récupération après l’exercice"]); // Décision de Hermann du 07/12/2026 (« récupération entre les mouvements ») : ligne « Récupération entre les mouvements » après Exécution en « À la suite ». // Décision de Hermann du 07/12/2026 (« C'est une récupération entre les blocs »). [Avant : sans « Récupération ».]
   });
 
   it("Variables : option choisie à droite ; colonnes Répétitions, Charge, Pause ; ni croix, ni déplacement de série", async () => {
@@ -406,6 +406,8 @@ describe("For time — pause entre les séries par tour (D-681, Hermann, 11/12/2
     await press("execution-sheet-advanced-disclosure");
     await press("execution-sheet-series-pause-control-WITH");
     await press("execution-sheet-series-type-control-UNIFORM");
+    // Hermann, 11/12/2026 : en Identiques, pas de ligne « Nombre de répétitions » / « Objectif de durée » (valeur saisie au Tour 1).
+    expect(screen.queryByTestId("execution-sheet-row-target-label", hidden)).toBeNull();
     const cell = (id: string) => screen.getByTestId(id, hidden);
     await act(async () => {
       fireEvent(cell("format-for-time-0-0"), "focus");

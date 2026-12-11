@@ -240,7 +240,7 @@ export const executionParameters: Widen<typeof frExecutionParameters> = {
     seriesPause: "Rest between sets",
     // PRE-9 (ordre de Hermann du 01/11/2026, point 2 ; CE-UI-10 ligne 14) : bloc 6, seule ligne
     // « Récupération » (Récupération après exercice de l’Exercice de Séance).
-    recovery: "Recovery",
+    recovery: "Recovery after the exercise",
     // PRE-9 (même ordre) : indice VoiceOver d’une valeur reprise d’un défaut du Profil, rendue sur fond
     // orange jusqu’au premier ✓ de l’Exercice (rendu choisi sans maquette).
     profileDefaultHint: "Profile default value, confirm with ✓.",

@@ -260,7 +260,8 @@ export const executionParameters = {
     seriesPause: "Pause entre les séries",
     // PRE-9 (ordre de Hermann du 01/11/2026, point 2 ; CE-UI-10 ligne 14) : bloc 6, seule ligne
     // « Récupération » (Récupération après exercice de l’Exercice de Séance).
-    recovery: "Récupération",
+    // Hermann, 11/12/2026 (D-634 (2), vocabulaire) : « Récupération après l’exercice », exercice libre et tous les formats. [« Récupération » — remplacé.]
+    recovery: "Récupération après l’exercice",
     // PRE-9 (même ordre) : indice VoiceOver d’une valeur reprise d’un défaut du Profil, rendue sur fond
     // orange jusqu’au premier ✓ de l’Exercice (rendu choisi sans maquette).
     profileDefaultHint: "Valeur par défaut du Profil, à confirmer par ✓.",

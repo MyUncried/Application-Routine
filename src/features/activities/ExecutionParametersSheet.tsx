@@ -1386,7 +1386,11 @@ export function ExecutionParametersSheet({
   // (objectif de départ) visible à l'échec.
   const deathBySheet = format?.key === "DEATH_BY";
   // D-607 : le Renforcement et le Superset (départ rapide) retrouvent la valeur de la série (répétitions ou durée selon le Mode).
+  // Hermann, 11/12/2026 (For time) : « Lorsque je sélectionne séries identiques, la ligne nombre de répétitions / objectif de durée ne
+  // doit pas apparaître » — la valeur se saisit dans le Tour 1 du tableau (D-681 (7)). Écran du For time (feuille en place) seulement : la
+  // modale ouverte de la composition, sans tableau, garde sa ligne.
   const uniformTargetShown =
+    !(inlineMode && format?.key === "FOR_TIME") &&
     !showVariableTable &&
     (stopCondition !== "FAILURE" || deathBySheet) &&
     (quickFormatName === undefined || quickFormatKey === "STRENGTH" || quickFormatKey === "SUPERSET");
