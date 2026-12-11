@@ -97,6 +97,13 @@ Cahier de recette interactif (même format que la recette Programmes : verdicts 
 
 Installation : Routine Dev, Metro du lot 2 en réseau local (`http://192.168.0.16:8082`), base en version 50, aucune migration dans ce lot. Le tunnel `exp.direct` livrait l'application à l'ordinateur mais pas à l'iPhone.
 
+## Constat de recette du 11/12 au soir — « Maximum update depth exceeded » (Composition)
+
+- Erreur console React levée depuis `onLayout` de `useMeasuredFrame` (`src/features/sessions/CompositionScreen.tsx:9069-9080`), voie `startTransition`. Contexte donné : 5 mouvements et 3 séances créés.
+- Hors lot 2 : la branche du lot 2 ne modifie aucun fichier de `src/features/sessions` depuis la base de recette `86f2b9aa9` (vérifié : diff vide). Le code vient de la chaîne Formats (PR #473), dont la tête `95d9e7f89` n’a pas de correction plus récente de ce fichier.
+- Antécédent : même erreur le 01/11/2026 (onLayout du Cycle, non systématique) ; atténuation en place (tolérance de 0,5, mesures au repos en transition). Elle ne suffit pas ici : une mesure oscille encore entre deux valeurs écartées de plus de 0,5.
+- Attribution : indéterminée tant que l’écran et le geste ne sont pas connus (candidats : `useReportedBox` des exercices, cartes de format, Circuit, Cycle). Aucune correction faite ; question posée à Hermann sur l’écran, le geste et la suite (écran rouge ou simple bandeau).
+
 ## Fichiers modifiés, commit, état Git
 
 - **Code, tests et spec** : commit `e598d8fa1`.
