@@ -13,6 +13,8 @@ import {
   type Program,
   type ProgramDraft,
 } from "@/domain/programs/Program";
+import { computeProgramCalendar, settingForNewEnd, settingForNewStart, withNewVersion } from "@/domain/programs/programCalendar";
+import { initialCalendarSetting, serializeCalendarSetting, type CalendarSetting, type CalendarVersion } from "@/domain/programs/ProgramStructure";
 import { fillTemplate } from "@/features/activities/movementChoicePresentation";
 import { SwipeActionsRow } from "@/features/activities/SwipeActionsRow";
 import { JournalRoutineCard } from "@/features/planning/JournalRoutineCard";
@@ -35,14 +37,13 @@ import {
   boundedEnd,
   DURATION_MAX,
   DURATION_MIN,
-  durationEnd,
   durationCovering,
-  durationFromDates,
   unitLabel,
   type DurationUnit,
   type PeriodDuration,
 } from "./programPeriod";
 import { OutsidePeriodDialog } from "./OutsidePeriodDialog";
+import { ProgramSettingPhrase } from "./ProgramSettingPhrase";
 import { CollisionDialog } from "@/features/planning/CollisionDialog";
 import type { CollisionView } from "@/features/planning/PlanningService";
 import { formatDayMonthYear, routineProgramFrame, routineProgramLine } from "./programPresentation";
@@ -140,6 +141,15 @@ export function ProgramSheetScreen({ params }: { readonly params: Params }) {
   const [selectedRow, setSelectedRow] = useState<PeriodRow | null>(null);
   const [wheelUnit, setWheelUnit] = useState<DurationUnit>("WEEK");
   const [menuOpen, setMenuOpen] = useState(false);
+  /**
+   * Lot 3 (D-633, D-670 P1) : réglage temporel en cours (périodes, repos, durée prescrite L). L fixe la fin, calculée par le
+   * calendrier du domaine (intégré : début + L − 1 ; inséré : L-ième jour d'entraînement). `null` : pas encore chargé.
+   */
+  const [setting, setSetting] = useState<CalendarSetting | null>(() =>
+    params.programId === undefined && params.duplicateOf === undefined ? initialCalendarSetting(DEFAULT_WEEKS * 7) : null,
+  );
+  const [storedSetting, setStoredSetting] = useState<CalendarSetting | null>(null);
+  const [versions, setVersions] = useState<readonly CalendarVersion[]>([]);
   // A-E1 : une routine planifiée depuis l'écran est une modification (la croix la supprimerait).
   const [plannedHere, setPlannedHere] = useState(false);
   const [floatingAnchor, setFloatingAnchor] = useState<FloatingCreateAnchor | null>(null);
@@ -192,7 +202,7 @@ export function ProgramSheetScreen({ params }: { readonly params: Params }) {
   const draftStart = draft?.startDate ?? null;
   const draftEnd = draft?.endDate ?? null;
   // D-633 : durée affichée en semaines si elle en est un nombre entier, sinon en jours.
-  const duration = draftStart !== null && draftEnd !== null ? durationFromDates(draftStart, boundedEnd(draftStart, draftEnd)) : DEFAULT_DURATION;
+  const duration = draftStart !== null && draftEnd !== null && setting !== null && setting.prescribedDays >= 1 ? durationOfDays(setting.prescribedDays) : DEFAULT_DURATION;
   // Recette du lot 2 (l2-raccourcir) : la question du raccourcissement s'ouvre à la fermeture du calendrier ou de la roue.
   const pickerOpen = countAnchor !== null || (cardOpen && selectedRow !== null);
   useEffect(() => {
@@ -237,19 +247,24 @@ export function ProgramSheetScreen({ params }: { readonly params: Params }) {
     let cancelled = false;
     const source = params.programId ?? params.duplicateOf;
     if (source === undefined) return undefined;
-    programs.getProgram(source).then(
-      (program) => {
+    Promise.all([programs.getProgram(source), programs.calendarVersions(source)]).then(
+      ([program, loaded]) => {
         if (cancelled) return;
         if (program === null) {
           routerRef.current.back();
           return;
         }
+        const last = loaded[loaded.length - 1]?.setting ?? initialCalendarSetting(1);
         if (params.programId !== undefined) {
           setStored(program);
           setDraft(draftFromProgram(program));
+          setVersions(loaded);
+          setStoredSetting(last);
         } else {
           setDraft(duplicateProgramDraft(program));
         }
+        // Copie (« Dupliquer ») : le rythme (périodes, repos, phases) est repris, sans les dates [choix du lot 3, C17].
+        setSetting(last);
       },
       () => routerRef.current.back(),
     );
@@ -320,7 +335,8 @@ export function ProgramSheetScreen({ params }: { readonly params: Params }) {
     attaching.length > 0 ||
     detaching.size > 0 ||
     plannedHere ||
-    !sameDraft(draft, draftFromProgram(stored));
+    !sameDraft(draft, draftFromProgram(stored)) ||
+    (setting !== null && storedSetting !== null && serializeCalendarSetting(setting) !== serializeCalendarSetting(storedSetting));
   const canSave = issues.length === 0 && !saving && changed;
   const update = (patch: Partial<ProgramDraft>) => {
     setHint(false);
@@ -407,6 +423,7 @@ export function ProgramSheetScreen({ params }: { readonly params: Params }) {
         attach: attaching.map((item) => item.routine.id),
         adjust: true,
         fingerprint: fingerprintRef.current,
+        ...(setting === null ? {} : { setting }),
       })
       .then((result) => {
         if (result.status !== "SAVED") return null;
@@ -543,16 +560,37 @@ export function ProgramSheetScreen({ params }: { readonly params: Params }) {
    * Lot 3 (D-633, D-673 ; Figma PROG 13c `14409:25937`) : Durée et Fin se recalculent l'une l'autre. Nouveau début : sans fin
    * fixe, la durée est gardée et la fin suit ; avec une fin fixe, la fin reste et la durée devient la variable (D-673).
    */
+  const current = setting ?? initialCalendarSetting(1);
+  const previewVersions = (start: LocalDate, next: CalendarSetting): CalendarVersion[] =>
+    versions.length === 0 ? [{ effectiveFrom: start, anchorDate: start, setting: next }] : withNewVersion(versions, next, start, programs.today());
+  /** Nouveau réglage ou nouveau début : la fin est celle du calendrier (D-633 ; P1 en inséré). */
+  const setPeriod = (start: LocalDate, next: CalendarSetting) => {
+    setSetting(next);
+    if (next.prescribedDays < 1) {
+      update({ startDate: start });
+      return;
+    }
+    update({ startDate: start, endDate: computeProgramCalendar(previewVersions(start, next)).end });
+  };
   const changeStart = (value: LocalDate) => {
     if (draft.endDate === null) {
       update({ startDate: value });
       return;
     }
-    if (draft.endFixed === true) {
-      update({ startDate: value, endDate: draft.endDate < value ? value : draft.endDate });
+    // D-673 : avec une fin fixe, la fin reste (ramenée au début si elle le précède) et la durée devient la variable.
+    const end = draft.endDate < value ? value : draft.endDate;
+    setPeriod(value, settingForNewStart(current, value, end, draft.endFixed === true));
+  };
+  const changeEnd = (value: LocalDate) => {
+    if (draft.startDate === null) {
+      update({ endDate: value });
       return;
     }
-    update({ startDate: value, endDate: durationEnd(value, duration) });
+    setPeriod(draft.startDate, settingForNewEnd(current, draft.startDate, value));
+  };
+  const changeSetting = (next: CalendarSetting) => {
+    if (draft.startDate === null || draft.endDate === null) setSetting(next);
+    else setPeriod(draft.startDate, next);
   };
   const openWheel = (anchor: RefObject<View | null>) => {
     if (draft.startDate === null) return;
@@ -584,11 +622,21 @@ export function ProgramSheetScreen({ params }: { readonly params: Params }) {
     }
     setSelectedRow((current) => (current === row ? null : row));
   };
-  const wheelCount = draft.startDate !== null && draft.endDate !== null ? durationCovering(draft.startDate, boundedEnd(draft.startDate, draft.endDate), wheelUnit).count : duration.count;
+  const prescribed = draft.startDate !== null && draft.endDate !== null ? Math.max(1, current.prescribedDays) : duration.count;
+  const wheelCount = wheelUnit === "WEEK" ? Math.ceil(prescribed / 7) : prescribed;
   const changeWheel = (unit: DurationUnit, count: number) => {
     if (draft.startDate === null) return;
-    update({ endDate: durationEnd(draft.startDate, { unit, count }) });
+    setPeriod(draft.startDate, { ...current, prescribedDays: count * (unit === "WEEK" ? 7 : 1) });
   };
+  // Conséquence en inséré (P1) : jours de repos ajoutés dans la période.
+  const insertedRestDays =
+    current.rest !== null && current.restMode === "INSERTED" && draft.startDate !== null && current.prescribedDays >= 1
+      ? computeProgramCalendar(previewVersions(draft.startDate, current)).days.filter((day) => day.rest).length
+      : null;
+  // M8 (D-633) : une séance du programme est passée ou commencée. [Approximation : une routine du programme a déjà commencé.]
+  const periodModeLocked = listed.some((routine) => routine.startDate <= programs.today());
+  // D-673 : avec des repos insérés (qui reportent la fin), la date de fin ne peut pas être fixée.
+  const fixedUnavailable = !(draft.endFixed === true) && current.rest !== null && current.restMode === "INSERTED";
   const durationText = draft.startDate === null || draft.endDate === null ? t.chooseDate : `${duration.count} ${unitLabel(duration.unit, duration.count)}`;
   const startText = draft.startDate === null ? t.chooseDate : formatDayMonthYear(draft.startDate);
   const endText = draft.endDate === null ? t.chooseDate : formatDayMonthYear(draft.endDate);
@@ -685,7 +733,7 @@ export function ProgramSheetScreen({ params }: { readonly params: Params }) {
                   <DateCalendar
                     value={(selectedRow === "START" ? draft.startDate : draft.endDate) ?? draft.startDate ?? formatLocalDate(new Date())}
                     {...(selectedRow === "END" && draft.startDate !== null ? { minimum: draft.startDate } : {})}
-                    onChange={(value) => (selectedRow === "START" ? changeStart(value) : update({ endDate: value }))}
+                    onChange={(value) => (selectedRow === "START" ? changeStart(value) : changeEnd(value))}
                     testID="program-date-panel"
                   />
                 </View>
@@ -698,12 +746,27 @@ export function ProgramSheetScreen({ params }: { readonly params: Params }) {
                   style={switchNudge}
                   value={endFixed}
                   onValueChange={(value) => update({ endFixed: value })}
+                  disabled={fixedUnavailable}
                   accessibilityLabel={t.endFixed}
                   testID="program-end-fixed-switch"
                 />
               </View>
+              {fixedUnavailable ? (
+                <Text style={[styles.notice, styles.cardNotice]} testID="program-end-fixed-reason">
+                  {t.endFixedUnavailable}
+                </Text>
+              ) : null}
             </FadeView>
           ) : null}
+
+          {/* Phrase de réglage (D-633), toujours affichée, avec ou sans phase. */}
+          <ProgramSettingPhrase
+            setting={current}
+            endFixed={draft.endFixed === true}
+            periodModeLocked={periodModeLocked}
+            insertedRestDays={insertedRestDays}
+            onChange={changeSetting}
+          />
 
           {/* Suivi de la douleur (D-551) : ligne pleine largeur avec interrupteur, consentement inchangé. */}
           <View style={[styles.card, styles.switchRow]} testID="program-pain">
@@ -973,6 +1036,11 @@ function LockGlyph({ testID }: { readonly testID: string }) {
   );
 }
 
+/** D-633 : durée prescrite en semaines si elle en est un nombre entier, sinon en jours. */
+function durationOfDays(days: number): PeriodDuration {
+  return days % 7 === 0 ? { unit: "WEEK", count: days / 7 } : { unit: "DAY", count: days };
+}
+
 /** Champs comparés par A-E1 (« Enregistrer » grisé si le brouillon est identique à l'enregistré). */
 function sameDraft(a: ProgramDraft, b: ProgramDraft): boolean {
   return (
@@ -1021,4 +1089,5 @@ const styles = StyleSheet.create({
   separator: { height: 1, backgroundColor: colors.border, marginHorizontal: spacing[12] },
   notice: { ...type.supporting, color: colors.textSecondary },
   error: { ...type.supporting, color: colors.danger },
+  cardNotice: { paddingHorizontal: spacing[16], paddingBottom: spacing[8] },
 });

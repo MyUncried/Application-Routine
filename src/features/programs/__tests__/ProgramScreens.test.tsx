@@ -4,6 +4,7 @@ import { useState } from "react";
 import { View } from "react-native";
 
 import { EVERY_TIME, type RoutineDraft } from "@/domain/planning/Routine";
+import { computeProgramCalendar } from "@/domain/programs/programCalendar";
 import type { ProgramDraft, ProgramStatus } from "@/domain/programs/Program";
 import { PlanningService } from "@/features/planning/PlanningService";
 import { ProgramCatalogueBody, ProgramContext, programSwipeActions, useProgramSummaries } from "@/features/programs/ProgramCatalogue";
@@ -678,6 +679,112 @@ describe("Lot 3 — période du programme (D-633, D-673)", () => {
     expect(
       screen.getByText("Une échelle de douleur et la zone concernée vous seront demandés avant et après chaque séance exécutée dans ce programme"),
     ).toBeTruthy();
+  });
+});
+
+/** Texte complet d'un `Text` et de ses valeurs imbriquées. */
+function textOf(node: { props: { children?: unknown } }): string {
+  const walk = (value: unknown): string => {
+    if (value === null || value === undefined || typeof value === "boolean") return "";
+    if (typeof value === "string" || typeof value === "number") return String(value);
+    if (Array.isArray(value)) return value.map(walk).join("");
+    if (typeof value === "object" && "props" in (value as object)) {
+      const props = (value as { props: { children?: unknown; label?: unknown } }).props;
+      // « Valeur modifiable » de la phrase : son libellé.
+      return typeof props.label === "string" ? props.label : walk(props.children);
+    }
+    return "";
+  };
+  return walk(node.props.children);
+}
+const phrase = () => textOf(screen.getByTestId("program-setting-phrase"));
+
+describe("Lot 3 — phrase de réglage (D-633, D-632, D-670 P1, D-673)", () => {
+  it("par défaut : « Par périodes glissantes de 7 jours, sans repos programmé. » ; « avec » : repos de l'exemple, intégrés, fin inchangée", async () => {
+    const program = await createProgram({ startDate: "2030-09-15", endDate: "2030-12-14" });
+    render(withService(<ProgramSheetScreen params={{ programId: program.id }} />));
+    await flush();
+    expect(phrase()).toBe("Par périodes glissantes de 7 jours, sans repos programmé.");
+    fireEvent.press(screen.getByTestId("program-setting-rest-toggle"));
+    expect(phrase()).toBe("Par périodes glissantes de 7 jours, avec 2 jours de repos tous les 10 jours, intégrés aux périodes (date de fin inchangée, moins de jours d’entraînement).");
+    expect(within(screen.getByTestId("program-end-date")).getByText("14 déc. 2030")).toBeTruthy();
+    expect(saveButton().props.accessibilityState).toMatchObject({ disabled: false });
+    fireEvent.press(saveButton());
+    await flush();
+    const versions = await programs.calendarVersions(program.id);
+    expect(versions[versions.length - 1]!.setting).toMatchObject({ rest: { durationDays: 2, cadenceDays: 10 }, restMode: "INTEGRATED", prescribedDays: 91 });
+  });
+
+  it("insérés entre les périodes : jours d'entraînement préservés, fin reportée ; la conséquence compte les jours de repos ajoutés (P1)", async () => {
+    const program = await createProgram({ startDate: "2030-09-15", endDate: "2030-12-14" });
+    render(withService(<ProgramSheetScreen params={{ programId: program.id }} />));
+    await flush();
+    fireEvent.press(screen.getByTestId("program-setting-rest-toggle"));
+    fireEvent.press(screen.getByTestId("program-setting-rest-mode"));
+    const expected = computeProgramCalendar([
+      {
+        effectiveFrom: "2030-09-15",
+        anchorDate: "2030-09-15",
+        setting: { periodMode: "ROLLING", periodDays: 7, prescribedDays: 91, rest: { durationDays: 2, cadenceDays: 10 }, restMode: "INSERTED", phases: [] },
+      },
+    ]);
+    const restDays = expected.days.filter((day) => day.rest).length;
+    expect(restDays).toBeGreaterThan(0);
+    expect(phrase()).toContain(`insérés entre les périodes (${restDays} jours de repos ajoutés, date de fin reportée).`);
+    // Durée : 13 semaines d'entraînement (P1) ; Fin : la date calculée.
+    expect(within(screen.getByTestId("program-duration")).getByText("13 semaines")).toBeTruthy();
+    expect(expected.end > "2030-12-14").toBe(true);
+    fireEvent.press(saveButton());
+    await flush();
+    expect((await programs.getProgram(program.id))?.endDate).toBe(expected.end);
+  });
+
+  it("D-673 : fin fixe — « insérés » grisé avec sa raison ; avec des repos insérés, l'interrupteur de fin fixe est indisponible", async () => {
+    const program = await createProgram({ startDate: "2030-09-15", endDate: "2030-12-14" });
+    render(withService(<ProgramSheetScreen params={{ programId: program.id }} />));
+    await flush();
+    fireEvent.press(screen.getByTestId("program-setting-rest-toggle"));
+    fireEvent.press(screen.getByTestId("program-start-date"));
+    fireEvent(screen.getByTestId("program-end-fixed-switch"), "valueChange", true);
+    expect(screen.getByTestId("program-setting-rest-mode").props.accessibilityState).toEqual({ disabled: true });
+    fireEvent.press(screen.getByTestId("program-setting-rest-mode"));
+    expect(screen.getByTestId("program-setting-reason").props.children).toBe("Avec une date de fin fixe, les repos ne peuvent pas être insérés : ils reporteraient la fin.");
+    expect(phrase()).toContain("intégrés aux périodes");
+    fireEvent(screen.getByTestId("program-end-fixed-switch"), "valueChange", false);
+    fireEvent.press(screen.getByTestId("program-setting-rest-mode"));
+    expect(phrase()).toContain("insérés entre les périodes");
+    expect(screen.getByTestId("program-end-fixed-switch").props.disabled).toBe(true);
+    expect(screen.getByTestId("program-end-fixed-reason")).toBeTruthy();
+  });
+
+  it("D-632 : calendaires — 7 jours imposés ; « insérés » indisponible si le repos n'est pas un multiple de 7 ; P9 : semaines proposées seulement pour un multiple de 7", async () => {
+    const program = await createProgram({ startDate: "2030-09-15", endDate: "2030-12-14" });
+    render(withService(<ProgramSheetScreen params={{ programId: program.id }} />));
+    await flush();
+    fireEvent.press(screen.getByTestId("program-setting-mode"));
+    expect(phrase()).toBe("Par périodes calendaires de 7 jours, sans repos programmé.");
+    expect(screen.queryByTestId("program-setting-period")).toBeNull();
+    fireEvent.press(screen.getByTestId("program-setting-rest-toggle"));
+    expect(screen.getByTestId("program-setting-rest-mode").props.accessibilityState).toEqual({ disabled: true });
+    fireEvent.press(screen.getByTestId("program-setting-rest-mode"));
+    expect(screen.getByTestId("program-setting-reason").props.children).toBe("En périodes calendaires, des repos insérés doivent durer un nombre entier de semaines.");
+    // Tous les 10 jours : pas de semaines.
+    expect(screen.getByTestId("program-setting-cadence-unit").props.accessibilityState).toEqual({ disabled: true });
+    fireEvent.press(screen.getByTestId("program-setting-cadence-unit"));
+    expect(screen.getByTestId("program-setting-reason").props.children).toBe("La périodicité n’est pas un nombre entier de semaines.");
+  });
+
+  it("M8 : une séance du programme passée ou commencée — le type de périodes ne change plus (raison affichée)", async () => {
+    const program = await createProgram();
+    const created = await planning.createRoutine({ ...routineDraft(), programId: program.id });
+    if (created.status !== "SAVED") throw new Error(created.status);
+    render(withService(<ProgramSheetScreen params={{ programId: program.id }} />));
+    await flush();
+    await runFocus();
+    expect(screen.getByTestId("program-setting-mode").props.accessibilityState).toEqual({ disabled: true });
+    fireEvent.press(screen.getByTestId("program-setting-mode"));
+    expect(screen.getByTestId("program-setting-reason").props.children).toBe("Le type de périodes ne change plus une fois une séance passée ou commencée.");
+    expect(phrase()).toContain("glissantes");
   });
 });
 

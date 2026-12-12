@@ -12,7 +12,7 @@
 | S1 — Gabarit | Route `program-sheet` en `fullScreenModal` ; en-tête fixe (croix, titre) ; « Enregistrer » pleine largeur en bas ; bouton flottant « + » (ajouter une phase, rattacher une routine, planifier une séance) ; marges D-634 (C21) | livrée (étape A) |
 | S2 — Zone de contexte et période | Nom ; blocs Début, Durée, Fin ; carte unique (PROG 13c) : Début, Pendant, Fin, calendrier de la planification dans la carte, « Date de fin fixe » en dernier ; cadenas après la fin fixe ; Durée : roue native `@expo/ui` à deux colonnes (nombre ; jours, semaines) ; Durée et Fin se recalculent ; nouveau début : durée gardée, ou fin gardée si fixe (D-673) ; objectif ni affiché ni saisi (conservé en base) | livrée (étape A) |
 | S3 — « Enregistrer » (A-E1) | Actif dès qu'une modification valide existe (champs, rattachement, retrait, routine planifiée depuis l'écran) ; grisé si invalide ou identique ; en création, actif dès qu'il y a un nom (période par défaut) | livrée (étape A) |
-| S4 — Phrase de réglage | Périodes, repos, intégré ou inséré, conséquence entre parenthèses, « Valeur modifiable » | à faire |
+| S4 — Phrase de réglage | « Par périodes [glissantes | calendaires] de [7] jours, [sans | avec] [2] jours de repos tous les [10] [jours | semaines], [intégrés aux périodes | insérés entre les périodes] (conséquence). » ; valeurs bleues sans cadre ; mots basculés d'un toucher, nombres en roue native ; options indisponibles grisées, raison sous la phrase (D-632, D-673, M8, P9) ; réglage enregistré comme version (T1 ; demain si le programme a commencé, P8) ; la durée prescrite L fixe la fin calculée par le domaine (inséré : P1) | livrée (étape B) |
 | S5 — Phases | « Sans phase », ajout, suppression, durée (D-670), « Terminer la phase » (A07), cartes | à faire |
 
 ## Choix faits pendant le développement (à présenter à Hermann)
@@ -25,6 +25,11 @@
 | C10 | Durée : la roue s'ouvre en popover depuis le bloc Durée ou la ligne « Pendant » ; Début et Fin affichent le calendrier dans la carte (PROG 13c). Toucher de nouveau le bloc de la ligne choisie ferme la carte. | Roue native existante (`PlanningWheelPopover`, REWORK06) ; la maquette ne dessine pas la roue. | C — rendu à valider |
 | C11 | Icônes du menu « + » : phase = circuit, routine existante = cycle, planifier = séance. | Pas de maquette du menu du programme. | C — rendu à valider |
 | C12 | Tant que le plan (lot 4) n'existe pas, les routines restent listées au format du Journal (toucher : planification ; glisser : « Retirer »), sous la ligne « Suivi de la douleur » ; sans routine : « Ajoute une routine ou planifie une séance avec + ». La carte d'une routine (PROG 18) vient avec le plan. | Lot 4 : la sélection se fait dans le plan. | D (étape intermédiaire) |
+| C14 | Roue de la Durée : passer de jours à semaines arrondit au nombre de semaines qui couvre la période (la fin bouge, visible). | Comportement de la planification (Hermann, 23/11) ; P9 (« aucun arrondi silencieux ») vise la conversion de la périodicité du repos, appliquée à la phrase. | C — à confirmer |
+| C15 | Passer de « sans » à « avec » propose 2 jours de repos tous les 10 jours. | Exemple de D-633. | C — à confirmer |
+| C16 | Libellés des raisons d'indisponibilité et des conséquences en inséré (« N jours de repos ajoutés, date de fin reportée »). | P1 fixe le contenu, pas le texte. | C — à confirmer |
+| C17 | « Dupliquer » reprend le rythme (périodes, repos, phases) du programme copié, sans les dates. | La décision du 21/11 (copie sans dates ni routines) précède les phases et repos. | C — à confirmer |
+| C18 | M8 (« changement de mode interdit dès qu'une occurrence est passée ou commencée ») est évalué par l'écran comme « une routine du programme a déjà commencé ». | Approximation sûre (refuse plus tôt, jamais plus tard). | D |
 | C13 | « Changer la date de début » avec une fin fixe : la fin reste, ramenée au début si elle le précède. | D-673 ; une fin antérieure au début est impossible. | A |
 
 ## Synchronisation code et documentation

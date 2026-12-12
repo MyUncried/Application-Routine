@@ -15,14 +15,28 @@ export type PeriodMode = "ROLLING" | "CALENDAR";
 export type RestMode = "INTEGRATED" | "INSERTED";
 
 /** Repos périodique : `durationDays` jours tous les `cadenceDays` jours, comptés depuis le début (calendrier § 2). */
-export type RestSetting = { readonly durationDays: number; readonly cadenceDays: number };
+export type RestSetting = {
+  readonly durationDays: number;
+  readonly cadenceDays: number;
+  /**
+   * Unité d'origine de la périodicité (plan directeur, migration du lot 1 : « repos (durée, cadence, unité d'origine, …) ») :
+   * « tous les X jours » ou « toutes les N semaines » (D-633). Absent : jours. Lot 3.
+   */
+  readonly cadenceUnit?: "DAY" | "WEEK";
+};
 
 /**
  * Phase : identité stable, nombre entier de périodes (D-632). `adjustDays` : ajustement validé en unités de consommation (jours
  * du calendrier en intégré, jours actifs en inséré), par exemple la fin effective de « Terminer la phase » (M7). [Choix technique :
  * la durée d'une phase n'est pas une stricte multiplication, T1 (R3-01).]
  */
-export type PhaseSetting = { readonly id: string; readonly periods: number; readonly adjustDays: number };
+export type PhaseSetting = {
+  readonly id: string;
+  readonly periods: number;
+  readonly adjustDays: number;
+  /** Nom de la phase (plan directeur, migration du lot 1 : « phases (identifiant stable, position, nom, …) ») ; lot 3. */
+  readonly name?: string;
+};
 
 export type CalendarSetting = {
   readonly periodMode: PeriodMode;
@@ -96,11 +110,23 @@ export function parseCalendarSetting(value: string): CalendarSetting {
     periodMode: raw.periodMode === "CALENDAR" ? "CALENDAR" : "ROLLING",
     periodDays: Number(raw.periodDays),
     prescribedDays: Number(raw.prescribedDays),
-    rest: rest === null || rest === undefined ? null : { durationDays: Number(rest.durationDays), cadenceDays: Number(rest.cadenceDays) },
+    rest:
+      rest === null || rest === undefined
+        ? null
+        : {
+            durationDays: Number(rest.durationDays),
+            cadenceDays: Number(rest.cadenceDays),
+            ...(rest.cadenceUnit === "WEEK" ? { cadenceUnit: "WEEK" as const } : {}),
+          },
     restMode: raw.restMode === "INSERTED" ? "INSERTED" : "INTEGRATED",
     phases: phases.map((item: unknown) => {
       const phase = item as Record<string, unknown>;
-      return { id: String(phase.id), periods: Number(phase.periods), adjustDays: Number(phase.adjustDays ?? 0) };
+      return {
+        id: String(phase.id),
+        periods: Number(phase.periods),
+        adjustDays: Number(phase.adjustDays ?? 0),
+        ...(typeof phase.name === "string" ? { name: phase.name } : {}),
+      };
     }),
   };
   const issues = validateCalendarSetting(setting, false).filter((issue) => issue !== "REST_INSERTED_WITH_FIXED_END");

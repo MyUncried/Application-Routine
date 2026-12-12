@@ -8,7 +8,14 @@ import {
 } from "@/domain/programs/Program";
 import { computeProgramCalendar, settingForNewEnd, withNewVersion } from "@/domain/programs/programCalendar";
 import type { ProgramRepository } from "@/domain/programs/ProgramRepository";
-import { initialCalendarSetting, type CalendarVersion } from "@/domain/programs/ProgramStructure";
+import {
+  initialCalendarSetting,
+  serializeCalendarSetting,
+  validateCalendarSetting,
+  type CalendarSetting,
+  type CalendarSettingIssue,
+  type CalendarVersion,
+} from "@/domain/programs/ProgramStructure";
 import { ProgramEditConflictError, type ProgramTransaction } from "@/domain/programs/ProgramTransaction";
 import { FEEDBACK_COMMENT_MAX, FEEDBACK_FEELINGS, type ExecutionFeedback, type ExecutionFeedbackRepository } from "@/domain/feedback/ExecutionFeedbackRepository";
 import type { CollisionView, PlanningService, ProgramPeriodBounds } from "@/features/planning/PlanningService";
@@ -26,7 +33,7 @@ import type { RoutineFilterChoice } from "@/features/planning/RoutineFilterSheet
 
 export type SaveProgramResult =
   | { readonly status: "SAVED"; readonly program: Program }
-  | { readonly status: "INVALID"; readonly issues: readonly ProgramValidationIssue[] }
+  | { readonly status: "INVALID"; readonly issues: readonly (ProgramValidationIssue | CalendarSettingIssue)[] }
   | { readonly status: "NOT_FOUND" }
   /** Lot 1 (T3) : l'empreinte relue sous verrou diffère de celle de la projection ; rien n'est écrit. */
   | { readonly status: "CONFLICT" };
@@ -49,6 +56,11 @@ export type ProgramEdit = {
   /** Retrait confirmé des créneaux à venir hors période ; `false` (enregistrement sans confirmation) : bornes liées suivies seulement. */
   readonly adjust: boolean;
   readonly fingerprint: { readonly value: string; readonly routineIds: readonly string[] } | null;
+  /**
+   * Lot 3 (D-633, D-670) : réglage temporel saisi à l'écran (périodes, repos, phases, durée prescrite). Absent : réglage courant,
+   * durée recalculée depuis les dates (comportement du lot 1).
+   */
+  readonly setting?: CalendarSetting;
 };
 
 /**
@@ -205,6 +217,8 @@ export class ProgramService {
     const draft = edit.draft;
     const issues = validateProgramDraft(draft);
     if (issues.length > 0 || draft.startDate === null || draft.endDate === null) return { status: "INVALID", issues };
+    const settingIssues = edit.setting === undefined ? [] : validateCalendarSetting(edit.setting, draft.endFixed ?? false);
+    if (settingIssues.length > 0) return { status: "INVALID", issues: settingIssues };
     const startDate = draft.startDate;
     const endDate = draft.endDate;
     const fingerprint = edit.fingerprint;
@@ -229,7 +243,7 @@ export class ProgramService {
           updatedAt: at,
         };
         const versions = stored === null ? [] : await programs.calendarVersions(stored.id);
-        const nextVersions = this.calendarFor(versions, startDate, endDate);
+        const nextVersions = edit.setting === undefined ? this.calendarFor(versions, startDate, endDate) : this.calendarWith(versions, startDate, edit.setting);
         const calendarEnd = computeProgramCalendar(nextVersions).end;
         const last = nextVersions[nextVersions.length - 1]!.setting;
         const program: Program = {
@@ -237,8 +251,9 @@ export class ProgramService {
           name: draft.name.trim(),
           objective: draft.objective.trim() === "" ? null : draft.objective.trim(),
           startDate,
-          // Intégré : la fin saisie (comportement existant) ; inséré : la fin calculée (D-633).
-          endDate: last.restMode === "INTEGRATED" ? endDate : calendarEnd,
+          // Intégré : la fin saisie (comportement existant) ; inséré : la fin calculée (D-633). Réglage saisi (lot 3) : la fin
+          // calculée, dans les deux modes.
+          endDate: edit.setting === undefined && last.restMode === "INTEGRATED" ? endDate : calendarEnd,
           painTracking: draft.painTracking,
           endFixed: draft.endFixed ?? base.endFixed,
           updatedAt: at,
@@ -277,6 +292,13 @@ export class ProgramService {
     const current = versions[versions.length - 1]!;
     const setting = settingForNewEnd(current.setting, startDate, endDate);
     if (current.anchorDate === startDate && setting.prescribedDays === current.setting.prescribedDays) return [...versions];
+    return withNewVersion(versions, setting, startDate, this.today());
+  }
+
+  /** Lot 3 : versions après un réglage saisi — inchangées s'il est identique au réglage courant et que l'ancrage ne change pas. */
+  private calendarWith(versions: readonly CalendarVersion[], startDate: LocalDate, setting: CalendarSetting): CalendarVersion[] {
+    const current = versions[versions.length - 1];
+    if (current !== undefined && current.anchorDate === startDate && serializeCalendarSetting(current.setting) === serializeCalendarSetting(setting)) return [...versions];
     return withNewVersion(versions, setting, startDate, this.today());
   }
 

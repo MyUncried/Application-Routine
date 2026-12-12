@@ -127,6 +127,8 @@ export const programs = {
     end: "Fin",
     /** D-673 : interrupteur en dernier dans la carte unique. */
     endFixed: "Date de fin fixe",
+    /** [Choix du lot 3, C16] raison de l'interrupteur indisponible (D-673 : des repos insérés reportent la fin). */
+    endFixedUnavailable: "Des repos insérés reportent la fin : passez-les en intégrés pour fixer la date de fin.",
     /** D-633 : « Enregistrer » pleine largeur en bas. */
     saveLabel: "Enregistrer",
     /** CE-PROG-02-C, état vide. */
@@ -134,6 +136,46 @@ export const programs = {
     /** D-633 : options du bouton « + ». */
     addPhase: "Ajouter une phase",
     planSession: "Planifier une séance",
+  },
+  /**
+   * Lot 3 (D-633) : phrase de réglage — « Par périodes [glissantes | calendaires] de [7] jours, [sans | avec] [2] jours de repos
+   * tous les [10] [jours | semaines], [intégrés aux périodes | insérés entre les périodes] (conséquence). » Conséquences : D-633 ;
+   * en inséré, jours de repos ajoutés (P1). Raisons d'indisponibilité : D-632, D-673, M8, P9 [libellés : choix du lot 3, C16].
+   */
+  setting: {
+    byPeriods: "Par périodes ",
+    rolling: "glissantes",
+    calendar: "calendaires",
+    of: " de ",
+    daysAfterOne: " jour, ",
+    daysAfterMany: " jours, ",
+    with: "avec",
+    without: "sans",
+    noRest: " repos programmé.",
+    restDayOne: " jour de repos ",
+    restDayMany: " jours de repos ",
+    everyDays: "tous les ",
+    everyWeeks: "toutes les ",
+    dayOne: "jour",
+    dayMany: "jours",
+    weekOne: "semaine",
+    weekMany: "semaines",
+    integrated: "intégrés aux périodes",
+    inserted: "insérés entre les périodes",
+    consequenceIntegrated: "date de fin inchangée, moins de jours d’entraînement",
+    consequenceInserted: "jours d’entraînement préservés, date de fin reportée",
+    consequenceInsertedOne: "1 jour de repos ajouté, date de fin reportée",
+    consequenceInsertedMany: "{count} jours de repos ajoutés, date de fin reportée",
+    reasonCalendarWeeks: "En périodes calendaires, des repos insérés doivent durer un nombre entier de semaines.",
+    reasonFixedEnd: "Avec une date de fin fixe, les repos ne peuvent pas être insérés : ils reporteraient la fin.",
+    reasonStarted: "Le type de périodes ne change plus une fois une séance passée ou commencée.",
+    reasonWeeks: "La périodicité n’est pas un nombre entier de semaines.",
+    reasonInvalid: "Ce réglage n’est pas possible.",
+    periodAccessibility: "Longueur des périodes, {value} jours",
+    restAccessibility: "Durée du repos, {value} jours",
+    cadenceAccessibility: "Périodicité du repos, {value}",
+    cancel: "Annuler",
+    validate: "Valider",
   },
   /** D-543 (Hermann, 23/11/2026 ; DSF Programmes § 1) : période d'un programme. */
   period: {
