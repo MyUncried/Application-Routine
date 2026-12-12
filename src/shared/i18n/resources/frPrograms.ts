@@ -188,6 +188,8 @@ export const programs = {
     firstRest: "Premier repos",
     recurrence: "Récurrence",
     every: "Tous les ",
+    /** Récurrence en semaines (recette du 12/12/2026, Hermann : « Tous devient Toutes lorsqu'on passe en semaine »). */
+    everyWeeks: "Toutes les ",
     lastRest: "Dernier repos",
     programEnd: "Fin du programme",
     placement: "Placement",

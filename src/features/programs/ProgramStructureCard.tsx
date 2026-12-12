@@ -293,7 +293,7 @@ export function ProgramStructureCard({ open, onDismiss, setting, start, end, end
                 "CADENCE",
                 t.recurrence,
                 <Text style={styles.valueText}>
-                  <Text style={styles.every}>{t.every}</Text>
+                  <Text style={styles.every}>{cadenceUnit === "WEEK" ? t.everyWeeks : t.every}</Text>
                   {daysText(rest.cadenceDays, cadenceUnit)}
                 </Text>,
               )}
@@ -400,6 +400,7 @@ const styles = StyleSheet.create({
   separator: { height: 1, backgroundColor: colors.border, marginHorizontal: spacing[12] },
   center: { flex: 1, alignItems: "center", justifyContent: "center" },
   calendar: { flex: 1, alignItems: "center" },
-  segmented: { flex: 1, justifyContent: "center", paddingHorizontal: spacing[16] },
+  // Recette du 12/12/2026 (Hermann : « tu peux centrer horizontalement les deux contrôles segmentés »).
+  segmented: { flex: 1, justifyContent: "center", alignItems: "center", paddingHorizontal: spacing[16] },
   segmentedRow: { flexDirection: "row", justifyContent: "space-around", alignItems: "center" },
 });

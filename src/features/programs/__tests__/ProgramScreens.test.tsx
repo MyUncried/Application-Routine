@@ -794,10 +794,13 @@ describe("D-690 — sélecteur de structure du programme", () => {
     // Unité de la durée du repos : semaines (la récurrence est agrandie pour rester au-dessus).
     act(() => structureWheel("program-structure-rest-count-wheel")[1]!.onChange(1));
     expect(textOf(structureRow("rest_length"))).toContain("1 semaine");
+    // Récurrence en semaines : « Toutes les » (recette du 12/12/2026).
+    act(() => structureWheel("program-structure-cadence-count-wheel")[1]!.onChange(1));
+    expect(textOf(structureRow("cadence"))).toMatch(/Toutes les \d+ semaines?/);
     closeStructure();
     fireEvent.press(saveButton());
     await flush();
-    expect((await lastSetting(program.id)).rest).toEqual({ durationDays: 7, durationUnit: "WEEK", cadenceDays: 10, firstDate: "2030-09-18", lastDate: "2030-11-01" });
+    expect((await lastSetting(program.id)).rest).toEqual({ durationDays: 7, durationUnit: "WEEK", cadenceDays: 14, cadenceUnit: "WEEK", firstDate: "2030-09-22", lastDate: "2030-11-01" }); // 18 sept. = défaut pour 7 j tous les 10 j : il suit (C1)
   });
 
   it("insérés entre les périodes : « la fin recule de N jours » ; la fin du programme est reportée", async () => {
