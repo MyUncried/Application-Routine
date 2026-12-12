@@ -50,9 +50,10 @@ describe("Essai A′ du 11/12/2026 — barre du clavier sur verre", () => {
     expect(glasses.length).toBeGreaterThanOrEqual(4);
     for (const glass of glasses) expect(glass.props.isInteractive).toBe(true);
     const capsule = (id: string) => StyleSheet.flatten(screen.getByTestId(id, hidden).props.style);
-    expect(capsule("execution-sheet-keyboard-failure")).toMatchObject({ backgroundColor: "transparent", borderRadius: 18, shadowOpacity: 0.1 });
+    // Captures du 12/12/2026 (02:28) : voile translucide sous le verre, capsule visible même sans verre dessiné.
+    expect(capsule("execution-sheet-keyboard-failure")).toMatchObject({ backgroundColor: "rgba(255, 255, 255, 0.45)", borderRadius: 18, shadowOpacity: 0.14 });
     expect(capsule("execution-sheet-keyboard-failure").overflow).toBeUndefined();
-    expect(capsule("execution-sheet-keyboard-close")).toMatchObject({ backgroundColor: "transparent", borderRadius: 18 });
+    expect(capsule("execution-sheet-keyboard-close")).toMatchObject({ backgroundColor: "#0508E5D9", borderRadius: 18 });
     expect(glasses.filter((glass) => glass.props.tintColor === "#0508E5")).toHaveLength(1);
   });
 
