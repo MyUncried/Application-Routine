@@ -88,3 +88,4 @@ Communiqués dans le compte rendu de livraison.
 - Question de la session de développement (afficher et rendre réelle une phase sans découpage) ; recommandation validée par Hermann.
 - Figma : PROG 16 renommé « Programme à phase unique » ; le cadre « Sans phase » devient le cadre de la phase unique (nom et durée) sur PROG 13, 13b, 13c, 13d et 16.
 - Documentation : registre D-691 et annotations (D-633 phases, D-669 A10, D-690) ; CE-PROG-02-C ; calendrier du programme (M1, M4) ; chapitre 10. Classe B. Aucun test applicable.
+- Demande du 12/12/2026 (Hermann) : repos calés sur les périodes (fin ou début de période, toutes les N périodes) ou personnalisés. PROG 13d : ligne Récurrence ouverte (segmenté + roulette « Toutes les 1 période »), Premier repos masqué hors Personnalisé. D-690, CE-PROG-02-C, calendrier du programme.
