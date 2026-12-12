@@ -40,6 +40,12 @@ const PERIOD_DAYS = range(1, 60);
 const UNITS = [0, 1];
 const SEGMENT_ZONE = 48;
 
+/** Repos sans date du dernier repos : « Fin du programme » (Q-D690-1). */
+function withoutLastDate(rest: RestSetting): RestSetting {
+  const { lastDate: _removed, ...kept } = rest;
+  return kept;
+}
+
 type Row = "PERIOD" | "MODE" | "REST_LENGTH" | "FIRST" | "CADENCE" | "LAST" | "PLACEMENT";
 type Unit = "DAY" | "WEEK";
 
@@ -319,8 +325,18 @@ export function ProgramStructureCard({ open, onDismiss, setting, start, end, end
 
               {/* 7. Dernier repos : calendrier ; « Fin du programme » par défaut. */}
               {row("LAST", t.lastRest, rest.lastDate === undefined ? t.programEnd : formatDayMonthYear(rest.lastDate))}
-              <PeriodDrawer open={selected === "LAST"} height={CALENDAR_ZONE_HEIGHT} separator={separator} testID="program-structure-last-drawer">
+              <PeriodDrawer open={selected === "LAST"} height={CALENDAR_ZONE_HEIGHT + 44} separator={separator} testID="program-structure-last-drawer">
                 {calendar(rest.lastDate ?? end ?? first ?? start ?? formatLocalDate(new Date()), first ?? start ?? undefined, end ?? undefined, (date) => withRest("LAST", { ...rest, lastDate: date }), "program-structure-last-calendar")}
+                {/* Q-D690-1 (Hermann, 12/12/2026 : « Ok ») : bouton texte « Fin du programme » sous le calendrier ; il efface la date choisie. */}
+                <Pressable
+                  onPress={() => (rest.lastDate === undefined ? undefined : withRest("LAST", withoutLastDate(rest)))}
+                  accessibilityRole="button"
+                  accessibilityState={{ selected: rest.lastDate === undefined }}
+                  style={styles.textButton}
+                  testID="program-structure-last-program-end"
+                >
+                  <Text style={[styles.valueText, rest.lastDate === undefined ? styles.unavailable : null]}>{t.programEnd}</Text>
+                </Pressable>
               </PeriodDrawer>
               {separator}
 
@@ -401,6 +417,7 @@ const styles = StyleSheet.create({
   center: { flex: 1, alignItems: "center", justifyContent: "center" },
   calendar: { flex: 1, alignItems: "center" },
   // Recette du 12/12/2026 (Hermann : « tu peux centrer horizontalement les deux contrôles segmentés »).
+  textButton: { height: 44, alignItems: "center", justifyContent: "center" },
   segmented: { flex: 1, justifyContent: "center", alignItems: "center", paddingHorizontal: spacing[16] },
   segmentedRow: { flexDirection: "row", justifyContent: "space-around", alignItems: "center" },
 });

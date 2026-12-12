@@ -803,6 +803,23 @@ describe("D-690 — sélecteur de structure du programme", () => {
     expect((await lastSetting(program.id)).rest).toEqual({ durationDays: 7, durationUnit: "WEEK", cadenceDays: 14, cadenceUnit: "WEEK", firstDate: "2030-09-22", lastDate: "2030-11-01" }); // 18 sept. = défaut pour 7 j tous les 10 j : il suit (C1)
   });
 
+  it("Q-D690-1 : « Fin du programme » sous le calendrier du dernier repos efface la date choisie", async () => {
+    const program = await createProgram({ startDate: "2030-09-15", endDate: "2030-12-14" });
+    render(withService(<ProgramSheetScreen params={{ programId: program.id }} />));
+    await flush();
+    openStructure();
+    enableRest();
+    act(() => structureCalendar("last").props.onDateChange(new Date(2030, 10, 1, 12, 0)));
+    expect(textOf(structureRow("last"))).toContain("1er nov. 2030");
+    fireEvent.press(structureRow("last"));
+    fireEvent.press(screen.getByTestId("program-structure-last-program-end"));
+    expect(textOf(structureRow("last"))).toContain("Fin du programme");
+    closeStructure();
+    fireEvent.press(saveButton());
+    await flush();
+    expect((await lastSetting(program.id)).rest).not.toHaveProperty("lastDate");
+  });
+
   it("insérés entre les périodes : « la fin recule de N jours » ; la fin du programme est reportée", async () => {
     const program = await createProgram({ startDate: "2030-09-15", endDate: "2030-12-14" });
     render(withService(<ProgramSheetScreen params={{ programId: program.id }} />));

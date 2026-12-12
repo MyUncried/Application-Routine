@@ -124,6 +124,12 @@ Détails dans la spec du lot. Aucun document normatif modifié sur cette branche
 - **Non traité** : P-7 et le passage des paliers en Manuel (A10) relèvent du lot 5.
 - **iPhone** : toucher le cadre unique (liseré bleu, carte) ; champ Nom vide avec le nom du programme en indication ; Durée grisée ; premier « + » (la première garde le nom du programme, la seconde « Phase 2 ») ; supprimer à deux ; programme existant sans phase : cadre et bandeau du calendrier au nom du programme.
 
+## Recette de l'après-midi (iPhone, tunnel)
+
+- Interrupteur Repos centré (Toggle SwiftUI natif) ; Type de période au-dessus de Durée de la période ; traits retirés au-dessus des segmentés ; « Toutes les » en semaines ; segmentés centrés ; Placement : libellés courts « Intégrés » / « Insérés » (Q-D690-2, B) ; Q-D690-1 livré (bouton « Fin du programme »). Détails et citations : spec du lot, RS1 à RS6.
+- Tests : programmes et textes verts ; typage et lint sans erreur.
+- iPhone : centrage de l'interrupteur ; segmentés centrés et lisibles ; bouton « Fin du programme » sous le calendrier (place, gris quand inactif).
+
 ## Commit final et état Git
 
 Voir le commit qui contient ce rapport sur `programmes/structure-d690-20261212` (poussé, aucune PR, aucune fusion).

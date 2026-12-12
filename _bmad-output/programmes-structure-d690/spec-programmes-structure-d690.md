@@ -42,7 +42,7 @@ Ouvert le 12/12/2026 sur instruction de Hermann : « Développe le sélecteur de
 
 ## À CLARIFIER
 
-- **Q-D690-1 — Revenir à « Fin du programme »** après avoir choisi une date de dernier repos : aucun moyen décrit (D-690, PROG 13d). Recommandation : un bouton texte « Fin du programme » sous le calendrier déployé. **Opération bloquée seule** ; le choix d'une date est livré.
+- **Q-D690-1 — Revenir à « Fin du programme »** après avoir choisi une date de dernier repos : aucun moyen décrit (D-690, PROG 13d). Recommandation : un bouton texte « Fin du programme » sous le calendrier déployé. [**Arbitré** le 12/12/2026 par Hermann : « Ok ». Livré : bouton texte sous le calendrier du Dernier repos, qui efface la date ; grisé quand la valeur est déjà « Fin du programme ». Classe B (précise D-690).]
 
 ## Plan
 
