@@ -1478,6 +1478,11 @@ export function ExecutionParametersSheet({
   // sans ligne Séries (`forTimeOnce`) — remplacé le 29/11/2026.]
   // Séries variables déjà saisies (séance antérieure) : la ligne et son tableau restent, pour ne pas cacher les répétitions.
   const leanSeriesRow = forTimeSheet || showVariableTable;
+  // Recette du 12/12/2026 (Hermann, autres remarques, a : « For Time, Buy In / Buy out : ajouter dans les paramètres du mouvement, sous
+  // Mode, une ligne "Nombre de séries / tours" qui détermine le nombre de colonnes du tableau Buy-In / Buy-Out, sa valeur est 1 par
+  // défaut ») : intitulé selon D-681 (14) — « Nombre de séries » (un seul mouvement dans le bloc), « Nombre de tours » (plusieurs).
+  const forTimeBlockCountRow = forTimeSheet && !quickScope && (formatValue?.role === "BUY_IN" || formatValue?.role === "BUY_OUT");
+  const blockCountLabel = seriesWording === "rounds" ? t.roundCountRow : t.seriesCountRow;
   // Recette iPhone du 29/11/2026 (Hermann : « Un exercice libre bird-dog, 12 répétitions, ajouté à un circuit Progression de 3 tours alternés : des répétitions identiques sont ajoutées, mais pas affichées dans la modale. Il manque le tableau des séries variables avec les trois valeurs avec un statut "à vérifier". ») : départ rapide (Progression, Renforcement, À l'échec…) en séries variables — la ligne Séries et
   // son tableau restent, comme dans les formats (`leanSeriesRow`), depuis la Composition seulement (`quickVariableTable` ; l'écran du
   // format porte son propre tableau, D-604). [Superset seul — remplacé le 29/11/2026.]
@@ -4652,6 +4657,18 @@ export function ExecutionParametersSheet({
                   <Row topSpace={alignedInline ? 2 : 0} label={t.mode} testID="execution-sheet-row-mode">
                     {modeControl}
                   </Row>
+                  {forTimeBlockCountRow ? (
+                    <>
+                      <Separator />
+                      <Row label={blockCountLabel} selected={isOpen(scalarSurface("count"))} testID="execution-sheet-row-block-count">
+                        {scalarField("count", {
+                          display: String(draft.count),
+                          accessibilityLabel: blockCountLabel,
+                          testID: "execution-sheet-block-count",
+                        })}
+                      </Row>
+                    </>
+                  ) : null}
                   {/* Recette du 30/11/2026 (constat G) : À l'échec — Nombre de séries sous Mode. */}
                   {quickFailureRows ? (
                     <>

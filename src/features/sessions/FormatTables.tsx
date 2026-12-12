@@ -286,8 +286,14 @@ export function tableCellOrder(model: FormatModelKey, movements: readonly ModelM
         if ((model !== "FOR_TIME" && !UNIT_CHOICE_AT_ADD.has(model)) || values.mode !== undefined) for (let column = 0; column < span; column += 1) push(cellKey("obj", row, column), 2 * column);
         if (charged(values)) for (let column = 0; column < span; column += 1) push(cellKey("load", row, column), 2 * column + 1);
         // D-681 (Hermann, 11/12/2026) : For time, Pause entre les séries Avec — pause de chaque tour après sa charge, sauf la dernière colonne.
-        if (model === "FOR_TIME" && values.pauseOn === true && values.mode !== undefined)
-          for (let column = 0; column < Math.min(span, count - 1); column += 1) push(cellKey("pause", row, column), 2 * column + 1.5);
+        // Recette du 12/12/2026 (r1112-fortime-pause-dernier-tour KO, Hermann : « Il y a bien une case de pause, mais elle est
+        // inaccessible, le focus ne s'y arrête pas ») : la pause du dernier tour, affichée pour un mouvement suivi d'un autre de son bloc
+        // (D-681 (19)), est parcourue elle aussi. [Jamais la dernière colonne — remplacé.]
+        if (model === "FOR_TIME" && values.pauseOn === true && values.mode !== undefined) {
+          const followedInBlock = movements.slice(row + 1).some((next) => movementRole(next) === movementRole(item));
+          const paused = followedInBlock ? span : Math.min(span, count - 1);
+          for (let column = 0; column < paused; column += 1) push(cellKey("pause", row, column), 2 * column + 1.5);
+        }
         return;
       }
       default:

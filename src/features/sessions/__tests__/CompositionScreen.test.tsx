@@ -1874,6 +1874,18 @@ describe("CompositionScreen — états de réhydratation en modification (T01-S1
     expect(mockPush).toHaveBeenCalledWith({ pathname: "/execution", params: { sessionId: "s-edit" } });
   });
 
+  // Recette du 12/12/2026 (Hermann, autres remarques, b : « alors que le bouton "Enregistrer" est gris, le bouton Démarrer est toujours
+  // bleu (mais inactif), il doit être gris aussi »).
+  it("modale : Enregistrer indisponible → Démarrer indisponible et gris ; disponible → bleu", () => {
+    const draft = savedDraft();
+    renderWithEditStatus("ready", { draft: { ...draft, exercises: [] }, hydratedBaseline: draft }, "s-edit", true);
+    expect(screen.getByTestId("composition-save-action").props.accessibilityState).toMatchObject({ disabled: true });
+    const start = screen.getByTestId("composition-start-action");
+    expect(start.props.accessibilityState).toMatchObject({ disabled: true });
+    expect(StyleSheet.flatten(start.props.style)).toMatchObject({ backgroundColor: colors.disabled });
+    expect(screen.getByTestId("composition-start-icon").findAll((node) => node.props.tintColor !== undefined)[0]?.props.tintColor).toBe(colors.disabled);
+  });
+
   const t = composition.editStates;
 
   it("shows a loading indicator (not the form) while the persisted session is being read", () => {

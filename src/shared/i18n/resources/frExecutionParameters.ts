@@ -87,6 +87,8 @@ export const executionParameters = {
     seriesPlural: "séries",
     // Recette iPhone du 26/11/2026 (après-midi, Hermann) : modale du Renforcement — ligne « Nombre de séries » (cadre 2).
     seriesCountRow: "Nombre de séries",
+    // Recette du 12/12/2026 (autres remarques, a) : For time, buy-in ou buy-out à plusieurs mouvements (D-681 (14)).
+    roundCountRow: "Nombre de tours",
     // D-632 (Hermann, 04/12/2026 ; Figma « Format Progression déplié, mouvement déployé — séries identiques » 13844:25132) : ligne
     // unique du tableau des séries identiques de la Progression.
     eachSeries: "Chaque série",

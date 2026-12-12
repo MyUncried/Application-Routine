@@ -79,10 +79,13 @@ export function AgendaPlayIcon({
   testID,
   shadowColor,
   size = AGENDA_ICON_SIZE,
+  disabled = false,
 }: {
   readonly pressed: boolean;
   readonly testID: string;
   readonly shadowColor?: string;
+  /** Recette du 12/12/2026 (Hermann : « le bouton Démarrer est toujours bleu (mais inactif), il doit être gris aussi ») : triangle gris. */
+  readonly disabled?: boolean;
   /** Diamètre du disque (28 par défaut). Figma `13203:26038` : 40 dans l'action finale de la Composition, triangle à l'échelle. */
   readonly size?: number;
 }) {
@@ -95,7 +98,7 @@ export function AgendaPlayIcon({
         style={[styles.disc, sized, pressed ? styles.playPressed : styles.playRaised, shadows ? { boxShadow: pressed ? shadows.pressed : shadows.raised } : null]}
         testID={`${testID}-disc${pressed ? "-pressed" : ""}`}
       >
-        <Image source={PLAY} style={sized ? { width: 10 * scale, height: 12 * scale, marginLeft: 2 * scale } : styles.play} tintColor={colors.primary} accessible={false} />
+        <Image source={PLAY} style={sized ? { width: 10 * scale, height: 12 * scale, marginLeft: 2 * scale } : styles.play} tintColor={disabled ? colors.disabled : colors.primary} accessible={false} />
       </View>
     </View>
   );

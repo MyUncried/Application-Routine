@@ -58,10 +58,27 @@ describe("For time — Durée refusée au dernier exercice de la boucle en Rép�
     expect(forTimeDurationRefused(draft, draft.structure, "bi")).toBe(false);
   });
 
-  it("seul membre du Circuit : refusée ; exercice For time hors Circuit : non concerné (buy-in seul à l'écran du Format, 15/11)", () => {
+  // Recette du 12/12/2026 (r1212-duree-refusee-sans-message KO, « Un seul mouvement : La durée n'est pas grisée »). [Exercice For time
+  // hors Circuit non concerné — remplacé.]
+  it("seul membre du Circuit : refusée ; For time ou AMRAP à un seul mouvement hors Circuit : refusée ; buy-in seul ou mouvement déjà en Durée : permise", () => {
     const single = circuitDraft([exercise("a", repetitionParameters(10, 3, 0))]);
     expect(forTimeDurationRefused(single, single.structure, "a")).toBe(true);
-    const alone: SessionDraft = { ...createEmptyDraft(), exercises: [exercise("x", repetitionParameters(21, 3, 0))], structure: { elements: [{ kind: "EXERCISE", exerciseId: "x" } as never], stopPoints: [] } };
-    expect(forTimeDurationRefused(alone, alone.structure, "x")).toBe(false);
+    const aloneDraft = (item: SessionDraftExercise): SessionDraft => ({ ...createEmptyDraft(), exercises: [item], structure: { elements: [{ kind: "EXERCISE", exerciseId: item.id } as never], stopPoints: [] } });
+    const alone = aloneDraft(exercise("x", repetitionParameters(21, 3, 0)));
+    expect(forTimeDurationRefused(alone, alone.structure, "x")).toBe(true);
+    const amrap = aloneDraft(exercise("y", repetitionParameters(10, 1, 0), undefined, { key: "AMRAP", settings: {} }));
+    expect(forTimeDurationRefused(amrap, amrap.structure, "y")).toBe(true);
+    const distance = aloneDraft(exercise("d", { ...repetitionParameters(400, 1, 0), mode: "DISTANCE" } as never));
+    expect(forTimeDurationRefused(distance, distance.structure, "d")).toBe(true);
+    const buyIn = aloneDraft(exercise("b", repetitionParameters(5, 1, 0), BUY_IN));
+    expect(forTimeDurationRefused(buyIn, buyIn.structure, "b")).toBe(false);
+    const timed = aloneDraft(exercise("t", durationParameters(30, 1, 0)));
+    expect(forTimeDurationRefused(timed, timed.structure, "t")).toBe(false);
+  });
+
+  it("recette du 12/12/2026 — boucle Durée + Distance : la Distance compte comme membre fixe ; Durée permise à l'exercice en Durée, refusée à la Distance", () => {
+    const draft = circuitDraft([exercise("planche", durationParameters(30, 3, 0)), exercise("course", { ...repetitionParameters(400, 3, 0), mode: "DISTANCE" } as never)]);
+    expect(forTimeDurationRefused(draft, draft.structure, "planche")).toBe(false);
+    expect(forTimeDurationRefused(draft, draft.structure, "course")).toBe(true);
   });
 });

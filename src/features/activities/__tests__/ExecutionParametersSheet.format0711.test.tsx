@@ -345,6 +345,36 @@ describe("Recette du 07/11/2026 (y-format-cadres) — lignes propres aux rôles 
     expect(query("execution-sheet-row-pause")).toBeNull();
   });
 
+  // Recette du 12/12/2026 (Hermann, autres remarques, a : « For Time, Buy In / Buy out : ajouter dans les paramètres du mouvement, sous
+  // Mode, une ligne "Nombre de séries / tours" »).
+  it.each<[CircuitRole, "series" | "rounds", string]>([
+    ["BUY_IN", "series", "Nombre de séries"],
+    ["BUY_OUT", "rounds", "Nombre de tours"],
+  ])("For time %s : ligne « Nombre de séries / tours » sous Mode (%s) ; absente en Tour", (role, wording, label) => {
+    const forTime = (current: CircuitRole) => ({
+      role: { current, admitted: ["BUY_IN", "TOUR", "BUY_OUT"] as CircuitRole[], available: ["BUY_IN", "TOUR", "BUY_OUT"] as CircuitRole[] },
+      inheritedCapText: f.noLimit,
+    });
+    render(
+      <TestSafeAreaProvider>
+        <ExecutionParametersSheet
+          parent={params({ series: { kind: "UNIFORM", count: 1, target: numberTarget(10), pauseSeconds: 0, loadKg: 0, workPhases: [] } } as never)}
+          profileSideRecoverySecondsDefault={0}
+          format={{ key: "FOR_TIME", settings: {}, onApply: jest.fn(), rows: ["role", "inheritedCap"], ...forTime(role) }}
+          seriesWording={wording}
+          onApply={jest.fn()}
+          onCancel={jest.fn()}
+        />
+      </TestSafeAreaProvider>,
+    );
+    const row = query("execution-sheet-row-block-count");
+    expect(row).not.toBeNull();
+    expect(row).toHaveTextContent(new RegExp(`${label}.*1`));
+    screen.unmount();
+    renderWithRecovery("FOR_TIME", ["role", "inheritedCap"], forTime("TOUR"));
+    expect(query("execution-sheet-row-block-count")).toBeNull();
+  });
+
   /*
    * Recette du 17/11/2026 (Hermann : « Temps de repos supprimés en For time : • Pause après chaque série. • Pause de changement de
    * côté. […] • Récupération après un exercice. […] Les valeurs déjà saisies sont ignorées, sans être effacées ni modifiées »).

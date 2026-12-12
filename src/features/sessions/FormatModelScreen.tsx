@@ -3373,13 +3373,23 @@ export function FormatModelScreen({ stage: initialStage, model: chosenModel, onC
       model === "DEATH_BY"
         ? (several ? movement.values.startIncrement : (answers.increment ?? movement.values.startIncrement)) == null
         : model === "AMRAP" && movementRole(movement) === "TOUR" && movement.values.max !== true && movement.values.increment == null;
-    const context =
+    const withIncrement =
       built !== undefined && incrementMissing && built.rows.includes("increment")
         ? (() => {
             const { incrementPerRound: _default, ...settings } = built.settings;
             return { ...built, settings, incrementRequired: true };
           })()
         : built;
+    // Recette du 12/12/2026 (r1212-duree-refusee-sans-message KO, « Un seul mouvement : La durée n'est pas grisée ») : mouvement seul
+    // du For time ou de l'AMRAP — produit en exercice seul, sans son Rôle ; la Durée refusée suit le Rôle de l'écran du format
+    // (`lastRepetitionsLocked` : refusée au mouvement de la boucle, permise au buy-in seul, recette du 15/11/2026).
+    const context =
+      withIncrement !== undefined && !several && (model === "FOR_TIME" || model === "AMRAP")
+        ? (() => {
+            const { durationRefused: _refused, ...rest } = withIncrement;
+            return lastRepetitionsLocked(model, movements, index) ? { ...rest, durationRefused: true } : rest;
+          })()
+        : withIncrement;
     const initialRecovery = exercise.postActivityRecoverySeconds ?? null;
     let recoverySeconds = initialRecovery;
     let applied: ExecutionParametersInput | null = null;
