@@ -177,6 +177,50 @@ export const programs = {
     cancel: "Annuler",
     validate: "Valider",
   },
+  /**
+   * Lot 3 (D-633, D-670, A07, P7) : phases de l'écran du programme. Libellés des choix : D-670 (textes de Hermann) ; noms par
+   * défaut, raisons et messages : choix du lot 3 (C19, C21).
+   */
+  phases: {
+    noPhase: "Sans phase",
+    addAccessibility: "Ajouter des phases",
+    defaultName: "Phase {n}",
+    name: "Nom",
+    nameAccessibility: "Nom de la phase",
+    duration: "Durée",
+    durationAccessibility: "Durée de la phase, {value}",
+    periodsOne: "1 période de {days} jours",
+    periodsMany: "{count} périodes de {days} jours",
+    periodsUnit: "× {days} jours",
+    delete: "Supprimer la phase",
+    terminate: "Terminer la phase",
+    lengthenTitle: "Allonger « {name} »",
+    shortenTitle: "Raccourcir « {name} »",
+    pushProgram: "Repousser le programme",
+    reduceNext: "Réduire la phase suivante",
+    advanceEnd: "Avancer la fin du programme",
+    extendNext: "Allonger la phase suivante",
+    cancel: "Annuler",
+    terminateTitle: "Terminer « {name} » ?",
+    terminateTonight: "La phase se termine ce soir ; la suivante commence demain.",
+    terminateWeek: "La phase se termine à la fin de la semaine.",
+    draftTitle: "Modifications non enregistrées",
+    draftMessage: "Enregistrez ou annulez les modifications avant de terminer la phase.",
+    draftSave: "Enregistrer",
+    draftDiscard: "Annuler les modifications",
+    back: "Retour",
+    overflowOne: "Les phases dépassent la fin du programme de 1 jour : prolongez le programme ou réduisez une phase.",
+    overflowMany: "Les phases dépassent la fin du programme de {count} jours : prolongez le programme ou réduisez une phase.",
+    reasons: {
+      fixedEnd: "La date de fin est fixe : elle ne peut pas être déplacée.",
+      nextTooShort: "La phase suivante doit garder au moins une période.",
+      belowConsumed: "La phase ne peut pas être plus courte que la partie déjà passée.",
+      tooShort: "Le programme doit durer au moins deux périodes pour être découpé en phases.",
+      previousSingle: "La dernière phase n’a qu’une période : allongez-la pour en ajouter une.",
+      pastOrCurrent: "Une phase passée ou en cours ne se supprime pas.",
+      invalid: "Cette modification n’est pas possible.",
+    },
+  },
   /** D-543 (Hermann, 23/11/2026 ; DSF Programmes § 1) : période d'un programme. */
   period: {
     /** Le mot « au » / « pendant » est une valeur modifiable qui bascule d'un toucher (lot 5, 23/11/2026, y4 ; [menu — remplacé]). */
