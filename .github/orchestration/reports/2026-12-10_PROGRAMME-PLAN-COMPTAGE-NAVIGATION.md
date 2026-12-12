@@ -82,3 +82,9 @@ Communiqués dans le compte rendu de livraison.
 - Précision du 12/12/2026 (Hermann) : Premier repos avant la cadence ; « Tous les » renommé « Récurrence » (valeur « Tous les 10 jours »). PROG 13d, D-690, CE-PROG-02-C.
 - Précisions du 12/12/2026 (Hermann) : « Tous les » écrit avant la valeur de Récurrence ; explication grise sous Placement. PROG 13d, D-690, CE-PROG-02-C.
 - Précision du 12/12/2026 (Hermann) : sur l'écran du programme, la phrase de réglage ne change pas, sans la conséquence du repos. Figma : conséquence retirée de PROG 17 à 21 (contenu remonté d'une ligne), phrase de PROG 13d sans « à partir du » ; D-690, D-633 (annotation) et CE-PROG-02-C.
+
+## Complément du 12/12/2026 — phase unique (D-691)
+
+- Question de la session de développement (afficher et rendre réelle une phase sans découpage) ; recommandation validée par Hermann.
+- Figma : PROG 16 renommé « Programme à phase unique » ; le cadre « Sans phase » devient le cadre de la phase unique (nom et durée) sur PROG 13, 13b, 13c, 13d et 16.
+- Documentation : registre D-691 et annotations (D-633 phases, D-669 A10, D-690) ; CE-PROG-02-C ; calendrier du programme (M1, M4) ; chapitre 10. Classe B. Aucun test applicable.

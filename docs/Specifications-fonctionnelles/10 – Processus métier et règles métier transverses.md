@@ -2855,6 +2855,8 @@ D-674 : un jour de repos ne reçoit aucune séance générée (créneau supprim�
 
 D-690 : la structure (périodes, repos) se règle dans un sélecteur unique ouvert depuis la phrase de réglage ; la date du premier repos est choisie par l'utilisateur (par défaut fin du premier intervalle) et les repos sont calés sur elle, un changement de début ne les déplace pas ; une date de dernier repos facultative (par défaut fin du programme) arrête la série.
 
+D-691 : un programme a toujours au moins une phase ; sans découpage, une phase unique couvre le programme (nom propre facultatif, sinon nom du programme) ; le premier « + » la coupe, la suppression à deux phases y revient ; « À la transition de phase » n'est proposé qu'à partir de deux phases.
+
 D-635 : bornage strict ; contrôles au rattachement, à la modification des bornes de la routine ou du programme, bornes liées suivies, de la fréquence et de la composition ; ni suppression ni fusion automatiques en cas de recouvrement ; recalcul des seules occurrences futures et rappels.
 
 D-668 : nature « À la transition de phase » : un passage de palier à chaque transition vers la prochaine phase d'exécution (reprise après repos exclue, D-629/D-630) ; un palier aux valeurs identiques permet de franchir une transition sans changement ; une fois le dernier palier atteint, plus aucun passage jusqu'à la fin de la routine.

@@ -6514,8 +6514,8 @@ D-668 : dans la matrice « Paliers », le choix « À la transition de phase » 
 - **Suivi de la douleur** : ligne pleine largeur avec interrupteur ; consentement (PROG 13b) inchangé.
 - **États** :
   - *Création, état vide* (PROG 13, 12848:47314) : nom vide, phrase et période par défaut, « Sans phase », plan vide avec « Ajoute une routine ou planifie une séance avec + ». Les dates et durées dessinées sont illustratives, pas des valeurs initiales.
-  - *Sans phase* (PROG 16, 14232:25861) : cadre « Sans phase » pleine largeur avec « + ».
-  - *Avec phases* (PROG 17, 14068:26247) : premier ajout = deux phases ; ajouts suivants à la fin ; suppression à deux = « Sans phase ».
+  - *Sans phase* (PROG 16, 14232:25861) : cadre « Sans phase » pleine largeur avec « + ». [Remplacé le 12/12/2026 par D-691 : *Phase unique* (PROG 16 Programme à phase unique) : cadre pleine largeur au style des phases, nom (celui du programme tant que la phase n'est pas nommée) et durée, avec « + » ; toucher ouvre la carte Nom, Durée (lecture seule), Volume, sans Supprimer ni Terminer.]
+  - *Avec phases* (PROG 17, 14068:26247) : premier ajout = deux phases ; ajouts suivants à la fin ; suppression à deux = « Sans phase ». [Remplacé le 12/12/2026 par D-691 : premier ajout = coupure de la phase unique, qui garde son nom et la moitié supérieure ; suppression à deux = phase unique couvrant le programme, qui garde son nom.]
   - *Phase sélectionnée* : carte Nom, Durée (nombre de périodes), Volume (prévu ; réalisé / prévu une fois commencée), « Supprimer la phase » (à l'enregistrement) ou « Terminer la phase » (phase en cours, confirmation courte).
   - *Routine sélectionnée* (PROG 18, 14171:25857) : carte en lecture seule, sections planification et paliers, chacune avec « Modifier › ». La planification se résume par des dates comprises dans le programme, jamais par une transition de phase.
   - *Programme en cours* : frise au jour (PROG 19, 14207:25691), frise à la semaine (PROG 20, 14227:25776), calendrier mensuel (PROG 21, 14259:25942) ; marques de séance aux couleurs de l'Agenda ; jour courant teinté.
