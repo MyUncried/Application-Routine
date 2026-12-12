@@ -1,3 +1,4 @@
+import * as Haptics from "expo-haptics";
 import { Fragment, memo, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { Animated, Pressable, ScrollView, StyleSheet, Text, View, type LayoutChangeEvent, type NativeScrollEvent, type NativeSyntheticEvent } from "react-native";
 import { Gesture, GestureDetector } from "react-native-gesture-handler";
@@ -10,7 +11,7 @@ import { strings } from "@/shared/i18n";
 import { appLocaleTag } from "@/shared/i18n/locale";
 import { colors, spacing, type } from "@/shared/ui/tokens";
 
-import { DAY_COLUMNS, dayStripLength, estimateTextWidth, firstProgramIndex, MONTH_LABEL_OFFSET, monthLabels, phaseFrames, restRuns, rightEdgeTrack, stickyTrack, stripBoundaries, visibleCenterTrack } from "./dayStripLayout";
+import { DAY_COLUMNS, dayStripLength, estimateTextWidth, firstProgramIndex, MONTH_LABEL_OFFSET, monthLabels, phaseFrames, restRuns, rightEdgeTrack, stickyTrack, stripBoundaries, visibleCenterTrack, WeekScrollTracker } from "./dayStripLayout";
 import type { PhaseItem } from "./ProgramPhases";
 import { monthWeeks, weekCell, windowLast, type DurationNature, type PlanMark, type PlanMarkState, type PlanWindow, type ProgramPlanModel, type WeekTone } from "./programPlanModel";
 
@@ -201,6 +202,15 @@ export function ProgramPlan(props: ProgramPlanProps) {
   const [live, setLive] = useState<{ readonly base: LocalDate; readonly first: LocalDate } | null>(null);
   const shown = window.view === "DAY" && live !== null && live.base === window.first ? { ...window, first: live.first } : window;
   const onLiveFirst = (first: LocalDate) => setLive({ base: window.first, first });
+  // Nouvelle plage (arrêt du défilement, flèches) : le titre suit de nouveau la plage du plan.
+  const shift = (direction: -1 | 1) => {
+    setLive(null);
+    onShift(direction);
+  };
+  const scrollWindow = (first: LocalDate) => {
+    setLive(null);
+    props.onScrollWindow?.(first);
+  };
   const onLayout = (event: LayoutChangeEvent) => {
     const measured = Math.round(event.nativeEvent.layout.width);
     if (measured > 0 && measured !== width) setWidth(measured);
@@ -222,8 +232,8 @@ export function ProgramPlan(props: ProgramPlanProps) {
           {planTitle(shown, model.end, model.today)}
         </Text>
         <View style={styles.arrows}>
-          <Arrow direction={-1} enabled={props.canPrevious} onPress={() => onShift(-1)} />
-          <Arrow direction={1} enabled={props.canNext} onPress={() => onShift(1)} />
+          <Arrow direction={-1} enabled={props.canPrevious} onPress={() => shift(-1)} />
+          <Arrow direction={1} enabled={props.canNext} onPress={() => shift(1)} />
         </View>
         <ViewControl view={window.view} onChange={props.onChangeView} />
       </View>
@@ -239,7 +249,7 @@ export function ProgramPlan(props: ProgramPlanProps) {
       {window.view === "DAY" ? (
         // Frise au jour : défilement natif continu (pas de glissement par saut).
         <View onLayout={onLayout} collapsable={false}>
-          <DayStrip {...props} width={width} onLiveFirst={onLiveFirst} />
+          <DayStrip {...props} width={width} onLiveFirst={onLiveFirst} onScrollWindow={scrollWindow} />
         </View>
       ) : (
         <GestureDetector gesture={swipe}>
@@ -597,35 +607,36 @@ function DayStrip({ model, window, width, selectedRoutineId, onSelectRoutine, da
   const target = daysBetween(model.start, window.first) * dayWidth;
   const [scrollX] = useState(() => new Animated.Value(target));
   const scrollRef = useRef<ScrollView>(null);
-  const offset = useRef(target);
-  const liveWeek = useRef(Math.round(target / week));
+  // Position, semaine courante et geste de l'utilisateur en cours (seul à donner le retour haptique, pas les flèches ni la mesure).
+  const [tracker] = useState(() => new WeekScrollTracker(target, week));
+  const lastWeek = Math.round((columns - DAY_COLUMNS) / 7);
+  useEffect(() => {
+    tracker.configure(week, lastWeek, (index, touching) => {
+      // Hermann, 13/12/2026 : « Avec un retour haptique à chaque semaine passée. » (même retour que les roulettes).
+      if (touching) Haptics.selectionAsync().catch(() => undefined);
+      onLiveFirst(addDays(model.start, index * 7));
+    });
+  }, [tracker, week, lastWeek, model.start, onLiveFirst]);
   const shownWidth = useRef(width);
   // Plage choisie ailleurs (flèches, changement de vue) : défilement en douceur jusqu'à elle ; largeur mesurée : sans animation.
   useEffect(() => {
     const animated = shownWidth.current === width;
     shownWidth.current = width;
-    if (Math.abs(offset.current - target) < 1) return;
-    offset.current = target;
+    if (Math.abs(tracker.offset - target) < 1) return;
     scrollRef.current?.scrollTo({ x: target, y: 0, animated });
-  }, [target, width]);
+  }, [tracker, target, width]);
   // Défilement suivi sur le fil natif (libellés collants, noms des phases) ; titre mis à jour à chaque semaine franchie.
-  const onScroll = useMemo(() => Animated.event([{ nativeEvent: { contentOffset: { x: scrollX } } }], { useNativeDriver: true }), [scrollX]);
-  const lastWeek = Math.round((columns - DAY_COLUMNS) / 7);
-  useEffect(() => {
-    const id = scrollX.addListener(({ value }) => {
-      offset.current = value;
-      const index = Math.max(0, Math.min(lastWeek, Math.round(value / week)));
-      if (index !== liveWeek.current) {
-        liveWeek.current = index;
-        onLiveFirst(addDays(model.start, index * 7));
-      }
-    });
-    return () => scrollX.removeListener(id);
-  }, [scrollX, lastWeek, week, model.start, onLiveFirst]);
+  const onScroll = useMemo(
+    () =>
+      Animated.event([{ nativeEvent: { contentOffset: { x: scrollX } } }], {
+        useNativeDriver: true,
+        listener: (event: NativeSyntheticEvent<NativeScrollEvent>) => tracker.move(event.nativeEvent.contentOffset.x),
+      }),
+    [scrollX, tracker],
+  );
   // Fin du défilement (après l'élan) : la plage visible devient la plage du plan (titre, flèches).
   const settle = (event: NativeSyntheticEvent<NativeScrollEvent>) => {
-    offset.current = event.nativeEvent.contentOffset.x;
-    const first = addDays(model.start, Math.max(0, Math.min(lastWeek, Math.round(offset.current / week))) * 7);
+    const first = addDays(model.start, tracker.settle(event.nativeEvent.contentOffset.x) * 7);
     if (first !== window.first) onScrollWindow?.(first);
   };
   return (
@@ -637,6 +648,12 @@ function DayStrip({ model, window, width, selectedRoutineId, onSelectRoutine, da
         contentOffset={{ x: target, y: 0 }}
         scrollEnabled={columns > DAY_COLUMNS}
         snapToInterval={week}
+        // Hermann, 13/12/2026 : « se déplacer de plus d'une semaine à la fois, si mon mouvement de glisser est plus rapide ou ample » :
+        // l'arrêt est la semaine la plus proche du point où l'élan mène (plusieurs semaines si le geste est rapide ou ample).
+        disableIntervalMomentum={false}
+        onScrollBeginDrag={() => {
+          tracker.begin();
+        }}
         decelerationRate="normal"
         directionalLockEnabled
         scrollEventThrottle={16}

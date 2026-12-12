@@ -180,3 +180,55 @@ export function stickyTrack(start: number, travel: number): Track {
 export function rightEdgeTrack(x: number, w: number, view: number): Track {
   return { inputRange: increasing([x - view, x + w - view]), outputRange: [-w, 0] };
 }
+
+/**
+ * Suivi du défilement de la frise au jour, semaine par semaine (Hermann, 13/12/2026 : « se déplacer de plus d'une semaine à la fois,
+ * si mon mouvement de glisser est plus rapide ou ample. Avec un retour haptique à chaque semaine passée. »). Chaque semaine franchie
+ * est signalée une fois (plusieurs semaines franchies entre deux positions : un signal par semaine) ; `touching` indique un geste de
+ * l'utilisateur (glisser puis élan), seul à donner le retour haptique.
+ */
+export class WeekScrollTracker {
+  touching = false;
+  offset: number;
+  private week: number;
+  private lastWeek = 0;
+  private index: number;
+  private onWeek: (index: number, touching: boolean) => void = () => undefined;
+
+  constructor(offset: number, week: number) {
+    this.offset = offset;
+    this.week = week;
+    this.index = Math.round(offset / week);
+  }
+
+  configure(week: number, lastWeek: number, onWeek: (index: number, touching: boolean) => void): void {
+    this.week = week;
+    this.lastWeek = lastWeek;
+    this.onWeek = onWeek;
+  }
+
+  weekAt(offset: number): number {
+    return Math.max(0, Math.min(this.lastWeek, Math.round(offset / this.week)));
+  }
+
+  /** Début d'un glisser de l'utilisateur. */
+  begin(): void {
+    this.touching = true;
+  }
+
+  /** Arrêt (fin de l'élan, ou du glisser sans élan) : semaine d'arrêt. */
+  settle(offset: number): number {
+    this.touching = false;
+    this.move(offset);
+    return this.weekAt(offset);
+  }
+
+  move(offset: number): void {
+    this.offset = offset;
+    const index = this.weekAt(offset);
+    while (index !== this.index) {
+      this.index += index > this.index ? 1 : -1;
+      this.onWeek(this.index, this.touching);
+    }
+  }
+}

@@ -97,6 +97,14 @@ Sources : Figma `G6RY5Ebhgwb4AHIOYDwwvg`, page Prototype MVP, **PROG 19b « Prog
 - Synchronisation : A — « flèches et glissement horizontal » (spec du lot 4, S3 ; D-633) conservés, sans pas imposé ; rendu du mouvement : D. Aucun document à modifier.
 - Point ouvert (non bloquant) F-3 : lignes des routines absentes de la plage affichée (vides). Recommandation : garder (hauteur stable).
 
+## Recette du 13/12/2026 — plusieurs semaines et retour haptique
+
+- Hermann : « Et de pouvoir se déplacer de plus d'une semaine à la fois, si mon mouvement de glisser est plus rapide ou ample. Avec un retour haptique à chaque semaine passée. »
+- Plusieurs semaines à la fois : l'arrêt est la semaine la plus proche du point où mène l'élan (`snapToInterval`, `disableIntervalMomentum={false}`, ralenti normal) ; un geste ample déplace d'autant de semaines que le doigt parcourt.
+- Retour haptique à chaque semaine franchie (`Haptics.selectionAsync`, le même tic que les roulettes), un par semaine même si l'élan en franchit plusieurs entre deux positions ; seulement pendant le geste de l'utilisateur (glisser puis élan), pas au défilement des flèches. Suivi isolé dans `WeekScrollTracker` (`dayStripLayout.ts`).
+- Correction au passage : le titre suivait encore l'ancienne plage après « ‹ » lorsque la plage revenait à une semaine déjà vue ; il est réinitialisé à chaque nouvelle plage.
+- Synchronisation : D (comportement du geste, sans règle métier) ; aucun document à modifier.
+
 ## À CLARIFIER
 
 Aucun.

@@ -38,6 +38,7 @@ const mockNavigate = jest.fn();
 const focusEffects: (() => (() => void) | void)[] = [];
 // Tiroir des options du repos (`DrawerReveal`) : mouvement réduit, sans mesure ni animation à attendre dans les tests.
 jest.mock("@/shared/ui/useReduceMotion", () => ({ useReduceMotion: () => true }));
+jest.mock("expo-haptics", () => ({ selectionAsync: jest.fn(async () => undefined) }));
 
 jest.mock("expo-router", () => {
   const actual = jest.requireActual("expo-router") as object;
@@ -1280,6 +1281,12 @@ describe("Lot 4 — plan du programme (D-633, D-672)", () => {
     const week = (7 * 354) / 42;
     const scroll = screen.getByTestId("program-plan-day-scroll");
     expect(scroll.props.snapToInterval).toBeCloseTo(week);
+    // Retour haptique à chaque semaine franchie pendant le geste (Hermann, 13/12/2026), y compris plusieurs semaines d'un coup.
+    const haptics = jest.requireMock<{ selectionAsync: jest.Mock }>("expo-haptics").selectionAsync;
+    haptics.mockClear();
+    fireEvent(scroll, "scrollBeginDrag", { nativeEvent: { contentOffset: { x: 0, y: 0 } } });
+    for (const x of [0.4, 1, 1.6, 2, 3]) fireEvent(scroll, "scroll", { nativeEvent: { contentOffset: { x: x * week, y: 0 } } });
+    expect(haptics).toHaveBeenCalledTimes(3);
     fireEvent(scroll, "momentumScrollEnd", { nativeEvent: { contentOffset: { x: week, y: 0 } } });
     expect(title()).toBe("22 sept. – 2 nov.");
     // Geste lent, sans élan : arrêt à la fin du glisser.

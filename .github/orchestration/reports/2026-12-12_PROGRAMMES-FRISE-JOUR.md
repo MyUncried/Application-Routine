@@ -161,6 +161,16 @@ Départ : `c231837d4`. Nœud Figma lu avant de coder (contexte de design et capt
 - iPhone : glisser lentement (la frise suit le doigt, s'arrête sur une semaine) ; lancer (élan puis ralenti, arrêt doux sur un début de semaine) ; titre qui change pendant le défilement ; flèches qui font défiler en douceur ; nom de phase, nom du mois et titre de routine lisibles quand ils sont coupés par le bord ; aucun saut de hauteur.
 - Point ouvert F-3 (non bloquant) : lignes vides pour les routines hors de la plage affichée.
 
+### Recette — plusieurs semaines et retour haptique (Hermann, 13/12/2026)
+
+- Demande : « Et de pouvoir se déplacer de plus d'une semaine à la fois, si mon mouvement de glisser est plus rapide ou ample. Avec un retour haptique à chaque semaine passée. »
+- Plusieurs semaines à la fois : l'arrêt est la semaine la plus proche du point où mène l'élan (`snapToInterval`, `disableIntervalMomentum={false}`, ralenti normal) ; un geste ample déplace d'autant de semaines que le doigt parcourt.
+- Retour haptique à chaque semaine franchie (`Haptics.selectionAsync`, le même tic que les roulettes), un par semaine même si l'élan en franchit plusieurs entre deux positions ; seulement pendant le geste de l'utilisateur (glisser puis élan), pas au défilement des flèches. Suivi isolé dans `WeekScrollTracker` (`dayStripLayout.ts`).
+- Correction au passage : le titre suivait encore l'ancienne plage après « ‹ » lorsque la plage revenait à une semaine déjà vue ; il est réinitialisé à chaque nouvelle plage.
+- Tests : `dayStrip.frise-jour.test.tsx` (une semaine franchie = un signal, plusieurs d'un coup, borne, haptique pendant le geste seulement) ; `ProgramScreens.test.tsx` (trois tics pour trois semaines franchies pendant le glisser, titre après « ‹ »). `npx jest -w 2 src/features/programs src/features/planning src/domain src/shared/i18n` : 196 suites passées, 1 ignorée ; 3 277 tests passés, 4 ignorés ; tsc et eslint sans erreur.
+- Synchronisation : D ; aucun document à modifier.
+- iPhone : lancer rapide ou glisser ample (plusieurs semaines, arrêt doux sur une semaine) ; un tic par semaine passée, aucun tic avec les flèches.
+
 ### Commit final et état Git
 
 Commit de correction sur `programmes/frise-jour-20261212` (code, tests, spec, patch et ce rapport) ; hash et état Git communiqués dans le message de livraison. Pas de PR, pas de fusion.

@@ -6,7 +6,7 @@ import { GestureHandlerRootView } from "react-native-gesture-handler";
 import { addDays } from "@/domain/planning/Routine";
 import { computeProgramCalendar } from "@/domain/programs/programCalendar";
 import type { CalendarSetting, CalendarVersion, RestSetting } from "@/domain/programs/ProgramStructure";
-import { DAY_COLUMNS, monthLabels, phaseFrames, stripBoundaries } from "@/features/programs/dayStripLayout";
+import { DAY_COLUMNS, monthLabels, phaseFrames, stripBoundaries, WeekScrollTracker } from "@/features/programs/dayStripLayout";
 import { ProgramPlan } from "@/features/programs/ProgramPlan";
 import { buildProgramPlan, type ProgramPlanModel } from "@/features/programs/programPlanModel";
 
@@ -222,5 +222,26 @@ describe("rendu : cadres dans le tableau", () => {
     expect(screen.getByTestId("program-plan-month-2026-09-15")).toHaveTextContent("septembre");
     expect(screen.getByTestId("program-plan-month-2026-10-01")).toHaveTextContent("octobre");
     expect(screen.getByTestId("program-plan-day-label-2026-09-24")).toHaveTextContent("24");
+  });
+});
+
+describe("défilement : semaines franchies (Hermann, 13/12/2026)", () => {
+  it("un signal par semaine franchie, plusieurs d'un coup si le geste est rapide ou ample ; haptique pendant le geste seulement", () => {
+    const tracker = new WeekScrollTracker(0, 10);
+    const ticks: [number, boolean][] = [];
+    tracker.configure(10, 6, (index, touching) => ticks.push([index, touching]));
+    tracker.begin();
+    tracker.move(4);
+    tracker.move(24); // élan : deux semaines franchies entre deux positions
+    expect(ticks).toEqual([
+      [1, true],
+      [2, true],
+    ]);
+    expect(tracker.settle(31)).toBe(3);
+    expect(ticks.at(-1)).toEqual([3, false]);
+    tracker.move(200); // borne : dernière semaine
+    expect(ticks.at(-1)).toEqual([6, false]);
+    tracker.move(0);
+    expect(ticks.slice(-6).map(([index]) => index)).toEqual([5, 4, 3, 2, 1, 0]);
   });
 });
