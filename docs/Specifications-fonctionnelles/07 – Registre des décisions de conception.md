@@ -3664,7 +3664,7 @@ Décisions de Hermann du 10/12/2026 : « Je suis ok avec toutes les recommandati
 **Dates et calendrier**
 
 - **A01 — Fin du programme** : la date de fin reste recalculable (Durée et Fin liées, D-633). Une échéance ferme doit être identifiée explicitement ; elle n'est jamais reportée silencieusement. Un dépassement est signalé (D-633). Le moyen de marquer une échéance ferme reste à concevoir, sans nouveau contrôle déduit des maquettes.
-- **A02 — Premier repos** : le premier repos commence à la fin du premier intervalle compté depuis le début du programme. Exemple : repos de 2 jours tous les 10 jours, programme commençant le 15/09 ; repos les 23 et 24/09, puis tous les 10 jours. La durée du repos est strictement inférieure à sa cadence. Le calcul s'arrête à la fin utile du programme.
+- **A02 — Premier repos** : [Précisé le 12/12/2026 par D-690 : valeur par défaut de la date du premier repos, choisie par l'utilisateur ; les repos sont calés sur cette date.] le premier repos commence à la fin du premier intervalle compté depuis le début du programme. Exemple : repos de 2 jours tous les 10 jours, programme commençant le 15/09 ; repos les 23 et 24/09, puis tous les 10 jours. La durée du repos est strictement inférieure à sa cadence. Le calcul s'arrête à la fin utile du programme.
 - **A03 — Repos inséré** : il se place à sa date de récurrence. Une règle explicite garantit l'alignement des phases et des périodes calendaires ; elle est à spécifier avec les exemples de la revue (C07). La règle du multiple de 7 jours en calendaire (D-632) est inchangée.
 - **A05 — Ajout de phase impossible** : si le programme est trop court pour créer deux phases de durée positive, l'ajout est désactivé avec une invitation à allonger le programme. Aucune phase de durée nulle.
 - **A06 — Calendaire, début en milieu de semaine** : le début reste libre ; la première période est partielle, comme la fraction finale. Aucun jour d'attente ni de repos n'est inventé.
@@ -3794,4 +3794,15 @@ Décision de Hermann du 11/12/2026 : « concernant la gestion des jours de repos
 - **Comptage** : une séance faite un jour de repos compte comme les autres, dans « réalisées / prévues » (D-672) et pour le passage de palier « après N » (A09) ; elle porte sa marque dans le plan.
 
 Remplace en partie, pour ces séances : « aucune séance pendant un repos » (D-633, D-672), « les compteurs de séances ne progressent pas pendant un repos » (D-669 A04), « jour sans occurrence » (D-630, calendrier du programme). Classe B, cible de conception. Pas de modification du code ni de Figma.
+
+### D-690 — Structure du programme : sélecteur unique et date du premier repos
+
+Décision de Hermann du 12/12/2026 : « Il faut je pense le même principe de modale pour gérer la structure du programme. À noter qu'il faut pouvoir définir la première date de repos dans le cas d'une récurrence, comme pour la planification. » Proposition détaillée validée (« Validé »). Maquette : PROG 13d (14489:1425).
+
+- **Sélecteur de structure** : même principe que le sélecteur de période (D-673). La phrase de réglage reste affichée comme résumé ; la toucher ouvre sous elle une carte unique. Lignes : Périodes (Glissantes | Calendaires ; longueur en roues en glissant, 7 jours en calendaire) ; Repos (interrupteur) ; si activé : Durée du repos et Tous les (roues nombre ; jours | semaines), Premier repos (calendrier), Placement (Intégrés aux périodes | Insérés entre les périodes, avec la conséquence ; Insérés grisé en calendaire si la durée n'est pas un multiple de 7 jours, D-632). La ligne touchée se déploie ; fermeture comme D-673 (aucune fermeture n'annule). La phrase mentionne la date : « … tous les 10 jours à partir du 26 sept., … ».
+- **Phases** : hors du sélecteur ; elles restent réglées dans le plan (cadre « Sans phase », « + », carte de phase).
+- **Date du premier repos** : choisie par l'utilisateur. Par défaut : fin du premier intervalle compté depuis le début (règle de D-669 A02). Contrainte : comprise dans le programme. Les repos suivants se placent tous les c jours à partir de cette date.
+- **Repère des repos** : les repos sont calés sur la date du premier repos, non plus sur le début du programme. Changer la date de début ne déplace pas les repos ; si le nouveau début tombe après le premier repos, la série garde son rythme et le premier repos devient le premier de la série postérieur au début. Les phases et la fin suivent le début.
+
+Remplace en partie : D-669 A02 (« le premier repos commence à la fin du premier intervalle » devient la valeur par défaut) ; la règle commune de placement des repos du calendrier du programme ; l'arbitrage Q3-1 du 11/12/2026 pour les repos seulement (plan de développement, branche `plan/programmes-paliers-20261210-v2`, non modifié ici). Classe B, cible de conception. Pas de modification du code.
 

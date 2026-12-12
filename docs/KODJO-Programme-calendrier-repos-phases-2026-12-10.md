@@ -21,7 +21,7 @@ Aucune règle de ce document ne modifie le comportement livré.
 
 ## 2. Placement des repos
 
-**Règle commune (actée, D-630, D-633, D-669 A02).** Les repos se placent sur le calendrier, comptés depuis le début du programme. Le k-ième repos occupe les r **derniers jours** du k-ième intervalle de c jours, c'est-à-dire les jours S + k·c − r à S + k·c − 1. Le premier repos se trouve donc à la fin du premier intervalle. La position des repos est la même en intégré et en inséré : seule la fin du programme diffère.
+**Règle commune (actée, D-630, D-633, D-669 A02).** [Précisé le 12/12/2026 par D-690 : la date du premier repos F est choisie par l'utilisateur, par défaut S + c − r ; le k-ième repos (k ≥ 0) occupe les jours F + k·c à F + k·c + r − 1 ; les repos sont calés sur F, un changement de début ne les déplace pas.] Les repos se placent sur le calendrier, comptés depuis le début du programme. Le k-ième repos occupe les r **derniers jours** du k-ième intervalle de c jours, c'est-à-dire les jours S + k·c − r à S + k·c − 1. Le premier repos se trouve donc à la fin du premier intervalle. La position des repos est la même en intégré et en inséré : seule la fin du programme diffère.
 
 **Intégré (actée).** Le calcul s'arrête à E. Un repos qui commence avant E et la dépasse est tronqué à E. Ce dernier point est **proposé (P2)**.
 

@@ -67,3 +67,11 @@ Communiqués dans le compte rendu de livraison.
 
 - Règles A et B de Hermann et précisions 1 à 3 : registre D-674 ; annotations D-669 A04, D-672, calendrier du programme ; chapitre 10 ; contrat CE-PROG-02-C. Aucun test applicable.
 - Précisions validées par Hermann (« ok sur les deux ») : repos inséré, toute la suite est décalée de la durée du repos et la fin du programme recule (perte du jour de semaine acceptée en mode glissant) ; « + Planifier une séance », séance du jour choisi manuelle (B3), répétitions générées (A). Registre D-674 et chapitre 10. Classe B. Aucun test applicable.
+
+## Complément du 12/12/2026 — structure du programme (D-690)
+
+- Demande de Hermann : sélecteur unique pour la structure et date du premier repos choisie ; proposition validée (« Validé »).
+- Figma : écran PROG 13d (14489:1425), copie de PROG 13c ; carte « Structure du programme » (Périodes, Repos, Durée du repos, Tous les, Premier repos avec calendrier, Placement) ; phrase de réglage en résumé.
+- Documentation : registre D-690 et annotation D-669 A02 ; calendrier du programme (règle commune) ; contrat CE-PROG-02-C ; chapitre 10. Classe B.
+- Hors périmètre : le plan de développement (arbitrage Q3-1 pour les repos) est sur une autre branche ; correction à transmettre à la session qui le tient. Aucun test applicable.
+

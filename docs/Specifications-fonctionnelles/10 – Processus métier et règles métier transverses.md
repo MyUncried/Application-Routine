@@ -2853,6 +2853,8 @@ D-672 : le plan du programme compte en séances ; « réalisées » = séances c
 
 D-674 : un jour de repos ne reçoit aucune séance générée (créneau supprimé si le repos est intégré ; s'il est inséré, toute la suite est décalée de la durée du repos, dans le même ordre, et la fin du programme recule d'autant), y compris après modification globale d'une routine ou ajout d'un repos ; une séance créée ou modifiée à la main peut y être placée et y reste (pour « + Planifier une séance », la séance du jour choisi ; ses répétitions suivent la règle des séances générées) ; elle compte comme les autres.
 
+D-690 : la structure (périodes, repos) se règle dans un sélecteur unique ouvert depuis la phrase de réglage ; la date du premier repos est choisie par l'utilisateur (par défaut fin du premier intervalle) et les repos sont calés sur elle, un changement de début ne les déplace pas.
+
 D-635 : bornage strict ; contrôles au rattachement, à la modification des bornes de la routine ou du programme, bornes liées suivies, de la fréquence et de la composition ; ni suppression ni fusion automatiques en cas de recouvrement ; recalcul des seules occurrences futures et rappels.
 
 D-668 : nature « À la transition de phase » : un passage de palier à chaque transition vers la prochaine phase d'exécution (reprise après repos exclue, D-629/D-630) ; un palier aux valeurs identiques permet de franchir une transition sans changement ; une fois le dernier palier atteint, plus aucun passage jusqu'à la fin de la routine.
