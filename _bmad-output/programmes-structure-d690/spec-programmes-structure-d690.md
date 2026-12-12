@@ -54,6 +54,35 @@ Le plan directeur (PR #475, Q3-1, T1 « ancrage par version ») est annoté : po
 - **S2 — Migration 053** et dépôt. Tests : version avec repos sans F, sans repos, déjà migrée ; chaîne depuis 52.
 - **S3 — Écran** : `PlanningPopover` centré ; carte de période centrée, lignes de 44 ; phrase sans conséquence, toucher : sélecteur ; `ProgramStructureCard` (lignes, tiroirs `PeriodDrawer`, roues, segmentés, calendriers, interrupteur, explications) ; « Enregistrer » figé pendant la carte (recette R5). Tests d'écran.
 
+## Complément — une phase réelle au moins (Hermann, 12/12/2026)
+
+Réponse de Hermann aux questions de la recette (lot 3, R12), citée :
+
+> « Oui, phase réelle. Un programme a toujours au moins une phase.
+> 1. Toucher le cadre le sélectionne et ouvre la carte : Nom (propre à la phase, vide par défaut ; vide = affiche le nom du programme et le suit ; le renommer ne renomme pas le programme), Durée (celle du programme, lecture seule, grisée), Volume. Ni Supprimer ni Terminer la phase.
+> 2. Le premier « + » coupe cette phase au milieu : elle garde son nom et la moitié supérieure, la nouvelle phase prend la seconde (même règle que les ajouts suivants).
+> 3. Supprimer quand il reste deux phases : la phase restante couvre tout le programme et garde son nom ; les paliers « À la transition de phase » passent en Manuel (A10 inchangé).
+> 4. Migration : une phase sans nom par programme qui n'en a pas. « À la transition de phase » n'est proposé qu'à partir de deux phases.
+> Mets la spec du lot à jour avant de toucher au modèle. »
+
+Classe **B** (évolution validée) : remplace, dans D-633 (registre, « Phases » : « sans phase, cadre « Sans phase » pleine largeur avec « + » […] supprimer quand il en reste deux revient à « Sans phase » ») et dans M1, M4 du domaine (lot 1), l'état « Sans phase » par une phase unique ; précise A10 (le retour à « Sans phase » devient le retour à une phase). Annotations du registre et de CE-PROG-02-C à porter sur la branche de documentation — **préparé, non appliqué** (pas de fusion).
+
+**Règles (normatives pour ce lot)**
+
+- **P-1 — Toujours au moins une phase.** Un réglage sans phase n'est plus valide (`PHASES_EMPTY`) ; une phase seule l'est. Un nouveau programme naît avec une phase sans nom.
+- **P-2 — Nom.** Propre à la phase, vide par défaut. Vide : la phase affiche le nom du programme et le suit (cadre, carte, bandeau du calendrier) ; le renommer ne renomme pas le programme. Règle d'affichage commune à toute phase au nom vide. [Conséquence relevée : après le premier « + », la phase coupée garde son nom vide et continue d'afficher le nom du programme ; la nouvelle reçoit « Phase 2 » (choix C19 du lot 3, seule la phase ajoutée est nommée).]
+- **P-3 — Phase unique.** Toucher son cadre la sélectionne et ouvre sa carte : Nom (champ, nom du programme en indication), Durée (celle du programme, lecture seule, grisée), Volume. Ni Supprimer ni Terminer la phase. Sa durée enregistrée est sans effet : la dernière phase s'étend jusqu'à la fin (P3) ; aucun dépassement n'est signalé avec une seule phase.
+- **P-4 — Premier « + ».** Coupe la phase unique au milieu, sur la durée courante du programme en périodes entières : elle garde son nom, son identité et la moitié supérieure ; la nouvelle prend la seconde (règle de M2, P5). Programme de moins de 2 périodes : « + » indisponible (A05, inchangé).
+- **P-5 — Supprimer à deux phases.** La phase restante couvre tout le programme et garde son nom et son identité (règle générale de M3 : la durée de la supprimée lui revient ; dernière phase jusqu'à la fin). Une phase passée ou en cours ne se supprime pas (M5, inchangé). Paliers « À la transition de phase » → Manuel (A10) : lot 5.
+- **P-6 — Migration 054** (M-1, T4 : après 053, depuis 53 seulement) : toute version dont le réglage n'a aucune phase reçoit une phase sans nom, d'identité fixe `phase-1` (identique dans toutes les versions du programme, ce qui garde la continuité de la marche), de durée max(1, ⌊L / période⌋). Calendrier inchangé hors attribution des jours à cette phase.
+- **P-7 — Paliers** : « À la transition de phase » n'est proposé qu'à partir de deux phases (lot 5 ; à reporter dans le plan du lot 5 avant son développement).
+
+**Stories complémentaires**
+
+- **S4 — Domaine** : `validateCalendarSetting` (`PHASES_EMPTY`, phase seule valide), `initialCalendarSetting` (une phase), `addPhase` (coupe de la phase unique), `removePhase` (à deux phases, fusion générale), `addFirstPhases` retiré, dépassement nul avec une phase. Tests.
+- **S5 — Migration 054.** Tests : version sans phase, avec phases, plusieurs versions d'un programme.
+- **S6 — Écran** : cadre de la phase unique sélectionnable (« + » à droite) ; carte de la phase unique (Nom, Durée grisée, Volume) ; nom vide → nom du programme partout (cadre, carte, bandeau du calendrier) ; seules les phases ajoutées reçoivent « Phase N ». Retrait de l'affichage provisoire de la recette (R12 : cadre et bandeau au nom du programme sans phase). Tests.
+
 ## PRESERVE
 
 Calendrier versionné, marche chronologique, phases (fraction calendaire, dernière phase jusqu'à E), fin fixe (D-673), séances et jours de repos (D-674), plan du programme (lot 4), carte de période (hors centrage et hauteur des lignes), recette du 12/12/2026.
