@@ -207,7 +207,8 @@ describe("rendu : cadres dans le tableau", () => {
     const style = (id: string) => StyleSheet.flatten(screen.getByTestId(`program-phase-${id}`).props.style);
     expect(style("A")).toMatchObject({ left: 2, width: 16 * DW - 4, top: 43, height: 50, backgroundColor: "#FFFFFF" });
     expect(style("B")).toMatchObject({ left: 18 * DW + 2, width: 16 * DW - 4, backgroundColor: "#E8EAFF" });
-    expect(style("C")).toMatchObject({ left: 36 * DW + 2, width: 6 * DW - 4 });
+    // Défilement continu (13/12/2026) : le tableau couvre tout le programme ; la phase C entière, coupée par le bord de la vue au défilement.
+    expect(style("C")).toMatchObject({ left: 36 * DW + 2, width: 16 * DW - 4 });
     // Liseré fin (recette du 12/12/2026), dans le cadre en retrait de 2 : il ne touche pas les limites verticales (1 pt, centrées sur le bord).
     expect(style("A")).toMatchObject({ borderWidth: StyleSheet.hairlineWidth, borderColor: "#E0E3E8" });
     expect(style("B").left - 18 * DW).toBeGreaterThan(0.5);

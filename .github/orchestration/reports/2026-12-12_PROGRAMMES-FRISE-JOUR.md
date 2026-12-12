@@ -146,6 +146,21 @@ Départ : `c231837d4`. Nœud Figma lu avant de coder (contexte de design et capt
 - Synchronisation : D (rendu) ; Figma PROG 19b sans liseré, à aligner.
 - iPhone : liseré fin visible autour de chaque cadre (phase unique comprise) ; un petit espace entre le liseré et chaque trait vertical au bord de la phase (transition noire, période grise, mois pointillé, limite gauche).
 
+### Recette — défilement fluide de la frise au jour (Hermann, 13/12/2026)
+
+- Demande : « Est il possible de faire déplacer les semaines de manière fluide lors du glisser gauche et droit ? Déplacement fluide, arrêt avec un ralenti, pas brutalement. »
+- Frise au jour seulement (frise à la semaine et calendrier inchangés : glissement par saut).
+- Défilement horizontal natif (`ScrollView`) : le contenu suit le doigt, élan au lâcher, ralenti, arrêt en douceur sur un début de semaine du programme (`snapToInterval` d'une semaine ; mêmes bornes que les flèches : début du programme, dernière plage de 6 semaines). Un lancer rapide peut franchir plusieurs semaines.
+- Le titre (« 22 sept. – 2 nov. ») suit la plage visible pendant le défilement ; à l'arrêt, la plage devient celle du plan (flèches grisées aux bornes).
+- Les flèches font défiler en douceur d'une semaine.
+- Le tableau couvre tout le programme : une phase coupée par le bord n'est plus tronquée mais coupée au défilement ; son nom et sa durée restent centrés sur sa partie visible ; le nom du mois et le titre d'une routine restent collés au bord gauche de la vue ; le « + » de la phase unique reste visible ; limite gauche (trait de période) au bord de la vue.
+- Conséquence : une ligne par routine du programme (et non plus seulement par routine présente dans les 6 semaines affichées), pour que la hauteur du tableau ne saute pas pendant le défilement.
+- Fichiers : `ProgramPlan.tsx` (DayStrip, DayStripContent, DayPhaseFrames, DayGrid), `dayStripLayout.ts` (`dayStripLength`, suivis du défilement), `ProgramSheetScreen.tsx` (`onScrollWindow`), tests `dayStrip.frise-jour.test.tsx` (phase C entière) et `ProgramScreens.test.tsx` (arrêt après élan, geste lent sans élan, flèches).
+- Tests : `npx jest -w 2 src/features/programs src/features/planning src/domain src/shared/i18n` : 196 suites passées, 1 ignorée ; 3 276 tests passés, 4 ignorés ; tsc et eslint sans erreur. Le mouvement lui-même (fluidité, ralenti) n'est pas testable en Jest : à vérifier sur iPhone.
+- Synchronisation : A (glissement horizontal documenté) et D (mouvement) ; aucun document à modifier.
+- iPhone : glisser lentement (la frise suit le doigt, s'arrête sur une semaine) ; lancer (élan puis ralenti, arrêt doux sur un début de semaine) ; titre qui change pendant le défilement ; flèches qui font défiler en douceur ; nom de phase, nom du mois et titre de routine lisibles quand ils sont coupés par le bord ; aucun saut de hauteur.
+- Point ouvert F-3 (non bloquant) : lignes vides pour les routines hors de la plage affichée.
+
 ### Commit final et état Git
 
 Commit de correction sur `programmes/frise-jour-20261212` (code, tests, spec, patch et ce rapport) ; hash et état Git communiqués dans le message de livraison. Pas de PR, pas de fusion.

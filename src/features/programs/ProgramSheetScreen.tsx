@@ -1159,6 +1159,7 @@ export function ProgramSheetScreen({ params }: { readonly params: Params }) {
               canPrevious={canShift(effectiveWindow, planModel.start, planModel.end, -1)}
               canNext={canShift(effectiveWindow, planModel.start, planModel.end, 1)}
               onShift={shiftPlan}
+              onScrollWindow={(first) => setPlanWindow({ view: "DAY", first })}
               onChangeView={changePlanView}
               phaseNames={phaseNames}
               selectedRoutineId={selectedRoutine?.id ?? null}

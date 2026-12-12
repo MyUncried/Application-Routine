@@ -2,8 +2,6 @@ import { act, fireEvent, render, screen, waitFor, within } from "@testing-librar
 import { afterEach, beforeEach, describe, expect, it, jest } from "@jest/globals";
 import { useState } from "react";
 import { Alert, Dimensions, StyleSheet, View } from "react-native";
-import { State } from "react-native-gesture-handler";
-import { fireGestureHandler, getByGestureTestId } from "react-native-gesture-handler/jest-utils";
 
 import { EVERY_TIME, type RoutineDraft } from "@/domain/planning/Routine";
 import { computeProgramCalendar } from "@/domain/programs/programCalendar";
@@ -1278,14 +1276,16 @@ describe("Lot 4 — plan du programme (D-633, D-672)", () => {
     render(withService(<ProgramSheetScreen params={{ programId: program.id }} />));
     await flush();
     expect(title()).toBe("15 sept. – 26 oct.");
-    act(() =>
-      fireGestureHandler(getByGestureTestId("program-plan-swipe"), [
-        { state: State.BEGAN, translationX: 0 },
-        { state: State.ACTIVE, translationX: -30, translationY: 2 },
-        { state: State.ACTIVE, translationX: -90, translationY: 4 },
-        { state: State.END, translationX: -90, translationY: 4 },
-      ]),
-    );
+    // Défilement continu (Hermann, 13/12/2026) : arrêt après l'élan sur un début de semaine ; la plage visible devient celle du plan.
+    const week = (7 * 354) / 42;
+    const scroll = screen.getByTestId("program-plan-day-scroll");
+    expect(scroll.props.snapToInterval).toBeCloseTo(week);
+    fireEvent(scroll, "momentumScrollEnd", { nativeEvent: { contentOffset: { x: week, y: 0 } } });
+    expect(title()).toBe("22 sept. – 2 nov.");
+    // Geste lent, sans élan : arrêt à la fin du glisser.
+    fireEvent(scroll, "scrollEndDrag", { nativeEvent: { contentOffset: { x: 2 * week, y: 0 }, velocity: { x: 0, y: 0 } } });
+    expect(title()).toBe("29 sept. – 9 nov.");
+    fireEvent.press(screen.getByTestId("program-plan-previous"));
     expect(title()).toBe("22 sept. – 2 nov.");
     fireEvent.press(screen.getByTestId("program-plan-next"));
     expect(title()).toBe("29 sept. – 9 nov.");

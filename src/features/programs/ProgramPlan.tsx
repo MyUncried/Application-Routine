@@ -1,5 +1,5 @@
-import { Fragment, useState, type ReactNode } from "react";
-import { Pressable, StyleSheet, Text, View, type LayoutChangeEvent } from "react-native";
+import { Fragment, memo, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { Animated, Pressable, ScrollView, StyleSheet, Text, View, type LayoutChangeEvent, type NativeScrollEvent, type NativeSyntheticEvent } from "react-native";
 import { Gesture, GestureDetector } from "react-native-gesture-handler";
 import Svg, { Circle, Line, Path, Rect } from "react-native-svg";
 
@@ -10,7 +10,7 @@ import { strings } from "@/shared/i18n";
 import { appLocaleTag } from "@/shared/i18n/locale";
 import { colors, spacing, type } from "@/shared/ui/tokens";
 
-import { DAY_COLUMNS, estimateTextWidth, firstProgramIndex, monthLabels, phaseFrames, restRuns, stripBoundaries } from "./dayStripLayout";
+import { DAY_COLUMNS, dayStripLength, estimateTextWidth, firstProgramIndex, MONTH_LABEL_OFFSET, monthLabels, phaseFrames, restRuns, rightEdgeTrack, stickyTrack, stripBoundaries, visibleCenterTrack } from "./dayStripLayout";
 import type { PhaseItem } from "./ProgramPhases";
 import { monthWeeks, weekCell, windowLast, type DurationNature, type PlanMark, type PlanMarkState, type PlanWindow, type ProgramPlanModel, type WeekTone } from "./programPlanModel";
 
@@ -190,11 +190,17 @@ export type ProgramPlanProps = {
   /** Frise au jour (PROG 19b) : cadres des phases dans le tableau ; `phaseNotices` au-dessus du tableau. */
   readonly dayPhases?: DayStripPhases;
   readonly phaseNotices?: ReactNode;
+  /** Frise au jour : fin d'un défilement, nouvelle plage visible (premier jour d'une semaine du programme). */
+  readonly onScrollWindow?: (first: LocalDate) => void;
 };
 
 export function ProgramPlan(props: ProgramPlanProps) {
   const { model, window, onShift } = props;
   const [width, setWidth] = useState(DEFAULT_WIDTH);
+  // Frise au jour : le titre suit la plage visible pendant le défilement.
+  const [live, setLive] = useState<{ readonly base: LocalDate; readonly first: LocalDate } | null>(null);
+  const shown = window.view === "DAY" && live !== null && live.base === window.first ? { ...window, first: live.first } : window;
+  const onLiveFirst = (first: LocalDate) => setLive({ base: window.first, first });
   const onLayout = (event: LayoutChangeEvent) => {
     const measured = Math.round(event.nativeEvent.layout.width);
     if (measured > 0 && measured !== width) setWidth(measured);
@@ -213,7 +219,7 @@ export function ProgramPlan(props: ProgramPlanProps) {
     <View testID="program-plan-board">
       <View style={styles.titleRow}>
         <Text style={styles.title} numberOfLines={1} testID="program-plan-title">
-          {planTitle(window, model.end, model.today)}
+          {planTitle(shown, model.end, model.today)}
         </Text>
         <View style={styles.arrows}>
           <Arrow direction={-1} enabled={props.canPrevious} onPress={() => onShift(-1)} />
@@ -230,11 +236,18 @@ export function ProgramPlan(props: ProgramPlanProps) {
       ) : props.phases === undefined || window.view === "MONTH" ? null : (
         <View style={styles.phases}>{props.phases}</View>
       )}
-      <GestureDetector gesture={swipe}>
+      {window.view === "DAY" ? (
+        // Frise au jour : défilement natif continu (pas de glissement par saut).
         <View onLayout={onLayout} collapsable={false}>
-          {window.view === "MONTH" ? <MonthView {...props} width={width} /> : window.view === "DAY" ? <DayStrip {...props} width={width} /> : <WeekStrip {...props} width={width} />}
+          <DayStrip {...props} width={width} onLiveFirst={onLiveFirst} />
         </View>
-      </GestureDetector>
+      ) : (
+        <GestureDetector gesture={swipe}>
+          <View onLayout={onLayout} collapsable={false}>
+            {window.view === "MONTH" ? <MonthView {...props} width={width} /> : <WeekStrip {...props} width={width} />}
+          </View>
+        </GestureDetector>
+      )}
       {window.view === "MONTH" && props.selectedDay !== null ? <DayCard model={model} day={props.selectedDay} /> : null}
     </View>
   );
@@ -336,9 +349,9 @@ function monthName(date: LocalDate, form: "long" | "short"): string {
 }
 
 /** Grille de la frise au jour : repos, jour courant, limites (jour, période, mois, transition de phase), limite gauche. */
-function DayGrid({ model, first, dayWidth, height }: { readonly model: ProgramPlanModel; readonly first: LocalDate; readonly dayWidth: number; readonly height: number }) {
+function DayGrid({ model, first, columns, dayWidth, height }: { readonly model: ProgramPlanModel; readonly first: LocalDate; readonly columns: number; readonly dayWidth: number; readonly height: number }) {
   const shapes = [];
-  for (let index = 0; index < DAY_COLUMNS; index += 1) {
+  for (let index = 0; index < columns; index += 1) {
     const date = addDays(first, index);
     const day = model.dayOf(date);
     if (day === undefined) continue;
@@ -346,7 +359,7 @@ function DayGrid({ model, first, dayWidth, height }: { readonly model: ProgramPl
     if (day.rest) shapes.push(<Rect key={`r${date}`} x={x} y={DS.monthRow} width={dayWidth} height={height - DS.monthRow} fill={DS_REST} />);
     if (date === model.today) shapes.push(<Rect key="today" x={x} y={DS.monthRow} width={dayWidth} height={height - DS.monthRow} fill={DS_TODAY} />);
   }
-  for (const boundary of stripBoundaries(model.dayOf, first, DAY_COLUMNS, dayWidth)) {
+  for (const boundary of stripBoundaries(model.dayOf, first, columns, dayWidth)) {
     const x = boundary.x;
     if (boundary.monthStart)
       shapes.push(<Line key={`m${boundary.index}`} x1={x} y1={0} x2={x} y2={boundary.kind === "MONTH" ? height : DS.monthRow} stroke={DS_MONTH} strokeWidth={1} strokeDasharray="3 3" />);
@@ -354,10 +367,10 @@ function DayGrid({ model, first, dayWidth, height }: { readonly model: ProgramPl
     else if (boundary.kind === "PERIOD") shapes.push(<Line key={`q${boundary.index}`} x1={x} y1={DS.monthRow} x2={x} y2={height} stroke={DS_PERIOD} strokeWidth={1} />);
     else if (boundary.kind === "DAY") shapes.push(<Line key={`d${boundary.index}`} x1={x} y1={DS.dayRowEnd} x2={x} y2={height} stroke={DS_DAY} strokeWidth={0.5} />);
   }
-  const left = firstProgramIndex(model.dayOf, first, DAY_COLUMNS);
+  const left = firstProgramIndex(model.dayOf, first, columns);
   if (left !== null) shapes.push(<Line key="left" x1={left * dayWidth + 0.5} y1={0} x2={left * dayWidth + 0.5} y2={height} stroke={DS_PERIOD} strokeWidth={1} />);
   return (
-    <Svg width={DAY_COLUMNS * dayWidth} height={height} style={StyleSheet.absoluteFill} pointerEvents="none" testID="program-plan-day-grid">
+    <Svg width={columns * dayWidth} height={height} style={StyleSheet.absoluteFill} pointerEvents="none" testID="program-plan-day-grid">
       {shapes}
     </Svg>
   );
@@ -397,8 +410,22 @@ function DayBar({ width, dayWidth, rests, selected }: { readonly width: number; 
 }
 
 /** Cadres des phases dans le tableau (fond blanc ; phase sélectionnée sur fond bleu clair), nom et durée centrés. */
-function DayPhaseFrames({ model, first, dayWidth, phases }: { readonly model: ProgramPlanModel; readonly first: LocalDate; readonly dayWidth: number; readonly phases: DayStripPhases }) {
-  const frames = phaseFrames(model.dayOf, first, DAY_COLUMNS, dayWidth);
+function DayPhaseFrames({
+  model,
+  dayWidth,
+  columns,
+  phases,
+  scrollX,
+  view,
+}: {
+  readonly model: ProgramPlanModel;
+  readonly dayWidth: number;
+  readonly columns: number;
+  readonly phases: DayStripPhases;
+  readonly scrollX: Animated.Value;
+  readonly view: number;
+}) {
+  const frames = phaseFrames(model.dayOf, model.start, columns, dayWidth);
   const byId = new Map(phases.items.map((item) => [item.id, item]));
   const sole = phases.items.length === 1;
   return (
@@ -408,15 +435,17 @@ function DayPhaseFrames({ model, first, dayWidth, phases }: { readonly model: Pr
         if (item === undefined) return null;
         const selected = item.id === phases.selectedId;
         const box = { left: frame.x + DS.phaseInset, width: Math.max(0, frame.width - 2 * DS.phaseInset) };
+        // Nom et durée centrés sur la partie visible du cadre (phase coupée par le bord de la vue).
+        const shift = scrollX.interpolate({ ...visibleCenterTrack(box.left, box.width, view), extrapolate: "clamp" });
         const text = (
-          <>
+          <Animated.View style={[styles.dayPhaseText, { transform: [{ translateX: shift }] }]}>
             <Text style={[styles.dayPhaseName, selected ? styles.dayPhaseNameSelected : null]} numberOfLines={1} testID={sole ? "program-phases-sole-name" : undefined}>
               {item.name}
             </Text>
             <Text style={styles.dayPhaseDuration} numberOfLines={1}>
               {item.durationText}
             </Text>
-          </>
+          </Animated.View>
         );
         const select = (
           <Pressable
@@ -431,20 +460,23 @@ function DayPhaseFrames({ model, first, dayWidth, phases }: { readonly model: Pr
           </Pressable>
         );
         if (!sole) return <Fragment key={frame.phaseId}>{select}</Fragment>;
-        // Phase unique (D-691) : même cadre, avec « + » à droite.
+        // Phase unique (D-691) : même cadre, avec « + » à droite, gardé dans la vue.
+        const plus = scrollX.interpolate({ ...rightEdgeTrack(box.left, box.width, view), extrapolate: "clamp" });
         return (
           <View key={frame.phaseId} style={[styles.dayPhase, styles.dayPhaseSole, box, selected ? styles.dayPhaseSelected : null]} testID="program-phases-sole">
             {select}
-            <Pressable
-              onPress={phases.onAddFirst}
-              accessibilityRole="button"
-              accessibilityLabel={strings.programs.phases.addAccessibility}
-              accessibilityState={{ disabled: !phases.addAvailable }}
-              hitSlop={spacing[12]}
-              testID="program-phases-add"
-            >
-              <Text style={[styles.dayPhasePlus, phases.addAvailable ? null : styles.dayPhasePlusUnavailable]}>+</Text>
-            </Pressable>
+            <Animated.View style={{ transform: [{ translateX: plus }] }}>
+              <Pressable
+                onPress={phases.onAddFirst}
+                accessibilityRole="button"
+                accessibilityLabel={strings.programs.phases.addAccessibility}
+                accessibilityState={{ disabled: !phases.addAvailable }}
+                hitSlop={spacing[12]}
+                testID="program-phases-add"
+              >
+                <Text style={[styles.dayPhasePlus, phases.addAvailable ? null : styles.dayPhasePlusUnavailable]}>+</Text>
+              </Pressable>
+            </Animated.View>
           </View>
         );
       })}
@@ -452,15 +484,34 @@ function DayPhaseFrames({ model, first, dayWidth, phases }: { readonly model: Pr
   );
 }
 
-function DayStrip({ model, window, width, selectedRoutineId, onSelectRoutine, dayPhases }: ProgramPlanProps & { readonly width: number }) {
-  const dayWidth = width / DAY_COLUMNS;
-  const last = windowLast(window, model.end);
-  const visible = model.routines.filter((routine) => routine.start <= last && routine.end >= window.first);
-  const height = dayStripHeight(visible.length);
-  const months = monthLabels(model.dayOf, window.first, DAY_COLUMNS, dayWidth, monthName, (text) => estimateTextWidth(text, 13));
+/** Contenu de la frise au jour (tout le programme) ; mémorisé pour que le défilement ne le recalcule pas. */
+const DayStripContent = memo(function DayStripContent({
+  model,
+  dayWidth,
+  columns,
+  height,
+  view,
+  scrollX,
+  selectedRoutineId,
+  onSelectRoutine,
+  dayPhases,
+}: {
+  readonly model: ProgramPlanModel;
+  readonly dayWidth: number;
+  readonly columns: number;
+  readonly height: number;
+  readonly view: number;
+  readonly scrollX: Animated.Value;
+  readonly selectedRoutineId: string | null;
+  readonly onSelectRoutine: (routineId: string) => void;
+  readonly dayPhases: DayStripPhases | undefined;
+}) {
+  const first = model.start;
+  const last = addDays(first, columns - 1);
+  const months = monthLabels(model.dayOf, first, columns, dayWidth, monthName, (text) => estimateTextWidth(text, 13));
   const dayLabels = [];
-  for (let index = 0; index < DAY_COLUMNS; index += 1) {
-    const date = addDays(window.first, index);
+  for (let index = 0; index < columns; index += 1) {
+    const date = addDays(first, index);
     if (model.dayOf(date)?.periodStart === true)
       dayLabels.push(
         <Text key={date} style={[styles.dayAxis, { left: index * dayWidth + 2.5 }]} numberOfLines={1} testID={`program-plan-day-label-${date}`}>
@@ -469,24 +520,40 @@ function DayStrip({ model, window, width, selectedRoutineId, onSelectRoutine, da
       );
   }
   return (
-    <View style={[styles.dayStrip, { height }]} testID="program-plan-day">
-      <DayGrid model={model} first={window.first} dayWidth={dayWidth} height={height} />
-      {months.map((month) => (
-        <Text key={month.date} style={[styles.monthLabel, { left: month.x, width: month.width }]} numberOfLines={1} ellipsizeMode="clip" testID={`program-plan-month-${month.date}`}>
-          {month.text}
-        </Text>
-      ))}
+    <View style={{ width: columns * dayWidth, height }}>
+      <DayGrid model={model} first={first} columns={columns} dayWidth={dayWidth} height={height} />
+      {months.map((month) => {
+        // Nom du mois collé au bord gauche de la vue tant que le mois y est visible (D-633 : aligné sur le début du mois).
+        const width = Math.min(month.width, estimateTextWidth(month.text, 13) + 2);
+        const start = month.x - MONTH_LABEL_OFFSET;
+        const shift = scrollX.interpolate({ ...stickyTrack(start, month.width - width), extrapolate: "clamp" });
+        return (
+          <Animated.Text
+            key={month.date}
+            style={[styles.monthLabel, { left: month.x, width, transform: [{ translateX: shift }] }]}
+            numberOfLines={1}
+            ellipsizeMode="clip"
+            testID={`program-plan-month-${month.date}`}
+          >
+            {month.text}
+          </Animated.Text>
+        );
+      })}
       {dayLabels}
-      {dayPhases === undefined ? null : <DayPhaseFrames model={model} first={window.first} dayWidth={dayWidth} phases={dayPhases} />}
-      {visible.map((routine, row) => {
-        const from = routine.start < window.first ? window.first : routine.start;
+      {dayPhases === undefined ? null : <DayPhaseFrames model={model} dayWidth={dayWidth} columns={columns} phases={dayPhases} scrollX={scrollX} view={view} />}
+      {model.routines.map((routine, row) => {
+        const from = routine.start < first ? first : routine.start;
         const to = routine.end > last ? last : routine.end;
-        const left = daysBetween(window.first, from) * dayWidth;
+        if (to < from) return null;
+        const left = daysBetween(first, from) * dayWidth;
         const length = daysBetween(from, to) + 1;
         const barWidth = length * dayWidth;
         const rests = restRuns(model.dayOf, from, to, length);
         const selected = routine.routineId === selectedRoutineId;
         const rowTop = DS.routinesTop + row * DS.rowPitch;
+        const titleWidth = Math.max(0, barWidth - 12);
+        // Titre collé au bord gauche de la vue quand la barre commence avant (il reste dans la barre).
+        const shift = scrollX.interpolate({ ...stickyTrack(left, titleWidth - Math.min(titleWidth, estimateTextWidth(routine.name, 10.5) + 4)), extrapolate: "clamp" });
         return (
           <Pressable
             key={routine.routineId}
@@ -497,16 +564,105 @@ function DayStrip({ model, window, width, selectedRoutineId, onSelectRoutine, da
             style={[styles.rowBox, { top: rowTop, height: DS.barHeight }]}
             testID={`program-plan-routine-${routine.routineId}`}
           >
-            <View style={{ position: "absolute", left, top: 0, width: barWidth, height: DS.barHeight }} pointerEvents="none" testID={`program-plan-bar-${routine.routineId}`}>
+            <View style={{ position: "absolute", left, top: 0, width: barWidth, height: DS.barHeight, overflow: "hidden" }} pointerEvents="none" testID={`program-plan-bar-${routine.routineId}`}>
               <DayBar width={barWidth} dayWidth={dayWidth} rests={rests} selected={selected} />
               {/* Titre dans la barre, à 6 du bord, tronqué par « … » (nom complet dans la carte) ; aucune marque de séance (PROG 19b). */}
-              <Text style={[styles.dayRoutineName, { width: Math.max(0, barWidth - 12) }]} numberOfLines={1} ellipsizeMode="tail" testID={`program-plan-routine-name-${routine.routineId}`}>
+              <Animated.Text
+                style={[styles.dayRoutineName, { width: titleWidth, transform: [{ translateX: shift }] }]}
+                numberOfLines={1}
+                ellipsizeMode="tail"
+                testID={`program-plan-routine-name-${routine.routineId}`}
+              >
                 {routine.name}
-              </Text>
+              </Animated.Text>
             </View>
           </Pressable>
         );
       })}
+    </View>
+  );
+});
+
+/**
+ * Frise au jour à défilement continu (Hermann, 13/12/2026 : « Déplacement fluide, arrêt avec un ralenti, pas brutalement ») :
+ * défilement horizontal natif, avec élan et ralenti, arrêt en douceur sur un début de semaine (semaines comptées depuis le début du
+ * programme, comme les flèches) ; le titre suit la plage visible pendant le défilement ; les flèches font défiler en douceur d'une
+ * semaine. [Glissement par saut d'une semaine à la fin du geste — remplacé.]
+ */
+function DayStrip({ model, window, width, selectedRoutineId, onSelectRoutine, dayPhases, onScrollWindow, onLiveFirst }: ProgramPlanProps & { readonly width: number; readonly onLiveFirst: (first: LocalDate) => void }) {
+  const dayWidth = width / DAY_COLUMNS;
+  const columns = dayStripLength(model.start, model.end);
+  const height = dayStripHeight(model.routines.length);
+  const week = 7 * dayWidth;
+  const target = daysBetween(model.start, window.first) * dayWidth;
+  const [scrollX] = useState(() => new Animated.Value(target));
+  const scrollRef = useRef<ScrollView>(null);
+  const offset = useRef(target);
+  const liveWeek = useRef(Math.round(target / week));
+  const shownWidth = useRef(width);
+  // Plage choisie ailleurs (flèches, changement de vue) : défilement en douceur jusqu'à elle ; largeur mesurée : sans animation.
+  useEffect(() => {
+    const animated = shownWidth.current === width;
+    shownWidth.current = width;
+    if (Math.abs(offset.current - target) < 1) return;
+    offset.current = target;
+    scrollRef.current?.scrollTo({ x: target, y: 0, animated });
+  }, [target, width]);
+  // Défilement suivi sur le fil natif (libellés collants, noms des phases) ; titre mis à jour à chaque semaine franchie.
+  const onScroll = useMemo(() => Animated.event([{ nativeEvent: { contentOffset: { x: scrollX } } }], { useNativeDriver: true }), [scrollX]);
+  const lastWeek = Math.round((columns - DAY_COLUMNS) / 7);
+  useEffect(() => {
+    const id = scrollX.addListener(({ value }) => {
+      offset.current = value;
+      const index = Math.max(0, Math.min(lastWeek, Math.round(value / week)));
+      if (index !== liveWeek.current) {
+        liveWeek.current = index;
+        onLiveFirst(addDays(model.start, index * 7));
+      }
+    });
+    return () => scrollX.removeListener(id);
+  }, [scrollX, lastWeek, week, model.start, onLiveFirst]);
+  // Fin du défilement (après l'élan) : la plage visible devient la plage du plan (titre, flèches).
+  const settle = (event: NativeSyntheticEvent<NativeScrollEvent>) => {
+    offset.current = event.nativeEvent.contentOffset.x;
+    const first = addDays(model.start, Math.max(0, Math.min(lastWeek, Math.round(offset.current / week))) * 7);
+    if (first !== window.first) onScrollWindow?.(first);
+  };
+  return (
+    <View style={[styles.dayStrip, { height }]} testID="program-plan-day">
+      <Animated.ScrollView
+        ref={scrollRef}
+        horizontal
+        showsHorizontalScrollIndicator={false}
+        contentOffset={{ x: target, y: 0 }}
+        scrollEnabled={columns > DAY_COLUMNS}
+        snapToInterval={week}
+        decelerationRate="normal"
+        directionalLockEnabled
+        scrollEventThrottle={16}
+        onScroll={onScroll}
+        onMomentumScrollEnd={settle}
+        onScrollEndDrag={(event) => {
+          // Sans élan (geste lent), il n'y aura pas de fin d'élan : la position est déjà celle d'arrêt.
+          if (Math.abs(event.nativeEvent.velocity?.x ?? 0) < 0.05) settle(event);
+        }}
+        style={{ width, height }}
+        testID="program-plan-day-scroll"
+      >
+        <DayStripContent
+          model={model}
+          dayWidth={dayWidth}
+          columns={columns}
+          height={height}
+          view={width}
+          scrollX={scrollX}
+          selectedRoutineId={selectedRoutineId}
+          onSelectRoutine={onSelectRoutine}
+          dayPhases={dayPhases}
+        />
+      </Animated.ScrollView>
+      {/* Limite gauche de la frise, au bord de la vue : elle monte jusqu'à la ligne des mois (D-633). */}
+      <View style={styles.dayLeftLimit} pointerEvents="none" />
     </View>
   );
 }
@@ -693,6 +849,8 @@ const styles = StyleSheet.create({
   controlSelected: { backgroundColor: colors.background },
   // Frise au jour (Figma PROG 19b) : tableau à 4 sous le contrôle de vue (1 sous la ligne de titre de 44).
   dayStrip: { marginTop: 1 },
+  dayLeftLimit: { position: "absolute", left: 0, top: 0, bottom: 0, width: 1, backgroundColor: DS_PERIOD },
+  dayPhaseText: { alignItems: "center", gap: 2, maxWidth: "100%" },
   dayNotices: { marginTop: 4, marginBottom: 4, gap: spacing[8] },
   monthLabel: { position: "absolute", top: 3, fontFamily: "Inter_400Regular", fontSize: 13, color: colors.textSecondary },
   dayAxis: { position: "absolute", top: 26, fontFamily: "Inter_500Medium", fontWeight: "500", fontSize: 8.5, color: colors.textSecondary },

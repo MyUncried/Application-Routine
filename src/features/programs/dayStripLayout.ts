@@ -1,4 +1,4 @@
-import { addDays, type LocalDate } from "@/domain/planning/Routine";
+import { addDays, daysBetween, type LocalDate } from "@/domain/planning/Routine";
 
 import type { PlanDay } from "./programPlanModel";
 
@@ -139,4 +139,44 @@ export function restRuns(dayOf: DayLookup, from: LocalDate, to: LocalDate, lengt
     else runs.push({ start: offset, days: 1 });
   }
   return runs;
+}
+
+/**
+ * Défilement continu de la frise au jour (Hermann, 13/12/2026 : « Est il possible de faire déplacer les semaines de manière fluide lors
+ * du glisser gauche et droit ? Déplacement fluide, arrêt avec un ralenti, pas brutalement. »). Le contenu couvre le programme, du premier jour à la dernière fenêtre de
+ * 6 semaines (même borne que les flèches : semaines comptées depuis le début, la dernière fenêtre finit au plus tôt à la fin).
+ */
+export function dayStripLength(start: LocalDate, end: LocalDate): number {
+  const total = daysBetween(start, end) + 1;
+  return Math.max(0, Math.ceil((total - DAY_COLUMNS) / 7)) * 7 + DAY_COLUMNS;
+}
+
+export type Track = { readonly inputRange: number[]; readonly outputRange: number[] };
+
+function increasing(points: number[]): number[] {
+  const result: number[] = [];
+  for (const point of [...points].sort((a, b) => a - b)) result.push(result.length > 0 && point <= result[result.length - 1]! ? result[result.length - 1]! + 0.001 : point);
+  return result;
+}
+
+/**
+ * Décalage, selon le défilement `s`, qui centre un texte sur la partie visible d'un cadre `[x, x + w]` dans une vue de largeur `view` :
+ * le nom d'une phase coupée par le bord reste lisible, centré sur ce qui en est visible (comme une phase tronquée au bord).
+ */
+export function visibleCenterTrack(x: number, w: number, view: number): Track {
+  const center = x + w / 2;
+  const at = (s: number) => (Math.max(x, s) + Math.min(x + w, s + view)) / 2 - center;
+  const inputRange = increasing([x - view, x + w - view, x, x + w]);
+  return { inputRange, outputRange: inputRange.map(at) };
+}
+
+/** Libellé collant : il suit le bord gauche de la vue à partir de `start`, sur au plus `travel` points. */
+export function stickyTrack(start: number, travel: number): Track {
+  const span = Math.max(0, travel);
+  return { inputRange: [start, start + Math.max(span, 0.001)], outputRange: [0, span] };
+}
+
+/** « + » de la phase unique : collé au bord droit de la vue tant que la fin du cadre est au-delà. */
+export function rightEdgeTrack(x: number, w: number, view: number): Track {
+  return { inputRange: increasing([x - view, x + w - view]), outputRange: [-w, 0] };
 }

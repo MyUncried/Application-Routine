@@ -85,6 +85,18 @@ Sources : Figma `G6RY5Ebhgwb4AHIOYDwwvg`, page Prototype MVP, **PROG 19b « Prog
 - Appliqué : liseré fin (`StyleSheet.hairlineWidth`, `colors.border` #E0E3E8, comme les cadres des phases de la frise à la semaine) sur le cadre de chaque phase de la frise au jour, phase unique comprise, sélectionnée ou non. Le cadre reste en retrait de 2 de part et d'autre de l'étendue de la phase : 1,5 d'écart avec une limite verticale de 1 centrée sur le bord (transition, période, mois, limite gauche). Les limites internes à une phase passent derrière le cadre, comme dans Figma.
 - Synchronisation : rendu, sans règle métier (D). Écart à Figma demandé par Hermann : PROG 19b (cadres sans liseré) à aligner dans Figma.
 
+## Recette du 13/12/2026 — défilement fluide de la frise au jour
+
+- Hermann : « Est il possible de faire déplacer les semaines de manière fluide lors du glisser gauche et droit ? Déplacement fluide, arrêt avec un ralenti, pas brutalement. »
+- Frise au jour seulement (frise à la semaine et calendrier inchangés : glissement par saut).
+- Défilement horizontal natif (`ScrollView`) : le contenu suit le doigt, élan au lâcher, ralenti, arrêt en douceur sur un début de semaine du programme (`snapToInterval` d'une semaine ; mêmes bornes que les flèches : début du programme, dernière plage de 6 semaines). Un lancer rapide peut franchir plusieurs semaines.
+- Le titre (« 22 sept. – 2 nov. ») suit la plage visible pendant le défilement ; à l'arrêt, la plage devient celle du plan (flèches grisées aux bornes).
+- Les flèches font défiler en douceur d'une semaine.
+- Le tableau couvre tout le programme : une phase coupée par le bord n'est plus tronquée mais coupée au défilement ; son nom et sa durée restent centrés sur sa partie visible ; le nom du mois et le titre d'une routine restent collés au bord gauche de la vue ; le « + » de la phase unique reste visible ; limite gauche (trait de période) au bord de la vue.
+- Conséquence : une ligne par routine du programme (et non plus seulement par routine présente dans les 6 semaines affichées), pour que la hauteur du tableau ne saute pas pendant le défilement.
+- Synchronisation : A — « flèches et glissement horizontal » (spec du lot 4, S3 ; D-633) conservés, sans pas imposé ; rendu du mouvement : D. Aucun document à modifier.
+- Point ouvert (non bloquant) F-3 : lignes des routines absentes de la plage affichée (vides). Recommandation : garder (hauteur stable).
+
 ## À CLARIFIER
 
 Aucun.
