@@ -1,7 +1,7 @@
 import * as Haptics from "expo-haptics";
 import { Fade } from "@/shared/ui/Fade";
 import { createContext, useContext, useEffect, useId, useRef, useState, type ReactNode } from "react";
-import { GlassView, isGlassEffectAPIAvailable, isLiquidGlassAvailable } from "expo-glass-effect";
+import { isGlassEffectAPIAvailable, isLiquidGlassAvailable } from "expo-glass-effect";
 import { Animated, Easing, InputAccessoryView, Platform, Pressable, StyleSheet, Text, View, type PressableProps } from "react-native";
 
 import type { TimedOrCountedMode } from "@/domain/activities/ExecutionParameters";
@@ -58,6 +58,10 @@ const BAR_HEIGHT = 52;
 const BAR_BACKGROUND = "#E1E4E8";
 const BAR_TEXT_COLOR = "#5C4DFF";
 const BAR_FONT_SIZE = 14;
+/** Recette iPhone du 12/12/2026 (iOS 26) : capsules des boutons — fond, contour, fond appuyé (valeurs d'intégration). */
+const BAR_CAPSULE_FILL = "#FFFFFF";
+const BAR_CAPSULE_BORDER = "rgba(60, 60, 67, 0.28)";
+const BAR_CAPSULE_PRESSED = "#D5D8DD";
 /**
  * PRE-7 B.3 (B9) : marges latérales de la barre et écart entre deux emplacements — valeurs
  * d'intégration (non tirées de Figma), choisies pour que « ← Précédent » (85,4 en Regular 14)
@@ -147,6 +151,16 @@ const KeyboardBarCopyContext = createContext(false);
  * natif d'iOS (`GlassView` d'`expo-glass-effect`, déjà dans la build), en capsule ; « Fermer » en verre teinté bleu KODJO. Mécanisme,
  * emplacements, appuis courts et longs, animations et accessibilité inchangés. Sans Liquid Glass (iOS < 26, module absent) : barre
  * grise inchangée. À juger sur iPhone (iOS peut garder un fond plein derrière une barre transparente).
+ *
+ * Recette iPhone du 12/12/2026 (Hermann : « quand on appui sur un bouton quelqu'un soit, tous les autres boutons flashent, or seul le
+ * bouton appuyé devrait flasher » ; « "km" n'a pas de cadre » ; « sur fond clair on ne voit que difficilement les boutons, est-il possible
+ * de marquer un peu plus les contours des boutons, ou le fond ? » ; « il manque la petite coche sur le bouton de l'unité de distance ») :
+ * le verre natif est retiré des boutons. Cause établie par lecture des sources natives : React Native recharge la barre rattachée
+ * (`reloadInputViews`) à chaque mise à jour du champ en saisie (`RCTTextInputComponentView`, `setDefaultInputAccessoryView`), et
+ * `GlassView` réinitialise son effet à chaque retour dans la fenêtre (`expo-glass-effect`, `didMoveToWindow` / `layoutSubviews`) : tous
+ * les boutons se redessinaient, certains sans leur verre. Boutons en capsule claire, contour marqué et ombre légère ; seul le bouton
+ * appuyé s'assombrit ; « Fermer » bleu KODJO ; triangle de l'appui long ramené dans la capsule (il était rogné par son arrondi). Barre
+ * toujours transparente, rattachée. [Verre natif `GlassView` par bouton (essai A′ du 11/12/2026) — remplacé.]
  */
 function keyboardGlassAvailable(): boolean {
   if (Platform.OS !== "ios") return false;
@@ -157,19 +171,22 @@ function keyboardGlassAvailable(): boolean {
   }
 }
 
-/** Bouton de la barre : sur verre natif (capsule) quand `glass`, sinon inchangé. `tint` : verre teinté (« Fermer »). */
+/**
+ * Bouton de la barre : capsule claire contournée quand `glass` (iOS 26), sinon inchangé. `tint` : capsule pleine de cette couleur
+ * (« Fermer »). Seul le bouton appuyé change d'aspect.
+ */
 function BarPressable({ glass, tint, style, children, ...rest }: PressableProps & { readonly glass: boolean; readonly tint?: string; readonly children?: ReactNode }) {
+  if (!glass) return <Pressable {...rest} style={style}>{children}</Pressable>;
   return (
-    <Pressable {...rest} style={glass ? [style as object, styles.buttonGlass] : style}>
-      {glass ? (
-        <GlassView
-          glassEffectStyle="regular"
-          isInteractive
-          {...(tint !== undefined ? { tintColor: tint } : {})}
-          pointerEvents="none"
-          style={styles.glassFill}
-        />
-      ) : null}
+    <Pressable
+      {...rest}
+      style={({ pressed }) => [
+        style as object,
+        styles.buttonGlass,
+        tint !== undefined ? { backgroundColor: tint, borderColor: tint } : null,
+        pressed ? (tint !== undefined ? styles.buttonGlassPressedTint : styles.buttonGlassPressed) : null,
+      ]}
+    >
       {children}
     </Pressable>
   );
@@ -309,7 +326,7 @@ export function KeyboardAccessoryBar({
   // Copie d'un champ inactif (barre rattachée) : aucun identifiant de test.
   const copy = useContext(KeyboardBarCopyContext);
   const tid = (id: string) => (copy ? undefined : id);
-  // Essai A′ (11/12/2026) : verre natif, barre rattachée seulement.
+  // Essai A′ (11/12/2026), recette du 12/12/2026 : barre rattachée sous iOS 26 — transparente, boutons en capsule.
   const [glass] = useState(() => attached && keyboardGlassAvailable());
   const frameDuration = keyboardFrame?.duration ?? 0;
   const lift = attached || keyboardFrame === undefined ? 0 : keyboardBarLift(keyboardFrame, containerBottom ?? 0);
@@ -480,7 +497,7 @@ export function KeyboardAccessoryBar({
         testID={tid("keyboard-distance-unit")}
       >
         <Text style={[styles.label, styles.labelSelected]}>{distanceUnit.label}</Text>
-        {menu !== undefined ? <View pointerEvents="none" style={styles.menuTriangle} testID={tid("keyboard-distance-unit-menu-mark")} /> : null}
+        {menu !== undefined ? <View pointerEvents="none" style={[styles.menuTriangle, glass ? styles.menuTriangleCapsule : null]} testID={tid("keyboard-distance-unit-menu-mark")} /> : null}
       </BarPressable>
     );
   };
@@ -509,7 +526,7 @@ export function KeyboardAccessoryBar({
         <Text style={[styles.label, styles.labelSelected]} numberOfLines={1} adjustsFontSizeToFit>
           {unitMenu.label}
         </Text>
-        {menu !== undefined ? <View pointerEvents="none" style={styles.menuTriangle} testID={tid("keyboard-distance-unit-menu-mark")} /> : null}
+        {menu !== undefined ? <View pointerEvents="none" style={[styles.menuTriangle, glass ? styles.menuTriangleCapsule : null]} testID={tid("keyboard-distance-unit-menu-mark")} /> : null}
       </BarPressable>
     );
   };
@@ -709,22 +726,31 @@ const styles = StyleSheet.create({
     borderRadius: BAR_BUTTON_RADIUS,
     backgroundColor: colors.background,
   },
-  // Essai A′ : barre et panneau transparents, boutons en capsule sur verre (le verre teinté remplace le fond bleu de « Fermer »).
+  // Essai A′ : barre et panneau transparents (iOS 26).
   barGlass: {
     backgroundColor: "transparent",
   },
+  // Recette du 12/12/2026 : capsule claire, contour et ombre marqués (lisible sur fond clair) ; appuyée : assombrie.
   buttonGlass: {
-    backgroundColor: "transparent",
+    backgroundColor: BAR_CAPSULE_FILL,
     borderRadius: BAR_BUTTON_HEIGHT / 2,
-    overflow: "hidden",
+    borderWidth: 1,
+    borderColor: BAR_CAPSULE_BORDER,
+    shadowColor: "#000000",
+    shadowOpacity: 0.12,
+    shadowRadius: 2,
+    shadowOffset: { width: 0, height: 1 },
   },
-  glassFill: {
-    position: "absolute",
-    top: 0,
-    bottom: 0,
-    left: 0,
-    right: 0,
-    borderRadius: BAR_BUTTON_HEIGHT / 2,
+  buttonGlassPressed: {
+    backgroundColor: BAR_CAPSULE_PRESSED,
+  },
+  buttonGlassPressedTint: {
+    opacity: 0.7,
+  },
+  // Triangle de l'appui long dans une capsule : ramené à l'intérieur de son arrondi.
+  menuTriangleCapsule: {
+    right: BAR_BUTTON_HEIGHT / 4,
+    bottom: 5,
   },
   // B9 : Fermer bleu KODJO, texte blanc.
   buttonPrimary: {
