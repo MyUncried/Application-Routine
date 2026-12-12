@@ -235,6 +235,18 @@ export const planning: Widen<typeof frPlanning> = {
     endDatePicker: "End date",
     popoverClose: "Close",
   },
+  collisions: {
+    titleOneWith: "1 duplicate workout with “{name}”",
+    titleManyWith: "{count} duplicate workouts with “{name}”",
+    titleMany: "{count} duplicate workouts",
+    line: "“{name}”: {dates}",
+    moreDates: "{dates} and {count} more",
+    keep: "Keep both",
+    modify: "Edit",
+    overlapOne: "Overlaps “{name}”, no duplicate workout",
+    overlapMany: "Overlaps {names}, no duplicate workout",
+    quotedName: "“{name}”",
+  },
   removedSlots: {
     one: "1 slot deleted",
     many: "{count} slots deleted",

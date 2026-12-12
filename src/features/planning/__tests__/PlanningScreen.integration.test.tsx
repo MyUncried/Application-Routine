@@ -73,7 +73,8 @@ beforeEach(async () => {
       isPermitted: async () => permission === "granted",
       permissionStatus: async () => permission,
     },
-    newId: () => `routine-${++ids}`,
+    // Identités à largeur fixe : l'ordre de création (`ORDER BY created_at, id`) ne dépend pas du nombre de tests précédents.
+    newId: () => `routine-${String(++ids).padStart(4, "0")}`,
     now: () => new Date(2030, 0, 1),
   });
   // Popovers : position du champ dans la fenêtre.
@@ -158,9 +159,37 @@ const save = async () => {
     fireEvent.press(confirm);
     await flush();
   }
+  // Lot 2b (B15) : collision incidente (même séance, même jour qu'une routine du test) — « Garder les deux ». La fenêtre elle-même
+  // est vérifiée par le test « lot 2b » ci-dessous.
+  const keep = screen.queryByTestId("planning-collision-confirm");
+  if (keep !== null) {
+    fireEvent.press(keep);
+    await flush();
+  }
 };
 
 describe("Planifier (CE-UI-12)", () => {
+  it("lot 2b (B15, B16 ; arbitrage du 12/12/2026) : même séance le même jour qu'une autre routine — « Modifier » n'enregistre rien, « Garder les deux » enregistre", async () => {
+    const a = await sessions.createStructured(input("Alpha"));
+    const existing = await planning.createRoutine({ name: "Matin", startDate: START, time: "07:00", repetition: null, entries: [{ id: "x-matin", sessionId: a.id, frequency: EVERY_TIME }] });
+    expect(existing.status).toBe("SAVED");
+    await renderPlanning({ sessionId: a.id, date: START });
+    fireEvent.press(screen.getByTestId("screen-header-validate"));
+    await flush();
+    expect(screen.getByText("1 séance en double avec « Matin »")).toBeTruthy();
+    expect(screen.getByText("5 août")).toBeTruthy();
+    expect(StyleSheet.flatten(screen.getByTestId("planning-collision-confirm").props.style).backgroundColor).toBe("#0508E5");
+    fireEvent.press(screen.getByTestId("planning-collision-cancel"));
+    await flush();
+    expect(screen.queryByText("1 séance en double avec « Matin »")).toBeNull();
+    expect(await planning.listRoutines()).toHaveLength(1);
+    fireEvent.press(screen.getByTestId("screen-header-validate"));
+    await flush();
+    fireEvent.press(screen.getByTestId("planning-collision-confirm"));
+    await flush();
+    expect(await planning.listRoutines()).toHaveLength(2);
+  });
+
   it("séance seule depuis « Planifier » : nom copié (RM-258), quatre cartes, synthèse sans majuscule ni point final (RM-259), 15' si autorisé", async () => {
     const created = await sessions.createStructured(input("Gainage"));
     await renderPlanning({ sessionId: created.id, date: START });

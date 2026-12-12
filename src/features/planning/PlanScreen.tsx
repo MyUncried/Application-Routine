@@ -9,7 +9,7 @@ import { addDays, formatLocalDate, mondayOf, parseLocalDate, type LocalDate, typ
 import type { AgendaExecution, OccurrenceExecution } from "@/domain/planning/occurrenceExecutions";
 import type { Occurrence } from "@/domain/planning/occurrences";
 import { fillTemplate } from "@/features/activities/movementChoicePresentation";
-import { takePlanningNotice } from "@/features/planning/planningNotice";
+import { takePlanningNoticeEntry } from "@/features/planning/planningNotice";
 import { PlanningNoticeHost } from "@/features/planning/PlanningNoticeHost";
 import { executedProjections, mergeAgendaExecutions } from "@/features/planning/agendaCards";
 import { formatAgendaMonth, sessionsDurationLabel } from "@/features/planning/agendaFormat";
@@ -138,6 +138,7 @@ export function PlanScreen({
   const router = useRouter();
   const insets = useSafeAreaInsets();
   const [planningNotice, setPlanningNotice] = useState<string | null>(null);
+  const [planningNoticeDuration, setPlanningNoticeDuration] = useState<number | undefined>(undefined);
   const planning = usePlanningService();
   const { state: catalogue, reload: reloadCatalogue, cancelPending } = useSessionCatalogue();
   const [monday, setMonday] = useState<LocalDate>(() => mondayOf(initialDay ?? todayLocal()));
@@ -196,8 +197,11 @@ export function PlanScreen({
       reloadCatalogue();
       load(mondayRef.current);
       // d3 (23/11) : message laissé par une feuille qui vient de se fermer.
-      const pendingNotice = takePlanningNotice();
-      if (pendingNotice !== null) setPlanningNotice(pendingNotice);
+      const pendingNotice = takePlanningNoticeEntry();
+      if (pendingNotice !== null) {
+        setPlanningNoticeDuration(pendingNotice.durationMs);
+        setPlanningNotice(pendingNotice.message);
+      }
       return () => {
         cancelPending();
         setTouched(null);
@@ -574,7 +578,7 @@ export function PlanScreen({
       </ScrollView>
       </GestureDetector>
       </GestureHandlerRootView>
-      <PlanningNoticeHost message={planningNotice} onDismiss={() => setPlanningNotice(null)} testID="plan-notice" />
+      <PlanningNoticeHost message={planningNotice} onDismiss={() => setPlanningNotice(null)} testID="plan-notice" {...(planningNoticeDuration !== undefined ? { durationMs: planningNoticeDuration } : {})} />
     </TabbedScreen>
   );
 }

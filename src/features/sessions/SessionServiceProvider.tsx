@@ -17,6 +17,7 @@ import { SqliteProfileRepository } from "@/infrastructure/database/repositories/
 import { SqliteSessionRepository } from "@/infrastructure/database/repositories/SqliteSessionRepository";
 import { SqliteExecutionRepository } from "@/infrastructure/database/repositories/SqliteExecutionRepository";
 import { SqliteRoutineRepository } from "@/infrastructure/database/repositories/SqliteRoutineRepository";
+import { SqliteCollisionAcceptanceRepository } from "@/infrastructure/database/repositories/SqliteCollisionAcceptanceRepository";
 import { SqliteOccurrenceExecutionRepository } from "@/infrastructure/database/repositories/SqliteOccurrenceExecutionRepository";
 import { PlanningService } from "@/features/planning/PlanningService";
 import { PlanningServiceContext } from "@/features/planning/PlanningServiceContext";
@@ -174,6 +175,8 @@ function SessionServiceInitializer({
     });
     return new PlanningService({
       repository: routines,
+      // Lot 2b des programmes (B16, migration 051) : « Garder les deux » mémorisé.
+      collisionAcceptances: new SqliteCollisionAcceptanceRepository(new ExpoDatabase(nativeDatabase)),
       occurrenceExecutions: () => occurrenceExecutions.list(),
       // D-553 : l'Agenda lit toutes les Exécutions (cartes « Hors planification »).
       executions: () => new SqliteExecutionRepository(new ExpoDatabase(nativeDatabase)).listForAgenda(),

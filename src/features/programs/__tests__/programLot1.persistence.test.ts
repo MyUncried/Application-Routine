@@ -143,7 +143,7 @@ describe("migration 050", () => {
     await db.runAsync(insert, ["2030-08-07T08:00+A1", "2030-08-07", "08:00", null, 1]);
     await db.runAsync(insert, ["2030-08-08T08:00", null, null, null, 0]);
     await migrateDatabase(db);
-    expect(await db.getFirstAsync("PRAGMA user_version")).toEqual({ user_version: 50 });
+    expect(await db.getFirstAsync("PRAGMA user_version")).toEqual({ user_version: 51 });
     expect(await db.getAllAsync("SELECT program_id, effective_from, anchor_date, setting_json FROM program_calendar_versions")).toEqual([
       {
         program_id: "p",
@@ -174,7 +174,7 @@ describe("migration 050 sur une base fichier (branche de recette)", () => {
     try {
       await migrateDatabase(db, () => "2030-08-10T10:00:00.000Z", 49);
       await migrateDatabase(db, () => "2030-08-10T10:05:00.000Z");
-      expect(await db.getFirstAsync("PRAGMA user_version")).toEqual({ user_version: 50 });
+      expect(await db.getFirstAsync("PRAGMA user_version")).toEqual({ user_version: 51 });
       const copy = NodeSqliteDatabase.openFile(backupPathOf(path, 49, "2030-08-10T10:05:00.000Z"));
       expect(await copy.getFirstAsync("PRAGMA user_version")).toEqual({ user_version: 49 });
       copy.close();

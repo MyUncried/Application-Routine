@@ -14,15 +14,18 @@ export function PlanningNoticeHost({
   message,
   onDismiss,
   testID,
+  durationMs,
 }: {
   readonly message: string | null;
+  /** Lot 2b (B14) : durée propre au message ; absent : durée par défaut. */
+  readonly durationMs?: number;
   readonly onDismiss: () => void;
   readonly testID: string;
 }) {
   const insets = useSafeAreaInsets();
   return (
     <View pointerEvents="box-none" style={[styles.anchor, { bottom: navigationBarTotalHeight() + insets.bottom + spacing[16] }]}>
-      <TransientNotification message={message} onDismiss={onDismiss} testID={testID} />
+      <TransientNotification message={message} onDismiss={onDismiss} testID={testID} {...(durationMs !== undefined ? { durationMs } : {})} />
     </View>
   );
 }

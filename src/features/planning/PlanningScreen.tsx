@@ -68,6 +68,11 @@ import { ScreenShell } from "@/shared/ui/ScreenShell";
 import { NativeSheetTop } from "@/shared/ui/SheetFixedTop";
 import type { Program } from "@/domain/programs/Program";
 import { maxEndCount, reframedInWindow, windowStartMinimum, withinWindow, type ProgramWindow } from "@/features/planning/programWindow";
+import type { CollisionPair } from "@/domain/planning/collisions";
+import { CollisionDialog, overlapNotice } from "@/features/planning/CollisionDialog";
+import { postPlanningNotice } from "@/features/planning/planningNotice";
+import type { CollisionView } from "@/features/planning/PlanningService";
+
 import { NoSessionInPeriodDialog, OutsidePeriodDialog } from "@/features/programs/OutsidePeriodDialog";
 import { pendingBoundedRoutineEdit, releaseBoundedRoutineEdit } from "@/features/programs/programSheetRelay";
 import { withinProgramPeriod } from "@/domain/programs/programMembership";
@@ -76,6 +81,9 @@ import { colors, layout, minTouchTarget, spacing, type } from "@/shared/ui/token
 import { TransientNotification } from "@/shared/ui/TransientNotification";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { FadeText, FadeView } from "@/shared/ui/Fade";
+
+/** Lot 2b (B14, Hermann, 12/12/2026 : « Snackbar 2 s ») : durée du message de recouvrement. */
+const OVERLAP_NOTICE_MS = 2000;
 
 /**
  * Planifier un parcours / une séance (CE-UI-12, D-519 à D-526, RM-253 à RM-264 ; 18/11/2026). Figma « Prototype MVP » :
@@ -211,6 +219,8 @@ export function PlanningScreen({ params }: { readonly params: Params }) {
   // D-566 / lot 2 (D-635) : routine d'un programme modifiée depuis le Journal — créneaux à venir hors de la période (`before` :
   // avant le début, B04) ; « Ajuster les dates » retire ces créneaux après l'enregistrement. B21 : aucune séance dans la période.
   const [outsideCount, setOutsideCount] = useState<{ readonly count: number; readonly before: number } | null>(null);
+  // Lot 2b (B15) : collisions présentées avant l'écriture (voir `commit`).
+  const [collisionView, setCollisionView] = useState<CollisionView | null>(null);
   const [noneInPeriod, setNoneInPeriod] = useState(false);
   const removeOutsideRef = useRef(false);
   // Lot 2 (D-635, B21) : planification ouverte par « Modifier les dates » depuis « Rattacher » — dates bornées par la période,
@@ -638,13 +648,51 @@ export function PlanningScreen({ params }: { readonly params: Params }) {
     if (!nameTyped.current) update({ name: taken, nameEdited: true });
   };
 
+  /**
+   * Lot 2b des programmes (B14, B15, B22, B23 ; arbitrages de Hermann du 12/12/2026) : avant d'écrire une routine créée ou
+   * modifiée, collisions effectives (même séance, même jour, O3) — fenêtre « Garder les deux » / « Modifier » — et recouvrement
+   * informatif (même séance, jamais le même jour) — snackbar de 2 s après l'enregistrement. Une occurrence seule, ou une
+   * modification du seul programme, n'est pas contrôlée [interprétation : le contrôle porte sur la routine].
+   */
   const commit = () => {
+    if (savingRef.current) return;
+    setModifyCount(null);
+    const checked = mode.kind === "create" || (mode.kind === "edit" && routineChanged());
+    if (!checked) {
+      write([], null);
+      return;
+    }
+    savingRef.current = true;
+    setSaving(true);
+    const checkedDraft = mode.kind === "create" && params.programId !== undefined ? { ...draft, programId: params.programId } : draft;
+    planning.draftCollisions(mode.kind === "edit" ? mode.routineId : null, checkedDraft).then(
+      (view) => {
+        savingRef.current = false;
+        setSaving(false);
+        if (view.collisions.length > 0) setCollisionView(view);
+        else write([], overlapNotice(view));
+      },
+      () => {
+        savingRef.current = false;
+        setSaving(false);
+        write([], null);
+      },
+    );
+  };
+
+  const keepBoth = () => {
+    const view = collisionView;
+    setCollisionView(null);
+    if (view !== null) write(view.collisions.flatMap((entry) => entry.pairs), overlapNotice(view));
+  };
+
+  const write = (kept: readonly CollisionPair[], overlap: string | null) => {
     if (savingRef.current) return;
     setModifyCount(null);
     savingRef.current = true;
     setSaving(true);
     setSaveFailed(false);
-    const write: Promise<{ readonly status: string; readonly proposal?: string }> =
+    const writing: Promise<{ readonly status: string; readonly proposal?: string }> =
       mode.kind === "occurrence"
         ? (mode.editing.adding === true ? planning.addOccurrence(mode.editing.routineId, {
               date: form.startDate,
@@ -663,7 +711,15 @@ export function PlanningScreen({ params }: { readonly params: Params }) {
             ? planning.updateRoutine(mode.routineId, draft)
             : Promise.resolve({ status: "SAVED" })
           : planning.createRoutine(params.programId !== undefined ? { ...draft, programId: params.programId } : draft);
-    const request = mode.kind === "create" ? write : write.then(afterSave);
+    const saved = mode.kind === "create" ? writing : writing.then(afterSave);
+    // Lot 2b (B16) : paires gardées mémorisées après l'écriture ; B14 : snackbar lue par l'écran qui reprend le focus.
+    const request = saved.then(async (result) => {
+      if (result.status !== "SAVED") return result;
+      const created = (result as { readonly routine?: { readonly id: string } }).routine?.id;
+      await planning.acceptCollisions(kept, created);
+      if (overlap !== null) postPlanningNotice(overlap, Date.now(), OVERLAP_NOTICE_MS);
+      return result;
+    });
     request.then(
       (result) => {
         savingRef.current = false;
@@ -1046,6 +1102,9 @@ export function PlanningScreen({ params }: { readonly params: Params }) {
         />
       ) : null}
       {noneInPeriod ? <NoSessionInPeriodDialog onEdit={editDatesInPeriod} onCancel={() => setNoneInPeriod(false)} testIDPrefix="planning-none" /> : null}
+      {collisionView !== null ? (
+        <CollisionDialog view={collisionView} onKeep={keepBoth} onModify={() => setCollisionView(null)} testIDPrefix="planning-collision" />
+      ) : null}
       {modifyCount !== null ? (
         <DecisionDialog
           // Recette du 21/11/2026 (Journal, Hermann : « Dans le message de modification, mettre "Annuler" sur la même ligne que

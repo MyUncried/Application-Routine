@@ -11,7 +11,8 @@ import type { ProgramRepository } from "@/domain/programs/ProgramRepository";
 import { initialCalendarSetting, type CalendarVersion } from "@/domain/programs/ProgramStructure";
 import { ProgramEditConflictError, type ProgramTransaction } from "@/domain/programs/ProgramTransaction";
 import { FEEDBACK_COMMENT_MAX, FEEDBACK_FEELINGS, type ExecutionFeedback, type ExecutionFeedbackRepository } from "@/domain/feedback/ExecutionFeedbackRepository";
-import type { PlanningService, ProgramPeriodBounds } from "@/features/planning/PlanningService";
+import type { CollisionView, PlanningService, ProgramPeriodBounds } from "@/features/planning/PlanningService";
+import type { CollisionPair } from "@/domain/planning/collisions";
 import type { RoutineFilterChoice } from "@/features/planning/RoutineFilterSheet";
 
 /**
@@ -328,6 +329,17 @@ export class ProgramService {
    */
   followedRoutines(routines: readonly Routine[], before: ProgramPeriodBounds, after: ProgramPeriodBounds): Promise<readonly Routine[]> {
     return this.deps.planning.followedRoutines(routines, before, after);
+  }
+
+  /** Lot 2b (B09, B12 : « contrôle de recouvrement ») : collisions créées par les bornes liées qui suivent la nouvelle période. */
+  async periodCollisions(routineIds: readonly string[], before: ProgramPeriodBounds, after: ProgramPeriodBounds): Promise<CollisionView> {
+    const routines = await this.routinesByIds(routineIds);
+    return this.deps.planning.periodCollisions(routines, before, after);
+  }
+
+  /** Lot 2b (B16) : « Garder les deux ». */
+  acceptCollisions(pairs: readonly CollisionPair[]): Promise<void> {
+    return this.deps.planning.acceptCollisions(pairs);
   }
 
   async periodAdjustment(routineIds: readonly string[], before: ProgramPeriodBounds | null, after: ProgramPeriodBounds): Promise<PeriodAdjustment> {

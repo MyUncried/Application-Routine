@@ -250,7 +250,11 @@ export const DATABASE_NAME = "kodjo.db";
  * (calendrier versionné, T1), `routine_occurrences.manual_date_time` (D-674 B2). Arbitrage M-1 du 11/12/2026 : après la chaîne
  * 046 à 049 des Formats, inchangée ; 001..049 inchangées.
  */
-export const DATABASE_VERSION = 50;
+/**
+ * **Programmes, lot 2b (version 51, `migration051`, 12/12/2026)** : table `routine_collision_acceptances` (« Garder les deux »,
+ * B16). 001..050 inchangées.
+ */
+export const DATABASE_VERSION = 51;
 export const LOCAL_USER_SINGLETON_KEY = 1;
 /** Même patron que `LOCAL_USER_SINGLETON_KEY` — le Profil reste un agrégat singleton unique (`migration007`, plan §3.2). */
 export const LOCAL_PROFILE_SINGLETON_KEY = 1;

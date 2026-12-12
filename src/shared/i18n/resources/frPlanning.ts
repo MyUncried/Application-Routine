@@ -306,6 +306,23 @@ export const planning = {
   },
   // Recette du 23/11/2026 (d3 — Hermann : « il faut un message snackbar après confirmation pour informer du nombre de créneaux
   // supprimés ») : D-566 « Supprimer ». [Libellé : formulation retenue par Claude.]
+  /**
+   * Lot 2b des programmes (B14 à B16 ; arbitrages de Hermann du 12/12/2026 : B14 « Même séance seulement », en snackbar de 2 s ;
+   * B15 « Garder les deux » / « Modifier »). [Libellés : formulation retenue par Claude.]
+   */
+  collisions: {
+    titleOneWith: "1 séance en double avec « {name} »",
+    titleManyWith: "{count} séances en double avec « {name} »",
+    titleMany: "{count} séances en double",
+    /** Plusieurs routines : une ligne par routine. */
+    line: "« {name} » : {dates}",
+    moreDates: "{dates} et {count} autres",
+    keep: "Garder les deux",
+    modify: "Modifier",
+    overlapOne: "Chevauche « {name} », sans séance en double",
+    overlapMany: "Chevauche {names}, sans séance en double",
+    quotedName: "« {name} »",
+  },
   removedSlots: {
     one: "1 créneau supprimé",
     many: "{count} créneaux supprimés",

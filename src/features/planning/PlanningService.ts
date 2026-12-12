@@ -30,6 +30,14 @@ import {
   type Occurrence,
 } from "@/domain/planning/occurrences";
 import { occurrenceExecutionKey, type AgendaExecution, type OccurrenceExecution, type OccurrenceLink } from "@/domain/planning/occurrenceExecutions";
+import {
+  EMPTY_COLLISION_REPORT,
+  mergeCollisionReports,
+  routineCollisions,
+  type CollisionAcceptanceRepository,
+  type CollisionPair,
+  type CollisionReport,
+} from "@/domain/planning/collisions";
 import { readSessionSnapshot, type SessionSnapshot } from "@/domain/sessions/sessionSnapshot";
 import { appLocaleTag } from "@/shared/i18n/locale";
 
@@ -85,8 +93,19 @@ export type PlanningReminders = {
   readonly permissionStatus?: () => Promise<"granted" | "denied" | "undetermined">;
 };
 
+/**
+ * Lot 2b des programmes : identité provisoire d'une routine en création, dans les paires en collision ; remplacée par l'identité
+ * enregistrée quand « Garder les deux » est mémorisé (`acceptCollisions`).
+ */
+export const DRAFT_ROUTINE_ID = "__draft__";
+
+/** Lot 2b : rapport de collisions avec le nom des autres routines (fenêtre et snackbar). */
+export type CollisionView = CollisionReport & { readonly names: ReadonlyMap<string, string> };
+
 export type PlanningServiceDeps = {
   readonly repository: RoutineRepository;
+  /** Lot 2b (B16) : paires gardées. Absent (tests) : aucune paire gardée, rien n'est mémorisé. */
+  readonly collisionAcceptances?: CollisionAcceptanceRepository;
   readonly reminders?: PlanningReminders;
   /** Exécutions rattachées aux occurrences (migration 033) ; absent : aucune (tests, statut « non exécutée »). */
   readonly occurrenceExecutions?: () => Promise<readonly OccurrenceExecution[]>;
@@ -636,6 +655,49 @@ export class PlanningService {
     const isStarted = await this.startedTest();
     const today = formatLocalDate(this.deps.now());
     return routines.map((routine) => followedProgramPeriod(routine, before, after, today, isStarted));
+  }
+
+  /**
+   * Lot 2b des programmes (B14, B15, B22, B23 ; O3) : collisions et recouvrements de `candidates` avec toutes les autres routines,
+   * dans l'état `replacing` pour celles qui changent dans la même édition. Lecture seule.
+   */
+  private async collisionsOf(candidates: readonly Routine[], replacing: ReadonlyMap<string, Routine> = new Map()): Promise<CollisionView> {
+    if (candidates.length === 0) return { ...EMPTY_COLLISION_REPORT, names: new Map() };
+    const stored = await this.deps.repository.list();
+    const known = new Set(stored.map((routine) => routine.id));
+    const others = [...stored.map((routine) => replacing.get(routine.id) ?? routine), ...candidates.filter((routine) => !known.has(routine.id))];
+    const isStarted = await this.startedTest();
+    const today = formatLocalDate(this.deps.now());
+    const accepted = (await this.deps.collisionAcceptances?.acceptedIds()) ?? new Set<string>();
+    const report = mergeCollisionReports(candidates.map((candidate) => routineCollisions(candidate, others, today, isStarted, accepted)));
+    return { ...report, names: new Map(others.map((routine) => [routine.id, routine.name])) };
+  }
+
+  /**
+   * Lot 2b : collisions de la routine telle que le brouillon l'écrirait — création (`routineId` `null`) ou modification des dates,
+   * de la fréquence ou de la composition (B22, B23).
+   */
+  async draftCollisions(routineId: string | null, draft: RoutineDraft): Promise<CollisionView> {
+    if (routineId === null) return this.collisionsOf([this.newRoutine(draft, DRAFT_ROUTINE_ID)]);
+    const stored = await this.deps.repository.get(routineId);
+    if (stored === null) return { ...EMPTY_COLLISION_REPORT, names: new Map() };
+    return this.collisionsOf([withDraft(stored, draft)]);
+  }
+
+  /** Lot 2b (B09, B12) : collisions des routines dont les bornes liées suivent la nouvelle période du programme. */
+  async periodCollisions(routines: readonly Routine[], before: ProgramPeriodBounds, after: ProgramPeriodBounds): Promise<CollisionView> {
+    const followed = await this.followedRoutines(routines, before, after);
+    const changed = followed.filter((routine, index) => routine !== routines[index]);
+    return this.collisionsOf(changed, new Map(followed.map((routine) => [routine.id, routine])));
+  }
+
+  /** B16 « Garder les deux » : paires mémorisées ; `createdId` remplace l'identité provisoire d'une routine créée. */
+  async acceptCollisions(pairs: readonly CollisionPair[], createdId?: string): Promise<void> {
+    const store = this.deps.collisionAcceptances;
+    if (store === undefined || pairs.length === 0) return;
+    const resolve = (routineId: string) => (routineId === DRAFT_ROUTINE_ID && createdId !== undefined ? createdId : routineId);
+    const resolved = pairs.map((pair) => ({ ...pair, own: { ...pair.own, routineId: resolve(pair.own.routineId) }, other: { ...pair.other, routineId: resolve(pair.other.routineId) } }));
+    await store.accept(resolved, this.deps.now().toISOString());
   }
 
   /** Lot 2 (D-635) : bornes liées de la routine suivies (période étendue) ; rien n'est écrit si elle ne change pas. */

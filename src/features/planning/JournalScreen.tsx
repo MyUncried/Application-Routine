@@ -24,7 +24,7 @@ import { SwipeActionsRow, type SwipeAction } from "@/features/activities/SwipeAc
 import { DecisionDialog } from "@/features/sessions/DecisionDialog";
 import type { RoutineDeletionPlan } from "@/features/planning/PlanningService";
 import { usePlanningService } from "@/features/planning/PlanningServiceContext";
-import { takePlanningNotice } from "@/features/planning/planningNotice";
+import { takePlanningNoticeEntry } from "@/features/planning/planningNotice";
 import { EMPTY_SESSION_FILTERS, type SessionCatalogueFilters } from "@/features/sessions/sessionCatalogueFilters";
 import type { SessionCatalogueProjection } from "@/features/sessions/sessionCatalogueProjection";
 import { SessionCompositionTree } from "@/features/sessions/SessionCompositionTree";
@@ -81,6 +81,7 @@ export function JournalScreen({ onChangeView }: { readonly onChangeView: (view: 
   const [deleteCandidate, setDeleteCandidate] = useState<{ readonly routine: Routine; readonly plan: RoutineDeletionPlan } | null>(null);
   const [actionFailed, setActionFailed] = useState(false);
   const [notice, setNotice] = useState<string | null>(null);
+  const [noticeDuration, setNoticeDuration] = useState<number | undefined>(undefined);
   const requestId = useRef(0);
   // Recette du 20/11/2026 (constat A — Hermann : « Quand on fait glisser gauche dans le journal ou l'agenda, la liste doit
   // rester figée. ») : verrou partagé des cartes à actions glissées (`SwipeScrollLockContext`), comme les Catalogues.
@@ -122,8 +123,11 @@ export function JournalScreen({ onChangeView }: { readonly onChangeView: (view: 
       reloadCatalogue();
       load();
       // Recette du 23/11/2026 (d3) : message laissé par la feuille « Planifier » qui vient de se fermer.
-      const pendingNotice = takePlanningNotice();
-      if (pendingNotice !== null) setNotice(pendingNotice);
+      const pendingNotice = takePlanningNoticeEntry();
+      if (pendingNotice !== null) {
+        setNoticeDuration(pendingNotice.durationMs);
+        setNotice(pendingNotice.message);
+      }
       return () => {
         cancelPending();
         setRevealed(null);
@@ -405,7 +409,10 @@ export function JournalScreen({ onChangeView }: { readonly onChangeView: (view: 
 
       {/* Recette du 23/11/2026 (d3) : nombre de créneaux supprimés par D-566 « Supprimer », message déposé par « Planifier ». */}
       <View pointerEvents="box-none" style={[styles.noticeAnchor, { bottom: navigationBarTotalHeight() + insets.bottom + spacing[16] }]}>
-        <TransientNotification message={notice} onDismiss={() => setNotice(null)} testID="journal-notice" />
+        <TransientNotification message={notice} onDismiss={() => {
+          setNotice(null);
+          setNoticeDuration(undefined);
+        }} testID="journal-notice" {...(noticeDuration !== undefined ? { durationMs: noticeDuration } : {})} />
       </View>
 
       {deleteCandidate !== null ? (

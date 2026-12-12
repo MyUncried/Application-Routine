@@ -51,6 +51,7 @@ import { applyMigration047 } from "./migrations/migration047";
 import { applyMigration048 } from "./migrations/migration048";
 import { applyMigration049 } from "./migrations/migration049";
 import { applyMigration050 } from "./migrations/migration050";
+import { applyMigration051 } from "./migrations/migration051";
 import { backupDatabase } from "./backupDatabase";
 import { repairOrphanRows, SESSION_TREE_TABLES } from "./repairOrphanRows";
 
@@ -494,6 +495,12 @@ export async function migrateDatabase(
     if (pending(49)) {
       await applyMigration050(transaction);
       version = 50;
+    }
+
+    // Programmes, lot 2b (12/12/2026) : « Garder les deux » mémorisé (B16). Un échec laisse `user_version` à 50.
+    if (pending(50)) {
+      await applyMigration051(transaction);
+      version = 51;
     }
 
     if (version !== targetVersion) {

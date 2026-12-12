@@ -43,6 +43,8 @@ import {
   type PeriodMode,
 } from "./programPeriod";
 import { OutsidePeriodDialog } from "./OutsidePeriodDialog";
+import { CollisionDialog } from "@/features/planning/CollisionDialog";
+import type { CollisionView } from "@/features/planning/PlanningService";
 import { formatDayMonthYear, routineProgramFrame, routineProgramLine } from "./programPresentation";
 import { requestProgramSheet, type AttachedRoutine } from "./programSheetRelay";
 import { useProgramService } from "./ProgramServiceContext";
@@ -133,6 +135,8 @@ export function ProgramSheetScreen({ params }: { readonly params: Params }) {
   // Recette du lot 2 (11/12/2026, B24, Hermann : « Il faut un message de confirmation ») : routine dont « Retirer » attend la
   // confirmation. [Glisser puis la coche, sans fenêtre — remplacé.]
   const [detachAsked, setDetachAsked] = useState<{ readonly id: string; readonly name: string } | null>(null);
+  // Lot 2b (B09, B12, B15) : collisions créées par l'extension de la période, présentées à la coche.
+  const [periodCollisions, setPeriodCollisions] = useState<{ readonly view: CollisionView; readonly adjustment: Shortening } | null>(null);
   const countRef = useRef<View>(null);
   const [saving, setSaving] = useState(false);
   const [saveFailed, setSaveFailed] = useState(false);
@@ -326,18 +330,22 @@ export function ProgramSheetScreen({ params }: { readonly params: Params }) {
       .editFingerprint(stored?.id ?? null, concerned)
       .then(async (fingerprint) => {
         fingerprintRef.current = { value: fingerprint, routineIds: concerned };
-        if (startDate === null || endDate === null) return { count: 0, shortened: false };
-        return programs.periodAdjustment([...kept, ...reconfirmed], before, { start: startDate, end: endDate });
+        if (startDate === null || endDate === null) return { adjustment: { count: 0, shortened: false }, collisions: null };
+        const after = { start: startDate, end: endDate };
+        const adjustment = await programs.periodAdjustment([...kept, ...reconfirmed], before, after);
+        // Lot 2b (B09, B12) : collisions créées par les bornes liées qui suivent la période (programme enregistré seulement).
+        const collisions = before === null ? null : await programs.periodCollisions(kept, before, after);
+        return { adjustment, collisions };
       })
       .then(
-      (adjustment) => {
+      ({ adjustment, collisions }) => {
         savingRef.current = false;
         setSaving(false);
-        // Raccourcissement déjà confirmé à la fermeture du calendrier (recette du 11/12/2026) : la coche ne redemande pas.
-        const confirmed = confirmedRef.current;
-        const alreadyConfirmed = adjustment.shortened && confirmed !== null && confirmed.start === startDate && confirmed.end === endDate;
-        if (adjustment.count > 0 && !alreadyConfirmed) setShortening(adjustment);
-        else commit();
+        if (collisions !== null && collisions.collisions.length > 0) {
+          setPeriodCollisions({ view: collisions, adjustment });
+          return;
+        }
+        continueSave(adjustment, startDate, endDate);
       },
       () => {
         savingRef.current = false;
@@ -345,6 +353,15 @@ export function ProgramSheetScreen({ params }: { readonly params: Params }) {
         setSaveFailed(true);
       },
     );
+  };
+
+  /** Suite de la coche après le contrôle des collisions : confirmation des créneaux hors période, puis écriture. */
+  const continueSave = (adjustment: Shortening, startDate: LocalDate | null, endDate: LocalDate | null) => {
+    // Raccourcissement déjà confirmé à la fermeture du calendrier (recette du 11/12/2026) : la coche ne redemande pas.
+    const confirmed = confirmedRef.current;
+    const alreadyConfirmed = adjustment.shortened && confirmed !== null && confirmed.start === startDate && confirmed.end === endDate;
+    if (adjustment.count > 0 && !alreadyConfirmed) setShortening(adjustment);
+    else commit();
   };
 
   const commit = () => {
@@ -841,6 +858,21 @@ export function ProgramSheetScreen({ params }: { readonly params: Params }) {
             setPeriodCheck(null);
           }}
           testIDPrefix="program-period-check"
+        />
+      ) : null}
+      {periodCollisions !== null ? (
+        <CollisionDialog
+          view={periodCollisions.view}
+          onModify={() => setPeriodCollisions(null)}
+          onKeep={() => {
+            const { view, adjustment } = periodCollisions;
+            setPeriodCollisions(null);
+            programs.acceptCollisions(view.collisions.flatMap((entry) => entry.pairs)).then(
+              () => continueSave(adjustment, draft.startDate, draft.endDate),
+              () => setSaveFailed(true),
+            );
+          }}
+          testIDPrefix="program-collision"
         />
       ) : null}
       {detachAsked !== null ? (
