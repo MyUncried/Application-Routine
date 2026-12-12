@@ -159,7 +159,7 @@ Départ : `c231837d4`. Nœud Figma lu avant de coder (contexte de design et capt
 - Tests : `npx jest -w 2 src/features/programs src/features/planning src/domain src/shared/i18n` : 196 suites passées, 1 ignorée ; 3 276 tests passés, 4 ignorés ; tsc et eslint sans erreur. Le mouvement lui-même (fluidité, ralenti) n'est pas testable en Jest : à vérifier sur iPhone.
 - Synchronisation : A (glissement horizontal documenté) et D (mouvement) ; aucun document à modifier.
 - iPhone : glisser lentement (la frise suit le doigt, s'arrête sur une semaine) ; lancer (élan puis ralenti, arrêt doux sur un début de semaine) ; titre qui change pendant le défilement ; flèches qui font défiler en douceur ; nom de phase, nom du mois et titre de routine lisibles quand ils sont coupés par le bord ; aucun saut de hauteur.
-- Point ouvert F-3 (non bloquant) : lignes vides pour les routines hors de la plage affichée.
+- F-3 arbitré par Hermann le 13/12/2026 : « F-3 oui ok » — lignes des routines hors de la plage affichée conservées (hauteur stable). Aucun changement de code ; aucun point À CLARIFIER restant.
 
 ### Recette — plusieurs semaines et retour haptique (Hermann, 13/12/2026)
 
