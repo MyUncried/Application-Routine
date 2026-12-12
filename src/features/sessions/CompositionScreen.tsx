@@ -6135,6 +6135,8 @@ export function CompositionScreen({ sessionId = null, modal = false }: Compositi
               modal && sessionId !== null
                 ? {
                     // Figma `13204:26037` : cercle bleu de 48 à liseré blanc, icône Démarrer en relief de 40 (D-599).
+                    // Recette du 12/12/2026 (Hermann, autres remarques, b : « alors que le bouton "Enregistrer" est gris, le bouton
+                    // Démarrer est toujours bleu (mais inactif), il doit être gris aussi ») : indisponible, cercle gris comme Enregistrer.
                     trailing: (
                       <Pressable
                         onPress={handleStart}
@@ -6142,10 +6144,12 @@ export function CompositionScreen({ sessionId = null, modal = false }: Compositi
                         accessibilityRole="button"
                         accessibilityLabel={composition.startAccessibilityLabel}
                         accessibilityState={{ disabled: !isCompositionValid || saveState === "saving" }}
-                        style={styles.startInSave}
+                        style={[styles.startInSave, !isCompositionValid || saveState === "saving" ? styles.startInSaveDisabled : null]}
                         testID="composition-start-action"
                       >
-                        {({ pressed }) => <AgendaPlayIcon pressed={pressed} size={40} testID="composition-start-icon" />}
+                        {({ pressed }) => (
+                          <AgendaPlayIcon pressed={pressed} size={40} disabled={!isCompositionValid || saveState === "saving"} testID="composition-start-icon" />
+                        )}
                       </Pressable>
                     ),
                   }
@@ -12086,6 +12090,8 @@ const styles = StyleSheet.create({
     alignItems: "center",
     justifyContent: "center",
   },
+  // Recette du 12/12/2026 (autres remarques, b) : même gris qu'« Enregistrer » indisponible (`PrimaryActionButton`).
+  startInSaveDisabled: { backgroundColor: colors.disabled },
   // Recette du 26/11/2026 (après-midi) : racine des gestes natifs (glisser-pour-options).
   gestureRoot: {
     flex: 1,

@@ -114,15 +114,18 @@ const selected = (mode: "REPETITIONS" | "DURATION") =>
   (screen.getByTestId(`execution-sheet-mode-control-${mode}`, hidden).props.accessibilityState as { readonly selected?: boolean }).selected === true;
 
 describe("AMRAP d'un seul mouvement déplié en place — Durée refusée (recette du 08/12/2026, f)", () => {
-  it("Répétitions déjà choisi : le message est annoncé, la Durée n'est pas sélectionnée, Répétitions reste sélectionné", async () => {
+  // Recette du 12/12/2026 (r1212-duree-refusee-sans-message KO, « Un seul mouvement : La durée n'est pas grisée ») : la Durée est grisée
+  // dès l'ouverture (indisponible, sans message). [Durée touchable, refusée par une alerte — remplacé.]
+  it("Répétitions déjà choisi : la Durée est grisée et ne se sélectionne pas, Répétitions reste sélectionné", async () => {
     const alert = jest.spyOn(Alert, "alert").mockImplementation(() => undefined);
     const { draft, cardId } = singleAmrapCard("REPETITIONS");
     await openMovement(draft, cardId);
     expect(selected("REPETITIONS")).toBe(true);
+    expect(screen.getByTestId("execution-sheet-mode-control-DURATION", hidden).props.accessibilityState).toMatchObject({ disabled: true });
     await act(async () => {
       fireEvent.press(screen.getByTestId("execution-sheet-mode-control-DURATION", hidden));
     });
-    expect(alert).toHaveBeenCalledWith(t.lastRepetitionsLocked);
+    expect(alert).not.toHaveBeenCalledWith(t.lastRepetitionsLocked);
     expect(selected("DURATION")).toBe(false);
     expect(selected("REPETITIONS")).toBe(true);
     alert.mockRestore();

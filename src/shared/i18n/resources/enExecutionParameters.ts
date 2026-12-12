@@ -77,6 +77,7 @@ export const executionParameters: Widen<typeof frExecutionParameters> = {
     unsetSpoken: "no value",
     series: "Sets",
     seriesCountRow: "Number of sets",
+    roundCountRow: "Number of rounds",
     eachSeries: "Each set",
     seriesSingular: "set",
     seriesPlural: "sets",

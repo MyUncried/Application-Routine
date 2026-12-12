@@ -85,6 +85,15 @@ describe("charges des tableaux à une ligne par mouvement (c-tabata-recap, 08/11
     const loopFirst: ModelMovement[] = [movement("loop", { mode: "REPETITIONS", repetitions: 10 }), { ...movement("in", { mode: "REPETITIONS", repetitions: 5 }), buyIn: true as const }];
     expect(tableCellOrder("AMRAP", loopFirst, {})).toEqual(["obj-1-0", "obj-0-0"]);
   });
+
+  // Recette du 12/12/2026 (r1112-fortime-pause-dernier-tour KO, « le focus ne s'y arrête pas ») : D-681 (19).
+  it("For time, Pause entre les séries Avec : la pause du dernier tour d'un mouvement suivi dans son bloc est parcourue ; pas celle du dernier mouvement", () => {
+    const loop = [movement("a", { mode: "REPETITIONS", repetitions: 10, pauseOn: true }), movement("b", { mode: "REPETITIONS", repetitions: 10, pauseOn: true })];
+    expect(tableCellOrder("FOR_TIME", loop, { roundCount: 2 })).toEqual([
+      "obj-0-0", "pause-0-0", "obj-0-1", "pause-0-1",
+      "obj-1-0", "pause-1-0", "obj-1-1",
+    ]);
+  });
 });
 
 describe("présentation des tableaux (t-coche-q ; remarque e du 06/11 ; spécification du 08/11)", () => {
