@@ -205,11 +205,11 @@ export const programs = {
     /** Recette du 12/12/2026 (Hermann : « début de période ensuite fin de période ensuite personnalisée »). [« Autre » — remplacé.] */
     custom: "Personnalisé",
     periodEnd: "Fin\nde période",
-    atPeriodEnd: "En fin de période",
-    atPeriodStart: "En début de période",
-    /** Recette du 12/12/2026 (Hermann : « en début/fin de Nè période », è en exposant). [« , toutes les {count} périodes » — remplacé.] */
-    atNthPeriodEnd: "En fin de {count}ᵉ période",
-    atNthPeriodStart: "En début de {count}ᵉ période",
+    /** Recette du 12/12/2026 (Hermann : « Écrit "Début/Fin de période, 1 fois sur N" que je vois comment ça déborde »). [« En fin de période », « En fin de {count}ᵉ période » (ordinal, recette du soir), « , toutes les {count} périodes » — remplacés.] */
+    atPeriodEnd: "Fin de période",
+    atPeriodStart: "Début de période",
+    atNthPeriodEnd: "Fin de période, 1 fois sur {count}",
+    atNthPeriodStart: "Début de période, 1 fois sur {count}",
     wheelEvery: "Toutes les",
     periodOne: "période",
     periodMany: "périodes",

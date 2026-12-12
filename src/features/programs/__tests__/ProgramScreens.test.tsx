@@ -775,7 +775,7 @@ describe("D-690 — sélecteur de structure du programme", () => {
     expect(phrase()).toBe("Par périodes glissantes de 7 jours, avec 2 jours de repos en fin de période, intégrés aux périodes.");
     expect(textOf(structureRow("rest_length"))).toContain("2 jours");
     expect(screen.queryByTestId("program-structure-first")).toBeNull();
-    expect(textOf(structureRow("cadence"))).toContain("FréquenceEn fin de période");
+    expect(textOf(structureRow("cadence"))).toContain("FréquenceFin de période");
     expect(textOf(structureRow("last"))).toContain("Fin du programme");
     expect(structureHint("placement")).toBe("Les périodes de repos sont comptées dans la durée du programme, sa date de fin ne change pas.");
     expect(saveButton().props.accessibilityState).toMatchObject({ disabled: true });
@@ -948,18 +948,18 @@ describe("D-690 — sélecteur de structure du programme", () => {
     expect(within(screen.getByTestId("program-structure-cadence-drawer", { includeHiddenElements: true })).getByTestId("program-structure-every-periods-wheel-prefix", { includeHiddenElements: true })).toBeTruthy();
     expect(structureWheel("program-structure-every-periods-wheel")).toHaveLength(1);
     act(() => structureWheel("program-structure-every-periods-wheel")[0]!.onChange(2));
-    expect(textOf(structureRow("cadence"))).toContain("En fin de 2ᵉ période");
+    expect(textOf(structureRow("cadence"))).toContain("Fin de période, 1 fois sur 2");
     expect(phrase()).toBe("Par périodes glissantes de 7 jours, avec 2 jours de repos en fin de 2ᵉ période, intégrés aux périodes.");
     // Début de période.
     chooseRhythm("PERIOD_START");
-    expect(textOf(structureRow("cadence"))).toContain("En début de 2ᵉ période");
+    expect(textOf(structureRow("cadence"))).toContain("Début de période, 1 fois sur 2");
     expect(screen.queryByTestId("program-structure-first")).toBeNull();
     // Personnalisé : Premier repos visible, roulettes nombre et unité ; retour : N conservé (CP-4).
     customRhythm();
     expect(screen.getByTestId("program-structure-first")).toBeTruthy();
     expect(structureWheel("program-structure-cadence-count-wheel")).toHaveLength(2);
     chooseRhythm("PERIOD_END");
-    expect(textOf(structureRow("cadence"))).toContain("En fin de 2ᵉ période");
+    expect(textOf(structureRow("cadence"))).toContain("Fin de période, 1 fois sur 2");
     closeStructure();
     fireEvent.press(saveButton());
     await flush();
@@ -974,7 +974,7 @@ describe("D-690 — sélecteur de structure du programme", () => {
     await enableRest();
     act(() => segmented("placement").props.onSelectionChange("INSERTED"));
     chooseRhythm("PERIOD_START");
-    expect(textOf(structureRow("cadence"))).toContain("En début de période");
+    expect(textOf(structureRow("cadence"))).toContain("Début de période");
     expect(screen.queryByTestId("program-structure-cadence-hint")).toBeNull();
     act(() => structureWheel("program-structure-period-count-wheel")[0]!.onChange(2));
     expect(textOf(structureRow("period"))).toContain("7 jours");

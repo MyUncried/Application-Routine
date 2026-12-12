@@ -175,6 +175,7 @@ Détails dans la spec du lot. Aucun document normatif modifié sur cette branche
 - Correction suivante : segmenté sur mesure validé par Hermann ; ordre Début de période, Fin de période, Personnalisé ; libellé « Personnalisé » rétabli. Tests programmes et textes : 235 réussis ; typage et lint sans erreur. iPhone : ordre et libellés.
 - Corrections suivantes : haut de la carte fixe après l'ouverture ; durée de la période en jours | semaines ; options du repos en tiroir ; « Fréquence » à la place de « Récurrence ». Tests programmes, planification, domaine et textes : 528 réussis, 1 ignoré ; typage et lint sans erreur. iPhone : haut immobile en changeant d'option ou en ouvrant une ligne ; roues jours | semaines ; tiroir des options à l'activation et à la désactivation de Repos.
 - Correction suivante (option A, choix de Hermann) : la carte garde son haut tant qu'elle tient ; elle remonte seulement quand elle atteindrait le bas, et ne défile qu'une fois toute la hauteur entre l'en-tête et le bas occupée. Tests planification et programmes réussis ; typage et lint sans erreur. iPhone : ouvrir Fréquence, Premier repos ou Dernier repos — la carte remonte sans défiler tant qu'elle tient.
+- Correction suivante (essai) : valeur de la ligne Fréquence « Fin de période, 1 fois sur N » (« Fin de période » pour 1). Tests programmes et textes : 237 réussis ; typage et lint sans erreur. iPhone : débordement de la valeur sur la ligne.
 
 ## Commit final et état Git
 
