@@ -398,14 +398,16 @@ export function ExecutionScreen({
     return () => screenAwake.keepAwake(false);
   }, [running, screenAwake]);
 
+  // D-683, Hermann 11/12/2026 (« Synthèse : suppression d'une exécution ») : sur l'écran de synthèse aussi, le retour système est sans effet (seules sorties : Enregistrer, Supprimer).
+  const holdBack = active !== null;
   useEffect(() => {
-    if (!running) return;
+    if (!holdBack) return;
     const subscription = BackHandler.addEventListener(
       "hardwareBackPress",
       () => true,
     );
     return () => subscription.remove();
-  }, [running]);
+  }, [holdBack]);
 
   const live = active === null ? null : service.project();
   // Recette du 17/11/2026 (ftr2-modale-borne, Hermann : « Lorsqu'on laisse le temps filer pendant que la modale d'arrêt défile : il faut
@@ -574,6 +576,12 @@ export function ExecutionScreen({
    * [À CLARIFIER (D-534) : après un arrêt volontaire, la suite doit être proposée (« Passer à la suivante » ou
    * « Terminer ») ; formulation et dessin à définir — en attendant, l'arrêt termine la chaîne.]
    */
+  // D-683 (recette du 11/12/2026) : après « Supprimer », retour à l'écran d'où la séance a été lancée (Catalogue ou Agenda).
+  const leave = useCallback(() => {
+    service.release();
+    if (router.canGoBack()) router.back();
+    else router.replace("/");
+  }, [router, service]);
   const close = useCallback(() => {
     const finishedNormally = service.current()?.state.finish?.reason === "COMPLETED";
     const startedAtMs = service.current()?.state.startedAtMs ?? null;
@@ -820,6 +828,14 @@ export function ExecutionScreen({
             // Point 3 : dans un parcours, la douleur « avant » de la séance suivante est la douleur ressentie saisie ici.
             if (input.painAfter !== null) chosenPain.current = input.painAfter;
             fadeOut(close);
+          }}
+          onDelete={async () => {
+            // D-683, Hermann 11/12/2026 (« Synthèse : suppression d'une exécution ») : rien n'est enregistré, la Séance reste « à faire ».
+            // Recette du 11/12/2026 (r1112-synthese-suppression KO, Hermann : « revenir directement soit au catalogue de séance, soit à
+            // l'agenda en fonction de l'écran à partir duquel on a lancé la séance ») : retour à l'écran de départ, sans écran
+            // intermédiaire. [Même sortie qu'après Enregistrer (Agenda au jour de l'exécution pour une séance du Catalogue) — remplacé.]
+            await service.discardFinished();
+            fadeOut(leave);
           }}
         />
           )}

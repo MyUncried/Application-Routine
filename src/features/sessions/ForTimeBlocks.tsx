@@ -640,7 +640,7 @@ export function SeriesBlock({
                     <View style={styles.separator} pointerEvents="none" />
                     <PauseRule geometry={geometryOf(item)} />
                     {columns.map((at) => (
-                      <ValueColumn key={at} item={item} index={index} at={at} last={at === count - 1} geometry={geometryOf(item)} mode={kit.mode(item)} heading={heading(at)} access={access} onChange={onChange} bind={bind} />
+                      <ValueColumn key={at} item={item} index={index} at={at} last={at === count - 1 && local === rows.length - 1} geometry={geometryOf(item)} mode={kit.mode(item)} heading={heading(at)} access={access} onChange={onChange} bind={bind} />
                     ))}
                   </View>
                 ); })}
@@ -943,7 +943,8 @@ function NameRow({
  */
 export function parametersLine(mode: ExecutionMode | undefined, bilateral: boolean): { readonly text: string; readonly missing: boolean } {
   if (mode === undefined) return { text: tt().parametersToComplete, missing: true };
-  const unit = mode === "DURATION" ? tt().durationUnitShort : tt().repetitionsUnitShort;
+  // Recette du 11/12/2026 (r1112-mode-distance) : « (distance) » en Mode Distance. [« (rép.) » en Distance — anomalie corrigée.]
+  const unit = mode === "DURATION" ? tt().durationUnitShort : mode === "DISTANCE" ? tt().distanceUnitShort : tt().repetitionsUnitShort;
   // Audit Figma du 07/12/2026 (AMRAP 13590:24362, EMOM 13531:24564, Tabata 13703:24378…) : entre parenthèses, « (rép.) », « (durée) »,
   // « (rép. · bilatéral) ». [Avant : sans parenthèses — remplacé.]
   return { text: `(${bilateral ? `${unit}${tt().bilateralSuffix}` : unit})`, missing: false };
@@ -1063,7 +1064,8 @@ const styles = StyleSheet.create({
   blocks: { marginTop: BLOCK.gap, gap: BLOCK.gap },
   blocksInline: { marginTop: 0 },
   // Format déplié en place : le fond est celui du cadre du tableau (couleur du déroulé), Hermann, 03/12/2026.
-  blockInline: { backgroundColor: "transparent" },
+  // Recette du 12/12/2026 : format déplié en place, cadre fermé au bas de la dernière ligne (Figma `13638:24364`). [Retrait bas de 4 — remplacé.]
+  blockInline: { backgroundColor: "transparent", paddingBottom: 0 },
   // Bloc pleine largeur, sans marge latérale (CE-FMT-02 §8).
   block: { backgroundColor: PANEL, paddingBottom: BLOCK.bottomInset },
   blockRow: { flexDirection: "row" },
