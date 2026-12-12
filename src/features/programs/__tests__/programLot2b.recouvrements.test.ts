@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it } from "@jest/globals";
 import type { EngineState } from "@/domain/execution/kernel";
 import { collisionPairId } from "@/domain/planning/collisions";
-import { EVERY_TIME, type RoutineDraft } from "@/domain/planning/Routine";
+import { EVERY_TIME, type RoutineDraft, type Weekday } from "@/domain/planning/Routine";
 import type { ProgramDraft } from "@/domain/programs/Program";
 import { collisionDialogText, overlapNotice } from "@/features/planning/CollisionDialog";
 import { DRAFT_ROUTINE_ID, PlanningService } from "@/features/planning/PlanningService";
@@ -31,7 +31,7 @@ let executions: SqliteExecutionRepository;
 let ids = 0;
 
 const daily = (until: string) => ({ unit: "DAY" as const, every: 1, weekdays: [], end: { kind: "UNTIL" as const, date: until } });
-const weekly = (weekday: number, until: string) => ({ unit: "WEEK" as const, every: 1, weekdays: [weekday], end: { kind: "UNTIL" as const, date: until } });
+const weekly = (weekday: Weekday, until: string) => ({ unit: "WEEK" as const, every: 1, weekdays: [weekday], end: { kind: "UNTIL" as const, date: until } });
 
 // Entrées : identité propre à chaque routine (clé primaire de `routine_entries`), séance `s-a` par défaut.
 const draft = (patch: Partial<RoutineDraft> = {}): RoutineDraft => ({

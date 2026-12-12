@@ -42,7 +42,7 @@
 
 ## Preuves et tests
 
-- `npx tsc --noEmit` : propre. `eslint` sur tous les fichiers touchés ou créés : propre.
+- `npx tsc --noEmit` : propre. [Correctif du 12/12/2026 : au commit `497ae0c32`, tsc signalait 4 erreurs de type dans `programLot2b.recouvrements.test.ts` (jours de semaine typés `number`), non vues avant la livraison ; corrigées par le commit suivant (type `Weekday`), tsc vérifié propre.] `eslint` sur tous les fichiers touchés ou créés : propre.
 - Nouveaux tests : `programLot2b.recouvrements.test.ts` (10 : collision et dates, l'heure ignorée, séances différentes, B22, B23, occurrence commencée, « Garder les deux » mémorisé puis réévalué, identité symétrique, B14 même séance et séance différente, périodes sans jour commun, période étendue, migration 051) ; `PlanningScreen.integration.test.tsx` (fenêtre, bleu, « Modifier » sans écriture, « Garder les deux »).
 - Tests adaptés : version courante 50 → 51 (tests de migrations), liste des tables (031, 033) ; aide `save` de l'écran de planification (collision incidente acceptée) ; identités à largeur fixe dans ce même fichier (l'ordre `created_at, id` dépendait du nombre de tests précédents).
 - `jest -w 2` par morceaux :
