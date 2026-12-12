@@ -27,6 +27,7 @@ import { SqliteRoutineRepository } from "@/infrastructure/database/repositories/
 import { NodeSqliteDatabase } from "@/infrastructure/database/testing/NodeSqliteDatabase";
 import { expectSwipeRevealRule } from "@/shared/gestures/testing/fireSwipeReveal";
 import { TestSafeAreaProvider } from "@/shared/ui/TestSafeAreaProvider";
+import { colors } from "@/shared/ui/tokens";
 import type { EngineState } from "@/domain/execution/kernel";
 
 /**
@@ -928,6 +929,11 @@ describe("D-690 — sélecteur de structure du programme", () => {
     fireEvent.press(structureRow("cadence"));
     expect(screen.getByTestId("program-structure-rhythm-period_end").props.accessibilityState).toMatchObject({ selected: true });
     expect(screen.getByTestId("program-structure-rhythm-custom").props.accessibilityState).toMatchObject({ selected: false });
+    // Une seule option en bleu : l'option en cours.
+    const color = (value: string) => (StyleSheet.flatten(screen.getByTestId(`program-structure-rhythm-${value}-label`).props.style) as { color: string }).color;
+    expect(color("period_end")).toBe(colors.primary);
+    expect(color("custom")).not.toBe(colors.primary);
+    expect(color("period_start")).not.toBe(colors.primary);
     expect(screen.UNSAFE_root.findAll((node) => node.props.testID === "program-structure-rhythm-segmented")).toHaveLength(0);
     // Roulette : seul le nombre défile ; « Toutes les » et « période » (singulier pour 1) fixes.
     expect(within(screen.getByTestId("program-structure-cadence-drawer", { includeHiddenElements: true })).getByTestId("program-structure-every-periods-wheel-prefix", { includeHiddenElements: true })).toBeTruthy();

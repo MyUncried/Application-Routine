@@ -315,8 +315,8 @@ export function ProgramStructureCard({ open, onDismiss, setting, start, end, end
               )}
               <PeriodDrawer open={selected === "CADENCE"} height={44 + WHEEL_HEIGHT} separator={separator} testID="program-structure-cadence-drawer">
                 {/* Recette du 12/12/2026 (Hermann : « pour le segmenté, reprend le format de "Fin de programme" ») : trois boutons texte au
-                    format du bouton « Fin du programme » — bleus, gris pour l'option en cours ou indisponible (« Début de période » en
-                    insérés : la toucher donne la raison). [Contrôle segmenté natif — remplacé.] */}
+                    format du bouton « Fin du programme » ; option en cours bleue, autres noires, indisponible grise (« Début de
+                    période » en insérés : la toucher donne la raison). [Contrôle segmenté natif — remplacé.] */}
                 <View style={styles.rhythmButtons}>
                   {(
                     [
@@ -333,7 +333,12 @@ export function ProgramStructureCard({ open, onDismiss, setting, start, end, end
                       style={styles.textButton}
                       testID={`program-structure-rhythm-${option.value.toLowerCase()}`}
                     >
-                      <Text style={[styles.valueText, option.value === rhythm || !option.available ? styles.unavailable : null]}>{option.label}</Text>
+                      {/* Recette du 12/12/2026 (Hermann : « Lorsque Début de période ou Fin de période est sélectionné, Personnalisé est
+                          sélectionné aussi. Il ne faut pas. ») : seule l'option en cours est bleue ; les autres en noir, une option
+                          indisponible en gris. [Option en cours grise, autres bleues — remplacé.] */}
+                      <Text style={[styles.valueText, option.value === rhythm ? null : option.available ? styles.rhythmOther : styles.unavailable]} testID={`program-structure-rhythm-${option.value.toLowerCase()}-label`}>
+                        {option.label}
+                      </Text>
                     </Pressable>
                   ))}
                 </View>
@@ -475,6 +480,7 @@ const styles = StyleSheet.create({
   separator: { height: 1, backgroundColor: colors.border, marginHorizontal: spacing[12] },
   center: { flex: 1, alignItems: "center", justifyContent: "center" },
   rhythmButtons: { flexDirection: "row", justifyContent: "space-evenly" },
+  rhythmOther: { color: colors.textPrimary },
   wheelZone: { height: WHEEL_HEIGHT },
   calendar: { flex: 1, alignItems: "center" },
   // Recette du 12/12/2026 (Hermann : « tu peux centrer horizontalement les deux contrôles segmentés »).

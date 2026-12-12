@@ -166,6 +166,7 @@ Détails dans la spec du lot. Aucun document normatif modifié sur cette branche
 - Choix du rythme : trois boutons texte au format de « Fin du programme » (bleus ; gris pour l'option en cours, et pour « Début de période » en insérés) à la place du segmenté natif. Autres contrôles inchangés.
 - Tests : programmes et textes 235 réussis ; typage et lint sans erreur.
 - iPhone : rendu du ᵉ en exposant ; trois boutons sur une ligne, lisibles, sans troncature.
+- Correction suivante (« Personnalisé est sélectionné aussi ») : seule l'option en cours en bleu, autres en noir, indisponible en gris. Tests programmes : 157 réussis ; typage et lint sans erreur. iPhone : une seule option bleue dans chaque mode.
 
 ## Commit final et état Git
 
