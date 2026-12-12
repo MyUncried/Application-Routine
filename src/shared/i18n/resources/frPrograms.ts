@@ -169,9 +169,8 @@ export const programs = {
     inserted: "insérés entre les périodes",
     reasonCalendarWeeks: "En périodes calendaires, des repos insérés doivent durer un nombre entier de semaines.",
     reasonFixedEnd: "Avec une date de fin fixe, les repos ne peuvent pas être insérés : ils reporteraient la fin.",
-    /** D-690 mis à jour (RP-4, CP-6) ; « Début de période » grisé en repos inséré. */
+    /** D-690 mis à jour (RP-4, CP-6). */
     reasonRestLongerThanPeriod: "La durée du repos doit rester inférieure à la durée de la période.",
-    reasonInsertedPeriodStart: "Des repos insérés ne peuvent pas être placés en début de période.",
     reasonStarted: "Le type de périodes ne change plus une fois une séance passée ou commencée.",
     reasonWeeks: "La périodicité n’est pas un nombre entier de semaines.",
     reasonInvalid: "Ce réglage n’est pas possible.",
@@ -200,10 +199,10 @@ export const programs = {
     /** Récurrence en semaines (recette du 12/12/2026, Hermann : « Tous devient Toutes lorsqu'on passe en semaine »). */
     everyWeeks: "Toutes les ",
     /** Récurrence (D-690 mis à jour, Figma PROG 13d « Segmenté — Rythme des repos », « Roulette — Toutes les N périodes »). */
-    /** Recette du 12/12/2026 (Hermann : « Écrire Début de période et Fin de période sur deux lignes »). */
-    periodStart: "Début\nde période",
+    /** Segmenté natif (recette du 12/12/2026) : une ligne. [« Début / de période », « Fin / de période » sur deux lignes — remplacé.] */
+    periodStart: "Début de période",
     custom: "Personnalisé",
-    periodEnd: "Fin\nde période",
+    periodEnd: "Fin de période",
     atPeriodEnd: "En fin de période",
     atPeriodStart: "En début de période",
     /** Recette du 12/12/2026 (Hermann : « en début/fin de Nè période », è en exposant). [« , toutes les {count} périodes » — remplacé.] */

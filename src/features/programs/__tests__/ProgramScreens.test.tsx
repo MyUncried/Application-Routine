@@ -27,7 +27,6 @@ import { SqliteRoutineRepository } from "@/infrastructure/database/repositories/
 import { NodeSqliteDatabase } from "@/infrastructure/database/testing/NodeSqliteDatabase";
 import { expectSwipeRevealRule } from "@/shared/gestures/testing/fireSwipeReveal";
 import { TestSafeAreaProvider } from "@/shared/ui/TestSafeAreaProvider";
-import { colors } from "@/shared/ui/tokens";
 import type { EngineState } from "@/domain/execution/kernel";
 
 /**
@@ -736,11 +735,9 @@ const closeStructure = () => fireEvent.press(screen.getByTestId("program-structu
 const enableRest = () => act(() => within(screen.getByTestId("program-structure-rest-switch")).UNSAFE_getByType(SwiftUIToggle).props.onIsOnChange(true));
 const structureRow = (key: string) => screen.getByTestId(`program-structure-${key}`);
 /** Récurrence personnalisée (D-690 mis à jour : le défaut est « Fin de période »). */
-/** Récurrence : boutons texte (format « Fin du programme ») ; la ligne est ouverte avant de toucher. */
-const chooseRhythm = (value: "PERIOD_START" | "CUSTOM" | "PERIOD_END") => {
-  if (!structureRow("cadence").props.accessibilityState.selected) fireEvent.press(structureRow("cadence"));
-  fireEvent.press(screen.getByTestId(`program-structure-rhythm-${value.toLowerCase()}`));
-};
+/** Récurrence : contrôle segmenté natif (format du Placement). */
+const rhythmSegmented = () => within(screen.getByTestId("program-structure-rhythm-segmented", { includeHiddenElements: true })).UNSAFE_getByType(SwiftUIPicker);
+const chooseRhythm = (value: "PERIOD_START" | "CUSTOM" | "PERIOD_END") => act(() => rhythmSegmented().props.onSelectionChange(value));
 const customRhythm = () => chooseRhythm("CUSTOM");
 const structureHint = (key: string) => textOf(screen.getByTestId(`program-structure-${key}-hint`));
 const segmented = (drawer: string) => within(screen.getByTestId(`program-structure-${drawer}-drawer`, { includeHiddenElements: true })).UNSAFE_getByType(SwiftUIPicker);
@@ -926,18 +923,9 @@ describe("D-690 — sélecteur de structure du programme", () => {
     const seen = [...new Set(all.map((node) => node.props.testID as string))];
     expect(seen).toEqual(order.map((node) => node.props.testID));
     // Segmenté : trois options, « Fin de période » sélectionnée.
-    fireEvent.press(structureRow("cadence"));
-    expect(screen.getByTestId("program-structure-rhythm-period_end").props.accessibilityState).toMatchObject({ selected: true });
-    expect(screen.getByTestId("program-structure-rhythm-custom").props.accessibilityState).toMatchObject({ selected: false });
-    // Une seule option en bleu : l'option en cours.
-    const color = (value: string) => (StyleSheet.flatten(screen.getByTestId(`program-structure-rhythm-${value}-label`).props.style) as { color: string }).color;
-    expect(color("period_end")).toBe(colors.primary);
-    // Deux lignes (recette du 12/12/2026).
-    expect(textOf(screen.getByTestId("program-structure-rhythm-period_start-label"))).toBe("Début\nde période");
-    expect(textOf(screen.getByTestId("program-structure-rhythm-period_end-label"))).toBe("Fin\nde période");
-    expect(color("custom")).not.toBe(colors.primary);
-    expect(color("period_start")).not.toBe(colors.primary);
-    expect(screen.UNSAFE_root.findAll((node) => node.props.testID === "program-structure-rhythm-segmented")).toHaveLength(0);
+    // Segmenté natif à trois options, « Fin de période » sélectionnée, toutes disponibles.
+    expect(rhythmSegmented().props.selection).toBe("PERIOD_END");
+    expect(rhythmSegmented().props.children.map((child: { props: { children: string } }) => child.props.children)).toEqual(["Début de période", "Personnalisé", "Fin de période"]);
     // Roulette : seul le nombre défile ; « Toutes les » et « période » (singulier pour 1) fixes.
     expect(within(screen.getByTestId("program-structure-cadence-drawer", { includeHiddenElements: true })).getByTestId("program-structure-every-periods-wheel-prefix", { includeHiddenElements: true })).toBeTruthy();
     expect(structureWheel("program-structure-every-periods-wheel")).toHaveLength(1);
@@ -960,17 +948,16 @@ describe("D-690 — sélecteur de structure du programme", () => {
     expect((await lastSetting(program.id)).rest).toMatchObject({ durationDays: 2, rhythm: "PERIOD_END", everyPeriods: 2 });
   });
 
-  it("récurrence : « Début de période » refusé en repos insérés (raison) ; durée de la période sous la durée du repos refusée (CP-6)", async () => {
+  it("récurrence : « Début de période » disponible en repos insérés ; durée de la période sous la durée du repos refusée (CP-6)", async () => {
     const program = await createProgram({ startDate: "2030-09-15", endDate: "2030-12-14" });
     render(withService(<ProgramSheetScreen params={{ programId: program.id }} />));
     await flush();
     openStructure();
     enableRest();
     act(() => segmented("placement").props.onSelectionChange("INSERTED"));
-    expect(screen.getByTestId("program-structure-rhythm-period_start", { includeHiddenElements: true }).props.accessibilityState).toMatchObject({ disabled: true });
     chooseRhythm("PERIOD_START");
-    expect(structureHint("cadence")).toBe("Des repos insérés ne peuvent pas être placés en début de période.");
-    expect(textOf(structureRow("cadence"))).toContain("En fin de période");
+    expect(textOf(structureRow("cadence"))).toContain("En début de période");
+    expect(screen.queryByTestId("program-structure-cadence-hint")).toBeNull();
     act(() => structureWheel("program-structure-period-wheel")[0]!.onChange(2));
     expect(textOf(structureRow("period"))).toContain("7 jours");
     expect(screen.getByTestId("program-structure-period-hint")).toBeTruthy();

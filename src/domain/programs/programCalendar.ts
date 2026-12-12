@@ -90,16 +90,18 @@ export function isRestDay(setting: CalendarSetting, anchor: number, day: number)
 /**
  * Série des repos : premier jour et intervalle (jours). Personnalisé : F et c (D-690). Rythme de période (RP-2) : depuis B, le début du
  * programme en glissant, le lundi de sa semaine en calendaire (CP-1), avec p la durée de la période et N le nombre de périodes —
- * intégré, fin : B + N·p − r tous les N·p ; intégré, début : B + (N − 1)·p tous les N·p ; inséré, fin : B + N·p tous les N·p + r (les
- * périodes se comptent en jours actifs, le repos s'ajoute après la N-ième). [Inséré, début : refusé par la validation ; calculé comme
- * l'intégré par sécurité.]
+ * intégré, fin : B + N·p − r tous les N·p ; intégré, début : B + (N − 1)·p tous les N·p. Inséré (les périodes se comptent en jours
+ * actifs, les repos s'ajoutent) : fin, B + N·p tous les N·p + r (après la N-ième période) ; début, B + (N − 1)·p tous les N·p + r (avant
+ * les jours actifs de la N-ième période). [Inséré, début : refusé — remplacé le 12/12/2026, Hermann : « laisse l'option active dans tous
+ * les cas » ; placement C-7.]
  */
 function restSeries(setting: CalendarSetting, rest: RestSetting, anchor: number): { readonly first: number; readonly cadence: number } {
   const rhythm = restRhythm(rest);
   if (rhythm === "CUSTOM") return { first: firstRestDay(rest, anchor), cadence: rest.cadenceDays };
   const base = setting.periodMode === "CALENDAR" ? anchor - (isoWeekdayOf(anchor) - 1) : anchor;
   const span = (rest.everyPeriods ?? 1) * setting.periodDays;
-  if (rhythm === "PERIOD_END" && setting.restMode === "INSERTED") return { first: base + span, cadence: span + rest.durationDays };
+  if (setting.restMode === "INSERTED")
+    return { first: rhythm === "PERIOD_END" ? base + span : base + span - setting.periodDays, cadence: span + rest.durationDays };
   return rhythm === "PERIOD_END" ? { first: base + span - rest.durationDays, cadence: span } : { first: base + span - setting.periodDays, cadence: span };
 }
 

@@ -109,7 +109,6 @@ export type CalendarSettingIssue =
   | "REST_INSERTED_CALENDAR_NOT_WEEKS"
   | "REST_INSERTED_WITH_FIXED_END"
   | "REST_LONGER_THAN_PERIOD"
-  | "REST_INSERTED_PERIOD_START"
   | "PHASES_EMPTY"
   | "PHASE_PERIODS_INVALID"
   | "PHASE_ID_DUPLICATE";
@@ -134,11 +133,11 @@ export function validateCalendarSetting(setting: CalendarSetting, endFixed: bool
     if (setting.restMode === "INSERTED" && endFixed) issues.push("REST_INSERTED_WITH_FIXED_END");
     if ((rest.firstDate !== undefined && !LOCAL_DATE.test(rest.firstDate)) || (rest.lastDate !== undefined && !LOCAL_DATE.test(rest.lastDate))) issues.push("REST_INVALID");
     if (rest.durationUnit === "WEEK" && rest.durationDays % 7 !== 0) issues.push("REST_INVALID");
-    // RP-1, RP-4 : rythme calé sur les périodes — N entier ≥ 1, repos plus court que la période ; inséré en début de période indisponible.
+    // RP-1, RP-4 : rythme calé sur les périodes — N entier ≥ 1, repos plus court que la période. [Inséré en début de période refusé —
+    // remplacé le 12/12/2026, Hermann : « laisse l'option active dans tous les cas ».]
     const rhythm = restRhythm(rest);
     if (rest.everyPeriods !== undefined && (!Number.isInteger(rest.everyPeriods) || rest.everyPeriods < 1)) issues.push("REST_INVALID");
     if (rhythm !== "CUSTOM" && rest.durationDays >= setting.periodDays) issues.push("REST_LONGER_THAN_PERIOD");
-    if (rhythm === "PERIOD_START" && setting.restMode === "INSERTED") issues.push("REST_INSERTED_PERIOD_START");
   }
   if (setting.phases.length === 0) issues.push("PHASES_EMPTY");
   if (setting.phases.some((phase) => !Number.isInteger(phase.periods) || phase.periods < 1 || !Number.isInteger(phase.adjustDays))) issues.push("PHASE_PERIODS_INVALID");

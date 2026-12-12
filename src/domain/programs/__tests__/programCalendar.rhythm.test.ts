@@ -75,14 +75,21 @@ describe("RP-2 — inséré", () => {
     expect(value.end).toBe("2026-11-05");
   });
 
+  it("début de période : 2 jours ajoutés avant les 7 jours actifs de chaque période ; la fin recule", () => {
+    const value = calendar(setting(START_1, { restMode: "INSERTED" }));
+    expect(rests(value).slice(0, 6)).toEqual(["2026-09-15", "2026-09-16", "2026-09-24", "2026-09-25", "2026-10-03", "2026-10-04"]);
+    expect(value.activeDays).toBe(42);
+    expect(rests(calendar(setting({ ...START_1, everyPeriods: 2 }, { restMode: "INSERTED" }))).slice(0, 4)).toEqual(["2026-09-22", "2026-09-23", "2026-10-08", "2026-10-09"]);
+  });
+
   it("fin de période, N = 2 et dernier repos", () => {
     expect(rests(calendar(setting({ ...END_1, everyPeriods: 2, lastDate: "2026-10-01" }, { restMode: "INSERTED" })))).toEqual(["2026-09-29", "2026-09-30"]);
   });
 });
 
 describe("RP-1, RP-4 — validation, données", () => {
-  it("début de période inséré refusé ; repos plus long que la période refusé ; N entier ≥ 1", () => {
-    expect(validateCalendarSetting(setting(START_1, { restMode: "INSERTED" }), false)).toEqual(["REST_INSERTED_PERIOD_START"]);
+  it("repos plus long que la période refusé ; N entier ≥ 1 ; début de période inséré accepté (12/12/2026)", () => {
+    expect(validateCalendarSetting(setting(START_1, { restMode: "INSERTED" }), false)).toEqual([]);
     expect(validateCalendarSetting(setting({ ...END_1, durationDays: 7, cadenceDays: 10 }), false)).toEqual(["REST_LONGER_THAN_PERIOD"]);
     expect(validateCalendarSetting(setting({ ...END_1, everyPeriods: 0 }), false)).toEqual(["REST_INVALID"]);
     expect(validateCalendarSetting(setting({ ...END_1, durationDays: 12 }, { periodDays: 14 }), false)).toEqual([]);

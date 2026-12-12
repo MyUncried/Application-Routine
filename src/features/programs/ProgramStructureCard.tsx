@@ -71,7 +71,6 @@ function reasonOf(result: MutationResult): string | null {
   if (issue === "REST_INSERTED_CALENDAR_NOT_WEEKS") return ts.reasonCalendarWeeks;
   if (issue === "REST_INSERTED_WITH_FIXED_END") return ts.reasonFixedEnd;
   if (issue === "REST_LONGER_THAN_PERIOD") return ts.reasonRestLongerThanPeriod;
-  if (issue === "REST_INSERTED_PERIOD_START") return ts.reasonInsertedPeriodStart;
   return ts.reasonInvalid;
 }
 
@@ -313,34 +312,22 @@ export function ProgramStructureCard({ open, onDismiss, setting, start, end, end
                       : t.atPeriodStart
                 ),
               )}
-              <PeriodDrawer open={selected === "CADENCE"} height={44 + WHEEL_HEIGHT} separator={separator} testID="program-structure-cadence-drawer">
-                {/* Recette du 12/12/2026 (Hermann : « pour le segmenté, reprend le format de "Fin de programme" ») : trois boutons texte au
-                    format du bouton « Fin du programme » ; option en cours bleue, autres noires, indisponible grise (« Début de
-                    période » en insérés : la toucher donne la raison). [Contrôle segmenté natif — remplacé.] */}
-                <View style={styles.rhythmButtons}>
-                  {(
-                    [
-                      { value: "PERIOD_START", label: t.periodStart, available: setting.restMode === "INTEGRATED" },
+              <PeriodDrawer open={selected === "CADENCE"} height={SEGMENT_ZONE + WHEEL_HEIGHT} separator={separator} testID="program-structure-cadence-drawer">
+                {/* Recette du 12/12/2026 (Hermann : « utilise le format du contrôle segmenté du placement pour ces trois options. Même
+                    taille de texte ») : même contrôle segmenté natif que le Placement ; « laisse l'option active dans tous les cas » :
+                    les trois options toujours disponibles. [Boutons texte au format « Fin du programme », « Début de période » grisé en
+                    insérés — remplacés.] */}
+                <View style={styles.segmentZone}>
+                  <Segmented
+                    options={[
+                      { value: "PERIOD_START", label: t.periodStart, available: true },
                       { value: "CUSTOM", label: t.custom, available: true },
                       { value: "PERIOD_END", label: t.periodEnd, available: true },
-                    ] as const
-                  ).map((option) => (
-                    <Pressable
-                      key={option.value}
-                      onPress={() => (option.value === rhythm ? undefined : withRest("CADENCE", { ...rest, rhythm: option.value, everyPeriods }))}
-                      accessibilityRole="button"
-                      accessibilityState={{ selected: option.value === rhythm, disabled: !option.available }}
-                      style={styles.textButton}
-                      testID={`program-structure-rhythm-${option.value.toLowerCase()}`}
-                    >
-                      {/* Recette du 12/12/2026 (Hermann : « Lorsque Début de période ou Fin de période est sélectionné, Personnalisé est
-                          sélectionné aussi. Il ne faut pas. ») : seule l'option en cours est bleue ; les autres en noir, une option
-                          indisponible en gris. [Option en cours grise, autres bleues — remplacé.] */}
-                      <Text style={[styles.valueText, styles.rhythmLabel, option.value === rhythm ? null : option.available ? styles.rhythmOther : styles.unavailable]} testID={`program-structure-rhythm-${option.value.toLowerCase()}-label`}>
-                        {option.label}
-                      </Text>
-                    </Pressable>
-                  ))}
+                    ]}
+                    value={rhythm}
+                    onChange={(next) => (next === rhythm ? undefined : withRest("CADENCE", { ...rest, rhythm: next as RestRhythm, everyPeriods }))}
+                    testID="program-structure-rhythm-segmented"
+                  />
                 </View>
                 <View style={styles.wheelZone}>
                   {rhythm === "CUSTOM"
@@ -479,9 +466,7 @@ const styles = StyleSheet.create({
   hint: { ...type.supporting, fontSize: 12, color: colors.textSecondary, paddingHorizontal: spacing[16], marginTop: -spacing[8], paddingBottom: spacing[8] },
   separator: { height: 1, backgroundColor: colors.border, marginHorizontal: spacing[12] },
   center: { flex: 1, alignItems: "center", justifyContent: "center" },
-  rhythmButtons: { flexDirection: "row", justifyContent: "space-evenly" },
-  rhythmOther: { color: colors.textPrimary },
-  rhythmLabel: { textAlign: "center" },
+  segmentZone: { height: SEGMENT_ZONE },
   wheelZone: { height: WHEEL_HEIGHT },
   calendar: { flex: 1, alignItems: "center" },
   // Recette du 12/12/2026 (Hermann : « tu peux centrer horizontalement les deux contrôles segmentés »).
