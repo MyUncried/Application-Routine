@@ -1,7 +1,7 @@
 import * as Haptics from "expo-haptics";
 import { Fade } from "@/shared/ui/Fade";
 import { createContext, useContext, useEffect, useId, useRef, useState, type ReactNode } from "react";
-import { isGlassEffectAPIAvailable, isLiquidGlassAvailable } from "expo-glass-effect";
+import { GlassView, isGlassEffectAPIAvailable, isLiquidGlassAvailable } from "expo-glass-effect";
 import { Animated, Easing, InputAccessoryView, Platform, Pressable, StyleSheet, Text, View, type PressableProps } from "react-native";
 
 import type { TimedOrCountedMode } from "@/domain/activities/ExecutionParameters";
@@ -59,9 +59,8 @@ const BAR_BACKGROUND = "#E1E4E8";
 const BAR_TEXT_COLOR = "#5C4DFF";
 const BAR_FONT_SIZE = 14;
 /** Recette iPhone du 12/12/2026 (iOS 26) : capsules des boutons — fond, contour, fond appuyé (valeurs d'intégration). */
-const BAR_CAPSULE_FILL = "#FFFFFF";
-const BAR_CAPSULE_BORDER = "rgba(60, 60, 67, 0.28)";
-const BAR_CAPSULE_PRESSED = "#D5D8DD";
+// Recette du 12/12/2026 (second retour) : liseré blanc du verre.
+const BAR_GLASS_RIM = "rgba(255, 255, 255, 0.85)";
 /**
  * PRE-7 B.3 (B9) : marges latérales de la barre et écart entre deux emplacements — valeurs
  * d'intégration (non tirées de Figma), choisies pour que « ← Précédent » (85,4 en Regular 14)
@@ -161,6 +160,12 @@ const KeyboardBarCopyContext = createContext(false);
  * les boutons se redessinaient, certains sans leur verre. Boutons en capsule claire, contour marqué et ombre légère ; seul le bouton
  * appuyé s'assombrit ; « Fermer » bleu KODJO ; triangle de l'appui long ramené dans la capsule (il était rogné par son arrondi). Barre
  * toujours transparente, rattachée. [Verre natif `GlassView` par bouton (essai A′ du 11/12/2026) — remplacé.]
+ *
+ * [Capsules claires opaques remplacées le 12/12/2026 (second retour de Hermann : « Ca manque un peu d'élégance car il n'y a à la fois
+ * plus aucun effet glass / aucune transparence, et des bords trop marqués. Reviens sur le format initial, avec liseré blanc je crois,
+ * mais avec une légère ombre ») : retour au verre natif `GlassView` par bouton (« Fermer » teinté bleu KODJO), bordé d'un liseré blanc
+ * fin et d'une ombre légère ; le liseré garde un cadre visible à chaque bouton même pendant un redessin du verre. Le triangle de
+ * l'appui long reste dans la capsule. Le redessin du verre au rechargement de la barre (cause ci-dessus) n'est pas supprimé.]
  */
 function keyboardGlassAvailable(): boolean {
   if (Platform.OS !== "ios") return false;
@@ -172,21 +177,21 @@ function keyboardGlassAvailable(): boolean {
 }
 
 /**
- * Bouton de la barre : capsule claire contournée quand `glass` (iOS 26), sinon inchangé. `tint` : capsule pleine de cette couleur
- * (« Fermer »). Seul le bouton appuyé change d'aspect.
+ * Bouton de la barre : capsule de verre natif bordée d'un liseré blanc et d'une ombre légère quand `glass` (iOS 26), sinon inchangé.
+ * `tint` : verre teinté de cette couleur (« Fermer »). Verre interactif : seul le bouton touché réagit.
  */
 function BarPressable({ glass, tint, style, children, ...rest }: PressableProps & { readonly glass: boolean; readonly tint?: string; readonly children?: ReactNode }) {
   if (!glass) return <Pressable {...rest} style={style}>{children}</Pressable>;
   return (
-    <Pressable
-      {...rest}
-      style={({ pressed }) => [
-        style as object,
-        styles.buttonGlass,
-        tint !== undefined ? { backgroundColor: tint, borderColor: tint } : null,
-        pressed ? (tint !== undefined ? styles.buttonGlassPressedTint : styles.buttonGlassPressed) : null,
-      ]}
-    >
+    <Pressable {...rest} style={[style as object, styles.buttonGlass]}>
+      <GlassView
+        glassEffectStyle="regular"
+        isInteractive
+        {...(tint !== undefined ? { tintColor: tint } : {})}
+        pointerEvents="none"
+        style={styles.glassFill}
+      />
+      <View pointerEvents="none" style={styles.glassRim} />
       {children}
     </Pressable>
   );
@@ -730,22 +735,33 @@ const styles = StyleSheet.create({
   barGlass: {
     backgroundColor: "transparent",
   },
-  // Recette du 12/12/2026 : capsule claire, contour et ombre marqués (lisible sur fond clair) ; appuyée : assombrie.
+  // Recette du 12/12/2026 (second retour) : capsule de verre, ombre légère (non rognée : pas d'overflow sur la capsule).
   buttonGlass: {
-    backgroundColor: BAR_CAPSULE_FILL,
+    backgroundColor: "transparent",
     borderRadius: BAR_BUTTON_HEIGHT / 2,
-    borderWidth: 1,
-    borderColor: BAR_CAPSULE_BORDER,
     shadowColor: "#000000",
-    shadowOpacity: 0.12,
-    shadowRadius: 2,
+    shadowOpacity: 0.1,
+    shadowRadius: 3,
     shadowOffset: { width: 0, height: 1 },
   },
-  buttonGlassPressed: {
-    backgroundColor: BAR_CAPSULE_PRESSED,
+  glassFill: {
+    position: "absolute",
+    top: 0,
+    bottom: 0,
+    left: 0,
+    right: 0,
+    borderRadius: BAR_BUTTON_HEIGHT / 2,
   },
-  buttonGlassPressedTint: {
-    opacity: 0.7,
+  // Liseré blanc fin, au-dessus du verre.
+  glassRim: {
+    position: "absolute",
+    top: 0,
+    bottom: 0,
+    left: 0,
+    right: 0,
+    borderRadius: BAR_BUTTON_HEIGHT / 2,
+    borderWidth: StyleSheet.hairlineWidth * 2,
+    borderColor: BAR_GLASS_RIM,
   },
   // Triangle de l'appui long dans une capsule : ramené à l'intérieur de son arrondi.
   menuTriangleCapsule: {
