@@ -158,7 +158,9 @@ export const programs = {
     /** Rythme calé sur les périodes (D-690 mis à jour, CP-2) : « … de repos en fin de période, toutes les 2 périodes, … ». */
     atPeriodEnd: " en fin de période",
     atPeriodStart: " en début de période",
-    everyPeriods: ", toutes les {count} périodes",
+    /** Recette du 12/12/2026 : « en fin de 2ᵉ période » (exposant typographique ᵉ). [« , toutes les {count} périodes » — remplacé.] */
+    atNthPeriodEnd: " en fin de {count}ᵉ période",
+    atNthPeriodStart: " en début de {count}ᵉ période",
     dayOne: "jour",
     dayMany: "jours",
     weekOne: "semaine",
@@ -203,7 +205,9 @@ export const programs = {
     periodEnd: "Fin de période",
     atPeriodEnd: "En fin de période",
     atPeriodStart: "En début de période",
-    everyPeriods: ", toutes les {count} périodes",
+    /** Recette du 12/12/2026 (Hermann : « en début/fin de Nè période », è en exposant). [« , toutes les {count} périodes » — remplacé.] */
+    atNthPeriodEnd: "En fin de {count}ᵉ période",
+    atNthPeriodStart: "En début de {count}ᵉ période",
     wheelEvery: "Toutes les",
     periodOne: "période",
     periodMany: "périodes",

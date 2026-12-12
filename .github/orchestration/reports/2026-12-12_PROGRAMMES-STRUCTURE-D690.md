@@ -160,6 +160,13 @@ Détails dans la spec du lot. Aucun document normatif modifié sur cette branche
 - **Fichiers** : domaine (`ProgramStructure.ts`, `programCalendar.ts`, `phaseMutations.ts`), base (`migration055.ts`, `migrateDatabase.ts`, `constants.ts`), écran (`ProgramStructureCard.tsx`, `ProgramSettingPhrase.tsx`, `PlanningWheelPopover.tsx`), textes FR/EN, tests (nouveaux et assertions de version), spec du lot, ce rapport.
 - **Commit et état Git** : commit qui contient cette section, branche poussée, aucune PR, aucune fusion.
 
+### Recette du soir — Récurrence
+
+- Valeur et phrase : « En fin de 2ᵉ période » / « En début de 2ᵉ période » (ᵉ en exposant typographique) ; chaque période : « En fin de période ».
+- Choix du rythme : trois boutons texte au format de « Fin du programme » (bleus ; gris pour l'option en cours, et pour « Début de période » en insérés) à la place du segmenté natif. Autres contrôles inchangés.
+- Tests : programmes et textes 235 réussis ; typage et lint sans erreur.
+- iPhone : rendu du ᵉ en exposant ; trois boutons sur une ligne, lisibles, sans troncature.
+
 ## Commit final et état Git
 
 Voir le commit qui contient ce rapport sur `programmes/structure-d690-20261212` (poussé, aucune PR, aucune fusion).

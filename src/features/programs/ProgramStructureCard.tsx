@@ -303,22 +303,39 @@ export function ProgramStructureCard({ open, onDismiss, setting, start, end, end
                     {daysText(rest.cadenceDays, cadenceUnit)}
                   </Text>
                 ) : (
-                  `${rhythm === "PERIOD_END" ? t.atPeriodEnd : t.atPeriodStart}${everyPeriods > 1 ? fillTemplate(t.everyPeriods, { count: String(everyPeriods) }) : ""}`
+                  // Recette du 12/12/2026 (Hermann : « Le texte affiché devient "en début/fin de Nè période" (mettre è en exposant selon la
+                  // convention) ») : « En fin de 2ᵉ période » ; chaque période : « En fin de période ». [« En fin de période, toutes les N
+                  // périodes » — remplacé.]
+                  everyPeriods > 1
+                    ? fillTemplate(rhythm === "PERIOD_END" ? t.atNthPeriodEnd : t.atNthPeriodStart, { count: String(everyPeriods) })
+                    : rhythm === "PERIOD_END"
+                      ? t.atPeriodEnd
+                      : t.atPeriodStart
                 ),
               )}
-              <PeriodDrawer open={selected === "CADENCE"} height={SEGMENT_ZONE + WHEEL_HEIGHT} separator={separator} testID="program-structure-cadence-drawer">
-                <View style={styles.segmentZone}>
-                  <Segmented
-                    options={[
-                      // « Début de période » grisé en repos inséré (D-690 mis à jour).
+              <PeriodDrawer open={selected === "CADENCE"} height={44 + WHEEL_HEIGHT} separator={separator} testID="program-structure-cadence-drawer">
+                {/* Recette du 12/12/2026 (Hermann : « pour le segmenté, reprend le format de "Fin de programme" ») : trois boutons texte au
+                    format du bouton « Fin du programme » — bleus, gris pour l'option en cours ou indisponible (« Début de période » en
+                    insérés : la toucher donne la raison). [Contrôle segmenté natif — remplacé.] */}
+                <View style={styles.rhythmButtons}>
+                  {(
+                    [
                       { value: "PERIOD_START", label: t.periodStart, available: setting.restMode === "INTEGRATED" },
                       { value: "CUSTOM", label: t.custom, available: true },
                       { value: "PERIOD_END", label: t.periodEnd, available: true },
-                    ]}
-                    value={rhythm}
-                    onChange={(next) => (next === rhythm ? undefined : withRest("CADENCE", { ...rest, rhythm: next as RestRhythm, everyPeriods }))}
-                    testID="program-structure-rhythm-segmented"
-                  />
+                    ] as const
+                  ).map((option) => (
+                    <Pressable
+                      key={option.value}
+                      onPress={() => (option.value === rhythm ? undefined : withRest("CADENCE", { ...rest, rhythm: option.value, everyPeriods }))}
+                      accessibilityRole="button"
+                      accessibilityState={{ selected: option.value === rhythm, disabled: !option.available }}
+                      style={styles.textButton}
+                      testID={`program-structure-rhythm-${option.value.toLowerCase()}`}
+                    >
+                      <Text style={[styles.valueText, option.value === rhythm || !option.available ? styles.unavailable : null]}>{option.label}</Text>
+                    </Pressable>
+                  ))}
                 </View>
                 <View style={styles.wheelZone}>
                   {rhythm === "CUSTOM"
@@ -457,7 +474,7 @@ const styles = StyleSheet.create({
   hint: { ...type.supporting, fontSize: 12, color: colors.textSecondary, paddingHorizontal: spacing[16], marginTop: -spacing[8], paddingBottom: spacing[8] },
   separator: { height: 1, backgroundColor: colors.border, marginHorizontal: spacing[12] },
   center: { flex: 1, alignItems: "center", justifyContent: "center" },
-  segmentZone: { height: SEGMENT_ZONE },
+  rhythmButtons: { flexDirection: "row", justifyContent: "space-evenly" },
   wheelZone: { height: WHEEL_HEIGHT },
   calendar: { flex: 1, alignItems: "center" },
   // Recette du 12/12/2026 (Hermann : « tu peux centrer horizontalement les deux contrôles segmentés »).

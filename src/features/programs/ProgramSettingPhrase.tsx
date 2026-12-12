@@ -62,7 +62,12 @@ export function ProgramSettingPhrase({ setting, onOpen }: SettingPhraseProps) {
             ) : (
               // Rythme calé sur les périodes (CP-2) : « … de repos en fin de période[, toutes les N périodes], … ».
               value(
-                `${(rhythm === "PERIOD_END" ? t.atPeriodEnd : t.atPeriodStart).trimStart()}${(rest.everyPeriods ?? 1) > 1 ? fillTemplate(t.everyPeriods, { count: String(rest.everyPeriods) }) : ""}`,
+                ((rest.everyPeriods ?? 1) > 1
+                  ? fillTemplate(rhythm === "PERIOD_END" ? t.atNthPeriodEnd : t.atNthPeriodStart, { count: String(rest.everyPeriods) })
+                  : rhythm === "PERIOD_END"
+                    ? t.atPeriodEnd
+                    : t.atPeriodStart
+                ).trimStart(),
                 "program-setting-rhythm",
               )
             )}
