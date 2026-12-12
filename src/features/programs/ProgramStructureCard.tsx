@@ -1,5 +1,5 @@
-import { Host, Picker as SwiftUIPicker, Text as SwiftUIText, Toggle } from "@expo/ui/swift-ui";
-import { foregroundStyle, labelsHidden, pickerStyle, tag } from "@expo/ui/swift-ui/modifiers";
+import { Host, Picker as SwiftUIPicker, Text as SwiftUIText } from "@expo/ui/swift-ui";
+import { foregroundStyle, pickerStyle, tag } from "@expo/ui/swift-ui/modifiers";
 import { useState, type ReactNode } from "react";
 import { Platform, Pressable, StyleSheet, Switch, Text, View } from "react-native";
 
@@ -241,16 +241,9 @@ export function ProgramStructureCard({ open, onDismiss, setting, start, end, end
           {/* 3. Repos : interrupteur ; activé, 2 jours tous les 10 jours, F par défaut. */}
           <View style={styles.row} testID="program-structure-rest">
             <Text style={styles.label}>{t.rest}</Text>
-            {/* Recette du 12/12/2026 (Hermann : « Centrer verticalement l'interrupteur ») : sur iOS, interrupteur SwiftUI natif dimensionné
-                par son contenu (le `Switch` de React Native garde un cadre de 51 × 31, plus petit que l'interrupteur d'iOS 26, qui en
-                déborde). */}
-            {Platform.OS === "ios" ? (
-              <Host matchContents testID="program-structure-rest-switch">
-                <Toggle isOn={rest !== null} onIsOnChange={toggleRest} label={t.rest} modifiers={[labelsHidden()]} />
-              </Host>
-            ) : (
-              <Switch value={rest !== null} onValueChange={toggleRest} accessibilityLabel={t.rest} testID="program-structure-rest-switch" />
-            )}
+            {/* Recette du 12/12/2026 (Hermann : « Tu as changé le style […] du bouton repos lorsqu'il n'est pas actif ») : interrupteur
+                d'origine rétabli. [Interrupteur SwiftUI (centrage vertical) — retiré.] */}
+            <Switch value={rest !== null} onValueChange={toggleRest} accessibilityLabel={t.rest} testID="program-structure-rest-switch" />
           </View>
 
           {rest === null ? null : (

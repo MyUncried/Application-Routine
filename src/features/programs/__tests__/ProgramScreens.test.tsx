@@ -17,7 +17,7 @@ import { ProgramServiceContext } from "@/features/programs/ProgramServiceContext
 import { ProgramSheetScreen } from "@/features/programs/ProgramSheetScreen";
 import { JournalRoutineCard } from "@/features/planning/JournalRoutineCard";
 import { DateCalendar } from "@/features/planning/PlanningControls";
-import { DatePicker, Picker as SwiftUIPicker, Toggle as SwiftUIToggle } from "@expo/ui/swift-ui";
+import { DatePicker, Picker as SwiftUIPicker } from "@expo/ui/swift-ui";
 import * as relay from "@/features/programs/programSheetRelay";
 import { migrateDatabase } from "@/infrastructure/database/migrateDatabase";
 import { SqliteExecutionRepository } from "@/infrastructure/database/repositories/SqliteExecutionRepository";
@@ -732,7 +732,7 @@ const phrase = () => textOf(screen.getByTestId("program-setting-phrase"));
 /** D-690 : sélecteur de structure (carte centrée). */
 const openStructure = () => fireEvent.press(screen.getByTestId("program-setting"));
 const closeStructure = () => fireEvent.press(screen.getByTestId("program-structure-popover-scrim", { includeHiddenElements: true }));
-const enableRest = () => act(() => within(screen.getByTestId("program-structure-rest-switch")).UNSAFE_getByType(SwiftUIToggle).props.onIsOnChange(true));
+const enableRest = () => fireEvent(screen.getByTestId("program-structure-rest-switch"), "valueChange", true);
 const structureRow = (key: string) => screen.getByTestId(`program-structure-${key}`);
 const structureHint = (key: string) => textOf(screen.getByTestId(`program-structure-${key}-hint`));
 const segmented = (drawer: string) => within(screen.getByTestId(`program-structure-${drawer}-drawer`, { includeHiddenElements: true })).UNSAFE_getByType(SwiftUIPicker);
