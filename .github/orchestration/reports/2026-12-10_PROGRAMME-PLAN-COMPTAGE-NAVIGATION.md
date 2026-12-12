@@ -80,3 +80,4 @@ Communiqués dans le compte rendu de livraison.
 - Précision du 12/12/2026 (Hermann) : ligne d'explication grise sous le type de période. PROG 13d, D-690 et CE-PROG-02-C mis à jour.
 - Demande du 12/12/2026 (Hermann) : date de dernier repos. PROG 13d (ligne « Dernier repos », « Fin du programme » par défaut) ; D-690, CE-PROG-02-C, calendrier du programme, chapitre 10.
 - Précision du 12/12/2026 (Hermann) : Premier repos avant la cadence ; « Tous les » renommé « Récurrence » (valeur « Tous les 10 jours »). PROG 13d, D-690, CE-PROG-02-C.
+- Précisions du 12/12/2026 (Hermann) : « Tous les » écrit avant la valeur de Récurrence ; explication grise sous Placement. PROG 13d, D-690, CE-PROG-02-C.
