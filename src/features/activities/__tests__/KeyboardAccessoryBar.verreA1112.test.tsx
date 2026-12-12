@@ -41,23 +41,37 @@ function bar(attached: boolean) {
 }
 
 describe("Essai A′ du 11/12/2026 — barre du clavier sur verre", () => {
-  it("barre rattachée sous Liquid Glass : fond transparent, chaque bouton sur verre natif avec liseré blanc et ombre légère, « Fermer » teinté", () => {
+  it("barre rattachée sous Liquid Glass : fond transparent, capsules translucides sans verre natif (vidéo du 12/12/2026), « Fermer » bleu", () => {
     mockGlassAvailable = true;
     render(bar(true));
     expect(StyleSheet.flatten(screen.getByTestId("execution-sheet-keyboard-bar", hidden).props.style)).toMatchObject({ backgroundColor: "transparent" });
-    // Second retour du 12/12/2026 : retour au verre natif par bouton (interactif : seul le bouton touché réagit).
-    const glasses = screen.getAllByTestId("bar-glass", hidden);
-    expect(glasses.length).toBeGreaterThanOrEqual(4);
-    for (const glass of glasses) expect(glass.props.isInteractive).toBe(true);
+    // Vidéo du 12/12/2026 (02:33) : le verre natif clignotait à chaque rechargement et pendant les fondus — retiré.
+    expect(screen.queryAllByTestId("bar-glass", hidden)).toHaveLength(0);
     const capsule = (id: string) => StyleSheet.flatten(screen.getByTestId(id, hidden).props.style);
-    // Captures du 12/12/2026 (02:28) : voile translucide sous le verre, capsule visible même sans verre dessiné.
-    expect(capsule("execution-sheet-keyboard-failure")).toMatchObject({ backgroundColor: "rgba(255, 255, 255, 0.45)", borderRadius: 18, shadowOpacity: 0.14 });
+    expect(capsule("execution-sheet-keyboard-failure")).toMatchObject({ backgroundColor: "rgba(255, 255, 255, 0.6)", borderRadius: 18, shadowOpacity: 0.14 });
     expect(capsule("execution-sheet-keyboard-failure").overflow).toBeUndefined();
-    expect(capsule("execution-sheet-keyboard-close")).toMatchObject({ backgroundColor: "#0508E5D9", borderRadius: 18 });
-    expect(glasses.filter((glass) => glass.props.tintColor === "#0508E5")).toHaveLength(1);
+    expect(capsule("execution-sheet-keyboard-close")).toMatchObject({ backgroundColor: "#0508E5E6", borderRadius: 18 });
   });
 
-  it("second retour du 12/12/2026 : liseré blanc fin au-dessus du verre de chaque bouton", () => {
+  it("seul le bouton appuyé change d'aspect", () => {
+    mockGlassAvailable = true;
+    render(bar(true));
+    const styleFn = (id: string) => {
+      type Node = { props: { style?: unknown }; parent: Node | null };
+      let node: Node | null = screen.getByTestId(id, hidden) as unknown as Node;
+      while (node !== null && typeof node.props.style !== "function") node = node.parent;
+      if (node === null) throw new Error(`style à fonction introuvable pour ${id}`);
+      return node.props.style as (state: { pressed: boolean }) => ViewStyle;
+    };
+    const failure = styleFn("execution-sheet-keyboard-failure");
+    expect(StyleSheet.flatten(failure({ pressed: true }))).toMatchObject({ backgroundColor: "rgba(205, 210, 220, 0.85)" });
+    expect(StyleSheet.flatten(failure({ pressed: false }))).toMatchObject({ backgroundColor: "rgba(255, 255, 255, 0.6)" });
+    const close = styleFn("execution-sheet-keyboard-close");
+    expect(StyleSheet.flatten(close({ pressed: true }))).toMatchObject({ backgroundColor: "#0508E5A6" });
+    expect(StyleSheet.flatten(close({ pressed: false }))).toMatchObject({ backgroundColor: "#0508E5E6" });
+  });
+
+  it("second retour du 12/12/2026 : liseré blanc fin sur chaque capsule", () => {
     mockGlassAvailable = true;
     render(bar(true));
     const failure = screen.getByTestId("execution-sheet-keyboard-failure", hidden);
@@ -97,7 +111,7 @@ describe("Essai A′ du 11/12/2026 — barre du clavier sur verre", () => {
       const node = screen.getByTestId(`keyboard-unit-choice-${key}`, hidden);
       const capsule = StyleSheet.flatten(node.props.style as ViewStyle);
       expect(capsule.opacity).toBeUndefined();
-      expect(capsule).toMatchObject({ backgroundColor: "rgba(255, 255, 255, 0.45)" });
+      expect(capsule).toMatchObject({ backgroundColor: "rgba(255, 255, 255, 0.6)" });
       const dimmed = node.findAll((child) => typeof child.type === "string" && StyleSheet.flatten(child.props.style as ViewStyle)?.opacity === 0.35);
       expect(dimmed).toHaveLength(1);
       expect(dimmed[0].findAll((child) => child.props.testID === "bar-glass")).toHaveLength(0);
