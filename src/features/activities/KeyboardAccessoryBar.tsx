@@ -64,7 +64,8 @@ const BAR_GLASS_RIM = "rgba(255, 255, 255, 0.85)";
 // Captures iPhone du 12/12/2026 (02:28) : verre parfois non dessiné (« m », « km » sans capsule) — voile translucide sous le verre,
 // pour que la capsule reste visible quand iOS ne dessine pas le verre. « Fermer » : voile bleu KODJO (texte blanc toujours lisible).
 // [0,45 sous le verre — porté à 0,6 le 12/12/2026 (vidéo 02:33), verre retiré : le voile fait seul la capsule translucide.]
-const BAR_GLASS_VEIL = "rgba(255, 255, 255, 0.6)";
+// Hermann, 12/12/2026 : « Fond d'un bouton 75% ; l'ombre à 30% ». [0,6 — remplacé.]
+const BAR_GLASS_VEIL = "rgba(255, 255, 255, 0.75)";
 const BAR_GLASS_VEIL_PRESSED = "rgba(205, 210, 220, 0.85)";
 const BAR_GLASS_VEIL_TINT_ALPHA = "E6";
 const BAR_GLASS_VEIL_TINT_PRESSED_ALPHA = "A6";
@@ -768,7 +769,7 @@ const styles = StyleSheet.create({
     backgroundColor: BAR_GLASS_VEIL,
     borderRadius: BAR_BUTTON_HEIGHT / 2,
     shadowColor: "#000000",
-    shadowOpacity: 0.14,
+    shadowOpacity: 0.3,
     shadowRadius: 4,
     shadowOffset: { width: 0, height: 1 },
   },
