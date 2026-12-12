@@ -329,8 +329,8 @@ export function ProgramStructureCard({ open, onDismiss, setting, start, end, end
               <PeriodDrawer open={selected === "PLACEMENT"} height={SEGMENT_ZONE} separator={null} testID="program-structure-placement-drawer">
                 <Segmented
                   options={[
-                    { value: "INTEGRATED", label: t.integrated, available: setting.restMode === "INTEGRATED" || restModeResult.status === "OK" },
-                    { value: "INSERTED", label: t.inserted, available: setting.restMode === "INSERTED" || restModeResult.status === "OK" },
+                    { value: "INTEGRATED", label: t.integratedShort, available: setting.restMode === "INTEGRATED" || restModeResult.status === "OK" },
+                    { value: "INSERTED", label: t.insertedShort, available: setting.restMode === "INSERTED" || restModeResult.status === "OK" },
                   ]}
                   value={setting.restMode}
                   onChange={(mode) => (mode === setting.restMode ? undefined : withRest("PLACEMENT", rest, mode as RestMode))}

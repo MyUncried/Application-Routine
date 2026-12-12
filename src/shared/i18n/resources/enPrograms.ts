@@ -212,6 +212,8 @@ export const programs: Widen<typeof frPrograms> = {
     placement: "Placement",
     integrated: "Within periods",
     inserted: "Between periods",
+    integratedShort: "Within",
+    insertedShort: "Between",
     integratedHint: "Counted in the duration; the end does not change.",
     insertedHint: "Added to the duration; the end moves back {count} days.",
     insertedHintOne: "Added to the duration; the end moves back 1 day.",

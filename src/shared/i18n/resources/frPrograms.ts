@@ -195,6 +195,9 @@ export const programs = {
     placement: "Placement",
     integrated: "Intégrés aux périodes",
     inserted: "Insérés entre les périodes",
+    /** Libellés courts du contrôle segmenté (recette du 12/12/2026, Q-D690-2, Hermann : « B. ») ; la ligne garde le libellé complet. */
+    integratedShort: "Intégrés",
+    insertedShort: "Insérés",
     integratedHint: "Comptés dans la durée ; la fin ne change pas.",
     insertedHint: "Ajoutés à la durée ; la fin recule de {count} jours.",
     insertedHintOne: "Ajoutés à la durée ; la fin recule de 1 jour.",

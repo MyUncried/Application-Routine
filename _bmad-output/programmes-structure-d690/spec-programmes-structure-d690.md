@@ -90,7 +90,7 @@ Demandes de Hermann, citées :
 | # | Demande | Traitement |
 |---|---|---|
 | RS1 | « Centrer verticalement l'interrupteur » | Repos : interrupteur SwiftUI natif (`Toggle`, `labelsHidden`, dimensionné par son contenu) sur iOS ; le `Switch` React Native gardait un cadre plus petit que l'interrupteur d'iOS 26. Classe D. |
-| RS2 | « Mettre les boutons d'option de placement sur deux lignes » | **À CLARIFIER (Q-D690-2)** : le contrôle segmenté natif ne passe pas à la ligne ; aucune autre primitive choisie sans décision (REWORK06). Opération seule en attente. |
+| RS2 | « Mettre les boutons d'option de placement sur deux lignes » | Q-D690-2 : le contrôle segmenté natif ne passe pas à la ligne. Options présentées : A deux lignes à coche, **B libellés courts dans le segmenté**, C segmenté redessiné. **Arbitré** (Hermann, 12/12/2026 : « B. ») : segmenté natif conservé, options « Intégrés » / « Insérés » ; la ligne Placement et la phrase gardent les libellés complets, l'explication grise donne le sens. Classe B (rendu du contrôle ; libellés de D-690 inchangés sur la ligne). |
 | RS3 | « Retirer le trait de séparation qu dessus des boutons d'option segmentés Placement et Type de période » | Tiroirs Type de période et Placement sans trait au-dessus du segmenté. Classe A (rendu). |
 | RS5 | « Tous devient Toutes lorsqu'on passe en semaine » | Récurrence : « Toutes les » en semaines (comme la phrase de réglage). Classe A. |
 | RS6 | « tu peux centrer horizontalement les deux contrôles segmentés » | Segmentés de Type de période et de Placement centrés dans leur tiroir. Classe D (rendu). |
