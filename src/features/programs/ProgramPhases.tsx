@@ -90,6 +90,7 @@ export function PhaseHeader({
 export function PhaseCard({
   phase,
   periodsText,
+  volumeText = null,
   onRename,
   onOpenDuration,
   durationAnchor,
@@ -98,6 +99,8 @@ export function PhaseCard({
 }: {
   readonly phase: PhaseItem;
   readonly periodsText: string;
+  /** Volume (D-633, D-672) ; `null` : non calculable (pas de jour dans le programme). */
+  readonly volumeText?: string | null;
   readonly onRename: (name: string) => void;
   readonly onOpenDuration: () => void;
   readonly durationAnchor: RefObject<View | null>;
@@ -131,6 +134,17 @@ export function PhaseCard({
         <Text style={styles.cardLabel}>{t.duration}</Text>
         <Text style={phase.time === "PAST" ? styles.cardValueReadOnly : styles.cardValue}>{periodsText}</Text>
       </Pressable>
+      {volumeText === null ? null : (
+        <>
+          <View style={styles.separator} />
+          <View style={styles.cardRow} accessible accessibilityLabel={`${t.volume}, ${volumeText}`} testID="program-phase-volume">
+            <Text style={styles.cardLabel}>{t.volume}</Text>
+            <Text style={styles.volume} numberOfLines={1}>
+              {volumeText}
+            </Text>
+          </View>
+        </>
+      )}
       {phase.time === "PAST" ? null : (
         <>
           <View style={styles.separator} />
@@ -166,6 +180,7 @@ const styles = StyleSheet.create({
   cardInput: { flex: 1, textAlign: "right", fontFamily: "Inter_600SemiBold", fontWeight: "600", fontSize: 15, color: colors.primary, padding: 0 },
   cardValue: { fontFamily: "Inter_600SemiBold", fontWeight: "600", fontSize: 15, color: colors.primary },
   cardValueReadOnly: { fontFamily: "Inter_600SemiBold", fontWeight: "600", fontSize: 15, color: colors.textPrimary },
+  volume: { ...type.supporting, fontSize: 14, color: colors.textSecondary, flexShrink: 1, textAlign: "right" },
   destructive: { ...type.body, fontSize: 15, color: colors.danger },
   action: { ...type.body, fontSize: 15, color: colors.primary },
   separator: { height: 1, backgroundColor: colors.border, marginHorizontal: spacing[12] },

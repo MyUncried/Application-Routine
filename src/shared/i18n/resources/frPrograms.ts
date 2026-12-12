@@ -181,6 +181,35 @@ export const programs = {
    * Lot 3 (D-633, D-670, A07, P7) : phases de l'écran du programme. Libellés des choix : D-670 (textes de Hermann) ; noms par
    * défaut, raisons et messages : choix du lot 3 (C19, C21).
    */
+  /**
+   * Lot 4 (D-633, D-672) : plan du programme. Libellés des vues et des marques : D-633, D-672 ; textes de navigation, du volume
+   * et de la carte de routine : choix du lot 4 (C28, C29).
+   */
+  plan: {
+    views: { DAY: "Frise au jour", WEEK: "Frise à la semaine", MONTH: "Calendrier" },
+    previous: "Période précédente",
+    next: "Période suivante",
+    marks: {
+      COMPLETED: "Complétée",
+      PARTIAL: "Partielle",
+      STOPPED: "Arrêtée",
+      LATE: "En retard",
+      UPCOMING: "À venir",
+      DELETED: "Supprimée",
+    },
+    weekdays: ["L", "M", "M", "J", "V", "S", "D"],
+    minutes: "{m} min",
+    hours: "{h} h {m}",
+    weekCount: "{done} réalisées sur {planned} prévues",
+    restDay: "Jour de repos",
+    noSession: "Aucune séance",
+    sessionsOne: "{count} séance",
+    sessionsMany: "{count} séances",
+    noSessionPlanned: "Aucune séance prévue",
+    edit: "Modifier",
+    levels: "Paliers",
+    noLevels: "Aucun",
+  },
   phases: {
     noPhase: "Sans phase",
     addAccessibility: "Ajouter des phases",
@@ -188,6 +217,7 @@ export const programs = {
     name: "Nom",
     nameAccessibility: "Nom de la phase",
     duration: "Durée",
+    volume: "Volume",
     durationAccessibility: "Durée de la phase, {value}",
     periodsOne: "1 période de {days} jours",
     periodsMany: "{count} périodes de {days} jours",

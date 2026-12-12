@@ -1,5 +1,5 @@
 import { useFocusEffect, useRouter } from "expo-router";
-import { useCallback, useEffect, useRef, useState, type ReactNode, type RefObject } from "react";
+import { useCallback, useContext, useEffect, useRef, useState, type ReactNode, type RefObject } from "react";
 import { Alert, Platform, Pressable, ScrollView, StyleSheet, Switch, Text, TextInput, View, type AlertButton } from "react-native";
 import { GestureHandlerRootView } from "react-native-gesture-handler";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
@@ -46,12 +46,25 @@ import {
 } from "./programPeriod";
 import { OutsidePeriodDialog } from "./OutsidePeriodDialog";
 import { PhaseCard, PhaseHeader, type PhaseItem, type PhaseTime } from "./ProgramPhases";
+import { planDuration, ProgramPlan } from "./ProgramPlan";
+import { buildProgramPlan, canShift, defaultPlanView, openingDay, shiftWindow, windowFor, type PlanWindow, type ProgramPlanModel } from "./programPlanModel";
+import { ProgramRoutineCard } from "./ProgramRoutineCard";
+import type { ProgramPlanView } from "@/domain/programs/ProgramRepository";
+import type { AgendaExecution } from "@/domain/planning/occurrenceExecutions";
+import type { Occurrence } from "@/domain/planning/occurrences";
+import { executedProjections, mergeAgendaExecutions } from "@/features/planning/agendaCards";
+import { sessionsDurationLabel } from "@/features/planning/agendaFormat";
+import { formatPlanningSynthesis } from "@/features/planning/planningSummary";
+import { SessionServiceContext } from "@/features/sessions/SessionServiceContext";
+import { useSessionCatalogue } from "@/features/sessions/useSessionCatalogue";
+import type { CatalogueCategoryRef, SessionCatalogueProjection } from "@/features/sessions/sessionCatalogueProjection";
 import { ProgramSettingPhrase } from "./ProgramSettingPhrase";
 import { CollisionDialog } from "@/features/planning/CollisionDialog";
 import type { CollisionView } from "@/features/planning/PlanningService";
 import { formatDayMonthYear, routineProgramFrame, routineProgramLine } from "./programPresentation";
 import { requestProgramSheet, type AttachedRoutine } from "./programSheetRelay";
 import { useProgramService } from "./ProgramServiceContext";
+import type { ProgramService } from "./ProgramService";
 import { PainConsentDialog } from "./PainConsentSheet";
 import { FadeText, FadeView } from "@/shared/ui/Fade";
 
@@ -155,6 +168,15 @@ export function ProgramSheetScreen({ params }: { readonly params: Params }) {
   const [versions, setVersions] = useState<readonly CalendarVersion[]>([]);
   // Lot 3 (D-633, D-670) : phase sélectionnée (sa carte s'affiche) ; roue de sa durée (périodes, appliquée à la fermeture).
   const [selectedPhaseId, setSelectedPhaseId] = useState<string | null>(null);
+  // Lot 4 (D-672) : plan du programme — données de l'Agenda sur la période, vue et plage, sélection (routine, jour du calendrier).
+  const sessionService = useContext(SessionServiceContext);
+  const [projections, setProjections] = useState<ReadonlyMap<string, SessionCatalogueProjection>>(EMPTY_PROJECTIONS);
+  const [planData, setPlanData] = useState<PlanData | null>(null);
+  const [planReload, setPlanReload] = useState(0);
+  const [planWindow, setPlanWindow] = useState<PlanWindow | null>(null);
+  const [storedPlanView, setStoredPlanView] = useState<ProgramPlanView | null | undefined>(undefined);
+  const [selectedRoutineId, setSelectedRoutineId] = useState<string | null>(null);
+  const [selectedDay, setSelectedDay] = useState<LocalDate | null>(null);
   const [phaseWheel, setPhaseWheel] = useState<{ readonly anchor: PopoverAnchor; readonly id: string; readonly periods: number } | null>(null);
   const [phaseNotice, setPhaseNotice] = useState<string | null>(null);
   // « Terminer la phase » qui avance la fin : créneaux à retirer, confirmés comme un raccourcissement (D-543).
@@ -332,8 +354,48 @@ export function ProgramSheetScreen({ params }: { readonly params: Params }) {
     useCallback(() => {
       loadRoutines();
       refreshAttaching();
+      setPlanReload((count) => count + 1);
     }, [loadRoutines, refreshAttaching]),
   );
+  // Lot 4 (D-672) : vue mémorisée du programme (aucune : vue par défaut de D-633).
+  useEffect(() => {
+    if (storedId === null) return;
+    let live = true;
+    programs.planView(storedId).then(
+      (view) => {
+        if (live) setStoredPlanView(view);
+      },
+      () => {
+        if (live) setStoredPlanView(null);
+      },
+    );
+    return () => {
+      live = false;
+    };
+  }, [programs, storedId]);
+  // Lot 4 (D-672) : occurrences, exécutions et traces de la période du brouillon (mêmes données que l'Agenda).
+  const planStart = draft?.startDate ?? null;
+  const planEnd = draft?.endDate ?? null;
+  useEffect(() => {
+    if (planStart === null || planEnd === null || planEnd < planStart) return;
+    let live = true;
+    programs.planData(planStart, planEnd).then(
+      (data) => {
+        if (live)
+          setPlanData({
+            occurrences: data.occurrences,
+            deletedOccurrences: data.deletedOccurrences,
+            executions: mergeAgendaExecutions(data.allExecutions, data.executions),
+            snapshots: data.snapshots,
+            loadedAt: Date.now(),
+          });
+      },
+      (error: unknown) => console.error("Le plan du programme n'a pas pu être chargé.", error),
+    );
+    return () => {
+      live = false;
+    };
+  }, [programs, planStart, planEnd, planReload]);
 
   if (draft === null) return <ScreenShell backgroundColor={colors.catalogueProgramsBackground}>{null}</ScreenShell>;
 
@@ -829,6 +891,75 @@ export function ProgramSheetScreen({ params }: { readonly params: Params }) {
   const selectedPeriods = current.phases.find((phase) => phase.id === selectedPhaseId)?.periods ?? 0;
   const overflow = context?.calendar.overflow ?? 0;
 
+  // ——— Plan du programme (lot 4 ; D-633, D-672) ———
+  const planCalendar = context?.calendar ?? null;
+  const categories = new Map<string, CatalogueCategoryRef>();
+  for (const projection of projections.values()) for (const category of projection.categories) categories.set(category.id, category);
+  const planModel: ProgramPlanModel | null =
+    planCalendar === null || draft.startDate === null
+      ? null
+      : buildProgramPlan({
+          calendar: planCalendar,
+          versions: previewVersions(draft.startDate, current),
+          today,
+          routines: listed,
+          occurrences: planData?.occurrences ?? [],
+          deletedOccurrences: planData?.deletedOccurrences ?? [],
+          executions: planData?.executions ?? [],
+          projections,
+          executionProjections: executedProjections(planData?.snapshots ?? EMPTY_SNAPSHOTS, categories),
+          isPlannable: (sessionId) => projections.get(sessionId)?.status === "ACTIVE",
+          now: planData?.loadedAt ?? 0,
+          displayName: (routine) => routine.name,
+        });
+  // Vue à l'ouverture : la dernière choisie pour ce programme, sinon celle de D-633 ; plage contenant aujourd'hui ou le début.
+  // Nouveau programme : aucune vue mémorisée.
+  const knownView = storedId === null ? null : storedPlanView;
+  const initialView = planModel === null || knownView === undefined ? null : (knownView ?? defaultPlanView(planModel.start, planModel.end, today));
+  const effectiveWindow: PlanWindow | null =
+    planModel === null
+      ? null
+      : planWindow !== null
+        ? windowFor(planWindow.view, planModel.start, planModel.end, planWindow.first)
+        : initialView === null
+          ? null
+          : windowFor(initialView, planModel.start, planModel.end, openingDay(planModel.start, planModel.end, today));
+  const shiftPlan = (shift: -1 | 1) => {
+    if (planModel === null || effectiveWindow === null) return;
+    setPlanWindow(shiftWindow(effectiveWindow, planModel.start, planModel.end, shift));
+  };
+  // Changement de vue : période du jour sélectionné (calendrier), sinon du premier jour visible ; mémorisé aussitôt, hors brouillon.
+  const changePlanView = (view: ProgramPlanView) => {
+    if (planModel === null || effectiveWindow === null || view === effectiveWindow.view) return;
+    const anchor = effectiveWindow.view === "MONTH" && selectedDay !== null ? selectedDay : effectiveWindow.first;
+    setPlanWindow(windowFor(view, planModel.start, planModel.end, anchor));
+    setStoredPlanView(view);
+    if (storedId !== null) programs.setPlanView(storedId, view).catch((error: unknown) => console.error("La vue du plan n'a pas pu être mémorisée.", error));
+  };
+  // Sélection (D-672) : une phase ou une routine ; un élément disparu n'est plus sélectionné (sa carte disparaît).
+  const selectedRoutine = listed.find((routine) => routine.id === selectedRoutineId) ?? null;
+  const selectRoutine = (routineId: string) => {
+    setSelectedPhaseId(null);
+    setSelectedRoutineId((current) => (current === routineId ? null : routineId));
+  };
+  const phaseNames = new Map(phaseItems.map((phase) => [phase.id, phase.name]));
+  /** Volume de la phase (D-633, D-672) : prévu ; une fois commencée, réalisé / prévu, en séances et en durée. */
+  const phaseVolume = (id: string): string | null => {
+    const span = planCalendar?.phases.find((phase) => phase.id === id);
+    if (planModel === null || span === undefined || span.bandStart === null || span.bandEnd === null) return null;
+    const count = planModel.count(span.bandStart, span.bandEnd);
+    const sessions = fillTemplate(count.planned === 1 ? tpl.sessionsOne : tpl.sessionsMany, { count: String(count.planned) });
+    const planned = planDuration(count.plannedSeconds, count.nature);
+    if (count.planned === 0) return tpl.noSessionPlanned;
+    if (span.bandStart > today) return `${sessions} · ${planned}`;
+    return `${count.done} / ${sessions} · ${planDuration(count.doneSeconds)} / ${planned}`;
+  };
+  /** Synthèse de planification de la routine (RM-259), dates comprises dans le programme. */
+  const routineSummary = (routine: Routine): string => {
+    const own = routine.entries.map((entry) => projections.get(entry.sessionId)).filter((projection): projection is SessionCatalogueProjection => projection !== undefined);
+    return formatPlanningSynthesis(routine, sessionsDurationLabel(own));
+  };
+
   // D-673 : avec des repos insérés (qui reportent la fin), la date de fin ne peut pas être fixée.
   const fixedUnavailable = !(draft.endFixed === true) && current.rest !== null && current.restMode === "INSERTED";
   const durationText = draft.startDate === null || draft.endDate === null ? t.chooseDate : `${duration.count} ${unitLabel(duration.unit, duration.count)}`;
@@ -979,7 +1110,10 @@ export function ProgramSheetScreen({ params }: { readonly params: Params }) {
           <PhaseHeader
             phases={phaseItems}
             selectedId={selectedPhase?.id ?? null}
-            onSelect={(id) => setSelectedPhaseId((current) => (current === id ? null : id))}
+            onSelect={(id) => {
+              setSelectedRoutineId(null);
+              setSelectedPhaseId((current) => (current === id ? null : id));
+            }}
             onAddFirst={addPhaseAction}
             addAvailable={addResult.status === "OK"}
           />
@@ -993,9 +1127,33 @@ export function ProgramSheetScreen({ params }: { readonly params: Params }) {
               {fillTemplate(overflow === 1 ? tph.overflowOne : tph.overflowMany, { count: String(overflow) })}
             </Text>
           ) : null}
+          {/* Plan du programme (lot 4 ; D-633, D-672 ; PROG 19 à 21). */}
+          {planModel !== null && effectiveWindow !== null ? (
+            <ProgramPlan
+              model={planModel}
+              window={effectiveWindow}
+              canPrevious={canShift(effectiveWindow, planModel.start, planModel.end, -1)}
+              canNext={canShift(effectiveWindow, planModel.start, planModel.end, 1)}
+              onShift={shiftPlan}
+              onChangeView={changePlanView}
+              phaseNames={phaseNames}
+              selectedRoutineId={selectedRoutine?.id ?? null}
+              onSelectRoutine={selectRoutine}
+              selectedDay={selectedDay}
+              onSelectDay={setSelectedDay}
+            />
+          ) : null}
+          {selectedRoutine === null ? null : (
+            <ProgramRoutineCard
+              name={selectedRoutine.name}
+              summary={routineSummary(selectedRoutine)}
+              onEdit={() => edit(selectedRoutine.id)}
+            />
+          )}
           {selectedPhase === null ? null : (
             <PhaseCard
               phase={selectedPhase}
+              volumeText={phaseVolume(selectedPhase.id)}
               periodsText={periodsText(selectedPeriods, current.periodDays)}
               onRename={(name) => renamePhase(selectedPhase.id, name)}
               onOpenDuration={() => openPhaseDuration(selectedPhase.id, selectedPeriods)}
@@ -1061,6 +1219,7 @@ export function ProgramSheetScreen({ params }: { readonly params: Params }) {
             </FadeText>
           ) : null}
         </ScrollView>
+        {sessionService !== null ? <CatalogueProjections onChange={setProjections} /> : null}
       </SwipeScrollLockContext.Provider>
       {/* « Enregistrer » pleine largeur en bas (D-633) ; activation A-E1. */}
       <PrimaryActionZone onContentHeightChange={actionZone.onContentHeightChange} testID="program-bottom-action">
@@ -1334,6 +1493,32 @@ function LockGlyph({ testID }: { readonly testID: string }) {
 }
 
 const tph = strings.programs.phases;
+const tpl = strings.programs.plan;
+const EMPTY_PROJECTIONS: ReadonlyMap<string, SessionCatalogueProjection> = new Map();
+const EMPTY_SNAPSHOTS: PlanData["snapshots"] = new Map();
+
+type PlanData = {
+  readonly occurrences: readonly Occurrence[];
+  readonly deletedOccurrences: readonly Occurrence[];
+  readonly executions: readonly AgendaExecution[];
+  readonly snapshots: Awaited<ReturnType<ProgramService["planData"]>>["snapshots"];
+  readonly loadedAt: number;
+};
+
+/** Projections du Catalogue (durées, noms, Séances actives) pour le plan ; rendu seulement si le service des Séances existe. */
+function CatalogueProjections({ onChange }: { readonly onChange: (projections: ReadonlyMap<string, SessionCatalogueProjection>) => void }) {
+  const { state, reload } = useSessionCatalogue();
+  useFocusEffect(
+    useCallback(() => {
+      reload();
+    }, [reload]),
+  );
+  useEffect(() => {
+    if (state.status === "ready") onChange(new Map(state.sessions.map((session) => [session.id, session])));
+    else if (state.status === "empty") onChange(EMPTY_PROJECTIONS);
+  }, [state, onChange]);
+  return null;
+}
 /** Roue de la durée d'une phase : 1 à 104 périodes. */
 const PHASE_PERIODS = Array.from({ length: 104 }, (_, index) => index + 1);
 

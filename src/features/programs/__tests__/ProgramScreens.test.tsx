@@ -2,6 +2,8 @@ import { act, fireEvent, render, screen, waitFor, within } from "@testing-librar
 import { afterEach, beforeEach, describe, expect, it, jest } from "@jest/globals";
 import { useState } from "react";
 import { Alert, View } from "react-native";
+import { State } from "react-native-gesture-handler";
+import { fireGestureHandler, getByGestureTestId } from "react-native-gesture-handler/jest-utils";
 
 import { EVERY_TIME, type RoutineDraft } from "@/domain/planning/Routine";
 import { computeProgramCalendar } from "@/domain/programs/programCalendar";
@@ -954,6 +956,117 @@ describe("Lot 3 — phases (D-633, D-670, A07)", () => {
     act(() => draft.buttons[1]!.onPress!());
     expect(screen.getByTestId("program-name").props.value).toBe("Rééducation genou");
     expect(lastAlert(alertSpy).title).toBe("Terminer « Mobilité » ?");
+  });
+});
+
+describe("Lot 4 — plan du programme (D-633, D-672)", () => {
+  const view = (option: "DAY" | "WEEK" | "MONTH") => screen.getByTestId(`program-plan-view-${option}`);
+  const title = () => screen.getByTestId("program-plan-title").props.children as string;
+
+  it("vue par défaut : frise au jour jusqu'à 6 semaines (programme à venir) ; titre de la période ; flèches grisées aux bornes", async () => {
+    const program = await createProgram({ startDate: "2030-09-15", endDate: "2030-10-26" });
+    render(withService(<ProgramSheetScreen params={{ programId: program.id }} />));
+    await flush();
+    expect(view("DAY").props.accessibilityState).toEqual({ selected: true });
+    expect(screen.getByTestId("program-plan-day")).toBeTruthy();
+    expect(title()).toBe("15 sept. – 26 oct.");
+    expect(screen.getByTestId("program-plan-previous").props.accessibilityState).toEqual({ disabled: true });
+    expect(screen.getByTestId("program-plan-next").props.accessibilityState).toEqual({ disabled: true });
+  });
+
+  it("au-delà de 6 semaines : frise à la semaine ; frise au jour : pas d'une semaine par glissement ou flèche, arrêt à la fin", async () => {
+    const program = await createProgram({ startDate: "2030-09-15", endDate: "2030-12-14" });
+    const first = render(withService(<ProgramSheetScreen params={{ programId: program.id }} />));
+    await flush();
+    expect(view("WEEK").props.accessibilityState).toEqual({ selected: true });
+    expect(screen.getByTestId("program-plan-week")).toBeTruthy();
+    first.unmount();
+    // Frise au jour mémorisée : glissement depuis la plage d'ouverture.
+    await programs.setPlanView(program.id, "DAY");
+    render(withService(<ProgramSheetScreen params={{ programId: program.id }} />));
+    await flush();
+    expect(title()).toBe("15 sept. – 26 oct.");
+    act(() =>
+      fireGestureHandler(getByGestureTestId("program-plan-swipe"), [
+        { state: State.BEGAN, translationX: 0 },
+        { state: State.ACTIVE, translationX: -30, translationY: 2 },
+        { state: State.ACTIVE, translationX: -90, translationY: 4 },
+        { state: State.END, translationX: -90, translationY: 4 },
+      ]),
+    );
+    expect(title()).toBe("22 sept. – 2 nov.");
+    fireEvent.press(screen.getByTestId("program-plan-next"));
+    expect(title()).toBe("29 sept. – 9 nov.");
+    for (let index = 0; index < 10; index += 1) fireEvent.press(screen.getByTestId("program-plan-next"));
+    expect(title()).toBe("3 nov. – 14 déc.");
+    expect(screen.getByTestId("program-plan-next").props.accessibilityState).toEqual({ disabled: true });
+    fireEvent.press(screen.getByTestId("program-plan-previous"));
+    expect(title()).toBe("27 oct. – 7 déc.");
+  });
+
+  it("vue choisie mémorisée aussitôt pour ce programme, hors brouillon : « Enregistrer » reste grisé ; retrouvée à la réouverture", async () => {
+    const program = await createProgram({ startDate: "2030-09-15", endDate: "2030-10-26" });
+    const first = render(withService(<ProgramSheetScreen params={{ programId: program.id }} />));
+    await flush();
+    fireEvent.press(view("MONTH"));
+    await flush();
+    expect(screen.getByTestId("program-plan-month")).toBeTruthy();
+    expect(title()).toBe("Septembre");
+    expect(saveButton().props.accessibilityState).toMatchObject({ disabled: true });
+    expect(await programs.planView(program.id)).toBe("MONTH");
+    first.unmount();
+    render(withService(<ProgramSheetScreen params={{ programId: program.id }} />));
+    await flush();
+    expect(view("MONTH").props.accessibilityState).toEqual({ selected: true });
+  });
+
+  it("programme commencé : calendrier du mois en cours ; jour touché : carte du jour ; changement de vue sur la période du jour sélectionné", async () => {
+    // 1er août – 30 sept. ; aujourd'hui 10 août.
+    const program = await createProgram({});
+    render(withService(<ProgramSheetScreen params={{ programId: program.id }} />));
+    await flush();
+    expect(view("MONTH").props.accessibilityState).toEqual({ selected: true });
+    expect(title()).toBe("Août");
+    fireEvent.press(screen.getByTestId("program-plan-next"));
+    expect(title()).toBe("Septembre");
+    expect(screen.getByTestId("program-plan-next").props.accessibilityState).toEqual({ disabled: true });
+    fireEvent.press(screen.getByTestId("program-plan-day-2030-09-14"));
+    expect(within(screen.getByTestId("program-plan-day-card")).getByText("Samedi 14 septembre")).toBeTruthy();
+    fireEvent.press(view("DAY"));
+    // Semaine du programme contenant le 14 septembre, ramenée à la fin : 22 août – 30 sept.
+    expect(title()).toBe("22 août – 30 sept.");
+    expect(screen.queryByTestId("program-plan-day-card")).toBeNull();
+  });
+
+  it("toucher une barre sélectionne la routine : carte en lecture seule, « Modifier › » vers la planification ; conservée au changement de vue ; une phase la remplace", async () => {
+    const program = await createProgram({ startDate: "2030-09-15", endDate: "2030-10-26" });
+    const created = await planning.createRoutine({ ...routineDraft({ startDate: "2030-09-16", repetition: { unit: "WEEK", every: 1, weekdays: [1, 4], end: { kind: "UNTIL", date: "2030-10-26" } } }), programId: program.id });
+    if (created.status !== "SAVED") throw new Error(created.status);
+    const id = created.routine.id;
+    render(withService(<ProgramSheetScreen params={{ programId: program.id }} />));
+    await flush();
+    await runFocus();
+    fireEvent.press(screen.getByTestId(`program-plan-routine-${id}`));
+    expect(screen.getByTestId("program-routine-card")).toBeTruthy();
+    expect(screen.getByTestId("program-routine-card-summary").props.children).toContain("les lundis et jeudis");
+    expect(screen.getByTestId("program-routine-card-levels").props.children).toBe("Aucun");
+    fireEvent.press(view("WEEK"));
+    expect(screen.getByTestId("program-routine-card")).toBeTruthy();
+    fireEvent.press(screen.getByTestId("program-routine-card-edit"));
+    expect(mockPush).toHaveBeenCalledWith({ pathname: "/planning", params: { routineId: id } });
+    fireEvent.press(screen.getByTestId("program-phases-add"));
+    fireEvent.press(screen.getByTestId(`program-plan-routine-${id}`));
+    fireEvent.press(screen.getAllByRole("button", { name: /^Phase 1,/ })[0]!);
+    expect(screen.queryByTestId("program-routine-card")).toBeNull();
+    expect(screen.getByTestId("program-phase-card")).toBeTruthy();
+  });
+
+  it("carte de phase : Volume (D-633, D-672)", async () => {
+    const program = await createProgram({ startDate: "2030-09-15", endDate: "2030-12-14" });
+    render(withService(<ProgramSheetScreen params={{ programId: program.id }} />));
+    await flush();
+    fireEvent.press(screen.getByTestId("program-phases-add"));
+    expect(within(screen.getByTestId("program-phase-volume")).getByText("Aucune séance prévue")).toBeTruthy();
   });
 });
 
