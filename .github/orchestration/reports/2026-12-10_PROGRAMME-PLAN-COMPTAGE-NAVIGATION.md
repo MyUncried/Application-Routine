@@ -74,4 +74,4 @@ Communiqués dans le compte rendu de livraison.
 - Figma : écran PROG 13d (14489:1425), copie de PROG 13c ; carte « Structure du programme » (Périodes, Repos, Durée du repos, Tous les, Premier repos avec calendrier, Placement) ; phrase de réglage en résumé.
 - Documentation : registre D-690 et annotation D-669 A02 ; calendrier du programme (règle commune) ; contrat CE-PROG-02-C ; chapitre 10. Classe B.
 - Hors périmètre : le plan de développement (arbitrage Q3-1 pour les repos) est sur une autre branche ; correction à transmettre à la session qui le tient. Aucun test applicable.
-
+- Précision du 12/12/2026 (Hermann) : comme pour les dates, la carte se pose par-dessus l'écran avec un voile grisé. PROG 13d corrigé (voile, carte au premier plan, écran ramené à 874 et placé sous PROG 13c sur la grille) ; D-690 et CE-PROG-02-C précisés, sélecteur de période compris.
