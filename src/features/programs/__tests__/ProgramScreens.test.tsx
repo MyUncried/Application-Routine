@@ -1026,6 +1026,18 @@ describe("D-690 — sélecteur de structure du programme", () => {
     expect(layer()).toMatchObject({ justifyContent: "flex-start", paddingTop: 210 });
     const { height } = Dimensions.get("window");
     expect((StyleSheet.flatten(screen.getByTestId("program-structure-popover-panel").props.style) as { maxHeight: number }).maxHeight).toBeLessThan(height - 210);
+    // Option A : contenu plus haut que la place sous le haut — la carte remonte juste assez, jusqu'à la limite haute au plus.
+    fireEvent(screen.getByTestId("program-structure-popover-scroll"), "contentSizeChange", 360, height - 300);
+    const raised = layer().paddingTop!;
+    expect(raised).toBeLessThan(210);
+    const maxHeight = (StyleSheet.flatten(screen.getByTestId("program-structure-popover-panel").props.style) as { maxHeight: number }).maxHeight;
+    expect(raised + maxHeight).toBeLessThan(height);
+    fireEvent(screen.getByTestId("program-structure-popover-scroll"), "contentSizeChange", 360, 10 * height);
+    expect(layer().paddingTop).toBeGreaterThan(0);
+    expect(layer().paddingTop).toBeLessThan(raised);
+    // Contenu revenu court : le haut retrouve sa position.
+    fireEvent(screen.getByTestId("program-structure-popover-scroll"), "contentSizeChange", 360, 300);
+    expect(layer().paddingTop).toBe(210);
   });
 });
 

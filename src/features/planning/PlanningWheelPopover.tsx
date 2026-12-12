@@ -101,6 +101,7 @@ export function PlanningPopover({
   const insets = useSafeAreaInsets();
   const [height, setHeight] = useState<number | null>(null);
   const [fixedY, setFixedY] = useState<number | null>(null);
+  const [contentHeight, setContentHeight] = useState(0);
   // Haut repris à chaque ouverture (ajustement d'état pendant le rendu, à la fermeture).
   const [wasOpen, setWasOpen] = useState(anchor !== null);
   if (wasOpen !== (anchor !== null)) {
@@ -128,6 +129,12 @@ export function PlanningPopover({
   const clearance = Math.max(insets.top, insets.bottom) + dimensions.header.contentHeight + layout.screenGutter;
   const centeredMaxHeight = Math.max(0, window.height - 2 * clearance);
   const pinned = fixedTop && fixedY !== null;
+  /**
+   * Option A (Hermann, 12/12/2026, réponse « À » : « garder le haut fixe tant que la carte tient, et la remonter seulement quand elle
+   * atteindrait le bas de l'écran ») : haut fixe, remonté juste assez pour que la carte entière tienne au-dessus de la limite basse,
+   * jamais plus haut que la limite haute ; elle ne défile qu'une fois toute la hauteur occupée.
+   */
+  const pinnedTop = pinned ? Math.max(clearance, Math.min(fixedY ?? 0, window.height - clearance - (contentHeight + 2 * PANEL_PADDING))) : 0;
   if (centered)
     return (
       <Modal visible transparent animationType="fade" statusBarTranslucent onRequestClose={onDismiss} testID={testID}>
@@ -136,7 +143,7 @@ export function PlanningPopover({
           pointerEvents="box-none"
           style={[
             styles.centerLayer,
-            pinned ? { justifyContent: "flex-start", paddingTop: fixedY ?? 0 } : { paddingTop: insets.top + layout.screenGutter, paddingBottom: insets.bottom + layout.screenGutter },
+            pinned ? { justifyContent: "flex-start", paddingTop: pinnedTop } : { paddingTop: insets.top + layout.screenGutter, paddingBottom: insets.bottom + layout.screenGutter },
           ]}
           testID={`${testID}-layer`}
         >
@@ -144,10 +151,17 @@ export function PlanningPopover({
             accessibilityViewIsModal
             onAccessibilityEscape={onDismiss}
             onLayout={fixedTop && fixedY === null ? (event) => setFixedY(event.nativeEvent.layout.y) : undefined}
-            style={[styles.panel, styles.panelCentered, { width: panelWidth, maxHeight: pinned ? Math.max(0, window.height - (fixedY ?? 0) - clearance) : centeredMaxHeight }]}
+            style={[styles.panel, styles.panelCentered, { width: panelWidth, maxHeight: pinned ? Math.max(0, window.height - pinnedTop - clearance) : centeredMaxHeight }]}
             testID={`${testID}-panel`}
           >
-            <ScrollView style={styles.centeredScroll} bounces={false} showsVerticalScrollIndicator={false} keyboardShouldPersistTaps="handled" testID={`${testID}-scroll`}>
+            <ScrollView
+              style={styles.centeredScroll}
+              bounces={false}
+              showsVerticalScrollIndicator={false}
+              keyboardShouldPersistTaps="handled"
+              onContentSizeChange={fixedTop ? (_width, contentSize) => setContentHeight(contentSize) : undefined}
+              testID={`${testID}-scroll`}
+            >
               <DrawerMotionContext.Provider value={reportMotion}>{children}</DrawerMotionContext.Provider>
             </ScrollView>
           </View>
