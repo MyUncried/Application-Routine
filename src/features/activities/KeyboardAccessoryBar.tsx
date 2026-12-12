@@ -585,11 +585,21 @@ export function KeyboardAccessoryBar({
     setUnitListOpen(false);
     choice.onPick();
   };
+  /*
+   * Hermann, 12/12/2026 : « En terme de proportion, Répétition et Durée doivent prendre la place d'un bouton chacun, Distance doit prendre
+   * la place de deux boutons. Tu as mal proportionné les boutons » — largeurs posées depuis la largeur mesurée de la barre, sur la grille
+   * des quatre emplacements de la barre habituelle (`keyboardBarSlotWidth`) : Répétitions et Durée = un emplacement chacun, Distance =
+   * deux emplacements et leur écart. Avant la première mesure : parts flexibles équivalentes. [Parts flexibles seules — remplacées.]
+   */
+  const listWidths = barWidth > 0 ? { slot: slotWidth, distance: 2 * slotWidth + BAR_SLOT_GAP } : null;
   const unitList =
     (unitListOpen || unitMenu?.open === true) && unitMenu !== null ? (
       <Fade style={styles.unitList} testID={tid("keyboard-unit-list")}>
         {distanceChoices.length > 0 ? (
-          <View style={[styles.button, glass ? styles.buttonGlass : null, styles.distanceFrame]} testID={tid("keyboard-unit-distance")}>
+          <View
+            style={[styles.button, glass ? styles.buttonGlass : null, styles.distanceFrame, listWidths === null ? null : { width: listWidths.distance, flexGrow: 0, flexShrink: 0 }]}
+            testID={tid("keyboard-unit-distance")}
+          >
             {glass ? <View pointerEvents="none" style={styles.glassRim} /> : null}
             <View style={styles.distanceLabelZone} accessible={false} importantForAccessibility="no-hide-descendants" accessibilityElementsHidden>
               <Text style={styles.label} numberOfLines={1} adjustsFontSizeToFit testID={tid("keyboard-unit-distance-label")}>
@@ -617,7 +627,11 @@ export function KeyboardAccessoryBar({
         ) : null}
         {unitMenu.choices
           .filter((choice) => choice.key === "REPETITIONS" || choice.key === "DURATION")
-          .map((choice) => button(choice.label, choice.label, choice.enabled, pickUnit(choice), `keyboard-unit-choice-${choice.key}`, { selected: choice.selected }))}
+          .map((choice) => (
+            <View key={choice.key} style={[styles.unitListCell, listWidths === null ? null : { width: listWidths.slot, flexGrow: 0, flexShrink: 0 }]} testID={tid(`keyboard-unit-cell-${choice.key}`)}>
+              {button(choice.label, choice.label, choice.enabled, pickUnit(choice), `keyboard-unit-choice-${choice.key}`, { selected: choice.selected })}
+            </View>
+          ))}
       </Fade>
     ) : null;
   const emptySlot = (testID: string) => (
@@ -911,6 +925,13 @@ const styles = StyleSheet.create({
     paddingVertical: DISTANCE_UNIT_MARGIN,
     paddingRight: DISTANCE_UNIT_MARGIN,
     gap: DISTANCE_UNIT_MARGIN,
+  },
+  // Emplacement de Répétitions / Durée dans la liste : un emplacement de la barre (le bouton le remplit).
+  unitListCell: {
+    flexGrow: 1,
+    flexShrink: 1,
+    flexBasis: 0,
+    flexDirection: "row",
   },
   distanceLabelZone: {
     width: DISTANCE_LABEL_WIDTH,
