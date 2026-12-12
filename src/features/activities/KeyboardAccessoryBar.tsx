@@ -587,19 +587,17 @@ export function KeyboardAccessoryBar({
   };
   /*
    * Hermann, 12/12/2026 : « En terme de proportion, Répétition et Durée doivent prendre la place d'un bouton chacun, Distance doit prendre
-   * la place de deux boutons. Tu as mal proportionné les boutons » — largeurs posées depuis la largeur mesurée de la barre, sur la grille
-   * des quatre emplacements de la barre habituelle (`keyboardBarSlotWidth`) : Répétitions et Durée = un emplacement chacun, Distance =
-   * deux emplacements et leur écart. Avant la première mesure : parts flexibles équivalentes. [Parts flexibles seules — remplacées.]
+   * la place de deux boutons. Tu as mal proportionné les boutons » — trois emplacements sans rembourrage (base flexible respectée) :
+   * Répétitions et Durée, base 0 et une part chacun ; Distance, base d'un écart et deux parts, soit exactement deux emplacements et
+   * leur écart, sans mesure. [Largeurs tirées de la largeur mesurée de la barre (12/12/2026) — remplacées : vidéo iPhone de 03:18, liste
+   * écrasée à gauche, la mesure de la barre rattachée au clavier étant fausse ; base flexible posée sur des boutons à rembourrage — remplacée.]
    */
-  const listWidths = barWidth > 0 ? { slot: slotWidth, distance: 2 * slotWidth + BAR_SLOT_GAP } : null;
   const unitList =
     (unitListOpen || unitMenu?.open === true) && unitMenu !== null ? (
       <Fade style={styles.unitList} testID={tid("keyboard-unit-list")}>
         {distanceChoices.length > 0 ? (
-          <View
-            style={[styles.button, glass ? styles.buttonGlass : null, styles.distanceFrame, listWidths === null ? null : { width: listWidths.distance, flexGrow: 0, flexShrink: 0 }]}
-            testID={tid("keyboard-unit-distance")}
-          >
+          <View style={styles.distanceCell} testID={tid("keyboard-unit-cell-distance")}>
+          <View style={[styles.button, glass ? styles.buttonGlass : null, styles.distanceFrame]} testID={tid("keyboard-unit-distance")}>
             {glass ? <View pointerEvents="none" style={styles.glassRim} /> : null}
             <View style={styles.distanceLabelZone} accessible={false} importantForAccessibility="no-hide-descendants" accessibilityElementsHidden>
               <Text style={styles.label} numberOfLines={1} adjustsFontSizeToFit testID={tid("keyboard-unit-distance-label")}>
@@ -624,11 +622,12 @@ export function KeyboardAccessoryBar({
               </Pressable>
             ))}
           </View>
+          </View>
         ) : null}
         {unitMenu.choices
           .filter((choice) => choice.key === "REPETITIONS" || choice.key === "DURATION")
           .map((choice) => (
-            <View key={choice.key} style={[styles.unitListCell, listWidths === null ? null : { width: listWidths.slot, flexGrow: 0, flexShrink: 0 }]} testID={tid(`keyboard-unit-cell-${choice.key}`)}>
+            <View key={choice.key} style={styles.unitListCell} testID={tid(`keyboard-unit-cell-${choice.key}`)}>
               {button(choice.label, choice.label, choice.enabled, pickUnit(choice), `keyboard-unit-choice-${choice.key}`, { selected: choice.selected })}
             </View>
           ))}
@@ -913,10 +912,17 @@ const styles = StyleSheet.create({
     gap: BAR_SLOT_GAP,
   },
   // Figma 14479:25882 : cadre « Distance » de la largeur de deux emplacements et de l'écart entre eux (base = un écart, croissance 2).
-  distanceFrame: {
+  // Emplacement du cadre « Distance » : base d'un écart, deux parts (deux emplacements et leur écart) ; aucun rembourrage.
+  distanceCell: {
     flexGrow: 2,
     flexShrink: 1,
     flexBasis: BAR_SLOT_GAP,
+    flexDirection: "row",
+  },
+  distanceFrame: {
+    flexGrow: 1,
+    flexShrink: 1,
+    flexBasis: 0,
     minHeight: BAR_BUTTON_HEIGHT,
     flexDirection: "row",
     alignItems: "stretch",
