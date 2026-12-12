@@ -173,6 +173,7 @@ Détails dans la spec du lot. Aucun document normatif modifié sur cette branche
 - Correction suivante : les trois segmentés en taille native minimale (controlSize mini). Tests programmes : 157 réussis ; typage et lint sans erreur. iPhone (après rechargement complet de l'app) : « Début de période | Autre | Fin de période » entiers dans la carte ; Type de période et Placement lisibles.
 - Correction suivante : Récurrence en segmenté sur mesure (exception explicite de Hermann à la priorité des primitives natives), au format du segmenté natif, libellés sur deux lignes. Tests programmes et textes : 235 réussis ; typage et lint sans erreur. iPhone : ressemblance avec les segmentés Type de période et Placement (piste, pastille, taille du texte), glissement de la pastille, libellés entiers.
 - Correction suivante : segmenté sur mesure validé par Hermann ; ordre Début de période, Fin de période, Personnalisé ; libellé « Personnalisé » rétabli. Tests programmes et textes : 235 réussis ; typage et lint sans erreur. iPhone : ordre et libellés.
+- Corrections suivantes : haut de la carte fixe après l'ouverture ; durée de la période en jours | semaines ; options du repos en tiroir ; « Fréquence » à la place de « Récurrence ». Tests programmes, planification, domaine et textes : 528 réussis, 1 ignoré ; typage et lint sans erreur. iPhone : haut immobile en changeant d'option ou en ouvrant une ligne ; roues jours | semaines ; tiroir des options à l'activation et à la désactivation de Repos.
 
 ## Commit final et état Git
 

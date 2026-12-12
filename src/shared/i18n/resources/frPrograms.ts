@@ -194,7 +194,8 @@ export const programs = {
     rest: "Repos",
     restLength: "Durée du repos",
     firstRest: "Premier repos",
-    recurrence: "Récurrence",
+    /** Recette du 12/12/2026 (Hermann : « remplacer Récurrence par Fréquence »). [« Récurrence » — remplacé.] */
+    recurrence: "Fréquence",
     every: "Tous les ",
     /** Récurrence en semaines (recette du 12/12/2026, Hermann : « Tous devient Toutes lorsqu'on passe en semaine »). */
     everyWeeks: "Toutes les ",

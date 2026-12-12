@@ -10,6 +10,7 @@ import { restRhythm, type CalendarSetting, type PeriodMode, type RestMode, type 
 import { fillTemplate } from "@/features/activities/movementChoicePresentation";
 import { DateCalendar } from "@/features/planning/PlanningControls";
 import { PlanningPopover, PlanningWheel, type WheelColumn } from "@/features/planning/PlanningWheelPopover";
+import { DrawerReveal } from "@/features/sessions/DrawerReveal";
 import { strings } from "@/shared/i18n";
 import { FadeText } from "@/shared/ui/Fade";
 import { colors, spacing, type } from "@/shared/ui/tokens";
@@ -95,6 +96,8 @@ export function ProgramStructureCard({ open, onDismiss, setting, start, end, end
   const rest = setting.rest;
   const durationUnit: Unit = rest?.durationUnit ?? "DAY";
   const cadenceUnit: Unit = rest?.cadenceUnit ?? "DAY";
+  /** Unité de la durée de la période : jours en calendaire (7 jours imposés). */
+  const periodUnit: Unit = setting.periodMode === "ROLLING" ? (setting.periodUnit ?? "DAY") : "DAY";
   const rhythm: RestRhythm = rest === null ? "PERIOD_END" : restRhythm(rest);
   const everyPeriods = rest?.everyPeriods ?? 1;
   /** Borne de la durée du repos (exclue) : récurrence en personnalisé, durée de la période sinon (RP-4). */
@@ -161,7 +164,7 @@ export function ProgramStructureCard({ open, onDismiss, setting, start, end, end
     </View>
   );
   const countAndUnit = (
-    key: "rest" | "cadence",
+    key: "rest" | "cadence" | "period",
     days: number,
     unit: Unit,
     counts: (unit: Unit) => number[],
@@ -173,7 +176,7 @@ export function ProgramStructureCard({ open, onDismiss, setting, start, end, end
         values: counts(unit),
         selected: count,
         onChange: (value) => change(unit === "WEEK" ? value * 7 : value, unit),
-        accessibilityLabel: fillTemplate(key === "rest" ? ts.restAccessibility : ts.cadenceAccessibility, { value: String(count) }),
+        accessibilityLabel: fillTemplate(key === "rest" ? ts.restAccessibility : key === "cadence" ? ts.cadenceAccessibility : ts.periodAccessibility, { value: String(count) }),
         testID: `program-structure-${key}-count-wheel`,
       },
       {
@@ -207,25 +210,27 @@ export function ProgramStructureCard({ open, onDismiss, setting, start, end, end
   const placementHint = setting.restMode === "INTEGRATED" ? t.integratedHint : t.insertedHint;
 
   return (
-    <PlanningPopover anchor={open ? { x: 0, y: 0, width: 0, height: 0 } : null} width={Number.POSITIVE_INFINITY} onDismiss={close} centered testID="program-structure-popover">
+    <PlanningPopover anchor={open ? { x: 0, y: 0, width: 0, height: 0 } : null} width={Number.POSITIVE_INFINITY} onDismiss={close} centered fixedTop testID="program-structure-popover">
       {open ? (
         <View style={styles.card} testID="program-structure">
           {/* 1. Durée de la période : roue ; 7 jours imposés et grisés en calendaire. RP-5 (Hermann, 12/12/2026 : « Ordre des lignes : Durée
               de la période, Type de période […] ») [Type de période au-dessus (RS4) — remplacé]. */}
-          {row("PERIOD", t.periodLength, daysText(setting.periodDays, "DAY"), {
+          {row("PERIOD", t.periodLength, daysText(setting.periodDays, periodUnit), {
             available: setting.periodMode === "ROLLING",
             onPress: () => (setting.periodMode === "ROLLING" ? toggle("PERIOD") : undefined),
           })}
           <PeriodDrawer open={selected === "PERIOD"} height={WHEEL_HEIGHT} separator={separator} testID="program-structure-period-drawer">
-            {wheel([
-              {
-                values: PERIOD_DAYS,
-                selected: setting.periodDays,
-                onChange: (days) => apply("PERIOD", changePeriodMode({ ...setting, periodDays: days }, setting.periodMode, false, endFixed)),
-                accessibilityLabel: fillTemplate(ts.periodAccessibility, { value: String(setting.periodDays) }),
-                testID: "program-structure-period-wheel",
-              },
-            ])}
+            {/* Roues nombre et unité, jours | semaines (recette du 12/12/2026 : « remettre le choix entre jours et semaines dans la
+                roulette de la durée de période ») : l'unité convertit la valeur, semaines arrondies au-dessus. [Roue des jours seule — remplacée.] */}
+            {wheel(
+              countAndUnit(
+                "period",
+                setting.periodDays,
+                periodUnit,
+                (unit) => (unit === "WEEK" ? range(1, Math.floor(PERIOD_DAYS[PERIOD_DAYS.length - 1]! / 7)) : PERIOD_DAYS),
+                (days, unit) => apply("PERIOD", changePeriodMode({ ...setting, periodDays: days, periodUnit: unit }, setting.periodMode, false, endFixed)),
+              ),
+            )}
           </PeriodDrawer>
           {separator}
 
@@ -263,6 +268,10 @@ export function ProgramStructureCard({ open, onDismiss, setting, start, end, end
             )}
           </View>
 
+          {/* Recette du 12/12/2026 (Hermann : « Quand on active et désactive Repos, il faut faire apparaître les options en tiroir ») : lignes
+              du repos dans un tiroir (`DrawerReveal`, même mouvement que les autres tiroirs), posé ouvert à l'ouverture de la carte ; à la
+              fermeture, le dernier contenu reste affiché pendant le repli. [Apparition et disparition immédiates — remplacées.] */}
+          <DrawerReveal open={rest !== null} appearOpen testID="program-structure-rest-options">
           {rest === null ? null : (
             <>
               {separator}
@@ -407,6 +416,7 @@ export function ProgramStructureCard({ open, onDismiss, setting, start, end, end
               </PeriodDrawer>
             </>
           )}
+          </DrawerReveal>
         </View>
       ) : null}
     </PlanningPopover>

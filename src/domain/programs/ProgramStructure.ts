@@ -71,6 +71,12 @@ export type CalendarSetting = {
   readonly periodMode: PeriodMode;
   /** Longueur d'une période : N jours en glissant ; 7 en calendaire. */
   readonly periodDays: number;
+  /**
+   * Unité choisie pour la durée de la période en glissant (recette du 12/12/2026, Hermann : « remettre le choix entre jours et
+   * semaines dans la roulette de la durée de période ») : affichage seulement, `periodDays` reste en jours (multiple de 7 en
+   * semaines). Absent : jours.
+   */
+  readonly periodUnit?: "DAY" | "WEEK";
   /** Durée prescrite L : jours du calendrier en intégré ; jours d'entraînement en inséré (calendrier § 1). */
   readonly prescribedDays: number;
   readonly rest: RestSetting | null;
@@ -160,6 +166,7 @@ export function parseCalendarSetting(value: string): CalendarSetting {
   const setting: CalendarSetting = {
     periodMode: raw.periodMode === "CALENDAR" ? "CALENDAR" : "ROLLING",
     periodDays: Number(raw.periodDays),
+    ...(raw.periodUnit === "WEEK" ? { periodUnit: "WEEK" as const } : {}),
     prescribedDays: Number(raw.prescribedDays),
     rest:
       rest === null || rest === undefined

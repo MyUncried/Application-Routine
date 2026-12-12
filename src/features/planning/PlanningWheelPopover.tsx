@@ -77,6 +77,7 @@ export function PlanningPopover({
   children,
   testID,
   centered = false,
+  fixedTop = false,
 }: {
   readonly anchor: PopoverAnchor | null;
   readonly width: number;
@@ -89,10 +90,23 @@ export function PlanningPopover({
    * ne ferme pas.
    */
   readonly centered?: boolean;
+  /**
+   * Carte centrée à l'ouverture, puis haut fixe (recette du 12/12/2026, Hermann : « Lorsqu'on change d'option, il ne faut pas que le
+   * haut de la fenêtre change de position ») : la carte grandit et rétrécit par le bas, dans la même limite basse ; au-delà, elle
+   * défile. Sans effet hors du mode centré.
+   */
+  readonly fixedTop?: boolean;
 }) {
   const window = useWindowDimensions();
   const insets = useSafeAreaInsets();
   const [height, setHeight] = useState<number | null>(null);
+  const [fixedY, setFixedY] = useState<number | null>(null);
+  // Haut repris à chaque ouverture (ajustement d'état pendant le rendu, à la fermeture).
+  const [wasOpen, setWasOpen] = useState(anchor !== null);
+  if (wasOpen !== (anchor !== null)) {
+    setWasOpen(anchor !== null);
+    if (anchor === null) setFixedY(null);
+  }
   /**
    * Recette du 12/12/2026 (Hermann : « l'apparition vers le bas et vers le haut n'est pas complètement fluide ») : panneau qui contient
    * des tiroirs (`DrawerReveal`, carte de la période du programme) — comme les cartes de la composition, ses mesures sont gardées
@@ -113,12 +127,26 @@ export function PlanningPopover({
    */
   const clearance = Math.max(insets.top, insets.bottom) + dimensions.header.contentHeight + layout.screenGutter;
   const centeredMaxHeight = Math.max(0, window.height - 2 * clearance);
+  const pinned = fixedTop && fixedY !== null;
   if (centered)
     return (
       <Modal visible transparent animationType="fade" statusBarTranslucent onRequestClose={onDismiss} testID={testID}>
         <Pressable style={styles.scrim} onPress={onDismiss} accessibilityRole="button" accessibilityLabel={strings.planning.form.popoverClose} testID={`${testID}-scrim`} />
-        <View pointerEvents="box-none" style={[styles.centerLayer, { paddingTop: insets.top + layout.screenGutter, paddingBottom: insets.bottom + layout.screenGutter }]}>
-          <View accessibilityViewIsModal onAccessibilityEscape={onDismiss} style={[styles.panel, styles.panelCentered, { width: panelWidth, maxHeight: centeredMaxHeight }]} testID={`${testID}-panel`}>
+        <View
+          pointerEvents="box-none"
+          style={[
+            styles.centerLayer,
+            pinned ? { justifyContent: "flex-start", paddingTop: fixedY ?? 0 } : { paddingTop: insets.top + layout.screenGutter, paddingBottom: insets.bottom + layout.screenGutter },
+          ]}
+          testID={`${testID}-layer`}
+        >
+          <View
+            accessibilityViewIsModal
+            onAccessibilityEscape={onDismiss}
+            onLayout={fixedTop && fixedY === null ? (event) => setFixedY(event.nativeEvent.layout.y) : undefined}
+            style={[styles.panel, styles.panelCentered, { width: panelWidth, maxHeight: pinned ? Math.max(0, window.height - (fixedY ?? 0) - clearance) : centeredMaxHeight }]}
+            testID={`${testID}-panel`}
+          >
             <ScrollView style={styles.centeredScroll} bounces={false} showsVerticalScrollIndicator={false} keyboardShouldPersistTaps="handled" testID={`${testID}-scroll`}>
               <DrawerMotionContext.Provider value={reportMotion}>{children}</DrawerMotionContext.Provider>
             </ScrollView>

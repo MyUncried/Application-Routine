@@ -209,7 +209,7 @@ export const programs: Widen<typeof frPrograms> = {
     rest: "Rest",
     restLength: "Rest length",
     firstRest: "First rest",
-    recurrence: "Recurrence",
+    recurrence: "Frequency",
     every: "Every ",
     everyWeeks: "Every ",
     periodStart: "Period\nstart",
