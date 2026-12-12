@@ -17,7 +17,7 @@ import { ProgramServiceContext } from "@/features/programs/ProgramServiceContext
 import { ProgramSheetScreen } from "@/features/programs/ProgramSheetScreen";
 import { JournalRoutineCard } from "@/features/planning/JournalRoutineCard";
 import { DateCalendar } from "@/features/planning/PlanningControls";
-import { DatePicker, Picker as SwiftUIPicker } from "@expo/ui/swift-ui";
+import { DatePicker, Picker as SwiftUIPicker, Toggle as SwiftUIToggle } from "@expo/ui/swift-ui";
 import * as relay from "@/features/programs/programSheetRelay";
 import { migrateDatabase } from "@/infrastructure/database/migrateDatabase";
 import { SqliteExecutionRepository } from "@/infrastructure/database/repositories/SqliteExecutionRepository";
@@ -732,7 +732,7 @@ const phrase = () => textOf(screen.getByTestId("program-setting-phrase"));
 /** D-690 : sélecteur de structure (carte centrée). */
 const openStructure = () => fireEvent.press(screen.getByTestId("program-setting"));
 const closeStructure = () => fireEvent.press(screen.getByTestId("program-structure-popover-scrim", { includeHiddenElements: true }));
-const enableRest = () => fireEvent(screen.getByTestId("program-structure-rest-switch"), "valueChange", true);
+const enableRest = () => act(() => within(screen.getByTestId("program-structure-rest-switch")).UNSAFE_getByType(SwiftUIToggle).props.onIsOnChange(true));
 const structureRow = (key: string) => screen.getByTestId(`program-structure-${key}`);
 const structureHint = (key: string) => textOf(screen.getByTestId(`program-structure-${key}-hint`));
 const segmented = (drawer: string) => within(screen.getByTestId(`program-structure-${drawer}-drawer`, { includeHiddenElements: true })).UNSAFE_getByType(SwiftUIPicker);
@@ -762,7 +762,7 @@ describe("D-690 — sélecteur de structure du programme", () => {
     expect(textOf(structureRow("first"))).toContain("23 sept. 2030");
     expect(textOf(structureRow("cadence"))).toContain("Tous les 10 jours");
     expect(textOf(structureRow("last"))).toContain("Fin du programme");
-    expect(structureHint("placement")).toBe("Les périodes de repos sont comptées dans la durée du programme, sa date de fin ne change pas.");
+    expect(structureHint("placement")).toBe("Comptés dans la durée ; la fin ne change pas.");
     expect(saveButton().props.accessibilityState).toMatchObject({ disabled: true });
     // Ligne touchée : déployée et surlignée ; la toucher de nouveau la referme.
     fireEvent.press(structureRow("first"));
@@ -820,7 +820,7 @@ describe("D-690 — sélecteur de structure du programme", () => {
     expect((await lastSetting(program.id)).rest).not.toHaveProperty("lastDate");
   });
 
-  it("insérés entre les périodes : « sa date de fin est décalée » ; la fin du programme est reportée", async () => {
+  it("insérés entre les périodes : « la fin recule de N jours » ; la fin du programme est reportée", async () => {
     const program = await createProgram({ startDate: "2030-09-15", endDate: "2030-12-14" });
     render(withService(<ProgramSheetScreen params={{ programId: program.id }} />));
     await flush();
@@ -834,7 +834,8 @@ describe("D-690 — sélecteur de structure du programme", () => {
         setting: { periodMode: "ROLLING", periodDays: 7, prescribedDays: 91, rest: { durationDays: 2, cadenceDays: 10, firstDate: "2030-09-23" }, restMode: "INSERTED", phases: [] },
       },
     ]);
-    expect(structureHint("placement")).toBe("Les périodes de repos sont ajoutées à la durée du programme, sa date de fin est décalée.");
+    const restDays = expected.days.filter((day) => day.rest).length;
+    expect(structureHint("placement")).toBe(`Ajoutés à la durée ; la fin recule de ${restDays} jours.`);
     expect(phrase()).toContain("insérés entre les périodes.");
     closeStructure();
     fireEvent.press(saveButton());

@@ -718,6 +718,11 @@ export function ProgramSheetScreen({ params }: { readonly params: Params }) {
     if (draft.startDate === null) return;
     setPeriod(draft.startDate, { ...current, prescribedDays: count * (unit === "WEEK" ? 7 : 1) });
   };
+  // Conséquence en inséré (P1) : jours de repos ajoutés dans la période.
+  const insertedRestDays =
+    current.rest !== null && current.restMode === "INSERTED" && draft.startDate !== null && current.prescribedDays >= 1
+      ? computeProgramCalendar(previewVersions(draft.startDate, current)).days.filter((day) => day.rest).length
+      : null;
   // M8 (D-633) : une séance du programme est passée ou commencée. [Approximation : une routine du programme a déjà commencé.]
   const periodModeLocked = listed.some((routine) => routine.startDate <= programs.today());
   // ——— Phases (lot 3 ; D-633, D-670, A07 ; mutations du domaine M1 à M7) ———
@@ -1304,6 +1309,7 @@ export function ProgramSheetScreen({ params }: { readonly params: Params }) {
         end={draft.endDate}
         endFixed={draft.endFixed === true}
         periodModeLocked={periodModeLocked}
+        insertedRestDays={insertedRestDays}
         onChange={changeSetting}
       />
       <PlanningPopover
