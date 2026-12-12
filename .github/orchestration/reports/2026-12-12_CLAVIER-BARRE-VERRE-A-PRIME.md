@@ -166,3 +166,8 @@ Commit de livraison unique (code, tests, documentation et ce rapport) sur `claud
 ## Complément — réglage des opacités (12/12/2026)
 
 **Demande (classe B)** : « Met : Fond d'un bouton 75% ; l'ombre à 30% ». **Modification** : `BAR_GLASS_VEIL` `rgba(255,255,255,0.75)` (au lieu de 0,6) ; `shadowOpacity` 0,3 (au lieu de 0,14). Registre D-686 (6) annoté. **Tests** : `tsc` OK ; `KeyboardAccessoryBar*` 16/16 PASS.
+
+## Complément — choix A et fond à 80 % (12/12/2026)
+
+**Question** : « Ne puis-je pas avoir le même effet glass que pour le bouton flottant ? » — réponse : même `GlassView`, mais le bouton flottant n'est ni rechargé par `reloadInputViews` ni placé sous un fondu ; un verre stable dans la barre exigerait un correctif natif d'`expo-glass-effect` + nouvelle build + fondus limités au contenu (option B). **Décision (classe B)** : « A. Avec fond du bouton à 89% » corrigé aussitôt en « 80% » — capsules translucides conservées, fond `rgba(255,255,255,0.8)`. Option B non engagée. Registre D-686 (6) annoté. **Tests** : voir ci-dessous.
+`tsc` OK ; `KeyboardAccessoryBar*` 16/16 PASS.
