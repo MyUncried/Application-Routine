@@ -5303,7 +5303,9 @@ describe("ExecutionParametersSheet — PRE-5 story 2.2", () => {
     // Plus de position absolue ni de translation : iOS place la barre.
     expect(styleOf("execution-sheet-keyboard-bar-host").position).toBeUndefined();
     // Recette iPhone du 29/10/2026 : marges 8 (barre de 52) et fond du clavier iOS 26 (Figma `9295:43707`).
-    expect(styleOf("execution-sheet-keyboard-bar")).toMatchObject({ minHeight: 52, paddingVertical: 8, backgroundColor: "#E1E4E8" });
+    // Essai A′ du 11/12/2026 (Hermann : barre « qui se fond totalement dans le clavier ») : barre rattachée sous Liquid Glass — fond
+    // transparent, boutons sur verre natif. [Fond du clavier iOS 26 `#E1E4E8` (29/10/2026) — gardé sans Liquid Glass.]
+    expect(styleOf("execution-sheet-keyboard-bar")).toMatchObject({ minHeight: 52, paddingVertical: 8, backgroundColor: "transparent" });
     // Toucher direct d'une autre cellule (sortie puis prise de focus) : la barre du nouveau champ.
     blur(cell(1));
     focus(cell(2));

@@ -100,7 +100,7 @@ import { structureCircuits } from "@/domain/sessions/structure";
 import { withNestedFormatCircuits } from "@/domain/sessions/nestedFormats";
 import type { MovementChoice } from "@/features/activities/ActivityDefinitionService";
 import { useActivityDefinitionService } from "@/features/activities/ActivityDefinitionServiceContext";
-import { KeyboardAccessoryBar } from "@/features/activities/KeyboardAccessoryBar";
+import { KeyboardAccessoryBar, KeyboardAccessoryContext, type KeyboardAccessorySource } from "@/features/activities/KeyboardAccessoryBar";
 import type { MovementCatalogueEntry } from "@/features/activities/MovementCatalogueService";
 import { requestFilterSheet } from "@/features/activities/filterSheetRelay";
 import { EMPTY_MOVEMENT_FILTERS, visibleMovementItems, type MovementCatalogueFilters, type MovementCatalogueItem } from "@/features/activities/movementCatalogueView";
@@ -136,7 +136,7 @@ import { markMovementsPinnedForSelection, withoutPinned } from "@/features/sessi
 import { exerciseOfMovement, inheritsCircuitSeriesCount, isExerciseParametersIncomplete, takeMovementsHandedToFormat, type MovementExerciseDefaults } from "@/features/sessions/movementExercises";
 import { useSessionDraft } from "@/features/sessions/SessionDraftContext";
 import { DOMAIN_DEFAULTS, profileDefaultsOf } from "@/features/sessions/useMovementExerciseIntake";
-import type { DistanceUnitSystem } from "@/domain/activities/distance";
+import { readableUnit, systemOfUnit, type DistanceUnit, type DistanceUnitSystem } from "@/domain/activities/distance";
 import { strings } from "@/shared/i18n";
 import { CommandCircle, FilterCommand } from "@/shared/ui/CatalogueCommands";
 import { ModalValidateAction } from "@/shared/ui/ModalHeaderActions";
@@ -282,8 +282,7 @@ function pileLeafEntering(): LayoutAnimation {
     animations: { opacity: withDelay((CATALOGUE_MOTION_MS * 2) / 3, withTiming(1, { duration: CATALOGUE_MOTION_MS / 3 })) },
   };
 }
-/** Barre Précédent / Suivant / Fermer des tableaux : hauteur avant mesure ; marge de révélation d'une cellule. */
-const KEYBOARD_BAR_HEIGHT = 52;
+/** Marge de révélation d'une cellule au-dessus du clavier (barre rattachée comprise dans son cadre, essai A′ du 11/12/2026). */
 /** Borne haute de l'incrément du Death by en Durée (celle de la modale, `scalarEntryOf("formatIncrement")`). */
 const DEATH_BY_INCREMENT_MAX_SECONDS = 3600;
 const CELL_REVEAL_MARGIN = 12;
@@ -1349,7 +1348,6 @@ export function FormatModelScreen({ stage: initialStage, model: chosenModel, onC
   // barre. Déclarées avant les lignes, qui s'y branchent.
   const cellInputs = useRef(new Map<string, TextInput | null>());
   const [focusedCell, setFocusedCell] = useState<string | null>(null);
-  const [barHeight, setBarHeight] = useState(KEYBOARD_BAR_HEIGHT);
   const [unitPicking, setUnitPicking] = useState(false);
   const [cellSigns, setCellSigns] = useState<Readonly<Record<string, 1 | -1>>>({});
   const focusCell = (key: string | undefined) => {
@@ -1887,6 +1885,66 @@ export function FormatModelScreen({ stage: initialStage, model: chosenModel, onC
           },
           onReopen: () => setUnitPicking(true),
         };
+  /*
+   * Recette du 11/12/2026 (Hermann, autres remarques, b) : bouton d'unité au premier emplacement de la barre ; un appui court ouvre la
+   * liste des unités sur 4 boutons (m / km, ou yd / mi, du système courant, puis Répétitions et Durée). Distance admise en For time
+   * seulement (Hermann, 10/12/2026), ailleurs grisée comme une unité refusée. Appui long en Distance : système métrique ou impérial.
+   * [Barre Répétitions | Durée (§4.5, §6 quater) ; aucun bouton d'unité en Distance — remplacés.]
+   */
+  const keyboardUnitMenu = (() => {
+    const row = deathByRow ?? unitRow;
+    const movement = row === null ? undefined : movements[row];
+    if (row === null || movement === undefined) return null;
+    const distanceRow = deathByRow === null && model === "FOR_TIME" && movement.values.mode === "DISTANCE";
+    if (unitsBar === null && !distanceRow) return null;
+    const bar = strings.executionParameters.sheet.keyboardBar;
+    const profileSystem = (defaults as { readonly distanceUnitSystem?: DistanceUnitSystem } | null)?.distanceUnitSystem ?? "METRIC";
+    const unit = movement.values.distance?.unit ?? null;
+    const system: DistanceUnitSystem = distanceRow && unit !== null ? systemOfUnit(unit) : profileSystem;
+    const [small, large]: readonly [DistanceUnit, DistanceUnit] = system === "METRIC" ? ["m", "km"] : ["yd", "mi"];
+    const withUnit = (next: DistanceUnit) => {
+      const current = movements[row]!;
+      const base = current.values.mode === "DISTANCE" ? current.values : withMovementMode(current.values, "DISTANCE");
+      updateValues(row, { ...base, distance: { measurement: current.values.distance?.measurement ?? "GPS", unit: next } });
+    };
+    const pickMode = (mode: "REPETITIONS" | "DURATION") => {
+      if (unitsBar !== null) return unitsBar.onPick(mode);
+      if (!allowedModes(model, movements, row).includes(mode)) return;
+      updateValues(row, withMovementMode(movements[row]!.values, mode));
+    };
+    const allowed = unitsBar?.allowed ?? allowedModes(model, movements, row);
+    const label = distanceRow ? (unit ?? small) : unitsBar?.current === "DURATION" ? bar.duration : bar.repetitions;
+    return {
+      label,
+      accessibilityLabel: bar.unitSpoken.replace("{unit}", label),
+      // Ligne sans unité (EMOM, recette du 04/11/2026) : la liste s'ouvre d'emblée.
+      open: movement.values.mode === undefined,
+      choices: [
+        ...[small, large].map((choice) => ({
+          key: choice,
+          label: choice,
+          selected: distanceRow && unit === choice,
+          enabled: deathByRow === null && model === "FOR_TIME",
+          onPick: () => withUnit(choice),
+        })),
+        { key: "REPETITIONS", label: bar.repetitions, selected: !distanceRow && movement.values.mode === "REPETITIONS", enabled: allowed.includes("REPETITIONS"), onPick: () => pickMode("REPETITIONS") },
+        { key: "DURATION", label: bar.duration, selected: !distanceRow && movement.values.mode === "DURATION", enabled: allowed.includes("DURATION"), onPick: () => pickMode("DURATION") },
+      ],
+      ...(distanceRow
+        ? {
+            systems: (["METRIC", "IMPERIAL"] as const).map((key) => ({
+              key,
+              label: strings.executionParameters.sheet.distance.systems[key],
+              selected: system === key,
+              onSelect: () => {
+                const first = movement.values.volumes?.find((value) => value !== null && value !== undefined) ?? null;
+                withUnit(first !== null ? readableUnit(first, key) : key === "METRIC" ? "m" : "yd");
+              },
+            })),
+          }
+        : {}),
+    };
+  })();
   // Complément du 5 novembre 2026 (Hermann), §8 : « ± | Précédent | Suivant | Fermer » sur l'Incrément par tour AMRAP (incrément signé). [EMOM : incrément de
   // charge signé (Hermann, 04/11/2026) — remplacé : l'EMOM n'a plus d'incrément, §14.]
   const signRow = focusedCellKey !== null && focusedCellKey.kind === "inc" && model === "AMRAP" ? focusedCellKey.row : null;
@@ -1992,7 +2050,7 @@ export function FormatModelScreen({ stage: initialStage, model: chosenModel, onC
     alignInlineRef.current = (cell, screenY) => {
       if (inline === undefined) return;
       inlineAlignedRef.current = `${cell}@${Math.round(screenY)}`;
-      const limit = screenY - (Platform.OS === "ios" ? barHeight : 0) - CELL_REVEAL_MARGIN;
+      const limit = screenY - CELL_REVEAL_MARGIN;
       const revealCellInline = () =>
         cellInputs.current.get(cell)?.measureInWindow((_x, y, _width, height) => {
           const delta = y + height - limit;
@@ -2029,7 +2087,7 @@ export function FormatModelScreen({ stage: initialStage, model: chosenModel, onC
   useEffect(() => {
     // Position de clavier parasite (0 relevé sur iPhone) : aucun alignement.
     if (focusedCell === null || keyboardFrame === null || keyboardFrame.screenY <= 0 || keyboardFrame.screenY >= windowHeight) return;
-    const limit = keyboardFrame.screenY - (Platform.OS === "ios" ? barHeight : 0) - CELL_REVEAL_MARGIN;
+    const limit = keyboardFrame.screenY - CELL_REVEAL_MARGIN;
     const scrollBy = (delta: number) => scrollRef.current?.scrollTo({ y: Math.max(0, scrollY.current + delta), animated: !reduceMotion });
     if (inline !== undefined) {
       // Déjà aligné à l'annonce du clavier pour cette case : rien à refaire (changement de case, clavier ouvert : alignement ici).
@@ -2070,7 +2128,7 @@ export function FormatModelScreen({ stage: initialStage, model: chosenModel, onC
     return () => clearTimeout(settle);
     // `inline` : hôte en place (défilement de la Composition), objet recréé à chaque rendu de l'hôte.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [bandHeight, barHeight, focusedCell, keyboardFrame, reduceMotion, windowHeight]);
+  }, [bandHeight, focusedCell, keyboardFrame, reduceMotion, windowHeight]);
 
   // Familles de Niveaux : cartes reliées par le filet des niveaux (suggestions et mode catalogue).
   // Recette du 05/11/2026 (e-cat-filet, Hermann : « Les cartes se replient, mais il n'y a pas de pile, seule celle de haut
@@ -2424,12 +2482,9 @@ export function FormatModelScreen({ stage: initialStage, model: chosenModel, onC
           </FadeText>
         ) : null}
         {/* Recette du 05/11/2026 (n-charge-colonne, Hermann) : « Pour le seul exercice restant en Répétitions, l'option Durée est
-            désactivée, avec un message court » (AMRAP, For time). */}
-        {unitRow !== null && lastRepetitionsLocked(model, movements, unitRow) ? (
-          <FadeText style={styles.unitNote} accessibilityRole="alert" testID="format-last-repetitions">
-            {t().lastRepetitionsLocked}
-          </FadeText>
-        ) : null}
+            désactivée, avec un message court » (AMRAP, For time). [Message court sous le tableau — remplacé le 12/12/2026 (Hermann :
+            « For Time : Supprime le texte "au moins un exercice reste en répétition..." […] C'est valable pour tous les formats ») :
+            l'option reste désactivée, sans message.] */}
         {/* D-531 / RM-271 (Hermann, 19/11/2026) : Max grisé dans une boucle de plusieurs mouvements, message court au même endroit. */}
         {maxNoteShown ? (
           <FadeText style={styles.unitNote} accessibilityRole="alert" testID="format-max-locked">
@@ -2444,14 +2499,19 @@ export function FormatModelScreen({ stage: initialStage, model: chosenModel, onC
         ) : null}
     </>
   );
-  // D-642 (03/12/2026) : barre du clavier existante et carte d'arrondi, au niveau de l'écran (dans la Composition : calque de l'hôte).
-  const keyboardBar =
-    Platform.OS === "ios" && focusedCell !== null && keyboardFrame !== null ? (
+  /*
+   * D-642 (03/12/2026) : carte d'arrondi au niveau de l'écran (dans la Composition : calque de l'hôte).
+   * Essai A′ du 11/12/2026 (Hermann : « en s'assurant que les boutons sont effectivement parfaitement synchronisés avec le clavier ») :
+   * barre du clavier RATTACHÉE au clavier natif — fournie aux cases (`TableCell`, `KeyboardAccessoryContext`), chacune la porte dans son
+   * `InputAccessoryView` ; iOS la monte et la descend avec le clavier, dont le cadre l'inclut (plus de hauteur de barre à déduire).
+   * [Barre posée au niveau de l'écran (calque de l'hôte en place) et remontée en JS (RC-1), qui suivait le clavier avec retard — remplacée.]
+   */
+  const keyboardBarSource: KeyboardAccessorySource = {
+    withText: false,
+    bar: (
       <KeyboardAccessoryBar
-        keyboardFrame={keyboardFrame}
-        containerBottom={windowHeight}
+        attached
         reduceMotion={reduceMotion}
-        onHeight={setBarHeight}
         canPrevious={focusedAt > 0}
         canNext={focusedAt >= 0 && focusedAt < fieldOrder.length - 1}
         onPrevious={() => focusCell(fieldOrder[focusedAt - 1])}
@@ -2461,10 +2521,11 @@ export function FormatModelScreen({ stage: initialStage, model: chosenModel, onC
           Keyboard.dismiss();
         }}
         animated
-        units={unitsBar}
+        unitMenu={keyboardUnitMenu}
         sign={signBar}
       />
-    ) : null;
+    ),
+  };
   const roundingCard =
     roundingDialog !== null ? (
       <View
@@ -2484,9 +2545,11 @@ export function FormatModelScreen({ stage: initialStage, model: chosenModel, onC
   if (inline !== undefined) {
     return (
       <View ref={rootRef} collapsable={false} style={styles.inlineRoot} testID="format-inline">
-        <InlineOverlayPublisher setOverlay={inline.setOverlay} node={keyboardBar === null && roundingCard === null ? null : <>{keyboardBar}{roundingCard}</>} />
+        <InlineOverlayPublisher setOverlay={inline.setOverlay} node={roundingCard} />
         {/* D-646 (ex-D-629, Hermann, 03/12/2026) : options, champs de valeur et sélection du format déplié à la teinte du format. */}
-        <InlineFormatTintContext.Provider value={formatModelTint(model)}>{summaryTables}</InlineFormatTintContext.Provider>
+        <KeyboardAccessoryContext.Provider value={keyboardBarSource}>
+          <InlineFormatTintContext.Provider value={formatModelTint(model)}>{summaryTables}</InlineFormatTintContext.Provider>
+        </KeyboardAccessoryContext.Provider>
       </View>
     );
   }
@@ -2494,6 +2557,7 @@ export function FormatModelScreen({ stage: initialStage, model: chosenModel, onC
   return (
     // Racine des gestes natifs propre à la feuille (formSheet, présentée hors de la vue racine de l'application).
     <GestureHandlerRootView style={styles.modalRoot}>
+    <KeyboardAccessoryContext.Provider value={keyboardBarSource}>
     <View ref={rootRef} collapsable={false} style={styles.modalRoot} testID="format-modal">
       <View style={styles.nativeSheet} testID="format-sheet">
       <ScrollView
@@ -2691,11 +2755,11 @@ export function FormatModelScreen({ stage: initialStage, model: chosenModel, onC
       </View>
       {/* [Recette du 04/11/2026 (f4-catalogue) : feuille de filtres dessinée (`MovementFilterSheet docked`), arrêtée à la limite
           de la zone de contexte — remplacée le 06/11/2026 (x-dedans) par la feuille native ouverte depuis « Filtrer ».] */}
-      {/* Barre du clavier des tableaux, identique à celle du tableau des séries variables (iOS). */}
-      {keyboardBar}
+      {/* [Barre du clavier des tableaux posée ici (RC-1) — rattachée aux cases depuis l'essai A′ du 11/12/2026.] */}
       {parametersSheet()}
       {roundingCard}
     </View>
+    </KeyboardAccessoryContext.Provider>
     </GestureHandlerRootView>
   );
 

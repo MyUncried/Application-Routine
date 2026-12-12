@@ -2715,6 +2715,63 @@ export function ExecutionParametersSheet({
         })),
       }
     : null;
+  /*
+   * Recette du 11/12/2026 (Hermann, autres remarques, b) : barre de saisie des objectifs — bouton d'unité au premier emplacement ; un
+   * appui court ouvre la liste des unités sur 4 boutons (m / km, ou yd / mi, du système courant, puis Répétitions et Durée) ; un choix
+   * change l'unité (Mode, ou unité de distance de la cellule, valeur convertie) et rétablit la barre. Appui long en Distance : système,
+   * inchangé. [Bouton d'unité en Distance seulement, toucher m ↔ km — remplacé.]
+   */
+  const targetFieldActive =
+    activeKeyboardField !== null &&
+    (activeKeyboardField.kind === "rowTarget" || (activeKeyboardField.kind === "scalar" && activeKeyboardField.field === "uniformTarget"));
+  const activeTargetText = (next: ExecutionSheetDraft): string => {
+    const field = activeKeyboardField;
+    if (field !== null && field.kind === "rowTarget") return rowTargetEditText(next, field.row);
+    return uniformTargetEditTextOf(next);
+  };
+  const keyboardSystem: DistanceUnitSystem =
+    effective.mode === "DISTANCE" && draft.distance !== undefined ? systemOfUnit(shownDistanceUnit) : (distanceContext?.unitSystem ?? "METRIC");
+  const [smallUnit, largeUnit]: readonly [DistanceUnit, DistanceUnit] = keyboardSystem === "METRIC" ? ["m", "km"] : ["yd", "mi"];
+  const pickKeyboardMode = (mode: ExecutionMode) => {
+    if (mode === draft.mode || modeRefused?.(mode) === true) return;
+    keyboard.replaceActiveValue(
+      (applied) => (distanceContext === undefined ? setMode(applied, mode) : setModeWithDistance(applied, mode, smallestUnit(distanceContext.unitSystem))),
+      activeTargetText,
+    );
+  };
+  const pickKeyboardDistanceUnit = (unit: DistanceUnit) => {
+    const field = activeKeyboardField;
+    if (field === null) return;
+    if (distanceFieldActive) {
+      const row = field.kind === "rowTarget" ? field.row : null;
+      keyboard.replaceActiveValue(
+        (applied) => setDistanceCellUnit(applied, row === null ? null : applied.rowIds.indexOf(row), unit),
+        (next) => (row === null ? distanceUniformEditText(next) : rowTargetEditText(next, row)),
+      );
+      return;
+    }
+    if (modeRefused?.("DISTANCE") === true) return;
+    keyboard.replaceActiveValue((applied) => setModeWithDistance(applied, "DISTANCE", unit), activeTargetText);
+  };
+  const keyboardUnitMenu =
+    targetFieldActive && !(quickScope && !quickFormatUnitOpen && !quickValueRow && !quickFailureRows)
+      ? {
+          label: effective.mode === "DISTANCE" ? shownDistanceUnit : effective.mode === "DURATION" ? strings.executionParameters.sheet.keyboardBar.duration : strings.executionParameters.sheet.keyboardBar.repetitions,
+          accessibilityLabel: distanceFieldActive ? (distanceUnitButton?.accessibilityLabel ?? "") : strings.executionParameters.sheet.keyboardBar.unitSpoken.replace("{unit}", effective.mode === "DURATION" ? strings.executionParameters.sheet.keyboardBar.duration : strings.executionParameters.sheet.keyboardBar.repetitions),
+          choices: [
+            ...[smallUnit, largeUnit].map((unit) => ({
+              key: unit,
+              label: unit,
+              selected: distanceFieldActive && shownDistanceUnit === unit,
+              enabled: distanceContext !== undefined,
+              onPick: () => pickKeyboardDistanceUnit(unit),
+            })),
+            { key: "REPETITIONS", label: strings.executionParameters.sheet.keyboardBar.repetitions, selected: effective.mode === "REPETITIONS", enabled: true, onPick: () => pickKeyboardMode("REPETITIONS") },
+            { key: "DURATION", label: strings.executionParameters.sheet.keyboardBar.duration, selected: effective.mode === "DURATION", enabled: !durationRefused, onPick: () => pickKeyboardMode("DURATION") },
+          ],
+          ...(distanceFieldActive && distanceUnitButton?.systems !== undefined ? { systems: distanceUnitButton.systems } : {}),
+        }
+      : null;
   /**
    * Recette iPhone du 08/12/2026 (Hermann, autres remarques, c : « clavier du tableau des séries fixes : le bouton "à l'échec" doit être
    * présenté aussi ») : Cible commune du tableau des séries identiques (exercice libre déplié, où la case reste affichée à l'échec) en
@@ -4350,7 +4407,9 @@ export function ExecutionParametersSheet({
             : null
         }
         // Lot 1 Distance (conception § 3) : bouton d'unité de la distance en cours de saisie.
-        distanceUnit={distanceUnitButton}
+        distanceUnit={keyboardUnitMenu === null ? distanceUnitButton : null}
+        // Recette du 11/12/2026 (autres remarques, b) : liste des unités (objectifs).
+        unitMenu={keyboardUnitMenu}
         // Décision du 06/11/2026 (constat c) : champs hors tableau — barre des Formats (fondu lent).
         animated={barAnimated}
       />
@@ -5156,11 +5215,10 @@ export function ExecutionParametersSheet({
                   </SheetMotionView>
                 ) : null}
                 {/* Recette du 30/11/2026 (constat H) : messages sous le cadre unique (ils étaient entre deux cadres). */}
-                {durationRefused ? (
-                  <FadeText style={styles.durationRefusedNote} accessibilityRole="alert" testID="execution-sheet-duration-refused">
-                    {strings.screens.formatModel.lastRepetitionsLocked}
-                  </FadeText>
-                ) : loopWithoutRepetitions ? (
+                {/* Recette du 12/12/2026 (Hermann : « For Time : Supprime le texte "au moins un exercice reste en répétition..." qui se
+                    trouve sous autres paramètres. C'est valable pour tous les formats qui afficheraient ce type de message. ») : plus de
+                    message sous les cadres pour la Durée refusée ; l'option reste grisée. [Message `lastRepetitionsLocked` — remplacé.] */}
+                {loopWithoutRepetitions ? (
                   <FadeText style={styles.emomOverflowAlert} accessibilityRole="alert" testID="execution-sheet-loop-without-repetitions">
                     {strings.screens.formatModel.loopWithoutRepetitions}
                   </FadeText>

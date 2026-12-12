@@ -14,6 +14,7 @@ import {
   type ModelMovement,
   type MovementValues,
 } from "@/domain/sessions/formatModels";
+import { useAttachedKeyboardBar } from "@/features/activities/KeyboardAccessoryBar";
 import { cellDurationSeconds, composeCellEntry, formatMmss, mmssDigitsOf, type CellEntryKind, type CellEntryState } from "@/features/activities/cellEntry";
 import { strings } from "@/shared/i18n";
 import { formatDecimal } from "@/shared/i18n/format";
@@ -518,12 +519,18 @@ export function TableCell({
   const reduceMotion = useReduceMotion();
   const inFocus = !disabled && (active || focused);
   const focusScale = useFieldFocusScale(inFocus, reduceMotion);
+  // Essai A′ du 11/12/2026 (Hermann : « en s'assurant que les boutons sont effectivement parfaitement synchronisés avec le clavier ») :
+  // barre RATTACHÉE au clavier natif (`InputAccessoryView` de la case, montée juste après son `TextInput`), si l'hôte la fournit
+  // (`KeyboardAccessoryContext` : Formats, durée en place de la Composition). iOS la monte et la descend avec le clavier. [Barre posée
+  // au niveau de l'écran et remontée en JS (mécanisme RC-1), qui suivait le clavier avec retard — remplacée.]
+  const bar = useAttachedKeyboardBar(Boolean(active) || focused);
   const focusFrame = inFocus ? (
     <FieldFocusFrame radius={StyleSheet.flatten<TextStyle>(fieldStyle).borderRadius as number | undefined} testID={testID} />
   ) : null;
   const input = (
     <TextInput
       ref={inputRef}
+      inputAccessoryViewID={bar.id}
       value={shown}
       onFocus={() => {
         setFocused(true);
@@ -585,6 +592,7 @@ export function TableCell({
         ) : null}
         <Animated.View pointerEvents="box-none" style={fieldFocusTransform(focusScale)} testID={`${testID}-focus-scale`}>
           {input}
+          {bar.accessory}
           {focusFrame}
         </Animated.View>
       </View>
@@ -599,6 +607,7 @@ export function TableCell({
         {sizerText}
       </Text>
       {input}
+      {bar.accessory}
       {focusFrame}
     </Animated.View>
   );
@@ -831,6 +840,13 @@ export function valueText(value: number, mode: ExecutionMode | undefined, distan
   return mode === "DURATION" ? formatPrimeDuration(value) : String(value);
 }
 
+/** Style racine d'un tableau de format : sans retrait bas dans le cadre du format déplié en place (recette du 12/12/2026). */
+function useInlineTableStyle() {
+  const inlineTable = useContext(InlineTableContext);
+  return inlineTable === null ? styles.table : [styles.table, styles.tableInline];
+}
+
+
 /**
  * AMRAP — tableau « paramètres en colonnes » (spécification de Hermann du 08/11/2026, B) : Mouvement | Objectif | (Par tour) | Max ;
  * plus de colonne Charge, la charge est affichée sous l'Objectif ; Max grise l'Objectif et Par tour, pas la charge ; buy-in : Par tour
@@ -851,10 +867,11 @@ export function AmrapTable({
   readonly onAddLoad?: (index: number) => void;
   readonly cell: CellBinding;
 }) {
+  const tableStyle = useInlineTableStyle();
   const tt = t().table;
   const heads = [tt.objective, ...(increasing ? [tt.perRound] : []), tt.max];
   return (
-    <View style={styles.table} testID="format-amrap-table">
+    <View style={tableStyle} testID="format-amrap-table">
       <MovementTableHeader heads={heads} />
       {movements.map((item, index) => {
         const values = item.values;
@@ -1015,9 +1032,10 @@ export function DeathByTable({
   readonly onAddLoad?: (index: number) => void;
   readonly cell: CellBinding;
 }) {
+  const tableStyle = useInlineTableStyle();
   const tt = t().table;
   return (
-    <View style={styles.table} testID="format-death-by-table">
+    <View style={tableStyle} testID="format-death-by-table">
       <MovementTableHeader heads={[tt.start, tt.increment]} />
       {movements.map((item, index) => {
         const values = item.values;
@@ -1128,10 +1146,11 @@ export function ObjectivePauseTable({
   readonly onAddLoad: (index: number) => void;
   readonly cell: CellBinding;
 }) {
+  const tableStyle = useInlineTableStyle();
   const tt = t().table;
   const defaultMode = model === "TABATA" || model === "INTERVALS_30_30" || model === "HIIT" ? "DURATION" : "REPETITIONS";
   return (
-    <View style={styles.table} testID="format-objective-pause-table">
+    <View style={tableStyle} testID="format-objective-pause-table">
       <MovementTableHeader heads={[tt.objective, tt.pause]} />
       {movements.map((item, index) => {
         const values = item.values;
@@ -1270,6 +1289,7 @@ export function SeriesTable({
   readonly overflow?: readonly { readonly index: number; readonly column: number }[];
   readonly cell: CellBinding;
 }) {
+  const tableStyle = useInlineTableStyle();
   const tableHead = useTableHeader();
   const tt = t().table;
   const reduceMotion = useReduceMotion();
@@ -1356,7 +1376,7 @@ export function SeriesTable({
     return { ...values, cells };
   };
   return (
-    <View style={[styles.table, styles.seriesTable]} testID={`${prefix}-table`}>
+    <View style={[tableStyle, styles.seriesTable]} testID={`${prefix}-table`}>
       <View style={styles.seriesNames} testID={`${prefix}-names`}>
         {/* Recette du 08/11/2026 après-midi (c-emom-recap, Hermann : « Le titre mouvement n'est pas correctement aligné ») : le titre,
             positionné en absolu, ignorait la marge gauche de 16 de son conteneur (x = 0 au lieu de 16) ; il est désormais dans une zone
@@ -1473,6 +1493,10 @@ export function SeriesTable({
 const styles = StyleSheet.create({
   // Cadre du tableau (370, fond et rayon portés par le cadre de l'écran) : pas de marge haute, marge basse 3,5 (A §4.2, B §4.2).
   table: { paddingBottom: TABLE_LAYOUT.bottomInset },
+  // Recette du 12/12/2026 (Hermann : « Tous les formats : la marge en bas de la dernière carte d'un mouvement est trop grande de quelques
+  // pixels ») : format déplié en place, cadre du tableau fermé au bas de la dernière ligne (Figma `13638:24364`, « Lignes du tableau »
+  // 314 → 434, dernier mouvement 374 → 434). [Retrait bas de 3,5 aussi dans le cadre — remplacé.]
+  tableInline: { paddingBottom: 0 },
   header: { flexDirection: "row", height: TABLE_LAYOUT.headerHeight, paddingHorizontal: TABLE_LAYOUT.sideInset },
   // En-tête : Inter Medium 12, #595E66, texte de 15 à y = 6,5 (A §4.3, B §4.3).
   headText: { fontFamily: "Inter_500Medium", fontWeight: "500", fontSize: 12, lineHeight: 15, color: SECTION },

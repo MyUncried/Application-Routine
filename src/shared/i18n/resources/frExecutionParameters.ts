@@ -170,6 +170,8 @@ export const executionParameters = {
       nextSpoken: "Suivant",
       close: "Fermer",
       // Mise à jour consolidée des écrans Formats du 04/11/2026 (§4.5, §6 quater) : unité de l'objectif.
+      // Figma 14479:25882 (« Cadre — Distance ») : libellé du cadre des unités de distance dans la liste des unités.
+      distance: "Distance",
       repetitions: "Répétitions",
       duration: "Durée",
       unitSpoken: "Unité de l’objectif : {unit}, toucher pour changer",

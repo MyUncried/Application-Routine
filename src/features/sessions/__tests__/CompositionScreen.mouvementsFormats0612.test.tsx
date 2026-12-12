@@ -104,6 +104,9 @@ type Json = { readonly type: string; readonly props: Record<string, unknown>; re
 /** Textes affichés, dans l'ordre de l'arbre, chacun avec l'identifiant de test le plus proche. */
 function textsOf(node: unknown, out: { id: string; text: string }[] = [], id = ""): { id: string; text: string }[] {
   const json = node as Json;
+  // Essai A′ du 11/12/2026 : barre du clavier rattachée aux cases des Formats (`InputAccessoryView`), rendue dans la case sous Jest
+  // (sur iPhone, au-dessus du clavier) — ses libellés ne sont pas des textes de la carte.
+  if (typeof (json as { type?: unknown }).type === "string" && ((json as { type: string }).type).includes("InputAccessory")) return out;
   const own = typeof json.props.testID === "string" ? (json.props.testID as string) : id;
   for (const child of json.children ?? []) {
     if (typeof child === "string") out.push({ id: own, text: child });
@@ -346,7 +349,7 @@ describe("For time — pause entre les séries par tour (D-681, Hermann, 11/12/2
     expect(screen.queryByTestId("format-for-time-0-pause-title", hidden)).toBeNull();
     expect(screen.queryByTestId("format-for-time-pause-rule", hidden)).toBeNull();
   });
-  it("Sans par défaut : ni titre « Pause » ni pause ; Avec : titre une fois, une pause par tour sauf la dernière, « — » à saisir", async () => {
+  it("Sans par défaut : ni titre « Pause » ni pause ; Avec : titre une fois, une pause par tour (dernière comprise, un autre mouvement suit), « — » à saisir", async () => {
     await openFormat("FOR_TIME");
     fireEvent.press(screen.queryAllByTestId(/-name-open$/, hidden)[0]!);
     await act(async () => undefined);
@@ -358,7 +361,9 @@ describe("For time — pause entre les séries par tour (D-681, Hermann, 11/12/2
     expect(screen.getAllByTestId("format-for-time-0-pause-title", hidden)).toHaveLength(1);
     expect(screen.getByTestId("format-for-time-0-0-pause", hidden).props.value).toBe("");
     expect(screen.getByTestId("format-for-time-0-1-pause", hidden)).toBeTruthy();
-    expect(screen.queryByTestId("format-for-time-0-2-pause", hidden)).toBeNull();
+    // Recette du 11/12/2026 (Hermann, autres remarques, a : « celle du dernier tour des autres mouvements doit être active ») : « m1 »,
+    // suivi de « m2 » dans la boucle, a une pause au dernier tour. [Aucune pause dans la dernière colonne — remplacé.]
+    expect(screen.getByTestId("format-for-time-0-2-pause", hidden)).toBeTruthy();
     // Valeurs propres à chaque tour (Variables).
     await act(async () => {
       fireEvent(screen.getByTestId("format-for-time-0-0-pause", hidden), "focus");
@@ -445,5 +450,9 @@ describe("For time — pause entre les séries par tour (D-681, Hermann, 11/12/2
     expect(cell("format-for-time-0-1-pause").props.value).toBe("45″");
     expect(cell("format-for-time-0-0-load").props.editable).not.toBe(false);
     expect(cell("format-for-time-0-1-load").props.editable).toBe(false);
+    // Recette du 11/12/2026 (r1112-identiques@v3) : retour sur Variables — toutes les colonnes redeviennent modifiables.
+    await press("execution-sheet-series-type-control-VARIABLE");
+    expect(selected("execution-sheet-series-type-control-VARIABLE")).toBe(true);
+    for (const at of [1, 2]) expect(cell(`format-for-time-0-${at}`).props.editable).not.toBe(false);
   });
 });

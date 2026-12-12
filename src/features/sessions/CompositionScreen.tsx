@@ -240,7 +240,6 @@ import { circuitRoleOf, isSinglePassage, singlePassageLabel, type CircuitRole } 
 import {
   durationEntryResult,
   InlineDurationField,
-  InlineDurationKeyboardBar,
   useDurationKeyboardFrame,
   type DurationEntry,
 } from "@/features/sessions/CarrierDurationSheet";
@@ -2778,7 +2777,6 @@ export function CompositionScreen({ sessionId = null, modal = false }: Compositi
   /** Valeur refusée par le contrôle EMOM : pas de seconde alerte pour la même valeur (Fermer puis perte du focus). */
   const refusedDurationRef = useRef<number | null | undefined>(undefined);
   const durationKeyboard = useDurationKeyboardFrame(durationEntry !== null);
-  const [durationBarHeight, setDurationBarHeight] = useState(0);
   const commitDurationEntry = useCallback(
     (override?: { readonly value: number | null }) => {
       const current = durationEntryRef.current;
@@ -2953,9 +2951,10 @@ export function CompositionScreen({ sessionId = null, modal = false }: Compositi
     bodyScrollRef,
     bodyOffsetRef,
     (renameKeyboard?.height ?? 0) +
-      (durationKeyboard !== null ? windowHeight - durationKeyboard.screenY + durationBarHeight : 0) +
+      // Essai A′ du 11/12/2026 : barres de la durée en place et du format déplié rattachées au clavier — comprises dans son cadre.
+      (durationKeyboard !== null ? windowHeight - durationKeyboard.screenY : 0) +
       (inlineKeyboard !== null ? windowHeight - inlineKeyboard.screenY + INLINE_FORMAT_BAR_RESERVE : 0) +
-      (formatKeyboard !== null ? windowHeight - formatKeyboard.screenY + INLINE_FORMAT_BAR_RESERVE : 0),
+      (formatKeyboard !== null ? windowHeight - formatKeyboard.screenY : 0),
   );
   // D-645 (ex-D-628, Hermann, 03/12/2026 : « à la pose, le format est déplié ») : format choisi dans la modale de création — posé à la fin
   // de la Composition, vide, et déplié en place (réglages globaux, puis choix des mouvements, puis leurs paramètres).
@@ -3013,8 +3012,9 @@ export function CompositionScreen({ sessionId = null, modal = false }: Compositi
           if (current !== null) setDurationEntry({ ...current, value });
         }}
         onBlur={() => commitDurationEntry()}
+        onNone={() => commitDurationEntry({ value: null })}
+        onClose={() => commitDurationEntry()}
         keyboardTop={durationKeyboard?.screenY ?? null}
-        barHeight={durationBarHeight}
         scrollBy={durationScrollBy}
       />
     ) : undefined;
@@ -6173,17 +6173,8 @@ export function CompositionScreen({ sessionId = null, modal = false }: Compositi
        * case vidée : valeur précédente gardée. [Roulettes `NumberWheelPicker` dans `WheelPickerOverlay` (PRE-6 story 7.8, T01-S09
        * point D) — remplacées.]
        */}
-      {/* [08/11/2026 : carte flottante remplacée par la saisie en place (a-bornes-clavier) ; barre du clavier ci-dessous.] */}
-      {durationEntry !== null ? (
-        <InlineDurationKeyboardBar
-          keyboardFrame={durationKeyboard}
-          allowsNone={durationEntry.allowsNone}
-          noneSelected={durationEntry.allowsNone && durationEntry.value === null}
-          onNone={() => commitDurationEntry({ value: null })}
-          onClose={() => commitDurationEntry()}
-          onHeight={setDurationBarHeight}
-        />
-      ) : null}
+      {/* [08/11/2026 : carte flottante remplacée par la saisie en place (a-bornes-clavier). Barre du clavier posée ici
+          (`InlineDurationKeyboardBar`, RC-1) — rattachée à la case depuis l'essai A′ du 11/12/2026 (`InlineDurationField`).] */}
 
       {/* PRE-6 story 7.2 (D-442) : choix « Début de tour / Fin de tour » (dialogue natif). */}
       {pendingTourChoice !== null ? (

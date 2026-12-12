@@ -355,6 +355,7 @@ function compileSteps(snapshot: SessionSnapshot, steps: readonly PlanStep[], opt
   let group: { readonly key: string; readonly element: ForTimeElement; readonly cycle: number | null; readonly tour: number | null; readonly pass?: string; readonly items: ChildSpec[] } | null = null;
   let emomGroup: EmomGroup | null = null;
   const silenced = forTimeTourMembers(snapshot);
+  const followedInBlock = forTimeFollowedMembers(snapshot);
   const leaf = (raw: LeafSpec, window?: number) => {
     if (emomGroup !== null) {
       // D4 (02/11/2026) : aucun Point d'arrêt à l'intérieur d'un élément à fenêtre.
@@ -489,7 +490,7 @@ function compileSteps(snapshot: SessionSnapshot, steps: readonly PlanStep[], opt
         if (recovery !== null) index += 1;
         const windowed = emomCarried();
         if (windowed !== null) emitEmomOccurrence(exercises.get(step.exerciseId)!, group, base, recovery, windowed, leaf);
-        else emitOccurrence(exercises.get(step.exerciseId)!, group, base, recovery, leaf);
+        else emitOccurrence(exercises.get(step.exerciseId)!, group, base, recovery, leaf, followedInBlock.has(step.exerciseId));
         break;
       }
       default: {
@@ -922,6 +923,22 @@ function forTimeTourMembers(snapshot: SessionSnapshot): ReadonlySet<string> {
   return members;
 }
 
+/**
+ * Recette du 11/12/2026 (autres remarques, a) : membres d'un For time suivis d'un autre mouvement de leur bloc (buy-in, boucle,
+ * buy-out), dans l'ordre du Circuit — seul le dernier mouvement de chaque bloc n'a pas de pause après son dernier tour.
+ */
+function forTimeFollowedMembers(snapshot: SessionSnapshot): ReadonlySet<string> {
+  const followed = new Set<string>();
+  for (const circuit of structureCircuits(snapshot.structure)) {
+    if (circuit.format?.key !== "FOR_TIME") continue;
+    const roles = circuit.exercises.map((exercise, index) => circuitRoleOf(exercise.format, index));
+    circuit.exercises.forEach((exercise, index) => {
+      if (roles.slice(index + 1).includes(roles[index]!)) followed.add(exercise.id);
+    });
+  }
+  return followed;
+}
+
 /** Phases guidées d'une étape : celles de l'Exercice, sauf guidage retiré (`phasesSilenced`). */
 export function guidedPhases(plan: ExecutablePlan, spec: LeafSpec): readonly WorkPhase[] {
   if (spec.phasesSilenced === true || spec.exerciseId === undefined) return [];
@@ -952,8 +969,11 @@ function emitOccurrence(
   base: string,
   recovery: Extract<PlanStep, { kind: "RECOVERY" }> | null,
   leaf: (spec: LeafSpec) => void,
+  /** For time : un autre mouvement du même bloc (buy-in, boucle, buy-out) le suit (`forTimeFollowedMembers`). */
+  followedInBlock = false,
 ): void {
   const events = occurrenceEvents(exercise, group);
+  const fullLedger = buildExecutionLedger(exercise.executionParameters, 0);
   const context = leafContext(group[0]!.context);
   const bySideOrder = exercise.executionParameters.sideOrder === "BY_SIDE";
   // Réinitialiser (D-029, D-150) : en bilatéral côté par côté, la première Série du côté courant ; sinon la Série elle-même.
@@ -971,15 +991,26 @@ function emitOccurrence(
         leaf(activityLeaf(exercise, step, event, base, resetTo(step)));
         break;
       }
-      case "SERIES_PAUSE":
-        // Substitution de la seule Pause terminale par la Récupération positive (D-248).
-        if (position === lastIndex && recovery !== null) break;
+      case "SERIES_PAUSE": {
+        // Recette du 11/12/2026 (r1112-pause-execution, Hermann : « La pause ne s’exécute pas ») : la pause du tour est jouée dès
+        // qu'une autre série du mouvement suit, dans l'occurrence ou dans un tour suivant (« En alternance »). [Suite cherchée dans
+        // l'occurrence seule, pause jamais jouée en alternance (D-680 (2)) — remplacé.]
+        const at = fullLedger.findIndex((candidate) => candidate.kind === "SERIES_PAUSE" && candidate.series === event.series && candidate.side === event.side);
+        // Recette du 11/12/2026 (Hermann, autres remarques, a : « Lorsqu'il y a plusieurs mouvements et une pause imposée après le
+        // mouvement, seule la pause du dernier tour du dernier exercice ne doit pas exister, celle du dernier tour des autres mouvements
+        // doit être active », buy-in, boucle et buy-out) : la pause du dernier tour est jouée si un autre mouvement du bloc suit.
+        const betweenSeries = fullLedger.slice(at + 1).some((next) => next.kind === "WORK" && next.series !== event.series) ||
+          (followedInBlock && exercise.format?.key === "FOR_TIME" && !fullLedger.slice(at + 1).some((next) => next.kind === "WORK"));
+        // Substitution de la seule Pause terminale par la Récupération positive (D-248). En For time, la récupération n'est pas jouée :
+        // elle ne remplace pas une pause entre deux tours du mouvement.
+        if (position === lastIndex && recovery !== null && !(betweenSeries && exercise.format?.key === "FOR_TIME")) break;
         if (event.seconds > 0) {
           const spec = timedLeaf("SERIES_PAUSE", `${base}/s${event.series}/${event.side}/pause`, event.seconds, { exerciseId: exercise.id, occurrenceKey: base, series: event.series, context });
-          if (events.slice(position + 1).some((next) => next.kind === "WORK" && next.series !== event.series)) BETWEEN_SERIES_PAUSES.add(spec);
+          if (betweenSeries) BETWEEN_SERIES_PAUSES.add(spec);
           leaf(spec);
         }
         break;
+      }
       case "SIDE_PAUSE":
         if (event.seconds > 0) {
           leaf(timedLeaf("SIDE_RECOVERY", `${base}/side-pause${event.series === null ? "" : `/s${event.series}`}`, event.seconds, { exerciseId: exercise.id, occurrenceKey: base, context }));

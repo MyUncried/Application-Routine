@@ -156,6 +156,8 @@ export const executionParameters: Widen<typeof frExecutionParameters> = {
       nextSpoken: "Next",
       close: "Close",
       // Mise à jour consolidée des écrans Formats du 04/11/2026 (§4.5, §6 quater) : unité de l'objectif.
+      // Figma 14479:25882 (« Cadre — Distance ») : libellé du cadre des unités de distance dans la liste des unités.
+      distance: "Distance",
       repetitions: "Reps",
       duration: "Duration",
       unitSpoken: "Target unit: {unit}, tap to change",

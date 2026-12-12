@@ -2,6 +2,7 @@ import { Menu } from "@expo/ui/swift-ui";
 import { describe, expect, it, jest } from "@jest/globals";
 import { act, fireEvent, render, screen } from "@testing-library/react-native";
 import type { ReactElement } from "react";
+import { StyleSheet } from "react-native";
 
 import { numberTarget, unsetTarget, type ExecutionParameters, type ExecutionParametersInput } from "@/domain/activities/ExecutionParameters";
 import { ExecutionParametersSheet } from "@/features/activities/ExecutionParametersSheet";
@@ -19,7 +20,7 @@ import { TestSafeAreaProvider } from "@/shared/ui/TestSafeAreaProvider";
  * micromètres saisie au pavé décimal dans l'unité de départ du Profil, bouton d'unité de la barre du clavier.
  */
 
-jest.mock("expo-haptics", () => ({ selectionAsync: jest.fn(async () => undefined) }));
+jest.mock("expo-haptics", () => ({ selectionAsync: jest.fn(async () => undefined), impactAsync: jest.fn(async () => undefined), ImpactFeedbackStyle: { Medium: "medium" } }));
 
 const hidden = { includeHiddenElements: true } as const;
 const get = (testID: string) => screen.getByTestId(testID, hidden);
@@ -126,15 +127,18 @@ describe("cible en Distance : saisie au pavé décimal, unité de départ, bouto
     expect(value.series).toEqual(expect.objectContaining({ kind: "UNIFORM", count: 3, target: { kind: "NUMBER", value: 400 * M } }));
   });
 
-  it("Impérial : choisir Distance part en ft ; le bouton d'unité fait défiler ft → yd, et la valeur saisie est convertie dans l'unité choisie (autres remarques a du 08/12/2026)", () => {
+  // Recette du 11/12/2026 (autres remarques, b, D-684) : l'appui court ouvre la liste (yd / mi / Répétitions / Durée) ; yd choisi.
+  // [Toucher : bascule directe ft → yd — remplacé.]
+  it("Impérial : choisir Distance part en ft ; la liste des unités propose yd / mi, et la valeur saisie est convertie dans l'unité choisie (autres remarques a du 08/12/2026)", () => {
     const { onApply } = renderSheet(params(), "IMPERIAL");
     fireEvent.press(get("execution-sheet-mode-control-DISTANCE"));
     showExecutionSheetKeyboard();
     openExecutionSheetField("execution-sheet-target");
-    expect(String(get("keyboard-distance-unit").props.accessibilityLabel)).toContain("ft");
+    expect(String(get("keyboard-unit").props.accessibilityLabel)).toContain("ft");
     typeInExecutionSheetCell("execution-sheet-target", "25");
-    fireEvent.press(get("keyboard-distance-unit"));
-    expect(String(get("keyboard-distance-unit").props.accessibilityLabel)).toContain("yd");
+    fireEvent.press(get("keyboard-unit"));
+    fireEvent.press(get("keyboard-unit-choice-yd"));
+    expect(String(get("keyboard-unit").props.accessibilityLabel)).toContain("yd");
     closeExecutionSheetField("execution-sheet-target");
     const value = applied(onApply)!;
     expect(value.distance?.unit).toBe("yd");
@@ -171,19 +175,75 @@ describe("cible en Distance : saisie au pavé décimal, unité de départ, bouto
     expect(String(get("execution-sheet-target-value").props.children)).toBe("à l’échec");
   });
 
-  it("bouton d'unité et « À l'échec » à gauche des chevrons ⌃ ⌄ (décision de Hermann du 07/12/2026) — séries variables en Distance", () => {
+  // Recette du 11/12/2026 (autres remarques, b, D-684) : unité, « À l'échec », chevrons, Fermer. [« À l'échec » puis unité (D-666 (2)) — remplacé.]
+  // Hermann, 12/12/2026 : « Il faut que l'emplacement des flèches soit toujours aligné à gauche, puis les autres boutons dans l'ordre
+  // actuels » — chevrons, unité, « À l'échec », Fermer. [Chevrons au 3e emplacement — remplacé.]
+  it("chevrons ⌃ ⌄ à gauche, puis bouton d'unité, « À l'échec » et Fermer — séries variables en Distance", () => {
     renderSheet(params({ mode: "DISTANCE", distance: { unit: "m", measurement: "GPS" }, series: { kind: "VARIABLE", rows: [{ target: numberTarget(400 * M), pauseSeconds: 30, loadKg: 0 }, { target: numberTarget(800 * M), pauseSeconds: 0, loadKg: 0 }], workPhases: [] } }));
     showExecutionSheetKeyboard();
     openExecutionSheetField("execution-sheet-table-row-1-target");
     const bar = get("execution-sheet-keyboard-bar");
-    const ordered = bar.findAll((node) => typeof node.props.testID === "string" && /^(execution-sheet-keyboard-(failure|previous|next|close)|keyboard-distance-unit)$/u.test(node.props.testID) && typeof node.type === "string");
+    const ordered = bar.findAll((node) => typeof node.props.testID === "string" && /^(execution-sheet-keyboard-(failure|previous|next|close)|keyboard-unit)$/u.test(node.props.testID) && typeof node.type === "string");
     expect([...new Set(ordered.map((node) => node.props.testID))]).toEqual([
-      "execution-sheet-keyboard-failure",
-      "keyboard-distance-unit",
       "execution-sheet-keyboard-previous",
       "execution-sheet-keyboard-next",
+      "keyboard-unit",
+      "execution-sheet-keyboard-failure",
       "execution-sheet-keyboard-close",
     ]);
+  });
+
+  // Recette du 11/12/2026 (Hermann, autres remarques, b — « formats et exercice libre : même clavier ») : liste des unités de l'exercice libre.
+  it.each<["METRIC" | "IMPERIAL", [string, string]]>([
+    ["METRIC", ["m", "km"]],
+    ["IMPERIAL", ["yd", "mi"]],
+  ])("liste des unités (%s) : m / km ou yd / mi, Répétitions, Durée ; chaque choix change l'unité et rétablit la barre", (system, [small, large]) => {
+    const keys = [small, large, "REPETITIONS", "DURATION"];
+    // Barre habituelle masquée (`display: none`) pendant que la liste est ouverte : exclue.
+    const shown = () => {
+      const content = get("keyboard-bar-content");
+      const inside = new Set(StyleSheet.flatten(content.props.style)?.display === "none" ? content.findAll(() => true) : []);
+      return [...new Set(get("execution-sheet-keyboard-bar").findAll((node) => !inside.has(node)).filter((node) => typeof node.props.testID === "string" && /^(keyboard-unit(-choice-\w+)?|execution-sheet-keyboard-(failure|previous|next|close))$/u.test(node.props.testID) && typeof node.type === "string").map((node) => node.props.testID as string))];
+    };
+    const { onApply } = renderSheet(params(), system);
+    showExecutionSheetKeyboard();
+    openExecutionSheetField("execution-sheet-target");
+    // Répétitions au départ : liste ouverte par un appui court, seuls les 4 boutons ; Répétitions sélectionnée.
+    fireEvent.press(get("keyboard-unit"));
+    expect(shown()).toEqual(keys.map((key) => `keyboard-unit-choice-${key}`));
+    expect(get("keyboard-unit-choice-REPETITIONS").props.accessibilityState).toMatchObject({ selected: true });
+    // Durée : Mode Durée, barre rétablie.
+    fireEvent.press(get("keyboard-unit-choice-DURATION"));
+    expect(shown().slice(0, 3)).toEqual(["execution-sheet-keyboard-previous", "execution-sheet-keyboard-next", "keyboard-unit"]);
+    expect(shown()).toContain("execution-sheet-keyboard-close");
+    expect(get("execution-sheet-mode-control-DURATION").props.accessibilityState).toMatchObject({ selected: true });
+    // Grande unité de distance : Mode Distance dans cette unité.
+    fireEvent.press(get("keyboard-unit"));
+    fireEvent.press(get(`keyboard-unit-choice-${large}`));
+    expect(String(get("keyboard-unit").props.accessibilityLabel)).toContain(large);
+    // Petite unité : unité de la cellule changée.
+    fireEvent.press(get("keyboard-unit"));
+    expect(get(`keyboard-unit-choice-${large}`).props.accessibilityState).toMatchObject({ selected: true });
+    fireEvent.press(get(`keyboard-unit-choice-${small}`));
+    expect(String(get("keyboard-unit").props.accessibilityLabel)).toContain(small);
+    // Répétitions : retour au Mode Répétitions.
+    fireEvent.press(get("keyboard-unit"));
+    fireEvent.press(get("keyboard-unit-choice-REPETITIONS"));
+    expect(get("execution-sheet-mode-control-REPETITIONS").props.accessibilityState).toMatchObject({ selected: true });
+    closeExecutionSheetField("execution-sheet-target");
+    expect(applied(onApply)?.mode ?? "REPETITIONS").toBe("REPETITIONS");
+  });
+
+  it("appui long en Distance : changement de système, puis la liste rouverte suit le nouveau système", () => {
+    renderSheet(params({ mode: "DISTANCE", distance: { unit: "m", measurement: "GPS" }, series: { kind: "UNIFORM", count: 3, target: numberTarget(400 * M), pauseSeconds: 45, loadKg: 0, workPhases: [] } }));
+    showExecutionSheetKeyboard();
+    openExecutionSheetField("execution-sheet-target");
+    fireEvent(get("keyboard-unit"), "longPress");
+    fireEvent.press(get("keyboard-distance-system-IMPERIAL"));
+    fireEvent.press(get("keyboard-unit"));
+    expect(screen.queryByTestId("keyboard-unit-choice-m", hidden)).toBeNull();
+    expect(get("keyboard-unit-choice-yd")).toBeTruthy();
+    expect(get("keyboard-unit-choice-mi")).toBeTruthy();
   });
 
   it("valeur hors bornes (3 ft, sous 1 m) : refusée, la cible reste à renseigner", () => {
