@@ -1,7 +1,7 @@
 import { dayNumber, fromDayNumber, isoWeekdayOf } from "@/domain/planning/dayNumber";
 import type { LocalDate } from "@/domain/planning/Routine";
 
-import type { CalendarSetting, CalendarVersion, RestMode, RestSetting } from "./ProgramStructure";
+import { restRhythm, type CalendarSetting, type CalendarVersion, type RestMode, type RestSetting } from "./ProgramStructure";
 
 /**
  * Calendrier d'un programme (lot 1, 11/12/2026 ; plan directeur PR #475, T1 ; calendrier
@@ -81,9 +81,26 @@ function firstRestDay(rest: RestSetting, anchor: number): number {
 export function isRestDay(setting: CalendarSetting, anchor: number, day: number): boolean {
   const rest = setting.rest;
   if (rest === null) return false;
-  const offset = day - firstRestDay(rest, anchor);
-  if (offset < 0 || offset % rest.cadenceDays >= rest.durationDays) return false;
-  return rest.lastDate === undefined || day - (offset % rest.cadenceDays) <= dayNumber(rest.lastDate);
+  const series = restSeries(setting, rest, anchor);
+  const offset = day - series.first;
+  if (offset < 0 || offset % series.cadence >= rest.durationDays) return false;
+  return rest.lastDate === undefined || day - (offset % series.cadence) <= dayNumber(rest.lastDate);
+}
+
+/**
+ * Série des repos : premier jour et intervalle (jours). Personnalisé : F et c (D-690). Rythme de période (RP-2) : depuis B, le début du
+ * programme en glissant, le lundi de sa semaine en calendaire (CP-1), avec p la durée de la période et N le nombre de périodes —
+ * intégré, fin : B + N·p − r tous les N·p ; intégré, début : B + (N − 1)·p tous les N·p ; inséré, fin : B + N·p tous les N·p + r (les
+ * périodes se comptent en jours actifs, le repos s'ajoute après la N-ième). [Inséré, début : refusé par la validation ; calculé comme
+ * l'intégré par sécurité.]
+ */
+function restSeries(setting: CalendarSetting, rest: RestSetting, anchor: number): { readonly first: number; readonly cadence: number } {
+  const rhythm = restRhythm(rest);
+  if (rhythm === "CUSTOM") return { first: firstRestDay(rest, anchor), cadence: rest.cadenceDays };
+  const base = setting.periodMode === "CALENDAR" ? anchor - (isoWeekdayOf(anchor) - 1) : anchor;
+  const span = (rest.everyPeriods ?? 1) * setting.periodDays;
+  if (rhythm === "PERIOD_END" && setting.restMode === "INSERTED") return { first: base + span, cadence: span + rest.durationDays };
+  return rhythm === "PERIOD_END" ? { first: base + span - rest.durationDays, cadence: span } : { first: base + span - setting.periodDays, cadence: span };
 }
 
 /**
@@ -232,6 +249,8 @@ export function prescribedDaysForEnd(setting: CalendarSetting, anchorDate: Local
  * plus tôt au nouveau début. La date du dernier repos ne bouge jamais.
  */
 export function restForNewStart(rest: RestSetting, previousStart: LocalDate, newStart: LocalDate): RestSetting {
+  // Rythme de période (RP-2) : les repos suivent les périodes, donc le début ; rien à recaler.
+  if (restRhythm(rest) !== "CUSTOM") return rest;
   const first = rest.firstDate === undefined ? dayNumber(defaultFirstRest(rest, previousStart)) : dayNumber(rest.firstDate);
   const start = dayNumber(newStart);
   const shifted = first >= start ? first : first + Math.ceil((start - first) / rest.cadenceDays) * rest.cadenceDays;

@@ -2,7 +2,7 @@ import { dayNumber, fromDayNumber, isoWeekdayOf } from "@/domain/planning/dayNum
 import type { LocalDate } from "@/domain/planning/Routine";
 
 import { defaultFirstRest, type ProgramCalendar } from "./programCalendar";
-import { validateCalendarSetting, type CalendarSetting, type CalendarSettingIssue, type PeriodMode, type PhaseSetting, type RestMode, type RestSetting } from "./ProgramStructure";
+import { restRhythm, validateCalendarSetting, type CalendarSetting, type CalendarSettingIssue, type PeriodMode, type PhaseSetting, type RestMode, type RestSetting } from "./ProgramStructure";
 
 /**
  * Mutations du réglage temporel (lot 1, 11/12/2026 ; calendrier § 4 et § 5 ; D-633, D-669 A01 et A05, D-670 ; P5 à P7). Fonctions
@@ -184,6 +184,8 @@ export function setRest(setting: CalendarSetting, rest: RestSetting | null, mode
  * choisie ne bouge plus. [Choix C1 du lot D-690, à présenter à Hermann.]
  */
 export function restWithFirstDate(previous: RestSetting | null, next: RestSetting, start: LocalDate): RestSetting {
+  // Rythme de période (RP-2) : pas de date du premier repos ; une date personnalisée déjà posée est conservée (CP-4).
+  if (restRhythm(next) !== "CUSTOM") return next;
   if (next.firstDate === undefined) return { ...next, firstDate: defaultFirstRest(next, start) };
   if (previous === null) return next;
   const previousFirst = previous.firstDate ?? defaultFirstRest(previous, start);

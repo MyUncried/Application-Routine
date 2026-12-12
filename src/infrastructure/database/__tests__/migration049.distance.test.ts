@@ -151,7 +151,7 @@ describe("migration 049 — Distance (D-656, RM-284, RM-285)", () => {
     await migrateDatabase(database, () => T, 49);
 
     // Branche de recette du lot 1 des programmes (M-1) : la chaîne continue en 050 ; ce test reste borné à 49.
-    expect(DATABASE_VERSION).toBe(54);
+    expect(DATABASE_VERSION).toBe(55);
     expect(await database.getFirstAsync("PRAGMA user_version")).toEqual({ user_version: 49 });
     expect(await dumpAll(database)).toEqual(before);
     expect(await indexesOf(database)).toEqual(indexesBefore);

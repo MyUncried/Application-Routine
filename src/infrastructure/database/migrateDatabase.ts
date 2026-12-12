@@ -55,6 +55,7 @@ import { applyMigration051 } from "./migrations/migration051";
 import { applyMigration052 } from "./migrations/migration052";
 import { applyMigration053 } from "./migrations/migration053";
 import { applyMigration054 } from "./migrations/migration054";
+import { applyMigration055 } from "./migrations/migration055";
 import { backupDatabase } from "./backupDatabase";
 import { repairOrphanRows, SESSION_TREE_TABLES } from "./repairOrphanRows";
 
@@ -523,6 +524,12 @@ export async function migrateDatabase(
     if (pending(53)) {
       await applyMigration054(transaction);
       version = 54;
+    }
+
+    // Programmes, rythme des repos (12/12/2026) : repos existants en personnalisé (RP-7). Un échec laisse `user_version` à 54.
+    if (pending(54)) {
+      await applyMigration055(transaction);
+      version = 55;
     }
 
     if (version !== targetVersion) {

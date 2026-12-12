@@ -130,6 +130,36 @@ Détails dans la spec du lot. Aucun document normatif modifié sur cette branche
 - Tests : programmes et textes verts ; typage et lint sans erreur.
 - iPhone : centrage de l'interrupteur ; segmentés centrés et lisibles ; bouton « Fin du programme » sous le calendrier (place, gris quand inactif).
 
+## Complément — récurrence calée sur les périodes (D-690 mis à jour le 12/12/2026)
+
+- **Objectif** : demande de Hermann du 12/12/2026, « Complément au sélecteur de structure du programme » : rythme des repos Début de période | Personnalisé | Fin de période, N périodes, ordre des lignes, hauteur de la carte, données et migration.
+- **Départ** : `178b4ab07` (spec mise à jour avant le code), branche `programmes/structure-d690-20261212`.
+- **Sources** : registre D-690, CE-PROG-02-C, calendrier (branche `docs/programmes-paliers-reconciliation-20261210`, `285e3034`, non fusionnée, règles recopiées dans la spec, RP-1 à RP-7) ; Figma PROG 13d `14502:1506` et PROG 13c `14502:1425` (lecture seule).
+- **Réalisé** :
+  - domaine (S7) : `RestSetting.rhythm` (absent = personnalisé) et `everyPeriods` ; série des repos RP-2 (glissant : depuis le début ; calendaire : depuis le lundi de la semaine du début, CP-1) ; validation RP-4 (repos < période en rythme de période, durée < récurrence en personnalisé seulement, N entier ≥ 1, début de période inséré refusé) ; premier repos, nouveau début et C1 limités au personnalisé ;
+  - migration 055 (S8) : repos existants → personnalisé, N = 1, jours inchangés ; idempotente ; depuis 54 seulement (M-1/T4) ; `DATABASE_VERSION` = 55, assertions de version 54 → 55 ;
+  - écran (S9) : ordre Durée de la période, Type, Repos, Durée du repos, Récurrence, Premier repos (personnalisé), Dernier repos, Placement ; Récurrence : segmenté natif (même composant, centré, `colorScheme="light"`), « Début de période » grisé en insérés (raison au toucher), roulette native « Toutes les [N] période(s) » (seul le nombre défile) ou roulettes personnalisées ; valeur « En fin de période[, toutes les N périodes] » ou « Tous les » + valeur bleue ; défaut au premier repos activé : 2 jours, fin de période, chaque période ; phrase CP-2 ; carte centrée bornée à écran − 2 × (marge sûre + en-tête 48 + gouttière), défilement interne.
+  - Format des autres contrôles inchangé (interrupteur Repos, segmentés existants, textes du Placement, carte de période).
+- **Tests** :
+  - `programCalendar.rhythm.test.ts` (fin et début, N = 1 et 2, glissant et calendaire, intégré et inséré, changement de durée et de type, dernier repos, validation, lecture) ;
+  - `programCalendar.migration055.test.ts` ;
+  - `ProgramScreens.test.tsx` (ordre, segmenté, roulette, masquage de Premier repos, refus début inséré et CP-6, hauteur et défilement de la carte ; 4 tests D-690 adaptés au nouveau défaut) ;
+  - `tsc` et `eslint` sans erreur ;
+  - programmes, planification, domaine, base et partagé : 4064 réussis, 7 ignorés, 5 échecs dans les 4 suites déjà en échec avant le lot (SqliteSessionRepository, mfnPersistence.a12, mfnServices.a13, pre4Story11Controls).
+- **Hypothèses et interprétations** : CP-1 à CP-6 (classe C, spec du lot), à présenter à Hermann ; aucune ne bloque.
+- **Synchronisation** : A (règles déjà écrites, branche de documentation, aucune modification ici), C (CP-1 à CP-6), D (migration, champs, roulette à préfixe, hauteur de carte) — détail dans la spec.
+- **Non traité** : centrage vertical de l'interrupteur Repos (non refait) ; roulette de la durée de la période sans unité jours | semaines (écart antérieur, hors demande).
+- **iPhone, à vérifier** :
+  - ordre des lignes ;
+  - ligne Récurrence ouverte : segmenté à trois options lisible en mode clair et sombre, « Début de période » grisé en insérés ;
+  - roulette « Toutes les [N] période(s) » : seul le nombre défile, singulier à 1 ;
+  - Premier repos visible en personnalisé seulement ;
+  - repos placés en fin et en début de période sur le plan ;
+  - carte entière tenant entre l'en-tête et le bas de l'écran, défilement interne, toutes lignes ouvertes ;
+  - programme existant avec repos : affiché en personnalisé, mêmes jours.
+- **Fichiers** : domaine (`ProgramStructure.ts`, `programCalendar.ts`, `phaseMutations.ts`), base (`migration055.ts`, `migrateDatabase.ts`, `constants.ts`), écran (`ProgramStructureCard.tsx`, `ProgramSettingPhrase.tsx`, `PlanningWheelPopover.tsx`), textes FR/EN, tests (nouveaux et assertions de version), spec du lot, ce rapport.
+- **Commit et état Git** : commit qui contient cette section, branche poussée, aucune PR, aucune fusion.
+
 ## Commit final et état Git
 
 Voir le commit qui contient ce rapport sur `programmes/structure-d690-20261212` (poussé, aucune PR, aucune fusion).

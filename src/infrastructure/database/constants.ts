@@ -266,7 +266,11 @@ export const DATABASE_NAME = "kodjo.db";
  * **Programmes, phase unique (version 54, `migration054`, 12/12/2026)** : une phase sans nom dans le réglage de chaque version qui
  * n'en a pas (P-6, « Un programme a toujours au moins une phase »). 001..053 inchangées.
  */
-export const DATABASE_VERSION = 54;
+/**
+ * **Programmes, rythme des repos (version 55, `migration055`, 12/12/2026)** : rythme et N périodes dans le repos de chaque version ;
+ * repos existants en personnalisé (RP-7). 001..054 inchangées.
+ */
+export const DATABASE_VERSION = 55;
 export const LOCAL_USER_SINGLETON_KEY = 1;
 /** Même patron que `LOCAL_USER_SINGLETON_KEY` — le Profil reste un agrégat singleton unique (`migration007`, plan §3.2). */
 export const LOCAL_PROFILE_SINGLETON_KEY = 1;

@@ -36,7 +36,23 @@ export type RestSetting = {
    * « tous les X jours » ou « toutes les N semaines » (D-633). Absent : jours. Lot 3.
    */
   readonly cadenceUnit?: "DAY" | "WEEK";
+  /**
+   * Rythme des repos (D-690 mis à jour le 12/12/2026, RP-1) : fin de période, début de période (r derniers ou premiers jours de chaque
+   * N-ième période, calculés depuis les périodes) ou personnalisé (premier repos `firstDate` et récurrence `cadenceDays`). Absent :
+   * personnalisé (réglages antérieurs à la migration 055). En rythme de période, `cadenceDays` et `firstDate` sont conservés pour
+   * un retour au personnalisé, sans effet sur le calendrier (CP-4).
+   */
+  readonly rhythm?: RestRhythm;
+  /** N périodes entre deux repos (rythme de période), 1 par défaut. */
+  readonly everyPeriods?: number;
 };
+
+export type RestRhythm = "PERIOD_END" | "PERIOD_START" | "CUSTOM";
+
+/** Rythme effectif d'un repos (absent : personnalisé, RP-7). */
+export function restRhythm(rest: RestSetting): RestRhythm {
+  return rest.rhythm ?? "CUSTOM";
+}
 
 /**
  * Phase : identité stable, nombre entier de périodes (D-632). `adjustDays` : ajustement validé en unités de consommation (jours
@@ -92,6 +108,8 @@ export type CalendarSettingIssue =
   | "REST_INVALID"
   | "REST_INSERTED_CALENDAR_NOT_WEEKS"
   | "REST_INSERTED_WITH_FIXED_END"
+  | "REST_LONGER_THAN_PERIOD"
+  | "REST_INSERTED_PERIOD_START"
   | "PHASES_EMPTY"
   | "PHASE_PERIODS_INVALID"
   | "PHASE_ID_DUPLICATE";
@@ -110,11 +128,17 @@ export function validateCalendarSetting(setting: CalendarSetting, endFixed: bool
   if (!Number.isInteger(setting.periodDays) || setting.periodDays < 1 || (setting.periodMode === "CALENDAR" && setting.periodDays !== 7)) issues.push("PERIOD_INVALID");
   const rest = setting.rest;
   if (rest !== null) {
-    if (!Number.isInteger(rest.durationDays) || !Number.isInteger(rest.cadenceDays) || rest.durationDays < 1 || rest.durationDays >= rest.cadenceDays) issues.push("REST_INVALID");
+    // Durée < récurrence : en personnalisé seulement (en rythme de période, la récurrence conservée est sans effet, RP-4).
+    if (!Number.isInteger(rest.durationDays) || !Number.isInteger(rest.cadenceDays) || rest.durationDays < 1 || (restRhythm(rest) === "CUSTOM" && rest.durationDays >= rest.cadenceDays)) issues.push("REST_INVALID");
     if (setting.restMode === "INSERTED" && setting.periodMode === "CALENDAR" && rest.durationDays % 7 !== 0) issues.push("REST_INSERTED_CALENDAR_NOT_WEEKS");
     if (setting.restMode === "INSERTED" && endFixed) issues.push("REST_INSERTED_WITH_FIXED_END");
     if ((rest.firstDate !== undefined && !LOCAL_DATE.test(rest.firstDate)) || (rest.lastDate !== undefined && !LOCAL_DATE.test(rest.lastDate))) issues.push("REST_INVALID");
     if (rest.durationUnit === "WEEK" && rest.durationDays % 7 !== 0) issues.push("REST_INVALID");
+    // RP-1, RP-4 : rythme calé sur les périodes — N entier ≥ 1, repos plus court que la période ; inséré en début de période indisponible.
+    const rhythm = restRhythm(rest);
+    if (rest.everyPeriods !== undefined && (!Number.isInteger(rest.everyPeriods) || rest.everyPeriods < 1)) issues.push("REST_INVALID");
+    if (rhythm !== "CUSTOM" && rest.durationDays >= setting.periodDays) issues.push("REST_LONGER_THAN_PERIOD");
+    if (rhythm === "PERIOD_START" && setting.restMode === "INSERTED") issues.push("REST_INSERTED_PERIOD_START");
   }
   if (setting.phases.length === 0) issues.push("PHASES_EMPTY");
   if (setting.phases.some((phase) => !Number.isInteger(phase.periods) || phase.periods < 1 || !Number.isInteger(phase.adjustDays))) issues.push("PHASE_PERIODS_INVALID");
@@ -148,6 +172,8 @@ export function parseCalendarSetting(value: string): CalendarSetting {
             ...(rest.durationUnit === "WEEK" ? { durationUnit: "WEEK" as const } : {}),
             ...(typeof rest.firstDate === "string" ? { firstDate: rest.firstDate } : {}),
             ...(typeof rest.lastDate === "string" ? { lastDate: rest.lastDate } : {}),
+            ...(rest.rhythm === "PERIOD_END" || rest.rhythm === "PERIOD_START" || rest.rhythm === "CUSTOM" ? { rhythm: rest.rhythm } : {}),
+            ...(rest.everyPeriods === undefined ? {} : { everyPeriods: Number(rest.everyPeriods) }),
           },
     restMode: raw.restMode === "INSERTED" ? "INSERTED" : "INTEGRATED",
     phases: phases.map((item: unknown) => {

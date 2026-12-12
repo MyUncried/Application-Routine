@@ -266,8 +266,8 @@ describe("migration 052 — vue du plan mémorisée (D-672)", () => {
       [owner],
     );
     await migrateDatabase(db);
-    expect(DATABASE_VERSION).toBe(54);
-    expect(await db.getFirstAsync("PRAGMA user_version")).toEqual({ user_version: 54 });
+    expect(DATABASE_VERSION).toBe(55);
+    expect(await db.getFirstAsync("PRAGMA user_version")).toEqual({ user_version: 55 });
     const repository = new SqliteProgramRepository(db);
     expect(await repository.planView("p")).toBeNull();
     const before = await repository.editFingerprint("p", []);

@@ -24,7 +24,7 @@ describe("migration 048 — Récupération entre les blocs", () => {
   it("appliquée : version 48, colonne facultative sans défaut sur tours et formats, CHECK 0..5999 ; idempotente", async () => {
     await migrateDatabase(database, undefined, 49);
     // Branche de recette du lot 1 des programmes (M-1) : la chaîne continue en 050 ; ce test reste borné à 49.
-    expect(DATABASE_VERSION).toBe(54);
+    expect(DATABASE_VERSION).toBe(55);
     expect(await database.getFirstAsync("PRAGMA user_version")).toEqual({ user_version: 49 });
     for (const table of ["tours", "formats"]) {
       expect(await columnsOf(database, table)).toEqual([expect.objectContaining({ name: "block_recovery_seconds", type: "INTEGER", notnull: 0, dflt_value: null })]);

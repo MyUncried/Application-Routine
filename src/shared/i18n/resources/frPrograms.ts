@@ -155,6 +155,10 @@ export const programs = {
     restDayMany: " jours de repos ",
     everyDays: "tous les ",
     everyWeeks: "toutes les ",
+    /** Rythme calé sur les périodes (D-690 mis à jour, CP-2) : « … de repos en fin de période, toutes les 2 périodes, … ». */
+    atPeriodEnd: " en fin de période",
+    atPeriodStart: " en début de période",
+    everyPeriods: ", toutes les {count} périodes",
     dayOne: "jour",
     dayMany: "jours",
     weekOne: "semaine",
@@ -163,6 +167,9 @@ export const programs = {
     inserted: "insérés entre les périodes",
     reasonCalendarWeeks: "En périodes calendaires, des repos insérés doivent durer un nombre entier de semaines.",
     reasonFixedEnd: "Avec une date de fin fixe, les repos ne peuvent pas être insérés : ils reporteraient la fin.",
+    /** D-690 mis à jour (RP-4, CP-6) ; « Début de période » grisé en repos inséré. */
+    reasonRestLongerThanPeriod: "La durée du repos doit rester inférieure à la durée de la période.",
+    reasonInsertedPeriodStart: "Des repos insérés ne peuvent pas être placés en début de période.",
     reasonStarted: "Le type de périodes ne change plus une fois une séance passée ou commencée.",
     reasonWeeks: "La périodicité n’est pas un nombre entier de semaines.",
     reasonInvalid: "Ce réglage n’est pas possible.",
@@ -190,6 +197,17 @@ export const programs = {
     every: "Tous les ",
     /** Récurrence en semaines (recette du 12/12/2026, Hermann : « Tous devient Toutes lorsqu'on passe en semaine »). */
     everyWeeks: "Toutes les ",
+    /** Récurrence (D-690 mis à jour, Figma PROG 13d « Segmenté — Rythme des repos », « Roulette — Toutes les N périodes »). */
+    periodStart: "Début de période",
+    custom: "Personnalisé",
+    periodEnd: "Fin de période",
+    atPeriodEnd: "En fin de période",
+    atPeriodStart: "En début de période",
+    everyPeriods: ", toutes les {count} périodes",
+    wheelEvery: "Toutes les",
+    periodOne: "période",
+    periodMany: "périodes",
+    everyPeriodsAccessibility: "Toutes les {value} périodes",
     lastRest: "Dernier repos",
     programEnd: "Fin du programme",
     placement: "Placement",

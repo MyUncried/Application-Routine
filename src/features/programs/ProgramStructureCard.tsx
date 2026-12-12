@@ -6,7 +6,7 @@ import { Platform, Pressable, StyleSheet, Switch, Text, View } from "react-nativ
 import { formatLocalDate, type LocalDate } from "@/domain/planning/Routine";
 import { changePeriodMode, restWithFirstDate, setRest, type MutationResult } from "@/domain/programs/phaseMutations";
 import { defaultFirstRest } from "@/domain/programs/programCalendar";
-import type { CalendarSetting, PeriodMode, RestMode, RestSetting } from "@/domain/programs/ProgramStructure";
+import { restRhythm, type CalendarSetting, type PeriodMode, type RestMode, type RestRhythm, type RestSetting } from "@/domain/programs/ProgramStructure";
 import { fillTemplate } from "@/features/activities/movementChoicePresentation";
 import { DateCalendar } from "@/features/planning/PlanningControls";
 import { PlanningPopover, PlanningWheel, type WheelColumn } from "@/features/planning/PlanningWheelPopover";
@@ -34,8 +34,13 @@ import { formatDayMonthYear } from "./programPresentation";
 const t = strings.programs.structure;
 const ts = strings.programs.setting;
 
-/** Repos proposé à l'activation : l'exemple de D-633 (« 2 jours de repos tous les 10 jours »). [Choix C15 du lot 3, C5 de D-690.] */
-const DEFAULT_REST: RestSetting = { durationDays: 2, cadenceDays: 10 };
+/**
+ * Repos proposé à l'activation : 2 jours, en fin de période, chaque période (RP-1, Hermann, 12/12/2026 : « Par défaut : Fin de
+ * période, chaque période. ») ; récurrence personnalisée de départ : l'exemple de D-633 (10 jours). [« 2 jours de repos tous les 10
+ * jours » (C15 du lot 3, C5) — remplacé.]
+ */
+const DEFAULT_REST: RestSetting = { durationDays: 2, cadenceDays: 10, rhythm: "PERIOD_END", everyPeriods: 1 };
+const EVERY_PERIODS = range(1, 12);
 const PERIOD_DAYS = range(1, 60);
 const UNITS = [0, 1];
 const SEGMENT_ZONE = 48;
@@ -65,6 +70,8 @@ function reasonOf(result: MutationResult): string | null {
   const issue = result.issues?.[0];
   if (issue === "REST_INSERTED_CALENDAR_NOT_WEEKS") return ts.reasonCalendarWeeks;
   if (issue === "REST_INSERTED_WITH_FIXED_END") return ts.reasonFixedEnd;
+  if (issue === "REST_LONGER_THAN_PERIOD") return ts.reasonRestLongerThanPeriod;
+  if (issue === "REST_INSERTED_PERIOD_START") return ts.reasonInsertedPeriodStart;
   return ts.reasonInvalid;
 }
 
@@ -88,6 +95,10 @@ export function ProgramStructureCard({ open, onDismiss, setting, start, end, end
   const rest = setting.rest;
   const durationUnit: Unit = rest?.durationUnit ?? "DAY";
   const cadenceUnit: Unit = rest?.cadenceUnit ?? "DAY";
+  const rhythm: RestRhythm = rest === null ? "PERIOD_END" : restRhythm(rest);
+  const everyPeriods = rest?.everyPeriods ?? 1;
+  /** Borne de la durée du repos (exclue) : récurrence en personnalisé, durée de la période sinon (RP-4). */
+  const restLimit = rest === null ? 2 : rhythm === "CUSTOM" ? rest.cadenceDays : setting.periodDays;
 
   const close = () => {
     setSelected(null);
@@ -199,9 +210,26 @@ export function ProgramStructureCard({ open, onDismiss, setting, start, end, end
     <PlanningPopover anchor={open ? { x: 0, y: 0, width: 0, height: 0 } : null} width={Number.POSITIVE_INFINITY} onDismiss={close} centered testID="program-structure-popover">
       {open ? (
         <View style={styles.card} testID="program-structure">
-          {/* 1. Type de période : segmenté ; explication grise sous la ligne. Recette du 12/12/2026 (Hermann : « Mettre Type de période au
-              dessus du Durée de période ») ; trait retiré au-dessus du segmenté (« Retirer le trait de séparation au dessus des boutons
-              d'option segmentés »). */}
+          {/* 1. Durée de la période : roue ; 7 jours imposés et grisés en calendaire. RP-5 (Hermann, 12/12/2026 : « Ordre des lignes : Durée
+              de la période, Type de période […] ») [Type de période au-dessus (RS4) — remplacé]. */}
+          {row("PERIOD", t.periodLength, daysText(setting.periodDays, "DAY"), {
+            available: setting.periodMode === "ROLLING",
+            onPress: () => (setting.periodMode === "ROLLING" ? toggle("PERIOD") : undefined),
+          })}
+          <PeriodDrawer open={selected === "PERIOD"} height={WHEEL_HEIGHT} separator={separator} testID="program-structure-period-drawer">
+            {wheel([
+              {
+                values: PERIOD_DAYS,
+                selected: setting.periodDays,
+                onChange: (days) => apply("PERIOD", changePeriodMode({ ...setting, periodDays: days }, setting.periodMode, false, endFixed)),
+                accessibilityLabel: fillTemplate(ts.periodAccessibility, { value: String(setting.periodDays) }),
+                testID: "program-structure-period-wheel",
+              },
+            ])}
+          </PeriodDrawer>
+          {separator}
+
+          {/* 2. Type de période : segmenté ; explication grise sous la ligne ; sans trait au-dessus du segmenté (recette du 12/12/2026). */}
           {row("MODE", t.periodType, setting.periodMode === "ROLLING" ? t.rolling : t.calendar, {
             hint: setting.periodMode === "ROLLING" ? t.rollingHint : t.calendarHint,
             available: !periodModeLocked,
@@ -220,25 +248,7 @@ export function ProgramStructureCard({ open, onDismiss, setting, start, end, end
           </PeriodDrawer>
           {separator}
 
-          {/* 2. Durée de la période : roue ; 7 jours imposés et grisés en calendaire. */}
-          {row("PERIOD", t.periodLength, daysText(setting.periodDays, "DAY"), {
-            available: setting.periodMode === "ROLLING",
-            onPress: () => (setting.periodMode === "ROLLING" ? toggle("PERIOD") : undefined),
-          })}
-          <PeriodDrawer open={selected === "PERIOD"} height={WHEEL_HEIGHT} separator={separator} testID="program-structure-period-drawer">
-            {wheel([
-              {
-                values: PERIOD_DAYS,
-                selected: setting.periodDays,
-                onChange: (days) => apply("PERIOD", changePeriodMode({ ...setting, periodDays: days }, setting.periodMode, false, endFixed)),
-                accessibilityLabel: fillTemplate(ts.periodAccessibility, { value: String(setting.periodDays) }),
-                testID: "program-structure-period-wheel",
-              },
-            ])}
-          </PeriodDrawer>
-          {separator}
-
-          {/* 3. Repos : interrupteur ; activé, 2 jours tous les 10 jours, F par défaut. */}
+          {/* 3. Repos : interrupteur ; activé, 2 jours en fin de période, chaque période (RP-1). */}
           <View style={styles.row} testID="program-structure-rest">
             <Text style={styles.label}>{t.rest}</Text>
             {/* Recette du 12/12/2026 (Hermann : « Centrer verticalement l'interrupteur ») : sur iOS, interrupteur SwiftUI natif dimensionné
@@ -264,13 +274,14 @@ export function ProgramStructureCard({ open, onDismiss, setting, start, end, end
                     "rest",
                     rest.durationDays,
                     durationUnit,
-                    (unit) => (unit === "WEEK" ? range(1, Math.max(1, Math.floor((rest.cadenceDays - 1) / 7))) : range(1, Math.max(1, rest.cadenceDays - 1))),
+                    // Durée < récurrence en personnalisé (D-669 A02), < durée de la période en rythme de période (RP-4).
+                    (unit) => (unit === "WEEK" ? range(1, Math.max(1, Math.floor((restLimit - 1) / 7))) : range(1, Math.max(1, restLimit - 1))),
                     (days, unit) =>
                       withRest("REST_LENGTH", {
                         ...rest,
                         durationDays: days,
                         durationUnit: unit,
-                        // Récurrence agrandie si la durée l'atteint (la durée reste inférieure, D-669 A02).
+                        // Récurrence personnalisée agrandie si la durée l'atteint (la durée reste inférieure, D-669 A02).
                         ...(days >= rest.cadenceDays ? { cadenceDays: cadenceUnit === "WEEK" ? Math.ceil((days + 1) / 7) * 7 : days + 1 } : {}),
                       }),
                   ),
@@ -278,41 +289,81 @@ export function ProgramStructureCard({ open, onDismiss, setting, start, end, end
               </PeriodDrawer>
               {separator}
 
-              {/* 5. Premier repos : calendrier, compris dans le programme. */}
-              {row("FIRST", t.firstRest, first === null ? strings.programs.sheet.chooseDate : formatDayMonthYear(first))}
-              <PeriodDrawer open={selected === "FIRST"} height={CALENDAR_ZONE_HEIGHT} separator={separator} testID="program-structure-first-drawer">
-                {calendar(first ?? start ?? formatLocalDate(new Date()), start ?? undefined, rest.lastDate ?? end ?? undefined, (date) => withRest("FIRST", { ...rest, firstDate: date }), "program-structure-first-calendar")}
-              </PeriodDrawer>
-              {separator}
-
-              {/* 6. Récurrence : « Tous les » en texte normal juste avant la valeur. */}
+              {/*
+                5. Récurrence (D-690 mis à jour, Figma PROG 13d `14502:1506`) : segmenté natif Début de période | Personnalisé | Fin de période,
+                roulette dessous — « Toutes les [N] période(s) » (seul le chiffre défile) ou « Tous les [nombre] [jours | semaines] ».
+                Valeur : « En fin de période[, toutes les N périodes] » ou « Tous les » en texte normal avant « 10 jours ».
+              */}
               {row(
                 "CADENCE",
                 t.recurrence,
-                <Text style={styles.valueText}>
-                  <Text style={styles.every}>{cadenceUnit === "WEEK" ? t.everyWeeks : t.every}</Text>
-                  {daysText(rest.cadenceDays, cadenceUnit)}
-                </Text>,
+                rhythm === "CUSTOM" ? (
+                  <Text style={styles.valueText}>
+                    <Text style={styles.every}>{cadenceUnit === "WEEK" ? t.everyWeeks : t.every}</Text>
+                    {daysText(rest.cadenceDays, cadenceUnit)}
+                  </Text>
+                ) : (
+                  `${rhythm === "PERIOD_END" ? t.atPeriodEnd : t.atPeriodStart}${everyPeriods > 1 ? fillTemplate(t.everyPeriods, { count: String(everyPeriods) }) : ""}`
+                ),
               )}
-              <PeriodDrawer open={selected === "CADENCE"} height={WHEEL_HEIGHT} separator={separator} testID="program-structure-cadence-drawer">
-                {wheel(
-                  countAndUnit(
-                    "cadence",
-                    rest.cadenceDays,
-                    cadenceUnit,
-                    (unit) => (unit === "WEEK" ? range(1, 52) : range(2, 365)),
-                    (days, unit) =>
-                      withRest("CADENCE", {
-                        ...rest,
-                        cadenceDays: days,
-                        cadenceUnit: unit,
-                        // La durée du repos reste inférieure à la récurrence (D-669 A02).
-                        ...(rest.durationDays >= days ? { durationDays: days - 1, durationUnit: "DAY" as const } : {}),
-                      }),
-                  ),
-                )}
+              <PeriodDrawer open={selected === "CADENCE"} height={SEGMENT_ZONE + WHEEL_HEIGHT} separator={separator} testID="program-structure-cadence-drawer">
+                <View style={styles.segmentZone}>
+                  <Segmented
+                    options={[
+                      // « Début de période » grisé en repos inséré (D-690 mis à jour).
+                      { value: "PERIOD_START", label: t.periodStart, available: setting.restMode === "INTEGRATED" },
+                      { value: "CUSTOM", label: t.custom, available: true },
+                      { value: "PERIOD_END", label: t.periodEnd, available: true },
+                    ]}
+                    value={rhythm}
+                    onChange={(next) => (next === rhythm ? undefined : withRest("CADENCE", { ...rest, rhythm: next as RestRhythm, everyPeriods }))}
+                    testID="program-structure-rhythm-segmented"
+                  />
+                </View>
+                <View style={styles.wheelZone}>
+                  {rhythm === "CUSTOM"
+                    ? wheel(
+                        countAndUnit(
+                          "cadence",
+                          rest.cadenceDays,
+                          cadenceUnit,
+                          (unit) => (unit === "WEEK" ? range(1, 52) : range(2, 365)),
+                          (days, unit) =>
+                            withRest("CADENCE", {
+                              ...rest,
+                              cadenceDays: days,
+                              cadenceUnit: unit,
+                              // La durée du repos reste inférieure à la récurrence (D-669 A02).
+                              ...(rest.durationDays >= days ? { durationDays: days - 1, durationUnit: "DAY" as const } : {}),
+                            }),
+                        ),
+                      )
+                    : wheel([
+                        {
+                          values: EVERY_PERIODS,
+                          selected: everyPeriods,
+                          prefix: t.wheelEvery,
+                          // « Toutes les » et « période(s) » fixes, singulier pour 1.
+                          unit: everyPeriods === 1 ? t.periodOne : t.periodMany,
+                          onChange: (count) => withRest("CADENCE", { ...rest, everyPeriods: count }),
+                          accessibilityLabel: fillTemplate(t.everyPeriodsAccessibility, { value: String(everyPeriods) }),
+                          testID: "program-structure-every-periods-wheel",
+                        },
+                      ])}
+                </View>
               </PeriodDrawer>
               {separator}
+
+              {rhythm === "CUSTOM" ? (
+                <>
+                  {/* 6. Premier repos : calendrier, compris dans le programme ; en personnalisé seulement (RP-3). */}
+                  {row("FIRST", t.firstRest, first === null ? strings.programs.sheet.chooseDate : formatDayMonthYear(first))}
+                  <PeriodDrawer open={selected === "FIRST"} height={CALENDAR_ZONE_HEIGHT} separator={separator} testID="program-structure-first-drawer">
+                    {calendar(first ?? start ?? formatLocalDate(new Date()), start ?? undefined, rest.lastDate ?? end ?? undefined, (date) => withRest("FIRST", { ...rest, firstDate: date }), "program-structure-first-calendar")}
+                  </PeriodDrawer>
+                  {separator}
+                </>
+              ) : null}
 
               {/* 7. Dernier repos : calendrier ; « Fin du programme » par défaut. */}
               {row("LAST", t.lastRest, rest.lastDate === undefined ? t.programEnd : formatDayMonthYear(rest.lastDate))}
@@ -406,6 +457,8 @@ const styles = StyleSheet.create({
   hint: { ...type.supporting, fontSize: 12, color: colors.textSecondary, paddingHorizontal: spacing[16], marginTop: -spacing[8], paddingBottom: spacing[8] },
   separator: { height: 1, backgroundColor: colors.border, marginHorizontal: spacing[12] },
   center: { flex: 1, alignItems: "center", justifyContent: "center" },
+  segmentZone: { height: SEGMENT_ZONE },
+  wheelZone: { height: WHEEL_HEIGHT },
   calendar: { flex: 1, alignItems: "center" },
   // Recette du 12/12/2026 (Hermann : « tu peux centrer horizontalement les deux contrôles segmentés »).
   textButton: { height: 44, alignItems: "center", justifyContent: "center" },

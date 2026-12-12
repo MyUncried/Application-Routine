@@ -33,14 +33,14 @@ describe("migration 054 — une phase sans nom", () => {
     await insert("b", "2030-08-01", { ...base, phases: phased });
     const before = computeProgramCalendar([{ effectiveFrom: "2030-08-01", anchorDate: "2030-08-01", setting: { ...base, periodMode: "ROLLING", restMode: "INTEGRATED", phases: [] } }]); // ancien réglage, sans phase (non lisible depuis P-1)
     await migrateDatabase(db);
-    expect(DATABASE_VERSION).toBe(54);
-    expect(await db.getFirstAsync("PRAGMA user_version")).toEqual({ user_version: 54 });
+    expect(DATABASE_VERSION).toBe(55);
+    expect(await db.getFirstAsync("PRAGMA user_version")).toEqual({ user_version: 55 });
     const read = async (id: string, from = "2030-08-01") =>
       parseCalendarSetting((await db.getFirstAsync<{ setting_json: string }>("SELECT setting_json FROM program_calendar_versions WHERE program_id = ? AND effective_from = ?", [id, from]))!.setting_json);
     const a = await read("a");
     expect(a.phases).toEqual([{ id: "phase-1", periods: 8, adjustDays: 0 }]);
     expect((await read("a", "2030-08-20")).phases).toEqual([{ id: "phase-1", periods: 1, adjustDays: 0 }]);
-    expect(a.rest).toEqual(rest);
+    expect(a.rest).toEqual({ ...rest, rhythm: "CUSTOM", everyPeriods: 1 }); // puis 055 (personnalisé)
     expect((await read("b")).phases).toEqual(phased);
     const after = computeProgramCalendar([{ effectiveFrom: "2030-08-01", anchorDate: "2030-08-01", setting: a }]);
     expect(after.end).toBe(before.end);

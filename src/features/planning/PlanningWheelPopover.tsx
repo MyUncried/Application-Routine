@@ -6,7 +6,7 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { DrawerMotionContext } from "@/features/sessions/DrawerReveal";
 import { strings } from "@/shared/i18n";
-import { colors, layout, spacing } from "@/shared/ui/tokens";
+import { colors, dimensions, layout, spacing } from "@/shared/ui/tokens";
 
 /**
  * Sélecteurs de la planification en popover près du champ (D-520, CE-UI-12 §3 ; Figma `12652:28447` nombre de semaines,
@@ -34,6 +34,8 @@ export type WheelColumn = {
   readonly format?: (value: number) => string;
   /** Unité écrite à droite de la roue (« heures », « minutes »). */
   readonly unit?: string;
+  /** Texte fixe écrit à gauche de la roue (« Toutes les », roulette « Toutes les N périodes », D-690 mis à jour). Absent : rien. */
+  readonly prefix?: string;
   /** Largeur de la roue ; défaut 72. Recette du 12/12/2026 : « jours / semaines » écrits en entier dans la roue des unités. */
   readonly width?: number;
   readonly accessibilityLabel: string;
@@ -104,12 +106,19 @@ export function PlanningPopover({
   });
   if (anchor === null) return null;
   const panelWidth = Math.min(width, window.width - layout.screenGutter * 2);
+  /**
+   * RP-6 (Hermann, 12/12/2026 : « Elle doit tenir dans l'écran, entre l'en-tête et le bas, et défiler à l'intérieur quand son contenu
+   * est plus haut. ») : hauteur maximale explicite, symétrique pour garder le centrage — écran moins, en haut comme en bas, la marge
+   * sûre, l'en-tête et la gouttière. [`maxHeight: "100%"` du panneau — insuffisant : la carte dépassait sous « Enregistrer ».]
+   */
+  const clearance = Math.max(insets.top, insets.bottom) + dimensions.header.contentHeight + layout.screenGutter;
+  const centeredMaxHeight = Math.max(0, window.height - 2 * clearance);
   if (centered)
     return (
       <Modal visible transparent animationType="fade" statusBarTranslucent onRequestClose={onDismiss} testID={testID}>
         <Pressable style={styles.scrim} onPress={onDismiss} accessibilityRole="button" accessibilityLabel={strings.planning.form.popoverClose} testID={`${testID}-scrim`} />
         <View pointerEvents="box-none" style={[styles.centerLayer, { paddingTop: insets.top + layout.screenGutter, paddingBottom: insets.bottom + layout.screenGutter }]}>
-          <View accessibilityViewIsModal onAccessibilityEscape={onDismiss} style={[styles.panel, styles.panelCentered, { width: panelWidth }]} testID={`${testID}-panel`}>
+          <View accessibilityViewIsModal onAccessibilityEscape={onDismiss} style={[styles.panel, styles.panelCentered, { width: panelWidth, maxHeight: centeredMaxHeight }]} testID={`${testID}-panel`}>
             <ScrollView style={styles.centeredScroll} bounces={false} showsVerticalScrollIndicator={false} keyboardShouldPersistTaps="handled" testID={`${testID}-scroll`}>
               <DrawerMotionContext.Provider value={reportMotion}>{children}</DrawerMotionContext.Provider>
             </ScrollView>
@@ -161,6 +170,11 @@ export function PlanningWheel({
           <HStack spacing={0} alignment="center">
             {columns.map((column) => (
               <HStack key={column.testID} spacing={0} alignment="center">
+                {column.prefix === undefined ? null : (
+                  <SwiftUIText modifiers={[foregroundStyle(colors.textPrimary)]} testID={`${column.testID}-prefix`}>
+                    {column.prefix}
+                  </SwiftUIText>
+                )}
                 <SwiftUIPicker
                   selection={column.selected}
                   onSelectionChange={(value: number) => column.onChange(value)}

@@ -1,6 +1,6 @@
 import { Pressable, StyleSheet, Text } from "react-native";
 
-import type { CalendarSetting } from "@/domain/programs/ProgramStructure";
+import { restRhythm, type CalendarSetting } from "@/domain/programs/ProgramStructure";
 import { fillTemplate } from "@/features/activities/movementChoicePresentation";
 import { strings } from "@/shared/i18n";
 import { colors, type } from "@/shared/ui/tokens";
@@ -30,6 +30,7 @@ function plural(count: number, one: string, many: string): string {
 export function ProgramSettingPhrase({ setting, onOpen }: SettingPhraseProps) {
   const rest = setting.rest;
   const cadenceUnit = rest?.cadenceUnit ?? "DAY";
+  const rhythm = rest === null ? "CUSTOM" : restRhythm(rest);
   const cadenceCount = rest === null ? 0 : cadenceUnit === "WEEK" ? rest.cadenceDays / 7 : rest.cadenceDays;
   const value = (label: string, testID: string) => (
     <Text style={styles.value} testID={testID}>
@@ -52,9 +53,19 @@ export function ProgramSettingPhrase({ setting, onOpen }: SettingPhraseProps) {
             {" "}
             {value(String(rest.durationDays), "program-setting-rest")}
             {rest.durationDays === 1 ? t.restDayOne : t.restDayMany}
-            {cadenceUnit === "WEEK" ? t.everyWeeks : t.everyDays}
-            {value(String(cadenceCount), "program-setting-cadence")}{" "}
-            {value(cadenceUnit === "WEEK" ? (cadenceCount === 1 ? t.weekOne : t.weekMany) : cadenceCount === 1 ? t.dayOne : t.dayMany, "program-setting-cadence-unit")}
+            {rhythm === "CUSTOM" ? (
+              <>
+                {cadenceUnit === "WEEK" ? t.everyWeeks : t.everyDays}
+                {value(String(cadenceCount), "program-setting-cadence")}{" "}
+                {value(cadenceUnit === "WEEK" ? (cadenceCount === 1 ? t.weekOne : t.weekMany) : cadenceCount === 1 ? t.dayOne : t.dayMany, "program-setting-cadence-unit")}
+              </>
+            ) : (
+              // Rythme calé sur les périodes (CP-2) : « … de repos en fin de période[, toutes les N périodes], … ».
+              value(
+                `${(rhythm === "PERIOD_END" ? t.atPeriodEnd : t.atPeriodStart).trimStart()}${(rest.everyPeriods ?? 1) > 1 ? fillTemplate(t.everyPeriods, { count: String(rest.everyPeriods) }) : ""}`,
+                "program-setting-rhythm",
+              )
+            )}
             {", "}
             {value(setting.restMode === "INTEGRATED" ? t.integrated : t.inserted, "program-setting-rest-mode")}
             {"."}
