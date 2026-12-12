@@ -735,9 +735,12 @@ const closeStructure = () => fireEvent.press(screen.getByTestId("program-structu
 const enableRest = () => act(() => within(screen.getByTestId("program-structure-rest-switch")).UNSAFE_getByType(SwiftUIToggle).props.onIsOnChange(true));
 const structureRow = (key: string) => screen.getByTestId(`program-structure-${key}`);
 /** Récurrence personnalisée (D-690 mis à jour : le défaut est « Fin de période »). */
-/** Récurrence : contrôle segmenté natif (format du Placement). */
-const rhythmSegmented = () => within(screen.getByTestId("program-structure-rhythm-segmented", { includeHiddenElements: true })).UNSAFE_getByType(SwiftUIPicker);
-const chooseRhythm = (value: "PERIOD_START" | "CUSTOM" | "PERIOD_END") => act(() => rhythmSegmented().props.onSelectionChange(value));
+/** Récurrence : segmenté sur mesure ; la ligne est ouverte avant de toucher. */
+const rhythmOption = (value: string) => screen.getByTestId(`program-structure-rhythm-segmented-${value.toLowerCase()}`, { includeHiddenElements: true });
+const chooseRhythm = (value: "PERIOD_START" | "CUSTOM" | "PERIOD_END") => {
+  if (!structureRow("cadence").props.accessibilityState.selected) fireEvent.press(structureRow("cadence"));
+  fireEvent.press(rhythmOption(value));
+};
 const customRhythm = () => chooseRhythm("CUSTOM");
 const structureHint = (key: string) => textOf(screen.getByTestId(`program-structure-${key}-hint`));
 const segmented = (drawer: string) => within(screen.getByTestId(`program-structure-${drawer}-drawer`, { includeHiddenElements: true })).UNSAFE_getByType(SwiftUIPicker);
@@ -924,11 +927,13 @@ describe("D-690 — sélecteur de structure du programme", () => {
     expect(seen).toEqual(order.map((node) => node.props.testID));
     // Segmenté : trois options, « Fin de période » sélectionnée.
     // Segmenté natif à trois options, « Fin de période » sélectionnée, toutes disponibles.
-    expect(rhythmSegmented().props.selection).toBe("PERIOD_END");
+    expect(rhythmOption("PERIOD_END").props.accessibilityState).toMatchObject({ selected: true });
+    expect(rhythmOption("CUSTOM").props.accessibilityState).toMatchObject({ selected: false });
+    expect(["PERIOD_START", "CUSTOM", "PERIOD_END"].map((value) => textOf(rhythmOption(value)))).toEqual(["Début\nde période", "Autre", "Fin\nde période"]);
     // Taille minimale (recette du 12/12/2026 : « réduire la taille des contrôles segment au maximum ») : les trois segmentés.
-    for (const drawer of ["mode", "cadence", "placement"])
-      expect(JSON.stringify((drawer === "cadence" ? rhythmSegmented() : segmented(drawer)).props.modifiers)).toContain("mini");
-    expect(rhythmSegmented().props.children.map((child: { props: { children: string } }) => child.props.children)).toEqual(["Début de période", "Autre", "Fin de période"]);
+    for (const drawer of ["mode", "placement"]) expect(JSON.stringify(segmented(drawer).props.modifiers)).toContain("mini");
+    // Récurrence : segmenté sur mesure, aucun segmenté natif dans son tiroir.
+    expect(within(screen.getByTestId("program-structure-cadence-drawer", { includeHiddenElements: true })).UNSAFE_queryAllByType(SwiftUIPicker).filter((node) => JSON.stringify(node.props.modifiers).includes("segmented"))).toHaveLength(0);
     // Roulette : seul le nombre défile ; « Toutes les » et « période » (singulier pour 1) fixes.
     expect(within(screen.getByTestId("program-structure-cadence-drawer", { includeHiddenElements: true })).getByTestId("program-structure-every-periods-wheel-prefix", { includeHiddenElements: true })).toBeTruthy();
     expect(structureWheel("program-structure-every-periods-wheel")).toHaveLength(1);

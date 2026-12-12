@@ -17,6 +17,7 @@ import { valueFieldColors } from "@/shared/ui/valueField";
 
 import { CALENDAR_HEIGHT, CALENDAR_ZONE_HEIGHT, PeriodDrawer, UNIT_WHEEL_WIDTH, usePeriodCalendarWidth, WHEEL_HEIGHT } from "./PeriodDrawer";
 import { unitLabel } from "./programPeriod";
+import { RhythmSegmented } from "./RhythmSegmented";
 import { formatDayMonthYear } from "./programPresentation";
 
 /**
@@ -313,19 +314,18 @@ export function ProgramStructureCard({ open, onDismiss, setting, start, end, end
                 ),
               )}
               <PeriodDrawer open={selected === "CADENCE"} height={SEGMENT_ZONE + WHEEL_HEIGHT} separator={separator} testID="program-structure-cadence-drawer">
-                {/* Recette du 12/12/2026 (Hermann : « utilise le format du contrôle segmenté du placement pour ces trois options. Même
-                    taille de texte ») : même contrôle segmenté natif que le Placement ; « laisse l'option active dans tous les cas » :
-                    les trois options toujours disponibles. [Boutons texte au format « Fin du programme », « Début de période » grisé en
-                    insérés — remplacés.] */}
+                {/* Recette du 12/12/2026 : segmenté sur mesure au format du segmenté natif (Hermann : « il faut un contrôle segmenter sur
+                    Mesures qui reprenne le même format »), libellés sur deux lignes ; les trois options toujours disponibles (« laisse
+                    l'option active dans tous les cas »). [Segmenté natif — remplacé : une ligne par segment, il dépassait la carte.] */}
                 <View style={styles.segmentZone}>
-                  <Segmented
+                  <RhythmSegmented<RestRhythm>
                     options={[
-                      { value: "PERIOD_START", label: t.periodStart, available: true },
-                      { value: "CUSTOM", label: t.custom, available: true },
-                      { value: "PERIOD_END", label: t.periodEnd, available: true },
+                      { value: "PERIOD_START", label: t.periodStart },
+                      { value: "CUSTOM", label: t.custom },
+                      { value: "PERIOD_END", label: t.periodEnd },
                     ]}
                     value={rhythm}
-                    onChange={(next) => (next === rhythm ? undefined : withRest("CADENCE", { ...rest, rhythm: next as RestRhythm, everyPeriods }))}
+                    onChange={(next) => withRest("CADENCE", { ...rest, rhythm: next, everyPeriods })}
                     testID="program-structure-rhythm-segmented"
                   />
                 </View>

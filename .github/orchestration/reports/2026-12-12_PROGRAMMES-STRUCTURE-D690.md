@@ -171,6 +171,7 @@ Détails dans la spec du lot. Aucun document normatif modifié sur cette branche
 - Correction suivante : « Début de période » disponible en insérés (règle retirée ; placement C-7 : r jours ajoutés avant chaque N-ième période, la fin recule) ; choix du rythme au format du segmenté natif du Placement, libellés sur une ligne. Tests programmes, domaine et textes : 295 réussis ; typage et lint sans erreur. iPhone : libellés du segmenté à trois options entiers (« Début de période », « Fin de période ») ; repos insérés en début de période sur le plan.
 - Correction suivante : libellé « Autre » à la place de « Personnalisé » dans le segmenté (choix de Hermann). Tests programmes et textes : 235 réussis ; typage et lint sans erreur. iPhone : les trois libellés entiers dans la largeur de la carte.
 - Correction suivante : les trois segmentés en taille native minimale (controlSize mini). Tests programmes : 157 réussis ; typage et lint sans erreur. iPhone (après rechargement complet de l'app) : « Début de période | Autre | Fin de période » entiers dans la carte ; Type de période et Placement lisibles.
+- Correction suivante : Récurrence en segmenté sur mesure (exception explicite de Hermann à la priorité des primitives natives), au format du segmenté natif, libellés sur deux lignes. Tests programmes et textes : 235 réussis ; typage et lint sans erreur. iPhone : ressemblance avec les segmentés Type de période et Placement (piste, pastille, taille du texte), glissement de la pastille, libellés entiers.
 
 ## Commit final et état Git
 
