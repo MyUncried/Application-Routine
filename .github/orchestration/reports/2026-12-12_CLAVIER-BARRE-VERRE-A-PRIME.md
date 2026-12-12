@@ -110,3 +110,15 @@ Commit de livraison unique (code, tests, documentation et ce rapport) sur `claud
 **Fichiers modifiés** : `src/features/activities/KeyboardAccessoryBar.tsx`, `src/features/activities/__tests__/KeyboardAccessoryBar.verreA1112.test.tsx`, registre ch. 07, contrats ch. 13, ce rapport. Report sur la branche d'essai `claude/essai-clavier-verre-programmes` par fusion.
 
 **Clôture du point (3)** : Hermann, 12/12/2026 : « ok, le changement d'unité est normal, c'est parce que la cible avait une autre unité. » Aucun défaut ; registre D-686 (4) annoté. Aucun test supplémentaire applicable (documentation seule).
+
+## Complément — second retour du 12/12/2026
+
+**Demande (classe B)** : « Ca manque un peu d'élégance car il n'y a à la fois plus aucun effet glass / aucune transparence, et des bords trop marqués. Reviens sur le format initial, avec liseré blanc je crois, mais avec une légère ombre ».
+
+**Modification** (`KeyboardAccessoryBar.tsx`) : capsules opaques retirées ; retour au `GlassView` par bouton (régulier, interactif ; « Fermer » teinté `colors.primary`) ; liseré blanc fin (`rgba(255,255,255,0.85)`, 2 × hairline) posé au-dessus du verre ; ombre légère sur la capsule (opacité 0,1, rayon 3, décalage 1), sans `overflow: hidden` pour ne pas la rogner ; marque d'appui long conservée dans la capsule. Hors Liquid Glass : inchangé.
+
+**Hypothèse non démontrée / risque** : le redessin du verre lors du rechargement de la barre (`reloadInputViews` + réinitialisation `GlassView`) n'est pas supprimé ; le flash de tous les boutons peut réapparaître. Le liseré garde un cadre visible à chaque bouton. À juger sur iPhone.
+
+**Tests** : `tsc` OK ; ESLint OK ; `KeyboardAccessoryBar.verreA1112` réécrit 6/6 PASS (verre interactif par bouton, « Fermer » teinté, ombre sans rognage, liseré blanc, fallback gris, rattachement) ; suites clavier, Formats, durée en place, Composition, `ExecutionParametersSheet*` : 569 PASS, 2 FAIL préexistants (`ExecutionParametersSheet.test` PRE4-3.8/AC7 et « barre : À l'échec… »).
+
+**Documentation** : registre D-686 (4) annoté, D-686 (5) ajouté ; contrat d'écran annoté.
