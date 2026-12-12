@@ -78,12 +78,10 @@ export type ProgramStructureCardProps = {
   readonly endFixed: boolean;
   /** M8 (D-633) : une séance du programme est passée ou commencée — le type de période ne change plus. */
   readonly periodModeLocked: boolean;
-  /** Jours de repos ajoutés en inséré (P1) : « la fin recule de N jours » ; `null` en intégré. */
-  readonly insertedRestDays: number | null;
   readonly onChange: (setting: CalendarSetting) => void;
 };
 
-export function ProgramStructureCard({ open, onDismiss, setting, start, end, endFixed, periodModeLocked, insertedRestDays, onChange }: ProgramStructureCardProps) {
+export function ProgramStructureCard({ open, onDismiss, setting, start, end, endFixed, periodModeLocked, onChange }: ProgramStructureCardProps) {
   const [selected, setSelected] = useState<Row | null>(null);
   const [reason, setReason] = useState<{ readonly row: Row; readonly text: string } | null>(null);
   const calendarWidth = usePeriodCalendarWidth();
@@ -195,14 +193,7 @@ export function ProgramStructureCard({ open, onDismiss, setting, start, end, end
   );
 
   const first = rest === null ? null : (rest.firstDate ?? (start === null ? null : defaultFirstRest(rest, start)));
-  const placementHint =
-    setting.restMode === "INTEGRATED"
-      ? t.integratedHint
-      : insertedRestDays === null || insertedRestDays === 0
-        ? t.insertedHintNone
-        : insertedRestDays === 1
-          ? t.insertedHintOne
-          : fillTemplate(t.insertedHint, { count: String(insertedRestDays) });
+  const placementHint = setting.restMode === "INTEGRATED" ? t.integratedHint : t.insertedHint;
 
   return (
     <PlanningPopover anchor={open ? { x: 0, y: 0, width: 0, height: 0 } : null} width={Number.POSITIVE_INFINITY} onDismiss={close} centered testID="program-structure-popover">

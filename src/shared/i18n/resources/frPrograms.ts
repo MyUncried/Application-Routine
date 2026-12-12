@@ -198,10 +198,13 @@ export const programs = {
     /** Libellés courts du contrôle segmenté (recette du 12/12/2026, Q-D690-2, Hermann : « B. ») ; la ligne garde le libellé complet. */
     integratedShort: "Intégrés",
     insertedShort: "Insérés",
-    integratedHint: "Comptés dans la durée ; la fin ne change pas.",
-    insertedHint: "Ajoutés à la durée ; la fin recule de {count} jours.",
-    insertedHintOne: "Ajoutés à la durée ; la fin recule de 1 jour.",
-    insertedHintNone: "Ajoutés à la durée.",
+    /**
+     * Recette du 12/12/2026 (Hermann : « les périodes de repos sont comptées dans la durée du programme, sa date de fin ne change pas
+     * / les périodes de repos sont ajoutées à la durée programme, sa date de fin est décalée. »). [« Comptés dans la durée ; la fin ne
+     * change pas. » / « Ajoutés à la durée ; la fin recule de N jours. » — remplacés.]
+     */
+    integratedHint: "Les périodes de repos sont comptées dans la durée du programme, sa date de fin ne change pas.",
+    insertedHint: "Les périodes de repos sont ajoutées à la durée du programme, sa date de fin est décalée.",
     unitAccessibility: "Unité, {value}",
   },
   /**
