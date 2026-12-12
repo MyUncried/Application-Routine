@@ -11,7 +11,7 @@ import { ProgramPlan } from "@/features/programs/ProgramPlan";
 import { buildProgramPlan, type ProgramPlanModel } from "@/features/programs/programPlanModel";
 
 /**
- * Frise au jour — conformité Figma PROG 19 (demande de Hermann du 12/12/2026). Position et largeur des cadres de phase calculées en
+ * Frise au jour — conformité Figma PROG 19b `14566:1365` (demande de Hermann du 12/12/2026). Position et largeur des cadres de phase calculées en
  * jours sur l'axe des colonnes, repos compris ; transitions sur les bords des cadres ; mois et limites de début de mois. Une suite
  * verte ne remplace pas la vérification sur iPhone.
  */
@@ -71,26 +71,28 @@ describe("largeur des phases : en jours, repos compris", () => {
     ]);
   });
 
-  it("repos insérés en fin de période : le repos allonge la phase qu'il suit ; la dernière est tronquée au bord de la fenêtre", () => {
+  it("repos insérés en fin de période : dans la phase à l'intérieur, écart à la transition ; la dernière est tronquée au bord", () => {
     const m = model(setting({ rest: rest("PERIOD_END"), restMode: "INSERTED" }));
-    // A : 7 + 2 repos + 7 + 2 repos = 18 jours ; B : 18 ; C : coupée par la fenêtre de 42 jours.
+    // A : 7 + 2 repos (intérieur) + 7 = 16 jours ; 2 repos de transition sans phase ; B : 16 ; 2 sans phase ; C coupée par la fenêtre.
     expect(frames(m)).toEqual([
-      ["A", 0, 18],
-      ["B", 18, 18],
+      ["A", 0, 16],
+      ["B", 18, 16],
       ["C", 36, 6],
     ]);
+    expect([16, 17, 34, 35].map((index) => m.dayOf(addDays(START, index))?.phaseId)).toEqual([null, null, null, null]);
     // Fenêtre suivante : la suite de C commence au bord gauche.
     expect(frames(m, addDays(START, 42))).toEqual([["C", 0, 10]]);
   });
 
-  it("repos insérés en début de période : le repos allonge la phase qu'il précède", () => {
+  it("repos insérés en début de période : dans la phase à l'intérieur (et au début du programme), écart à la transition", () => {
     const m = model(setting({ rest: rest("PERIOD_START"), restMode: "INSERTED" }));
-    expect(m.dayOf(START)?.rest).toBe(true);
-    expect(m.dayOf(addDays(START, 18))).toMatchObject({ rest: true, phaseId: "B" });
+    expect(m.dayOf(START)).toMatchObject({ rest: true, phaseId: "A" });
+    expect(m.dayOf(addDays(START, 9))).toMatchObject({ rest: true, phaseId: "A" });
+    expect(m.dayOf(addDays(START, 18))).toMatchObject({ rest: true, phaseId: null });
     expect(frames(m)).toEqual([
       ["A", 0, 18],
-      ["B", 18, 18],
-      ["C", 36, 6],
+      ["B", 20, 16],
+      ["C", 38, 4],
     ]);
   });
 
@@ -101,12 +103,20 @@ describe("largeur des phases : en jours, repos compris", () => {
 });
 
 describe("délimitations", () => {
-  it("les transitions de phase tombent sur les bords communs des cadres", () => {
-    const m = model(setting({ rest: rest("PERIOD_END"), restMode: "INSERTED" }));
+  it("les transitions de phase tombent sur les bords communs des cadres (repos intégrés)", () => {
+    const m = model(setting({ rest: rest("PERIOD_END") }));
     const result = phaseFrames(m.dayOf, START, DAY_COLUMNS, DW);
     const transitions = stripBoundaries(m.dayOf, START, DAY_COLUMNS, DW).filter((b) => b.kind === "PHASE");
     expect(transitions.map((b) => b.x)).toEqual([result[0]!.x + result[0]!.width, result[1]!.x + result[1]!.width]);
     expect(transitions.map((b) => b.x)).toEqual([result[1]!.x, result[2]!.x]);
+  });
+
+  it("repos inséré à une transition : une limite sur chacun des deux bords de l'écart", () => {
+    const m = model(setting({ rest: rest("PERIOD_END"), restMode: "INSERTED" }));
+    const [a, b, c] = phaseFrames(m.dayOf, START, DAY_COLUMNS, DW);
+    const transitions = stripBoundaries(m.dayOf, START, DAY_COLUMNS, DW).filter((item) => item.kind === "PHASE");
+    expect(transitions.map((item) => item.x)).toEqual([a!.x + a!.width, b!.x, b!.x + b!.width, c!.x]);
+    expect(transitions.map((item) => item.index)).toEqual([16, 18, 34, 36]);
   });
 
   it("mois : seule la limite du début de mois monte à la ligne des mois ; période et jour en dessous", () => {
@@ -166,11 +176,14 @@ describe("ligne des mois", () => {
 describe("rendu : cadres dans le tableau", () => {
   it("chaque cadre est placé et dimensionné en jours (retrait Figma de 2 de part et d'autre)", () => {
     const m = model(setting({ rest: rest("PERIOD_END"), restMode: "INSERTED" }));
+    const routines = [
+      { routineId: "r1", name: "Routine du soir avec un nom bien trop long", start: START, end: addDays(START, 13), marks: [{ key: "k1", day: START, state: "COMPLETED" }] },
+    ] as unknown as ProgramPlanModel["routines"];
     const items = ["A", "B", "C"].map((id) => ({ id, name: `Phase ${id}`, storedName: "", durationText: "2 semaines", time: "FUTURE" as const }));
     render(
       <GestureHandlerRootView>
         <ProgramPlan
-          model={m}
+          model={{ ...m, routines }}
           window={{ view: "DAY", first: START }}
           canPrevious={false}
           canNext
@@ -186,9 +199,16 @@ describe("rendu : cadres dans le tableau", () => {
       </GestureHandlerRootView>,
     );
     const style = (id: string) => StyleSheet.flatten(screen.getByTestId(`program-phase-${id}`).props.style);
-    expect(style("A")).toMatchObject({ left: 2, width: 18 * DW - 4, top: 43, height: 50, backgroundColor: "#FFFFFF" });
-    expect(style("B")).toMatchObject({ left: 18 * DW + 2, width: 18 * DW - 4, backgroundColor: "#E8EAFF" });
+    expect(style("A")).toMatchObject({ left: 2, width: 16 * DW - 4, top: 43, height: 50, backgroundColor: "#FFFFFF" });
+    expect(style("B")).toMatchObject({ left: 18 * DW + 2, width: 16 * DW - 4, backgroundColor: "#E8EAFF" });
     expect(style("C")).toMatchObject({ left: 36 * DW + 2, width: 6 * DW - 4 });
+    // PROG 19b : une ligne par routine, barre de 22 à 12 sous les phases ; titre dans la barre, tronqué ; aucune marque de séance.
+    expect(StyleSheet.flatten(screen.getByTestId("program-plan-routine-r1").props.style)).toMatchObject({ top: 105, height: 22 });
+    const name = screen.getByTestId("program-plan-routine-name-r1");
+    expect(name.props.numberOfLines).toBe(1);
+    expect(name.props.ellipsizeMode).toBe("tail");
+    expect(StyleSheet.flatten(name.props.style)).toMatchObject({ left: 6, width: 14 * DW - 12, fontSize: 10.5 });
+    expect(screen.queryByTestId("program-plan-mark-k1")).toBeNull();
     expect(screen.getByTestId("program-plan-month-2026-09-15")).toHaveTextContent("septembre");
     expect(screen.getByTestId("program-plan-month-2026-10-01")).toHaveTextContent("octobre");
     expect(screen.getByTestId("program-plan-day-label-2026-09-24")).toHaveTextContent("24");

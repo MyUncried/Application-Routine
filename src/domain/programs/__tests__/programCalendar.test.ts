@@ -91,35 +91,33 @@ describe("phases (calendrier § 3, exemple C08)", () => {
     ]);
   });
 
-  // Frise au jour, 12/12/2026 (Hermann) : un repos inséré appartient à la phase de la période qu'il suit (fin de période) ou qu'il
-  // précède (début de période). [« inséré : le repos est entre les deux phases, sans phase » (D-633) — remplacé.]
-  it("inséré personnalisé : le repos qui suit la phase lui appartient (F-1)", () => {
+  it("inséré : le repos est entre les deux phases, sans phase", () => {
     const calendar = computeProgramCalendar(single(J(1), setting({ ...base, restMode: "INSERTED" })));
     expect(calendar.end).toBe(J(12));
-    expect(calendar.days.filter((day) => day.phaseId === null)).toEqual([]);
-    expect(calendar.phases).toEqual([
-      { id: "A", bandStart: J(1), bandEnd: J(7), firstActiveDay: J(1) },
-      { id: "B", bandStart: J(8), bandEnd: J(12), firstActiveDay: J(8) },
-    ]);
+    expect(calendar.days.filter((day) => day.phaseId === null).map((day) => day.date)).toEqual([J(6), J(7)]);
+    expect(calendar.phases[1]).toEqual({ id: "B", bandStart: J(8), bandEnd: J(12), firstActiveDay: J(8) });
   });
 
-  it("inséré en fin de période : le repos allonge la phase qu'il suit", () => {
+  // Frise au jour, 12/12/2026 (Hermann) : repos à une transition, inséré : aucune phase (écart entre les deux cadres) ; à l'intérieur
+  // d'une phase, il compte dans sa largeur.
+  it("inséré en fin de période, à une transition : aucune phase", () => {
     const rest = { durationDays: 2, cadenceDays: 5, rhythm: "PERIOD_END" as const, everyPeriods: 1 };
     const calendar = computeProgramCalendar(single(J(1), setting({ ...base, rest, restMode: "INSERTED" })));
+    expect(calendar.days.filter((day) => day.phaseId === null).map((day) => day.date)).toEqual([J(6), J(7)]);
     expect(calendar.phases).toEqual([
-      { id: "A", bandStart: J(1), bandEnd: J(7), firstActiveDay: J(1) },
+      { id: "A", bandStart: J(1), bandEnd: J(5), firstActiveDay: J(1) },
       { id: "B", bandStart: J(8), bandEnd: J(12), firstActiveDay: J(8) },
     ]);
   });
 
-  it("inséré en début de période : le repos allonge la phase qu'il précède", () => {
+  it("inséré en début de période : au début du programme, dans la première phase ; à une transition, aucune phase", () => {
     const rest = { durationDays: 2, cadenceDays: 5, rhythm: "PERIOD_START" as const, everyPeriods: 1 };
     const calendar = computeProgramCalendar(single(J(1), setting({ ...base, rest, restMode: "INSERTED" })));
-    const restDays = calendar.days.filter((day) => day.rest).map((day) => day.date);
-    expect(restDays).toEqual([J(1), J(2), J(8), J(9)]);
+    expect(calendar.days.filter((day) => day.rest).map((day) => day.date)).toEqual([J(1), J(2), J(8), J(9)]);
+    expect(calendar.days.filter((day) => day.phaseId === null).map((day) => day.date)).toEqual([J(8), J(9)]);
     expect(calendar.phases).toEqual([
       { id: "A", bandStart: J(1), bandEnd: J(7), firstActiveDay: J(3) },
-      { id: "B", bandStart: J(8), bandEnd: J(14), firstActiveDay: J(10) },
+      { id: "B", bandStart: J(10), bandEnd: J(14), firstActiveDay: J(10) },
     ]);
   });
 

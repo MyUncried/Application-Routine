@@ -187,7 +187,7 @@ export type ProgramPlanProps = {
   readonly onSelectDay: (day: LocalDate) => void;
   /** Phases, entre la ligne de titre et la frise à la semaine (Figma PROG 20, inchangée). */
   readonly phases?: ReactNode;
-  /** Frise au jour (PROG 19) : cadres des phases dans le tableau ; `phaseNotices` au-dessus du tableau. */
+  /** Frise au jour (PROG 19b) : cadres des phases dans le tableau ; `phaseNotices` au-dessus du tableau. */
   readonly dayPhases?: DayStripPhases;
   readonly phaseNotices?: ReactNode;
 };
@@ -224,7 +224,7 @@ export function ProgramPlan(props: ProgramPlanProps) {
       {/* Recette du 12/12/2026 (cadre des phases : « augmenter l'espace entre le cadre et la barre de séparation » ; « réduire un peu
           l'espace avec la ligne du calendrier ») et Figma PROG 13 : phases à 8 de la ligne de titre et de la frise. */}
       {/* Recette du 12/12/2026 (Hermann : « Les cadres des phases ne doit pas apparaître dans la vue calendrier mois »). */}
-      {/* Frise au jour (PROG 19, 12/12/2026) : les phases sont dans le tableau ; seuls leurs messages restent au-dessus. */}
+      {/* Frise au jour (PROG 19b, 12/12/2026) : les phases sont dans le tableau ; seuls leurs messages restent au-dessus. */}
       {window.view === "DAY" && props.dayPhases !== undefined ? (
         props.phaseNotices === null || props.phaseNotices === undefined ? null : <View style={styles.dayNotices}>{props.phaseNotices}</View>
       ) : props.phases === undefined || window.view === "MONTH" ? null : (
@@ -285,29 +285,28 @@ function StripGrid({ model, first, columns, unitDays, columnWidth, height }: { r
 }
 
 /**
- * Frise au jour (Figma PROG 19 `14207:25691` ; D-633 « En-tête des frises », D-672, D-691). Demande de Hermann du 12/12/2026 : « Mets
- * l'écran du programme en conformité avec Figma pour la frise au jour ». Tableau, de haut en bas : ligne des mois (0 à 22), ligne des
- * jours (22 à 42), ligne des phases (cadres de 50 à 43, au premier plan), routines (titre, barre de 22). Géométrie en jours :
- * `dayStripLayout.ts`. [Repères « 15 sept. » sur 18 pt, phases au-dessus de la frise en largeurs égales, barres de 14 — remplacé.]
+ * Frise au jour (Figma PROG 19b `14566:1365`, version retenue par Hermann le 12/12/2026 ; D-633 « En-tête des frises », D-672, D-691).
+ * Demande de Hermann : « Mets l'écran du programme en conformité avec Figma pour la frise au jour ». Tableau, de haut en bas : ligne des
+ * mois (0 à 22), ligne des jours (22 à 42), ligne des phases (cadres de 50 à 43, au premier plan), une ligne par routine (barre de 22,
+ * titre dans la barre, sans marque de séance). Géométrie en jours : `dayStripLayout.ts`. [Repères « 15 sept. » sur 18 pt, phases
+ * au-dessus de la frise en largeurs égales, barres de 14 avec marques — remplacé ; PROG 19 (titre au-dessus, marques) — remplacée.]
  */
 const DS = {
   monthRow: 22,
   dayRowEnd: 42,
   phaseTop: 43,
   phaseHeight: 50,
-  /** Fond du titre de la première routine : 15 sous les phases. */
-  routinesTop: 108,
-  labelHeight: 15,
-  /** Haut de la barre sous le haut du fond du titre. */
-  barOffset: 16.5,
+  /** Haut de la première barre : 12 sous les phases (Figma 19b : 452 − 347). */
+  routinesTop: 105,
   barHeight: 22,
-  /** Pas des routines (Figma : 471,5 ; 523,67 ; 575,83 ; 628). */
-  rowPitch: 313 / 6,
-  bottom: 4,
+  /** Pas des routines (Figma 19b : 452, 482, 512, 542). */
+  rowPitch: 30,
+  /** 12 sous la dernière barre (Figma 19b : 564 → 576). */
+  bottom: 12,
   /** Cadre de phase en retrait de 2 de part et d'autre de son étendue (Figma) : la limite tombe au milieu de l'écart. */
   phaseInset: 2,
 } as const;
-/** Figma PROG 19 : délimitations, repos, jour courant, barres. */
+/** Figma PROG 19b : délimitations, repos, jour courant, barres. */
 const DS_DAY = "#E0E3EB";
 const DS_PERIOD = "#9EA3B2";
 const DS_PHASE = "#141414";
@@ -329,7 +328,7 @@ export type DayStripPhases = {
 };
 
 function dayStripHeight(rows: number): number {
-  return DS.routinesTop + DS.barOffset + (Math.max(1, rows) - 1) * DS.rowPitch + DS.barHeight + DS.bottom;
+  return DS.routinesTop + (Math.max(1, rows) - 1) * DS.rowPitch + DS.barHeight + DS.bottom;
 }
 
 function monthName(date: LocalDate, form: "long" | "short"): string {
@@ -390,7 +389,7 @@ function DayBar({ width, dayWidth, rests, selected }: { readonly width: number; 
       cuts.push(<Path key={`e${run.start}`} d={`M ${width - r} ${half} A ${r - half} ${r - half} 0 0 1 ${width - half} ${r} L ${width - half} ${h - r} A ${r - half} ${r - half} 0 0 1 ${width - r} ${h - half}`} fill="none" stroke={stroke} strokeWidth={strokeWidth} strokeDasharray="3 2" />);
   }
   return (
-    <Svg width={width} height={h} style={{ position: "absolute", top: DS.barOffset }} pointerEvents="none">
+    <Svg width={width} height={h} style={StyleSheet.absoluteFill} pointerEvents="none">
       <Rect x={half} y={half} width={Math.max(0, width - strokeWidth)} height={h - strokeWidth} rx={r - half} fill="#FFFFFF" stroke={stroke} strokeWidth={strokeWidth} />
       {cuts}
     </Svg>
@@ -486,11 +485,6 @@ function DayStrip({ model, window, width, selectedRoutineId, onSelectRoutine, da
         const length = daysBetween(from, to) + 1;
         const barWidth = length * dayWidth;
         const rests = restRuns(model.dayOf, from, to, length);
-        // Titre au-dessus de la barre, au premier jour sans repos (Figma : « Course fractionnée »), gardé dans le tableau.
-        let firstActive = 0;
-        while (firstActive < length && rests.some((run) => firstActive >= run.start && firstActive < run.start + run.days)) firstActive += 1;
-        const labelWidth = estimateTextWidth(routine.name, 10.5, 0.62) + 6;
-        const labelLeft = Math.max(-3, Math.min(left + (firstActive < length ? firstActive : 0) * dayWidth - 3, width - labelWidth));
         const selected = routine.routineId === selectedRoutineId;
         const rowTop = DS.routinesTop + row * DS.rowPitch;
         return (
@@ -500,30 +494,16 @@ function DayStrip({ model, window, width, selectedRoutineId, onSelectRoutine, da
             accessibilityRole="button"
             accessibilityLabel={routine.name}
             accessibilityState={{ selected }}
-            style={[styles.rowBox, { top: rowTop, height: DS.barOffset + DS.barHeight }]}
+            style={[styles.rowBox, { top: rowTop, height: DS.barHeight }]}
             testID={`program-plan-routine-${routine.routineId}`}
           >
-            <View style={[styles.dayRoutineLabel, { left: labelLeft }]}>
-              <Text style={styles.dayRoutineName} numberOfLines={1}>
+            <View style={{ position: "absolute", left, top: 0, width: barWidth, height: DS.barHeight }} pointerEvents="none" testID={`program-plan-bar-${routine.routineId}`}>
+              <DayBar width={barWidth} dayWidth={dayWidth} rests={rests} selected={selected} />
+              {/* Titre dans la barre, à 6 du bord, tronqué par « … » (nom complet dans la carte) ; aucune marque de séance (PROG 19b). */}
+              <Text style={[styles.dayRoutineName, { width: Math.max(0, barWidth - 12) }]} numberOfLines={1} ellipsizeMode="tail" testID={`program-plan-routine-name-${routine.routineId}`}>
                 {routine.name}
               </Text>
             </View>
-            <View style={{ position: "absolute", left, top: 0, width: barWidth, height: DS.barOffset + DS.barHeight }} pointerEvents="none" testID={`program-plan-bar-${routine.routineId}`}>
-              <DayBar width={barWidth} dayWidth={dayWidth} rests={rests} selected={selected} />
-            </View>
-            {routine.marks
-              .filter((mark) => mark.day >= from && mark.day <= to)
-              .map((mark, index, list) => {
-                // Deux séances le même jour (parcours) : côte à côte, centrées sur le jour.
-                const sameDay = list.filter((other) => other.day === mark.day);
-                const rank = sameDay.indexOf(mark);
-                const center = (daysBetween(window.first, mark.day) + 0.5) * dayWidth + (rank - (sameDay.length - 1) / 2) * (MARK + 1);
-                return (
-                  <View key={`${mark.key}-${index}`} style={[styles.dayMark, { left: center - MARK / 2 }]}>
-                    <PlanMarkDot state={mark.state} testID={`program-plan-mark-${mark.key}`} />
-                  </View>
-                );
-              })}
           </Pressable>
         );
       })}
@@ -711,7 +691,7 @@ const styles = StyleSheet.create({
   control: { flexDirection: "row", backgroundColor: CONTROL_TRACK, borderRadius: 19, padding: 3, height: 38 },
   controlOption: { width: 40, height: 32, borderRadius: 16, alignItems: "center", justifyContent: "center" },
   controlSelected: { backgroundColor: colors.background },
-  // Frise au jour (Figma PROG 19) : tableau à 4 sous le contrôle de vue (1 sous la ligne de titre de 44).
+  // Frise au jour (Figma PROG 19b) : tableau à 4 sous le contrôle de vue (1 sous la ligne de titre de 44).
   dayStrip: { marginTop: 1 },
   dayNotices: { marginTop: 4, marginBottom: 4, gap: spacing[8] },
   monthLabel: { position: "absolute", top: 3, fontFamily: "Inter_400Regular", fontSize: 13, color: colors.textSecondary },
@@ -726,9 +706,8 @@ const styles = StyleSheet.create({
   dayPhaseDuration: { fontFamily: "Inter_400Regular", fontSize: 11, color: colors.textSecondary, maxWidth: "100%" },
   dayPhasePlus: { fontFamily: "Inter_500Medium", fontWeight: "500", fontSize: 22, lineHeight: 26, color: colors.primary },
   dayPhasePlusUnavailable: { color: colors.textSecondary },
-  dayRoutineLabel: { position: "absolute", top: 0, height: 15, borderRadius: 3, paddingHorizontal: 3, backgroundColor: "rgba(255, 255, 255, 0.6)", justifyContent: "center" },
-  dayRoutineName: { fontFamily: "Inter_600SemiBold", fontWeight: "600", fontSize: 10.5, lineHeight: 13, color: colors.textPrimary },
-  dayMark: { position: "absolute", top: 16.5 + 6.5 },
+  // Figma 19b : Inter Medium 10,5, à 6 du bord gauche de la barre, haut 4,5, hauteur 13.
+  dayRoutineName: { position: "absolute", left: 6, top: 4.5, height: 13, fontFamily: "Inter_500Medium", fontWeight: "500", fontSize: 10.5, lineHeight: 13, color: colors.textPrimary },
   axis: { position: "absolute", top: 2, fontFamily: "Inter_400Regular", fontSize: 9, color: colors.textSecondary },
   weekAxis: { position: "absolute", top: 0, height: HEADER + 12 },
   rowBox: { position: "absolute", left: 0, right: 0 },

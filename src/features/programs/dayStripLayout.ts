@@ -3,15 +3,17 @@ import { addDays, type LocalDate } from "@/domain/planning/Routine";
 import type { PlanDay } from "./programPlanModel";
 
 /**
- * Frise au jour — géométrie du tableau (Figma PROG 19 `14207:25691` ; D-633 « En-tête des frises », D-672, D-691 ; demande de
+ * Frise au jour — géométrie du tableau (Figma PROG 19b `14566:1365` ; D-633 « En-tête des frises », D-672, D-691 ; demande de
  * Hermann du 12/12/2026, « Mets l'écran du programme en conformité avec Figma pour la frise au jour »). Calcul pur, testé à part.
  *
  * Tout se place sur un seul axe de temps : un jour = `dayWidth`, le jour d'indice `i` de la fenêtre commence à `i × dayWidth`.
  * - Cadre d'une phase : x = (premier jour de la phase dans la fenêtre − premier jour affiché) × dayWidth ; largeur = nombre de jours
- *   calendaires de la phase dans la fenêtre × dayWidth. Les repos (intégrés ou insérés) comptent : le calendrier les rattache à
- *   leur phase. Une phase coupée par le bord de la fenêtre est tronquée au bord. Jamais de largeurs égales ni arrondies.
+ *   calendaires de la phase dans la fenêtre × dayWidth. Les repos à l'intérieur d'une phase (intégrés ou insérés) comptent ; à une
+ *   transition, un repos intégré appartient à la phase qui commence, un repos inséré à aucune phase : il laisse un écart entre les deux
+ *   cadres (calendrier du programme, « Repos à une transition »). Une phase coupée par le bord de la fenêtre est tronquée au bord.
+ *   Jamais de largeurs égales ni arrondies.
  * - Délimitations : la limite au début du jour `i` porte la nature la plus forte (transition de phase, mois, période, jour), donc la
- *   transition de phase tombe exactement sur le bord commun de deux cadres.
+ *   transition de phase tombe exactement sur le bord des cadres ; avec un repos inséré entre deux phases, sur chacun des deux bords.
  */
 
 /** Frise au jour : 6 semaines (D-672). */
@@ -61,11 +63,14 @@ export type Boundary = {
 export function stripBoundaries(dayOf: DayLookup, first: LocalDate, columns: number, dayWidth: number): readonly Boundary[] {
   const boundaries: Boundary[] = [];
   for (let index = 1; index <= columns; index += 1) {
-    if (dayOf(addDays(first, index - 1)) === undefined) continue;
+    const previous = dayOf(addDays(first, index - 1));
+    if (previous === undefined) continue;
     const date = addDays(first, index);
     const day = dayOf(date);
     const monthStart = day !== undefined && date.slice(8) === "01";
-    const kind: BoundaryKind = day === undefined ? "PERIOD" : day.phaseStart ? "PHASE" : monthStart ? "MONTH" : day.periodStart ? "PERIOD" : "DAY";
+    // Fin d'une phase sur un repos inséré sans phase : le bord droit du cadre est aussi une limite de transition.
+    const phaseEdge = day !== undefined && (day.phaseStart || (previous.phaseId !== null && day.phaseId === null));
+    const kind: BoundaryKind = day === undefined ? "PERIOD" : phaseEdge ? "PHASE" : monthStart ? "MONTH" : day.periodStart ? "PERIOD" : "DAY";
     boundaries.push({ index, x: index * dayWidth, kind, monthStart });
   }
   return boundaries;
@@ -77,7 +82,7 @@ export function firstProgramIndex(dayOf: DayLookup, first: LocalDate, columns: n
   return null;
 }
 
-/** Figma PROG 19 : nom du mois à 3,5 de sa limite, taille 13. */
+/** Figma PROG 19b : nom du mois à 3,5 de sa limite, taille 13. */
 export const MONTH_LABEL_OFFSET = 3.5;
 const MONTH_LABEL_GAP = 4;
 

@@ -79,6 +79,56 @@ Tout le périmètre demandé. La frise à la semaine, le calendrier, la ligne de
 - `_bmad-output/programmes-frise-jour/doc-repos-insere-phase.patch` (nouveau)
 - `.github/orchestration/reports/2026-12-12_PROGRAMMES-FRISE-JOUR.md` (ce rapport)
 
-## Commit final et état Git
+## Commit final et état Git (première livraison)
 
-Commit de livraison sur `programmes/frise-jour-20261212` (code, tests, spec, patch et ce rapport dans le même commit) ; hash et état Git communiqués dans le message de livraison. Pas de PR, pas de fusion.
+`c231837d4` sur `programmes/frise-jour-20261212` (code, tests, spec, patch et ce rapport). Pas de PR, pas de fusion.
+
+---
+
+## Correction — référence PROG 19b (12/12/2026, soir)
+
+### Demande
+
+Hermann : « C'est l'écran PROG 19b et pas PROG 19 la référence » — PROG 19b « Programme en cours — Frise au jour — cases colorées (variante) » (`14566:1365`), version retenue ; PROG 19 est l'ancienne. Demande recopiée dans la spec, avec un point nouveau : « Repos à une transition : intégré, il appartient à la phase qui commence ; inséré, il n'appartient à aucune phase et laisse un écart entre les deux cadres (calendrier du programme, « Repos à une transition »). »
+
+Départ : `c231837d4`. Nœud Figma lu avant de coder (contexte de design et capture).
+
+### Constats
+
+- PROG 19b garde le tableau de PROG 19 jusqu'aux phases (mêmes mesures). Les routines changent : une ligne par routine, barres de 22 au pas de 30, première à 12 sous les phases, 12 sous la dernière (tableau de 229) ; titre dans la barre (Inter Medium 10,5, à 6 du bord, « … ») ; aucune marque de séance.
+- Le nouveau point sur les repos à une transition est la règle documentée (D-633 ; calendrier « Repos à une transition »). Le changement du calendrier de `c231837d4` (repos inséré rattaché à une phase même à une transition) la contredisait : il est retiré, ainsi que le patch `doc-repos-insere-phase.patch`.
+- Cas limite trouvé en relisant le calendrier : un repos inséré en début de période, au début du programme (avant le premier jour actif), restait sans phase. Il est à l'intérieur de la première phase, pas à une transition : il lui appartient désormais.
+- D-633, D-672 et CE-PROG-02-C prévoient une marque par séance sur le plan et citent PROG 19 : la demande de Hermann les précise (classe B).
+
+### Modifications
+
+- `programCalendar.ts` : retour à la règle d'avant `c231837d4` (repos inséré à une transition : aucune phase) ; seul ajout, le repos avant le premier jour actif appartient à la première phase.
+- `dayStripLayout.ts` : avec un repos inséré entre deux phases, une limite de transition sur chacun des deux bords de l'écart (F-1).
+- `ProgramPlan.tsx` : routines au format PROG 19b (titre dans la barre, tronqué, pas de marque, pas 30, marges 12).
+- Tests : `dayStrip.frise-jour.test.tsx` (11 tests ; écarts aux transitions insérées, limites sur les deux bords, titre dans la barre, aucune marque) ; `programCalendar.test.ts` (C08 d'origine rétabli ; fin et début de période, repos au début du programme).
+- Documentation : spec mise à jour ; patch **préparé, non appliqué** `_bmad-output/programmes-frise-jour/doc-frise-jour-19b.patch` (D-633 « Plan », « Programme en cours », liste Figma ; D-672 « Marques » ; CE-PROG-02-C « Programme en cours ») — `git apply --check --cached` OK sur `3099cd61` ; `doc-repos-insere-phase.patch` supprimé.
+
+### Synchronisation
+
+- **B** : PROG 19b retenue, routines avec titre dans la barre, pas de marque de statut de séance sur la frise au jour (patch préparé, non appliqué ; marques conservées au calendrier).
+- **A** : largeur des phases en jours et repos à une transition (documentation existante, aucun document à modifier) ; tableau (D-633, CE-PROG-02-C) ; espaces des séparateurs.
+- **D** : estimation des largeurs de texte, pointillés, espace avant la carte.
+
+### Preuves et tests
+
+`npx jest -w 2 src/features/programs src/features/planning src/domain src/shared/i18n` : 196 suites passées, 1 ignorée ; **3 276 tests passés**, 4 ignorés, 0 échec. `npx tsc --noEmit` : aucune erreur (hors `.expo/types`). `npx eslint src/features/programs src/domain/programs` : aucune erreur.
+
+### Vérifications sur iPhone (remplacent les points 4 et 6 ci-dessus)
+
+- Routines : une ligne par routine, barre blanche de 22 à bord gris, titre dans la barre à gauche, « … » si la barre est trop courte ; aucune pastille de séance ; coupures de repos grises pointillées à la hauteur de la barre, le titre passant par-dessus.
+- Repos insérés : un repos à l'intérieur d'une phase élargit son cadre ; à une transition, écart gris entre les deux cadres, avec un trait noir sur chacun des deux bords (F-1).
+- Repos inséré en début de période dès le premier jour : le cadre de la première phase commence au premier jour.
+
+### À CLARIFIER
+
+- F-1 : limite noire sur chacun des deux bords de l'écart d'un repos inséré à une transition (recommandation : garder).
+- F-2 : cadre de la phase unique dans le tableau avec « + » (recommandation : garder).
+
+### Commit final et état Git
+
+Commit de correction sur `programmes/frise-jour-20261212` (code, tests, spec, patch et ce rapport) ; hash et état Git communiqués dans le message de livraison. Pas de PR, pas de fusion.
