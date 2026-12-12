@@ -1,7 +1,8 @@
 import * as Haptics from "expo-haptics";
 import { Fade } from "@/shared/ui/Fade";
 import { createContext, useContext, useEffect, useId, useRef, useState, type ReactNode } from "react";
-import { Animated, Easing, InputAccessoryView, Platform, Pressable, StyleSheet, Text, View } from "react-native";
+import { GlassView, isGlassEffectAPIAvailable, isLiquidGlassAvailable } from "expo-glass-effect";
+import { Animated, Easing, InputAccessoryView, Platform, Pressable, StyleSheet, Text, View, type PressableProps } from "react-native";
 
 import type { TimedOrCountedMode } from "@/domain/activities/ExecutionParameters";
 import type { KeyboardFrame } from "@/features/activities/useSheetKeyboard";
@@ -140,6 +141,41 @@ export const KeyboardAccessoryContext = createContext<KeyboardAccessorySource | 
 const KeyboardBarCopyContext = createContext(false);
 
 /**
+ * Essai A′ du 11/12/2026 (Hermann : « une barre qui se fond totalement dans le clavier » ; « faisons un test avec A' ») — sous iOS 26,
+ * le clavier est un panneau de verre arrondi, décollé des bords : la bande grise opaque de toute la largeur laissait deux vides à ses
+ * coins et n'en avait pas le rendu. Barre RATTACHÉE (`InputAccessoryView`) seulement : fond transparent, chaque bouton posé sur le verre
+ * natif d'iOS (`GlassView` d'`expo-glass-effect`, déjà dans la build), en capsule ; « Fermer » en verre teinté bleu KODJO. Mécanisme,
+ * emplacements, appuis courts et longs, animations et accessibilité inchangés. Sans Liquid Glass (iOS < 26, module absent) : barre
+ * grise inchangée. À juger sur iPhone (iOS peut garder un fond plein derrière une barre transparente).
+ */
+function keyboardGlassAvailable(): boolean {
+  if (Platform.OS !== "ios") return false;
+  try {
+    return isGlassEffectAPIAvailable() && isLiquidGlassAvailable();
+  } catch {
+    return false;
+  }
+}
+
+/** Bouton de la barre : sur verre natif (capsule) quand `glass`, sinon inchangé. `tint` : verre teinté (« Fermer »). */
+function BarPressable({ glass, tint, style, children, ...rest }: PressableProps & { readonly glass: boolean; readonly tint?: string; readonly children?: ReactNode }) {
+  return (
+    <Pressable {...rest} style={glass ? [style as object, styles.buttonGlass] : style}>
+      {glass ? (
+        <GlassView
+          glassEffectStyle="regular"
+          isInteractive
+          {...(tint !== undefined ? { tintColor: tint } : {})}
+          pointerEvents="none"
+          style={styles.glassFill}
+        />
+      ) : null}
+      {children}
+    </Pressable>
+  );
+}
+
+/**
  * Identifiant `inputAccessoryViewID` à poser sur le `TextInput` du champ et barre native à rendre JUSTE APRÈS lui (même parent).
  * Hors iOS, hors hôte (`KeyboardAccessoryContext` absent) ou champ texte sans `withText` : rien (`undefined`, `null`).
  */
@@ -150,7 +186,7 @@ export function useAttachedKeyboardBar(active: boolean, text = false): { readonl
   return {
     id,
     accessory: (
-      <InputAccessoryView key={id} nativeID={id} backgroundColor={BAR_BACKGROUND}>
+      <InputAccessoryView key={id} nativeID={id} backgroundColor={keyboardGlassAvailable() ? "transparent" : BAR_BACKGROUND}>
         <View accessibilityElementsHidden={!active} importantForAccessibility={active ? "auto" : "no-hide-descendants"}>
           <KeyboardBarCopyContext.Provider value={!active}>{source.bar}</KeyboardBarCopyContext.Provider>
         </View>
@@ -273,6 +309,8 @@ export function KeyboardAccessoryBar({
   // Copie d'un champ inactif (barre rattachée) : aucun identifiant de test.
   const copy = useContext(KeyboardBarCopyContext);
   const tid = (id: string) => (copy ? undefined : id);
+  // Essai A′ (11/12/2026) : verre natif, barre rattachée seulement.
+  const [glass] = useState(() => attached && keyboardGlassAvailable());
   const frameDuration = keyboardFrame?.duration ?? 0;
   const lift = attached || keyboardFrame === undefined ? 0 : keyboardBarLift(keyboardFrame, containerBottom ?? 0);
   // Première montée : la barre part de sous le bas de sa zone, comme une barre native.
@@ -361,20 +399,22 @@ export function KeyboardAccessoryBar({
     testID: string,
     options: { readonly selected?: boolean; readonly primary?: boolean } = {},
   ) => (
-    <Pressable
+    <BarPressable
+        glass={glass}
       onPress={onPress}
       disabled={!enabled}
       accessibilityRole="button"
       accessibilityLabel={spoken}
       accessibilityState={options.selected === undefined ? { disabled: !enabled } : { disabled: !enabled, selected: options.selected }}
       hitSlop={BAR_BUTTON_HIT_SLOP}
+      tint={glass && options.primary ? colors.primary : undefined}
       style={[styles.slot, styles.button, options.primary ? styles.buttonPrimary : null, enabled ? null : styles.disabled]}
       testID={tid(testID)}
     >
       <Text style={[styles.label, options.selected ? styles.labelSelected : null, options.primary ? styles.labelPrimary : null]}>
         {label}
       </Text>
-    </Pressable>
+    </BarPressable>
   );
   /*
    * Décision de Hermann du 07/12/2026 (lot 1 Distance / GPS) : « remplacer « ← Précédent » et « Suivant → » par les deux chevrons d'iOS,
@@ -384,7 +424,8 @@ export function KeyboardAccessoryBar({
    */
   const chevronWidth = Math.max(0, (slotWidth - BAR_CHEVRON_GAP) / 2);
   const chevron = (direction: "up" | "down", enabled: boolean, onPress: () => void, testID: string, spoken: string, animatedLayout: boolean) => (
-    <Pressable
+    <BarPressable
+        glass={glass}
       onPress={onPress}
       disabled={!enabled}
       accessibilityRole="button"
@@ -395,7 +436,7 @@ export function KeyboardAccessoryBar({
       testID={tid(testID)}
     >
       <KodjoIcon name={direction === "up" ? "control-chevron-up" : "control-chevron-down"} tintColor={BAR_TEXT_COLOR} />
-    </Pressable>
+    </BarPressable>
   );
   /*
    * Bouton d'unité de la distance (changement validé par Hermann le 08/12/2026) : toucher → bascule entre les deux unités du Profil ;
@@ -407,7 +448,7 @@ export function KeyboardAccessoryBar({
   const systemChoices = systemSource;
   const systemPanel =
     systemPicking && systemChoices !== undefined ? (
-      <Fade style={styles.systemPanel} testID={tid("keyboard-distance-systems")}>
+      <Fade style={[styles.systemPanel, glass ? styles.barGlass : null]} testID={tid("keyboard-distance-systems")}>
         {systemChoices.map((choice) =>
           button(choice.label, choice.label, true, () => {
             setSystemPicking(false);
@@ -427,7 +468,8 @@ export function KeyboardAccessoryBar({
           }
         : undefined;
     return (
-      <Pressable
+      <BarPressable
+        glass={glass}
         onPress={distanceUnit.onPress}
         onLongPress={openMenu}
         accessibilityRole="button"
@@ -439,14 +481,15 @@ export function KeyboardAccessoryBar({
       >
         <Text style={[styles.label, styles.labelSelected]}>{distanceUnit.label}</Text>
         {menu !== undefined ? <View pointerEvents="none" style={styles.menuTriangle} testID={tid("keyboard-distance-unit-menu-mark")} /> : null}
-      </Pressable>
+      </BarPressable>
     );
   };
   const unitMenuControl = (fill: boolean) => {
     if (unitMenu === null) return null;
     const menu = unitMenu.systems;
     return (
-      <Pressable
+      <BarPressable
+        glass={glass}
         onPress={() => setUnitListOpen(true)}
         onLongPress={
           menu !== undefined
@@ -467,7 +510,7 @@ export function KeyboardAccessoryBar({
           {unitMenu.label}
         </Text>
         {menu !== undefined ? <View pointerEvents="none" style={styles.menuTriangle} testID={tid("keyboard-distance-unit-menu-mark")} /> : null}
-      </Pressable>
+      </BarPressable>
     );
   };
   const unitList =
@@ -492,7 +535,7 @@ export function KeyboardAccessoryBar({
       testID={tid("execution-sheet-keyboard-bar-host")}
     >
       <View
-        style={styles.bar}
+        style={[styles.bar, glass ? styles.barGlass : null]}
         onLayout={(event) => {
           const { width } = event.nativeEvent.layout;
           setBarWidth((current) => (current === width ? current : width));
@@ -502,7 +545,7 @@ export function KeyboardAccessoryBar({
         {unitList}
         {/* Liste ouverte : la barre habituelle reste montée (animations natives), masquée. */}
         <View
-          style={[styles.barContent, unitList !== null ? styles.barContentHidden : null]}
+          style={[styles.barContent, unitList !== null || (glass && systemPanel !== null) ? styles.barContentHidden : null]}
           accessibilityElementsHidden={unitList !== null}
           importantForAccessibility={unitList !== null ? "no-hide-descendants" : "auto"}
           testID={tid("keyboard-bar-content")}
@@ -526,7 +569,8 @@ export function KeyboardAccessoryBar({
                       { width: slotWidth, zIndex: isCurrent ? 2 : 1, opacity: anim[mode].opacity, transform: [{ translateX: Animated.multiply(anim[mode].x, step) }] },
                     ]}
                   >
-                    <Pressable
+                    <BarPressable
+        glass={glass}
                       onPress={() => {
                         if (units === null) return;
                         if (isCurrent && !units.picking) units.onReopen();
@@ -541,13 +585,14 @@ export function KeyboardAccessoryBar({
                       testID={tid(mode === "DURATION" ? "keyboard-unit-duration" : "keyboard-unit-repetitions")}
                     >
                       <Text style={[styles.label, isCurrent ? styles.labelSelected : null]}>{label}</Text>
-                    </Pressable>
+                    </BarPressable>
                   </Animated.View>
                 );
               })}
             </Animated.View>
             <Animated.View pointerEvents={hasSign ? "auto" : "none"} style={[styles.unitSlot, { width: slotWidth, opacity: anim.sign }]} accessibilityElementsHidden={!hasSign} importantForAccessibility={hasSign ? "auto" : "no-hide-descendants"}>
-              <Pressable
+              <BarPressable
+        glass={glass}
                 onPress={() => sign?.onPress()}
                 disabled={!hasSign}
                 accessibilityRole="button"
@@ -567,7 +612,7 @@ export function KeyboardAccessoryBar({
                   </View>
                   <View style={[styles.signMinus, shownNegative ? null : styles.signPartOff]} testID="keyboard-sign-minus" />
                 </View>
-              </Pressable>
+              </BarPressable>
             </Animated.View>
             {unitMenu !== null ? <View style={[styles.unitSlot, { width: slotWidth }]}>{unitMenuControl(true)}</View> : null}
             {option !== null && !hasUnits && !hasSign ? (
@@ -663,6 +708,23 @@ const styles = StyleSheet.create({
     paddingHorizontal: BAR_BUTTON_INSET,
     borderRadius: BAR_BUTTON_RADIUS,
     backgroundColor: colors.background,
+  },
+  // Essai A′ : barre et panneau transparents, boutons en capsule sur verre (le verre teinté remplace le fond bleu de « Fermer »).
+  barGlass: {
+    backgroundColor: "transparent",
+  },
+  buttonGlass: {
+    backgroundColor: "transparent",
+    borderRadius: BAR_BUTTON_HEIGHT / 2,
+    overflow: "hidden",
+  },
+  glassFill: {
+    position: "absolute",
+    top: 0,
+    bottom: 0,
+    left: 0,
+    right: 0,
+    borderRadius: BAR_BUTTON_HEIGHT / 2,
   },
   // B9 : Fermer bleu KODJO, texte blanc.
   buttonPrimary: {

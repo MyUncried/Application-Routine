@@ -14,6 +14,7 @@ import {
   type ModelMovement,
   type MovementValues,
 } from "@/domain/sessions/formatModels";
+import { useAttachedKeyboardBar } from "@/features/activities/KeyboardAccessoryBar";
 import { cellDurationSeconds, composeCellEntry, formatMmss, mmssDigitsOf, type CellEntryKind, type CellEntryState } from "@/features/activities/cellEntry";
 import { strings } from "@/shared/i18n";
 import { formatDecimal } from "@/shared/i18n/format";
@@ -518,12 +519,18 @@ export function TableCell({
   const reduceMotion = useReduceMotion();
   const inFocus = !disabled && (active || focused);
   const focusScale = useFieldFocusScale(inFocus, reduceMotion);
+  // Essai A′ du 11/12/2026 (Hermann : « en s'assurant que les boutons sont effectivement parfaitement synchronisés avec le clavier ») :
+  // barre RATTACHÉE au clavier natif (`InputAccessoryView` de la case, montée juste après son `TextInput`), si l'hôte la fournit
+  // (`KeyboardAccessoryContext` : Formats, durée en place de la Composition). iOS la monte et la descend avec le clavier. [Barre posée
+  // au niveau de l'écran et remontée en JS (mécanisme RC-1), qui suivait le clavier avec retard — remplacée.]
+  const bar = useAttachedKeyboardBar(Boolean(active) || focused);
   const focusFrame = inFocus ? (
     <FieldFocusFrame radius={StyleSheet.flatten<TextStyle>(fieldStyle).borderRadius as number | undefined} testID={testID} />
   ) : null;
   const input = (
     <TextInput
       ref={inputRef}
+      inputAccessoryViewID={bar.id}
       value={shown}
       onFocus={() => {
         setFocused(true);
@@ -585,6 +592,7 @@ export function TableCell({
         ) : null}
         <Animated.View pointerEvents="box-none" style={fieldFocusTransform(focusScale)} testID={`${testID}-focus-scale`}>
           {input}
+          {bar.accessory}
           {focusFrame}
         </Animated.View>
       </View>
@@ -599,6 +607,7 @@ export function TableCell({
         {sizerText}
       </Text>
       {input}
+      {bar.accessory}
       {focusFrame}
     </Animated.View>
   );

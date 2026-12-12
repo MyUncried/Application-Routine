@@ -100,7 +100,7 @@ import { structureCircuits } from "@/domain/sessions/structure";
 import { withNestedFormatCircuits } from "@/domain/sessions/nestedFormats";
 import type { MovementChoice } from "@/features/activities/ActivityDefinitionService";
 import { useActivityDefinitionService } from "@/features/activities/ActivityDefinitionServiceContext";
-import { KeyboardAccessoryBar } from "@/features/activities/KeyboardAccessoryBar";
+import { KeyboardAccessoryBar, KeyboardAccessoryContext, type KeyboardAccessorySource } from "@/features/activities/KeyboardAccessoryBar";
 import type { MovementCatalogueEntry } from "@/features/activities/MovementCatalogueService";
 import { requestFilterSheet } from "@/features/activities/filterSheetRelay";
 import { EMPTY_MOVEMENT_FILTERS, visibleMovementItems, type MovementCatalogueFilters, type MovementCatalogueItem } from "@/features/activities/movementCatalogueView";
@@ -282,8 +282,7 @@ function pileLeafEntering(): LayoutAnimation {
     animations: { opacity: withDelay((CATALOGUE_MOTION_MS * 2) / 3, withTiming(1, { duration: CATALOGUE_MOTION_MS / 3 })) },
   };
 }
-/** Barre Précédent / Suivant / Fermer des tableaux : hauteur avant mesure ; marge de révélation d'une cellule. */
-const KEYBOARD_BAR_HEIGHT = 52;
+/** Marge de révélation d'une cellule au-dessus du clavier (barre rattachée comprise dans son cadre, essai A′ du 11/12/2026). */
 /** Borne haute de l'incrément du Death by en Durée (celle de la modale, `scalarEntryOf("formatIncrement")`). */
 const DEATH_BY_INCREMENT_MAX_SECONDS = 3600;
 const CELL_REVEAL_MARGIN = 12;
@@ -1349,7 +1348,6 @@ export function FormatModelScreen({ stage: initialStage, model: chosenModel, onC
   // barre. Déclarées avant les lignes, qui s'y branchent.
   const cellInputs = useRef(new Map<string, TextInput | null>());
   const [focusedCell, setFocusedCell] = useState<string | null>(null);
-  const [barHeight, setBarHeight] = useState(KEYBOARD_BAR_HEIGHT);
   const [unitPicking, setUnitPicking] = useState(false);
   const [cellSigns, setCellSigns] = useState<Readonly<Record<string, 1 | -1>>>({});
   const focusCell = (key: string | undefined) => {
@@ -2052,7 +2050,7 @@ export function FormatModelScreen({ stage: initialStage, model: chosenModel, onC
     alignInlineRef.current = (cell, screenY) => {
       if (inline === undefined) return;
       inlineAlignedRef.current = `${cell}@${Math.round(screenY)}`;
-      const limit = screenY - (Platform.OS === "ios" ? barHeight : 0) - CELL_REVEAL_MARGIN;
+      const limit = screenY - CELL_REVEAL_MARGIN;
       const revealCellInline = () =>
         cellInputs.current.get(cell)?.measureInWindow((_x, y, _width, height) => {
           const delta = y + height - limit;
@@ -2089,7 +2087,7 @@ export function FormatModelScreen({ stage: initialStage, model: chosenModel, onC
   useEffect(() => {
     // Position de clavier parasite (0 relevé sur iPhone) : aucun alignement.
     if (focusedCell === null || keyboardFrame === null || keyboardFrame.screenY <= 0 || keyboardFrame.screenY >= windowHeight) return;
-    const limit = keyboardFrame.screenY - (Platform.OS === "ios" ? barHeight : 0) - CELL_REVEAL_MARGIN;
+    const limit = keyboardFrame.screenY - CELL_REVEAL_MARGIN;
     const scrollBy = (delta: number) => scrollRef.current?.scrollTo({ y: Math.max(0, scrollY.current + delta), animated: !reduceMotion });
     if (inline !== undefined) {
       // Déjà aligné à l'annonce du clavier pour cette case : rien à refaire (changement de case, clavier ouvert : alignement ici).
@@ -2130,7 +2128,7 @@ export function FormatModelScreen({ stage: initialStage, model: chosenModel, onC
     return () => clearTimeout(settle);
     // `inline` : hôte en place (défilement de la Composition), objet recréé à chaque rendu de l'hôte.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [bandHeight, barHeight, focusedCell, keyboardFrame, reduceMotion, windowHeight]);
+  }, [bandHeight, focusedCell, keyboardFrame, reduceMotion, windowHeight]);
 
   // Familles de Niveaux : cartes reliées par le filet des niveaux (suggestions et mode catalogue).
   // Recette du 05/11/2026 (e-cat-filet, Hermann : « Les cartes se replient, mais il n'y a pas de pile, seule celle de haut
@@ -2501,14 +2499,19 @@ export function FormatModelScreen({ stage: initialStage, model: chosenModel, onC
         ) : null}
     </>
   );
-  // D-642 (03/12/2026) : barre du clavier existante et carte d'arrondi, au niveau de l'écran (dans la Composition : calque de l'hôte).
-  const keyboardBar =
-    Platform.OS === "ios" && focusedCell !== null && keyboardFrame !== null ? (
+  /*
+   * D-642 (03/12/2026) : carte d'arrondi au niveau de l'écran (dans la Composition : calque de l'hôte).
+   * Essai A′ du 11/12/2026 (Hermann : « en s'assurant que les boutons sont effectivement parfaitement synchronisés avec le clavier ») :
+   * barre du clavier RATTACHÉE au clavier natif — fournie aux cases (`TableCell`, `KeyboardAccessoryContext`), chacune la porte dans son
+   * `InputAccessoryView` ; iOS la monte et la descend avec le clavier, dont le cadre l'inclut (plus de hauteur de barre à déduire).
+   * [Barre posée au niveau de l'écran (calque de l'hôte en place) et remontée en JS (RC-1), qui suivait le clavier avec retard — remplacée.]
+   */
+  const keyboardBarSource: KeyboardAccessorySource = {
+    withText: false,
+    bar: (
       <KeyboardAccessoryBar
-        keyboardFrame={keyboardFrame}
-        containerBottom={windowHeight}
+        attached
         reduceMotion={reduceMotion}
-        onHeight={setBarHeight}
         canPrevious={focusedAt > 0}
         canNext={focusedAt >= 0 && focusedAt < fieldOrder.length - 1}
         onPrevious={() => focusCell(fieldOrder[focusedAt - 1])}
@@ -2521,7 +2524,8 @@ export function FormatModelScreen({ stage: initialStage, model: chosenModel, onC
         unitMenu={keyboardUnitMenu}
         sign={signBar}
       />
-    ) : null;
+    ),
+  };
   const roundingCard =
     roundingDialog !== null ? (
       <View
@@ -2541,9 +2545,11 @@ export function FormatModelScreen({ stage: initialStage, model: chosenModel, onC
   if (inline !== undefined) {
     return (
       <View ref={rootRef} collapsable={false} style={styles.inlineRoot} testID="format-inline">
-        <InlineOverlayPublisher setOverlay={inline.setOverlay} node={keyboardBar === null && roundingCard === null ? null : <>{keyboardBar}{roundingCard}</>} />
+        <InlineOverlayPublisher setOverlay={inline.setOverlay} node={roundingCard} />
         {/* D-646 (ex-D-629, Hermann, 03/12/2026) : options, champs de valeur et sélection du format déplié à la teinte du format. */}
-        <InlineFormatTintContext.Provider value={formatModelTint(model)}>{summaryTables}</InlineFormatTintContext.Provider>
+        <KeyboardAccessoryContext.Provider value={keyboardBarSource}>
+          <InlineFormatTintContext.Provider value={formatModelTint(model)}>{summaryTables}</InlineFormatTintContext.Provider>
+        </KeyboardAccessoryContext.Provider>
       </View>
     );
   }
@@ -2551,6 +2557,7 @@ export function FormatModelScreen({ stage: initialStage, model: chosenModel, onC
   return (
     // Racine des gestes natifs propre à la feuille (formSheet, présentée hors de la vue racine de l'application).
     <GestureHandlerRootView style={styles.modalRoot}>
+    <KeyboardAccessoryContext.Provider value={keyboardBarSource}>
     <View ref={rootRef} collapsable={false} style={styles.modalRoot} testID="format-modal">
       <View style={styles.nativeSheet} testID="format-sheet">
       <ScrollView
@@ -2748,11 +2755,11 @@ export function FormatModelScreen({ stage: initialStage, model: chosenModel, onC
       </View>
       {/* [Recette du 04/11/2026 (f4-catalogue) : feuille de filtres dessinée (`MovementFilterSheet docked`), arrêtée à la limite
           de la zone de contexte — remplacée le 06/11/2026 (x-dedans) par la feuille native ouverte depuis « Filtrer ».] */}
-      {/* Barre du clavier des tableaux, identique à celle du tableau des séries variables (iOS). */}
-      {keyboardBar}
+      {/* [Barre du clavier des tableaux posée ici (RC-1) — rattachée aux cases depuis l'essai A′ du 11/12/2026.] */}
       {parametersSheet()}
       {roundingCard}
     </View>
+    </KeyboardAccessoryContext.Provider>
     </GestureHandlerRootView>
   );
 
