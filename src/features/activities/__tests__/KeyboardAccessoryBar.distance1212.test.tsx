@@ -2,7 +2,7 @@ import { describe, expect, it, jest } from "@jest/globals";
 import { fireEvent, render, screen } from "@testing-library/react-native";
 import { StyleSheet, Text, type ViewStyle } from "react-native";
 
-import { KeyboardAccessoryBar, keyboardBarSlotWidth } from "@/features/activities/KeyboardAccessoryBar";
+import { KeyboardAccessoryBar } from "@/features/activities/KeyboardAccessoryBar";
 
 /**
  * Demande de Hermann du 12/12/2026 — Figma 14479:25882 (« Distance : clavier numérique, liste des unités », cadre « Cadre — Distance ») :
@@ -122,14 +122,23 @@ describe("Barre du clavier — cadre « Distance » de la liste des unités (Fig
     const cell = flat("keyboard-unit-cell-REPETITIONS");
     const gap = list.gap as number;
     expect(gap).toBeGreaterThan(0);
-    // Avant la mesure de la barre : parts flexibles. 3 éléments, 2 écarts ; Répétitions et Durée : base 0, croissance 1 ; cadre :
-    // base = 1 écart, croissance 2.
+    const distanceCell = flat("keyboard-unit-cell-distance");
+    // 3 emplacements sans rembourrage (la base flexible est donc respectée), 2 écarts ; Répétitions et Durée : base 0, une part ;
+    // Distance : base d'un écart, deux parts ; le cadre et les boutons remplissent leur emplacement.
+    for (const cellStyle of [cell, flat("keyboard-unit-cell-DURATION"), distanceCell]) {
+      expect(cellStyle.padding ?? cellStyle.paddingHorizontal ?? cellStyle.paddingLeft ?? cellStyle.paddingRight).toBeUndefined();
+      expect(cellStyle.width).toBeUndefined();
+    }
+    expect(frame).toMatchObject({ flexGrow: 1, flexBasis: 0 });
+    expect(slot).toMatchObject({ flexGrow: 1, flexBasis: 0 });
     for (const width of [354, 370, 390]) {
-      const free = width - 2 * gap - (frame.flexBasis as number) - (cell.flexBasis as number) * 2;
-      const per = free / ((frame.flexGrow as number) + 2 * (cell.flexGrow as number));
+      const free = width - 2 * gap - (distanceCell.flexBasis as number) - (cell.flexBasis as number) * 2;
+      const per = free / ((distanceCell.flexGrow as number) + 2 * (cell.flexGrow as number));
       const slotWidth = (cell.flexBasis as number) + per;
-      const frameWidth = (frame.flexBasis as number) + per * (frame.flexGrow as number);
+      const frameWidth = (distanceCell.flexBasis as number) + per * (distanceCell.flexGrow as number);
       expect(frameWidth).toBeCloseTo(2 * slotWidth + gap, 6);
+      // Mêmes emplacements que les quatre de la barre habituelle.
+      expect(slotWidth).toBeCloseTo((width - 3 * gap) / 4, 6);
     }
     expect(frame.minHeight).toBe(slot.minHeight);
     // Même style que Répétitions et Durée (capsule translucide, liseré, ombre) sous iOS 26.
@@ -140,19 +149,15 @@ describe("Barre du clavier — cadre « Distance » de la liste des unités (Fig
     for (const unit of ["m", "km"]) expect(flat(`keyboard-unit-choice-${unit}`)).toMatchObject({ flexGrow: 1, flexBasis: 0, borderRadius: height / 2 });
   });
 
-  it("Hermann, 12/12/2026 (« Répétition et Durée doivent prendre la place d'un bouton chacun, Distance doit prendre la place de deux boutons ») : largeurs posées sur la grille des quatre emplacements de la barre", () => {
+  it("vidéo iPhone du 12/12/2026 (03:18) : une mesure fausse de la barre (largeur presque nulle) n'écrase plus la liste — aucune largeur tirée de la mesure", () => {
     render(bar(menu("METRIC", "m", () => undefined)));
-    for (const barWidth of [390, 402, 430]) {
+    for (const barWidth of [0, 30, 402]) {
       fireEvent(screen.getByTestId("execution-sheet-keyboard-bar", { includeHiddenElements: true }), "layout", { nativeEvent: { layout: { width: barWidth, height: 52 } } });
-      const slot = keyboardBarSlotWidth(barWidth);
-      const gap = flat("keyboard-unit-list").gap as number;
-      expect(flat("keyboard-unit-cell-REPETITIONS")).toMatchObject({ width: slot, flexGrow: 0, flexShrink: 0 });
-      expect(flat("keyboard-unit-cell-DURATION")).toMatchObject({ width: slot, flexGrow: 0, flexShrink: 0 });
-      expect(flat("keyboard-unit-distance")).toMatchObject({ width: 2 * slot + gap, flexGrow: 0, flexShrink: 0 });
-      // Les trois remplissent exactement la ligne des quatre emplacements de la barre habituelle.
-      expect(2 * slot + gap + 2 * slot + 2 * gap).toBeCloseTo(4 * slot + 3 * gap, 6);
-      // Répétitions et Durée : le bouton remplit son emplacement.
-      expect(flat("keyboard-unit-choice-REPETITIONS")).toMatchObject({ flexGrow: 1, flexBasis: 0 });
+      for (const id of ["keyboard-unit-cell-REPETITIONS", "keyboard-unit-cell-DURATION", "keyboard-unit-cell-distance", "keyboard-unit-distance"]) {
+        expect(flat(id).width).toBeUndefined();
+      }
+      expect(flat("keyboard-unit-cell-distance")).toMatchObject({ flexGrow: 2, flexBasis: flat("keyboard-unit-list").gap });
+      expect(flat("keyboard-unit-cell-REPETITIONS")).toMatchObject({ flexGrow: 1, flexBasis: 0 });
     }
   });
 

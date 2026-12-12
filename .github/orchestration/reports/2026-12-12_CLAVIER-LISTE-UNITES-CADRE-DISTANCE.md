@@ -132,3 +132,38 @@ Commit de livraison unique (code, tests, documentation et ce rapport) sur `claud
 **Documentation** : registre D-684 (4) annoté.
 
 **À vérifier sur iPhone** : proportions 1 / 1 / 2, alignement avec la grille de la barre habituelle.
+
+---
+
+## Reprise — vidéo iPhone du 12/12/2026 (03:18) : liste écrasée
+
+**Départ** : `38e3e21b9`.
+
+**Constat (vidéo de 3,5 s, images extraites)** : dans « Modifier une séance », exercice libre « Sauts 2 jambes », l'appui sur « Durée » ouvre la liste des unités. « Distance », « Répétitions » et « Durée » sont alors écrasés et superposés dans une boîte d'environ 50 pt à gauche de la barre, avec des traits verticaux : les cadres d'unité réduits à leur contour. La barre habituelle, elle, s'affiche normalement.
+
+**Cause (démontrée par calcul à partir du code et de la vidéo ; la mesure elle-même n'a pas été journalisée)** :
+- La reprise précédente posait des largeurs fixes à partir de `barWidth`, mesuré par l'`onLayout` de la barre.
+- Une boîte d'environ 50 pt implique `keyboardBarSlotWidth(barWidth)` proche de 0, donc une largeur mesurée d'au plus 34 pt environ, alors que la barre affichée occupe toute la largeur.
+- La mesure de la barre rattachée au clavier (`InputAccessoryView`) n'est donc pas fiable. Sa cause native n'est pas établie.
+- La barre habituelle, qui n'utilise que des parts flexibles, n'est pas touchée.
+- Le défaut a été introduit par `38e3e21b9` et détecté par la vidéo.
+
+**Modification** (`KeyboardAccessoryBar.tsx`, bloc `unitList`) :
+- Les largeurs tirées de la mesure sont supprimées.
+- La liste compte trois emplacements flexibles, sans rembourrage, donc dont la base flexible est respectée :
+  - `keyboard-unit-cell-REPETITIONS` et `keyboard-unit-cell-DURATION` : base 0, une part ;
+  - `keyboard-unit-cell-distance` : base d'un écart, deux parts.
+- Le cadre « Distance » et les boutons remplissent leur emplacement.
+- On obtient exactement (W − 3g)/4 par emplacement et 2 emplacements + 1 écart pour « Distance », la même grille que la barre habituelle. Cela corrige aussi le léger écart de la première version, où la base flexible était posée sur des boutons à rembourrage horizontal de 2 pt.
+
+**Tests** :
+- `tsc` OK ; ESLint OK.
+- `KeyboardAccessoryBar*` : **25/25 PASS**.
+  - Le test des largeurs mesurées est remplacé : pour une mesure de 0, 30 ou 402 pt, aucune largeur n'est tirée de la mesure, et les parts restent 1 / 1 / 2 avec une base d'un écart.
+  - Le calcul flexbox est vérifié pour W = 354, 370 et 390 pt.
+- `ExecutionParametersSheet*` : 495 PASS, 2 FAIL préexistants (PRE4-3.8/AC7 et « barre : À l'échec… »).
+- Formats, durée en place, Composition : 60/60 PASS.
+
+**Documentation** : registre D-684 (4) annoté (correction du choix technique, règle inchangée).
+
+**À vérifier sur iPhone** : liste pleine largeur, proportions 1 / 1 / 2, alignement avec la barre habituelle.
