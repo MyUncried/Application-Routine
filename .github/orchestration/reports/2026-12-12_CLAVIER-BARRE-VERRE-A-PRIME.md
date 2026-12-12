@@ -132,3 +132,15 @@ Commit de livraison unique (code, tests, documentation et ce rapport) sur `claud
 **Tests** : `tsc` OK ; ESLint OK ; `KeyboardAccessoryBar*` et `ExecutionParametersSheet*` : 2 FAIL préexistants seulement ; `FormatModelScreen.uniteListe1112`, `CarrierDurationSheet.keyboard0611`, `CompositionScreen.mouvementsFormats0612` : 60/60 PASS (le test « For time » instable sous charge passe seul).
 
 **À vérifier sur iPhone** : « m » et « km » ont leur capsule ; rendu du voile jugé assez « verre ».
+
+## Complément — cause de la disparition de « m » et « km »
+
+**Question de Hermann** : « Pourquoi les boutons m et km disparaissent complètement ? Mais pourtant Répétition et Durée se voient bien ».
+
+**Cause (démontrée par le code et la documentation Apple)** : dans `ExecutionParametersSheet.tsx` (`keyboardUnitMenu`), les choix « m » et « km » ont `enabled: distanceContext !== undefined` — désactivés pour un mouvement sans distance (« Sauts 2 jambes »). `button()` leur applique alors `styles.disabled` (`opacity: 0.35`) sur tout le `Pressable`, donc sur le `GlassView`. Apple (UIVisualEffectView) : une opacité inférieure à 1 sur la vue d'effet ou l'un de ses parents empêche l'effet de s'afficher correctement, voire pas du tout. « Répétitions » et « Durée » sont actifs (opacité 1) : verre visible. Le constat précédent (« verre non dessiné, non déterministe ») est remplacé par cette cause.
+
+**Modification** (`KeyboardAccessoryBar.tsx`, `BarPressable`, sous verre uniquement) : une opacité comprise entre 0 et 1 n'est plus posée sur le bouton ; elle est portée par une vue de contenu couvrant la capsule (`glassContent`). Verre, voile et liseré restent entiers ; seul le libellé est atténué. Le voile translucide du complément précédent est conservé.
+
+**Reste connu** : les chevrons désactivés de la barre animée des Formats sont atténués par leur parent animé (`navOpacity`) ; leur verre peut aussi s'effacer (le voile garde la capsule). Non modifié.
+
+**Tests** : `tsc` OK ; ESLint OK ; `KeyboardAccessoryBar.verreA1112` 7/7 PASS (nouveau test : « m », « km » désactivés gardent leur capsule à pleine opacité, contenu atténué à 0,35, verre hors de la vue atténuée) ; `KeyboardAccessoryBar*` + `ExecutionParametersSheet*` : 510 PASS, 2 FAIL préexistants ; Formats, durée en place, Composition : 60/60 PASS.

@@ -69,6 +69,43 @@ describe("Essai A′ du 11/12/2026 — barre du clavier sur verre", () => {
     expect(StyleSheet.flatten(rims[0].props.style)).toMatchObject({ borderRadius: 18, position: "absolute" });
   });
 
+  it("question du 12/12/2026 : bouton désactivé (« m », « km » sans distance) — capsule entière, seul le contenu est atténué", () => {
+    mockGlassAvailable = true;
+    render(
+      <KeyboardAccessoryBar
+        attached
+        reduceMotion
+        canPrevious
+        canNext
+        onPrevious={() => undefined}
+        onNext={() => undefined}
+        onClose={() => undefined}
+        unitMenu={{
+          label: "Durée",
+          accessibilityLabel: "Durée",
+          open: true,
+          choices: [
+            { key: "m", label: "m", selected: false, enabled: false, onPick: () => undefined },
+            { key: "km", label: "km", selected: false, enabled: false, onPick: () => undefined },
+            { key: "REPETITIONS", label: "Répétitions", selected: false, enabled: true, onPick: () => undefined },
+            { key: "DURATION", label: "Durée", selected: true, enabled: true, onPick: () => undefined },
+          ],
+        }}
+      />,
+    );
+    for (const key of ["m", "km"]) {
+      const node = screen.getByTestId(`keyboard-unit-choice-${key}`, hidden);
+      const capsule = StyleSheet.flatten(node.props.style as ViewStyle);
+      expect(capsule.opacity).toBeUndefined();
+      expect(capsule).toMatchObject({ backgroundColor: "rgba(255, 255, 255, 0.45)" });
+      const dimmed = node.findAll((child) => typeof child.type === "string" && StyleSheet.flatten(child.props.style as ViewStyle)?.opacity === 0.35);
+      expect(dimmed).toHaveLength(1);
+      expect(dimmed[0].findAll((child) => child.props.testID === "bar-glass")).toHaveLength(0);
+    }
+    const repetitions = StyleSheet.flatten(screen.getByTestId("keyboard-unit-choice-REPETITIONS", hidden).props.style as ViewStyle);
+    expect(repetitions.opacity).toBeUndefined();
+  });
+
   it("sans Liquid Glass, ou barre non rattachée : barre grise inchangée, boutons inchangés", () => {
     mockGlassAvailable = false;
     const { unmount } = render(bar(true));

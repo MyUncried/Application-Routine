@@ -2,7 +2,7 @@ import * as Haptics from "expo-haptics";
 import { Fade } from "@/shared/ui/Fade";
 import { createContext, useContext, useEffect, useId, useRef, useState, type ReactNode } from "react";
 import { GlassView, isGlassEffectAPIAvailable, isLiquidGlassAvailable } from "expo-glass-effect";
-import { Animated, Easing, InputAccessoryView, Platform, Pressable, StyleSheet, Text, View, type PressableProps } from "react-native";
+import { Animated, Easing, InputAccessoryView, Platform, Pressable, StyleSheet, Text, View, type PressableProps, type StyleProp, type ViewStyle } from "react-native";
 
 import type { TimedOrCountedMode } from "@/domain/activities/ExecutionParameters";
 import type { KeyboardFrame } from "@/features/activities/useSheetKeyboard";
@@ -189,8 +189,18 @@ function keyboardGlassAvailable(): boolean {
  */
 function BarPressable({ glass, tint, style, children, ...rest }: PressableProps & { readonly glass: boolean; readonly tint?: string; readonly children?: ReactNode }) {
   if (!glass) return <Pressable {...rest} style={style}>{children}</Pressable>;
+  // Question de Hermann du 12/12/2026 (« Pourquoi les boutons m et km disparaissent complètement ? Mais pourtant Répétition et Durée se
+  // voient bien ») : « m » et « km » sont désactivés quand le mouvement n'a pas de distance, et l'atténuation (`opacity` 0,35) était
+  // posée sur tout le bouton. Apple (UIVisualEffectView) : une opacité inférieure à 1 sur la vue d'effet ou l'un de ses parents empêche
+  // l'effet de s'afficher correctement, voire pas du tout. Bouton atténué : la capsule (verre, voile, liseré) reste entière, seul son
+  // contenu est atténué. [Atténuation de tout le bouton — remplacée sous verre.]
+  const { opacity, ...capsuleStyle } = StyleSheet.flatten(style as StyleProp<ViewStyle>) ?? {};
+  const dimmed = typeof opacity === "number" && opacity > 0 && opacity < 1;
   return (
-    <Pressable {...rest} style={[style as object, styles.buttonGlass, tint !== undefined ? { backgroundColor: `${tint}${BAR_GLASS_VEIL_TINT_ALPHA}` } : null]}>
+    <Pressable
+      {...rest}
+      style={[dimmed ? capsuleStyle : (style as object), styles.buttonGlass, tint !== undefined ? { backgroundColor: `${tint}${BAR_GLASS_VEIL_TINT_ALPHA}` } : null]}
+    >
       <GlassView
         glassEffectStyle="regular"
         isInteractive
@@ -199,7 +209,13 @@ function BarPressable({ glass, tint, style, children, ...rest }: PressableProps 
         style={styles.glassFill}
       />
       <View pointerEvents="none" style={styles.glassRim} />
-      {children}
+      {dimmed ? (
+        <View pointerEvents="none" style={[styles.glassContent, { opacity }]}>
+          {children}
+        </View>
+      ) : (
+        children
+      )}
     </Pressable>
   );
 }
@@ -758,6 +774,16 @@ const styles = StyleSheet.create({
     left: 0,
     right: 0,
     borderRadius: BAR_BUTTON_HEIGHT / 2,
+  },
+  // Contenu d'un bouton atténué (désactivé), sur toute la capsule : seul le contenu porte l'atténuation, pas le verre.
+  glassContent: {
+    position: "absolute",
+    top: 0,
+    bottom: 0,
+    left: 0,
+    right: 0,
+    alignItems: "center",
+    justifyContent: "center",
   },
   // Liseré blanc fin, au-dessus du verre.
   glassRim: {
