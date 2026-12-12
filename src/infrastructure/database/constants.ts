@@ -258,7 +258,11 @@ export const DATABASE_NAME = "kodjo.db";
  * **Programmes, lot 4 (version 52, `migration052`, 12/12/2026)** : colonne `programs.plan_view` (vue du plan mémorisée, D-672).
  * 001..051 inchangées.
  */
-export const DATABASE_VERSION = 52;
+/**
+ * **Programmes, structure (version 53, `migration053`, 12/12/2026)** : date du premier repos F dans le réglage de chaque version
+ * (D-690), valeur par défaut pour les programmes existants. 001..052 inchangées.
+ */
+export const DATABASE_VERSION = 53;
 export const LOCAL_USER_SINGLETON_KEY = 1;
 /** Même patron que `LOCAL_USER_SINGLETON_KEY` — le Profil reste un agrégat singleton unique (`migration007`, plan §3.2). */
 export const LOCAL_PROFILE_SINGLETON_KEY = 1;

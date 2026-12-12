@@ -1,7 +1,7 @@
 import { dayNumber, fromDayNumber, isoWeekdayOf } from "@/domain/planning/dayNumber";
 import type { LocalDate } from "@/domain/planning/Routine";
 
-import type { CalendarSetting, CalendarVersion, RestMode } from "./ProgramStructure";
+import type { CalendarSetting, CalendarVersion, RestMode, RestSetting } from "./ProgramStructure";
 
 /**
  * Calendrier d'un programme (lot 1, 11/12/2026 ; plan directeur PR #475, T1 ; calendrier
@@ -64,13 +64,26 @@ function emptyWalk(): Walk {
   return { active: 0, consumed: new Map(), lastActivePhase: null };
 }
 
-/** Jour de repos selon le réglage et l'ancrage d'une version (calendrier § 2). */
+/** D-690 : date du premier repos par défaut, fin du premier intervalle compté depuis le début S : S + c − r (D-669 A02). */
+export function defaultFirstRest(rest: Pick<RestSetting, "durationDays" | "cadenceDays">, start: LocalDate): LocalDate {
+  return fromDayNumber(dayNumber(start) + rest.cadenceDays - rest.durationDays);
+}
+
+/** Premier repos F d'un réglage (jour) : la date choisie, ou la valeur par défaut depuis l'ancrage de la version. */
+function firstRestDay(rest: RestSetting, anchor: number): number {
+  return rest.firstDate === undefined ? anchor + rest.cadenceDays - rest.durationDays : dayNumber(rest.firstDate);
+}
+
+/**
+ * Jour de repos (calendrier § 2, D-690) : le k-ième repos (k ≥ 0) occupe F + k·c à F + k·c + r − 1 ; seuls ceux qui commencent au
+ * plus tard à la date du dernier repos. `anchor` ne sert qu'à la valeur par défaut de F (réglage sans date choisie).
+ */
 export function isRestDay(setting: CalendarSetting, anchor: number, day: number): boolean {
   const rest = setting.rest;
   if (rest === null) return false;
-  const offset = day - anchor;
-  if (offset < 0) return false;
-  return offset % rest.cadenceDays >= rest.cadenceDays - rest.durationDays;
+  const offset = day - firstRestDay(rest, anchor);
+  if (offset < 0 || offset % rest.cadenceDays >= rest.durationDays) return false;
+  return rest.lastDate === undefined || day - (offset % rest.cadenceDays) <= dayNumber(rest.lastDate);
 }
 
 /**
@@ -213,12 +226,27 @@ export function prescribedDaysForEnd(setting: CalendarSetting, anchorDate: Local
 }
 
 /**
- * D-673 (Hermann, 11/12/2026) : nouveau début. Fin fixe : la durée est la variable, la fin ne bouge pas (le début ne change
- * jamais automatiquement : c'est l'utilisateur qui le change ici). Sans fin fixe : la durée est conservée et la fin suit.
+ * D-690 : repos d'un nouveau début. Les repos restent calés sur F (date conservée, posée depuis l'ancien début si elle n'avait pas été
+ * choisie) ; si le nouveau début tombe après F, la série garde son rythme et F devient le premier repos de la série qui commence au
+ * plus tôt au nouveau début. La date du dernier repos ne bouge jamais.
  */
-export function settingForNewStart(setting: CalendarSetting, newStart: LocalDate, currentEnd: LocalDate, endFixed: boolean): CalendarSetting {
-  if (!endFixed) return setting;
-  return { ...setting, prescribedDays: prescribedDaysForEnd(setting, newStart, currentEnd) };
+export function restForNewStart(rest: RestSetting, previousStart: LocalDate, newStart: LocalDate): RestSetting {
+  const first = rest.firstDate === undefined ? dayNumber(defaultFirstRest(rest, previousStart)) : dayNumber(rest.firstDate);
+  const start = dayNumber(newStart);
+  const shifted = first >= start ? first : first + Math.ceil((start - first) / rest.cadenceDays) * rest.cadenceDays;
+  return { ...rest, firstDate: fromDayNumber(shifted) };
+}
+
+/**
+ * D-673 (Hermann, 11/12/2026) : nouveau début. Fin fixe : la durée est la variable, la fin ne bouge pas (le début ne change
+ * jamais automatiquement : c'est l'utilisateur qui le change ici). Sans fin fixe : la durée est conservée et la fin suit. D-690 : les
+ * repos ne suivent pas le début (`restForNewStart`) ; `previousStart` absent : repos inchangés (réglage déjà calé sur F).
+ */
+export function settingForNewStart(setting: CalendarSetting, newStart: LocalDate, currentEnd: LocalDate, endFixed: boolean, previousStart?: LocalDate): CalendarSetting {
+  const rest = setting.rest === null || previousStart === undefined ? setting.rest : restForNewStart(setting.rest, previousStart, newStart);
+  const moved = rest === setting.rest ? setting : { ...setting, rest };
+  if (!endFixed) return moved;
+  return { ...moved, prescribedDays: prescribedDaysForEnd(moved, newStart, currentEnd) };
 }
 
 /** Nouvelle fin choisie : la durée est recalculée depuis l'ancrage (fin fixe ou non, D-673). */

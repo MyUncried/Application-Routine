@@ -1,7 +1,7 @@
 import { dayNumber, fromDayNumber, isoWeekdayOf } from "@/domain/planning/dayNumber";
 import type { LocalDate } from "@/domain/planning/Routine";
 
-import type { ProgramCalendar } from "./programCalendar";
+import { defaultFirstRest, type ProgramCalendar } from "./programCalendar";
 import { validateCalendarSetting, type CalendarSetting, type CalendarSettingIssue, type PeriodMode, type PhaseSetting, type RestMode, type RestSetting } from "./ProgramStructure";
 
 /**
@@ -177,4 +177,18 @@ export function changePeriodMode(setting: CalendarSetting, mode: PeriodMode, has
  */
 export function setRest(setting: CalendarSetting, rest: RestSetting | null, mode: RestMode, endFixed: boolean): MutationResult {
   return checked({ ...setting, rest, restMode: mode }, endFixed);
+}
+
+/**
+ * D-690 : date du premier repos d'un repos modifié dans le sélecteur de structure. Repos activé (ou sans date) : F par défaut,
+ * S + c − r. Durée ou récurrence changée alors que F vaut encore la valeur par défaut : F suit la nouvelle valeur par défaut ; une date
+ * choisie ne bouge plus. [Choix C1 du lot D-690, à présenter à Hermann.]
+ */
+export function restWithFirstDate(previous: RestSetting | null, next: RestSetting, start: LocalDate): RestSetting {
+  if (next.firstDate === undefined) return { ...next, firstDate: defaultFirstRest(next, start) };
+  if (previous === null) return next;
+  const previousFirst = previous.firstDate ?? defaultFirstRest(previous, start);
+  const changed = previous.durationDays !== next.durationDays || previous.cadenceDays !== next.cadenceDays;
+  if (changed && next.firstDate === previousFirst && previousFirst === defaultFirstRest(previous, start)) return { ...next, firstDate: defaultFirstRest(next, start) };
+  return next;
 }

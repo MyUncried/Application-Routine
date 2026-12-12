@@ -14,10 +14,23 @@ export type PeriodMode = "ROLLING" | "CALENDAR";
 /** Repos intégré (fin inchangée, il consomme la durée) ou inséré (jours d'entraînement préservés, fin reportée) — D-633. */
 export type RestMode = "INTEGRATED" | "INSERTED";
 
-/** Repos périodique : `durationDays` jours tous les `cadenceDays` jours, comptés depuis le début (calendrier § 2). */
+/**
+ * Repos périodique : `durationDays` jours tous les `cadenceDays` jours (calendrier § 2). D-690 (12/12/2026) : calé sur la date du
+ * premier repos F (`firstDate`), non plus sur le début ; le k-ième repos (k ≥ 0) occupe F + k·c à F + k·c + r − 1. Série arrêtée,
+ * si `lastDate` est posée, aux repos qui commencent au plus tard ce jour-là. [Avant : comptés depuis le début — remplacé.]
+ */
 export type RestSetting = {
   readonly durationDays: number;
   readonly cadenceDays: number;
+  /**
+   * Date du premier repos F (D-690), choisie par l'utilisateur ; par défaut S + c − r (`defaultFirstRest`). Absente : valeur par
+   * défaut calculée depuis l'ancrage de la version (réglages antérieurs à la migration 053, tests du lot 1).
+   */
+  readonly firstDate?: LocalDate;
+  /** Date du dernier repos (D-690), facultative et ferme ; absente : « Fin du programme ». */
+  readonly lastDate?: LocalDate;
+  /** Unité d'origine de la durée du repos, « jours | semaines » (D-690, sélecteur de structure). Absente : jours. */
+  readonly durationUnit?: "DAY" | "WEEK";
   /**
    * Unité d'origine de la périodicité (plan directeur, migration du lot 1 : « repos (durée, cadence, unité d'origine, …) ») :
    * « tous les X jours » ou « toutes les N semaines » (D-633). Absent : jours. Lot 3.
@@ -89,12 +102,16 @@ export function validateCalendarSetting(setting: CalendarSetting, endFixed: bool
     if (!Number.isInteger(rest.durationDays) || !Number.isInteger(rest.cadenceDays) || rest.durationDays < 1 || rest.durationDays >= rest.cadenceDays) issues.push("REST_INVALID");
     if (setting.restMode === "INSERTED" && setting.periodMode === "CALENDAR" && rest.durationDays % 7 !== 0) issues.push("REST_INSERTED_CALENDAR_NOT_WEEKS");
     if (setting.restMode === "INSERTED" && endFixed) issues.push("REST_INSERTED_WITH_FIXED_END");
+    if ((rest.firstDate !== undefined && !LOCAL_DATE.test(rest.firstDate)) || (rest.lastDate !== undefined && !LOCAL_DATE.test(rest.lastDate))) issues.push("REST_INVALID");
+    if (rest.durationUnit === "WEEK" && rest.durationDays % 7 !== 0) issues.push("REST_INVALID");
   }
   if (setting.phases.length === 1) issues.push("PHASES_SINGLE");
   if (setting.phases.some((phase) => !Number.isInteger(phase.periods) || phase.periods < 1 || !Number.isInteger(phase.adjustDays))) issues.push("PHASE_PERIODS_INVALID");
   if (new Set(setting.phases.map((phase) => phase.id)).size !== setting.phases.length) issues.push("PHASE_ID_DUPLICATE");
   return issues;
 }
+
+const LOCAL_DATE = /^\d{4}-\d{2}-\d{2}$/;
 
 /** Sérialisation de la colonne `program_calendar_versions.setting_json`. */
 export function serializeCalendarSetting(setting: CalendarSetting): string {
@@ -117,6 +134,9 @@ export function parseCalendarSetting(value: string): CalendarSetting {
             durationDays: Number(rest.durationDays),
             cadenceDays: Number(rest.cadenceDays),
             ...(rest.cadenceUnit === "WEEK" ? { cadenceUnit: "WEEK" as const } : {}),
+            ...(rest.durationUnit === "WEEK" ? { durationUnit: "WEEK" as const } : {}),
+            ...(typeof rest.firstDate === "string" ? { firstDate: rest.firstDate } : {}),
+            ...(typeof rest.lastDate === "string" ? { lastDate: rest.lastDate } : {}),
           },
     restMode: raw.restMode === "INSERTED" ? "INSERTED" : "INTEGRATED",
     phases: phases.map((item: unknown) => {

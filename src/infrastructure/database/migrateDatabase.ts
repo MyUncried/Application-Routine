@@ -53,6 +53,7 @@ import { applyMigration049 } from "./migrations/migration049";
 import { applyMigration050 } from "./migrations/migration050";
 import { applyMigration051 } from "./migrations/migration051";
 import { applyMigration052 } from "./migrations/migration052";
+import { applyMigration053 } from "./migrations/migration053";
 import { backupDatabase } from "./backupDatabase";
 import { repairOrphanRows, SESSION_TREE_TABLES } from "./repairOrphanRows";
 
@@ -508,6 +509,12 @@ export async function migrateDatabase(
     if (pending(51)) {
       await applyMigration052(transaction);
       version = 52;
+    }
+
+    // Programmes, structure (12/12/2026) : date du premier repos F dans chaque version (D-690). Un échec laisse `user_version` à 52.
+    if (pending(52)) {
+      await applyMigration053(transaction);
+      version = 53;
     }
 
     if (version !== targetVersion) {
