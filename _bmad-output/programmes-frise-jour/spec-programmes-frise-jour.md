@@ -105,6 +105,15 @@ Sources : Figma `G6RY5Ebhgwb4AHIOYDwwvg`, page Prototype MVP, **PROG 19b « Prog
 - Correction au passage : le titre suivait encore l'ancienne plage après « ‹ » lorsque la plage revenait à une semaine déjà vue ; il est réinitialisé à chaque nouvelle plage.
 - Synchronisation : D (comportement du geste, sans règle métier) ; aucun document à modifier.
 
+## Recette du 13/12/2026 — clé React en double `phase-1`
+
+- Constat de Hermann (13/12/2026, après un rechargement, à l'ouverture d'un programme) : « Encountered two children with the same key, `phase-1` ».
+- Cause (démontrée par test) : une phase peut avoir plusieurs cadres dans la frise au jour quand des jours hors programme coupent sa bande — calendrier à plusieurs versions du réglage (début déplacé après coup, ou prolongation après la fin). Exemple reproduit : phase unique `phase-1`, début repoussé de 10 jours avec effet au 5ᵉ jour → cadres aux jours 0–4 et 10–37. Les cadres étaient indexés par l'identité de la phase : deux cadres, même clé. Le défilement continu (tableau sur tout le programme) rend le cas plus fréquent ; il existait déjà dans une plage de 6 semaines.
+- Correction : clé par cadre (`phase@premier jour`) dans `DayPhaseFrames`. Aucun changement du calendrier ni des données.
+- Sans lien : routines partageant des séances avec un autre programme (aucune liste indexée par séance dans l'écran du programme).
+- Test : `dayStrip.frise-jour.test.tsx` « phase en plusieurs cadres » (échoue sans la correction, passe avec).
+- Synchronisation : D (technique). Observation non arbitrée, non traitée : l'affichage de jours hors programme au milieu d'une phase après un début déplacé relève du calendrier (versions), pas de cette correction.
+
 ## À CLARIFIER
 
 Aucun.

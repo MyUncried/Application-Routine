@@ -1,5 +1,5 @@
 import { render, screen } from "@testing-library/react-native";
-import { describe, expect, it } from "@jest/globals";
+import { describe, expect, it, jest } from "@jest/globals";
 import { StyleSheet } from "react-native";
 import { GestureHandlerRootView } from "react-native-gesture-handler";
 
@@ -243,5 +243,54 @@ describe("défilement : semaines franchies (Hermann, 13/12/2026)", () => {
     expect(ticks.at(-1)).toEqual([6, false]);
     tracker.move(0);
     expect(ticks.slice(-6).map(([index]) => index)).toEqual([5, 4, 3, 2, 1, 0]);
+  });
+});
+
+describe("phase en plusieurs cadres (recette du 13/12/2026)", () => {
+  it("début déplacé après coup : jours hors programme au milieu de la phase unique ; deux cadres, sans clé React en double", () => {
+    const sole = setting({ prescribedDays: 28, phases: [{ id: "phase-1", periods: 4, adjustDays: 0 }] });
+    const versions: CalendarVersion[] = [
+      { effectiveFrom: START, anchorDate: START, setting: sole },
+      { effectiveFrom: addDays(START, 5), anchorDate: addDays(START, 10), setting: sole },
+    ];
+    const m = buildProgramPlan({
+      calendar: computeProgramCalendar(versions),
+      versions,
+      today: addDays(START, 12),
+      routines: [],
+      occurrences: [],
+      deletedOccurrences: [],
+      executions: [],
+      projections: new Map(),
+      isPlannable: () => true,
+      now: new Date(2026, 8, 27, 9).getTime(),
+      displayName: (routine) => routine.name,
+    });
+    expect(frames(m)).toEqual([
+      ["phase-1", 0, 5],
+      ["phase-1", 10, 28],
+    ]);
+    const errors = jest.spyOn(console, "error").mockImplementation(() => undefined);
+    render(
+      <GestureHandlerRootView>
+        <ProgramPlan
+          model={m}
+          window={{ view: "DAY", first: START }}
+          canPrevious={false}
+          canNext={false}
+          onShift={() => {}}
+          onChangeView={() => {}}
+          phaseNames={new Map()}
+          selectedRoutineId={null}
+          onSelectRoutine={() => {}}
+          selectedDay={null}
+          onSelectDay={() => {}}
+          dayPhases={{ items: [{ id: "phase-1", name: "Tester", storedName: "", durationText: "4 semaines", time: "CURRENT" }], selectedId: "phase-1", onSelect: () => {}, onAddFirst: () => {}, addAvailable: true }}
+        />
+      </GestureHandlerRootView>,
+    );
+    expect(screen.getAllByTestId("program-phases-sole")).toHaveLength(2);
+    expect(errors.mock.calls.filter((call) => String(call[0]).includes("same key"))).toEqual([]);
+    errors.mockRestore();
   });
 });

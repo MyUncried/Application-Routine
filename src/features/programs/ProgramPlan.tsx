@@ -469,11 +469,14 @@ function DayPhaseFrames({
             {text}
           </Pressable>
         );
-        if (!sole) return <Fragment key={frame.phaseId}>{select}</Fragment>;
+        // Une phase peut avoir plusieurs cadres : jours hors programme au milieu (début déplacé ou prolongation après coup, nouvelle
+        // version du réglage). Clé par cadre (recette du 13/12/2026 : « Encountered two children with the same key, `phase-1` »).
+        const key = `${frame.phaseId}@${frame.firstIndex}`;
+        if (!sole) return <Fragment key={key}>{select}</Fragment>;
         // Phase unique (D-691) : même cadre, avec « + » à droite, gardé dans la vue.
         const plus = scrollX.interpolate({ ...rightEdgeTrack(box.left, box.width, view), extrapolate: "clamp" });
         return (
-          <View key={frame.phaseId} style={[styles.dayPhase, styles.dayPhaseSole, box, selected ? styles.dayPhaseSelected : null]} testID="program-phases-sole">
+          <View key={key} style={[styles.dayPhase, styles.dayPhaseSole, box, selected ? styles.dayPhaseSelected : null]} testID="program-phases-sole">
             {select}
             <Animated.View style={{ transform: [{ translateX: plus }] }}>
               <Pressable
