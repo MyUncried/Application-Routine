@@ -81,7 +81,7 @@ describe("Barre du clavier — liste des unités (recette du 11/12/2026, autres 
   it.each<["METRIC" | "IMPERIAL", string[]]>([
     ["METRIC", ["m", "km", "REPETITIONS", "DURATION"]],
     ["IMPERIAL", ["yd", "mi", "REPETITIONS", "DURATION"]],
-  ])("système %s : appui court → 4 boutons de même taille, seuls ; chaque choix change l'unité et rétablit la barre", (system, keys) => {
+  ])("système %s : appui court → unités seules (cadre Distance + Répétitions + Durée) ; chaque choix change l'unité et rétablit la barre", (system, keys) => {
     for (const animated of [false, true]) {
       for (const key of keys) {
         const onPick = jest.fn();
@@ -91,8 +91,12 @@ describe("Barre du clavier — liste des unités (recette du 11/12/2026, autres 
         // Unité courante mise en évidence.
         expect(screen.getByTestId("keyboard-unit-choice-REPETITIONS").props.accessibilityState).toMatchObject({ selected: true });
         expect(screen.getByTestId(`keyboard-unit-choice-${keys[0]}`).props.accessibilityState).toMatchObject({ selected: false });
-        // Même taille : part égale de la largeur de la barre, zone de toucher d'au moins 44 de large.
-        for (const choice of keys) expect(StyleSheet.flatten(screen.getByTestId(`keyboard-unit-choice-${choice}`).props.style)).toMatchObject({ flexGrow: 1, flexBasis: 0, minWidth: 44 });
+        // Répétitions et Durée : part égale de la largeur de la barre, zone de toucher d'au moins 44 de large. [Quatre boutons égaux —
+        // remplacé le 12/12/2026 (Figma 14479:25882) : les deux unités de distance sont dans le cadre « Distance », large de deux
+        // emplacements et de leur écart, en deux cadres égaux — voir KeyboardAccessoryBar.distance1212.test.tsx.]
+        for (const choice of keys.slice(2)) expect(StyleSheet.flatten(screen.getByTestId(`keyboard-unit-choice-${choice}`).props.style)).toMatchObject({ flexGrow: 1, flexBasis: 0, minWidth: 44 });
+        expect(StyleSheet.flatten(screen.getByTestId("keyboard-unit-distance").props.style)).toMatchObject({ flexGrow: 2, flexBasis: 6 });
+        for (const choice of keys.slice(0, 2)) expect(StyleSheet.flatten(screen.getByTestId(`keyboard-unit-choice-${choice}`).props.style)).toMatchObject({ flexGrow: 1, flexBasis: 0 });
         fireEvent.press(screen.getByTestId(`keyboard-unit-choice-${key}`));
         expect(onPick).toHaveBeenCalledTimes(1);
         expect(onPick).toHaveBeenCalledWith(key);

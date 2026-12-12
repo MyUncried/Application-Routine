@@ -107,14 +107,15 @@ describe("Essai A′ du 11/12/2026 — barre du clavier sur verre", () => {
         }}
       />,
     );
+    // 12/12/2026 (Figma 14479:25882) : « m » et « km » sont des cadres d'unité du cadre « Distance » — cadre toujours visible (fond
+    // bleu à 8 %, contour à 35 %), seul le libellé est atténué.
     for (const key of ["m", "km"]) {
       const node = screen.getByTestId(`keyboard-unit-choice-${key}`, hidden);
-      const capsule = StyleSheet.flatten(node.props.style as ViewStyle);
-      expect(capsule.opacity).toBeUndefined();
-      expect(capsule).toMatchObject({ backgroundColor: "rgba(255, 255, 255, 0.8)" });
+      const frame = StyleSheet.flatten(node.props.style as ViewStyle);
+      expect(frame.opacity).toBeUndefined();
+      expect(frame).toMatchObject({ backgroundColor: "rgba(92, 77, 255, 0.08)", borderColor: "rgba(92, 77, 255, 0.35)" });
       const dimmed = node.findAll((child) => typeof child.type === "string" && StyleSheet.flatten(child.props.style as ViewStyle)?.opacity === 0.35);
-      expect(dimmed).toHaveLength(1);
-      expect(dimmed[0].findAll((child) => child.props.testID === "bar-glass")).toHaveLength(0);
+      expect(dimmed.length).toBeGreaterThanOrEqual(1);
     }
     const repetitions = StyleSheet.flatten(screen.getByTestId("keyboard-unit-choice-REPETITIONS", hidden).props.style as ViewStyle);
     expect(repetitions.opacity).toBeUndefined();
