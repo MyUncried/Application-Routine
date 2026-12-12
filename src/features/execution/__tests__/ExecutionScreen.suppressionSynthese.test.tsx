@@ -225,11 +225,12 @@ describe("D-683 — suppression d'une exécution depuis la synthèse", () => {
     expect(await ctx.traces()).toEqual({ executions: 0, results: 0, links: 0, pain: 0 });
     expect(await ctx.repository.listForAgenda()).toEqual([]);
     expect(ctx.finalizeExecution).not.toHaveBeenCalled();
-    expect(ctx.service.current()).toBeNull();
     // Séance lancée depuis l'Agenda (occurrence) : retour à l'Agenda.
     expect(mockBack).toHaveBeenCalledTimes(1);
     expect(mockDismissTo).not.toHaveBeenCalled();
     view.unmount();
+    // Recette du 12/12/2026 : l'Exécution est libérée au démontage de l'écran.
+    expect(ctx.service.current()).toBeNull();
   });
 
   // Recette du 11/12/2026 (r1112-synthese-suppression KO, Hermann : « Après Supprimer, un écran blanc avec retour et le nom de la séance
@@ -251,8 +252,14 @@ describe("D-683 — suppression d'une exécution depuis la synthèse", () => {
     expect(shownAtBack).toEqual(["synthèse"]);
     expect(mockBack).toHaveBeenCalledTimes(1);
     expect(mockDismissTo).not.toHaveBeenCalled();
-    expect(ctx.service.current()).toBeNull();
+    // Recette du 12/12/2026 (v2 KO, écran blanc avec Retour et nom de la séance pendant la fermeture) : après le retour, tant que
+    // l'écran est monté (fermeture de la modale), la synthèse reste affichée — jamais le cadre d'attente de l'écran d'exécution.
+    await settle();
+    expect(screen.getByTestId("end-session-COMPLETED")).toBeTruthy();
+    expect(screen.queryByTestId("execution-screen")).toBeNull();
+    expect(screen.queryByTestId("execution-back")).toBeNull();
     view.unmount();
+    expect(ctx.service.current()).toBeNull();
   });
 
   it("Annuler : écran intact, ressenti gardé, rien de supprimé ; Enregistrer fonctionne ensuite", async () => {
