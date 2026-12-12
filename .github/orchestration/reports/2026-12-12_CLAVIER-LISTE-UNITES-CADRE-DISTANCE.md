@@ -107,3 +107,28 @@ Classe B : registre, chapitre 07.
 ## Commit final et état Git
 
 Commit de livraison unique (code, tests, documentation et ce rapport) sur `claude/awesome-brahmagupta-y0ytfs`, poussé sur `origin`, puis fusionné dans `claude/essai-clavier-verre-programmes`. Le hash et l'état final sont communiqués dans la réponse de clôture : un rapport ne peut pas contenir le hash du commit qui le contient.
+
+---
+
+## Reprise — proportions (12/12/2026)
+
+**Retour de Hermann (classe B)** : « En terme de proportion, Répétition et Durée doivent prendre la place d'un bouton chacun, Distance doit prendre la place de deux boutons. Tu as mal proportionné les boutons ».
+
+**Départ** : `c1874b87e`.
+
+**Constat** : la livraison précédente reposait uniquement sur des parts flexibles. Le calcul théorique donne le bon rapport, mais je ne peux pas mesurer le rendu sur l'appareil ; l'écart que voit Hermann n'est donc pas expliqué avec certitude. Un écart connu existe : Yoga ne descend pas une base flexible sous le rembourrage d'un élément. Les boutons « Répétitions » et « Durée » ont un rembourrage horizontal de 2 × 2 pt, le cadre « Distance » une base de 6 pt ; cela ne fait que quelques points d'écart.
+
+**Modification** (`KeyboardAccessoryBar.tsx`, bloc `unitList`) : les largeurs ne dépendent plus d'une répartition flexible. Elles sont posées à partir de la largeur mesurée de la barre, sur la grille des quatre emplacements de la barre habituelle (`keyboardBarSlotWidth`) :
+- « Répétitions » et « Durée » : chacun dans un emplacement `keyboard-unit-cell-*` de la largeur d'un emplacement ; le bouton le remplit ;
+- cadre « Distance » : 2 emplacements + 1 écart ;
+- avant la première mesure de la barre : retour aux parts flexibles équivalentes.
+
+**Tests** :
+- `tsc` OK ; ESLint OK.
+- `KeyboardAccessoryBar*` : **25/25 PASS**. Nouveau test : pour une barre de 390, 402 ou 430 pt, « Répétitions » et « Durée » font un emplacement chacun, « Distance » fait 2 emplacements + 1 écart, et l'ensemble occupe exactement les quatre emplacements.
+- `ExecutionParametersSheet*` : 495 PASS, 2 FAIL préexistants (`ExecutionParametersSheet.test` PRE4-3.8/AC7 et « barre : À l'échec… », D-434).
+- Formats, durée en place, Composition : 60/60 PASS. Un échec isolé lors d'un premier passage était le test « For time » instable déjà connu ; il est passé lors de deux nouvelles exécutions.
+
+**Documentation** : registre D-684 (4) annoté.
+
+**À vérifier sur iPhone** : proportions 1 / 1 / 2, alignement avec la grille de la barre habituelle.

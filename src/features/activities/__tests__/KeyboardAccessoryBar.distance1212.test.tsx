@@ -2,7 +2,7 @@ import { describe, expect, it, jest } from "@jest/globals";
 import { fireEvent, render, screen } from "@testing-library/react-native";
 import { StyleSheet, Text, type ViewStyle } from "react-native";
 
-import { KeyboardAccessoryBar } from "@/features/activities/KeyboardAccessoryBar";
+import { KeyboardAccessoryBar, keyboardBarSlotWidth } from "@/features/activities/KeyboardAccessoryBar";
 
 /**
  * Demande de Hermann du 12/12/2026 — Figma 14479:25882 (« Distance : clavier numérique, liste des unités », cadre « Cadre — Distance ») :
@@ -119,13 +119,15 @@ describe("Barre du clavier — cadre « Distance » de la liste des unités (Fig
     const list = flat("keyboard-unit-list");
     const frame = flat("keyboard-unit-distance");
     const slot = flat("keyboard-unit-choice-REPETITIONS");
+    const cell = flat("keyboard-unit-cell-REPETITIONS");
     const gap = list.gap as number;
     expect(gap).toBeGreaterThan(0);
-    // Largeur de la barre W ; 3 éléments, 2 écarts. Boutons : base 0, croissance 1 ; cadre : base = 1 écart, croissance 2.
+    // Avant la mesure de la barre : parts flexibles. 3 éléments, 2 écarts ; Répétitions et Durée : base 0, croissance 1 ; cadre :
+    // base = 1 écart, croissance 2.
     for (const width of [354, 370, 390]) {
-      const free = width - 2 * gap - (frame.flexBasis as number) - (slot.flexBasis as number) * 2;
-      const per = free / ((frame.flexGrow as number) + 2 * (slot.flexGrow as number));
-      const slotWidth = (slot.flexBasis as number) + per;
+      const free = width - 2 * gap - (frame.flexBasis as number) - (cell.flexBasis as number) * 2;
+      const per = free / ((frame.flexGrow as number) + 2 * (cell.flexGrow as number));
+      const slotWidth = (cell.flexBasis as number) + per;
       const frameWidth = (frame.flexBasis as number) + per * (frame.flexGrow as number);
       expect(frameWidth).toBeCloseTo(2 * slotWidth + gap, 6);
     }
@@ -136,6 +138,22 @@ describe("Barre du clavier — cadre « Distance » de la liste des unités (Fig
     expect(flat("keyboard-unit-distance-label")).toHaveProperty("fontSize");
     const height = (slot.minHeight as number) - 2 * 4;
     for (const unit of ["m", "km"]) expect(flat(`keyboard-unit-choice-${unit}`)).toMatchObject({ flexGrow: 1, flexBasis: 0, borderRadius: height / 2 });
+  });
+
+  it("Hermann, 12/12/2026 (« Répétition et Durée doivent prendre la place d'un bouton chacun, Distance doit prendre la place de deux boutons ») : largeurs posées sur la grille des quatre emplacements de la barre", () => {
+    render(bar(menu("METRIC", "m", () => undefined)));
+    for (const barWidth of [390, 402, 430]) {
+      fireEvent(screen.getByTestId("execution-sheet-keyboard-bar", { includeHiddenElements: true }), "layout", { nativeEvent: { layout: { width: barWidth, height: 52 } } });
+      const slot = keyboardBarSlotWidth(barWidth);
+      const gap = flat("keyboard-unit-list").gap as number;
+      expect(flat("keyboard-unit-cell-REPETITIONS")).toMatchObject({ width: slot, flexGrow: 0, flexShrink: 0 });
+      expect(flat("keyboard-unit-cell-DURATION")).toMatchObject({ width: slot, flexGrow: 0, flexShrink: 0 });
+      expect(flat("keyboard-unit-distance")).toMatchObject({ width: 2 * slot + gap, flexGrow: 0, flexShrink: 0 });
+      // Les trois remplissent exactement la ligne des quatre emplacements de la barre habituelle.
+      expect(2 * slot + gap + 2 * slot + 2 * gap).toBeCloseTo(4 * slot + 3 * gap, 6);
+      // Répétitions et Durée : le bouton remplit son emplacement.
+      expect(flat("keyboard-unit-choice-REPETITIONS")).toMatchObject({ flexGrow: 1, flexBasis: 0 });
+    }
   });
 
   it("appui sur le libellé « Distance » : rien ne se passe (liste ouverte, aucun choix)", () => {
