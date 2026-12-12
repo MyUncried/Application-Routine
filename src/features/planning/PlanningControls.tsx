@@ -1,5 +1,5 @@
 import { DatePicker, Host } from "@expo/ui/swift-ui";
-import { datePickerStyle, tint } from "@expo/ui/swift-ui/modifiers";
+import { clipped, datePickerStyle, dynamicTypeSize, frame, tint } from "@expo/ui/swift-ui/modifiers";
 import { Platform, Pressable, StyleSheet, Text, View } from "react-native";
 
 import { formatLocalDate, occurrenceInstant, type LocalDate } from "@/domain/planning/Routine";
@@ -14,6 +14,7 @@ import { colors, spacing, type } from "@/shared/ui/tokens";
 
 /** Calendrier natif de « Début le » et de « jusqu'au » (recette du 18/11/2026, k8). */
 const CALENDAR_MODIFIERS = [datePickerStyle("graphical"), tint(colors.primary)];
+const COMPACT_CALENDAR_MODIFIERS = [...CALENDAR_MODIFIERS, dynamicTypeSize("small")];
 /** Largeur du calendrier graphique d'iOS dans son panneau. */
 export const DATE_PANEL_WIDTH = 360;
 
@@ -47,6 +48,9 @@ export function DateCalendar({
   minimum,
   maximum,
   onChange,
+  width,
+  height,
+  compact = false,
   testID = "planning-date-panel",
 }: {
   readonly value: LocalDate;
@@ -55,6 +59,26 @@ export function DateCalendar({
   /** PROG-CAT-01 : fin du programme ; absent : aucune borne haute. */
   readonly maximum?: LocalDate;
   readonly onChange: (value: LocalDate) => void;
+  /**
+   * Largeur imposée au calendrier natif ; seule sa hauteur suit alors son contenu. Absente : taille entièrement naturelle (rendu
+   * inchangé). Recette du 12/12/2026 (vidéo 11-59, carte de la période du programme, calendrier en tiroir) : sans largeur imposée,
+   * le calendrier monté sous le tiroir se donnait une hauteur trop grande (rangées des semaines étirées, ~83 px au lieu de ~57 px sur la
+   * capture), corrigée seulement au passage par le sélecteur d'applications.
+   */
+  readonly width?: number;
+  /**
+   * Hauteur imposée (avec `width`) : le calendrier natif répartit ses rangées dans cette hauteur. Recette du 12/12/2026 (vidéo
+   * 12-18, carte de la période du programme) : la hauteur que le calendrier se donne n'est pas stable d'une ouverture à l'autre —
+   * à la première, place d'une sixième semaine vide sous un mois de cinq ; à la deuxième, hauteur bien plus grande et rangées étirées
+   * (≈ 90 px au lieu de ≈ 60 sur la capture). Absente : hauteur suivant le contenu.
+   */
+  readonly height?: number;
+  /**
+   * Texte du calendrier réduit d'un cran sous la taille standard (`dynamicTypeSize("small")` : mois, jours de la semaine et numéros
+   * ensemble — le calendrier natif ne règle pas un seul de ses textes). Recette du 12/12/2026 (Hermann : « Décembre 2026 est écrit plus
+   * gros que Début » ; « le numéro des jours du mois est trop gros par rapport à tout le reste »). Absent : taille du système.
+   */
+  readonly compact?: boolean;
   readonly testID?: string;
 }) {
   if (Platform.OS !== "ios") return null;
@@ -68,13 +92,26 @@ export function DateCalendar({
         : { start: occurrenceInstant(minimum, "00:00"), end: occurrenceInstant(maximum, "23:59") };
   return (
     <View style={controlStyles.calendar} testID={testID}>
-      <Host matchContents colorScheme="light">
+      <Host
+        matchContents={width === undefined ? true : height === undefined ? { vertical: true } : false}
+        colorScheme="light"
+        {...(width === undefined ? {} : { style: height === undefined ? { width } : { width, height } })}
+      >
         <DatePicker
           selection={occurrenceInstant(value, "12:00")}
           displayedComponents={["date"]}
           {...(range === undefined ? {} : { range })}
           onDateChange={(date) => onChange(formatLocalDate(date))}
-          modifiers={CALENDAR_MODIFIERS}
+          modifiers={
+            // Recette du 12/12/2026 (captures de 12 h 40 et 12 h 41) : la hauteur imposée au seul conteneur ne suffisait pas — le
+            // calendrier se dessinait plus haut que lui (mois collé à la barre du haut, dernière semaine coupée par celle du bas). Le
+            // cadre est donc imposé au calendrier lui-même, dans SwiftUI : il y répartit ses rangées.
+            width !== undefined && height !== undefined
+              ? [...(compact ? COMPACT_CALENDAR_MODIFIERS : CALENDAR_MODIFIERS), frame({ width, height }), clipped()]
+              : compact
+                ? COMPACT_CALENDAR_MODIFIERS
+                : CALENDAR_MODIFIERS
+          }
         />
       </Host>
     </View>

@@ -1,6 +1,6 @@
 import { useFocusEffect, useRouter } from "expo-router";
 import { useCallback, useContext, useEffect, useRef, useState, type ReactNode, type RefObject } from "react";
-import { Alert, Platform, Pressable, ScrollView, StyleSheet, Switch, Text, TextInput, View, type AlertButton } from "react-native";
+import { Alert, Platform, Pressable, ScrollView, StyleSheet, Switch, Text, TextInput, View, useWindowDimensions, type AlertButton } from "react-native";
 import { GestureHandlerRootView } from "react-native-gesture-handler";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
@@ -20,8 +20,8 @@ import { initialCalendarSetting, serializeCalendarSetting, type CalendarSetting,
 import { fillTemplate } from "@/features/activities/movementChoicePresentation";
 import { SwipeActionsRow } from "@/features/activities/SwipeActionsRow";
 import { JournalRoutineCard } from "@/features/planning/JournalRoutineCard";
-import { DateCalendar } from "@/features/planning/PlanningControls";
-import { PlanningWheelPopover, type PopoverAnchor } from "@/features/planning/PlanningWheelPopover";
+import { DATE_PANEL_WIDTH, DateCalendar } from "@/features/planning/PlanningControls";
+import { PlanningPopover, PlanningWheel, PlanningWheelPopover, type PopoverAnchor } from "@/features/planning/PlanningWheelPopover";
 import { CreateMenu } from "@/features/sessions/CreateMenu";
 import { DecisionDialog } from "@/features/sessions/DecisionDialog";
 import { NumberWheelPicker } from "@/features/sessions/NumberWheelPicker";
@@ -30,10 +30,11 @@ import { finalActionContentPadding } from "@/shared/ui/finalAction";
 import { FloatingCreateButton, type FloatingCreateAnchor } from "@/shared/ui/FloatingCreateButton";
 import { FLOATING_BOTTOM_GAP, FLOATING_BUTTON_SIZE } from "@/shared/ui/floatingCreatePosition";
 import { PrimaryActionButton, PrimaryActionZone, usePrimaryActionZone } from "@/shared/ui/PrimaryActionZone";
-import { FixedHeader, ScreenShell } from "@/shared/ui/ScreenShell";
+import { CONTEXT_BAND_FADE_HEIGHT, ScreenShell } from "@/shared/ui/ScreenShell";
+import { NativeSheetTop } from "@/shared/ui/SheetFixedTop";
 import { SwipeScrollLockContext } from "@/shared/ui/swipeScrollLock";
 import { switchNudge } from "@/shared/ui/switchNudge";
-import { colors, layout, spacing, switchOffColors, type } from "@/shared/ui/tokens";
+import { colors, dimensions, layout, spacing, switchOffColors, type } from "@/shared/ui/tokens";
 
 import {
   boundedEnd,
@@ -45,6 +46,7 @@ import {
   type PeriodDuration,
 } from "./programPeriod";
 import { OutsidePeriodDialog } from "./OutsidePeriodDialog";
+import { PeriodDrawer } from "./PeriodDrawer";
 import { PhaseCard, PhaseHeader, type PhaseItem, type PhaseTime } from "./ProgramPhases";
 import { planDuration, ProgramPlan } from "./ProgramPlan";
 import { buildProgramPlan, canShift, defaultPlanView, openingDay, shiftWindow, windowFor, type PlanWindow, type ProgramPlanModel } from "./programPlanModel";
@@ -66,7 +68,7 @@ import { requestProgramSheet, type AttachedRoutine } from "./programSheetRelay";
 import { useProgramService } from "./ProgramServiceContext";
 import type { ProgramService } from "./ProgramService";
 import { PainConsentDialog } from "./PainConsentSheet";
-import { FadeText, FadeView } from "@/shared/ui/Fade";
+import { FadeText } from "@/shared/ui/Fade";
 
 /**
  * Créer ou configurer un programme (CE-PROG-02 ; D-548, D-549, D-551 ; Figma « PROG — 13 » `12848:47314`) — modale iOS
@@ -99,6 +101,18 @@ const DEFAULT_DURATION: PeriodDuration = { unit: "DAY", count: DURATION_MIN };
 const tp = strings.programs.period;
 /** Roue de la durée, seconde colonne : 0 = jours, 1 = semaines (D-633). */
 const WHEEL_UNITS = [0, 1];
+/** Recette du 12/12/2026 : roue de la durée resserrée (trois lignes visibles environ) ; unités écrites en entier. */
+const WHEEL_HEIGHT = 132;
+const UNIT_WHEEL_WIDTH = 116;
+const CALENDAR_SIDE_INSET = 6;
+/**
+ * Recette du 12/12/2026 (vidéo 12-18) : hauteur imposée aux calendriers de la carte — mois, jours de la semaine et cinq semaines à
+ * l'espacement de la première ouverture (≈ 372 relevés avec la sixième semaine réservée, moins une rangée de ≈ 49). Un mois de six
+ * semaines y tient, rangées un peu resserrées. Valeur relevée sur la capture, à ajuster sur l'iPhone.
+ */
+const CALENDAR_HEIGHT = 324;
+/** Zone du calendrier : calendrier, puis 8 sous la dernière semaine (capture de 12 h 42 : pastille du jour collée à la barre). */
+const CALENDAR_ZONE_HEIGHT = CALENDAR_HEIGHT + 8;
 /**
  * Lot 3 (A-E1 : « en création, actif dès qu'il y a un nom ») : période par défaut d'un nouveau programme — à partir d'aujourd'hui,
  * 4 semaines. [Choix fait pendant le développement (C8), à confirmer : CE-PROG-02-C prévoit une période par défaut sans la
@@ -152,9 +166,17 @@ export function ProgramSheetScreen({ params }: { readonly params: Params }) {
     },
     [],
   );
-  // Lot 3 (D-673) : carte unique de la période, ouverte depuis la zone de contexte ; ligne dont le calendrier est affiché.
+  // Lot 3 (D-673) : carte unique de la période, ouverte depuis la zone de contexte ; ligne dont le calendrier (ou la roue) est
+  // affiché. Recette du 12/12/2026 : la carte est présentée en modale (voir `PlanningPopover` plus bas).
   const [cardOpen, setCardOpen] = useState(false);
   const [selectedRow, setSelectedRow] = useState<PeriodRow | null>(null);
+  /**
+   * Recette du 12/12/2026 (Hermann : « Aucun des paramètres modifiés dans la modale ne doivent changer le statut du bouton tant que la
+   * modale n'est pas fermée. Lorsqu'elle l'est le bouton peut changer de statut et réouvrir la modale fait apparaître les choix déjà
+   * validés, pas encore enregistrés ») : état d'« Enregistrer » relevé à l'ouverture de la modale de la période, affiché tant qu'elle est
+   * ouverte. Les choix s'appliquent au brouillon dès qu'ils sont faits (la modale rouverte les montre).
+   */
+  const [canSaveAtOpen, setCanSaveAtOpen] = useState(false);
   const [wheelUnit, setWheelUnit] = useState<DurationUnit>("WEEK");
   const [menuOpen, setMenuOpen] = useState(false);
   /**
@@ -188,15 +210,18 @@ export function ProgramSheetScreen({ params }: { readonly params: Params }) {
   const [floatingAnchor, setFloatingAnchor] = useState<FloatingCreateAnchor | null>(null);
   const actionZone = usePrimaryActionZone();
   const insets = useSafeAreaInsets();
-  const [countAnchor, setCountAnchor] = useState<PopoverAnchor | null>(null);
+  // Recette du 12/12/2026 : largeur imposée aux calendriers de la carte de la période (largeur intérieure du panneau de la modale).
+  const windowSize = useWindowDimensions();
+  // Recette du 12/12/2026 (capture de 12 h 08 : « à gauche et à droite les textes ne sont pas alignés : Début, Décembre, LUN. ») : le
+  // calendrier est rentré de 6 de chaque côté — ses marges internes (≈ 18 sous les jours de la semaine) rejoignent alors celles des
+  // lignes de la carte (16 + 8 du panneau). Valeur relevée sur la capture, à confirmer sur l'iPhone.
+  const calendarWidth = Math.min(DATE_PANEL_WIDTH, windowSize.width - layout.screenGutter * 2 - spacing[8] * 2) - CALENDAR_SIDE_INSET * 2;
   const [shortening, setShortening] = useState<Shortening | null>(null);
   // Recette du lot 2 (11/12/2026, B24, Hermann : « Il faut un message de confirmation ») : routine dont « Retirer » attend la
   // confirmation. [Glisser puis la coche, sans fenêtre — remplacé.]
   const [detachAsked, setDetachAsked] = useState<{ readonly id: string; readonly name: string } | null>(null);
   // Lot 2b (B09, B12, B15) : collisions créées par l'extension de la période, présentées à la coche.
   const [periodCollisions, setPeriodCollisions] = useState<{ readonly view: CollisionView; readonly adjustment: Shortening } | null>(null);
-  const countRef = useRef<View>(null);
-  const durationSummaryRef = useRef<View>(null);
   const [saving, setSaving] = useState(false);
   const [saveFailed, setSaveFailed] = useState(false);
   const [hint, setHint] = useState(false);
@@ -237,7 +262,8 @@ export function ProgramSheetScreen({ params }: { readonly params: Params }) {
   // D-633 : durée affichée en semaines si elle en est un nombre entier, sinon en jours.
   const duration = draftStart !== null && draftEnd !== null && setting !== null && setting.prescribedDays >= 1 ? durationOfDays(setting.prescribedDays) : DEFAULT_DURATION;
   // Recette du lot 2 (l2-raccourcir) : la question du raccourcissement s'ouvre à la fermeture du calendrier ou de la roue.
-  const pickerOpen = countAnchor !== null || (cardOpen && selectedRow !== null);
+  // Recette du 12/12/2026 : à la fermeture de la modale de la période.
+  const pickerOpen = cardOpen;
   useEffect(() => {
     if (stored === null || draftStart === null || draftEnd === null || routines.length === 0) return undefined;
     let cancelled = false;
@@ -665,32 +691,35 @@ export function ProgramSheetScreen({ params }: { readonly params: Params }) {
     if (draft.startDate === null || draft.endDate === null) setSetting(next);
     else setPeriod(draft.startDate, next);
   };
-  const openWheel = (anchor: RefObject<View | null>) => {
+  /** Roue de la durée, dans la carte (une durée suppose un début). */
+  const openWheel = () => {
     if (draft.startDate === null) return;
-    const unit: DurationUnit = duration.unit === "WEEK" ? "WEEK" : "DAY";
-    setWheelUnit(unit);
-    anchor.current?.measureInWindow((x, y, width, height) => setCountAnchor({ x, y, width, height }));
+    setWheelUnit(duration.unit === "WEEK" ? "WEEK" : "DAY");
+    setSelectedRow("DURATION");
   };
-  /** Bloc de la zone de contexte : ouvre la carte unique ; Durée ouvre aussitôt sa roue ; Début ou Fin, son calendrier. */
+  /**
+   * Bloc de la zone de contexte : ouvre la carte unique ; Durée ouvre aussitôt sa roue ; Début ou Fin, son calendrier.
+   * Recette du 12/12/2026 (Hermann : « Appuyer sur les dates de début et de fin, ou le nombre de semaine ouvre la même modale
+   * iOS, par dessus l'écran, fond grisé, cliquer en dehors la ferme ») : la carte s'ouvre en modale ; seul le fond grisé la
+   * ferme. [Carte dans la liste, refermée par un nouveau toucher du bloc ; Durée en roue séparée — remplacé.]
+   */
   const toggleCard = (row: PeriodRow) => {
-    if (row === "DURATION") {
-      setCardOpen(true);
-      setSelectedRow(null);
-      openWheel(durationSummaryRef);
-      return;
-    }
-    if (cardOpen && row === selectedRow) {
-      setCardOpen(false);
-      setSelectedRow(null);
-      return;
-    }
+    if (!cardOpen) setCanSaveAtOpen(canSave);
     setCardOpen(true);
+    if (row === "DURATION") {
+      setSelectedRow(null);
+      openWheel();
+      return;
+    }
     setSelectedRow(row);
   };
+  const closeCard = () => {
+    setCardOpen(false);
+    setSelectedRow(null);
+  };
   const selectRow = (row: PeriodRow) => {
-    if (row === "DURATION") {
-      setSelectedRow(null);
-      openWheel(countRef);
+    if (row === "DURATION" && selectedRow !== "DURATION") {
+      openWheel();
       return;
     }
     setSelectedRow((current) => (current === row ? null : row));
@@ -1005,7 +1034,7 @@ export function ProgramSheetScreen({ params }: { readonly params: Params }) {
       testID={testID}
     >
       <Text style={styles.periodRowLabel}>{label}</Text>
-      <View style={[styles.periodRowValue, selectedRow === key || (key === "DURATION" && countAnchor !== null) ? styles.periodRowValueSelected : null]}>
+      <View style={[styles.periodRowValue, selectedRow === key ? styles.periodRowValueSelected : null]}>
         <Text style={styles.periodRowValueText}>{value}</Text>
       </View>
     </Pressable>
@@ -1015,9 +1044,21 @@ export function ProgramSheetScreen({ params }: { readonly params: Params }) {
     <GestureHandlerRootView style={styles.gestureRoot}>
     <ScreenShell backgroundColor={colors.catalogueProgramsBackground}>
       {/* Lot 3 (D-633, CE-PROG-02-C) : plein écran au gabarit de la composition — en-tête fixe (croix, titre), pas de coche. */}
-      <FixedHeader title={title} onBack={() => router.back()} backAccessibilityLabel={t.cancel} closeIcon />
-      {/* Zone de contexte : nom, puis Début, Durée, Fin (libellé gris, valeur bleue) ; cadenas après une fin fixe (D-673). */}
-      <View style={styles.band} testID="program-context">
+      {/* Recette du 12/12/2026 (Hermann : « mettre la zone de contexte au bon format standard (courbure, sous le bouton d'action,
+          dégradé, transparent…) » ; « il y a un composant standard à utiliser ») : haut standard `NativeSheetTop` — en-tête
+          (croix, titre, pas de coche), zone de contexte `ContextBand` fondue vers la transparence avec halo et courbure sous la
+          croix, posés par-dessus la liste qui défile derrière ; marge haute de la zone sûre (plein écran).
+          [En-tête `FixedHeader` et bande pleine propre à l'écran — remplacé.] */}
+      <NativeSheetTop
+        title={title}
+        onClose={() => router.back()}
+        closeAccessibilityLabel={t.cancel}
+        headerBackground={colors.catalogueProgramsBackground}
+        bandColor={colors.catalogueProgramsContext}
+        topInset={insets.top}
+        band={
+      /* Zone de contexte : nom, puis Début, Durée, Fin (libellé gris, valeur bleue) ; cadenas après une fin fixe (D-673). */
+      <View style={styles.bandContent} testID="program-context">
         <TextInput
           value={draft.name}
           onChangeText={(name) => update({ name })}
@@ -1030,60 +1071,23 @@ export function ProgramSheetScreen({ params }: { readonly params: Params }) {
         />
         <View style={styles.summary}>
           {summary(t.start, startText, "START", "program-start-date")}
-          {summary(t.duration, durationText, "DURATION", "program-duration", undefined, durationSummaryRef)}
+          {summary(t.duration, durationText, "DURATION", "program-duration")}
           {summary(t.end, endText, "END", "program-end-date", endFixed ? <LockGlyph testID="program-end-fixed-lock" /> : undefined)}
         </View>
       </View>
+        }
+        renderScroll={(topHeight) => (
       <SwipeScrollLockContext.Provider value={lockList}>
         <ScrollView
           ref={formRef}
           contentInsetAdjustmentBehavior="never"
           automaticallyAdjustContentInsets={false}
           style={styles.scroll}
-          contentContainerStyle={[styles.content, { paddingBottom: bottomReserve }]}
+          contentContainerStyle={[styles.content, { paddingTop: topHeight + spacing[8], paddingBottom: bottomReserve }]}
           keyboardShouldPersistTaps="handled"
           scrollEnabled={!swipeLocked}
           testID="program-form"
         >
-          {cardOpen ? (
-            // Carte unique (D-673, PROG 13c) : Début, Pendant, Fin ; calendrier sous la ligne choisie ; « Date de fin fixe » en dernier.
-            <FadeView style={styles.card} testID="program-period">
-              {row("START", t.start, startText, "program-period-start")}
-              <View style={styles.separator} />
-              {row("DURATION", tp.during, durationText, "program-period-duration", countRef)}
-              <View style={styles.separator} />
-              {row("END", t.end, endText, "program-period-end")}
-              {selectedRow === "START" || selectedRow === "END" ? (
-                <View style={styles.calendar}>
-                  <DateCalendar
-                    value={(selectedRow === "START" ? draft.startDate : draft.endDate) ?? draft.startDate ?? formatLocalDate(new Date())}
-                    {...(selectedRow === "END" && draft.startDate !== null ? { minimum: draft.startDate } : {})}
-                    onChange={(value) => (selectedRow === "START" ? changeStart(value) : changeEnd(value))}
-                    testID="program-date-panel"
-                  />
-                </View>
-              ) : null}
-              <View style={styles.separator} />
-              <View style={styles.switchRow}>
-                <Text style={styles.label}>{t.endFixed}</Text>
-                <Switch
-                  {...switchOffColors}
-                  style={switchNudge}
-                  value={endFixed}
-                  onValueChange={(value) => update({ endFixed: value })}
-                  disabled={fixedUnavailable}
-                  accessibilityLabel={t.endFixed}
-                  testID="program-end-fixed-switch"
-                />
-              </View>
-              {fixedUnavailable ? (
-                <Text style={[styles.notice, styles.cardNotice]} testID="program-end-fixed-reason">
-                  {t.endFixedUnavailable}
-                </Text>
-              ) : null}
-            </FadeView>
-          ) : null}
-
           {/* Phrase de réglage (D-633), toujours affichée, avec ou sans phase. */}
           <ProgramSettingPhrase
             setting={current}
@@ -1221,9 +1225,11 @@ export function ProgramSheetScreen({ params }: { readonly params: Params }) {
         </ScrollView>
         {sessionService !== null ? <CatalogueProjections onChange={setProjections} /> : null}
       </SwipeScrollLockContext.Provider>
+        )}
+      />
       {/* « Enregistrer » pleine largeur en bas (D-633) ; activation A-E1. */}
       <PrimaryActionZone onContentHeightChange={actionZone.onContentHeightChange} testID="program-bottom-action">
-        <PrimaryActionButton label={t.saveLabel} accessibilityLabel={t.save} onPress={save} disabled={!canSave} testID="program-save" />
+        <PrimaryActionButton label={t.saveLabel} accessibilityLabel={t.save} onPress={save} disabled={!(cardOpen ? canSaveAtOpen : canSave)} testID="program-save" />
       </PrimaryActionZone>
       {/* Bouton flottant « + » : ajouter une phase, ajouter une routine existante, planifier une séance (D-633). */}
       <FloatingCreateButton
@@ -1281,45 +1287,117 @@ export function ProgramSheetScreen({ params }: { readonly params: Params }) {
       ) : null}
       {/* Durée : roue native à deux colonnes, nombre et unité (jours | semaines) — D-633 ; `@expo/ui`, comme « pendant N » de la
           planification (REWORK06 : primitive native). */}
-      <PlanningWheelPopover
-        anchor={countAnchor}
-        columns={[
-          {
-            values: DURATION_COUNTS,
-            selected: wheelCount,
-            onChange: (count) => changeWheel(wheelUnit, count),
-            accessibilityLabel: fillTemplate(tp.countAccessibility, { value: String(wheelCount) }),
-            testID: "program-period-count-wheel",
-          },
-          {
-            values: WHEEL_UNITS,
-            selected: wheelUnit === "WEEK" ? 1 : 0,
-            format: (value) => unitLabel(value === 1 ? "WEEK" : "DAY", wheelCount),
-            onChange: (value) => {
-              const unit: DurationUnit = value === 1 ? "WEEK" : "DAY";
-              setWheelUnit(unit);
-              if (draft.startDate !== null && draft.endDate !== null) changeWheel(unit, durationCovering(draft.startDate, boundedEnd(draft.startDate, draft.endDate), unit).count);
-            },
-            accessibilityLabel: fillTemplate(tp.unitAccessibility, { value: unitLabel(wheelUnit, wheelCount) }),
-            testID: "program-period-unit-wheel",
-          },
-        ]}
-        onDismiss={() => setCountAnchor(null)}
-        android={
-          <NumberWheelPicker
-            value={wheelCount}
-            accessibilityLabel={fillTemplate(tp.countAccessibility, { value: String(wheelCount) })}
-            onCancel={() => setCountAnchor(null)}
-            onValidate={(count) => {
-              setCountAnchor(null);
-              changeWheel(wheelUnit, Math.max(DURATION_MIN, Math.min(DURATION_MAX, count)));
-            }}
-            cancelAccessibilityLabel={tp.shortenedCancel}
-            validateAccessibilityLabel={tp.validate}
-          />
-        }
-        testID="program-period-count-popover"
-      />
+      {/* Carte unique de la période (D-673, PROG 13c) : Début, Pendant, Fin ; calendrier ou roue sous la ligne choisie ; « Date de
+          fin fixe » en dernier. Recette du 12/12/2026 : modale standard des sélecteurs (`PlanningPopover` : par-dessus l'écran,
+          fond grisé, un toucher en dehors ferme), posée sous la partie pleine de la zone de contexte ; la roue de la durée est
+          dans la carte (pas de modale depuis une modale). */}
+      <PlanningPopover
+        anchor={cardOpen ? { x: 0, y: insets.top + dimensions.header.contentHeight, width: 0, height: dimensions.contextBand.height - CONTEXT_BAND_FADE_HEIGHT } : null}
+        // Pleine largeur dans les marges de l'écran (le panneau est borné par `PlanningPopover`).
+        width={Number.POSITIVE_INFINITY}
+        onDismiss={closeCard}
+        testID="program-period-popover"
+      >
+        {cardOpen ? (
+            <View style={[styles.card, styles.periodCard]} testID="program-period">
+              {/* Recette du 12/12/2026 (Hermann : « le calendrier doit s'ouvrir sous la date qui est sélectionnée, en mode tiroir, et se
+                  fermer de la même manière » ; « C'est pénible de ne pas pouvoir stabiliser de simples marges. Vérifie, fais une analyse
+                  tellement approfondie et corrige ») : un tiroir sous chaque ligne, séparateur conservé sous la ligne. Contenu de hauteur
+                  fixe, créé une fois à l'ouverture de la modale et seulement découvert (`PeriodDrawer` : le calendrier natif fige
+                  l'espacement de ses semaines à sa création). [Tiroir `DrawerReveal`, contenu recréé à chaque ouverture — remplacé.] */}
+              {row("START", t.start, startText, "program-period-start")}
+              <PeriodDrawer open={selectedRow === "START"} height={CALENDAR_ZONE_HEIGHT} separator={<View style={styles.separator} />} testID="program-period-start-drawer">
+                <View style={styles.periodCalendar}>
+                  <DateCalendar
+                    value={draft.startDate ?? formatLocalDate(new Date())}
+                    width={calendarWidth}
+                    height={CALENDAR_HEIGHT}
+                    compact
+                    onChange={changeStart}
+                    testID="program-date-panel"
+                  />
+                </View>
+              </PeriodDrawer>
+              <View style={styles.separator} />
+              {row("DURATION", tp.during, durationText, "program-period-duration")}
+              <PeriodDrawer open={selectedRow === "DURATION"} height={WHEEL_HEIGHT} separator={<View style={styles.separator} />} testID="program-period-duration-drawer">
+                <View style={styles.wheel} testID="program-period-wheel">
+                    <PlanningWheel
+                    height={WHEEL_HEIGHT}
+                    columns={[
+                      {
+                        values: DURATION_COUNTS,
+                        selected: wheelCount,
+                        onChange: (count) => changeWheel(wheelUnit, count),
+                        accessibilityLabel: fillTemplate(tp.countAccessibility, { value: String(wheelCount) }),
+                        testID: "program-period-count-wheel",
+                      },
+                      {
+                        values: WHEEL_UNITS,
+                        selected: wheelUnit === "WEEK" ? 1 : 0,
+                        format: (value) => unitLabel(value === 1 ? "WEEK" : "DAY", wheelCount),
+                        onChange: (value) => {
+                          const unit: DurationUnit = value === 1 ? "WEEK" : "DAY";
+                          setWheelUnit(unit);
+                          if (draft.startDate !== null && draft.endDate !== null) changeWheel(unit, durationCovering(draft.startDate, boundedEnd(draft.startDate, draft.endDate), unit).count);
+                        },
+                        accessibilityLabel: fillTemplate(tp.unitAccessibility, { value: unitLabel(wheelUnit, wheelCount) }),
+                        testID: "program-period-unit-wheel",
+                        width: UNIT_WHEEL_WIDTH,
+                      },
+                    ]}
+                    android={
+                      <NumberWheelPicker
+                        value={wheelCount}
+                        accessibilityLabel={fillTemplate(tp.countAccessibility, { value: String(wheelCount) })}
+                        onCancel={() => setSelectedRow(null)}
+                        onValidate={(count) => {
+                          setSelectedRow(null);
+                          changeWheel(wheelUnit, Math.max(DURATION_MIN, Math.min(DURATION_MAX, count)));
+                        }}
+                        cancelAccessibilityLabel={tp.shortenedCancel}
+                        validateAccessibilityLabel={tp.validate}
+                      />
+                    }
+                    />
+                </View>
+              </PeriodDrawer>
+              <View style={styles.separator} />
+              {row("END", t.end, endText, "program-period-end")}
+              <PeriodDrawer open={selectedRow === "END"} height={CALENDAR_ZONE_HEIGHT} separator={<View style={styles.separator} />} testID="program-period-end-drawer">
+                <View style={styles.periodCalendar}>
+                  <DateCalendar
+                    value={draft.endDate ?? draft.startDate ?? formatLocalDate(new Date())}
+                    {...(draft.startDate !== null ? { minimum: draft.startDate } : {})}
+                    width={calendarWidth}
+                    height={CALENDAR_HEIGHT}
+                    compact
+                    onChange={changeEnd}
+                    testID="program-date-panel"
+                  />
+                </View>
+              </PeriodDrawer>
+              <View style={styles.separator} />
+              <View style={styles.switchRow}>
+                <Text style={styles.label}>{t.endFixed}</Text>
+                <Switch
+                  {...switchOffColors}
+                  style={switchNudge}
+                  value={endFixed}
+                  onValueChange={(value) => update({ endFixed: value })}
+                  disabled={fixedUnavailable}
+                  accessibilityLabel={t.endFixed}
+                  testID="program-end-fixed-switch"
+                />
+              </View>
+              {fixedUnavailable ? (
+                <Text style={[styles.notice, styles.cardNotice]} testID="program-end-fixed-reason">
+                  {t.endFixedUnavailable}
+                </Text>
+              ) : null}
+            </View>
+        ) : null}
+      </PlanningPopover>
       {/* Durée d'une phase : roue native du nombre de périodes ; appliquée à la fermeture (D-670). */}
       <PlanningWheelPopover
         anchor={phaseWheel?.anchor ?? null}
@@ -1586,13 +1664,8 @@ function sameDraft(a: ProgramDraft, b: ProgramDraft): boolean {
 const styles = StyleSheet.create({
   gestureRoot: { flex: 1 },
   // Figma PROG 13c : zone de contexte #EFE8FF, nom Inter Semi Bold 20, blocs Début / Durée / Fin (libellé 12 gris, valeur 15 bleue).
-  band: {
-    backgroundColor: colors.catalogueProgramsContext,
-    paddingHorizontal: layout.screenGutter,
-    paddingTop: spacing[8],
-    paddingBottom: spacing[12],
-    gap: spacing[8],
-  },
+  // Marges, hauteur, fond et fondu portés par `ContextBand` (`NativeSheetTop`, recette du 12/12/2026).
+  bandContent: { gap: spacing[8] },
   name: { fontFamily: "Inter_600SemiBold", fontWeight: "600", fontSize: 20, color: colors.textPrimary, padding: 0 },
   summary: { flexDirection: "row", gap: spacing[12] },
   summaryBlock: { flex: 1, minHeight: 40, justifyContent: "center", gap: 2 },
@@ -1604,14 +1677,22 @@ const styles = StyleSheet.create({
   lockBody: { width: 10, height: 6, borderRadius: 1.5, backgroundColor: colors.primary },
   scroll: { flex: 1 },
   // Contenu à 24 pt des bords (CE-PROG-02-C), cartes séparées de 12.
-  content: { paddingHorizontal: layout.screenGutter, paddingTop: spacing[12], gap: spacing[12] },
+  // Marge haute : hauteur mesurée du haut fixe, plus 8 (comme la planification).
+  content: { paddingHorizontal: layout.screenGutter, gap: spacing[12] },
   card: { backgroundColor: colors.background, borderRadius: 12, overflow: "hidden" },
+  // Dans le panneau de la modale (recette du 12/12/2026) : pleine largeur du panneau.
+  periodCard: { alignSelf: "stretch" },
   periodRow: { minHeight: 44, flexDirection: "row", alignItems: "center", justifyContent: "space-between", paddingHorizontal: spacing[16] },
   periodRowLabel: { ...type.body, fontSize: 15, color: colors.textPrimary },
   periodRowValue: { paddingHorizontal: spacing[8], paddingVertical: 4, borderRadius: 8 },
   periodRowValueSelected: { backgroundColor: colors.contextBand },
   periodRowValueText: { fontFamily: "Inter_600SemiBold", fontWeight: "600", fontSize: 15, color: colors.primary },
   calendar: { alignItems: "center", paddingVertical: spacing[8] },
+  wheel: { alignItems: "center" },
+  // Recette du 12/12/2026 (Hermann : « Réduire l'espace avant la première ligne du calendrier (mois année) et la barre de
+  // séparation » ; « L'espace après le calendrier est trop grand aussi ») : aucune marge ajoutée, ni dessus ni dessous (seules les
+  // marges internes du calendrier natif restent).
+  periodCalendar: { flex: 1, alignItems: "center" },
   switchRow: { minHeight: 44, flexDirection: "row", alignItems: "center", justifyContent: "space-between", paddingHorizontal: spacing[16], gap: spacing[8] },
   label: { fontFamily: "Inter_500Medium", fontWeight: "500", fontSize: 14, color: colors.textPrimary },
   // D-544 : routines à 8 du haut de la carte, 8 entre elles.

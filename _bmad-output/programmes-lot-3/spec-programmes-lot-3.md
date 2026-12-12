@@ -43,5 +43,22 @@
 - **Classe D** : C12.
 - Documents : aucun modifié (A/D) ; CE-PROG-02 (contrat du livré) devra être marqué remplacé par CE-PROG-02-C pour l'écran du programme lors de l'intégration documentaire — **préparé, non appliqué** (pas de fusion de branche de documentation).
 
+## Recette en direct du 12/12/2026 — haut d'écran et modale de la période
+
+Demandes de Hermann, citées textuellement (classe B : évolutions validées de l'écran du programme ; rendu, aucune règle métier) :
+
+| # | Demande | Réalisation |
+|---|---|---|
+| R1 | « mettre la zone de contexte au bon format standard (courbure, sous le bouton d'action, dégradé, transparent…) » ; « Attention : il y a un composant standard à utiliser » | Haut standard `NativeSheetTop` (en-tête, `ContextBand` fondue, halo sous la croix, liste qui défile derrière) ; réglage facultatif `topInset` ajouté au composant pour le plein écran. |
+| R2 | « Appuyer sur les dates de début et de fin, ou le nombre de semaine ouvre la même modale iOS, par dessus l'écran, fond grisé, cliquer en dehors la ferme » | Carte de la période (PROG 13c) dans la modale standard `PlanningPopover` ; un toucher sur le fond grisé ferme. |
+| R3 | « le calendrier doit s'ouvrir sous la date qui est sélectionnée, en mode tiroir, et se fermer de la même manière » ; « Conserver la barre de séparation horizontale sous la ligne de la date et la ligne Pendant, lorsqu'on l'active » | Un tiroir sous chaque ligne (calendrier sous Début et sous Fin, roue sous Pendant), séparateur conservé sous la ligne ; mouvement des tiroirs de la composition (800 ms, même courbe). |
+| R4 | « Réduire l'espace avant et après la roulette du nombre de jours / semaines » ; « jours / semaines ne s'affiche pas complément » | Roue resserrée (hauteur visible 132) ; colonne des unités élargie (116). Réglages facultatifs `height` et `width` ajoutés à la roue partagée. |
+| R5 | « Aucun des paramètres modifiés dans la modale ne doivent changer le statut du bouton tant que la modale n'est pas fermée. Lorsqu'elle l'est le bouton peut changer de statut et réouvrir la modale fait apparaître les choix déjà validés, pas encore enregistrés » | État d'« Enregistrer » relevé à l'ouverture de la modale et affiché tant qu'elle est ouverte ; les choix s'appliquent au brouillon (« Date de fin fixe » reste enregistrée avec le programme, D-673). |
+| R6 | « Réduire l'espace avant la première ligne du calendrier (mois année) et la barre de séparation » ; « L'espace après le calendrier est trop grand aussi » ; « à gauche et à droite les textes ne sont pas alignés : Début, Décembre, LUN. » ; « Décembre 2026 est écrit plus gros que Début » ; « le numéro des jours du mois est trop gros par rapport à tout le reste » | Calendrier natif de largeur et de hauteur fixes (rentré de 6 de chaque côté, hauteur 324 + 8 dessous), texte réduit d'un cran (`dynamicTypeSize("small")` : le calendrier natif ne règle pas un seul de ses textes). Réglages facultatifs `width`, `height`, `compact` ajoutés à `DateCalendar`. |
+| R7 | « C'est pénible de ne pas pouvoir stabiliser de simples marges. Vérifie, fais une analyse tellement approfondie et corrige » ; validé : « Ok ça me parait très bien, on peut clôturer la modale de choix du calendrier. » | Cause : le calendrier natif d'iOS fige l'espacement de ses semaines à sa création et ne le recalcule qu'à un changement d'environnement (sélecteur d'applications, arrêt de l'enregistrement d'écran) ; le tiroir générique le recréait à chaque ouverture pendant la mesure et le mouvement. Tiroir propre à la carte (`PeriodDrawer`) : contenu de hauteur connue, créé une fois à l'ouverture de la modale, seulement découvert. |
+
+Choix techniques (classe D) : roue de la durée dans la carte, plus en modale séparée (pas de modale ouverte depuis une modale) ; panneau de la modale qui garde ses mesures pendant le mouvement d'un tiroir (`DrawerMotionContext`). Les écrans de la planification et la composition ne changent pas (réglages ajoutés facultatifs, absents chez eux).
+Documents : aucun document normatif modifié (rendu de l'écran) ; contrat CE-PROG-02-C à compléter des points R2 à R6 lors de l'intégration documentaire — **préparé, non appliqué** (pas de fusion de branche de documentation).
+
 ## PRESERVE
 Enregistrement en une transaction et empreinte (lot 1, T3) ; bornes liées, « Ajuster les dates », confirmation du raccourcissement au choix de la date, retrait confirmé (lot 2) ; collisions à l'extension (lot 2b) ; p4-croix ; consentement de la douleur (D-551) ; lignes de routines (D-544).

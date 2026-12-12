@@ -271,8 +271,11 @@ describe("CE-PROG-01 — catalogue des programmes", () => {
 /** Lot 3 des programmes : écran plein écran (D-633, CE-PROG-02-C) ; « + » ouvre le menu (ajouter une phase, une routine, planifier). */
 const openMenu = () => fireEvent.press(screen.getByTestId("program-floating-create"));
 const saveButton = () => screen.getByLabelText("Enregistrer le programme");
-/** Roue native de la durée (D-633) : colonnes nombre et unité. */
-const durationWheel = () => screen.UNSAFE_root.findAll((node) => node.props.testID === "program-period-count-popover" && Array.isArray(node.props.columns))[0]!;
+/** Roue native de la durée (D-633) : colonnes nombre et unité ; dans la carte de la période (recette du 12/12/2026). */
+const durationWheel = () =>
+  screen.UNSAFE_root.findAll((node) => Array.isArray(node.props.columns) && (node.props.columns as { testID?: string }[])[0]?.testID === "program-period-count-wheel")[0]!;
+/** Recette du 12/12/2026 : la carte de la période est une modale ; un toucher sur le fond grisé la ferme. */
+const closePeriod = () => fireEvent.press(screen.getByTestId("program-period-popover-scrim", { includeHiddenElements: true }));
 
 describe("CE-PROG-02-C — créer ou configurer un programme (lot 3)", () => {
   it("création : plein écran, « Créer un programme », période par défaut (aujourd'hui, 4 semaines) ; « Enregistrer » actif dès qu'il y a un nom (A-E1)", async () => {
@@ -533,21 +536,29 @@ describe("Lot 3 — période du programme (D-633, D-673)", () => {
     expect(screen.getByTestId("program-period")).toBeTruthy();
     expect(screen.getByText("Pendant")).toBeTruthy();
     expect(screen.getByText("Date de fin fixe")).toBeTruthy();
-    expect(screen.UNSAFE_getAllByType(DateCalendar)).toHaveLength(1);
-    let picker = screen.UNSAFE_getByType(DatePicker);
+    // Recette du 12/12/2026 : un calendrier par tiroir (Début, Fin), créés à l'ouverture de la modale et seulement découverts ; seul
+    // celui de la ligne choisie est ouvert (les autres, fermés, sont masqués à VoiceOver et ne reçoivent pas les touchers).
+    expect(screen.UNSAFE_getAllByType(DateCalendar)).toHaveLength(2);
+    expect(screen.getByTestId("program-period-start-drawer", { includeHiddenElements: true }).props.accessibilityElementsHidden).toBe(false);
+    expect(screen.getByTestId("program-period-end-drawer", { includeHiddenElements: true }).props.accessibilityElementsHidden).toBe(true);
+    expect(screen.getByTestId("program-period-duration-drawer", { includeHiddenElements: true }).props.pointerEvents).toBe("none");
+    let picker = within(screen.getByTestId("program-period-start-drawer")).UNSAFE_getByType(DatePicker);
     expect(picker.props.range).toBeUndefined();
     act(() => picker.props.onDateChange(new Date(2030, 9, 1, 12, 0)));
     // Sans fin fixe : la durée est gardée, la fin suit (D-633, D-673).
     expect(within(screen.getByTestId("program-start-date")).getByText("1er oct. 2030")).toBeTruthy();
     expect(within(screen.getByTestId("program-end-date")).getByText("30 déc. 2030")).toBeTruthy();
     fireEvent.press(screen.getByTestId("program-period-end"));
-    picker = screen.UNSAFE_getByType(DatePicker);
+    // Recette du 12/12/2026 : calendrier dans le tiroir de la ligne choisie.
+    expect(screen.getByTestId("program-period-end-drawer").props.accessibilityElementsHidden).toBe(false);
+    picker = within(screen.getByTestId("program-period-end-drawer")).UNSAFE_getByType(DatePicker);
     expect((picker.props.range as { start: Date }).start.getDate()).toBe(1);
     act(() => picker.props.onDateChange(new Date(2030, 11, 2, 12, 0)));
     // 63 jours : 9 semaines.
     expect(within(screen.getByTestId("program-duration")).getByText("9 semaines")).toBeTruthy();
-    // Toucher de nouveau le bloc de la ligne choisie ferme la carte.
-    fireEvent.press(screen.getByTestId("program-end-date"));
+    // Recette du 12/12/2026 : un toucher sur le fond grisé ferme la modale. [Nouveau toucher du bloc — remplacé.]
+    expect(screen.getByTestId("program-period-popover")).toBeTruthy();
+    closePeriod();
     expect(screen.queryByTestId("program-period")).toBeNull();
   });
 
@@ -557,11 +568,21 @@ describe("Lot 3 — période du programme (D-633, D-673)", () => {
     await flush();
     fireEvent.press(screen.getByTestId("program-start-date"));
     expect(screen.queryByTestId("program-end-fixed-lock")).toBeNull();
+    expect(saveButton()).toBeDisabled();
     fireEvent(screen.getByTestId("program-end-fixed-switch"), "valueChange", true);
     expect(screen.getByTestId("program-end-fixed-lock")).toBeTruthy();
-    act(() => screen.UNSAFE_getByType(DatePicker).props.onDateChange(new Date(2030, 9, 1, 12, 0)));
+    act(() => within(screen.getByTestId("program-period-start-drawer")).UNSAFE_getByType(DatePicker).props.onDateChange(new Date(2030, 9, 1, 12, 0)));
     expect(within(screen.getByTestId("program-end-date")).getByText("14 déc. 2030")).toBeTruthy();
     expect(within(screen.getByTestId("program-duration")).getByText("75 jours")).toBeTruthy();
+    // Recette du 12/12/2026 : « Enregistrer » ne change pas tant que la modale est ouverte ; à sa fermeture, il devient actif ; rouverte,
+    // elle montre les choix faits.
+    expect(saveButton()).toBeDisabled();
+    fireEvent.press(screen.getByTestId("program-period-popover-scrim", { includeHiddenElements: true }));
+    expect(saveButton()).toBeEnabled();
+    fireEvent.press(screen.getByTestId("program-start-date"));
+    expect(screen.getByTestId("program-end-fixed-switch").props.value).toBe(true);
+    expect(within(screen.getByTestId("program-period-start")).getByText("1er oct. 2030")).toBeTruthy();
+    fireEvent.press(screen.getByTestId("program-period-popover-scrim", { includeHiddenElements: true }));
     fireEvent.press(saveButton());
     await flush();
     expect(await programs.getProgram(program.id)).toMatchObject({ startDate: "2030-10-01", endDate: "2030-12-14", endFixed: true });
@@ -585,6 +606,7 @@ describe("Lot 3 — période du programme (D-633, D-673)", () => {
     expect(within(screen.getByTestId("program-end-date")).getByText("21 déc. 2030")).toBeTruthy();
     act(() => durationWheel().props.columns[0].onChange(13));
     expect(within(screen.getByTestId("program-end-date")).getByText("14 déc. 2030")).toBeTruthy();
+    closePeriod();
     fireEvent.press(saveButton());
     await flush();
     expect((await programs.getProgram(program.id))?.endDate).toBe("2030-12-14");
@@ -602,13 +624,18 @@ describe("Lot 3 — période du programme (D-633, D-673)", () => {
     expect(within(screen.getByTestId("program-end-date")).getByText("24 août 2030")).toBeTruthy();
     // Recette du lot 2 (l2-raccourcir) : la question s'ouvre dès la roue fermée, avant l'enregistrement.
     await flush();
+    expect(screen.queryByText("5 créneaux seront supprimés")).toBeNull();
+    closePeriod();
+    await flush();
     expect(screen.getByText("5 créneaux seront supprimés")).toBeTruthy();
     fireEvent.press(screen.getByTestId("program-period-check-cancel"));
     await flush();
     expect(within(screen.getByTestId("program-end-date")).getByText("30 sept. 2030")).toBeTruthy();
     expect(screen.queryByText("5 créneaux seront supprimés")).toBeNull();
     expect((await programs.getProgram(program.id))?.endDate).toBe("2030-09-30");
+    fireEvent.press(screen.getByTestId("program-duration"));
     act(() => durationWheel().props.columns[0].onChange(24));
+    closePeriod();
     await flush();
     fireEvent.press(screen.getByTestId("program-period-check-confirm"));
     await flush();

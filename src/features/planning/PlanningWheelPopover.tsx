@@ -1,9 +1,10 @@
 import { Host, HStack, Picker as SwiftUIPicker, Text as SwiftUIText } from "@expo/ui/swift-ui";
-import { accessibilityLabel as accessibilityLabelModifier, foregroundStyle, frame, pickerStyle, tag } from "@expo/ui/swift-ui/modifiers";
-import { useState, type ReactNode } from "react";
+import { accessibilityLabel as accessibilityLabelModifier, clipped, foregroundStyle, frame, pickerStyle, tag } from "@expo/ui/swift-ui/modifiers";
+import { useRef, useState, type ReactNode } from "react";
 import { Modal, Platform, Pressable, StyleSheet, useWindowDimensions, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
+import { DrawerMotionContext } from "@/features/sessions/DrawerReveal";
 import { strings } from "@/shared/i18n";
 import { colors, layout, spacing } from "@/shared/ui/tokens";
 
@@ -33,6 +34,8 @@ export type WheelColumn = {
   readonly format?: (value: number) => string;
   /** Unité écrite à droite de la roue (« heures », « minutes »). */
   readonly unit?: string;
+  /** Largeur de la roue ; défaut 72. Recette du 12/12/2026 : « jours / semaines » écrits en entier dans la roue des unités. */
+  readonly width?: number;
   readonly accessibilityLabel: string;
   readonly testID: string;
 };
@@ -81,6 +84,17 @@ export function PlanningPopover({
   const window = useWindowDimensions();
   const insets = useSafeAreaInsets();
   const [height, setHeight] = useState<number | null>(null);
+  /**
+   * Recette du 12/12/2026 (Hermann : « l'apparition vers le bas et vers le haut n'est pas complètement fluide ») : panneau qui contient
+   * des tiroirs (`DrawerReveal`, carte de la période du programme) — comme les cartes de la composition, ses mesures sont gardées
+   * pendant le mouvement et posées à la fin (aucun rendu du panneau à chaque image).
+   */
+  const movingRef = useRef(false);
+  const lastHeightRef = useRef<number | null>(null);
+  const [reportMotion] = useState(() => (moving: boolean) => {
+    movingRef.current = moving;
+    if (!moving && lastHeightRef.current !== null) setHeight(lastHeightRef.current);
+  });
   if (anchor === null) return null;
   const panelWidth = Math.min(width, window.width - layout.screenGutter * 2);
   const position = popoverPosition(anchor, { width: panelWidth, height: height ?? 0 }, { width: window.width, height: window.height, top: insets.top, bottom: insets.bottom });
@@ -90,14 +104,71 @@ export function PlanningPopover({
       <View
         accessibilityViewIsModal
         onAccessibilityEscape={onDismiss}
-        onLayout={(event) => setHeight(event.nativeEvent.layout.height)}
+        onLayout={(event) => {
+          lastHeightRef.current = event.nativeEvent.layout.height;
+          if (!movingRef.current) setHeight(event.nativeEvent.layout.height);
+        }}
         // Panneau invisible le temps de connaître sa hauteur : il s'affiche directement à sa place.
         style={[styles.panel, { top: position.top, left: position.left, width: panelWidth, opacity: height === null ? 0 : 1 }]}
         testID={`${testID}-panel`}
       >
-        {children}
+        <DrawerMotionContext.Provider value={reportMotion}>{children}</DrawerMotionContext.Provider>
       </View>
     </Modal>
+  );
+}
+
+/**
+ * Roue seule (sans popover), pour l'afficher dans un panneau déjà ouvert : carte de la période du programme, recette du
+ * 12/12/2026 (une seule modale pour Début, Durée et Fin ; pas de modale ouverte depuis une modale). Mêmes primitives que
+ * `PlanningWheelPopover`.
+ */
+export function PlanningWheel({
+  columns,
+  android,
+  height,
+}: {
+  readonly columns: readonly WheelColumn[];
+  readonly android: ReactNode;
+  /**
+   * Hauteur visible des roues, coupée au-dessus et au-dessous de la ligne choisie ; défaut : hauteur native. Recette du 12/12/2026
+   * (Hermann : « Réduire l'espace avant et après la roulette du nombre de jours / semaines »).
+   */
+  readonly height?: number;
+}) {
+  return Platform.OS === "ios" ? (
+        <Host matchContents colorScheme="light">
+          <HStack spacing={0} alignment="center">
+            {columns.map((column) => (
+              <HStack key={column.testID} spacing={0} alignment="center">
+                <SwiftUIPicker
+                  selection={column.selected}
+                  onSelectionChange={(value: number) => column.onChange(value)}
+                  modifiers={[
+                    pickerStyle("wheel"),
+                    frame(height === undefined ? { width: column.width ?? COLUMN_WIDTH } : { width: column.width ?? COLUMN_WIDTH, height }),
+                    ...(height === undefined ? [] : [clipped()]),
+                    accessibilityLabelModifier(column.accessibilityLabel),
+                  ]}
+                  testID={column.testID}
+                >
+                  {column.values.map((value) => (
+                    <SwiftUIText key={value} modifiers={[tag(value), foregroundStyle(colors.textPrimary)]}>
+                      {column.format ? column.format(value) : String(value)}
+                    </SwiftUIText>
+                  ))}
+                </SwiftUIPicker>
+                {column.unit === undefined ? null : (
+                  <SwiftUIText modifiers={[frame({ width: UNIT_WIDTH, alignment: "leading" }), foregroundStyle(colors.textPrimary)]} testID={`${column.testID}-unit`}>
+                    {column.unit}
+                  </SwiftUIText>
+                )}
+              </HStack>
+            ))}
+          </HStack>
+        </Host>
+  ) : (
+    <>{android}</>
   );
 }
 
@@ -118,39 +189,11 @@ export function PlanningWheelPopover({
   const window = useWindowDimensions();
   const width =
     Platform.OS === "ios"
-      ? columns.reduce((total, column) => total + COLUMN_WIDTH + (column.unit === undefined ? 0 : UNIT_WIDTH), 0) + PANEL_PADDING * 2
+      ? columns.reduce((total, column) => total + (column.width ?? COLUMN_WIDTH) + (column.unit === undefined ? 0 : UNIT_WIDTH), 0) + PANEL_PADDING * 2
       : window.width - layout.screenGutter * 2;
   return (
     <PlanningPopover anchor={anchor} width={width} onDismiss={onDismiss} testID={testID}>
-      {Platform.OS === "ios" ? (
-        <Host matchContents colorScheme="light">
-          <HStack spacing={0} alignment="center">
-            {columns.map((column) => (
-              <HStack key={column.testID} spacing={0} alignment="center">
-                <SwiftUIPicker
-                  selection={column.selected}
-                  onSelectionChange={(value: number) => column.onChange(value)}
-                  modifiers={[pickerStyle("wheel"), frame({ width: COLUMN_WIDTH }), accessibilityLabelModifier(column.accessibilityLabel)]}
-                  testID={column.testID}
-                >
-                  {column.values.map((value) => (
-                    <SwiftUIText key={value} modifiers={[tag(value), foregroundStyle(colors.textPrimary)]}>
-                      {column.format ? column.format(value) : String(value)}
-                    </SwiftUIText>
-                  ))}
-                </SwiftUIPicker>
-                {column.unit === undefined ? null : (
-                  <SwiftUIText modifiers={[frame({ width: UNIT_WIDTH, alignment: "leading" }), foregroundStyle(colors.textPrimary)]} testID={`${column.testID}-unit`}>
-                    {column.unit}
-                  </SwiftUIText>
-                )}
-              </HStack>
-            ))}
-          </HStack>
-        </Host>
-      ) : (
-        android
-      )}
+      <PlanningWheel columns={columns} android={android} />
     </PlanningPopover>
   );
 }
