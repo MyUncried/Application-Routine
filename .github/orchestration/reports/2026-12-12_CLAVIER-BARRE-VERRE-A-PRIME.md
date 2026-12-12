@@ -79,3 +79,32 @@ PRESERVE / CHANGE / FORBIDDEN : PRESERVE — contenu, emplacements, appuis court
 ## Commit final et état Git
 
 Commit de livraison unique (code, tests, documentation et ce rapport) sur `claude/awesome-brahmagupta-y0ytfs`, poussé sur `origin`. Hash et état final communiqués dans la réponse de clôture (un rapport ne peut pas contenir le hash du commit qui le contient).
+
+---
+
+## Complément — recette iPhone du 12/12/2026 (corrections)
+
+**Départ** : `ef461ddf6` (essai A′) sur `claude/awesome-brahmagupta-y0ytfs`, testé par Hermann via la branche d'essai `claude/essai-clavier-verre-programmes` (`6fb068879`, fusion avec `programmes/lot-2-bornage-20261211` pour la base de données v50).
+
+**Retour de Hermann (classe B)** : « Le résultat est satisfaisant, mais il faut corriger certaines choses » — (1) tous les boutons flashent à l'appui d'un seul ; (2) « km » sans cadre dans la liste d'unités ; (3) km → valeur → valeur suivante : l'unité redevient « m » ; (4) boutons peu visibles sur fond clair ; (5) petite marque d'appui long absente sur le bouton d'unité de distance.
+
+**Constats / cause (plausible, établie par lecture des sources, non mesurée sur l'appareil)** :
+- RN 0.86 `RCTTextInputComponentView.updateProps` appelle `setDefaultInputAccessoryView` → `reloadInputViews` à chaque mise à jour des props du champ actif ; `GlassView` (`expo-glass-effect`) quitte la fenêtre puis réinitialise son effet (`effect = UIVisualEffect()`) avant de le réappliquer : rematérialisation de tous les verres (1), et un verre parfois non réappliqué (2).
+- La marque (triangle) était positionnée dans le coin, coupé par l'arrondi de la capsule et `overflow: hidden` (5).
+- (3) Non reproduit : test Jest sur la page Formats (choix km, saisie 5, Suivant) → l'unité reste km (« 5 km ») ; l'unité est conservée par mouvement, le champ suivant peut appartenir à un autre mouvement ou à un autre écran. Écran et champ à préciser par Hermann. Test de reproduction jetable supprimé.
+
+**Corrections** (`KeyboardAccessoryBar.tsx` seulement) : `GlassView` retiré des boutons ; capsules blanches opaques, bordure 1 pt `rgba(60,60,67,0.28)`, ombre légère ; état appuyé propre au seul `Pressable` touché (`#D5D8DD`, « Fermer » opacité 0,7) ; « Fermer » capsule pleine `colors.primary` ; marque d'appui long replacée dans la capsule (`menuTriangleCapsule`). Barre toujours transparente et rattachée (synchronisation validée). Hors Liquid Glass : inchangé. Aucune primitive native remplacée, aucune dépendance ajoutée.
+
+**PRESERVE / CHANGE / FORBIDDEN** : PRESERVE — rattachement `InputAccessoryView`, contenu, emplacements, appuis courts/longs, testIDs, barre grise hors iOS 26 (testés) ; CHANGE — rendu des boutons sous iOS 26 ; FORBIDDEN — autres écrans, logique d'unité.
+
+**Documentation (classe B)** : registre D-686 (1) et (3) annotés, D-686 (4) ajouté (citation, règle, choix technique, point ouvert) ; contrat d'écran annoté.
+
+**Tests** :
+- `npx tsc --noEmit` : OK. ESLint sur les fichiers touchés : aucun problème.
+- `KeyboardAccessoryBar.verreA1112` réécrit : 6/6 PASS (capsule bordée blanche, « Fermer » bleu, état appuyé du seul bouton, fallback gris, rattachement).
+- `KeyboardAccessoryBar.*`, `FormatModelScreen.uniteListe1112`, `CarrierDurationSheet.keyboard0611`, `CompositionScreen.mouvementsFormats0612` : 74/74 PASS.
+- `ExecutionParametersSheet*`, `EndSession*` : 501 PASS, 2 FAIL préexistants (`ExecutionParametersSheet.test` PRE4-3.8/AC7 et « barre : À l'échec… » D-434, `execution-sheet-keyboard-unit-slot` introuvable — identiques sur la base non modifiée).
+
+**À vérifier sur iPhone** : un seul bouton réagit à l'appui ; cadre de « km » ; lisibilité sur fond clair ; marque d'appui long visible ; reproduction précise du point (3).
+
+**Fichiers modifiés** : `src/features/activities/KeyboardAccessoryBar.tsx`, `src/features/activities/__tests__/KeyboardAccessoryBar.verreA1112.test.tsx`, registre ch. 07, contrats ch. 13, ce rapport. Report sur la branche d'essai `claude/essai-clavier-verre-programmes` par fusion.

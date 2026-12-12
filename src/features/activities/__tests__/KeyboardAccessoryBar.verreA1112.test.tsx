@@ -41,18 +41,42 @@ function bar(attached: boolean) {
 }
 
 describe("Essai A′ du 11/12/2026 — barre du clavier sur verre", () => {
-  it("barre rattachée sous Liquid Glass : fond transparent, boutons en capsule sur verre natif, « Fermer » teinté", () => {
+  it("barre rattachée sous Liquid Glass : fond transparent, boutons en capsule claire contournée (sans verre natif), « Fermer » bleu", () => {
     mockGlassAvailable = true;
     render(bar(true));
     expect(StyleSheet.flatten(screen.getByTestId("execution-sheet-keyboard-bar", hidden).props.style)).toMatchObject({ backgroundColor: "transparent" });
-    // À l'échec, deux chevrons, Fermer : chacun sur son verre.
-    expect(screen.getAllByTestId("bar-glass", hidden)).toHaveLength(4);
-    const close = StyleSheet.flatten(screen.getByTestId("execution-sheet-keyboard-close", hidden).props.style);
-    expect(close).toMatchObject({ backgroundColor: "transparent", borderRadius: 18 });
-    expect(screen.getAllByTestId("bar-glass", hidden).filter((node) => node.props.tintColor !== undefined)).toHaveLength(1);
+    // Recette du 12/12/2026 : plus de verre natif dans la barre (redessiné à chaque rechargement de la barre : boutons qui clignotent).
+    expect(screen.queryAllByTestId("bar-glass", hidden)).toHaveLength(0);
+    const styleOf = (id: string, pressed = false) => {
+      const node = screen.getByTestId(id, hidden);
+      const style = node.props.style;
+      return StyleSheet.flatten(typeof style === "function" ? style({ pressed }) : style);
+    };
+    expect(styleOf("execution-sheet-keyboard-failure")).toMatchObject({ backgroundColor: "#FFFFFF", borderRadius: 18, borderWidth: 1 });
+    expect(styleOf("execution-sheet-keyboard-close")).toMatchObject({ backgroundColor: "#0508E5", borderRadius: 18 });
   });
 
-  it("sans Liquid Glass, ou barre non rattachée : barre grise inchangée, aucun verre", () => {
+  it("recette du 12/12/2026 : seul le bouton appuyé change d'aspect", () => {
+    mockGlassAvailable = true;
+    render(bar(true));
+    // Le style dépend de l'état « pressed » propre à chaque Pressable : on évalue la fonction de style
+    // du bouton appuyé et on vérifie qu'un autre bouton n'en dépend pas pour son rendu au repos.
+    const styleFn = (id: string) => {
+      type Node = { props: { style?: unknown }; parent: Node | null };
+      let node: Node | null = screen.getByTestId(id, hidden) as unknown as Node;
+      while (node !== null && typeof node.props.style !== "function") node = node.parent;
+      if (node === null) throw new Error(`style à fonction introuvable pour ${id}`);
+      return node.props.style as (state: { pressed: boolean }) => object;
+    };
+    const failure = styleFn("execution-sheet-keyboard-failure");
+    expect(StyleSheet.flatten(failure({ pressed: false }))).toMatchObject({ backgroundColor: "#FFFFFF", borderWidth: 1 });
+    expect(StyleSheet.flatten(failure({ pressed: true }))).toMatchObject({ backgroundColor: "#D5D8DD" });
+    const close = styleFn("execution-sheet-keyboard-close");
+    expect(StyleSheet.flatten(close({ pressed: false }))).toMatchObject({ backgroundColor: "#0508E5" });
+    expect(StyleSheet.flatten(close({ pressed: true }))).toMatchObject({ opacity: 0.7 });
+  });
+
+  it("sans Liquid Glass, ou barre non rattachée : barre grise inchangée, boutons inchangés", () => {
     mockGlassAvailable = false;
     const { unmount } = render(bar(true));
     expect(screen.queryAllByTestId("bar-glass", hidden)).toHaveLength(0);
