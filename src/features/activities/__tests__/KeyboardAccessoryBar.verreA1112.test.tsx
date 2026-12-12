@@ -48,7 +48,7 @@ describe("Essai A′ du 11/12/2026 — barre du clavier sur verre", () => {
     // Vidéo du 12/12/2026 (02:33) : le verre natif clignotait à chaque rechargement et pendant les fondus — retiré.
     expect(screen.queryAllByTestId("bar-glass", hidden)).toHaveLength(0);
     const capsule = (id: string) => StyleSheet.flatten(screen.getByTestId(id, hidden).props.style);
-    expect(capsule("execution-sheet-keyboard-failure")).toMatchObject({ backgroundColor: "rgba(255, 255, 255, 0.75)", borderRadius: 18, shadowOpacity: 0.3 });
+    expect(capsule("execution-sheet-keyboard-failure")).toMatchObject({ backgroundColor: "rgba(255, 255, 255, 0.8)", borderRadius: 18, shadowOpacity: 0.3 });
     expect(capsule("execution-sheet-keyboard-failure").overflow).toBeUndefined();
     expect(capsule("execution-sheet-keyboard-close")).toMatchObject({ backgroundColor: "#0508E5E6", borderRadius: 18 });
   });
@@ -65,7 +65,7 @@ describe("Essai A′ du 11/12/2026 — barre du clavier sur verre", () => {
     };
     const failure = styleFn("execution-sheet-keyboard-failure");
     expect(StyleSheet.flatten(failure({ pressed: true }))).toMatchObject({ backgroundColor: "rgba(205, 210, 220, 0.85)" });
-    expect(StyleSheet.flatten(failure({ pressed: false }))).toMatchObject({ backgroundColor: "rgba(255, 255, 255, 0.75)" });
+    expect(StyleSheet.flatten(failure({ pressed: false }))).toMatchObject({ backgroundColor: "rgba(255, 255, 255, 0.8)" });
     const close = styleFn("execution-sheet-keyboard-close");
     expect(StyleSheet.flatten(close({ pressed: true }))).toMatchObject({ backgroundColor: "#0508E5A6" });
     expect(StyleSheet.flatten(close({ pressed: false }))).toMatchObject({ backgroundColor: "#0508E5E6" });
@@ -111,7 +111,7 @@ describe("Essai A′ du 11/12/2026 — barre du clavier sur verre", () => {
       const node = screen.getByTestId(`keyboard-unit-choice-${key}`, hidden);
       const capsule = StyleSheet.flatten(node.props.style as ViewStyle);
       expect(capsule.opacity).toBeUndefined();
-      expect(capsule).toMatchObject({ backgroundColor: "rgba(255, 255, 255, 0.75)" });
+      expect(capsule).toMatchObject({ backgroundColor: "rgba(255, 255, 255, 0.8)" });
       const dimmed = node.findAll((child) => typeof child.type === "string" && StyleSheet.flatten(child.props.style as ViewStyle)?.opacity === 0.35);
       expect(dimmed).toHaveLength(1);
       expect(dimmed[0].findAll((child) => child.props.testID === "bar-glass")).toHaveLength(0);
