@@ -1,7 +1,7 @@
 import * as Haptics from "expo-haptics";
 import { Fade } from "@/shared/ui/Fade";
 import { createContext, useContext, useEffect, useId, useRef, useState, type ReactNode } from "react";
-import { GlassView, isGlassEffectAPIAvailable, isLiquidGlassAvailable } from "expo-glass-effect";
+import { isGlassEffectAPIAvailable, isLiquidGlassAvailable } from "expo-glass-effect";
 import { Animated, Easing, InputAccessoryView, Platform, Pressable, StyleSheet, Text, View, type PressableProps, type StyleProp, type ViewStyle } from "react-native";
 
 import type { TimedOrCountedMode } from "@/domain/activities/ExecutionParameters";
@@ -63,8 +63,11 @@ const BAR_FONT_SIZE = 14;
 const BAR_GLASS_RIM = "rgba(255, 255, 255, 0.85)";
 // Captures iPhone du 12/12/2026 (02:28) : verre parfois non dessiné (« m », « km » sans capsule) — voile translucide sous le verre,
 // pour que la capsule reste visible quand iOS ne dessine pas le verre. « Fermer » : voile bleu KODJO (texte blanc toujours lisible).
-const BAR_GLASS_VEIL = "rgba(255, 255, 255, 0.45)";
-const BAR_GLASS_VEIL_TINT_ALPHA = "D9";
+// [0,45 sous le verre — porté à 0,6 le 12/12/2026 (vidéo 02:33), verre retiré : le voile fait seul la capsule translucide.]
+const BAR_GLASS_VEIL = "rgba(255, 255, 255, 0.6)";
+const BAR_GLASS_VEIL_PRESSED = "rgba(205, 210, 220, 0.85)";
+const BAR_GLASS_VEIL_TINT_ALPHA = "E6";
+const BAR_GLASS_VEIL_TINT_PRESSED_ALPHA = "A6";
 /**
  * PRE-7 B.3 (B9) : marges latérales de la barre et écart entre deux emplacements — valeurs
  * d'intégration (non tirées de Figma), choisies pour que « ← Précédent » (85,4 en Regular 14)
@@ -184,30 +187,32 @@ function keyboardGlassAvailable(): boolean {
 }
 
 /**
- * Bouton de la barre : capsule de verre natif bordée d'un liseré blanc et d'une ombre légère quand `glass` (iOS 26), sinon inchangé.
- * `tint` : verre teinté de cette couleur (« Fermer »). Verre interactif : seul le bouton touché réagit.
+ * Bouton de la barre quand `glass` (iOS 26) : capsule translucide (voile blanc semi-transparent), liseré blanc fin, ombre légère ; sinon
+ * inchangé. `tint` : capsule de cette couleur, légèrement translucide (« Fermer »). Seul le bouton appuyé change d'aspect.
+ *
+ * Vidéo iPhone de Hermann du 12/12/2026, 02:33 (« Cette vidéo montrer un défaut, c'est flash dans tous les sens... ») : à chaque
+ * changement de la barre (liste des unités, choix, appui long, retour), tous les boutons en verre natif passent au gris foncé puis se
+ * redessinent. Deux causes : React Native recharge la barre rattachée à chaque mise à jour du champ (`reloadInputViews`) et `GlassView`
+ * réinitialise alors son effet ; les fondus de la barre (règle des fondus, 06/12/2026) posent une opacité intermédiaire sur les parents
+ * du verre, qu'Apple déconseille (UIVisualEffectView). Le verre natif est retiré des boutons : capsule translucide dessinée par React
+ * Native, stable pendant rechargements et fondus. [Verre natif `GlassView` par bouton, liseré blanc et ombre (12/12/2026) — remplacé.]
+ *
+ * Question de Hermann du 12/12/2026 (« Pourquoi les boutons m et km disparaissent complètement ? Mais pourtant Répétition et Durée se
+ * voient bien ») : bouton désactivé — la capsule reste entière, seul son contenu est atténué.
  */
 function BarPressable({ glass, tint, style, children, ...rest }: PressableProps & { readonly glass: boolean; readonly tint?: string; readonly children?: ReactNode }) {
   if (!glass) return <Pressable {...rest} style={style}>{children}</Pressable>;
-  // Question de Hermann du 12/12/2026 (« Pourquoi les boutons m et km disparaissent complètement ? Mais pourtant Répétition et Durée se
-  // voient bien ») : « m » et « km » sont désactivés quand le mouvement n'a pas de distance, et l'atténuation (`opacity` 0,35) était
-  // posée sur tout le bouton. Apple (UIVisualEffectView) : une opacité inférieure à 1 sur la vue d'effet ou l'un de ses parents empêche
-  // l'effet de s'afficher correctement, voire pas du tout. Bouton atténué : la capsule (verre, voile, liseré) reste entière, seul son
-  // contenu est atténué. [Atténuation de tout le bouton — remplacée sous verre.]
   const { opacity, ...capsuleStyle } = StyleSheet.flatten(style as StyleProp<ViewStyle>) ?? {};
   const dimmed = typeof opacity === "number" && opacity > 0 && opacity < 1;
   return (
     <Pressable
       {...rest}
-      style={[dimmed ? capsuleStyle : (style as object), styles.buttonGlass, tint !== undefined ? { backgroundColor: `${tint}${BAR_GLASS_VEIL_TINT_ALPHA}` } : null]}
+      style={({ pressed }) => [
+        dimmed ? capsuleStyle : (style as object),
+        styles.buttonGlass,
+        tint !== undefined ? { backgroundColor: `${tint}${pressed ? BAR_GLASS_VEIL_TINT_PRESSED_ALPHA : BAR_GLASS_VEIL_TINT_ALPHA}` } : pressed ? styles.buttonGlassPressed : null,
+      ]}
     >
-      <GlassView
-        glassEffectStyle="regular"
-        isInteractive
-        {...(tint !== undefined ? { tintColor: tint } : {})}
-        pointerEvents="none"
-        style={styles.glassFill}
-      />
       <View pointerEvents="none" style={styles.glassRim} />
       {dimmed ? (
         <View pointerEvents="none" style={[styles.glassContent, { opacity }]}>
@@ -758,7 +763,7 @@ const styles = StyleSheet.create({
   barGlass: {
     backgroundColor: "transparent",
   },
-  // Recette du 12/12/2026 (second retour) : capsule de verre, ombre légère (non rognée : pas d'overflow sur la capsule).
+  // Vidéo du 12/12/2026 (02:33) : capsule translucide sans verre natif, liseré blanc, ombre légère (pas d'overflow : ombre non rognée).
   buttonGlass: {
     backgroundColor: BAR_GLASS_VEIL,
     borderRadius: BAR_BUTTON_HEIGHT / 2,
@@ -767,13 +772,8 @@ const styles = StyleSheet.create({
     shadowRadius: 4,
     shadowOffset: { width: 0, height: 1 },
   },
-  glassFill: {
-    position: "absolute",
-    top: 0,
-    bottom: 0,
-    left: 0,
-    right: 0,
-    borderRadius: BAR_BUTTON_HEIGHT / 2,
+  buttonGlassPressed: {
+    backgroundColor: BAR_GLASS_VEIL_PRESSED,
   },
   // Contenu d'un bouton atténué (désactivé), sur toute la capsule : seul le contenu porte l'atténuation, pas le verre.
   glassContent: {

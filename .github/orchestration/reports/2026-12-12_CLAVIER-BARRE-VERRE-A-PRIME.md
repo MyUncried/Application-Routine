@@ -144,3 +144,21 @@ Commit de livraison unique (code, tests, documentation et ce rapport) sur `claud
 **Reste connu** : les chevrons désactivés de la barre animée des Formats sont atténués par leur parent animé (`navOpacity`) ; leur verre peut aussi s'effacer (le voile garde la capsule). Non modifié.
 
 **Tests** : `tsc` OK ; ESLint OK ; `KeyboardAccessoryBar.verreA1112` 7/7 PASS (nouveau test : « m », « km » désactivés gardent leur capsule à pleine opacité, contenu atténué à 0,35, verre hors de la vue atténuée) ; `KeyboardAccessoryBar*` + `ExecutionParametersSheet*` : 510 PASS, 2 FAIL préexistants ; Formats, durée en place, Composition : 60/60 PASS.
+
+## Complément — vidéo iPhone du 12/12/2026 (02:33) : flashs
+
+**Demande (classe B)** : « Cette vidéo montrer un défaut, c'est flash dans tous les sens... ».
+
+**Analyse de la vidéo** (13,5 s, images extraites à 4 i/s) : à chaque changement de la barre (ouverture de la liste des unités, choix, panneau Système métrique / impérial par appui long, retour à la barre), tous les boutons en verre passent au gris foncé pendant environ 0,25 à 0,5 s, puis se redessinent ; les chevrons et boutons en fondu montrent aussi des capsules grises superposées.
+
+**Causes** : (a) démontrée par les sources — `RCTTextInputComponentView.updateProps` → `reloadInputViews` à chaque mise à jour du champ actif ; `GlassView` réinitialise son effet à chaque retour dans la fenêtre ; (b) documentation Apple — une opacité inférieure à 1 sur un parent d'une `UIVisualEffectView` l'empêche de s'afficher correctement ; or la barre fait apparaître et disparaître ses boutons en fondu (règle des fondus du 06/12/2026). Attribution de chaque flash individuel à (a) ou (b) : plausible, non mesurée.
+
+**Modification** (`KeyboardAccessoryBar.tsx`) : `GlassView` retiré des boutons ; capsule translucide dessinée par React Native (voile `rgba(255,255,255,0.6)`, liseré blanc, ombre 0,14/4) ; « Fermer » `colors.primary` à 90 % ; état appuyé du seul bouton touché (voile gris `rgba(205,210,220,0.85)`, « Fermer » à 65 %) ; bouton désactivé : libellé seul atténué. Détection iOS 26 conservée (`expo-glass-effect` pour la détection seulement). Aucune dépendance ajoutée.
+
+**Option écartée sans nouvelle autorisation** : flou natif (`expo-blur` ou correctif natif d'`expo-glass-effect`) — nouveau module natif et nouvelle build ; resterait exposé aux fondus (même classe UIVisualEffectView).
+
+**Tests** : `tsc` OK ; ESLint OK ; `KeyboardAccessoryBar.verreA1112` 8/8 PASS (aucun verre natif, capsule translucide, « Fermer » bleu, seul le bouton appuyé change, liseré, désactivé, fallback gris, rattachement) ; `KeyboardAccessoryBar*` + `ExecutionParametersSheet*` : 511 PASS, 2 FAIL préexistants ; Formats, durée en place, Composition : 60/60 PASS.
+
+**Documentation** : registre D-686 (6) ajouté ; contrat d'écran annoté.
+
+**À vérifier sur iPhone** : plus aucun flash ; rendu translucide jugé acceptable.
