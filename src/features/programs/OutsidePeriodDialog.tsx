@@ -40,7 +40,13 @@ export function OutsidePeriodDialog({
   onCancel,
   title,
   testIDPrefix,
+  confirmTone = "destructive",
 }: {
+  /**
+   * Recette du lot 2 (12/12/2026, Hermann : « Planifier une séance, programme affecté, créneau en dehors de la période du
+   * programme : le bouton du message "Ajuster les dates" doit être en bleu. ») : `primary` dans la planification. Absent : rouge.
+   */
+  readonly confirmTone?: "destructive" | "primary";
   /**
    * Lot 6, 23/11/2026 (y2 — Hermann : « changer la première fenêtre de dialogue : titre : Modifier la routine ; Texte primaire :
    * "X créneaux..." inchangé ; puis les […] boutons ») : titre donné, la question passe en texte. Absent : la question est le titre.
@@ -69,6 +75,7 @@ export function OutsidePeriodDialog({
       confirmLabel={t.outsideAdjust}
       confirmLabelStyle={type.dialogDestructiveActionLabel}
       confirmBordered={false}
+      confirmTone={confirmTone}
       onCancel={onCancel}
       onConfirm={onAdjust}
       testIDPrefix={testIDPrefix}

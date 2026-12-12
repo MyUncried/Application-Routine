@@ -124,6 +124,8 @@ Tests :
 
 À vérifier sur iPhone : l2-aucune (dates à l'ouverture), l2-q-rouge (bleu), l2-q-detacher (fenêtre), l2-deborde-fin et l2-raccourcir (plus de snackbar).
 
+Seconde recette (12/12/2026, versions 2 du cahier) : un seul commentaire de Hermann, « retirer le sous-titre "la routine et ses créneaux..." » ; la fenêtre de « Retirer » n'a plus de message. Puis : « Planifier une séance, programme affecté, créneau en dehors de la période du programme : le bouton du message "Ajuster les dates" doit être en bleu. » — `OutsidePeriodDialog` reçoit `confirmTone`, `"primary"` dans `PlanningScreen` seulement (rattachement et modale du programme inchangés, en rouge). Classe B. Tests : tsc et eslint propres ; `jest -w 2 src/features/programs src/features/planning` : 340 réussis, 1 ignoré (`ProgramScreens.test.tsx` et `PlanningScreen.integration.test.tsx` adaptés).
+
 ## Fichiers modifiés, commit, état Git
 
 - **Code, tests et spec** : commit `e598d8fa1`.

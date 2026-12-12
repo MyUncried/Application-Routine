@@ -847,7 +847,7 @@ export function ProgramSheetScreen({ params }: { readonly params: Params }) {
         <DecisionDialog
           title={fillTemplate(t.detachTitle, { name: detachAsked.name })}
           titleStyle={{ ...type.modalTitle, color: colors.dialogTitleText, textAlign: "center" }}
-          message={t.detachMessage}
+          message=""
           messageStyle={{ ...type.dialogMessage, color: colors.dialogMessageText, textAlign: "center" }}
           cancelLabel={t.detachCancel}
           cancelLabelStyle={{ ...type.dialogNeutralActionLabel, color: colors.dialogNeutralActionText }}

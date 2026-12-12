@@ -101,9 +101,9 @@ export const programs = {
     attach: "Rattacher une routine existante",
     detach: "Retirer",
     detachAccessibility: "Retirer {name} du programme",
-    /** Recette du lot 2 (11/12/2026, B24) : confirmation de « Retirer ». [Interprétation : libellés.] */
+    /** Recette du lot 2 (11/12/2026, B24) : confirmation de « Retirer ». [Message « La routine et ses créneaux restent dans le
+     * Journal. » — retiré le 12/12/2026 (Hermann : « retirer le sous-titre »).] */
     detachTitle: "Retirer « {name} » du programme ?",
-    detachMessage: "La routine et ses créneaux restent dans le Journal.",
     detachCancel: "Annuler",
     /** [Interprétation : créneau unique → « le 18 nov., 14 h ».] */
     onDate: "le {date}",

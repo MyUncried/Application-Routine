@@ -77,7 +77,6 @@ export const programs: Widen<typeof frPrograms> = {
     detach: "Remove",
     detachAccessibility: "Remove {name} from the program",
     detachTitle: "Remove “{name}” from the program?",
-    detachMessage: "The routine and its slots stay in the Journal.",
     detachCancel: "Cancel",
     onDate: "{date}",
     recurrenceStart: (recurrence: string): string => recurrence,

@@ -1031,6 +1031,7 @@ export function PlanningScreen({ params }: { readonly params: Params }) {
 
       {outsideCount !== null ? (
         <OutsidePeriodDialog
+          confirmTone="primary"
           count={outsideCount.count}
           before={outsideCount.before}
           after={outsideCount.count - outsideCount.before}

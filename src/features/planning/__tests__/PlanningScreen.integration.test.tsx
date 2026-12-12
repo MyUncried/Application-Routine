@@ -1,6 +1,6 @@
 import { act, fireEvent, render, screen, within } from "@testing-library/react-native";
 import { afterEach, beforeEach, describe, expect, it, jest } from "@jest/globals";
-import { Alert, AppState, Linking, ScrollView, View } from "react-native";
+import { Alert, AppState, Linking, ScrollView, StyleSheet, View } from "react-native";
 
 import { durationParameters } from "@/domain/activities/testing/executionParametersFixtures";
 import { EVERY_TIME } from "@/domain/planning/Routine";
@@ -958,6 +958,8 @@ describe("Recette du 23/11/2026 — programme d'une routine en modification", ()
     expect(screen.queryByText("Les garder dans le calendrier")).toBeNull();
     // Lot 6 (y2) : titre « Modifier la routine », la question en texte ; pas de seconde fenêtre « N créneaux à venir… ».
     expect(screen.getByText("Modifier la routine")).toBeTruthy();
+    // Recette du lot 2 (12/12/2026) : « Ajuster les dates » en bleu dans la planification.
+    expect(StyleSheet.flatten(screen.getByTestId("planning-outside-confirm").props.style).backgroundColor).toBe("#0508E5");
     fireEvent.press(screen.getByTestId("planning-outside-confirm"));
     await flush();
     expect(screen.queryByTestId("planning-modify-confirm")).toBeNull();

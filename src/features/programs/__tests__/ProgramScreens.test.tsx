@@ -298,7 +298,7 @@ describe("CE-PROG-02 — créer ou configurer un programme", () => {
     await flush();
     // Recette du lot 2 (11/12/2026, B24) : « Retirer » demande confirmation ; « Annuler » garde la routine.
     expect(screen.getByText("Retirer « Routine du soir » du programme ?")).toBeTruthy();
-    expect(screen.getByText("La routine et ses créneaux restent dans le Journal.")).toBeTruthy();
+    expect(screen.queryByText("La routine et ses créneaux restent dans le Journal.")).toBeNull();
     fireEvent.press(screen.getByTestId("program-detach-cancel"));
     await flush();
     expect(screen.getByText("25 créneaux, jusqu’au 29 août")).toBeTruthy();
