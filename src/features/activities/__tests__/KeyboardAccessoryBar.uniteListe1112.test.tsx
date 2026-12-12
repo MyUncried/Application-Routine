@@ -1,8 +1,8 @@
 import { describe, expect, it, jest } from "@jest/globals";
 import { act, fireEvent, render, screen } from "@testing-library/react-native";
-import { StyleSheet } from "react-native";
+import { StyleSheet, type ViewStyle } from "react-native";
 
-import { KeyboardAccessoryBar } from "@/features/activities/KeyboardAccessoryBar";
+import { KeyboardAccessoryBar, keyboardBarSlotWidth } from "@/features/activities/KeyboardAccessoryBar";
 
 /**
  * Recette du 11/12/2026 (Hermann, autres remarques, b) — barre de saisie des objectifs (formats et exercice libre) : « 1. L'unité ;
@@ -72,9 +72,30 @@ const ids = () => {
 };
 
 describe("Barre du clavier — liste des unités (recette du 11/12/2026, autres remarques, b)", () => {
-  it.each([false, true])("au repos : unité, « à l'échec », flèches, Fermer (barre animée : %s)", (animated) => {
+  // Hermann, 12/12/2026 : « Il faut que l'emplacement des flèches soit toujours aligné à gauche, puis les autres boutons dans l'ordre
+  // actuels ». [Unité, « à l'échec », flèches, Fermer — remplacé.]
+  it("barre animée (Formats) : flèches au 1er emplacement (gauche), unité au 2e, « à l'échec » au 3e, Fermer au 4e", () => {
+    render(bar(menu("METRIC", "REPETITIONS", () => undefined), true));
+    fireEvent(screen.getByTestId("execution-sheet-keyboard-bar", hidden), "layout", { nativeEvent: { layout: { width: 402, height: 52 } } });
+    const slot = keyboardBarSlotWidth(402);
+    const step = slot + 6;
+    const leftOf = (testID: string) => {
+      type Node = { props: { style?: unknown }; parent: Node | null };
+      let node: Node | null = screen.getByTestId(testID, hidden) as unknown as Node;
+      while (node !== null && StyleSheet.flatten(node.props.style as ViewStyle)?.position !== "absolute") node = node.parent;
+      if (node === null) throw new Error(`emplacement introuvable pour ${testID}`);
+      return StyleSheet.flatten(node.props.style as ViewStyle).left as number;
+    };
+    expect(leftOf("execution-sheet-keyboard-previous")).toBe(0);
+    expect(leftOf("execution-sheet-keyboard-next")).toBeLessThan(step);
+    expect(leftOf("keyboard-unit")).toBeCloseTo(step, 6);
+    expect(leftOf("execution-sheet-keyboard-failure")).toBeCloseTo(2 * step, 6);
+    expect(leftOf("execution-sheet-keyboard-close")).toBeCloseTo(3 * step, 6);
+  });
+
+  it.each([false, true])("au repos : flèches, unité, « à l'échec », Fermer (barre animée : %s)", (animated) => {
     render(bar(menu("METRIC", "REPETITIONS", () => undefined), animated));
-    expect(ids()).toEqual(["keyboard-unit", "execution-sheet-keyboard-failure", "execution-sheet-keyboard-previous", "execution-sheet-keyboard-next", "execution-sheet-keyboard-close"]);
+    expect(ids()).toEqual(["execution-sheet-keyboard-previous", "execution-sheet-keyboard-next", "keyboard-unit", "execution-sheet-keyboard-failure", "execution-sheet-keyboard-close"]);
     expect(screen.queryByTestId("keyboard-unit-list", hidden)).toBeNull();
   });
 
@@ -101,7 +122,7 @@ describe("Barre du clavier — liste des unités (recette du 11/12/2026, autres 
         expect(onPick).toHaveBeenCalledTimes(1);
         expect(onPick).toHaveBeenCalledWith(key);
         expect(screen.queryByTestId("keyboard-unit-list", hidden)).toBeNull();
-        expect(ids()[0]).toBe("keyboard-unit");
+        expect(ids().slice(0, 3)).toEqual(["execution-sheet-keyboard-previous", "execution-sheet-keyboard-next", "keyboard-unit"]);
         expect(ids()).toContain("execution-sheet-keyboard-close");
         view.unmount();
       }
@@ -111,7 +132,7 @@ describe("Barre du clavier — liste des unités (recette du 11/12/2026, autres 
   it("appui court en Distance : la liste, jamais la bascule m ↔ km ; « à l'échec » absent s'il n'est pas permis", () => {
     const onPick = jest.fn();
     render(bar(menu("METRIC", "m", onPick, () => undefined), false, false));
-    expect(ids()).toEqual(["keyboard-unit", "execution-sheet-keyboard-previous", "execution-sheet-keyboard-next", "execution-sheet-keyboard-close"]);
+    expect(ids()).toEqual(["execution-sheet-keyboard-previous", "execution-sheet-keyboard-next", "keyboard-unit", "execution-sheet-keyboard-close"]);
     fireEvent.press(screen.getByTestId("keyboard-unit"));
     expect(onPick).not.toHaveBeenCalled();
     expect(screen.getByTestId("keyboard-unit-choice-m").props.accessibilityState).toMatchObject({ selected: true });

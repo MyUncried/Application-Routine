@@ -659,10 +659,28 @@ export function KeyboardAccessoryBar({
           importantForAccessibility={unitList !== null ? "no-hide-descendants" : "auto"}
           testID={tid("keyboard-bar-content")}
         >
+        {/*
+          Hermann, 12/12/2026 : « Il faut que l'emplacement des flèches soit toujours aligné à gauche, puis les autres boutons dans
+          l'ordre actuels » — flèches dans le 1er emplacement, puis unité, « À l'échec » (ou emplacements réservés) et « Fermer », dans
+          l'ordre précédent. [Flèches au 3e emplacement (D-684 (1), 07/12/2026) — remplacé.]
+        */}
+        {animated ? null : (
+          <View style={[styles.slot, styles.chevronPair]}>
+            {chevron("up", canPrevious, onPrevious, "execution-sheet-keyboard-previous", labels.previousSpoken, false)}
+            {chevron("down", canNext, onNext, "execution-sheet-keyboard-next", labels.nextSpoken, false)}
+          </View>
+        )}
         {animated ? (
           // Quatre emplacements fixes ; unités, ± et flèches apparaissent, disparaissent et se déplacent en fondu lent.
           <View style={styles.unitsRow} testID={tid("keyboard-units")}>
-            <Animated.View pointerEvents={hasUnits ? "box-none" : "none"} style={[styles.layer, { opacity: anim.units }]} accessibilityElementsHidden={!hasUnits} importantForAccessibility={hasUnits ? "auto" : "no-hide-descendants"}>
+            {/* Flèches en tête, aussi dans l'ordre de lecture (VoiceOver) : 1er emplacement. */}
+            <Animated.View pointerEvents={canPrevious && !(hasUnits && unitsPicking) ? "auto" : "none"} style={[styles.unitSlot, { width: chevronWidth, left: 0, opacity: anim.previous }]}>
+              {chevron("up", canPrevious, onPrevious, "execution-sheet-keyboard-previous", labels.previousSpoken, true)}
+            </Animated.View>
+            <Animated.View pointerEvents={canNext && !(hasUnits && unitsPicking) ? "auto" : "none"} style={[styles.unitSlot, { width: chevronWidth, left: chevronWidth + BAR_CHEVRON_GAP, opacity: anim.next }]}>
+              {chevron("down", canNext, onNext, "execution-sheet-keyboard-next", labels.nextSpoken, true)}
+            </Animated.View>
+            <Animated.View pointerEvents={hasUnits ? "box-none" : "none"} style={[styles.layer, { left: step, opacity: anim.units }]} accessibilityElementsHidden={!hasUnits} importantForAccessibility={hasUnits ? "auto" : "no-hide-descendants"}>
               {(["REPETITIONS", "DURATION"] as const).map((mode) => {
                 const isCurrent = shownCurrent === mode;
                 const picking = units?.picking ?? false;
@@ -699,7 +717,7 @@ export function KeyboardAccessoryBar({
                 );
               })}
             </Animated.View>
-            <Animated.View pointerEvents={hasSign ? "auto" : "none"} style={[styles.unitSlot, { width: slotWidth, opacity: anim.sign }]} accessibilityElementsHidden={!hasSign} importantForAccessibility={hasSign ? "auto" : "no-hide-descendants"}>
+            <Animated.View pointerEvents={hasSign ? "auto" : "none"} style={[styles.unitSlot, { width: slotWidth, left: step, opacity: anim.sign }]} accessibilityElementsHidden={!hasSign} importantForAccessibility={hasSign ? "auto" : "no-hide-descendants"}>
               <BarPressable
         glass={glass}
                 onPress={() => sign?.onPress()}
@@ -723,23 +741,17 @@ export function KeyboardAccessoryBar({
                 </View>
               </BarPressable>
             </Animated.View>
-            {unitMenu !== null ? <View style={[styles.unitSlot, { width: slotWidth }]}>{unitMenuControl(true)}</View> : null}
+            {unitMenu !== null ? <View style={[styles.unitSlot, { width: slotWidth, left: step }]}>{unitMenuControl(true)}</View> : null}
             {option !== null && !hasUnits && !hasSign ? (
-              <View style={[styles.unitSlot, { width: slotWidth, left: unitMenu !== null ? step : 0 }]}>
+              <View style={[styles.unitSlot, { width: slotWidth, left: unitMenu !== null ? 2 * step : step }]}>
                 {button(option.label, option.label, true, option.onPress, option.testID, { selected: option.selected })}
               </View>
             ) : null}
             {distanceUnit !== null && !hasUnits && unitMenu === null ? (
-              <View style={[styles.unitSlot, { width: slotWidth, left: step }]}>
+              <View style={[styles.unitSlot, { width: slotWidth, left: 2 * step }]}>
                 {distanceUnitControl(true)}
               </View>
             ) : null}
-            <Animated.View pointerEvents={canPrevious && !(hasUnits && unitsPicking) ? "auto" : "none"} style={[styles.unitSlot, { width: chevronWidth, left: 2 * step, opacity: anim.previous }]}>
-              {chevron("up", canPrevious, onPrevious, "execution-sheet-keyboard-previous", labels.previousSpoken, true)}
-            </Animated.View>
-            <Animated.View pointerEvents={canNext && !(hasUnits && unitsPicking) ? "auto" : "none"} style={[styles.unitSlot, { width: chevronWidth, left: 2 * step + chevronWidth + BAR_CHEVRON_GAP, opacity: anim.next }]}>
-              {chevron("down", canNext, onNext, "execution-sheet-keyboard-next", labels.nextSpoken, true)}
-            </Animated.View>
             <View style={[styles.unitSlot, { width: slotWidth, left: 3 * step }]}>
               {button(labels.close, labels.close, true, onClose, "execution-sheet-keyboard-close", { primary: true })}
             </View>
@@ -770,12 +782,6 @@ export function KeyboardAccessoryBar({
             : distanceUnit !== null
               ? distanceUnitControl(false)
               : emptySlot("execution-sheet-keyboard-unit-slot")}
-        {animated ? null : (
-          <View style={[styles.slot, styles.chevronPair]}>
-            {chevron("up", canPrevious, onPrevious, "execution-sheet-keyboard-previous", labels.previousSpoken, false)}
-            {chevron("down", canNext, onNext, "execution-sheet-keyboard-next", labels.nextSpoken, false)}
-          </View>
-        )}
         {animated ? null : button(labels.close, labels.close, true, onClose, "execution-sheet-keyboard-close", { primary: true })}
         </View>
         {systemPanel}
