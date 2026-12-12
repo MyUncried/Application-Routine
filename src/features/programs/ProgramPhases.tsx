@@ -18,8 +18,7 @@ import { colors, spacing, type } from "@/shared/ui/tokens";
 
 const t = strings.programs.phases;
 /** Figma PROG 17 : en-tête des phases #EEF0F4, phase sélectionnée #D5D8E0, durée en gris. */
-const HEADER_SURFACE = "#EEF0F4";
-const HEADER_SELECTED = "#D5D8E0";
+const FRAME = { backgroundColor: colors.background, borderRadius: 8, borderWidth: StyleSheet.hairlineWidth, borderColor: colors.border } as const;
 
 export type PhaseTime = "PAST" | "CURRENT" | "FUTURE";
 
@@ -37,7 +36,12 @@ export function PhaseHeader({
   onSelect,
   onAddFirst,
   addAvailable,
+  soleName,
+  soleDuration,
 }: {
+  /** Sans phase : nom du programme et durée de la phase unique (recette du 12/12/2026). */
+  readonly soleName: string;
+  readonly soleDuration: string | null;
   readonly phases: readonly PhaseItem[];
   readonly selectedId: string | null;
   readonly onSelect: (id: string) => void;
@@ -46,8 +50,19 @@ export function PhaseHeader({
 }) {
   if (phases.length === 0)
     return (
+      // Recette du 12/12/2026 (Hermann : « Un programme sans phase à en faite une seule phase réelle - qui porte le nom du
+      // programme. ») : cadre de la phase unique, nom du programme et durée, avec « + ». [Cadre « Sans phase » — remplacé.]
       <View style={[styles.header, styles.noPhase]} testID="program-phases-none">
-        <Text style={styles.noPhaseText}>{t.noPhase}</Text>
+        <View style={styles.soleText}>
+          <Text style={styles.phaseName} numberOfLines={1} testID="program-phases-sole-name">
+            {soleName}
+          </Text>
+          {soleDuration === null ? null : (
+            <Text style={styles.phaseDuration} numberOfLines={1}>
+              {soleDuration}
+            </Text>
+          )}
+        </View>
         <Pressable
           onPress={onAddFirst}
           accessibilityRole="button"
@@ -164,14 +179,18 @@ export function PhaseCard({
 }
 
 const styles = StyleSheet.create({
-  header: { borderRadius: 8, backgroundColor: HEADER_SURFACE },
-  noPhase: { minHeight: 40, flexDirection: "row", alignItems: "center", justifyContent: "center", paddingHorizontal: spacing[12] },
-  noPhaseText: { ...type.supporting, color: colors.textSecondary, flex: 1, textAlign: "center" },
+  // Recette du 12/12/2026 (Hermann, cadre des phases : « fond blanc, liseré fin » ; « il faut un espace entre le bord des cadres ») :
+  // cadres blancs à liseré fin, séparés de 8 ; phase choisie : liseré bleu (comme la barre choisie du plan). [Bande grise #EEF0F4,
+  // phase choisie sur fond #D5D8E0 — remplacé.]
+  header: {},
+  noPhase: { ...FRAME, minHeight: 40, flexDirection: "row", alignItems: "center", justifyContent: "center", paddingHorizontal: spacing[12] },
+  // Texte centré sur le cadre : marge à gauche égale à la place du « + ».
+  soleText: { flex: 1, alignItems: "center", paddingLeft: 22 },
   plus: { fontFamily: "Inter_500Medium", fontWeight: "500", fontSize: 22, lineHeight: 26, color: colors.primary },
   plusUnavailable: { color: colors.textSecondary },
-  phaseRow: { flexDirection: "row", padding: 2, gap: 2 },
-  phase: { flex: 1, minHeight: 40, borderRadius: 6, alignItems: "center", justifyContent: "center", paddingHorizontal: 4 },
-  phaseSelected: { backgroundColor: HEADER_SELECTED },
+  phaseRow: { flexDirection: "row", gap: spacing[8] },
+  phase: { ...FRAME, flex: 1, minHeight: 40, alignItems: "center", justifyContent: "center", paddingHorizontal: 4 },
+  phaseSelected: { borderColor: colors.primary, borderWidth: 1.5 },
   phaseName: { fontFamily: "Inter_500Medium", fontWeight: "500", fontSize: 13, color: colors.textPrimary },
   phaseDuration: { ...type.supporting, fontSize: 11, color: colors.textSecondary },
   card: { backgroundColor: colors.background, borderRadius: 12, overflow: "hidden" },

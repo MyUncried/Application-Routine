@@ -963,6 +963,8 @@ export function ProgramSheetScreen({ params }: { readonly params: Params }) {
     const anchor = effectiveWindow.view === "MONTH" && selectedDay !== null ? selectedDay : effectiveWindow.first;
     setPlanWindow(windowFor(view, planModel.start, planModel.end, anchor));
     setStoredPlanView(view);
+    // Vue calendrier : pas de cadres des phases (recette du 12/12/2026), donc plus de phase choisie ni de sa carte.
+    if (view === "MONTH") setSelectedPhaseId(null);
     if (storedId !== null) programs.setPlanView(storedId, view).catch((error: unknown) => console.error("La vue du plan n'a pas pu être mémorisée.", error));
   };
   // Sélection (D-672) : une phase ou une routine ; un élément disparu n'est plus sélectionné (sa carte disparaît).
@@ -1040,6 +1042,33 @@ export function ProgramSheetScreen({ params }: { readonly params: Params }) {
     </Pressable>
   );
 
+  // Phases (D-633, PROG 16 et 17) : « Sans phase » avec « + », ou en-tête des phases, et leurs messages.
+  const phasesBlock = (
+    <>
+      <PhaseHeader
+        phases={phaseItems}
+        selectedId={selectedPhase?.id ?? null}
+        onSelect={(id) => {
+          setSelectedRoutineId(null);
+          setSelectedPhaseId((current) => (current === id ? null : id));
+        }}
+        onAddFirst={addPhaseAction}
+        addAvailable={addResult.status === "OK"}
+        soleName={draft.name.trim() === "" ? t.namePlaceholder : draft.name.trim()}
+        soleDuration={draft.startDate === null || draft.endDate === null ? null : durationText}
+      />
+      {phaseNotice === null ? null : (
+        <FadeText style={styles.notice} accessibilityLiveRegion="polite" testID="program-phase-notice">
+          {phaseNotice}
+        </FadeText>
+      )}
+      {overflow > 0 ? (
+        <Text style={styles.notice} testID="program-phase-overflow">
+          {fillTemplate(overflow === 1 ? tph.overflowOne : tph.overflowMany, { count: String(overflow) })}
+        </Text>
+      ) : null}
+    </>
+  );
   return (
     <GestureHandlerRootView style={styles.gestureRoot}>
     <ScreenShell backgroundColor={colors.catalogueProgramsBackground}>
@@ -1097,43 +1126,31 @@ export function ProgramSheetScreen({ params }: { readonly params: Params }) {
             onChange={changeSetting}
           />
 
-          {/* Suivi de la douleur (D-551) : ligne pleine largeur avec interrupteur, consentement inchangé. */}
-          <View style={[styles.card, styles.switchRow]} testID="program-pain">
-            <Text style={styles.label}>{t.painTracking}</Text>
-            <Switch
-              {...switchOffColors}
-              style={switchNudge}
-              value={draft.painTracking}
-              onValueChange={togglePain}
-              accessibilityLabel={t.painTracking}
-              testID="program-pain-switch"
-            />
+          {/* Suivi de la douleur (D-551) : interrupteur, consentement inchangé. Recette du 12/12/2026 (Hermann : « Suivi de la douleur,
+              vérifie Figma : pas de cadre, lignes de séparation avant et après ») : PROG 13 et 19 — ligne de 42 sans carte, pleine largeur,
+              séparateur de 1 au-dessus et au-dessous, 6 sous la phrase. [Carte blanche — remplacé.] */}
+          <View style={styles.painGroup}>
+            <View style={styles.rule} />
+            <View style={styles.painRow} testID="program-pain">
+              <Text style={styles.label}>{t.painTracking}</Text>
+              <Switch
+                {...switchOffColors}
+                style={switchNudge}
+                value={draft.painTracking}
+                onValueChange={togglePain}
+                accessibilityLabel={t.painTracking}
+                testID="program-pain-switch"
+              />
+            </View>
+            <View style={styles.rule} />
           </View>
 
-          {/* Phases (D-633, PROG 16 et 17) : « Sans phase » avec « + », ou en-tête des phases ; carte de la phase sélectionnée. */}
-          <PhaseHeader
-            phases={phaseItems}
-            selectedId={selectedPhase?.id ?? null}
-            onSelect={(id) => {
-              setSelectedRoutineId(null);
-              setSelectedPhaseId((current) => (current === id ? null : id));
-            }}
-            onAddFirst={addPhaseAction}
-            addAvailable={addResult.status === "OK"}
-          />
-          {phaseNotice === null ? null : (
-            <FadeText style={styles.notice} accessibilityLiveRegion="polite" testID="program-phase-notice">
-              {phaseNotice}
-            </FadeText>
-          )}
-          {overflow > 0 ? (
-            <Text style={styles.notice} testID="program-phase-overflow">
-              {fillTemplate(overflow === 1 ? tph.overflowOne : tph.overflowMany, { count: String(overflow) })}
-            </Text>
-          ) : null}
-          {/* Plan du programme (lot 4 ; D-633, D-672 ; PROG 19 à 21). */}
+          {/* Plan du programme (lot 4 ; D-633, D-672 ; PROG 19 à 21). Recette du 12/12/2026 (Hermann : « Mettre la ligne de sélection
+              de la vue au dessus des phases (voir Figma) ») : PROG 13 et 19 — ligne de titre, puis phases, puis frise ou calendrier.
+              [Phases au-dessus de la ligne de titre — remplacé.] Sans plan (pas encore de début), les phases seules. */}
           {planModel !== null && effectiveWindow !== null ? (
             <ProgramPlan
+              phases={phasesBlock}
               model={planModel}
               window={effectiveWindow}
               canPrevious={canShift(effectiveWindow, planModel.start, planModel.end, -1)}
@@ -1141,12 +1158,15 @@ export function ProgramSheetScreen({ params }: { readonly params: Params }) {
               onShift={shiftPlan}
               onChangeView={changePlanView}
               phaseNames={phaseNames}
+              soleName={current.phases.length === 0 ? (draft.name.trim() === "" ? t.namePlaceholder : draft.name.trim()) : null}
               selectedRoutineId={selectedRoutine?.id ?? null}
               onSelectRoutine={selectRoutine}
               selectedDay={selectedDay}
               onSelectDay={setSelectedDay}
             />
-          ) : null}
+          ) : (
+            phasesBlock
+          )}
           {selectedRoutine === null ? null : (
             <ProgramRoutineCard
               name={selectedRoutine.name}
@@ -1169,11 +1189,9 @@ export function ProgramSheetScreen({ params }: { readonly params: Params }) {
 
           {/* Routines du programme (D-544) : lignes du Journal ; toucher : planification ; glisser : « Retirer » (B24). Le plan du
               programme (lot 4) les remplacera par ses barres. */}
-          {listed.length === 0 ? (
-            <Text style={styles.notice} testID="program-empty-plan">
-              {t.emptyPlan}
-            </Text>
-          ) : (
+          {/* Recette du 12/12/2026 (Hermann : « Retire le texte "ajouter une routine..." … que je n'ai jamais demandé ») : aucune
+              invitation sous le plan vide. [« Ajoute une routine ou planifie une séance avec + » — remplacé.] */}
+          {listed.length === 0 ? null : (
             <View style={[styles.card, styles.routines]} testID="program-plannings">
               {listed.map((routine) => {
                 const frame = routineProgramFrame(routine, draft);
@@ -1698,6 +1716,10 @@ const styles = StyleSheet.create({
   // D-544 : routines à 8 du haut de la carte, 8 entre elles.
   routines: { paddingVertical: spacing[8], gap: spacing[8] },
   separator: { height: 1, backgroundColor: colors.border, marginHorizontal: spacing[12] },
+  // Figma PROG 13 / 19 : séparateurs pleine largeur, 6 sous la phrase, 3 jusqu'à la ligne de titre du plan (écart de la liste : 12).
+  painGroup: { marginTop: 6 - spacing[12], marginBottom: 3 - spacing[12] },
+  rule: { height: 1, backgroundColor: colors.border },
+  painRow: { minHeight: 42, flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: spacing[8] },
   notice: { ...type.supporting, color: colors.textSecondary },
   error: { ...type.supporting, color: colors.danger },
   cardNotice: { paddingHorizontal: spacing[16], paddingBottom: spacing[8] },

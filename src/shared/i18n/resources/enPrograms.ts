@@ -93,7 +93,6 @@ export const programs: Widen<typeof frPrograms> = {
     endFixed: "Fixed end date",
     endFixedUnavailable: "Inserted rest postpones the end: switch it to within the periods to fix the end date.",
     saveLabel: "Save",
-    emptyPlan: "Add a routine or schedule a workout with +",
     addPhase: "Add a phase",
     planSession: "Schedule a workout",
   },

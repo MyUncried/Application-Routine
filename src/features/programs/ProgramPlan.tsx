@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 import { Pressable, StyleSheet, Text, View, type LayoutChangeEvent } from "react-native";
 import { Gesture, GestureDetector } from "react-native-gesture-handler";
 import Svg, { Circle, Line, Rect } from "react-native-svg";
@@ -145,20 +145,22 @@ function ViewControl({ view, onChange }: { readonly view: ProgramPlanView; reado
   );
 }
 
-function shortDate(date: LocalDate, withYear: boolean): string {
-  return parseLocalDate(date).toLocaleDateString(appLocaleTag, { day: "numeric", month: "short", ...(withYear ? { year: "numeric" } : {}) });
+function shortDate(date: LocalDate): string {
+  return parseLocalDate(date).toLocaleDateString(appLocaleTag, { day: "numeric", month: "short" });
 }
 
-/** Titre : « 15 sept. – 26 oct. » ; calendrier : « Octobre » ; l'année seulement hors de l'année en cours (D-633). */
+/**
+ * Titre : « 15 sept. – 26 oct. » ; calendrier : « Octobre » (l'année seulement hors de l'année en cours, D-633). Recette du 12/12/2026
+ * (Hermann : « Dates du programme sous la douleur : retirer la date, comme dans Figma ») : la frise n'écrit jamais l'année.
+ * [Frise : année hors de l'année en cours — remplacé.]
+ */
 export function planTitle(window: PlanWindow, end: LocalDate, today: LocalDate): string {
   const year = today.slice(0, 4);
   if (window.view === "MONTH") {
     const label = parseLocalDate(window.first).toLocaleDateString(appLocaleTag, { month: "long", ...(window.first.slice(0, 4) !== year ? { year: "numeric" } : {}) });
     return label.charAt(0).toLocaleUpperCase(appLocaleTag) + label.slice(1);
   }
-  const last = windowLast(window, end);
-  const outside = window.first.slice(0, 4) !== year || last.slice(0, 4) !== year;
-  return `${shortDate(window.first, outside)} – ${shortDate(last, outside)}`;
+  return `${shortDate(window.first)} – ${shortDate(windowLast(window, end))}`;
 }
 
 /** Durée du plan : « 40 min », « 1 h 50 » ; préfixe « ≈ » ou « ≥ » (D-672, qualification existante). [Choix C28.] */
@@ -181,6 +183,10 @@ export type ProgramPlanProps = {
   readonly onSelectRoutine: (routineId: string) => void;
   readonly selectedDay: LocalDate | null;
   readonly onSelectDay: (day: LocalDate) => void;
+  /** Programme sans phase : nom de sa phase unique, le nom du programme (recette du 12/12/2026) ; null s'il a des phases. */
+  readonly soleName?: string | null;
+  /** Phases, entre la ligne de titre et la frise (Figma PROG 13 et 19). */
+  readonly phases?: ReactNode;
 };
 
 export function ProgramPlan(props: ProgramPlanProps) {
@@ -212,6 +218,10 @@ export function ProgramPlan(props: ProgramPlanProps) {
         </View>
         <ViewControl view={window.view} onChange={props.onChangeView} />
       </View>
+      {/* Recette du 12/12/2026 (cadre des phases : « augmenter l'espace entre le cadre et la barre de séparation » ; « réduire un peu
+          l'espace avec la ligne du calendrier ») et Figma PROG 13 : phases à 8 de la ligne de titre et de la frise. */}
+      {/* Recette du 12/12/2026 (Hermann : « Les cadres des phases ne doit pas apparaître dans la vue calendrier mois »). */}
+      {props.phases === undefined || window.view === "MONTH" ? null : <View style={styles.phases}>{props.phases}</View>}
       <GestureDetector gesture={swipe}>
         <View onLayout={onLayout} collapsable={false}>
           {window.view === "MONTH" ? <MonthView {...props} width={width} /> : window.view === "DAY" ? <DayStrip {...props} width={width} /> : <WeekStrip {...props} width={width} />}
@@ -279,7 +289,7 @@ function DayStrip({ model, window, width, selectedRoutineId, onSelectRoutine }: 
     if (day?.periodStart === true)
       labels.push(
         <Text key={date} style={[styles.axis, { left: index * dayWidth + 2 }]} numberOfLines={1}>
-          {shortDate(date, false)}
+          {shortDate(date)}
         </Text>,
       );
   }
@@ -392,7 +402,13 @@ function WeekStrip({ model, window, width, selectedRoutineId, onSelectRoutine }:
   );
 }
 
-function MonthView({ model, window, width, phaseNames, selectedDay, onSelectDay }: ProgramPlanProps & { readonly width: number }) {
+function MonthView({ model, window, width, phaseNames, soleName = null, selectedDay, onSelectDay }: ProgramPlanProps & { readonly width: number }) {
+  // Recette du 12/12/2026 (Hermann : « Un programme sans phase à en faite une seule phase réelle - qui porte le nom du programme. » ;
+  // « Et du coup, dans la vue calendrier on doit voir le bandeau de la phase. ») : sans phase, chaque jour du programme porte le bandeau
+  // de la phase unique, au nom du programme.
+  const SOLE = "\u0000sole";
+  const phaseOf = (day: ReturnType<typeof model.dayOf>) => (day === null || day === undefined ? null : (day.phaseId ?? (soleName === null ? null : SOLE)));
+  const nameOf = (phase: string) => (phase === SOLE ? (soleName ?? "") : (phaseNames.get(phase) ?? ""));
   const cell = width / 7;
   const weeks = monthWeeks(window.first);
   const month = window.first.slice(0, 7);
@@ -413,9 +429,9 @@ function MonthView({ model, window, width, phaseNames, selectedDay, onSelectDay 
             const marks = model.marksOn(date);
             const previous = index > 0 ? model.dayOf(week[index - 1]!) : model.dayOf(addDays(date, -1));
             const next = index < 6 ? model.dayOf(week[index + 1]!) : model.dayOf(addDays(date, 1));
-            const phase = day?.phaseId ?? null;
-            const opensLeft = phase !== null && previous?.phaseId === phase;
-            const opensRight = phase !== null && next?.phaseId === phase;
+            const phase = phaseOf(day);
+            const opensLeft = phase !== null && phaseOf(previous) === phase;
+            const opensRight = phase !== null && phaseOf(next) === phase;
             const selected = date === selectedDay;
             return (
               <Pressable
@@ -440,7 +456,7 @@ function MonthView({ model, window, width, phaseNames, selectedDay, onSelectDay 
                     >
                       {!opensLeft ? (
                         <Text style={styles.bandName} numberOfLines={1}>
-                          {phaseNames.get(phase) ?? ""}
+                          {nameOf(phase)}
                         </Text>
                       ) : null}
                     </View>
@@ -493,6 +509,7 @@ function DayCard({ model, day }: { readonly model: ProgramPlanModel; readonly da
 }
 
 const styles = StyleSheet.create({
+  phases: { marginTop: 5, marginBottom: spacing[8], gap: spacing[8] },
   titleRow: { flexDirection: "row", alignItems: "center", minHeight: 44, gap: spacing[8] },
   title: { flex: 1, fontFamily: "Inter_600SemiBold", fontWeight: "600", fontSize: 15, color: colors.textPrimary },
   arrows: { flexDirection: "row", gap: spacing[16], paddingHorizontal: spacing[8] },

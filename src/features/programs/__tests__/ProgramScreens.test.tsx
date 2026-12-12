@@ -288,7 +288,8 @@ describe("CE-PROG-02-C — créer ou configurer un programme (lot 3)", () => {
     expect(within(screen.getByTestId("program-end-date")).getByText("6 sept. 2030")).toBeTruthy();
     // L'objectif n'est plus affiché ni saisi (D-633) ; état vide (CE-PROG-02-C).
     expect(screen.queryByTestId("program-objective")).toBeNull();
-    expect(screen.getByText("Ajoute une routine ou planifie une séance avec +")).toBeTruthy();
+    // Recette du 12/12/2026 : aucune invitation sous le plan vide.
+    expect(screen.queryByText("Ajoute une routine ou planifie une séance avec +")).toBeNull();
     expect(screen.getByTestId("program-pain-switch").props.value).toBe(false);
     expect(saveButton().props.accessibilityState).toMatchObject({ disabled: true });
     fireEvent.changeText(screen.getByTestId("program-name"), "Genou");
@@ -531,7 +532,7 @@ describe("Lot 3 — période du programme (D-633, D-673)", () => {
     render(withService(<ProgramSheetScreen params={{ programId: program.id }} />));
     await flush();
     expect(screen.queryByTestId("program-period")).toBeNull();
-    expect(screen.getByText("13 semaines")).toBeTruthy();
+    expect(within(screen.getByTestId("program-duration")).getByText("13 semaines")).toBeTruthy();
     fireEvent.press(screen.getByTestId("program-start-date"));
     expect(screen.getByTestId("program-period")).toBeTruthy();
     expect(screen.getByText("Pendant")).toBeTruthy();
@@ -593,7 +594,7 @@ describe("Lot 3 — période du programme (D-633, D-673)", () => {
     render(withService(<ProgramSheetScreen params={{ programId: program.id }} />));
     await flush();
     // 92 jours : la durée s'affiche en jours.
-    expect(screen.getByText("92 jours")).toBeTruthy();
+    expect(within(screen.getByTestId("program-duration")).getByText("92 jours")).toBeTruthy();
     fireEvent.press(screen.getByTestId("program-duration"));
     expect(screen.getByTestId("program-period")).toBeTruthy();
     const wheel = durationWheel();
@@ -846,7 +847,8 @@ describe("Lot 3 — phases (D-633, D-670, A07)", () => {
     const program = await createProgram({ startDate: "2030-09-15", endDate: "2030-12-14" });
     render(withService(<ProgramSheetScreen params={{ programId: program.id }} />));
     await flush();
-    expect(screen.getByText("Sans phase")).toBeTruthy();
+    // Recette du 12/12/2026 : sans phase, une seule phase qui porte le nom du programme.
+    expect(screen.getByTestId("program-phases-sole-name").props.children).toBe(screen.getByTestId("program-name").props.value);
     fireEvent.press(screen.getByTestId("program-phases-add"));
     // 13 périodes : 7 et 6 semaines.
     expect(screen.getByText("Phase 1")).toBeTruthy();
@@ -927,7 +929,8 @@ describe("Lot 3 — phases (D-633, D-670, A07)", () => {
     expect(dialog.buttons.map((button) => button.text)).toEqual(["Réduire la phase suivante", "Annuler"]);
     expect(dialog.message).toBe("La date de fin est fixe : elle ne peut pas être déplacée.");
     fireEvent.press(screen.getByTestId("program-phase-delete"));
-    expect(screen.getByText("Sans phase")).toBeTruthy();
+    // Recette du 12/12/2026 : sans phase, une seule phase qui porte le nom du programme.
+    expect(screen.getByTestId("program-phases-sole-name").props.children).toBe(screen.getByTestId("program-name").props.value);
     expect(screen.queryByTestId("program-phase-card")).toBeNull();
   });
 
@@ -950,6 +953,7 @@ describe("Lot 3 — phases (D-633, D-670, A07)", () => {
     ]);
     render(withService(<ProgramSheetScreen params={{ programId: program.id }} />));
     await flush();
+    fireEvent.press(screen.getByTestId("program-plan-view-DAY")); // Programme commencé : vue calendrier, sans cadres des phases (recette du 12/12/2026).
     fireEvent.press(screen.getByTestId("program-phase-ph-a"));
     expect(screen.queryByTestId("program-phase-delete")).toBeNull();
     fireEvent.press(screen.getByTestId("program-phase-terminate"));
@@ -975,6 +979,7 @@ describe("Lot 3 — phases (D-633, D-670, A07)", () => {
     render(withService(<ProgramSheetScreen params={{ programId: program.id }} />));
     await flush();
     fireEvent.changeText(screen.getByTestId("program-name"), "Genou 2");
+    fireEvent.press(screen.getByTestId("program-plan-view-DAY")); // Programme commencé : vue calendrier, sans cadres des phases (recette du 12/12/2026).
     fireEvent.press(screen.getByTestId("program-phase-ph-a"));
     fireEvent.press(screen.getByTestId("program-phase-terminate"));
     const draft = lastAlert(alertSpy);
@@ -1054,6 +1059,13 @@ describe("Lot 4 — plan du programme (D-633, D-672)", () => {
     await flush();
     expect(view("MONTH").props.accessibilityState).toEqual({ selected: true });
     expect(title()).toBe("Août");
+    // Recette du 12/12/2026 : pas de cadres des phases dans la vue calendrier ; de retour dans les frises. Sans phase, le bandeau de la
+    // phase unique porte le nom du programme, écrit au premier jour (comme le bandeau d'une phase).
+    expect(screen.queryByTestId("program-phases-none")).toBeNull();
+    const name = screen.getByTestId("program-name").props.value as string;
+    expect(within(screen.getByTestId("program-plan-day-2030-08-01")).getByText(name)).toBeTruthy();
+    expect(within(screen.getByTestId("program-plan-day-2030-08-05")).queryByText(name)).toBeNull();
+    expect(within(screen.getByTestId("program-plan-day-2030-08-06")).queryByText(name)).toBeNull();
     fireEvent.press(screen.getByTestId("program-plan-next"));
     expect(title()).toBe("Septembre");
     expect(screen.getByTestId("program-plan-next").props.accessibilityState).toEqual({ disabled: true });
@@ -1063,6 +1075,7 @@ describe("Lot 4 — plan du programme (D-633, D-672)", () => {
     // Semaine du programme contenant le 14 septembre, ramenée à la fin : 22 août – 30 sept.
     expect(title()).toBe("22 août – 30 sept.");
     expect(screen.queryByTestId("program-plan-day-card")).toBeNull();
+    expect(screen.getByTestId("program-phases-none")).toBeTruthy();
   });
 
   it("toucher une barre sélectionne la routine : carte en lecture seule, « Modifier › » vers la planification ; conservée au changement de vue ; une phase la remplace", async () => {

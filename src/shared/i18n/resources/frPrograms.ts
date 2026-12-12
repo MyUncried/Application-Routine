@@ -132,7 +132,6 @@ export const programs = {
     /** D-633 : « Enregistrer » pleine largeur en bas. */
     saveLabel: "Enregistrer",
     /** CE-PROG-02-C, état vide. */
-    emptyPlan: "Ajoute une routine ou planifie une séance avec +",
     /** D-633 : options du bouton « + ». */
     addPhase: "Ajouter une phase",
     planSession: "Planifier une séance",

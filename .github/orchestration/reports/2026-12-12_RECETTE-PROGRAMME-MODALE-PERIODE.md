@@ -79,6 +79,10 @@ Planification, composition et Agenda inchangés : les réglages ajoutés aux com
 - Un mois de six semaines (par exemple mars 2027) dans les calendriers de Début et de Fin.
 - Réglage « Réduire les animations » activé : les tiroirs s'ouvrent sans mouvement.
 
+## Suite de la recette (même jour, R8 à R12)
+
+Douleur sans cadre entre deux séparateurs ; invitation du plan vide retirée ; titre des frises sans année ; cadres des phases blancs à liseré fin, sous la ligne de titre du plan, absents de la vue calendrier ; programme sans phase : cadre et bandeau au nom du programme. Détails et citations : spec du lot 3, R8 à R12. Tests : `npx jest -w 2 src/features/programs src/features/planning src/shared/i18n` — 457 réussis, 1 ignoré ; tsc et eslint sans erreur. Écart à Figma signalé (R9) ; point à clarifier (R12).
+
 ## Commit final et état Git
 
 Voir le commit qui contient ce rapport sur `programmes/lot-4-plan-programme-20261212` (poussé, aucune PR, aucune fusion).
