@@ -92,3 +92,4 @@ Communiqués dans le compte rendu de livraison.
 - Précision du 12/12/2026 (Hermann) : pas de grisé de « Début de période » en repos inséré ; les trois choix restent disponibles. D-690.
 - Demande du 12/12/2026 (Hermann) : ligne des mois au-dessus de la ligne des jours, cadres des phases dans le tableau des frises. Figma PROG 19 et PROG 20 ; D-633 (en-tête des frises) et CE-PROG-02-C.
 - Précision du 12/12/2026 (Hermann) : cadres de phase sur fond blanc, limites verticales partant de la ligne des jours, mois en entier et en gras quand la place le permet. PROG 19 et 20 ; D-633, CE-PROG-02-C.
+- Précision du 12/12/2026 (Hermann) : mois en taille 13, non gras ; la limite du début de mois monte jusqu'à la ligne des mois. PROG 19 et 20 ; D-633, CE-PROG-02-C.
