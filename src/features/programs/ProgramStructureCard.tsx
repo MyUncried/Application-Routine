@@ -1,5 +1,5 @@
 import { Host, Picker as SwiftUIPicker, Text as SwiftUIText, Toggle } from "@expo/ui/swift-ui";
-import { foregroundStyle, labelsHidden, pickerStyle, tag } from "@expo/ui/swift-ui/modifiers";
+import { controlSize, foregroundStyle, labelsHidden, pickerStyle, tag } from "@expo/ui/swift-ui/modifiers";
 import { useState, type ReactNode } from "react";
 import { Platform, Pressable, StyleSheet, Switch, Text, View } from "react-native";
 
@@ -413,7 +413,8 @@ export function ProgramStructureCard({ open, onDismiss, setting, start, end, end
 }
 
 /**
- * Contrôle segmenté natif (`@expo/ui`, `pickerStyle("segmented")` — REWORK06). Une option indisponible est écrite en gris ; la choisir
+ * Contrôle segmenté natif (`@expo/ui`, `pickerStyle("segmented")` — REWORK06), taille minimale `controlSize("mini")` (recette du
+ * 12/12/2026, Hermann : « il faut réduire la taille des contrôles segment au maximum »). Une option indisponible est écrite en gris ; la choisir
  * est refusé par le domaine, qui donne sa raison (la sélection reste sur la valeur courante).
  */
 function Segmented({
@@ -431,7 +432,7 @@ function Segmented({
     return (
       <View style={styles.segmented}>
         <Host matchContents colorScheme="light" testID={testID}>
-          <SwiftUIPicker selection={value} onSelectionChange={(next: string | number | null) => (typeof next === "string" ? onChange(next) : undefined)} modifiers={[pickerStyle("segmented")]}>
+          <SwiftUIPicker selection={value} onSelectionChange={(next: string | number | null) => (typeof next === "string" ? onChange(next) : undefined)} modifiers={[pickerStyle("segmented"), controlSize("mini")]}>
             {options.map((option) => (
               <SwiftUIText key={option.value} modifiers={[tag(option.value), ...(option.available ? [] : [foregroundStyle(valueFieldColors.disabled)])]}>
                 {option.label}
