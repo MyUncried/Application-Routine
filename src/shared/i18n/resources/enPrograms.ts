@@ -214,10 +214,8 @@ export const programs: Widen<typeof frPrograms> = {
     inserted: "Between periods",
     integratedShort: "Within",
     insertedShort: "Between",
-    integratedHint: "Counted in the duration; the end does not change.",
-    insertedHint: "Added to the duration; the end moves back {count} days.",
-    insertedHintOne: "Added to the duration; the end moves back 1 day.",
-    insertedHintNone: "Added to the duration.",
+    integratedHint: "Rest periods are counted in the program's duration; its end date does not change.",
+    insertedHint: "Rest periods are added to the program's duration; its end date is moved back.",
     unitAccessibility: "Unit, {value}",
   },
   period: {
