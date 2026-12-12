@@ -122,3 +122,13 @@ Commit de livraison unique (code, tests, documentation et ce rapport) sur `claud
 **Tests** : `tsc` OK ; ESLint OK ; `KeyboardAccessoryBar.verreA1112` réécrit 6/6 PASS (verre interactif par bouton, « Fermer » teinté, ombre sans rognage, liseré blanc, fallback gris, rattachement) ; suites clavier, Formats, durée en place, Composition, `ExecutionParametersSheet*` : 569 PASS, 2 FAIL préexistants (`ExecutionParametersSheet.test` PRE4-3.8/AC7 et « barre : À l'échec… »).
 
 **Documentation** : registre D-686 (4) annoté, D-686 (5) ajouté ; contrat d'écran annoté.
+
+## Complément — captures iPhone du 12/12/2026 (02:28)
+
+**Constat** (deux captures de Hermann, « Modifier une séance », liste des unités ouverte) : « Répétitions » et « Durée » ont leur capsule de verre ; « m » et « km » n'en ont pas — seule l'ombre est visible, le liseré blanc se confond avec le fond clair. Interprétation (plausible, non démontrée) : le verre de ces deux boutons n'a pas été dessiné par iOS (même mécanisme de redessin que D-686 (4)) ; les quatre boutons passent par le même code, l'échec est donc non déterministe.
+
+**Modification** (`KeyboardAccessoryBar.tsx`) : voile translucide sous le verre (`rgba(255,255,255,0.45)` ; « Fermer » `colors.primary` à 85 %) et ombre un peu plus nette (opacité 0,14, rayon 4). La capsule reste visible même sans verre. Registre D-686 (5) annoté (classe D/précision technique, aucune règle changée).
+
+**Tests** : `tsc` OK ; ESLint OK ; `KeyboardAccessoryBar*` et `ExecutionParametersSheet*` : 2 FAIL préexistants seulement ; `FormatModelScreen.uniteListe1112`, `CarrierDurationSheet.keyboard0611`, `CompositionScreen.mouvementsFormats0612` : 60/60 PASS (le test « For time » instable sous charge passe seul).
+
+**À vérifier sur iPhone** : « m » et « km » ont leur capsule ; rendu du voile jugé assez « verre ».

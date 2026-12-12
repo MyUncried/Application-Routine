@@ -61,6 +61,10 @@ const BAR_FONT_SIZE = 14;
 /** Recette iPhone du 12/12/2026 (iOS 26) : capsules des boutons — fond, contour, fond appuyé (valeurs d'intégration). */
 // Recette du 12/12/2026 (second retour) : liseré blanc du verre.
 const BAR_GLASS_RIM = "rgba(255, 255, 255, 0.85)";
+// Captures iPhone du 12/12/2026 (02:28) : verre parfois non dessiné (« m », « km » sans capsule) — voile translucide sous le verre,
+// pour que la capsule reste visible quand iOS ne dessine pas le verre. « Fermer » : voile bleu KODJO (texte blanc toujours lisible).
+const BAR_GLASS_VEIL = "rgba(255, 255, 255, 0.45)";
+const BAR_GLASS_VEIL_TINT_ALPHA = "D9";
 /**
  * PRE-7 B.3 (B9) : marges latérales de la barre et écart entre deux emplacements — valeurs
  * d'intégration (non tirées de Figma), choisies pour que « ← Précédent » (85,4 en Regular 14)
@@ -166,6 +170,9 @@ const KeyboardBarCopyContext = createContext(false);
  * mais avec une légère ombre ») : retour au verre natif `GlassView` par bouton (« Fermer » teinté bleu KODJO), bordé d'un liseré blanc
  * fin et d'une ombre légère ; le liseré garde un cadre visible à chaque bouton même pendant un redessin du verre. Le triangle de
  * l'appui long reste dans la capsule. Le redessin du verre au rechargement de la barre (cause ci-dessus) n'est pas supprimé.]
+ * Captures iPhone du 12/12/2026 (02:28, liste des unités) : « m » et « km » sans capsule, leur verre non dessiné (seule l'ombre
+ * visible, liseré blanc invisible sur fond clair) — voile translucide sous le verre (blanc ; bleu KODJO pour « Fermer ») et ombre un
+ * peu plus nette : la capsule reste visible, que le verre soit dessiné ou non.
  */
 function keyboardGlassAvailable(): boolean {
   if (Platform.OS !== "ios") return false;
@@ -183,7 +190,7 @@ function keyboardGlassAvailable(): boolean {
 function BarPressable({ glass, tint, style, children, ...rest }: PressableProps & { readonly glass: boolean; readonly tint?: string; readonly children?: ReactNode }) {
   if (!glass) return <Pressable {...rest} style={style}>{children}</Pressable>;
   return (
-    <Pressable {...rest} style={[style as object, styles.buttonGlass]}>
+    <Pressable {...rest} style={[style as object, styles.buttonGlass, tint !== undefined ? { backgroundColor: `${tint}${BAR_GLASS_VEIL_TINT_ALPHA}` } : null]}>
       <GlassView
         glassEffectStyle="regular"
         isInteractive
@@ -737,11 +744,11 @@ const styles = StyleSheet.create({
   },
   // Recette du 12/12/2026 (second retour) : capsule de verre, ombre légère (non rognée : pas d'overflow sur la capsule).
   buttonGlass: {
-    backgroundColor: "transparent",
+    backgroundColor: BAR_GLASS_VEIL,
     borderRadius: BAR_BUTTON_HEIGHT / 2,
     shadowColor: "#000000",
-    shadowOpacity: 0.1,
-    shadowRadius: 3,
+    shadowOpacity: 0.14,
+    shadowRadius: 4,
     shadowOffset: { width: 0, height: 1 },
   },
   glassFill: {
