@@ -43,7 +43,7 @@ Aucune règle de ce document ne modifie le comportement livré.
 | Règle | Contenu | Statut |
 |---|---|---|
 | Durée d'une phase | Un nombre entier de périodes. En inséré, les jours de repos ne consomment pas la durée de la phase : la phase compte des jours actifs. En intégré, ils la consomment. | Acté (D-632, D-633) |
-| Repos à une transition | Intégré : le repos appartient à la phase qui commence ; sa première séance suit le repos. Inséré : le repos se place entre les deux phases, sans bande ; la phase suivante commence juste après. | Acté (D-633) |
+| Repos à une transition | Intégré : le repos appartient à la phase qui commence ; sa première séance suit le repos. Inséré : le repos se place entre les deux phases, sans bande ; la phase suivante commence juste après. [Précisé le 12/12/2026 : sur la frise au jour, le cadre d'une phase couvre ses jours calendaires, repos compris ; le repos inséré à une transition laisse un écart entre les deux cadres.] | Acté (D-633) |
 | Transition de phase | Premier jour de la phase suivante. La reprise de la même phase après un repos n'est pas une transition. | Acté (D-629, D-630, D-668) |
 | Fraction finale | Si les périodes des phases ne remplissent pas le programme, la dernière phase est étendue jusqu'à E. La fraction est calculée et affichée (« 2 sem. + 1 j ») ; elle ne se saisit pas dans la roue. | Acté (D-633) ; non éditable : proposé (P3) |
 | Fraction initiale (calendaire) | Un début en milieu de semaine crée une première période partielle. Elle est rattachée à la première phase comme une fraction (« + 5 j »), sans compter comme une période saisie. | Période partielle permise : acté (D-669 A06) ; rattachement : proposé (P4) |
