@@ -13,7 +13,7 @@ import {
   exerciseOfFreePage,
   FREE_EXERCISE_RECOVERY_SECONDS,
   handMovementToFreeExercise,
-  takeFreeExerciseHandedToComposition,
+  takeFreeExercisesHandedToComposition,
   type FreeExerciseHandoff,
 } from "@/features/sessions/movementExercises";
 import { KodjoIcon } from "@/shared/ui/KodjoIcon";
@@ -85,10 +85,11 @@ const validate = () => screen.getByTestId("free-exercise-choice-validate");
 // Recette iPhone du 27/11/2026 (matin) : « Ajouter ce mouvement » (zone d'action du bas) ouvre la page ; ✓ reste grisé.
 const add = () => screen.getByTestId("free-exercise-add");
 /** Recette du 04/12/2026 (remarque b) : le mouvement validé est posé dans la Composition (remis, sans Récupération) — plus de page. */
-function expectPosed() {
-  const handed = takeFreeExerciseHandedToComposition();
+function expectPosed(...movementIds: string[]) {
+  const handed = takeFreeExercisesHandedToComposition();
   expect(handed).not.toBeNull();
-  expect(handed!.recoverySeconds).toBeNull();
+  for (const handoff of handed!) expect(handoff.recoverySeconds).toBeNull();
+  if (movementIds.length > 0) expect(handed!.map((handoff) => handoff.movement.id)).toEqual(movementIds);
 }
 const isSelected = (testID: string) => screen.getByTestId(testID).props.accessibilityState?.selected === true;
 
@@ -97,7 +98,7 @@ describe("D-608 — écran « Exercice libre — Choix du mouvement »", () => {
   beforeEach(() => {
     mockPush.mockReset();
     focusEffects.length = 0;
-    takeFreeExerciseHandedToComposition();
+    takeFreeExercisesHandedToComposition();
   });
 
   it("coque du format : zone grise, titre « Exercice libre », accroche ; recherche, filtre, tri ; catalogue ; aucun « + Créer un mouvement »", async () => {
@@ -113,7 +114,7 @@ describe("D-608 — écran « Exercice libre — Choix du mouvement »", () => {
     expect(screen.queryByText(/Créer un mouvement/)).toBeNull();
   });
 
-  it("recette 27/11 (matin) : « Ajouter ce mouvement » en bas du catalogue (zone d'action partagée), « Fermer sans sélectionner » sans mouvement (réponse du 27/11, lot 24) ; ✓ toujours grisé ; un seul mouvement à la fois", async () => {
+  it("recette 27/11 (matin) : « Ajouter ce mouvement » en bas du catalogue (zone d'action partagée), « Fermer sans sélectionner » sans mouvement (réponse du 27/11, lot 24) ; ✓ toujours grisé ; plusieurs mouvements (recette du 11/12/2026) [un seul à la fois — remplacé]", async () => {
     const { onClose } = renderScreen();
     await screen.findByTestId("free-exercise-card-mv-squats");
     expect(screen.getByTestId("free-exercise-bottom-action")).toBeTruthy();
@@ -134,11 +135,13 @@ describe("D-608 — écran « Exercice libre — Choix du mouvement »", () => {
     expect(validate().props.accessibilityState).toMatchObject({ disabled: true });
     fireEvent.press(validate());
     expect(screen.queryByTestId("free-exercise-page")).toBeNull();
+    // Recette du 11/12/2026 : un second toucher s'ajoute à la sélection (figé après le premier). [Remplaçait le choix précédent — remplacé.]
     fireEvent.press(screen.getByTestId("free-exercise-card-mv-gainage"));
     expect(isSelected("free-exercise-pinned-mv-gainage")).toBe(true);
-    expect(screen.queryByTestId("free-exercise-pinned-mv-squats")).toBeNull();
-    expect(isSelected("free-exercise-card-mv-squats")).toBe(false);
-    // Toucher la carte figée la désélectionne : elle revient dans la liste.
+    expect(isSelected("free-exercise-pinned-mv-squats")).toBe(true);
+    expect(add()).toHaveTextContent("Ajouter ces 2 mouvements");
+    // Toucher une carte figée la désélectionne : elle revient dans la liste.
+    fireEvent.press(screen.getByTestId("free-exercise-pinned-mv-squats"));
     fireEvent.press(screen.getByTestId("free-exercise-pinned-mv-gainage"));
     expect(screen.queryByTestId("free-exercise-pinned")).toBeNull();
     expect(isSelected("free-exercise-card-mv-gainage")).toBe(false);
@@ -203,17 +206,40 @@ describe("D-608 — écran « Exercice libre — Choix du mouvement »", () => {
 
   // Recette iPhone du 01/12/2026 (r34-libre-recherche KO ; constat F du 29/11) : rechercher puis TOUCHER un résultat le choisit et ouvre
   // la page (même effet que « Ajouter ce mouvement »), sans fiche du mouvement ni fiche de création.
-  it("recette 01/12 (r34-libre-recherche) : recherche puis toucher d'un résultat → page du mouvement touché, sans fiche ; sans recherche, le toucher choisit seulement", async () => {
-    renderScreen();
+  // [Toucher un résultat de recherche posait le mouvement — remplacé le 11/12/2026 (sélection multiple) : il rejoint la sélection.]
+  it("recette 11/12 (sélection multiple) : recherche puis toucher d'un résultat → ajouté à la sélection, sans fiche ni pose ; « Ajouter ces 2 mouvements » pose les deux dans l'ordre des touchers", async () => {
+    const { onDone } = renderScreen();
     fireEvent.press(await screen.findByTestId("free-exercise-card-mv-squats"));
-    expect(screen.queryByTestId("free-exercise-page")).toBeNull();
     expect(isSelected("free-exercise-pinned-mv-squats")).toBe(true);
     fireEvent.changeText(screen.getByTestId("free-exercise-search"), "gain");
-    await act(async () => {
-      fireEvent.press(screen.getByTestId("free-exercise-card-mv-gainage"));
-    });
+    fireEvent.press(screen.getByTestId("free-exercise-card-mv-gainage"));
     expect(mockPush).not.toHaveBeenCalled();
-    expectPosed();
+    expect(onDone).not.toHaveBeenCalled();
+    expect(takeFreeExercisesHandedToComposition()).toBeNull();
+    expect(isSelected("free-exercise-pinned-mv-gainage")).toBe(true);
+    await act(async () => {
+      fireEvent.press(add());
+    });
+    expect(onDone).toHaveBeenCalledTimes(1);
+    expectPosed("mv-squats", "mv-gainage");
+  });
+
+  it("recette 11/12 (sélection multiple) : Entrée sur un mouvement trouvé le pose avec ceux déjà choisis ; un mouvement créé aussi", async () => {
+    renderScreen();
+    fireEvent.press(await screen.findByTestId("free-exercise-card-mv-gainage"));
+    fireEvent.changeText(screen.getByTestId("free-exercise-search"), "squats");
+    fireEvent(screen.getByTestId("free-exercise-search"), "submitEditing");
+    expectPosed("mv-gainage", "mv-squats");
+  });
+
+  it("recette 11/12 (sélection multiple) : mouvement créé posé avec ceux déjà choisis", async () => {
+    renderScreen();
+    fireEvent.press(await screen.findByTestId("free-exercise-card-mv-squats"));
+    handMovementToFreeExercise(movement("mv-new", "Burpees croisés"));
+    await act(async () => {
+      focusEffects[focusEffects.length - 1]!();
+    });
+    expectPosed("mv-squats", "mv-new");
   });
 
   it("recette 01/12 (r34-libre-recherche) : un seul mouvement trouvé dans une pile à variantes — Entrée ouvre sa page ; la photo d'un résultat ouvre toujours la fiche du mouvement", async () => {
@@ -395,7 +421,7 @@ describe("D-608 — écran « Exercice libre — Choix du mouvement »", () => {
 describe("Recette du 04/12/2026 — exercice libre posé dans la Composition dès le choix du mouvement", () => {
   beforeEach(() => {
     mockPush.mockClear();
-    takeFreeExerciseHandedToComposition();
+    takeFreeExercisesHandedToComposition();
   });
 
   it("« Ajouter ce mouvement » : exercice remis à la Composition (Répétitions, « À l’objectif », sans Récupération) et modales retirées, sans page de réglage", async () => {
@@ -406,7 +432,7 @@ describe("Recette du 04/12/2026 — exercice libre posé dans la Composition dè
     });
     expect(onDone).toHaveBeenCalledTimes(1);
     expect(screen.queryByTestId("free-exercise-page")).toBeNull();
-    const handed = takeFreeExerciseHandedToComposition()!;
+    const handed = takeFreeExercisesHandedToComposition()![0]!;
     expect(handed.movement.id).toBe("mv-squats");
     expect(handed.recoverySeconds).toBeNull();
     expect(handed.parameters.mode).toBe("REPETITIONS");

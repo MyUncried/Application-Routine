@@ -52,6 +52,8 @@ export const executionParameters = {
     freeChooseValidateAccessibilityLabel: "Valider le mouvement choisi",
     // Recette iPhone du 27/11/2026 (matin), Hermann : bouton d'action en bas du catalogue de l'exercice libre.
     freeChooseAdd: "Ajouter ce mouvement",
+    // Recette du 11/12/2026 (sélection multiple) : plusieurs mouvements choisis, tous posés ensemble.
+    freeChooseAddMany: "Ajouter ces {count} mouvements",
     validateAccessibilityLabel: "Valider les paramètres",
     // PRE-5 story 2.4 (PR-01, FR-44) : ligne « Mode » du cadre Exécution, segmenté en ligne.
     mode: "Mode",
