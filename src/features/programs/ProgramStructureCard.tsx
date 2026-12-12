@@ -1,5 +1,5 @@
 import { Host, Picker as SwiftUIPicker, Text as SwiftUIText, Toggle } from "@expo/ui/swift-ui";
-import { labelsHidden, pickerStyle, tag } from "@expo/ui/swift-ui/modifiers";
+import { foregroundStyle, labelsHidden, pickerStyle, tag } from "@expo/ui/swift-ui/modifiers";
 import { useState, type ReactNode } from "react";
 import { Platform, Pressable, StyleSheet, Switch, Text, View } from "react-native";
 
@@ -353,7 +353,7 @@ export function ProgramStructureCard({ open, onDismiss, setting, start, end, end
 }
 
 /**
- * Contrôle segmenté natif (`@expo/ui`, `pickerStyle("segmented")` — REWORK06). Sur iOS, aucune couleur par segment (aspect natif conservé) ; choisir une option indisponible
+ * Contrôle segmenté natif (`@expo/ui`, `pickerStyle("segmented")` — REWORK06). Une option indisponible est écrite en gris ; la choisir
  * est refusé par le domaine, qui donne sa raison (la sélection reste sur la valeur courante).
  */
 function Segmented({
@@ -373,10 +373,7 @@ function Segmented({
         <Host matchContents testID={testID}>
           <SwiftUIPicker selection={value} onSelectionChange={(next: string | number | null) => (typeof next === "string" ? onChange(next) : undefined)} modifiers={[pickerStyle("segmented")]}>
             {options.map((option) => (
-              // Recette du 12/12/2026 (Hermann : « ne change pas le style des deux contrôles segmentés » ; « C'est la couleur, le style qui a
-              // changé ») : aucune couleur sur les segments — un segment teinté faisait redessiner tout le contrôle par iOS. L'option
-              // indisponible garde l'aspect natif ; la choisir est refusé et sa raison s'affiche sous la ligne. [Option grisée (C4) — remplacé.]
-              <SwiftUIText key={option.value} modifiers={[tag(option.value)]}>
+              <SwiftUIText key={option.value} modifiers={[tag(option.value), ...(option.available ? [] : [foregroundStyle(valueFieldColors.disabled)])]}>
                 {option.label}
               </SwiftUIText>
             ))}
