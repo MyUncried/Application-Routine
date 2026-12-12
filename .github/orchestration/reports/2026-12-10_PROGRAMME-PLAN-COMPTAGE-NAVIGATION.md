@@ -81,3 +81,4 @@ Communiqués dans le compte rendu de livraison.
 - Demande du 12/12/2026 (Hermann) : date de dernier repos. PROG 13d (ligne « Dernier repos », « Fin du programme » par défaut) ; D-690, CE-PROG-02-C, calendrier du programme, chapitre 10.
 - Précision du 12/12/2026 (Hermann) : Premier repos avant la cadence ; « Tous les » renommé « Récurrence » (valeur « Tous les 10 jours »). PROG 13d, D-690, CE-PROG-02-C.
 - Précisions du 12/12/2026 (Hermann) : « Tous les » écrit avant la valeur de Récurrence ; explication grise sous Placement. PROG 13d, D-690, CE-PROG-02-C.
+- Précision du 12/12/2026 (Hermann) : sur l'écran du programme, la phrase de réglage ne change pas, sans la conséquence du repos. Figma : conséquence retirée de PROG 17 à 21 (contenu remonté d'une ligne), phrase de PROG 13d sans « à partir du » ; D-690, D-633 (annotation) et CE-PROG-02-C.
