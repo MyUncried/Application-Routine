@@ -100,6 +100,53 @@ Demandes de Hermann, citées :
 | RS11 | « Ok, maintenant le texte que je t'ai demandé de changer » | RS7 réappliqué seul (même contenu que `06d6d3cb7`) ; segmentés en mode clair (`85a776929`, cause du manque de contraste : iPhone en mode sombre). |
 | RS4 | « Mettre Type de période au dessus du Durée de période » | Ordre : Type de période, puis Durée de la période. Classe B (précise l'ordre de D-690 et CE-PROG-02-C ; annotation de la branche de documentation **préparée, non appliquée** : « [Précisé le 12/12/2026 par Hermann : Type de période avant Durée de la période.] »). |
 
+## Complément — récurrence calée sur les périodes (Hermann, 12/12/2026, D-690 mis à jour)
+
+Sources : registre D-690 (« Sélecteur de structure », « Repos calés sur les périodes »), calendrier (« Règle commune », précision du 12/12/2026), CE-PROG-02-C — branche `docs/programmes-paliers-reconciliation-20261210`, commit `285e3034` (non fusionnée). Figma PROG 13d, carte « Structure du programme » `14502:1506` (segmenté « Rythme des repos », roulette « Toutes les N périodes ») ; PROG 13c, carte « Période du programme » `14502:1425`. Figma définit le rendu ; les règles viennent de la documentation.
+
+Demande de Hermann, citée (extraits) :
+
+> « Ligne ouverte : contrôle segmenté Début de période | Personnalisé | Fin de période (option sélectionnée à droite), roulette dessous.
+> Début de période ou Fin de période : roulette « Toutes les [N] périodes » ; seul le chiffre défile, « Toutes les » et « période(s) » sont fixes (singulier pour 1). Valeur affichée : « En fin de période » pour 1, « En fin de période, toutes les 2 périodes » au-delà (idem pour le début).
+> Personnalisé : roulette actuelle « Tous les [nombre] [jours | semaines] » ; valeur « Tous les » en texte normal puis « 10 jours » en bleu.
+> Par défaut : Fin de période, chaque période. En repos inséré, « Début de période » est grisé. »
+> « Fin de période : le repos occupe les r derniers jours de chaque N-ième période ; Début de période : les r premiers jours ; le premier repos tombe dans la N-ième période. Les repos suivent automatiquement un changement de durée ou de type de période. Personnalisé : ligne Premier repos visible (calendrier), règles inchangées […]. La durée du repos reste inférieure à la durée de la période. Dernier repos et Placement s'appliquent aux trois modes, sans changement. »
+> « Ordre des lignes : Durée de la période, Type de période (avec son explication), Repos, Durée du repos, Récurrence, Premier repos (Personnalisé seulement), Dernier repos, Placement. »
+> « Hauteur de la carte : […] Elle doit tenir dans l'écran, entre l'en-tête et le bas, et défiler à l'intérieur quand son contenu est plus haut. »
+> « Persister le mode (début, fin, personnalisé) et N périodes dans la version de calendrier. Les programmes existants et les réglages déjà saisis avec une date passent en Personnalisé. Migration selon T4 et M-1. »
+
+**Règles (normatives pour ce lot)**
+
+- **RP-1 — Rythme** : `PERIOD_END` (fin de période), `PERIOD_START` (début de période) ou `CUSTOM` (personnalisé), avec N ≥ 1 périodes (`everyPeriods`). Défaut à l'activation du repos : fin de période, chaque période, 2 jours (durée par défaut inchangée, C5).
+- **RP-2 — Placement calé sur les périodes** (p = durée de la période, r = durée du repos ; B = début du programme en glissant, lundi de sa semaine en calendaire, voir CP-1) :
+  - intégré, fin de période : r derniers jours de chaque N-ième période — premier repos B + N·p − r, puis tous les N·p jours ;
+  - intégré, début de période : r premiers jours de chaque N-ième période — premier repos B + (N − 1)·p, puis tous les N·p jours ;
+  - inséré, fin de période : r jours ajoutés après chaque N-ième période (périodes comptées en jours actifs) — premier repos B + N·p, puis tous les N·p + r jours ;
+  - inséré, début de période : indisponible (grisé ; refusé avec sa raison).
+  Calculé à chaque lecture depuis le réglage : les repos suivent un changement de durée, de type de période ou de début. Dernier repos : inchangé (seuls les repos qui commencent au plus tard ce jour-là).
+- **RP-3 — Personnalisé** : règles D-690 inchangées (premier repos F, récurrence libre ; F non déplacé par un changement de début).
+- **RP-4 — Durée du repos < durée de la période** dans les rythmes calés sur les périodes (refus avec raison sinon ; la roue de la durée du repos est bornée). En personnalisé : durée < récurrence (inchangé).
+- **RP-5 — Ordre** : Durée de la période, Type de période, Repos, Durée du repos, Récurrence, Premier repos (personnalisé), Dernier repos, Placement. [Remplace RS4 de la recette, « Type de période au-dessus de Durée ».]
+- **RP-6 — Hauteur** : la carte tient dans l'écran, sous l'en-tête et au-dessus du bas, et défile à l'intérieur. Centrage inchangé : hauteur maximale symétrique (écran − 2 × (marge du haut + en-tête + marge)).
+- **RP-7 — Données, migration 055** (T4, M-1 : depuis 54 seulement) : `rhythm` et `everyPeriods` dans `rest` de chaque version ; tout repos existant passe en `CUSTOM` (N = 1). Lecture : `rhythm` absent = `CUSTOM`.
+
+**Choix (classe C, à présenter ; appliqués sans bloquer)**
+
+| # | Point non écrit | Choix appliqué |
+|---|---|---|
+| CP-1 | Périodes calendaires : la première semaine partielle compte-t-elle comme période 1 ? | Oui : les périodes sont les semaines de l'appareil depuis celle du début (comme la fraction initiale rattachée à la première phase, P4). Un repos de cette semaine tombé avant le début n'est pas placé. |
+| CP-2 | Phrase de réglage en fin/début de période (la phrase de D-633 ne prévoit que « tous les [10] [jours] ») | « avec [2] jours de repos en fin de période[, toutes les [2] périodes], [intégrés …] » (mêmes mots que la valeur de la ligne). |
+| CP-3 | RP-4 et D-632 en calendaire : un repos inséré doit durer des semaines entières (≥ 7 j) mais rester < 7 j | Insérés indisponible en calendaire avec un rythme calé sur les périodes (raison D-632 existante) ; disponible en personnalisé. |
+| CP-4 | Passage de Personnalisé à un rythme de période puis retour | Les valeurs personnalisées (récurrence, premier repos) sont conservées et retrouvées ; en revenant à Personnalisé sans date, premier repos par défaut. |
+| CP-5 | Roulette « Toutes les N périodes » | N de 1 à 12. |
+| CP-6 | Durée de la période réduite sous la durée du repos (rythme de période) | Refusée, avec sa raison. |
+
+**Stories**
+
+- **S7 — Domaine** : `RestSetting.rhythm` et `everyPeriods`, lecture, validation (RP-4, inséré + début) ; `isRestDay` (RP-2) ; F, nouveau début et C1 limités au personnalisé. Tests : fin et début, N = 1 et N > 1, glissant et calendaire, intégré et inséré, changement de durée et de type de période, dernier repos.
+- **S8 — Migration 055.** Tests : repos existants → personnalisé ; sans repos ; idempotence ; chaîne depuis 54.
+- **S9 — Écran** : ordre RP-5 ; ligne Récurrence (segmenté natif, roulette « Toutes les [N] période(s) » ou roulette personnalisée) ; Premier repos en personnalisé seulement ; phrase CP-2 ; hauteur RP-6. Format des contrôles existants inchangé (segmenté natif, interrupteur, textes du Placement de la recette RS7). Tests.
+
 ## PRESERVE
 
 Calendrier versionné, marche chronologique, phases (fraction calendaire, dernière phase jusqu'à E), fin fixe (D-673), séances et jours de repos (D-674), plan du programme (lot 4), carte de période (hors centrage et hauteur des lignes), recette du 12/12/2026.
