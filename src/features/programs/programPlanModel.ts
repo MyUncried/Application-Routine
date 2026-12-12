@@ -1,0 +1,368 @@
+import { dayNumber } from "@/domain/planning/dayNumber";
+import { addDays, daysBetween, endDateForCount, mondayOf, parseLocalDate, type LocalDate, type Routine } from "@/domain/planning/Routine";
+import type { AgendaExecution } from "@/domain/planning/occurrenceExecutions";
+import type { Occurrence } from "@/domain/planning/occurrences";
+import type { ProgramPlanView } from "@/domain/programs/ProgramRepository";
+import type { CalendarVersion } from "@/domain/programs/ProgramStructure";
+import { isRestDay, type ProgramCalendar } from "@/domain/programs/programCalendar";
+import { buildAgendaGroups } from "@/features/planning/agendaCards";
+import type { AgendaStatus } from "@/features/planning/RoutineAgendaCard";
+import type { SessionCatalogueProjection } from "@/features/sessions/sessionCatalogueProjection";
+
+/**
+ * Plan du programme — moteur pur (lot 4 ; D-633, D-672, AR-2, AR-3 ; calendrier § 1 et § 6 ; plan directeur, lot 4).
+ *
+ * - Jours du programme : repos (version du jour, T1), phase, début de période, transition de phase, aujourd'hui.
+ * - Barres de routine : de son début (borné au programme) à sa fin ; une marque par séance (états de l'Agenda D-599, calculés
+ *   par `buildAgendaGroups`), y compris une séance posée à la main sur un jour de repos, le jour restant un repos.
+ * - Comptage (D-672) : « prévues » = séances des occurrences comprises dans le programme, hors supprimées ; « réalisées » =
+ *   séances complétées ; durée prévue estimée qualifiée (« ≈ », « ≥ »), durée réalisée enregistrée des séances complétées.
+ * - Frise à la semaine : couleur de « réalisées / prévues » par routine et par semaine.
+ * - Navigation : vue par défaut, plage initiale, pas d'une semaine (frises) ou d'un mois (calendrier), bornes du programme.
+ */
+
+/** Marque d'une séance (D-672) ; `LATE` : en retard ou expirée (rond cerclé rouge). */
+export type PlanMarkState = "COMPLETED" | "PARTIAL" | "STOPPED" | "LATE" | "UPCOMING" | "DELETED";
+
+export type PlanMark = {
+  readonly key: string;
+  readonly routineId: string;
+  readonly day: LocalDate;
+  readonly state: PlanMarkState;
+  readonly title: string;
+  readonly sessionId: string | null;
+  /** Durée estimée (secondes) ; 0 si inconnue. */
+  readonly plannedSeconds: number;
+  /** Qualification de l'estimation : exacte, estimée (« ≈ ») ou minimum (« ≥ »). */
+  readonly nature: DurationNature;
+  /** Durée enregistrée d'une séance complétée (secondes) ; `null` sinon. */
+  readonly realSeconds: number | null;
+};
+
+export type DurationNature = "EXACT" | "ESTIMATED" | "LOWER_BOUND";
+
+export type PlanDay = {
+  readonly date: LocalDate;
+  readonly rest: boolean;
+  readonly phaseId: string | null;
+  /** Premier jour d'une période (repère de date de la frise). */
+  readonly periodStart: boolean;
+  /** Premier jour d'une phase autre que la première (trait noir fin). */
+  readonly phaseStart: boolean;
+};
+
+export type PlanRoutine = {
+  readonly routineId: string;
+  readonly name: string;
+  /** Étendue de la barre, bornée au programme. */
+  readonly start: LocalDate;
+  readonly end: LocalDate;
+  readonly marks: readonly PlanMark[];
+};
+
+export type PlanCount = {
+  readonly planned: number;
+  readonly done: number;
+  readonly plannedSeconds: number;
+  readonly nature: DurationNature;
+  readonly doneSeconds: number;
+};
+
+export type ProgramPlanModel = {
+  readonly start: LocalDate;
+  readonly end: LocalDate;
+  readonly today: LocalDate;
+  readonly days: readonly PlanDay[];
+  readonly routines: readonly PlanRoutine[];
+  /** Comptage de [`from`, `to`] (bornes comprises), pour une routine ou toutes. */
+  readonly count: (from: LocalDate, to: LocalDate, routineId?: string) => PlanCount;
+  /** Marques d'un jour, toutes routines, dans l'ordre des routines. */
+  readonly marksOn: (day: LocalDate) => readonly PlanMark[];
+  readonly dayOf: (date: LocalDate) => PlanDay | undefined;
+};
+
+export type ProgramPlanInput = {
+  readonly calendar: ProgramCalendar;
+  readonly versions: readonly CalendarVersion[];
+  readonly today: LocalDate;
+  /** Routines du programme (enregistrées et en cours de rattachement), dans l'ordre d'affichage. */
+  readonly routines: readonly Routine[];
+  readonly occurrences: readonly Occurrence[];
+  readonly deletedOccurrences: readonly Occurrence[];
+  readonly executions: readonly AgendaExecution[];
+  readonly projections: ReadonlyMap<string, SessionCatalogueProjection>;
+  readonly executionProjections?: ReadonlyMap<string, SessionCatalogueProjection>;
+  readonly isPlannable: (sessionId: string) => boolean;
+  readonly now: number;
+  readonly displayName: (routine: Routine) => string;
+};
+
+function markState(status: AgendaStatus): PlanMarkState {
+  if (status === "MISSED" || status === "EXPIRED") return "LATE";
+  return status;
+}
+
+function estimate(projection: SessionCatalogueProjection | undefined): { readonly seconds: number; readonly nature: DurationNature } {
+  if (projection === undefined) return { seconds: 0, nature: "LOWER_BOUND" };
+  if (typeof projection.forTimeBound === "number") return { seconds: projection.forTimeBound, nature: "ESTIMATED" };
+  if (projection.forTimeBound === null) return { seconds: Math.max(0, projection.duration.seconds) || 0, nature: "LOWER_BOUND" };
+  const seconds = Number.isFinite(projection.duration.seconds) ? Math.max(0, projection.duration.seconds) : 0;
+  if (projection.duration.kind === "exact") return { seconds, nature: "EXACT" };
+  return { seconds, nature: projection.duration.kind === "estimated" ? "ESTIMATED" : "LOWER_BOUND" };
+}
+
+/** Qualification d'une somme : « ≥ » si une durée est un minimum, sinon « ≈ » si une est estimée. */
+export function combineNature(natures: readonly DurationNature[]): DurationNature {
+  if (natures.includes("LOWER_BOUND")) return "LOWER_BOUND";
+  return natures.includes("ESTIMATED") ? "ESTIMATED" : "EXACT";
+}
+
+/** Dernier jour couvert par une routine (répétition « jusqu'au », « pendant N », ou créneau unique) ; `null` : sans fin. */
+function routineEnd(routine: Routine): LocalDate | null {
+  const repetition = routine.repetition;
+  if (repetition === null) return routine.startDate;
+  if (repetition.end.kind === "UNTIL") return repetition.end.date;
+  return endDateForCount(repetition.unit, routine.startDate, repetition.end.count);
+}
+
+/** Version en vigueur pour chaque jour (T1) : la dernière dont la date d'effet précède ou égale le jour. */
+function versionOf(versions: readonly CalendarVersion[], day: LocalDate): CalendarVersion | undefined {
+  let found: CalendarVersion | undefined;
+  for (const version of versions) if (version.effectiveFrom <= day) found = version;
+  return found ?? versions[0];
+}
+
+/**
+ * Débuts de période (repères de la frise, D-633) : glissantes, tous les N jours depuis l'ancrage de la version (inséré : tous les
+ * N jours actifs) ; calendaires, chaque lundi. Le premier jour du programme et la date d'effet d'une version commencent une période.
+ */
+function periodStarts(calendar: ProgramCalendar, versions: readonly CalendarVersion[]): ReadonlySet<LocalDate> {
+  const starts = new Set<LocalDate>();
+  let active = 0;
+  let current: CalendarVersion | undefined;
+  for (const day of calendar.days) {
+    const version = versionOf(versions, day.date);
+    if (version === undefined) continue;
+    const setting = version.setting;
+    if (version !== current) {
+      current = version;
+      starts.add(day.date);
+      // Jours actifs depuis l'ancrage de la nouvelle version, avant ce jour (inséré).
+      active = 0;
+      const anchor = dayNumber(version.anchorDate);
+      for (let number = anchor; number < dayNumber(day.date); number += 1) if (!isRestDay(setting, anchor, number)) active += 1;
+    }
+    const anchor = dayNumber(version.anchorDate);
+    const number = dayNumber(day.date);
+    if (setting.periodMode === "CALENDAR") {
+      if (parseLocalDate(day.date).getDay() === 1) starts.add(day.date);
+    } else if (setting.rest !== null && setting.restMode === "INSERTED") {
+      if (!day.rest && active % setting.periodDays === 0) starts.add(day.date);
+    } else if ((number - anchor) % setting.periodDays === 0) starts.add(day.date);
+    if (!day.rest) active += 1;
+  }
+  return starts;
+}
+
+export function buildProgramPlan(input: ProgramPlanInput): ProgramPlanModel {
+  const { calendar, today } = input;
+  const start = calendar.start;
+  const end = calendar.end;
+  const starts = periodStarts(calendar, input.versions);
+  let previousPhase: string | null = null;
+  const days: PlanDay[] = calendar.days.map((day) => {
+    const phaseStart = day.phaseId !== null && previousPhase !== null && day.phaseId !== previousPhase;
+    if (day.phaseId !== null) previousPhase = day.phaseId;
+    return { date: day.date, rest: day.rest, phaseId: day.phaseId, periodStart: starts.has(day.date), phaseStart };
+  });
+  const dayMap = new Map(days.map((day) => [day.date, day]));
+
+  // Marques : cartes de l'Agenda des routines du programme (D-672), occurrences comprises dans le programme (D-564).
+  const routineIds = new Set(input.routines.map((routine) => routine.id));
+  const inProgram = (occurrence: Occurrence) => routineIds.has(occurrence.routineId) && occurrence.date >= start && occurrence.date <= end;
+  const byDay = buildAgendaGroups({
+    occurrences: input.occurrences.filter(inProgram),
+    executions: input.executions,
+    projections: input.projections,
+    isPlannable: input.isPlannable,
+    routineFilter: routineIds,
+    now: input.now,
+    ...(input.executionProjections !== undefined ? { executionProjections: input.executionProjections } : {}),
+    deletedOccurrences: input.deletedOccurrences.filter(inProgram),
+    parcoursRoutines: new Set(input.routines.filter((routine) => routine.entries.length > 1).map((routine) => routine.id)),
+  });
+  // Exécutions par séance d'occurrence : durée enregistrée ; lancée non terminée : marque « à venir » (D-672).
+  const executionOf = new Map<string, AgendaExecution>();
+  for (const execution of input.executions) {
+    if (execution.link === null) continue;
+    executionOf.set(`${execution.link.routineId}|${execution.link.occurrenceKey}|${execution.link.rank}`, execution);
+  }
+  const marksOf = new Map<string, PlanMark[]>();
+  for (const groups of byDay.values()) {
+    for (const group of groups) {
+      if (group.routineId === null || !routineIds.has(group.routineId)) continue;
+      for (const card of group.cards) {
+        const occurrence = card.occurrence;
+        if (occurrence === undefined) continue;
+        const execution = card.position === undefined ? undefined : executionOf.get(`${occurrence.routineId}|${occurrence.key}|${card.position}`);
+        const running = execution !== undefined && execution.businessStatus === null;
+        const state: PlanMarkState = card.deleted === true ? "DELETED" : running ? "UPCOMING" : markState(card.status);
+        const { seconds, nature } = estimate(card.projection);
+        const realSeconds =
+          state === "COMPLETED" && execution !== undefined && execution.endedAt !== null
+            ? Math.max(0, Math.round((new Date(execution.endedAt).getTime() - new Date(execution.startedAt).getTime()) / 1000))
+            : null;
+        const list = marksOf.get(group.routineId) ?? [];
+        list.push({
+          key: card.key,
+          routineId: group.routineId,
+          // Une séance exécutée apparaît à sa date réelle (Agenda, D-553), bornée au programme.
+          day: card.day < start ? start : card.day > end ? end : card.day,
+          state,
+          title: card.title,
+          sessionId: card.sessionId,
+          plannedSeconds: seconds,
+          nature,
+          realSeconds,
+        });
+        marksOf.set(group.routineId, list);
+      }
+    }
+  }
+
+  const routines: PlanRoutine[] = input.routines.map((routine) => {
+    const marks = (marksOf.get(routine.id) ?? []).sort((a, b) => (a.day < b.day ? -1 : a.day > b.day ? 1 : 0));
+    const own = routineEnd(routine);
+    let barStart = routine.startDate < start ? start : routine.startDate;
+    let barEnd = own === null || own > end ? end : own;
+    if (barStart > end) barStart = end;
+    if (barEnd < barStart) barEnd = barStart;
+    for (const mark of marks) {
+      if (mark.day < barStart) barStart = mark.day;
+      if (mark.day > barEnd) barEnd = mark.day;
+    }
+    return { routineId: routine.id, name: input.displayName(routine), start: barStart, end: barEnd, marks };
+  });
+
+  const count = (from: LocalDate, to: LocalDate, routineId?: string): PlanCount => {
+    const marks = routines.filter((routine) => routineId === undefined || routine.routineId === routineId).flatMap((routine) => routine.marks);
+    const counted = marks.filter((mark) => mark.day >= from && mark.day <= to && mark.state !== "DELETED");
+    const done = counted.filter((mark) => mark.state === "COMPLETED");
+    return {
+      planned: counted.length,
+      done: done.length,
+      plannedSeconds: counted.reduce((total, mark) => total + mark.plannedSeconds, 0),
+      nature: combineNature(counted.map((mark) => mark.nature)),
+      doneSeconds: done.reduce((total, mark) => total + (mark.realSeconds ?? 0), 0),
+    };
+  };
+  const marksOn = (day: LocalDate) => routines.flatMap((routine) => routine.marks.filter((mark) => mark.day === day));
+  return { start, end, today, days, routines, count, marksOn, dayOf: (date) => dayMap.get(date) };
+}
+
+// ——— Frise à la semaine (D-672) ———
+
+/** Couleur de « réalisées / prévues » : passée complète, partielle ou sans séance faite ; en cours ; à venir ; rien. */
+export type WeekTone = "DONE" | "SOME" | "NONE" | "CURRENT" | "FUTURE";
+
+export type WeekCell = { readonly tone: WeekTone; readonly planned: number; readonly done: number } | null;
+
+/**
+ * Cellule d'une routine pour la semaine [`weekStart`, `weekStart` + 6] : `null` si aucune séance prévue (dont une semaine
+ * entièrement en repos). Passée : vert si toutes complétées, orange si une partie, rouge si aucune ; en cours : bleu ; à venir :
+ * gris, nombre prévu seul.
+ */
+export function weekCell(model: ProgramPlanModel, routineId: string, weekStart: LocalDate): WeekCell {
+  const weekEnd = addDays(weekStart, 6);
+  const { planned, done } = model.count(weekStart, weekEnd, routineId);
+  if (planned === 0) return null;
+  if (weekStart > model.today) return { tone: "FUTURE", planned, done };
+  if (weekEnd >= model.today) return { tone: "CURRENT", planned, done };
+  return { tone: done === planned ? "DONE" : done > 0 ? "SOME" : "NONE", planned, done };
+}
+
+// ——— Navigation (D-633, D-672) ———
+
+/** Frise au jour : 6 semaines ; frise à la semaine : 13 semaines. */
+export const DAY_VIEW_DAYS = 42;
+export const WEEK_VIEW_DAYS = 91;
+
+/** Vue à l'ouverture sans vue mémorisée : calendrier une fois commencé ; sinon frise au jour jusqu'à 6 semaines, à la semaine au-delà. */
+export function defaultPlanView(start: LocalDate, end: LocalDate, today: LocalDate): ProgramPlanView {
+  if (today >= start) return "MONTH";
+  return daysBetween(start, end) + 1 <= DAY_VIEW_DAYS ? "DAY" : "WEEK";
+}
+
+/** Plage visible d'une vue : début (frises : jour du programme ; calendrier : 1er du mois) et nombre de jours (frises). */
+export type PlanWindow = { readonly view: ProgramPlanView; readonly first: LocalDate };
+
+function viewDays(view: ProgramPlanView): number {
+  return view === "DAY" ? DAY_VIEW_DAYS : WEEK_VIEW_DAYS;
+}
+
+function monthOf(date: LocalDate): LocalDate {
+  return `${date.slice(0, 8)}01`;
+}
+
+function addMonths(month: LocalDate, delta: number): LocalDate {
+  const date = parseLocalDate(month);
+  const shifted = new Date(date.getFullYear(), date.getMonth() + delta, 1);
+  return `${shifted.getFullYear()}-${String(shifted.getMonth() + 1).padStart(2, "0")}-01`;
+}
+
+/** Dernier premier jour possible d'une frise : la plage s'arrête à la fin du programme (jamais avant le début). */
+function lastFirst(view: ProgramPlanView, start: LocalDate, end: LocalDate): LocalDate {
+  const total = daysBetween(start, end) + 1;
+  const weeks = Math.max(0, Math.ceil((total - viewDays(view)) / 7));
+  return addDays(start, weeks * 7);
+}
+
+/** Premier jour de la frise contenant `day` (semaines comptées depuis le début du programme), bornée. */
+function stripFirstFor(view: ProgramPlanView, start: LocalDate, end: LocalDate, day: LocalDate): LocalDate {
+  const clamped = day < start ? start : day > end ? end : day;
+  const first = addDays(start, Math.floor(daysBetween(start, clamped) / 7) * 7);
+  const last = lastFirst(view, start, end);
+  return first > last ? last : first;
+}
+
+/** Plage à l'ouverture (ou au changement de vue) : celle qui contient `day`. */
+export function windowFor(view: ProgramPlanView, start: LocalDate, end: LocalDate, day: LocalDate): PlanWindow {
+  if (view === "MONTH") {
+    const clamped = day < start ? start : day > end ? end : day;
+    return { view, first: monthOf(clamped) };
+  }
+  return { view, first: stripFirstFor(view, start, end, day) };
+}
+
+/** Jour de référence à l'ouverture : aujourd'hui si le programme est en cours, sinon son début. */
+export function openingDay(start: LocalDate, end: LocalDate, today: LocalDate): LocalDate {
+  return today >= start && today <= end ? today : start;
+}
+
+/** Dernier jour visible de la plage (frises : borné à la fin du programme ; calendrier : dernier jour du mois). */
+export function windowLast(window: PlanWindow, end: LocalDate): LocalDate {
+  if (window.view === "MONTH") return addDays(addMonths(window.first, 1), -1);
+  const last = addDays(window.first, viewDays(window.view) - 1);
+  return last > end ? end : last;
+}
+
+/** Peut-on reculer / avancer ? Arrêt au début et à la fin du programme (flèche grisée). */
+export function canShift(window: PlanWindow, start: LocalDate, end: LocalDate, shift: -1 | 1): boolean {
+  if (window.view === "MONTH") return shift < 0 ? window.first > monthOf(start) : window.first < monthOf(end);
+  return shift < 0 ? window.first > start : window.first < lastFirst(window.view, start, end);
+}
+
+/** Déplacement d'une semaine (frises) ou d'un mois (calendrier), borné. */
+export function shiftWindow(window: PlanWindow, start: LocalDate, end: LocalDate, shift: -1 | 1): PlanWindow {
+  if (!canShift(window, start, end, shift)) return window;
+  if (window.view === "MONTH") return { view: "MONTH", first: addMonths(window.first, shift) };
+  return { view: window.view, first: addDays(window.first, shift * 7) };
+}
+
+/** Semaines (lundi → dimanche) du calendrier d'un mois, complétées par les jours des mois voisins. */
+export function monthWeeks(month: LocalDate): readonly (readonly LocalDate[])[] {
+  const last = addDays(addMonths(month, 1), -1);
+  const weeks: LocalDate[][] = [];
+  for (let monday = mondayOf(month); monday <= last; monday = addDays(monday, 7)) weeks.push(Array.from({ length: 7 }, (_, index) => addDays(monday, index)));
+  return weeks;
+}

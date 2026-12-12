@@ -254,7 +254,11 @@ export const DATABASE_NAME = "kodjo.db";
  * **Programmes, lot 2b (version 51, `migration051`, 12/12/2026)** : table `routine_collision_acceptances` (« Garder les deux »,
  * B16). 001..050 inchangées.
  */
-export const DATABASE_VERSION = 51;
+/**
+ * **Programmes, lot 4 (version 52, `migration052`, 12/12/2026)** : colonne `programs.plan_view` (vue du plan mémorisée, D-672).
+ * 001..051 inchangées.
+ */
+export const DATABASE_VERSION = 52;
 export const LOCAL_USER_SINGLETON_KEY = 1;
 /** Même patron que `LOCAL_USER_SINGLETON_KEY` — le Profil reste un agrégat singleton unique (`migration007`, plan §3.2). */
 export const LOCAL_PROFILE_SINGLETON_KEY = 1;

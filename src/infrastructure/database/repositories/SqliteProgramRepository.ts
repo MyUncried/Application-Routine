@@ -1,5 +1,5 @@
 import type { Program } from "@/domain/programs/Program";
-import type { ProgramRepository } from "@/domain/programs/ProgramRepository";
+import type { ProgramPlanView, ProgramRepository } from "@/domain/programs/ProgramRepository";
 import { parseCalendarSetting, serializeCalendarSetting, type CalendarVersion } from "@/domain/programs/ProgramStructure";
 
 import { LOCAL_USER_SINGLETON_KEY } from "../constants";
@@ -165,6 +165,18 @@ export class SqliteProgramRepository implements ProgramRepository {
       "INSERT INTO user_privacy (owner_id, pain_consent_at) VALUES (?, ?) ON CONFLICT(owner_id) DO UPDATE SET pain_consent_at = excluded.pain_consent_at",
       [owner, at],
     );
+  }
+
+  async planView(programId: string): Promise<ProgramPlanView | null> {
+    const owner = await this.ownerId();
+    const row = await this.database.getFirstAsync<{ plan_view: string | null }>("SELECT plan_view FROM programs WHERE id = ? AND owner_id = ?", [programId, owner]);
+    const view = row?.plan_view ?? null;
+    return view === "DAY" || view === "WEEK" || view === "MONTH" ? view : null;
+  }
+
+  async setPlanView(programId: string, view: ProgramPlanView): Promise<void> {
+    const owner = await this.ownerId();
+    await this.database.runAsync("UPDATE programs SET plan_view = ? WHERE id = ? AND owner_id = ?", [view, programId, owner]);
   }
 
   async disablePainTrackingEverywhere(at: string): Promise<void> {

@@ -6,6 +6,9 @@ import type { CalendarVersion } from "./ProgramStructure";
  * l'accord au suivi de la douleur (`user_privacy.pain_consent_at`, valeur de l'utilisateur, D-551) passent aussi par ce port :
  * ils n'ont de sens que pour les programmes.
  */
+/** Vue du plan du programme (D-633, D-672) : frise au jour, frise à la semaine, calendrier. */
+export type ProgramPlanView = "DAY" | "WEEK" | "MONTH";
+
 export interface ProgramRepository {
   list(): Promise<readonly Program[]>;
   get(programId: string): Promise<Program | null>;
@@ -37,6 +40,10 @@ export interface ProgramRepository {
   setPainConsentAt(at: string | null): Promise<void>;
   /** Désactive le suivi de la douleur dans tous les programmes (« Retirer mon accord », D-551). */
   disablePainTrackingEverywhere(at: string): Promise<void>;
+  /** Lot 4 (D-672) : dernière vue du plan choisie pour le programme ; `null` : aucune (vue par défaut). */
+  planView(programId: string): Promise<ProgramPlanView | null>;
+  /** Lot 4 (D-672) : mémorise la vue aussitôt, hors brouillon (ne change ni `updated_at` ni l'empreinte d'édition). */
+  setPlanView(programId: string, view: ProgramPlanView): Promise<void>;
   /**
    * D-427 / D-577 (réponse de Hermann du 27/11/2026, « Oui il faut la stocker ») : douleur 0–10 avant la séance, rattachée à
    * l'Exécution (`execution_pain_readings`, migration 043) ; une seule valeur par Exécution (remplacée si répétée).

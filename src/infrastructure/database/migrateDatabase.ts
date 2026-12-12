@@ -52,6 +52,7 @@ import { applyMigration048 } from "./migrations/migration048";
 import { applyMigration049 } from "./migrations/migration049";
 import { applyMigration050 } from "./migrations/migration050";
 import { applyMigration051 } from "./migrations/migration051";
+import { applyMigration052 } from "./migrations/migration052";
 import { backupDatabase } from "./backupDatabase";
 import { repairOrphanRows, SESSION_TREE_TABLES } from "./repairOrphanRows";
 
@@ -501,6 +502,12 @@ export async function migrateDatabase(
     if (pending(50)) {
       await applyMigration051(transaction);
       version = 51;
+    }
+
+    // Programmes, lot 4 (12/12/2026) : vue du plan mémorisée par programme (D-672). Un échec laisse `user_version` à 51.
+    if (pending(51)) {
+      await applyMigration052(transaction);
+      version = 52;
     }
 
     if (version !== targetVersion) {

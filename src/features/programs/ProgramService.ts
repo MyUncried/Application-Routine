@@ -7,7 +7,7 @@ import {
   type ProgramValidationIssue,
 } from "@/domain/programs/Program";
 import { computeProgramCalendar, settingForNewEnd, withNewVersion } from "@/domain/programs/programCalendar";
-import type { ProgramRepository } from "@/domain/programs/ProgramRepository";
+import type { ProgramPlanView, ProgramRepository } from "@/domain/programs/ProgramRepository";
 import {
   initialCalendarSetting,
   serializeCalendarSetting,
@@ -201,6 +201,21 @@ export class ProgramService {
   /** Lot 1 : versions du calendrier du programme (T1). */
   calendarVersions(programId: string): Promise<readonly CalendarVersion[]> {
     return this.deps.repository.calendarVersions(programId);
+  }
+
+  /** Lot 4 (D-672) : dernière vue du plan choisie pour ce programme ; `null` : vue par défaut. */
+  planView(programId: string): Promise<ProgramPlanView | null> {
+    return this.deps.repository.planView(programId);
+  }
+
+  /** Lot 4 (D-672) : la vue choisie est mémorisée aussitôt ; ce n'est pas une modification du programme. */
+  setPlanView(programId: string, view: ProgramPlanView): Promise<void> {
+    return this.deps.repository.setPlanView(programId, view);
+  }
+
+  /** Lot 4 (D-672) : occurrences, exécutions et traces de [`from`, `to`] pour le plan du programme (mêmes données que l'Agenda). */
+  planData(from: LocalDate, to: LocalDate): ReturnType<PlanningService["agendaData"]> {
+    return this.deps.planning.agendaData(from, to);
   }
 
   /**

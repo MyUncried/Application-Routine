@@ -1,0 +1,284 @@
+import { describe, expect, it } from "@jest/globals";
+
+import { EVERY_TIME, type Routine } from "@/domain/planning/Routine";
+import type { AgendaExecution } from "@/domain/planning/occurrenceExecutions";
+import { routineOccurrences, withExpiry, type Occurrence } from "@/domain/planning/occurrences";
+import { computeProgramCalendar } from "@/domain/programs/programCalendar";
+import type { CalendarSetting, CalendarVersion } from "@/domain/programs/ProgramStructure";
+import {
+  buildProgramPlan,
+  canShift,
+  defaultPlanView,
+  monthWeeks,
+  openingDay,
+  shiftWindow,
+  weekCell,
+  windowFor,
+  windowLast,
+} from "@/features/programs/programPlanModel";
+import type { SessionCatalogueProjection } from "@/features/sessions/sessionCatalogueProjection";
+import { DATABASE_VERSION } from "@/infrastructure/database/constants";
+import { migrateDatabase } from "@/infrastructure/database/migrateDatabase";
+import { SqliteProgramRepository } from "@/infrastructure/database/repositories/SqliteProgramRepository";
+import { NodeSqliteDatabase } from "@/infrastructure/database/testing/NodeSqliteDatabase";
+
+/**
+ * Lot 4 — plan du programme, moteur pur (D-672, D-633, AR-2, AR-3). Une suite verte ne remplace pas la validation visuelle sur
+ * iPhone.
+ */
+
+const START = "2026-11-02";
+const END = "2026-12-13"; // 42 jours, 6 semaines
+const NOW = new Date(2026, 10, 20, 9, 0).getTime(); // vendredi 20 novembre, 9 h
+const TODAY = "2026-11-20";
+
+const projection = (id: string, seconds: number, kind: "exact" | "estimated" = "exact") =>
+  ({ id, name: `Séance ${id}`, status: "ACTIVE", duration: { kind, seconds }, bodyZoneIds: [], categories: [], tree: [] }) as unknown as SessionCatalogueProjection;
+const projections = new Map([
+  ["s-a", projection("s-a", 900)],
+  ["s-b", projection("s-b", 600, "estimated")],
+]);
+
+const routine = (patch: Partial<Routine> = {}): Routine => ({
+  id: "r1",
+  name: "Renforcement",
+  startDate: START,
+  time: "08:00",
+  repetition: { unit: "WEEK", every: 1, weekdays: [1, 4], end: { kind: "UNTIL", date: END } },
+  entries: [{ id: "e1", sessionId: "s-a", frequency: EVERY_TIME }],
+  exclusions: [],
+  reminderMinutes: null,
+  createdAt: "t",
+  updatedAt: "t",
+  ...patch,
+});
+
+const setting = (patch: Partial<CalendarSetting> = {}): CalendarSetting => ({
+  periodMode: "ROLLING",
+  periodDays: 7,
+  prescribedDays: 42,
+  rest: null,
+  restMode: "INTEGRATED",
+  phases: [],
+  ...patch,
+});
+
+const execution = (key: string, status: AgendaExecution["businessStatus"], minutes = 20, rank = 1, routineId = "r1"): AgendaExecution => {
+  const startedAt = new Date(`${key}:00`);
+  return {
+    executionId: `x-${routineId}-${key}-${rank}`,
+    sessionId: "s-a",
+    sessionName: "",
+    startedAt: startedAt.toISOString(),
+    endedAt: status === null ? null : new Date(startedAt.getTime() + minutes * 60_000).toISOString(),
+    businessStatus: status,
+    link: { routineId, occurrenceKey: key, rank },
+  };
+};
+
+function plan({
+  routines = [routine()],
+  executions = [] as readonly AgendaExecution[],
+  versions = [{ effectiveFrom: START, anchorDate: START, setting: setting() }] as readonly CalendarVersion[],
+  deleted = [] as readonly string[],
+} = {}) {
+  const started = new Set(executions.flatMap((item) => (item.link === null ? [] : [`${item.link.routineId}|${item.link.occurrenceKey}`])));
+  const all = routines.flatMap((item) => withExpiry(routineOccurrences(item, (id, key) => started.has(`${id}|${key}`)), new Date(NOW)));
+  // Occurrence supprimée avec trace (D-568) : toutes ses séances marquées supprimées.
+  const deletedOccurrences: Occurrence[] = all
+    .filter((occurrence) => deleted.includes(occurrence.key))
+    .map((occurrence) => ({ ...occurrence, sessions: occurrence.sessions.map((session) => ({ ...session, deleted: true })) }));
+  return buildProgramPlan({
+    calendar: computeProgramCalendar(versions),
+    versions,
+    today: TODAY,
+    routines,
+    occurrences: all.filter((occurrence) => !deleted.includes(occurrence.key)),
+    deletedOccurrences,
+    executions,
+    projections,
+    isPlannable: () => true,
+    now: NOW,
+    displayName: (item) => item.name,
+  });
+}
+
+describe("marques et comptage (D-672)", () => {
+  it("une marque par séance aux états de l'Agenda ; « prévues », « réalisées », durées prévue et réalisée", () => {
+    const model = plan({
+      executions: [execution("2026-11-02T08:00", "COMPLETED", 25), execution("2026-11-05T08:00", "PARTIAL"), execution("2026-11-09T08:00", "INTERRUPTED")],
+    });
+    const marks = model.routines[0]!.marks;
+    expect(marks).toHaveLength(12);
+    expect(marks.slice(0, 7).map((mark) => [mark.day, mark.state])).toEqual([
+      ["2026-11-02", "COMPLETED"],
+      ["2026-11-05", "PARTIAL"],
+      ["2026-11-09", "STOPPED"],
+      ["2026-11-12", "LATE"],
+      ["2026-11-16", "LATE"],
+      ["2026-11-19", "LATE"],
+      ["2026-11-23", "UPCOMING"],
+    ]);
+    const all = model.count(START, END);
+    expect(all).toEqual({ planned: 12, done: 1, plannedSeconds: 12 * 900, nature: "EXACT", doneSeconds: 25 * 60 });
+    // Semaine du 2 novembre : 2 prévues, 1 réalisée.
+    expect(model.count("2026-11-02", "2026-11-08")).toMatchObject({ planned: 2, done: 1 });
+  });
+
+  it("séance lancée non terminée : marque « à venir » jusqu'à son état final", () => {
+    const model = plan({ executions: [execution("2026-11-19T08:00", null)] });
+    expect(model.routines[0]!.marks.find((mark) => mark.day === "2026-11-19")?.state).toBe("UPCOMING");
+  });
+
+  it("occurrence supprimée : marque grise, hors de « prévues » et de « réalisées »", () => {
+    const model = plan({ deleted: ["2026-11-23T08:00"] });
+    expect(model.routines[0]!.marks.find((mark) => mark.day === "2026-11-23")?.state).toBe("DELETED");
+    expect(model.count(START, END).planned).toBe(11);
+  });
+
+  it("durée prévue qualifiée : estimée (« ≈ ») dès qu'une séance l'est ; parcours : une marque par séance", () => {
+    const model = plan({
+      routines: [
+        routine({
+          entries: [
+            { id: "e1", sessionId: "s-a", frequency: EVERY_TIME },
+            { id: "e2", sessionId: "s-b", frequency: EVERY_TIME },
+          ],
+        }),
+      ],
+    });
+    const week = model.count("2026-11-02", "2026-11-08");
+    expect(week).toMatchObject({ planned: 4, plannedSeconds: 2 * (900 + 600), nature: "ESTIMATED" });
+  });
+
+  it("séance rendue un jour de repos (AR-2, AR-3) : marquée et comptée par le plan, le jour restant un repos", () => {
+    // Repos de 2 jours tous les 10 jours, intégré : 10 et 11 novembre en repos. Occurrences fournies sans filtre de repos
+    // (exception posée à la main, T2) : le plan ne les retire pas.
+    const versions = [{ effectiveFrom: START, anchorDate: START, setting: setting({ rest: { durationDays: 2, cadenceDays: 10 } }) }];
+    const model = plan({ versions, routines: [routine({ repetition: { unit: "DAY", every: 1, weekdays: [], end: { kind: "UNTIL", date: "2026-11-12" } } })] });
+    expect(model.dayOf("2026-11-10")?.rest).toBe(true);
+    expect(model.dayOf("2026-11-11")?.rest).toBe(true);
+    expect(model.dayOf("2026-11-12")?.rest).toBe(false);
+    expect(model.marksOn("2026-11-10")).toHaveLength(1);
+    expect(model.count("2026-11-10", "2026-11-11").planned).toBe(2);
+  });
+});
+
+describe("jours du plan (D-633)", () => {
+  it("débuts de période tous les 7 jours depuis le début ; transitions de phase ; barre bornée au programme", () => {
+    const versions = [
+      {
+        effectiveFrom: START,
+        anchorDate: START,
+        setting: setting({
+          phases: [
+            { id: "p1", periods: 3, adjustDays: 0 },
+            { id: "p2", periods: 3, adjustDays: 0 },
+          ],
+        }),
+      },
+    ];
+    const model = plan({ versions, routines: [routine({ startDate: "2026-10-26" })] });
+    expect(model.days.filter((day) => day.periodStart).map((day) => day.date)).toEqual([
+      "2026-11-02",
+      "2026-11-09",
+      "2026-11-16",
+      "2026-11-23",
+      "2026-11-30",
+      "2026-12-07",
+    ]);
+    expect(model.days.filter((day) => day.phaseStart).map((day) => day.date)).toEqual(["2026-11-23"]);
+    expect(model.routines[0]).toMatchObject({ start: START, end: END });
+  });
+
+  it("périodes calendaires : chaque lundi, et le premier jour", () => {
+    const start = "2026-11-04";
+    const versions = [{ effectiveFrom: start, anchorDate: start, setting: setting({ periodMode: "CALENDAR", prescribedDays: 19 }) }];
+    const model = plan({ versions, routines: [] });
+    expect(model.days.filter((day) => day.periodStart).map((day) => day.date)).toEqual(["2026-11-04", "2026-11-09", "2026-11-16"]);
+  });
+});
+
+describe("frise à la semaine (D-672)", () => {
+  it("passée : vert, orange, rouge ; en cours : bleu ; à venir : gris ; sans séance : rien", () => {
+    const model = plan({
+      executions: [
+        execution("2026-11-02T08:00", "COMPLETED"),
+        execution("2026-11-05T08:00", "COMPLETED"),
+        execution("2026-11-09T08:00", "COMPLETED"),
+      ],
+      routines: [routine(), routine({ id: "r2", repetition: { unit: "WEEK", every: 1, weekdays: [1], end: { kind: "UNTIL", date: "2026-11-08" } } })],
+    });
+    expect(weekCell(model, "r1", "2026-11-02")).toEqual({ tone: "DONE", planned: 2, done: 2 });
+    expect(weekCell(model, "r1", "2026-11-09")).toEqual({ tone: "SOME", planned: 2, done: 1 });
+    expect(weekCell(model, "r2", "2026-11-02")).toEqual({ tone: "NONE", planned: 1, done: 0 });
+    expect(weekCell(model, "r1", "2026-11-16")).toEqual({ tone: "CURRENT", planned: 2, done: 0 });
+    expect(weekCell(model, "r1", "2026-11-23")).toEqual({ tone: "FUTURE", planned: 2, done: 0 });
+    expect(weekCell(model, "r2", "2026-11-23")).toBeNull();
+  });
+});
+
+describe("navigation (D-633, D-672)", () => {
+  it("vue par défaut : frise au jour jusqu'à 6 semaines, à la semaine au-delà, calendrier une fois commencé", () => {
+    expect(defaultPlanView("2026-12-01", "2027-01-11", TODAY)).toBe("DAY");
+    expect(defaultPlanView("2026-12-01", "2027-01-12", TODAY)).toBe("WEEK");
+    expect(defaultPlanView(START, END, TODAY)).toBe("MONTH");
+  });
+
+  it("plage à l'ouverture : celle qui contient aujourd'hui (en cours), sinon le début ; pas d'une semaine ; arrêt aux bornes", () => {
+    const start = "2026-09-15";
+    const end = "2026-12-14"; // 91 jours
+    expect(openingDay(start, end, TODAY)).toBe(TODAY);
+    expect(openingDay("2027-01-04", "2027-02-01", TODAY)).toBe("2027-01-04");
+    const day = windowFor("DAY", start, end, TODAY);
+    // Semaine du programme qui contient le 20 novembre (celle du 17), bornée : la frise s'arrête à la fin du programme.
+    expect(day.first).toBe("2026-11-03");
+    expect(windowLast(day, end)).toBe("2026-12-14");
+    expect(canShift(day, start, end, 1)).toBe(false);
+    expect(canShift(day, start, end, -1)).toBe(true);
+    expect(shiftWindow(day, start, end, -1).first).toBe("2026-10-27");
+    const week = windowFor("WEEK", start, end, TODAY);
+    expect(week.first).toBe(start);
+    expect(canShift(week, start, end, -1)).toBe(false);
+    expect(canShift(week, start, end, 1)).toBe(false);
+    expect(windowFor("DAY", start, end, start).first).toBe(start);
+  });
+
+  it("calendrier : un mois, du mois du début au mois de la fin ; semaines du lundi au dimanche", () => {
+    const month = windowFor("MONTH", "2026-09-15", "2026-10-26", "2026-10-06");
+    expect(month.first).toBe("2026-10-01");
+    expect(canShift(month, "2026-09-15", "2026-10-26", 1)).toBe(false);
+    expect(shiftWindow(month, "2026-09-15", "2026-10-26", -1).first).toBe("2026-09-01");
+    const weeks = monthWeeks("2026-10-01");
+    expect(weeks).toHaveLength(5);
+    expect(weeks[0]![0]).toBe("2026-09-28");
+    expect(weeks[4]![6]).toBe("2026-11-01");
+  });
+});
+
+describe("migration 052 — vue du plan mémorisée (D-672)", () => {
+  it("depuis la version 51 avec un programme : `plan_view` nulle ; écrite hors brouillon, sans changer l'empreinte ni `updated_at`", async () => {
+    const db = NodeSqliteDatabase.openInMemory();
+    await migrateDatabase(db, undefined, 51);
+    const owner = (await db.getFirstAsync<{ id: string }>("SELECT id FROM users"))!.id;
+    await db.runAsync(
+      "INSERT INTO programs (id, owner_id, name, objective, start_date, end_date, pain_tracking, terminated_at, created_at, updated_at) VALUES ('p', ?, 'P', NULL, '2030-08-01', '2030-08-31', 0, NULL, 'c', 'u')",
+      [owner],
+    );
+    await migrateDatabase(db);
+    expect(DATABASE_VERSION).toBe(52);
+    expect(await db.getFirstAsync("PRAGMA user_version")).toEqual({ user_version: 52 });
+    const repository = new SqliteProgramRepository(db);
+    expect(await repository.planView("p")).toBeNull();
+    const before = await repository.editFingerprint("p", []);
+    await repository.setPlanView("p", "WEEK");
+    expect(await repository.planView("p")).toBe("WEEK");
+    expect(await repository.editFingerprint("p", [])).toBe(before);
+    expect((await repository.get("p"))?.updatedAt).toBe("u");
+    // Une modification du programme conserve la vue.
+    const program = (await repository.get("p"))!;
+    await repository.save({ ...program, name: "P2", updatedAt: "u2" });
+    expect(await repository.planView("p")).toBe("WEEK");
+    await expect(db.runAsync("UPDATE programs SET plan_view = 'YEAR' WHERE id = 'p'")).rejects.toThrow();
+  });
+});
