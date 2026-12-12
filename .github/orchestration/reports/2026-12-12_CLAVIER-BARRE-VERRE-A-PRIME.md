@@ -108,3 +108,5 @@ Commit de livraison unique (code, tests, documentation et ce rapport) sur `claud
 **À vérifier sur iPhone** : un seul bouton réagit à l'appui ; cadre de « km » ; lisibilité sur fond clair ; marque d'appui long visible ; reproduction précise du point (3).
 
 **Fichiers modifiés** : `src/features/activities/KeyboardAccessoryBar.tsx`, `src/features/activities/__tests__/KeyboardAccessoryBar.verreA1112.test.tsx`, registre ch. 07, contrats ch. 13, ce rapport. Report sur la branche d'essai `claude/essai-clavier-verre-programmes` par fusion.
+
+**Clôture du point (3)** : Hermann, 12/12/2026 : « ok, le changement d'unité est normal, c'est parce que la cible avait une autre unité. » Aucun défaut ; registre D-686 (4) annoté. Aucun test supplémentaire applicable (documentation seule).
