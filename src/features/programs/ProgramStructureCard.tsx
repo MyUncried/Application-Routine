@@ -379,7 +379,7 @@ function Segmented({
   if (Platform.OS === "ios")
     return (
       <View style={styles.segmented}>
-        <Host matchContents testID={testID}>
+        <Host matchContents colorScheme="light" testID={testID}>
           <SwiftUIPicker selection={value} onSelectionChange={(next: string | number | null) => (typeof next === "string" ? onChange(next) : undefined)} modifiers={[pickerStyle("segmented")]}>
             {options.map((option) => (
               <SwiftUIText key={option.value} modifiers={[tag(option.value), ...(option.available ? [] : [foregroundStyle(valueFieldColors.disabled)])]}>
