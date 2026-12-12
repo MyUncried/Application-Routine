@@ -78,3 +78,4 @@ Communiqués dans le compte rendu de livraison.
 - Reprise du 12/12/2026 (Hermann) : PROG 13d intercalé après PROG 13c dans la rangée des écrans PROG (écrans suivants décalés d'un rang) ; cartes centrées verticalement ; carte de PROG 13c refaite sur le rendu développé (lignes, calendrier au style iOS, voile grisé), carte de PROG 13d au même style. D-690 et CE-PROG-02-C précisés (carte centrée).
 - Précision du 12/12/2026 (Hermann) : la durée de la période puis son type, sur deux lignes. PROG 13d, D-690 et CE-PROG-02-C mis à jour.
 - Précision du 12/12/2026 (Hermann) : ligne d'explication grise sous le type de période. PROG 13d, D-690 et CE-PROG-02-C mis à jour.
+- Demande du 12/12/2026 (Hermann) : date de dernier repos. PROG 13d (ligne « Dernier repos », « Fin du programme » par défaut) ; D-690, CE-PROG-02-C, calendrier du programme, chapitre 10.
