@@ -1,0 +1,84 @@
+# 2026-12-12 — PROGRAMMES-FRISE-JOUR — Écran du programme : frise au jour conforme à Figma
+
+## Identifiant et objectif
+
+PROGRAMMES-FRISE-JOUR. Demande de Hermann du 12/12/2026 : « Mets l'écran du programme en conformité avec Figma pour la frise au jour. » Point essentiel : la largeur des phases se calcule en jours, sur l'axe des colonnes, repos compris. Méthode BMAD ; spec du lot : `_bmad-output/programmes-frise-jour/spec-programmes-frise-jour.md` (demande recopiée textuellement, mesures Figma, PRESERVE / CHANGE / FORBIDDEN, À CLARIFIER, synchronisation).
+
+## Branche et commit de départ
+
+- Dépôt `C:\Dev\kodjo-programmes-lot2`, branche `programmes/frise-jour-20261212` créée depuis `693040c64` (`programmes/structure-d690-20261212`).
+- Documentation lue sur `docs/programmes-paliers-reconciliation-20261210` @ `3099cd61` (non fusionnée).
+
+## Périmètre demandé
+
+Tableau de la frise au jour (ligne des mois, ligne des jours, ligne des phases dans le tableau, routines, délimitations) selon PROG 19 (`14207:25691`) ; largeur et position des phases en jours ; espacements de l'écran (+6 autour des séparateurs du suivi de la douleur, +10 avant la carte de phase) ; tests ; spec ; synchronisation ; rapport ; points à vérifier sur iPhone. Exclus : PROG 19b, PROG 20.
+
+## Périmètre réellement traité
+
+Tout le périmètre demandé. La frise à la semaine, le calendrier, la ligne de titre du plan et les cartes sont inchangés.
+
+## Constats
+
+- Avant : phases au-dessus de la frise, en `flex: 1` (largeurs égales), sans lien avec les colonnes ; repères « 15 sept. » en 9 pt sur 18 pt ; barres de 14 ; pas de ligne des mois ; délimitations aux couleurs anciennes.
+- Le calendrier laissait **sans phase** un repos inséré situé à une transition (D-633, « entre les deux phases, sans bande ») : la phase ne pouvait donc pas s'allonger de ce repos. La demande de Hermann remplace cette règle (classe B).
+- Figma place le fond de chaque cadre en retrait de 2 de part et d'autre de l'étendue de la phase (113,81 pour 118) : la transition tombe au milieu de l'écart de 4. La boîte de la phase est exactement son étendue en jours ; le retrait de Figma est conservé.
+
+## Modifications réalisées
+
+- `src/domain/programs/programCalendar.ts` : un repos inséré prend la phase de la période qu'il suit (fin de période, et personnalisé, F-1) ou qu'il précède (début de période).
+- `src/features/programs/dayStripLayout.ts` (nouveau) : calcul pur des cadres de phase (`phaseFrames`), des délimitations (`stripBoundaries`, priorité transition > mois > période > jour), de la limite gauche, des noms de mois (entier ou abrégé), des suites de repos d'une barre.
+- `src/features/programs/ProgramPlan.tsx` : frise au jour réécrite selon PROG 19 (`DayGrid`, `DayPhaseFrames`, `DayBar`, `DayStrip`) ; nouvelles props `dayPhases` et `phaseNotices` ; frise à la semaine inchangée.
+- `src/features/programs/ProgramSheetScreen.tsx` : phases et messages passés à la frise au jour ; séparateurs du suivi de la douleur à 12 et 9 (au lieu de 6 et 3) ; 10 de plus avant la carte de phase.
+- Tests : `src/features/programs/__tests__/dayStrip.frise-jour.test.tsx` (nouveau, 10 tests) ; `src/domain/programs/__tests__/programCalendar.test.ts` (C08 inséré remplacé, cas fin et début de période ajoutés).
+- Documentation : spec du lot ; patch documentaire préparé, non appliqué (`_bmad-output/programmes-frise-jour/doc-repos-insere-phase.patch`).
+
+## Preuves et tests
+
+- `npx jest -w 2 src/features/programs src/features/planning src/domain src/shared/i18n` : 196 suites passées, 1 ignorée ; **3 275 tests passés**, 4 ignorés, 0 échec.
+- Nouveaux tests : cadres en jours avec repos intégrés ; repos insérés en fin de période (A 18 j, B 18 j, C tronquée à 6 j, suite de C au bord gauche de la fenêtre suivante) ; repos insérés en début de période ; largeurs inégales (7, 21, 14 jours) ; transitions sur les bords communs des cadres ; seule la limite de début de mois monte (1er octobre, indice 16) ; transition un 1er du mois ; noms de mois entier puis abrégé ; rendu (left, width, top 43, hauteur 50, fond blanc, sélection #E8EAFF ; mois et numéros de jour).
+- `npx tsc --noEmit` : aucune erreur (hors `.expo/types` généré par Metro). `npx eslint src/features/programs src/domain/programs` : aucune erreur.
+
+## Hypothèses non démontrées
+
+- Rendu exact sur iPhone (pointillés, retrait des cadres, lisibilité des noms dans un cadre d'une semaine) : à vérifier sur appareil ; une suite verte ne le prouve pas.
+- La largeur des noms de mois est estimée (choix entier / abrégé), sans mesure réelle du texte.
+
+## Éléments non corrigés ou hors périmètre
+
+- Ligne de titre du plan : 15 pt dans le code, 14 pt dans Figma ; fond du contrôle de vue différent. Non modifiés (pas demandé).
+- PROG 20 (frise à la semaine) : inchangée, à revoir quand Hermann l'aura revue.
+- À CLARIFIER : F-1 (repos inséré personnalisé à une transition) ; F-2 (cadre de la phase unique dans le tableau, avec « + »).
+
+## Synchronisation code / documentation
+
+- **B** : repos inséré rattaché à sa phase, cadres en jours — demande de Hermann recopiée dans la spec ; patch **préparé, non appliqué** sur la branche documentaire (registre D-633, « Repos à une transition de phase » ; calendrier, « Repos à une transition »), `git apply --check --cached` OK sur `3099cd61`.
+- **A** : tableau de la frise au jour (D-633 « En-tête des frises », CE-PROG-02-C « Tableau des frises », PROG 19) ; espaces des séparateurs (D-633, précisions du 12/12/2026).
+- **D** : estimation des largeurs de texte, motifs de pointillés, espace avant la carte.
+
+## Vérifications restant à effectuer sur iPhone
+
+1. Ligne des mois : « septembre », « octobre » en entier, taille 13, non gras ; pointillé du début de mois seul à monter jusqu'à cette ligne, avec la limite gauche.
+2. Ligne des jours : numéro du jour de début de chaque période, sous la ligne des mois, avec plus d'air.
+3. Phases : cadres de 50 dans le tableau, au premier plan, nom et durée centrés ; phase sélectionnée sur fond bleu clair ; chaque trait noir de transition au milieu de l'écart entre deux cadres.
+4. Repos insérés (fin de période) : le cadre de la phase s'élargit du repos qui suit sa dernière période ; début de période : du repos qui précède sa première période. Sa durée affichée compte alors ces jours (par exemple « 18 jours »).
+5. Programme de plus de 6 semaines : la phase coupée par le bord est tronquée ; flèche ›, la suite repart du bord gauche.
+6. Routines : titre au-dessus de la barre de 22, marques centrées, coupures de repos grises à bords pointillés à la hauteur de la barre.
+7. Espaces : 6 de plus au-dessus et au-dessous des séparateurs du suivi de la douleur ; 10 de plus entre le bas du tableau et la carte de la phase.
+8. Phase unique : cadre pleine largeur dans le tableau avec « + » à droite (F-2).
+9. Frise à la semaine et calendrier : inchangés.
+
+## Fichiers modifiés
+
+- `src/domain/programs/programCalendar.ts`
+- `src/domain/programs/__tests__/programCalendar.test.ts`
+- `src/features/programs/dayStripLayout.ts` (nouveau)
+- `src/features/programs/ProgramPlan.tsx`
+- `src/features/programs/ProgramSheetScreen.tsx`
+- `src/features/programs/__tests__/dayStrip.frise-jour.test.tsx` (nouveau)
+- `_bmad-output/programmes-frise-jour/spec-programmes-frise-jour.md` (nouveau)
+- `_bmad-output/programmes-frise-jour/doc-repos-insere-phase.patch` (nouveau)
+- `.github/orchestration/reports/2026-12-12_PROGRAMMES-FRISE-JOUR.md` (ce rapport)
+
+## Commit final et état Git
+
+Commit de livraison sur `programmes/frise-jour-20261212` (code, tests, spec, patch et ce rapport dans le même commit) ; hash et état Git communiqués dans le message de livraison. Pas de PR, pas de fusion.

@@ -137,8 +137,13 @@ function stepDay(version: CalendarVersion, phases: readonly PlannedPhase[], day:
   let phaseId: string | null = null;
   if (phases.length > 0) {
     if (rest && setting.restMode === "INSERTED") {
+      // Frise au jour, 12/12/2026 (Hermann : « Un repos inséré appartient à la phase de la période qu'il suit (repos en fin de
+      // période) ou qu'il précède (repos en début de période) ; il allonge donc sa phase ») : début de période, la phase que le
+      // prochain jour actif consommera ; fin de période (et personnalisé, À CLARIFIER F-1), celle du dernier jour actif.
+      // [Repos inséré à une transition : entre les deux phases, sans phase (D-633) — remplacé.]
+      const upcoming = phases.find((phase) => (walk.consumed.get(phase.id) ?? 0) < phase.duration) ?? phases[phases.length - 1]!;
       const previous = phases.find((phase) => phase.id === walk.lastActivePhase);
-      phaseId = previous !== undefined && (walk.consumed.get(previous.id) ?? 0) < previous.duration ? previous.id : null;
+      phaseId = setting.rest !== null && restRhythm(setting.rest) === "PERIOD_START" ? upcoming.id : (previous ?? upcoming).id;
     } else {
       const current = phases.find((phase) => (walk.consumed.get(phase.id) ?? 0) < phase.duration) ?? phases[phases.length - 1]!;
       phaseId = current.id;

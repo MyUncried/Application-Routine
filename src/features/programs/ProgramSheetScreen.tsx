@@ -1029,15 +1029,31 @@ export function ProgramSheetScreen({ params }: { readonly params: Params }) {
   );
 
   // Phases (D-633, PROG 16 et 17) : « Sans phase » avec « + », ou en-tête des phases, et leurs messages.
+  const selectPhase = (id: string) => {
+    setSelectedRoutineId(null);
+    setSelectedPhaseId((current) => (current === id ? null : id));
+  };
+  const phaseNotices =
+    phaseNotice === null && overflow <= 0 ? null : (
+      <>
+        {phaseNotice === null ? null : (
+          <FadeText style={styles.notice} accessibilityLiveRegion="polite" testID="program-phase-notice">
+            {phaseNotice}
+          </FadeText>
+        )}
+        {overflow > 0 ? (
+          <Text style={styles.notice} testID="program-phase-overflow">
+            {fillTemplate(overflow === 1 ? tph.overflowOne : tph.overflowMany, { count: String(overflow) })}
+          </Text>
+        ) : null}
+      </>
+    );
   const phasesBlock = (
     <>
       <PhaseHeader
         phases={phaseItems}
         selectedId={selectedPhase?.id ?? null}
-        onSelect={(id) => {
-          setSelectedRoutineId(null);
-          setSelectedPhaseId((current) => (current === id ? null : id));
-        }}
+        onSelect={selectPhase}
         onAddFirst={addPhaseAction}
         addAvailable={addResult.status === "OK"}
       />
@@ -1136,6 +1152,8 @@ export function ProgramSheetScreen({ params }: { readonly params: Params }) {
           {planModel !== null && effectiveWindow !== null ? (
             <ProgramPlan
               phases={phasesBlock}
+              dayPhases={{ items: phaseItems, selectedId: selectedPhase?.id ?? null, onSelect: selectPhase, onAddFirst: addPhaseAction, addAvailable: addResult.status === "OK" }}
+              phaseNotices={phaseNotices}
               model={planModel}
               window={effectiveWindow}
               canPrevious={canShift(effectiveWindow, planModel.start, planModel.end, -1)}
@@ -1159,6 +1177,8 @@ export function ProgramSheetScreen({ params }: { readonly params: Params }) {
             />
           )}
           {selectedPhase === null ? null : (
+            // Frise au jour, 12/12/2026 (Hermann : « 10 points de plus entre le bas du tableau et la carte de la phase sélectionnée »).
+            <View style={styles.phaseCardGap}>
             <PhaseCard
               phase={selectedPhase}
               sole={current.phases.length === 1}
@@ -1171,6 +1191,7 @@ export function ProgramSheetScreen({ params }: { readonly params: Params }) {
               onDelete={() => deletePhase(selectedPhase.id)}
               onTerminate={() => terminate(selectedPhase.id)}
             />
+            </View>
           )}
 
           {/* Routines du programme (D-544) : lignes du Journal ; toucher : planification ; glisser : « Retirer » (B24). Le plan du
@@ -1718,7 +1739,10 @@ const styles = StyleSheet.create({
   routines: { paddingVertical: spacing[8], gap: spacing[8] },
   separator: { height: 1, backgroundColor: colors.border, marginHorizontal: spacing[12] },
   // Figma PROG 13 / 19 : séparateurs pleine largeur, 6 sous la phrase, 3 jusqu'à la ligne de titre du plan (écart de la liste : 12).
-  painGroup: { marginTop: 6 - spacing[12], marginBottom: 3 - spacing[12] },
+  // Frise au jour, 12/12/2026 (Hermann : « 6 points de plus avant le séparateur au-dessus de "Suivi de la douleur" et après le
+  // séparateur au-dessous ») : 12 et 9. [6 et 3 — remplacé.]
+  painGroup: { marginTop: 12 - spacing[12], marginBottom: 9 - spacing[12] },
+  phaseCardGap: { marginTop: 10 },
   rule: { height: 1, backgroundColor: colors.border },
   painRow: { minHeight: 42, flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: spacing[8] },
   notice: { ...type.supporting, color: colors.textSecondary },

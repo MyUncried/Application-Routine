@@ -1,0 +1,196 @@
+import { render, screen } from "@testing-library/react-native";
+import { describe, expect, it } from "@jest/globals";
+import { StyleSheet } from "react-native";
+import { GestureHandlerRootView } from "react-native-gesture-handler";
+
+import { addDays } from "@/domain/planning/Routine";
+import { computeProgramCalendar } from "@/domain/programs/programCalendar";
+import type { CalendarSetting, CalendarVersion, RestSetting } from "@/domain/programs/ProgramStructure";
+import { DAY_COLUMNS, monthLabels, phaseFrames, stripBoundaries } from "@/features/programs/dayStripLayout";
+import { ProgramPlan } from "@/features/programs/ProgramPlan";
+import { buildProgramPlan, type ProgramPlanModel } from "@/features/programs/programPlanModel";
+
+/**
+ * Frise au jour — conformité Figma PROG 19 (demande de Hermann du 12/12/2026). Position et largeur des cadres de phase calculées en
+ * jours sur l'axe des colonnes, repos compris ; transitions sur les bords des cadres ; mois et limites de début de mois. Une suite
+ * verte ne remplace pas la vérification sur iPhone.
+ */
+
+const START = "2026-09-15";
+const W = 354;
+const DW = W / DAY_COLUMNS;
+const PHASES = [
+  { id: "A", periods: 2, adjustDays: 0 },
+  { id: "B", periods: 2, adjustDays: 0 },
+  { id: "C", periods: 2, adjustDays: 0 },
+];
+
+const setting = (patch: Partial<CalendarSetting> = {}): CalendarSetting => ({
+  periodMode: "ROLLING",
+  periodDays: 7,
+  prescribedDays: 42,
+  rest: null,
+  restMode: "INTEGRATED",
+  phases: PHASES,
+  ...patch,
+});
+
+function model(value: CalendarSetting, today = START): ProgramPlanModel {
+  const versions: CalendarVersion[] = [{ effectiveFrom: START, anchorDate: START, setting: value }];
+  return buildProgramPlan({
+    calendar: computeProgramCalendar(versions),
+    versions,
+    today,
+    routines: [],
+    occurrences: [],
+    deletedOccurrences: [],
+    executions: [],
+    projections: new Map(),
+    isPlannable: () => true,
+    now: new Date(2026, 8, 15, 9).getTime(),
+    displayName: (routine) => routine.name,
+  });
+}
+
+const rest = (rhythm: RestSetting["rhythm"]): RestSetting => ({ durationDays: 2, cadenceDays: 10, rhythm, everyPeriods: 1 });
+const frames = (m: ProgramPlanModel, first = START) => phaseFrames(m.dayOf, first, DAY_COLUMNS, DW).map((f) => [f.phaseId, f.firstIndex, f.days]);
+
+describe("largeur des phases : en jours, repos compris", () => {
+  it("repos intégrés : trois phases de 14 jours, sur l'axe des colonnes", () => {
+    const m = model(setting({ rest: rest("PERIOD_END") }));
+    const result = phaseFrames(m.dayOf, START, DAY_COLUMNS, DW);
+    expect(result.map((f) => [f.phaseId, f.firstIndex, f.days])).toEqual([
+      ["A", 0, 14],
+      ["B", 14, 14],
+      ["C", 28, 14],
+    ]);
+    expect(result.map((f) => [f.x, f.width])).toEqual([
+      [0, 14 * DW],
+      [14 * DW, 14 * DW],
+      [28 * DW, 14 * DW],
+    ]);
+  });
+
+  it("repos insérés en fin de période : le repos allonge la phase qu'il suit ; la dernière est tronquée au bord de la fenêtre", () => {
+    const m = model(setting({ rest: rest("PERIOD_END"), restMode: "INSERTED" }));
+    // A : 7 + 2 repos + 7 + 2 repos = 18 jours ; B : 18 ; C : coupée par la fenêtre de 42 jours.
+    expect(frames(m)).toEqual([
+      ["A", 0, 18],
+      ["B", 18, 18],
+      ["C", 36, 6],
+    ]);
+    // Fenêtre suivante : la suite de C commence au bord gauche.
+    expect(frames(m, addDays(START, 42))).toEqual([["C", 0, 10]]);
+  });
+
+  it("repos insérés en début de période : le repos allonge la phase qu'il précède", () => {
+    const m = model(setting({ rest: rest("PERIOD_START"), restMode: "INSERTED" }));
+    expect(m.dayOf(START)?.rest).toBe(true);
+    expect(m.dayOf(addDays(START, 18))).toMatchObject({ rest: true, phaseId: "B" });
+    expect(frames(m)).toEqual([
+      ["A", 0, 18],
+      ["B", 18, 18],
+      ["C", 36, 6],
+    ]);
+  });
+
+  it("largeurs inégales : jamais réparties ni arrondies", () => {
+    const m = model(setting({ phases: [{ id: "A", periods: 1, adjustDays: 0 }, { id: "B", periods: 3, adjustDays: 0 }, { id: "C", periods: 2, adjustDays: 0 }] }));
+    expect(phaseFrames(m.dayOf, START, DAY_COLUMNS, DW).map((f) => f.width)).toEqual([7 * DW, 21 * DW, 14 * DW]);
+  });
+});
+
+describe("délimitations", () => {
+  it("les transitions de phase tombent sur les bords communs des cadres", () => {
+    const m = model(setting({ rest: rest("PERIOD_END"), restMode: "INSERTED" }));
+    const result = phaseFrames(m.dayOf, START, DAY_COLUMNS, DW);
+    const transitions = stripBoundaries(m.dayOf, START, DAY_COLUMNS, DW).filter((b) => b.kind === "PHASE");
+    expect(transitions.map((b) => b.x)).toEqual([result[0]!.x + result[0]!.width, result[1]!.x + result[1]!.width]);
+    expect(transitions.map((b) => b.x)).toEqual([result[1]!.x, result[2]!.x]);
+  });
+
+  it("mois : seule la limite du début de mois monte à la ligne des mois ; période et jour en dessous", () => {
+    const m = model(setting({ phases: [{ id: "A", periods: 6, adjustDays: 0 }] }));
+    const boundaries = stripBoundaries(m.dayOf, START, DAY_COLUMNS, DW);
+    // 1er octobre : indice 16.
+    expect(boundaries.filter((b) => b.monthStart).map((b) => [b.index, b.kind])).toEqual([[16, "MONTH"]]);
+    expect(boundaries.find((b) => b.index === 7)?.kind).toBe("PERIOD");
+    expect(boundaries.find((b) => b.index === 3)?.kind).toBe("DAY");
+    // Fin du programme : la frise est fermée par une limite de période.
+    expect(boundaries[boundaries.length - 1]).toMatchObject({ index: 42, kind: "PERIOD" });
+  });
+
+  it("une transition de phase qui tombe un début de mois reste une transition, et le pointillé monte au-dessus", () => {
+    const start = "2026-09-24";
+    const versions: CalendarVersion[] = [{ effectiveFrom: start, anchorDate: start, setting: setting({ phases: [{ id: "A", periods: 1, adjustDays: 0 }, { id: "B", periods: 5, adjustDays: 0 }] }) }];
+    const m = buildProgramPlan({ ...baseInput(), calendar: computeProgramCalendar(versions), versions });
+    expect(stripBoundaries(m.dayOf, start, DAY_COLUMNS, DW).find((b) => b.index === 7)).toMatchObject({ kind: "PHASE", monthStart: true });
+  });
+});
+
+function baseInput() {
+  return {
+    today: START,
+    routines: [],
+    occurrences: [],
+    deletedOccurrences: [],
+    executions: [],
+    projections: new Map(),
+    isPlannable: () => true,
+    now: 0,
+    displayName: () => "",
+  };
+}
+
+describe("ligne des mois", () => {
+  const NAMES: Record<string, readonly [string, string]> = { "09": ["septembre", "sept."], "10": ["octobre", "oct."], "11": ["novembre", "nov."] };
+  const name = (date: string, form: "long" | "short") => NAMES[date.slice(5, 7)]![form === "long" ? 0 : 1];
+  const measure = (text: string) => text.length * 7;
+
+  it("nom entier aligné sur le début du mois quand il a la place", () => {
+    const m = model(setting());
+    expect(monthLabels(m.dayOf, START, DAY_COLUMNS, DW, name, measure).map((l) => [l.date, l.x, l.text])).toEqual([
+      [START, 3.5, "septembre"],
+      ["2026-10-01", 16 * DW + 3.5, "octobre"],
+    ]);
+  });
+
+  it("abrégé quand le nom entier ne tient pas avant le mois suivant", () => {
+    const start = "2026-09-26"; // 5 jours de septembre seulement
+    const versions: CalendarVersion[] = [{ effectiveFrom: start, anchorDate: start, setting: setting() }];
+    const late = buildProgramPlan({ ...baseInput(), calendar: computeProgramCalendar(versions), versions });
+    expect(monthLabels(late.dayOf, start, DAY_COLUMNS, DW, name, measure).map((l) => l.text)).toEqual(["sept.", "octobre", "nov."]);
+  });
+});
+
+describe("rendu : cadres dans le tableau", () => {
+  it("chaque cadre est placé et dimensionné en jours (retrait Figma de 2 de part et d'autre)", () => {
+    const m = model(setting({ rest: rest("PERIOD_END"), restMode: "INSERTED" }));
+    const items = ["A", "B", "C"].map((id) => ({ id, name: `Phase ${id}`, storedName: "", durationText: "2 semaines", time: "FUTURE" as const }));
+    render(
+      <GestureHandlerRootView>
+        <ProgramPlan
+          model={m}
+          window={{ view: "DAY", first: START }}
+          canPrevious={false}
+          canNext
+          onShift={() => {}}
+          onChangeView={() => {}}
+          phaseNames={new Map()}
+          selectedRoutineId={null}
+          onSelectRoutine={() => {}}
+          selectedDay={null}
+          onSelectDay={() => {}}
+          dayPhases={{ items, selectedId: "B", onSelect: () => {}, onAddFirst: () => {}, addAvailable: true }}
+        />
+      </GestureHandlerRootView>,
+    );
+    const style = (id: string) => StyleSheet.flatten(screen.getByTestId(`program-phase-${id}`).props.style);
+    expect(style("A")).toMatchObject({ left: 2, width: 18 * DW - 4, top: 43, height: 50, backgroundColor: "#FFFFFF" });
+    expect(style("B")).toMatchObject({ left: 18 * DW + 2, width: 18 * DW - 4, backgroundColor: "#E8EAFF" });
+    expect(style("C")).toMatchObject({ left: 36 * DW + 2, width: 6 * DW - 4 });
+    expect(screen.getByTestId("program-plan-month-2026-09-15")).toHaveTextContent("septembre");
+    expect(screen.getByTestId("program-plan-month-2026-10-01")).toHaveTextContent("octobre");
+    expect(screen.getByTestId("program-plan-day-label-2026-09-24")).toHaveTextContent("24");
+  });
+});
