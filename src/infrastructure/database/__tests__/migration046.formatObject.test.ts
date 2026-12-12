@@ -246,7 +246,7 @@ describe("migration 046 — Format objet (D-618 à D-626) sur SQLite réelle", (
     const all = fixtures();
     const { database, before } = await migrated(all);
     // Branche de recette du lot 1 des programmes (M-1) : la chaîne continue en 050 ; ce test reste borné à 49.
-    expect(DATABASE_VERSION).toBe(53);
+    expect(DATABASE_VERSION).toBe(54);
     expect(await database.getFirstAsync("PRAGMA user_version")).toEqual({ user_version: 49 });
     expect(await database.getAllAsync("PRAGMA foreign_key_check")).toEqual([]);
     expect((await database.getFirstAsync<{ n: number }>("SELECT COUNT(*) AS n FROM activities"))?.n).toBe((before.activities as unknown[]).length);

@@ -193,7 +193,8 @@ export function computeProgramCalendar(versions: readonly CalendarVersion[]): Pr
     days,
     activeDays: days.filter((item) => !item.rest).length,
     phases: spans,
-    overflow: last.setting.phases.length === 0 ? 0 : Math.max(0, planned - last.setting.prescribedDays),
+    // Phase unique (P-3) : elle couvre tout le programme, aucun dépassement.
+    overflow: last.setting.phases.length <= 1 ? 0 : Math.max(0, planned - last.setting.prescribedDays),
   };
 }
 

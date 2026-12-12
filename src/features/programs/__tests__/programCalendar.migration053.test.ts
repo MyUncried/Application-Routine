@@ -29,8 +29,8 @@ describe("migration 053 — date du premier repos F", () => {
       JSON.stringify({ ...base, rest: { durationDays: 3, cadenceDays: 14 } }),
     ]);
     await migrateDatabase(db);
-    expect(DATABASE_VERSION).toBe(53);
-    expect(await db.getFirstAsync("PRAGMA user_version")).toEqual({ user_version: 53 });
+    expect(DATABASE_VERSION).toBe(54);
+    expect(await db.getFirstAsync("PRAGMA user_version")).toEqual({ user_version: 54 });
     const read = async (id: string, from = "2030-08-01") =>
       parseCalendarSetting((await db.getFirstAsync<{ setting_json: string }>("SELECT setting_json FROM program_calendar_versions WHERE program_id = ? AND effective_from = ?", [id, from]))!.setting_json);
     expect((await read("a")).rest).toEqual({ durationDays: 2, cadenceDays: 10, firstDate: "2030-08-09" });

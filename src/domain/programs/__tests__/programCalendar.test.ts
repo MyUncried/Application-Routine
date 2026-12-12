@@ -196,6 +196,8 @@ describe("validation du réglage", () => {
       "REST_INSERTED_CALENDAR_NOT_WEEKS",
     );
     expect(validateCalendarSetting(setting({ rest: { durationDays: 2, cadenceDays: 7 }, restMode: "INSERTED" }), true)).toEqual(["REST_INSERTED_WITH_FIXED_END"]);
-    expect(validateCalendarSetting(setting({ phases: [{ id: "A", periods: 1, adjustDays: 0 }] }), false)).toEqual(["PHASES_SINGLE"]);
+    // P-1 (12/12/2026) : une phase seule est valide ; aucune phase ne l'est plus. [PHASES_SINGLE — remplacé.]
+    expect(validateCalendarSetting(setting({ phases: [{ id: "A", periods: 1, adjustDays: 0 }] }), false)).toEqual([]);
+    expect(validateCalendarSetting(setting({ phases: [] }), false)).toEqual(["PHASES_EMPTY"]);
   });
 });

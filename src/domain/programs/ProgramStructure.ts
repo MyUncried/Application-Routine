@@ -59,7 +59,10 @@ export type CalendarSetting = {
   readonly prescribedDays: number;
   readonly rest: RestSetting | null;
   readonly restMode: RestMode;
-  /** Vide : « Sans phase » ; sinon au moins deux phases (M1, M4). */
+  /**
+   * Au moins une phase (P-1, Hermann, 12/12/2026 : « Un programme a toujours au moins une phase. »). Une seule : la phase unique,
+   * qui couvre tout le programme. [Vide : « Sans phase » ; sinon au moins deux phases (M1, M4) — remplacé.]
+   */
   readonly phases: readonly PhaseSetting[];
 };
 
@@ -70,9 +73,17 @@ export type CalendarSetting = {
  */
 export type CalendarVersion = { readonly effectiveFrom: LocalDate; readonly anchorDate: LocalDate; readonly setting: CalendarSetting };
 
-/** Réglage initial d'un programme : glissant 7 jours, sans repos ni phase, L = durée de la période du programme. */
+/** Identité de la phase créée avec le programme (et par la migration 054) : unique dans le réglage, identique d'une version à l'autre. */
+export const FIRST_PHASE_ID = "phase-1";
+
+/** Phase unique d'un programme de durée L : sans nom (P-2), durée nominale ⌊L / période⌋ (sans effet : dernière phase, P3). */
+export function solePhase(prescribedDays: number, periodDays: number, id = FIRST_PHASE_ID): PhaseSetting {
+  return { id, periods: Math.max(1, Math.floor(prescribedDays / periodDays)), adjustDays: 0 };
+}
+
+/** Réglage initial d'un programme : glissant 7 jours, sans repos, une phase sans nom (P-1), L = durée de la période du programme. */
 export function initialCalendarSetting(prescribedDays: number): CalendarSetting {
-  return { periodMode: "ROLLING", periodDays: 7, prescribedDays, rest: null, restMode: "INTEGRATED", phases: [] };
+  return { periodMode: "ROLLING", periodDays: 7, prescribedDays, rest: null, restMode: "INTEGRATED", phases: [solePhase(prescribedDays, 7)] };
 }
 
 export type CalendarSettingIssue =
@@ -81,7 +92,7 @@ export type CalendarSettingIssue =
   | "REST_INVALID"
   | "REST_INSERTED_CALENDAR_NOT_WEEKS"
   | "REST_INSERTED_WITH_FIXED_END"
-  | "PHASES_SINGLE"
+  | "PHASES_EMPTY"
   | "PHASE_PERIODS_INVALID"
   | "PHASE_ID_DUPLICATE";
 
@@ -91,7 +102,7 @@ export type CalendarSettingIssue =
  * - calendaire et inséré : repos multiple de 7 jours (D-632, A03) ;
  * - fin fixe (D-673) : la fin ne bouge jamais automatiquement ; un repos inséré la reporterait (D-633) — indisponible
  *   [interprétation de D-673 et D-669 A01, plan du lot 1 : « aucune perte, extension ni changement de début silencieux »] ;
- * - au moins deux phases si le programme en a (D-633), chacune d'au moins une période.
+ * - au moins une phase (P-1, 12/12/2026), chacune d'au moins une période. [Au moins deux phases si le programme en a — remplacé.]
  */
 export function validateCalendarSetting(setting: CalendarSetting, endFixed: boolean): CalendarSettingIssue[] {
   const issues: CalendarSettingIssue[] = [];
@@ -105,7 +116,7 @@ export function validateCalendarSetting(setting: CalendarSetting, endFixed: bool
     if ((rest.firstDate !== undefined && !LOCAL_DATE.test(rest.firstDate)) || (rest.lastDate !== undefined && !LOCAL_DATE.test(rest.lastDate))) issues.push("REST_INVALID");
     if (rest.durationUnit === "WEEK" && rest.durationDays % 7 !== 0) issues.push("REST_INVALID");
   }
-  if (setting.phases.length === 1) issues.push("PHASES_SINGLE");
+  if (setting.phases.length === 0) issues.push("PHASES_EMPTY");
   if (setting.phases.some((phase) => !Number.isInteger(phase.periods) || phase.periods < 1 || !Number.isInteger(phase.adjustDays))) issues.push("PHASE_PERIODS_INVALID");
   if (new Set(setting.phases.map((phase) => phase.id)).size !== setting.phases.length) issues.push("PHASE_ID_DUPLICATE");
   return issues;

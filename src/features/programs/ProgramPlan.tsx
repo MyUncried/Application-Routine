@@ -183,8 +183,6 @@ export type ProgramPlanProps = {
   readonly onSelectRoutine: (routineId: string) => void;
   readonly selectedDay: LocalDate | null;
   readonly onSelectDay: (day: LocalDate) => void;
-  /** Programme sans phase : nom de sa phase unique, le nom du programme (recette du 12/12/2026) ; null s'il a des phases. */
-  readonly soleName?: string | null;
   /** Phases, entre la ligne de titre et la frise (Figma PROG 13 et 19). */
   readonly phases?: ReactNode;
 };
@@ -402,13 +400,13 @@ function WeekStrip({ model, window, width, selectedRoutineId, onSelectRoutine }:
   );
 }
 
-function MonthView({ model, window, width, phaseNames, soleName = null, selectedDay, onSelectDay }: ProgramPlanProps & { readonly width: number }) {
+function MonthView({ model, window, width, phaseNames, selectedDay, onSelectDay }: ProgramPlanProps & { readonly width: number }) {
   // Recette du 12/12/2026 (Hermann : « Un programme sans phase à en faite une seule phase réelle - qui porte le nom du programme. » ;
   // « Et du coup, dans la vue calendrier on doit voir le bandeau de la phase. ») : sans phase, chaque jour du programme porte le bandeau
   // de la phase unique, au nom du programme.
-  const SOLE = "\u0000sole";
-  const phaseOf = (day: ReturnType<typeof model.dayOf>) => (day === null || day === undefined ? null : (day.phaseId ?? (soleName === null ? null : SOLE)));
-  const nameOf = (phase: string) => (phase === SOLE ? (soleName ?? "") : (phaseNames.get(phase) ?? ""));
+  // Toujours au moins une phase (P-1, 12/12/2026) : la phase unique a son bandeau, à son nom (celui du programme s'il est vide, P-2).
+  const phaseOf = (day: ReturnType<typeof model.dayOf>) => (day === null || day === undefined ? null : day.phaseId);
+  const nameOf = (phase: string) => phaseNames.get(phase) ?? "";
   const cell = width / 7;
   const weeks = monthWeeks(window.first);
   const month = window.first.slice(0, 7);

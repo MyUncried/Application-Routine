@@ -73,8 +73,8 @@ describe("D-608 — migration 041 (HIIT admis par le stockage)", () => {
     const countsBefore = await counts();
 
     await migrateDatabase(database, () => T);
-    expect(DATABASE_VERSION).toBe(53);
-    expect(await version(database)).toBe(53);
+    expect(DATABASE_VERSION).toBe(54);
+    expect(await version(database)).toBe(54);
     expect(await counts()).toEqual(countsBefore);
     expect(await database.getAllAsync("PRAGMA foreign_key_check")).toEqual([]);
     expect(await database.getFirstAsync("SELECT origin FROM sessions WHERE id = ?", [before.id])).toEqual({ origin: "SUPERSET" });
@@ -93,7 +93,7 @@ describe("D-608 — migration 041 (HIIT admis par le stockage)", () => {
 
     // Second démarrage : sans effet.
     await migrateDatabase(database, () => T);
-    expect(await version(database)).toBe(53);
+    expect(await version(database)).toBe(54);
     expect(await database.getFirstAsync("SELECT origin FROM sessions WHERE id = ?", [created.id])).toEqual({ origin: "HIIT" });
   });
 

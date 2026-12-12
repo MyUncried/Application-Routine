@@ -14,7 +14,7 @@ import {
   type ProgramDraft,
 } from "@/domain/programs/Program";
 import { dayNumber } from "@/domain/planning/dayNumber";
-import { addFirstPhases, addPhase, removePhase, resizePhase, terminatePhase, type MutationContext, type MutationRefusal, type MutationResult } from "@/domain/programs/phaseMutations";
+import { addPhase, removePhase, resizePhase, terminatePhase, type MutationContext, type MutationRefusal, type MutationResult } from "@/domain/programs/phaseMutations";
 import { computeProgramCalendar, settingForNewEnd, settingForNewStart, withNewVersion, type ProgramCalendar } from "@/domain/programs/programCalendar";
 import { initialCalendarSetting, serializeCalendarSetting, type CalendarSetting, type CalendarVersion } from "@/domain/programs/ProgramStructure";
 import { fillTemplate } from "@/features/activities/movementChoicePresentation";
@@ -730,45 +730,48 @@ export function ProgramSheetScreen({ params }: { readonly params: Params }) {
   const contextFor = (start: LocalDate | null, base: CalendarSetting): MutationContext | null =>
     start === null || base.prescribedDays < 1 ? null : { calendar: computeProgramCalendar(previewVersions(start, base)), today, endFixed: draft.endFixed === true };
   const context = contextFor(draft.startDate, current);
-  const phaseItems: PhaseItem[] = current.phases.map((phase, index) => ({
+  // P-2 (Hermann, 12/12/2026) : nom propre à la phase, vide par défaut ; vide, la phase affiche le nom du programme et le suit.
+  const programName = draft.name.trim() === "" ? t.namePlaceholder : draft.name.trim();
+  const phaseName = (name: string | undefined) => (name === undefined || name.trim() === "" ? programName : name);
+  const phaseItems: PhaseItem[] = current.phases.map((phase) => ({
     id: phase.id,
-    name: phase.name ?? fillTemplate(tph.defaultName, { n: String(index + 1) }),
+    name: phaseName(phase.name),
+    storedName: phase.name ?? "",
     durationText: daysText(phaseDays(context?.calendar ?? null, phase.id, phase.periods * current.periodDays)),
     time: phaseTimeOf(context?.calendar ?? null, phase.id, today),
   }));
   const selectedPhase = phaseItems.find((phase) => phase.id === selectedPhaseId) ?? null;
-  const addResult = current.phases.length === 0 ? addFirstPhases(current, ["a", "b"]) : addPhase(current, "c");
+  const addResult = addPhase(current, "c");
   const newPhaseId = () => {
     phaseSeqRef.current += 1;
     return `phase-${Date.now().toString(36)}-${phaseSeqRef.current}`;
   };
-  /** Noms par défaut « Phase N » des phases ajoutées (position à l'ajout). [Choix du lot 3, C19.] */
-  const named = (next: CalendarSetting): CalendarSetting => ({
+  /**
+   * Nom par défaut « Phase N » de la phase ajoutée (position à l'ajout ; choix C19 du lot 3). Seule la phase ajoutée est nommée : la
+   * phase unique coupée par le premier « + » garde son nom, vide par défaut (P-2, P-4).
+   */
+  const named = (next: CalendarSetting, added: string | undefined): CalendarSetting => ({
     ...next,
-    phases: next.phases.map((phase, index) => (phase.name === undefined ? { ...phase, name: fillTemplate(tph.defaultName, { n: String(index + 1) }) } : phase)),
+    phases: next.phases.map((phase, index) => (phase.id === added && phase.name === undefined ? { ...phase, name: fillTemplate(tph.defaultName, { n: String(index + 1) }) } : phase)),
   });
-  const applyPhaseResult = (result: MutationResult, select?: string | null) => {
+  const applyPhaseResult = (result: MutationResult, select?: string | null, added?: string) => {
     if (result.status !== "OK") {
       setPhaseNotice(phaseReason(result.reason));
       return;
     }
     setPhaseNotice(null);
-    changeSetting(named(result.setting));
+    changeSetting(named(result.setting, added));
     if (select !== undefined) setSelectedPhaseId(select);
   };
-  // M1 : premier ajout = deux phases ; M2 : une phase à la fin, prise sur la précédente (P5). Désactivé avec invitation si trop court.
+  // M2 : une phase à la fin, prise sur la précédente (P5) ; le premier « + » coupe la phase unique (P-4). Désactivé si trop court.
   const addPhaseAction = () => {
-    if (current.phases.length === 0) {
-      const ids: [string, string] = [newPhaseId(), newPhaseId()];
-      applyPhaseResult(addFirstPhases(current, ids), ids[0]);
-      return;
-    }
     const id = newPhaseId();
-    applyPhaseResult(addPhase(current, id), id);
+    // Premier « + » : la phase coupée reste sélectionnée (comme la première phase au premier ajout du lot 3) ; ensuite, la nouvelle.
+    applyPhaseResult(addPhase(current, id), current.phases.length === 1 ? current.phases[0]!.id : id, id);
   };
   const renamePhase = (id: string, name: string) =>
     changeSetting({ ...current, phases: current.phases.map((phase) => (phase.id === id ? { ...phase, name } : phase)) });
-  // M3, M4 : supprimer une phase à venir, à l'enregistrement (P6) ; deux phases : « Sans phase ».
+  // M3 : supprimer une phase à venir, à l'enregistrement (P6) ; deux phases : la restante couvre tout le programme (P-5).
   const deletePhase = (id: string) => {
     if (context === null) return;
     applyPhaseResult(removePhase(current, id, context), null);
@@ -826,7 +829,7 @@ export function ProgramSheetScreen({ params }: { readonly params: Params }) {
     if (baseContext === null) return;
     const index = base.phases.findIndex((phase) => phase.id === id);
     if (index < 0) return;
-    const name = base.phases[index]?.name ?? fillTemplate(tph.defaultName, { n: String(index + 1) });
+    const name = phaseName(base.phases[index]?.name);
     const lead = base.periodMode === "CALENDAR" ? tph.terminateWeek : tph.terminateTonight;
     const choices =
       index === base.phases.length - 1
@@ -1042,8 +1045,6 @@ export function ProgramSheetScreen({ params }: { readonly params: Params }) {
         }}
         onAddFirst={addPhaseAction}
         addAvailable={addResult.status === "OK"}
-        soleName={draft.name.trim() === "" ? t.namePlaceholder : draft.name.trim()}
-        soleDuration={draft.startDate === null || draft.endDate === null ? null : durationText}
       />
       {phaseNotice === null ? null : (
         <FadeText style={styles.notice} accessibilityLiveRegion="polite" testID="program-phase-notice">
@@ -1147,7 +1148,6 @@ export function ProgramSheetScreen({ params }: { readonly params: Params }) {
               onShift={shiftPlan}
               onChangeView={changePlanView}
               phaseNames={phaseNames}
-              soleName={current.phases.length === 0 ? (draft.name.trim() === "" ? t.namePlaceholder : draft.name.trim()) : null}
               selectedRoutineId={selectedRoutine?.id ?? null}
               onSelectRoutine={selectRoutine}
               selectedDay={selectedDay}
@@ -1166,8 +1166,10 @@ export function ProgramSheetScreen({ params }: { readonly params: Params }) {
           {selectedPhase === null ? null : (
             <PhaseCard
               phase={selectedPhase}
+              sole={current.phases.length === 1}
+              namePlaceholder={programName}
               volumeText={phaseVolume(selectedPhase.id)}
-              periodsText={periodsText(selectedPeriods, current.periodDays)}
+              periodsText={current.phases.length === 1 ? durationText : periodsText(selectedPeriods, current.periodDays)}
               onRename={(name) => renamePhase(selectedPhase.id, name)}
               onOpenDuration={() => openPhaseDuration(selectedPhase.id, selectedPeriods)}
               durationAnchor={phaseDurationRef}

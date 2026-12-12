@@ -8,7 +8,7 @@ import { colors, spacing, type } from "@/shared/ui/tokens";
 /**
  * Phases de l'écran du programme (lot 3 ; D-633, D-670, CE-PROG-02-C ; Figma PROG 16 `14232:25861`, PROG 17 `14068:26247`).
  *
- * - Sans phase : cadre « Sans phase » pleine largeur avec « + ».
+ * - Phase unique (P-1 à P-3, 12/12/2026) : cadre pleine largeur, sélectionnable, avec « + ». [Cadre « Sans phase » — remplacé.]
  * - Avec phases : en-tête des phases (fond neutre ; sélection sur fond plus soutenu), nom et durée de chaque phase.
  * - Phase sélectionnée : carte Nom, Durée (nombre de périodes), « Supprimer la phase » (phase à venir, à l'enregistrement) ou
  *   « Terminer la phase » (phase en cours). [Volume prévu et réalisé : avec le comptage du plan, lot 4 — choix C20.]
@@ -24,7 +24,10 @@ export type PhaseTime = "PAST" | "CURRENT" | "FUTURE";
 
 export type PhaseItem = {
   readonly id: string;
+  /** Nom affiché : celui de la phase, ou celui du programme s'il est vide (P-2). */
   readonly name: string;
+  /** Nom enregistré de la phase (vide par défaut, P-2) ; champ de la carte. */
+  readonly storedName: string;
   /** Durée affichée (« 2 semaines », « 10 jours »). */
   readonly durationText: string;
   readonly time: PhaseTime;
@@ -36,33 +39,36 @@ export function PhaseHeader({
   onSelect,
   onAddFirst,
   addAvailable,
-  soleName,
-  soleDuration,
 }: {
-  /** Sans phase : nom du programme et durée de la phase unique (recette du 12/12/2026). */
-  readonly soleName: string;
-  readonly soleDuration: string | null;
   readonly phases: readonly PhaseItem[];
   readonly selectedId: string | null;
   readonly onSelect: (id: string) => void;
+  /** « + » de la phase unique : la coupe au milieu (P-4). */
   readonly onAddFirst: () => void;
   readonly addAvailable: boolean;
 }) {
-  if (phases.length === 0)
+  const sole = phases.length === 1 ? phases[0]! : null;
+  if (sole !== null)
     return (
-      // Recette du 12/12/2026 (Hermann : « Un programme sans phase à en faite une seule phase réelle - qui porte le nom du
-      // programme. ») : cadre de la phase unique, nom du programme et durée, avec « + ». [Cadre « Sans phase » — remplacé.]
-      <View style={[styles.header, styles.noPhase]} testID="program-phases-none">
-        <View style={styles.soleText}>
+      // P-1, P-3 (Hermann, 12/12/2026 : « Oui, phase réelle. Un programme a toujours au moins une phase. » ; « Toucher le cadre le
+      // sélectionne et ouvre la carte ») : cadre de la phase unique, nom (celui du programme si vide) et durée, avec « + ».
+      // [Cadre « Sans phase » ; puis, le matin même, cadre non sélectionnable au nom du programme — remplacés.]
+      <View style={[styles.header, styles.soleRow, sole.id === selectedId ? styles.phaseSelected : null]} testID="program-phases-sole">
+        <Pressable
+          onPress={() => onSelect(sole.id)}
+          accessibilityRole="button"
+          accessibilityLabel={`${sole.name}, ${sole.durationText}`}
+          accessibilityState={{ selected: sole.id === selectedId }}
+          style={styles.soleText}
+          testID={`program-phase-${sole.id}`}
+        >
           <Text style={styles.phaseName} numberOfLines={1} testID="program-phases-sole-name">
-            {soleName}
+            {sole.name}
           </Text>
-          {soleDuration === null ? null : (
-            <Text style={styles.phaseDuration} numberOfLines={1}>
-              {soleDuration}
-            </Text>
-          )}
-        </View>
+          <Text style={styles.phaseDuration} numberOfLines={1}>
+            {sole.durationText}
+          </Text>
+        </Pressable>
         <Pressable
           onPress={onAddFirst}
           accessibilityRole="button"
@@ -111,7 +117,16 @@ export function PhaseCard({
   durationAnchor,
   onDelete,
   onTerminate,
+  sole = false,
+  namePlaceholder,
 }: {
+  /**
+   * Phase unique (P-3, Hermann, 12/12/2026 : « Nom […], Durée (celle du programme, lecture seule, grisée), Volume. Ni Supprimer ni
+   * Terminer la phase. ») : `periodsText` est alors la durée du programme.
+   */
+  readonly sole?: boolean;
+  /** Nom affiché quand le nom de la phase est vide : celui du programme (P-2). */
+  readonly namePlaceholder: string;
   readonly phase: PhaseItem;
   readonly periodsText: string;
   /** Volume (D-633, D-672) ; `null` : non calculable (pas de jour dans le programme). */
@@ -127,7 +142,9 @@ export function PhaseCard({
       <View style={styles.cardRow}>
         <Text style={styles.cardLabel}>{t.name}</Text>
         <TextInput
-          value={phase.name}
+          value={phase.storedName}
+          placeholder={namePlaceholder}
+          placeholderTextColor={colors.primary}
           onChangeText={onRename}
           accessibilityLabel={t.nameAccessibility}
           style={styles.cardInput}
@@ -139,15 +156,15 @@ export function PhaseCard({
       <Pressable
         ref={durationAnchor}
         collapsable={false}
-        onPress={phase.time === "PAST" ? undefined : onOpenDuration}
+        onPress={sole || phase.time === "PAST" ? undefined : onOpenDuration}
         accessibilityRole="button"
         accessibilityLabel={fillTemplate(t.durationAccessibility, { value: periodsText })}
-        accessibilityState={{ disabled: phase.time === "PAST" }}
+        accessibilityState={{ disabled: sole || phase.time === "PAST" }}
         style={styles.cardRow}
         testID="program-phase-duration"
       >
         <Text style={styles.cardLabel}>{t.duration}</Text>
-        <Text style={phase.time === "PAST" ? styles.cardValueReadOnly : styles.cardValue}>{periodsText}</Text>
+        <Text style={sole || phase.time === "PAST" ? styles.cardValueReadOnly : styles.cardValue}>{periodsText}</Text>
       </Pressable>
       {volumeText === null ? null : (
         <>
@@ -160,7 +177,7 @@ export function PhaseCard({
           </View>
         </>
       )}
-      {phase.time === "PAST" ? null : (
+      {sole || phase.time === "PAST" ? null : (
         <>
           <View style={styles.separator} />
           {phase.time === "FUTURE" ? (
@@ -183,9 +200,9 @@ const styles = StyleSheet.create({
   // cadres blancs à liseré fin, séparés de 8 ; phase choisie : liseré bleu (comme la barre choisie du plan). [Bande grise #EEF0F4,
   // phase choisie sur fond #D5D8E0 — remplacé.]
   header: {},
-  noPhase: { ...FRAME, minHeight: 40, flexDirection: "row", alignItems: "center", justifyContent: "center", paddingHorizontal: spacing[12] },
+  soleRow: { ...FRAME, minHeight: 40, flexDirection: "row", alignItems: "center", paddingHorizontal: spacing[12] },
   // Texte centré sur le cadre : marge à gauche égale à la place du « + ».
-  soleText: { flex: 1, alignItems: "center", paddingLeft: 22 },
+  soleText: { flex: 1, alignItems: "center", justifyContent: "center", alignSelf: "stretch", paddingLeft: 22 },
   plus: { fontFamily: "Inter_500Medium", fontWeight: "500", fontSize: 22, lineHeight: 26, color: colors.primary },
   plusUnavailable: { color: colors.textSecondary },
   phaseRow: { flexDirection: "row", gap: spacing[8] },

@@ -2,9 +2,9 @@ import { describe, expect, it } from "@jest/globals";
 
 import { addDays } from "@/domain/planning/Routine";
 
-import { addFirstPhases, addPhase, changePeriodMode, removePhase, resizePhase, setRest, terminatePhase, type MutationContext } from "../phaseMutations";
+import { addPhase, changePeriodMode, removePhase, resizePhase, setRest, terminatePhase, type MutationContext } from "../phaseMutations";
 import { computeProgramCalendar, withNewVersion } from "../programCalendar";
-import { initialCalendarSetting, type CalendarSetting } from "../ProgramStructure";
+import { FIRST_PHASE_ID, initialCalendarSetting, validateCalendarSetting, type CalendarSetting } from "../ProgramStructure";
 
 /** Lot 1 des programmes — mutations M1 à M8 (calendrier § 4, D-670, D-669 A01 et A05, P5 à P7). */
 
@@ -28,9 +28,28 @@ function ok(result: ReturnType<typeof addPhase>): CalendarSetting {
 }
 
 describe("M1 et M2 (P5, A05)", () => {
-  it("M1 : deux phases, la première reçoit la moitié supérieure ; désactivé sous 2 périodes", () => {
-    expect(ok(addFirstPhases(initialCalendarSetting(35), ["A", "B"])).phases.map((phase) => phase.periods)).toEqual([3, 2]);
-    expect(addFirstPhases(initialCalendarSetting(13), ["A", "B"])).toEqual({ status: "REFUSED", reason: "PROGRAM_TOO_SHORT" });
+  it("P-1 : un nouveau programme a une phase sans nom, valide seule", () => {
+    const setting = initialCalendarSetting(35);
+    expect(setting.phases).toEqual([{ id: FIRST_PHASE_ID, periods: 5, adjustDays: 0 }]);
+    expect(validateCalendarSetting(setting, false)).toEqual([]);
+    expect(validateCalendarSetting({ ...setting, phases: [] }, false)).toEqual(["PHASES_EMPTY"]);
+  });
+
+  it("P-4 : le premier « + » coupe la phase unique au milieu, sur la durée courante — elle garde nom, identité et moitié supérieure ; désactivé sous 2 périodes", () => {
+    // Durée enregistrée nominale (1 période) : la coupe suit la durée du programme (5 périodes).
+    const sole = { ...initialCalendarSetting(35), phases: [{ id: FIRST_PHASE_ID, name: "Base", periods: 1, adjustDays: 3 }] };
+    expect(ok(addPhase(sole, "N")).phases).toEqual([
+      { id: FIRST_PHASE_ID, name: "Base", periods: 3, adjustDays: 0 },
+      { id: "N", periods: 2, adjustDays: 0 },
+    ]);
+    expect(ok(addPhase(initialCalendarSetting(35), "N")).phases[0]).not.toHaveProperty("name");
+    expect(addPhase(initialCalendarSetting(13), "N")).toEqual({ status: "REFUSED", reason: "PROGRAM_TOO_SHORT" });
+  });
+
+  it("P-3 : une seule phase couvre tout le programme, sans dépassement", () => {
+    const calendar = computeProgramCalendar([{ effectiveFrom: J(1), anchorDate: J(1), setting: { ...initialCalendarSetting(35), phases: [{ id: FIRST_PHASE_ID, periods: 9, adjustDays: 0 }] } }]);
+    expect(calendar.overflow).toBe(0);
+    expect(calendar.days.every((day) => day.phaseId === FIRST_PHASE_ID)).toBe(true);
   });
 
   it("M2 : la nouvelle phase reçoit la moitié inférieure de la précédente ; désactivé si elle n'a qu'une période", () => {
@@ -55,9 +74,14 @@ describe("M3 à M5 (P6, A10)", () => {
     ]);
   });
 
-  it("M4 : deux phases, retour à « Sans phase »", () => {
-    const setting = phased([2, 2]);
-    expect(ok(removePhase(setting, "P2", context(setting, 3))).phases).toEqual([]);
+  it("P-5 : deux phases — la restante couvre tout le programme et garde son nom ; la phase unique ne se supprime pas", () => {
+    const setting = { ...phased([2, 2]), phases: [{ id: "P1", name: "Force", periods: 2, adjustDays: 0 }, { id: "P2", periods: 2, adjustDays: 0 }] };
+    const remaining = ok(removePhase(setting, "P2", context(setting, 3)));
+    expect(remaining.phases).toEqual([{ id: "P1", name: "Force", periods: 4, adjustDays: 0 }]);
+    expect(computeProgramCalendar([{ effectiveFrom: J(1), anchorDate: J(1), setting: remaining }]).days.every((day) => day.phaseId === "P1")).toBe(true);
+    const before = { calendar: computeProgramCalendar([{ effectiveFrom: J(1), anchorDate: J(1), setting }]), today: addDays(J(1), -1), endFixed: false };
+    expect(ok(removePhase(setting, "P1", before)).phases).toEqual([{ id: "P2", periods: 4, adjustDays: 0 }]);
+    expect(removePhase(remaining, "P1", before).status).toBe("REFUSED");
   });
 
   it("M5 : une phase passée ou en cours ne se supprime pas", () => {

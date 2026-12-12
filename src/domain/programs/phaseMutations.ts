@@ -64,26 +64,23 @@ function replacePhase(phases: readonly PhaseSetting[], index: number, phase: Pha
   return phases.map((item, position) => (position === index ? phase : item));
 }
 
-/** M1 : premier ajout — deux phases, coupure au milieu, la première reçoit la moitié supérieure (P5) ; au moins 2 périodes (A05). */
-export function addFirstPhases(setting: CalendarSetting, ids: readonly [string, string]): MutationResult {
-  if (setting.phases.length > 0) return refused("ALREADY_PHASED");
-  const periods = Math.floor(setting.prescribedDays / setting.periodDays);
-  if (periods < 2) return refused("PROGRAM_TOO_SHORT");
-  return {
-    status: "OK",
-    setting: {
-      ...setting,
-      phases: [
-        { id: ids[0], periods: Math.ceil(periods / 2), adjustDays: 0 },
-        { id: ids[1], periods: Math.floor(periods / 2), adjustDays: 0 },
-      ],
-    },
-  };
-}
-
-/** M2 : nouvelle phase à la fin, prise sur la précédente, qui garde la moitié supérieure (P5) ; désactivé si elle n'a qu'une période. */
+/**
+ * M2 : nouvelle phase à la fin, prise sur la précédente, qui garde la moitié supérieure (P5) ; désactivé si elle n'a qu'une période.
+ * P-4 (Hermann, 12/12/2026 : « Le premier « + » coupe cette phase au milieu : elle garde son nom et la moitié supérieure, la nouvelle
+ * phase prend la seconde ») : la phase unique est coupée sur la durée courante du programme en périodes entières (sa durée enregistrée
+ * est nominale) ; au moins 2 périodes (A05). [M1, premier ajout de deux phases nouvelles depuis « Sans phase » — remplacé.]
+ */
 export function addPhase(setting: CalendarSetting, id: string): MutationResult {
   if (setting.phases.length === 0) return refused("NO_PHASES");
+  if (setting.phases.length === 1) {
+    const sole = setting.phases[0]!;
+    const periods = Math.floor(setting.prescribedDays / setting.periodDays);
+    if (periods < 2) return refused("PROGRAM_TOO_SHORT");
+    return {
+      status: "OK",
+      setting: { ...setting, phases: [{ ...sole, periods: Math.ceil(periods / 2), adjustDays: 0 }, { id, periods: Math.floor(periods / 2), adjustDays: 0 }] },
+    };
+  }
   const previous = setting.phases[setting.phases.length - 1]!;
   if (previous.periods < 2) return refused("PREVIOUS_SINGLE_PERIOD");
   const taken = Math.floor(previous.periods / 2);
@@ -98,14 +95,16 @@ export function addPhase(setting: CalendarSetting, id: string): MutationResult {
 
 /**
  * M3, M4, M5 : supprimer une phase future. Trois phases ou plus : sa durée est rendue à la précédente, ou à la suivante si c'est la
- * première (P6). Deux phases : retour à « Sans phase » (M4 ; le passage des paliers en Manuel relève du lot 5). Une phase passée ou
- * en cours ne se supprime pas (M5).
+ * première (P6). Deux phases : la restante couvre tout le programme et garde son nom (P-5, 12/12/2026 ; le passage des paliers en
+ * Manuel relève du lot 5) [retour à « Sans phase » (M4) — remplacé]. La phase unique ne se supprime pas. Une phase passée ou en cours
+ * ne se supprime pas (M5).
  */
 export function removePhase(setting: CalendarSetting, phaseId: string, context: MutationContext): MutationResult {
   const index = setting.phases.findIndex((phase) => phase.id === phaseId);
   if (index < 0) return refused("PHASE_NOT_FOUND");
   if (phaseTime(context.calendar, phaseId, context.today) !== "FUTURE") return refused("PHASE_PAST_OR_CURRENT");
-  if (setting.phases.length === 2) return { status: "OK", setting: { ...setting, phases: [] } };
+  // P-5 : à deux phases, la restante couvre tout le programme et garde son nom (règle générale ; dernière phase jusqu'à la fin).
+  if (setting.phases.length === 1) return refused("PHASE_NOT_FOUND");
   const removed = setting.phases[index]!;
   const heir = index === 0 ? 1 : index - 1;
   const receiver = setting.phases[heir]!;

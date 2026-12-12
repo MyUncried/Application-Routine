@@ -1,0 +1,53 @@
+import { describe, expect, it } from "@jest/globals";
+
+import { computeProgramCalendar } from "@/domain/programs/programCalendar";
+import { parseCalendarSetting } from "@/domain/programs/ProgramStructure";
+import { DATABASE_VERSION } from "@/infrastructure/database/constants";
+import { migrateDatabase } from "@/infrastructure/database/migrateDatabase";
+import { applyMigration054 } from "@/infrastructure/database/migrations/migration054";
+import { NodeSqliteDatabase } from "@/infrastructure/database/testing/NodeSqliteDatabase";
+
+/**
+ * Migration 054 (P-6, 12/12/2026) : « Migration : une phase sans nom par programme qui n'en a pas. » M-1 / T4 : depuis 53 seulement.
+ */
+describe("migration 054 — une phase sans nom", () => {
+  it("depuis 53 : versions sans phase → phase-1 sans nom, ⌊L / période⌋ ; avec phases : intactes ; calendrier inchangé ; idempotente", async () => {
+    const db = NodeSqliteDatabase.openInMemory();
+    await migrateDatabase(db, undefined, 53);
+    const owner = (await db.getFirstAsync<{ id: string }>("SELECT id FROM users"))!.id;
+    for (const id of ["a", "b"])
+      await db.runAsync(
+        "INSERT INTO programs (id, owner_id, name, objective, start_date, end_date, pain_tracking, terminated_at, created_at, updated_at) VALUES (?, ?, 'P', NULL, '2030-08-01', '2030-09-30', 0, NULL, 'c', 'u')",
+        [id, owner],
+      );
+    const rest = { durationDays: 2, cadenceDays: 10, firstDate: "2030-08-09" };
+    const base = { periodMode: "ROLLING", periodDays: 7, prescribedDays: 61, rest, restMode: "INTEGRATED" };
+    const insert = (id: string, from: string, setting: object) =>
+      db.runAsync("INSERT INTO program_calendar_versions (program_id, effective_from, anchor_date, setting_json, created_at) VALUES (?, ?, '2030-08-01', ?, 'c')", [id, from, JSON.stringify(setting)]);
+    await insert("a", "2030-08-01", { ...base, phases: [] });
+    await insert("a", "2030-08-20", { ...base, prescribedDays: 3, phases: [] });
+    const phased = [
+      { id: "x", name: "Force", periods: 4, adjustDays: 0 },
+      { id: "y", periods: 4, adjustDays: 0 },
+    ];
+    await insert("b", "2030-08-01", { ...base, phases: phased });
+    const before = computeProgramCalendar([{ effectiveFrom: "2030-08-01", anchorDate: "2030-08-01", setting: { ...base, periodMode: "ROLLING", restMode: "INTEGRATED", phases: [] } }]); // ancien réglage, sans phase (non lisible depuis P-1)
+    await migrateDatabase(db);
+    expect(DATABASE_VERSION).toBe(54);
+    expect(await db.getFirstAsync("PRAGMA user_version")).toEqual({ user_version: 54 });
+    const read = async (id: string, from = "2030-08-01") =>
+      parseCalendarSetting((await db.getFirstAsync<{ setting_json: string }>("SELECT setting_json FROM program_calendar_versions WHERE program_id = ? AND effective_from = ?", [id, from]))!.setting_json);
+    const a = await read("a");
+    expect(a.phases).toEqual([{ id: "phase-1", periods: 8, adjustDays: 0 }]);
+    expect((await read("a", "2030-08-20")).phases).toEqual([{ id: "phase-1", periods: 1, adjustDays: 0 }]);
+    expect(a.rest).toEqual(rest);
+    expect((await read("b")).phases).toEqual(phased);
+    const after = computeProgramCalendar([{ effectiveFrom: "2030-08-01", anchorDate: "2030-08-01", setting: a }]);
+    expect(after.end).toBe(before.end);
+    expect(after.days.map((day) => [day.date, day.rest])).toEqual(before.days.map((day) => [day.date, day.rest]));
+    expect(after.days.every((day) => day.phaseId === "phase-1")).toBe(true);
+    const snapshot = await db.getAllAsync("SELECT * FROM program_calendar_versions ORDER BY program_id, effective_from");
+    await db.withExclusiveTransactionAsync(async (transaction) => applyMigration054(transaction));
+    expect(await db.getAllAsync("SELECT * FROM program_calendar_versions ORDER BY program_id, effective_from")).toEqual(snapshot);
+  });
+});

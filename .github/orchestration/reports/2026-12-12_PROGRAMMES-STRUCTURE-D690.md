@@ -94,7 +94,7 @@ Détails dans la spec du lot. Aucun document normatif modifié sur cette branche
 
 - **Q-D690-1** : revenir à « Fin du programme » après avoir choisi une date de dernier repos. Recommandation : un bouton texte « Fin du programme » sous le calendrier déployé.
 - Les phases restent réglées dans le plan (D-690).
-- Les points ouverts de la recette du matin (R12) ne sont pas traités ici.
+- R12 (recette du matin) : traité par le complément « toujours au moins une phase » ci-dessous.
 
 ## Vérifications restant à faire sur iPhone
 
@@ -113,6 +113,19 @@ Détails dans la spec du lot. Aucun document normatif modifié sur cette branche
 - Étape A : `src/domain/programs/{ProgramStructure,programCalendar,phaseMutations}.ts`, `src/domain/programs/__tests__/programCalendar.d690.test.ts`, `src/infrastructure/database/{constants,migrateDatabase}.ts`, `src/infrastructure/database/migrations/migration053.ts`, `src/features/programs/__tests__/programCalendar.migration053.test.ts`, assertions de version de 38 tests, spec du lot.
 - Étape B : `src/features/planning/PlanningWheelPopover.tsx`, `src/features/programs/{PeriodDrawer,ProgramSettingPhrase,ProgramSheetScreen,ProgramStructureCard}.tsx`, `src/features/programs/__tests__/ProgramScreens.test.tsx`, `src/shared/i18n/resources/{fr,en}Programs.ts`, spec du lot, ce rapport.
 
+## Complément — toujours au moins une phase (P-1 à P-7)
+
+- **Demande** : réponse de Hermann du 12/12/2026 aux questions R12 (« Oui, phase réelle. Un programme a toujours au moins une phase. » ; carte, premier « + », suppression à deux, migration). Spec mise à jour et commitée avant le modèle (`03f885438`).
+- **Modifications** :
+  - domaine : `PHASES_EMPTY` remplace `PHASES_SINGLE` ; un nouveau programme naît avec une phase sans nom (`phase-1`) ; le premier « + » coupe la phase unique sur la durée courante (`addFirstPhases` retiré) ; à deux phases, supprimer laisse la restante, avec son nom ; aucun dépassement avec une phase ;
+  - migration 054 (depuis 53) : une phase sans nom dans chaque version qui n'en a pas ; calendrier inchangé ;
+  - écran : cadre de la phase unique sélectionnable, carte Nom (vide, nom du programme en indication) / Durée du programme grisée / Volume, sans Supprimer ni Terminer ; nom vide → nom du programme partout (cadre, carte, bandeau, dialogues) ; seule la phase ajoutée reçoit « Phase N » ; affichage provisoire du matin retiré.
+- **Tests** : domaine (P-1, P-3, P-4, P-5, validation) ; migration 054 (sans phase, avec phases, versions multiples, calendrier identique, idempotence) ; écran (carte de la phase unique, nom qui suit puis renommage sans effet sur le programme, premier « + », suppression à deux avec nom conservé). Migration 050 : attendu mis à jour (054 s'applique ensuite).
+- **Non traité** : P-7 et le passage des paliers en Manuel (A10) relèvent du lot 5.
+- **iPhone** : toucher le cadre unique (liseré bleu, carte) ; champ Nom vide avec le nom du programme en indication ; Durée grisée ; premier « + » (la première garde le nom du programme, la seconde « Phase 2 ») ; supprimer à deux ; programme existant sans phase : cadre et bandeau du calendrier au nom du programme.
+
 ## Commit final et état Git
 
 Voir le commit qui contient ce rapport sur `programmes/structure-d690-20261212` (poussé, aucune PR, aucune fusion).
+
+Complément phase unique : commit qui contient cette section, sur la même branche (poussé, aucune PR, aucune fusion). Tests du complément : `tsc` et `eslint` sans erreur ; programmes, planification, domaine, base et partagé : 4045 réussis, 7 ignorés, 5 échecs antérieurs (les mêmes qu'à l'étape B). Reste de `src/features` : 10 suites en échec hors programmes (séances, exécution, activités) ; 4 d'entre elles vérifiées en échec identique sans les changements, les 6 autres non revérifiées.

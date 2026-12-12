@@ -905,15 +905,44 @@ describe("Lot 3 — phases (D-633, D-670, A07)", () => {
   });
   afterEach(() => alertSpy.mockRestore());
 
-  it("« Sans phase » + : premier ajout = deux phases (P5), carte de la première ; renommer ; « + » ajoute à la fin ; enregistré", async () => {
+  it("P-1 à P-3 : phase unique au nom du programme ; toucher son cadre ouvre sa carte — Nom vide (suit le programme), Durée grisée, ni Supprimer ni Terminer", async () => {
     const program = await createProgram({ startDate: "2030-09-15", endDate: "2030-12-14" });
     render(withService(<ProgramSheetScreen params={{ programId: program.id }} />));
     await flush();
-    // Recette du 12/12/2026 : sans phase, une seule phase qui porte le nom du programme.
-    expect(screen.getByTestId("program-phases-sole-name").props.children).toBe(screen.getByTestId("program-name").props.value);
+    const soleName = () => screen.getByTestId("program-phases-sole-name").props.children;
+    expect(soleName()).toBe("Rééducation genou");
+    fireEvent.press(screen.getByRole("button", { name: /^Rééducation genou,/ }));
+    expect(screen.getByTestId("program-phase-card")).toBeTruthy();
+    expect(screen.getByTestId("program-phases-sole").props.style).toEqual(expect.arrayContaining([expect.objectContaining({ borderWidth: 1.5 })]));
+    expect(screen.getByTestId("program-phase-name").props.value).toBe("");
+    expect(screen.getByTestId("program-phase-name").props.placeholder).toBe("Rééducation genou");
+    expect(screen.getByTestId("program-phase-duration").props.accessibilityState).toEqual({ disabled: true });
+    expect(textOf(screen.getByTestId("program-phase-duration"))).toBe("Durée13 semaines");
+    expect(screen.queryByTestId("program-phase-delete")).toBeNull();
+    expect(screen.queryByTestId("program-phase-terminate")).toBeNull();
+    // Nom vide : suit le programme.
+    fireEvent.changeText(screen.getByTestId("program-name"), "Genou");
+    expect(soleName()).toBe("Genou");
+    // Renommer la phase ne renomme pas le programme.
+    fireEvent.changeText(screen.getByTestId("program-phase-name"), "Remise en route");
+    expect(soleName()).toBe("Remise en route");
+    expect(screen.getByTestId("program-name").props.value).toBe("Genou");
+    fireEvent.press(saveButton());
+    await flush();
+    const versions = await programs.calendarVersions(program.id);
+    expect(versions[versions.length - 1]!.setting.phases).toEqual([expect.objectContaining({ name: "Remise en route" })]);
+    expect((await programs.getProgram(program.id))?.name).toBe("Genou");
+  });
+
+  it("P-4 : le premier « + » coupe la phase unique au milieu (P5) — elle garde son nom vide et la moitié supérieure, carte de la première ; « + » ajoute à la fin ; enregistré", async () => {
+    const program = await createProgram({ startDate: "2030-09-15", endDate: "2030-12-14" });
+    render(withService(<ProgramSheetScreen params={{ programId: program.id }} />));
+    await flush();
     fireEvent.press(screen.getByTestId("program-phases-add"));
-    // 13 périodes : 7 et 6 semaines.
-    expect(screen.getByText("Phase 1")).toBeTruthy();
+    // 13 périodes : 7 et 6 semaines ; la phase coupée affiche toujours le nom du programme, la nouvelle « Phase 2 ».
+    expect(screen.getAllByText("Rééducation genou").length).toBeGreaterThan(0);
+    expect(screen.getByText("Phase 2")).toBeTruthy();
+    expect(screen.getByTestId("program-phase-name").props.value).toBe("");
     // Puce et carte de la phase sélectionnée.
     expect(screen.getAllByText("7 semaines")).toHaveLength(2);
     expect(screen.getByText("6 semaines")).toBeTruthy();
@@ -951,7 +980,7 @@ describe("Lot 3 — phases (D-633, D-670, A07)", () => {
     act(() => wheel().props.columns[0].onChange(8));
     act(() => wheel().props.onDismiss());
     const dialog = lastAlert(alertSpy);
-    expect(dialog.title).toBe("Allonger « Phase 1 »");
+    expect(dialog.title).toBe("Allonger « Rééducation genou »");
     expect(dialog.buttons.map((button) => button.text)).toEqual(["Repousser le programme", "Réduire la phase suivante", "Annuler"]);
     act(() => dialog.buttons[1]!.onPress!());
     expect(screen.getAllByText("8 semaines")).toHaveLength(2);
@@ -973,7 +1002,7 @@ describe("Lot 3 — phases (D-633, D-670, A07)", () => {
     expect(within(screen.getByTestId("program-end-date")).getByText("14 déc. 2030")).toBeTruthy();
   });
 
-  it("échéance ferme (D-669 A01) : « Repousser le programme » n'est pas proposé, sa raison est écrite ; supprimer une phase à deux : « Sans phase »", async () => {
+  it("échéance ferme (D-669 A01) : « Repousser le programme » n'est pas proposé, sa raison est écrite ; P-5 : supprimer une phase à deux — la restante couvre tout le programme et garde son nom", async () => {
     const program = await createProgram({ startDate: "2030-09-15", endDate: "2030-12-14" });
     render(withService(<ProgramSheetScreen params={{ programId: program.id }} />));
     await flush();
@@ -982,6 +1011,7 @@ describe("Lot 3 — phases (D-633, D-670, A07)", () => {
     });
     fireEvent.press(screen.getByTestId("program-end-date"));
     fireEvent(screen.getByTestId("program-end-fixed-switch"), "valueChange", true);
+    closePeriod();
     fireEvent.press(screen.getByTestId("program-phases-add"));
     const wheel = () => screen.UNSAFE_root.findAll((node) => node.props.testID === "program-phase-duration-popover" && Array.isArray(node.props.columns))[0]!;
     fireEvent.press(screen.getByTestId("program-phase-duration"));
@@ -990,10 +1020,15 @@ describe("Lot 3 — phases (D-633, D-670, A07)", () => {
     const dialog = lastAlert(alertSpy);
     expect(dialog.buttons.map((button) => button.text)).toEqual(["Réduire la phase suivante", "Annuler"]);
     expect(dialog.message).toBe("La date de fin est fixe : elle ne peut pas être déplacée.");
+    fireEvent.changeText(screen.getByTestId("program-phase-name"), "Mobilité");
+    fireEvent.press(screen.getByText("Phase 2"));
     fireEvent.press(screen.getByTestId("program-phase-delete"));
-    // Recette du 12/12/2026 : sans phase, une seule phase qui porte le nom du programme.
-    expect(screen.getByTestId("program-phases-sole-name").props.children).toBe(screen.getByTestId("program-name").props.value);
+    expect(screen.getByTestId("program-phases-sole-name").props.children).toBe("Mobilité");
     expect(screen.queryByTestId("program-phase-card")).toBeNull();
+    fireEvent.press(saveButton());
+    await flush();
+    const versions = await programs.calendarVersions(program.id);
+    expect(versions[versions.length - 1]!.setting.phases).toEqual([expect.objectContaining({ name: "Mobilité" })]);
   });
 
   it("programme trop court (moins de deux périodes) : ajout indisponible, avec son invitation", async () => {
@@ -1122,8 +1157,8 @@ describe("Lot 4 — plan du programme (D-633, D-672)", () => {
     expect(view("MONTH").props.accessibilityState).toEqual({ selected: true });
     expect(title()).toBe("Août");
     // Recette du 12/12/2026 : pas de cadres des phases dans la vue calendrier ; de retour dans les frises. Sans phase, le bandeau de la
-    // phase unique porte le nom du programme, écrit au premier jour (comme le bandeau d'une phase).
-    expect(screen.queryByTestId("program-phases-none")).toBeNull();
+    // phase unique (P-1) porte le nom du programme (P-2), écrit au premier jour (comme le bandeau d'une phase).
+    expect(screen.queryByTestId("program-phases-sole")).toBeNull();
     const name = screen.getByTestId("program-name").props.value as string;
     expect(within(screen.getByTestId("program-plan-day-2030-08-01")).getByText(name)).toBeTruthy();
     expect(within(screen.getByTestId("program-plan-day-2030-08-05")).queryByText(name)).toBeNull();
@@ -1137,7 +1172,7 @@ describe("Lot 4 — plan du programme (D-633, D-672)", () => {
     // Semaine du programme contenant le 14 septembre, ramenée à la fin : 22 août – 30 sept.
     expect(title()).toBe("22 août – 30 sept.");
     expect(screen.queryByTestId("program-plan-day-card")).toBeNull();
-    expect(screen.getByTestId("program-phases-none")).toBeTruthy();
+    expect(screen.getByTestId("program-phases-sole")).toBeTruthy();
   });
 
   it("toucher une barre sélectionne la routine : carte en lecture seule, « Modifier › » vers la planification ; conservée au changement de vue ; une phase la remplace", async () => {
@@ -1158,7 +1193,7 @@ describe("Lot 4 — plan du programme (D-633, D-672)", () => {
     expect(mockPush).toHaveBeenCalledWith({ pathname: "/planning", params: { routineId: id } });
     fireEvent.press(screen.getByTestId("program-phases-add"));
     fireEvent.press(screen.getByTestId(`program-plan-routine-${id}`));
-    fireEvent.press(screen.getAllByRole("button", { name: /^Phase 1,/ })[0]!);
+    fireEvent.press(screen.getAllByRole("button", { name: /^Rééducation genou,/ })[0]!);
     expect(screen.queryByTestId("program-routine-card")).toBeNull();
     expect(screen.getByTestId("program-phase-card")).toBeTruthy();
   });

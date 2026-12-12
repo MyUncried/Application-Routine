@@ -54,6 +54,7 @@ import { applyMigration050 } from "./migrations/migration050";
 import { applyMigration051 } from "./migrations/migration051";
 import { applyMigration052 } from "./migrations/migration052";
 import { applyMigration053 } from "./migrations/migration053";
+import { applyMigration054 } from "./migrations/migration054";
 import { backupDatabase } from "./backupDatabase";
 import { repairOrphanRows, SESSION_TREE_TABLES } from "./repairOrphanRows";
 
@@ -515,6 +516,13 @@ export async function migrateDatabase(
     if (pending(52)) {
       await applyMigration053(transaction);
       version = 53;
+    }
+
+    // Programmes, phase unique (12/12/2026) : une phase sans nom dans chaque version qui n'en a pas (P-6). Un échec laisse
+    // `user_version` à 53.
+    if (pending(53)) {
+      await applyMigration054(transaction);
+      version = 54;
     }
 
     if (version !== targetVersion) {
