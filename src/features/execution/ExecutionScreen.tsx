@@ -577,11 +577,21 @@ export function ExecutionScreen({
    * « Terminer ») ; formulation et dessin à définir — en attendant, l'arrêt termine la chaîne.]
    */
   // D-683 (recette du 11/12/2026) : après « Supprimer », retour à l'écran d'où la séance a été lancée (Catalogue ou Agenda).
+  // Recette du 12/12/2026 (r1112-synthese-suppression v2 KO, Hermann : « Un écran blanc s'affiche d'abord entre les deux écrans […]
+  // qu'on transite directement vers le catalogue, ou l'agenda ») : cet écran était le cadre d'attente de l'écran d'exécution (Retour et
+  // nom de la séance), rendu dès la libération de l'Exécution, pendant la fermeture de la modale. L'Exécution n'est donc libérée qu'au
+  // démontage de l'écran ; la synthèse reste affichée pendant la fermeture. [`release()` avant `router.back()` — remplacé.]
   const leave = useCallback(() => {
-    service.release();
     if (router.canGoBack()) router.back();
     else router.replace("/");
-  }, [router, service]);
+  }, [router]);
+  useEffect(
+    () => () => {
+      // Seule une Exécution terminée encore affichée (synthèse après « Supprimer ») est libérée ; une séance en cours reste reprenable.
+      if (service.current()?.state.status === "FINISHED") service.release();
+    },
+    [service],
+  );
   const close = useCallback(() => {
     const finishedNormally = service.current()?.state.finish?.reason === "COMPLETED";
     const startedAtMs = service.current()?.state.startedAtMs ?? null;
@@ -835,7 +845,9 @@ export function ExecutionScreen({
             // l'agenda en fonction de l'écran à partir duquel on a lancé la séance ») : retour à l'écran de départ, sans écran
             // intermédiaire. [Même sortie qu'après Enregistrer (Agenda au jour de l'exécution pour une séance du Catalogue) — remplacé.]
             await service.discardFinished();
-            fadeOut(leave);
+            // Recette du 12/12/2026 (v2 KO) : sortie directe ; la fermeture en fondu de la modale (route `execution`, `animation: "fade"`)
+            // retire la synthèse et découvre l'écran de départ. [Fondu de la synthèse puis sortie (écran vide pendant la fermeture) — remplacé.]
+            leave();
           }}
         />
           )}
