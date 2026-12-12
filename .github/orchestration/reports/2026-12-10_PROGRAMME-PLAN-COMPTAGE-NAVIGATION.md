@@ -91,3 +91,4 @@ Communiqués dans le compte rendu de livraison.
 - Demande du 12/12/2026 (Hermann) : repos calés sur les périodes (fin ou début de période, toutes les N périodes) ou personnalisés. PROG 13d : ligne Récurrence ouverte (segmenté + roulette « Toutes les 1 période »), Premier repos masqué hors Personnalisé. D-690, CE-PROG-02-C, calendrier du programme.
 - Précision du 12/12/2026 (Hermann) : pas de grisé de « Début de période » en repos inséré ; les trois choix restent disponibles. D-690.
 - Demande du 12/12/2026 (Hermann) : ligne des mois au-dessus de la ligne des jours, cadres des phases dans le tableau des frises. Figma PROG 19 et PROG 20 ; D-633 (en-tête des frises) et CE-PROG-02-C.
+- Précision du 12/12/2026 (Hermann) : cadres de phase sur fond blanc, limites verticales partant de la ligne des jours, mois en entier et en gras quand la place le permet. PROG 19 et 20 ; D-633, CE-PROG-02-C.
