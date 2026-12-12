@@ -13,7 +13,9 @@ import type { PlanDay } from "./programPlanModel";
  *   cadres (calendrier du programme, « Repos à une transition »). Une phase coupée par le bord de la fenêtre est tronquée au bord.
  *   Jamais de largeurs égales ni arrondies.
  * - Délimitations : la limite au début du jour `i` porte la nature la plus forte (transition de phase, mois, période, jour), donc la
- *   transition de phase tombe exactement sur le bord des cadres ; avec un repos inséré entre deux phases, sur chacun des deux bords.
+ *   transition de phase tombe exactement sur le bord des cadres. Repos inséré entre deux phases (F-1, Hermann, 12/12/2026 : « Un seul
+ *   trait noir de transition, au début de la phase suivante […]. Le bord gauche de l'écart reste une limite de période (trait plein
+ *   gris) ») : transition au premier jour après le repos, limite de période au début du repos.
  */
 
 /** Frise au jour : 6 semaines (D-672). */
@@ -68,9 +70,9 @@ export function stripBoundaries(dayOf: DayLookup, first: LocalDate, columns: num
     const date = addDays(first, index);
     const day = dayOf(date);
     const monthStart = day !== undefined && date.slice(8) === "01";
-    // Fin d'une phase sur un repos inséré sans phase : le bord droit du cadre est aussi une limite de transition.
-    const phaseEdge = day !== undefined && (day.phaseStart || (previous.phaseId !== null && day.phaseId === null));
-    const kind: BoundaryKind = day === undefined ? "PERIOD" : phaseEdge ? "PHASE" : monthStart ? "MONTH" : day.periodStart ? "PERIOD" : "DAY";
+    // Début d'un repos inséré sans phase (écart entre deux cadres) : limite de période. [Transition sur les deux bords — remplacé, F-1.]
+    const gapStart = day !== undefined && previous.phaseId !== null && day.phaseId === null;
+    const kind: BoundaryKind = day === undefined ? "PERIOD" : day.phaseStart ? "PHASE" : monthStart ? "MONTH" : day.periodStart || gapStart ? "PERIOD" : "DAY";
     boundaries.push({ index, x: index * dayWidth, kind, monthStart });
   }
   return boundaries;

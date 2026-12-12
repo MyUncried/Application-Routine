@@ -121,13 +121,22 @@ Départ : `c231837d4`. Nœud Figma lu avant de coder (contexte de design et capt
 ### Vérifications sur iPhone (remplacent les points 4 et 6 ci-dessus)
 
 - Routines : une ligne par routine, barre blanche de 22 à bord gris, titre dans la barre à gauche, « … » si la barre est trop courte ; aucune pastille de séance ; coupures de repos grises pointillées à la hauteur de la barre, le titre passant par-dessus.
-- Repos insérés : un repos à l'intérieur d'une phase élargit son cadre ; à une transition, écart gris entre les deux cadres, avec un trait noir sur chacun des deux bords (F-1).
+- Repos insérés : un repos à l'intérieur d'une phase élargit son cadre ; à une transition, écart gris entre les deux cadres ; un seul trait noir, au début de la phase suivante (F-1 arbitré, voir plus bas).
 - Repos inséré en début de période dès le premier jour : le cadre de la première phase commence au premier jour.
 
 ### À CLARIFIER
 
-- F-1 : limite noire sur chacun des deux bords de l'écart d'un repos inséré à une transition (recommandation : garder).
-- F-2 : cadre de la phase unique dans le tableau avec « + » (recommandation : garder).
+- F-1 : arbitré le 12/12/2026, voir « Arbitrages F-1 et F-2 ».
+- F-2 : arbitré le 12/12/2026 (gardé).
+
+### Arbitrages F-1 et F-2 (Hermann, 12/12/2026)
+
+- F-1 : « F-1 : non. Un seul trait noir de transition, au début de la phase suivante (premier jour après le repos inséré), conformément au calendrier du programme (« Transition de phase » = premier jour de la phase suivante). Le bord gauche de l'écart reste une limite de période (trait plein gris) ; le fond de repos et la fin du cadre de la phase précédente suffisent à montrer l'écart. »
+  - Modification : `dayStripLayout.stripBoundaries` — début d'un repos inséré sans phase : limite de période (pointillé si début de mois) ; transition seulement au premier jour de la phase suivante. Test mis à jour (transitions aux indices 18 et 36 ; début d'écart en période, ou en mois le 1er octobre).
+  - Synchronisation : classe A (calendrier du programme, « Transition de phase » = premier jour de la phase suivante) ; aucun document à modifier.
+- F-2 : « F-2 : oui, garde ce rendu (D-691 + frise au jour PROG 19b). » Aucun changement de code ; classe A (D-691).
+- Vérification sur iPhone : à une transition avec repos inséré, un seul trait noir, au bord gauche du cadre de la phase suivante ; le bord gauche de l'écart en trait gris de période.
+- Plus aucun point À CLARIFIER. Tests après F-1 : même suite, 196 suites passées, 1 ignorée ; **3 276 tests passés**, 4 ignorés, 0 échec ; tsc et eslint sans erreur.
 
 ### Commit final et état Git
 

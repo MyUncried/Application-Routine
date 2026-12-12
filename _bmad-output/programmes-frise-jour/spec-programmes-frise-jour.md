@@ -62,7 +62,7 @@ Sources : Figma `G6RY5Ebhgwb4AHIOYDwwvg`, page Prototype MVP, **PROG 19b « Prog
 - **Largeur des phases (A)** : `dayStripLayout.phaseFrames` — x = indice du premier jour de la phase dans la fenêtre × largeur d'un jour ; largeur = jours calendaires de la phase dans la fenêtre × largeur d'un jour ; tronquée au bord de la fenêtre. Les repos à l'intérieur d'une phase comptent (le calendrier les rattache à la phase).
 - **Repos à une transition (A)** : intégré, phase qui commence ; inséré, aucune phase, écart entre les deux cadres (D-633 ; calendrier « Repos à une transition »). Le calendrier n'est pas modifié sur ce point (retour à la règle d'avant `c231837d4`).
 - **Repos inséré au début du programme** (début de période, avant le premier jour actif) : il est à l'intérieur de la première phase, pas à une transition ; il appartient donc à la première phase. Avant ce lot, il restait sans phase : le cadre de la première phase commençait après lui (classe A : « les jours de repos situés à l'intérieur d'une phase comptent dans sa largeur »).
-- **Transitions (A)** : la limite au début d'un jour porte la nature la plus forte : transition, puis mois, puis période, puis jour (`stripBoundaries`). Phases contiguës : la transition est sur le bord commun. Repos inséré entre deux phases : une limite de transition sur chacun des deux bords de l'écart (fin de la phase qui finit, début de celle qui commence).
+- **Transitions (A)** : la limite au début d'un jour porte la nature la plus forte : transition, puis mois, puis période, puis jour (`stripBoundaries`). Phases contiguës : la transition est sur le bord commun. Repos inséré entre deux phases : un seul trait noir, au début de la phase suivante (premier jour après le repos) ; le bord gauche de l'écart est une limite de période (gris), sauf début de mois (pointillé). [Transition sur les deux bords — remplacé, F-1.]
 - **Retrait des cadres (Figma)** : la boîte de chaque phase est exactement son étendue en jours ; le fond blanc est en retrait de 2 de chaque côté, comme dans Figma (113,81 pour 118). Entre deux phases contiguës, la limite tombe au milieu des 4 points qui séparent les cadres.
 - **Ligne des mois (A)** : nom entier s'il tient avant le début du mois suivant (ou la fin du programme dans la fenêtre), abrégé sinon ; largeur estimée (`estimateTextWidth`, choix D).
 - **Routines (PROG 19b)** : une ligne par routine ; titre dans la barre, à gauche, tronqué par « … » ; pas de marque de séance (le comptage reste dans la carte de phase et la frise à la semaine).
@@ -74,10 +74,14 @@ Sources : Figma `G6RY5Ebhgwb4AHIOYDwwvg`, page Prototype MVP, **PROG 19b « Prog
 
 - Ligne de titre du plan : Figma 14 Semi Bold, code 15 ; fond du contrôle de vue : Figma blanc 60 %, code #E6E7EC. Non modifiés.
 
+## Arbitrages de Hermann (12/12/2026), recopiés
+
+- **F-1** (proposé : un trait noir sur chacun des deux bords de l'écart) — « F-1 : non. Un seul trait noir de transition, au début de la phase suivante (premier jour après le repos inséré), conformément au calendrier du programme (« Transition de phase » = premier jour de la phase suivante). Le bord gauche de l'écart reste une limite de période (trait plein gris) ; le fond de repos et la fin du cadre de la phase précédente suffisent à montrer l'écart. » Appliqué dans `stripBoundaries` (classe A : calendrier du programme, « Transition de phase »).
+- **F-2** (cadre de la phase unique dans le tableau avec « + » à droite) — « F-2 : oui, garde ce rendu (D-691 + frise au jour PROG 19b). » Conservé (classe A : D-691, PROG 19b).
+
 ## À CLARIFIER
 
-- **F-1** — Repos inséré entre deux phases : une limite noire de transition sur chacun des deux bords de l'écart (rien dans Figma, où les repos sont intégrés). Recommandation : garder.
-- **F-2** — Cadre de la phase unique dans le tableau avec « + » à droite (pas de maquette dans ce format). Recommandation : garder.
+Aucun.
 
 ## Synchronisation code et documentation
 

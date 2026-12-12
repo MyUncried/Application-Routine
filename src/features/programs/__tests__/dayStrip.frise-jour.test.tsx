@@ -111,12 +111,18 @@ describe("délimitations", () => {
     expect(transitions.map((b) => b.x)).toEqual([result[1]!.x, result[2]!.x]);
   });
 
-  it("repos inséré à une transition : une limite sur chacun des deux bords de l'écart", () => {
+  // F-1 (Hermann, 12/12/2026) : un seul trait noir, au début de la phase suivante ; le bord gauche de l'écart reste une limite de période.
+  it("repos inséré à une transition : transition au début de la phase suivante, période au début de l'écart", () => {
     const m = model(setting({ rest: rest("PERIOD_END"), restMode: "INSERTED" }));
     const [a, b, c] = phaseFrames(m.dayOf, START, DAY_COLUMNS, DW);
-    const transitions = stripBoundaries(m.dayOf, START, DAY_COLUMNS, DW).filter((item) => item.kind === "PHASE");
-    expect(transitions.map((item) => item.x)).toEqual([a!.x + a!.width, b!.x, b!.x + b!.width, c!.x]);
-    expect(transitions.map((item) => item.index)).toEqual([16, 18, 34, 36]);
+    const boundaries = stripBoundaries(m.dayOf, START, DAY_COLUMNS, DW);
+    const transitions = boundaries.filter((item) => item.kind === "PHASE");
+    expect(transitions.map((item) => item.x)).toEqual([b!.x, c!.x]);
+    expect(transitions.map((item) => item.index)).toEqual([18, 36]);
+    expect(boundaries.filter((item) => item.index === 16 || item.index === 34).map((item) => [item.x, item.kind])).toEqual([
+      [a!.x + a!.width, "MONTH"], // 1er octobre : le pointillé du mois prime sur la période
+      [b!.x + b!.width, "PERIOD"],
+    ]);
   });
 
   it("mois : seule la limite du début de mois monte à la ligne des mois ; période et jour en dessous", () => {
