@@ -162,3 +162,7 @@ Commit de livraison unique (code, tests, documentation et ce rapport) sur `claud
 **Documentation** : registre D-686 (6) ajouté ; contrat d'écran annoté.
 
 **À vérifier sur iPhone** : plus aucun flash ; rendu translucide jugé acceptable.
+
+## Complément — réglage des opacités (12/12/2026)
+
+**Demande (classe B)** : « Met : Fond d'un bouton 75% ; l'ombre à 30% ». **Modification** : `BAR_GLASS_VEIL` `rgba(255,255,255,0.75)` (au lieu de 0,6) ; `shadowOpacity` 0,3 (au lieu de 0,14). Registre D-686 (6) annoté. **Tests** : `tsc` OK ; `KeyboardAccessoryBar*` 16/16 PASS.
