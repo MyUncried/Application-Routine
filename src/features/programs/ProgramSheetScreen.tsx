@@ -42,10 +42,10 @@ import {
   type PeriodDuration,
   type PeriodMode,
 } from "./programPeriod";
+import { OutsidePeriodDialog } from "./OutsidePeriodDialog";
 import { formatDayMonthYear, routineProgramFrame, routineProgramLine } from "./programPresentation";
 import { requestProgramSheet, type AttachedRoutine } from "./programSheetRelay";
 import { useProgramService } from "./ProgramServiceContext";
-import { postPlanningNotice, removedSlotsNotice } from "@/features/planning/planningNotice";
 import { PainConsentDialog } from "./PainConsentSheet";
 import { FadeText, FadeView } from "@/shared/ui/Fade";
 
@@ -82,8 +82,11 @@ const DURATION_COUNTS = Array.from({ length: DURATION_MAX - DURATION_MIN + 1 }, 
 const DEFAULT_DURATION: PeriodDuration = { unit: "DAY", count: DURATION_MIN };
 const tp = strings.programs.period;
 
-/** D-543 : raccourcissement confirmé (« N créneaux seront supprimés »), appliqué à la coche. */
-type Shortening = { readonly count: number; readonly routineIds: readonly string[]; readonly previousEnd: LocalDate; readonly nextEnd: LocalDate };
+/**
+ * Lot 2 (D-635 ; O1, A-E3) : créneaux à venir que la coche retirera. Période raccourcie : « N créneaux seront supprimés » (D-543,
+ * O1) ; sinon, créneaux déjà hors période (A-E3) : « Ajuster les dates » / « Annuler ». [D-543 : fin avancée seulement — remplacé.]
+ */
+type Shortening = { readonly count: number; readonly shortened: boolean };
 
 type Params = { readonly programId?: string; readonly duplicateOf?: string };
 type DateField = "START" | "END";
@@ -127,6 +130,9 @@ export function ProgramSheetScreen({ params }: { readonly params: Params }) {
   const [duration, setDuration] = useState<PeriodDuration>(DEFAULT_DURATION);
   const [countAnchor, setCountAnchor] = useState<PopoverAnchor | null>(null);
   const [shortening, setShortening] = useState<Shortening | null>(null);
+  // Recette du lot 2 (11/12/2026, B24, Hermann : « Il faut un message de confirmation ») : routine dont « Retirer » attend la
+  // confirmation. [Glisser puis la coche, sans fenêtre — remplacé.]
+  const [detachAsked, setDetachAsked] = useState<{ readonly id: string; readonly name: string } | null>(null);
   const countRef = useRef<View>(null);
   const [saving, setSaving] = useState(false);
   const [saveFailed, setSaveFailed] = useState(false);
@@ -148,10 +154,62 @@ export function ProgramSheetScreen({ params }: { readonly params: Params }) {
   const startRef = useRef<View>(null);
   const endRef = useRef<View>(null);
   const savingRef = useRef(false);
+  /** Lot 1 (T3) : empreinte de la dernière projection ; `null` : aucune. */
+  const fingerprintRef = useRef<{ readonly value: string; readonly routineIds: readonly string[] } | null>(null);
   const routerRef = useRef(router);
   useEffect(() => {
     routerRef.current = router;
   }, [router]);
+  /**
+   * Recette du lot 2 (11/12/2026, l2-raccourcir — Hermann : « Cela me va ») : période déjà acceptée dans la modale (enregistrée,
+   * étendue, ou raccourcie puis confirmée). Un raccourcissement par rapport à elle ouvre « N créneaux seront supprimés » dès la
+   * fermeture du calendrier ou de la roulette ; « Annuler » rend cette période, « Confirmer » l'accepte et la coche enregistre
+   * sans redemander. Rien n'est écrit avant la coche (p4-croix). [Confirmation à la coche — remplacée.]
+   */
+  const acceptedRef = useRef<{ readonly start: LocalDate; readonly end: LocalDate; readonly duration: PeriodDuration } | null>(null);
+  const confirmedRef = useRef<{ readonly start: LocalDate; readonly end: LocalDate } | null>(null);
+  const [periodCheck, setPeriodCheck] = useState<number | null>(null);
+  // Recette du lot 2 (11/12/2026, l2-allonger) : routines affichées telles que la coche les écrira (bornes liées suivies).
+  const [followed, setFollowed] = useState<{ readonly source: readonly Routine[]; readonly key: string; readonly map: ReadonlyMap<string, Routine> } | null>(null);
+  const draftStart = draft?.startDate ?? null;
+  const draftEnd = draft?.endDate ?? null;
+  const pickerOpen = popover !== null || countAnchor !== null;
+  useEffect(() => {
+    if (stored === null || draftStart === null || draftEnd === null || routines.length === 0) return undefined;
+    let cancelled = false;
+    const key = `${draftStart}|${draftEnd}`;
+    programs.followedRoutines(routines, { start: stored.startDate, end: stored.endDate }, { start: draftStart, end: draftEnd }).then(
+      (list) => {
+        if (!cancelled) setFollowed({ source: routines, key, map: new Map(list.map((routine) => [routine.id, routine])) });
+      },
+      () => undefined,
+    );
+    return () => {
+      cancelled = true;
+    };
+  }, [programs, routines, stored, draftStart, draftEnd]);
+  useEffect(() => {
+    if (pickerOpen || periodCheck !== null || stored === null || draftStart === null || draftEnd === null) return undefined;
+    const accepted = acceptedRef.current ?? { start: stored.startDate, end: stored.endDate, duration };
+    if (draftStart <= accepted.start && draftEnd >= accepted.end) {
+      acceptedRef.current = { start: draftStart, end: draftEnd, duration };
+      return undefined;
+    }
+    let cancelled = false;
+    const kept = routines.filter((routine) => !detaching.has(routine.id)).map((routine) => routine.id);
+    const reconfirmed = attaching.filter((item) => item.period.start !== draftStart || item.period.end !== draftEnd).map((item) => item.routine.id);
+    programs.periodAdjustment([...kept, ...reconfirmed], { start: stored.startDate, end: stored.endDate }, { start: draftStart, end: draftEnd }).then(
+      (adjustment) => {
+        if (cancelled) return;
+        if (adjustment.shortened && adjustment.count > 0) setPeriodCheck(adjustment.count);
+        else acceptedRef.current = { start: draftStart, end: draftEnd, duration };
+      },
+      () => undefined,
+    );
+    return () => {
+      cancelled = true;
+    };
+  }, [programs, pickerOpen, periodCheck, stored, draftStart, draftEnd, duration, routines, detaching, attaching]);
 
   // Chargement : configuration (programme existant) ou copie (Dupliquer, décision de Hermann du 21/11/2026).
   useEffect(() => {
@@ -247,27 +305,39 @@ export function ProgramSheetScreen({ params }: { readonly params: Params }) {
   };
 
   /**
-   * D-543 (« Raccourcir la période : si des créneaux d'une planification dépassent la nouvelle fin, confirmation « N créneaux
-   * seront supprimés » ») : la coche compte d'abord les créneaux à venir des routines du programme entre la nouvelle fin et
-   * l'ancienne ; s'il y en a, la confirmation s'ouvre ; « Confirmer » enregistre et les supprime, « Annuler » n'enregistre rien.
+   * D-543 / lot 2 (D-635 ; B10, B11, O1, A-E3) : la coche compte d'abord les créneaux à venir des routines du programme qui
+   * sortiraient de la période, bornes liées suivies ; s'il y en a, la confirmation s'ouvre ; « Confirmer » (ou « Ajuster les
+   * dates ») enregistre et les retire, « Annuler » n'enregistre rien. Une routine rattachée dans la modale n'est comptée que si
+   * la période a changé depuis son « Ajuster les dates ».
    */
   const save = () => {
     if (!canSave || savingRef.current) return;
-    const previousEnd = stored?.endDate ?? null;
-    const nextEnd = draft.endDate;
+    const before = stored === null ? null : { start: stored.startDate, end: stored.endDate };
+    const startDate = draft.startDate;
+    const endDate = draft.endDate;
     const kept = routines.filter((routine) => !detaching.has(routine.id)).map((routine) => routine.id);
-    if (previousEnd === null || nextEnd === null || nextEnd >= previousEnd || kept.length === 0) {
-      commit(null);
-      return;
-    }
+    const reconfirmed = attaching.filter((item) => item.period.start !== startDate || item.period.end !== endDate).map((item) => item.routine.id);
+    // Lot 1 des programmes (T3, R3-03) : empreinte des faits lus par la projection, prise avant toute confirmation ; relue sous verrou
+    // à l'enregistrement.
+    const concerned = [...kept, ...detaching, ...attaching.map((item) => item.routine.id)];
     savingRef.current = true;
     setSaving(true);
-    programs.shortenedSlotCount(kept, previousEnd, nextEnd).then(
-      (count) => {
+    programs
+      .editFingerprint(stored?.id ?? null, concerned)
+      .then(async (fingerprint) => {
+        fingerprintRef.current = { value: fingerprint, routineIds: concerned };
+        if (startDate === null || endDate === null) return { count: 0, shortened: false };
+        return programs.periodAdjustment([...kept, ...reconfirmed], before, { start: startDate, end: endDate });
+      })
+      .then(
+      (adjustment) => {
         savingRef.current = false;
         setSaving(false);
-        if (count > 0) setShortening({ count, routineIds: kept, previousEnd, nextEnd });
-        else commit(null);
+        // Raccourcissement déjà confirmé à la fermeture du calendrier (recette du 11/12/2026) : la coche ne redemande pas.
+        const confirmed = confirmedRef.current;
+        const alreadyConfirmed = adjustment.shortened && confirmed !== null && confirmed.start === startDate && confirmed.end === endDate;
+        if (adjustment.count > 0 && !alreadyConfirmed) setShortening(adjustment);
+        else commit();
       },
       () => {
         savingRef.current = false;
@@ -277,22 +347,30 @@ export function ProgramSheetScreen({ params }: { readonly params: Params }) {
     );
   };
 
-  const commit = (shorten: Shortening | null) => {
+  const commit = () => {
     if (savingRef.current) return;
     savingRef.current = true;
     setSaving(true);
     setSaveFailed(false);
-    persist()
-      .then(async (program) => {
-        if (program === null) return null;
-        const removed = await programs.applyRoutineChanges(program, {
-          detach: [...detaching],
-          attach: attaching.map((item) => ({ routineId: item.routine.id, removeOutside: item.removeOutside })),
-        });
-        if (shorten !== null) await programs.removeShortenedSlots(shorten.routineIds, shorten.previousEnd, shorten.nextEnd);
-        // d3 (23/11, Hermann) : snackbar du nombre de créneaux supprimés, affichée par l'écran qui reprend le focus.
-        if (removed > 0) postPlanningNotice(removedSlotsNotice(removed));
-        return program;
+    // Lot 1 des programmes (T3) : programme, rattachements et créneaux hors période (lot 2) en une seule transaction. Empreinte
+    // divergente (une occurrence a commencé entre-temps, par exemple) : rien n'est écrit, message d'échec existant ; la coche suivante
+    // refait la projection et les confirmations.
+    programs
+      .commitEdit({
+        programId: stored?.id ?? null,
+        draft,
+        detach: [...detaching],
+        attach: attaching.map((item) => item.routine.id),
+        adjust: true,
+        fingerprint: fingerprintRef.current,
+      })
+      .then((result) => {
+        if (result.status !== "SAVED") return null;
+        setStored(result.program);
+        // [d3 (23/11, Hermann) : snackbar du nombre de créneaux supprimés — remplacé le 11/12/2026, recette du lot 2 (Hermann : « Il
+        // n'est pas nécessaire d'afficher le snackbar avec le nombre de créneaux supprimés, il a déjà été mentionné dans la fenêtre
+        // de confirmation »).]
+        return result.program;
       })
       .then(
       (program) => {
@@ -379,7 +457,15 @@ export function ProgramSheetScreen({ params }: { readonly params: Params }) {
     }
     setDetaching((current) => new Set([...current, routineId]));
   };
-  const listed = [...routines.filter((routine) => !detaching.has(routine.id)), ...attaching.map((item) => item.routine)];
+  const askDetach = (routine: Pick<Routine, "id" | "name">) => {
+    setRevealed(null);
+    setDetachAsked({ id: routine.id, name: routine.name });
+  };
+  const preview = followed !== null && followed.source === routines && followed.key === `${draft.startDate}|${draft.endDate}` ? followed.map : null;
+  const listed = [
+    ...routines.filter((routine) => !detaching.has(routine.id)).map((routine) => preview?.get(routine.id) ?? routine),
+    ...attaching.map((item) => item.routine),
+  ];
 
   // D-551 : activer sans accord ouvre la feuille de consentement ; Autoriser enregistre l'accord et active l'interrupteur ;
   // Annuler le laisse désactivé. Les activations suivantes ne redemandent pas l'accord.
@@ -580,14 +666,14 @@ export function ProgramSheetScreen({ params }: { readonly params: Params }) {
                   return (
                     <SwipeActionsRow
                       key={routine.id}
-                      actions={[{ key: "detach", label: t.detach, backgroundColor: colors.movementLevelAction, onPress: () => detach(routine.id) }]}
+                      actions={[{ key: "detach", label: t.detach, backgroundColor: colors.movementLevelAction, onPress: () => askDetach(routine) }]}
                       revealed={revealed === routine.id}
                       onReveal={() => setRevealed(routine.id)}
                       onHide={() => setRevealed((current) => (current === routine.id ? null : current))}
                       onPress={() => edit(routine.id)}
                       accessibilityLabel={`${routine.name}, ${line}`}
                       accessibilityHint={t.routineEditAccessibility}
-                      extraAccessibilityActions={[{ name: "detach", label: fillTemplate(t.detachAccessibility, { name: routine.name }), onAction: () => detach(routine.id) }]}
+                      extraAccessibilityActions={[{ name: "detach", label: fillTemplate(t.detachAccessibility, { name: routine.name }), onAction: () => askDetach(routine) }]}
                       actionWidth={ROW_ACTION_WIDTH}
                       nativeGesture
                       testID={`program-routine-${routine.id}-swipe`}
@@ -697,7 +783,19 @@ export function ProgramSheetScreen({ params }: { readonly params: Params }) {
         }
         testID="program-period-count-popover"
       />
-      {shortening !== null ? (
+      {shortening !== null && !shortening.shortened ? (
+        <OutsidePeriodDialog
+          count={shortening.count}
+          context="JOURNAL"
+          onAdjust={() => {
+            setShortening(null);
+            commit();
+          }}
+          onCancel={() => setShortening(null)}
+          testIDPrefix="program-outside"
+        />
+      ) : null}
+      {shortening !== null && shortening.shortened ? (
         <DecisionDialog
           title={shortening.count === 1 ? tp.shortenedOne : fillTemplate(tp.shortenedMany, { count: String(shortening.count) })}
           titleStyle={{ ...type.modalTitle, color: colors.dialogTitleText }}
@@ -710,11 +808,59 @@ export function ProgramSheetScreen({ params }: { readonly params: Params }) {
           confirmBordered={false}
           onCancel={() => setShortening(null)}
           onConfirm={() => {
-            const confirmed = shortening;
             setShortening(null);
-            commit(confirmed);
+            commit();
           }}
           testIDPrefix="program-shortened"
+        />
+      ) : null}
+      {periodCheck !== null ? (
+        <DecisionDialog
+          title={periodCheck === 1 ? tp.shortenedOne : fillTemplate(tp.shortenedMany, { count: String(periodCheck) })}
+          titleStyle={{ ...type.modalTitle, color: colors.dialogTitleText }}
+          message=""
+          messageStyle={{ ...type.dialogMessage, color: colors.dialogMessageText, textAlign: "center" }}
+          cancelLabel={tp.shortenedCancel}
+          cancelLabelStyle={{ ...type.dialogNeutralActionLabel, color: colors.dialogNeutralActionText }}
+          confirmLabel={tp.shortenedConfirm}
+          confirmLabelStyle={type.dialogDestructiveActionLabel}
+          confirmBordered={false}
+          onCancel={() => {
+            const accepted = acceptedRef.current ?? (stored === null ? null : { start: stored.startDate, end: stored.endDate, duration });
+            if (accepted !== null) {
+              setDuration(accepted.duration);
+              update({ startDate: accepted.start, endDate: accepted.end });
+            }
+            setPeriodCheck(null);
+          }}
+          onConfirm={() => {
+            if (draft.startDate !== null && draft.endDate !== null) {
+              acceptedRef.current = { start: draft.startDate, end: draft.endDate, duration };
+              confirmedRef.current = { start: draft.startDate, end: draft.endDate };
+            }
+            setPeriodCheck(null);
+          }}
+          testIDPrefix="program-period-check"
+        />
+      ) : null}
+      {detachAsked !== null ? (
+        <DecisionDialog
+          title={fillTemplate(t.detachTitle, { name: detachAsked.name })}
+          titleStyle={{ ...type.modalTitle, color: colors.dialogTitleText, textAlign: "center" }}
+          message={t.detachMessage}
+          messageStyle={{ ...type.dialogMessage, color: colors.dialogMessageText, textAlign: "center" }}
+          cancelLabel={t.detachCancel}
+          cancelLabelStyle={{ ...type.dialogNeutralActionLabel, color: colors.dialogNeutralActionText }}
+          confirmLabel={t.detach}
+          confirmLabelStyle={type.dialogDestructiveActionLabel}
+          confirmBordered={false}
+          onCancel={() => setDetachAsked(null)}
+          onConfirm={() => {
+            const id = detachAsked.id;
+            setDetachAsked(null);
+            detach(id);
+          }}
+          testIDPrefix="program-detach"
         />
       ) : null}
       <PainConsentDialog visible={consentAsked} onCancel={() => answerConsent(false)} onAllow={() => answerConsent(true)} />

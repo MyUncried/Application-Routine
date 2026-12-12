@@ -52,7 +52,6 @@ import {
 import { gridIssues, rowMention, togglePoint, withCycle, type PlanningGrid } from "@/features/planning/planningGrid";
 import { occurrenceForm, occurrenceSessions, toggleOccurrencePoint, withOccurrenceSelection, type OccurrenceEditing } from "@/features/planning/occurrenceDraft";
 import { DecisionDialog } from "@/features/sessions/DecisionDialog";
-import { postPlanningNotice, removedSlotsNotice } from "@/features/planning/planningNotice";
 import { requestPlanningSheet } from "@/features/planning/planningSheetRelay";
 import { PlanningSelection } from "@/features/planning/PlanningSelection";
 import { formatPlanningSynthesis } from "@/features/planning/planningSummary";
@@ -68,8 +67,9 @@ import { SegmentedControl } from "@/shared/ui/SegmentedControl";
 import { ScreenShell } from "@/shared/ui/ScreenShell";
 import { NativeSheetTop } from "@/shared/ui/SheetFixedTop";
 import type { Program } from "@/domain/programs/Program";
-import { maxEndCount, windowStartMinimum, withinWindow, type ProgramWindow } from "@/features/planning/programWindow";
-import { OutsidePeriodDialog } from "@/features/programs/OutsidePeriodDialog";
+import { maxEndCount, reframedInWindow, windowStartMinimum, withinWindow, type ProgramWindow } from "@/features/planning/programWindow";
+import { NoSessionInPeriodDialog, OutsidePeriodDialog } from "@/features/programs/OutsidePeriodDialog";
+import { pendingBoundedRoutineEdit, releaseBoundedRoutineEdit } from "@/features/programs/programSheetRelay";
 import { withinProgramPeriod } from "@/domain/programs/programMembership";
 import { useOptionalProgramService } from "@/features/programs/ProgramServiceContext";
 import { colors, layout, minTouchTarget, spacing, type } from "@/shared/ui/tokens";
@@ -208,10 +208,20 @@ export function PlanningScreen({ params }: { readonly params: Params }) {
   const [saveFailed, setSaveFailed] = useState(false);
   // Constat E (Hermann, 20/11/2026) : « Modification dans le Journal : « N créneaux à venir seront modifiés. » ».
   const [modifyCount, setModifyCount] = useState<number | null>(null);
-  // D-566 (23/11/2026) : routine d'un programme modifiée depuis le Journal — créneaux à venir hors de la période ; « Supprimer »
-  // retire ces créneaux après l'enregistrement.
-  const [outsideCount, setOutsideCount] = useState<number | null>(null);
+  // D-566 / lot 2 (D-635) : routine d'un programme modifiée depuis le Journal — créneaux à venir hors de la période (`before` :
+  // avant le début, B04) ; « Ajuster les dates » retire ces créneaux après l'enregistrement. B21 : aucune séance dans la période.
+  const [outsideCount, setOutsideCount] = useState<{ readonly count: number; readonly before: number } | null>(null);
+  const [noneInPeriod, setNoneInPeriod] = useState(false);
   const removeOutsideRef = useRef(false);
+  // Lot 2 (D-635, B21) : planification ouverte par « Modifier les dates » depuis « Rattacher » — dates bornées par la période,
+  // rattachement rendu à la modale du programme après l'enregistrement.
+  const [boundedEdit] = useState(() => pendingBoundedRoutineEdit(params.routineId));
+  useEffect(() => {
+    const routineId = boundedEdit?.routineId;
+    return () => {
+      if (routineId !== undefined) releaseBoundedRoutineEdit(routineId);
+    };
+  }, [boundedEdit]);
   // RM-259 : la synthèse dont les jours ne tenaient pas, mémorisée pour passer à « X jours par semaine ».
   const [overflowing, setOverflowing] = useState<string | null>(null);
   const savingRef = useRef(false);
@@ -329,7 +339,8 @@ export function PlanningScreen({ params }: { readonly params: Params }) {
         setMode({ kind: "edit", routineId });
         const loaded = draftFromRoutine(routine);
         loadedForm.current = loaded;
-        setForm(loaded);
+        // B21 : dates ramenées dans la période dès l'ouverture.
+        setForm(boundedEdit === null ? loaded : reframedInWindow(loaded, boundedEdit.period, todayLocal()));
       }, () => routerRef.current.back());
     } else if (params.duplicateOf !== undefined) {
       planning.prepareDuplicate(params.duplicateOf).then((draft) => {
@@ -345,7 +356,7 @@ export function PlanningScreen({ params }: { readonly params: Params }) {
     return () => {
       cancelled = true;
     };
-  }, [params.routineId, params.duplicateOf, params.occurrenceKey, params.addTo, params.date, planning]);
+  }, [params.routineId, params.duplicateOf, params.occurrenceKey, params.addTo, params.date, planning, boundedEdit]);
 
   // PROG-CAT-01 (Hermann, 21/11/2026, point 5) : programme présélectionné (création depuis un programme) ou programme de la
   // routine modifiée ; ses dates bornent « Début le », « jusqu'au » et « pendant ». Sans service (tests isolés) : aucun.
@@ -501,16 +512,18 @@ export function PlanningScreen({ params }: { readonly params: Params }) {
           ...(shown.grid.points.some((row) => row[editing.column] === true) ? [] : ["EMPTY_SLOT" as const]),
         ];
   const canSave = blocking.length === 0 && !typedNameTaken && !saving && catalogue.status === "ready";
-  // Recette du 23/11/2026 (d4) : en modification depuis le Journal, les dates ne sont plus bornées par la période du programme —
-  // D-566 : la routine n'est pas coupée, des créneaux peuvent rester hors programme (question posée à l'enregistrement).
-  // [Bornes du programme en modification (PROG-CAT-01, point 5) — remplacé ; conservées pour la création depuis un programme et
-  // pour une occurrence seule.]
+  // Lot 2 (D-635 ; D-669 A11, O2 ; B13) : en modification depuis le Journal, les dates sont bornées par la période du programme
+  // de la routine (ou du programme choisi), comme à la création. Une routine qui déborde déjà (A-E3) reçoit « Ajuster les dates »
+  // à l'enregistrement. [Recette du 23/11/2026 (d4) : dates non bornées en modification, créneaux gardés hors programme (D-566)
+  // — remplacé.]
   // D-564 / D-567 (lot 4, x10 — Hermann : « les créneaux en dehors de la période du programme sont toujours affectés au programme
   // dans l'agenda : il faut que la valeur soit "Aucun" et qu'ils ne soient plus affectés au programme ») : une occurrence de
   // l'Agenda datée hors de la période n'appartient pas au programme — valeur « Aucun », dates non bornées par le programme.
   const occurrenceOutside = mode.kind === "occurrence" && selectedProgram !== null && !withinProgramPeriod(selectedProgram, form.startDate);
   const shownProgram = occurrenceOutside ? null : selectedProgram;
-  const boundWindow = mode.kind === "edit" || occurrenceOutside ? null : programWindow;
+  const editWindow: ProgramWindow | null =
+    boundedEdit !== null ? boundedEdit.period : selectedProgram === null ? null : { start: selectedProgram.startDate, end: selectedProgram.endDate };
+  const boundWindow = occurrenceOutside ? null : mode.kind === "edit" ? editWindow : programWindow;
   // Routine modifiée (au-delà du seul programme) : recette du 21/11/2026, sans changement rien n'est enregistré.
   const routineChanged = () => {
     const before = loadedForm.current;
@@ -543,10 +556,16 @@ export function PlanningScreen({ params }: { readonly params: Params }) {
       }
       const routineId = mode.routineId;
       const confirmEdit = () => {
-        // D-566 : routine d'un programme (actuel ou choisi) — créneaux à venir hors de sa période, brouillon compris.
+        // D-566 / lot 2 (D-635) : routine d'un programme (actuel ou choisi) — créneaux à venir hors de sa période, brouillon
+        // compris ; aucun dans la période : B21.
         if (selectedProgram !== null) {
-          planning.outsidePeriodSlotCount(routineId, selectedProgram.startDate, selectedProgram.endDate, draft).then(
-            (count) => (count > 0 ? setOutsideCount(count) : askModify(routineId)),
+          planning.draftPeriodCounts(routineId, selectedProgram.startDate, selectedProgram.endDate, draft).then(
+            (counts) =>
+              counts.inside === 0 && counts.outside > 0
+                ? setNoneInPeriod(true)
+                : counts.outside > 0
+                  ? setOutsideCount({ count: counts.outside, before: counts.before })
+                  : askModify(routineId),
             () => askModify(routineId),
           );
           return;
@@ -576,15 +595,21 @@ export function PlanningScreen({ params }: { readonly params: Params }) {
    * cas, il ne faut pas afficher la deuxième fenêtre ») : la question tient lieu de confirmation. [Confirmation D-536
    * « N créneaux à venir seront modifiés » à la suite — remplacée.]
    */
-  const answerOutside = (removeOutside: boolean) => {
+  const answerOutside = () => {
     setOutsideCount(null);
-    removeOutsideRef.current = removeOutside;
+    removeOutsideRef.current = true;
     commit();
   };
 
+  /** B21 : « Modifier les dates » — le brouillon est ramené dans la période ; l'écran reste ouvert. */
+  const editDatesInPeriod = () => {
+    setNoneInPeriod(false);
+    if (editWindow !== null) setForm((current) => (current === null ? current : reframedInWindow(current, editWindow, todayLocal())));
+  };
+
   /**
-   * Après l'enregistrement : programme choisi (h, g2), puis D-566 « Supprimer » — snackbar du nombre de créneaux supprimés (d3),
-   * affichée par l'écran qui reprend le focus (`planningNotice`).
+   * Après l'enregistrement : programme choisi (h, g2), puis D-566 « Supprimer » (« Ajuster les dates »). [Snackbar du nombre de
+   * créneaux supprimés (d3) — remplacée le 11/12/2026, recette du lot 2.]
    */
   const afterSave = async <T extends { readonly status: string }>(result: T): Promise<T> => {
     const routineId = routineIdOf(mode);
@@ -595,9 +620,11 @@ export function PlanningScreen({ params }: { readonly params: Params }) {
     }
     const periodProgram = selectedProgram;
     if (removeOutsideRef.current && periodProgram !== null) {
-      const removedCount = await planning.removeOutsidePeriod(routineId, periodProgram.startDate, periodProgram.endDate);
-      if (removedCount > 0) postPlanningNotice(removedSlotsNotice(removedCount));
+      // [Snackbar du nombre de créneaux supprimés (d3) — remplacée le 11/12/2026, recette du lot 2 : le nombre figure déjà dans la
+      // fenêtre « Ajuster les dates ».]
+      await planning.removeOutsidePeriod(routineId, periodProgram.startDate, periodProgram.endDate);
     }
+    boundedEdit?.onSaved();
     return result;
   };
 
@@ -1004,18 +1031,20 @@ export function PlanningScreen({ params }: { readonly params: Params }) {
 
       {outsideCount !== null ? (
         <OutsidePeriodDialog
-          count={outsideCount}
+          count={outsideCount.count}
+          before={outsideCount.before}
+          after={outsideCount.count - outsideCount.before}
           // Lot 4 (x9, x10) : programme choisi dans la modale = rattachement (« de ce programme ») ; sinon modification depuis
           // le Journal (« du programme »).
           context={programChanged ? "ATTACH" : "JOURNAL"}
-          onKeep={() => answerOutside(false)}
-          onDelete={() => answerOutside(true)}
+          onAdjust={answerOutside}
           onCancel={() => setOutsideCount(null)}
           // Lot 6 (y2) : modification depuis le Journal — titre « Modifier la routine », la question en texte.
           title={strings.planning.modifyRoutine.outsideTitle}
           testIDPrefix="planning-outside"
         />
       ) : null}
+      {noneInPeriod ? <NoSessionInPeriodDialog onEdit={editDatesInPeriod} onCancel={() => setNoneInPeriod(false)} testIDPrefix="planning-none" /> : null}
       {modifyCount !== null ? (
         <DecisionDialog
           // Recette du 21/11/2026 (Journal, Hermann : « Dans le message de modification, mettre "Annuler" sur la même ligne que

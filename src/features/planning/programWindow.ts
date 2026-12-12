@@ -1,4 +1,4 @@
-import { endDateForCount, type LocalDate } from "@/domain/planning/Routine";
+import { addDays, endDateForCount, type LocalDate } from "@/domain/planning/Routine";
 
 import { END_COUNT_MAX, END_COUNT_MIN, withEndCount, withEndDate, withStartDate, type FormDraft, type RepetitionUnit } from "./planningDraft";
 
@@ -45,4 +45,17 @@ export function withinWindow(form: FormDraft, window: ProgramWindow, today: Loca
     if (next.endCount > max) next = withEndCount(next, max);
   }
   return next;
+}
+
+/**
+ * Recette du lot 2 des programmes (11/12/2026, B21, Hermann : « La date de début doit correspondre à la date de début du
+ * programme ou au lendemain de la date du jour, et la date de fin à celle de la date de fin du programme ») : « Modifier les
+ * dates » d'une routine sans séance dans la période. Début : celui du programme s'il est après aujourd'hui, sinon le lendemain
+ * (au plus la fin du programme) ; fin : « jusqu'au » la fin du programme. [`withinWindow` : début et fin ramenés à la fin du
+ * programme pour une routine postérieure — remplacé pour ce cas.]
+ */
+export function reframedInWindow(form: FormDraft, window: ProgramWindow, today: LocalDate): FormDraft {
+  const wanted = window.start > today ? window.start : addDays(today, 1);
+  const start = wanted > window.end ? window.end : wanted;
+  return withEndDate({ ...withStartDate(form, start), endKind: "UNTIL" }, window.end);
 }

@@ -210,7 +210,7 @@ async function dump(database: Database, tables: readonly string[] = TREE, sessio
 async function referenceReads(all: readonly Fixture[]) {
   const reference = NodeSqliteDatabase.openInMemory();
   opened.push(reference);
-  await migrateDatabase(reference, () => T);
+  await migrateDatabase(reference, () => T, 49);
   await populate(reference, all);
   const repository = new SqliteSessionRepository(reference);
   return new Map(await Promise.all(all.map(async (fixture) => [fixture.id, (await repository.findStructuredById(fixture.id))!] as const)));
@@ -237,7 +237,7 @@ async function migrated(all: readonly Fixture[]) {
   await migrateDatabase(database, () => T, 45);
   await populate(database, all);
   const before = await dump(database);
-  await migrateDatabase(database, () => T);
+  await migrateDatabase(database, () => T, 49);
   return { database, before };
 }
 
@@ -245,7 +245,8 @@ describe("migration 046 — Format objet (D-618 à D-626) sur SQLite réelle", (
   it("version 46 ; sauvegarde contrôlée ; transformation de chaque forme ; séances non migrables intactes et listées", async () => {
     const all = fixtures();
     const { database, before } = await migrated(all);
-    expect(DATABASE_VERSION).toBe(49);
+    // Branche de recette du lot 1 des programmes (M-1) : la chaîne continue en 050 ; ce test reste borné à 49.
+    expect(DATABASE_VERSION).toBe(50);
     expect(await database.getFirstAsync("PRAGMA user_version")).toEqual({ user_version: 49 });
     expect(await database.getAllAsync("PRAGMA foreign_key_check")).toEqual([]);
     expect((await database.getFirstAsync<{ n: number }>("SELECT COUNT(*) AS n FROM activities"))?.n).toBe((before.activities as unknown[]).length);
@@ -354,7 +355,7 @@ describe("migration 046 — Format objet (D-618 à D-626) sur SQLite réelle", (
       await applyMigration046(transaction, { now: () => "2030-01-01T00:00:00.000Z" });
     });
     expect(await dump(database, tables)).toEqual(first);
-    await migrateDatabase(database, () => T);
+    await migrateDatabase(database, () => T, 49);
     expect(await dump(database, tables)).toEqual(first);
 
     let counter = 0;
@@ -380,7 +381,7 @@ describe("migration 046 — Format objet (D-618 à D-626) sur SQLite réelle", (
 
   it("écriture du dépôt : une séance For time à la suite à charges différentes reste dans l'ancienne forme ; une séance neuve est écrite en Formats", async () => {
     const database = open();
-    await migrateDatabase(database, () => T);
+    await migrateDatabase(database, () => T, 49);
     const all = fixtures();
     await seedMovements(database, all);
     let counter = 0;
@@ -410,7 +411,7 @@ describe("migration 046 — Format objet (D-618 à D-626) sur SQLite réelle", (
       );
     }
     const beforeExecutions = await database.getAllAsync("SELECT * FROM executions ORDER BY rowid");
-    await migrateDatabase(database, () => T);
+    await migrateDatabase(database, () => T, 49);
     expect(await database.getAllAsync("SELECT * FROM executions ORDER BY rowid")).toEqual(beforeExecutions);
     for (const [sessionId, json] of snapshots) {
       const row = await database.getFirstAsync<{ snapshot_json: string }>("SELECT snapshot_json FROM executions WHERE id = ?", [`exec-${sessionId}`]);
@@ -443,7 +444,7 @@ describe("migration 046 — Format objet (D-618 à D-626) sur SQLite réelle", (
     const before = await dump(database);
     // Copie impossible : un dossier occupe le chemin de la sauvegarde.
     mkdirSync(backupPathOf(path, 45, T));
-    await expect(migrateDatabase(database, () => T)).rejects.toThrow(/Sauvegarde avant migration impossible/);
+    await expect(migrateDatabase(database, () => T, 49)).rejects.toThrow(/Sauvegarde avant migration impossible/);
     expect(await database.getFirstAsync("PRAGMA user_version")).toEqual({ user_version: 45 });
     expect(await dump(database)).toEqual(before);
     expect(existsSync(path)).toBe(true);
@@ -454,7 +455,7 @@ describe("migration 046 — Format objet (D-618 à D-626) sur SQLite réelle", (
     opened.push(database);
     await migrateDatabase(database, () => T, 45);
     await populate(database, fixtures());
-    await migrateDatabase(database, () => T);
+    await migrateDatabase(database, () => T, 49);
     expect(await database.getFirstAsync("PRAGMA user_version")).toEqual({ user_version: 49 });
   });
 });

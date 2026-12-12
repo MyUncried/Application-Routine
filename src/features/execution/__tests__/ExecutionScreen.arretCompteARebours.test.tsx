@@ -8,6 +8,8 @@ import { withLocalMovements } from "@/domain/sessions/testing/draftMovements";
 import { migrateDatabase } from "@/infrastructure/database/migrateDatabase";
 import { SqliteCategoryRepository } from "@/infrastructure/database/repositories/SqliteCategoryRepository";
 import { SqliteExecutionRepository } from "@/infrastructure/database/repositories/SqliteExecutionRepository";
+import { EVERY_TIME } from "@/domain/planning/Routine";
+import { SqliteRoutineRepository } from "@/infrastructure/database/repositories/SqliteRoutineRepository";
 import { SqliteProfileRepository } from "@/infrastructure/database/repositories/SqliteProfileRepository";
 import { SqliteSessionRepository } from "@/infrastructure/database/repositories/SqliteSessionRepository";
 import { NodeSqliteDatabase } from "@/infrastructure/database/testing/NodeSqliteDatabase";
@@ -67,6 +69,22 @@ async function setup() {
   };
   const first = await create("Alpha");
   const second = await create("Bravo");
+  // Lot 1 des programmes (T3) : le lancement revalide l'occurrence liée — routine r1, créneau du 01/12/2026 à 8 h, deux séances.
+  await new SqliteRoutineRepository(database).save({
+    id: "r1",
+    name: "R",
+    startDate: "2026-12-01",
+    time: "08:00",
+    repetition: null,
+    entries: [
+      { id: "e1", sessionId: first, frequency: EVERY_TIME },
+      { id: "e2", sessionId: second, frequency: EVERY_TIME },
+    ],
+    exclusions: [],
+    reminderMinutes: null,
+    createdAt: "t",
+    updatedAt: "t",
+  });
   const clock = { ms: T0, nowMs: () => clock.ms };
   const timers: { at: number; callback: () => void; id: number }[] = [];
   let timerId = 0;

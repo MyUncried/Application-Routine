@@ -489,7 +489,7 @@ describe("Calendrier Semaine", () => {
     fireEvent.press(screen.getByTestId(`calendar-item-${group}|2-card-action-zone`));
     expect(mockPush).not.toHaveBeenCalled();
     fireEvent.press(screen.getByTestId(`calendar-item-${group}|1-card-start`));
-    expect(mockPush).toHaveBeenLastCalledWith({ pathname: "/execution", params: { sessionId: first.id, chain: `${first.id},${second.id}`, rank: "1", routineId: routine.id, occurrence: `${MONDAY}T08:00` } });
+    expect(mockPush).toHaveBeenLastCalledWith({ pathname: "/execution", params: { sessionId: first.id, chain: `${first.id},${second.id}`, rank: "1", routineId: routine.id, occurrence: `${MONDAY}T08:00`, occurrenceDate: MONDAY } });
     // Le cadre gauche de n'importe quelle Séance ouvre la modification de tout le créneau (arbitrage 9).
     fireEvent.press(screen.getByTestId(`calendar-item-${group}|2-card-frame`));
     expect(mockPush).toHaveBeenLastCalledWith({ pathname: "/planning", params: { routineId: routine.id, occurrenceKey: `${MONDAY}T08:00` } });
@@ -523,7 +523,7 @@ describe("Calendrier Semaine", () => {
     fireEvent.press(screen.getByTestId(`calendar-item-${group}|2-card-start`));
     expect(mockPush).toHaveBeenLastCalledWith({
       pathname: "/execution",
-      params: { sessionId: second.id, routineId: routine.id, occurrence: `${MONDAY}T14:00`, occurrenceRank: "2" },
+      params: { sessionId: second.id, routineId: routine.id, occurrence: `${MONDAY}T14:00`, occurrenceRank: "2", occurrenceDate: MONDAY },
     });
     // Créneau commencé : le cadre gauche ne modifie rien ; la Séance exécutée ne se supprime pas.
     mockPush.mockClear();
@@ -647,7 +647,7 @@ describe("Calendrier Semaine", () => {
     const routine = await plan({ entries: [entry(created.id)] });
     await renderCalendar();
     fireEvent.press(screen.getByTestId(`${card(routine.id, MONDAY)}-start`));
-    expect(mockPush).toHaveBeenLastCalledWith({ pathname: "/execution", params: { sessionId: created.id, routineId: routine.id, occurrence: `${MONDAY}T08:00` } });
+    expect(mockPush).toHaveBeenLastCalledWith({ pathname: "/execution", params: { sessionId: created.id, routineId: routine.id, occurrence: `${MONDAY}T08:00`, occurrenceDate: MONDAY } });
     fireEvent.press(swipeCard(routine.id, MONDAY));
     expect(mockPush).toHaveBeenLastCalledWith({ pathname: "/planning", params: { routineId: routine.id, occurrenceKey: `${MONDAY}T08:00` } });
     fireEvent(swipeCard(routine.id, MONDAY), "accessibilityAction", { nativeEvent: { actionName: "duplicate" } });

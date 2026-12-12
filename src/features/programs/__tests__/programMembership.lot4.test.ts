@@ -105,6 +105,19 @@ async function launch(routineId: string, occurrenceKey: string, executionId: str
   );
 }
 
+/** Lot 2 (D-635) : rattachement avec « Ajuster les dates », validé par la coche (`commitEdit`) ; rend le nombre de créneaux retirés. */
+const attachAdjusted = async (program: Program, routineId: string) => {
+  const result = await programs.commitEdit({
+    programId: program.id,
+    draft: { name: program.name, objective: program.objective ?? "", startDate: program.startDate, endDate: program.endDate, painTracking: program.painTracking },
+    detach: [],
+    attach: [routineId],
+    adjust: true,
+    fingerprint: null,
+  });
+  return result.status === "SAVED" ? result.removed : -1;
+};
+
 const programOf = async (executionId: string) =>
   (await database.getFirstAsync<{ program_id: string | null }>("SELECT program_id FROM executions WHERE id = ?", [executionId]))?.program_id ?? null;
 
@@ -114,7 +127,7 @@ describe("x10 — créneaux manquants du 2 au 9 janvier (parcours « pendant 9 s
     // (samedi 2, lundi 4, jeudi 7, samedi 9 janvier).
     const program = await createProgram({ endDate: "2027-01-01" });
     const routineId = await createRoutine({ repetition: { unit: "WEEK", every: 1, weekdays: [1, 4, 6], end: { kind: "FOR", count: 8 } } });
-    expect(await programs.applyRoutineChanges(program, { detach: [], attach: [{ routineId, removeOutside: true }] })).toBe(4);
+    expect(await attachAdjusted(program, routineId)).toBe(4);
     // D-567 : la fin de la routine devient celle du programme (« pendant 8 » → « jusqu'au 1er janvier »).
     expect((await planning.getRoutine(routineId))?.repetition?.end).toEqual({ kind: "UNTIL", date: "2027-01-01" });
     // Le programme est prolongé, la routine est replanifiée « pendant 9 semaines » (jusqu'au 17 janvier).
@@ -149,7 +162,7 @@ describe("D-567 — dates de la routine après « Supprimer » (D-566)", () => {
   it("début ramené à celui du programme sans séance réalisée avant ; fin ramenée à celle du programme", async () => {
     const program = await createProgram({ startDate: "2026-11-30", endDate: "2026-12-20" });
     const routineId = await createRoutine({ repetition: { unit: "WEEK", every: 1, weekdays: [1, 4, 6], end: { kind: "UNTIL", date: "2027-01-10" } } });
-    await programs.applyRoutineChanges(program, { detach: [], attach: [{ routineId, removeOutside: true }] });
+    await attachAdjusted(program, routineId);
     const routine = await planning.getRoutine(routineId);
     expect(routine?.startDate).toBe("2026-11-30");
     expect(routine?.repetition?.end).toEqual({ kind: "UNTIL", date: "2026-12-20" });
@@ -166,7 +179,7 @@ describe("D-567 — dates de la routine après « Supprimer » (D-566)", () => {
     const program = await createProgram({ startDate: "2026-11-30", endDate: "2026-12-20" });
     const routineId = await createRoutine({ repetition: { unit: "WEEK", every: 1, weekdays: [1, 4, 6], end: { kind: "UNTIL", date: "2026-12-31" } } });
     await launch(routineId, "2026-11-19T08:00", "x-avant");
-    await programs.applyRoutineChanges(program, { detach: [], attach: [{ routineId, removeOutside: true }] });
+    await attachAdjusted(program, routineId);
     const routine = await planning.getRoutine(routineId);
     expect(routine?.startDate).toBe("2026-11-16");
     expect(await dates(routineId)).toContain("2026-11-19");
@@ -184,7 +197,7 @@ describe("D-567 — dates de la routine après « Supprimer » (D-566)", () => {
     // Un créneau à venir hors période est nécessaire pour la question : le 16 novembre est passé — on ajoute un créneau après la fin.
     const extended = await planning.updateRoutine(routineId, parcoursDraft({ repetition: { unit: "WEEK", every: 2, weekdays: [1], end: { kind: "UNTIL", date: "2027-01-15" } } }));
     expect(extended.status).toBe("SAVED");
-    await programs.applyRoutineChanges(program, { detach: [], attach: [{ routineId, removeOutside: true }] });
+    await attachAdjusted(program, routineId);
     const routine = await planning.getRoutine(routineId);
     expect((await dates(routineId)).filter((date) => withinProgramPeriod(program, date))).toEqual(before);
     // Premier jour produit dans la période (30 novembre) : même ancrage des semaines.
@@ -207,7 +220,7 @@ describe("D-567 — dates de la routine après « Supprimer » (D-566)", () => {
         .map((occurrence) => `${occurrence.date}:${occurrence.contents.map((content) => content.sessionId).join("+")}`);
     };
     const before = await sessionsInPeriod();
-    await programs.applyRoutineChanges(program, { detach: [], attach: [{ routineId, removeOutside: true }] });
+    await attachAdjusted(program, routineId);
     expect(await sessionsInPeriod()).toEqual(before);
   });
 

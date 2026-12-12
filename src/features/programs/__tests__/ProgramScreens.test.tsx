@@ -296,6 +296,16 @@ describe("CE-PROG-02 — créer ou configurer un programme", () => {
     expect(screen.getByLabelText("Enregistrer le programme").props.accessibilityState).toMatchObject({ disabled: false });
     fireEvent(screen.getByTestId(`program-routine-${created.routine.id}-swipe-card`), "accessibilityAction", { nativeEvent: { actionName: "detach" } });
     await flush();
+    // Recette du lot 2 (11/12/2026, B24) : « Retirer » demande confirmation ; « Annuler » garde la routine.
+    expect(screen.getByText("Retirer « Routine du soir » du programme ?")).toBeTruthy();
+    expect(screen.getByText("La routine et ses créneaux restent dans le Journal.")).toBeTruthy();
+    fireEvent.press(screen.getByTestId("program-detach-cancel"));
+    await flush();
+    expect(screen.getByText("25 créneaux, jusqu’au 29 août")).toBeTruthy();
+    fireEvent(screen.getByTestId(`program-routine-${created.routine.id}-swipe-card`), "accessibilityAction", { nativeEvent: { actionName: "detach" } });
+    await flush();
+    fireEvent.press(screen.getByTestId("program-detach-confirm"));
+    await flush();
     // Recette du 23/11/2026 (p4-croix) : le retrait n'est écrit qu'à la coche.
     expect(screen.queryByText("25 créneaux, jusqu’au 29 août")).toBeNull();
     expect((await planning.getRoutine(created.routine.id))?.programId).toBe(program.id);
@@ -327,7 +337,7 @@ describe("CE-PROG-02 — créer ou configurer un programme", () => {
     expect(await programs.getProgram(program.id)).not.toBeNull();
   });
 
-  it("p4-rattacher : plusieurs routines rendues par la feuille, écrites à la coche ; « Supprimer » retire les créneaux hors période (D-566)", async () => {
+  it("p4-rattacher : plusieurs routines rendues par la feuille, écrites à la coche ; « Ajuster les dates » retire les créneaux hors période (lot 2, D-635)", async () => {
     const requests: relay.ProgramSheetRequest[] = [];
     const spy = jest.spyOn(relay, "requestProgramSheet").mockImplementation((request) => {
       requests.push(request);
@@ -348,8 +358,8 @@ describe("CE-PROG-02 — créer ou configurer un programme", () => {
     expect(request.period).toEqual({ start: "2030-08-01", end: "2030-09-30" });
     act(() =>
       request.onAttach([
-        { routine: first.routine, removeOutside: false },
-        { routine: second.routine, removeOutside: true },
+        { routine: first.routine, period: request.period },
+        { routine: second.routine, period: request.period },
       ]),
     );
     await flush();
@@ -439,7 +449,7 @@ describe("CE-PROG-02 — créer ou configurer un programme", () => {
     fireEvent.press(screen.getByTestId("program-attach"));
     const request = requests[0];
     if (request?.kind !== "attach") throw new Error("attach");
-    act(() => request.onAttach([{ routine: free.routine, removeOutside: false }]));
+    act(() => request.onAttach([{ routine: free.routine, period: request.period }]));
     await flush();
     fireEvent.press(screen.getByTestId(`program-routine-${free.routine.id}-swipe-card`));
     expect(mockPush).toHaveBeenCalledWith({ pathname: "/planning", params: { routineId: free.routine.id } });
@@ -598,24 +608,51 @@ describe("Lot 4 — modale du programme", () => {
     const wheel = screen.UNSAFE_root.findAll((node) => node.props.testID === "program-period-count-popover" && Array.isArray(node.props.columns))[0]!;
     act(() => wheel.props.columns[0].onChange(24));
     expect(screen.getByTestId("program-period-info").props.children).toBe("Se termine le 24 août 2030");
-    fireEvent.press(screen.getByLabelText("Enregistrer le programme"));
+    // Recette du lot 2 (11/12/2026, l2-raccourcir) : la question s'ouvre dès le choix (roulette fermée), avant la coche.
     await flush();
     // Créneaux du 25 au 29 août.
     expect(screen.getByText("5 créneaux seront supprimés")).toBeTruthy();
-    fireEvent.press(screen.getByTestId("program-shortened-cancel"));
+    fireEvent.press(screen.getByTestId("program-period-check-cancel"));
     await flush();
+    // « Annuler » rend la période acceptée ; rien n'est enregistré.
+    expect(screen.getByTestId("program-period-info").props.children).toBe("Se termine le 30 septembre 2030");
+    expect(screen.queryByText("5 créneaux seront supprimés")).toBeNull();
     expect(mockBack).not.toHaveBeenCalled();
+    expect((await programs.getProgram(program.id))?.endDate).toBe("2030-09-30");
+    act(() => wheel.props.columns[0].onChange(24));
+    await flush();
+    fireEvent.press(screen.getByTestId("program-period-check-confirm"));
+    await flush();
+    // Confirmé : toujours rien d'écrit avant la coche, qui ne redemande pas.
     expect((await programs.getProgram(program.id))?.endDate).toBe("2030-09-30");
     fireEvent.press(screen.getByLabelText("Enregistrer le programme"));
     await flush();
-    fireEvent.press(screen.getByTestId("program-shortened-confirm"));
-    await flush();
+    expect(screen.queryByTestId("program-shortened-card")).toBeNull();
     expect(mockBack).toHaveBeenCalledTimes(1);
     expect((await programs.getProgram(program.id))?.endDate).toBe("2030-08-24");
     const stored = await planning.getRoutine(created.routine.id);
     if (stored === null) throw new Error("routine");
     expect((await planning.periodSlotCountsFor([stored], "2030-08-25", "2030-09-30")).get(stored.id)?.inside).toBe(0);
     expect((await planning.periodSlotCountsFor([stored], "2030-08-10", "2030-08-24")).get(stored.id)?.inside).toBe(15);
+  });
+
+  it("recette du lot 2 (11/12/2026, l2-allonger) : la fin d'une routine liée suit dans la liste avant la coche", async () => {
+    const program = await createProgram({ startDate: "2030-08-01", endDate: "2030-08-29" });
+    // Tous les jours du 5 au 29 août 2030 : fin égale à celle du programme (borne liée).
+    const created = await planning.createRoutine({ ...routineDraft(), programId: program.id });
+    if (created.status !== "SAVED") throw new Error(created.status);
+    render(withService(<ProgramSheetScreen params={{ programId: program.id }} />));
+    await flush();
+    await runFocus();
+    expect(screen.getByText("25 créneaux, jusqu’au 29 août")).toBeTruthy();
+    toggleMode();
+    const wheel = screen.UNSAFE_root.findAll((node) => node.props.testID === "program-period-count-popover" && Array.isArray(node.props.columns))[0]!;
+    act(() => wheel.props.columns[0].onChange(41));
+    await flush();
+    expect(screen.getByText("37 créneaux, jusqu’au 10 sept.")).toBeTruthy();
+    expect(screen.queryByText("1 créneau sera supprimé")).toBeNull();
+    // Rien n'est écrit avant la coche.
+    expect((await planning.getRoutine(created.routine.id))?.repetition?.end).toEqual({ kind: "UNTIL", date: "2030-08-29" });
   });
 
   it("D-543 : prolonger ou garder la fin : aucune question", async () => {
@@ -629,6 +666,34 @@ describe("Lot 4 — modale du programme", () => {
     await flush();
     expect(screen.queryByTestId("program-shortened-card")).toBeNull();
     expect(mockBack).toHaveBeenCalledTimes(1);
+  });
+
+  it("lot 2 (D-635, A-E3) : routine qui déborde déjà — « Ajuster les dates » / « Annuler » à la coche suivante", async () => {
+    const program = await createProgram({ startDate: "2030-08-01", endDate: "2030-08-31" });
+    const created = await planning.createRoutine({
+      ...routineDraft(),
+      repetition: { unit: "DAY", every: 1, weekdays: [], end: { kind: "UNTIL", date: "2030-09-10" } },
+    });
+    if (created.status !== "SAVED") throw new Error(created.status);
+    // Rattachement d'avant le bornage strict : créneaux du 1er au 10 septembre hors période.
+    await programs.attachRoutine(created.routine.id, program.id);
+    render(withService(<ProgramSheetScreen params={{ programId: program.id }} />));
+    await flush();
+    await runFocus();
+    fireEvent.press(screen.getByLabelText("Enregistrer le programme"));
+    await flush();
+    expect(screen.getByText("10 créneaux sont en dehors de la période du programme")).toBeTruthy();
+    expect(screen.getByText("Ajuster les dates")).toBeTruthy();
+    fireEvent.press(screen.getByTestId("program-outside-cancel"));
+    await flush();
+    expect(mockBack).not.toHaveBeenCalled();
+    expect((await planning.getRoutine(created.routine.id))?.repetition?.end).toEqual({ kind: "UNTIL", date: "2030-09-10" });
+    fireEvent.press(screen.getByLabelText("Enregistrer le programme"));
+    await flush();
+    fireEvent.press(screen.getByTestId("program-outside-confirm"));
+    await flush();
+    expect(mockBack).toHaveBeenCalledTimes(1);
+    expect((await planning.getRoutine(created.routine.id))?.repetition?.end).toEqual({ kind: "UNTIL", date: "2030-08-31" });
   });
 
   it("x5 : fenêtre de consentement — titre centré au token des modales (18), texte de Hermann recopié tel quel", async () => {

@@ -939,33 +939,34 @@ describe("Recette du 23/11/2026 — programme d'une routine en modification", ()
   const dates = async (routineId: string) =>
     (await planning.rangeOccurrences("2030-08-01", "2030-12-31", () => true)).filter((item) => item.routineId === routineId).map((item) => item.date);
 
-  it("d4, d3, d6, d7, h : fin non bornée par le programme, « Supprimer » raccourcit la routine (snackbar), puis retirée et étendue, ses créneaux sont recréés", async () => {
+  it("lot 2 (D-635 ; O2, B13, A-E3), d3, d6, d7, h : fin bornée par le programme ; routine qui déborde déjà — « Ajuster les dates » la raccourcit (snackbar), puis retirée et étendue, ses créneaux sont recréés", async () => {
     const genou = await program("Genou", "2030-08-01", "2030-08-31");
+    // A-E3 : routine rattachée avant le bornage strict, qui déborde (lundis jusqu'au 30 septembre).
     const routineId = await mondays();
     await programs.attachRoutine(routineId, genou.id);
     await renderWithPrograms({ routineId });
     expect(within(screen.getByTestId("planning-program")).getByText("Genou")).toBeTruthy();
-    // d4 (D-566 : la routine n'est pas coupée) : la date de fin n'est plus bornée par la fin du programme.
-    const range = chooseEndDate(new Date(2030, 9, 7, 12, 0));
-    expect(range.end).toBeUndefined();
+    // O2 / B13 : la date de fin est bornée par la fin du programme. [d4 : fin non bornée — remplacé.]
+    const range = chooseEndDate(new Date(2030, 8, 23, 12, 0));
+    expect(range.end).toBeDefined();
     fireEvent.press(screen.getByTestId("screen-header-validate"));
     await flush();
-    // Créneaux à venir après le 31 août : 2, 9, 16, 23, 30 septembre et 7 octobre. x10 : titre sans point final, « du
-    // programme » (modification depuis le Journal) ; « Les supprimer », « Les garder dans le calendrier ».
-    expect(screen.getByText("6 créneaux sont en dehors de la période du programme")).toBeTruthy();
-    expect(screen.getByText("Les supprimer")).toBeTruthy();
-    expect(screen.getByText("Les garder dans le calendrier")).toBeTruthy();
+    // Brouillon encore au-delà (routine qui débordait) : 2, 9, 16 et 23 septembre. « du programme » (Journal), sans point final ;
+    // « Ajuster les dates » / « Annuler » (O6). [« Les supprimer », « Les garder dans le calendrier » — remplacés.]
+    expect(screen.getByText("4 créneaux sont en dehors de la période du programme")).toBeTruthy();
+    expect(screen.getByText("Ajuster les dates")).toBeTruthy();
+    expect(screen.queryByText("Les garder dans le calendrier")).toBeNull();
     // Lot 6 (y2) : titre « Modifier la routine », la question en texte ; pas de seconde fenêtre « N créneaux à venir… ».
     expect(screen.getByText("Modifier la routine")).toBeTruthy();
     fireEvent.press(screen.getByTestId("planning-outside-confirm"));
     await flush();
     expect(screen.queryByTestId("planning-modify-confirm")).toBeNull();
     expect(mockBack).toHaveBeenCalled();
-    // d4 / d6 : la routine est raccourcie à la fin du programme (le Journal n'affiche plus la fin d'origine).
+    // d6 : la routine est ramenée à la fin du programme.
     expect((await planning.getRoutine(routineId))?.repetition?.end).toEqual({ kind: "UNTIL", date: "2030-08-31" });
     expect(await dates(routineId)).toEqual(["2030-08-05", "2030-08-12", "2030-08-19", "2030-08-26"]);
-    // d3 : snackbar du nombre de créneaux supprimés, lue par l'écran qui reprend le focus (Journal).
-    expect(takePlanningNotice()).toBe("6 créneaux supprimés");
+    // [d3 : snackbar du nombre de créneaux supprimés — remplacée le 11/12/2026 (recette du lot 2) : le nombre est dans la fenêtre.]
+    expect(takePlanningNotice()).toBeNull();
 
     // h : la routine est retirée du programme depuis la modale, et sa fin étendue au 16 septembre.
     screen.unmount();
@@ -990,7 +991,7 @@ describe("Recette du 23/11/2026 — programme d'une routine en modification", ()
     expect(takePlanningNotice()).toBeNull();
   });
 
-  it("x17 / h : seul le programme change — rattachement par la modale, sans confirmation de modification ; « Garder » ne supprime rien", async () => {
+  it("x17 / h, lot 2 (B03, B05) : seul le programme change — rattachement par la modale, sans confirmation de modification ; « Ajuster les dates » ramène la fin", async () => {
     const dos = await program("Dos", "2030-08-01", "2030-08-20");
     const routineId = await mondays();
     await renderWithPrograms({ routineId });
@@ -1005,18 +1006,18 @@ describe("Recette du 23/11/2026 — programme d'une routine en modification", ()
     fireEvent.press(screen.getByTestId("screen-header-validate"));
     await flush();
     // Créneaux à venir après le 20 août : 26 août, 2, 9, 16, 23, 30 septembre. x9 : rattachement — « de ce programme », sans
-    // point final ; « Les supprimer » (arbitrage de Hermann), « Les garder dans le calendrier ».
+    // point final ; lot 2 : « Ajuster les dates » / « Annuler ». [« Les garder dans le calendrier » — remplacé.]
     expect(screen.getByText("6 créneaux sont en dehors de la période de ce programme")).toBeTruthy();
-    expect(screen.getByText("Les supprimer")).toBeTruthy();
-    expect(screen.getByText("Les garder dans le calendrier")).toBeTruthy();
-    fireEvent.press(screen.getByTestId("planning-outside-secondary"));
+    expect(screen.getByText("Ajuster les dates")).toBeTruthy();
+    expect(screen.queryByTestId("planning-outside-secondary")).toBeNull();
+    fireEvent.press(screen.getByTestId("planning-outside-confirm"));
     await flush();
     expect(screen.queryByTestId("planning-modify-confirm")).toBeNull();
     expect(mockBack).toHaveBeenCalled();
     const routine = await planning.getRoutine(routineId);
     expect(routine?.programId).toBe(dos.id);
-    expect(routine?.repetition?.end).toEqual({ kind: "UNTIL", date: "2030-09-30" });
-    expect(await dates(routineId)).toHaveLength(9);
+    expect(routine?.repetition?.end).toEqual({ kind: "UNTIL", date: "2030-08-20" });
+    expect(await dates(routineId)).toEqual(["2030-08-05", "2030-08-12", "2030-08-19"]);
     expect(takePlanningNotice()).toBeNull();
   });
 
@@ -1034,6 +1035,42 @@ describe("Recette du 23/11/2026 — programme d'une routine en modification", ()
     expect(mockBack).not.toHaveBeenCalled();
     expect((await planning.getRoutine(routineId))?.programId).toBeUndefined();
     expect(await dates(routineId)).toHaveLength(9);
+  });
+
+  it("lot 2 (D-635, B21) : routine sans aucune séance dans la période du programme choisi — « Modifier les dates » ramène le brouillon, rien n'est rattaché", async () => {
+    const dos = await program("Dos", "2030-08-01", "2030-08-20");
+    const created = await sessions.createStructured(input("Gainage"));
+    const saved = await planning.createRoutine({
+      name: "Septembre",
+      nameGenerated: false,
+      startDate: "2030-09-02",
+      time: "08:00",
+      repetition: { unit: "DAY", every: 1, weekdays: [], end: { kind: "UNTIL", date: "2030-09-30" } },
+      entries: [{ id: "e1", sessionId: created.id, frequency: EVERY_TIME }],
+      reminderMinutes: null,
+    });
+    if (saved.status !== "SAVED") throw new Error("setup");
+    const routineId = saved.routine.id;
+    await renderWithPrograms({ routineId });
+    chooseProgram(dos.id);
+    fireEvent.press(screen.getByTestId("screen-header-validate"));
+    await flush();
+    expect(screen.getByText("Aucune séance de cette routine ne tombe dans le programme")).toBeTruthy();
+    expect(screen.getByText("Modifier les dates")).toBeTruthy();
+    fireEvent.press(screen.getByTestId("planning-none-confirm"));
+    await flush();
+    expect(screen.queryByTestId("planning-none-confirm")).toBeNull();
+    expect(mockBack).not.toHaveBeenCalled();
+    // Brouillon ramené dans la période (jusqu'au 20 août) : l'enregistrement rattache, sans créneau hors période.
+    fireEvent.press(screen.getByTestId("screen-header-validate"));
+    await flush();
+    expect(screen.queryByTestId("planning-outside-confirm")).toBeNull();
+    // D-536 : confirmation habituelle des créneaux modifiés (le 20 août).
+    fireEvent.press(screen.getByTestId("planning-modify-confirm"));
+    await flush();
+    const routine = await planning.getRoutine(routineId);
+    expect(routine?.programId).toBe(dos.id);
+    expect(routine?.repetition?.end).toEqual({ kind: "UNTIL", date: "2030-08-20" });
   });
 
   it("x18 : depuis une occurrence de l'Agenda, le programme est visible mais non modifiable", async () => {

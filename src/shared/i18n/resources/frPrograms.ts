@@ -101,6 +101,10 @@ export const programs = {
     attach: "Rattacher une routine existante",
     detach: "Retirer",
     detachAccessibility: "Retirer {name} du programme",
+    /** Recette du lot 2 (11/12/2026, B24) : confirmation de « Retirer ». [Interprétation : libellés.] */
+    detachTitle: "Retirer « {name} » du programme ?",
+    detachMessage: "La routine et ses créneaux restent dans le Journal.",
+    detachCancel: "Annuler",
     /** [Interprétation : créneau unique → « le 18 nov., 14 h ».] */
     onDate: "le {date}",
     /** Répétition en tête de ligne, minuscule initiale (« tous les jours, 14 h »). */
@@ -177,11 +181,17 @@ export const programs = {
     outsideOne: "1 créneau est en dehors de la période de ce programme",
     outsideManyJournal: "{count} créneaux sont en dehors de la période du programme",
     outsideOneJournal: "1 créneau est en dehors de la période du programme",
-    /** x9 et x10 (Hermann) : « Les garder dans le calendrier ». [« Garder dans le calendrier » — remplacé.] */
-    outsideKeep: "Les garder dans le calendrier",
-    /** x10 et arbitrage de Hermann du 23/11/2026 (« Les supprimer », dans les deux contextes). [« Supprimer » — remplacé.] */
-    outsideDelete: "Les supprimer",
+    /**
+     * Lot 2 des programmes (D-635 ; D-669 A11, O6) : « Ajuster les dates » / « Annuler ». [x9 et x10 : « Les garder dans le
+     * calendrier » et « Les supprimer » — remplacés : plus de créneaux hors programme pour une routine rattachée.]
+     */
+    outsideAdjust: "Ajuster les dates",
     outsideCancel: "Annuler",
+    /** D-635, B04 : débordement des deux côtés, comptés séparément. [Formulation : interprétation.] */
+    outsideSides: "{before} avant le début, {after} après la fin",
+    /** D-635, B21 : routine sans aucune date dans la période. */
+    noneTitle: "Aucune séance de cette routine ne tombe dans le programme",
+    noneEdit: "Modifier les dates",
   },
   /**
    * Figma « PROG — 13b » (`12848:47353`). Contre-recette du 23/11/2026 (a) : fenêtre de confirmation centrée sur un voile gris,

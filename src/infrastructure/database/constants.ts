@@ -245,7 +245,12 @@ export const DATABASE_NAME = "kodjo.db";
  * `guidance_preferences.announce_distance_approach_enabled` (activée par défaut) — lot 1 Distance / GPS, D-656, RM-284, RM-285, RM-290.
  * Copie contrôlée du fichier avant la migration. 001..048 inchangées.
  */
-export const DATABASE_VERSION = 49;
+/**
+ * **Programmes, lot 1 (version 50, `migration050`, 11/12/2026)** : `programs.end_fixed` (D-673), table `program_calendar_versions`
+ * (calendrier versionné, T1), `routine_occurrences.manual_date_time` (D-674 B2). Arbitrage M-1 du 11/12/2026 : après la chaîne
+ * 046 à 049 des Formats, inchangée ; 001..049 inchangées.
+ */
+export const DATABASE_VERSION = 50;
 export const LOCAL_USER_SINGLETON_KEY = 1;
 /** Même patron que `LOCAL_USER_SINGLETON_KEY` — le Profil reste un agrégat singleton unique (`migration007`, plan §3.2). */
 export const LOCAL_PROFILE_SINGLETON_KEY = 1;

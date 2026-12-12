@@ -50,6 +50,7 @@ import { applyMigration046 } from "./migrations/migration046";
 import { applyMigration047 } from "./migrations/migration047";
 import { applyMigration048 } from "./migrations/migration048";
 import { applyMigration049 } from "./migrations/migration049";
+import { applyMigration050 } from "./migrations/migration050";
 import { backupDatabase } from "./backupDatabase";
 import { repairOrphanRows, SESSION_TREE_TABLES } from "./repairOrphanRows";
 
@@ -116,7 +117,11 @@ export async function migrateDatabase(
   // Lot « Format objet », étape 2 (02/12/2026) : copie contrôlée du fichier de base avant la migration 046 (séances transformées en
   // Formats) ; un échec lève une erreur et aucune migration n'est appliquée (`backupDatabase`). Base en mémoire : sans objet.
   // Lot 1 Distance (07/12/2026) : même copie avant la migration 049 (reconstruction de la table des exercices).
-  if (currentVersion >= 1 && ((currentVersion < 46 && targetVersion >= 46) || (currentVersion < 49 && targetVersion >= 49))) {
+  // Programmes, lot 1 (11/12/2026) : même copie avant la migration 050 (première recette sur une base réelle).
+  if (
+    currentVersion >= 1 &&
+    ((currentVersion < 46 && targetVersion >= 46) || (currentVersion < 49 && targetVersion >= 49) || (currentVersion < 50 && targetVersion >= 50))
+  ) {
     await backupDatabase(database, currentVersion, now);
   }
 
@@ -482,6 +487,13 @@ export async function migrateDatabase(
     if (pending(48)) {
       await applyMigration049(transaction);
       version = 49;
+    }
+
+    // Programmes, lot 1 (11/12/2026) : calendrier versionné, fin fixe (D-673), marque de placement à la main (D-674 B2).
+    // Arbitrage M-1 : après la chaîne 046 à 049 des Formats. Un échec laisse `user_version` à 49.
+    if (pending(49)) {
+      await applyMigration050(transaction);
+      version = 50;
     }
 
     if (version !== targetVersion) {

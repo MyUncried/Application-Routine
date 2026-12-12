@@ -77,3 +77,5 @@ Le bouton est flottant : l'utilisateur peut le déplacer.
 - **Toucher simple** : il déclenche l'action.
 
 [Comportement détaillé (rangement contre un bord, mémoire de la position) retenu par Claude le 22/11/2026, à partir de la demande de Hermann : « Le bouton est flottant, donc par définition on peut le déplacer ».]
+
+**D-634 (10/12/2026)** : sur tout écran, le contenu qui défile garde une marge basse égale à la hauteur du bouton flottant plus l'espacement standard (position par défaut), et une marge haute équivalente sous l'en-tête et ses boutons, pour que le dernier et le premier élément ne restent jamais sous un bouton d'action. Voir le [registre](Specifications-fonctionnelles/07%20%E2%80%93%20Registre%20des%20d%C3%A9cisions%20de%20conception.md).

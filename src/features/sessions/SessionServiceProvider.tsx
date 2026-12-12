@@ -23,6 +23,7 @@ import { PlanningServiceContext } from "@/features/planning/PlanningServiceConte
 import { ProgramService } from "@/features/programs/ProgramService";
 import { ProgramServiceContext } from "@/features/programs/ProgramServiceContext";
 import { SqliteProgramRepository } from "@/infrastructure/database/repositories/SqliteProgramRepository";
+import { sqliteProgramTransaction } from "@/infrastructure/database/repositories/sqliteProgramTransaction";
 import { SqliteExecutionFeedbackRepository } from "@/infrastructure/database/repositories/SqliteExecutionFeedbackRepository";
 import { ReminderScheduler } from "@/features/planning/ReminderScheduler";
 import { expoLocalNotifications } from "@/infrastructure/notifications/ExpoLocalNotifications";
@@ -196,6 +197,8 @@ function SessionServiceInitializer({
         // D-578 à D-581 : finalisation de l'Exécution (ressenti, commentaire, douleur après), même connexion.
         feedback: new SqliteExecutionFeedbackRepository(new ExpoDatabase(nativeDatabase)),
         planning: planningService,
+        // Lot 1 des programmes (T3) : édition du programme en une seule transaction.
+        transaction: sqliteProgramTransaction(new ExpoDatabase(nativeDatabase)),
         newId: () => Crypto.randomUUID(),
         now: () => new Date(),
       }),

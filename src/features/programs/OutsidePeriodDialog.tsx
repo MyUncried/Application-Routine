@@ -4,13 +4,14 @@ import { strings } from "@/shared/i18n";
 import { colors, type } from "@/shared/ui/tokens";
 
 /**
- * D-566 (23/11/2026, recette du Programme) — routine qui déborde de la période du programme, au rattachement ou à sa modification
- * depuis le Journal : « N créneaux sont en dehors de la période du programme. »
- * - « Garder dans le calendrier » (par défaut) : la routine n'est pas coupée, ces créneaux restent hors programme ;
- * - « Supprimer » : les créneaux à venir hors période sont supprimés ;
- * - « Annuler » : rien n'est enregistré.
- * Confirmation commune des programmes (`DecisionDialog` empilée, comme la suppression d'un programme) : action principale rouge
- * (Supprimer), action secondaire (Garder), Annuler. [Interprétation : ordre des actions imposé par la variante empilée.]
+ * Lot 2 des programmes (D-635, bornage strict ; D-669 A11, O6) — routine qui déborde de la période du programme, au rattachement
+ * ou à sa modification depuis le Journal : « N créneaux sont en dehors de la période du programme », puis deux choix :
+ * - « Ajuster les dates » : bornes ramenées à la période, créneaux à venir hors période retirés (B02 à B05) ;
+ * - « Annuler » : aucune modification (B08).
+ * Débordement des deux côtés : les deux nombres sont donnés séparément (B04). Confirmation commune des programmes
+ * (`DecisionDialog`) : action principale rouge, « Annuler ».
+ * [D-566 / D-587 : « Les garder dans le calendrier », « Les supprimer », « Annuler » — remplacés : une routine rattachée n'a plus
+ * de créneaux à venir hors programme.]
  */
 const t = strings.programs.attach;
 
@@ -25,42 +26,76 @@ export function outsidePeriodMessage(count: number, context: OutsidePeriodContex
   return count === 1 ? (journal ? t.outsideOneJournal : t.outsideOne) : fillTemplate(journal ? t.outsideManyJournal : t.outsideMany, { count: String(count) });
 }
 
+/** B04 : « 2 avant le début, 3 après la fin » quand la routine déborde des deux côtés ; sinon rien. */
+export function outsideSidesMessage(before: number, after: number): string {
+  return before > 0 && after > 0 ? fillTemplate(t.outsideSides, { before: String(before), after: String(after) }) : "";
+}
+
 export function OutsidePeriodDialog({
   count,
+  before = 0,
+  after = 0,
   context = "ATTACH",
-  onKeep,
-  onDelete,
+  onAdjust,
   onCancel,
   title,
   testIDPrefix,
 }: {
   /**
    * Lot 6, 23/11/2026 (y2 — Hermann : « changer la première fenêtre de dialogue : titre : Modifier la routine ; Texte primaire :
-   * "X créneaux..." inchangé ; puis les trois boutons ») : titre donné, la question passe en texte. Absent : la question est le titre.
+   * "X créneaux..." inchangé ; puis les […] boutons ») : titre donné, la question passe en texte. Absent : la question est le titre.
    */
   readonly title?: string;
   readonly count: number;
+  /** B04 : créneaux à venir avant le début et après la fin. */
+  readonly before?: number;
+  readonly after?: number;
   readonly context?: OutsidePeriodContext;
-  readonly onKeep: () => void;
-  readonly onDelete: () => void;
+  readonly onAdjust: () => void;
   readonly onCancel: () => void;
   readonly testIDPrefix: string;
 }) {
+  const question = outsidePeriodMessage(count, context);
+  const sides = outsideSidesMessage(before, after);
+  const message = title === undefined ? sides : sides === "" ? question : `${question}\n${sides}`;
   return (
     <DecisionDialog
-      stacked
-      title={title ?? outsidePeriodMessage(count, context)}
+      title={title ?? question}
       titleStyle={{ ...type.modalTitle, color: colors.dialogTitleText, textAlign: "center" }}
-      message={title === undefined ? "" : outsidePeriodMessage(count, context)}
+      message={message}
       messageStyle={{ ...type.dialogMessage, color: colors.dialogMessageText, textAlign: "center" }}
       cancelLabel={t.outsideCancel}
       cancelLabelStyle={{ ...type.dialogNeutralActionLabel, color: colors.dialogNeutralActionText }}
-      confirmLabel={t.outsideDelete}
+      confirmLabel={t.outsideAdjust}
       confirmLabelStyle={type.dialogDestructiveActionLabel}
       confirmBordered={false}
-      secondaryAction={{ label: t.outsideKeep, onPress: onKeep }}
       onCancel={onCancel}
-      onConfirm={onDelete}
+      onConfirm={onAdjust}
+      testIDPrefix={testIDPrefix}
+    />
+  );
+}
+
+/**
+ * D-635, B21 (Hermann, 10/12/2026 : « ne peut-on pas dans le même mouvement demander et faire modifier les dates, puis
+ * accepter ? ») : routine dont aucune date ne tombe dans la période. « Modifier les dates » ouvre sa planification, dates bornées
+ * par le programme ; l'enregistrement la rattache. « Annuler » : rien n'est rattaché.
+ */
+export function NoSessionInPeriodDialog({ onEdit, onCancel, testIDPrefix }: { readonly onEdit: () => void; readonly onCancel: () => void; readonly testIDPrefix: string }) {
+  return (
+    <DecisionDialog
+      title={t.noneTitle}
+      titleStyle={{ ...type.modalTitle, color: colors.dialogTitleText, textAlign: "center" }}
+      message=""
+      messageStyle={{ ...type.dialogMessage, color: colors.dialogMessageText, textAlign: "center" }}
+      cancelLabel={t.outsideCancel}
+      cancelLabelStyle={{ ...type.dialogNeutralActionLabel, color: colors.dialogNeutralActionText }}
+      confirmLabel={t.noneEdit}
+      confirmLabelStyle={type.dialogDestructiveActionLabel}
+      confirmBordered={false}
+      confirmTone="primary"
+      onCancel={onCancel}
+      onConfirm={onEdit}
       testIDPrefix={testIDPrefix}
     />
   );

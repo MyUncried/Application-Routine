@@ -5,9 +5,11 @@ import type { LocalDate, Routine } from "@/domain/planning/Routine";
  * demande, la route `formSheet` la lit, puis rend le choix par le rappel. Rien n'est persisté ici.
  * - `consent` : feuille de consentement au suivi de la douleur (Figma « PROG — 13b », D-551) ;
  * - `attach` : « Rattacher une routine existante » (D-549) ; recette du 23/11/2026 (p4-rattacher, p4-croix) : plusieurs routines,
- *   rendues à la modale sans écriture (la coche les enregistre), avec le choix fait pour leurs créneaux hors période (D-566).
+ *   rendues à la modale sans écriture (la coche les enregistre). Lot 2 (D-635) : une routine rendue a reçu « Ajuster les dates »
+ *   (ou n'avait rien hors période) pour la période `period` ; la coche ne la confirme de nouveau que si la période a changé
+ *   depuis. [D-566 `removeOutside` (« Les garder dans le calendrier » / « Les supprimer ») — remplacé.]
  */
-export type AttachedRoutine = { readonly routine: Routine; readonly removeOutside: boolean };
+export type AttachedRoutine = { readonly routine: Routine; readonly period: { readonly start: LocalDate; readonly end: LocalDate } };
 
 export type ProgramSheetRequest =
   | { readonly kind: "consent"; readonly onAllow: () => void; readonly onCancel: () => void }
@@ -34,4 +36,28 @@ export function pendingProgramSheet<K extends ProgramSheetRequest["kind"]>(kind:
 
 export function releaseProgramSheet(): void {
   pending = null;
+}
+
+/**
+ * Lot 2 (D-635, B21) : « Modifier les dates » d'une routine sans séance dans la période — la planification de la routine s'ouvre
+ * avec ses dates bornées par `period` ; `onSaved` la rattache (dans la modale) après l'enregistrement. Même patron que ci-dessus.
+ */
+export type BoundedRoutineEdit = {
+  readonly routineId: string;
+  readonly period: { readonly start: LocalDate; readonly end: LocalDate };
+  readonly onSaved: () => void;
+};
+
+let boundedEdit: BoundedRoutineEdit | null = null;
+
+export function requestBoundedRoutineEdit(request: BoundedRoutineEdit): void {
+  boundedEdit = request;
+}
+
+export function pendingBoundedRoutineEdit(routineId: string | undefined): BoundedRoutineEdit | null {
+  return boundedEdit !== null && boundedEdit.routineId === routineId ? boundedEdit : null;
+}
+
+export function releaseBoundedRoutineEdit(routineId: string): void {
+  if (boundedEdit !== null && boundedEdit.routineId === routineId) boundedEdit = null;
 }

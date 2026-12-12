@@ -144,6 +144,48 @@ function withinProgramDates(stored: Routine, removed: ReadonlySet<string>, start
   return shortened;
 }
 
+/** Période d'un programme (bornes incluses). */
+export type ProgramPeriodBounds = { readonly start: LocalDate; readonly end: LocalDate };
+
+/** Dernier jour de la répétition (« jusqu'au » ou « pendant N ») ; occurrence unique : sa date. */
+function routineLastDay(routine: Routine): LocalDate {
+  const repetition = routine.repetition;
+  if (repetition === null) return routine.startDate;
+  return repetition.end.kind === "UNTIL" ? repetition.end.date : endDateForCount(repetition.unit, routine.startDate, repetition.end.count);
+}
+
+/**
+ * Lot 2 des programmes (D-635, bornes liées ; B09, B12, B19) : une borne de la routine égale à celle du programme avant la
+ * modification en dépend et la suit quand la période s'étend ; une date propre ne bouge pas. Fin retardée : « jusqu'au » la
+ * nouvelle fin. Début avancé : la routine commence au plus tôt au nouveau début, jamais avant aujourd'hui (aucune occurrence
+ * passée n'est créée), sur le premier jour qui laisse ses occurrences existantes identiques (rythme « toutes les N » conservé) ;
+ * « pendant N » devient « jusqu'au » sa dernière date. Un rétrécissement relève de `withinProgramDates` (« Ajuster les dates »).
+ */
+function followedProgramPeriod(stored: Routine, before: ProgramPeriodBounds, after: ProgramPeriodBounds, today: LocalDate, isStarted: IsOccurrenceStarted): Routine {
+  const repetition = stored.repetition;
+  if (repetition === null) return stored;
+  const lastDay = routineLastDay(stored);
+  let routine: Routine = stored;
+  if (lastDay === before.end && after.end > before.end) routine = { ...routine, repetition: { ...repetition, end: { kind: "UNTIL", date: after.end } } };
+  const earliest = after.start > today ? after.start : today;
+  if (stored.startDate !== before.start || earliest >= stored.startDate) return routine;
+  const current = routine.repetition ?? repetition;
+  const end = routineLastDay(routine);
+  const originDay = (occurrence: Occurrence) => occurrence.key.slice(0, 10);
+  const existing = (candidate: Routine) =>
+    JSON.stringify(
+      routineOccurrences(candidate, isStarted)
+        .filter((occurrence) => occurrence.added !== true && originDay(occurrence) >= stored.startDate)
+        .map((occurrence) => [occurrence.key, occurrence.date, occurrence.time, occurrence.sessions]),
+    );
+  const reference = existing(routine);
+  for (let day = earliest; day < stored.startDate; day = addDays(day, 1)) {
+    const moved: Routine = { ...routine, startDate: day, repetition: { ...current, end: { kind: "UNTIL", date: end } } };
+    if (existing(moved) === reference) return moved;
+  }
+  return routine;
+}
+
 export class PlanningService {
   /**
    * Instantanés d'Exécution déjà lus (recette du 23/11/2026) : un instantané ne change jamais ; il n'est lu qu'une fois, au lieu
@@ -152,6 +194,15 @@ export class PlanningService {
   private readonly snapshotCache = new Map<string, SessionSnapshot | null>();
 
   constructor(private readonly deps: PlanningServiceDeps) {}
+
+  /**
+   * Lot 1 des programmes (T3) : même service, écrivant par le dépôt d'une transaction d'édition du programme. Sans rappels : ils
+   * sont rafraîchis après la validation, hors transaction.
+   */
+  withRepository(repository: RoutineRepository): PlanningService {
+    const { reminders: _reminders, ...deps } = this.deps;
+    return new PlanningService({ ...deps, repository });
+  }
 
   /** Fenêtre glissante des rappels : après toute écriture et à l'ouverture de l'application (chapitre 12). */
   refreshReminders(): Promise<void> {
@@ -239,6 +290,8 @@ export class PlanningService {
         startedAt: at ?? null,
         // D-554 : un créneau ajouté le reste une fois figé.
         ...(current?.added === true ? { added: true } : {}),
+        // D-674 B2 : la marque de placement à la main est conservée.
+        ...(current?.manualDateTime === true ? { manualDateTime: true } : {}),
       });
       changed = true;
     }
@@ -279,7 +332,13 @@ export class PlanningService {
         const other = change.sessions[rank]!;
         return other.sessionId === session.sessionId && other.entryId === session.entryId && other.origin === session.origin && other.active === session.active;
       });
-    const moved = added || change.date !== originDate || change.time !== routine.time;
+    // D-674 B2 (Hermann, 11/12/2026 ; lot 1 des programmes) : date ou heure changée à la main par rapport à l'occurrence présentée,
+    // retour aux valeurs prévues compris — marque conservée ensuite. Sans changement de date ni d'heure, le groupe suit la routine
+    // (date présentée éventuellement décalée par un repos inséré). [Avant : enregistrées dès qu'elles différaient du jour d'origine
+    // et de l'heure de la routine.]
+    const saved = (routine.overrides ?? []).find((item) => item.key === occurrenceKey);
+    const manual = added || saved?.manualDateTime === true || change.date !== occurrence.date || change.time !== occurrence.time;
+    const moved = manual && (added || change.date !== originDate || change.time !== routine.time);
     const next: OccurrenceOverride = {
       key: occurrenceKey,
       index: occurrence.index,
@@ -290,9 +349,10 @@ export class PlanningService {
       reminderMinutes: reminder !== routine.reminderMinutes ? reminder : null,
       startedAt: null,
       ...(added ? { added: true } : {}),
+      ...(manual && !added ? { manualDateTime: true } : {}),
     };
     const others = (routine.overrides ?? []).filter((item) => item.key !== occurrenceKey);
-    const empty = !added && next.date === null && next.sessions === null && !next.reminderOverridden;
+    const empty = !added && next.date === null && next.sessions === null && !next.reminderOverridden && next.manualDateTime !== true;
     await this.deps.repository.save({ ...routine, overrides: empty ? others : [...others, next] });
     return this.written({ status: "SAVED" } as const);
   }
@@ -477,7 +537,7 @@ export class PlanningService {
     routines: readonly Routine[],
     start: LocalDate,
     end: LocalDate,
-  ): Promise<ReadonlyMap<string, { readonly inside: number; readonly outside: number; readonly unstartedInside: number }>> {
+  ): Promise<ReadonlyMap<string, { readonly inside: number; readonly outside: number; readonly before: number; readonly unstartedInside: number }>> {
     const isStarted = await this.startedTest();
     const within = (date: LocalDate) => date >= start && date <= end;
     return new Map(
@@ -486,7 +546,9 @@ export class PlanningService {
         const inside = upcoming.filter((occurrence) => within(occurrence.date)).length;
         // D-564 : créneaux non commencés de la période, passés compris (règle du Journal appliquée à la période).
         const unstartedInside = routineOccurrences(routine, isStarted).filter((occurrence) => !occurrence.started && within(occurrence.date)).length;
-        return [routine.id, { inside, outside: upcoming.length - inside, unstartedInside }] as const;
+        // Lot 2 (D-635, B04) : créneaux à venir avant le début, comptés à part de ceux d’après la fin.
+        const before = upcoming.filter((occurrence) => occurrence.date < start).length;
+        return [routine.id, { inside, outside: upcoming.length - inside, before, unstartedInside }] as const;
       }),
     );
   }
@@ -510,6 +572,13 @@ export class PlanningService {
    * D-566 : créneaux à venir hors de [`start`, `end`] d'une routine modifiée depuis le Journal, avant enregistrement (`draft`) ;
    * sans brouillon, la routine enregistrée.
    */
+  /** Lot 2 (D-635 ; B04, B21) : créneaux à venir du brouillon dans [`start`, `end`], hors de la période et avant son début. */
+  async draftPeriodCounts(routineId: string, start: LocalDate, end: LocalDate, draft: RoutineDraft): Promise<{ readonly inside: number; readonly outside: number; readonly before: number }> {
+    const stored = await this.deps.repository.get(routineId);
+    if (stored === null) return { inside: 0, outside: 0, before: 0 };
+    return (await this.periodSlotCountsFor([withDraft(stored, draft)], start, end)).get(routineId) ?? { inside: 0, outside: 0, before: 0 };
+  }
+
   async outsidePeriodSlotCount(routineId: string, start: LocalDate, end: LocalDate, draft?: RoutineDraft): Promise<number> {
     const stored = await this.deps.repository.get(routineId);
     if (stored === null) return 0;
@@ -556,6 +625,26 @@ export class PlanningService {
     const traces = traceKeys(routine, isStarted, (occurrence) => occurrence.date < start || occurrence.date > end);
     await this.deps.repository.save({ ...routine, exclusions: [...new Set([...routine.exclusions, ...remaining, ...traces])], updatedAt: this.deps.now().toISOString() });
     return this.written(removed.length);
+  }
+
+  /**
+   * Lot 2 des programmes (D-635, bornes liées) : routines telles qu'elles seront après le changement de période de leur programme
+   * (`followedProgramPeriod`), sans écriture — base des décomptes de la confirmation.
+   */
+  async followedRoutines(routines: readonly Routine[], before: ProgramPeriodBounds, after: ProgramPeriodBounds): Promise<readonly Routine[]> {
+    if (before.start === after.start && before.end === after.end) return routines;
+    const isStarted = await this.startedTest();
+    const today = formatLocalDate(this.deps.now());
+    return routines.map((routine) => followedProgramPeriod(routine, before, after, today, isStarted));
+  }
+
+  /** Lot 2 (D-635) : bornes liées de la routine suivies (période étendue) ; rien n'est écrit si elle ne change pas. */
+  async followProgramPeriod(routineId: string, before: ProgramPeriodBounds, after: ProgramPeriodBounds): Promise<void> {
+    const stored = await this.deps.repository.get(routineId);
+    if (stored === null) return;
+    const [next] = await this.followedRoutines([stored], before, after);
+    if (next === undefined || next === stored) return;
+    await this.deps.repository.save({ ...next, updatedAt: this.deps.now().toISOString() });
   }
 
   /**
@@ -651,7 +740,7 @@ export class PlanningService {
 
   private newRoutine(draft: RoutineDraft, id: string): Routine {
     const at = this.deps.now().toISOString();
-    return {
+    const routine: Routine = {
       id,
       name: draft.name.trim(),
       ...(draft.nameGenerated === true ? { nameGenerated: true } : {}),
@@ -666,6 +755,24 @@ export class PlanningService {
       createdAt: at,
       updatedAt: at,
     };
+    if (routine.programId === undefined) return routine;
+    // D-674 B3 (Hermann, 11/12/2026) : la première séance d'une routine créée avec un programme — depuis le programme ou depuis
+    // l'Agenda (arbitrage B-2 du lot 1 : « Oui, même règle ») — est placée à la main : elle reste au jour choisi, même un jour de
+    // repos ; les suivantes sont générées (règle A).
+    const first = routineOccurrences(routine)[0];
+    if (first === undefined) return routine;
+    const mark: OccurrenceOverride = {
+      key: first.key,
+      index: first.index,
+      date: null,
+      time: null,
+      sessions: null,
+      reminderOverridden: false,
+      reminderMinutes: null,
+      startedAt: null,
+      manualDateTime: true,
+    };
+    return { ...routine, overrides: [mark] };
   }
 
   async createRoutine(draft: RoutineDraft): Promise<SaveRoutineResult> {
@@ -792,7 +899,8 @@ export class PlanningService {
       saved !== undefined
         ? { ...saved, sessions: followsRoutine ? null : sessions }
         : { key: occurrence.key, index: occurrence.index, date: null, time: null, sessions: followsRoutine ? null : sessions, reminderOverridden: false, reminderMinutes: null, startedAt: null };
-    const empty = next.sessions === null && next.date === null && next.time === null && !next.reminderOverridden && next.startedAt === null && next.added !== true;
+    const empty =
+      next.sessions === null && next.date === null && next.time === null && !next.reminderOverridden && next.startedAt === null && next.added !== true && next.manualDateTime !== true;
     const others = (routine.overrides ?? []).filter((item) => item.key !== occurrence.key);
     await this.deps.repository.save({ ...routine, overrides: empty ? others : [...others, next], updatedAt: this.deps.now().toISOString() });
   }
