@@ -167,6 +167,7 @@ Détails dans la spec du lot. Aucun document normatif modifié sur cette branche
 - Tests : programmes et textes 235 réussis ; typage et lint sans erreur.
 - iPhone : rendu du ᵉ en exposant ; trois boutons sur une ligne, lisibles, sans troncature.
 - Correction suivante (« Personnalisé est sélectionné aussi ») : seule l'option en cours en bleu, autres en noir, indisponible en gris. Tests programmes : 157 réussis ; typage et lint sans erreur. iPhone : une seule option bleue dans chaque mode.
+- Correction suivante : « Début de période » et « Fin de période » sur deux lignes, centrés. Tests programmes et textes : 235 réussis ; typage et lint sans erreur. iPhone : deux lignes dans la hauteur du bouton (44), sans troncature.
 
 ## Commit final et état Git
 

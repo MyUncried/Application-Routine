@@ -200,9 +200,10 @@ export const programs = {
     /** Récurrence en semaines (recette du 12/12/2026, Hermann : « Tous devient Toutes lorsqu'on passe en semaine »). */
     everyWeeks: "Toutes les ",
     /** Récurrence (D-690 mis à jour, Figma PROG 13d « Segmenté — Rythme des repos », « Roulette — Toutes les N périodes »). */
-    periodStart: "Début de période",
+    /** Recette du 12/12/2026 (Hermann : « Écrire Début de période et Fin de période sur deux lignes »). */
+    periodStart: "Début\nde période",
     custom: "Personnalisé",
-    periodEnd: "Fin de période",
+    periodEnd: "Fin\nde période",
     atPeriodEnd: "En fin de période",
     atPeriodStart: "En début de période",
     /** Recette du 12/12/2026 (Hermann : « en début/fin de Nè période », è en exposant). [« , toutes les {count} périodes » — remplacé.] */

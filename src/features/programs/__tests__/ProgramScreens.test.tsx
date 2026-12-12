@@ -932,6 +932,9 @@ describe("D-690 — sélecteur de structure du programme", () => {
     // Une seule option en bleu : l'option en cours.
     const color = (value: string) => (StyleSheet.flatten(screen.getByTestId(`program-structure-rhythm-${value}-label`).props.style) as { color: string }).color;
     expect(color("period_end")).toBe(colors.primary);
+    // Deux lignes (recette du 12/12/2026).
+    expect(textOf(screen.getByTestId("program-structure-rhythm-period_start-label"))).toBe("Début\nde période");
+    expect(textOf(screen.getByTestId("program-structure-rhythm-period_end-label"))).toBe("Fin\nde période");
     expect(color("custom")).not.toBe(colors.primary);
     expect(color("period_start")).not.toBe(colors.primary);
     expect(screen.UNSAFE_root.findAll((node) => node.props.testID === "program-structure-rhythm-segmented")).toHaveLength(0);

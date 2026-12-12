@@ -336,7 +336,7 @@ export function ProgramStructureCard({ open, onDismiss, setting, start, end, end
                       {/* Recette du 12/12/2026 (Hermann : « Lorsque Début de période ou Fin de période est sélectionné, Personnalisé est
                           sélectionné aussi. Il ne faut pas. ») : seule l'option en cours est bleue ; les autres en noir, une option
                           indisponible en gris. [Option en cours grise, autres bleues — remplacé.] */}
-                      <Text style={[styles.valueText, option.value === rhythm ? null : option.available ? styles.rhythmOther : styles.unavailable]} testID={`program-structure-rhythm-${option.value.toLowerCase()}-label`}>
+                      <Text style={[styles.valueText, styles.rhythmLabel, option.value === rhythm ? null : option.available ? styles.rhythmOther : styles.unavailable]} testID={`program-structure-rhythm-${option.value.toLowerCase()}-label`}>
                         {option.label}
                       </Text>
                     </Pressable>
@@ -481,6 +481,7 @@ const styles = StyleSheet.create({
   center: { flex: 1, alignItems: "center", justifyContent: "center" },
   rhythmButtons: { flexDirection: "row", justifyContent: "space-evenly" },
   rhythmOther: { color: colors.textPrimary },
+  rhythmLabel: { textAlign: "center" },
   wheelZone: { height: WHEEL_HEIGHT },
   calendar: { flex: 1, alignItems: "center" },
   // Recette du 12/12/2026 (Hermann : « tu peux centrer horizontalement les deux contrôles segmentés »).
