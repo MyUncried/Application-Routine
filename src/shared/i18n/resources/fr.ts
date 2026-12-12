@@ -703,7 +703,12 @@ export const fr = {
         recoveryAfterPair: "Récupération après le tour",
         // Décision de Hermann du 07/12/2026 (« C'est une récupération entre les blocs ») : dernière ligne du cadre des paramètres de
         // tout format — Récupération entre les blocs, jouée une fois après le bloc entier.
-        blockRecovery: "Récupération",
+        // Hermann, 11/12/2026 (D-634 (2)) : « Récupération après l’exercice » pour tous les formats. [« Récupération » — remplacé.]
+        blockRecovery: "Récupération après l’exercice",
+        // Hermann, 10/12/2026 (Tabata, 30/30, HIIT dépliés, Figma 13703:24378, 13706:24547, 13705:24401 — D-674) : libellés du format
+        // déplié en place.
+        pauseBetweenMovements: "Pause entre les mouvements",
+        recoveryAfterExercise: "Récupération après l’exercice",
         // Complément du 5 novembre 2026 (§16) : ligne Charge d’un mouvement seul, sous Durée totale.
         load: "Charge",
         rest: "Repos",
@@ -759,6 +764,8 @@ export const fr = {
         // rendue à part. [« rép », « +kg) », « −kg) » (recette du 05/11/2026, n-charge-switch) — remplacés le 08/11/2026.]
         repetitionsUnitShort: "rép.",
         durationUnitShort: "durée",
+        // Recette du 11/12/2026 (Hermann, r1112-mode-distance : « l’unité (rép.) sous le nom n’est pas modifiée ») : Mode Distance.
+        distanceUnitShort: "distance",
         // Formats — saisie par la modale des paramètres d’exécution (décision de Hermann du 16/11/2026, CE-FMT-02 §8) : ligne sous le
         // nom — « Paramètres à compléter » (texte de la Composition, sans point), ou l’unité suivie de « · bilatéral ».
         parametersToComplete: "Paramètres à compléter",

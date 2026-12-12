@@ -20,6 +20,7 @@ import {
   exerciseOfMovement,
   FREE_EXERCISE_RECOVERY_SECONDS,
   handFreeExerciseToComposition,
+  handFreeExercisesToComposition,
   takeMovementHandedToFreeExercise,
 } from "@/features/sessions/movementExercises";
 import { DOMAIN_DEFAULTS, GPS_NOTICE_DURATION_MS, profileDefaultsOf } from "@/features/sessions/useMovementExerciseIntake";
@@ -38,7 +39,8 @@ import { FadePressable, FadeText, FadeView } from "@/shared/ui/Fade";
  * que la modale « Créer un exercice » (D-605, comme un format).
  *
  * - Choix du mouvement : coque du format (zone colorée grise, titre centré « Exercice libre », accroche), recherche, Filtrer, Trier
- *   (inactif, comme au catalogue des formats), Replier / déplier les piles, catalogue des mouvements ; un seul mouvement ; ✓ inactif
+ *   (inactif, comme au catalogue des formats), Replier / déplier les piles, catalogue des mouvements ; un seul mouvement [plusieurs
+ *   mouvements, tous posés ensemble — remplacé le 11/12/2026, recette de Hermann] ; ✓ inactif
  *   tant qu'aucun mouvement n'est choisi. Pas de « + Créer un mouvement » : un nom inexistant validé (touche Entrée du clavier) ouvre la
  *   fiche de création avec ce nom, comportement actuel de la création ; le mouvement enregistré revient ici et ouvre la page.
  * - Page : la feuille « Paramètres d'exécution » de l'exercice libre (`freeFormat`), rendue dans l'écran (`presentation="page"`) :
@@ -96,7 +98,22 @@ export function FreeExerciseScreen({ onClose, onDone }: { readonly onClose: () =
   const [filterLabels, setFilterLabels] = useState<readonly string[]>([]);
   const [collapsedPiles, setCollapsedPiles] = useState<ReadonlySet<string>>(new Set());
   const [pilesCollapsed, setPilesCollapsed] = useState(false);
-  const [chosen, setChosen] = useState<MovementCatalogueEntry | null>(null);
+  /**
+   * Recette du 11/12/2026 (Hermann : « Il faut pouvoir apposer plusieurs cartes d'exercice en une fois sur une séance, donc sélectionner
+   * plusieurs exercices de la page du catalogue, et que toutes les cartes soient posées sur la séance. ») : mouvements choisis, dans
+   * l'ordre des touchers (comme la zone figée du catalogue d'un format, D-572). [Un seul mouvement (`chosen`) — remplacé le 11/12/2026.]
+   */
+  const [chosen, setChosen] = useState<readonly MovementCatalogueEntry[]>([]);
+  const chosenIds = useMemo(() => new Set(chosen.map((entry) => entry.movement.id)), [chosen]);
+  const toggleChosen = useCallback(
+    (entry: MovementCatalogueEntry) =>
+      setChosen((current) =>
+        current.some((candidate) => candidate.movement.id === entry.movement.id)
+          ? current.filter((candidate) => candidate.movement.id !== entry.movement.id)
+          : [...current, entry],
+      ),
+    [],
+  );
   const [page, setPage] = useState<{ readonly movement: Movement; readonly levelRank: number | null; readonly id: number } | null>(null);
   const pageCount = useRef(0);
   const recoveryRef = useRef(FREE_EXERCISE_RECOVERY_SECONDS);
@@ -107,10 +124,10 @@ export function FreeExerciseScreen({ onClose, onDone }: { readonly onClose: () =
   // (D-572, `FormatModelScreen`) : le mouvement choisi est figé sous la recherche, en état sélectionné, sans recherche ni filtre ;
   // la liste dessous ne le montre plus ; le toucher le désélectionne (il revient dans la liste).
   const pinnedEntries = useMemo(
-    () => (chosen === null ? [] : [entries.find((entry) => entry.movement.id === chosen.movement.id) ?? chosen]),
+    () => chosen.map((picked) => entries.find((entry) => entry.movement.id === picked.movement.id) ?? picked),
     [chosen, entries],
   );
-  const listedItems = useMemo(() => (chosen === null ? items : withoutPinned(items, new Set([chosen.movement.id]))), [chosen, items]);
+  const listedItems = useMemo(() => (chosen.length === 0 ? items : withoutPinned(items, chosenIds)), [chosen.length, chosenIds, items]);
   const windowHeight = useWindowDimensions().height;
   // Recette iPhone du 27/11/2026 (matin) : réserve de la zone d'action « Ajouter ce mouvement » en fin de liste.
   const actionZone = usePrimaryActionZone();
@@ -130,17 +147,29 @@ export function FreeExerciseScreen({ onClose, onDone }: { readonly onClose: () =
   // est remis à la Composition, qui pose l'exercice libre en bas, déjà déplié ; les modales de création se retirent. Remarque m : aucune
   // Récupération par défaut (trait, non bloquant). [Page « Exercice libre » de réglage avant la pose (`setPage`, Récupération 30″) —
   // remplacée le 04/12/2026.]
+  // Recette du 11/12/2026 : tous les mouvements choisis sont remis ensemble, dans l'ordre de la sélection.
   const openPage = useCallback(
-    (movement: Movement, _levelRank: number | null) => {
+    (movements: readonly Movement[]) => {
       Keyboard.dismiss();
-      handFreeExerciseToComposition({
-        movement,
-        parameters: exerciseOfMovement(movement, "free-page", defaults, true).executionParameters,
-        recoverySeconds: null,
-      });
+      handFreeExercisesToComposition(
+        movements.map((movement) => ({
+          movement,
+          parameters: exerciseOfMovement(movement, "free-page", defaults, true).executionParameters,
+          recoverySeconds: null,
+        })),
+      );
       onDone();
     },
     [defaults, onDone],
+  );
+  // Entrée sur un mouvement trouvé, ou mouvement créé : il rejoint la sélection, puis tous sont posés.
+  const poseWith = useCallback(
+    (target: MovementCatalogueEntry) => {
+      const all = chosenIds.has(target.movement.id) ? chosen : [...chosen, target];
+      setChosen(all);
+      openPage(all.map((entry) => entry.movement));
+    },
+    [chosen, chosenIds, openPage],
   );
 
   // Mouvement créé par la fiche de création (nom inexistant validé) : la page s'ouvre avec lui.
@@ -149,10 +178,10 @@ export function FreeExerciseScreen({ onClose, onDone }: { readonly onClose: () =
       const created = takeMovementHandedToFreeExercise();
       if (created === null) return;
       // Recette du 26/11/2026 (après-midi) : le mouvement créé est aussi le mouvement choisi — « Changer » le retrouve figé.
-      setChosen({ movement: created, level: null, exerciseCount: 0, archived: false });
+      // Recette du 11/12/2026 : il est posé avec les mouvements déjà choisis.
       setCatalogueVersion((version) => version + 1);
-      openPage(created, null);
-    }, [openPage]),
+      poseWith({ movement: created, level: null, exerciseCount: 0, archived: false });
+    }, [poseWith]),
   );
 
   // « Un nom inexistant validé crée le mouvement » : la touche Entrée sur un nom absent du catalogue ouvre la fiche de création avec
@@ -175,8 +204,7 @@ export function FreeExerciseScreen({ onClose, onDone }: { readonly onClose: () =
     const found = shown.filter((entry) => matched.has(entry.movement.id));
     const target = same ?? (found.length === 1 ? found[0]! : undefined);
     if (target !== undefined) {
-      setChosen(target);
-      openPage(target.movement, target.level?.rank ?? null);
+      poseWith(target);
       return;
     }
     router.push({ pathname: "/movement", params: { context: MOVEMENT_FREE_EXERCISE_CONTEXT, name } });
@@ -237,23 +265,16 @@ export function FreeExerciseScreen({ onClose, onDone }: { readonly onClose: () =
   // l'exercice libre. ») : pendant une recherche, toucher un résultat le choisit et ouvre la page — même effet que « Ajouter ce
   // mouvement » après un choix sans recherche. Sans recherche, le toucher choisit (ou retire) seulement, inchangé.
   // [Pendant une recherche, le toucher choisissait seulement (carte figée, catalogue resté ouvert) — remplacé le 01/12/2026.]
-  const searching = query.trim().length > 0;
+  // Recette du 11/12/2026 (sélection multiple) : pendant une recherche aussi, toucher un résultat l'ajoute à la sélection (carte figée)
+  // sans poser, pour pouvoir en choisir d'autres. [Toucher pendant une recherche posait aussitôt le mouvement — remplacé le 11/12/2026.]
   const card = (entry: MovementCatalogueEntry, onPress?: () => void) => (
     <SelectedMovementCard
       key={entry.movement.id}
       movement={entry.movement}
       levelRank={entry.level?.rank ?? null}
-      selected={chosen?.movement.id === entry.movement.id}
-      // Un seul mouvement : toucher une carte la choisit (et retire le choix précédent) ; la toucher de nouveau la retire.
-      onPress={
-        onPress ??
-        (searching
-          ? () => {
-              setChosen(entry);
-              openPage(entry.movement, entry.level?.rank ?? null);
-            }
-          : () => setChosen((current) => (current?.movement.id === entry.movement.id ? null : entry)))
-      }
+      selected={chosenIds.has(entry.movement.id)}
+      // Plusieurs mouvements : toucher une carte l'ajoute à la sélection ; la toucher de nouveau la retire.
+      onPress={onPress ?? (() => toggleChosen(entry))}
       onPhotoPress={() => router.push({ pathname: "/movement-sheet", params: { movementId: entry.movement.id } })}
       testID={`free-exercise-card-${entry.movement.id}`}
     />
@@ -381,7 +402,7 @@ export function FreeExerciseScreen({ onClose, onDone }: { readonly onClose: () =
                   movement={entry.movement}
                   levelRank={entry.level?.rank ?? null}
                   selected
-                  onPress={() => setChosen(null)}
+                  onPress={() => toggleChosen(entry)}
                   onPhotoPress={() => router.push({ pathname: "/movement-sheet", params: { movementId: entry.movement.id } })}
                   testID={`free-exercise-pinned-${entry.movement.id}`}
                 />
@@ -449,11 +470,18 @@ export function FreeExerciseScreen({ onClose, onDone }: { readonly onClose: () =
           « Oui ») : sans choix, le bouton est actif, s'intitule « Fermer sans sélectionner » et ferme comme la croix (règle du catalogue
           des formats du 06/11/2026). [Bouton inactif sans choix — remplacé.] */}
       <PrimaryActionZone onContentHeightChange={actionZone.onContentHeightChange} testID="free-exercise-bottom-action">
+        {/* Recette du 11/12/2026 : « Ajouter ces N mouvements » dès deux mouvements choisis ; tous sont posés ensemble. */}
         <PrimaryActionButton
-          label={chosen === null ? tFormat.closeWithoutSelecting : t.freeChooseAdd}
+          label={
+            chosen.length === 0
+              ? tFormat.closeWithoutSelecting
+              : chosen.length === 1
+                ? t.freeChooseAdd
+                : fillTemplate(t.freeChooseAddMany, { count: String(chosen.length) })
+          }
           onPress={() => {
-            if (chosen === null) onClose();
-            else openPage(chosen.movement, chosen.level?.rank ?? null);
+            if (chosen.length === 0) onClose();
+            else openPage(chosen.map((entry) => entry.movement));
           }}
           testID="free-exercise-add"
         />

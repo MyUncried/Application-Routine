@@ -15,12 +15,12 @@ import { exerciseActivity, planOf, Simulation, structuredSession } from "../test
 
 const S = 1000;
 
-function forTimeSession(capSeconds: number | null, extra: { readonly recovery?: number } = {}) {
+function forTimeSession(capSeconds: number | null, extra: { readonly recovery?: number; readonly pause?: number } = {}) {
   return structuredSession({
     elements: [
       {
         kind: "EXERCISE",
-        exercise: exerciseActivity("F", repetitionParameters(21, 3, 10), {
+        exercise: exerciseActivity("F", repetitionParameters(21, 3, extra.pause ?? 0), {
           format: { key: "FOR_TIME", settings: capSeconds === null ? {} : { timeCapSeconds: capSeconds } },
           ...(extra.recovery !== undefined ? { postActivityRecoverySeconds: extra.recovery } : {}),
         }),
@@ -55,6 +55,16 @@ describe("PRE-11 T1 — For time", () => {
     expect(config?.items.map((item) => item.leaf?.kind)).toEqual(["ACTIVITY", "ACTIVITY", "ACTIVITY"]);
     const after = plan.items[plan.items.indexOf(scope!) + 1];
     expect(after?.type === "LEAF" && after.leaf).toMatchObject({ kind: "ACTIVITY", exerciseId: "B" });
+  });
+
+  // Hermann, 10/12/2026 (For time : « Ajoute une ligne "Pause entre les séries" sous Autres paramètres ») : la pause de série est
+  // jouée entre les séries du mouvement, pas après la dernière ; la récupération reste supprimée (recette du 17/11/2026). [Pause de
+  // série jamais jouée — remplacé ; les fixtures ci-dessus passent à une pause nulle.]
+  it("« Pause entre les séries » : jouée entre les séries, pas après la dernière ; récupération toujours absente", () => {
+    const plan = planOf(forTimeSession(600, { recovery: 60, pause: 10 }));
+    const scope = plan.items.find((item) => item.type === "SCOPE");
+    const config = scope?.type === "SCOPE" ? (scope.scope.config as { items: { type: string; leaf?: { kind: string } }[] }) : null;
+    expect(config?.items.map((item) => item.leaf?.kind)).toEqual(["ACTIVITY", "SERIES_PAUSE", "ACTIVITY", "SERIES_PAUSE", "ACTIVITY"]);
   });
 
   // Correction 4 de Hermann du 14/11/2026 : aucune modale de résultat dans le déroulement normal — la fin normale affiche le temps

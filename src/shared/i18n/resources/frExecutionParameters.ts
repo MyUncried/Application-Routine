@@ -52,6 +52,8 @@ export const executionParameters = {
     freeChooseValidateAccessibilityLabel: "Valider le mouvement choisi",
     // Recette iPhone du 27/11/2026 (matin), Hermann : bouton d'action en bas du catalogue de l'exercice libre.
     freeChooseAdd: "Ajouter ce mouvement",
+    // Recette du 11/12/2026 (sélection multiple) : plusieurs mouvements choisis, tous posés ensemble.
+    freeChooseAddMany: "Ajouter ces {count} mouvements",
     validateAccessibilityLabel: "Valider les paramètres",
     // PRE-5 story 2.4 (PR-01, FR-44) : ligne « Mode » du cadre Exécution, segmenté en ligne.
     mode: "Mode",
@@ -98,6 +100,8 @@ export const executionParameters = {
     // Recette du 20/10 (RC-17, décision de Hermann, Figma `9436:18101`) : la ligne s’intitule
     // « Séries » (au lieu de « Type de série ») ; même texte pour le nom accessible du segmenté.
     seriesType: "Séries",
+    // Hermann, 11/12/2026 (For time) : ligne comptée en tours — en boucle, ou buy-in / buy-out à plusieurs mouvements.
+    seriesTypeRounds: "Tours",
     seriesCountUniform: "{n} séries identiques",
     seriesCountUniformSingular: "{n} série identique",
     seriesCountVariable: "{n} séries variables",
@@ -231,10 +235,15 @@ export const executionParameters = {
     // accessible du segmenté, comme « Séries », RC-17). Le concept reste Changement de côté.
     sideModeRow: "De chaque côté",
     // Audit Figma du 07/12/2026 (exercice libre déplié 13531:24738 / 13543:24368 / 13574:24318 ; D-627) : groupe repliable de l'exercice libre déplié.
-    advancedParameters: "Paramètres avancés",
+    // Recette iPhone du 10/12/2026 (Hermann : « Quand l'exercice est bilatéral et avec une cadence de 10", le texte rogne sur le titre
+    // "Paramètres avancés" : Remplacer "Paramètres avancés" par "Autres paramètres" ; Remplacer le texte "De chaque côté" par "Chaque
+    // côté" »). [« Paramètres avancés » — remplacé.]
+    advancedParameters: "Autres paramètres",
+    // Résumé du groupe replié (« Chaque côté · cadence 10″ »). [« De chaque côté » — remplacé le 10/12/2026 ; ligne inchangée.]
+    advancedSummarySides: "Chaque côté",
     addSeries: "+ Ajouter une série",
-    showAdvancedParameters: "Afficher les paramètres avancés",
-    hideAdvancedParameters: "Masquer les paramètres avancés",
+    showAdvancedParameters: "Afficher les autres paramètres",
+    hideAdvancedParameters: "Masquer les autres paramètres",
     sideModeChoices: { WITH: "Avec", WITHOUT: "Sans" },
     // PRE-5 story 2.5 (FR-17, D-431) ; recette du 19/10 (RC-6) : plus de ligne « Enchainement » ;
     // l’option Avec porte la notation et ouvre le menu des deux notations, nommé « Enchainement » ;
@@ -251,9 +260,12 @@ export const executionParameters = {
     sideOrders: { BY_SIDE: "Chaque série d’un côté, puis chaque série de l’autre", BY_SERIES: "Les deux côtés à chaque série" },
     sideOrderSubtitles: { BY_SIDE: "DD… → GG…", BY_SERIES: "DG → DG → …" },
     sideRecovery: "Pause entre les côtés",
+    // Hermann, 10/12/2026 (For time : « Ajoute une ligne "Pause entre les séries" sous Autres paramètres »).
+    seriesPause: "Pause entre les séries",
     // PRE-9 (ordre de Hermann du 01/11/2026, point 2 ; CE-UI-10 ligne 14) : bloc 6, seule ligne
     // « Récupération » (Récupération après exercice de l’Exercice de Séance).
-    recovery: "Récupération",
+    // Hermann, 11/12/2026 (D-634 (2), vocabulaire) : « Récupération après l’exercice », exercice libre et tous les formats. [« Récupération » — remplacé.]
+    recovery: "Récupération après l’exercice",
     // PRE-9 (même ordre) : indice VoiceOver d’une valeur reprise d’un défaut du Profil, rendue sur fond
     // orange jusqu’au premier ✓ de l’Exercice (rendu choisi sans maquette).
     profileDefaultHint: "Valeur par défaut du Profil, à confirmer par ✓.",

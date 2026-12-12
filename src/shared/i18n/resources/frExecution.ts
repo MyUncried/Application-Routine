@@ -167,6 +167,11 @@ export const execution = {
     photoSharedWith: (names: string) => `Sera partagée avec ${names}`,
     save: "Enregistrer",
     saveDisabledHint: "Choisissez d’abord comment s’est passée la séance",
+    // D-683, Hermann 11/12/2026 (« Synthèse : suppression d'une exécution ») : corbeille et alerte native de confirmation.
+    delete: "Supprimer l’exécution",
+    deleteTitle: "Supprimer cette exécution ? Rien ne sera enregistré.",
+    deleteCancel: "Annuler",
+    deleteConfirm: "Supprimer",
     saveError: "L’enregistrement a échoué. Réessayez.",
   },
   // D-534 (19/11/2026) : écran de transition entre deux séances d'une routine, sur trois lignes (rang calculé : 2è, 3è…).

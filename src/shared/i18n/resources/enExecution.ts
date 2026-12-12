@@ -171,6 +171,10 @@ export const execution: Widen<typeof frExecution> = {
     photoSharedWith: (names: string) => `Will be shared with ${names}`,
     save: "Save",
     saveDisabledHint: "First choose how the workout went",
+    delete: "Delete this workout",
+    deleteTitle: "Delete this workout? Nothing will be saved.",
+    deleteCancel: "Cancel",
+    deleteConfirm: "Delete",
     saveError: "Saving failed. Try again.",
   },
   // D-534 (19/11/2026) : écran de transition entre deux séances d'une routine, sur trois lignes.

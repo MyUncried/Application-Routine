@@ -50,6 +50,7 @@ export const executionParameters: Widen<typeof frExecutionParameters> = {
     freeChooseCloseAccessibilityLabel: "Close free exercise",
     freeChooseValidateAccessibilityLabel: "Confirm chosen movement",
     freeChooseAdd: "Add this movement",
+    freeChooseAddMany: "Add these {count} movements",
     validateAccessibilityLabel: "Confirm settings",
     // PRE-5 story 2.4 (PR-01, FR-44) : ligne « Mode » du cadre Exécution, segmenté en ligne.
     mode: "Mode",
@@ -89,6 +90,7 @@ export const executionParameters: Widen<typeof frExecutionParameters> = {
     // Recette du 20/10 (RC-17, décision de Hermann, Figma `9436:18101`) : la ligne s’intitule
     // « Séries » (au lieu de « Type de série ») ; même texte pour le nom accessible du segmenté.
     seriesType: "Sets",
+    seriesTypeRounds: "Rounds",
     seriesCountUniform: "{n} identical sets",
     seriesCountUniformSingular: "{n} identical set",
     seriesCountVariable: "{n} variable sets",
@@ -216,10 +218,11 @@ export const executionParameters: Widen<typeof frExecutionParameters> = {
     // Changement de côté s’intitule « De chaque côté », sur une ligne (même texte pour le nom
     // accessible du segmenté, comme « Séries », RC-17). Le concept reste Changement de côté.
     sideModeRow: "Each side",
-    advancedParameters: "Advanced settings",
+    advancedParameters: "Other settings",
+    advancedSummarySides: "Each side",
     addSeries: "+ Add a set",
-    showAdvancedParameters: "Show advanced settings",
-    hideAdvancedParameters: "Hide advanced settings",
+    showAdvancedParameters: "Show other settings",
+    hideAdvancedParameters: "Hide other settings",
     sideModeChoices: { WITH: "With", WITHOUT: "Without" },
     // PRE-5 story 2.5 (FR-17, D-431) ; recette du 19/10 (RC-6) : plus de ligne « Enchainement » ;
     // l’option Avec porte la notation et ouvre le menu des deux notations, nommé « Enchainement » ;
@@ -236,9 +239,10 @@ export const executionParameters: Widen<typeof frExecutionParameters> = {
     sideOrders: { BY_SIDE: "Each set on one side, then each set on the other", BY_SERIES: "Both sides in each set" },
     sideOrderSubtitles: { BY_SIDE: "AA… → BB…", BY_SERIES: "AB → AB → …" },
     sideRecovery: "Rest between sides",
+    seriesPause: "Rest between sets",
     // PRE-9 (ordre de Hermann du 01/11/2026, point 2 ; CE-UI-10 ligne 14) : bloc 6, seule ligne
     // « Récupération » (Récupération après exercice de l’Exercice de Séance).
-    recovery: "Recovery",
+    recovery: "Recovery after the exercise",
     // PRE-9 (même ordre) : indice VoiceOver d’une valeur reprise d’un défaut du Profil, rendue sur fond
     // orange jusqu’au premier ✓ de l’Exercice (rendu choisi sans maquette).
     profileDefaultHint: "Profile default value, confirm with ✓.",

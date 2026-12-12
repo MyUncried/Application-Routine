@@ -194,6 +194,7 @@ export function KeyboardAccessoryBar({
   sign = null,
   option = null,
   distanceUnit = null,
+  unitMenu = null,
   animated = false,
   attached = false,
 }: {
@@ -222,6 +223,21 @@ export function KeyboardAccessoryBar({
      * choix du système, avec retour haptique ; petit triangle dans le coin inférieur droit du bouton. [Menu de toutes les unités (m, km,
      * ft, yd, mi) — remplacé.]
      */
+    readonly systems?: readonly { readonly key: string; readonly label: string; readonly selected: boolean; readonly onSelect: () => void }[];
+  } | null;
+  /**
+   * Recette du 11/12/2026 (Hermann, autres remarques, b) — barre de saisie des objectifs (formats et exercice libre) : « 1. L'unité ;
+   * 2. "à l'échec" : seulement si c'est permis pour le format ; 3. Les flèches ; 4. Le bouton "Fermer" ». Un appui court sur le bouton
+   * d'unité affiche la liste des unités sur 4 boutons de même taille (m / km, ou yd / mi, puis Répétitions et Durée) ; flèches, « Fermer »
+   * et « à l'échec » masqués ; l'unité courante sélectionnée ; un appui change l'unité, referme la liste et rétablit la barre. Appui long
+   * (Distance sélectionnée) : choix du système, inchangé (`systems`). [Toucher : bascule m ↔ km ; barre Répétitions | Durée — remplacés.]
+   */
+  unitMenu?: {
+    /** Liste ouverte d'emblée (ligne sans unité). */
+    readonly open?: boolean;
+    readonly label: string;
+    readonly accessibilityLabel: string;
+    readonly choices: readonly { readonly key: string; readonly label: string; readonly selected: boolean; readonly enabled: boolean; readonly onPick: () => void }[];
     readonly systems?: readonly { readonly key: string; readonly label: string; readonly selected: boolean; readonly onSelect: () => void }[];
   } | null;
   /** Barre des tableaux de Formats : quatre emplacements fixes, apparitions, disparitions et déplacements en fondu lent. */
@@ -279,7 +295,11 @@ export function KeyboardAccessoryBar({
   const [barWidth, setBarWidth] = useState(0);
   // Recette du 08/12/2026 : choix du système de distance ouvert par un appui long sur le bouton d'unité.
   const [systemPicking, setSystemPicking] = useState(false);
-  if (systemPicking && distanceUnit?.systems === undefined) setSystemPicking(false);
+  const systemSource = unitMenu?.systems ?? distanceUnit?.systems;
+  if (systemPicking && systemSource === undefined) setSystemPicking(false);
+  // Recette du 11/12/2026 (autres remarques, b) : liste des unités ouverte par un appui court sur le bouton d'unité.
+  const [unitListOpen, setUnitListOpen] = useState(false);
+  if (unitListOpen && unitMenu === null) setUnitListOpen(false);
 
   // Barre des tableaux de Formats (`animated`) — Hermann, 04/11/2026 : « Appuyer sur Suivant / Précédent fait apparaître ou
   // disparaître l'unité choisie, active / désactive le bouton Précédent / Suivant. Toutes ces apparitions / disparitions,
@@ -384,7 +404,7 @@ export function KeyboardAccessoryBar({
    * (vue SwiftUI dans l'`InputAccessoryView`) ; repli sur la feuille d'actions native (`ActionSheetIOS`), comme AD-17 pour les Médias.]
    */
   // Choix du système : panneau posé sur la barre (dans l'`InputAccessoryView`, sans nouvelle fenêtre : le clavier reste affiché).
-  const systemChoices = distanceUnit?.systems;
+  const systemChoices = systemSource;
   const systemPanel =
     systemPicking && systemChoices !== undefined ? (
       <Fade style={styles.systemPanel} testID={tid("keyboard-distance-systems")}>
@@ -422,6 +442,45 @@ export function KeyboardAccessoryBar({
       </Pressable>
     );
   };
+  const unitMenuControl = (fill: boolean) => {
+    if (unitMenu === null) return null;
+    const menu = unitMenu.systems;
+    return (
+      <Pressable
+        onPress={() => setUnitListOpen(true)}
+        onLongPress={
+          menu !== undefined
+            ? () => {
+                void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
+                setSystemPicking(true);
+              }
+            : undefined
+        }
+        accessibilityRole="button"
+        accessibilityLabel={unitMenu.accessibilityLabel}
+        accessibilityState={{ selected: true }}
+        hitSlop={BAR_BUTTON_HIT_SLOP}
+        style={[fill ? styles.unitButton : styles.slot, styles.button]}
+        testID={tid("keyboard-unit")}
+      >
+        <Text style={[styles.label, styles.labelSelected]} numberOfLines={1} adjustsFontSizeToFit>
+          {unitMenu.label}
+        </Text>
+        {menu !== undefined ? <View pointerEvents="none" style={styles.menuTriangle} testID={tid("keyboard-distance-unit-menu-mark")} /> : null}
+      </Pressable>
+    );
+  };
+  const unitList =
+    (unitListOpen || unitMenu?.open === true) && unitMenu !== null ? (
+      <Fade style={styles.unitList} testID={tid("keyboard-unit-list")}>
+        {unitMenu.choices.map((choice) =>
+          button(choice.label, choice.label, choice.enabled, () => {
+            setUnitListOpen(false);
+            choice.onPick();
+          }, `keyboard-unit-choice-${choice.key}`, { selected: choice.selected }),
+        )}
+      </Fade>
+    ) : null;
   const emptySlot = (testID: string) => (
     <View style={styles.slot} pointerEvents="none" accessible={false} accessibilityElementsHidden importantForAccessibility="no-hide-descendants" testID={tid(testID)} />
   );
@@ -440,6 +499,14 @@ export function KeyboardAccessoryBar({
         }}
         testID={tid("execution-sheet-keyboard-bar")}
       >
+        {unitList}
+        {/* Liste ouverte : la barre habituelle reste montée (animations natives), masquée. */}
+        <View
+          style={[styles.barContent, unitList !== null ? styles.barContentHidden : null]}
+          accessibilityElementsHidden={unitList !== null}
+          importantForAccessibility={unitList !== null ? "no-hide-descendants" : "auto"}
+          testID={tid("keyboard-bar-content")}
+        >
         {animated ? (
           // Quatre emplacements fixes ; unités, ± et flèches apparaissent, disparaissent et se déplacent en fondu lent.
           <View style={styles.unitsRow} testID={tid("keyboard-units")}>
@@ -502,12 +569,13 @@ export function KeyboardAccessoryBar({
                 </View>
               </Pressable>
             </Animated.View>
+            {unitMenu !== null ? <View style={[styles.unitSlot, { width: slotWidth }]}>{unitMenuControl(true)}</View> : null}
             {option !== null && !hasUnits && !hasSign ? (
-              <View style={[styles.unitSlot, { width: slotWidth }]}>
+              <View style={[styles.unitSlot, { width: slotWidth, left: unitMenu !== null ? step : 0 }]}>
                 {button(option.label, option.label, true, option.onPress, option.testID, { selected: option.selected })}
               </View>
             ) : null}
-            {distanceUnit !== null && !hasUnits ? (
+            {distanceUnit !== null && !hasUnits && unitMenu === null ? (
               <View style={[styles.unitSlot, { width: slotWidth, left: step }]}>
                 {distanceUnitControl(true)}
               </View>
@@ -522,6 +590,8 @@ export function KeyboardAccessoryBar({
               {button(labels.close, labels.close, true, onClose, "execution-sheet-keyboard-close", { primary: true })}
             </View>
           </View>
+        ) : unitMenu !== null ? (
+          unitMenuControl(false)
         ) : failure === null ? (
           // B9 (arbitrage A4) : emplacement réservé, vide et non accessible.
           <View
@@ -539,9 +609,13 @@ export function KeyboardAccessoryBar({
         )}
         {animated
           ? null
-          : distanceUnit !== null
-            ? distanceUnitControl(false)
-            : emptySlot("execution-sheet-keyboard-unit-slot")}
+          : unitMenu !== null
+            ? failure === null
+              ? emptySlot("execution-sheet-keyboard-failure-slot")
+              : button(labels.failure, labels.failure, true, failure.onPress, "execution-sheet-keyboard-failure", { selected: failure.selected })
+            : distanceUnit !== null
+              ? distanceUnitControl(false)
+              : emptySlot("execution-sheet-keyboard-unit-slot")}
         {animated ? null : (
           <View style={[styles.slot, styles.chevronPair]}>
             {chevron("up", canPrevious, onPrevious, "execution-sheet-keyboard-previous", labels.previousSpoken, false)}
@@ -549,6 +623,7 @@ export function KeyboardAccessoryBar({
           </View>
         )}
         {animated ? null : button(labels.close, labels.close, true, onClose, "execution-sheet-keyboard-close", { primary: true })}
+        </View>
         {systemPanel}
       </View>
     </Animated.View>
@@ -623,6 +698,22 @@ const styles = StyleSheet.create({
     paddingHorizontal: BAR_SIDE_INSET,
     paddingVertical: BAR_VERTICAL_INSET,
     backgroundColor: BAR_BACKGROUND,
+  },
+  // Contenu habituel de la barre (mêmes règles que la barre elle-même).
+  barContent: {
+    flex: 1,
+    flexDirection: "row",
+    alignItems: "stretch",
+    gap: BAR_SLOT_GAP,
+  },
+  barContentHidden: {
+    display: "none",
+  },
+  // Recette du 11/12/2026 (autres remarques, b) : liste des unités, 4 boutons de même taille sur toute la largeur de la barre.
+  unitList: {
+    flex: 1,
+    flexDirection: "row",
+    gap: BAR_SLOT_GAP,
   },
   // Triangle indicateur du menu (coin inférieur droit du bouton d'unité), 5 × 5.
   menuTriangle: {

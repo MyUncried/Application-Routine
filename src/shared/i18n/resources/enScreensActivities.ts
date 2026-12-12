@@ -365,7 +365,9 @@ export const enScreensActivities: Pick<FrResource["screens"], "activities" | "fo
       // Complément du 5 novembre 2026 (§11) : « Récupération après le tour ». [« … après la paire » — remplacé.]
       recoveryAfterPair: "Recovery after the round",
       // Décision de Hermann du 07/12/2026 (« C'est une récupération entre les blocs ») : recovery after the whole format block.
-      blockRecovery: "Recovery",
+      blockRecovery: "Recovery after the exercise",
+      pauseBetweenMovements: "Rest between movements",
+      recoveryAfterExercise: "Recovery after the exercise",
       // Complément du 5 novembre 2026 (§16) : ligne Charge d’un mouvement seul, sous Durée totale.
       load: "Weight",
       rest: "Rest",
@@ -415,6 +417,7 @@ export const enScreensActivities: Pick<FrResource["screens"], "activities" | "fo
       // rendue à part. [« rép », « +kg) », « −kg) » (recette du 05/11/2026, n-charge-switch) — remplacés le 08/11/2026.]
       repetitionsUnitShort: "reps",
       durationUnitShort: "duration",
+      distanceUnitShort: "distance",
       // Formats — saisie par la modale des paramètres d’exécution (décision de Hermann du 16/11/2026, CE-FMT-02 §8) : ligne sous le
       // nom — « Paramètres à compléter » (texte de la Composition, sans point), ou l’unité suivie de « · bilatéral ».
       parametersToComplete: "Settings to complete",

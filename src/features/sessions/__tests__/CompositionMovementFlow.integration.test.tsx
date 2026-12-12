@@ -164,7 +164,7 @@ async function openMenuAction(label: string) {
  * [01/11/2026 : saisie du nom dans la fiche de création, toucher de la carte de suggestion, coche de la fiche choisie ; Exercice posé
  * « Paramètres à compléter » — remplacé le 26/11/2026.]
  */
-async function useExistingMovement(id: string) {
+async function useExistingMovement(id: string, foldAs?: string) {
   await openMenuAction(addToSession.newActivity);
   fireEvent.press(await screen.findByTestId(`free-exercise-card-${id}`));
   await act(async () => {
@@ -172,6 +172,12 @@ async function useExistingMovement(id: string) {
   });
   await settle(300);
   await validateFreePage();
+  // Recette du 10/12/2026 (plusieurs cartes dépliées à la fois, repliées par leur propre toucher) : la carte réglée est repliée avant
+  // d'en poser une autre, pour qu'une seule feuille soit dépliée à la fois dans le test. [Avant le 10/12, la pose suivante la repliait.]
+  if (foldAs !== undefined) {
+    fireEvent.press(card(foldAs));
+    await settle(300);
+  }
 }
 
 /**
@@ -295,7 +301,7 @@ describe("PRE-9 A.2 — « Créer un exercice » [« Créer un nouveau mouvement
     await movements().create(movement("squats", "Squats"));
     const router = renderApp();
     await settle();
-    await useExistingMovement("squats");
+    await useExistingMovement("squats", "Squats");
     await useExistingMovement("pompes");
     expect(router.getPathname()).toBe("/composition");
     expect(await database.getAllAsync("SELECT id FROM movements WHERE name = 'Pompes'")).toHaveLength(1);
@@ -440,6 +446,26 @@ describe("PRE-9 A.2 — « Utiliser un mouvement existant » : sélection par le
 // et coin « dans la séance » ne sont plus atteints depuis la Composition ; l'écran de sélection reste
 // couvert par `MovementSelectionScreen.cat1.test.tsx`.] [Rétablie le même jour (recette iPhone du
 // 01/11/2026, m11-menu) : voir le bloc précédent. La reprise par la saisie du nom reste valable.]
+describe("Recette du 11/12/2026 — plusieurs exercices posés en une fois depuis le choix du mouvement", () => {
+  it("trois mouvements choisis, « Ajouter ces 3 mouvements » : trois cartes posées dans l'ordre des touchers, chacune dépliée", async () => {
+    await movements().create(movement("gainage", "Gainage"));
+    await movements().create(movement("abdos", "Abdos"));
+    await movements().create(movement("fentes", "Fentes"));
+    const router = renderApp();
+    await settle();
+    await openMenuAction(addToSession.newActivity);
+    for (const id of ["fentes", "abdos", "gainage"]) fireEvent.press(await screen.findByTestId(`free-exercise-card-${id}`));
+    expect(screen.getByTestId("free-exercise-add")).toHaveTextContent("Ajouter ces 3 mouvements");
+    await act(async () => {
+      fireEvent.press(screen.getByTestId("free-exercise-add"));
+    });
+    await settle(300);
+    expect(router.getPathname()).toBe("/composition");
+    expect(cardNames()).toEqual(["Fentes", "Abdos", "Gainage"]);
+    expect(screen.getAllByTestId("execution-sheet-inline", { includeHiddenElements: true })).toHaveLength(3);
+  });
+});
+
 describe("PRE-9 A.2 — Mouvements existants repris par « Créer un exercice » (01/11/2026)", () => {
   it("D-608 — mouvements repris par le choix du mouvement → Exercices réglés, dans l'ordre d'ajout ; chaque carte ouvre la modale commune", async () => {
     await movements().create(movement("gainage", "Gainage"));
@@ -455,8 +481,8 @@ describe("PRE-9 A.2 — Mouvements existants repris par « Créer un exercice »
 
     // D-608 (26/11/2026) : chaque exercice est réglé sur sa page « Exercice libre » avant d'entrer dans la Composition. [Exercices posés
     // « Paramètres à compléter », réglés ensuite par la carte — remplacé.]
-    await useExistingMovement("abdos");
-    await useExistingMovement("gainage");
+    await useExistingMovement("abdos", "Abdos");
+    await useExistingMovement("gainage", "Gainage");
 
     expect(router.getPathname()).toBe("/composition");
     expect(cardNames()).toEqual(["Abdos", "Gainage"]);

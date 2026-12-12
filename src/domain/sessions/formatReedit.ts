@@ -21,7 +21,7 @@
 import { seriesRowsOf, type ExecutionParametersInput, type SeriesRow } from "@/domain/activities/ExecutionParameters";
 
 import { emomIntervalsOf } from "./emomIntervals";
-import { circuitRoleOf } from "./formats";
+import { circuitRoleOf, type ElementFormat } from "./formats";
 import {
   buildModelElements,
   initialAnswers,
@@ -88,7 +88,7 @@ function valuesOf(model: FormatModelKey, exercise: SessionDraftExercise): Moveme
       // D-622, réponse de Hermann du 02/12/2026 (2) : incrément absent relu absent (case rouge à renseigner), jamais 1. [`: 1` — remplacé le 02/12/2026.]
       return { mode, start: firstNumber(rows), startIncrement: typeof settings.incrementPerRound === "number" ? settings.incrementPerRound : null, loadKg: loadOf(loads[0]), ...loadOn };
     case "FOR_TIME":
-      return forTimeValuesOf(parameters);
+      return forTimeValuesOf(parameters, exercise.format);
     case "PROGRESSION": {
       // D-632 (Hermann, 04/12/2026) : pause de chaque série et régime Identiques / Variables relus de la configuration enregistrée.
       const read = cells();
@@ -111,14 +111,26 @@ function valuesOf(model: FormatModelKey, exercise: SessionDraftExercise): Moveme
  * For time — valeurs du récapitulatif lues dans la configuration d'exécution de l'Exercice (règles de Hermann du 14/11/2026, FT-3,
  * FT-12) : ses séries réelles, nombre, cibles, charges et type (Identiques / Variables) ; rien n'est déduit du Rôle.
  */
-export function forTimeValuesOf(parameters: ExecutionParametersInput): MovementValues {
+export function forTimeValuesOf(parameters: ExecutionParametersInput, format?: ElementFormat | null): MovementValues {
   const rows = seriesRowsOf(parameters);
+  // Hermann, 11/12/2026 (« Oui ») : un mouvement en tour enregistré en Identiques (`identicalSeries`) se relit Identiques, tant que ses
+  // tours portent encore tous les valeurs du premier (dernière série sans pause) ; sinon Variables, rien n'est perdu.
+  const sameAsFirst = (row: SeriesRow, at: number) =>
+    JSON.stringify({ ...row, pauseSeconds: at === rows.length - 1 ? rows[0]?.pauseSeconds : row.pauseSeconds }) === JSON.stringify(rows[0]);
+  const identical = format?.settings.identicalSeries === 1 && circuitRoleOf(format) === "TOUR" && rows.every(sameAsFirst);
   const loadOf = (load: number | undefined) => (parameters.loadEnabled && load !== undefined && load > 0 ? load : null);
   return {
     mode: parameters.mode ?? "REPETITIONS",
     volumes: rows.map((row) => (row.target.kind === "NUMBER" ? row.target.value : null)),
     loads: rows.map((row) => loadOf(row.loadKg)),
-    seriesKind: parameters.series.kind,
+    seriesKind: identical ? "UNIFORM" : parameters.series.kind,
+    // D-681 (Hermann, 11/12/2026) : une pause par tour, jamais dans la dernière colonne ; une pause saisie vaut « Avec ».
+    // [Pause du mouvement lue dans sa première série (D-680 (2)) — remplacée.]
+    // Recette du 11/12/2026 (Hermann, autres remarques, a : « seule la pause du dernier tour du dernier exercice ne doit pas exister, celle du dernier tour des autres mouvements doit être active », buy-in, boucle et buy-out) : la pause du dernier tour se relit aussi (écrite seulement quand un autre mouvement du bloc suit).
+    pauses: rows.map((row) => (row.pauseSeconds > 0 ? row.pauseSeconds : null)),
+    ...(rows.some((row) => row.pauseSeconds > 0) ? { pauseOn: true as const } : {}),
+    // Hermann, 10/12/2026 (« Ajoute la distance au Mode ») : unité et mesure d'un mouvement en Distance.
+    ...(parameters.mode === "DISTANCE" && parameters.distance !== undefined ? { distance: parameters.distance } : {}),
     ...(parameters.loadEnabled === true ? { loadOn: true as const } : {}),
   };
 }
@@ -139,10 +151,17 @@ export function sheetValuesOf(
 ): MovementValues {
   const parameters = exercise.executionParameters;
   const rows = seriesRowsOf(parameters);
+  // Recette du 11/12/2026 (r1112-identiques@v3 : « quand on repasse variable les colonnes restent en format identique ») : la feuille
+  // applique le type de séries choisi ; le réglage `identicalSeries` ne vaut qu'à la réouverture. [`exercise.format` lu ici — remplacé.]
   const read = model === "FOR_TIME" ? forTimeValuesOf(parameters) : valuesOf(model, exercise);
   const on = parameters.loadEnabled === true;
   const next: { -readonly [K in keyof MovementValues]: MovementValues[K] } = { ...previous, ...read, loadOn: on };
   if (!on && previous.loadKg !== undefined) next.loadKg = previous.loadKg;
+  // D-681 (11/12/2026) : For time — Sans / Avec et pauses par tour réglés hors de la configuration (ligne de la modale, tableau) : gardés.
+  if (model === "FOR_TIME") {
+    if (previous.pauseOn !== undefined) next.pauseOn = previous.pauseOn;
+    if (previous.pauses !== undefined) next.pauses = previous.pauses;
+  }
   switch (model) {
     case "TABATA":
     case "INTERVALS_30_30":

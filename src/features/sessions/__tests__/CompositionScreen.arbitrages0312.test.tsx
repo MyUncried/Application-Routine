@@ -368,6 +368,39 @@ describe("D-642 — formats dépliés en place (Hermann, 03/12/2026 : « Non fai
   });
 });
 
+describe("Recette du 10/12/2026 — ouverture et fermeture manuelles des cartes (Hermann : « Lorsqu'on ouvre une carte d'exercice ou de format, si une autre carte était ouverte, elle se ferme. Arrêter ce comportement. »)", () => {
+  const repetitions = (id: string): SessionDraftExercise => ({ ...exercise(id), executionParameters: repetitionParameters(10, 3) });
+  it("deux cartes d'exercice et une carte de format restent dépliées ensemble ; chacune se replie par son propre toucher", async () => {
+    await renderComposition(
+      draftOf(
+        [
+          { id: "ct", repeatCount: 8, nature: "SERIES", exercises: ["t1", "t2"], originModel: "TABATA" },
+          { id: "c", repeatCount: 2, nature: "TOURS", exercises: ["r1", "r2"] },
+        ],
+        [{ ...exercise("t1"), executionParameters: durationParameters(20, 1, 10) }, { ...exercise("t2"), executionParameters: durationParameters(20, 1, 10) }, repetitions("r1"), repetitions("r2")],
+      ),
+    );
+    await act(async () => {
+      fireEvent.press(screen.getByTestId("composition-exercise-row-r1"));
+    });
+    await act(async () => {
+      fireEvent.press(screen.getByTestId("composition-exercise-row-r2"));
+    });
+    await act(async () => {
+      fireEvent.press(screen.getByTestId("composition-layout-circuit-ct-format-card-row", hidden));
+    });
+    expect(screen.getByTestId("composition-inline-parameters-r1", hidden)).toBeTruthy();
+    expect(screen.getByTestId("composition-inline-parameters-r2", hidden)).toBeTruthy();
+    expect(screen.getByTestId("format-inline", hidden)).toBeTruthy();
+    await act(async () => {
+      fireEvent.press(screen.getByTestId("composition-exercise-row-r1"));
+    });
+    expect(screen.queryByTestId("composition-inline-parameters-r1", hidden)).toBeNull();
+    expect(screen.getByTestId("composition-inline-parameters-r2", hidden)).toBeTruthy();
+    expect(screen.getByTestId("format-inline", hidden)).toBeTruthy();
+  });
+});
+
 describe("D-645 (ex-D-628) — poser un format sans quitter la Composition (Hermann, 03/12/2026)", () => {
   it("le format choisi dans la modale de création est posé à la fin de la Composition, en carte dépliée (réglages et tableau, sans page)", async () => {
     handFormatToComposition("EMOM");

@@ -1,6 +1,7 @@
 import { createContext, useContext, useEffect, useRef, useState } from "react";
 import { Animated, Pressable, ScrollView, StyleSheet, Text, TextInput, View, type StyleProp, type TextStyle, type ViewStyle } from "react-native";
 
+import { distanceInputText, formatDistance, parseDistanceInput, type DistanceUnit } from "@/domain/activities/distance";
 import { formatPrimeDuration } from "@/domain/activities/durationFormat";
 import type { ExecutionMode } from "@/domain/activities/ExecutionParameters";
 import {
@@ -198,12 +199,29 @@ export function hasSummaryTable(model: FormatModelKey, movements: readonly Model
  * Ordre de Suivant (MAJ 04/11 §6 quater bis) : Progression et For time, objectif S1 → Sn (ou Tour 1 → n), puis
  * charges, puis ligne suivante ; AMRAP, Objectif → Par tour → Charge ; EMOM, Objectif → Charge → + / série ; Death
  * by, Départ → Incrément. Les cases grisées sont sautées.
+ *
+ * Hermann, 10/12/2026 (« Tu peux déjà aligner tous les formats avec les changements suivants : […] Clavier ») : comme l'exercice libre
+ * (D-633 (2)), Précédent / Suivant parcourent toute une colonne (toutes les lignes du tableau), puis la colonne suivante ; chaque bloc
+ * (Buy-in, En boucle, Buy-out) est parcouru en entier avant le suivant. Colonnes des tableaux à une ligne par mouvement : Séries,
+ * Objectif (Départ), Pause (Incrément, Par tour), puis Charge ; tableaux des séries : pour chaque série, les objectifs, puis les charges.
+ * [Ordre ligne par ligne (chaque ligne en entier, puis la suivante) — remplacé.]
  */
 export function tableCellOrder(model: FormatModelKey, movements: readonly ModelMovement[], answers: ModelAnswers): string[] {
-  const order: string[] = [];
+  const cells: { readonly key: string; readonly group: number; readonly column: number; readonly row: number }[] = [];
+  /** Bloc d'une ligne, dans l'ordre d'affichage (AMRAP : Buy-in, En boucle ; For time : Buy-in, En boucle, Buy-out). */
+  const groupOf = (item: ModelMovement): number => {
+    if (model === "AMRAP") return item.buyIn === true ? 0 : 1;
+    if (model === "FOR_TIME") {
+      const role = movementRole(item);
+      return role === "BUY_IN" ? 0 : role === "BUY_OUT" ? 2 : 1;
+    }
+    return 0;
+  };
   // Complément du 5 novembre 2026 (Hermann), §16 : seules les charges appliquées au mouvement (« (+ kg) ») sont des cases à parcourir —
   // tableau des séries (For time, Progression, EMOM, Superset).
-  const charged = (values: MovementValues) => answers.withLoad === true && values.loadOn === true;
+  // Hermann, 10/12/2026 (« Ces testé avec succès, tu peux déployer sur tous les formats ») : charge parcourue dès qu'elle est affichée
+  // sur la carte du mouvement (« Avec », `loadOn`), comme son rendu. [`withLoad` et `loadOn` — remplacé.]
+  const charged = (values: MovementValues) => values.loadOn === true;
   // Recette du 06/11/2026 (r-suivant, Hermann : « Le tableau des écrans de type Tabata, 30/30, Renforcement, Death by... » ; réponse C :
   // « ces 4 formats utilisent un tableau similaire. les "..." veut dire que s'il y a un autre format que j'ai oublié, il faut le corriger
   // aussi » ; t-coche-direct : « il faut que le bouton Suivant mette aussi le focus sur charge (Objectif > Pause > Charge > Ligne
@@ -213,24 +231,30 @@ export function tableCellOrder(model: FormatModelKey, movements: readonly ModelM
   // Pause > Charge conservé). [Case de charge toujours parcourue avec « Avec charge » — remplacé le 08/11/2026.]
   movements.forEach((item, row) => {
     const values = item.values;
+    const group = groupOf(item);
+    const push = (key: string, column: number) => cells.push({ key, group, column, row });
     switch (model) {
       case "AMRAP": {
         const tour = movementRole(item) === "TOUR";
         // Unité à choisir (`UNIT_CHOICE_AT_ADD`) : cases désactivées tant que l'unité n'est pas choisie — sautées.
         if (values.mode === undefined && UNIT_CHOICE_AT_ADD.has(model)) {
-          if (charged(values)) order.push(cellKey("load", row));
+          if (charged(values)) push(cellKey("load", row), 0.5);
           return;
         }
         if (values.max !== true) {
-          order.push(cellKey("obj", row));
-          if (answers.increasingVolume === true && tour) order.push(cellKey("inc", row));
+          push(cellKey("obj", row), 0);
+          if (answers.increasingVolume === true && tour) push(cellKey("inc", row), 1);
         }
-        if (charged(values)) order.push(cellKey("load", row));
+        // Charge juste après l'objectif (« objectif > charge > … », 10/12/2026).
+        if (charged(values)) push(cellKey("load", row), 0.5);
         return;
       }
       case "DEATH_BY":
-        if (movements.length > 1) order.push(cellKey("start", row), cellKey("sinc", row));
-        if (movements.length > 1 && charged(values)) order.push(cellKey("load", row));
+        if (movements.length > 1) {
+          push(cellKey("start", row), 0);
+          push(cellKey("sinc", row), 1);
+        }
+        if (movements.length > 1 && charged(values)) push(cellKey("load", row), 0.5);
         return;
       case "TABATA":
       case "INTERVALS_30_30":
@@ -240,10 +264,13 @@ export function tableCellOrder(model: FormatModelKey, movements: readonly ModelM
         // Formats à tableau, écran unique (15/11/2026) : tableau dès un mouvement. [À partir de deux mouvements — remplacé.]
         // Renforcement (recette du 26/11/2026 après-midi) : la colonne « Séries » vient en premier.
         // À l'échec : même colonne en premier (recette du 29/11/2026, lot 24, constat b).
-        if (model === "STRENGTH" || model === "UNTIL_FAILURE") order.push(cellKey("ser", row));
-        if (model !== "UNTIL_FAILURE") order.push(cellKey("obj", row));
-        order.push(cellKey("pause", row));
-        if (charged(values)) order.push(cellKey("load", row));
+        if (model === "STRENGTH" || model === "UNTIL_FAILURE") push(cellKey("ser", row), 0);
+        if (model !== "UNTIL_FAILURE") push(cellKey("obj", row), 1);
+        // Recette iPhone du 10/12/2026 (Hermann, Tabata / 30/30 / HIIT : « objectif > charge > pause ») : charge entre l'objectif et la pause.
+        // Recette iPhone du 10/12/2026 (Hermann : « objectif -> charge : il faut que ce soit le champ sur la carte mouvement, pas sur la
+        // ligne Charge sous la carte ») : la charge affichée sous l'intervalle dès que le mouvement est chargé (« Avec »), comme son rendu.
+        if (charged(values)) push(cellKey("load", row), 1.5);
+        push(cellKey("pause", row), 2);
         return;
       case "EMOM":
       case "SUPERSET":
@@ -254,15 +281,41 @@ export function tableCellOrder(model: FormatModelKey, movements: readonly ModelM
           // Règles de Hermann du 14/11/2026 (For time, FT-4) : buy-in et buy-out, leurs propres séries. [Une case — remplacé.]
           model === "FOR_TIME" ? forTimeSeriesCount(answers, item) : model === "SUPERSET" ? (answers.roundCount ?? 1) : (answers.seriesCount ?? 1);
         // For time sans questionnaire (15/11/2026) : cases désactivées tant que l'unité n'est pas choisie — sautées.
-        if ((model !== "FOR_TIME" && !UNIT_CHOICE_AT_ADD.has(model)) || values.mode !== undefined) for (let column = 0; column < count; column += 1) order.push(cellKey("obj", row, column));
-        if (charged(values)) for (let column = 0; column < count; column += 1) order.push(cellKey("load", row, column));
+        // Hermann, 11/12/2026 (For time, séries Identiques) : seule la colonne « Tour 1 » est active — les autres, grisées, sont sautées.
+        const span = model === "FOR_TIME" && values.seriesKind === "UNIFORM" ? Math.min(1, count) : count;
+        if ((model !== "FOR_TIME" && !UNIT_CHOICE_AT_ADD.has(model)) || values.mode !== undefined) for (let column = 0; column < span; column += 1) push(cellKey("obj", row, column), 2 * column);
+        if (charged(values)) for (let column = 0; column < span; column += 1) push(cellKey("load", row, column), 2 * column + 1);
+        // D-681 (Hermann, 11/12/2026) : For time, Pause entre les séries Avec — pause de chaque tour après sa charge, sauf la dernière colonne.
+        if (model === "FOR_TIME" && values.pauseOn === true && values.mode !== undefined)
+          for (let column = 0; column < Math.min(span, count - 1); column += 1) push(cellKey("pause", row, column), 2 * column + 1.5);
         return;
       }
       default:
         return;
     }
   });
-  return order;
+  // Tri stable : bloc, ligne, puis colonne. Recette iPhone du 10/12/2026 (Hermann, Tabata / 30/30 / HIIT : « il faut objectif > charge >
+  // pause > pause entre les côtés > cadence »), étendue à tous les formats le même jour (« tu peux déployer sur tous les formats ») :
+  // mouvement par mouvement ; tableaux des séries : pour chaque série, l'objectif puis sa charge. [Colonne par colonne (D-673) — remplacé.]
+  return [...cells]
+    .sort((a, b) => a.group - b.group || a.row - b.row || a.column - b.column)
+    .map((cell) => cell.key);
+}
+
+/**
+ * Recette iPhone du 10/12/2026 (Hermann, Tabata / 30/30 / HIIT : « il faut objectif > charge > pause > pause entre les côtés > cadence (si
+ * ces deux derniers champs sont déjà sélectionnés avec une valeur) ») : ordre du clavier du format déplié, mouvement `row` déployé — les
+ * champs de sa feuille (Pause entre les côtés, Cadence) s'insèrent après les cases de sa ligne. Recette du 10/12/2026 (« il faut que ce soit
+ * le champ sur la carte mouvement, pas sur la ligne Charge sous la carte ») : la charge parcourue est celle de la carte ; tous les formats
+ * (même jour). [Charge de la feuille après l'objectif — remplacé.]
+ */
+export function withSheetFields(cells: readonly string[], row: number, rest: readonly string[]): string[] {
+  // Après la dernière case de la ligne du mouvement (sa pause, sinon sa dernière case) ; aucune case : à la fin.
+  let last = -1;
+  cells.forEach((key, at) => {
+    if (parseCellKey(key)?.row === row) last = at;
+  });
+  return last < 0 ? [...cells, ...rest] : [...cells.slice(0, last + 1), ...rest, ...cells.slice(last + 1)];
 }
 
 /**
@@ -343,8 +396,14 @@ export function TableCell({
   pending = false,
   fit = false,
   alignRight = false,
+  distanceUnit,
   testID,
 }: {
+  /**
+   * Hermann, 10/12/2026 (For time, « Ajoute la distance au Mode ») : case de distance — valeur en micromètres, saisie au pavé décimal
+   * dans cette unité (`parseDistanceInput`), mêmes règles que les cases de distance de l'exercice libre.
+   */
+  readonly distanceUnit?: DistanceUnit;
   /**
    * Recette iPhone du 26/11/2026 (après-midi, Hermann : « La dernière colonne du tableau est alignée à droite ») : texte calé à droite
    * de la case (dernière colonne des tableaux Tabata, 30/30, HIIT, Renforcement, Death by).
@@ -468,7 +527,15 @@ export function TableCell({
       value={shown}
       onFocus={() => {
         setFocused(true);
-        setEntry({ text: entryOf(kind, value === null ? null : Math.abs(value)), fresh: true });
+        setEntry({
+          text:
+            distanceUnit !== undefined
+              ? value === null
+                ? ""
+                : distanceInputText(Math.abs(value), distanceUnit)
+              : entryOf(kind, value === null ? null : Math.abs(value)),
+          fresh: true,
+        });
         onFocus?.();
       }}
       onBlur={() => {
@@ -478,7 +545,8 @@ export function TableCell({
       onChangeText={(next) => {
         const state = composeCellEntry(kind, entry, shown, next);
         setEntry(state);
-        const magnitude = valueOf(kind, state.text, durationMin);
+        const parsed = distanceUnit !== undefined ? parseDistanceInput(state.text, distanceUnit) : null;
+        const magnitude = parsed !== null ? (parsed.ok ? parsed.micrometres : null) : valueOf(kind, state.text, durationMin);
         onChange(magnitude === null ? null : effectiveSign * magnitude);
       }}
       editable={!disabled}
@@ -490,7 +558,9 @@ export function TableCell({
       contextMenuHidden
       placeholder={placeholder ?? t().dash}
       // Tableau : cellule vide « — » en rouge (A §4.5, B §4.5).
-      placeholderTextColor={load ? LOAD_EMPTY : missing && fixed ? colors.danger : missing || badge ? valueFieldColors.editable : valueFieldColors.disabled}
+      // Hermann, 11/12/2026 (général) : charge activée, « (—) » du tableau en bleu (valeur modifiable), grisé seulement si la case l'est.
+      // [« (—) » toujours gris — remplacé.] Pause (sans texte d'attente propre) : inchangée.
+      placeholderTextColor={load ? (placeholder !== undefined && !disabled ? valueFieldColors.editable : LOAD_EMPTY) : missing && fixed ? colors.danger : missing || badge ? valueFieldColors.editable : valueFieldColors.disabled}
       accessibilityLabel={label}
       style={fixed ? [...fieldStyle, { width }] : [...fieldStyle, styles.cellOverlay]}
       testID={testID}
@@ -679,6 +749,7 @@ export function ChargeValue({
   binding,
   label,
   tappable = false,
+  disabled = false,
   testID,
 }: {
   /**
@@ -686,6 +757,8 @@ export function ChargeValue({
    * elle est active ») : la charge active se touche comme une case. Sous une cellule : atteinte par Précédent / Suivant seulement.
    */
   readonly tappable?: boolean;
+  /** Hermann, 11/12/2026 (For time, séries Identiques) : charge héritée de « Tour 1 », grisée. */
+  readonly disabled?: boolean;
   readonly value: number | null;
   readonly onChange: (value: number | null) => void;
   readonly binding: ReturnType<CellBinding>;
@@ -708,6 +781,7 @@ export function ChargeValue({
       load
       // Recette du 05/11/2026 (e-fortime-charge) : la charge s'atteint par Précédent / Suivant.
       barOnly={!tappable}
+      disabled={disabled}
       onChange={onChange}
       {...binding}
       label={label}
@@ -751,10 +825,18 @@ export function signedText(value: number, mode: ExecutionMode | undefined): stri
   return `${value < 0 ? "−" : "+"} ${mode === "DURATION" ? formatPrimeDuration(Math.abs(value)) : Math.abs(value)}`;
 }
 
-/** Valeur sans unité (« 10 ») ou durée au format M′SS″ (B §4.4). */
-export function valueText(value: number, mode: ExecutionMode | undefined): string {
+/** Valeur sans unité (« 10 ») ou durée au format M′SS″ (B §4.4) ; distance avec son unité (« 400 m », 10/12/2026). */
+export function valueText(value: number, mode: ExecutionMode | undefined, distanceUnit?: DistanceUnit): string {
+  if (mode === "DISTANCE") return formatDistance(value, distanceUnit ?? "m");
   return mode === "DURATION" ? formatPrimeDuration(value) : String(value);
 }
+
+/** Style racine d'un tableau de format : sans retrait bas dans le cadre du format déplié en place (recette du 12/12/2026). */
+function useInlineTableStyle() {
+  const inlineTable = useContext(InlineTableContext);
+  return inlineTable === null ? styles.table : [styles.table, styles.tableInline];
+}
+
 
 /**
  * AMRAP — tableau « paramètres en colonnes » (spécification de Hermann du 08/11/2026, B) : Mouvement | Objectif | (Par tour) | Max ;
@@ -776,10 +858,11 @@ export function AmrapTable({
   readonly onAddLoad?: (index: number) => void;
   readonly cell: CellBinding;
 }) {
+  const tableStyle = useInlineTableStyle();
   const tt = t().table;
   const heads = [tt.objective, ...(increasing ? [tt.perRound] : []), tt.max];
   return (
-    <View style={styles.table} testID="format-amrap-table">
+    <View style={tableStyle} testID="format-amrap-table">
       <MovementTableHeader heads={heads} />
       {movements.map((item, index) => {
         const values = item.values;
@@ -940,9 +1023,10 @@ export function DeathByTable({
   readonly onAddLoad?: (index: number) => void;
   readonly cell: CellBinding;
 }) {
+  const tableStyle = useInlineTableStyle();
   const tt = t().table;
   return (
-    <View style={styles.table} testID="format-death-by-table">
+    <View style={tableStyle} testID="format-death-by-table">
       <MovementTableHeader heads={[tt.start, tt.increment]} />
       {movements.map((item, index) => {
         const values = item.values;
@@ -1053,10 +1137,11 @@ export function ObjectivePauseTable({
   readonly onAddLoad: (index: number) => void;
   readonly cell: CellBinding;
 }) {
+  const tableStyle = useInlineTableStyle();
   const tt = t().table;
   const defaultMode = model === "TABATA" || model === "INTERVALS_30_30" || model === "HIIT" ? "DURATION" : "REPETITIONS";
   return (
-    <View style={styles.table} testID="format-objective-pause-table">
+    <View style={tableStyle} testID="format-objective-pause-table">
       <MovementTableHeader heads={[tt.objective, tt.pause]} />
       {movements.map((item, index) => {
         const values = item.values;
@@ -1195,6 +1280,7 @@ export function SeriesTable({
   readonly overflow?: readonly { readonly index: number; readonly column: number }[];
   readonly cell: CellBinding;
 }) {
+  const tableStyle = useInlineTableStyle();
   const tableHead = useTableHeader();
   const tt = t().table;
   const reduceMotion = useReduceMotion();
@@ -1281,7 +1367,7 @@ export function SeriesTable({
     return { ...values, cells };
   };
   return (
-    <View style={[styles.table, styles.seriesTable]} testID={`${prefix}-table`}>
+    <View style={[tableStyle, styles.seriesTable]} testID={`${prefix}-table`}>
       <View style={styles.seriesNames} testID={`${prefix}-names`}>
         {/* Recette du 08/11/2026 après-midi (c-emom-recap, Hermann : « Le titre mouvement n'est pas correctement aligné ») : le titre,
             positionné en absolu, ignorait la marge gauche de 16 de son conteneur (x = 0 au lieu de 16) ; il est désormais dans une zone
@@ -1398,6 +1484,10 @@ export function SeriesTable({
 const styles = StyleSheet.create({
   // Cadre du tableau (370, fond et rayon portés par le cadre de l'écran) : pas de marge haute, marge basse 3,5 (A §4.2, B §4.2).
   table: { paddingBottom: TABLE_LAYOUT.bottomInset },
+  // Recette du 12/12/2026 (Hermann : « Tous les formats : la marge en bas de la dernière carte d'un mouvement est trop grande de quelques
+  // pixels ») : format déplié en place, cadre du tableau fermé au bas de la dernière ligne (Figma `13638:24364`, « Lignes du tableau »
+  // 314 → 434, dernier mouvement 374 → 434). [Retrait bas de 3,5 aussi dans le cadre — remplacé.]
+  tableInline: { paddingBottom: 0 },
   header: { flexDirection: "row", height: TABLE_LAYOUT.headerHeight, paddingHorizontal: TABLE_LAYOUT.sideInset },
   // En-tête : Inter Medium 12, #595E66, texte de 15 à y = 6,5 (A §4.3, B §4.3).
   headText: { fontFamily: "Inter_500Medium", fontWeight: "500", fontSize: 12, lineHeight: 15, color: SECTION },
