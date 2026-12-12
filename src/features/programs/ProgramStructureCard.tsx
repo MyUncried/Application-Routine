@@ -319,10 +319,11 @@ export function ProgramStructureCard({ open, onDismiss, setting, start, end, end
                     l'option active dans tous les cas »). [Segmenté natif — remplacé : une ligne par segment, il dépassait la carte.] */}
                 <View style={styles.segmentZone}>
                   <RhythmSegmented<RestRhythm>
+                    // Ordre (recette du 12/12/2026, Hermann : « début de période ensuite fin de période ensuite personnalisée »).
                     options={[
                       { value: "PERIOD_START", label: t.periodStart },
-                      { value: "CUSTOM", label: t.custom },
                       { value: "PERIOD_END", label: t.periodEnd },
+                      { value: "CUSTOM", label: t.custom },
                     ]}
                     value={rhythm}
                     onChange={(next) => withRest("CADENCE", { ...rest, rhythm: next, everyPeriods })}

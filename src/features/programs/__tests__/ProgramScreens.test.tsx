@@ -929,7 +929,10 @@ describe("D-690 — sélecteur de structure du programme", () => {
     // Segmenté natif à trois options, « Fin de période » sélectionnée, toutes disponibles.
     expect(rhythmOption("PERIOD_END").props.accessibilityState).toMatchObject({ selected: true });
     expect(rhythmOption("CUSTOM").props.accessibilityState).toMatchObject({ selected: false });
-    expect(["PERIOD_START", "CUSTOM", "PERIOD_END"].map((value) => textOf(rhythmOption(value)))).toEqual(["Début\nde période", "Autre", "Fin\nde période"]);
+    // Ordre : Début de période, Fin de période, Personnalisé.
+    const options = screen.UNSAFE_root.findAll((node) => typeof node.props.testID === "string" && node.props.testID.startsWith("program-structure-rhythm-segmented-") && typeof node.type !== "string");
+    expect([...new Set(options.map((node) => node.props.testID as string))]).toEqual(["period_start", "period_end", "custom"].map((value) => `program-structure-rhythm-segmented-${value}`));
+    expect(["PERIOD_START", "PERIOD_END", "CUSTOM"].map((value) => textOf(rhythmOption(value)))).toEqual(["Début\nde période", "Fin\nde période", "Personnalisé"]);
     // Taille minimale (recette du 12/12/2026 : « réduire la taille des contrôles segment au maximum ») : les trois segmentés.
     for (const drawer of ["mode", "placement"]) expect(JSON.stringify(segmented(drawer).props.modifiers)).toContain("mini");
     // Récurrence : segmenté sur mesure, aucun segmenté natif dans son tiroir.
