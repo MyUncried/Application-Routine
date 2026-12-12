@@ -40,7 +40,7 @@ Sources comparées : D-599, D-633, RM-276, D-669 (A09, A12), et les maquettes Fi
 - **Registre, D-633** : formulation « écran de frise » annotée, texte d'origine conservé.
 - **Chapitre 13 (CE-PROG-02-C)** : sections Comptage et Navigation alignées sur D-672.
 
-## Hypothèses à confirmer
+## Hypothèses (confirmées par Hermann le 10/12/2026 : « je suis ok pour les deux hypothèses »)
 
 - Le pas d'une semaine est appliqué aussi à la frise au jour. Hermann ne s'y est pas opposé.
 - Le glissement est appliqué aussi au calendrier, où il déplace d'un mois.

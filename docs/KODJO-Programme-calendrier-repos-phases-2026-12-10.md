@@ -15,7 +15,7 @@ Aucune règle de ce document ne modifie le comportement livré.
 | Début S, fin E | Dates du programme, bornes incluses. | Acté |
 | Durée prescrite L | Nombre de jours saisi dans « Durée ». En repos intégré, L = nombre de jours du calendrier de S à E. En repos inséré, L = nombre de **jours d'entraînement** ; E est calculée. | Acté (D-633 : « intégré : date de fin inchangée » ; « inséré : jours d'entraînement préservés, date de fin reportée ») ; affichage proposé (P1) |
 | Repos périodique | Durée r jours, cadence c jours (c = X jours, ou 7 × N semaines). Contrainte : 1 ≤ r < c. | Acté (D-633, D-669 A02) |
-| Jour de repos | Jour sans occurrence ni rappel des routines du programme (D-630). | Acté |
+| Jour de repos | Jour sans occurrence ni rappel des routines du programme (D-630). Exception : une séance déplacée à la main, ou un créneau ajouté à la main (D-554), peut y être posé ; elle reste prévue, rappelée et comptée. [Précisé le 11/12/2026 (Q1-1) : une séance ramenée à la main sur son jour d'origine déjà en repos est aussi un placement volontaire ; ramenée sur son jour d'origine encore actif, elle suit de nouveau la routine.] | Acté (D-630 ; exception : AR-2 et AR-3, Hermann, 10/12/2026 : « 2. Ko. Je propose qu'une séance déplacée à la main puisse être posée sur un repos. » ; Q1-1, Hermann, 11/12/2026 : « B ») |
 | Jour actif | Tout jour du programme qui n'est pas un jour de repos. | Acté |
 | Période | Glissante : N jours, comptés depuis S. Calendaire : semaine du calendrier de l'appareil ; la première et la dernière peuvent être partielles. | Acté (D-632, D-633, D-669 A06) |
 
@@ -66,7 +66,7 @@ Aucune règle de ce document ne modifie le comportement livré.
 
 | Règle | Contenu | Statut |
 |---|---|---|
-| Ancrage | Tout repos, même ajouté en cours de programme, se compte depuis S. | Acté (D-633) |
+| Ancrage | Tout repos, même ajouté en cours de programme, se compte depuis S. [Précisé le 11/12/2026 (Q3-1, Hermann : « B ») : changer la date de début après le démarrage recale tout l'avenir (repos, phases, fin selon D-673) sur le nouveau début ; le passé reste inchangé ; l'écart irrégulier entre le dernier repos passé et le premier repos recalculé est accepté.] | Acté (D-633 ; Q3-1, Hermann, 11/12/2026) |
 | Prospectif | Ajouter, modifier ou supprimer un repos ne change que les jours à partir de demain. Le passé, la journée en cours et les occurrences commencées sont intacts ; les occurrences futures et les rappels sont recalculés. | Prospectif et passé protégé : acté (D-536, D-630) ; « à partir de demain » : proposé (P8) |
 | Échéance ferme | Un réglage qui reporte E (inséré, phase allongée) au-delà d'une échéance ferme est signalé, jamais appliqué silencieusement. | Acté (D-669 A01) |
 | Unités | Semaines vers jours : conversion exacte (× 7). Jours vers semaines : proposé seulement si la valeur est un multiple de 7 ; sinon la valeur reste en jours. Jamais d'arrondi silencieux. | Proposé (P9), conforme à la revue B03 point 6 |
@@ -76,8 +76,8 @@ Aucune règle de ce document ne modifie le comportement livré.
 | Règle | Statut |
 |---|---|
 | « À la transition de phase » : un passage par transition réelle, aucun à la seule sortie d'un repos ; dernier palier conservé. | Acté (D-668) |
-| Palier en durée : le temps s'écoule pendant un repos intégré et il est suspendu pendant un repos inséré. Un passage qui échoit pendant un repos s'applique au premier jour actif suivant. | Acté (D-669 A04) |
-| Palier « après N » : compte les créneaux complétés ; aucun créneau pendant un repos. | Acté (D-669 A09) |
+| Palier en durée : le temps s'écoule pendant un repos intégré et il est suspendu pendant un repos inséré. Un passage qui échoit pendant un repos s'applique au premier jour actif suivant. [Précisé le 11/12/2026 (Q5-3, Hermann : « A ») : un seul passage à la reprise, quel que soit le nombre d'échéances tombées pendant le repos ; le palier suivant compte sa durée à partir de la reprise ; en intégré, le programme peut finir sans atteindre le dernier palier.] | Acté (D-669 A04 ; Q5-3, Hermann, 11/12/2026) |
+| Palier « après N » : compte les créneaux complétés ; aucun créneau pendant un repos. [Complété le 11/12/2026 (contre-revue R2-02) : sauf séance déplacée ou créneau ajouté à la main (§ 1, AR-2, AR-3) ; leur prise en compte dans le compteur est la question Q5-1, à trancher avant le lot 5.] | Acté (D-669 A09) |
 
 ## 7. Propositions P1 à P9 — validées le 10/12/2026 (D-670)
 

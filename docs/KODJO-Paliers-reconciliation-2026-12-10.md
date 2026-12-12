@@ -53,7 +53,7 @@ Les renvois « § n » visent la [conception du 4/12/2026](KODJO-Conception-prog
 
 ### 2.3 Application (§ 5.3, retenue)
 
-- Le palier s'applique au lancement d'une séance, quand le contenu est résolu puis figé.
+- Le palier s'applique au lancement d'une séance, quand le contenu est résolu puis figé. [Précisé le 11/12/2026, arbitrage Q5-2 — Hermann, 11/12/2026 : « A, confirmé. Une séance rattrapée se lance avec le palier actif au moment du lancement. Un palier en durée progresse avec le temps ; celui qui veut lier la progression aux séances faites choisit un palier « après N séances », dont le compteur n'avance pas pour une séance manquée. »]
 - Les valeurs du palier actif remplacent celles de la référence pour les seuls paramètres suivis.
 - Une exception d'occurrence (D-536) ne modifie pas le palier, qui s'applique aux séances présentes.
 - Une occurrence hors du programme n'existe pas pour une routine rattachée (D-635).
@@ -96,6 +96,14 @@ Ce journal sert au comptage « depuis l'activation ». Les confirmations (suppri
 - **Repos.** Un palier en durée s'écoule pendant un repos intégré et il est suspendu pendant un repos inséré. Un passage qui échoit pendant un repos s'applique au premier jour actif suivant (D-669 A04).
 - **Confirmation.** « Me demander de confirmer » est supprimé (D-633) : le passage automatique s'applique sans confirmation. Un palier est « franchi », jamais « validé ».
 - **Dernier palier.** Il n'a pas de franchissement : la routine y reste jusqu'à sa fin (D-668). Il ne déclenche pas d'autre routine (P3 reporté).
+
+### 2.7 bis Précisions validées le 10/12/2026 (A-P1 à A-P3)
+
+- **A-P1** : un créneau à plusieurs séances est complété quand toutes ses séances sont complétées.
+- **A-P2** : la nature de passage peut changer en cours de routine ; le palier actif reste actif ; le compteur de la nouvelle nature part de l'activation du palier actif ; « À la transition de phase » ne compte que les transitions postérieures au changement.
+- **A-P3** : un paramètre suivi dont l'élément a été supprimé de la référence est une incompatibilité : signalée ; exécution sans ce paramètre confirmée et tracée.
+
+Source : D-671, complément du 10/12/2026 (Hermann : « Pour le reste, c'est validé »).
 
 ### 2.8 Affichage (§ 11, retenu)
 
