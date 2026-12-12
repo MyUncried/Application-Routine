@@ -121,6 +121,19 @@ export const programs = {
      */
     routineSlotsOne: "1 créneau, jusqu’au {end}",
     routineSlotsMany: "{count} créneaux, jusqu’au {end}",
+    /** Lot 3 (D-633, CE-PROG-02-C) : blocs de la zone de contexte et lignes de la carte unique. */
+    start: "Début",
+    duration: "Durée",
+    end: "Fin",
+    /** D-673 : interrupteur en dernier dans la carte unique. */
+    endFixed: "Date de fin fixe",
+    /** D-633 : « Enregistrer » pleine largeur en bas. */
+    saveLabel: "Enregistrer",
+    /** CE-PROG-02-C, état vide. */
+    emptyPlan: "Ajoute une routine ou planifie une séance avec +",
+    /** D-633 : options du bouton « + ». */
+    addPhase: "Ajouter une phase",
+    planSession: "Planifier une séance",
   },
   /** D-543 (Hermann, 23/11/2026 ; DSF Programmes § 1) : période d'un programme. */
   period: {
@@ -157,6 +170,8 @@ export const programs = {
     shortenedConfirm: "Confirmer",
     /** [interprétation] Roulette du nombre hors iOS. */
     validate: "Valider",
+    /** Lot 3 (PROG 13c) : ligne « Pendant » de la carte unique. */
+    during: "Pendant",
   },
   /** « Rattacher une routine existante » (D-549). */
   attach: {

@@ -210,7 +210,9 @@ export default function RootLayout() {
               {/* PROG-CAT-01 (CE-PROG-02, D-548) : « Créer ou configurer un programme », feuille native avec poignée au-dessus du
                   catalogue ; « Rattacher une routine existante » posée dessus ; consentement au suivi de la douleur (« PROG —
                   13b », D-551), feuille ajustée à son contenu, fermée par le geste comme par « Annuler ». */}
-              <Stack.Screen name="program-sheet" options={{ ...NATIVE_SHEET_OPTIONS, sheetGrabberVisible: true }} />
+              {/* Lot 3 des programmes (D-633 : « la modale ne prend pas tout l’écran, il me semble qu’elle devrait ») : plein écran,
+                  gabarit de la composition. [Feuille native avec poignée — remplacée.] */}
+              <Stack.Screen name="program-sheet" options={{ presentation: "fullScreenModal" }} />
               <Stack.Screen name="program-attach" options={NATIVE_SHEET_OPTIONS} />
               <Stack.Screen
                 name="pain-consent"

@@ -240,6 +240,7 @@ export class ProgramService {
           // Intégré : la fin saisie (comportement existant) ; inséré : la fin calculée (D-633).
           endDate: last.restMode === "INTEGRATED" ? endDate : calendarEnd,
           painTracking: draft.painTracking,
+          endFixed: draft.endFixed ?? base.endFixed,
           updatedAt: at,
         };
         await programs.saveWithCalendar(program, nextVersions);

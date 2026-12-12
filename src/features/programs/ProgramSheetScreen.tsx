@@ -1,9 +1,10 @@
 import { useFocusEffect, useRouter } from "expo-router";
-import { useCallback, useEffect, useRef, useState } from "react";
-import { Pressable, ScrollView, StyleSheet, Switch, Text, TextInput, View } from "react-native";
+import { useCallback, useEffect, useRef, useState, type ReactNode, type RefObject } from "react";
+import { Platform, Pressable, ScrollView, StyleSheet, Switch, Text, TextInput, View } from "react-native";
 import { GestureHandlerRootView } from "react-native-gesture-handler";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
 
-import { formatLocalDate, type LocalDate, type Routine } from "@/domain/planning/Routine";
+import { addDays, formatLocalDate, type LocalDate, type Routine } from "@/domain/planning/Routine";
 import {
   draftFromProgram,
   duplicateProgramDraft,
@@ -15,32 +16,31 @@ import {
 import { fillTemplate } from "@/features/activities/movementChoicePresentation";
 import { SwipeActionsRow } from "@/features/activities/SwipeActionsRow";
 import { JournalRoutineCard } from "@/features/planning/JournalRoutineCard";
-import { DATE_PANEL_WIDTH, DateCalendar, Pill } from "@/features/planning/PlanningControls";
-import { PlanningPopover, PlanningWheelPopover, type PopoverAnchor } from "@/features/planning/PlanningWheelPopover";
+import { DateCalendar } from "@/features/planning/PlanningControls";
+import { PlanningWheelPopover, type PopoverAnchor } from "@/features/planning/PlanningWheelPopover";
+import { CreateMenu } from "@/features/sessions/CreateMenu";
 import { DecisionDialog } from "@/features/sessions/DecisionDialog";
 import { NumberWheelPicker } from "@/features/sessions/NumberWheelPicker";
 import { strings } from "@/shared/i18n";
-import { KodjoIcon } from "@/shared/ui/KodjoIcon";
-import { ScreenShell } from "@/shared/ui/ScreenShell";
-import { NativeSheetTop } from "@/shared/ui/SheetFixedTop";
+import { finalActionContentPadding } from "@/shared/ui/finalAction";
+import { FloatingCreateButton, type FloatingCreateAnchor } from "@/shared/ui/FloatingCreateButton";
+import { FLOATING_BOTTOM_GAP, FLOATING_BUTTON_SIZE } from "@/shared/ui/floatingCreatePosition";
+import { PrimaryActionButton, PrimaryActionZone, usePrimaryActionZone } from "@/shared/ui/PrimaryActionZone";
+import { FixedHeader, ScreenShell } from "@/shared/ui/ScreenShell";
 import { SwipeScrollLockContext } from "@/shared/ui/swipeScrollLock";
 import { switchNudge } from "@/shared/ui/switchNudge";
 import { colors, layout, spacing, switchOffColors, type } from "@/shared/ui/tokens";
 
 import {
   boundedEnd,
-  datesInfoLine,
   DURATION_MAX,
   DURATION_MIN,
-  DURATION_UNITS,
   durationEnd,
   durationCovering,
   durationFromDates,
-  durationInfoLine,
   unitLabel,
   type DurationUnit,
   type PeriodDuration,
-  type PeriodMode,
 } from "./programPeriod";
 import { OutsidePeriodDialog } from "./OutsidePeriodDialog";
 import { CollisionDialog } from "@/features/planning/CollisionDialog";
@@ -75,14 +75,23 @@ import { FadeText, FadeView } from "@/shared/ui/Fade";
  */
 
 const t = strings.programs.sheet;
-/** Figma « PROG — 13 » : objectif Inter Medium 14 #666C7E ; ligne secondaire d'une routine #9499A8. */
-const OBJECTIVE_COLOR = "#666C7E";
-const MUTED = "#9499A8";
 const ROW_ACTION_WIDTH = 90;
 const DURATION_COUNTS = Array.from({ length: DURATION_MAX - DURATION_MIN + 1 }, (_, index) => DURATION_MIN + index);
 /** [Interprétation] « pendant » choisi sans fin connue : 1 jour (borne basse de D-543). */
 const DEFAULT_DURATION: PeriodDuration = { unit: "DAY", count: DURATION_MIN };
 const tp = strings.programs.period;
+/** Roue de la durée, seconde colonne : 0 = jours, 1 = semaines (D-633). */
+const WHEEL_UNITS = [0, 1];
+/**
+ * Lot 3 (A-E1 : « en création, actif dès qu'il y a un nom ») : période par défaut d'un nouveau programme — à partir d'aujourd'hui,
+ * 4 semaines. [Choix fait pendant le développement (C8), à confirmer : CE-PROG-02-C prévoit une période par défaut sans la
+ * fixer.]
+ */
+const DEFAULT_WEEKS = 4;
+
+function creationDraft(today: LocalDate): ProgramDraft {
+  return { ...emptyProgramDraft(), startDate: today, endDate: addDays(today, DEFAULT_WEEKS * 7 - 1) };
+}
 
 /**
  * Lot 2 (D-635 ; O1, A-E3) : créneaux à venir que la coche retirera. Période raccourcie : « N créneaux seront supprimés » (D-543,
@@ -91,13 +100,13 @@ const tp = strings.programs.period;
 type Shortening = { readonly count: number; readonly shortened: boolean };
 
 type Params = { readonly programId?: string; readonly duplicateOf?: string };
-type DateField = "START" | "END";
+type PeriodRow = "START" | "DURATION" | "END";
 
 export function ProgramSheetScreen({ params }: { readonly params: Params }) {
   const router = useRouter();
   const programs = useProgramService();
   const [draft, setDraft] = useState<ProgramDraft | null>(() =>
-    params.programId === undefined && params.duplicateOf === undefined ? emptyProgramDraft() : null,
+    params.programId === undefined && params.duplicateOf === undefined ? creationDraft(programs.today()) : null,
   );
   // Programme enregistré (configuration, ou nouveau programme enregistré avant de planifier) ; `null` : création.
   const [stored, setStored] = useState<Program | null>(null);
@@ -126,10 +135,16 @@ export function ProgramSheetScreen({ params }: { readonly params: Params }) {
     },
     [],
   );
-  const [popover, setPopover] = useState<{ readonly field: DateField; readonly anchor: PopoverAnchor } | null>(null);
-  // D-543 : « au [date] » ou « pendant [N] [unité] » ; le mode n'est pas enregistré (le programme garde début et fin).
-  const [periodMode, setPeriodMode] = useState<PeriodMode>("DATES");
-  const [duration, setDuration] = useState<PeriodDuration>(DEFAULT_DURATION);
+  // Lot 3 (D-673) : carte unique de la période, ouverte depuis la zone de contexte ; ligne dont le calendrier est affiché.
+  const [cardOpen, setCardOpen] = useState(false);
+  const [selectedRow, setSelectedRow] = useState<PeriodRow | null>(null);
+  const [wheelUnit, setWheelUnit] = useState<DurationUnit>("WEEK");
+  const [menuOpen, setMenuOpen] = useState(false);
+  // A-E1 : une routine planifiée depuis l'écran est une modification (la croix la supprimerait).
+  const [plannedHere, setPlannedHere] = useState(false);
+  const [floatingAnchor, setFloatingAnchor] = useState<FloatingCreateAnchor | null>(null);
+  const actionZone = usePrimaryActionZone();
+  const insets = useSafeAreaInsets();
   const [countAnchor, setCountAnchor] = useState<PopoverAnchor | null>(null);
   const [shortening, setShortening] = useState<Shortening | null>(null);
   // Recette du lot 2 (11/12/2026, B24, Hermann : « Il faut un message de confirmation ») : routine dont « Retirer » attend la
@@ -138,6 +153,7 @@ export function ProgramSheetScreen({ params }: { readonly params: Params }) {
   // Lot 2b (B09, B12, B15) : collisions créées par l'extension de la période, présentées à la coche.
   const [periodCollisions, setPeriodCollisions] = useState<{ readonly view: CollisionView; readonly adjustment: Shortening } | null>(null);
   const countRef = useRef<View>(null);
+  const durationSummaryRef = useRef<View>(null);
   const [saving, setSaving] = useState(false);
   const [saveFailed, setSaveFailed] = useState(false);
   const [hint, setHint] = useState(false);
@@ -155,8 +171,6 @@ export function ProgramSheetScreen({ params }: { readonly params: Params }) {
     }
     setSwipeLocked(locked);
   }, []);
-  const startRef = useRef<View>(null);
-  const endRef = useRef<View>(null);
   const savingRef = useRef(false);
   /** Lot 1 (T3) : empreinte de la dernière projection ; `null` : aucune. */
   const fingerprintRef = useRef<{ readonly value: string; readonly routineIds: readonly string[] } | null>(null);
@@ -177,7 +191,10 @@ export function ProgramSheetScreen({ params }: { readonly params: Params }) {
   const [followed, setFollowed] = useState<{ readonly source: readonly Routine[]; readonly key: string; readonly map: ReadonlyMap<string, Routine> } | null>(null);
   const draftStart = draft?.startDate ?? null;
   const draftEnd = draft?.endDate ?? null;
-  const pickerOpen = popover !== null || countAnchor !== null;
+  // D-633 : durée affichée en semaines si elle en est un nombre entier, sinon en jours.
+  const duration = draftStart !== null && draftEnd !== null ? durationFromDates(draftStart, boundedEnd(draftStart, draftEnd)) : DEFAULT_DURATION;
+  // Recette du lot 2 (l2-raccourcir) : la question du raccourcissement s'ouvre à la fermeture du calendrier ou de la roue.
+  const pickerOpen = countAnchor !== null || (cardOpen && selectedRow !== null);
   useEffect(() => {
     if (stored === null || draftStart === null || draftEnd === null || routines.length === 0) return undefined;
     let cancelled = false;
@@ -253,6 +270,7 @@ export function ProgramSheetScreen({ params }: { readonly params: Params }) {
         const known = knownRoutinesRef.current;
         if (known !== null) {
           for (const routine of list) if (!known.has(routine.id)) createdRoutinesRef.current.add(routine.id);
+          setPlannedHere(createdRoutinesRef.current.size > 0);
           knownRoutinesRef.current = null;
         }
         setRoutines(list);
@@ -294,7 +312,16 @@ export function ProgramSheetScreen({ params }: { readonly params: Params }) {
   if (draft === null) return <ScreenShell backgroundColor={colors.catalogueProgramsBackground}>{null}</ScreenShell>;
 
   const issues = validateProgramDraft(draft);
-  const canSave = issues.length === 0 && !saving;
+  // A-E1 : actif dès qu'une modification valide existe ; grisé si le brouillon est invalide ou identique ; en création, dès que
+  // le brouillon est valide (période par défaut : un nom suffit).
+  const changed =
+    params.programId === undefined ||
+    stored === null ||
+    attaching.length > 0 ||
+    detaching.size > 0 ||
+    plannedHere ||
+    !sameDraft(draft, draftFromProgram(stored));
+  const canSave = issues.length === 0 && !saving && changed;
   const update = (patch: Partial<ProgramDraft>) => {
     setHint(false);
     setDraft((current) => (current === null ? current : { ...current, ...patch }));
@@ -512,287 +539,321 @@ export function ProgramSheetScreen({ params }: { readonly params: Params }) {
     );
   };
 
-  const openDate = (field: DateField) => {
-    const node = (field === "START" ? startRef : endRef).current;
-    node?.measureInWindow((x, y, width, height) => {
-      setPopover({ field, anchor: { x, y, width, height } });
-    });
-  };
-
-  // D-543 : changement de mode sans perte — de dates vers durée, en jours, ou en semaines si multiple de 7 ; de durée vers dates,
-  // la fin calculée est gardée.
-  const chooseMode = (mode: PeriodMode) => {
-    if (mode === periodMode) return;
-    if (mode === "DURATION") {
-      const next = draft.startDate !== null && draft.endDate !== null ? durationFromDates(draft.startDate, boundedEnd(draft.startDate, draft.endDate)) : DEFAULT_DURATION;
-      setDuration(next);
-      if (draft.startDate !== null) update({ endDate: durationEnd(draft.startDate, next) });
+  /**
+   * Lot 3 (D-633, D-673 ; Figma PROG 13c `14409:25937`) : Durée et Fin se recalculent l'une l'autre. Nouveau début : sans fin
+   * fixe, la durée est gardée et la fin suit ; avec une fin fixe, la fin reste et la durée devient la variable (D-673).
+   */
+  const changeStart = (value: LocalDate) => {
+    if (draft.endDate === null) {
+      update({ startDate: value });
+      return;
     }
-    setPeriodMode(mode);
+    if (draft.endFixed === true) {
+      update({ startDate: value, endDate: draft.endDate < value ? value : draft.endDate });
+      return;
+    }
+    update({ startDate: value, endDate: durationEnd(value, duration) });
   };
-  const changeDuration = (next: PeriodDuration) => {
-    setDuration(next);
-    if (draft.startDate !== null) update({ endDate: durationEnd(draft.startDate, next) });
+  const openWheel = (anchor: RefObject<View | null>) => {
+    if (draft.startDate === null) return;
+    const unit: DurationUnit = duration.unit === "WEEK" ? "WEEK" : "DAY";
+    setWheelUnit(unit);
+    anchor.current?.measureInWindow((x, y, width, height) => setCountAnchor({ x, y, width, height }));
   };
-  const openCount = () => {
-    countRef.current?.measureInWindow((x, y, width, height) => setCountAnchor({ x, y, width, height }));
+  /** Bloc de la zone de contexte : ouvre la carte unique ; Durée ouvre aussitôt sa roue ; Début ou Fin, son calendrier. */
+  const toggleCard = (row: PeriodRow) => {
+    if (row === "DURATION") {
+      setCardOpen(true);
+      setSelectedRow(null);
+      openWheel(durationSummaryRef);
+      return;
+    }
+    if (cardOpen && row === selectedRow) {
+      setCardOpen(false);
+      setSelectedRow(null);
+      return;
+    }
+    setCardOpen(true);
+    setSelectedRow(row);
   };
-  const periodInfo =
-    draft.startDate === null || draft.endDate === null
-      ? null
-      : periodMode === "DATES"
-        ? datesInfoLine(draft.startDate, boundedEnd(draft.startDate, draft.endDate))
-        : durationInfoLine(draft.startDate, draft.endDate, duration.unit);
-  const modeLabel = periodMode === "DATES" ? tp.modeDates : tp.modeDuration;
+  const selectRow = (row: PeriodRow) => {
+    if (row === "DURATION") {
+      setSelectedRow(null);
+      openWheel(countRef);
+      return;
+    }
+    setSelectedRow((current) => (current === row ? null : row));
+  };
+  const wheelCount = draft.startDate !== null && draft.endDate !== null ? durationCovering(draft.startDate, boundedEnd(draft.startDate, draft.endDate), wheelUnit).count : duration.count;
+  const changeWheel = (unit: DurationUnit, count: number) => {
+    if (draft.startDate === null) return;
+    update({ endDate: durationEnd(draft.startDate, { unit, count }) });
+  };
+  const durationText = draft.startDate === null || draft.endDate === null ? t.chooseDate : `${duration.count} ${unitLabel(duration.unit, duration.count)}`;
+  const startText = draft.startDate === null ? t.chooseDate : formatDayMonthYear(draft.startDate);
+  const endText = draft.endDate === null ? t.chooseDate : formatDayMonthYear(draft.endDate);
+  const endFixed = draft.endFixed === true;
 
   // Contre-recette du 23/11/2026 (m) : « Créer un programme » (création, copie) ; « Modifier le programme » (programme ouvert
   // depuis le catalogue). Un nouveau programme enregistré pour planifier reste en création.
   const title = params.programId === undefined ? t.titleNew : t.titleEdit;
+  // D-634 (C21) : le dernier élément défile au-dessus de « Enregistrer » et du bouton « + » superposés.
+  const bottomReserve = actionZone.scrollReserve + FLOATING_BUTTON_SIZE + FLOATING_BOTTOM_GAP + spacing[12];
+
+  const summary = (label: string, value: string, row: PeriodRow, testID: string, trailing?: ReactNode, ref?: RefObject<View | null>) => (
+    <Pressable
+      ref={ref}
+      collapsable={false}
+      onPress={() => toggleCard(row)}
+      accessibilityRole="button"
+      accessibilityLabel={`${label}, ${value}`}
+      accessibilityState={{ expanded: cardOpen }}
+      style={styles.summaryBlock}
+      testID={testID}
+    >
+      <Text style={styles.summaryLabel}>{label}</Text>
+      <View style={styles.summaryValueLine}>
+        <Text style={styles.summaryValue} numberOfLines={1}>
+          {value}
+        </Text>
+        {trailing}
+      </View>
+    </Pressable>
+  );
+  const row = (key: PeriodRow, label: string, value: string, testID: string, ref?: RefObject<View | null>) => (
+    <Pressable
+      ref={ref}
+      collapsable={false}
+      onPress={() => selectRow(key)}
+      accessibilityRole="button"
+      accessibilityLabel={`${label}, ${value}`}
+      accessibilityState={{ selected: selectedRow === key }}
+      style={styles.periodRow}
+      testID={testID}
+    >
+      <Text style={styles.periodRowLabel}>{label}</Text>
+      <View style={[styles.periodRowValue, selectedRow === key || (key === "DURATION" && countAnchor !== null) ? styles.periodRowValueSelected : null]}>
+        <Text style={styles.periodRowValueText}>{value}</Text>
+      </View>
+    </Pressable>
+  );
 
   return (
-    // Contre-recette du 23/11/2026 (r3) : racine des gestes natifs propre à la feuille (formSheet, présentée hors de la vue
-    // racine), comme la feuille Planifier : le glissement des routines y est porté par le Pan natif (`SwipeActionsRow`,
-    // `nativeGesture`), qui empêche celui de la feuille.
     <GestureHandlerRootView style={styles.gestureRoot}>
     <ScreenShell backgroundColor={colors.catalogueProgramsBackground}>
-      <NativeSheetTop
-        title={title}
-        onClose={() => router.back()}
-        closeAccessibilityLabel={t.cancel}
-        validate={{ onPress: save, enabled: canSave, accessibilityLabel: t.save }}
-        headerBackground={colors.background}
-        bandColor={colors.catalogueProgramsContext}
-        band={
-          <View style={styles.band}>
-            <TextInput
-              value={draft.name}
-              onChangeText={(name) => update({ name })}
-              placeholder={t.namePlaceholder}
-              placeholderTextColor={colors.textSecondary}
-              accessibilityLabel={t.nameAccessibility}
-              style={styles.name}
-              returnKeyType="done"
-              testID="program-name"
-            />
-            <TextInput
-              value={draft.objective}
-              onChangeText={(objective) => update({ objective })}
-              placeholder={t.objectivePlaceholder}
-              placeholderTextColor={MUTED}
-              accessibilityLabel={t.objectiveAccessibility}
-              style={styles.objective}
-              returnKeyType="done"
-              testID="program-objective"
-            />
-          </View>
-        }
-        renderScroll={(topHeight) => (
-          <SwipeScrollLockContext.Provider value={lockList}>
-            <ScrollView
-              ref={formRef}
-              contentInsetAdjustmentBehavior="never"
-              automaticallyAdjustContentInsets={false}
-              style={styles.scroll}
-              contentContainerStyle={[styles.content, { paddingTop: topHeight + spacing[12] }]}
-              keyboardShouldPersistTaps="handled"
-              scrollEnabled={!swipeLocked}
-              testID="program-form"
-            >
-              {/* Période (D-548, D-543 ; Figma « PROG — 13 », carte Période de 64) : « Du [date] », puis « au [date] » ou
-                  « pendant [N] [unité] » (le mot est une valeur modifiable ; [menu natif — remplacé, lot 5, y4]), puis la ligne
-                  d'information en gris, non modifiable. [Une seule ligne « Du … au … » de 44 — remplacée.] */}
-              <View style={[styles.card, styles.periodCard]} testID="program-period">
-              {/* Lot 5, 23/11/2026 (y4 — Hermann : « Les mots « pendant » et « semaine » sont tronqués. Il n'y a pas de démarcation
-                  entre les mots éditables, prendre l'exemple du format de texte de l'écran de planification. ») : chaque valeur
-                  modifiable est une `Pill` de la planification ; « au » / « pendant » et l'unité basculent d'un toucher, comme
-                  « jusqu'au » / « pendant » et l'unité de la planification. [Menus SwiftUI (`Host matchContents`), qui tronquaient
-                  leur libellé, et valeurs bleues sans cadre — remplacés.] */}
-              <View style={styles.periodLine}>
-                <Text style={styles.periodLabel}>{t.from}</Text>
-                <View ref={startRef} collapsable={false}>
-                  <Pill
-                    label={draft.startDate === null ? t.chooseDate : formatDayMonthYear(draft.startDate)}
-                    onPress={() => openDate("START")}
-                    accessibilityLabel={`${t.startAccessibility}, ${draft.startDate === null ? t.chooseDate : formatDayMonthYear(draft.startDate)}`}
-                    testID="program-start-date"
+      {/* Lot 3 (D-633, CE-PROG-02-C) : plein écran au gabarit de la composition — en-tête fixe (croix, titre), pas de coche. */}
+      <FixedHeader title={title} onBack={() => router.back()} backAccessibilityLabel={t.cancel} closeIcon />
+      {/* Zone de contexte : nom, puis Début, Durée, Fin (libellé gris, valeur bleue) ; cadenas après une fin fixe (D-673). */}
+      <View style={styles.band} testID="program-context">
+        <TextInput
+          value={draft.name}
+          onChangeText={(name) => update({ name })}
+          placeholder={t.namePlaceholder}
+          placeholderTextColor={colors.textSecondary}
+          accessibilityLabel={t.nameAccessibility}
+          style={styles.name}
+          returnKeyType="done"
+          testID="program-name"
+        />
+        <View style={styles.summary}>
+          {summary(t.start, startText, "START", "program-start-date")}
+          {summary(t.duration, durationText, "DURATION", "program-duration", undefined, durationSummaryRef)}
+          {summary(t.end, endText, "END", "program-end-date", endFixed ? <LockGlyph testID="program-end-fixed-lock" /> : undefined)}
+        </View>
+      </View>
+      <SwipeScrollLockContext.Provider value={lockList}>
+        <ScrollView
+          ref={formRef}
+          contentInsetAdjustmentBehavior="never"
+          automaticallyAdjustContentInsets={false}
+          style={styles.scroll}
+          contentContainerStyle={[styles.content, { paddingBottom: bottomReserve }]}
+          keyboardShouldPersistTaps="handled"
+          scrollEnabled={!swipeLocked}
+          testID="program-form"
+        >
+          {cardOpen ? (
+            // Carte unique (D-673, PROG 13c) : Début, Pendant, Fin ; calendrier sous la ligne choisie ; « Date de fin fixe » en dernier.
+            <FadeView style={styles.card} testID="program-period">
+              {row("START", t.start, startText, "program-period-start")}
+              <View style={styles.separator} />
+              {row("DURATION", tp.during, durationText, "program-period-duration", countRef)}
+              <View style={styles.separator} />
+              {row("END", t.end, endText, "program-period-end")}
+              {selectedRow === "START" || selectedRow === "END" ? (
+                <View style={styles.calendar}>
+                  <DateCalendar
+                    value={(selectedRow === "START" ? draft.startDate : draft.endDate) ?? draft.startDate ?? formatLocalDate(new Date())}
+                    {...(selectedRow === "END" && draft.startDate !== null ? { minimum: draft.startDate } : {})}
+                    onChange={(value) => (selectedRow === "START" ? changeStart(value) : update({ endDate: value }))}
+                    testID="program-date-panel"
                   />
                 </View>
-                <Pill
-                  label={modeLabel}
-                  onPress={() => chooseMode(periodMode === "DATES" ? "DURATION" : "DATES")}
-                  accessibilityLabel={fillTemplate(tp.modeAccessibility, { value: modeLabel })}
-                  testID="program-period-mode"
-                />
-                {periodMode === "DATES" ? (
-                  <FadeView ref={endRef} collapsable={false}>
-                    <Pill
-                      label={draft.endDate === null ? t.chooseDate : formatDayMonthYear(draft.endDate)}
-                      onPress={() => openDate("END")}
-                      accessibilityLabel={`${t.endAccessibility}, ${draft.endDate === null ? t.chooseDate : formatDayMonthYear(draft.endDate)}`}
-                      testID="program-end-date"
-                    />
-                  </FadeView>
-                ) : (
-                  <>
-                    <View ref={countRef} collapsable={false}>
-                      <Pill
-                        label={String(duration.count)}
-                        onPress={openCount}
-                        accessibilityLabel={fillTemplate(tp.countAccessibility, { value: String(duration.count) })}
-                        testID="program-period-count"
-                      />
-                    </View>
-                    {/* Lot 6 (23/11/2026, y4 — Hermann : « L'option "Jour / Semaine / Mois" n'est pas au même format que les autres champs
-                        d'option, lui donner le même format, avec une sélection des options par séquence après l'appuies successifs ») :
-                        `Pill` qui passe à l'unité suivante à chaque toucher ; la valeur est convertie (« Comme pour la planification,
-                        lorsqu'on passe de jour à semaine ou mois, convertir automatiquement la valeur »). [Menu natif du lot 5 bis et
-                        mot bleu du lot 5 ter — remplacés.] */}
-                    <Pill
-                      label={unitLabel(duration.unit, duration.count)}
-                      onPress={() => {
-                        const unit = nextUnit(duration.unit);
-                        changeDuration(draft.startDate !== null && draft.endDate !== null ? durationCovering(draft.startDate, boundedEnd(draft.startDate, draft.endDate), unit) : { unit, count: duration.count });
-                      }}
-                      accessibilityLabel={fillTemplate(tp.unitAccessibility, { value: unitLabel(duration.unit, duration.count) })}
-                      testID="program-period-unit"
-                    />
-                  </>
-                )}
-              </View>
-              {periodInfo === null ? null : (
-                <Text style={styles.periodInfo} testID="program-period-info">
-                  {periodInfo}
-                </Text>
-              )}
-              </View>
-
-              <Text style={styles.sectionTitle} accessibilityRole="header">
-                {t.plannings}
-              </Text>
-              <View style={styles.card} testID="program-plannings">
-                {/* D-544 (Figma « PROG — 13 », carte Planifications) : routines au format des lignes du Journal
-                    (`JournalRoutineCard` compacte), séparées de 8, puis le filet et les actions. [Nom et « créneau · N contenus »
-                    séparés par un filet — remplacés.] */}
-                {listed.length === 0 ? null : (
-                <View style={styles.routines}>
-                {listed.map((routine) => {
-                  // Lot 5, 23/11/2026 (point 4, D-544) : cadre = début de la routine dans le programme ; ligne = créneaux de la
-                  // routine dans la période et fin (jour, mois) bornée par celle du programme. [Date de création — remplacée.]
-                  const frame = routineProgramFrame(routine, draft);
-                  const line = routineProgramLine(routine, draft);
-                  return (
-                    <SwipeActionsRow
-                      key={routine.id}
-                      actions={[{ key: "detach", label: t.detach, backgroundColor: colors.movementLevelAction, onPress: () => askDetach(routine) }]}
-                      revealed={revealed === routine.id}
-                      onReveal={() => setRevealed(routine.id)}
-                      onHide={() => setRevealed((current) => (current === routine.id ? null : current))}
-                      onPress={() => edit(routine.id)}
-                      accessibilityLabel={`${routine.name}, ${line}`}
-                      accessibilityHint={t.routineEditAccessibility}
-                      extraAccessibilityActions={[{ name: "detach", label: fillTemplate(t.detachAccessibility, { name: routine.name }), onAction: () => askDetach(routine) }]}
-                      actionWidth={ROW_ACTION_WIDTH}
-                      nativeGesture
-                      testID={`program-routine-${routine.id}-swipe`}
-                    >
-                      <JournalRoutineCard
-                        compact
-                        date={frame.day}
-                        year={frame.year}
-                        name={routine.name}
-                        parcours={routine.entries.length > 1}
-                        detail=""
-                        slots={line}
-                        planned
-                        expanded={false}
-                        onOpen={noop}
-                        onToggleExpanded={noop}
-                        testID={`program-routine-${routine.id}`}
-                      />
-                    </SwipeActionsRow>
-                  );
-                })}
-                </View>
-                )}
-                {listed.length === 0 ? null : <View style={styles.separator} />}
-                <Pressable onPress={plan} accessibilityRole="button" style={styles.linkRow} testID="program-plan">
-                  <Text style={styles.link}>{t.plan}</Text>
-                </Pressable>
-                <View style={styles.separator} />
-                <Pressable onPress={attach} accessibilityRole="button" style={[styles.linkRow, styles.linkRowChevron]} testID="program-attach">
-                  <Text style={styles.link}>{t.attach}</Text>
-                  <KodjoIcon name="chevron-aller" />
-                </Pressable>
-              </View>
-              {hint ? (
-                <FadeText style={styles.notice} accessibilityLiveRegion="polite" testID="program-save-first">
-                  {t.saveBeforePlanning}
-                </FadeText>
               ) : null}
-
-              {/* Suivi de la douleur (D-551) : interrupteur natif, désactivé par défaut. */}
-              <View style={[styles.card, styles.lineCard, styles.switchCard]} testID="program-pain">
-                <Text style={styles.label}>{t.painTracking}</Text>
-                {/* Recette du 23/11/2026 (p4-douleur) : interrupteur au format du Profil (désactivé visible, centré sur sa ligne). */}
+              <View style={styles.separator} />
+              <View style={styles.switchRow}>
+                <Text style={styles.label}>{t.endFixed}</Text>
                 <Switch
                   {...switchOffColors}
                   style={switchNudge}
-                  value={draft.painTracking}
-                  onValueChange={togglePain}
-                  accessibilityLabel={t.painTracking}
-                  testID="program-pain-switch"
+                  value={endFixed}
+                  onValueChange={(value) => update({ endFixed: value })}
+                  accessibilityLabel={t.endFixed}
+                  testID="program-end-fixed-switch"
                 />
               </View>
-              {saveFailed ? (
-                <FadeText style={styles.error} accessibilityLiveRegion="polite" testID="program-save-error">
-                  {t.saveFailed}
-                </FadeText>
-              ) : null}
-            </ScrollView>
-          </SwipeScrollLockContext.Provider>
-        )}
+            </FadeView>
+          ) : null}
+
+          {/* Suivi de la douleur (D-551) : ligne pleine largeur avec interrupteur, consentement inchangé. */}
+          <View style={[styles.card, styles.switchRow]} testID="program-pain">
+            <Text style={styles.label}>{t.painTracking}</Text>
+            <Switch
+              {...switchOffColors}
+              style={switchNudge}
+              value={draft.painTracking}
+              onValueChange={togglePain}
+              accessibilityLabel={t.painTracking}
+              testID="program-pain-switch"
+            />
+          </View>
+
+          {/* Routines du programme (D-544) : lignes du Journal ; toucher : planification ; glisser : « Retirer » (B24). Le plan du
+              programme (lot 4) les remplacera par ses barres. */}
+          {listed.length === 0 ? (
+            <Text style={styles.notice} testID="program-empty-plan">
+              {t.emptyPlan}
+            </Text>
+          ) : (
+            <View style={[styles.card, styles.routines]} testID="program-plannings">
+              {listed.map((routine) => {
+                const frame = routineProgramFrame(routine, draft);
+                const line = routineProgramLine(routine, draft);
+                return (
+                  <SwipeActionsRow
+                    key={routine.id}
+                    actions={[{ key: "detach", label: t.detach, backgroundColor: colors.movementLevelAction, onPress: () => askDetach(routine) }]}
+                    revealed={revealed === routine.id}
+                    onReveal={() => setRevealed(routine.id)}
+                    onHide={() => setRevealed((current) => (current === routine.id ? null : current))}
+                    onPress={() => edit(routine.id)}
+                    accessibilityLabel={`${routine.name}, ${line}`}
+                    accessibilityHint={t.routineEditAccessibility}
+                    extraAccessibilityActions={[{ name: "detach", label: fillTemplate(t.detachAccessibility, { name: routine.name }), onAction: () => askDetach(routine) }]}
+                    actionWidth={ROW_ACTION_WIDTH}
+                    nativeGesture
+                    testID={`program-routine-${routine.id}-swipe`}
+                  >
+                    <JournalRoutineCard
+                      compact
+                      date={frame.day}
+                      year={frame.year}
+                      name={routine.name}
+                      parcours={routine.entries.length > 1}
+                      detail=""
+                      slots={line}
+                      planned
+                      expanded={false}
+                      onOpen={noop}
+                      onToggleExpanded={noop}
+                      testID={`program-routine-${routine.id}`}
+                    />
+                  </SwipeActionsRow>
+                );
+              })}
+            </View>
+          )}
+          {hint ? (
+            <FadeText style={styles.notice} accessibilityLiveRegion="polite" testID="program-save-first">
+              {t.saveBeforePlanning}
+            </FadeText>
+          ) : null}
+          {saveFailed ? (
+            <FadeText style={styles.error} accessibilityLiveRegion="polite" testID="program-save-error">
+              {t.saveFailed}
+            </FadeText>
+          ) : null}
+        </ScrollView>
+      </SwipeScrollLockContext.Provider>
+      {/* « Enregistrer » pleine largeur en bas (D-633) ; activation A-E1. */}
+      <PrimaryActionZone onContentHeightChange={actionZone.onContentHeightChange} testID="program-bottom-action">
+        <PrimaryActionButton label={t.saveLabel} accessibilityLabel={t.save} onPress={save} disabled={!canSave} testID="program-save" />
+      </PrimaryActionZone>
+      {/* Bouton flottant « + » : ajouter une phase, ajouter une routine existante, planifier une séance (D-633). */}
+      <FloatingCreateButton
+        variant="plus"
+        accessibilityLabel={strings.shared.floatingCreate.openCreateMenu}
+        onPress={() => setMenuOpen(true)}
+        bottom={actionZone.scrollReserve - finalActionContentPadding(Platform.OS, insets.bottom).top + FLOATING_BOTTOM_GAP}
+        hidden={menuOpen}
+        onAnchorChange={setFloatingAnchor}
+        testID="program-floating-create"
       />
-      {/* Lot 5, 23/11/2026 (Hermann : « Pour le calendrier du programme utilisé exactement celui de la planification (format,
-          dimensions). On oublie le marquage des périodes dans le calendrier. ») : `DateCalendar` de la planification, popover de
-          360, qui reste ouvert après le choix d'un jour. [Calendrier natif unique `UICalendarView` à périodes marquées (D-563) —
-          remplacé.] Début sans borne basse ; fin bornée par le début. */}
-      <PlanningPopover anchor={popover?.anchor ?? null} width={DATE_PANEL_WIDTH} onDismiss={() => setPopover(null)} testID="program-date-popover">
-        {popover !== null ? (
-          <DateCalendar
-            value={(popover.field === "START" ? draft.startDate : draft.endDate) ?? draft.startDate ?? formatLocalDate(new Date())}
-            {...(popover.field === "END" && draft.startDate !== null ? { minimum: draft.startDate } : {})}
-            onChange={(value) => {
-              if (popover.field === "START" && periodMode === "DURATION") update({ startDate: value, endDate: durationEnd(value, duration) });
-              else if (popover.field === "START") {
-                // Fin antérieure au nouveau début : ramenée au début (période cohérente, D-499).
-                update({ startDate: value, ...(draft.endDate !== null && draft.endDate < value ? { endDate: value } : {}) });
-              } else update({ endDate: value });
-            }}
-            testID="program-date-panel"
-          />
-        ) : null}
-      </PlanningPopover>
-      {/* D-543 : nombre de la durée, roulette native en popover près du champ (même composant que « pendant N » de la planification). */}
+      {menuOpen ? (
+        <CreateMenu
+          anchor={floatingAnchor}
+          options={[
+            { key: "phase", label: t.addPhase, icon: "circuit", testID: "program-add-phase" },
+            {
+              key: "attach",
+              label: t.attach,
+              icon: "cycle",
+              onPress: () => {
+                setMenuOpen(false);
+                attach();
+              },
+              testID: "program-attach",
+            },
+            {
+              key: "plan",
+              label: t.planSession,
+              icon: "session",
+              onPress: () => {
+                setMenuOpen(false);
+                plan();
+              },
+              testID: "program-plan",
+            },
+          ]}
+          onCancel={() => setMenuOpen(false)}
+          cancelLabel={strings.shared.floatingCreate.closeCreateMenu}
+          cancelTestID="program-create-menu-cancel"
+        />
+      ) : null}
+      {/* Durée : roue native à deux colonnes, nombre et unité (jours | semaines) — D-633 ; `@expo/ui`, comme « pendant N » de la
+          planification (REWORK06 : primitive native). */}
       <PlanningWheelPopover
         anchor={countAnchor}
         columns={[
           {
             values: DURATION_COUNTS,
-            selected: duration.count,
-            onChange: (count) => changeDuration({ unit: duration.unit, count }),
-            accessibilityLabel: fillTemplate(tp.countAccessibility, { value: String(duration.count) }),
+            selected: wheelCount,
+            onChange: (count) => changeWheel(wheelUnit, count),
+            accessibilityLabel: fillTemplate(tp.countAccessibility, { value: String(wheelCount) }),
             testID: "program-period-count-wheel",
+          },
+          {
+            values: WHEEL_UNITS,
+            selected: wheelUnit === "WEEK" ? 1 : 0,
+            format: (value) => unitLabel(value === 1 ? "WEEK" : "DAY", wheelCount),
+            onChange: (value) => {
+              const unit: DurationUnit = value === 1 ? "WEEK" : "DAY";
+              setWheelUnit(unit);
+              if (draft.startDate !== null && draft.endDate !== null) changeWheel(unit, durationCovering(draft.startDate, boundedEnd(draft.startDate, draft.endDate), unit).count);
+            },
+            accessibilityLabel: fillTemplate(tp.unitAccessibility, { value: unitLabel(wheelUnit, wheelCount) }),
+            testID: "program-period-unit-wheel",
           },
         ]}
         onDismiss={() => setCountAnchor(null)}
         android={
           <NumberWheelPicker
-            value={duration.count}
-            accessibilityLabel={fillTemplate(tp.countAccessibility, { value: String(duration.count) })}
+            value={wheelCount}
+            accessibilityLabel={fillTemplate(tp.countAccessibility, { value: String(wheelCount) })}
             onCancel={() => setCountAnchor(null)}
             onValidate={(count) => {
               setCountAnchor(null);
-              changeDuration({ unit: duration.unit, count: Math.max(DURATION_MIN, Math.min(DURATION_MAX, count)) });
+              changeWheel(wheelUnit, Math.max(DURATION_MIN, Math.min(DURATION_MAX, count)));
             }}
             cancelAccessibilityLabel={tp.shortenedCancel}
             validateAccessibilityLabel={tp.validate}
@@ -845,7 +906,6 @@ export function ProgramSheetScreen({ params }: { readonly params: Params }) {
           onCancel={() => {
             const accepted = acceptedRef.current ?? (stored === null ? null : { start: stored.startDate, end: stored.endDate, duration });
             if (accepted !== null) {
-              setDuration(accepted.duration);
               update({ startDate: accepted.start, endDate: accepted.end });
             }
             setPeriodCheck(null);
@@ -903,38 +963,62 @@ export function ProgramSheetScreen({ params }: { readonly params: Params }) {
 
 function noop() {}
 
-/** Lot 6, 23/11/2026 (y4) : unité suivante, par séquence (jours → semaines → mois → jours). */
-function nextUnit(unit: DurationUnit): DurationUnit {
-  return DURATION_UNITS[(DURATION_UNITS.indexOf(unit) + 1) % DURATION_UNITS.length] ?? unit;
+/** Cadenas de la fin fixe (D-673, PROG 13c) : anse et corps bleus, 10 × 12, à droite de la date de fin. */
+function LockGlyph({ testID }: { readonly testID: string }) {
+  return (
+    <View style={styles.lock} accessibilityLabel={t.endFixed} testID={testID}>
+      <View style={styles.lockShackle} />
+      <View style={styles.lockBody} />
+    </View>
+  );
+}
+
+/** Champs comparés par A-E1 (« Enregistrer » grisé si le brouillon est identique à l'enregistré). */
+function sameDraft(a: ProgramDraft, b: ProgramDraft): boolean {
+  return (
+    a.name === b.name &&
+    a.objective === b.objective &&
+    a.startDate === b.startDate &&
+    a.endDate === b.endDate &&
+    a.painTracking === b.painTracking &&
+    (a.endFixed ?? false) === (b.endFixed ?? false)
+  );
 }
 
 const styles = StyleSheet.create({
   gestureRoot: { flex: 1 },
-  // Figma « PROG — 13 » : nom Inter Semi Bold 20 #141414, objectif 12 dessous.
-  band: { paddingHorizontal: layout.screenGutter, gap: spacing[8] },
+  // Figma PROG 13c : zone de contexte #EFE8FF, nom Inter Semi Bold 20, blocs Début / Durée / Fin (libellé 12 gris, valeur 15 bleue).
+  band: {
+    backgroundColor: colors.catalogueProgramsContext,
+    paddingHorizontal: layout.screenGutter,
+    paddingTop: spacing[8],
+    paddingBottom: spacing[12],
+    gap: spacing[8],
+  },
   name: { fontFamily: "Inter_600SemiBold", fontWeight: "600", fontSize: 20, color: colors.textPrimary, padding: 0 },
-  objective: { fontFamily: "Inter_500Medium", fontWeight: "500", fontSize: 14, color: OBJECTIVE_COLOR, padding: 0 },
+  summary: { flexDirection: "row", gap: spacing[12] },
+  summaryBlock: { flex: 1, minHeight: 40, justifyContent: "center", gap: 2 },
+  summaryLabel: { ...type.supporting, color: colors.textSecondary },
+  summaryValueLine: { flexDirection: "row", alignItems: "center", gap: 4 },
+  summaryValue: { fontFamily: "Inter_600SemiBold", fontWeight: "600", fontSize: 15, color: colors.primary, flexShrink: 1 },
+  lock: { width: 10, height: 12, alignItems: "center" },
+  lockShackle: { width: 7, height: 6, borderWidth: 1.5, borderBottomWidth: 0, borderColor: colors.primary, borderTopLeftRadius: 4, borderTopRightRadius: 4 },
+  lockBody: { width: 10, height: 6, borderRadius: 1.5, backgroundColor: colors.primary },
   scroll: { flex: 1 },
-  // Cartes de 354 (marges 16), séparées de 12 (D-548).
-  content: { paddingHorizontal: layout.screenGutter, paddingBottom: spacing[32], gap: spacing[12] },
+  // Contenu à 24 pt des bords (CE-PROG-02-C), cartes séparées de 12.
+  content: { paddingHorizontal: layout.screenGutter, paddingTop: spacing[12], gap: spacing[12] },
   card: { backgroundColor: colors.background, borderRadius: 12, overflow: "hidden" },
-  lineCard: { minHeight: 44, flexDirection: "row", alignItems: "center", paddingHorizontal: spacing[16], gap: spacing[8] },
-  switchCard: { justifyContent: "space-between" },
+  periodRow: { minHeight: 44, flexDirection: "row", alignItems: "center", justifyContent: "space-between", paddingHorizontal: spacing[16] },
+  periodRowLabel: { ...type.body, fontSize: 15, color: colors.textPrimary },
+  periodRowValue: { paddingHorizontal: spacing[8], paddingVertical: 4, borderRadius: 8 },
+  periodRowValueSelected: { backgroundColor: colors.contextBand },
+  periodRowValueText: { fontFamily: "Inter_600SemiBold", fontWeight: "600", fontSize: 15, color: colors.primary },
+  calendar: { alignItems: "center", paddingVertical: spacing[8] },
+  switchRow: { minHeight: 44, flexDirection: "row", alignItems: "center", justifyContent: "space-between", paddingHorizontal: spacing[16], gap: spacing[8] },
   label: { fontFamily: "Inter_500Medium", fontWeight: "500", fontSize: 14, color: colors.textPrimary },
-  sectionTitle: { fontFamily: "Inter_600SemiBold", fontWeight: "600", fontSize: 16, color: colors.textPrimary, marginTop: spacing[8] },
-  // D-543 (Figma « PROG — 13 », carte Période de 64) : ligne des valeurs (26), information à 6 dessous, en gris (Inter Regular 12).
-  periodCard: { paddingHorizontal: spacing[16], paddingVertical: spacing[8], gap: spacing[6] },
-  // Lot 5, 23/11/2026 (y4) : ligne et libellé au format de la planification (`wrapLine`, `label` 16 de `PlanningScreen`).
-  periodLine: { flexDirection: "row", flexWrap: "wrap", alignItems: "center", gap: spacing[8] },
-  // Lot 6 (23/11/2026, y4 — Hermann : « Mettre le texte "Du..." à la même taille de police que "+ Planifier une séance" ») : 15.
-  periodLabel: { ...type.body, fontSize: 15, lineHeight: 20, color: colors.textPrimary },
-  periodInfo: { ...type.supporting, color: colors.textSecondary },
-  // D-544 (Figma « PROG — 13 ») : routines à 8 du haut de la carte, 8 entre elles, filet à 8 sous la dernière.
+  // D-544 : routines à 8 du haut de la carte, 8 entre elles.
   routines: { paddingVertical: spacing[8], gap: spacing[8] },
   separator: { height: 1, backgroundColor: colors.border, marginHorizontal: spacing[12] },
-  linkRow: { minHeight: 40, justifyContent: "center", paddingHorizontal: spacing[12] },
-  linkRowChevron: { flexDirection: "row", alignItems: "center", justifyContent: "space-between" },
-  link: { fontFamily: "Inter_500Medium", fontWeight: "500", fontSize: 15, color: colors.primary },
   notice: { ...type.supporting, color: colors.textSecondary },
   error: { ...type.supporting, color: colors.danger },
 });

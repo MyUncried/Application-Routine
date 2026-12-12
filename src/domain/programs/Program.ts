@@ -36,6 +36,11 @@ export type ProgramDraft = {
   readonly startDate: LocalDate | null;
   readonly endDate: LocalDate | null;
   readonly painTracking: boolean;
+  /**
+   * Lot 3 (D-673, A-E2) : « Date de fin fixe ». Absent : valeur enregistrée inchangée (non ferme pour un nouveau programme,
+   * D-669 A01).
+   */
+  readonly endFixed?: boolean;
 };
 
 export type ProgramStatus = "ACTIVE" | "TERMINATED";
@@ -74,6 +79,7 @@ export function draftFromProgram(program: Program): ProgramDraft {
     startDate: program.startDate,
     endDate: program.endDate,
     painTracking: program.painTracking,
+    endFixed: program.endFixed,
   };
 }
 

@@ -87,6 +87,14 @@ export const programs: Widen<typeof frPrograms> = {
     saveBeforePlanning: "Enter the name and period to schedule a workout.",
     routineSlotsOne: "1 slot, until {end}",
     routineSlotsMany: "{count} slots, until {end}",
+    start: "Start",
+    duration: "Duration",
+    end: "End",
+    endFixed: "Fixed end date",
+    saveLabel: "Save",
+    emptyPlan: "Add a routine or schedule a workout with +",
+    addPhase: "Add a phase",
+    planSession: "Schedule a workout",
   },
   period: {
     modeDates: "to",
@@ -112,6 +120,7 @@ export const programs: Widen<typeof frPrograms> = {
     shortenedCancel: "Cancel",
     shortenedConfirm: "Confirm",
     validate: "Done",
+    during: "For",
   },
   attach: {
     title: "Attach routines",
