@@ -1,0 +1,118 @@
+# 2026-12-12 — PROGRAMMES-STRUCTURE-D690 — Sélecteur de structure du programme et date du premier repos
+
+## Mission
+
+- **Identifiant** : PROGRAMMES-STRUCTURE-D690.
+- **Objectif** : « Développe le sélecteur de structure du programme (décision D-690 du 12/12/2026). » (Hermann).
+- **Méthode** : BMAD — spec du lot `_bmad-output/programmes-structure-d690/spec-programmes-structure-d690.md`, puis développement.
+
+## Branche et commit de départ
+
+- `programmes/structure-d690-20261212`, créée depuis `programmes/lot-4-plan-programme-20261212` = `3165e1a8d` (lots 1 à 4 et recette du 12/12/2026, commitée juste avant).
+
+## Périmètre demandé
+
+Sélecteur de structure (PROG 13d) ; phrase sans conséquence ; carte de période centrée, lignes de 44 (PROG 13c) ; date du premier repos F et du dernier repos, persistées par version ; repos calés sur F ; migration ; plan mis à jour (Q3-1) ; tests ; synchronisation ; rapport ; points iPhone.
+
+## Périmètre traité
+
+Tout le périmètre. **Une seule opération reste en attente** : le retour à « Fin du programme » après avoir choisi une date de dernier repos (Q-D690-1, voir plus bas).
+
+## Constats
+
+- Sources lues sans fusion : branche `docs/programmes-paliers-reconciliation-20261210` (`0345cea5f`) — D-690, D-669 A02, CE-PROG-02-C, calendrier (règle commune) ; Figma PROG 13d et 13c (lecture seule).
+- Avant ce lot, les repos étaient comptés depuis l'ancrage de chaque version (`isRestDay`). Placer F par défaut à S + c − r donne exactement le même placement : les programmes existants ne changent pas.
+- Migration : chaîne 050 → 052 sur cette lignée ; la nouvelle est la 053, appliquée depuis 52 seulement (M-1, T4).
+
+## Modifications réalisées
+
+**Étape A, commit `96546170a`**
+- Domaine (`ProgramStructure.ts`, `programCalendar.ts`, `phaseMutations.ts`) :
+  - `RestSetting` reçoit `firstDate`, `lastDate` et `durationUnit` ;
+  - `isRestDay` cale les repos sur F et applique la date du dernier repos ;
+  - `defaultFirstRest` calcule la valeur par défaut de F ;
+  - `restForNewStart` et `settingForNewStart` laissent les repos sur F quand le début change (fin fixe D-673 conservée) ;
+  - `restWithFirstDate` fait suivre F par défaut quand la durée ou la récurrence change (C1).
+- Migration 053 : F par défaut pour chaque version existante qui a un repos, aucun dernier repos. Les assertions de version des tests passent de 52 à 53.
+
+**Étape B, commit de ce rapport**
+- `PlanningPopover` : nouveau mode `centered` (centrage par la mise en page, contenu défilant).
+- Carte de période :
+  - centrée verticalement ;
+  - lignes de 44 ;
+  - dimensions des tiroirs regroupées dans `PeriodDrawer.tsx` et partagées avec le sélecteur.
+- `ProgramStructureCard.tsx` (nouveau), les 8 lignes de D-690 :
+  - tiroirs `PeriodDrawer` ;
+  - roues `PlanningWheel` ;
+  - calendriers natifs `DateCalendar` ;
+  - contrôle segmenté natif `@expo/ui`, `pickerStyle("segmented")` (REWORK06) ;
+  - explications grises sous les lignes ;
+  - raisons des refus du domaine.
+- `ProgramSettingPhrase.tsx` : résumé inchangé, sans la conséquence ; le toucher ouvre le sélecteur ; « Enregistrer » est figé tant que la carte est ouverte.
+- Textes FR et EN du sélecteur ; textes de la conséquence retirés.
+- Plan directeur annoté (Q3-1 et T1 Ancrage), branche `plan/programmes-paliers-20261210-v2`, commit `9767f8693`, poussé (PR #475 non fusionnée).
+
+## Preuves et tests
+
+- `npx tsc --noEmit` : aucune erreur.
+- `npx eslint` (programmes, planification, domaine, migrations, textes) : aucune erreur.
+- `npx jest -w 2 src/features/programs src/features/planning src/domain src/infrastructure/database src/shared` : 4041 réussis, 7 ignorés, 5 échecs.
+  - Les 5 échecs sont antérieurs à ce lot, dans 4 suites : `SqliteSessionRepository`, `mfnPersistence.a12` et `mfnServices.a13` (copies de mouvements, échouent aussi sur `3165e1a8d` sans les changements, vérifié), plus `pre4Story11Controls` (empreinte de `tokens.ts`, fichier non modifié).
+- Nouveaux tests :
+  - `programCalendar.d690.test.ts`, 14 tests :
+    - F par défaut et choisi ;
+    - début avancé, puis après F (au milieu d'un repos, le jour d'un repos) ;
+    - fin fixe ;
+    - dernier repos en intégré, en inséré et après la fin ;
+    - calendaire ;
+    - choix C1 ;
+    - lecture et écriture du réglage.
+  - `programCalendar.migration053.test.ts` : depuis 52, repos sans F, version à nouvel ancrage, sans repos, déjà pourvue, idempotence.
+  - `ProgramScreens.test.tsx`, 6 tests D-690 (remplacent les 5 tests de la phrase interactive) :
+    - ouverture et fermeture, ligne déployée puis refermée, « Enregistrer » figé ;
+    - premier et dernier repos au calendrier, récurrence, unité en semaines ;
+    - repos insérés et explication « la fin recule de N jours » ;
+    - fin fixe et calendaire refusés, avec leur raison ;
+    - M8 ;
+    - nouveau début après F.
+
+## Hypothèses non démontrées
+
+- Rendu du contrôle segmenté natif dans un tiroir de 48 points, et gris de l'option indisponible (la couleur d'un segment peut être ignorée par iOS). La sélection refusée est rétablie par le domaine et sa raison s'affiche.
+- Centrage pendant l'ouverture des tiroirs : la carte doit grandir vers le haut et vers le bas à chaque image, sans saut.
+
+## Synchronisation code / documentation
+
+- **Classe A** : ce lot applique des règles déjà écrites sur la branche de documentation.
+- **Classe B** : plan directeur annoté.
+- **Classe C** : choix C1 à C5 à présenter ; question Q-D690-1.
+- **Classe D** : données, migration, composants.
+
+Détails dans la spec du lot. Aucun document normatif modifié sur cette branche.
+
+## Éléments non traités ou hors périmètre
+
+- **Q-D690-1** : revenir à « Fin du programme » après avoir choisi une date de dernier repos. Recommandation : un bouton texte « Fin du programme » sous le calendrier déployé.
+- Les phases restent réglées dans le plan (D-690).
+- Les points ouverts de la recette du matin (R12) ne sont pas traités ici.
+
+## Vérifications restant à faire sur iPhone
+
+1. Toucher la phrase de réglage : la carte s'ouvre centrée, avec le voile grisé. Toucher le voile ou la phrase la ferme ; faire défiler la carte ne la ferme pas.
+2. Ouvrir et fermer chaque ligne : déploiement fluide, valeur surlignée, centrage qui suit l'ouverture.
+3. « Durée de la période » : 7 jours grisés en calendaire. « Type de période » : contrôle segmenté et explication sous la ligne.
+4. Repos activé, puis Premier repos et Dernier repos : marges du calendrier identiques à chaque ouverture (comme la carte de période).
+5. Récurrence : « Tous les » en noir avant la valeur bleue ; les deux roues ; l'unité convertit la valeur.
+6. Placement : explication « la fin recule de N jours » ; « Insérés » refusé en calendaire hors semaines et avec une date de fin fixe, sa raison à la place de l'explication ; rendu gris de l'option.
+7. Carte de période : centrée, lignes de 44 ; rien d'autre ne change.
+8. « Enregistrer » inchangé tant que l'une des deux cartes est ouverte.
+9. Programme existant avec repos : mêmes jours de repos qu'avant la mise à jour (migration 053).
+
+## Fichiers modifiés
+
+- Étape A : `src/domain/programs/{ProgramStructure,programCalendar,phaseMutations}.ts`, `src/domain/programs/__tests__/programCalendar.d690.test.ts`, `src/infrastructure/database/{constants,migrateDatabase}.ts`, `src/infrastructure/database/migrations/migration053.ts`, `src/features/programs/__tests__/programCalendar.migration053.test.ts`, assertions de version de 38 tests, spec du lot.
+- Étape B : `src/features/planning/PlanningWheelPopover.tsx`, `src/features/programs/{PeriodDrawer,ProgramSettingPhrase,ProgramSheetScreen,ProgramStructureCard}.tsx`, `src/features/programs/__tests__/ProgramScreens.test.tsx`, `src/shared/i18n/resources/{fr,en}Programs.ts`, spec du lot, ce rapport.
+
+## Commit final et état Git
+
+Voir le commit qui contient ce rapport sur `programmes/structure-d690-20261212` (poussé, aucune PR, aucune fusion).

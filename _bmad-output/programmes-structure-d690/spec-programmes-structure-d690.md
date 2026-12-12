@@ -60,4 +60,7 @@ Calendrier versionné, marche chronologique, phases (fraction calendaire, derni�
 
 ## Synchronisation code et documentation
 
-Rempli à la livraison.
+- **Classe A** : sélecteur de structure, phrase sans conséquence, date du premier et du dernier repos, repos calés sur F, carte de période centrée (registre D-690 et D-669 A02 précisé, CE-PROG-02-C « Sélecteur de période » et « Sélecteur de structure », calendrier « Règle commune » — branche `docs/programmes-paliers-reconciliation-20261210`, `0345cea5f`, déjà à jour). Aucun document modifié sur cette branche (pas de fusion).
+- **Classe B** : plan directeur annoté (Q3-1 pour les repos, T1 Ancrage) sur `plan/programmes-paliers-20261210-v2` (`9767f8693`, instruction de Hermann : « Cela corrige l'arbitrage Q3-1 pour les repos : mets le plan à jour. »).
+- **Classe C** : C1 à C5 (à présenter) ; Q-D690-1 (À CLARIFIER).
+- **Classe D** : champs du réglage, migration 053, mode centré de `PlanningPopover`, dimensions partagées des tiroirs.

@@ -1,6 +1,6 @@
 import { useFocusEffect, useRouter } from "expo-router";
 import { useCallback, useContext, useEffect, useRef, useState, type ReactNode, type RefObject } from "react";
-import { Alert, Platform, Pressable, ScrollView, StyleSheet, Switch, Text, TextInput, View, useWindowDimensions, type AlertButton } from "react-native";
+import { Alert, Platform, Pressable, ScrollView, StyleSheet, Switch, Text, TextInput, View, type AlertButton } from "react-native";
 import { GestureHandlerRootView } from "react-native-gesture-handler";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
@@ -20,7 +20,7 @@ import { initialCalendarSetting, serializeCalendarSetting, type CalendarSetting,
 import { fillTemplate } from "@/features/activities/movementChoicePresentation";
 import { SwipeActionsRow } from "@/features/activities/SwipeActionsRow";
 import { JournalRoutineCard } from "@/features/planning/JournalRoutineCard";
-import { DATE_PANEL_WIDTH, DateCalendar } from "@/features/planning/PlanningControls";
+import { DateCalendar } from "@/features/planning/PlanningControls";
 import { PlanningPopover, PlanningWheel, PlanningWheelPopover, type PopoverAnchor } from "@/features/planning/PlanningWheelPopover";
 import { CreateMenu } from "@/features/sessions/CreateMenu";
 import { DecisionDialog } from "@/features/sessions/DecisionDialog";
@@ -46,8 +46,9 @@ import {
   type PeriodDuration,
 } from "./programPeriod";
 import { OutsidePeriodDialog } from "./OutsidePeriodDialog";
-import { PeriodDrawer } from "./PeriodDrawer";
+import { CALENDAR_HEIGHT, CALENDAR_ZONE_HEIGHT, PeriodDrawer, UNIT_WHEEL_WIDTH, usePeriodCalendarWidth, WHEEL_HEIGHT } from "./PeriodDrawer";
 import { PhaseCard, PhaseHeader, type PhaseItem, type PhaseTime } from "./ProgramPhases";
+import { ProgramStructureCard } from "./ProgramStructureCard";
 import { planDuration, ProgramPlan } from "./ProgramPlan";
 import { buildProgramPlan, canShift, defaultPlanView, openingDay, shiftWindow, windowFor, type PlanWindow, type ProgramPlanModel } from "./programPlanModel";
 import { ProgramRoutineCard } from "./ProgramRoutineCard";
@@ -101,18 +102,6 @@ const DEFAULT_DURATION: PeriodDuration = { unit: "DAY", count: DURATION_MIN };
 const tp = strings.programs.period;
 /** Roue de la durée, seconde colonne : 0 = jours, 1 = semaines (D-633). */
 const WHEEL_UNITS = [0, 1];
-/** Recette du 12/12/2026 : roue de la durée resserrée (trois lignes visibles environ) ; unités écrites en entier. */
-const WHEEL_HEIGHT = 132;
-const UNIT_WHEEL_WIDTH = 116;
-const CALENDAR_SIDE_INSET = 6;
-/**
- * Recette du 12/12/2026 (vidéo 12-18) : hauteur imposée aux calendriers de la carte — mois, jours de la semaine et cinq semaines à
- * l'espacement de la première ouverture (≈ 372 relevés avec la sixième semaine réservée, moins une rangée de ≈ 49). Un mois de six
- * semaines y tient, rangées un peu resserrées. Valeur relevée sur la capture, à ajuster sur l'iPhone.
- */
-const CALENDAR_HEIGHT = 324;
-/** Zone du calendrier : calendrier, puis 8 sous la dernière semaine (capture de 12 h 42 : pastille du jour collée à la barre). */
-const CALENDAR_ZONE_HEIGHT = CALENDAR_HEIGHT + 8;
 /**
  * Lot 3 (A-E1 : « en création, actif dès qu'il y a un nom ») : période par défaut d'un nouveau programme — à partir d'aujourd'hui,
  * 4 semaines. [Choix fait pendant le développement (C8), à confirmer : CE-PROG-02-C prévoit une période par défaut sans la
@@ -177,6 +166,8 @@ export function ProgramSheetScreen({ params }: { readonly params: Params }) {
    * ouverte. Les choix s'appliquent au brouillon dès qu'ils sont faits (la modale rouverte les montre).
    */
   const [canSaveAtOpen, setCanSaveAtOpen] = useState(false);
+  // D-690 : sélecteur de structure ouvert (carte centrée, comme la carte de la période).
+  const [structureOpen, setStructureOpen] = useState(false);
   const [wheelUnit, setWheelUnit] = useState<DurationUnit>("WEEK");
   const [menuOpen, setMenuOpen] = useState(false);
   /**
@@ -211,11 +202,7 @@ export function ProgramSheetScreen({ params }: { readonly params: Params }) {
   const actionZone = usePrimaryActionZone();
   const insets = useSafeAreaInsets();
   // Recette du 12/12/2026 : largeur imposée aux calendriers de la carte de la période (largeur intérieure du panneau de la modale).
-  const windowSize = useWindowDimensions();
-  // Recette du 12/12/2026 (capture de 12 h 08 : « à gauche et à droite les textes ne sont pas alignés : Début, Décembre, LUN. ») : le
-  // calendrier est rentré de 6 de chaque côté — ses marges internes (≈ 18 sous les jours de la semaine) rejoignent alors celles des
-  // lignes de la carte (16 + 8 du panneau). Valeur relevée sur la capture, à confirmer sur l'iPhone.
-  const calendarWidth = Math.min(DATE_PANEL_WIDTH, windowSize.width - layout.screenGutter * 2 - spacing[8] * 2) - CALENDAR_SIDE_INSET * 2;
+  const calendarWidth = usePeriodCalendarWidth();
   const [shortening, setShortening] = useState<Shortening | null>(null);
   // Recette du lot 2 (11/12/2026, B24, Hermann : « Il faut un message de confirmation ») : routine dont « Retirer » attend la
   // confirmation. [Glisser puis la coche, sans fenêtre — remplacé.]
@@ -678,7 +665,8 @@ export function ProgramSheetScreen({ params }: { readonly params: Params }) {
     }
     // D-673 : avec une fin fixe, la fin reste (ramenée au début si elle le précède) et la durée devient la variable.
     const end = draft.endDate < value ? value : draft.endDate;
-    setPeriod(value, settingForNewStart(current, value, end, draft.endFixed === true));
+    // D-690 : les repos restent calés sur leur premier repos ; début après lui : premier repos de la série postérieur au début.
+    setPeriod(value, settingForNewStart(current, value, end, draft.endFixed === true, draft.startDate ?? undefined));
   };
   const changeEnd = (value: LocalDate) => {
     if (draft.startDate === null) {
@@ -1118,12 +1106,13 @@ export function ProgramSheetScreen({ params }: { readonly params: Params }) {
           testID="program-form"
         >
           {/* Phrase de réglage (D-633), toujours affichée, avec ou sans phase. */}
+          {/* D-690 : résumé du sélecteur de structure ; le toucher ouvre la carte (« Enregistrer » figé tant qu'elle est ouverte, R5). */}
           <ProgramSettingPhrase
             setting={current}
-            endFixed={draft.endFixed === true}
-            periodModeLocked={periodModeLocked}
-            insertedRestDays={insertedRestDays}
-            onChange={changeSetting}
+            onOpen={() => {
+              if (!structureOpen) setCanSaveAtOpen(canSave);
+              setStructureOpen(true);
+            }}
           />
 
           {/* Suivi de la douleur (D-551) : interrupteur, consentement inchangé. Recette du 12/12/2026 (Hermann : « Suivi de la douleur,
@@ -1247,7 +1236,7 @@ export function ProgramSheetScreen({ params }: { readonly params: Params }) {
       />
       {/* « Enregistrer » pleine largeur en bas (D-633) ; activation A-E1. */}
       <PrimaryActionZone onContentHeightChange={actionZone.onContentHeightChange} testID="program-bottom-action">
-        <PrimaryActionButton label={t.saveLabel} accessibilityLabel={t.save} onPress={save} disabled={!(cardOpen ? canSaveAtOpen : canSave)} testID="program-save" />
+        <PrimaryActionButton label={t.saveLabel} accessibilityLabel={t.save} onPress={save} disabled={!(cardOpen || structureOpen ? canSaveAtOpen : canSave)} testID="program-save" />
       </PrimaryActionZone>
       {/* Bouton flottant « + » : ajouter une phase, ajouter une routine existante, planifier une séance (D-633). */}
       <FloatingCreateButton
@@ -1309,11 +1298,26 @@ export function ProgramSheetScreen({ params }: { readonly params: Params }) {
           fin fixe » en dernier. Recette du 12/12/2026 : modale standard des sélecteurs (`PlanningPopover` : par-dessus l'écran,
           fond grisé, un toucher en dehors ferme), posée sous la partie pleine de la zone de contexte ; la roue de la durée est
           dans la carte (pas de modale depuis une modale). */}
+      {/* Sélecteur de structure (D-690, PROG 13d). */}
+      <ProgramStructureCard
+        open={structureOpen}
+        onDismiss={() => setStructureOpen(false)}
+        setting={current}
+        start={draft.startDate}
+        end={draft.endDate}
+        endFixed={draft.endFixed === true}
+        periodModeLocked={periodModeLocked}
+        insertedRestDays={insertedRestDays}
+        onChange={changeSetting}
+      />
       <PlanningPopover
         anchor={cardOpen ? { x: 0, y: insets.top + dimensions.header.contentHeight, width: 0, height: dimensions.contextBand.height - CONTEXT_BAND_FADE_HEIGHT } : null}
         // Pleine largeur dans les marges de l'écran (le panneau est borné par `PlanningPopover`).
         width={Number.POSITIVE_INFINITY}
         onDismiss={closeCard}
+        // D-690 (Hermann, 12/12/2026 : « Carte de période existante : la centrer verticalement et réduire ses lignes à 44 points,
+        // comme PROG 13c. ») [Posée sous la partie pleine de la zone de contexte — remplacé.]
+        centered
         testID="program-period-popover"
       >
         {cardOpen ? (
@@ -1700,7 +1704,8 @@ const styles = StyleSheet.create({
   card: { backgroundColor: colors.background, borderRadius: 12, overflow: "hidden" },
   // Dans le panneau de la modale (recette du 12/12/2026) : pleine largeur du panneau.
   periodCard: { alignSelf: "stretch" },
-  periodRow: { minHeight: 44, flexDirection: "row", alignItems: "center", justifyContent: "space-between", paddingHorizontal: spacing[16] },
+  // PROG 13c / 13d (D-690) : lignes de 44.
+  periodRow: { height: 44, flexDirection: "row", alignItems: "center", justifyContent: "space-between", paddingHorizontal: spacing[16] },
   periodRowLabel: { ...type.body, fontSize: 15, color: colors.textPrimary },
   periodRowValue: { paddingHorizontal: spacing[8], paddingVertical: 4, borderRadius: 8 },
   periodRowValueSelected: { backgroundColor: colors.contextBand },
@@ -1711,7 +1716,7 @@ const styles = StyleSheet.create({
   // séparation » ; « L'espace après le calendrier est trop grand aussi ») : aucune marge ajoutée, ni dessus ni dessous (seules les
   // marges internes du calendrier natif restent).
   periodCalendar: { flex: 1, alignItems: "center" },
-  switchRow: { minHeight: 44, flexDirection: "row", alignItems: "center", justifyContent: "space-between", paddingHorizontal: spacing[16], gap: spacing[8] },
+  switchRow: { height: 44, flexDirection: "row", alignItems: "center", justifyContent: "space-between", paddingHorizontal: spacing[16], gap: spacing[8] },
   label: { fontFamily: "Inter_500Medium", fontWeight: "500", fontSize: 14, color: colors.textPrimary },
   // D-544 : routines à 8 du haut de la carte, 8 entre elles.
   routines: { paddingVertical: spacing[8], gap: spacing[8] },

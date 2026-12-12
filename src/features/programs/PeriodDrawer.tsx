@@ -1,13 +1,39 @@
 import { useContext, useEffect, useRef, useState, type ReactNode } from "react";
-import { StyleSheet, View } from "react-native";
+import { StyleSheet, useWindowDimensions, View } from "react-native";
 import Reanimated, { Easing, useAnimatedStyle, useSharedValue, withTiming } from "react-native-reanimated";
 import { scheduleOnRN } from "react-native-worklets";
 
 import { CIRCUIT_HIDE_DURATION_MS, CIRCUIT_REVEAL_BEZIER, CIRCUIT_REVEAL_DURATION_MS } from "@/features/sessions/CircuitHeader";
 import { DrawerMotionContext } from "@/features/sessions/DrawerReveal";
+import { DATE_PANEL_WIDTH } from "@/features/planning/PlanningControls";
+import { layout, spacing } from "@/shared/ui/tokens";
 import { useReduceMotion } from "@/shared/ui/useReduceMotion";
 
 const EASING = Easing.bezier(...CIRCUIT_REVEAL_BEZIER);
+
+// Dimensions des tiroirs des cartes de la période et de la structure (recette du 12/12/2026 ; D-690, PROG 13c et 13d).
+/** Recette du 12/12/2026 : roue de la durée resserrée (trois lignes visibles environ) ; unités écrites en entier. */
+export const WHEEL_HEIGHT = 132;
+export const UNIT_WHEEL_WIDTH = 116;
+export const CALENDAR_SIDE_INSET = 6;
+/**
+ * Recette du 12/12/2026 (vidéo 12-18) : hauteur imposée aux calendriers de la carte — mois, jours de la semaine et cinq semaines à
+ * l'espacement de la première ouverture (≈ 372 relevés avec la sixième semaine réservée, moins une rangée de ≈ 49). Un mois de six
+ * semaines y tient, rangées un peu resserrées. Valeur relevée sur la capture, à ajuster sur l'iPhone.
+ */
+export const CALENDAR_HEIGHT = 324;
+/** Zone du calendrier : calendrier, puis 8 sous la dernière semaine (capture de 12 h 42 : pastille du jour collée à la barre). */
+export const CALENDAR_ZONE_HEIGHT = CALENDAR_HEIGHT + 8;
+
+/**
+ * Largeur des calendriers des cartes. Recette du 12/12/2026 (capture de 12 h 08 : « à gauche et à droite les textes ne sont pas
+ * alignés : Début, Décembre, LUN. ») : le calendrier est rentré de 6 de chaque côté — ses marges internes (≈ 18 sous les jours de la
+ * semaine) rejoignent alors celles des lignes de la carte (16 + 8 du panneau). Valeur relevée sur la capture, à confirmer sur l'iPhone.
+ */
+export function usePeriodCalendarWidth(): number {
+  const windowSize = useWindowDimensions();
+  return Math.min(DATE_PANEL_WIDTH, windowSize.width - layout.screenGutter * 2 - spacing[8] * 2) - CALENDAR_SIDE_INSET * 2;
+}
 
 /**
  * Tiroir de la carte de la période du programme (recette du 12/12/2026, vidéos 11-38 à 12-45).

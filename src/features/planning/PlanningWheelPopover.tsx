@@ -1,7 +1,7 @@
 import { Host, HStack, Picker as SwiftUIPicker, Text as SwiftUIText } from "@expo/ui/swift-ui";
 import { accessibilityLabel as accessibilityLabelModifier, clipped, foregroundStyle, frame, pickerStyle, tag } from "@expo/ui/swift-ui/modifiers";
 import { useRef, useState, type ReactNode } from "react";
-import { Modal, Platform, Pressable, StyleSheet, useWindowDimensions, View } from "react-native";
+import { Modal, Platform, Pressable, ScrollView, StyleSheet, useWindowDimensions, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { DrawerMotionContext } from "@/features/sessions/DrawerReveal";
@@ -74,12 +74,19 @@ export function PlanningPopover({
   onDismiss,
   children,
   testID,
+  centered = false,
 }: {
   readonly anchor: PopoverAnchor | null;
   readonly width: number;
   readonly onDismiss: () => void;
   readonly children: ReactNode;
   readonly testID: string;
+  /**
+   * Carte centrée verticalement (D-690, PROG 13c et 13d, 12/12/2026) : l'ancre ne sert qu'à ouvrir. Centrage par la mise en page
+   * (il suit l'ouverture des tiroirs à chaque image, sans mesure) ; contenu défilant si la carte dépasse l'écran — le défilement
+   * ne ferme pas.
+   */
+  readonly centered?: boolean;
 }) {
   const window = useWindowDimensions();
   const insets = useSafeAreaInsets();
@@ -97,6 +104,19 @@ export function PlanningPopover({
   });
   if (anchor === null) return null;
   const panelWidth = Math.min(width, window.width - layout.screenGutter * 2);
+  if (centered)
+    return (
+      <Modal visible transparent animationType="fade" statusBarTranslucent onRequestClose={onDismiss} testID={testID}>
+        <Pressable style={styles.scrim} onPress={onDismiss} accessibilityRole="button" accessibilityLabel={strings.planning.form.popoverClose} testID={`${testID}-scrim`} />
+        <View pointerEvents="box-none" style={[styles.centerLayer, { paddingTop: insets.top + layout.screenGutter, paddingBottom: insets.bottom + layout.screenGutter }]}>
+          <View accessibilityViewIsModal onAccessibilityEscape={onDismiss} style={[styles.panel, styles.panelCentered, { width: panelWidth }]} testID={`${testID}-panel`}>
+            <ScrollView style={styles.centeredScroll} bounces={false} showsVerticalScrollIndicator={false} keyboardShouldPersistTaps="handled" testID={`${testID}-scroll`}>
+              <DrawerMotionContext.Provider value={reportMotion}>{children}</DrawerMotionContext.Provider>
+            </ScrollView>
+          </View>
+        </View>
+      </Modal>
+    );
   const position = popoverPosition(anchor, { width: panelWidth, height: height ?? 0 }, { width: window.width, height: window.height, top: insets.top, bottom: insets.bottom });
   return (
     <Modal visible transparent animationType="fade" statusBarTranslucent onRequestClose={onDismiss} testID={testID}>
@@ -207,4 +227,7 @@ const styles = StyleSheet.create({
     padding: PANEL_PADDING,
     alignItems: "center",
   },
+  centerLayer: { ...StyleSheet.absoluteFill, justifyContent: "center", alignItems: "center" },
+  panelCentered: { position: "relative", maxHeight: "100%", alignItems: "stretch" },
+  centeredScroll: { flexGrow: 0, flexShrink: 1 },
 });
