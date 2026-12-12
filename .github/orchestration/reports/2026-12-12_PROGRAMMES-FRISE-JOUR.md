@@ -138,6 +138,14 @@ Départ : `c231837d4`. Nœud Figma lu avant de coder (contexte de design et capt
 - Vérification sur iPhone : à une transition avec repos inséré, un seul trait noir, au bord gauche du cadre de la phase suivante ; le bord gauche de l'écart en trait gris de période.
 - Plus aucun point À CLARIFIER. Tests après F-1 : même suite, 196 suites passées, 1 ignorée ; **3 276 tests passés**, 4 ignorés, 0 échec ; tsc et eslint sans erreur.
 
+### Recette — liseré des cadres (Hermann, 12/12/2026)
+
+- Demande : « Mets un liseré fin au bord du cadre des phases. Ce bord ne doit pas toucher les séparations verticales ».
+- Modification : `ProgramPlan.tsx`, style `dayPhase` — liseré fin (`hairlineWidth`, #E0E3E8) ; retrait de 2 conservé, soit 1,5 d'écart avec les limites verticales de 1 centrées sur les bords des phases.
+- Test : `dayStrip.frise-jour.test.tsx` (liseré présent ; bord du cadre à plus de 0,5 de la limite). `npx jest -w 2 src/features/programs` : 170 tests passés ; tsc et eslint sans erreur.
+- Synchronisation : D (rendu) ; Figma PROG 19b sans liseré, à aligner.
+- iPhone : liseré fin visible autour de chaque cadre (phase unique comprise) ; un petit espace entre le liseré et chaque trait vertical au bord de la phase (transition noire, période grise, mois pointillé, limite gauche).
+
 ### Commit final et état Git
 
 Commit de correction sur `programmes/frise-jour-20261212` (code, tests, spec, patch et ce rapport) ; hash et état Git communiqués dans le message de livraison. Pas de PR, pas de fusion.

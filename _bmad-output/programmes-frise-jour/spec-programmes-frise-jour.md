@@ -79,6 +79,12 @@ Sources : Figma `G6RY5Ebhgwb4AHIOYDwwvg`, page Prototype MVP, **PROG 19b « Prog
 - **F-1** (proposé : un trait noir sur chacun des deux bords de l'écart) — « F-1 : non. Un seul trait noir de transition, au début de la phase suivante (premier jour après le repos inséré), conformément au calendrier du programme (« Transition de phase » = premier jour de la phase suivante). Le bord gauche de l'écart reste une limite de période (trait plein gris) ; le fond de repos et la fin du cadre de la phase précédente suffisent à montrer l'écart. » Appliqué dans `stripBoundaries` (classe A : calendrier du programme, « Transition de phase »).
 - **F-2** (cadre de la phase unique dans le tableau avec « + » à droite) — « F-2 : oui, garde ce rendu (D-691 + frise au jour PROG 19b). » Conservé (classe A : D-691, PROG 19b).
 
+## Recette du 12/12/2026 — liseré des cadres
+
+- Hermann : « Mets un liseré fin au bord du cadre des phases. Ce bord ne doit pas toucher les séparations verticales ».
+- Appliqué : liseré fin (`StyleSheet.hairlineWidth`, `colors.border` #E0E3E8, comme les cadres des phases de la frise à la semaine) sur le cadre de chaque phase de la frise au jour, phase unique comprise, sélectionnée ou non. Le cadre reste en retrait de 2 de part et d'autre de l'étendue de la phase : 1,5 d'écart avec une limite verticale de 1 centrée sur le bord (transition, période, mois, limite gauche). Les limites internes à une phase passent derrière le cadre, comme dans Figma.
+- Synchronisation : rendu, sans règle métier (D). Écart à Figma demandé par Hermann : PROG 19b (cadres sans liseré) à aligner dans Figma.
+
 ## À CLARIFIER
 
 Aucun.

@@ -696,7 +696,10 @@ const styles = StyleSheet.create({
   dayNotices: { marginTop: 4, marginBottom: 4, gap: spacing[8] },
   monthLabel: { position: "absolute", top: 3, fontFamily: "Inter_400Regular", fontSize: 13, color: colors.textSecondary },
   dayAxis: { position: "absolute", top: 26, fontFamily: "Inter_500Medium", fontWeight: "500", fontSize: 8.5, color: colors.textSecondary },
-  dayPhase: { position: "absolute", top: 43, height: 50, borderRadius: 7, backgroundColor: colors.background, alignItems: "center", justifyContent: "center", paddingHorizontal: 4, gap: 2 },
+  // Recette du 12/12/2026 (Hermann : « Mets un liseré fin au bord du cadre des phases. Ce bord ne doit pas toucher les séparations
+  // verticales ») : liseré fin, comme les cadres des phases au-dessus de la frise à la semaine, à l'intérieur du cadre en retrait de 2 :
+  // 1,5 d'écart avec une limite de 1 centrée sur le bord de la phase.
+  dayPhase: { position: "absolute", top: 43, height: 50, borderRadius: 7, borderWidth: StyleSheet.hairlineWidth, borderColor: colors.border, backgroundColor: colors.background, alignItems: "center", justifyContent: "center", paddingHorizontal: 4, gap: 2 },
   dayPhaseSelected: { backgroundColor: DS_SELECTED },
   dayPhaseSole: { flexDirection: "row", paddingHorizontal: spacing[12] },
   // Texte centré sur le cadre : marge à gauche égale à la place du « + ».
