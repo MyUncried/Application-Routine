@@ -201,7 +201,8 @@ export const programs = {
     /** Récurrence (D-690 mis à jour, Figma PROG 13d « Segmenté — Rythme des repos », « Roulette — Toutes les N périodes »). */
     /** Segmenté natif (recette du 12/12/2026) : une ligne. [« Début / de période », « Fin / de période » sur deux lignes — remplacé.] */
     periodStart: "Début de période",
-    custom: "Personnalisé",
+    /** Recette du 12/12/2026 (Hermann : « Et si on remplace personnalisée par autre ») : libellé du segmenté. [« Personnalisé » — remplacé.] */
+    custom: "Autre",
     periodEnd: "Fin de période",
     atPeriodEnd: "En fin de période",
     atPeriodStart: "En début de période",

@@ -213,7 +213,7 @@ export const programs: Widen<typeof frPrograms> = {
     every: "Every ",
     everyWeeks: "Every ",
     periodStart: "Period start",
-    custom: "Custom",
+    custom: "Other",
     periodEnd: "Period end",
     atPeriodEnd: "At the end of the period",
     atPeriodStart: "At the start of the period",

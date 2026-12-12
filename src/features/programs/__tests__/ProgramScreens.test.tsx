@@ -925,7 +925,7 @@ describe("D-690 — sélecteur de structure du programme", () => {
     // Segmenté : trois options, « Fin de période » sélectionnée.
     // Segmenté natif à trois options, « Fin de période » sélectionnée, toutes disponibles.
     expect(rhythmSegmented().props.selection).toBe("PERIOD_END");
-    expect(rhythmSegmented().props.children.map((child: { props: { children: string } }) => child.props.children)).toEqual(["Début de période", "Personnalisé", "Fin de période"]);
+    expect(rhythmSegmented().props.children.map((child: { props: { children: string } }) => child.props.children)).toEqual(["Début de période", "Autre", "Fin de période"]);
     // Roulette : seul le nombre défile ; « Toutes les » et « période » (singulier pour 1) fixes.
     expect(within(screen.getByTestId("program-structure-cadence-drawer", { includeHiddenElements: true })).getByTestId("program-structure-every-periods-wheel-prefix", { includeHiddenElements: true })).toBeTruthy();
     expect(structureWheel("program-structure-every-periods-wheel")).toHaveLength(1);

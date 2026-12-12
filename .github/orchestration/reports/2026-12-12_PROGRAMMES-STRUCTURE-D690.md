@@ -169,6 +169,7 @@ Détails dans la spec du lot. Aucun document normatif modifié sur cette branche
 - Correction suivante (« Personnalisé est sélectionné aussi ») : seule l'option en cours en bleu, autres en noir, indisponible en gris. Tests programmes : 157 réussis ; typage et lint sans erreur. iPhone : une seule option bleue dans chaque mode.
 - Correction suivante : « Début de période » et « Fin de période » sur deux lignes, centrés. Tests programmes et textes : 235 réussis ; typage et lint sans erreur. iPhone : deux lignes dans la hauteur du bouton (44), sans troncature.
 - Correction suivante : « Début de période » disponible en insérés (règle retirée ; placement C-7 : r jours ajoutés avant chaque N-ième période, la fin recule) ; choix du rythme au format du segmenté natif du Placement, libellés sur une ligne. Tests programmes, domaine et textes : 295 réussis ; typage et lint sans erreur. iPhone : libellés du segmenté à trois options entiers (« Début de période », « Fin de période ») ; repos insérés en début de période sur le plan.
+- Correction suivante : libellé « Autre » à la place de « Personnalisé » dans le segmenté (choix de Hermann). Tests programmes et textes : 235 réussis ; typage et lint sans erreur. iPhone : les trois libellés entiers dans la largeur de la carte.
 
 ## Commit final et état Git
 
