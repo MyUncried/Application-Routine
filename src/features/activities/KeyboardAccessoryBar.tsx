@@ -77,6 +77,13 @@ const BAR_GLASS_VEIL_TINT_PRESSED_ALPHA = "A6";
  */
 const BAR_SIDE_INSET = 8;
 const BAR_SLOT_GAP = 6;
+// Figma 14479:25882 (« Cadre — Distance ») : zone du libellé ~70 pt, marge de 4 pt autour et entre les cadres d'unité.
+const DISTANCE_LABEL_WIDTH = 70;
+const DISTANCE_UNIT_MARGIN = 4;
+const DISTANCE_UNIT_IDLE_FILL = "rgba(92, 77, 255, 0.08)";
+const DISTANCE_UNIT_IDLE_BORDER = "rgba(92, 77, 255, 0.35)";
+// Cadre d'unité plus bas qu'un bouton (36 − 2 × 4 = 28 pt) : zone de toucher étendue jusqu'au bord de la barre.
+const DISTANCE_UNIT_HIT_SLOP = { top: 12, bottom: 12, left: 2, right: 2 } as const;
 /** PRE-7 B.3 (B9) : nombre d'emplacements de la barre (D-434 : À l'échec, Précédent, Suivant, Fermer). */
 const BAR_SLOT_COUNT = 4;
 /** PRE-7 B.3 (B9) : marge verticale de la barre ; recette du 29/10/2026 : 8, boutons de 36 dans la ligne de 52. */
@@ -564,15 +571,53 @@ export function KeyboardAccessoryBar({
       </BarPressable>
     );
   };
+  /*
+   * Figma 14479:25882 (« Distance : clavier numérique, liste des unités », cadre « Cadre — Distance ») — demande de Hermann du 12/12/2026 :
+   * « Le bouton « Distance » est un cadre unique en glass flottant (même style que « Répétitions » et « Durée »), de la largeur de deux de
+   * ces boutons, y compris l'écart entre eux, et de leur hauteur » ; libellé « Distance » (~70 pt) puis les deux unités du système
+   * courant, cadres arrondis de même taille, marge de 4 pt en haut, en bas, à droite et entre eux ; sélectionnée : fond blanc, texte en
+   * gras ; non sélectionnée : fond bleu à 8 %, fin contour bleu à 35 %, toujours visible. Appui sur une unité : la choisit ; appui sur le
+   * libellé : rien. Les unités proposées sont celles fournies par l'écran (système courant), inchangées. [Deux boutons « m » et « km »
+   * de la largeur des autres — remplacés.]
+   */
+  const distanceChoices = unitMenu?.choices.filter((choice) => choice.key !== "REPETITIONS" && choice.key !== "DURATION") ?? [];
+  const pickUnit = (choice: { readonly onPick: () => void }) => () => {
+    setUnitListOpen(false);
+    choice.onPick();
+  };
   const unitList =
     (unitListOpen || unitMenu?.open === true) && unitMenu !== null ? (
       <Fade style={styles.unitList} testID={tid("keyboard-unit-list")}>
-        {unitMenu.choices.map((choice) =>
-          button(choice.label, choice.label, choice.enabled, () => {
-            setUnitListOpen(false);
-            choice.onPick();
-          }, `keyboard-unit-choice-${choice.key}`, { selected: choice.selected }),
-        )}
+        {distanceChoices.length > 0 ? (
+          <View style={[styles.button, glass ? styles.buttonGlass : null, styles.distanceFrame]} testID={tid("keyboard-unit-distance")}>
+            {glass ? <View pointerEvents="none" style={styles.glassRim} /> : null}
+            <View style={styles.distanceLabelZone} accessible={false} importantForAccessibility="no-hide-descendants" accessibilityElementsHidden>
+              <Text style={styles.label} numberOfLines={1} adjustsFontSizeToFit testID={tid("keyboard-unit-distance-label")}>
+                {labels.distance}
+              </Text>
+            </View>
+            {distanceChoices.map((choice) => (
+              <Pressable
+                key={choice.key}
+                onPress={pickUnit(choice)}
+                disabled={!choice.enabled}
+                accessibilityRole="button"
+                accessibilityLabel={`${labels.distance}, ${choice.label}`}
+                accessibilityState={{ disabled: !choice.enabled, selected: choice.selected }}
+                hitSlop={DISTANCE_UNIT_HIT_SLOP}
+                style={[styles.distanceUnit, choice.selected ? styles.distanceUnitSelected : styles.distanceUnitIdle]}
+                testID={tid(`keyboard-unit-choice-${choice.key}`)}
+              >
+                <Text style={[styles.label, choice.selected ? styles.labelSelected : null, choice.enabled ? null : styles.disabled]} numberOfLines={1}>
+                  {choice.label}
+                </Text>
+              </Pressable>
+            ))}
+          </View>
+        ) : null}
+        {unitMenu.choices
+          .filter((choice) => choice.key === "REPETITIONS" || choice.key === "DURATION")
+          .map((choice) => button(choice.label, choice.label, choice.enabled, pickUnit(choice), `keyboard-unit-choice-${choice.key}`, { selected: choice.selected }))}
       </Fade>
     ) : null;
   const emptySlot = (testID: string) => (
@@ -852,6 +897,45 @@ const styles = StyleSheet.create({
     flex: 1,
     flexDirection: "row",
     gap: BAR_SLOT_GAP,
+  },
+  // Figma 14479:25882 : cadre « Distance » de la largeur de deux emplacements et de l'écart entre eux (base = un écart, croissance 2).
+  distanceFrame: {
+    flexGrow: 2,
+    flexShrink: 1,
+    flexBasis: BAR_SLOT_GAP,
+    minHeight: BAR_BUTTON_HEIGHT,
+    flexDirection: "row",
+    alignItems: "stretch",
+    justifyContent: "flex-start",
+    paddingHorizontal: 0,
+    paddingVertical: DISTANCE_UNIT_MARGIN,
+    paddingRight: DISTANCE_UNIT_MARGIN,
+    gap: DISTANCE_UNIT_MARGIN,
+  },
+  distanceLabelZone: {
+    width: DISTANCE_LABEL_WIDTH,
+    flexShrink: 1,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  distanceUnit: {
+    flexGrow: 1,
+    flexShrink: 1,
+    flexBasis: 0,
+    alignItems: "center",
+    justifyContent: "center",
+    borderRadius: (BAR_BUTTON_HEIGHT - 2 * DISTANCE_UNIT_MARGIN) / 2,
+    borderWidth: 1,
+  },
+  // Sélectionnée : fond blanc (texte en gras par `labelSelected`).
+  distanceUnitSelected: {
+    backgroundColor: "#FFFFFF",
+    borderColor: "#FFFFFF",
+  },
+  // Non sélectionnée : fond bleu à 8 %, contour bleu à 35 % — visible sur tout fond, blanc compris.
+  distanceUnitIdle: {
+    backgroundColor: DISTANCE_UNIT_IDLE_FILL,
+    borderColor: DISTANCE_UNIT_IDLE_BORDER,
   },
   // Triangle indicateur du menu (coin inférieur droit du bouton d'unité), 5 × 5.
   menuTriangle: {
