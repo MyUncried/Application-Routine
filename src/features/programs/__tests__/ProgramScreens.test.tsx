@@ -17,7 +17,7 @@ import { ProgramServiceContext } from "@/features/programs/ProgramServiceContext
 import { ProgramSheetScreen } from "@/features/programs/ProgramSheetScreen";
 import { JournalRoutineCard } from "@/features/planning/JournalRoutineCard";
 import { DateCalendar } from "@/features/planning/PlanningControls";
-import { DatePicker, Picker as SwiftUIPicker } from "@expo/ui/swift-ui";
+import { DatePicker, Picker as SwiftUIPicker, Toggle as SwiftUIToggle } from "@expo/ui/swift-ui";
 import * as relay from "@/features/programs/programSheetRelay";
 import { migrateDatabase } from "@/infrastructure/database/migrateDatabase";
 import { SqliteExecutionRepository } from "@/infrastructure/database/repositories/SqliteExecutionRepository";
@@ -732,6 +732,7 @@ const phrase = () => textOf(screen.getByTestId("program-setting-phrase"));
 /** D-690 : sélecteur de structure (carte centrée). */
 const openStructure = () => fireEvent.press(screen.getByTestId("program-setting"));
 const closeStructure = () => fireEvent.press(screen.getByTestId("program-structure-popover-scrim", { includeHiddenElements: true }));
+const enableRest = () => act(() => within(screen.getByTestId("program-structure-rest-switch")).UNSAFE_getByType(SwiftUIToggle).props.onIsOnChange(true));
 const structureRow = (key: string) => screen.getByTestId(`program-structure-${key}`);
 const structureHint = (key: string) => textOf(screen.getByTestId(`program-structure-${key}-hint`));
 const segmented = (drawer: string) => within(screen.getByTestId(`program-structure-${drawer}-drawer`, { includeHiddenElements: true })).UNSAFE_getByType(SwiftUIPicker);
@@ -755,7 +756,7 @@ describe("D-690 — sélecteur de structure du programme", () => {
     expect(textOf(structureRow("period"))).toContain("Durée de la période7 jours");
     expect(structureHint("mode")).toBe("Comptées à partir du début du programme.");
     expect(screen.queryByTestId("program-structure-first")).toBeNull();
-    fireEvent(screen.getByTestId("program-structure-rest-switch"), "valueChange", true);
+    enableRest();
     expect(phrase()).toBe("Par périodes glissantes de 7 jours, avec 2 jours de repos tous les 10 jours, intégrés aux périodes.");
     expect(textOf(structureRow("rest_length"))).toContain("2 jours");
     expect(textOf(structureRow("first"))).toContain("23 sept. 2030");
@@ -781,7 +782,7 @@ describe("D-690 — sélecteur de structure du programme", () => {
     render(withService(<ProgramSheetScreen params={{ programId: program.id }} />));
     await flush();
     openStructure();
-    fireEvent(screen.getByTestId("program-structure-rest-switch"), "valueChange", true);
+    enableRest();
     act(() => structureWheel("program-structure-cadence-count-wheel")[0]!.onChange(7));
     expect(textOf(structureRow("first"))).toContain("20 sept. 2030");
     act(() => structureCalendar("first").props.onDateChange(new Date(2030, 8, 18, 12, 0)));
@@ -804,7 +805,7 @@ describe("D-690 — sélecteur de structure du programme", () => {
     render(withService(<ProgramSheetScreen params={{ programId: program.id }} />));
     await flush();
     openStructure();
-    fireEvent(screen.getByTestId("program-structure-rest-switch"), "valueChange", true);
+    enableRest();
     act(() => segmented("placement").props.onSelectionChange("INSERTED"));
     const expected = computeProgramCalendar([
       {
@@ -830,7 +831,7 @@ describe("D-690 — sélecteur de structure du programme", () => {
     fireEvent(screen.getByTestId("program-end-fixed-switch"), "valueChange", true);
     closePeriod();
     openStructure();
-    fireEvent(screen.getByTestId("program-structure-rest-switch"), "valueChange", true);
+    enableRest();
     act(() => segmented("placement").props.onSelectionChange("INSERTED"));
     expect(structureHint("placement")).toBe("Avec une date de fin fixe, les repos ne peuvent pas être insérés : ils reporteraient la fin.");
     expect(phrase()).toContain("intégrés aux périodes.");
@@ -866,7 +867,7 @@ describe("D-690 — sélecteur de structure du programme", () => {
     render(withService(<ProgramSheetScreen params={{ programId: program.id }} />));
     await flush();
     openStructure();
-    fireEvent(screen.getByTestId("program-structure-rest-switch"), "valueChange", true);
+    enableRest();
     closeStructure();
     fireEvent.press(screen.getByTestId("program-start-date"));
     act(() => within(screen.getByTestId("program-period-start-drawer")).UNSAFE_getByType(DatePicker).props.onDateChange(new Date(2030, 8, 25, 12, 0)));

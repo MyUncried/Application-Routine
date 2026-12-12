@@ -1,5 +1,5 @@
-import { Host, Picker as SwiftUIPicker, Text as SwiftUIText } from "@expo/ui/swift-ui";
-import { foregroundStyle, pickerStyle, tag } from "@expo/ui/swift-ui/modifiers";
+import { Host, Picker as SwiftUIPicker, Text as SwiftUIText, Toggle } from "@expo/ui/swift-ui";
+import { foregroundStyle, labelsHidden, pickerStyle, tag } from "@expo/ui/swift-ui/modifiers";
 import { useState, type ReactNode } from "react";
 import { Platform, Pressable, StyleSheet, Switch, Text, View } from "react-native";
 
@@ -136,6 +136,10 @@ export function ProgramStructureCard({ open, onDismiss, setting, start, end, end
     );
   };
   const separator = <View style={styles.separator} />;
+  const toggleRest = (on: boolean) => {
+    setSelected(null);
+    withRest("REST_LENGTH", on ? DEFAULT_REST : null);
+  };
   const wheel = (columns: WheelColumn[]) => (
     <View style={styles.center}>
       <PlanningWheel height={WHEEL_HEIGHT} columns={columns} android={null} />
@@ -198,7 +202,28 @@ export function ProgramStructureCard({ open, onDismiss, setting, start, end, end
     <PlanningPopover anchor={open ? { x: 0, y: 0, width: 0, height: 0 } : null} width={Number.POSITIVE_INFINITY} onDismiss={close} centered testID="program-structure-popover">
       {open ? (
         <View style={styles.card} testID="program-structure">
-          {/* 1. Durée de la période : roue ; 7 jours imposés et grisés en calendaire. */}
+          {/* 1. Type de période : segmenté ; explication grise sous la ligne. Recette du 12/12/2026 (Hermann : « Mettre Type de période au
+              dessus du Durée de période ») ; trait retiré au-dessus du segmenté (« Retirer le trait de séparation au dessus des boutons
+              d'option segmentés »). */}
+          {row("MODE", t.periodType, setting.periodMode === "ROLLING" ? t.rolling : t.calendar, {
+            hint: setting.periodMode === "ROLLING" ? t.rollingHint : t.calendarHint,
+            available: !periodModeLocked,
+            onPress: () => (periodModeLocked ? apply("MODE", modeResult) : toggle("MODE")),
+          })}
+          <PeriodDrawer open={selected === "MODE"} height={SEGMENT_ZONE} separator={null} testID="program-structure-mode-drawer">
+            <Segmented
+              options={[
+                { value: "ROLLING", label: t.rolling, available: true },
+                { value: "CALENDAR", label: t.calendar, available: setting.periodMode === "CALENDAR" || modeResult.status === "OK" },
+              ]}
+              value={setting.periodMode}
+              onChange={(mode) => (mode === setting.periodMode ? undefined : apply("MODE", changePeriodMode(setting, mode as PeriodMode, periodModeLocked, endFixed)))}
+              testID="program-structure-mode-segmented"
+            />
+          </PeriodDrawer>
+          {separator}
+
+          {/* 2. Durée de la période : roue ; 7 jours imposés et grisés en calendaire. */}
           {row("PERIOD", t.periodLength, daysText(setting.periodDays, "DAY"), {
             available: setting.periodMode === "ROLLING",
             onPress: () => (setting.periodMode === "ROLLING" ? toggle("PERIOD") : undefined),
@@ -216,37 +241,19 @@ export function ProgramStructureCard({ open, onDismiss, setting, start, end, end
           </PeriodDrawer>
           {separator}
 
-          {/* 2. Type de période : segmenté ; explication grise sous la ligne. */}
-          {row("MODE", t.periodType, setting.periodMode === "ROLLING" ? t.rolling : t.calendar, {
-            hint: setting.periodMode === "ROLLING" ? t.rollingHint : t.calendarHint,
-            available: !periodModeLocked,
-            onPress: () => (periodModeLocked ? apply("MODE", modeResult) : toggle("MODE")),
-          })}
-          <PeriodDrawer open={selected === "MODE"} height={SEGMENT_ZONE} separator={separator} testID="program-structure-mode-drawer">
-            <Segmented
-              options={[
-                { value: "ROLLING", label: t.rolling, available: true },
-                { value: "CALENDAR", label: t.calendar, available: setting.periodMode === "CALENDAR" || modeResult.status === "OK" },
-              ]}
-              value={setting.periodMode}
-              onChange={(mode) => (mode === setting.periodMode ? undefined : apply("MODE", changePeriodMode(setting, mode as PeriodMode, periodModeLocked, endFixed)))}
-              testID="program-structure-mode-segmented"
-            />
-          </PeriodDrawer>
-          {separator}
-
           {/* 3. Repos : interrupteur ; activé, 2 jours tous les 10 jours, F par défaut. */}
           <View style={styles.row} testID="program-structure-rest">
             <Text style={styles.label}>{t.rest}</Text>
-            <Switch
-              value={rest !== null}
-              onValueChange={(on) => {
-                setSelected(null);
-                withRest("REST_LENGTH", on ? DEFAULT_REST : null);
-              }}
-              accessibilityLabel={t.rest}
-              testID="program-structure-rest-switch"
-            />
+            {/* Recette du 12/12/2026 (Hermann : « Centrer verticalement l'interrupteur ») : sur iOS, interrupteur SwiftUI natif dimensionné
+                par son contenu (le `Switch` de React Native garde un cadre de 51 × 31, plus petit que l'interrupteur d'iOS 26, qui en
+                déborde). */}
+            {Platform.OS === "ios" ? (
+              <Host matchContents testID="program-structure-rest-switch">
+                <Toggle isOn={rest !== null} onIsOnChange={toggleRest} label={t.rest} modifiers={[labelsHidden()]} />
+              </Host>
+            ) : (
+              <Switch value={rest !== null} onValueChange={toggleRest} accessibilityLabel={t.rest} testID="program-structure-rest-switch" />
+            )}
           </View>
 
           {rest === null ? null : (
@@ -319,7 +326,7 @@ export function ProgramStructureCard({ open, onDismiss, setting, start, end, end
 
               {/* 8. Placement : segmenté ; Insérés grisé s'il est refusé (calendaire hors semaines, D-632 ; fin fixe, D-673). */}
               {row("PLACEMENT", t.placement, setting.restMode === "INTEGRATED" ? t.integrated : t.inserted, { hint: placementHint })}
-              <PeriodDrawer open={selected === "PLACEMENT"} height={SEGMENT_ZONE} separator={separator} testID="program-structure-placement-drawer">
+              <PeriodDrawer open={selected === "PLACEMENT"} height={SEGMENT_ZONE} separator={null} testID="program-structure-placement-drawer">
                 <Segmented
                   options={[
                     { value: "INTEGRATED", label: t.integrated, available: setting.restMode === "INTEGRATED" || restModeResult.status === "OK" },

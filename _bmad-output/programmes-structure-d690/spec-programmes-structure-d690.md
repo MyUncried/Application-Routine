@@ -83,6 +83,17 @@ Classe **B** (évolution validée) : remplace, dans D-633 (registre, « Phases �
 - **S5 — Migration 054.** Tests : version sans phase, avec phases, plusieurs versions d'un programme.
 - **S6 — Écran** : cadre de la phase unique sélectionnable (« + » à droite) ; carte de la phase unique (Nom, Durée grisée, Volume) ; nom vide → nom du programme partout (cadre, carte, bandeau du calendrier) ; seules les phases ajoutées reçoivent « Phase N ». Retrait de l'affichage provisoire de la recette (R12 : cadre et bandeau au nom du programme sans phase). Tests.
 
+## Recette du 12/12/2026 (après-midi, iPhone)
+
+Demandes de Hermann, citées :
+
+| # | Demande | Traitement |
+|---|---|---|
+| RS1 | « Centrer verticalement l'interrupteur » | Repos : interrupteur SwiftUI natif (`Toggle`, `labelsHidden`, dimensionné par son contenu) sur iOS ; le `Switch` React Native gardait un cadre plus petit que l'interrupteur d'iOS 26. Classe D. |
+| RS2 | « Mettre les boutons d'option de placement sur deux lignes » | **À CLARIFIER (Q-D690-2)** : le contrôle segmenté natif ne passe pas à la ligne ; aucune autre primitive choisie sans décision (REWORK06). Opération seule en attente. |
+| RS3 | « Retirer le trait de séparation qu dessus des boutons d'option segmentés Placement et Type de période » | Tiroirs Type de période et Placement sans trait au-dessus du segmenté. Classe A (rendu). |
+| RS4 | « Mettre Type de période au dessus du Durée de période » | Ordre : Type de période, puis Durée de la période. Classe B (précise l'ordre de D-690 et CE-PROG-02-C ; annotation de la branche de documentation **préparée, non appliquée** : « [Précisé le 12/12/2026 par Hermann : Type de période avant Durée de la période.] »). |
+
 ## PRESERVE
 
 Calendrier versionné, marche chronologique, phases (fraction calendaire, dernière phase jusqu'à E), fin fixe (D-673), séances et jours de repos (D-674), plan du programme (lot 4), carte de période (hors centrage et hauteur des lignes), recette du 12/12/2026.
