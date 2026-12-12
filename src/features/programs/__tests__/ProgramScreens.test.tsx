@@ -744,9 +744,11 @@ const structureRow = (key: string) => screen.getByTestId(`program-structure-${ke
 /** Récurrence personnalisée (D-690 mis à jour : le défaut est « Fin de période »). */
 /** Récurrence : segmenté sur mesure ; la ligne est ouverte avant de toucher. */
 const rhythmOption = (value: string) => screen.getByTestId(`program-structure-rhythm-segmented-${value.toLowerCase()}`, { includeHiddenElements: true });
-const chooseRhythm = (value: "PERIOD_START" | "CUSTOM" | "PERIOD_END") => {
+const chooseRhythm = async (value: "PERIOD_START" | "CUSTOM" | "PERIOD_END") => {
   if (!structureRow("cadence").props.accessibilityState.selected) fireEvent.press(structureRow("cadence"));
   fireEvent.press(rhythmOption(value));
+  // Premier repos en tiroir : son mouvement se termine avant la suite.
+  await act(() => new Promise((resolve) => setTimeout(resolve, 50)));
 };
 const customRhythm = () => chooseRhythm("CUSTOM");
 const structureHint = (key: string) => textOf(screen.getByTestId(`program-structure-${key}-hint`));
@@ -775,7 +777,7 @@ describe("D-690 — sélecteur de structure du programme", () => {
     expect(phrase()).toBe("Par périodes glissantes de 7 jours, avec 2 jours de repos en fin de période, intégrés aux périodes.");
     expect(textOf(structureRow("rest_length"))).toContain("2 jours");
     expect(screen.queryByTestId("program-structure-first")).toBeNull();
-    expect(textOf(structureRow("cadence"))).toContain("FréquenceFin de période");
+    expect(textOf(structureRow("cadence"))).toContain("FréquenceChaque fin de période");
     expect(textOf(structureRow("last"))).toContain("Fin du programme");
     expect(structureHint("placement")).toBe("Les périodes de repos sont comptées dans la durée du programme, sa date de fin ne change pas.");
     expect(saveButton().props.accessibilityState).toMatchObject({ disabled: true });
@@ -800,7 +802,7 @@ describe("D-690 — sélecteur de structure du programme", () => {
     await flush();
     openStructure();
     await enableRest();
-    customRhythm();
+    await customRhythm();
     // Personnalisé : premier repos par défaut S + c − r ; « Tous les » avant la valeur.
     expect(textOf(structureRow("first"))).toContain("23 sept. 2030");
     expect(textOf(structureRow("cadence"))).toContain("Tous les 10 jours");
@@ -908,7 +910,7 @@ describe("D-690 — sélecteur de structure du programme", () => {
     await flush();
     openStructure();
     await enableRest();
-    customRhythm();
+    await customRhythm();
     closeStructure();
     fireEvent.press(screen.getByTestId("program-start-date"));
     act(() => within(screen.getByTestId("program-period-start-drawer")).UNSAFE_getByType(DatePicker).props.onDateChange(new Date(2030, 8, 25, 12, 0)));
@@ -951,14 +953,14 @@ describe("D-690 — sélecteur de structure du programme", () => {
     expect(textOf(structureRow("cadence"))).toContain("Fin de période, 1 fois sur 2");
     expect(phrase()).toBe("Par périodes glissantes de 7 jours, avec 2 jours de repos en fin de 2ᵉ période, intégrés aux périodes.");
     // Début de période.
-    chooseRhythm("PERIOD_START");
+    await chooseRhythm("PERIOD_START");
     expect(textOf(structureRow("cadence"))).toContain("Début de période, 1 fois sur 2");
     expect(screen.queryByTestId("program-structure-first")).toBeNull();
     // Personnalisé : Premier repos visible, roulettes nombre et unité ; retour : N conservé (CP-4).
-    customRhythm();
+    await customRhythm();
     expect(screen.getByTestId("program-structure-first")).toBeTruthy();
     expect(structureWheel("program-structure-cadence-count-wheel")).toHaveLength(2);
-    chooseRhythm("PERIOD_END");
+    await chooseRhythm("PERIOD_END");
     expect(textOf(structureRow("cadence"))).toContain("Fin de période, 1 fois sur 2");
     closeStructure();
     fireEvent.press(saveButton());
@@ -973,8 +975,8 @@ describe("D-690 — sélecteur de structure du programme", () => {
     openStructure();
     await enableRest();
     act(() => segmented("placement").props.onSelectionChange("INSERTED"));
-    chooseRhythm("PERIOD_START");
-    expect(textOf(structureRow("cadence"))).toContain("Début de période");
+    await chooseRhythm("PERIOD_START");
+    expect(textOf(structureRow("cadence"))).toContain("Chaque début de période");
     expect(screen.queryByTestId("program-structure-cadence-hint")).toBeNull();
     act(() => structureWheel("program-structure-period-count-wheel")[0]!.onChange(2));
     expect(textOf(structureRow("period"))).toContain("7 jours");
@@ -1020,9 +1022,9 @@ describe("D-690 — sélecteur de structure du programme", () => {
     expect(layer().justifyContent).toBe("center");
     fireEvent(screen.getByTestId("program-structure-popover-panel"), "layout", { nativeEvent: { layout: { x: 16, y: 210, width: 360, height: 500 } } });
     expect(layer()).toMatchObject({ justifyContent: "flex-start", paddingTop: 210 });
-    customRhythm();
+    await customRhythm();
     expect(screen.getByTestId("program-structure-first")).toBeTruthy();
-    chooseRhythm("PERIOD_END");
+    await chooseRhythm("PERIOD_END");
     expect(layer()).toMatchObject({ justifyContent: "flex-start", paddingTop: 210 });
     const { height } = Dimensions.get("window");
     expect((StyleSheet.flatten(screen.getByTestId("program-structure-popover-panel").props.style) as { maxHeight: number }).maxHeight).toBeLessThan(height - 210);

@@ -206,8 +206,9 @@ export const programs = {
     custom: "Personnalisé",
     periodEnd: "Fin\nde période",
     /** Recette du 12/12/2026 (Hermann : « Écrit "Début/Fin de période, 1 fois sur N" que je vois comment ça déborde »). [« En fin de période », « En fin de {count}ᵉ période » (ordinal, recette du soir), « , toutes les {count} périodes » — remplacés.] */
-    atPeriodEnd: "Fin de période",
-    atPeriodStart: "Début de période",
+    /** Chaque période (recette du 12/12/2026, Hermann : « Mettre aussi "Chaque début / fin de période" ») ; formulation A gardée (« B ne tient pas »). */
+    atPeriodEnd: "Chaque fin de période",
+    atPeriodStart: "Chaque début de période",
     atNthPeriodEnd: "Fin de période, 1 fois sur {count}",
     atNthPeriodStart: "Début de période, 1 fois sur {count}",
     wheelEvery: "Toutes les",

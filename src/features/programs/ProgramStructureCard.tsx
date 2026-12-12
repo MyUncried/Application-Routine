@@ -373,6 +373,9 @@ export function ProgramStructureCard({ open, onDismiss, setting, start, end, end
               </PeriodDrawer>
               {separator}
 
+              {/* Recette du 12/12/2026 (Hermann : « Lorsqu'on change l'option du contrôle segmenté, le cadre s'étend brutalement, cela
+                  doit être fait avec lentement ») : la ligne Premier repos apparaît et disparaît en tiroir (`DrawerReveal`). */}
+              <DrawerReveal open={rhythm === "CUSTOM"} testID="program-structure-first-reveal">
               {rhythm === "CUSTOM" ? (
                 <>
                   {/* 6. Premier repos : calendrier, compris dans le programme ; en personnalisé seulement (RP-3). */}
@@ -383,6 +386,7 @@ export function ProgramStructureCard({ open, onDismiss, setting, start, end, end
                   {separator}
                 </>
               ) : null}
+              </DrawerReveal>
 
               {/* 7. Dernier repos : calendrier ; « Fin du programme » par défaut. */}
               {row("LAST", t.lastRest, rest.lastDate === undefined ? t.programEnd : formatDayMonthYear(rest.lastDate))}
