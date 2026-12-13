@@ -152,3 +152,4 @@ Communiqués dans le compte rendu de livraison.
 - Figma : composant « Carte routine » (page « Cartes - Icônes », 14706:26801) ; 20 lignes remplacées par des instances sur « Calendrier — Journal — MVP », « Supprimer une routine — Journal », « … avec historique », « Filtre par routine — Choix de la routine ».
 - Docs : D-695 (carte : dates, pastille programme, répétition · zones, tri par date de début), D-696 (copie d'un programme) ; DSF Journal § 3 annoté.
 - Classe B. Aucun test applicable.
+- 13/12/2026, suite D-695 : alignement des lignes, trait d'avancement, date de début en 14, repère droit retiré, répétition en Regular ; composant icon/déplier (14710:28577) appliqué à deux cartes pour comparaison du chevron.

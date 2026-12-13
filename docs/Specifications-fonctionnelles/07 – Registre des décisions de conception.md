@@ -3871,6 +3871,11 @@ Demande de Hermann du 13/12/2026 : « afficher le nom, le programme (et sans pro
 - **Ligne 2** : nom du programme dans une pastille de la couleur 1 du thème du programme (D-694) ; « Sans programme » dans une pastille grise pour une routine non rattachée. À droite, alignée sur le bord : la répétition (« 3×/sem. », « Tous les jours », « Tous les N j », « N×/mois »).
 - **Ligne 3** : liste des exercices de la routine (de toutes ses séances pour un parcours), dans l'ordre, séparés par un point centré (« Squat · Fentes · Pont fessier + »), tronquée par « + » ; sans symbole. Les zones corporelles ne sont plus affichées sur la carte (demande de Hermann : « mettre la liste d'exercices à la place des zones corporelles »).
 - **Hauteur** : 84 (au lieu de 72), pour aérer les trois lignes et les deux dates.
+- **Alignement** : les lignes 2 et 3 commencent au même bord que le nom (après le chevron).
+- **Avancement** : trait de 3 points en bas de la carte, de la colonne gauche au bord droit ; part remplie = créneaux faits / créneaux planifiés de la routine, couleur soutenue du thème du programme (gris sans programme) sur un fond violet pâle ; vide tant qu'aucun créneau n'est fait.
+- **Typographie** : date de début en 14 Semi Bold (au lieu de 15) ; répétition en 12 Regular gris, la pastille dominant la ligne 2.
+- **Repère d'état** : seul le repère épais de gauche est conservé (celui de droite est retiré).
+- **Chevron** : comparaison en cours sur l'écran « Calendrier — Journal — MVP » entre le chevron « > » actuel et un chevron vers le bas (composant icon/déplier, deux cartes) ; décision à prendre pour toutes les cartes dépliables.
 - **Retirés** : date de création et « N créneaux, du … au … » ; l'étiquette (spécialité) reste abandonnée.
 - **Tri par défaut** : date de début, la plus récente en haut (la colonne gauche montre désormais la date de début).
 - **Même nom** : deux routines de même séance dans deux programmes gardent le même nom ; le programme les distingue, sans suffixe ni index.
