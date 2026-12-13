@@ -116,3 +116,10 @@ Communiqués dans le compte rendu de livraison.
 - Précisions du 13/12/2026 (Hermann) : vue liste, couleur sur l'en-tête des semaines ; carte programme, frise des phases avec nom et durée, triangle d'aujourd'hui, ligne « planifications · séances » retirée. PROG 7, 20d ; D-694, CE catalogue des programmes.
 - Précisions du 13/12/2026 (Hermann) : carte programme, cadres plus hauts, triangle sous la frise, thème Océan sur le second programme, frise contrainte à la largeur de la carte (pas de glissement). D-694.
 - Décision du 13/12/2026 (Hermann) : légende sous la frise de la carte programme quand un nom est tronqué ou masqué. PROG 7 (troisième carte « Saison triathlon », thème Rose, 8 phases). D-694.
+
+## Complément du 13/12/2026 — choix du thème dans la carte de période (D-694)
+
+- Demande de Hermann : « Il faut la modale de choix des couleurs […] Le mettre avec le choix des dates » ; « Retirer le titre du thème à côté des couleurs ».
+- Figma : nouvel écran PROG 13e (14687:26238), inséré après PROG 13c, rangée décalée de 482 ; ligne « Thème de couleurs » (six pastilles, sans nom) ouverte sur la liste des 9 thèmes. Ligne « Couleurs des phases » retirée de la carte de structure (PROG 13d, 14502:1506).
+- Docs : D-694 (choix du thème annoté remplacé ; hauteur des cadres de la carte du catalogue corrigée à 42 pt) ; CE-PROG-02-C (sélecteur de période complété).
+- Classe B. Aucun test applicable (documentation et maquette).
