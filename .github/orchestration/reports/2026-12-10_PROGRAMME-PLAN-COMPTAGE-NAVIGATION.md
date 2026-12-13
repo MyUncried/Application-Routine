@@ -113,3 +113,4 @@ Communiqués dans le compte rendu de livraison.
 
 - Planche Figma des thèmes (14656:26238), sous la rangée des écrans PROG. Règles de Hermann : couleur selon l'ordre des phases, thèmes multicolores et monochromes, reprise du thème au-delà de 6 phases. Registre D-694 (en conception). Aucun test applicable.
 - Illustration du 13/12/2026 (Hermann) : thème Nature appliqué sur PROG 19b, 20d, 20f, 21 et PROG 7 ; ligne « Couleurs des phases » dans la carte de structure (PROG 13d). D-694.
+- Précisions du 13/12/2026 (Hermann) : vue liste, couleur sur l'en-tête des semaines ; carte programme, frise des phases avec nom et durée, triangle d'aujourd'hui, ligne « planifications · séances » retirée. PROG 7, 20d ; D-694, CE catalogue des programmes.
