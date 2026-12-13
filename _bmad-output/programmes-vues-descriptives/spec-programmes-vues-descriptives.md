@@ -236,11 +236,58 @@ Tableau (PROG 20f) :
 - **R11-4** : à l'ouverture, la semaine en cours est dans la dernière colonne visible (ou plus à gauche aux bornes).
 - **Tests** : `ProgramPlanDescriptive.test.tsx` (4 colonnes, aimantation, triangle, retour haptique, pas de défilement à 4 semaines ou moins).
 
+## Calendrier conforme à PROG 21 (demande de Hermann du 13/12/2026, recopiée)
+
+> « Modifie la vue Calendrier de l'écran du programme, déjà développée, pour la rendre conforme à la maquette.
+> Sources — Figma : fichier G6RY5Ebhgwb4AHIOYDwwvg, page Prototype MVP, PROG 21 « Programme en cours — Calendrier » (14259:25942). Documentation : branche docs/programmes-paliers-reconciliation-20261210 (commit 52cf0d95), D-633 partie « Calendrier » (précisions des 12 et 13/12/2026), D-672 (comptage). Ne fusionne pas cette branche. Lis le nœud avant de coder et reproduis-le fidèlement. Ne modifie que ce qui est listé ci-dessous ; le reste de l'écran est inchangé.
+> 1. Semaines : chaque semaine est une bande blanche, séparée de la suivante par un espace de 8 points ; plus de filet horizontal. Les séparations verticales entre les jours restent à l'intérieur de la semaine et ne traversent pas l'espace.
+> 2. Numéro du jour plus petit (9 points).
+> 3. Une seule ligne par jour sous le numéro : les pastilles des séances sont dans la bande de phase, plus haute (20 points). La ligne de pastilles sous la bande disparaît.
+> 4. Pastilles alignées à droite de leur case, cerclées de blanc ; la pastille « à venir » garde son contour gris. Une pastille reste toujours dans son jour.
+> 5. Nom de la phase : petites capitales, 8 points, demi-gras, dans la bande, une seule fois par mois affiché, au début de la phase (ou à sa première apparition dans le mois si elle a commencé avant). Il ne recouvre jamais une pastille. S'il tombe sur des jours de repos, il s'écrit par-dessus les hachures avec un petit fond de la couleur de la bande.
+> 6. Bandes de phase gris clair ; bande de la phase sélectionnée sur le fond bleu clair des valeurs actives (#E8EAFF).
+> 7. Repos : hachures diagonales sur la bande seulement (plus sur toute la case), ton sur ton : gris foncé sur une bande grise, violet foncé sur la bande de la phase sélectionnée. Numéro du jour inchangé.
+> 8. Aujourd'hui : haut de la case (zone du numéro) en bleu clair, chiffre bleu. Jour sélectionné : haut de la case en bleu plein, chiffre blanc. La carte du jour sous le calendrier correspond au jour sélectionné.
+> 9. Jours hors du programme (avant le début, après la fin) : atténués comme les jours des mois voisins, sans bande de phase.
+> Point à me signaler sans trancher — Jour avec plus de séances que de place dans la case (environ 3 pastilles) : propose un rendu (par exemple « +2 ») avant de le coder. »
+
+Mesures relevées dans PROG 21 (14259:25970, largeur utile 354, case 50,57) :
+
+| Élément | Mesure appliquée |
+|---|---|
+| Semaine | bande blanche 40, arrondi 6, espace 8 entre deux semaines, sans filet |
+| Séparation des jours | 0,5, `#ECE9F9`, hauteur de la semaine, centrée sur la limite des cases |
+| Numéro du jour | Inter Regular 9, interligne 11, à 3 du haut ; `#141414` ; mois voisins et hors programme `#ADB0BA` |
+| Haut de case | à 1 des bords, hauteur 13, arrondi 4 ; aujourd'hui `#DBDEFF` + chiffre `#0508E5` demi-gras ; sélectionné `#0508E5` + chiffre blanc demi-gras |
+| Bande de phase | à 16 du haut, hauteur 20 ; `#F2F4F7` (sélectionnée `#E8EAFF`) ; liseré 0,4 `#B2B8C4` ; côté fermé : retrait 1 et arrondi 4 ; côté ouvert : sans bord ni arrondi |
+| Pastilles | 9, anneau blanc 1,5 (pas de 12), la dernière à 5 du bord droit de la case, centrées dans la bande ; « à venir » sans anneau |
+| Hachures | traits 0,8 à 45°, pas de 5, sur la bande seulement ; `#6B707D` sur bande grise, `#6157B8` sur la phase sélectionnée |
+| Nom de phase | petites capitales (composant `PhaseName`, grande capitale 8) Inter Semi Bold, `#595E66`, espacement 0,32 ; à 6 du bord de la case et 5 dans la bande ; sur des hachures : fond de la couleur de la bande, arrondi 3, hauteur 14, à 3 du bord, texte à 4 dans le fond |
+
+Choix techniques (classe D) :
+
+- **Placement du nom** (`monthPhaseNameDays`) : début de la phase s'il est dans la grille (jours des mois voisins compris, comme la maquette : « RENFORCEMENT » le 29/9 dans la grille d'octobre) ; sinon premier jour de la phase dans le mois ; une phase qui ne fait que finir sur des jours du mois voisin n'a pas de nom (Mobilité le 28/9 dans la maquette).
+- **Le nom ne recouvre jamais une pastille** (`monthNamePlacement`) : largeur maximale jusqu'à 2 avant la première pastille de la phase dans la semaine, sinon jusqu'à la fin de la bande dans la semaine ; texte tronqué par « … » au-delà. En dessous de 8 de place (pastilles serrées le premier jour), le nom n'est pas écrit plutôt que de toucher une pastille. Le fond n'est posé que si un jour de repos est dans la place du nom.
+- **Une pastille reste toujours dans son jour** (`monthDotsFit`) : nombre de pastilles qui tiennent, anneau compris (3 sur un écran de 402 comme de 375). Le surplus n'est pas encore signalé : voir Q-CAL1.
+- Le nom est dessiné sur une couche de la semaine (il peut couvrir plusieurs jours), au-dessus des bandes et hachures, sans capter le toucher ; les cases restent les boutons des jours.
+- Un jour de repos sans phase (repos inséré à une transition) garde ses hachures, grises, à la place de la bande.
+
+Écarts de la maquette volontairement non appliqués (hors de la liste, « le reste de l'écran est inchangé ») :
+
+- pastilles des jours des mois voisins à 45 % d'opacité ;
+- couleur de la pastille partielle (`#BD620B` dans la maquette, `#F58C1A` dans l'application, couleurs de l'Agenda) ;
+- lettres des jours de la semaine (11 dans la maquette, 12 dans l'application) et espacement de leur ligne.
+
+Couleur des numéros atténués : `#ADB0BA` de la maquette, pour les mois voisins comme pour les jours hors programme (point 9 : « atténués comme les jours des mois voisins ») [`#8C919E` — remplacé].
+
+Tests : `src/features/programs/__tests__/calendar.prog21.test.tsx` (14 tests) ; test du calendrier de `ProgramScreens.test.tsx` adapté (nom sur la couche de la semaine).
+
 ## À CLARIFIER
 
 
 - [Résolue le 13/12/2026 par Hermann (recette n° 6) : structure appliquée immédiatement, P8 limité aux séances ; recommandation ci-dessous non retenue.] **Q-R4 (bloque seulement la correction du jour isolé au début de la frise)** : une modification enregistrée le jour du début d'un programme doit-elle s'appliquer dès ce jour (remplacer la version d'origine) plutôt que le lendemain ? Recommandation : oui si aucune séance du programme n'a été réalisée ni commencée ce jour-là ; sinon, garder P8 (effet le lendemain). Les programmes déjà enregistrés (« Tester », « Rééducation du genou ») garderaient leur jour isolé : la correction ne vaut que pour les modifications futures.
 [Aucun point bloquant — remplacé le 13/12/2026 par Q-R4.] Points à confirmer après l'essai : symboles (2), libellé des périodes qui ne durent pas 7 jours (9), défilement de la page à l'ouverture (13).
+- **Q-CAL1 (ouvert, 13/12/2026)** — Jour qui a plus de séances que de place (3 pastilles par case). Proposition : afficher les 2 premières pastilles, puis, à la place de la troisième, « +N » (N = séances non affichées), Inter Semi Bold 8, `#595E66`, aligné à droite dans la bande comme les pastilles ; la carte du jour liste toutes les séances. En attendant : 3 pastilles au plus, sans indication du surplus (le reste n'est visible que dans la carte du jour).
 
 ## Synchronisation code et documentation
 
@@ -341,3 +388,15 @@ Recette n° 11 (13/12/2026) :
 | 4 semaines visibles par tableau, triangle, glisser colonne par colonne avec retour haptique | B | Demande de Hermann ci-dessus | Registre D-692 (puce « Tableau par phase ») annoté. |
 
 Patch `doc-d692-precisions-20261213.patch` régénéré (recettes n° 1 à 11), vérifié par `git apply --cached --check` sur `8cd563379`. **Préparé, non appliqué.**
+
+Calendrier conforme à PROG 21 (13/12/2026) :
+
+| Comportement touché | Classe | Source | Documents |
+|---|---|---|---|
+| Semaines espacées, numéro 9, pastilles dans la bande, nom une fois par mois, bandes claires, hachures sur la bande, haut de case aujourd'hui / sélectionné, jours hors programme | A | Registre D-633 « Calendrier », précision du 13/12/2026 (branche de documentation, `52cf0d95`) | Aucun. |
+| Nom jamais sur une pastille, petit fond sur les hachures, pastille toujours dans son jour, aujourd'hui en haut de case, carte du jour = jour sélectionné | B | Demande de Hermann ci-dessus | Registre D-633 (puce « Calendrier ») annoté ; anciennes formulations (« nom au jour où la phase commence », « repos hachuré sur toute la case ; aujourd'hui teinté ; jour sélectionné sur fond blanc ») marquées remplacées. |
+| Rendu du surplus de séances | C | Non arbitré | Q-CAL1 ci-dessus. |
+| Couche du nom, calcul des places, ajustement au nombre de pastilles | D | — | Aucun. |
+| Comptage (D-672) | — | Inchangé : aucune règle de comptage touchée | Aucun. |
+
+Patch `doc-d633-calendrier-prog21-20261213.patch` (registre + journal du rapport de documentation), vérifié par `git apply --cached --check` sur la tête de la branche de documentation `7f03991cc`. **Préparé, non appliqué.** Le patch `doc-d692-precisions-20261213.patch` (base `8cd563379`) ne s'applique plus sur `7f03991cc` : la branche de documentation a avancé depuis (D-693 et les précisions du calendrier y ont été écrites) ; non régénéré dans cette mission.

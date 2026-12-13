@@ -378,3 +378,88 @@ export function monthWeeks(month: LocalDate): readonly (readonly LocalDate[])[] 
   for (let monday = mondayOf(month); monday <= last; monday = addDays(monday, 7)) weeks.push(Array.from({ length: 7 }, (_, index) => addDays(monday, index)));
   return weeks;
 }
+
+/**
+ * Calendrier (D-633, précisions du 13/12/2026, PROG 21) : jour où s'écrit le nom de chaque phase, une seule fois par mois affiché.
+ * Au début de la phase s'il est dans la grille (jours des mois voisins compris), sinon à sa première apparition dans le mois ; une phase
+ * qui n'apparaît dans la grille que sur des jours des mois voisins, sans y commencer, n'a pas de nom. Résultat : jour → phase.
+ */
+export function monthPhaseNameDays(model: Pick<ProgramPlanModel, "days" | "dayOf">, month: LocalDate): ReadonlyMap<LocalDate, string> {
+  const firstDay = new Map<string, LocalDate>();
+  for (const day of model.days) if (day.phaseId !== null && !firstDay.has(day.phaseId)) firstDay.set(day.phaseId, day.date);
+  const monthKey = month.slice(0, 7);
+  const placed = new Set<string>();
+  const names = new Map<LocalDate, string>();
+  for (const date of monthWeeks(month).flat()) {
+    const phase = model.dayOf(date)?.phaseId ?? null;
+    if (phase === null || placed.has(phase)) continue;
+    if (firstDay.get(phase) === date || date.slice(0, 7) === monthKey) {
+      placed.add(phase);
+      names.set(date, phase);
+    }
+  }
+  return names;
+}
+
+/** Calendrier : marge entre le bord droit de la case et la dernière pastille (PROG 21). */
+export const MONTH_DOT_RIGHT = 5;
+/** Calendrier : diamètre d'une pastille et pas entre deux pastilles (anneau blanc de 1,5 compris, PROG 21). */
+export const MONTH_DOT = 9;
+export const MONTH_DOT_PITCH = 12;
+const MONTH_DOT_RING = (MONTH_DOT_PITCH - MONTH_DOT) / 2;
+
+/** Calendrier : nombre de pastilles qui tiennent dans une case, anneau compris (une pastille reste toujours dans son jour). */
+export function monthDotsFit(cell: number): number {
+  return Math.max(0, Math.floor((cell - MONTH_DOT_RIGHT + MONTH_DOT_RING) / MONTH_DOT_PITCH));
+}
+
+/** Calendrier : bord gauche (anneau compris) des `count` pastilles alignées à droite d'une case, relatif à la case. */
+export function monthDotsLeft(cell: number, count: number): number {
+  return cell - MONTH_DOT_RIGHT - MONTH_DOT - (count - 1) * MONTH_DOT_PITCH - MONTH_DOT_RING;
+}
+
+/** Calendrier : retrait du nom de phase depuis le bord de sa case, sans fond (6) ou avec un fond sur les hachures (3, texte à 7). */
+export const MONTH_NAME_INSET = 6;
+export const MONTH_NAME_PILL_INSET = 3;
+export const MONTH_NAME_PILL_PADDING = 4;
+/** Calendrier : écart minimal entre le nom de phase et une pastille ou la fin de la bande. */
+export const MONTH_NAME_GAP = 2;
+
+export type MonthNamePlacement = {
+  /** Position du bloc du nom (fond compris), depuis le bord gauche de la semaine. */
+  readonly left: number;
+  /** Largeur maximale du bloc : le nom s'arrête avant la première pastille ou la fin de la bande dans la semaine. */
+  readonly maxWidth: number;
+  /** Le nom passe sur un jour de repos : fond de la couleur de la bande, par-dessus les hachures. */
+  readonly pill: boolean;
+};
+
+/**
+ * Calendrier : place du nom de la phase qui commence (ou apparaît) à la colonne `column` d'une semaine. `phases[i]` : phase du jour i
+ * de la semaine ; `dots[i]` : pastilles affichées ; `rests[i]` : jour de repos. La bande se ferme (retrait de 1) là où la phase s'arrête.
+ */
+export function monthNamePlacement(input: {
+  readonly cell: number;
+  readonly column: number;
+  readonly phases: readonly (string | null)[];
+  readonly dots: readonly number[];
+  readonly rests: readonly boolean[];
+  /** La phase continue après le dimanche de la semaine (bande ouverte à droite). */
+  readonly continuesAfter: boolean;
+}): MonthNamePlacement {
+  const { cell, column, phases, dots, rests } = input;
+  const phase = phases[column];
+  let right = 0;
+  let pill = false;
+  for (let index = column; index < phases.length && phases[index] === phase; index += 1) {
+    if (rests[index] === true) pill = true;
+    const count = dots[index] ?? 0;
+    if (count > 0) {
+      right = index * cell + monthDotsLeft(cell, count) - MONTH_NAME_GAP;
+      break;
+    }
+    right = (index + 1) * cell - (index === phases.length - 1 && input.continuesAfter ? 0 : 1) - MONTH_NAME_GAP;
+  }
+  const left = column * cell + (pill ? MONTH_NAME_PILL_INSET : MONTH_NAME_INSET);
+  return { left, maxWidth: Math.max(0, right - left), pill };
+}

@@ -1351,9 +1351,9 @@ describe("Lot 4 — plan du programme (D-633, D-672)", () => {
     // phase unique (P-1) porte le nom du programme (P-2), écrit au premier jour (comme le bandeau d'une phase).
     expect(screen.queryByTestId("program-phases-sole")).toBeNull();
     const name = screen.getByTestId("program-name").props.value as string;
-    expect(within(screen.getByTestId("program-plan-day-2030-08-01")).getByLabelText(name)).toBeTruthy();
-    expect(within(screen.getByTestId("program-plan-day-2030-08-05")).queryByLabelText(name)).toBeNull();
-    expect(within(screen.getByTestId("program-plan-day-2030-08-06")).queryByLabelText(name)).toBeNull();
+    // PROG 21 (13/12/2026) : le nom est dans la bande, une seule fois par mois, sur une couche de la semaine (il peut couvrir plusieurs jours).
+    expect(within(screen.getByTestId("program-plan-band-name-2030-08-01")).getByLabelText(name)).toBeTruthy();
+    expect(screen.getAllByLabelText(name)).toHaveLength(1);
     fireEvent.press(screen.getByTestId("program-plan-next"));
     expect(title()).toBe("Septembre");
     expect(screen.getByTestId("program-plan-next").props.accessibilityState).toEqual({ disabled: true });

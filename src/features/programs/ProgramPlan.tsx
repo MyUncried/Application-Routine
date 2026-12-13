@@ -3,7 +3,7 @@ import { Fragment, memo, useEffect, useMemo, useRef, useState, type ReactNode } 
 import { Animated, Pressable, ScrollView, StyleSheet, Text, View, type LayoutChangeEvent, type NativeScrollEvent, type NativeSyntheticEvent } from "react-native";
 import { Gesture, GestureDetector } from "react-native-gesture-handler";
 import Reanimated, { ReduceMotion, useAnimatedStyle, useSharedValue, withTiming } from "react-native-reanimated";
-import Svg, { Circle, Line, Path, Rect } from "react-native-svg";
+import Svg, { Circle, G, Line, Path, Rect } from "react-native-svg";
 
 import { addDays, daysBetween, parseLocalDate, type LocalDate } from "@/domain/planning/Routine";
 import type { ProgramPlanView } from "@/domain/programs/ProgramRepository";
@@ -19,7 +19,7 @@ import type { PhaseItem } from "./ProgramPhases";
 import { STICKY_GAP, stickyShieldOpacity, stickyTranslate, type StickyScroll } from "./stickyScroll";
 import { weekIndexOf, type DescriptivePlan } from "./planDescription";
 import { DescriptiveList, DescriptiveTable } from "./ProgramPlanDescriptive";
-import { isDescriptiveView, monthWeeks, windowLast, type DurationNature, type PlanMark, type PlanMarkState, type PlanWindow, type ProgramPlanModel } from "./programPlanModel";
+import { isDescriptiveView, MONTH_DOT, MONTH_DOT_PITCH, MONTH_DOT_RIGHT, MONTH_NAME_PILL_PADDING, monthDotsFit, monthNamePlacement, monthPhaseNameDays, monthWeeks, windowLast, type DurationNature, type PlanMark, type PlanMarkState, type PlanWindow, type ProgramPlanModel } from "./programPlanModel";
 
 /**
  * Plan du programme — rendu (lot 4 ; D-633, D-672 ; Figma PROG 19 `14207:25691`, PROG 20 `14227:25776`, PROG 21 `14259:25942`,
@@ -40,10 +40,21 @@ import { isDescriptiveView, monthWeeks, windowLast, type DurationNature, type Pl
 const t = strings.programs.plan;
 /** Liste et tableau : 5 entre la ligne de vue et la vue (Figma PROG 20d, 20f). */
 const DESCRIPTIVE_MARGIN = 5;
-/** Figma : piste du contrôle, grille, repos, jour courant, bande de phase. */
+/** Figma : piste du contrôle. */
 const CONTROL_TRACK = "#E6E7EC";
-const TODAY = "#DCDDFB";
-const BAND = "#D5D8E0";
+/** Calendrier (PROG 21) : semaine, bande de phase, hachures ton sur ton, séparations des jours, haut de la case d'aujourd'hui. */
+const MONTH_WEEK_HEIGHT = 40;
+const MONTH_BAND_TOP = 16;
+const MONTH_BAND_HEIGHT = 20;
+const MONTH_BAND = "#F2F4F7";
+const BAND_BORDER = "#B2B8C4";
+const HATCH = "#6B707D";
+const HATCH_SELECTED = "#6157B8";
+const DAY_SEPARATOR = "#ECE9F9";
+const TODAY_TOP = "#DBDEFF";
+const MUTED_DAY = "#ADB0BA";
+/** Calendrier : en dessous, le nom ne tient pas avant les pastilles et n'est pas écrit. */
+const MONTH_NAME_MIN_WIDTH = 8;
 const MARK = 9;
 const SWIPE_DISTANCE = 40;
 /** Largeur par défaut avant mesure (écran de 402 pt, contenu à 24 pt des bords). */
@@ -56,12 +67,17 @@ const MARK_COLOR: Readonly<Record<Exclude<PlanMarkState, "UPCOMING" | "LATE" | "
 };
 
 /** Marque d'une séance (D-672) : rond plein vert, demi orange, plein rouge, cerclé rouge, blanc cerclé gris, gris. */
-export function PlanMarkDot({ state, size = MARK, testID }: { readonly state: PlanMarkState; readonly size?: number; readonly testID?: string }) {
+export function PlanMarkDot({ state, size = MARK, testID, ring = false }: { readonly state: PlanMarkState; readonly size?: number; readonly testID?: string; readonly ring?: boolean }) {
   const r = size / 2;
   const label = t.marks[state];
+  // Calendrier (PROG 21) : pastille cerclée de blanc (1,5) sur la bande de phase ; la pastille « à venir » garde son seul contour gris.
+  const pad = ring ? 1.5 : 0;
+  const outer = size + pad * 2;
   return (
-    <View accessible accessibilityRole="image" accessibilityLabel={label} style={{ width: size, height: size }} testID={testID}>
-      <Svg width={size} height={size}>
+    <View accessible accessibilityRole="image" accessibilityLabel={label} style={{ width: outer, height: outer }} testID={testID}>
+      <Svg width={outer} height={outer}>
+        {ring && state !== "UPCOMING" ? <Circle cx={outer / 2} cy={outer / 2} r={outer / 2} fill="#FFFFFF" /> : null}
+        <G x={pad} y={pad}>
         {state === "UPCOMING" ? <Circle cx={r} cy={r} r={r - 0.6} fill="#FFFFFF" stroke={colors.agendaIconMuted} strokeWidth={1.2} /> : null}
         {state === "LATE" ? <Circle cx={r} cy={r} r={r - 0.75} fill="#FFFFFF" stroke={colors.agendaIconStopped} strokeWidth={1.5} /> : null}
         {state === "PARTIAL" ? (
@@ -71,6 +87,7 @@ export function PlanMarkDot({ state, size = MARK, testID }: { readonly state: Pl
           </>
         ) : null}
         {state === "COMPLETED" || state === "STOPPED" || state === "DELETED" ? <Circle cx={r} cy={r} r={r} fill={MARK_COLOR[state]} /> : null}
+        </G>
       </Svg>
     </View>
   );
@@ -764,16 +781,22 @@ function DayStrip({ model, window, width, selectedRoutineId, onSelectRoutine, da
   );
 }
 
-function MonthView({ model, window, width, phaseNames, selectedDay, onSelectDay }: ProgramPlanProps & { readonly width: number }) {
+function MonthView({ model, window, width, phaseNames, selectedDay, onSelectDay, dayPhases }: ProgramPlanProps & { readonly width: number }) {
   // Recette du 12/12/2026 (Hermann : « Un programme sans phase à en faite une seule phase réelle - qui porte le nom du programme. » ;
   // « Et du coup, dans la vue calendrier on doit voir le bandeau de la phase. ») : sans phase, chaque jour du programme porte le bandeau
   // de la phase unique, au nom du programme.
   // Toujours au moins une phase (P-1, 12/12/2026) : la phase unique a son bandeau, à son nom (celui du programme s'il est vide, P-2).
+  // PROG 21 (Hermann, 13/12/2026, D-633 « Calendrier ») : chaque semaine est une bande blanche, séparée de la suivante par 8 ; une seule
+  // ligne par jour sous le numéro : la bande de phase (20), qui porte les pastilles, alignées à droite ; nom de la phase une seule fois
+  // par mois affiché ; repos hachuré sur la bande seulement ; aujourd'hui et jour sélectionné sur le haut de la case.
   const phaseOf = (day: ReturnType<typeof model.dayOf>) => (day === null || day === undefined ? null : day.phaseId);
   const nameOf = (phase: string) => phaseNames.get(phase) ?? "";
+  const selectedPhase = dayPhases?.selectedId ?? null;
   const cell = width / 7;
   const weeks = monthWeeks(window.first);
   const month = window.first.slice(0, 7);
+  const nameDays = monthPhaseNameDays(model, window.first);
+  const fit = monthDotsFit(cell);
   return (
     <View testID="program-plan-month">
       <View style={styles.weekdays}>
@@ -783,65 +806,103 @@ function MonthView({ model, window, width, phaseNames, selectedDay, onSelectDay 
           </Text>
         ))}
       </View>
-      {weeks.map((week) => (
-        <View key={week[0]} style={styles.monthRow}>
-          {week.map((date, index) => {
-            const day = model.dayOf(date);
-            const inMonth = date.slice(0, 7) === month;
-            const marks = model.marksOn(date);
-            const previous = index > 0 ? model.dayOf(week[index - 1]!) : model.dayOf(addDays(date, -1));
-            const next = index < 6 ? model.dayOf(week[index + 1]!) : model.dayOf(addDays(date, 1));
-            const phase = phaseOf(day);
-            const opensLeft = phase !== null && phaseOf(previous) === phase;
-            const opensRight = phase !== null && phaseOf(next) === phase;
-            const selected = date === selectedDay;
-            return (
-              <Pressable
-                key={date}
-                onPress={() => onSelectDay(date)}
-                accessibilityRole="button"
-                accessibilityLabel={parseLocalDate(date).toLocaleDateString(appLocaleTag, { weekday: "long", day: "numeric", month: "long" })}
-                accessibilityState={{ selected }}
-                style={[styles.monthCell, { width: cell }, day?.rest === true ? styles.restCell : null, date === model.today ? styles.todayCell : null, selected ? styles.selectedCell : null]}
-                testID={`program-plan-day-${date}`}
-              >
-                {day?.rest === true ? <Hatch width={cell} /> : null}
-                <Text style={[styles.dayNumber, inMonth ? null : styles.dayOutside, date === model.today ? styles.dayToday : null]}>{parseLocalDate(date).getDate()}</Text>
-                <View style={styles.bandSlot}>
+      {weeks.map((week, weekIndex) => {
+        const days = week.map((date) => model.dayOf(date));
+        const phases = days.map(phaseOf);
+        const dots = week.map((date) => Math.min(model.marksOn(date).length, fit));
+        const rests = days.map((day) => day?.rest === true);
+        const continuesAfter = phases[6] !== null && phaseOf(model.dayOf(addDays(week[6]!, 1))) === phases[6];
+        return (
+          <View key={week[0]} style={[styles.monthWeek, weekIndex > 0 ? styles.monthWeekGap : null]} testID={`program-plan-week-${week[0]}`}>
+            {/* Séparations des jours : dans la semaine seulement, sous les bandes. */}
+            {week.slice(1).map((date, index) => (
+              <View key={date} style={[styles.daySeparator, { left: (index + 1) * cell - 0.25 }]} pointerEvents="none" />
+            ))}
+            {week.map((date, index) => {
+              const day = days[index];
+              // Jours des mois voisins et jours hors du programme : atténués, sans bande hors du programme (pas de phase).
+              const muted = date.slice(0, 7) !== month || day === undefined;
+              const marks = model.marksOn(date).slice(0, fit);
+              const previous = index > 0 ? days[index - 1] : model.dayOf(addDays(date, -1));
+              const next = index < 6 ? days[index + 1] : model.dayOf(addDays(date, 1));
+              const phase = phases[index]!;
+              const opensLeft = phase !== null && phaseOf(previous) === phase;
+              const opensRight = phase !== null && phaseOf(next) === phase;
+              const selected = date === selectedDay;
+              const today = date === model.today;
+              const inSelectedPhase = phase !== null && phase === selectedPhase;
+              return (
+                <Pressable
+                  key={date}
+                  onPress={() => onSelectDay(date)}
+                  accessibilityRole="button"
+                  accessibilityLabel={parseLocalDate(date).toLocaleDateString(appLocaleTag, { weekday: "long", day: "numeric", month: "long" })}
+                  accessibilityState={{ selected }}
+                  style={[styles.monthCell, { width: cell }]}
+                  testID={`program-plan-day-${date}`}
+                >
+                  {selected || today ? (
+                    <View style={[styles.dayTop, selected ? styles.dayTopSelected : styles.dayTopToday]} testID={selected ? `program-plan-selected-${date}` : `program-plan-today-${date}`} />
+                  ) : null}
+                  <Text style={[styles.dayNumber, muted ? styles.dayOutside : null, today ? styles.dayToday : null, selected ? styles.daySelected : null]}>{parseLocalDate(date).getDate()}</Text>
                   {phase !== null ? (
                     <View
-                      style={[
-                        styles.band,
-                        opensLeft ? styles.bandOpenLeft : null,
-                        opensRight ? styles.bandOpenRight : null,
-                      ]}
-                    >
-                      {!opensLeft ? (
-                        <PhaseName name={nameOf(phase)} size={8} style={styles.bandName} numberOfLines={1} />
-                      ) : null}
+                      style={[styles.band, inSelectedPhase ? styles.bandSelected : null, opensLeft ? styles.bandOpenLeft : null, opensRight ? styles.bandOpenRight : null]}
+                      testID={`program-plan-band-${date}`}
+                    />
+                  ) : null}
+                  {day?.rest === true ? (
+                    <Hatch
+                      left={phase !== null && !opensLeft ? 1 : 0}
+                      width={cell - (phase !== null && !opensLeft ? 1 : 0) - (phase !== null && !opensRight ? 1 : 0)}
+                      color={inSelectedPhase ? HATCH_SELECTED : HATCH}
+                      testID={`program-plan-rest-${date}`}
+                    />
+                  ) : null}
+                  {marks.length > 0 ? (
+                    <View style={styles.monthDots} testID={`program-plan-dots-${date}`}>
+                      {marks.map((mark) => (
+                        <PlanMarkDot key={mark.key} state={mark.state} size={MONTH_DOT} ring />
+                      ))}
                     </View>
                   ) : null}
+                </Pressable>
+              );
+            })}
+            {/* Noms des phases, par-dessus les bandes et les hachures ; jamais sur une pastille. */}
+            {week.map((date, index) => {
+              const phase = nameDays.get(date);
+              if (phase === undefined) return null;
+              const place = monthNamePlacement({ cell, column: index, phases, dots, rests, continuesAfter });
+              if (place.maxWidth < MONTH_NAME_MIN_WIDTH) return null;
+              return (
+                <View
+                  key={`name-${date}`}
+                  pointerEvents="none"
+                  style={[
+                    styles.bandNameBox,
+                    { left: place.left, maxWidth: place.maxWidth },
+                    place.pill ? [styles.bandNamePill, { backgroundColor: phase === selectedPhase ? DS_SELECTED : MONTH_BAND }] : null,
+                  ]}
+                  testID={`program-plan-band-name-${date}`}
+                >
+                  <PhaseName name={nameOf(phase)} size={8} style={styles.bandName} numberOfLines={1} />
                 </View>
-                <View style={styles.dots}>
-                  {marks.slice(0, 4).map((mark) => (
-                    <PlanMarkDot key={mark.key} state={mark.state} size={8} />
-                  ))}
-                </View>
-              </Pressable>
-            );
-          })}
-        </View>
-      ))}
+              );
+            })}
+          </View>
+        );
+      })}
     </View>
   );
 }
 
-/** Hachures du repos (calendrier, D-633). */
-function Hatch({ width }: { readonly width: number }) {
+/** Hachures du repos, sur la bande seulement, ton sur ton (calendrier, D-633, PROG 21). */
+function Hatch({ left, width, color, testID }: { readonly left: number; readonly width: number; readonly color: string; readonly testID?: string }) {
   const lines = [];
-  for (let x = -40; x < width; x += 6) lines.push(<Line key={x} x1={x} y1={48} x2={x + 48} y2={0} stroke="#CDCFD6" strokeWidth={0.8} />);
+  for (let x = -MONTH_BAND_HEIGHT; x < width; x += 5) lines.push(<Line key={x} x1={x} y1={MONTH_BAND_HEIGHT} x2={x + MONTH_BAND_HEIGHT} y2={0} stroke={color} strokeWidth={0.8} />);
   return (
-    <Svg width={width} height={48} style={StyleSheet.absoluteFill} pointerEvents="none">
+    <Svg width={width} height={MONTH_BAND_HEIGHT} style={[styles.hatch, { left }]} pointerEvents="none" testID={testID}>
       {lines}
     </Svg>
   );
@@ -912,20 +973,48 @@ const styles = StyleSheet.create({
   rowBox: { position: "absolute", left: 0, right: 0 },
   weekdays: { flexDirection: "row", paddingVertical: 4 },
   weekday: { textAlign: "center", fontFamily: "Inter_500Medium", fontWeight: "500", fontSize: 12, color: colors.textSecondary },
-  monthRow: { flexDirection: "row", borderTopWidth: 1, borderTopColor: colors.border },
-  monthCell: { height: 48, alignItems: "stretch", overflow: "hidden" },
-  restCell: { backgroundColor: "#EEEFF2" },
-  todayCell: { backgroundColor: TODAY },
-  selectedCell: { backgroundColor: colors.background },
-  dayNumber: { textAlign: "center", marginTop: 2, fontFamily: "Inter_400Regular", fontSize: 12, color: colors.textPrimary },
-  dayOutside: { color: colors.agendaIconMuted },
-  dayToday: { fontFamily: "Inter_700Bold", fontWeight: "700", color: colors.primary },
-  bandSlot: { height: 12, marginTop: 2 },
-  band: { flex: 1, marginHorizontal: 1, backgroundColor: BAND, borderRadius: 3, borderWidth: 0.5, borderColor: "#B9BCC6", justifyContent: "center" },
-  bandOpenLeft: { marginLeft: 0, borderLeftWidth: 0, borderTopLeftRadius: 0, borderBottomLeftRadius: 0 },
-  bandOpenRight: { marginRight: 0, borderRightWidth: 0, borderTopRightRadius: 0, borderBottomRightRadius: 0 },
-  bandName: { fontFamily: "Inter_500Medium", fontWeight: "500", fontSize: 8, color: colors.textPrimary, paddingLeft: 2, width: 200 },
-  dots: { flexDirection: "row", justifyContent: "center", gap: 2, marginTop: 3 },
+  // Calendrier (PROG 21) : semaine en bande blanche de 40, arrondie, séparée de la suivante par 8 ; plus de filet horizontal.
+  // [monthRow : filet en haut de chaque semaine, case de 48 — remplacé le 13/12/2026.]
+  monthWeek: { flexDirection: "row", height: MONTH_WEEK_HEIGHT, backgroundColor: colors.background, borderRadius: 6 },
+  monthWeekGap: { marginTop: 8 },
+  daySeparator: { position: "absolute", top: 0, bottom: 0, width: 0.5, backgroundColor: DAY_SEPARATOR },
+  monthCell: { height: MONTH_WEEK_HEIGHT, alignItems: "stretch", overflow: "hidden" },
+  // Haut de la case (zone du numéro) : aujourd'hui bleu clair, jour sélectionné bleu plein. [Case entière teintée — remplacé.]
+  dayTop: { position: "absolute", top: 1, left: 1, right: 1, height: 13, borderRadius: 4 },
+  dayTopToday: { backgroundColor: TODAY_TOP },
+  dayTopSelected: { backgroundColor: colors.primary },
+  // Numéro du jour : 9 (PROG 21). [12 — remplacé.]
+  dayNumber: { textAlign: "center", marginTop: 3, height: 11, fontFamily: "Inter_400Regular", fontSize: 9, lineHeight: 11, color: colors.textPrimary },
+  dayOutside: { color: MUTED_DAY },
+  dayToday: { fontFamily: "Inter_600SemiBold", fontWeight: "600", color: colors.primary },
+  daySelected: { fontFamily: "Inter_600SemiBold", fontWeight: "600", color: colors.background },
+  // Bande de phase : 20, gris clair ; la phase sélectionnée sur le fond bleu clair des valeurs actives. Les pastilles sont dedans.
+  band: {
+    position: "absolute",
+    top: MONTH_BAND_TOP,
+    left: 1,
+    right: 1,
+    height: MONTH_BAND_HEIGHT,
+    backgroundColor: MONTH_BAND,
+    borderRadius: 4,
+    borderWidth: 0.4,
+    borderColor: BAND_BORDER,
+  },
+  bandSelected: { backgroundColor: DS_SELECTED },
+  bandOpenLeft: { left: 0, borderLeftWidth: 0, borderTopLeftRadius: 0, borderBottomLeftRadius: 0 },
+  bandOpenRight: { right: 0, borderRightWidth: 0, borderTopRightRadius: 0, borderBottomRightRadius: 0 },
+  hatch: { position: "absolute", top: MONTH_BAND_TOP },
+  // Pastilles alignées à droite de la case, centrées dans la bande ; l'anneau blanc de 1,5 déborde la pastille de 9.
+  monthDots: {
+    position: "absolute",
+    top: MONTH_BAND_TOP + (MONTH_BAND_HEIGHT - MONTH_DOT_PITCH) / 2,
+    right: MONTH_DOT_RIGHT - (MONTH_DOT_PITCH - MONTH_DOT) / 2,
+    flexDirection: "row",
+  },
+  // Nom de la phase : petites capitales 8, demi-gras, dans la bande ; fond de la couleur de la bande sur des hachures.
+  bandNameBox: { position: "absolute", top: MONTH_BAND_TOP + 3, height: 14, justifyContent: "center" },
+  bandNamePill: { borderRadius: 3, paddingHorizontal: MONTH_NAME_PILL_PADDING },
+  bandName: { fontFamily: "Inter_600SemiBold", fontWeight: "600", fontSize: 8, lineHeight: 10, letterSpacing: 0.32, color: colors.textSecondary },
   dayCard: { marginTop: spacing[12], backgroundColor: colors.background, borderRadius: 12, padding: spacing[16], gap: spacing[8] },
   dayCardTitle: { fontFamily: "Inter_600SemiBold", fontWeight: "600", fontSize: 15, color: colors.textPrimary },
   dayCardEmpty: { ...type.supporting, color: colors.textSecondary },
