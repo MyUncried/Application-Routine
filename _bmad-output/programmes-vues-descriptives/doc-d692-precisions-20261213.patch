@@ -1,3 +1,25 @@
+diff --git a/docs/KODJO-Programme-calendrier-repos-phases-2026-12-10.md b/docs/KODJO-Programme-calendrier-repos-phases-2026-12-10.md
+index 8a1a873a7..5222ba1a4 100644
+--- a/docs/KODJO-Programme-calendrier-repos-phases-2026-12-10.md
++++ b/docs/KODJO-Programme-calendrier-repos-phases-2026-12-10.md
+@@ -67,7 +67,7 @@ Aucune règle de ce document ne modifie le comportement livré.
+ | Règle | Contenu | Statut |
+ |---|---|---|
+ | Ancrage | Tout repos, même ajouté en cours de programme, se compte depuis S. | Acté (D-633) |
+-| Prospectif | Ajouter, modifier ou supprimer un repos ne change que les jours à partir de demain. Le passé, la journée en cours et les occurrences commencées sont intacts ; les occurrences futures et les rappels sont recalculés. | Prospectif et passé protégé : acté (D-536, D-630) ; « à partir de demain » : proposé (P8) |
++| Prospectif | Ajouter, modifier ou supprimer un repos ne change que les jours à partir de demain. [Précisé le 13/12/2026 par Hermann : « Non à la règle limitée au premier jour : corrige la cause. Le jour protégé (P8) porte sur les séances, pas sur la structure. Structure (phases, périodes, repos) : appliquée immédiatement, toujours alignée sur les périodes (D-632), quel que soit le jour de la modification. Séances du jour : inchangées, qu'elles soient faites ou non (P8). Les séances suivent la nouvelle structure à partir du lendemain. Pas de reprise des programmes existants : la prochaine modification les réalignera. » — « à partir de demain » vaut pour les séances ; la structure affichée (phases, périodes, repos) change immédiatement, passé compris, alignée sur les périodes depuis le début ; un nouveau début (Q3-1) garde les jours qui précèdent la modification.] Le passé, la journée en cours et les occurrences commencées sont intacts ; les occurrences futures et les rappels sont recalculés. | Prospectif et passé protégé : acté (D-536, D-630) ; « à partir de demain » : proposé (P8) |
+ | Échéance ferme | Un réglage qui reporte E (inséré, phase allongée) au-delà d'une échéance ferme est signalé, jamais appliqué silencieusement. | Acté (D-669 A01) |
+ | Unités | Semaines vers jours : conversion exacte (× 7). Jours vers semaines : proposé seulement si la valeur est un multiple de 7 ; sinon la valeur reste en jours. Jamais d'arrondi silencieux. | Proposé (P9), conforme à la revue B03 point 6 |
+ 
+@@ -90,7 +90,7 @@ Aucune règle de ce document ne modifie le comportement livré.
+ | P5 | Premier ajout : la première phase reçoit la moitié supérieure ; ajout suivant : la nouvelle phase reçoit la moitié inférieure de la précédente, au moins une période. | Règle déterministe pour « au milieu, arrondie » et « prise sur la précédente ». |
+ | P6 | Une phase future supprimée rend sa durée à la précédente (ou à la suivante si elle est la première) ; les phases passées et en cours ne se suppriment pas. | Protection de l'historique (D-536). |
+ | P7 | En glissant, « Terminer la phase » prend effet ce soir : la phase suivante commence demain. | Les séances du jour gardent leur prescription. |
+-| P8 | Une modification de repos s'applique à partir de demain. | Aucune séance du jour n'est retirée ni ajoutée. |
++| P8 | Une modification de repos s'applique à partir de demain. [Portée précisée le 13/12/2026 par Hermann : P8 porte sur les séances, pas sur la structure ; toute modification de structure (phases, périodes, repos) s'applique immédiatement, alignée sur les périodes (D-632).] | Aucune séance du jour n'est retirée ni ajoutée. |
+ | P9 | Passer de jours à semaines n'est proposé que pour un multiple de 7. | Aucun arrondi silencieux. |
+ 
+ ## 8. Scénarios de recette couverts
 diff --git "a/docs/Specifications-fonctionnelles/07 \342\200\223 Registre des d\303\251cisions de conception.md" "b/docs/Specifications-fonctionnelles/07 \342\200\223 Registre des d\303\251cisions de conception.md"
 index 7024c033c..6b426dce6 100644
 --- "a/docs/Specifications-fonctionnelles/07 \342\200\223 Registre des d\303\251cisions de conception.md"	

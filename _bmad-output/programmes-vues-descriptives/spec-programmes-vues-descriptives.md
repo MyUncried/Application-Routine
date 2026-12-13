@@ -157,10 +157,40 @@ Tableau (PROG 20f) :
 
 - **R5-1** : la frise au jour (« Plan », comme en recette n° 4) n'a plus de flèches ‹ › ; on la fait défiler par glissement horizontal (défilement continu, arrêt sur un début de semaine). Le calendrier garde ses flèches, car la demande ne le cite pas (à confirmer). Liste et tableau n'en avaient déjà pas.
 
+## Recette n° 6 du 13/12/2026 — réponse de Hermann à Q-R4 (recopiée)
+
+> Non à la règle limitée au premier jour : corrige la cause. Le jour protégé (P8) porte sur les séances, pas sur la structure.
+> - Structure (phases, périodes, repos) : appliquée immédiatement, toujours alignée sur les périodes (D-632), quel que soit le jour de la modification.
+> - Séances du jour : inchangées, qu'elles soient faites ou non (P8). Les séances suivent la nouvelle structure à partir du lendemain.
+> - Pas de reprise des programmes existants : la prochaine modification les réalignera.
+> Vérifie aussi le cas d'une modification de phases un jour au milieu d'une période : même défaut, même correction. Mets la spec du lot à jour et ajoute les tests correspondants.
+
+- **Cause** : la consommation des phases passait d'une version à la suivante, et le jour de la modification gardait l'ancienne structure (effet le lendemain, P8 appliqué aussi à la structure). Une phase remplacée ou modifiée commençait donc à la date d'effet, et non au début de la période : jour isolé au début (« Tester », « Rééducation du genou ») ou limite au milieu d'une période.
+- **R6-1 Deux calendriers** :
+  - *Structure* (`computeProgramStructure`) : pour chaque ancrage, le dernier réglage est appliqué depuis la première date d'effet de cet ancrage, donc tout de suite, passé et jour même compris, et alignée sur les périodes depuis le début. Elle sert au plan (les quatre vues), aux phases (durée, passée/en cours/à venir) et à leurs mutations.
+  - *Séances* (`computeProgramCalendar`, inchangé dans son principe) : les versions enregistrées prennent effet le lendemain (P8). Les repos du jour, et donc ses séances, ne changent pas, qu'elles soient faites ou non.
+  - Nouveau début (Q3-1) : les jours qui précèdent la modification ne changent pas. La structure change dès le jour de la modification, et les séances le lendemain. Un début reporté le jour même (« Rééducation du genou ») ne laisse donc plus de jour isolé dans le plan, mais ce jour garde ses séances.
+- **R6-2 Alignement à chaque version** : quand une version garde l'ancrage, la consommation des phases repart de celle qu'aurait la nouvelle structure depuis l'ancrage. À partir du lendemain, les séances suivent ainsi exactement la structure. Les jours actifs restent ceux de la marche réelle (fin du programme, R2 inchangé).
+- **R6-3 Programmes existants** : rien n'est migré.
+  - Comme la structure est calculée et non enregistrée, l'affichage des programmes existants est réaligné dès leur ouverture, sans attendre une modification : « Tester » n'a plus de jour 12 isolé.
+  - C'est plus large que « la prochaine modification les réalignera » : à confirmer.
+- **R6-4 Milieu de période** : le défaut est le même et la correction aussi. Exemple : périodes de 7 jours, phases A 2 et B 2, passées à A 1 et B 3 le 10e jour.
+  - Structure : B à partir du 8e jour (début de la période).
+  - Séances : A jusqu'au 10e jour, B dès le 11e.
+- **Limite (repos insérés)** : si les repos insérés sont modifiés après le début, la fin de la structure, comptée depuis le début avec les nouveaux repos, peut différer de la fin des séances, comptée sur les jours actifs réels. Les autres cas ne sont pas concernés. Ce cas n'est pas traité ici.
+- **Tests** :
+  - `programCalendar.test.ts` :
+    - « Tester » (structure alignée dès le premier jour, séances du jour inchangées, repos des séances) ;
+    - milieu de période ;
+    - repos insérés (séances = structure à partir de la date d'effet) ;
+    - nouveau début (repos recalés dès le jour de la modification dans la structure) ;
+    - début reporté le jour même.
+  - `programPlanModel.test.ts` : plan lu sur la structure, sans jour isolé ni repère collé.
+
 ## À CLARIFIER
 
 
-- **Q-R4 (bloque seulement la correction du jour isolé au début de la frise)** : une modification enregistrée le jour du début d'un programme doit-elle s'appliquer dès ce jour (remplacer la version d'origine) plutôt que le lendemain ? Recommandation : oui si aucune séance du programme n'a été réalisée ni commencée ce jour-là ; sinon, garder P8 (effet le lendemain). Les programmes déjà enregistrés (« Tester », « Rééducation du genou ») garderaient leur jour isolé : la correction ne vaut que pour les modifications futures.
+- [Résolue le 13/12/2026 par Hermann (recette n° 6) : structure appliquée immédiatement, P8 limité aux séances ; recommandation ci-dessous non retenue.] **Q-R4 (bloque seulement la correction du jour isolé au début de la frise)** : une modification enregistrée le jour du début d'un programme doit-elle s'appliquer dès ce jour (remplacer la version d'origine) plutôt que le lendemain ? Recommandation : oui si aucune séance du programme n'a été réalisée ni commencée ce jour-là ; sinon, garder P8 (effet le lendemain). Les programmes déjà enregistrés (« Tester », « Rééducation du genou ») garderaient leur jour isolé : la correction ne vaut que pour les modifications futures.
 [Aucun point bloquant — remplacé le 13/12/2026 par Q-R4.] Points à confirmer après l'essai : symboles (2), libellé des périodes qui ne durent pas 7 jours (9), défilement de la page à l'ouverture (13).
 
 ## Synchronisation code et documentation
@@ -223,3 +253,13 @@ Recette n° 5 (13/12/2026) :
 | Frise au jour sans flèches ; calendrier avec flèches | B | Demande de Hermann ci-dessus | Registre (ligne de titre du plan), contrats d'écran (ligne de titre, navigation) : formulations annotées comme remplacées. |
 
 Patch `doc-d692-precisions-20261213.patch` régénéré (recettes n° 1 à 5), vérifié par `git apply --cached --check` sur `8cd563379`. **Préparé, non appliqué.**
+
+Recette n° 6 (13/12/2026) :
+
+| Comportement touché | Classe | Source | Documents |
+|---|---|---|---|
+| Structure appliquée immédiatement et alignée sur les périodes ; P8 limité aux séances | B | Décision de Hermann ci-dessus | Document du calendrier (ligne « Prospectif », P8), annotés comme précisés. |
+| Réalignement immédiat de l'affichage des programmes existants | C | Conséquence technique, plus large que « la prochaine modification les réalignera » | À confirmer (R6-3), ne bloque rien. |
+| Fin en repos insérés modifiés après le début | C | Limite connue | Non traité. |
+
+Patch `doc-d692-precisions-20261213.patch` régénéré (recettes n° 1 à 6, trois documents), vérifié par `git apply --cached --check` sur `8cd563379`. **Préparé, non appliqué.**

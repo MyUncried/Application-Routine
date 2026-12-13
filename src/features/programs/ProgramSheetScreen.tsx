@@ -15,7 +15,7 @@ import {
 } from "@/domain/programs/Program";
 import { dayNumber } from "@/domain/planning/dayNumber";
 import { addPhase, currentPeriods, removePhase, resizePhase, terminatePhase, type MutationContext, type MutationRefusal, type MutationResult } from "@/domain/programs/phaseMutations";
-import { computeProgramCalendar, settingForNewEnd, settingForNewStart, withNewVersion, type ProgramCalendar } from "@/domain/programs/programCalendar";
+import { computeProgramCalendar, computeProgramStructure, settingForNewEnd, settingForNewStart, structureVersions, withNewVersion, type ProgramCalendar } from "@/domain/programs/programCalendar";
 import { initialCalendarSetting, serializeCalendarSetting, type CalendarSetting, type CalendarVersion } from "@/domain/programs/ProgramStructure";
 import { fillTemplate } from "@/features/activities/movementChoicePresentation";
 import { SwipeActionsRow } from "@/features/activities/SwipeActionsRow";
@@ -732,7 +732,8 @@ export function ProgramSheetScreen({ params }: { readonly params: Params }) {
   // ——— Phases (lot 3 ; D-633, D-670, A07 ; mutations du domaine M1 à M7) ———
   const today = programs.today();
   const contextFor = (start: LocalDate | null, base: CalendarSetting): MutationContext | null =>
-    start === null || base.prescribedDays < 1 ? null : { calendar: computeProgramCalendar(previewVersions(start, base)), today, endFixed: draft.endFixed === true };
+    // Structure appliquée immédiatement (Hermann, 13/12/2026) : phases, plan et mutations lisent la structure, pas les versions des séances.
+    start === null || base.prescribedDays < 1 ? null : { calendar: computeProgramStructure(previewVersions(start, base)), today, endFixed: draft.endFixed === true };
   const context = contextFor(draft.startDate, current);
   // P-2 (Hermann, 12/12/2026) : nom propre à la phase, vide par défaut ; vide, la phase affiche le nom du programme et le suit.
   const programName = draft.name.trim() === "" ? t.namePlaceholder : draft.name.trim();
@@ -926,7 +927,7 @@ export function ProgramSheetScreen({ params }: { readonly params: Params }) {
       ? null
       : buildProgramPlan({
           calendar: planCalendar,
-          versions: previewVersions(draft.startDate, current),
+          versions: structureVersions(previewVersions(draft.startDate, current)),
           today,
           routines: listed,
           occurrences: planData?.occurrences ?? [],

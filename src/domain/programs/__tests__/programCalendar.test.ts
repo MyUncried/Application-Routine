@@ -4,6 +4,8 @@ import { addDays } from "@/domain/planning/Routine";
 
 import {
   computeProgramCalendar,
+  computeProgramStructure,
+  programRestDays,
   settingForNewEnd,
   settingForNewStart,
   withNewVersion,
@@ -209,6 +211,76 @@ describe("versions (T1)", () => {
         if (last.restMode === "INSERTED" && protectedActive <= last.prescribedDays) expect(next.activeDays).toBe(last.prescribedDays);
       }
     }
+  });
+});
+
+describe("structure appliquée immédiatement, séances du jour protégées (Hermann, 13/12/2026)", () => {
+  const phaseOf = (calendar: ProgramCalendar, n: number) => calendar.days.find((day) => day.date === J(n))?.phaseId;
+  const phase = (id: string, periods: number) => ({ id, periods, adjustDays: 0 });
+
+  it("phases remplacées le jour du début (« Tester ») : structure alignée dès le premier jour ; les séances du jour ne changent pas", () => {
+    const before = setting({ prescribedDays: 49, phases: [phase("P", 7)] });
+    const after = setting({ prescribedDays: 49, rest: { durationDays: 2, cadenceDays: 7 }, phases: [phase("m", 1), phase("r", 2), phase("p3", 4)] });
+    const versions = withNewVersion(single(J(1), before), after, J(1), J(1));
+    expect(versions.map((version) => version.effectiveFrom)).toEqual([J(1), J(2)]);
+    const structure = computeProgramStructure(versions);
+    expect([1, 7, 8, 21, 22].map((n) => phaseOf(structure, n))).toEqual(["m", "m", "r", "r", "p3"]);
+    expect(rests(structure).slice(0, 2)).toEqual([J(6), J(7)]);
+    // Séances : J1 garde la version d'origine (P8) ; elles suivent la nouvelle structure dès J2, phases alignées comme la structure.
+    const sessions = computeProgramCalendar(versions);
+    expect(phaseOf(sessions, 1)).toBe("P");
+    expect([2, 7, 8, 22].map((n) => phaseOf(sessions, n))).toEqual(["m", "m", "r", "p3"]);
+    expect(programRestDays(sessions).integrated.slice(0, 2)).toEqual([J(6), J(7)]);
+  });
+
+  it("phases modifiées au milieu d'une période : même correction, la nouvelle phase commence au début de la période", () => {
+    const before = setting({ prescribedDays: 28, phases: [phase("A", 2), phase("B", 2)] });
+    const after = setting({ prescribedDays: 28, phases: [phase("A", 1), phase("B", 3)] });
+    // J10 : au milieu de la deuxième période (J8 à J14).
+    const versions = withNewVersion(single(J(1), before), after, J(1), J(10));
+    const structure = computeProgramStructure(versions);
+    expect([7, 8, 10, 28].map((n) => phaseOf(structure, n))).toEqual(["A", "B", "B", "B"]);
+    expect(structure.phases.map((span) => [span.id, span.bandStart])).toEqual([["A", J(1)], ["B", J(8)]]);
+    // Séances : jours passés et J10 inchangés (A) ; B dès J11.
+    const sessions = computeProgramCalendar(versions);
+    expect([9, 10, 11].map((n) => phaseOf(sessions, n))).toEqual(["A", "A", "B"]);
+  });
+
+  it("phase remplacée en repos insérés au milieu d'une période : limites suivantes alignées sur les périodes", () => {
+    const rest = { durationDays: 1, cadenceDays: 5 };
+    const before = setting({ prescribedDays: 20, periodDays: 5, restMode: "INSERTED", rest, phases: [phase("A", 4)] });
+    const after = setting({ prescribedDays: 20, periodDays: 5, restMode: "INSERTED", rest, phases: [phase("X", 1), phase("Y", 3)] });
+    const versions = withNewVersion(single(J(1), before), after, J(1), J(3));
+    const structure = computeProgramStructure(versions);
+    const sessions = computeProgramCalendar(versions);
+    // À partir de la date d'effet des séances, phases et repos des séances = structure.
+    for (const day of sessions.days.filter((item) => item.date >= J(4))) {
+      const same = structure.days.find((item) => item.date === day.date);
+      if (same !== undefined) expect([day.date, day.phaseId, day.rest]).toEqual([day.date, same.phaseId, same.rest]);
+    }
+    expect(structure.phases[1]!.bandStart).not.toBeNull();
+  });
+
+  it("nouveau début (Q3-1) : la structure garde les jours qui précèdent la modification et change dès son jour", () => {
+    const value = setting({ prescribedDays: 20, rest: { durationDays: 2, cadenceDays: 5 }, phases: [phase("A", 3)] });
+    const first = single(J(1), value);
+    const versions = withNewVersion(first, settingForNewStart(value, J(3), J(20), false), J(3), J(6));
+    const structure = computeProgramStructure(versions);
+    expect(structure.days.slice(0, 5)).toEqual(computeProgramCalendar(first).days.slice(0, 5));
+    // Repos recalés sur J3 : J6 en est un dans la structure ; pour les séances, J6 (protégé) reste actif.
+    expect(structure.days.find((day) => day.date === J(6))?.rest).toBe(true);
+    expect(computeProgramCalendar(versions).days.find((day) => day.date === J(6))?.rest).toBe(false);
+  });
+
+  it("début reporté le jour même du début (« Rééducation du genou ») : aucun jour isolé avant le nouveau début", () => {
+    const value = setting({ prescribedDays: 28, phases: [phase("A", 4)] });
+    const versions = withNewVersion(single(J(1), value), settingForNewStart(value, J(11), J(28), false), J(11), J(1));
+    expect(versions.map((version) => version.effectiveFrom)).toEqual([J(1), J(2)]);
+    const structure = computeProgramStructure(versions);
+    expect(structure.start).toBe(J(11));
+    expect(structure.days[0]).toEqual({ date: J(11), rest: false, restMode: null, phaseId: "A" });
+    // Séances : J1 (protégé) reste un jour du programme.
+    expect(computeProgramCalendar(versions).days[0]!.date).toBe(J(1));
   });
 });
 

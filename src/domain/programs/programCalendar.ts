@@ -185,6 +185,13 @@ export function computeProgramCalendar(versions: readonly CalendarVersion[]): Pr
       if (next.anchorDate !== version.anchorDate) {
         walk = virtualWalk(next, dayNumber(next.effectiveFrom));
         day = Math.max(day, dayNumber(next.anchorDate));
+      } else {
+        // Même ancrage (Hermann, 13/12/2026 : structure « toujours alignée sur les périodes (D-632), quel que soit le jour de la
+        // modification ») : la consommation des phases repart de celle qu'aurait la nouvelle structure depuis l'ancrage ; les jours
+        // actifs restent ceux de la marche (fin du programme, R2). [Consommation reportée d'une version à l'autre — remplacé : une phase
+        // remplacée ou modifiée au milieu d'une période décalait toutes les limites suivantes.]
+        const aligned = virtualWalk(next, dayNumber(next.effectiveFrom));
+        walk = { active: walk.active, consumed: aligned.consumed, lastActivePhase: aligned.lastActivePhase };
       }
       version = next;
       phases = plannedPhases(version, true);
@@ -222,6 +229,31 @@ export function computeProgramCalendar(versions: readonly CalendarVersion[]): Pr
   };
 }
 
+/**
+ * Versions de la structure (phases, périodes, repos), distinctes des versions des séances (Hermann, 13/12/2026 : « Le jour protégé
+ * (P8) porte sur les séances, pas sur la structure. Structure (phases, périodes, repos) : appliquée immédiatement, toujours alignée
+ * sur les périodes (D-632), quel que soit le jour de la modification. Séances du jour : inchangées, qu'elles soient faites ou non
+ * (P8). Les séances suivent la nouvelle structure à partir du lendemain. »). Les versions enregistrées restent celles des séances
+ * (effet le lendemain, `withNewVersion`) ; la structure ne garde, pour chaque ancrage, que le dernier réglage, appliqué depuis la
+ * première date d'effet de cet ancrage. Un nouveau début (Q3-1) garde le passé qui précède le jour de la modification et s'applique
+ * à la structure dès ce jour (veille de sa date d'effet pour les séances) : un début reporté le jour même ne laisse pas de jour isolé.
+ */
+export function structureVersions(versions: readonly CalendarVersion[]): CalendarVersion[] {
+  const result: CalendarVersion[] = [];
+  for (const version of sortedVersions(versions)) {
+    const previous = result[result.length - 1];
+    if (previous !== undefined && previous.anchorDate === version.anchorDate) result[result.length - 1] = { ...version, effectiveFrom: previous.effectiveFrom };
+    else result.push(version);
+  }
+  // Nouveau début enregistré après le démarrage (effet le lendemain pour les séances) : structure modifiée dès le jour de la modification.
+  return result.map((version, index) => (index === 0 ? version : { ...version, effectiveFrom: fromDayNumber(dayNumber(version.effectiveFrom) - 1) }));
+}
+
+/** Structure du programme (plan, phases, mutations des phases) ; les séances suivent `computeProgramCalendar(versions)`. */
+export function computeProgramStructure(versions: readonly CalendarVersion[]): ProgramCalendar {
+  return computeProgramCalendar(structureVersions(versions));
+}
+
 /** Le programme a commencé : son premier jour est passé ou aujourd'hui. */
 export function isProgramStarted(versions: readonly CalendarVersion[], today: LocalDate): boolean {
   return sortedVersions(versions)[0]!.anchorDate <= today;
@@ -229,8 +261,8 @@ export function isProgramStarted(versions: readonly CalendarVersion[], today: Lo
 
 /**
  * Nouvelle version (T1). Avant le démarrage, la version unique est remplacée (pas de passé à protéger). Après, elle prend effet
- * demain (P8) : les jours protégés (passés et aujourd'hui) gardent leur classement ; une version déjà prévue pour demain ou après
- * est remplacée.
+ * demain pour les séances (P8) : les séances des jours protégés (passés et aujourd'hui) gardent leur classement ; une version déjà
+ * prévue pour demain ou après est remplacée. La structure, elle, s'applique immédiatement (`computeProgramStructure`, 13/12/2026).
  */
 export function withNewVersion(versions: readonly CalendarVersion[], setting: CalendarSetting, anchorDate: LocalDate, today: LocalDate): CalendarVersion[] {
   if (versions.length === 0 || !isProgramStarted(versions, today)) return [{ effectiveFrom: anchorDate, anchorDate, setting }];

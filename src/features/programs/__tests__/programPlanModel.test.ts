@@ -3,7 +3,7 @@ import { describe, expect, it } from "@jest/globals";
 import { addDays, EVERY_TIME, type Routine } from "@/domain/planning/Routine";
 import type { AgendaExecution } from "@/domain/planning/occurrenceExecutions";
 import { routineOccurrences, withExpiry, type Occurrence } from "@/domain/planning/occurrences";
-import { computeProgramCalendar } from "@/domain/programs/programCalendar";
+import { computeProgramCalendar, structureVersions } from "@/domain/programs/programCalendar";
 import type { CalendarSetting, CalendarVersion } from "@/domain/programs/ProgramStructure";
 import {
   buildProgramPlan,
@@ -216,6 +216,19 @@ describe("jours du plan (D-633)", () => {
     expect(starts.slice(0, 2)).toEqual([START, addDays(START, 7)]);
     const inserted = [versions[0]!, { effectiveFrom: addDays(START, 1), anchorDate: START, setting: { ...base, rest, restMode: "INSERTED" as const } }];
     expect(plan({ versions: inserted, routines: [] }).days.filter((day) => day.periodStart).map((day) => day.date)).toContain(addDays(START, 1));
+  });
+
+  it("plan lu sur la structure (Hermann, 13/12/2026) : phases remplacées le jour du début, ni jour isolé ni repère collé", () => {
+    const base = setting({ phases: [{ id: "p1", periods: 6, adjustDays: 0 }] });
+    const changed = { ...base, rest: { durationDays: 2, cadenceDays: 7 } as CalendarSetting["rest"], phases: [{ id: "m", periods: 1, adjustDays: 0 }, { id: "r", periods: 5, adjustDays: 0 }] };
+    const versions = [
+      { effectiveFrom: START, anchorDate: START, setting: base },
+      { effectiveFrom: addDays(START, 1), anchorDate: START, setting: changed },
+    ];
+    const days = plan({ versions: structureVersions(versions), routines: [] }).days;
+    expect(days.slice(0, 8).map((day) => day.phaseId)).toEqual(["m", "m", "m", "m", "m", "m", "m", "r"]);
+    expect(days.filter((day) => day.periodStart).map((day) => day.date).slice(0, 2)).toEqual([START, addDays(START, 7)]);
+    expect(days.filter((day) => day.phaseStart).map((day) => day.date)).toEqual([addDays(START, 7)]);
   });
 
   it("périodes calendaires : chaque lundi, et le premier jour", () => {
