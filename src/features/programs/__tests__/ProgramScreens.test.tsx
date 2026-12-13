@@ -299,7 +299,7 @@ describe("CE-PROG-02-C — créer ou configurer un programme (lot 3)", () => {
     expect(screen.getByTestId("program-save-fade", { includeHiddenElements: true }).props.accessibilityElementsHidden).toBe(true);
     expect(screen.queryByLabelText("Enregistrer le programme")).toBeNull();
     // Suivi de la douleur : même taille (15) que la phrase de réglage et la ligne de titre du plan.
-    expect(StyleSheet.flatten(within(screen.getByTestId("program-pain")).getByText("Suivi de la douleur").props.style)).toMatchObject({ fontSize: 15 });
+    expect(StyleSheet.flatten(within(screen.getByTestId("program-pain")).getByText("Suivi de la douleur").props.style)).toMatchObject({ fontSize: 15, fontFamily: "Inter_400Regular" });
     // Champ Nom de la phase au-dessus du clavier, avec lui : réserve du clavier ajustée par iOS.
     expect(screen.getByTestId("program-form").props.automaticallyAdjustKeyboardInsets).toBe(true);
     fireEvent.changeText(screen.getByTestId("program-name"), "Genou");

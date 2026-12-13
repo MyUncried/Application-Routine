@@ -1830,8 +1830,9 @@ const styles = StyleSheet.create({
   phaseCardGap: { marginTop: 10 },
   rule: { height: 1, backgroundColor: colors.border },
   // Hermann, 13/12/2026 : « Suivi de la douleur : de la même taille que le texte de synthèse de la structure du plan et que le texte
-  // de la ligne du dessous » (15). [14 — remplacé.]
-  painLabel: { fontFamily: "Inter_500Medium", fontWeight: "500", fontSize: 15, color: colors.textPrimary },
+  // de la ligne du dessous » (15). [14 — remplacé.] Recette suivante (« je ne crois pas que le texte soit identique en taille ou police
+  // au texte de dessus ») : même police que la phrase de réglage, Inter Regular 15. [Inter Medium — remplacé.]
+  painLabel: { ...type.body, fontSize: 15, color: colors.textPrimary },
   painRow: { minHeight: 42, flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: spacing[8] },
   notice: { ...type.supporting, color: colors.textSecondary },
   error: { ...type.supporting, color: colors.danger },
