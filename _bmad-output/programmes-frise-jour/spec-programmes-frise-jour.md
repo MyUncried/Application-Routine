@@ -144,6 +144,13 @@ Sources : Figma `G6RY5Ebhgwb4AHIOYDwwvg`, page Prototype MVP, **PROG 19b « Prog
 - Test : `dayStrip.frise-jour.test.tsx` (police, taille et couleur identiques au mois). `npx jest -w 2 src/features/programs` : 174 tests passés ; tsc et eslint sans erreur.
 - Synchronisation : D (rendu). Écart à Figma demandé par Hermann : PROG 19b (numéros en 8,5) à aligner.
 
+## Recette du 13/12/2026 — espace sous les numéros des jours
+
+- Hermann : « Augmente un peu l'espace après les numéros de jours ».
+- Appliqué : ligne des jours, cadres des phases et barres descendus de 4 (`DS` : fin de la ligne des jours 46, cadres à 47, première barre à 109) ; 7 entre le bas des numéros et les cadres, au lieu de 3. Les traits fins des jours commencent toujours à la fin de la ligne des jours. [42, 43, 105 — remplacés.]
+- Test : `dayStrip.frise-jour.test.tsx` (cadres à 47, barre à 109). `npx jest -w 2 src/features/programs` : 174 tests passés ; tsc et eslint sans erreur.
+- Synchronisation : D (rendu) ; Figma PROG 19b à aligner.
+
 ## À CLARIFIER
 
 Aucun.

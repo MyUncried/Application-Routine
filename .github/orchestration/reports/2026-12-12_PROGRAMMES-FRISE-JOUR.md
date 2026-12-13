@@ -215,6 +215,14 @@ Départ : `c231837d4`. Nœud Figma lu avant de coder (contexte de design et capt
 - Synchronisation : D (rendu). Écart à Figma demandé par Hermann : PROG 19b (numéros en 8,5) à aligner.
 - iPhone : numéros des jours de la taille du nom du mois, dans la ligne des jours, sans toucher les cadres des phases ; vérifier « 31 » à côté du pointillé du 1er février.
 
+### Recette — espace sous les numéros des jours (13/12/2026)
+
+- Hermann : « Augmente un peu l'espace après les numéros de jours ».
+- Appliqué : ligne des jours, cadres des phases et barres descendus de 4 (`DS` : fin de la ligne des jours 46, cadres à 47, première barre à 109) ; 7 entre le bas des numéros et les cadres, au lieu de 3. Les traits fins des jours commencent toujours à la fin de la ligne des jours. [42, 43, 105 — remplacés.]
+- Test : `dayStrip.frise-jour.test.tsx` (cadres à 47, barre à 109). `npx jest -w 2 src/features/programs` : 174 tests passés ; tsc et eslint sans erreur.
+- Synchronisation : D (rendu) ; Figma PROG 19b à aligner.
+- iPhone : un peu plus d'air entre les numéros des jours et les cadres des phases ; le reste du tableau descend d'autant.
+
 ### Commit final et état Git
 
 Commit de correction sur `programmes/frise-jour-20261212` (code, tests, spec, patch et ce rapport) ; hash et état Git communiqués dans le message de livraison. Pas de PR, pas de fusion.

@@ -205,7 +205,7 @@ describe("rendu : cadres dans le tableau", () => {
       </GestureHandlerRootView>,
     );
     const style = (id: string) => StyleSheet.flatten(screen.getByTestId(`program-phase-${id}`).props.style);
-    expect(style("A")).toMatchObject({ left: 2, width: 16 * DW - 4, top: 43, height: 50, backgroundColor: "#FFFFFF" });
+    expect(style("A")).toMatchObject({ left: 2, width: 16 * DW - 4, top: 47, height: 50, backgroundColor: "#FFFFFF" });
     expect(style("B")).toMatchObject({ left: 18 * DW + 2, width: 16 * DW - 4, backgroundColor: "#E8EAFF" });
     // Défilement continu (13/12/2026) : le tableau couvre tout le programme ; la phase C entière, coupée par le bord de la vue au défilement.
     expect(style("C")).toMatchObject({ left: 36 * DW + 2, width: 16 * DW - 4 });
@@ -213,7 +213,7 @@ describe("rendu : cadres dans le tableau", () => {
     expect(style("A")).toMatchObject({ borderWidth: StyleSheet.hairlineWidth, borderColor: "#E0E3E8" });
     expect(style("B").left - 18 * DW).toBeGreaterThan(0.5);
     // PROG 19b : une ligne par routine, barre de 22 à 12 sous les phases ; titre dans la barre, tronqué ; aucune marque de séance.
-    expect(StyleSheet.flatten(screen.getByTestId("program-plan-routine-r1").props.style)).toMatchObject({ top: 105, height: 22 });
+    expect(StyleSheet.flatten(screen.getByTestId("program-plan-routine-r1").props.style)).toMatchObject({ top: 109, height: 22 });
     const name = screen.getByTestId("program-plan-routine-name-r1");
     expect(name.props.numberOfLines).toBe(1);
     expect(name.props.ellipsizeMode).toBe("tail");

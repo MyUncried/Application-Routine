@@ -310,17 +310,19 @@ function StripGrid({ model, first, columns, unitDays, columnWidth, height }: { r
 /**
  * Frise au jour (Figma PROG 19b `14566:1365`, version retenue par Hermann le 12/12/2026 ; D-633 « En-tête des frises », D-672, D-691).
  * Demande de Hermann : « Mets l'écran du programme en conformité avec Figma pour la frise au jour ». Tableau, de haut en bas : ligne des
- * mois (0 à 22), ligne des jours (22 à 42), ligne des phases (cadres de 50 à 43, au premier plan), une ligne par routine (barre de 22,
+ * mois (0 à 22), ligne des jours (22 à 46), ligne des phases (cadres de 50 à 47, au premier plan), une ligne par routine (barre de 22,
  * titre dans la barre, sans marque de séance). Géométrie en jours : `dayStripLayout.ts`. [Repères « 15 sept. » sur 18 pt, phases
  * au-dessus de la frise en largeurs égales, barres de 14 avec marques — remplacé ; PROG 19 (titre au-dessus, marques) — remplacée.]
  */
+// Recette du 13/12/2026 (Hermann : « Augmente un peu l'espace après les numéros de jours ») : ligne des jours, cadres et barres
+// descendus de 4 (7 entre les numéros et les cadres, au lieu de 3). [dayRowEnd 42, phaseTop 43, routinesTop 105 — remplacés.]
 const DS = {
   monthRow: 22,
-  dayRowEnd: 42,
-  phaseTop: 43,
+  dayRowEnd: 46,
+  phaseTop: 47,
   phaseHeight: 50,
   /** Haut de la première barre : 12 sous les phases (Figma 19b : 452 − 347). */
-  routinesTop: 105,
+  routinesTop: 109,
   barHeight: 22,
   /** Pas des routines (Figma 19b : 452, 482, 512, 542). */
   rowPitch: 30,
@@ -881,7 +883,7 @@ const styles = StyleSheet.create({
   // verticales ») : liseré fin, comme les cadres des phases au-dessus de la frise à la semaine, à l'intérieur du cadre en retrait de 2 :
   // 1,5 d'écart avec une limite de 1 centrée sur le bord de la phase.
   // overflow : le nom d'une phase coupée par le bord, centré sur sa partie visible, ne déborde pas sur le cadre voisin (vidéo du 13/12/2026).
-  dayPhase: { position: "absolute", top: 43, height: 50, borderRadius: 7, overflow: "hidden", borderWidth: StyleSheet.hairlineWidth, borderColor: colors.border, backgroundColor: colors.background, alignItems: "center", justifyContent: "center", paddingHorizontal: 4, gap: 2 },
+  dayPhase: { position: "absolute", top: DS.phaseTop, height: DS.phaseHeight, borderRadius: 7, overflow: "hidden", borderWidth: StyleSheet.hairlineWidth, borderColor: colors.border, backgroundColor: colors.background, alignItems: "center", justifyContent: "center", paddingHorizontal: 4, gap: 2 },
   dayPhaseSelected: { backgroundColor: DS_SELECTED },
   dayPhaseSole: { flexDirection: "row", paddingHorizontal: spacing[12] },
   // Texte centré sur le cadre : marge à gauche égale à la place du « + ».
