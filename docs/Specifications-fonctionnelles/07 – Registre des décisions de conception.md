@@ -3869,7 +3869,7 @@ Demande de Hermann du 13/12/2026 : « afficher le nom, le programme (et sans pro
 - **Colonne gauche** : date de début de la routine, et dessous « au » + date de fin (année seulement si elle diffère de l'année en cours ; « sans fin » si la routine n'a pas de date de fin).
 - **Ligne 1** : chevron, nom de la routine, repère Ⓟ si la routine est un parcours (au moins deux séances).
 - **Ligne 2** : nom du programme dans une pastille de la couleur 1 du thème du programme (D-694) ; « Sans programme » dans une pastille grise pour une routine non rattachée. À droite, alignée sur le bord : la répétition (« 3×/sem. », « Tous les jours », « Tous les N j », « N×/mois »).
-- **Ligne 3** : liste des exercices de la routine (de toutes ses séances pour un parcours), dans l'ordre, tronquée par « + » ; sans symbole. Les zones corporelles ne sont plus affichées sur la carte (demande de Hermann : « mettre la liste d'exercices à la place des zones corporelles »).
+- **Ligne 3** : liste des exercices de la routine (de toutes ses séances pour un parcours), dans l'ordre, séparés par un point centré (« Squat · Fentes · Pont fessier + »), tronquée par « + » ; sans symbole. Les zones corporelles ne sont plus affichées sur la carte (demande de Hermann : « mettre la liste d'exercices à la place des zones corporelles »).
 - **Hauteur** : 84 (au lieu de 72), pour aérer les trois lignes et les deux dates.
 - **Retirés** : date de création et « N créneaux, du … au … » ; l'étiquette (spécialité) reste abandonnée.
 - **Tri par défaut** : date de début, la plus récente en haut (la colonne gauche montre désormais la date de début).
