@@ -16,7 +16,7 @@ Bande de 402 × 115 (inchangée), onglet « Journal » actif (voir DSF Barre de 
 
 ## 3. Carte de routine
 
-[Remplacé le 13/12/2026 (D-695) : onglet « Routines » ; colonne gauche = date de début et « au » date de fin ; ligne 2 = pastille du programme (couleur 1 du thème) ou pastille grise « Sans programme », répétition alignée à droite ; ligne 3 = zones ; hauteur 84 ; tri par date de début ; composant Figma « Carte routine » 14706:26801. Le détail ci-dessous est conservé pour mémoire.]
+[Remplacé le 13/12/2026 (D-695) : onglet « Routines » ; colonne gauche = date de début et « au » date de fin ; ligne 2 = pastille du programme (couleur 1 du thème) ou pastille grise « Sans programme », répétition alignée à droite ; ligne 3 = liste des exercices (sans les zones) ; hauteur 84 ; tri par date de début ; composant Figma « Carte routine » 14706:26801. Le détail ci-dessous est conservé pour mémoire.]
 
 Famille de la carte d’agenda (DSF Agenda § 5), hauteur 72, teinte unique `#EAEAFF` (couleur de l’onglet Journal sélectionné) pour le cadre et la bande, repères épais gauche et droite en bleu-violet moyen. [Remplacé le 19/11/2026 au soir (constat E) : bleu pour une routine planifiée (au moins une occurrence à venir), gris sinon.]
 - Colonne gauche (cadre) : **date de création** de la routine.
