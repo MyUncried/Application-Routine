@@ -140,3 +140,9 @@ Communiqués dans le compte rendu de livraison.
 
 - Orientation validée par Hermann : trois niveaux (libre, format, modèle) pour les programmes comme pour les séances ; contenu packagé fourni par Kodjo, à construire ; six formats retenus ; choix guidé des séances par type.
 - Analyse mise à jour : `docs/KODJO-Formats-programmes-analyse-2026-12-13.md`. Pas de modification Figma. Aucun test applicable.
+
+## Complément du 13/12/2026 — vue Routines alignée sur le développement
+
+- Demande de Hermann : mettre Figma à jour d'après la capture de la vue Routines développée.
+- Figma : écrans « Calendrier — Journal — MVP » (1992:5510), « Supprimer une routine — Journal », « … avec historique », « Filtre par routine — Choix de la routine » : onglet « Routines », spécialité retirée, zones en ligne 2, ligne 3 « N créneaux, du … au … » avec symbole calendrier.
+- Classe A (conformité au développement), aucune modification documentaire. Aucun test applicable.
