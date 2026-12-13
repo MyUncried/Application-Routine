@@ -272,7 +272,8 @@ describe("CE-PROG-01 — catalogue des programmes", () => {
 
 /** Lot 3 des programmes : écran plein écran (D-633, CE-PROG-02-C) ; « + » ouvre le menu (ajouter une phase, une routine, planifier). */
 const openMenu = () => fireEvent.press(screen.getByTestId("program-floating-create"));
-const saveButton = () => screen.getByLabelText("Enregistrer le programme");
+// Hermann, 13/12/2026 : bouton invisible et hors de VoiceOver tant qu'il est désactivé ; ses états restent vérifiés.
+const saveButton = () => screen.getByLabelText("Enregistrer le programme", { includeHiddenElements: true });
 /** Roue native de la durée (D-633) : colonnes nombre et unité ; dans la carte de la période (recette du 12/12/2026). */
 const durationWheel = () =>
   screen.UNSAFE_root.findAll((node) => Array.isArray(node.props.columns) && (node.props.columns as { testID?: string }[])[0]?.testID === "program-period-count-wheel")[0]!;
@@ -294,8 +295,16 @@ describe("CE-PROG-02-C — créer ou configurer un programme (lot 3)", () => {
     expect(screen.queryByText("Ajoute une routine ou planifie une séance avec +")).toBeNull();
     expect(screen.getByTestId("program-pain-switch").props.value).toBe(false);
     expect(saveButton().props.accessibilityState).toMatchObject({ disabled: true });
+    // Hermann, 13/12/2026 : désactivé, le bouton est invisible et hors de VoiceOver ; il apparaît (fondu lent) une fois activé.
+    expect(screen.getByTestId("program-save-fade", { includeHiddenElements: true }).props.accessibilityElementsHidden).toBe(true);
+    expect(screen.queryByLabelText("Enregistrer le programme")).toBeNull();
+    // Suivi de la douleur : même taille (15) que la phrase de réglage et la ligne de titre du plan.
+    expect(StyleSheet.flatten(within(screen.getByTestId("program-pain")).getByText("Suivi de la douleur").props.style)).toMatchObject({ fontSize: 15 });
+    // Champ Nom de la phase au-dessus du clavier, avec lui : réserve du clavier ajustée par iOS.
+    expect(screen.getByTestId("program-form").props.automaticallyAdjustKeyboardInsets).toBe(true);
     fireEvent.changeText(screen.getByTestId("program-name"), "Genou");
     expect(saveButton().props.accessibilityState).toMatchObject({ disabled: false });
+    expect(screen.getByTestId("program-save-fade").props.accessibilityElementsHidden).toBe(false);
     fireEvent.press(saveButton());
     await flush();
     const [saved] = await programs.listPrograms();
@@ -1272,6 +1281,9 @@ describe("Lot 4 — plan du programme (D-633, D-672)", () => {
     expect(view("DAY").props.accessibilityState).toEqual({ selected: true });
     expect(screen.getByTestId("program-plan-day")).toBeTruthy();
     expect(title()).toBe("15 sept. – 26 oct.");
+    // Hermann, 13/12/2026 : pastille du contrôle qui glisse (une seule, sur l'option choisie) ; titre de la frise en gras.
+    expect(screen.getByTestId("program-plan-view-thumb")).toBeTruthy();
+    expect(StyleSheet.flatten(screen.getByTestId("program-plan-title").props.style)).toMatchObject({ fontFamily: "Inter_600SemiBold" });
     // Hermann, 13/12/2026 : défilement par glisser, sans flèches. [Flèches grisées aux bornes — remplacé.]
     expect(screen.queryByTestId("program-plan-previous")).toBeNull();
     expect(screen.queryByTestId("program-plan-next")).toBeNull();
@@ -1410,6 +1422,8 @@ describe("D-692 — vues descriptives du plan : liste par semaine et tableau par
     await runFocus();
     // Hermann, 13/12/2026 : titres à la place des dates. [Période du programme — remplacé.]
     expect(title()).toBe("Semaines planifiées");
+    // Hermann, 13/12/2026 : « Semaines planifiées » et « Progression hebdo » pas en gras.
+    expect(StyleSheet.flatten(screen.getByTestId("program-plan-title").props.style)).toMatchObject({ fontFamily: "Inter_400Regular", fontWeight: "400" });
     expect(screen.queryByTestId("program-plan-previous")).toBeNull();
     expect(screen.queryByTestId("program-plan-next")).toBeNull();
     expect(screen.getByTestId("program-plan-week-card-0")).toBeTruthy();

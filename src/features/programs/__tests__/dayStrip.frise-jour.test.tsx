@@ -213,7 +213,8 @@ describe("rendu : cadres dans le tableau", () => {
     expect(style("A")).toMatchObject({ borderWidth: StyleSheet.hairlineWidth, borderColor: "#E0E3E8" });
     expect(style("B").left - 18 * DW).toBeGreaterThan(0.5);
     // PROG 19b : une ligne par routine, barre de 22 à 12 sous les phases ; titre dans la barre, tronqué ; aucune marque de séance.
-    expect(StyleSheet.flatten(screen.getByTestId("program-plan-routine-r1").props.style)).toMatchObject({ top: 109, height: 22 });
+    // Hermann, 13/12/2026 : 1 de plus en haut et en bas. [top 109, height 22 — remplacés.]
+    expect(StyleSheet.flatten(screen.getByTestId("program-plan-routine-r1").props.style)).toMatchObject({ top: 108, height: 24 });
     const name = screen.getByTestId("program-plan-routine-name-r1");
     expect(name.props.numberOfLines).toBe(1);
     expect(name.props.ellipsizeMode).toBe("tail");

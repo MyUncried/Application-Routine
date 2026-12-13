@@ -2,6 +2,7 @@ import * as Haptics from "expo-haptics";
 import { Fragment, memo, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { Animated, Pressable, ScrollView, StyleSheet, Text, View, type LayoutChangeEvent, type NativeScrollEvent, type NativeSyntheticEvent } from "react-native";
 import { Gesture, GestureDetector } from "react-native-gesture-handler";
+import Reanimated, { ReduceMotion, useAnimatedStyle, useSharedValue, withTiming } from "react-native-reanimated";
 import Svg, { Circle, Line, Path, Rect } from "react-native-svg";
 
 import { addDays, daysBetween, parseLocalDate, type LocalDate } from "@/domain/planning/Routine";
@@ -9,6 +10,7 @@ import type { ProgramPlanView } from "@/domain/programs/ProgramRepository";
 import { fillTemplate } from "@/features/activities/movementChoicePresentation";
 import { strings } from "@/shared/i18n";
 import { appLocaleTag } from "@/shared/i18n/locale";
+import { MOTION_MOVE_MS } from "@/shared/ui/motion";
 import { colors, layout, spacing, type } from "@/shared/ui/tokens";
 
 import { DAY_COLUMNS, dayStripLength, estimateTextWidth, firstProgramIndex, MONTH_LABEL_OFFSET, monthLabels, phaseFrames, restRuns, rightEdgeTrack, stickyTrack, stripBoundaries, visibleCenterTrack, WeekScrollTracker } from "./dayStripLayout";
@@ -90,10 +92,23 @@ function HalfDisc({ r }: { readonly r: number }) {
  * options, frise au jour, liste, tableau, calendrier ; symboles proposés pour la liste et le tableau, non encore dessinés dans Figma :
  * SF Symbols `list.bullet` et `tablecells`, redessinés au trait des deux autres. [Frise à la semaine — retirée.]
  */
+const VIEW_OPTIONS: readonly ProgramPlanView[] = ["DAY", "LIST", "TABLE", "MONTH"];
+/** Largeur d'une option du contrôle (pastille comprise). */
+const CONTROL_OPTION_WIDTH = 40;
+
 function ViewControl({ view, onChange }: { readonly view: ProgramPlanView; readonly onChange: (view: ProgramPlanView) => void }) {
-  const options: readonly ProgramPlanView[] = ["DAY", "LIST", "TABLE", "MONTH"];
+  const options = VIEW_OPTIONS;
+  // Hermann, 13/12/2026 : « Contrôle segmenté : les boutons doivent glisser lentement d'une option à l'autre » — la pastille blanche
+  // glisse d'une option à l'autre (règle des mouvements, `MOTION_MOVE_MS`). [Pastille posée sur l'option, sans glissement — remplacé.]
+  const target = Math.max(0, options.indexOf(view)) * CONTROL_OPTION_WIDTH;
+  const thumb = useSharedValue(target);
+  useEffect(() => {
+    thumb.set(withTiming(target, { duration: MOTION_MOVE_MS, reduceMotion: ReduceMotion.System }));
+  }, [target, thumb]);
+  const thumbStyle = useAnimatedStyle(() => ({ transform: [{ translateX: thumb.get() }] }));
   return (
     <View style={styles.control} accessibilityRole="tablist" testID="program-plan-view">
+      <Reanimated.View pointerEvents="none" style={[styles.controlThumb, thumbStyle]} testID="program-plan-view-thumb" />
       {options.map((option) => {
         const selected = option === view;
         const tint = selected ? colors.textPrimary : colors.agendaIconMuted;
@@ -104,21 +119,16 @@ function ViewControl({ view, onChange }: { readonly view: ProgramPlanView; reado
             accessibilityRole="tab"
             accessibilityLabel={t.views[option]}
             accessibilityState={{ selected }}
-            style={[styles.controlOption, selected ? styles.controlSelected : null]}
+            style={styles.controlOption}
             testID={`program-plan-view-${option}`}
           >
             <Svg width={18} height={18}>
               {option === "DAY" ? (
+                // Hermann, 13/12/2026 : « mettre le symbole avec les traits pleins, pas en pointillés ». [Trois rangées de points — remplacé.]
                 <>
-                  {[2, 6.5, 11].map((x) => (
-                    <Circle key={`a${x}`} cx={x} cy={4} r={1.6} fill={tint} />
-                  ))}
-                  {[6.5, 11, 15.5].map((x) => (
-                    <Circle key={`b${x}`} cx={x} cy={9} r={1.6} fill={tint} />
-                  ))}
-                  {[2, 6.5].map((x) => (
-                    <Circle key={`c${x}`} cx={x} cy={14} r={1.6} fill={tint} />
-                  ))}
+                  <Line x1={2} y1={4} x2={11} y2={4} stroke={tint} strokeWidth={3.2} strokeLinecap="round" />
+                  <Line x1={6.5} y1={9} x2={15.5} y2={9} stroke={tint} strokeWidth={3.2} strokeLinecap="round" />
+                  <Line x1={2} y1={14} x2={6.5} y2={14} stroke={tint} strokeWidth={3.2} strokeLinecap="round" />
                 </>
               ) : null}
               {option === "LIST" ? (
@@ -298,7 +308,8 @@ export function ProgramPlan(props: ProgramPlanProps) {
         testID="program-plan-title-row"
       >
         {rowFrozen ? shields : null}
-        <Text style={styles.title} numberOfLines={1} testID="program-plan-title">
+        {/* Hermann, 13/12/2026 : « Textes "Semaines planifiées" et "Progression hebdo" pas en gras ». */}
+        <Text style={[styles.title, isDescriptiveView(window.view) ? styles.titleRegular : null]} numberOfLines={1} testID="program-plan-title">
           {window.view === "LIST" ? t.descriptive.titleList : window.view === "TABLE" ? t.descriptive.titleTable : planTitle(shown, model.end, model.today)}
         </Text>
         {/* Frise au jour (Hermann, 13/12/2026 : « retirer les deux boutons de défilements, cela se fait maintenant par glisser droit
@@ -375,18 +386,22 @@ function Arrow({ direction, enabled, onPress }: { readonly direction: -1 | 1; re
  */
 // Recette du 13/12/2026 (Hermann : « Augmente un peu l'espace après les numéros de jours ») : ligne des jours, cadres et barres
 // descendus de 4 (7 entre les numéros et les cadres, au lieu de 3). [dayRowEnd 42, phaseTop 43, routinesTop 105 — remplacés.]
+/** Haut du nom du mois dans la frise au jour ; les limites de mois y commencent. */
+const MONTH_LABEL_TOP = 3;
+// Hermann, 13/12/2026 : « augmenter de 1px en haut et en bas la hauteur des cadres de routine » — barres de 24 au lieu de 22, même
+// centre ; hauteur totale inchangée. [routinesTop 109, barHeight 22, bottom 12 — remplacés.]
 const DS = {
   monthRow: 22,
   dayRowEnd: 46,
   phaseTop: 47,
   phaseHeight: 50,
   /** Haut de la première barre : 12 sous les phases (Figma 19b : 452 − 347). */
-  routinesTop: 109,
-  barHeight: 22,
+  routinesTop: 108,
+  barHeight: 24,
   /** Pas des routines (Figma 19b : 452, 482, 512, 542). */
   rowPitch: 30,
   /** 12 sous la dernière barre (Figma 19b : 564 → 576). */
-  bottom: 12,
+  bottom: 11,
   /** Cadre de phase en retrait de 2 de part et d'autre de son étendue (Figma) : la limite tombe au milieu de l'écart. */
   phaseInset: 2,
 } as const;
@@ -433,7 +448,8 @@ function DayGrid({ model, first, columns, dayWidth, height }: { readonly model: 
   for (const boundary of stripBoundaries(model.dayOf, first, columns, dayWidth)) {
     const x = boundary.x;
     if (boundary.monthStart)
-      shapes.push(<Line key={`m${boundary.index}`} x1={x} y1={0} x2={x} y2={boundary.kind === "MONTH" ? height : DS.monthRow} stroke={DS_MONTH} strokeWidth={1} strokeDasharray="3 3" />);
+      // Hermann, 13/12/2026 : « les barres verticales peuvent s'arrêter à hauteur du mois » — elles partent du haut du nom du mois.
+      shapes.push(<Line key={`m${boundary.index}`} x1={x} y1={MONTH_LABEL_TOP} x2={x} y2={boundary.kind === "MONTH" ? height : DS.monthRow} stroke={DS_MONTH} strokeWidth={1} strokeDasharray="3 3" />);
     if (boundary.kind === "PHASE") shapes.push(<Line key={`p${boundary.index}`} x1={x} y1={DS.monthRow} x2={x} y2={height} stroke={DS_PHASE} strokeWidth={1} />);
     else if (boundary.kind === "PERIOD") shapes.push(<Line key={`q${boundary.index}`} x1={x} y1={DS.monthRow} x2={x} y2={height} stroke={DS_PERIOD} strokeWidth={1} />);
     else if (boundary.kind === "DAY") shapes.push(<Line key={`d${boundary.index}`} x1={x} y1={DS.dayRowEnd} x2={x} y2={height} stroke={DS_DAY} strokeWidth={0.5} />);
@@ -447,7 +463,7 @@ function DayGrid({ model, first, columns, dayWidth, height }: { readonly model: 
   );
 }
 
-/** Barre d'une routine (22, contour gris foncé) ; coupures de repos grises à bords pointillés, à la hauteur de la barre. */
+/** Barre d'une routine (24, contour gris foncé) ; coupures de repos grises à bords pointillés, à la hauteur de la barre. */
 function DayBar({ width, dayWidth, rests, selected }: { readonly width: number; readonly dayWidth: number; readonly rests: readonly { readonly start: number; readonly days: number }[]; readonly selected: boolean }) {
   const h = DS.barHeight;
   const r = 7;
@@ -861,17 +877,18 @@ const styles = StyleSheet.create({
   // Fonds ajoutés une fois figé : pleine largeur de l'écran (marges latérales comprises).
   shield: { position: "absolute", left: -layout.screenGutter, right: -layout.screenGutter, backgroundColor: colors.catalogueProgramsBackground },
   title: { flex: 1, fontFamily: "Inter_600SemiBold", fontWeight: "600", fontSize: 15, color: colors.textPrimary },
+  titleRegular: { fontFamily: "Inter_400Regular", fontWeight: "400" },
   arrows: { flexDirection: "row", gap: spacing[16], paddingHorizontal: spacing[8] },
   arrow: { width: 28, height: 32, alignItems: "center", justifyContent: "center" },
   control: { flexDirection: "row", backgroundColor: CONTROL_TRACK, borderRadius: 19, padding: 3, height: 38 },
-  controlOption: { width: 40, height: 32, borderRadius: 16, alignItems: "center", justifyContent: "center" },
-  controlSelected: { backgroundColor: colors.background },
+  controlOption: { width: CONTROL_OPTION_WIDTH, height: 32, borderRadius: 16, alignItems: "center", justifyContent: "center" },
+  controlThumb: { position: "absolute", top: 3, left: 3, width: CONTROL_OPTION_WIDTH, height: 32, borderRadius: 16, backgroundColor: colors.background },
   // Frise au jour (Figma PROG 19b) : tableau à 4 sous le contrôle de vue (1 sous la ligne de titre de 44).
   dayStrip: { marginTop: 1 },
   dayLeftLimit: { position: "absolute", left: 0, top: 0, bottom: 0, width: 1, backgroundColor: DS_PERIOD },
   dayPhaseText: { alignItems: "center", gap: 2, maxWidth: "100%" },
   dayNotices: { marginTop: 4, marginBottom: 4, gap: spacing[8] },
-  monthLabel: { position: "absolute", top: 3, fontFamily: "Inter_400Regular", fontSize: 13, color: colors.textSecondary },
+  monthLabel: { position: "absolute", top: MONTH_LABEL_TOP, fontFamily: "Inter_400Regular", fontSize: 13, color: colors.textSecondary },
   // Recette du 13/12/2026 (Hermann : « Augmente la taille des numéros de jours, à l'identique du mois ») : même police que le mois,
   // centrée dans la ligne des jours. [Inter Medium 8,5 à 26 (PROG 19b) — remplacé.] Puis « Tu peux légèrement réduire la taille du
   // numéro de jour » (13/12/2026) : 12 [13 — remplacé].
@@ -891,7 +908,7 @@ const styles = StyleSheet.create({
   dayPhasePlus: { fontFamily: "Inter_500Medium", fontWeight: "500", fontSize: 22, lineHeight: 26, color: colors.primary },
   dayPhasePlusUnavailable: { color: colors.textSecondary },
   // Figma 19b : Inter Medium 10,5, à 6 du bord gauche de la barre, haut 4,5, hauteur 13.
-  dayRoutineName: { position: "absolute", left: 6, top: 4.5, height: 13, fontFamily: "Inter_500Medium", fontWeight: "500", fontSize: 10.5, lineHeight: 13, color: colors.textPrimary },
+  dayRoutineName: { position: "absolute", left: 6, top: 5.5, height: 13, fontFamily: "Inter_500Medium", fontWeight: "500", fontSize: 10.5, lineHeight: 13, color: colors.textPrimary },
   rowBox: { position: "absolute", left: 0, right: 0 },
   weekdays: { flexDirection: "row", paddingVertical: 4 },
   weekday: { textAlign: "center", fontFamily: "Inter_500Medium", fontWeight: "500", fontSize: 12, color: colors.textSecondary },

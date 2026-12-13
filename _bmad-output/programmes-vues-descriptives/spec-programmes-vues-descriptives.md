@@ -187,6 +187,29 @@ Tableau (PROG 20f) :
     - début reporté le jour même.
   - `programPlanModel.test.ts` : plan lu sur la structure, sans jour isolé ni repère collé.
 
+## Recette n° 7 du 13/12/2026 (demande de Hermann, recopiée)
+
+> Textes "Semaines planifiées" et Progression hebdo" pas en gras
+> Le bouton Enregistrer n'apparaît en fondu lent que si il est activé
+> Contrôle segmenté : les boutons doivent glisser lentement d'une option à l'autre
+> Texte Suivi de la douleur : de la même taille que le texte de synthèse de la structure du plan et que le texte de la ligne du dessous
+> Vue Plan :
+> - les barres verticales peuvent s'arrêter à hauteur du mois, pas à la ligne supplémentaire au dessus
+> - symbole de la vue plan : mettre le symbole avec les traits pleins, pas en pointillés
+> - augmenter de 1px en haut et en bas la hauteur des cadres de routine dans le plan
+>  - Sélection de la phase : les informations en dessous doivent apparaître en fondu lent, idem pour leur disparition
+> - Phase sélectionnée : quand on appuie sur la valeur du champ Nom, le champ doit monter en même temps, de manière parfaitement synchronisée, et rester au dessus du clavier
+
+- **R7-1** : « Semaines planifiées » et « Progression hebdo » en Inter Regular. Les titres de la frise au jour et du calendrier restent en semi-gras.
+- **R7-2** : le bouton « Enregistrer » est invisible tant qu'il est désactivé et hors de VoiceOver. Il apparaît en fondu lent (`MOTION_FADE_MS`) quand il s'active et disparaît de même. À l'ouverture de l'écran, il n'y a pas de fondu. Sa place reste réservée : le bouton flottant et la fin du défilement ne bougent pas. *Interprétation* : « n'apparaît que s'il est activé » = absent tant qu'il est désactivé.
+- **R7-3** : la pastille blanche du contrôle de vue glisse d'une option à l'autre (`MOTION_MOVE_MS`, règle générale des mouvements). « Réduire les animations » est respecté.
+- **R7-4** : « Suivi de la douleur » passe à 15, comme la phrase de réglage et le titre de la ligne du plan.
+- **R7-5** : les limites de mois de la frise au jour partent du haut du nom du mois (3) au lieu du haut du tableau (0). *Interprétation* : « la ligne supplémentaire au dessus » = la part de la ligne au-dessus du nom du mois. À confirmer.
+- **R7-6** : symbole de la frise au jour en trois traits pleins arrondis, à la place des rangées de points.
+- **R7-7** : cadres de routine de 24 au lieu de 22, même centre (1 de plus en haut et en bas). La hauteur du tableau est inchangée et le nom est recentré.
+- **R7-8** : la carte de la phase sélectionnée apparaît et disparaît en fondu lent (`FadeView`). Le passage d'une phase à une autre ne refait pas de fondu.
+- **R7-9** : champ Nom de la phase. La vue défilante de l'écran utilise la primitive iOS `automaticallyAdjustKeyboardInsets` (REWORK06 : primitive native) : iOS ajuste la réserve au clavier et amène le champ actif au-dessus du clavier, dans l'animation même du clavier.
+
 ## À CLARIFIER
 
 
@@ -263,3 +286,14 @@ Recette n° 6 (13/12/2026) :
 | Fin en repos insérés modifiés après le début | C | Limite connue | Non traité. |
 
 Patch `doc-d692-precisions-20261213.patch` régénéré (recettes n° 1 à 6, trois documents), vérifié par `git apply --cached --check` sur `8cd563379`. **Préparé, non appliqué.**
+
+Recette n° 7 (13/12/2026) :
+
+| Comportement touché | Classe | Source | Documents |
+|---|---|---|---|
+| Bouton « Enregistrer » invisible tant qu'il est désactivé, fondu lent | B | Demande de Hermann ci-dessus | Contrats d'écran (D-633, bouton en bas) annotés. |
+| Glissement de la pastille, fondu de la carte de phase | A | Règle générale des mouvements (06/12/2026, `motion.ts`) | Aucun. |
+| Champ actif au-dessus du clavier | A | Règle d'usage du clavier (champ visible pendant la saisie) | Aucun. |
+| Graisse des titres, taille de « Suivi de la douleur », symbole, limites de mois, hauteur des cadres de routine | B (rendu) | Demande de Hermann ci-dessus ; Figma définit le rendu, pas de règle métier | Aucun document fonctionnel (rendu) ; recopié ici. |
+
+Patch `doc-d692-precisions-20261213.patch` régénéré (recettes n° 1 à 7), vérifié par `git apply --cached --check` sur `8cd563379`. **Préparé, non appliqué.**

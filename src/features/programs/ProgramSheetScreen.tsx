@@ -1,5 +1,6 @@
 import { useFocusEffect, useRouter } from "expo-router";
 import { useCallback, useContext, useEffect, useRef, useState, type ReactNode, type RefObject } from "react";
+import Reanimated, { ReduceMotion, useAnimatedStyle, useSharedValue, withTiming } from "react-native-reanimated";
 import { Alert, Animated, Platform, Pressable, ScrollView, StyleSheet, Switch, Text, TextInput, View, type AlertButton, type LayoutChangeEvent } from "react-native";
 import { GestureHandlerRootView } from "react-native-gesture-handler";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
@@ -70,7 +71,8 @@ import { requestProgramSheet, type AttachedRoutine } from "./programSheetRelay";
 import { useProgramService } from "./ProgramServiceContext";
 import type { ProgramService } from "./ProgramService";
 import { PainConsentDialog } from "./PainConsentSheet";
-import { FadeText } from "@/shared/ui/Fade";
+import { FadeText, FadeView } from "@/shared/ui/Fade";
+import { MOTION_FADE_MS } from "@/shared/ui/motion";
 
 /**
  * Créer ou configurer un programme (CE-PROG-02 ; D-548, D-549, D-551 ; Figma « PROG — 13 » `12848:47314`) — modale iOS
@@ -1156,6 +1158,10 @@ export function ProgramSheetScreen({ params }: { readonly params: Params }) {
           style={styles.scroll}
           contentContainerStyle={[styles.content, { paddingTop: topHeight + spacing[8], paddingBottom: bottomReserve }]}
           keyboardShouldPersistTaps="handled"
+          // Hermann, 13/12/2026 (« quand on appuie sur la valeur du champ Nom, le champ doit monter en même temps, de manière
+          // parfaitement synchronisée, et rester au dessus du clavier ») : primitive iOS — la vue défilante ajuste sa réserve au clavier
+          // et amène le champ actif au-dessus de lui dans l'animation même du clavier.
+          automaticallyAdjustKeyboardInsets
           scrollEnabled={!swipeLocked}
           testID="program-form"
         >
@@ -1175,7 +1181,7 @@ export function ProgramSheetScreen({ params }: { readonly params: Params }) {
           <View style={styles.painGroup}>
             <View style={styles.rule} />
             <View style={styles.painRow} testID="program-pain">
-              <Text style={styles.label}>{t.painTracking}</Text>
+              <Text style={styles.painLabel}>{t.painTracking}</Text>
               <Switch
                 {...switchOffColors}
                 style={switchNudge}
@@ -1229,7 +1235,9 @@ export function ProgramSheetScreen({ params }: { readonly params: Params }) {
               et la liste des routines ») : ni carte de la phase sélectionnée ni routines du programme sous ces vues. */}
           {selectedPhase === null || descriptiveShown ? null : (
             // Frise au jour, 12/12/2026 (Hermann : « 10 points de plus entre le bas du tableau et la carte de la phase sélectionnée »).
-            <View style={styles.phaseCardGap}>
+            // Hermann, 13/12/2026 : « Sélection de la phase : les informations en dessous doivent apparaître en fondu lent, idem pour leur
+            // disparition ».
+            <FadeView style={styles.phaseCardGap} testID="program-phase-card-fade">
             <PhaseCard
               phase={selectedPhase}
               sole={current.phases.length === 1}
@@ -1242,7 +1250,7 @@ export function ProgramSheetScreen({ params }: { readonly params: Params }) {
               onDelete={() => deletePhase(selectedPhase.id)}
               onTerminate={() => terminate(selectedPhase.id)}
             />
-            </View>
+            </FadeView>
           )}
 
           {/* Routines du programme (D-544) : lignes du Journal ; toucher : planification ; glisser : « Retirer » (B24). Le plan du
@@ -1305,7 +1313,9 @@ export function ProgramSheetScreen({ params }: { readonly params: Params }) {
       />
       {/* « Enregistrer » pleine largeur en bas (D-633) ; activation A-E1. */}
       <PrimaryActionZone onContentHeightChange={actionZone.onContentHeightChange} testID="program-bottom-action">
-        <PrimaryActionButton label={t.saveLabel} accessibilityLabel={t.save} onPress={save} disabled={!(cardOpen || structureOpen ? canSaveAtOpen : canSave)} testID="program-save" />
+        <SaveFade enabled={cardOpen || structureOpen ? canSaveAtOpen : canSave}>
+          <PrimaryActionButton label={t.saveLabel} accessibilityLabel={t.save} onPress={save} disabled={!(cardOpen || structureOpen ? canSaveAtOpen : canSave)} testID="program-save" />
+        </SaveFade>
       </PrimaryActionZone>
       {/* Bouton flottant « + » : ajouter une phase, ajouter une routine existante, planifier une séance (D-633). */}
       <FloatingCreateButton
@@ -1695,6 +1705,24 @@ function CatalogueProjections({ onChange }: { readonly onChange: (projections: R
 const PHASE_PERIODS = Array.from({ length: 104 }, (_, index) => index + 1);
 
 /** Jours de la bande d'une phase (P3 : la dernière s'étend jusqu'à la fin) ; à défaut, ses périodes. */
+/**
+ * Hermann, 13/12/2026 : « Le bouton Enregistrer n'apparaît en fondu lent que si il est activé » — invisible tant qu'il est
+ * désactivé, il apparaît en fondu lent quand il s'active et disparaît de même ; à l'ouverture, aucun fondu. Sa place reste réservée
+ * (bouton flottant et réserve de défilement inchangés). [Bouton grisé visible — remplacé.]
+ */
+function SaveFade({ enabled, children }: { readonly enabled: boolean; readonly children: ReactNode }) {
+  const opacity = useSharedValue(enabled ? 1 : 0);
+  useEffect(() => {
+    opacity.set(withTiming(enabled ? 1 : 0, { duration: MOTION_FADE_MS, reduceMotion: ReduceMotion.System }));
+  }, [enabled, opacity]);
+  const style = useAnimatedStyle(() => ({ opacity: opacity.get() }));
+  return (
+    <Reanimated.View style={style} pointerEvents={enabled ? "auto" : "none"} accessibilityElementsHidden={!enabled} importantForAccessibility={enabled ? "auto" : "no-hide-descendants"} testID="program-save-fade">
+      {children}
+    </Reanimated.View>
+  );
+}
+
 function phaseDays(calendar: ProgramCalendar | null, id: string, fallback: number): number {
   const span = calendar?.phases.find((phase) => phase.id === id);
   if (span === undefined || span.bandStart === null || span.bandEnd === null) return fallback;
@@ -1801,6 +1829,9 @@ const styles = StyleSheet.create({
   painGroup: { marginTop: 12 - spacing[12], marginBottom: 9 - spacing[12] },
   phaseCardGap: { marginTop: 10 },
   rule: { height: 1, backgroundColor: colors.border },
+  // Hermann, 13/12/2026 : « Suivi de la douleur : de la même taille que le texte de synthèse de la structure du plan et que le texte
+  // de la ligne du dessous » (15). [14 — remplacé.]
+  painLabel: { fontFamily: "Inter_500Medium", fontWeight: "500", fontSize: 15, color: colors.textPrimary },
   painRow: { minHeight: 42, flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: spacing[8] },
   notice: { ...type.supporting, color: colors.textSecondary },
   error: { ...type.supporting, color: colors.danger },
