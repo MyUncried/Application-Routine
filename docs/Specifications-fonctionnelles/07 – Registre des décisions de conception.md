@@ -3868,8 +3868,9 @@ Demande de Hermann du 13/12/2026 : « afficher le nom, le programme (et sans pro
 
 - **Colonne gauche** : date de début de la routine, et dessous « au » + date de fin (année seulement si elle diffère de l'année en cours ; « sans fin » si la routine n'a pas de date de fin).
 - **Ligne 1** : chevron, nom de la routine, repère Ⓟ si la routine est un parcours (au moins deux séances).
-- **Ligne 2** : nom du programme dans une pastille de la couleur 1 du thème du programme (D-694) ; « Sans programme » en gris, sans pastille, pour une routine non rattachée.
-- **Ligne 3** : symbole des zones, répétition puis zones (« 3×/sem. · Genou, Quadriceps + ») ; la répétition reste entière, les zones se tronquent. Formes : « Tous les jours », « Tous les N j », « N×/sem. », « N×/mois ».
+- **Ligne 2** : nom du programme dans une pastille de la couleur 1 du thème du programme (D-694) ; « Sans programme » dans une pastille grise pour une routine non rattachée. À droite, alignée sur le bord : la répétition (« 3×/sem. », « Tous les jours », « Tous les N j », « N×/mois »).
+- **Ligne 3** : symbole des zones et zones corporelles (tronquées si besoin).
+- **Hauteur** : 84 (au lieu de 72), pour aérer les trois lignes et les deux dates.
 - **Retirés** : date de création et « N créneaux, du … au … » ; l'étiquette (spécialité) reste abandonnée.
 - **Tri par défaut** : date de début, la plus récente en haut (la colonne gauche montre désormais la date de début).
 - **Même nom** : deux routines de même séance dans deux programmes gardent le même nom ; le programme les distingue, sans suffixe ni index.
