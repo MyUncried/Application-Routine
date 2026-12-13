@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
-import { Pressable, ScrollView, StyleSheet, Text, View, type LayoutChangeEvent } from "react-native";
+import { Animated, Pressable, ScrollView, StyleSheet, Text, View, type LayoutChangeEvent } from "react-native";
 
 import { MediaPreview, useMediaUriResolver } from "@/features/activities/MediaPreview";
 import type { ExercisePhoto } from "@/features/sessions/sessionExerciseVolumes";
@@ -7,6 +7,7 @@ import { strings } from "@/shared/i18n";
 import { colors } from "@/shared/ui/tokens";
 
 import { PhaseName } from "./PhaseName";
+import { headingTravels, stickyTranslate, type StickyScroll } from "./stickyScroll";
 import {
   phaseLength,
   phaseRows,
@@ -49,7 +50,15 @@ export type DescriptiveViewProps = {
   readonly onAnchor?: (y: number) => void;
   /** Toucher la photo d'un exercice : fiche de son Mouvement en modale iOS (Hermann, 13/12/2026). */
   readonly onOpenMovement?: (movementId: string) => void;
+  /**
+   * Liste : intertitres de phase figés sous la ligne de vue (Hermann, 13/12/2026). `start` : défilement auquel le haut de la liste
+   * atteint le bas de la ligne de vue figée.
+   */
+  readonly sticky?: StickyScroll;
 };
+
+/** Intertitre de phase : 19 de texte et 10 jusqu'à la carte (Figma PROG 20d). */
+export const HEADING_BLOCK = 29;
 
 type OpenMovement = DescriptiveViewProps["onOpenMovement"];
 
@@ -58,11 +67,14 @@ function phaseTitle(names: ReadonlyMap<string, string>, phase: DescriptivePhase)
 }
 
 function PhaseHeading({ plan, phase, names }: { readonly plan: DescriptivePlan; readonly phase: DescriptivePhase; readonly names: ReadonlyMap<string, string> }) {
+  // Fond de la page sous l'intertitre et jusqu'à la carte : opaque quand l'intertitre est figé (les cartes passent dessous).
   return (
-    <View style={styles.heading} testID={`program-plan-phase-heading-${phase.weeks[0]?.index ?? 0}`}>
-      {/* Petites capitales, grande capitale initiale (Hermann, 13/12/2026). [Majuscules — remplacé.] */}
-      <PhaseName name={phaseTitle(names, phase)} size={16} style={styles.headingName} numberOfLines={1} />
-      <Text style={styles.headingLength}>{phaseLength(plan, phase)}</Text>
+    <View style={styles.headingBlock}>
+      <View style={styles.heading} testID={`program-plan-phase-heading-${phase.weeks[0]?.index ?? 0}`}>
+        {/* Petites capitales, grande capitale initiale (Hermann, 13/12/2026). [Majuscules — remplacé.] */}
+        <PhaseName name={phaseTitle(names, phase)} size={16} style={styles.headingName} numberOfLines={1} />
+        <Text style={styles.headingLength}>{phaseLength(plan, phase)}</Text>
+      </View>
     </View>
   );
 }
@@ -121,7 +133,7 @@ function useAnchor(anchorKey: string, onAnchor: ((y: number) => void) | undefine
     reported.current = anchorKey;
     onAnchor(y);
   }, [y, anchorKey, onAnchor]);
-  return (event: LayoutChangeEvent) => setY(event.nativeEvent.layout.y);
+  return (event: LayoutChangeEvent, shift = 0) => setY(event.nativeEvent.layout.y + shift);
 }
 
 // ——— Liste par semaine (PROG 20d) ———
@@ -168,28 +180,54 @@ function WeekCard({ plan, week, onOpenMovement }: { readonly plan: DescriptivePl
   );
 }
 
-export function DescriptiveList({ plan, phaseNames, anchorIndex, onAnchor, onOpenMovement }: DescriptiveViewProps) {
+export function DescriptiveList({ plan, phaseNames, anchorIndex, onAnchor, onOpenMovement, sticky }: DescriptiveViewProps) {
   const anchorLayout = useAnchor(`LIST|${anchorIndex}`, onAnchor);
-  // Rien ne bouge si la semaine de référence est la première ; sinon, l'intertitre si elle ouvre sa phase, sa carte autrement.
-  const anchored = (isAnchor: boolean) => (isAnchor && anchorIndex > 0 ? anchorLayout : undefined);
+  // Haut de chaque intertitre et hauteur de la liste (intertitres figés) ; mesures dans un ordre quelconque.
+  const [tops, setTops] = useState<readonly (number | undefined)[]>([]);
+  const [listHeight, setListHeight] = useState(0);
+  const measured = tops.length === plan.phases.length && tops.every((top) => top !== undefined) ? (tops as readonly number[]) : null;
+  const travels = measured === null ? null : headingTravels(measured, HEADING_BLOCK, listHeight);
+  // Position à l'ouverture : rien ne bouge si la semaine de référence est la première ; sinon, l'intertitre si elle ouvre sa phase,
+  // sa carte autrement, placée sous l'intertitre figé.
   const items: ReactNode[] = [];
   plan.phases.forEach((phase, phaseIndex) => {
     const firstIndex = phase.weeks[0]?.index ?? 0;
+    const headingAnchor = firstIndex === anchorIndex && anchorIndex > 0;
+    const onHeadingLayout = (event: LayoutChangeEvent) => {
+      const top = event.nativeEvent.layout.y;
+      setTops((current) => {
+        if (current[phaseIndex] === top && current.length === plan.phases.length) return current;
+        const next = Array.from({ length: plan.phases.length }, (_, index) => current[index]);
+        next[phaseIndex] = top;
+        return next;
+      });
+      if (headingAnchor) anchorLayout(event);
+    };
+    // Hermann, 13/12/2026 : la ligne de phase se fige sous la ligne de vue, puis la suivante la pousse.
+    const top = measured?.[phaseIndex];
+    const travel = travels?.[phaseIndex];
+    const transform = sticky === undefined || top === undefined || travel === undefined ? undefined : [{ translateY: stickyTranslate(sticky, top, travel) }];
     items.push(
-      <View key={`h${firstIndex}`} style={phaseIndex === 0 ? null : styles.phaseGap} onLayout={anchored(firstIndex === anchorIndex)}>
+      <Animated.View
+        key={`h${firstIndex}`}
+        style={[phaseIndex === 0 ? null : styles.phaseGap, styles.stickyHeading, transform === undefined ? null : { transform }]}
+        onLayout={onHeadingLayout}
+        testID={`program-plan-phase-sticky-${firstIndex}`}
+      >
         <PhaseHeading plan={plan} phase={phase} names={phaseNames} />
-      </View>,
+      </Animated.View>,
     );
     phase.weeks.forEach((week, index) => {
+      const cardAnchor = week.index === anchorIndex && firstIndex !== anchorIndex && anchorIndex > 0;
       items.push(
-        <View key={`w${week.index}`} style={index === 0 ? null : styles.weekGap} onLayout={anchored(week.index === anchorIndex && firstIndex !== anchorIndex)}>
+        <View key={`w${week.index}`} style={index === 0 ? null : styles.weekGap} onLayout={cardAnchor ? (event) => anchorLayout(event, -HEADING_BLOCK) : undefined}>
           <WeekCard plan={plan} week={week} onOpenMovement={onOpenMovement} />
         </View>,
       );
     });
   });
   return (
-    <View style={styles.view} testID="program-plan-list">
+    <View style={styles.view} onLayout={(event) => setListHeight(event.nativeEvent.layout.height)} testID="program-plan-list">
       {items}
     </View>
   );
@@ -314,7 +352,11 @@ const styles = StyleSheet.create({
   // Figma : la vue commence 5 sous le contrôle de vue (343 → 348).
   view: { marginTop: 5 },
   // Intertitre : Inter Bold 16, interlettrage 0,64 ; carte 29 sous le haut de l'intertitre ; 16 entre une carte et l'intertitre suivant.
-  heading: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", height: 19, marginBottom: 10, gap: 8 },
+  heading: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", height: 19, gap: 8 },
+  // 10 entre l'intertitre et la carte, sur le fond de la page (opaque une fois figé).
+  headingBlock: { paddingBottom: HEADING_BLOCK - 19, backgroundColor: colors.catalogueProgramsBackground },
+  // Intertitre figé au-dessus des cartes qui passent dessous.
+  stickyHeading: { zIndex: 1 },
   headingName: { flexShrink: 1, fontFamily: "Inter_700Bold", fontWeight: "700", fontSize: 16, lineHeight: 19, letterSpacing: 0.64, color: colors.textPrimary },
   headingLength: { fontFamily: "Inter_400Regular", fontSize: 13, color: GREY },
   phaseGap: { marginTop: 16 },

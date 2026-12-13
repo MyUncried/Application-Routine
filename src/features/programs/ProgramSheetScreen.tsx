@@ -1,6 +1,6 @@
 import { useFocusEffect, useRouter } from "expo-router";
 import { useCallback, useContext, useEffect, useRef, useState, type ReactNode, type RefObject } from "react";
-import { Alert, Platform, Pressable, ScrollView, StyleSheet, Switch, Text, TextInput, View, type AlertButton, type LayoutChangeEvent } from "react-native";
+import { Alert, Animated, Platform, Pressable, ScrollView, StyleSheet, Switch, Text, TextInput, View, type AlertButton, type LayoutChangeEvent } from "react-native";
 import { GestureHandlerRootView } from "react-native-gesture-handler";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
@@ -222,6 +222,9 @@ export function ProgramSheetScreen({ params }: { readonly params: Params }) {
   const pendingPlanAnchor = useRef<{ readonly y: number; readonly top: number } | null>(null);
   // Vue changée au contrôle (Hermann, 13/12/2026) : la position verticale de la page ne bouge plus ; seule l'ouverture de l'écran positionne.
   const planViewChanged = useRef(false);
+  // Éléments figés du plan (Hermann, 13/12/2026) : défilement de la page, suivi nativement, et haut du plan dans la page.
+  const [pageScrollY] = useState(() => new Animated.Value(0));
+  const [planTop, setPlanTop] = useState<number | null>(null);
   // D-565 (recette du 23/11/2026, constat f) : verrou posé tout de suite sur la vue native (comme l'Agenda) ; sinon la liste prenait
   // le geste et l'annulait — la routine revenait à sa position précédente (« rebond »).
   const lockList = useCallback((locked: boolean) => {
@@ -984,10 +987,12 @@ export function ProgramSheetScreen({ params }: { readonly params: Params }) {
       pendingPlanAnchor.current = { y, top };
       return;
     }
-    formRef.current?.scrollTo({ y: Math.max(0, planY.current + y - top - spacing[8]), animated: true });
+    // Sous la ligne de vue figée (et l'intertitre figé de la liste), sans marge : `y` en tient compte (Hermann, 13/12/2026).
+    formRef.current?.scrollTo({ y: Math.max(0, planY.current + y - top), animated: true });
   };
   const onPlanLayout = (event: LayoutChangeEvent) => {
     planY.current = event.nativeEvent.layout.y;
+    setPlanTop(event.nativeEvent.layout.y);
     const pending = pendingPlanAnchor.current;
     if (pending !== null) {
       pendingPlanAnchor.current = null;
@@ -1141,8 +1146,10 @@ export function ProgramSheetScreen({ params }: { readonly params: Params }) {
         }
         renderScroll={(topHeight) => (
       <SwipeScrollLockContext.Provider value={lockList}>
-        <ScrollView
+        <Animated.ScrollView
           ref={formRef}
+          onScroll={Animated.event([{ nativeEvent: { contentOffset: { y: pageScrollY } } }], { useNativeDriver: true })}
+          scrollEventThrottle={16}
           contentInsetAdjustmentBehavior="never"
           automaticallyAdjustContentInsets={false}
           style={styles.scroll}
@@ -1184,8 +1191,9 @@ export function ProgramSheetScreen({ params }: { readonly params: Params }) {
               de la vue au dessus des phases (voir Figma) ») : PROG 13 et 19 — ligne de titre, puis phases, puis frise ou calendrier.
               [Phases au-dessus de la ligne de titre — remplacé.] Sans plan (pas encore de début), les phases seules. */}
           {planModel !== null && effectiveWindow !== null ? (
-            <View onLayout={onPlanLayout} collapsable={false}>
+            <View onLayout={onPlanLayout} collapsable={false} style={styles.planLayer} testID="program-plan-layer">
             <ProgramPlan
+              sticky={planTop === null ? undefined : { scrollY: pageScrollY, start: planTop - topHeight }}
               descriptive={descriptivePlan}
               onAnchor={(y) => scrollToPlan(y, topHeight)}
               onOpenMovement={(movementId) => router.push({ pathname: "/movement-sheet", params: { movementId } })}
@@ -1289,7 +1297,7 @@ export function ProgramSheetScreen({ params }: { readonly params: Params }) {
               {t.saveFailed}
             </FadeText>
           ) : null}
-        </ScrollView>
+        </Animated.ScrollView>
         {sessionService !== null ? <CatalogueProjections onChange={setProjections} /> : null}
       </SwipeScrollLockContext.Provider>
         )}
@@ -1761,6 +1769,8 @@ const styles = StyleSheet.create({
   lockShackle: { width: 7, height: 6, borderWidth: 1.5, borderBottomWidth: 0, borderColor: colors.primary, borderTopLeftRadius: 4, borderTopRightRadius: 4 },
   lockBody: { width: 10, height: 6, borderRadius: 1.5, backgroundColor: colors.primary },
   scroll: { flex: 1 },
+  // Plan au-dessus du contenu qui suit : ses éléments figés le recouvrent pendant le défilement (Hermann, 13/12/2026).
+  planLayer: { zIndex: 1 },
   // Contenu à 24 pt des bords (CE-PROG-02-C), cartes séparées de 12.
   // Marge haute : hauteur mesurée du haut fixe, plus 8 (comme la planification).
   content: { paddingHorizontal: layout.screenGutter, gap: spacing[12] },

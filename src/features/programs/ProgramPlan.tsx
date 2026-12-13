@@ -14,6 +14,7 @@ import { colors, spacing, type } from "@/shared/ui/tokens";
 import { DAY_COLUMNS, dayStripLength, estimateTextWidth, firstProgramIndex, MONTH_LABEL_OFFSET, monthLabels, phaseFrames, restRuns, rightEdgeTrack, stickyTrack, stripBoundaries, visibleCenterTrack, WeekScrollTracker } from "./dayStripLayout";
 import { PhaseName, SMALL_CAPS_SCALE } from "./PhaseName";
 import type { PhaseItem } from "./ProgramPhases";
+import { stickyTranslate, type StickyScroll } from "./stickyScroll";
 import { weekIndexOf, type DescriptivePlan } from "./planDescription";
 import { DescriptiveList, DescriptiveTable } from "./ProgramPlanDescriptive";
 import { isDescriptiveView, monthWeeks, windowLast, type DurationNature, type PlanMark, type PlanMarkState, type PlanWindow, type ProgramPlanModel } from "./programPlanModel";
@@ -34,6 +35,8 @@ import { isDescriptiveView, monthWeeks, windowLast, type DurationNature, type Pl
  */
 
 const t = strings.programs.plan;
+/** Liste et tableau : 5 entre la ligne de vue et la vue (Figma PROG 20d, 20f). */
+const DESCRIPTIVE_MARGIN = 5;
 /** Figma : piste du contrôle, grille, repos, jour courant, bande de phase. */
 const CONTROL_TRACK = "#E6E7EC";
 const TODAY = "#DCDDFB";
@@ -207,6 +210,8 @@ export type ProgramPlanProps = {
   readonly onAnchor?: (y: number) => void;
   /** Liste et tableau : photo d'un exercice touchée, fiche de son Mouvement (Hermann, 13/12/2026). */
   readonly onOpenMovement?: (movementId: string) => void;
+  /** Défilement de la page : ligne de vue figée (quatre vues), plan et calendrier figés (frise au jour, calendrier). */
+  readonly sticky?: StickyScroll;
 };
 
 export function ProgramPlan(props: ProgramPlanProps) {
@@ -245,22 +250,42 @@ export function ProgramPlan(props: ProgramPlanProps) {
   // Position de la vue dans le plan et position de la semaine visée : connues dans un ordre quelconque (événements de mise en page).
   const descriptiveY = useRef<number | null>(null);
   const pendingAnchor = useRef<number | null>(null);
+  // Éléments figés (Hermann, 13/12/2026) : hauteur de la ligne de vue, du plan, et haut de la liste ou du tableau dans le plan.
+  const [rowHeight, setRowHeight] = useState(44);
+  const [boardHeight, setBoardHeight] = useState(0);
+  const [descriptiveTop, setDescriptiveTop] = useState<number | null>(null);
   const onAnchor = props.onAnchor;
+  // Vue (liste, tableau) : marge haute de 5 sous la ligne de vue ; position rapportée sous la ligne de vue figée.
+  const anchorAt = (top: number, y: number) => onAnchor?.(top + DESCRIPTIVE_MARGIN + y - rowHeight);
   const reportAnchor = (y: number) => {
     if (descriptiveY.current === null) pendingAnchor.current = y;
-    else onAnchor?.(descriptiveY.current + y);
+    else anchorAt(descriptiveY.current, y);
   };
   const onDescriptiveLayout = (event: LayoutChangeEvent) => {
     onLayout(event);
     descriptiveY.current = event.nativeEvent.layout.y;
+    setDescriptiveTop(event.nativeEvent.layout.y);
     if (pendingAnchor.current !== null) {
-      onAnchor?.(descriptiveY.current + pendingAnchor.current);
+      anchorAt(descriptiveY.current, pendingAnchor.current);
       pendingAnchor.current = null;
     }
   };
+  const sticky = props.sticky;
+  // Frise au jour et calendrier : tout le plan se fige ; liste et tableau : la ligne de vue seule, jusqu'à la fin du plan.
+  const boardFrozen = sticky !== undefined && !isDescriptiveView(window.view);
+  const rowFrozen = sticky !== undefined && isDescriptiveView(window.view);
+  const listSticky = sticky !== undefined && descriptiveTop !== null ? { scrollY: sticky.scrollY, start: sticky.start + descriptiveTop + DESCRIPTIVE_MARGIN - rowHeight } : undefined;
   return (
-    <View testID="program-plan-board">
-      <View style={styles.titleRow}>
+    <Animated.View
+      testID="program-plan-board"
+      onLayout={(event) => setBoardHeight(event.nativeEvent.layout.height)}
+      style={[styles.board, boardFrozen ? { transform: [{ translateY: stickyTranslate(sticky, 0, null) }] } : null]}
+    >
+      <Animated.View
+        style={[styles.titleRow, rowFrozen ? { transform: [{ translateY: stickyTranslate(sticky, 0, boardHeight - rowHeight) }] } : null]}
+        onLayout={(event) => setRowHeight(event.nativeEvent.layout.height)}
+        testID="program-plan-title-row"
+      >
         <Text style={styles.title} numberOfLines={1} testID="program-plan-title">
           {window.view === "LIST" ? t.descriptive.titleList : window.view === "TABLE" ? t.descriptive.titleTable : planTitle(shown, model.end, model.today)}
         </Text>
@@ -271,11 +296,11 @@ export function ProgramPlan(props: ProgramPlanProps) {
           </View>
         )}
         <ViewControl view={window.view} onChange={props.onChangeView} />
-      </View>
+      </Animated.View>
       {descriptive !== null ? (
-        <View onLayout={onDescriptiveLayout} collapsable={false}>
+        <View onLayout={onDescriptiveLayout} collapsable={false} testID="program-plan-descriptive">
           {window.view === "LIST" ? (
-            <DescriptiveList plan={descriptive} width={width} phaseNames={props.phaseNames} anchorIndex={weekIndexOf(descriptive, window.first)} onAnchor={onAnchor === undefined ? undefined : reportAnchor} onOpenMovement={props.onOpenMovement} />
+            <DescriptiveList plan={descriptive} width={width} phaseNames={props.phaseNames} anchorIndex={weekIndexOf(descriptive, window.first)} onAnchor={onAnchor === undefined ? undefined : reportAnchor} onOpenMovement={props.onOpenMovement} sticky={listSticky} />
           ) : (
             <DescriptiveTable plan={descriptive} width={width} phaseNames={props.phaseNames} anchorIndex={weekIndexOf(descriptive, window.first)} onAnchor={onAnchor === undefined ? undefined : reportAnchor} onOpenMovement={props.onOpenMovement} />
           )}
@@ -303,7 +328,7 @@ export function ProgramPlan(props: ProgramPlanProps) {
         </GestureDetector>
       )}
       {window.view === "MONTH" && props.selectedDay !== null ? <DayCard model={model} day={props.selectedDay} /> : null}
-    </View>
+    </Animated.View>
   );
 }
 
@@ -815,7 +840,10 @@ function DayCard({ model, day }: { readonly model: ProgramPlanModel; readonly da
 
 const styles = StyleSheet.create({
   phases: { marginTop: 5, marginBottom: spacing[8], gap: spacing[8] },
-  titleRow: { flexDirection: "row", alignItems: "center", minHeight: 44, gap: spacing[8] },
+  // Ligne de vue figée au-dessus de la vue qui passe dessous (Hermann, 13/12/2026) : fond de la page, opaque.
+  titleRow: { flexDirection: "row", alignItems: "center", minHeight: 44, gap: spacing[8], zIndex: 2, backgroundColor: colors.catalogueProgramsBackground },
+  // Plan figé (frise au jour, calendrier) : fond de la page, opaque, au-dessus du contenu qui suit.
+  board: { backgroundColor: colors.catalogueProgramsBackground },
   title: { flex: 1, fontFamily: "Inter_600SemiBold", fontWeight: "600", fontSize: 15, color: colors.textPrimary },
   arrows: { flexDirection: "row", gap: spacing[16], paddingHorizontal: spacing[8] },
   arrow: { width: 28, height: 32, alignItems: "center", justifyContent: "center" },

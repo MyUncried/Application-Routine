@@ -1463,6 +1463,38 @@ describe("D-692 — vues descriptives du plan : liste par semaine et tableau par
     expect(screen.getByTestId("program-plannings")).toBeTruthy();
   });
 
+  it("figés après le suivi de la douleur (Hermann, 13/12/2026) : frise au jour et calendrier, tout le plan ; liste, ligne de vue et intertitres ; tableau, ligne de vue seule", async () => {
+    const program = await createProgram({ startDate: "2030-09-15", endDate: "2030-12-14" });
+    render(withService(<ProgramSheetScreen params={{ programId: program.id }} />));
+    await flush();
+    const transformOf = (testID: string) => StyleSheet.flatten(screen.getByTestId(testID).props.style)?.transform;
+    // Avant la mesure du plan : rien n'est figé.
+    expect(transformOf("program-plan-title-row")).toBeUndefined();
+    fireEvent(screen.getByTestId("program-plan-layer"), "layout", { nativeEvent: { layout: { x: 0, y: 400, width: 354, height: 900 } } });
+    await flush();
+    expect(screen.getByTestId("program-form").props.scrollEventThrottle).toBe(16);
+    // Liste (13 semaines) : ligne de vue figée, plan non figé ; intertitre figé une fois la liste mesurée.
+    expect(transformOf("program-plan-title-row")).toHaveLength(1);
+    expect(transformOf("program-plan-board")).toBeUndefined();
+    fireEvent(screen.getByTestId("program-plan-descriptive"), "layout", { nativeEvent: { layout: { x: 0, y: 44, width: 354, height: 3000 } } });
+    fireEvent(screen.getByTestId("program-plan-phase-sticky-0"), "layout", { nativeEvent: { layout: { x: 0, y: 0, width: 354, height: 29 } } });
+    await flush();
+    expect(transformOf("program-plan-phase-sticky-0")).toHaveLength(1);
+    // Tableau : ligne de vue seule.
+    fireEvent.press(view("TABLE"));
+    await flush();
+    expect(transformOf("program-plan-title-row")).toHaveLength(1);
+    expect(transformOf("program-plan-board")).toBeUndefined();
+    expect(screen.queryByTestId("program-plan-phase-sticky-0")).toBeNull();
+    // Frise au jour et calendrier : tout le plan.
+    for (const option of ["DAY", "MONTH"] as const) {
+      fireEvent.press(view(option));
+      await flush();
+      expect(transformOf("program-plan-board")).toHaveLength(1);
+      expect(transformOf("program-plan-title-row")).toBeUndefined();
+    }
+  });
+
   it("programme en cours, liste choisie : repère « Cette semaine » et la page défile jusqu'à la semaine en cours", async () => {
     // 1er août – 30 sept. ; aujourd'hui 10 août (deuxième semaine).
     const program = await createProgram({});
@@ -1472,14 +1504,15 @@ describe("D-692 — vues descriptives du plan : liste par semaine et tableau par
     await flush();
     expect(screen.getByTestId("program-plan-week-current-1")).toBeTruthy();
     expect(within(screen.getByTestId("program-plan-week-card-1")).getByText("Cette semaine")).toBeTruthy();
-    fireEvent(screen.getByTestId("program-plan-board"), "layout", { nativeEvent: { layout: { x: 0, y: 400, width: 354, height: 900 } } });
-    fireEvent(screen.getByTestId("program-plan-list"), "layout", { nativeEvent: { layout: { x: 0, y: 44, width: 354, height: 800 } } });
+    fireEvent(screen.getByTestId("program-plan-layer"), "layout", { nativeEvent: { layout: { x: 0, y: 400, width: 354, height: 900 } } });
+    fireEvent(screen.getByTestId("program-plan-descriptive"), "layout", { nativeEvent: { layout: { x: 0, y: 44, width: 354, height: 800 } } });
     fireEvent(screen.getByTestId("program-plan-week-card-1"), "layout", { nativeEvent: { layout: { x: 0, y: 250, width: 354, height: 200 } } });
     await flush();
     expect(scrollTo).toHaveBeenCalledWith(expect.objectContaining({ y: expect.any(Number), animated: true }));
     const y = (scrollTo.mock.calls.at(-1)![0] as { y: number }).y;
-    // 400 (plan) + 44 (vue) + 250 (carte) − hauteur de la zone de contexte − 8.
-    expect(y).toBeLessThan(400 + 44 + 250);
+    // Carte sous la ligne de vue et l'intertitre figés (Hermann, 13/12/2026) : 400 (plan) + 44 (vue) + 5 (marge) + 250 (carte)
+    // − 29 (intertitre figé) − 44 (ligne de vue figée) − hauteur de la zone de contexte.
+    expect(y).toBeLessThanOrEqual(400 + 44 + 5 + 250 - 29 - 44);
     expect(y).toBeGreaterThan(0);
     // Hermann, 13/12/2026 : liste ou tableau choisi au contrôle — la position verticale de la page ne change pas.
     scrollTo.mockClear();
@@ -1487,8 +1520,8 @@ describe("D-692 — vues descriptives du plan : liste par semaine et tableau par
       fireEvent.press(view(option));
       await flush();
       if (option !== "DAY") {
-        const board = option === "TABLE" ? "program-plan-table" : "program-plan-list";
-        fireEvent(screen.getByTestId(board), "layout", { nativeEvent: { layout: { x: 0, y: 44, width: 354, height: 800 } } });
+        expect(screen.getByTestId(option === "TABLE" ? "program-plan-table" : "program-plan-list")).toBeTruthy();
+        fireEvent(screen.getByTestId("program-plan-descriptive"), "layout", { nativeEvent: { layout: { x: 0, y: 44, width: 354, height: 800 } } });
         const anchor = option === "TABLE" ? "program-plan-table-0" : "program-plan-week-card-1";
         fireEvent(screen.getByTestId(anchor), "layout", { nativeEvent: { layout: { x: 0, y: 250, width: 354, height: 200 } } });
         await flush();

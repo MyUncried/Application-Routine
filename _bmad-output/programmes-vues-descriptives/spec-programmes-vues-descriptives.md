@@ -121,6 +121,24 @@ Tableau (PROG 20f) :
 - **R2-1 Fin de vue** : en liste et en tableau, la carte de la phase sélectionnée et la liste des routines du programme ne sont plus affichées sous la vue. Elles réapparaissent en frise au jour et en calendrier (comportement inchangé). La carte d'une routine sélectionnée (barre touchée dans la frise au jour) n'est pas concernée et reste affichée.
 - **R2-2 Petites capitales** : nom des phases dans les quatre vues (cadres de la frise au jour, bandeaux du calendrier, intertitres de la liste et du tableau). Inter, la police de l'application, n'a pas de petites capitales (aucune fonction OpenType `smcp` ni `c2sc`, vérifié sur Inter 400 et 700) : `fontVariant: ["small-caps"]` resterait sans effet. Choix technique : grande capitale initiale à la taille du texte, reste en capitales à 80 % (`PhaseName`). La grande capitale ne s'applique qu'à la première lettre du nom. VoiceOver lit le nom tel qu'il a été saisi (libellé d'accessibilité). L'intertitre de la liste et du tableau passe des majuscules aux petites capitales.
 
+## Recette n° 3 du 13/12/2026 (demande de Hermann, recopiée)
+
+> Les quatre écrans : le défilement vertical doit s'arrêter après le suivi de la douleur, au delà la ligne des boutons d'option de vue se fige
+> - écrans plan et calendrier : le plan et la calendrier se figent aussi
+> - écran liste : la ligne phase se fige aussi
+> - écran tableau : rien d'autre ne se fige
+
+- **R3-1 Ligne de vue** : quand la ligne « Suivi de la douleur » est passée sous la zone de contexte, la ligne du titre et du contrôle « Vue du plan » se fige juste sous la zone de contexte, dans les quatre vues.
+- **R3-2 Frise au jour et calendrier** : tout le plan reste figé avec elle : ligne de vue, messages des phases, frise ou calendrier, carte du jour. La suite (carte de routine, carte de phase, liste des routines) continue de défiler et passe dessous.
+- **R3-3 Liste** : l'intertitre de la phase en cours de lecture se fige sous la ligne de vue ; l'intertitre suivant le pousse vers le haut puis prend sa place. Les cartes des semaines passent dessous.
+- **R3-4 Tableau** : seule la ligne de vue se fige ; les cartes des phases (intertitre compris) défilent dessous.
+- **Choix techniques** :
+  - Translation animée suivant le défilement de la page, pilotée nativement (`Animated.ScrollView` et `Animated.event` avec `useNativeDriver`), comme les en-têtes figés de React Native.
+  - `stickyHeaderIndices` ne convient pas, pour deux raisons : il fige au haut de la ScrollView, donc derrière la zone de contexte superposée, sans décalage possible ; et il ne fige qu'un en-tête à la fois, alors que la liste empile ligne de vue et intertitre.
+  - Les éléments figés prennent le fond de la page (`catalogueProgramsBackground`), opaque.
+  - Le positionnement à l'ouverture place la semaine visée sous les éléments figés, sans marge.
+- **Interprétation à confirmer** : « le défilement vertical doit s'arrêter » est compris comme « ce qui est au-dessus du plan ne défile plus au-delà », pas comme un arrêt complet de la page. En liste et en tableau, le contenu de la vue continue de défiler sous la ligne figée. En frise au jour et en calendrier, seul ce qui suit le plan défile encore.
+
 ## À CLARIFIER
 
 Aucun point bloquant. Points à confirmer après l'essai : symboles (2), libellé des périodes qui ne durent pas 7 jours (9), défilement de la page à l'ouverture (13).
@@ -158,3 +176,12 @@ Recette n° 2 (13/12/2026) :
 | Petites capitales simulées (capitales à 80 %) | D | Police Inter sans `smcp` | Aucun. |
 
 Le patch `doc-d692-precisions-20261213.patch` est régénéré et regroupe les recettes n° 1 et n° 2 (il remplace sa version précédente, qui n'avait pas été appliquée). Vérifié par `git apply --cached --check` sur un index temporaire construit depuis `origin/docs/programmes-paliers-reconciliation-20261210` (`8cd563379`). **Préparé, non appliqué.**
+
+Recette n° 3 (13/12/2026) :
+
+| Comportement touché | Classe | Source | Documents |
+|---|---|---|---|
+| Ligne de vue figée après le suivi de la douleur ; plan et calendrier figés ; intertitre de la liste figé ; rien d'autre dans le tableau | B | Demande de Hermann ci-dessus | Registre D-692 (puce « Défilement » ajoutée), contrat CE-PROG-02-C. |
+| Translation animée native plutôt que `stickyHeaderIndices` | D | Zone de contexte superposée, empilement | Aucun. |
+
+Le patch `doc-d692-precisions-20261213.patch` est régénéré et regroupe les recettes n° 1 à 3. Vérifié par `git apply --cached --check` sur `8cd563379`. **Préparé, non appliqué.**
