@@ -3862,3 +3862,29 @@ Demande de Hermann du 13/12/2026 : « choisir parmi plusieurs thèmes la couleur
 
 Classe B, en conception ; aucun développement avant arrêt des thèmes.
 
+### D-695 — Carte de routine : dates, programme, répétition
+
+Demande de Hermann du 13/12/2026 : « afficher le nom, le programme (et sans programme le cas échéant) et une troisième information (zones + Nb de fois par semaine par exemple), et sur la zone de gauche de la carte, les dates de début et fin » ; « le nom du programme dans une pastille de couleur du thème choisi ».
+
+- **Colonne gauche** : date de début de la routine, et dessous « au » + date de fin (année seulement si elle diffère de l'année en cours ; « sans fin » si la routine n'a pas de date de fin).
+- **Ligne 1** : chevron, nom de la routine, repère Ⓟ si la routine est un parcours (au moins deux séances).
+- **Ligne 2** : nom du programme dans une pastille de la couleur 1 du thème du programme (D-694) ; « Sans programme » en gris, sans pastille, pour une routine non rattachée.
+- **Ligne 3** : symbole des zones, répétition puis zones (« 3×/sem. · Genou, Quadriceps + ») ; la répétition reste entière, les zones se tronquent. Formes : « Tous les jours », « Tous les N j », « N×/sem. », « N×/mois ».
+- **Retirés** : date de création et « N créneaux, du … au … » ; l'étiquette (spécialité) reste abandonnée.
+- **Tri par défaut** : date de début, la plus récente en haut (la colonne gauche montre désormais la date de début).
+- **Même nom** : deux routines de même séance dans deux programmes gardent le même nom ; le programme les distingue, sans suffixe ni index.
+- Figma : composant « Carte routine » (page « Cartes - Icônes », 14706:26801), utilisé par « Calendrier — Journal — MVP » (onglet Routines) et les écrans qui le montrent en fond.
+
+Classe B.
+
+### D-696 — Copie d'un programme
+
+Demande de Hermann du 13/12/2026 : « ne permettre de ne renseigner que la date de début et le thème lors de la copie (toutes les autres dates sont déduites) et cela doit copier toutes les routines du programme ».
+
+- **Saisie** : date de début et thème (celui d'origine par défaut). Durée, structure et phases conservées ; toutes les autres dates en découlent (fin fixe : durée gardée, fin recalculée).
+- **Routines** : chaque routine rattachée est recréée comme une nouvelle routine, indépendante de l'originale : même séance ou mêmes séances, même rotation, même répétition, mêmes créneaux, dates décalées de l'écart entre les deux débuts ; mêmes paliers (matrice, franchissements), en repartant du premier palier. Les routines d'origine ne sont pas touchées, même actives.
+- **Non copié** : séances faites, journal, relevés de douleur, progression des paliers, retouches ponctuelles du calendrier (créneau déplacé ou supprimé, séance planifiée à la main), partage dans les espaces.
+- **Noms** : le programme copié prend le suffixe « (2) », modifiable dans la zone de contexte ; les routines gardent leur nom (D-695).
+
+Classe B.
+

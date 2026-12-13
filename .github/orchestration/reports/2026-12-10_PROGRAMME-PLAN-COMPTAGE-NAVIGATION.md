@@ -146,3 +146,9 @@ Communiqués dans le compte rendu de livraison.
 - Demande de Hermann : mettre Figma à jour d'après la capture de la vue Routines développée.
 - Figma : écrans « Calendrier — Journal — MVP » (1992:5510), « Supprimer une routine — Journal », « … avec historique », « Filtre par routine — Choix de la routine » : onglet « Routines », spécialité retirée, zones en ligne 2, ligne 3 « N créneaux, du … au … » avec symbole calendrier.
 - Classe A (conformité au développement), aucune modification documentaire. Aucun test applicable.
+
+## Complément du 13/12/2026 — carte de routine (D-695) et copie de programme (D-696)
+
+- Figma : composant « Carte routine » (page « Cartes - Icônes », 14706:26801) ; 20 lignes remplacées par des instances sur « Calendrier — Journal — MVP », « Supprimer une routine — Journal », « … avec historique », « Filtre par routine — Choix de la routine ».
+- Docs : D-695 (carte : dates, pastille programme, répétition · zones, tri par date de début), D-696 (copie d'un programme) ; DSF Journal § 3 annoté.
+- Classe B. Aucun test applicable.
