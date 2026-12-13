@@ -12,6 +12,7 @@ import { appLocaleTag } from "@/shared/i18n/locale";
 import { colors, spacing, type } from "@/shared/ui/tokens";
 
 import { DAY_COLUMNS, dayStripLength, estimateTextWidth, firstProgramIndex, MONTH_LABEL_OFFSET, monthLabels, phaseFrames, restRuns, rightEdgeTrack, stickyTrack, stripBoundaries, visibleCenterTrack, WeekScrollTracker } from "./dayStripLayout";
+import { PhaseName, SMALL_CAPS_SCALE } from "./PhaseName";
 import type { PhaseItem } from "./ProgramPhases";
 import { weekIndexOf, type DescriptivePlan } from "./planDescription";
 import { DescriptiveList, DescriptiveTable } from "./ProgramPlanDescriptive";
@@ -467,13 +468,12 @@ function DayPhaseFrames({
         const selected = item.id === phases.selectedId;
         const box = { left: frame.x + DS.phaseInset, width: Math.max(0, frame.width - 2 * DS.phaseInset) };
         // Nom et durée centrés sur la partie visible du cadre (phase coupée par le bord de la vue).
-        const textWidth = Math.max(estimateTextWidth(item.name, 12), estimateTextWidth(item.durationText, 11));
+        // Nom en petites capitales (Hermann, 13/12/2026) : largeur estimée sur les capitales réduites.
+        const textWidth = Math.max(estimateTextWidth(item.name.toLocaleUpperCase(appLocaleTag), 12 * SMALL_CAPS_SCALE) + 3, estimateTextWidth(item.durationText, 11));
         const shift = scrollX.interpolate({ ...visibleCenterTrack(box.left, box.width, view, textWidth), extrapolate: "clamp" });
         const text = (
           <Animated.View style={[styles.dayPhaseText, { transform: [{ translateX: shift }] }]}>
-            <Text style={[styles.dayPhaseName, selected ? styles.dayPhaseNameSelected : null]} numberOfLines={1} testID={sole ? "program-phases-sole-name" : undefined}>
-              {item.name}
-            </Text>
+            <PhaseName name={item.name} size={12} style={[styles.dayPhaseName, selected ? styles.dayPhaseNameSelected : null]} numberOfLines={1} testID={sole ? "program-phases-sole-name" : undefined} />
             <Text style={styles.dayPhaseDuration} numberOfLines={1}>
               {item.durationText}
             </Text>
@@ -762,9 +762,7 @@ function MonthView({ model, window, width, phaseNames, selectedDay, onSelectDay 
                       ]}
                     >
                       {!opensLeft ? (
-                        <Text style={styles.bandName} numberOfLines={1}>
-                          {nameOf(phase)}
-                        </Text>
+                        <PhaseName name={nameOf(phase)} size={8} style={styles.bandName} numberOfLines={1} />
                       ) : null}
                     </View>
                   ) : null}

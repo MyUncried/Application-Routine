@@ -112,6 +112,15 @@ Tableau (PROG 20f) :
 - **R1-2 Photo** : toucher la photo d'un exercice, dans la liste ou dans le tableau, ouvre la fiche du Mouvement existante (route `/movement-sheet`, feuille iOS `formSheet`, consultation seule, la même que depuis la sélection des mouvements ou les Formats). Choix technique : une occurrence sans Mouvement (`sourceMovementId` absent) n'a pas de fiche ; sa photo n'est pas un bouton. Mouvement porté par `ExerciseVolume.movementId` et `WeekRow.movementId`.
 - **R1-3 Position** : le défilement vers la semaine en cours ne se fait qu'à l'ouverture de l'écran. Dès que la vue est changée au contrôle (vers n'importe quelle vue), la page ne défile plus. Le contenu au-dessus du plan ne bouge donc pas. Seule exception : quand la nouvelle vue est plus courte et que la page ne peut plus défiler aussi bas, iOS remonte le bas de la page.
 
+## Recette n° 2 du 13/12/2026 (demande de Hermann, recopiée)
+
+> En fin de vue liste et de vue tableau, retire le cadre d'information sur les phases et la liste des routines
+>
+> Écrire le nom des phases en petite capital (Grande capitale pour la première lettre) sur les quatre vues
+
+- **R2-1 Fin de vue** : en liste et en tableau, la carte de la phase sélectionnée et la liste des routines du programme ne sont plus affichées sous la vue. Elles réapparaissent en frise au jour et en calendrier (comportement inchangé). La carte d'une routine sélectionnée (barre touchée dans la frise au jour) n'est pas concernée et reste affichée.
+- **R2-2 Petites capitales** : nom des phases dans les quatre vues (cadres de la frise au jour, bandeaux du calendrier, intertitres de la liste et du tableau). Inter, la police de l'application, n'a pas de petites capitales (aucune fonction OpenType `smcp` ni `c2sc`, vérifié sur Inter 400 et 700) : `fontVariant: ["small-caps"]` resterait sans effet. Choix technique : grande capitale initiale à la taille du texte, reste en capitales à 80 % (`PhaseName`). La grande capitale ne s'applique qu'à la première lettre du nom. VoiceOver lit le nom tel qu'il a été saisi (libellé d'accessibilité). L'intertitre de la liste et du tableau passe des majuscules aux petites capitales.
+
 ## À CLARIFIER
 
 Aucun point bloquant. Points à confirmer après l'essai : symboles (2), libellé des périodes qui ne durent pas 7 jours (9), défilement de la page à l'ouverture (13).
@@ -139,3 +148,13 @@ Recette n° 1 (13/12/2026) :
 | `movementId` dans les volumes | D | — | Aucun. |
 
 Source normative absente de la branche (D-692 n'existe que sur `docs/programmes-paliers-reconciliation-20261210`, non fusionnée) : patch `doc-d692-precisions-20261213.patch` dans ce dossier, vérifié par `git apply --cached --check` sur un index temporaire construit depuis `origin/docs/programmes-paliers-reconciliation-20261210` (`8cd563379`). **Préparé, non appliqué.**
+
+Recette n° 2 (13/12/2026) :
+
+| Comportement touché | Classe | Source | Documents |
+|---|---|---|---|
+| Ni carte de phase ni liste des routines sous la liste et le tableau | B | Demande de Hermann ci-dessus | Registre D-692 (puce « Fin de vue » ajoutée), contrat CE-PROG-02-C. |
+| Nom des phases en petites capitales dans les quatre vues | B | Idem | Registre D-692 (« Phases » annotée, majuscules remplacées), contrat CE-PROG-02-C. |
+| Petites capitales simulées (capitales à 80 %) | D | Police Inter sans `smcp` | Aucun. |
+
+Le patch `doc-d692-precisions-20261213.patch` est régénéré et regroupe les recettes n° 1 et n° 2 (il remplace sa version précédente, qui n'avait pas été appliquée). Vérifié par `git apply --cached --check` sur un index temporaire construit depuis `origin/docs/programmes-paliers-reconciliation-20261210` (`8cd563379`). **Préparé, non appliqué.**

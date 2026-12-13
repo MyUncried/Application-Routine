@@ -971,8 +971,9 @@ export function ProgramSheetScreen({ params }: { readonly params: Params }) {
   };
   const phaseNames = new Map(phaseItems.map((phase) => [phase.id, phase.name]));
   // Liste et tableau (D-692, essai) : volumes prévus séance par séance — composition de la séance aujourd'hui ; palier du jour au lot 5.
+  const descriptiveShown = planModel !== null && effectiveWindow !== null && isDescriptiveView(effectiveWindow.view);
   const descriptivePlan =
-    planModel !== null && effectiveWindow !== null && isDescriptiveView(effectiveWindow.view)
+    descriptiveShown
       ? buildDescriptivePlan(planModel, (mark) => (mark.sessionId === null ? [] : (projections.get(mark.sessionId)?.exerciseVolumes ?? [])), current.periodDays)
       : undefined;
   // Positionnement de la liste et du tableau sur la semaine de référence (D-692) : à l'ouverture de l'écran seulement, la page défile
@@ -1215,7 +1216,9 @@ export function ProgramSheetScreen({ params }: { readonly params: Params }) {
               onEdit={() => edit(selectedRoutine.id)}
             />
           )}
-          {selectedPhase === null ? null : (
+          {/* Liste et tableau (Hermann, 13/12/2026 : « En fin de vue liste et de vue tableau, retire le cadre d'information sur les phases
+              et la liste des routines ») : ni carte de la phase sélectionnée ni routines du programme sous ces vues. */}
+          {selectedPhase === null || descriptiveShown ? null : (
             // Frise au jour, 12/12/2026 (Hermann : « 10 points de plus entre le bas du tableau et la carte de la phase sélectionnée »).
             <View style={styles.phaseCardGap}>
             <PhaseCard
@@ -1237,7 +1240,7 @@ export function ProgramSheetScreen({ params }: { readonly params: Params }) {
               programme (lot 4) les remplacera par ses barres. */}
           {/* Recette du 12/12/2026 (Hermann : « Retire le texte "ajouter une routine..." … que je n'ai jamais demandé ») : aucune
               invitation sous le plan vide. [« Ajoute une routine ou planifie une séance avec + » — remplacé.] */}
-          {listed.length === 0 ? null : (
+          {listed.length === 0 || descriptiveShown ? null : (
             <View style={[styles.card, styles.routines]} testID="program-plannings">
               {listed.map((routine) => {
                 const frame = routineProgramFrame(routine, draft);

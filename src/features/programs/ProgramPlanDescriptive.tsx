@@ -6,6 +6,7 @@ import type { ExercisePhoto } from "@/features/sessions/sessionExerciseVolumes";
 import { strings } from "@/shared/i18n";
 import { colors } from "@/shared/ui/tokens";
 
+import { PhaseName } from "./PhaseName";
 import {
   phaseLength,
   phaseRows,
@@ -53,15 +54,14 @@ export type DescriptiveViewProps = {
 type OpenMovement = DescriptiveViewProps["onOpenMovement"];
 
 function phaseTitle(names: ReadonlyMap<string, string>, phase: DescriptivePhase): string {
-  return (phase.phaseId === null ? "" : (names.get(phase.phaseId) ?? "")).toLocaleUpperCase("fr-FR");
+  return phase.phaseId === null ? "" : (names.get(phase.phaseId) ?? "");
 }
 
 function PhaseHeading({ plan, phase, names }: { readonly plan: DescriptivePlan; readonly phase: DescriptivePhase; readonly names: ReadonlyMap<string, string> }) {
   return (
     <View style={styles.heading} testID={`program-plan-phase-heading-${phase.weeks[0]?.index ?? 0}`}>
-      <Text style={styles.headingName} numberOfLines={1}>
-        {phaseTitle(names, phase)}
-      </Text>
+      {/* Petites capitales, grande capitale initiale (Hermann, 13/12/2026). [Majuscules — remplacé.] */}
+      <PhaseName name={phaseTitle(names, phase)} size={16} style={styles.headingName} numberOfLines={1} />
       <Text style={styles.headingLength}>{phaseLength(plan, phase)}</Text>
     </View>
   );

@@ -1075,8 +1075,11 @@ describe("Lot 3 — phases (D-633, D-670, A07)", () => {
     render(withService(<ProgramSheetScreen params={{ programId: program.id }} />));
     await flush();
     fireEvent.press(screen.getByTestId("program-plan-view-DAY")); // 13 semaines : liste à l'ouverture (D-692) ; cadres des phases dans la frise au jour.
-    const soleName = () => screen.getByTestId("program-phases-sole-name").props.children;
+    const soleName = () => screen.getByTestId("program-phases-sole-name").props.accessibilityLabel;
     expect(soleName()).toBe("Rééducation genou");
+    // Hermann, 13/12/2026 : petites capitales, grande capitale initiale (Inter sans petites capitales : capitales à 80 %).
+    expect(textOf(screen.getByTestId("program-phases-sole-name"))).toBe("RÉÉDUCATION GENOU");
+    expect(screen.getByText("ÉÉDUCATION GENOU").props.style).toEqual({ fontSize: 9.6 });
     fireEvent.press(screen.getByRole("button", { name: /^Rééducation genou,/ }));
     expect(screen.getByTestId("program-phase-card")).toBeTruthy();
     // Frise au jour : cadre sélectionné sur fond bleu clair (recette du 12/12/2026) ; le liseré de 1,5 était celui de la frise à la semaine, retirée (D-692).
@@ -1108,20 +1111,20 @@ describe("Lot 3 — phases (D-633, D-670, A07)", () => {
     fireEvent.press(screen.getByTestId("program-plan-view-DAY")); // 13 semaines : liste à l'ouverture (D-692) ; cadres des phases dans la frise au jour.
     fireEvent.press(screen.getByTestId("program-phases-add"));
     // 13 périodes : 7 et 6 semaines ; la phase coupée affiche toujours le nom du programme, la nouvelle « Phase 2 ».
-    expect(screen.getAllByText("Rééducation genou").length).toBeGreaterThan(0);
-    expect(screen.getByText("Phase 2")).toBeTruthy();
+    expect(screen.getAllByLabelText("Rééducation genou").length).toBeGreaterThan(0);
+    expect(screen.getByLabelText("Phase 2")).toBeTruthy();
     expect(screen.getByTestId("program-phase-name").props.value).toBe("");
     // Puce et carte de la phase sélectionnée.
     expect(screen.getAllByText("7 semaines")).toHaveLength(2);
     expect(screen.getByText("6 semaines")).toBeTruthy();
     expect(screen.getByTestId("program-phase-card")).toBeTruthy();
     fireEvent.changeText(screen.getByTestId("program-phase-name"), "Mobilité");
-    expect(screen.getByText("Mobilité")).toBeTruthy();
+    expect(screen.getByLabelText("Mobilité")).toBeTruthy();
     expect(screen.getByTestId("program-phase-delete")).toBeTruthy();
     openMenu();
     fireEvent.press(screen.getByTestId("program-add-phase"));
     // La dernière (6) cède la moitié inférieure : 3 et 3.
-    expect(screen.getByText("Phase 3")).toBeTruthy();
+    expect(screen.getByLabelText("Phase 3")).toBeTruthy();
     expect(screen.getAllByText("3 semaines")).toHaveLength(3);
     fireEvent.press(saveButton());
     await flush();
@@ -1191,9 +1194,9 @@ describe("Lot 3 — phases (D-633, D-670, A07)", () => {
     expect(dialog.buttons.map((button) => button.text)).toEqual(["Réduire la phase suivante", "Annuler"]);
     expect(dialog.message).toBe("La date de fin est fixe : elle ne peut pas être déplacée.");
     fireEvent.changeText(screen.getByTestId("program-phase-name"), "Mobilité");
-    fireEvent.press(screen.getByText("Phase 2"));
+    fireEvent.press(screen.getByLabelText("Phase 2"));
     fireEvent.press(screen.getByTestId("program-phase-delete"));
-    expect(screen.getByTestId("program-phases-sole-name").props.children).toBe("Mobilité");
+    expect(screen.getByTestId("program-phases-sole-name").props.accessibilityLabel).toBe("Mobilité");
     expect(screen.queryByTestId("program-phase-card")).toBeNull();
     fireEvent.press(saveButton());
     await flush();
@@ -1338,9 +1341,9 @@ describe("Lot 4 — plan du programme (D-633, D-672)", () => {
     // phase unique (P-1) porte le nom du programme (P-2), écrit au premier jour (comme le bandeau d'une phase).
     expect(screen.queryByTestId("program-phases-sole")).toBeNull();
     const name = screen.getByTestId("program-name").props.value as string;
-    expect(within(screen.getByTestId("program-plan-day-2030-08-01")).getByText(name)).toBeTruthy();
-    expect(within(screen.getByTestId("program-plan-day-2030-08-05")).queryByText(name)).toBeNull();
-    expect(within(screen.getByTestId("program-plan-day-2030-08-06")).queryByText(name)).toBeNull();
+    expect(within(screen.getByTestId("program-plan-day-2030-08-01")).getByLabelText(name)).toBeTruthy();
+    expect(within(screen.getByTestId("program-plan-day-2030-08-05")).queryByLabelText(name)).toBeNull();
+    expect(within(screen.getByTestId("program-plan-day-2030-08-06")).queryByLabelText(name)).toBeNull();
     fireEvent.press(screen.getByTestId("program-plan-next"));
     expect(title()).toBe("Septembre");
     expect(screen.getByTestId("program-plan-next").props.accessibilityState).toEqual({ disabled: true });
@@ -1421,6 +1424,8 @@ describe("D-692 — vues descriptives du plan : liste par semaine et tableau par
     const heading = screen.getByTestId("program-plan-phase-heading-0");
     expect(within(heading).getByText("RÉÉDUCATION GENOU")).toBeTruthy();
     expect(within(heading).getByText("13 semaines")).toBeTruthy();
+    // Petites capitales (Hermann, 13/12/2026) : « R » à 16, le reste en capitales à 12,8.
+    expect(within(heading).getByText("ÉÉDUCATION GENOU").props.style).toEqual({ fontSize: 12.8 });
     fireEvent.press(view("TABLE"));
     await flush();
     expect(screen.getByTestId("program-plan-table")).toBeTruthy();
@@ -1435,6 +1440,27 @@ describe("D-692 — vues descriptives du plan : liste par semaine et tableau par
     render(withService(<ProgramSheetScreen params={{ programId: program.id }} />));
     await flush();
     expect(view("TABLE").props.accessibilityState).toEqual({ selected: true });
+  });
+
+  it("liste et tableau : ni carte de la phase sélectionnée ni liste des routines en fin de vue (Hermann, 13/12/2026) ; frise au jour : inchangé", async () => {
+    const program = await createProgram({ startDate: "2030-09-15", endDate: "2030-12-14" });
+    const created = await planning.createRoutine({ ...routineDraft({ startDate: "2030-09-16", repetition: { unit: "WEEK", every: 1, weekdays: [1], end: { kind: "UNTIL", date: "2030-12-14" } } }), programId: program.id });
+    if (created.status !== "SAVED") throw new Error(created.status);
+    render(withService(<ProgramSheetScreen params={{ programId: program.id }} />));
+    await flush();
+    await runFocus();
+    fireEvent.press(view("DAY"));
+    fireEvent.press(screen.getByRole("button", { name: /^Rééducation genou,/ }));
+    expect(screen.getByTestId("program-phase-card")).toBeTruthy();
+    expect(screen.getByTestId("program-plannings")).toBeTruthy();
+    for (const option of ["LIST", "TABLE"] as const) {
+      fireEvent.press(view(option));
+      expect(screen.queryByTestId("program-phase-card")).toBeNull();
+      expect(screen.queryByTestId("program-plannings")).toBeNull();
+    }
+    fireEvent.press(view("DAY"));
+    expect(screen.getByTestId("program-phase-card")).toBeTruthy();
+    expect(screen.getByTestId("program-plannings")).toBeTruthy();
   });
 
   it("programme en cours, liste choisie : repère « Cette semaine » et la page défile jusqu'à la semaine en cours", async () => {
