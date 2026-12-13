@@ -154,3 +154,4 @@ Communiqués dans le compte rendu de livraison.
 - Classe B. Aucun test applicable.
 - 13/12/2026, suite D-695 : alignement des lignes, trait d'avancement, date de début en 14, repère droit retiré, répétition en Regular ; composant icon/déplier (14710:28577) appliqué à deux cartes pour comparaison du chevron.
 - 13/12/2026 : écran PROG 7d « Dupliquer un programme » (14724:26587), inséré après PROG 7 (rangée décalée de 482) ; D-696 complété (date de début au plus tôt aujourd'hui, dates relatives au programme, écran).
+- 13/12/2026 : composant « DSF / Overlays / Confirmation », variante « Titre, message et action secondaire » : bouton Annuler remplacé par la croix de fermeture ; PROG 7c message adapté. Contrat d'écran et doc catalogue annotés. Classe B.
