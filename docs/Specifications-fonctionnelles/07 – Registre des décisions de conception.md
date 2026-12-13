@@ -3875,6 +3875,7 @@ Demande de Hermann du 13/12/2026 : « afficher le nom, le programme (et sans pro
 - **Avancement** : trait de 3 points en bas de la carte, de la colonne gauche au bord droit ; part remplie = créneaux faits / créneaux planifiés de la routine, une seule couleur pour toutes les routines, bleu-violet #6F73E6 (indépendante du programme, que porte déjà la pastille), sur un fond violet pâle ; vide tant qu'aucun créneau n'est fait. Pas de détail par état sur la carte : les états des créneaux restent dans l'Agenda (la vue Routines sert à retrouver et gérer, pas à analyser).
 - **Typographie** : date de début en 14 Semi Bold (au lieu de 15) ; répétition en 12 Regular gris, la pastille dominant la ligne 2.
 - **Repère d'état** : seul le repère épais de gauche est conservé (celui de droite est retiré).
+- **Couleurs** : corps de la carte violet très pâle #F5F5FD, bloc des dates #EAEAFF ; nom de la routine en 15 Semi Bold (maintenu).
 - **Chevron** : « > » sur la carte repliée, qui pivote vers le bas quand la carte est dépliée, comme le titre du mois dans le sélecteur de date d'iOS (« Décembre 2026 > »). Composant de l'état déplié : icon/déplier (14710:28577). Vaut pour toutes les cartes dépliables.
 - **Retirés** : date de création et « N créneaux, du … au … » ; l'étiquette (spécialité) reste abandonnée.
 - **Tri par défaut** : date de début, la plus récente en haut (la colonne gauche montre désormais la date de début).
