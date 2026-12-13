@@ -17,6 +17,7 @@ const week: DescriptiveWeek = {
   last: "2030-09-22",
   phaseId: null,
   current: false,
+  next: false,
   restDays: [],
   sessions: 2,
   rows: [

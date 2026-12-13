@@ -154,6 +154,12 @@ function WeekCard({ plan, week, onOpenMovement }: { readonly plan: DescriptivePl
             <Text style={styles.thisWeekText}>{t.thisWeek}</Text>
           </View>
         ) : null}
+        {/* Hermann, 13/12/2026 : pastille « Semaine prochaine », au format de « Cette semaine ». */}
+        {week.next ? (
+          <View style={styles.thisWeek} testID={`program-plan-week-next-${week.index}`}>
+            <Text style={styles.thisWeekText}>{t.nextWeek}</Text>
+          </View>
+        ) : null}
         <Text style={styles.weekDates} numberOfLines={1}>
           {weekDates(week)}
         </Text>

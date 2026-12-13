@@ -286,6 +286,7 @@ export const programs = {
       weekShort: "S{n}",
       periodShort: "P{n}",
       thisWeek: "Cette semaine",
+      nextWeek: "Semaine prochaine",
       weeksOne: "1 semaine",
       weeksMany: "{count} semaines",
       periodsOne: "1 période",

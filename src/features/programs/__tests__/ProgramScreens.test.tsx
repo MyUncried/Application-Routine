@@ -1526,6 +1526,10 @@ describe("D-692 — vues descriptives du plan : liste par semaine et tableau par
     await flush();
     expect(screen.getByTestId("program-plan-week-current-1")).toBeTruthy();
     expect(within(screen.getByTestId("program-plan-week-card-1")).getByText("Cette semaine")).toBeTruthy();
+    // Hermann, 13/12/2026 : pastille « Semaine prochaine » sur la semaine suivante, seule.
+    expect(within(screen.getByTestId("program-plan-week-card-2")).getByText("Semaine prochaine")).toBeTruthy();
+    expect(screen.getAllByText("Semaine prochaine")).toHaveLength(1);
+    expect(screen.queryByTestId("program-plan-week-next-1")).toBeNull();
     fireEvent(screen.getByTestId("program-plan-layer"), "layout", { nativeEvent: { layout: { x: 0, y: 400, width: 354, height: 900 } } });
     fireEvent(screen.getByTestId("program-plan-descriptive"), "layout", { nativeEvent: { layout: { x: 0, y: 44, width: 354, height: 800 } } });
     fireEvent(screen.getByTestId("program-plan-week-card-1"), "layout", { nativeEvent: { layout: { x: 0, y: 250, width: 354, height: 200 } } });

@@ -357,6 +357,14 @@ Mise en œuvre :
 - Liste par semaine : volumes en noir ; demi-gras gardé pour la valeur qui change. Le tableau n'est pas modifié (non demandé).
 - Calendrier après changement de vue : la page raccourcie n'émet pas d'événement de défilement, la position mémorisée du figé restait celle de l'ancienne vue. La position est ramenée dans la page (et la valeur animée avec elle) quand la taille du contenu ou de la page change ; sinon inchangée (règle du 13/12 : pas de déplacement vertical au changement de vue).
 
+## Recette n° 15 du 13/12/2026 (demande de Hermann, recopiée)
+
+> Mettre une pastille "Semaine prochaine" dans la vue liste
+
+Mise en œuvre : pastille au format de « Cette semaine » (fond bleu clair, texte bleu 11) sur la première semaine qui commence dans les 7 jours suivant aujourd'hui ; avant le début du programme, la première semaine si elle commence dans les 7 jours ; une seule pastille. Champ `next` de `DescriptiveWeek` (planDescription.ts). Le tableau n'est pas modifié (demande limitée à la liste).
+
+Q-CAL1 : proposition de Hermann du 13/12/2026 recopiée — « deux pastilles puis un ovale et ... ? » ; recommandation faite (ovale gris contenant « … »), en attente de sa confirmation (« … » ou « +N »). Rien n'est mis en œuvre.
+
 ## À CLARIFIER
 
 
@@ -504,3 +512,11 @@ Recette n° 14 (13/12/2026) :
 | Position de la page ramenée dans le contenu après changement de vue | D | — | Aucun. |
 
 Patch `doc-d633-calendrier-prog21-20261213.patch` régénéré sur la nouvelle tête de la branche de documentation, `3944bf82c` (ses nouveaux commits, D-694, ne touchent pas les passages annotés), vérifié par `git apply --cached --check` sur un index temporaire. **Préparé, non appliqué.**
+
+Recette n° 15 (13/12/2026) :
+
+| Comportement touché | Classe | Source | Documents |
+|---|---|---|---|
+| Pastille « Semaine prochaine » dans la liste par semaine | B | Demande de Hermann ci-dessus | Registre D-692 (*Liste par semaine*) annoté. |
+
+Patch `doc-d633-calendrier-prog21-20261213.patch` régénéré sur la nouvelle tête de la branche de documentation, `6bacc88f8`. Son nouveau commit (D-692, nom de phase dans l'en-tête du tableau) modifiait la ligne voisine du *Tableau par phase*. Conflit résolu en gardant le texte de la branche pour le tableau et nos annotations pour la liste. Patch vérifié par `git apply --cached --check` sur un index temporaire. **Préparé, non appliqué.**

@@ -45,6 +45,12 @@ export type DescriptiveWeek = {
   readonly last: LocalDate;
   readonly phaseId: string | null;
   readonly current: boolean;
+  /**
+   * Repère « Semaine prochaine » (Hermann, 13/12/2026 : « Mettre une pastille "Semaine prochaine" dans la vue liste ») : la première
+   * semaine qui commence dans les 7 jours suivant aujourd'hui (avant le début du programme : la première semaine, si elle commence dans
+   * les 7 jours).
+   */
+  readonly next: boolean;
   readonly restDays: readonly LocalDate[];
   /** Séances prévues de la semaine. */
   readonly sessions: number;
@@ -124,11 +130,15 @@ export function buildDescriptivePlan(model: ProgramPlanModel, resolve: SessionVo
       last: range.last,
       phaseId: range.phaseId,
       current: model.today >= range.first && model.today <= range.last,
+      next: false,
       restDays: range.restDays,
       sessions,
       rows: weekRows,
     });
   });
+  const horizon = addDays(model.today, 7);
+  const nextAt = weeks.findIndex((week) => week.first > model.today && week.first <= horizon);
+  if (nextAt >= 0) weeks[nextAt] = { ...weeks[nextAt]!, next: true };
   const phases: DescriptivePhase[] = [];
   for (const week of weeks) {
     const last = phases[phases.length - 1];

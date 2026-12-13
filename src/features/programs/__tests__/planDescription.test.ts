@@ -228,4 +228,13 @@ describe("positionnement à l'ouverture (D-692)", () => {
     const before = buildDescriptivePlan(model({ today: "2026-10-01" }), fromProjections, 7);
     expect(before.weeks.some((week) => week.current)).toBe(false);
   });
+
+  it("pastille « Semaine prochaine » (Hermann, 13/12/2026) : la semaine qui suit la semaine en cours ; avant le début, la première si elle commence dans les 7 jours", () => {
+    const plan = buildDescriptivePlan(model(), fromProjections, 7);
+    expect(plan.weeks.filter((week) => week.next).map((week) => week.index)).toEqual([3]);
+    const soon = buildDescriptivePlan(model({ today: "2026-10-30" }), fromProjections, 7);
+    expect(soon.weeks.filter((week) => week.next).map((week) => week.index)).toEqual([0]);
+    const far = buildDescriptivePlan(model({ today: "2026-10-01" }), fromProjections, 7);
+    expect(far.weeks.some((week) => week.next)).toBe(false);
+  });
 });

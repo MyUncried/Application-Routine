@@ -138,6 +138,7 @@ export const programs: Widen<typeof frPrograms> = {
       weekShort: "W{n}",
       periodShort: "P{n}",
       thisWeek: "This week",
+      nextWeek: "Next week",
       weeksOne: "1 week",
       weeksMany: "{count} weeks",
       periodsOne: "1 period",
