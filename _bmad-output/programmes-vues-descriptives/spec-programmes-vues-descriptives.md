@@ -151,6 +151,12 @@ Tableau (PROG 20f) :
   - *Numéros collés « 12 13 14 »* : les modifications faites après le début créent des versions datées du lendemain (P8) ; un changement de repos intégrés ajoutait un repère de période à chaque date d'effet, alors que ces repos ne déplacent pas le découpage. Corrigé : en repos intégrés, un changement de repos n'ajoute plus de repère (le repos reste comparé en repos insérés). Classe A : règle de la recette du 12/12/2026 « pas de repère de période à chaque version » (commit `56a2672f6`).
   - *Jour isolé au début* (« Tester » : jour 12 vide ; « Rééducation du genou » : petit cadre de la phase le 11, avant un début reporté au 21) : la modification a été faite le jour du début. Le programme est alors considéré comme commencé (`isProgramStarted` : début ≤ aujourd'hui), donc la nouvelle version ne prend effet que le lendemain (P8 : jours passés et aujourd'hui protégés). Le jour du début garde la phase de la version d'origine ; les nouvelles phases commencent le lendemain et sont décalées d'un jour sur les périodes (Mobilité du 13 au 19 pour une période du 12 au 18). **Non corrigé** : règle de calcul du programme, décision de Hermann nécessaire (voir À CLARIFIER).
 
+## Recette n° 5 du 13/12/2026 (demande de Hermann, recopiée)
+
+> Liste Plan : retirer les deux boutons de défilements, cela se fait maintenant par glisser droit gauche de l'écran.
+
+- **R5-1** : la frise au jour (« Plan », comme en recette n° 4) n'a plus de flèches ‹ › ; on la fait défiler par glissement horizontal (défilement continu, arrêt sur un début de semaine). Le calendrier garde ses flèches, car la demande ne le cite pas (à confirmer). Liste et tableau n'en avaient déjà pas.
+
 ## À CLARIFIER
 
 
@@ -209,3 +215,11 @@ Recette n° 4 (13/12/2026) :
 | Jour isolé au début (modification le jour du début) | C | P8, `isProgramStarted` | À CLARIFIER (Q-R4). |
 
 Patch `doc-d692-precisions-20261213.patch` régénéré (recettes n° 1 à 4), vérifié par `git apply --cached --check` sur `8cd563379`. **Préparé, non appliqué.**
+
+Recette n° 5 (13/12/2026) :
+
+| Comportement touché | Classe | Source | Documents |
+|---|---|---|---|
+| Frise au jour sans flèches ; calendrier avec flèches | B | Demande de Hermann ci-dessus | Registre (ligne de titre du plan), contrats d'écran (ligne de titre, navigation) : formulations annotées comme remplacées. |
+
+Patch `doc-d692-precisions-20261213.patch` régénéré (recettes n° 1 à 5), vérifié par `git apply --cached --check` sur `8cd563379`. **Préparé, non appliqué.**

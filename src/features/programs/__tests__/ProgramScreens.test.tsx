@@ -1265,18 +1265,19 @@ describe("Lot 4 — plan du programme (D-633, D-672)", () => {
   const view = (option: "DAY" | "LIST" | "TABLE" | "MONTH") => screen.getByTestId(`program-plan-view-${option}`);
   const title = () => screen.getByTestId("program-plan-title").props.children as string;
 
-  it("vue par défaut : frise au jour jusqu'à 6 semaines (programme à venir) ; titre de la période ; flèches grisées aux bornes", async () => {
+  it("vue par défaut : frise au jour jusqu'à 6 semaines (programme à venir) ; titre de la période ; sans flèches", async () => {
     const program = await createProgram({ startDate: "2030-09-15", endDate: "2030-10-26" });
     render(withService(<ProgramSheetScreen params={{ programId: program.id }} />));
     await flush();
     expect(view("DAY").props.accessibilityState).toEqual({ selected: true });
     expect(screen.getByTestId("program-plan-day")).toBeTruthy();
     expect(title()).toBe("15 sept. – 26 oct.");
-    expect(screen.getByTestId("program-plan-previous").props.accessibilityState).toEqual({ disabled: true });
-    expect(screen.getByTestId("program-plan-next").props.accessibilityState).toEqual({ disabled: true });
+    // Hermann, 13/12/2026 : défilement par glisser, sans flèches. [Flèches grisées aux bornes — remplacé.]
+    expect(screen.queryByTestId("program-plan-previous")).toBeNull();
+    expect(screen.queryByTestId("program-plan-next")).toBeNull();
   });
 
-  it("au-delà de 6 semaines : liste (D-692) ; frise au jour : pas d'une semaine par glissement ou flèche, arrêt à la fin", async () => {
+  it("au-delà de 6 semaines : liste (D-692) ; frise au jour : pas d'une semaine par glissement, arrêt à la fin", async () => {
     const program = await createProgram({ startDate: "2030-09-15", endDate: "2030-12-14" });
     const first = render(withService(<ProgramSheetScreen params={{ programId: program.id }} />));
     await flush();
@@ -1303,15 +1304,12 @@ describe("Lot 4 — plan du programme (D-633, D-672)", () => {
     // Geste lent, sans élan : arrêt à la fin du glisser.
     fireEvent(scroll, "scrollEndDrag", { nativeEvent: { contentOffset: { x: 2 * week, y: 0 }, velocity: { x: 0, y: 0 } } });
     expect(title()).toBe("29 sept. – 9 nov.");
-    fireEvent.press(screen.getByTestId("program-plan-previous"));
-    expect(title()).toBe("22 sept. – 2 nov.");
-    fireEvent.press(screen.getByTestId("program-plan-next"));
-    expect(title()).toBe("29 sept. – 9 nov.");
-    for (let index = 0; index < 10; index += 1) fireEvent.press(screen.getByTestId("program-plan-next"));
+    // Dernière plage : la frise s'arrête à la fin du programme.
+    fireEvent(scroll, "momentumScrollEnd", { nativeEvent: { contentOffset: { x: 7 * week, y: 0 } } });
     expect(title()).toBe("3 nov. – 14 déc.");
-    expect(screen.getByTestId("program-plan-next").props.accessibilityState).toEqual({ disabled: true });
-    fireEvent.press(screen.getByTestId("program-plan-previous"));
+    fireEvent(scroll, "momentumScrollEnd", { nativeEvent: { contentOffset: { x: 6 * week, y: 0 } } });
     expect(title()).toBe("27 oct. – 7 déc.");
+    expect(screen.queryByTestId("program-plan-next")).toBeNull();
   });
 
   it("vue choisie mémorisée aussitôt pour ce programme, hors brouillon : « Enregistrer » reste grisé ; retrouvée à la réouverture", async () => {

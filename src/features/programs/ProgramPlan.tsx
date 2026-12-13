@@ -31,7 +31,8 @@ import { isDescriptiveView, monthWeeks, windowLast, type DurationNature, type Pl
  *   D-692 (essai) : liste par semaine et tableau par phase, `ProgramPlanDescriptive.tsx`, sans flèches, titre = période du programme.]
  * - Calendrier (un mois) : numéro, bande de phase (nom au jour où elle commence), pastilles ; repos hachuré ; aujourd'hui teinté ;
  *   jour sélectionné sur fond blanc ; carte du jour sous le calendrier.
- * - Glissement horizontal : une semaine (frises) ou un mois (calendrier). Aucun pincement.
+ * - Glissement horizontal : une semaine (frises) ou un mois (calendrier). Aucun pincement. Flèches : calendrier seulement [frise au
+ *   jour aussi — remplacé le 13/12/2026, défilement par glisser].
  */
 
 const t = strings.programs.plan;
@@ -300,7 +301,9 @@ export function ProgramPlan(props: ProgramPlanProps) {
         <Text style={styles.title} numberOfLines={1} testID="program-plan-title">
           {window.view === "LIST" ? t.descriptive.titleList : window.view === "TABLE" ? t.descriptive.titleTable : planTitle(shown, model.end, model.today)}
         </Text>
-        {isDescriptiveView(window.view) ? null : (
+        {/* Frise au jour (Hermann, 13/12/2026 : « retirer les deux boutons de défilements, cela se fait maintenant par glisser droit
+            gauche de l'écran ») : sans flèches, comme la liste et le tableau ; le calendrier les garde. */}
+        {window.view !== "MONTH" ? null : (
           <View style={styles.arrows}>
             <Arrow direction={-1} enabled={props.canPrevious} onPress={() => shift(-1)} />
             <Arrow direction={1} enabled={props.canNext} onPress={() => shift(1)} />
