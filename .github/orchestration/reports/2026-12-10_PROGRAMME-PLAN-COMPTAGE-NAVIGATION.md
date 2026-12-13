@@ -102,3 +102,4 @@ Communiqués dans le compte rendu de livraison.
 - Figma : PROG 20c (première ébauche), 20d (liste par semaine, exercices), 20e (différentiel, écarté), 20f (tableau par phase), insérés après PROG 20 et 20b.
 - Décision de Hermann : développer 20d et 20f pour essai, à la place de la frise à la semaine. Registre D-692, annotations D-672 ; CE-PROG-02-C. Classe B. Aucun test applicable.
 - Décision du 13/12/2026 (Hermann) : modification en cours de programme, structure immédiate et séances du jour protégées. Registre D-693 ; calendrier du programme (Prospectif, P8). Classe B. Aucun test applicable.
+- Précision du 13/12/2026 (Hermann) : calendrier du programme, numéros plus petits, pastilles dans la bande de phase, nom de phase en petites capitales dans l'espace libre. PROG 21 ; D-633 (calendrier).
