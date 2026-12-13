@@ -978,6 +978,8 @@ export function ProgramSheetScreen({ params }: { readonly params: Params }) {
   const phaseNames = new Map(phaseItems.map((phase) => [phase.id, phase.name]));
   // Liste et tableau (D-692, essai) : volumes prévus séance par séance — composition de la séance aujourd'hui ; palier du jour au lot 5.
   const descriptiveShown = planModel !== null && effectiveWindow !== null && isDescriptiveView(effectiveWindow.view);
+  // Calendrier (Hermann, 13/12/2026 : « retirer la liste des routines sous la liste des séances ») : pas de routines sous la carte du jour.
+  const calendarShown = planModel !== null && effectiveWindow !== null && effectiveWindow.view === "MONTH";
   const descriptivePlan =
     descriptiveShown
       ? buildDescriptivePlan(planModel, (mark) => (mark.sessionId === null ? [] : (projections.get(mark.sessionId)?.exerciseVolumes ?? [])), current.periodDays)
@@ -1257,7 +1259,7 @@ export function ProgramSheetScreen({ params }: { readonly params: Params }) {
               programme (lot 4) les remplacera par ses barres. */}
           {/* Recette du 12/12/2026 (Hermann : « Retire le texte "ajouter une routine..." … que je n'ai jamais demandé ») : aucune
               invitation sous le plan vide. [« Ajoute une routine ou planifie une séance avec + » — remplacé.] */}
-          {listed.length === 0 || descriptiveShown ? null : (
+          {listed.length === 0 || descriptiveShown || calendarShown ? null : (
             <View style={[styles.card, styles.routines]} testID="program-plannings">
               {listed.map((routine) => {
                 const frame = routineProgramFrame(routine, draft);

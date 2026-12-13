@@ -164,6 +164,12 @@ const withService = (children: React.ReactNode) => (
   </TestSafeAreaProvider>
 );
 
+/** Calendrier (Hermann, 13/12/2026) : plus de liste des routines sous la carte du jour ; elle reste sous la frise au jour. */
+function showRoutineList(): void {
+  const day = screen.queryByTestId("program-plan-view-DAY");
+  if (day !== null) fireEvent.press(day);
+}
+
 describe("CE-PROG-01 — catalogue des programmes", () => {
   it("état vide : « Actifs 0 · Terminés 0 », contrôles visibles, texte d'état vide", async () => {
     render(withService(<CatalogueHarness />));
@@ -336,6 +342,7 @@ describe("CE-PROG-02-C — créer ou configurer un programme (lot 3)", () => {
     expect(screen.getByText("1er août 2030")).toBeTruthy();
     expect(screen.getByText("61 jours")).toBeTruthy();
     expect(screen.getByText("30 sept. 2030")).toBeTruthy();
+    showRoutineList();
     expect(screen.getByText("25 créneaux, jusqu’au 29 août")).toBeTruthy();
     expect(saveButton().props.accessibilityState).toMatchObject({ disabled: true });
     fireEvent(screen.getByTestId(`program-routine-${created.routine.id}-swipe-card`), "accessibilityAction", { nativeEvent: { actionName: "detach" } });
@@ -364,6 +371,7 @@ describe("CE-PROG-02-C — créer ou configurer un programme (lot 3)", () => {
     const view = render(withService(<ProgramSheetScreen params={{ programId: program.id }} />));
     await flush();
     await runFocus();
+    showRoutineList();
     fireEvent(screen.getByTestId(`program-routine-${kept.routine.id}-swipe-card`), "accessibilityAction", { nativeEvent: { actionName: "detach" } });
     openMenu();
     fireEvent.press(screen.getByTestId("program-plan"));
@@ -394,6 +402,7 @@ describe("CE-PROG-02-C — créer ou configurer un programme (lot 3)", () => {
     render(withService(<ProgramSheetScreen params={{ programId: program.id }} />));
     await flush();
     await runFocus();
+    showRoutineList();
     openMenu();
     fireEvent.press(screen.getByTestId("program-attach"));
     expect(mockPush).toHaveBeenCalledWith("/program-attach");
@@ -407,8 +416,8 @@ describe("CE-PROG-02-C — créer ou configurer un programme (lot 3)", () => {
       ]),
     );
     await flush();
-    expect(screen.getByText("Hanche")).toBeTruthy();
-    expect(screen.getByText("Dos")).toBeTruthy();
+    expect(within(screen.getByTestId("program-plannings")).getByText("Hanche")).toBeTruthy();
+    expect(within(screen.getByTestId("program-plannings")).getByText("Dos")).toBeTruthy();
     expect((await planning.getRoutine(first.routine.id))?.programId).toBeUndefined();
     fireEvent.press(saveButton());
     await flush();
@@ -486,6 +495,7 @@ describe("CE-PROG-02-C — créer ou configurer un programme (lot 3)", () => {
     const view = render(withService(<ProgramSheetScreen params={{ programId: program.id }} />));
     await flush();
     await runFocus();
+    showRoutineList();
     fireEvent.press(screen.getByTestId(`program-routine-${own.routine.id}-swipe-card`));
     expect(mockPush).toHaveBeenCalledWith({ pathname: "/planning", params: { routineId: own.routine.id } });
     openMenu();
@@ -499,7 +509,7 @@ describe("CE-PROG-02-C — créer ou configurer un programme (lot 3)", () => {
     const edited = await planning.updateRoutine(free.routine.id, routineDraft({ name: "Hanche droite" }));
     if (edited.status !== "SAVED") throw new Error(edited.status);
     await runFocus();
-    expect(screen.getByText("Hanche droite")).toBeTruthy();
+    expect(within(screen.getByTestId("program-plannings")).getByText("Hanche droite")).toBeTruthy();
     fireEvent.press(screen.getByLabelText("Fermer sans enregistrer"));
     view.unmount();
     await flush();
@@ -517,6 +527,7 @@ describe("Lot 3 — période du programme (D-633, D-673)", () => {
     render(withService(<ProgramSheetScreen params={{ programId: program.id }} />));
     await flush();
     await runFocus();
+    showRoutineList();
     const cards = screen.UNSAFE_getAllByType(JournalRoutineCard);
     expect(cards).toHaveLength(1);
     expect(cards[0]!.props.compact).toBe(true);
@@ -533,6 +544,7 @@ describe("Lot 3 — période du programme (D-633, D-673)", () => {
     render(withService(<ProgramSheetScreen params={{ programId: program.id }} />));
     await flush();
     await runFocus();
+    showRoutineList();
     const id = `program-routine-${created.routine.id}`;
     expect(screen.getByTestId(`${id}-date`).props.children).toBe("10 août");
     expect(screen.getByTestId(`${id}-slots`).props.children).toBe("11 créneaux, jusqu’au 20 août");
@@ -673,6 +685,7 @@ describe("Lot 3 — période du programme (D-633, D-673)", () => {
     render(withService(<ProgramSheetScreen params={{ programId: program.id }} />));
     await flush();
     await runFocus();
+    showRoutineList();
     expect(screen.getByText("25 créneaux, jusqu’au 29 août")).toBeTruthy();
     fireEvent.press(screen.getByTestId("program-duration"));
     act(() => durationWheel().props.columns[0].onChange(41));
@@ -1473,6 +1486,9 @@ describe("D-692 — vues descriptives du plan : liste par semaine et tableau par
     fireEvent.press(view("DAY"));
     expect(screen.getByTestId("program-phase-card")).toBeTruthy();
     expect(screen.getByTestId("program-plannings")).toBeTruthy();
+    // Calendrier (Hermann, 13/12/2026 : « retirer la liste des routines sous la liste des séances »).
+    fireEvent.press(view("MONTH"));
+    expect(screen.queryByTestId("program-plannings")).toBeNull();
   });
 
   it("figés après le suivi de la douleur (Hermann, 13/12/2026) : frise au jour et calendrier, tout le plan ; liste, ligne de vue et intertitres ; tableau, ligne de vue seule", async () => {
@@ -1507,6 +1523,8 @@ describe("D-692 — vues descriptives du plan : liste par semaine et tableau par
       fireEvent.press(view(option));
       await flush();
       expect(transformOf("program-plan-board")).toHaveLength(1);
+      // Au premier plan : la carte du jour du calendrier défile dessous.
+      expect(StyleSheet.flatten(screen.getByTestId("program-plan-board").props.style).zIndex).toBe(1);
       expect(transformOf("program-plan-title-row")).toBeUndefined();
       // Marge figée sous le plan (« conserver une marge sous le tableau »).
       expect(StyleSheet.flatten(screen.getByTestId("program-plan-shield-bottom").props.style)).toMatchObject({ bottom: -12, height: 12 });

@@ -230,6 +230,12 @@ describe("pastilles : dans la bande, centrées dans leur case, toujours dans leu
     renderMonth(model(THREE, { marks: { "2026-10-07": 1 } }), { selectedDay: "2026-10-07" });
     expect(within(screen.getByTestId("program-plan-day-card")).getByText("Séance 0").props.numberOfLines).toBe(2);
   });
+
+  it("carte du jour : hors du plan figé, elle défile et passe sous le calendrier figé (Hermann, 13/12/2026)", () => {
+    renderMonth(model(THREE, { marks: { "2026-10-07": 1 } }), { selectedDay: "2026-10-07" });
+    expect(screen.getByTestId("program-plan-day-card")).toBeTruthy();
+    expect(within(screen.getByTestId("program-plan-board")).queryByTestId("program-plan-day-card")).toBeNull();
+  });
 });
 describe("semaines, bandes, repos, jours hors programme", () => {
   it("semaines : bandes blanches de 40, espacées de 8, sans filet ; séparations des jours dans la semaine", () => {

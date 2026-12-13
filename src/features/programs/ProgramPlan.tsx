@@ -314,10 +314,11 @@ export function ProgramPlan(props: ProgramPlanProps) {
       </>
     );
   return (
+    <>
     <Animated.View
       testID="program-plan-board"
       onLayout={(event) => setBoardHeight(event.nativeEvent.layout.height)}
-      style={[styles.board, boardFrozen ? { transform: [{ translateY: stickyTranslate(sticky, 0, null) }] } : null]}
+      style={[styles.board, boardFrozen ? [styles.boardFrozen, { transform: [{ translateY: stickyTranslate(sticky, 0, null) }] }] : null]}
     >
       {boardFrozen ? shields : null}
       <Animated.View
@@ -370,8 +371,11 @@ export function ProgramPlan(props: ProgramPlanProps) {
           </View>
         </GestureDetector>
       )}
-      {window.view === "MONTH" && props.selectedDay !== null ? <DayCard model={model} day={props.selectedDay} /> : null}
     </Animated.View>
+    {/* Carte du jour (Hermann, 13/12/2026 : « le cadre sous le calendrier ne doit pas être figé mais dérouler sous le calendrier
+        lorsque celui ci est figé ») : hors du plan figé, elle défile et passe sous le calendrier. [Dans le plan figé — remplacé.] */}
+    {window.view === "MONTH" && props.selectedDay !== null ? <DayCard model={model} day={props.selectedDay} /> : null}
+    </>
   );
 }
 
@@ -966,6 +970,8 @@ const styles = StyleSheet.create({
   titleRow: { flexDirection: "row", alignItems: "center", minHeight: 44, gap: spacing[8], zIndex: 2, backgroundColor: colors.catalogueProgramsBackground },
   // Plan figé (frise au jour, calendrier) : fond de la page, opaque, au-dessus du contenu qui suit.
   board: { backgroundColor: colors.catalogueProgramsBackground },
+  // Plan figé : au premier plan, ce qui défile (carte du jour) passe dessous.
+  boardFrozen: { zIndex: 1 },
   // Fonds ajoutés une fois figé : pleine largeur de l'écran (marges latérales comprises).
   shield: { position: "absolute", left: -layout.screenGutter, right: -layout.screenGutter, backgroundColor: colors.catalogueProgramsBackground },
   title: { flex: 1, fontFamily: "Inter_600SemiBold", fontWeight: "600", fontSize: 15, color: colors.textPrimary },

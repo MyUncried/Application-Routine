@@ -310,6 +310,22 @@ Choix techniques (D) :
 
 Tests : `calendar.prog21.test.tsx` (17 tests). Tests ajoutés ou adaptés : nom par-dessus les pastilles ; suite au lundi pour une phase qui commence un dimanche ; coupure ; pastilles centrées ; séparations dans la bande ; écart de 5 entre deux phases ; carte du jour sur deux lignes.
 
+## Recette n° 13 du 13/12/2026 — calendrier (demande de Hermann, recopiée)
+
+> « Vue calendrier :
+> - le cadre sous le calendrier ne doit pas être figé mais dérouler sous le calendrier lorsque celui ci est figé
+> - retirer la liste des routines sous la liste des séances »
+
+Appliqué :
+
+- **Carte du jour** : elle sort du plan figé [elle était dans le plan figé — remplacé]. Elle défile avec la page et passe sous le calendrier figé, qui est au premier plan (`zIndex` 1 une fois figé). La marge figée de 12 sous le calendrier la masque à son passage.
+- **Vue calendrier** : plus de liste des routines (`program-plannings`) sous la carte du jour. Elle reste sous la frise au jour, comme la carte de la phase sélectionnée ; liste et tableau sont inchangés (sans routines, recette précédente).
+
+Tests :
+- `calendar.prog21.test.tsx` : la carte du jour est hors du plan figé (18 tests).
+- `ProgramScreens.test.tsx` : pas de liste des routines en vue calendrier ; plan figé au premier plan.
+- Les sept tests des lots 2 et 3 qui manipulent la liste des routines d'un programme commencé (ouvert en calendrier) passent d'abord à la frise au jour (`showRoutineList`). Leurs requêtes sont limitées à la liste des routines, car la frise affiche aussi les noms des routines. Leur couverture est inchangée.
+
 ## À CLARIFIER
 
 
@@ -437,3 +453,11 @@ Recette n° 12 (13/12/2026) :
 | Coupure du nom, estimation de sa largeur | D | — | Aucun. |
 
 Patch `doc-d633-calendrier-prog21-20261213.patch` régénéré, vérifié par `git apply --cached --check` sur `7f03991cc`. **Préparé, non appliqué.**
+
+Recette n° 13 (13/12/2026) :
+
+| Comportement touché | Classe | Source | Documents |
+|---|---|---|---|
+| Carte du jour non figée, sous le calendrier figé ; plus de liste des routines en vue calendrier | B | Demande de Hermann ci-dessus | Registre D-633 (puce « Calendrier ») annoté. |
+
+Patch `doc-d633-calendrier-prog21-20261213.patch` régénéré, vérifié par `git apply --cached --check` sur la nouvelle tête de la branche de documentation, `b7895449b` (son seul nouveau commit ne touche pas au calendrier). **Préparé, non appliqué.**
