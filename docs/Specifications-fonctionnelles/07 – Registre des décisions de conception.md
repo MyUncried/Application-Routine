@@ -3836,3 +3836,14 @@ Décision de Hermann du 13/12/2026 : la frise à la semaine apporte peu ; il fau
 
 Remplace : la frise à la semaine (D-633, D-672 navigation). Classe B, essai. Frise au jour et calendrier inchangés.
 
+### D-693 — Modification en cours de programme : structure immédiate, séances du jour protégées
+
+Décision de Hermann du 13/12/2026 (« C'est ok »), sur un constat de la session de développement : une modification enregistrée le jour du début ne prenait effet que le lendemain, laissant un premier jour isolé et des phases décalées d'un jour par rapport aux périodes.
+
+- **Structure** : phases, périodes et repos modifiés s'appliquent immédiatement, quel que soit le jour de la modification, et restent alignés sur les périodes (une phase compte un nombre entier de périodes, D-632). Aucune phase ne démarre en décalage d'un jour.
+- **Séances du jour** : inchangées, faites ou non ; aucune n'est retirée ni ajoutée (P8). Les séances suivent la nouvelle structure à partir du lendemain.
+- **« Terminer la phase »** (M7, P7) : règle inchangée, c'est une action explicite datée.
+- **Programmes existants** : pas de reprise ; la prochaine modification enregistrée les réaligne.
+
+Précise : P8 et la règle « Prospectif » du calendrier du programme, qui portent sur les séances et non sur la structure. Classe B.
+

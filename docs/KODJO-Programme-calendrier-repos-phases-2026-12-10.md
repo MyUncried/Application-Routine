@@ -67,7 +67,7 @@ Aucune règle de ce document ne modifie le comportement livré.
 | Règle | Contenu | Statut |
 |---|---|---|
 | Ancrage | Tout repos, même ajouté en cours de programme, se compte depuis S. | Acté (D-633) |
-| Prospectif | Ajouter, modifier ou supprimer un repos ne change que les jours à partir de demain. Le passé, la journée en cours et les occurrences commencées sont intacts ; les occurrences futures et les rappels sont recalculés. | Prospectif et passé protégé : acté (D-536, D-630) ; « à partir de demain » : proposé (P8) |
+| Prospectif | Ajouter, modifier ou supprimer un repos ne change que les jours à partir de demain. [Précisé le 13/12/2026 par D-693 : la structure (phases, périodes, repos) s'applique immédiatement, alignée sur les périodes ; seules les séances du jour restent inchangées.] Le passé, la journée en cours et les occurrences commencées sont intacts ; les occurrences futures et les rappels sont recalculés. | Prospectif et passé protégé : acté (D-536, D-630) ; « à partir de demain » : proposé (P8) |
 | Échéance ferme | Un réglage qui reporte E (inséré, phase allongée) au-delà d'une échéance ferme est signalé, jamais appliqué silencieusement. | Acté (D-669 A01) |
 | Unités | Semaines vers jours : conversion exacte (× 7). Jours vers semaines : proposé seulement si la valeur est un multiple de 7 ; sinon la valeur reste en jours. Jamais d'arrondi silencieux. | Proposé (P9), conforme à la revue B03 point 6 |
 
@@ -90,7 +90,7 @@ Aucune règle de ce document ne modifie le comportement livré.
 | P5 | Premier ajout : la première phase reçoit la moitié supérieure ; ajout suivant : la nouvelle phase reçoit la moitié inférieure de la précédente, au moins une période. | Règle déterministe pour « au milieu, arrondie » et « prise sur la précédente ». |
 | P6 | Une phase future supprimée rend sa durée à la précédente (ou à la suivante si elle est la première) ; les phases passées et en cours ne se suppriment pas. | Protection de l'historique (D-536). |
 | P7 | En glissant, « Terminer la phase » prend effet ce soir : la phase suivante commence demain. | Les séances du jour gardent leur prescription. |
-| P8 | Une modification de repos s'applique à partir de demain. | Aucune séance du jour n'est retirée ni ajoutée. |
+| P8 | Une modification de repos s'applique à partir de demain. [Précisé le 13/12/2026 par D-693 : la structure (phases, périodes, repos) s'applique immédiatement, alignée sur les périodes ; seules les séances du jour restent inchangées.] | Aucune séance du jour n'est retirée ni ajoutée. |
 | P9 | Passer de jours à semaines n'est proposé que pour un multiple de 7. | Aucun arrondi silencieux. |
 
 ## 8. Scénarios de recette couverts
