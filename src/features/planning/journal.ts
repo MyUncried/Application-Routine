@@ -1,6 +1,9 @@
 import { normalizeSearchText } from "@/domain/activities/movementSuggestion";
-import { isRoutineActiveAt, periodOccurrences, type IsOccurrenceStarted } from "@/domain/planning/occurrences";
+import { groupOccurrenceExecutions, occurrenceExecutionKey, occurrenceExecutionStatus, type OccurrenceExecution } from "@/domain/planning/occurrenceExecutions";
+import { isRoutineActiveAt, periodOccurrences, routineOccurrences, type IsOccurrenceStarted } from "@/domain/planning/occurrences";
 import { endDateForCount, generatedRoutineName, routineDisplayName, occurrenceInstant, parseLocalDate, type LocalDate, type Routine } from "@/domain/planning/Routine";
+import type { Program } from "@/domain/programs/Program";
+import { PHASE_TEXT_DARK, phaseColor, phaseTextColor } from "@/domain/programs/phaseThemes";
 import { fillTemplate } from "@/features/activities/movementChoicePresentation";
 import { duringLabel, formatRecurrence } from "@/features/planning/planningSummary";
 import { matchesSessionFilters, type SessionCatalogueFilters } from "@/features/sessions/sessionCatalogueFilters";
@@ -41,14 +44,14 @@ export function journalCounts(routines: readonly Routine[], isActive: (routine: 
   return { active, finished: routines.length - active };
 }
 
-/** Horodatage de tri : modification, sinon création (DSF § 4 : « date de création / modification »). */
-function sortKey(routine: Routine): string {
-  return routine.updatedAt > routine.createdAt ? routine.updatedAt : routine.createdAt;
-}
-
-/** Tri par défaut : la plus récemment créée ou modifiée en haut. */
+/**
+ * D-695 (Hermann, 13/12/2026) : « Tri par défaut : date de début, la plus récente en haut. » [DSF § 4 : date de création /
+ * modification, la plus récente en haut — remplacé.] À date de début égale : la plus récemment créée d'abord. [Départage :
+ * interprétation technique, à confirmer.]
+ */
 export function sortJournal(routines: readonly Routine[]): Routine[] {
-  return [...routines].sort((a, b) => (sortKey(a) === sortKey(b) ? 0 : sortKey(a) < sortKey(b) ? 1 : -1));
+  const newestFirst = (a: string, b: string) => (a === b ? 0 : a < b ? 1 : -1);
+  return [...routines].sort((a, b) => newestFirst(a.startDate, b.startDate) || newestFirst(a.createdAt, b.createdAt));
 }
 
 /** Date de création (cadre de la carte) : « 12 nov. » et « 2026 ». */
@@ -63,6 +66,104 @@ function shortDate(day: LocalDate, today: LocalDate): string {
   const date = parseLocalDate(day);
   if (day.slice(0, 4) === today.slice(0, 4)) return shortDayMonth(date);
   return fillTemplate(t.dates.dayMonthYear, { day: String(date.getDate()), month: t.monthsShort[date.getMonth()]!, year: String(date.getFullYear()) });
+}
+
+/**
+ * D-695 (Hermann, 13/12/2026) : colonne gauche de la carte — « la date de début et, dessous, « au » + la date de fin. L'année
+ * n'apparaît que si elle diffère de l'année en cours. « sans fin » si la routine n'a pas de date de fin. La date de création ne
+ * s'affiche plus. » [Date de création et année (`creationDateParts`) — remplacé dans le Journal.]
+ * [Interprétations techniques, à confirmer : toute routine du modèle est bornée (« jusqu'au » ou « pendant N ») ; sa fin est la
+ * dernière date qu'elle peut produire (`routineLastDate`) ; un créneau unique (sans répétition) finit le jour de son début
+ * (« au 15 déc. ») ; « sans fin » n'est rendu que pour une répétition sans borne lisible, qui n'existe pas aujourd'hui.]
+ */
+export function journalDateColumn(routine: Routine, today: LocalDate): { readonly start: string; readonly end: string } {
+  const start = shortDate(routine.startDate, today);
+  const repetition = routine.repetition;
+  const bounded = repetition === null || repetition.end.kind === "UNTIL" || Number.isFinite(repetition.end.count);
+  if (!bounded) return { start, end: t.journal.endless };
+  return { start, end: fillTemplate(t.journal.endOn, { date: shortDate(routineLastDate(routine), today) }) };
+}
+
+/**
+ * D-695 (Hermann, 13/12/2026) : répétition, à droite de la ligne 2 — « Tous les jours », « Tous les N j », « N×/sem. »,
+ * « N×/mois ». Interprétations techniques, à confirmer :
+ * - unité Jour, tous les jours : « Tous les jours » ; tous les N jours : « Tous les N j » ;
+ * - unité Semaine, chaque semaine : « k×/sem. » (k jours retenus), « Tous les jours » quand les 7 jours le sont ;
+ * - unité Semaine, toutes les N semaines (N > 1) : « k×/N sem. » ;
+ * - créneau unique (sans répétition) : « Une seule fois » (libellé existant du Journal) ;
+ * - « N×/mois » : aucune source — l'unité Mois est retirée du modèle (D-526) ; jamais rendu.
+ */
+export function journalRepetitionLabel(routine: Routine): string {
+  const repetition = routine.repetition;
+  if (repetition === null) return t.journal.once;
+  if (repetition.unit === "DAY") {
+    return repetition.every <= 1 ? t.journal.repeatDaily : fillTemplate(t.journal.repeatEveryDays, { count: String(repetition.every) });
+  }
+  const count = new Set(repetition.weekdays).size;
+  if (repetition.every <= 1) return count >= 7 ? t.journal.repeatDaily : fillTemplate(t.journal.repeatPerWeek, { count: String(count) });
+  return fillTemplate(t.journal.repeatPerWeeks, { count: String(count), weeks: String(repetition.every) });
+}
+
+/**
+ * D-695 (Hermann, 13/12/2026) : barre d'avancement — « Part remplie = créneaux complétés / créneaux planifiés de la routine. Les
+ * partiels, arrêtés, supprimés et expirés ne comptent pas » ; vide tant qu'aucun créneau n'est complété.
+ * - planifiés : créneaux de la routine, passés et à venir (`routineOccurrences`), traces de créneaux supprimés exclues ;
+ * - complétés : créneaux au statut « Complétée » (`occurrenceExecutionStatus` : chaque séance jouée menée à son terme, la
+ *   dernière Exécution de chaque rang faisant foi).
+ * [Interprétations techniques, à confirmer : un créneau supprimé ne compte ni au numérateur ni au dénominateur ; un créneau
+ * partiel, arrêté ou expiré reste au dénominateur.]
+ */
+export function routineProgress(
+  routine: Routine,
+  executions: readonly OccurrenceExecution[],
+  isStarted?: IsOccurrenceStarted,
+): { readonly completed: number; readonly planned: number; readonly ratio: number } {
+  const occurrences = routineOccurrences(routine, isStarted);
+  const groups = groupOccurrenceExecutions(executions.filter((execution) => execution.routineId === routine.id));
+  const completed = occurrences.filter(
+    (occurrence) => occurrenceExecutionStatus(occurrence.contents.length, groups.get(occurrenceExecutionKey(routine.id, occurrence.key)) ?? []) === "COMPLETED",
+  ).length;
+  const planned = occurrences.length;
+  return { completed, planned, ratio: planned === 0 ? 0 : Math.min(1, completed / planned) };
+}
+
+/**
+ * D-695 (Hermann, 13/12/2026) : ligne 3 — « la liste des exercices dans l'ordre (de toutes les séances pour un parcours) » :
+ * noms des mouvements de chaque séance (`movementNames`), dans l'ordre des séances de la routine. [Interprétation technique, à
+ * confirmer : un exercice déjà cité par une séance précédente du parcours n'est pas répété.] [Zones corporelles (ligne 2) et
+ * « N créneaux, du … au … » (ligne 3, `journalSlotsLine`) — retirées de la carte.]
+ */
+/** D-695 : pastille grise d'une routine non rattachée (« Sans programme ») — gris des cadres de l'Agenda (`agendaDeletedFrame`). */
+export const JOURNAL_NO_PROGRAM_COLOR = "#F0F0F5";
+
+/**
+ * D-695 (Hermann, 13/12/2026) : ligne 2 — « le nom du programme dans une pastille de la couleur 1 du thème du programme (D-694).
+ * Pour une routine non rattachée : « Sans programme » dans une pastille grise. » Texte foncé ou blanc selon le contraste
+ * (`phaseTextColor`, D-694). [Interprétation technique, à confirmer : un programme rattaché introuvable (supprimé) est traité
+ * comme « Sans programme ».]
+ */
+export function journalProgramPill(
+  routine: Pick<Routine, "programId">,
+  programs: ReadonlyMap<string, Pick<Program, "name" | "phaseTheme">>,
+): { readonly label: string; readonly color: string; readonly textColor: string; readonly attached: boolean } {
+  const program = routine.programId === undefined || routine.programId === null ? undefined : programs.get(routine.programId);
+  if (program === undefined) return { label: t.plan.noProgram, color: JOURNAL_NO_PROGRAM_COLOR, textColor: PHASE_TEXT_DARK, attached: false };
+  const color = phaseColor(program.phaseTheme, 0);
+  return { label: program.name, color, textColor: phaseTextColor(color), attached: true };
+}
+
+export function journalExerciseNames(sessions: readonly Pick<SessionCatalogueProjection, "movementNames">[]): string[] {
+  const names: string[] = [];
+  const seen = new Set<string>();
+  for (const session of sessions) {
+    for (const name of session.movementNames) {
+      const key = normalizeSearchText(name);
+      if (key === "" || seen.has(key)) continue;
+      seen.add(key);
+      names.push(name);
+    }
+  }
+  return names;
 }
 
 /** Occurrences à venir (instant ≥ `now`) de la routine, retraits exclus. */

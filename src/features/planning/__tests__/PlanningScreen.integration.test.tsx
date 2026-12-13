@@ -259,9 +259,9 @@ describe("Planifier (CE-UI-12)", () => {
   });
 
   // D-553 (21/11/2026) : nom généré « Bravo + Alpha » ; nom vidé bloquant (« Nom obligatoire ») ; nom saisi = personnalisé.
-  // D-563 nom (Hermann, 23/11/2026) : nom saisi déjà pris par une routine active (sans casse, accents ni espaces de bord) →
-  // « Ce nom est déjà utilisé », rien n'est enregistré. [D-553 : doublon autorisé — remplacé pour les routines actives.]
-  it("parcours : nom généré, nom vidé bloquant, nom saisi déjà pris refusé, nom saisi personnalisé (D-553, D-563)", async () => {
+  // D-695 (Hermann, 13/12/2026) : homonymes autorisés — un nom porté par une autre routine n'est ni signalé ni bloquant. [D-563
+  // nom (23/11/2026) : « Ce nom est déjà utilisé », rien n'est enregistré — remplacé.]
+  it("parcours : nom généré, nom vidé bloquant, homonyme accepté, nom saisi personnalisé (D-553, D-695)", async () => {
     const a = await sessions.createStructured(input("Alpha"));
     const b = await sessions.createStructured(input("Bravo"));
     const existing = await planning.createRoutine({ name: "Matin", startDate: START, time: "07:00", repetition: null, entries: [{ id: "x", sessionId: a.id, frequency: EVERY_TIME }] });
@@ -275,17 +275,13 @@ describe("Planifier (CE-UI-12)", () => {
     fireEvent.changeText(screen.getByTestId("planning-name"), "");
     expect(screen.getByTestId("planning-name-error").props.children).toBe("Nom obligatoire");
     expect(validateEnabled()).toBe(false);
-    fireEvent.changeText(screen.getByTestId("planning-name"), "  MÂTIN ");
-    expect(screen.getByTestId("planning-name-error").props.children).toBe("Ce nom est déjà utilisé");
-    expect(validateEnabled()).toBe(false);
-    expect(screen.getByTestId("planning-name").props.value).toBe("  MÂTIN ");
-    fireEvent.changeText(screen.getByTestId("planning-name"), "MATIN SOIR");
+    fireEvent.changeText(screen.getByTestId("planning-name"), "Matin");
     expect(screen.queryByTestId("planning-name-error")).toBeNull();
     expect(validateEnabled()).toBe(true);
     await save();
     const routines = await planning.listRoutines();
     expect(routines).toHaveLength(2);
-    expect(routines[1]).toMatchObject({ name: "MATIN SOIR" });
+    expect(routines[1]).toMatchObject({ name: "Matin" });
     expect(routines[1]?.nameGenerated).toBeUndefined();
     // D-519 : ordre des lignes = ordre de sélection.
     expect(routines[1]?.entries.map((entry) => entry.sessionId)).toEqual([b.id, a.id]);
@@ -301,38 +297,36 @@ describe("Planifier (CE-UI-12)", () => {
     expect(created).toMatchObject({ name: "Alpha + Bravo", nameGenerated: true });
   });
 
-  // D-563 nom (Hermann, 23/11/2026) : nom par défaut déjà pris par une routine active → premier nom libre, modifiable, enregistré
-  // comme nom personnalisé ; une routine terminée n'entre pas dans le contrôle.
-  it("création : nom par défaut pris par une active → premier nom libre « Alpha (3) » ; terminée ignorée (D-563)", async () => {
+  // D-695 (Hermann, 13/12/2026) : « aucun suffixe ni index » — le nom par défaut reste celui de la séance, même porté par une
+  // autre routine, et reste généré. [D-563 nom : premier nom libre « Alpha (3) » — remplacé.]
+  it("création : nom par défaut déjà porté par une routine active → gardé tel quel, généré (D-695)", async () => {
     const a = await sessions.createStructured(input("Alpha"));
-    for (const name of ["Alpha", "ALPHA (2)"]) {
-      const result = await planning.createRoutine({ name, startDate: START, time: "07:00", repetition: null, entries: [{ id: `x-${name}`, sessionId: a.id, frequency: EVERY_TIME }] });
-      expect(result.status).toBe("SAVED");
-    }
-    const ended = await planning.createRoutine({ name: "Alpha (3)", startDate: "2029-06-04", time: "07:00", repetition: null, entries: [{ id: "x-old", sessionId: a.id, frequency: EVERY_TIME }] });
-    expect(ended.status).toBe("SAVED");
+    const first = await planning.createRoutine({ name: "Alpha", startDate: START, time: "07:00", repetition: null, entries: [{ id: "x-alpha", sessionId: a.id, frequency: EVERY_TIME }] });
+    expect(first.status).toBe("SAVED");
     await renderPlanning({ sessionId: a.id, date: START });
-    expect(screen.getByTestId("planning-name").props.value).toBe("Alpha (3)");
+    expect(screen.getByTestId("planning-name").props.value).toBe("Alpha");
     expect(screen.queryByTestId("planning-name-error")).toBeNull();
     expect(validateEnabled()).toBe(true);
     await save();
     const routines = await planning.listRoutines();
-    expect(routines).toHaveLength(4);
-    expect(routines[3]).toMatchObject({ name: "Alpha (3)" });
-    expect(routines[3]?.nameGenerated).toBeUndefined();
+    expect(routines.map((routine) => routine.name)).toEqual(["Alpha", "Alpha"]);
+    expect(routines[1]?.nameGenerated).toBe(true);
   });
 
-  it("duplication d'une routine active : la copie propose le premier nom libre (D-563)", async () => {
+  // D-695 : « Retire le « (2) » ajouté aux routines dupliquées. » [D-563 nom : la copie proposait « Alpha (2) » — remplacé.]
+  it("duplication d'une routine active : la copie garde le nom, sans « (2) » (D-695)", async () => {
     const a = await sessions.createStructured(input("Alpha"));
     const source = await planning.createRoutine({ name: "Alpha", nameGenerated: true, startDate: START, time: "07:00", repetition: null, entries: [{ id: "x", sessionId: a.id, frequency: EVERY_TIME }] });
     if (source.status !== "SAVED") throw new Error(source.status);
     await renderPlanning({ duplicateOf: source.routine.id });
-    expect(screen.getByTestId("planning-name").props.value).toBe("Alpha (2)");
+    expect(screen.getByTestId("planning-name").props.value).toBe("Alpha");
     await save();
-    expect((await planning.listRoutines()).map((routine) => routine.name)).toEqual(["Alpha", "Alpha (2)"]);
+    expect((await planning.listRoutines()).map((routine) => routine.name)).toEqual(["Alpha", "Alpha"]);
   });
 
-  it("réactivation depuis le Journal : nom pris par une active → l'écran reste ouvert, premier nom libre et message ; rien n'est enregistré (D-563)", async () => {
+  // D-695 : une routine réactivée garde son nom, même porté par une routine active. [D-563 nom : écran ouvert, « Matin (2) » et
+  // « Ce nom est déjà utilisé » — remplacé.]
+  it("réactivation depuis le Journal : homonyme d'une active → enregistrée sous son nom (D-695)", async () => {
     const a = await sessions.createStructured(input("Alpha"));
     const old = await planning.createRoutine({
       name: "Matin",
@@ -348,31 +342,23 @@ describe("Planifier (CE-UI-12)", () => {
     fireEvent.press(screen.getByTestId("planning-end-count"));
     turnWheel("planning-end-count-wheel", 20);
     fireEvent.press(screen.getByTestId("planning-end-count-popover-scrim", { includeHiddenElements: true }));
-    fireEvent.press(screen.getByTestId("screen-header-validate"));
-    await flush();
-    expect(screen.queryByTestId("planning-modify-confirm")).toBeNull();
-    expect(mockBack).not.toHaveBeenCalled();
-    expect(screen.getByTestId("planning-name").props.value).toBe("Matin (2)");
-    expect(screen.getByTestId("planning-name-error").props.children).toBe("Ce nom est déjà utilisé");
-    expect(await planning.getRoutine(old.routine.id)).toMatchObject({ name: "Matin", repetition: { end: { kind: "FOR", count: 2 } } });
     await save();
-    expect(await planning.getRoutine(old.routine.id)).toMatchObject({ name: "Matin (2)", repetition: { end: { kind: "FOR", count: 20 } } });
+    expect(screen.queryByTestId("planning-name-error")).toBeNull();
+    expect(await planning.getRoutine(old.routine.id)).toMatchObject({ name: "Matin", repetition: { end: { kind: "FOR", count: 20 } } });
     expect(mockBack).toHaveBeenCalled();
   });
 
-  // D-563 nom (Hermann, 23/11/2026, réponse 3 : « Non, pendant la saisie ») : en modification d'une routine active, le nom saisi
-  // déjà pris est signalé pendant la saisie et bloque la coche ; son propre nom reste libre.
-  it("modification d'une routine active : nom saisi déjà pris signalé pendant la saisie, coche désactivée (D-563)", async () => {
+  // D-695 : en modification, le nom d'une autre routine active n'est ni signalé ni bloquant. [D-563 nom (réponse 3 : « pendant la
+  // saisie ») : signalé, coche désactivée — remplacé.]
+  it("modification d'une routine active : nom d'une autre routine saisi, coche disponible (D-695)", async () => {
     const a = await sessions.createStructured(input("Alpha"));
     const edited = await planning.createRoutine({ name: "Soir", startDate: START, time: "19:00", repetition: null, entries: [{ id: "x-soir", sessionId: a.id, frequency: EVERY_TIME }] });
     if (edited.status !== "SAVED") throw new Error(edited.status);
     expect((await planning.createRoutine({ name: "Matin", startDate: START, time: "07:00", repetition: null, entries: [{ id: "x", sessionId: a.id, frequency: EVERY_TIME }] })).status).toBe("SAVED");
     await renderPlanning({ routineId: edited.routine.id });
-    fireEvent.changeText(screen.getByTestId("planning-name"), " MATIN ");
-    expect(screen.getByTestId("planning-name-error").props.children).toBe("Ce nom est déjà utilisé");
-    expect(screen.getByTestId("screen-header-validate").props.accessibilityState).toMatchObject({ disabled: true });
-    fireEvent.changeText(screen.getByTestId("planning-name"), "soir");
+    fireEvent.changeText(screen.getByTestId("planning-name"), "Matin");
     expect(screen.queryByTestId("planning-name-error")).toBeNull();
+    expect(validateEnabled()).toBe(true);
   });
 
   it("une seule séance cochée dans la sélection : son nom est copié (RM-258)", async () => {

@@ -606,3 +606,45 @@ Demande de Hermann du 13/12/2026, recopiée textuellement :
 | Thème par programme, attribution par rang, texte au meilleur contraste, choix dans la carte de période, rendu des quatre vues, frise de la carte du catalogue | B | D-694, demande de Hermann ci-dessus | Déjà écrits sur `docs/programmes-paliers-reconciliation-20261210` (`6bacc88f8` : registre D-694, contrats CE-PROG-02-C et catalogue), selon Hermann. Aucun patch préparé. |
 | Thème par défaut Doux | B | Demande de Hermann ci-dessus (« Valeur par défaut : Doux ») | Le registre D-694 (`6bacc88f8`) porte encore « À venir : thème par défaut (Doux proposé) » et « en conception ; aucun développement avant arrêt des thèmes ». Écart signalé à Hermann ; non corrigé (sources déclarées à jour). |
 | Migration 057, `ProgramSummary.phases`, carte sans hauteur fixe | D | — | Aucun. |
+
+## Recette n° 31 du cahier (13/12/2026) — carte de routine (D-695), copie d'un programme (D-696), Terminer un programme
+
+Demande de Hermann, commentaire KO du point 31 (`d694-carte-geste`) du cahier « Recette Programmes lot 2 », résumée ; texte intégral dans le cahier. Sources : registre D-695 et D-696, contrat d'écran du catalogue (fenêtre de fin), branche `docs/programmes-paliers-reconciliation-20261210` (jusqu'à `eb45e2c5a`). Figma : « Carte routine » 14706:26801, PROG 7d 14724:26587, PROG 7c 12872:610.
+
+Correction de Hermann, recopiée (même jour) :
+
+> 3. Terminer un programme (PROG 7b, PROG 7c)
+> - Action glissée de la carte du catalogue : « Terminer » au lieu de « Supprimer », comme pour les routines.
+> - Fenêtre : titre « Terminer ce programme ? », sur une ligne, centré sur la ligne de la croix de fermeture en haut à gauche. Plus de bouton « Annuler » (la croix le remplace) ni de message.
+> - Boutons « Avec ses routines » (rouge) et « En gardant ses routines » (violet clair, affiché seulement si des routines ont des créneaux à venir). Les effets sont inchangés (D-547, D-574, D-592) : programme Terminé s'il a un historique, supprimé sinon.
+
+### Réalisation
+
+- **Carte de routine** (`JournalRoutineCard`, variante complète ; `journal.ts`) : hauteur 84 ; colonne gauche date de début et « au » date de fin (année si différente) ; ligne 2 pastille du programme (couleur 1 du thème, `phaseColor(theme, 0)`) ou « Sans programme » gris, répétition à droite ; ligne 3 exercices « · », noms entiers puis « + » ; barre d'avancement 3 pt (#6F73E6 sur #D9DAF3) = créneaux complétés / créneaux planifiés. Tri par date de début, la plus récente en haut.
+- **Noms** : contrôle d'unicité D-563 retiré (plus de « (2) », plus de « Ce nom est déjà utilisé ») ; une routine dupliquée garde son nom.
+- **Copie** : feuille flottante `ProgramCopySheet` (en-tête `ModalHeader`, calendrier natif `DateCalendar` avec minimum aujourd'hui, `PhaseThemeList`) ; calcul pur `programCopy.ts` ; `ProgramService.duplicateProgram` en une transaction. Programme : structure, repos et phases de la dernière version du calendrier, réancrés au nouveau début, même durée. Routines : recréées (nouveaux identifiants), dates décalées de l'écart des débuts (« jusqu'au » décalé, « pendant N » inchangé), sans exclusions ni retouches. L'ancien chemin `duplicateOf` de la feuille du programme est retiré.
+- **Terminer** : action glissée « Terminer » ; `DecisionDialog` variante `closeOnTop` (croix à gauche, titre centré sur sa ligne, sans message ni « Annuler »).
+
+### Interprétations techniques (à confirmer)
+
+- Répétition : « Tous les jours » (jour, ou semaine avec les 7 jours), « Tous les N j », « k×/sem. », « k×/N sem. » (toutes les N semaines, non prévu par la règle) ; « Une seule fois » pour un créneau unique ; « N×/mois » jamais affiché (unité Mois retirée, D-526).
+- « sans fin » : le modèle n'a pas de routine sans fin ; la fin affichée est la dernière date possible de la routine.
+- Avancement : un créneau supprimé ne compte ni au numérateur ni au dénominateur ; partiels, arrêtés et expirés restent au dénominateur.
+- Exercices d'un parcours : un exercice déjà cité par une séance précédente n'est pas répété.
+- Copie : début prérempli à aujourd'hui ; paliers non applicables (pas de modèle de paliers dans le code) ; en calendrier par semaines, un écart qui n'est pas un multiple de 7 décale la première semaine partielle.
+- Chevron : les cartes dépliables (Journal, Agenda) suivent déjà la règle ; les en-têtes de Circuit et les contrôles de dévoilement ne sont pas des cartes et sont inchangés.
+
+### Dates relatives (D-696) — proposition, non appliquée
+
+Le modèle enregistre des dates absolues. La copie les décale ; le changement de date de début d'un programme garde le comportement du lot 2. Proposition de migration, à décider par Hermann : `offset_days` et `end_offset_days` relatifs au début du programme pour les routines rattachées (absolu conservé pour les routines sans programme), remplissage depuis les dates actuelles, dates absolues calculées à la lecture par le dépôt, conversion au rattachement et au détachement ; code touché : `SqliteRoutineRepository`, rattachement dans `ProgramService`, suivi des bornes du lot 2 (`followedRoutines`, `commitEdit`) ; les clés d'occurrence (`occurrenceKey`, date absolue) des exclusions et retouches seraient à recalculer.
+
+### Synchronisation code / documentation
+
+| Comportement touché | Classe | Source | Documents |
+|---|---|---|---|
+| Carte de routine, tri par date de début, noms sans suffixe | B | D-695, commentaire de Hermann | Déjà écrits sur `docs/programmes-paliers-reconciliation-20261210` (registre D-695, DSF Journal), selon Hermann. Aucun patch préparé. |
+| Retrait de l'unicité des noms (D-563 nom) | B | « Noms des routines : aucun suffixe ni index. Retire le « (2) » ajouté aux routines dupliquées » | D-695 « Même nom » sur la branche de documentation ; la ligne D-580 du registre (ancien « D-563 nom ») n'y est pas annotée comme remplacée : patch `patch-D580-remplace-par-D695.patch` (annotation datée en tête de D-580), vérifié par `git apply --check` sur un index temporaire à `eb45e2c5a` — **préparé, non appliqué**. |
+| Copie d'un programme | B | D-696 | Branche de documentation (registre D-696, contrat PROG 7d). |
+| Terminer un programme | B | Correction de Hermann ci-dessus | Branche de documentation, `eb45e2c5a`. |
+| Libellés « k×/N sem. », « Une seule fois », début prérempli | C | — | Interprétations ci-dessus, à confirmer. |
+| `programCopy.ts`, `closeOnTop`, `journalData` avec exécutions | D | — | Aucun. |

@@ -43,7 +43,8 @@ export const programs: Widen<typeof frPrograms> = {
     sessionsMany: "{count} workouts",
     saveAsTemplate: "Save as template",
     duplicate: "Duplicate",
-    delete: "Delete",
+    // Hermann, 13/12/2026 (PROG 7b). [delete: "Delete" — replaced.]
+    finish: "Finish",
     openAccessibility: "Set up the program",
     phaseWeeksOne: "{count} week",
     phaseWeeksMany: "{count} weeks",
@@ -54,15 +55,29 @@ export const programs: Widen<typeof frPrograms> = {
     friezeAccessibility: "Phases: {phases}",
     todayAccessibility: "Today",
   },
+  // Hermann, 13/12/2026. [title: "Delete this program"; withRoutines: "Delete with its routines"; keepRoutines: "Keep routines in the
+  // calendar" — replaced.]
   deletion: {
-    title: "Delete this program",
+    title: "Finish this program?",
     slotsOne: "1 slot not started will be deleted.",
     slotsMany: "{count} slots not started will be deleted.",
     terminated: "The program will be ended.",
     deleted: "The program will be deleted.",
-    withRoutines: "Delete with its routines",
-    keepRoutines: "Keep routines in the calendar",
+    withRoutines: "With its routines",
+    keepRoutines: "Keeping its routines",
     cancel: "Cancel",
+  },
+  copy: {
+    title: "Duplicate program",
+    cancel: "Close without duplicating",
+    validate: "Duplicate program",
+    name: "Name",
+    nameAccessibility: "Name of the copy",
+    start: "Start",
+    during: "Duration",
+    end: "End",
+    footnote: "Routines are recreated from the new start date. History is not copied.",
+    saveFailed: "The program could not be duplicated.",
   },
   sheet: {
     titleNew: "Create program",

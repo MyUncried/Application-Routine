@@ -36,12 +36,9 @@ describe("migration 032 — routines.name", () => {
     };
     const first = await service.createRoutine(draft);
     expect(first.status).toBe("SAVED");
-    // D-563 nom (Hermann, 23/11/2026) : nom pris par une routine active, sans casse ni espaces de bord. [D-553 (21/11/2026) :
-    // doublons de noms de Routines autorisés — remplacé pour les routines actives.]
-    expect(await service.createRoutine({ ...draft, name: " MATIN ", entries: [{ id: "e2", sessionId: "s", frequency: EVERY_TIME }] })).toEqual({
-      status: "NAME_TAKEN",
-      proposal: "MATIN (2)",
-    });
+    // D-695 (Hermann, 13/12/2026) : homonyme enregistré, sans suffixe. [D-563 nom (23/11/2026) : nom pris par une routine active,
+    // « NAME_TAKEN » et « MATIN (2) » — remplacé.]
+    expect((await service.createRoutine({ ...draft, name: " MATIN ", entries: [{ id: "e2", sessionId: "s", frequency: EVERY_TIME }] })).status).toBe("SAVED");
     expect(await service.createRoutine({ ...draft, name: "" })).toEqual({ status: "INVALID", issues: ["NAME_REQUIRED"] });
     expect((await service.updateRoutine("r1", draft)).status).toBe("SAVED");
     expect((await service.getRoutine("r1"))?.repetition).toEqual(draft.repetition);

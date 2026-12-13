@@ -15,8 +15,6 @@
  * Dates : date civile locale `AAAA-MM-JJ`, heure locale `HH:MM` ; aucune conversion de fuseau.
  */
 
-import { canonicalSessionNameKey } from "@/domain/sessions/validation";
-
 /** Date civile locale, `AAAA-MM-JJ`. */
 export type LocalDate = string;
 /** Heure locale, `HH:MM` (24 h). */
@@ -104,8 +102,9 @@ export type RoutineEntry = {
 export type Routine = {
   readonly id: string;
   /**
-   * D-563 nom (Hermann, 23/11/2026) : unique parmi les routines actives (`routineNameKey`) ; une routine terminée garde son nom
-   * et n'entre pas dans le contrôle (`PlanningService.routineNameProposal`). [D-553 : « non unique » — remplacé pour les actives.]
+   * D-695 (Hermann, 13/12/2026) : « Noms des routines : aucun suffixe ni index. Deux routines de même nom se distinguent par leur
+   * programme. » — nom non unique. [D-563 nom (23/11/2026) : unique parmi les routines actives (`routineNameKey`), premier nom
+   * libre « Tabata (2) » (`firstFreeRoutineName`) — remplacé.]
    * D-553 (21/11/2026) : nom de la Routine — généré par défaut (`nameGenerated`), ou personnalisé.
    * Nom généré : celui de la Séance, ou les noms des Séances dans l'ordre reliés par « + » (`generatedRoutineName`), enregistré
    * à chaque écriture ; l'affichage le recalcule depuis la composition (`routineDisplayName`).
@@ -238,29 +237,12 @@ export function routineDisplayName(routine: Pick<Routine, "name" | "nameGenerate
   return generated !== "" ? generated : routine.name;
 }
 
-/**
- * D-563 nom (Hermann, 23/11/2026) : clé de comparaison des noms de routine — sans distinguer majuscules, minuscules, accents ni
- * espaces de bord ; même clé que l'unicité des noms de Séance (`canonicalSessionNameKey`, RM-261). Le nom enregistré garde sa
- * casse et ses accents.
+/*
+ * [D-563 nom (Hermann, 23/11/2026) : clé de comparaison des noms de routine (`routineNameKey`, sans casse, accents ni espaces de
+ * bord) et premier nom libre « Tabata (2) », « Tabata (3) »… (`firstFreeRoutineName`) — remplacé par D-695 (Hermann, 13/12/2026) :
+ * « Noms des routines : aucun suffixe ni index. Retire le « (2) » ajouté aux routines dupliquées. » ; fonctions retirées, sans
+ * autre usage.]
  */
-export function routineNameKey(name: string): string {
-  return canonicalSessionNameKey(name);
-}
-
-/**
- * D-563 nom (Hermann, 23/11/2026) : premier nom libre parmi `takenNames` (noms des routines actives) — le nom lui-même s'il est
- * libre, sinon « Tabata (2) », puis « Tabata (3) »… Comparaison par `routineNameKey`. Le nom de départ est gardé tel quel (aucun
- * suffixe existant n'est retiré : aucune règle ne le prévoit).
- */
-export function firstFreeRoutineName(name: string, takenNames: Iterable<string>): string {
-  const base = name.trim();
-  const taken = new Set(Array.from(takenNames, routineNameKey));
-  if (!taken.has(routineNameKey(base))) return base;
-  for (let rank = 2; ; rank += 1) {
-    const candidate = `${base} (${rank})`;
-    if (!taken.has(routineNameKey(candidate))) return candidate;
-  }
-}
 
 export type RoutineValidationIssue =
   | "NO_CONTENT"

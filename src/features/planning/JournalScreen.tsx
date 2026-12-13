@@ -3,25 +3,29 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { ScrollView, StyleSheet, Text, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
+import type { OccurrenceExecution } from "@/domain/planning/occurrenceExecutions";
 import type { IsOccurrenceStarted } from "@/domain/planning/occurrences";
 import { formatLocalDate, type Routine } from "@/domain/planning/Routine";
+import type { Program } from "@/domain/programs/Program";
 import { fillTemplate } from "@/features/activities/movementChoicePresentation";
 import { requestFilterSheet } from "@/features/activities/filterSheetRelay";
-import { useBodyZonesReferential } from "@/features/activities/useBodyZonesReferential";
-import { zonesLine } from "@/features/planning/agendaFormat";
 import { CALENDAR_PALETTE, calendarTabs, type CalendarView } from "@/features/planning/CalendarViewTabs";
 import {
-  creationDateParts,
   journalCounts,
-  journalSlotsLine,
+  journalDateColumn,
+  journalExerciseNames,
+  journalProgramPill,
+  journalRepetitionLabel,
   isJournalRoutineVisible,
   matchesJournalQuery,
+  routineProgress,
   routineTitle,
   sortJournal,
 } from "@/features/planning/journal";
 import { JOURNAL_ROW_HEIGHT, JournalRoutineCard } from "@/features/planning/JournalRoutineCard";
 import { SwipeActionsRow, type SwipeAction } from "@/features/activities/SwipeActionsRow";
 import { DecisionDialog } from "@/features/sessions/DecisionDialog";
+import { useOptionalProgramService } from "@/features/programs/ProgramServiceContext";
 import type { RoutineDeletionPlan } from "@/features/planning/PlanningService";
 import { usePlanningService } from "@/features/planning/PlanningServiceContext";
 import { takePlanningNoticeEntry } from "@/features/planning/planningNotice";
@@ -48,8 +52,10 @@ import { traceLatency } from "@/shared/utils/latencyTrace";
  * - Zone de contexte (bande 402 × 115 inchangée, composant partagé des Catalogues `CatalogueContextZone`) : ligne 1
  *   « Planifiées N · Terminées N » (recette du 19/11 au soir ; [« Actives » — remplacé]) ; ligne 2 Rechercher, Filtre, Tri, Planifier. Aucune navigation par date.
  * - Liste : cartes espacées de 8, sans séparateur, sans date de regroupement, sans bouton d'action ni glissement.
- * - Tri par défaut : création / modification, la plus récente en haut. Le contrôle Tri reste celui des Catalogues
- *   (présent, inactif) : aucun autre ordre n'est défini.
+ * - Tri par défaut : D-695 (Hermann, 13/12/2026) — date de début, la plus récente en haut (`sortJournal`). [Création /
+ *   modification, la plus récente en haut — remplacé.] Le contrôle Tri reste celui des Catalogues (présent, inactif) : aucun
+ *   autre ordre n'est défini.
+ * - Carte : D-695 — dates de début et de fin, programme, répétition, exercices, barre d'avancement (`JournalRoutineCard`).
  * - Filtres : feuille des filtres du Catalogue des séances, réutilisée telle quelle ; une routine est retenue quand
  *   l'une de ses séances l'est. [À CLARIFIER (D-535) : écran de filtre du Journal non dessiné ; « spécialité » et
  *   « programme » absents du modèle.]
@@ -63,8 +69,13 @@ export function JournalScreen({ onChangeView }: { readonly onChangeView: (view: 
   const { state: catalogue, reload: reloadCatalogue, cancelPending } = useSessionCatalogue();
   const [routines, setRoutines] = useState<readonly Routine[] | null>(null);
   const [activeRoutines, setActiveRoutines] = useState<ReadonlyMap<string, boolean>>(new Map());
-  // Recette du 22/11/2026 (constat c) : créneaux déjà exécutés, exclus des créneaux à venir de la ligne 3.
+  // Recette du 22/11/2026 (constat c) : créneaux déjà exécutés. D-695 : Exécutions liées, pour la barre d'avancement (créneaux
+  // complétés). [Ligne 3 « N créneaux à venir » — retirée par D-695.]
   const [isStarted, setIsStarted] = useState<IsOccurrenceStarted | undefined>(undefined);
+  const [executions, setExecutions] = useState<readonly OccurrenceExecution[]>([]);
+  // D-695 (D-694) : programmes, pour la pastille de la ligne 2 (nom, couleur 1 du thème). Sans service (tests isolés) : aucun.
+  const programService = useOptionalProgramService();
+  const [programs, setPrograms] = useState<ReadonlyMap<string, Program>>(new Map());
   const [loadFailed, setLoadFailed] = useState(false);
   const [expanded, setExpanded] = useState<ReadonlySet<string>>(new Set());
   const [query, setQuery] = useState("");
@@ -101,13 +112,20 @@ export function JournalScreen({ onChangeView }: { readonly onChangeView: (view: 
     // D-540 : état actif / terminé calculé par le service (créneaux commencés, rattrapables, expirés).
     // Recette iPhone du 08/12/2026 (Agenda <> Routines) : une seule lecture des routines et des Exécutions liées.
     traceLatency("Routines : lecture");
+    programService?.listPrograms().then(
+      (list) => {
+        if (id === requestId.current) setPrograms(new Map(list.map((program) => [program.id, program])));
+      },
+      (error: unknown) => console.error("Les programmes n'ont pas pu être chargés.", error),
+    );
     planning.journalData().then(
-      ({ routines: list, activity, isStarted: started }) => {
+      ({ routines: list, activity, isStarted: started, executions: linked }) => {
         traceLatency(`Routines : ${list.length} routines lues`);
         if (id !== requestId.current) return;
         setRoutines(list);
         setActiveRoutines(activity);
         setIsStarted(() => started);
+        setExecutions(linked);
         setLoadFailed(false);
       },
       (error: unknown) => {
@@ -116,7 +134,7 @@ export function JournalScreen({ onChangeView }: { readonly onChangeView: (view: 
         setLoadFailed(true);
       },
     );
-  }, [planning]);
+  }, [planning, programService]);
 
   useFocusEffect(
     useCallback(() => {
@@ -143,8 +161,6 @@ export function JournalScreen({ onChangeView }: { readonly onChangeView: (view: 
     if (catalogue.status === "ready") for (const projection of catalogue.sessions) map.set(projection.id, projection);
     return map;
   }, [catalogue]);
-  const bodyZones = useBodyZonesReferential();
-  const zoneName = useMemo(() => new Map(bodyZones.map((zone) => [zone.id, zone.name])), [bodyZones]);
 
   const today = formatLocalDate(new Date());
   const all = useMemo(() => sortJournal(routines ?? []), [routines]);
@@ -307,7 +323,8 @@ export function JournalScreen({ onChangeView }: { readonly onChangeView: (view: 
         ) : null}
         {visible.map((routine) => {
           const sessions = sessionsOf(routine);
-          const created = creationDateParts(routine.createdAt);
+          // D-695 : date de début et « au » + date de fin. [Date de création et année — remplacé.]
+          const dates = journalDateColumn(routine, today);
           const isExpanded = expanded.has(routine.id);
           const name = titleOf(routine, sessions);
           // Recette du 19/11/2026 au soir (constat C) : glisser vers la gauche découvre Dupliquer et Supprimer, comme l'Agenda.
@@ -356,12 +373,16 @@ export function JournalScreen({ onChangeView }: { readonly onChangeView: (view: 
                 testID={`journal-item-${routine.id}-swipe`}
               >
                 <JournalRoutineCard
-                  date={created?.day ?? ""}
-                  year={created?.year ?? ""}
+                  date={dates.start}
+                  end={dates.end}
                   name={name}
                   parcours={routine.entries.length > 1}
-                  detail={zonesLine(sessions.flatMap((session) => session.bodyZoneIds.map((id) => zoneName.get(id)).filter((value): value is string => value !== undefined)))}
-                  slots={journalSlotsLine(routine, today, new Date(), isStarted)}
+                  // D-695 : programme (pastille), répétition, exercices et avancement. [Zones corporelles et « N créneaux, du …
+                  // au … » — retirés de la carte.]
+                  program={journalProgramPill(routine, programs)}
+                  repetition={journalRepetitionLabel(routine)}
+                  exercises={journalExerciseNames(sessions)}
+                  progress={routineProgress(routine, executions, isStarted).ratio}
                   planned={isActive(routine)}
                   expanded={isExpanded}
                   onOpen={() => openRoutine(routine.id)}

@@ -1,10 +1,11 @@
 import { Image } from "expo-image";
-import { Pressable, StyleSheet, Text, View } from "react-native";
+import { useState } from "react";
+import { Pressable, StyleSheet, Text, View, type LayoutChangeEvent } from "react-native";
 
 import { ParcoursBadge } from "@/features/planning/ParcoursBadge";
+import { fitCategoryCount } from "@/features/sessions/SessionCard";
 import { strings } from "@/shared/i18n";
 import { CheckBox } from "@/shared/ui/CheckBox";
-import { KodjoIcon } from "@/shared/ui/KodjoIcon";
 import { colors, layout, spacing, type } from "@/shared/ui/tokens";
 
 /**
@@ -25,9 +26,20 @@ import { colors, layout, spacing, type } from "@/shared/ui/tokens";
  * zones corporelles avant le texte de la deuxième ligne » ; « Mettre en troisième ligne le texte du nombre
  * d'occurrences », formulé « N créneaux, du X mois au Y mois » (`journalSlotsLine`). [Ligne 3 : récurrence ; crayon à
  * droite — remplacé.]
+ *
+ * D-695 (Hermann, 13/12/2026 ; Figma « Carte routine » `14706:26801`) — carte complète du Journal, hauteur 84 :
+ * - colonne gauche : date de début (14 Semi Bold) et, dessous, « au » + date de fin (12 Regular gris), centrées verticalement ;
+ * - ligne 1 : chevron, nom (15 Semi Bold), Ⓟ d'un parcours (inchangé) ;
+ * - ligne 2 : nom du programme dans une pastille de la couleur 1 du thème (D-694), « Sans programme » en gris ; à droite, la
+ *   répétition (12 Regular gris) ;
+ * - ligne 3 : exercices dans l'ordre, séparés par « · », tronqués par « + », sans symbole ;
+ * - lignes 2 et 3 au bord du nom ; barre d'avancement de 3 en bas, de la colonne gauche au repère de droite (#6F73E6 sur
+ *   #D9DAF3) ; repères d'état gauche et droit inchangés.
+ * [Hauteur 72 ; date de création et année ; zones corporelles (ligne 2) et « N créneaux, du … au … » avec le symbole du
+ * calendrier (ligne 3) — remplacés pour la carte complète. Variantes `compact` et `selection` inchangées.]
  */
 
-export const JOURNAL_ROW_HEIGHT = 72;
+export const JOURNAL_ROW_HEIGHT = 84;
 const FRAME_WIDTH = 80;
 const BAR_WIDTH = 6;
 /** Mêmes teintes que l'Agenda : bleu (à venir) et gris. */
@@ -46,11 +58,15 @@ const MAX_SCALE = 1.6;
 
 export function JournalRoutineCard({
   date,
-  year,
+  year = "",
   name,
   parcours = false,
-  detail,
-  slots,
+  slots = "",
+  end = "",
+  program,
+  repetition = "",
+  exercises = [],
+  progress = 0,
   planned,
   expanded,
   onOpen,
@@ -59,14 +75,30 @@ export function JournalRoutineCard({
   compact = false,
   testID,
 }: {
+  /** Cadre : date de création (`compact`, `selection`) ; D-695 : date de début (carte complète). */
   readonly date: string;
-  readonly year: string;
+  /** Cadre, seconde ligne des variantes `compact` et `selection` (année). Ignoré par la carte complète (D-695 : `end`). */
+  readonly year?: string;
   readonly name: string;
   /** Routine à plusieurs séances : repère « P » devant le nom (recette du 20/11/2026, constat A). */
   readonly parcours?: boolean;
-  readonly detail: string;
-  /** Ligne 3 : créneaux à venir (« 12 créneaux, du 26 nov. au 28 déc. »). */
-  readonly slots: string;
+  /** [Ligne 2 de la carte complète : zones corporelles — retirée par D-695 ; ignoré.] */
+  readonly detail?: string;
+  /**
+   * Seconde ligne des variantes `compact` et `selection` (créneaux, « 12 créneaux, du 26 nov. au 28 déc. »). [Ligne 3 de la carte
+   * complète — retirée par D-695.]
+   */
+  readonly slots?: string;
+  /** D-695 : colonne gauche de la carte complète, sous la date de début — « au 15 déc. » ou « sans fin ». */
+  readonly end?: string;
+  /** D-695 : pastille de la ligne 2 (programme, ou « Sans programme » en gris). Absente : pas de pastille. */
+  readonly program?: { readonly label: string; readonly color: string; readonly textColor: string };
+  /** D-695 : répétition, à droite de la ligne 2 (« Tous les jours », « 3×/sem. »). */
+  readonly repetition?: string;
+  /** D-695 : ligne 3 — exercices dans l'ordre. */
+  readonly exercises?: readonly string[];
+  /** D-695 : part remplie de la barre d'avancement, de 0 à 1 (créneaux complétés / planifiés). */
+  readonly progress?: number;
   /** Au moins une occurrence à venir : teinte bleue. */
   readonly planned: boolean;
   readonly expanded: boolean;
@@ -188,10 +220,16 @@ export function JournalRoutineCard({
     );
   }
   const tint = planned ? TINTS.planned : TINTS.idle;
+  const filled = Math.max(0, Math.min(1, progress));
   return (
-    <View style={styles.row} testID={testID}>
+    <View style={[styles.row, styles.fullRow]} testID={testID}>
       <View style={[styles.band, { backgroundColor: tint.band }]} />
       <View style={[styles.bar, styles.barRight, { backgroundColor: tint.bar }]} />
+      {/* D-695 : barre d'avancement — trait de 3 en bas de la carte, de la colonne gauche au repère de droite ; part remplie =
+          créneaux complétés / planifiés (`routineProgress`), vide tant qu'aucun n'est complété. */}
+      <View style={styles.progressTrack} pointerEvents="none" testID={`${testID}-progress`}>
+        <View style={[styles.progressFill, { width: `${filled * 100}%` }]} testID={`${testID}-progress-fill`} />
+      </View>
       <Pressable
         onPress={onOpen}
         accessibilityRole="button"
@@ -200,23 +238,26 @@ export function JournalRoutineCard({
         testID={`${testID}-frame`}
       >
         <View style={[styles.bar, { backgroundColor: tint.bar }]} testID={`${testID}-${planned ? "planned" : "idle"}`} />
-        <Text style={styles.date} maxFontSizeMultiplier={MAX_SCALE} numberOfLines={1} adjustsFontSizeToFit testID={`${testID}-date`}>
+        {/* D-695 : date de début (14 Semi Bold) et « au » + date de fin (12 Regular gris), centrées verticalement. */}
+        <Text style={styles.startDate} maxFontSizeMultiplier={MAX_SCALE} numberOfLines={1} adjustsFontSizeToFit testID={`${testID}-date`}>
           {date}
         </Text>
-        <Text style={styles.secondary} maxFontSizeMultiplier={MAX_SCALE} numberOfLines={1} testID={`${testID}-year`}>
-          {year}
+        <Text style={styles.secondary} maxFontSizeMultiplier={MAX_SCALE} numberOfLines={1} adjustsFontSizeToFit testID={`${testID}-end`}>
+          {end}
         </Text>
       </Pressable>
       <Pressable
         onPress={onToggleExpanded}
         accessibilityRole="button"
-        accessibilityLabel={[name, detail, slots].filter((part) => part !== "").join(", ")}
+        accessibilityLabel={[name, program?.label ?? "", repetition, exercises.join(", ")].filter((part) => part !== "").join(", ")}
         accessibilityHint={expanded ? t.collapse : t.expand}
         accessibilityState={{ expanded }}
-        style={styles.body}
+        style={[styles.body, styles.fullBody]}
         testID={`${testID}-toggle`}
       >
         <View style={styles.titleLine}>
+          {/* D-695 : « > » sur la carte repliée, pivoté vers le bas quand la carte est dépliée (règle de toutes les cartes
+              dépliables). */}
           <Image source={CHEVRON} style={[styles.chevron, expanded ? styles.chevronDown : null]} accessible={false} testID={`${testID}-chevron${expanded ? "-open" : ""}`} />
           {/* Recette du 20/11/2026 (Hermann : « Je vois bien le P … à droite du nom dans l'agenda, mais pas dans le journal, c'est
               à corriger ») : repère « P » après le nom, cercle affiné, comme l'Agenda. [Devant le nom, trait de 1,5 — remplacé.] */}
@@ -225,22 +266,72 @@ export function JournalRoutineCard({
           </Text>
           {parcours ? <ParcoursBadge placement="after" stroke={1} testID={`${testID}-parcours`} /> : null}
         </View>
-        {detail === "" ? null : (
-          <View style={styles.zonesLine}>
-            <KodjoIcon name="card-body-zone-badge" testID={`${testID}-zones-badge`} />
-            <Text style={[styles.secondary, styles.zones]} maxFontSizeMultiplier={MAX_SCALE} numberOfLines={1} testID={`${testID}-detail`}>
-              {detail}
+        {/* D-695 : lignes 2 et 3 au bord du nom (après le chevron). */}
+        <View style={[styles.textColumn, styles.programLine]}>
+          {program === undefined ? (
+            <View style={styles.programSpacer} />
+          ) : (
+            <View style={[styles.programPill, { backgroundColor: program.color }]} testID={`${testID}-program`}>
+              <Text style={[styles.programLabel, { color: program.textColor }]} maxFontSizeMultiplier={MAX_SCALE} numberOfLines={1} testID={`${testID}-program-label`}>
+                {program.label}
+              </Text>
+            </View>
+          )}
+          {repetition === "" ? null : (
+            <Text style={[styles.secondary, styles.repetition]} maxFontSizeMultiplier={MAX_SCALE} numberOfLines={1} testID={`${testID}-repetition`}>
+              {repetition}
             </Text>
-          </View>
-        )}
-        {/* Recette du 20/11/2026 (r21-j-carte — Hermann : « Ligne 3 : il faut le symbole du calendrier »). */}
-        <View style={styles.zonesLine}>
-          <KodjoIcon name="navigation-calendar-inactive" size={13} testID={`${testID}-slots-badge`} />
-          <Text style={[styles.secondary, styles.zones]} maxFontSizeMultiplier={MAX_SCALE} numberOfLines={1} testID={`${testID}-slots`}>
-            {slots}
-          </Text>
+          )}
         </View>
+        {exercises.length === 0 ? null : <ExercisesLine names={exercises} testID={`${testID}-exercises`} />}
       </Pressable>
+    </View>
+  );
+}
+
+/**
+ * D-695 : ligne 3 — exercices séparés par « · », « tronquée par « + » » : autant de noms entiers que la ligne en contient, puis
+ * « + » s'il en reste. Mesure hors écran de chaque nom, du séparateur et du « + » (même principe que la ligne des mouvements
+ * de la carte de séance, `fitCategoryCount`). Avant la mesure : tous les noms, sur une ligne.
+ */
+function ExercisesLine({ names, testID }: { readonly names: readonly string[]; readonly testID: string }) {
+  const t = strings.planning.journal;
+  const [available, setAvailable] = useState<number | null>(null);
+  const [widths, setWidths] = useState<Readonly<Record<string, number>>>({});
+  const measure = (key: string) => (event: LayoutChangeEvent) => {
+    const width = event.nativeEvent.layout.width;
+    setWidths((current) => (current[key] === width ? current : { ...current, [key]: width }));
+  };
+  const overflow = ` ${t.exercisesOverflow}`;
+  const measured = available !== null && names.every((_, index) => widths[`n:${index}`] !== undefined) && widths.sep !== undefined && widths.more !== undefined;
+  const shown = measured
+    ? fitCategoryCount(
+        names.map((_, index) => widths[`n:${index}`]!),
+        widths.sep!,
+        () => widths.more!,
+        available,
+      )
+    : names.length;
+  return (
+    <View style={styles.textColumn} onLayout={(event) => setAvailable(event.nativeEvent.layout.width)} testID={testID}>
+      <Text style={styles.secondary} maxFontSizeMultiplier={MAX_SCALE} numberOfLines={1} testID={`${testID}-label`}>
+        {names.slice(0, shown).join(t.exercisesSeparator)}
+        {shown < names.length ? overflow : ""}
+      </Text>
+      {/* Mesures hors écran : chaque nom, le séparateur et le « + ». */}
+      <View style={styles.measure} pointerEvents="none" accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
+        {names.map((name, index) => (
+          <Text key={`n:${index}`} style={styles.secondary} maxFontSizeMultiplier={MAX_SCALE} onLayout={measure(`n:${index}`)} testID={`${testID}-measure-name-${index}`}>
+            {name}
+          </Text>
+        ))}
+        <Text style={styles.secondary} maxFontSizeMultiplier={MAX_SCALE} onLayout={measure("sep")} testID={`${testID}-measure-separator`}>
+          {t.exercisesSeparator}
+        </Text>
+        <Text style={styles.secondary} maxFontSizeMultiplier={MAX_SCALE} onLayout={measure("more")} testID={`${testID}-measure-more`}>
+          {overflow}
+        </Text>
+      </View>
     </View>
   );
 }
@@ -272,9 +363,23 @@ const styles = StyleSheet.create({
   chevronDown: { transform: [{ rotate: "90deg" }] },
   // Nom à sa largeur (au plus la place disponible) : le repère « P » le suit immédiatement.
   name: { flexShrink: 1, ...type.listCardTitle, lineHeight: undefined, color: colors.textPrimary },
-  // Pastille des zones devant la ligne 2, comme la carte de mouvement sélectionné.
-  zonesLine: { flexDirection: "row", alignItems: "center", gap: 4 },
-  zones: { flexShrink: 1 },
+  // [Pastille des zones devant la ligne 2 (`zonesLine`) — retirée par D-695.]
+  // D-695 (Figma « Carte routine » `14706:26801`) : carte complète de 84 ; nom à 12 du haut, pastille à 37, exercices à 63 (écarts
+  // de 7), trait d'avancement de 3 en bas ; textes à 4 du repère de droite.
+  fullRow: { minHeight: JOURNAL_ROW_HEIGHT },
+  fullBody: { paddingTop: spacing[12], paddingBottom: 6, paddingRight: BAR_WIDTH + spacing[4], gap: 7 },
+  startDate: { fontFamily: "Inter_600SemiBold", fontWeight: "600", fontSize: 14, color: colors.textPrimary },
+  // Lignes 2 et 3 au bord du nom : chevron (16) et écart (2) de la ligne 1.
+  textColumn: { marginLeft: 16 + 2, flexShrink: 1 },
+  programLine: { flexDirection: "row", alignItems: "center", gap: spacing[8] },
+  programSpacer: { flex: 1 },
+  // Pastille : 8 × 2 de marge, rayon 9 ; texte 12 Medium.
+  programPill: { flexShrink: 1, marginRight: "auto", paddingHorizontal: spacing[8], paddingVertical: 2, borderRadius: 9 },
+  programLabel: { fontFamily: "Inter_500Medium", fontWeight: "500", fontSize: 12 },
+  repetition: { flexShrink: 0, textAlign: "right" },
+  progressTrack: { position: "absolute", left: FRAME_WIDTH, right: BAR_WIDTH, bottom: 0, height: 3, backgroundColor: "#D9DAF3", overflow: "hidden" },
+  progressFill: { height: 3, backgroundColor: "#6F73E6" },
+  measure: { position: "absolute", top: 0, left: 0, flexDirection: "row", opacity: 0 },
   // D-539 : carte réduite de 52 ; case à cocher à x = 340 du contenu (26 du bord droit de l'écran, trait compris).
   selectionRow: { minHeight: JOURNAL_SELECTION_ROW_HEIGHT },
   selectionBody: { paddingRight: spacing[8] },

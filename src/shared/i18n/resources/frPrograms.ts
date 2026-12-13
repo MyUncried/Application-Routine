@@ -58,7 +58,8 @@ export const programs = {
     /** D-546 et décision du 21/11/2026 : actions glissées. */
     saveAsTemplate: "Enregistrer comme modèle",
     duplicate: "Dupliquer",
-    delete: "Supprimer",
+    /** Hermann, 13/12/2026 (PROG 7b) : « Terminer » au lieu de « Supprimer », comme pour les routines. [delete : « Supprimer » — remplacé.] */
+    finish: "Terminer",
     openAccessibility: "Configurer le programme",
     /** D-694 : frise des phases de la carte (PROG 7) ; durée entière, abrégée quand la place manque, et légende. */
     phaseWeeksOne: "{count} semaine",
@@ -70,17 +71,37 @@ export const programs = {
     friezeAccessibility: "Phases : {phases}",
     todayAccessibility: "Aujourd’hui",
   },
-  /** CE-PROG-03 (Figma « PROG — 7c »). */
+  /**
+   * CE-PROG-03 (Figma « PROG — 7c »). Hermann, 13/12/2026 (« Terminer un programme ») : titre sur une ligne, croix de fermeture à la
+   * place d'« Annuler » (`cancel` : nom accessible de la croix), plus de message ; effets inchangés (D-547, D-574, D-592). [title :
+   * « Supprimer ce programme » ; withRoutines : « Supprimer avec ses routines » ; keepRoutines : « Garder les routines dans le
+   * calendrier » — remplacés.] Les textes du message (`slots*`, `terminated`, `deleted`) ne sont plus affichés ; conservés pour
+   * `deletionMessage`.
+   */
   deletion: {
-    title: "Supprimer ce programme",
+    title: "Terminer ce programme ?",
     slotsOne: "1 créneau non commencé sera supprimé.",
     slotsMany: "{count} créneaux non commencés seront supprimés.",
     terminated: "Le programme sera terminé.",
     /** [interprétation] Sans historique : le programme est supprimé (D-547). */
     deleted: "Le programme sera supprimé.",
-    withRoutines: "Supprimer avec ses routines",
-    keepRoutines: "Garder les routines dans le calendrier",
+    withRoutines: "Avec ses routines",
+    keepRoutines: "En gardant ses routines",
     cancel: "Annuler",
+  },
+  /** D-696 (Hermann, 13/12/2026) : feuille « Dupliquer le programme » (Figma PROG 7d `14724:26587`). */
+  copy: {
+    title: "Dupliquer le programme",
+    /** [interprétation] Noms accessibles de la croix et de la coche ; message d'échec. */
+    cancel: "Fermer sans dupliquer",
+    validate: "Dupliquer le programme",
+    name: "Nom",
+    nameAccessibility: "Nom de la copie",
+    start: "Début",
+    during: "Pendant",
+    end: "Fin",
+    footnote: "Les routines sont recréées à partir de la nouvelle date de début. L’historique n’est pas copié.",
+    saveFailed: "Le programme n’a pas pu être dupliqué.",
   },
   /** CE-PROG-02 (Figma « PROG — 13 »). */
   sheet: {

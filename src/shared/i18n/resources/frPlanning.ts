@@ -166,6 +166,18 @@ export const planning = {
     upcomingMany: "{count} occurrences à venir",
     period: "du {start} au {end}",
     single: "le {date}",
+    // D-695 (Hermann, 13/12/2026) : colonne gauche de la carte — « au » + la date de fin ; « sans fin » sans date de fin.
+    endOn: "au {date}",
+    endless: "sans fin",
+    // D-695 : répétition, à droite de la ligne 2 (« Tous les jours », « Tous les N j », « N×/sem. »). « k×/N sem. » : toutes
+    // les N semaines [interprétation technique, à confirmer].
+    repeatDaily: "Tous les jours",
+    repeatEveryDays: "Tous les {count} j",
+    repeatPerWeek: "{count}×/sem.",
+    repeatPerWeeks: "{count}×/{weeks} sem.",
+    // D-695 : « tronquée par « + » » — marque des exercices qui ne tiennent pas sur la ligne 3.
+    exercisesSeparator: " · ",
+    exercisesOverflow: "+",
   },
   deleteSingle: {
     title: "Supprimer la planification ?",
@@ -260,8 +272,8 @@ export const planning = {
     nameAccessibility: "Nom de la planification",
     namePlaceholder: "Nom de la planification",
     nameRequired: "Nom obligatoire",
-    // D-563 nom (Hermann, 23/11/2026) : nom déjà pris par une routine active.
-    nameTaken: "Ce nom est déjà utilisé",
+    // [D-563 nom (23/11/2026) : « Ce nom est déjà utilisé » (nom pris par une routine active) — retiré par D-695 (Hermann,
+    // 13/12/2026) : homonymes autorisés.]
     everyFeminine: "toutes les",
     everyMasculine: "tous les",
     none: "aucune",

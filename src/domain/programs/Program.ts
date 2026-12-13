@@ -90,21 +90,8 @@ export function draftFromProgram(program: Program): ProgramDraft {
   };
 }
 
-/** Suffixe de la copie (mission PROG-CAT-01 : « nom suivi de « (copie) » »). */
-export const PROGRAM_COPY_SUFFIX = " (copie)";
-
-/**
- * Dupliquer (décision de Hermann du 21/11/2026, classe B : « Dupliquer » crée une copie sans dates ni routines) : nom suivi de
- * « (copie) », objectif et suivi de la douleur repris. [Interprétation technique : les dates étant obligatoires en base, la
- * copie est un brouillon ouvert dans la modale et enregistré par la coche, comme la duplication d'une routine (RM-123).]
+/*
+ * [Dupliquer (décision de Hermann du 21/11/2026, classe B : « Dupliquer » crée une copie sans dates ni routines) : nom suivi de
+ * « (copie) » (`PROGRAM_COPY_SUFFIX`), objectif et suivi de la douleur repris, brouillon ouvert dans la modale du programme
+ * (`duplicateProgramDraft`) — remplacé par D-696 (Hermann, 13/12/2026) : `programCopy.ts`.]
  */
-export function duplicateProgramDraft(program: Program): ProgramDraft {
-  return {
-    name: `${program.name}${PROGRAM_COPY_SUFFIX}`,
-    objective: program.objective ?? "",
-    startDate: null,
-    endDate: null,
-    painTracking: program.painTracking,
-    phaseTheme: program.phaseTheme,
-  };
-}

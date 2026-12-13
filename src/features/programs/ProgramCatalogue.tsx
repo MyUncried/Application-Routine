@@ -11,8 +11,11 @@ import { CatalogueContextZone } from "@/shared/ui/CatalogueContextZone";
 import { SwipeScrollLockContext } from "@/shared/ui/swipeScrollLock";
 import { colors, layout, minTouchTarget, spacing, type } from "@/shared/ui/tokens";
 
+import type { ProgramCopyDraft } from "@/domain/programs/programCopy";
+
 import { ProgramCardFrieze } from "./ProgramCardFrieze";
-import { cardStatusLine, deletionMessage, type ProgramCounts } from "./programPresentation";
+import { ProgramCopySheet, type ProgramCopySource } from "./ProgramCopySheet";
+import { cardStatusLine, type ProgramCounts } from "./programPresentation";
 import type { ProgramDeletionMode, ProgramDeletionPlan, ProgramService, ProgramSummary } from "./ProgramService";
 import { FadeText } from "@/shared/ui/Fade";
 
@@ -159,19 +162,26 @@ export function ProgramCard({
 
 /**
  * D-546 et décisions de Hermann du 21/11/2026 — actions glissées, de gauche à droite : « Enregistrer comme modèle » (violet,
- * grisé et inactif : le modèle de programme n'existe pas encore), « Dupliquer » (gris), « Supprimer » (rouge #D92D20).
+ * grisé et inactif : le modèle de programme n'existe pas encore), « Dupliquer » (gris), « Terminer » (rouge #D92D20).
+ * Hermann, 13/12/2026 (« Terminer un programme », PROG 7b) : « Terminer » au lieu de « Supprimer », comme pour les routines (même
+ * rouge que l'action « Terminer » du Journal). [« Supprimer » — remplacé.]
  */
 export function programSwipeActions(handlers: { readonly onDuplicate: () => void; readonly onDelete: () => void }): readonly SwipeAction[] {
   return [
     { key: "template", label: t.saveAsTemplate, backgroundColor: colors.selection, disabled: true, onPress: () => undefined },
     { key: "duplicate", label: t.duplicate, backgroundColor: colors.movementLevelAction, onPress: handlers.onDuplicate },
-    { key: "delete", label: t.delete, backgroundColor: colors.danger, onPress: handlers.onDelete },
+    { key: "delete", label: t.finish, backgroundColor: colors.danger, onPress: handlers.onDelete },
   ];
 }
 
 type DeleteCandidate = { readonly summary: ProgramSummary; readonly plan: ProgramDeletionPlan };
 
-/** Corps du segment Programmes : liste (ou état vide) et suppression. */
+/**
+ * Corps du segment Programmes : liste (ou état vide), copie et fin d'un programme.
+ * D-696 (Hermann, 13/12/2026) : « Dupliquer » ouvre la feuille « Dupliquer le programme » (`ProgramCopySheet`), au-dessus du catalogue ;
+ * la coche enregistre la copie (`ProgramService.duplicateProgram`). [« Dupliquer » ouvrait la modale du programme sur une copie sans
+ * dates ni routines (`onDuplicate`, route `program-sheet` avec `duplicateOf`) — remplacé.]
+ */
 export function ProgramCatalogueBody({
   service,
   summaries,
@@ -181,7 +191,6 @@ export function ProgramCatalogueBody({
   topInset,
   bottomInset,
   onOpen,
-  onDuplicate,
   onChanged,
   onRetry,
 }: {
@@ -194,12 +203,46 @@ export function ProgramCatalogueBody({
   readonly topInset: number;
   readonly bottomInset: number;
   readonly onOpen: (programId: string) => void;
-  readonly onDuplicate: (programId: string) => void;
   readonly onChanged: () => void;
   readonly onRetry: () => void;
 }) {
   const [revealed, setRevealed] = useState<string | null>(null);
   const [deleteCandidate, setDeleteCandidate] = useState<DeleteCandidate | null>(null);
+  // D-696 : programme copié (feuille ouverte), enregistrement en cours, échec affiché dans la feuille.
+  const [copySource, setCopySource] = useState<ProgramCopySource | null>(null);
+  const [copySaving, setCopySaving] = useState(false);
+  const [copyFailed, setCopyFailed] = useState(false);
+  const askCopy = (programId: string) => {
+    setRevealed(null);
+    setActionFailed(false);
+    setCopyFailed(false);
+    Promise.all([service.getProgram(programId), service.calendarVersions(programId)]).then(
+      ([program, versions]) => {
+        if (program !== null) setCopySource({ program, versions });
+      },
+      () => setActionFailed(true),
+    );
+  };
+  const confirmCopy = (draft: ProgramCopyDraft) => {
+    const source = copySource;
+    if (source === null || copySaving) return;
+    setCopySaving(true);
+    setCopyFailed(false);
+    service.duplicateProgram(source.program.id, draft).then(
+      (result) => {
+        setCopySaving(false);
+        if (result.status === "SAVED" || result.status === "NOT_FOUND") {
+          setCopySource(null);
+          onChanged();
+        } else setCopyFailed(true);
+      },
+      (error: unknown) => {
+        console.error("Le programme n'a pas pu être dupliqué.", error);
+        setCopySaving(false);
+        setCopyFailed(true);
+      },
+    );
+  };
   const [actionFailed, setActionFailed] = useState(false);
   const [swipeLocked, setSwipeLocked] = useState(false);
   const listRef = useRef<ScrollView>(null);
@@ -291,10 +334,7 @@ export function ProgramCatalogueBody({
           {visible.map((summary) => {
             const id = summary.program.id;
             const actions = programSwipeActions({
-              onDuplicate: () => {
-                setRevealed(null);
-                onDuplicate(id);
-              },
+              onDuplicate: () => askCopy(id),
               onDelete: () => askDelete(summary),
             });
             return (
@@ -321,12 +361,27 @@ export function ProgramCatalogueBody({
           })}
         </ScrollView>
       </SwipeScrollLockContext.Provider>
+      <ProgramCopySheet
+        source={copySource}
+        today={today}
+        saving={copySaving}
+        failed={copyFailed}
+        onCancel={() => {
+          if (!copySaving) setCopySource(null);
+        }}
+        onConfirm={confirmCopy}
+      />
+      {/* Hermann, 13/12/2026 (« Terminer un programme », PROG 7c) : « Terminer ce programme ? » sur la ligne de la croix (`closeOnTop`),
+          sans message ni « Annuler » ; « Avec ses routines » (rouge), « En gardant ses routines » (violet clair, seulement si des
+          routines ont des créneaux à venir). Effets inchangés (D-547, D-574, D-592). [Titre, message `deletionMessage`, « Annuler » —
+          remplacés.] */}
       {deleteCandidate !== null ? (
         <DecisionDialog
           stacked
+          closeOnTop
           title={strings.programs.deletion.title}
           titleStyle={{ ...type.modalTitle, color: colors.dialogTitleText }}
-          message={deletionMessage(deleteCandidate.plan)}
+          message=""
           messageStyle={{ ...type.dialogMessage, color: colors.dialogMessageText, textAlign: "center" }}
           cancelLabel={strings.programs.deletion.cancel}
           cancelLabelStyle={{ ...type.dialogNeutralActionLabel, color: colors.dialogNeutralActionText }}

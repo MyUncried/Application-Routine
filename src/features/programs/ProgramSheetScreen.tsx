@@ -8,7 +8,6 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { addDays, formatLocalDate, type LocalDate, type Routine } from "@/domain/planning/Routine";
 import {
   draftFromProgram,
-  duplicateProgramDraft,
   emptyProgramDraft,
   validateProgramDraft,
   type Program,
@@ -122,14 +121,15 @@ function creationDraft(today: LocalDate): ProgramDraft {
  */
 type Shortening = { readonly count: number; readonly shortened: boolean };
 
-type Params = { readonly programId?: string; readonly duplicateOf?: string };
+/** D-696 (13/12/2026) : la copie a sa propre feuille (`ProgramCopySheet`). [`duplicateOf` : copie ouverte ici — remplacé.] */
+type Params = { readonly programId?: string };
 type PeriodRow = "START" | "DURATION" | "END" | "THEME";
 
 export function ProgramSheetScreen({ params }: { readonly params: Params }) {
   const router = useRouter();
   const programs = useProgramService();
   const [draft, setDraft] = useState<ProgramDraft | null>(() =>
-    params.programId === undefined && params.duplicateOf === undefined ? creationDraft(programs.today()) : null,
+    params.programId === undefined ? creationDraft(programs.today()) : null,
   );
   // Programme enregistré (configuration, ou nouveau programme enregistré avant de planifier) ; `null` : création.
   const [stored, setStored] = useState<Program | null>(null);
@@ -178,7 +178,7 @@ export function ProgramSheetScreen({ params }: { readonly params: Params }) {
    * calendrier du domaine (intégré : début + L − 1 ; inséré : L-ième jour d'entraînement). `null` : pas encore chargé.
    */
   const [setting, setSetting] = useState<CalendarSetting | null>(() =>
-    params.programId === undefined && params.duplicateOf === undefined ? initialCalendarSetting(DEFAULT_WEEKS * 7) : null,
+    params.programId === undefined ? initialCalendarSetting(DEFAULT_WEEKS * 7) : null,
   );
   const [storedSetting, setStoredSetting] = useState<CalendarSetting | null>(null);
   const [versions, setVersions] = useState<readonly CalendarVersion[]>([]);
@@ -316,10 +316,10 @@ export function ProgramSheetScreen({ params }: { readonly params: Params }) {
     };
   }, [programs, pickerOpen, periodCheck, stored, draftStart, draftEnd, duration, routines, detaching, attaching]);
 
-  // Chargement : configuration (programme existant) ou copie (Dupliquer, décision de Hermann du 21/11/2026).
+  // Chargement : configuration (programme existant). [Ou copie (Dupliquer, décision de Hermann du 21/11/2026) — remplacé par D-696.]
   useEffect(() => {
     let cancelled = false;
-    const source = params.programId ?? params.duplicateOf;
+    const source = params.programId;
     if (source === undefined) return undefined;
     Promise.all([programs.getProgram(source), programs.calendarVersions(source)]).then(
       ([program, loaded]) => {
@@ -329,15 +329,12 @@ export function ProgramSheetScreen({ params }: { readonly params: Params }) {
           return;
         }
         const last = loaded[loaded.length - 1]?.setting ?? initialCalendarSetting(1);
-        if (params.programId !== undefined) {
-          setStored(program);
-          setDraft(draftFromProgram(program));
-          setVersions(loaded);
-          setStoredSetting(last);
-        } else {
-          setDraft(duplicateProgramDraft(program));
-        }
-        // Copie (« Dupliquer ») : le rythme (périodes, repos, phases) est repris, sans les dates [choix du lot 3, C17].
+        setStored(program);
+        setDraft(draftFromProgram(program));
+        setVersions(loaded);
+        setStoredSetting(last);
+        // [Copie (« Dupliquer ») : le rythme (périodes, repos, phases) était repris, sans les dates (choix du lot 3, C17) — remplacé par
+        // D-696.]
         setSetting(last);
       },
       () => routerRef.current.back(),
@@ -345,7 +342,7 @@ export function ProgramSheetScreen({ params }: { readonly params: Params }) {
     return () => {
       cancelled = true;
     };
-  }, [params.programId, params.duplicateOf, programs]);
+  }, [params.programId, programs]);
 
   const storedId = stored?.id ?? null;
   const loadRoutines = useCallback(() => {

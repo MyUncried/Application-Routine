@@ -1,7 +1,24 @@
 import { describe, expect, it } from "@jest/globals";
 
 import { addDays as addDaysTo, EVERY_TIME, type Routine } from "@/domain/planning/Routine";
-import { creationDateParts, isJournalRoutineVisible, isRoutineActive, journalCounts, journalRecurrenceLine, journalSlotsLine, matchesJournalFilters, routineLastDate, sortJournal } from "@/features/planning/journal";
+import type { OccurrenceExecution } from "@/domain/planning/occurrenceExecutions";
+import {
+  creationDateParts,
+  isJournalRoutineVisible,
+  isRoutineActive,
+  JOURNAL_NO_PROGRAM_COLOR,
+  journalCounts,
+  journalDateColumn,
+  journalExerciseNames,
+  journalProgramPill,
+  journalRecurrenceLine,
+  journalRepetitionLabel,
+  journalSlotsLine,
+  matchesJournalFilters,
+  routineLastDate,
+  routineProgress,
+  sortJournal,
+} from "@/features/planning/journal";
 import { EMPTY_SESSION_FILTERS } from "@/features/sessions/sessionCatalogueFilters";
 import type { SessionCatalogueProjection } from "@/features/sessions/sessionCatalogueProjection";
 
@@ -59,11 +76,53 @@ describe("D-540 — filtre « Actives » / « Terminées » du Journal", () => {
 });
 
 describe("Journal — tri et carte", () => {
-  it("tri par défaut : création / modification la plus récente en haut", () => {
-    const older = routine({ id: "a", createdAt: "2026-10-20T08:00:00.000Z", updatedAt: "2026-11-15T08:00:00.000Z" });
-    const newer = routine({ id: "b", createdAt: "2026-11-12T08:00:00.000Z", updatedAt: "2026-11-12T08:00:00.000Z" });
-    const oldest = routine({ id: "c", createdAt: "2026-10-01T08:00:00.000Z", updatedAt: "2026-10-01T08:00:00.000Z" });
-    expect(sortJournal([oldest, newer, older]).map((item) => item.id)).toEqual(["a", "b", "c"]);
+  // D-695 (Hermann, 13/12/2026) : « Tri par défaut : date de début, la plus récente en haut. » [Création / modification —
+  // remplacé.] À date de début égale : la plus récemment créée d'abord (interprétation technique).
+  it("tri par défaut : date de début la plus récente en haut, quelles que soient création et modification", () => {
+    const modified = routine({ id: "a", startDate: "2026-11-02", createdAt: "2026-10-20T08:00:00.000Z", updatedAt: "2026-12-15T08:00:00.000Z" });
+    const latest = routine({ id: "b", startDate: "2027-01-04", createdAt: "2026-10-01T08:00:00.000Z", updatedAt: "2026-10-01T08:00:00.000Z" });
+    const earliest = routine({ id: "c", startDate: "2026-09-01", createdAt: "2026-11-30T08:00:00.000Z", updatedAt: "2026-11-30T08:00:00.000Z" });
+    const sameStartNewer = routine({ id: "d", startDate: "2026-11-02", createdAt: "2026-11-01T08:00:00.000Z", updatedAt: "2026-11-01T08:00:00.000Z" });
+    expect(sortJournal([earliest, modified, latest, sameStartNewer]).map((item) => item.id)).toEqual(["b", "d", "a", "c"]);
+  });
+
+  it("D-695 — colonne gauche : date de début, « au » + date de fin ; année seulement si différente de l'année en cours", () => {
+    expect(journalDateColumn(routine({}), TODAY)).toEqual({ start: "2 nov.", end: "au 28 déc." });
+    expect(journalDateColumn(routine({ repetition: { unit: "WEEK", every: 1, weekdays: [1], end: { kind: "UNTIL", date: "2027-02-01" } } }), TODAY)).toEqual({
+      start: "2 nov.",
+      end: "au 1 févr. 2027",
+    });
+    expect(journalDateColumn(routine({ startDate: "2025-12-29", repetition: { unit: "DAY", every: 1, weekdays: [], end: { kind: "FOR", count: 5 } } }), TODAY)).toEqual({
+      start: "29 déc. 2025",
+      end: "au 2 janv.",
+    });
+    // Créneau unique : fin = début (interprétation technique).
+    expect(journalDateColumn(routine({ repetition: null, startDate: "2026-12-15" }), TODAY)).toEqual({ start: "15 déc.", end: "au 15 déc." });
+    // Répétition sans borne lisible (absente du modèle aujourd'hui) : « sans fin ».
+    expect(journalDateColumn(routine({ repetition: { unit: "DAY", every: 1, weekdays: [], end: { kind: "FOR", count: Number.POSITIVE_INFINITY } } }), TODAY).end).toBe("sans fin");
+  });
+
+  it("D-695 — répétition : Tous les jours, Tous les N j, k×/sem., k×/N sem., Une seule fois", () => {
+    const day = (every: number) => routine({ repetition: { unit: "DAY", every, weekdays: [], end: { kind: "UNTIL", date: "2026-12-28" } } });
+    const week = (every: number, weekdays: (1 | 2 | 3 | 4 | 5 | 6 | 7)[]) => routine({ repetition: { unit: "WEEK", every, weekdays, end: { kind: "UNTIL", date: "2026-12-28" } } });
+    expect(journalRepetitionLabel(day(1))).toBe("Tous les jours");
+    expect(journalRepetitionLabel(day(3))).toBe("Tous les 3 j");
+    expect(journalRepetitionLabel(week(1, [1, 3, 5]))).toBe("3×/sem.");
+    expect(journalRepetitionLabel(week(1, [1, 2, 3, 4, 5, 6, 7]))).toBe("Tous les jours");
+    expect(journalRepetitionLabel(week(2, [1, 4]))).toBe("2×/2 sem.");
+    expect(journalRepetitionLabel(routine({ repetition: null }))).toBe("Une seule fois");
+  });
+
+  it("D-695 — ligne 3 : exercices de toutes les séances dans l'ordre, sans doublon", () => {
+    expect(journalExerciseNames([{ movementNames: ["Squat", "Burpee"] }, { movementNames: ["Pompes", "squat", "Gainage"] }])).toEqual(["Squat", "Burpee", "Pompes", "Gainage"]);
+    expect(journalExerciseNames([])).toEqual([]);
+  });
+
+  it("D-695 — pastille : programme (couleur 1 du thème), « Sans programme » en gris, programme introuvable = sans programme", () => {
+    const programs = new Map([["p", { name: "Genou", phaseTheme: "OCEAN" as const }]]);
+    expect(journalProgramPill({ programId: "p" }, programs)).toEqual({ label: "Genou", color: "#D3E6F5", textColor: "#141414", attached: true });
+    expect(journalProgramPill({ programId: null }, programs)).toEqual({ label: "Sans programme", color: JOURNAL_NO_PROGRAM_COLOR, textColor: "#141414", attached: false });
+    expect(journalProgramPill({ programId: "gone" }, programs).label).toBe("Sans programme");
   });
 
   it("cadre : date de création « 12 nov. » et année ; date illisible : rien d'inventé", () => {
@@ -104,5 +163,53 @@ describe("Journal — ligne 3 de la carte : créneaux à venir (recette du 20/11
   });
   it("aucun créneau à venir", () => {
     expect(journalSlotsLine(routine({ repetition: null, startDate: TODAY }), TODAY, now)).toBe("Aucun créneau à venir");
+  });
+});
+
+describe("D-695 — barre d'avancement : créneaux complétés / créneaux planifiés", () => {
+  // Lundis et jeudis du 2 nov. au 28 déc. 2026 : 17 créneaux.
+  const execution = (key: string, businessStatus: OccurrenceExecution["businessStatus"], patch: Partial<OccurrenceExecution> = {}): OccurrenceExecution => ({
+    routineId: "r",
+    occurrenceKey: `${key}T08:00`,
+    rank: 1,
+    executionId: `x-${key}-${patch.rank ?? 1}-${businessStatus}-${patch.startedAt ?? ""}`,
+    sessionId: "s",
+    startedAt: `${key}T08:05:00.000Z`,
+    businessStatus,
+    ...patch,
+  });
+
+  it("vide tant qu'aucun créneau n'est complété", () => {
+    expect(routineProgress(routine({}), [])).toEqual({ completed: 0, planned: 17, ratio: 0 });
+    expect(routineProgress(routine({ repetition: null, exclusions: ["2026-11-02T08:00"] }), [])).toEqual({ completed: 0, planned: 0, ratio: 0 });
+  });
+
+  it("seuls les créneaux complétés comptent ; partiels, arrêtés, non terminés et autres routines exclus", () => {
+    const executions = [
+      execution("2026-11-02", "COMPLETED"),
+      execution("2026-11-05", "COMPLETED"),
+      execution("2026-11-09", "PARTIAL"),
+      execution("2026-11-12", "INTERRUPTED"),
+      execution("2026-11-16", null),
+      execution("2026-11-19", "COMPLETED", { routineId: "other" }),
+    ];
+    expect(routineProgress(routine({}), executions)).toEqual({ completed: 2, planned: 17, ratio: 2 / 17 });
+  });
+
+  it("créneau supprimé hors du compte ; séance rejouée : la dernière Exécution fait foi ; parcours : toutes les séances complétées", () => {
+    // Retrait d'un créneau : 16 planifiés.
+    const withExclusion = routine({ exclusions: ["2026-11-23T08:00"] });
+    const replayed = [
+      execution("2026-11-02", "PARTIAL", { startedAt: "2026-11-02T08:05:00.000Z" }),
+      execution("2026-11-02", "COMPLETED", { startedAt: "2026-11-02T18:00:00.000Z" }),
+      execution("2026-11-05", "COMPLETED", { startedAt: "2026-11-05T08:05:00.000Z" }),
+      execution("2026-11-05", "INTERRUPTED", { startedAt: "2026-11-05T18:00:00.000Z" }),
+    ];
+    expect(routineProgress(withExclusion, replayed)).toEqual({ completed: 1, planned: 16, ratio: 1 / 16 });
+    const parcours = routine({ entries: [{ id: "e1", sessionId: "s", frequency: EVERY_TIME }, { id: "e2", sessionId: "t", frequency: EVERY_TIME }] });
+    const half = [execution("2026-11-02", "COMPLETED")];
+    expect(routineProgress(parcours, half).completed).toBe(0);
+    const both = [...half, execution("2026-11-02", "COMPLETED", { rank: 2, sessionId: "t" })];
+    expect(routineProgress(parcours, both).completed).toBe(1);
   });
 });

@@ -21,6 +21,7 @@ import { SqliteExecutionRepository } from "@/infrastructure/database/repositorie
 import { SqliteOccurrenceExecutionRepository } from "@/infrastructure/database/repositories/SqliteOccurrenceExecutionRepository";
 import { SqliteProgramRepository } from "@/infrastructure/database/repositories/SqliteProgramRepository";
 import { SqliteRoutineRepository } from "@/infrastructure/database/repositories/SqliteRoutineRepository";
+import { sqliteProgramTransaction } from "@/infrastructure/database/repositories/sqliteProgramTransaction";
 import { NodeSqliteDatabase } from "@/infrastructure/database/testing/NodeSqliteDatabase";
 import { expectSwipeRevealRule } from "@/shared/gestures/testing/fireSwipeReveal";
 import { TestSafeAreaProvider } from "@/shared/ui/TestSafeAreaProvider";
@@ -150,7 +151,6 @@ function CatalogueHarness() {
         topInset={0}
         bottomInset={0}
         onOpen={(programId) => mockPush({ pathname: "/program-sheet", params: { programId } })}
-        onDuplicate={(programId) => mockPush({ pathname: "/program-sheet", params: { duplicateOf: programId } })}
         onChanged={catalogue.reload}
         onRetry={catalogue.reload}
       />
@@ -210,7 +210,7 @@ describe("CE-PROG-01 — catalogue des programmes", () => {
     expect(screen.queryByTestId(`program-card-${active.id}`)).toBeNull();
   });
 
-  it("actions glissées dans l'ordre : Enregistrer comme modèle (grisé, inactif), Dupliquer, Supprimer ; aucune action Archiver", async () => {
+  it("actions glissées dans l'ordre : Enregistrer comme modèle (grisé, inactif), Dupliquer, Terminer (13/12/2026, comme les routines) ; aucune action Archiver", async () => {
     const program = await createProgram();
     render(withService(<CatalogueHarness />));
     await flush();
@@ -218,13 +218,67 @@ describe("CE-PROG-01 — catalogue des programmes", () => {
     expect(actions.map((action) => [action.key, action.label, action.backgroundColor, action.disabled === true])).toEqual([
       ["template", "Enregistrer comme modèle", "#5F60EE", true],
       ["duplicate", "Dupliquer", "#8C8C94", false],
-      ["delete", "Supprimer", "#D92D20", false],
+      ["delete", "Terminer", "#D92D20", false],
     ]);
     // L'action grisée n'est pas proposée à VoiceOver ; les deux autres le sont, dans l'ordre.
     const card = screen.getByTestId(`program-item-${program.id}-swipe-card`);
     expect(card.props.accessibilityActions.map((action: { name: string }) => action.name)).toEqual(["duplicate", "delete"]);
+    // D-696 : « Dupliquer » ouvre la feuille « Dupliquer le programme » au-dessus du catalogue (plus la modale du programme).
     fireEvent(card, "accessibilityAction", { nativeEvent: { actionName: "duplicate" } });
-    expect(mockPush).toHaveBeenCalledWith({ pathname: "/program-sheet", params: { duplicateOf: program.id } });
+    await flush();
+    expect(mockPush).not.toHaveBeenCalled();
+    expect(screen.getByTestId("program-copy-sheet")).toBeTruthy();
+  });
+
+  it("D-696 : feuille « Dupliquer le programme » — nom « (2) », début aujourd'hui au plus tôt, Pendant et Fin grisés, thème d'origine ; la coche crée la copie", async () => {
+    programs = new ProgramService({ repository: new SqliteProgramRepository(database), planning, transaction: sqliteProgramTransaction(database), newId: () => `p-${++ids}`, now: () => NOW });
+    const program = await createProgram({ phaseTheme: "NATURE" });
+    const created = await planning.createRoutine({ ...routineDraft(), programId: program.id });
+    if (created.status !== "SAVED") throw new Error(created.status);
+    render(withService(<CatalogueHarness />));
+    await flush();
+    fireEvent(screen.getByTestId(`program-item-${program.id}-swipe-card`), "accessibilityAction", { nativeEvent: { actionName: "duplicate" } });
+    await flush();
+    expect(screen.getByTestId("program-copy-title").props.children).toBe("Dupliquer le programme");
+    expect(screen.getByTestId("program-copy-name").props.value).toBe("Rééducation genou (2)");
+    // Début prérempli avec aujourd'hui (10 août 2030), calendrier borné à aujourd'hui.
+    expect(within(screen.getByTestId("program-copy-start")).getByText("10 août 2030")).toBeTruthy();
+    const calendar = screen.UNSAFE_getAllByType(DateCalendar).find((node) => node.props.testID === "program-copy-date-panel")!;
+    expect(calendar.props.minimum).toBe("2030-08-10");
+    // Durée d'origine : 1er août – 30 sept. (61 jours) ; copie du 10 août au 9 oct.
+    expect(screen.getByTestId("program-copy-during-value").props.children).toBe("61 jours");
+    expect(screen.getByTestId("program-copy-end-value").props.children).toBe("9 oct. 2030");
+    expect(StyleSheet.flatten(screen.getByTestId("program-copy-end-value").props.style)).toMatchObject({ color: "#9E9EA6" });
+    expect(screen.getByTestId("program-copy-theme").props.accessibilityLabel).toBe("Thème de couleurs, Nature");
+    expect(screen.getByText("Les routines sont recréées à partir de la nouvelle date de début. L’historique n’est pas copié.")).toBeTruthy();
+    // Nouveau début choisi dans le calendrier : la fin suit (même durée).
+    act(() => calendar.props.onChange("2030-09-01"));
+    expect(screen.getByTestId("program-copy-end-value").props.children).toBe("31 oct. 2030");
+    fireEvent.press(screen.getByTestId("program-copy-validate"));
+    await flush();
+    expect(screen.queryByTestId("program-copy-sheet")).toBeNull();
+    const copy = (await programs.listPrograms()).find((item) => item.id !== program.id)!;
+    expect(copy).toMatchObject({ name: "Rééducation genou (2)", startDate: "2030-09-01", endDate: "2030-10-31", phaseTheme: "NATURE" });
+    const copiedRoutines = await programs.routinesOf(copy.id);
+    expect(copiedRoutines).toHaveLength(1);
+    // Décalage de 31 jours (1er août → 1er sept.) ; nom gardé ; routine d'origine intacte.
+    expect(copiedRoutines[0]).toMatchObject({ name: "Routine du soir", startDate: "2030-09-05", repetition: { end: { kind: "UNTIL", date: "2030-09-29" } } });
+    expect(await planning.getRoutine(created.routine.id)).toMatchObject({ programId: program.id, startDate: "2030-08-05" });
+  });
+
+  it("D-696 : la croix ferme la feuille sans rien créer ; nom vide : coche inactive", async () => {
+    programs = new ProgramService({ repository: new SqliteProgramRepository(database), planning, transaction: sqliteProgramTransaction(database), newId: () => `p-${++ids}`, now: () => NOW });
+    const program = await createProgram();
+    render(withService(<CatalogueHarness />));
+    await flush();
+    fireEvent(screen.getByTestId(`program-item-${program.id}-swipe-card`), "accessibilityAction", { nativeEvent: { actionName: "duplicate" } });
+    await flush();
+    fireEvent.changeText(screen.getByTestId("program-copy-name"), "  ");
+    expect(screen.getByTestId("program-copy-validate").props.accessibilityState).toMatchObject({ disabled: true });
+    fireEvent.press(screen.getByTestId("program-copy-cancel"));
+    await flush();
+    expect(screen.queryByTestId("program-copy-sheet")).toBeNull();
+    expect(await programs.listPrograms()).toHaveLength(1);
   });
 
   it("recette du 26/11/2026 (après-midi) : règle unique du glisser-pour-options — geste court, lancer, diagonale, sans rebond", async () => {
@@ -235,16 +289,18 @@ describe("CE-PROG-01 — catalogue des programmes", () => {
     expect(mockPush).not.toHaveBeenCalled();
   });
 
-  it("CE-PROG-03 : sans créneau à venir, pas de « Garder les routines » ; Supprimer avec ses routines supprime", async () => {
+  it("CE-PROG-03 (13/12/2026, « Terminer un programme ») : titre sur la ligne de la croix, sans message ni « Annuler » ; sans créneau à venir, pas de « En gardant ses routines » ; « Avec ses routines » supprime (sans historique)", async () => {
     const program = await createProgram();
     render(withService(<CatalogueHarness />));
     await flush();
     fireEvent(screen.getByTestId(`program-item-${program.id}-swipe-card`), "accessibilityAction", { nativeEvent: { actionName: "delete" } });
     await flush();
-    expect(screen.getByText("Supprimer ce programme")).toBeTruthy();
-    expect(screen.getByText("Le programme sera supprimé.")).toBeTruthy();
+    expect(within(screen.getByTestId("program-delete-header")).getByText("Terminer ce programme ?")).toBeTruthy();
+    expect(screen.queryByText("Le programme sera supprimé.")).toBeNull();
     expect(screen.queryByTestId("program-delete-secondary")).toBeNull();
-    expect(screen.getByTestId("program-delete-cancel")).toBeTruthy();
+    expect(screen.queryByTestId("program-delete-cancel")).toBeNull();
+    expect(screen.getByTestId("program-delete-close").props.accessibilityLabel).toBe("Annuler");
+    expect(screen.getByTestId("program-delete-confirm").props.accessibilityLabel).toBe("Avec ses routines");
     fireEvent.press(screen.getByTestId("program-delete-confirm"));
     await flush();
     expect(await programs.getProgram(program.id)).toBeNull();
@@ -275,9 +331,9 @@ describe("CE-PROG-01 — catalogue des programmes", () => {
     await flush();
     fireEvent(screen.getByTestId(`program-item-${program.id}-swipe-card`), "accessibilityAction", { nativeEvent: { actionName: "delete" } });
     await flush();
-    // 25 créneaux du 5 au 29 août, un commencé.
-    expect(screen.getByText("24 créneaux non commencés seront supprimés. Le programme sera terminé.")).toBeTruthy();
-    expect(screen.getByText("Garder les routines dans le calendrier")).toBeTruthy();
+    // 13/12/2026 : plus de message (« 24 créneaux non commencés seront supprimés. Le programme sera terminé. » — retiré).
+    expect(screen.queryByText("24 créneaux non commencés seront supprimés. Le programme sera terminé.")).toBeNull();
+    expect(screen.getByText("En gardant ses routines")).toBeTruthy();
     fireEvent.press(screen.getByTestId("program-delete-secondary"));
     await flush();
     expect((await programs.getProgram(program.id))?.terminatedAt).not.toBeNull();
@@ -455,15 +511,8 @@ describe("CE-PROG-02-C — créer ou configurer un programme (lot 3)", () => {
     expect(mockBack).toHaveBeenCalled();
   });
 
-  it("Dupliquer : copie sans dates (« Enregistrer » grisé), nom « (copie) », suivi repris", async () => {
-    const program = await createProgram({ painTracking: true });
-    render(withService(<ProgramSheetScreen params={{ duplicateOf: program.id }} />));
-    await flush();
-    expect(screen.getByTestId("program-name").props.value).toBe("Rééducation genou (copie)");
-    expect(screen.getAllByText("Choisir")).toHaveLength(3);
-    expect(screen.getByTestId("program-pain-switch").props.value).toBe(true);
-    expect(saveButton().props.accessibilityState).toMatchObject({ disabled: true });
-  });
+  // [« Dupliquer : copie sans dates (« Enregistrer » grisé), nom « (copie) », suivi repris » (`duplicateOf`) — remplacé par D-696 :
+  // feuille « Dupliquer le programme » du catalogue, testée plus haut.]
 
   it("suivi de la douleur sans accord : fenêtre de consentement dans l'écran (contre-recette du 23/11, a) ; Annuler laisse désactivé, Autoriser active", async () => {
     const program = await createProgram();

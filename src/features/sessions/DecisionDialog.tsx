@@ -2,7 +2,8 @@ import { useEffect, useRef, useState } from "react";
 import { Modal, Pressable, StyleSheet, Text, View } from "react-native";
 import type { TextStyle } from "react-native";
 
-import { colors, dimensions, type } from "@/shared/ui/tokens";
+import { CloseCircleAction } from "@/shared/ui/HeaderCircleAction";
+import { colors, dimensions, spacing, type } from "@/shared/ui/tokens";
 
 export type DecisionDialogProps = {
   title: string;
@@ -40,6 +41,12 @@ export type DecisionDialogProps = {
    */
   secondaryAction?: { readonly label: string; readonly onPress: () => void } | null;
   stacked?: boolean;
+  /**
+   * Avec `stacked` — Hermann, 13/12/2026 (« Terminer un programme », PROG 7c) : croix de fermeture standard (`CloseCircleAction`) en
+   * haut à gauche, nom accessible `cancelLabel`, qui appelle `onCancel` ; titre sur une ligne, centré sur la carte, sur la ligne de la
+   * croix ; plus de bouton « Annuler » (la croix le remplace) ni de message. Absent : variante empilée d'origine.
+   */
+  closeOnTop?: boolean;
   /**
    * Recette du lot 2 des programmes (11/12/2026, Hermann, « Modifier les dates » : « Bouton d'action en bleu ») : action
    * principale non destructive sur fond `primary`. Absent : rouge destructif (variantes d'origine).
@@ -91,6 +98,7 @@ export function DecisionDialog({
   cancelOnTop = false,
   secondaryAction = null,
   stacked = false,
+  closeOnTop = false,
 }: DecisionDialogProps) {
   const [closing, setClosing] = useState(false);
   const confirmedRef = useRef(false);
@@ -119,8 +127,19 @@ export function DecisionDialog({
       <View style={styles.backdrop} testID={`${testIDPrefix}-backdrop`}>
         {stacked ? (
           <View style={[styles.card, styles.stackedCard]} accessibilityRole="alert" testID={`${testIDPrefix}-card`}>
-            <Text style={[styles.title, titleStyle]}>{title}</Text>
-            {message === "" ? null : <Text style={[styles.message, messageStyle, styles.stackedMessage]}>{message}</Text>}
+            {closeOnTop ? (
+              // Croix à gauche, réserve de même largeur à droite : le titre est centré sur la carte, pas sur la place restante.
+              <View style={styles.closeRow} testID={`${testIDPrefix}-header`}>
+                <CloseCircleAction onPress={onCancel} accessibilityLabel={cancelLabel} testID={`${testIDPrefix}-close`} />
+                <Text style={[styles.title, titleStyle, styles.closeRowTitle]} numberOfLines={1} accessibilityRole="header" testID={`${testIDPrefix}-title`}>
+                  {title}
+                </Text>
+                <View style={styles.closeRowSpacer} />
+              </View>
+            ) : (
+              <Text style={[styles.title, titleStyle]}>{title}</Text>
+            )}
+            {message === "" || closeOnTop ? null : <Text style={[styles.message, messageStyle, styles.stackedMessage]}>{message}</Text>}
             <View style={styles.stackedActions} testID={`${testIDPrefix}-actions`}>
               <Pressable
                 onPress={confirmAfterDismiss ? () => setClosing(true) : onConfirm}
@@ -142,15 +161,17 @@ export function DecisionDialog({
                   <Text style={[styles.neutralLabel, cancelLabelStyle, styles.secondaryLabel]}>{secondaryAction.label}</Text>
                 </Pressable>
               ) : null}
-              <Pressable
-                onPress={onCancel}
-                accessibilityRole="button"
-                accessibilityLabel={cancelLabel}
-                style={[styles.stackedAction, styles.stackedCancel]}
-                testID={`${testIDPrefix}-cancel`}
-              >
-                <Text style={[styles.neutralLabel, cancelLabelStyle]}>{cancelLabel}</Text>
-              </Pressable>
+              {closeOnTop ? null : (
+                <Pressable
+                  onPress={onCancel}
+                  accessibilityRole="button"
+                  accessibilityLabel={cancelLabel}
+                  style={[styles.stackedAction, styles.stackedCancel]}
+                  testID={`${testIDPrefix}-cancel`}
+                >
+                  <Text style={[styles.neutralLabel, cancelLabelStyle]}>{cancelLabel}</Text>
+                </Pressable>
+              )}
             </View>
           </View>
         ) : cancelOnTop ? (
@@ -295,6 +316,10 @@ const styles = StyleSheet.create({
   secondaryAction: { backgroundColor: colors.catalogueSessionsContext },
   secondaryLabel: { color: colors.primary },
   stackedCancel: { backgroundColor: "#F3F4F6" },
+  // `closeOnTop` (PROG 7c, 13/12/2026) : croix à 16 du haut et du bord (comme la pastille de `cancelOnTop`), titre centré sur sa ligne.
+  closeRow: { flexDirection: "row", alignItems: "center", marginTop: -8, marginHorizontal: -8 },
+  closeRowTitle: { flex: 1, marginHorizontal: spacing[8] },
+  closeRowSpacer: { width: dimensions.backAction.visualCircle },
 });
 
 export type ChoiceDialogChoice = { readonly label: string; readonly onPress: () => void };

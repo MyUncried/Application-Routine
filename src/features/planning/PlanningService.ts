@@ -3,10 +3,8 @@ import {
   endDateForCount,
   formatLocalDate,
   isLocalDate,
-  firstFreeRoutineName,
   isLocalTime,
   mondayOf,
-  routineNameKey,
   occurrenceInstant,
   REMINDER_MAX_MINUTES,
   validateRoutineDraft,
@@ -66,9 +64,9 @@ import { appLocaleTag } from "@/shared/i18n/locale";
 export type SaveRoutineResult =
   | { readonly status: "SAVED"; readonly routine: Routine }
   | { readonly status: "INVALID"; readonly issues: readonly RoutineValidationIssue[] }
-  // D-563 nom (Hermann, 23/11/2026) : nom déjà pris par une routine active — rien n'est enregistré ; `proposal` : premier nom
-  // libre (« Tabata (2) »). [D-553 (21/11/2026) : plus de contrôle d'unicité du nom — remplacé pour les routines actives.]
-  | { readonly status: "NAME_TAKEN"; readonly proposal: string }
+  // D-695 (Hermann, 13/12/2026) : « Noms des routines : aucun suffixe ni index. Deux routines de même nom se distinguent par
+  // leur programme. » — un homonyme s'enregistre. [D-563 nom (23/11/2026) : nom déjà pris par une routine active, rien n'est
+  // enregistré, statut « NAME_TAKEN » et premier nom libre (« Tabata (2) ») — remplacé.]
   | { readonly status: "NOT_FOUND" };
 
 /** Modification d'une occurrence seule (Agenda, D-536 point 4) : valeurs voulues pour chaque groupe. */
@@ -272,8 +270,7 @@ export class PlanningService {
 
   /** Occurrences commencées connues par leurs Exécutions (D-536, point 1). */
   private async startedTest(): Promise<IsOccurrenceStarted> {
-    const keys = new Set((await this.listOccurrenceExecutions()).map((execution) => occurrenceExecutionKey(execution.routineId, execution.occurrenceKey)));
-    return (routineId, occurrenceKey) => keys.has(occurrenceExecutionKey(routineId, occurrenceKey));
+    return startedTestOf(await this.listOccurrenceExecutions());
   }
 
   /**
@@ -497,15 +494,19 @@ export class PlanningService {
    * blanc avant affichage du contenu ») : routines, état actif / terminé (D-540) et test des créneaux commencés (constat c du
    * 22/11/2026), identiques à `listRoutines`, `routineActivity` et `occurrenceStartedTest`. [Avant : ces trois lectures en
    * parallèle, soit les routines et les Exécutions liées lues deux fois chacune — choix technique.]
+   * D-695 (Hermann, 13/12/2026) : les Exécutions liées sont aussi rendues (`executions`), pour la barre d'avancement des cartes
+   * (créneaux complétés) — même lecture unique.
    */
   async journalData(): Promise<{
     readonly routines: readonly Routine[];
     readonly activity: ReadonlyMap<string, boolean>;
     readonly isStarted: IsOccurrenceStarted;
+    readonly executions: readonly OccurrenceExecution[];
   }> {
-    const [routines, isStarted] = await Promise.all([this.deps.repository.list(), this.startedTest()]);
+    const [routines, executions] = await Promise.all([this.deps.repository.list(), this.listOccurrenceExecutions()]);
+    const isStarted = startedTestOf(executions);
     const now = this.deps.now();
-    return { routines, activity: new Map(routines.map((routine) => [routine.id, isRoutineActiveAt(routine, now, isStarted)])), isStarted };
+    return { routines, activity: new Map(routines.map((routine) => [routine.id, isRoutineActiveAt(routine, now, isStarted)])), isStarted, executions };
   }
 
   /**
@@ -746,58 +747,14 @@ export class PlanningService {
   }
 
   /**
-   * D-553 (21/11/2026) : validations du brouillon ; un nom vide bloque (« Nom obligatoire »). [« les doublons sont autorisés » —
-   * remplacé par D-563 nom (Hermann, 23/11/2026) : unicité parmi les routines actives, contrôlée par `takenNameProposal`.]
+   * D-553 (21/11/2026) : validations du brouillon ; un nom vide bloque (« Nom obligatoire »). D-695 (Hermann, 13/12/2026) : « Noms
+   * des routines : aucun suffixe ni index. Retire le « (2) » ajouté aux routines dupliquées. Deux routines de même nom se
+   * distinguent par leur programme. » — les homonymes sont autorisés. [D-563 nom (23/11/2026) : unicité parmi les routines
+   * actives, contrôlée par `takenNameProposal`, et premier nom libre proposé (`routineNameProposal`, `activeRoutineNames`,
+   * `activeRoutines`) — remplacé et retiré.]
    */
   private issuesOf(draft: RoutineDraft): RoutineValidationIssue[] {
     return [...validateRoutineDraft(draft)];
-  }
-
-  /**
-   * D-563 nom (Hermann, 23/11/2026) : le nom d'une routine est unique parmi les routines actives (D-540 : au moins un créneau à
-   * venir ou rattrapable, `isRoutineActiveAt`), sans distinguer majuscules, minuscules, accents ni espaces de bord
-   * (`routineNameKey`). Une routine terminée garde son nom et n'entre pas dans le contrôle : ni ses homonymes ne la bloquent, ni
-   * elle ne bloque ses homonymes. Le contrôle porte sur le nom enregistré (`Routine.name`), généré ou personnalisé. `candidate` :
-   * la routine telle qu'elle serait enregistrée ; elle n'est contrôlée que si elle est (ou redevient) active. Rend le premier nom
-   * libre si le nom est pris, `null` sinon. Les homonymes actifs déjà en base ne sont pas renommés : le contrôle joue à leur
-   * prochaine modification.
-   */
-  private async takenNameProposal(candidate: Routine): Promise<string | null> {
-    if (candidate.name.trim() === "") return null;
-    const isStarted = await this.startedTest();
-    const now = this.deps.now();
-    if (!isRoutineActiveAt(candidate, now, isStarted)) return null;
-    const others = (await this.deps.repository.list())
-      .filter((routine) => routine.id !== candidate.id && isRoutineActiveAt(routine, now, isStarted))
-      .map((routine) => routine.name);
-    const key = routineNameKey(candidate.name);
-    return others.some((name) => routineNameKey(name) === key) ? firstFreeRoutineName(candidate.name, others) : null;
-  }
-
-  /**
-   * D-563 nom : contrôle du nom avant enregistrement (création, ou modification de `routineId` depuis le Journal) — premier nom
-   * libre si le nom du brouillon est pris par une routine active, `null` sinon. Même règle que `createRoutine` / `updateRoutine`.
-   */
-  async routineNameProposal(draft: RoutineDraft, routineId?: string): Promise<string | null> {
-    if (routineId === undefined) return this.takenNameProposal(this.newRoutine(draft, ""));
-    const stored = await this.deps.repository.get(routineId);
-    if (stored === null) return null;
-    return this.takenNameProposal({ ...withDraft(stored, draft), name: draft.name.trim() });
-  }
-
-  /** D-563 nom : noms enregistrés des routines actives (proposition du premier nom libre à la création). */
-  async activeRoutineNames(): Promise<readonly string[]> {
-    return (await this.activeRoutines()).map((routine) => routine.name);
-  }
-
-  /**
-   * D-563 nom, 23/11/2026 (Hermann : contrôle « pendant la saisie » en modification) : identifiant et nom des routines actives,
-   * pour exclure la routine modifiée et savoir si elle est active.
-   */
-  async activeRoutines(): Promise<readonly { readonly id: string; readonly name: string }[]> {
-    const isStarted = await this.startedTest();
-    const now = this.deps.now();
-    return (await this.deps.repository.list()).filter((routine) => isRoutineActiveAt(routine, now, isStarted)).map((routine) => ({ id: routine.id, name: routine.name }));
   }
 
   private newRoutine(draft: RoutineDraft, id: string): Routine {
@@ -840,9 +797,8 @@ export class PlanningService {
   async createRoutine(draft: RoutineDraft): Promise<SaveRoutineResult> {
     const issues = this.issuesOf(draft);
     if (issues.length > 0) return { status: "INVALID", issues };
-    // D-563 nom (Hermann, 23/11/2026) : nom pris par une routine active — rien n'est enregistré (aucune identité consommée).
-    const proposal = await this.takenNameProposal(this.newRoutine(draft, ""));
-    if (proposal !== null) return { status: "NAME_TAKEN", proposal };
+    // D-695 (Hermann, 13/12/2026) : homonyme autorisé. [D-563 nom (23/11/2026) : nom pris par une routine active, rien n'est
+    // enregistré — remplacé.]
     const routine = this.newRoutine(draft, this.deps.newId());
     await this.deps.repository.save(routine);
     return this.written({ status: "SAVED", routine } as const);
@@ -869,10 +825,8 @@ export class PlanningService {
       reminderMinutes: draft.reminderMinutes ?? null,
       updatedAt: this.deps.now().toISOString(),
     };
-    // D-563 nom (Hermann, 23/11/2026) : une modification qui laisse ou rend active la routine (réactivation d'une routine
-    // terminée : période étendue, créneaux ajoutés) vérifie le nom ; pris par une routine active : rien n'est enregistré.
-    const proposal = await this.takenNameProposal(routine);
-    if (proposal !== null) return { status: "NAME_TAKEN", proposal };
+    // D-695 (Hermann, 13/12/2026) : homonyme autorisé. [D-563 nom (23/11/2026) : une modification qui laisse ou rend active la
+    // routine vérifie le nom ; pris par une routine active, rien n'est enregistré — remplacé.]
     await this.deps.repository.save(withoutStaleTraces(routine, await this.startedTest()));
     return this.written({ status: "SAVED", routine } as const);
   }
@@ -1179,6 +1133,12 @@ export class PlanningService {
  */
 function keepsTrace(routine: Routine, occurrence: Occurrence): boolean {
   return routine.repetition !== null && occurrence.added !== true;
+}
+
+/** Occurrences commencées connues par leurs Exécutions liées (D-536, point 1). */
+function startedTestOf(executions: readonly OccurrenceExecution[]): IsOccurrenceStarted {
+  const keys = new Set(executions.map((execution) => occurrenceExecutionKey(execution.routineId, execution.occurrenceKey)));
+  return (routineId, occurrenceKey) => keys.has(occurrenceExecutionKey(routineId, occurrenceKey));
 }
 
 /** D-568 : clés des traces non commencées de la routine qui vérifient `select` (à retirer sans trace). */

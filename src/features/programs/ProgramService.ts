@@ -7,6 +7,7 @@ import {
   type ProgramValidationIssue,
 } from "@/domain/programs/Program";
 import { computeProgramCalendar, computeProgramStructure, settingForNewEnd, withNewVersion } from "@/domain/programs/programCalendar";
+import { copyProgram, validateProgramCopy, type ProgramCopyDraft, type ProgramCopyIssue } from "@/domain/programs/programCopy";
 import { DEFAULT_PHASE_THEME, phaseColorMap } from "@/domain/programs/phaseThemes";
 import type { ProgramPlanView, ProgramRepository } from "@/domain/programs/ProgramRepository";
 import {
@@ -70,6 +71,12 @@ export type ProgramEdit = {
  * O1) ; sinon, des créneaux déjà hors période (routines qui débordaient avant le bornage strict, A-E3) — « Ajuster les dates ».
  */
 export type PeriodAdjustment = { readonly count: number; readonly shortened: boolean };
+
+/** D-696 : résultat de « Dupliquer le programme ». */
+export type DuplicateProgramResult =
+  | { readonly status: "SAVED"; readonly program: Program }
+  | { readonly status: "INVALID"; readonly issues: readonly (ProgramCopyIssue | CalendarSettingIssue)[] }
+  | { readonly status: "NOT_FOUND" };
 
 export type ProgramEditResult = Exclude<SaveProgramResult, { readonly status: "SAVED" }> | { readonly status: "SAVED"; readonly program: Program; readonly removed: number };
 
@@ -332,6 +339,39 @@ export class ProgramService {
     const transaction = this.deps.transaction;
     if (transaction === undefined) return work(this.deps.repository, this.deps.planning);
     return transaction((scope) => work(scope.programs, this.deps.planning.withRepository(scope.routines)));
+  }
+
+  /**
+   * D-696 (Hermann, 13/12/2026) : copie du programme depuis la feuille « Dupliquer le programme » (`programCopy.ts`) — programme,
+   * calendrier et routines recréées écrits dans la même transaction ; les routines d'origine ne sont pas touchées. Les routines gardent
+   * leur nom, même si une routine active le porte déjà (D-696 : « Les routines gardent leur nom »). Rappels rafraîchis après la
+   * validation. [« Dupliquer » : brouillon sans dates ni routines ouvert dans la modale du programme (21/11/2026) — remplacé.]
+   */
+  async duplicateProgram(programId: string, draft: ProgramCopyDraft): Promise<DuplicateProgramResult> {
+    const issues = validateProgramCopy(draft, this.today());
+    if (issues.length > 0) return { status: "INVALID", issues };
+    const transaction = this.deps.transaction;
+    // Les routines recréées sont écrites telles quelles par le dépôt de la transaction (aucune règle de création de routine rejouée).
+    if (transaction === undefined) throw new Error("Copie du programme indisponible : transaction d'édition absente.");
+    const result = await transaction(async (scope): Promise<DuplicateProgramResult> => {
+      const program = await scope.programs.get(programId);
+      if (program === null) return { status: "NOT_FOUND" };
+      const copy = copyProgram({
+        program,
+        versions: await scope.programs.calendarVersions(programId),
+        routines: await scope.routines.list(),
+        draft,
+        newId: this.deps.newId,
+        at: this.stamp(),
+      });
+      const settingIssues = validateCalendarSetting(copy.versions[0]!.setting, copy.program.endFixed);
+      if (settingIssues.length > 0) return { status: "INVALID", issues: settingIssues };
+      await scope.programs.saveWithCalendar(copy.program, copy.versions);
+      for (const routine of copy.routines) await scope.routines.save(routine);
+      return { status: "SAVED", program: copy.program };
+    });
+    if (result.status === "SAVED") await this.deps.planning.refreshReminders();
+    return result;
   }
 
   /** D-549 : rattacher une routine existante. Lot 1 : ses occurrences suivent les repos du programme — rappels rafraîchis. */

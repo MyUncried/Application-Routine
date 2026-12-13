@@ -9,9 +9,7 @@ import {
   CYCLE_MAX,
   DAY_MULTIPLIER_MAX,
   DAY_MULTIPLIER_MIN,
-  firstFreeRoutineName,
   formatLocalDate,
-  routineNameKey,
   occurrenceInstant,
   REMINDER_MAX_MINUTES,
   REMINDER_PRESETS,
@@ -200,17 +198,10 @@ export function PlanningScreen({ params }: { readonly params: Params }) {
   const [reordering, setReordering] = useState(false);
   // Recette du 22/11/2026 (constat d) : message « nom du parcours changé ».
   const [notice, setNotice] = useState<string | null>(null);
-  // D-563 nom (Hermann, 23/11/2026) : noms des routines actives (création : proposition du premier nom libre, nom saisi déjà
-  // pris) ; message « Ce nom est déjà utilisé » rendu par l'enregistrement ; nom saisi dans cet écran (`nameTyped`) — un nom
-  // saisi n'est jamais remplacé, un nom non saisi (par défaut ou enregistré) reçoit le premier nom libre.
-  const [activeNames, setActiveNames] = useState<readonly string[] | null>(null);
-  const [nameTakenShown, setNameTakenShown] = useState(false);
-  // D-563 nom (Hermann, 23/11/2026, réponse 3 : « Non, pendant la saisie ») : en modification, la routine modifiée est-elle
-  // active (contrôle en direct du nom saisi contre les autres routines actives) ?
-  const [editedActive, setEditedActive] = useState(false);
-  // Même information que `nameTyped`, lisible au rendu (contrôle en direct).
-  const [nameTypedShown, setNameTypedShown] = useState(false);
-  const nameTyped = useRef(false);
+  // D-695 (Hermann, 13/12/2026) : « Noms des routines : aucun suffixe ni index. Retire le « (2) » ajouté aux routines dupliquées.
+  // Deux routines de même nom se distinguent par leur programme. » [D-563 nom (23/11/2026) : noms des routines actives lus à
+  // l'ouverture, premier nom libre proposé (« Tabata (2) »), message « Ce nom est déjà utilisé » pendant la saisie et à
+  // l'enregistrement — remplacé et retiré.]
   const insets = useSafeAreaInsets();
   const [saving, setSaving] = useState(false);
   const [saveFailed, setSaveFailed] = useState(false);
@@ -444,25 +435,8 @@ export function PlanningScreen({ params }: { readonly params: Params }) {
   );
   // CE-UI-03 : « + Planifier » ouvre d'abord la sélection à cases, dans cette même feuille (recette du 18/11/2026).
   const [selecting, setSelecting] = useState(() => fresh && initialEntries.length === 0);
-  // D-563 nom : noms des routines actives, lus à l'ouverture d'une création (nouvelle routine, programme, Agenda, duplication)
-  // ou d'une modification depuis le Journal (autres routines actives, hors la routine modifiée).
-  const creating = mode?.kind === "create";
-  const editedRoutineId = mode?.kind === "edit" ? mode.routineId : null;
-  useEffect(() => {
-    if (!creating && editedRoutineId === null) return undefined;
-    let cancelled = false;
-    planning.activeRoutines().then(
-      (routines) => {
-        if (cancelled) return;
-        setActiveNames(routines.filter((routine) => routine.id !== editedRoutineId).map((routine) => routine.name));
-        setEditedActive(editedRoutineId !== null && routines.some((routine) => routine.id === editedRoutineId));
-      },
-      () => undefined,
-    );
-    return () => {
-      cancelled = true;
-    };
-  }, [creating, editedRoutineId, planning]);
+  // [D-563 nom : noms des routines actives lus à l'ouverture d'une création ou d'une modification — retiré par D-695
+  // (13/12/2026).]
 
   if (form === null || mode === null) return <ScreenShell>{null}</ScreenShell>;
 
@@ -491,26 +465,14 @@ export function PlanningScreen({ params }: { readonly params: Params }) {
   const rows = form.entries.flatMap((entry, row) => (available(entry) ? [{ entry, points: form.grid.points[row] ?? [] }] : []));
   const shown: FormDraft = { ...form, entries: rows.map((item) => item.entry), grid: { cycle: form.grid.cycle, points: rows.map((item) => item.points) } };
   const removed = form.entries.length - rows.length;
-  // D-563 nom (Hermann, 23/11/2026) : à la création, le nom par défaut (D-553) déjà pris par une routine active est remplacé par
-  // le premier nom libre (« Tabata (2) »), modifiable ; ce nom proposé est enregistré comme nom personnalisé (fixe), un nom
-  // suffixé ne pouvant pas suivre la composition. Le nom par défaut libre reste généré. [Interprétation technique : le mode du
-  // nom proposé.]
-  const isTaken = (value: string) => activeNames !== null && value.trim() !== "" && activeNames.some((other) => routineNameKey(other) === routineNameKey(value));
-  const defaultName = effectiveName(shown, nameOf);
-  const proposal = mode.kind === "create" && !shown.nameEdited && activeNames !== null && isTaken(defaultName) ? firstFreeRoutineName(defaultName, activeNames) : null;
-  const named: FormDraft = proposal === null ? shown : { ...shown, name: proposal, nameEdited: true };
-  const name = effectiveName(named, nameOf);
-  const draft = toRoutineDraft(named, name);
+  // D-695 (Hermann, 13/12/2026) : le nom par défaut (D-553) est gardé tel quel, même porté par une autre routine — une routine
+  // dupliquée garde le nom de l'originale. [D-563 nom (23/11/2026) : nom par défaut pris remplacé par le premier nom libre
+  // (« Tabata (2) ») ; nom saisi pris signalé « Ce nom est déjà utilisé » et bloquant — remplacé.]
+  const name = effectiveName(shown, nameOf);
+  const draft = toRoutineDraft(shown, name);
   // Occurrence seule : le nom reste celui de la routine (ni saisie ni contrôle) ; au moins une séance active dans le créneau.
   const editing = mode.kind === "occurrence" ? mode.editing : null;
   const nameMissing = editing === null && name.trim() === "";
-  // D-563 nom : nom saisi déjà pris — message sous le champ pendant la saisie, rien n'est enregistré. En modification (Hermann,
-  // 23/11/2026 : « pendant la saisie »), le nom saisi d'une routine active est comparé aux autres routines actives ; une routine
-  // terminée que la modification réactive reste contrôlée par le service à l'enregistrement (`nameTakenShown`). [Contrôle à
-  // la coche seulement en modification — remplacé.]
-  const typedNameTaken =
-    editing === null && shown.nameEdited && isTaken(name) && (mode.kind === "create" || (mode.kind === "edit" && nameTypedShown && editedActive));
-  const nameTaken = editing === null && !nameMissing && (typedNameTaken || nameTakenShown);
   const blocking =
     editing === null
       ? [...validateRoutineDraft(draft), ...gridIssues(shown.grid)]
@@ -521,7 +483,7 @@ export function PlanningScreen({ params }: { readonly params: Params }) {
           ...validateRoutineDraft(draft).filter((issue) => issue !== "NAME_REQUIRED" && issue !== "INVALID_FREQUENCY"),
           ...(shown.grid.points.some((row) => row[editing.column] === true) ? [] : ["EMPTY_SLOT" as const]),
         ];
-  const canSave = blocking.length === 0 && !typedNameTaken && !saving && catalogue.status === "ready";
+  const canSave = blocking.length === 0 && !saving && catalogue.status === "ready";
   // Lot 2 (D-635 ; D-669 A11, O2 ; B13) : en modification depuis le Journal, les dates sont bornées par la période du programme
   // de la routine (ou du programme choisi), comme à la création. Une routine qui déborde déjà (A-E3) reçoit « Ajuster les dates »
   // à l'enregistrement. [Recette du 23/11/2026 (d4) : dates non bornées en modification, créneaux gardés hors programme (D-566)
@@ -582,17 +544,9 @@ export function PlanningScreen({ params }: { readonly params: Params }) {
         }
         askModify(routineId);
       };
-      // D-563 nom (Hermann, 23/11/2026) : la routine réécrite (restée ou redevenue active) vérifie son nom avant toute
-      // confirmation ; nom pris : l'écran reste ouvert (`applyNameTaken`). Seul le programme change : la routine n'est pas
-      // réécrite, rien à vérifier.
-      if (!routineChanged()) {
-        confirmEdit();
-        return;
-      }
-      planning.routineNameProposal(draft, routineId).then(
-        (taken) => (taken === null ? confirmEdit() : applyNameTaken(taken)),
-        () => confirmEdit(),
-      );
+      // [D-563 nom (23/11/2026) : la routine réécrite vérifiait son nom avant toute confirmation (`routineNameProposal`) —
+      // retiré par D-695 (13/12/2026) : homonymes autorisés.]
+      confirmEdit();
       return;
     }
     // [Recette du 23/11/2026 (g2) : programme choisi depuis une occurrence de l'Agenda, question D-566 au rattachement — retiré
@@ -639,16 +593,6 @@ export function PlanningScreen({ params }: { readonly params: Params }) {
   };
 
   /**
-   * D-563 nom (Hermann, 23/11/2026) : nom pris par une routine active — l'écran reste ouvert, message « Ce nom est déjà utilisé »
-   * sous le champ, rien n'est enregistré. Un nom non saisi dans cet écran (nom par défaut, ou nom enregistré d'une routine
-   * réactivée) est remplacé par le premier nom libre ; un nom saisi est gardé tel quel.
-   */
-  const applyNameTaken = (taken: string) => {
-    setNameTakenShown(true);
-    if (!nameTyped.current) update({ name: taken, nameEdited: true });
-  };
-
-  /**
    * Lot 2b des programmes (B14, B15, B22, B23 ; arbitrages de Hermann du 12/12/2026) : avant d'écrire une routine créée ou
    * modifiée, collisions effectives (même séance, même jour, O3) — fenêtre « Garder les deux » / « Modifier » — et recouvrement
    * informatif (même séance, jamais le même jour) — snackbar de 2 s après l'enregistrement. Une occurrence seule, ou une
@@ -692,7 +636,7 @@ export function PlanningScreen({ params }: { readonly params: Params }) {
     savingRef.current = true;
     setSaving(true);
     setSaveFailed(false);
-    const writing: Promise<{ readonly status: string; readonly proposal?: string }> =
+    const writing: Promise<{ readonly status: string }> =
       mode.kind === "occurrence"
         ? (mode.editing.adding === true ? planning.addOccurrence(mode.editing.routineId, {
               date: form.startDate,
@@ -725,7 +669,7 @@ export function PlanningScreen({ params }: { readonly params: Params }) {
         savingRef.current = false;
         setSaving(false);
         if (result.status === "SAVED") router.back();
-        else if (result.status === "NAME_TAKEN" && result.proposal !== undefined) applyNameTaken(result.proposal);
+        // [D-563 nom : « NAME_TAKEN » — écran ouvert, premier nom libre — retiré par D-695 (13/12/2026).]
         else setSaveFailed(true);
       },
       (error: unknown) => {
@@ -845,13 +789,7 @@ export function PlanningScreen({ params }: { readonly params: Params }) {
                 ensuite. [D-522 / RM-258 : nom libre, unique ; copié de la séance quand une seule est planifiée — remplacé.] */}
             <TextInput
               value={name}
-              onChangeText={(value) => {
-                // D-563 nom : nom saisi — jamais remplacé par une proposition ; le message de l'enregistrement précédent s'efface.
-                nameTyped.current = true;
-                setNameTypedShown(true);
-                setNameTakenShown(false);
-                update({ name: value, nameEdited: true });
-              }}
+              onChangeText={(value) => update({ name: value, nameEdited: true })}
               placeholder={t.namePlaceholder}
               placeholderTextColor={colors.textSecondary}
               // Occurrence seule (D-536, point 1 du prompt de la mission 2) : « Le nom reste celui de la routine. »
@@ -861,11 +799,11 @@ export function PlanningScreen({ params }: { readonly params: Params }) {
               returnKeyType="done"
               testID="planning-name"
             />
-            {/* D-553 (21/11/2026) : nom vidé → « Nom obligatoire ». D-563 nom (Hermann, 23/11/2026) : nom pris par une routine
-                active → « Ce nom est déjà utilisé ». [D-553 : doublons autorisés — remplacé pour les routines actives.] */}
-            {nameMissing || nameTaken ? (
+            {/* D-553 (21/11/2026) : nom vidé → « Nom obligatoire ». D-695 (Hermann, 13/12/2026) : homonymes autorisés. [D-563 nom
+                (23/11/2026) : nom pris par une routine active → « Ce nom est déjà utilisé » — remplacé.] */}
+            {nameMissing ? (
               <FadeText style={styles.nameError} accessibilityLiveRegion="polite" testID="planning-name-error">
-                {nameMissing ? t.nameRequired : t.nameTaken}
+                {t.nameRequired}
               </FadeText>
             ) : null}
             {/* RM-259 : synthèse en 14 ; « X jours par semaine » quand les jours ne tiennent pas. */}

@@ -150,8 +150,12 @@ describe("Journal des routines (D-535)", () => {
     await renderJournal();
     expect(cards()).toEqual([`journal-card-${second.id}`, `journal-card-${first.id}`]);
     expect(text(`journal-card-${second.id}-name`)).toBe("Genou");
-    // Recette du 20/11/2026 (r20-j-deploye) : ligne 3 = créneaux à venir, sans année ; repère « P » d'un parcours (constat A).
-    expect(text(`journal-card-${second.id}-slots`)).toBe("1 créneau, le 5 août");
+    // D-695 (13/12/2026) : ligne 3 = exercices (de toutes les séances, sans doublon), plus de « N créneaux » ; ligne 2 =
+    // « Sans programme » et la répétition. [r20-j-deploye : créneaux à venir — remplacé.] Repère « P » d'un parcours (constat A).
+    expect(screen.queryByTestId(`journal-card-${second.id}-slots`)).toBeNull();
+    expect(text(`journal-card-${second.id}-exercises-label`)).toBe("Squat");
+    expect(text(`journal-card-${second.id}-program-label`)).toBe("Sans programme");
+    expect(text(`journal-card-${second.id}-repetition`)).toBe("Une seule fois");
     expect(screen.getByTestId(`journal-card-${second.id}-parcours`)).toBeTruthy();
     expect(screen.queryByTestId(`journal-card-${first.id}-parcours`)).toBeNull();
     // Recette du 20/11/2026 : « P » après le nom, cercle affiné (1), comme l'Agenda.
@@ -159,16 +163,43 @@ describe("Journal des routines (D-535)", () => {
     const order = titleLine.findAll((node) => typeof node.type === "string" && /-(name|parcours)$/.test(String(node.props.testID ?? ""))).map((node) => String(node.props.testID).replace(/^.*-/, ""));
     expect(order.indexOf("name")).toBeLessThan(order.indexOf("parcours"));
     expect(StyleSheet.flatten(screen.getByTestId(`journal-card-${second.id}-parcours`).props.style).borderWidth).toBe(1);
-    expect(text(`journal-card-${second.id}-year`)).toBe("2026");
+    // D-695 : date de début et « au » + date de fin (année d'une autre année que l'année en cours). [Date de création et année
+    // — remplacé.]
+    expect(text(`journal-card-${second.id}-date`)).toBe("5 août 2030");
+    expect(text(`journal-card-${second.id}-end`)).toBe("au 5 août 2030");
+    expect(screen.queryByTestId(`journal-card-${second.id}-year`)).toBeNull();
     expect(screen.queryByText("Démarrer")).toBeNull();
     expect(screen.queryByText("Terminer")).toBeNull();
-    // Modifier la routine : la plus ancienne repasse en tête.
-    await planning.updateRoutine(first.id, { name: "Matin", startDate: "2030-08-05", time: "09:00", repetition: null, entries: [entry(a.id)] });
+    // D-695 : tri par date de début — une date de début plus récente passe en tête. [Création / modification — remplacé.]
+    await planning.updateRoutine(first.id, { name: "Matin", startDate: "2030-08-12", time: "09:00", repetition: null, entries: [entry(a.id)] });
     await act(async () => {
       focusEffectHarness.effect?.();
     });
     await flush();
     expect(cards()[0]).toBe(`journal-card-${first.id}`);
+  });
+
+  it("D-695 : barre d'avancement — vide sans créneau complété ; créneau complété (Exécution liée) → remplie", async () => {
+    const a = await sessions.createStructured(input("Alpha"));
+    const routine = await plan({
+      name: "Matin",
+      repetition: { unit: "WEEK", every: 1, weekdays: [1], end: { kind: "FOR", count: 4 } },
+      entries: [entry(a.id)],
+    });
+    await renderJournal();
+    const fill = () => StyleSheet.flatten(screen.getByTestId(`journal-card-${routine.id}-progress-fill`).props.style).width;
+    expect(fill()).toBe("0%");
+    expect(text(`journal-card-${routine.id}-repetition`)).toBe("1×/sem.");
+    linked = [
+      { routineId: routine.id, occurrenceKey: "2030-08-05T08:00", rank: 1, executionId: "x1", sessionId: a.id, startedAt: "2030-08-05T08:01:00.000Z", businessStatus: "COMPLETED" },
+      { routineId: routine.id, occurrenceKey: "2030-08-12T08:00", rank: 1, executionId: "x2", sessionId: a.id, startedAt: "2030-08-12T08:01:00.000Z", businessStatus: "PARTIAL" },
+    ];
+    await act(async () => {
+      focusEffectHarness.effect?.();
+    });
+    await flush();
+    // 1 complété sur 4 planifiés ; le partiel ne compte pas.
+    expect(fill()).toBe("25%");
   });
 
   it("recette iPhone du 08/12/2026 (Agenda <> Routines) : routines et Exécutions liées lues une seule fois par chargement, même affichage", async () => {
@@ -277,9 +308,10 @@ describe("Journal des routines (D-535)", () => {
     expect(screen.queryByTestId(`journal-item-${routine.id}-summary`)).toBeNull();
     expect(text(`journal-item-${routine.id}-session-0-name`)).toBe("Alpha");
     expect(screen.queryByTestId(`journal-item-${routine.id}-composition-0-divider`)).toBeNull();
-    // r21-j-carte : symbole du calendrier devant la ligne 3.
-    expect(screen.getByTestId(`journal-card-${routine.id}-slots-badge`)).toBeTruthy();
-    expect(text(`journal-card-${routine.id}-slots`)).toMatch(/^(\d+ créneaux, du .+ au .+|1 créneau, le .+|Aucun créneau à venir)$/);
+    // D-695 (13/12/2026) : ligne 3 = exercices, « sans symbole ». [r21-j-carte : symbole du calendrier devant « N créneaux » —
+    // remplacé.]
+    expect(screen.queryByTestId(`journal-card-${routine.id}-slots-badge`)).toBeNull();
+    expect(text(`journal-card-${routine.id}-exercises-label`)).toBe("Squat");
     expect(screen.queryByTestId(`journal-card-${routine.id}-planned`) ?? screen.queryByTestId(`journal-card-${routine.id}-idle`)).toBeTruthy();
     fireEvent(screen.getByTestId(`journal-item-${routine.id}-swipe-card`), "accessibilityAction", { nativeEvent: { actionName: "duplicate" } });
     expect(mockPush).toHaveBeenLastCalledWith({ pathname: "/planning", params: { duplicateOf: routine.id } });
