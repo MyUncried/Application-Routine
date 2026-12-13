@@ -3851,9 +3851,9 @@ Précise : P8 et la règle « Prospectif » du calendrier du programme, qui port
 
 Demande de Hermann du 13/12/2026 : « choisir parmi plusieurs thèmes la couleur de fond des cadres des phases » ; « une phase […] suit le thème dans sa progression en fonction de l'ordre » ; « en plus des thèmes sur une seule variation de couleurs » ; « au-delà de la phase 6, le thème pourrait reprendre au début ». Planche Figma : « Planche — Thèmes de couleurs des phases » (14656:26238).
 
-- **Thème** : choisi par programme ; un thème compte 6 couleurs ordonnées. Thèmes multicolores (Doux, Nature, Océan, Intense) et thèmes d'une seule couleur, du plus clair au plus soutenu (Bleu, Violet, Sauge, Ardoise, Terracotta). Liste à arrêter par Hermann.
+- **Thème** : choisi par programme ; un thème compte 6 couleurs ordonnées. Thèmes multicolores (Doux, Nature, Océan) et thèmes d'une seule couleur, du plus clair au plus soutenu (Bleu, Violet, Rose, Sauge, Ardoise, Terracotta), arrêtés par Hermann le 13/12/2026 (« on peut garder tous les thèmes sauf Intense », thème Rose ajouté à sa demande). Valeurs de couleur : planche Figma.
 - **Attribution** : la phase de rang n prend la couleur n du thème ; la couleur suit l'ordre, donc se redistribue quand une phase est ajoutée ou supprimée. Au-delà de 6 phases, le thème reprend au début (phase 7 = couleur 1). Aucun choix de couleur manuel.
-- **Texte** : couleur du texte définie par couleur de fond pour le meilleur contraste (foncé sur les couleurs claires, blanc sur les plus soutenues et sur tout le thème Intense).
+- **Texte** : couleur du texte définie par couleur de fond pour le meilleur contraste (foncé sur les couleurs claires, blanc sur les plus soutenues).
 - **Portée** : cadres des phases de la frise au jour, intertitres et cartes des vues liste et tableau, bandes du calendrier ; rappel sur la carte du programme du catalogue (PROG 7) par une barre fine segmentée, segments proportionnels aux durées des phases, repère d'aujourd'hui si le programme est en cours (proposé, à dessiner).
 - **Phase sélectionnée** : rendu inchangé pour l'instant (fond bleu clair des valeurs actives), à revoir une fois les couleurs posées.
 - **À venir** : thème par défaut, emplacement du choix (ligne « Couleurs des phases » proposée dans la carte de structure), hachures des repos ton sur ton dans la couleur de la phase.
