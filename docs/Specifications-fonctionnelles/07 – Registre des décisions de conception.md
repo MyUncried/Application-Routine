@@ -3866,14 +3866,14 @@ Classe B, en conception ; aucun développement avant arrêt des thèmes.
 
 Demande de Hermann du 13/12/2026 : « afficher le nom, le programme (et sans programme le cas échéant) et une troisième information », et sur la zone de gauche de la carte, les dates de début et fin » ; « le nom du programme dans une pastille de couleur du thème choisi ».
 
-- **Colonne gauche** : date de début de la routine, et dessous « au » + date de fin (année seulement si elle diffère de l'année en cours ; « sans fin » si la routine n'a pas de date de fin).
+- **Colonne gauche**, sur trois lignes alignées sur celles de droite : date de début, « au » (12, gris), date de fin ; dates en 14 Semi Bold, année seulement si elle diffère de l'année en cours ; « sans fin » à la place de la date de fin si la routine n'en a pas.
 - **Ligne 1** : chevron, nom de la routine, repère Ⓟ si la routine est un parcours (au moins deux séances).
 - **Ligne 2** : nom du programme dans une pastille de la couleur 1 du thème du programme (D-694) ; « Sans programme » dans une pastille grise pour une routine non rattachée. À droite, alignée sur le bord : la répétition (« 3×/sem. », « Tous les jours », « Tous les N j », « N×/mois »).
 - **Ligne 3** : liste des exercices de la routine (de toutes ses séances pour un parcours), dans l'ordre, séparés par un point centré (« Squat · Fentes · Pont fessier + »), tronquée par « + » ; sans symbole. Les zones corporelles ne sont plus affichées sur la carte (demande de Hermann : « mettre la liste d'exercices à la place des zones corporelles »).
 - **Hauteur** : 84 (au lieu de 72), pour aérer les trois lignes et les deux dates.
 - **Alignement** : les lignes 2 et 3 commencent au même bord que le nom (après le chevron).
 - **Avancement** : trait de 3 points en bas de la carte, de la colonne gauche au bord droit ; part remplie = créneaux faits / créneaux planifiés de la routine, une seule couleur pour toutes les routines, bleu-violet #6F73E6 (indépendante du programme, que porte déjà la pastille), sur un fond violet pâle ; vide tant qu'aucun créneau n'est fait. Pas de détail par état sur la carte : les états des créneaux restent dans l'Agenda (la vue Routines sert à retrouver et gérer, pas à analyser).
-- **Typographie** : date de début en 14 Semi Bold (au lieu de 15) ; répétition en 12 Regular gris, la pastille dominant la ligne 2.
+- **Typographie** : dates en 14 Semi Bold (au lieu de 15) ; répétition en 12 Regular gris, la pastille dominant la ligne 2.
 - **Repère d'état** : seul le repère épais de gauche est conservé (celui de droite est retiré).
 - **Nom** : 15 Semi Bold (maintenu).
 - **Chevron** : « > » sur la carte repliée, qui pivote vers le bas quand la carte est dépliée, comme le titre du mois dans le sélecteur de date d'iOS (« Décembre 2026 > »). Composant de l'état déplié : icon/déplier (14710:28577). Vaut pour toutes les cartes dépliables.
