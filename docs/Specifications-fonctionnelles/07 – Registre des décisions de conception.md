@@ -3867,19 +3867,19 @@ Classe B, en conception ; aucun développement avant arrêt des thèmes.
 Demande de Hermann du 13/12/2026 : « afficher le nom, le programme (et sans programme le cas échéant) et une troisième information […] et sur la zone de gauche de la carte, les dates de début et fin » ; « le nom du programme dans une pastille de couleur du thème choisi ».
 
 - **Colonne gauche**, deux lignes centrées verticalement : date de début (14 Semi Bold), puis « au » + date de fin (12 Regular gris) ; année seulement si elle diffère de l'année en cours ; « sans fin » si la routine n'a pas de date de fin.
-- **Ligne 1** : chevron, nom de la routine, repère Ⓟ si la routine est un parcours (au moins deux séances).
-- **Ligne 2** : nom du programme dans une pastille de la couleur 1 du thème du programme (D-694) ; « Sans programme » dans une pastille grise pour une routine non rattachée. À droite, alignée sur le bord : la répétition (« 3×/sem. », « Tous les jours », « Tous les N j », « N×/mois »).
-- **Ligne 3** : liste des exercices de la routine (de toutes ses séances pour un parcours), dans l'ordre, séparés par un point centré (« Squat · Fentes · Pont fessier + »), tronquée par « + » ; sans symbole. Les zones corporelles ne sont plus affichées sur la carte (demande de Hermann : « mettre la liste d'exercices à la place des zones corporelles »).
-- **Hauteur** : 84 (au lieu de 72), pour aérer les trois lignes et les deux dates.
-- **Alignement** : les lignes 2 et 3 commencent au même bord que le nom (après le chevron).
+- **Groupement par programme** (Hermann, 13/12/2026 : « la vue Routine est illisible à l'écran, trop d'information texte par carte. Je propose sur la liste de grouper les routines par programme ») : un en-tête par programme (pastille de la couleur 1 du thème, nom du programme en 15 Semi Bold, dates du programme en 12 gris), groupe « Sans programme » en dernier ; programmes par date de début, la plus récente en premier ; un groupe vide n'est pas affiché ; recherche et filtre Actives / Terminées inchangés. Le programme n'est donc plus répété sur la carte.
+- **Ligne 1** : chevron, nom de la routine, repère Ⓟ si la routine est un parcours (au moins deux séances) ; à droite, alignée sur le bord, la répétition (« 3×/sem. », « Tous les jours », « Tous les N j », « N×/mois ») en 12 Regular gris.
+- **Ligne 2** : liste des exercices de la routine (de toutes ses séances pour un parcours), dans l'ordre, séparés par un point centré (« Squat · Fentes · Pont fessier + »), tronquée par « + » ; sans symbole. Les zones corporelles ne sont plus affichées sur la carte (demande de Hermann : « mettre la liste d'exercices à la place des zones corporelles »).
+- **Hauteur** : 68 (deux lignes).
+- **Alignement** : la ligne 2 commence au même bord que le nom (après le chevron).
 - **Avancement** : trait de 3 points en bas de la carte, de la colonne gauche au repère de droite ; part remplie = créneaux faits / créneaux planifiés de la routine, une seule couleur pour toutes les routines, bleu-violet #6F73E6 (indépendante du programme, que porte déjà la pastille), sur un fond violet pâle ; vide tant qu'aucun créneau n'est fait. Pas de détail par état sur la carte : les états des créneaux restent dans l'Agenda (la vue Routines sert à retrouver et gérer, pas à analyser).
-- **Typographie** : date de début en 14 Semi Bold (au lieu de 15) ; répétition en 12 Regular gris, la pastille dominant la ligne 2.
+- **Typographie** : date de début en 14 Semi Bold (au lieu de 15).
 - **Repère d'état** : repères épais à gauche et à droite, inchangés.
 - **Nom** : 15 Semi Bold (maintenu).
 - **Chevron** : « > » sur la carte repliée, qui pivote vers le bas quand la carte est dépliée, comme le titre du mois dans le sélecteur de date d'iOS (« Décembre 2026 > »). Composant de l'état déplié : icon/déplier (14710:28577). Vaut pour toutes les cartes dépliables.
 - **Retirés** : date de création et « N créneaux, du … au … » ; l'étiquette (spécialité) reste abandonnée.
-- **Tri par défaut** : date de début, la plus récente en haut (la colonne gauche montre désormais la date de début).
-- **Même nom** : deux routines de même séance dans deux programmes gardent le même nom ; le programme les distingue, sans suffixe ni index.
+- **Tri par défaut** : dans chaque groupe, date de début, la plus récente en haut.
+- **Même nom** : deux routines de même séance dans deux programmes gardent le même nom ; leur groupe les distingue, sans suffixe ni index.
 - Figma : composant « Carte routine » (page « Cartes - Icônes », 14706:26801), utilisé par « Calendrier — Journal — MVP » (onglet Routines) et les écrans qui le montrent en fond.
 
 Classe B.
