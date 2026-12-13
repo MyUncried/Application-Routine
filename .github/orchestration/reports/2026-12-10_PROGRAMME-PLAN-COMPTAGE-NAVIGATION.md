@@ -105,3 +105,4 @@ Communiqués dans le compte rendu de livraison.
 - Précision du 13/12/2026 (Hermann) : calendrier du programme, numéros plus petits, pastilles dans la bande de phase, nom de phase en petites capitales dans l'espace libre. PROG 21 ; D-633 (calendrier).
 - Précision du 13/12/2026 (Hermann) : calendrier, nom de phase au début de chaque phase, pastilles alignées à droite et cerclées de blanc, bandes claires. PROG 21 ; D-633.
 - Précision du 13/12/2026 (Hermann) : calendrier, semaines en bandes blanches espacées, séparations des jours limitées à la semaine, nom de phase une seule fois. PROG 21 ; D-633.
+- Précision du 13/12/2026 (Hermann) : calendrier, jour sélectionné en rond bleu, jours hors programme atténués, repos hachurés sur la bande seulement ; numéro de semaine non appliqué (semaines du calendrier ≠ périodes glissantes). PROG 21 ; D-633.
