@@ -223,6 +223,13 @@ Départ : `c231837d4`. Nœud Figma lu avant de coder (contexte de design et capt
 - Synchronisation : D (rendu) ; Figma PROG 19b à aligner.
 - iPhone : un peu plus d'air entre les numéros des jours et les cadres des phases ; le reste du tableau descend d'autant.
 
+### Recette — numéros des jours un peu plus petits (13/12/2026)
+
+- Hermann : « Tu peux légèrement réduire la taille du numéro de jour ».
+- Appliqué : numéros des jours en Inter Regular 12 (au lieu de 13), même couleur que le mois, même position. Test mis à jour ; `npx jest -w 2 src/features/programs` : 174 tests passés ; eslint sans erreur.
+- Synchronisation : D (rendu).
+- iPhone : numéros légèrement plus petits que le nom du mois.
+
 ### Commit final et état Git
 
 Commit de correction sur `programmes/frise-jour-20261212` (code, tests, spec, patch et ce rapport) ; hash et état Git communiqués dans le message de livraison. Pas de PR, pas de fusion.

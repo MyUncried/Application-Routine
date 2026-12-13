@@ -151,6 +151,12 @@ Sources : Figma `G6RY5Ebhgwb4AHIOYDwwvg`, page Prototype MVP, **PROG 19b « Prog
 - Test : `dayStrip.frise-jour.test.tsx` (cadres à 47, barre à 109). `npx jest -w 2 src/features/programs` : 174 tests passés ; tsc et eslint sans erreur.
 - Synchronisation : D (rendu) ; Figma PROG 19b à aligner.
 
+## Recette du 13/12/2026 — numéros des jours un peu plus petits
+
+- Hermann : « Tu peux légèrement réduire la taille du numéro de jour ».
+- Appliqué : numéros des jours en Inter Regular 12 (au lieu de 13), même couleur que le mois, même position. Test mis à jour ; `npx jest -w 2 src/features/programs` : 174 tests passés ; eslint sans erreur.
+- Synchronisation : D (rendu).
+
 ## À CLARIFIER
 
 Aucun.
