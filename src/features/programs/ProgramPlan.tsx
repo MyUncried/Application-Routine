@@ -9,12 +9,12 @@ import type { ProgramPlanView } from "@/domain/programs/ProgramRepository";
 import { fillTemplate } from "@/features/activities/movementChoicePresentation";
 import { strings } from "@/shared/i18n";
 import { appLocaleTag } from "@/shared/i18n/locale";
-import { colors, spacing, type } from "@/shared/ui/tokens";
+import { colors, layout, spacing, type } from "@/shared/ui/tokens";
 
 import { DAY_COLUMNS, dayStripLength, estimateTextWidth, firstProgramIndex, MONTH_LABEL_OFFSET, monthLabels, phaseFrames, restRuns, rightEdgeTrack, stickyTrack, stripBoundaries, visibleCenterTrack, WeekScrollTracker } from "./dayStripLayout";
 import { PhaseName, SMALL_CAPS_SCALE } from "./PhaseName";
 import type { PhaseItem } from "./ProgramPhases";
-import { stickyTranslate, type StickyScroll } from "./stickyScroll";
+import { STICKY_GAP, stickyShieldOpacity, stickyTranslate, type StickyScroll } from "./stickyScroll";
 import { weekIndexOf, type DescriptivePlan } from "./planDescription";
 import { DescriptiveList, DescriptiveTable } from "./ProgramPlanDescriptive";
 import { isDescriptiveView, monthWeeks, windowLast, type DurationNature, type PlanMark, type PlanMarkState, type PlanWindow, type ProgramPlanModel } from "./programPlanModel";
@@ -256,7 +256,7 @@ export function ProgramPlan(props: ProgramPlanProps) {
   const [descriptiveTop, setDescriptiveTop] = useState<number | null>(null);
   const onAnchor = props.onAnchor;
   // Vue (liste, tableau) : marge haute de 5 sous la ligne de vue ; position rapportée sous la ligne de vue figée.
-  const anchorAt = (top: number, y: number) => onAnchor?.(top + DESCRIPTIVE_MARGIN + y - rowHeight);
+  const anchorAt = (top: number, y: number) => onAnchor?.(top + DESCRIPTIVE_MARGIN + y - rowHeight - STICKY_GAP);
   const reportAnchor = (y: number) => {
     if (descriptiveY.current === null) pendingAnchor.current = y;
     else anchorAt(descriptiveY.current, y);
@@ -274,18 +274,29 @@ export function ProgramPlan(props: ProgramPlanProps) {
   // Frise au jour et calendrier : tout le plan se fige ; liste et tableau : la ligne de vue seule, jusqu'à la fin du plan.
   const boardFrozen = sticky !== undefined && !isDescriptiveView(window.view);
   const rowFrozen = sticky !== undefined && isDescriptiveView(window.view);
-  const listSticky = sticky !== undefined && descriptiveTop !== null ? { scrollY: sticky.scrollY, start: sticky.start + descriptiveTop + DESCRIPTIVE_MARGIN - rowHeight } : undefined;
+  const listSticky = sticky !== undefined && descriptiveTop !== null ? { scrollY: sticky.scrollY, start: sticky.start + descriptiveTop + DESCRIPTIVE_MARGIN - rowHeight - STICKY_GAP } : undefined;
+  // Une fois figé (Hermann, 13/12/2026) : fond de la page entre la zone de contexte et l'élément figé, et marge figée dessous ; rien de
+  // ce qui défile ne s'y voit.
+  const shields =
+    sticky === undefined ? null : (
+      <>
+        <Animated.View pointerEvents="none" style={[styles.shield, { top: -(sticky.cover ?? 0), height: sticky.cover ?? 0, opacity: stickyShieldOpacity(sticky) }]} testID="program-plan-shield-top" />
+        <Animated.View pointerEvents="none" style={[styles.shield, { bottom: -STICKY_GAP, height: STICKY_GAP, opacity: stickyShieldOpacity(sticky) }]} testID="program-plan-shield-bottom" />
+      </>
+    );
   return (
     <Animated.View
       testID="program-plan-board"
       onLayout={(event) => setBoardHeight(event.nativeEvent.layout.height)}
       style={[styles.board, boardFrozen ? { transform: [{ translateY: stickyTranslate(sticky, 0, null) }] } : null]}
     >
+      {boardFrozen ? shields : null}
       <Animated.View
         style={[styles.titleRow, rowFrozen ? { transform: [{ translateY: stickyTranslate(sticky, 0, boardHeight - rowHeight) }] } : null]}
         onLayout={(event) => setRowHeight(event.nativeEvent.layout.height)}
         testID="program-plan-title-row"
       >
+        {rowFrozen ? shields : null}
         <Text style={styles.title} numberOfLines={1} testID="program-plan-title">
           {window.view === "LIST" ? t.descriptive.titleList : window.view === "TABLE" ? t.descriptive.titleTable : planTitle(shown, model.end, model.today)}
         </Text>
@@ -844,6 +855,8 @@ const styles = StyleSheet.create({
   titleRow: { flexDirection: "row", alignItems: "center", minHeight: 44, gap: spacing[8], zIndex: 2, backgroundColor: colors.catalogueProgramsBackground },
   // Plan figé (frise au jour, calendrier) : fond de la page, opaque, au-dessus du contenu qui suit.
   board: { backgroundColor: colors.catalogueProgramsBackground },
+  // Fonds ajoutés une fois figé : pleine largeur de l'écran (marges latérales comprises).
+  shield: { position: "absolute", left: -layout.screenGutter, right: -layout.screenGutter, backgroundColor: colors.catalogueProgramsBackground },
   title: { flex: 1, fontFamily: "Inter_600SemiBold", fontWeight: "600", fontSize: 15, color: colors.textPrimary },
   arrows: { flexDirection: "row", gap: spacing[16], paddingHorizontal: spacing[8] },
   arrow: { width: 28, height: 32, alignItems: "center", justifyContent: "center" },

@@ -204,6 +204,20 @@ describe("jours du plan (D-633)", () => {
     expect(plan({ versions: changed, routines: [] }).days.filter((day) => day.periodStart).map((day) => day.date)).toContain(addDays(START, 3));
   });
 
+  it("repos intégrés ajoutés ou modifiés après le début (recette du 13/12/2026, « Tester ») : aucun repère aux dates d'effet ; inséré : repère", () => {
+    const base = setting({ phases: [{ id: "p1", periods: 6, adjustDays: 0 }] });
+    const rest = { durationDays: 2, cadenceDays: 7 } as CalendarSetting["rest"];
+    const versions = [
+      { effectiveFrom: START, anchorDate: START, setting: base },
+      { effectiveFrom: addDays(START, 1), anchorDate: START, setting: { ...base, rest } },
+      { effectiveFrom: addDays(START, 2), anchorDate: START, setting: { ...base, rest: { ...rest!, durationDays: 1 } } },
+    ];
+    const starts = plan({ versions, routines: [] }).days.filter((day) => day.periodStart).map((day) => day.date);
+    expect(starts.slice(0, 2)).toEqual([START, addDays(START, 7)]);
+    const inserted = [versions[0]!, { effectiveFrom: addDays(START, 1), anchorDate: START, setting: { ...base, rest, restMode: "INSERTED" as const } }];
+    expect(plan({ versions: inserted, routines: [] }).days.filter((day) => day.periodStart).map((day) => day.date)).toContain(addDays(START, 1));
+  });
+
   it("périodes calendaires : chaque lundi, et le premier jour", () => {
     const start = "2026-11-04";
     const versions = [{ effectiveFrom: start, anchorDate: start, setting: setting({ periodMode: "CALENDAR", prescribedDays: 19 }) }];

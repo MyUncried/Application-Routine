@@ -11,8 +11,22 @@ import type { Animated } from "react-native";
  * l'empilement ligne de vue + intertitre de phase.
  */
 
-/** Défilement de la page (ScrollView animée) et défilement auquel le haut du plan atteint le bas de la zone de contexte. */
-export type StickyScroll = { readonly scrollY: Animated.Value; readonly start: number };
+/**
+ * Défilement de la page (ScrollView animée) et défilement auquel le haut du plan atteint le bas de la zone de contexte ; `cover` :
+ * hauteur au-dessus du point de blocage (zone de contexte), couverte par le fond de la page une fois figé (Hermann, 13/12/2026).
+ */
+export type StickyScroll = { readonly scrollY: Animated.Value; readonly start: number; readonly cover?: number };
+
+/**
+ * Marge figée sous la ligne de vue (liste, tableau) et sous le plan (frise au jour, calendrier), sur le fond de la page : le contenu
+ * qui défile disparaît à cette distance (Hermann, 13/12/2026 : « conserver une marge sous le tableau avant de figer le défilement »).
+ */
+export const STICKY_GAP = 12;
+
+/** Opacité des fonds ajoutés une fois figé : nulle avant le point de blocage, pleine au-delà. */
+export function stickyShieldOpacity(sticky: StickyScroll): Animated.AnimatedInterpolation<number> {
+  return sticky.scrollY.interpolate({ inputRange: [sticky.start - 1, sticky.start], outputRange: [0, 1], extrapolate: "clamp" });
+}
 
 /**
  * Translation d'un élément qui se fige quand le défilement atteint `start` : nulle avant, égale au défilement au-delà, jusqu'à

@@ -1476,6 +1476,10 @@ describe("D-692 — vues descriptives du plan : liste par semaine et tableau par
     // Liste (13 semaines) : ligne de vue figée, plan non figé ; intertitre figé une fois la liste mesurée.
     expect(transformOf("program-plan-title-row")).toHaveLength(1);
     expect(transformOf("program-plan-board")).toBeUndefined();
+    // Fond de la page entre la zone de contexte et la ligne figée, et marge figée de 12 dessous (Hermann, 13/12/2026).
+    const row = screen.getByTestId("program-plan-title-row");
+    expect(StyleSheet.flatten(within(row).getByTestId("program-plan-shield-bottom").props.style)).toMatchObject({ bottom: -12, height: 12, position: "absolute" });
+    expect(within(row).getByTestId("program-plan-shield-top")).toBeTruthy();
     fireEvent(screen.getByTestId("program-plan-descriptive"), "layout", { nativeEvent: { layout: { x: 0, y: 44, width: 354, height: 3000 } } });
     fireEvent(screen.getByTestId("program-plan-phase-sticky-0"), "layout", { nativeEvent: { layout: { x: 0, y: 0, width: 354, height: 29 } } });
     await flush();
@@ -1492,6 +1496,9 @@ describe("D-692 — vues descriptives du plan : liste par semaine et tableau par
       await flush();
       expect(transformOf("program-plan-board")).toHaveLength(1);
       expect(transformOf("program-plan-title-row")).toBeUndefined();
+      // Marge figée sous le plan (« conserver une marge sous le tableau »).
+      expect(StyleSheet.flatten(screen.getByTestId("program-plan-shield-bottom").props.style)).toMatchObject({ bottom: -12, height: 12 });
+      expect(within(screen.getByTestId("program-plan-title-row")).queryByTestId("program-plan-shield-bottom")).toBeNull();
     }
   });
 
@@ -1512,7 +1519,7 @@ describe("D-692 — vues descriptives du plan : liste par semaine et tableau par
     const y = (scrollTo.mock.calls.at(-1)![0] as { y: number }).y;
     // Carte sous la ligne de vue et l'intertitre figés (Hermann, 13/12/2026) : 400 (plan) + 44 (vue) + 5 (marge) + 250 (carte)
     // − 29 (intertitre figé) − 44 (ligne de vue figée) − hauteur de la zone de contexte.
-    expect(y).toBeLessThanOrEqual(400 + 44 + 5 + 250 - 29 - 44);
+    expect(y).toBeLessThanOrEqual(400 + 44 + 5 + 250 - 29 - 44 - 12); // − 12 : marge figée sous la ligne de vue.
     expect(y).toBeGreaterThan(0);
     // Hermann, 13/12/2026 : liste ou tableau choisi au contrôle — la position verticale de la page ne change pas.
     scrollTo.mockClear();

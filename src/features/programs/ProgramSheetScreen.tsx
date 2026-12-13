@@ -1193,7 +1193,7 @@ export function ProgramSheetScreen({ params }: { readonly params: Params }) {
           {planModel !== null && effectiveWindow !== null ? (
             <View onLayout={onPlanLayout} collapsable={false} style={styles.planLayer} testID="program-plan-layer">
             <ProgramPlan
-              sticky={planTop === null ? undefined : { scrollY: pageScrollY, start: planTop - topHeight }}
+              sticky={planTop === null ? undefined : { scrollY: pageScrollY, start: planTop - topHeight, cover: topHeight }}
               descriptive={descriptivePlan}
               onAnchor={(y) => scrollToPlan(y, topHeight)}
               onOpenMovement={(movementId) => router.push({ pathname: "/movement-sheet", params: { movementId } })}

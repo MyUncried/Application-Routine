@@ -138,6 +138,8 @@ function versionOf(versions: readonly CalendarVersion[], day: LocalDate): Calend
  * N jours actifs) ; calendaires, chaque lundi. Le premier jour du programme commence une période ; la date d'effet d'une version aussi,
  * seulement si elle change le découpage (ancrage, mode, durée de la période, repos) [toute date d'effet — remplacé le 13/12/2026 :
  * une modification des phases seules, faite le jour du début, ajoutait un repère au lendemain, collé au premier (« 13 » et « 14 »)].
+ * Repos intégrés : ils sont à l'intérieur des périodes et ne déplacent pas le découpage ; un changement de repos n'ajoute donc pas de
+ * repère [repos toujours comparés — remplacé le 13/12/2026, recette des vues descriptives : repères « 12 », « 13 », « 14 » collés].
  */
 function sameCutting(a: CalendarVersion, b: CalendarVersion): boolean {
   const x = a.setting;
@@ -147,7 +149,7 @@ function sameCutting(a: CalendarVersion, b: CalendarVersion): boolean {
     x.periodMode === y.periodMode &&
     x.periodDays === y.periodDays &&
     x.restMode === y.restMode &&
-    JSON.stringify(x.rest) === JSON.stringify(y.rest)
+    (x.restMode === "INTEGRATED" || JSON.stringify(x.rest) === JSON.stringify(y.rest))
   );
 }
 

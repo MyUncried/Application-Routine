@@ -139,9 +139,23 @@ Tableau (PROG 20f) :
   - Le positionnement à l'ouverture place la semaine visée sous les éléments figés, sans marge.
 - **Interprétation à confirmer** : « le défilement vertical doit s'arrêter » est compris comme « ce qui est au-dessus du plan ne défile plus au-delà », pas comme un arrêt complet de la page. En liste et en tableau, le contenu de la vue continue de défiler sous la ligne figée. En frise au jour et en calendrier, seul ce qui suit le plan défile encore.
 
+## Recette n° 4 du 13/12/2026 (demande de Hermann, recopiée, avec trois captures)
+
+> Écran Plan : il faut conserver une marge sous le tableau avant de figer le défilement
+> Écrans Liste et Tableau : il faut aussi conserver une marge sous le contrôle segmenté avant de figer le défilement, et entre le contrôle segmenté et la zone de contrôle le fond doit resté coloré et on ne doit pas voir ce qui défile entre les deux (voir photo)
+> Liste Plan : corriger le bug d'affichage (deux photos pour illustrer) en début de première période
+
+- **R4-1 Marge figée** : 12 sous la ligne de vue figée (liste, tableau) et sous le plan figé (frise au jour, calendrier), sur le fond de la page ; le contenu qui défile disparaît à cette distance. En liste, l'intertitre se fige sous cette marge ; le positionnement à l'ouverture en tient compte.
+- **R4-2 Fond entre la zone de contexte et l'élément figé** : une fois figé, le fond de la page couvre toute la hauteur au-dessus de l'élément, jusqu'en haut de l'écran, sous la zone de contexte ; le fondu de la zone de contexte se fond dans ce fond, sans rien de ce qui défile (capture : « 1 semaine » visible entre les deux). Pleine largeur de l'écran.
+- **R4-3 Début de la frise au jour** (« Liste Plan » compris comme la frise au jour, les deux captures étant de cette vue). Deux causes, reproduites avec un calendrier construit comme celui de « Tester » :
+  - *Numéros collés « 12 13 14 »* : les modifications faites après le début créent des versions datées du lendemain (P8) ; un changement de repos intégrés ajoutait un repère de période à chaque date d'effet, alors que ces repos ne déplacent pas le découpage. Corrigé : en repos intégrés, un changement de repos n'ajoute plus de repère (le repos reste comparé en repos insérés). Classe A : règle de la recette du 12/12/2026 « pas de repère de période à chaque version » (commit `56a2672f6`).
+  - *Jour isolé au début* (« Tester » : jour 12 vide ; « Rééducation du genou » : petit cadre de la phase le 11, avant un début reporté au 21) : la modification a été faite le jour du début. Le programme est alors considéré comme commencé (`isProgramStarted` : début ≤ aujourd'hui), donc la nouvelle version ne prend effet que le lendemain (P8 : jours passés et aujourd'hui protégés). Le jour du début garde la phase de la version d'origine ; les nouvelles phases commencent le lendemain et sont décalées d'un jour sur les périodes (Mobilité du 13 au 19 pour une période du 12 au 18). **Non corrigé** : règle de calcul du programme, décision de Hermann nécessaire (voir À CLARIFIER).
+
 ## À CLARIFIER
 
-Aucun point bloquant. Points à confirmer après l'essai : symboles (2), libellé des périodes qui ne durent pas 7 jours (9), défilement de la page à l'ouverture (13).
+
+- **Q-R4 (bloque seulement la correction du jour isolé au début de la frise)** : une modification enregistrée le jour du début d'un programme doit-elle s'appliquer dès ce jour (remplacer la version d'origine) plutôt que le lendemain ? Recommandation : oui si aucune séance du programme n'a été réalisée ni commencée ce jour-là ; sinon, garder P8 (effet le lendemain). Les programmes déjà enregistrés (« Tester », « Rééducation du genou ») garderaient leur jour isolé : la correction ne vaut que pour les modifications futures.
+[Aucun point bloquant — remplacé le 13/12/2026 par Q-R4.] Points à confirmer après l'essai : symboles (2), libellé des périodes qui ne durent pas 7 jours (9), défilement de la page à l'ouverture (13).
 
 ## Synchronisation code et documentation
 
@@ -185,3 +199,13 @@ Recette n° 3 (13/12/2026) :
 | Translation animée native plutôt que `stickyHeaderIndices` | D | Zone de contexte superposée, empilement | Aucun. |
 
 Le patch `doc-d692-precisions-20261213.patch` est régénéré et regroupe les recettes n° 1 à 3. Vérifié par `git apply --cached --check` sur `8cd563379`. **Préparé, non appliqué.**
+
+Recette n° 4 (13/12/2026) :
+
+| Comportement touché | Classe | Source | Documents |
+|---|---|---|---|
+| Marge figée sous l'élément figé ; fond de la page entre la zone de contexte et lui | B | Demande de Hermann ci-dessus | Registre D-692 (puce « Défilement » précisée). |
+| Pas de repère de période aux dates d'effet d'un changement de repos intégrés | A | Recette du 12/12/2026, « pas de repère de période à chaque version » | Aucun. |
+| Jour isolé au début (modification le jour du début) | C | P8, `isProgramStarted` | À CLARIFIER (Q-R4). |
+
+Patch `doc-d692-precisions-20261213.patch` régénéré (recettes n° 1 à 4), vérifié par `git apply --cached --check` sur `8cd563379`. **Préparé, non appliqué.**
