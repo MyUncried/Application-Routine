@@ -108,3 +108,7 @@ Communiqués dans le compte rendu de livraison.
 - Précision du 13/12/2026 (Hermann) : calendrier, jour sélectionné en rond bleu, jours hors programme atténués, repos hachurés sur la bande seulement ; numéro de semaine non appliqué (semaines du calendrier ≠ périodes glissantes). PROG 21 ; D-633.
 - Mise à jour du 13/12/2026 (Hermann) : composant « Contrôle — Vue du plan » à quatre symboles (frise, liste, tableau, calendrier) repris du développement, variante « tableau sélectionné » ajoutée ; instances mises à jour sur les écrans du programme, flèches recalées ; titres « Semaines planifiées » (PROG 20d) et « Progression hebdo » (PROG 20f). D-692 annoté.
 - Nettoyage du 13/12/2026 (Hermann) : écrans PROG 20, 20b, 20c et 20e supprimés de Figma ; rangée des écrans PROG recompactée. CE-PROG-02-C annoté.
+
+## Complément du 13/12/2026 — couleurs des phases (D-694)
+
+- Planche Figma des thèmes (14656:26238), sous la rangée des écrans PROG. Règles de Hermann : couleur selon l'ordre des phases, thèmes multicolores et monochromes, reprise du thème au-delà de 6 phases. Registre D-694 (en conception). Aucun test applicable.
