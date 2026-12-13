@@ -129,3 +129,9 @@ Communiqués dans le compte rendu de livraison.
 - Demande de Hermann : « mets le nom de la phase sur la première ligne du tableau et le nombre de semaine juste en dessous » ; « c'est déjà développé comme ça ».
 - Figma PROG 20f (14615:26381) mis en conformité : nom et durée dans l'en-tête de chaque carte, intertitres retirés.
 - Docs : D-692 précisé. Classe A (conformité au développement), rien à développer. Aucun test applicable.
+
+## Complément du 13/12/2026 — analyse des formats de programme
+
+- Demande de Hermann : analyse des programmes (sport, fitness, yoga, remise en forme) en vue d'une page de formats de programme, sur le modèle des formats de séance.
+- Livrable : `docs/KODJO-Formats-programmes-analyse-2026-12-13.md` (proposition non arbitrée : 12 modèles, questionnaires, préremplissage sur le modèle actuel, 2 points à arbitrer).
+- Aucune règle validée, aucune modification Figma. Aucun test applicable.
