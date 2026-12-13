@@ -103,3 +103,4 @@ Communiqués dans le compte rendu de livraison.
 - Décision de Hermann : développer 20d et 20f pour essai, à la place de la frise à la semaine. Registre D-692, annotations D-672 ; CE-PROG-02-C. Classe B. Aucun test applicable.
 - Décision du 13/12/2026 (Hermann) : modification en cours de programme, structure immédiate et séances du jour protégées. Registre D-693 ; calendrier du programme (Prospectif, P8). Classe B. Aucun test applicable.
 - Précision du 13/12/2026 (Hermann) : calendrier du programme, numéros plus petits, pastilles dans la bande de phase, nom de phase en petites capitales dans l'espace libre. PROG 21 ; D-633 (calendrier).
+- Précision du 13/12/2026 (Hermann) : calendrier, nom de phase au début de chaque phase, pastilles alignées à droite et cerclées de blanc, bandes claires. PROG 21 ; D-633.
