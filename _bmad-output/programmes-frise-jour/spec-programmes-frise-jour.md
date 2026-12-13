@@ -137,6 +137,13 @@ Sources : Figma `G6RY5Ebhgwb4AHIOYDwwvg`, page Prototype MVP, **PROG 19b « Prog
 - Non modifié (reporté par Hermann le 12/12/2026 : « Non pas pour l'instant ») : le « + » (`addPhase`) lit toujours la durée enregistrée de la dernière phase (diagnostic `2026-12-12_PROGRAMMES-AJOUT-PHASE-DIAGNOSTIC.md`, même cause).
 - Test : `phaseMutations.test.ts` « dernière phase allongée par la durée du programme » (durée courante 3 pour 1 enregistrée ; roue à 4 : une période de plus). Suites programmes, planification, domaine et i18n : 3 281 tests passés, 4 ignorés ; tsc et eslint sans erreur.
 
+## Recette du 13/12/2026 — numéros des jours
+
+- Hermann : « Augmente la taille des numéros de jours, à l'identique du mois ».
+- Appliqué (`dayAxis`) : Inter Regular 13, gris secondaire, comme le nom du mois ; centré dans la ligne des jours (haut 24, hauteur de ligne 16). [Inter Medium 8,5 (mesure PROG 19b) — remplacé.]
+- Test : `dayStrip.frise-jour.test.tsx` (police, taille et couleur identiques au mois). `npx jest -w 2 src/features/programs` : 174 tests passés ; tsc et eslint sans erreur.
+- Synchronisation : D (rendu). Écart à Figma demandé par Hermann : PROG 19b (numéros en 8,5) à aligner.
+
 ## À CLARIFIER
 
 Aucun.

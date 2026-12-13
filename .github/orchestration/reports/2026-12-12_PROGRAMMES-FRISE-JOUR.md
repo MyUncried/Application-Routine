@@ -207,6 +207,14 @@ Départ : `c231837d4`. Nœud Figma lu avant de coder (contexte de design et capt
 - Test : `phaseMutations.test.ts` « dernière phase allongée par la durée du programme » (durée courante 3 pour 1 enregistrée ; roue à 4 : une période de plus). Suites programmes, planification, domaine et i18n : 3 281 tests passés, 4 ignorés ; tsc et eslint sans erreur.
 - iPhone : sélectionner « Phase 5 » : la carte affiche « 2 semaines », comme le cadre ; la roue part de 2 ; passer à 3 repousse la fin d'une semaine (13 mars 2027).
 
+### Recette — numéros des jours (13/12/2026)
+
+- Hermann : « Augmente la taille des numéros de jours, à l'identique du mois ».
+- Appliqué (`dayAxis`) : Inter Regular 13, gris secondaire, comme le nom du mois ; centré dans la ligne des jours (haut 24, hauteur de ligne 16). [Inter Medium 8,5 (mesure PROG 19b) — remplacé.]
+- Test : `dayStrip.frise-jour.test.tsx` (police, taille et couleur identiques au mois). `npx jest -w 2 src/features/programs` : 174 tests passés ; tsc et eslint sans erreur.
+- Synchronisation : D (rendu). Écart à Figma demandé par Hermann : PROG 19b (numéros en 8,5) à aligner.
+- iPhone : numéros des jours de la taille du nom du mois, dans la ligne des jours, sans toucher les cadres des phases ; vérifier « 31 » à côté du pointillé du 1er février.
+
 ### Commit final et état Git
 
 Commit de correction sur `programmes/frise-jour-20261212` (code, tests, spec, patch et ce rapport) ; hash et état Git communiqués dans le message de livraison. Pas de PR, pas de fusion.

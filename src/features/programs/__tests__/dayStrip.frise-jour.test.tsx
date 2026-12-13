@@ -220,6 +220,9 @@ describe("rendu : cadres dans le tableau", () => {
     expect(StyleSheet.flatten(name.props.style)).toMatchObject({ left: 6, width: 14 * DW - 12, fontSize: 10.5 });
     expect(screen.queryByTestId("program-plan-mark-k1")).toBeNull();
     expect(screen.getByTestId("program-plan-month-2026-09-15")).toHaveTextContent("septembre");
+    // Numéros des jours à l'identique du mois (recette du 13/12/2026).
+    const month = StyleSheet.flatten(screen.getByTestId("program-plan-month-2026-09-15").props.style);
+    expect(StyleSheet.flatten(screen.getByTestId("program-plan-day-label-2026-09-15").props.style)).toMatchObject({ fontFamily: month.fontFamily, fontSize: month.fontSize, color: month.color });
     expect(screen.getByTestId("program-plan-month-2026-10-01")).toHaveTextContent("octobre");
     expect(screen.getByTestId("program-plan-day-label-2026-09-24")).toHaveTextContent("24");
   });
