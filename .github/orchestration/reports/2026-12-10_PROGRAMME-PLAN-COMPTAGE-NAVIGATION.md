@@ -115,3 +115,4 @@ Communiqués dans le compte rendu de livraison.
 - Illustration du 13/12/2026 (Hermann) : thème Nature appliqué sur PROG 19b, 20d, 20f, 21 et PROG 7 ; ligne « Couleurs des phases » dans la carte de structure (PROG 13d). D-694.
 - Précisions du 13/12/2026 (Hermann) : vue liste, couleur sur l'en-tête des semaines ; carte programme, frise des phases avec nom et durée, triangle d'aujourd'hui, ligne « planifications · séances » retirée. PROG 7, 20d ; D-694, CE catalogue des programmes.
 - Précisions du 13/12/2026 (Hermann) : carte programme, cadres plus hauts, triangle sous la frise, thème Océan sur le second programme, frise contrainte à la largeur de la carte (pas de glissement). D-694.
+- Décision du 13/12/2026 (Hermann) : légende sous la frise de la carte programme quand un nom est tronqué ou masqué. PROG 7 (troisième carte « Saison triathlon », thème Rose, 8 phases). D-694.
