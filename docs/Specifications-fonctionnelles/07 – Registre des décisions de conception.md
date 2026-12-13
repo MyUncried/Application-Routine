@@ -3876,7 +3876,7 @@ Demande de Hermann du 13/12/2026 : « afficher le nom, le programme (et sans pro
 - **Repère d'état** : repères épais à gauche et à droite, inchangés.
 - **Nom** : 15 Semi Bold (maintenu).
 - **Chevron** : « > » sur la carte repliée, qui pivote vers le bas quand la carte est dépliée, comme le titre du mois dans le sélecteur de date d'iOS (« Décembre 2026 > »). Composant de l'état déplié : icon/déplier (14710:28577). Vaut pour toutes les cartes dépliables.
-- **Retirés** : date de création, « N créneaux, du … au … » et barre d'avancement (essayée puis retirée : « pas élégante à l'écran ») ; l'étiquette (spécialité) reste abandonnée.
+- **Retirés** : date de création, « N créneaux, du … au … » ; pas de barre d'avancement ; l'étiquette (spécialité) reste abandonnée.
 - **Tri par défaut** : dans chaque groupe, date de début, la plus récente en haut.
 - **Même nom** : deux routines de même séance dans deux programmes gardent le même nom ; leur groupe les distingue, sans suffixe ni index.
 - Figma : composant « Carte routine » (page « Cartes - Icônes », 14706:26801), utilisé par « Calendrier — Journal — MVP » (onglet Routines) et les écrans qui le montrent en fond.
