@@ -225,6 +225,17 @@ Tableau (PROG 20f) :
 - **R9-2 Tableau** : le nom de la phase (petites capitales, semi-gras 13 [15 depuis la demande de Hermann du 13/12/2026 : « Augmente un peu la taille des noms de phase » — rendu, appliqué au nom dans l'en-tête du tableau, ajouté juste avant ; liste, frise et calendrier inchangés]), puis sa durée (« 4 semaines », 10, gris), occupent la première cellule d'en-tête de chaque tableau, sur les lignes du numéro et de la date des semaines. Il n'y a plus d'intertitre au-dessus du tableau. La liste garde son intertitre, qui reste figé.
 - **Tests** : `programCalendar.test.ts` (fin R2 de la structure) ; `ProgramPlanDescriptive.test.tsx` (en-tête du tableau).
 
+## Recette n° 11 du 13/12/2026 (demande de Hermann, recopiée)
+
+> Affiche 4 phases maximum, avec un petit triangle à droite de la dernière colonne sur la ligne d'en tête et centré verticalement, on se déplace entre les semaine par glisser droite gauche fluide avec retour haptique à chaque colonne déplacée
+
+- **Interprétation** : « 4 phases » compris comme 4 semaines (colonnes) visibles par tableau, puisque la suite parle de colonnes et de semaines. Le nombre de tableaux affichés ne change pas. À confirmer.
+- **R11-1** : au plus 4 colonnes visibles par tableau, de 38 (34 si la colonne des exercices descendait sous 86). Au-delà de 4 semaines, les colonnes défilent horizontalement et la colonne des exercices reste fixe.
+- **R11-2** : un petit triangle gris (5 × 8), à droite de la dernière colonne visible, centré sur la ligne d'en-tête, signale les semaines suivantes. Il disparaît en fondu à la dernière colonne et réapparaît de même.
+- **R11-3** : glisser horizontal natif et fluide, avec arrêt sur une colonne (plusieurs si le geste est rapide ou ample, comme la frise au jour). Retour haptique à chaque colonne franchie pendant le geste (`WeekScrollTracker`, même retour que la frise au jour).
+- **R11-4** : à l'ouverture, la semaine en cours est dans la dernière colonne visible (ou plus à gauche aux bornes).
+- **Tests** : `ProgramPlanDescriptive.test.tsx` (4 colonnes, aimantation, triangle, retour haptique, pas de défilement à 4 semaines ou moins).
+
 ## À CLARIFIER
 
 
@@ -322,3 +333,11 @@ Recette n° 9 (13/12/2026) :
 | Flèches du calendrier conservées | A | Décision de Hermann ci-dessus | Aucun (déjà écrit en recette n° 5). |
 
 Patch `doc-d692-precisions-20261213.patch` régénéré (recettes n° 1 à 9), vérifié par `git apply --cached --check` sur `8cd563379`. **Préparé, non appliqué.**
+
+Recette n° 11 (13/12/2026) :
+
+| Comportement touché | Classe | Source | Documents |
+|---|---|---|---|
+| 4 semaines visibles par tableau, triangle, glisser colonne par colonne avec retour haptique | B | Demande de Hermann ci-dessus | Registre D-692 (puce « Tableau par phase ») annoté. |
+
+Patch `doc-d692-precisions-20261213.patch` régénéré (recettes n° 1 à 11), vérifié par `git apply --cached --check` sur `8cd563379`. **Préparé, non appliqué.**

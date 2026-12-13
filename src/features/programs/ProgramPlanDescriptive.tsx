@@ -1,10 +1,15 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
-import { Animated, Pressable, ScrollView, StyleSheet, Text, View, type LayoutChangeEvent } from "react-native";
+import * as Haptics from "expo-haptics";
+import { Animated, Pressable, ScrollView, StyleSheet, Text, View, type LayoutChangeEvent, type NativeScrollEvent, type NativeSyntheticEvent } from "react-native";
+import Svg, { Path } from "react-native-svg";
 
 import { MediaPreview, useMediaUriResolver } from "@/features/activities/MediaPreview";
 import type { ExercisePhoto } from "@/features/sessions/sessionExerciseVolumes";
 import { strings } from "@/shared/i18n";
+import { FadeView } from "@/shared/ui/Fade";
 import { colors } from "@/shared/ui/tokens";
+
+import { WeekScrollTracker } from "./dayStripLayout";
 
 import { PhaseName } from "./PhaseName";
 import { headingTravels, stickyTranslate, type StickyScroll } from "./stickyScroll";
@@ -235,12 +240,39 @@ export function DescriptiveList({ plan, phaseNames, anchorIndex, onAnchor, onOpe
 
 // ——— Tableau par phase (PROG 20f) ———
 
-/** Colonnes : 38 jusqu'à ce que la colonne des exercices descende à 86, puis 34 ; au-delà, défilement horizontal. */
+/**
+ * Hermann, 13/12/2026 : « Affiche 4 [semaines] maximum, avec un petit triangle à droite de la dernière colonne sur la ligne d'en tête et
+ * centré verticalement, on se déplace entre les semaine par glisser droite gauche fluide avec retour haptique à chaque colonne
+ * déplacée ». Au plus 4 colonnes visibles ; au-delà, défilement horizontal colonne par colonne et place du triangle à droite.
+ * [Colonnes de 38 jusqu'à ce que la colonne des exercices descende à 86, puis 34, toutes visibles tant qu'elles tiennent — remplacé.]
+ */
+export const TABLE_VISIBLE_WEEKS = 4;
+/** Place du triangle, à droite de la dernière colonne visible. */
+export const TABLE_MORE_WIDTH = 10;
+
+/** Colonnes de 38 (34 si la colonne des exercices descendait sous 86) ; défilement au-delà de 4 semaines. */
 export function tableGeometry(width: number, weeks: number): { readonly column: number; readonly name: number; readonly scroll: boolean } {
   const room = width - 50 - 12 - 2;
-  if (room - weeks * 38 >= 86) return { column: 38, name: room - weeks * 38, scroll: false };
-  if (room - weeks * 34 >= 86) return { column: 34, name: room - weeks * 34, scroll: false };
-  return { column: 34, name: 86, scroll: true };
+  const scroll = weeks > TABLE_VISIBLE_WEEKS;
+  const shown = Math.min(weeks, TABLE_VISIBLE_WEEKS);
+  const reserve = scroll ? TABLE_MORE_WIDTH : 0;
+  const column = room - shown * 38 - reserve >= 86 ? 38 : 34;
+  return { column, name: Math.max(86, room - shown * column - reserve), scroll };
+}
+
+/** Triangle « semaines suivantes » (Hermann, 13/12/2026), centré sur la ligne d'en-tête. */
+function MoreWeeks({ visible, testID }: { readonly visible: boolean; readonly testID: string }) {
+  return (
+    <View style={styles.more} pointerEvents="none">
+      {visible ? (
+        <FadeView testID={testID}>
+          <Svg width={5} height={8}>
+            <Path d="M0 0 L5 4 L0 8 Z" fill={GREY} />
+          </Svg>
+        </FadeView>
+      ) : null}
+    </View>
+  );
 }
 
 function PhaseTable({ plan, phase, width, names, onOpenMovement }: { readonly plan: DescriptivePlan; readonly phase: DescriptivePhase; readonly width: number; readonly names: ReadonlyMap<string, string>; readonly onOpenMovement: OpenMovement }) {
@@ -292,8 +324,22 @@ function PhaseTable({ plan, phase, width, names, onOpenMovement }: { readonly pl
       </View>
     </View>
   );
-  const visible = width - 12 - (50 + name + 2);
-  const initialX = currentAt < 0 ? 0 : Math.max(0, Math.min(columnsWidth - visible, currentAt * column - (visible - column)));
+  // Ouverture : la semaine en cours dans la dernière colonne visible (ou plus à gauche aux bornes).
+  const lastFirst = Math.max(0, phase.weeks.length - TABLE_VISIBLE_WEEKS);
+  const initialFirst = currentAt < 0 ? 0 : Math.max(0, Math.min(lastFirst, currentAt - (TABLE_VISIBLE_WEEKS - 1)));
+  const initialX = initialFirst * column;
+  const [shownFirst, setShownFirst] = useState(initialFirst);
+  const [tracker] = useState(() => new WeekScrollTracker(initialX, column));
+  useEffect(() => {
+    tracker.configure(column, lastFirst, (index, touching) => {
+      // Retour haptique à chaque colonne franchie pendant le geste (même retour que la frise au jour).
+      if (touching) Haptics.selectionAsync().catch(() => undefined);
+      setShownFirst(index);
+    });
+  }, [tracker, column, lastFirst]);
+  const settle = (event: NativeSyntheticEvent<NativeScrollEvent>) => {
+    setShownFirst(tracker.settle(event.nativeEvent.contentOffset.x));
+  };
   return (
     <View style={styles.tableCard} testID={`program-plan-table-${firstIndex}`}>
       <View style={[styles.namesColumn, { width: 50 + name + 2 }]}>
@@ -328,9 +374,30 @@ function PhaseTable({ plan, phase, width, names, onOpenMovement }: { readonly pl
         </View>
       </View>
       {scroll ? (
-        <ScrollView horizontal showsHorizontalScrollIndicator={false} contentOffset={{ x: initialX, y: 0 }} style={styles.columnsScroll} testID={`program-plan-table-scroll-${firstIndex}`}>
-          {columns}
-        </ScrollView>
+        <>
+          <ScrollView
+            horizontal
+            showsHorizontalScrollIndicator={false}
+            contentOffset={{ x: initialX, y: 0 }}
+            // Défilement natif fluide, arrêt sur une colonne (plusieurs si le geste est rapide ou ample, comme la frise au jour).
+            snapToInterval={column}
+            disableIntervalMomentum={false}
+            decelerationRate="normal"
+            directionalLockEnabled
+            scrollEventThrottle={16}
+            onScrollBeginDrag={() => tracker.begin()}
+            onScroll={(event) => tracker.move(event.nativeEvent.contentOffset.x)}
+            onMomentumScrollEnd={settle}
+            onScrollEndDrag={(event) => {
+              if (Math.abs(event.nativeEvent.velocity?.x ?? 0) < 0.05) settle(event);
+            }}
+            style={[styles.columnsScroll, { width: TABLE_VISIBLE_WEEKS * column }]}
+            testID={`program-plan-table-scroll-${firstIndex}`}
+          >
+            {columns}
+          </ScrollView>
+          <MoreWeeks visible={shownFirst < lastFirst} testID={`program-plan-table-more-${firstIndex}`} />
+        </>
       ) : (
         columns
       )}
@@ -389,7 +456,9 @@ const styles = StyleSheet.create({
   // Tableau (PROG 20f).
   tableCard: { flexDirection: "row", backgroundColor: colors.background, borderRadius: 12, overflow: "hidden", paddingRight: 12 },
   namesColumn: { paddingLeft: 12 },
-  columnsScroll: { flex: 1 },
+  columnsScroll: { flexGrow: 0 },
+  // Triangle centré sur la ligne d'en-tête (46), à droite de la dernière colonne visible.
+  more: { width: TABLE_MORE_WIDTH, height: 46, alignItems: "center", justifyContent: "center" },
   cells: { flexDirection: "row" },
   tableHeader: { height: 46 },
   headerCell: { alignItems: "center", paddingTop: 10 },
