@@ -1,5 +1,6 @@
 import { describe, expect, it, jest } from "@jest/globals";
 import { fireEvent, render, screen } from "@testing-library/react-native";
+import { StyleSheet } from "react-native";
 
 import type { DescriptivePlan, DescriptiveWeek } from "@/features/programs/planDescription";
 import { DescriptiveList, DescriptiveTable } from "@/features/programs/ProgramPlanDescriptive";
@@ -53,5 +54,7 @@ describe("tableau : nom de la phase et durée dans la première cellule d'en-tê
     expect(header.props.children).toBeTruthy();
     expect(screen.getByLabelText("Mobilité")).toBeTruthy();
     expect(screen.getByText("1 semaine")).toBeTruthy();
+    // Hermann, 13/12/2026 : nom un peu plus grand (15). [13 — remplacé.]
+    expect(StyleSheet.flatten(screen.getByLabelText("Mobilité").props.style)).toMatchObject({ fontSize: 15 });
   });
 });

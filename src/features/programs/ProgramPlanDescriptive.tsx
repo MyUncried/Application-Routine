@@ -300,7 +300,7 @@ function PhaseTable({ plan, phase, width, names, onOpenMovement }: { readonly pl
         {/* Hermann, 13/12/2026 : « mettre le nom de la phase et en dessous le nombre de semaines directement dans chaque tableau sur la
             première ligne d'en tête du tableau ». [Intertitre au-dessus du tableau — remplacé.] */}
         <View style={[styles.tableHeader, styles.headerPhase]} testID={`program-plan-phase-heading-${firstIndex}`}>
-          <PhaseName name={phaseTitle(names, phase)} size={13} style={styles.headerPhaseName} numberOfLines={1} />
+          <PhaseName name={phaseTitle(names, phase)} size={15} style={styles.headerPhaseName} numberOfLines={1} />
           <Text style={styles.headerDate} numberOfLines={1}>
             {phaseLength(plan, phase)}
           </Text>
@@ -395,7 +395,9 @@ const styles = StyleSheet.create({
   headerCell: { alignItems: "center", paddingTop: 10 },
   // Nom de la phase et durée dans la première cellule d'en-tête, sur les lignes du numéro et de la date des semaines.
   headerPhase: { paddingTop: 10 },
-  headerPhaseName: { fontFamily: "Inter_600SemiBold", fontWeight: "600", fontSize: 13, lineHeight: 16, color: colors.textPrimary },
+  // Hermann, 13/12/2026 : « Augmente un peu la taille des noms de phase » — 15. [13 — remplacé.] Paddings réduits de 1 : la ligne
+  // de la durée reste à hauteur de la date des semaines.
+  headerPhaseName: { marginTop: -1, fontFamily: "Inter_600SemiBold", fontWeight: "600", fontSize: 15, lineHeight: 18, color: colors.textPrimary },
   headerWeek: { fontFamily: "Inter_600SemiBold", fontWeight: "600", fontSize: 13, lineHeight: 16, color: colors.textPrimary },
   headerWeekCurrent: { fontFamily: "Inter_600SemiBold", fontWeight: "600", fontSize: 13, lineHeight: 16, color: colors.primary },
   headerDate: { marginTop: 1, fontFamily: "Inter_400Regular", fontSize: 10, lineHeight: 12, color: GREY },
