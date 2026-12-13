@@ -52,6 +52,20 @@ function consumedThrough(setting: CalendarSetting, calendar: ProgramCalendar, ph
   return calendar.days.filter((day) => day.phaseId === phaseId && day.date <= until && (setting.restMode === "INTEGRATED" || !day.rest)).length;
 }
 
+/**
+ * Durée courante d'une phase, en périodes. La dernière s'étend jusqu'à la fin du programme (P3) : sa durée enregistrée est nominale,
+ * sa durée courante est celle de sa bande (jours de la bande en intégré, jours actifs en inséré), en périodes, au moins une (même
+ * lecture que P-4 pour la phase unique). Les autres phases : durée enregistrée. Recette du 13/12/2026 : programme allongé après coup,
+ * cadre « Phase 5 — 2 semaines » et carte « Durée 1 semaine ».
+ */
+export function currentPeriods(setting: CalendarSetting, calendar: ProgramCalendar, phaseId: string): number {
+  const index = setting.phases.findIndex((phase) => phase.id === phaseId);
+  if (index < 0) return 0;
+  if (index < setting.phases.length - 1) return setting.phases[index]!.periods;
+  const days = calendar.days.filter((day) => day.phaseId === phaseId && (setting.restMode === "INTEGRATED" || !day.rest)).length;
+  return Math.max(1, Math.round(days / setting.periodDays));
+}
+
 type PhaseTime = "PAST" | "CURRENT" | "FUTURE";
 
 function phaseTime(calendar: ProgramCalendar, phaseId: string, today: LocalDate): PhaseTime {
@@ -122,7 +136,8 @@ export function resizePhase(setting: CalendarSetting, phaseId: string, periods: 
   const index = setting.phases.findIndex((phase) => phase.id === phaseId);
   if (index < 0) return refused("PHASE_NOT_FOUND");
   const phase = setting.phases[index]!;
-  const delta = periods - phase.periods;
+  // Dernière phase : écart compté depuis sa durée courante (P3), non depuis sa durée enregistrée.
+  const delta = periods - currentPeriods(setting, context.calendar, phaseId);
   if (delta === 0) return { status: "OK", setting };
   const consumed = consumedThrough(setting, context.calendar, phaseId, context.today);
   if (periods * setting.periodDays + phase.adjustDays < consumed) return refused("BELOW_CONSUMED");

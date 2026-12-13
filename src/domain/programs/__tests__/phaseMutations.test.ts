@@ -2,7 +2,7 @@ import { describe, expect, it } from "@jest/globals";
 
 import { addDays } from "@/domain/planning/Routine";
 
-import { addPhase, changePeriodMode, removePhase, resizePhase, setRest, terminatePhase, type MutationContext } from "../phaseMutations";
+import { addPhase, changePeriodMode, currentPeriods, removePhase, resizePhase, setRest, terminatePhase, type MutationContext } from "../phaseMutations";
 import { computeProgramCalendar, withNewVersion } from "../programCalendar";
 import { FIRST_PHASE_ID, initialCalendarSetting, validateCalendarSetting, type CalendarSetting } from "../ProgramStructure";
 
@@ -107,6 +107,19 @@ describe("M6 (D-670, D-669 A01)", () => {
     expect(resizePhase(setting, "P1", 3, "MOVE_END", context(setting, 3, true))).toEqual({ status: "REFUSED", reason: "FIXED_END" });
     expect(resizePhase(setting, "P3", 3, "ADJUST_NEXT", context(setting, 3, true))).toEqual({ status: "REFUSED", reason: "FIXED_END" });
     expect(resizePhase(setting, "P1", 3, "ADJUST_NEXT", context(setting, 3, true)).status).toBe("OK");
+  });
+
+  it("dernière phase allongée par la durée du programme (P3) : durée courante, et écart compté depuis elle", () => {
+    // Programme de 6 périodes, phases enregistrées 3 + 1 (programme allongé après coup) : la dernière dure 3 périodes.
+    const longer = { ...phased([3, 1]), prescribedDays: 42 };
+    const ctx = context(longer, 1);
+    expect(currentPeriods(longer, ctx.calendar, "P1")).toBe(3);
+    expect(currentPeriods(longer, ctx.calendar, "P2")).toBe(3);
+    // Roue à 4 : une période de plus que la durée courante, pas trois.
+    const pushed = ok(resizePhase(longer, "P2", 4, "MOVE_END", ctx));
+    expect(pushed.prescribedDays).toBe(49);
+    expect(pushed.phases[1]!.periods).toBe(4);
+    expect(resizePhase(longer, "P2", 3, "MOVE_END", ctx)).toEqual({ status: "OK", setting: longer });
   });
 
   it("raccourcir sous la consommation est refusé", () => {

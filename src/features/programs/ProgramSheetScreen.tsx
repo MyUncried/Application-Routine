@@ -14,7 +14,7 @@ import {
   type ProgramDraft,
 } from "@/domain/programs/Program";
 import { dayNumber } from "@/domain/planning/dayNumber";
-import { addPhase, removePhase, resizePhase, terminatePhase, type MutationContext, type MutationRefusal, type MutationResult } from "@/domain/programs/phaseMutations";
+import { addPhase, currentPeriods, removePhase, resizePhase, terminatePhase, type MutationContext, type MutationRefusal, type MutationResult } from "@/domain/programs/phaseMutations";
 import { computeProgramCalendar, settingForNewEnd, settingForNewStart, withNewVersion, type ProgramCalendar } from "@/domain/programs/programCalendar";
 import { initialCalendarSetting, serializeCalendarSetting, type CalendarSetting, type CalendarVersion } from "@/domain/programs/ProgramStructure";
 import { fillTemplate } from "@/features/activities/movementChoicePresentation";
@@ -783,7 +783,7 @@ export function ProgramSheetScreen({ params }: { readonly params: Params }) {
     if (context === null) return;
     const index = current.phases.findIndex((phase) => phase.id === id);
     const phase = current.phases[index];
-    if (phase === undefined || periods === phase.periods) return;
+    if (phase === undefined || periods === currentPeriods(current, context.calendar, id)) return;
     if (index === current.phases.length - 1) {
       applyPhaseResult(resizePhase(current, id, periods, "MOVE_END", context));
       return;
@@ -903,7 +903,9 @@ export function ProgramSheetScreen({ params }: { readonly params: Params }) {
       { text: tph.back, style: "cancel" },
     ]);
   };
-  const selectedPeriods = current.phases.find((phase) => phase.id === selectedPhaseId)?.periods ?? 0;
+  // Durée courante (dernière phase : celle de sa bande, P3) — la même que dans son cadre.
+  const selectedPeriods =
+    selectedPhaseId === null ? 0 : context !== null ? currentPeriods(current, context.calendar, selectedPhaseId) : (current.phases.find((phase) => phase.id === selectedPhaseId)?.periods ?? 0);
   const overflow = context?.calendar.overflow ?? 0;
 
   // ——— Plan du programme (lot 4 ; D-633, D-672) ———

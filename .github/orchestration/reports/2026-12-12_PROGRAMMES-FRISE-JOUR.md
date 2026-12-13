@@ -198,6 +198,15 @@ Départ : `c231837d4`. Nœud Figma lu avant de coder (contexte de design et capt
 - Test : `dayStrip.frise-jour.test.tsx` « nom d'une phase coupée par le bord » (le texte ne sort jamais du cadre ; collé au bord quand la partie visible est trop étroite). Suites programmes, planification, domaine et i18n : 3 280 tests passés, 4 ignorés ; tsc et eslint sans erreur.
 - iPhone : glisser lentement vers la droite et regarder le bord droit : le nom d'une phase qui sort reste dans son cadre, collé à son bord gauche, et disparaît avec lui ; aucun texte sur le cadre voisin. Même chose au bord gauche dans l'autre sens.
 
+### Recette — durée de la dernière phase, cadre et carte (13/12/2026)
+
+- Capture de Hermann (13/12/2026, 01:08, sans commentaire) : « Réeducation de mon genou », 12 semaines ; cadre « Phase 5 — 2 semaines » (sélectionné) et carte « Durée 1 semaine ».
+- Cause : la carte lisait la durée enregistrée de la phase ; la dernière phase s'étend jusqu'à la fin du programme (P3 ; P-3 : « Sa durée enregistrée est sans effet : la dernière phase s'étend jusqu'à la fin ») et le programme a été allongé après coup (11 → 12 semaines) : 1 période enregistrée, 2 réelles. Le cadre lisait la bande, d'où l'écart. La roue partait aussi de 1, et l'écart appliqué à la fin était compté depuis 1 (choisir 3 aurait repoussé la fin de 2 semaines au lieu d'une).
+- Correction (classe A, P3 ; même lecture que P-4 pour la phase unique) : `currentPeriods` (`phaseMutations.ts`) — dernière phase : durée de sa bande en périodes (jours de la bande en intégré, jours actifs en inséré), au moins une ; autres phases : durée enregistrée. Utilisée par la carte (« Durée »), la valeur de départ de la roue et `resizePhase` (écart compté depuis la durée courante).
+- Non modifié (reporté par Hermann le 12/12/2026 : « Non pas pour l'instant ») : le « + » (`addPhase`) lit toujours la durée enregistrée de la dernière phase (diagnostic `2026-12-12_PROGRAMMES-AJOUT-PHASE-DIAGNOSTIC.md`, même cause).
+- Test : `phaseMutations.test.ts` « dernière phase allongée par la durée du programme » (durée courante 3 pour 1 enregistrée ; roue à 4 : une période de plus). Suites programmes, planification, domaine et i18n : 3 281 tests passés, 4 ignorés ; tsc et eslint sans erreur.
+- iPhone : sélectionner « Phase 5 » : la carte affiche « 2 semaines », comme le cadre ; la roue part de 2 ; passer à 3 repousse la fin d'une semaine (13 mars 2027).
+
 ### Commit final et état Git
 
 Commit de correction sur `programmes/frise-jour-20261212` (code, tests, spec, patch et ce rapport) ; hash et état Git communiqués dans le message de livraison. Pas de PR, pas de fusion.
