@@ -46,6 +46,8 @@ import {
   type PeriodDuration,
 } from "./programPeriod";
 import { OutsidePeriodDialog } from "./OutsidePeriodDialog";
+import { DEFAULT_PHASE_THEME, phaseColorMap } from "@/domain/programs/phaseThemes";
+import { PHASE_THEME_LIST_HEIGHT, PhaseThemeDots, PhaseThemeList, themeName } from "./PhaseThemePicker";
 import { CALENDAR_HEIGHT, CALENDAR_ZONE_HEIGHT, PeriodDrawer, UNIT_WHEEL_WIDTH, usePeriodCalendarWidth, WHEEL_HEIGHT } from "./PeriodDrawer";
 import { PhaseCard, PhaseHeader, type PhaseItem, type PhaseTime } from "./ProgramPhases";
 import { ProgramStructureCard } from "./ProgramStructureCard";
@@ -121,7 +123,7 @@ function creationDraft(today: LocalDate): ProgramDraft {
 type Shortening = { readonly count: number; readonly shortened: boolean };
 
 type Params = { readonly programId?: string; readonly duplicateOf?: string };
-type PeriodRow = "START" | "DURATION" | "END";
+type PeriodRow = "START" | "DURATION" | "END" | "THEME";
 
 export function ProgramSheetScreen({ params }: { readonly params: Params }) {
   const router = useRouter();
@@ -991,6 +993,8 @@ export function ProgramSheetScreen({ params }: { readonly params: Params }) {
     setSelectedRoutineId((current) => (current === routineId ? null : routineId));
   };
   const phaseNames = new Map(phaseItems.map((phase) => [phase.id, phase.name]));
+  // D-694 : couleur de chaque phase, dans l'ordre des phases du réglage en cours (puis celles des réglages précédents, à la suite).
+  const phaseColors = phaseColorMap(draft.phaseTheme ?? DEFAULT_PHASE_THEME, [...phaseItems.map((phase) => phase.id), ...(planCalendar?.phases.map((span) => span.id) ?? [])]);
   // Liste et tableau (D-692, essai) : volumes prévus séance par séance — composition de la séance aujourd'hui ; palier du jour au lot 5.
   const descriptiveShown = planModel !== null && effectiveWindow !== null && isDescriptiveView(effectiveWindow.view);
   const descriptivePlan =
@@ -1058,6 +1062,7 @@ export function ProgramSheetScreen({ params }: { readonly params: Params }) {
   const startText = draft.startDate === null ? t.chooseDate : formatDayMonthYear(draft.startDate);
   const endText = draft.endDate === null ? t.chooseDate : formatDayMonthYear(draft.endDate);
   const endFixed = draft.endFixed === true;
+  const phaseTheme = draft.phaseTheme ?? DEFAULT_PHASE_THEME;
 
   // Contre-recette du 23/11/2026 (m) : « Créer un programme » (création, copie) ; « Modifier le programme » (programme ouvert
   // depuis le catalogue). Un nouveau programme enregistré pour planifier reste en création.
@@ -1246,7 +1251,7 @@ export function ProgramSheetScreen({ params }: { readonly params: Params }) {
               onAnchor={(y) => scrollToPlan(y, topHeight)}
               onOpenMovement={(movementId) => router.push({ pathname: "/movement-sheet", params: { movementId } })}
               phases={phasesBlock}
-              dayPhases={{ items: phaseItems, selectedId: selectedPhase?.id ?? null, onSelect: selectPhase, onAddFirst: addPhaseAction, addAvailable: addResult.status === "OK" }}
+              dayPhases={{ items: phaseItems, selectedId: selectedPhase?.id ?? null, onSelect: selectPhase, onAddFirst: addPhaseAction, addAvailable: addResult.status === "OK", colors: phaseColors }}
               phaseNotices={phaseNotices}
               model={planModel}
               window={effectiveWindow}
@@ -1256,6 +1261,7 @@ export function ProgramSheetScreen({ params }: { readonly params: Params }) {
               onScrollWindow={(first) => setPlanWindow({ view: "DAY", first })}
               onChangeView={changePlanView}
               phaseNames={phaseNames}
+              phaseColors={phaseColors}
               selectedRoutineId={selectedRoutine?.id ?? null}
               onSelectRoutine={selectRoutine}
               selectedDay={selectedDay}
@@ -1514,6 +1520,26 @@ export function ProgramSheetScreen({ params }: { readonly params: Params }) {
                   {t.endFixedUnavailable}
                 </Text>
               ) : null}
+              {/* D-694 (Hermann, 13/12/2026 : « le mettre avec le choix des dates » ; « retirer le titre du thème à côté des couleurs ») :
+                  « Thème de couleurs » en dernière ligne, six pastilles du thème ; déployée comme les autres lignes, la liste des thèmes ;
+                  toucher un thème l'applique (PROG 13e). */}
+              <View style={styles.separator} />
+              <Pressable
+                onPress={() => selectRow("THEME")}
+                accessibilityRole="button"
+                accessibilityLabel={`${strings.programs.phaseThemes.label}, ${themeName(phaseTheme)}`}
+                accessibilityState={{ selected: selectedRow === "THEME" }}
+                style={styles.periodRow}
+                testID="program-period-theme"
+              >
+                <Text style={styles.periodRowLabel}>{strings.programs.phaseThemes.label}</Text>
+                <View style={[styles.periodRowValue, styles.periodThemeValue, selectedRow === "THEME" ? styles.periodRowValueSelected : null]}>
+                  <PhaseThemeDots theme={phaseTheme} testID="program-period-theme-dots" />
+                </View>
+              </Pressable>
+              <PeriodDrawer open={selectedRow === "THEME"} height={PHASE_THEME_LIST_HEIGHT} separator={<View style={styles.separator} />} testID="program-period-theme-drawer">
+                <PhaseThemeList value={phaseTheme} onChange={(theme) => update({ phaseTheme: theme })} />
+              </PeriodDrawer>
             </View>
         ) : null}
       </PlanningPopover>
@@ -1793,7 +1819,8 @@ function sameDraft(a: ProgramDraft, b: ProgramDraft): boolean {
     a.startDate === b.startDate &&
     a.endDate === b.endDate &&
     a.painTracking === b.painTracking &&
-    (a.endFixed ?? false) === (b.endFixed ?? false)
+    (a.endFixed ?? false) === (b.endFixed ?? false) &&
+    (a.phaseTheme ?? DEFAULT_PHASE_THEME) === (b.phaseTheme ?? DEFAULT_PHASE_THEME)
   );
 }
 
@@ -1825,6 +1852,8 @@ const styles = StyleSheet.create({
   periodRowLabel: { ...type.body, fontSize: 15, color: colors.textPrimary },
   periodRowValue: { paddingHorizontal: spacing[8], paddingVertical: 4, borderRadius: 8 },
   periodRowValueSelected: { backgroundColor: colors.contextBand },
+  // Pastilles du thème (Figma PROG 13e : fond actif 30 de haut).
+  periodThemeValue: { height: 30, justifyContent: "center" },
   periodRowValueText: { fontFamily: "Inter_600SemiBold", fontWeight: "600", fontSize: 15, color: colors.primary },
   calendar: { alignItems: "center", paddingVertical: spacing[8] },
   wheel: { alignItems: "center" },

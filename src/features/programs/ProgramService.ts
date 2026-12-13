@@ -1,4 +1,4 @@
-import { formatLocalDate, type LocalDate, type Routine } from "@/domain/planning/Routine";
+import { daysBetween, formatLocalDate, type LocalDate, type Routine } from "@/domain/planning/Routine";
 import {
   programStatus,
   validateProgramDraft,
@@ -6,7 +6,8 @@ import {
   type ProgramDraft,
   type ProgramValidationIssue,
 } from "@/domain/programs/Program";
-import { computeProgramCalendar, settingForNewEnd, withNewVersion } from "@/domain/programs/programCalendar";
+import { computeProgramCalendar, computeProgramStructure, settingForNewEnd, withNewVersion } from "@/domain/programs/programCalendar";
+import { DEFAULT_PHASE_THEME, phaseColorMap } from "@/domain/programs/phaseThemes";
 import type { ProgramPlanView, ProgramRepository } from "@/domain/programs/ProgramRepository";
 import {
   initialCalendarSetting,
@@ -79,7 +80,14 @@ export type ProgramSummary = {
   readonly routineCount: number;
   /** Séances distinctes dans les routines rattachées. */
   readonly sessionCount: number;
+  /**
+   * D-694 : phases datées, dans l'ordre du calendrier (frise de la carte, PROG 7) : nom affiché (celui du programme si vide, P-2),
+   * premier jour, nombre de jours (repos compris), couleur du thème.
+   */
+  readonly phases: readonly ProgramSummaryPhase[];
 };
+
+export type ProgramSummaryPhase = { readonly id: string; readonly name: string; readonly start: LocalDate; readonly days: number; readonly color: string };
 
 /**
  * Suppression (D-547, CE-PROG-03 ; Hermann, 21/11/2026, point 3) :
@@ -158,7 +166,7 @@ export class ProgramService {
         const own = routines.filter((routine) => routine.programId === program.id);
         const inPeriod = await this.deps.planning.periodSessionsFor(own, program.startDate, program.endDate);
         const sessions = new Set([...inPeriod.values()].flatMap((ids) => [...ids]));
-        return { program, routineCount: inPeriod.size, sessionCount: sessions.size };
+        return { program, routineCount: inPeriod.size, sessionCount: sessions.size, phases: summaryPhases(program, await this.deps.repository.calendarVersions(program.id)) };
       }),
     );
   }
@@ -253,6 +261,7 @@ export class ProgramService {
           endDate,
           endFixed: false,
           painTracking: false,
+          phaseTheme: DEFAULT_PHASE_THEME,
           terminatedAt: null,
           createdAt: at,
           updatedAt: at,
@@ -271,6 +280,7 @@ export class ProgramService {
           endDate: edit.setting === undefined && last.restMode === "INTEGRATED" ? endDate : calendarEnd,
           painTracking: draft.painTracking,
           endFixed: draft.endFixed ?? base.endFixed,
+          phaseTheme: draft.phaseTheme ?? base.phaseTheme,
           updatedAt: at,
         };
         await programs.saveWithCalendar(program, nextVersions);
@@ -552,4 +562,22 @@ export class ProgramService {
     const now = this.deps.now();
     return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}-${String(now.getDate()).padStart(2, "0")}`;
   }
+}
+
+/**
+ * D-694 : phases de la carte du catalogue — structure du programme (`computeProgramStructure`, comme l'écran du programme), couleurs
+ * dans l'ordre des phases du dernier réglage (`phaseColorMap`, même source que l'écran).
+ */
+export function summaryPhases(program: Program, versions: readonly CalendarVersion[]): readonly ProgramSummaryPhase[] {
+  if (versions.length === 0) return [];
+  const calendar = computeProgramStructure(versions);
+  const names = new Map<string, string>();
+  for (const version of versions) for (const phase of version.setting.phases) if (phase.name !== undefined && phase.name.trim() !== "") names.set(phase.id, phase.name.trim());
+  const last = versions[versions.length - 1]!.setting;
+  const colorOf = phaseColorMap(program.phaseTheme, [...last.phases.map((phase) => phase.id), ...calendar.phases.map((span) => span.id)]);
+  return calendar.phases.flatMap((span) =>
+    span.bandStart === null || span.bandEnd === null
+      ? []
+      : [{ id: span.id, name: names.get(span.id) ?? program.name, start: span.bandStart, days: daysBetween(span.bandStart, span.bandEnd) + 1, color: colorOf.get(span.id)! }],
+  );
 }

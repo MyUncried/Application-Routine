@@ -168,3 +168,12 @@ export function usedByLine(programs: readonly Pick<Program, "name">[]): string {
   const names = programs.map((program) => program.name).join(", ");
   return fillTemplate(programs.length === 1 ? t.usedByOne : t.usedByMany, { count: String(programs.length), names });
 }
+
+/** D-694 : durée d'une phase sur la carte du catalogue — « 4 semaines » ou « 10 jours » ; abrégée : « 4 sem. » ou « 10 j ». */
+export function phaseDurationText(days: number, short: boolean): string {
+  const t = strings.programs.catalogue;
+  const weeks = days % 7 === 0;
+  const count = weeks ? days / 7 : days;
+  const template = short ? (weeks ? t.phaseWeeksShort : t.phaseDaysShort) : weeks ? (count === 1 ? t.phaseWeeksOne : t.phaseWeeksMany) : count === 1 ? t.phaseDaysOne : t.phaseDaysMany;
+  return fillTemplate(template, { count: String(count) });
+}

@@ -5,6 +5,7 @@ import Svg, { Path } from "react-native-svg";
 
 import { MediaPreview, useMediaUriResolver } from "@/features/activities/MediaPreview";
 import type { ExercisePhoto } from "@/features/sessions/sessionExerciseVolumes";
+import { PHASE_TEXT_LIGHT, phaseTextTone } from "@/domain/programs/phaseThemes";
 import { strings } from "@/shared/i18n";
 import { FadeView } from "@/shared/ui/Fade";
 import { colors } from "@/shared/ui/tokens";
@@ -49,6 +50,8 @@ export type DescriptiveViewProps = {
   readonly width: number;
   /** Nom affiché de chaque phase (phase sans nom : celui du programme, D-691). */
   readonly phaseNames: ReadonlyMap<string, string>;
+  /** D-694 : couleur de chaque phase (thème du programme). */
+  readonly phaseColors?: ReadonlyMap<string, string>;
   /** Semaine sur laquelle la vue se positionne (rang). */
   readonly anchorIndex: number;
   /** Position verticale de la semaine de référence dans la vue, une fois connue. */
@@ -143,12 +146,14 @@ function useAnchor(anchorKey: string, onAnchor: ((y: number) => void) | undefine
 
 // ——— Liste par semaine (PROG 20d) ———
 
-function WeekCard({ plan, week, onOpenMovement }: { readonly plan: DescriptivePlan; readonly week: DescriptiveWeek; readonly onOpenMovement: OpenMovement }) {
+function WeekCard({ plan, week, color, onOpenMovement }: { readonly plan: DescriptivePlan; readonly week: DescriptiveWeek; readonly color?: string; readonly onOpenMovement: OpenMovement }) {
   const rest = restLine(week);
+  // D-694 (PROG 20d) : la première ligne (« Semaine N », dates) prend la couleur de sa phase ; texte foncé ou blanc selon le contraste.
+  const onDark = color !== undefined && phaseTextTone(color) === "LIGHT";
   return (
     <View style={styles.weekCard} testID={`program-plan-week-card-${week.index}`}>
-      <View style={styles.weekHeader}>
-        <Text style={styles.weekTitle}>{weekTitle(plan, week)}</Text>
+      <View style={[styles.weekHeader, color === undefined ? null : { backgroundColor: color }]} testID={`program-plan-week-header-${week.index}`}>
+        <Text style={[styles.weekTitle, onDark ? styles.onDarkPhase : null]}>{weekTitle(plan, week)}</Text>
         {week.current ? (
           <View style={styles.thisWeek} testID={`program-plan-week-current-${week.index}`}>
             <Text style={styles.thisWeekText}>{t.thisWeek}</Text>
@@ -160,11 +165,11 @@ function WeekCard({ plan, week, onOpenMovement }: { readonly plan: DescriptivePl
             <Text style={styles.thisWeekText}>{t.nextWeek}</Text>
           </View>
         ) : null}
-        <Text style={styles.weekDates} numberOfLines={1}>
+        <Text style={[styles.weekDates, onDark ? styles.onDarkPhase : null]} numberOfLines={1}>
           {weekDates(week)}
         </Text>
       </View>
-      <View style={styles.weekRule} />
+      {color === undefined ? <View style={styles.weekRule} /> : null}
       <View style={styles.weekRows}>
         {week.rows.map((row) => (
           <View key={row.key} style={styles.exerciseRow} testID={`program-plan-week-${week.index}-row-${row.key}`}>
@@ -191,7 +196,7 @@ function WeekCard({ plan, week, onOpenMovement }: { readonly plan: DescriptivePl
   );
 }
 
-export function DescriptiveList({ plan, phaseNames, anchorIndex, onAnchor, onOpenMovement, sticky }: DescriptiveViewProps) {
+export function DescriptiveList({ plan, phaseNames, phaseColors, anchorIndex, onAnchor, onOpenMovement, sticky }: DescriptiveViewProps) {
   const anchorLayout = useAnchor(`LIST|${anchorIndex}`, onAnchor);
   // Haut de chaque intertitre et hauteur de la liste (intertitres figés) ; mesures dans un ordre quelconque.
   const [tops, setTops] = useState<readonly (number | undefined)[]>([]);
@@ -232,7 +237,7 @@ export function DescriptiveList({ plan, phaseNames, anchorIndex, onAnchor, onOpe
       const cardAnchor = week.index === anchorIndex && firstIndex !== anchorIndex && anchorIndex > 0;
       items.push(
         <View key={`w${week.index}`} style={index === 0 ? null : styles.weekGap} onLayout={cardAnchor ? (event) => anchorLayout(event, -HEADING_BLOCK) : undefined}>
-          <WeekCard plan={plan} week={week} onOpenMovement={onOpenMovement} />
+          <WeekCard plan={plan} week={week} color={week.phaseId === null ? undefined : phaseColors?.get(week.phaseId)} onOpenMovement={onOpenMovement} />
         </View>,
       );
     });
@@ -281,7 +286,9 @@ function MoreWeeks({ visible, testID }: { readonly visible: boolean; readonly te
   );
 }
 
-function PhaseTable({ plan, phase, width, names, onOpenMovement }: { readonly plan: DescriptivePlan; readonly phase: DescriptivePhase; readonly width: number; readonly names: ReadonlyMap<string, string>; readonly onOpenMovement: OpenMovement }) {
+function PhaseTable({ plan, phase, width, names, color, onOpenMovement }: { readonly plan: DescriptivePlan; readonly phase: DescriptivePhase; readonly width: number; readonly names: ReadonlyMap<string, string>; readonly color?: string; readonly onOpenMovement: OpenMovement }) {
+  // D-694 (PROG 20f) : en-tête de la carte teinté de la couleur de la phase ; texte foncé ou blanc selon le contraste.
+  const onDark = color !== undefined && phaseTextTone(color) === "LIGHT";
   const rows = phaseRows(phase);
   const { column, name, scroll } = tableGeometry(width, phase.weeks.length);
   const currentAt = phase.weeks.findIndex((week) => week.current);
@@ -293,8 +300,8 @@ function PhaseTable({ plan, phase, width, names, onOpenMovement }: { readonly pl
       <View style={[styles.tableHeader, styles.cells]}>
         {phase.weeks.map((week) => (
           <View key={week.index} style={[styles.headerCell, { width: column }]}>
-            <Text style={week.current ? styles.headerWeekCurrent : styles.headerWeek}>{weekShortTitle(plan, week)}</Text>
-            <Text style={styles.headerDate}>{weekStartShort(week)}</Text>
+            <Text style={week.current ? styles.headerWeekCurrent : [styles.headerWeek, onDark ? styles.onDarkPhase : null]}>{weekShortTitle(plan, week)}</Text>
+            <Text style={[styles.headerDate, onDark && !week.current ? styles.onDarkPhase : null]}>{weekStartShort(week)}</Text>
           </View>
         ))}
       </View>
@@ -348,12 +355,13 @@ function PhaseTable({ plan, phase, width, names, onOpenMovement }: { readonly pl
   };
   return (
     <View style={styles.tableCard} testID={`program-plan-table-${firstIndex}`}>
+      {color === undefined ? null : <View style={[styles.tableHeaderFill, { backgroundColor: color }]} testID={`program-plan-table-header-${firstIndex}`} />}
       <View style={[styles.namesColumn, { width: 50 + name + 2 }]}>
         {/* Hermann, 13/12/2026 : « mettre le nom de la phase et en dessous le nombre de semaines directement dans chaque tableau sur la
             première ligne d'en tête du tableau ». [Intertitre au-dessus du tableau — remplacé.] */}
         <View style={[styles.tableHeader, styles.headerPhase]} testID={`program-plan-phase-heading-${firstIndex}`}>
-          <PhaseName name={phaseTitle(names, phase)} size={15} style={styles.headerPhaseName} numberOfLines={1} />
-          <Text style={styles.headerDate} numberOfLines={1}>
+          <PhaseName name={phaseTitle(names, phase)} size={15} style={[styles.headerPhaseName, onDark ? styles.onDarkPhase : null]} numberOfLines={1} />
+          <Text style={[styles.headerDate, onDark ? styles.onDarkPhase : null]} numberOfLines={1}>
             {phaseLength(plan, phase)}
           </Text>
         </View>
@@ -413,14 +421,14 @@ function PhaseTable({ plan, phase, width, names, onOpenMovement }: { readonly pl
   );
 }
 
-export function DescriptiveTable({ plan, width, phaseNames, anchorIndex, onAnchor, onOpenMovement }: DescriptiveViewProps) {
+export function DescriptiveTable({ plan, width, phaseNames, phaseColors, anchorIndex, onAnchor, onOpenMovement }: DescriptiveViewProps) {
   const anchorPhase = plan.phases.findIndex((phase) => phase.weeks.some((week) => week.index === anchorIndex));
   const anchorLayout = useAnchor(`TABLE|${anchorPhase}`, onAnchor);
   return (
     <View style={styles.view} testID="program-plan-table">
       {plan.phases.map((phase, index) => (
         <View key={phase.weeks[0]?.index ?? index} style={index === 0 ? null : styles.phaseGap} onLayout={index === anchorPhase && anchorIndex > 0 ? anchorLayout : undefined}>
-          <PhaseTable plan={plan} phase={phase} width={width} names={phaseNames} onOpenMovement={onOpenMovement} />
+          <PhaseTable plan={plan} phase={phase} width={width} names={phaseNames} color={phase.phaseId === null ? undefined : phaseColors?.get(phase.phaseId)} onOpenMovement={onOpenMovement} />
         </View>
       ))}
     </View>
@@ -469,6 +477,8 @@ const styles = StyleSheet.create({
   more: { width: TABLE_MORE_WIDTH, height: 46, alignItems: "center", justifyContent: "center" },
   cells: { flexDirection: "row" },
   tableHeader: { height: 46 },
+  tableHeaderFill: { position: "absolute", top: 0, left: 0, right: 0, height: 46 },
+  onDarkPhase: { color: PHASE_TEXT_LIGHT },
   headerCell: { alignItems: "center", paddingTop: 10 },
   // Nom de la phase et durée dans la première cellule d'en-tête, sur les lignes du numéro et de la date des semaines.
   headerPhase: { paddingTop: 10 },

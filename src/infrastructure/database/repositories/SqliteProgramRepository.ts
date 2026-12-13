@@ -1,4 +1,5 @@
 import type { Program } from "@/domain/programs/Program";
+import { DEFAULT_PHASE_THEME, isPhaseTheme } from "@/domain/programs/phaseThemes";
 import type { ProgramPlanView, ProgramRepository } from "@/domain/programs/ProgramRepository";
 import { parseCalendarSetting, serializeCalendarSetting, type CalendarVersion } from "@/domain/programs/ProgramStructure";
 
@@ -14,12 +15,14 @@ type ProgramRow = {
   /** Migration 050 (D-673). */
   end_fixed: number;
   pain_tracking: number;
+  /** Migration 057 (D-694). */
+  phase_theme: string;
   terminated_at: string | null;
   created_at: string;
   updated_at: string;
 };
 
-const COLUMNS = "id, name, objective, start_date, end_date, end_fixed, pain_tracking, terminated_at, created_at, updated_at";
+const COLUMNS = "id, name, objective, start_date, end_date, end_fixed, pain_tracking, phase_theme, terminated_at, created_at, updated_at";
 
 function toProgram(row: ProgramRow): Program {
   return {
@@ -30,6 +33,7 @@ function toProgram(row: ProgramRow): Program {
     endDate: row.end_date,
     endFixed: row.end_fixed === 1,
     painTracking: row.pain_tracking === 1,
+    phaseTheme: isPhaseTheme(row.phase_theme) ? row.phase_theme : DEFAULT_PHASE_THEME,
     terminatedAt: row.terminated_at,
     createdAt: row.created_at,
     updatedAt: row.updated_at,
@@ -61,10 +65,10 @@ export class SqliteProgramRepository implements ProgramRepository {
   async save(program: Program): Promise<void> {
     const owner = await this.ownerId();
     await this.database.runAsync(
-      `INSERT INTO programs (id, owner_id, name, objective, start_date, end_date, end_fixed, pain_tracking, terminated_at, created_at, updated_at)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+      `INSERT INTO programs (id, owner_id, name, objective, start_date, end_date, end_fixed, pain_tracking, phase_theme, terminated_at, created_at, updated_at)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
        ON CONFLICT(id) DO UPDATE SET name = excluded.name, objective = excluded.objective, start_date = excluded.start_date,
-         end_date = excluded.end_date, end_fixed = excluded.end_fixed, pain_tracking = excluded.pain_tracking,
+         end_date = excluded.end_date, end_fixed = excluded.end_fixed, pain_tracking = excluded.pain_tracking, phase_theme = excluded.phase_theme,
          terminated_at = excluded.terminated_at, updated_at = excluded.updated_at`,
       [
         program.id,
@@ -75,6 +79,7 @@ export class SqliteProgramRepository implements ProgramRepository {
         program.endDate,
         program.endFixed ? 1 : 0,
         program.painTracking ? 1 : 0,
+        program.phaseTheme,
         program.terminatedAt,
         program.createdAt,
         program.updatedAt,

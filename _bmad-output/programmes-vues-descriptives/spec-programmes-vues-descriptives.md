@@ -520,3 +520,89 @@ Recette n° 15 (13/12/2026) :
 | Pastille « Semaine prochaine » dans la liste par semaine | B | Demande de Hermann ci-dessus | Registre D-692 (*Liste par semaine*) annoté. |
 
 Patch `doc-d633-calendrier-prog21-20261213.patch` régénéré sur la nouvelle tête de la branche de documentation, `6bacc88f8`. Son nouveau commit (D-692, nom de phase dans l'en-tête du tableau) modifiait la ligne voisine du *Tableau par phase*. Conflit résolu en gardant le texte de la branche pour le tableau et nos annotations pour la liste. Patch vérifié par `git apply --cached --check` sur un index temporaire. **Préparé, non appliqué.**
+
+## D-694 — couleurs des phases par thème (13/12/2026)
+
+Demande de Hermann du 13/12/2026, recopiée textuellement :
+
+> Développement — couleurs des phases par thème (D-694). Ce sont des modifications d'écrans déjà développés.
+>
+> Sources : registre des décisions, D-694 ; contrat CE-PROG-02-C (sélecteur de période) ; contrat du Catalogue des programmes (carte programme). Branche docs/programmes-paliers-reconciliation-20261210.
+> Figma, fichier G6RY5Ebhgwb4AHIOYDwwvg, page « Prototype MVP » : respecte les maquettes ci-dessous.
+> - Planche « Thèmes de couleurs des phases » 14656:26238 : valeurs de référence des couleurs
+> - PROG 13e 14687:26238 : choix du thème dans la carte de période
+> - PROG 19b 14566:1365 : frise au jour
+> - PROG 21 14259:25942 : calendrier
+> - PROG 20d 14613:26230 : vue liste
+> - PROG 20f 14615:26381 : vue tableau
+> - PROG 7 12848:47040 : carte programme dans le catalogue
+>
+> 1. Modèle
+> - Ajoute un thème au programme. Valeur par défaut : Doux. Persiste le thème avec le programme.
+> - Chaque thème compte 6 couleurs, dans cet ordre :
+>   Doux       #E6E1FA #D5F0E3 #FCE3D3 #D7E9F8 #F4EBCF #F7DCE6
+>   Nature     #D3E2CC #BFD6AE #E8D2BC #EEE5D0 #C3DDD7 #DCDBB4
+>   Océan      #D3E6F5 #B9D6EC #B0DAD8 #CDCAF0 #A4C8E2 #9ED1CD
+>   Bleu       #E8EDFC #D3DEFA #B9CBF5 #9CB4EE #7C99E3 #5B7BD6
+>   Violet     #EFEAFB #E0D6F7 #CDBEF1 #B6A2E8 #9D84DC #8166CD
+>   Rose       #FCEEF3 #F8DCE7 #F2C3D5 #EAA6C0 #DF88AA #CF6A93
+>   Sauge      #EAF2E6 #D8E8D0 #C2DAB6 #A9CA99 #8FB87C #739F62
+>   Ardoise    #EEF0F3 #DFE3E9 #CBD1DA #B3BBC8 #98A2B3 #7D889B
+>   Terracotta #FBEDE6 #F6DACB #EEC2AA #E4A687 #D78A66 #C46E4A
+> - Attribution : la phase de rang n prend la couleur n du thème. La couleur suit l'ordre des phases ; elle se redistribue quand on ajoute, supprime ou déplace une phase. Après la 6e phase, le thème reprend au début (phase 7 = couleur 1). Pas de choix manuel de couleur.
+> - Texte posé sur une couleur de phase : prends la couleur, foncée ou blanche, qui donne le meilleur contraste.
+> - Une seule source pour la couleur d'une phase (fonction ou hook), utilisée par tous les écrans.
+>
+> 2. Choix du thème (PROG 13e)
+> - Ajoute une dernière ligne à la carte de période, après « Date de fin fixe » : « Thème de couleurs ».
+> - Valeur de la ligne : les six pastilles du thème choisi, sans son nom.
+> - Toucher la ligne la déploie comme les autres lignes de la carte : liste des 9 thèmes, chacun avec son nom et ses six couleurs. Le thème choisi a son nom en bleu et une coche bleue à droite. Toucher un thème l'applique tout de suite.
+> - Ouverture et fermeture : mêmes règles que les autres lignes de la carte.
+> - La carte de structure n'a pas de ligne de thème.
+>
+> 3. Rendu par écran
+> - Frise au jour (PROG 19b) : fond de chaque cadre de phase = couleur de la phase.
+> - Calendrier (PROG 21) : fond des bandes de phase = couleur de la phase. Hachures des jours de repos dans une version foncée de la même couleur, ton sur ton.
+> - Vue liste (PROG 20d) : la première ligne de chaque carte de semaine (« Semaine N », dates) prend la couleur de sa phase. L'intertitre de phase ne change pas.
+> - Vue tableau (PROG 20f) : l'en-tête de chaque carte de phase prend la couleur de la phase.
+> - Phase sélectionnée : rendu inchangé, fond bleu clair des valeurs actives (#E8EAFF), sur tous les écrans.
+>
+> 4. Carte programme dans le catalogue (PROG 7)
+> - Supprime la barre de progression et la ligne « N planifications · N séances ».
+> - Ajoute une frise des phases, cadres de 42 pt de haut :
+>   - largeur de chaque cadre proportionnelle à la durée de la phase, repos compris ;
+>   - dans chaque cadre, sur la couleur de la phase : le nom de la phase en petites capitales, la durée dessous.
+> - Aujourd'hui, si le programme est en cours : petit triangle sous la frise, pointe vers le haut, qui entre à moitié dans le cadre de la phase.
+> - La frise tient toujours dans la largeur de la carte, sans défilement horizontal. Quand la place manque, dans cet ordre :
+>   - durée abrégée (« 4 sem. ») ;
+>   - puis nom tronqué ;
+>   - puis texte masqué, la couleur restant visible.
+>   Largeur minimale d'un cadre : 6 pt.
+> - Dès qu'un nom est tronqué ou masqué, affiche une légende sous la frise : toutes les phases dans l'ordre, chacune avec sa pastille, son nom et sa durée (« Base 4 sem. »), sur autant de lignes que nécessaire. Si rien n'est tronqué, pas de légende.
+>
+> 5. Tests [...] Pas de contrôle visuel automatique. La validation du rendu se fait sur iPhone.
+> Applique la règle de synchronisation code/documentation (classe B, D-694). Les sources normatives sont déjà à jour.
+
+### Réalisation
+
+- **Source unique** : `src/domain/programs/phaseThemes.ts` — thèmes, `phaseColor(theme, rang)` (modulo 6), `phaseColorMap(theme, identifiants dans l'ordre)`, `phaseTextTone` (contraste WCAG du texte foncé `#141414` contre le blanc), `phaseDarkColor` (hachures). Tous les écrans passent par `phaseColorMap`.
+- **Persistance** : migration 057, colonne `programs.phase_theme` (`NOT NULL DEFAULT 'DOUX'`, CHECK des 9 thèmes) ; `Program.phaseTheme`, brouillon, duplication (le thème est repris), `SqliteProgramRepository`. `DATABASE_VERSION = 57`.
+- **Carte de période** : ligne « Thème de couleurs » après « Date de fin fixe », tiroir `PeriodDrawer` comme les autres lignes (même ouverture et fermeture), liste `PhaseThemeList` (`PhaseThemePicker.tsx`). Le thème choisi s'applique au brouillon tout de suite ; « Enregistrer » suit la règle existante de la carte.
+- **Rendu** : frise au jour (fond des cadres), calendrier (bandes, pastille de nom, hachures foncées), liste (ligne d'en-tête de la carte de semaine ; le trait sous l'en-tête est retiré quand la ligne est colorée), tableau (en-tête de la carte de phase). Phase sélectionnée : rendu inchangé.
+- **Catalogue** : `ProgramCardFrieze.tsx` + mise en page pure `cardFriezeLayout.ts`. Les phases viennent de la structure du programme (`computeProgramStructure`, même calcul que l'écran du programme), via `ProgramSummary.phases`. La carte n'a plus de hauteur fixe (frise et légende).
+
+### Interprétations techniques (à valider sur iPhone)
+
+- Contraste : le calcul reproduit la planche (seule `#8166CD` reçoit un texte blanc).
+- Hachures : même teinte, saturation × 0,55, luminosité − 20 points (bornée 20 %–48 %) ; `#E8D2BC` donne `#9D7B5A` pour `#9C7A5B` sur PROG 21.
+- PROG 13e montre la phase unique encore grise : elle est colorée selon la règle (couleur 1 du thème).
+- Durée sur la carte du catalogue : « 4 semaines » / « 10 jours », abrégée « 4 sem. » / « 10 j » ; dès qu'une durée entière ne tient pas dans un cadre, toutes les durées passent en abrégé (homogénéité). Largeurs de texte estimées (pas de mesure native), comme la frise au jour.
+- Noms anglais des thèmes : Soft, Nature, Ocean, Blue, Violet, Pink, Sage, Slate, Terracotta.
+
+### Synchronisation code / documentation
+
+| Comportement touché | Classe | Source | Documents |
+|---|---|---|---|
+| Thème par programme, attribution par rang, texte au meilleur contraste, choix dans la carte de période, rendu des quatre vues, frise de la carte du catalogue | B | D-694, demande de Hermann ci-dessus | Déjà écrits sur `docs/programmes-paliers-reconciliation-20261210` (`6bacc88f8` : registre D-694, contrats CE-PROG-02-C et catalogue), selon Hermann. Aucun patch préparé. |
+| Thème par défaut Doux | B | Demande de Hermann ci-dessus (« Valeur par défaut : Doux ») | Le registre D-694 (`6bacc88f8`) porte encore « À venir : thème par défaut (Doux proposé) » et « en conception ; aucun développement avant arrêt des thèmes ». Écart signalé à Hermann ; non corrigé (sources déclarées à jour). |
+| Migration 057, `ProgramSummary.phases`, carte sans hauteur fixe | D | — | Aucun. |

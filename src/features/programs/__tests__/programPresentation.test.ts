@@ -26,6 +26,7 @@ const program = (patch: Partial<Program> = {}): Program => ({
   endDate: "2026-12-15",
   endFixed: false,
   painTracking: false,
+  phaseTheme: "DOUX",
   terminatedAt: null,
   createdAt: "t",
   updatedAt: "t",
@@ -50,8 +51,8 @@ describe("cartes du catalogue (CE-PROG-01, Figma « PROG — 7 »)", () => {
 
   it("Actifs par défaut ; recherche sur le nom et l'objectif, sans accents", () => {
     const summaries = [
-      { program: program(), routineCount: 0, sessionCount: 0 },
-      { program: program({ id: "p2", name: "Trail", objective: null, endDate: "2026-09-30" }), routineCount: 0, sessionCount: 0 },
+      { program: program(), routineCount: 0, sessionCount: 0, phases: [] },
+      { program: program({ id: "p2", name: "Trail", objective: null, endDate: "2026-09-30" }), routineCount: 0, sessionCount: 0, phases: [] },
     ];
     expect(programCounts(summaries.map((item) => item.program), "2026-10-01")).toEqual({ ACTIVE: 1, TERMINATED: 1 });
     expect(visiblePrograms(summaries, "ACTIVE", "", "2026-10-01").map((item) => item.program.id)).toEqual(["p1"]);

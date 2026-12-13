@@ -24,6 +24,7 @@ import { SqliteRoutineRepository } from "@/infrastructure/database/repositories/
 import { NodeSqliteDatabase } from "@/infrastructure/database/testing/NodeSqliteDatabase";
 import { expectSwipeRevealRule } from "@/shared/gestures/testing/fireSwipeReveal";
 import { TestSafeAreaProvider } from "@/shared/ui/TestSafeAreaProvider";
+import { colors } from "@/shared/ui/tokens";
 import type { EngineState } from "@/domain/execution/kernel";
 
 /**
@@ -187,7 +188,7 @@ describe("CE-PROG-01 — catalogue des programmes", () => {
     expect(screen.queryByTestId("catalogue-create-action")).toBeNull();
   });
 
-  it("liste des actifs par défaut, aucun terminé ; cartes « période · statut » et « N planifications · N séances »", async () => {
+  it("liste des actifs par défaut, aucun terminé ; cartes « période · statut » et frise des phases (D-694, ligne « N planifications · N séances » retirée)", async () => {
     const active = await createProgram();
     const finished = await createProgram({ name: "Ancien", startDate: "2030-06-01", endDate: "2030-07-31" });
     await planning.createRoutine({ ...routineDraft(), programId: active.id });
@@ -195,7 +196,14 @@ describe("CE-PROG-01 — catalogue des programmes", () => {
     await flush();
     expect(screen.getByTestId("program-status-ACTIVE").props.accessibilityState).toMatchObject({ selected: true });
     expect(screen.getByTestId(`program-card-${active.id}-status`).props.children).toBe("1er août – 30 sept.   ·   En cours   ·   semaine 2 sur 9");
-    expect(screen.getByTestId(`program-card-${active.id}-counts`).props.children).toBe("1 planification   ·   2 séances");
+    // D-694 (PROG 7) : plus de ligne « N planifications · N séances » ; frise des phases à la couleur du thème, triangle d'aujourd'hui.
+    expect(screen.queryByTestId(`program-card-${active.id}-counts`)).toBeNull();
+    fireEvent(screen.getByTestId(`program-card-${active.id}-frieze-band`), "layout", { nativeEvent: { layout: { x: 0, y: 0, width: 338, height: 42 } } });
+    const phase = screen.getByTestId(`program-card-${active.id}-phase-phase-1`);
+    expect(StyleSheet.flatten(phase.props.style)).toMatchObject({ backgroundColor: "#E6E1FA", width: 338 });
+    expect(screen.getByTestId(`program-card-${active.id}-phase-phase-1-duration`).props.children).toBe("61 jours");
+    expect(screen.getByTestId(`program-card-${active.id}-today`)).toBeTruthy();
+    expect(screen.queryByTestId(`program-card-${active.id}-legend`)).toBeNull();
     expect(screen.queryByTestId(`program-card-${finished.id}`)).toBeNull();
     fireEvent.press(screen.getByTestId("program-status-TERMINATED"));
     expect(screen.getByTestId(`program-card-${finished.id}`)).toBeTruthy();
@@ -588,6 +596,40 @@ describe("Lot 3 — période du programme (D-633, D-673)", () => {
     fireEvent.press(saveButton());
     await flush();
     expect(await programs.getProgram(program.id)).toMatchObject({ startDate: "2030-10-01", endDate: "2030-12-14", endFixed: true });
+  });
+
+  it("D-694 (PROG 13e) : dernière ligne « Thème de couleurs » — six pastilles ; liste des 9 thèmes, choisi en bleu coché ; appliqué tout de suite ; enregistré", async () => {
+    const program = await createProgram({ startDate: "2030-09-15", endDate: "2030-12-14" });
+    render(withService(<ProgramSheetScreen params={{ programId: program.id }} />));
+    await flush();
+    expect(screen.queryByTestId("program-period-theme")).toBeNull();
+    fireEvent.press(screen.getByTestId("program-start-date"));
+    const row = screen.getByTestId("program-period-theme");
+    expect(within(row).getByText("Thème de couleurs")).toBeTruthy();
+    // Valeur : les six pastilles du thème choisi (Doux par défaut), sans son nom.
+    expect(within(row).queryByText("Doux")).toBeNull();
+    const dot = (index: number) => StyleSheet.flatten(screen.getByTestId(`program-period-theme-dots-${index}`).props.style).backgroundColor;
+    expect([0, 1, 2, 3, 4, 5].map(dot)).toEqual(["#E6E1FA", "#D5F0E3", "#FCE3D3", "#D7E9F8", "#F4EBCF", "#F7DCE6"]);
+    // Fermée tant que la ligne n'est pas touchée ; un toucher la déploie comme les autres lignes (Début se referme).
+    expect(screen.getByTestId("program-period-theme-drawer", { includeHiddenElements: true }).props.accessibilityElementsHidden).toBe(true);
+    fireEvent.press(row);
+    expect(screen.getByTestId("program-period-theme-drawer").props.accessibilityElementsHidden).toBe(false);
+    expect(screen.getByTestId("program-period-start-drawer", { includeHiddenElements: true }).props.accessibilityElementsHidden).toBe(true);
+    const list = screen.getByTestId("program-period-theme-list");
+    for (const name of ["Doux", "Nature", "Océan", "Bleu", "Violet", "Rose", "Sauge", "Ardoise", "Terracotta"]) expect(within(list).getByText(name)).toBeTruthy();
+    expect(screen.getByTestId("program-period-theme-DOUX-check")).toBeTruthy();
+    expect(screen.queryByTestId("program-period-theme-OCEAN-check")).toBeNull();
+    fireEvent.press(screen.getByTestId("program-period-theme-OCEAN"));
+    // Appliqué tout de suite : coche et pastilles du nouveau thème.
+    expect(screen.getByTestId("program-period-theme-OCEAN-check")).toBeTruthy();
+    expect(screen.queryByTestId("program-period-theme-DOUX-check")).toBeNull();
+    expect(StyleSheet.flatten(within(list).getByText("Océan").props.style).color).toBe(colors.primary);
+    expect(dot(0)).toBe("#D3E6F5");
+    closePeriod();
+    expect(saveButton()).toBeEnabled();
+    fireEvent.press(saveButton());
+    await flush();
+    expect((await programs.getProgram(program.id))!.phaseTheme).toBe("OCEAN");
   });
 
   it("Durée : roue native à deux colonnes, nombre et jours | semaines (D-633) ; l'unité convertit la valeur ; Fin recalculée", async () => {

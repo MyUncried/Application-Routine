@@ -1,5 +1,7 @@
 import type { LocalDate } from "@/domain/planning/Routine";
 
+import { DEFAULT_PHASE_THEME, type PhaseTheme } from "./phaseThemes";
+
 /**
  * Programme (PROG-CAT-01, 21/11/2026 ; spécification `docs/KODJO-Programme-catalogue-creation-configuration-2026-11-20.md` ;
  * D-543 à D-552 ; décisions de Hermann du 21/11/2026).
@@ -23,6 +25,8 @@ export type Program = {
    */
   readonly endFixed: boolean;
   readonly painTracking: boolean;
+  /** D-694 (migration 057) : thème de couleurs des phases ; « Doux » par défaut, programmes existants compris. */
+  readonly phaseTheme: PhaseTheme;
   /** Programme terminé par une suppression avec historique (D-547) ; `null` sinon. */
   readonly terminatedAt: string | null;
   readonly createdAt: string;
@@ -41,6 +45,8 @@ export type ProgramDraft = {
    * D-669 A01).
    */
   readonly endFixed?: boolean;
+  /** D-694 : thème de couleurs des phases ; absent : valeur enregistrée inchangée (« Doux » pour un nouveau programme). */
+  readonly phaseTheme?: PhaseTheme;
 };
 
 export type ProgramStatus = "ACTIVE" | "TERMINATED";
@@ -69,7 +75,7 @@ export function validateProgramDraft(draft: ProgramDraft): ProgramValidationIssu
 }
 
 export function emptyProgramDraft(): ProgramDraft {
-  return { name: "", objective: "", startDate: null, endDate: null, painTracking: false };
+  return { name: "", objective: "", startDate: null, endDate: null, painTracking: false, phaseTheme: DEFAULT_PHASE_THEME };
 }
 
 export function draftFromProgram(program: Program): ProgramDraft {
@@ -80,6 +86,7 @@ export function draftFromProgram(program: Program): ProgramDraft {
     endDate: program.endDate,
     painTracking: program.painTracking,
     endFixed: program.endFixed,
+    phaseTheme: program.phaseTheme,
   };
 }
 
@@ -98,5 +105,6 @@ export function duplicateProgramDraft(program: Program): ProgramDraft {
     startDate: null,
     endDate: null,
     painTracking: program.painTracking,
+    phaseTheme: program.phaseTheme,
   };
 }

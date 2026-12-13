@@ -274,7 +274,11 @@ export const DATABASE_NAME = "kodjo.db";
  * **Programmes, vues descriptives (version 56, `migration056`, 13/12/2026)** : colonne `programs.plan_view_trial` (vues « liste » et
  * « tableau » mémorisées, D-692, essai). 001..055 inchangées.
  */
-export const DATABASE_VERSION = 56;
+/**
+ * **Programmes, couleurs des phases (version 57, `migration057`, 13/12/2026)** : colonne `programs.phase_theme` (thème de couleurs des
+ * phases, « Doux » par défaut, D-694). 001..056 inchangées.
+ */
+export const DATABASE_VERSION = 57;
 export const LOCAL_USER_SINGLETON_KEY = 1;
 /** Même patron que `LOCAL_USER_SINGLETON_KEY` — le Profil reste un agrégat singleton unique (`migration007`, plan §3.2). */
 export const LOCAL_PROFILE_SINGLETON_KEY = 1;

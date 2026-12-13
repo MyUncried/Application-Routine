@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import { Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 
-import type { ProgramStatus } from "@/domain/programs/Program";
+import { programPhase, type ProgramStatus } from "@/domain/programs/Program";
 import { SwipeActionsRow, type SwipeAction } from "@/features/activities/SwipeActionsRow";
 import { DecisionDialog } from "@/features/sessions/DecisionDialog";
 import { strings } from "@/shared/i18n";
@@ -11,7 +11,8 @@ import { CatalogueContextZone } from "@/shared/ui/CatalogueContextZone";
 import { SwipeScrollLockContext } from "@/shared/ui/swipeScrollLock";
 import { colors, layout, minTouchTarget, spacing, type } from "@/shared/ui/tokens";
 
-import { cardCountsLine, cardStatusLine, deletionMessage, type ProgramCounts } from "./programPresentation";
+import { ProgramCardFrieze } from "./ProgramCardFrieze";
+import { cardStatusLine, deletionMessage, type ProgramCounts } from "./programPresentation";
 import type { ProgramDeletionMode, ProgramDeletionPlan, ProgramService, ProgramSummary } from "./ProgramService";
 import { FadeText } from "@/shared/ui/Fade";
 
@@ -26,7 +27,6 @@ const t = strings.programs.catalogue;
 /** Figma « PROG — 7 » : textes secondaires de la carte. */
 const CARD_MUTED = "#9499A8";
 /** Figma « PROG — 7 » : carte 370 × 90, rayon 8. */
-const CARD_HEIGHT = 90;
 /** D-545 : bouton radio « DSF / Controls / Radio » (`5544:4736`, `5544:4739`), 20 × 20, comme les cartes du catalogue des mouvements. */
 export const PROGRAM_RADIO_SIZE = 20;
 /** Figma « PROG — 7b » : trois actions de 90 de large sur la hauteur de la carte. */
@@ -124,7 +124,10 @@ export function ProgramContext({
   );
 }
 
-/** Carte d'un programme (Figma « PROG — 7 ») : nom ; « période · statut » ; « N planifications · N séances ». */
+/**
+ * Carte d'un programme (Figma « PROG — 7 ») : nom ; « période · statut » ; frise des phases (D-694, Hermann, 13/12/2026), à la place de
+ * la ligne « N planifications · N séances » [retirée].
+ */
 export function ProgramCard({
   summary,
   today,
@@ -147,9 +150,9 @@ export function ProgramCard({
       <Text style={styles.cardLine} numberOfLines={1} testID={`program-card-${summary.program.id}-status`}>
         {cardStatusLine(summary.program, today)}
       </Text>
-      <Text style={styles.cardLine} numberOfLines={1} testID={`program-card-${summary.program.id}-counts`}>
-        {cardCountsLine(summary)}
-      </Text>
+      {summary.phases.length === 0 ? null : (
+        <ProgramCardFrieze programId={summary.program.id} phases={summary.phases} today={today} inProgress={programPhase(summary.program, today) === "IN_PROGRESS"} />
+      )}
     </View>
   );
 }
@@ -304,9 +307,8 @@ export function ProgramCatalogueBody({
                   onPress={() => {
                     if (revealed !== id) onOpen(id);
                   }}
-                  accessibilityLabel={`${summary.program.name}, ${cardStatusLine(summary.program, today)}, ${cardCountsLine(summary)}`}
+                  accessibilityLabel={`${summary.program.name}, ${cardStatusLine(summary.program, today)}`}
                   accessibilityHint={t.openAccessibility}
-                  actionsHeight={CARD_HEIGHT}
                   actionWidth={PROGRAM_ACTION_WIDTH}
                   // Recette du 26/11/2026 (après-midi) : règle unique du glisser-pour-options (`Pan` natif, `@/shared/gestures`).
                   nativeGesture
@@ -386,8 +388,9 @@ const styles = StyleSheet.create({
   item: { paddingBottom: spacing[12], paddingHorizontal: layout.screenGutter },
   // Figma « PROG — 7 » : 370 × 90, fond #F9FAFC, liseré 0,5 #CCD1E0, rayon 8, ombre 0 2 10 rgba(26,26,38,0.08) ;
   // nom à 14 du haut et 16 du bord, lignes à 40 et 60.
+  // D-694 : hauteur suivant la frise et sa légende ; 18 sous la frise (Figma : place du triangle d'aujourd'hui).
   card: {
-    height: CARD_HEIGHT,
+    paddingBottom: 18,
     backgroundColor: colors.surfaceSubtle,
     borderWidth: 0.5,
     borderColor: colors.cardsBorder,

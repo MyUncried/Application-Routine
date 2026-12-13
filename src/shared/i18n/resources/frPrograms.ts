@@ -60,6 +60,15 @@ export const programs = {
     duplicate: "Dupliquer",
     delete: "Supprimer",
     openAccessibility: "Configurer le programme",
+    /** D-694 : frise des phases de la carte (PROG 7) ; durée entière, abrégée quand la place manque, et légende. */
+    phaseWeeksOne: "{count} semaine",
+    phaseWeeksMany: "{count} semaines",
+    phaseDaysOne: "{count} jour",
+    phaseDaysMany: "{count} jours",
+    phaseWeeksShort: "{count} sem.",
+    phaseDaysShort: "{count} j",
+    friezeAccessibility: "Phases : {phases}",
+    todayAccessibility: "Aujourd’hui",
   },
   /** CE-PROG-03 (Figma « PROG — 7c »). */
   deletion: {
@@ -349,6 +358,21 @@ export const programs = {
     },
   },
   /** D-543 (Hermann, 23/11/2026 ; DSF Programmes § 1) : période d'un programme. */
+  /** D-694 : thèmes de couleurs des phases (planche Figma 14656:26238). */
+  phaseThemes: {
+    label: "Thème de couleurs",
+    names: {
+      DOUX: "Doux",
+      NATURE: "Nature",
+      OCEAN: "Océan",
+      BLEU: "Bleu",
+      VIOLET: "Violet",
+      ROSE: "Rose",
+      SAUGE: "Sauge",
+      ARDOISE: "Ardoise",
+      TERRACOTTA: "Terracotta",
+    },
+  },
   period: {
     /** Le mot « au » / « pendant » est une valeur modifiable qui bascule d'un toucher (lot 5, 23/11/2026, y4 ; [menu — remplacé]). */
     // Lot 6 (23/11/2026, y4 — Hermann : « Remplacer "jusqu'au" par "au" »). [« jusqu’au » du lot 5 ter — remplacé.]

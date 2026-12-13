@@ -57,6 +57,7 @@ import { applyMigration053 } from "./migrations/migration053";
 import { applyMigration054 } from "./migrations/migration054";
 import { applyMigration055 } from "./migrations/migration055";
 import { applyMigration056 } from "./migrations/migration056";
+import { applyMigration057 } from "./migrations/migration057";
 import { backupDatabase } from "./backupDatabase";
 import { repairOrphanRows, SESSION_TREE_TABLES } from "./repairOrphanRows";
 
@@ -538,6 +539,13 @@ export async function migrateDatabase(
     if (pending(55)) {
       await applyMigration056(transaction);
       version = 56;
+    }
+
+    // Programmes, couleurs des phases (13/12/2026) : thème de couleurs de chaque programme, « Doux » par défaut (D-694). Un échec laisse
+    // `user_version` à 56.
+    if (pending(56)) {
+      await applyMigration057(transaction);
+      version = 57;
     }
 
     if (version !== targetVersion) {

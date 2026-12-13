@@ -8,6 +8,7 @@ import Svg, { Circle, G, Line, Path, Rect } from "react-native-svg";
 import { addDays, daysBetween, parseLocalDate, type LocalDate } from "@/domain/planning/Routine";
 import type { ProgramPlanView } from "@/domain/programs/ProgramRepository";
 import { fillTemplate } from "@/features/activities/movementChoicePresentation";
+import { PHASE_TEXT_LIGHT, phaseDarkColor, phaseTextTone } from "@/domain/programs/phaseThemes";
 import { strings } from "@/shared/i18n";
 import { appLocaleTag } from "@/shared/i18n/locale";
 import { MOTION_MOVE_MS } from "@/shared/ui/motion";
@@ -241,6 +242,8 @@ export type ProgramPlanProps = {
   readonly onOpenMovement?: (movementId: string) => void;
   /** Défilement de la page : ligne de vue figée (quatre vues), plan et calendrier figés (frise au jour, calendrier). */
   readonly sticky?: StickyScroll;
+  /** D-694 : couleur de chaque phase (thème du programme, `phaseColorMap`) ; absente : rendu neutre. */
+  readonly phaseColors?: ReadonlyMap<string, string>;
 };
 
 export function ProgramPlan(props: ProgramPlanProps) {
@@ -344,9 +347,9 @@ export function ProgramPlan(props: ProgramPlanProps) {
       {descriptive !== null ? (
         <View onLayout={onDescriptiveLayout} collapsable={false} testID="program-plan-descriptive">
           {window.view === "LIST" ? (
-            <DescriptiveList plan={descriptive} width={width} phaseNames={props.phaseNames} anchorIndex={weekIndexOf(descriptive, window.first)} onAnchor={onAnchor === undefined ? undefined : reportAnchor} onOpenMovement={props.onOpenMovement} sticky={listSticky} />
+            <DescriptiveList plan={descriptive} width={width} phaseNames={props.phaseNames} phaseColors={props.phaseColors} anchorIndex={weekIndexOf(descriptive, window.first)} onAnchor={onAnchor === undefined ? undefined : reportAnchor} onOpenMovement={props.onOpenMovement} sticky={listSticky} />
           ) : (
-            <DescriptiveTable plan={descriptive} width={width} phaseNames={props.phaseNames} anchorIndex={weekIndexOf(descriptive, window.first)} onAnchor={onAnchor === undefined ? undefined : reportAnchor} onOpenMovement={props.onOpenMovement} />
+            <DescriptiveTable plan={descriptive} width={width} phaseNames={props.phaseNames} phaseColors={props.phaseColors} anchorIndex={weekIndexOf(descriptive, window.first)} onAnchor={onAnchor === undefined ? undefined : reportAnchor} onOpenMovement={props.onOpenMovement} />
           )}
         </View>
       ) : null}
@@ -446,6 +449,8 @@ export type DayStripPhases = {
   /** « + » de la phase unique (D-691). */
   readonly onAddFirst: () => void;
   readonly addAvailable: boolean;
+  /** D-694 : couleur de chaque phase. */
+  readonly colors?: ReadonlyMap<string, string>;
 };
 
 function dayStripHeight(rows: number): number {
@@ -543,6 +548,10 @@ function DayPhaseFrames({
         const item = byId.get(frame.phaseId);
         if (item === undefined) return null;
         const selected = item.id === phases.selectedId;
+        // D-694 (PROG 19b) : fond du cadre = couleur de la phase ; texte foncé ou blanc selon le contraste ; phase sélectionnée inchangée.
+        const fill = selected ? undefined : phases.colors?.get(item.id);
+        const fillStyle = fill === undefined ? null : { backgroundColor: fill, borderColor: fill };
+        const onDark = fill !== undefined && phaseTextTone(fill) === "LIGHT";
         const box = { left: frame.x + DS.phaseInset, width: Math.max(0, frame.width - 2 * DS.phaseInset) };
         // Nom et durée centrés sur la partie visible du cadre (phase coupée par le bord de la vue).
         // Nom en petites capitales (Hermann, 13/12/2026) : largeur estimée sur les capitales réduites.
@@ -550,8 +559,8 @@ function DayPhaseFrames({
         const shift = scrollX.interpolate({ ...visibleCenterTrack(box.left, box.width, view, textWidth), extrapolate: "clamp" });
         const text = (
           <Animated.View style={[styles.dayPhaseText, { transform: [{ translateX: shift }] }]}>
-            <PhaseName name={item.name} size={12} style={[styles.dayPhaseName, selected ? styles.dayPhaseNameSelected : null]} numberOfLines={1} testID={sole ? "program-phases-sole-name" : undefined} />
-            <Text style={styles.dayPhaseDuration} numberOfLines={1}>
+            <PhaseName name={item.name} size={12} style={[styles.dayPhaseName, selected ? styles.dayPhaseNameSelected : null, onDark ? styles.onDarkPhase : null]} numberOfLines={1} testID={sole ? "program-phases-sole-name" : undefined} />
+            <Text style={[styles.dayPhaseDuration, onDark ? styles.onDarkPhase : null]} numberOfLines={1}>
               {item.durationText}
             </Text>
           </Animated.View>
@@ -562,7 +571,7 @@ function DayPhaseFrames({
             accessibilityRole="button"
             accessibilityLabel={`${item.name}, ${item.durationText}`}
             accessibilityState={{ selected }}
-            style={sole ? styles.dayPhaseSoleText : [styles.dayPhase, box, selected ? styles.dayPhaseSelected : null]}
+            style={sole ? styles.dayPhaseSoleText : [styles.dayPhase, box, fillStyle, selected ? styles.dayPhaseSelected : null]}
             testID={`program-phase-${item.id}`}
           >
             {text}
@@ -575,7 +584,7 @@ function DayPhaseFrames({
         // Phase unique (D-691) : même cadre, avec « + » à droite, gardé dans la vue.
         const plus = scrollX.interpolate({ ...rightEdgeTrack(box.left, box.width, view), extrapolate: "clamp" });
         return (
-          <View key={key} style={[styles.dayPhase, styles.dayPhaseSole, box, selected ? styles.dayPhaseSelected : null]} testID="program-phases-sole">
+          <View key={key} style={[styles.dayPhase, styles.dayPhaseSole, box, fillStyle, selected ? styles.dayPhaseSelected : null]} testID="program-phases-sole">
             {select}
             <Animated.View style={{ transform: [{ translateX: plus }] }}>
               <Pressable
@@ -786,7 +795,7 @@ function DayStrip({ model, window, width, selectedRoutineId, onSelectRoutine, da
   );
 }
 
-function MonthView({ model, window, width, phaseNames, selectedDay, onSelectDay, dayPhases }: ProgramPlanProps & { readonly width: number }) {
+function MonthView({ model, window, width, phaseNames, selectedDay, onSelectDay, dayPhases, phaseColors }: ProgramPlanProps & { readonly width: number }) {
   // Recette du 12/12/2026 (Hermann : « Un programme sans phase à en faite une seule phase réelle - qui porte le nom du programme. » ;
   // « Et du coup, dans la vue calendrier on doit voir le bandeau de la phase. ») : sans phase, chaque jour du programme porte le bandeau
   // de la phase unique, au nom du programme.
@@ -797,6 +806,9 @@ function MonthView({ model, window, width, phaseNames, selectedDay, onSelectDay,
   const phaseOf = (day: ReturnType<typeof model.dayOf>) => (day === null || day === undefined ? null : day.phaseId);
   const nameOf = (phase: string) => phaseNames.get(phase) ?? "";
   const selectedPhase = dayPhases?.selectedId ?? null;
+  // D-694 (PROG 21) : fond des bandes = couleur de la phase ; hachures des repos dans sa version foncée, ton sur ton ; phase
+  // sélectionnée inchangée (#E8EAFF, hachures #6157B8).
+  const colorOf = (phase: string) => phaseColors?.get(phase) ?? MONTH_BAND;
   const cell = width / 7;
   const weeks = monthWeeks(window.first);
   const month = window.first.slice(0, 7);
@@ -868,7 +880,7 @@ function MonthView({ model, window, width, phaseNames, selectedDay, onSelectDay,
                   <Text style={[styles.dayNumber, muted ? styles.dayOutside : null, today ? styles.dayToday : null, selected ? styles.daySelected : null]}>{parseLocalDate(date).getDate()}</Text>
                   {phase !== null ? (
                     <View
-                      style={[styles.band, inSelectedPhase ? styles.bandSelected : null, opensLeft ? styles.bandOpenLeft : null, opensRight ? styles.bandOpenRight : null]}
+                      style={[styles.band, { backgroundColor: colorOf(phase) }, inSelectedPhase ? styles.bandSelected : null, opensLeft ? styles.bandOpenLeft : null, opensRight ? styles.bandOpenRight : null]}
                       testID={`program-plan-band-${date}`}
                     />
                   ) : null}
@@ -876,7 +888,7 @@ function MonthView({ model, window, width, phaseNames, selectedDay, onSelectDay,
                     <Hatch
                       left={phase !== null && !opensLeft ? MONTH_BAND_INSET : 0}
                       width={cell - (phase !== null && !opensLeft ? MONTH_BAND_INSET : 0) - (phase !== null && !opensRight ? MONTH_BAND_INSET : 0)}
-                      color={inSelectedPhase ? HATCH_SELECTED : HATCH}
+                      color={inSelectedPhase ? HATCH_SELECTED : phase !== null && phaseColors?.has(phase) === true ? phaseDarkColor(colorOf(phase)) : HATCH}
                       testID={`program-plan-rest-${date}`}
                     />
                   ) : null}
@@ -912,14 +924,14 @@ function MonthView({ model, window, width, phaseNames, selectedDay, onSelectDay,
                 style={[
                   styles.bandNameBox,
                   { left: segment.left, maxWidth: segment.maxWidth },
-                  segment.pill ? [styles.bandNamePill, { backgroundColor: phase === selectedPhase ? DS_SELECTED : MONTH_BAND }] : null,
+                  segment.pill ? [styles.bandNamePill, { backgroundColor: phase === selectedPhase ? DS_SELECTED : colorOf(phase) }] : null,
                 ]}
                 testID={`program-plan-band-name-${date}`}
               >
                 {segment.initial ? (
-                  <PhaseName name={segment.text} label={nameOf(phase)} size={MONTH_NAME_SIZE} style={styles.bandName} numberOfLines={1} />
+                  <PhaseName name={segment.text} label={nameOf(phase)} size={MONTH_NAME_SIZE} style={[styles.bandName, phase !== selectedPhase && phaseTextTone(colorOf(phase)) === "LIGHT" ? styles.onDarkPhase : null]} numberOfLines={1} />
                 ) : (
-                  <Text style={[styles.bandName, styles.bandNameContinued]} numberOfLines={1} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
+                  <Text style={[styles.bandName, styles.bandNameContinued, phase !== selectedPhase && phaseTextTone(colorOf(phase)) === "LIGHT" ? styles.onDarkPhase : null]} numberOfLines={1} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
                     {segment.text.toLocaleUpperCase(appLocaleTag)}
                   </Text>
                 )}
@@ -1057,6 +1069,7 @@ const styles = StyleSheet.create({
   bandNamePill: { borderRadius: 3, paddingHorizontal: MONTH_NAME_PILL_PADDING },
   bandName: { fontFamily: "Inter_700Bold", fontWeight: "700", fontSize: MONTH_NAME_SIZE, lineHeight: 12, letterSpacing: MONTH_NAME_LETTER_SPACING, color: colors.textSecondary },
   // Suite du nom, le lundi suivant : petites capitales seulement (pas de grande capitale).
+  onDarkPhase: { color: PHASE_TEXT_LIGHT },
   bandNameContinued: { fontSize: Math.round(MONTH_NAME_SIZE * SMALL_CAPS_SCALE * 10) / 10 },
   dayCard: { marginTop: spacing[12], backgroundColor: colors.background, borderRadius: 12, padding: spacing[16], gap: spacing[8] },
   dayCardTitle: { fontFamily: "Inter_600SemiBold", fontWeight: "600", fontSize: 15, color: colors.textPrimary },

@@ -194,7 +194,7 @@ describe("création, rattachement et cartes du catalogue", () => {
     const program = await createProgram({ painTracking: true });
     await createRoutine({ programId: program.id } as Partial<RoutineDraft>);
     const copy = duplicateProgramDraft(program);
-    expect(copy).toEqual({ name: "Rééducation genou (copie)", objective: "Retrouver mobilité", startDate: null, endDate: null, painTracking: true });
+    expect(copy).toEqual({ name: "Rééducation genou (copie)", objective: "Retrouver mobilité", startDate: null, endDate: null, painTracking: true, phaseTheme: "DOUX" });
     // Coche inactive tant que les dates ne sont pas choisies.
     expect(validateProgramDraft(copy)).toEqual(["START_REQUIRED", "END_REQUIRED"]);
     const saved = await programs.createProgram({ ...copy, startDate: "2030-10-01", endDate: "2030-10-31" });
