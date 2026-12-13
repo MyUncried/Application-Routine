@@ -123,3 +123,9 @@ Communiqués dans le compte rendu de livraison.
 - Figma : nouvel écran PROG 13e (14687:26238), inséré après PROG 13c, rangée décalée de 482 ; ligne « Thème de couleurs » (six pastilles, sans nom) ouverte sur la liste des 9 thèmes. Ligne « Couleurs des phases » retirée de la carte de structure (PROG 13d, 14502:1506).
 - Docs : D-694 (choix du thème annoté remplacé ; hauteur des cadres de la carte du catalogue corrigée à 42 pt) ; CE-PROG-02-C (sélecteur de période complété).
 - Classe B. Aucun test applicable (documentation et maquette).
+
+## Complément du 13/12/2026 — vue tableau, nom de phase dans l'en-tête
+
+- Demande de Hermann : « mets le nom de la phase sur la première ligne du tableau et le nombre de semaine juste en dessous » ; « c'est déjà développé comme ça ».
+- Figma PROG 20f (14615:26381) mis en conformité : nom et durée dans l'en-tête de chaque carte, intertitres retirés.
+- Docs : D-692 précisé. Classe A (conformité au développement), rien à développer. Aucun test applicable.
