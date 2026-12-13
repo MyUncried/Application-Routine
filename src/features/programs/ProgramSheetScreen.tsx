@@ -1421,7 +1421,11 @@ export function ProgramSheetScreen({ params }: { readonly params: Params }) {
               </PeriodDrawer>
               <View style={styles.separator} />
               <View style={styles.switchRow}>
-                <Text style={styles.label}>{t.endFixed}</Text>
+                {/* Recette du 13/12/2026 (Hermann : « La police et la couleur du texte de la dernière ligne ne semble pas la même que pour
+                    les autres lignes ») : même texte que Début, Pendant et Fin. [styles.label, Inter Medium 14 — remplacé.] */}
+                <Text style={styles.periodRowLabel} testID="program-end-fixed-label">
+                  {t.endFixed}
+                </Text>
                 <Switch
                   {...switchOffColors}
                   style={switchNudge}

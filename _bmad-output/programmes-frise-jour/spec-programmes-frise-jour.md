@@ -157,6 +157,14 @@ Sources : Figma `G6RY5Ebhgwb4AHIOYDwwvg`, page Prototype MVP, **PROG 19b « Prog
 - Appliqué : numéros des jours en Inter Regular 12 (au lieu de 13), même couleur que le mois, même position. Test mis à jour ; `npx jest -w 2 src/features/programs` : 174 tests passés ; eslint sans erreur.
 - Synchronisation : D (rendu).
 
+## Recette du 13/12/2026 — libellé « Date de fin fixe »
+
+- Capture et demande de Hermann (13/12/2026, 01:35, carte de période) : « La police et la couleur du texte de la dernière ligne ne semble pas la même que pour les autres lignes ».
+- Cause : « Date de fin fixe » utilisait le style `label` (Inter Medium 14) ; Début, Pendant et Fin utilisent `periodRowLabel` (texte courant, 15).
+- Correction (`ProgramSheetScreen.tsx`) : « Date de fin fixe » en `periodRowLabel`. « Suivi de la douleur » (autre usage de `label`, hors de la carte) inchangé. Hors du lot frise au jour (carte de période, D-673), corrigé à la demande directe de Hermann.
+- Test : `ProgramScreens.test.tsx` (D-673 : style du libellé identique à celui de « Fin »). `npx jest -w 2 src/features/programs` : 174 tests passés ; tsc et eslint sans erreur.
+- Synchronisation : D (rendu).
+
 ## À CLARIFIER
 
 Aucun.

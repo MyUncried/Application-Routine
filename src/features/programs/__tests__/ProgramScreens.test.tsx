@@ -572,6 +572,9 @@ describe("Lot 3 — période du programme (D-633, D-673)", () => {
     fireEvent.press(screen.getByTestId("program-start-date"));
     expect(screen.queryByTestId("program-end-fixed-lock")).toBeNull();
     expect(saveButton()).toBeDisabled();
+    // Recette du 13/12/2026 : « Date de fin fixe » dans le même texte que les autres lignes de la carte.
+    const rowLabel = within(screen.getByTestId("program-period-end")).getByText("Fin");
+    expect(StyleSheet.flatten(screen.getByTestId("program-end-fixed-label").props.style)).toEqual(StyleSheet.flatten(rowLabel.props.style));
     fireEvent(screen.getByTestId("program-end-fixed-switch"), "valueChange", true);
     expect(screen.getByTestId("program-end-fixed-lock")).toBeTruthy();
     act(() => within(screen.getByTestId("program-period-start-drawer")).UNSAFE_getByType(DatePicker).props.onDateChange(new Date(2030, 9, 1, 12, 0)));
