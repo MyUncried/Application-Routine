@@ -177,7 +177,7 @@ Tableau (PROG 20f) :
 - **R6-4 Milieu de période** : le défaut est le même et la correction aussi. Exemple : périodes de 7 jours, phases A 2 et B 2, passées à A 1 et B 3 le 10e jour.
   - Structure : B à partir du 8e jour (début de la période).
   - Séances : A jusqu'au 10e jour, B dès le 11e.
-- **Limite (repos insérés)** : si les repos insérés sont modifiés après le début, la fin de la structure, comptée depuis le début avec les nouveaux repos, peut différer de la fin des séances, comptée sur les jours actifs réels. Les autres cas ne sont pas concernés. Ce cas n'est pas traité ici.
+- [Traitée le 13/12/2026, recette n° 9, R9-1.] **Limite (repos insérés)** : si les repos insérés sont modifiés après le début, la fin de la structure, comptée depuis le début avec les nouveaux repos, peut différer de la fin des séances, comptée sur les jours actifs réels. Les autres cas ne sont pas concernés. Ce cas n'est pas traité ici.
 - **Tests** :
   - `programCalendar.test.ts` :
     - « Tester » (structure alignée dès le premier jour, séances du jour inchangées, repos des séances) ;
@@ -209,6 +209,21 @@ Tableau (PROG 20f) :
 - **R7-7** : cadres de routine de 24 au lieu de 22, même centre (1 de plus en haut et en bas). La hauteur du tableau est inchangée et le nom est recentré.
 - **R7-8** : la carte de la phase sélectionnée apparaît et disparaît en fondu lent (`FadeView`). Le passage d'une phase à une autre ne refait pas de fondu.
 - **R7-9** : champ Nom de la phase. La vue défilante de l'écran utilise la primitive iOS `automaticallyAdjustKeyboardInsets` (REWORK06 : primitive native) : iOS ajuste la réserve au clavier et amène le champ actif au-dessus du clavier, dans l'animation même du clavier.
+
+## Recette n° 9 du 13/12/2026 (réponses et demande de Hermann, recopiées)
+
+> - Pourquoi j'veux tu retirer les flèches du calendrier. Garde les.
+> - je ne sais pas de quoi tu parles
+> - traite le
+>
+> Et aussi :
+> Vue tableau : mettre le nom de la phases et en dessous le nombre de semaine directement dans chaque tableau sur la première ligne d'en tête du tableau
+
+- **Flèches du calendrier** : conservées, sans changement (R5-1 confirmé).
+- **R6-3 (« je ne sais pas de quoi tu parles »)** : comportement inchangé, à réexpliquer. Rien n'est enregistré pour la structure : l'écran la recalcule à chaque ouverture depuis les réglages. Les programmes déjà enregistrés, comme « Tester », s'affichent donc déjà réalignés, sans qu'il faille les modifier. Aucune donnée n'a été reprise.
+- **R9-1 Fin avec des repos insérés modifiés après le début (« traite le »)** : la structure pose les nouveaux repos depuis le début, mais sa fin est celle des séances (jours actifs réellement passés, R2). Sa durée est recalculée (`prescribedDaysForEnd`) pour finir à la même date. Exemple R2 (repos ajoutés le 5e jour) : fin le 12e jour pour les séances comme pour la structure, au lieu du 16e jour sans le recalcul. *Limite* : si la fin des séances tombe un jour de repos de la structure, la structure finit le dernier jour actif qui précède.
+- **R9-2 Tableau** : le nom de la phase (petites capitales, semi-gras 13), puis sa durée (« 4 semaines », 10, gris), occupent la première cellule d'en-tête de chaque tableau, sur les lignes du numéro et de la date des semaines. Il n'y a plus d'intertitre au-dessus du tableau. La liste garde son intertitre, qui reste figé.
+- **Tests** : `programCalendar.test.ts` (fin R2 de la structure) ; `ProgramPlanDescriptive.test.tsx` (en-tête du tableau).
 
 ## À CLARIFIER
 
@@ -297,3 +312,13 @@ Recette n° 7 (13/12/2026) :
 | Graisse des titres, taille de « Suivi de la douleur », symbole, limites de mois, hauteur des cadres de routine | B (rendu) | Demande de Hermann ci-dessus ; Figma définit le rendu, pas de règle métier | Aucun document fonctionnel (rendu) ; recopié ici. |
 
 Patch `doc-d692-precisions-20261213.patch` régénéré (recettes n° 1 à 7), vérifié par `git apply --cached --check` sur `8cd563379`. **Préparé, non appliqué.**
+
+Recette n° 9 (13/12/2026) :
+
+| Comportement touché | Classe | Source | Documents |
+|---|---|---|---|
+| Fin de la structure = fin des séances (repos insérés modifiés après le début) | A | R2 (plan directeur) et décision du 13/12/2026 (structure immédiate) | Aucun. |
+| Nom et durée de la phase dans l'en-tête du tableau | B | Demande de Hermann ci-dessus | Registre D-692 (puce « Phases ») annoté. |
+| Flèches du calendrier conservées | A | Décision de Hermann ci-dessus | Aucun (déjà écrit en recette n° 5). |
+
+Patch `doc-d692-precisions-20261213.patch` régénéré (recettes n° 1 à 9), vérifié par `git apply --cached --check` sur `8cd563379`. **Préparé, non appliqué.**

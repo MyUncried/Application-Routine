@@ -5,6 +5,7 @@ import { addDays } from "@/domain/planning/Routine";
 import {
   computeProgramCalendar,
   computeProgramStructure,
+  structureVersions,
   programRestDays,
   settingForNewEnd,
   settingForNewStart,
@@ -259,6 +260,18 @@ describe("structure appliquée immédiatement, séances du jour protégées (Her
       if (same !== undefined) expect([day.date, day.phaseId, day.rest]).toEqual([day.date, same.phaseId, same.rest]);
     }
     expect(structure.phases[1]!.bandStart).not.toBeNull();
+  });
+
+  it("repos insérés ajoutés après le début (R2) : la structure pose les repos depuis le début et finit avec les séances", () => {
+    const first = single(J(1), setting({ prescribedDays: 10, restMode: "INSERTED" }));
+    const versions = withNewVersion(first, setting({ prescribedDays: 10, restMode: "INSERTED", rest: { durationDays: 2, cadenceDays: 5 } }), J(1), J(5));
+    const sessions = computeProgramCalendar(versions);
+    const structure = computeProgramStructure(versions);
+    expect(sessions.end).toBe(J(12));
+    expect(structure.end).toBe(J(12));
+    expect(rests(structure)).toEqual([J(4), J(5), J(9), J(10)]);
+    // Sans recalcul, la structure (repos posés depuis J1) finirait le 10e jour actif, J16.
+    expect(computeProgramCalendar(structureVersions(versions)).end).toBe(J(16));
   });
 
   it("nouveau début (Q3-1) : la structure garde les jours qui précèdent la modification et change dès son jour", () => {

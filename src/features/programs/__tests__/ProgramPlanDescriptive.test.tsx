@@ -39,3 +39,19 @@ describe("photo d'un exercice touchée : fiche du Mouvement (Hermann, 13/12/2026
     expect(screen.queryByTestId(`${prefix}-occurrence:x|DURATION-open`)).toBeNull();
   });
 });
+
+describe("tableau : nom de la phase et durée dans la première cellule d'en-tête (Hermann, 13/12/2026)", () => {
+  it("le nom de la phase, puis le nombre de semaines, sont dans l'en-tête du tableau ; pas d'intertitre au-dessus", () => {
+    const phased: DescriptivePlan = { ...plan, phases: [{ phaseId: "p1", weeks: [week] }] };
+    render(<DescriptiveTable plan={phased} width={354} phaseNames={new Map([["p1", "Mobilité"]])} anchorIndex={0} onOpenMovement={jest.fn()} />);
+    const table = screen.getByTestId("program-plan-table-0");
+    const header = screen.getByTestId("program-plan-phase-heading-0");
+    // L'en-tête est dans le tableau (carte), pas au-dessus.
+    let parent = header.parent;
+    while (parent !== null && parent !== table) parent = parent.parent;
+    expect(parent).toBe(table);
+    expect(header.props.children).toBeTruthy();
+    expect(screen.getByLabelText("Mobilité")).toBeTruthy();
+    expect(screen.getByText("1 semaine")).toBeTruthy();
+  });
+});

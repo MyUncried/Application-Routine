@@ -249,9 +249,21 @@ export function structureVersions(versions: readonly CalendarVersion[]): Calenda
   return result.map((version, index) => (index === 0 ? version : { ...version, effectiveFrom: fromDayNumber(dayNumber(version.effectiveFrom) - 1) }));
 }
 
-/** Structure du programme (plan, phases, mutations des phases) ; les séances suivent `computeProgramCalendar(versions)`. */
+/**
+ * Structure du programme (plan, phases, mutations des phases) ; les séances suivent `computeProgramCalendar(versions)`.
+ * Repos insérés modifiés après le début (Hermann, 13/12/2026, « traite le ») : la structure pose les nouveaux repos depuis l'ancrage,
+ * mais la fin reste celle des séances — la durée compte les jours actifs réellement passés (R2). La durée de la structure est donc
+ * recalculée pour finir à la fin des séances. [Fin comptée sur les seuls repos de la structure, qui pouvait différer — remplacé.]
+ */
 export function computeProgramStructure(versions: readonly CalendarVersion[]): ProgramCalendar {
-  return computeProgramCalendar(structureVersions(versions));
+  const collapsed = structureVersions(versions);
+  const last = collapsed[collapsed.length - 1]!;
+  if (collapsed.length < versions.length && last.setting.restMode === "INSERTED") {
+    const end = computeProgramCalendar(versions).end;
+    const prescribedDays = prescribedDaysForEnd(last.setting, last.anchorDate, end);
+    if (prescribedDays > 0 && prescribedDays !== last.setting.prescribedDays) collapsed[collapsed.length - 1] = { ...last, setting: { ...last.setting, prescribedDays } };
+  }
+  return computeProgramCalendar(collapsed);
 }
 
 /** Le programme a commencé : son premier jour est passé ou aujourd'hui. */

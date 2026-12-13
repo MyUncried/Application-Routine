@@ -243,7 +243,7 @@ export function tableGeometry(width: number, weeks: number): { readonly column: 
   return { column: 34, name: 86, scroll: true };
 }
 
-function PhaseTable({ plan, phase, width, onOpenMovement }: { readonly plan: DescriptivePlan; readonly phase: DescriptivePhase; readonly width: number; readonly onOpenMovement: OpenMovement }) {
+function PhaseTable({ plan, phase, width, names, onOpenMovement }: { readonly plan: DescriptivePlan; readonly phase: DescriptivePhase; readonly width: number; readonly names: ReadonlyMap<string, string>; readonly onOpenMovement: OpenMovement }) {
   const rows = phaseRows(phase);
   const { column, name, scroll } = tableGeometry(width, phase.weeks.length);
   const currentAt = phase.weeks.findIndex((week) => week.current);
@@ -297,7 +297,14 @@ function PhaseTable({ plan, phase, width, onOpenMovement }: { readonly plan: Des
   return (
     <View style={styles.tableCard} testID={`program-plan-table-${firstIndex}`}>
       <View style={[styles.namesColumn, { width: 50 + name + 2 }]}>
-        <View style={styles.tableHeader} />
+        {/* Hermann, 13/12/2026 : « mettre le nom de la phase et en dessous le nombre de semaines directement dans chaque tableau sur la
+            première ligne d'en tête du tableau ». [Intertitre au-dessus du tableau — remplacé.] */}
+        <View style={[styles.tableHeader, styles.headerPhase]} testID={`program-plan-phase-heading-${firstIndex}`}>
+          <PhaseName name={phaseTitle(names, phase)} size={13} style={styles.headerPhaseName} numberOfLines={1} />
+          <Text style={styles.headerDate} numberOfLines={1}>
+            {phaseLength(plan, phase)}
+          </Text>
+        </View>
         <View style={styles.tableBody}>
           {rows.map((row) => (
             <View key={row.key} style={styles.tableRow}>
@@ -340,8 +347,7 @@ export function DescriptiveTable({ plan, width, phaseNames, anchorIndex, onAncho
     <View style={styles.view} testID="program-plan-table">
       {plan.phases.map((phase, index) => (
         <View key={phase.weeks[0]?.index ?? index} style={index === 0 ? null : styles.phaseGap} onLayout={index === anchorPhase && anchorIndex > 0 ? anchorLayout : undefined}>
-          <PhaseHeading plan={plan} phase={phase} names={phaseNames} />
-          <PhaseTable plan={plan} phase={phase} width={width} onOpenMovement={onOpenMovement} />
+          <PhaseTable plan={plan} phase={phase} width={width} names={phaseNames} onOpenMovement={onOpenMovement} />
         </View>
       ))}
     </View>
@@ -387,6 +393,9 @@ const styles = StyleSheet.create({
   cells: { flexDirection: "row" },
   tableHeader: { height: 46 },
   headerCell: { alignItems: "center", paddingTop: 10 },
+  // Nom de la phase et durée dans la première cellule d'en-tête, sur les lignes du numéro et de la date des semaines.
+  headerPhase: { paddingTop: 10 },
+  headerPhaseName: { fontFamily: "Inter_600SemiBold", fontWeight: "600", fontSize: 13, lineHeight: 16, color: colors.textPrimary },
   headerWeek: { fontFamily: "Inter_600SemiBold", fontWeight: "600", fontSize: 13, lineHeight: 16, color: colors.textPrimary },
   headerWeekCurrent: { fontFamily: "Inter_600SemiBold", fontWeight: "600", fontSize: 13, lineHeight: 16, color: colors.primary },
   headerDate: { marginTop: 1, fontFamily: "Inter_400Regular", fontSize: 10, lineHeight: 12, color: GREY },
