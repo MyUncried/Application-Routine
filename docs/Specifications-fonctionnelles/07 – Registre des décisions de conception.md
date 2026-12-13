@@ -3760,9 +3760,9 @@ Demande de Hermann du 10/12/2026 : « Décrire comment le plan compte les séanc
 
 **Navigation**
 
-- Vue à l'ouverture : la dernière vue choisie pour ce programme ; à défaut, frise au jour si le programme dure jusqu'à 6 semaines, frise à la semaine au-delà, calendrier une fois le programme commencé. Le choix de vue est mémorisé aussitôt ; ce n'est pas une modification du programme (ni « Enregistrer » ni « Annuler »).
+- Vue à l'ouverture : la dernière vue choisie pour ce programme ; à défaut, frise au jour si le programme dure jusqu'à 6 semaines, frise à la semaine au-delà, calendrier une fois le programme commencé. [Remplacé le 13/12/2026 par D-692 : la frise à la semaine est remplacée, à titre d'essai, par la liste par semaine et le tableau par phase.] Le choix de vue est mémorisé aussitôt ; ce n'est pas une modification du programme (ni « Enregistrer » ni « Annuler »).
 - Période affichée à l'ouverture : celle qui contient aujourd'hui si le programme est en cours ; sinon le début du programme.
-- Fenêtre : frise au jour, 6 semaines ; frise à la semaine, 13 semaines ; calendrier, un mois. Les flèches avancent ou reculent d'une fenêtre entière ; le défilement horizontal de la frise reste possible et le titre suit la plage visible. La première et la dernière fenêtre s'arrêtent aux bornes du programme ; la flèche correspondante est alors grisée. Le calendrier va du mois du début au mois de la fin du programme.
+- Fenêtre : frise au jour, 6 semaines ; frise à la semaine, 13 semaines ; calendrier, un mois. [Précisé le 13/12/2026 par D-692 : la liste et le tableau couvrent tout le programme, sans fenêtre ni flèches.] Les flèches avancent ou reculent d'une fenêtre entière ; le défilement horizontal de la frise reste possible et le titre suit la plage visible. La première et la dernière fenêtre s'arrêtent aux bornes du programme ; la flèche correspondante est alors grisée. Le calendrier va du mois du début au mois de la fin du programme.
 - Changement de vue : la nouvelle vue affiche la période qui contient le jour sélectionné, sinon le premier jour visible de la vue précédente.
 - Sélection : une phase ou une routine sélectionnée le reste en changeant de vue ou de fenêtre, et sa carte reste affichée ; un jour sélectionné n'existe qu'en calendrier. Un élément supprimé n'est plus sélectionné et sa carte disparaît. Les actions de la carte suivent les règles d'édition (« Terminer la phase » seulement sur la phase en cours).
 - Le calendrier du programme n'est pas le Plan général (CE-UI-16), qui garde son parcours.
@@ -3822,4 +3822,17 @@ Décision de Hermann du 12/12/2026 (« Je valide »), sur la question de la sess
 - **Données** : tout programme existant sans phase reçoit une phase sans nom à la migration.
 
 Remplace : le cadre « Sans phase » et le retour à « Sans phase » (D-633, D-669 A10, mutations M1 et M4 du calendrier du programme). Classe B, cible de conception.
+
+### D-692 — Vues descriptives du plan : liste par semaine et tableau par phase (essai)
+
+Décision de Hermann du 13/12/2026 : la frise à la semaine apporte peu ; il faut « une liste descriptive de ce qui est prévu, semaine par semaine, en sachant dans quelle phase on est », montrant « les exercices des séances » et « plus les volumes (nb de rep total ou distances…) » ; « 20e : pas convaincant. 20f à tenter en vrai. Donc je développe les deux ». Maquettes : PROG 20d Programme — Vue liste (semaines, exercices) (14613:26230) ; PROG 20f Programme — Vue liste (tableau par phase) (14615:26381). PROG 20e (différentiel) écarté.
+
+- **Statut** : deux vues développées pour essai sur iPhone ; elles remplacent la frise à la semaine dans le contrôle « Vue du plan » (frise au jour, liste, tableau, calendrier). Le choix final entre liste et tableau se fera après essai.
+- **Contenu commun** : ce qui est prévu, sans aucun statut de réalisation. Unité : l'exercice, toutes séances confondues ; un exercice présent dans plusieurs séances de la semaine voit ses volumes additionnés. Volume dans l'unité de l'exercice (« rép. », « min », « km »). Une semaine = une période du programme ; une phase compte un nombre entier de périodes, donc aucune semaine n'est à cheval sur deux phases. Pas de fenêtre ni de flèches : la vue couvre tout le programme et défile ; à l'ouverture, elle est positionnée sur la semaine en cours (ou le début si le programme n'a pas commencé). Ligne de titre : la période du programme entier.
+- **Phases** : intertitre en majuscules, gras, 16 points, durée de la phase à droite (« 4 semaines »), sans dates.
+- **Liste par semaine (PROG 20d)** : une carte par semaine, « Semaine N » à gauche (repère « Cette semaine » pour la semaine en cours), dates à droite ; une ligne par exercice : photo de l'exercice, nom, nombre de séances de la semaine qui le contiennent dessous, volume à droite, en bleu gras s'il change par rapport à la semaine précédente ; repos en dernière ligne, en gris clair (« Repos · mar. 13 et mer. 14 »).
+- **Tableau par phase (PROG 20f)** : une carte par phase ; colonnes = semaines (« S5 », date de début dessous), semaine en cours sur fond bleu clair ; lignes = exercices (photo, nom tronqué si nécessaire, unité dessous), volume par semaine, en bleu gras quand il change ; pied : lignes « Séances » et « Repos » (« 2 j »). Au-delà de la largeur disponible, le tableau défile horizontalement, la colonne des exercices restant fixe.
+- **Pas de palier affiché** : un changement de palier se lit par la variation du volume.
+
+Remplace : la frise à la semaine (D-633, D-672 navigation). Classe B, essai. Frise au jour et calendrier inchangés.
 

@@ -96,3 +96,8 @@ Communiqués dans le compte rendu de livraison.
 - Précisions du 12/12/2026 (Hermann) : bord gauche et début de mois jusqu'à la ligne des mois (barres existantes), cadres des phases au premier plan, marges de la ligne des mois, repos jusqu'à la ligne des jours, hiérarchie des délimitations (jour, période, mois en pointillé, transition, repos). PROG 19 et 20 ; D-633, CE-PROG-02-C.
 - Précisions du 12/12/2026 (Hermann) : variantes PROG 19b et 20b (titre dans la barre, sans statut de séance, non arbitrées) ; espace autour des séparateurs du suivi de la douleur sur les écrans du programme ; phase sélectionnée sur le fond bleu clair des valeurs actives. D-633, CE-PROG-02-C.
 - Décision du 12/12/2026 (Hermann) : PROG 19b retenue comme référence de la frise au jour (titre dans la barre, sans marque de statut) ; largeur des phases = jours calendaires, repos compris. D-633 (programme en cours, en-tête des frises), D-672 (marques), CE-PROG-02-C, calendrier du programme. Frise à la semaine non revue. Renommage de PROG 19b après le développement.
+
+## Complément du 13/12/2026 — vues descriptives (D-692)
+
+- Figma : PROG 20c (première ébauche), 20d (liste par semaine, exercices), 20e (différentiel, écarté), 20f (tableau par phase), insérés après PROG 20 et 20b.
+- Décision de Hermann : développer 20d et 20f pour essai, à la place de la frise à la semaine. Registre D-692, annotations D-672 ; CE-PROG-02-C. Classe B. Aucun test applicable.
