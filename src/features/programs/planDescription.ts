@@ -1,0 +1,243 @@
+import { formatDistanceNumber, isDistanceUnit, readableUnit, systemOfUnit, type DistanceUnit } from "@/domain/activities/distance";
+import { addDays, parseLocalDate, type LocalDate } from "@/domain/planning/Routine";
+import { fillTemplate } from "@/features/activities/movementChoicePresentation";
+import type { ExercisePhoto, ExerciseVolume, VolumeUnit } from "@/features/sessions/sessionExerciseVolumes";
+import { strings } from "@/shared/i18n";
+import { appLocaleTag } from "@/shared/i18n/locale";
+
+import type { PlanMark, ProgramPlanModel } from "./programPlanModel";
+
+/**
+ * Vues descriptives du plan — moteur pur (D-692, 13/12/2026, essai ; Figma PROG 20d `14613:26230` et PROG 20f `14615:26381` ; spec
+ * `_bmad-output/programmes-vues-descriptives/`).
+ *
+ * - Ce qui est prévu, sans statut de réalisation : séances des occurrences comprises dans le programme, hors supprimées (D-672).
+ * - Une semaine = une période du programme ; une phase qui commence ouvre une semaine ; les jours de repos restent dans la période à
+ *   laquelle ils sont rattachés. Numérotation continue.
+ * - Unité : l'exercice (Mouvement et unité), toutes séances confondues ; volumes additionnés séance par séance, chaque séance par le
+ *   résolveur (composition aujourd'hui, palier du jour au lot 5).
+ * - Mise en évidence : volume différent de celui de la semaine précédente pour le même exercice (un exercice nouveau ne l'est pas).
+ */
+
+const t = strings.programs.plan.descriptive;
+
+/** Volumes d'une séance prévue : composition de la séance (aujourd'hui), palier en vigueur ce jour-là (lot 5). */
+export type SessionVolumeResolver = (mark: Pick<PlanMark, "routineId" | "sessionId" | "day">) => readonly ExerciseVolume[];
+
+export type WeekRow = {
+  readonly key: string;
+  readonly name: string;
+  readonly photo: ExercisePhoto | null;
+  readonly unit: VolumeUnit;
+  readonly amount: number;
+  readonly partial: boolean;
+  /** Nombre de séances de la semaine qui contiennent l'exercice. */
+  readonly sessions: number;
+  /** Volume différent de celui de la semaine précédente (même exercice). */
+  readonly changed: boolean;
+};
+
+export type DescriptiveWeek = {
+  /** Rang dans le programme, depuis 0. */
+  readonly index: number;
+  readonly first: LocalDate;
+  readonly last: LocalDate;
+  readonly phaseId: string | null;
+  readonly current: boolean;
+  readonly restDays: readonly LocalDate[];
+  /** Séances prévues de la semaine. */
+  readonly sessions: number;
+  readonly rows: readonly WeekRow[];
+};
+
+export type DescriptivePhase = { readonly phaseId: string | null; readonly weeks: readonly DescriptiveWeek[] };
+
+export type DescriptivePlan = {
+  readonly weeks: readonly DescriptiveWeek[];
+  readonly phases: readonly DescriptivePhase[];
+  /** Distance : unité d'affichage de chaque exercice, la même pour tout le programme. */
+  readonly distanceUnits: ReadonlyMap<string, DistanceUnit>;
+  /** Périodes de 7 jours : « Semaine » ; sinon « Période ». */
+  readonly weekly: boolean;
+};
+
+/** Découpage en semaines : une par période ; une phase qui commence ou un trou de calendrier ouvre une semaine. */
+export function planWeeks(model: ProgramPlanModel): readonly { readonly first: LocalDate; readonly last: LocalDate; readonly phaseId: string | null; readonly restDays: readonly LocalDate[] }[] {
+  const weeks: { first: LocalDate; last: LocalDate; phaseId: string | null; restDays: LocalDate[] }[] = [];
+  let current: (typeof weeks)[number] | null = null;
+  for (const day of model.days) {
+    const phaseChange = current !== null && day.phaseId !== null && current.phaseId !== null && day.phaseId !== current.phaseId;
+    const gap = current !== null && addDays(current.last, 1) !== day.date;
+    if (current === null || day.periodStart || phaseChange || gap) {
+      current = { first: day.date, last: day.date, phaseId: day.phaseId, restDays: [] };
+      weeks.push(current);
+    } else {
+      current.last = day.date;
+      if (current.phaseId === null) current.phaseId = day.phaseId;
+    }
+    if (day.rest) current.restDays.push(day.date);
+  }
+  return weeks;
+}
+
+export function buildDescriptivePlan(model: ProgramPlanModel, resolve: SessionVolumeResolver, periodDays: number): DescriptivePlan {
+  const ranges = planWeeks(model);
+  const marks = model.routines
+    .flatMap((routine) => routine.marks)
+    .filter((mark) => mark.state !== "DELETED")
+    // Tri stable par jour : à jour égal, l'ordre des routines.
+    .sort((a, b) => (a.day < b.day ? -1 : a.day > b.day ? 1 : 0));
+  const weeks: DescriptiveWeek[] = [];
+  const largest = new Map<string, { unit: DistanceUnit; amount: number }>();
+  let previous: ReadonlyMap<string, WeekRow> = new Map();
+  ranges.forEach((range, index) => {
+    const rows = new Map<string, { name: string; photo: ExercisePhoto | null; unit: VolumeUnit; amount: number; partial: boolean; sessions: number }>();
+    let sessions = 0;
+    for (const mark of marks) {
+      if (mark.day < range.first || mark.day > range.last) continue;
+      sessions += 1;
+      for (const volume of resolve(mark)) {
+        const row = rows.get(volume.key);
+        if (row === undefined) rows.set(volume.key, { name: volume.name, photo: volume.photo, unit: volume.unit, amount: volume.amount, partial: volume.partial, sessions: 1 });
+        else {
+          row.amount += volume.amount;
+          row.partial = row.partial || volume.partial;
+          row.sessions += 1;
+          if (row.photo === null) row.photo = volume.photo;
+        }
+        if (volume.unit === "DISTANCE") {
+          const unit = volume.distanceUnit !== undefined && isDistanceUnit(volume.distanceUnit) ? volume.distanceUnit : "m";
+          const known = largest.get(volume.key);
+          largest.set(volume.key, { unit: known?.unit ?? unit, amount: Math.max(known?.amount ?? 0, row?.amount ?? volume.amount) });
+        }
+      }
+    }
+    const weekRows: WeekRow[] = [...rows.entries()].map(([key, row]) => {
+      const before = previous.get(key);
+      return { key, ...row, changed: before !== undefined && before.amount !== row.amount };
+    });
+    previous = new Map(weekRows.map((row) => [row.key, row]));
+    weeks.push({
+      index,
+      first: range.first,
+      last: range.last,
+      phaseId: range.phaseId,
+      current: model.today >= range.first && model.today <= range.last,
+      restDays: range.restDays,
+      sessions,
+      rows: weekRows,
+    });
+  });
+  const phases: DescriptivePhase[] = [];
+  for (const week of weeks) {
+    const last = phases[phases.length - 1];
+    if (last !== undefined && (last.phaseId === week.phaseId || week.phaseId === null)) (last.weeks as DescriptiveWeek[]).push(week);
+    else phases.push({ phaseId: week.phaseId, weeks: [week] });
+  }
+  const distanceUnits = new Map<string, DistanceUnit>();
+  for (const [key, { unit, amount }] of largest) distanceUnits.set(key, readableUnit(amount, systemOfUnit(unit)));
+  return { weeks, phases, distanceUnits, weekly: periodDays === 7 };
+}
+
+/** Semaine qui contient `day` (sinon la première). */
+export function weekIndexOf(plan: DescriptivePlan, day: LocalDate): number {
+  const found = plan.weeks.find((week) => day >= week.first && day <= week.last);
+  return found?.index ?? 0;
+}
+
+// ——— Textes ———
+
+export function weekTitle(plan: DescriptivePlan, week: DescriptiveWeek): string {
+  return fillTemplate(plan.weekly ? t.week : t.period, { n: String(week.index + 1) });
+}
+
+export function weekShortTitle(plan: DescriptivePlan, week: DescriptiveWeek): string {
+  return fillTemplate(plan.weekly ? t.weekShort : t.periodShort, { n: String(week.index + 1) });
+}
+
+/** Durée d'une phase dans la vue : « 4 semaines » (périodes de 7 jours), sinon « 4 périodes ». */
+export function phaseLength(plan: DescriptivePlan, phase: DescriptivePhase): string {
+  const count = phase.weeks.length;
+  if (plan.weekly) return count === 1 ? t.weeksOne : fillTemplate(t.weeksMany, { count: String(count) });
+  return count === 1 ? t.periodsOne : fillTemplate(t.periodsMany, { count: String(count) });
+}
+
+function dayMonth(date: LocalDate): { readonly day: number; readonly month: string } {
+  const value = parseLocalDate(date);
+  return { day: value.getDate(), month: value.toLocaleDateString(appLocaleTag, { month: "short" }) };
+}
+
+/** Dates d'une semaine : « 6 – 12 oct. », « 29 sept. – 5 oct. ». */
+export function weekDates(week: DescriptiveWeek): string {
+  const from = dayMonth(week.first);
+  const to = dayMonth(week.last);
+  if (week.first === week.last) return `${to.day} ${to.month}`;
+  return from.month === to.month ? `${from.day} – ${to.day} ${to.month}` : `${from.day} ${from.month} – ${to.day} ${to.month}`;
+}
+
+/** Date de début d'une colonne du tableau : « 15/9 ». */
+export function weekStartShort(week: DescriptiveWeek): string {
+  const date = parseLocalDate(week.first);
+  return `${date.getDate()}/${date.getMonth() + 1}`;
+}
+
+function weekdayDay(date: LocalDate): string {
+  return parseLocalDate(date).toLocaleDateString(appLocaleTag, { weekday: "short", day: "numeric" });
+}
+
+/** « Repos · mar. 13 et mer. 14 » ; au-delà de deux jours consécutifs, « du lun. 12 au dim. 18 ». `null` : aucun repos. */
+export function restLine(week: DescriptiveWeek): string | null {
+  if (week.restDays.length === 0) return null;
+  const runs: LocalDate[][] = [];
+  for (const day of week.restDays) {
+    const run = runs[runs.length - 1];
+    if (run !== undefined && addDays(run[run.length - 1]!, 1) === day) run.push(day);
+    else runs.push([day]);
+  }
+  const parts = runs.flatMap((run) => (run.length > 2 ? [fillTemplate(t.restRange, { from: weekdayDay(run[0]!), to: weekdayDay(run[run.length - 1]!) })] : run.map(weekdayDay)));
+  const days = parts.length === 1 ? parts[0]! : `${parts.slice(0, -1).join(", ")}${t.and}${parts[parts.length - 1]!}`;
+  return fillTemplate(t.rest, { days });
+}
+
+/** Repos du pied du tableau : « 2 j », « – ». */
+export function restCount(week: DescriptiveWeek): string {
+  return week.restDays.length === 0 ? t.none : fillTemplate(t.restDays, { count: String(week.restDays.length) });
+}
+
+export function sessionsLine(count: number): string {
+  return count === 1 ? t.sessionsOne : fillTemplate(t.sessionsMany, { count: String(count) });
+}
+
+/** Nombre seul : répétitions entières ; minutes, une décimale au plus ; distance aux décimales de l'unité. */
+export function volumeNumber(plan: DescriptivePlan, row: Pick<WeekRow, "key" | "unit" | "amount" | "partial">): string {
+  if (row.amount === 0 && row.partial) return t.none;
+  const prefix = row.partial ? t.atLeast : "";
+  if (row.unit === "REPETITIONS") return `${prefix}${Math.round(row.amount)}`;
+  if (row.unit === "DURATION") return `${prefix}${String(Math.round(row.amount / 6) / 10).replace(".", ",")}`;
+  return `${prefix}${formatDistanceNumber(row.amount, plan.distanceUnits.get(row.key) ?? "m")}`;
+}
+
+/** Unité courte de la liste : « rép. », « min », « km ». */
+export function volumeUnit(plan: DescriptivePlan, row: Pick<WeekRow, "key" | "unit">): string {
+  if (row.unit === "REPETITIONS") return t.repetitions;
+  if (row.unit === "DURATION") return t.minutes;
+  return plan.distanceUnits.get(row.key) ?? "m";
+}
+
+/** Unité sous le nom, dans le tableau : « rép. », « minutes », « km » (Figma PROG 20f). */
+export function volumeUnitLong(plan: DescriptivePlan, row: Pick<WeekRow, "key" | "unit">): string {
+  return row.unit === "DURATION" ? t.minutesLong : volumeUnit(plan, row);
+}
+
+/** Volume de la liste : « 75 rép. », « 16 min », « 5,2 km » ; « – » sans valeur chiffrée. */
+export function volumeText(plan: DescriptivePlan, row: Pick<WeekRow, "key" | "unit" | "amount" | "partial">): string {
+  const value = volumeNumber(plan, row);
+  return value === t.none ? value : `${value} ${volumeUnit(plan, row)}`;
+}
+
+/** Lignes du tableau d'une phase : exercices dans l'ordre de première apparition. */
+export function phaseRows(phase: DescriptivePhase): readonly Pick<WeekRow, "key" | "name" | "photo" | "unit">[] {
+  const seen = new Map<string, Pick<WeekRow, "key" | "name" | "photo" | "unit">>();
+  for (const week of phase.weeks) for (const row of week.rows) if (!seen.has(row.key)) seen.set(row.key, row);
+  return [...seen.values()];
+}

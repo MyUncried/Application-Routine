@@ -1,0 +1,118 @@
+# Spec BMAD — Écran du programme : vues descriptives liste et tableau, à titre d'essai (13/12/2026)
+
+Branche `programmes/vues-descriptives-20261213`, créée depuis `bb54164f3` (`programmes/frise-jour-20261212`). Aucune fusion.
+
+Sources :
+
+- Documentation : branche `docs/programmes-paliers-reconciliation-20261210` (commit `8cd56337`), registre D-692, D-672 (navigation, annotée), D-633, contrat CE-PROG-02-C. Branche non fusionnée ; les règles utiles sont recopiées ci-dessous.
+- Figma `G6RY5Ebhgwb4AHIOYDwwvg`, page Prototype MVP : PROG 20d « Programme — Vue liste (semaines, exercices) » (`14613:26230`) et PROG 20f « Programme — Vue liste (tableau par phase) » (`14615:26381`), lus avant de coder (contexte de design et capture). PROG 20c et 20e écartés. Exercices, photos et volumes des maquettes fictifs.
+
+## Demande de Hermann (13/12/2026), recopiée
+
+> Développe deux vues descriptives du plan, à titre d'essai, à la place de la frise à la semaine (D-692 du 13/12/2026).
+>
+> Contrôle « Vue du plan »
+> - Quatre vues : frise au jour, liste, tableau, calendrier. La frise à la semaine est retirée.
+> - Les symboles de la liste et du tableau ne sont pas encore dessinés : propose deux symboles SF Symbols cohérents avec les deux existants et signale-les.
+> - Vue à l'ouverture : la dernière vue choisie pour le programme (D-672) ; à défaut, frise au jour jusqu'à 6 semaines, liste au-delà, calendrier une fois le programme commencé.
+>
+> Règles communes à la liste et au tableau
+> - Ce qui est prévu, sans aucun statut de réalisation.
+> - Unité : l'exercice, toutes séances confondues ; un exercice présent dans plusieurs séances de la semaine voit ses volumes additionnés. Volume dans l'unité de l'exercice (« rép. », « min », « km »).
+> - Une semaine = une période du programme ; aucune semaine à cheval sur deux phases.
+> - Pas de fenêtre ni de flèches : la vue couvre tout le programme et défile ; à l'ouverture, positionnée sur la semaine en cours (sinon le début). Ligne de titre : période du programme entier.
+> - Intertitre de phase : majuscules, gras, 16 points ; durée de la phase à droite (« 4 semaines »), sans dates.
+> - Pas de palier affiché : sa variation se lit dans le volume.
+> - Volume en bleu gras quand il change par rapport à la semaine précédente, pour le même exercice.
+>
+> Liste par semaine (PROG 20d)
+> - Une carte par semaine : « Semaine N » à gauche, repère « Cette semaine » pour la semaine en cours, dates à droite.
+> - Une ligne par exercice : photo de l'exercice, nom, nombre de séances de la semaine qui le contiennent dessous, volume à droite.
+> - Repos en dernière ligne, en gris clair (« Repos · mar. 13 et mer. 14 »).
+>
+> Tableau par phase (PROG 20f)
+> - Une carte par phase. Colonnes = semaines (« S5 », date de début dessous), semaine en cours sur fond bleu clair.
+> - Lignes = exercices (photo, nom tronqué si nécessaire, unité dessous) ; volume par semaine.
+> - Pied : lignes « Séances » et « Repos » (« 2 j », « – »).
+> - Si les semaines dépassent la largeur, défilement horizontal, la colonne des exercices restant fixe.
+
+(Sources, méthode et tests de la demande : voir le message du 13/12/2026 ; ils sont repris dans les sections ci-dessous.)
+
+## Règles documentaires recopiées (branche de documentation, `8cd56337`)
+
+D-692 (registre, 13/12/2026), extraits :
+
+> - **Statut** : deux vues développées pour essai sur iPhone ; elles remplacent la frise à la semaine dans le contrôle « Vue du plan » (frise au jour, liste, tableau, calendrier). Le choix final entre liste et tableau se fera après essai.
+> - **Contenu commun** : ce qui est prévu, sans aucun statut de réalisation. Unité : l'exercice, toutes séances confondues ; un exercice présent dans plusieurs séances de la semaine voit ses volumes additionnés. Volume dans l'unité de l'exercice (« rép. », « min », « km »). Une semaine = une période du programme ; une phase compte un nombre entier de périodes, donc aucune semaine n'est à cheval sur deux phases. Pas de fenêtre ni de flèches : la vue couvre tout le programme et défile ; à l'ouverture, elle est positionnée sur la semaine en cours (ou le début si le programme n'a pas commencé). Ligne de titre : la période du programme entier.
+> - **Pas de palier affiché** : un changement de palier se lit par la variation du volume.
+>
+> Remplace : la frise à la semaine (D-633, D-672 navigation). Classe B, essai. Frise au jour et calendrier inchangés.
+
+D-672 (navigation, annotée le 13/12/2026) :
+
+> - Vue à l'ouverture : la dernière vue choisie pour ce programme ; à défaut, frise au jour si le programme dure jusqu'à 6 semaines, frise à la semaine au-delà, calendrier une fois le programme commencé. [Remplacé le 13/12/2026 par D-692 : la frise à la semaine est remplacée, à titre d'essai, par la liste par semaine et le tableau par phase.] Le choix de vue est mémorisé aussitôt ; ce n'est pas une modification du programme (ni « Enregistrer » ni « Annuler »).
+> - Changement de vue : la nouvelle vue affiche la période qui contient le jour sélectionné, sinon le premier jour visible de la vue précédente.
+> - Sélection : une phase ou une routine sélectionnée le reste en changeant de vue ou de fenêtre, et sa carte reste affichée ; un jour sélectionné n'existe qu'en calendrier.
+
+CE-PROG-02-C, ligne de titre (précisée le 13/12/2026) : « contrôle « Vue du plan » = frise au jour, liste par semaine (PROG 20d 14613:26230), tableau par phase (PROG 20f 14615:26381), calendrier, à titre d'essai ; la frise à la semaine est retirée ; liste et tableau sans flèches, titre = période du programme. »
+
+## Mesures relevées dans Figma
+
+Ligne de titre et contrôle : inchangés (titre Inter Semi Bold 14 ; contrôle 130 × 38, trois options ; il en compte désormais quatre).
+
+Commun : contenu à 24 des bords, largeur 354 ; intertitre de phase Inter Bold 16, `#141414`, interlettrage 0,64, majuscules ; durée à droite Inter Regular 13 `#737885` ; carte blanche, rayon 12, 29 sous le haut de l'intertitre ; 16 entre une carte et l'intertitre suivant (245 − 229) ; 10 entre deux cartes de semaine (510 − 500).
+
+Liste (PROG 20d) :
+
+- En-tête de carte : « Semaine N » Inter Semi Bold 15 `#141414` à 14 du bord et 12 du haut ; repère « Cette semaine » pastille `#E8EBFF` rayon 8, hauteur 19, texte Inter Medium 11 `#0508E5`, retrait 7, à 9 après le titre ; dates Inter Regular 13 `#737885` alignées à droite (14 du bord), 13 du haut.
+- Séparateur `#E5E8ED` de 1, à 38 du haut, de 14 à 14 des bords.
+- Lignes d'exercice : pas de 50, première à 48 ; photo 40 × 40 rayon 6 à 14 du bord ; nom Inter Regular 14 `#141414` à 64 du bord, 2 sous le haut de la photo ; « N séances » Inter Regular 12 `#737885` 19 sous le nom ; volume Inter Regular 13 `#737885` aligné à droite, centré sur la photo ; changé : Inter Semi Bold 13 `#0508E5`.
+- Repos : Inter Regular 13 `#9EA3AD`, à 14 du bord, 10 sous la dernière photo ; 14 de marge basse ; sans repos, 12 de marge basse (200 = 148 + 40 + 12).
+
+Tableau (PROG 20f) :
+
+- En-tête : « S4 » Inter Semi Bold 13 `#141414` (semaine en cours : `#0508E5`), centré dans la colonne, 10 du haut ; date « 6/10 » Inter Regular 10 `#737885` 17 dessous. Séparateur `#E5E8ED` à 46 du haut, de 12 à 12 des bords.
+- Colonnes : 38 de large jusqu'à 4 semaines, 34 au-delà ; elles s'alignent à droite (12 du bord) ; la colonne des exercices prend le reste (138 avec 4 semaines, 86 avec 6).
+- Lignes : pas de 38, première à 54 ; photo 30 × 30 rayon 6 à 12 du bord ; nom Inter Regular 13 `#141414`, tronqué par « … », à 50 du bord ; unité Inter Regular 11 `#737885` 17 dessous ; volume Inter Regular 13 `#141414` centré, 7 sous le haut de la ligne ; changé : Inter Semi Bold 13 `#0508E5`.
+- Pied : séparateur à 8 sous la dernière photo ; « Séances » et « Repos » Inter Regular 12 `#737885`, pas de 20 ; valeurs centrées, même style.
+- Semaine en cours : colonne de fond `#E8EBFF`, 36 de large, rayon 8, de 6 du haut à 6 du bas de la carte.
+
+## PRESERVE / CHANGE / FORBIDDEN
+
+- **PRESERVE** : frise au jour (rendu, défilement, haptique), calendrier et sa carte du jour, cartes de phase et de routine, sélection, ligne de titre et flèches des vues à fenêtre, comptage D-672 (`count`, Volume de la carte de phase), stockage existant `programs.plan_view` (non modifié, toujours écrit pour la frise au jour et le calendrier).
+- **CHANGE** : contrôle « Vue du plan » (quatre options, dont deux symboles nouveaux), vue par défaut, deux vues nouvelles, mémorisation des deux nouvelles valeurs, projection du Catalogue (champ facultatif des volumes d'exercice).
+- **FORBIDDEN** : marque de statut ou « réalisées » dans la liste ou le tableau ; palier affiché ; fenêtre ou flèches dans ces vues ; modification de la frise au jour ou du calendrier ; fusion de la branche de documentation.
+
+## Règles appliquées et choix
+
+1. **Contrôle** : ordre frise au jour, liste, tableau, calendrier. Piste élargie à quatre options (pas de 42, comme les trois existantes).
+2. **Symboles proposés** (à confirmer par Hermann) : SF Symbols `list.bullet` pour la liste et `tablecells` pour le tableau, redessinés en SVG au trait des deux symboles existants (18 × 18, même teinte, même épaisseur) pour rester homogènes avec eux, qui sont eux-mêmes dessinés.
+3. **Vue par défaut** (D-672 annoté par D-692) : calendrier une fois le programme commencé ; sinon frise au jour jusqu'à 6 semaines, liste au-delà.
+4. **Mémorisation** : la colonne `programs.plan_view` n'accepte que `DAY`, `WEEK`, `MONTH` (contrainte SQLite, modifiable seulement en reconstruisant la table, à laquelle d'autres tables sont liées). Choix technique : migration 056, colonne supplémentaire `plan_view_trial` (`DAY`, `LIST`, `TABLE`, `MONTH`), lue en priorité ; `plan_view` reste écrite pour la frise au jour et le calendrier. Une ancienne valeur `WEEK` est relue comme « aucune vue mémorisée » (vue par défaut). Classe D.
+5. **Volumes** : par exercice (même Mouvement, copies comprises) et par unité ; un exercice prescrit dans deux unités différentes (répétitions dans une séance, durée dans une autre) fait deux lignes. Somme des cibles chiffrées de ses séries ; un Circuit en Tours multiplie par son compte, un Circuit de Séries joue la série i au passage i, un Cycle multiplie ses membres ; un Format posé dans un Circuit est joué à chaque passage. Une série « à l'échec » ou non renseignée n'a pas de volume : le total connu est précédé de « ≥ » ; sans aucune valeur, « – ». AMRAP et Death by (tours indéterminés ou progressifs) : un passage compté, total précédé de « ≥ ». Côtés (exercice bilatéral) : cible comptée telle que prescrite, sans doubler.
+6. **Unités affichées** : liste « rép. », « min », distance dans l'unité lisible du système de l'exercice (m ou km ; yd ou mi), choisie une fois par ligne pour tout le programme. Tableau : unité sous le nom « rép. », « minutes » (Figma), « m », « km »… Durée en minutes, une décimale au plus (« 2,5 min »).
+7. **Séances comptées** : occurrences prévues des routines du programme, hors occurrences supprimées (comme « prévues » de D-672), quel que soit leur état de réalisation (aucun statut affiché). La composition lue est celle de la séance aujourd'hui.
+8. **Paliers** : non encore implémentés (lot 5). Le volume d'une séance passe par un résolveur unique (séance, routine, jour) : aujourd'hui la composition de la séance ; au lot 5, le palier en vigueur ce jour-là. Un palier qui change en cours de semaine est donc additionné séance par séance (test avec un résolveur de démonstration).
+9. **Semaines** : une par période du programme (débuts de période du plan) ; une phase qui commence ouvre une nouvelle semaine ; les jours de repos rattachés à une période (intégrés, ou insérés après elle) restent dans sa semaine. Numérotation continue sur tout le programme (« Semaine 5 », « S5 »). Dates : premier et dernier jour de la période. Si la période ne fait pas 7 jours, libellé « Période N » / « P5 » (interprétation, à confirmer).
+10. **Mise en évidence** : volume en bleu gras si la semaine précédente (période précédente, même à travers une transition de phase) contient le même exercice dans la même unité avec un autre volume. Un exercice nouveau n'est pas mis en évidence (Figma : « Squats 90 rép. » en semaine 5).
+11. **Repos** : liste, dernière ligne « Repos · mar. 13 et mer. 14 » (au-delà de deux jours consécutifs : « du lun. 12 au dim. 18 ») ; tableau, « 2 j » ou « – ».
+12. **Phases** : intertitre = nom de la phase en majuscules (phase sans nom : nom du programme, D-691) ; durée = nombre de semaines de la phase dans la vue.
+13. **Positionnement** : à l'ouverture et au changement de vue, la page défile jusqu'à la semaine qui contient le jour de référence (aujourd'hui si le programme est en cours, sinon le premier jour visible de la vue précédente, D-672) ; rien ne bouge si c'est la première semaine. La zone de contexte reste fixe en haut.
+14. **Tableau** : au-delà de la largeur, défilement horizontal natif (`ScrollView`) des colonnes de semaines, colonne des exercices fixe.
+
+## À CLARIFIER
+
+Aucun point bloquant. Points à confirmer après l'essai : symboles (2), libellé des périodes qui ne durent pas 7 jours (9), défilement de la page à l'ouverture (13).
+
+## Synchronisation code et documentation
+
+Contrôle fait le 13/12/2026 sur le diff réel de la livraison.
+
+| Comportement touché | Classe | Source | Documents |
+|---|---|---|---|
+| Contrôle « Vue du plan » à quatre vues, frise à la semaine retirée, vue à l'ouverture (liste au-delà de 6 semaines) | B | D-692 (décision de Hermann du 13/12/2026), annotation de D-672 | Déjà écrits sur `docs/programmes-paliers-reconciliation-20261210` (`8cd56337` : registre, contrat CE-PROG-02-C, rapport de navigation). Règles recopiées ci-dessus. Aucun correctif supplémentaire : rien à préparer. |
+| Liste par semaine et tableau par phase (contenu, volumes, repos, mise en évidence, défilement, position à l'ouverture) | B | D-692, Figma PROG 20d et 20f | Idem. Les choix 5 à 14 sont des interprétations techniques de ces règles, consignées ici (non promues en règles) ; les points à confirmer sont listés dans « À CLARIFIER ». |
+| Migration 056 (`plan_view_trial`), ancienne vue « semaine » relue comme « aucune vue », `exerciseVolumes` dans la projection | D | — | Aucun. |
+| Tests : sélection d'une phase vérifiée sur le fond bleu clair de la frise au jour (le liseré de 1,5 était celui de la frise à la semaine) | A | Recette du 12/12/2026 (fond #E8EAFF) | Aucun. |
+
+Correction préparée mais non appliquée : aucune.

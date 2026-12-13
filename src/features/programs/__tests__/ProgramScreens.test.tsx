@@ -1,7 +1,7 @@
 import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react-native";
 import { afterEach, beforeEach, describe, expect, it, jest } from "@jest/globals";
 import { useState } from "react";
-import { Alert, Dimensions, StyleSheet, View } from "react-native";
+import { Alert, Dimensions, ScrollView, StyleSheet, View } from "react-native";
 
 import { EVERY_TIME, type RoutineDraft } from "@/domain/planning/Routine";
 import { computeProgramCalendar } from "@/domain/programs/programCalendar";
@@ -1074,11 +1074,13 @@ describe("Lot 3 — phases (D-633, D-670, A07)", () => {
     const program = await createProgram({ startDate: "2030-09-15", endDate: "2030-12-14" });
     render(withService(<ProgramSheetScreen params={{ programId: program.id }} />));
     await flush();
+    fireEvent.press(screen.getByTestId("program-plan-view-DAY")); // 13 semaines : liste à l'ouverture (D-692) ; cadres des phases dans la frise au jour.
     const soleName = () => screen.getByTestId("program-phases-sole-name").props.children;
     expect(soleName()).toBe("Rééducation genou");
     fireEvent.press(screen.getByRole("button", { name: /^Rééducation genou,/ }));
     expect(screen.getByTestId("program-phase-card")).toBeTruthy();
-    expect(screen.getByTestId("program-phases-sole").props.style).toEqual(expect.arrayContaining([expect.objectContaining({ borderWidth: 1.5 })]));
+    // Frise au jour : cadre sélectionné sur fond bleu clair (recette du 12/12/2026) ; le liseré de 1,5 était celui de la frise à la semaine, retirée (D-692).
+    expect(screen.getByTestId("program-phases-sole").props.style).toEqual(expect.arrayContaining([expect.objectContaining({ backgroundColor: "#E8EAFF" })]));
     expect(screen.getByTestId("program-phase-name").props.value).toBe("");
     expect(screen.getByTestId("program-phase-name").props.placeholder).toBe("Rééducation genou");
     expect(screen.getByTestId("program-phase-duration").props.accessibilityState).toEqual({ disabled: true });
@@ -1103,6 +1105,7 @@ describe("Lot 3 — phases (D-633, D-670, A07)", () => {
     const program = await createProgram({ startDate: "2030-09-15", endDate: "2030-12-14" });
     render(withService(<ProgramSheetScreen params={{ programId: program.id }} />));
     await flush();
+    fireEvent.press(screen.getByTestId("program-plan-view-DAY")); // 13 semaines : liste à l'ouverture (D-692) ; cadres des phases dans la frise au jour.
     fireEvent.press(screen.getByTestId("program-phases-add"));
     // 13 périodes : 7 et 6 semaines ; la phase coupée affiche toujours le nom du programme, la nouvelle « Phase 2 ».
     expect(screen.getAllByText("Rééducation genou").length).toBeGreaterThan(0);
@@ -1134,6 +1137,7 @@ describe("Lot 3 — phases (D-633, D-670, A07)", () => {
     const program = await createProgram({ startDate: "2030-09-15", endDate: "2030-12-14" });
     render(withService(<ProgramSheetScreen params={{ programId: program.id }} />));
     await flush();
+    fireEvent.press(screen.getByTestId("program-plan-view-DAY")); // 13 semaines : liste à l'ouverture (D-692) ; cadres des phases dans la frise au jour.
     fireEvent.press(screen.getByTestId("program-phases-add"));
     const wheel = () => screen.UNSAFE_root.findAll((node) => node.props.testID === "program-phase-duration-popover" && Array.isArray(node.props.columns))[0]!;
     fireEvent.press(screen.getByTestId("program-phase-duration"));
@@ -1171,6 +1175,7 @@ describe("Lot 3 — phases (D-633, D-670, A07)", () => {
     const program = await createProgram({ startDate: "2030-09-15", endDate: "2030-12-14" });
     render(withService(<ProgramSheetScreen params={{ programId: program.id }} />));
     await flush();
+    fireEvent.press(screen.getByTestId("program-plan-view-DAY")); // 13 semaines : liste à l'ouverture (D-692) ; cadres des phases dans la frise au jour.
     jest.spyOn(View.prototype as unknown as { measureInWindow: () => void }, "measureInWindow").mockImplementation((...args: unknown[]) => {
       (args[0] as (x: number, y: number, width: number, height: number) => void)(0, 400, 300, 44);
     });
@@ -1254,7 +1259,7 @@ describe("Lot 3 — phases (D-633, D-670, A07)", () => {
 });
 
 describe("Lot 4 — plan du programme (D-633, D-672)", () => {
-  const view = (option: "DAY" | "WEEK" | "MONTH") => screen.getByTestId(`program-plan-view-${option}`);
+  const view = (option: "DAY" | "LIST" | "TABLE" | "MONTH") => screen.getByTestId(`program-plan-view-${option}`);
   const title = () => screen.getByTestId("program-plan-title").props.children as string;
 
   it("vue par défaut : frise au jour jusqu'à 6 semaines (programme à venir) ; titre de la période ; flèches grisées aux bornes", async () => {
@@ -1268,12 +1273,12 @@ describe("Lot 4 — plan du programme (D-633, D-672)", () => {
     expect(screen.getByTestId("program-plan-next").props.accessibilityState).toEqual({ disabled: true });
   });
 
-  it("au-delà de 6 semaines : frise à la semaine ; frise au jour : pas d'une semaine par glissement ou flèche, arrêt à la fin", async () => {
+  it("au-delà de 6 semaines : liste (D-692) ; frise au jour : pas d'une semaine par glissement ou flèche, arrêt à la fin", async () => {
     const program = await createProgram({ startDate: "2030-09-15", endDate: "2030-12-14" });
     const first = render(withService(<ProgramSheetScreen params={{ programId: program.id }} />));
     await flush();
-    expect(view("WEEK").props.accessibilityState).toEqual({ selected: true });
-    expect(screen.getByTestId("program-plan-week")).toBeTruthy();
+    expect(view("LIST").props.accessibilityState).toEqual({ selected: true });
+    expect(screen.getByTestId("program-plan-list")).toBeTruthy();
     first.unmount();
     // Frise au jour mémorisée : glissement depuis la plage d'ouverture.
     await programs.setPlanView(program.id, "DAY");
@@ -1360,10 +1365,11 @@ describe("Lot 4 — plan du programme (D-633, D-672)", () => {
     expect(screen.getByTestId("program-routine-card")).toBeTruthy();
     expect(screen.getByTestId("program-routine-card-summary").props.children).toContain("les lundis et jeudis");
     expect(screen.getByTestId("program-routine-card-levels").props.children).toBe("Aucun");
-    fireEvent.press(view("WEEK"));
+    fireEvent.press(view("LIST"));
     expect(screen.getByTestId("program-routine-card")).toBeTruthy();
     fireEvent.press(screen.getByTestId("program-routine-card-edit"));
     expect(mockPush).toHaveBeenCalledWith({ pathname: "/planning", params: { routineId: id } });
+    fireEvent.press(view("DAY"));
     fireEvent.press(screen.getByTestId("program-phases-add"));
     fireEvent.press(screen.getByTestId(`program-plan-routine-${id}`));
     fireEvent.press(screen.getAllByRole("button", { name: /^Rééducation genou,/ })[0]!);
@@ -1375,8 +1381,79 @@ describe("Lot 4 — plan du programme (D-633, D-672)", () => {
     const program = await createProgram({ startDate: "2030-09-15", endDate: "2030-12-14" });
     render(withService(<ProgramSheetScreen params={{ programId: program.id }} />));
     await flush();
+    fireEvent.press(view("DAY")); // 13 semaines : liste à l'ouverture (D-692) ; les cadres des phases sont dans la frise au jour.
     fireEvent.press(screen.getByTestId("program-phases-add"));
     expect(within(screen.getByTestId("program-phase-volume")).getByText("Aucune séance prévue")).toBeTruthy();
+  });
+});
+
+describe("D-692 — vues descriptives du plan : liste par semaine et tableau par phase (essai)", () => {
+  const view = (option: "DAY" | "LIST" | "TABLE" | "MONTH") => screen.getByTestId(`program-plan-view-${option}`);
+  const title = () => screen.getByTestId("program-plan-title").props.children as string;
+
+  it("contrôle à quatre vues dans l'ordre (frise au jour, liste, tableau, calendrier), sans frise à la semaine", async () => {
+    const program = await createProgram({ startDate: "2030-09-15", endDate: "2030-12-14" });
+    render(withService(<ProgramSheetScreen params={{ programId: program.id }} />));
+    await flush();
+    const tabs = within(screen.getByTestId("program-plan-view")).getAllByRole("tab");
+    expect(tabs.map((tab) => tab.props.accessibilityLabel)).toEqual(["Frise au jour", "Liste par semaine", "Tableau par phase", "Calendrier"]);
+    expect(screen.queryByTestId("program-plan-view-WEEK")).toBeNull();
+  });
+
+  it("liste : tout le programme, titre = période du programme, sans flèches ; une carte par semaine, intertitre de phase ; choix mémorisé", async () => {
+    const program = await createProgram({ startDate: "2030-09-15", endDate: "2030-12-14" });
+    const created = await planning.createRoutine({ ...routineDraft({ startDate: "2030-09-16", repetition: { unit: "WEEK", every: 1, weekdays: [1, 4], end: { kind: "UNTIL", date: "2030-12-14" } } }), programId: program.id });
+    if (created.status !== "SAVED") throw new Error(created.status);
+    const first = render(withService(<ProgramSheetScreen params={{ programId: program.id }} />));
+    await flush();
+    await runFocus();
+    expect(title()).toBe("15 sept. – 14 déc.");
+    expect(screen.queryByTestId("program-plan-previous")).toBeNull();
+    expect(screen.queryByTestId("program-plan-next")).toBeNull();
+    expect(screen.getByTestId("program-plan-week-card-0")).toBeTruthy();
+    expect(screen.getByTestId("program-plan-week-card-12")).toBeTruthy();
+    expect(within(screen.getByTestId("program-plan-week-card-0")).getByText("Semaine 1")).toBeTruthy();
+    expect(within(screen.getByTestId("program-plan-week-card-0")).getByText("15 – 21 sept.")).toBeTruthy();
+    // Programme à venir : aucune semaine en cours.
+    expect(screen.queryByTestId("program-plan-week-current-0")).toBeNull();
+    // Phase unique : intertitre au nom du programme, en majuscules, et sa durée.
+    const heading = screen.getByTestId("program-plan-phase-heading-0");
+    expect(within(heading).getByText("RÉÉDUCATION GENOU")).toBeTruthy();
+    expect(within(heading).getByText("13 semaines")).toBeTruthy();
+    fireEvent.press(view("TABLE"));
+    await flush();
+    expect(screen.getByTestId("program-plan-table")).toBeTruthy();
+    expect(await programs.planView(program.id)).toBe("TABLE");
+    // 13 semaines dans une phase : défilement horizontal, colonne des exercices fixe.
+    expect(screen.getByTestId("program-plan-table-scroll-0").props.horizontal).toBe(true);
+    // Pied « Séances » et « Repos » (le décompte des séances est vérifié par le moteur, planDescription.test.ts).
+    expect(screen.getByTestId("program-plan-table-sessions-0")).toBeTruthy();
+    expect(screen.getByTestId("program-plan-table-rest-0").props.children).toBe("–");
+    first.unmount();
+    render(withService(<ProgramSheetScreen params={{ programId: program.id }} />));
+    await flush();
+    expect(view("TABLE").props.accessibilityState).toEqual({ selected: true });
+  });
+
+  it("programme en cours, liste choisie : repère « Cette semaine » et la page défile jusqu'à la semaine en cours", async () => {
+    // 1er août – 30 sept. ; aujourd'hui 10 août (deuxième semaine).
+    const program = await createProgram({});
+    await programs.setPlanView(program.id, "LIST");
+    const scrollTo = jest.spyOn(ScrollView.prototype, "scrollTo").mockImplementation(() => undefined);
+    render(withService(<ProgramSheetScreen params={{ programId: program.id }} />));
+    await flush();
+    expect(screen.getByTestId("program-plan-week-current-1")).toBeTruthy();
+    expect(within(screen.getByTestId("program-plan-week-card-1")).getByText("Cette semaine")).toBeTruthy();
+    fireEvent(screen.getByTestId("program-plan-board"), "layout", { nativeEvent: { layout: { x: 0, y: 400, width: 354, height: 900 } } });
+    fireEvent(screen.getByTestId("program-plan-list"), "layout", { nativeEvent: { layout: { x: 0, y: 44, width: 354, height: 800 } } });
+    fireEvent(screen.getByTestId("program-plan-week-card-1"), "layout", { nativeEvent: { layout: { x: 0, y: 250, width: 354, height: 200 } } });
+    await flush();
+    expect(scrollTo).toHaveBeenCalledWith(expect.objectContaining({ y: expect.any(Number), animated: true }));
+    const y = (scrollTo.mock.calls.at(-1)![0] as { y: number }).y;
+    // 400 (plan) + 44 (vue) + 250 (carte) − hauteur de la zone de contexte − 8.
+    expect(y).toBeLessThan(400 + 44 + 250);
+    expect(y).toBeGreaterThan(0);
+    scrollTo.mockRestore();
   });
 });
 

@@ -6,8 +6,11 @@ import type { CalendarVersion } from "./ProgramStructure";
  * l'accord au suivi de la douleur (`user_privacy.pain_consent_at`, valeur de l'utilisateur, D-551) passent aussi par ce port :
  * ils n'ont de sens que pour les programmes.
  */
-/** Vue du plan du programme (D-633, D-672) : frise au jour, frise à la semaine, calendrier. */
-export type ProgramPlanView = "DAY" | "WEEK" | "MONTH";
+/**
+ * Vue du plan du programme (D-633, D-672) : frise au jour, liste par semaine, tableau par phase, calendrier. [D-692, 13/12/2026, essai :
+ * la frise à la semaine (`WEEK`) est remplacée par la liste (`LIST`) et le tableau (`TABLE`).]
+ */
+export type ProgramPlanView = "DAY" | "LIST" | "TABLE" | "MONTH";
 
 export interface ProgramRepository {
   list(): Promise<readonly Program[]>;

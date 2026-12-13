@@ -17,8 +17,9 @@ import type { SessionCatalogueProjection } from "@/features/sessions/sessionCata
  *   par `buildAgendaGroups`), y compris une séance posée à la main sur un jour de repos, le jour restant un repos.
  * - Comptage (D-672) : « prévues » = séances des occurrences comprises dans le programme, hors supprimées ; « réalisées » =
  *   séances complétées ; durée prévue estimée qualifiée (« ≈ », « ≥ »), durée réalisée enregistrée des séances complétées.
- * - Frise à la semaine : couleur de « réalisées / prévues » par routine et par semaine.
- * - Navigation : vue par défaut, plage initiale, pas d'une semaine (frises) ou d'un mois (calendrier), bornes du programme.
+ * - [Frise à la semaine : couleur de « réalisées / prévues » par routine et par semaine — retirée le 13/12/2026 par D-692 (essai).]
+ * - Navigation : vue par défaut, plage initiale, pas d'une semaine (frise au jour) ou d'un mois (calendrier), bornes du programme ;
+ *   liste et tableau (D-692) : tout le programme, sans fenêtre ni flèches.
  */
 
 /** Marque d'une séance (D-672) ; `LATE` : en retard ou expirée (rond cerclé rouge). */
@@ -274,44 +275,36 @@ export function buildProgramPlan(input: ProgramPlanInput): ProgramPlanModel {
   return { start, end, today, days, routines, count, marksOn, dayOf: (date) => dayMap.get(date) };
 }
 
-// ——— Frise à la semaine (D-672) ———
+// [Frise à la semaine (D-672) : `weekCell` (couleur de « réalisées / prévues » par routine et par semaine) — retirée le 13/12/2026 par
+// D-692 (essai), avec la vue.]
 
-/** Couleur de « réalisées / prévues » : passée complète, partielle ou sans séance faite ; en cours ; à venir ; rien. */
-export type WeekTone = "DONE" | "SOME" | "NONE" | "CURRENT" | "FUTURE";
+// ——— Navigation (D-633, D-672, D-692) ———
 
-export type WeekCell = { readonly tone: WeekTone; readonly planned: number; readonly done: number } | null;
+/** Frise au jour : 6 semaines. [Frise à la semaine, 13 semaines — retirée le 13/12/2026 (D-692).] */
+export const DAY_VIEW_DAYS = 42;
 
 /**
- * Cellule d'une routine pour la semaine [`weekStart`, `weekStart` + 6] : `null` si aucune séance prévue (dont une semaine
- * entièrement en repos). Passée : vert si toutes complétées, orange si une partie, rouge si aucune ; en cours : bleu ; à venir :
- * gris, nombre prévu seul.
+ * Vue à l'ouverture sans vue mémorisée : calendrier une fois commencé ; sinon frise au jour jusqu'à 6 semaines, liste au-delà (D-692,
+ * essai). [Frise à la semaine au-delà de 6 semaines — remplacé le 13/12/2026.]
  */
-export function weekCell(model: ProgramPlanModel, routineId: string, weekStart: LocalDate): WeekCell {
-  const weekEnd = addDays(weekStart, 6);
-  const { planned, done } = model.count(weekStart, weekEnd, routineId);
-  if (planned === 0) return null;
-  if (weekStart > model.today) return { tone: "FUTURE", planned, done };
-  if (weekEnd >= model.today) return { tone: "CURRENT", planned, done };
-  return { tone: done === planned ? "DONE" : done > 0 ? "SOME" : "NONE", planned, done };
-}
-
-// ——— Navigation (D-633, D-672) ———
-
-/** Frise au jour : 6 semaines ; frise à la semaine : 13 semaines. */
-export const DAY_VIEW_DAYS = 42;
-export const WEEK_VIEW_DAYS = 91;
-
-/** Vue à l'ouverture sans vue mémorisée : calendrier une fois commencé ; sinon frise au jour jusqu'à 6 semaines, à la semaine au-delà. */
 export function defaultPlanView(start: LocalDate, end: LocalDate, today: LocalDate): ProgramPlanView {
   if (today >= start) return "MONTH";
-  return daysBetween(start, end) + 1 <= DAY_VIEW_DAYS ? "DAY" : "WEEK";
+  return daysBetween(start, end) + 1 <= DAY_VIEW_DAYS ? "DAY" : "LIST";
 }
 
-/** Plage visible d'une vue : début (frises : jour du programme ; calendrier : 1er du mois) et nombre de jours (frises). */
+/**
+ * Plage visible d'une vue : début (frise au jour : jour du programme ; calendrier : 1er du mois). Liste et tableau (D-692) : tout le
+ * programme ; `first` est le jour de référence (semaine sur laquelle la vue se positionne).
+ */
 export type PlanWindow = { readonly view: ProgramPlanView; readonly first: LocalDate };
 
+/** Vue descriptive (D-692) : liste ou tableau, sans fenêtre ni flèches. */
+export function isDescriptiveView(view: ProgramPlanView): boolean {
+  return view === "LIST" || view === "TABLE";
+}
+
 function viewDays(view: ProgramPlanView): number {
-  return view === "DAY" ? DAY_VIEW_DAYS : WEEK_VIEW_DAYS;
+  return view === "DAY" ? DAY_VIEW_DAYS : 0;
 }
 
 function monthOf(date: LocalDate): LocalDate {
@@ -345,6 +338,7 @@ export function windowFor(view: ProgramPlanView, start: LocalDate, end: LocalDat
     const clamped = day < start ? start : day > end ? end : day;
     return { view, first: monthOf(clamped) };
   }
+  if (isDescriptiveView(view)) return { view, first: day < start ? start : day > end ? end : day };
   return { view, first: stripFirstFor(view, start, end, day) };
 }
 
@@ -356,6 +350,7 @@ export function openingDay(start: LocalDate, end: LocalDate, today: LocalDate): 
 /** Dernier jour visible de la plage (frises : borné à la fin du programme ; calendrier : dernier jour du mois). */
 export function windowLast(window: PlanWindow, end: LocalDate): LocalDate {
   if (window.view === "MONTH") return addDays(addMonths(window.first, 1), -1);
+  if (isDescriptiveView(window.view)) return end;
   const last = addDays(window.first, viewDays(window.view) - 1);
   return last > end ? end : last;
 }
@@ -363,6 +358,7 @@ export function windowLast(window: PlanWindow, end: LocalDate): LocalDate {
 /** Peut-on reculer / avancer ? Arrêt au début et à la fin du programme (flèche grisée). */
 export function canShift(window: PlanWindow, start: LocalDate, end: LocalDate, shift: -1 | 1): boolean {
   if (window.view === "MONTH") return shift < 0 ? window.first > monthOf(start) : window.first < monthOf(end);
+  if (isDescriptiveView(window.view)) return false;
   return shift < 0 ? window.first > start : window.first < lastFirst(window.view, start, end);
 }
 

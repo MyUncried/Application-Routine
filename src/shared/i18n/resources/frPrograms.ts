@@ -241,7 +241,7 @@ export const programs = {
    * et de la carte de routine : choix du lot 4 (C28, C29).
    */
   plan: {
-    views: { DAY: "Frise au jour", WEEK: "Frise à la semaine", MONTH: "Calendrier" },
+    views: { DAY: "Frise au jour", LIST: "Liste par semaine", TABLE: "Tableau par phase", MONTH: "Calendrier" },
     previous: "Période précédente",
     next: "Période suivante",
     marks: {
@@ -264,6 +264,32 @@ export const programs = {
     edit: "Modifier",
     levels: "Paliers",
     noLevels: "Aucun",
+    // D-692 (13/12/2026, essai) : liste par semaine (PROG 20d) et tableau par phase (PROG 20f).
+    descriptive: {
+      week: "Semaine {n}",
+      period: "Période {n}",
+      weekShort: "S{n}",
+      periodShort: "P{n}",
+      thisWeek: "Cette semaine",
+      weeksOne: "1 semaine",
+      weeksMany: "{count} semaines",
+      periodsOne: "1 période",
+      periodsMany: "{count} périodes",
+      sessionsOne: "1 séance",
+      sessionsMany: "{count} séances",
+      rest: "Repos · {days}",
+      restRange: "du {from} au {to}",
+      and: " et ",
+      repetitions: "rép.",
+      minutes: "min",
+      minutesLong: "minutes",
+      atLeast: "≥ ",
+      none: "–",
+      footerSessions: "Séances",
+      footerRest: "Repos",
+      restDays: "{count} j",
+      noSession: "Aucune séance prévue",
+    },
   },
   phases: {
     noPhase: "Sans phase",

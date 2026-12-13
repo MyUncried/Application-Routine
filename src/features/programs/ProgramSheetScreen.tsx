@@ -1,6 +1,6 @@
 import { useFocusEffect, useRouter } from "expo-router";
 import { useCallback, useContext, useEffect, useRef, useState, type ReactNode, type RefObject } from "react";
-import { Alert, Platform, Pressable, ScrollView, StyleSheet, Switch, Text, TextInput, View, type AlertButton } from "react-native";
+import { Alert, Platform, Pressable, ScrollView, StyleSheet, Switch, Text, TextInput, View, type AlertButton, type LayoutChangeEvent } from "react-native";
 import { GestureHandlerRootView } from "react-native-gesture-handler";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
@@ -50,7 +50,8 @@ import { CALENDAR_HEIGHT, CALENDAR_ZONE_HEIGHT, PeriodDrawer, UNIT_WHEEL_WIDTH, 
 import { PhaseCard, PhaseHeader, type PhaseItem, type PhaseTime } from "./ProgramPhases";
 import { ProgramStructureCard } from "./ProgramStructureCard";
 import { planDuration, ProgramPlan } from "./ProgramPlan";
-import { buildProgramPlan, canShift, defaultPlanView, openingDay, shiftWindow, windowFor, type PlanWindow, type ProgramPlanModel } from "./programPlanModel";
+import { buildDescriptivePlan } from "./planDescription";
+import { buildProgramPlan, canShift, defaultPlanView, isDescriptiveView, openingDay, shiftWindow, windowFor, type PlanWindow, type ProgramPlanModel } from "./programPlanModel";
 import { ProgramRoutineCard } from "./ProgramRoutineCard";
 import type { ProgramPlanView } from "@/domain/programs/ProgramRepository";
 import type { AgendaExecution } from "@/domain/planning/occurrenceExecutions";
@@ -216,6 +217,9 @@ export function ProgramSheetScreen({ params }: { readonly params: Params }) {
   const [swipeLocked, setSwipeLocked] = useState(false);
   const [consentAsked, setConsentAsked] = useState(false);
   const formRef = useRef<ScrollView>(null);
+  // Liste et tableau (D-692) : position du plan dans la page, et position visée en attente de cette mesure.
+  const planY = useRef<number | null>(null);
+  const pendingPlanAnchor = useRef<{ readonly y: number; readonly top: number } | null>(null);
   // D-565 (recette du 23/11/2026, constat f) : verrou posé tout de suite sur la vue native (comme l'Agenda) ; sinon la liste prenait
   // le geste et l'annulait — la routine revenait à sa position précédente (« rebond »).
   const lockList = useCallback((locked: boolean) => {
@@ -962,6 +966,27 @@ export function ProgramSheetScreen({ params }: { readonly params: Params }) {
     setSelectedRoutineId((current) => (current === routineId ? null : routineId));
   };
   const phaseNames = new Map(phaseItems.map((phase) => [phase.id, phase.name]));
+  // Liste et tableau (D-692, essai) : volumes prévus séance par séance — composition de la séance aujourd'hui ; palier du jour au lot 5.
+  const descriptivePlan =
+    planModel !== null && effectiveWindow !== null && isDescriptiveView(effectiveWindow.view)
+      ? buildDescriptivePlan(planModel, (mark) => (mark.sessionId === null ? [] : (projections.get(mark.sessionId)?.exerciseVolumes ?? [])), current.periodDays)
+      : undefined;
+  // Positionnement de la liste et du tableau sur la semaine de référence (D-692) : la page défile jusqu'à elle, sous la zone de contexte.
+  const scrollToPlan = (y: number, top: number) => {
+    if (planY.current === null) {
+      pendingPlanAnchor.current = { y, top };
+      return;
+    }
+    formRef.current?.scrollTo({ y: Math.max(0, planY.current + y - top - spacing[8]), animated: true });
+  };
+  const onPlanLayout = (event: LayoutChangeEvent) => {
+    planY.current = event.nativeEvent.layout.y;
+    const pending = pendingPlanAnchor.current;
+    if (pending !== null) {
+      pendingPlanAnchor.current = null;
+      scrollToPlan(pending.y, pending.top);
+    }
+  };
   /** Volume de la phase (D-633, D-672) : prévu ; une fois commencée, réalisé / prévu, en séances et en durée. */
   const phaseVolume = (id: string): string | null => {
     const span = planCalendar?.phases.find((phase) => phase.id === id);
@@ -1152,7 +1177,10 @@ export function ProgramSheetScreen({ params }: { readonly params: Params }) {
               de la vue au dessus des phases (voir Figma) ») : PROG 13 et 19 — ligne de titre, puis phases, puis frise ou calendrier.
               [Phases au-dessus de la ligne de titre — remplacé.] Sans plan (pas encore de début), les phases seules. */}
           {planModel !== null && effectiveWindow !== null ? (
+            <View onLayout={onPlanLayout} collapsable={false}>
             <ProgramPlan
+              descriptive={descriptivePlan}
+              onAnchor={(y) => scrollToPlan(y, topHeight)}
               phases={phasesBlock}
               dayPhases={{ items: phaseItems, selectedId: selectedPhase?.id ?? null, onSelect: selectPhase, onAddFirst: addPhaseAction, addAvailable: addResult.status === "OK" }}
               phaseNotices={phaseNotices}
@@ -1169,6 +1197,7 @@ export function ProgramSheetScreen({ params }: { readonly params: Params }) {
               selectedDay={selectedDay}
               onSelectDay={setSelectedDay}
             />
+            </View>
           ) : (
             phasesBlock
           )}

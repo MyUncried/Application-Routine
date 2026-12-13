@@ -56,6 +56,7 @@ import { applyMigration052 } from "./migrations/migration052";
 import { applyMigration053 } from "./migrations/migration053";
 import { applyMigration054 } from "./migrations/migration054";
 import { applyMigration055 } from "./migrations/migration055";
+import { applyMigration056 } from "./migrations/migration056";
 import { backupDatabase } from "./backupDatabase";
 import { repairOrphanRows, SESSION_TREE_TABLES } from "./repairOrphanRows";
 
@@ -530,6 +531,13 @@ export async function migrateDatabase(
     if (pending(54)) {
       await applyMigration055(transaction);
       version = 55;
+    }
+
+    // Programmes, vues descriptives (13/12/2026) : vues « liste » et « tableau » mémorisées (D-692, essai). Un échec laisse
+    // `user_version` à 55.
+    if (pending(55)) {
+      await applyMigration056(transaction);
+      version = 56;
     }
 
     if (version !== targetVersion) {

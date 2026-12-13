@@ -270,7 +270,11 @@ export const DATABASE_NAME = "kodjo.db";
  * **Programmes, rythme des repos (version 55, `migration055`, 12/12/2026)** : rythme et N périodes dans le repos de chaque version ;
  * repos existants en personnalisé (RP-7). 001..054 inchangées.
  */
-export const DATABASE_VERSION = 55;
+/**
+ * **Programmes, vues descriptives (version 56, `migration056`, 13/12/2026)** : colonne `programs.plan_view_trial` (vues « liste » et
+ * « tableau » mémorisées, D-692, essai). 001..055 inchangées.
+ */
+export const DATABASE_VERSION = 56;
 export const LOCAL_USER_SINGLETON_KEY = 1;
 /** Même patron que `LOCAL_USER_SINGLETON_KEY` — le Profil reste un agrégat singleton unique (`migration007`, plan §3.2). */
 export const LOCAL_PROFILE_SINGLETON_KEY = 1;

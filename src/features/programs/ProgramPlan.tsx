@@ -13,7 +13,9 @@ import { colors, spacing, type } from "@/shared/ui/tokens";
 
 import { DAY_COLUMNS, dayStripLength, estimateTextWidth, firstProgramIndex, MONTH_LABEL_OFFSET, monthLabels, phaseFrames, restRuns, rightEdgeTrack, stickyTrack, stripBoundaries, visibleCenterTrack, WeekScrollTracker } from "./dayStripLayout";
 import type { PhaseItem } from "./ProgramPhases";
-import { monthWeeks, weekCell, windowLast, type DurationNature, type PlanMark, type PlanMarkState, type PlanWindow, type ProgramPlanModel, type WeekTone } from "./programPlanModel";
+import { weekIndexOf, type DescriptivePlan } from "./planDescription";
+import { DescriptiveList, DescriptiveTable } from "./ProgramPlanDescriptive";
+import { isDescriptiveView, monthWeeks, windowLast, type DurationNature, type PlanMark, type PlanMarkState, type PlanWindow, type ProgramPlanModel } from "./programPlanModel";
 
 /**
  * Plan du programme — rendu (lot 4 ; D-633, D-672 ; Figma PROG 19 `14207:25691`, PROG 20 `14227:25776`, PROG 21 `14259:25942`,
@@ -23,7 +25,8 @@ import { monthWeeks, weekCell, windowLast, type DurationNature, type PlanMark, t
  *   fixe, grisées aux bornes ; contrôle « Vue du plan » à trois symboles, ordre fixe.
  * - Frise au jour (6 semaines) : repères de période, grille (jour clair, période plus foncée, noir aux transitions de phase),
  *   repos en colonnes grises, jour courant teinté ; une barre par routine, nom en gras, une marque par séance.
- * - Frise à la semaine (13 semaines) : « réalisées / prévues » par routine et par semaine, en couleur (D-672).
+ * - [Frise à la semaine (13 semaines) : « réalisées / prévues » par routine et par semaine, en couleur (D-672) — retirée le 13/12/2026 par
+ *   D-692 (essai) : liste par semaine et tableau par phase, `ProgramPlanDescriptive.tsx`, sans flèches, titre = période du programme.]
  * - Calendrier (un mois) : numéro, bande de phase (nom au jour où elle commence), pastilles ; repos hachuré ; aujourd'hui teinté ;
  *   jour sélectionné sur fond blanc ; carte du jour sous le calendrier.
  * - Glissement horizontal : une semaine (frises) ou un mois (calendrier). Aucun pincement.
@@ -32,12 +35,7 @@ import { monthWeeks, weekCell, windowLast, type DurationNature, type PlanMark, t
 const t = strings.programs.plan;
 /** Figma : piste du contrôle, grille, repos, jour courant, bande de phase. */
 const CONTROL_TRACK = "#E6E7EC";
-const GRID_DAY = "#ECEDF1";
-const GRID_PERIOD = "#C9CBD3";
-const GRID_PHASE = "#1C1C1E";
-const REST = "#E2E3E8";
 const TODAY = "#DCDDFB";
-const BAR_STROKE = "#5C5F66";
 const BAND = "#D5D8E0";
 const MARK = 9;
 const SWIPE_DISTANCE = 40;
@@ -48,14 +46,6 @@ const MARK_COLOR: Readonly<Record<Exclude<PlanMarkState, "UPCOMING" | "LATE" | "
   COMPLETED: colors.agendaIconCompleted,
   STOPPED: colors.agendaIconStopped,
   DELETED: colors.agendaIconMuted,
-};
-
-const TONE_COLOR: Readonly<Record<WeekTone, string>> = {
-  DONE: colors.agendaIconCompleted,
-  SOME: colors.agendaIconPartial,
-  NONE: colors.agendaIconStopped,
-  CURRENT: colors.primary,
-  FUTURE: colors.agendaIconMuted,
 };
 
 /** Marque d'une séance (D-672) : rond plein vert, demi orange, plein rouge, cerclé rouge, blanc cerclé gris, gris. */
@@ -90,9 +80,13 @@ function HalfDisc({ r }: { readonly r: number }) {
   return <>{lines}</>;
 }
 
-/** Contrôle « Vue du plan » (Figma `14267:26042`) : piste grise, option sélectionnée en pastille blanche. */
+/**
+ * Contrôle « Vue du plan » (Figma `14267:26042`) : piste grise, option sélectionnée en pastille blanche. D-692 (13/12/2026, essai) : quatre
+ * options, frise au jour, liste, tableau, calendrier ; symboles proposés pour la liste et le tableau, non encore dessinés dans Figma :
+ * SF Symbols `list.bullet` et `tablecells`, redessinés au trait des deux autres. [Frise à la semaine — retirée.]
+ */
 function ViewControl({ view, onChange }: { readonly view: ProgramPlanView; readonly onChange: (view: ProgramPlanView) => void }) {
-  const options: readonly ProgramPlanView[] = ["DAY", "WEEK", "MONTH"];
+  const options: readonly ProgramPlanView[] = ["DAY", "LIST", "TABLE", "MONTH"];
   return (
     <View style={styles.control} accessibilityRole="tablist" testID="program-plan-view">
       {options.map((option) => {
@@ -122,11 +116,24 @@ function ViewControl({ view, onChange }: { readonly view: ProgramPlanView; reado
                   ))}
                 </>
               ) : null}
-              {option === "WEEK" ? (
+              {option === "LIST" ? (
+                // SF Symbol `list.bullet` : trois puces et trois traits.
                 <>
-                  <Line x1={2} y1={4} x2={11} y2={4} stroke={tint} strokeWidth={2} strokeLinecap="round" />
-                  <Line x1={5} y1={9} x2={16} y2={9} stroke={tint} strokeWidth={2} strokeLinecap="round" />
-                  <Line x1={3} y1={14} x2={10} y2={14} stroke={tint} strokeWidth={2} strokeLinecap="round" />
+                  {[4, 9, 14].map((y) => (
+                    <Circle key={`p${y}`} cx={3} cy={y} r={1.6} fill={tint} />
+                  ))}
+                  {[4, 9, 14].map((y) => (
+                    <Line key={`l${y}`} x1={7} y1={y} x2={16} y2={y} stroke={tint} strokeWidth={1.6} strokeLinecap="round" />
+                  ))}
+                </>
+              ) : null}
+              {option === "TABLE" ? (
+                // SF Symbol `tablecells` : cadre arrondi, une ligne d'en-tête, colonnes.
+                <>
+                  <Rect x={2} y={3} width={14} height={12} rx={2.5} fill="none" stroke={tint} strokeWidth={1.4} />
+                  <Line x1={2} y1={7} x2={16} y2={7} stroke={tint} strokeWidth={1.4} />
+                  <Line x1={2} y1={11} x2={16} y2={11} stroke={tint} strokeWidth={1.4} />
+                  <Line x1={7} y1={3} x2={7} y2={15} stroke={tint} strokeWidth={1.4} />
                 </>
               ) : null}
               {option === "MONTH" ? (
@@ -193,6 +200,10 @@ export type ProgramPlanProps = {
   readonly phaseNotices?: ReactNode;
   /** Frise au jour : fin d'un défilement, nouvelle plage visible (premier jour d'une semaine du programme). */
   readonly onScrollWindow?: (first: LocalDate) => void;
+  /** Liste et tableau (D-692) : semaines, exercices et volumes prévus. */
+  readonly descriptive?: DescriptivePlan;
+  /** Liste et tableau : position verticale, dans le plan, de la semaine sur laquelle la vue se positionne (sauf la première). */
+  readonly onAnchor?: (y: number) => void;
 };
 
 export function ProgramPlan(props: ProgramPlanProps) {
@@ -225,28 +236,57 @@ export function ProgramPlan(props: ProgramPlanProps) {
       else if (event.translationX >= SWIPE_DISTANCE) onShift(-1);
     })
     .withTestId("program-plan-swipe");
+  // Liste et tableau (D-692, PROG 20d et 20f) : tout le programme, sans flèches ; le titre est la période du programme.
+  const descriptive = isDescriptiveView(window.view) && props.descriptive !== undefined ? props.descriptive : null;
+  // Position de la vue dans le plan et position de la semaine visée : connues dans un ordre quelconque (événements de mise en page).
+  const descriptiveY = useRef<number | null>(null);
+  const pendingAnchor = useRef<number | null>(null);
+  const onAnchor = props.onAnchor;
+  const reportAnchor = (y: number) => {
+    if (descriptiveY.current === null) pendingAnchor.current = y;
+    else onAnchor?.(descriptiveY.current + y);
+  };
+  const onDescriptiveLayout = (event: LayoutChangeEvent) => {
+    onLayout(event);
+    descriptiveY.current = event.nativeEvent.layout.y;
+    if (pendingAnchor.current !== null) {
+      onAnchor?.(descriptiveY.current + pendingAnchor.current);
+      pendingAnchor.current = null;
+    }
+  };
   return (
     <View testID="program-plan-board">
       <View style={styles.titleRow}>
         <Text style={styles.title} numberOfLines={1} testID="program-plan-title">
-          {planTitle(shown, model.end, model.today)}
+          {isDescriptiveView(window.view) ? `${shortDate(model.start)} – ${shortDate(model.end)}` : planTitle(shown, model.end, model.today)}
         </Text>
-        <View style={styles.arrows}>
-          <Arrow direction={-1} enabled={props.canPrevious} onPress={() => shift(-1)} />
-          <Arrow direction={1} enabled={props.canNext} onPress={() => shift(1)} />
-        </View>
+        {isDescriptiveView(window.view) ? null : (
+          <View style={styles.arrows}>
+            <Arrow direction={-1} enabled={props.canPrevious} onPress={() => shift(-1)} />
+            <Arrow direction={1} enabled={props.canNext} onPress={() => shift(1)} />
+          </View>
+        )}
         <ViewControl view={window.view} onChange={props.onChangeView} />
       </View>
+      {descriptive !== null ? (
+        <View onLayout={onDescriptiveLayout} collapsable={false}>
+          {window.view === "LIST" ? (
+            <DescriptiveList plan={descriptive} width={width} phaseNames={props.phaseNames} anchorIndex={weekIndexOf(descriptive, window.first)} onAnchor={onAnchor === undefined ? undefined : reportAnchor} />
+          ) : (
+            <DescriptiveTable plan={descriptive} width={width} phaseNames={props.phaseNames} anchorIndex={weekIndexOf(descriptive, window.first)} onAnchor={onAnchor === undefined ? undefined : reportAnchor} />
+          )}
+        </View>
+      ) : null}
       {/* Recette du 12/12/2026 (cadre des phases : « augmenter l'espace entre le cadre et la barre de séparation » ; « réduire un peu
           l'espace avec la ligne du calendrier ») et Figma PROG 13 : phases à 8 de la ligne de titre et de la frise. */}
       {/* Recette du 12/12/2026 (Hermann : « Les cadres des phases ne doit pas apparaître dans la vue calendrier mois »). */}
       {/* Frise au jour (PROG 19b, 12/12/2026) : les phases sont dans le tableau ; seuls leurs messages restent au-dessus. */}
       {window.view === "DAY" && props.dayPhases !== undefined ? (
         props.phaseNotices === null || props.phaseNotices === undefined ? null : <View style={styles.dayNotices}>{props.phaseNotices}</View>
-      ) : props.phases === undefined || window.view === "MONTH" ? null : (
+      ) : props.phases === undefined || window.view === "MONTH" || isDescriptiveView(window.view) ? null : (
         <View style={styles.phases}>{props.phases}</View>
       )}
-      {window.view === "DAY" ? (
+      {isDescriptiveView(window.view) ? null : window.view === "DAY" ? (
         // Frise au jour : défilement natif continu (pas de glissement par saut).
         <View onLayout={onLayout} collapsable={false}>
           <DayStrip {...props} width={width} onLiveFirst={onLiveFirst} onScrollWindow={scrollWindow} />
@@ -254,7 +294,7 @@ export function ProgramPlan(props: ProgramPlanProps) {
       ) : (
         <GestureDetector gesture={swipe}>
           <View onLayout={onLayout} collapsable={false}>
-            {window.view === "MONTH" ? <MonthView {...props} width={width} /> : <WeekStrip {...props} width={width} />}
+            <MonthView {...props} width={width} />
           </View>
         </GestureDetector>
       )}
@@ -280,30 +320,6 @@ function Arrow({ direction, enabled, onPress }: { readonly direction: -1 | 1; re
         <Line x1={direction < 0 ? 3 : 9} y1={9} x2={direction < 0 ? 9 : 3} y2={16} stroke={tint} strokeWidth={2.2} strokeLinecap="round" />
       </Svg>
     </Pressable>
-  );
-}
-
-const HEADER = 18;
-const ROW = 40;
-
-/** Grille commune des frises : colonnes de jours (ou de semaines), repos, jour courant, traits de période et de phase. */
-function StripGrid({ model, first, columns, unitDays, columnWidth, height }: { readonly model: ProgramPlanModel; readonly first: LocalDate; readonly columns: number; readonly unitDays: number; readonly columnWidth: number; readonly height: number }) {
-  const dayWidth = columnWidth / unitDays;
-  const cells = [];
-  for (let index = 0; index < columns * unitDays; index += 1) {
-    const date = addDays(first, index);
-    const day = model.dayOf(date);
-    if (day === undefined) continue;
-    const x = index * dayWidth;
-    if (day.rest) cells.push(<Rect key={`r${date}`} x={x} y={HEADER} width={dayWidth} height={height - HEADER} fill={REST} />);
-    if (date === model.today) cells.push(<Rect key="today" x={x} y={HEADER} width={Math.max(dayWidth, 2)} height={height - HEADER} fill={TODAY} />);
-    const stroke = day.phaseStart ? GRID_PHASE : day.periodStart ? GRID_PERIOD : unitDays === 1 ? GRID_DAY : null;
-    if (stroke !== null && index > 0) cells.push(<Line key={`l${date}`} x1={x} y1={HEADER - 4} x2={x} y2={height} stroke={stroke} strokeWidth={day.phaseStart ? 1.2 : 1} />);
-  }
-  return (
-    <Svg width={columns * columnWidth} height={height} style={StyleSheet.absoluteFill} pointerEvents="none">
-      {cells}
-    </Svg>
   );
 }
 
@@ -690,71 +706,6 @@ function DayStrip({ model, window, width, selectedRoutineId, onSelectRoutine, da
   );
 }
 
-function WeekStrip({ model, window, width, selectedRoutineId, onSelectRoutine }: ProgramPlanProps & { readonly width: number }) {
-  const columns = 13;
-  const weekWidth = width / columns;
-  const last = windowLast(window, model.end);
-  const visible = model.routines.filter((routine) => routine.start <= last && routine.end >= window.first);
-  const height = HEADER + 12 + Math.max(1, visible.length) * ROW;
-  const weeks = Array.from({ length: columns }, (_, index) => addDays(window.first, index * 7)).filter((week) => week <= last);
-  return (
-    <View style={{ height }} testID="program-plan-week">
-      <View style={{ position: "absolute", top: 12, left: 0, right: 0, bottom: 0 }} pointerEvents="none">
-        <StripGrid model={model} first={window.first} columns={columns} unitDays={7} columnWidth={weekWidth} height={height - 12} />
-      </View>
-      {weeks.map((week, index) => {
-        const month = index === 0 || week.slice(5, 7) !== weeks[index - 1]!.slice(5, 7);
-        return (
-          <View key={week} style={[styles.weekAxis, { left: index * weekWidth + 2, width: weekWidth }]}>
-            <Text style={styles.axis} numberOfLines={1}>
-              {month ? parseLocalDate(week).toLocaleDateString(appLocaleTag, { month: "short" }) : " "}
-            </Text>
-            <Text style={styles.axis}>{parseLocalDate(week).getDate()}</Text>
-          </View>
-        );
-      })}
-      {visible.map((routine, row) => {
-        const selected = routine.routineId === selectedRoutineId;
-        const from = routine.start < window.first ? window.first : routine.start;
-        const to = routine.end > last ? last : routine.end;
-        const firstWeek = Math.floor(daysBetween(window.first, from) / 7);
-        const lastWeek = Math.floor(daysBetween(window.first, to) / 7);
-        return (
-          <Pressable
-            key={routine.routineId}
-            onPress={() => onSelectRoutine(routine.routineId)}
-            accessibilityRole="button"
-            accessibilityLabel={routine.name}
-            accessibilityState={{ selected }}
-            style={[styles.rowBox, { top: HEADER + 12 + row * ROW, height: ROW }]}
-            testID={`program-plan-routine-${routine.routineId}`}
-          >
-            <Text style={[styles.routineName, { left: Math.min(firstWeek * weekWidth, width - 120) }]} numberOfLines={1}>
-              {routine.name}
-            </Text>
-            <View style={[styles.bar, selected ? styles.barSelected : null, { left: firstWeek * weekWidth, width: (lastWeek - firstWeek + 1) * weekWidth }]} />
-            {weeks.map((week, index) => {
-              const cell = weekCell(model, routine.routineId, week);
-              if (cell === null || index < firstWeek || index > lastWeek) return null;
-              const label = cell.tone === "FUTURE" ? String(cell.planned) : `${cell.done}/${cell.planned}`;
-              return (
-                <Text
-                  key={week}
-                  style={[styles.weekCount, { left: index * weekWidth, width: weekWidth, color: TONE_COLOR[cell.tone] }]}
-                  accessibilityLabel={fillTemplate(t.weekCount, { done: String(cell.done), planned: String(cell.planned) })}
-                  testID={`program-plan-week-${routine.routineId}-${week}`}
-                >
-                  {label}
-                </Text>
-              );
-            })}
-          </Pressable>
-        );
-      })}
-    </View>
-  );
-}
-
 function MonthView({ model, window, width, phaseNames, selectedDay, onSelectDay }: ProgramPlanProps & { readonly width: number }) {
   // Recette du 12/12/2026 (Hermann : « Un programme sans phase à en faite une seule phase réelle - qui porte le nom du programme. » ;
   // « Et du coup, dans la vue calendrier on doit voir le bandeau de la phase. ») : sans phase, chaque jour du programme porte le bandeau
@@ -896,24 +847,7 @@ const styles = StyleSheet.create({
   dayPhasePlusUnavailable: { color: colors.textSecondary },
   // Figma 19b : Inter Medium 10,5, à 6 du bord gauche de la barre, haut 4,5, hauteur 13.
   dayRoutineName: { position: "absolute", left: 6, top: 4.5, height: 13, fontFamily: "Inter_500Medium", fontWeight: "500", fontSize: 10.5, lineHeight: 13, color: colors.textPrimary },
-  axis: { position: "absolute", top: 2, fontFamily: "Inter_400Regular", fontSize: 9, color: colors.textSecondary },
-  weekAxis: { position: "absolute", top: 0, height: HEADER + 12 },
   rowBox: { position: "absolute", left: 0, right: 0 },
-  routineName: {
-    position: "absolute",
-    top: 3,
-    fontFamily: "Inter_700Bold",
-    fontWeight: "700",
-    fontSize: 10,
-    color: colors.textPrimary,
-    backgroundColor: "rgba(255, 255, 255, 0.75)",
-    paddingHorizontal: 2,
-    maxWidth: 220,
-  },
-  bar: { position: "absolute", top: 19, height: 14, borderRadius: 7, borderWidth: 1, borderColor: BAR_STROKE, backgroundColor: "rgba(255, 255, 255, 0.85)" },
-  barSelected: { borderColor: colors.primary, borderWidth: 1.5 },
-  mark: { position: "absolute", top: 21.5 },
-  weekCount: { position: "absolute", top: 20, textAlign: "center", fontFamily: "Inter_600SemiBold", fontWeight: "600", fontSize: 9 },
   weekdays: { flexDirection: "row", paddingVertical: 4 },
   weekday: { textAlign: "center", fontFamily: "Inter_500Medium", fontWeight: "500", fontSize: 12, color: colors.textSecondary },
   monthRow: { flexDirection: "row", borderTopWidth: 1, borderTopColor: colors.border },

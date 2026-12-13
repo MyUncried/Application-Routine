@@ -167,16 +167,24 @@ export class SqliteProgramRepository implements ProgramRepository {
     );
   }
 
+  // D-692 (essai, migration 056) : `plan_view_trial` lue en priorité ; à défaut, `plan_view` (frise au jour ou calendrier) ; une ancienne
+  // frise à la semaine (`WEEK`) vaut « aucune vue mémorisée ».
   async planView(programId: string): Promise<ProgramPlanView | null> {
     const owner = await this.ownerId();
-    const row = await this.database.getFirstAsync<{ plan_view: string | null }>("SELECT plan_view FROM programs WHERE id = ? AND owner_id = ?", [programId, owner]);
+    const row = await this.database.getFirstAsync<{ plan_view: string | null; plan_view_trial: string | null }>(
+      "SELECT plan_view, plan_view_trial FROM programs WHERE id = ? AND owner_id = ?",
+      [programId, owner],
+    );
+    const trial = row?.plan_view_trial ?? null;
+    if (trial === "DAY" || trial === "LIST" || trial === "TABLE" || trial === "MONTH") return trial;
     const view = row?.plan_view ?? null;
-    return view === "DAY" || view === "WEEK" || view === "MONTH" ? view : null;
+    return view === "DAY" || view === "MONTH" ? view : null;
   }
 
   async setPlanView(programId: string, view: ProgramPlanView): Promise<void> {
     const owner = await this.ownerId();
-    await this.database.runAsync("UPDATE programs SET plan_view = ? WHERE id = ? AND owner_id = ?", [view, programId, owner]);
+    const legacy = view === "DAY" || view === "MONTH" ? view : null;
+    await this.database.runAsync("UPDATE programs SET plan_view = ?, plan_view_trial = ? WHERE id = ? AND owner_id = ?", [legacy, view, programId, owner]);
   }
 
   async disablePainTrackingEverywhere(at: string): Promise<void> {

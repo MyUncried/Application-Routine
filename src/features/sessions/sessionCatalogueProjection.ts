@@ -14,6 +14,7 @@ import { circuitDisplayTitle } from "@/features/sessions/carrierPresentation";
 import { formatOccurrenceSummary, isIncompleteSummary, isToVerifySummary } from "@/features/sessions/compositionPresentation";
 import { strings } from "@/shared/i18n";
 
+import { sessionExerciseVolumes, type ExerciseVolume } from "./sessionExerciseVolumes";
 import { FREE_SESSION_FORMAT, type SessionFormatKey } from "./sessionFormats";
 
 /**
@@ -129,6 +130,11 @@ export type SessionCatalogueProjection = {
    * tombe à l'ouverture de sa feuille des paramètres. Lecture seule, rien n'est stocké.
    */
   readonly toVerify: boolean;
+  /**
+   * D-692 (13/12/2026, essai) : volume prévu de chaque exercice de la séance (liste et tableau du plan d'un programme). Absent : projection
+   * construite sans composition (instantané, anciennes données de test).
+   */
+  readonly exerciseVolumes?: readonly ExerciseVolume[];
 };
 
 const isExercise = (activity: Activity) => activity.type !== "RECOVERY";
@@ -425,6 +431,7 @@ export function projectSessionForCatalogue(
     tree: projectSessionTree(record),
     incomplete,
     toVerify: !incomplete && summaries.some(isToVerifySummary),
+    exerciseVolumes: sessionExerciseVolumes(record.structure),
   };
 }
 

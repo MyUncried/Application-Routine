@@ -12,7 +12,6 @@ import {
   monthWeeks,
   openingDay,
   shiftWindow,
-  weekCell,
   windowFor,
   windowLast,
 } from "@/features/programs/programPlanModel";
@@ -213,29 +212,12 @@ describe("jours du plan (D-633)", () => {
   });
 });
 
-describe("frise à la semaine (D-672)", () => {
-  it("passée : vert, orange, rouge ; en cours : bleu ; à venir : gris ; sans séance : rien", () => {
-    const model = plan({
-      executions: [
-        execution("2026-11-02T08:00", "COMPLETED"),
-        execution("2026-11-05T08:00", "COMPLETED"),
-        execution("2026-11-09T08:00", "COMPLETED"),
-      ],
-      routines: [routine(), routine({ id: "r2", repetition: { unit: "WEEK", every: 1, weekdays: [1], end: { kind: "UNTIL", date: "2026-11-08" } } })],
-    });
-    expect(weekCell(model, "r1", "2026-11-02")).toEqual({ tone: "DONE", planned: 2, done: 2 });
-    expect(weekCell(model, "r1", "2026-11-09")).toEqual({ tone: "SOME", planned: 2, done: 1 });
-    expect(weekCell(model, "r2", "2026-11-02")).toEqual({ tone: "NONE", planned: 1, done: 0 });
-    expect(weekCell(model, "r1", "2026-11-16")).toEqual({ tone: "CURRENT", planned: 2, done: 0 });
-    expect(weekCell(model, "r1", "2026-11-23")).toEqual({ tone: "FUTURE", planned: 2, done: 0 });
-    expect(weekCell(model, "r2", "2026-11-23")).toBeNull();
-  });
-});
+// [Frise à la semaine (D-672), test de `weekCell` — retiré le 13/12/2026 avec la vue (D-692, essai).]
 
 describe("navigation (D-633, D-672)", () => {
-  it("vue par défaut : frise au jour jusqu'à 6 semaines, à la semaine au-delà, calendrier une fois commencé", () => {
+  it("vue par défaut (D-692) : frise au jour jusqu'à 6 semaines, liste au-delà, calendrier une fois commencé", () => {
     expect(defaultPlanView("2026-12-01", "2027-01-11", TODAY)).toBe("DAY");
-    expect(defaultPlanView("2026-12-01", "2027-01-12", TODAY)).toBe("WEEK");
+    expect(defaultPlanView("2026-12-01", "2027-01-12", TODAY)).toBe("LIST");
     expect(defaultPlanView(START, END, TODAY)).toBe("MONTH");
   });
 
@@ -251,10 +233,16 @@ describe("navigation (D-633, D-672)", () => {
     expect(canShift(day, start, end, 1)).toBe(false);
     expect(canShift(day, start, end, -1)).toBe(true);
     expect(shiftWindow(day, start, end, -1).first).toBe("2026-10-27");
-    const week = windowFor("WEEK", start, end, TODAY);
-    expect(week.first).toBe(start);
-    expect(canShift(week, start, end, -1)).toBe(false);
-    expect(canShift(week, start, end, 1)).toBe(false);
+    // Liste et tableau (D-692) : tout le programme, sans flèches ; le jour de référence est gardé (semaine visée).
+    for (const view of ["LIST", "TABLE"] as const) {
+      const whole = windowFor(view, start, end, TODAY);
+      expect(whole.first).toBe(TODAY);
+      expect(windowLast(whole, end)).toBe(end);
+      expect(canShift(whole, start, end, -1)).toBe(false);
+      expect(canShift(whole, start, end, 1)).toBe(false);
+      expect(shiftWindow(whole, start, end, 1)).toBe(whole);
+      expect(windowFor(view, start, end, "2026-01-01").first).toBe(start);
+    }
     expect(windowFor("DAY", start, end, start).first).toBe(start);
   });
 
@@ -280,19 +268,45 @@ describe("migration 052 — vue du plan mémorisée (D-672)", () => {
       [owner],
     );
     await migrateDatabase(db);
-    expect(DATABASE_VERSION).toBe(55);
-    expect(await db.getFirstAsync("PRAGMA user_version")).toEqual({ user_version: 55 });
+    expect(DATABASE_VERSION).toBe(56);
+    expect(await db.getFirstAsync("PRAGMA user_version")).toEqual({ user_version: 56 });
     const repository = new SqliteProgramRepository(db);
     expect(await repository.planView("p")).toBeNull();
     const before = await repository.editFingerprint("p", []);
-    await repository.setPlanView("p", "WEEK");
-    expect(await repository.planView("p")).toBe("WEEK");
+    await repository.setPlanView("p", "LIST");
+    expect(await repository.planView("p")).toBe("LIST");
     expect(await repository.editFingerprint("p", [])).toBe(before);
     expect((await repository.get("p"))?.updatedAt).toBe("u");
     // Une modification du programme conserve la vue.
     const program = (await repository.get("p"))!;
     await repository.save({ ...program, name: "P2", updatedAt: "u2" });
-    expect(await repository.planView("p")).toBe("WEEK");
+    expect(await repository.planView("p")).toBe("LIST");
     await expect(db.runAsync("UPDATE programs SET plan_view = 'YEAR' WHERE id = 'p'")).rejects.toThrow();
+  });
+});
+
+describe("migration 056 — vues liste et tableau mémorisées (D-692, essai)", () => {
+  it("ancienne frise à la semaine relue comme « aucune vue » ; frise au jour et calendrier gardés ; liste et tableau dans la nouvelle colonne", async () => {
+    const db = NodeSqliteDatabase.openInMemory();
+    await migrateDatabase(db, undefined, 55);
+    const owner = (await db.getFirstAsync<{ id: string }>("SELECT id FROM users"))!.id;
+    for (const [id, view] of [["w", "WEEK"], ["d", "DAY"], ["m", "MONTH"]] as const) {
+      await db.runAsync(
+        "INSERT INTO programs (id, owner_id, name, objective, start_date, end_date, pain_tracking, terminated_at, created_at, updated_at, plan_view) VALUES (?, ?, 'P', NULL, '2030-08-01', '2030-08-31', 0, NULL, 'c', 'u', ?)",
+        [id, owner, view],
+      );
+    }
+    await migrateDatabase(db);
+    expect(await db.getFirstAsync("PRAGMA user_version")).toEqual({ user_version: 56 });
+    const repository = new SqliteProgramRepository(db);
+    expect(await repository.planView("w")).toBeNull();
+    expect(await repository.planView("d")).toBe("DAY");
+    expect(await repository.planView("m")).toBe("MONTH");
+    await repository.setPlanView("w", "TABLE");
+    expect(await repository.planView("w")).toBe("TABLE");
+    expect(await db.getFirstAsync("SELECT plan_view, plan_view_trial FROM programs WHERE id = 'w'")).toEqual({ plan_view: null, plan_view_trial: "TABLE" });
+    await repository.setPlanView("w", "MONTH");
+    expect(await db.getFirstAsync("SELECT plan_view, plan_view_trial FROM programs WHERE id = 'w'")).toEqual({ plan_view: "MONTH", plan_view_trial: "MONTH" });
+    await expect(db.runAsync("UPDATE programs SET plan_view_trial = 'WEEK' WHERE id = 'w'")).rejects.toThrow();
   });
 });

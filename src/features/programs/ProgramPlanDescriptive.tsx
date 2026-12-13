@@ -1,0 +1,335 @@
+import { useEffect, useRef, useState, type ReactNode } from "react";
+import { ScrollView, StyleSheet, Text, View, type LayoutChangeEvent } from "react-native";
+
+import { MediaPreview, useMediaUriResolver } from "@/features/activities/MediaPreview";
+import type { ExercisePhoto } from "@/features/sessions/sessionExerciseVolumes";
+import { strings } from "@/shared/i18n";
+import { colors } from "@/shared/ui/tokens";
+
+import {
+  phaseLength,
+  phaseRows,
+  restCount,
+  restLine,
+  sessionsLine,
+  volumeNumber,
+  volumeText,
+  volumeUnitLong,
+  weekDates,
+  weekShortTitle,
+  weekStartShort,
+  weekTitle,
+  type DescriptivePhase,
+  type DescriptivePlan,
+  type DescriptiveWeek,
+} from "./planDescription";
+
+/**
+ * Vues descriptives du plan — rendu (D-692, 13/12/2026, essai). Liste par semaine : Figma PROG 20d `14613:26230` ; tableau par phase :
+ * PROG 20f `14615:26381`. Mesures recopiées dans la spec `_bmad-output/programmes-vues-descriptives/`. Aucune marque de réalisation,
+ * aucun palier affiché.
+ */
+
+const t = strings.programs.plan.descriptive;
+/** Figma PROG 20d et 20f. */
+const GREY = "#737885";
+const LIGHT = "#9EA3AD";
+const SEPARATOR = "#E5E8ED";
+const CURRENT = "#E8EBFF";
+
+export type DescriptiveViewProps = {
+  readonly plan: DescriptivePlan;
+  readonly width: number;
+  /** Nom affiché de chaque phase (phase sans nom : celui du programme, D-691). */
+  readonly phaseNames: ReadonlyMap<string, string>;
+  /** Semaine sur laquelle la vue se positionne (rang). */
+  readonly anchorIndex: number;
+  /** Position verticale de la semaine de référence dans la vue, une fois connue. */
+  readonly onAnchor?: (y: number) => void;
+};
+
+function phaseTitle(names: ReadonlyMap<string, string>, phase: DescriptivePhase): string {
+  return (phase.phaseId === null ? "" : (names.get(phase.phaseId) ?? "")).toLocaleUpperCase("fr-FR");
+}
+
+function PhaseHeading({ plan, phase, names }: { readonly plan: DescriptivePlan; readonly phase: DescriptivePhase; readonly names: ReadonlyMap<string, string> }) {
+  return (
+    <View style={styles.heading} testID={`program-plan-phase-heading-${phase.weeks[0]?.index ?? 0}`}>
+      <Text style={styles.headingName} numberOfLines={1}>
+        {phaseTitle(names, phase)}
+      </Text>
+      <Text style={styles.headingLength}>{phaseLength(plan, phase)}</Text>
+    </View>
+  );
+}
+
+function Photo({ photo, size, testID }: { readonly photo: ExercisePhoto | null; readonly size: number; readonly testID: string }) {
+  const resolveUri = useMediaUriResolver();
+  const box = { width: size, height: size };
+  if (photo === null) return <View style={[box, styles.photo, styles.photoEmpty]} testID={`${testID}-empty`} />;
+  return (
+    <View style={[box, styles.photo]}>
+      <MediaPreview
+        uri={resolveUri(photo.uri)}
+        isVideo={photo.isVideo}
+        imageStyle={box}
+        fallbackStyle={[box, styles.photoEmpty]}
+        crop={{ box, view: photo.view }}
+        imageTestID={testID}
+        fallbackTestID={`${testID}-fallback`}
+      />
+    </View>
+  );
+}
+
+/** Position de la semaine de référence, rapportée une fois par semaine visée. */
+function useAnchor(anchorKey: string, onAnchor: ((y: number) => void) | undefined) {
+  const [y, setY] = useState<number | null>(null);
+  const reported = useRef<string | null>(null);
+  useEffect(() => {
+    if (y === null || onAnchor === undefined || reported.current === anchorKey) return;
+    reported.current = anchorKey;
+    onAnchor(y);
+  }, [y, anchorKey, onAnchor]);
+  return (event: LayoutChangeEvent) => setY(event.nativeEvent.layout.y);
+}
+
+// ——— Liste par semaine (PROG 20d) ———
+
+function WeekCard({ plan, week }: { readonly plan: DescriptivePlan; readonly week: DescriptiveWeek }) {
+  const rest = restLine(week);
+  return (
+    <View style={styles.weekCard} testID={`program-plan-week-card-${week.index}`}>
+      <View style={styles.weekHeader}>
+        <Text style={styles.weekTitle}>{weekTitle(plan, week)}</Text>
+        {week.current ? (
+          <View style={styles.thisWeek} testID={`program-plan-week-current-${week.index}`}>
+            <Text style={styles.thisWeekText}>{t.thisWeek}</Text>
+          </View>
+        ) : null}
+        <Text style={styles.weekDates} numberOfLines={1}>
+          {weekDates(week)}
+        </Text>
+      </View>
+      <View style={styles.weekRule} />
+      <View style={styles.weekRows}>
+        {week.rows.map((row) => (
+          <View key={row.key} style={styles.exerciseRow} testID={`program-plan-week-${week.index}-row-${row.key}`}>
+            <Photo photo={row.photo} size={40} testID={`program-plan-week-${week.index}-photo-${row.key}`} />
+            <View style={styles.exerciseText}>
+              <Text style={styles.exerciseName} numberOfLines={1}>
+                {row.name}
+              </Text>
+              <Text style={styles.exerciseSessions}>{sessionsLine(row.sessions)}</Text>
+            </View>
+            <Text style={row.changed ? styles.volumeChanged : styles.volume} testID={`program-plan-week-${week.index}-volume-${row.key}`}>
+              {volumeText(plan, row)}
+            </Text>
+          </View>
+        ))}
+        {week.rows.length === 0 && rest === null ? <Text style={styles.restLine}>{t.noSession}</Text> : null}
+        {rest === null ? null : (
+          <Text style={styles.restLine} testID={`program-plan-week-rest-${week.index}`}>
+            {rest}
+          </Text>
+        )}
+      </View>
+    </View>
+  );
+}
+
+export function DescriptiveList({ plan, phaseNames, anchorIndex, onAnchor }: DescriptiveViewProps) {
+  const anchorLayout = useAnchor(`LIST|${anchorIndex}`, onAnchor);
+  // Rien ne bouge si la semaine de référence est la première ; sinon, l'intertitre si elle ouvre sa phase, sa carte autrement.
+  const anchored = (isAnchor: boolean) => (isAnchor && anchorIndex > 0 ? anchorLayout : undefined);
+  const items: ReactNode[] = [];
+  plan.phases.forEach((phase, phaseIndex) => {
+    const firstIndex = phase.weeks[0]?.index ?? 0;
+    items.push(
+      <View key={`h${firstIndex}`} style={phaseIndex === 0 ? null : styles.phaseGap} onLayout={anchored(firstIndex === anchorIndex)}>
+        <PhaseHeading plan={plan} phase={phase} names={phaseNames} />
+      </View>,
+    );
+    phase.weeks.forEach((week, index) => {
+      items.push(
+        <View key={`w${week.index}`} style={index === 0 ? null : styles.weekGap} onLayout={anchored(week.index === anchorIndex && firstIndex !== anchorIndex)}>
+          <WeekCard plan={plan} week={week} />
+        </View>,
+      );
+    });
+  });
+  return (
+    <View style={styles.view} testID="program-plan-list">
+      {items}
+    </View>
+  );
+}
+
+// ——— Tableau par phase (PROG 20f) ———
+
+/** Colonnes : 38 jusqu'à ce que la colonne des exercices descende à 86, puis 34 ; au-delà, défilement horizontal. */
+export function tableGeometry(width: number, weeks: number): { readonly column: number; readonly name: number; readonly scroll: boolean } {
+  const room = width - 50 - 12 - 2;
+  if (room - weeks * 38 >= 86) return { column: 38, name: room - weeks * 38, scroll: false };
+  if (room - weeks * 34 >= 86) return { column: 34, name: room - weeks * 34, scroll: false };
+  return { column: 34, name: 86, scroll: true };
+}
+
+function PhaseTable({ plan, phase, width }: { readonly plan: DescriptivePlan; readonly phase: DescriptivePhase; readonly width: number }) {
+  const rows = phaseRows(phase);
+  const { column, name, scroll } = tableGeometry(width, phase.weeks.length);
+  const currentAt = phase.weeks.findIndex((week) => week.current);
+  const firstIndex = phase.weeks[0]?.index ?? 0;
+  const columnsWidth = phase.weeks.length * column;
+  const columns = (
+    <View style={{ width: columnsWidth }}>
+      {currentAt < 0 ? null : <View style={[styles.currentColumn, { left: currentAt * column + (column - Math.min(36, column + 2)) / 2, width: Math.min(36, column + 2) }]} testID={`program-plan-table-current-${phase.weeks[currentAt]!.index}`} />}
+      <View style={[styles.tableHeader, styles.cells]}>
+        {phase.weeks.map((week) => (
+          <View key={week.index} style={[styles.headerCell, { width: column }]}>
+            <Text style={week.current ? styles.headerWeekCurrent : styles.headerWeek}>{weekShortTitle(plan, week)}</Text>
+            <Text style={styles.headerDate}>{weekStartShort(week)}</Text>
+          </View>
+        ))}
+      </View>
+      <View style={styles.tableBody}>
+        {rows.map((row) => (
+          <View key={row.key} style={[styles.tableRow, styles.cells]}>
+            {phase.weeks.map((week) => {
+              const value = week.rows.find((candidate) => candidate.key === row.key);
+              return (
+                <Text key={week.index} style={[value === undefined ? styles.cellEmpty : value.changed ? styles.cellChanged : styles.cell, { width: column }]} testID={`program-plan-table-${week.index}-${row.key}`}>
+                  {value === undefined ? t.none : volumeNumber(plan, value)}
+                </Text>
+              );
+            })}
+          </View>
+        ))}
+      </View>
+      <View style={styles.tableFooter}>
+        <View style={[styles.footerRow, styles.cells]}>
+          {phase.weeks.map((week) => (
+            <Text key={week.index} style={[styles.footerCell, { width: column }]} testID={`program-plan-table-sessions-${week.index}`}>
+              {String(week.sessions)}
+            </Text>
+          ))}
+        </View>
+        <View style={[styles.footerRow, styles.cells]}>
+          {phase.weeks.map((week) => (
+            <Text key={week.index} style={[styles.footerCell, { width: column }]} testID={`program-plan-table-rest-${week.index}`}>
+              {restCount(week)}
+            </Text>
+          ))}
+        </View>
+      </View>
+    </View>
+  );
+  const visible = width - 12 - (50 + name + 2);
+  const initialX = currentAt < 0 ? 0 : Math.max(0, Math.min(columnsWidth - visible, currentAt * column - (visible - column)));
+  return (
+    <View style={styles.tableCard} testID={`program-plan-table-${firstIndex}`}>
+      <View style={[styles.namesColumn, { width: 50 + name + 2 }]}>
+        <View style={styles.tableHeader} />
+        <View style={styles.tableBody}>
+          {rows.map((row) => (
+            <View key={row.key} style={styles.tableRow}>
+              <Photo photo={row.photo} size={30} testID={`program-plan-table-photo-${firstIndex}-${row.key}`} />
+              <View style={[styles.tableName, { width: name }]}>
+                <Text style={styles.tableNameText} numberOfLines={1}>
+                  {row.name}
+                </Text>
+                <Text style={styles.tableUnit}>{volumeUnitLong(plan, row)}</Text>
+              </View>
+            </View>
+          ))}
+        </View>
+        <View style={styles.tableFooter}>
+          <View style={styles.footerRow}>
+            <Text style={styles.footerLabel}>{t.footerSessions}</Text>
+          </View>
+          <View style={styles.footerRow}>
+            <Text style={styles.footerLabel}>{t.footerRest}</Text>
+          </View>
+        </View>
+      </View>
+      {scroll ? (
+        <ScrollView horizontal showsHorizontalScrollIndicator={false} contentOffset={{ x: initialX, y: 0 }} style={styles.columnsScroll} testID={`program-plan-table-scroll-${firstIndex}`}>
+          {columns}
+        </ScrollView>
+      ) : (
+        columns
+      )}
+      <View style={[styles.tableRule, { top: 46 }]} pointerEvents="none" />
+      <View style={[styles.tableRule, { top: 46 + 8 + rows.length * 38 }]} pointerEvents="none" />
+    </View>
+  );
+}
+
+export function DescriptiveTable({ plan, width, phaseNames, anchorIndex, onAnchor }: DescriptiveViewProps) {
+  const anchorPhase = plan.phases.findIndex((phase) => phase.weeks.some((week) => week.index === anchorIndex));
+  const anchorLayout = useAnchor(`TABLE|${anchorPhase}`, onAnchor);
+  return (
+    <View style={styles.view} testID="program-plan-table">
+      {plan.phases.map((phase, index) => (
+        <View key={phase.weeks[0]?.index ?? index} style={index === 0 ? null : styles.phaseGap} onLayout={index === anchorPhase && anchorIndex > 0 ? anchorLayout : undefined}>
+          <PhaseHeading plan={plan} phase={phase} names={phaseNames} />
+          <PhaseTable plan={plan} phase={phase} width={width} />
+        </View>
+      ))}
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  // Figma : la vue commence 5 sous le contrôle de vue (343 → 348).
+  view: { marginTop: 5 },
+  // Intertitre : Inter Bold 16, interlettrage 0,64 ; carte 29 sous le haut de l'intertitre ; 16 entre une carte et l'intertitre suivant.
+  heading: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", height: 19, marginBottom: 10, gap: 8 },
+  headingName: { flexShrink: 1, fontFamily: "Inter_700Bold", fontWeight: "700", fontSize: 16, lineHeight: 19, letterSpacing: 0.64, color: colors.textPrimary },
+  headingLength: { fontFamily: "Inter_400Regular", fontSize: 13, color: GREY },
+  phaseGap: { marginTop: 16 },
+  weekGap: { marginTop: 10 },
+  photo: { borderRadius: 6, overflow: "hidden" },
+  photoEmpty: { backgroundColor: SEPARATOR },
+  // Liste (PROG 20d).
+  weekCard: { backgroundColor: colors.background, borderRadius: 12, overflow: "hidden" },
+  // « Semaine N » 12 sous le haut, repère à 11,5, dates à 13 (Figma).
+  weekHeader: { flexDirection: "row", alignItems: "flex-start", height: 38, paddingHorizontal: 14, paddingTop: 12 },
+  weekTitle: { fontFamily: "Inter_600SemiBold", fontWeight: "600", fontSize: 15, lineHeight: 18, color: colors.textPrimary },
+  thisWeek: { marginTop: -0.5, marginLeft: 9, height: 19, borderRadius: 8, backgroundColor: CURRENT, paddingHorizontal: 7, justifyContent: "center" },
+  thisWeekText: { fontFamily: "Inter_500Medium", fontWeight: "500", fontSize: 11, color: colors.primary },
+  weekDates: { flex: 1, marginTop: 1, textAlign: "right", fontFamily: "Inter_400Regular", fontSize: 13, lineHeight: 16, color: GREY, marginLeft: 8 },
+  weekRule: { height: 1, marginHorizontal: 14, backgroundColor: SEPARATOR },
+  weekRows: { paddingTop: 9, paddingBottom: 12, paddingHorizontal: 14, gap: 10 },
+  exerciseRow: { flexDirection: "row", alignItems: "center", height: 40 },
+  exerciseText: { flex: 1, marginLeft: 10, alignSelf: "flex-start", paddingTop: 2 },
+  exerciseName: { fontFamily: "Inter_400Regular", fontSize: 14, lineHeight: 17, color: colors.textPrimary },
+  exerciseSessions: { marginTop: 2, fontFamily: "Inter_400Regular", fontSize: 12, lineHeight: 15, color: GREY },
+  volume: { marginLeft: 8, fontFamily: "Inter_400Regular", fontSize: 13, color: GREY },
+  volumeChanged: { marginLeft: 8, fontFamily: "Inter_600SemiBold", fontWeight: "600", fontSize: 13, color: colors.primary },
+  restLine: { fontFamily: "Inter_400Regular", fontSize: 13, lineHeight: 16, color: LIGHT },
+  // Tableau (PROG 20f).
+  tableCard: { flexDirection: "row", backgroundColor: colors.background, borderRadius: 12, overflow: "hidden", paddingRight: 12 },
+  namesColumn: { paddingLeft: 12 },
+  columnsScroll: { flex: 1 },
+  cells: { flexDirection: "row" },
+  tableHeader: { height: 46 },
+  headerCell: { alignItems: "center", paddingTop: 10 },
+  headerWeek: { fontFamily: "Inter_600SemiBold", fontWeight: "600", fontSize: 13, lineHeight: 16, color: colors.textPrimary },
+  headerWeekCurrent: { fontFamily: "Inter_600SemiBold", fontWeight: "600", fontSize: 13, lineHeight: 16, color: colors.primary },
+  headerDate: { marginTop: 1, fontFamily: "Inter_400Regular", fontSize: 10, lineHeight: 12, color: GREY },
+  tableBody: { paddingTop: 8 },
+  tableRow: { flexDirection: "row", height: 38 },
+  tableName: { marginLeft: 8 },
+  tableNameText: { fontFamily: "Inter_400Regular", fontSize: 13, lineHeight: 16, color: colors.textPrimary },
+  tableUnit: { marginTop: 1, fontFamily: "Inter_400Regular", fontSize: 11, lineHeight: 13, color: GREY },
+  cell: { paddingTop: 7, textAlign: "center", fontFamily: "Inter_400Regular", fontSize: 13, lineHeight: 16, color: colors.textPrimary },
+  cellChanged: { paddingTop: 7, textAlign: "center", fontFamily: "Inter_600SemiBold", fontWeight: "600", fontSize: 13, lineHeight: 16, color: colors.primary },
+  cellEmpty: { paddingTop: 7, textAlign: "center", fontFamily: "Inter_400Regular", fontSize: 13, lineHeight: 16, color: GREY },
+  tableFooter: { paddingTop: 8, paddingBottom: 6 },
+  footerRow: { flexDirection: "row", height: 20, alignItems: "flex-start" },
+  footerLabel: { fontFamily: "Inter_400Regular", fontSize: 12, color: GREY },
+  footerCell: { textAlign: "center", fontFamily: "Inter_400Regular", fontSize: 12, color: GREY },
+  tableRule: { position: "absolute", left: 12, right: 12, height: 1, backgroundColor: SEPARATOR },
+  currentColumn: { position: "absolute", top: 6, bottom: 6, borderRadius: 8, backgroundColor: CURRENT },
+});
