@@ -6,7 +6,7 @@ import { GestureHandlerRootView } from "react-native-gesture-handler";
 import { addDays } from "@/domain/planning/Routine";
 import { computeProgramCalendar } from "@/domain/programs/programCalendar";
 import type { CalendarSetting, CalendarVersion, RestSetting } from "@/domain/programs/ProgramStructure";
-import { DAY_COLUMNS, monthLabels, phaseFrames, stripBoundaries, WeekScrollTracker } from "@/features/programs/dayStripLayout";
+import { DAY_COLUMNS, monthLabels, phaseFrames, stripBoundaries, visibleCenterTrack, WeekScrollTracker } from "@/features/programs/dayStripLayout";
 import { ProgramPlan } from "@/features/programs/ProgramPlan";
 import { buildProgramPlan, type ProgramPlanModel } from "@/features/programs/programPlanModel";
 
@@ -292,5 +292,30 @@ describe("phase en plusieurs cadres (recette du 13/12/2026)", () => {
     expect(screen.getAllByTestId("program-phases-sole")).toHaveLength(2);
     expect(errors.mock.calls.filter((call) => String(call[0]).includes("same key"))).toEqual([]);
     errors.mockRestore();
+  });
+});
+
+describe("nom d'une phase coupée par le bord (recette du 13/12/2026)", () => {
+  // Interpolation linéaire, comme Animated.interpolate.
+  const shiftAt = (track: { inputRange: number[]; outputRange: number[] }, s: number) => {
+    const { inputRange: i, outputRange: o } = track;
+    if (s <= i[0]!) return o[0]!;
+    for (let k = 1; k < i.length; k += 1) if (s <= i[k]!) return o[k - 1]! + ((o[k]! - o[k - 1]!) * (s - i[k - 1]!)) / (i[k]! - i[k - 1]!);
+    return o[o.length - 1]!;
+  };
+  it("centré sur la partie visible tant qu'il y tient ; puis collé au bord intérieur du cadre, sans jamais en sortir", () => {
+    // Cadre [300, 400] dans une vue de 354 ; texte de 40, marge 4.
+    const track = visibleCenterTrack(300, 100, 354, 40);
+    const textLeft = (s: number) => 350 + shiftAt(track, s) - 20;
+    expect(shiftAt(track, 100)).toBe(0); // entièrement visible
+    expect(textLeft(-4) + 20).toBeCloseTo((300 + 350) / 2); // coupé à droite, partie visible assez large : centré dessus
+    for (const s of [-50, -40, -30, -20, -10, 0, 50, 300, 320, 350]) {
+      expect(textLeft(s)).toBeGreaterThanOrEqual(304 - 1e-9);
+      expect(textLeft(s) + 40).toBeLessThanOrEqual(396 + 1e-9);
+    }
+    expect(textLeft(-54)).toBeCloseTo(304); // cadre presque sorti à droite : collé à son bord gauche
+    expect(textLeft(396)).toBeCloseTo(356); // presque sorti à gauche : collé à son bord droit
+    // Texte plus large que le cadre : centré, sans décalage.
+    expect(visibleCenterTrack(300, 30, 354, 40).outputRange.every((value) => value === 0)).toBe(true);
   });
 });

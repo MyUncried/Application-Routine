@@ -446,7 +446,8 @@ function DayPhaseFrames({
         const selected = item.id === phases.selectedId;
         const box = { left: frame.x + DS.phaseInset, width: Math.max(0, frame.width - 2 * DS.phaseInset) };
         // Nom et durée centrés sur la partie visible du cadre (phase coupée par le bord de la vue).
-        const shift = scrollX.interpolate({ ...visibleCenterTrack(box.left, box.width, view), extrapolate: "clamp" });
+        const textWidth = Math.max(estimateTextWidth(item.name, 12), estimateTextWidth(item.durationText, 11));
+        const shift = scrollX.interpolate({ ...visibleCenterTrack(box.left, box.width, view, textWidth), extrapolate: "clamp" });
         const text = (
           <Animated.View style={[styles.dayPhaseText, { transform: [{ translateX: shift }] }]}>
             <Text style={[styles.dayPhaseName, selected ? styles.dayPhaseNameSelected : null]} numberOfLines={1} testID={sole ? "program-phases-sole-name" : undefined}>

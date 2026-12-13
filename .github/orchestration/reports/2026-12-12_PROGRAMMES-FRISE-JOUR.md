@@ -190,6 +190,14 @@ Départ : `c231837d4`. Nœud Figma lu avant de coder (contexte de design et capt
 - Tests : `programPlanModel.test.ts` « nouvelle version sans changement de découpage » (échoue sans la correction, passe avec ; date d'effet qui change la durée de la période : repère conservé). Suites programmes, planification, domaine et i18n : 3 279 tests passés, 4 ignorés ; tsc et eslint sans erreur.
 - iPhone : faire défiler jusqu'à couper « Course » au bord droit (son nom reste dans son cadre) ; au début du programme, un seul repère « 13 ».
 
+### Recette — noms des phases au bord droit (13/12/2026)
+
+- Hermann : « Voici le mouvement à corriger lors du glisser droit, les objects ne disparaissent pas au bon moment à droite et chevauchent d'autres objets » (même vidéo, 00:44).
+- Constat image par image (bord droit, glisser vers la droite) : le nom et la durée d'une phase coupée par le bord droit (« Course ») restaient centrés sur sa partie visible, qui se rétrécit ; le texte glissait vers la gauche, sortait de son cadre et recouvrait le cadre voisin (« MarcheCours », « 1 semai2 semai »). La coupe ajoutée juste avant (`overflow`) supprimait le chevauchement, mais laissait un texte coupé au milieu.
+- Correction (`visibleCenterTrack`) : le texte est centré sur la partie visible tant qu'il y tient ; ensuite il reste collé au bord intérieur du cadre (gauche pour une phase qui sort à droite, droit pour une phase qui sort à gauche) et quitte la vue avec lui. Texte plus large que le cadre : centré, sans décalage (tronqué par « … »). Classe D.
+- Test : `dayStrip.frise-jour.test.tsx` « nom d'une phase coupée par le bord » (le texte ne sort jamais du cadre ; collé au bord quand la partie visible est trop étroite). Suites programmes, planification, domaine et i18n : 3 280 tests passés, 4 ignorés ; tsc et eslint sans erreur.
+- iPhone : glisser lentement vers la droite et regarder le bord droit : le nom d'une phase qui sort reste dans son cadre, collé à son bord gauche, et disparaît avec lui ; aucun texte sur le cadre voisin. Même chose au bord gauche dans l'autre sens.
+
 ### Commit final et état Git
 
 Commit de correction sur `programmes/frise-jour-20261212` (code, tests, spec, patch et ce rapport) ; hash et état Git communiqués dans le message de livraison. Pas de PR, pas de fusion.

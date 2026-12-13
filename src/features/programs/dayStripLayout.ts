@@ -161,12 +161,27 @@ function increasing(points: number[]): number[] {
 
 /**
  * Décalage, selon le défilement `s`, qui centre un texte sur la partie visible d'un cadre `[x, x + w]` dans une vue de largeur `view` :
- * le nom d'une phase coupée par le bord reste lisible, centré sur ce qui en est visible (comme une phase tronquée au bord).
+ * le nom d'une phase coupée par le bord reste lisible, centré sur ce qui en est visible (comme une phase tronquée au bord). Le texte
+ * (largeur `text`, marge `pad`) ne sort jamais de son cadre : quand la partie visible devient plus étroite que lui, il reste collé
+ * au bord intérieur du cadre et quitte la vue avec lui (recette du 13/12/2026 : « les objets ne disparaissent pas au bon moment à
+ * droite et chevauchent d'autres objets »). Texte plus large que le cadre : centré, sans décalage.
  */
-export function visibleCenterTrack(x: number, w: number, view: number): Track {
+export function visibleCenterTrack(x: number, w: number, view: number, text = 0, pad = 4): Track {
   const center = x + w / 2;
-  const at = (s: number) => (Math.max(x, s) + Math.min(x + w, s + view)) / 2 - center;
-  const inputRange = increasing([x - view, x + w - view, x, x + w]);
+  const low = x + pad + text / 2;
+  const high = x + w - pad - text / 2;
+  const visible = (s: number) => (Math.max(x, s) + Math.min(x + w, s + view)) / 2;
+  const at = (s: number) => (low > high ? 0 : Math.max(low, Math.min(high, visible(s))) - center);
+  const base = increasing([x - view, x + w - view, x, x + w]);
+  const points = [...base];
+  for (let index = 0; index + 1 < base.length; index += 1) {
+    const a = base[index]!;
+    const b = base[index + 1]!;
+    const va = visible(a);
+    const vb = visible(b);
+    for (const bound of [low, high]) if ((va - bound) * (vb - bound) < 0) points.push(a + ((bound - va) * (b - a)) / (vb - va));
+  }
+  const inputRange = increasing(points);
   return { inputRange, outputRange: inputRange.map(at) };
 }
 
