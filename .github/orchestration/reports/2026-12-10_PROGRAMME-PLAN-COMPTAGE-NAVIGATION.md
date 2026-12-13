@@ -153,3 +153,4 @@ Communiqués dans le compte rendu de livraison.
 - Docs : D-695 (carte : dates, pastille programme, répétition · zones, tri par date de début), D-696 (copie d'un programme) ; DSF Journal § 3 annoté.
 - Classe B. Aucun test applicable.
 - 13/12/2026, suite D-695 : alignement des lignes, trait d'avancement, date de début en 14, repère droit retiré, répétition en Regular ; composant icon/déplier (14710:28577) appliqué à deux cartes pour comparaison du chevron.
+- 13/12/2026 : écran PROG 7d « Dupliquer un programme » (14724:26587), inséré après PROG 7 (rangée décalée de 482) ; D-696 complété (date de début au plus tôt aujourd'hui, dates relatives au programme, écran).

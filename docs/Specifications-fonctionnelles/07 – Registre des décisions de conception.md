@@ -3892,6 +3892,9 @@ Demande de Hermann du 13/12/2026 : « ne permettre de ne renseigner que la date 
 - **Routines** : chaque routine rattachée est recréée comme une nouvelle routine, indépendante de l'originale : même séance ou mêmes séances, même rotation, même répétition, mêmes créneaux, dates décalées de l'écart entre les deux débuts ; mêmes paliers (matrice, franchissements), en repartant du premier palier. Les routines d'origine ne sont pas touchées, même actives.
 - **Non copié** : séances faites, journal, relevés de douleur, progression des paliers, retouches ponctuelles du calendrier (créneau déplacé ou supprimé, séance planifiée à la main), partage dans les espaces.
 - **Noms** : le programme copié prend le suffixe « (2) », modifiable dans la zone de contexte ; les routines gardent leur nom (D-695).
+- **Date de début** : aujourd'hui au plus tôt (une copie ne crée pas de créneaux déjà échus).
+- **Dates relatives** : une routine rattachée à un programme garde son départ et sa durée relativement au début du programme ; ses dates réelles en découlent. C'est ce qui permet la copie et ce qui déplace les routines quand la date de début du programme change.
+- **Écran** : modale « Dupliquer le programme » ouverte par l'action « Dupliquer » de la carte du catalogue : titre, bouton Annuler (croix) à gauche, bouton Valider (coche) à droite ; rappel du programme copié (nom, durée, nombre de routines) ; lignes Début (modifiable), Pendant et Fin (grisées, calculées), Thème de couleurs (modifiable) ; phrase d'explication. Figma : PROG 7d (14724:26587).
 
 Classe B.
 
