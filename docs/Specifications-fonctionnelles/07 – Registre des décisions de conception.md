@@ -3864,7 +3864,7 @@ Classe B, en conception ; aucun développement avant arrêt des thèmes.
 
 ### D-695 — Carte de routine : dates, programme, répétition
 
-Demande de Hermann du 13/12/2026 : « afficher le nom, le programme (et sans programme le cas échéant) et une troisième information », et sur la zone de gauche de la carte, les dates de début et fin » ; « le nom du programme dans une pastille de couleur du thème choisi ».
+Demande de Hermann du 13/12/2026 : « afficher le nom, le programme (et sans programme le cas échéant) et une troisième information […] et sur la zone de gauche de la carte, les dates de début et fin » ; « le nom du programme dans une pastille de couleur du thème choisi ».
 
 - **Colonne gauche**, deux lignes centrées verticalement : date de début (14 Semi Bold), puis « au » + date de fin (12 Regular gris) ; année seulement si elle diffère de l'année en cours ; « sans fin » si la routine n'a pas de date de fin.
 - **Ligne 1** : chevron, nom de la routine, repère Ⓟ si la routine est un parcours (au moins deux séances).
@@ -3894,7 +3894,7 @@ Demande de Hermann du 13/12/2026 : « ne permettre de ne renseigner que la date 
 - **Noms** : le nom du programme copié se saisit dans la modale, prérempli avec le nom d'origine suivi de « (2) » ; les routines gardent leur nom (D-695).
 - **Date de début** : aujourd'hui au plus tôt (une copie ne crée pas de créneaux déjà échus).
 - **Dates relatives** : une routine rattachée à un programme garde son départ et sa durée relativement au début du programme ; ses dates réelles en découlent. C'est ce qui permet la copie et ce qui déplace les routines quand la date de début du programme change.
-- **Écran** : feuille modale « Dupliquer le programme », flottante, de la hauteur de son contenu, arrondie aux quatre coins avec un léger espace sur les côtés (même en-tête que les autres feuilles : croix dans le halo blanc à gauche, titre, coche bleue à droite), ouverte par l'action « Dupliquer » de la carte du catalogue ; une section regroupée contenant lignes Nom (modifiable, prérempli avec le nom d'origine suivi de « (2) »), Début (modifiable), Pendant et Fin (grisées, calculées), Thème de couleurs (modifiable) ; phrase d'explication. Figma : PROG 7d (14724:26587).
+- **Écran** : feuille modale « Dupliquer le programme », flottante, de la hauteur de son contenu, arrondie aux quatre coins avec un léger espace sur les côtés (même en-tête que les autres feuilles : croix dans le halo blanc à gauche, titre, coche bleue à droite), ouverte par l'action « Dupliquer » de la carte du catalogue ; une section regroupée contenant lignes Nom (modifiable, prérempli avec le nom d'origine suivi de « (2) »), Début (modifiable), Pendant et Fin (grisées, calculées), Thème de couleurs (modifiable) ; phrase d'explication sous la section. Figma : PROG 7d (14724:26587).
 
 Classe B.
 
