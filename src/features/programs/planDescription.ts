@@ -26,6 +26,7 @@ export type SessionVolumeResolver = (mark: Pick<PlanMark, "routineId" | "session
 
 export type WeekRow = {
   readonly key: string;
+  readonly movementId: string | null;
   readonly name: string;
   readonly photo: ExercisePhoto | null;
   readonly unit: VolumeUnit;
@@ -91,14 +92,14 @@ export function buildDescriptivePlan(model: ProgramPlanModel, resolve: SessionVo
   const largest = new Map<string, { unit: DistanceUnit; amount: number }>();
   let previous: ReadonlyMap<string, WeekRow> = new Map();
   ranges.forEach((range, index) => {
-    const rows = new Map<string, { name: string; photo: ExercisePhoto | null; unit: VolumeUnit; amount: number; partial: boolean; sessions: number }>();
+    const rows = new Map<string, { movementId: string | null; name: string; photo: ExercisePhoto | null; unit: VolumeUnit; amount: number; partial: boolean; sessions: number }>();
     let sessions = 0;
     for (const mark of marks) {
       if (mark.day < range.first || mark.day > range.last) continue;
       sessions += 1;
       for (const volume of resolve(mark)) {
         const row = rows.get(volume.key);
-        if (row === undefined) rows.set(volume.key, { name: volume.name, photo: volume.photo, unit: volume.unit, amount: volume.amount, partial: volume.partial, sessions: 1 });
+        if (row === undefined) rows.set(volume.key, { movementId: volume.movementId, name: volume.name, photo: volume.photo, unit: volume.unit, amount: volume.amount, partial: volume.partial, sessions: 1 });
         else {
           row.amount += volume.amount;
           row.partial = row.partial || volume.partial;
@@ -236,8 +237,8 @@ export function volumeText(plan: DescriptivePlan, row: Pick<WeekRow, "key" | "un
 }
 
 /** Lignes du tableau d'une phase : exercices dans l'ordre de première apparition. */
-export function phaseRows(phase: DescriptivePhase): readonly Pick<WeekRow, "key" | "name" | "photo" | "unit">[] {
-  const seen = new Map<string, Pick<WeekRow, "key" | "name" | "photo" | "unit">>();
+export function phaseRows(phase: DescriptivePhase): readonly Pick<WeekRow, "key" | "movementId" | "name" | "photo" | "unit">[] {
+  const seen = new Map<string, Pick<WeekRow, "key" | "movementId" | "name" | "photo" | "unit">>();
   for (const week of phase.weeks) for (const row of week.rows) if (!seen.has(row.key)) seen.set(row.key, row);
   return [...seen.values()];
 }

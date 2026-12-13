@@ -23,6 +23,8 @@ export type ExercisePhoto = { readonly uri: string; readonly isVideo: boolean; r
 export type ExerciseVolume = {
   /** Mouvement et unité : identité de la ligne. */
   readonly key: string;
+  /** Mouvement de l'exercice (fiche ouverte au toucher de la photo, Hermann, 13/12/2026) ; null pour une occurrence sans Mouvement. */
+  readonly movementId: string | null;
   readonly name: string;
   readonly photo: ExercisePhoto | null;
   readonly unit: VolumeUnit;
@@ -49,7 +51,7 @@ function sumRows(rows: readonly SeriesRow[]): { readonly amount: number; readonl
   return { amount, partial };
 }
 
-type Accumulator = Map<string, { name: string; photo: ExercisePhoto | null; unit: VolumeUnit; amount: number; partial: boolean; distanceUnit?: string }>;
+type Accumulator = Map<string, { movementId: string | null; name: string; photo: ExercisePhoto | null; unit: VolumeUnit; amount: number; partial: boolean; distanceUnit?: string }>;
 
 function add(acc: Accumulator, exercise: Activity, rows: readonly SeriesRow[], multiplier: number, uncertain: boolean): void {
   if (exercise.type === "RECOVERY") return;
@@ -67,6 +69,7 @@ function add(acc: Accumulator, exercise: Activity, rows: readonly SeriesRow[], m
   const first = exercise.media?.[0];
   const source = firstMediaPreviewSource(exercise.media);
   acc.set(key, {
+    movementId: exercise.sourceMovementId ?? null,
     name: exercise.name,
     photo: first !== undefined && source !== null ? { uri: source.uri, isVideo: source.isVideo, view: first.asset.view ?? null } : null,
     unit,

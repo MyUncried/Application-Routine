@@ -266,6 +266,10 @@ export const programs = {
     noLevels: "Aucun",
     // D-692 (13/12/2026, essai) : liste par semaine (PROG 20d) et tableau par phase (PROG 20f).
     descriptive: {
+      /** Titre de la ligne du contrôle de vue (Hermann, 13/12/2026). [La période du programme — remplacé.] */
+      titleList: "Semaines planifiées",
+      titleTable: "Progression hebdo",
+      openMovement: "Fiche du mouvement {name}",
       week: "Semaine {n}",
       period: "Période {n}",
       weekShort: "S{n}",

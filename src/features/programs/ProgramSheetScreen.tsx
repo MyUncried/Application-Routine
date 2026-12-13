@@ -220,6 +220,8 @@ export function ProgramSheetScreen({ params }: { readonly params: Params }) {
   // Liste et tableau (D-692) : position du plan dans la page, et position visée en attente de cette mesure.
   const planY = useRef<number | null>(null);
   const pendingPlanAnchor = useRef<{ readonly y: number; readonly top: number } | null>(null);
+  // Vue changée au contrôle (Hermann, 13/12/2026) : la position verticale de la page ne bouge plus ; seule l'ouverture de l'écran positionne.
+  const planViewChanged = useRef(false);
   // D-565 (recette du 23/11/2026, constat f) : verrou posé tout de suite sur la vue native (comme l'Agenda) ; sinon la liste prenait
   // le geste et l'annulait — la routine revenait à sa position précédente (« rebond »).
   const lockList = useCallback((locked: boolean) => {
@@ -955,6 +957,8 @@ export function ProgramSheetScreen({ params }: { readonly params: Params }) {
     const anchor = effectiveWindow.view === "MONTH" && selectedDay !== null ? selectedDay : effectiveWindow.first;
     setPlanWindow(windowFor(view, planModel.start, planModel.end, anchor));
     setStoredPlanView(view);
+    planViewChanged.current = true;
+    pendingPlanAnchor.current = null;
     // Vue calendrier : pas de cadres des phases (recette du 12/12/2026), donc plus de phase choisie ni de sa carte.
     if (view === "MONTH") setSelectedPhaseId(null);
     if (storedId !== null) programs.setPlanView(storedId, view).catch((error: unknown) => console.error("La vue du plan n'a pas pu être mémorisée.", error));
@@ -971,8 +975,10 @@ export function ProgramSheetScreen({ params }: { readonly params: Params }) {
     planModel !== null && effectiveWindow !== null && isDescriptiveView(effectiveWindow.view)
       ? buildDescriptivePlan(planModel, (mark) => (mark.sessionId === null ? [] : (projections.get(mark.sessionId)?.exerciseVolumes ?? [])), current.periodDays)
       : undefined;
-  // Positionnement de la liste et du tableau sur la semaine de référence (D-692) : la page défile jusqu'à elle, sous la zone de contexte.
+  // Positionnement de la liste et du tableau sur la semaine de référence (D-692) : à l'ouverture de l'écran seulement, la page défile
+  // jusqu'à elle, sous la zone de contexte. Changement de vue au contrôle : aucune modification de la position verticale (Hermann, 13/12/2026).
   const scrollToPlan = (y: number, top: number) => {
+    if (planViewChanged.current) return;
     if (planY.current === null) {
       pendingPlanAnchor.current = { y, top };
       return;
@@ -1181,6 +1187,7 @@ export function ProgramSheetScreen({ params }: { readonly params: Params }) {
             <ProgramPlan
               descriptive={descriptivePlan}
               onAnchor={(y) => scrollToPlan(y, topHeight)}
+              onOpenMovement={(movementId) => router.push({ pathname: "/movement-sheet", params: { movementId } })}
               phases={phasesBlock}
               dayPhases={{ items: phaseItems, selectedId: selectedPhase?.id ?? null, onSelect: selectPhase, onAddFirst: addPhaseAction, addAvailable: addResult.status === "OK" }}
               phaseNotices={phaseNotices}

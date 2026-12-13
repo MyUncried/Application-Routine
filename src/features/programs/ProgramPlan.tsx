@@ -204,6 +204,8 @@ export type ProgramPlanProps = {
   readonly descriptive?: DescriptivePlan;
   /** Liste et tableau : position verticale, dans le plan, de la semaine sur laquelle la vue se positionne (sauf la première). */
   readonly onAnchor?: (y: number) => void;
+  /** Liste et tableau : photo d'un exercice touchée, fiche de son Mouvement (Hermann, 13/12/2026). */
+  readonly onOpenMovement?: (movementId: string) => void;
 };
 
 export function ProgramPlan(props: ProgramPlanProps) {
@@ -236,7 +238,8 @@ export function ProgramPlan(props: ProgramPlanProps) {
       else if (event.translationX >= SWIPE_DISTANCE) onShift(-1);
     })
     .withTestId("program-plan-swipe");
-  // Liste et tableau (D-692, PROG 20d et 20f) : tout le programme, sans flèches ; le titre est la période du programme.
+  // Liste et tableau (D-692, PROG 20d et 20f) : tout le programme, sans flèches. Titre (Hermann, 13/12/2026) : « Semaines planifiées »
+  // pour la liste, « Progression hebdo » pour le tableau. [La période du programme — remplacé.]
   const descriptive = isDescriptiveView(window.view) && props.descriptive !== undefined ? props.descriptive : null;
   // Position de la vue dans le plan et position de la semaine visée : connues dans un ordre quelconque (événements de mise en page).
   const descriptiveY = useRef<number | null>(null);
@@ -258,7 +261,7 @@ export function ProgramPlan(props: ProgramPlanProps) {
     <View testID="program-plan-board">
       <View style={styles.titleRow}>
         <Text style={styles.title} numberOfLines={1} testID="program-plan-title">
-          {isDescriptiveView(window.view) ? `${shortDate(model.start)} – ${shortDate(model.end)}` : planTitle(shown, model.end, model.today)}
+          {window.view === "LIST" ? t.descriptive.titleList : window.view === "TABLE" ? t.descriptive.titleTable : planTitle(shown, model.end, model.today)}
         </Text>
         {isDescriptiveView(window.view) ? null : (
           <View style={styles.arrows}>
@@ -271,9 +274,9 @@ export function ProgramPlan(props: ProgramPlanProps) {
       {descriptive !== null ? (
         <View onLayout={onDescriptiveLayout} collapsable={false}>
           {window.view === "LIST" ? (
-            <DescriptiveList plan={descriptive} width={width} phaseNames={props.phaseNames} anchorIndex={weekIndexOf(descriptive, window.first)} onAnchor={onAnchor === undefined ? undefined : reportAnchor} />
+            <DescriptiveList plan={descriptive} width={width} phaseNames={props.phaseNames} anchorIndex={weekIndexOf(descriptive, window.first)} onAnchor={onAnchor === undefined ? undefined : reportAnchor} onOpenMovement={props.onOpenMovement} />
           ) : (
-            <DescriptiveTable plan={descriptive} width={width} phaseNames={props.phaseNames} anchorIndex={weekIndexOf(descriptive, window.first)} onAnchor={onAnchor === undefined ? undefined : reportAnchor} />
+            <DescriptiveTable plan={descriptive} width={width} phaseNames={props.phaseNames} anchorIndex={weekIndexOf(descriptive, window.first)} onAnchor={onAnchor === undefined ? undefined : reportAnchor} onOpenMovement={props.onOpenMovement} />
           )}
         </View>
       ) : null}

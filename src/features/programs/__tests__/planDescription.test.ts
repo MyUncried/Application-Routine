@@ -32,6 +32,7 @@ const TODAY = "2026-11-20";
 
 const volume = (movement: string, unit: ExerciseVolume["unit"], amount: number, partial = false): ExerciseVolume => ({
   key: `${movement}|${unit}`,
+  movementId: movement,
   name: movement,
   photo: null,
   unit,

@@ -121,6 +121,9 @@ export const programs: Widen<typeof frPrograms> = {
     levels: "Levels",
     noLevels: "None",
     descriptive: {
+      titleList: "Planned weeks",
+      titleTable: "Weekly progression",
+      openMovement: "Movement sheet {name}",
       week: "Week {n}",
       period: "Period {n}",
       weekShort: "W{n}",

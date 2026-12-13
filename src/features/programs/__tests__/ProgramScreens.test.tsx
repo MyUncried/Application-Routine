@@ -1400,14 +1400,15 @@ describe("D-692 — vues descriptives du plan : liste par semaine et tableau par
     expect(screen.queryByTestId("program-plan-view-WEEK")).toBeNull();
   });
 
-  it("liste : tout le programme, titre = période du programme, sans flèches ; une carte par semaine, intertitre de phase ; choix mémorisé", async () => {
+  it("liste : tout le programme, titre « Semaines planifiées », sans flèches ; une carte par semaine, intertitre de phase ; tableau : « Progression hebdo » ; choix mémorisé", async () => {
     const program = await createProgram({ startDate: "2030-09-15", endDate: "2030-12-14" });
     const created = await planning.createRoutine({ ...routineDraft({ startDate: "2030-09-16", repetition: { unit: "WEEK", every: 1, weekdays: [1, 4], end: { kind: "UNTIL", date: "2030-12-14" } } }), programId: program.id });
     if (created.status !== "SAVED") throw new Error(created.status);
     const first = render(withService(<ProgramSheetScreen params={{ programId: program.id }} />));
     await flush();
     await runFocus();
-    expect(title()).toBe("15 sept. – 14 déc.");
+    // Hermann, 13/12/2026 : titres à la place des dates. [Période du programme — remplacé.]
+    expect(title()).toBe("Semaines planifiées");
     expect(screen.queryByTestId("program-plan-previous")).toBeNull();
     expect(screen.queryByTestId("program-plan-next")).toBeNull();
     expect(screen.getByTestId("program-plan-week-card-0")).toBeTruthy();
@@ -1423,6 +1424,7 @@ describe("D-692 — vues descriptives du plan : liste par semaine et tableau par
     fireEvent.press(view("TABLE"));
     await flush();
     expect(screen.getByTestId("program-plan-table")).toBeTruthy();
+    expect(title()).toBe("Progression hebdo");
     expect(await programs.planView(program.id)).toBe("TABLE");
     // 13 semaines dans une phase : défilement horizontal, colonne des exercices fixe.
     expect(screen.getByTestId("program-plan-table-scroll-0").props.horizontal).toBe(true);
@@ -1453,6 +1455,20 @@ describe("D-692 — vues descriptives du plan : liste par semaine et tableau par
     // 400 (plan) + 44 (vue) + 250 (carte) − hauteur de la zone de contexte − 8.
     expect(y).toBeLessThan(400 + 44 + 250);
     expect(y).toBeGreaterThan(0);
+    // Hermann, 13/12/2026 : liste ou tableau choisi au contrôle — la position verticale de la page ne change pas.
+    scrollTo.mockClear();
+    for (const option of ["TABLE", "DAY", "LIST"] as const) {
+      fireEvent.press(view(option));
+      await flush();
+      if (option !== "DAY") {
+        const board = option === "TABLE" ? "program-plan-table" : "program-plan-list";
+        fireEvent(screen.getByTestId(board), "layout", { nativeEvent: { layout: { x: 0, y: 44, width: 354, height: 800 } } });
+        const anchor = option === "TABLE" ? "program-plan-table-0" : "program-plan-week-card-1";
+        fireEvent(screen.getByTestId(anchor), "layout", { nativeEvent: { layout: { x: 0, y: 250, width: 354, height: 200 } } });
+        await flush();
+      }
+    }
+    expect(scrollTo).not.toHaveBeenCalled();
     scrollTo.mockRestore();
   });
 });

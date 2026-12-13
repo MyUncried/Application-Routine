@@ -97,8 +97,20 @@ Tableau (PROG 20f) :
 10. **Mise en évidence** : volume en bleu gras si la semaine précédente (période précédente, même à travers une transition de phase) contient le même exercice dans la même unité avec un autre volume. Un exercice nouveau n'est pas mis en évidence (Figma : « Squats 90 rép. » en semaine 5).
 11. **Repos** : liste, dernière ligne « Repos · mar. 13 et mer. 14 » (au-delà de deux jours consécutifs : « du lun. 12 au dim. 18 ») ; tableau, « 2 j » ou « – ».
 12. **Phases** : intertitre = nom de la phase en majuscules (phase sans nom : nom du programme, D-691) ; durée = nombre de semaines de la phase dans la vue.
-13. **Positionnement** : à l'ouverture et au changement de vue, la page défile jusqu'à la semaine qui contient le jour de référence (aujourd'hui si le programme est en cours, sinon le premier jour visible de la vue précédente, D-672) ; rien ne bouge si c'est la première semaine. La zone de contexte reste fixe en haut.
+13. **Positionnement** : [Remplacé le 13/12/2026 par la recette n° 1 (R1-3) : **Positionnement** : à l'ouverture et au changement de vue, la page défile jusqu'à la semaine qui contient le jour de référence (aujourd'hui si le programme est en cours, sinon le premier jour visible de la vue précédente, D-672) ; rien ne bouge si c'est la première semaine. La zone de contexte reste fixe en haut.] À l'ouverture de l'écran seulement ; un changement de vue au contrôle ne modifie pas la position verticale de la page.
 14. **Tableau** : au-delà de la largeur, défilement horizontal natif (`ScrollView`) des colonnes de semaines, colonne des exercices fixe.
+
+## Recette n° 1 du 13/12/2026 (demande de Hermann, recopiée)
+
+> Remplacer les dates sous la ligne suivi par :
+>  - vue liste : "exercices par semaines"Semaines planifiées"
+>  - vue tableau : "Progression hebdo"
+> Appuyer sur la photo ouvre la fiche de mouvement en modale iOS
+> - quand on appuie sur le bouton de la vue liste ou de la vue tableau du contrôle segmenté, l'écran doit systématiquement s'ouvrir sans modification de la position verticale des éléments telles qu'elle est au moment où on appuie sur les boutons d'option
+
+- **R1-1 Titre** : la « ligne suivi » est la ligne « Suivi de la douleur » ; les dates en dessous sont le titre du plan, à gauche du contrôle de vue. Liste : « Semaines planifiées » ; tableau : « Progression hebdo ». Le libellé de la liste a été écrit en deux versions, « exercices par semaines » puis « Semaines planifiées » ; le dernier est retenu (à confirmer). Anglais : « Planned weeks », « Weekly progression ».
+- **R1-2 Photo** : toucher la photo d'un exercice, dans la liste ou dans le tableau, ouvre la fiche du Mouvement existante (route `/movement-sheet`, feuille iOS `formSheet`, consultation seule, la même que depuis la sélection des mouvements ou les Formats). Choix technique : une occurrence sans Mouvement (`sourceMovementId` absent) n'a pas de fiche ; sa photo n'est pas un bouton. Mouvement porté par `ExerciseVolume.movementId` et `WeekRow.movementId`.
+- **R1-3 Position** : le défilement vers la semaine en cours ne se fait qu'à l'ouverture de l'écran. Dès que la vue est changée au contrôle (vers n'importe quelle vue), la page ne défile plus. Le contenu au-dessus du plan ne bouge donc pas. Seule exception : quand la nouvelle vue est plus courte et que la page ne peut plus défiler aussi bas, iOS remonte le bas de la page.
 
 ## À CLARIFIER
 
@@ -115,4 +127,15 @@ Contrôle fait le 13/12/2026 sur le diff réel de la livraison.
 | Migration 056 (`plan_view_trial`), ancienne vue « semaine » relue comme « aucune vue », `exerciseVolumes` dans la projection | D | — | Aucun. |
 | Tests : sélection d'une phase vérifiée sur le fond bleu clair de la frise au jour (le liseré de 1,5 était celui de la frise à la semaine) | A | Recette du 12/12/2026 (fond #E8EAFF) | Aucun. |
 
-Correction préparée mais non appliquée : aucune.
+Correction préparée mais non appliquée : aucune (livraison initiale).
+
+Recette n° 1 (13/12/2026) :
+
+| Comportement touché | Classe | Source | Documents |
+|---|---|---|---|
+| Titre « Semaines planifiées » ou « Progression hebdo » à la place de la période | B | Demande de Hermann ci-dessus | Registre D-692 et contrat CE-PROG-02-C : formulations annotées (remplacées, texte d'origine conservé). |
+| Photo d'un exercice : fiche du Mouvement en modale iOS | B | Idem | Registre D-692 (puce ajoutée), contrat CE-PROG-02-C. |
+| Position verticale inchangée au changement de vue | B | Idem | Registre D-692 (précision annotée), contrat CE-PROG-02-C. |
+| `movementId` dans les volumes | D | — | Aucun. |
+
+Source normative absente de la branche (D-692 n'existe que sur `docs/programmes-paliers-reconciliation-20261210`, non fusionnée) : patch `doc-d692-precisions-20261213.patch` dans ce dossier, vérifié par `git apply --cached --check` sur un index temporaire construit depuis `origin/docs/programmes-paliers-reconciliation-20261210` (`8cd563379`). **Préparé, non appliqué.**

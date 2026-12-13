@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
-import { ScrollView, StyleSheet, Text, View, type LayoutChangeEvent } from "react-native";
+import { Pressable, ScrollView, StyleSheet, Text, View, type LayoutChangeEvent } from "react-native";
 
 import { MediaPreview, useMediaUriResolver } from "@/features/activities/MediaPreview";
 import type { ExercisePhoto } from "@/features/sessions/sessionExerciseVolumes";
@@ -46,7 +46,11 @@ export type DescriptiveViewProps = {
   readonly anchorIndex: number;
   /** Position verticale de la semaine de référence dans la vue, une fois connue. */
   readonly onAnchor?: (y: number) => void;
+  /** Toucher la photo d'un exercice : fiche de son Mouvement en modale iOS (Hermann, 13/12/2026). */
+  readonly onOpenMovement?: (movementId: string) => void;
 };
+
+type OpenMovement = DescriptiveViewProps["onOpenMovement"];
 
 function phaseTitle(names: ReadonlyMap<string, string>, phase: DescriptivePhase): string {
   return (phase.phaseId === null ? "" : (names.get(phase.phaseId) ?? "")).toLocaleUpperCase("fr-FR");
@@ -63,7 +67,33 @@ function PhaseHeading({ plan, phase, names }: { readonly plan: DescriptivePlan; 
   );
 }
 
-function Photo({ photo, size, testID }: { readonly photo: ExercisePhoto | null; readonly size: number; readonly testID: string }) {
+type PhotoProps = {
+  readonly photo: ExercisePhoto | null;
+  readonly size: number;
+  readonly testID: string;
+  readonly name: string;
+  readonly movementId: string | null;
+  readonly onOpenMovement: OpenMovement;
+};
+
+/** Photo de l'exercice ; touchée, elle ouvre la fiche du Mouvement (Hermann, 13/12/2026). */
+function Photo({ movementId, onOpenMovement, name, ...props }: PhotoProps) {
+  const image = <PhotoImage {...props} />;
+  if (movementId === null || onOpenMovement === undefined) return image;
+  return (
+    <Pressable
+      onPress={() => onOpenMovement(movementId)}
+      accessibilityRole="button"
+      accessibilityLabel={t.openMovement.replace("{name}", name)}
+      hitSlop={4}
+      testID={`${props.testID}-open`}
+    >
+      {image}
+    </Pressable>
+  );
+}
+
+function PhotoImage({ photo, size, testID }: Pick<PhotoProps, "photo" | "size" | "testID">) {
   const resolveUri = useMediaUriResolver();
   const box = { width: size, height: size };
   if (photo === null) return <View style={[box, styles.photo, styles.photoEmpty]} testID={`${testID}-empty`} />;
@@ -96,7 +126,7 @@ function useAnchor(anchorKey: string, onAnchor: ((y: number) => void) | undefine
 
 // ——— Liste par semaine (PROG 20d) ———
 
-function WeekCard({ plan, week }: { readonly plan: DescriptivePlan; readonly week: DescriptiveWeek }) {
+function WeekCard({ plan, week, onOpenMovement }: { readonly plan: DescriptivePlan; readonly week: DescriptiveWeek; readonly onOpenMovement: OpenMovement }) {
   const rest = restLine(week);
   return (
     <View style={styles.weekCard} testID={`program-plan-week-card-${week.index}`}>
@@ -115,7 +145,7 @@ function WeekCard({ plan, week }: { readonly plan: DescriptivePlan; readonly wee
       <View style={styles.weekRows}>
         {week.rows.map((row) => (
           <View key={row.key} style={styles.exerciseRow} testID={`program-plan-week-${week.index}-row-${row.key}`}>
-            <Photo photo={row.photo} size={40} testID={`program-plan-week-${week.index}-photo-${row.key}`} />
+            <Photo photo={row.photo} size={40} testID={`program-plan-week-${week.index}-photo-${row.key}`} name={row.name} movementId={row.movementId} onOpenMovement={onOpenMovement} />
             <View style={styles.exerciseText}>
               <Text style={styles.exerciseName} numberOfLines={1}>
                 {row.name}
@@ -138,7 +168,7 @@ function WeekCard({ plan, week }: { readonly plan: DescriptivePlan; readonly wee
   );
 }
 
-export function DescriptiveList({ plan, phaseNames, anchorIndex, onAnchor }: DescriptiveViewProps) {
+export function DescriptiveList({ plan, phaseNames, anchorIndex, onAnchor, onOpenMovement }: DescriptiveViewProps) {
   const anchorLayout = useAnchor(`LIST|${anchorIndex}`, onAnchor);
   // Rien ne bouge si la semaine de référence est la première ; sinon, l'intertitre si elle ouvre sa phase, sa carte autrement.
   const anchored = (isAnchor: boolean) => (isAnchor && anchorIndex > 0 ? anchorLayout : undefined);
@@ -153,7 +183,7 @@ export function DescriptiveList({ plan, phaseNames, anchorIndex, onAnchor }: Des
     phase.weeks.forEach((week, index) => {
       items.push(
         <View key={`w${week.index}`} style={index === 0 ? null : styles.weekGap} onLayout={anchored(week.index === anchorIndex && firstIndex !== anchorIndex)}>
-          <WeekCard plan={plan} week={week} />
+          <WeekCard plan={plan} week={week} onOpenMovement={onOpenMovement} />
         </View>,
       );
     });
@@ -175,7 +205,7 @@ export function tableGeometry(width: number, weeks: number): { readonly column: 
   return { column: 34, name: 86, scroll: true };
 }
 
-function PhaseTable({ plan, phase, width }: { readonly plan: DescriptivePlan; readonly phase: DescriptivePhase; readonly width: number }) {
+function PhaseTable({ plan, phase, width, onOpenMovement }: { readonly plan: DescriptivePlan; readonly phase: DescriptivePhase; readonly width: number; readonly onOpenMovement: OpenMovement }) {
   const rows = phaseRows(phase);
   const { column, name, scroll } = tableGeometry(width, phase.weeks.length);
   const currentAt = phase.weeks.findIndex((week) => week.current);
@@ -233,7 +263,7 @@ function PhaseTable({ plan, phase, width }: { readonly plan: DescriptivePlan; re
         <View style={styles.tableBody}>
           {rows.map((row) => (
             <View key={row.key} style={styles.tableRow}>
-              <Photo photo={row.photo} size={30} testID={`program-plan-table-photo-${firstIndex}-${row.key}`} />
+              <Photo photo={row.photo} size={30} testID={`program-plan-table-photo-${firstIndex}-${row.key}`} name={row.name} movementId={row.movementId} onOpenMovement={onOpenMovement} />
               <View style={[styles.tableName, { width: name }]}>
                 <Text style={styles.tableNameText} numberOfLines={1}>
                   {row.name}
@@ -265,7 +295,7 @@ function PhaseTable({ plan, phase, width }: { readonly plan: DescriptivePlan; re
   );
 }
 
-export function DescriptiveTable({ plan, width, phaseNames, anchorIndex, onAnchor }: DescriptiveViewProps) {
+export function DescriptiveTable({ plan, width, phaseNames, anchorIndex, onAnchor, onOpenMovement }: DescriptiveViewProps) {
   const anchorPhase = plan.phases.findIndex((phase) => phase.weeks.some((week) => week.index === anchorIndex));
   const anchorLayout = useAnchor(`TABLE|${anchorPhase}`, onAnchor);
   return (
@@ -273,7 +303,7 @@ export function DescriptiveTable({ plan, width, phaseNames, anchorIndex, onAncho
       {plan.phases.map((phase, index) => (
         <View key={phase.weeks[0]?.index ?? index} style={index === 0 ? null : styles.phaseGap} onLayout={index === anchorPhase && anchorIndex > 0 ? anchorLayout : undefined}>
           <PhaseHeading plan={plan} phase={phase} names={phaseNames} />
-          <PhaseTable plan={plan} phase={phase} width={width} />
+          <PhaseTable plan={plan} phase={phase} width={width} onOpenMovement={onOpenMovement} />
         </View>
       ))}
     </View>

@@ -40,6 +40,9 @@ describe("volumes d'une séance (D-692)", () => {
       ["squat|REPETITIONS", 50, false],
       ["fente|REPETITIONS", 10, false],
     ]);
+    // Mouvement gardé pour ouvrir sa fiche (Hermann, 13/12/2026) ; occurrence sans Mouvement : aucune fiche.
+    expect(volumes[0]?.movementId).toBe("squat");
+    expect(sessionExerciseVolumes({ elements: [single(exercise("libre", "REPETITIONS", [5], { sourceMovementId: undefined } as Partial<Activity>))] })[0]?.movementId).toBeNull();
   });
 
   it("Circuit en Tours : × compte ; Circuit de Séries : série i au passage i ; Cycle : × compte", () => {
