@@ -10,9 +10,10 @@ import { ProgramPlan } from "@/features/programs/ProgramPlan";
 import {
   buildProgramPlan,
   monthDotsFit,
-  monthDotsLeft,
-  monthNamePlacement,
+  monthNameRow,
   monthPhaseNameDays,
+  phaseNameWidth,
+  splitPhaseName,
   type PlanMark,
   type ProgramPlanModel,
 } from "@/features/programs/programPlanModel";
@@ -27,9 +28,9 @@ const START = "2026-09-15";
 const W = 354;
 const CELL = W / 7;
 
-const setting = (phases: CalendarSetting["phases"]): CalendarSetting => ({
+const setting = (phases: CalendarSetting["phases"], periodDays = 7): CalendarSetting => ({
   periodMode: "ROLLING",
-  periodDays: 7,
+  periodDays,
   prescribedDays: 42,
   rest: null,
   restMode: "INTEGRATED",
@@ -42,8 +43,8 @@ const THREE = [
   { id: "C", periods: 2, adjustDays: 0 },
 ];
 
-function model(phases = THREE, options: { readonly today?: LocalDate; readonly rests?: readonly LocalDate[]; readonly marks?: Readonly<Record<LocalDate, number>> } = {}): ProgramPlanModel {
-  const versions: CalendarVersion[] = [{ effectiveFrom: START, anchorDate: START, setting: setting(phases) }];
+function model(phases = THREE, options: { readonly today?: LocalDate; readonly rests?: readonly LocalDate[]; readonly marks?: Readonly<Record<LocalDate, number>>; readonly periodDays?: number } = {}): ProgramPlanModel {
+  const versions: CalendarVersion[] = [{ effectiveFrom: START, anchorDate: START, setting: setting(phases, options.periodDays) }];
   const base = buildProgramPlan({
     calendar: computeProgramCalendar(versions),
     versions,
@@ -128,18 +129,19 @@ describe("nom de la phase : une seule fois par mois affiché", () => {
     expect(screen.getByTestId("program-plan-band-name-2026-10-01", { includeHiddenElements: true })).toBeTruthy();
   });
 
-  it("rendu : un seul nom par phase, dans la bande, en petites capitales 8 demi-gras", () => {
+  it("rendu : un seul nom par phase, dans la bande, en petites capitales grasses de 10", () => {
     renderMonth(model());
     expect(screen.queryByTestId("program-plan-band-name-2026-09-28", { includeHiddenElements: true })).toBeNull();
     expect(screen.getAllByLabelText("Renforcement", { includeHiddenElements: true })).toHaveLength(1);
     expect(screen.getAllByLabelText("Course", { includeHiddenElements: true })).toHaveLength(1);
     expect(screen.queryByLabelText("Mobilité", { includeHiddenElements: true })).toBeNull();
     const box = style("program-plan-band-name-2026-09-29");
-    // Bande à 16 du haut de la semaine, nom à 5 dans la bande (bloc de 14 à 3) ; 6 du bord de la case (PROG 21 : 80,57 − 74,57).
+    // Bande à 16 du haut de la semaine, bloc de 14 à 3 dans la bande ; 6 du bord de la case (PROG 21 : 80,57 − 74,57).
     expect(box).toMatchObject({ position: "absolute", top: 19, height: 14, left: CELL + 6 });
     expect(box.backgroundColor).toBeUndefined();
     const text = StyleSheet.flatten(within(screen.getByTestId("program-plan-band-name-2026-09-29", { includeHiddenElements: true })).getByLabelText("Renforcement", { includeHiddenElements: true }).props.style);
-    expect(text).toMatchObject({ fontFamily: "Inter_600SemiBold", fontSize: 8, color: "#595E66" });
+    // Hermann, 13/12/2026 : « Augmenter la taille du nom des phases, le mettre en gras ».
+    expect(text).toMatchObject({ fontFamily: "Inter_700Bold", fontSize: 10, color: "#595E66" });
   });
 
   it("début sur des jours de repos : écrit par-dessus les hachures, sur un petit fond de la couleur de la bande", () => {
@@ -153,31 +155,62 @@ describe("nom de la phase : une seule fois par mois affiché", () => {
     expect(style("program-plan-band-name-2026-10-13").backgroundColor).toBe("#E8EAFF");
   });
 
-  it("pastilles le premier jour : le nom s'arrête avant elles et ne les recouvre jamais", () => {
-    const m = model(THREE, { marks: { "2026-09-29": 1, "2026-09-30": 2 } });
-    renderMonth(m);
+  it("pastilles le premier jour : le nom s'écrit par-dessus, au-dessus des pastilles dans l'ordre d'affichage", () => {
+    renderMonth(model(THREE, { marks: { "2026-09-29": 2, "2026-09-30": 2 } }));
+    const week = screen.getByTestId("program-plan-week-2026-09-28");
+    const children = week.children as unknown as { props: { testID?: string } }[];
+    const order = (id: string) => children.findIndex((child) => child.props.testID === id);
+    expect(order("program-plan-band-name-2026-09-29")).toBeGreaterThan(order("program-plan-day-2026-09-29"));
+    expect(order("program-plan-band-name-2026-09-29")).toBeGreaterThan(order("program-plan-day-2026-09-30"));
+    // Il n'est plus raccourci par les pastilles : jusqu'à la fin de la bande dans la semaine (ouverte le dimanche).
     const box = style("program-plan-band-name-2026-09-29");
-    const dotsLeft = CELL + monthDotsLeft(CELL, 1);
-    expect(box.left + box.maxWidth).toBeLessThanOrEqual(dotsLeft - 2);
-    // Sans pastille le premier jour, le nom peut s'étendre jusqu'aux pastilles du lendemain.
-    const free = monthNamePlacement({ cell: CELL, column: 1, phases: ["A", "B", "B", "B", "B", "B", "B"], dots: [0, 0, 2, 0, 0, 0, 0], rests: [false, false, false, false, false, false, false], continuesAfter: true });
-    expect(free.left + free.maxWidth).toBeLessThanOrEqual(2 * CELL + monthDotsLeft(CELL, 2) - 2);
-    expect(free.maxWidth).toBeGreaterThan(CELL);
+    expect(box.left + box.maxWidth).toBeCloseTo(7 * CELL - 2);
   });
 
-  it("sans pastille, jusqu'à la fin de la bande dans la semaine (fermée : retrait de 1)", () => {
+  it("phase qui commence un dimanche : le nom continue le lundi suivant, au début de la ligne du dessous", () => {
+    // Périodes de 5 jours : A du mardi 15/9 au samedi 19/9, B à partir du dimanche 20/9.
+    const m = model(
+      [
+        { id: "A", periods: 1, adjustDays: 0 },
+        { id: "B", periods: 4, adjustDays: 0 },
+        { id: "C", periods: 3, adjustDays: 0 },
+      ],
+      { periodDays: 5 },
+    );
+    renderMonth(m, { month: "2026-09-01" });
+    const first = screen.getByTestId("program-plan-band-name-2026-09-20", { includeHiddenElements: true });
+    const next = screen.getByTestId("program-plan-band-name-2026-09-21", { includeHiddenElements: true });
+    const flat = (child: unknown): string =>
+      typeof child === "string" ? child : Array.isArray(child) ? child.map(flat).join("") : typeof child === "object" && child !== null && "props" in child ? flat((child as { props: { children?: unknown } }).props.children) : "";
+    const textOf = (node: typeof first) => flat(within(node).getAllByText(/./, { includeHiddenElements: true })[0]!.props.children);
+    const head = flat(within(first).getByLabelText("Renforcement", { includeHiddenElements: true }).props.children);
+    const tail = textOf(next);
+    expect(head.endsWith("-")).toBe(true);
+    expect((head.slice(0, -1) + tail).toLocaleUpperCase("fr")).toBe("RENFORCEMENT");
+    // Suite au lundi, à 6 du bord ; petites capitales seulement ; VoiceOver lit le nom une fois, en entier.
+    expect(style("program-plan-band-name-2026-09-21").left).toBe(6);
+    expect(screen.getAllByLabelText("Renforcement", { includeHiddenElements: true })).toHaveLength(1);
+    expect(style("program-plan-band-name-2026-09-20").left + style("program-plan-band-name-2026-09-20").maxWidth).toBeCloseTo(7 * CELL - 2);
+  });
+
+  it("coupure : au dernier espace qui tient, sinon dans le mot avec un trait d'union ; sans suite possible, le nom entier tronqué", () => {
+    expect(splitPhaseName("Course fractionnée", (part) => part.length <= 8)).toEqual({ shown: "Course", rest: "fractionnée" });
+    expect(splitPhaseName("Renforcement", (part) => part.length <= 6)).toEqual({ shown: "Renfo-", rest: "rcement" });
+    expect(splitPhaseName("Renforcement", () => false)).toEqual({ shown: "", rest: "Renforcement" });
+    expect(splitPhaseName("Course", () => true)).toEqual({ shown: "Course", rest: null });
+    // Phase qui finit dans la semaine (bande fermée) : pas de suite, le nom entier jusqu'à la fin de la bande (retrait de 2,5).
     const rests = [false, false, false, false, false, false, false];
-    const closed = monthNamePlacement({ cell: CELL, column: 0, phases: ["B", "B", "C", "C", "C", "C", "C"], dots: [0, 0, 0, 0, 0, 0, 0], rests, continuesAfter: true });
-    expect(closed).toEqual({ left: 6, maxWidth: 2 * CELL - 1 - 2 - 6, pill: false });
-    const open = monthNamePlacement({ cell: CELL, column: 5, phases: ["B", "B", "C", "C", "C", "C", "C"], dots: [0, 0, 0, 0, 0, 0, 0], rests, continuesAfter: true });
-    expect(open.left + open.maxWidth).toBeCloseTo(7 * CELL - 2);
+    const closed = monthNameRow({ cell: CELL, column: 1, phases: ["A", "B", "C", "C", "C", "C", "C"], rests, continuesAfter: true, text: "Renforcement", initial: true });
+    expect(closed).toEqual({ segment: { column: 1, left: CELL + 6, maxWidth: 2 * CELL - 2.5 - 2 - (CELL + 6), pill: false, text: "Renforcement", initial: true }, rest: null });
+    expect(phaseNameWidth("Renforcement", 10, true)).toBeGreaterThan(phaseNameWidth("Renforcement", 8, true));
   });
 });
 
-describe("pastilles : dans la bande, alignées à droite de leur case, toujours dans leur jour", () => {
-  it("à 5 du bord droit (anneau blanc de 1,5 au-delà), centrées dans la bande de 20", () => {
+describe("pastilles : dans la bande, centrées dans leur case, toujours dans leur jour", () => {
+  it("centrées horizontalement dans la case (anneau blanc de 1,5), centrées dans la bande de 20", () => {
     renderMonth(model(THREE, { marks: { "2026-10-07": 2 } }));
-    expect(style("program-plan-dots-2026-10-07")).toMatchObject({ position: "absolute", right: 3.5, top: 20, flexDirection: "row" });
+    // Hermann, 13/12/2026 : « Les cercles doivent être centrés horizontalement dans leur cadre ».
+    expect(style("program-plan-dots-2026-10-07")).toMatchObject({ position: "absolute", left: 0, right: 0, justifyContent: "center", top: 20, flexDirection: "row" });
     const dots = within(screen.getByTestId("program-plan-dots-2026-10-07")).getAllByRole("image");
     expect(dots).toHaveLength(2);
     // Pastille de 9 cerclée de blanc : 12 au total, pas de 12 (PROG 21 : 48,57 et 60,57).
@@ -188,12 +221,16 @@ describe("pastilles : dans la bande, alignées à droite de leur case, toujours 
     expect(monthDotsFit(CELL)).toBe(3);
     expect(monthDotsFit(327 / 7)).toBe(3);
     expect(monthDotsFit(30)).toBe(2);
-    for (const cell of [30, 327 / 7, CELL, 60]) expect(monthDotsLeft(cell, monthDotsFit(cell))).toBeGreaterThanOrEqual(0);
+    for (const cell of [30, 327 / 7, CELL, 60]) expect(monthDotsFit(cell) * 12).toBeLessThanOrEqual(cell - 4);
     renderMonth(model(THREE, { marks: { "2026-10-07": 5 } }));
     expect(within(screen.getByTestId("program-plan-dots-2026-10-07")).getAllByRole("image")).toHaveLength(3);
   });
-});
 
+  it("carte du jour : le nom de la séance peut tenir sur deux lignes", () => {
+    renderMonth(model(THREE, { marks: { "2026-10-07": 1 } }), { selectedDay: "2026-10-07" });
+    expect(within(screen.getByTestId("program-plan-day-card")).getByText("Séance 0").props.numberOfLines).toBe(2);
+  });
+});
 describe("semaines, bandes, repos, jours hors programme", () => {
   it("semaines : bandes blanches de 40, espacées de 8, sans filet ; séparations des jours dans la semaine", () => {
     renderMonth(model());
@@ -205,6 +242,19 @@ describe("semaines, bandes, repos, jours hors programme", () => {
     expect(first.borderTopWidth).toBeUndefined();
   });
 
+  it("séparations des jours : 1,5, aussi dans la bande de phase, sans couper son liseré ; deux phases espacées de 5", () => {
+    renderMonth(model());
+    // Mardi 6/10 | mercredi 7/10 : même phase, la séparation traverse la bande entre ses deux liserés de 0,4.
+    expect(style("program-plan-separator-2026-10-07")).toMatchObject({ width: 1.5, left: 2 * CELL - 0.75, top: 0, height: 16 });
+    expect(style("program-plan-separator-band-2026-10-07")).toMatchObject({ top: 16.4, height: 19.2 });
+    // Transition B → C (12/10 | 13/10) : pas de bande continue, séparation sur toute la hauteur.
+    expect(style("program-plan-separator-2026-10-13")).toMatchObject({ top: 0, height: 40 });
+    expect(screen.queryByTestId("program-plan-separator-band-2026-10-13")).toBeNull();
+    // Hermann : « Espacer un peu plus deux phases entre elles » : retrait de 2,5 de chaque côté. [1 — remplacé.]
+    expect(style("program-plan-band-2026-10-12")).toMatchObject({ right: 2.5 });
+    expect(style("program-plan-band-2026-10-13")).toMatchObject({ left: 2.5 });
+    expect(style("program-plan-band-2026-10-07")).toMatchObject({ left: 0, right: 0 });
+  });
   it("bandes gris clair ; la phase sélectionnée sur le fond bleu clair des valeurs actives ; hauteur 20 à 16 du haut", () => {
     renderMonth(model(), { selectedPhase: "B" });
     expect(style("program-plan-band-2026-10-20")).toMatchObject({ top: 16, height: 20, backgroundColor: "#F2F4F7" });

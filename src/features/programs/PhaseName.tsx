@@ -24,12 +24,14 @@ type PhaseNameProps = {
   readonly style?: StyleProp<TextStyle>;
   readonly numberOfLines?: number;
   readonly testID?: string;
+  /** Nom complet lu par VoiceOver quand `name` n'en est qu'une partie (calendrier : nom continué la semaine suivante). */
+  readonly label?: string;
 };
 
-export function PhaseName({ name, size, style, numberOfLines, testID }: PhaseNameProps) {
+export function PhaseName({ name, size, style, numberOfLines, testID, label }: PhaseNameProps) {
   const { initial, rest } = smallCapsParts(name);
   return (
-    <Text style={style} numberOfLines={numberOfLines} accessibilityLabel={name} testID={testID}>
+    <Text style={style} numberOfLines={numberOfLines} accessibilityLabel={label ?? name} testID={testID}>
       {initial}
       <Text style={{ fontSize: Math.round(size * SMALL_CAPS_SCALE * 10) / 10 }}>{rest}</Text>
     </Text>

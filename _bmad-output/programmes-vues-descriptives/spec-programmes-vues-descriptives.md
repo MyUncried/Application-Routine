@@ -282,6 +282,34 @@ Couleur des numéros atténués : `#ADB0BA` de la maquette, pour les mois voisin
 
 Tests : `src/features/programs/__tests__/calendar.prog21.test.tsx` (14 tests) ; test du calendrier de `ProgramScreens.test.tsx` adapté (nom sur la couche de la semaine).
 
+## Recette n° 12 du 13/12/2026 — calendrier (demande de Hermann, recopiée)
+
+> « À noter que le nom de la séance peut être sur deux lignes si besoin
+> Augmenter très légèrement l'espace entre les cadres des jours pour mieux marquer leur séparation
+> Cette séparation doit exister aussi dans le cadre des phases, mais pas sur leur liseré qui doit rester continu
+> Les cercles doivent être centrés horizontalement dans leur cadre
+> Augmenter la taille du nom des phases, le mettre en gras, l'écrire par dessus le cercle et continuer le nom sur la ligne du dessous au début (lundi)
+> Espacer un peu plus deux phases entre elles, on ne distingue pas la séparation »
+
+Appliqué :
+
+- Carte du jour : nom de la séance sur deux lignes au plus (`numberOfLines={2}`), puis « … ».
+- Séparation des jours : 1,5 [0,5 — remplacé], `#ECE9F9`. Elle est dessinée par-dessus la bande de phase, entre ses deux liserés de 0,4, qui restent continus. Toujours limitée à la semaine.
+- Pastilles centrées horizontalement dans leur case [alignées à droite, à 5 du bord — remplacé]. Au plus autant qu'il en tient avec 2 de marge de chaque côté (3 sur 402 comme sur 375). Q-CAL1 inchangé.
+- Nom de phase : petites capitales grasses, grande capitale 10 (Inter Bold) [8 demi-gras — remplacé]. Il est écrit par-dessus les pastilles [« ne recouvre jamais une pastille » — remplacé] et va jusqu'à la fin de la bande dans la semaine.
+  - S'il ne tient pas et que la phase continue la semaine suivante, la suite reprend le lundi, à 6 du bord, en petites capitales seulement.
+  - Coupure au dernier espace qui tient, sinon dans le mot avec un trait d'union (« RENFO- » / « RCEMENT »). Moins de deux lettres : le nom entier part au lundi.
+  - Si la phase finit dans la semaine, il n'y a pas de suite : le nom est tronqué par « … ».
+  - VoiceOver lit le nom une fois, en entier.
+  - Le petit fond sur les hachures est conservé.
+- Deux phases voisines : retrait de 2,5 de chaque côté, soit 5 d'écart [1 de chaque côté — remplacé].
+
+Choix techniques (D) :
+- La place du nom repose sur une estimation majorée de sa largeur, Inter n'étant pas mesurable sans rendu : un nom estimé trop large passe plus tôt à la ligne, il n'est jamais coupé hors de sa bande.
+- La taille 10 et la séparation de 1,5 traduisent « augmenter » et « très légèrement » ; elles sont à confirmer à l'essai.
+
+Tests : `calendar.prog21.test.tsx` (17 tests). Tests ajoutés ou adaptés : nom par-dessus les pastilles ; suite au lundi pour une phase qui commence un dimanche ; coupure ; pastilles centrées ; séparations dans la bande ; écart de 5 entre deux phases ; carte du jour sur deux lignes.
+
 ## À CLARIFIER
 
 
@@ -400,3 +428,12 @@ Calendrier conforme à PROG 21 (13/12/2026) :
 | Comptage (D-672) | — | Inchangé : aucune règle de comptage touchée | Aucun. |
 
 Patch `doc-d633-calendrier-prog21-20261213.patch` (registre + journal du rapport de documentation), vérifié par `git apply --cached --check` sur la tête de la branche de documentation `7f03991cc`. **Préparé, non appliqué.** Le patch `doc-d692-precisions-20261213.patch` (base `8cd563379`) ne s'applique plus sur `7f03991cc` : la branche de documentation a avancé depuis (D-693 et les précisions du calendrier y ont été écrites) ; non régénéré dans cette mission.
+
+Recette n° 12 (13/12/2026) :
+
+| Comportement touché | Classe | Source | Documents |
+|---|---|---|---|
+| Pastilles centrées ; nom de phase 10 gras par-dessus les pastilles, continué le lundi ; séparations des jours dans la bande sans couper le liseré ; phases plus espacées ; nom de séance sur deux lignes | B | Demande de Hermann ci-dessus | Registre D-633 (puce « Calendrier ») annoté ; « alignées à droite » et « ne recouvre jamais une pastille » marqués remplacés. |
+| Coupure du nom, estimation de sa largeur | D | — | Aucun. |
+
+Patch `doc-d633-calendrier-prog21-20261213.patch` régénéré, vérifié par `git apply --cached --check` sur `7f03991cc`. **Préparé, non appliqué.**

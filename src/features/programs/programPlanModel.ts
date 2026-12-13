@@ -8,6 +8,7 @@ import { isRestDay, type ProgramCalendar } from "@/domain/programs/programCalend
 import { buildAgendaGroups } from "@/features/planning/agendaCards";
 import type { AgendaStatus } from "@/features/planning/RoutineAgendaCard";
 import type { SessionCatalogueProjection } from "@/features/sessions/sessionCatalogueProjection";
+import { SMALL_CAPS_SCALE } from "./PhaseName";
 
 /**
  * Plan du programme — moteur pur (lot 4 ; D-633, D-672, AR-2, AR-3 ; calendrier § 1 et § 6 ; plan directeur, lot 4).
@@ -401,65 +402,106 @@ export function monthPhaseNameDays(model: Pick<ProgramPlanModel, "days" | "dayOf
   return names;
 }
 
-/** Calendrier : marge entre le bord droit de la case et la dernière pastille (PROG 21). */
-export const MONTH_DOT_RIGHT = 5;
 /** Calendrier : diamètre d'une pastille et pas entre deux pastilles (anneau blanc de 1,5 compris, PROG 21). */
 export const MONTH_DOT = 9;
 export const MONTH_DOT_PITCH = 12;
-const MONTH_DOT_RING = (MONTH_DOT_PITCH - MONTH_DOT) / 2;
+/** Calendrier : marge minimale de chaque côté des pastilles, centrées dans leur case (Hermann, 13/12/2026). */
+const MONTH_DOT_MARGIN = 2;
 
 /** Calendrier : nombre de pastilles qui tiennent dans une case, anneau compris (une pastille reste toujours dans son jour). */
 export function monthDotsFit(cell: number): number {
-  return Math.max(0, Math.floor((cell - MONTH_DOT_RIGHT + MONTH_DOT_RING) / MONTH_DOT_PITCH));
+  return Math.max(0, Math.floor((cell - MONTH_DOT_MARGIN * 2) / MONTH_DOT_PITCH));
 }
 
-/** Calendrier : bord gauche (anneau compris) des `count` pastilles alignées à droite d'une case, relatif à la case. */
-export function monthDotsLeft(cell: number, count: number): number {
-  return cell - MONTH_DOT_RIGHT - MONTH_DOT - (count - 1) * MONTH_DOT_PITCH - MONTH_DOT_RING;
-}
-
+/**
+ * Calendrier : retrait de la bande du côté où la phase s'arrête (Hermann, 13/12/2026 : « Espacer un peu plus deux phases entre elles,
+ * on ne distingue pas la séparation »). Deux phases voisines sont séparées de deux retraits. [1, PROG 21 — remplacé.]
+ */
+export const MONTH_BAND_INSET = 2.5;
+/** Calendrier : taille du nom de phase, en gras (Hermann, 13/12/2026 : « Augmenter la taille du nom des phases, le mettre en gras »). [8 demi-gras — remplacé.] */
+export const MONTH_NAME_SIZE = 10;
+export const MONTH_NAME_LETTER_SPACING = 0.32;
 /** Calendrier : retrait du nom de phase depuis le bord de sa case, sans fond (6) ou avec un fond sur les hachures (3, texte à 7). */
 export const MONTH_NAME_INSET = 6;
 export const MONTH_NAME_PILL_INSET = 3;
 export const MONTH_NAME_PILL_PADDING = 4;
-/** Calendrier : écart minimal entre le nom de phase et une pastille ou la fin de la bande. */
+/** Calendrier : écart minimal entre le nom de phase et la fin de la bande. */
 export const MONTH_NAME_GAP = 2;
 
-export type MonthNamePlacement = {
+/**
+ * Largeur estimée d'un nom de phase en petites capitales grasses (Inter Bold) : grande capitale initiale (`initial`) puis capitales à
+ * {@link SMALL_CAPS_SCALE}. Majorée : un nom estimé trop large passe plus tôt à la ligne, il n'est jamais coupé. Choix technique (D).
+ */
+export function phaseNameWidth(text: string, size: number, initial: boolean): number {
+  const letters = [...text];
+  return letters.reduce((sum, letter, index) => sum + (index === 0 && initial ? size * 0.76 : size * SMALL_CAPS_SCALE * (letter === " " ? 0.3 : 0.72)), 0) + letters.length * MONTH_NAME_LETTER_SPACING;
+}
+
+/**
+ * Coupe un nom pour la place disponible : au dernier espace qui tient, sinon dans le mot avec un trait d'union. Moins de deux lettres :
+ * rien sur cette ligne, le nom entier passe à la suivante.
+ */
+export function splitPhaseName(text: string, fits: (part: string) => boolean): { readonly shown: string; readonly rest: string | null } {
+  if (fits(text)) return { shown: text, rest: null };
+  for (let index = text.lastIndexOf(" "); index > 0; index = text.lastIndexOf(" ", index - 1)) {
+    if (fits(text.slice(0, index))) return { shown: text.slice(0, index), rest: text.slice(index + 1) };
+  }
+  const letters = [...text];
+  for (let count = letters.length - 1; count >= 2; count -= 1) {
+    const part = `${letters.slice(0, count).join("")}-`;
+    if (fits(part)) return { shown: part, rest: letters.slice(count).join("") };
+  }
+  return { shown: "", rest: text };
+}
+
+export type MonthNameSegment = {
+  /** Colonne du jour où commence le morceau. */
+  readonly column: number;
   /** Position du bloc du nom (fond compris), depuis le bord gauche de la semaine. */
   readonly left: number;
-  /** Largeur maximale du bloc : le nom s'arrête avant la première pastille ou la fin de la bande dans la semaine. */
+  /** Largeur maximale du bloc, jusqu'à la fin de la bande dans la semaine. */
   readonly maxWidth: number;
   /** Le nom passe sur un jour de repos : fond de la couleur de la bande, par-dessus les hachures. */
   readonly pill: boolean;
+  /** Texte de ce morceau ; `initial` : premier morceau, avec la grande capitale. */
+  readonly text: string;
+  readonly initial: boolean;
 };
 
 /**
- * Calendrier : place du nom de la phase qui commence (ou apparaît) à la colonne `column` d'une semaine. `phases[i]` : phase du jour i
- * de la semaine ; `dots[i]` : pastilles affichées ; `rests[i]` : jour de repos. La bande se ferme (retrait de 1) là où la phase s'arrête.
+ * Calendrier : morceau du nom de phase écrit sur une semaine, à partir de la colonne `column` (Hermann, 13/12/2026 : « l'écrire par
+ * dessus le cercle et continuer le nom sur la ligne du dessous au début (lundi) »). Le nom passe par-dessus les pastilles et s'arrête à
+ * la fin de la bande dans la semaine ; si la phase continue la semaine suivante, ce qui ne tient pas (`rest`) y reprend le lundi.
  */
-export function monthNamePlacement(input: {
+export function monthNameRow(input: {
   readonly cell: number;
   readonly column: number;
   readonly phases: readonly (string | null)[];
-  readonly dots: readonly number[];
   readonly rests: readonly boolean[];
   /** La phase continue après le dimanche de la semaine (bande ouverte à droite). */
   readonly continuesAfter: boolean;
-}): MonthNamePlacement {
-  const { cell, column, phases, dots, rests } = input;
+  readonly text: string;
+  readonly initial: boolean;
+  readonly size?: number;
+}): { readonly segment: MonthNameSegment | null; readonly rest: string | null } {
+  const { cell, column, phases, rests, text, initial } = input;
+  const size = input.size ?? MONTH_NAME_SIZE;
   const phase = phases[column];
-  let right = 0;
-  let pill = false;
-  for (let index = column; index < phases.length && phases[index] === phase; index += 1) {
-    if (rests[index] === true) pill = true;
-    const count = dots[index] ?? 0;
-    if (count > 0) {
-      right = index * cell + monthDotsLeft(cell, count) - MONTH_NAME_GAP;
-      break;
-    }
-    right = (index + 1) * cell - (index === phases.length - 1 && input.continuesAfter ? 0 : 1) - MONTH_NAME_GAP;
-  }
-  const left = column * cell + (pill ? MONTH_NAME_PILL_INSET : MONTH_NAME_INSET);
-  return { left, maxWidth: Math.max(0, right - left), pill };
+  let last = column;
+  while (last + 1 < phases.length && phases[last + 1] === phase) last += 1;
+  const opensRight = last === phases.length - 1 && input.continuesAfter;
+  const right = (last + 1) * cell - (opensRight ? 0 : MONTH_BAND_INSET) - MONTH_NAME_GAP;
+  // Fond : seulement si le texte passe sur un jour de repos (estimation depuis le retrait sans fond).
+  const pillFor = (part: string) => {
+    const end = column * cell + MONTH_NAME_INSET + phaseNameWidth(part, size, initial);
+    for (let index = column; index <= last && index * cell < end; index += 1) if (rests[index] === true) return true;
+    return false;
+  };
+  const widthFor = (part: string) => phaseNameWidth(part, size, initial) + (pillFor(part) ? MONTH_NAME_PILL_PADDING * 2 : 0);
+  const leftFor = (part: string) => column * cell + (pillFor(part) ? MONTH_NAME_PILL_INSET : MONTH_NAME_INSET);
+  // Coupure seulement si la suite peut reprendre le lundi suivant ; sinon le nom entier, tronqué par « … » à la fin de la bande.
+  const { shown, rest } = opensRight ? splitPhaseName(text, (part) => leftFor(part) + widthFor(part) <= right) : { shown: text, rest: null };
+  if (shown === "") return { segment: null, rest };
+  const left = leftFor(shown);
+  return { segment: { column, left, maxWidth: Math.max(0, right - left), pill: pillFor(shown), text: shown, initial }, rest };
 }
