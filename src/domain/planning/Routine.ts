@@ -29,10 +29,12 @@ export const WEEK_MULTIPLIER_MIN = 1;
 export const WEEK_MULTIPLIER_MAX = 12;
 
 /**
- * D-524 (18/11/2026) : délais proposés du rappel (15 min, 30 min, 1 h), après « Sans » ; « Autre » : délai personnalisé.
- * [RM-054a : 5 min, 15 min, 30 min, 1 h — « 5 min » retirée.]
+ * D-697 (Hermann, 13/12/2026) : « Rappel : […] une roulette Sans, 5 min, 15 min, 30 min, 1 h, 2 h, Autre… » — délais proposés
+ * après « Sans » ; « Autre… » : délai personnalisé (roulette heures / minutes, D-524).
+ * [D-524 (18/11/2026) : délais proposés 15 min, 30 min, 1 h (rangée Sans / 15′ / 30′ / 1h / Autre) — remplacé.]
+ * [RM-054a : 5 min, 15 min, 30 min, 1 h — « 5 min » retirée par D-524 — remplacé.]
  */
-export const REMINDER_PRESETS = [15, 30, 60] as const;
+export const REMINDER_PRESETS = [5, 15, 30, 60, 120] as const;
 /** D-243 : délai maximal du rappel personnalisé, 24 h. */
 export const REMINDER_MAX_MINUTES = 24 * 60;
 

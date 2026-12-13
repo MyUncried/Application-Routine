@@ -315,6 +315,19 @@ export const planning = {
     endDatePicker: "Date de fin",
     // J1.8 : fond de la roulette de date ou d'heure (toucher pour fermer), lu par VoiceOver.
     popoverClose: "Fermer",
+    // D-697 (Hermann, 13/12/2026) : format en lignes — libellé à gauche, valeur bleue à droite.
+    end: "Fin",
+    weekdays: "Jours",
+    repetitionNone: "Aucune",
+    // D-697 : préfixe de la roulette, accordé automatiquement (« Toutes les » avec semaines) ; l'accord n'est jamais un choix.
+    everyPrefixFeminine: "Toutes les",
+    everyPrefixMasculine: "Tous les",
+    unitWheel: "Unité de répétition",
+    untilOption: "Jusqu’au",
+    duringOption: "Pendant",
+    endUntilValue: "Jusqu’au {date}",
+    endDuringValue: "Pendant {count} {unit}",
+    endKindSegmented: "Borne de fin",
   },
   // Recette du 23/11/2026 (d3 — Hermann : « il faut un message snackbar après confirmation pour informer du nombre de créneaux
   // supprimés ») : D-566 « Supprimer ». [Libellé : formulation retenue par Claude.]
@@ -345,6 +358,12 @@ export const planning = {
     // D-524 (18/11/2026) : « Sans » désactive le rappel.
     none: "Sans",
     other: "Autre",
+    // D-697 (Hermann, 13/12/2026) : roulette Sans, 5 min, 15 min, 30 min, 1 h, 2 h, Autre….
+    otherChoice: "Autre…",
+    wheel: "Délai du rappel",
+    minutesValue: "{count} min",
+    hoursValue: "{hours} h",
+    hoursMinutesValue: "{hours} h {minutes}",
     customTitle: "Rappel personnalisé",
     hours: "heures",
     minutes: "minutes",

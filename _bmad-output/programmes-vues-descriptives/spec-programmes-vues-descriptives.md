@@ -648,3 +648,36 @@ Le modèle enregistre des dates absolues. La copie les décale ; le changement d
 | Terminer un programme | B | Correction de Hermann ci-dessus | Branche de documentation, `eb45e2c5a`. |
 | Libellés « k×/N sem. », « Une seule fois », début prérempli | C | — | Interprétations ci-dessus, à confirmer. |
 | `programCopy.ts`, `closeOnTop`, `journalData` avec exécutions | D | — | Aucun. |
+
+## D-697 — planification d'une séance ou d'un parcours : format en lignes (13/12/2026)
+
+Demande de Hermann du 13/12/2026, résumée (texte intégral dans la conversation ; registre D-697 et contrat CE-UI-12 sur `docs/programmes-paliers-reconciliation-20261210`, `c7e65804a`) : « Modification d'un écran existant : seul le format change, le contenu, l'ordre et les règles restent les mêmes. » Sections grises arrondies, une ligne par réglage (libellé à gauche, valeur bleue à droite, sans pastille), dépliage sur place, une seule ligne dépliée ; ordre Programme, Début ; Répétition, Fin, Jours ; Séance par créneau ; Paliers, Rappel. Répétition : roulette à trois colonnes (« Aucune » ou préfixe accordé, nombre, unité). Fin : contrôle segmenté natif « Pendant | Jusqu'au », calendrier ou roulette. Jours : pastilles dans la ligne, unité semaines seulement. Rappel : roulette Sans, 5 min, 15 min, 30 min, 1 h, 2 h, Autre… (roulette heures / minutes de D-524). Préserver : zone de contexte, bouton valider, validation, calculs, enregistrement, bloc Séance par créneau. Figma : 14734:26662, 14737:26984, 14737:27095, 14737:27245.
+
+### Réalisation
+
+- `PlanningScreen.tsx` : lignes et tiroirs (`PeriodDrawer`), calendrier intégré (`DateCalendar`), roulettes natives (`PlanningWheel`, `@expo/ui`), contrôle segmenté natif `Segmented` (exporté de `ProgramStructureCard.tsx`, sans changement pour le programme). État unique de la ligne dépliée. Pastilles, popovers et rangée de boutons du rappel retirés.
+- `planningDraft.ts` : `everyPrefix`, `repetitionLabel`, `endLabel`, `reminderValueLabel`.
+- `Routine.ts` : `REMINDER_PRESETS = [5, 15, 30, 60, 120]` (D-697, remplace [15, 30, 60] de D-524).
+- Calculs, validation, bornes du programme et enregistrement inchangés.
+
+### À CLARIFIER
+
+- **Unité « mois »** : D-697 la cite, mais l'unité Mois a été retirée du modèle (D-526) et D-697 garde « le même contenu ». Non proposée (jours, semaines).
+- **Ligne Paliers** : « ouvre la matrice existante », mais aucune matrice de paliers n'existe dans le code. Ligne non ajoutée.
+- **Pendant** : la roulette compte dans l'unité de la répétition, comme avant (semaines ou jours), et non toujours en semaines.
+
+### Interprétations techniques
+
+- Changement d'unité à la roulette : le nombre est ramené dans les bornes de la nouvelle unité (20 jours → 12 semaines).
+- « Autre… » : la roulette heures / minutes s'affiche dans la ligne Rappel dépliée ; une valeur personnalisée s'affiche telle quelle (« 45 min ») avec « Autre… » sélectionné.
+- Contrôle segmenté en petite taille, comme celui du programme (Figma plus grand).
+- Android : les roulettes Répétition et Rappel (préréglages) n'ont pas de rendu Android (`android={null}`, comme la carte de structure du programme) ; à reprendre si Android entre dans le périmètre.
+
+### Synchronisation code / documentation
+
+| Comportement touché | Classe | Source | Documents |
+|---|---|---|---|
+| Format en lignes de la planification | B | D-697 | Déjà écrits sur la branche de documentation (registre D-697, CE-UI-12, `c7e65804a`), selon Hermann. Aucun patch préparé. |
+| Préréglages du rappel 5 min et 2 h | B | D-697 (« roulette Sans, 5 min, 15 min, 30 min, 1 h, 2 h, Autre… ») | Registre D-697. La formulation D-524 n'a pas été vérifiée sur la branche de documentation. |
+| Mois, Paliers, Pendant | C | — | À CLARIFIER ci-dessus. |
+| Bornage du nombre au changement d'unité, export de `Segmented` | D | — | Aucun. |

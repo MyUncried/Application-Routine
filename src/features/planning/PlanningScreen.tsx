@@ -1,6 +1,6 @@
 import * as Crypto from "expo-crypto";
 import { useRouter } from "expo-router";
-import { useEffect, useMemo, useRef, useState, type RefObject } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { Alert, AppState, Linking, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from "react-native";
 import { Gesture, GestureDetector, GestureHandlerRootView } from "react-native-gesture-handler";
 
@@ -23,7 +23,7 @@ import {
   type Weekday,
 } from "@/domain/planning/Routine";
 import { fillTemplate } from "@/features/activities/movementChoicePresentation";
-import { DATE_PANEL_WIDTH, DateCalendar, Pill } from "@/features/planning/PlanningControls";
+import { DateCalendar } from "@/features/planning/PlanningControls";
 import { usePlanningService } from "@/features/planning/PlanningServiceContext";
 import {
   applySelection,
@@ -31,10 +31,12 @@ import {
   effectiveName,
   END_COUNT_MAX,
   END_COUNT_MIN,
-  everyLabel,
+  endLabel,
+  everyPrefix,
   formTitle,
   initialDraft,
-  reminderLabel,
+  reminderValueLabel,
+  repetitionLabel,
   toggleWeekday,
   toRoutineDraft,
   unitLabel,
@@ -53,7 +55,9 @@ import { DecisionDialog } from "@/features/sessions/DecisionDialog";
 import { requestPlanningSheet } from "@/features/planning/planningSheetRelay";
 import { PlanningSelection } from "@/features/planning/PlanningSelection";
 import { formatPlanningSynthesis } from "@/features/planning/planningSummary";
-import { PlanningPopover, PlanningWheelPopover, type PopoverAnchor } from "@/features/planning/PlanningWheelPopover";
+import { PlanningWheel, type WheelColumn } from "@/features/planning/PlanningWheelPopover";
+import { CALENDAR_HEIGHT, CALENDAR_ZONE_HEIGHT, PeriodDrawer, UNIT_WHEEL_WIDTH, usePeriodCalendarWidth, WHEEL_HEIGHT } from "@/features/programs/PeriodDrawer";
+import { SEGMENT_ZONE, Segmented } from "@/features/programs/ProgramStructureCard";
 import { DurationWheelPicker } from "@/features/sessions/DurationWheelPicker";
 import { NumberWheelPicker } from "@/features/sessions/NumberWheelPicker";
 import { formatCatalogueSessionDuration, type SessionCatalogueProjection } from "@/features/sessions/sessionCatalogueProjection";
@@ -61,7 +65,6 @@ import { useSessionCatalogue } from "@/features/sessions/useSessionCatalogue";
 import { strings } from "@/shared/i18n";
 import { appLocaleTag, appUses24HourClock } from "@/shared/i18n/locale";
 import { DRAG_HANDLE_SIZE, DragHandleDots } from "@/features/activities/sheetTable";
-import { SegmentedControl } from "@/shared/ui/SegmentedControl";
 import { ScreenShell } from "@/shared/ui/ScreenShell";
 import { NativeSheetTop } from "@/shared/ui/SheetFixedTop";
 import type { Program } from "@/domain/programs/Program";
@@ -78,7 +81,7 @@ import { useOptionalProgramService } from "@/features/programs/ProgramServiceCon
 import { colors, layout, minTouchTarget, spacing, type } from "@/shared/ui/tokens";
 import { TransientNotification } from "@/shared/ui/TransientNotification";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import { FadeText, FadeView } from "@/shared/ui/Fade";
+import { FadeText } from "@/shared/ui/Fade";
 
 /** Lot 2b (B14, Hermann, 12/12/2026 : « Snackbar 2 s ») : durée du message de recouvrement. */
 const OVERLAP_NOTICE_MS = 2000;
@@ -103,6 +106,18 @@ const OVERLAP_NOTICE_MS = 2000;
  *
  * [Remplacés le 18/11/2026 (D-523) : interrupteurs Répétition et Rappel, unité segmentée Jour · Semaine · Mois, stepper du
  * nombre de semaines, « pendant », liste réordonnable et feuille « Fréquence » (CE-UI-11), récapitulatif protégé en bas.]
+ *
+ * D-697 (Hermann, 13/12/2026 ; Figma « P-Planifier une séance — Format en lignes » `14734:26662`, Répétition `14737:26984`, Fin
+ * `14737:27095`, Rappel `14737:27245`) : « Sections grises arrondies, une ligne par réglage : libellé à gauche, valeur en bleu à
+ * droite, sans pastille. Toucher une ligne la déplie sur place, avec la valeur sur fond bleu clair. Une seule ligne dépliée à la
+ * fois. Ordre : Programme, Début ; Répétition, Fin, Jours ; Séance par créneau ; Paliers, Rappel. » Modèle : la carte de la période
+ * du programme (`ProgramSheetScreen`, lignes de 44, tiroirs `PeriodDrawer`, calendrier intégré `DateCalendar`, roulettes natives
+ * `PlanningWheel`) et le segmenté natif de la carte de structure (`Segmented`). Seul le format change : contenu, règles, validation,
+ * calculs et enregistrement inchangés.
+ * [Phrases à valeurs en pastilles (« Début le … à … », « toutes les 2 semaines jusqu'au … »), sélecteurs en popover près du champ
+ * et rangée de boutons du Rappel (Sans / 15′ / 30′ / 1h / Autre) — remplacés par D-697.]
+ * À CLARIFIER (D-697) : « Paliers : synthèse ; ouvre la matrice existante » — aucune matrice de paliers n'existe encore dans le
+ * code : ligne non ajoutée (pas d'emplacement vide), à reprendre quand la matrice existera.
  */
 
 const t = strings.planning.form;
@@ -126,6 +141,20 @@ const REMINDER_HOURS = Array.from({ length: 25 }, (_, index) => index);
 const REMINDER_MINUTES_STEP = Array.from({ length: 12 }, (_, index) => index * 5);
 const POINT_SIZE = 18;
 const COLUMN_WIDTH = 26;
+/**
+ * D-697 : roulette du Rappel — « Sans » (index 0), délais proposés, « Autre… » (dernier index). Colonne gauche de la Répétition :
+ * « Aucune » (0) ou le préfixe accordé (1). Unité : jours (0), semaines (1).
+ * À CLARIFIER (D-697) : la roulette de Figma propose aussi « mois » ; l'unité Mois est retirée du modèle (D-526, `Routine.ts`) et
+ * D-697 garde le même contenu qu'avant — seules les unités du modèle (jours, semaines) sont proposées.
+ */
+const REMINDER_CHOICES = Array.from({ length: REMINDER_PRESETS.length + 2 }, (_, index) => index);
+const REMINDER_OTHER_INDEX = REMINDER_PRESETS.length + 1;
+const REPETITION_KINDS = [0, 1];
+const REPETITION_UNITS = [0, 1];
+/** Largeurs des colonnes de la roulette Répétition (« Toutes les », nombre) et de la roulette du Rappel. */
+const PREFIX_WHEEL_WIDTH = 116;
+const NUMBER_WHEEL_WIDTH = 56;
+const REMINDER_WHEEL_WIDTH = 120;
 
 /** `addTo` + `date` (D-554, DSF Plan § 7) : ajouter à la routine `addTo` un créneau ce jour-là, hors de sa répétition. */
 /** `programId` (PROG-CAT-01, D-549) : « + Planifier une séance » depuis un programme — programme présélectionné, non modifiable. */
@@ -142,7 +171,11 @@ type Params = {
 /** `occurrence` : modification d'une occurrence seule depuis l'Agenda (D-536, point 4, 20/11/2026). */
 type Mode = { readonly kind: "create" } | { readonly kind: "edit"; readonly routineId: string } | { readonly kind: "occurrence"; readonly editing: OccurrenceEditing };
 
-type Popover = { readonly kind: "EVERY" | "END_COUNT" | "REMINDER" | "TIME" | "START" | "END"; readonly anchor: PopoverAnchor };
+/**
+ * D-697 : ligne dépliée (une seule à la fois). Début porte deux valeurs touchables séparément : la date (calendrier) et l'heure
+ * (roulette). [Popovers près du champ (`EVERY`, `END_COUNT`, `REMINDER`, `TIME`, `START`, `END`) — remplacés.]
+ */
+type OpenRow = "START_DATE" | "START_TIME" | "REPETITION" | "END" | "REMINDER";
 
 function todayLocal(): LocalDate {
   return formatLocalDate(new Date());
@@ -172,12 +205,6 @@ export function slotDurationLabel(
   return exact ? formatPhraseDuration(seconds) : `${strings.shared.durationNature.lowerBoundPrefix}${formatPhraseDuration(seconds)}`;
 }
 
-function measure(ref: RefObject<View | null>, then: (anchor: PopoverAnchor) => void) {
-  const node = ref.current;
-  if (node === null) return;
-  node.measureInWindow((x, y, width, height) => then({ x, y, width, height }));
-}
-
 export function PlanningScreen({ params }: { readonly params: Params }) {
   const router = useRouter();
   const planning = usePlanningService();
@@ -193,7 +220,9 @@ export function PlanningScreen({ params }: { readonly params: Params }) {
   );
   // « Autre » choisi : la valeur personnalisée remplace le libellé « Autre », même si elle vaut un délai proposé.
   const [customChosen, setCustomChosen] = useState(false);
-  const [popover, setPopover] = useState<Popover | null>(null);
+  // D-697 : une seule ligne dépliée à la fois.
+  const [openRow, setOpenRow] = useState<OpenRow | null>(null);
+  const calendarWidth = usePeriodCalendarWidth();
   // Une ligne du tableau est portée (réordonnancement) : le formulaire fige son défilement.
   const [reordering, setReordering] = useState(false);
   // Recette du 22/11/2026 (constat d) : message « nom du parcours changé ».
@@ -232,12 +261,6 @@ export function PlanningScreen({ params }: { readonly params: Params }) {
   const reminderTouched = useRef(false);
   // Délai choisi pendant que les notifications étaient refusées : appliqué au retour de Réglages s'il est autorisé.
   const pendingReminder = useRef<(() => void) | null>(null);
-  const everyRef = useRef<View>(null);
-  const endCountRef = useRef<View>(null);
-  const reminderRef = useRef<View>(null);
-  const startDateRef = useRef<View>(null);
-  const timeRef = useRef<View>(null);
-  const endDateRef = useRef<View>(null);
   // L'écran se ferme par la navigation ; son identité ne doit pas relancer la lecture du brouillon.
   const routerRef = useRef(router);
   useEffect(() => {
@@ -754,26 +777,173 @@ export function PlanningScreen({ params }: { readonly params: Params }) {
     });
   };
 
-  const openReminderWheel = () => {
+  /**
+   * « Autre… » (D-697, D-524) : délai personnalisé, réglé par la roulette heures / minutes existante, affichée sous la roulette des
+   * délais dans la même ligne dépliée. [Popover de la roulette heures / minutes ouvert par le bouton « Autre » — remplacé.]
+   */
+  const chooseCustomReminder = () => {
     reminderTouched.current = true;
     const start = form.reminderMinutes ?? DEFAULT_REMINDER_MINUTES;
     withReminderPermission(() => {
       setCustomChosen(true);
       update({ reminderMinutes: start });
-      measure(reminderRef, (rect) => setPopover({ kind: "REMINDER", anchor: { x: rect.x + (rect.width * 4) / 5, y: rect.y, width: rect.width / 5, height: rect.height } }));
     });
   };
 
-  const openPopover = (kind: Popover["kind"], ref: RefObject<View | null>) => measure(ref, (anchor) => setPopover({ kind, anchor }));
+  const toggleRow = (row: OpenRow) => setOpenRow((current) => (current === row ? null : row));
   const changeStartDate = (startDate: LocalDate) => setForm((current) => (current === null ? current : withStartDate(current, startDate)));
-  const multiplierBounds = form.unit === "WEEK" ? [WEEK_MULTIPLIER_MIN, WEEK_MULTIPLIER_MAX] : [DAY_MULTIPLIER_MIN, DAY_MULTIPLIER_MAX];
+  const boundsOf = (unit: FormDraft["unit"]) => (unit === "WEEK" ? [WEEK_MULTIPLIER_MIN, WEEK_MULTIPLIER_MAX] : [DAY_MULTIPLIER_MIN, DAY_MULTIPLIER_MAX]);
+  const multiplierBounds = boundsOf(form.unit);
   const everyValues = Array.from({ length: multiplierBounds[1]! - multiplierBounds[0]! + 1 }, (_, index) => multiplierBounds[0]! + index);
   const reminder = form.reminderMinutes;
   const customReminder = reminder !== null && (customChosen || !(REMINDER_PRESETS as readonly number[]).includes(reminder));
+  const reminderIndex = reminder === null ? 0 : customReminder ? REMINDER_OTHER_INDEX : (REMINDER_PRESETS as readonly number[]).indexOf(reminder) + 1;
+  const endCountValues = boundWindow === null ? END_COUNTS : END_COUNTS.filter((count) => count <= maxEndCount(form.unit, form.startDate, boundWindow.end));
+  const showEndAndDays = editing === null && form.repetitionOn;
   const fullSynthesis = formatPlanningSynthesis(draft, slotDurationLabel(shown.entries, shown.grid, projections));
   const synthesis = overflowing === fullSynthesis ? formatPlanningSynthesis(draft, slotDurationLabel(shown.entries, shown.grid, projections), true) : fullSynthesis;
   const setReminderParts = (hours: number, minutes: number) =>
     update({ reminderMinutes: Math.max(5, Math.min(REMINDER_MAX_MINUTES, hours * 60 + (hours === 24 ? 0 : minutes))) });
+
+  /** D-697 : changement d'unité (roulette) ; le nombre est ramené dans les bornes de la nouvelle unité (1..12 semaines, 1..31 jours). */
+  const changeUnit = (unit: FormDraft["unit"]) =>
+    setForm((current) => {
+      if (current === null || current.unit === unit) return current;
+      const next = withUnit(current, unit);
+      const [min, max] = boundsOf(unit);
+      return { ...next, every: Math.max(min!, Math.min(max!, next.every)) };
+    });
+  /** D-697 : valeur bleue d'une ligne, sur fond bleu clair quand sa ligne est dépliée (comme `row` de `ProgramSheetScreen`). */
+  const rowValue = (text: string, open: boolean) => (
+    <View style={[styles.rowValue, open ? styles.rowValueSelected : null]}>
+      <Text style={styles.rowValueText} numberOfLines={1}>
+        {text}
+      </Text>
+    </View>
+  );
+  /** D-697 : ligne de 44 — libellé à gauche, valeur à droite ; la toucher la déplie sur place, ou la replie. */
+  const row = (key: OpenRow, label: string, text: string, testID: string) => (
+    <Pressable
+      onPress={() => toggleRow(key)}
+      accessibilityRole="button"
+      accessibilityLabel={`${label}, ${text}`}
+      accessibilityState={{ expanded: openRow === key }}
+      style={styles.row}
+      testID={testID}
+    >
+      <Text style={styles.rowLabel}>{label}</Text>
+      {rowValue(text, openRow === key)}
+    </Pressable>
+  );
+  const separator = <View style={styles.separator} />;
+  const calendar = (value: LocalDate, minimum: LocalDate, maximum: LocalDate | undefined, onPick: (date: LocalDate) => void, testID: string) => (
+    <View style={styles.calendar}>
+      <DateCalendar
+        value={value}
+        minimum={minimum}
+        {...(maximum === undefined ? {} : { maximum })}
+        width={calendarWidth}
+        height={CALENDAR_HEIGHT}
+        compact
+        onChange={onPick}
+        testID={testID}
+      />
+    </View>
+  );
+  // Heure (recette du 19/11/2026, k19 ; J1.8) : roulette native heures / minutes, ou 1-12 et AM / PM.
+  const timeColumns: WheelColumn[] = appUses24HourClock
+    ? [
+        {
+          values: TIME_HOURS,
+          selected: Math.floor(timeToDuration(form.time) / 60),
+          onChange: (hours) => update({ time: durationToTime(hours * 60 + (timeToDuration(form.time) % 60)) }),
+          format: twoDigits,
+          unit: tReminder.hours,
+          accessibilityLabel: tReminder.hours,
+          testID: "planning-time-hours",
+        },
+        {
+          values: TIME_MINUTES,
+          selected: timeToDuration(form.time) % 60,
+          onChange: (minutes) => update({ time: durationToTime(Math.floor(timeToDuration(form.time) / 60) * 60 + minutes) }),
+          format: twoDigits,
+          unit: tReminder.minutes,
+          accessibilityLabel: tReminder.minutes,
+          testID: "planning-time-minutes",
+        },
+      ]
+    : twelveHourColumns(timeToDuration(form.time), (minutes) => update({ time: durationToTime(minutes) }));
+  /**
+   * D-697 : « Répétition dépliée : une roulette à trois colonnes. À gauche : « Aucune », ou le préfixe « Tous les », accordé
+   * automatiquement (« Toutes les » avec semaines). L'accord n'est jamais un choix proposé. Au centre : le nombre. À droite :
+   * l'unité. « Aucune » masque le nombre, l'unité et les lignes Fin et Jours. » [Pastilles « aucune / toutes les », nombre (roulette
+   * en popover) et unité (bascule) — remplacées.]
+   */
+  const repetitionColumns: WheelColumn[] = [
+    {
+      values: REPETITION_KINDS,
+      selected: form.repetitionOn ? 1 : 0,
+      format: (value) => (value === 0 ? t.repetitionNone : everyPrefix(form.unit)),
+      width: PREFIX_WHEEL_WIDTH,
+      onChange: (value) => update({ repetitionOn: value === 1 }),
+      accessibilityLabel: t.repetition,
+      testID: "planning-repetition-kind-wheel",
+    },
+    ...(form.repetitionOn
+      ? [
+          {
+            values: everyValues,
+            selected: form.every,
+            width: NUMBER_WHEEL_WIDTH,
+            onChange: (every: number) => update({ every }),
+            accessibilityLabel: `${form.every} ${unitLabel(form.unit, form.every)}`,
+            testID: "planning-every-wheel",
+          },
+          {
+            values: REPETITION_UNITS,
+            selected: form.unit === "WEEK" ? 1 : 0,
+            format: (value: number) => unitLabel(value === 1 ? "WEEK" : "DAY", form.every),
+            width: UNIT_WHEEL_WIDTH,
+            onChange: (value: number) => changeUnit(value === 1 ? "WEEK" : "DAY"),
+            accessibilityLabel: t.unitWheel,
+            testID: "planning-unit-wheel",
+          },
+        ]
+      : []),
+  ];
+  /** D-697 : roulette du Rappel — Sans, 5 min, 15 min, 30 min, 1 h, 2 h, Autre…. */
+  const reminderColumns: WheelColumn[] = [
+    {
+      values: REMINDER_CHOICES,
+      selected: reminderIndex,
+      format: (index) => (index === 0 ? tReminder.none : index === REMINDER_OTHER_INDEX ? tReminder.otherChoice : reminderValueLabel(REMINDER_PRESETS[index - 1]!)),
+      width: REMINDER_WHEEL_WIDTH,
+      onChange: (index) => (index === REMINDER_OTHER_INDEX ? chooseCustomReminder() : chooseReminder(index === 0 ? null : REMINDER_PRESETS[index - 1]!, false)),
+      accessibilityLabel: tReminder.wheel,
+      testID: "planning-reminder-wheel",
+    },
+  ];
+  // Rappel « Autre » (D-524) : roulette heures / minutes existante, 24 h au plus (D-243).
+  const customReminderColumns: WheelColumn[] = [
+    {
+      values: REMINDER_HOURS,
+      selected: Math.floor((reminder ?? DEFAULT_REMINDER_MINUTES) / 60),
+      onChange: (hours) => setReminderParts(hours, (reminder ?? DEFAULT_REMINDER_MINUTES) % 60),
+      unit: tReminder.hours,
+      accessibilityLabel: tReminder.hours,
+      testID: "planning-reminder-hours",
+    },
+    {
+      values: REMINDER_MINUTES_STEP,
+      selected: ((reminder ?? DEFAULT_REMINDER_MINUTES) % 60) - (((reminder ?? DEFAULT_REMINDER_MINUTES) % 60) % 5),
+      onChange: (minutes) => setReminderParts(Math.floor((reminder ?? DEFAULT_REMINDER_MINUTES) / 60), minutes),
+      format: twoDigits,
+      unit: tReminder.minutes,
+      accessibilityLabel: tReminder.minutes,
+      testID: "planning-reminder-minutes",
+    },
+  ];
+  const startMinimum = boundWindow === null ? todayLocal() : windowStartMinimum(boundWindow, todayLocal());
 
   return (
     <ScreenShell>
@@ -835,127 +1005,184 @@ export function PlanningScreen({ params }: { readonly params: Params }) {
               </FadeText>
             ) : null}
 
-            {/* Carte 1 (D-521) : Programme ; Début le [date] à [heure]. Programme : aucune notion de programme dans KODJO. */}
-            <View style={styles.card} testID="planning-slot">
-              <View style={styles.line}>
-                <Text style={styles.label}>{t.program}</Text>
-                {/* D-545 (Hermann, 23/11/2026) : en modification depuis le Journal, la ligne ouvre la modale « Rattacher un
-                    programme » (feuille native). [Menu SwiftUI natif (recette du 23/11/2026, h) — remplacé ; sa largeur, mesurée
-                    une fois par `Host matchContents`, tronquait le nom après un changement de répétition (constat b).]
-                    x18 (Hermann : « On ne doit pas pouvoir modifier le programme depuis l'agenda. Le champ doit être visible mais
-                    non éditable. ») : occurrence de l'Agenda — valeur fixe. [Menu depuis l'Agenda (g2) — remplacé.] */}
-                {programChoosable && mode.kind === "edit" ? (
-                  <Pill
-                    label={selectedProgram?.name ?? t.programNone}
-                    onPress={openProgramChoice}
-                    accessibilityLabel={fillTemplate(t.programMenuAccessibility, { value: selectedProgram?.name ?? t.programNone })}
-                    testID="planning-program"
+            {/* Section 1 (D-697) : Programme, Début. [Carte 1 (D-521) : « Début le [date] à [heure] » en pastilles — remplacé.] */}
+            <View style={styles.section} testID="planning-slot">
+              {/* D-697 : « Programme : ouvre le choix du programme existant (D-579) » — modale « Rattacher un programme » (D-545), en
+                  modification depuis le Journal. x18 (Hermann : « On ne doit pas pouvoir modifier le programme depuis l'agenda. Le
+                  champ doit être visible mais non éditable. ») : ailleurs, valeur fixe. */}
+              {programChoosable && mode.kind === "edit" ? (
+                <Pressable
+                  onPress={openProgramChoice}
+                  accessibilityRole="button"
+                  accessibilityLabel={fillTemplate(t.programMenuAccessibility, { value: selectedProgram?.name ?? t.programNone })}
+                  style={styles.row}
+                  testID="planning-program"
+                >
+                  <Text style={styles.rowLabel}>{t.program}</Text>
+                  {rowValue(selectedProgram?.name ?? t.programNone, false)}
+                </Pressable>
+              ) : (
+                <View style={styles.row} accessible accessibilityLabel={`${t.program} : ${shownProgram?.name ?? t.programNone}`} testID="planning-program">
+                  <Text style={styles.rowLabel}>{t.program}</Text>
+                  {rowValue(shownProgram?.name ?? t.programNone, false)}
+                </View>
+              )}
+              {separator}
+              {/* D-697 : « Début : la date et l'heure, deux valeurs touchables séparément. La date ouvre le calendrier intégré, l'heure
+                  la roulette. » */}
+              <View style={styles.row}>
+                <Text style={styles.rowLabel}>{t.start}</Text>
+                <View style={styles.rowValues}>
+                  <Pressable
+                    onPress={() => toggleRow("START_DATE")}
+                    accessibilityRole="button"
+                    accessibilityLabel={`${t.datePicker}, ${formatShortDate(form.startDate)}`}
+                    accessibilityState={{ expanded: openRow === "START_DATE" }}
+                    testID="planning-start-date"
+                  >
+                    {rowValue(formatShortDate(form.startDate), openRow === "START_DATE")}
+                  </Pressable>
+                  <Pressable
+                    onPress={() => toggleRow("START_TIME")}
+                    accessibilityRole="button"
+                    accessibilityLabel={`${t.timePicker}, ${form.time}`}
+                    accessibilityState={{ expanded: openRow === "START_TIME" }}
+                    testID="planning-start-time"
+                  >
+                    {rowValue(form.time, openRow === "START_TIME")}
+                  </Pressable>
+                </View>
+              </View>
+              <PeriodDrawer open={openRow === "START_DATE"} height={CALENDAR_ZONE_HEIGHT} separator={separator} testID="planning-start-date-drawer">
+                {calendar(form.startDate, startMinimum, boundWindow?.end, changeStartDate, "planning-start-calendar")}
+              </PeriodDrawer>
+              <PeriodDrawer open={openRow === "START_TIME"} height={WHEEL_HEIGHT} separator={separator} testID="planning-start-time-drawer">
+                <View style={styles.wheel}>
+                  <PlanningWheel
+                    height={WHEEL_HEIGHT}
+                    columns={timeColumns}
+                    android={
+                      <DurationWheelPicker
+                        totalSeconds={timeToDuration(form.time)}
+                        maxTotalSeconds={TIME_MAX_MINUTES}
+                        units={TIME_UNITS}
+                        minutesAccessibilityLabel={tReminder.hours}
+                        secondsAccessibilityLabel={tReminder.minutes}
+                        cancelAccessibilityLabel={tReminder.cancel}
+                        validateAccessibilityLabel={tReminder.validate}
+                        onCancel={() => setOpenRow(null)}
+                        onValidate={(minutes) => {
+                          setOpenRow(null);
+                          update({ time: durationToTime(minutes) });
+                        }}
+                      />
+                    }
                   />
-                ) : (
-                  <View style={styles.pill} accessible accessibilityLabel={`${t.program} : ${shownProgram?.name ?? t.programNone}`} testID="planning-program">
-                    <Text style={styles.pillText}>{shownProgram?.name ?? t.programNone}</Text>
-                  </View>
-                )}
-              </View>
-              <View style={styles.line}>
-                <Text style={styles.label}>{t.start}</Text>
-                <Text style={styles.label}>{t.on}</Text>
-                <View ref={startDateRef} collapsable={false}>
-                  <Pill label={formatShortDate(form.startDate)} onPress={() => openPopover("START", startDateRef)} accessibilityLabel={`${t.datePicker}, ${formatShortDate(form.startDate)}`} testID="planning-start-date" />
                 </View>
-                <Text style={styles.label}>{t.at}</Text>
-                <View ref={timeRef} collapsable={false}>
-                  <Pill label={form.time} onPress={() => openPopover("TIME", timeRef)} accessibilityLabel={`${t.timePicker}, ${form.time}`} testID="planning-start-time" />
-                </View>
-              </View>
+              </PeriodDrawer>
             </View>
 
-            {/* Carte 2 (D-520, RM-257) : Répétition sans interrupteur. Absente pour une occurrence seule : la récurrence ne se
-                change pas depuis l'Agenda (D-536, point 4). */}
+            {/* Section 2 (D-697) : Répétition, Fin, Jours. Absente pour une occurrence seule : la récurrence ne se change pas depuis
+                l'Agenda (D-536, point 4). [Carte 2 (D-520, RM-257) : phrase « toutes les 2 semaines jusqu'au … » en pastilles —
+                remplacée.] */}
             {editing !== null ? null : (
-            <View style={styles.card} testID="planning-repetition">
-              <View style={styles.repetition}>
-                <Text style={[styles.label, styles.repetitionLabel]}>{t.repetition}</Text>
-                <View style={styles.repetitionValues}>
-                  <View style={styles.wrapLine}>
-                    <Pill
-                      label={form.repetitionOn ? everyLabel(form.unit) : t.none}
-                      onPress={() => update({ repetitionOn: !form.repetitionOn })}
-                      accessibilityLabel={fillTemplate(t.repetitionKindAccessibility, { value: form.repetitionOn ? everyLabel(form.unit) : t.none })}
-                      testID="planning-repetition-kind"
-                    />
-                    {form.repetitionOn ? (
-                      <>
-                        <View ref={everyRef} collapsable={false}>
-                          <Pill
-                            label={String(form.every)}
-                            onPress={() => openPopover("EVERY", everyRef)}
-                            accessibilityLabel={`${form.every} ${unitLabel(form.unit, form.every)}`}
-                            testID="planning-every"
+              <View style={styles.section} testID="planning-repetition">
+                {row("REPETITION", t.repetition, repetitionLabel(form), "planning-repetition-row")}
+                <PeriodDrawer open={openRow === "REPETITION"} height={WHEEL_HEIGHT} separator={separator} testID="planning-repetition-drawer">
+                  <View style={styles.wheel}>
+                    <PlanningWheel height={WHEEL_HEIGHT} columns={repetitionColumns} android={null} />
+                  </View>
+                </PeriodDrawer>
+                {showEndAndDays ? (
+                  <>
+                    {separator}
+                    {/* D-697 : « Fin : valeur « Jusqu'au 12 oct. 2026 » ou « Pendant 4 semaines ». Dépliée : un contrôle segmenté natif
+                        « Pendant | Jusqu'au ». Jusqu'au : le calendrier intégré. Pendant : une roulette du nombre de semaines. Mêmes
+                        règles qu'aujourd'hui pour la bascule jusqu'au / pendant » (`withEndKind`, recette du 19/11/2026, d4).
+                        À CLARIFIER (D-697) : « roulette du nombre de semaines » — la roulette compte dans l'unité de la répétition,
+                        comme aujourd'hui (semaines, ou jours depuis la recette du 19/11/2026 au soir), bornée par le programme. */}
+                    {row("END", t.end, endLabel(form, formatShortDate), "planning-end-row")}
+                    <PeriodDrawer
+                      open={openRow === "END"}
+                      height={SEGMENT_ZONE + (form.endKind === "UNTIL" ? CALENDAR_ZONE_HEIGHT : WHEEL_HEIGHT)}
+                      separator={separator}
+                      testID="planning-end-drawer"
+                    >
+                      <View style={styles.segmentZone}>
+                        <Segmented
+                          options={[
+                            { value: "FOR", label: t.duringOption, available: true },
+                            { value: "UNTIL", label: t.untilOption, available: true },
+                          ]}
+                          value={form.endKind}
+                          onChange={(kind) => setForm((current) => (current === null || current.endKind === kind ? current : withEndKind(current)))}
+                          testID="planning-end-kind-segmented"
+                        />
+                      </View>
+                      {form.endKind === "UNTIL" ? (
+                        calendar(form.endDate, form.startDate, boundWindow?.end, (value) => setForm((current) => (current === null ? current : withEndDate(current, value))), "planning-end-calendar")
+                      ) : (
+                        <View style={styles.wheel}>
+                          <PlanningWheel
+                            height={WHEEL_HEIGHT}
+                            columns={[
+                              {
+                                values: endCountValues,
+                                selected: form.endCount,
+                                onChange: (count) => setForm((current) => (current === null ? current : withEndCount(current, count))),
+                                unit: unitLabel(form.unit, form.endCount),
+                                accessibilityLabel: fillTemplate(t.endCountAccessibility, { count: String(form.endCount), unit: unitLabel(form.unit, form.endCount) }),
+                                testID: "planning-end-count-wheel",
+                              },
+                            ]}
+                            android={
+                              <NumberWheelPicker
+                                value={form.endCount}
+                                accessibilityLabel={t.during}
+                                onCancel={() => setOpenRow(null)}
+                                onValidate={(count) => {
+                                  setOpenRow(null);
+                                  setForm((current) => (current === null ? current : withEndCount(current, count)));
+                                }}
+                                cancelAccessibilityLabel={tReminder.cancel}
+                                validateAccessibilityLabel={tReminder.validate}
+                              />
+                            }
                           />
                         </View>
-                        <Pill
-                          label={unitLabel(form.unit, form.every)}
-                          onPress={() => setForm((current) => (current === null ? current : withUnit(current, current.unit === "WEEK" ? "DAY" : "WEEK")))}
-                          accessibilityLabel={fillTemplate(t.unitAccessibility, { value: unitLabel(form.unit, form.every) })}
-                          testID="planning-unit"
-                        />
+                      )}
+                    </PeriodDrawer>
+                    {/* D-697 : « Jours : les pastilles L M M J V S D directement dans la ligne, sans dépliage. Ligne affichée seulement
+                        pour l'unité semaines (règle inchangée, D-520). » */}
+                    {form.unit === "WEEK" ? (
+                      <>
+                        {separator}
+                        <View style={styles.row} testID="planning-weekdays-row">
+                          <Text style={styles.rowLabel}>{t.weekdays}</Text>
+                          <View style={styles.weekdays} testID="planning-weekdays">
+                            {WEEKDAYS.map((day: Weekday) => {
+                              const selected = form.weekdays.includes(day);
+                              return (
+                                <Pressable
+                                  key={day}
+                                  onPress={() => update({ weekdays: toggleWeekday(form.weekdays, day) })}
+                                  accessibilityRole="checkbox"
+                                  accessibilityLabel={strings.planning.weekdayNames[day - 1]}
+                                  accessibilityState={{ checked: selected }}
+                                  style={[styles.weekday, selected ? styles.weekdaySelected : null]}
+                                  testID={`planning-weekday-${day}`}
+                                >
+                                  <Text style={[styles.weekdayLabel, selected ? styles.weekdayLabelSelected : null]}>{strings.planning.weekdayLetters[day - 1]}</Text>
+                                </Pressable>
+                              );
+                            })}
+                          </View>
+                        </View>
                       </>
                     ) : null}
-                  </View>
-                  {form.repetitionOn ? (
-                    <FadeView style={styles.wrapLine}>
-                      {/* Recette du 19/11/2026 (d4) : « jusqu'au » ↔ « pendant » (D-331), pour les semaines et, depuis la recette
-                          du 19/11/2026 au soir, pour les jours. */}
-                      <Pill
-                        label={form.endKind === "UNTIL" ? t.until : t.during}
-                        onPress={() => setForm((current) => (current === null ? current : withEndKind(current)))}
-                        accessibilityLabel={fillTemplate(t.endKindAccessibility, { value: form.endKind === "UNTIL" ? t.until : t.during })}
-                        testID="planning-end-kind"
-                      />
-                      {form.endKind === "FOR" ? (
-                        <>
-                          <View ref={endCountRef} collapsable={false}>
-                            <Pill
-                              label={String(form.endCount)}
-                              onPress={() => openPopover("END_COUNT", endCountRef)}
-                              accessibilityLabel={fillTemplate(t.endCountAccessibility, { count: String(form.endCount), unit: unitLabel(form.unit, form.endCount) })}
-                              testID="planning-end-count"
-                            />
-                          </View>
-                          <Text style={[styles.pillText, styles.untilWord]}>{unitLabel(form.unit, form.endCount)}</Text>
-                        </>
-                      ) : (
-                        <View ref={endDateRef} collapsable={false}>
-                          <Pill label={formatShortDate(form.endDate)} onPress={() => openPopover("END", endDateRef)} accessibilityLabel={`${t.endDatePicker}, ${formatShortDate(form.endDate)}`} testID="planning-end-date" />
-                        </View>
-                      )}
-                    </FadeView>
-                  ) : null}
-                  {/* D-520 : jours de la semaine pour l'unité semaines seulement, de « toutes les » au bord droit. */}
-                  {form.repetitionOn && form.unit === "WEEK" ? (
-                    <FadeView style={styles.weekdays} testID="planning-weekdays">
-                      {WEEKDAYS.map((day: Weekday) => {
-                        const selected = form.weekdays.includes(day);
-                        return (
-                          <Pressable
-                            key={day}
-                            onPress={() => update({ weekdays: toggleWeekday(form.weekdays, day) })}
-                            accessibilityRole="checkbox"
-                            accessibilityLabel={strings.planning.weekdayNames[day - 1]}
-                            accessibilityState={{ checked: selected }}
-                            style={[styles.weekday, selected ? styles.weekdaySelected : null]}
-                            testID={`planning-weekday-${day}`}
-                          >
-                            <Text style={[styles.weekdayLabel, selected ? styles.weekdayLabelSelected : null]}>{strings.planning.weekdayLetters[day - 1]}</Text>
-                          </Pressable>
-                        );
-                      })}
-                    </FadeView>
-                  ) : null}
-                </View>
+                  </>
+                ) : null}
               </View>
-            </View>
             )}
 
             {/* Carte 3 (D-519, RM-253 à RM-256) : Séance par créneau. */}
@@ -993,25 +1220,40 @@ export function PlanningScreen({ params }: { readonly params: Params }) {
               ) : null}
             </View>
 
-            {/* Carte 4 (D-524) : Rappel sans interrupteur — Sans / 15' / 30' / 1h / Autre, de même largeur. */}
-            <View style={[styles.card, styles.reminderCard]} testID="planning-reminder">
-              <Text style={styles.label}>{tReminder.title}</Text>
-              <View ref={reminderRef} collapsable={false} style={styles.reminderOptions}>
-                <SegmentedControl
-                  options={[
-                    { value: "NONE", label: tReminder.none },
-                    ...REMINDER_PRESETS.map((minutes) => ({ value: String(minutes), label: reminderLabel(minutes) })),
-                    { value: "OTHER", label: customReminder ? reminderLabel(reminder) : tReminder.other, accessibilityLabel: tReminder.customTitle },
-                  ]}
-                  value={reminder === null ? "NONE" : customReminder ? "OTHER" : String(reminder)}
-                  onChange={(value) => {
-                    if (value === "OTHER") openReminderWheel();
-                    else chooseReminder(value === "NONE" ? null : Number(value), false);
-                  }}
-                  labelStyle={styles.reminderOption}
-                  testID="planning-reminder-options"
-                />
-              </View>
+            {/* Section 4 (D-697) : Rappel — valeur « 15 min », « Sans »… ; dépliée, une roulette Sans, 5 min, 15 min, 30 min, 1 h,
+                2 h, Autre… ; « Autre… » ouvre la roulette heures / minutes existante (D-524), sous la première. [Carte 4 (D-524) :
+                rangée de boutons Sans / 15' / 30' / 1h / Autre, de même largeur — remplacée.] */}
+            <View style={styles.section} testID="planning-reminder">
+              {row("REMINDER", tReminder.title, reminderValueLabel(reminder), "planning-reminder-row")}
+              <PeriodDrawer open={openRow === "REMINDER"} height={customReminder ? WHEEL_HEIGHT * 2 : WHEEL_HEIGHT} separator={separator} testID="planning-reminder-drawer">
+                <View style={styles.wheel}>
+                  <PlanningWheel height={WHEEL_HEIGHT} columns={reminderColumns} android={null} />
+                </View>
+                {customReminder ? (
+                  <View style={styles.wheel} testID="planning-reminder-custom">
+                    <PlanningWheel
+                      height={WHEEL_HEIGHT}
+                      columns={customReminderColumns}
+                      android={
+                        <DurationWheelPicker
+                          totalSeconds={reminder ?? DEFAULT_REMINDER_MINUTES}
+                          valueGrid={Array.from({ length: REMINDER_MAX_MINUTES / 5 }, (_, index) => (index + 1) * 5)}
+                          units={TIME_UNITS}
+                          minutesAccessibilityLabel={tReminder.hours}
+                          secondsAccessibilityLabel={tReminder.minutes}
+                          cancelAccessibilityLabel={tReminder.cancel}
+                          validateAccessibilityLabel={tReminder.validate}
+                          onCancel={() => setOpenRow(null)}
+                          onValidate={(minutes) => {
+                            setOpenRow(null);
+                            update({ reminderMinutes: minutes });
+                          }}
+                        />
+                      }
+                    />
+                  </View>
+                ) : null}
+              </PeriodDrawer>
             </View>
 
             {saveFailed ? (
@@ -1065,158 +1307,6 @@ export function PlanningScreen({ params }: { readonly params: Params }) {
           testIDPrefix="planning-modify"
         />
       ) : null}
-
-      {/* D-520 : roulettes natives en popover près du champ — fond grisé, ni titre, ni bouton. */}
-      <PlanningWheelPopover
-        anchor={popover?.kind === "EVERY" ? popover.anchor : null}
-        columns={[{ values: everyValues, selected: form.every, onChange: (every) => update({ every }), accessibilityLabel: t.repetition, testID: "planning-every-wheel" }]}
-        onDismiss={() => setPopover(null)}
-        android={
-          <NumberWheelPicker
-            value={form.every}
-            accessibilityLabel={t.repetition}
-            onCancel={() => setPopover(null)}
-            onValidate={(every) => {
-              setPopover(null);
-              update({ every: Math.max(multiplierBounds[0]!, Math.min(multiplierBounds[1]!, every)) });
-            }}
-            cancelAccessibilityLabel={tReminder.cancel}
-            validateAccessibilityLabel={tReminder.validate}
-          />
-        }
-        testID="planning-every-popover"
-      />
-      <PlanningWheelPopover
-        anchor={popover?.kind === "END_COUNT" ? popover.anchor : null}
-        columns={[
-          {
-            values: boundWindow === null ? END_COUNTS : END_COUNTS.filter((count) => count <= maxEndCount(form.unit, form.startDate, boundWindow.end)),
-            selected: form.endCount,
-            onChange: (count) => setForm((current) => (current === null ? current : withEndCount(current, count))),
-            accessibilityLabel: t.during,
-            testID: "planning-end-count-wheel",
-          },
-        ]}
-        onDismiss={() => setPopover(null)}
-        android={
-          <NumberWheelPicker
-            value={form.endCount}
-            accessibilityLabel={t.during}
-            onCancel={() => setPopover(null)}
-            onValidate={(count) => {
-              setPopover(null);
-              setForm((current) => (current === null ? current : withEndCount(current, count)));
-            }}
-            cancelAccessibilityLabel={tReminder.cancel}
-            validateAccessibilityLabel={tReminder.validate}
-          />
-        }
-        testID="planning-end-count-popover"
-      />
-      <PlanningWheelPopover
-        anchor={popover?.kind === "REMINDER" ? popover.anchor : null}
-        columns={[
-          {
-            values: REMINDER_HOURS,
-            selected: Math.floor((reminder ?? DEFAULT_REMINDER_MINUTES) / 60),
-            onChange: (hours) => setReminderParts(hours, (reminder ?? DEFAULT_REMINDER_MINUTES) % 60),
-            unit: tReminder.hours,
-            accessibilityLabel: tReminder.hours,
-            testID: "planning-reminder-hours",
-          },
-          {
-            values: REMINDER_MINUTES_STEP,
-            selected: ((reminder ?? DEFAULT_REMINDER_MINUTES) % 60) - (((reminder ?? DEFAULT_REMINDER_MINUTES) % 60) % 5),
-            onChange: (minutes) => setReminderParts(Math.floor((reminder ?? DEFAULT_REMINDER_MINUTES) / 60), minutes),
-            format: twoDigits,
-            unit: tReminder.minutes,
-            accessibilityLabel: tReminder.minutes,
-            testID: "planning-reminder-minutes",
-          },
-        ]}
-        onDismiss={() => setPopover(null)}
-        android={
-          <DurationWheelPicker
-            totalSeconds={reminder ?? DEFAULT_REMINDER_MINUTES}
-            valueGrid={Array.from({ length: REMINDER_MAX_MINUTES / 5 }, (_, index) => (index + 1) * 5)}
-            units={TIME_UNITS}
-            minutesAccessibilityLabel={tReminder.hours}
-            secondsAccessibilityLabel={tReminder.minutes}
-            cancelAccessibilityLabel={tReminder.cancel}
-            validateAccessibilityLabel={tReminder.validate}
-            onCancel={() => setPopover(null)}
-            onValidate={(minutes) => {
-              setPopover(null);
-              update({ reminderMinutes: minutes });
-            }}
-          />
-        }
-        testID="planning-reminder-popover"
-      />
-
-      {/* Heure (recette du 19/11/2026, k19) : roulette native heures / minutes en popover, sans titre ni bouton. */}
-      <PlanningWheelPopover
-        anchor={popover?.kind === "TIME" ? popover.anchor : null}
-        columns={appUses24HourClock ? [
-          {
-            values: TIME_HOURS,
-            selected: Math.floor(timeToDuration(form.time) / 60),
-            onChange: (hours) => update({ time: durationToTime(hours * 60 + (timeToDuration(form.time) % 60)) }),
-            format: twoDigits,
-            unit: tReminder.hours,
-            accessibilityLabel: tReminder.hours,
-            testID: "planning-time-hours",
-          },
-          {
-            values: TIME_MINUTES,
-            selected: timeToDuration(form.time) % 60,
-            onChange: (minutes) => update({ time: durationToTime(Math.floor(timeToDuration(form.time) / 60) * 60 + minutes) }),
-            format: twoDigits,
-            unit: tReminder.minutes,
-            accessibilityLabel: tReminder.minutes,
-            testID: "planning-time-minutes",
-          },
-        ] : twelveHourColumns(timeToDuration(form.time), (minutes) => update({ time: durationToTime(minutes) }))}
-        onDismiss={() => setPopover(null)}
-        android={
-          <DurationWheelPicker
-            totalSeconds={timeToDuration(form.time)}
-            maxTotalSeconds={TIME_MAX_MINUTES}
-            units={TIME_UNITS}
-            minutesAccessibilityLabel={tReminder.hours}
-            secondsAccessibilityLabel={tReminder.minutes}
-            cancelAccessibilityLabel={tReminder.cancel}
-            validateAccessibilityLabel={tReminder.validate}
-            onCancel={() => setPopover(null)}
-            onValidate={(minutes) => {
-              setPopover(null);
-              update({ time: durationToTime(minutes) });
-            }}
-          />
-        }
-        testID="planning-time-popover"
-      />
-      {/* Dates (recette du 19/11/2026, k19) : calendrier natif en popover, sans titre ni bouton ; le jour touché s'applique. */}
-      <PlanningPopover
-        anchor={popover?.kind === "START" || popover?.kind === "END" ? popover.anchor : null}
-        width={DATE_PANEL_WIDTH}
-        onDismiss={() => setPopover(null)}
-        testID="planning-date-popover"
-      >
-        {popover?.kind === "START" || popover?.kind === "END" ? (
-          <DateCalendar
-            value={popover.kind === "START" ? form.startDate : form.endDate}
-            minimum={
-              popover.kind === "START" ? (boundWindow === null ? todayLocal() : windowStartMinimum(boundWindow, todayLocal())) : form.startDate
-            }
-            {...(boundWindow !== null ? { maximum: boundWindow.end } : {})}
-            onChange={(value) => {
-              if (popover.kind === "START") changeStartDate(value);
-              else setForm((current) => (current === null ? current : withEndDate(current, value)));
-            }}
-          />
-        ) : null}
-      </PlanningPopover>
       <View pointerEvents="none" style={[styles.noticeAnchor, { bottom: insets.bottom + spacing[16] }]}>
         <TransientNotification message={notice} onDismiss={() => setNotice(null)} durationMs={RENAMED_NOTICE_MS} testID="planning-renamed-notice" />
       </View>
@@ -1442,17 +1532,25 @@ const styles = StyleSheet.create({
   notice: { ...type.label, color: colors.textSecondary },
   // D-521 : fond et trait de la carte du Profil (`GuidanceSettingsForm`, variante écran), rayon 12, marges 12.
   card: { backgroundColor: colors.surfaceSubtle, borderWidth: 1, borderColor: colors.background, borderRadius: 12, padding: spacing[12], gap: spacing[12] },
-  line: { flexDirection: "row", alignItems: "center", flexWrap: "wrap", gap: spacing[8] },
-  wrapLine: { flexDirection: "row", alignItems: "center", flexWrap: "wrap", gap: spacing[8] },
-  // Figma `12650:27854` : libellés 16 regular, valeurs 16 semi-bold.
+  // D-697 : sections grises arrondies (même fond et même trait que la carte de la grille), lignes de 44 séparées d'un trait,
+  // comme la carte de la période du programme (PROG 13c / 13d, `ProgramSheetScreen`). [Pastilles grises à valeur bleue
+  // (`pill`, `pillText`), phrases sur plusieurs lignes (`line`, `wrapLine`, `repetition`) — remplacées.]
+  section: { backgroundColor: colors.surfaceSubtle, borderWidth: 1, borderColor: colors.background, borderRadius: 12, overflow: "hidden" },
+  row: { height: 44, flexDirection: "row", alignItems: "center", justifyContent: "space-between", paddingHorizontal: spacing[16], gap: spacing[8] },
+  rowLabel: { ...type.body, fontSize: 15, color: colors.textPrimary },
+  rowValues: { flexDirection: "row", alignItems: "center", gap: spacing[4] },
+  rowValue: { flexShrink: 1, paddingHorizontal: spacing[8], paddingVertical: 4, borderRadius: 8 },
+  // D-697 : « la valeur sur fond bleu clair » quand sa ligne est dépliée.
+  rowValueSelected: { backgroundColor: colors.contextBand },
+  rowValueText: { fontFamily: "Inter_600SemiBold", fontWeight: "600", fontSize: 15, color: colors.primary },
+  separator: { height: 1, backgroundColor: colors.border, marginHorizontal: spacing[12] },
+  calendar: { flex: 1, alignItems: "center" },
+  wheel: { height: WHEEL_HEIGHT, alignItems: "center", justifyContent: "center" },
+  segmentZone: { height: SEGMENT_ZONE },
+  // Figma `12650:27854` : libellés 16 regular (titre « Séance par créneau »).
   label: { ...type.body, fontSize: 16, lineHeight: 20, color: colors.textPrimary },
-  pill: { minHeight: 32, paddingHorizontal: spacing[8], borderRadius: 8, backgroundColor: colors.border, justifyContent: "center" },
-  pillText: { ...type.segmentedLabel, color: colors.primary },
-  untilWord: { paddingHorizontal: spacing[8] },
-  repetition: { flexDirection: "row", alignItems: "flex-start", gap: spacing[8] },
-  repetitionLabel: { paddingTop: 6 },
-  repetitionValues: { flex: 1, gap: spacing[12] },
-  weekdays: { flexDirection: "row", justifyContent: "space-between" },
+  // D-697 : pastilles L M M J V S D dans la ligne Jours. [Rangée pleine largeur sous la phrase (D-520) — remplacée.]
+  weekdays: { flexDirection: "row", gap: spacing[4] },
   weekday: {
     width: 32,
     height: 32,
@@ -1485,9 +1583,6 @@ const styles = StyleSheet.create({
   pointPlayed: { backgroundColor: colors.selection, borderColor: colors.selection },
   // Créneaux autres que celui de l'occurrence ouverte : grisés (D-536, point 4). [Opacité : choix technique, sans maquette.]
   pointMuted: { opacity: 0.3 },
-  reminderCard: { flexDirection: "row", alignItems: "center" },
-  reminderOptions: { flex: 1 },
-  reminderOption: { ...type.listCardTitle },
   error: { ...type.label, color: colors.danger },
 });
 

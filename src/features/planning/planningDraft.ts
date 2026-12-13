@@ -292,3 +292,43 @@ export function moveRow(form: FormDraft, from: number, to: number): FormDraft {
   };
   return { ...form, entries: move(form.entries), grid: { cycle: form.grid.cycle, points: move(form.grid.points) } };
 }
+
+/**
+ * D-697 (Hermann, 13/12/2026) : préfixe de la colonne gauche de la roulette Répétition — « Tous les », « Toutes les » avec
+ * semaines. « L'accord n'est jamais un choix proposé » : il suit l'unité.
+ */
+export function everyPrefix(unit: RepetitionUnit): string {
+  return unit === "WEEK" ? strings.planning.form.everyPrefixFeminine : strings.planning.form.everyPrefixMasculine;
+}
+
+/**
+ * D-697 : valeur de la ligne Répétition — « Toutes les 2 semaines », « Tous les jours »… ou « Aucune ». Au singulier, formes
+ * naturelles (« Toutes les semaines », « Tous les jours »), comme `formatRecurrence` et la synthèse.
+ */
+export function repetitionLabel(form: Pick<FormDraft, "repetitionOn" | "unit" | "every">): string {
+  const p = strings.planning;
+  if (!form.repetitionOn) return p.form.repetitionNone;
+  if (form.unit === "DAY") return form.every === 1 ? p.calendar.everyDay : p.calendar.everyDays.replace("{count}", String(form.every));
+  return form.every === 1 ? p.summary.everyWeek : p.summary.everyWeeks.replace("{count}", String(form.every));
+}
+
+/** D-697 : valeur de la ligne Fin — « Jusqu'au 12 oct. 2026 » ou « Pendant 4 semaines » (`formatDate` : date courte de l'écran). */
+export function endLabel(form: Pick<FormDraft, "endKind" | "endDate" | "endCount" | "unit">, formatDate: (date: LocalDate) => string): string {
+  const t = strings.planning.form;
+  return form.endKind === "UNTIL"
+    ? t.endUntilValue.replace("{date}", formatDate(form.endDate))
+    : t.endDuringValue.replace("{count}", String(form.endCount)).replace("{unit}", unitLabel(form.unit, form.endCount));
+}
+
+/**
+ * D-697 : valeur de la ligne Rappel et libellés de sa roulette — « 15 min », « 1 h », « 1 h 30 » ; `null` : « Sans ».
+ * [Libellés courts « 15' », « 1h », « 1h20 » des boutons (`reminderLabel`, Figma `12650:27854`) — remplacés à l'écran.]
+ */
+export function reminderValueLabel(minutes: number | null): string {
+  const r = strings.planning.reminder;
+  if (minutes === null) return r.none;
+  if (minutes < 60) return r.minutesValue.replace("{count}", String(minutes));
+  const hours = String(Math.floor(minutes / 60));
+  const rest = minutes % 60;
+  return rest === 0 ? r.hoursValue.replace("{hours}", hours) : r.hoursMinutesValue.replace("{hours}", hours).replace("{minutes}", String(rest).padStart(2, "0"));
+}

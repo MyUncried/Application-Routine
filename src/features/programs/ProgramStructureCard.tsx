@@ -45,7 +45,8 @@ const DEFAULT_REST: RestSetting = { durationDays: 2, cadenceDays: 10, rhythm: "P
 const EVERY_PERIODS = range(1, 12);
 const PERIOD_DAYS = range(1, 60);
 const UNITS = [0, 1];
-const SEGMENT_ZONE = 48;
+/** Zone d'un contrôle segmenté sous une ligne (aussi utilisée par Planifier, D-697). */
+export const SEGMENT_ZONE = 48;
 
 /** Repos sans date du dernier repos : « Fin du programme » (Q-D690-1). */
 function withoutLastDate(rest: RestSetting): RestSetting {
@@ -431,8 +432,9 @@ export function ProgramStructureCard({ open, onDismiss, setting, start, end, end
  * Contrôle segmenté natif (`@expo/ui`, `pickerStyle("segmented")` — REWORK06), taille minimale `controlSize("mini")` (recette du
  * 12/12/2026, Hermann : « il faut réduire la taille des contrôles segment au maximum »). Une option indisponible est écrite en gris ; la choisir
  * est refusé par le domaine, qui donne sa raison (la sélection reste sur la valeur courante).
+ * D-697 (Hermann, 13/12/2026) : repris tel quel par « Planifier » (Fin : « Pendant | Jusqu'au »).
  */
-function Segmented({
+export function Segmented({
   options,
   value,
   onChange,
