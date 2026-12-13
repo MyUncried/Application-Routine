@@ -3898,3 +3898,18 @@ Demande de Hermann du 13/12/2026 : « ne permettre de ne renseigner que la date 
 
 Classe B.
 
+### D-697 — Planification d'une séance ou d'un parcours : format en lignes
+
+Demande de Hermann du 13/12/2026 : « peut-on réutiliser la modale de définition des dates et du repos du programme, pour la planification ? […] je parlais du format des modales, pas de leur contenu » ; validé le 13/12/2026 (« bon c'est ok »).
+
+- **Principe** : même contenu, même ordre et mêmes réglages qu'avant ; seul le format change, sur le modèle des cartes du programme (D-673, D-690). Sections grises arrondies ; une ligne par réglage, libellé à gauche, valeur en bleu à droite, sans pastille ; toucher la ligne la déplie sur place (valeur sur fond bleu clair), une seule ligne dépliée à la fois.
+- **Sections et lignes** : Programme, Début (date et heure, deux valeurs touchables séparément) ; Répétition, Fin, Jours ; Séance par créneau (inchangé, poignée de déplacement devant chaque séance) ; Paliers, Rappel.
+- **Répétition dépliée** : roulette à trois colonnes. À gauche « Aucune » ou le préfixe « Tous les », accordé automatiquement (« Toutes les » avec semaines) : l'accord n'est pas un choix. Au centre le nombre ; à droite l'unité (jours, semaines, mois). « Aucune » masque le nombre, l'unité, les lignes Fin et Jours.
+- **Fin dépliée** : contrôle segmenté « Pendant | Jusqu'au » (style développé : fond gris, option choisie sur pastille blanche) ; Jusqu'au : calendrier intégré ; Pendant : roulette du nombre de semaines. Valeur affichée : « Jusqu'au 12 oct. 2026 » ou « Pendant 4 semaines ».
+- **Jours** : pastilles L M M J V S D directement dans la ligne, sans dépliage ; ligne présente pour l'unité semaines seulement (règle inchangée).
+- **Rappel déplié** : roulette Sans, 5 min, 15 min, 30 min, 1 h, 2 h, Autre… ; « Autre… » ouvre la roulette heures / minutes existante (D-524). Remplace la rangée de boutons Sans / 15′ / 30′ / 1h / Autre.
+- **Programme** : ouvre le choix du programme existant (D-579) ; **Paliers** : ouvre la matrice existante.
+- Figma : « P-Planifier une séance — Format en lignes » (14734:26662) et ses dépliages Répétition (14737:26984), Fin (14737:27095), Rappel (14737:27245).
+
+Classe B.
+
