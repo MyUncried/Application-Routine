@@ -135,3 +135,8 @@ Communiqués dans le compte rendu de livraison.
 - Demande de Hermann : analyse des programmes (sport, fitness, yoga, remise en forme) en vue d'une page de formats de programme, sur le modèle des formats de séance.
 - Livrable : `docs/KODJO-Formats-programmes-analyse-2026-12-13.md` (proposition non arbitrée : 12 modèles, questionnaires, préremplissage sur le modèle actuel, 2 points à arbitrer).
 - Aucune règle validée, aucune modification Figma. Aucun test applicable.
+
+## Complément du 13/12/2026 — formats de programme, orientation validée
+
+- Orientation validée par Hermann : trois niveaux (libre, format, modèle) pour les programmes comme pour les séances ; contenu packagé fourni par Kodjo, à construire ; six formats retenus ; choix guidé des séances par type.
+- Analyse mise à jour : `docs/KODJO-Formats-programmes-analyse-2026-12-13.md`. Pas de modification Figma. Aucun test applicable.

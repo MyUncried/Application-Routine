@@ -1,6 +1,6 @@
 # KODJO — Formats de programme : analyse et proposition
 
-**Date :** 13/12/2026. **Statut :** proposition, à arbitrer par Hermann. Aucune règle validée.
+**Date :** 13/12/2026. **Statut :** orientation validée par Hermann le 13/12/2026 (trois niveaux, formats retenus, choix guidé des séances). Écrans et règles détaillées à concevoir.
 
 **Demande de Hermann :** « Fais une analyse des programmes de sport, fitness, yoga, remise en forme… J'aimerais créer une page de format de programme similaire à ce que j'ai fait pour les formats de séances. »
 
@@ -32,63 +32,69 @@ Le document « Programme / Modèle de Programme » V1.1 cité dans la documentat
 
 **Constats :**
 - Le marché pense en semaines, en séances par semaine et en étapes nommées. Les mêmes trois réglages reviennent presque partout : la durée, le nombre de séances par semaine et la progression.
-- Les applications grand public livrent du contenu tout fait. KODJO n'a aucun contenu préchargé : un modèle ne peut donc fournir que la structure, et l'utilisateur y place ses séances.
+- Les applications grand public livrent du contenu tout fait. KODJO fournira aussi du contenu packagé (mouvements, séances, programmes), encore à construire.
 - La décharge n'est pas un jour de repos : c'est une semaine où l'on s'entraîne moins. Dans KODJO, elle se traduit par une phase et un palier, pas par un repos.
 
-## 2. Proposition : page « Créer un programme »
+## 2. Trois façons de créer
 
-Grille de 12 cartes construite comme celle des formats de séance. La phrase d'usage tient sur deux lignes au plus.
+La même logique s'applique aux programmes et aux séances.
 
-| Carte | Phrase d'usage |
+| Niveau | Programme | Séance | Ce que l'utilisateur fait |
+|---|---|---|---|
+| Libre | Programme libre : ni structure ni contenu | Exercice libre | Tout construire |
+| Format | Structure prédéfinie : phases, périodes, repos, forme des routines, passage des paliers | AMRAP, EMOM, Tabata… | Choisir les séances (ou les mouvements), puis régler les volumes |
+| Modèle | Programme complet fourni par Kodjo : structure, séances, volumes | Séance type fournie par Kodjo (manque aujourd'hui) | Choisir la date de début et les jours de la semaine |
+
+- Après création, on obtient un programme ou une séance ordinaire, entièrement modifiable. Aucun lien n'est conservé avec le format ou le modèle.
+- Un modèle Kodjo est fabriqué à partir d'un format, auquel on ajoute des séances et des volumes.
+- **À qui sert le format** : au coach ou au pratiquant confirmé qui a ses propres séances, à celui dont le sport n'est pas couvert par le contenu Kodjo, et à Kodjo pour produire ses modèles. Le grand public passe par les modèles.
+
+## 3. Formats de programme retenus
+
+Ne sont des formats que les structures qui apportent quelque chose par rapport au programme libre. Progression linéaire, Ondulatoire, Semaine type et Entretien n'existeront que comme modèles : en format, leur structure serait presque vide.
+
+| Format | Phrase d'usage |
 |---|---|
-| Programme libre | Construire son propre programme |
-| Progression linéaire | Augmenter un peu chaque semaine |
 | Cycles avec décharge | Progresser sans s'épuiser |
 | Blocs | Enchaîner volume, intensité et pic de forme |
-| Ondulatoire | Varier l'intensité au fil des séances |
-| Semaine type | Répartir le travail sur la semaine |
-| Marche-course | Courir 30 minutes en 9 semaines |
 | Objectif date | Être prêt le jour J |
+| Marche-course | Courir 30 minutes en 9 semaines |
 | Reprise | Revenir progressivement après un arrêt |
 | Défi quotidien | Une séance par jour, sans interruption |
-| Remise en forme | Cardio, renforcement et mobilité |
-| Entretien | Garder son niveau |
 
-## 3. Questionnaires et préremplissage
+La page « Créer un programme » reprend la forme de « Créer un exercice » : une carte Programme libre, puis les six cartes de formats. Les modèles ont leur propre entrée, avec le contenu packagé.
+
+## 4. Questionnaires et préremplissage
 
 Principe commun :
-- Le questionnaire demande la durée, les séances par semaine et la ou les séances à planifier, choisies dans le catalogue, plus une question propre au modèle si nécessaire.
-- Il crée ensuite le programme complet (structure, phases, routines, paliers), qui s'ouvre dans l'écran du programme, entièrement modifiable.
-- Un modèle n'est jamais conservé comme lien : après création, c'est un programme ordinaire.
+- Le questionnaire demande la durée, les séances par semaine et les séances à planifier, plus une question propre au format si nécessaire.
+- Il crée ensuite le programme complet (structure, phases, routines, paliers), qui s'ouvre dans l'écran du programme.
 
-| Modèle | Questions | Phases | Routines | Paliers et franchissement |
+| Format | Questions | Phases (type de séance attendu) | Routines | Paliers et franchissement |
 |---|---|---|---|---|
-| Programme libre | Aucune | — | — | — (écran de création actuel) |
-| Progression linéaire | Durée (8 sem.), séances par semaine (3), séance | Une seule | 1 routine, N fois par semaine | 1 palier par semaine, après 1 semaine |
 | Cycles avec décharge | Nombre de cycles (3), semaines de charge (3), séances par semaine, séance | Charge 1, Décharge 1, Charge 2… (3 sem. / 1 sem.) | 1 routine transversale | 1 palier par phase, à la transition de phase ; la décharge est le palier allégé |
-| Blocs | Durée d'un bloc (3 sem.), une séance par bloc, séances par semaine | Accumulation, Intensification, Réalisation | 1 routine par phase, avec la séance du bloc | Facultatifs |
-| Ondulatoire | Durée, séances par semaine, 2 ou 3 séances (légère, moyenne, lourde) | Une seule | 1 routine en rotation sur les séances choisies | Aucun |
-| Semaine type | Répartition (corps entier, haut / bas, pousser / tirer / jambes), jours, une séance par rôle | Aucune | 1 routine par rôle, à jours fixes | Aucun |
-| Marche-course | Durée (9 sem.), séances par semaine (3), séance | Alterner, Allonger, Courir (3 sem. chacune) | 1 routine, un jour de repos entre deux séances | 1 palier par semaine, après 3 séances : une semaine incomplète se refait d'elle-même |
+| Blocs | Durée d'un bloc (3 sem.), séances par semaine, une séance par bloc | Accumulation, Intensification, Réalisation | 1 routine par phase | Facultatifs |
 | Objectif date | Date de l'échéance, durée totale, séances par semaine, séance | Base (50 %), Développement (35 %), Affûtage (15 %, 1 à 2 sem.), calculées à partir de la fin | 1 routine transversale | 1 palier par phase, à la transition de phase |
+| Marche-course | Durée (9 sem.), séances par semaine (3), séance (course) | Alterner, Allonger, Courir (3 sem. chacune) | 1 routine, un jour de repos entre deux séances | 1 palier par semaine, après 3 séances : une semaine incomplète se refait d'elle-même |
 | Reprise | Durée prévue, séances par semaine, séance | Étapes 1 à 4 | 1 routine | 1 palier par étape, franchissement manuel ; suivi de la douleur activé |
 | Défi quotidien | Nombre de jours (30), séance ou séances en rotation, un repos par semaine ou aucun | Une seule | 1 routine quotidienne | Facultatifs, 1 par semaine |
-| Remise en forme | Durée (12 sem.), séances de cardio, de renforcement et de mobilité par semaine | Démarrage (2 sem.), Progression, Consolidation | 1 routine transversale par activité | 1 palier par phase, à la transition de phase |
-| Entretien | Séances par semaine, séances | Aucune | 1 routine, en rotation si plusieurs séances | Aucun |
 
-## 4. Positions retenues dans la proposition
+**Choix guidé des séances.** Chaque phase ou chaque rôle du format porte un type de séance attendu (course, mobilité, renforcement…). Le catalogue s'ouvre filtré sur ce type, avec un accès « Toutes les séances ». Le filtre guide sans interdire, pour ne pas gêner l'utilisateur confirmé, qui est la cible du format.
 
-- **Valeurs des paliers.** Le modèle crée les paliers et leur franchissement en copiant la référence. L'utilisateur règle ensuite les valeurs dans la matrice. Aucune hausse automatique en pourcentage : les valeurs d'un palier restent explicites, et une règle de calcul obligerait à choisir les paramètres suivis dans le questionnaire.
-- **Décharge.** Elle prend la forme de phases alternées et d'un palier par phase, sans nouveau mécanisme.
-- **Ondulatoire.** Il passe par la rotation des séances de la routine, et non par des paliers en boucle.
+## 5. Règles retenues
+
+- **Valeurs des paliers.** Le format crée les paliers et leur franchissement en copiant les valeurs de la séance de départ. L'utilisateur règle ensuite les valeurs dans la matrice. Pas de hausse automatique en pourcentage.
+- **Décharge.** Elle prend la forme de phases alternées et d'un palier par phase. Ce n'est pas un repos.
 - **Objectif date.** La date de l'échéance devient la date de fin fixe (D-673), et les phases sont calculées à rebours à la création.
-- **Reprise.** KODJO n'interprète pas la douleur (application non médicale) : le passage d'étape reste manuel.
-- **Modèle et domaine.** Aucun nouvel objet. Un modèle est une préconfiguration de création, comme Tabata ou les départs rapides des formats de séance.
+- **Reprise.** KODJO n'interprète pas la douleur : le passage d'étape reste manuel.
+- **Aucun nouvel objet** dans le modèle de domaine pour les formats : un format est une préconfiguration de création.
 
-## 5. À arbitrer
+## 6. Ordre et dépendances
 
-1. **Séances dans le questionnaire.** Proposition : le questionnaire demande les séances, comme un format demande ses mouvements. Un rôle laissé vide ne crée pas de routine. L'autre option, qui consiste à créer la structure seule et à ajouter les routines ensuite, laisserait les phases vides et les paliers impossibles à créer.
-2. **Liste des 12 cartes.** Ajouts, retraits ou noms à revoir.
+1. Les formats de programme d'abord : ils ne dépendent d'aucun contenu et servent à fabriquer les modèles.
+2. Les modèles et les séances types ensuite, avec le contenu packagé de Kodjo.
+
+**Dépendance à vérifier.** Le choix guidé suppose que chaque séance porte un type. Il faut vérifier que les catégories actuelles des séances suffisent ; sinon, il faudra définir les types de séance.
 
 ## Sources
 
