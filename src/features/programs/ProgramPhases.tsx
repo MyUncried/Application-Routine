@@ -211,7 +211,8 @@ const styles = StyleSheet.create({
   phaseName: { fontFamily: "Inter_500Medium", fontWeight: "500", fontSize: 13, color: colors.textPrimary },
   phaseDuration: { ...type.supporting, fontSize: 11, color: colors.textSecondary },
   card: { backgroundColor: colors.background, borderRadius: 12, overflow: "hidden" },
-  cardRow: { minHeight: 44, flexDirection: "row", alignItems: "center", justifyContent: "space-between", paddingHorizontal: spacing[16], gap: spacing[12] },
+  // Hermann, 13/12/2026 : « appui sur la phase : réduire un peu la hauteur des lignes du cadre sous le plan ». [44 — remplacé.]
+  cardRow: { minHeight: 38, flexDirection: "row", alignItems: "center", justifyContent: "space-between", paddingHorizontal: spacing[16], gap: spacing[12] },
   cardLabel: { ...type.body, fontSize: 15, color: colors.textPrimary },
   cardInput: { flex: 1, textAlign: "right", fontFamily: "Inter_600SemiBold", fontWeight: "600", fontSize: 15, color: colors.primary, padding: 0 },
   cardValue: { fontFamily: "Inter_600SemiBold", fontWeight: "600", fontSize: 15, color: colors.primary },

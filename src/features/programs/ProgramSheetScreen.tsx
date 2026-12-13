@@ -1,7 +1,7 @@
 import { useFocusEffect, useRouter } from "expo-router";
 import { useCallback, useContext, useEffect, useRef, useState, type ReactNode, type RefObject } from "react";
 import Reanimated, { ReduceMotion, useAnimatedStyle, useSharedValue, withTiming } from "react-native-reanimated";
-import { Alert, Animated, Platform, Pressable, ScrollView, StyleSheet, Switch, Text, TextInput, View, type AlertButton, type LayoutChangeEvent } from "react-native";
+import { Alert, Animated, Platform, Pressable, ScrollView, StyleSheet, Switch, Text, TextInput, View, type AlertButton, type LayoutChangeEvent, type NativeScrollEvent, type NativeSyntheticEvent } from "react-native";
 import { GestureHandlerRootView } from "react-native-gesture-handler";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
@@ -20,7 +20,6 @@ import { computeProgramCalendar, computeProgramStructure, settingForNewEnd, sett
 import { initialCalendarSetting, serializeCalendarSetting, type CalendarSetting, type CalendarVersion } from "@/domain/programs/ProgramStructure";
 import { fillTemplate } from "@/features/activities/movementChoicePresentation";
 import { SwipeActionsRow } from "@/features/activities/SwipeActionsRow";
-import { JournalRoutineCard } from "@/features/planning/JournalRoutineCard";
 import { DateCalendar } from "@/features/planning/PlanningControls";
 import { PlanningPopover, PlanningWheel, PlanningWheelPopover, type PopoverAnchor } from "@/features/planning/PlanningWheelPopover";
 import { CreateMenu } from "@/features/sessions/CreateMenu";
@@ -52,21 +51,20 @@ import { PhaseCard, PhaseHeader, type PhaseItem, type PhaseTime } from "./Progra
 import { ProgramStructureCard } from "./ProgramStructureCard";
 import { planDuration, ProgramPlan } from "./ProgramPlan";
 import { buildDescriptivePlan } from "./planDescription";
-import { buildProgramPlan, canShift, defaultPlanView, isDescriptiveView, openingDay, shiftWindow, windowFor, type PlanWindow, type ProgramPlanModel } from "./programPlanModel";
+import { buildProgramPlan, canShift, defaultPlanView, isDescriptiveView, openingDay, routinePhaseTotal, shiftWindow, windowFor, type PlanWindow, type ProgramPlanModel } from "./programPlanModel";
 import { ProgramRoutineCard } from "./ProgramRoutineCard";
 import type { ProgramPlanView } from "@/domain/programs/ProgramRepository";
 import type { AgendaExecution } from "@/domain/planning/occurrenceExecutions";
 import type { Occurrence } from "@/domain/planning/occurrences";
 import { executedProjections, mergeAgendaExecutions } from "@/features/planning/agendaCards";
 import { sessionsDurationLabel } from "@/features/planning/agendaFormat";
-import { formatPlanningSynthesis } from "@/features/planning/planningSummary";
 import { SessionServiceContext } from "@/features/sessions/SessionServiceContext";
 import { useSessionCatalogue } from "@/features/sessions/useSessionCatalogue";
 import type { CatalogueCategoryRef, SessionCatalogueProjection } from "@/features/sessions/sessionCatalogueProjection";
 import { ProgramSettingPhrase } from "./ProgramSettingPhrase";
 import { CollisionDialog } from "@/features/planning/CollisionDialog";
 import type { CollisionView } from "@/features/planning/PlanningService";
-import { formatDayMonthYear, routineProgramFrame, routineProgramLine } from "./programPresentation";
+import { formatDayMonthYear } from "./programPresentation";
 import { requestProgramSheet, type AttachedRoutine } from "./programSheetRelay";
 import { useProgramService } from "./ProgramServiceContext";
 import type { ProgramService } from "./ProgramService";
@@ -226,6 +224,23 @@ export function ProgramSheetScreen({ params }: { readonly params: Params }) {
   const planViewChanged = useRef(false);
   // Éléments figés du plan (Hermann, 13/12/2026) : défilement de la page, suivi nativement, et haut du plan dans la page.
   const [pageScrollY] = useState(() => new Animated.Value(0));
+  // Position et dimensions de la page. Changement de vue après un défilement figé (Hermann, 13/12/2026 : « problème d'affichage du
+  // calendrier ... dès qu'on arrive sur la vue calendrier à partir d'une vue qui a défilé avec une zone figée ») : la page raccourcit
+  // sans événement de défilement, la position mémorisée du figé reste celle de l'ancienne vue. La position est ramenée dans la page, et
+  // la valeur animée avec elle ; sinon, elle est inchangée (changement de vue sans déplacement vertical, 13/12/2026).
+  const pageMetrics = useRef({ y: 0, content: 0, viewport: 0 });
+  const onPageScroll = (event: NativeSyntheticEvent<NativeScrollEvent>) => {
+    pageMetrics.current.y = event.nativeEvent.contentOffset.y;
+  };
+  const clampPageScroll = () => {
+    const { y, content, viewport } = pageMetrics.current;
+    if (content <= 0 || viewport <= 0) return;
+    const max = Math.max(0, content - viewport);
+    if (y <= max + 0.5) return;
+    pageMetrics.current.y = max;
+    pageScrollY.setValue(max);
+    formRef.current?.scrollTo({ y: max, animated: false });
+  };
   const [planTop, setPlanTop] = useState<number | null>(null);
   // D-565 (recette du 23/11/2026, constat f) : verrou posé tout de suite sur la vue native (comme l'Agenda) ; sinon la liste prenait
   // le geste et l'annulait — la routine revenait à sa position précédente (« rebond »).
@@ -978,8 +993,6 @@ export function ProgramSheetScreen({ params }: { readonly params: Params }) {
   const phaseNames = new Map(phaseItems.map((phase) => [phase.id, phase.name]));
   // Liste et tableau (D-692, essai) : volumes prévus séance par séance — composition de la séance aujourd'hui ; palier du jour au lot 5.
   const descriptiveShown = planModel !== null && effectiveWindow !== null && isDescriptiveView(effectiveWindow.view);
-  // Calendrier (Hermann, 13/12/2026 : « retirer la liste des routines sous la liste des séances ») : pas de routines sous la carte du jour.
-  const calendarShown = planModel !== null && effectiveWindow !== null && effectiveWindow.view === "MONTH";
   const descriptivePlan =
     descriptiveShown
       ? buildDescriptivePlan(planModel, (mark) => (mark.sessionId === null ? [] : (projections.get(mark.sessionId)?.exerciseVolumes ?? [])), current.periodDays)
@@ -1015,10 +1028,28 @@ export function ProgramSheetScreen({ params }: { readonly params: Params }) {
     if (span.bandStart > today) return `${sessions} · ${planned}`;
     return `${count.done} / ${sessions} · ${planDuration(count.doneSeconds)} / ${planned}`;
   };
-  /** Synthèse de planification de la routine (RM-259), dates comprises dans le programme. */
-  const routineSummary = (routine: Routine): string => {
+  /**
+   * Ligne « Planning » de la carte de la routine (Hermann, 13/12/2026) : « pas de liste de jours, uniquement la durée d'une séance, le
+   * nombre de séances par semaine, et le total sur la période de la phase » ; phase : celle d'aujourd'hui, avant le début la première
+   * phase où la routine a des séances, après la fin la dernière (choix de Hermann du 13/12/2026). [Synthèse RM-259 — remplacée.]
+   */
+  const routinePlanning = (routine: Routine): string => {
+    const card = strings.programs.plan.routineCard;
     const own = routine.entries.map((entry) => projections.get(entry.sessionId)).filter((projection): projection is SessionCatalogueProjection => projection !== undefined);
-    return formatPlanningSynthesis(routine, sessionsDurationLabel(own));
+    const sessions = (count: number) => fillTemplate(count === 1 ? tpl.sessionsOne : tpl.sessionsMany, { count: String(count) });
+    const perOccurrence = Math.max(1, routine.entries.length);
+    const repetition = routine.repetition;
+    const rhythm =
+      repetition === null
+        ? null
+        : repetition.unit === "WEEK"
+          ? fillTemplate(repetition.every === 1 ? card.perWeek : card.everyWeeks, { sessions: sessions(perOccurrence * repetition.weekdays.length), n: String(repetition.every) })
+          : repetition.every === 1
+            ? fillTemplate(card.perWeek, { sessions: sessions(perOccurrence * 7) })
+            : fillTemplate(card.everyDays, { sessions: sessions(perOccurrence), n: String(repetition.every) });
+    const phaseTotal = planModel === null || planCalendar === null ? null : routinePhaseTotal(planModel, planCalendar.phases, routine.id, today);
+    const total = phaseTotal === null ? null : fillTemplate(card.phaseTotal, { count: String(phaseTotal.count), name: phaseNames.get(phaseTotal.phaseId) ?? "" });
+    return [sessionsDurationLabel(own), rhythm, total].filter((part): part is string => part !== null && part !== "").join(card.separator);
   };
 
   // D-673 : avec des repos insérés (qui reportent la fin), la date de fin ne peut pas être fixée.
@@ -1153,7 +1184,15 @@ export function ProgramSheetScreen({ params }: { readonly params: Params }) {
       <SwipeScrollLockContext.Provider value={lockList}>
         <Animated.ScrollView
           ref={formRef}
-          onScroll={Animated.event([{ nativeEvent: { contentOffset: { y: pageScrollY } } }], { useNativeDriver: true })}
+          onScroll={Animated.event([{ nativeEvent: { contentOffset: { y: pageScrollY } } }], { useNativeDriver: true, listener: onPageScroll })}
+          onContentSizeChange={(_, height) => {
+            pageMetrics.current.content = height;
+            clampPageScroll();
+          }}
+          onLayout={(event) => {
+            pageMetrics.current.viewport = event.nativeEvent.layout.height;
+            clampPageScroll();
+          }}
           scrollEventThrottle={16}
           contentInsetAdjustmentBehavior="never"
           automaticallyAdjustContentInsets={false}
@@ -1226,12 +1265,26 @@ export function ProgramSheetScreen({ params }: { readonly params: Params }) {
           ) : (
             phasesBlock
           )}
-          {selectedRoutine === null ? null : (
-            <ProgramRoutineCard
-              name={selectedRoutine.name}
-              summary={routineSummary(selectedRoutine)}
-              onEdit={() => edit(selectedRoutine.id)}
-            />
+          {/* Routine sélectionnée : frise au jour seulement (Hermann, 13/12/2026 : « pas de liste de routines » sous la liste, les
+              tableaux et le calendrier). Toucher la carte : planification ; glisser à gauche : « Retirer » (comme l'ancienne liste). */}
+          {selectedRoutine === null || effectiveWindow?.view !== "DAY" ? null : (
+            <View style={styles.routineCardShell}>
+              <SwipeActionsRow
+                actions={[{ key: "detach", label: t.detach, backgroundColor: colors.movementLevelAction, onPress: () => askDetach(selectedRoutine) }]}
+                revealed={revealed === selectedRoutine.id}
+                onReveal={() => setRevealed(selectedRoutine.id)}
+                onHide={() => setRevealed((current) => (current === selectedRoutine.id ? null : current))}
+                onPress={() => edit(selectedRoutine.id)}
+                accessibilityLabel={selectedRoutine.name}
+                accessibilityHint={t.routineEditAccessibility}
+                extraAccessibilityActions={[{ name: "detach", label: fillTemplate(t.detachAccessibility, { name: selectedRoutine.name }), onAction: () => askDetach(selectedRoutine) }]}
+                actionWidth={ROW_ACTION_WIDTH}
+                nativeGesture
+                testID="program-routine-card-swipe"
+              >
+                <ProgramRoutineCard name={selectedRoutine.name} planning={routinePlanning(selectedRoutine)} levels={strings.programs.plan.noLevels} />
+              </SwipeActionsRow>
+            </View>
           )}
           {/* Liste et tableau (Hermann, 13/12/2026 : « En fin de vue liste et de vue tableau, retire le cadre d'information sur les phases
               et la liste des routines ») : ni carte de la phase sélectionnée ni routines du programme sous ces vues. */}
@@ -1255,49 +1308,9 @@ export function ProgramSheetScreen({ params }: { readonly params: Params }) {
             </FadeView>
           )}
 
-          {/* Routines du programme (D-544) : lignes du Journal ; toucher : planification ; glisser : « Retirer » (B24). Le plan du
-              programme (lot 4) les remplacera par ses barres. */}
-          {/* Recette du 12/12/2026 (Hermann : « Retire le texte "ajouter une routine..." … que je n'ai jamais demandé ») : aucune
-              invitation sous le plan vide. [« Ajoute une routine ou planifie une séance avec + » — remplacé.] */}
-          {listed.length === 0 || descriptiveShown || calendarShown ? null : (
-            <View style={[styles.card, styles.routines]} testID="program-plannings">
-              {listed.map((routine) => {
-                const frame = routineProgramFrame(routine, draft);
-                const line = routineProgramLine(routine, draft);
-                return (
-                  <SwipeActionsRow
-                    key={routine.id}
-                    actions={[{ key: "detach", label: t.detach, backgroundColor: colors.movementLevelAction, onPress: () => askDetach(routine) }]}
-                    revealed={revealed === routine.id}
-                    onReveal={() => setRevealed(routine.id)}
-                    onHide={() => setRevealed((current) => (current === routine.id ? null : current))}
-                    onPress={() => edit(routine.id)}
-                    accessibilityLabel={`${routine.name}, ${line}`}
-                    accessibilityHint={t.routineEditAccessibility}
-                    extraAccessibilityActions={[{ name: "detach", label: fillTemplate(t.detachAccessibility, { name: routine.name }), onAction: () => askDetach(routine) }]}
-                    actionWidth={ROW_ACTION_WIDTH}
-                    nativeGesture
-                    testID={`program-routine-${routine.id}-swipe`}
-                  >
-                    <JournalRoutineCard
-                      compact
-                      date={frame.day}
-                      year={frame.year}
-                      name={routine.name}
-                      parcours={routine.entries.length > 1}
-                      detail=""
-                      slots={line}
-                      planned
-                      expanded={false}
-                      onOpen={noop}
-                      onToggleExpanded={noop}
-                      testID={`program-routine-${routine.id}`}
-                    />
-                  </SwipeActionsRow>
-                );
-              })}
-            </View>
-          )}
+          {/* Routines du programme (D-544) : liste retirée de toutes les vues (Hermann, 13/12/2026 : « à la fin, retirer l'ancienne liste
+              de routines qui s'affiche sous le cadre »). La routine se choisit dans la frise au jour ; sa carte ouvre la planification et
+              propose « Retirer ». [Lignes du Journal sous le plan, glisser « Retirer » (B24) — remplacé.] */}
           {hint ? (
             <FadeText style={styles.notice} accessibilityLiveRegion="polite" testID="program-save-first">
               {t.saveBeforePlanning}
@@ -1664,7 +1677,6 @@ export function ProgramSheetScreen({ params }: { readonly params: Params }) {
   );
 }
 
-function noop() {}
 
 /** Cadenas de la fin fixe (D-673, PROG 13c) : anse et corps bleus, 10 × 12, à droite de la date de fin. */
 function LockGlyph({ testID }: { readonly testID: string }) {
@@ -1823,7 +1835,7 @@ const styles = StyleSheet.create({
   switchRow: { height: 44, flexDirection: "row", alignItems: "center", justifyContent: "space-between", paddingHorizontal: spacing[16], gap: spacing[8] },
   label: { fontFamily: "Inter_500Medium", fontWeight: "500", fontSize: 14, color: colors.textPrimary },
   // D-544 : routines à 8 du haut de la carte, 8 entre elles.
-  routines: { paddingVertical: spacing[8], gap: spacing[8] },
+  routineCardShell: { borderRadius: 12, overflow: "hidden" },
   separator: { height: 1, backgroundColor: colors.border, marginHorizontal: spacing[12] },
   // Figma PROG 13 / 19 : séparateurs pleine largeur, 6 sous la phrase, 3 jusqu'à la ligne de titre du plan (écart de la liste : 12).
   // Frise au jour, 12/12/2026 (Hermann : « 6 points de plus avant le séparateur au-dessus de "Suivi de la douleur" et après le

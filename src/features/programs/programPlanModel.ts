@@ -505,3 +505,27 @@ export function monthNameRow(input: {
   const left = leftFor(shown);
   return { segment: { column, left, maxWidth: Math.max(0, right - left), pill: pillFor(shown), text: shown, initial }, rest };
 }
+
+/**
+ * Carte de la routine, ligne « Planning » (Hermann, 13/12/2026) : total de séances de la routine sur la phase en cours (celle
+ * d'aujourd'hui) ; avant le début du programme, la première phase où la routine a des séances ; après la fin, la dernière. À défaut, la
+ * première (ou la dernière) phase, avec un total de 0.
+ */
+export function routinePhaseTotal(
+  model: Pick<ProgramPlanModel, "count">,
+  phases: readonly { readonly id: string; readonly bandStart: LocalDate | null; readonly bandEnd: LocalDate | null }[],
+  routineId: string,
+  today: LocalDate,
+): { readonly phaseId: string; readonly count: number } | null {
+  const spans = phases.filter((span): span is { readonly id: string; readonly bandStart: LocalDate; readonly bandEnd: LocalDate } => span.bandStart !== null && span.bandEnd !== null);
+  const first = spans[0];
+  const last = spans[spans.length - 1];
+  if (first === undefined || last === undefined) return null;
+  const countIn = (span: (typeof spans)[number]) => model.count(span.bandStart, span.bandEnd, routineId).planned;
+  const phase =
+    spans.find((span) => span.bandStart <= today && today <= span.bandEnd) ??
+    // Repos inséré entre deux phases : la phase qui suit.
+    (today <= last.bandEnd && today >= first.bandStart ? spans.find((span) => span.bandStart > today) : undefined) ??
+    (today < first.bandStart ? (spans.find((span) => countIn(span) > 0) ?? first) : ([...spans].reverse().find((span) => countIn(span) > 0) ?? last));
+  return { phaseId: phase.id, count: countIn(phase) };
+}

@@ -450,8 +450,10 @@ const styles = StyleSheet.create({
   exerciseText: { flex: 1, marginLeft: 10, alignSelf: "flex-start", paddingTop: 2 },
   exerciseName: { fontFamily: "Inter_400Regular", fontSize: 14, lineHeight: 17, color: colors.textPrimary },
   exerciseSessions: { marginTop: 2, fontFamily: "Inter_400Regular", fontSize: 12, lineHeight: 15, color: GREY },
-  volume: { marginLeft: 8, fontFamily: "Inter_400Regular", fontSize: 13, color: GREY },
-  volumeChanged: { marginLeft: 8, fontFamily: "Inter_600SemiBold", fontWeight: "600", fontSize: 13, color: colors.primary },
+  // Hermann, 13/12/2026 : « les durées / répétitions / distances à droite ne sont pas modifiables, donc en noir ». La valeur qui change
+  // reste en demi-gras. [Gris ; bleu pour la valeur qui change (PROG 20d) — remplacé.]
+  volume: { marginLeft: 8, fontFamily: "Inter_400Regular", fontSize: 13, color: colors.textPrimary },
+  volumeChanged: { marginLeft: 8, fontFamily: "Inter_600SemiBold", fontWeight: "600", fontSize: 13, color: colors.textPrimary },
   restLine: { fontFamily: "Inter_400Regular", fontSize: 13, lineHeight: 16, color: LIGHT },
   // Tableau (PROG 20f).
   tableCard: { flexDirection: "row", backgroundColor: colors.background, borderRadius: 12, overflow: "hidden", paddingRight: 12 },

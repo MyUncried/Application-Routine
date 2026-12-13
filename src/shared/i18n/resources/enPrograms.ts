@@ -120,6 +120,15 @@ export const programs: Widen<typeof frPrograms> = {
     edit: "Edit",
     levels: "Levels",
     noLevels: "None",
+    routineCard: {
+      planning: "Schedule: ",
+      levels: "Levels: ",
+      perWeek: "{sessions} per week",
+      everyWeeks: "{sessions} every {n} weeks",
+      everyDays: "{sessions} every {n} days",
+      phaseTotal: "{count} in the {name} phase",
+      separator: " · ",
+    },
     descriptive: {
       titleList: "Planned weeks",
       titleTable: "Weekly progression",

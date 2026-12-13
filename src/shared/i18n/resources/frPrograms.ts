@@ -264,6 +264,17 @@ export const programs = {
     edit: "Modifier",
     levels: "Paliers",
     noLevels: "Aucun",
+    // Carte de la routine sélectionnée (Hermann, 13/12/2026) : « Planning : » puis durée d'une séance, séances par semaine, total sur
+    // la phase en cours ; « Paliers : » puis le palier.
+    routineCard: {
+      planning: "Planning\u00a0: ",
+      levels: "Paliers\u00a0: ",
+      perWeek: "{sessions} par semaine",
+      everyWeeks: "{sessions} toutes les {n} semaines",
+      everyDays: "{sessions} tous les {n} jours",
+      phaseTotal: "{count} sur la phase {name}",
+      separator: " · ",
+    },
     // D-692 (13/12/2026, essai) : liste par semaine (PROG 20d) et tableau par phase (PROG 20f).
     descriptive: {
       /** Titre de la ligne du contrôle de vue (Hermann, 13/12/2026). [La période du programme — remplacé.] */

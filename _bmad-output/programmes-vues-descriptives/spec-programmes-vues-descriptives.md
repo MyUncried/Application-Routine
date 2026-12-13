@@ -326,6 +326,37 @@ Tests :
 - `ProgramScreens.test.tsx` : pas de liste des routines en vue calendrier ; plan figé au premier plan.
 - Les sept tests des lots 2 et 3 qui manipulent la liste des routines d'un programme commencé (ouvert en calendrier) passent d'abord à la frise au jour (`showRoutineList`). Leurs requêtes sont limitées à la liste des routines, car la frise affiche aussi les noms des routines. Leur couverture est inchangée.
 
+## Recette n° 14 du 13/12/2026 (demande de Hermann, recopiée, avec trois captures)
+
+> À corriger :
+> Vue Plan :
+>  - appui sur la phase : réduire un peu la hauteur des lignes du cadre sous le plan
+>   - appui sur la routine :
+>      - réduire la taille du nom de la routine (utilisé la taille du nom fr la routine de la liste à supprimer).
+>      - le nom de la routine, puis un trait de séparation, puis la ligne "Planning : " et le texte de synthèse, puis un trait de séparation, et la ligne suivante "Paliers : " et le texte du palier qui suit.
+>       - texte de synthèse : pas de liste de jours, uniquement la durée d'une séance, le nombre de séances par semaine, et le total sur la période de la phase.
+>     - retirer "modifier" appuyer sur la ligne de la séance ouvre la modale de planification
+>      - glisser gauche sur la ligne : option retirer (pour le mouvement, reprendre ce qui existe déjà sur l'écran)
+> - à la fin, retirer l'ancienne liste de routines qui s'affiche sous le cadre
+>
+> Vue liste :
+>  - pas de liste de routines après la liste
+>  - les durées / répétitions / distances à droite ne sont pas modifiables, donc en noir
+>
+> Vue Tableau / Calendrier :
+>   - pas de liste de routines sous les tableaux / le calendrier
+>
+> Passage de vue tableau à vue calendrier par exemple, problème d'affichage du calendrier (voir 3 photos). Cela arrive dès qu'on arrive sur la vue calendrier à partir d'une vue qui a défilé avec une zone figée
+
+Question posée sur le total de la synthèse, réponse de Hermann : « Phase en cours (Recommandé) » — total des séances de la routine sur la phase d'aujourd'hui ; avant le début du programme, la première phase où la routine a des séances (après la fin : la dernière ; repos inséré entre deux phases : la phase qui suit).
+
+Mise en œuvre :
+- Carte de la phase : lignes à 38 de haut (44 auparavant).
+- Carte de la routine (`ProgramRoutineCard`) : nom en `type.listCardTitle` (15 demi-gras, la ligne compacte du Journal), trait, « Planning : » + synthèse « 40 min · 3 séances par semaine · 18 sur la phase Nom », trait, « Paliers : » + « Aucun ». Sans « Modifier » ; toucher la carte ouvre la planification ; glisser à gauche : « Retirer » (même rangée glissante, même confirmation, même action d'accessibilité que l'ancienne liste). Rythme : semaine toutes les k semaines → « N séances toutes les k semaines » ; jour tous les k jours → « N séances tous les k jours » ; sans répétition : omis. Total : `routinePhaseTotal` (programPlanModel).
+- Carte de la routine affichée sous la frise au jour seulement ; liste `program-plannings` retirée de toutes les vues.
+- Liste par semaine : volumes en noir ; demi-gras gardé pour la valeur qui change. Le tableau n'est pas modifié (non demandé).
+- Calendrier après changement de vue : la page raccourcie n'émet pas d'événement de défilement, la position mémorisée du figé restait celle de l'ancienne vue. La position est ramenée dans la page (et la valeur animée avec elle) quand la taille du contenu ou de la page change ; sinon inchangée (règle du 13/12 : pas de déplacement vertical au changement de vue).
+
 ## À CLARIFIER
 
 
@@ -461,3 +492,15 @@ Recette n° 13 (13/12/2026) :
 | Carte du jour non figée, sous le calendrier figé ; plus de liste des routines en vue calendrier | B | Demande de Hermann ci-dessus | Registre D-633 (puce « Calendrier ») annoté. |
 
 Patch `doc-d633-calendrier-prog21-20261213.patch` régénéré, vérifié par `git apply --cached --check` sur la nouvelle tête de la branche de documentation, `b7895449b` (son seul nouveau commit ne touche pas au calendrier). **Préparé, non appliqué.**
+
+Recette n° 14 (13/12/2026) :
+
+| Comportement touché | Classe | Source | Documents |
+|---|---|---|---|
+| Carte de la routine : nom, « Planning : » synthèse (durée, séances par semaine, total sur la phase en cours), « Paliers : » ; sans « Modifier » ; toucher : planification ; glisser : « Retirer » ; frise au jour seulement | B | Demande de Hermann ci-dessus, réponse « Phase en cours » | Registre D-633 (puce *Sélection*) annoté ; contrat 13, *Routine sélectionnée*, annoté. |
+| Liste des routines du programme retirée de toutes les vues | B | Demande de Hermann ci-dessus | Registre D-578 annotée ; DSF Programmes § 2 annotée. |
+| Liste par semaine : volumes en noir | B | Demande de Hermann ci-dessus | Registre D-692 (*Liste par semaine*) annoté. |
+| Lignes de la carte de phase plus basses | B (rendu) | Demande de Hermann ci-dessus | Aucun (rendu, pas de règle écrite de hauteur). |
+| Position de la page ramenée dans le contenu après changement de vue | D | — | Aucun. |
+
+Patch `doc-d633-calendrier-prog21-20261213.patch` régénéré sur la nouvelle tête de la branche de documentation, `3944bf82c` (ses nouveaux commits, D-694, ne touchent pas les passages annotés), vérifié par `git apply --cached --check` sur un index temporaire. **Préparé, non appliqué.**

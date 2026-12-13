@@ -13,7 +13,6 @@ import { PrivacyScreen } from "@/features/programs/PrivacyScreen";
 import { ProgramService } from "@/features/programs/ProgramService";
 import { ProgramServiceContext } from "@/features/programs/ProgramServiceContext";
 import { ProgramSheetScreen } from "@/features/programs/ProgramSheetScreen";
-import { JournalRoutineCard } from "@/features/planning/JournalRoutineCard";
 import { DateCalendar } from "@/features/planning/PlanningControls";
 import { DatePicker, Picker as SwiftUIPicker, Toggle as SwiftUIToggle } from "@expo/ui/swift-ui";
 import * as relay from "@/features/programs/programSheetRelay";
@@ -164,10 +163,14 @@ const withService = (children: React.ReactNode) => (
   </TestSafeAreaProvider>
 );
 
-/** Calendrier (Hermann, 13/12/2026) : plus de liste des routines sous la carte du jour ; elle reste sous la frise au jour. */
-function showRoutineList(): void {
+/** Frise au jour (Hermann, 13/12/2026) : la liste des routines est retirée ; une routine se choisit par sa barre, sa carte s'affiche dessous. */
+function showDayStrip(): void {
   const day = screen.queryByTestId("program-plan-view-DAY");
   if (day !== null) fireEvent.press(day);
+}
+function openRoutineCard(routineId: string): void {
+  showDayStrip();
+  fireEvent.press(screen.getByTestId(`program-plan-routine-${routineId}`));
 }
 
 describe("CE-PROG-01 — catalogue des programmes", () => {
@@ -330,7 +333,7 @@ describe("CE-PROG-02-C — créer ou configurer un programme (lot 3)", () => {
     expect(mockPush).toHaveBeenCalledWith({ pathname: "/planning", params: { programId: program.id } });
   });
 
-  it("configuration : « Modifier le programme » ; Début, Durée, Fin ; « Enregistrer » grisé tant que rien ne change (A-E1) ; routines au format du Journal ; glisser retire après confirmation", async () => {
+  it("configuration : « Modifier le programme » ; Début, Durée, Fin ; « Enregistrer » grisé tant que rien ne change (A-E1) ; carte de la routine (frise au jour) ; glisser retire après confirmation", async () => {
     const program = await createProgram();
     const created = await planning.createRoutine({ ...routineDraft(), programId: program.id });
     if (created.status !== "SAVED") throw new Error(created.status);
@@ -342,21 +345,22 @@ describe("CE-PROG-02-C — créer ou configurer un programme (lot 3)", () => {
     expect(screen.getByText("1er août 2030")).toBeTruthy();
     expect(screen.getByText("61 jours")).toBeTruthy();
     expect(screen.getByText("30 sept. 2030")).toBeTruthy();
-    showRoutineList();
-    expect(screen.getByText("25 créneaux, jusqu’au 29 août")).toBeTruthy();
+    openRoutineCard(created.routine.id);
+    expect(screen.getByTestId("program-routine-card")).toBeTruthy();
     expect(saveButton().props.accessibilityState).toMatchObject({ disabled: true });
-    fireEvent(screen.getByTestId(`program-routine-${created.routine.id}-swipe-card`), "accessibilityAction", { nativeEvent: { actionName: "detach" } });
+    fireEvent(screen.getByTestId("program-routine-card-swipe-card"), "accessibilityAction", { nativeEvent: { actionName: "detach" } });
     await flush();
     expect(screen.getByText("Retirer « Routine du soir » du programme ?")).toBeTruthy();
     fireEvent.press(screen.getByTestId("program-detach-cancel"));
     await flush();
-    expect(screen.getByText("25 créneaux, jusqu’au 29 août")).toBeTruthy();
-    fireEvent(screen.getByTestId(`program-routine-${created.routine.id}-swipe-card`), "accessibilityAction", { nativeEvent: { actionName: "detach" } });
+    expect(screen.getByTestId("program-routine-card")).toBeTruthy();
+    fireEvent(screen.getByTestId("program-routine-card-swipe-card"), "accessibilityAction", { nativeEvent: { actionName: "detach" } });
     await flush();
     fireEvent.press(screen.getByTestId("program-detach-confirm"));
     await flush();
     // p4-croix : le retrait n'est écrit qu'à l'enregistrement ; il rend « Enregistrer » actif.
-    expect(screen.queryByText("25 créneaux, jusqu’au 29 août")).toBeNull();
+    expect(screen.queryByTestId("program-routine-card")).toBeNull();
+    expect(screen.queryByTestId(`program-plan-routine-${created.routine.id}`)).toBeNull();
     expect((await planning.getRoutine(created.routine.id))?.programId).toBe(program.id);
     expect(saveButton().props.accessibilityState).toMatchObject({ disabled: false });
     fireEvent.press(saveButton());
@@ -371,8 +375,8 @@ describe("CE-PROG-02-C — créer ou configurer un programme (lot 3)", () => {
     const view = render(withService(<ProgramSheetScreen params={{ programId: program.id }} />));
     await flush();
     await runFocus();
-    showRoutineList();
-    fireEvent(screen.getByTestId(`program-routine-${kept.routine.id}-swipe-card`), "accessibilityAction", { nativeEvent: { actionName: "detach" } });
+    openRoutineCard(kept.routine.id);
+    fireEvent(screen.getByTestId("program-routine-card-swipe-card"), "accessibilityAction", { nativeEvent: { actionName: "detach" } });
     openMenu();
     fireEvent.press(screen.getByTestId("program-plan"));
     const planned = await planning.createRoutine({ ...routineDraft({ name: "Planifiée" }), programId: program.id });
@@ -402,7 +406,7 @@ describe("CE-PROG-02-C — créer ou configurer un programme (lot 3)", () => {
     render(withService(<ProgramSheetScreen params={{ programId: program.id }} />));
     await flush();
     await runFocus();
-    showRoutineList();
+    showDayStrip();
     openMenu();
     fireEvent.press(screen.getByTestId("program-attach"));
     expect(mockPush).toHaveBeenCalledWith("/program-attach");
@@ -416,8 +420,8 @@ describe("CE-PROG-02-C — créer ou configurer un programme (lot 3)", () => {
       ]),
     );
     await flush();
-    expect(within(screen.getByTestId("program-plannings")).getByText("Hanche")).toBeTruthy();
-    expect(within(screen.getByTestId("program-plannings")).getByText("Dos")).toBeTruthy();
+    expect(screen.getByTestId(`program-plan-routine-${first.routine.id}`)).toBeTruthy();
+    expect(screen.getByTestId(`program-plan-routine-${second.routine.id}`)).toBeTruthy();
     expect((await planning.getRoutine(first.routine.id))?.programId).toBeUndefined();
     fireEvent.press(saveButton());
     await flush();
@@ -495,8 +499,8 @@ describe("CE-PROG-02-C — créer ou configurer un programme (lot 3)", () => {
     const view = render(withService(<ProgramSheetScreen params={{ programId: program.id }} />));
     await flush();
     await runFocus();
-    showRoutineList();
-    fireEvent.press(screen.getByTestId(`program-routine-${own.routine.id}-swipe-card`));
+    openRoutineCard(own.routine.id);
+    fireEvent.press(screen.getByTestId("program-routine-card-swipe-card"));
     expect(mockPush).toHaveBeenCalledWith({ pathname: "/planning", params: { routineId: own.routine.id } });
     openMenu();
     fireEvent.press(screen.getByTestId("program-attach"));
@@ -504,12 +508,13 @@ describe("CE-PROG-02-C — créer ou configurer un programme (lot 3)", () => {
     if (request?.kind !== "attach") throw new Error("attach");
     act(() => request.onAttach([{ routine: free.routine, period: request.period }]));
     await flush();
-    fireEvent.press(screen.getByTestId(`program-routine-${free.routine.id}-swipe-card`));
+    openRoutineCard(free.routine.id);
+    fireEvent.press(screen.getByTestId("program-routine-card-swipe-card"));
     expect(mockPush).toHaveBeenCalledWith({ pathname: "/planning", params: { routineId: free.routine.id } });
     const edited = await planning.updateRoutine(free.routine.id, routineDraft({ name: "Hanche droite" }));
     if (edited.status !== "SAVED") throw new Error(edited.status);
     await runFocus();
-    expect(within(screen.getByTestId("program-plannings")).getByText("Hanche droite")).toBeTruthy();
+    expect(screen.getByTestId("program-routine-card-name").props.children).toBe("Hanche droite");
     fireEvent.press(screen.getByLabelText("Fermer sans enregistrer"));
     view.unmount();
     await flush();
@@ -520,36 +525,6 @@ describe("CE-PROG-02-C — créer ou configurer un programme (lot 3)", () => {
 });
 
 describe("Lot 3 — période du programme (D-633, D-673)", () => {
-  it("D-544 : ligne du Journal (JournalRoutineCard compacte) — cadre = début dans le programme, « N créneaux, jusqu'au … » borné par la fin du programme", async () => {
-    const program = await createProgram();
-    const created = await planning.createRoutine({ ...routineDraft(), programId: program.id });
-    if (created.status !== "SAVED") throw new Error(created.status);
-    render(withService(<ProgramSheetScreen params={{ programId: program.id }} />));
-    await flush();
-    await runFocus();
-    showRoutineList();
-    const cards = screen.UNSAFE_getAllByType(JournalRoutineCard);
-    expect(cards).toHaveLength(1);
-    expect(cards[0]!.props.compact).toBe(true);
-    const id = `program-routine-${created.routine.id}`;
-    expect(screen.getByTestId(`${id}-date`).props.children).toBe("5 août");
-    expect(screen.getByTestId(`${id}-year`).props.children).toBe("2030");
-    expect(screen.getByTestId(`${id}-slots`).props.children).toBe("25 créneaux, jusqu’au 29 août");
-  });
-
-  it("D-544 : routine débordant la période — cadre ramené au début du programme, créneaux et fin bornés par la période", async () => {
-    const program = await createProgram({ startDate: "2030-08-10", endDate: "2030-08-20" });
-    const created = await planning.createRoutine({ ...routineDraft(), programId: program.id });
-    if (created.status !== "SAVED") throw new Error(created.status);
-    render(withService(<ProgramSheetScreen params={{ programId: program.id }} />));
-    await flush();
-    await runFocus();
-    showRoutineList();
-    const id = `program-routine-${created.routine.id}`;
-    expect(screen.getByTestId(`${id}-date`).props.children).toBe("10 août");
-    expect(screen.getByTestId(`${id}-slots`).props.children).toBe("11 créneaux, jusqu’au 20 août");
-  });
-
   it("carte unique (PROG 13c) : Début ouvre le calendrier de la planification dans la carte ; nouveau début, durée gardée ; Fin bornée par le début", async () => {
     const program = await createProgram({ startDate: "2030-09-15", endDate: "2030-12-14" });
     render(withService(<ProgramSheetScreen params={{ programId: program.id }} />));
@@ -678,19 +653,16 @@ describe("Lot 3 — période du programme (D-633, D-673)", () => {
     expect((await planning.periodSlotCountsFor([stored], "2030-08-10", "2030-08-24")).get(stored.id)?.inside).toBe(15);
   });
 
-  it("recette du lot 2 (11/12/2026, l2-allonger) : la fin d'une routine liée suit dans la liste avant l'enregistrement", async () => {
+  it("recette du lot 2 (11/12/2026, l2-allonger) : la fin d'une routine liée n'est écrite qu'à l'enregistrement (liste des routines retirée le 13/12/2026)", async () => {
     const program = await createProgram({ startDate: "2030-08-01", endDate: "2030-08-29" });
     const created = await planning.createRoutine({ ...routineDraft(), programId: program.id });
     if (created.status !== "SAVED") throw new Error(created.status);
     render(withService(<ProgramSheetScreen params={{ programId: program.id }} />));
     await flush();
     await runFocus();
-    showRoutineList();
-    expect(screen.getByText("25 créneaux, jusqu’au 29 août")).toBeTruthy();
     fireEvent.press(screen.getByTestId("program-duration"));
     act(() => durationWheel().props.columns[0].onChange(41));
     await flush();
-    expect(screen.getByText("37 créneaux, jusqu’au 10 sept.")).toBeTruthy();
     expect(screen.queryByText("1 créneau sera supprimé")).toBeNull();
     expect((await planning.getRoutine(created.routine.id))?.repetition?.end).toEqual({ kind: "UNTIL", date: "2030-08-29" });
   });
@@ -1379,7 +1351,7 @@ describe("Lot 4 — plan du programme (D-633, D-672)", () => {
     expect(screen.getByTestId("program-phases-sole")).toBeTruthy();
   });
 
-  it("toucher une barre sélectionne la routine : carte en lecture seule, « Modifier › » vers la planification ; conservée au changement de vue ; une phase la remplace", async () => {
+  it("toucher une barre sélectionne la routine : carte « Planning » / « Paliers », toucher ouvre la planification ; frise au jour seulement ; une phase la remplace", async () => {
     const program = await createProgram({ startDate: "2030-09-15", endDate: "2030-10-26" });
     const created = await planning.createRoutine({ ...routineDraft({ startDate: "2030-09-16", repetition: { unit: "WEEK", every: 1, weekdays: [1, 4], end: { kind: "UNTIL", date: "2030-10-26" } } }), programId: program.id });
     if (created.status !== "SAVED") throw new Error(created.status);
@@ -1389,13 +1361,26 @@ describe("Lot 4 — plan du programme (D-633, D-672)", () => {
     await runFocus();
     fireEvent.press(screen.getByTestId(`program-plan-routine-${id}`));
     expect(screen.getByTestId("program-routine-card")).toBeTruthy();
-    expect(screen.getByTestId("program-routine-card-summary").props.children).toContain("les lundis et jeudis");
-    expect(screen.getByTestId("program-routine-card-levels").props.children).toBe("Aucun");
-    fireEvent.press(view("LIST"));
-    expect(screen.getByTestId("program-routine-card")).toBeTruthy();
-    fireEvent.press(screen.getByTestId("program-routine-card-edit"));
+    // Hermann, 13/12/2026 : nom, trait, « Planning : » synthèse (durée d'une séance, séances par semaine, total sur la phase en cours ;
+    // avant le début, la première phase où la routine a des séances), trait, « Paliers : » palier. Pas de liste de jours.
+    const text = (testID: string) => (screen.getByTestId(testID).props.children as unknown[]).map((child) => (typeof child === "string" ? child : ((child as { props: { children: string } }).props.children))).join("");
+    const summary = text("program-routine-card-summary");
+    expect(summary.startsWith("Planning\u00a0: ")).toBe(true);
+    // 2 contenus par créneau × lundi et jeudi ; total sur la phase (pas de marques de séance sans projection dans ce test : 0, voir
+    // routinePhaseTotal dans calendar.prog21.test.tsx).
+    expect(summary).toContain("4 séances par semaine · ");
+    expect(summary).toContain(" sur la phase Rééducation genou");
+    expect(summary).not.toContain("lundis");
+    expect(text("program-routine-card-levels")).toBe("Paliers\u00a0: Aucun");
+    expect(screen.queryByTestId("program-routine-card-edit")).toBeNull();
+    fireEvent.press(screen.getByTestId("program-routine-card-swipe-card"));
     expect(mockPush).toHaveBeenCalledWith({ pathname: "/planning", params: { routineId: id } });
+    for (const option of ["LIST", "TABLE", "MONTH"] as const) {
+      fireEvent.press(view(option));
+      expect(screen.queryByTestId("program-routine-card")).toBeNull();
+    }
     fireEvent.press(view("DAY"));
+    expect(screen.getByTestId("program-routine-card")).toBeTruthy();
     fireEvent.press(screen.getByTestId("program-phases-add"));
     fireEvent.press(screen.getByTestId(`program-plan-routine-${id}`));
     fireEvent.press(screen.getAllByRole("button", { name: /^Rééducation genou,/ })[0]!);
@@ -1467,7 +1452,7 @@ describe("D-692 — vues descriptives du plan : liste par semaine et tableau par
     expect(view("TABLE").props.accessibilityState).toEqual({ selected: true });
   });
 
-  it("liste et tableau : ni carte de la phase sélectionnée ni liste des routines en fin de vue (Hermann, 13/12/2026) ; frise au jour : inchangé", async () => {
+  it("liste et tableau : ni carte de la phase sélectionnée ni liste des routines en fin de vue ; aucune vue n'a plus la liste des routines (Hermann, 13/12/2026)", async () => {
     const program = await createProgram({ startDate: "2030-09-15", endDate: "2030-12-14" });
     const created = await planning.createRoutine({ ...routineDraft({ startDate: "2030-09-16", repetition: { unit: "WEEK", every: 1, weekdays: [1], end: { kind: "UNTIL", date: "2030-12-14" } } }), programId: program.id });
     if (created.status !== "SAVED") throw new Error(created.status);
@@ -1477,7 +1462,7 @@ describe("D-692 — vues descriptives du plan : liste par semaine et tableau par
     fireEvent.press(view("DAY"));
     fireEvent.press(screen.getByRole("button", { name: /^Rééducation genou,/ }));
     expect(screen.getByTestId("program-phase-card")).toBeTruthy();
-    expect(screen.getByTestId("program-plannings")).toBeTruthy();
+    expect(screen.queryByTestId("program-plannings")).toBeNull();
     for (const option of ["LIST", "TABLE"] as const) {
       fireEvent.press(view(option));
       expect(screen.queryByTestId("program-phase-card")).toBeNull();
@@ -1485,7 +1470,7 @@ describe("D-692 — vues descriptives du plan : liste par semaine et tableau par
     }
     fireEvent.press(view("DAY"));
     expect(screen.getByTestId("program-phase-card")).toBeTruthy();
-    expect(screen.getByTestId("program-plannings")).toBeTruthy();
+    expect(screen.queryByTestId("program-plannings")).toBeNull();
     // Calendrier (Hermann, 13/12/2026 : « retirer la liste des routines sous la liste des séances »).
     fireEvent.press(view("MONTH"));
     expect(screen.queryByTestId("program-plannings")).toBeNull();
