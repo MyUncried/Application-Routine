@@ -877,7 +877,8 @@ const styles = StyleSheet.create({
   // Recette du 12/12/2026 (Hermann : « Mets un liseré fin au bord du cadre des phases. Ce bord ne doit pas toucher les séparations
   // verticales ») : liseré fin, comme les cadres des phases au-dessus de la frise à la semaine, à l'intérieur du cadre en retrait de 2 :
   // 1,5 d'écart avec une limite de 1 centrée sur le bord de la phase.
-  dayPhase: { position: "absolute", top: 43, height: 50, borderRadius: 7, borderWidth: StyleSheet.hairlineWidth, borderColor: colors.border, backgroundColor: colors.background, alignItems: "center", justifyContent: "center", paddingHorizontal: 4, gap: 2 },
+  // overflow : le nom d'une phase coupée par le bord, centré sur sa partie visible, ne déborde pas sur le cadre voisin (vidéo du 13/12/2026).
+  dayPhase: { position: "absolute", top: 43, height: 50, borderRadius: 7, overflow: "hidden", borderWidth: StyleSheet.hairlineWidth, borderColor: colors.border, backgroundColor: colors.background, alignItems: "center", justifyContent: "center", paddingHorizontal: 4, gap: 2 },
   dayPhaseSelected: { backgroundColor: DS_SELECTED },
   dayPhaseSole: { flexDirection: "row", paddingHorizontal: spacing[12] },
   // Texte centré sur le cadre : marge à gauche égale à la place du « + ».

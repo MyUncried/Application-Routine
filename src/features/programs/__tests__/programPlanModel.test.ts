@@ -1,6 +1,6 @@
 import { describe, expect, it } from "@jest/globals";
 
-import { EVERY_TIME, type Routine } from "@/domain/planning/Routine";
+import { addDays, EVERY_TIME, type Routine } from "@/domain/planning/Routine";
 import type { AgendaExecution } from "@/domain/planning/occurrenceExecutions";
 import { routineOccurrences, withExpiry, type Occurrence } from "@/domain/planning/occurrences";
 import { computeProgramCalendar } from "@/domain/programs/programCalendar";
@@ -189,6 +189,20 @@ describe("jours du plan (D-633)", () => {
     ]);
     expect(model.days.filter((day) => day.phaseStart).map((day) => day.date)).toEqual(["2026-11-23"]);
     expect(model.routines[0]).toMatchObject({ start: START, end: END });
+  });
+
+  it("nouvelle version sans changement de découpage (phases modifiées le jour du début) : pas de repère au lendemain", () => {
+    const base = setting({ phases: [{ id: "p1", periods: 6, adjustDays: 0 }] });
+    const versions = [
+      { effectiveFrom: START, anchorDate: START, setting: base },
+      { effectiveFrom: addDays(START, 1), anchorDate: START, setting: { ...base, phases: [{ id: "p1", periods: 3, adjustDays: 0 }, { id: "p2", periods: 3, adjustDays: 0 }] } },
+    ];
+    const starts = plan({ versions, routines: [] }).days.filter((day) => day.periodStart).map((day) => day.date);
+    expect(starts).not.toContain(addDays(START, 1));
+    expect(starts).toContain(addDays(START, 7));
+    // Découpage changé (durée de la période) : la date d'effet commence une période.
+    const changed = [versions[0]!, { effectiveFrom: addDays(START, 3), anchorDate: START, setting: { ...base, periodDays: 5 } }];
+    expect(plan({ versions: changed, routines: [] }).days.filter((day) => day.periodStart).map((day) => day.date)).toContain(addDays(START, 3));
   });
 
   it("périodes calendaires : chaque lundi, et le premier jour", () => {

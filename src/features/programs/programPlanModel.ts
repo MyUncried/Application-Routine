@@ -134,8 +134,22 @@ function versionOf(versions: readonly CalendarVersion[], day: LocalDate): Calend
 
 /**
  * Débuts de période (repères de la frise, D-633) : glissantes, tous les N jours depuis l'ancrage de la version (inséré : tous les
- * N jours actifs) ; calendaires, chaque lundi. Le premier jour du programme et la date d'effet d'une version commencent une période.
+ * N jours actifs) ; calendaires, chaque lundi. Le premier jour du programme commence une période ; la date d'effet d'une version aussi,
+ * seulement si elle change le découpage (ancrage, mode, durée de la période, repos) [toute date d'effet — remplacé le 13/12/2026 :
+ * une modification des phases seules, faite le jour du début, ajoutait un repère au lendemain, collé au premier (« 13 » et « 14 »)].
  */
+function sameCutting(a: CalendarVersion, b: CalendarVersion): boolean {
+  const x = a.setting;
+  const y = b.setting;
+  return (
+    a.anchorDate === b.anchorDate &&
+    x.periodMode === y.periodMode &&
+    x.periodDays === y.periodDays &&
+    x.restMode === y.restMode &&
+    JSON.stringify(x.rest) === JSON.stringify(y.rest)
+  );
+}
+
 function periodStarts(calendar: ProgramCalendar, versions: readonly CalendarVersion[]): ReadonlySet<LocalDate> {
   const starts = new Set<LocalDate>();
   let active = 0;
@@ -145,8 +159,8 @@ function periodStarts(calendar: ProgramCalendar, versions: readonly CalendarVers
     if (version === undefined) continue;
     const setting = version.setting;
     if (version !== current) {
+      if (current === undefined || !sameCutting(current, version)) starts.add(day.date);
       current = version;
-      starts.add(day.date);
       // Jours actifs depuis l'ancrage de la nouvelle version, avant ce jour (inséré).
       active = 0;
       const anchor = dayNumber(version.anchorDate);

@@ -114,6 +114,14 @@ Sources : Figma `G6RY5Ebhgwb4AHIOYDwwvg`, page Prototype MVP, **PROG 19b « Prog
 - Test : `dayStrip.frise-jour.test.tsx` « phase en plusieurs cadres » (échoue sans la correction, passe avec).
 - Synchronisation : D (technique). Observation non arbitrée, non traitée : l'affichage de jours hors programme au milieu d'une phase après un début déplacé relève du calendrier (versions), pas de cette correction.
 
+## Recette du 13/12/2026 — vidéo du défilement
+
+- Source : enregistrement d'écran de Hermann (13/12/2026, 00:44, « Réeducation de mon genou », 13 déc. 2026 – 27 févr. 2027, 7,75 s, sans commentaire), lu image par image. Défilement continu observé (positions intermédiaires), arrêt sur les semaines, titre qui suit.
+- Défaut 1 — noms de phases qui débordent : une phase coupée par le bord droit (« Course ») a son nom centré sur sa partie visible, plus large que celle-ci ; il débordait sur le cadre voisin (« 1 semai…2 semaine »). Correction : le cadre coupe son contenu (`overflow: "hidden"`). Classe D.
+- Défaut 2 — repères « 13 » et « 14 » collés : le programme commencé le 13 déc. a été modifié le jour même (phases) ; la nouvelle version du réglage prend effet le lendemain, et le plan marquait toute date d'effet comme début de période. Correction : la date d'effet ne commence une période que si elle change le découpage (ancrage, mode, durée de la période, repos). Classe A : périodes glissantes « tous les N jours depuis l'ancrage » (D-633) ; le repère à chaque date d'effet était un choix d'implémentation du lot 4, non documenté [remplacé].
+- Non modifié (comportement attendu) : le nom d'un mois poussé hors de la vue par le mois suivant est coupé par le bord (« mbre ») ; le repère « 31 » est traversé par le pointillé du 1er février (déjà le cas avant le défilement).
+- Tests : `programPlanModel.test.ts` « nouvelle version sans changement de découpage » (échoue sans la correction, passe avec ; date d'effet qui change la durée de la période : repère conservé). Suites programmes, planification, domaine et i18n : 3 279 tests passés, 4 ignorés ; tsc et eslint sans erreur.
+
 ## À CLARIFIER
 
 Aucun.
