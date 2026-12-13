@@ -167,14 +167,20 @@ export const planning = {
     period: "du {start} au {end}",
     single: "le {date}",
     // D-695 (Hermann, 13/12/2026) : colonne gauche de la carte — « au » + la date de fin ; « sans fin » sans date de fin.
-    endOn: "au {date}",
+    // D-695 (Hermann, 14/12/2026) : « « au » en 10 suivi de la date de fin en 12 Regular gris » — deux textes distincts.
+    // [« au {date} » en un seul texte (`endOn`) — remplacé.]
+    endPrefix: "au",
     endless: "sans fin",
-    // D-695 : répétition, à droite de la ligne 2 (« Tous les jours », « Tous les N j », « N×/sem. »). « k×/N sem. » : toutes
-    // les N semaines [interprétation technique, à confirmer].
+    // D-695 (Hermann, 14/12/2026) : ligne 3, « la fréquence en toutes lettres (« Tous les jours », « Tous les 2 jours », « 3 fois
+    // par semaine », « Toutes les 2 semaines », « 1 fois par mois ») ». [« Tous les N j », « N×/sem. », « k×/N sem. », à droite
+    // de la ligne 2 — remplacé.] « k fois toutes les N semaines » (plusieurs jours, une semaine sur N) : interprétation
+    // technique, à confirmer.
     repeatDaily: "Tous les jours",
-    repeatEveryDays: "Tous les {count} j",
-    repeatPerWeek: "{count}×/sem.",
-    repeatPerWeeks: "{count}×/{weeks} sem.",
+    repeatEveryDays: "Tous les {count} jours",
+    repeatOncePerWeek: "1 fois par semaine",
+    repeatPerWeek: "{count} fois par semaine",
+    repeatEveryWeeks: "Toutes les {weeks} semaines",
+    repeatPerWeeks: "{count} fois toutes les {weeks} semaines",
     // D-695 : « tronquée par « + » » — marque des exercices qui ne tiennent pas sur la ligne 3.
     exercisesSeparator: " · ",
     exercisesOverflow: "+",

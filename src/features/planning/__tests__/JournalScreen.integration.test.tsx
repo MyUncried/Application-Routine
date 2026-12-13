@@ -11,6 +11,10 @@ import { JournalScreen } from "@/features/planning/JournalScreen";
 import { postPlanningNotice, removedSlotsNotice, takePlanningNotice } from "@/features/planning/planningNotice";
 import { PlanningService } from "@/features/planning/PlanningService";
 import { PlanningServiceContext } from "@/features/planning/PlanningServiceContext";
+import type { Program } from "@/domain/programs/Program";
+import type { ProgramService } from "@/features/programs/ProgramService";
+import { ProgramServiceContext } from "@/features/programs/ProgramServiceContext";
+import { SqliteProgramRepository } from "@/infrastructure/database/repositories/SqliteProgramRepository";
 import type { ReferentialService } from "@/features/reference-data/ReferentialService";
 import { ReferentialServiceContext } from "@/features/reference-data/ReferentialServiceContext";
 import { SessionService } from "@/features/sessions/SessionService";
@@ -110,15 +114,17 @@ async function flush() {
   });
 }
 
-async function renderJournal() {
+async function renderJournal(programs: ProgramService | null = null) {
   const referentials = { listCategories: jest.fn(async () => []) } as unknown as ReferentialService;
   render(
     <TestSafeAreaProvider>
       <SessionServiceContext.Provider value={new SessionService(sessions)}>
         <ReferentialServiceContext.Provider value={referentials}>
-          <PlanningServiceContext.Provider value={planning}>
-            <JournalScreen onChangeView={onChangeView} />
-          </PlanningServiceContext.Provider>
+          <ProgramServiceContext.Provider value={programs}>
+            <PlanningServiceContext.Provider value={planning}>
+              <JournalScreen onChangeView={onChangeView} />
+            </PlanningServiceContext.Provider>
+          </ProgramServiceContext.Provider>
         </ReferentialServiceContext.Provider>
       </SessionServiceContext.Provider>
     </TestSafeAreaProvider>,
@@ -150,11 +156,15 @@ describe("Journal des routines (D-535)", () => {
     await renderJournal();
     expect(cards()).toEqual([`journal-card-${second.id}`, `journal-card-${first.id}`]);
     expect(text(`journal-card-${second.id}-name`)).toBe("Genou");
-    // D-695 (13/12/2026) : ligne 3 = exercices (de toutes les séances, sans doublon), plus de « N créneaux » ; ligne 2 =
-    // « Sans programme » et la répétition. [r20-j-deploye : créneaux à venir — remplacé.] Repère « P » d'un parcours (constat A).
+    // D-695 (14/12/2026) : ligne 2 = exercices (de toutes les séances, sans doublon), ligne 3 = fréquence, plus de « N créneaux »
+    // ni de pastille du programme ; routines non rattachées dans le groupe « Sans programme ». [13/12/2026 : pastille « Sans
+    // programme » sur la carte — remplacé. r20-j-deploye : créneaux à venir — remplacé.] Repère « P » d'un parcours (constat A).
     expect(screen.queryByTestId(`journal-card-${second.id}-slots`)).toBeNull();
     expect(text(`journal-card-${second.id}-exercises-label`)).toBe("Squat");
-    expect(text(`journal-card-${second.id}-program-label`)).toBe("Sans programme");
+    expect(screen.queryByTestId(`journal-card-${second.id}-program-label`)).toBeNull();
+    expect(text("journal-group-no-program-name")).toBe("Sans programme");
+    expect(screen.queryByTestId("journal-group-no-program-dot")).toBeNull();
+    expect(screen.queryByTestId("journal-group-no-program-dates")).toBeNull();
     expect(text(`journal-card-${second.id}-repetition`)).toBe("Une seule fois");
     expect(screen.getByTestId(`journal-card-${second.id}-parcours`)).toBeTruthy();
     expect(screen.queryByTestId(`journal-card-${first.id}-parcours`)).toBeNull();
@@ -165,8 +175,8 @@ describe("Journal des routines (D-535)", () => {
     expect(StyleSheet.flatten(screen.getByTestId(`journal-card-${second.id}-parcours`).props.style).borderWidth).toBe(1);
     // D-695 : date de début et « au » + date de fin (année d'une autre année que l'année en cours). [Date de création et année
     // — remplacé.]
-    expect(text(`journal-card-${second.id}-date`)).toBe("5 août 2030");
-    expect(text(`journal-card-${second.id}-end`)).toBe("au 5 août 2030");
+    expect(text(`journal-card-${second.id}-date`)).toBe("5 août");
+    expect(screen.getByTestId(`journal-card-${second.id}-end`)).toHaveTextContent("au 5 août");
     expect(screen.queryByTestId(`journal-card-${second.id}-year`)).toBeNull();
     expect(screen.queryByText("Démarrer")).toBeNull();
     expect(screen.queryByText("Terminer")).toBeNull();
@@ -179,6 +189,61 @@ describe("Journal des routines (D-535)", () => {
     expect(cards()[0]).toBe(`journal-card-${first.id}`);
   });
 
+  it("D-695 (14/12/2026) : groupes par programme — date de début la plus récente d'abord, « Sans programme » en dernier, groupe vide absent ; en-têtes", async () => {
+    const a = await sessions.createStructured(input("Alpha"));
+    const programs = new SqliteProgramRepository(database);
+    const program = (id: string, name: string, startDate: string, endDate: string): Program => ({
+      id,
+      name,
+      objective: null,
+      startDate,
+      endDate,
+      endFixed: false,
+      painTracking: false,
+      phaseTheme: "OCEAN",
+      terminatedAt: null,
+      createdAt: "2026-10-01T08:00:00.000Z",
+      updatedAt: "2026-10-01T08:00:00.000Z",
+    });
+    await programs.save(program("p-old", "Rééducation genou", "2030-07-01", "2030-09-30"));
+    await programs.save(program("p-new", "Préparation trail", "2030-08-01", "2030-10-31"));
+    await programs.save(program("p-empty", "Vide", "2030-09-01", "2030-12-31"));
+    const free = await plan({ name: "Libre", startDate: "2030-08-20", entries: [entry(a.id, "g1")] });
+    const oldEarly = await plan({ name: "Ancien tôt", startDate: "2030-08-05", programId: "p-old", entries: [entry(a.id, "g2")] });
+    const oldLate = await plan({ name: "Ancien tard", startDate: "2030-08-19", programId: "p-old", entries: [entry(a.id, "g3")] });
+    const recent = await plan({ name: "Récent", startDate: "2030-08-06", programId: "p-new", entries: [entry(a.id, "g4")] });
+    await renderJournal({ listPrograms: () => programs.list() } as unknown as ProgramService);
+    // Ordre de la liste : en-têtes et cartes.
+    const order = screen
+      .queryAllByTestId(/^(journal-group-[^-]+(-[^-]+)?|journal-card-[^-]+-\d+)$/)
+      .map((node) => String(node.props.testID))
+      .filter((id) => /^journal-group-(p-[a-z]+|no-program)$/.test(id) || /^journal-card-[^-]+-\d+$/.test(id));
+    expect(order).toEqual([
+      "journal-group-p-new",
+      `journal-card-${recent.id}`,
+      "journal-group-p-old",
+      `journal-card-${oldLate.id}`,
+      `journal-card-${oldEarly.id}`,
+      "journal-group-no-program",
+      `journal-card-${free.id}`,
+    ]);
+    // Un groupe vide n'est pas affiché.
+    expect(screen.queryByTestId("journal-group-p-empty")).toBeNull();
+    // En-tête : pastille couleur 1 du thème, nom (15 Semi Bold), dates du programme (12 gris), format de la carte du catalogue.
+    expect(text("journal-group-p-new-name")).toBe("Préparation trail");
+    expect(StyleSheet.flatten(screen.getByTestId("journal-group-p-new-name").props.style)).toMatchObject({ fontSize: 15, fontFamily: "Inter_600SemiBold" });
+    expect(text("journal-group-p-new-dates")).toBe("1er août – 31 oct.");
+    expect(StyleSheet.flatten(screen.getByTestId("journal-group-p-new-dates").props.style).fontSize).toBe(12);
+    expect(StyleSheet.flatten(screen.getByTestId("journal-group-p-new-dot").props.style)).toMatchObject({ width: 10, height: 10, backgroundColor: "#D3E6F5" });
+    // Espace de 4 entre les cartes.
+    expect(StyleSheet.flatten(screen.getByTestId(`journal-item-${oldLate.id}`).props.style).paddingBottom).toBe(4);
+    // Recherche inchangée : un groupe sans routine retenue disparaît.
+    fireEvent.changeText(screen.getByTestId("journal-search"), "Récent");
+    expect(screen.getByTestId("journal-group-p-new")).toBeTruthy();
+    expect(screen.queryByTestId("journal-group-p-old")).toBeNull();
+    expect(screen.queryByTestId("journal-group-no-program")).toBeNull();
+  });
+
   it("D-695 : barre d'avancement — vide sans créneau complété ; créneau complété (Exécution liée) → remplie", async () => {
     const a = await sessions.createStructured(input("Alpha"));
     const routine = await plan({
@@ -189,7 +254,7 @@ describe("Journal des routines (D-535)", () => {
     await renderJournal();
     const fill = () => StyleSheet.flatten(screen.getByTestId(`journal-card-${routine.id}-progress-fill`).props.style).width;
     expect(fill()).toBe("0%");
-    expect(text(`journal-card-${routine.id}-repetition`)).toBe("1×/sem.");
+    expect(text(`journal-card-${routine.id}-repetition`)).toBe("1 fois par semaine");
     linked = [
       { routineId: routine.id, occurrenceKey: "2030-08-05T08:00", rank: 1, executionId: "x1", sessionId: a.id, startedAt: "2030-08-05T08:01:00.000Z", businessStatus: "COMPLETED" },
       { routineId: routine.id, occurrenceKey: "2030-08-12T08:00", rank: 1, executionId: "x2", sessionId: a.id, startedAt: "2030-08-12T08:01:00.000Z", businessStatus: "PARTIAL" },

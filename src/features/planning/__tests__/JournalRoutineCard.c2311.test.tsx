@@ -36,17 +36,18 @@ describe("JournalRoutineCard — carte de sélection (contre-recette du 23/11/20
 });
 
 /**
- * D-695 (Hermann, 13/12/2026 ; Figma « Carte routine » `14706:26801`) : carte complète du Journal — hauteur 84, dates de début et
- * de fin, pastille du programme, répétition, exercices, barre d'avancement. Jest n'exerce pas la mise en page : vérification sur
- * iPhone nécessaire.
+ * D-695 (Hermann, 14/12/2026 ; Figma « Carte routine » `14706:26801`) : carte complète du Journal — hauteur 84, dates de début et
+ * de fin, jauge d'avancement dans la colonne gauche, exercices (ligne 2), fréquence (ligne 3). [13/12/2026 : pastille du programme,
+ * répétition en ligne 2, barre d'avancement sur la largeur — remplacé.] Jest n'exerce pas la mise en page : vérification sur iPhone
+ * nécessaire.
  */
 describe("JournalRoutineCard — carte complète (D-695)", () => {
   const full = {
     date: "2 nov.",
-    end: "au 28 déc.",
+    endPrefix: "au",
+    end: "28 déc.",
     name: "Genou",
-    program: { label: "Rééducation", color: "#E6E1FA", textColor: "#141414" },
-    repetition: "3×/sem.",
+    repetition: "3 fois par semaine",
     exercises: ["Squat", "Burpee"],
     planned: true,
     expanded: false,
@@ -59,7 +60,10 @@ describe("JournalRoutineCard — carte complète (D-695)", () => {
     render(<JournalRoutineCard {...full} />);
     expect(screen.getByTestId("card-date").props.children).toBe("2 nov.");
     expect(StyleSheet.flatten(screen.getByTestId("card-date").props.style).fontSize).toBe(14);
-    expect(screen.getByTestId("card-end").props.children).toBe("au 28 déc.");
+    // « au » en 10 dans la ligne de la date de fin (12).
+    expect(screen.getByTestId("card-end")).toHaveTextContent("au 28 déc.");
+    expect(StyleSheet.flatten(screen.getByTestId("card-end").props.style).fontSize).toBe(12);
+    expect(StyleSheet.flatten(screen.getByTestId("card-end-prefix").props.style).fontSize).toBe(10);
     expect(screen.queryByTestId("card-year")).toBeNull();
     expect(screen.queryByTestId("card-detail")).toBeNull();
     expect(screen.queryByTestId("card-slots")).toBeNull();
@@ -67,18 +71,30 @@ describe("JournalRoutineCard — carte complète (D-695)", () => {
     expect(StyleSheet.flatten(screen.getByTestId("card").props.style).minHeight).toBe(84);
   });
 
-  it("ligne 2 : pastille couleur 1 du thème, répétition ; ligne 3 : exercices séparés par « · »", () => {
-    render(<JournalRoutineCard {...full} />);
-    expect(StyleSheet.flatten(screen.getByTestId("card-program").props.style).backgroundColor).toBe("#E6E1FA");
-    expect(screen.getByTestId("card-program-label").props.children).toBe("Rééducation");
-    expect(screen.getByTestId("card-repetition").props.children).toBe("3×/sem.");
-    const label = screen.getByTestId("card-exercises-label").props.children as unknown[];
-    expect(label.join("")).toBe("Squat · Burpee");
+  it("« sans fin » : sans « au »", () => {
+    render(<JournalRoutineCard {...full} endPrefix="" end="sans fin" />);
+    expect(screen.getByTestId("card-end")).toHaveTextContent("sans fin");
+    expect(screen.queryByTestId("card-end-prefix")).toBeNull();
   });
 
-  it("barre d'avancement : vide sans créneau complété, remplie à la part des créneaux complétés", () => {
+  it("nom en 14 ; ligne 2 : exercices séparés par « · » ; ligne 3 : fréquence ; plus de pastille de programme", () => {
+    render(<JournalRoutineCard {...full} />);
+    expect(StyleSheet.flatten(screen.getByTestId("card-name").props.style).fontSize).toBe(14);
+    const label = screen.getByTestId("card-exercises-label").props.children as unknown[];
+    expect(label.join("")).toBe("Squat · Burpee");
+    expect(StyleSheet.flatten(screen.getByTestId("card-exercises").props.style).marginTop).toBe(9);
+    expect(screen.getByTestId("card-repetition").props.children).toBe("3 fois par semaine");
+    expect(StyleSheet.flatten(screen.getByTestId("card-repetition").props.style).marginTop).toBe(3);
+    expect(screen.queryByTestId("card-program")).toBeNull();
+    expect(screen.queryByTestId("card-program-label")).toBeNull();
+  });
+
+  it("jauge d'avancement dans la colonne gauche (54 × 6, rayon 3 — recette du 14/12/2026) : vide sans créneau complété, remplie à la part des complétés", () => {
     const { rerender } = render(<JournalRoutineCard {...full} />);
-    expect(StyleSheet.flatten(screen.getByTestId("card-progress").props.style)).toMatchObject({ height: 3, backgroundColor: "#D9DAF3" });
+    // Dans le cadre de la colonne gauche, 11 sous la date de fin ; plus de barre sur la largeur de la carte.
+    expect(screen.getByTestId("card-frame")).toContainElement(screen.getByTestId("card-progress"));
+    expect(StyleSheet.flatten(screen.getByTestId("card-progress").props.style)).toMatchObject({ width: 54, height: 6, borderRadius: 3, marginTop: 11, backgroundColor: "#D2D3F2" });
+    expect(StyleSheet.flatten(screen.getByTestId("card-progress").props.style).position).toBeUndefined();
     expect(StyleSheet.flatten(screen.getByTestId("card-progress-fill").props.style)).toMatchObject({ width: "0%", backgroundColor: "#6F73E6" });
     rerender(<JournalRoutineCard {...full} progress={0.25} />);
     expect(StyleSheet.flatten(screen.getByTestId("card-progress-fill").props.style).width).toBe("25%");

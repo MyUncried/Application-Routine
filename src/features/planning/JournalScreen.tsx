@@ -11,10 +11,11 @@ import { fillTemplate } from "@/features/activities/movementChoicePresentation";
 import { requestFilterSheet } from "@/features/activities/filterSheetRelay";
 import { CALENDAR_PALETTE, calendarTabs, type CalendarView } from "@/features/planning/CalendarViewTabs";
 import {
+  groupJournalByProgram,
   journalCounts,
   journalDateColumn,
   journalExerciseNames,
-  journalProgramPill,
+  journalGroupColor,
   journalRepetitionLabel,
   isJournalRoutineVisible,
   matchesJournalQuery,
@@ -25,6 +26,7 @@ import {
 import { JOURNAL_ROW_HEIGHT, JournalRoutineCard } from "@/features/planning/JournalRoutineCard";
 import { SwipeActionsRow, type SwipeAction } from "@/features/activities/SwipeActionsRow";
 import { DecisionDialog } from "@/features/sessions/DecisionDialog";
+import { formatPeriod } from "@/features/programs/programPresentation";
 import { useOptionalProgramService } from "@/features/programs/ProgramServiceContext";
 import type { RoutineDeletionPlan } from "@/features/planning/PlanningService";
 import { usePlanningService } from "@/features/planning/PlanningServiceContext";
@@ -51,11 +53,18 @@ import { traceLatency } from "@/shared/utils/latencyTrace";
  *
  * - Zone de contexte (bande 402 × 115 inchangée, composant partagé des Catalogues `CatalogueContextZone`) : ligne 1
  *   « Planifiées N · Terminées N » (recette du 19/11 au soir ; [« Actives » — remplacé]) ; ligne 2 Rechercher, Filtre, Tri, Planifier. Aucune navigation par date.
- * - Liste : cartes espacées de 8, sans séparateur, sans date de regroupement, sans bouton d'action ni glissement.
+ * - Liste : cartes espacées de 4 (D-695, 14/12/2026), sans séparateur, sans date de regroupement. [Cartes espacées de 8 —
+ *   remplacé.]
  * - Tri par défaut : D-695 (Hermann, 13/12/2026) — date de début, la plus récente en haut (`sortJournal`). [Création /
  *   modification, la plus récente en haut — remplacé.] Le contrôle Tri reste celui des Catalogues (présent, inactif) : aucun
  *   autre ordre n'est défini.
- * - Carte : D-695 — dates de début et de fin, programme, répétition, exercices, barre d'avancement (`JournalRoutineCard`).
+ * - Groupes : D-695 (Hermann, 14/12/2026) — routines groupées par programme (`groupJournalByProgram`) ; en-tête : pastille de la
+ *   couleur 1 du thème et nom du programme (15 Semi Bold) à gauche, dates du programme (12 gris) au bord droit ; « Sans
+ *   programme » en dernier, sans pastille ni dates ; programmes par date de début, la plus récente en premier ; groupe vide non
+ *   affiché ; routines triées par date de début dans chaque groupe ; 4 entre les cartes. En-têtes dans la liste (Figma : non
+ *   collants). Recherche, filtres et compteurs inchangés : les groupes sont construits sur les routines retenues.
+ * - Carte : D-695 — dates de début et de fin, jauge d'avancement, exercices, fréquence (`JournalRoutineCard`). [13/12/2026 :
+ *   pastille du programme sur la carte, barre d'avancement sur la largeur — remplacé.]
  * - Filtres : feuille des filtres du Catalogue des séances, réutilisée telle quelle ; une routine est retenue quand
  *   l'une de ses séances l'est. [À CLARIFIER (D-535) : écran de filtre du Journal non dessiné ; « spécialité » et
  *   « programme » absents du modèle.]
@@ -73,7 +82,8 @@ export function JournalScreen({ onChangeView }: { readonly onChangeView: (view: 
   // complétés). [Ligne 3 « N créneaux à venir » — retirée par D-695.]
   const [isStarted, setIsStarted] = useState<IsOccurrenceStarted | undefined>(undefined);
   const [executions, setExecutions] = useState<readonly OccurrenceExecution[]>([]);
-  // D-695 (D-694) : programmes, pour la pastille de la ligne 2 (nom, couleur 1 du thème). Sans service (tests isolés) : aucun.
+  // D-695 (14/12/2026, D-694) : programmes, pour les en-têtes de groupe (nom, dates, couleur 1 du thème). Sans service (tests
+  // isolés) : aucun — toutes les routines dans « Sans programme ». [13/12/2026 : pastille de la ligne 2 de la carte — remplacé.]
   const programService = useOptionalProgramService();
   const [programs, setPrograms] = useState<ReadonlyMap<string, Program>>(new Map());
   const [loadFailed, setLoadFailed] = useState(false);
@@ -176,6 +186,11 @@ export function JournalScreen({ onChangeView }: { readonly onChangeView: (view: 
     const effective = { ...filters, statuses };
     return matchesJournalQuery(routine, sessions, query) && isJournalRoutineVisible(isActive(routine), sessions, effective);
   });
+  // D-695 (Hermann, 14/12/2026) : groupes par programme, sur les routines retenues (un groupe vide n'est pas affiché).
+  const rows = groupJournalByProgram(visible, programs).flatMap((group) => [
+    { kind: "header" as const, group },
+    ...group.routines.map((routine) => ({ kind: "routine" as const, routine })),
+  ]);
 
   const tSessions = strings.screens.sessions;
   const filterSummary =
@@ -321,7 +336,28 @@ export function JournalScreen({ onChangeView }: { readonly onChangeView: (view: 
             {t.noResult}
           </FadeText>
         ) : null}
-        {visible.map((routine) => {
+        {rows.map((row) => {
+          if (row.kind === "header") {
+            const { key, program } = row.group;
+            // D-695 (Hermann, 14/12/2026 ; Figma « Calendrier — Journal — MVP » `1992:5510`) : en-tête de groupe de 32, dans la
+            // liste (non collant).
+            return (
+              <View key={`group-${key}`} style={styles.groupHeader} testID={`journal-group-${key}`}>
+                <View style={styles.groupProgram}>
+                  {program === null ? null : <View style={[styles.groupDot, { backgroundColor: journalGroupColor(program) }]} testID={`journal-group-${key}-dot`} />}
+                  <Text style={styles.groupName} numberOfLines={1} maxFontSizeMultiplier={1.6} testID={`journal-group-${key}-name`}>
+                    {program === null ? strings.planning.plan.noProgram : program.name}
+                  </Text>
+                </View>
+                {program === null ? null : (
+                  <Text style={styles.groupDates} numberOfLines={1} maxFontSizeMultiplier={1.6} testID={`journal-group-${key}-dates`}>
+                    {formatPeriod(program)}
+                  </Text>
+                )}
+              </View>
+            );
+          }
+          const routine = row.routine;
           const sessions = sessionsOf(routine);
           // D-695 : date de début et « au » + date de fin. [Date de création et année — remplacé.]
           const dates = journalDateColumn(routine, today);
@@ -374,12 +410,12 @@ export function JournalScreen({ onChangeView }: { readonly onChangeView: (view: 
               >
                 <JournalRoutineCard
                   date={dates.start}
+                  endPrefix={dates.endPrefix}
                   end={dates.end}
                   name={name}
                   parcours={routine.entries.length > 1}
-                  // D-695 : programme (pastille), répétition, exercices et avancement. [Zones corporelles et « N créneaux, du …
-                  // au … » — retirés de la carte.]
-                  program={journalProgramPill(routine, programs)}
+                  // D-695 : exercices, fréquence et avancement. [Zones corporelles et « N créneaux, du … au … » — retirés de la
+                  // carte. 13/12/2026 : pastille du programme — remplacée par l'en-tête de groupe.]
                   repetition={journalRepetitionLabel(routine)}
                   exercises={journalExerciseNames(sessions)}
                   progress={routineProgress(routine, executions, isStarted).ratio}
@@ -484,8 +520,25 @@ const styles = StyleSheet.create({
   // Figma : « Planifiées » (« Actives » sur la maquette) et « Terminées » en gris #595E66, nombres en #333 (14).
   list: { flex: 1, marginTop: -CONTEXT_BAND_FADE_HEIGHT },
   listContent: { paddingTop: spacing[8] + CONTEXT_BAND_FADE_HEIGHT },
-  // DSF Journal § 1 : cartes espacées de 8, sans séparateur.
-  item: { paddingBottom: spacing[8] },
+  // D-695 (Hermann, 14/12/2026) : « Espace de 4 pt entre les cartes ». [DSF Journal § 1 : cartes espacées de 8 — remplacé.]
+  item: { paddingBottom: spacing[4] },
+  // D-695 (Figma `1992:5510`) : en-tête de groupe de 32, texte à 10 du haut ; pastille 10 et nom séparés de 8 ; dates au bord
+  // droit, à 10 de la marge de contenu ; 4 sous l'en-tête (écart de la liste).
+  groupHeader: {
+    height: 32,
+    paddingTop: 10,
+    paddingLeft: layout.screenGutter,
+    paddingRight: layout.screenGutter + 10,
+    marginBottom: spacing[4],
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+    gap: spacing[8],
+  },
+  groupProgram: { flexDirection: "row", alignItems: "center", gap: spacing[8], flexShrink: 1 },
+  groupDot: { width: 10, height: 10, borderRadius: 5 },
+  groupName: { fontFamily: "Inter_600SemiBold", fontWeight: "600", fontSize: 15, color: colors.textPrimary, flexShrink: 1 },
+  groupDates: { ...type.supporting, lineHeight: undefined, color: colors.textSecondary, flexShrink: 0 },
   expanded: { marginHorizontal: layout.screenGutter, marginTop: spacing[8], gap: spacing[8] },
   // Séances d'un parcours rapprochées (r20-j-deploye, 20/11/2026).
   expandedSessions: { gap: spacing[4] },

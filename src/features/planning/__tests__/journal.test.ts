@@ -2,15 +2,17 @@ import { describe, expect, it } from "@jest/globals";
 
 import { addDays as addDaysTo, EVERY_TIME, type Routine } from "@/domain/planning/Routine";
 import type { OccurrenceExecution } from "@/domain/planning/occurrenceExecutions";
+import type { Program } from "@/domain/programs/Program";
 import {
   creationDateParts,
   isJournalRoutineVisible,
   isRoutineActive,
-  JOURNAL_NO_PROGRAM_COLOR,
+  groupJournalByProgram,
+  JOURNAL_NO_PROGRAM_GROUP,
   journalCounts,
   journalDateColumn,
   journalExerciseNames,
-  journalProgramPill,
+  journalGroupColor,
   journalRecurrenceLine,
   journalRepetitionLabel,
   journalSlotsLine,
@@ -86,43 +88,91 @@ describe("Journal — tri et carte", () => {
     expect(sortJournal([earliest, modified, latest, sameStartNewer]).map((item) => item.id)).toEqual(["b", "d", "a", "c"]);
   });
 
-  it("D-695 — colonne gauche : date de début, « au » + date de fin ; année seulement si différente de l'année en cours", () => {
-    expect(journalDateColumn(routine({}), TODAY)).toEqual({ start: "2 nov.", end: "au 28 déc." });
+  // D-695 (Hermann, 14/12/2026) : « « au » en 10 suivi de la date de fin en 12 » — préfixe et date séparés.
+  it("D-695 — colonne gauche : date de début, « au » + date de fin ; jamais d'année (recette du 14/12/2026, « Pas d'année »)", () => {
+    expect(journalDateColumn(routine({}), TODAY)).toEqual({ start: "2 nov.", endPrefix: "au", end: "28 déc." });
     expect(journalDateColumn(routine({ repetition: { unit: "WEEK", every: 1, weekdays: [1], end: { kind: "UNTIL", date: "2027-02-01" } } }), TODAY)).toEqual({
       start: "2 nov.",
-      end: "au 1 févr. 2027",
+      endPrefix: "au",
+      end: "1 févr.",
     });
     expect(journalDateColumn(routine({ startDate: "2025-12-29", repetition: { unit: "DAY", every: 1, weekdays: [], end: { kind: "FOR", count: 5 } } }), TODAY)).toEqual({
-      start: "29 déc. 2025",
-      end: "au 2 janv.",
+      start: "29 déc.",
+      endPrefix: "au",
+      end: "2 janv.",
     });
     // Créneau unique : fin = début (interprétation technique).
-    expect(journalDateColumn(routine({ repetition: null, startDate: "2026-12-15" }), TODAY)).toEqual({ start: "15 déc.", end: "au 15 déc." });
-    // Répétition sans borne lisible (absente du modèle aujourd'hui) : « sans fin ».
-    expect(journalDateColumn(routine({ repetition: { unit: "DAY", every: 1, weekdays: [], end: { kind: "FOR", count: Number.POSITIVE_INFINITY } } }), TODAY).end).toBe("sans fin");
+    expect(journalDateColumn(routine({ repetition: null, startDate: "2026-12-15" }), TODAY)).toEqual({ start: "15 déc.", endPrefix: "au", end: "15 déc." });
+    // Répétition sans borne lisible (absente du modèle aujourd'hui) : « sans fin », sans « au ».
+    expect(journalDateColumn(routine({ repetition: { unit: "DAY", every: 1, weekdays: [], end: { kind: "FOR", count: Number.POSITIVE_INFINITY } } }), TODAY)).toEqual({
+      start: "2 nov.",
+      endPrefix: "",
+      end: "sans fin",
+    });
   });
 
-  it("D-695 — répétition : Tous les jours, Tous les N j, k×/sem., k×/N sem., Une seule fois", () => {
+  // D-695 (Hermann, 14/12/2026) : fréquence en toutes lettres. [« Tous les N j », « k×/sem. », « k×/N sem. » — remplacé.]
+  it("D-695 — fréquence : Tous les jours, Tous les N jours, k fois par semaine, Toutes les N semaines, Une seule fois", () => {
     const day = (every: number) => routine({ repetition: { unit: "DAY", every, weekdays: [], end: { kind: "UNTIL", date: "2026-12-28" } } });
     const week = (every: number, weekdays: (1 | 2 | 3 | 4 | 5 | 6 | 7)[]) => routine({ repetition: { unit: "WEEK", every, weekdays, end: { kind: "UNTIL", date: "2026-12-28" } } });
     expect(journalRepetitionLabel(day(1))).toBe("Tous les jours");
-    expect(journalRepetitionLabel(day(3))).toBe("Tous les 3 j");
-    expect(journalRepetitionLabel(week(1, [1, 3, 5]))).toBe("3×/sem.");
+    expect(journalRepetitionLabel(day(2))).toBe("Tous les 2 jours");
+    expect(journalRepetitionLabel(week(1, [1, 3, 5]))).toBe("3 fois par semaine");
+    expect(journalRepetitionLabel(week(1, [1]))).toBe("1 fois par semaine");
     expect(journalRepetitionLabel(week(1, [1, 2, 3, 4, 5, 6, 7]))).toBe("Tous les jours");
-    expect(journalRepetitionLabel(week(2, [1, 4]))).toBe("2×/2 sem.");
+    expect(journalRepetitionLabel(week(2, [1]))).toBe("Toutes les 2 semaines");
+    expect(journalRepetitionLabel(week(2, [1, 4]))).toBe("2 fois toutes les 2 semaines");
     expect(journalRepetitionLabel(routine({ repetition: null }))).toBe("Une seule fois");
   });
 
-  it("D-695 — ligne 3 : exercices de toutes les séances dans l'ordre, sans doublon", () => {
+  it("D-695 — ligne 2 : exercices de toutes les séances dans l'ordre, sans doublon", () => {
     expect(journalExerciseNames([{ movementNames: ["Squat", "Burpee"] }, { movementNames: ["Pompes", "squat", "Gainage"] }])).toEqual(["Squat", "Burpee", "Pompes", "Gainage"]);
     expect(journalExerciseNames([])).toEqual([]);
   });
 
-  it("D-695 — pastille : programme (couleur 1 du thème), « Sans programme » en gris, programme introuvable = sans programme", () => {
-    const programs = new Map([["p", { name: "Genou", phaseTheme: "OCEAN" as const }]]);
-    expect(journalProgramPill({ programId: "p" }, programs)).toEqual({ label: "Genou", color: "#D3E6F5", textColor: "#141414", attached: true });
-    expect(journalProgramPill({ programId: null }, programs)).toEqual({ label: "Sans programme", color: JOURNAL_NO_PROGRAM_COLOR, textColor: "#141414", attached: false });
-    expect(journalProgramPill({ programId: "gone" }, programs).label).toBe("Sans programme");
+  // D-695 (Hermann, 14/12/2026) : groupes par programme. [Pastille du programme sur la carte (`journalProgramPill`) — remplacé.]
+  it("D-695 — groupes : programmes par date de début (récent d'abord), « Sans programme » en dernier, groupe vide absent, tri interne", () => {
+    const program = (id: string, startDate: string, createdAt = "2026-10-01T08:00:00.000Z"): Program => ({
+      id,
+      name: id.toUpperCase(),
+      objective: null,
+      startDate,
+      endDate: "2027-03-01",
+      endFixed: false,
+      painTracking: false,
+      phaseTheme: "OCEAN",
+      terminatedAt: null,
+      createdAt,
+      updatedAt: createdAt,
+    });
+    const programs = new Map([
+      ["old", program("old", "2026-09-15")],
+      ["new", program("new", "2026-11-01")],
+      ["empty", program("empty", "2026-12-01")],
+    ]);
+    const list = [
+      routine({ id: "o1", programId: "old", startDate: "2026-09-20" }),
+      routine({ id: "free1", programId: null, startDate: "2026-10-01" }),
+      routine({ id: "n1", programId: "new", startDate: "2026-11-02" }),
+      routine({ id: "o2", programId: "old", startDate: "2026-12-08" }),
+      routine({ id: "gone", programId: "deleted", startDate: "2026-12-10" }),
+      routine({ id: "free2", startDate: "2026-11-23" }),
+    ];
+    const groups = groupJournalByProgram(list, programs);
+    expect(groups.map((group) => group.key)).toEqual(["new", "old", JOURNAL_NO_PROGRAM_GROUP]);
+    expect(groups.map((group) => group.routines.map((item) => item.id))).toEqual([["n1"], ["o2", "o1"], ["gone", "free2", "free1"]]);
+    expect(groups[2]!.program).toBeNull();
+    // Sans routine non rattachée : pas de groupe « Sans programme » ; aucune routine : aucun groupe.
+    expect(groupJournalByProgram([list[0]!], programs).map((group) => group.key)).toEqual(["old"]);
+    expect(groupJournalByProgram([], programs)).toEqual([]);
+    // À date de début égale : le programme le plus récemment créé d'abord (interprétation technique).
+    const twins = new Map([
+      ["a", program("a", "2026-11-01", "2026-10-01T08:00:00.000Z")],
+      ["b", program("b", "2026-11-01", "2026-10-05T08:00:00.000Z")],
+    ]);
+    expect(groupJournalByProgram([routine({ id: "1", programId: "a" }), routine({ id: "2", programId: "b" })], twins).map((group) => group.key)).toEqual(["b", "a"]);
+    // Pastille : couleur 1 du thème (D-694).
+    expect(journalGroupColor({ phaseTheme: "OCEAN" })).toBe("#D3E6F5");
   });
 
   it("cadre : date de création « 12 nov. » et année ; date illisible : rien d'inventé", () => {

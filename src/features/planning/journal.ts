@@ -3,7 +3,7 @@ import { groupOccurrenceExecutions, occurrenceExecutionKey, occurrenceExecutionS
 import { isRoutineActiveAt, periodOccurrences, routineOccurrences, type IsOccurrenceStarted } from "@/domain/planning/occurrences";
 import { endDateForCount, generatedRoutineName, routineDisplayName, occurrenceInstant, parseLocalDate, type LocalDate, type Routine } from "@/domain/planning/Routine";
 import type { Program } from "@/domain/programs/Program";
-import { PHASE_TEXT_DARK, phaseColor, phaseTextColor } from "@/domain/programs/phaseThemes";
+import { phaseColor } from "@/domain/programs/phaseThemes";
 import { fillTemplate } from "@/features/activities/movementChoicePresentation";
 import { duringLabel, formatRecurrence } from "@/features/planning/planningSummary";
 import { matchesSessionFilters, type SessionCatalogueFilters } from "@/features/sessions/sessionCatalogueFilters";
@@ -76,22 +76,29 @@ function shortDate(day: LocalDate, today: LocalDate): string {
  * dernière date qu'elle peut produire (`routineLastDate`) ; un créneau unique (sans répétition) finit le jour de son début
  * (« au 15 déc. ») ; « sans fin » n'est rendu que pour une répétition sans borne lisible, qui n'existe pas aujourd'hui.]
  */
-export function journalDateColumn(routine: Routine, today: LocalDate): { readonly start: string; readonly end: string } {
-  const start = shortDate(routine.startDate, today);
+export function journalDateColumn(routine: Routine, today: LocalDate): { readonly start: string; readonly endPrefix: string; readonly end: string } {
+  // Recette du 14/12/2026 (Hermann, capture : « Pas d'année ») : jour + mois abrégé seulement, comme Figma (« 11 janv. »).
+  // [« L'année n'apparaît que si elle diffère de l'année en cours » — remplacé.]
+  void today;
+  const start = dayMonth(routine.startDate);
   const repetition = routine.repetition;
   const bounded = repetition === null || repetition.end.kind === "UNTIL" || Number.isFinite(repetition.end.count);
-  if (!bounded) return { start, end: t.journal.endless };
-  return { start, end: fillTemplate(t.journal.endOn, { date: shortDate(routineLastDate(routine), today) }) };
+  // D-695 (Hermann, 14/12/2026) : « « au » en 10 suivi de la date de fin en 12 Regular gris » — préfixe et date séparés ;
+  // « sans fin » sans préfixe. [« au 15 déc. » en un seul texte — remplacé.]
+  if (!bounded) return { start, endPrefix: "", end: t.journal.endless };
+  return { start, endPrefix: t.journal.endPrefix, end: dayMonth(routineLastDate(routine)) };
 }
 
 /**
- * D-695 (Hermann, 13/12/2026) : répétition, à droite de la ligne 2 — « Tous les jours », « Tous les N j », « N×/sem. »,
- * « N×/mois ». Interprétations techniques, à confirmer :
- * - unité Jour, tous les jours : « Tous les jours » ; tous les N jours : « Tous les N j » ;
- * - unité Semaine, chaque semaine : « k×/sem. » (k jours retenus), « Tous les jours » quand les 7 jours le sont ;
- * - unité Semaine, toutes les N semaines (N > 1) : « k×/N sem. » ;
+ * D-695 (Hermann, 14/12/2026) : ligne 3 — « la fréquence en toutes lettres (« Tous les jours », « Tous les 2 jours », « 3 fois par
+ * semaine », « Toutes les 2 semaines », « 1 fois par mois ») ». [13/12/2026 : à droite de la ligne 2, « Tous les N j »,
+ * « N×/sem. », « k×/N sem. » — remplacé.] Interprétations techniques, à confirmer :
+ * - unité Jour, tous les jours : « Tous les jours » ; tous les N jours : « Tous les N jours » ;
+ * - unité Semaine, chaque semaine : « k fois par semaine » (k jours retenus), « Tous les jours » quand les 7 jours le sont ;
+ * - unité Semaine, toutes les N semaines (N > 1) : « Toutes les N semaines » pour un seul jour retenu, « k fois toutes les N
+ *   semaines » pour k jours ;
  * - créneau unique (sans répétition) : « Une seule fois » (libellé existant du Journal) ;
- * - « N×/mois » : aucune source — l'unité Mois est retirée du modèle (D-526) ; jamais rendu.
+ * - « 1 fois par mois » : aucune source — l'unité Mois est retirée du modèle (D-526) ; jamais rendu.
  */
 export function journalRepetitionLabel(routine: Routine): string {
   const repetition = routine.repetition;
@@ -99,14 +106,60 @@ export function journalRepetitionLabel(routine: Routine): string {
   if (repetition.unit === "DAY") {
     return repetition.every <= 1 ? t.journal.repeatDaily : fillTemplate(t.journal.repeatEveryDays, { count: String(repetition.every) });
   }
-  const count = new Set(repetition.weekdays).size;
-  if (repetition.every <= 1) return count >= 7 ? t.journal.repeatDaily : fillTemplate(t.journal.repeatPerWeek, { count: String(count) });
-  return fillTemplate(t.journal.repeatPerWeeks, { count: String(count), weeks: String(repetition.every) });
+  const count = Math.max(1, new Set(repetition.weekdays).size);
+  if (repetition.every <= 1) {
+    if (count >= 7) return t.journal.repeatDaily;
+    return count === 1 ? t.journal.repeatOncePerWeek : fillTemplate(t.journal.repeatPerWeek, { count: String(count) });
+  }
+  const weeks = String(repetition.every);
+  return count === 1 ? fillTemplate(t.journal.repeatEveryWeeks, { weeks }) : fillTemplate(t.journal.repeatPerWeeks, { count: String(count), weeks });
+}
+
+/** D-695 (Hermann, 14/12/2026) : groupe de la vue Routines — un programme, ou « Sans programme » (`program` à `null`). */
+export type JournalGroup = { readonly key: string; readonly program: Program | null; readonly routines: readonly Routine[] };
+
+/** Clé du groupe « Sans programme ». */
+export const JOURNAL_NO_PROGRAM_GROUP = "no-program";
+
+/**
+ * D-695 (Hermann, 14/12/2026) : « Grouper les routines par programme. […] Le groupe « Sans programme » vient en dernier […]. Les
+ * programmes sont rangés par date de début, la plus récente en premier. Un groupe vide n'est pas affiché. » ; « Dans chaque
+ * groupe, les routines sont triées par date de début, la plus récente en haut » (`sortJournal`). Les groupes sont construits sur
+ * les routines déjà retenues (recherche, filtres, Actives / Terminées) : un programme sans routine retenue n'a pas de groupe.
+ * [Interprétations techniques, à confirmer : une routine rattachée à un programme introuvable (supprimé, non chargé) va dans
+ * « Sans programme » ; à date de début égale, le programme le plus récemment créé d'abord.]
+ * [13/12/2026 : liste unique triée par date de début, programme dans une pastille sur la carte — remplacé.]
+ */
+export function groupJournalByProgram(routines: readonly Routine[], programs: ReadonlyMap<string, Program>): JournalGroup[] {
+  const byProgram = new Map<string, Routine[]>();
+  const orphans: Routine[] = [];
+  for (const routine of routines) {
+    const program = routine.programId === undefined || routine.programId === null ? undefined : programs.get(routine.programId);
+    if (program === undefined) {
+      orphans.push(routine);
+      continue;
+    }
+    const list = byProgram.get(program.id);
+    if (list === undefined) byProgram.set(program.id, [routine]);
+    else list.push(routine);
+  }
+  const newestFirst = (a: string, b: string) => (a === b ? 0 : a < b ? 1 : -1);
+  const groups: JournalGroup[] = [...byProgram.entries()]
+    .map(([id, list]) => ({ key: id, program: programs.get(id)!, routines: sortJournal(list) }))
+    .sort((a, b) => newestFirst(a.program!.startDate, b.program!.startDate) || newestFirst(a.program!.createdAt, b.program!.createdAt));
+  if (orphans.length > 0) groups.push({ key: JOURNAL_NO_PROGRAM_GROUP, program: null, routines: sortJournal(orphans) });
+  return groups;
+}
+
+/** D-695 (Hermann, 14/12/2026) : pastille de l'en-tête de groupe — « la couleur 1 du thème du programme » (D-694). */
+export function journalGroupColor(program: Pick<Program, "phaseTheme">): string {
+  return phaseColor(program.phaseTheme, 0);
 }
 
 /**
  * D-695 (Hermann, 13/12/2026) : barre d'avancement — « Part remplie = créneaux complétés / créneaux planifiés de la routine. Les
- * partiels, arrêtés, supprimés et expirés ne comptent pas » ; vide tant qu'aucun créneau n'est complété.
+ * partiels, arrêtés, supprimés et expirés ne comptent pas » ; vide tant qu'aucun créneau n'est complété. D-695 (Hermann,
+ * 14/12/2026) : même règle pour la jauge de la colonne gauche. [Barre sur la largeur de la carte — remplacé.]
  * - planifiés : créneaux de la routine, passés et à venir (`routineOccurrences`), traces de créneaux supprimés exclues ;
  * - complétés : créneaux au statut « Complétée » (`occurrenceExecutionStatus` : chaque séance jouée menée à son terme, la
  *   dernière Exécution de chaque rang faisant foi).
@@ -131,27 +184,11 @@ export function routineProgress(
  * D-695 (Hermann, 13/12/2026) : ligne 3 — « la liste des exercices dans l'ordre (de toutes les séances pour un parcours) » :
  * noms des mouvements de chaque séance (`movementNames`), dans l'ordre des séances de la routine. [Interprétation technique, à
  * confirmer : un exercice déjà cité par une séance précédente du parcours n'est pas répété.] [Zones corporelles (ligne 2) et
- * « N créneaux, du … au … » (ligne 3, `journalSlotsLine`) — retirées de la carte.]
+ * « N créneaux, du … au … » (ligne 3, `journalSlotsLine`) — retirées de la carte.] D-695 (Hermann, 14/12/2026) : ligne 2, « séparés
+ * par « · » et tronquée par « + », 12 Regular gris, sans symbole » (inchangé).
+ * [D-695 du 13/12/2026 : pastille du programme (couleur 1 du thème, « Sans programme » en gris) sur la ligne 2 de la carte
+ * (`journalProgramPill`) — remplacé le 14/12/2026 par le regroupement par programme (`groupJournalByProgram`).]
  */
-/** D-695 : pastille grise d'une routine non rattachée (« Sans programme ») — gris des cadres de l'Agenda (`agendaDeletedFrame`). */
-export const JOURNAL_NO_PROGRAM_COLOR = "#F0F0F5";
-
-/**
- * D-695 (Hermann, 13/12/2026) : ligne 2 — « le nom du programme dans une pastille de la couleur 1 du thème du programme (D-694).
- * Pour une routine non rattachée : « Sans programme » dans une pastille grise. » Texte foncé ou blanc selon le contraste
- * (`phaseTextColor`, D-694). [Interprétation technique, à confirmer : un programme rattaché introuvable (supprimé) est traité
- * comme « Sans programme ».]
- */
-export function journalProgramPill(
-  routine: Pick<Routine, "programId">,
-  programs: ReadonlyMap<string, Pick<Program, "name" | "phaseTheme">>,
-): { readonly label: string; readonly color: string; readonly textColor: string; readonly attached: boolean } {
-  const program = routine.programId === undefined || routine.programId === null ? undefined : programs.get(routine.programId);
-  if (program === undefined) return { label: t.plan.noProgram, color: JOURNAL_NO_PROGRAM_COLOR, textColor: PHASE_TEXT_DARK, attached: false };
-  const color = phaseColor(program.phaseTheme, 0);
-  return { label: program.name, color, textColor: phaseTextColor(color), attached: true };
-}
-
 export function journalExerciseNames(sessions: readonly Pick<SessionCatalogueProjection, "movementNames">[]): string[] {
   const names: string[] = [];
   const seen = new Set<string>();

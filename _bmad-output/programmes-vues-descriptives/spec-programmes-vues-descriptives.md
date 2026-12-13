@@ -681,3 +681,31 @@ Demande de Hermann du 13/12/2026, résumée (texte intégral dans la conversatio
 | Préréglages du rappel 5 min et 2 h | B | D-697 (« roulette Sans, 5 min, 15 min, 30 min, 1 h, 2 h, Autre… ») | Registre D-697. La formulation D-524 n'a pas été vérifiée sur la branche de documentation. |
 | Mois, Paliers, Pendant | C | — | À CLARIFIER ci-dessus. |
 | Bornage du nombre au changement d'unité, export de `Segmented` | D | — | Aucun. |
+
+## D-695 révisée — vue Routines groupée par programme (14/12/2026)
+
+Demande de Hermann du 14/12/2026, résumée (texte intégral dans la conversation ; registre D-695, contrat du catalogue des programmes, spécification du Journal § 3, branche `docs/programmes-paliers-reconciliation-20261210`) : routines groupées par programme (en-tête : pastille couleur 1 du thème, nom 15 Semi Bold, dates 12 gris ; « Sans programme » en dernier ; programmes par date de début décroissante ; groupe vide masqué) ; tri par date de début dans chaque groupe ; 4 pt entre les cartes ; carte de 84 : colonne des dates avec jauge, ligne 1 nom 14 Semi Bold, ligne 2 exercices, ligne 3 fréquence en toutes lettres ; pastille et barre pleine largeur retirées ; bloc des dates conforme au composant Figma 14706:26801.
+
+Recette du 14/12/2026 (Hermann, capture iPhone), recopiée : « Pourquoi ne respectes-tu pas le format Figma pour le cadre des dates ? Pas d'année. Taille de la police. Augmente la hauteur de la jauge. »
+
+### Réalisation
+
+- `journal.ts` : `groupJournalByProgram`, `journalGroupColor`, `journalDateColumn` (début, « au », fin, sans année), `journalRepetitionLabel` en toutes lettres.
+- `JournalRoutineCard.tsx` : cadre 80 × 84 (Figma), date de début 14 Semi Bold, « au » 10 + fin 12 Regular gris, tailles fixes (sans réduction automatique), jauge 54 × 6, rayon 3, 11 pt sous la fin, à 10 des deux bords du bloc, #6F73E6 sur #D2D3F2 ; corps centré (nom, +9 exercices, +3 fréquence).
+- `JournalScreen.tsx` : en-têtes de groupe (32 de haut, pastille 10, dates au format de la carte du catalogue), écart de 4 entre les éléments.
+
+### Interprétations techniques (à confirmer)
+
+- Fréquence : « Tous les jours », « Tous les N jours », « k fois par semaine », « Toutes les N semaines » (un jour retenu), « k fois toutes les N semaines » (k jours) ; « Une seule fois » ; « 1 fois par mois » jamais rendu (unité Mois retirée, D-526).
+- Jauge : 6 pt (demande « augmente la hauteur », valeur non précisée), au lieu de 4.
+- Programme inconnu ou supprimé : groupe « Sans programme » ; deux programmes de même début : le plus récemment créé d'abord.
+- En-tête : dates à 10 du bord droit, comme Figma.
+- Chevron : les cartes dépliables (Journal, Agenda) suivent la règle ; `CircuitHeader`, `DisclosureControl` et `SegmentedControl` gardent leur chevron haut / bas (à confirmer : la règle vise-t-elle aussi ces contrôles ?).
+
+### Synchronisation code / documentation
+
+| Comportement touché | Classe | Source | Documents |
+|---|---|---|---|
+| Vue Routines groupée, carte révisée, fréquence en toutes lettres | B | D-695 (révision du 14/12/2026) | Branche de documentation, selon Hermann. Aucun patch préparé. |
+| Pas d'année, tailles fixes, jauge plus haute | B | Recette du 14/12/2026 ci-dessus | La règle « année si différente » du registre D-695 (branche de documentation) contredit « Pas d'année » ; non corrigée ici (source normative sur la branche de documentation). |
+| Hauteur 6 de la jauge, fréquences non listées | C | — | Interprétations ci-dessus. |
