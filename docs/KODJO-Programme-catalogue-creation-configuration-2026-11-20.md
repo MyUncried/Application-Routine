@@ -58,7 +58,7 @@ Même règle que la suppression d'une routine :
 2. message, par exemple « 12 créneaux non commencés seront supprimés. Le programme sera terminé. » ; [23/11/2026 — D-592 : sans historique, « Le programme sera supprimé. » (Hermann : « OK ») ; un programme déjà terminé avec historique reste « Terminé », sans suppression définitive (« Ok »).]
 3. bouton rouge **« Supprimer avec ses routines »** : les créneaux futurs des routines du programme sont supprimés avec lui. C'est le cas courant ;
 4. bouton violet clair **« Garder les routines dans le calendrier »** : les routines continuent, détachées du programme. Ce bouton n'apparaît que si le programme a des routines avec des créneaux à venir ; [Précisé le 21/11/2026 — D-574 : toutes les routines sont détachées, historique compris, aucun créneau supprimé ; programme Terminé s'il a un historique, sinon supprimé. L'historique d'un programme est porté par ses exécutions (programme figé au lancement).]
-5. bouton gris **« Annuler »**. [Remplacé le 13/12/2026 : croix de fermeture en haut à gauche à la place du bouton « Annuler », comme les autres fenêtres de confirmation ; titre « Supprimer ce programme ? » centré sur la ligne de la croix ; plus de message ; boutons renommés « Avec ses routines » et « En gardant ses routines ».]
+5. bouton gris **« Annuler »**. [Remplacé le 13/12/2026 : croix de fermeture en haut à gauche à la place du bouton « Annuler », comme les autres fenêtres de confirmation ; action glissée « Terminer » (au lieu de « Supprimer »), titre « Terminer ce programme ? » centré sur la ligne de la croix ; plus de message ; boutons renommés « Avec ses routines » et « En gardant ses routines ».]
 
 ## 4. Créer ou configurer un programme
 
