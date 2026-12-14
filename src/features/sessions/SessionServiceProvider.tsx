@@ -211,6 +211,7 @@ function SessionServiceInitializer({
           occurrenceExecutions: () => occurrenceExecutionRepository.list(),
           // Référence d'époque (§ 2.4) : valeurs de la séance de référence, lue comme pour le lancement.
           loadSession: (sessionId) => sessionService.getSessionForConsultation(sessionId),
+          programName: async (programId) => (await programRepository.get(programId))?.name ?? null,
         }),
         // D-578 à D-581 : finalisation de l'Exécution (ressenti, commentaire, douleur après), même connexion.
         feedback: new SqliteExecutionFeedbackRepository(new ExpoDatabase(nativeDatabase)),

@@ -1,0 +1,643 @@
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { ActionSheetIOS, ActivityIndicator, Alert, Platform, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
+
+import type { EligibleParameter } from "@/domain/planning/levelApplication";
+import type { LocalDate } from "@/domain/planning/Routine";
+import type { TrackedParameter } from "@/domain/planning/RoutineLevelRepository";
+import { LevelMatrixError, type LevelNature, type RoutineLevel } from "@/domain/planning/routineLevels";
+import { fillTemplate } from "@/features/activities/movementChoicePresentation";
+import { PlanningWheelPopover, type PopoverAnchor, type WheelColumn } from "@/features/planning/PlanningWheelPopover";
+import { strings } from "@/shared/i18n";
+import { catalogueColors } from "@/shared/ui/catalogueContext";
+import { KodjoIcon } from "@/shared/ui/KodjoIcon";
+import { NativeSheetTop } from "@/shared/ui/SheetFixedTop";
+import { colors, spacing } from "@/shared/ui/tokens";
+
+import {
+  addLevel,
+  deleteLevel,
+  draftOf,
+  findEligible,
+  matrixInput,
+  referenceValues,
+  setLevelValue,
+  setNature,
+  setPassValue,
+  setTracked,
+  trackedKey,
+  type LevelMatrixDraft,
+  type TrackedChoice,
+} from "./levelMatrixDraft";
+import {
+  formatLevelValue,
+  formatPassValue,
+  isMatrixParameter,
+  levelsSubtitle,
+  levelTrend,
+  natureChoices,
+  nearestWheelValue,
+  numericValue,
+  parameterLabel,
+  parameterName,
+  parameterWheel,
+  passUnitOf,
+  storedValue,
+} from "./levelMatrixPresentation";
+import { formatDayMonth } from "./programPresentation";
+import type { RoutineLevelEditor, RoutineLevelService } from "./RoutineLevelService";
+
+/**
+ * Paliers d'une routine — matrice (lot 5, étape 5C ; CE-PROG-04 ; Figma PROG 14 `13973:25338`) et paramètres suivis (PROG 14b
+ * `13993:25406`) ; plan détaillé § 4. Feuille native (✕ / titre / coche), zone de contexte du catalogue des programmes.
+ * - « Passer au palier suivant » : règle de passage (feuille d'actions native) ; transition de phase si le programme a des phases.
+ * - Matrice : libellés fixes à gauche, colonnes qui défilent horizontalement (au-delà de 4 paliers) ; référence en lecture seule,
+ *   palier actif sur fond lavande « actif », paliers passés grisés et en lecture seule ; ▲ ▼ ou « modifié », sans couleur.
+ * - Toucher une valeur ouvre la roue native (REWORK06) ; toucher l'en-tête d'un palier : insérer après, supprimer (sauf actif et passés).
+ * - « + Paramètre » ouvre « Paramètres suivis » ; « + Ajouter un palier » ajoute en fin.
+ * Rien n'est écrit avant la coche (`saveMatrix`, point d'écriture : consolidation, nature datée du jour, premier palier).
+ * [Section « Planification » de la maquette (répétition, grille) : lot 6 — absente.]
+ */
+const t = strings.programs.levels;
+const LABEL_WIDTH = 128;
+const COLUMN_WIDTH = 46;
+const ROW_HEIGHT = 34;
+const GROUP_HEIGHT = 42;
+const HEADER_HEIGHT = 32;
+const PASS_HEIGHT = 44;
+const ACTIVE_BACKGROUND = "#EAEAFF";
+const HEADER_BAND = "#F5F7FA";
+const RULE = "#E3E6EE";
+const MUTED = "#9499A8";
+const SECONDARY = "#595E66";
+const PHOTO = "#EEF0F6";
+
+type ParameterRow = { readonly kind: "PARAMETER"; readonly key: string; readonly parameter: TrackedParameter; readonly eligible: EligibleParameter | undefined };
+type MatrixRow = { readonly kind: "GROUP"; readonly key: string; readonly name: string } | ParameterRow;
+
+function elementName(parameter: Pick<EligibleParameter, "elementKind" | "elementName">): string {
+  return parameter.elementName ?? (parameter.elementKind === "CYCLE" ? t.cycle : t.circuit);
+}
+
+const choiceOf = (parameter: Pick<TrackedParameter, "sessionId" | "elementId" | "parameterKey">) => trackedKey(parameter as TrackedChoice);
+
+/** Lignes de la matrice : paramètres suivis dans l'ordre des séances et des éléments, groupés par élément. */
+export function matrixRows(editor: RoutineLevelEditor, parameters: readonly TrackedParameter[]): MatrixRow[] {
+  const order = new Map<string, number>();
+  let rank = 0;
+  for (const session of editor.sessions) {
+    for (const eligible of session.parameters) order.set(trackedKey({ sessionId: session.sessionId, elementId: eligible.elementId, parameterKey: eligible.parameterKey }), (rank += 1));
+  }
+  const rankOf = (parameter: TrackedParameter) => order.get(choiceOf(parameter)) ?? 1e9 + parameter.position;
+  const sorted = [...parameters].sort((a, b) => rankOf(a) - rankOf(b));
+  const rows: MatrixRow[] = [];
+  let group: string | null = null;
+  for (const parameter of sorted) {
+    const eligible = findEligible(editor, parameter);
+    const groupKey = `${parameter.sessionId}|${parameter.elementId}`;
+    if (groupKey !== group) {
+      group = groupKey;
+      rows.push({ kind: "GROUP", key: groupKey, name: eligible === undefined ? t.none_value : elementName(eligible) });
+    }
+    rows.push({ kind: "PARAMETER", key: parameter.id, parameter, eligible });
+  }
+  return rows;
+}
+
+type WheelTarget =
+  | {
+      readonly kind: "VALUE";
+      readonly anchor: PopoverAnchor;
+      readonly levelId: string;
+      readonly parameter: TrackedParameter;
+      readonly eligible: EligibleParameter;
+      readonly number: number;
+    }
+  | { readonly kind: "PASS"; readonly anchor: PopoverAnchor; readonly level: RoutineLevel; readonly value: number; readonly unit: "DAY" | "WEEK" | "SESSION" };
+
+type ActionOption = { readonly label: string; readonly destructive?: boolean; readonly onPress: () => void };
+
+/** Feuille d'actions native (iOS) ; alerte native ailleurs. */
+function showActions(title: string, options: readonly ActionOption[]) {
+  if (Platform.OS === "ios") {
+    const labels = [...options.map((option) => option.label), t.cancel];
+    const destructive = options.findIndex((option) => option.destructive === true);
+    ActionSheetIOS.showActionSheetWithOptions(
+      { title, options: labels, cancelButtonIndex: labels.length - 1, ...(destructive >= 0 ? { destructiveButtonIndex: destructive } : {}) },
+      (index) => options[index]?.onPress(),
+    );
+    return;
+  }
+  Alert.alert(title, undefined, [
+    ...options.map((option) => ({ text: option.label, onPress: option.onPress, style: option.destructive === true ? ("destructive" as const) : ("default" as const) })),
+    { text: t.cancel, style: "cancel" as const },
+  ]);
+}
+
+export function RoutineLevelsSheet({
+  service,
+  routineId,
+  today,
+  now,
+  newId,
+  onClose,
+}: {
+  readonly service: RoutineLevelService;
+  readonly routineId: string;
+  readonly today: LocalDate;
+  readonly now: () => string;
+  readonly newId: () => string;
+  readonly onClose: () => void;
+}) {
+  const insets = useSafeAreaInsets();
+  const palette = catalogueColors("programs");
+  const [editor, setEditor] = useState<RoutineLevelEditor | null>(null);
+  const [draft, setDraft] = useState<LevelMatrixDraft | null>(null);
+  const [page, setPage] = useState<"MATRIX" | "TRACKED">("MATRIX");
+  const [saving, setSaving] = useState(false);
+  const [wheel, setWheel] = useState<WheelTarget | null>(null);
+  const cells = useRef(new Map<string, View | null>());
+
+  useEffect(() => {
+    let alive = true;
+    void service.editor(routineId, today).then((loaded) => {
+      if (!alive || loaded === null) return;
+      setEditor(loaded);
+      setDraft(draftOf(loaded, today));
+    });
+    return () => {
+      alive = false;
+    };
+  }, [service, routineId, today]);
+
+  const references = useMemo(() => (editor === null || draft === null ? new Map<string, unknown>() : referenceValues(editor, draft.parameters)), [editor, draft]);
+
+  const save = useCallback(async () => {
+    if (draft === null || saving) return;
+    setSaving(true);
+    try {
+      await service.saveMatrix(routineId, matrixInput(draft), now());
+      onClose();
+    } catch {
+      setSaving(false);
+      Alert.alert(t.saveFailed);
+    }
+  }, [draft, saving, service, routineId, now, onClose]);
+
+  const update = (change: (current: LevelMatrixDraft) => LevelMatrixDraft) => setDraft((current) => (current === null ? current : change(current)));
+
+  if (editor === null || draft === null) {
+    return (
+      <View style={[styles.loading, { backgroundColor: palette.background }]} testID="routine-levels-loading">
+        <ActivityIndicator color={colors.primary} />
+      </View>
+    );
+  }
+
+  if (page === "TRACKED") {
+    return (
+      <TrackedParametersPage
+        editor={editor}
+        draft={draft}
+        onCancel={() => setPage("MATRIX")}
+        onConfirm={(selection) => {
+          update((current) => setTracked(current, selection, { newId, today, reference: (choice) => findEligible(editor, choice)?.reference }));
+          setPage("MATRIX");
+        }}
+      />
+    );
+  }
+
+  const activeRank = draft.levels.find((level) => level.id === draft.activeId)?.position ?? null;
+  const subtitle = levelsSubtitle({
+    programName: editor.programName,
+    activeRank,
+    activeSince: editor.activeSince === null ? null : formatDayMonth(editor.activeSince),
+  });
+  const rows = matrixRows(editor, draft.parameters);
+  const columns: readonly (RoutineLevel | "REF")[] = ["REF", ...draft.levels];
+  const lastId = draft.levels[draft.levels.length - 1]?.id ?? null;
+
+  const chooseNature = () =>
+    showActions(
+      t.passNext,
+      natureChoices(editor.hasPhases).map((nature: LevelNature) => ({ label: t.natureChoices[nature], onPress: () => update((current) => setNature(current, nature)) })),
+    );
+
+  const levelActions = (level: RoutineLevel) => {
+    const options: ActionOption[] = [{ label: t.insertAfter, onPress: () => update((current) => addLevel(current, newId(), level.id, references)) }];
+    if (!draft.protectedIds.has(level.id)) {
+      options.push({
+        label: t.removeLevel,
+        destructive: true,
+        onPress: () =>
+          update((current) => {
+            try {
+              return deleteLevel(current, level.id);
+            } catch (error) {
+              if (error instanceof LevelMatrixError) return current;
+              throw error;
+            }
+          }),
+      });
+    }
+    showActions(fillTemplate(t.levelActions, { rank: String(level.position) }), options);
+  };
+
+  const openWheel = (key: string, open: (anchor: PopoverAnchor) => void) => {
+    const cell = cells.current.get(key);
+    if (cell == null) return;
+    cell.measureInWindow((x, y, width, height) => open({ x, y, width, height }));
+  };
+
+  const cellValue = (row: ParameterRow, column: RoutineLevel | "REF") =>
+    column === "REF" ? references.get(row.parameter.id) : draft.values.get(column.id)?.get(row.parameter.id);
+
+  const matrixColumn = (column: RoutineLevel | "REF", index: number) => {
+    const isRef = column === "REF";
+    const active = !isRef && column.id === draft.activeId;
+    const past = !isRef && draft.pastIds.has(column.id);
+    const valueStyle = isRef ? styles.valueReference : past ? styles.valuePast : styles.valueEditable;
+    const passKey = `pass|${isRef ? "ref" : column.id}`;
+    const passUnit = isRef ? null : passUnitOf(draft.nature, column);
+    const passEditable = !isRef && !past && passUnit !== null && column.id !== lastId;
+    return (
+      <View key={isRef ? "ref" : column.id} style={[styles.column, active ? styles.columnActive : null]} testID={isRef ? "levels-column-ref" : `levels-column-${column.position}`}>
+        <Pressable
+          style={styles.columnHeader}
+          disabled={isRef}
+          onPress={isRef ? undefined : () => levelActions(column)}
+          accessibilityRole={isRef ? undefined : "button"}
+          testID={isRef ? "levels-header-ref" : `levels-header-${column.position}`}
+        >
+          <Text style={[styles.headerText, active ? styles.headerActive : null]}>{isRef ? t.reference : fillTemplate(t.levelColumn, { rank: String(column.position) })}</Text>
+          {active ? <Text style={styles.headerActiveTag}>{t.active}</Text> : null}
+        </Pressable>
+        {rows.map((row) => {
+          if (row.kind === "GROUP") return <View key={row.key} style={styles.groupCell} />;
+          const eligible = row.eligible;
+          const value = cellValue(row, column);
+          const trend = isRef || eligible === undefined ? null : levelTrend(eligible, cellValue(row, columns[index - 1]!), value);
+          const editable = !isRef && !past && eligible !== undefined;
+          const key = `${row.parameter.id}|${isRef ? "ref" : column.id}`;
+          return (
+            <Pressable
+              key={key}
+              ref={(view) => {
+                cells.current.set(key, view as View | null);
+              }}
+              style={styles.valueCell}
+              disabled={!editable}
+              onPress={() => {
+                if (eligible === undefined || isRef) return;
+                const current = numericValue(eligible, value ?? references.get(row.parameter.id)) ?? 0;
+                openWheel(key, (anchor) => setWheel({ kind: "VALUE", anchor, levelId: column.id, parameter: row.parameter, eligible, number: current }));
+              }}
+              testID={`levels-cell-${row.parameter.id}-${isRef ? "ref" : column.position}`}
+            >
+              <Text style={[styles.value, valueStyle]} numberOfLines={1}>
+                {eligible === undefined ? t.none_value : formatLevelValue(eligible, value)}
+                {trend === "UP" || trend === "DOWN" ? <Text style={styles.trend}>{trend === "UP" ? " ▲" : " ▼"}</Text> : null}
+              </Text>
+              {trend === "CHANGED" ? <Text style={styles.modified}>{t.modified}</Text> : null}
+            </Pressable>
+          );
+        })}
+        <Pressable
+          ref={(view) => {
+            cells.current.set(passKey, view as View | null);
+          }}
+          style={[styles.valueCell, styles.passCell]}
+          disabled={!passEditable}
+          onPress={() => {
+            if (isRef || passUnit === null) return;
+            openWheel(passKey, (anchor) => setWheel({ kind: "PASS", anchor, level: column, value: column.passValue ?? 1, unit: passUnit }));
+          }}
+          testID={`levels-pass-${isRef ? "ref" : column.position}`}
+        >
+          <Text style={[styles.value, isRef ? styles.valuePast : valueStyle]} numberOfLines={1}>
+            {isRef ? t.none_value : formatPassValue(draft.nature, column, column.id === lastId)}
+          </Text>
+        </Pressable>
+      </View>
+    );
+  };
+
+  const wheelColumns = (): WheelColumn[] => {
+    if (wheel === null) return [];
+    if (wheel.kind === "PASS") {
+      const valueColumn: WheelColumn = {
+        values: Array.from({ length: wheel.unit === "SESSION" ? 100 : 52 }, (_, index) => index + 1),
+        selected: wheel.value,
+        onChange: (value) => setWheel((current) => (current?.kind === "PASS" ? { ...current, value } : current)),
+        accessibilityLabel: fillTemplate(t.wheel, { label: t.passAfter, value: String(wheel.value) }),
+        testID: "levels-pass-wheel",
+        ...(wheel.unit === "SESSION" ? { unit: t.sessions } : {}),
+      };
+      if (wheel.unit === "SESSION") return [valueColumn];
+      return [
+        valueColumn,
+        {
+          values: [0, 1],
+          selected: wheel.unit === "DAY" ? 0 : 1,
+          format: (value) => (value === 0 ? t.days : t.weeks),
+          onChange: (value) => setWheel((current) => (current?.kind === "PASS" ? { ...current, unit: value === 0 ? "DAY" : "WEEK" } : current)),
+          width: 96,
+          accessibilityLabel: wheel.unit === "DAY" ? t.days : t.weeks,
+          testID: "levels-pass-unit-wheel",
+        },
+      ];
+    }
+    const spec = parameterWheel(wheel.eligible);
+    const label = parameterLabel(wheel.eligible);
+    const accessibility = fillTemplate(t.wheel, { label, value: formatLevelValue(wheel.eligible, storedValue(wheel.eligible, wheel.number)) });
+    if (spec.kind === "DURATION") {
+      const minutes = Math.floor(wheel.number / 60);
+      const seconds = Math.round(wheel.number % 60);
+      const setTotal = (total: number) => setWheel((current) => (current?.kind === "VALUE" ? { ...current, number: total } : current));
+      const sixty = Array.from({ length: 60 }, (_, index) => index);
+      return [
+        { values: sixty, selected: minutes, onChange: (value) => setTotal(value * 60 + seconds), unit: "min", accessibilityLabel: accessibility, testID: "levels-value-minutes" },
+        { values: sixty, selected: seconds, onChange: (value) => setTotal(minutes * 60 + value), unit: "s", accessibilityLabel: accessibility, testID: "levels-value-seconds" },
+      ];
+    }
+    return [
+      {
+        values: spec.values,
+        selected: nearestWheelValue(spec.values, wheel.number),
+        format: spec.format,
+        width: 120,
+        onChange: (value) => setWheel((current) => (current?.kind === "VALUE" ? { ...current, number: value } : current)),
+        accessibilityLabel: accessibility,
+        testID: "levels-value-wheel",
+      },
+    ];
+  };
+
+  // Valeur appliquée à la fermeture de la roue (comme la durée d'une phase, D-670).
+  const closeWheel = () => {
+    const target = wheel;
+    setWheel(null);
+    if (target === null) return;
+    if (target.kind === "PASS") {
+      update((current) => setPassValue(current, target.level.id, target.value, target.unit));
+      return;
+    }
+    const spec = parameterWheel(target.eligible);
+    const number = spec.kind === "NUMBER" ? nearestWheelValue(spec.values, target.number) : target.number;
+    update((current) => setLevelValue(current, target.levelId, target.parameter.id, storedValue(target.eligible, number)));
+  };
+
+  return (
+    <View style={[styles.sheet, { backgroundColor: palette.background }]} testID="routine-levels-sheet">
+      <NativeSheetTop
+        title={t.title}
+        onClose={onClose}
+        closeAccessibilityLabel={t.cancel}
+        validate={{ onPress: () => void save(), enabled: !saving, accessibilityLabel: t.save }}
+        headerBackground={palette.background}
+        bandColor={palette.context}
+        band={
+          <View style={styles.band}>
+            <Text style={styles.routineName} numberOfLines={1} testID="routine-levels-name">
+              {editor.routineName}
+            </Text>
+            <Text style={styles.subtitle} testID="routine-levels-subtitle">
+              {subtitle}
+            </Text>
+          </View>
+        }
+        renderScroll={(topHeight) => (
+          <ScrollView contentContainerStyle={[styles.content, { paddingTop: topHeight + spacing[8], paddingBottom: insets.bottom + spacing[24] }]} testID="routine-levels-scroll">
+            <View style={[styles.card, styles.passCard]}>
+              <Text style={styles.cardText}>{t.passNext}</Text>
+              <Pressable
+                style={styles.chip}
+                onPress={chooseNature}
+                accessibilityRole="button"
+                accessibilityLabel={`${t.passNext}, ${t.natures[draft.nature]}`}
+                testID="routine-levels-nature"
+              >
+                <Text style={styles.chipText}>{t.natures[draft.nature]}</Text>
+                <KodjoIcon name="control-chevron-down" size={12} tintColor={colors.primary} />
+              </Pressable>
+            </View>
+            <View style={[styles.card, styles.matrix]} testID="routine-levels-matrix">
+              <View style={styles.labels}>
+                <Pressable style={styles.labelHeader} onPress={() => setPage("TRACKED")} accessibilityRole="button" testID="routine-levels-add-parameter">
+                  <Text style={styles.addParameter}>{t.addParameter}</Text>
+                </Pressable>
+                {rows.map((row) =>
+                  row.kind === "GROUP" ? (
+                    <View key={row.key} style={styles.groupLabel}>
+                      <View style={styles.photo} />
+                      <Text style={styles.groupName} numberOfLines={1}>
+                        {row.name}
+                      </Text>
+                    </View>
+                  ) : (
+                    <View key={row.key} style={styles.labelCell}>
+                      <Text style={styles.label} numberOfLines={1}>
+                        {row.eligible === undefined ? t.none_value : parameterLabel(row.eligible)}
+                      </Text>
+                    </View>
+                  ),
+                )}
+                <View style={[styles.labelCell, styles.passCell]}>
+                  <Text style={styles.passLabel}>{t.passAfter}</Text>
+                </View>
+              </View>
+              <ScrollView horizontal showsHorizontalScrollIndicator={false} bounces={draft.levels.length > 4} testID="routine-levels-columns">
+                <View style={styles.columns}>{columns.map(matrixColumn)}</View>
+              </ScrollView>
+            </View>
+            {rows.length === 0 ? <Text style={styles.empty}>{t.empty}</Text> : null}
+            <Text style={styles.legend}>{t.legend}</Text>
+            <Pressable
+              style={[styles.card, styles.addLevel]}
+              onPress={() => update((current) => addLevel(current, newId(), null, references))}
+              accessibilityRole="button"
+              testID="routine-levels-add-level"
+            >
+              <Text style={styles.addLevelText}>{t.addLevel}</Text>
+            </Pressable>
+          </ScrollView>
+        )}
+      />
+      <PlanningWheelPopover anchor={wheel?.anchor ?? null} columns={wheelColumns()} onDismiss={closeWheel} android={null} testID="routine-levels-wheel" />
+    </View>
+  );
+}
+
+/** « Paramètres suivis » (PROG 14b) : séances, puis éléments repliables ; réglages éligibles dans l'ordre du référentiel ; coche bleue. */
+function TrackedParametersPage({
+  editor,
+  draft,
+  onCancel,
+  onConfirm,
+}: {
+  readonly editor: RoutineLevelEditor;
+  readonly draft: LevelMatrixDraft;
+  readonly onCancel: () => void;
+  readonly onConfirm: (selection: readonly TrackedChoice[]) => void;
+}) {
+  const insets = useSafeAreaInsets();
+  const palette = catalogueColors("programs");
+  const [selected, setSelected] = useState<ReadonlySet<string>>(() => new Set(draft.parameters.map(choiceOf)));
+  const [open, setOpen] = useState<ReadonlySet<string>>(new Set());
+  const flip = (set: ReadonlySet<string>, key: string) => {
+    const next = new Set(set);
+    if (next.has(key)) next.delete(key);
+    else next.add(key);
+    return next;
+  };
+  const sessions = editor.sessions.map((session) => {
+    const elements: { key: string; name: string; parameters: EligibleParameter[] }[] = [];
+    for (const parameter of session.parameters.filter(isMatrixParameter)) {
+      const key = `${session.sessionId}|${parameter.elementId}`;
+      const last = elements[elements.length - 1];
+      if (last?.key === key) last.parameters.push(parameter);
+      else elements.push({ key, name: elementName(parameter), parameters: [parameter] });
+    }
+    return { sessionId: session.sessionId, name: session.name, elements };
+  });
+  const keyOf = (sessionId: string, parameter: EligibleParameter) => trackedKey({ sessionId, elementId: parameter.elementId, parameterKey: parameter.parameterKey });
+  const confirm = () => {
+    const selection: TrackedChoice[] = [];
+    for (const session of editor.sessions) {
+      for (const parameter of session.parameters) {
+        if (selected.has(keyOf(session.sessionId, parameter))) selection.push({ sessionId: session.sessionId, elementId: parameter.elementId, parameterKey: parameter.parameterKey });
+      }
+    }
+    onConfirm(selection);
+  };
+  return (
+    <View style={[styles.sheet, { backgroundColor: palette.background }]} testID="routine-levels-tracked">
+      <NativeSheetTop
+        title={t.trackedTitle}
+        onClose={onCancel}
+        closeAccessibilityLabel={t.trackedCancel}
+        validate={{ onPress: confirm, enabled: true, accessibilityLabel: t.trackedSave }}
+        headerBackground={palette.background}
+        bandColor={palette.context}
+        band={
+          <View style={styles.band}>
+            <Text style={styles.routineName} numberOfLines={1}>
+              {editor.routineName}
+            </Text>
+            <Text style={styles.subtitle}>{t.trackedSubtitle}</Text>
+          </View>
+        }
+        renderScroll={(topHeight) => (
+          <ScrollView contentContainerStyle={[styles.content, { paddingTop: topHeight + spacing[8], paddingBottom: insets.bottom + spacing[24] }]}>
+            {sessions.map((session) => (
+              <View key={session.sessionId} style={styles.trackedSection}>
+                <Text style={styles.sessionName}>{session.name}</Text>
+                {session.elements.map((element) => {
+                  const expanded = open.has(element.key);
+                  const chosen = element.parameters.filter((parameter) => selected.has(keyOf(session.sessionId, parameter)));
+                  return (
+                    <View key={element.key} style={[styles.card, styles.elementCard]}>
+                      <Pressable
+                        style={styles.elementRow}
+                        onPress={() => setOpen((current) => flip(current, element.key))}
+                        accessibilityRole="button"
+                        accessibilityState={{ expanded }}
+                        testID={`tracked-element-${element.key}`}
+                      >
+                        <View style={styles.photo} />
+                        <View style={styles.elementText}>
+                          <Text style={styles.elementName} numberOfLines={1}>
+                            {element.name}
+                          </Text>
+                          <Text style={styles.elementSummary} numberOfLines={1}>
+                            {chosen.length === 0 ? t.trackedNone : chosen.map(parameterName).join(", ")}
+                          </Text>
+                        </View>
+                        <KodjoIcon name={expanded ? "control-chevron-up" : "control-chevron-down"} size={14} tintColor={SECONDARY} />
+                      </Pressable>
+                      {expanded
+                        ? element.parameters.map((parameter, index) => {
+                            const key = keyOf(session.sessionId, parameter);
+                            const checked = selected.has(key);
+                            return (
+                              <Pressable
+                                key={key}
+                                style={[styles.parameterRow, index > 0 ? styles.parameterRule : null]}
+                                onPress={() => setSelected((current) => flip(current, key))}
+                                accessibilityRole="checkbox"
+                                accessibilityState={{ checked }}
+                                testID={`tracked-parameter-${key}`}
+                              >
+                                <Text style={styles.parameterName}>{parameterName(parameter)}</Text>
+                                {checked ? <Text style={styles.check}>✓</Text> : null}
+                              </Pressable>
+                            );
+                          })
+                        : null}
+                    </View>
+                  );
+                })}
+              </View>
+            ))}
+          </ScrollView>
+        )}
+      />
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  sheet: { flex: 1 },
+  loading: { flex: 1, alignItems: "center", justifyContent: "center" },
+  band: { paddingHorizontal: spacing[16], gap: spacing[8] },
+  routineName: { fontFamily: "Inter", fontWeight: "600", fontSize: 20, color: colors.textPrimary },
+  subtitle: { fontFamily: "Inter", fontWeight: "500", fontSize: 14, color: "#666C7E" },
+  content: { paddingHorizontal: spacing[16], gap: spacing[12] },
+  card: { backgroundColor: "white", borderRadius: 12, overflow: "hidden" },
+  passCard: { height: PASS_HEIGHT, flexDirection: "row", alignItems: "center", justifyContent: "space-between", paddingLeft: 12, paddingRight: 6 },
+  cardText: { fontFamily: "Inter", fontSize: 15, color: colors.textPrimary },
+  chip: { flexDirection: "row", alignItems: "center", gap: 6, backgroundColor: ACTIVE_BACKGROUND, borderRadius: 8, paddingLeft: 10, paddingRight: 8, paddingVertical: 4 },
+  chipText: { fontFamily: "Inter", fontWeight: "600", fontSize: 13, color: colors.primary },
+  matrix: { flexDirection: "row" },
+  labels: { width: LABEL_WIDTH },
+  labelHeader: { height: HEADER_HEIGHT, backgroundColor: HEADER_BAND, justifyContent: "center", paddingLeft: 12, borderBottomWidth: 1, borderBottomColor: RULE },
+  addParameter: { fontFamily: "Inter", fontWeight: "500", fontSize: 11, color: colors.primary },
+  groupLabel: { height: GROUP_HEIGHT, flexDirection: "row", alignItems: "center", gap: 8, paddingLeft: 12, borderTopWidth: 1, borderTopColor: RULE },
+  photo: { width: 32, height: 32, borderRadius: 8, backgroundColor: PHOTO },
+  groupName: { flex: 1, fontFamily: "Inter", fontWeight: "600", fontSize: 13, color: colors.textPrimary },
+  labelCell: { height: ROW_HEIGHT, justifyContent: "center", paddingLeft: 12, borderTopWidth: 1, borderTopColor: RULE },
+  label: { fontFamily: "Inter", fontSize: 13, color: colors.textPrimary },
+  passCell: { height: PASS_HEIGHT },
+  passLabel: { fontFamily: "Inter", fontWeight: "600", fontSize: 13, color: colors.textPrimary },
+  columns: { flexDirection: "row" },
+  column: { width: COLUMN_WIDTH },
+  columnActive: { backgroundColor: ACTIVE_BACKGROUND },
+  columnHeader: { height: HEADER_HEIGHT, alignItems: "center", justifyContent: "center", backgroundColor: HEADER_BAND, borderBottomWidth: 1, borderBottomColor: RULE },
+  headerText: { fontFamily: "Inter", fontSize: 11, color: "#4A4A52" },
+  headerActive: { fontWeight: "600", color: colors.primary },
+  headerActiveTag: { fontFamily: "Inter", fontWeight: "500", fontSize: 9, color: colors.primary },
+  groupCell: { height: GROUP_HEIGHT, borderTopWidth: 1, borderTopColor: RULE },
+  valueCell: { height: ROW_HEIGHT, alignItems: "center", justifyContent: "center", borderTopWidth: 1, borderTopColor: RULE },
+  value: { fontFamily: "Inter", fontSize: 12, textAlign: "center" },
+  valueReference: { color: colors.textPrimary },
+  valuePast: { fontWeight: "600", color: MUTED },
+  valueEditable: { fontWeight: "700", color: colors.primary },
+  trend: { fontWeight: "400", fontSize: 9, color: SECONDARY },
+  modified: { fontFamily: "Inter", fontSize: 8, color: SECONDARY },
+  legend: { fontFamily: "Inter", fontSize: 11, color: SECONDARY },
+  empty: { fontFamily: "Inter", fontSize: 13, color: SECONDARY },
+  addLevel: { height: PASS_HEIGHT, justifyContent: "center", paddingLeft: 12 },
+  addLevelText: { fontFamily: "Inter", fontWeight: "500", fontSize: 15, color: colors.primary },
+  trackedSection: { gap: spacing[8] },
+  sessionName: { fontFamily: "Inter", fontWeight: "600", fontSize: 17, color: colors.textPrimary },
+  elementCard: { paddingHorizontal: 12 },
+  elementRow: { minHeight: 52, flexDirection: "row", alignItems: "center", gap: 8 },
+  elementText: { flex: 1 },
+  elementName: { fontFamily: "Inter", fontWeight: "600", fontSize: 15, color: colors.textPrimary },
+  elementSummary: { fontFamily: "Inter", fontSize: 12, color: SECONDARY },
+  parameterRow: { minHeight: 44, flexDirection: "row", alignItems: "center", justifyContent: "space-between", marginLeft: 40 },
+  parameterRule: { borderTopWidth: 1, borderTopColor: RULE },
+  parameterName: { fontFamily: "Inter", fontSize: 15, color: colors.textPrimary },
+  check: { fontSize: 18, color: colors.primary },
+});

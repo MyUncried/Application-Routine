@@ -33,6 +33,9 @@ export type EligibleParameter = LevelParameterRef & {
   readonly elementName: string | null;
   /** Valeur de référence (séance de référence). */
   readonly reference: unknown;
+  /** Exercice : mode (lecture de l'objectif) et unité de distance (mode Distance, Q5-4). */
+  readonly mode?: "DURATION" | "REPETITIONS" | "DISTANCE";
+  readonly distanceUnit?: string;
 };
 
 export type LevelAssignment = LevelParameterRef & { readonly value: unknown };
@@ -47,8 +50,14 @@ const isRecord = (value: unknown): value is Record<string, unknown> => typeof va
 
 function activityParameters(activity: Activity): EligibleParameter[] {
   if (activity.type === "RECOVERY") return [];
-  const base = { elementId: activity.id, elementKind: "EXERCISE" as const, elementName: activity.name };
   const parameters = activity.executionParameters;
+  const base = {
+    elementId: activity.id,
+    elementKind: "EXERCISE" as const,
+    elementName: activity.name,
+    mode: parameters.mode,
+    ...(parameters.distance !== undefined ? { distanceUnit: parameters.distance.unit } : {}),
+  };
   const result: EligibleParameter[] = [];
   if (parameters.series.kind === "UNIFORM") {
     result.push({ ...base, parameterKey: "SERIES_COUNT", reference: parameters.series.count });

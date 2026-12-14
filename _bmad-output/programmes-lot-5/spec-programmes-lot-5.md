@@ -52,10 +52,24 @@ Questions posées par écrit, réponses choisies par Hermann :
 | C49 | Sans service des paliers (tests qui ne les concernent pas), l'écran garde l'ancien chemin (préparation sans contexte, rattachement au départ). | Non-régression. | D |
 | C50 | L'aperçu des noms d'un parcours (première séance) est préparé sans contexte. | Il ne lit que les noms des séances, que le palier ne change pas. | D |
 
+## Choix techniques et interprétations (étape 5C)
+
+| # | Choix | Raison | Classe |
+|---|---|---|---|
+| C51 | Non proposés dans la matrice à ce premier jet : tableau des séries variables (en bloc) et objectif « Échec » ou non défini. | Leur saisie demande l'éditeur des séries, pas une roue ; ils restent éligibles (§ 6) et appliqués s'ils sont suivis. | C — reporté dans le lot |
+| C52 | Valeurs saisies avec la roue native en popover (comme la durée d'une phase), appliquées à la fermeture ; règle de passage et actions d'un palier (insérer après, supprimer) par la feuille d'actions native. | REWORK06 (primitives natives). Rendu non dessiné par Figma. | D |
+| C53 | « Paramètres suivis » remplace le contenu de la même feuille (pas de seconde feuille empilée) ; ✕ revient aux paliers sans rien changer, la coche applique la sélection au brouillon. | Aucune écriture avant la coche des paliers. | D |
+| C54 | Un paramètre retiré quitte tous les paliers (y compris passés) ; les exécutions passées gardent leur instantané. | Une valeur sans paramètre suivi n'a plus de ligne. | C — à confirmer |
+| C55 | ▲ ▼ par rapport à la colonne précédente (référence pour P1). Plus = plus difficile (séries, objectif, charge, tours, durée d'AMRAP, incrément) ; pause plus courte = plus difficile ; autres réglages (temps limite, intervalle, fenêtre) : « modifié ». | Maquette PROG 14 (« 45″ ▲ » après « 1′00″ »). Sens des réglages de format non écrit. | C — à confirmer |
+| C56 | Valeur de passage d'un palier : roue 1 à 100 séances, ou 1 à 52 jours ou semaines ; « — » tant qu'elle n'est pas saisie (le palier ne passe pas). | Aucune valeur par défaut inventée. | D |
+| C57 | Photo de l'élément : emplacement gris de la maquette, sans média. | Maquette PROG 14 / 14b. | D |
+| C58 | Section « Planification » de la maquette (répétition, grille des séances) absente. | Lot 6 (plan § 5). | A |
+
 ## Synchronisation code / documentation
 
 | Livraison | Classe | Règle | Documents |
 |---|---|---|---|
+| 5C — matrice et paramètres suivis | A (C pour C51, C54, C55) | CE-PROG-04 ; Figma PROG 14, 14b ; réconciliation § 2.2, § 2.4 ; Q5-5, Q5-6 | Aucun ; textes « Paliers » (fr, en) ajoutés. Feuille sans point d'entrée avant 5D. |
 | 5B — palier appliqué au lancement | A | Réconciliation § 2.3, § 2.6 ; D-666 ; D-536 ; Q5-2 A ; Q5-4 (Hermann, 14/12/2026) ; A-P3 (rendu C35) | Aucun ; textes « Palier incomplet » / « Lancer sans ce paramètre » ajoutés (fr, en). Comportement visible : seulement pour une routine qui a des paliers (aucune ne peut encore en recevoir avant 5C). |
 | 5A — moteur des paliers (dérivation, consolidation, données) | A | Réconciliation § 2.1 à § 2.7, D-668, D-669 A04 A09 A10, D-671 A-P2, D-674, Q5-3 ; Q5-5, Q5-6, Q5-7 (Hermann, 14/12/2026, ci-dessus) | Aucun modifié ; report de Q5-4 à Q5-7 au registre (chapitre 07) à préparer en 5E (documentation non fusionnée : patch préparé, non appliqué). Comportement visible inchangé à ce stade (aucun écran). |
 

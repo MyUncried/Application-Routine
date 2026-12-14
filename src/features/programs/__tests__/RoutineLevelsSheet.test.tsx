@@ -1,0 +1,204 @@
+import { act, fireEvent, render, screen } from "@testing-library/react-native";
+import { afterEach, describe, expect, it, jest } from "@jest/globals";
+import { ActionSheetIOS, Alert } from "react-native";
+
+import type { EligibleParameter } from "@/domain/planning/levelApplication";
+import type { RoutineLevel } from "@/domain/planning/routineLevels";
+import { TestSafeAreaProvider } from "@/shared/ui/TestSafeAreaProvider";
+
+import { addLevel, deleteLevel, draftOf, setLevelValue, setTracked, type LevelMatrixDraft } from "../levelMatrixDraft";
+import type { LevelMatrixInput, RoutineLevelEditor, RoutineLevelService } from "../RoutineLevelService";
+import { RoutineLevelsSheet } from "../RoutineLevelsSheet";
+
+/**
+ * Lot 5, étape 5C — matrice des paliers (Figma PROG 14) et paramètres suivis (PROG 14b) : opérations (ajout, insertion,
+ * suppression), lecture seule (référence, paliers passés, actif et passés non supprimables), ▲ ▼, enregistrement à la coche.
+ * Jest n'exerce ni la feuille native, ni la roue SwiftUI, ni la feuille d'actions : iPhone.
+ */
+const ROUTINE = "r-soir";
+const level = (id: string, position: number, passValue: number | null): RoutineLevel => ({ id, routineId: ROUTINE, position, name: null, passValue, passUnit: passValue === null ? null : "SESSION" });
+const target = (value: number) => ({ kind: "NUMBER", value });
+const eligible = (parameterKey: EligibleParameter["parameterKey"], reference: unknown): EligibleParameter => ({
+  elementId: "squat",
+  elementKind: "EXERCISE",
+  elementName: "Squats sautés",
+  parameterKey,
+  reference,
+  mode: "REPETITIONS",
+});
+
+function editor(): RoutineLevelEditor {
+  const levels = [level("L1", 1, 8), level("L2", 2, 8), level("L3", 3, null)];
+  return {
+    routineId: ROUTINE,
+    routineName: "Routine du soir",
+    programName: "Rééducation genou",
+    hasPhases: false,
+    activeSince: "2030-10-06",
+    sessions: [{ sessionId: "s-1", name: "Renforcement du genou", parameters: [eligible("SERIES_COUNT", 3), eligible("TARGET", target(10)), eligible("LOAD", 0), eligible("PAUSE", 60)] }],
+    view: {
+      state: {
+        levels,
+        natures: [{ effectiveFrom: "2030-10-01", nature: "SESSIONS" }],
+        parameters: [{ id: "p1", routineId: ROUTINE, sessionId: "s-1", elementId: "squat", parameterKey: "TARGET", addedOn: "2030-10-01", lastReference: target(10), position: 1 }],
+        values: new Map([
+          ["L1", new Map<string, unknown>([["p1", target(10)]])],
+          ["L2", new Map<string, unknown>([["p1", target(12)]])],
+          ["L3", new Map<string, unknown>([["p1", target(14)]])],
+        ]),
+        passages: [
+          { levelId: "L1", effectiveOn: "2030-10-01", origin: "START", notedAt: "2030-10-01T08:00:00.000Z", reference: null },
+          { levelId: "L2", effectiveOn: "2030-10-06", origin: "RULE", notedAt: "2030-10-06T08:00:00.000Z", reference: null },
+        ],
+      },
+      derivation: { passages: [], activeLevelId: "L2" } as unknown as RoutineLevelEditor["view"]["derivation"],
+      activeLevel: levels[1]!,
+      nature: "SESSIONS",
+      pastIds: new Set(["L1"]),
+    },
+  };
+}
+
+let ids = 0;
+const newId = () => `new-${(ids += 1)}`;
+
+async function renderSheet() {
+  ids = 0;
+  const saveMatrix = jest.fn(async (_routineId: string, _input: LevelMatrixInput, _now: string) => undefined);
+  const onClose = jest.fn();
+  const service = { editor: jest.fn(async () => editor()), saveMatrix } as unknown as RoutineLevelService;
+  render(
+    <TestSafeAreaProvider>
+      <RoutineLevelsSheet service={service} routineId={ROUTINE} today="2030-10-10" now={() => "2030-10-10T09:00:00.000Z"} newId={newId} onClose={onClose} />
+    </TestSafeAreaProvider>,
+  );
+  await act(async () => {
+    await Promise.resolve();
+  });
+  return { saveMatrix, onClose };
+}
+
+/** Choisit l'option nommée dans la feuille d'actions (iOS) ou l'alerte (ailleurs). */
+function answerActions(label: string | null) {
+  jest.spyOn(ActionSheetIOS, "showActionSheetWithOptions").mockImplementation((options, callback) => {
+    callback(label === null ? options.options.length - 1 : options.options.indexOf(label));
+  });
+  jest.spyOn(Alert, "alert").mockImplementation((_title, _message, buttons) => {
+    buttons?.find((button) => button.text === label)?.onPress?.();
+  });
+}
+
+const text = (testID: string) => {
+  const node = screen.getByTestId(testID);
+  const collect = (value: unknown): string =>
+    typeof value === "string" ? value : Array.isArray(value) ? value.map(collect).join("") : value !== null && typeof value === "object" && "props" in value ? collect((value as { props: { children?: unknown } }).props.children) : "";
+  return collect(node.props.children);
+};
+
+afterEach(() => {
+  jest.restoreAllMocks();
+});
+
+describe("brouillon de la matrice", () => {
+  const draft = (): LevelMatrixDraft => draftOf(editor(), "2030-10-10");
+  const reference = new Map<string, unknown>([["p1", target(10)]]);
+
+  it("premier palier = référence ; nouveau palier = copie du précédent ; insertion renumérotée", () => {
+    const empty: LevelMatrixDraft = { ...draft(), levels: [], values: new Map(), protectedIds: new Set(), pastIds: new Set(), activeId: null };
+    const first = addLevel(empty, "N1", null, reference);
+    expect(first.values.get("N1")?.get("p1")).toEqual(target(10));
+    const inserted = addLevel(draft(), "N2", "L1", reference);
+    expect(inserted.levels.map((l) => [l.id, l.position])).toEqual([["L1", 1], ["N2", 2], ["L2", 3], ["L3", 4]]);
+    expect(inserted.values.get("N2")?.get("p1")).toEqual(target(10));
+  });
+
+  it("actif et passés non supprimables ; valeurs d'un palier passé en lecture seule", () => {
+    expect(() => deleteLevel(draft(), "L2")).toThrow();
+    expect(() => deleteLevel(draft(), "L1")).toThrow();
+    expect(deleteLevel(draft(), "L3").levels.map((l) => l.id)).toEqual(["L1", "L2"]);
+    expect(setLevelValue(draft(), "L1", "p1", target(99)).values.get("L1")?.get("p1")).toEqual(target(10));
+    expect(setLevelValue(draft(), "L2", "p1", target(13)).values.get("L2")?.get("p1")).toEqual(target(13));
+  });
+
+  it("paramètre ajouté : « — » aux paliers passés, référence à l'actif et aux suivants (Q5-5) ; paramètre retiré : quitte tous les paliers", () => {
+    const next = setTracked(
+      draft(),
+      [
+        { sessionId: "s-1", elementId: "squat", parameterKey: "TARGET" },
+        { sessionId: "s-1", elementId: "squat", parameterKey: "LOAD" },
+      ],
+      { newId: () => "p2", today: "2030-10-10", reference: () => 0 },
+    );
+    expect(next.values.get("L1")?.has("p2")).toBe(false);
+    expect(next.values.get("L2")?.get("p2")).toBe(0);
+    expect(next.values.get("L3")?.get("p2")).toBe(0);
+    const removed = setTracked(next, [{ sessionId: "s-1", elementId: "squat", parameterKey: "LOAD" }], { newId, today: "2030-10-10", reference: () => 0 });
+    expect(removed.parameters.map((p) => p.id)).toEqual(["p2"]);
+    expect(removed.values.get("L3")?.has("p1")).toBe(false);
+  });
+});
+
+describe("feuille des paliers (PROG 14)", () => {
+  it("contexte, colonnes Réf. / P1 / P2 actif / P3, valeurs et ▲ ; passé grisé non modifiable ; référence non modifiable", async () => {
+    await renderSheet();
+    expect(screen.getByTestId("routine-levels-name").props.children).toBe("Routine du soir");
+    expect(screen.getByTestId("routine-levels-subtitle").props.children).toBe("Rééducation genou · palier 2 actif depuis le 6 oct.");
+    expect(screen.getByText("Réf.")).toBeTruthy();
+    expect(screen.getByText("actif")).toBeTruthy();
+    expect(screen.getByText("Squats sautés")).toBeTruthy();
+    expect(screen.getByText("Objectif (rép.)")).toBeTruthy();
+    expect(text("levels-cell-p1-ref")).toBe("10");
+    expect(text("levels-cell-p1-1")).toBe("10");
+    expect(text("levels-cell-p1-2")).toBe("12 ▲");
+    expect(text("levels-cell-p1-3")).toBe("14 ▲");
+    expect(screen.getByTestId("levels-cell-p1-ref").props.accessibilityState?.disabled).toBe(true);
+    expect(screen.getByTestId("levels-cell-p1-1").props.accessibilityState?.disabled).toBe(true);
+    expect(screen.getByTestId("levels-cell-p1-2").props.accessibilityState?.disabled).toBe(false);
+    // Passage : 8 séances ; dernier palier jamais (D-668).
+    expect(text("levels-pass-2")).toBe("8");
+    expect(text("levels-pass-3")).toBe("—");
+    expect(screen.getByText("Séances")).toBeTruthy();
+  });
+
+  it("« + Ajouter un palier » copie le précédent ; suppression d'un palier futur ; l'actif ne propose pas la suppression", async () => {
+    await renderSheet();
+    fireEvent.press(screen.getByTestId("routine-levels-add-level"));
+    expect(text("levels-cell-p1-4")).toBe("14");
+    answerActions("Supprimer le palier");
+    fireEvent.press(screen.getByTestId("levels-header-4"));
+    expect(screen.queryByTestId("levels-column-4")).toBeNull();
+    const shown = jest.spyOn(ActionSheetIOS, "showActionSheetWithOptions").mockImplementation(() => undefined);
+    const alerted = jest.spyOn(Alert, "alert").mockImplementation(() => undefined);
+    fireEvent.press(screen.getByTestId("levels-header-2"));
+    const labels = shown.mock.calls.at(-1)?.[0].options ?? (alerted.mock.calls.at(-1)?.[2] ?? []).map((button) => button.text);
+    expect(labels).toContain("Insérer un palier après");
+    expect(labels).not.toContain("Supprimer le palier");
+  });
+
+  it("« + Paramètre » : paramètres suivis groupés par élément, coche ; la charge ajoutée est « — » au palier passé", async () => {
+    await renderSheet();
+    fireEvent.press(screen.getByTestId("routine-levels-add-parameter"));
+    expect(screen.getByText("Paramètres suivis")).toBeTruthy();
+    expect(screen.getByText("Renforcement du genou")).toBeTruthy();
+    fireEvent.press(screen.getByTestId("tracked-element-s-1|squat"));
+    expect(screen.getByTestId("tracked-parameter-s-1|squat|TARGET").props.accessibilityState?.checked).toBe(true);
+    fireEvent.press(screen.getByTestId("tracked-parameter-s-1|squat|LOAD"));
+    fireEvent.press(screen.getByTestId("screen-header-validate"));
+    expect(screen.getByText("Charge")).toBeTruthy();
+    expect(text("levels-cell-new-1-ref")).toBe("Sans");
+    expect(text("levels-cell-new-1-1")).toBe("—");
+    expect(text("levels-cell-new-1-2")).toBe("Sans");
+  });
+
+  it("la coche enregistre la matrice (point d'écriture) puis ferme", async () => {
+    const { saveMatrix, onClose } = await renderSheet();
+    await act(async () => {
+      fireEvent.press(screen.getByTestId("screen-header-validate"));
+    });
+    expect(saveMatrix).toHaveBeenCalledTimes(1);
+    const input = saveMatrix.mock.calls[0]![1];
+    expect(input.levels.map((l) => l.id)).toEqual(["L1", "L2", "L3"]);
+    expect(input.nature).toBe("SESSIONS");
+    expect(onClose).toHaveBeenCalled();
+  });
+});

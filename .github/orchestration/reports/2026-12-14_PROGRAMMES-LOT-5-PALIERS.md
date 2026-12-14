@@ -101,3 +101,37 @@ Aucune pour 5A : aucun écran modifié. La migration 61 s'applique au lancement.
 ### Vérifications sur iPhone
 
 Aucune pour l'instant : aucune routine ne peut recevoir de paliers avant l'étape 5C (matrice).
+
+## Étape 5C — matrice des paliers et paramètres suivis (complément)
+
+### Sources lues
+
+Figma en lecture seule :
+- PROG 14 `13973:25338` (contexte de conception et capture) ;
+- PROG 14b `13993:25406` (capture).
+
+### Modifications
+
+- `RoutineLevelsSheet.tsx` (nouveau) et route `app/routine-levels.tsx` (feuille native déclarée dans `_layout`).
+  - En-tête ✕ / « Paliers » / coche ; zone de contexte avec le nom de la routine et « programme · palier N actif depuis le … ».
+  - Carte « Passer au palier suivant », avec la règle de passage choisie par la feuille d'actions. La transition de phase n'est proposée que si le programme a des phases.
+  - Matrice : libellés fixes, colonnes Réf. / P1… qui défilent, palier actif lavande « actif », passés grisés et non modifiables, ▲ ▼ ou « modifié », ligne « Passage après ».
+  - « + Paramètre » et « + Ajouter un palier ».
+  - Rien n'est écrit avant la coche (`saveMatrix`).
+- Page « Paramètres suivis » : séances, éléments repliables, réglages éligibles, coche bleue.
+- `levelMatrixDraft.ts` : opérations du brouillon. `levelMatrixPresentation.ts` : libellés, valeurs, tendances, roues.
+- `RoutineLevelService.editor` : séances et paramètres éligibles, nom du programme.
+- `ProgramService.currentStamp` / `nextId`.
+- Textes fr et en.
+
+### Tests
+
+- `levelMatrixPresentation.test.ts` : 6 réussis.
+- `RoutineLevelsSheet.test.tsx` : 7 réussis (brouillon et feuille).
+- Suites `features/programs`, `domain/planning`, `shared/i18n`, `app` : 445 réussis, 10 échecs dans `app/__tests__/formatsWindowRoute.test.tsx`. Ces échecs sont identiques sans les modifications : vérifié par mise de côté temporaire (`git stash`).
+- `tsc` : 0 erreur. eslint : propre sur les fichiers touchés.
+
+### Hypothèses non démontrées
+
+- Rendu, défilement horizontal, roue et feuille d'actions non exercés par Jest : à vérifier sur iPhone après 5D, qui ajoute le point d'entrée.
+- Choix C51 à C58 dans la spec du lot ; C54 et C55 sont à confirmer.

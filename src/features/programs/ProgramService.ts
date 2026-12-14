@@ -159,6 +159,15 @@ export class ProgramService {
     return this.deps.now().toISOString();
   }
 
+  /** Instant courant (ISO) et nouvel identifiant, pour la matrice des paliers (lot 5, étape 5C). */
+  currentStamp(): string {
+    return this.stamp();
+  }
+
+  nextId(): string {
+    return this.deps.newId();
+  }
+
   listPrograms(): Promise<readonly Program[]> {
     return this.deps.repository.list();
   }

@@ -1,0 +1,170 @@
+import { formatDistance, MICROMETRES_PER_UNIT, isDistanceUnit } from "@/domain/activities/distance";
+import { formatPrimeDuration } from "@/domain/activities/durationFormat";
+import { formatLoadKg } from "@/domain/activities/exerciseLoad";
+import type { EligibleParameter } from "@/domain/planning/levelApplication";
+import type { LevelNature, RoutineLevel } from "@/domain/planning/routineLevels";
+import { fillTemplate } from "@/features/activities/movementChoicePresentation";
+import { strings } from "@/shared/i18n";
+
+/**
+ * Matrice des paliers — présentation (lot 5, étape 5C ; CE-PROG-04 ; Figma PROG 14 `13973:25338` ; plan détaillé § 4). Fonctions
+ * pures : libellés, valeurs, tendance ▲ ▼ par rapport à la colonne précédente, roues de saisie.
+ */
+const t = strings.programs.levels;
+
+type Parameter = Pick<EligibleParameter, "parameterKey" | "mode" | "distanceUnit">;
+
+const isNumber = (value: unknown): value is number => typeof value === "number" && Number.isFinite(value);
+const isRecord = (value: unknown): value is Record<string, unknown> => typeof value === "object" && value !== null;
+
+/**
+ * Paramètres modifiables dans la matrice à ce premier jet : objectif numérique (répétitions, durée, distance) ; le tableau des séries
+ * variables (en bloc) et l'objectif « Échec » ou non défini ne sont pas proposés (C51). Le mouvement (autre niveau) non plus (C46).
+ */
+export function isMatrixParameter(parameter: EligibleParameter): boolean {
+  if (parameter.parameterKey === "SERIES_TABLE") return false;
+  if (parameter.parameterKey === "TARGET") return isRecord(parameter.reference) && parameter.reference.kind === "NUMBER";
+  return true;
+}
+
+function targetKey(parameter: Parameter): "TARGET_REPETITIONS" | "TARGET_DURATION" | "TARGET_DISTANCE" {
+  return parameter.mode === "DURATION" ? "TARGET_DURATION" : parameter.mode === "DISTANCE" ? "TARGET_DISTANCE" : "TARGET_REPETITIONS";
+}
+
+/** Libellé court d'une ligne de la matrice. */
+export function parameterLabel(parameter: Parameter): string {
+  const key = parameter.parameterKey;
+  if (key === "TARGET") return t.parameters[targetKey(parameter)];
+  if (key.startsWith("FORMAT:")) {
+    const setting = key.slice(7) as keyof typeof t.parameters;
+    return t.parameters[setting] ?? setting;
+  }
+  return t.parameters[key as keyof typeof t.parameters] ?? key;
+}
+
+/** Nom long d'un réglage dans « Paramètres suivis » (PROG 14b). */
+export function parameterName(parameter: Parameter): string {
+  const key = parameter.parameterKey;
+  if (key === "TARGET") return t.parameterNames[targetKey(parameter)];
+  if (key in t.parameterNames) return t.parameterNames[key as keyof typeof t.parameterNames];
+  return parameterLabel(parameter);
+}
+
+const SECONDS_SETTINGS = new Set(["durationSeconds", "blockSeconds", "timeCapSeconds", "intervalSeconds", "windowSeconds"]);
+
+/** Valeur numérique comparable d'un paramètre (objectif : sa valeur), `null` si elle n'en a pas. */
+export function numericValue(parameter: Parameter, value: unknown): number | null {
+  if (parameter.parameterKey === "TARGET") return isRecord(value) && value.kind === "NUMBER" && isNumber(value.value) ? value.value : null;
+  return isNumber(value) ? value : null;
+}
+
+/** Valeur affichée ; « — » : aucune valeur (§ 2.6). */
+export function formatLevelValue(parameter: Parameter, value: unknown): string {
+  if (value === undefined || value === null) return t.none_value;
+  const key = parameter.parameterKey;
+  if (key === "TARGET") {
+    if (isRecord(value) && value.kind === "FAILURE") return t.failure;
+    const number = numericValue(parameter, value);
+    if (number === null) return t.none_value;
+    if (parameter.mode === "DURATION") return formatPrimeDuration(number);
+    if (parameter.mode === "DISTANCE" && isDistanceUnit(parameter.distanceUnit)) return formatDistance(number, parameter.distanceUnit);
+    return String(number);
+  }
+  if (key === "SERIES_TABLE") return Array.isArray(value) ? fillTemplate(t.seriesCount, { count: String(value.length) }) : t.none_value;
+  if (!isNumber(value)) return t.none_value;
+  if (key === "LOAD") return value === 0 ? t.noLoad : formatLoadKg(value);
+  if (key === "PAUSE" || (key.startsWith("FORMAT:") && SECONDS_SETTINGS.has(key.slice(7)))) return formatPrimeDuration(value);
+  return String(value);
+}
+
+export type LevelTrend = "UP" | "DOWN" | "CHANGED" | null;
+
+/** Sens de la difficulté : plus = plus difficile, sauf la pause (plus courte = plus difficile). Autres réglages : « modifié ». */
+function harderWhen(parameter: Parameter): "MORE" | "LESS" | null {
+  const key = parameter.parameterKey;
+  if (key === "PAUSE") return "LESS";
+  if (key === "SERIES_COUNT" || key === "TARGET" || key === "LOAD" || key === "ROUNDS") return "MORE";
+  if (key === "FORMAT:durationSeconds" || key === "FORMAT:incrementPerRound") return "MORE";
+  return null;
+}
+
+/**
+ * Tendance d'une valeur par rapport à la colonne précédente (référence pour le premier palier) : ▲ plus difficile, ▼ plus facile,
+ * « modifié » quand le sens n'est pas défini ; rien si la valeur est inchangée ou absente (« — »). Jamais de couleur verte ou rouge.
+ */
+export function levelTrend(parameter: Parameter, previous: unknown, value: unknown): LevelTrend {
+  if (value === undefined || previous === undefined || JSON.stringify(previous) === JSON.stringify(value)) return null;
+  const before = numericValue(parameter, previous);
+  const after = numericValue(parameter, value);
+  const harder = harderWhen(parameter);
+  if (before === null || after === null || harder === null) return "CHANGED";
+  return (after > before) === (harder === "MORE") ? "UP" : "DOWN";
+}
+
+// ——— Roues de saisie (roue native, REWORK06) ———
+
+export type MatrixWheel =
+  | { readonly kind: "NUMBER"; readonly values: readonly number[]; readonly format: (value: number) => string }
+  | { readonly kind: "DURATION" };
+
+function range(from: number, to: number, step = 1): number[] {
+  const values: number[] = [];
+  for (let value = from; value <= to + 1e-9; value += step) values.push(Math.round(value * 1000) / 1000);
+  return values;
+}
+
+/** Roue d'un paramètre : nombre (séries, tours, répétitions, charge, distance) ou durée (minutes, secondes). */
+export function parameterWheel(parameter: Parameter): MatrixWheel {
+  const key = parameter.parameterKey;
+  if (key === "PAUSE" || (key.startsWith("FORMAT:") && SECONDS_SETTINGS.has(key.slice(7)))) return { kind: "DURATION" };
+  if (key === "TARGET" && parameter.mode === "DURATION") return { kind: "DURATION" };
+  if (key === "TARGET" && parameter.mode === "DISTANCE" && isDistanceUnit(parameter.distanceUnit)) {
+    const unit = parameter.distanceUnit;
+    const per = MICROMETRES_PER_UNIT[unit];
+    const steps = unit === "km" || unit === "mi" ? range(0.1, 50, 0.1) : range(10, 10000, 10);
+    return { kind: "NUMBER", values: steps.map((step) => Math.round(step * per)), format: (value) => formatDistance(value, unit) };
+  }
+  if (key === "LOAD") return { kind: "NUMBER", values: range(0, 200, 0.5), format: (value) => (value === 0 ? t.noLoad : formatLoadKg(value)) };
+  if (key === "TARGET") return { kind: "NUMBER", values: range(1, 200), format: String };
+  if (key === "FORMAT:incrementPerRound") return { kind: "NUMBER", values: range(0, 50), format: String };
+  return { kind: "NUMBER", values: range(1, 50), format: String };
+}
+
+/** Valeur stockée à partir du nombre choisi (objectif : `{ kind: "NUMBER", value }`). */
+export function storedValue(parameter: Parameter, number: number): unknown {
+  return parameter.parameterKey === "TARGET" ? { kind: "NUMBER", value: number } : number;
+}
+
+/** Valeur la plus proche d'une roue (une valeur de référence hors pas reste sélectionnable au plus près). */
+export function nearestWheelValue(values: readonly number[], value: number): number {
+  return values.reduce((best, candidate) => (Math.abs(candidate - value) < Math.abs(best - value) ? candidate : best), values[0] ?? value);
+}
+
+// ——— Passage ———
+
+/** Unité de la valeur de passage selon la nature ; `null` : aucune valeur (manuel, transition de phase). */
+export function passUnitOf(nature: LevelNature, level: Pick<RoutineLevel, "passUnit">): "DAY" | "WEEK" | "SESSION" | null {
+  if (nature === "SESSIONS") return "SESSION";
+  if (nature === "DURATION") return level.passUnit === "DAY" ? "DAY" : "WEEK";
+  return null;
+}
+
+/** Texte de la ligne « Passage après » ; le dernier palier ne passe jamais (D-668) : « — ». */
+export function formatPassValue(nature: LevelNature, level: Pick<RoutineLevel, "passValue" | "passUnit">, last: boolean): string {
+  const unit = passUnitOf(nature, level);
+  if (last || unit === null || level.passValue === null) return t.none_value;
+  if (unit === "SESSION") return String(level.passValue);
+  return `${level.passValue} ${unit === "DAY" ? t.days : t.weeks}`;
+}
+
+/** Natures proposées : la transition de phase seulement si le programme a des phases (A10). */
+export function natureChoices(hasPhases: boolean): readonly LevelNature[] {
+  return hasPhases ? ["MANUAL", "DURATION", "SESSIONS", "PHASE_TRANSITION"] : ["MANUAL", "DURATION", "SESSIONS"];
+}
+
+/** Sous-titre : « <programme> · palier N actif depuis le <date> », ou « Aucun palier ». */
+export function levelsSubtitle(input: { readonly programName: string | null; readonly activeRank: number | null; readonly activeSince: string | null }): string {
+  if (input.activeRank === null || input.activeSince === null) return input.programName === null ? t.none : `${input.programName} · ${t.none}`;
+  const values = { program: input.programName ?? "", rank: String(input.activeRank), date: input.activeSince };
+  return fillTemplate(input.programName === null ? t.activeSinceNoProgram : t.activeSince, values);
+}

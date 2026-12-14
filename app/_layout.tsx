@@ -224,6 +224,8 @@ export default function RootLayout() {
                   gabarit de la composition. [Feuille native avec poignée — remplacée.] */}
               <Stack.Screen name="program-sheet" options={{ presentation: "fullScreenModal" }} />
               <Stack.Screen name="program-attach" options={NATIVE_SHEET_OPTIONS} />
+              {/* Lot 5 des programmes : paliers d'une routine (PROG 14, PROG 14b). */}
+              <Stack.Screen name="routine-levels" options={NATIVE_SHEET_OPTIONS} />
               <Stack.Screen
                 name="pain-consent"
                 options={{ presentation: "formSheet", sheetGrabberVisible: true, sheetAllowedDetents: "fitToContents", contentStyle: { backgroundColor: "#FFFFFF" } }}

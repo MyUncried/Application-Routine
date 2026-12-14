@@ -1,6 +1,6 @@
-import { referenceValue, type LevelAssignment, type LevelParameterKey, type LevelParameterRef } from "@/domain/planning/levelApplication";
+import { eligibleParameters, referenceValue, type EligibleParameter, type LevelAssignment, type LevelParameterKey, type LevelParameterRef } from "@/domain/planning/levelApplication";
 import { occurrenceExecutionStatus, type OccurrenceExecution, type OccurrenceLink } from "@/domain/planning/occurrenceExecutions";
-import type { LocalDate, Routine } from "@/domain/planning/Routine";
+import { routineDisplayName, type LocalDate, type Routine } from "@/domain/planning/Routine";
 import type { RoutineLevelRepository, RoutineLevelState, StoredLevelPassage, TrackedParameter } from "@/domain/planning/RoutineLevelRepository";
 import {
   deriveLevelPassages,
@@ -34,6 +34,20 @@ export type RoutineLevelServiceDependencies = {
   readonly occurrenceExecutions: () => Promise<readonly OccurrenceExecution[]>;
   /** Séance de référence (valeurs de référence des paramètres suivis, référence d'époque § 2.4) ; absente : références non relevées. */
   readonly loadSession?: (sessionId: string) => Promise<StructuredSession | null>;
+  /** Nom du programme (sous-titre de la matrice) ; absent : non affiché. */
+  readonly programName?: (programId: string) => Promise<string | null>;
+};
+
+/** Matrice des paliers (PROG 14, étape 5C) : routine, état, séances de la routine et leurs paramètres éligibles (PROG 14b). */
+export type RoutineLevelEditor = {
+  readonly routineId: string;
+  readonly routineName: string;
+  readonly programName: string | null;
+  readonly hasPhases: boolean;
+  readonly view: RoutineLevelView;
+  /** Passage du palier actif (date d'effet), `null` sans palier. */
+  readonly activeSince: LocalDate | null;
+  readonly sessions: readonly { readonly sessionId: string; readonly name: string; readonly parameters: readonly EligibleParameter[] }[];
 };
 
 export type RoutineLevelView = {
@@ -108,6 +122,33 @@ export class RoutineLevelService {
     });
     const activeLevel = state.levels.find((level) => level.id === derivation.activeLevelId) ?? null;
     return { state, derivation, activeLevel, nature: natureOn(state.natures, today, hasPhases), pastIds: pastLevelIds(state.levels, derivation.activeLevelId) };
+  }
+
+  /** Données de la matrice (lecture sans écriture). */
+  async editor(routineId: string, today: LocalDate): Promise<RoutineLevelEditor | null> {
+    const routine = await this.dependencies.routine(routineId);
+    const view = await this.view(routineId, today);
+    if (routine === null || view === null) return null;
+    const sessions: { sessionId: string; name: string; parameters: EligibleParameter[] }[] = [];
+    const names = new Map<string, string>();
+    for (const sessionId of [...new Set(routine.entries.map((entry) => entry.sessionId))]) {
+      const session = (await this.dependencies.loadSession?.(sessionId)) ?? null;
+      if (session === null) continue;
+      names.set(sessionId, session.name);
+      sessions.push({ sessionId, name: session.name, parameters: eligibleParameters(session) });
+    }
+    const calendar = routine.programId != null ? computeProgramCalendar(await this.dependencies.calendarVersions(routine.programId)) : null;
+    const activeId = view.activeLevel?.id ?? null;
+    const passages = [...view.state.passages, ...view.derivation.passages];
+    return {
+      routineId,
+      routineName: routineDisplayName(routine, (sessionId) => names.get(sessionId)),
+      programName: routine.programId != null ? ((await this.dependencies.programName?.(routine.programId)) ?? null) : null,
+      hasPhases: calendar !== null && calendar.phases.length > 0,
+      view,
+      activeSince: passages.find((passage) => passage.levelId === activeId)?.effectiveOn ?? null,
+      sessions,
+    };
   }
 
   /** Enregistre les passages dérivés dans la transaction fournie (point d'écriture, T3). Renvoie le palier actif. */
