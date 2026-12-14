@@ -121,12 +121,8 @@ describe("AMRAP d'un seul mouvement déplié en place — Durée refusée (recet
     const { draft, cardId } = singleAmrapCard("REPETITIONS");
     await openMovement(draft, cardId);
     expect(selected("REPETITIONS")).toBe(true);
-    expect(screen.getByTestId("execution-sheet-mode-control-DURATION", hidden).props.accessibilityState).toMatchObject({ disabled: true });
-    await act(async () => {
-      fireEvent.press(screen.getByTestId("execution-sheet-mode-control-DURATION", hidden));
-    });
+    expect(screen.queryByTestId("execution-sheet-mode-control-DURATION", hidden)).toBeNull(); // Remarque b du 14/12/2026 : Durée refusée retirée de la ligne Mode. [Grisée — remplacé.]
     expect(alert).not.toHaveBeenCalledWith(t.lastRepetitionsLocked);
-    expect(selected("DURATION")).toBe(false);
     expect(selected("REPETITIONS")).toBe(true);
     alert.mockRestore();
   });
