@@ -148,6 +148,8 @@ describe("D-604 — modale d'un exercice d'un format à départ rapide, ouverte 
     ["SUPERSET", strings.screens.sessionModels.cards.SUPERSET.title, true],
   ] as [FormatModelKey, string, boolean][])("%s : Charge et De chaque côté (Mode si l'unité est libre : %s) ; titre : nom du mouvement (D-608)", async (model, name, unitOpen) => {
     await sheetOf(model);
+    // D-689 (Hermann, 14/12/2026) : Renforcement sans Mode à l'ajout — Répétitions choisi pour lire sa valeur de série.
+    if (model === "STRENGTH") fireEvent.press(screen.getByTestId("execution-sheet-mode-control-REPETITIONS", hidden));
     // [Nom du format dans le titre (D-604) — remplacé le 26/11/2026 par D-608 (D-573 point 2) : nom du mouvement.]
     expect(screen.getByTestId("execution-sheet-title", hidden)).toHaveTextContent("Squats sautés");
     void name;

@@ -435,7 +435,7 @@ describe("Recette du 04/12/2026 — exercice libre posé dans la Composition dè
     const handed = takeFreeExercisesHandedToComposition()![0]!;
     expect(handed.movement.id).toBe("mv-squats");
     expect(handed.recoverySeconds).toBeNull();
-    expect(handed.parameters.mode).toBe("REPETITIONS");
+    expect(handed.parameters.mode).toBeNull(); // D-689 (14/12/2026) : aucun Mode par défaut. [Répétitions (D-606) — remplacé.]
     expect(stopConditionOf(handed.parameters as ExecutionParameters)).toBe("TARGET");
     const exercise = exerciseOfFreePage(handed, "e1", { countdownSeconds: 10, endSeconds: 5 });
     expect(exercise.postActivityRecoverySeconds).toBeNull();
@@ -479,7 +479,7 @@ describe("D-608 — exercice créé : champs standards ; échange avec les forma
   it("exercice sorti d'un format sans valeurs libres : défauts d'un exercice libre (Répétitions, « À l'objectif »)", () => {
     const created = exerciseOfFreePage(handoff(), "e1", { countdownSeconds: 10, endSeconds: 5 });
     const exited = freeExerciseOf({ ...created, format: { key: "EMOM", settings: {} } } as never);
-    expect(exited.executionParameters.mode).toBe("REPETITIONS");
+    expect(exited.executionParameters.mode).toBeNull(); // D-689 (14/12/2026) : aucun Mode par défaut. [Répétitions (D-606) — remplacé.]
     expect(stopConditionOf(exited.executionParameters)).toBe("TARGET");
   });
 });

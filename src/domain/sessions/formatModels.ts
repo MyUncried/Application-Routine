@@ -481,7 +481,10 @@ function emptyCells(count: number): SeriesCell[] {
  * — à l'ajout, la ligne n'a pas d'unité, « Unité » s'affiche en rouge et les cases restent désactivées jusqu'au choix. Vider cet
  * ensemble rend à ces Formats leur unité initiale (Répétitions ; EMOM : unité choisie au clavier, recette du 04/11/2026).
  */
-export const UNIT_CHOICE_AT_ADD: ReadonlySet<FormatModelKey> = new Set<FormatModelKey>(["PROGRESSION", "EMOM", "SUPERSET", "AMRAP"]);
+// D-689 (Hermann, 14/12/2026 : « aucun mode ne doit être sélectionné par défaut à la création d'un exercice […] Ce n'est pas valable pour
+// Tabata, 30/30, et HIIT dont le mode est prédéfini par le format ») : aussi Death by, Renforcement et À l'échec (For time : déjà sans
+// unité à l'ajout). [Progression, EMOM, Superset, AMRAP seulement — remplacé.]
+export const UNIT_CHOICE_AT_ADD: ReadonlySet<FormatModelKey> = new Set<FormatModelKey>(["PROGRESSION", "EMOM", "SUPERSET", "AMRAP", "DEATH_BY", "STRENGTH", "UNTIL_FAILURE"]);
 
 /** Valeurs initiales d'un mouvement ajouté, sans unité pour les Formats de `UNIT_CHOICE_AT_ADD`. */
 export function withUnitToChoose(key: FormatModelKey, values: MovementValues): MovementValues {
