@@ -406,7 +406,7 @@ export const programs: Widen<typeof frPrograms> = {
     natures: { MANUAL: "Manual", DURATION: "Duration", SESSIONS: "Sessions", PHASE_TRANSITION: "Phase change" },
     natureChoices: {
       MANUAL: "Manually",
-      DURATION: "After a duration",
+      DURATION: "After a set duration",
       SESSIONS: "After N sessions",
       PHASE_TRANSITION: "At the phase change",
     },

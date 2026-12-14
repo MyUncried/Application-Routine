@@ -542,7 +542,7 @@ export const programs = {
     /** [interprétation] Choix de la règle de passage (feuille d'actions). */
     natureChoices: {
       MANUAL: "Manuellement",
-      DURATION: "Après une durée",
+      DURATION: "Après une durée définie",
       SESSIONS: "Après N séances",
       PHASE_TRANSITION: "À la transition de phase",
     },

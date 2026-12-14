@@ -278,3 +278,7 @@ Hermann : « Écrire en toutes lettres l'option choisi pour le passage du palier
 - **Classe** : D (rendu).
 - **Tests** : `RoutineLevelsSheet.test.tsx` et i18n, 88 réussis ; `tsc` sans erreur.
 - **À vérifier sur iPhone** : point 59 v2 du cahier.
+
+## Complément — libellé « Après une durée définie » (14/12/2026)
+
+Hermann : « Écrire "après une durée définie" ». Le choix DURATION de la règle de passage (pastille et feuille d’actions) devient « Après une durée définie », en anglais « After a set duration ». Classe D (texte). Tests : feuille et i18n, 88 réussis.
