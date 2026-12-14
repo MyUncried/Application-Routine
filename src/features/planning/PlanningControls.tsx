@@ -82,14 +82,18 @@ export function DateCalendar({
   readonly testID?: string;
 }) {
   if (Platform.OS !== "ios") return null;
+  // Recette du 14/12/2026 (Hermann : « la solution vient juste de planter » en choisissant un programme pour une planification) :
+  // avec D-697, le calendrier reste monté dans son tiroir ; un programme dont la fin précède le début de la routine donnait une borne
+  // haute antérieure à la borne basse, et SwiftUI s'arrête sur un intervalle invalide. Borne haute ramenée sur la borne basse.
+  const upper = minimum !== undefined && maximum !== undefined && maximum < minimum ? minimum : maximum;
   const range =
     minimum === undefined
-      ? maximum === undefined
+      ? upper === undefined
         ? undefined
-        : { end: occurrenceInstant(maximum, "23:59") }
-      : maximum === undefined
+        : { end: occurrenceInstant(upper, "23:59") }
+      : upper === undefined
         ? { start: occurrenceInstant(minimum, "00:00") }
-        : { start: occurrenceInstant(minimum, "00:00"), end: occurrenceInstant(maximum, "23:59") };
+        : { start: occurrenceInstant(minimum, "00:00"), end: occurrenceInstant(upper, "23:59") };
   return (
     <View style={controlStyles.calendar} testID={testID}>
       <Host
