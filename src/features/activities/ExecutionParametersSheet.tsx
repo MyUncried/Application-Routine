@@ -2793,6 +2793,10 @@ export function ExecutionParametersSheet({
     !format?.rows.includes("stopImposed") &&
     !format?.rows.includes("stopTarget") &&
     !failureRefused;
+  // D-688 (D-637 (2a), Hermann, 14/12/2026) : cases Cible des séries variables — même règle que la Cible commune : « À l'échec » présent
+  // en exercice libre et en AMRAP (boucle de plusieurs mouvements comprise, D-607 point 7), absent en For time, EMOM et Death by
+  // (condition imposée). Départ rapide (Progression, Renforcement / À l'échec) inchangé. [Présent pour toute case Cible — remplacé.]
+  const cellFailureAllowed = !forTimeSheet && !format?.rows.includes("stopImposed") && !format?.rows.includes("stopTarget");
   const uniformFailureButton =
     uniformFailureAllowed && activeKeyboardField !== null && activeKeyboardField.kind === "scalar" && activeKeyboardField.field === "uniformTarget"
       ? {
@@ -4355,7 +4359,7 @@ export function ExecutionParametersSheet({
         onPrevious={keyboardChain !== undefined ? () => chainPrevious?.() : keyboard.previous}
         onNext={keyboardChain !== undefined ? () => chainNext?.() : keyboard.next}
         onClose={keyboard.close}
-        failure={keyboard.failureAvailable ? { selected: keyboard.failureSelected, onPress: keyboard.toggleFailure } : null}
+        failure={keyboard.failureAvailable && cellFailureAllowed ? { selected: keyboard.failureSelected, onPress: keyboard.toggleFailure } : null}
         // Recette du 08/12/2026 (autres remarques, c) : Cible commune — « À l'échec » au premier emplacement de la barre des champs.
         option={uniformFailureButton === null ? null : { ...uniformFailureButton, label: strings.executionParameters.sheet.keyboardBar.failure, testID: "execution-sheet-keyboard-failure" }}
         // Recette du 07/11/2026 : Incrément par tour AMRAP signé (complément du 5 novembre, §8) — « ± » de la barre.

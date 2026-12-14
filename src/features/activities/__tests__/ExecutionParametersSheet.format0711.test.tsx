@@ -69,6 +69,22 @@ function renderSheet(
 const validate = () => fireEvent.press(get("execution-sheet-validate"));
 const value = (testID: string) => String(get(`${testID}-value`).props.children);
 
+// D-688 (D-637 (2a), Hermann, 14/12/2026) : « À l'échec » des cases Cible des séries variables — même règle que la Cible commune.
+describe("D-688 (2a) — bouton « À l'échec » des cases Cible des séries variables, selon le format", () => {
+  const variableParent = () =>
+    params({ series: { kind: "VARIABLE", rows: [{ target: numberTarget(10), pauseSeconds: 0, loadKg: 0 }, { target: numberTarget(8), pauseSeconds: 0, loadKg: 0 }], workPhases: [] } });
+  it.each([
+    ["For time seul", "FOR_TIME", ["timeCap", "stopTarget"], false],
+    ["For time en boucle", "FOR_TIME", ["role", "inheritedCap", "stopTarget"], false],
+    ["EMOM", "EMOM", ["stopTarget", "interval", "durationReadOnly"], false],
+    ["Death by", "DEATH_BY", ["seriesUntilFailure", "interval", "increment", "stopImposed"], false],
+    ["AMRAP, boucle de plusieurs mouvements (D-607 point 7)", "AMRAP", ["role", "increment"], true],
+  ] as [string, FormatSheetContext["key"], FormatSheetRow[], boolean][])("%s : bouton %s", (_label, key, rows, expected) => {
+    renderSheet(key, rows, {}, {}, variableParent());
+    expect(stopFailureAvailable("execution-sheet-table-row-1-target")).toBe(expected);
+  });
+});
+
 describe("Recette du 07/11/2026 — réglages de Format dans les cadres existants des Paramètres d'exécution", () => {
   it("aucun cadre séparé au nom du Format ; nom du Format dans le titre de la feuille", () => {
     renderSheet("AMRAP", ["duration", "increment"], { durationSeconds: 720, incrementPerRound: 0 });
