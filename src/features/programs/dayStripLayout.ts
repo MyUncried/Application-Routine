@@ -148,7 +148,15 @@ export function restRuns(dayOf: DayLookup, from: LocalDate, to: LocalDate, lengt
  */
 export function dayStripLength(start: LocalDate, end: LocalDate): number {
   const total = daysBetween(start, end) + 1;
+  // Hermann, 14/12/2026 : « lorsque le nombre de semaines inférieur à 6, élargir les colonnes pour prendre toute la largeur » :
+  // un programme de moins de 6 semaines tient seul dans la frise, sans jours vides après sa fin (colonnes élargies, `DayStrip`).
+  if (total < DAY_COLUMNS) return Math.max(1, total);
   return Math.max(0, Math.ceil((total - DAY_COLUMNS) / 7)) * 7 + DAY_COLUMNS;
+}
+
+/** Jours visibles à la fois : 6 semaines, ou toute la durée d'un programme plus court (Hermann, 14/12/2026). */
+export function dayStripVisibleColumns(columns: number): number {
+  return Math.min(DAY_COLUMNS, columns);
 }
 
 export type Track = { readonly inputRange: number[]; readonly outputRange: number[] };

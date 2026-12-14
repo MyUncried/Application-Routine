@@ -14,7 +14,7 @@ import { appLocaleTag } from "@/shared/i18n/locale";
 import { MOTION_MOVE_MS } from "@/shared/ui/motion";
 import { colors, layout, spacing, type } from "@/shared/ui/tokens";
 
-import { DAY_COLUMNS, dayStripLength, estimateTextWidth, firstProgramIndex, MONTH_LABEL_OFFSET, monthLabels, phaseFrames, restRuns, rightEdgeTrack, stickyTrack, stripBoundaries, visibleCenterTrack, WeekScrollTracker } from "./dayStripLayout";
+import { dayStripLength, dayStripVisibleColumns, estimateTextWidth, firstProgramIndex, MONTH_LABEL_OFFSET, monthLabels, phaseFrames, restRuns, rightEdgeTrack, stickyTrack, stripBoundaries, visibleCenterTrack, WeekScrollTracker } from "./dayStripLayout";
 import { PhaseName, SMALL_CAPS_SCALE } from "./PhaseName";
 import type { PhaseItem } from "./ProgramPhases";
 import { STICKY_GAP, stickyShieldOpacity, stickyTranslate, type StickyScroll } from "./stickyScroll";
@@ -711,8 +711,9 @@ const DayStripContent = memo(function DayStripContent({
  * semaine. [Glissement par saut d'une semaine à la fin du geste — remplacé.]
  */
 function DayStrip({ model, window, width, selectedRoutineId, onSelectRoutine, dayPhases, onScrollWindow, onLiveFirst }: ProgramPlanProps & { readonly width: number; readonly onLiveFirst: (first: LocalDate) => void }) {
-  const dayWidth = width / DAY_COLUMNS;
   const columns = dayStripLength(model.start, model.end);
+  const visibleColumns = dayStripVisibleColumns(columns);
+  const dayWidth = width / visibleColumns;
   const height = dayStripHeight(model.routines.length);
   const week = 7 * dayWidth;
   const target = daysBetween(model.start, window.first) * dayWidth;
@@ -720,7 +721,7 @@ function DayStrip({ model, window, width, selectedRoutineId, onSelectRoutine, da
   const scrollRef = useRef<ScrollView>(null);
   // Position, semaine courante et geste de l'utilisateur en cours (seul à donner le retour haptique, pas les flèches ni la mesure).
   const [tracker] = useState(() => new WeekScrollTracker(target, week));
-  const lastWeek = Math.round((columns - DAY_COLUMNS) / 7);
+  const lastWeek = Math.round((columns - visibleColumns) / 7);
   useEffect(() => {
     tracker.configure(week, lastWeek, (index, touching) => {
       // Hermann, 13/12/2026 : « Avec un retour haptique à chaque semaine passée. » (même retour que les roulettes).
@@ -757,7 +758,7 @@ function DayStrip({ model, window, width, selectedRoutineId, onSelectRoutine, da
         horizontal
         showsHorizontalScrollIndicator={false}
         contentOffset={{ x: target, y: 0 }}
-        scrollEnabled={columns > DAY_COLUMNS}
+        scrollEnabled={columns > visibleColumns}
         snapToInterval={week}
         // Hermann, 13/12/2026 : « se déplacer de plus d'une semaine à la fois, si mon mouvement de glisser est plus rapide ou ample » :
         // l'arrêt est la semaine la plus proche du point où l'élan mène (plusieurs semaines si le geste est rapide ou ample).

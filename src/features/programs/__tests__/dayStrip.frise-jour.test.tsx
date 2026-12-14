@@ -6,7 +6,7 @@ import { GestureHandlerRootView } from "react-native-gesture-handler";
 import { addDays } from "@/domain/planning/Routine";
 import { computeProgramCalendar } from "@/domain/programs/programCalendar";
 import type { CalendarSetting, CalendarVersion, RestSetting } from "@/domain/programs/ProgramStructure";
-import { DAY_COLUMNS, monthLabels, phaseFrames, stripBoundaries, visibleCenterTrack, WeekScrollTracker } from "@/features/programs/dayStripLayout";
+import { DAY_COLUMNS, dayStripLength, dayStripVisibleColumns, monthLabels, phaseFrames, stripBoundaries, visibleCenterTrack, WeekScrollTracker } from "@/features/programs/dayStripLayout";
 import { ProgramPlan } from "@/features/programs/ProgramPlan";
 import { buildProgramPlan, type ProgramPlanModel } from "@/features/programs/programPlanModel";
 
@@ -321,5 +321,15 @@ describe("nom d'une phase coupée par le bord (recette du 13/12/2026)", () => {
     expect(textLeft(396)).toBeCloseTo(356); // presque sorti à gauche : collé à son bord droit
     // Texte plus large que le cadre : centré, sans décalage.
     expect(visibleCenterTrack(300, 30, 354, 40).outputRange.every((value) => value === 0)).toBe(true);
+  });
+});
+
+describe("frise au jour — programme de moins de 6 semaines (Hermann, 14/12/2026)", () => {
+  it("le programme seul remplit la largeur ; 6 semaines et plus : fenêtre de 42 jours inchangée", () => {
+    expect(dayStripLength("2030-10-07", "2030-10-27")).toBe(21);
+    expect(dayStripVisibleColumns(21)).toBe(21);
+    expect(dayStripLength("2030-10-07", "2030-11-17")).toBe(42);
+    expect(dayStripLength("2030-10-07", "2030-11-20")).toBe(49);
+    expect(dayStripVisibleColumns(49)).toBe(42);
   });
 });

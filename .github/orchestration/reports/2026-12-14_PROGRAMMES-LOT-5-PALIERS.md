@@ -221,3 +221,15 @@ Tests :
 - `tsc` et lint : aucune erreur.
 
 Reste à vérifier sur iPhone : les points 56, 58 et 60 du cahier sont en v2, et le point 66 est nouveau.
+
+## Complément — frise au jour d'un programme court (recette du 14/12/2026)
+
+Demande de Hermann : « Écran créer un programme, but Plan : lorsque le nombre de semaines inférieur à 6, élargir les colonnes pour prendre toute la largeur. »
+
+- **Avant** : la frise au jour montrait toujours 42 jours. Un programme plus court laissait des jours vides à droite.
+- **Maintenant** : la largeur est divisée par le nombre de jours du programme. Le programme remplit toute la largeur, sans défilement.
+- **Fichiers** : `dayStripLength` et `dayStripVisibleColumns` (`dayStripLayout.ts`), utilisées par `DayStrip` (`ProgramPlan.tsx`).
+- **À partir de 6 semaines** : rien ne change.
+- **Classe B** : précision datée de D-672 (« Fenêtre : frise au jour, 6 semaines ») dans le patch du registre, préparé, vérifié par `git apply --check` et **non appliqué**.
+- **Tests** : `dayStrip.frise-jour.test.tsx` passe à 15 tests, dont 1 nouveau. Les tests des programmes passent (257 avant l'ajout). `tsc` et lint sans erreur.
+- **À vérifier sur iPhone** : point 67 du cahier.
