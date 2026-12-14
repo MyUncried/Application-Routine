@@ -553,7 +553,8 @@ export const programs = {
     passAfter: "Passage après",
     /** Hermann, 14/12/2026 : intitulé de la ligne du passage selon le critère ; ligne absente en passage manuel. */
     passRow: { DURATION: "Durée", SESSIONS: "Nb de séances", PHASE_TRANSITION: "Phase" },
-    legend: "▲ plus difficile     ▼ plus facile     Palier grisé : franchi",
+    legend: "* Palier actif     ▲ plus difficile     ▼ plus facile     Palier grisé : franchi",
+    activeMark: " *",
     addLevel: "+ Ajouter un palier",
     modified: "modifié",
     none_value: "—",

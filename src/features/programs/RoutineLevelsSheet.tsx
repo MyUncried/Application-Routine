@@ -329,7 +329,9 @@ export function RoutineLevelsSheet({
           accessibilityRole={isRef ? undefined : "button"}
           testID={isRef ? "levels-header-ref" : `levels-header-${column.position}`}
         >
-          <Text style={[styles.headerText, active ? styles.headerActive : null]}>{isRef ? t.reference : fillTemplate(t.levelColumn, { rank: String(column.position) })}</Text>
+          <Text style={[styles.headerText, active ? styles.headerActive : null]}>{isRef ? t.reference : fillTemplate(t.levelColumn, { rank: String(column.position) })}
+            {active ? <Text testID="levels-active-mark">{t.activeMark}</Text> : null}
+          </Text>
         </Pressable>
         {rows.map((row) => {
           if (row.kind === "GROUP") return <View key={row.key} style={styles.groupSpacer} />;
@@ -518,24 +520,7 @@ export function RoutineLevelsSheet({
             automaticallyAdjustKeyboardInsets
             testID="routine-levels-scroll"
           >
-            {draft.activeId !== null ? (
-              <View style={styles.activeStrip} testID="routine-levels-active-strip">
-                <View style={styles.labels} />
-                <View style={{ width: columnWidth }} />
-                {followLevels(
-                  (level) => (
-                    <View key={level.id} style={[styles.activeSlot, { width: columnWidth }]}>
-                      {level.id === draft.activeId ? (
-                        <Text style={styles.activeTag} testID={`levels-active-${level.position}`}>
-                          {t.active}
-                        </Text>
-                      ) : null}
-                    </View>
-                  ),
-                  "routine-levels-active-follow",
-                )}
-              </View>
-            ) : null}
+            {/* Palier actif : astérisque à côté de son titre, expliquée dans la légende (Hermann, 14/12/2026). [Remplace la mention « actif » au-dessus du tableau.] */}
             <View
               style={[styles.card, styles.matrix]}
               onLayout={(event) => setMatrixWidth(event.nativeEvent.layout.width)}
@@ -761,9 +746,6 @@ const styles = StyleSheet.create({
   natureText: { fontFamily: "Inter", fontSize: 13, color: colors.textPrimary },
   passRow: { flexDirection: "row", borderTopWidth: 1, borderTopColor: RULE },
   passLabelCell: { height: PASS_HEIGHT, justifyContent: "center", paddingLeft: 12 },
-  activeStrip: { flexDirection: "row", height: 16, marginBottom: -spacing[8] },
-  activeSlot: { alignItems: "center", justifyContent: "flex-end" },
-  activeTag: { fontFamily: "Inter", fontWeight: "600", fontSize: 11, color: colors.primary },
   labelHeader: { height: HEADER_HEIGHT, backgroundColor: HEADER_BAND, justifyContent: "center", paddingLeft: 12, borderBottomWidth: 1, borderBottomColor: RULE },
   addParameter: { fontFamily: "Inter", fontWeight: "500", fontSize: 13, color: colors.primary },
   photo: { width: 32, height: 32, borderRadius: 8, overflow: "hidden", backgroundColor: PHOTO },

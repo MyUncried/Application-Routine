@@ -77,8 +77,9 @@ export function PlanningSelection({
         style={styles.item}
         testID={`planning-selection-${projection.id}`}
       >
-        <View pointerEvents="none">
-          <SessionCard projection={projection} context="planning" />
+        {/* La photo ouvre la fiche du Mouvement (Hermann, 14/12/2026) ; le reste de la carte coche la séance. */}
+        <View pointerEvents="box-none">
+          <SessionCard projection={projection} context="planning" onMovementPress={(movementId) => router.push({ pathname: "/movement-sheet", params: { movementId } })} />
         </View>
         <View style={[styles.check, checked ? styles.checkOn : null]} pointerEvents="none" testID={`planning-selection-${projection.id}-${checked ? "checked" : "unchecked"}`}>
           {checked ? <FadeText style={styles.checkOrder}>{order}</FadeText> : null}

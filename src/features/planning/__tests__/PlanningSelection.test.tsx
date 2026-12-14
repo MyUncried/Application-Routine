@@ -10,7 +10,8 @@ import { TestSafeAreaProvider } from "@/shared/ui/TestSafeAreaProvider";
  * blanc sur fond bleu ; durée sur la troisième ligne de la carte.
  */
 
-jest.mock("expo-router", () => ({ useRouter: () => ({ push: jest.fn(), back: jest.fn() }) }));
+const mockPush = jest.fn();
+jest.mock("expo-router", () => ({ useRouter: () => ({ push: mockPush, back: jest.fn() }) }));
 
 const projection = (id: string, name: string): SessionCatalogueProjection =>
   ({
@@ -78,5 +79,31 @@ describe("PlanningSelection", () => {
     expect(pinnedIds()).toEqual(["planning-selection-a"]);
     fireEvent.press(screen.getByTestId("planning-selection-a"));
     expect(screen.queryByTestId("planning-selection-pinned")).toBeNull();
+  });
+});
+
+describe("PlanningSelection — photo d'une séance (Hermann, 14/12/2026)", () => {
+  it("toucher une image de la mosaïque ouvre la fiche de son Mouvement, sans cocher la séance ; le reste de la carte coche", () => {
+    mockPush.mockClear();
+    const withPhotos = {
+      ...projection("a", "Alpha"),
+      mosaic: [
+        { key: "mvt-squat", uri: "file:///squat.jpg", isVideo: false, view: null },
+        { key: "occurrence:x", uri: "file:///old.jpg", isVideo: false, view: null },
+      ],
+    } as SessionCatalogueProjection;
+    render(
+      <TestSafeAreaProvider>
+        <PlanningSelection sessions={[withPhotos]} loading={false} failed={false} initial={[]} onCancel={jest.fn()} onValidate={jest.fn()} />
+      </TestSafeAreaProvider>,
+    );
+    fireEvent.press(screen.getByTestId("session-card-a-mosaic-cell-0"));
+    expect(mockPush).toHaveBeenCalledWith({ pathname: "/movement-sheet", params: { movementId: "mvt-squat" } });
+    expect(screen.getByTestId("planning-selection-a-unchecked")).toBeTruthy();
+    // Ancienne occurrence sans Mouvement : pas de fiche.
+    expect(screen.getByTestId("session-card-a-mosaic-cell-1").props.onClick).toBeUndefined();
+    fireEvent.press(screen.getByTestId("planning-selection-a"));
+    expect(screen.getByTestId("planning-selection-a-checked")).toBeTruthy();
+    expect(mockPush).toHaveBeenCalledTimes(1);
   });
 });

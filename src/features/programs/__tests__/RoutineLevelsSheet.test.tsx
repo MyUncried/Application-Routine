@@ -155,7 +155,11 @@ describe("feuille des paliers (PROG 14)", () => {
     expect(screen.getByTestId("routine-levels-name").props.children).toBe("Routine du soir");
     expect(screen.getByTestId("routine-levels-subtitle").props.children).toBe("Rééducation genou · palier 2 actif depuis le 6 oct.");
     expect(screen.getByText("Réf.")).toBeTruthy();
-    expect(screen.getByText("actif")).toBeTruthy();
+    // Palier actif : astérisque à côté de son titre, légende (Hermann, 14/12/2026).
+    expect(text("levels-header-2")).toBe("P2 *");
+    expect(text("levels-header-3")).toBe("P3");
+    expect(screen.getByText(/^\* Palier actif/)).toBeTruthy();
+    expect(screen.queryByText("actif")).toBeNull();
     expect(screen.getByText("Squats sautés")).toBeTruthy();
     expect(screen.getByText("Objectif (rép.)")).toBeTruthy();
     expect(text("levels-cell-p1-ref")).toBe("10");
@@ -229,9 +233,9 @@ describe("feuille des paliers — recette du 14/12", () => {
     expect(within(passCard).getByTestId("levels-pass-2")).toBeTruthy();
     // Le tableau d'abord, le cadre du passage ensuite.
     expect(screen.getAllByTestId(/^routine-levels-(matrix|pass-card)$/).map((node) => node.props.testID)).toEqual(["routine-levels-matrix", "routine-levels-pass-card"]);
-    // « actif » au-dessus du tableau, sur la colonne du palier actif, plus dans l'en-tête.
-    expect(() => within(screen.getByTestId("levels-header-2")).getByText("actif")).toThrow();
-    expect(within(screen.getByTestId("routine-levels-active-strip")).getByTestId("levels-active-2")).toBeTruthy();
+    // [« actif » au-dessus du tableau — remplacé le 14/12/2026 par l'astérisque du titre.]
+    expect(screen.queryByTestId("routine-levels-active-strip")).toBeNull();
+    expect(within(screen.getByTestId("levels-header-2")).getByTestId("levels-active-mark")).toBeTruthy();
     expect(StyleSheet.flatten(screen.getByText(/Passer au palier suivant/).props.style).fontSize).toBe(13);
   });
 

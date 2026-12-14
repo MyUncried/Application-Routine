@@ -376,3 +376,26 @@ Hermann : « Tu peux passer Passage après au clavier aussi, et changer son inti
 **À vérifier sur iPhone** (point 69 du cahier) :
 - le clavier du passage ;
 - la lisibilité du nom de phase en petit dans une colonne étroite (texte sur 2 lignes au plus).
+
+## Complément — astérisque du palier actif ; photo du catalogue de planification (14/12/2026)
+
+Demandes de Hermann : « Mets une astérisque à côté du titre du palier actif, et une légende » ; « Planifier un parcours, catalogue des séances : appuyer sur la photo doit faire apparaître la fiche du mouvement ».
+
+**Ce qui est livré :**
+- **Palier actif** : l'en-tête affiche « P2 * ». La légende commence par « * Palier actif ». La bande « actif » au-dessus du tableau est retirée (remplacée, annotée dans la spec).
+- **Photo des cartes de séance dans le catalogue de planification** (`PlanningSelection`, la même feuille pour une séance et pour un parcours) :
+  - toucher une image de la mosaïque ouvre la fiche du Mouvement correspondant en lecture seule (`/movement-sheet`, comme ailleurs dans l'app) ;
+  - toucher le reste de la carte coche toujours la séance ;
+  - l'image d'une ancienne occurrence sans Mouvement n'ouvre rien : la carte coche ;
+  - dans `SessionCard`, nouvelle prop `onMovementPress`. Le visuel est désactivé quand il n'a pas d'`onOpen`, pour laisser passer le toucher. Le catalogue des séances ne change pas : il fournit toujours `onOpen`.
+
+**Classe** : B pour les deux demandes. La spec du lot reçoit deux lignes. La précision de la DSF Carte de séance (variante Sélection) reste à reporter sur la branche de documentation ; elle est préparée, non appliquée.
+
+**Tests** :
+- Feuille des paliers : tests mis à jour.
+- `PlanningSelection` : 1 test ajouté (fiche ouverte sans cocher, occurrence sans Mouvement, coche du reste de la carte).
+- Planification, programmes et i18n : 628 réussis, 1 ignoré.
+- `src/features/sessions` : 7 échecs, identiques à HEAD sans ces modifications (vérifié par stash) : CompositionScreen 0612, ExerciseScreen ×3, CompositionMovementFlow ×2, CatalogueLifecycle e7.
+- `tsc` et lint : aucune erreur.
+
+**À vérifier sur iPhone** : points 70 et 71 du cahier. Pour le point 71, vérifier que la fiche s'ouvre bien par-dessus la feuille du catalogue.
