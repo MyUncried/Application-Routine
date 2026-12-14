@@ -253,12 +253,12 @@ describe("Journal des routines (D-535)", () => {
     expect(text("journal-group-p-new-dates")).toBe("1er août – 31 oct.");
     expect(StyleSheet.flatten(screen.getByTestId("journal-group-p-new-dates").props.style).fontSize).toBe(12);
     // Écarts (recette du 14/12/2026 après D-638) : 12 au-dessus de la première bande, 20 au-dessus des suivantes, 12 au-dessous ;
-    // cartes de 86 (1 + 84 + 1), sans écart. [28 et 3 + 84 + 3 — remplacés.]
+    // cartes de 86 (3 + 80 + 3), 6 entre deux cadres (recette du 14/12/2026, 15 h 40). [1 + 84 + 1 ; 28 et 3 + 84 + 3 — remplacés.]
     expect(flat("journal-group-p-new-block")).toMatchObject({ paddingTop: 12, paddingBottom: 12 });
     expect(flat("journal-group-p-old-block")).toMatchObject({ paddingTop: 20, paddingBottom: 12 });
     expect(flat("journal-group-no-program-block")).toMatchObject({ paddingTop: 20, paddingBottom: 12 });
-    expect(flat(`journal-item-${oldLate.id}`)).toMatchObject({ paddingTop: 1, paddingBottom: 1 });
-    expect(flat(`journal-card-${oldLate.id}`).minHeight).toBe(84);
+    expect(flat(`journal-item-${oldLate.id}`)).toMatchObject({ paddingTop: 3, paddingBottom: 3 });
+    expect(flat(`journal-card-${oldLate.id}`).minHeight).toBe(80);
     // Cartes en verre ; traits à la teinte foncée du programme (argent foncé sans programme).
     expect(screen.getByTestId(`journal-card-${oldLate.id}-glass-frame`)).toBeTruthy();
     // Verre posé sur un fond plein : les actions glissées ne transparaissent pas (recette du 14/12/2026).
@@ -426,9 +426,11 @@ describe("Journal des routines (D-535)", () => {
     // Recette du 14/12/2026 (marge du bas égale à celle du haut) : composition en tête (8 + 4 au-dessus) → 4 + 8 au-dessous ;
     // nom en tête (8 au-dessus) → 0 + 8 au-dessous.
     const contentStyle = (id: string) => StyleSheet.flatten(screen.getByTestId(`journal-item-${id}-expanded-content`).props.style);
-    expect(contentStyle(single.id)).toMatchObject({ paddingVertical: 8, paddingBottom: 4 });
-    expect(contentStyle(custom.id)).toMatchObject({ paddingVertical: 8, paddingBottom: 0 });
-    expect(contentStyle(parcours.id)).toMatchObject({ paddingVertical: 8, paddingBottom: 0 });
+    // Recette du 14/12/2026, 15 h 40 (« déployées aussi ») : 2 de moins en haut et en bas — composition en tête 10 / 10 (6 + 4 ;
+    // 2 + 8), nom en tête 6 / 6 (marge propre de 8 de la composition reprise de 2).
+    expect(contentStyle(single.id)).toMatchObject({ paddingTop: 6, paddingBottom: 2 });
+    expect(contentStyle(custom.id)).toMatchObject({ paddingTop: 6, paddingBottom: 0, marginBottom: -2 });
+    expect(contentStyle(parcours.id)).toMatchObject({ paddingTop: 6, paddingBottom: 0, marginBottom: -2 });
   });
 
   it("recette du 26/11/2026 (après-midi) : règle unique du glisser-pour-options — geste court, lancer, diagonale, sans rebond", async () => {

@@ -477,7 +477,10 @@ export function JournalScreen({ onChangeView }: { readonly onChangeView: (view: 
                 <JournalRoutineExpansion
                   planned={isActive(routine)}
                   glass={{ accent: row.program === null ? null : journalGroupDeepColor(row.program) }}
-                  bottomPadding={sessions.length > 0 && !isSameJournalName(sessions[0]!.name, name) ? 0 : spacing[4]}
+                  // Recette du 14/12/2026, 15 h 40 (« déployées aussi ») : marges du haut et du bas réduites de 2, toujours égales —
+                  // 6 et 6 quand le nom ouvre la zone, 10 et 10 quand la composition l'ouvre. [8 et 8, 12 et 12 — remplacé.]
+                  topPadding={spacing[8] - 2}
+                  bottomPadding={(sessions.length > 0 && !isSameJournalName(sessions[0]!.name, name) ? 0 : spacing[4]) - 2}
                   testID={`journal-item-${routine.id}-expanded`}
                 >
                   <View style={styles.expandedSessions}>
@@ -615,7 +618,10 @@ const styles = StyleSheet.create({
   // au-dessous — remplacé.]
   // Recette du 14/12/2026 (Hermann : « Réduit de 2px en haut et en bas la marge des cartes ») : 1 en haut et en bas, soit 2 visibles
   // entre deux cadres (carte de 86). [3 et 3 (D-638, carte de 90) — remplacé.]
-  item: { paddingTop: 1, paddingBottom: 1 },
+  // Recette du 14/12/2026, 15 h 40 (« Réduire de 2 la marge en haut et en bas des cartes […], ne pas changer leur position ») :
+  // carte de 80 (`JOURNAL_ROW_HEIGHT`), 3 en haut et en bas — pas de la liste inchangé (86), 6 visibles entre deux cadres.
+  // [1 et 1 autour de la carte de 84 — remplacé.]
+  item: { paddingTop: 3, paddingBottom: 3 },
   // D-638 (DSF Routines — couleurs des programmes § 1 et 2) : élément d'en-tête de 82 (28 + bande 42 + 12), 66 pour le premier (12 +
   // 42 + 12). Bande : pleine largeur, angles droits, sans liseré, texte centré verticalement ; nom à la marge de contenu (16), dates
   // à 10 de la marge droite. [D-695 : en-tête de 32, texte à 10 du haut, pastille de 10, 4 au-dessous — remplacé.]

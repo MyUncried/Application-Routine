@@ -102,3 +102,12 @@ Voir le commit qui contient ce rapport (message « feat(routines): D-638 … »)
 - Synchronisation : A/D (anomalie, aucune règle modifiée) ; ligne ajoutée dans la spec du lot.
 - Tests : assertion du fond plein ajoutée à `JournalScreen.integration.test.tsx` ; `npx jest -w 2 src/features/planning src/domain/programs` 345 réussis, 1 ignoré ; `tsc` 0 erreur ; eslint propre.
 - À vérifier sur iPhone : glisser puis refermer les actions, sans transparence ; aspect du verre au repos inchangé.
+
+## Complément — marges des cartes réduites, emplacements inchangés (14/12/2026, 15 h 40)
+- Demande de Hermann : « Réduire de 20e la marge en haut et en bas des cartes des routines (déployées aussi), ne pas changer leur position pour augmenter l'espace entre les cartes ». Interprétation : « 20e » = 2, comme la demande du matin (`a79059830`). 20 aurait ramené la carte de 84 à 44, sans place pour ses lignes.
+- Modifications :
+  - `JOURNAL_ROW_HEIGHT` passe de 84 à 80 ; la marge de liste passe de 1 à 3 en haut et en bas. Le pas de la liste reste à 86 : emplacements inchangés, 6 visibles entre deux cadres (au lieu de 2).
+  - Zone dépliée (`JournalRoutineExpansion`, nouvelle prop `topPadding`) : 2 de moins en haut et en bas, marges toujours égales. Nom en tête : 6 / 6 (au lieu de 8 / 8), la marge propre de la composition étant reprise de 2 par une marge négative. Composition en tête : 10 / 10 (au lieu de 12 / 12).
+- Synchronisation : classe B ; spec du lot. Registre D-638 et DSF § 1 : à annoter sur la branche documentaire, non fait ici.
+- Tests : `npx jest -w 1 src/features/planning` → 267 réussis, 1 ignoré ; `tsc` 0 erreur ; eslint propre.
+- À vérifier sur iPhone : cartes plus basses de 4 aux mêmes emplacements, contenu (dates, jauge, trois lignes) non coupé ; zone dépliée.

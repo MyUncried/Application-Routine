@@ -52,7 +52,10 @@ import { useReduceMotion } from "@/shared/ui/useReduceMotion";
 // D-638 (Hermann, 14/12/2026 ; DSF Routines — couleurs des programmes § 1) : carte de 90 avec 3 de marge interne en haut et en bas
 // (`JournalScreen`, `item`), cadre des dates de 84. [Recette du 14/12/2026 : cadre de 80 dans un emplacement de 84 (2 de chaque
 // côté) — remplacé.]
-export const JOURNAL_ROW_HEIGHT = 84;
+// Recette du 14/12/2026, 15 h 40 (Hermann : « Réduire de 2 la marge en haut et en bas des cartes des routines (déployées aussi), ne
+// pas changer leur position pour augmenter l'espace entre les cartes ») : 80, marge de liste portée à 3 (`JournalScreen`).
+// [84 (D-638) — remplacé.]
+export const JOURNAL_ROW_HEIGHT = 80;
 const FRAME_WIDTH = 80;
 const FRAME_RADIUS = 10;
 const BAR_WIDTH = 6;
@@ -382,6 +385,7 @@ function RotatingChevron({ expanded, testID }: { readonly expanded: boolean; rea
 export function JournalRoutineExpansion({
   planned,
   bottomPadding = spacing[8],
+  topPadding = spacing[8],
   glass,
   testID,
   children,
@@ -392,8 +396,13 @@ export function JournalRoutineExpansion({
    * continus avec ceux de la carte ; fond du corps de la carte (dégradé horizontal du verre). Absent : teintes d'état.
    */
   readonly glass?: { readonly accent: string | null };
-  /** Marge sous le contenu ; par défaut celle du haut (8). Le Journal la réduit de la marge propre à son dernier élément. */
+  /**
+   * Marge sous le contenu ; par défaut celle du haut (8). Le Journal la réduit de la marge propre à son dernier élément ; négative,
+   * elle reprend une partie de cette marge propre (vide).
+   */
   readonly bottomPadding?: number;
+  /** Marge au-dessus du contenu (8 par défaut). */
+  readonly topPadding?: number;
   readonly testID: string;
   readonly children: ReactNode;
 }) {
@@ -413,7 +422,12 @@ export function JournalRoutineExpansion({
           <AccentBar accent={glass.accent} style={[styles.bar, styles.barRight]} testID={`${testID}-bar-right`} />
         </>
       )}
-      <View style={[styles.expansionContent, { paddingBottom: bottomPadding }]} testID={`${testID}-content`}>{children}</View>
+      <View
+        style={[styles.expansionContent, { paddingTop: topPadding }, bottomPadding < 0 ? { paddingBottom: 0, marginBottom: bottomPadding } : { paddingBottom: bottomPadding }]}
+        testID={`${testID}-content`}
+      >
+        {children}
+      </View>
     </View>
   );
 }

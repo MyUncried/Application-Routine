@@ -68,7 +68,7 @@ describe("JournalRoutineCard — carte complète (D-695)", () => {
     expect(screen.queryByTestId("card-detail")).toBeNull();
     expect(screen.queryByTestId("card-slots")).toBeNull();
     expect(screen.queryByTestId("card-slots-badge")).toBeNull();
-    expect(StyleSheet.flatten(screen.getByTestId("card").props.style).minHeight).toBe(84);
+    expect(StyleSheet.flatten(screen.getByTestId("card").props.style).minHeight).toBe(80);
   });
 
   it("« sans fin » : sans « au »", () => {
