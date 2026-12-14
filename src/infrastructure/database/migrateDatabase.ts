@@ -59,6 +59,7 @@ import { applyMigration055 } from "./migrations/migration055";
 import { applyMigration056 } from "./migrations/migration056";
 import { applyMigration057 } from "./migrations/migration057";
 import { applyMigration058 } from "./migrations/migration058";
+import { applyMigration059 } from "./migrations/migration059";
 import { backupDatabase } from "./backupDatabase";
 import { repairOrphanRows, SESSION_TREE_TABLES } from "./repairOrphanRows";
 
@@ -554,6 +555,13 @@ export async function migrateDatabase(
     if (pending(57)) {
       await applyMigration058(transaction);
       version = 58;
+    }
+
+    // Planification, unité Mois du « pendant » (14/12/2026, recette, 15 h 45) : colonne `routines.end_count_unit`. Un échec laisse
+    // `user_version` à 58.
+    if (pending(58)) {
+      await applyMigration059(transaction);
+      version = 59;
     }
 
     if (version !== targetVersion) {

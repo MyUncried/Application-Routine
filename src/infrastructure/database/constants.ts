@@ -282,7 +282,11 @@ export const DATABASE_NAME = "kodjo.db";
  * **Planification, unité du « pendant » (version 58, `migration058`, 14/12/2026)** : colonne `routines.end_unit` (recette du
  * 14/12/2026, KO « Fin » : « Pendant doit proposer l’unité jours aussi »). 001..057 inchangées.
  */
-export const DATABASE_VERSION = 58;
+/**
+ * **Planification, unité Mois du « pendant » (version 59, `migration059`, 14/12/2026)** : colonne `routines.end_count_unit` (jours,
+ * semaines ou mois ; recette du 14/12/2026, 15 h 45). 001..058 inchangées.
+ */
+export const DATABASE_VERSION = 59;
 export const LOCAL_USER_SINGLETON_KEY = 1;
 /** Même patron que `LOCAL_USER_SINGLETON_KEY` — le Profil reste un agrégat singleton unique (`migration007`, plan §3.2). */
 export const LOCAL_PROFILE_SINGLETON_KEY = 1;

@@ -29,8 +29,8 @@ import {
   applySelection,
   draftFromRoutine,
   effectiveName,
-  END_COUNT_MAX,
   END_COUNT_MIN,
+  END_COUNT_UNIT_MAX,
   duringValueLabel,
   everyPrefix,
   formTitle,
@@ -42,9 +42,11 @@ import {
   unitLabel,
   withEndCount,
   withEndDate,
+  withEndUnit,
   withSelection,
   withStartDate,
   withUnit,
+  type EndUnit,
   type FormDraft,
   moveRow,
 } from "@/features/planning/planningDraft";
@@ -60,6 +62,7 @@ import { CALENDAR_HEIGHT, CALENDAR_ZONE_HEIGHT, PeriodDrawer, UNIT_WHEEL_WIDTH, 
 import { DurationWheelPicker } from "@/features/sessions/DurationWheelPicker";
 import { NumberWheelPicker } from "@/features/sessions/NumberWheelPicker";
 import { formatCatalogueSessionDuration, type SessionCatalogueProjection } from "@/features/sessions/sessionCatalogueProjection";
+import { takeRoutineOpening } from "@/features/planning/routineOpeningRelay";
 import { useSessionCatalogue } from "@/features/sessions/useSessionCatalogue";
 import { strings } from "@/shared/i18n";
 import { appLocaleTag, appUses24HourClock } from "@/shared/i18n/locale";
@@ -133,7 +136,14 @@ const TIME_MINUTES = Array.from({ length: 60 }, (_, index) => index);
 /** J1.8 (24/11/2026, norme iOS) : iPhone réglé sur 12 heures — heures 1 à 12 et colonne AM / PM. */
 const TIME_HOURS_12 = Array.from({ length: 12 }, (_, index) => index + 1);
 const TIME_PERIODS = [0, 1];
-const END_COUNTS = Array.from({ length: END_COUNT_MAX - END_COUNT_MIN + 1 }, (_, index) => END_COUNT_MIN + index);
+// Recette du 14/12/2026, 15 h 45 (Hermann : « Il faut faire apparaître les unités jours, semaine, mois. Et les valeurs de la modale dépendent de l'unité : jours : 31, semaine : 52, mois : 18 ») : nombres proposés selon l'unité du « pendant » ; un nombre enregistré au-delà (ancienne routine, « jusqu'au » lointain)
+// reste proposé à sa place. [1 à 520 — remplacé.]
+function endCountsFor(unit: EndUnit, current: number): number[] {
+  const values = Array.from({ length: END_COUNT_UNIT_MAX[unit] - END_COUNT_MIN + 1 }, (_, index) => END_COUNT_MIN + index);
+  return current > END_COUNT_UNIT_MAX[unit] ? [...values, current] : values;
+}
+/** Unités de la roulette du « pendant », dans l'ordre jours, semaines, mois. */
+const END_UNITS: readonly EndUnit[] = ["DAY", "WEEK", "MONTH"];
 const twoDigits = (value: number) => String(value).padStart(2, "0");
 /** D-524 : délai présélectionné quand les notifications sont déjà autorisées (recette du 18/11/2026, k12 « Remettre 15' par défaut »). */
 const DEFAULT_REMINDER_MINUTES = 15;
@@ -228,12 +238,26 @@ export function PlanningScreen({ params }: { readonly params: Params }) {
   const { state: catalogue, reload } = useSessionCatalogue({ fromLastRead: true });
   // Nouvelle planification : brouillon immédiat ; modification et duplication : brouillon lu ci-dessous.
   const fresh = params.routineId === undefined && params.duplicateOf === undefined && params.addTo === undefined;
+  // Recette du 14/12/2026, 15 h 40 (Hermann : « Le problème de la page blanche n'est pas résolu ») : routine et programme déjà lus
+  // par le Journal, déposés à l'ouverture (`routineOpeningRelay`) — le formulaire est prêt dès la première image de la feuille ;
+  // aucune lecture de la routine ni de son programme n'est attendue. Absents : lecture comme avant.
+  const [opening] = useState(() =>
+    params.routineId !== undefined &&
+    params.occurrenceKey === undefined &&
+    params.programId === undefined &&
+    pendingBoundedRoutineEdit(params.routineId) === null
+      ? takeRoutineOpening(params.routineId)
+      : null,
+  );
+  const [openedForm] = useState(() => (opening === null ? null : draftFromRoutine(opening.routine)));
   const [initialEntries] = useState(() =>
     fresh && params.sessionId !== undefined ? applySelection([], [params.sessionId], () => Crypto.randomUUID()) : [],
   );
-  const [mode, setMode] = useState<Mode | null>(() => (fresh ? { kind: "create" } : null));
+  const [mode, setMode] = useState<Mode | null>(() =>
+    fresh ? { kind: "create" } : opening !== null ? { kind: "edit", routineId: opening.routine.id } : null,
+  );
   const [form, setForm] = useState<FormDraft | null>(() =>
-    fresh ? initialDraft(params.date !== undefined && params.date >= todayLocal() ? params.date : todayLocal(), initialEntries, new Date()) : null,
+    fresh ? initialDraft(params.date !== undefined && params.date >= todayLocal() ? params.date : todayLocal(), initialEntries, new Date()) : openedForm,
   );
   // [« Autre » choisi (`customChosen`) — retiré par la recette du 14/12/2026 (KO « Rappel »).]
   // Recette du 14/12/2026 (Hermann, KO « Format » : « un texte rouge "Nom obligatoire" apparaît et disparaît ») : le message ne
@@ -277,7 +301,7 @@ export function PlanningScreen({ params }: { readonly params: Params }) {
   const savingRef = useRef(false);
   // Recette du 21/11/2026 (Journal, Hermann : « Si la routine n'a pas été modifiée, valider n'affiche pas le message de
   // confirmation de modification ») : brouillon lu à l'ouverture d'une modification depuis le Journal.
-  const loadedForm = useRef<FormDraft | null>(null);
+  const loadedForm = useRef<FormDraft | null>(openedForm);
   const reminderTouched = useRef(false);
   // Délai choisi pendant que les notifications étaient refusées : appliqué au retour de Réglages s'il est autorisé.
   const pendingReminder = useRef<(() => void) | null>(null);
@@ -372,7 +396,7 @@ export function PlanningScreen({ params }: { readonly params: Params }) {
         setMode({ kind: "occurrence", editing: built.editing });
         setForm(built.form);
       }, () => routerRef.current.back());
-    } else if (params.routineId !== undefined) {
+    } else if (params.routineId !== undefined && opening === null) {
       const routineId = params.routineId;
       planning.getRoutine(routineId).then((routine) => {
         if (cancelled) return;
@@ -400,18 +424,18 @@ export function PlanningScreen({ params }: { readonly params: Params }) {
     return () => {
       cancelled = true;
     };
-  }, [params.routineId, params.duplicateOf, params.occurrenceKey, params.addTo, params.date, planning, boundedEdit]);
+  }, [params.routineId, params.duplicateOf, params.occurrenceKey, params.addTo, params.date, planning, boundedEdit, opening]);
 
   // PROG-CAT-01 (Hermann, 21/11/2026, point 5) : programme présélectionné (création depuis un programme) ou programme de la
   // routine modifiée ; ses dates bornent « Début le », « jusqu'au » et « pendant ». Sans service (tests isolés) : aucun.
   const programs = useOptionalProgramService();
-  const [program, setProgram] = useState<Program | null>(null);
+  const [program, setProgram] = useState<Program | null>(() => opening?.program ?? null);
   // `undefined` : programme de la routine pas encore lu (recette du 14/12/2026, KO « Format » : le formulaire attend cette lecture).
   const [routineProgramId, setRoutineProgramId] = useState<string | null | undefined>(() =>
-    params.routineId === undefined || params.programId !== undefined ? null : undefined,
+    params.routineId === undefined || params.programId !== undefined ? null : opening !== null ? (opening.routine.programId ?? null) : undefined,
   );
   useEffect(() => {
-    if (params.routineId === undefined || params.programId !== undefined) return undefined;
+    if (params.routineId === undefined || params.programId !== undefined || opening !== null) return undefined;
     let cancelled = false;
     planning.getRoutine(params.routineId).then(
       (routine) => {
@@ -424,7 +448,7 @@ export function PlanningScreen({ params }: { readonly params: Params }) {
     return () => {
       cancelled = true;
     };
-  }, [params.routineId, params.programId, planning]);
+  }, [params.routineId, params.programId, planning, opening]);
   const programId = params.programId ?? routineProgramId ?? null;
   // Recette du 23/11/2026 (h, g2 — Hermann : « Journal : je dois pouvoir attacher / détacher un programme d'une routine » ;
   // « Agenda : je dois pouvoir attacher / détacher un programme de l'occurrence d'une routine ») : programme choisi dans le menu
@@ -452,7 +476,10 @@ export function PlanningScreen({ params }: { readonly params: Params }) {
   }, [programChoosable, programs]);
   const programChanged = chosenProgramId !== undefined && chosenProgramId !== (routineProgramId ?? null);
   // Programme dont la lecture est terminée (trouvé ou non) : le formulaire n'apparaît qu'ensuite (KO « Format »).
-  const [programReadId, setProgramReadId] = useState<string | null>(null);
+  // Programme déposé par le Journal : déjà lu.
+  const [programReadId, setProgramReadId] = useState<string | null>(() =>
+    opening !== null && opening.program !== undefined ? (opening.routine.programId ?? null) : null,
+  );
   useEffect(() => {
     if (programs === null || programId === null) return undefined;
     let cancelled = false;
@@ -842,8 +869,9 @@ export function PlanningScreen({ params }: { readonly params: Params }) {
   const reminder = form.reminderMinutes;
   // KO « Fin » (14/12/2026) : « pendant » borné par le programme. PLANIF-PENDANT-JUSQUAU : dans l'unité de la répétition ; une date
   // « jusqu'au » en cours de dernière semaine compte cette semaine (RM-047a) — son nombre reste proposé.
+  const endCounts = endCountsFor(form.endUnit, form.endCount);
   const endCountValues =
-    boundWindow === null ? END_COUNTS : END_COUNTS.filter((count) => count <= Math.max(form.endCount, maxEndCount(form.endUnit, form.startDate, boundWindow.end)));
+    boundWindow === null ? endCounts : endCounts.filter((count) => count <= Math.max(form.endCount, maxEndCount(form.endUnit, form.startDate, boundWindow.end)));
   /**
    * PLANIF-PENDANT-JUSQUAU : roulette « Pendant » tournée — la date « jusqu'au » suit (RM-047a). Au-delà de la fin du programme
    * (semaine entamée par la fin du programme), la borne devient « jusqu'à la fin du programme », qui ne peut être dépassée.
@@ -852,6 +880,13 @@ export function PlanningScreen({ params }: { readonly params: Params }) {
     setForm((current) => {
       if (current === null) return current;
       const next = withEndCount(current, count);
+      return boundWindow !== null && next.endDate > boundWindow.end ? withEndDate(next, boundWindow.end) : next;
+    });
+  /** Recette du 14/12/2026, 15 h 45 (Hermann … : unité du « pendant » tournée ; bornée par le programme comme le nombre. */
+  const changeEndUnit = (unit: EndUnit) =>
+    setForm((current) => {
+      if (current === null) return current;
+      const next = withEndUnit(current, unit);
       return boundWindow !== null && next.endDate > boundWindow.end ? withEndDate(next, boundWindow.end) : next;
     });
   const showEndAndDays = editing === null && form.repetitionOn;
@@ -1008,6 +1043,8 @@ export function PlanningScreen({ params }: { readonly params: Params }) {
    * Roulette du « pendant » — PLANIF-PENDANT-JUSQUAU (14/12/2026, D-520) : « roulette native du nombre, de 1 à 520, sans unité » ;
    * l'unité est celle de la répétition (valeur de la ligne). [Recette du 14/12/2026, KO « Fin » : nombre et unité (jours | semaines)
    * — remplacé.]
+   * Recette du 14/12/2026, 15 h 45 : nombre (31 jours, 52 semaines, 18 mois au plus) et unité. [Nombre seul, de 1 à 520, dans l'unité
+   * de la répétition — remplacé.]
    */
   const endCountColumns: WheelColumn[] = [
     {
@@ -1017,6 +1054,16 @@ export function PlanningScreen({ params }: { readonly params: Params }) {
       onChange: changeEndCount,
       accessibilityLabel: fillTemplate(t.endCountAccessibility, { count: String(form.endCount), unit: unitLabel(form.endUnit, form.endCount) }),
       testID: "planning-end-count-wheel",
+    },
+    // Recette du 14/12/2026, 15 h 45 (Hermann : « Il faut faire apparaître les unités jours, semaine, mois. Et les valeurs de la modale dépendent de l'unité : jours : 31, semaine : 52, mois : 18 ») : colonne des unités jours, semaines, mois.
+    {
+      values: [0, 1, 2],
+      selected: END_UNITS.indexOf(form.endUnit),
+      format: (value: number) => unitLabel(END_UNITS[value]!, form.endCount),
+      width: UNIT_WHEEL_WIDTH,
+      onChange: (value: number) => changeEndUnit(END_UNITS[value]!),
+      accessibilityLabel: t.unitWheel,
+      testID: "planning-end-unit-wheel",
     },
   ];
   const startMinimum = boundWindow === null ? todayLocal() : windowStartMinimum(boundWindow, todayLocal());

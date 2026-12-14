@@ -35,6 +35,7 @@ export const planning: Widen<typeof frPlanning> = {
   },
   weekUnit: { singular: "week", plural: "weeks" },
   dayUnit: { singular: "day", plural: "days" },
+  monthUnit: { singular: "month", plural: "months" },
   synthesis: {
     single: "on {date} at {time}",
     everyWeek: "every week",

@@ -1,6 +1,6 @@
 import { addDays, endDateForCount, type LocalDate } from "@/domain/planning/Routine";
 
-import { END_COUNT_MAX, END_COUNT_MIN, withEndCount, withEndDate, withStartDate, type FormDraft, type RepetitionUnit } from "./planningDraft";
+import { END_COUNT_MAX, END_COUNT_MIN, withEndCount, withEndDate, withStartDate, type EndUnit, type FormDraft } from "./planningDraft";
 
 /**
  * Fenêtre d'un programme dans la planification (ch04, « Le Programme » : « La fenêtre du programme borne les dates qui le
@@ -17,7 +17,7 @@ export function windowStartMinimum(window: ProgramWindow, today: LocalDate): Loc
 }
 
 /** Plus grand « pendant N » dont la dernière date reste dans la fenêtre (au moins 1). */
-export function maxEndCount(unit: RepetitionUnit, startDate: LocalDate, windowEnd: LocalDate): number {
+export function maxEndCount(unit: EndUnit, startDate: LocalDate, windowEnd: LocalDate): number {
   let low = END_COUNT_MIN;
   let high = END_COUNT_MAX;
   if (endDateForCount(unit, startDate, high) <= windowEnd) return high;

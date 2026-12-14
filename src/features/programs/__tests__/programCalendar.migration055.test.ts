@@ -30,8 +30,8 @@ describe("migration 055 — rythme des repos", () => {
     const periodic = { durationDays: 2, cadenceDays: 10, rhythm: "PERIOD_END", everyPeriods: 2 };
     await insert("c", { ...base, rest: periodic });
     await migrateDatabase(db);
-    expect(DATABASE_VERSION).toBe(58);
-    expect(await db.getFirstAsync("PRAGMA user_version")).toEqual({ user_version: 58 });
+    expect(DATABASE_VERSION).toBe(59);
+    expect(await db.getFirstAsync("PRAGMA user_version")).toEqual({ user_version: 59 });
     const read = async (id: string) =>
       parseCalendarSetting((await db.getFirstAsync<{ setting_json: string }>("SELECT setting_json FROM program_calendar_versions WHERE program_id = ?", [id]))!.setting_json);
     const a = await read("a");

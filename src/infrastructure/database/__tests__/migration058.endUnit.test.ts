@@ -27,7 +27,7 @@ const base: Routine = {
 
 describe("migration 058 — routines.end_unit", () => {
   it("version 58 ; routine existante sans unité : unité de la répétition ; idempotente", async () => {
-    expect(DATABASE_VERSION).toBe(58);
+    expect(DATABASE_VERSION).toBe(59);
     const database = NodeSqliteDatabase.openInMemory();
     await migrateDatabase(database, () => "2026-12-14T00:00:00.000Z", 57);
     await database.runAsync(
@@ -35,7 +35,7 @@ describe("migration 058 — routines.end_unit", () => {
        SELECT 'old', id, 'Ancienne', '2030-08-05', '08:00', 'WEEK', 1, '1', 'FOR', NULL, 3, NULL, 't', 't' FROM users`,
     );
     await migrateDatabase(database);
-    expect((await database.getFirstAsync<{ user_version: number }>("PRAGMA user_version"))?.user_version).toBe(58);
+    expect((await database.getFirstAsync<{ user_version: number }>("PRAGMA user_version"))?.user_version).toBe(DATABASE_VERSION);
     const old = await new SqliteRoutineRepository(database).get("old");
     expect(old?.repetition?.end).toEqual({ kind: "FOR", count: 3 });
     expect(forEndUnit(old!.repetition!)).toBe("WEEK");
@@ -73,6 +73,6 @@ describe("« pendant » dans une autre unité que la répétition (KO « Fin »,
   it("validation : unité inconnue refusée", () => {
     const draft = { name: "x", startDate: base.startDate, time: base.time, entries: base.entries, reminderMinutes: null };
     expect(validateRoutineDraft({ ...draft, repetition: base.repetition })).not.toContain("INVALID_END");
-    expect(validateRoutineDraft({ ...draft, repetition: { ...base.repetition!, end: { kind: "FOR", count: 3, unit: "MONTH" as never } } })).toContain("INVALID_END");
+    expect(validateRoutineDraft({ ...draft, repetition: { ...base.repetition!, end: { kind: "FOR", count: 3, unit: "YEAR" as never } } })).toContain("INVALID_END");
   });
 });

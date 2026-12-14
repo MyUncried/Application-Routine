@@ -1,3 +1,4 @@
+import { takeRoutineOpening } from "@/features/planning/routineOpeningRelay";
 import { act, fireEvent, render, screen, within } from "@testing-library/react-native";
 import { afterEach, beforeEach, describe, expect, it, jest } from "@jest/globals";
 import { StyleSheet } from "react-native";
@@ -447,6 +448,8 @@ describe("Journal des routines (D-535)", () => {
     await renderJournal();
     fireEvent.press(screen.getByTestId(`journal-card-${routine.id}-frame`));
     expect(mockPush).toHaveBeenLastCalledWith({ pathname: "/planning", params: { routineId: routine.id } });
+    // Recette du 14/12/2026, 15 h 40 (page blanche) : routine déjà lue, déposée pour « Planifier ».
+    expect(takeRoutineOpening(routine.id)?.routine.id).toBe(routine.id);
     fireEvent.press(screen.getByTestId(`journal-card-${routine.id}-toggle`));
     // r21-j-deploye (20/11/2026) : sans répétition, ni ligne vierge ni filet ; le nom de la séance est toujours affiché.
     expect(screen.queryByTestId(`journal-item-${routine.id}-summary`)).toBeNull();

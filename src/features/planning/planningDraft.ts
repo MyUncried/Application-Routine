@@ -6,6 +6,7 @@ import {
   EVERY_TIME,
   forEndUnit,
   mondayOf,
+  monthsCovered,
   type LocalDate,
   type LocalTime,
   type Routine,
@@ -75,8 +76,10 @@ export type FormDraft = {
    * PLANIF-PENDANT-JUSQUAU (14/12/2026) : « N semaines (ou N jours si la Répétition est en jours) », roulette « sans unité » —
    * l'unité du « pendant » est de nouveau celle de la répétition (RM-257) ; `endUnit` la suit (`withUnit`, `draftFromRoutine`).
    * [Unité propre du « pendant » (recette du 14/12/2026, KO « Fin ») — remplacé.]
+   * Recette du 14/12/2026, 15 h 45 (Hermann : « Il faut faire apparaître les unités jours, semaine, mois. Et les valeurs de la modale dépendent de l'unité : jours : 31, semaine : 52, mois : 18 ») : unité propre du « pendant », choisie dans sa roulette (jours, semaines, mois), indépendante de la répétition.
+   * [Unité de la répétition (PLANIF-PENDANT-JUSQUAU, RM-257) — remplacé.]
    */
-  readonly endUnit: RepetitionUnit;
+  readonly endUnit: EndUnit;
   /** Délai du rappel en minutes ; `null` : « Sans » (D-524). */
   readonly reminderMinutes: number | null;
 };
@@ -85,6 +88,15 @@ export const DEFAULT_END_WEEKS = 4;
 /** Bornes de « pendant N » (stepper de la version du 17/11/2026 : 1 à 520), pour les semaines comme pour les jours. */
 export const END_COUNT_MIN = 1;
 export const END_COUNT_MAX = 520;
+
+/** Unité du « pendant » : jours, semaines ou mois (recette du 14/12/2026, 15 h 45). */
+export type EndUnit = "DAY" | "WEEK" | "MONTH";
+
+/**
+ * Recette du 14/12/2026, 15 h 45 (Hermann : « Il faut faire apparaître les unités jours, semaine, mois. Et les valeurs de la modale dépendent de l'unité : jours : 31, semaine : 52, mois : 18 ») : valeurs proposées par la roulette du « pendant », de 1 au maximum de son unité.
+ * [1 à 520 quelle que soit l'unité — remplacé.]
+ */
+export const END_COUNT_UNIT_MAX: Readonly<Record<EndUnit, number>> = { DAY: 31, WEEK: 52, MONTH: 18 };
 
 /** Nombre de semaines civiles, depuis celle de « Début le », couvertes jusqu'à `endDate` incluse. */
 export function weeksUntil(startDate: LocalDate, endDate: LocalDate): number {
@@ -97,8 +109,9 @@ export function endDateForWeeks(startDate: LocalDate, count: number): LocalDate 
 }
 
 /** Nombre d'unités couvertes de « Début le » à `endDate` incluse : semaines civiles, ou jours (« Début le » compris). */
-export function countUntil(unit: RepetitionUnit, startDate: LocalDate, endDate: LocalDate): number {
+export function countUntil(unit: EndUnit, startDate: LocalDate, endDate: LocalDate): number {
   if (unit === "WEEK") return weeksUntil(startDate, endDate);
+  if (unit === "MONTH") return Math.max(END_COUNT_MIN, Math.min(END_COUNT_MAX, monthsCovered(startDate, endDate)));
   return Math.max(END_COUNT_MIN, Math.min(END_COUNT_MAX, daysBetween(startDate, endDate) + 1));
 }
 
@@ -142,7 +155,7 @@ export function draftFromRoutine(
   },
 ): FormDraft {
   const repetition = routine.repetition;
-  const endUnit: RepetitionUnit = repetition === null ? "WEEK" : forEndUnit(repetition);
+  const endUnit: EndUnit = repetition === null ? "WEEK" : forEndUnit(repetition);
   const endDate =
     repetition === null
       ? addDays(routine.startDate, DEFAULT_END_WEEKS * 7)
@@ -170,9 +183,9 @@ export function draftFromRoutine(
     endUnit,
     reminderMinutes: routine.reminderMinutes ?? null,
   };
-  // PLANIF-PENDANT-JUSQUAU : un « pendant » enregistré dans une autre unité que la répétition (recette du 14/12/2026, KO « Fin »,
-  // remplacée) est recompté dans l'unité de la répétition.
-  return draft.endUnit === draft.unit ? draft : endInUnit(draft, draft.unit);
+  // Recette du 14/12/2026, 15 h 45 : le « pendant » garde son unité enregistrée. [PLANIF-PENDANT-JUSQUAU : recompté dans l'unité
+  // de la répétition — remplacé.]
+  return draft;
 }
 
 /**
@@ -259,8 +272,8 @@ export function everyLabel(unit: RepetitionUnit): string {
 }
 
 /** Unité accordée au nombre (« semaine » / « semaines », « jour » / « jours »). */
-export function unitLabel(unit: RepetitionUnit, count: number): string {
-  const units = unit === "WEEK" ? strings.planning.weekUnit : strings.planning.dayUnit;
+export function unitLabel(unit: EndUnit, count: number): string {
+  const units = unit === "WEEK" ? strings.planning.weekUnit : unit === "MONTH" ? strings.planning.monthUnit : strings.planning.dayUnit;
   return count === 1 ? units.singular : units.plural;
 }
 
@@ -273,13 +286,17 @@ export function reminderLabel(minutes: number): string {
 }
 
 /**
- * PLANIF-PENDANT-JUSQUAU (RM-257) : borne de fin recomptée dans l'unité `unit` — la forme est gardée ; le nombre est recompté
- * depuis la date de fin ; « jusqu'au » garde sa date, « pendant » prend celle de son nouveau nombre (les deux lignes restent
- * cohérentes avec la borne enregistrée).
+ * Recette du 14/12/2026, 15 h 45 (Hermann : « Il faut faire apparaître les unités jours, semaine, mois. Et les valeurs de la modale dépendent de l'unité : jours : 31, semaine : 52, mois : 18 ») : unité du « pendant » tournée dans sa roulette — le nombre est recompté depuis la date de fin, dans la limite de
+ * l'unité (`END_COUNT_UNIT_MAX`) ; « jusqu'au » garde sa date quand le nombre tient dans la roulette, sinon les deux lignes
+ * prennent ce maximum ; « pendant » prend la date de son nombre. [PLANIF-PENDANT-JUSQUAU : `endInUnit`, unité de la répétition
+ * suivie — remplacé.]
  */
-function endInUnit(form: FormDraft, unit: RepetitionUnit): FormDraft {
-  const endCount = countUntil(unit, form.startDate, form.endDate);
-  return { ...form, endUnit: unit, endCount, endDate: form.endKind === "FOR" ? endDateForCount(unit, form.startDate, endCount) : form.endDate };
+export function withEndUnit(form: FormDraft, unit: EndUnit): FormDraft {
+  if (form.endUnit === unit) return form;
+  const counted = countUntil(unit, form.startDate, form.endDate);
+  const endCount = Math.min(counted, END_COUNT_UNIT_MAX[unit]);
+  const recount = form.endKind === "FOR" || endCount !== counted;
+  return { ...form, endUnit: unit, endCount, endDate: recount ? endDateForCount(unit, form.startDate, endCount) : form.endDate };
 }
 
 /**
@@ -330,9 +347,9 @@ export function withStartDate(form: FormDraft, startDate: LocalDate): FormDraft 
  */
 export function withUnit(form: FormDraft, unit: RepetitionUnit): FormDraft {
   if (form.unit === unit) return form;
-  // PLANIF-PENDANT-JUSQUAU (RM-257) : le « pendant » suit l'unité de la répétition, recompté (`endInUnit`). [Borne inchangée
-  // (recette du 14/12/2026, KO « Fin ») — remplacé.]
-  return endInUnit({ ...form, unit, ...(unit === "WEEK" ? { weekdays: [] } : {}) }, unit);
+  // Recette du 14/12/2026, 15 h 45 : le « pendant » a de nouveau sa propre unité — borne inchangée. [PLANIF-PENDANT-JUSQUAU
+  // (RM-257) : le « pendant » suivait l'unité de la répétition, recompté — remplacé.]
+  return { ...form, unit, ...(unit === "WEEK" ? { weekdays: [] } : {}) };
 }
 
 /**

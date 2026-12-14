@@ -9,6 +9,7 @@ import { PlanningScreen } from "@/features/planning/PlanningScreen";
 import { DurationWheelPicker } from "@/features/sessions/DurationWheelPicker";
 import { NumberWheelPicker } from "@/features/sessions/NumberWheelPicker";
 import { pendingPlanningSheet, releasePlanningSheet } from "@/features/planning/planningSheetRelay";
+import { primeRoutineOpening } from "@/features/planning/routineOpeningRelay";
 import { takePlanningNotice } from "@/features/planning/planningNotice";
 import { PlanningService } from "@/features/planning/PlanningService";
 import { PlanningServiceContext } from "@/features/planning/PlanningServiceContext";
@@ -893,11 +894,14 @@ describe("Planifier (CE-UI-12)", () => {
     expect(rowText("planning-for-row", "5 semaines")).toBeTruthy();
     expect(rowText("planning-until-row", /^2 sept\.? 2030$/)).toBeTruthy();
     expect(synthesis()).toContain("jusqu’au 2 septembre 2030");
-    // « Pendant » : roulette native du nombre seule (sans unité), dépliée sous la ligne.
+    // « Pendant » : roulette native, dépliée sous la ligne — recette du 14/12/2026, 15 h 45 : nombre (1 à 52 en semaines) et unité
+    // (jours, semaines, mois). [Nombre seul, sans unité — remplacé.]
     fireEvent.press(screen.getByTestId("planning-for-row"));
     expect(expanded("planning-for-row")).toBe(true);
     expect(screen.getByTestId("planning-end-count-wheel").props.selection).toBe(5);
-    expect(screen.queryByTestId("planning-end-unit-wheel")).toBeNull();
+    expect(wheelLabels("planning-end-count-wheel")).toEqual(Array.from({ length: 52 }, (_, index) => String(index + 1)));
+    expect(wheelLabels("planning-end-unit-wheel")).toEqual(["jours", "semaines", "mois"]);
+    expect(screen.getByTestId("planning-end-unit-wheel").props.selection).toBe(1);
     expect(screen.queryByTestId("planning-end-calendar")).toBeNull();
     // Roulette tournée : la date suit aussitôt, ligne toujours dépliée (dimanche de la 3e semaine).
     turnWheel("planning-end-count-wheel", 3);
@@ -924,17 +928,30 @@ describe("Planifier (CE-UI-12)", () => {
     expect(routine?.repetition).toMatchObject({ unit: "WEEK", end: { kind: "UNTIL", date: "2030-08-26" } });
   });
 
-  it("PLANIF-PENDANT-JUSQUAU (RM-257) : jours — « N jours », début compris ; changer d'unité recompte ; enregistré et relu", async () => {
+  // Recette du 14/12/2026, 15 h 45 : unité propre du « pendant » (jours, semaines, mois ; 31, 52, 18 au plus). [RM-257 : unité de
+  // la répétition, recomptée à son changement — remplacé.]
+  it("« Pendant » : unité choisie dans la roulette (jours 31, semaines 52, mois 18) ; début compris ; enregistré et relu", async () => {
     const created = await sessions.createStructured(input("Gainage"));
     await renderPlanning({ sessionId: created.id, date: START });
     fireEvent.press(screen.getByTestId("planning-repetition-row"));
     chooseRepetition("ON");
     turnWheel("planning-unit-wheel", 0);
     expect(rowText("planning-repetition-row", "Tous les jours")).toBeTruthy();
-    // « Jusqu'au » gardé (2 septembre) ; « Pendant » recompté en jours : 5 août → 2 septembre, début compris.
+    // L'unité de la répétition ne change pas la borne.
     expect(rowText("planning-until-row", /^2 sept\.? 2030$/)).toBeTruthy();
-    expect(rowText("planning-for-row", "29 jours")).toBeTruthy();
+    expect(rowText("planning-for-row", "5 semaines")).toBeTruthy();
     fireEvent.press(screen.getByTestId("planning-for-row"));
+    // Mois : « Jusqu'au » gardé (2 septembre), nombre recompté (août, septembre) ; 18 valeurs.
+    turnWheel("planning-end-unit-wheel", 2);
+    expect(rowText("planning-for-row", "2 mois")).toBeTruthy();
+    expect(rowText("planning-until-row", /^2 sept\.? 2030$/)).toBeTruthy();
+    expect(wheelLabels("planning-end-count-wheel")).toHaveLength(18);
+    turnWheel("planning-end-count-wheel", 1);
+    expect(rowText("planning-until-row", /^31 août 2030$/)).toBeTruthy();
+    // Jours : 31 valeurs ; 5 août → 31 août, début compris.
+    turnWheel("planning-end-unit-wheel", 0);
+    expect(rowText("planning-for-row", "27 jours")).toBeTruthy();
+    expect(wheelLabels("planning-end-count-wheel")).toHaveLength(31);
     turnWheel("planning-end-count-wheel", 10);
     // 10 jours depuis le 5 août compris : 14 août.
     expect(rowText("planning-for-row", "10 jours")).toBeTruthy();
@@ -983,6 +1000,45 @@ describe("Planifier (CE-UI-12)", () => {
     fireEvent.press(screen.getByTestId("screen-header-back"));
     expect(mockBack).toHaveBeenCalledTimes(1);
     expect(await planning.listRoutines()).toEqual([]);
+  });
+
+  // Recette du 14/12/2026, 15 h 40 (Hermann : « Le problème de la page blanche n'est pas résolu », KO `d697-format`) : routine et
+  // programme déposés par le Journal — formulaire rendu dès la première image, sans lire la routine.
+  it("ouverture depuis le Journal : formulaire dès la première image, sans relire la routine ; rien ne change ensuite", async () => {
+    const created = await sessions.createStructured(input("Gainage"));
+    const service = new SessionService(sessions);
+    const referentials = { listCategories: jest.fn(async () => []) } as unknown as ReferentialService;
+    const tree = (params: Parameters<typeof PlanningScreen>[0]["params"]) => (
+      <TestSafeAreaProvider>
+        <SessionServiceContext.Provider value={service}>
+          <ReferentialServiceContext.Provider value={referentials}>
+            <PlanningServiceContext.Provider value={planning}>
+              <PlanningScreen params={params} />
+            </PlanningServiceContext.Provider>
+          </ReferentialServiceContext.Provider>
+        </SessionServiceContext.Provider>
+      </TestSafeAreaProvider>
+    );
+    render(tree({ sessionId: created.id, date: START }));
+    await flush();
+    await save();
+    screen.unmount();
+    const [routine] = await planning.listRoutines();
+    const getRoutine = jest.spyOn(planning, "getRoutine");
+    primeRoutineOpening({ routine: routine!, program: null });
+    render(tree({ routineId: routine!.id }));
+    // Première image, avant toute lecture : le formulaire est là.
+    expect(screen.getByTestId("planning-repetition-row")).toBeTruthy();
+    const before = synthesis();
+    await flush();
+    expect(synthesis()).toBe(before);
+    expect(getRoutine).not.toHaveBeenCalled();
+    // Relais repris une seule fois : une autre ouverture lit la routine.
+    screen.unmount();
+    render(tree({ routineId: routine!.id }));
+    await flush();
+    expect(getRoutine).toHaveBeenCalled();
+    getRoutine.mockRestore();
   });
 });
 

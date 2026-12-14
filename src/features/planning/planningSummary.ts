@@ -99,7 +99,7 @@ export function formatRecurrence(routine: Pick<RoutineDraft, "repetition">): str
 }
 
 /** Borne « pendant » : « pendant 6 semaines », « pendant 10 jours ». */
-export function duringLabel(unit: "WEEK" | "DAY", count: number): string {
-  const units = unit === "DAY" ? t.dayUnit : t.weekUnit;
+export function duringLabel(unit: "WEEK" | "DAY" | "MONTH", count: number): string {
+  const units = unit === "DAY" ? t.dayUnit : unit === "MONTH" ? t.monthUnit : t.weekUnit;
   return fillTemplate(t.summary.during, { count: String(count), unit: count === 1 ? units.singular : units.plural });
 }

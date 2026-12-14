@@ -1,7 +1,18 @@
 import { describe, expect, it } from "@jest/globals";
 
 import { EVERY_TIME } from "@/domain/planning/Routine";
-import { draftFromRoutine, duringValueLabel, initialDraft, toRoutineDraft, withEndCount, withEndDate, withUnit, type FormDraft } from "@/features/planning/planningDraft";
+import {
+  draftFromRoutine,
+  duringValueLabel,
+  END_COUNT_UNIT_MAX,
+  initialDraft,
+  toRoutineDraft,
+  withEndCount,
+  withEndDate,
+  withEndUnit,
+  withUnit,
+  type FormDraft,
+} from "@/features/planning/planningDraft";
 import { formatPlanningSynthesis } from "@/features/planning/planningSummary";
 
 /**
@@ -11,7 +22,8 @@ import { formatPlanningSynthesis } from "@/features/planning/planningSummary";
 const entries = [{ id: "e", sessionId: "s", frequency: EVERY_TIME }];
 const now = new Date(2026, 0, 1);
 const weekly = (): FormDraft => ({ ...initialDraft("2026-09-29", entries, now), repetitionOn: true, unit: "WEEK", weekdays: [2] });
-const daily = (): FormDraft => withUnit(weekly(), "DAY");
+// Recette du 14/12/2026, 15 h 45 : unité propre du « pendant » (jours, semaines, mois). [`withUnit(weekly(), "DAY")` — remplacé.]
+const daily = (): FormDraft => withEndUnit(weekly(), "DAY");
 
 describe("PLANIF-PENDANT-JUSQUAU — semaines", () => {
   it("Pendant → Jusqu'au : N semaines civiles depuis celle du début, date = dimanche de la N-ième", () => {
@@ -51,29 +63,62 @@ describe("PLANIF-PENDANT-JUSQUAU — jours (début compris)", () => {
   });
 });
 
-describe("PLANIF-PENDANT-JUSQUAU — unité de la répétition (RM-257)", () => {
-  it("changer d'unité garde la forme ; « jusqu'au » garde sa date, le nombre est recompté", () => {
+/**
+ * Recette du 14/12/2026, 15 h 45 (Hermann : « Il faut faire apparaître les unités jours, semaine, mois. Et les valeurs de la modale
+ * dépendent de l'unité : jours : 31, semaine : 52, mois : 18 ») — unité propre du « pendant ». [PLANIF-PENDANT-JUSQUAU, RM-257 :
+ * unité de la répétition, recomptée à son changement — remplacé.]
+ */
+describe("« pendant » : unité propre, jours, semaines ou mois (recette du 14/12/2026, 15 h 45)", () => {
+  it("maximum de la roulette selon l'unité : 31 jours, 52 semaines, 18 mois", () => {
+    expect(END_COUNT_UNIT_MAX).toEqual({ DAY: 31, WEEK: 52, MONTH: 18 });
+  });
+
+  it("changer l'unité de la répétition ne change pas la borne", () => {
+    const form = withEndCount(weekly(), 2);
+    const inDays = withUnit(form, "DAY");
+    expect([inDays.endKind, inDays.endUnit, inDays.endCount, inDays.endDate]).toEqual(["FOR", "WEEK", 2, "2026-10-11"]);
+  });
+
+  it("unité du « pendant » changée : « jusqu'au » garde sa date, le nombre est recompté", () => {
     const until = withEndDate(weekly(), "2026-10-08");
-    const inDays = withUnit(until, "DAY");
+    const inDays = withEndUnit(until, "DAY");
     expect([inDays.endKind, inDays.endUnit, inDays.endDate, inDays.endCount]).toEqual(["UNTIL", "DAY", "2026-10-08", 10]);
-    const back = withUnit(inDays, "WEEK");
-    expect([back.endUnit, back.endDate, back.endCount]).toEqual(["WEEK", "2026-10-08", 2]);
+    const inMonths = withEndUnit(until, "MONTH");
+    expect([inMonths.endUnit, inMonths.endDate, inMonths.endCount]).toEqual(["MONTH", "2026-10-08", 2]);
   });
 
-  it("« pendant » recompté dans la nouvelle unité ; sa date suit le nouveau nombre", () => {
-    const inDays = withUnit(withEndCount(weekly(), 2), "DAY");
+  it("« pendant » recompté dans la nouvelle unité ; sa date suit le nouveau nombre ; enregistré avec son unité", () => {
+    const inDays = withEndUnit(withEndCount(weekly(), 2), "DAY");
     expect([inDays.endKind, inDays.endUnit, inDays.endCount, inDays.endDate]).toEqual(["FOR", "DAY", 13, "2026-10-11"]);
-    expect(toRoutineDraft(inDays, "x").repetition?.end).toEqual({ kind: "FOR", count: 13 });
+    expect(toRoutineDraft(inDays, "x").repetition?.end).toEqual({ kind: "FOR", count: 13, unit: "DAY" });
   });
 
-  it("relu : un « pendant » enregistré dans une autre unité est recompté dans celle de la répétition", () => {
+  it("nombre recompté au-delà du maximum de l'unité : ramené au maximum, les deux lignes suivent", () => {
+    const far = withEndDate(weekly(), "2027-03-01");
+    const inDays = withEndUnit(far, "DAY");
+    expect([inDays.endUnit, inDays.endCount, inDays.endDate]).toEqual(["DAY", 31, "2026-10-29"]);
+  });
+
+  it("mois civils depuis celui du début : 1 mois = fin du mois du début ; 18 mois au plus", () => {
+    // Une semaine depuis le mardi 29 sept. finit le dimanche 4 oct. : deux mois civils.
+    expect(withEndUnit(withEndCount(weekly(), 1), "MONTH").endCount).toBe(2);
+    const months = withEndCount(withEndUnit(weekly(), "MONTH"), 1);
+    expect([months.endUnit, months.endCount, months.endDate]).toEqual(["MONTH", 1, "2026-09-30"]);
+    const three = withEndCount(months, 3);
+    expect([three.endCount, three.endDate]).toEqual([3, "2026-11-30"]);
+    expect(duringValueLabel(three)).toBe("3 mois");
+    expect(withEndCount(months, 18).endDate).toBe("2028-02-29");
+    expect(withEndDate(months, "2027-01-15").endCount).toBe(5);
+  });
+
+  it("relu : un « pendant » enregistré dans une autre unité garde cette unité", () => {
     const reread = draftFromRoutine({
       entries,
       startDate: "2026-09-29",
       time: "08:00",
-      repetition: { unit: "WEEK", every: 1, weekdays: [2], end: { kind: "FOR", count: 10, unit: "DAY" } },
+      repetition: { unit: "WEEK", every: 1, weekdays: [2], end: { kind: "FOR", count: 4, unit: "MONTH" } },
     });
-    expect([reread.endKind, reread.endUnit, reread.endCount, reread.endDate]).toEqual(["FOR", "WEEK", 2, "2026-10-11"]);
+    expect([reread.endKind, reread.endUnit, reread.endCount, reread.endDate]).toEqual(["FOR", "MONTH", 4, "2026-12-31"]);
   });
 });
 

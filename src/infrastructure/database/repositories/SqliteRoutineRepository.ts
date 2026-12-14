@@ -21,6 +21,7 @@ type RoutineRow = {
   end_count: number | null;
   /** Migration 058 (recette du 14/12/2026, KO « Fin ») : unité du « pendant » ; `null` : celle de la répétition. */
   end_unit: string | null;
+  end_count_unit: string | null;
   reminder_minutes: number | null;
   archived_at: string | null;
   program_id: string | null;
@@ -60,7 +61,7 @@ type OccurrenceRow = {
 type CalendarVersionRow = { program_id: string; effective_from: string; anchor_date: string; setting_json: string };
 
 const ROUTINE_COLUMNS =
-  "id, name, name_generated, start_date, start_time, repeat_unit, repeat_every, repeat_weekdays, end_kind, end_date, end_count, end_unit, reminder_minutes, archived_at, program_id, created_at, updated_at";
+  "id, name, name_generated, start_date, start_time, repeat_unit, repeat_every, repeat_weekdays, end_kind, end_date, end_count, end_unit, end_count_unit, reminder_minutes, archived_at, program_id, created_at, updated_at";
 
 function parseSessions(value: string | null): OccurrenceSession[] | null {
   if (value === null) return null;
@@ -135,10 +136,12 @@ function toRepetition(row: RoutineRow): RoutineRepetition | null {
   // Unités Semaine et Jour (RM-257). L'unité Mois, retirée (D-526), n'est pas interprétée (RM-264).
   if (row.repeat_every === null) return null;
   if (row.repeat_unit !== "WEEK" && row.repeat_unit !== "DAY") return null;
+  // Version 59 : unité du « pendant » lue dans `end_count_unit` (jours, semaines, mois), sinon dans `end_unit` (058).
+  const endUnit = row.end_count_unit ?? row.end_unit;
   const end =
     row.end_kind === "FOR" && row.end_count !== null
-      ? row.end_unit === "DAY" || row.end_unit === "WEEK"
-        ? ({ kind: "FOR", count: row.end_count, unit: row.end_unit } as const)
+      ? endUnit === "DAY" || endUnit === "WEEK" || endUnit === "MONTH"
+        ? ({ kind: "FOR", count: row.end_count, unit: endUnit } as const)
         : ({ kind: "FOR", count: row.end_count } as const)
       : ({ kind: "UNTIL", date: row.end_date ?? row.start_date } as const);
   if (row.repeat_unit === "DAY") return { unit: "DAY", every: row.repeat_every, weekdays: [], end };
@@ -276,6 +279,8 @@ export class SqliteRoutineRepository implements RoutineRepository {
       repetition === null ? null : repetition.end.kind,
       repetition !== null && repetition.end.kind === "UNTIL" ? repetition.end.date : null,
       repetition !== null && repetition.end.kind === "FOR" ? repetition.end.count : null,
+      // `end_unit` (058) n'admet que les jours et les semaines ; `end_count_unit` (059) porte aussi les mois.
+      repetition !== null && repetition.end.kind === "FOR" && repetition.end.unit !== "MONTH" ? (repetition.end.unit ?? null) : null,
       repetition !== null && repetition.end.kind === "FOR" ? (repetition.end.unit ?? null) : null,
       routine.reminderMinutes,
       routine.archivedAt ?? null,
@@ -285,14 +290,14 @@ export class SqliteRoutineRepository implements RoutineRepository {
     const existing = await transaction.getFirstAsync<{ id: string }>("SELECT id FROM routines WHERE id = ? AND owner_id = ?", [routine.id, owner]);
     if (existing === null) {
       await transaction.runAsync(
-        `INSERT INTO routines (name, name_generated, start_date, start_time, repeat_unit, repeat_every, repeat_weekdays, end_kind, end_date, end_count, end_unit, reminder_minutes, archived_at, program_id, updated_at, id, owner_id, created_at)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+        `INSERT INTO routines (name, name_generated, start_date, start_time, repeat_unit, repeat_every, repeat_weekdays, end_kind, end_date, end_count, end_unit, end_count_unit, reminder_minutes, archived_at, program_id, updated_at, id, owner_id, created_at)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
         [...parameters, routine.id, owner, routine.createdAt],
       );
     } else {
       await transaction.runAsync(
         `UPDATE routines SET name = ?, name_generated = ?, start_date = ?, start_time = ?, repeat_unit = ?, repeat_every = ?, repeat_weekdays = ?, end_kind = ?,
-         end_date = ?, end_count = ?, end_unit = ?, reminder_minutes = ?, archived_at = ?, program_id = ?, updated_at = ? WHERE id = ?`,
+         end_date = ?, end_count = ?, end_unit = ?, end_count_unit = ?, reminder_minutes = ?, archived_at = ?, program_id = ?, updated_at = ? WHERE id = ?`,
         [...parameters, routine.id],
       );
       await transaction.runAsync("DELETE FROM routine_entries WHERE routine_id = ?", [routine.id]);

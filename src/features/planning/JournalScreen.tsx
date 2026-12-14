@@ -34,6 +34,7 @@ import { formatPeriod } from "@/features/programs/programPresentation";
 import { useOptionalProgramService } from "@/features/programs/ProgramServiceContext";
 import type { RoutineDeletionPlan } from "@/features/planning/PlanningService";
 import { usePlanningService } from "@/features/planning/PlanningServiceContext";
+import { primeRoutineOpening } from "@/features/planning/routineOpeningRelay";
 import { takePlanningNoticeEntry } from "@/features/planning/planningNotice";
 import { EMPTY_SESSION_FILTERS, type SessionCatalogueFilters } from "@/features/sessions/sessionCatalogueFilters";
 import type { SessionCatalogueProjection } from "@/features/sessions/sessionCatalogueProjection";
@@ -219,6 +220,11 @@ export function JournalScreen({ onChangeView }: { readonly onChangeView: (view: 
 
   const openRoutine = (routineId: string) => {
     setRevealed(null);
+    // Recette du 14/12/2026, 15 h 40 (page blanche, KO `d697-format`) : routine et programme déjà lus, déposés pour « Planifier ».
+    const routine = routines?.find((item) => item.id === routineId);
+    if (routine !== undefined) {
+      primeRoutineOpening({ routine, program: routine.programId === undefined || routine.programId === null ? null : programs.get(routine.programId) });
+    }
     router.push({ pathname: "/planning", params: { routineId } });
   };
 

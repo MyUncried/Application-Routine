@@ -101,3 +101,31 @@ Commit « fix(planification, routines): écarts de la recette du 14/12 après-mi
   - Aucune de ces suites n'importe un fichier modifié par cette mission (`compositionRail` est inchangé depuis le 29/11/2026, `7b31054fc`).
   - La comparaison sur le commit de départ n'a pas pu être faite : la relance a été arrêtée par le système faute de mémoire. Attribution : **plausible**, non démontrée.
 - **Arrêts faute de mémoire** : le système a aussi arrêté les deux serveurs Metro de la recette (LAN sur le port 8082, tunnel sur le port 8084). Ils ne sont pas relancés : à relancer à la demande avant le test sur iPhone.
+
+## Complément — page blanche (2e signalement) et unités du « Pendant » (14/12/2026, 15 h 45)
+
+- **Demandes de Hermann** :
+  - « 2px » : confirme l'interprétation de la demande précédente (`158a240c9`) ;
+  - vidéo de 15 h 40 : « Le problème de la page blanche n'est pas résolu » ;
+  - « Il faut faire apparaître les unités jours, semaine, mois. Et les valeurs de la modale dépendent de l'unité : jours : 31, semaine : 52, mois : 18 ».
+- **Page blanche** :
+  - Constat : la vidéo, lue image par image, montre la feuille qui monte vide pendant environ 0,4 s. Le Catalogue servi depuis la dernière lecture ne suffisait pas : le formulaire attendait encore la lecture de la routine, puis celle de son programme.
+  - Correction : le Journal dépose la routine touchée et son programme, déjà lus (`routineOpeningRelay`). « Planifier » les reprend à sa première image, sans aucune lecture de la routine ; le relais n'est repris qu'une fois. Les autres ouvertures (Agenda, Plan, programme) sont inchangées. Classe D.
+- **« Pendant »** :
+  - roulette du nombre et de l'unité (jours, semaines, mois) ; nombres de 1 à 31, 52 ou 18 selon l'unité ; un nombre enregistré au-delà reste proposé ;
+  - unité propre, indépendante de celle de la répétition : changer la répétition ne change plus la borne ;
+  - unité changée : « Jusqu'au » garde sa date et le nombre est recompté (ramené au maximum si besoin) ; « Pendant » garde son nombre et la date suit ;
+  - **interprétation** : un mois = mois civil compté depuis celui du début, jusqu'à son dernier jour, par analogie avec les semaines civiles de D-331 ;
+  - **migration 59** : colonne `routines.end_count_unit` (jours, semaines, mois), recopiée de `end_unit` (058), dont la contrainte n'admet pas les mois ;
+  - classe B ; patch du registre D-697 préparé, non appliqué (`patch-D697-pendant-unites.patch`) ; spec du lot à jour.
+- **Tests** :
+  - planification, domaine, traductions et catalogue : 417 réussis, 1 ignoré ;
+  - base de données et programmes : 833 réussis, 3 ignorés, 4 échecs ;
+  - nouveaux tests : `migration059.endCountUnit.test.ts`, unités et maxima du « Pendant », ouverture depuis le Journal sans lecture de la routine, dépôt de la routine par le Journal ;
+  - versions attendues 58 → 59 dans les tests de migration ;
+  - `tsc` : 0 erreur ; eslint propre.
+- **Échecs hors périmètre** : `SqliteSessionRepository` (P3-18), `mfnPersistence.a12` et `mfnServices.a13` (numéro de copie `null` au lieu de 1). Ils relèvent de la copie des séances, comme les échecs des séances déjà signalés ; aucun fichier de séance n'est modifié. Attribution : plausible, non démontrée.
+- **À vérifier sur iPhone** :
+  - ouvrir une routine depuis Routines : la feuille monte avec son contenu ;
+  - « Pendant » : colonne des unités ; 31, 52 ou 18 nombres ; passage aux mois ;
+  - la mise à jour applique la migration 59 au lancement.

@@ -44,6 +44,8 @@ export const planning = {
   },
   weekUnit: { singular: "semaine", plural: "semaines" },
   dayUnit: { singular: "jour", plural: "jours" },
+  // Recette du 14/12/2026, 15 h 45 : unité Mois du « pendant ».
+  monthUnit: { singular: "mois", plural: "mois" },
   /** RM-259 (18/11/2026) : synthèse de la zone de contexte, sans majuscule initiale ni point final. */
   synthesis: {
     single: "le {date}, à {time}",

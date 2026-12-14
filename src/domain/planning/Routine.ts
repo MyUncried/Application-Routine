@@ -52,7 +52,10 @@ export const REMINDER_MAX_MINUTES = 24 * 60;
  */
 export type RoutineEnd =
   | { readonly kind: "UNTIL"; readonly date: LocalDate }
-  | { readonly kind: "FOR"; readonly count: number; readonly unit?: "WEEK" | "DAY" };
+  | { readonly kind: "FOR"; readonly count: number; readonly unit?: RoutineEndUnit };
+
+/** Unité de « pendant N » — Recette du 14/12/2026, 15 h 45 (Hermann : « Il faut faire apparaître les unités jours, semaine, mois. Et les valeurs de la modale dépendent de l'unité : jours : 31, semaine : 52, mois : 18 ») : jours, semaines ou mois. [Jours ou semaines (KO « Fin », 14/12/2026) — remplacé.] */
+export type RoutineEndUnit = "DAY" | "WEEK" | "MONTH";
 
 export type RoutineRepetition =
   | {
@@ -81,15 +84,37 @@ export type RoutineRepetition =
  * unité Jour, N jours depuis « Début le » compris. [Hypothèse technique, 19/11/2026 : décompte des jours depuis « Début
  * le » inclus, par analogie avec les semaines comptées depuis la semaine d'ancrage.]
  */
-export function endDateForCount(unit: RoutineRepetition["unit"], startDate: LocalDate, count: number): LocalDate {
+export function endDateForCount(unit: RoutineEndUnit, startDate: LocalDate, count: number): LocalDate {
+  if (unit === "MONTH") return lastDayOfMonthAfter(startDate, count);
   return unit === "DAY" ? addDays(startDate, count - 1) : addDays(mondayOf(startDate), count * 7 - 1);
+}
+
+/**
+ * Unité Mois (recette du 14/12/2026, 15 h 45) : N mois civils depuis celui de « Début le », jusqu'au dernier jour du N-ième
+ * [interprétation de Claude, par analogie avec les semaines civiles de D-331 : « pendant 1 mois » depuis le 10 janvier va
+ * jusqu'au 31 janvier].
+ */
+function lastDayOfMonthAfter(startDate: LocalDate, count: number): LocalDate {
+  const [year, month] = startDate.split("-").map(Number) as [number, number];
+  const index = year * 12 + (month - 1) + count - 1;
+  const endYear = Math.floor(index / 12);
+  const endMonth = (index % 12) + 1;
+  const lastDay = new Date(Date.UTC(endYear, endMonth, 0)).getUTCDate();
+  return `${String(endYear).padStart(4, "0")}-${String(endMonth).padStart(2, "0")}-${String(lastDay).padStart(2, "0")}` as LocalDate;
+}
+
+/** Nombre de mois civils, depuis celui de « Début le », couverts jusqu'à `endDate` incluse (unité Mois du « pendant »). */
+export function monthsCovered(startDate: LocalDate, endDate: LocalDate): number {
+  const [startYear, startMonth] = startDate.split("-").map(Number) as [number, number];
+  const [endYear, endMonth] = endDate.split("-").map(Number) as [number, number];
+  return endYear * 12 + endMonth - (startYear * 12 + startMonth) + 1;
 }
 
 /**
  * Recette du 14/12/2026 (KO « Fin ») : unité effective du « pendant » — celle choisie (`end.unit`), sinon celle de la répétition.
  * Borne « jusqu'au » : l'unité de la répétition (sans effet).
  */
-export function forEndUnit(repetition: Pick<RoutineRepetition, "unit" | "end">): RoutineRepetition["unit"] {
+export function forEndUnit(repetition: Pick<RoutineRepetition, "unit" | "end">): RoutineEndUnit {
   return repetition.end.kind === "FOR" ? (repetition.end.unit ?? repetition.unit) : repetition.unit;
 }
 
@@ -321,7 +346,7 @@ export function validateRoutineDraft(draft: RoutineDraft): readonly RoutineValid
     } else if (
       !Number.isInteger(repetition.end.count) ||
       repetition.end.count < 1 ||
-      (repetition.end.unit !== undefined && repetition.end.unit !== "WEEK" && repetition.end.unit !== "DAY")
+      (repetition.end.unit !== undefined && repetition.end.unit !== "WEEK" && repetition.end.unit !== "DAY" && repetition.end.unit !== "MONTH")
     ) {
       issues.push("INVALID_END");
     }
