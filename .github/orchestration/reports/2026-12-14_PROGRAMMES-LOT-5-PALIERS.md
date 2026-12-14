@@ -415,3 +415,17 @@ Hermann : « le terme "à la transition de phase" associé au nom de la phase pa
 **Tests** : programmes, planification et i18n : 628 réussis, 1 ignoré. `tsc` : aucune erreur.
 
 **À vérifier sur iPhone** : point 72 du cahier.
+
+## Complément — échéances D-698 : plan avant code (14/12/2026)
+
+La demande de Hermann (D-698, routines et repos à une échéance) fait évoluer le modèle de données. Comme la demande le prévoit, un plan est rédigé avant tout code : `_bmad-output/programmes-echeances/spec-echeances-D698.md`. Il couvre :
+- les constats sur l'existant ;
+- le modèle proposé : référence `ProgramMilestone` sur la routine (migration 062) et sur le repos (JSON de la version) ;
+- les règles, les écrans, les listes PRESERVE / CHANGE / FORBIDDEN et les tests ;
+- deux questions.
+
+Deux écarts ont été relevés :
+- D-699 contredit le libellé livré dans `f8fd297fb` ;
+- le numéro du patch de registre des paliers (D-698) est déjà pris.
+
+Aucun fichier applicatif n'a été modifié. Aucun test n'était applicable.

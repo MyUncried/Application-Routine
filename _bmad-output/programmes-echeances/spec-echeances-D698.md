@@ -1,0 +1,104 @@
+# Début et fin à une échéance du programme — routines et repos (D-698)
+
+Statut : **plan à valider (modèle de données)**, aucun code écrit.
+Branche : `programmes/lot-5-paliers-20261214`. Départ : `f511a439d`.
+Sources :
+- registre D-698 (et D-690, D-691, D-693, D-696, D-697), branche `docs/programmes-paliers-reconciliation-20261210` (`e1babcf84`, `79c9da855`) ;
+- Figma G6RY5Ebhgwb4AHIOYDwwvg : 14820:26788, 14821:26824, 14821:26963.
+
+## Constats sur l'existant
+
+- **Routine.** `startDate` et `repetition.end` (`UNTIL` date ou `FOR` durée) sont des dates ou des durées stockées en colonnes (`start_date`, `end_kind`, `end_date`…).
+  - Le lien avec le programme est seulement **implicite** (D-635, `followedProgramPeriod`). Une fin égale à la fin du programme suit une prolongation ; un début égal au début du programme suit un début avancé.
+  - Ce lien est déduit d'une égalité de dates. Il n'existe aucune référence explicite.
+- **Repos.** `RestSetting.firstDate` et `lastDate` sont des dates dans le JSON de la version du calendrier. `lastDate` absent signifie « Fin du programme » (D-690).
+- **Phases.** Elles ont des identifiants stables (`PhaseSetting.id`), conservés par la copie (D-696). Leurs bornes sont calculées par `computeProgramCalendar` (`PhaseSpan.bandStart`, `bandEnd`).
+
+## Modèle de données proposé
+
+```ts
+type ProgramMilestone =
+  | { kind: "PROGRAM_START" } | { kind: "PROGRAM_END" }
+  | { kind: "PHASE_START"; phaseId: string } | { kind: "PHASE_END"; phaseId: string };
+```
+
+**Routine** : `startMilestone?: ProgramMilestone | null` et `endMilestone?: ProgramMilestone | null`.
+- Absent ou `null` : « À une date ».
+- Migration 062 : deux colonnes TEXT (JSON) `start_milestone` et `end_milestone`, nulles pour toutes les routines existantes. Elles restent donc « À une date ».
+- La **référence fait foi**. `startDate` et `end UNTIL` restent stockés, mais seulement comme **date résolue**, recalculée depuis la référence. Ainsi, tout le calcul des créneaux, l'Agenda, les collisions, les paliers et les rappels restent inchangés.
+- La date est recalculée par une seule fonction de domaine, `resolveRoutineMilestones(routine, calendar)`, à chaque point où l'échéance peut bouger :
+  - enregistrement de la routine ;
+  - enregistrement du programme (dates, structure D-693, phases), dans la boucle des routines membres déjà présente dans `commitEdit` ;
+  - copie du programme (D-696), après le décalage des routines.
+- **Fin à une échéance** : seulement avec une répétition (la ligne Fin n'existe pas avec « Aucune », D-697). La fin est stockée en `UNTIL` à la date résolue. « Pendant » et « Jusqu'au » sont affichés grisés, calculés.
+
+**Repos** : `RestSetting.firstMilestone?` et `lastMilestone?`, dans le JSON de la version. Aucune migration SQL n'est nécessaire.
+- `lastDate` absent sans `lastMilestone` équivaut à `{ PROGRAM_END }` : un « Fin du programme » existant devient cette échéance, sans réécriture.
+- Les repos existants avec date gardent leur date (« À une date »).
+- **Résolution pendant la marche du calendrier**, pas avant. En repos inséré, ce sont les repos qui déplacent les phases ; résoudre une date de phase avant de placer les repos serait circulaire.
+  - « Début de <phase> » : la série démarre le premier jour où la marche entre dans cette phase.
+  - « Fin de <phase> » : la série s'arrête au dernier jour de cette phase.
+  - « Début » et « Fin du programme » : début de la marche, et fin (comportement actuel).
+
+**Repli** quand une phase référencée est supprimée : la phase est absente de `setting.phases` de la dernière version.
+- Une échéance de début se replie sur `PROGRAM_START`, une échéance de fin sur `PROGRAM_END`.
+- Détection simple, par identifiant. Le repli est réécrit dans la référence au prochain enregistrement du programme.
+
+## Règles
+
+**Échéances proposées** (une fonction pure `milestoneChoices(calendar, side, today, start?)`) :
+- dans l'ordre chronologique ;
+- celles qui tombent aujourd'hui ou plus tard ;
+- pour une fin, seulement celles qui ne sont pas antérieures au début ;
+- programme à phase unique : seulement « Début du programme » et « Fin du programme » ;
+- libellés « Début de <phase> » et « Fin de <phase> » ; une phase sans nom prend le nom du programme (D-691).
+
+**Valeurs par défaut** :
+- nouvelle routine rattachée : début à une date, aujourd'hui ; fin à une échéance, « Fin du programme » ;
+- rattacher une routine existante à un programme ne change pas ses réglages ;
+- hors programme : aucun changement.
+
+**Borne** : une routine ne dépasse jamais la fin de son programme. Le calendrier de « Jusqu'au » et la roulette de « Pendant » sont plafonnés à la fin du programme, et la date résolue est bornée.
+
+**Détachement** d'un programme : les échéances deviennent des dates (date résolue gardée), comme les bornes liées de B24.
+
+**D-635 (bornes liées implicites) en « À une date »** : conservé tel quel, en préservation. Voir la question Q1.
+
+## Écrans
+
+- **Planifier, routine rattachée** :
+  - ligne « Début » avec un contrôle segmenté natif « À une date | À une échéance ». À une date : date et heure comme aujourd'hui. À une échéance : ligne « Échéance » (roulette des débuts, noms seuls), puis ligne « Heure ».
+  - Ligne « Fin » sous « Répétition », avec le même contrôle. À une date : Pendant et Jusqu'au comme aujourd'hui. À une échéance : ligne « Échéance » (roulette des fins), Pendant et Jusqu'au en gris.
+  - Hors programme : inchangé.
+- **Carte de structure** : « Premier repos » (Personnalisé) et « Dernier repos » avec le même contrôle. À une date : calendrier ; à une échéance : roulette.
+- **Primitives réutilisées** : contrôle segmenté natif et roulettes déjà en place (carte de structure, Pendant / Jusqu'au), pour respecter REWORK06.
+
+## PRESERVE / CHANGE / FORBIDDEN
+
+- **PRESERVE** : format en lignes D-697, Pendant / Jusqu'au en date, répétition, jours, séance par créneau, paliers, rappel, carte de structure hors des deux lignes de repos, calcul des créneaux, D-635 en date.
+- **CHANGE** : lignes Début et Fin d'une routine rattachée ; lignes Premier et Dernier repos ; résolution des échéances aux points d'écriture cités.
+- **FORBIDDEN** : changer de primitive, refondre le format en lignes, toucher les routines hors programme.
+
+## Tests prévus
+
+Domaine :
+- résolution de chaque type d'échéance ;
+- recalcul après un changement de dates, de structure, de phases et une copie ;
+- filtrage (passées, fin avant début, phase unique) ;
+- repli après suppression de phase ;
+- valeurs par défaut ;
+- repos : premier et dernier à une échéance, en repos intégré et inséré.
+
+Persistance : migration 062 (routines existantes inchangées, colonnes nulles) ; aller-retour des échéances.
+
+Écran : contrôle segmenté et lignes en mode échéance, Pendant et Jusqu'au grisés, rien de nouveau hors programme, roulettes des repos.
+
+## Questions
+
+- **Q1** : routine « À une date » dont la fin égale la fin du programme. Proposition : garder le suivi implicite D-635 (prolongation suivie). Avec D-698, l'échéance explicite deviendrait la seule façon de suivre, mais modifier D-635 sortirait du périmètre.
+- **Q2** : pour la fin à une échéance d'une routine sans répétition, il n'y a pas de ligne Fin (D-697). Proposition : rien à faire.
+
+## Écarts relevés dans les sources (hors D-698)
+
+- **D-699** (`79c9da855`) fixe « Au début de chaque phase » pour la nature et « Au début de <phase> » pour un passage. Le code livré aujourd'hui (`f8fd297fb`) affiche « En début de phase » et le nom de la phase seul. Correction de conformité (classe A) à faire.
+- Le patch du registre préparé pour les paliers (`registre-D-698-paliers.patch`) utilise le numéro D-698, désormais pris par les échéances. Il faut le renuméroter (D-700) à la régénération.
