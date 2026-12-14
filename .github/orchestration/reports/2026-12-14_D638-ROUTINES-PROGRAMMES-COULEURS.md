@@ -24,3 +24,6 @@ Demandes de Hermann : bande de programme plus haute (42 px) ; traits verticaux d
 
 ## Complément 10:45
 Erreur de Claude : l'affirmation « il n'existe pas de palette de thèmes de couleur pour les programmes » était fausse. Le thème de couleurs par programme existe, documenté et développé (D-694 : 9 thèmes de 6 couleurs, sur d'autres branches non fusionnées dans la branche de documentation). Les couleurs de l'essai Figma (recalculées à partir de la première couleur du thème) ne sont pas celles des thèmes ; à remplacer. Le prompt `PROMPT-CLAUDE-CODE-ROUTINES-PROGRAMMES-2026-12-14.md` ne doit pas être utilisé avant arbitrage de la couleur du thème portée par la bande.
+
+## Complément 10:40
+Décision de Hermann : le verre argenté est déployé sur toutes les cartes de routine ; « Sans programme » reprend ce thème (bande argentée, barres argent foncé). Registre et prompt mis à jour. Reste à arrêter : la couleur du thème de programme portée par la bande (D-694). Rendu non vérifié visuellement.
