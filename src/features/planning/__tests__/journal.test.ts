@@ -270,6 +270,15 @@ describe("D-695 — barre d'avancement : créneaux complétés / créneaux plani
 
 // Recette du 14/12/2026 (Hermann, Routines : « le nom de la routine ne doit pas être rappelé lorsqu'il est identique à celui affiché
 // sur la carte »).
+describe("isSameJournalName — suffixe « (2) » d'une ancienne duplication (recette du 14/12/2026, 17 h)", () => {
+  it("nom de carte « … (2) » : identique à la séance ; un nom différent reste différent", () => {
+    expect(isSameJournalName("30´´ Balancer genou puis 3x 15 contraction", "30´´ Balancer genou puis 3x 15 contraction (2)")).toBe(true);
+    expect(isSameJournalName("Gainage", "Gainage (12)")).toBe(true);
+    expect(isSameJournalName("Gainage (2)", "Gainage (2)")).toBe(true);
+    expect(isSameJournalName("Gainage", "Gainage dos (2)")).toBe(false);
+  });
+});
+
 describe("isSameJournalName", () => {
   it("identique au nom de la carte (espaces de bord ignorés) ; différent sinon, casse comprise", () => {
     expect(isSameJournalName("Alpha", "Alpha")).toBe(true);

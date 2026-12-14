@@ -141,3 +141,17 @@ Commit « fix(planification, routines): écarts de la recette du 14/12 après-mi
   - Nouveau point n° 52 `r31-carte-depliee` : tiroir, nom non répété, filet des parcours.
 - **Règle retenue** : désormais, chaque livraison qui change un comportement met à jour le cahier dans la même livraison.
 - **Tests** : aucun test applicable (documentation de recette seulement).
+
+## Complément — constat c, cause trouvée (14/12/2026, 17 h 15)
+
+- **Demande de Hermann** : « Ce point n'est pas corrigé depuis un certain temps, pourquoi ? », précisée ensuite : « C) Routines carte dépliée : le nom de la séance ne doit pas être rappelé sur la zone dépliée lorsqu'il est identique à celui affiché sur la carte ».
+- **Pourquoi les deux corrections précédentes ont échoué** : elles portaient sur des hypothèses, sans les données de l'iPhone (comparaison exacte à `5a256bfa2`, puis formes Unicode et espaces à `9c2bcf729`).
+- **Diagnostic** :
+  - Méthode : trace temporaire, non committée, dans `JournalScreen` (noms comparés, point de code par point de code), lue dans le journal de Metro pendant les dépliages de Hermann.
+  - Constat : la carte « 30´´ Balancer genou puis 3x 15 contraction » porte le nom enregistré « … contraction (2) ». Il s'agit d'une duplication antérieure à D-695 (suffixe de l'ancienne règle D-563). Le nom est coupé sur la carte avant le suffixe : les noms paraissent identiques sans l'être.
+  - « Sauts 2 jambes » : noms identiques, nom de la séance déjà masqué.
+  - Parcours : noms de séances différents du nom de la carte (« A + B »), donc affichés.
+- **Correction** : `isSameJournalName` ignore un suffixe « (N) » à la fin du nom de la carte. La trace est retirée. Classe A (D-695).
+- **Tests** : `journal.test.ts` et `JournalScreen.integration.test.tsx` : 33 réussis ; `tsc` : 0 erreur ; eslint propre.
+- **Cahier** : texte du point n° 52 complété.
+- **Non fait** : nettoyage des noms déjà enregistrés avec « (2) ». Il n'a pas été décidé.

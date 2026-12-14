@@ -301,7 +301,11 @@ export function isSameJournalName(sessionName: string, cardName: string): boolea
   // dépliée lorsqu'il est identique à celui affiché sur la carte ») : identique à l'œil — même forme Unicode (accents composés ou
   // non), espaces consécutifs ou insécables réduits à un. [Comparaison des seuls espaces de bord — complétée.]
   const visible = (value: string) => value.normalize("NFC").replace(/\s+/gu, " ").trim();
-  return visible(sessionName) === visible(cardName);
+  // Recette du 14/12/2026, 17 h (constat c, 3e signalement) — cause relevée dans le journal de l'iPhone : routine dupliquée avant
+  // D-695, nom enregistré « … contraction (2) » (suffixe ajouté par l'ancienne règle D-563, retiré par D-695 : « Retire le « (2) »
+  // ajouté aux routines dupliquées »), coupé sur la carte avant le suffixe. Le suffixe « (N) » de la carte est ignoré.
+  const card = visible(cardName).replace(/ \(\d+\)$/u, "");
+  return visible(sessionName) === visible(cardName) || visible(sessionName) === card;
 }
 
 /** Recherche : nom de la routine, ou nom d'une de ses séances ou de leurs exercices (même règle que le Catalogue). */
