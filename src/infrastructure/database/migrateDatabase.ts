@@ -60,6 +60,7 @@ import { applyMigration056 } from "./migrations/migration056";
 import { applyMigration057 } from "./migrations/migration057";
 import { applyMigration058 } from "./migrations/migration058";
 import { applyMigration059 } from "./migrations/migration059";
+import { applyMigration060 } from "./migrations/migration060";
 import { backupDatabase } from "./backupDatabase";
 import { repairOrphanRows, SESSION_TREE_TABLES } from "./repairOrphanRows";
 
@@ -562,6 +563,13 @@ export async function migrateDatabase(
     if (pending(58)) {
       await applyMigration059(transaction);
       version = 59;
+    }
+
+    // Routines, noms sans « (2) » des anciennes copies (14/12/2026, Hermann : « Oui tu peux les retirer »). Un échec laisse
+    // `user_version` à 59.
+    if (pending(59)) {
+      await applyMigration060(transaction);
+      version = 60;
     }
 
     if (version !== targetVersion) {

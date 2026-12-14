@@ -286,7 +286,11 @@ export const DATABASE_NAME = "kodjo.db";
  * **Planification, unité Mois du « pendant » (version 59, `migration059`, 14/12/2026)** : colonne `routines.end_count_unit` (jours,
  * semaines ou mois ; recette du 14/12/2026, 15 h 45). 001..058 inchangées.
  */
-export const DATABASE_VERSION = 59;
+/**
+ * **Routines, noms sans suffixe de copie (version 60, `migration060`, 14/12/2026)** : « (N) » retiré du nom des routines dupliquées
+ * avant D-695 (Hermann : « Oui tu peux les retirer »). 001..059 inchangées.
+ */
+export const DATABASE_VERSION = 60;
 export const LOCAL_USER_SINGLETON_KEY = 1;
 /** Même patron que `LOCAL_USER_SINGLETON_KEY` — le Profil reste un agrégat singleton unique (`migration007`, plan §3.2). */
 export const LOCAL_PROFILE_SINGLETON_KEY = 1;

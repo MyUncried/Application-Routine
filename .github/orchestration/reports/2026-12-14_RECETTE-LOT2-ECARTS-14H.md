@@ -155,3 +155,17 @@ Commit « fix(planification, routines): écarts de la recette du 14/12 après-mi
 - **Tests** : `journal.test.ts` et `JournalScreen.integration.test.tsx` : 33 réussis ; `tsc` : 0 erreur ; eslint propre.
 - **Cahier** : texte du point n° 52 complété.
 - **Non fait** : nettoyage des noms déjà enregistrés avec « (2) ». Il n'a pas été décidé.
+
+## Complément — « (2) » retirés des noms des routines (14/12/2026, 17 h 40)
+
+- **Décision de Hermann** : « Oui tu peux les retirer ».
+- **Migration 60** (`migration060.ts`, `DATABASE_VERSION` 60) :
+  - retire « (N) » en fin de nom des routines, pour N ≥ 2 précédé d'un espace (forme produite par l'ancienne règle D-563) ;
+  - `updated_at` inchangé ; idempotente ;
+  - noms des programmes inchangés (« (2) » de la copie d'un programme, D-696) ;
+  - « Gainage (dos) » et « … (1) » sont conservés. Classe A (D-695).
+- **Tests** :
+  - `migration060.routineCopySuffix.test.ts` ajouté ; versions attendues 59 → 60 ;
+  - base de données, programmes, planification et domaine : 1165 réussis, 4 ignorés, 4 échecs (les 4 déjà relevés, copie des séances, hors périmètre) ;
+  - `tsc` : 0 erreur ; eslint propre.
+- **Cahier** : base en version 60 ; nouveau point n° 53, « Noms sans (2) ».

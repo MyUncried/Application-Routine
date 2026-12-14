@@ -26,7 +26,7 @@ const base: Routine = {
 
 describe("migration 059 — routines.end_count_unit", () => {
   it("version 59 ; unité de la 058 recopiée ; idempotente", async () => {
-    expect(DATABASE_VERSION).toBe(59);
+    expect(DATABASE_VERSION).toBeGreaterThanOrEqual(59);
     const database = NodeSqliteDatabase.openInMemory();
     await migrateDatabase(database, () => "2026-12-14T00:00:00.000Z", 58);
     await database.runAsync(
@@ -34,7 +34,7 @@ describe("migration 059 — routines.end_count_unit", () => {
        SELECT 'old', id, 'Ancienne', '2030-08-05', '08:00', 'WEEK', 1, '1', 'FOR', NULL, 10, 'DAY', NULL, 't', 't' FROM users`,
     );
     await migrateDatabase(database);
-    expect((await database.getFirstAsync<{ user_version: number }>("PRAGMA user_version"))?.user_version).toBe(59);
+    expect((await database.getFirstAsync<{ user_version: number }>("PRAGMA user_version"))?.user_version).toBe(DATABASE_VERSION);
     expect((await new SqliteRoutineRepository(database).get("old"))?.repetition?.end).toEqual({ kind: "FOR", count: 10, unit: "DAY" });
     await migrateDatabase(database);
     database.close();
