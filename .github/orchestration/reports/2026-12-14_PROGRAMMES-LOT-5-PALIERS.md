@@ -157,3 +157,29 @@ Figma en lecture seule :
   - 5 dans `ExecutionScreen.suppressionSynthese` ;
   - 4 sur les copies de séance (`SqliteSessionRepository` P3-18, `mfnPersistence.a12`, `mfnServices.a13` ×2).
 - `tsc` : 0 erreur. eslint : propre sur les fichiers touchés.
+
+## Étape 5E — synchronisation et vérifications (complément)
+
+### Correction
+
+La ligne « Paliers » de la planification est déplacée juste au-dessus de « Rappel » : D-697 fixe l'ordre « … ; Paliers, Rappel ». Elle était d'abord sous « Programme ».
+
+### Synchronisation code / documentation
+
+- Classe A pour les étapes 5A à 5D. Des choix C restent à confirmer : C40, C41, C54, C55, C59, C60, C62. Ils sont dans la spec du lot.
+- Registre : D-698 (Q5-4 à Q5-7) dans `_bmad-output/programmes-lot-5/registre-D-698-paliers.patch`, vérifié par `git apply --cached --check` sur un index temporaire de `docs/programmes-paliers-reconciliation-20261210`. **Préparé, non appliqué.**
+
+### Vérifications sur iPhone
+
+Elles sont reprises dans le cahier de recette (points 54 à 65) :
+- base en version 61 ;
+- ligne « Paliers » ;
+- feuille des paliers ;
+- paramètres suivis ;
+- ajout, insertion et suppression de paliers, roue native, ▲ ▼ ;
+- règle de passage ;
+- enregistrement et synthèse ;
+- lancement avec le palier ;
+- Journal (passage manuel, dernier palier) ;
+- Agenda ;
+- passage après N séances.

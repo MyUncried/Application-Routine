@@ -1212,21 +1212,6 @@ export function PlanningScreen({ params }: { readonly params: Params }) {
                   {rowValue(shownProgram?.name ?? t.programNone, false)}
                 </View>
               )}
-              {levelsRoutineId !== null && programs?.routineLevels != null && (chosenProgramId === undefined || chosenProgramId === routineProgramId) ? (
-                <>
-                  {separator}
-                  <Pressable
-                    onPress={() => router.push({ pathname: "/routine-levels", params: { routineId: levelsRoutineId } })}
-                    accessibilityRole="button"
-                    accessibilityLabel={fillTemplate(strings.programs.levels.rowAccessibility, { value: levelsSummaryText(levelsSummary) })}
-                    style={styles.row}
-                    testID="planning-levels"
-                  >
-                    <Text style={styles.rowLabel}>{strings.programs.levels.row}</Text>
-                    {rowValue(levelsSummaryText(levelsSummary), false)}
-                  </Pressable>
-                </>
-              ) : null}
               {separator}
               {/* D-697 : « Début : la date et l'heure, deux valeurs touchables séparément. La date ouvre le calendrier intégré, l'heure
                   la roulette. » */}
@@ -1435,6 +1420,22 @@ export function PlanningScreen({ params }: { readonly params: Params }) {
                 roulette heures / minutes (D-524) sous la première — retiré. Carte 4 (D-524) : rangée de boutons Sans / 15' / 30' / 1h /
                 Autre — remplacée.] */}
             <View style={styles.section} testID="planning-reminder">
+              {/* D-697 : « Ordre : … ; Paliers, Rappel » ; « Paliers : ouvre la matrice existante » (lot 5, étape 5D). */}
+              {levelsRoutineId !== null && programs?.routineLevels != null && (chosenProgramId === undefined || chosenProgramId === routineProgramId) ? (
+                <>
+                  <Pressable
+                    onPress={() => router.push({ pathname: "/routine-levels", params: { routineId: levelsRoutineId } })}
+                    accessibilityRole="button"
+                    accessibilityLabel={fillTemplate(strings.programs.levels.rowAccessibility, { value: levelsSummaryText(levelsSummary) })}
+                    style={styles.row}
+                    testID="planning-levels"
+                  >
+                    <Text style={styles.rowLabel}>{strings.programs.levels.row}</Text>
+                    {rowValue(levelsSummaryText(levelsSummary), false)}
+                  </Pressable>
+                  {separator}
+                </>
+              ) : null}
               {row("REMINDER", tReminder.title, reminderValueLabel(reminder), "planning-reminder-row")}
               <PeriodDrawer open={openRow === "REMINDER"} height={WHEEL_HEIGHT} separator={separator} testID="planning-reminder-drawer">
                 <View style={styles.wheel}>

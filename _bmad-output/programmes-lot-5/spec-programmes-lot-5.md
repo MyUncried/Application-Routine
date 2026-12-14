@@ -70,9 +70,13 @@ Questions posées par écrit, réponses choisies par Hermann :
 | # | Choix | Raison | Classe |
 |---|---|---|---|
 | C59 | « Passer au palier suivant » (Journal) agit sans confirmation. | Plan § 7, FORBIDDEN : « confirmation de passage ». Le passage est irréversible (A08) : une confirmation reste possible si Hermann la demande. | C — à confirmer |
-| C60 | Ligne « Paliers » de la planification : seulement en modification d'une routine enregistrée et rattachée à un programme (pas d'occurrence de l'Agenda, pas pendant un changement de programme non enregistré). Synthèse « Aucun », « Palier N sur M », ou « N paliers » avant le premier palier actif. | Plan § 4 (« routine rattachée ») ; libellés [interprétation]. | C — à confirmer |
+| C60 | Ligne « Paliers » de la planification, juste au-dessus de « Rappel » (D-697 : « Ordre : … ; Paliers, Rappel ») : seulement en modification d'une routine enregistrée et rattachée à un programme (pas d'occurrence de l'Agenda, pas pendant un changement de programme non enregistré). Synthèse « Aucun », « Palier N sur M », ou « N paliers » avant le premier palier actif. | Plan § 4 (« routine rattachée ») ; libellés [interprétation]. | C — à confirmer |
 | C61 | Carte de routine du programme : la ligne existante « Paliers : » reçoit la synthèse. Pas de « Modifier › » : toucher la carte ouvre déjà la planification. | Recette du 13/12/2026 (Hermann : « retirer "modifier" »). | A |
 | C62 | Journal : dans la zone dépliée, « Palier N sur M » et l'action, ou « Dernier palier ». Agenda : « Palier N » en tête de la ligne 2, pour les créneaux du jour et à venir seulement (palier actif). | Plan § 4. Le palier réellement appliqué aux créneaux passés n'est pas relu. | C — à confirmer |
+
+## Registre des décisions (patch préparé, non appliqué)
+
+Les réponses Q5-4 à Q5-7 sont rédigées comme **D-698** dans `_bmad-output/programmes-lot-5/registre-D-698-paliers.patch`. Ce patch vise le chapitre 07 de la branche `docs/programmes-paliers-reconciliation-20261210`, non fusionnée. Il a été vérifié par `git apply --cached --check` sur un index temporaire lu depuis cette branche. **Préparé, non appliqué.** D-698 est le premier numéro libre : le plus haut sur toutes les branches est D-697.
 
 ## Synchronisation code / documentation
 
