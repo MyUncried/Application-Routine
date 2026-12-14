@@ -11,4 +11,4 @@
 - **Non corrigé / hors périmètre** : écran « Routine d’un programme avec paliers » (ancien format, non touché) ; règle de comptage en jours.
 - **À vérifier sur appareil réel** : conversion immédiate dans les deux sens, ligne dépliée comprise.
 - **Fichiers modifiés** : registre ch07, `docs/INDEX.md`, `docs/PROMPT-CLAUDE-CODE-PLANIF-PENDANT-JUSQUAU-2026-12-14.md`, ce rapport.
-- **Commit final / état Git** : voir le message de livraison.
+- **Commit final / état Git** : commit `97eb13ede`, branche `docs/planification-grille-creneaux`, arbre propre après commit.
