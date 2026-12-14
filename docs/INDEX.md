@@ -145,7 +145,6 @@ Les relations actives vers le mouvement doivent rester intègres, depuis les dé
 - [Synthèse : suppression d'une exécution — 11/12/2026](DSF-SYNTHESE-SUPPRESSION-EXECUTION-2026-12-11.md).
 - [Routines : séparation et couleurs des programmes, cartes en verre argenté — 14/12/2026](DSF-ROUTINES-PROGRAMMES-COULEURS-2026-12-14.md).
 - [Planification : lignes « Pendant » et « Jusqu’au » liées — 14/12/2026](PROMPT-CLAUDE-CODE-PLANIF-PENDANT-JUSQUAU-2026-12-14.md) (règle : registre ch07, section du même nom).
-- [Charge : option Avec / Sans dans l’en-tête de colonne — 14/12/2026](PROMPT-CLAUDE-CODE-CHARGE-ENTETE-2026-12-14.md) (règle : registre ch07, D-639 provisoire).
 
 - [Carte et catalogue des séances — spécification du 27/10/2026](KODJO-Spec-Carte-et-catalogue-seances-2026-10-27.md).
 - [Catalogue des séances — douze écrans, composants, tokens et écarts](DSF-CATALOGUE-SEANCES-2026-10-27.md).
