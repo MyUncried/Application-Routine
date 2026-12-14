@@ -483,6 +483,10 @@ export function JournalScreen({ onChangeView }: { readonly onChangeView: (view: 
                   <View style={styles.expandedSessions}>
                     {sessions.map((session, rank) => (
                       <View key={`${session.id}-${rank}`} testID={`journal-item-${routine.id}-session-${rank}`}>
+                        {/* Recette du 14/12/2026 (Hermann, 14 h, constat d : « cas d'un parcours, la barre de séparation doit être au
+                            dessus du nom de la séance, pas en dessous ») : filet entre deux séances, au-dessus du nom. [Filet en tête de la
+                            composition (`SessionCompositionTree`, `divider`), sous le nom — remplacé.] */}
+                        {rank > 0 ? <View style={styles.sessionDivider} testID={`journal-item-${routine.id}-session-${rank}-divider`} /> : null}
                         {/* Recette du 14/12/2026 (Hermann, Routines : « le nom de la routine ne doit pas être rappelé lorsqu'il est
                             identique à celui affiché sur la carte ») : nom de la séance omis quand il est celui de la carte (routine
                             d'une séance au nom de la routine) ; conservé quand il diffère (séances d'un parcours, nom personnalisé).
@@ -495,7 +499,7 @@ export function JournalScreen({ onChangeView }: { readonly onChangeView: (view: 
                         )}
                         <SessionCompositionTree
                           tree={session.tree}
-                          divider={rank > 0}
+                          divider={false}
                           testID={`journal-item-${routine.id}-composition-${rank}`}
                         />
                       </View>
@@ -636,6 +640,8 @@ const styles = StyleSheet.create({
   // [Zone dépliée aux marges de l'écran, 8 sous la carte (`expanded`) — remplacé le 14/12/2026 par `JournalRoutineExpansion`.]
   // Séances d'un parcours rapprochées (r20-j-deploye, 20/11/2026).
   expandedSessions: { gap: spacing[4] },
+  // Même filet que celui de la composition (`SessionCompositionTree`) : 1, retrait de 8, couleur des séparateurs ; 4 au-dessus du nom.
+  sessionDivider: { height: 1, marginHorizontal: spacing[8], marginBottom: spacing[4], backgroundColor: colors.divider },
   expandedSession: { fontFamily: "Inter_600SemiBold", fontWeight: "600", fontSize: 14, color: colors.textPrimary },
   message: { ...type.body, color: colors.textSecondary, textAlign: "center", paddingVertical: spacing[24] },
   error: { ...type.supporting, color: colors.danger, marginTop: spacing[8], paddingHorizontal: layout.screenGutter },

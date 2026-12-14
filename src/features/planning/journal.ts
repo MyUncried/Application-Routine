@@ -297,7 +297,11 @@ export function routineTitle(routine: Routine, sessions: readonly SessionCatalog
  * ignorés, casse et accents comptés (« identique »).
  */
 export function isSameJournalName(sessionName: string, cardName: string): boolean {
-  return sessionName.trim() === cardName.trim();
+  // Recette du 14/12/2026 (Hermann, 14 h, constat c, signalé de nouveau : « le nom de la séance ne doit pas être rappelé sur la zone
+  // dépliée lorsqu'il est identique à celui affiché sur la carte ») : identique à l'œil — même forme Unicode (accents composés ou
+  // non), espaces consécutifs ou insécables réduits à un. [Comparaison des seuls espaces de bord — complétée.]
+  const visible = (value: string) => value.normalize("NFC").replace(/\s+/gu, " ").trim();
+  return visible(sessionName) === visible(cardName);
 }
 
 /** Recherche : nom de la routine, ou nom d'une de ses séances ou de leurs exercices (même règle que le Catalogue). */

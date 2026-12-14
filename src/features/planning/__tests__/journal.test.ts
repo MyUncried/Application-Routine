@@ -277,5 +277,7 @@ describe("isSameJournalName", () => {
     expect(isSameJournalName("Alpha", "Genou")).toBe(false);
     expect(isSameJournalName("Alpha", "Alpha + Bravo")).toBe(false);
     expect(isSameJournalName("alpha", "Alpha")).toBe(false);
+    // Constat c signalé de nouveau (14/12/2026, 14 h) : accents composés ou non, espaces consécutifs ou insécables.
+    expect(isSameJournalName("Re\u0301e\u0301ducation  genou", "R\u00e9\u00e9ducation\u00a0genou")).toBe(true);
   });
 });

@@ -250,6 +250,7 @@ export const planning: Widen<typeof frPlanning> = {
     end: "End",
     weekdays: "Days",
     repetitionNone: "None",
+    repetitionScheduled: "Scheduled",
     everyPrefixFeminine: "Every",
     everyPrefixMasculine: "Every",
     unitWheel: "Repeat unit",

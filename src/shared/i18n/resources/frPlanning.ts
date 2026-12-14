@@ -330,6 +330,8 @@ export const planning = {
     end: "Fin",
     weekdays: "Jours",
     repetitionNone: "Aucune",
+    // Recette du 14/12/2026 (constat b) : segmenté « Aucune | Programmée » de la Répétition.
+    repetitionScheduled: "Programmée",
     // D-697 : préfixe de la roulette, accordé automatiquement (« Toutes les » avec semaines) ; l'accord n'est jamais un choix.
     everyPrefixFeminine: "Toutes les",
     everyPrefixMasculine: "Tous les",

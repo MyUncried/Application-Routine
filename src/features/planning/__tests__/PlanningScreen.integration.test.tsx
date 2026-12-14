@@ -174,10 +174,18 @@ function columnOpacity(testID: string): number | null {
 /** D-697 : valeur bleue d'une ligne (texte affiché dans la ligne). */
 const rowText = (testID: string, text: string | RegExp) => within(screen.getByTestId(testID)).getByText(text);
 const expanded = (testID: string) => screen.getByTestId(testID, { includeHiddenElements: true }).props.accessibilityState?.expanded === true;
-/** D-697 : Répétition activée par la colonne gauche de la roulette (« Toutes les »), ligne repliée ensuite. */
+/**
+ * Recette du 14/12/2026 (constat b, 14 h) : segmenté natif « Aucune | Programmée » du tiroir Répétition (ligne dépliée au besoin).
+ * [Colonne gauche de la roulette (« Aucune » / « Toutes les ») — remplacé.]
+ */
+function chooseRepetition(value: "NONE" | "ON") {
+  if (!expanded("planning-repetition-row")) fireEvent.press(screen.getByTestId("planning-repetition-row"));
+  const picker = screen.getByTestId("planning-repetition-segmented").findAll((node) => typeof node.type === "string" && typeof node.props.onSelectionChange === "function")[0]!;
+  fireEvent(picker, "selectionChange", { nativeEvent: { selection: value } });
+}
+/** Répétition « Programmée », ligne repliée ensuite. */
 function enableRepetition() {
-  fireEvent.press(screen.getByTestId("planning-repetition-row"));
-  turnWheel("planning-repetition-kind-wheel", 1);
+  chooseRepetition("ON");
   fireEvent.press(screen.getByTestId("planning-repetition-row"));
 }
 // [D-697 : `chooseEndKind`, segmenté « Pendant | Jusqu'au » de la ligne Fin — remplacé par PLANIF-PENDANT-JUSQUAU (14/12/2026).]
@@ -264,15 +272,20 @@ describe("Planifier (CE-UI-12)", () => {
     expect(screen.queryByTestId("planning-weekdays-row")).toBeNull();
     fireEvent.press(screen.getByTestId("planning-repetition-row"));
     expect(expanded("planning-repetition-row")).toBe(true);
-    // « Aucune » : nombre et unité effacés (recette du 14/12/2026, constat b : en fondu, à leur place).
-    expect(wheelLabels("planning-repetition-kind-wheel")).toEqual(["Aucune", "Toutes les"]);
-    expect(columnOpacity("planning-every-wheel")).toBe(0);
-    expect(columnOpacity("planning-unit-wheel")).toBe(0);
-    expect(columnOpacity("planning-repetition-kind-wheel")).toBeNull();
-    turnWheel("planning-repetition-kind-wheel", 1);
+    // Recette du 14/12/2026 (constats a et b, 14 h) : segmenté natif « Aucune | Programmée » ; sous « Aucune », la roulette est hors
+    // du tiroir (ni touchers ni VoiceOver). [« Aucune » dans la colonne gauche de la roulette, nombre et unité effacés en fondu —
+    // remplacé.]
+    const segmented = screen.getByTestId("planning-repetition-segmented");
+    expect(JSON.stringify(segmented.findAll((node) => node.props.modifiers !== undefined).map((node) => node.props.modifiers))).toContain("segmented");
+    expect(wheelLabels("planning-repetition-segmented")).toEqual(["Aucune", "Programmée"]);
+    expect(screen.getByTestId("planning-repetition-wheel-zone", { includeHiddenElements: true }).props.accessibilityElementsHidden).toBe(true);
+    chooseRepetition("ON");
     expect(rowText("planning-repetition-row", "Toutes les semaines")).toBeTruthy();
-    expect(columnOpacity("planning-every-wheel")).toBe(1);
-    expect(columnOpacity("planning-unit-wheel")).toBe(1);
+    expect(screen.getByTestId("planning-repetition-wheel-zone").props.accessibilityElementsHidden).toBe(false);
+    // Roulette : le préfixe accordé seul à gauche, sans « Aucune ».
+    expect(wheelLabels("planning-repetition-kind-wheel")).toEqual(["Toutes les"]);
+    expect(columnOpacity("planning-every-wheel")).toBeNull();
+    expect(columnOpacity("planning-unit-wheel")).toBeNull();
     expect(screen.getByTestId("planning-every-wheel").props.selection).toBe(1);
     // Unités du modèle seulement (D-526 : pas de mois).
     expect(wheelLabels("planning-unit-wheel")).toEqual(["jour", "semaine"]);
@@ -297,7 +310,7 @@ describe("Planifier (CE-UI-12)", () => {
     expect(wheelLabels("planning-unit-wheel")).toEqual(["jours", "semaines"]);
     // Jours : l'accord suit l'unité (« Tous les »), la ligne Jours se replie en tiroir (constat c), la ligne Fin reste.
     turnWheel("planning-unit-wheel", 0);
-    expect(wheelLabels("planning-repetition-kind-wheel")).toEqual(["Aucune", "Tous les"]);
+    expect(wheelLabels("planning-repetition-kind-wheel")).toEqual(["Tous les"]);
     expect(rowText("planning-repetition-row", "Tous les 2 jours")).toBeTruthy();
     expect(screen.queryByTestId("planning-weekdays-row")).toBeNull();
     expect(screen.getByTestId("planning-weekdays-drawer", { includeHiddenElements: true }).props.accessibilityElementsHidden).toBe(true);
@@ -313,10 +326,10 @@ describe("Planifier (CE-UI-12)", () => {
     expect(screen.queryByText("Mois")).toBeNull();
     expect(synthesis()).toMatch(/ tous les jours, à 8h, jusqu’au 2 septembre 2030$/);
     // « Aucune » masque de nouveau Fin et Jours ; « Toutes les » / « Tous les » les rend.
-    turnWheel("planning-repetition-kind-wheel", 0);
+    chooseRepetition("NONE");
     expect(rowText("planning-repetition-row", "Aucune")).toBeTruthy();
     expect(screen.queryByTestId("planning-until-row")).toBeNull();
-    turnWheel("planning-repetition-kind-wheel", 1);
+    chooseRepetition("ON");
     turnWheel("planning-every-wheel", 3);
     await save();
     const [routine] = await planning.listRoutines();
@@ -915,7 +928,7 @@ describe("Planifier (CE-UI-12)", () => {
     const created = await sessions.createStructured(input("Gainage"));
     await renderPlanning({ sessionId: created.id, date: START });
     fireEvent.press(screen.getByTestId("planning-repetition-row"));
-    turnWheel("planning-repetition-kind-wheel", 1);
+    chooseRepetition("ON");
     turnWheel("planning-unit-wheel", 0);
     expect(rowText("planning-repetition-row", "Tous les jours")).toBeTruthy();
     // « Jusqu'au » gardé (2 septembre) ; « Pendant » recompté en jours : 5 août → 2 septembre, début compris.

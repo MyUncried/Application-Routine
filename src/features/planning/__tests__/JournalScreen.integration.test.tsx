@@ -416,6 +416,13 @@ describe("Journal des routines (D-535)", () => {
     // Parcours : chaque séance nommée.
     expect(text(`journal-item-${parcours.id}-session-0-name`)).toBe("Alpha");
     expect(text(`journal-item-${parcours.id}-session-1-name`)).toBe("Bravo");
+    // Recette du 14/12/2026 (constat d, 14 h) : filet entre deux séances au-dessus du nom, plus en tête de la composition.
+    const second = screen.getByTestId(`journal-item-${parcours.id}-session-1`);
+    const ids = second.findAll((node) => typeof node.type === "string" && typeof node.props.testID === "string").map((node) => node.props.testID as string);
+    expect(ids.indexOf(`journal-item-${parcours.id}-session-1-divider`)).toBeLessThan(ids.indexOf(`journal-item-${parcours.id}-session-1-name`));
+    expect(ids.indexOf(`journal-item-${parcours.id}-session-1-divider`)).toBeGreaterThanOrEqual(0);
+    expect(screen.queryByTestId(`journal-item-${parcours.id}-composition-1-divider`)).toBeNull();
+    expect(screen.queryByTestId(`journal-item-${parcours.id}-session-0-divider`)).toBeNull();
     // Recette du 14/12/2026 (marge du bas égale à celle du haut) : composition en tête (8 + 4 au-dessus) → 4 + 8 au-dessous ;
     // nom en tête (8 au-dessus) → 0 + 8 au-dessous.
     const contentStyle = (id: string) => StyleSheet.flatten(screen.getByTestId(`journal-item-${id}-expanded-content`).props.style);

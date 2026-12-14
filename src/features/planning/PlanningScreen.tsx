@@ -55,6 +55,7 @@ import { requestPlanningSheet } from "@/features/planning/planningSheetRelay";
 import { PlanningSelection } from "@/features/planning/PlanningSelection";
 import { formatPlanningSynthesis } from "@/features/planning/planningSummary";
 import { PlanningWheel, type WheelColumn } from "@/features/planning/PlanningWheelPopover";
+import { SEGMENT_ZONE, Segmented } from "@/features/programs/ProgramStructureCard";
 import { CALENDAR_HEIGHT, CALENDAR_ZONE_HEIGHT, PeriodDrawer, UNIT_WHEEL_WIDTH, usePeriodCalendarWidth, WHEEL_HEIGHT } from "@/features/programs/PeriodDrawer";
 import { DurationWheelPicker } from "@/features/sessions/DurationWheelPicker";
 import { NumberWheelPicker } from "@/features/sessions/NumberWheelPicker";
@@ -156,7 +157,9 @@ export function reminderWheelValues(current: number | null): number[] {
   if (current !== null && !presets.includes(current)) presets.push(current);
   return [0, ...presets.sort((a, b) => a - b)];
 }
-const REPETITION_KINDS = [0, 1];
+// Recette du 14/12/2026 (constat b, 14 h) : « retirer Aucune de la roulette » — colonne gauche réduite au préfixe accordé.
+// [`REPETITION_KINDS` = [0 (« Aucune »), 1 (préfixe)] — remplacé.]
+const REPETITION_PREFIX = [1];
 const REPETITION_UNITS = [0, 1];
 /** Largeurs des colonnes de la roulette Répétition (« Toutes les », nombre) et de la roulette du Rappel. */
 const PREFIX_WHEEL_WIDTH = 116;
@@ -220,7 +223,9 @@ export function slotDurationLabel(
 export function PlanningScreen({ params }: { readonly params: Params }) {
   const router = useRouter();
   const planning = usePlanningService();
-  const { state: catalogue, reload } = useSessionCatalogue();
+  // KO `d697-format` (14/12/2026, 14 h : page blanche à l'ouverture d'une routine) : le Catalogue déjà lu (Journal, Agenda…) est
+  // affiché d'emblée ; la relecture suit.
+  const { state: catalogue, reload } = useSessionCatalogue({ fromLastRead: true });
   // Nouvelle planification : brouillon immédiat ; modification et duplication : brouillon lu ci-dessous.
   const fresh = params.routineId === undefined && params.duplicateOf === undefined && params.addTo === undefined;
   const [initialEntries] = useState(() =>
@@ -952,13 +957,16 @@ export function PlanningScreen({ params }: { readonly params: Params }) {
    * fondu ») : le nombre et l'unité restent à leur place et s'effacent ou apparaissent en fondu (`hidden`). [Colonnes retirées de la
    * roulette avec « Aucune » — remplacé.]
    */
+  // Recette du 14/12/2026 (Hermann, 14 h) — constat b : « Mettre un contrôle segmenté Aucune - Programmée, retirer Aucune de la
+  // roulette » ; constat a : « lorsqu'on passe de Aucune à Toutes les, la transition se fait après un temps de latence de presque
+  // 1 seconde » (la roulette ne rend son choix qu'à l'arrêt ; le segmenté, au toucher). La roulette ne règle plus que le rythme.
   const repetitionColumns: WheelColumn[] = [
     {
-      values: REPETITION_KINDS,
-      selected: form.repetitionOn ? 1 : 0,
-      format: (value) => (value === 0 ? t.repetitionNone : everyPrefix(form.unit)),
+      values: REPETITION_PREFIX,
+      selected: 1,
+      format: () => everyPrefix(form.unit),
       width: PREFIX_WHEEL_WIDTH,
-      onChange: (value) => update({ repetitionOn: value === 1 }),
+      onChange: () => undefined,
       accessibilityLabel: t.repetition,
       testID: "planning-repetition-kind-wheel",
     },
@@ -969,7 +977,6 @@ export function PlanningScreen({ params }: { readonly params: Params }) {
       onChange: (every: number) => update({ every }),
       accessibilityLabel: `${form.every} ${unitLabel(form.unit, form.every)}`,
       testID: "planning-every-wheel",
-      hidden: !form.repetitionOn,
     },
     {
       values: REPETITION_UNITS,
@@ -979,7 +986,6 @@ export function PlanningScreen({ params }: { readonly params: Params }) {
       onChange: (value: number) => changeUnit(value === 1 ? "WEEK" : "DAY"),
       accessibilityLabel: t.unitWheel,
       testID: "planning-unit-wheel",
-      hidden: !form.repetitionOn,
     },
   ];
   /**
@@ -1201,8 +1207,35 @@ export function PlanningScreen({ params }: { readonly params: Params }) {
             {editing !== null ? null : (
               <View style={styles.section} testID="planning-repetition">
                 {row("REPETITION", t.repetition, repetitionLabel(form), "planning-repetition-row")}
-                <PeriodDrawer open={openRow === "REPETITION"} height={WHEEL_HEIGHT} separator={separator} testID="planning-repetition-drawer">
-                  <View style={styles.wheel}>
+                {/* Recette du 14/12/2026 (constats a et b, 14 h) : segmenté natif « Aucune | Programmée » en tête du tiroir ; la
+                    roulette (préfixe accordé, nombre, unité) suit seulement « Programmée », la hauteur du tiroir s'ajuste au même
+                    rythme que les fondus. [Roulette seule, « Aucune » dans sa colonne gauche — remplacé.] */}
+                <PeriodDrawer
+                  open={openRow === "REPETITION"}
+                  height={SEGMENT_ZONE + (form.repetitionOn ? WHEEL_HEIGHT : 0)}
+                  heightDurationMs={fadeMs}
+                  separator={separator}
+                  testID="planning-repetition-drawer"
+                >
+                  <View style={styles.segmentZone}>
+                    <Segmented
+                      options={[
+                        { value: "NONE", label: t.repetitionNone, available: true },
+                        { value: "ON", label: t.repetitionScheduled, available: true },
+                      ]}
+                      value={form.repetitionOn ? "ON" : "NONE"}
+                      onChange={(value) => update({ repetitionOn: value === "ON" })}
+                      testID="planning-repetition-segmented"
+                    />
+                  </View>
+                  {/* Roulette toujours montée (aucun délai d'apparition) : sous « Aucune », hors du tiroir, sans touchers ni VoiceOver. */}
+                  <View
+                    style={styles.wheel}
+                    pointerEvents={form.repetitionOn ? "auto" : "none"}
+                    accessibilityElementsHidden={!form.repetitionOn}
+                    importantForAccessibility={form.repetitionOn ? "auto" : "no-hide-descendants"}
+                    testID="planning-repetition-wheel-zone"
+                  >
                     <PlanningWheel height={WHEEL_HEIGHT} columns={repetitionColumns} fadeMs={fadeMs} android={null} />
                   </View>
                 </PeriodDrawer>
@@ -1622,6 +1655,7 @@ const styles = StyleSheet.create({
   programOptionSeparator: { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.border, marginHorizontal: spacing[12], paddingHorizontal: spacing[4] },
   programOptionLabel: { ...type.body, fontSize: 15, color: colors.textPrimary, flexShrink: 1 },
   // Constat k : calendrier et roulette de la Fin superposés en haut de la zone, en fondu enchaîné.
+  segmentZone: { height: SEGMENT_ZONE },
   separator: { height: 1, backgroundColor: colors.border, marginHorizontal: spacing[12] },
   calendar: { flex: 1, alignItems: "center" },
   wheel: { height: WHEEL_HEIGHT, alignItems: "center", justifyContent: "center" },
