@@ -203,3 +203,21 @@ Branche `programmes/lot-5-paliers-20261214` poussée et synchronisée avec `orig
 - ce complément documentaire.
 
 Aucune fusion : ni dans `main`, ni de branche de documentation.
+
+## Complément — recette du 14/12/2026 sur la feuille « Paliers »
+
+Hermann a fait huit retours sur la feuille « Paliers ». Tous sont traités :
+- **Alignement à droite** : la référence et les paliers sont toujours alignés à droite ; la colonne des libellés prend la place restante.
+- **Trois paliers visibles au plus** : on voit au plus 3 paliers et la référence. La largeur des colonnes est calculée sur ce nombre (largeur du tableau moins 128, divisée par 4). Au-delà, les paliers défilent.
+- **Référence** : la colonne de référence a un fond gris (`#EEF0F4`). Elle est hors du défilement, donc fixe.
+- **Lignes d'exercice** : la photo et le nom de l'exercice sont sur une ligne pleine largeur, au-dessus des colonnes.
+- **Photo** : le gabarit montre la première photo de l'exercice (premier média ; image d'affiche pour une vidéo), comme le plan du programme. Sans média, le gabarit reste vide. La page « Paramètres suivis » montre la même photo.
+- **Valeur modifiée** : elle est reportée sur tous les paliers suivants (`setLevelValue`), et les paliers précédents ne changent pas. Classe B : la règle est ajoutée à D-698 dans le patch du registre, préparé, vérifié et **non appliqué**.
+- **Ligne « Passer au palier suivant »** : elle est posée juste au-dessus de la ligne « Passage après », dans le tableau. Elle n'est plus une carte séparée en haut.
+
+Tests :
+- `RoutineLevelsSheet.test.tsx` : 10 tests, dont 3 nouveaux (report à droite ; référence hors du défilement et ligne de passage ; photo).
+- Programmes, planification, paliers au lancement : 612 réussis, 1 ignoré.
+- `tsc` et lint : aucune erreur.
+
+Reste à vérifier sur iPhone : les points 56, 58 et 60 du cahier sont en v2, et le point 66 est nouveau.

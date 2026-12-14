@@ -1,4 +1,5 @@
 import type { StructuredSession } from "@/domain/sessions/SessionRepository";
+import type { MediaView } from "@/domain/media/MediaAsset";
 import type { Activity } from "@/domain/sessions/Session";
 import type { StructureCircuit, StructureElement } from "@/domain/sessions/structure";
 
@@ -36,7 +37,18 @@ export type EligibleParameter = LevelParameterRef & {
   /** Exercice : mode (lecture de l'objectif) et unité de distance (mode Distance, Q5-4). */
   readonly mode?: "DURATION" | "REPETITIONS" | "DISTANCE";
   readonly distanceUnit?: string;
+  /** Exercice : premier média, pour la photo de la ligne de l'exercice dans la matrice (recette du 14/12/2026). */
+  readonly photo?: { readonly uri: string; readonly isVideo: boolean; readonly view: MediaView | null } | null;
 };
+
+/** Premier média d'un exercice (même règle que `firstMediaPreviewSource` : sans `kind`, le type MIME décide). */
+function firstPhoto(activity: Activity): EligibleParameter["photo"] {
+  const first = activity.media?.[0];
+  if (first === undefined) return null;
+  const { kind, mimeType, uri } = first.asset;
+  const isVideo = kind != null ? kind === "VIDEO" : typeof mimeType === "string" && mimeType.toLowerCase().startsWith("video/");
+  return { uri, isVideo, view: first.asset.view ?? null };
+}
 
 export type LevelAssignment = LevelParameterRef & { readonly value: unknown };
 
@@ -56,6 +68,7 @@ function activityParameters(activity: Activity): EligibleParameter[] {
     elementKind: "EXERCISE" as const,
     elementName: activity.name,
     mode: parameters.mode,
+    photo: firstPhoto(activity),
     ...(parameters.distance !== undefined ? { distanceUnit: parameters.distance.unit } : {}),
   };
   const result: EligibleParameter[] = [];

@@ -26,7 +26,7 @@ Questions posées par écrit, réponses choisies par Hermann :
 | 5B | Contexte de lancement, application du palier, `prepare` / `start`, palier figé, incompatibilités | livrée |
 | 5C | Matrice (PROG 14), paramètres suivis (PROG 14b) | à faire |
 | 5D | Ligne « Paliers », carte de routine, Journal (passage manuel), Agenda | livrée |
-| 5E | Rapport, synchronisation, vérifications iPhone | à faire |
+| 5E | Rapport, synchronisation, vérifications iPhone | livrée |
 
 ## Choix techniques et interprétations (étape 5A)
 
@@ -82,6 +82,7 @@ Les réponses Q5-4 à Q5-7 sont rédigées comme **D-698** dans `_bmad-output/pr
 
 | Livraison | Classe | Règle | Documents |
 |---|---|---|---|
+| Recette du 14/12/2026 — feuille « Paliers » | B (demande explicite de Hermann) | Hermann, 14/12/2026 : « les paliers et la références sont alignés à droite quelque soit le nombre de paliers » ; « les lignes du nom des exercices ne sont pas bornées par les colonnes de palier » ; « 3 paliers + la référence présentés simultanément au maximum, au delà le tableau déroule, élargir de les colonnes de chaque palier en considérant ce nombre » ; « la colonne de référence en gris » ; « la photo n'apparaît pas sur le gabarit photo » ; « la colonne de référence est figée lors du défilement » ; « lorsqu'on change une valeur, toutes les valeurs à sa droite changent » ; « la ligne du passage au palier suivant doit être posée juste au dessus de la ligne de ses valeurs » | Spec du lot (cette ligne). Propagation à droite : règle fonctionnelle, ajoutée à D-698 (patch du registre préparé, vérifié, non appliqué). Le reste relève du rendu (Figma PROG 14 non modifié : lecture seule). |
 | 5D — points d'entrée (planification, carte de routine, Journal, Agenda) | A (C pour C59, C60, C62) | Plan détaillé § 4 ; recette du 13/12/2026 (carte de routine) | Aucun ; textes ajoutés (fr, en). |
 | 5C — matrice et paramètres suivis | A (C pour C51, C54, C55) | CE-PROG-04 ; Figma PROG 14, 14b ; réconciliation § 2.2, § 2.4 ; Q5-5, Q5-6 | Aucun ; textes « Paliers » (fr, en) ajoutés. Feuille sans point d'entrée avant 5D. |
 | 5B — palier appliqué au lancement | A | Réconciliation § 2.3, § 2.6 ; D-666 ; D-536 ; Q5-2 A ; Q5-4 (Hermann, 14/12/2026) ; A-P3 (rendu C35) | Aucun ; textes « Palier incomplet » / « Lancer sans ce paramètre » ajoutés (fr, en). Comportement visible : seulement pour une routine qui a des paliers (aucune ne peut encore en recevoir avant 5C). |

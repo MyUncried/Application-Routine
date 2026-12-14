@@ -1,6 +1,6 @@
-import { act, fireEvent, render, screen } from "@testing-library/react-native";
+import { act, fireEvent, render, screen, within } from "@testing-library/react-native";
 import { afterEach, describe, expect, it, jest } from "@jest/globals";
-import { ActionSheetIOS, Alert } from "react-native";
+import { ActionSheetIOS, Alert, StyleSheet } from "react-native";
 
 import type { EligibleParameter } from "@/domain/planning/levelApplication";
 import type { RoutineLevel } from "@/domain/planning/routineLevels";
@@ -62,11 +62,11 @@ function editor(): RoutineLevelEditor {
 let ids = 0;
 const newId = () => `new-${(ids += 1)}`;
 
-async function renderSheet() {
+async function renderSheet(load: () => RoutineLevelEditor = editor) {
   ids = 0;
   const saveMatrix = jest.fn(async (_routineId: string, _input: LevelMatrixInput, _now: string) => undefined);
   const onClose = jest.fn();
-  const service = { editor: jest.fn(async () => editor()), saveMatrix } as unknown as RoutineLevelService;
+  const service = { editor: jest.fn(async () => load()), saveMatrix } as unknown as RoutineLevelService;
   render(
     <TestSafeAreaProvider>
       <RoutineLevelsSheet service={service} routineId={ROUTINE} today="2030-10-10" now={() => "2030-10-10T09:00:00.000Z"} newId={newId} onClose={onClose} />
@@ -118,6 +118,14 @@ describe("brouillon de la matrice", () => {
     expect(deleteLevel(draft(), "L3").levels.map((l) => l.id)).toEqual(["L1", "L2"]);
     expect(setLevelValue(draft(), "L1", "p1", target(99)).values.get("L1")?.get("p1")).toEqual(target(10));
     expect(setLevelValue(draft(), "L2", "p1", target(13)).values.get("L2")?.get("p1")).toEqual(target(13));
+  });
+
+  it("recette du 14/12 : changer une valeur change toutes les valeurs à sa droite, jamais à sa gauche", () => {
+    const next = setLevelValue(draft(), "L2", "p1", target(15));
+    expect(next.values.get("L1")?.get("p1")).toEqual(target(10));
+    expect(next.values.get("L2")?.get("p1")).toEqual(target(15));
+    expect(next.values.get("L3")?.get("p1")).toEqual(target(15));
+    expect(setLevelValue(next, "L3", "p1", target(16)).values.get("L2")?.get("p1")).toEqual(target(15));
   });
 
   it("paramètre ajouté : « — » aux paliers passés, référence à l'actif et aux suivants (Q5-5) ; paramètre retiré : quitte tous les paliers", () => {
@@ -200,5 +208,33 @@ describe("feuille des paliers (PROG 14)", () => {
     expect(input.levels.map((l) => l.id)).toEqual(["L1", "L2", "L3"]);
     expect(input.nature).toBe("SESSIONS");
     expect(onClose).toHaveBeenCalled();
+  });
+});
+
+describe("feuille des paliers — recette du 14/12", () => {
+  it("référence figée hors du défilement, paliers dans le défilement ; ligne « Passer au palier suivant » juste avant « Passage après »", async () => {
+    await renderSheet();
+    const columns = screen.getByTestId("routine-levels-columns");
+    expect(screen.getByTestId("levels-column-ref")).toBeTruthy();
+    expect(() => within(columns).getByTestId("levels-column-ref")).toThrow();
+    expect(within(columns).getByTestId("levels-column-1")).toBeTruthy();
+    expect(within(columns).getByTestId("levels-column-3")).toBeTruthy();
+    const row = screen.getByTestId("routine-levels-nature-row");
+    expect(within(row).getByTestId("routine-levels-nature")).toBeTruthy();
+    // Posée en bas : en-tête (32) + exercice (42) + une ligne de paramètre (34).
+    expect(StyleSheet.flatten(row.props.style).top).toBe(108);
+  });
+
+  it("photo de l'exercice dans le gabarit ; gabarit vide sans média", async () => {
+    await renderSheet();
+    expect(screen.getByTestId("levels-photo-s-1|squat-empty")).toBeTruthy();
+    screen.unmount();
+    const withPhoto = (): RoutineLevelEditor => {
+      const base = editor();
+      const photo = { uri: "media/squat.jpg", isVideo: false, view: null };
+      return { ...base, sessions: base.sessions.map((session) => ({ ...session, parameters: session.parameters.map((parameter) => ({ ...parameter, photo })) })) };
+    };
+    await renderSheet(withPhoto);
+    expect(screen.queryByTestId("levels-photo-s-1|squat-empty")).toBeNull();
   });
 });

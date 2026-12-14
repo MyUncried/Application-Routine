@@ -1,8 +1,8 @@
 diff --git "a/docs/Specifications-fonctionnelles/07 \342\200\223 Registre des d\303\251cisions de conception.md" "b/docs/Specifications-fonctionnelles/07 \342\200\223 Registre des d\303\251cisions de conception.md"
-index b1e904e93..f793fb20b 100644
+index b1e904e93..28d3c44fe 100644
 --- "a/docs/Specifications-fonctionnelles/07 \342\200\223 Registre des d\303\251cisions de conception.md"	
 +++ "b/docs/Specifications-fonctionnelles/07 \342\200\223 Registre des d\303\251cisions de conception.md"	
-@@ -3914,3 +3914,13 @@ Demande de Hermann du 13/12/2026 : « peut-on réutiliser la modale de définiti
+@@ -3914,3 +3914,14 @@ Demande de Hermann du 13/12/2026 : « peut-on réutiliser la modale de définiti
  
  Classe B.
  
@@ -14,5 +14,6 @@ index b1e904e93..f793fb20b 100644
 +- **Q5-5 — Paramètre suivi ajouté en cours de programme** : Oui. Les paliers déjà franchis restent sans valeur (« — ») ; le palier actif et les paliers suivants reçoivent la valeur de référence.
 +- **Q5-6 — Changement de la règle de passage** (manuel, après une durée, après N séances, transition de phase) : elle s'applique le jour même, dès l'enregistrement ; aucun passage n'est daté avant ce jour. Les passages dus selon l'ancienne règle sont enregistrés avant le changement (D-671, A-P2).
 +- **Q5-7 — Routine déjà commencée et sans paliers** : une routine rattachée à un programme peut en recevoir ; le premier palier est actif dès l'enregistrement (ou au début de la routine s'il est postérieur).
++- **Matrice — valeur modifiée** (recette du 14/12/2026) : « lorsqu’on change une valeur, toutes les valeurs à sa droite changent » : la valeur choisie pour un palier est reportée sur tous les paliers suivants ; les paliers précédents ne changent pas.
 +
 +Classe B. Mis en œuvre par le lot 5 des programmes (branche `programmes/lot-5-paliers-20261214`, spec `_bmad-output/programmes-lot-5/spec-programmes-lot-5.md`).

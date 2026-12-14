@@ -6,6 +6,7 @@ import type { EligibleParameter } from "@/domain/planning/levelApplication";
 import type { LocalDate } from "@/domain/planning/Routine";
 import type { TrackedParameter } from "@/domain/planning/RoutineLevelRepository";
 import { LevelMatrixError, type LevelNature, type RoutineLevel } from "@/domain/planning/routineLevels";
+import { MediaPreview, useMediaUriResolver } from "@/features/activities/MediaPreview";
 import { fillTemplate } from "@/features/activities/movementChoicePresentation";
 import { PlanningWheelPopover, type PopoverAnchor, type WheelColumn } from "@/features/planning/PlanningWheelPopover";
 import { strings } from "@/shared/i18n";
@@ -59,8 +60,16 @@ import type { RoutineLevelEditor, RoutineLevelService } from "./RoutineLevelServ
  * [Section « Planification » de la maquette (répétition, grille) : lot 6 — absente.]
  */
 const t = strings.programs.levels;
+/**
+ * Recette du 14/12/2026 (Hermann) : référence et paliers alignés à droite quel que soit leur nombre ; « 3 paliers + la
+ * référence présentés simultanément au maximum, au delà le tableau déroule » (colonnes élargies en conséquence) ;
+ * référence en gris et figée pendant le défilement ; lignes des exercices sur toute la largeur, non bornées par les
+ * colonnes ; ligne « Passer au palier suivant » juste au-dessus de la ligne « Passage après ».
+ */
 const LABEL_WIDTH = 128;
-const COLUMN_WIDTH = 46;
+const VISIBLE_LEVELS = 3;
+const MIN_COLUMN_WIDTH = 46;
+const REF_BACKGROUND = "#EEF0F4";
 const ROW_HEIGHT = 34;
 const GROUP_HEIGHT = 42;
 const HEADER_HEIGHT = 32;
@@ -73,7 +82,27 @@ const SECONDARY = "#595E66";
 const PHOTO = "#EEF0F6";
 
 type ParameterRow = { readonly kind: "PARAMETER"; readonly key: string; readonly parameter: TrackedParameter; readonly eligible: EligibleParameter | undefined };
-type MatrixRow = { readonly kind: "GROUP"; readonly key: string; readonly name: string } | ParameterRow;
+type MatrixRow = { readonly kind: "GROUP"; readonly key: string; readonly name: string; readonly photo: EligibleParameter["photo"] } | ParameterRow;
+
+/** Photo de l'exercice dans le gabarit (premier média, comme le plan du programme) ; gabarit vide sans média. */
+function ElementPhoto({ photo, testID }: { readonly photo: EligibleParameter["photo"]; readonly testID: string }) {
+  const resolveUri = useMediaUriResolver();
+  const box = { width: 32, height: 32 };
+  if (photo == null) return <View style={styles.photo} testID={`${testID}-empty`} />;
+  return (
+    <View style={styles.photo}>
+      <MediaPreview
+        uri={resolveUri(photo.uri)}
+        isVideo={photo.isVideo}
+        imageStyle={box}
+        fallbackStyle={styles.photo}
+        crop={{ box, view: photo.view }}
+        imageTestID={testID}
+        fallbackTestID={`${testID}-fallback`}
+      />
+    </View>
+  );
+}
 
 function elementName(parameter: Pick<EligibleParameter, "elementKind" | "elementName">): string {
   return parameter.elementName ?? (parameter.elementKind === "CYCLE" ? t.cycle : t.circuit);
@@ -97,7 +126,7 @@ export function matrixRows(editor: RoutineLevelEditor, parameters: readonly Trac
     const groupKey = `${parameter.sessionId}|${parameter.elementId}`;
     if (groupKey !== group) {
       group = groupKey;
-      rows.push({ kind: "GROUP", key: groupKey, name: eligible === undefined ? t.none_value : elementName(eligible) });
+      rows.push({ kind: "GROUP", key: groupKey, name: eligible === undefined ? t.none_value : elementName(eligible), photo: eligible?.photo ?? null });
     }
     rows.push({ kind: "PARAMETER", key: parameter.id, parameter, eligible });
   }
@@ -156,6 +185,7 @@ export function RoutineLevelsSheet({
   const [page, setPage] = useState<"MATRIX" | "TRACKED">("MATRIX");
   const [saving, setSaving] = useState(false);
   const [wheel, setWheel] = useState<WheelTarget | null>(null);
+  const [matrixWidth, setMatrixWidth] = useState(0);
   const cells = useRef(new Map<string, View | null>());
 
   useEffect(() => {
@@ -217,6 +247,15 @@ export function RoutineLevelsSheet({
   const rows = matrixRows(editor, draft.parameters);
   const columns: readonly (RoutineLevel | "REF")[] = ["REF", ...draft.levels];
   const lastId = draft.levels[draft.levels.length - 1]?.id ?? null;
+  const columnWidth = matrixWidth === 0 ? 60 : Math.max(MIN_COLUMN_WIDTH, Math.floor((matrixWidth - LABEL_WIDTH) / (VISIBLE_LEVELS + 1)));
+  const scrollWidth = Math.min(draft.levels.length, VISIBLE_LEVELS) * columnWidth;
+  // Lignes pleine largeur posées par-dessus les colonnes : exercices, puis « Passer au palier suivant ».
+  const rowTops: number[] = [];
+  let natureTop = HEADER_HEIGHT;
+  for (const row of rows) {
+    rowTops.push(natureTop);
+    natureTop += row.kind === "GROUP" ? GROUP_HEIGHT : ROW_HEIGHT;
+  }
 
   const chooseNature = () =>
     showActions(
@@ -262,9 +301,9 @@ export function RoutineLevelsSheet({
     const passUnit = isRef ? null : passUnitOf(draft.nature, column);
     const passEditable = !isRef && !past && passUnit !== null && column.id !== lastId;
     return (
-      <View key={isRef ? "ref" : column.id} style={[styles.column, active ? styles.columnActive : null]} testID={isRef ? "levels-column-ref" : `levels-column-${column.position}`}>
+      <View key={isRef ? "ref" : column.id} style={[{ width: columnWidth }, isRef ? styles.columnReference : null, active ? styles.columnActive : null]} testID={isRef ? "levels-column-ref" : `levels-column-${column.position}`}>
         <Pressable
-          style={styles.columnHeader}
+          style={[styles.columnHeader, isRef ? styles.columnReference : null]}
           disabled={isRef}
           onPress={isRef ? undefined : () => levelActions(column)}
           accessibilityRole={isRef ? undefined : "button"}
@@ -274,7 +313,7 @@ export function RoutineLevelsSheet({
           {active ? <Text style={styles.headerActiveTag}>{t.active}</Text> : null}
         </Pressable>
         {rows.map((row) => {
-          if (row.kind === "GROUP") return <View key={row.key} style={styles.groupCell} />;
+          if (row.kind === "GROUP") return <View key={row.key} style={styles.groupSpacer} />;
           const eligible = row.eligible;
           const value = cellValue(row, column);
           const trend = isRef || eligible === undefined ? null : levelTrend(eligible, cellValue(row, columns[index - 1]!), value);
@@ -303,6 +342,7 @@ export function RoutineLevelsSheet({
             </Pressable>
           );
         })}
+        <View style={styles.natureSpacer} />
         <Pressable
           ref={(view) => {
             cells.current.set(passKey, view as View | null);
@@ -409,47 +449,66 @@ export function RoutineLevelsSheet({
         }
         renderScroll={(topHeight) => (
           <ScrollView contentContainerStyle={[styles.content, { paddingTop: topHeight + spacing[8], paddingBottom: insets.bottom + spacing[24] }]} testID="routine-levels-scroll">
-            <View style={[styles.card, styles.passCard]}>
-              <Text style={styles.cardText}>{t.passNext}</Text>
-              <Pressable
-                style={styles.chip}
-                onPress={chooseNature}
-                accessibilityRole="button"
-                accessibilityLabel={`${t.passNext}, ${t.natures[draft.nature]}`}
-                testID="routine-levels-nature"
-              >
-                <Text style={styles.chipText}>{t.natures[draft.nature]}</Text>
-                <KodjoIcon name="control-chevron-down" size={12} tintColor={colors.primary} />
-              </Pressable>
-            </View>
-            <View style={[styles.card, styles.matrix]} testID="routine-levels-matrix">
-              <View style={styles.labels}>
-                <Pressable style={styles.labelHeader} onPress={() => setPage("TRACKED")} accessibilityRole="button" testID="routine-levels-add-parameter">
-                  <Text style={styles.addParameter}>{t.addParameter}</Text>
-                </Pressable>
-                {rows.map((row) =>
-                  row.kind === "GROUP" ? (
-                    <View key={row.key} style={styles.groupLabel}>
-                      <View style={styles.photo} />
-                      <Text style={styles.groupName} numberOfLines={1}>
-                        {row.name}
-                      </Text>
-                    </View>
-                  ) : (
-                    <View key={row.key} style={styles.labelCell}>
-                      <Text style={styles.label} numberOfLines={1}>
-                        {row.eligible === undefined ? t.none_value : parameterLabel(row.eligible)}
-                      </Text>
-                    </View>
-                  ),
-                )}
-                <View style={[styles.labelCell, styles.passCell]}>
-                  <Text style={styles.passLabel}>{t.passAfter}</Text>
+            <View
+              style={[styles.card, styles.matrix]}
+              onLayout={(event) => setMatrixWidth(event.nativeEvent.layout.width)}
+              testID="routine-levels-matrix"
+            >
+              <View style={styles.matrixColumns}>
+                <View style={styles.labels}>
+                  <Pressable style={styles.labelHeader} onPress={() => setPage("TRACKED")} accessibilityRole="button" testID="routine-levels-add-parameter">
+                    <Text style={styles.addParameter}>{t.addParameter}</Text>
+                  </Pressable>
+                  {rows.map((row) =>
+                    row.kind === "GROUP" ? (
+                      <View key={row.key} style={styles.groupSpacer} />
+                    ) : (
+                      <View key={row.key} style={styles.labelCell}>
+                        <Text style={styles.label} numberOfLines={1}>
+                          {row.eligible === undefined ? t.none_value : parameterLabel(row.eligible)}
+                        </Text>
+                      </View>
+                    ),
+                  )}
+                  <View style={styles.natureSpacer} />
+                  <View style={[styles.labelCell, styles.passCell]}>
+                    <Text style={styles.passLabel}>{t.passAfter}</Text>
+                  </View>
                 </View>
+                {matrixColumn("REF", 0)}
+                <ScrollView
+                  horizontal
+                  style={{ width: scrollWidth, flexGrow: 0 }}
+                  showsHorizontalScrollIndicator={false}
+                  bounces={draft.levels.length > VISIBLE_LEVELS}
+                  testID="routine-levels-columns"
+                >
+                  <View style={styles.columns}>{draft.levels.map((level, index) => matrixColumn(level, index + 1))}</View>
+                </ScrollView>
               </View>
-              <ScrollView horizontal showsHorizontalScrollIndicator={false} bounces={draft.levels.length > 4} testID="routine-levels-columns">
-                <View style={styles.columns}>{columns.map(matrixColumn)}</View>
-              </ScrollView>
+              {rows.map((row, index) =>
+                row.kind === "GROUP" ? (
+                  <View key={`group-${row.key}`} style={[styles.groupRow, { top: rowTops[index] }]} pointerEvents="none" testID={`levels-group-${row.key}`}>
+                    <ElementPhoto photo={row.photo} testID={`levels-photo-${row.key}`} />
+                    <Text style={styles.groupName} numberOfLines={1}>
+                      {row.name}
+                    </Text>
+                  </View>
+                ) : null,
+              )}
+              <View style={[styles.natureRow, { top: natureTop }]} pointerEvents="box-none" testID="routine-levels-nature-row">
+                <Text style={styles.cardText}>{t.passNext}</Text>
+                <Pressable
+                  style={styles.chip}
+                  onPress={chooseNature}
+                  accessibilityRole="button"
+                  accessibilityLabel={`${t.passNext}, ${t.natures[draft.nature]}`}
+                  testID="routine-levels-nature"
+                >
+                  <Text style={styles.chipText}>{t.natures[draft.nature]}</Text>
+                  <KodjoIcon name="control-chevron-down" size={12} tintColor={colors.primary} />
+                </Pressable>
+              </View>
             </View>
             {rows.length === 0 ? <Text style={styles.empty}>{t.empty}</Text> : null}
             <Text style={styles.legend}>{t.legend}</Text>
@@ -545,7 +604,7 @@ function TrackedParametersPage({
                         accessibilityState={{ expanded }}
                         testID={`tracked-element-${element.key}`}
                       >
-                        <View style={styles.photo} />
+                        <ElementPhoto photo={element.parameters[0]?.photo ?? null} testID={`tracked-photo-${element.key}`} />
                         <View style={styles.elementText}>
                           <Text style={styles.elementName} numberOfLines={1}>
                             {element.name}
@@ -595,29 +654,31 @@ const styles = StyleSheet.create({
   subtitle: { fontFamily: "Inter", fontWeight: "500", fontSize: 14, color: "#666C7E" },
   content: { paddingHorizontal: spacing[16], gap: spacing[12] },
   card: { backgroundColor: "white", borderRadius: 12, overflow: "hidden" },
-  passCard: { height: PASS_HEIGHT, flexDirection: "row", alignItems: "center", justifyContent: "space-between", paddingLeft: 12, paddingRight: 6 },
   cardText: { fontFamily: "Inter", fontSize: 15, color: colors.textPrimary },
   chip: { flexDirection: "row", alignItems: "center", gap: 6, backgroundColor: ACTIVE_BACKGROUND, borderRadius: 8, paddingLeft: 10, paddingRight: 8, paddingVertical: 4 },
   chipText: { fontFamily: "Inter", fontWeight: "600", fontSize: 13, color: colors.primary },
-  matrix: { flexDirection: "row" },
-  labels: { width: LABEL_WIDTH },
+  matrix: {},
+  matrixColumns: { flexDirection: "row" },
+  labels: { flex: 1, minWidth: LABEL_WIDTH },
+  groupSpacer: { height: GROUP_HEIGHT },
+  groupRow: { position: "absolute", left: 0, right: 0, height: GROUP_HEIGHT, flexDirection: "row", alignItems: "center", gap: 8, paddingHorizontal: 12, backgroundColor: "white", borderTopWidth: 1, borderTopColor: RULE },
+  natureSpacer: { height: PASS_HEIGHT },
+  natureRow: { position: "absolute", left: 0, right: 0, height: PASS_HEIGHT, flexDirection: "row", alignItems: "center", justifyContent: "space-between", paddingLeft: 12, paddingRight: 6, backgroundColor: "white", borderTopWidth: 1, borderTopColor: RULE },
   labelHeader: { height: HEADER_HEIGHT, backgroundColor: HEADER_BAND, justifyContent: "center", paddingLeft: 12, borderBottomWidth: 1, borderBottomColor: RULE },
   addParameter: { fontFamily: "Inter", fontWeight: "500", fontSize: 11, color: colors.primary },
-  groupLabel: { height: GROUP_HEIGHT, flexDirection: "row", alignItems: "center", gap: 8, paddingLeft: 12, borderTopWidth: 1, borderTopColor: RULE },
-  photo: { width: 32, height: 32, borderRadius: 8, backgroundColor: PHOTO },
+  photo: { width: 32, height: 32, borderRadius: 8, overflow: "hidden", backgroundColor: PHOTO },
   groupName: { flex: 1, fontFamily: "Inter", fontWeight: "600", fontSize: 13, color: colors.textPrimary },
   labelCell: { height: ROW_HEIGHT, justifyContent: "center", paddingLeft: 12, borderTopWidth: 1, borderTopColor: RULE },
   label: { fontFamily: "Inter", fontSize: 13, color: colors.textPrimary },
   passCell: { height: PASS_HEIGHT },
   passLabel: { fontFamily: "Inter", fontWeight: "600", fontSize: 13, color: colors.textPrimary },
   columns: { flexDirection: "row" },
-  column: { width: COLUMN_WIDTH },
+  columnReference: { backgroundColor: REF_BACKGROUND },
   columnActive: { backgroundColor: ACTIVE_BACKGROUND },
   columnHeader: { height: HEADER_HEIGHT, alignItems: "center", justifyContent: "center", backgroundColor: HEADER_BAND, borderBottomWidth: 1, borderBottomColor: RULE },
   headerText: { fontFamily: "Inter", fontSize: 11, color: "#4A4A52" },
   headerActive: { fontWeight: "600", color: colors.primary },
   headerActiveTag: { fontFamily: "Inter", fontWeight: "500", fontSize: 9, color: colors.primary },
-  groupCell: { height: GROUP_HEIGHT, borderTopWidth: 1, borderTopColor: RULE },
   valueCell: { height: ROW_HEIGHT, alignItems: "center", justifyContent: "center", borderTopWidth: 1, borderTopColor: RULE },
   value: { fontFamily: "Inter", fontSize: 12, textAlign: "center" },
   valueReference: { color: colors.textPrimary },

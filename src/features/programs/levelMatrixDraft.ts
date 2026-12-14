@@ -71,11 +71,17 @@ export function deleteLevel(draft: LevelMatrixDraft, levelId: string): LevelMatr
   return { ...draft, levels: matrix.levels, values: matrix.values };
 }
 
-/** Modifie une valeur ; sans effet sur un palier passé (lecture seule). */
+/** Modifie une valeur, et celle des paliers suivants ; sans effet sur un palier passé (lecture seule). */
 export function setLevelValue(draft: LevelMatrixDraft, levelId: string, parameterId: string, value: unknown): LevelMatrixDraft {
   if (draft.pastIds.has(levelId)) return draft;
+  const position = draft.levels.find((level) => level.id === levelId)?.position;
+  if (position === undefined) return draft;
+  // Recette du 14/12/2026 (Hermann) : « lorsqu'on change une valeur, toutes les valeurs à sa droite changent ».
   const values = new Map(draft.values);
-  values.set(levelId, new Map(values.get(levelId) ?? new Map()).set(parameterId, value));
+  for (const level of draft.levels) {
+    if (level.position < position || draft.pastIds.has(level.id)) continue;
+    values.set(level.id, new Map(values.get(level.id) ?? new Map()).set(parameterId, value));
+  }
   return { ...draft, values };
 }
 
