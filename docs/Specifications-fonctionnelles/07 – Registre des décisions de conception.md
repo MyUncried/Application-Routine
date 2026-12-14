@@ -3947,3 +3947,14 @@ Demande de Hermann du 14/12/2026 : « Je trouve le terme "à la transition de ph
 
 Classe B (libellés).
 
+### D-700 — Valeur minimale de passage d'un palier
+
+Demande de Hermann du 14/12/2026 : « L'option "Après N séances" ne peut pas accepter de valeur nulle par palier, il faut une valeur au minimum, sinon ça n'a pas de sens ».
+
+- **Après N séances** : au moins 1 séance par palier.
+- **Après une durée** : au moins 1 jour, ou 1 semaine selon l'unité (même raison : un palier de durée nulle serait sauté).
+- La roulette de la ligne « Passage après » commence à 1 ; zéro n'est jamais proposé. Une valeur existante à 0 est ramenée à 1.
+- Le dernier palier n'a pas de valeur de passage (D-668), inchangé.
+
+Classe B.
+
