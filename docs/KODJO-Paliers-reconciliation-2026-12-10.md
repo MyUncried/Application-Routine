@@ -91,7 +91,7 @@ Ce journal sert au comptage « depuis l'activation ». Les confirmations (suppri
   - **Manuel** : aucune valeur ;
   - **Après une durée** : en jours ou en semaines (D-669 A09), comptée depuis l'activation du palier ;
   - **Après N séances** : créneaux complétés à ce palier ; les créneaux partiels, arrêtés, manqués et supprimés ne comptent pas (D-669 A09) ;
-  - **À la transition de phase** : un palier par transition réelle, sans valeur (D-668). Disponible pour toute routine rattachée à un programme avec phases. Devient Manuel si les phases sont supprimées ou si la routine est détachée (D-635, D-669 A10).
+  - **À la transition de phase** : un palier par transition réelle, sans valeur (D-668). [Libellé affiché remplacé le 14/12/2026 par D-699 : « Au début de chaque phase » ; un passage s'affiche « Au début de <phase> ».] Disponible pour toute routine rattachée à un programme avec phases. Devient Manuel si les phases sont supprimées ou si la routine est détachée (D-635, D-669 A10).
 - **Valeur par palier.** La ligne « Passage après » de la matrice porte la valeur de chaque palier, copiée à la création d'un palier. Elle est absente pour Manuel et À la transition de phase.
 - **Repos.** Un palier en durée s'écoule pendant un repos intégré et il est suspendu pendant un repos inséré. Un passage qui échoit pendant un repos s'applique au premier jour actif suivant (D-669 A04).
 - **Confirmation.** « Me demander de confirmer » est supprimé (D-633) : le passage automatique s'applique sans confirmation. Un palier est « franchi », jamais « validé ».

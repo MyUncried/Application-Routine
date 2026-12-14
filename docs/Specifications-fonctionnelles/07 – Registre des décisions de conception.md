@@ -3646,6 +3646,8 @@ Classe B, cible de conception. Pas de modification du code ni de Figma.
 
 ### D-668 — Passage « À la transition de phase » et dernier palier
 
+[Libellés affichés remplacés le 14/12/2026 par D-699 : « Au début de chaque phase » pour la nature, « Au début de <phase> » pour un passage.]
+
 Numérotation : D-636 à D-667 sont déjà employés sur d'autres branches non fusionnées (composition, Distance, PR #464) ; cette décision prend le premier numéro libre.
 
 Décisions de Hermann du 10/12/2026 : « Donc changer de palier au bout de N transitions... pourquoi complexifier. On dit non, et si on veut sauter une transition il faut un palier sans changement » (recommandation acceptée : plus simple) ; dernier palier : « Oui » à la proposition « une fois le dernier palier atteint, la routine y reste jusqu'à sa fin ».
@@ -3933,4 +3935,15 @@ Demande de Hermann du 14/12/2026 : « Quand on planifie une séance et qu'on l'a
 - Figma : « P-Planifier une séance — Format en lignes, Début à une échéance » (14821:26824) ; « PROG 13f Créer un programme — Structure, dernier repos à une échéance » (14821:26963).
 
 Classe B.
+
+### D-699 — Libellé du passage de palier par phase : « Au début de… »
+
+Demande de Hermann du 14/12/2026 : « Je trouve le terme "à la transition de phase" associé au nom de la phase pas clair, on peut comprendre "En transition vers" ou "En transition de", en fait dire "en début de phase" et le nom de phase serait plus clair ».
+
+- **Nature de passage** (sélecteur de l'écran des paliers) : « Au début de chaque phase » remplace « À la transition de phase ».
+- **Passage d'un palier associé à une phase** : « Au début de Renforcement » (nom de la phase qui commence) remplace « À la transition de phase » suivi du nom.
+- Même vocabulaire que les échéances (D-698 : « Début de <phase> »).
+- La règle est inchangée (D-668) : le palier change quand une nouvelle phase commence. Le terme « transition de phase » reste le nom du concept dans la documentation ; seuls les libellés affichés changent.
+
+Classe B (libellés).
 

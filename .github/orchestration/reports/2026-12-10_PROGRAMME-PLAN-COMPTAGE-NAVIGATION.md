@@ -158,3 +158,4 @@ Communiqués dans le compte rendu de livraison.
 - 13/12/2026 : D-697, planification au format en lignes (Figma 14734:26662, dépliages 14737:26984/27095/27245) ; CE-UI-12 annoté. Mise en conformité Figma : contrôle segmenté au style développé (PROG 13d, essais), poignées de déplacement et titre « Séance par créneau ». Classe B.
 - 14/12/2026 : D-698 (fin d'une routine à une échéance du programme : segmenté « À une date | À une échéance », roulette des échéances sans date), Figma 14820:26788 ; D-697 annoté (Pendant / Jusqu'au en deux lignes, conforme au développement). Classe B.
 - 14/12/2026 : D-698 étendu au début des routines et aux premier / dernier repos ; Figma 14821:26824 (début à une échéance) et PROG 13f 14821:26963 (dernier repos à une échéance). Classe B.
+- 14/12/2026 : D-699, libellés « Au début de chaque phase » / « Au début de <phase> » à la place de « À la transition de phase » ; D-668 et document de réconciliation des paliers annotés. Classe B.
