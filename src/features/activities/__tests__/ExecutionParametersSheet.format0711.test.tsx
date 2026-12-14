@@ -7,7 +7,7 @@ import { failureTarget, numberTarget, type ExecutionParametersInput } from "@/do
 import type { CircuitRole, FormatSettings } from "@/domain/sessions/formats";
 import { ExecutionParametersSheet } from "@/features/activities/ExecutionParametersSheet";
 import type { FormatSheetContext, FormatSheetRow } from "@/features/activities/FormatSettingsFrame";
-import { enterExecutionSheetValue } from "@/features/activities/testing/executionSheetActions";
+import { enterExecutionSheetValue, stopFailureAvailable } from "@/features/activities/testing/executionSheetActions";
 import { strings } from "@/shared/i18n";
 import { TestSafeAreaProvider } from "@/shared/ui/TestSafeAreaProvider";
 import { colors } from "@/shared/ui/tokens";
@@ -176,6 +176,8 @@ describe("Recette du 07/11/2026 — réglages de Format dans les cadres existant
       const { onRecovery } = renderEmom(["stopTarget", "interval", "durationReadOnly"], parent);
       noStopRow();
       expect(value("execution-sheet-target")).not.toBe("à l’échec");
+      // D-688 (D-637 (3), 14/12/2026) : EMOM — bouton « À l'échec » absent de la barre.
+      expect(stopFailureAvailable()).toBe(false);
       expect(query("execution-sheet-row-pause")).toBeNull();
       expect(query("execution-sheet-row-total")).toBeNull();
       // D-604 (Hermann, 25/11/2026 ; Figma `8795:14588`) : Mode, Condition d'arrêt, Nombre de répétitions, Intervalle, Charge, De chaque côté.
@@ -484,6 +486,7 @@ describe("Recette du 07/11/2026 (y-format-cadres) — lignes propres aux rôles 
       series: { kind: "UNIFORM", count: 1, target: numberTarget(5), pauseSeconds: 0, loadKg: 0, workPhases: [] },
     }));
     expect(query("execution-sheet-row-stop-condition")).toBeNull(); // D-688 (14/12/2026). [« À l'échec » sélectionné — remplacé.]
+    expect(stopFailureAvailable()).toBe(false); // D-688 (D-637 (3)) : « À l'échec » imposé, pas de bouton.
     expect(value("execution-sheet-target")).toBe(`5 ${strings.executionParameters.sheet.repetitionsUnit}`);
     screen.unmount();
     renderSheet("DEATH_BY", deathBy, { intervalSeconds: 60, incrementPerRound: 1 }, {}, params({
