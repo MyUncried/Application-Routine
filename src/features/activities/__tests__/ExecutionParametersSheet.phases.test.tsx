@@ -14,6 +14,8 @@ import {
 import { CARD_SHEET_MOTION_MS, ExecutionParametersSheet } from "@/features/activities/ExecutionParametersSheet";
 import {
   CELL_BACKSPACE,
+  chooseStopCondition,
+  stopFailureAvailable,
   hideExecutionSheetKeyboard,
   showExecutionSheetKeyboard,
   typeInExecutionSheetCell,
@@ -212,7 +214,7 @@ describe("ExecutionParametersSheet — PRE-5 story 2.8 : phases de l'exercice", 
     // PRE-7 (D-446) : avec des phases, Répétitions et À l'échec restent disponibles ; complément
     // du 26/10/2026 : Variables aussi (motif commun aux séries identiques et variables).
     expect(optionState("execution-sheet-mode-control-REPETITIONS")).toMatchObject({ disabled: false });
-    expect(optionState("execution-sheet-stop-condition-control-FAILURE")).toMatchObject({ disabled: false });
+    expect(stopFailureAvailable()).toBe(true); // D-688 (D-688 provisoire de la branche documentaire) (14/12/2026) : bouton « À l'échec » du clavier. [Option de la Condition d'arrêt — remplacé.]
     expect(optionState("execution-sheet-series-type-control-VARIABLE")).toMatchObject({ disabled: false });
   });
 
@@ -491,8 +493,9 @@ describe("ExecutionParametersSheet — PRE-5 story 2.8 : phases de l'exercice", 
   it("PRE-7 (D-446) — avec des phases : À l’échec puis Répétitions choisis ; ✓ enregistre, phases conservées", () => {
     const { onApply } = renderSheet(withPhases([["Montée", 5], ["Descente", 2]]));
     unfoldPhases();
-    fireEvent.press(get("execution-sheet-stop-condition-control-FAILURE"));
-    expect(optionState("execution-sheet-stop-condition-control-FAILURE")).toMatchObject({ selected: true });
+    // D-688 (14/12/2026) : À l'échec par le bouton du clavier de la Cible commune. [Option de la Condition d'arrêt — remplacé.]
+    chooseStopCondition("FAILURE");
+    expect(String(get("execution-sheet-target-value").props.children)).toBe("à l’échec");
     fireEvent.press(get("execution-sheet-mode-control-REPETITIONS"));
     expect(optionState("execution-sheet-mode-control-REPETITIONS")).toMatchObject({ selected: true });
     // Recette du 29/10/2026 : tableau replié par les autres contrôles, phases conservées.

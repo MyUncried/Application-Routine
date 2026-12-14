@@ -89,7 +89,6 @@ import {
   withoutUntouchedSecondSeries,
   type DefaultWorkPhaseLabel,
   type ExecutionSheetDraft,
-  type StopConditionChoice,
 } from "@/domain/activities/ExecutionParametersDraft";
 import {
   computeIntrinsicDuration,
@@ -1394,15 +1393,18 @@ export function ExecutionParametersSheet({
   const uniformTargetShown =
     !(inlineMode && format?.key === "FOR_TIME") &&
     !showVariableTable &&
-    (stopCondition !== "FAILURE" || deathBySheet) &&
+    // D-688 (D-688 provisoire de la branche documentaire) (2) (Hermann, 14/12/2026) : la ligne « Condition d'arrêt » disparaît ; la Cible commune reste affichée à l'échec (valeur
+    // « À l'échec ») et son bouton du clavier porte seul la condition. Départ rapide (Renforcement / À l'échec) : inchangé.
+    // [Masquée à l'échec (FR-21), hors Death by — remplacé le 14/12/2026 hors départ rapide.]
+    (stopCondition !== "FAILURE" || deathBySheet || quickFormatName === undefined) &&
     (quickFormatName === undefined || quickFormatKey === "STRENGTH" || quickFormatKey === "SUPERSET");
   /*
    * D-607 (D-572 point 7) et D-608 (D-573 point 9), Hermann, 25-26/11/2026 ; Figma « AMRAP — Modale exercice simple, à l’échec »
    * `11260:19348` et « …, durée à l’échec » `11275:19598` : AMRAP à l'échec — la ligne « Nombre de répétitions par tour » (Répétitions)
    * ou « Durée par tour » (Durée) reste affichée, grisée, valeur « — ».
    */
-  const amrapFailureTargetShown =
-    format?.key === "AMRAP" && !showVariableTable && stopCondition === "FAILURE" && (effective.mode === "DURATION" || effective.mode === "REPETITIONS");
+  // [D-688 (1), 14/12/2026 : ligne grisée remplacée par la Cible commune affichée à l'échec (`uniformTargetShown`), modifiable au
+  // clavier — sans la ligne « Condition d'arrêt », la ligne grisée ne permettait plus de revenir à l'objectif.]
   // Recette iPhone du 07/11/2026 (Figma « Death by — Modale exercice, standard » `8598:31210` et « …, dans chaque intervalle » `11373:20396` ; référence Formats §12 et §14) : ni Pause après chaque série (remplacée par l'Intervalle), ni Durée de l'exercice (mesurée à
   // l'exécution) ; ligne Séries « Jusqu'à l'échec » pour l'Exercice autonome, absente dans un Circuit porteur.
   // D-608 : un AMRAP seul porte aussi la ligne Rôle (« duration » : durée de l'AMRAP seul) — il n'est pas un membre de Circuit.
@@ -2782,9 +2784,10 @@ export function ExecutionParametersSheet({
    * présenté aussi ») : Cible commune du tableau des séries identiques (exercice libre déplié, où la case reste affichée à l'échec) en
    * saisie — même bouton que les séries variables ; il bascule la Condition d'arrêt (`setStopCondition`), là où elle est modifiable (ni
    * imposée, ni refusée, ni For time).
+   * D-688 (1) et (2) (Hermann, 14/12/2026) : la ligne « Condition d'arrêt » disparaît ; ce bouton la remplace partout où la Cible commune
+   * est saisie (feuille, AMRAP, exercice libre déplié), et vaut pour toutes les séries. [Exercice libre déplié seulement — remplacé.]
    */
   const uniformFailureAllowed =
-    advancedInline &&
     !showVariableTable &&
     !(quickScope || forTimeSheet) &&
     !format?.rows.includes("stopImposed") &&
@@ -2913,7 +2916,6 @@ export function ExecutionParametersSheet({
   const seriesLeadRows =
     deathBySeriesRow ||
     (uniformTargetShown && effective.mode !== null) ||
-    amrapFailureTargetShown ||
     (!showVariableTable && !noPauseRow && !formatShown("interval"));
   const formatSeriesRows = (
     <>
@@ -3096,6 +3098,8 @@ export function ExecutionParametersSheet({
   // renseignées pour toutes les lignes du tableau, elle doit apparaître dès que le mode durée est sélectionné ») : masquée seulement quand
   // toutes les séries sont à l'échec. [À l'objectif seulement — précisé.]
   // Hermann, 10/12/2026 (For time : « pas de ligne Mesure du résultat, elle n'est pas pertinente sur ce format »).
+  // D-688 (4) (Hermann, 14/12/2026) : règle lue sur la valeur des cellules (`stopConditionOf`), non plus sur une ligne — masquée quand
+  // toutes les séries sont « À l'échec » ; affichée si au moins une série vise un objectif (séries mixtes comprises).
   const resultMeasureShown = ((distanceContext !== undefined && !forTimeSheet) || quickResultMeasure) && effective.mode === "DURATION" && stopCondition !== "FAILURE";
   // Recette iPhone du 09/12/2026 (« Résultat mesuré » en tiroir) : garde de suivi posé dès le rendu qui montre ou retire la ligne, avant
   // toute nouvelle géométrie ; libéré à la fin du tiroir (`reportAdvancedMotion`).
@@ -3167,54 +3171,7 @@ export function ExecutionParametersSheet({
     />
   );
 
-  // PRE-5 story 2.4 (AC4, AC5 ; FR-19, FR-20 ; AD-23) : Condition d'arrêt. Identiques
-  // effectives → segmenté « À l'échec | À l'objectif » sur `stopConditionOf` (À l'objectif
-  // par défaut, Mode non renseigné compris), qui appelle `setStopCondition` ; PRE-7
-  // (D-446) : À l'échec reste disponible avec des phases. Variables → résultat dérivé, recalculé à chaque
-  // rendu, en lecture seule (violet atténué, UX-DR2) : deux options si homogène, une seule
-  // « À l'objectif et à l'échec » si mixte ; aucune cellule renseignée → « — », annoncé
-  // « Condition d'arrêt, aucune valeur ». Aucune validation ajoutée.
-  const stopConditionOptions = [
-    { value: "FAILURE" as const, label: t.stopConditions.FAILURE },
-    { value: "TARGET" as const, label: t.stopConditions.TARGET },
-  ];
-  const stopConditionControl = !showVariableTable ? (
-    <SegmentedControl<StopConditionChoice>
-      variant="inline"
-      optionWidth={EXECUTION_OPTION_WIDTH}
-      // Recette du 07/11/2026 (Figma « Death by — Modale exercice » `8598:31210`) : À l'échec imposé, À l'objectif grisé.
-      options={
-        format?.rows.includes("stopImposed")
-          ? stopConditionOptions.map((option) => (option.value === "TARGET" ? { ...option, disabled: true } : option))
-          : format?.rows.includes("stopTarget") || failureRefused
-            ? stopConditionOptions.map((option) => (option.value === "FAILURE" ? { ...option, disabled: true } : option))
-            : stopConditionOptions
-      }
-      value={stopCondition === "FAILURE" || format?.rows.includes("stopImposed") ? "FAILURE" : "TARGET"}
-      // Death by : À l'échec imposé sans toucher à l'objectif de départ (y-format-cadres, 07/11/2026).
-      onChange={(condition) => (format?.rows.includes("stopImposed") ? undefined : chooseInline((base) => setStopCondition(base, condition)))}
-      accessibilityLabel={t.stopCondition}
-      testID="execution-sheet-stop-condition-control"
-    />
-  ) : (
-    // Recette du 16/11/2026 (Autres constats a et b, Hermann : « For Time, paramètre d'exécution : la condition d'arrêt devrait être
-    // "à l'objectif". Alors que là il n'y a qu'un trait horizontal. » ; « Progression : appuyer sur le mode d'exécution fait passer
-    // la condition d'arrêt à un trait "-" ») : aucune cellule renseignée → « À l'objectif », comme en identiques. [« — », annoncé
-    // « aucune valeur » (story 2.4) — remplacé le 16/11/2026.]
-    <SegmentedControl<StopConditionChoice | "MIXED">
-      // Instance distincte selon le nombre d'options : le cadre de sélection n'est jamais
-      // animé depuis une position hors du contrôle (deux options → une seule).
-      key={stopCondition === "MIXED" ? "mixed" : "pair"}
-      variant="inline"
-      readOnly
-      optionWidth={stopCondition === "MIXED" ? MIXED_STOP_CONDITION_WIDTH : EXECUTION_OPTION_WIDTH}
-      options={stopCondition === "MIXED" ? [{ value: "MIXED", label: t.stopConditions.MIXED }] : stopConditionOptions}
-      value={stopCondition === "NONE" ? "TARGET" : stopCondition}
-      onChange={ignorePress}
-      accessibilityLabel={t.stopCondition}
-      testID="execution-sheet-stop-condition-control"
-    />
-  );
+  // [PRE-5 story 2.4 (AC4, AC5) : contrôle de la ligne « Condition d'arrêt » — retiré le 14/12/2026 avec la ligne, D-688 (1).]
 
   // PRE-5 story 2.4 (AC7, FR-27, FR-28, R-03) : Type de série en segmenté `inline`,
   // « Variables | Identiques ». Variables porte le chevron intérieur quand le tableau
@@ -4682,15 +4639,9 @@ export function ExecutionParametersSheet({
                       </Row>
                     </>
                   ) : null}
-                  {/* D-607 (D-572 point 7, Hermann, 25/11/2026 ; Formats § 9.9) : For time toujours à l'objectif — ligne non affichée. */}
-                  {quickScope || forTimeSheet ? null : (
-                    <>
-                      <Separator />
-                      <Row label={t.stopCondition} testID="execution-sheet-row-stop-condition">
-                        {stopConditionControl}
-                      </Row>
-                    </>
-                  )}
+                  {/* D-688 (1) (Hermann, 14/12/2026) : plus de ligne « Condition d'arrêt » — la condition est portée par la cellule Cible
+                      (bouton « À l'échec » du clavier). [Ligne « À l'échec | À l'objectif », absente en For time et en départ rapide
+                      (D-607) — remplacé.] */}
                   {advancedInline && distanceContext !== undefined ? (
                     /*
                      * Recette iPhone du 09/12/2026 (Hermann : « je me rends compte que l'animation n'est pas en mode tiroir », vidéo
@@ -4981,27 +4932,6 @@ export function ExecutionParametersSheet({
                           accessibilityLabel: t.seriesCountRow,
                           testID: "execution-sheet-series-count",
                         })}
-                      </Row>
-                    </>
-                  ) : null}
-                  {amrapFailureTargetShown ? (
-                    <>
-                      {deathBySeriesRow ? <Separator /> : null}
-                      <Row
-                        label={effective.mode === "DURATION" ? t.durationPerRound : t.repetitionsPerRound}
-                        labelNode={
-                          <Text style={[styles.label, styles.formatLockedLabel]}>
-                            {effective.mode === "DURATION" ? t.durationPerRound : t.repetitionsPerRound}
-                          </Text>
-                        }
-                        accessibilityLabel={`${effective.mode === "DURATION" ? t.durationPerRound : t.repetitionsPerRound}, ${t.unsetSpoken}`}
-                        testID="execution-sheet-row-target-failure"
-                      >
-                        <View style={[styles.stepperFrame, compactStepperFrame, { width: STEPPER_WIDTH }]}>
-                          <Text style={[styles.valuePillText, styles.formatLockedValue]} testID="execution-sheet-target-failure-value">
-                            {t.unset}
-                          </Text>
-                        </View>
                       </Row>
                     </>
                   ) : null}
@@ -6396,7 +6326,6 @@ const RESULT_GPS_HIT_SLOP = { top: 9, bottom: 9, left: 4, right: 9 } as const;
 /** Écart entre deux options d'un segmenté `inline` (`SegmentedControl`, INLINE_GAP) et entre le menu et le bouton GPS. */
 const RESULT_MEASURE_OPTION_GAP = 2;
 const RESULT_GPS_GAP = 8;
-const MIXED_STOP_CONDITION_WIDTH = EXECUTION_OPTION_WIDTH * 2 + 2;
 /** RC-6 (Figma `9462:18988`) : écart entre la notation de l'Enchainement et son chevron. */
 const SIDE_ORDER_CHEVRON_GAP = 6;
 /**

@@ -1677,22 +1677,25 @@ export function FormatModelScreen({ stage: initialStage, model: chosenModel, onC
         ]).concat(
           several && sequence ? [stepRow("recoveryBetweenSeconds", r.recoveryBetweenSeconds, { last: true })] : [],
         );
-      case "DEATH_BY":
+      case "DEATH_BY": {
+        const deathByLast = !showExecution && loadSwitch.length === 0 && single.length === 0;
         // MAJ 04/11 §4.3 : à plusieurs mouvements, le tableau Départ | Incrément remplace les lignes communes — recette du
         // 04/11/2026 (f4-modale, Hermann : « Il faut que ce soit le cas dès la saisie du deuxième mouvement pour la première
         // fois, pas seulement après la validation des paramètres ») : au questionnaire aussi.
         // Complément du 5 novembre 2026 (Hermann), §13 : « Objectif de départ » et incrément dans l'unité du mouvement (Répétitions ou Durée, au clavier).
         return withExecution([
-          stepRow("intervalSeconds", r.intervalSeconds),
+          stepRow("intervalSeconds", r.intervalSeconds, { last: deathByLast && !(several && sequence) }),
           // Formats à tableau (15/11/2026) : un seul mouvement aussi — Départ et Incrément dans le tableau (réponses communes du Format).
           // [Lignes « Objectif de départ » et « Incrément » du questionnaire (§13) — remplacées.]
           // Recette du 06/11/2026 (n-deathby, Hermann : « Mettre la ligne "Récupération entre les mouvements avant la ligne condition
           // d'arrêt ») : la récupération précède la condition d'arrêt. [Récupération en dernière ligne — remplacé.]
-          ...(several && sequence ? [stepRow("recoveryBetweenSeconds", r.recoveryBetweenSeconds)] : []),
-          readRow(r.stopCondition, t().atFailure, "stop", !showExecution && loadSwitch.length === 0 && single.length === 0),
+          ...(several && sequence ? [stepRow("recoveryBetweenSeconds", r.recoveryBetweenSeconds, { last: deathByLast })] : []),
+          // D-688 (D-688 provisoire de la branche documentaire) (1) (Hermann, 14/12/2026) : plus de ligne « Condition d'arrêt » (« À l'échec » imposé, donnée inchangée).
+          // [readRow « Condition d'arrêt : À l'échec » — remplacé.]
           ...loadSwitch,
           ...single,
         ]);
+      }
       case "AMRAP": {
         // Décision de Hermann du 16/11/2026 (registre ch07, « AMRAP — réglages conservés (16/11/2026) » ; CE-FMT-02 §8, « AMRAP — cadre
         // des paramètres ») : Durée ; Nombre d'AMRAP (1 par défaut) ; Repos entre deux AMRAP, seulement au-delà d'un AMRAP ; Repos après

@@ -1381,7 +1381,8 @@ describe("FormatModelScreen", () => {
     expect(screen.queryByTestId("format-death-by-table")).toBeNull();
   });
 
-  it("recette du 06/11 (n-deathby) : Death by à deux mouvements — « Récupération entre les mouvements » avant « Condition d'arrêt »", async () => {
+  // D-688 (D-688 provisoire de la branche documentaire) (14/12/2026) : plus de ligne « Condition d'arrêt » — la Récupération termine le cadre. [« … avant « Condition d'arrêt » » — remplacé.]
+  it("recette du 06/11 (n-deathby) : Death by à deux mouvements — « Récupération entre les mouvements », plus de ligne « Condition d'arrêt »", async () => {
     mockModel = "DEATH_BY";
     render(<Harness draftRef={{ current: createEmptyDraft() }} />);
     await openedFormat();
@@ -1391,7 +1392,7 @@ describe("FormatModelScreen", () => {
       .map((node) => node.props.testID as string)
       .filter((id, at, all) => all.indexOf(id) === at);
     expect(order.indexOf("format-row-recoveryBetweenSeconds")).toBeGreaterThanOrEqual(0);
-    expect(order.indexOf("format-row-recoveryBetweenSeconds")).toBeLessThan(order.indexOf("format-row-stop"));
+    expect(order.indexOf("format-row-stop")).toBe(-1);
   });
 
   // [Remplacé le 15/11/2026 — décision de Hermann, registre ch07, « Formats à tableau — écran unique, sans redondance (15/11/2026) » :

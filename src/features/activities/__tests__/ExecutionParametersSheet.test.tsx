@@ -41,6 +41,7 @@ import {
   chooseExecutionMode,
   chooseExecutionRegime,
   chooseExecutionSide,
+  chooseStopCondition,
   CELL_BACKSPACE,
   closeExecutionSheetField,
   durationKeys,
@@ -185,6 +186,9 @@ const validate = () => fireEvent.press(screen.getByTestId("execution-sheet-valid
  */
 const MODE_CONTROL = "execution-sheet-mode-control";
 const STOP_CONTROL = "execution-sheet-stop-condition-control";
+/** D-688 (D-688 provisoire de la branche documentaire) (14/12/2026) : plus de ligne « Condition d'arrêt » — condition des séries identiques lue sur la Cible commune. */
+const uniformStop = () =>
+  screen.queryByTestId("execution-sheet-target-value", anyNode) !== null && text("execution-sheet-target-value") === "à l’échec" ? "FAILURE" : "TARGET";
 const SERIES_TYPE = "execution-sheet-series-type-control";
 /** Chevron intérieur de l'option Variables (remplace le `DisclosureControl` de la ligne Séries). */
 const TABLE_TOGGLE = `${SERIES_TYPE}-VARIABLE-chevron`;
@@ -679,7 +683,7 @@ describe("ExecutionParametersSheet — PRE-3", () => {
     expect(screen.queryByText("Nombre de séries")).toBeNull();
     for (const label of [
       "Mode",
-      "Condition d’arrêt",
+      // [« Condition d’arrêt » — ligne retirée le 14/12/2026, D-688.]
       "Séries",
       "Pause après chaque série",
       "De chaque côté", // ordre de Hermann du 01/11/2026, point 5 (remplace « Changement de côté »)
@@ -1386,8 +1390,9 @@ describe("ExecutionParametersSheet — PRE-4 story 1.1", () => {
   it("PRE4-1.1/AC22 — Cible commune à l’échec : Condition d’arrêt « À l’échec », ligne de cible masquée, Pause visible, ni stepper ni roulette ouverte ; Mode affiché Répétitions", () => {
     renderSheet(withPhases(allFailureParameters(3, 10, { cadenceBeepIntervalSeconds: 2 })));
     expect(modeText()).toBe("Répétitions");
-    expect(selectedValue(STOP_CONTROL, ["FAILURE", "TARGET"])).toBe("FAILURE");
-    expect(screen.queryByTestId("execution-sheet-row-target")).toBeNull();
+    expect(uniformStop()).toBe("FAILURE");
+    // D-688 (2) : la Cible commune reste affichée à l'échec (« à l’échec »). [Ligne de cible masquée (FR-21) — remplacé le 14/12/2026.]
+    expect(screen.getByTestId("execution-sheet-row-target")).toBeTruthy();
     expect(screen.getByTestId("execution-sheet-row-pause")).toBeTruthy();
     expect(screen.queryByTestId("execution-sheet-target-stepper")).toBeNull();
     expect(screen.queryByTestId("execution-sheet-target-wheel")).toBeNull();
@@ -1471,10 +1476,9 @@ describe("ExecutionParametersSheet — PRE-4 story 1.1", () => {
     const view = renderSheetView(withPhases(allFailureParameters(3, 10)));
     // PRE-5 story 2.4 (AC4) : en identiques, l'échec est annoncé par l'option sélectionnée
     // de la Condition d'arrêt (la ligne de cible est masquée).
-    const failure = screen.getByTestId(`${STOP_CONTROL}-FAILURE`);
-    expect(failure.props.accessibilityLabel).toBe("À l’échec");
-    expect(failure.props.accessibilityState).toMatchObject({ selected: true });
-    expect(screen.getByTestId(STOP_CONTROL).props.accessibilityLabel).toBe("Condition d’arrêt");
+    // D-688 (14/12/2026) : la Cible commune affiche « à l’échec ». [Option « À l’échec » de la Condition d'arrêt — remplacé.]
+    expect(text("execution-sheet-target-value")).toBe("à l’échec");
+    expect(screen.queryByTestId(STOP_CONTROL)).toBeNull();
     view.unmount();
     renderSheet(withPhases(variableParameters({ mode: "REPETITIONS", rows: [["FAILURE", 10], [12, 20]] })));
     // Story 3.6 (AC13) : la cellule est nommée par sa ligne et sa colonne ; sa valeur annonce « à l’échec ».
@@ -1602,7 +1606,7 @@ describe("ExecutionParametersSheet — PRE-4 story 3.1", () => {
       renderSheet(params({ mode: null, series: { kind: "UNIFORM", count: 1, target: unsetTarget(), pauseSeconds: 0, loadKg: 0, workPhases: [] } }));
       expect(selectedValue(MODE_CONTROL, ["REPETITIONS", "DURATION"])).toBeNull();
       expect(screen.queryByTestId(`${MODE_CONTROL}-indicator`)).toBeNull();
-      expect(selectedValue(STOP_CONTROL, ["FAILURE", "TARGET"])).toBe("TARGET");
+      expect(uniformStop()).toBe("TARGET");
     }));
 
   /**
@@ -1781,11 +1785,9 @@ describe("ExecutionParametersSheet — PRE-4 Q39 (animations de mise en page)", 
       openExecutionSheetField("execution-sheet-total");
       expect(screen.queryByTestId("execution-sheet-total-wheel")).toBeNull();
       // PRE-5 story 2.4 (AC3) : le Mode n'a plus de sélecteur en ligne ; son segmenté reste
-      // affiché. La ligne de cible masquée à l'échec (FR-21) sort et rentre avec ses animations.
+      // affiché. [La ligne de cible masquée à l'échec (FR-21) sortait et rentrait — retiré le 14/12/2026 : D-688 (2), la Cible
+      // commune reste affichée à l'échec.]
       expect(screen.queryByTestId("execution-sheet-mode-selector")).toBeNull();
-      fireEvent.press(screen.getByTestId(`${STOP_CONTROL}-FAILURE`));
-      expect(screen.queryByTestId("execution-sheet-row-target")).toBeNull();
-      fireEvent.press(screen.getByTestId(`${STOP_CONTROL}-TARGET`));
       animated("execution-sheet-row-target");
     }));
 
@@ -2336,7 +2338,7 @@ describe("ExecutionParametersSheet — PRE-4 story 3.3", () => {
     showSignals();
     const order = [
       "execution-sheet-row-mode",
-      "execution-sheet-row-stop-condition",
+      // [« execution-sheet-row-stop-condition » — ligne retirée le 14/12/2026, D-688.]
       "execution-sheet-row-series-type",
       "execution-sheet-series",
       "execution-sheet-row-target",
@@ -2363,9 +2365,9 @@ describe("ExecutionParametersSheet — PRE-4 story 3.3", () => {
     expect(screen.queryByTestId("execution-sheet-variable-switch")).toBeNull();
     expect(screen.queryByTestId("execution-sheet-row-variable")).toBeNull();
     expect(screen.queryByText("Séries variables")).toBeNull();
+    // D-688 (14/12/2026) : plus d'option « À l’échec » hors clavier (la ligne « Condition d'arrêt » est retirée).
     const failureTexts = screen.queryAllByText(/échec/i, anyNode);
-    expect(failureTexts.map((node) => String(node.props.children))).toEqual(["À l’échec"]);
-    expect(within(screen.getByTestId(STOP_CONTROL)).getByText("À l’échec", anyNode)).toBe(failureTexts[0]);
+    expect(failureTexts.map((node) => String(node.props.children))).toEqual([]);
   });
   // D-433 : Répétitions sans Cadence — la ligne Durée de l'exercice reste (« Non calculable »),
   // juste après la Cadence ; Compte à rebours est replié derrière son chevron, puis la suit.
@@ -3017,7 +3019,9 @@ describe("ExecutionParametersSheet — PRE-4 story 3.4", () => {
       const view = renderSheetView(durationTarget(numberTarget(30)));
       openExecutionSheetField(TARGET);
       expect(shown()).toBe("00:30");
-      expect(screen.queryByTestId("execution-sheet-keyboard-failure", hiddenNode)).toBeNull();
+      // D-688 (2) (14/12/2026) : « À l'échec » proposé aussi pour la Cible commune (il remplace la ligne « Condition d'arrêt »).
+      // [Aucune option — remplacé.]
+      expect(screen.queryByTestId("execution-sheet-keyboard-failure", hiddenNode)).not.toBeNull();
       view.unmount();
       renderSheet(cellTarget(failureTarget()));
       expect(cellText()).toBe("à l’échec");
@@ -3082,15 +3086,16 @@ describe("ExecutionParametersSheet — PRE-4 story 3.4", () => {
       renderSheet(params({ series: { kind: "UNIFORM", count: 3, target: numberTarget(30), pauseSeconds: 0, loadKg: 0, workPhases: [] } }));
       enterExecutionSheetValue(TARGET, 0);
       expect(shown()).toBe("1″");
-      expect(selectedValue(STOP_CONTROL, ["FAILURE", "TARGET"])).toBe("TARGET");
+      expect(uniformStop()).toBe("TARGET");
       expect(sheetValidateDisabled()).toBe(false);
     }));
 
   it("PRE4-3.4/AC10, PRE5-2.4/AC4 — ligne commune : à l’échec, ligne masquée (Condition d’arrêt « À l’échec ») ; « — » sur #FFD6D3 sans contour avec ✓ de la Feuille indisponible, ou la durée formatée ; aucun écran « Série à l’échec »", () =>
     withPlatform("ios", () => {
       const failure = renderSheetView(durationTarget(failureTarget()));
-      expect(screen.queryByTestId("execution-sheet-row-target")).toBeNull();
-      expect(selectedValue(STOP_CONTROL, ["FAILURE", "TARGET"])).toBe("FAILURE");
+      // D-688 (2) : Cible commune affichée « à l’échec ». [Ligne masquée — remplacé le 14/12/2026.]
+      expect(text("execution-sheet-target-value")).toBe("à l’échec");
+      expect(uniformStop()).toBe("FAILURE");
       expect(screen.queryByTestId("execution-sheet-target-failure")).toBeNull();
       expect(sheetValidateDisabled()).toBe(false);
       failure.unmount();
@@ -4522,7 +4527,6 @@ describe("ExecutionParametersSheet — PRE-4 story 3.8", () => {
         "execution-sheet-series-type-control:38",
         "execution-sheet-side-control:38",
         "execution-sheet-side-order-menu:32",
-        "execution-sheet-stop-condition-control:38",
       ];
       const tableRows = [`execution-sheet-table-row-1:${TABLE_ROW_HEIGHT}`, `execution-sheet-table-row-2:${TABLE_ROW_HEIGHT}`];
       const atRest = [...inlineSegmented, ...tableRows];
@@ -4559,10 +4563,9 @@ describe("ExecutionParametersSheet — PRE-5 story 2.4", () => {
     value === "FAILURE" ? failureTarget() : value === null ? unsetTarget() : numberTarget(value);
   const variableSheet = (cells: Cell[], mode: "DURATION" | "REPETITIONS" = "DURATION") =>
     params({ mode, series: { kind: "VARIABLE", rows: cells.map((cell) => ({ target: toTarget(cell), pauseSeconds: 10, loadKg: 0 })), workPhases: [] } });
-  const stopSelected = () => selectedValue(STOP_CONTROL, ["FAILURE", "TARGET"]);
-  /** Options rendues du résultat dérivé (lecture seule : tuiles fixes, sans zone de sélection). */
-  const derivedOptions = () =>
-    screen.queryAllByTestId(new RegExp(`^${STOP_CONTROL}-tile-`), hidden).map((tile) => String(tile.props.testID).replace(`${STOP_CONTROL}-tile-`, ""));
+  // D-688 (14/12/2026) : condition lue sur la Cible commune (plus de ligne « Condition d'arrêt »).
+  const stopSelected = () =>
+    screen.queryByTestId("execution-sheet-target-value", hidden) !== null && text("execution-sheet-target-value") === "à l’échec" ? "FAILURE" : "TARGET";
   const twoPhases = () =>
     params({
       series: {
@@ -4605,7 +4608,7 @@ describe("ExecutionParametersSheet — PRE-5 story 2.4", () => {
       expect(get(`execution-sheet-frame-${frame}`).props.layout).toBeDefined();
     });
     const rowsOf: Record<(typeof FRAMES)[number], readonly string[]> = {
-      execution: ["row-mode", "row-stop-condition"],
+      execution: ["row-mode"], // [« row-stop-condition » — retirée le 14/12/2026, D-688.]
       phases: ["row-phases", "phases-group"],
       series: ["row-series-type", "variable-group", "row-target", "row-pause"],
       sides: ["row-side", "side-order-menu", "row-side-recovery"],
@@ -4636,7 +4639,7 @@ describe("ExecutionParametersSheet — PRE-5 story 2.4", () => {
     // Mouvement), aucun bloc Récupération ; le bloc 6 est couvert par `ExecutionParametersSheet.recovery.test.tsx`.
     expect(query("execution-sheet-frame-recovery")).toBeNull();
     // Libellés de ligne Inter Regular 12 (PR-03), plus petits que les valeurs.
-    expect(StyleSheet.flatten(screen.getByText("Condition d’arrêt").props.style)).toMatchObject({ fontSize: 13, fontWeight: "400" }); // Recette iPhone du 28/11/2026 (textes à 13, cadres à 32).
+    // [Libellé « Condition d’arrêt » (Regular 13) — ligne retirée le 14/12/2026, D-688.]
     expect(StyleSheet.flatten(screen.getByText("Séries").props.style)).toMatchObject({ fontSize: 13, fontWeight: "400" }); // Recette iPhone du 28/11/2026 (textes à 13, cadres à 32).
   });
 
@@ -4647,8 +4650,8 @@ describe("ExecutionParametersSheet — PRE-5 story 2.4", () => {
     withPlatform("ios", () => {
       renderSheet(params());
       expect(stopSelected()).toBe("TARGET");
-      expect(["FAILURE", "TARGET"].map((value) => get(`${STOP_CONTROL}-${value}`).props.accessibilityLabel)).toEqual(["À l’échec", "À l’objectif"]);
-      expect(StyleSheet.flatten(get(STOP_CONTROL).props.style)).toMatchObject({ width: 196, height: 38 }); // Recette iPhone du 28/11/2026 (textes à 13, cadres à 32).
+      // [Libellés et taille du segmenté « Condition d'arrêt » — retirés le 14/12/2026 avec la ligne, D-688.]
+      expect(query(STOP_CONTROL)).toBeNull();
       expect(get("execution-sheet-row-target")).toBeTruthy();
       fireEvent.press(screen.getByTestId("execution-sheet-target-value"));
       expect(query("duration-wheel-failure-option")).toBeNull();
@@ -4657,13 +4660,14 @@ describe("ExecutionParametersSheet — PRE-5 story 2.4", () => {
 
   it("PRE5-2.4/AC4 — passage à l'échec puis retour à la cible : Cible FAILURE pour toutes les séries, ligne de durée masquée, Pause visible ; 1′30″ restaurée ; même règle en Répétitions", () => {
     const { onApply } = renderSheet(params());
-    fireEvent.press(screen.getByTestId(`${STOP_CONTROL}-FAILURE`));
+    chooseStopCondition("FAILURE");
     expect(stopSelected()).toBe("FAILURE");
-    expect(query("execution-sheet-row-target")).toBeNull();
+    // D-688 (2) : Cible commune affichée « à l’échec ». [Ligne de durée masquée — remplacé le 14/12/2026.]
+    expect(text("execution-sheet-target-value")).toBe("à l’échec");
     expect(get("execution-sheet-row-pause")).toBeTruthy();
-    fireEvent.press(screen.getByTestId(`${STOP_CONTROL}-TARGET`));
+    chooseStopCondition("TARGET");
     expect(text("execution-sheet-target-value")).toBe("1′30″");
-    fireEvent.press(screen.getByTestId(`${STOP_CONTROL}-FAILURE`));
+    chooseStopCondition("FAILURE");
     validate();
     expect(applied(onApply).series).toEqual({ kind: "UNIFORM", count: 3, target: failureTarget(), pauseSeconds: 15, loadKg: 0, workPhases: [] });
   });
@@ -4671,10 +4675,11 @@ describe("ExecutionParametersSheet — PRE-5 story 2.4", () => {
   it("PRE5-2.4/AC4 — Répétitions : à l'échec, ligne « Nombre de répétitions » masquée ; retour à la cible : 12 rép. restaurées", () => {
     renderSheet(params({ mode: "REPETITIONS", series: { kind: "UNIFORM", count: 3, target: numberTarget(12), pauseSeconds: 15, loadKg: 0, workPhases: [] } }));
     expect(screen.getByText("Nombre de répétitions")).toBeTruthy();
-    fireEvent.press(screen.getByTestId(`${STOP_CONTROL}-FAILURE`));
-    expect(screen.queryByText("Nombre de répétitions")).toBeNull();
+    chooseStopCondition("FAILURE");
+    // D-688 (2) : la ligne reste, valeur « à l’échec ». [Ligne masquée — remplacé le 14/12/2026.]
+    expect(text("execution-sheet-target-value")).toBe("à l’échec");
     expect(get("execution-sheet-row-pause")).toBeTruthy();
-    fireEvent.press(screen.getByTestId(`${STOP_CONTROL}-TARGET`));
+    chooseStopCondition("TARGET");
     expect(text("execution-sheet-target-value")).toBe("12 rép.");
   });
 
@@ -4682,67 +4687,18 @@ describe("ExecutionParametersSheet — PRE-5 story 2.4", () => {
     renderSheet(params({ series: { kind: "UNIFORM", count: 3, target: failureTarget(), pauseSeconds: 15, loadKg: 0, workPhases: [] } }));
     expect(stopSelected()).toBe("FAILURE");
     expect(screen.getByTestId("execution-sheet-validate").props.accessibilityState).toMatchObject({ disabled: false });
-    fireEvent.press(screen.getByTestId(`${STOP_CONTROL}-TARGET`));
+    chooseStopCondition("TARGET");
     expect(text("execution-sheet-target-value")).toBe("—");
     expect(StyleSheet.flatten(screen.getByTestId("execution-sheet-target").props.style).backgroundColor).toBe("#FFD6D3");
     expect(screen.getByTestId("execution-sheet-validate").props.accessibilityState).toMatchObject({ disabled: true });
   });
 
-  it("PRE5-2.4/AC5 — variables homogènes : lecture seule, deux options, À la cible (30″, 45″) ou À l’échec (échec, échec) sélectionnée ; violet atténué à 45 %, texte blanc ; information non modifiable", () => {
-    const view = renderSheetView(variableSheet([30, 45]));
-    const control = get(STOP_CONTROL);
-    expect(control.props.accessibilityRole).toBe("text");
-    expect(control.props.accessibilityLabel).toBe("Condition d’arrêt, À l’objectif");
-    expect(derivedOptions()).toEqual(["FAILURE", "TARGET"]);
-    expect(query(`${STOP_CONTROL}-TARGET`)).toBeNull();
-    expect(screen.UNSAFE_queryAllByProps({ accessibilityRole: "tab", accessibilityLabel: "À l’objectif" })).toHaveLength(0);
-    expect(styleOf(STOP_CONTROL).opacity).toBe(0.45);
-    expect(styleOf(`${STOP_CONTROL}-indicator`).backgroundColor).toBe("#5F60EE");
-    expect(StyleSheet.flatten(within(control).getByText("À l’objectif", hidden).props.style).color).toBe("#FFFFFF");
-    view.unmount();
-    renderSheet(variableSheet(["FAILURE", "FAILURE"]));
-    expect(get(STOP_CONTROL).props.accessibilityLabel).toBe("Condition d’arrêt, À l’échec");
-    // Contrôle segmenté du 04/11/2026 (Hermann : option sélectionnée à droite) : l'option choisie est la dernière.
-    expect(derivedOptions()).toEqual(["TARGET", "FAILURE"]);
-  });
-
-  it("PRE5-2.4/AC5 — variables mixtes (30″, échec) : une seule option « À l’objectif et à l’échec », même largeur totale ; recalculé à chaque cellule, les deux options reviennent quand le détail redevient homogène", () => {
-    renderSheet(variableSheet([30, 45, null]));
-    // Cellule vide non comptée : les deux séries renseignées sont à la cible.
-    expect(get(STOP_CONTROL).props.accessibilityLabel).toBe("Condition d’arrêt, À l’objectif");
-    // D-434 : cellule 1 mise à l'échec par « À l'échec » de la barre du clavier.
-    chooseCellTarget(1, "FAILURE");
-    // Une série à l'échec, une à la cible → mixte.
-    expect(get(STOP_CONTROL).props.accessibilityLabel).toBe("Condition d’arrêt, À l’objectif et à l’échec");
-    expect(derivedOptions()).toEqual(["MIXED"]);
-    expect(within(get(STOP_CONTROL)).getByText("À l’objectif et à l’échec", hidden)).toBeTruthy();
-    expect(styleOf(STOP_CONTROL).width).toBe(196); // Recette iPhone du 28/11/2026 (textes à 13, cadres à 32).
-    // La cellule 1 revient à 30 s : détail homogène, toujours en Variables (N = 3) — deux
-    // options en lecture seule, À la cible sélectionnée.
-    chooseCellTarget(1, 30);
-    expect(valueOf("execution-sheet-table-row-1-target")).toBe("30″");
-    expect(seriesTypeText()).toBe("Variables");
-    expect(get(STOP_CONTROL).props.accessibilityRole).toBe("text");
-    expect(get(STOP_CONTROL).props.accessibilityLabel).toBe("Condition d’arrêt, À l’objectif");
-    expect(derivedOptions()).toEqual(["FAILURE", "TARGET"]);
-    expect(styleOf(STOP_CONTROL).width).toBe(196); // Recette iPhone du 28/11/2026 (textes à 13, cadres à 32).
-  });
-
-  // [« — », annoncé « Condition d’arrêt, aucune valeur », de rôle texte — remplacé le 16/11/2026 (recette, Autres constats a et b,
-  // Hermann : « la condition d'arrêt devrait être "à l'objectif". Alors que là il n'y a qu'un trait horizontal »).]
-  it("PRE5-2.4/AC5 — variables vides (`UNSET` partout) : « À l’objectif » en lecture seule (16/11/2026) ; aucune validation ajoutée (✓ indisponible comme avant)", () => {
-    renderSheet(variableSheet([null, null]));
-    expect(query("execution-sheet-stop-condition-none")).toBeNull();
-    expect(get(STOP_CONTROL).props.accessibilityRole).toBe("text");
-    expect(get(STOP_CONTROL).props.accessibilityLabel).toBe("Condition d’arrêt, À l’objectif");
-    expect(get("execution-sheet-validate").props.accessibilityState).toMatchObject({ disabled: true });
-  });
-
+  // [PRE5-2.4/AC5 — résultat dérivé en lecture seule de la Condition d'arrêt en séries variables (homogènes, mixtes, vides) : tests
+  // retirés le 14/12/2026 avec la ligne (D-688 (1)) ; la condition est portée par chaque cellule (ExecutionParametersSheet.d688.test).]
   it("PRE5-2.4/AC5 — Variables → Identiques suit la normalisation N1 : la première série donne la Cible commune et la Condition d'arrêt redevient modifiable", () => {
     const { onApply } = renderSheet(variableSheet(["FAILURE", 30]));
-    expect(get(STOP_CONTROL).props.accessibilityRole).toBe("text");
     chooseRegime("Identiques");
-    expect(get(STOP_CONTROL).props.accessibilityRole).toBe("tablist");
+    // D-688 : Cible commune « à l’échec ». [Segmenté en lecture seule puis modifiable — retiré le 14/12/2026.]
     expect(stopSelected()).toBe("FAILURE");
     validate();
     expect(applied(onApply).series).toMatchObject({ kind: "UNIFORM", count: 2, target: failureTarget() });
@@ -4753,12 +4709,11 @@ describe("ExecutionParametersSheet — PRE-5 story 2.4", () => {
     const option = (control: string, value: string) => get(`${control}-${value}`).props.accessibilityState;
     expect(option(MODE_CONTROL, "REPETITIONS")).toMatchObject({ disabled: false, selected: false });
     expect(option(MODE_CONTROL, "DURATION")).toMatchObject({ disabled: false, selected: true });
-    expect(option(STOP_CONTROL, "FAILURE")).toMatchObject({ disabled: false, selected: false });
-    expect(option(STOP_CONTROL, "TARGET")).toMatchObject({ disabled: false, selected: true });
+    expect(stopSelected()).toBe("TARGET");
     // D-446 (complément du 26/10/2026) : compatibilité phases + séries variables.
     expect(option(SERIES_TYPE, "VARIABLE")).toMatchObject({ disabled: false, selected: false });
     expect(option(SERIES_TYPE, "UNIFORM")).toMatchObject({ disabled: false, selected: true });
-    fireEvent.press(get(`${STOP_CONTROL}-FAILURE`));
+    chooseStopCondition("FAILURE");
     fireEvent.press(get(`${MODE_CONTROL}-REPETITIONS`));
     expect([modeText(), stopSelected(), seriesTypeText()]).toEqual(["Répétitions", "FAILURE", "Identiques"]);
     fireEvent.press(get(`${SERIES_TYPE}-VARIABLE`));
@@ -5122,7 +5077,7 @@ describe("ExecutionParametersSheet — PRE-5 story 2.2", () => {
     const { onApply } = renderSheet(uniformLoad(20));
     focus(UNIFORM);
     type(UNIFORM, "1,3");
-    fireEvent.press(get(`${STOP_CONTROL}-FAILURE`));
+    chooseStopCondition("FAILURE");
     validate();
     expect(applied(onApply)).toMatchObject({ series: { kind: "UNIFORM", target: failureTarget(), loadKg: 1.5 } });
   });
@@ -5742,7 +5697,6 @@ describe("ExecutionParametersSheet — PRE-5 story 2.5", () => {
     const check = () => {
       for (const [rowID, controlID] of [
         ["execution-sheet-row-mode", MODE_CONTROL],
-        ["execution-sheet-row-stop-condition", STOP_CONTROL],
         ["execution-sheet-row-series-type", SERIES_TYPE],
         ["execution-sheet-row-load", "execution-sheet-load-control"],
         ["execution-sheet-row-side", SIDE_CONTROL],
@@ -6183,7 +6137,8 @@ describe("ExecutionParametersSheet — PRE-5 story 2.7", () => {
       const { onApply } = renderSheet(
         uniformLoad(20, true, { mode, series: { kind: "UNIFORM", count: 3, target: failureTarget(), pauseSeconds: 15, loadKg: 20, workPhases: [] } }),
       );
-      expect(query("execution-sheet-row-target")).toBeNull();
+      // D-688 (2) : Cible commune affichée « à l’échec ». [Ligne de cible masquée — remplacé le 14/12/2026.]
+      expect(text("execution-sheet-target-value")).toBe("à l’échec");
       expect(get("execution-sheet-row-load")).toBeTruthy();
       expect(shown(UNIFORM)).toBe("20 kg");
       focus(UNIFORM);
@@ -6197,10 +6152,10 @@ describe("ExecutionParametersSheet — PRE-5 story 2.7", () => {
 
   it("PRE5-2.7/AC5 (Δ48) — Condition d'arrêt À l'échec puis À la cible avec la charge active : le segment garde « 20 kg »", () => {
     renderSheet(uniformLoad(20));
-    fireEvent.press(get(`${STOP_CONTROL}-FAILURE`));
-    expect(query("execution-sheet-row-target")).toBeNull();
+    chooseStopCondition("FAILURE");
+    expect(text("execution-sheet-target-value")).toBe("à l’échec"); // D-688 (2). [Ligne masquée — remplacé le 14/12/2026.]
     expect(shown(UNIFORM)).toBe("20 kg");
-    fireEvent.press(get(`${STOP_CONTROL}-TARGET`));
+    chooseStopCondition("TARGET");
     expect(get("execution-sheet-row-target")).toBeTruthy();
     expect(shown(UNIFORM)).toBe("20 kg");
   });
@@ -6436,13 +6391,13 @@ describe("ExecutionParametersSheet — D-433 (ligne Durée de l’exercice toujo
     expect(get("execution-sheet-total").props.accessibilityValue).toEqual({ text: "5′15″" });
 
     // Condition d'arrêt À l'échec en identiques : la configuration exclut le calcul.
-    fireEvent.press(get(`${STOP_CONTROL}-FAILURE`));
+    chooseStopCondition("FAILURE");
     expectLine(TOTAL_NOT_CALCULABLE, index);
     expect(query("execution-sheet-total")).toBeNull();
     expect(totalSpoken()).toBe(TOTAL_NOT_CALCULABLE_SPOKEN);
 
     // Retour à une Cible : la valeur revient, à la même place.
-    fireEvent.press(get(`${STOP_CONTROL}-TARGET`));
+    chooseStopCondition("TARGET");
     expectLine("5′15″", index);
 
     // Répétitions, Cadence 0 (Sans), Cible devenue à renseigner : « Non calculable » prime sur « — ».
@@ -6757,7 +6712,7 @@ describe("ExecutionParametersSheet — D-434 (saisie au clavier des cellules)", 
     fireEvent.press(get("execution-sheet-keyboard-failure"));
     expect(shown(target(1))).toBe("à l’échec"); // Autres remarques b du 08/12/2026 : affiché aussitôt. [« 00:00 » — remplacé.]
     expect(get("execution-sheet-keyboard-failure").props.accessibilityState).toMatchObject({ selected: true });
-    expect(get(STOP_CONTROL).props.accessibilityLabel).toBe("Condition d’arrêt, À l’objectif et à l’échec");
+    expect(query(STOP_CONTROL)).toBeNull(); // D-688 : plus de résultat dérivé affiché.
     // De nouveau : la valeur numérique revient (« 00:45 »), la frappe suivante remplace.
     fireEvent.press(get("execution-sheet-keyboard-failure"));
     expect(shown(target(1))).toBe("00:45");
