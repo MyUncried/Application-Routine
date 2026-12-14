@@ -56,6 +56,11 @@ export type FormDraft = {
   readonly unit: RepetitionUnit;
   readonly every: number;
   readonly weekdays: readonly Weekday[];
+  /**
+   * PLANIF-PENDANT-JUSQUAU (14/12/2026, classe A : D-520, RM-047a, RM-257) : les lignes « Pendant » et « Jusqu'au » sont toujours
+   * affichées et liées ; la borne enregistrée est celle de la dernière ligne modifiée (`withEndCount` → « pendant »,
+   * `withEndDate` → « jusqu'au »).
+   */
   readonly endKind: "UNTIL" | "FOR";
   readonly endDate: LocalDate;
   /**
@@ -67,6 +72,9 @@ export type FormDraft = {
    * Recette du 14/12/2026 (Hermann, KO « Fin ») : « Pendant doit proposer l'unité jours aussi » — unité du « pendant », jours ou
    * semaines, indépendante de celle de la répétition (enregistrée dans `RoutineEnd.unit` quand elle en diffère). [« pendant »
    * compté dans l'unité de la répétition — remplacé.]
+   * PLANIF-PENDANT-JUSQUAU (14/12/2026) : « N semaines (ou N jours si la Répétition est en jours) », roulette « sans unité » —
+   * l'unité du « pendant » est de nouveau celle de la répétition (RM-257) ; `endUnit` la suit (`withUnit`, `draftFromRoutine`).
+   * [Unité propre du « pendant » (recette du 14/12/2026, KO « Fin ») — remplacé.]
    */
   readonly endUnit: RepetitionUnit;
   /** Délai du rappel en minutes ; `null` : « Sans » (D-524). */
@@ -141,7 +149,7 @@ export function draftFromRoutine(
       : repetition.end.kind === "UNTIL"
         ? repetition.end.date
         : endDateForCount(endUnit, routine.startDate, repetition.end.count);
-  return {
+  const draft: FormDraft = {
     // D-553 (21/11/2026) : un nom généré continue de suivre la composition ; un nom personnalisé reste fixe. [RM-264 : une
     // planification existante garde son nom, même vide (à compléter), et ne suit plus la sélection — remplacé.]
     name: routine.name ?? "",
@@ -162,6 +170,9 @@ export function draftFromRoutine(
     endUnit,
     reminderMinutes: routine.reminderMinutes ?? null,
   };
+  // PLANIF-PENDANT-JUSQUAU : un « pendant » enregistré dans une autre unité que la répétition (recette du 14/12/2026, KO « Fin »,
+  // remplacée) est recompté dans l'unité de la répétition.
+  return draft.endUnit === draft.unit ? draft : endInUnit(draft, draft.unit);
 }
 
 /**
@@ -261,6 +272,23 @@ export function reminderLabel(minutes: number): string {
   return rest === 0 ? `${hours}h` : `${hours}h${String(rest).padStart(2, "0")}`;
 }
 
+/**
+ * PLANIF-PENDANT-JUSQUAU (RM-257) : borne de fin recomptée dans l'unité `unit` — la forme est gardée ; le nombre est recompté
+ * depuis la date de fin ; « jusqu'au » garde sa date, « pendant » prend celle de son nouveau nombre (les deux lignes restent
+ * cohérentes avec la borne enregistrée).
+ */
+function endInUnit(form: FormDraft, unit: RepetitionUnit): FormDraft {
+  const endCount = countUntil(unit, form.startDate, form.endDate);
+  return { ...form, endUnit: unit, endCount, endDate: form.endKind === "FOR" ? endDateForCount(unit, form.startDate, endCount) : form.endDate };
+}
+
+/**
+ * Libellé de la ligne « Pendant » (PLANIF-PENDANT-JUSQUAU) : « 2 semaines », « 10 jours » — unité de la répétition (RM-257).
+ */
+export function duringValueLabel(form: Pick<FormDraft, "endCount" | "endUnit">): string {
+  return `${form.endCount} ${unitLabel(form.endUnit, form.endCount)}`;
+}
+
 /** Bascule « jusqu'au » ↔ « pendant » : la valeur de l'autre forme est recalculée (recette du 17/11/2026, d4). */
 export function withEndKind(form: FormDraft): FormDraft {
   return form.endKind === "UNTIL"
@@ -268,22 +296,23 @@ export function withEndKind(form: FormDraft): FormDraft {
     : { ...form, endKind: "UNTIL", endDate: endDateForCount(form.endUnit, form.startDate, form.endCount) };
 }
 
+/**
+ * Ligne « Pendant » modifiée (RM-047a) : la date « jusqu'au » suit — dimanche de la N-ième semaine civile, ou début + N − 1 en
+ * jours. PLANIF-PENDANT-JUSQUAU : la borne enregistrée devient « pendant ».
+ */
 export function withEndCount(form: FormDraft, endCount: number): FormDraft {
   const count = Math.max(END_COUNT_MIN, Math.min(END_COUNT_MAX, endCount));
-  return { ...form, endCount: count, endDate: endDateForCount(form.endUnit, form.startDate, count) };
+  return { ...form, endKind: "FOR", endCount: count, endDate: endDateForCount(form.endUnit, form.startDate, count) };
 }
+
+// [`withEndUnit` (recette du 14/12/2026, KO « Fin » : unité propre du « pendant ») — retiré par PLANIF-PENDANT-JUSQUAU.]
 
 /**
- * Recette du 14/12/2026 (KO « Fin ») : unité du « pendant » changée dans sa roulette — le nombre reste (« Pendant 4 semaines »
- * devient « Pendant 4 jours »), la date de fin est recalculée. [Interprétation : comme une roulette nombre / unité d'iOS.]
+ * Ligne « Jusqu'au » modifiée (RM-047a) : le nombre « pendant » suit — semaines civiles qui contiennent la date, ou jours début
+ * compris. PLANIF-PENDANT-JUSQUAU : la borne enregistrée devient « jusqu'au ».
  */
-export function withEndUnit(form: FormDraft, endUnit: RepetitionUnit): FormDraft {
-  if (form.endUnit === endUnit) return form;
-  return { ...form, endUnit, endDate: endDateForCount(endUnit, form.startDate, form.endCount) };
-}
-
 export function withEndDate(form: FormDraft, endDate: LocalDate): FormDraft {
-  return { ...form, endDate, endCount: countUntil(form.endUnit, form.startDate, endDate) };
+  return { ...form, endKind: "UNTIL", endDate, endCount: countUntil(form.endUnit, form.startDate, endDate) };
 }
 
 /** « Début le » changé : « pendant » garde son nombre d'unités ; « jusqu'au » garde sa date si elle reste après. */
@@ -301,7 +330,9 @@ export function withStartDate(form: FormDraft, startDate: LocalDate): FormDraft 
  */
 export function withUnit(form: FormDraft, unit: RepetitionUnit): FormDraft {
   if (form.unit === unit) return form;
-  return { ...form, unit, ...(unit === "WEEK" ? { weekdays: [] } : {}) };
+  // PLANIF-PENDANT-JUSQUAU (RM-257) : le « pendant » suit l'unité de la répétition, recompté (`endInUnit`). [Borne inchangée
+  // (recette du 14/12/2026, KO « Fin ») — remplacé.]
+  return endInUnit({ ...form, unit, ...(unit === "WEEK" ? { weekdays: [] } : {}) }, unit);
 }
 
 /**

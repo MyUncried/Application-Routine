@@ -1,9 +1,9 @@
 import * as Crypto from "expo-crypto";
 import { useRouter } from "expo-router";
-import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { Alert, AppState, Linking, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from "react-native";
 import { Gesture, GestureDetector, GestureHandlerRootView } from "react-native-gesture-handler";
-import Reanimated, { FadeIn, FadeOut, useAnimatedStyle, useSharedValue, withTiming } from "react-native-reanimated";
+import Reanimated, { FadeIn, FadeOut } from "react-native-reanimated";
 
 import { formatPhraseDuration } from "@/domain/activities/durationFormat";
 import {
@@ -31,7 +31,7 @@ import {
   effectiveName,
   END_COUNT_MAX,
   END_COUNT_MIN,
-  endLabel,
+  duringValueLabel,
   everyPrefix,
   formTitle,
   initialDraft,
@@ -42,8 +42,6 @@ import {
   unitLabel,
   withEndCount,
   withEndDate,
-  withEndKind,
-  withEndUnit,
   withSelection,
   withStartDate,
   withUnit,
@@ -58,7 +56,6 @@ import { PlanningSelection } from "@/features/planning/PlanningSelection";
 import { formatPlanningSynthesis } from "@/features/planning/planningSummary";
 import { PlanningWheel, type WheelColumn } from "@/features/planning/PlanningWheelPopover";
 import { CALENDAR_HEIGHT, CALENDAR_ZONE_HEIGHT, PeriodDrawer, UNIT_WHEEL_WIDTH, usePeriodCalendarWidth, WHEEL_HEIGHT } from "@/features/programs/PeriodDrawer";
-import { SEGMENT_ZONE, Segmented } from "@/features/programs/ProgramStructureCard";
 import { DurationWheelPicker } from "@/features/sessions/DurationWheelPicker";
 import { NumberWheelPicker } from "@/features/sessions/NumberWheelPicker";
 import { formatCatalogueSessionDuration, type SessionCatalogueProjection } from "@/features/sessions/sessionCatalogueProjection";
@@ -185,7 +182,8 @@ type Mode = { readonly kind: "create" } | { readonly kind: "edit"; readonly rout
  * D-697 : ligne dépliée (une seule à la fois). Début porte deux valeurs touchables séparément : la date (calendrier) et l'heure
  * (roulette). [Popovers près du champ (`EVERY`, `END_COUNT`, `REMINDER`, `TIME`, `START`, `END`) — remplacés.]
  */
-type OpenRow = "PROGRAM" | "START_DATE" | "START_TIME" | "REPETITION" | "END" | "REMINDER";
+// PLANIF-PENDANT-JUSQUAU (14/12/2026) : lignes « Pendant » (`FOR`) et « Jusqu'au » (`UNTIL`). [Ligne « Fin » (`END`) — remplacée.]
+type OpenRow = "PROGRAM" | "START_DATE" | "START_TIME" | "REPETITION" | "FOR" | "UNTIL" | "REMINDER";
 
 /** Recette du 14/12/2026 (KO « Format ») : lignes visibles au plus dans le tiroir de la ligne Programme (au-delà : défilement). */
 const PROGRAM_DRAWER_ROWS = 6;
@@ -837,8 +835,20 @@ export function PlanningScreen({ params }: { readonly params: Params }) {
   const multiplierBounds = boundsOf(form.unit);
   const everyValues = Array.from({ length: multiplierBounds[1]! - multiplierBounds[0]! + 1 }, (_, index) => multiplierBounds[0]! + index);
   const reminder = form.reminderMinutes;
-  // KO « Fin » (14/12/2026) : « pendant » borné par le programme dans sa propre unité (jours ou semaines).
-  const endCountValues = boundWindow === null ? END_COUNTS : END_COUNTS.filter((count) => count <= maxEndCount(form.endUnit, form.startDate, boundWindow.end));
+  // KO « Fin » (14/12/2026) : « pendant » borné par le programme. PLANIF-PENDANT-JUSQUAU : dans l'unité de la répétition ; une date
+  // « jusqu'au » en cours de dernière semaine compte cette semaine (RM-047a) — son nombre reste proposé.
+  const endCountValues =
+    boundWindow === null ? END_COUNTS : END_COUNTS.filter((count) => count <= Math.max(form.endCount, maxEndCount(form.endUnit, form.startDate, boundWindow.end)));
+  /**
+   * PLANIF-PENDANT-JUSQUAU : roulette « Pendant » tournée — la date « jusqu'au » suit (RM-047a). Au-delà de la fin du programme
+   * (semaine entamée par la fin du programme), la borne devient « jusqu'à la fin du programme », qui ne peut être dépassée.
+   */
+  const changeEndCount = (count: number) =>
+    setForm((current) => {
+      if (current === null) return current;
+      const next = withEndCount(current, count);
+      return boundWindow !== null && next.endDate > boundWindow.end ? withEndDate(next, boundWindow.end) : next;
+    });
   const showEndAndDays = editing === null && form.repetitionOn;
   const fullSynthesis = formatPlanningSynthesis(draft, slotDurationLabel(shown.entries, shown.grid, projections));
   const synthesis = overflowing === fullSynthesis ? formatPlanningSynthesis(draft, slotDurationLabel(shown.entries, shown.grid, projections), true) : fullSynthesis;
@@ -989,34 +999,18 @@ export function PlanningScreen({ params }: { readonly params: Params }) {
   ];
   // [Rappel « Autre » (D-524) : roulette heures / minutes (`customReminderColumns`) — retirée par la recette du 14/12/2026.]
   /**
-   * Roulette du « pendant » — recette du 14/12/2026 (Hermann, KO « Fin » : « Pendant doit proposer l'unité jours aussi ») : le nombre
-   * et, à côté, l'unité (jours | semaines), quelle que soit l'unité de la répétition. [Nombre seul, dans l'unité de la répétition —
-   * remplacé.]
+   * Roulette du « pendant » — PLANIF-PENDANT-JUSQUAU (14/12/2026, D-520) : « roulette native du nombre, de 1 à 520, sans unité » ;
+   * l'unité est celle de la répétition (valeur de la ligne). [Recette du 14/12/2026, KO « Fin » : nombre et unité (jours | semaines)
+   * — remplacé.]
    */
   const endCountColumns: WheelColumn[] = [
     {
       values: endCountValues,
       selected: form.endCount,
       width: NUMBER_WHEEL_WIDTH,
-      onChange: (count) => setForm((current) => (current === null ? current : withEndCount(current, count))),
+      onChange: changeEndCount,
       accessibilityLabel: fillTemplate(t.endCountAccessibility, { count: String(form.endCount), unit: unitLabel(form.endUnit, form.endCount) }),
       testID: "planning-end-count-wheel",
-    },
-    {
-      values: REPETITION_UNITS,
-      selected: form.endUnit === "WEEK" ? 1 : 0,
-      format: (value: number) => unitLabel(value === 1 ? "WEEK" : "DAY", form.endCount),
-      width: UNIT_WHEEL_WIDTH,
-      onChange: (value: number) =>
-        setForm((current) => {
-          if (current === null) return current;
-          const next = withEndUnit(current, value === 1 ? "WEEK" : "DAY");
-          // Borne du programme dans la nouvelle unité (`maxEndCount`) : le nombre y est ramené.
-          const max = boundWindow === null ? END_COUNT_MAX : maxEndCount(next.endUnit, next.startDate, boundWindow.end);
-          return next.endCount > max ? withEndCount(next, max) : next;
-        }),
-      accessibilityLabel: t.endUnitWheel,
-      testID: "planning-end-unit-wheel",
     },
   ];
   const startMinimum = boundWindow === null ? todayLocal() : windowStartMinimum(boundWindow, todayLocal());
@@ -1241,60 +1235,38 @@ export function PlanningScreen({ params }: { readonly params: Params }) {
                       </View>
                     </PeriodDrawer>
                     {separator}
-                    {/* D-697 : « Fin : valeur « Jusqu'au 12 oct. 2026 » ou « Pendant 4 semaines ». Dépliée : un contrôle segmenté natif
-                        « Pendant | Jusqu'au ». Jusqu'au : le calendrier intégré. Pendant : une roulette du nombre de semaines. Mêmes
-                        règles qu'aujourd'hui pour la bascule jusqu'au / pendant » (`withEndKind`, recette du 19/11/2026, d4).
-                        Recette du 14/12/2026 — KO « Fin » : la roulette du « pendant » porte aussi l'unité (jours | semaines), bornée
-                        par le programme dans cette unité [À CLARIFIER D-697 « roulette du nombre de semaines », compté dans l'unité de
-                        la répétition — remplacé] ; constat k : « quand on appuie sur Pendant et Jusqu'au, la transition entre la
-                        roulette et le calendrier doit se faire en fondu lentement, idem pour les textes qui sont mis à jour » — fondu
-                        enchaîné de la roulette et du calendrier (tous deux montés), hauteur de la zone animée de même durée, texte de
-                        la ligne en fondu enchaîné. */}
-                    {row("END", t.end, endLabel(form, formatShortDate), "planning-end-row", true)}
-                    <PeriodDrawer
-                      open={openRow === "END"}
-                      height={SEGMENT_ZONE + (form.endKind === "UNTIL" ? CALENDAR_ZONE_HEIGHT : WHEEL_HEIGHT)}
-                      heightDurationMs={fadeMs}
-                      separator={separator}
-                      testID="planning-end-drawer"
-                    >
-                      <View style={styles.segmentZone}>
-                        <Segmented
-                          options={[
-                            { value: "FOR", label: t.duringOption, available: true },
-                            { value: "UNTIL", label: t.untilOption, available: true },
-                          ]}
-                          value={form.endKind}
-                          onChange={(kind) => setForm((current) => (current === null || current.endKind === kind ? current : withEndKind(current)))}
-                          testID="planning-end-kind-segmented"
+                    {/* PLANIF-PENDANT-JUSQUAU (14/12/2026, classe A : D-520, RM-047a, RM-257 ; Figma « P-Planifier une séance — Format en
+                        lignes, Jusqu’au déplié » et « …, Pendant déplié ») : deux lignes toujours affichées et liées — « Pendant »
+                        (« 2 semaines », roulette native du nombre) puis « Jusqu’au » (« 11 oct. 2026 », calendrier) ; une seule dépliée à la
+                        fois ; modifier l'une met l'autre à jour aussitôt, même dépliée. Textes en fondu enchaîné (constat k).
+                        [D-697 : ligne unique « Fin » (« Jusqu'au 12 oct. 2026 » ou « Pendant 4 semaines ») dépliant un segmenté natif
+                        « Pendant | Jusqu'au », le calendrier ou la roulette en fondu enchaîné — remplacé.] */}
+                    {row("FOR", t.duringOption, duringValueLabel(form), "planning-for-row", true)}
+                    <PeriodDrawer open={openRow === "FOR"} height={WHEEL_HEIGHT} separator={separator} testID="planning-for-drawer">
+                      <View style={styles.wheel}>
+                        <PlanningWheel
+                          height={WHEEL_HEIGHT}
+                          columns={endCountColumns}
+                          android={
+                            <NumberWheelPicker
+                              value={form.endCount}
+                              accessibilityLabel={t.during}
+                              onCancel={() => setOpenRow(null)}
+                              onValidate={(count) => {
+                                setOpenRow(null);
+                                changeEndCount(count);
+                              }}
+                              cancelAccessibilityLabel={tReminder.cancel}
+                              validateAccessibilityLabel={tReminder.validate}
+                            />
+                          }
                         />
                       </View>
-                      <View style={styles.crossFadeHost}>
-                        <CrossFadeLayer visible={form.endKind === "UNTIL"} durationMs={fadeMs} height={CALENDAR_ZONE_HEIGHT} testID="planning-end-until-layer">
-                          {calendar(form.endDate, form.startDate, boundWindow?.end, (value) => setForm((current) => (current === null ? current : withEndDate(current, value))), "planning-end-calendar")}
-                        </CrossFadeLayer>
-                        <CrossFadeLayer visible={form.endKind === "FOR"} durationMs={fadeMs} height={WHEEL_HEIGHT} testID="planning-end-for-layer">
-                          <View style={styles.wheel}>
-                            <PlanningWheel
-                              height={WHEEL_HEIGHT}
-                              columns={endCountColumns}
-                              android={
-                                <NumberWheelPicker
-                                  value={form.endCount}
-                                  accessibilityLabel={t.during}
-                                  onCancel={() => setOpenRow(null)}
-                                  onValidate={(count) => {
-                                    setOpenRow(null);
-                                    setForm((current) => (current === null ? current : withEndCount(current, count)));
-                                  }}
-                                  cancelAccessibilityLabel={tReminder.cancel}
-                                  validateAccessibilityLabel={tReminder.validate}
-                                />
-                              }
-                            />
-                          </View>
-                        </CrossFadeLayer>
-                      </View>
+                    </PeriodDrawer>
+                    {separator}
+                    {row("UNTIL", t.untilOption, formatShortDate(form.endDate), "planning-until-row", true)}
+                    <PeriodDrawer open={openRow === "UNTIL"} height={CALENDAR_ZONE_HEIGHT} separator={separator} testID="planning-until-drawer">
+                      {calendar(form.endDate, form.startDate, boundWindow?.end, (value) => setForm((current) => (current === null ? current : withEndDate(current, value))), "planning-end-calendar")}
                     </PeriodDrawer>
                   </Fade>
                 ) : null}
@@ -1410,42 +1382,6 @@ export function PlanningScreen({ params }: { readonly params: Params }) {
       </View>
     </ScreenShell>
     </FadeScope>
-  );
-}
-
-/**
- * Recette du 14/12/2026 (Hermann, constat k) : couche du fondu enchaîné de la Fin (calendrier « Jusqu'au », roulette « Pendant ») —
- * toujours montée, à sa hauteur définitive (comme `PeriodDrawer` : le calendrier natif n'est jamais recréé) ; seule son opacité change.
- * Couche effacée : ni touchers ni VoiceOver.
- */
-function CrossFadeLayer({
-  visible,
-  durationMs,
-  height,
-  testID,
-  children,
-}: {
-  readonly visible: boolean;
-  readonly durationMs: number;
-  readonly height: number;
-  readonly testID: string;
-  readonly children: ReactNode;
-}) {
-  const shown = useSharedValue(visible ? 1 : 0);
-  useEffect(() => {
-    shown.set(withTiming(visible ? 1 : 0, { duration: durationMs }));
-  }, [visible, durationMs, shown]);
-  const style = useAnimatedStyle(() => ({ opacity: shown.value }));
-  return (
-    <Reanimated.View
-      style={[styles.crossFadeLayer, { height }, style]}
-      pointerEvents={visible ? "auto" : "none"}
-      accessibilityElementsHidden={!visible}
-      importantForAccessibility={visible ? "auto" : "no-hide-descendants"}
-      testID={testID}
-    >
-      {children}
-    </Reanimated.View>
   );
 }
 
@@ -1686,12 +1622,9 @@ const styles = StyleSheet.create({
   programOptionSeparator: { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.border, marginHorizontal: spacing[12], paddingHorizontal: spacing[4] },
   programOptionLabel: { ...type.body, fontSize: 15, color: colors.textPrimary, flexShrink: 1 },
   // Constat k : calendrier et roulette de la Fin superposés en haut de la zone, en fondu enchaîné.
-  crossFadeHost: { flex: 1 },
-  crossFadeLayer: { position: "absolute", top: 0, left: 0, right: 0 },
   separator: { height: 1, backgroundColor: colors.border, marginHorizontal: spacing[12] },
   calendar: { flex: 1, alignItems: "center" },
   wheel: { height: WHEEL_HEIGHT, alignItems: "center", justifyContent: "center" },
-  segmentZone: { height: SEGMENT_ZONE },
   // Figma `12650:27854` : libellés 16 regular (titre « Séance par créneau »).
   label: { ...type.body, fontSize: 16, lineHeight: 20, color: colors.textPrimary },
   // D-697 : pastilles L M M J V S D dans la ligne Jours. [Rangée pleine largeur sous la phrase (D-520) — remplacée.]

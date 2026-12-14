@@ -1,4 +1,4 @@
-import { forEndUnit, parseLocalDate, type LocalDate, type LocalTime, type RoutineDraft, type Weekday } from "@/domain/planning/Routine";
+import { endDateForCount, forEndUnit, parseLocalDate, type LocalDate, type LocalTime, type RoutineDraft, type Weekday } from "@/domain/planning/Routine";
 import { fillTemplate } from "@/features/activities/movementChoicePresentation";
 import { strings } from "@/shared/i18n";
 import { clockTime } from "@/shared/i18n/format";
@@ -76,8 +76,10 @@ export function formatPlanningSynthesis(draft: SynthesisInput, duration: string,
       );
     }
     segments.push(`${t.summary.at} ${time}`);
-    if (repetition.end.kind === "UNTIL") segments.push(fillTemplate(t.summary.until, { date: formatLongDate(repetition.end.date) }));
-    else segments.push(duringLabel(forEndUnit(repetition), repetition.end.count));
+    // PLANIF-PENDANT-JUSQUAU (14/12/2026) : « Phrase de synthèse en haut : date de fin à jour » — la date « jusqu'au », aussi pour
+    // une borne « pendant » (date équivalente, RM-047a). [« pendant N semaines » pour une borne « pendant » — remplacé.]
+    const endDate = repetition.end.kind === "UNTIL" ? repetition.end.date : endDateForCount(forEndUnit(repetition), draft.startDate, repetition.end.count);
+    segments.push(fillTemplate(t.summary.until, { date: formatLongDate(endDate) }));
     parts.push(segments.join(", "));
   }
   return duration === "" ? parts.join("") : `${duration} ${parts.join("")}`;

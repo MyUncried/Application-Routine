@@ -1,0 +1,87 @@
+import { describe, expect, it } from "@jest/globals";
+
+import { EVERY_TIME } from "@/domain/planning/Routine";
+import { draftFromRoutine, duringValueLabel, initialDraft, toRoutineDraft, withEndCount, withEndDate, withUnit, type FormDraft } from "@/features/planning/planningDraft";
+import { formatPlanningSynthesis } from "@/features/planning/planningSummary";
+
+/**
+ * PLANIF-PENDANT-JUSQUAU (14/12/2026, classe A : D-520, RM-047a, RM-257) — lignes « Pendant » et « Jusqu'au » liées : conversion
+ * dans les deux sens, en semaines et en jours. Exemple Figma : début le 29 sept. 2026 (mardi), « 2 semaines » = « 11 oct. 2026 ».
+ */
+const entries = [{ id: "e", sessionId: "s", frequency: EVERY_TIME }];
+const now = new Date(2026, 0, 1);
+const weekly = (): FormDraft => ({ ...initialDraft("2026-09-29", entries, now), repetitionOn: true, unit: "WEEK", weekdays: [2] });
+const daily = (): FormDraft => withUnit(weekly(), "DAY");
+
+describe("PLANIF-PENDANT-JUSQUAU — semaines", () => {
+  it("Pendant → Jusqu'au : N semaines civiles depuis celle du début, date = dimanche de la N-ième", () => {
+    const form = withEndCount(weekly(), 2);
+    expect([form.endKind, form.endCount, form.endDate]).toEqual(["FOR", 2, "2026-10-11"]);
+    expect(duringValueLabel(form)).toBe("2 semaines");
+    expect(withEndCount(weekly(), 1).endDate).toBe("2026-10-04");
+    expect(duringValueLabel(withEndCount(weekly(), 1))).toBe("1 semaine");
+  });
+
+  it("Jusqu'au → Pendant : une date en cours de semaine donne les semaines civiles qui la contiennent ; la date est gardée", () => {
+    const thursday = withEndDate(withEndCount(weekly(), 5), "2026-10-08");
+    expect([thursday.endKind, thursday.endCount, thursday.endDate]).toEqual(["UNTIL", 2, "2026-10-08"]);
+    expect(withEndDate(weekly(), "2026-10-11").endCount).toBe(2);
+    expect(withEndDate(weekly(), "2026-10-12").endCount).toBe(3);
+    // Début de semaine (le jour même) : 1 semaine.
+    expect(withEndDate(weekly(), "2026-09-29").endCount).toBe(1);
+  });
+
+  it("borne enregistrée : celle de la dernière ligne modifiée", () => {
+    expect(toRoutineDraft(withEndCount(weekly(), 2), "x").repetition?.end).toEqual({ kind: "FOR", count: 2 });
+    expect(toRoutineDraft(withEndDate(weekly(), "2026-10-08"), "x").repetition?.end).toEqual({ kind: "UNTIL", date: "2026-10-08" });
+  });
+});
+
+describe("PLANIF-PENDANT-JUSQUAU — jours (début compris)", () => {
+  it("Pendant → Jusqu'au : date = début + N − 1", () => {
+    const form = withEndCount(daily(), 10);
+    expect([form.endUnit, form.endCount, form.endDate]).toEqual(["DAY", 10, "2026-10-08"]);
+    expect(duringValueLabel(form)).toBe("10 jours");
+    expect(withEndCount(daily(), 1).endDate).toBe("2026-09-29");
+  });
+
+  it("Jusqu'au → Pendant : nombre de jours, début compris", () => {
+    expect(withEndDate(daily(), "2026-10-03").endCount).toBe(5);
+    expect(withEndDate(daily(), "2026-09-29").endCount).toBe(1);
+  });
+});
+
+describe("PLANIF-PENDANT-JUSQUAU — unité de la répétition (RM-257)", () => {
+  it("changer d'unité garde la forme ; « jusqu'au » garde sa date, le nombre est recompté", () => {
+    const until = withEndDate(weekly(), "2026-10-08");
+    const inDays = withUnit(until, "DAY");
+    expect([inDays.endKind, inDays.endUnit, inDays.endDate, inDays.endCount]).toEqual(["UNTIL", "DAY", "2026-10-08", 10]);
+    const back = withUnit(inDays, "WEEK");
+    expect([back.endUnit, back.endDate, back.endCount]).toEqual(["WEEK", "2026-10-08", 2]);
+  });
+
+  it("« pendant » recompté dans la nouvelle unité ; sa date suit le nouveau nombre", () => {
+    const inDays = withUnit(withEndCount(weekly(), 2), "DAY");
+    expect([inDays.endKind, inDays.endUnit, inDays.endCount, inDays.endDate]).toEqual(["FOR", "DAY", 13, "2026-10-11"]);
+    expect(toRoutineDraft(inDays, "x").repetition?.end).toEqual({ kind: "FOR", count: 13 });
+  });
+
+  it("relu : un « pendant » enregistré dans une autre unité est recompté dans celle de la répétition", () => {
+    const reread = draftFromRoutine({
+      entries,
+      startDate: "2026-09-29",
+      time: "08:00",
+      repetition: { unit: "WEEK", every: 1, weekdays: [2], end: { kind: "FOR", count: 10, unit: "DAY" } },
+    });
+    expect([reread.endKind, reread.endUnit, reread.endCount, reread.endDate]).toEqual(["FOR", "WEEK", 2, "2026-10-11"]);
+  });
+});
+
+describe("PLANIF-PENDANT-JUSQUAU — phrase de synthèse", () => {
+  it("affiche la date de fin à jour, aussi pour une borne « pendant »", () => {
+    const draft = toRoutineDraft(withEndCount(weekly(), 2), "x");
+    expect(formatPlanningSynthesis(draft, "")).toContain("jusqu’au 11 octobre 2026");
+    const days = toRoutineDraft(withEndCount(daily(), 10), "x");
+    expect(formatPlanningSynthesis(days, "")).toContain("jusqu’au 8 octobre 2026");
+  });
+});
