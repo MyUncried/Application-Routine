@@ -32,3 +32,6 @@ Registre, formats, prompt, ce rapport.
 
 ## Complément 02:05
 Constat de la session de développement : le code affichait la ligne aussi en EMOM (grisée) et en Death by (imposée) ; l'affirmation initiale « déjà absente » était inexacte. Hermann valide le retrait partout. Registre, annotations EMOM / Death by du document des formats et prompt mis à jour. Figma : aucun écran EMOM ou Death by ne portait la ligne.
+
+## Complément 10:50
+Diagnostic de la session de développement (rapport `2026-12-14_DIAG-BOUTON-ECHEC-PAR-FORMAT.md`, commit `0146c6edf`) : le bouton « À l'échec » suit la règle par format en séries identiques, mais s'affiche en séries variables quel que soit le format. Hermann valide la règle unique (D-637 (2a)) : retrait en séries variables pour For time, EMOM et Death by. Registre mis à jour.
