@@ -709,6 +709,7 @@ Recette du 14/12/2026 (Hermann, capture iPhone), recopiée : « Pourquoi ne resp
 | Vue Routines groupée, carte révisée, fréquence en toutes lettres | B | D-695 (révision du 14/12/2026) | Branche de documentation, selon Hermann. Aucun patch préparé. |
 | Pas d'année, tailles fixes, jauge plus haute | B | Recette du 14/12/2026 ci-dessus | La règle « année si différente » du registre D-695 (branche de documentation) contredit « Pas d'année » ; non corrigée ici (source normative sur la branche de documentation). |
 | Hauteur 6 de la jauge, fréquences non listées | C | — | Interprétations ci-dessus. |
+| Carte de 80 au lieu de 84, emplacements inchangés (2 au-dessus et 2 au-dessous, 8 entre les cartes) | B | Recette du 14/12/2026, Hermann : « Écran calendrier, vue Routines : diminue de 2px la hauteur des cartes en haut et en bas, laisse l'emplacement des cartes tel qu'il est, cela va augmenter l'espace entre de six cartes » | Registre D-695 « Hauteur : 84 » : `patch-D695-hauteur-80.patch`, `git apply --check` OK sur `origin/docs/programmes-paliers-reconciliation-20261210` — **préparé, non appliqué**. Écart sous l'en-tête de groupe : 6 au lieu de 4 (conséquence des emplacements gardés). |
 
 ## Recette du 14/12/2026 — corrections D-697 et carte de routine dépliée
 

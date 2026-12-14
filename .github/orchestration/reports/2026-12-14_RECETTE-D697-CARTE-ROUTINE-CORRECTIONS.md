@@ -67,3 +67,11 @@ Commit de livraison indiqué dans le message final ; branche poussée sur origin
 - Analyse : la seule différence restante avec le dernier état correct (avant `5a256bfa2`) est le passage de « Planifier » en plein écran (constat h). Aucune autre feuille de l'app n'est posée sur une modale plein écran avec un détent ; la feuille du catalogue posée dessus monte jusqu'en haut. Attribution : plausible (seul changement restant), mécanisme natif non démontré.
 - Correction : « Planifier » revient en feuille native (`NATIVE_SHEET_OPTIONS`), en-tête sans marge de zone sûre. Constat h rouvert, À CLARIFIER.
 - Tests : `npx jest -w 2 src/features/planning app/__tests__/rootLayoutGesture.test.tsx` 267 réussis, 1 ignoré ; `tsc` 0 erreur ; eslint propre.
+
+## Complément 3 — hauteur des cartes de la vue Routines (14/12/2026)
+- Demande de Hermann : « Écran calendrier, vue Routines : diminue de 2px la hauteur des cartes en haut et en bas, laisse l'emplacement des cartes tel qu'il est, cela va augmenter l'espace entre de six cartes » (lu « entre les cartes »).
+- Modification : `JOURNAL_ROW_HEIGHT` 84 → 80 (`JournalRoutineCard.tsx`, carte et actions glissées) ; élément de liste `item` (`JournalScreen.tsx`) : 2 au-dessus, 6 au-dessous (au lieu de 0 / 4). Pas de la liste inchangé (88) ; chaque carte reste centrée dans son ancien emplacement ; 8 entre deux cartes. Contenu de la carte toujours centré verticalement (marges internes inchangées).
+- Effet de bord : 6 entre l'en-tête de groupe et la première carte au lieu de 4 (même emplacement de carte qu'avant).
+- Synchronisation documentaire : classe B ; spec du lot (table D-695 révisée) ; registre D-695 « Hauteur : 84 » : `_bmad-output/programmes-vues-descriptives/patch-D695-hauteur-80.patch`, `git apply --check` OK sur un index temporaire — préparé, non appliqué.
+- Tests : `npx jest -w 2 src/features/planning` 260 réussis, 1 ignoré (2 tests ajustés : hauteur 80, marges 2 / 6) ; `tsc` 0 erreur ; eslint propre.
+- À vérifier sur iPhone : hauteur et espacement des cartes, glisser (actions de 80 de haut).

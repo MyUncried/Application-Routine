@@ -48,7 +48,10 @@ import { useReduceMotion } from "@/shared/ui/useReduceMotion";
  * calendrier (ligne 3) — remplacés pour la carte complète. Variantes `compact` et `selection` inchangées.]
  */
 
-export const JOURNAL_ROW_HEIGHT = 84;
+// Recette du 14/12/2026 (Hermann, Routines : « diminue de 2px la hauteur des cartes en haut et en bas, laisse l'emplacement des
+// cartes tel qu'il est ») : 80. L'emplacement de 84 est gardé par la marge de 2 de chaque côté de la carte dans la liste
+// (`JournalScreen`, `item`). [84 — remplacé.]
+export const JOURNAL_ROW_HEIGHT = 80;
 const FRAME_WIDTH = 80;
 const BAR_WIDTH = 6;
 /** D-695 (14/12/2026 ; Figma `14706:26801`) : jauge à 10 du repère d'état et 10 du bord droit du cadre. */

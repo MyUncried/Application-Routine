@@ -235,8 +235,9 @@ describe("Journal des routines (D-535)", () => {
     expect(text("journal-group-p-new-dates")).toBe("1er août – 31 oct.");
     expect(StyleSheet.flatten(screen.getByTestId("journal-group-p-new-dates").props.style).fontSize).toBe(12);
     expect(StyleSheet.flatten(screen.getByTestId("journal-group-p-new-dot").props.style)).toMatchObject({ width: 10, height: 10, backgroundColor: "#D3E6F5" });
-    // Espace de 4 entre les cartes.
-    expect(StyleSheet.flatten(screen.getByTestId(`journal-item-${oldLate.id}`).props.style).paddingBottom).toBe(4);
+    // Recette du 14/12/2026 : cartes de 80, emplacements de 84 inchangés — 2 au-dessus, 6 au-dessous, soit 8 entre les cartes.
+    // [Espace de 4 entre les cartes — remplacé.]
+    expect(StyleSheet.flatten(screen.getByTestId(`journal-item-${oldLate.id}`).props.style)).toMatchObject({ paddingTop: 2, paddingBottom: 6 });
     // Recherche inchangée : un groupe sans routine retenue disparaît.
     fireEvent.changeText(screen.getByTestId("journal-search"), "Récent");
     expect(screen.getByTestId("journal-group-p-new")).toBeTruthy();

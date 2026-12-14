@@ -545,7 +545,9 @@ const styles = StyleSheet.create({
   list: { flex: 1, marginTop: -CONTEXT_BAND_FADE_HEIGHT },
   listContent: { paddingTop: spacing[8] + CONTEXT_BAND_FADE_HEIGHT },
   // D-695 (Hermann, 14/12/2026) : « Espace de 4 pt entre les cartes ». [DSF Journal § 1 : cartes espacées de 8 — remplacé.]
-  item: { paddingBottom: spacing[4] },
+  // Recette du 14/12/2026 (cartes de 80 au lieu de 84, emplacements inchangés) : 2 au-dessus et 2 de plus au-dessous de la carte,
+  // soit 8 entre deux cartes ; pas de la liste inchangé (88). [4 sous la carte seulement — remplacé.]
+  item: { paddingTop: 2, paddingBottom: spacing[4] + 2 },
   // D-695 (Figma `1992:5510`) : en-tête de groupe de 32, texte à 10 du haut ; pastille 10 et nom séparés de 8 ; dates au bord
   // droit, à 10 de la marge de contenu ; 4 sous l'en-tête (écart de la liste).
   groupHeader: {
