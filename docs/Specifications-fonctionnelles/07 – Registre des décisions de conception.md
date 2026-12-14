@@ -3670,7 +3670,7 @@ Décision de Hermann du 14/12/2026 (numéro provisoire, renuméroté à la fusio
 - (1) **En-tête de programme en bande teintée sur toute la largeur de l'écran** : bande à angles droits, à la couleur du programme à 12 %, bordée de **deux barres verticales de 6 px de la teinte la plus foncée du programme** (même position que les traits d'état des routines), contenant le nom (gras) et les dates à droite.
 - (2) **Plus de pastille ronde** : la couleur est portée par la bande horizontale et les deux barres verticales ; le nom du programme est calé à gauche (remplace la pastille pastel de 10 px). Teinte la plus foncée des barres : même teinte, saturation d'au moins 60 %, luminosité 28 %.
 - (3) **Cartes de routine inchangées** (pas d'effet patchwork) : le lien avec le programme est porté par la seule bande de l'en-tête. Les traits épais gauche et droit gardent la couleur de l'état de la routine.
-- (4) **Espacement** : 24 px (au lieu de 4) au-dessus de chaque en-tête de programme, sauf le premier.
+- (4) **Espacement autour de la bande** : 40 px au-dessus de chaque bande de programme (12 px pour la première, en haut de la liste) et 12 px entre la bande et la première routine du programme (au lieu de 4 px partout).
 - (5) **« Sans programme »** : en-tête neutre, sans bande.
 - **Palette** : les couleurs des programmes doivent avoir des teintes bien espacées pour rester distinguables.
 - **Écran Figma (14/12/2026)** : « Calendrier — Journal — MVP » modifié directement (bandes pleine largeur avec barres foncées des en-têtes « Préparation trail » et « Rééducation genou » ; cartes de routine inchangées). Rendu non vérifié visuellement.

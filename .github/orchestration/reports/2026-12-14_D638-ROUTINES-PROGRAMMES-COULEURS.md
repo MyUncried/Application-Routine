@@ -15,3 +15,6 @@ Retour de Hermann : titre du programme disparu (la bande, insérée dans l'auto-
 
 ## Complément 10:30
 Demande de Hermann : retirer la pastille ronde (couleur déjà portée par les bandes). Figma : pastille supprimée, nom recalé à gauche. Registre, prompt mis à jour. Rendu non vérifié visuellement.
+
+## Complément 10:35
+Demande de Hermann : plus d'espace avant et après la bande. Figma : 40 px avant (12 px pour la première), 12 px après. Registre et prompt mis à jour. Rendu non vérifié visuellement.
