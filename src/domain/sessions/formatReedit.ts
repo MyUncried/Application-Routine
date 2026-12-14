@@ -79,6 +79,8 @@ function valuesOf(model: FormatModelKey, exercise: SessionDraftExercise): Moveme
         ...(typeof settings.incrementPerRound === "number" ? { increment: settings.incrementPerRound } : {}),
         loadKg: loadOf(loads[0]),
         ...loadOn,
+        // D-692 (14/12/2026) : unité et mesure d'un mouvement AMRAP en Distance, comme au For time.
+        ...(parameters.mode === "DISTANCE" && parameters.distance !== undefined ? { distance: parameters.distance } : {}),
       };
     case "EMOM":
     case "SUPERSET":
