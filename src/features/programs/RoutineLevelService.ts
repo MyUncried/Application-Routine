@@ -38,6 +38,8 @@ export type RoutineLevelServiceDependencies = {
   readonly programName?: (programId: string) => Promise<string | null>;
 };
 
+export type RoutineLevelSummary = { readonly count: number; readonly activeRank: number | null; readonly nature: LevelNature };
+
 /** Matrice des paliers (PROG 14, étape 5C) : routine, état, séances de la routine et leurs paramètres éligibles (PROG 14b). */
 export type RoutineLevelEditor = {
   readonly routineId: string;
@@ -122,6 +124,13 @@ export class RoutineLevelService {
     });
     const activeLevel = state.levels.find((level) => level.id === derivation.activeLevelId) ?? null;
     return { state, derivation, activeLevel, nature: natureOn(state.natures, today, hasPhases), pastIds: pastLevelIds(state.levels, derivation.activeLevelId) };
+  }
+
+  /** Synthèse (ligne « Paliers », carte de routine, Journal, Agenda) : nombre de paliers et rang du palier actif ; lecture seule. */
+  async summary(routineId: string, today: LocalDate): Promise<RoutineLevelSummary | null> {
+    const view = await this.view(routineId, today);
+    if (view === null) return null;
+    return { count: view.state.levels.length, activeRank: view.activeLevel?.position ?? null, nature: view.nature };
   }
 
   /** Données de la matrice (lecture sans écriture). */

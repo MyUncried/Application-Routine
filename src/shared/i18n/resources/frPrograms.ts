@@ -602,5 +602,18 @@ export const programs = {
     trackedSave: "Valider les paramètres suivis",
     saveFailed: "Les paliers n’ont pas pu être enregistrés.",
     wheel: "{label}, {value}",
+    /** Étape 5D : ligne « Paliers [Aucun | synthèse] » (plan détaillé § 4) ; synthèse [interprétation]. */
+    row: "Paliers",
+    rowNone: "Aucun",
+    summary: "Palier {rank} sur {count}",
+    summaryWaiting: "{count} paliers",
+    summaryOne: "1 palier",
+    rowAccessibility: "Paliers : {value}",
+    edit: "Modifier",
+    /** Journal : palier actif et passage manuel ; Agenda : mention sans action. */
+    journalLevel: "Palier {rank} sur {count}",
+    passManually: "Passer au palier suivant",
+    lastLevel: "Dernier palier",
+    agendaLevel: "Palier {rank}",
   },
 } as const;

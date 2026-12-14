@@ -1,6 +1,6 @@
 import { useFocusEffect, useRouter } from "expo-router";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { ScrollView, StyleSheet, Text, View } from "react-native";
+import { Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import type { OccurrenceExecution } from "@/domain/planning/occurrenceExecutions";
@@ -32,6 +32,7 @@ import { DrawerReveal } from "@/features/sessions/DrawerReveal";
 import { AccentBar, GradientFill, SILVER_BAND_STOPS } from "@/features/planning/silverGlass";
 import { formatPeriod } from "@/features/programs/programPresentation";
 import { useOptionalProgramService } from "@/features/programs/ProgramServiceContext";
+import type { RoutineLevelSummary } from "@/features/programs/RoutineLevelService";
 import type { RoutineDeletionPlan } from "@/features/planning/PlanningService";
 import { usePlanningService } from "@/features/planning/PlanningServiceContext";
 import { primeRoutineOpening } from "@/features/planning/routineOpeningRelay";
@@ -92,6 +93,35 @@ export function JournalScreen({ onChangeView }: { readonly onChangeView: (view: 
   // D-695 (14/12/2026, D-694) : programmes, pour les en-têtes de groupe (nom, dates, couleur 1 du thème). Sans service (tests
   // isolés) : aucun — toutes les routines dans « Sans programme ». [13/12/2026 : pastille de la ligne 2 de la carte — remplacé.]
   const programService = useOptionalProgramService();
+  // Lot 5, étape 5D (plan détaillé § 4) : palier actif des routines qui en ont, et passage manuel « Passer au palier suivant »
+  // (consolidé, point d'écriture). Lecture seule sinon.
+  const [levelSummaries, setLevelSummaries] = useState<ReadonlyMap<string, RoutineLevelSummary>>(new Map());
+  const [levelsReload, setLevelsReload] = useState(0);
+  useEffect(() => {
+    const service = programService?.routineLevels ?? null;
+    if (service === null || programService === null || routines === null) return undefined;
+    let live = true;
+    const today = programService.today();
+    const attached = routines.filter((routine) => routine.programId != null);
+    Promise.all(attached.map(async (routine) => [routine.id, await service.summary(routine.id, today)] as const)).then(
+      (entries) => {
+        if (!live) return;
+        setLevelSummaries(new Map(entries.filter((entry): entry is readonly [string, RoutineLevelSummary] => entry[1] !== null && entry[1].count > 0)));
+      },
+      () => undefined,
+    );
+    return () => {
+      live = false;
+    };
+  }, [programService, routines, levelsReload]);
+  const passLevel = (routineId: string) => {
+    const service = programService?.routineLevels ?? null;
+    if (service === null || programService === null) return;
+    service.passManually(routineId, programService.currentStamp()).then(
+      () => setLevelsReload((count) => count + 1),
+      (error: unknown) => console.error("Le passage au palier suivant a échoué.", error),
+    );
+  };
   const [programs, setPrograms] = useState<ReadonlyMap<string, Program>>(new Map());
   const [loadFailed, setLoadFailed] = useState(false);
   const [expanded, setExpanded] = useState<ReadonlySet<string>>(new Set());
@@ -513,6 +543,25 @@ export function JournalScreen({ onChangeView }: { readonly onChangeView: (view: 
                         />
                       </View>
                     ))}
+                    {(() => {
+                      const levels = levelSummaries.get(routine.id);
+                      if (levels === undefined || levels.activeRank === null) return null;
+                      const last = levels.activeRank >= levels.count;
+                      return (
+                        <View style={styles.levelsLine} testID={`journal-item-${routine.id}-levels`}>
+                          <Text style={styles.levelsText} testID={`journal-item-${routine.id}-levels-text`}>
+                            {fillTemplate(strings.programs.levels.journalLevel, { rank: String(levels.activeRank), count: String(levels.count) })}
+                          </Text>
+                          {last ? (
+                            <Text style={styles.levelsLast}>{strings.programs.levels.lastLevel}</Text>
+                          ) : (
+                            <Pressable onPress={() => passLevel(routine.id)} accessibilityRole="button" hitSlop={8} testID={`journal-item-${routine.id}-levels-pass`}>
+                              <Text style={styles.levelsPass}>{strings.programs.levels.passManually}</Text>
+                            </Pressable>
+                          )}
+                        </View>
+                      );
+                    })()}
                   </View>
                 </JournalRoutineExpansion>
               </DrawerReveal>
@@ -652,6 +701,10 @@ const styles = StyleSheet.create({
   // [Zone dépliée aux marges de l'écran, 8 sous la carte (`expanded`) — remplacé le 14/12/2026 par `JournalRoutineExpansion`.]
   // Séances d'un parcours rapprochées (r20-j-deploye, 20/11/2026).
   expandedSessions: { gap: spacing[4] },
+  levelsLine: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: spacing[8], paddingTop: spacing[4] },
+  levelsText: { fontFamily: "Inter", fontSize: 14, color: colors.textPrimary },
+  levelsPass: { fontFamily: "Inter", fontWeight: "500", fontSize: 14, color: colors.primary },
+  levelsLast: { fontFamily: "Inter", fontSize: 14, color: colors.textSecondary },
   // Même filet que celui de la composition (`SessionCompositionTree`) : 1, retrait de 8, couleur des séparateurs ; 4 au-dessus du nom.
   sessionDivider: { height: 1, marginHorizontal: spacing[8], marginBottom: spacing[4], backgroundColor: colors.divider },
   expandedSession: { fontFamily: "Inter_600SemiBold", fontWeight: "600", fontSize: 14, color: colors.textPrimary },

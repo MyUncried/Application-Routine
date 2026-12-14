@@ -53,7 +53,9 @@ import { ProgramStructureCard } from "./ProgramStructureCard";
 import { planDuration, ProgramPlan } from "./ProgramPlan";
 import { buildDescriptivePlan } from "./planDescription";
 import { buildProgramPlan, canShift, defaultPlanView, isDescriptiveView, openingDay, routinePhaseTotal, shiftWindow, windowFor, type PlanWindow, type ProgramPlanModel } from "./programPlanModel";
+import { levelsSummaryText } from "./levelMatrixPresentation";
 import { ProgramRoutineCard } from "./ProgramRoutineCard";
+import type { RoutineLevelSummary } from "./RoutineLevelService";
 import type { ProgramPlanView } from "@/domain/programs/ProgramRepository";
 import type { AgendaExecution } from "@/domain/planning/occurrenceExecutions";
 import type { Occurrence } from "@/domain/planning/occurrences";
@@ -435,6 +437,23 @@ export function ProgramSheetScreen({ params }: { readonly params: Params }) {
     };
   }, [programs, planStart, planEnd, planReload]);
 
+  // Lot 5, étape 5D : ligne « Paliers : » de la carte de routine — synthèse du palier (lecture seule), relue au retour.
+  const [selectedLevels, setSelectedLevels] = useState<{ readonly routineId: string; readonly summary: RoutineLevelSummary | null } | null>(null);
+  const selectedLevelsRoutineId = selectedRoutineId;
+  useEffect(() => {
+    const service = programs.routineLevels;
+    if (selectedLevelsRoutineId === null || service === null) return undefined;
+    let live = true;
+    service.summary(selectedLevelsRoutineId, programs.today()).then(
+      (summary) => {
+        if (live) setSelectedLevels({ routineId: selectedLevelsRoutineId, summary });
+      },
+      () => undefined,
+    );
+    return () => {
+      live = false;
+    };
+  }, [programs, selectedLevelsRoutineId, planReload]);
   if (draft === null) return <ScreenShell backgroundColor={colors.catalogueProgramsBackground}>{null}</ScreenShell>;
 
   const issues = validateProgramDraft(draft);
@@ -1285,7 +1304,7 @@ export function ProgramSheetScreen({ params }: { readonly params: Params }) {
                 nativeGesture
                 testID="program-routine-card-swipe"
               >
-                <ProgramRoutineCard name={selectedRoutine.name} planning={routinePlanning(selectedRoutine)} levels={strings.programs.plan.noLevels} />
+                <ProgramRoutineCard name={selectedRoutine.name} planning={routinePlanning(selectedRoutine)} levels={selectedLevels?.routineId === selectedRoutine.id ? levelsSummaryText(selectedLevels.summary) : strings.programs.plan.noLevels} />
               </SwipeActionsRow>
             </View>
           )}

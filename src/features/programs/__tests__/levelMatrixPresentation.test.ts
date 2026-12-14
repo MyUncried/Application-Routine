@@ -5,6 +5,7 @@ import {
   formatPassValue,
   isMatrixParameter,
   levelsSubtitle,
+  levelsSummaryText,
   levelTrend,
   natureChoices,
   parameterLabel,
@@ -66,5 +67,13 @@ describe("présentation de la matrice des paliers", () => {
   it("sous-titre", () => {
     expect(levelsSubtitle({ programName: "Rééducation genou", activeRank: 2, activeSince: "6 oct." })).toBe("Rééducation genou · palier 2 actif depuis le 6 oct.");
     expect(levelsSubtitle({ programName: null, activeRank: null, activeSince: null })).toBe("Aucun palier");
+  });
+
+  it("synthèse : Aucun, Palier N sur M, nombre avant activation", () => {
+    expect(levelsSummaryText(null)).toBe("Aucun");
+    expect(levelsSummaryText({ count: 0, activeRank: null })).toBe("Aucun");
+    expect(levelsSummaryText({ count: 4, activeRank: 2 })).toBe("Palier 2 sur 4");
+    expect(levelsSummaryText({ count: 3, activeRank: null })).toBe("3 paliers");
+    expect(levelsSummaryText({ count: 1, activeRank: null })).toBe("1 palier");
   });
 });

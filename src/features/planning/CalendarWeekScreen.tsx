@@ -17,6 +17,8 @@ import { ParcoursBadge } from "@/features/planning/ParcoursBadge";
 import { fillTemplate } from "@/features/activities/movementChoicePresentation";
 import { SwipeActionsRow, type SwipeAction } from "@/features/activities/SwipeActionsRow";
 import { usePlanningService } from "@/features/planning/PlanningServiceContext";
+import { useOptionalProgramService } from "@/features/programs/ProgramServiceContext";
+import type { RoutineLevelSummary } from "@/features/programs/RoutineLevelService";
 import { strings } from "@/shared/i18n";
 import { DecisionDialog } from "@/features/sessions/DecisionDialog";
 import { formatAgendaMonth, zonesLine } from "@/features/planning/agendaFormat";
@@ -263,6 +265,31 @@ export function CalendarWeekScreen({
     return executedProjections(snapshots, categories);
   }, [snapshots, projections]);
   const routinesById = useMemo(() => new Map(routines.map((routine) => [routine.id, routine])), [routines]);
+  // Lot 5, étape 5D (plan détaillé § 4) : mention du palier actif sur les cartes des créneaux du jour et à venir, sans action.
+  const programService = useOptionalProgramService();
+  const [levelRanks, setLevelRanks] = useState<ReadonlyMap<string, RoutineLevelSummary>>(new Map());
+  useEffect(() => {
+    const service = programService?.routineLevels ?? null;
+    if (service === null || programService === null) return undefined;
+    let live = true;
+    const today = programService.today();
+    const attached = routines.filter((routine) => routine.programId != null);
+    Promise.all(attached.map(async (routine) => [routine.id, await service.summary(routine.id, today)] as const)).then(
+      (entries) => {
+        if (live) setLevelRanks(new Map(entries.filter((entry): entry is readonly [string, RoutineLevelSummary] => entry[1] !== null && entry[1].activeRank !== null)));
+      },
+      () => undefined,
+    );
+    return () => {
+      live = false;
+    };
+  }, [programService, routines]);
+  const levelPrefixOf = (card: AgendaCard) => {
+    const occurrence = card.occurrence;
+    if (occurrence === undefined || occurrence.date < todayLocal()) return "";
+    const rank = levelRanks.get(occurrence.routineId)?.activeRank ?? null;
+    return rank === null ? "" : fillTemplate(strings.programs.levels.agendaLevel, { rank: String(rank) });
+  };
   // Contre-recette du 23/11/2026 (constat i) : routines à plusieurs Séances, parcours à chaque créneau.
   const parcoursRoutines = useMemo(() => new Set(routines.filter((routine) => routine.entries.length > 1).map((routine) => routine.id)), [routines]);
   // D-560 (22/11/2026), développé le 23/11/2026 : routines sans répétition (créneau unique), créneaux marqués hors répétition.
@@ -569,6 +596,7 @@ export function CalendarWeekScreen({
             // [« — » d'une Séance suivante de parcours : pas d'heure, pas d'astérisque — choix de Claude.]
             timeMarked={outsideMark !== "" && card.timeLabel !== "—"}
             detail={detailOf(card)}
+            detailPrefix={levelPrefixOf(card)}
             status={card.status}
             startable={startable}
             expanded={isExpanded}

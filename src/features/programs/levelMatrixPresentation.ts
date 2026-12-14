@@ -162,6 +162,13 @@ export function natureChoices(hasPhases: boolean): readonly LevelNature[] {
   return hasPhases ? ["MANUAL", "DURATION", "SESSIONS", "PHASE_TRANSITION"] : ["MANUAL", "DURATION", "SESSIONS"];
 }
 
+/** Synthèse des paliers (ligne « Paliers », carte de routine) : « Aucun », « Palier 2 sur 4 », ou leur nombre avant activation. */
+export function levelsSummaryText(summary: { readonly count: number; readonly activeRank: number | null } | null): string {
+  if (summary === null || summary.count === 0) return t.rowNone;
+  if (summary.activeRank !== null) return fillTemplate(t.summary, { rank: String(summary.activeRank), count: String(summary.count) });
+  return summary.count === 1 ? t.summaryOne : fillTemplate(t.summaryWaiting, { count: String(summary.count) });
+}
+
 /** Sous-titre : « <programme> · palier N actif depuis le <date> », ou « Aucun palier ». */
 export function levelsSubtitle(input: { readonly programName: string | null; readonly activeRank: number | null; readonly activeSince: string | null }): string {
   if (input.activeRank === null || input.activeSince === null) return input.programName === null ? t.none : `${input.programName} · ${t.none}`;

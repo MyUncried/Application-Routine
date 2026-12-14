@@ -25,7 +25,7 @@ Questions posées par écrit, réponses choisies par Hermann :
 | 5A | Migration 061, dépôt, modèle, dérivation pure, consolidation transactionnelle | livrée |
 | 5B | Contexte de lancement, application du palier, `prepare` / `start`, palier figé, incompatibilités | livrée |
 | 5C | Matrice (PROG 14), paramètres suivis (PROG 14b) | à faire |
-| 5D | Ligne « Paliers », carte de routine, Journal (passage manuel), Agenda | à faire |
+| 5D | Ligne « Paliers », carte de routine, Journal (passage manuel), Agenda | livrée |
 | 5E | Rapport, synchronisation, vérifications iPhone | à faire |
 
 ## Choix techniques et interprétations (étape 5A)
@@ -65,10 +65,20 @@ Questions posées par écrit, réponses choisies par Hermann :
 | C57 | Photo de l'élément : emplacement gris de la maquette, sans média. | Maquette PROG 14 / 14b. | D |
 | C58 | Section « Planification » de la maquette (répétition, grille des séances) absente. | Lot 6 (plan § 5). | A |
 
+## Choix techniques et interprétations (étape 5D)
+
+| # | Choix | Raison | Classe |
+|---|---|---|---|
+| C59 | « Passer au palier suivant » (Journal) agit sans confirmation. | Plan § 7, FORBIDDEN : « confirmation de passage ». Le passage est irréversible (A08) : une confirmation reste possible si Hermann la demande. | C — à confirmer |
+| C60 | Ligne « Paliers » de la planification : seulement en modification d'une routine enregistrée et rattachée à un programme (pas d'occurrence de l'Agenda, pas pendant un changement de programme non enregistré). Synthèse « Aucun », « Palier N sur M », ou « N paliers » avant le premier palier actif. | Plan § 4 (« routine rattachée ») ; libellés [interprétation]. | C — à confirmer |
+| C61 | Carte de routine du programme : la ligne existante « Paliers : » reçoit la synthèse. Pas de « Modifier › » : toucher la carte ouvre déjà la planification. | Recette du 13/12/2026 (Hermann : « retirer "modifier" »). | A |
+| C62 | Journal : dans la zone dépliée, « Palier N sur M » et l'action, ou « Dernier palier ». Agenda : « Palier N » en tête de la ligne 2, pour les créneaux du jour et à venir seulement (palier actif). | Plan § 4. Le palier réellement appliqué aux créneaux passés n'est pas relu. | C — à confirmer |
+
 ## Synchronisation code / documentation
 
 | Livraison | Classe | Règle | Documents |
 |---|---|---|---|
+| 5D — points d'entrée (planification, carte de routine, Journal, Agenda) | A (C pour C59, C60, C62) | Plan détaillé § 4 ; recette du 13/12/2026 (carte de routine) | Aucun ; textes ajoutés (fr, en). |
 | 5C — matrice et paramètres suivis | A (C pour C51, C54, C55) | CE-PROG-04 ; Figma PROG 14, 14b ; réconciliation § 2.2, § 2.4 ; Q5-5, Q5-6 | Aucun ; textes « Paliers » (fr, en) ajoutés. Feuille sans point d'entrée avant 5D. |
 | 5B — palier appliqué au lancement | A | Réconciliation § 2.3, § 2.6 ; D-666 ; D-536 ; Q5-2 A ; Q5-4 (Hermann, 14/12/2026) ; A-P3 (rendu C35) | Aucun ; textes « Palier incomplet » / « Lancer sans ce paramètre » ajoutés (fr, en). Comportement visible : seulement pour une routine qui a des paliers (aucune ne peut encore en recevoir avant 5C). |
 | 5A — moteur des paliers (dérivation, consolidation, données) | A | Réconciliation § 2.1 à § 2.7, D-668, D-669 A04 A09 A10, D-671 A-P2, D-674, Q5-3 ; Q5-5, Q5-6, Q5-7 (Hermann, 14/12/2026, ci-dessus) | Aucun modifié ; report de Q5-4 à Q5-7 au registre (chapitre 07) à préparer en 5E (documentation non fusionnée : patch préparé, non appliqué). Comportement visible inchangé à ce stade (aucun écran). |

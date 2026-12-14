@@ -15,6 +15,7 @@ import { PlanningService } from "@/features/planning/PlanningService";
 import { PlanningServiceContext } from "@/features/planning/PlanningServiceContext";
 import { ProgramService } from "@/features/programs/ProgramService";
 import { ProgramServiceContext } from "@/features/programs/ProgramServiceContext";
+import type { RoutineLevelService } from "@/features/programs/RoutineLevelService";
 import { SqliteProgramRepository } from "@/infrastructure/database/repositories/SqliteProgramRepository";
 import type { ReferentialService } from "@/features/reference-data/ReferentialService";
 import { ReferentialServiceContext } from "@/features/reference-data/ReferentialServiceContext";
@@ -1405,5 +1406,62 @@ describe("Recette du 23/11/2026 — programme d'une routine en modification", ()
     expect(screen.queryByTestId("planning-row-1-handle")).toBeNull();
     // Déplacement conservé : appui long sur la ligne ; VoiceOver : actions sur le nom.
     expect(screen.getByTestId("planning-row-0-name").props.accessibilityRole).toBe("adjustable");
+  });
+});
+
+/** Lot 5, étape 5D (plan détaillé § 4) : ligne « Paliers [Aucun | synthèse] » d'une routine rattachée ; la toucher ouvre la matrice. */
+describe("Lot 5 — ligne Paliers de la planification", () => {
+  async function setup(attached: boolean) {
+    let ids = 0;
+    const summary = jest.fn(async () => ({ count: 4, activeRank: 2, nature: "MANUAL" as const }));
+    const programs = new ProgramService({
+      repository: new SqliteProgramRepository(database),
+      planning,
+      levels: { summary } as unknown as RoutineLevelService,
+      newId: () => `prog-${++ids}`,
+      now: () => new Date(2030, 0, 1),
+    });
+    const saved = await programs.createProgram({ name: "Genou", objective: "", startDate: "2030-08-01", endDate: "2030-10-31", painTracking: false });
+    if (saved.status !== "SAVED") throw new Error(saved.status);
+    const created = await sessions.createStructured(input("Gainage"));
+    const routine = await planning.createRoutine({
+      name: "Gainage",
+      startDate: START,
+      time: "08:00",
+      repetition: null,
+      entries: [{ id: "e1", sessionId: created.id, frequency: EVERY_TIME }],
+      reminderMinutes: null,
+      ...(attached ? { programId: saved.program.id } : {}),
+    });
+    if (routine.status !== "SAVED") throw new Error("setup");
+    const referentials = { listCategories: jest.fn(async () => []) } as unknown as ReferentialService;
+    render(
+      <TestSafeAreaProvider>
+        <SessionServiceContext.Provider value={new SessionService(sessions)}>
+          <ReferentialServiceContext.Provider value={referentials}>
+            <PlanningServiceContext.Provider value={planning}>
+              <ProgramServiceContext.Provider value={programs}>
+                <PlanningScreen params={{ routineId: routine.routine.id }} />
+              </ProgramServiceContext.Provider>
+            </PlanningServiceContext.Provider>
+          </ReferentialServiceContext.Provider>
+        </SessionServiceContext.Provider>
+      </TestSafeAreaProvider>,
+    );
+    await flush();
+    return routine.routine.id;
+  }
+
+  it("routine rattachée : « Paliers » avec la synthèse ; toucher ouvre la matrice", async () => {
+    mockPush.mockClear();
+    const routineId = await setup(true);
+    expect(screen.getByTestId("planning-levels")).toHaveTextContent("PaliersPalier 2 sur 4");
+    fireEvent.press(screen.getByTestId("planning-levels"));
+    expect(mockPush).toHaveBeenCalledWith({ pathname: "/routine-levels", params: { routineId } });
+  });
+
+  it("routine sans programme : aucune ligne Paliers", async () => {
+    await setup(false);
+    expect(screen.queryByTestId("planning-levels")).toBeNull();
   });
 });

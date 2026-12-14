@@ -135,3 +135,25 @@ Figma en lecture seule :
 
 - Rendu, défilement horizontal, roue et feuille d'actions non exercés par Jest : à vérifier sur iPhone après 5D, qui ajoute le point d'entrée.
 - Choix C51 à C58 dans la spec du lot ; C54 et C55 sont à confirmer.
+
+## Étape 5D — points d'entrée des paliers (complément)
+
+### Modifications
+
+- **Planification** (`PlanningScreen`) : ligne « Paliers [Aucun | Palier N sur M] » pour une routine enregistrée et rattachée ; la toucher ouvre la matrice (`/routine-levels`). La synthèse est relue au retour.
+- **Carte de routine du programme** (`ProgramSheetScreen`) : la ligne « Paliers : » donne la synthèse.
+- **Journal** : dans la zone dépliée, « Palier N sur M » et « Passer au palier suivant » (`passManually`, consolidé), ou « Dernier palier ».
+- **Agenda** : « Palier N » en tête de la ligne 2 des créneaux du jour et à venir, sans action.
+- `RoutineLevelService.summary` ; `levelsSummaryText`.
+
+### Tests
+
+- `JournalScreen.integration.test.tsx` : 2 tests ajoutés.
+  - Pendant son mouvement, le tiroir de Jest garde son rendu figé, et ce mouvement ne se termine jamais : le test vérifie l'appel et la relecture, pas le nouveau texte affiché.
+- `PlanningScreen.integration.test.tsx` : 2 tests ajoutés.
+- `levelMatrixPresentation.test.ts` : 1 test ajouté.
+- Suites `features/programs`, `domain/planning`, `features/planning`, `features/execution`, `shared/i18n`, `infrastructure/database`, `app` : 1597 réussis, 4 ignorés, 19 échecs, tous antérieurs au lot :
+  - 10 dans `formatsWindowRoute` ;
+  - 5 dans `ExecutionScreen.suppressionSynthese` ;
+  - 4 sur les copies de séance (`SqliteSessionRepository` P3-18, `mfnPersistence.a12`, `mfnServices.a13` ×2).
+- `tsc` : 0 erreur. eslint : propre sur les fichiers touchés.

@@ -569,3 +569,52 @@ describe("Journal des routines (D-535)", () => {
     expect(removedSlotsNotice(1)).toBe("1 créneau supprimé");
   });
 });
+
+describe("Lot 5, étape 5D — palier dans le Journal", () => {
+  it("routine rattachée qui a des paliers : « Palier 2 sur 3 » dans le déplié et « Passer au palier suivant » (passage manuel)", async () => {
+    const a = await sessions.createStructured(input("Alpha"));
+    await new SqliteProgramRepository(database).save({ id: "p-1", name: "Genou", objective: null, startDate: "2030-08-01", endDate: "2030-10-31", endFixed: false, painTracking: false, phaseTheme: "OCEAN", terminatedAt: null, createdAt: "2026-10-01T08:00:00.000Z", updatedAt: "2026-10-01T08:00:00.000Z" } as Program);
+    const routine = await plan({ name: "Avec paliers", startDate: "2030-08-05", programId: "p-1", entries: [entry(a.id, "g1")] });
+    let rank = 2;
+    const passManually = jest.fn(async () => {
+      rank = 3;
+      return null;
+    });
+    const programs = {
+      listPrograms: async () => [],
+      today: () => "2030-08-05",
+      currentStamp: () => "2030-08-05T09:00:00.000Z",
+      routineLevels: { summary: jest.fn(async () => ({ count: 3, activeRank: rank, nature: "MANUAL" })), passManually },
+    } as unknown as ProgramService;
+    await renderJournal(programs);
+    fireEvent.press(screen.getByTestId(`journal-card-${routine.id}-toggle`));
+    await flush();
+    expect(screen.getByTestId(`journal-item-${routine.id}-levels-text`)).toHaveTextContent("Palier 2 sur 3");
+    fireEvent.press(screen.getByTestId(`journal-item-${routine.id}-levels-pass`));
+    await flush();
+    expect(passManually).toHaveBeenCalledWith(routine.id, "2030-08-05T09:00:00.000Z");
+    // Synthèse relue après le passage (le tiroir de Jest reste figé pendant son mouvement, jamais terminé : rendu sur iPhone).
+    const summary = (programs.routineLevels as unknown as { summary: jest.Mock }).summary;
+    expect(summary.mock.calls.length).toBe(2);
+    expect(await summary.mock.results[1]!.value).toMatchObject({ activeRank: 3, count: 3 });
+  });
+  it("dernier palier : « Dernier palier », aucune action ; routine sans palier : aucune ligne", async () => {
+    const a = await sessions.createStructured(input("Alpha"));
+    await new SqliteProgramRepository(database).save({ id: "p-1", name: "Genou", objective: null, startDate: "2030-08-01", endDate: "2030-10-31", endFixed: false, painTracking: false, phaseTheme: "OCEAN", terminatedAt: null, createdAt: "2026-10-01T08:00:00.000Z", updatedAt: "2026-10-01T08:00:00.000Z" } as Program);
+    const last = await plan({ name: "Au dernier", startDate: "2030-08-05", programId: "p-1", entries: [entry(a.id, "g1")] });
+    const none = await plan({ name: "Sans palier", startDate: "2030-08-05", programId: "p-1", entries: [entry(a.id, "g2")] });
+    const programs = {
+      listPrograms: async () => [],
+      today: () => "2030-08-05",
+      currentStamp: () => "2030-08-05T09:00:00.000Z",
+      routineLevels: { summary: jest.fn(async (id: string) => (id === last.id ? { count: 3, activeRank: 3, nature: "MANUAL" } : { count: 0, activeRank: null, nature: "MANUAL" })), passManually: jest.fn() },
+    } as unknown as ProgramService;
+    await renderJournal(programs);
+    for (const routine of [last, none]) fireEvent.press(screen.getByTestId(`journal-card-${routine.id}-toggle`));
+    await flush();
+    expect(screen.getByTestId(`journal-item-${last.id}-levels-text`)).toHaveTextContent("Palier 3 sur 3");
+    expect(screen.queryByTestId(`journal-item-${last.id}-levels-pass`)).toBeNull();
+    expect(screen.getByText("Dernier palier")).toBeTruthy();
+    expect(screen.queryByTestId(`journal-item-${none.id}-levels`)).toBeNull();
+  });
+});

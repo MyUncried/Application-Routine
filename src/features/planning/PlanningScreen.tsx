@@ -1,6 +1,6 @@
 import * as Crypto from "expo-crypto";
-import { useRouter } from "expo-router";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useFocusEffect, useRouter } from "expo-router";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Alert, AppState, Linking, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from "react-native";
 import { Gesture, GestureDetector, GestureHandlerRootView } from "react-native-gesture-handler";
 import Reanimated, { FadeIn, FadeOut } from "react-native-reanimated";
@@ -80,6 +80,8 @@ import { NoSessionInPeriodDialog, OutsidePeriodDialog } from "@/features/program
 import { pendingBoundedRoutineEdit, releaseBoundedRoutineEdit } from "@/features/programs/programSheetRelay";
 import { withinProgramPeriod } from "@/domain/programs/programMembership";
 import { useOptionalProgramService } from "@/features/programs/ProgramServiceContext";
+import { levelsSummaryText } from "@/features/programs/levelMatrixPresentation";
+import type { RoutineLevelSummary } from "@/features/programs/RoutineLevelService";
 import { colors, layout, minTouchTarget, spacing, type } from "@/shared/ui/tokens";
 import { TransientNotification } from "@/shared/ui/TransientNotification";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
@@ -459,6 +461,26 @@ export function PlanningScreen({ params }: { readonly params: Params }) {
   // programme imposé) ; en modification depuis le Journal comme avant. x18 : jamais depuis l'Agenda (occurrence seule).
   // [Choix réservé à la modification d'une routine (`params.routineId`) — remplacé.]
   const [chosenProgramId, setChosenProgramId] = useState<string | null | undefined>(undefined);
+  // Lot 5, étape 5D (plan détaillé § 4) : ligne « Paliers [Aucun | synthèse] » d'une routine enregistrée rattachée à un programme ;
+  // la toucher ouvre la matrice (PROG 14). Synthèse relue au retour de la matrice.
+  const levelsRoutineId = params.routineId !== undefined && params.occurrenceKey === undefined && routineProgramId != null ? params.routineId : null;
+  const [levelsSummary, setLevelsSummary] = useState<RoutineLevelSummary | null>(null);
+  const loadLevels = useCallback(() => {
+    const service = programs?.routineLevels ?? null;
+    if (levelsRoutineId === null || service === null || programs === null) return undefined;
+    let cancelled = false;
+    service.summary(levelsRoutineId, programs.today()).then(
+      (summary) => {
+        if (!cancelled) setLevelsSummary(summary);
+      },
+      () => undefined,
+    );
+    return () => {
+      cancelled = true;
+    };
+  }, [levelsRoutineId, programs]);
+  useEffect(loadLevels, [loadLevels]);
+  useFocusEffect(loadLevels);
   const [programList, setProgramList] = useState<readonly Program[]>([]);
   const programChoosable = programs !== null && params.programId === undefined && params.occurrenceKey === undefined && params.addTo === undefined;
   useEffect(() => {
@@ -1190,6 +1212,21 @@ export function PlanningScreen({ params }: { readonly params: Params }) {
                   {rowValue(shownProgram?.name ?? t.programNone, false)}
                 </View>
               )}
+              {levelsRoutineId !== null && programs?.routineLevels != null && (chosenProgramId === undefined || chosenProgramId === routineProgramId) ? (
+                <>
+                  {separator}
+                  <Pressable
+                    onPress={() => router.push({ pathname: "/routine-levels", params: { routineId: levelsRoutineId } })}
+                    accessibilityRole="button"
+                    accessibilityLabel={fillTemplate(strings.programs.levels.rowAccessibility, { value: levelsSummaryText(levelsSummary) })}
+                    style={styles.row}
+                    testID="planning-levels"
+                  >
+                    <Text style={styles.rowLabel}>{strings.programs.levels.row}</Text>
+                    {rowValue(levelsSummaryText(levelsSummary), false)}
+                  </Pressable>
+                </>
+              ) : null}
               {separator}
               {/* D-697 : « Début : la date et l'heure, deux valeurs touchables séparément. La date ouvre le calendrier intégré, l'heure
                   la roulette. » */}
