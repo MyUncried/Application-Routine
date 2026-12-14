@@ -11,4 +11,4 @@
 - **Non corrigé / hors périmètre** : écrans des autres formats ; cellules kg encore visibles sur l'écran Progression variables malgré l'état Sans (écart préexistant).
 - **À vérifier sur appareil réel** : zone tactile de l'en-tête, bascule, saisie de la charge commune dans la cellule.
 - **Fichiers modifiés** : registre ch07, `docs/INDEX.md`, `docs/PROMPT-CLAUDE-CODE-CHARGE-ENTETE-2026-12-14.md`, ce rapport.
-- **Commit final / état Git** : voir le message de livraison.
+- **Commit final / état Git** : commit `3ed50f7ce`, branche `docs/planification-grille-creneaux`, arbre propre après commit.
