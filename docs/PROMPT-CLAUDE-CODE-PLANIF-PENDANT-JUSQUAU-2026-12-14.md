@@ -11,6 +11,6 @@ Une seule ligne dépliée à la fois. Modifier l'une met l'autre à jour immédi
 
 **PRESERVE** : roulette native (`pickerStyle("wheel")`), calendrier, ligne Répétition, Rappel, Paliers. **CHANGE** : ligne Fin → deux lignes liées. **FORBIDDEN** : remplacer une primitive native, ajouter une modale.
 
-**En jours** : « pendant N jours » inclusif (date = début + N − 1) en attendant l'arbitrage (À CLARIFIER, registre). Signale-le dans ton rapport.
+**En jours** : « pendant N jours » inclut le jour de début (date = début + N − 1), décision validée le 14/12/2026.
 
 Références Figma : écrans « Format en lignes, Jusqu’au déplié » et « …, Pendant déplié ». Tests ciblés sur la conversion dans les deux sens.
