@@ -183,3 +183,23 @@ Elles sont reprises dans le cahier de recette (points 54 à 65) :
 - Journal (passage manuel, dernier palier) ;
 - Agenda ;
 - passage après N séances.
+
+### Cahier de recette
+
+L'artifact « Recette Programmes lot 2 » est passé en version `1797273485-6cc0` :
+- branche `programmes/lot-5-paliers-20261214` et commit `0104061da` en tête du cahier ;
+- base en version 61 ;
+- section « Paliers d'une routine (lot 5) » avec les points 54 à 65.
+
+### État final
+
+Branche `programmes/lot-5-paliers-20261214` poussée et synchronisée avec `origin`. Commits du lot :
+- `1b6a09491` (plan) ;
+- `56f73ddba` (5A) ;
+- `bbd4a66de` (5B) ;
+- `8326a9140` (5C) ;
+- `abf545dce` (5D) ;
+- `0104061da` (5E) ;
+- ce complément documentaire.
+
+Aucune fusion : ni dans `main`, ni de branche de documentation.
