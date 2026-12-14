@@ -75,3 +75,11 @@ Commit de livraison indiqué dans le message final ; branche poussée sur origin
 - Synchronisation documentaire : classe B ; spec du lot (table D-695 révisée) ; registre D-695 « Hauteur : 84 » : `_bmad-output/programmes-vues-descriptives/patch-D695-hauteur-80.patch`, `git apply --check` OK sur un index temporaire — préparé, non appliqué.
 - Tests : `npx jest -w 2 src/features/planning` 260 réussis, 1 ignoré (2 tests ajustés : hauteur 80, marges 2 / 6) ; `tsc` 0 erreur ; eslint propre.
 - À vérifier sur iPhone : hauteur et espacement des cartes, glisser (actions de 80 de haut).
+
+## Complément 4 — marge du bas de la zone dépliée (14/12/2026)
+- Demande de Hermann : « Et en mode déployé réduis aussi la hauteur du cadre de manière à ce que la marge en bas soit égale à celle d'en haut ».
+- Constat : la zone dépliée avait 8 de marge en haut et en bas, plus les marges propres de la composition (4 au-dessus, 8 au-dessous de ses lignes) : 8 ou 12 au-dessus du premier texte, 16 sous le dernier.
+- Modification : `JournalRoutineExpansion` reçoit `bottomPadding` (8 par défaut) ; le Journal passe 0 quand le nom de séance ouvre la zone, 4 quand la composition l'ouvre. Marge du bas = marge du haut (8 ou 12). `SessionCompositionTree` inchangé (partagé avec les catalogues).
+- Synchronisation documentaire : classe B ; spec du lot (table D-695 révisée) ; registre non concerné.
+- Tests : `npx jest -w 2 src/features/planning` 260 réussis, 1 ignoré (assertions ajoutées sur les marges de la zone dépliée) ; `tsc` 0 erreur ; eslint propre.
+- À vérifier sur iPhone : marges haut et bas de la zone dépliée (séance seule, nom personnalisé, parcours) ; ouverture et fermeture du tiroir.

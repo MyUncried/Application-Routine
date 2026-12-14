@@ -337,10 +337,13 @@ function RotatingChevron({ expanded, testID }: { readonly expanded: boolean; rea
  */
 export function JournalRoutineExpansion({
   planned,
+  bottomPadding = spacing[8],
   testID,
   children,
 }: {
   readonly planned: boolean;
+  /** Marge sous le contenu ; par défaut celle du haut (8). Le Journal la réduit de la marge propre à son dernier élément. */
+  readonly bottomPadding?: number;
   readonly testID: string;
   readonly children: ReactNode;
 }) {
@@ -350,7 +353,7 @@ export function JournalRoutineExpansion({
       <View style={[styles.expansionBand, { backgroundColor: tint.band }]} pointerEvents="none" testID={`${testID}-band`} />
       <View style={[styles.bar, { backgroundColor: tint.bar }]} pointerEvents="none" testID={`${testID}-bar-left`} />
       <View style={[styles.bar, styles.barRight, { backgroundColor: tint.bar }]} pointerEvents="none" testID={`${testID}-bar-right`} />
-      <View style={styles.expansionContent}>{children}</View>
+      <View style={[styles.expansionContent, { paddingBottom: bottomPadding }]} testID={`${testID}-content`}>{children}</View>
     </View>
   );
 }

@@ -388,6 +388,12 @@ describe("Journal des routines (D-535)", () => {
     // Parcours : chaque séance nommée.
     expect(text(`journal-item-${parcours.id}-session-0-name`)).toBe("Alpha");
     expect(text(`journal-item-${parcours.id}-session-1-name`)).toBe("Bravo");
+    // Recette du 14/12/2026 (marge du bas égale à celle du haut) : composition en tête (8 + 4 au-dessus) → 4 + 8 au-dessous ;
+    // nom en tête (8 au-dessus) → 0 + 8 au-dessous.
+    const contentStyle = (id: string) => StyleSheet.flatten(screen.getByTestId(`journal-item-${id}-expanded-content`).props.style);
+    expect(contentStyle(single.id)).toMatchObject({ paddingVertical: 8, paddingBottom: 4 });
+    expect(contentStyle(custom.id)).toMatchObject({ paddingVertical: 8, paddingBottom: 0 });
+    expect(contentStyle(parcours.id)).toMatchObject({ paddingVertical: 8, paddingBottom: 0 });
   });
 
   it("recette du 26/11/2026 (après-midi) : règle unique du glisser-pour-options — geste court, lancer, diagonale, sans rebond", async () => {

@@ -457,7 +457,15 @@ export function JournalScreen({ onChangeView }: { readonly onChangeView: (view: 
                 // Recette du 14/12/2026 (Hermann, Routines : « les bandes verticales colorées à gauche et à droite doivent
                 // apparaître aussi pour couvrir la hauteur du texte déplié » ; « le fond de la zone de texte dépliée doit aussi
                 // être coloré de la couleur de la carte ») : `JournalRoutineExpansion`, collée à la carte. */}
-                <JournalRoutineExpansion planned={isActive(routine)} testID={`journal-item-${routine.id}-expanded`}>
+                {/* Recette du 14/12/2026 (Hermann, Routines : « en mode déployé réduis aussi la hauteur du cadre de manière à ce que la
+                    marge en bas soit égale à celle d'en haut ») : la composition (`SessionCompositionTree`) porte 4 au-dessus et 8
+                    au-dessous de ses lignes ; marge du bas de la zone ramenée à celle du haut — 8 sous la dernière ligne quand le nom
+                    de la séance ouvre la zone (8 au-dessus), 12 quand la composition l'ouvre (8 + 4). [8 + 8 = 16 en bas — remplacé.] */}
+                <JournalRoutineExpansion
+                  planned={isActive(routine)}
+                  bottomPadding={sessions.length > 0 && !isSameJournalName(sessions[0]!.name, name) ? 0 : spacing[4]}
+                  testID={`journal-item-${routine.id}-expanded`}
+                >
                   <View style={styles.expandedSessions}>
                     {sessions.map((session, rank) => (
                       <View key={`${session.id}-${rank}`} testID={`journal-item-${routine.id}-session-${rank}`}>
