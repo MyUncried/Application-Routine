@@ -1,15 +1,22 @@
-# Prompt Claude Code — Routines : séparation et couleurs des programmes (D-638, 14/12/2026)
+# Prompt Claude Code — Routines : séparation et couleurs des programmes, cartes en verre argenté (D-638, 14/12/2026)
+
+À copier dans la session de développement. Valeurs exactes dans le DSF.
 
 ```
-Mission : rendre la séparation des programmes et leur code couleur visibles dans l'onglet Routines. Décision D-638 de Hermann (14/12/2026). Figma : écran « Calendrier — Journal — MVP » (déjà modifié).
+Mission : onglet Routines, rendre visibles la séparation des programmes et leur code couleur, et passer les cartes de routine en verre argenté neutre. Décision D-638 de Hermann (14/12/2026). Figma : écran « Calendrier — Journal — MVP » (déjà modifié, il fait foi pour la mise en page).
 
-Texte de la décision : git fetch origin docs/planification-grille-creneaux && git show origin/docs/planification-grille-creneaux:"docs/Specifications-fonctionnelles/07 – Registre des décisions de conception.md" | grep -A 12 "D-638"
+Lis d'abord la décision et le DSF (valeurs exactes de tous les effets) :
+git fetch origin docs/planification-grille-creneaux
+git show origin/docs/planification-grille-creneaux:"docs/Specifications-fonctionnelles/07 – Registre des décisions de conception.md" | grep -A 16 "D-638"
+git show origin/docs/planification-grille-creneaux:docs/DSF-ROUTINES-PROGRAMMES-COULEURS-2026-12-14.md
 
 À faire, rien d'autre :
-1. En-tête de programme : bande de 42 px de haut, à angles droits, sur toute la largeur de l'écran, à la couleur du programme à 12 %, avec deux barres verticales de 6 px (aux bords gauche et droit, comme les traits d'état des routines) de la teinte la plus foncée du programme (même teinte, saturation >= 60 %, luminosité 28 %) ; nom en gras en petites capitales imitées : tout en majuscules, première lettre de chaque mot en taille 15, le reste en taille 12, espacement +6 % et dates à droite, sans pastille ronde.
-2. Retirer la pastille ronde : la couleur est portée par la bande et les barres.
-3. Cartes de routine en verre argenté neutre (toutes, pas de teinte par programme) : cadre des dates en dégradé blanc → argent (#FAFAFA → #ECEEF2 → #D4D8E0), contour en dégradé blanc type reflets miroir (comme les boutons flottants verre de l'app), reflet blanc sur le bord haut, ombre légère ; corps de carte même verre plus translucide ; jauge argentée de 6 px (fond #CED3DC → #E2E5EB, partie faite #B0B7C4 → #707989 avec reflet haut). Traits épais gauche et droit : teinte foncée du programme (argent foncé #96A0AA → #707989 sans programme) ; ils ne codent plus l'état.
-4. Espacement : 28 px au-dessus de chaque bande de programme (12 px pour la première) et 12 px entre la bande et la première routine. Écart entre deux cartes de routine : 6 px au lieu de 10 (marge haute et basse de chaque carte réduite de 2 px).
-5. « Sans programme » : même bande en argent (dégradé #EEF0F4 → #DADEE6, sans liseré en haut ni en bas), barres argent foncé, même titre en petites capitales imitées.
-Ne rien changer d'autre (pas de refonte, mêmes composants). Liste PRESERVE / CHANGE / FORBIDDEN avant de coder, rapport de mission, commit, puis chemin, hash, état Git, tests. À vérifier sur iPhone : lisibilité des bandes avec plusieurs programmes.
+1. En-tête de programme : bande pleine largeur d'écran, angles droits, 42 px de haut, sans liseré ; deux barres verticales de 6 px aux bords de l'écran (hauteur 42) de la teinte foncée du programme ; nom en petites capitales imitées (tout en majuscules, première lettre de chaque mot en 15, le reste en 12, Semi Bold, espacement +6 %) et dates à droite ; pas de pastille ronde. Couleur : couleur n° 1 du thème de couleurs du programme (PHASE_THEME_COLORS, D-694) en aplat pour la bande ; barres = même teinte, saturation max(sat, 60 %), luminosité 28 %. Réutiliser la source unique de couleur des thèmes ; ne pas inventer de palette.
+2. « Sans programme » : même bande, en argent (dégradé vertical #EEF0F4 → #DADEE6, sans liseré), barres argent foncé (#96A0AA → #707989), même titre.
+3. Cartes de routine (toutes), verre argenté neutre, pas de teinte par programme : cadre des dates, corps de la carte et jauge avec les dégradés, contours, reflets et ombres du DSF (sections 3). Contour à reflets miroir = celui des boutons flottants verre déjà développés : réutilise ce composant ou ce style ; à défaut, dégradé linéaire diagonal blanc avec les mêmes arrêts (95 / 15 / 85 / 15 / 95 %). Jauge : 6 px visibles.
+4. Traits épais gauche et droit des cartes : teinte foncée du programme (argent foncé sans programme). Ils ne codent plus l'état sur cette liste.
+5. Espacement : éléments empilés sans écart ; carte de 90 px avec 3 px de marge interne haut et bas (6 px visibles entre deux cadres) ; 28 px au-dessus de chaque bande (12 px pour la première) et 12 px sous la bande.
+Ne rien changer d'autre : contenus, gestes, filtres, composant de ligne partagé avec l'Agenda (n'applique le style qu'à la liste des Routines, par une variante ou une prop). Pas de refonte, pas de nouvelle bibliothèque tierce pour les dégradés si l'app en a déjà une.
+
+Avant de coder : liste PRESERVE / CHANGE / FORBIDDEN. Rapport de mission Markdown dans .github/orchestration/reports/, commit, puis chemin, hash, état Git, tests. Tests ciblés : couleur de la bande et des barres selon le thème (dont un thème pâle et Ardoise), « Sans programme » en argent, écarts. À vérifier sur iPhone par Hermann : lisibilité des reflets, bandes de plusieurs thèmes, titres longs.
 ```

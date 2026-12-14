@@ -27,3 +27,6 @@ Erreur de Claude : l'affirmation « il n'existe pas de palette de thèmes de cou
 
 ## Complément 10:40
 Décision de Hermann : le verre argenté est déployé sur toutes les cartes de routine ; « Sans programme » reprend ce thème (bande argentée, barres argent foncé). Registre et prompt mis à jour. Reste à arrêter : la couleur du thème de programme portée par la bande (D-694). Rendu non vérifié visuellement.
+
+## Complément 10:45
+DSF `docs/DSF-ROUTINES-PROGRAMMES-COULEURS-2026-12-14.md` créé (valeurs exactes des effets), entrée ajoutée à `docs/INDEX.md`, prompt réécrit de façon autonome. Point à valider : couleur du thème portée par la bande (proposition : couleur n° 1 en aplat, barres sombres). Figma non rafraîchi sur ce point : ses bandes viennent de l'essai.
