@@ -1,3 +1,5 @@
+import type { ProgramMilestone } from "@/domain/programs/programMilestones";
+
 /**
  * Planification — modèle de domaine de la Routine (créneau + liste ordonnée de contenus).
  *
