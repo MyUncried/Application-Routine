@@ -21,3 +21,6 @@ Demande de Hermann : plus d'espace avant et après la bande. Figma : 40 px avant
 
 ## Complément 10:40
 Demandes de Hermann : bande de programme plus haute (42 px) ; traits verticaux des cartes à la couleur foncée du programme ; essai de cadre neutre verre argenté à reflets sur une carte. Figma : fait ; essai de verre limité à « Dos et mobilité » (dégradé blanc/argent, contour dégradé, reflet intérieur en haut, ombre légère) ; non décidé, non reporté au prompt. Rendu non vérifié visuellement. Point ouvert : les traits des cartes ne codent plus l'état.
+
+## Complément 10:45
+Erreur de Claude : l'affirmation « il n'existe pas de palette de thèmes de couleur pour les programmes » était fausse. Le thème de couleurs par programme existe, documenté et développé (D-694 : 9 thèmes de 6 couleurs, sur d'autres branches non fusionnées dans la branche de documentation). Les couleurs de l'essai Figma (recalculées à partir de la première couleur du thème) ne sont pas celles des thèmes ; à remplacer. Le prompt `PROMPT-CLAUDE-CODE-ROUTINES-PROGRAMMES-2026-12-14.md` ne doit pas être utilisé avant arbitrage de la couleur du thème portée par la bande.
