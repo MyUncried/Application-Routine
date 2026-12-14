@@ -19,7 +19,7 @@ describe("migration 060 — noms des routines sans suffixe de copie", () => {
   });
 
   it("depuis 59 : routines renommées, `updated_at` et programmes inchangés ; idempotente ; version 60", async () => {
-    expect(DATABASE_VERSION).toBe(60);
+    expect(DATABASE_VERSION).toBeGreaterThanOrEqual(60);
     const database = NodeSqliteDatabase.openInMemory();
     await migrateDatabase(database, () => "2026-12-14T00:00:00.000Z", 59);
     const insert = (id: string, name: string) =>
@@ -32,7 +32,7 @@ describe("migration 060 — noms des routines sans suffixe de copie", () => {
     await insert("b", "Gainage (dos)");
     await insert("c", "Sauts");
     await migrateDatabase(database);
-    expect((await database.getFirstAsync<{ user_version: number }>("PRAGMA user_version"))?.user_version).toBe(60);
+    expect((await database.getFirstAsync<{ user_version: number }>("PRAGMA user_version"))?.user_version).toBe(DATABASE_VERSION);
     const names = await database.getAllAsync<{ id: string; name: string; updated_at: string }>("SELECT id, name, updated_at FROM routines ORDER BY id");
     expect(names).toEqual([
       { id: "a", name: "Balancer genou", updated_at: "u" },

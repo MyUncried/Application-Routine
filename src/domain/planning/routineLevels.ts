@@ -1,0 +1,279 @@
+import { dayNumber, fromDayNumber } from "./dayNumber";
+import type { LocalDate } from "./Routine";
+
+/**
+ * Paliers d'une routine — lot 5 des programmes, étape 5A (14/12/2026 ; plan directeur PR #475, lot 5 ; plan détaillé
+ * `_bmad-output/programmes-lot-5/plan-detaille-lot-5.md` § 2 et § 3 ; réconciliation des paliers § 2 ; D-629, D-668, D-669 A04 A09
+ * A10, D-671 A-P2, D-674 ; Q5-3 et Q5-6, Hermann). Fonctions pures, sans écriture.
+ *
+ * - Une routine rattachée a zéro palier ou une suite ordonnée ; un seul est actif (§ 2.1). Identifiant stable par palier (§ 2.2).
+ * - Nature de passage unique pour la routine, datée (A-P2) : Manuel, Après une durée (jours ou semaines), Après N séances, À la
+ *   transition de phase (§ 2.7). La valeur de passage est portée par chaque palier.
+ * - Repos : une durée s'écoule pendant un repos intégré et est suspendue pendant un repos inséré ; un passage qui échoit pendant un
+ *   repos prend effet au premier jour actif (A04) ; un seul passage à la reprise, le suivant compte depuis la reprise (Q5-3 A).
+ * - Dernier palier : aucun passage (D-668).
+ */
+
+export type LevelNature = "MANUAL" | "DURATION" | "SESSIONS" | "PHASE_TRANSITION";
+export type LevelPassUnit = "DAY" | "WEEK" | "SESSION";
+
+export type RoutineLevel = {
+  /** Identifiant stable (§ 2.2). */
+  readonly id: string;
+  readonly routineId: string;
+  /** Rang, à partir de 1 ; numéro affiché « Palier N ». */
+  readonly position: number;
+  /** Nom facultatif (§ 2.1). */
+  readonly name: string | null;
+  /** Valeur de passage (« Passage après ») ; `null` pour Manuel et À la transition de phase. */
+  readonly passValue: number | null;
+  readonly passUnit: LevelPassUnit | null;
+};
+
+/** Nature de passage en vigueur à partir de `effectiveFrom` (A-P2 ; Q5-6 A : le jour de l'enregistrement). */
+export type LevelNatureChange = { readonly effectiveFrom: LocalDate; readonly nature: LevelNature };
+
+export type LevelPassageOrigin = "START" | "RULE" | "MANUAL";
+
+/** Activation d'un palier : premier palier (`START`), passage par la règle (`RULE`) ou par l'action du Journal (`MANUAL`). */
+export type LevelPassage = {
+  readonly levelId: string;
+  /** Date d'effet : le jour où le palier devient actif. */
+  readonly effectiveOn: LocalDate;
+  readonly origin: LevelPassageOrigin;
+};
+
+/** Jour du calendrier du programme, réduit à ce que la dérivation lit (T1). */
+export type LevelCalendarDay = {
+  readonly rest: boolean;
+  readonly restMode: "INTEGRATED" | "INSERTED" | null;
+  readonly phaseId: string | null;
+};
+
+/** Créneau complété de la routine, avec le palier appliqué à son exécution (A09). */
+export type LevelCompletion = { readonly date: LocalDate; readonly levelId: string | null };
+
+export type LevelDerivationInput = {
+  readonly levels: readonly RoutineLevel[];
+  readonly natures: readonly LevelNatureChange[];
+  /** Passages enregistrés, dans l'ordre (le premier : `START`). */
+  readonly passages: readonly LevelPassage[];
+  /** Jour du calendrier du programme ; `undefined` hors du programme ou sans programme (jour actif, sans phase). */
+  readonly dayOf: (date: LocalDate) => LevelCalendarDay | undefined;
+  /** Dernier jour de la dérivation possible (fin du programme ou de la routine) ; `null` : aucune borne. */
+  readonly lastDay: LocalDate | null;
+  /** Phases existantes (À la transition de phase devient Manuel sans phase ou détachée, A10). */
+  readonly hasPhases: boolean;
+  readonly completions: readonly LevelCompletion[];
+  readonly today: LocalDate;
+};
+
+export type LevelDerivation = {
+  /** Palier actif aujourd'hui ; `null` : aucun palier, ou aucun encore activé. */
+  readonly activeLevelId: string | null;
+  /** Passages dérivés non encore enregistrés, dans l'ordre (origine `RULE`). */
+  readonly passages: readonly LevelPassage[];
+};
+
+/** Nature en vigueur le jour `date` ; Manuel avant tout changement. À la transition de phase sans phase : Manuel (A10). */
+export function natureOn(natures: readonly LevelNatureChange[], date: LocalDate, hasPhases = true): LevelNature {
+  let nature: LevelNature = "MANUAL";
+  for (const change of [...natures].sort((a, b) => a.effectiveFrom.localeCompare(b.effectiveFrom))) {
+    if (change.effectiveFrom <= date) nature = change.nature;
+  }
+  return nature === "PHASE_TRANSITION" && !hasPhases ? "MANUAL" : nature;
+}
+
+function ordered(levels: readonly RoutineLevel[]): RoutineLevel[] {
+  return [...levels].sort((a, b) => a.position - b.position);
+}
+
+/** Durée d'un palier en jours (une semaine = 7 jours) ; `null` si elle n'est pas définie. */
+function durationDays(level: RoutineLevel): number | null {
+  if (level.passValue === null || level.passValue < 1) return null;
+  if (level.passUnit === "WEEK") return level.passValue * 7;
+  if (level.passUnit === "DAY") return level.passValue;
+  return null;
+}
+
+/**
+ * Dérivation pure et chronologique des passages (plan détaillé § 2.1 à § 2.3), depuis le dernier passage enregistré jusqu'à
+ * aujourd'hui (borné par `lastDay`). Lecture sans écriture : Agenda, Journal, écran du programme et préparation d'une séance
+ * l'appellent ; la consolidation enregistre les passages renvoyés.
+ */
+export function deriveLevelPassages(input: LevelDerivationInput): LevelDerivation {
+  const levels = ordered(input.levels);
+  const last = input.passages[input.passages.length - 1];
+  if (levels.length === 0 || last === undefined) return { activeLevelId: null, passages: [] };
+  let index = levels.findIndex((level) => level.id === last.levelId);
+  if (index < 0) return { activeLevelId: null, passages: [] };
+  if (last.effectiveOn > input.today) {
+    // Activation future (premier palier d'une routine qui n'a pas commencé) : aucun palier encore actif.
+    const previous = input.passages[input.passages.length - 2];
+    return { activeLevelId: previous?.levelId ?? null, passages: [] };
+  }
+
+  const derived: LevelPassage[] = [];
+  const end = Math.min(dayNumber(input.today), input.lastDay === null ? Number.POSITIVE_INFINITY : dayNumber(input.lastDay));
+  let activation = dayNumber(last.effectiveOn);
+  // Phase du dernier jour actif connu (D-668 : reprise de la même phase après un repos, pas de passage).
+  let lastPhase = phaseBefore(input, activation);
+  let elapsed = 0;
+  let pending = false;
+
+  const isDue = (day: number, date: LocalDate, calendar: LevelCalendarDay | undefined): boolean => {
+    const level = levels[index]!;
+    const nature = natureOn(input.natures, date, input.hasPhases);
+    if (nature === "DURATION") {
+      const days = durationDays(level);
+      return day > activation && days !== null && elapsed >= days;
+    }
+    if (nature === "SESSIONS") {
+      // Après N séances : créneaux complétés à ce palier (A09), un jour de repos compris (D-674) ; plusieurs paliers peuvent être
+      // franchis le même jour.
+      const target = level.passUnit === "SESSION" && level.passValue !== null && level.passValue >= 1 ? level.passValue : null;
+      return target !== null && completionsAt(input.completions, level.id, date) >= target;
+    }
+    if (nature === "PHASE_TRANSITION") {
+      // Transition réelle : premier jour actif d'une phase différente ; reprise de la même phase après un repos : rien (D-668).
+      return day > activation && calendar !== undefined && !calendar.rest && calendar.phaseId !== null && lastPhase !== null && calendar.phaseId !== lastPhase;
+    }
+    return false;
+  };
+
+  for (let day = activation; day <= end; day += 1) {
+    const date = fromDayNumber(day);
+    const calendar = input.dayOf(date);
+    const rest = calendar?.rest === true;
+    while (index < levels.length - 1) {
+      if (!pending) pending = isDue(day, date, calendar);
+      if (!pending || rest) break;
+      // A04, Q5-3 A : le passage prend effet au premier jour actif ; un seul passage, le suivant compte depuis ce jour.
+      index += 1;
+      derived.push({ levelId: levels[index]!.id, effectiveOn: date, origin: "RULE" });
+      activation = day;
+      elapsed = 0;
+      pending = false;
+      if (calendar?.phaseId != null) lastPhase = calendar.phaseId;
+    }
+    // Une durée s'écoule pendant un jour actif ou un repos intégré, pas pendant un repos inséré (§ 2.7).
+    if (!(rest && calendar?.restMode === "INSERTED")) elapsed += 1;
+    if (!rest && calendar?.phaseId != null) lastPhase = calendar.phaseId;
+  }
+
+  return { activeLevelId: levels[index]!.id, passages: derived };
+}
+
+function completionsAt(completions: readonly LevelCompletion[], levelId: string, through: LocalDate): number {
+  return completions.filter((completion) => completion.levelId === levelId && completion.date <= through).length;
+}
+
+/** Phase du dernier jour actif avant `day` (au plus un an en arrière) ; `null` si aucune. */
+function phaseBefore(input: LevelDerivationInput, day: number): string | null {
+  for (let cursor = day - 1; cursor >= day - 366; cursor -= 1) {
+    const calendar = input.dayOf(fromDayNumber(cursor));
+    if (calendar === undefined) return null;
+    if (!calendar.rest && calendar.phaseId !== null) return calendar.phaseId;
+  }
+  return null;
+}
+
+/** Palier actif aujourd'hui, passages dérivés compris (lecture sans écriture). */
+export function activeLevel(input: LevelDerivationInput): RoutineLevel | null {
+  const { activeLevelId } = deriveLevelPassages(input);
+  return activeLevelId === null ? null : (input.levels.find((level) => level.id === activeLevelId) ?? null);
+}
+
+/**
+ * Date d'activation du premier palier (Q5-7 A, Hermann, 14/12/2026 : une routine commencée reçoit des paliers, le premier est
+ * actif dès l'enregistrement) : le jour de l'enregistrement, ou le début de la routine s'il est postérieur.
+ */
+export function firstLevelActivation(routineStart: LocalDate, savedOn: LocalDate): LocalDate {
+  return routineStart > savedOn ? routineStart : savedOn;
+}
+
+// ——— Matrice (réconciliation § 2.2, § 2.4) ———
+
+export type LevelValueMap = ReadonlyMap<string, unknown>;
+
+export type LevelMatrix = {
+  readonly levels: readonly RoutineLevel[];
+  /** Valeurs par palier puis par paramètre suivi ; clé absente = « — » (distincte d'une valeur, § 2.6). */
+  readonly values: ReadonlyMap<string, LevelValueMap>;
+};
+
+export class LevelMatrixError extends Error {
+  constructor(readonly reason: "PROTECTED_LEVEL" | "UNKNOWN_LEVEL") {
+    super(reason === "PROTECTED_LEVEL" ? "Le palier actif et les paliers passés ne se suppriment pas." : "Palier inconnu.");
+    this.name = "LevelMatrixError";
+  }
+}
+
+function renumber(levels: readonly RoutineLevel[]): RoutineLevel[] {
+  return levels.map((level, rank) => (level.position === rank + 1 ? level : { ...level, position: rank + 1 }));
+}
+
+/**
+ * Ajoute un palier après `afterLevelId` (`null` : en fin). Le premier palier copie la référence ; un nouveau palier copie le
+ * palier qui le précède (valeurs et valeur de passage), puis chaque valeur est indépendante (§ 2.2).
+ */
+export function insertLevel(
+  matrix: LevelMatrix,
+  input: { readonly id: string; readonly routineId: string; readonly afterLevelId: string | null; readonly reference: LevelValueMap },
+): LevelMatrix {
+  const levels = ordered(matrix.levels);
+  const at = input.afterLevelId === null ? levels.length - 1 : levels.findIndex((level) => level.id === input.afterLevelId);
+  if (input.afterLevelId !== null && at < 0) throw new LevelMatrixError("UNKNOWN_LEVEL");
+  const source = at >= 0 ? levels[at] : undefined;
+  const level: RoutineLevel = {
+    id: input.id,
+    routineId: input.routineId,
+    position: 0,
+    name: null,
+    passValue: source?.passValue ?? null,
+    passUnit: source?.passUnit ?? null,
+  };
+  const next = [...levels.slice(0, at + 1), level, ...levels.slice(at + 1)];
+  const values = new Map(matrix.values);
+  values.set(input.id, new Map(source === undefined ? input.reference : (matrix.values.get(source.id) ?? new Map())));
+  return { levels: renumber(next), values };
+}
+
+/** Supprime un palier ; le palier actif et les paliers passés ne se suppriment pas (§ 2.2). */
+export function removeLevel(matrix: LevelMatrix, levelId: string, protectedIds: ReadonlySet<string>): LevelMatrix {
+  if (protectedIds.has(levelId)) throw new LevelMatrixError("PROTECTED_LEVEL");
+  const levels = ordered(matrix.levels);
+  if (!levels.some((level) => level.id === levelId)) throw new LevelMatrixError("UNKNOWN_LEVEL");
+  const values = new Map(matrix.values);
+  values.delete(levelId);
+  return { levels: renumber(levels.filter((level) => level.id !== levelId)), values };
+}
+
+/**
+ * Paliers protégés : l'actif et les passés (activés), en lecture seule (§ 2.4). Les passages dérivés non enregistrés comptent.
+ */
+export function protectedLevelIds(passages: readonly LevelPassage[], derived: readonly LevelPassage[], today: LocalDate): Set<string> {
+  return new Set([...passages, ...derived].filter((passage) => passage.effectiveOn <= today).map((passage) => passage.levelId));
+}
+
+/**
+ * Paramètre suivi ajouté en cours de programme (§ 2.4 ; Q5-5 A, Hermann, 14/12/2026) : les paliers passés restent « — », le palier
+ * actif et les paliers futurs reçoivent la valeur de référence.
+ */
+export function addTrackedParameter(matrix: LevelMatrix, parameterId: string, reference: unknown, pastIds: ReadonlySet<string>): LevelMatrix {
+  const values = new Map(matrix.values);
+  for (const level of matrix.levels) {
+    if (pastIds.has(level.id)) continue;
+    const row = new Map(values.get(level.id) ?? new Map());
+    row.set(parameterId, reference);
+    values.set(level.id, row);
+  }
+  return { levels: matrix.levels, values };
+}
+
+/** Paliers passés : activés avant le palier actif (lecture seule, grisés). */
+export function pastLevelIds(levels: readonly RoutineLevel[], activeLevelId: string | null): Set<string> {
+  const sorted = ordered(levels);
+  const active = sorted.findIndex((level) => level.id === activeLevelId);
+  return new Set(active < 0 ? [] : sorted.slice(0, active).map((level) => level.id));
+}

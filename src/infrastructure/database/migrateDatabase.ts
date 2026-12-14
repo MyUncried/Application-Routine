@@ -61,6 +61,7 @@ import { applyMigration057 } from "./migrations/migration057";
 import { applyMigration058 } from "./migrations/migration058";
 import { applyMigration059 } from "./migrations/migration059";
 import { applyMigration060 } from "./migrations/migration060";
+import { applyMigration061 } from "./migrations/migration061";
 import { backupDatabase } from "./backupDatabase";
 import { repairOrphanRows, SESSION_TREE_TABLES } from "./repairOrphanRows";
 
@@ -570,6 +571,12 @@ export async function migrateDatabase(
     if (pending(59)) {
       await applyMigration060(transaction);
       version = 60;
+    }
+
+    // Lot 5 des programmes : paliers des routines (tables vides, colonnes nulles). Un échec laisse `user_version` à 60.
+    if (pending(60)) {
+      await applyMigration061(transaction);
+      version = 61;
     }
 
     if (version !== targetVersion) {

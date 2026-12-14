@@ -22,9 +22,11 @@ import { SqliteOccurrenceExecutionRepository } from "@/infrastructure/database/r
 import { PlanningService } from "@/features/planning/PlanningService";
 import { PlanningServiceContext } from "@/features/planning/PlanningServiceContext";
 import { ProgramService } from "@/features/programs/ProgramService";
+import { RoutineLevelService } from "@/features/programs/RoutineLevelService";
 import { ProgramServiceContext } from "@/features/programs/ProgramServiceContext";
 import { SqliteProgramRepository } from "@/infrastructure/database/repositories/SqliteProgramRepository";
 import { sqliteProgramTransaction } from "@/infrastructure/database/repositories/sqliteProgramTransaction";
+import { SqliteRoutineLevelRepository, sqliteLevelTransaction } from "@/infrastructure/database/repositories/SqliteRoutineLevelRepository";
 import { SqliteExecutionFeedbackRepository } from "@/infrastructure/database/repositories/SqliteExecutionFeedbackRepository";
 import { ReminderScheduler } from "@/features/planning/ReminderScheduler";
 import { expoLocalNotifications } from "@/infrastructure/notifications/ExpoLocalNotifications";
@@ -194,9 +196,20 @@ function SessionServiceInitializer({
 
   useEffect(() => {
     onPlanningServiceReady(planningService);
+    const programRepository = new SqliteProgramRepository(new ExpoDatabase(nativeDatabase));
+    const routineRepository = new SqliteRoutineRepository(new ExpoDatabase(nativeDatabase));
+    const occurrenceExecutionRepository = new SqliteOccurrenceExecutionRepository(new ExpoDatabase(nativeDatabase));
     onProgramServiceReady(
       new ProgramService({
-        repository: new SqliteProgramRepository(new ExpoDatabase(nativeDatabase)),
+        repository: programRepository,
+        // Lot 5 des programmes : paliers des routines (lecture du palier actif, consolidation des passages).
+        levels: new RoutineLevelService({
+          levels: new SqliteRoutineLevelRepository(new ExpoDatabase(nativeDatabase)),
+          transaction: sqliteLevelTransaction(new ExpoDatabase(nativeDatabase)),
+          routine: (routineId) => routineRepository.get(routineId),
+          calendarVersions: (programId) => programRepository.calendarVersions(programId),
+          occurrenceExecutions: () => occurrenceExecutionRepository.list(),
+        }),
         // D-578 à D-581 : finalisation de l'Exécution (ressenti, commentaire, douleur après), même connexion.
         feedback: new SqliteExecutionFeedbackRepository(new ExpoDatabase(nativeDatabase)),
         planning: planningService,

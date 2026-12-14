@@ -2,6 +2,7 @@ import type { ProgramTransaction, ProgramWriteScope } from "@/domain/programs/Pr
 
 import type { Database } from "../Database";
 import { SqliteProgramRepository } from "./SqliteProgramRepository";
+import { SqliteRoutineLevelRepository } from "./SqliteRoutineLevelRepository";
 import { SqliteRoutineRepository } from "./SqliteRoutineRepository";
 
 /**
@@ -17,7 +18,13 @@ export function sqliteProgramTransaction(database: Database): ProgramTransaction
     let result: { readonly value: T } | null = null;
     await database.withExclusiveTransactionAsync(async (transaction) => {
       await transaction.runAsync(WRITE_LOCK_STATEMENT);
-      result = { value: await work({ programs: new SqliteProgramRepository(transaction), routines: new SqliteRoutineRepository(transaction, { inTransaction: true }) }) };
+      result = {
+        value: await work({
+          programs: new SqliteProgramRepository(transaction),
+          routines: new SqliteRoutineRepository(transaction, { inTransaction: true }),
+          levels: new SqliteRoutineLevelRepository(transaction),
+        }),
+      };
     });
     if (result === null) throw new Error("Transaction du programme sans résultat.");
     return (result as { readonly value: T }).value;

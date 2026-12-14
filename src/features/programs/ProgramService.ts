@@ -23,6 +23,8 @@ import { FEEDBACK_COMMENT_MAX, FEEDBACK_FEELINGS, type ExecutionFeedback, type E
 import type { CollisionView, PlanningService, ProgramPeriodBounds } from "@/features/planning/PlanningService";
 import type { CollisionPair } from "@/domain/planning/collisions";
 import type { RoutineFilterChoice } from "@/features/planning/RoutineFilterSheet";
+import type { RoutineLevelRepository } from "@/domain/planning/RoutineLevelRepository";
+import type { RoutineLevelService } from "@/features/programs/RoutineLevelService";
 
 /**
  * `ProgramService` (PROG-CAT-01, 21/11/2026) — catalogue, création, configuration et suppression des programmes (CE-PROG-01 à
@@ -141,6 +143,11 @@ export type ProgramServiceDeps = {
    * écritures sont faites une à une, par les dépôts du service.
    */
   readonly transaction?: ProgramTransaction;
+  /**
+   * Lot 5 (paliers) : lecture du palier actif et consolidation des passages. Absent : aucune consolidation (tests qui ne concernent
+   * pas les paliers).
+   */
+  readonly levels?: RoutineLevelService;
   readonly newId: () => string;
   readonly now: () => Date;
 };
@@ -253,7 +260,7 @@ export class ProgramService {
     const endDate = draft.endDate;
     const fingerprint = edit.fingerprint;
     try {
-      const result = await this.runEdit(async (programs, planning) => {
+      const result = await this.runEdit(async (programs, planning, levels) => {
         // T3 (R3-03) : relue sous verrou sur les mêmes faits que la projection.
         if (edit.programId !== null && fingerprint !== null && (await programs.editFingerprint(edit.programId, fingerprint.routineIds)) !== fingerprint.value)
           throw new ProgramEditConflictError();
@@ -290,6 +297,7 @@ export class ProgramService {
           phaseTheme: draft.phaseTheme ?? base.phaseTheme,
           updatedAt: at,
         };
+        if (stored !== null) await this.consolidateLevels((await this.routinesOf(stored.id)).map((routine) => routine.id), levels, at);
         await programs.saveWithCalendar(program, nextVersions);
         let removed = 0;
         const attached = new Set(edit.attach);
@@ -335,10 +343,28 @@ export class ProgramService {
   }
 
   /** T3 : dans la transaction d'édition si elle est fournie ; sinon par les dépôts du service. */
-  private runEdit<T>(work: (programs: ProgramRepository, planning: PlanningService) => Promise<T>): Promise<T> {
+  private runEdit<T>(work: (programs: ProgramRepository, planning: PlanningService, levels?: RoutineLevelRepository) => Promise<T>): Promise<T> {
     const transaction = this.deps.transaction;
     if (transaction === undefined) return work(this.deps.repository, this.deps.planning);
-    return transaction((scope) => work(scope.programs, this.deps.planning.withRepository(scope.routines)));
+    return transaction((scope) => work(scope.programs, this.deps.planning.withRepository(scope.routines), scope.levels));
+  }
+
+  /** Lot 5 : service des paliers (écran du programme, Journal, Agenda) ; `null` s'il n'est pas branché. */
+  get routineLevels(): RoutineLevelService | null {
+    return this.deps.levels ?? null;
+  }
+
+  /**
+   * Lot 5 (plan détaillé § 2.4, § 2.5) : passages dérivés des routines enregistrés avant une écriture qui changerait leur dérivation
+   * (nouvelle version du calendrier, phases supprimées, détachement), dans la transaction de l'écriture lorsqu'elle existe.
+   */
+  private async consolidateLevels(routineIds: readonly string[], levels: RoutineLevelRepository | undefined, at: string): Promise<void> {
+    const service = this.deps.levels;
+    if (service === undefined) return;
+    for (const routineId of routineIds) {
+      if (levels === undefined) await service.consolidate(routineId, at);
+      else await service.consolidateIn(levels, routineId, at);
+    }
   }
 
   /**
@@ -454,6 +480,8 @@ export class ProgramService {
 
   /** D-549 : glisser une routine à gauche la retire du programme sans la supprimer. Lot 1 : rappels rafraîchis. */
   async detachRoutine(routineId: string): Promise<void> {
+    // Lot 5 : passages consolidés avant le détachement (À la transition de phase devient Manuel, A10).
+    await this.consolidateLevels([routineId], undefined, this.stamp());
     await this.deps.repository.setRoutineProgram(routineId, null);
     await this.deps.planning.refreshReminders();
   }

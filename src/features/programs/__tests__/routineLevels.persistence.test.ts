@@ -1,0 +1,263 @@
+import { afterEach, beforeEach, describe, expect, it } from "@jest/globals";
+import { mkdtempSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+
+import type { EngineState } from "@/domain/execution/kernel";
+import { EVERY_TIME, type RoutineDraft } from "@/domain/planning/Routine";
+import type { RoutineLevel } from "@/domain/planning/routineLevels";
+import type { ProgramDraft } from "@/domain/programs/Program";
+import { PlanningService } from "@/features/planning/PlanningService";
+import { ProgramService } from "@/features/programs/ProgramService";
+import { RoutineLevelService } from "@/features/programs/RoutineLevelService";
+import { DATABASE_VERSION } from "@/infrastructure/database/constants";
+import { migrateDatabase } from "@/infrastructure/database/migrateDatabase";
+import { sqliteProgramTransaction } from "@/infrastructure/database/repositories/sqliteProgramTransaction";
+import { SqliteExecutionRepository } from "@/infrastructure/database/repositories/SqliteExecutionRepository";
+import { SqliteOccurrenceExecutionRepository } from "@/infrastructure/database/repositories/SqliteOccurrenceExecutionRepository";
+import { SqliteProgramRepository } from "@/infrastructure/database/repositories/SqliteProgramRepository";
+import { SqliteRoutineLevelRepository, sqliteLevelTransaction } from "@/infrastructure/database/repositories/SqliteRoutineLevelRepository";
+import { SqliteRoutineRepository } from "@/infrastructure/database/repositories/SqliteRoutineRepository";
+import { NodeSqliteDatabase } from "@/infrastructure/database/testing/NodeSqliteDatabase";
+
+/**
+ * Lot 5, étape 5A — paliers en base réelle (migration 061) : premier palier, passages dérivés, consolidation idempotente et
+ * concurrente (P5B-2, P5B-5, P5B-7), palier figé conservé à l'enregistrement de la routine. Une suite verte ne remplace pas la
+ * recette sur iPhone.
+ */
+
+const NOW = new Date(2030, 7, 10, 12, 0); // 10 août 2030
+
+const routineDraft = (patch: Partial<RoutineDraft> = {}): RoutineDraft => ({
+  name: "Genou",
+  startDate: "2030-08-05",
+  time: "08:00",
+  repetition: { unit: "DAY", every: 1, weekdays: [], end: { kind: "UNTIL", date: "2030-08-31" } },
+  entries: [{ id: "e-a", sessionId: "s-a", frequency: EVERY_TIME }],
+  reminderMinutes: null,
+  ...patch,
+});
+
+const programDraft = (patch: Partial<ProgramDraft> = {}): ProgramDraft => ({
+  name: "Rééducation",
+  objective: "",
+  startDate: "2030-08-01",
+  endDate: "2030-08-31",
+  painTracking: false,
+  ...patch,
+});
+
+const level = (position: number, passValue: number | null, passUnit: RoutineLevel["passUnit"]): RoutineLevel => ({
+  id: `L${position}`,
+  routineId: "",
+  position,
+  name: null,
+  passValue,
+  passUnit,
+});
+
+let ids = 0;
+const clock = { now: NOW };
+
+function build(db: NodeSqliteDatabase) {
+  const occurrenceExecutions = new SqliteOccurrenceExecutionRepository(db);
+  const routines = new SqliteRoutineRepository(db);
+  const programRepository = new SqliteProgramRepository(db);
+  const planning = new PlanningService({
+    repository: routines,
+    newId: () => `id-${++ids}`,
+    now: () => NOW,
+    occurrenceExecutions: () => occurrenceExecutions.list(),
+    reminders: { refresh: async () => undefined, ensurePermission: async () => true, isPermitted: async () => true },
+  });
+  const levels = new RoutineLevelService({
+    levels: new SqliteRoutineLevelRepository(db),
+    transaction: sqliteLevelTransaction(db),
+    routine: (id) => routines.get(id),
+    calendarVersions: (id) => programRepository.calendarVersions(id),
+    occurrenceExecutions: () => occurrenceExecutions.list(),
+  });
+  const programs = new ProgramService({
+    repository: programRepository,
+    planning,
+    transaction: sqliteProgramTransaction(db),
+    levels,
+    newId: () => `p-${++ids}`,
+    now: () => clock.now,
+  });
+  return { planning, programs, levels, executions: new SqliteExecutionRepository(db), repository: new SqliteRoutineLevelRepository(db) };
+}
+
+async function attachedRoutine(services: ReturnType<typeof build>) {
+  const program = await services.programs.createProgram(programDraft());
+  if (program.status !== "SAVED") throw new Error(program.status);
+  const routine = await services.planning.createRoutine(routineDraft({ programId: program.program.id }));
+  if (routine.status !== "SAVED") throw new Error("routine");
+  return routine.routine.id;
+}
+
+let database: NodeSqliteDatabase;
+
+beforeEach(async () => {
+  ids = 0;
+  clock.now = NOW;
+  database = NodeSqliteDatabase.openInMemory();
+  await migrateDatabase(database);
+});
+
+afterEach(() => database.close());
+
+describe("migration 061", () => {
+  it("depuis 60 avec une routine : tables vides, `executions.level_id` ajoutée ; version 61", async () => {
+    const db = NodeSqliteDatabase.openInMemory();
+    await migrateDatabase(db, undefined, 60);
+    await db.runAsync(
+      `INSERT INTO routines (id, owner_id, name, start_date, start_time, repeat_unit, repeat_every, repeat_weekdays, end_kind, end_date, end_count, reminder_minutes, created_at, updated_at)
+       SELECT 'r', id, 'Genou', '2030-08-05', '08:00', NULL, NULL, NULL, NULL, NULL, NULL, NULL, 't', 'u' FROM users`,
+    );
+    await migrateDatabase(db);
+    expect(DATABASE_VERSION).toBe(61);
+    expect((await db.getFirstAsync<{ user_version: number }>("PRAGMA user_version"))?.user_version).toBe(61);
+    expect(await db.getFirstAsync("SELECT COUNT(*) AS count FROM routine_levels")).toEqual({ count: 0 });
+    expect((await db.getAllAsync<{ name: string }>("PRAGMA table_info(executions)")).some((column) => column.name === "level_id")).toBe(true);
+    expect(await db.getFirstAsync("SELECT COUNT(*) AS count FROM routine_occurrence_levels")).toEqual({ count: 0 });
+    await migrateDatabase(db);
+    db.close();
+  });
+});
+
+describe("paliers en base réelle", () => {
+  it("premier palier actif à l'enregistrement (Q5-7 A), passages dérivés en lecture sans écriture, consolidation idempotente", async () => {
+    const services = build(database);
+    const routineId = await attachedRoutine(services);
+    await services.levels.saveMatrix(
+      routineId,
+      { levels: [level(1, 3, "DAY"), level(2, 3, "DAY"), level(3, null, null)].map((l) => ({ ...l, routineId })), parameters: [], values: new Map(), nature: "DURATION" },
+      "2030-08-10T10:00:00.000Z",
+    );
+    const saved = await services.repository.load(routineId);
+    expect(saved.passages.map((p) => [p.levelId, p.effectiveOn, p.origin])).toEqual([["L1", "2030-08-10", "START"]]);
+    expect(saved.natures).toEqual([{ effectiveFrom: "2030-08-10", nature: "DURATION" }]);
+
+    const view = await services.levels.view(routineId, "2030-08-17");
+    expect(view?.derivation.passages.map((p) => [p.levelId, p.effectiveOn])).toEqual([
+      ["L2", "2030-08-13"],
+      ["L3", "2030-08-16"],
+    ]);
+    expect(view?.activeLevel?.id).toBe("L3");
+    expect((await services.repository.load(routineId)).passages).toHaveLength(1);
+
+    await services.levels.consolidate(routineId, "2030-08-17T09:00:00.000Z");
+    await services.levels.consolidate(routineId, "2030-08-18T09:00:00.000Z");
+    const consolidated = await services.repository.load(routineId);
+    expect(consolidated.passages.map((p) => [p.levelId, p.effectiveOn, p.notedAt])).toEqual([
+      ["L1", "2030-08-10", "2030-08-10T10:00:00.000Z"],
+      ["L2", "2030-08-13", "2030-08-17T09:00:00.000Z"],
+      ["L3", "2030-08-16", "2030-08-17T09:00:00.000Z"],
+    ]);
+  });
+
+  it("P5B-5 : changement de nature — passages de l'ancienne nature consolidés avant ; nature datée du jour ; palier actif modifié tracé", async () => {
+    const services = build(database);
+    const routineId = await attachedRoutine(services);
+    const levels = [level(1, 2, "DAY"), level(2, 2, "DAY"), level(3, null, null)].map((l) => ({ ...l, routineId }));
+    await services.levels.saveMatrix(routineId, { levels, parameters: [], values: new Map(), nature: "DURATION" }, "2030-08-10T10:00:00.000Z");
+    await services.levels.saveMatrix(routineId, { levels, parameters: [], values: new Map(), nature: "MANUAL" }, "2030-08-13T10:00:00.000Z");
+    const state = await services.repository.load(routineId);
+    expect(state.passages.map((p) => [p.levelId, p.effectiveOn])).toEqual([
+      ["L1", "2030-08-10"],
+      ["L2", "2030-08-12"],
+    ]);
+    expect(state.natures.map((n) => [n.effectiveFrom, n.nature])).toEqual([
+      ["2030-08-10", "DURATION"],
+      ["2030-08-13", "MANUAL"],
+    ]);
+    expect((await services.levels.view(routineId, "2030-08-25"))?.activeLevel?.id).toBe("L2");
+    expect(await services.levels.passManually(routineId, "2030-08-25T10:00:00.000Z")).toMatchObject({ id: "L3" });
+    expect((await services.repository.load(routineId)).passages.at(-1)).toMatchObject({ levelId: "L3", effectiveOn: "2030-08-25", origin: "MANUAL" });
+  });
+
+  it("P5B-6 : nouvelle version du calendrier — passages dérivés enregistrés avant, dans la transaction de l'édition", async () => {
+    const services = build(database);
+    const routineId = await attachedRoutine(services);
+    const routine = await services.planning.getRoutine(routineId);
+    await services.levels.saveMatrix(
+      routineId,
+      { levels: [level(1, 2, "DAY"), level(2, null, null)].map((l) => ({ ...l, routineId })), parameters: [], values: new Map(), nature: "DURATION" },
+      "2030-08-10T10:00:00.000Z",
+    );
+    clock.now = new Date(2030, 7, 14, 12, 0);
+    const updated = await services.programs.updateProgram(routine!.programId!, programDraft({ endDate: "2030-09-15" }));
+    expect(updated.status).toBe("SAVED");
+    expect((await services.repository.load(routineId)).passages.map((p) => [p.levelId, p.effectiveOn, p.notedAt])).toEqual([
+      ["L1", "2030-08-10", "2030-08-10T10:00:00.000Z"],
+      ["L2", "2030-08-12", clock.now.toISOString()],
+    ]);
+  });
+
+  it("palier figé d'un créneau conservé à l'enregistrement de la routine ; palier appliqué à l'exécution lu", async () => {
+    const services = build(database);
+    const routineId = await attachedRoutine(services);
+    await services.executions.create(
+      {
+        id: "exec-1",
+        origin: "SESSION",
+        sessionId: null,
+        snapshotJson: "{}",
+        snapshotVersion: 1,
+        planVersion: 1,
+        engineVersion: 1,
+        state: { status: "RUNNING" } as unknown as EngineState,
+        startedAt: "2030-08-10T08:00:00.000Z",
+        clockWallMs: 0,
+        occurrence: { routineId, occurrenceKey: "2030-08-10T08:00", rank: 1 },
+      },
+      [],
+    );
+    await services.levels.saveMatrix(routineId, { levels: [{ ...level(1, null, null), routineId }], parameters: [], values: new Map(), nature: "MANUAL" }, "2030-08-10T07:00:00.000Z");
+    await services.repository.setOccurrenceLevel(routineId, "2030-08-10T08:00", "L1");
+    await services.repository.setExecutionLevel("exec-1", "L1");
+    const routine = await services.planning.getRoutine(routineId);
+    const updated = await services.planning.updateRoutine(routineId, { ...routineDraft({ programId: routine!.programId! }), name: "Genou droit" });
+    expect(updated.status).toBe("SAVED");
+    expect(await services.repository.occurrenceLevel(routineId, "2030-08-10T08:00")).toBe("L1");
+    expect(await services.repository.executionLevels(routineId)).toEqual(new Map([["exec-1", "L1"]]));
+  });
+});
+
+describe("P5B-7 — consolidation concurrente sur deux connexions (course simulée ; verrou réel de l'appareil non reproductible sous Node)", () => {
+  let directory: string;
+  beforeEach(() => {
+    directory = mkdtempSync(join(tmpdir(), "kodjo-levels-"));
+  });
+  afterEach(() => rmSync(directory, { recursive: true, force: true }));
+
+  it("aucun doublon", async () => {
+    const path = join(directory, "kodjo.db");
+    const first = NodeSqliteDatabase.openFile(path);
+    await first.execAsync("PRAGMA journal_mode = WAL");
+    await migrateDatabase(first);
+    const second = NodeSqliteDatabase.openFile(path);
+    const a = build(first);
+    const b = build(second);
+    const routineId = await attachedRoutine(a);
+    await a.levels.saveMatrix(
+      routineId,
+      { levels: [level(1, 1, "DAY"), level(2, 1, "DAY"), level(3, null, null)].map((l) => ({ ...l, routineId })), parameters: [], values: new Map(), nature: "DURATION" },
+      "2030-08-10T10:00:00.000Z",
+    );
+    // Vue lue par la seconde connexion avant la consolidation de la première (course), écrite après : aucun doublon.
+    const stale = await b.levels.view(routineId, "2030-08-20");
+    await a.levels.consolidate(routineId, "2030-08-20T09:00:00.000Z");
+    await b.repository.recordPassages(routineId, stale!.derivation.passages.map((p) => ({ ...p, notedAt: "2030-08-20T09:00:01.000Z", reference: null })));
+    await b.levels.consolidate(routineId, "2030-08-20T09:00:02.000Z");
+    const rows = await first.getAllAsync<{ level_id: string; noted_at: string }>("SELECT level_id, noted_at FROM routine_level_passages ORDER BY level_id");
+    expect(rows).toEqual([
+      { level_id: "L1", noted_at: "2030-08-10T10:00:00.000Z" },
+      { level_id: "L2", noted_at: "2030-08-20T09:00:00.000Z" },
+      { level_id: "L3", noted_at: "2030-08-20T09:00:00.000Z" },
+    ]);
+    first.close();
+    second.close();
+  });
+});
