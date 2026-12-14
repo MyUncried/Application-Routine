@@ -261,6 +261,8 @@ describe("Journal des routines (D-535)", () => {
     expect(flat(`journal-card-${oldLate.id}`).minHeight).toBe(84);
     // Cartes en verre ; traits à la teinte foncée du programme (argent foncé sans programme).
     expect(screen.getByTestId(`journal-card-${oldLate.id}-glass-frame`)).toBeTruthy();
+    // Verre posé sur un fond plein : les actions glissées ne transparaissent pas (recette du 14/12/2026).
+    expect(flat(`journal-card-${oldLate.id}`).backgroundColor).toBe("#FFFFFF");
     expect(flat(`journal-card-${oldLate.id}-accent-left`)).toMatchObject({ backgroundColor: "#1D3F72" });
     expect(flat(`journal-card-${recent.id}-accent-right`)).toMatchObject({ backgroundColor: "#1A4D74" });
     expect(screen.getByTestId(`journal-card-${free.id}-accent-left-silver`)).toBeTruthy();

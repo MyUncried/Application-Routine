@@ -509,9 +509,12 @@ const styles = StyleSheet.create({
   // réduction automatique (« Taille de la police »). [Jauge de 4 pt, rayon 2 ; dates réduites à la largeur — remplacé.]
   gauge: { marginTop: 11, width: FRAME_WIDTH - BAR_WIDTH - 2 * GAUGE_INSET, height: 6, borderRadius: 3, backgroundColor: "#D2D3F2", overflow: "hidden" },
   gaugeFill: { height: 6, borderRadius: 3, backgroundColor: "#6F73E6" },
-  // D-638 (DSF Routines — couleurs des programmes § 3) : variante verre de la vue Routines. Ligne sans fond (le verre est
-  // translucide sur le fond de l'écran) ; cadre sans découpe pour laisser passer l'ombre portée, posée sur un fond plein de même forme.
-  glassRow: { backgroundColor: "transparent" },
+  // D-638 (DSF Routines — couleurs des programmes § 3) : variante verre de la vue Routines. Cadre sans découpe pour laisser passer
+  // l'ombre portée, posée sur un fond plein de même forme.
+  // Recette du 14/12/2026 (Hermann : « Il y a une transparence quand on affiche et retire les options ») : le verre translucide est
+  // posé sur un fond plein, celui de l'écran — rendu identique au repos, et les actions glissées ne se voient plus à travers la carte.
+  // [Ligne sans fond (`transparent`) — remplacé.]
+  glassRow: { backgroundColor: colors.background },
   glassFrame: { overflow: "visible" },
   glassShadow: {
     position: "absolute", top: 0, bottom: 0, left: 0, right: 0,

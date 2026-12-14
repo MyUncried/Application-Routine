@@ -94,3 +94,11 @@ Voir le commit qui contient ce rapport (message « feat(routines): D-638 … »)
 - Synchronisation : classe B ; spec du lot. Registre D-638 / DSF § 1 (3, 6, 28) : à annoter sur la branche documentaire, non fait ici.
 - Tests : `npx jest -w 2 src/features/planning src/domain/programs` 345 réussis, 1 ignoré (écarts mis à jour) ; `tsc` 0 erreur ; eslint propre.
 - À vérifier sur iPhone : écart entre cartes (2) et au-dessus des bandes.
+
+## Complément — transparence au glisser (14/12/2026)
+- Demande de Hermann (vidéo iPhone de 2,6 s) : « Il y a une transparence quand on affiche et retire les options ».
+- Constat (images extraites de la vidéo) : pendant le retour de la carte, « Dupliquer » et « Terminer » se voient à travers le corps en verre. Cause : la ligne verre était sans fond (`glassRow` transparent) et le corps est translucide (blanc 70 % → #E2E5EB 55 %).
+- Modification (`JournalRoutineCard.tsx`) : `glassRow` prend le fond de l'écran (`colors.background`, #FFFFFF). Au repos, le verre est composé sur le même blanc qu'avant : rendu inchangé. Cadre, ombre, jauge, traits et zone dépliée inchangés.
+- Synchronisation : A/D (anomalie, aucune règle modifiée) ; ligne ajoutée dans la spec du lot.
+- Tests : assertion du fond plein ajoutée à `JournalScreen.integration.test.tsx` ; `npx jest -w 2 src/features/planning src/domain/programs` 345 réussis, 1 ignoré ; `tsc` 0 erreur ; eslint propre.
+- À vérifier sur iPhone : glisser puis refermer les actions, sans transparence ; aspect du verre au repos inchangé.
