@@ -241,3 +241,30 @@ Hermann a reformulé la demande : « Il faut élargir les colonnes pour prendre 
 - Le Metro du tunnel (tâche `bvoav4l48`) a bien reconstruit l'app après le commit (journal : « iOS Bundled … 1 module »).
 - Il n'y a aucune vérification sur iPhone. Si l'écran ne change pas après secouer › Reload, une capture est nécessaire pour comprendre.
 - Tests : `dayStrip.frise-jour.test.tsx` passe, 16 tests.
+
+## Complément — feuille « Paliers », deuxième passe de la recette du 14/12/2026
+
+Hermann a fait cinq demandes :
+- « Le texte "Passer au palier suivant" de la même taille que les autres » ;
+- « Marquer une séparation avec le tableau, deux cadres distincts » ;
+- « Remonter le cadre du tableau sur l'écran » ;
+- « Sortir "Actif" de la cellule » ;
+- « Augmenter la taille du texte de +paramètre, de l'intitulé des paliers, et du nom des mouvements ».
+
+Ce qui est fait :
+- **Ordre des cadres** : le tableau vient en premier. Dessous, un cadre distinct contient la ligne « Passer au palier suivant [règle] » et la ligne « Passage après ».
+- **Défilement** : dans ce second cadre, les cellules suivent le défilement des paliers du tableau (même décalage, piloté par le défilement natif via `Animated.event`). Seul le tableau défile au doigt.
+- **Mention « actif »** : elle est placée au-dessus du tableau, sur la colonne du palier actif, et suit aussi le défilement. Elle n'est plus dans l'en-tête.
+- **Tailles de texte** :
+  - « Passer au palier suivant » : 15 → 13, comme les autres libellés du tableau ;
+  - « + Paramètre » et « P1, P2… » : 11 → 13 ;
+  - noms des mouvements : 13 → 15.
+- **Classe** : rendu seulement (D), aucune règle métier.
+
+Tests : `RoutineLevelsSheet.test.tsx` passe (10 tests). Le test de disposition est réécrit : cadres distincts et dans l'ordre, « actif » hors de l'en-tête, texte en 13. Programmes et planification : 610 réussis, 1 ignoré. `tsc` et lint sans erreur.
+
+À vérifier sur iPhone :
+- le défilement synchronisé du cadre du passage et de « actif » ;
+- l'action des cellules « Passage après » (roue native) après un défilement.
+
+Ces vérifications correspondent au point 56 v3 du cahier.

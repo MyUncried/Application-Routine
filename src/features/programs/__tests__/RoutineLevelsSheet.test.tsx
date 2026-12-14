@@ -212,17 +212,24 @@ describe("feuille des paliers (PROG 14)", () => {
 });
 
 describe("feuille des paliers — recette du 14/12", () => {
-  it("référence figée hors du défilement, paliers dans le défilement ; ligne « Passer au palier suivant » juste avant « Passage après »", async () => {
+  it("référence figée hors du défilement, paliers dans le défilement ; cadre du passage distinct, sous le tableau ; « actif » hors de la cellule", async () => {
     await renderSheet();
     const columns = screen.getByTestId("routine-levels-columns");
     expect(screen.getByTestId("levels-column-ref")).toBeTruthy();
     expect(() => within(columns).getByTestId("levels-column-ref")).toThrow();
     expect(within(columns).getByTestId("levels-column-1")).toBeTruthy();
     expect(within(columns).getByTestId("levels-column-3")).toBeTruthy();
-    const row = screen.getByTestId("routine-levels-nature-row");
-    expect(within(row).getByTestId("routine-levels-nature")).toBeTruthy();
-    // Posée en bas : en-tête (32) + exercice (42) + une ligne de paramètre (34).
-    expect(StyleSheet.flatten(row.props.style).top).toBe(108);
+    const matrix = screen.getByTestId("routine-levels-matrix");
+    const passCard = screen.getByTestId("routine-levels-pass-card");
+    expect(() => within(matrix).getByTestId("routine-levels-nature")).toThrow();
+    expect(within(passCard).getByTestId("routine-levels-nature")).toBeTruthy();
+    expect(within(passCard).getByTestId("levels-pass-2")).toBeTruthy();
+    // Le tableau d'abord, le cadre du passage ensuite.
+    expect(screen.getAllByTestId(/^routine-levels-(matrix|pass-card)$/).map((node) => node.props.testID)).toEqual(["routine-levels-matrix", "routine-levels-pass-card"]);
+    // « actif » au-dessus du tableau, sur la colonne du palier actif, plus dans l'en-tête.
+    expect(() => within(screen.getByTestId("levels-header-2")).getByText("actif")).toThrow();
+    expect(within(screen.getByTestId("routine-levels-active-strip")).getByTestId("levels-active-2")).toBeTruthy();
+    expect(StyleSheet.flatten(screen.getByText(/Passer au palier suivant/).props.style).fontSize).toBe(13);
   });
 
   it("photo de l'exercice dans le gabarit ; gabarit vide sans média", async () => {

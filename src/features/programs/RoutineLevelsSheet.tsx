@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { ActionSheetIOS, ActivityIndicator, Alert, Platform, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
+import { ActionSheetIOS, ActivityIndicator, Alert, Animated, Platform, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import type { EligibleParameter } from "@/domain/planning/levelApplication";
@@ -65,6 +65,10 @@ const t = strings.programs.levels;
  * référence présentés simultanément au maximum, au delà le tableau déroule » (colonnes élargies en conséquence) ;
  * référence en gris et figée pendant le défilement ; lignes des exercices sur toute la largeur, non bornées par les
  * colonnes ; ligne « Passer au palier suivant » juste au-dessus de la ligne « Passage après ».
+ * Recette du 14/12/2026, suite (Hermann) : « Passer au palier suivant » à la taille des autres textes ; « Marquer une séparation avec le
+ * tableau, deux cadres distincts » ; « Remonter le cadre du tableau » (tableau en haut, cadre du passage dessous) ; « Sortir "Actif" de
+ * la cellule » (au-dessus du tableau) ; « + Paramètre », intitulés des paliers et noms des mouvements plus grands. Le cadre du passage
+ * et la mention « actif » suivent le défilement des paliers (même décalage, fil natif).
  */
 const LABEL_WIDTH = 128;
 const VISIBLE_LEVELS = 3;
@@ -186,6 +190,9 @@ export function RoutineLevelsSheet({
   const [saving, setSaving] = useState(false);
   const [wheel, setWheel] = useState<WheelTarget | null>(null);
   const [matrixWidth, setMatrixWidth] = useState(0);
+  const [scrollX] = useState(() => new Animated.Value(0));
+  const followX = useMemo(() => Animated.multiply(scrollX, -1), [scrollX]);
+  const onLevelsScroll = useMemo(() => Animated.event([{ nativeEvent: { contentOffset: { x: scrollX } } }], { useNativeDriver: true }), [scrollX]);
   const cells = useRef(new Map<string, View | null>());
 
   useEffect(() => {
@@ -249,12 +256,12 @@ export function RoutineLevelsSheet({
   const lastId = draft.levels[draft.levels.length - 1]?.id ?? null;
   const columnWidth = matrixWidth === 0 ? 60 : Math.max(MIN_COLUMN_WIDTH, Math.floor((matrixWidth - LABEL_WIDTH) / (VISIBLE_LEVELS + 1)));
   const scrollWidth = Math.min(draft.levels.length, VISIBLE_LEVELS) * columnWidth;
-  // Lignes pleine largeur posées par-dessus les colonnes : exercices, puis « Passer au palier suivant ».
+  // Lignes des exercices, pleine largeur, posées par-dessus les colonnes.
   const rowTops: number[] = [];
-  let natureTop = HEADER_HEIGHT;
+  let rowTop = HEADER_HEIGHT;
   for (const row of rows) {
-    rowTops.push(natureTop);
-    natureTop += row.kind === "GROUP" ? GROUP_HEIGHT : ROW_HEIGHT;
+    rowTops.push(rowTop);
+    rowTop += row.kind === "GROUP" ? GROUP_HEIGHT : ROW_HEIGHT;
   }
 
   const chooseNature = () =>
@@ -297,9 +304,6 @@ export function RoutineLevelsSheet({
     const active = !isRef && column.id === draft.activeId;
     const past = !isRef && draft.pastIds.has(column.id);
     const valueStyle = isRef ? styles.valueReference : past ? styles.valuePast : styles.valueEditable;
-    const passKey = `pass|${isRef ? "ref" : column.id}`;
-    const passUnit = isRef ? null : passUnitOf(draft.nature, column);
-    const passEditable = !isRef && !past && passUnit !== null && column.id !== lastId;
     return (
       <View key={isRef ? "ref" : column.id} style={[{ width: columnWidth }, isRef ? styles.columnReference : null, active ? styles.columnActive : null]} testID={isRef ? "levels-column-ref" : `levels-column-${column.position}`}>
         <Pressable
@@ -310,7 +314,6 @@ export function RoutineLevelsSheet({
           testID={isRef ? "levels-header-ref" : `levels-header-${column.position}`}
         >
           <Text style={[styles.headerText, active ? styles.headerActive : null]}>{isRef ? t.reference : fillTemplate(t.levelColumn, { rank: String(column.position) })}</Text>
-          {active ? <Text style={styles.headerActiveTag}>{t.active}</Text> : null}
         </Pressable>
         {rows.map((row) => {
           if (row.kind === "GROUP") return <View key={row.key} style={styles.groupSpacer} />;
@@ -342,12 +345,26 @@ export function RoutineLevelsSheet({
             </Pressable>
           );
         })}
-        <View style={styles.natureSpacer} />
+      </View>
+    );
+  };
+
+  /** Cellule « Passage après » d'une colonne (cadre du passage, sous le tableau). */
+  const passColumn = (column: RoutineLevel | "REF") => {
+    const isRef = column === "REF";
+    const active = !isRef && column.id === draft.activeId;
+    const past = !isRef && draft.pastIds.has(column.id);
+    const valueStyle = past ? styles.valuePast : styles.valueEditable;
+    const passKey = `pass|${isRef ? "ref" : column.id}`;
+    const passUnit = isRef ? null : passUnitOf(draft.nature, column);
+    const passEditable = !isRef && !past && passUnit !== null && column.id !== lastId;
+    return (
+      <View key={isRef ? "ref" : column.id} style={[{ width: columnWidth }, isRef ? styles.columnReference : null, active ? styles.columnActive : null]}>
         <Pressable
           ref={(view) => {
             cells.current.set(passKey, view as View | null);
           }}
-          style={[styles.valueCell, styles.passCell]}
+          style={styles.passCell}
           disabled={!passEditable}
           onPress={() => {
             if (isRef || passUnit === null) return;
@@ -362,6 +379,13 @@ export function RoutineLevelsSheet({
       </View>
     );
   };
+
+  /** Bande alignée sur les paliers et décalée avec leur défilement (mention « actif », cellules du passage). */
+  const followLevels = (render: (level: RoutineLevel) => React.ReactNode, testID: string) => (
+    <View style={{ width: scrollWidth, overflow: "hidden" }} testID={testID}>
+      <Animated.View style={[styles.columns, { transform: [{ translateX: followX }] }]}>{draft.levels.map(render)}</Animated.View>
+    </View>
+  );
 
   const wheelColumns = (): WheelColumn[] => {
     if (wheel === null) return [];
@@ -449,6 +473,24 @@ export function RoutineLevelsSheet({
         }
         renderScroll={(topHeight) => (
           <ScrollView contentContainerStyle={[styles.content, { paddingTop: topHeight + spacing[8], paddingBottom: insets.bottom + spacing[24] }]} testID="routine-levels-scroll">
+            {draft.activeId !== null ? (
+              <View style={styles.activeStrip} testID="routine-levels-active-strip">
+                <View style={styles.labels} />
+                <View style={{ width: columnWidth }} />
+                {followLevels(
+                  (level) => (
+                    <View key={level.id} style={[styles.activeSlot, { width: columnWidth }]}>
+                      {level.id === draft.activeId ? (
+                        <Text style={styles.activeTag} testID={`levels-active-${level.position}`}>
+                          {t.active}
+                        </Text>
+                      ) : null}
+                    </View>
+                  ),
+                  "routine-levels-active-follow",
+                )}
+              </View>
+            ) : null}
             <View
               style={[styles.card, styles.matrix]}
               onLayout={(event) => setMatrixWidth(event.nativeEvent.layout.width)}
@@ -470,21 +512,19 @@ export function RoutineLevelsSheet({
                       </View>
                     ),
                   )}
-                  <View style={styles.natureSpacer} />
-                  <View style={[styles.labelCell, styles.passCell]}>
-                    <Text style={styles.passLabel}>{t.passAfter}</Text>
-                  </View>
                 </View>
                 {matrixColumn("REF", 0)}
-                <ScrollView
+                <Animated.ScrollView
                   horizontal
                   style={{ width: scrollWidth, flexGrow: 0 }}
                   showsHorizontalScrollIndicator={false}
                   bounces={draft.levels.length > VISIBLE_LEVELS}
+                  onScroll={onLevelsScroll}
+                  scrollEventThrottle={16}
                   testID="routine-levels-columns"
                 >
                   <View style={styles.columns}>{draft.levels.map((level, index) => matrixColumn(level, index + 1))}</View>
-                </ScrollView>
+                </Animated.ScrollView>
               </View>
               {rows.map((row, index) =>
                 row.kind === "GROUP" ? (
@@ -496,8 +536,10 @@ export function RoutineLevelsSheet({
                   </View>
                 ) : null,
               )}
-              <View style={[styles.natureRow, { top: natureTop }]} pointerEvents="box-none" testID="routine-levels-nature-row">
-                <Text style={styles.cardText}>{t.passNext}</Text>
+            </View>
+            <View style={styles.card} testID="routine-levels-pass-card">
+              <View style={styles.natureRow} testID="routine-levels-nature-row">
+                <Text style={styles.natureText}>{t.passNext}</Text>
                 <Pressable
                   style={styles.chip}
                   onPress={chooseNature}
@@ -508,6 +550,13 @@ export function RoutineLevelsSheet({
                   <Text style={styles.chipText}>{t.natures[draft.nature]}</Text>
                   <KodjoIcon name="control-chevron-down" size={12} tintColor={colors.primary} />
                 </Pressable>
+              </View>
+              <View style={styles.passRow}>
+                <View style={[styles.labels, styles.passLabelCell]}>
+                  <Text style={styles.passLabel}>{t.passAfter}</Text>
+                </View>
+                {passColumn("REF")}
+                {followLevels((level) => passColumn(level), "routine-levels-pass-follow")}
               </View>
             </View>
             {rows.length === 0 ? <Text style={styles.empty}>{t.empty}</Text> : null}
@@ -662,23 +711,27 @@ const styles = StyleSheet.create({
   labels: { flex: 1, minWidth: LABEL_WIDTH },
   groupSpacer: { height: GROUP_HEIGHT },
   groupRow: { position: "absolute", left: 0, right: 0, height: GROUP_HEIGHT, flexDirection: "row", alignItems: "center", gap: 8, paddingHorizontal: 12, backgroundColor: "white", borderTopWidth: 1, borderTopColor: RULE },
-  natureSpacer: { height: PASS_HEIGHT },
-  natureRow: { position: "absolute", left: 0, right: 0, height: PASS_HEIGHT, flexDirection: "row", alignItems: "center", justifyContent: "space-between", paddingLeft: 12, paddingRight: 6, backgroundColor: "white", borderTopWidth: 1, borderTopColor: RULE },
+  natureRow: { height: PASS_HEIGHT, flexDirection: "row", alignItems: "center", justifyContent: "space-between", paddingLeft: 12, paddingRight: 6 },
+  natureText: { fontFamily: "Inter", fontSize: 13, color: colors.textPrimary },
+  passRow: { flexDirection: "row", borderTopWidth: 1, borderTopColor: RULE },
+  passLabelCell: { height: PASS_HEIGHT, justifyContent: "center", paddingLeft: 12 },
+  activeStrip: { flexDirection: "row", height: 16, marginBottom: -spacing[8] },
+  activeSlot: { alignItems: "center", justifyContent: "flex-end" },
+  activeTag: { fontFamily: "Inter", fontWeight: "600", fontSize: 11, color: colors.primary },
   labelHeader: { height: HEADER_HEIGHT, backgroundColor: HEADER_BAND, justifyContent: "center", paddingLeft: 12, borderBottomWidth: 1, borderBottomColor: RULE },
-  addParameter: { fontFamily: "Inter", fontWeight: "500", fontSize: 11, color: colors.primary },
+  addParameter: { fontFamily: "Inter", fontWeight: "500", fontSize: 13, color: colors.primary },
   photo: { width: 32, height: 32, borderRadius: 8, overflow: "hidden", backgroundColor: PHOTO },
-  groupName: { flex: 1, fontFamily: "Inter", fontWeight: "600", fontSize: 13, color: colors.textPrimary },
+  groupName: { flex: 1, fontFamily: "Inter", fontWeight: "600", fontSize: 15, color: colors.textPrimary },
   labelCell: { height: ROW_HEIGHT, justifyContent: "center", paddingLeft: 12, borderTopWidth: 1, borderTopColor: RULE },
   label: { fontFamily: "Inter", fontSize: 13, color: colors.textPrimary },
-  passCell: { height: PASS_HEIGHT },
+  passCell: { height: PASS_HEIGHT, alignItems: "center", justifyContent: "center" },
   passLabel: { fontFamily: "Inter", fontWeight: "600", fontSize: 13, color: colors.textPrimary },
   columns: { flexDirection: "row" },
   columnReference: { backgroundColor: REF_BACKGROUND },
   columnActive: { backgroundColor: ACTIVE_BACKGROUND },
   columnHeader: { height: HEADER_HEIGHT, alignItems: "center", justifyContent: "center", backgroundColor: HEADER_BAND, borderBottomWidth: 1, borderBottomColor: RULE },
-  headerText: { fontFamily: "Inter", fontSize: 11, color: "#4A4A52" },
+  headerText: { fontFamily: "Inter", fontSize: 13, color: "#4A4A52" },
   headerActive: { fontWeight: "600", color: colors.primary },
-  headerActiveTag: { fontFamily: "Inter", fontWeight: "500", fontSize: 9, color: colors.primary },
   valueCell: { height: ROW_HEIGHT, alignItems: "center", justifyContent: "center", borderTopWidth: 1, borderTopColor: RULE },
   value: { fontFamily: "Inter", fontSize: 12, textAlign: "center" },
   valueReference: { color: colors.textPrimary },
