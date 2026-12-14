@@ -1,4 +1,4 @@
-import { Dimensions, useWindowDimensions } from "react-native";
+import { useWindowDimensions } from "react-native";
 import { initialWindowMetrics } from "react-native-safe-area-context";
 
 import { dimensions } from "@/shared/ui/tokens";
@@ -40,18 +40,6 @@ export function titleCappedSheetDetent(height: number, needed: number | null = n
   const limit = height - safeTop - dimensions.header.contentHeight;
   if (largest <= 0) return 1;
   return Math.min(1, Math.round((Math.min(needed ?? limit, limit) / largest) * 1000) / 1000);
-}
-
-/**
- * Recette du 14/12/2026 (Hermann, constats e et f ; vidéo lue image par image) : à l'ouverture des feuilles « Catalogue des
- * séances » et « Rattacher… », le contenu apparaît dispersé puis glisse en place pendant la montée. Cause retenue (non prouvée
- * sur iPhone) : le détent était posé par l'écran après son montage (`<Stack.Screen options={{ sheetAllowedDetents }} />`) —
- * la feuille partait à la hauteur par défaut puis changeait de taille pendant sa présentation, et UIKit animait les
- * mises en page intermédiaires. Options de route complètes, détent compris, connues avant la présentation.
- * [Détent posé dans l'écran (`useTitleCappedSheetDetent` + `Stack.Screen`) pour ces feuilles — remplacé.]
- */
-export function titleCappedSheetOptions() {
-  return { ...NATIVE_SHEET_OPTIONS, sheetAllowedDetents: [titleCappedSheetDetent(Dimensions.get("window").height)] };
 }
 
 /**

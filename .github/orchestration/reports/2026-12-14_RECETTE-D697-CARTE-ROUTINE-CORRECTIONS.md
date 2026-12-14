@@ -54,3 +54,10 @@ Voir `git show --stat` du commit de livraison (73 fichiers : planification, Jour
 
 ## Commit final et état Git
 Commit de livraison indiqué dans le message final ; branche poussée sur origin.
+
+## Complément — régression constatée sur iPhone (14/12/2026, 02:23)
+- Constat (capture de Hermann) : « Catalogue des séances » ouvert sur toute la hauteur, la croix et le titre sous la barre d'état.
+- Cause (attribution plausible) : le détent posé dans les options de route (`titleCappedSheetOptions`, commit `5a256bfa2`, constats e/f) n'est pas appliqué par la feuille native. Toutes les autres feuilles de l'app posent leur détent depuis l'écran (`Stack.Screen`), ce qui fonctionne, y compris au-dessus d'une modale plein écran.
+- Correction : retour au détent posé par l'écran pour `planning-selection`, `planning-program` et `program-attach` ; `titleCappedSheetOptions` supprimé. Le préchargement des séances (constat f) est conservé.
+- Conséquence : la correction e/f se réduit au préchargement ; l'effet « puzzle » peut subsister. À revérifier sur iPhone.
+- Tests : `npx jest -w 2 src/features/planning src/features/programs src/shared/ui` : 697 réussis, 1 ignoré, 1 échec antérieur (`pre4Story11Controls`, empreinte de `tokens.ts`) ; `app/__tests__/rootLayoutGesture.test.tsx` 7/7 ; `tsc` 0 erreur.

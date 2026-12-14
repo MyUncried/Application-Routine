@@ -1,9 +1,10 @@
-import { useRouter } from "expo-router";
+import { Stack, useRouter } from "expo-router";
 import { useEffect, useMemo, useState } from "react";
 
 import { pendingPlanningSheet, releasePlanningSheet } from "@/features/planning/planningSheetRelay";
 import { PlanningSelection } from "@/features/planning/PlanningSelection";
 import { useSessionCatalogue } from "@/features/sessions/useSessionCatalogue";
+import { useTitleCappedSheetDetent } from "@/shared/ui/nativeSheet";
 
 /**
  * « Catalogue des séances » ouvert par « Changer » (CE-UI-04) — feuille native iOS posée sur « Planifier » (recette du
@@ -11,6 +12,7 @@ import { useSessionCatalogue } from "@/features/sessions/useSessionCatalogue";
  */
 export default function PlanningSelectionRoute() {
   const router = useRouter();
+  const detent = useTitleCappedSheetDetent(null);
   const [request] = useState(() => pendingPlanningSheet("selection"));
   const { state: catalogue, reload } = useSessionCatalogue();
   useEffect(() => {
@@ -30,7 +32,10 @@ export default function PlanningSelectionRoute() {
   if (request === null) return null;
   return (
     <>
-      {/* Recette du 14/12/2026 (constats e, f) : détent posé par les options de route (`titleCappedSheetOptions`, app/_layout.tsx). */}
+      {/* Recette du 14/12/2026 (capture de Hermann, 02:23) : le détent posé dans les options de route (`titleCappedSheetOptions`) n'était
+          pas appliqué — feuille sur toute la hauteur, sous la barre d'état. Retour au détent posé par l'écran, comme toutes les feuilles
+          de l'app. [Détent dans les options de route (constats e, f du même jour) — remplacé.] */}
+      <Stack.Screen options={{ sheetAllowedDetents: [detent] }} />
       <PlanningSelection
         sessions={sessions}
         loading={preloaded === undefined && catalogue.status === "loading"}

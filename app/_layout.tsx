@@ -22,7 +22,7 @@ import { ReminderOpenGate } from "@/features/planning/ReminderOpenGate";
 import { CreationDraftProviders } from "@/features/sessions/CreationDraftProviders";
 import { SessionServiceProvider } from "@/features/sessions/SessionServiceProvider";
 import { KodjoSplash } from "@/shared/ui/KodjoSplash";
-import { NATIVE_SHEET_CONTENT, NATIVE_SHEET_OPTIONS, titleCappedSheetOptions } from "@/shared/ui/nativeSheet";
+import { NATIVE_SHEET_CONTENT, NATIVE_SHEET_OPTIONS } from "@/shared/ui/nativeSheet";
 import { RootErrorBoundary } from "@/shared/ui/RootErrorBoundary";
 import { RootErrorFallback } from "@/shared/ui/RootErrorFallback";
 import { installDevPerformanceGuard } from "@/shared/utils/devPerformanceGuard";
@@ -207,9 +207,9 @@ export default function RootLayout() {
                   ne change pas après l'ouverture : plein écran dans les deux cas. [Feuille native (`NATIVE_SHEET_OPTIONS`) —
                   remplacée.] */}
               <Stack.Screen name="planning" options={{ presentation: "fullScreenModal", gestureEnabled: false, contentStyle: NATIVE_SHEET_CONTENT }} />
-              <Stack.Screen name="planning-selection" options={titleCappedSheetOptions()} />
+              <Stack.Screen name="planning-selection" options={NATIVE_SHEET_OPTIONS} />
               {/* D-545 (23/11/2026) : modale « Rattacher un programme » ouverte par la ligne Programme, feuille native. */}
-              <Stack.Screen name="planning-program" options={titleCappedSheetOptions()} />
+              <Stack.Screen name="planning-program" options={NATIVE_SHEET_OPTIONS} />
               {/* D-539 (20/11/2026) : modale « Filtrer par routine » de l'Agenda, feuille native. */}
               <Stack.Screen name="agenda-routine-filter" options={NATIVE_SHEET_OPTIONS} />
               {/* PROG-CAT-01 (CE-PROG-02, D-548) : « Créer ou configurer un programme », feuille native avec poignée au-dessus du
@@ -218,7 +218,7 @@ export default function RootLayout() {
               {/* Lot 3 des programmes (D-633 : « la modale ne prend pas tout l’écran, il me semble qu’elle devrait ») : plein écran,
                   gabarit de la composition. [Feuille native avec poignée — remplacée.] */}
               <Stack.Screen name="program-sheet" options={{ presentation: "fullScreenModal" }} />
-              <Stack.Screen name="program-attach" options={titleCappedSheetOptions()} />
+              <Stack.Screen name="program-attach" options={NATIVE_SHEET_OPTIONS} />
               <Stack.Screen
                 name="pain-consent"
                 options={{ presentation: "formSheet", sheetGrabberVisible: true, sheetAllowedDetents: "fitToContents", contentStyle: { backgroundColor: "#FFFFFF" } }}

@@ -722,7 +722,7 @@ Source : cahier « Recette Programmes lot 2 » (KO `d697-fin`, `d697-format`, `d
 | a | Jours avant Fin. | B |
 | b, c, k | Fondus (Aucune ↔ Tous les ; Pendant ↔ Jusqu'au, 600 ms, `MOTION_FADE_MS`) et tiroir de la ligne Jours ; instantané avec « Réduire les animations ». | B |
 | d | Aucun jour coché à l'apparition de la ligne Jours ; validation grisée (NO_WEEKDAY). | B |
-| e, f | Feuilles « Catalogue des séances » / choix du programme : détent fixé dans les options de route avant la présentation (`titleCappedSheetOptions`) et séances déjà chargées transmises à la feuille. Cause **plausible, non prouvée** : aucune animation de mise en page trouvée dans ces feuilles ; la feuille changeait de taille pendant sa présentation. À confirmer sur iPhone. | D |
+| e, f | Feuilles « Catalogue des séances » / choix du programme : séances déjà chargées transmises à la feuille. [Détent fixé dans les options de route (`titleCappedSheetOptions`) — retiré le 14/12/2026 à 02:30 : non appliqué sur iPhone, feuille sous la barre d'état ; retour au détent posé par l'écran.] Cause **plausible, non prouvée** : aucune animation de mise en page trouvée dans ces feuilles ; la feuille changeait de taille pendant sa présentation. À confirmer sur iPhone. | D |
 | g | Plus de symbole de déplacement ; réordonnancement par appui long conservé, actions VoiceOver sur le nom. | B |
 | h | Route `planning` en plein écran (même modale pour séance et parcours ; la présentation ne peut pas changer une fois ouverte, donc séance comprise). | B (interprétation : séance aussi en plein écran) |
 | i | Valeurs des lignes alignées à droite. | A |
