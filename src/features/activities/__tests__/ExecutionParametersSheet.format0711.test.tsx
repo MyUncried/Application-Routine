@@ -567,7 +567,7 @@ describe("For time — Durée refusée au dernier exercice de la boucle en Rép�
   // [Message court sous le cadre — remplacé le 12/12/2026 (Hermann : supprimer « au moins un exercice reste en répétition… », tous formats).]
   it("Durée grisée, sans message (recette du 12/12/2026) ; sans refus, Durée disponible", () => {
     renderSheet("FOR_TIME", ["role", "stopTarget"], {}, { durationRefused: true });
-    expect(get("execution-sheet-mode-control-DURATION").props.accessibilityState).toMatchObject({ disabled: true });
+    expect(query("execution-sheet-mode-control-DURATION")).toBeNull(); // Remarque b du 14/12/2026 : Durée refusée retirée de la ligne Mode. [Grisée — remplacé.]
     expect(query("execution-sheet-duration-refused")).toBeNull();
     expect(screen.queryByText(/Au moins un exercice reste en répétitions/)).toBeNull();
     screen.unmount();
@@ -583,6 +583,6 @@ describe("For time — Durée refusée au dernier exercice de la boucle en Rép�
     fireEvent.press(get("execution-sheet-mode-control-REPETITIONS"));
     expect(query("execution-sheet-loop-without-repetitions")).toBeNull();
     expect(query("execution-sheet-duration-refused")).toBeNull();
-    expect(get("execution-sheet-mode-control-DURATION").props.accessibilityState).toMatchObject({ disabled: true });
+    expect(query("execution-sheet-mode-control-DURATION")).toBeNull(); // Remarque b du 14/12/2026 : Durée refusée retirée de la ligne Mode. [Grisée — remplacé.]
   });
 });

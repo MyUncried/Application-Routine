@@ -4090,3 +4090,9 @@ Ce n'est pas valable pour Tabata, 30/30, et HIIT dont le mode est prédéfini pa
 1. **Exercice libre** (Composition, page « Exercice libre », exercice sorti d'un format) : Mode non renseigné à la création. [D-606 : « Mode Répétitions par défaut » — remplacé.] Un mouvement à phases garde la Durée, imposée par ses phases (inchangé).
 2. **Formats** : un mouvement ajouté n'a pas de Mode en For time, AMRAP, EMOM, Death by, Renforcement, Superset, Progression et À l'échec (unité « à choisir »). [Death by, Renforcement et À l'échec en Répétitions à l'ajout — remplacé.] Tabata, 30/30 et HIIT : Durée imposée, inchangé.
 3. **Carte dépliée** (exercice libre de la Composition, mouvement d'un format déplié) ouverte sans Mode : seule la ligne Mode est affichée, aucune option sélectionnée ; le choix d'un Mode déploie le reste des paramètres en tiroir. Carte ouverte avec un Mode, modale et page « Exercice libre » : inchangées. Repli de la carte : inchangé.
+
+## Remarque b du 14/12/2026 — Durée refusée retirée de la ligne Mode (D-690)
+
+**Remarque de Hermann (textuelle) :** « Mode : dans les cas où la durée est grisée alors retirer dans ce cas l'option plutôt que de la griser ».
+
+Quand la Durée est refusée (dernier exercice de la boucle en Répétitions en For time ou en AMRAP, mouvement seul de l'AMRAP en boucle), l'option « Durée » n'apparaît plus dans la ligne Mode des paramètres d'exécution. [Option grisée, indisponible (recette du 17/11/2026, r1212-duree-refusee-sans-message) — remplacé.] La liste des unités de la barre du clavier n'est pas modifiée (non citée).

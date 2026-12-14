@@ -3173,7 +3173,9 @@ export function ExecutionParametersSheet({
         ...distanceOption,
         { value: "REPETITIONS", label: t.modes.REPETITIONS },
         // Recette du 17/11/2026 (Hermann, autres remarques, a : « je suis capable de créer un for time avec deux exercices en durée si j'entre les paramètres dans la composition de séance. Par contre le démarrage de la est bloqué ») ; règle du 05/11/2026 (n-charge-colonne : « Pour le seul exercice restant en Répétitions, l'option Durée est désactivée, avec un message court ») et du 16/11/2026 (mp-duree-refusee : « Il faut au moins un exercice en répétition sur les exercices en boucle ») : Durée grisée, message court sous le cadre.
-        { value: "DURATION", label: t.modes.DURATION, ...(durationRefused ? { disabled: true } : {}) },
+        // Remarque b du 14/12/2026 (Hermann : « Mode : dans les cas où la durée est grisée alors retirer dans ce cas l'option plutôt que de
+        // la griser ») : Durée refusée retirée de la ligne Mode. [Option grisée (`disabled`) — remplacé.]
+        ...(durationRefused ? [] : [{ value: "DURATION" as const, label: t.modes.DURATION }]),
       ]}
       value={draft.mode}
       onChange={chooseMode}

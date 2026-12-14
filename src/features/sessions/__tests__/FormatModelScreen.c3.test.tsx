@@ -1054,7 +1054,7 @@ describe("FormatModelScreen", () => {
       // alerte au ✓ — remplacé.]
       fireEvent.press(screen.getByTestId("format-for-time-1-name-open"));
       await screen.findByTestId("execution-sheet");
-      expect(screen.getByTestId("execution-sheet-mode-control-DURATION").props.accessibilityState).toMatchObject({ disabled: true });
+      expect(screen.queryByTestId("execution-sheet-mode-control-DURATION")).toBeNull(); // Remarque b du 14/12/2026 : Durée refusée retirée de la ligne Mode. [Grisée — remplacé.]
       // Recette du 12/12/2026 : plus de message sous les cadres, l'option reste grisée. [Message `lastRepetitionsLocked` — remplacé.]
       expect(screen.queryByTestId("execution-sheet-duration-refused")).toBeNull();
       expect(screen.queryByText(t.lastRepetitionsLocked)).toBeNull();
