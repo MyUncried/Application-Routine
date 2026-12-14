@@ -561,7 +561,8 @@ export function deletionMessage(plan: RoutineDeletionPlan): string {
 
 /** D-638 (DSF Routines — couleurs des programmes § 1) : bande de 42 ; 28 au-dessus (12 pour la première), 12 au-dessous. */
 const GROUP_BAND_HEIGHT = 42;
-const GROUP_GAP_ABOVE = 28;
+// Recette du 14/12/2026 (Hermann : « Réduit de 8 px l'espace entre le programme et la carte du dessus ») : 20. [28 (D-638) — remplacé.]
+const GROUP_GAP_ABOVE = 20;
 const GROUP_GAP_ABOVE_FIRST = 12;
 const GROUP_GAP_BELOW = 12;
 
@@ -608,7 +609,9 @@ const styles = StyleSheet.create({
   // D-638 (DSF Routines — couleurs des programmes § 1) : éléments empilés sans écart ; carte de 90 — 3 de marge interne en haut et
   // en bas autour du cadre de 84, soit 6 visibles entre deux cadres. [Recette du 14/12/2026 : cadre de 80, 2 au-dessus et 6
   // au-dessous — remplacé.]
-  item: { paddingTop: 3, paddingBottom: 3 },
+  // Recette du 14/12/2026 (Hermann : « Réduit de 2px en haut et en bas la marge des cartes ») : 1 en haut et en bas, soit 2 visibles
+  // entre deux cadres (carte de 86). [3 et 3 (D-638, carte de 90) — remplacé.]
+  item: { paddingTop: 1, paddingBottom: 1 },
   // D-638 (DSF Routines — couleurs des programmes § 1 et 2) : élément d'en-tête de 82 (28 + bande 42 + 12), 66 pour le premier (12 +
   // 42 + 12). Bande : pleine largeur, angles droits, sans liseré, texte centré verticalement ; nom à la marge de contenu (16), dates
   // à 10 de la marge droite. [D-695 : en-tête de 32, texte à 10 du haut, pastille de 10, 4 au-dessous — remplacé.]

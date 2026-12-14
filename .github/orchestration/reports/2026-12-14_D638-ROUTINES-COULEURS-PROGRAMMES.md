@@ -87,3 +87,10 @@ Contrôle après modification : diff limité à `phaseThemes.ts` (ajout de `phas
 ## Commit final et état Git
 
 Voir le commit qui contient ce rapport (message « feat(routines): D-638 … ») ; branche poussée, propre.
+
+## Complément — recette des écarts (14/12/2026)
+- Demandes de Hermann : « Réduit de 2px en haut et en bas la marge des cartes » ; « Réduit de 8 px l'espace entre le programme et la carte du dessus ».
+- Modification (`JournalScreen.tsx`) : marge interne des cartes 3 → 1 (carte de 86, 2 visibles entre deux cadres) ; espace au-dessus des bandes suivantes 28 → 20. Interprétation : « la carte du dessus » = dernière carte du programme précédent ; 12 au-dessus de la première bande inchangé (pas de carte au-dessus).
+- Synchronisation : classe B ; spec du lot. Registre D-638 / DSF § 1 (3, 6, 28) : à annoter sur la branche documentaire, non fait ici.
+- Tests : `npx jest -w 2 src/features/planning src/domain/programs` 345 réussis, 1 ignoré (écarts mis à jour) ; `tsc` 0 erreur ; eslint propre.
+- À vérifier sur iPhone : écart entre cartes (2) et au-dessus des bandes.

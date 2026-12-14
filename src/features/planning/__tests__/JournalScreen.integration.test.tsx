@@ -252,11 +252,12 @@ describe("Journal des routines (D-535)", () => {
     expect(screen.getAllByTestId("journal-group-p-new-name-initial").map((node) => [String(node.props.children), StyleSheet.flatten(node.props.style).fontSize])).toEqual([["P", 15], ["T", 15]]);
     expect(text("journal-group-p-new-dates")).toBe("1er août – 31 oct.");
     expect(StyleSheet.flatten(screen.getByTestId("journal-group-p-new-dates").props.style).fontSize).toBe(12);
-    // Écarts : 12 au-dessus de la première bande, 28 au-dessus des suivantes, 12 au-dessous ; cartes de 90 (3 + 84 + 3), sans écart.
+    // Écarts (recette du 14/12/2026 après D-638) : 12 au-dessus de la première bande, 20 au-dessus des suivantes, 12 au-dessous ;
+    // cartes de 86 (1 + 84 + 1), sans écart. [28 et 3 + 84 + 3 — remplacés.]
     expect(flat("journal-group-p-new-block")).toMatchObject({ paddingTop: 12, paddingBottom: 12 });
-    expect(flat("journal-group-p-old-block")).toMatchObject({ paddingTop: 28, paddingBottom: 12 });
-    expect(flat("journal-group-no-program-block")).toMatchObject({ paddingTop: 28, paddingBottom: 12 });
-    expect(flat(`journal-item-${oldLate.id}`)).toMatchObject({ paddingTop: 3, paddingBottom: 3 });
+    expect(flat("journal-group-p-old-block")).toMatchObject({ paddingTop: 20, paddingBottom: 12 });
+    expect(flat("journal-group-no-program-block")).toMatchObject({ paddingTop: 20, paddingBottom: 12 });
+    expect(flat(`journal-item-${oldLate.id}`)).toMatchObject({ paddingTop: 1, paddingBottom: 1 });
     expect(flat(`journal-card-${oldLate.id}`).minHeight).toBe(84);
     // Cartes en verre ; traits à la teinte foncée du programme (argent foncé sans programme).
     expect(screen.getByTestId(`journal-card-${oldLate.id}-glass-frame`)).toBeTruthy();
