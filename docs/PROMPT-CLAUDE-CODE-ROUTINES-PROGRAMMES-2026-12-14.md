@@ -6,10 +6,10 @@ Mission : rendre la séparation des programmes et leur code couleur visibles dan
 Texte de la décision : git fetch origin docs/planification-grille-creneaux && git show origin/docs/planification-grille-creneaux:"docs/Specifications-fonctionnelles/07 – Registre des décisions de conception.md" | grep -A 12 "D-638"
 
 À faire, rien d'autre :
-1. En-tête de programme : bande à angles droits sur toute la largeur de l'écran, à la couleur du programme à 12 %, avec deux barres verticales de 6 px (aux bords gauche et droit, comme les traits d'état des routines) de la teinte la plus foncée du programme (même teinte, saturation >= 60 %, luminosité 28 %) ; pastille, nom en gras et dates à droite.
-2. Pastille de 12 px à la couleur saturée du programme (même teinte, saturation >= 55 %, luminosité 42 %).
+1. En-tête de programme : bande à angles droits sur toute la largeur de l'écran, à la couleur du programme à 12 %, avec deux barres verticales de 6 px (aux bords gauche et droit, comme les traits d'état des routines) de la teinte la plus foncée du programme (même teinte, saturation >= 60 %, luminosité 28 %) ; nom en gras et dates à droite, sans pastille ronde.
+2. Retirer la pastille ronde : la couleur est portée par la bande et les barres.
 3. Cartes de routine inchangées (pas de teinte par programme : pas d'effet patchwork). Les traits d'état gardent leur couleur.
 4. 24 px au-dessus de chaque en-tête de programme sauf le premier.
-5. « Sans programme » : neutre, sans pastille ni bande.
+5. « Sans programme » : neutre, sans bande.
 Ne rien changer d'autre (pas de refonte, mêmes composants). Liste PRESERVE / CHANGE / FORBIDDEN avant de coder, rapport de mission, commit, puis chemin, hash, état Git, tests. À vérifier sur iPhone : lisibilité des bandes avec plusieurs programmes.
 ```
