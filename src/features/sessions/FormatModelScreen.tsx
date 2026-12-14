@@ -1900,7 +1900,9 @@ export function FormatModelScreen({ stage: initialStage, model: chosenModel, onC
     const row = deathByRow ?? unitRow;
     const movement = row === null ? undefined : movements[row];
     if (row === null || movement === undefined) return null;
-    const distanceRow = deathByRow === null && model === "FOR_TIME" && movement.values.mode === "DISTANCE";
+    // D-692 (Hermann, 14/12/2026) : Distance aussi en AMRAP, mêmes règles que les Répétitions.
+    const distanceFormat = model === "FOR_TIME" || model === "AMRAP";
+    const distanceRow = deathByRow === null && distanceFormat && movement.values.mode === "DISTANCE";
     if (unitsBar === null && !distanceRow) return null;
     const bar = strings.executionParameters.sheet.keyboardBar;
     const profileSystem = (defaults as { readonly distanceUnitSystem?: DistanceUnitSystem } | null)?.distanceUnitSystem ?? "METRIC";
@@ -1929,7 +1931,7 @@ export function FormatModelScreen({ stage: initialStage, model: chosenModel, onC
           key: choice,
           label: choice,
           selected: distanceRow && unit === choice,
-          enabled: deathByRow === null && model === "FOR_TIME",
+          enabled: deathByRow === null && distanceFormat,
           onPick: () => withUnit(choice),
         })),
         { key: "REPETITIONS", label: bar.repetitions, selected: !distanceRow && movement.values.mode === "REPETITIONS", enabled: allowed.includes("REPETITIONS"), onPick: () => pickMode("REPETITIONS") },
@@ -1942,7 +1944,7 @@ export function FormatModelScreen({ stage: initialStage, model: chosenModel, onC
               label: strings.executionParameters.sheet.distance.systems[key],
               selected: system === key,
               onSelect: () => {
-                const first = movement.values.volumes?.find((value) => value !== null && value !== undefined) ?? null;
+                const first = model === "AMRAP" ? (movement.values.repetitions ?? null) : (movement.values.volumes?.find((value) => value !== null && value !== undefined) ?? null);
                 withUnit(first !== null ? readableUnit(first, key) : key === "METRIC" ? "m" : "yd");
               },
             })),
@@ -3155,9 +3157,11 @@ export function FormatModelScreen({ stage: initialStage, model: chosenModel, onC
               charged={charged}
               cell={
                 <TableCell
-                  kind={mode === "DURATION" ? "duration" : "integer"}
+                  kind={mode === "DURATION" ? "duration" : mode === "DISTANCE" ? "decimal" : "integer"}
                   value={values.repetitions ?? null}
-                  format={(value) => valueText(value, mode)}
+                  format={(value) => valueText(value, mode, values.distance?.unit)}
+                  // D-692 (14/12/2026) : objectif de distance dans l'unité du mouvement, comme au For time.
+                  {...(mode === "DISTANCE" ? { distanceUnit: values.distance?.unit ?? "m", entrySuffix: ` ${values.distance?.unit ?? "m"}` } : {})}
                   width={TABLE_LAYOUT.columnWidth}
                   missing={!max && values.repetitions == null}
                   disabled={max}
@@ -3190,9 +3194,10 @@ export function FormatModelScreen({ stage: initialStage, model: chosenModel, onC
                 charged={charged}
                 cell={
                   <TableCell
-                    kind={mode === "DURATION" ? "duration" : "integer"}
+                    kind={mode === "DURATION" ? "duration" : mode === "DISTANCE" ? "decimal" : "integer"}
                     value={values.increment ?? null}
-                    format={(value) => signedText(value, mode)}
+                    format={(value) => signedText(value, mode, values.distance?.unit)}
+                    {...(mode === "DISTANCE" ? { distanceUnit: values.distance?.unit ?? "m", entrySuffix: ` ${values.distance?.unit ?? "m"}` } : {})}
                     width={TABLE_LAYOUT.columnWidth}
                     missing={values.increment == null}
                     onChange={(value) => updateValues(index, { ...values, increment: value })}
@@ -3206,14 +3211,15 @@ export function FormatModelScreen({ stage: initialStage, model: chosenModel, onC
           // Max en Répétitions seulement (n-charge-colonne, 05/11/2026). D-531 (19/11/2026) : interdit pour un mouvement d'une boucle de
           // plusieurs mouvements — grisé ; un Max déjà coché reste décochable (aucune donnée retirée d'office).
           const loopLocked = !max && maxLocked(model, movements, index);
-          const maxDisabled = mode !== "REPETITIONS" || loopLocked;
+          // D-692 (14/12/2026) : Max aussi en Distance (mêmes règles que les Répétitions).
+          const maxDisabled = (mode !== "REPETITIONS" && mode !== "DISTANCE") || loopLocked;
           const radio = (
             <Pressable
               key="max"
               onPress={() => (loopLocked ? setMaxNoteRow(index) : updateValues(index, { ...values, max: !max }))}
               // Max grisé dans la boucle : annoncé désactivé, mais l'appui reste reçu pour montrer le message court (sans `disabled`,
               // qui écraserait l'état annoncé).
-              disabled={mode !== "REPETITIONS" ? true : undefined}
+              disabled={mode !== "REPETITIONS" && mode !== "DISTANCE" ? true : undefined}
               accessibilityRole="radio"
               accessibilityState={{ checked: max, disabled: maxDisabled }}
               accessibilityLabel={label(name, tt.max)}
@@ -3338,7 +3344,8 @@ export function FormatModelScreen({ stage: initialStage, model: chosenModel, onC
     // Hermann, 10/12/2026 (For time : « Ajoute la distance au Mode ») : Distance admise en For time (compatibilité des formats), membre
     // fixe de la boucle comme les Répétitions.
     const accepts = (mode: ExecutionMode | null) =>
-      mode !== null && (mode === "DISTANCE" ? model === "FOR_TIME" : allowedUnitsOf(index).includes(mode));
+      // D-692 (14/12/2026) : Distance admise aussi en AMRAP.
+      mode !== null && (mode === "DISTANCE" ? model === "FOR_TIME" || model === "AMRAP" : allowedUnitsOf(index).includes(mode));
     // Recette du 05/11/2026 (n-charge-colonne, Hermann : « Pour le seul exercice restant en Répétitions, l'option Durée est désactivée,
     // avec un message court ») : la modale propose les deux unités ; une Durée refusée est annoncée par ce message court, le tableau
     // garde son unité. Tabata et 30/30 : Durée imposée, sans message.
@@ -3562,6 +3569,9 @@ export function FormatModelScreen({ stage: initialStage, model: chosenModel, onC
               } } : {}),
             }
           : {})}
+        // D-692 (Hermann, 14/12/2026 : « Il manque le mode distance pour le format AMRAP, qui suit les mêmes règles que répétition ») :
+        // Mode Distance | Répétitions | Durée, unités du Profil ; sans « Autre résultat mesuré » (comme le For time).
+        {...(model === "AMRAP" ? { distance: { unitSystem: (defaults as { readonly distanceUnitSystem?: DistanceUnitSystem } | null)?.distanceUnitSystem ?? "METRIC" } } : {})}
         {...(keyboardChained
           ? {
               keyboardChain: {

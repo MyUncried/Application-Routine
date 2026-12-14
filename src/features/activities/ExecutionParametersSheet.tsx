@@ -3111,7 +3111,8 @@ export function ExecutionParametersSheet({
   // Hermann, 10/12/2026 (For time : « pas de ligne Mesure du résultat, elle n'est pas pertinente sur ce format »).
   // D-688 (4) (Hermann, 14/12/2026) : règle lue sur la valeur des cellules (`stopConditionOf`), non plus sur une ligne — masquée quand
   // toutes les séries sont « À l'échec » ; affichée si au moins une série vise un objectif (séries mixtes comprises).
-  const resultMeasureShown = ((distanceContext !== undefined && !forTimeSheet) || quickResultMeasure) && effective.mode === "DURATION" && stopCondition !== "FAILURE";
+  // D-692 (14/12/2026) : AMRAP en Distance — pas d'« Autre résultat mesuré », comme le For time.
+  const resultMeasureShown = ((distanceContext !== undefined && !forTimeSheet && format?.key !== "AMRAP") || quickResultMeasure) && effective.mode === "DURATION" && stopCondition !== "FAILURE";
   // Recette iPhone du 09/12/2026 (« Résultat mesuré » en tiroir) : garde de suivi posé dès le rendu qui montre ou retire la ligne, avant
   // toute nouvelle géométrie ; libéré à la fin du tiroir (`reportAdvancedMotion`).
   const [seenResultMeasureShown, setSeenResultMeasureShown] = useState(resultMeasureShown);

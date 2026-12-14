@@ -572,7 +572,8 @@ export function lastRepetitionsLocked(key: FormatModelKey, movements: readonly M
   // Hermann, 10/12/2026 (For time, mode Distance) : membre fixe de la boucle — Répétitions ou Distance (`countsAsFixedLoopMember`).
   const fixed = (movement: ModelMovement) => {
     const mode = movement.values.mode ?? "REPETITIONS";
-    return mode === "REPETITIONS" || (key === "FOR_TIME" && mode === "DISTANCE");
+    // D-692 (Hermann, 14/12/2026 (« Il manque le mode distance pour le format AMRAP, qui suit les mêmes règles que répétition »)) : AMRAP comme For time. [For time seul — remplacé.]
+    return mode === "REPETITIONS" || ((key === "FOR_TIME" || key === "AMRAP") && mode === "DISTANCE");
   };
   if (current === undefined || !fixed(current)) return false;
   // Recette du 16/11/2026 (mp-duree-refusee, Hermann : « Les mouvements en buy-in et buy out doivent être exclus de cette vérification. Il faut au moins un exercice en répétition sur les exercices en boucle. ») : For time comme
@@ -591,7 +592,9 @@ export function lastRepetitionsLocked(key: FormatModelKey, movements: readonly M
  */
 export function amrapLastRepetitionsRemovalLocked(key: FormatModelKey, movements: readonly ModelMovement[], index: number): boolean {
   const current = movements[index];
-  if (key !== "AMRAP" || current === undefined || movementRole(current) !== "TOUR" || current.values.mode !== "REPETITIONS") return false;
+  // D-692 (14/12/2026) : un mouvement en Distance compte comme un mouvement en Répétitions.
+  const fixed = current?.values.mode === "REPETITIONS" || current?.values.mode === "DISTANCE";
+  if (key !== "AMRAP" || current === undefined || movementRole(current) !== "TOUR" || !fixed) return false;
   const others = movements.filter((movement, at) => at !== index && movementRole(movement) === "TOUR");
   return others.length > 0 && others.every((movement) => movement.values.mode === "DURATION");
 }
@@ -1122,8 +1125,12 @@ function buildFormatElements(
       // MAJ 04/11 §4.3 bis, §6 bis 2 : Objectif en Répétitions ou Durée (AMRAP seul : Répétitions), Max (À l'échec,
       // buy-in compris) ; charge fixe ; buy-in : Incrément inactif, Récupération 0 s.
       const params = (exercise: SessionDraftExercise, values: MovementValues) => {
-        const mode = several ? (values.mode ?? "REPETITIONS") : "REPETITIONS";
-        const base = uniform(exercise.executionParameters, mode, 1, values.max === true ? failureTarget() : target(values.repetitions), 0);
+        // D-692 (Hermann, 14/12/2026 (« Il manque le mode distance pour le format AMRAP, qui suit les mêmes règles que répétition »)) : Distance admise, seul mouvement compris ; prescription de distance présente si et seulement si le
+        // Mode est Distance (comme le For time). [AMRAP seul : Répétitions ; sans Distance — remplacé.]
+        const mode = several ? (values.mode ?? "REPETITIONS") : values.mode === "DISTANCE" ? "DISTANCE" : "REPETITIONS";
+        const { distance: _distance, ...stored } = exercise.executionParameters;
+        const prescribed: ExecutionParametersInput = mode === "DISTANCE" ? { ...stored, distance: values.distance ?? { unit: "m", measurement: "GPS" } } : stored;
+        const base = uniform(prescribed, mode, 1, values.max === true ? failureTarget() : target(values.repetitions), 0);
         return withCommonLoad(base, answers, values);
       };
       // Complément du 5 novembre 2026 (Hermann), §8 : incrément signé ; aucun incrément pour le buy-in ni pour Max (À l'échec).

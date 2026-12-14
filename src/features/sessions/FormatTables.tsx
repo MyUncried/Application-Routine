@@ -827,8 +827,10 @@ function MovementLine({ name, tag, children, testID }: { readonly name: string; 
 }
 
 /** Incrément signé (« + 2 », « − 1′00″ ») : écriture inchangée, sans unité (B §4.4). */
-export function signedText(value: number, mode: ExecutionMode | undefined): string {
-  return `${value < 0 ? "−" : "+"} ${mode === "DURATION" ? formatPrimeDuration(Math.abs(value)) : Math.abs(value)}`;
+export function signedText(value: number, mode: ExecutionMode | undefined, distanceUnit?: DistanceUnit): string {
+  // D-692 (14/12/2026) : incrément par tour AMRAP en Distance, dans l'unité du mouvement.
+  const magnitude = mode === "DURATION" ? formatPrimeDuration(Math.abs(value)) : mode === "DISTANCE" ? formatDistance(Math.abs(value), distanceUnit ?? "m") : Math.abs(value);
+  return `${value < 0 ? "−" : "+"} ${magnitude}`;
 }
 
 /** Valeur sans unité (« 10 ») ou durée au format M′SS″ (B §4.4) ; distance avec son unité (« 400 m », 10/12/2026). */

@@ -127,3 +127,19 @@ describe("AMRAP d'un seul mouvement déplié en place — Durée refusée (recet
     alert.mockRestore();
   });
 });
+
+// D-692 (Hermann, 14/12/2026 : « Il manque le mode distance pour le format AMRAP, qui suit les mêmes règles que répétition »).
+describe("D-692 — AMRAP : Mode Distance", () => {
+  it("la ligne Mode propose Distance ; choisie, elle est appliquée au mouvement, la Durée reste refusée", async () => {
+    const { draft, cardId } = singleAmrapCard("REPETITIONS");
+    await openMovement(draft, cardId);
+    expect(screen.getByTestId("execution-sheet-mode-control-DISTANCE", hidden)).toBeTruthy();
+    expect(screen.queryByTestId("execution-sheet-row-result-measure", hidden)).toBeNull();
+    await act(async () => {
+      fireEvent.press(screen.getByTestId("execution-sheet-mode-control-DISTANCE", hidden));
+    });
+    expect((screen.getByTestId("execution-sheet-mode-control-DISTANCE", hidden).props.accessibilityState as { readonly selected?: boolean }).selected).toBe(true);
+    expect(screen.queryByTestId("execution-sheet-mode-control-DURATION", hidden)).toBeNull();
+    expect(screen.queryByTestId("execution-sheet-row-result-measure", hidden)).toBeNull();
+  });
+});

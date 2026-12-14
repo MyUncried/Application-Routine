@@ -3859,3 +3859,11 @@ Quand la Durée est refusée (dernier exercice de la boucle en Répétitions en 
 **Décision de Hermann (textuelle) :** « Change le titre "Résultat mesuré" par "Autre résultat mesuré" pour tous les paramètres de mouvement, exercice libre et formats ».
 
 La ligne des paramètres d'exécution s'intitule « Autre résultat mesuré », partout où elle s'affiche (exercice libre, Tabata, 30/30, HIIT, feuille, carte dépliée, modale). [« Résultat mesuré » (D-666 (3), recette du 07/12/2026) — remplacé ; les mentions « Résultat mesuré » des décisions antérieures désignent cette même ligne.]
+
+## D-692 — AMRAP : Mode Distance (Hermann, 14/12/2026)
+
+**Décision de Hermann (textuelle) :** « Il manque le mode distance pour le format AMRAP, qui suit les mêmes règles que répétition ».
+
+1. Le Mode d'un mouvement AMRAP propose Distance, Répétitions et Durée (comme le For time, D-679 (3)), unités du Profil ; sans « Autre résultat mesuré ».
+2. Un mouvement en Distance suit les règles d'un mouvement en Répétitions : il compte comme membre fixe de la boucle (la Durée est refusée au dernier membre fixe, qui ne se retire pas), un mouvement seul peut être en Distance, Objectif, « ± / tour » et Max (D-531 inchangé) s'appliquent. [AMRAP seul : Répétitions ; Max en Répétitions seulement ; Distance au For time seulement — remplacé.]
+3. Tableau : objectif et incrément par tour affichés et saisis dans l'unité du mouvement ; la barre du clavier propose m / km (ou yd / mi), comme au For time.
