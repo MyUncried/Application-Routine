@@ -333,3 +333,33 @@ describe("frise au jour — programme de moins de 6 semaines (Hermann, 14/12/202
     expect(dayStripVisibleColumns(49)).toBe(42);
   });
 });
+
+describe("rendu : programme de 3 semaines (Hermann, 14/12/2026)", () => {
+  it("les colonnes des jours s’élargissent : 21 jours sur toute la largeur", () => {
+    const short = setting({ prescribedDays: 21, phases: [{ id: "A", periods: 1, adjustDays: 0 }, { id: "B", periods: 1, adjustDays: 0 }, { id: "C", periods: 1, adjustDays: 0 }] });
+    const m = model(short);
+    const items = ["A", "B", "C"].map((id) => ({ id, name: `Phase ${id}`, storedName: "", durationText: "1 semaine", time: "FUTURE" as const }));
+    render(
+      <GestureHandlerRootView>
+        <ProgramPlan
+          model={m}
+          window={{ view: "DAY", first: START }}
+          canPrevious={false}
+          canNext={false}
+          onShift={() => {}}
+          onChangeView={() => {}}
+          phaseNames={new Map()}
+          selectedRoutineId={null}
+          onSelectRoutine={() => {}}
+          selectedDay={null}
+          onSelectDay={() => {}}
+          dayPhases={{ items, selectedId: null, onSelect: () => {}, onAddFirst: () => {}, addAvailable: true }}
+        />
+      </GestureHandlerRootView>,
+    );
+    const wide = W / 21;
+    expect(StyleSheet.flatten(screen.getByTestId("program-phase-A").props.style)).toMatchObject({ left: 2, width: 7 * wide - 4 });
+    expect(StyleSheet.flatten(screen.getByTestId("program-phase-C").props.style)).toMatchObject({ left: 14 * wide + 2, width: 7 * wide - 4 });
+    expect(screen.getByTestId("program-plan-day-scroll").props.scrollEnabled).toBe(false);
+  });
+});

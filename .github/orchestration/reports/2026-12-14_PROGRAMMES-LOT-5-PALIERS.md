@@ -233,3 +233,11 @@ Demande de Hermann : « Écran créer un programme, but Plan : lorsque le nombre
 - **Classe B** : précision datée de D-672 (« Fenêtre : frise au jour, 6 semaines ») dans le patch du registre, préparé, vérifié par `git apply --check` et **non appliqué**.
 - **Tests** : `dayStrip.frise-jour.test.tsx` passe à 15 tests, dont 1 nouveau. Les tests des programmes passent (257 avant l'ajout). `tsc` et lint sans erreur.
 - **À vérifier sur iPhone** : point 67 du cahier.
+
+## Complément — frise au jour, contrôle du rendu (14/12/2026)
+
+Hermann a reformulé la demande : « Il faut élargir les colonnes pour prendre toute la largeur. Les colonnes sont redimensionnées quand on ajoute des semaines, avec la limite de 6 semaines sur l'écran. » Le comportement livré dans `288d211b7` correspond à cette règle. Pour le prouver, j'ai ajouté un test de rendu de `ProgramPlan` : un programme de 3 semaines donne des colonnes de largeur/21, ses phases couvrent toute la largeur, et le défilement est coupé.
+
+- Le Metro du tunnel (tâche `bvoav4l48`) a bien reconstruit l'app après le commit (journal : « iOS Bundled … 1 module »).
+- Il n'y a aucune vérification sur iPhone. Si l'écran ne change pas après secouer › Reload, une capture est nécessaire pour comprendre.
+- Tests : `dayStrip.frise-jour.test.tsx` passe, 16 tests.
