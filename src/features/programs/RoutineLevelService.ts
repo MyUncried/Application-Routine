@@ -64,6 +64,14 @@ export type RoutineLevelEditor = {
   /** Passage du palier actif (date d'effet), `null` sans palier. */
   readonly activeSince: LocalDate | null;
   readonly sessions: readonly { readonly sessionId: string; readonly name: string; readonly parameters: readonly EligibleParameter[] }[];
+  /**
+   * « À la transition de phase » (Hermann, 14/12/2026 : « la valeur du critère peut être calculée, on peut mettre le nom de la phase en
+   * petit ») : noms des phases dans l'ordre (nom vide : celui du programme), phase des paliers passés et actif (date de leur passage ;
+   * actif : aujourd'hui), phase d'aujourd'hui. Les paliers suivants prennent les phases suivantes, une par transition.
+   */
+  readonly phaseNames: readonly string[];
+  readonly levelPhaseIndex: ReadonlyMap<string, number>;
+  readonly todayPhaseIndex: number | null;
 };
 
 export type RoutineLevelView = {
@@ -178,13 +186,32 @@ export class RoutineLevelService {
       names.set(sessionId, session.name);
       sessions.push({ sessionId, name: session.name, parameters: await this.withMovementLevels(eligibleParameters(session)) });
     }
-    const calendar = routine.programId != null ? computeProgramCalendar(await this.dependencies.calendarVersions(routine.programId)) : null;
+    const versions = routine.programId != null ? await this.dependencies.calendarVersions(routine.programId) : [];
+    const calendar = routine.programId != null ? computeProgramCalendar(versions) : null;
     const activeId = view.activeLevel?.id ?? null;
     const passages = [...view.state.passages, ...view.derivation.passages];
+    const programName = routine.programId != null ? ((await this.dependencies.programName?.(routine.programId)) ?? null) : null;
+    const settingPhases = versions[versions.length - 1]?.setting.phases ?? [];
+    const phaseNames = settingPhases.map((phase) => (phase.name === undefined || phase.name.trim() === "" ? (programName ?? "") : phase.name));
+    // Phase d'une date : celle du premier jour actif à partir de cette date (un repos inséré n'appartient à aucune phase), sinon la dernière.
+    const phaseIndexAt = (date: LocalDate): number | null => {
+      if (calendar === null) return null;
+      const day = calendar.days.find((candidate) => candidate.date >= date && !candidate.rest && candidate.phaseId !== null) ?? [...calendar.days].reverse().find((candidate) => candidate.phaseId !== null);
+      const index = day === undefined ? -1 : settingPhases.findIndex((phase) => phase.id === day.phaseId);
+      return index < 0 ? null : index;
+    };
+    const levelPhaseIndex = new Map<string, number>();
+    for (const passage of passages) {
+      const index = phaseIndexAt(passage.levelId === activeId ? today : passage.effectiveOn);
+      if (index !== null) levelPhaseIndex.set(passage.levelId, index);
+    }
     return {
       routineId,
       routineName: routineDisplayName(routine, (sessionId) => names.get(sessionId)),
-      programName: routine.programId != null ? ((await this.dependencies.programName?.(routine.programId)) ?? null) : null,
+      programName,
+      phaseNames,
+      levelPhaseIndex,
+      todayPhaseIndex: phaseIndexAt(today),
       hasPhases: calendar !== null && calendar.phases.length > 0,
       view,
       activeSince: passages.find((passage) => passage.levelId === activeId)?.effectiveOn ?? null,

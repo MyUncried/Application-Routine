@@ -336,3 +336,15 @@ describe("niveau du mouvement (C46 ; Hermann, 14/12/2026)", () => {
     expect((await services.levels.launchLevel({ routineId, occurrenceKey: "2030-08-12T08:00", rank: 1 }, "s-a", "2030-08-12T09:00:00.000Z"))?.assignments[0]?.value).toBe("m-9");
   });
 });
+
+describe("phases de la feuille (« À la transition de phase », Hermann, 14/12/2026)", () => {
+  it("noms des phases (vide : nom du programme) et phase d'aujourd'hui et du palier actif", async () => {
+    const services = build(database);
+    const routineId = await attachedRoutine(services);
+    await services.levels.saveMatrix(routineId, { levels: [level(1, null, null), level(2, null, null)].map((l) => ({ ...l, routineId })), parameters: [], values: new Map(), nature: "MANUAL" }, "2030-08-10T10:00:00.000Z");
+    const editor = await services.levels.editor(routineId, "2030-08-10");
+    expect(editor?.phaseNames).toHaveLength(1);
+    expect(editor?.todayPhaseIndex).toBe(0);
+    expect(editor?.levelPhaseIndex.get("L1")).toBe(0);
+  });
+});

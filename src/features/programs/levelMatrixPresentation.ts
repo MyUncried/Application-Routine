@@ -218,6 +218,54 @@ export function passUnitOf(nature: LevelNature, level: Pick<RoutineLevel, "passU
   return null;
 }
 
+/** Intitulé de la ligne du passage selon le critère ; `null` : aucune valeur à renseigner (manuel), ligne retirée (Hermann, 14/12/2026). */
+export function passRowLabel(nature: LevelNature): string | null {
+  return nature === "MANUAL" ? null : t.passRow[nature];
+}
+
+/** Texte proposé au clavier pour la valeur de passage (sélectionné à l'ouverture). */
+export function passEditText(level: Pick<RoutineLevel, "passValue">): string {
+  return level.passValue === null ? "" : String(level.passValue);
+}
+
+/**
+ * Valeur de passage saisie au clavier (Hermann, 14/12/2026 : « Tu peux passer Passage après au clavier aussi ») : un entier ≥ 1 ;
+ * pour une durée, l'unité de la colonne est gardée, ou changée par un suffixe (« 10 j », « 3 s », « 2 sem. »). `null` : saisie vide ou
+ * invalide (valeur inchangée).
+ */
+export function parsePassText(text: string, unit: "DAY" | "WEEK" | "SESSION"): { readonly value: number; readonly unit: "DAY" | "WEEK" | "SESSION" } | null {
+  const match = /^(\d+)\s*([a-zA-Zàé.]*)$/.exec(text.trim());
+  if (match === null) return null;
+  const value = Number(match[1]);
+  if (!Number.isInteger(value) || value < 1) return null;
+  const suffix = (match[2] ?? "").toLowerCase().replace(".", "");
+  if (suffix === "") return { value, unit };
+  if (unit === "SESSION") return null;
+  if (/^(j|jours?|d|days?)$/.test(suffix)) return { value, unit: "DAY" };
+  if (/^(s|sem|semaines?|w|wk|weeks?)$/.test(suffix)) return { value, unit: "WEEK" };
+  return null;
+}
+
+/**
+ * Phase d'un palier (« À la transition de phase ») : celle de son passage pour un palier passé ou actif, sinon la suivante de celle du
+ * palier actif (ou d'aujourd'hui sans palier actif), une par transition ; `null` au-delà de la dernière phase ou si elle est inconnue.
+ */
+export function levelPhaseIndexOf(
+  input: { readonly levelPhaseIndex: ReadonlyMap<string, number>; readonly todayPhaseIndex: number | null; readonly phaseCount: number },
+  levels: readonly Pick<RoutineLevel, "id" | "position">[],
+  activeId: string | null,
+  level: Pick<RoutineLevel, "id" | "position">,
+): number | null {
+  const known = input.levelPhaseIndex.get(level.id);
+  if (known !== undefined) return known;
+  const active = levels.find((candidate) => candidate.id === activeId);
+  const anchorIndex = active !== undefined ? (input.levelPhaseIndex.get(active.id) ?? input.todayPhaseIndex) : input.todayPhaseIndex;
+  const anchorPosition = active?.position ?? 1;
+  if (anchorIndex === null || level.position < anchorPosition) return null;
+  const index = anchorIndex + (level.position - anchorPosition);
+  return index < input.phaseCount ? index : null;
+}
+
 /** Texte de la ligne « Passage après » ; le dernier palier ne passe jamais (D-668) : « — ». */
 export function formatPassValue(nature: LevelNature, level: Pick<RoutineLevel, "passValue" | "passUnit">, last: boolean): string {
   const unit = passUnitOf(nature, level);

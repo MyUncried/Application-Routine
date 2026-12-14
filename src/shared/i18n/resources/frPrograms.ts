@@ -551,6 +551,8 @@ export const programs = {
     levelColumn: "P{rank}",
     active: "actif",
     passAfter: "Passage après",
+    /** Hermann, 14/12/2026 : intitulé de la ligne du passage selon le critère ; ligne absente en passage manuel. */
+    passRow: { DURATION: "Durée", SESSIONS: "Nb de séances", PHASE_TRANSITION: "Phase" },
     legend: "▲ plus difficile     ▼ plus facile     Palier grisé : franchi",
     addLevel: "+ Ajouter un palier",
     modified: "modifié",

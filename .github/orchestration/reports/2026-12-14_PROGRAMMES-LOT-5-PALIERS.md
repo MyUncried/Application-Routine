@@ -345,3 +345,34 @@ Hermann : « Il manque le niveau comme paramètre de palier à sélectionner ».
 **À vérifier sur iPhone** (point 68 du cahier) :
 - le lancement d'une séance au niveau choisi : nom, photo et consignes du niveau ;
 - l'historique de l'exécution.
+
+## Complément — ligne du passage au clavier, intitulé selon le critère (14/12/2026)
+
+Hermann : « Tu peux passer Passage après au clavier aussi, et changer son intitulé en fonction du critère sélectionné : Durée, Nb de séances. Retirer la ligne Passage après quand aucune valeur ne doit être renseignée. Par contre, avec l'option "à transition de phase" la valeur du critère peut être calculée, on peut mettre le nom de la phase en petit. » Hermann précise aussi qu'une autre conversation modifie déjà le clavier ; on y reviendra après son intégration.
+
+**Ce qui est livré :**
+- **Intitulé de la ligne** selon le critère : « Durée », « Nb de séances » ou « Phase ». La ligne disparaît en passage manuel ; la puce du critère reste.
+- **Valeur saisie au clavier**, comme les valeurs des paramètres. La roue en popover est retirée de la feuille.
+  - Pavé numérique pour un nombre de séances.
+  - Clavier chiffres et ponctuation pour une durée : l'unité de la colonne est gardée, et un suffixe « j » ou « sem. » permet d'en changer.
+  - Une saisie vide ou inférieure à 1 laisse la valeur inchangée.
+  - La coche enregistre une saisie en cours.
+- **Transition de phase** : le nom de la phase est affiché en petit (10 pt), sans saisie possible.
+  - Un palier passé ou actif affiche la phase de son passage (palier actif : la phase d'aujourd'hui).
+  - Un palier suivant affiche une phase de plus par palier, parce que chaque transition fait passer un palier (D-668).
+  - Au-delà de la dernière phase, la cellule affiche « — ».
+  - Une phase sans nom prend le nom du programme, comme dans la fiche programme.
+  - Ces données sont calculées par `RoutineLevelService.editor` : `phaseNames`, `levelPhaseIndex` et `todayPhaseIndex`.
+
+**Classe** : B (demande explicite de Hermann). La spec du lot reçoit une ligne de synchronisation. La précision du registre sera reportée dans le patch D-698 à la prochaine régénération ; elle est préparée, non appliquée.
+
+**Tests** :
+- Feuille : 3 tests ajoutés (intitulés et ligne absente en manuel, saisie au clavier et coche, phase).
+- Présentation : 3 tests ajoutés.
+- Service : 1 test ajouté (phases de l'éditeur).
+- Programmes, planification et i18n : 703 réussis, 1 ignoré.
+- `tsc` et lint : aucune erreur.
+
+**À vérifier sur iPhone** (point 69 du cahier) :
+- le clavier du passage ;
+- la lisibilité du nom de phase en petit dans une colonne étroite (texte sur 2 lignes au plus).

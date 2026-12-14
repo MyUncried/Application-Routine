@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { ActionSheetIOS, ActivityIndicator, Alert, Animated, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
@@ -8,7 +8,6 @@ import type { TrackedParameter } from "@/domain/planning/RoutineLevelRepository"
 import { LevelMatrixError, type LevelNature, type RoutineLevel } from "@/domain/planning/routineLevels";
 import { MediaPreview, useMediaUriResolver } from "@/features/activities/MediaPreview";
 import { fillTemplate } from "@/features/activities/movementChoicePresentation";
-import { PlanningWheelPopover, type PopoverAnchor, type WheelColumn } from "@/features/planning/PlanningWheelPopover";
 import { strings } from "@/shared/i18n";
 import { catalogueColors } from "@/shared/ui/catalogueContext";
 import { KodjoIcon } from "@/shared/ui/KodjoIcon";
@@ -37,10 +36,14 @@ import {
   levelsSubtitle,
   levelTrend,
   editText,
+  levelPhaseIndexOf,
   natureChoices,
   parameterLabel,
   parameterName,
   parseEditText,
+  parsePassText,
+  passEditText,
+  passRowLabel,
   passUnitOf,
   storedValue,
   valueKeyboard,
@@ -137,7 +140,16 @@ export function matrixRows(editor: RoutineLevelEditor, parameters: readonly Trac
   return rows;
 }
 
-type WheelTarget = { readonly kind: "PASS"; readonly anchor: PopoverAnchor; readonly level: RoutineLevel; readonly value: number; readonly unit: "DAY" | "WEEK" | "SESSION" };
+/**
+ * Valeur de passage en cours de saisie au clavier (Hermann, 14/12/2026 : « Tu peux passer Passage après au clavier aussi »).
+ * [Remplace la roue en popover du passage (5C).]
+ */
+type PassEdit = { readonly levelId: string; readonly unit: "DAY" | "WEEK" | "SESSION"; readonly text: string };
+
+function applyPassEdit(draft: LevelMatrixDraft, edit: PassEdit): LevelMatrixDraft {
+  const parsed = parsePassText(edit.text, edit.unit);
+  return parsed === null ? draft : setPassValue(draft, edit.levelId, parsed.value, parsed.unit);
+}
 
 /**
  * Valeur d'un palier en cours de saisie au clavier (Hermann, 14/12/2026 : « Utiliser le clavier plutôt que les modales pour la
@@ -191,13 +203,12 @@ export function RoutineLevelsSheet({
   const [draft, setDraft] = useState<LevelMatrixDraft | null>(null);
   const [page, setPage] = useState<"MATRIX" | "TRACKED">("MATRIX");
   const [saving, setSaving] = useState(false);
-  const [wheel, setWheel] = useState<WheelTarget | null>(null);
+  const [passEdit, setPassEdit] = useState<PassEdit | null>(null);
   const [cellEdit, setCellEdit] = useState<CellEdit | null>(null);
   const [matrixWidth, setMatrixWidth] = useState(0);
   const [scrollX] = useState(() => new Animated.Value(0));
   const followX = useMemo(() => Animated.multiply(scrollX, -1), [scrollX]);
   const onLevelsScroll = useMemo(() => Animated.event([{ nativeEvent: { contentOffset: { x: scrollX } } }], { useNativeDriver: true }), [scrollX]);
-  const cells = useRef(new Map<string, View | null>());
 
   useEffect(() => {
     let alive = true;
@@ -217,8 +228,10 @@ export function RoutineLevelsSheet({
     if (draft === null || saving) return;
     setSaving(true);
     // Saisie en cours : appliquée avant l'enregistrement (la coche peut être touchée clavier ouvert).
-    const final = cellEdit === null ? draft : applyEdit(draft, cellEdit);
+    const edited = cellEdit === null ? draft : applyEdit(draft, cellEdit);
+    const final = passEdit === null ? edited : applyPassEdit(edited, passEdit);
     setCellEdit(null);
+    setPassEdit(null);
     setDraft(final);
     try {
       await service.saveMatrix(routineId, matrixInput(final), now());
@@ -227,7 +240,7 @@ export function RoutineLevelsSheet({
       setSaving(false);
       Alert.alert(t.saveFailed);
     }
-  }, [draft, cellEdit, saving, service, routineId, now, onClose]);
+  }, [draft, cellEdit, passEdit, saving, service, routineId, now, onClose]);
 
   const update = (change: (current: LevelMatrixDraft) => LevelMatrixDraft) => setDraft((current) => (current === null ? current : change(current)));
 
@@ -298,11 +311,6 @@ export function RoutineLevelsSheet({
     showActions(fillTemplate(t.levelActions, { rank: String(level.position) }), options);
   };
 
-  const openWheel = (key: string, open: (anchor: PopoverAnchor) => void) => {
-    const cell = cells.current.get(key);
-    if (cell == null) return;
-    cell.measureInWindow((x, y, width, height) => open({ x, y, width, height }));
-  };
 
   const cellValue = (row: ParameterRow, column: RoutineLevel | "REF") =>
     column === "REF" ? references.get(row.parameter.id) : draft.values.get(column.id)?.get(row.parameter.id);
@@ -395,22 +403,59 @@ export function RoutineLevelsSheet({
     const active = !isRef && column.id === draft.activeId;
     const past = !isRef && draft.pastIds.has(column.id);
     const valueStyle = past ? styles.valuePast : styles.valueEditable;
-    const passKey = `pass|${isRef ? "ref" : column.id}`;
     const passUnit = isRef ? null : passUnitOf(draft.nature, column);
     const passEditable = !isRef && !past && passUnit !== null && column.id !== lastId;
+    const testID = `levels-pass-${isRef ? "ref" : column.position}`;
+    const frame = [{ width: columnWidth }, isRef ? styles.columnReference : null, active ? styles.columnActive : null];
+    if (draft.nature === "PHASE_TRANSITION") {
+      // Critère calculé : nom de la phase du palier, en petit, non modifiable (Hermann, 14/12/2026).
+      const index = isRef ? null : levelPhaseIndexOf({ levelPhaseIndex: editor.levelPhaseIndex, todayPhaseIndex: editor.todayPhaseIndex, phaseCount: editor.phaseNames.length }, draft.levels, draft.activeId, column);
+      return (
+        <View key={isRef ? "ref" : column.id} style={frame}>
+          <View style={styles.passCell} testID={testID}>
+            <Text style={[styles.phaseName, past ? styles.valuePast : null]} numberOfLines={2}>
+              {index === null ? t.none_value : editor.phaseNames[index]}
+            </Text>
+          </View>
+        </View>
+      );
+    }
+    if (!isRef && passEdit?.levelId === column.id) {
+      return (
+        <View key={column.id} style={frame}>
+          <View style={[styles.passCell, styles.valueEditing]} testID={testID}>
+            <TextInput
+              value={passEdit.text}
+              onChangeText={(text) => setPassEdit((current) => (current?.levelId === column.id ? { ...current, text } : current))}
+              onBlur={() => commitPassEdit(column.id)}
+              onSubmitEditing={() => commitPassEdit(column.id)}
+              keyboardType={passEdit.unit === "SESSION" ? "number-pad" : "numbers-and-punctuation"}
+              returnKeyType="done"
+              autoFocus
+              selectTextOnFocus
+              placeholder={formatPassValue(draft.nature, column, false)}
+              accessibilityLabel={passRowLabel(draft.nature) ?? t.passAfter}
+              style={[styles.value, styles.valueEditable, styles.valueInput]}
+              testID={`levels-pass-input-${column.position}`}
+            />
+          </View>
+        </View>
+      );
+    }
     return (
-      <View key={isRef ? "ref" : column.id} style={[{ width: columnWidth }, isRef ? styles.columnReference : null, active ? styles.columnActive : null]}>
+      <View key={isRef ? "ref" : column.id} style={frame}>
         <Pressable
-          ref={(view) => {
-            cells.current.set(passKey, view as View | null);
-          }}
           style={styles.passCell}
           disabled={!passEditable}
           onPress={() => {
             if (isRef || passUnit === null) return;
-            openWheel(passKey, (anchor) => setWheel({ kind: "PASS", anchor, level: column, value: column.passValue ?? 1, unit: passUnit }));
+            if (cellEdit !== null) commitEdit(cellEdit.key);
+            setPassEdit((current) => {
+              if (current !== null) update((base) => applyPassEdit(base, current));
+              return { levelId: column.id, unit: passUnit, text: passEditText(column) };
+            });
           }}
-          testID={`levels-pass-${isRef ? "ref" : column.position}`}
+          testID={testID}
         >
           <Text style={[styles.value, isRef ? styles.valuePast : valueStyle]} numberOfLines={1}>
             {isRef ? t.none_value : formatPassValue(draft.nature, column, column.id === lastId)}
@@ -427,32 +472,13 @@ export function RoutineLevelsSheet({
     </View>
   );
 
-  const wheelColumns = (): WheelColumn[] => {
-    if (wheel === null) return [];
-    if (wheel.kind === "PASS") {
-      const valueColumn: WheelColumn = {
-        values: Array.from({ length: wheel.unit === "SESSION" ? 100 : 52 }, (_, index) => index + 1),
-        selected: wheel.value,
-        onChange: (value) => setWheel((current) => (current?.kind === "PASS" ? { ...current, value } : current)),
-        accessibilityLabel: fillTemplate(t.wheel, { label: t.passAfter, value: String(wheel.value) }),
-        testID: "levels-pass-wheel",
-        ...(wheel.unit === "SESSION" ? { unit: t.sessions } : {}),
-      };
-      if (wheel.unit === "SESSION") return [valueColumn];
-      return [
-        valueColumn,
-        {
-          values: [0, 1],
-          selected: wheel.unit === "DAY" ? 0 : 1,
-          format: (value) => (value === 0 ? t.days : t.weeks),
-          onChange: (value) => setWheel((current) => (current?.kind === "PASS" ? { ...current, unit: value === 0 ? "DAY" : "WEEK" } : current)),
-          width: 96,
-          accessibilityLabel: wheel.unit === "DAY" ? t.days : t.weeks,
-          testID: "levels-pass-unit-wheel",
-        },
-      ];
-    }
-    return [];
+  /** Fin de la saisie d'une valeur de passage : appliquée, clavier refermé. */
+  const commitPassEdit = (levelId: string) => {
+    setPassEdit((current) => {
+      if (current === null || current.levelId !== levelId) return current;
+      update((base) => applyPassEdit(base, current));
+      return null;
+    });
   };
 
   /** Fin de la saisie d'une cellule : valeur appliquée (et reportée sur les paliers suivants), clavier refermé. */
@@ -464,13 +490,6 @@ export function RoutineLevelsSheet({
     });
   };
 
-  // Valeur appliquée à la fermeture de la roue (comme la durée d'une phase, D-670).
-  const closeWheel = () => {
-    const target = wheel;
-    setWheel(null);
-    if (target === null) return;
-    update((current) => setPassValue(current, target.level.id, target.value, target.unit));
-  };
 
   return (
     <View style={[styles.sheet, { backgroundColor: palette.background }]} testID="routine-levels-sheet">
@@ -577,13 +596,15 @@ export function RoutineLevelsSheet({
                   <KodjoIcon name="control-chevron-down" size={12} tintColor={colors.primary} />
                 </Pressable>
               </View>
-              <View style={styles.passRow}>
-                <View style={[styles.labels, styles.passLabelCell]}>
-                  <Text style={styles.passLabel}>{t.passAfter}</Text>
+              {passRowLabel(draft.nature) === null ? null : (
+                <View style={styles.passRow} testID="routine-levels-pass-row">
+                  <View style={[styles.labels, styles.passLabelCell]}>
+                    <Text style={styles.passLabel}>{passRowLabel(draft.nature)}</Text>
+                  </View>
+                  {passColumn("REF")}
+                  {followLevels((level) => passColumn(level), "routine-levels-pass-follow")}
                 </View>
-                {passColumn("REF")}
-                {followLevels((level) => passColumn(level), "routine-levels-pass-follow")}
-              </View>
+              )}
             </View>
             {rows.length === 0 ? <Text style={styles.empty}>{t.empty}</Text> : null}
             <Text style={styles.legend}>{t.legend}</Text>
@@ -598,7 +619,6 @@ export function RoutineLevelsSheet({
           </ScrollView>
         )}
       />
-      <PlanningWheelPopover anchor={wheel?.anchor ?? null} columns={wheelColumns()} onDismiss={closeWheel} android={null} testID="routine-levels-wheel" />
     </View>
   );
 }
@@ -752,6 +772,7 @@ const styles = StyleSheet.create({
   label: { fontFamily: "Inter", fontSize: 13, color: colors.textPrimary },
   passCell: { height: PASS_HEIGHT, alignItems: "center", justifyContent: "center" },
   passLabel: { fontFamily: "Inter", fontWeight: "600", fontSize: 13, color: colors.textPrimary },
+  phaseName: { fontFamily: "Inter", fontSize: 10, color: SECONDARY, textAlign: "center", paddingHorizontal: 2 },
   columns: { flexDirection: "row" },
   columnReference: { backgroundColor: REF_BACKGROUND },
   columnActive: { backgroundColor: ACTIVE_BACKGROUND },

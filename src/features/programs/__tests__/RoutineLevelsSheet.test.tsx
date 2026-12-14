@@ -34,6 +34,9 @@ function editor(): RoutineLevelEditor {
     routineName: "Routine du soir",
     programName: "Rééducation genou",
     hasPhases: false,
+    phaseNames: [],
+    levelPhaseIndex: new Map(),
+    todayPhaseIndex: null,
     activeSince: "2030-10-06",
     sessions: [{ sessionId: "s-1", name: "Renforcement du genou", parameters: [eligible("SERIES_COUNT", 3), eligible("TARGET", target(10)), eligible("LOAD", 0), eligible("PAUSE", 60)] }],
     view: {
@@ -313,5 +316,57 @@ describe("feuille des paliers — niveau du mouvement (C46 ; Hermann, 14/12/2026
     expect(screen.queryByTestId("levels-input-pm-2")).toBeNull();
     expect(text("levels-cell-pm-2")).toBe("Niv. 3 ▲");
     expect(text("levels-cell-pm-3")).toBe("Niv. 3");
+  });
+});
+
+describe("feuille des paliers — ligne du passage (Hermann, 14/12/2026)", () => {
+  const withNature = (nature: "MANUAL" | "DURATION" | "PHASE_TRANSITION", patch: Partial<RoutineLevelEditor> = {}) => (): RoutineLevelEditor => {
+    const base = editor();
+    const levels = base.view.state.levels.map((item) => (nature === "DURATION" && item.passValue !== null ? { ...item, passUnit: "DAY" as const } : item));
+    return { ...base, ...patch, view: { ...base.view, nature, state: { ...base.view.state, levels, natures: [{ effectiveFrom: "2030-10-01", nature }] } } };
+  };
+
+  it("intitulé selon le critère : « Nb de séances », « Durée » ; ligne retirée en passage manuel", async () => {
+    await renderSheet();
+    expect(within(screen.getByTestId("routine-levels-pass-row")).getByText("Nb de séances")).toBeTruthy();
+    expect(screen.queryByText("Passage après")).toBeNull();
+    screen.unmount();
+    await renderSheet(withNature("DURATION"));
+    expect(within(screen.getByTestId("routine-levels-pass-row")).getByText("Durée")).toBeTruthy();
+    screen.unmount();
+    await renderSheet(withNature("MANUAL"));
+    expect(screen.queryByTestId("routine-levels-pass-row")).toBeNull();
+    expect(screen.getByTestId("routine-levels-nature")).toBeTruthy();
+  });
+
+  it("valeur de passage au clavier, sans roue ; enregistrée par la coche", async () => {
+    const { saveMatrix } = await renderSheet();
+    fireEvent.press(screen.getByTestId("levels-pass-2"));
+    expect(screen.queryByTestId("routine-levels-wheel-popover")).toBeNull();
+    const input = screen.getByTestId("levels-pass-input-2");
+    expect(input.props.keyboardType).toBe("number-pad");
+    expect(input.props.value).toBe("8");
+    fireEvent.changeText(input, "12");
+    fireEvent(input, "submitEditing");
+    expect(text("levels-pass-2")).toBe("12");
+    fireEvent.press(screen.getByTestId("levels-pass-2"));
+    fireEvent.changeText(screen.getByTestId("levels-pass-input-2"), "0");
+    await act(async () => {
+      fireEvent.press(screen.getByTestId("screen-header-validate"));
+      await Promise.resolve();
+    });
+    // Saisie invalide : valeur inchangée.
+    expect(saveMatrix.mock.calls.at(-1)?.[1].levels.find((item) => item.id === "L2")?.passValue).toBe(12);
+  });
+
+  it("à la transition de phase : nom de la phase en petit, non modifiable ; « — » au-delà de la dernière phase", async () => {
+    await renderSheet(withNature("PHASE_TRANSITION", { hasPhases: true, phaseNames: ["Reprise", "Renfort"], levelPhaseIndex: new Map([["L2", 0]]), todayPhaseIndex: 0 }));
+    expect(within(screen.getByTestId("routine-levels-pass-row")).getByText("Phase")).toBeTruthy();
+    expect(text("levels-pass-2")).toBe("Reprise");
+    expect(text("levels-pass-3")).toBe("Renfort");
+    expect(text("levels-pass-ref")).toBe("—");
+    expect(StyleSheet.flatten(screen.getByText("Renfort").props.style).fontSize).toBe(10);
+    fireEvent.press(screen.getByTestId("levels-pass-3"));
+    expect(screen.queryByTestId("levels-pass-input-3")).toBeNull();
   });
 });

@@ -13,8 +13,7 @@ import {
   parameterWheel,
   parseEditText,
   storedValue,
-  valueKeyboard,
-} from "../levelMatrixPresentation";
+  valueKeyboard, levelPhaseIndexOf, parsePassText, passRowLabel } from "../levelMatrixPresentation";
 
 /** Lot 5, étape 5C — matrice des paliers (Figma PROG 14) : libellés, valeurs, ▲ ▼ « modifié », passage, roues. */
 describe("présentation de la matrice des paliers", () => {
@@ -108,5 +107,24 @@ describe("saisie au clavier des valeurs (Hermann, 14/12/2026)", () => {
     expect(parseEditText(load, "0")).toBe(0);
     expect(parseEditText(km, "5,2")).toBe(5_200_000_000);
     expect(editText(km, { kind: "NUMBER", value: 5_200_000_000 }).replace(",", ".")).toBe("5.2");
+  });
+});
+
+describe("ligne du passage (Hermann, 14/12/2026)", () => {
+  it("intitulé selon le critère, aucun en manuel", () => {
+    expect([passRowLabel("DURATION"), passRowLabel("SESSIONS"), passRowLabel("PHASE_TRANSITION"), passRowLabel("MANUAL")]).toEqual(["Durée", "Nb de séances", "Phase", null]);
+  });
+  it("saisie : entier ≥ 1, unité gardée ou changée par suffixe ; invalide : null", () => {
+    expect(parsePassText("10", "DAY")).toEqual({ value: 10, unit: "DAY" });
+    expect(parsePassText("3 sem.", "DAY")).toEqual({ value: 3, unit: "WEEK" });
+    expect(parsePassText("5j", "WEEK")).toEqual({ value: 5, unit: "DAY" });
+    expect(parsePassText("4", "SESSION")).toEqual({ value: 4, unit: "SESSION" });
+    expect([parsePassText("0", "DAY"), parsePassText("", "DAY"), parsePassText("2,5", "DAY"), parsePassText("3 j", "SESSION")]).toEqual([null, null, null, null]);
+  });
+  it("phase d'un palier : connue, sinon suivante depuis le palier actif, null au-delà", () => {
+    const levels = [{ id: "a", position: 1 }, { id: "b", position: 2 }, { id: "c", position: 3 }, { id: "d", position: 4 }];
+    const input = { levelPhaseIndex: new Map([["a", 0], ["b", 1]]), todayPhaseIndex: 1, phaseCount: 3 };
+    expect(levels.map((level) => levelPhaseIndexOf(input, levels, "b", level))).toEqual([0, 1, 2, null]);
+    expect(levelPhaseIndexOf({ levelPhaseIndex: new Map(), todayPhaseIndex: 0, phaseCount: 3 }, levels, null, levels[1]!)).toBe(1);
   });
 });
