@@ -1,4 +1,4 @@
-# Mission D-637 — Suppression de la ligne « Condition d'arrêt » (exercice libre, AMRAP)
+# Mission D-637 — Suppression de la ligne « Condition d'arrêt » (partout)
 
 - **Type** : conception / documentation (classe B, décision explicite de Hermann, 14/12/2026). Aucun code applicatif.
 - **Branche et commit de départ** : `docs/planification-grille-creneaux`, `36b7c9ca9`.
@@ -29,3 +29,6 @@ Règle des séries variables mixtes : proposée par Claude, validée par Hermann
 
 ## Fichiers modifiés
 Registre, formats, prompt, ce rapport.
+
+## Complément 02:05
+Constat de la session de développement : le code affichait la ligne aussi en EMOM (grisée) et en Death by (imposée) ; l'affirmation initiale « déjà absente » était inexacte. Hermann valide le retrait partout. Registre, annotations EMOM / Death by du document des formats et prompt mis à jour. Figma : aucun écran EMOM ou Death by ne portait la ligne.

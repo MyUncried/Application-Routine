@@ -605,10 +605,10 @@ Les réglages et structures initiales déjà définis pour ces départs sont rep
 | Contexte de l'exercice | Champs affichés |
 |---|---|
 | Tabata, 30/30, Renforcement, Progression, À l'échec, Superset | Charge, De chaque côté [Complété le 26/11/2026 par D-607 : Cadence (Tabata, 30/30, Renforcement, Superset, Progression) ; Tabata, 30/30 (et HIIT) : objectif de répétitions facultatif ; Renforcement : valeur ; Superset : tableau par tour] |
-| EMOM (standard, en alternance) | Mode, Condition d'arrêt, Nombre de répétitions, Intervalle, Charge, De chaque côté |
-| EMOM dans chaque intervalle | Mode, Condition d'arrêt, Nombre de répétitions, Charge, De chaque côté [Complété le 26/11/2026 par D-608 point 1 : Intervalle du tour, partagé par les mouvements] |
+| EMOM (standard, en alternance) | Mode, Condition d'arrêt, Nombre de répétitions, Intervalle, Charge, De chaque côté | [Condition d'arrêt retirée le 14/12/2026 (D-637)]
+| EMOM dans chaque intervalle | Mode, Condition d'arrêt, Nombre de répétitions, Charge, De chaque côté [Complété le 26/11/2026 par D-608 point 1 : Intervalle du tour, partagé par les mouvements] | [Condition d'arrêt retirée le 14/12/2026 (D-637)]
 | AMRAP | Mode, Condition d'arrêt, Rôle (en circuit), Nombre de répétitions, Incrément par tour, Charge, De chaque côté [Condition d'arrêt retirée le 14/12/2026 (D-637)] [Remplacé en partie le 26/11/2026 : Rôle dans toutes les modales (D-608 point 9) ; « À l'échec » au choix (D-607 point 7)] |
-| Death by (standard) | Mode, Condition d'arrêt, Nombre de répétitions, Incrément par intervalle, Intervalle, Charge, De chaque côté |
+| Death by (standard) | Mode, Condition d'arrêt, Nombre de répétitions, Incrément par intervalle, Intervalle, Charge, De chaque côté | [Condition d'arrêt retirée le 14/12/2026 (D-637)]
 | Death by dans chaque intervalle | Les mêmes, sans Intervalle |
 | For time | Mode, Condition d'arrêt, Rôle (en circuit), Séries (tableau des répétitions et pauses), Charge, De chaque côté ; en buy-in ou buy-out : Nombre de répétitions à la place de Séries [Remplacé le 26/11/2026 par D-607 point 7 : Condition d'arrêt non affichée ; remplacé le 11/12/2026 par D-635 : ligne « Tours » (Identiques / Variables, ex-« Séries ») sous Mode, tableau unique par tour, Rôle non représenté dans Figma, Cadence rétablie sous « Autres paramètres » (D-604 : ni Cadence dans cette modale — remplacé), affichage conditionnel charge / pause, centrage vertical et règle Identiques / Variables : registre ch07, D-635 points 6 à 8, sous-ligne Pause entre les tours facultative sous « Autres paramètres »] |
 | Exercice libre | Tous les champs d'un exercice libre |
