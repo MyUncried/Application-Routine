@@ -544,8 +544,9 @@ export const programs = {
       MANUAL: "Manuellement",
       DURATION: "Après une durée définie",
       SESSIONS: "Après N séances",
-      // Hermann, 14/12/2026 : « "à la transition de phase" associé au nom de la phase pas clair […] Remplacer par "En début de phase" ».
-      PHASE_TRANSITION: "En début de phase",
+      // D-699 (Hermann, 14/12/2026) : « Au début de chaque phase » remplace « À la transition de phase ». [« En début de phase », livré le
+      // 14/12/2026 avant D-699 — remplacé.]
+      PHASE_TRANSITION: "Au début de chaque phase",
     },
     addParameter: "+ Paramètre",
     reference: "Réf.",
@@ -554,6 +555,8 @@ export const programs = {
     passAfter: "Passage après",
     /** Hermann, 14/12/2026 : intitulé de la ligne du passage selon le critère ; ligne absente en passage manuel. */
     passRow: { DURATION: "Durée", SESSIONS: "Nb de séances", PHASE_TRANSITION: "Phase" },
+    /** D-699 : passage d'un palier associé à une phase, « Au début de Renforcement ». */
+    passPhase: "Au début de {name}",
     legend: "* Palier actif     ▲ plus difficile     ▼ plus facile     Palier grisé : franchi",
     activeMark: " *",
     addLevel: "+ Ajouter un palier",

@@ -429,3 +429,19 @@ Deux écarts ont été relevés :
 - le numéro du patch de registre des paliers (D-698) est déjà pris.
 
 Aucun fichier applicatif n'a été modifié. Aucun test n'était applicable.
+
+## Complément — D-699 et renumérotation du registre (15/12/2026)
+
+**D-699** :
+- Le code affiche maintenant « Au début de chaque phase » pour la nature et « Au début de <phase> » sous chaque palier (ligne Phase). Classe A.
+- Les annotations des trois documents de la branche citent D-699.
+
+**Registre** : D-698, D-699 et D-700 ont été pris sur la branche de documentation. Le nouveau patch `_bmad-output/programmes-lot-5/registre-D-701-paliers-D-698-precisions.patch` contient :
+- D-701 : les décisions du lot et la recette de la feuille, sans rien reprendre de D-699 ni de D-700 ;
+- la précision de D-672 ;
+- l'annotation de D-635 (bornes liées par égalité de dates remplacées par les échéances explicites, Hermann 15/12) ;
+- la précision de D-698 (modèle validé, migration, détachement, routine sans répétition).
+
+Il est vérifié par `git apply --cached --check` sur `9fe48f95b`. **Préparé, non appliqué.** L'ancien patch D-698 est retiré.
+
+**Tests** : feuille et présentation des paliers, 28 réussis.

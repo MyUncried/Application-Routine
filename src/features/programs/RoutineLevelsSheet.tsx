@@ -416,7 +416,7 @@ export function RoutineLevelsSheet({
         <View key={isRef ? "ref" : column.id} style={frame}>
           <View style={styles.passCell} testID={testID}>
             <Text style={[styles.phaseName, past ? styles.valuePast : null]} numberOfLines={2}>
-              {index === null ? t.none_value : editor.phaseNames[index]}
+              {index === null ? t.none_value : fillTemplate(t.passPhase, { name: editor.phaseNames[index] ?? "" })}
             </Text>
           </View>
         </View>

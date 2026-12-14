@@ -1,6 +1,6 @@
 # Début et fin à une échéance du programme — routines et repos (D-698)
 
-Statut : **plan à valider (modèle de données)**, aucun code écrit.
+Statut : **plan validé le 15/12/2026, en développement.** [Plan à valider (modèle de données), aucun code écrit — remplacé.]
 Branche : `programmes/lot-5-paliers-20261214`. Départ : `f511a439d`.
 Sources :
 - registre D-698 (et D-690, D-691, D-693, D-696, D-697), branche `docs/programmes-paliers-reconciliation-20261210` (`e1babcf84`, `79c9da855`) ;
@@ -102,3 +102,10 @@ Persistance : migration 062 (routines existantes inchangées, colonnes nulles) ;
 
 - **D-699** (`79c9da855`) fixe « Au début de chaque phase » pour la nature et « Au début de <phase> » pour un passage. Le code livré aujourd'hui (`f8fd297fb`) affiche « En début de phase » et le nom de la phase seul. Correction de conformité (classe A) à faire.
 - Le patch du registre préparé pour les paliers (`registre-D-698-paliers.patch`) utilise le numéro D-698, désormais pris par les échéances. Il faut le renuméroter (D-700) à la régénération.
+
+## Décisions de Hermann du 15/12/2026
+
+- Modèle de données validé tel que proposé.
+- **Q1** : « Suivi implicite par égalité de dates (D-635) : non. […] une fin qui suit le programme parce qu'elle tombe par hasard le même jour devient une règle cachée et ambiguë. » La migration 062 donne l'échéance « Fin du programme » aux routines rattachées dont la fin égale celle du programme, et « Début du programme » à celles dont le début égale le début du programme. Ensuite, seule l'échéance explicite fait suivre le programme ; une routine « À une date » garde sa date. D-635 annoté dans le patch du registre.
+- **Q2** : pas de ligne Fin sans répétition ; le début à une échéance reste possible.
+- **D-699** : code aligné. **Numérotation** : D-701 (premier numéro libre après D-700).

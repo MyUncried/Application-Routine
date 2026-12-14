@@ -366,10 +366,11 @@ describe("feuille des paliers — ligne du passage (Hermann, 14/12/2026)", () =>
   it("à la transition de phase : nom de la phase en petit, non modifiable ; « — » au-delà de la dernière phase", async () => {
     await renderSheet(withNature("PHASE_TRANSITION", { hasPhases: true, phaseNames: ["Reprise", "Renfort"], levelPhaseIndex: new Map([["L2", 0]]), todayPhaseIndex: 0 }));
     expect(within(screen.getByTestId("routine-levels-pass-row")).getByText("Phase")).toBeTruthy();
-    expect(text("levels-pass-2")).toBe("Reprise");
-    expect(text("levels-pass-3")).toBe("Renfort");
+    // D-699 : « Au début de <phase> ».
+    expect(text("levels-pass-2")).toBe("Au début de Reprise");
+    expect(text("levels-pass-3")).toBe("Au début de Renfort");
     expect(text("levels-pass-ref")).toBe("—");
-    expect(StyleSheet.flatten(screen.getByText("Renfort").props.style).fontSize).toBe(10);
+    expect(StyleSheet.flatten(screen.getByText("Au début de Renfort").props.style).fontSize).toBe(10);
     fireEvent.press(screen.getByTestId("levels-pass-3"));
     expect(screen.queryByTestId("levels-pass-input-3")).toBeNull();
   });
