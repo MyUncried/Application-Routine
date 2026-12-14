@@ -15,8 +15,13 @@
 
 ## Attribution
 
-- **Plausible** : la cause n'est pas reproduite sur appareil (pas de journal natif disponible). Elle est déduite du code et du geste décrit.
+- **Démontrée** (complément du 14/12/2026) : journal de plantage iOS transmis par Hermann (`RoutineDev-2026-12-14-010947.ips`, iPhone OS 26.7.3, 01:09:47).
+  - `EXC_BREAKPOINT` / `SIGTRAP` sur le fil principal.
+  - Pile : `_assertionFailure` ← `DatePickerView.createDatePicker()` ← `DatePickerView.body.getter` (Expo UI, SwiftUI).
+  - L'assertion est levée à la construction de l'intervalle de dates du calendrier natif, ce qui correspond au mécanisme décrit ci-dessus.
+  - Le plantage précède le commit de correction `1ba3ab592`.
 - **Mécanisme introduit** par D-697 (`8baada2e5`), qui garde les calendriers montés. Le défaut latent d'intervalle de `DateCalendar` existait avant.
+- [Première analyse : « Plausible — cause non reproduite sur appareil, déduite du code et du geste » — remplacée par la preuve ci-dessus.]
 
 ## Modification
 
