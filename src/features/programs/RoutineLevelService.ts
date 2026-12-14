@@ -1,4 +1,14 @@
-import { eligibleParameters, referenceValue, type EligibleParameter, type LevelAssignment, type LevelParameterKey, type LevelParameterRef } from "@/domain/planning/levelApplication";
+import type { Movement } from "@/domain/activities/Movement";
+import {
+  eligibleParameters,
+  referenceValue,
+  type EligibleParameter,
+  type LevelAssignment,
+  type LevelParameterKey,
+  type LevelParameterRef,
+  type MovementLevelChoice,
+  type ResolvedMovementLevel,
+} from "@/domain/planning/levelApplication";
 import { occurrenceExecutionStatus, type OccurrenceExecution, type OccurrenceLink } from "@/domain/planning/occurrenceExecutions";
 import { routineDisplayName, type LocalDate, type Routine } from "@/domain/planning/Routine";
 import type { RoutineLevelRepository, RoutineLevelState, StoredLevelPassage, TrackedParameter } from "@/domain/planning/RoutineLevelRepository";
@@ -36,6 +46,10 @@ export type RoutineLevelServiceDependencies = {
   readonly loadSession?: (sessionId: string) => Promise<StructuredSession | null>;
   /** Nom du programme (sous-titre de la matrice) ; absent : non affiché. */
   readonly programName?: (programId: string) => Promise<string | null>;
+  /** Mouvement par identifiant (niveau du mouvement, C46) ; absent : le niveau n'est pas proposé ni appliqué. */
+  readonly movement?: (movementId: string) => Promise<Movement | null>;
+  /** Membres d'une famille de niveaux, du plus facile au plus difficile (ordre des niveaux). */
+  readonly movementFamily?: (groupId: string) => Promise<readonly Movement[]>;
 };
 
 export type RoutineLevelSummary = { readonly count: number; readonly activeRank: number | null; readonly nature: LevelNature };
@@ -133,6 +147,24 @@ export class RoutineLevelService {
     return { count: view.state.levels.length, activeRank: view.activeLevel?.position ?? null, nature: view.nature };
   }
 
+  /** Niveaux de la famille du Mouvement (rang 1 = le plus facile) ; `[]` sans famille. */
+  private async familyOf(movementId: string): Promise<readonly MovementLevelChoice[]> {
+    const movement = (await this.dependencies.movement?.(movementId)) ?? null;
+    if (movement === null || movement.levelGroup === null || this.dependencies.movementFamily === undefined) return [];
+    const members = await this.dependencies.movementFamily(movement.levelGroup.groupId);
+    return members.map((member, index) => ({ id: member.id, name: member.name, rank: index + 1 }));
+  }
+
+  /** Paramètre « Niveau » complété des niveaux de sa famille (C46 ; Hermann, 14/12/2026). */
+  private async withMovementLevels(parameters: readonly EligibleParameter[]): Promise<EligibleParameter[]> {
+    const result: EligibleParameter[] = [];
+    for (const parameter of parameters) {
+      if (parameter.parameterKey !== "MOVEMENT" || typeof parameter.reference !== "string") result.push(parameter);
+      else result.push({ ...parameter, movementLevels: await this.familyOf(parameter.reference) });
+    }
+    return result;
+  }
+
   /** Données de la matrice (lecture sans écriture). */
   async editor(routineId: string, today: LocalDate): Promise<RoutineLevelEditor | null> {
     const routine = await this.dependencies.routine(routineId);
@@ -144,7 +176,7 @@ export class RoutineLevelService {
       const session = (await this.dependencies.loadSession?.(sessionId)) ?? null;
       if (session === null) continue;
       names.set(sessionId, session.name);
-      sessions.push({ sessionId, name: session.name, parameters: eligibleParameters(session) });
+      sessions.push({ sessionId, name: session.name, parameters: await this.withMovementLevels(eligibleParameters(session)) });
     }
     const calendar = routine.programId != null ? computeProgramCalendar(await this.dependencies.calendarVersions(routine.programId)) : null;
     const activeId = view.activeLevel?.id ?? null;
@@ -234,9 +266,31 @@ export class RoutineLevelService {
     const assignments: LevelAssignment[] = [];
     for (const parameter of view.state.parameters) {
       if (parameter.sessionId !== sessionId || !values.has(parameter.id)) continue;
-      assignments.push({ elementId: parameter.elementId, parameterKey: parameter.parameterKey as LevelParameterKey, value: values.get(parameter.id) });
+      const value = values.get(parameter.id);
+      assignments.push({ elementId: parameter.elementId, parameterKey: parameter.parameterKey as LevelParameterKey, value: parameter.parameterKey === "MOVEMENT" ? await this.resolveMovement(value) : value });
     }
     return { levelId, assignments };
+  }
+
+  /** Niveau du mouvement : contenu du Mouvement choisi joint à la valeur ; Mouvement introuvable : valeur brute (écartée, A-P3). */
+  private async resolveMovement(value: unknown): Promise<unknown> {
+    if (typeof value !== "string") return value;
+    const movement = (await this.dependencies.movement?.(value)) ?? null;
+    if (movement === null) return value;
+    const resolved: ResolvedMovementLevel = {
+      kind: "MOVEMENT",
+      movementId: movement.id,
+      content: {
+        id: movement.id,
+        name: movement.name,
+        description: movement.description,
+        categoryId: movement.categoryId,
+        bodyZoneIds: movement.bodyZoneIds,
+        media: movement.media.map((item) => ({ assetId: item.assetId, asset: item.asset })),
+        phases: movement.phases,
+      },
+    };
+    return resolved;
   }
 
   /**

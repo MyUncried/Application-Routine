@@ -358,6 +358,18 @@ export function RoutineLevelsSheet({
               disabled={!editable}
               onPress={() => {
                 if (eligible === undefined || isRef) return;
+                if (eligible.parameterKey === "MOVEMENT") {
+                  // Niveau du mouvement (C46) : un autre niveau de sa famille, par la feuille d'actions native ; reporté à droite.
+                  if (cellEdit !== null) commitEdit(cellEdit.key);
+                  showActions(
+                    t.movementLevelTitle,
+                    (eligible.movementLevels ?? []).map((level) => ({
+                      label: fillTemplate(t.movementLevelOption, { rank: String(level.rank), name: level.name }),
+                      onPress: () => update((current) => setLevelValue(current, column.id, row.parameter.id, level.id)),
+                    })),
+                  );
+                  return;
+                }
                 setCellEdit((current) => {
                   if (current !== null) update((base) => applyEdit(base, current));
                   return { key, levelId: column.id, parameterId: row.parameter.id, eligible, text: editText(eligible, value ?? references.get(row.parameter.id)) };

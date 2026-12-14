@@ -572,6 +572,7 @@ export const programs = {
       LOAD: "Charge",
       PAUSE: "Pause / séries",
       ROUNDS: "Tours",
+      MOVEMENT: "Niveau",
       durationSeconds: "Durée",
       blockSeconds: "Durée du bloc",
       incrementPerRound: "Incrément par tour",
@@ -588,7 +589,12 @@ export const programs = {
       LOAD: "Charge",
       PAUSE: "Pause entre les séries",
       ROUNDS: "Nombre de tours",
+      MOVEMENT: "Niveau du mouvement",
     },
+    /** Lot 5 (C46 ; Hermann, 14/12/2026) : niveau du mouvement dans sa famille — cellule et feuille d'actions. */
+    movementLevel: "Niv. {rank}",
+    movementLevelOption: "Niveau {rank} · {name}",
+    movementLevelTitle: "Niveau du mouvement",
     circuit: "Circuit",
     cycle: "Cycle",
     /** [interprétation] Actions d'une colonne de palier (feuille d'actions). */

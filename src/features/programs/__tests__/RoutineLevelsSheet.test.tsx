@@ -278,3 +278,40 @@ describe("feuille des paliers — saisie au clavier (Hermann, 14/12/2026)", () =
     expect(JSON.stringify(values, (_key, value: unknown) => (value instanceof Map ? Object.fromEntries(value) : value))).toContain('"L3":{"p1":{"kind":"NUMBER","value":20}}');
   });
 });
+
+describe("feuille des paliers — niveau du mouvement (C46 ; Hermann, 14/12/2026)", () => {
+  const family = [
+    { id: "m-1", name: "Squat assisté", rank: 1 },
+    { id: "m-2", name: "Squat", rank: 2 },
+    { id: "m-3", name: "Squat sauté", rank: 3 },
+  ];
+  const withLevel = (): RoutineLevelEditor => {
+    const base = editor();
+    const movement: EligibleParameter = { ...eligible("SERIES_COUNT", 3), parameterKey: "MOVEMENT", reference: "m-1", movementLevels: family };
+    const tracked = { id: "pm", routineId: ROUTINE, sessionId: "s-1", elementId: "squat", parameterKey: "MOVEMENT" as const, addedOn: "2030-10-01", lastReference: "m-1", position: 2 };
+    const values = new Map(base.view.state.values);
+    values.set("L1", new Map(values.get("L1")).set("pm", "m-1"));
+    values.set("L2", new Map(values.get("L2")).set("pm", "m-1"));
+    values.set("L3", new Map(values.get("L3")).set("pm", "m-2"));
+    return {
+      ...base,
+      sessions: base.sessions.map((session) => ({ ...session, parameters: [movement, ...session.parameters] })),
+      view: { ...base.view, state: { ...base.view.state, parameters: [...base.view.state.parameters, tracked], values } },
+    };
+  };
+
+  it("ligne « Niveau » : rang dans la famille, ▲ vers un niveau plus difficile ; la feuille d'actions propose les niveaux, reportés à droite", async () => {
+    await renderSheet(withLevel);
+    expect(screen.getByText("Niveau")).toBeTruthy();
+    expect(text("levels-cell-pm-ref")).toBe("Niv. 1");
+    expect(text("levels-cell-pm-2")).toBe("Niv. 1");
+    expect(text("levels-cell-pm-3")).toBe("Niv. 2 ▲");
+    const shown = jest.spyOn(ActionSheetIOS, "showActionSheetWithOptions").mockImplementation((options, callback) => callback(options.options.indexOf("Niveau 3 · Squat sauté")));
+    jest.spyOn(Alert, "alert").mockImplementation((_title, _message, buttons) => buttons?.find((button) => button.text === "Niveau 3 · Squat sauté")?.onPress?.());
+    fireEvent.press(screen.getByTestId("levels-cell-pm-2"));
+    if (shown.mock.calls.length > 0) expect(shown.mock.calls.at(-1)?.[0].options).toEqual(["Niveau 1 · Squat assisté", "Niveau 2 · Squat", "Niveau 3 · Squat sauté", "Annuler"]);
+    expect(screen.queryByTestId("levels-input-pm-2")).toBeNull();
+    expect(text("levels-cell-pm-2")).toBe("Niv. 3 ▲");
+    expect(text("levels-cell-pm-3")).toBe("Niv. 3");
+  });
+});

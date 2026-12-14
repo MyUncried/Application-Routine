@@ -23,14 +23,18 @@ const session = structuredSession({
 
 describe("levelApplication", () => {
   it("paramètres éligibles dans l'ordre de la séance, avec la référence", () => {
+    // « Niveau » (C46, 14/12/2026) en tête de chaque exercice issu d'un Mouvement.
     expect(eligibleParameters(session).map((p) => `${p.elementId}:${p.parameterKey}`)).toEqual([
+      "a:MOVEMENT",
       "a:SERIES_COUNT",
       "a:TARGET",
       "a:PAUSE",
       "k:ROUNDS",
+      "b:MOVEMENT",
       "b:SERIES_COUNT",
       "b:TARGET",
       "b:PAUSE",
+      "c:MOVEMENT",
       "c:SERIES_TABLE",
     ]);
     expect(referenceValue(session, { elementId: "a", parameterKey: "SERIES_COUNT" })).toBe(3);
@@ -73,5 +77,30 @@ describe("levelApplication", () => {
 
   it("aucune valeur : la séance de référence est rendue telle quelle", () => {
     expect(applyLevel(session, []).session).toBe(session);
+  });
+});
+
+describe("levelApplication — niveau du mouvement (C46 ; Hermann, 14/12/2026)", () => {
+  const pompes: Activity = { ...exerciseActivity("p", repetitionParameters(10, 3, 60)), name: "Pompes genoux", sourceMovementId: "m-1" };
+  const single = structuredSession({ elements: [{ kind: "EXERCISE", exercise: pompes }], stopPoints: [] });
+  const content = { id: "m-2", name: "Pompes", description: "Corps gainé", categoryId: "cat", bodyZoneIds: ["z"], media: [], phases: [] };
+
+  it("paramètre « Niveau » proposé pour un exercice issu d'un Mouvement, référence = son Mouvement", () => {
+    expect(eligibleParameters(single).map((p) => p.parameterKey)).toContain("MOVEMENT");
+    expect(referenceValue(single, { elementId: "p", parameterKey: "MOVEMENT" })).toBe("m-1");
+  });
+
+  it("au lancement : l'occurrence lit l'autre niveau (nom, description, Mouvement) ; séries et identité gardées ; valeur non résolue écartée", () => {
+    const { session: applied, dropped } = applyLevel(single, [
+      { elementId: "p", parameterKey: "MOVEMENT", value: { kind: "MOVEMENT", movementId: "m-2", content } },
+      { elementId: "p", parameterKey: "SERIES_COUNT", value: 4 },
+    ]);
+    expect(dropped).toEqual([]);
+    const element = applied.structure.elements[0]!;
+    const exercise = element.kind === "EXERCISE" ? element.exercise : null;
+    expect(exercise).toMatchObject({ id: "p", name: "Pompes", instruction: "Corps gainé", sourceMovementId: "m-2" });
+    expect(referenceValue(applied, { elementId: "p", parameterKey: "SERIES_COUNT" })).toBe(4);
+    expect(() => planOf(applied)).not.toThrow();
+    expect(applyLevel(single, [{ elementId: "p", parameterKey: "MOVEMENT", value: "m-2" }]).dropped).toEqual([{ elementId: "p", parameterKey: "MOVEMENT" }]);
   });
 });

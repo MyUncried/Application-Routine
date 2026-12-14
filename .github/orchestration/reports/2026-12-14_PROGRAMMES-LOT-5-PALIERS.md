@@ -312,3 +312,36 @@ Demande de Hermann : « Utiliser le clavier plutôt que les modales pour la modi
 - application en touchant ailleurs.
 
 Le pavé numérique n'a pas de touche « OK ».
+
+## Complément — niveau du mouvement comme paramètre de palier (14/12/2026)
+
+Hermann : « Il manque le niveau comme paramètre de palier à sélectionner ». C'était le choix C46, reporté en 5B.
+
+**Ce qui est livré :**
+- **Domaine** (`levelApplication.ts`) :
+  - nouveau paramètre `MOVEMENT`, proposé pour chaque exercice issu d'un Mouvement ; sa référence est ce Mouvement ;
+  - au lancement, une valeur résolue (`ResolvedMovementLevel` : identifiant et contenu du Mouvement) fait lire à l'occurrence l'autre niveau. Nom, description, catégorie, zones et médias viennent du Mouvement choisi. Les phases sont transférées par rang (`transferParametersByRank`, comme `withOccurrenceMovement`). L'identité, les séries et les autres valeurs ne changent pas ;
+  - une valeur non résolue est écartée et signalée (A-P3).
+- **Service** (`RoutineLevelService`) :
+  - nouvelles dépendances `movement` et `movementFamily`, branchées sur `SqliteMovementRepository` dans `SessionServiceProvider` ;
+  - l'éditeur complète le paramètre avec les niveaux de la famille (rang 1 = le plus facile, ordre de la famille) ;
+  - `launchLevel` joint le contenu du Mouvement à la valeur.
+- **Matrice** :
+  - la ligne « Niveau » n'apparaît que si la famille compte au moins deux niveaux ;
+  - la cellule affiche « Niv. N », avec ▲ ▼ selon le rang ;
+  - toucher la cellule ouvre une feuille d'actions native qui liste « Niveau N · nom ». Le choix est reporté sur les paliers suivants.
+  - Page « Paramètres suivis » : nouvelle option « Niveau du mouvement ».
+- **Données** : la valeur stockée est l'identifiant du Mouvement. Il n'y a pas de migration.
+
+**Classe** : A. La réconciliation § 6 rend ce paramètre éligible ; Hermann a demandé de le livrer. C46 est annotée « livré » dans la spec.
+
+**Tests** :
+- `levelApplication.test.ts` : la liste des paramètres éligibles est mise à jour et 2 tests sont ajoutés.
+- `RoutineLevelsSheet.test.tsx` : 1 test ajouté.
+- `routineLevels.persistence.test.ts` : 1 test ajouté (résolution au lancement, Mouvement introuvable).
+- Programmes, planification, exécution, i18n et base : 1570 réussis, 4 ignorés, 9 en échec. Ces 9 échecs existaient avant le lot : suppression depuis la synthèse ×5, P3-18, mfnPersistence.a12, mfnServices.a13 ×2.
+- `tsc` et lint : aucune erreur.
+
+**À vérifier sur iPhone** (point 68 du cahier) :
+- le lancement d'une séance au niveau choisi : nom, photo et consignes du niveau ;
+- l'historique de l'exécution.

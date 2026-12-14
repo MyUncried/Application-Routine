@@ -1,5 +1,6 @@
 import type { StructuredSession } from "@/domain/sessions/SessionRepository";
-import type { MediaView } from "@/domain/media/MediaAsset";
+import { transferParametersByRank, type MovementPhase } from "@/domain/activities/Movement";
+import type { MediaAsset, MediaView } from "@/domain/media/MediaAsset";
 import type { Activity } from "@/domain/sessions/Session";
 import type { StructureCircuit, StructureElement } from "@/domain/sessions/structure";
 
@@ -21,7 +22,28 @@ import type { StructureCircuit, StructureElement } from "@/domain/sessions/struc
  * [Mouvement : autre niveau de sa famille — éligible (§ 6), non proposé à ce premier jet : il remplace le mouvement lu par
  * l'occurrence (nom, médias, phases) ; à traiter avec la matrice (5C).]
  */
-export type LevelParameterKey = "SERIES_COUNT" | "TARGET" | "SERIES_TABLE" | "LOAD" | "PAUSE" | "ROUNDS" | `FORMAT:${string}`;
+/**
+ * `MOVEMENT` : « Mouvement : autre niveau de sa famille » (réconciliation § 6, choix C46 ; Hermann, 14/12/2026 : « Il manque le niveau
+ * comme paramètre de palier à sélectionner »). Valeur stockée : identifiant du Mouvement choisi dans la famille.
+ */
+export type LevelParameterKey = "SERIES_COUNT" | "TARGET" | "SERIES_TABLE" | "LOAD" | "PAUSE" | "ROUNDS" | "MOVEMENT" | `FORMAT:${string}`;
+
+/** Contenu d'un Mouvement lu par l'occurrence (comme `withOccurrenceMovement`), joint à la valeur au lancement. */
+export type LevelMovementContent = {
+  readonly id: string;
+  readonly name: string;
+  readonly description: string | null;
+  readonly categoryId: string | null;
+  readonly bodyZoneIds: readonly string[];
+  readonly media: readonly { readonly assetId: string; readonly asset: MediaAsset }[];
+  readonly phases: readonly MovementPhase[];
+};
+
+/** Valeur d'un niveau de mouvement prête à appliquer : identifiant et contenu du Mouvement (résolus au lancement). */
+export type ResolvedMovementLevel = { readonly kind: "MOVEMENT"; readonly movementId: string; readonly content: LevelMovementContent };
+
+/** Niveaux de la famille d'un Mouvement (matrice) : identifiant, nom, rang (1 = le plus facile). */
+export type MovementLevelChoice = { readonly id: string; readonly name: string; readonly rank: number };
 
 /** Réglages de format éligibles (§ 6) : durée d'AMRAP, incrément par tour, temps limite, intervalle. */
 export const ELIGIBLE_FORMAT_SETTINGS: readonly string[] = ["durationSeconds", "blockSeconds", "incrementPerRound", "timeCapSeconds", "intervalSeconds", "windowSeconds"];
@@ -39,7 +61,27 @@ export type EligibleParameter = LevelParameterRef & {
   readonly distanceUnit?: string;
   /** Exercice : premier média, pour la photo de la ligne de l'exercice dans la matrice (recette du 14/12/2026). */
   readonly photo?: { readonly uri: string; readonly isVideo: boolean; readonly view: MediaView | null } | null;
+  /** `MOVEMENT` : niveaux de la famille, complétés par le service (absents : paramètre non proposé). */
+  readonly movementLevels?: readonly MovementLevelChoice[];
 };
+
+const isResolvedMovement = (value: unknown): value is ResolvedMovementLevel =>
+  typeof value === "object" && value !== null && (value as { kind?: unknown }).kind === "MOVEMENT" && typeof (value as { content?: unknown }).content === "object";
+
+/** Occurrence lue dans un autre Mouvement : contenu et structure des phases du Mouvement, paramètres transférés par rang. */
+function withActivityMovement(activity: Activity, content: LevelMovementContent): Activity {
+  const executionParameters = transferParametersByRank(activity.executionParameters as never, content.phases) as unknown as Activity["executionParameters"];
+  return {
+    ...activity,
+    name: content.name,
+    instruction: content.description,
+    categoryId: content.categoryId,
+    bodyZoneIds: [...content.bodyZoneIds],
+    media: content.media.map((item, position) => ({ id: `${activity.id}:${item.assetId}`, activityId: activity.id, assetId: item.assetId, position, asset: item.asset })),
+    executionParameters,
+    sourceMovementId: content.id,
+  };
+}
 
 /** Premier média d'un exercice (même règle que `firstMediaPreviewSource` : sans `kind`, le type MIME décide). */
 function firstPhoto(activity: Activity): EligibleParameter["photo"] {
@@ -72,6 +114,7 @@ function activityParameters(activity: Activity): EligibleParameter[] {
     ...(parameters.distance !== undefined ? { distanceUnit: parameters.distance.unit } : {}),
   };
   const result: EligibleParameter[] = [];
+  if (activity.sourceMovementId !== undefined && activity.sourceMovementId !== "") result.push({ ...base, parameterKey: "MOVEMENT", reference: activity.sourceMovementId });
   if (parameters.series.kind === "UNIFORM") {
     result.push({ ...base, parameterKey: "SERIES_COUNT", reference: parameters.series.count });
     result.push({ ...base, parameterKey: "TARGET", reference: parameters.series.target });
@@ -130,7 +173,9 @@ function applyToActivity(activity: Activity, assignments: readonly LevelAssignme
     const series = parameters.series;
     const key = assignment.parameterKey;
     const value = assignment.value;
-    if (key === "SERIES_COUNT" && series.kind === "UNIFORM" && positiveInteger(value)) {
+    if (key === "MOVEMENT" && isResolvedMovement(value)) {
+      next = value.movementId === next.sourceMovementId ? next : withActivityMovement(next, value.content);
+    } else if (key === "SERIES_COUNT" && series.kind === "UNIFORM" && positiveInteger(value)) {
       next = { ...next, executionParameters: { ...parameters, series: { ...series, count: value } } };
     } else if (key === "TARGET" && series.kind === "UNIFORM" && isRecord(value) && typeof value.kind === "string") {
       next = { ...next, executionParameters: { ...parameters, series: { ...series, target: value as typeof series.target } } };

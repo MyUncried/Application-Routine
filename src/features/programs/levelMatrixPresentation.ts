@@ -13,7 +13,7 @@ import { formatDecimal } from "@/shared/i18n/format";
  */
 const t = strings.programs.levels;
 
-type Parameter = Pick<EligibleParameter, "parameterKey" | "mode" | "distanceUnit">;
+type Parameter = Pick<EligibleParameter, "parameterKey" | "mode" | "distanceUnit" | "movementLevels">;
 
 const isNumber = (value: unknown): value is number => typeof value === "number" && Number.isFinite(value);
 const isRecord = (value: unknown): value is Record<string, unknown> => typeof value === "object" && value !== null;
@@ -24,6 +24,8 @@ const isRecord = (value: unknown): value is Record<string, unknown> => typeof va
  */
 export function isMatrixParameter(parameter: EligibleParameter): boolean {
   if (parameter.parameterKey === "SERIES_TABLE") return false;
+  // Niveau du mouvement : seulement dans une famille d'au moins deux niveaux (C46).
+  if (parameter.parameterKey === "MOVEMENT") return (parameter.movementLevels?.length ?? 0) >= 2;
   if (parameter.parameterKey === "TARGET") return isRecord(parameter.reference) && parameter.reference.kind === "NUMBER";
   return true;
 }
@@ -53,8 +55,14 @@ export function parameterName(parameter: Parameter): string {
 
 const SECONDS_SETTINGS = new Set(["durationSeconds", "blockSeconds", "timeCapSeconds", "intervalSeconds", "windowSeconds"]);
 
-/** Valeur numérique comparable d'un paramètre (objectif : sa valeur), `null` si elle n'en a pas. */
+/** Rang du niveau choisi dans la famille du mouvement (1 = le plus facile), `null` s'il n'en fait plus partie. */
+export function movementRank(parameter: Parameter, value: unknown): number | null {
+  return typeof value === "string" ? (parameter.movementLevels?.find((level) => level.id === value)?.rank ?? null) : null;
+}
+
+/** Valeur numérique comparable d'un paramètre (objectif : sa valeur ; niveau : son rang), `null` si elle n'en a pas. */
 export function numericValue(parameter: Parameter, value: unknown): number | null {
+  if (parameter.parameterKey === "MOVEMENT") return movementRank(parameter, value);
   if (parameter.parameterKey === "TARGET") return isRecord(value) && value.kind === "NUMBER" && isNumber(value.value) ? value.value : null;
   return isNumber(value) ? value : null;
 }
@@ -63,6 +71,10 @@ export function numericValue(parameter: Parameter, value: unknown): number | nul
 export function formatLevelValue(parameter: Parameter, value: unknown): string {
   if (value === undefined || value === null) return t.none_value;
   const key = parameter.parameterKey;
+  if (key === "MOVEMENT") {
+    const rank = movementRank(parameter, value);
+    return rank === null ? t.none_value : fillTemplate(t.movementLevel, { rank: String(rank) });
+  }
   if (key === "TARGET") {
     if (isRecord(value) && value.kind === "FAILURE") return t.failure;
     const number = numericValue(parameter, value);
@@ -84,7 +96,7 @@ export type LevelTrend = "UP" | "DOWN" | "CHANGED" | null;
 function harderWhen(parameter: Parameter): "MORE" | "LESS" | null {
   const key = parameter.parameterKey;
   if (key === "PAUSE") return "LESS";
-  if (key === "SERIES_COUNT" || key === "TARGET" || key === "LOAD" || key === "ROUNDS") return "MORE";
+  if (key === "SERIES_COUNT" || key === "TARGET" || key === "LOAD" || key === "ROUNDS" || key === "MOVEMENT") return "MORE";
   if (key === "FORMAT:durationSeconds" || key === "FORMAT:incrementPerRound") return "MORE";
   return null;
 }

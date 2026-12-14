@@ -199,6 +199,7 @@ function SessionServiceInitializer({
     const programRepository = new SqliteProgramRepository(new ExpoDatabase(nativeDatabase));
     const routineRepository = new SqliteRoutineRepository(new ExpoDatabase(nativeDatabase));
     const occurrenceExecutionRepository = new SqliteOccurrenceExecutionRepository(new ExpoDatabase(nativeDatabase));
+    const movementRepository = new SqliteMovementRepository(new ExpoDatabase(nativeDatabase));
     onProgramServiceReady(
       new ProgramService({
         repository: programRepository,
@@ -212,6 +213,9 @@ function SessionServiceInitializer({
           // Référence d'époque (§ 2.4) : valeurs de la séance de référence, lue comme pour le lancement.
           loadSession: (sessionId) => sessionService.getSessionForConsultation(sessionId),
           programName: async (programId) => (await programRepository.get(programId))?.name ?? null,
+          // Niveau du mouvement (C46) : famille de niveaux et contenu du Mouvement choisi, lus comme l'écran Exercice.
+          movement: (movementId) => movementRepository.findById(movementId),
+          movementFamily: (groupId) => movementRepository.listGroup(groupId),
         }),
         // D-578 à D-581 : finalisation de l'Exécution (ressenti, commentaire, douleur après), même connexion.
         feedback: new SqliteExecutionFeedbackRepository(new ExpoDatabase(nativeDatabase)),

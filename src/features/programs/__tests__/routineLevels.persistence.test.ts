@@ -3,6 +3,7 @@ import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
+import type { Movement } from "@/domain/activities/Movement";
 import type { EngineState } from "@/domain/execution/kernel";
 import { EVERY_TIME, type RoutineDraft } from "@/domain/planning/Routine";
 import type { RoutineLevel } from "@/domain/planning/routineLevels";
@@ -59,7 +60,7 @@ const level = (position: number, passValue: number | null, passUnit: RoutineLeve
 let ids = 0;
 const clock = { now: NOW };
 
-function build(db: NodeSqliteDatabase) {
+function build(db: NodeSqliteDatabase, movements: Pick<ConstructorParameters<typeof RoutineLevelService>[0], "movement" | "movementFamily"> = {}) {
   const occurrenceExecutions = new SqliteOccurrenceExecutionRepository(db);
   const routines = new SqliteRoutineRepository(db);
   const programRepository = new SqliteProgramRepository(db);
@@ -76,6 +77,7 @@ function build(db: NodeSqliteDatabase) {
     routine: (id) => routines.get(id),
     calendarVersions: (id) => programRepository.calendarVersions(id),
     occurrenceExecutions: () => occurrenceExecutions.list(),
+    ...movements,
   });
   const programs = new ProgramService({
     repository: programRepository,
@@ -307,5 +309,30 @@ describe("P5B-7 — consolidation concurrente sur deux connexions (course simul�
     ]);
     first.close();
     second.close();
+  });
+});
+
+describe("niveau du mouvement (C46 ; Hermann, 14/12/2026)", () => {
+  it("au lancement, la valeur « Niveau » est jointe au contenu du Mouvement choisi ; Mouvement introuvable : valeur brute (écartée)", async () => {
+    const pompes = { id: "m-2", name: "Pompes", description: "Corps gainé", categoryId: "cat", bodyZoneIds: ["z"], media: [], phases: [], levelGroup: { groupId: "g", sortKey: 2 } } as unknown as Movement;
+    const services = build(database, { movement: async (id) => (id === "m-2" ? pompes : null), movementFamily: async () => [pompes] });
+    const routineId = await attachedRoutine(services);
+    const parameter = { id: "pm", routineId, sessionId: "s-a", elementId: "A", parameterKey: "MOVEMENT", addedOn: "2030-08-10", lastReference: "m-1", position: 1 };
+    await services.levels.saveMatrix(
+      routineId,
+      { levels: [level(1, null, null), level(2, null, null)].map((l) => ({ ...l, routineId })), parameters: [parameter], values: new Map([["L1", new Map([["pm", "m-2"]])], ["L2", new Map([["pm", "m-9"]])]]), nature: "MANUAL" },
+      "2030-08-10T10:00:00.000Z",
+    );
+    const link = { routineId, occurrenceKey: "2030-08-11T08:00", rank: 1 };
+    const launch = await services.levels.launchLevel(link, "s-a", "2030-08-11T09:00:00.000Z");
+    expect(launch?.assignments).toEqual([
+      {
+        elementId: "A",
+        parameterKey: "MOVEMENT",
+        value: { kind: "MOVEMENT", movementId: "m-2", content: { id: "m-2", name: "Pompes", description: "Corps gainé", categoryId: "cat", bodyZoneIds: ["z"], media: [], phases: [] } },
+      },
+    ]);
+    await services.levels.passManually(routineId, "2030-08-11T10:00:00.000Z");
+    expect((await services.levels.launchLevel({ routineId, occurrenceKey: "2030-08-12T08:00", rank: 1 }, "s-a", "2030-08-12T09:00:00.000Z"))?.assignments[0]?.value).toBe("m-9");
   });
 });
