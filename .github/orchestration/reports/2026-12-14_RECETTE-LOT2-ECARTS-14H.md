@@ -129,3 +129,15 @@ Commit « fix(planification, routines): écarts de la recette du 14/12 après-mi
   - ouvrir une routine depuis Routines : la feuille monte avec son contenu ;
   - « Pendant » : colonne des unités ; 31, 52 ou 18 nombres ; passage aux mois ;
   - la mise à jour applique la migration 59 au lancement.
+
+## Complément — cahier de recette remis à jour (14/12/2026, 17 h)
+
+- **Remarque de Hermann** : « Tu ne complètes pas systématiquement le cahier de recette avec les changements fonctionnels il me semble ». Constat : le cahier « Recette Programmes lot 2 » était resté au commit `8baada2e5` (14/12, 0 h 30), alors que 16 commits de la journée ont changé des comportements.
+- **Mise à jour de l'artefact** (version `1797264882-2b3b`, verdicts existants conservés) :
+  - En-tête : commit `a8b3cfdc3` ; base en version 59.
+  - Nouvelles versions (v2), les anciennes passant dans l'historique et le point dans « À retester » :
+    - vue Routines : `r31-carte-dates` (cadre sans année, jauge), `r31-carte-pastille` (bandes de programme), `r31-carte-exercices` (trois lignes, fréquence en toutes lettres), `r31-carte-avancement` (verre, espacements, glissé sans transparence), `r31-tri-noms` (tri dans chaque bande) ;
+    - Planifier : `d697-format` (ordre, ouverture sans page blanche, tiroir Programme), `d697-repetition` (segmenté), `d697-fin` (Pendant / Jusqu'au liés, unités et maxima), `d697-jours`, `d697-rappel` (4 h, 24 h, sans « Autre… »), `d697-preserve` (« Séances par créneau », sans poignées, catalogue en feuille).
+  - Nouveau point n° 52 `r31-carte-depliee` : tiroir, nom non répété, filet des parcours.
+- **Règle retenue** : désormais, chaque livraison qui change un comportement met à jour le cahier dans la même livraison.
+- **Tests** : aucun test applicable (documentation de recette seulement).
