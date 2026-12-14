@@ -275,6 +275,8 @@ export const planning = {
     // Recette du 23/11/2026 (h, g2 — Hermann : « je dois pouvoir attacher / détacher un programme ») : ligne Programme, en
     // modification d'une routine — ouvre la modale « Rattacher un programme » (D-545). [Menu natif — remplacé.]
     programMenuAccessibility: "Programme : {value}. Toucher pour choisir un programme.",
+    // Recette du 14/12/2026 (Hermann, KO « Format ») : tiroir de la ligne Programme, une ligne par programme.
+    programDrawer: "Liste des programmes",
     nameAccessibility: "Nom de la planification",
     namePlaceholder: "Nom de la planification",
     nameRequired: "Nom obligatoire",
@@ -287,6 +289,9 @@ export const planning = {
     unitAccessibility: "Unité : {value}. Toucher pour basculer.",
     // D-519 : « Séance par créneau ». [Figma `12650:27854` : « Séances par créneau ».]
     slotsTitle: "Séance par créneau",
+    // Recette du 14/12/2026 (Hermann, constat j) : « Écran Planifier un parcours : mettre « Séances par créneau » et non pas « Séance
+    // par créneau » » — titre au pluriel pour un parcours (plusieurs séances) ; une séance seule garde le singulier.
+    slotsTitlePlural: "Séances par créneau",
     column: "#{n}",
     columnAccessibility: "Cycle de {n} créneaux",
     pointAccessibility: "{name}, créneau {n}",
@@ -329,6 +334,8 @@ export const planning = {
     everyPrefixFeminine: "Toutes les",
     everyPrefixMasculine: "Tous les",
     unitWheel: "Unité de répétition",
+    // Recette du 14/12/2026 (Hermann, KO « Fin ») : colonne d'unité de la roulette du « pendant ».
+    endUnitWheel: "Unité de la durée",
     untilOption: "Jusqu’au",
     duringOption: "Pendant",
     endUntilValue: "Jusqu’au {date}",
@@ -364,8 +371,8 @@ export const planning = {
     // D-524 (18/11/2026) : « Sans » désactive le rappel.
     none: "Sans",
     other: "Autre",
-    // D-697 (Hermann, 13/12/2026) : roulette Sans, 5 min, 15 min, 30 min, 1 h, 2 h, Autre….
-    otherChoice: "Autre…",
+    // [D-697 (Hermann, 13/12/2026) : choix « Autre… » de la roulette du rappel — retiré par la recette du 14/12/2026 (Hermann,
+    // KO « Rappel ») : « Retirer Autre (et la modale associée) ».]
     wheel: "Délai du rappel",
     minutesValue: "{count} min",
     hoursValue: "{hours} h",

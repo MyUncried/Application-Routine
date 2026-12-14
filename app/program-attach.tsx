@@ -1,10 +1,9 @@
-import { Stack, useRouter } from "expo-router";
+import { useRouter } from "expo-router";
 import { useEffect, useState } from "react";
 
 import { ProgramAttachSheet } from "@/features/programs/ProgramAttachSheet";
 import { useProgramService } from "@/features/programs/ProgramServiceContext";
 import { pendingProgramSheet, releaseProgramSheet } from "@/features/programs/programSheetRelay";
-import { useTitleCappedSheetDetent } from "@/shared/ui/nativeSheet";
 
 /**
  * « Rattacher des routines existantes » (D-549 ; recette du 23/11/2026, p4-rattacher) — feuille native posée sur la modale du
@@ -13,7 +12,6 @@ import { useTitleCappedSheetDetent } from "@/shared/ui/nativeSheet";
 export default function ProgramAttachRoute() {
   const router = useRouter();
   const service = useProgramService();
-  const detent = useTitleCappedSheetDetent(null);
   const [request] = useState(() => pendingProgramSheet("attach"));
   useEffect(() => {
     if (request === null && router.canGoBack()) router.back();
@@ -22,7 +20,7 @@ export default function ProgramAttachRoute() {
   if (request === null) return null;
   return (
     <>
-      <Stack.Screen options={{ sheetAllowedDetents: [detent] }} />
+      {/* Recette du 14/12/2026 (constats e, f) : détent posé par les options de route (`titleCappedSheetOptions`, app/_layout.tsx). */}
       <ProgramAttachSheet
         service={service}
         request={request}

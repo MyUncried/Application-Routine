@@ -278,7 +278,11 @@ export const DATABASE_NAME = "kodjo.db";
  * **Programmes, couleurs des phases (version 57, `migration057`, 13/12/2026)** : colonne `programs.phase_theme` (thème de couleurs des
  * phases, « Doux » par défaut, D-694). 001..056 inchangées.
  */
-export const DATABASE_VERSION = 57;
+/**
+ * **Planification, unité du « pendant » (version 58, `migration058`, 14/12/2026)** : colonne `routines.end_unit` (recette du
+ * 14/12/2026, KO « Fin » : « Pendant doit proposer l’unité jours aussi »). 001..057 inchangées.
+ */
+export const DATABASE_VERSION = 58;
 export const LOCAL_USER_SINGLETON_KEY = 1;
 /** Même patron que `LOCAL_USER_SINGLETON_KEY` — le Profil reste un agrégat singleton unique (`migration007`, plan §3.2). */
 export const LOCAL_PROFILE_SINGLETON_KEY = 1;

@@ -54,11 +54,18 @@ export function PeriodDrawer({
   height,
   separator,
   testID,
+  heightDurationMs,
   children,
 }: {
   readonly open: boolean;
   /** Hauteur du contenu, fixe. */
   readonly height: number;
+  /**
+   * Recette du 14/12/2026 (Hermann, constat k — Fin : « la transition entre la roulette et le calendrier doit se faire en fondu
+   * lentement ») : durée du changement de hauteur d'une zone ouverte dont le contenu change (zone et contenu suivent la même
+   * hauteur). Absent : la hauteur change sans mouvement (comportement d'origine des autres tiroirs).
+   */
+  readonly heightDurationMs?: number;
   /** Séparateur sous la ligne du dessus, affiché tant que la zone est visible. */
   readonly separator: ReactNode;
   readonly testID: string;
@@ -97,7 +104,14 @@ export function PeriodDrawer({
       }),
     );
   }, [open, progress, reduceMotion]);
-  const zoneStyle = useAnimatedStyle(() => ({ height: progress.value * height }));
+  const animatedHeight = heightDurationMs !== undefined;
+  const heightValue = useSharedValue(height);
+  useEffect(() => {
+    if (!animatedHeight) return;
+    heightValue.set(reduceMotion ? height : withTiming(height, { duration: heightDurationMs, easing: EASING }));
+  }, [animatedHeight, height, heightDurationMs, heightValue, reduceMotion]);
+  const zoneStyle = useAnimatedStyle(() => ({ height: progress.value * (animatedHeight ? heightValue.value : height) }));
+  const contentStyle = useAnimatedStyle(() => ({ height: animatedHeight ? heightValue.value : height }));
   return (
     <>
       {visible ? separator : null}
@@ -109,7 +123,11 @@ export function PeriodDrawer({
         testID={testID}
       >
         {/* Contenu calé sur le bas de la zone : il sort de sous la ligne du dessus en descendant avec elle. */}
-        <View style={[styles.content, { height }]}>{children}</View>
+        {animatedHeight ? (
+          <Reanimated.View style={[styles.content, contentStyle]}>{children}</Reanimated.View>
+        ) : (
+          <View style={[styles.content, { height }]}>{children}</View>
+        )}
       </Reanimated.View>
     </>
   );

@@ -97,15 +97,16 @@ describe("format en lignes (D-697, Hermann, 13/12/2026)", () => {
 
   it("valeur de la ligne Fin : « Jusqu'au <date> » ou « Pendant N <unité> »", () => {
     const format = (date: string) => `<${date}>`;
-    expect(endLabel({ endKind: "UNTIL", endDate: "2026-10-12", endCount: 4, unit: "WEEK" }, format)).toBe("Jusqu’au <2026-10-12>");
-    expect(endLabel({ endKind: "FOR", endDate: "2026-10-12", endCount: 4, unit: "WEEK" }, format)).toBe("Pendant 4 semaines");
-    expect(endLabel({ endKind: "FOR", endDate: "2026-10-12", endCount: 1, unit: "DAY" }, format)).toBe("Pendant 1 jour");
+    expect(endLabel({ endKind: "UNTIL", endDate: "2026-10-12", endCount: 4, endUnit: "WEEK" }, format)).toBe("Jusqu’au <2026-10-12>");
+    expect(endLabel({ endKind: "FOR", endDate: "2026-10-12", endCount: 4, endUnit: "WEEK" }, format)).toBe("Pendant 4 semaines");
+    expect(endLabel({ endKind: "FOR", endDate: "2026-10-12", endCount: 1, endUnit: "DAY" }, format)).toBe("Pendant 1 jour");
   });
 
-  it("valeur et libellés du Rappel : Sans, 5 min, 15 min, 30 min, 1 h, 2 h, délais personnalisés", () => {
-    expect([null, 5, 15, 30, 60, 120].map(reminderValueLabel)).toEqual(["Sans", "5 min", "15 min", "30 min", "1 h", "2 h"]);
-    expect([45, 90, 1440].map(reminderValueLabel)).toEqual(["45 min", "1 h 30", "24 h"]);
-    // D-697 : délais proposés de la roulette (« Sans » et « Autre… » en plus).
-    expect(REMINDER_PRESETS).toEqual([5, 15, 30, 60, 120]);
+  it("valeur et libellés du Rappel : Sans, 5 min, 15 min, 30 min, 1 h, 2 h, 4 h, 24 h, délais personnalisés", () => {
+    expect([null, 5, 15, 30, 60, 120, 240, 1440].map(reminderValueLabel)).toEqual(["Sans", "5 min", "15 min", "30 min", "1 h", "2 h", "4 h", "24 h"]);
+    expect([45, 90].map(reminderValueLabel)).toEqual(["45 min", "1 h 30"]);
+    // Recette du 14/12/2026 (KO « Rappel ») : délais proposés de la roulette (« Sans » en plus, plus de « Autre… »).
+    // [D-697 : 5, 15, 30, 60, 120 et « Autre… » — remplacé.]
+    expect(REMINDER_PRESETS).toEqual([5, 15, 30, 60, 120, 240, 1440]);
   });
 });

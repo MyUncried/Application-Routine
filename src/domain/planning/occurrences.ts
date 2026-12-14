@@ -1,6 +1,7 @@
 import {
   addDays,
   endDateForCount,
+  forEndUnit,
   mondayOf,
   occurrenceInstant,
   occurrenceKey,
@@ -109,7 +110,8 @@ function producedDates(routine: Routine): LocalDate[] {
   }
   const monday = dayNumber(mondayOf(routine.startDate));
   const weekdays = [...repetition.weekdays].sort((a, b) => a - b);
-  const weekLimit = repetition.end.kind === "FOR" ? repetition.end.count : Number.POSITIVE_INFINITY;
+  // Recette du 14/12/2026 (KO « Fin ») : « pendant N jours » d'une routine en semaines est borné par sa dernière date seule.
+  const weekLimit = repetition.end.kind === "FOR" && forEndUnit(repetition) === "WEEK" ? repetition.end.count : Number.POSITIVE_INFINITY;
   for (let week = 0; week < weekLimit && monday + week * 7 <= last; week += repetition.every) {
     for (const weekday of weekdays) {
       const day = monday + week * 7 + weekday - 1;
@@ -124,7 +126,7 @@ function lastPossibleDate(routine: Routine): LocalDate {
   const repetition = routine.repetition;
   if (repetition === null) return routine.startDate;
   if (repetition.end.kind === "UNTIL") return repetition.end.date;
-  return endDateForCount(repetition.unit, routine.startDate, repetition.end.count);
+  return endDateForCount(forEndUnit(repetition), routine.startDate, repetition.end.count);
 }
 
 /** Séances que la routine place dans l'occurrence de rang `index` (grille créneaux × rotation, D-519). */

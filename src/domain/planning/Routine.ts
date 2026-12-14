@@ -29,21 +29,30 @@ export const WEEK_MULTIPLIER_MIN = 1;
 export const WEEK_MULTIPLIER_MAX = 12;
 
 /**
- * D-697 (Hermann, 13/12/2026) : « Rappel : […] une roulette Sans, 5 min, 15 min, 30 min, 1 h, 2 h, Autre… » — délais proposés
- * après « Sans » ; « Autre… » : délai personnalisé (roulette heures / minutes, D-524).
+ * Recette du 14/12/2026 (Hermann, KO « Rappel ») : « Ajouter 4h et 24h. Retirer Autre (et la modale associée) » — délais proposés
+ * après « Sans » : 5 min, 15 min, 30 min, 1 h, 2 h, 4 h, 24 h ; plus de délai personnalisé dans la planification. Un délai enregistré
+ * hors de cette liste (ancien « Autre ») reste valide et s'affiche tel quel.
+ * [D-697 (Hermann, 13/12/2026) : « une roulette Sans, 5 min, 15 min, 30 min, 1 h, 2 h, Autre… » — délais 5, 15, 30, 60, 120 et
+ * « Autre… » (roulette heures / minutes, D-524) — remplacé.]
  * [D-524 (18/11/2026) : délais proposés 15 min, 30 min, 1 h (rangée Sans / 15′ / 30′ / 1h / Autre) — remplacé.]
  * [RM-054a : 5 min, 15 min, 30 min, 1 h — « 5 min » retirée par D-524 — remplacé.]
  */
-export const REMINDER_PRESETS = [5, 15, 30, 60, 120] as const;
-/** D-243 : délai maximal du rappel personnalisé, 24 h. */
+export const REMINDER_PRESETS = [5, 15, 30, 60, 120, 240, 1440] as const;
+/** D-243 : délai maximal du rappel, 24 h. */
 export const REMINDER_MAX_MINUTES = 24 * 60;
 
 /**
  * D-331 : borne de fin — `UNTIL` (« jusqu'au », une date incluse) ou `FOR` (« pendant », un nombre d'unités de
  * l'unité de récurrence, comptées depuis la semaine d'ancrage). La conversion entre les deux formes à la bascule
  * reste ouverte (point ouvert 4) : aucune conversion n'est faite.
+ * Recette du 14/12/2026 (Hermann, KO « Fin ») : « Pendant doit proposer l'unité jours aussi » — `unit` : unité du « pendant »
+ * (jours ou semaines), quelle que soit l'unité de la répétition ; absente : l'unité de la répétition (routines antérieures, migration
+ * 058 ; enregistrée seulement quand elle diffère). Unité effective : `forEndUnit`. Semaines : comptées depuis la semaine d'ancrage ;
+ * jours : depuis « Début le » compris (`endDateForCount`). [« pendant » toujours compté dans l'unité de la répétition — remplacé.]
  */
-export type RoutineEnd = { readonly kind: "UNTIL"; readonly date: LocalDate } | { readonly kind: "FOR"; readonly count: number };
+export type RoutineEnd =
+  | { readonly kind: "UNTIL"; readonly date: LocalDate }
+  | { readonly kind: "FOR"; readonly count: number; readonly unit?: "WEEK" | "DAY" };
 
 export type RoutineRepetition =
   | {
@@ -74,6 +83,14 @@ export type RoutineRepetition =
  */
 export function endDateForCount(unit: RoutineRepetition["unit"], startDate: LocalDate, count: number): LocalDate {
   return unit === "DAY" ? addDays(startDate, count - 1) : addDays(mondayOf(startDate), count * 7 - 1);
+}
+
+/**
+ * Recette du 14/12/2026 (KO « Fin ») : unité effective du « pendant » — celle choisie (`end.unit`), sinon celle de la répétition.
+ * Borne « jusqu'au » : l'unité de la répétition (sans effet).
+ */
+export function forEndUnit(repetition: Pick<RoutineRepetition, "unit" | "end">): RoutineRepetition["unit"] {
+  return repetition.end.kind === "FOR" ? (repetition.end.unit ?? repetition.unit) : repetition.unit;
 }
 
 /**
@@ -301,7 +318,11 @@ export function validateRoutineDraft(draft: RoutineDraft): readonly RoutineValid
     if (repetition.end.kind === "UNTIL") {
       if (!isLocalDate(repetition.end.date)) issues.push("INVALID_END");
       else if (isLocalDate(draft.startDate) && repetition.end.date < draft.startDate) issues.push("END_BEFORE_START");
-    } else if (!Number.isInteger(repetition.end.count) || repetition.end.count < 1) {
+    } else if (
+      !Number.isInteger(repetition.end.count) ||
+      repetition.end.count < 1 ||
+      (repetition.end.unit !== undefined && repetition.end.unit !== "WEEK" && repetition.end.unit !== "DAY")
+    ) {
       issues.push("INVALID_END");
     }
   }

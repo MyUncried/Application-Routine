@@ -1,7 +1,7 @@
 import { normalizeSearchText } from "@/domain/activities/movementSuggestion";
 import { groupOccurrenceExecutions, occurrenceExecutionKey, occurrenceExecutionStatus, type OccurrenceExecution } from "@/domain/planning/occurrenceExecutions";
 import { isRoutineActiveAt, periodOccurrences, routineOccurrences, type IsOccurrenceStarted } from "@/domain/planning/occurrences";
-import { endDateForCount, generatedRoutineName, routineDisplayName, occurrenceInstant, parseLocalDate, type LocalDate, type Routine } from "@/domain/planning/Routine";
+import { endDateForCount, forEndUnit, generatedRoutineName, routineDisplayName, occurrenceInstant, parseLocalDate, type LocalDate, type Routine } from "@/domain/planning/Routine";
 import type { Program } from "@/domain/programs/Program";
 import { phaseColor } from "@/domain/programs/phaseThemes";
 import { fillTemplate } from "@/features/activities/movementChoicePresentation";
@@ -27,7 +27,7 @@ export function routineLastDate(routine: Routine): LocalDate {
   const repetition = routine.repetition;
   if (repetition === null) return routine.startDate;
   if (repetition.end.kind === "UNTIL") return repetition.end.date;
-  return endDateForCount(repetition.unit, routine.startDate, repetition.end.count);
+  return endDateForCount(forEndUnit(repetition), routine.startDate, repetition.end.count);
 }
 
 /**
@@ -271,7 +271,7 @@ export function journalRecurrenceLine(routine: Routine, today: LocalDate): strin
   const end =
     repetition.end.kind === "UNTIL"
       ? `${t.journal.until} ${shortDate(repetition.end.date, today)}`
-      : duringLabel(repetition.unit, repetition.end.count);
+      : duringLabel(forEndUnit(repetition), repetition.end.count);
   return `${formatRecurrence(routine)} · ${end}`;
 }
 
@@ -284,6 +284,15 @@ export function routineTitle(routine: Routine, sessions: readonly SessionCatalog
   const byId = new Map(sessions.map((session) => [session.id, session.name]));
   const name = routineDisplayName(routine, (sessionId) => byId.get(sessionId));
   return name.trim() !== "" ? name : generatedRoutineName(sessions.map((session) => session.name));
+}
+
+/**
+ * Recette du 14/12/2026 (Hermann, Routines : « le nom de la routine ne doit pas être rappelé lorsqu'il est identique à celui
+ * affiché sur la carte ») : nom d'une séance de la zone dépliée identique au nom de la carte (`routineTitle`) — espaces de bord
+ * ignorés, casse et accents comptés (« identique »).
+ */
+export function isSameJournalName(sessionName: string, cardName: string): boolean {
+  return sessionName.trim() === cardName.trim();
 }
 
 /** Recherche : nom de la routine, ou nom d'une de ses séances ou de leurs exercices (même règle que le Catalogue). */

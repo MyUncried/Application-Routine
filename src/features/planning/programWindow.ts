@@ -41,7 +41,7 @@ export function withinWindow(form: FormDraft, window: ProgramWindow, today: Loca
   else if (next.startDate > window.end) next = withStartDate(next, window.end);
   if (next.endKind === "UNTIL" && next.endDate > window.end) next = withEndDate(next, window.end);
   if (next.endKind === "FOR") {
-    const max = maxEndCount(next.unit, next.startDate, window.end);
+    const max = maxEndCount(next.endUnit, next.startDate, window.end);
     if (next.endCount > max) next = withEndCount(next, max);
   }
   return next;

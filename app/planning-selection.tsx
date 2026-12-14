@@ -1,10 +1,9 @@
-import { Stack, useRouter } from "expo-router";
+import { useRouter } from "expo-router";
 import { useEffect, useMemo, useState } from "react";
 
 import { pendingPlanningSheet, releasePlanningSheet } from "@/features/planning/planningSheetRelay";
 import { PlanningSelection } from "@/features/planning/PlanningSelection";
 import { useSessionCatalogue } from "@/features/sessions/useSessionCatalogue";
-import { useTitleCappedSheetDetent } from "@/shared/ui/nativeSheet";
 
 /**
  * « Catalogue des séances » ouvert par « Changer » (CE-UI-04) — feuille native iOS posée sur « Planifier » (recette du
@@ -12,28 +11,30 @@ import { useTitleCappedSheetDetent } from "@/shared/ui/nativeSheet";
  */
 export default function PlanningSelectionRoute() {
   const router = useRouter();
-  const detent = useTitleCappedSheetDetent(null);
   const [request] = useState(() => pendingPlanningSheet("selection"));
   const { state: catalogue, reload } = useSessionCatalogue();
   useEffect(() => {
     if (request === null && router.canGoBack()) router.back();
     return () => releasePlanningSheet();
   }, [request, router]);
+  // Recette du 14/12/2026 (constat f) : séances transmises par le formulaire — affichées dès la première image, sans lecture pendant
+  // l'ouverture de la feuille (la liste ne se construit plus sous les yeux). Sans elles : lecture du catalogue, comme avant.
+  const preloaded = request?.sessions;
   useEffect(() => {
-    reload();
-  }, [reload]);
+    if (preloaded === undefined) reload();
+  }, [reload, preloaded]);
   const sessions = useMemo(
-    () => (catalogue.status === "ready" ? catalogue.sessions.filter((projection) => projection.status === "ACTIVE") : []),
-    [catalogue],
+    () => preloaded ?? (catalogue.status === "ready" ? catalogue.sessions.filter((projection) => projection.status === "ACTIVE") : []),
+    [catalogue, preloaded],
   );
   if (request === null) return null;
   return (
     <>
-      <Stack.Screen options={{ sheetAllowedDetents: [detent] }} />
+      {/* Recette du 14/12/2026 (constats e, f) : détent posé par les options de route (`titleCappedSheetOptions`, app/_layout.tsx). */}
       <PlanningSelection
         sessions={sessions}
-        loading={catalogue.status === "loading"}
-        failed={catalogue.status === "error"}
+        loading={preloaded === undefined && catalogue.status === "loading"}
+        failed={preloaded === undefined && catalogue.status === "error"}
         initial={request.initial}
         onCancel={() => router.back()}
         onValidate={(selected) => {

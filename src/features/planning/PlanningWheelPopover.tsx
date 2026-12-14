@@ -1,5 +1,17 @@
 import { Host, HStack, Picker as SwiftUIPicker, Text as SwiftUIText } from "@expo/ui/swift-ui";
-import { accessibilityLabel as accessibilityLabelModifier, clipped, foregroundStyle, frame, pickerStyle, tag } from "@expo/ui/swift-ui/modifiers";
+import {
+  accessibilityHidden,
+  accessibilityLabel as accessibilityLabelModifier,
+  animation,
+  Animation,
+  clipped,
+  disabled,
+  foregroundStyle,
+  frame,
+  opacity,
+  pickerStyle,
+  tag,
+} from "@expo/ui/swift-ui/modifiers";
 import { useRef, useState, type ReactNode } from "react";
 import { Modal, Platform, Pressable, ScrollView, StyleSheet, useWindowDimensions, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
@@ -40,6 +52,11 @@ export type WheelColumn = {
   readonly width?: number;
   readonly accessibilityLabel: string;
   readonly testID: string;
+  /**
+   * Recette du 14/12/2026 (Hermann, constat b — Répétition : « lorsqu'on passe de Aucune à Toutes les, les transitions doivent se
+   * faire en fondu ») : colonne gardée à sa place mais effacée en fondu (opacité animée par SwiftUI) et inactive. Absent : visible.
+   */
+  readonly hidden?: boolean;
 };
 
 /** Rectangle du champ déclencheur, dans la fenêtre (`measureInWindow`). */
@@ -198,9 +215,12 @@ export function PlanningWheel({
   columns,
   android,
   height,
+  fadeMs = 0,
 }: {
   readonly columns: readonly WheelColumn[];
   readonly android: ReactNode;
+  /** Durée du fondu des colonnes `hidden` (règle des mouvements, `MOTION_FADE_MS`) ; 0 : immédiat (« Réduire les animations »). */
+  readonly fadeMs?: number;
   /**
    * Hauteur visible des roues, coupée au-dessus et au-dessous de la ligne choisie ; défaut : hauteur native. Recette du 12/12/2026
    * (Hermann : « Réduire l'espace avant et après la roulette du nombre de jours / semaines »).
@@ -211,7 +231,16 @@ export function PlanningWheel({
         <Host matchContents colorScheme="light">
           <HStack spacing={0} alignment="center">
             {columns.map((column) => (
-              <HStack key={column.testID} spacing={0} alignment="center">
+              <HStack
+                key={column.testID}
+                spacing={0}
+                alignment="center"
+                modifiers={
+                  column.hidden === undefined
+                    ? []
+                    : [opacity(column.hidden ? 0 : 1), disabled(column.hidden), accessibilityHidden(column.hidden), animation(Animation.easeInOut({ duration: fadeMs / 1000 }), column.hidden)]
+                }
+              >
                 {column.prefix === undefined ? null : (
                   <SwiftUIText modifiers={[foregroundStyle(colors.textPrimary)]} testID={`${column.testID}-prefix`}>
                     {column.prefix}

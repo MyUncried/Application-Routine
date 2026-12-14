@@ -1,4 +1,4 @@
-import { parseLocalDate, type LocalDate, type LocalTime, type RoutineDraft, type Weekday } from "@/domain/planning/Routine";
+import { forEndUnit, parseLocalDate, type LocalDate, type LocalTime, type RoutineDraft, type Weekday } from "@/domain/planning/Routine";
 import { fillTemplate } from "@/features/activities/movementChoicePresentation";
 import { strings } from "@/shared/i18n";
 import { clockTime } from "@/shared/i18n/format";
@@ -77,7 +77,7 @@ export function formatPlanningSynthesis(draft: SynthesisInput, duration: string,
     }
     segments.push(`${t.summary.at} ${time}`);
     if (repetition.end.kind === "UNTIL") segments.push(fillTemplate(t.summary.until, { date: formatLongDate(repetition.end.date) }));
-    else segments.push(duringLabel(repetition.unit, repetition.end.count));
+    else segments.push(duringLabel(forEndUnit(repetition), repetition.end.count));
     parts.push(segments.join(", "));
   }
   return duration === "" ? parts.join("") : `${duration} ${parts.join("")}`;

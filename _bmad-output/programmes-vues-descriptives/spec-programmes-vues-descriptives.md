@@ -709,3 +709,26 @@ Recette du 14/12/2026 (Hermann, capture iPhone), recopiée : « Pourquoi ne resp
 | Vue Routines groupée, carte révisée, fréquence en toutes lettres | B | D-695 (révision du 14/12/2026) | Branche de documentation, selon Hermann. Aucun patch préparé. |
 | Pas d'année, tailles fixes, jauge plus haute | B | Recette du 14/12/2026 ci-dessus | La règle « année si différente » du registre D-695 (branche de documentation) contredit « Pas d'année » ; non corrigée ici (source normative sur la branche de documentation). |
 | Hauteur 6 de la jauge, fréquences non listées | C | — | Interprétations ci-dessus. |
+
+## Recette du 14/12/2026 — corrections D-697 et carte de routine dépliée
+
+Source : cahier « Recette Programmes lot 2 » (KO `d697-fin`, `d697-format`, `d697-rappel` ; constats a à l ; vidéo du constat e lue image par image).
+
+| Point | Correction | Classe |
+|---|---|---|
+| KO Fin | Pendant : nombre + unité jours ou semaines, indépendante de la répétition. Modèle : unité optionnelle de la borne « pendant » (`forEndUnit`), colonne `routines.end_unit` (migration 058, `DATABASE_VERSION` 58) ; sans valeur, unité de la répétition (routines existantes inchangées). | B |
+| KO Format | Ouverture d'une routine : formulaire affiché une fois le programme et le catalogue chargés, « Nom obligatoire » seulement après une saisie. Ligne Programme : tiroir avec une ligne par programme (« Aucun » en tête) ; x18 et programme imposé conservés. | B (liste), A (affichage sans clignotement) |
+| KO Rappel | Sans, 5, 15, 30 min, 1 h, 2 h, 4 h, 24 h ; « Autre… » et la roulette heures / minutes retirés de cet écran ; une valeur ancienne hors liste reste affichée et insérée à sa place dans la roulette. | B |
+| a | Jours avant Fin. | B |
+| b, c, k | Fondus (Aucune ↔ Tous les ; Pendant ↔ Jusqu'au, 600 ms, `MOTION_FADE_MS`) et tiroir de la ligne Jours ; instantané avec « Réduire les animations ». | B |
+| d | Aucun jour coché à l'apparition de la ligne Jours ; validation grisée (NO_WEEKDAY). | B |
+| e, f | Feuilles « Catalogue des séances » / choix du programme : détent fixé dans les options de route avant la présentation (`titleCappedSheetOptions`) et séances déjà chargées transmises à la feuille. Cause **plausible, non prouvée** : aucune animation de mise en page trouvée dans ces feuilles ; la feuille changeait de taille pendant sa présentation. À confirmer sur iPhone. | D |
+| g | Plus de symbole de déplacement ; réordonnancement par appui long conservé, actions VoiceOver sur le nom. | B |
+| h | Route `planning` en plein écran (même modale pour séance et parcours ; la présentation ne peut pas changer une fois ouverte, donc séance comprise). | B (interprétation : séance aussi en plein écran) |
+| i | Valeurs des lignes alignées à droite. | A |
+| j | « Séances par créneau » dès deux séances, « Séance par créneau » pour une. | B |
+| l | Carte de routine dépliée : tiroir (`DrawerReveal`), bandes colorées et fond de la carte sur toute la zone dépliée, nom de séance masqué s'il est identique au titre de la carte (`isSameJournalName`), chevron animé avec le tiroir. Remplace la règle r21-j-deploye « nom de séance toujours affiché ». | B |
+
+Documents : registre D-697 mis à jour par le patch `patch-D697-recette-1412.patch` (contrôlé par `git apply --check` sur un index temporaire à `cff35c7b4` de `docs/programmes-paliers-reconciliation-20261210`) — **préparé, non appliqué**. La règle r21-j-deploye et D-695 (carte dépliée) restent à annoter dans la documentation de la branche normative.
+
+À CLARIFIER : couleur du fond de la zone dépliée (bande de la carte `rgba(227,236,255,0.18)` / `rgba(240,240,245,0.18)` retenue ; alternative plus marquée `#E3ECFF` / `#F0F0F5`) ; plein écran aussi pour « Planifier une séance » (conséquence technique de h).

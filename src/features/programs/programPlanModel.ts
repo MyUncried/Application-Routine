@@ -1,5 +1,5 @@
 import { dayNumber } from "@/domain/planning/dayNumber";
-import { addDays, daysBetween, endDateForCount, mondayOf, parseLocalDate, type LocalDate, type Routine } from "@/domain/planning/Routine";
+import { addDays, daysBetween, endDateForCount, forEndUnit, mondayOf, parseLocalDate, type LocalDate, type Routine } from "@/domain/planning/Routine";
 import type { AgendaExecution } from "@/domain/planning/occurrenceExecutions";
 import type { Occurrence } from "@/domain/planning/occurrences";
 import type { ProgramPlanView } from "@/domain/programs/ProgramRepository";
@@ -124,7 +124,7 @@ function routineEnd(routine: Routine): LocalDate | null {
   const repetition = routine.repetition;
   if (repetition === null) return routine.startDate;
   if (repetition.end.kind === "UNTIL") return repetition.end.date;
-  return endDateForCount(repetition.unit, routine.startDate, repetition.end.count);
+  return endDateForCount(forEndUnit(repetition), routine.startDate, repetition.end.count);
 }
 
 /** Version en vigueur pour chaque jour (T1) : la dernière dont la date d'effet précède ou égale le jour. */

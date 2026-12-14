@@ -350,8 +350,43 @@ describe("Journal des routines (D-535)", () => {
     // r20-j-navigation, r20-j-deploye : « Retirer le crayon » ; plus de ligne « occurrences à venir » au déployé.
     expect(screen.queryByTestId(`journal-card-${routine.id}-edit`)).toBeNull();
     expect(screen.queryByTestId(`journal-item-${routine.id}-info`)).toBeNull();
+    // Recette du 14/12/2026 (Routines, tiroir) : zone dépliée dans le tiroir, collée à la carte, accessible tant qu'elle est ouverte.
+    const drawer = screen.getByTestId(`journal-item-${routine.id}-drawer`);
+    expect(drawer).toContainElement(screen.getByTestId(`journal-item-${routine.id}-expanded`));
+    expect(screen.getByTestId(`journal-item-${routine.id}-drawer-host`)).toContainElement(drawer);
+    expect(screen.getByTestId(`journal-item-${routine.id}-drawer-host`).props.accessibilityElementsHidden).toBe(false);
     fireEvent.press(screen.getByTestId(`journal-card-${routine.id}-toggle`));
-    expect(screen.queryByTestId(`journal-item-${routine.id}-expanded`)).toBeNull();
+    // Repli : le tiroir se ferme (contenu gardé sous la carte pendant le mouvement), retiré de l'accessibilité, puis démonté.
+    expect(screen.getByTestId(`journal-card-${routine.id}-chevron`)).toBeTruthy();
+    const host = screen.getByTestId(`journal-item-${routine.id}-drawer-host`, { includeHiddenElements: true });
+    expect(host.props.accessibilityElementsHidden).toBe(true);
+    expect(host.props.importantForAccessibility).toBe("no-hide-descendants");
+    expect(screen.queryByTestId(`journal-item-${routine.id}-session-0`)).toBeNull();
+    await act(async () => {
+      await new Promise((resolve) => setTimeout(resolve, 1200));
+    });
+    expect(screen.queryByTestId(`journal-item-${routine.id}-expanded`, { includeHiddenElements: true })).toBeNull();
+  });
+
+  // Recette du 14/12/2026 (Hermann, Routines : « le nom de la routine ne doit pas être rappelé lorsqu'il est identique à celui
+  // affiché sur la carte »).
+  it("zone dépliée : nom de la séance omis quand il est celui de la carte, conservé quand il diffère (parcours, nom personnalisé)", async () => {
+    const a = await sessions.createStructured(input("Alpha"));
+    const b = await sessions.createStructured(input("Bravo"));
+    const single = await plan({ name: "Alpha", nameGenerated: true, entries: [entry(a.id, "e-single")] });
+    const custom = await plan({ name: "Genou", entries: [entry(a.id, "e-custom")] });
+    const parcours = await plan({ name: "Alpha + Bravo", nameGenerated: true, entries: [entry(a.id, "e-p1"), entry(b.id, "e-p2")] });
+    await renderJournal();
+    for (const routine of [single, custom, parcours]) fireEvent.press(screen.getByTestId(`journal-card-${routine.id}-toggle`));
+    // Une séance, nom généré = nom de la séance : non rappelé ; sa composition reste affichée.
+    expect(text(`journal-card-${single.id}-name`)).toBe("Alpha");
+    expect(screen.queryByTestId(`journal-item-${single.id}-session-0-name`)).toBeNull();
+    expect(screen.getByTestId(`journal-item-${single.id}-composition-0`)).toBeTruthy();
+    // Nom personnalisé différent : rappelé.
+    expect(text(`journal-item-${custom.id}-session-0-name`)).toBe("Alpha");
+    // Parcours : chaque séance nommée.
+    expect(text(`journal-item-${parcours.id}-session-0-name`)).toBe("Alpha");
+    expect(text(`journal-item-${parcours.id}-session-1-name`)).toBe("Bravo");
   });
 
   it("recette du 26/11/2026 (après-midi) : règle unique du glisser-pour-options — geste court, lancer, diagonale, sans rebond", async () => {

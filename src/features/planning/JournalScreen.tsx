@@ -18,14 +18,16 @@ import {
   journalGroupColor,
   journalRepetitionLabel,
   isJournalRoutineVisible,
+  isSameJournalName,
   matchesJournalQuery,
   routineProgress,
   routineTitle,
   sortJournal,
 } from "@/features/planning/journal";
-import { JOURNAL_ROW_HEIGHT, JournalRoutineCard } from "@/features/planning/JournalRoutineCard";
+import { JOURNAL_ROW_HEIGHT, JournalRoutineCard, JournalRoutineExpansion } from "@/features/planning/JournalRoutineCard";
 import { SwipeActionsRow, type SwipeAction } from "@/features/activities/SwipeActionsRow";
 import { DecisionDialog } from "@/features/sessions/DecisionDialog";
+import { DrawerReveal } from "@/features/sessions/DrawerReveal";
 import { formatPeriod } from "@/features/programs/programPresentation";
 import { useOptionalProgramService } from "@/features/programs/ProgramServiceContext";
 import type { RoutineDeletionPlan } from "@/features/planning/PlanningService";
@@ -43,7 +45,7 @@ import { SwipeScrollLockContext } from "@/shared/ui/swipeScrollLock";
 import { TabbedScreen } from "@/shared/ui/TabbedScreen";
 import { colors, layout, minTouchTarget, spacing, type } from "@/shared/ui/tokens";
 import { TransientNotification } from "@/shared/ui/TransientNotification";
-import { FadeText, FadeView } from "@/shared/ui/Fade";
+import { FadeText } from "@/shared/ui/Fade";
 import { traceLatency } from "@/shared/utils/latencyTrace";
 
 /**
@@ -69,6 +71,8 @@ import { traceLatency } from "@/shared/utils/latencyTrace";
  *   l'une de ses séances l'est. [À CLARIFIER (D-535) : écran de filtre du Journal non dessiné ; « spécialité » et
  *   « programme » absents du modèle.]
  * - Toucher la carte la déploie (filet, puis composition des séances, comme l'Agenda) ; le crayon ouvre la routine.
+ *   Recette du 14/12/2026 (Hermann, Routines) : déploiement et repli en tiroir, zone dépliée aux repères et au fond de la carte,
+ *   nom de séance identique à celui de la carte non rappelé.
  */
 export function JournalScreen({ onChangeView }: { readonly onChangeView: (view: CalendarView) => void }) {
   const t = strings.planning.journal;
@@ -426,8 +430,17 @@ export function JournalScreen({ onChangeView }: { readonly onChangeView: (view: 
                   testID={`journal-card-${routine.id}`}
                 />
               </SwipeActionsRow>
-              {isExpanded ? (
-                // Déployé (DSF Journal § 4) : récapitulation des jours planifiés (recette du 19/11/2026 au soir, constat A),
+              {/* Recette du 14/12/2026 (Hermann, Routines : « lorsque je replie une carte, le contenu de la routine disparaît après que
+                  la routine de dessous ne soit remontée à sa place, il y a un chevauchement » ; « l'apparition et la disparition des
+                  éléments de la routine doivent se faire en tiroir ») : zone dépliée dans un tiroir (`DrawerReveal`, mouvement des
+                  tiroirs de la composition et des programmes) — à l'ouverture la zone s'étend de haut en bas et son contenu sort de
+                  sous la carte ; à la fermeture elle se raccourcit de bas en haut, le contenu disparaît sous la carte pendant que les
+                  cartes du dessous remontent avec son bord bas, sans chevauchement. « Réduire les animations » : immédiat. En cours
+                  de fermeture : retirée de l'accessibilité (le tiroir garde son dernier contenu pendant le mouvement : masquage porté
+                  par l'enveloppe). [Zone en fondu (`FadeView`), montée et démontée d'un coup — remplacé.] */}
+              <View accessibilityElementsHidden={!isExpanded} importantForAccessibility={isExpanded ? "auto" : "no-hide-descendants"} testID={`journal-item-${routine.id}-drawer-host`}>
+              <DrawerReveal open={isExpanded} testID={`journal-item-${routine.id}-drawer`}>
+                {/* Déployé (DSF Journal § 4) : récapitulation des jours planifiés (recette du 19/11/2026 au soir, constat A),
                 // puis composition. Recette du 20/11/2026 (r20-j-deploye — Hermann) : « conserver chaque lundi... retirer le
                 // symbole, retirer la phrase sur le nombre de créneaux » ; « Retirer la première ligne de séparation » ;
                 // « réduire un peu l'espace vertical entre le nom de la séance et la dernière ligne de la séance précédente
@@ -441,13 +454,23 @@ export function JournalScreen({ onChangeView }: { readonly onChangeView: (view: 
                 // Recette du 21/11/2026 (a31-journal — Hermann : « supprimer la première ligne avec les jours de la semaine
                 // affichés (informations visible en regardant la planification) ») : plus de récurrence en tête. [« Chaque
                 // lundi… » en tête du déployé (r20-j-deploye) — remplacé.]
-                <FadeView style={styles.expanded} testID={`journal-item-${routine.id}-expanded`}>
+                // Recette du 14/12/2026 (Hermann, Routines : « les bandes verticales colorées à gauche et à droite doivent
+                // apparaître aussi pour couvrir la hauteur du texte déplié » ; « le fond de la zone de texte dépliée doit aussi
+                // être coloré de la couleur de la carte ») : `JournalRoutineExpansion`, collée à la carte. */}
+                <JournalRoutineExpansion planned={isActive(routine)} testID={`journal-item-${routine.id}-expanded`}>
                   <View style={styles.expandedSessions}>
                     {sessions.map((session, rank) => (
                       <View key={`${session.id}-${rank}`} testID={`journal-item-${routine.id}-session-${rank}`}>
-                        <Text style={styles.expandedSession} testID={`journal-item-${routine.id}-session-${rank}-name`}>
-                          {session.name}
-                        </Text>
+                        {/* Recette du 14/12/2026 (Hermann, Routines : « le nom de la routine ne doit pas être rappelé lorsqu'il est
+                            identique à celui affiché sur la carte ») : nom de la séance omis quand il est celui de la carte (routine
+                            d'une séance au nom de la routine) ; conservé quand il diffère (séances d'un parcours, nom personnalisé).
+                            [r21-j-deploye : « mettre le nom de la / des séance/s dans tous les cas dans la zone déployée » —
+                            remplacé pour le nom identique à celui de la carte.] */}
+                        {isSameJournalName(session.name, name) ? null : (
+                          <Text style={styles.expandedSession} testID={`journal-item-${routine.id}-session-${rank}-name`}>
+                            {session.name}
+                          </Text>
+                        )}
                         <SessionCompositionTree
                           tree={session.tree}
                           divider={rank > 0}
@@ -456,8 +479,9 @@ export function JournalScreen({ onChangeView }: { readonly onChangeView: (view: 
                       </View>
                     ))}
                   </View>
-                </FadeView>
-              ) : null}
+                </JournalRoutineExpansion>
+              </DrawerReveal>
+              </View>
             </View>
           );
         })}
@@ -539,7 +563,7 @@ const styles = StyleSheet.create({
   groupDot: { width: 10, height: 10, borderRadius: 5 },
   groupName: { fontFamily: "Inter_600SemiBold", fontWeight: "600", fontSize: 15, color: colors.textPrimary, flexShrink: 1 },
   groupDates: { ...type.supporting, lineHeight: undefined, color: colors.textSecondary, flexShrink: 0 },
-  expanded: { marginHorizontal: layout.screenGutter, marginTop: spacing[8], gap: spacing[8] },
+  // [Zone dépliée aux marges de l'écran, 8 sous la carte (`expanded`) — remplacé le 14/12/2026 par `JournalRoutineExpansion`.]
   // Séances d'un parcours rapprochées (r20-j-deploye, 20/11/2026).
   expandedSessions: { gap: spacing[4] },
   expandedSession: { fontFamily: "Inter_600SemiBold", fontWeight: "600", fontSize: 14, color: colors.textPrimary },

@@ -20,6 +20,7 @@ import {
   routineLastDate,
   routineProgress,
   sortJournal,
+  isSameJournalName,
 } from "@/features/planning/journal";
 import { EMPTY_SESSION_FILTERS } from "@/features/sessions/sessionCatalogueFilters";
 import type { SessionCatalogueProjection } from "@/features/sessions/sessionCatalogueProjection";
@@ -60,6 +61,8 @@ describe("Journal — compteurs Actives / Terminées", () => {
     expect(routineLastDate(routine({ repetition: { unit: "WEEK", every: 1, weekdays: [1], end: { kind: "FOR", count: 2 } } }))).toBe("2026-11-15");
     // « pendant N jours » : N jours depuis « Début le » compris.
     expect(routineLastDate(routine({ repetition: { unit: "DAY", every: 1, weekdays: [], end: { kind: "FOR", count: 10 } } }))).toBe(addDaysTo(routine({}).startDate, 9));
+    // Recette du 14/12/2026 (Hermann, Fin : « Pendant doit proposer l'unité jours aussi ») : unité propre à la borne « pendant ».
+    expect(routineLastDate(routine({ repetition: { unit: "WEEK", every: 1, weekdays: [1], end: { kind: "FOR", count: 10, unit: "DAY" } } }))).toBe(addDaysTo(routine({}).startDate, 9));
     const list = [routine({}), routine({ id: "old", repetition: null, startDate: "2026-11-01" })];
     expect(journalCounts(list, (item) => isRoutineActive(item, now))).toEqual({ active: 1, finished: 1 });
   });
@@ -185,6 +188,7 @@ describe("Journal — tri et carte", () => {
     expect(journalRecurrenceLine(routine({ repetition: { unit: "DAY", every: 1, weekdays: [], end: { kind: "UNTIL", date: "2026-11-30" } } }), TODAY)).toBe("Tous les jours · jusqu’au 30 nov.");
     expect(journalRecurrenceLine(routine({ repetition: null, startDate: "2026-11-18" }), TODAY)).toBe("Une seule fois · le 18 nov.");
     expect(journalRecurrenceLine(routine({ repetition: { unit: "WEEK", every: 1, weekdays: [2], end: { kind: "FOR", count: 6 } } }), TODAY)).toBe("Chaque mardi · pendant 6 semaines");
+    expect(journalRecurrenceLine(routine({ repetition: { unit: "WEEK", every: 1, weekdays: [2], end: { kind: "FOR", count: 20, unit: "DAY" } } }), TODAY)).toBe("Chaque mardi · pendant 20 jours");
     expect(journalRecurrenceLine(routine({ repetition: { unit: "DAY", every: 1, weekdays: [], end: { kind: "FOR", count: 10 } } }), TODAY)).toBe("Tous les jours · pendant 10 jours");
     expect(journalRecurrenceLine(routine({ repetition: null, startDate: "2027-01-05" }), TODAY)).toBe("Une seule fois · le 5 janv. 2027");
   });
@@ -261,5 +265,17 @@ describe("D-695 — barre d'avancement : créneaux complétés / créneaux plani
     expect(routineProgress(parcours, half).completed).toBe(0);
     const both = [...half, execution("2026-11-02", "COMPLETED", { rank: 2, sessionId: "t" })];
     expect(routineProgress(parcours, both).completed).toBe(1);
+  });
+});
+
+// Recette du 14/12/2026 (Hermann, Routines : « le nom de la routine ne doit pas être rappelé lorsqu'il est identique à celui affiché
+// sur la carte »).
+describe("isSameJournalName", () => {
+  it("identique au nom de la carte (espaces de bord ignorés) ; différent sinon, casse comprise", () => {
+    expect(isSameJournalName("Alpha", "Alpha")).toBe(true);
+    expect(isSameJournalName(" Alpha ", "Alpha")).toBe(true);
+    expect(isSameJournalName("Alpha", "Genou")).toBe(false);
+    expect(isSameJournalName("Alpha", "Alpha + Bravo")).toBe(false);
+    expect(isSameJournalName("alpha", "Alpha")).toBe(false);
   });
 });

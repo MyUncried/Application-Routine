@@ -1,12 +1,16 @@
 import { Image } from "expo-image";
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 import { Pressable, StyleSheet, Text, View, type LayoutChangeEvent, type StyleProp, type ViewStyle } from "react-native";
+import Reanimated, { Easing, useAnimatedStyle, withTiming } from "react-native-reanimated";
 
 import { ParcoursBadge } from "@/features/planning/ParcoursBadge";
+import { CIRCUIT_REVEAL_BEZIER } from "@/features/sessions/CircuitHeader";
 import { fitCategoryCount } from "@/features/sessions/SessionCard";
 import { strings } from "@/shared/i18n";
 import { CheckBox } from "@/shared/ui/CheckBox";
+import { MOTION_ZONE_MS } from "@/shared/ui/motion";
 import { colors, layout, spacing, type } from "@/shared/ui/tokens";
+import { useReduceMotion } from "@/shared/ui/useReduceMotion";
 
 /**
  * Carte d'une routine du Journal (D-535, DSF Journal § 3 ; Figma « Calendrier — Journal — MVP » `1992:5510`) — même
@@ -276,7 +280,9 @@ export function JournalRoutineCard({
         <View style={[styles.titleLine, styles.fullTitleLine]}>
           {/* D-695 : « > » sur la carte repliée, pivoté vers le bas quand la carte est dépliée (règle de toutes les cartes
               dépliables). */}
-          <Image source={CHEVRON} style={[styles.chevron, expanded ? styles.chevronDown : null]} accessible={false} testID={`${testID}-chevron${expanded ? "-open" : ""}`} />
+          {/* Recette du 14/12/2026 (Hermann, Routines : « l'apparition et la disparition des éléments de la routine doivent se faire
+              en tiroir ») : le chevron pivote pendant le mouvement du tiroir (même durée, même courbe). [Pivot immédiat — remplacé.] */}
+          <RotatingChevron expanded={expanded} testID={testID} />
           {/* Recette du 20/11/2026 (Hermann : « Je vois bien le P … à droite du nom dans l'agenda, mais pas dans le journal, c'est
               à corriger ») : repère « P » après le nom, cercle affiné, comme l'Agenda. [Devant le nom, trait de 1,5 — remplacé.] */}
           <Text style={[styles.name, styles.fullName]} maxFontSizeMultiplier={MAX_SCALE} numberOfLines={1} testID={`${testID}-name`}>
@@ -293,6 +299,55 @@ export function JournalRoutineCard({
           </Text>
         )}
       </Pressable>
+    </View>
+  );
+}
+
+/**
+ * Recette du 14/12/2026 (Hermann, Routines : « l'apparition et la disparition des éléments de la routine doivent se faire en
+ * tiroir ») — chevron de la carte complète : « > » replié, vers le bas déplié (D-695), pivot animé sur la durée et la courbe du
+ * tiroir de la zone dépliée (`DrawerReveal` : `MOTION_ZONE_MS`, `CIRCUIT_REVEAL_BEZIER`), parti au même toucher. « Réduire les
+ * animations » : immédiat.
+ */
+function RotatingChevron({ expanded, testID }: { readonly expanded: boolean; readonly testID: string }) {
+  const reduceMotion = useReduceMotion();
+  const rotation = useAnimatedStyle(() => {
+    const target = expanded ? "90deg" : "0deg";
+    return {
+      transform: [{ rotate: reduceMotion ? target : withTiming(target, { duration: MOTION_ZONE_MS, easing: Easing.bezier(...CIRCUIT_REVEAL_BEZIER) }) }],
+    };
+  }, [expanded, reduceMotion]);
+  return (
+    <Reanimated.View style={[styles.chevron, rotation]} pointerEvents="none" testID={`${testID}-chevron${expanded ? "-open" : ""}`}>
+      <Image source={CHEVRON} style={styles.chevron} accessible={false} />
+    </Reanimated.View>
+  );
+}
+
+/**
+ * Recette du 14/12/2026 (Hermann, Routines : « les bandes verticales colorées à gauche et à droite doivent apparaître aussi pour
+ * couvrir la hauteur du texte déplié » ; « le fond de la zone de texte dépliée doit aussi être coloré de la couleur de la carte ») —
+ * zone dépliée d'une carte complète du Journal, posée par l'écran dans le tiroir sous la carte : repères d'état gauche et droit (6,
+ * teinte de la carte, planifiée ou non) sur toute sa hauteur ; fond de la bande de prolongement de la carte (`band`, Figma « Carte
+ * routine » `14706:26801`, « Bande — prolongement du cadre ») sur toute la largeur. Collée à la carte : repères continus.
+ * [Zone dépliée sans fond ni repères, aux marges de l'écran — remplacé.]
+ */
+export function JournalRoutineExpansion({
+  planned,
+  testID,
+  children,
+}: {
+  readonly planned: boolean;
+  readonly testID: string;
+  readonly children: ReactNode;
+}) {
+  const tint = planned ? TINTS.planned : TINTS.idle;
+  return (
+    <View style={styles.expansion} testID={testID}>
+      <View style={[styles.expansionBand, { backgroundColor: tint.band }]} pointerEvents="none" testID={`${testID}-band`} />
+      <View style={[styles.bar, { backgroundColor: tint.bar }]} pointerEvents="none" testID={`${testID}-bar-left`} />
+      <View style={[styles.bar, styles.barRight, { backgroundColor: tint.bar }]} pointerEvents="none" testID={`${testID}-bar-right`} />
+      <View style={styles.expansionContent}>{children}</View>
     </View>
   );
 }
@@ -368,7 +423,7 @@ const styles = StyleSheet.create({
   body: { flex: 1, paddingLeft: spacing[8], paddingRight: layout.screenGutter + BAR_WIDTH, paddingVertical: spacing[4], justifyContent: "center", gap: 2 },
   titleLine: { flexDirection: "row", alignItems: "center", gap: 2 },
   chevron: { width: 16, height: 16 },
-  chevronDown: { transform: [{ rotate: "90deg" }] },
+  // [Pivot immédiat du chevron (`chevronDown`, 90°) — remplacé le 14/12/2026 par `RotatingChevron`.]
   // Nom à sa largeur (au plus la place disponible) : le repère « P » le suit immédiatement.
   name: { flexShrink: 1, ...type.listCardTitle, lineHeight: undefined, color: colors.textPrimary },
   // [Pastille des zones devant la ligne 2 (`zonesLine`) — retirée par D-695.]
@@ -397,6 +452,11 @@ const styles = StyleSheet.create({
   textColumn: { marginLeft: 16 + 2, flexShrink: 1 },
   exercisesLine: { marginTop: 9 },
   frequency: { marginTop: 3 },
+  // Recette du 14/12/2026 (Routines) : zone dépliée — fond de la carte (`row`) sous la bande de prolongement, sur toute la largeur ;
+  // contenu aux marges de l'écran, 8 au-dessus et au-dessous (repères de 6 dans la marge de 16).
+  expansion: { backgroundColor: colors.background },
+  expansionBand: { position: "absolute", top: 0, bottom: 0, left: 0, right: 0 },
+  expansionContent: { paddingHorizontal: layout.screenGutter, paddingVertical: spacing[8], gap: spacing[8] },
   measure: { position: "absolute", top: 0, left: 0, flexDirection: "row", opacity: 0 },
   // D-539 : carte réduite de 52 ; case à cocher à x = 340 du contenu (26 du bord droit de l'écran, trait compris).
   selectionRow: { minHeight: JOURNAL_SELECTION_ROW_HEIGHT },

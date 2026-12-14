@@ -58,6 +58,7 @@ import { applyMigration054 } from "./migrations/migration054";
 import { applyMigration055 } from "./migrations/migration055";
 import { applyMigration056 } from "./migrations/migration056";
 import { applyMigration057 } from "./migrations/migration057";
+import { applyMigration058 } from "./migrations/migration058";
 import { backupDatabase } from "./backupDatabase";
 import { repairOrphanRows, SESSION_TREE_TABLES } from "./repairOrphanRows";
 
@@ -546,6 +547,13 @@ export async function migrateDatabase(
     if (pending(56)) {
       await applyMigration057(transaction);
       version = 57;
+    }
+
+    // Planification, unité du « pendant » (14/12/2026, recette — KO « Fin ») : colonne `routines.end_unit`. Un échec laisse
+    // `user_version` à 57.
+    if (pending(57)) {
+      await applyMigration058(transaction);
+      version = 58;
     }
 
     if (version !== targetVersion) {

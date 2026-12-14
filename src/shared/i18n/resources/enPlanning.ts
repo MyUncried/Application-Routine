@@ -201,6 +201,7 @@ export const planning: Widen<typeof frPlanning> = {
     program: "Program",
     programNone: "None",
     programMenuAccessibility: "Program: {value}. Tap to choose a program.",
+    programDrawer: "Program list",
     nameAccessibility: "Schedule name",
     namePlaceholder: "Schedule name",
     nameRequired: "Name required",
@@ -210,6 +211,8 @@ export const planning: Widen<typeof frPlanning> = {
     repetitionKindAccessibility: "Repeat: {value}. Tap to switch.",
     unitAccessibility: "Unit: {value}. Tap to switch.",
     slotsTitle: "Workout per slot",
+    // 14/12/2026 acceptance test (j): plural title for a track (several workouts).
+    slotsTitlePlural: "Workouts per slot",
     column: "#{n}",
     columnAccessibility: "Cycle of {n} slots",
     pointAccessibility: "{name}, slot {n}",
@@ -250,6 +253,7 @@ export const planning: Widen<typeof frPlanning> = {
     everyPrefixFeminine: "Every",
     everyPrefixMasculine: "Every",
     unitWheel: "Repeat unit",
+    endUnitWheel: "Duration unit",
     untilOption: "Until",
     duringOption: "For",
     endUntilValue: "Until {date}",
@@ -277,8 +281,7 @@ export const planning: Widen<typeof frPlanning> = {
     toggle: "Reminder",
     none: "None",
     other: "Other",
-    // D-697 (13/12/2026): reminder wheel.
-    otherChoice: "Other…",
+    // [D-697 (13/12/2026): « Other… » reminder choice — removed by the 14/12/2026 acceptance test (KO « Rappel »).]
     wheel: "Reminder delay",
     minutesValue: "{count} min",
     hoursValue: "{hours} h",

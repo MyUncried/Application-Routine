@@ -154,6 +154,23 @@ function wheelLabels(testID: string): string[] {
   const texts = screen.getByTestId(testID).findAll((node) => typeof node.props.text === "string").map((node) => node.props.text as string);
   return [...new Set(texts)];
 }
+/**
+ * Recette du 14/12/2026 (constat b) : colonne de roulette effacée en fondu — modificateurs SwiftUI `opacity` (0 : effacée) et
+ * `animation` portés par la colonne. `null` : colonne sans fondu.
+ */
+function columnOpacity(testID: string): number | null {
+  let node = screen.getByTestId(testID, { includeHiddenElements: true }).parent;
+  while (node !== null) {
+    const modifiers = node.props.modifiers as { $type: string; value?: number }[] | undefined;
+    const found = modifiers?.find((modifier) => modifier.$type === "opacity");
+    if (found !== undefined) {
+      expect(modifiers!.some((modifier) => modifier.$type === "animation")).toBe(true);
+      return found.value ?? null;
+    }
+    node = node.parent;
+  }
+  return null;
+}
 /** D-697 : valeur bleue d'une ligne (texte affiché dans la ligne). */
 const rowText = (testID: string, text: string | RegExp) => within(screen.getByTestId(testID)).getByText(text);
 const expanded = (testID: string) => screen.getByTestId(testID, { includeHiddenElements: true }).props.accessibilityState?.expanded === true;
@@ -245,28 +262,47 @@ describe("Planifier (CE-UI-12)", () => {
     expect(screen.queryByTestId("planning-weekdays-row")).toBeNull();
     fireEvent.press(screen.getByTestId("planning-repetition-row"));
     expect(expanded("planning-repetition-row")).toBe(true);
-    // « Aucune » : ni nombre ni unité.
+    // « Aucune » : nombre et unité effacés (recette du 14/12/2026, constat b : en fondu, à leur place).
     expect(wheelLabels("planning-repetition-kind-wheel")).toEqual(["Aucune", "Toutes les"]);
-    expect(screen.queryByTestId("planning-every-wheel", { includeHiddenElements: true })).toBeNull();
-    expect(screen.queryByTestId("planning-unit-wheel", { includeHiddenElements: true })).toBeNull();
+    expect(columnOpacity("planning-every-wheel")).toBe(0);
+    expect(columnOpacity("planning-unit-wheel")).toBe(0);
+    expect(columnOpacity("planning-repetition-kind-wheel")).toBeNull();
     turnWheel("planning-repetition-kind-wheel", 1);
     expect(rowText("planning-repetition-row", "Toutes les semaines")).toBeTruthy();
+    expect(columnOpacity("planning-every-wheel")).toBe(1);
+    expect(columnOpacity("planning-unit-wheel")).toBe(1);
     expect(screen.getByTestId("planning-every-wheel").props.selection).toBe(1);
     // Unités du modèle seulement (D-526 : pas de mois).
     expect(wheelLabels("planning-unit-wheel")).toEqual(["jour", "semaine"]);
     expect(screen.getByTestId("planning-end-row")).toBeTruthy();
     expect(screen.getByTestId("planning-weekdays")).toBeTruthy();
+    // Constat b : Jours et Fin dans un cadre en fondu ; constat a : Jours avant Fin.
+    const group = screen.getByTestId("planning-end-and-days");
+    const order = group.findAll((node) => node.props.testID === "planning-weekdays-row" || node.props.testID === "planning-end-row").map((node) => node.props.testID as string);
+    expect([...new Set(order)]).toEqual(["planning-weekdays-row", "planning-end-row"]);
+    // Constat d : aucun jour coché à l'apparition de la ligne ; la coche est grisée tant qu'aucun jour n'est choisi.
+    for (const day of [1, 2, 3, 4, 5, 6, 7]) expect(screen.getByTestId(`planning-weekday-${day}`).props.accessibilityState).toMatchObject({ checked: false });
+    expect(validateEnabled()).toBe(false);
+    fireEvent.press(screen.getByTestId("planning-weekday-1"));
+    expect(validateEnabled()).toBe(true);
     fireEvent.press(screen.getByTestId("planning-weekday-4"));
     expect(synthesis()).toMatch(/ toutes les semaines, les lundis et jeudis, à 8h, jusqu’au 2 septembre 2030$/);
     turnWheel("planning-every-wheel", 2);
     expect(rowText("planning-repetition-row", "Toutes les 2 semaines")).toBeTruthy();
     expect(wheelLabels("planning-unit-wheel")).toEqual(["jours", "semaines"]);
-    // Jours : l'accord suit l'unité (« Tous les »), la ligne Jours disparaît, la ligne Fin reste.
+    // Jours : l'accord suit l'unité (« Tous les »), la ligne Jours se replie en tiroir (constat c), la ligne Fin reste.
     turnWheel("planning-unit-wheel", 0);
     expect(wheelLabels("planning-repetition-kind-wheel")).toEqual(["Aucune", "Tous les"]);
     expect(rowText("planning-repetition-row", "Tous les 2 jours")).toBeTruthy();
     expect(screen.queryByTestId("planning-weekdays-row")).toBeNull();
+    expect(screen.getByTestId("planning-weekdays-drawer", { includeHiddenElements: true }).props.accessibilityElementsHidden).toBe(true);
     expect(screen.getByTestId("planning-end-row")).toBeTruthy();
+    // Retour aux semaines : la ligne revient (tiroir ouvert), sans jour coché (constat d).
+    turnWheel("planning-unit-wheel", 1);
+    expect(screen.getByTestId("planning-weekdays-row")).toBeTruthy();
+    for (const day of [1, 2, 3, 4, 5, 6, 7]) expect(screen.getByTestId(`planning-weekday-${day}`).props.accessibilityState).toMatchObject({ checked: false });
+    expect(validateEnabled()).toBe(false);
+    turnWheel("planning-unit-wheel", 0);
     turnWheel("planning-every-wheel", 1);
     expect(rowText("planning-repetition-row", "Tous les jours")).toBeTruthy();
     expect(screen.queryByText("Mois")).toBeNull();
@@ -286,6 +322,8 @@ describe("Planifier (CE-UI-12)", () => {
     const created = await sessions.createStructured(input("Gainage"));
     await renderPlanning({ sessionId: created.id, date: START });
     enableRepetition();
+    // Recette du 14/12/2026 (constat d) : aucun jour présélectionné.
+    fireEvent.press(screen.getByTestId("planning-weekday-1"));
     fireEvent.press(screen.getByTestId("planning-repetition-row"));
     const wheel = screen.getByTestId("planning-every-wheel");
     // Primitive native : `Picker` SwiftUI (`selection` / `onSelectionChange`, `pickerStyle("wheel")`), jamais un ScrollView.
@@ -467,7 +505,7 @@ describe("Planifier (CE-UI-12)", () => {
     fireEvent.press(screen.getByTestId("planning-column-2"));
     fireEvent.press(screen.getByTestId("planning-point-1-1"));
     expect(mention(1)).toBe("(1 fois sur 2)");
-    fireEvent(screen.getByTestId("planning-row-0-handle"), "accessibilityAction", { nativeEvent: { actionName: "moveDown" } });
+    fireEvent(screen.getByTestId("planning-row-0-name"), "accessibilityAction", { nativeEvent: { actionName: "moveDown" } });
     expect(within(screen.getByTestId("planning-row-0")).getByText("Bravo")).toBeTruthy();
     expect(mention(0)).toBe("(1 fois sur 2)");
     fireEvent.changeText(screen.getByTestId("planning-name"), "Ordre");
@@ -513,7 +551,7 @@ describe("Planifier (CE-UI-12)", () => {
     expect(screen.queryByTestId("planning-column-2-muted")).toBeNull();
     expect(screen.getByTestId("planning-point-0-1").props.accessibilityState).toMatchObject({ disabled: true });
     // Recette du 21/11/2026 (c22-6) : les lignes se réordonnent aussi pour un créneau seul.
-    expect(screen.getByTestId("planning-row-0-handle")).toBeTruthy();
+    expect(screen.getByTestId("planning-row-0-name").props.accessibilityActions).toEqual([{ name: "moveDown", label: "Descendre" }]);
     // Activer Alpha dans ce créneau, puis désactiver Bravo.
     fireEvent.press(screen.getByTestId("planning-point-0-2"));
     fireEvent.press(screen.getByTestId("planning-point-1-2"));
@@ -584,8 +622,8 @@ describe("Planifier (CE-UI-12)", () => {
     expect(played(0, 1)).toBe(false);
     expect(validateEnabled()).toBe(true);
     // Charlie remonte en tête (deux montées).
-    fireEvent(screen.getByTestId("planning-row-2-handle"), "accessibilityAction", { nativeEvent: { actionName: "moveUp" } });
-    fireEvent(screen.getByTestId("planning-row-1-handle"), "accessibilityAction", { nativeEvent: { actionName: "moveUp" } });
+    fireEvent(screen.getByTestId("planning-row-2-name"), "accessibilityAction", { nativeEvent: { actionName: "moveUp" } });
+    fireEvent(screen.getByTestId("planning-row-1-name"), "accessibilityAction", { nativeEvent: { actionName: "moveUp" } });
     await save();
     const occurrences = await planning.rangeOccurrences("2030-08-05", "2030-08-12", () => true);
     expect(occurrences.map((occurrence) => occurrence.contents.map((content) => content.sessionId))).toEqual([
@@ -597,7 +635,7 @@ describe("Planifier (CE-UI-12)", () => {
     // Réouverture : l'ordre du créneau est relu.
     screen.unmount();
     await renderPlanning({ routineId: created.routine.id, occurrenceKey: "2030-08-05T08:00" });
-    expect(screen.getByTestId("planning-row-0-handle").props.accessibilityLabel).toContain("Charlie");
+    expect(screen.getByTestId("planning-row-0-name").props.accessibilityLabel).toContain("Charlie");
   });
 
   it("modification depuis le Journal sans changement : ni confirmation ni enregistrement (recette du 21/11/2026)", async () => {
@@ -694,53 +732,47 @@ describe("Planifier (CE-UI-12)", () => {
     expect(validateEnabled()).toBe(true);
   });
 
-  it("D-697 : Rappel en ligne — roulette Sans, 5 min, 15 min, 30 min, 1 h, 2 h, Autre… ; « Autre… » ouvre la roulette heures / minutes existante avec ses unités (D-524, recette du 19/11 k13)", async () => {
+  it("recette du 14/12/2026 (KO « Rappel ») : roulette Sans, 5 min, 15 min, 30 min, 1 h, 2 h, 4 h, 24 h — ni « Autre… » ni roulette heures / minutes", async () => {
     const created = await sessions.createStructured(input("Gainage"));
     await renderPlanning({ sessionId: created.id, date: START });
     expect(screen.queryByTestId("planning-reminder-switch")).toBeNull();
     // [Rangée de boutons Sans / 15' / 30' / 1h / Autre (D-524) — remplacée par la roulette (D-697).]
     expect(screen.queryByTestId("planning-reminder-options")).toBeNull();
     fireEvent.press(screen.getByTestId("planning-reminder-row"));
-    expect(wheelLabels("planning-reminder-wheel")).toEqual(["Sans", "5 min", "15 min", "30 min", "1 h", "2 h", "Autre…"]);
-    expect(screen.getByTestId("planning-reminder-wheel").props.selection).toBe(2);
-    expect(screen.queryByTestId("planning-reminder-hours")).toBeNull();
-    turnWheel("planning-reminder-wheel", 6);
-    await flush();
-    expect(screen.getByTestId("planning-reminder-wheel").props.selection).toBe(6);
-    expect(screen.getByTestId("planning-reminder-hours").props.onSelectionChange).toBeInstanceOf(Function);
-    expect(screen.getByTestId("planning-reminder-minutes").props.onSelectionChange).toBeInstanceOf(Function);
+    expect(wheelLabels("planning-reminder-wheel")).toEqual(["Sans", "5 min", "15 min", "30 min", "1 h", "2 h", "4 h", "24 h"]);
+    expect(screen.queryByText("Autre…")).toBeNull();
+    expect(screen.getByTestId("planning-reminder-wheel").props.selection).toBe(15);
+    expect(screen.queryByTestId("planning-reminder-hours", { includeHiddenElements: true })).toBeNull();
+    expect(screen.queryByTestId("planning-reminder-custom", { includeHiddenElements: true })).toBeNull();
     expect(screen.UNSAFE_queryAllByType(DurationWheelPicker)).toHaveLength(0);
-    // Recette du 19/11/2026 (k13, e2) : unités à droite des roues ; ni titre ni bouton.
-    expect(screen.getByTestId("planning-reminder-hours-unit").props.text).toBe("heures");
-    expect(screen.getByTestId("planning-reminder-minutes-unit").props.text).toBe("minutes");
-    expect(within(screen.getByTestId("planning-reminder-drawer")).queryByText(/Valider|Annuler/)).toBeNull();
-    turnWheel("planning-reminder-hours", 1);
-    turnWheel("planning-reminder-minutes", 20);
-    expect(rowText("planning-reminder-row", "1 h 20")).toBeTruthy();
-    // Un délai proposé : la roulette heures / minutes disparaît.
-    turnWheel("planning-reminder-wheel", 4);
+    turnWheel("planning-reminder-wheel", 240);
+    await flush();
+    expect(rowText("planning-reminder-row", "4 h")).toBeTruthy();
+    turnWheel("planning-reminder-wheel", 1440);
+    await flush();
+    expect(rowText("planning-reminder-row", "24 h")).toBeTruthy();
+    turnWheel("planning-reminder-wheel", 60);
     await flush();
     expect(rowText("planning-reminder-row", "1 h")).toBeTruthy();
-    expect(screen.queryByTestId("planning-reminder-hours", { includeHiddenElements: true })).toBeNull();
-    turnWheel("planning-reminder-wheel", 1);
+    turnWheel("planning-reminder-wheel", 5);
     await flush();
     expect(rowText("planning-reminder-row", "5 min")).toBeTruthy();
-    turnWheel("planning-reminder-wheel", 0);
-    expect(rowText("planning-reminder-row", "Sans")).toBeTruthy();
+    turnWheel("planning-reminder-wheel", 1440);
+    await flush();
     await save();
     const [routine] = await planning.listRoutines();
-    expect(routine?.reminderMinutes).toBeNull();
+    expect(routine?.reminderMinutes).toBe(1440);
   });
 
-  it("D-697 : délai enregistré hors de la liste — la ligne l'affiche, la roulette est sur « Autre… »", async () => {
+  it("recette du 14/12/2026 (KO « Rappel ») : délai enregistré hors de la liste (ancien « Autre ») — la ligne l'affiche tel quel, la roulette l'ajoute à sa place", async () => {
     const created = await sessions.createStructured(input("Gainage"));
     const saved = await planning.createRoutine({ name: "Gainage", startDate: START, time: "08:00", repetition: null, entries: [{ id: "e1", sessionId: created.id, frequency: EVERY_TIME }], reminderMinutes: 45 });
     if (saved.status !== "SAVED") throw new Error("setup");
     await renderPlanning({ routineId: saved.routine.id });
     expect(rowText("planning-reminder-row", "45 min")).toBeTruthy();
     fireEvent.press(screen.getByTestId("planning-reminder-row"));
-    expect(screen.getByTestId("planning-reminder-wheel").props.selection).toBe(6);
-    expect(screen.getByTestId("planning-reminder-minutes").props.selection).toBe(45);
+    expect(screen.getByTestId("planning-reminder-wheel").props.selection).toBe(45);
+    expect(wheelLabels("planning-reminder-wheel")).toEqual(["Sans", "5 min", "15 min", "30 min", "45 min", "1 h", "2 h", "4 h", "24 h"]);
   });
 
   it("notifications jamais demandées : la demande système a lieu au choix d'un délai ; refusée, le rappel reste « Sans » sans texte (RM-052, RM-053)", async () => {
@@ -750,7 +782,7 @@ describe("Planifier (CE-UI-12)", () => {
     expect(rowText("planning-reminder-row", "Sans")).toBeTruthy();
     const alert = jest.spyOn(Alert, "alert");
     fireEvent.press(screen.getByTestId("planning-reminder-row"));
-    turnWheel("planning-reminder-wheel", 3);
+    turnWheel("planning-reminder-wheel", 30);
     await flush();
     expect(alert).not.toHaveBeenCalled();
     expect(rowText("planning-reminder-row", "Sans")).toBeTruthy();
@@ -773,7 +805,7 @@ describe("Planifier (CE-UI-12)", () => {
     const created = await sessions.createStructured(input("Gainage"));
     await renderPlanning({ sessionId: created.id, date: START });
     fireEvent.press(screen.getByTestId("planning-reminder-row"));
-    turnWheel("planning-reminder-wheel", 3);
+    turnWheel("planning-reminder-wheel", 30);
     await flush();
     expect(alert).toHaveBeenCalledWith("Notifications désactivées", expect.any(String), expect.any(Array));
     expect(rowText("planning-reminder-row", "Sans")).toBeTruthy();
@@ -828,40 +860,67 @@ describe("Planifier (CE-UI-12)", () => {
     expect(screen.queryByTestId("planning-date-popover-panel")).toBeNull();
   });
 
-  it("D-697 : Fin — segmenté natif « Pendant | Jusqu'au », calendrier intégré ou roulette du nombre de semaines ; conversions inchangées (recette du 19/11, d4)", async () => {
+  it("D-697 : Fin — segmenté natif « Pendant | Jusqu'au », calendrier intégré ou roulette nombre + unité ; conversions inchangées (recette du 19/11, d4 ; recette du 14/12/2026, KO « Fin », constat k)", async () => {
     const created = await sessions.createStructured(input("Gainage"));
     await renderPlanning({ sessionId: created.id, date: START });
     enableRepetition();
+    fireEvent.press(screen.getByTestId("planning-weekday-1"));
     expect(rowText("planning-end-row", /^Jusqu’au /)).toBeTruthy();
     fireEvent.press(screen.getByTestId("planning-end-row"));
-    // Jusqu'au : calendrier intégré, pas de roulette.
+    // Jusqu'au : calendrier intégré ; la roulette, superposée, est effacée (fondu enchaîné, constat k).
     expect(screen.getByTestId("planning-end-calendar")).toBeTruthy();
-    expect(screen.queryByTestId("planning-end-count-wheel", { includeHiddenElements: true })).toBeNull();
+    expect(screen.queryByTestId("planning-end-count-wheel")).toBeNull();
+    expect(screen.getByTestId("planning-end-for-layer", { includeHiddenElements: true }).props.accessibilityElementsHidden).toBe(true);
+    expect(screen.getByTestId("planning-end-until-layer").props.accessibilityElementsHidden).toBe(false);
     const segmented = screen.getByTestId("planning-end-kind-segmented");
     expect(JSON.stringify(segmented.findAll((node) => node.props.modifiers !== undefined).map((node) => node.props.modifiers))).toContain("segmented");
     chooseEndKind("FOR");
     // Lundi 5 août → 2 septembre 2030 : 5 semaines civiles.
     expect(rowText("planning-end-row", "Pendant 5 semaines")).toBeTruthy();
     expect(synthesis()).toContain("pendant 5 semaines");
-    expect(screen.queryByTestId("planning-end-calendar", { includeHiddenElements: true })).toBeNull();
+    expect(screen.queryByTestId("planning-end-calendar")).toBeNull();
     expect(screen.getByTestId("planning-end-count-wheel").props.selection).toBe(5);
-    expect(screen.getByTestId("planning-end-count-wheel-unit").props.text).toBe("semaines");
+    // KO « Fin » : colonne d'unité à côté du nombre (jours | semaines).
+    expect(wheelLabels("planning-end-unit-wheel")).toEqual(["jours", "semaines"]);
+    expect(screen.getByTestId("planning-end-unit-wheel").props.selection).toBe(1);
     turnWheel("planning-end-count-wheel", 3);
     expect(synthesis()).toContain("pendant 3 semaines");
     // Retour à « jusqu'au » : dimanche de la 3e semaine.
     chooseEndKind("UNTIL");
     expect(synthesis()).toContain("jusqu’au 25 août 2030");
     chooseEndKind("FOR");
-    // Unité jours : la borne reste « pendant », recomptée en jours (5 → 25 août : 21 jours) ; retour aux semaines : 3.
+    // KO « Fin » : la durée ne suit plus l'unité de la répétition — répétition en jours, « pendant 3 semaines » conservé.
+    // [Recomptée en jours au changement d'unité de la répétition (recette du 19/11, d4) — remplacé.]
     fireEvent.press(screen.getByTestId("planning-repetition-row"));
     turnWheel("planning-unit-wheel", 0);
-    expect(rowText("planning-end-row", "Pendant 21 jours")).toBeTruthy();
-    expect(synthesis()).toContain("pendant 21 jours");
-    turnWheel("planning-unit-wheel", 1);
+    expect(rowText("planning-end-row", "Pendant 3 semaines")).toBeTruthy();
     expect(synthesis()).toContain("pendant 3 semaines");
     await save();
     const [routine] = await planning.listRoutines();
-    expect(routine?.repetition?.end).toEqual({ kind: "FOR", count: 3 });
+    expect(routine?.repetition).toMatchObject({ unit: "DAY", end: { kind: "FOR", count: 3, unit: "WEEK" } });
+  });
+
+  it("recette du 14/12/2026 (KO « Fin ») : répétition en semaines, « pendant 10 jours » — unité choisie dans la roulette, enregistrée et relue", async () => {
+    const created = await sessions.createStructured(input("Gainage"));
+    await renderPlanning({ sessionId: created.id, date: START });
+    enableRepetition();
+    fireEvent.press(screen.getByTestId("planning-weekday-1"));
+    chooseEndKind("FOR");
+    turnWheel("planning-end-unit-wheel", 0);
+    // Le nombre est conservé, l'unité change.
+    expect(rowText("planning-end-row", "Pendant 5 jours")).toBeTruthy();
+    expect(wheelLabels("planning-end-unit-wheel")).toEqual(["jours", "semaines"]);
+    turnWheel("planning-end-count-wheel", 10);
+    expect(synthesis()).toContain("pendant 10 jours");
+    chooseEndKind("UNTIL");
+    expect(synthesis()).toContain("jusqu’au 14 août 2030");
+    chooseEndKind("FOR");
+    await save();
+    const [routine] = await planning.listRoutines();
+    expect(routine?.repetition).toMatchObject({ unit: "WEEK", weekdays: [1], end: { kind: "FOR", count: 10, unit: "DAY" } });
+    screen.unmount();
+    await renderPlanning({ routineId: routine!.id });
+    expect(rowText("planning-end-row", "Pendant 10 jours")).toBeTruthy();
   });
 
   it("unité jours : « pendant » N jours disponible, bascule avec « jusqu'au », enregistré (recette du 19/11 au soir)", async () => {
@@ -873,8 +932,10 @@ describe("Planifier (CE-UI-12)", () => {
     expect(rowText("planning-repetition-row", "Tous les jours")).toBeTruthy();
     expect(rowText("planning-end-row", /^Jusqu’au /)).toBeTruthy();
     chooseEndKind("FOR");
-    // Lundi 5 août → 2 septembre 2030 inclus : 29 jours.
-    expect(rowText("planning-end-row", "Pendant 29 jours")).toBeTruthy();
+    // KO « Fin » (14/12/2026) : l'unité du « pendant » se choisit dans sa roulette (défaut semaines : 5 août → 2 septembre).
+    expect(rowText("planning-end-row", "Pendant 5 semaines")).toBeTruthy();
+    turnWheel("planning-end-unit-wheel", 0);
+    expect(rowText("planning-end-row", "Pendant 5 jours")).toBeTruthy();
     turnWheel("planning-end-count-wheel", 10);
     expect(synthesis()).toContain("pendant 10 jours");
     // Retour à « jusqu'au » : 10e jour depuis le 5 août compris.
@@ -890,7 +951,7 @@ describe("Planifier (CE-UI-12)", () => {
     const created = await sessions.createStructured(input("Gainage"));
     await renderPlanning({ sessionId: created.id, date: START });
     enableRepetition();
-    for (const day of [2, 3, 4, 5]) fireEvent.press(screen.getByTestId(`planning-weekday-${day}`));
+    for (const day of [1, 2, 3, 4, 5]) fireEvent.press(screen.getByTestId(`planning-weekday-${day}`));
     fireEvent(screen.getByTestId("planning-synthesis"), "textLayout", { nativeEvent: { lines: [{}, {}, {}] } });
     expect(synthesis()).toContain("toutes les semaines, 5 jours par semaine, à 8h");
   });
@@ -949,6 +1010,7 @@ describe("Planifier depuis un programme (PROG-CAT-01)", () => {
     expect(screen.getByTestId("planning-program").props.accessibilityRole).toBeUndefined();
     expect(synthesis()).toMatch(/ le 10 août 2030, à 8h$/);
     enableRepetition();
+    fireEvent.press(screen.getByTestId("planning-weekday-6"));
     await flush();
     // Défaut « jusqu'au + 4 semaines » ramené à la fin du programme.
     expect(synthesis()).toMatch(/jusqu’au 31 août 2030$/);
@@ -1026,14 +1088,23 @@ describe("Recette du 23/11/2026 — programme d'une routine en modification", ()
     return range;
   }
 
-  /** D-545 : toucher la ligne Programme ouvre la modale ; le relais porte le programme actuel et rend le choix. */
+  /**
+   * Recette du 14/12/2026 (Hermann, KO « Format ») : toucher la ligne Programme déplie, sous elle, la liste des programmes
+   * (« Aucun » puis une ligne par programme, le programme affiché coché) ; toucher une ligne la choisit et replie la liste.
+   * Aucune route ouverte. [D-545 : modale « Rattacher un programme » (route `planning-program`, relais `program`) — remplacée.]
+   */
   function openProgramChoice() {
     mockPush.mockClear();
-    fireEvent.press(screen.getByTestId("planning-program"));
-    expect(mockPush).toHaveBeenCalledWith("/planning-program");
-    const request = pendingPlanningSheet("program");
-    if (request === null) throw new Error("modale non demandée");
-    return request;
+    if (!expanded("planning-program")) fireEvent.press(screen.getByTestId("planning-program"));
+    expect(mockPush).not.toHaveBeenCalledWith("/planning-program");
+    expect(expanded("planning-program")).toBe(true);
+    const options = screen.getByTestId("planning-program-list").findAll((node) => typeof node.type === "string" && node.props.accessibilityRole === "radio");
+    const checked = options.find((node) => node.props.accessibilityState?.selected === true);
+    const id = (checked?.props.testID as string | undefined)?.replace("planning-program-option-", "");
+    return {
+      selectedId: id === undefined || id === "none" ? null : id,
+      onChoose: (choice: string | null) => fireEvent.press(screen.getByTestId(`planning-program-option-${choice ?? "none"}`)),
+    };
   }
   function chooseProgram(id: string | null) {
     const request = openProgramChoice();
@@ -1204,5 +1275,67 @@ describe("Recette du 23/11/2026 — programme d'une routine en modification", ()
     expect(within(screen.getByTestId("planning-program")).getByText("Aucun")).toBeTruthy();
     expect(within(screen.getByTestId("planning-program")).queryByText("Dos")).toBeNull();
     expect((await planning.getRoutine(routineId))?.programId).toBe(dos.id);
+  });
+  it("recette du 14/12/2026 (KO « Format ») : en création, la ligne Programme déplie « Aucun » + un programme par ligne, le choix est coché et rattaché ; valeur alignée à droite (constat i)", async () => {
+    await program("Dos", "2030-08-01", "2030-08-31");
+    const created = await sessions.createStructured(input("Gainage"));
+    await renderWithPrograms({ sessionId: created.id, date: START });
+    expect(StyleSheet.flatten(within(screen.getByTestId("planning-program")).getByText("Aucun").props.style).textAlign).toBe("right");
+    const choice = openProgramChoice();
+    expect(choice.selectedId).toBeNull();
+    expect(within(screen.getByTestId("planning-program-list")).getByText("Dos")).toBeTruthy();
+    expect(screen.getByTestId("planning-program-option-none-check")).toBeTruthy();
+    choice.onChoose("prog-1");
+    expect(expanded("planning-program")).toBe(false);
+    expect(within(screen.getByTestId("planning-program")).getByText("Dos")).toBeTruthy();
+    expect(openProgramChoice().selectedId).toBe("prog-1");
+    expect(screen.getByTestId("planning-program-option-prog-1-check")).toBeTruthy();
+    expect(mockPush).not.toHaveBeenCalled();
+    await save();
+    const [routine] = await planning.listRoutines();
+    expect(routine?.programId).toBe("prog-1");
+  });
+
+  it("recette du 14/12/2026 (KO « Format ») : modification — formulaire rendu seulement une fois la routine lue, sans « Nom obligatoire » ; le message n'apparaît qu'après avoir vidé le nom", async () => {
+    const routineId = await mondays();
+    const referentials = { listCategories: jest.fn(async () => []) } as unknown as ReferentialService;
+    render(
+      <TestSafeAreaProvider>
+        <SessionServiceContext.Provider value={new SessionService(sessions)}>
+          <ReferentialServiceContext.Provider value={referentials}>
+            <PlanningServiceContext.Provider value={planning}>
+              <ProgramServiceContext.Provider value={programs}>
+                <PlanningScreen params={{ routineId }} />
+              </ProgramServiceContext.Provider>
+            </PlanningServiceContext.Provider>
+          </ReferentialServiceContext.Provider>
+        </SessionServiceContext.Provider>
+      </TestSafeAreaProvider>,
+    );
+    // Pendant la lecture : rien du formulaire (ni nom vide, ni message, ni lignes provisoires).
+    expect(screen.queryByTestId("planning-name")).toBeNull();
+    expect(screen.queryByTestId("planning-name-error")).toBeNull();
+    expect(screen.queryByTestId("planning-program")).toBeNull();
+    await flush();
+    expect(screen.getByTestId("planning-name").props.value).toBe("Gainage");
+    expect(screen.queryByTestId("planning-name-error")).toBeNull();
+    fireEvent.changeText(screen.getByTestId("planning-name"), "");
+    expect(screen.getByTestId("planning-name-error").props.children).toBe("Nom obligatoire");
+  });
+
+  it("recette du 14/12/2026 (constats g, j, f) : parcours — « Séances par créneau », sans poignée devant les séances ; « Changer » transmet les séances déjà lues", async () => {
+    const a = await sessions.createStructured(input("Alpha"));
+    const b = await sessions.createStructured(input("Bravo"));
+    await renderWithPrograms({ sessionId: a.id, date: START });
+    expect(screen.getByTestId("planning-slots-title").props.children).toBe("Séance par créneau");
+    fireEvent.press(screen.getByTestId("planning-change"));
+    const request = pendingPlanningSheet("selection");
+    expect(request?.sessions?.map((session) => session.id).sort()).toEqual([a.id, b.id].sort());
+    act(() => request!.onValidate([a.id, b.id]));
+    expect(screen.getByTestId("planning-slots-title").props.children).toBe("Séances par créneau");
+    expect(screen.queryByTestId("planning-row-0-handle")).toBeNull();
+    expect(screen.queryByTestId("planning-row-1-handle")).toBeNull();
+    // Déplacement conservé : appui long sur la ligne ; VoiceOver : actions sur le nom.
+    expect(screen.getByTestId("planning-row-0-name").props.accessibilityRole).toBe("adjustable");
   });
 });

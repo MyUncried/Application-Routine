@@ -4,8 +4,8 @@ import {
   daysBetween,
   endDateForCount,
   EVERY_TIME,
+  forEndUnit,
   mondayOf,
-  weekdayOf,
   type LocalDate,
   type LocalTime,
   type Routine,
@@ -31,7 +31,11 @@ import { strings } from "@/shared/i18n";
  * - Rappel (D-524) : `null` = « Sans ».
  *
  * Valeurs initiales techniques (aucune règle ne les fixe) : heure pleine suivante si la date est aujourd'hui, sinon
- * 08:00 ; répétition « aucune » ; à l'activation : toutes les semaines, le jour de « Début le », jusqu'au + 4 semaines.
+ * 08:00 ; répétition « aucune » ; à l'activation : toutes les semaines, jusqu'au + 4 semaines.
+ * Recette du 14/12/2026 (Hermann, constat d) : « Quand la ligne des jours apparaît, aucun jour de la semaine ne doit être
+ * sélectionné par défaut (le bouton valider doit alors être grisé car au moins une journée doit être sélectionnée) » — jours vides
+ * au départ et au passage aux semaines (`NO_WEEKDAY` bloque l'enregistrement). [À l'activation : le jour de « Début le » coché —
+ * remplacé.]
  */
 export type RepetitionUnit = "WEEK" | "DAY";
 
@@ -59,6 +63,12 @@ export type FormDraft = {
    * « Début le » compris.
    */
   readonly endCount: number;
+  /**
+   * Recette du 14/12/2026 (Hermann, KO « Fin ») : « Pendant doit proposer l'unité jours aussi » — unité du « pendant », jours ou
+   * semaines, indépendante de celle de la répétition (enregistrée dans `RoutineEnd.unit` quand elle en diffère). [« pendant »
+   * compté dans l'unité de la répétition — remplacé.]
+   */
+  readonly endUnit: RepetitionUnit;
   /** Délai du rappel en minutes ; `null` : « Sans » (D-524). */
   readonly reminderMinutes: number | null;
 };
@@ -106,10 +116,12 @@ export function initialDraft(date: LocalDate, entries: readonly RoutineEntry[], 
     repetitionOn: false,
     unit: "WEEK",
     every: 1,
-    weekdays: [weekdayOf(date)],
+    // Recette du 14/12/2026 (constat d) : aucun jour coché par défaut. [`[weekdayOf(date)]` — remplacé.]
+    weekdays: [],
     endKind: "UNTIL",
     endDate: addDays(date, DEFAULT_END_WEEKS * 7),
     endCount: weeksUntil(date, addDays(date, DEFAULT_END_WEEKS * 7)),
+    endUnit: "WEEK",
     reminderMinutes,
   };
 }
@@ -122,12 +134,13 @@ export function draftFromRoutine(
   },
 ): FormDraft {
   const repetition = routine.repetition;
+  const endUnit: RepetitionUnit = repetition === null ? "WEEK" : forEndUnit(repetition);
   const endDate =
     repetition === null
       ? addDays(routine.startDate, DEFAULT_END_WEEKS * 7)
       : repetition.end.kind === "UNTIL"
         ? repetition.end.date
-        : endDateForCount(repetition.unit, routine.startDate, repetition.end.count);
+        : endDateForCount(endUnit, routine.startDate, repetition.end.count);
   return {
     // D-553 (21/11/2026) : un nom généré continue de suivre la composition ; un nom personnalisé reste fixe. [RM-264 : une
     // planification existante garde son nom, même vide (à compléter), et ne suit plus la sélection — remplacé.]
@@ -140,10 +153,13 @@ export function draftFromRoutine(
     repetitionOn: repetition !== null,
     unit: repetition?.unit ?? "WEEK",
     every: repetition?.every ?? 1,
-    weekdays: repetition !== null && repetition.unit === "WEEK" ? repetition.weekdays : [weekdayOf(routine.startDate)],
+    // Recette du 14/12/2026 (constat d) : sans répétition en semaines, aucun jour coché. [`[weekdayOf(routine.startDate)]` —
+    // remplacé.]
+    weekdays: repetition !== null && repetition.unit === "WEEK" ? repetition.weekdays : [],
     endKind: repetition?.end.kind ?? "UNTIL",
     endDate,
-    endCount: repetition !== null && repetition.end.kind === "FOR" ? repetition.end.count : countUntil(repetition?.unit ?? "WEEK", routine.startDate, endDate),
+    endCount: repetition !== null && repetition.end.kind === "FOR" ? repetition.end.count : countUntil(endUnit, routine.startDate, endDate),
+    endUnit,
     reminderMinutes: routine.reminderMinutes ?? null,
   };
 }
@@ -159,6 +175,8 @@ export function effectiveName(form: Pick<FormDraft, "name" | "nameEdited" | "ent
 
 export function toRoutineDraft(form: FormDraft, name: string): RoutineDraft {
   const entries = entriesWithGrid(form.entries, form.grid);
+  // Recette du 14/12/2026 (KO « Fin ») : unité du « pendant » enregistrée seulement quand elle diffère de celle de la répétition.
+  const forEnd = { kind: "FOR", count: form.endCount, ...(form.endUnit !== form.unit ? { unit: form.endUnit } : {}) } as const;
   return {
     name,
     ...(form.nameEdited ? {} : { nameGenerated: true }),
@@ -173,13 +191,13 @@ export function toRoutineDraft(form: FormDraft, name: string): RoutineDraft {
             unit: "WEEK",
             every: form.every,
             weekdays: [...form.weekdays].sort((a, b) => a - b),
-            end: form.endKind === "FOR" ? { kind: "FOR", count: form.endCount } : { kind: "UNTIL", date: form.endDate },
+            end: form.endKind === "FOR" ? forEnd : { kind: "UNTIL", date: form.endDate },
           }
         : {
             unit: "DAY",
             every: form.every,
             weekdays: [],
-            end: form.endKind === "FOR" ? { kind: "FOR", count: form.endCount } : { kind: "UNTIL", date: form.endDate },
+            end: form.endKind === "FOR" ? forEnd : { kind: "UNTIL", date: form.endDate },
           },
   };
 }
@@ -246,34 +264,44 @@ export function reminderLabel(minutes: number): string {
 /** Bascule « jusqu'au » ↔ « pendant » : la valeur de l'autre forme est recalculée (recette du 17/11/2026, d4). */
 export function withEndKind(form: FormDraft): FormDraft {
   return form.endKind === "UNTIL"
-    ? { ...form, endKind: "FOR", endCount: countUntil(form.unit, form.startDate, form.endDate) }
-    : { ...form, endKind: "UNTIL", endDate: endDateForCount(form.unit, form.startDate, form.endCount) };
+    ? { ...form, endKind: "FOR", endCount: countUntil(form.endUnit, form.startDate, form.endDate) }
+    : { ...form, endKind: "UNTIL", endDate: endDateForCount(form.endUnit, form.startDate, form.endCount) };
 }
 
 export function withEndCount(form: FormDraft, endCount: number): FormDraft {
   const count = Math.max(END_COUNT_MIN, Math.min(END_COUNT_MAX, endCount));
-  return { ...form, endCount: count, endDate: endDateForCount(form.unit, form.startDate, count) };
+  return { ...form, endCount: count, endDate: endDateForCount(form.endUnit, form.startDate, count) };
+}
+
+/**
+ * Recette du 14/12/2026 (KO « Fin ») : unité du « pendant » changée dans sa roulette — le nombre reste (« Pendant 4 semaines »
+ * devient « Pendant 4 jours »), la date de fin est recalculée. [Interprétation : comme une roulette nombre / unité d'iOS.]
+ */
+export function withEndUnit(form: FormDraft, endUnit: RepetitionUnit): FormDraft {
+  if (form.endUnit === endUnit) return form;
+  return { ...form, endUnit, endDate: endDateForCount(endUnit, form.startDate, form.endCount) };
 }
 
 export function withEndDate(form: FormDraft, endDate: LocalDate): FormDraft {
-  return { ...form, endDate, endCount: countUntil(form.unit, form.startDate, endDate) };
+  return { ...form, endDate, endCount: countUntil(form.endUnit, form.startDate, endDate) };
 }
 
 /** « Début le » changé : « pendant » garde son nombre d'unités ; « jusqu'au » garde sa date si elle reste après. */
 export function withStartDate(form: FormDraft, startDate: LocalDate): FormDraft {
-  if (form.endKind === "FOR") return { ...form, startDate, endDate: endDateForCount(form.unit, startDate, form.endCount) };
+  if (form.endKind === "FOR") return { ...form, startDate, endDate: endDateForCount(form.endUnit, startDate, form.endCount) };
   const endDate = form.endDate < startDate ? startDate : form.endDate;
-  return { ...form, startDate, endDate, endCount: countUntil(form.unit, startDate, endDate) };
+  return { ...form, startDate, endDate, endCount: countUntil(form.endUnit, startDate, endDate) };
 }
 
 /**
- * Changement d'unité : la borne garde sa forme (« jusqu'au » ou « pendant ») et sa date de fin ; le nombre est recompté
- * dans la nouvelle unité (« pendant 2 semaines » devient « pendant 14 jours » depuis un lundi).
- * [Unité Jour : « pendant » devenait « jusqu'au » (RM-257) — remplacé par la recette du 19/11/2026.]
+ * Changement d'unité de la répétition. Recette du 14/12/2026 (KO « Fin ») : le « pendant » a sa propre unité — la borne reste
+ * inchangée (forme, nombre, unité et date de fin). Constat d : au passage aux semaines, aucun jour coché.
+ * [Le nombre du « pendant » était recompté dans la nouvelle unité (« pendant 2 semaines » devenait « pendant 14 jours » depuis un
+ * lundi) — remplacé. Unité Jour : « pendant » devenait « jusqu'au » (RM-257) — remplacé par la recette du 19/11/2026.]
  */
 export function withUnit(form: FormDraft, unit: RepetitionUnit): FormDraft {
-  const endCount = countUntil(unit, form.startDate, form.endDate);
-  return { ...form, unit, endCount, endDate: form.endKind === "FOR" ? endDateForCount(unit, form.startDate, endCount) : form.endDate };
+  if (form.unit === unit) return form;
+  return { ...form, unit, ...(unit === "WEEK" ? { weekdays: [] } : {}) };
 }
 
 /**
@@ -313,11 +341,11 @@ export function repetitionLabel(form: Pick<FormDraft, "repetitionOn" | "unit" | 
 }
 
 /** D-697 : valeur de la ligne Fin — « Jusqu'au 12 oct. 2026 » ou « Pendant 4 semaines » (`formatDate` : date courte de l'écran). */
-export function endLabel(form: Pick<FormDraft, "endKind" | "endDate" | "endCount" | "unit">, formatDate: (date: LocalDate) => string): string {
+export function endLabel(form: Pick<FormDraft, "endKind" | "endDate" | "endCount" | "endUnit">, formatDate: (date: LocalDate) => string): string {
   const t = strings.planning.form;
   return form.endKind === "UNTIL"
     ? t.endUntilValue.replace("{date}", formatDate(form.endDate))
-    : t.endDuringValue.replace("{count}", String(form.endCount)).replace("{unit}", unitLabel(form.unit, form.endCount));
+    : t.endDuringValue.replace("{count}", String(form.endCount)).replace("{unit}", unitLabel(form.endUnit, form.endCount));
 }
 
 /**

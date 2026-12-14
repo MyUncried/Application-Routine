@@ -1,6 +1,7 @@
 import {
   addDays,
   endDateForCount,
+  forEndUnit,
   formatLocalDate,
   isLocalDate,
   isLocalTime,
@@ -137,7 +138,7 @@ function withinProgramDates(stored: Routine, removed: ReadonlySet<string>, start
     .filter((occurrence) => !removed.has(occurrence.key))
     .reduce<LocalDate>((last, occurrence) => (originDay(occurrence) > last ? originDay(occurrence) : last), stored.startDate);
   const cut = lastKept > end ? lastKept : end;
-  const lastDate = repetition.end.kind === "UNTIL" ? repetition.end.date : endDateForCount(repetition.unit, stored.startDate, repetition.end.count);
+  const lastDate = repetition.end.kind === "UNTIL" ? repetition.end.date : endDateForCount(forEndUnit(repetition), stored.startDate, repetition.end.count);
   const endDate = cut < lastDate ? cut : lastDate;
   const shortened: Routine = cut < lastDate ? { ...stored, repetition: { ...repetition, end: { kind: "UNTIL", date: cut } } } : stored;
   // Début : inchangé si la routine commence dans la période ou si une séance a été réalisée avant le début du programme.
@@ -168,7 +169,7 @@ export type ProgramPeriodBounds = { readonly start: LocalDate; readonly end: Loc
 function routineLastDay(routine: Routine): LocalDate {
   const repetition = routine.repetition;
   if (repetition === null) return routine.startDate;
-  return repetition.end.kind === "UNTIL" ? repetition.end.date : endDateForCount(repetition.unit, routine.startDate, repetition.end.count);
+  return repetition.end.kind === "UNTIL" ? repetition.end.date : endDateForCount(forEndUnit(repetition), routine.startDate, repetition.end.count);
 }
 
 /**

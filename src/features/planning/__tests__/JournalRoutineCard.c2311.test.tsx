@@ -1,8 +1,8 @@
 import { act, fireEvent, render, screen } from "@testing-library/react-native";
 import { describe, expect, it, jest } from "@jest/globals";
-import { StyleSheet } from "react-native";
+import { StyleSheet, Text } from "react-native";
 
-import { JournalRoutineCard } from "@/features/planning/JournalRoutineCard";
+import { JournalRoutineCard, JournalRoutineExpansion } from "@/features/planning/JournalRoutineCard";
 
 /**
  * Contre-recette du 23/11/2026 (c, modale de rattachement d'un programme) : la date de la carte ouvre la planification ; le cadre
@@ -100,11 +100,36 @@ describe("JournalRoutineCard — carte complète (D-695)", () => {
     expect(StyleSheet.flatten(screen.getByTestId("card-progress-fill").props.style).width).toBe("25%");
   });
 
+  // Recette du 14/12/2026 (Routines, tiroir) : pivot animé avec le tiroir (simulacre de Reanimated : valeur d'arrivée). [Pivot
+  // immédiat, sans transformation repliée — remplacé.]
   it("chevron « > » replié, pivoté vers le bas déplié", () => {
     const { rerender } = render(<JournalRoutineCard {...full} />);
-    expect(StyleSheet.flatten(screen.getByTestId("card-chevron").props.style).transform).toBeUndefined();
+    expect(StyleSheet.flatten(screen.getByTestId("card-chevron").props.style).transform).toEqual([{ rotate: "0deg" }]);
     rerender(<JournalRoutineCard {...full} expanded />);
     expect(StyleSheet.flatten(screen.getByTestId("card-chevron-open").props.style).transform).toEqual([{ rotate: "90deg" }]);
+  });
+
+  // Recette du 14/12/2026 (Hermann, Routines : « les bandes verticales colorées à gauche et à droite doivent apparaître aussi pour
+  // couvrir la hauteur du texte déplié » ; « le fond de la zone de texte dépliée doit aussi être coloré de la couleur de la carte »).
+  it("zone dépliée : repères gauche et droit et fond de la bande de la carte sur toute sa hauteur", () => {
+    const { rerender } = render(
+      <JournalRoutineExpansion planned testID="zone">
+        <Text testID="zone-text">Alpha</Text>
+      </JournalRoutineExpansion>,
+    );
+    const style = (testID: string) => StyleSheet.flatten(screen.getByTestId(testID, { includeHiddenElements: true }).props.style);
+    expect(style("zone-band")).toMatchObject({ position: "absolute", top: 0, bottom: 0, left: 0, right: 0, backgroundColor: "rgba(227, 236, 255, 0.18)" });
+    expect(style("zone-bar-left")).toMatchObject({ position: "absolute", top: 0, bottom: 0, left: 0, width: 6, backgroundColor: "#8EAAE8" });
+    expect(style("zone-bar-right")).toMatchObject({ position: "absolute", top: 0, bottom: 0, right: 0, width: 6, backgroundColor: "#8EAAE8" });
+    expect(screen.getByTestId("zone")).toContainElement(screen.getByTestId("zone-text"));
+    rerender(
+      <JournalRoutineExpansion planned={false} testID="zone">
+        <Text testID="zone-text">Alpha</Text>
+      </JournalRoutineExpansion>,
+    );
+    // Routine non planifiée : teinte grise de la carte.
+    expect(style("zone-band").backgroundColor).toBe("rgba(240, 240, 245, 0.18)");
+    expect(style("zone-bar-left").backgroundColor).toBe("#B8BAC9");
   });
 
   it("ligne 3 tronquée par « + » : les noms entiers qui tiennent, puis « + »", () => {
