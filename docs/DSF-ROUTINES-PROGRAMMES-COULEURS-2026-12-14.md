@@ -18,7 +18,7 @@ Date : 14/12/2026 — décision D-638 (registre, ch07 ; numéro provisoire, renu
 - Deux **barres verticales de 6 px** aux bords gauche et droit de la bande, hauteur 42 px (même position que les traits épais des cartes), de la teinte la plus foncée du programme.
 - Contenu : nom du programme à gauche (alignement de la colonne de contenu, 16 px), dates à droite (gris #595E66, marge droite de 10 px dans la colonne), **pas de pastille ronde**.
 - Nom en petites capitales **imitées** (la police Inter n'a pas la fonction) : tout le texte en majuscules, Inter Semi Bold, couleur #141414, **première lettre de chaque mot en taille 15, les autres lettres en taille 12**, espacement des lettres +6 %.
-- **Couleur du programme (à valider, proposition)** : issue du thème de couleurs du programme (D-694 : 9 thèmes de 6 couleurs ordonnées, `PHASE_THEME_COLORS`). Bande = **couleur n° 1 du thème, en aplat**. Barres = même teinte, saturation max(saturation de la couleur, 60 %), luminosité 28 %. Aucune teinte propre aux programmes n'est inventée.
+- **Couleur du programme (décision de Hermann du 14/12/2026)** : issue du thème de couleurs du programme (D-694 : 9 thèmes de 6 couleurs ordonnées, `PHASE_THEME_COLORS`). Bande = **couleur n° 1 du thème, en aplat**. Barres = même teinte, saturation max(saturation de la couleur, 60 %), luminosité 28 %. Aucune teinte propre aux programmes n'est inventée. Exemples dessinés : « Préparation trail » (thème Océan) bande #D3E6F5, barres #1A4D74 ; « Rééducation genou » (thème Nature) bande #D3E2CC, barres #38721D.
 - **« Sans programme »** : même bande en argent, dégradé vertical #EEF0F4 (haut) → #DADEE6 (bas), sans liseré, barres en argent foncé (voir 4), même titre.
 
 ## 3. Cartes de routine : verre argenté neutre (toutes les routines)
@@ -51,6 +51,5 @@ Contenus, textes, chevrons, ordre des routines, filtres, gestes ; composant de l
 
 ## 6. Points à valider
 
-- Couleur du thème portée par la bande (proposition du 2 ci-dessus).
 - Rendu des reflets sur iPhone (contour blanc sur fond argenté clair : discret) ; si trop discret, foncer légèrement l'argent du fond.
 - En React Native, le contour en dégradé angulaire n'existe pas : réutiliser le contour des boutons flottants verre déjà développés ; à défaut, dégradé linéaire diagonal avec les mêmes arrêts.

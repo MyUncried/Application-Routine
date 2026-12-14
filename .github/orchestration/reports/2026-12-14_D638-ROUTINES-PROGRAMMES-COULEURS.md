@@ -30,3 +30,6 @@ Décision de Hermann : le verre argenté est déployé sur toutes les cartes de 
 
 ## Complément 10:45
 DSF `docs/DSF-ROUTINES-PROGRAMMES-COULEURS-2026-12-14.md` créé (valeurs exactes des effets), entrée ajoutée à `docs/INDEX.md`, prompt réécrit de façon autonome. Point à valider : couleur du thème portée par la bande (proposition : couleur n° 1 en aplat, barres sombres). Figma non rafraîchi sur ce point : ses bandes viennent de l'essai.
+
+## Complément 10:50
+Hermann valide la règle de couleur (couleur n° 1 du thème en aplat, barres foncées dérivées). Figma rafraîchi : bandes et traits des cartes avec Océan #D3E6F5 / barres #1A4D74 et Nature #D3E2CC / barres #38721D. Plus aucun point ouvert. Rendu non vérifié visuellement.
