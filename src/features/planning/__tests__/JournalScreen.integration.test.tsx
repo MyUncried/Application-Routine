@@ -162,7 +162,7 @@ describe("Journal des routines (D-535)", () => {
     expect(screen.queryByTestId(`journal-card-${second.id}-slots`)).toBeNull();
     expect(text(`journal-card-${second.id}-exercises-label`)).toBe("Squat");
     expect(screen.queryByTestId(`journal-card-${second.id}-program-label`)).toBeNull();
-    expect(text("journal-group-no-program-name")).toBe("Sans programme");
+    expect(screen.getByTestId("journal-group-no-program-name").props.accessibilityLabel).toBe("Sans programme");
     expect(screen.queryByTestId("journal-group-no-program-dot")).toBeNull();
     expect(screen.queryByTestId("journal-group-no-program-dates")).toBeNull();
     expect(text(`journal-card-${second.id}-repetition`)).toBe("Une seule fois");
@@ -192,7 +192,7 @@ describe("Journal des routines (D-535)", () => {
   it("D-695 (14/12/2026) : groupes par programme — date de début la plus récente d'abord, « Sans programme » en dernier, groupe vide absent ; en-têtes", async () => {
     const a = await sessions.createStructured(input("Alpha"));
     const programs = new SqliteProgramRepository(database);
-    const program = (id: string, name: string, startDate: string, endDate: string): Program => ({
+    const program = (id: string, name: string, startDate: string, endDate: string, phaseTheme: Program["phaseTheme"] = "OCEAN"): Program => ({
       id,
       name,
       objective: null,
@@ -200,12 +200,12 @@ describe("Journal des routines (D-535)", () => {
       endDate,
       endFixed: false,
       painTracking: false,
-      phaseTheme: "OCEAN",
+      phaseTheme,
       terminatedAt: null,
       createdAt: "2026-10-01T08:00:00.000Z",
       updatedAt: "2026-10-01T08:00:00.000Z",
     });
-    await programs.save(program("p-old", "Rééducation genou", "2030-07-01", "2030-09-30"));
+    await programs.save(program("p-old", "Rééducation genou", "2030-07-01", "2030-09-30", "ARDOISE"));
     await programs.save(program("p-new", "Préparation trail", "2030-08-01", "2030-10-31"));
     await programs.save(program("p-empty", "Vide", "2030-09-01", "2030-12-31"));
     const free = await plan({ name: "Libre", startDate: "2030-08-20", entries: [entry(a.id, "g1")] });
@@ -229,15 +229,40 @@ describe("Journal des routines (D-535)", () => {
     ]);
     // Un groupe vide n'est pas affiché.
     expect(screen.queryByTestId("journal-group-p-empty")).toBeNull();
-    // En-tête : pastille couleur 1 du thème, nom (15 Semi Bold), dates du programme (12 gris), format de la carte du catalogue.
-    expect(text("journal-group-p-new-name")).toBe("Préparation trail");
-    expect(StyleSheet.flatten(screen.getByTestId("journal-group-p-new-name").props.style)).toMatchObject({ fontSize: 15, fontFamily: "Inter_600SemiBold" });
+    // D-638 (14/12/2026) : bande pleine largeur de 42, couleur 1 du thème en aplat ; barres de 6 à la teinte foncée (saturation ≥ 60 %,
+    // luminosité 28 %) ; plus de pastille. Océan : #D3E6F5 / #1A4D74 (exemple du DSF) ; Ardoise (thème pâle et gris) : #EEF0F3 / #1D3F72.
+    const flat = (id: string) => StyleSheet.flatten(screen.getByTestId(id).props.style);
+    expect(flat("journal-group-p-new")).toMatchObject({ height: 42, backgroundColor: "#D3E6F5" });
+    expect(flat("journal-group-p-new").borderRadius).toBeUndefined();
+    expect(flat("journal-group-p-new").borderWidth).toBeUndefined();
+    expect(flat("journal-group-p-new-bar-left")).toMatchObject({ position: "absolute", left: 0, width: 6, backgroundColor: "#1A4D74" });
+    expect(flat("journal-group-p-new-bar-right")).toMatchObject({ right: 0, width: 6, backgroundColor: "#1A4D74" });
+    expect(flat("journal-group-p-old")).toMatchObject({ backgroundColor: "#EEF0F3" });
+    expect(flat("journal-group-p-old-bar-left")).toMatchObject({ backgroundColor: "#1D3F72" });
+    expect(screen.queryByTestId("journal-group-p-new-dot")).toBeNull();
+    // « Sans programme » : bande argent (dégradé), barres argent foncé (dégradé), sans aplat.
+    expect(flat("journal-group-no-program").backgroundColor).toBeUndefined();
+    expect(screen.getByTestId("journal-group-no-program-silver")).toBeTruthy();
+    expect(flat("journal-group-no-program-bar-left").backgroundColor).toBeUndefined();
+    expect(screen.getByTestId("journal-group-no-program-bar-left-silver")).toBeTruthy();
+    // Nom en petites capitales imitées : majuscules, initiales en 15, le reste en 12, Semi Bold, +6 % ; dates (12 gris) à droite.
+    const title = screen.getByTestId("journal-group-p-new-name");
+    expect(title.props.accessibilityLabel).toBe("Préparation trail");
+    expect(StyleSheet.flatten(title.props.style)).toMatchObject({ fontSize: 12, fontFamily: "Inter_600SemiBold", letterSpacing: 0.72 });
+    expect(screen.getAllByTestId("journal-group-p-new-name-initial").map((node) => [String(node.props.children), StyleSheet.flatten(node.props.style).fontSize])).toEqual([["P", 15], ["T", 15]]);
     expect(text("journal-group-p-new-dates")).toBe("1er août – 31 oct.");
     expect(StyleSheet.flatten(screen.getByTestId("journal-group-p-new-dates").props.style).fontSize).toBe(12);
-    expect(StyleSheet.flatten(screen.getByTestId("journal-group-p-new-dot").props.style)).toMatchObject({ width: 10, height: 10, backgroundColor: "#D3E6F5" });
-    // Recette du 14/12/2026 : cartes de 80, emplacements de 84 inchangés — 2 au-dessus, 6 au-dessous, soit 8 entre les cartes.
-    // [Espace de 4 entre les cartes — remplacé.]
-    expect(StyleSheet.flatten(screen.getByTestId(`journal-item-${oldLate.id}`).props.style)).toMatchObject({ paddingTop: 2, paddingBottom: 6 });
+    // Écarts : 12 au-dessus de la première bande, 28 au-dessus des suivantes, 12 au-dessous ; cartes de 90 (3 + 84 + 3), sans écart.
+    expect(flat("journal-group-p-new-block")).toMatchObject({ paddingTop: 12, paddingBottom: 12 });
+    expect(flat("journal-group-p-old-block")).toMatchObject({ paddingTop: 28, paddingBottom: 12 });
+    expect(flat("journal-group-no-program-block")).toMatchObject({ paddingTop: 28, paddingBottom: 12 });
+    expect(flat(`journal-item-${oldLate.id}`)).toMatchObject({ paddingTop: 3, paddingBottom: 3 });
+    expect(flat(`journal-card-${oldLate.id}`).minHeight).toBe(84);
+    // Cartes en verre ; traits à la teinte foncée du programme (argent foncé sans programme).
+    expect(screen.getByTestId(`journal-card-${oldLate.id}-glass-frame`)).toBeTruthy();
+    expect(flat(`journal-card-${oldLate.id}-accent-left`)).toMatchObject({ backgroundColor: "#1D3F72" });
+    expect(flat(`journal-card-${recent.id}-accent-right`)).toMatchObject({ backgroundColor: "#1A4D74" });
+    expect(screen.getByTestId(`journal-card-${free.id}-accent-left-silver`)).toBeTruthy();
     // Recherche inchangée : un groupe sans routine retenue disparaît.
     fireEvent.changeText(screen.getByTestId("journal-search"), "Récent");
     expect(screen.getByTestId("journal-group-p-new")).toBeTruthy();
@@ -419,7 +444,8 @@ describe("Journal des routines (D-535)", () => {
     // remplacé.]
     expect(screen.queryByTestId(`journal-card-${routine.id}-slots-badge`)).toBeNull();
     expect(text(`journal-card-${routine.id}-exercises-label`)).toBe("Squat");
-    expect(screen.queryByTestId(`journal-card-${routine.id}-planned`) ?? screen.queryByTestId(`journal-card-${routine.id}-idle`)).toBeTruthy();
+    // D-638 : traits de la carte en verre, sans code d'état (sans programme : argent foncé). [Repère « planned » / « idle » — remplacé.]
+    expect(screen.getByTestId(`journal-card-${routine.id}-accent-left-silver`)).toBeTruthy();
     fireEvent(screen.getByTestId(`journal-item-${routine.id}-swipe-card`), "accessibilityAction", { nativeEvent: { actionName: "duplicate" } });
     expect(mockPush).toHaveBeenLastCalledWith({ pathname: "/planning", params: { duplicateOf: routine.id } });
     fireEvent(screen.getByTestId(`journal-item-${routine.id}-swipe-card`), "accessibilityAction", { nativeEvent: { actionName: "delete" } });

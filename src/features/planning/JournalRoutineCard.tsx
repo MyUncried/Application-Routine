@@ -4,6 +4,7 @@ import { Pressable, StyleSheet, Text, View, type LayoutChangeEvent, type StylePr
 import Reanimated, { Easing, useAnimatedStyle, withTiming } from "react-native-reanimated";
 
 import { ParcoursBadge } from "@/features/planning/ParcoursBadge";
+import { AccentBar, GLASS_BODY_STOPS, GLASS_FRAME_STOPS, GlassSurface, GradientFill, SilverGauge } from "@/features/planning/silverGlass";
 import { CIRCUIT_REVEAL_BEZIER } from "@/features/sessions/CircuitHeader";
 import { fitCategoryCount } from "@/features/sessions/SessionCard";
 import { strings } from "@/shared/i18n";
@@ -48,11 +49,12 @@ import { useReduceMotion } from "@/shared/ui/useReduceMotion";
  * calendrier (ligne 3) — remplacés pour la carte complète. Variantes `compact` et `selection` inchangées.]
  */
 
-// Recette du 14/12/2026 (Hermann, Routines : « diminue de 2px la hauteur des cartes en haut et en bas, laisse l'emplacement des
-// cartes tel qu'il est ») : 80. L'emplacement de 84 est gardé par la marge de 2 de chaque côté de la carte dans la liste
-// (`JournalScreen`, `item`). [84 — remplacé.]
-export const JOURNAL_ROW_HEIGHT = 80;
+// D-638 (Hermann, 14/12/2026 ; DSF Routines — couleurs des programmes § 1) : carte de 90 avec 3 de marge interne en haut et en bas
+// (`JournalScreen`, `item`), cadre des dates de 84. [Recette du 14/12/2026 : cadre de 80 dans un emplacement de 84 (2 de chaque
+// côté) — remplacé.]
+export const JOURNAL_ROW_HEIGHT = 84;
 const FRAME_WIDTH = 80;
+const FRAME_RADIUS = 10;
 const BAR_WIDTH = 6;
 /** D-695 (14/12/2026 ; Figma `14706:26801`) : jauge à 10 du repère d'état et 10 du bord droit du cadre. */
 const GAUGE_INSET = 10;
@@ -87,6 +89,7 @@ export function JournalRoutineCard({
   onToggleExpanded,
   selection,
   compact = false,
+  glass,
   testID,
 }: {
   /** Cadre : date de création (`compact`, `selection`) ; D-695 : date de début (carte complète). */
@@ -147,6 +150,12 @@ export function JournalRoutineCard({
    * `onToggleExpanded` sont ignorés.
    */
   readonly compact?: boolean;
+  /**
+   * D-638 (Hermann, 14/12/2026 ; DSF Routines — couleurs des programmes § 3 et 4) : carte complète de la vue Routines en verre
+   * argenté neutre (cadre des dates, corps, jauge), traits épais gauche et droit à la teinte foncée du programme (`accent`), argent
+   * foncé sans programme (`null`) ; les traits ne codent plus l'état (`planned` ignoré pour la couleur). Absent : teintes d'état.
+   */
+  readonly glass?: { readonly accent: string | null };
   readonly testID: string;
 }) {
   const t = strings.planning.journal;
@@ -239,19 +248,49 @@ export function JournalRoutineCard({
   const tint = planned ? TINTS.planned : TINTS.idle;
   const filled = Math.max(0, Math.min(1, progress));
   return (
-    <View style={[styles.row, styles.fullRow]} testID={testID}>
-      <View style={[styles.band, { backgroundColor: tint.band }]} />
-      <View style={[styles.bar, styles.barRight, { backgroundColor: tint.bar }]} />
+    <View style={[styles.row, styles.fullRow, glass === undefined ? null : styles.glassRow]} testID={testID}>
+      {glass === undefined ? (
+        <>
+          <View style={[styles.band, { backgroundColor: tint.band }]} />
+          <View style={[styles.bar, styles.barRight, { backgroundColor: tint.bar }]} />
+        </>
+      ) : (
+        <>
+          {/* D-638 : corps — horizontal blanc 70 % → #E2E5EB 55 %, contour à reflets de 1, reflet haut blanc 90 %. */}
+          <View style={styles.band} pointerEvents="none">
+            <GlassSurface fill={GLASS_BODY_STOPS} fillDirection="horizontal" contourWidth={1} highlightOpacity={0.9} testID={`${testID}-glass-body`} />
+          </View>
+          <AccentBar accent={glass.accent} style={[styles.bar, styles.barRight]} testID={`${testID}-accent-right`} />
+        </>
+      )}
       {/* [D-695 du 13/12/2026 : barre d'avancement de 3 en bas de la carte, de la colonne gauche au repère de droite — remplacée
           le 14/12/2026 par la jauge de la colonne gauche.] */}
       <Pressable
         onPress={onOpen}
         accessibilityRole="button"
         accessibilityLabel={`${t.edit}, ${name}`}
-        style={[styles.frame, styles.fullFrame, { backgroundColor: tint.frame }]}
+        style={[styles.frame, styles.fullFrame, glass === undefined ? { backgroundColor: tint.frame } : styles.glassFrame]}
         testID={`${testID}-frame`}
       >
-        <View style={[styles.bar, { backgroundColor: tint.bar }]} testID={`${testID}-${planned ? "planned" : "idle"}`} />
+        {glass === undefined ? (
+          <View style={[styles.bar, { backgroundColor: tint.bar }]} testID={`${testID}-${planned ? "planned" : "idle"}`} />
+        ) : (
+          <>
+            {/* D-638 : cadre des dates — ombre portée #141929 10 % (0 ; 2), flou 8 ; diagonale blanc → #ECEEF2 → #D4D8E0 ; contour à
+                reflets de 1,2 ; reflet haut blanc 95 %. */}
+            <View style={styles.glassShadow} pointerEvents="none" testID={`${testID}-glass-shadow`} />
+            <GlassSurface
+              fill={GLASS_FRAME_STOPS}
+              fillDirection="diagonal"
+              contourWidth={1.2}
+              highlightOpacity={0.95}
+              radius={FRAME_RADIUS}
+              initialSize={{ width: FRAME_WIDTH, height: JOURNAL_ROW_HEIGHT }}
+              testID={`${testID}-glass-frame`}
+            />
+            <AccentBar accent={glass.accent} style={styles.bar} testID={`${testID}-accent-left`} />
+          </>
+        )}
         {/* D-695 (Hermann, 14/12/2026 ; Figma `14706:26801`) : date de début (14 Semi Bold) ; « au » (10) + date de fin (12 Regular
             gris) ; jauge 11 sous la date de fin ; l'ensemble centré verticalement. */}
         <Text style={styles.startDate} maxFontSizeMultiplier={MAX_SCALE} numberOfLines={1} testID={`${testID}-date`}>
@@ -267,9 +306,14 @@ export function JournalRoutineCard({
         </Text>
         {/* D-695 (14/12/2026) : jauge d'avancement — part remplie = créneaux complétés / planifiés (`routineProgress`), vide tant
             qu'aucun n'est complété. */}
-        <View style={styles.gauge} pointerEvents="none" testID={`${testID}-progress`}>
-          <View style={[styles.gaugeFill, { width: `${filled * 100}%` }]} testID={`${testID}-progress-fill`} />
-        </View>
+        {glass === undefined ? (
+          <View style={styles.gauge} pointerEvents="none" testID={`${testID}-progress`}>
+            <View style={[styles.gaugeFill, { width: `${filled * 100}%` }]} testID={`${testID}-progress-fill`} />
+          </View>
+        ) : (
+          // D-638 : jauge argentée, 6 visibles.
+          <SilverGauge ratio={filled} style={styles.glassGauge} testID={`${testID}-progress`} />
+        )}
       </Pressable>
       <Pressable
         onPress={onToggleExpanded}
@@ -338,10 +382,16 @@ function RotatingChevron({ expanded, testID }: { readonly expanded: boolean; rea
 export function JournalRoutineExpansion({
   planned,
   bottomPadding = spacing[8],
+  glass,
   testID,
   children,
 }: {
   readonly planned: boolean;
+  /**
+   * D-638 (14/12/2026) : zone dépliée d'une carte en verre — traits à la teinte foncée du programme (argent foncé sans programme),
+   * continus avec ceux de la carte ; fond du corps de la carte (dégradé horizontal du verre). Absent : teintes d'état.
+   */
+  readonly glass?: { readonly accent: string | null };
   /** Marge sous le contenu ; par défaut celle du haut (8). Le Journal la réduit de la marge propre à son dernier élément. */
   readonly bottomPadding?: number;
   readonly testID: string;
@@ -349,10 +399,20 @@ export function JournalRoutineExpansion({
 }) {
   const tint = planned ? TINTS.planned : TINTS.idle;
   return (
-    <View style={styles.expansion} testID={testID}>
-      <View style={[styles.expansionBand, { backgroundColor: tint.band }]} pointerEvents="none" testID={`${testID}-band`} />
-      <View style={[styles.bar, { backgroundColor: tint.bar }]} pointerEvents="none" testID={`${testID}-bar-left`} />
-      <View style={[styles.bar, styles.barRight, { backgroundColor: tint.bar }]} pointerEvents="none" testID={`${testID}-bar-right`} />
+    <View style={[styles.expansion, glass === undefined ? null : styles.glassRow]} testID={testID}>
+      {glass === undefined ? (
+        <>
+          <View style={[styles.expansionBand, { backgroundColor: tint.band }]} pointerEvents="none" testID={`${testID}-band`} />
+          <View style={[styles.bar, { backgroundColor: tint.bar }]} pointerEvents="none" testID={`${testID}-bar-left`} />
+          <View style={[styles.bar, styles.barRight, { backgroundColor: tint.bar }]} pointerEvents="none" testID={`${testID}-bar-right`} />
+        </>
+      ) : (
+        <>
+          <GradientFill stops={GLASS_BODY_STOPS} direction="horizontal" testID={`${testID}-band`} />
+          <AccentBar accent={glass.accent} style={styles.bar} testID={`${testID}-bar-left`} />
+          <AccentBar accent={glass.accent} style={[styles.bar, styles.barRight]} testID={`${testID}-bar-right`} />
+        </>
+      )}
       <View style={[styles.expansionContent, { paddingBottom: bottomPadding }]} testID={`${testID}-content`}>{children}</View>
     </View>
   );
@@ -449,6 +509,21 @@ const styles = StyleSheet.create({
   // réduction automatique (« Taille de la police »). [Jauge de 4 pt, rayon 2 ; dates réduites à la largeur — remplacé.]
   gauge: { marginTop: 11, width: FRAME_WIDTH - BAR_WIDTH - 2 * GAUGE_INSET, height: 6, borderRadius: 3, backgroundColor: "#D2D3F2", overflow: "hidden" },
   gaugeFill: { height: 6, borderRadius: 3, backgroundColor: "#6F73E6" },
+  // D-638 (DSF Routines — couleurs des programmes § 3) : variante verre de la vue Routines. Ligne sans fond (le verre est
+  // translucide sur le fond de l'écran) ; cadre sans découpe pour laisser passer l'ombre portée, posée sur un fond plein de même forme.
+  glassRow: { backgroundColor: "transparent" },
+  glassFrame: { overflow: "visible" },
+  glassShadow: {
+    position: "absolute", top: 0, bottom: 0, left: 0, right: 0,
+    borderTopRightRadius: FRAME_RADIUS,
+    borderBottomRightRadius: FRAME_RADIUS,
+    backgroundColor: "#ECEEF2",
+    shadowColor: "#141929",
+    shadowOpacity: 0.1,
+    shadowOffset: { width: 0, height: 2 },
+    shadowRadius: 4,
+  },
+  glassGauge: { marginTop: 11, width: FRAME_WIDTH - BAR_WIDTH - 2 * GAUGE_INSET },
   // Corps : chevron à 8 du cadre ; textes à 12 du repère de droite ; lignes centrées verticalement.
   fullBody: { paddingRight: BAR_WIDTH + spacing[12], gap: 0 },
   // Ligne 1 de 18 (hauteur du Ⓟ) : écart de 9 constant sous le nom, parcours ou non.

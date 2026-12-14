@@ -36,7 +36,7 @@ describe("JournalRoutineCard — carte de sélection (contre-recette du 23/11/20
 });
 
 /**
- * D-695 (Hermann, 14/12/2026 ; Figma « Carte routine » `14706:26801`) : carte complète du Journal — hauteur 84 (80 depuis la recette du 14/12/2026), dates de début et
+ * D-695 (Hermann, 14/12/2026 ; Figma « Carte routine » `14706:26801`) : carte complète du Journal — hauteur 84 (D-638 : cadre de 84 dans une carte de 90), dates de début et
  * de fin, jauge d'avancement dans la colonne gauche, exercices (ligne 2), fréquence (ligne 3). [13/12/2026 : pastille du programme,
  * répétition en ligne 2, barre d'avancement sur la largeur — remplacé.] Jest n'exerce pas la mise en page : vérification sur iPhone
  * nécessaire.
@@ -68,7 +68,7 @@ describe("JournalRoutineCard — carte complète (D-695)", () => {
     expect(screen.queryByTestId("card-detail")).toBeNull();
     expect(screen.queryByTestId("card-slots")).toBeNull();
     expect(screen.queryByTestId("card-slots-badge")).toBeNull();
-    expect(StyleSheet.flatten(screen.getByTestId("card").props.style).minHeight).toBe(80);
+    expect(StyleSheet.flatten(screen.getByTestId("card").props.style).minHeight).toBe(84);
   });
 
   it("« sans fin » : sans « au »", () => {

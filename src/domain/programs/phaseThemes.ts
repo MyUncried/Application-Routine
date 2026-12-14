@@ -101,3 +101,32 @@ export function phaseDarkColor(hex: string): string {
   const hexOf = (value: number) => Math.round((value + m) * 255).toString(16).padStart(2, "0").toUpperCase();
   return `#${hexOf(rr)}${hexOf(gg)}${hexOf(bb)}`;
 }
+
+/**
+ * D-638 (Hermann, 14/12/2026 ; DSF Routines — couleurs des programmes § 2) : teinte la plus foncée d'un programme — barres de la
+ * bande de l'en-tête et traits épais des cartes de la vue Routines. Même teinte que la couleur donnée, saturation max(saturation,
+ * 60 %), luminosité 28 % (« Préparation trail », Océan : #D3E6F5 → #1A4D74 ; « Rééducation genou », Nature : #D3E2CC → #38721D).
+ */
+export function phaseDeepColor(hex: string): string {
+  const [r, g, b] = channels(hex).map((channel) => channel / 255) as unknown as [number, number, number];
+  const max = Math.max(r, g, b);
+  const min = Math.min(r, g, b);
+  const l = (max + min) / 2;
+  const d = max - min;
+  const s = d === 0 ? 0 : d / (1 - Math.abs(2 * l - 1));
+  let h = 0;
+  if (d !== 0) {
+    if (max === r) h = 60 * (((g - b) / d) % 6);
+    else if (max === g) h = 60 * ((b - r) / d + 2);
+    else h = 60 * ((r - g) / d + 4);
+  }
+  if (h < 0) h += 360;
+  const nl = 0.28;
+  const ns = Math.max(s, 0.6);
+  const c = (1 - Math.abs(2 * nl - 1)) * ns;
+  const x = c * (1 - Math.abs(((h / 60) % 2) - 1));
+  const m = nl - c / 2;
+  const [rr, gg, bb] = h < 60 ? [c, x, 0] : h < 120 ? [x, c, 0] : h < 180 ? [0, c, x] : h < 240 ? [0, x, c] : h < 300 ? [x, 0, c] : [c, 0, x];
+  const hexOf = (value: number) => Math.round((value + m) * 255).toString(16).padStart(2, "0").toUpperCase();
+  return `#${hexOf(rr)}${hexOf(gg)}${hexOf(bb)}`;
+}

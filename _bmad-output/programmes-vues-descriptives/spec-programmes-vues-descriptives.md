@@ -709,7 +709,7 @@ Recette du 14/12/2026 (Hermann, capture iPhone), recopiée : « Pourquoi ne resp
 | Vue Routines groupée, carte révisée, fréquence en toutes lettres | B | D-695 (révision du 14/12/2026) | Branche de documentation, selon Hermann. Aucun patch préparé. |
 | Pas d'année, tailles fixes, jauge plus haute | B | Recette du 14/12/2026 ci-dessus | La règle « année si différente » du registre D-695 (branche de documentation) contredit « Pas d'année » ; non corrigée ici (source normative sur la branche de documentation). |
 | Hauteur 6 de la jauge, fréquences non listées | C | — | Interprétations ci-dessus. |
-| Carte de 80 au lieu de 84, emplacements inchangés (2 au-dessus et 2 au-dessous, 8 entre les cartes) | B | Recette du 14/12/2026, Hermann : « Écran calendrier, vue Routines : diminue de 2px la hauteur des cartes en haut et en bas, laisse l'emplacement des cartes tel qu'il est, cela va augmenter l'espace entre de six cartes » | Registre D-695 « Hauteur : 84 » : `patch-D695-hauteur-80.patch`, `git apply --check` OK sur `origin/docs/programmes-paliers-reconciliation-20261210` — **préparé, non appliqué**. Écart sous l'en-tête de groupe : 6 au lieu de 4 (conséquence des emplacements gardés). |
+| Carte de 80 au lieu de 84, emplacements inchangés (2 au-dessus et 2 au-dessous, 8 entre les cartes) | B | Recette du 14/12/2026, Hermann : « Écran calendrier, vue Routines : diminue de 2px la hauteur des cartes en haut et en bas, laisse l'emplacement des cartes tel qu'il est, cela va augmenter l'espace entre de six cartes » | Registre D-695 « Hauteur : 84 » : `patch-D695-hauteur-80.patch`, `git apply --check` OK sur `origin/docs/programmes-paliers-reconciliation-20261210` — **préparé, non appliqué**. [14/12/2026 : devenu sans objet — D-638 remet le cadre à 84 dans une carte de 90 ; à ne pas appliquer.] Écart sous l'en-tête de groupe : 6 au lieu de 4 (conséquence des emplacements gardés). |
 | Zone dépliée : marge du bas égale à celle du haut (8 sous la dernière ligne quand le nom de séance ouvre la zone, 12 quand la composition l'ouvre ; au lieu de 16) | B | Recette du 14/12/2026, Hermann : « Et en mode déployé réduis aussi la hauteur du cadre de manière à ce que la marge en bas soit égale à celle d'en haut » | Spec du lot seulement : le registre ne fixe pas ces marges. Marges internes de la composition (`SessionCompositionTree`, partagée avec les catalogues) inchangées. |
 
 ## Recette du 14/12/2026 — corrections D-697 et carte de routine dépliée
@@ -734,3 +734,31 @@ Source : cahier « Recette Programmes lot 2 » (KO `d697-fin`, `d697-format`, `d
 Documents : registre D-697 mis à jour par le patch `patch-D697-recette-1412.patch` (contrôlé par `git apply --check` sur un index temporaire à `cff35c7b4` de `docs/programmes-paliers-reconciliation-20261210`) — **préparé, non appliqué**. La règle r21-j-deploye et D-695 (carte dépliée) restent à annoter dans la documentation de la branche normative.
 
 À CLARIFIER : couleur du fond de la zone dépliée (bande de la carte `rgba(227,236,255,0.18)` / `rgba(240,240,245,0.18)` retenue ; alternative plus marquée `#E3ECFF` / `#F0F0F5`) ; plein écran aussi pour « Planifier une séance » (conséquence technique de h).
+
+## D-638 — Routines : séparation et code couleur des programmes, cartes en verre argenté (14/12/2026)
+
+Source normative : registre D-638 et `docs/DSF-ROUTINES-PROGRAMMES-COULEURS-2026-12-14.md`, branche `docs/planification-grille-creneaux` (`912eb1d66`, non fusionnée ici). Figma « Calendrier — Journal — MVP » (mise en page).
+
+### Réalisation
+
+- En-tête de programme : bande pleine largeur de 42, angles droits, sans liseré, couleur 1 du thème (`journalGroupColor`, `PHASE_THEME_COLORS`) ; barres de 6 aux bords, teinte foncée `phaseDeepColor` (même teinte, saturation max(s, 60 %), luminosité 28 %) ; nom en petites capitales imitées (`smallCapsParts`, 15 / 12, +6 %) ; dates à droite ; plus de pastille.
+- « Sans programme » : bande en dégradé #EEF0F4 → #DADEE6, barres argent foncé #96A0AA → #707989.
+- Cartes complètes de la vue Routines : variante `glass` de `JournalRoutineCard` (et de `JournalRoutineExpansion`) — cadre, corps et jauge en verre argenté (`silverGlass.tsx`, `react-native-svg`) ; traits à la teinte foncée du programme. Variantes `compact` et `selection` (modales) inchangées.
+- Espacements : éléments sans écart ; carte de 90 (3 + cadre 84 + 3) ; 12 au-dessus de la première bande, 28 au-dessus des suivantes, 12 au-dessous.
+
+### Interprétations techniques (à confirmer sur iPhone)
+
+- Contour à reflets : les boutons flottants développés ont un liseré blanc uniforme (pas de dégradé angulaire) ; repli du DSF § 6 : dégradé linéaire diagonal blanc 95 / 15 / 85 / 15 / 95 %.
+- Ombres intérieures (reflet du bord haut, creux de la jauge ; décalage 1, flou 0 ou 1) : trait de 1 au bord haut, de la couleur et de l'opacité de l'ombre. Ombre portée du cadre : `shadowRadius` 4 (flou 8 / 2, convention de `FloatingCreateButton`).
+- Jauge : 6 de haut en un seul dégradé (le « contour extérieur de 1 de même dégradé » donne le même rendu).
+- Zone dépliée d'une carte en verre : fond = dégradé du corps de la carte, traits à la teinte foncée du programme (règle de la recette du 14/12/2026 : « fond de la carte », bandes continues).
+- Écarts : suivis du tableau du DSF § 1 (élément d'en-tête 66 / 82, carte 90 avec 3 de marge interne) ; entre la bande et le cadre de la première carte : 12 + 3 = 15 visibles. Le registre dit « mesurés entre le bord d'une carte et la bande » : À CLARIFIER si 12 visibles sont attendus.
+- Nom du programme : lu par VoiceOver dans sa casse d'origine (`accessibilityLabel`).
+
+### Synchronisation code / documentation
+
+| Comportement touché | Classe | Source | Documents |
+|---|---|---|---|
+| Bandes de programme, « Sans programme » argent, cartes en verre, traits à la teinte du programme, écarts | A | D-638 et DSF du 14/12/2026 (branche `docs/planification-grille-creneaux`) | Aucun : la source normative existe déjà. Les règles D-695 contraires (pastille, en-tête de 32, 4 entre les cartes, traits d'état) sont annotées par D-638 lui-même sur cette branche. |
+| Cadre de 84 dans une carte de 90 | A | D-638 / DSF § 1 | Remplace la demande de recette du 14/12/2026 (cadre de 80 dans un emplacement de 84) ; `patch-D695-hauteur-80.patch` **devenu sans objet, à ne pas appliquer**. |
+| Contour, ombres intérieures, fond de la zone dépliée | D / C | Interprétations ci-dessus | À confirmer sur iPhone. |

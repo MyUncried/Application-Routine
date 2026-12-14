@@ -16,6 +16,7 @@ import {
   journalDateColumn,
   journalExerciseNames,
   journalGroupColor,
+  journalGroupDeepColor,
   journalRepetitionLabel,
   isJournalRoutineVisible,
   isSameJournalName,
@@ -28,6 +29,7 @@ import { JOURNAL_ROW_HEIGHT, JournalRoutineCard, JournalRoutineExpansion } from 
 import { SwipeActionsRow, type SwipeAction } from "@/features/activities/SwipeActionsRow";
 import { DecisionDialog } from "@/features/sessions/DecisionDialog";
 import { DrawerReveal } from "@/features/sessions/DrawerReveal";
+import { AccentBar, GradientFill, SILVER_BAND_STOPS } from "@/features/planning/silverGlass";
 import { formatPeriod } from "@/features/programs/programPresentation";
 import { useOptionalProgramService } from "@/features/programs/ProgramServiceContext";
 import type { RoutineDeletionPlan } from "@/features/planning/PlanningService";
@@ -193,7 +195,7 @@ export function JournalScreen({ onChangeView }: { readonly onChangeView: (view: 
   // D-695 (Hermann, 14/12/2026) : groupes par programme, sur les routines retenues (un groupe vide n'est pas affiché).
   const rows = groupJournalByProgram(visible, programs).flatMap((group) => [
     { kind: "header" as const, group },
-    ...group.routines.map((routine) => ({ kind: "routine" as const, routine })),
+    ...group.routines.map((routine) => ({ kind: "routine" as const, routine, program: group.program })),
   ]);
 
   const tSessions = strings.screens.sessions;
@@ -340,24 +342,33 @@ export function JournalScreen({ onChangeView }: { readonly onChangeView: (view: 
             {t.noResult}
           </FadeText>
         ) : null}
-        {rows.map((row) => {
+        {rows.map((row, index) => {
           if (row.kind === "header") {
             const { key, program } = row.group;
-            // D-695 (Hermann, 14/12/2026 ; Figma « Calendrier — Journal — MVP » `1992:5510`) : en-tête de groupe de 32, dans la
-            // liste (non collant).
+            // D-638 (Hermann, 14/12/2026 ; DSF Routines — couleurs des programmes § 1 et 2 ; Figma « Calendrier — Journal — MVP ») :
+            // bande pleine largeur d'écran, angles droits, 42, sans liseré — couleur 1 du thème du programme en aplat (`journalGroupColor`),
+            // argent en dégradé vertical pour « Sans programme » ; barres de 6 aux bords de l'écran, teinte foncée du programme
+            // (`journalGroupDeepColor`), argent foncé sans programme ; nom en petites capitales imitées, dates à droite ; 28 au-dessus
+            // (12 pour la première bande), 12 au-dessous. Dans la liste (non collant). [D-695 : en-tête de 32 sur le fond de l'écran,
+            // pastille de la couleur 1 devant le nom en 15, 4 au-dessous — remplacé.]
             return (
-              <View key={`group-${key}`} style={styles.groupHeader} testID={`journal-group-${key}`}>
+              <View key={`group-${key}`} style={[styles.groupBlock, index === 0 ? styles.groupBlockFirst : null]} testID={`journal-group-${key}-block`}>
+              <View
+                style={[styles.groupHeader, program === null ? null : { backgroundColor: journalGroupColor(program) }]}
+                testID={`journal-group-${key}`}
+              >
+                {program === null ? <GradientFill stops={SILVER_BAND_STOPS} direction="vertical" testID={`journal-group-${key}-silver`} /> : null}
+                <AccentBar accent={program === null ? null : journalGroupDeepColor(program)} style={styles.groupBar} testID={`journal-group-${key}-bar-left`} />
+                <AccentBar accent={program === null ? null : journalGroupDeepColor(program)} style={[styles.groupBar, styles.groupBarRight]} testID={`journal-group-${key}-bar-right`} />
                 <View style={styles.groupProgram}>
-                  {program === null ? null : <View style={[styles.groupDot, { backgroundColor: journalGroupColor(program) }]} testID={`journal-group-${key}-dot`} />}
-                  <Text style={styles.groupName} numberOfLines={1} maxFontSizeMultiplier={1.6} testID={`journal-group-${key}-name`}>
-                    {program === null ? strings.planning.plan.noProgram : program.name}
-                  </Text>
+                  <SmallCapsTitle text={program === null ? strings.planning.plan.noProgram : program.name} testID={`journal-group-${key}-name`} />
                 </View>
                 {program === null ? null : (
                   <Text style={styles.groupDates} numberOfLines={1} maxFontSizeMultiplier={1.6} testID={`journal-group-${key}-dates`}>
                     {formatPeriod(program)}
                   </Text>
                 )}
+              </View>
               </View>
             );
           }
@@ -424,6 +435,8 @@ export function JournalScreen({ onChangeView }: { readonly onChangeView: (view: 
                   exercises={journalExerciseNames(sessions)}
                   progress={routineProgress(routine, executions, isStarted).ratio}
                   planned={isActive(routine)}
+                  // D-638 : verre argenté, traits à la teinte foncée du programme (argent foncé sans programme).
+                  glass={{ accent: row.program === null ? null : journalGroupDeepColor(row.program) }}
                   expanded={isExpanded}
                   onOpen={() => openRoutine(routine.id)}
                   onToggleExpanded={() => toggle(routine.id)}
@@ -463,6 +476,7 @@ export function JournalScreen({ onChangeView }: { readonly onChangeView: (view: 
                     de la séance ouvre la zone (8 au-dessus), 12 quand la composition l'ouvre (8 + 4). [8 + 8 = 16 en bas — remplacé.] */}
                 <JournalRoutineExpansion
                   planned={isActive(routine)}
+                  glass={{ accent: row.program === null ? null : journalGroupDeepColor(row.program) }}
                   bottomPadding={sessions.length > 0 && !isSameJournalName(sessions[0]!.name, name) ? 0 : spacing[4]}
                   testID={`journal-item-${routine.id}-expanded`}
                 >
@@ -545,33 +559,76 @@ export function deletionMessage(plan: RoutineDeletionPlan): string {
   return plan.count === 1 ? tDelete.messageOne : fillTemplate(tDelete.messageMany, { count: String(plan.count) });
 }
 
+/** D-638 (DSF Routines — couleurs des programmes § 1) : bande de 42 ; 28 au-dessus (12 pour la première), 12 au-dessous. */
+const GROUP_BAND_HEIGHT = 42;
+const GROUP_GAP_ABOVE = 28;
+const GROUP_GAP_ABOVE_FIRST = 12;
+const GROUP_GAP_BELOW = 12;
+
+/**
+ * D-638 (Hermann, 14/12/2026) : nom du programme en petites capitales imitées (Inter n'a pas la fonction) — tout en majuscules,
+ * première lettre de chaque mot en 15, les autres en 12, Semi Bold, espacement des lettres +6 %.
+ */
+export function smallCapsParts(text: string): readonly { readonly text: string; readonly initial: boolean }[] {
+  const parts: { text: string; initial: boolean }[] = [];
+  for (const token of text.toLocaleUpperCase("fr-FR").split(/(\s+)/)) {
+    if (token === "") continue;
+    if (/^\s+$/.test(token)) {
+      parts.push({ text: token, initial: false });
+      continue;
+    }
+    const [first, ...rest] = Array.from(token);
+    parts.push({ text: first!, initial: true });
+    if (rest.length > 0) parts.push({ text: rest.join(""), initial: false });
+  }
+  return parts;
+}
+
+function SmallCapsTitle({ text, testID }: { readonly text: string; readonly testID: string }) {
+  return (
+    <Text style={styles.groupName} numberOfLines={1} maxFontSizeMultiplier={1.6} accessibilityLabel={text} testID={testID}>
+      {smallCapsParts(text).map((part, index) => (
+        <Text key={index} style={part.initial ? styles.groupInitial : null} testID={part.initial ? `${testID}-initial` : undefined}>
+          {part.text}
+        </Text>
+      ))}
+    </Text>
+  );
+}
+
 /** Actions glissées de la taille de l'Agenda (DSF Agenda § 6 : 90 de large), de la hauteur de la carte. */
 const JOURNAL_ACTION_WIDTH = 90;
 
 const styles = StyleSheet.create({
   // Figma : « Planifiées » (« Actives » sur la maquette) et « Terminées » en gris #595E66, nombres en #333 (14).
   list: { flex: 1, marginTop: -CONTEXT_BAND_FADE_HEIGHT },
-  listContent: { paddingTop: spacing[8] + CONTEXT_BAND_FADE_HEIGHT },
+  // D-638 : 12 au-dessus de la première bande, portés par la bande (`groupBlockFirst`). [8 en haut de la liste — remplacé.]
+  listContent: { paddingTop: CONTEXT_BAND_FADE_HEIGHT },
   // D-695 (Hermann, 14/12/2026) : « Espace de 4 pt entre les cartes ». [DSF Journal § 1 : cartes espacées de 8 — remplacé.]
-  // Recette du 14/12/2026 (cartes de 80 au lieu de 84, emplacements inchangés) : 2 au-dessus et 2 de plus au-dessous de la carte,
-  // soit 8 entre deux cartes ; pas de la liste inchangé (88). [4 sous la carte seulement — remplacé.]
-  item: { paddingTop: 2, paddingBottom: spacing[4] + 2 },
-  // D-695 (Figma `1992:5510`) : en-tête de groupe de 32, texte à 10 du haut ; pastille 10 et nom séparés de 8 ; dates au bord
-  // droit, à 10 de la marge de contenu ; 4 sous l'en-tête (écart de la liste).
+  // D-638 (DSF Routines — couleurs des programmes § 1) : éléments empilés sans écart ; carte de 90 — 3 de marge interne en haut et
+  // en bas autour du cadre de 84, soit 6 visibles entre deux cadres. [Recette du 14/12/2026 : cadre de 80, 2 au-dessus et 6
+  // au-dessous — remplacé.]
+  item: { paddingTop: 3, paddingBottom: 3 },
+  // D-638 (DSF Routines — couleurs des programmes § 1 et 2) : élément d'en-tête de 82 (28 + bande 42 + 12), 66 pour le premier (12 +
+  // 42 + 12). Bande : pleine largeur, angles droits, sans liseré, texte centré verticalement ; nom à la marge de contenu (16), dates
+  // à 10 de la marge droite. [D-695 : en-tête de 32, texte à 10 du haut, pastille de 10, 4 au-dessous — remplacé.]
+  groupBlock: { paddingTop: GROUP_GAP_ABOVE, paddingBottom: GROUP_GAP_BELOW },
+  groupBlockFirst: { paddingTop: GROUP_GAP_ABOVE_FIRST },
   groupHeader: {
-    height: 32,
-    paddingTop: 10,
+    height: GROUP_BAND_HEIGHT,
     paddingLeft: layout.screenGutter,
     paddingRight: layout.screenGutter + 10,
-    marginBottom: spacing[4],
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "space-between",
     gap: spacing[8],
   },
-  groupProgram: { flexDirection: "row", alignItems: "center", gap: spacing[8], flexShrink: 1 },
-  groupDot: { width: 10, height: 10, borderRadius: 5 },
-  groupName: { fontFamily: "Inter_600SemiBold", fontWeight: "600", fontSize: 15, color: colors.textPrimary, flexShrink: 1 },
+  groupBar: { position: "absolute", top: 0, bottom: 0, left: 0, width: 6 },
+  groupBarRight: { left: undefined, right: 0 },
+  groupProgram: { flexDirection: "row", alignItems: "center", flexShrink: 1 },
+  // Petites capitales imitées : Inter Semi Bold #141414 ; majuscules réduites en 12, initiales en 15 (`groupInitial`), +6 %.
+  groupName: { fontFamily: "Inter_600SemiBold", fontWeight: "600", fontSize: 12, letterSpacing: 12 * 0.06, color: colors.textPrimary, flexShrink: 1 },
+  groupInitial: { fontSize: 15, letterSpacing: 15 * 0.06 },
   groupDates: { ...type.supporting, lineHeight: undefined, color: colors.textSecondary, flexShrink: 0 },
   // [Zone dépliée aux marges de l'écran, 8 sous la carte (`expanded`) — remplacé le 14/12/2026 par `JournalRoutineExpansion`.]
   // Séances d'un parcours rapprochées (r20-j-deploye, 20/11/2026).

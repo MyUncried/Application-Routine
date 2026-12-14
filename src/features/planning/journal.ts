@@ -3,7 +3,7 @@ import { groupOccurrenceExecutions, occurrenceExecutionKey, occurrenceExecutionS
 import { isRoutineActiveAt, periodOccurrences, routineOccurrences, type IsOccurrenceStarted } from "@/domain/planning/occurrences";
 import { endDateForCount, forEndUnit, generatedRoutineName, routineDisplayName, occurrenceInstant, parseLocalDate, type LocalDate, type Routine } from "@/domain/planning/Routine";
 import type { Program } from "@/domain/programs/Program";
-import { phaseColor } from "@/domain/programs/phaseThemes";
+import { phaseColor, phaseDeepColor } from "@/domain/programs/phaseThemes";
 import { fillTemplate } from "@/features/activities/movementChoicePresentation";
 import { duringLabel, formatRecurrence } from "@/features/planning/planningSummary";
 import { matchesSessionFilters, type SessionCatalogueFilters } from "@/features/sessions/sessionCatalogueFilters";
@@ -154,6 +154,11 @@ export function groupJournalByProgram(routines: readonly Routine[], programs: Re
 /** D-695 (Hermann, 14/12/2026) : pastille de l'en-tête de groupe — « la couleur 1 du thème du programme » (D-694). */
 export function journalGroupColor(program: Pick<Program, "phaseTheme">): string {
   return phaseColor(program.phaseTheme, 0);
+}
+
+/** D-638 (Hermann, 14/12/2026) : teinte foncée du programme — barres de la bande et traits épais des cartes (`phaseDeepColor` de la couleur 1). */
+export function journalGroupDeepColor(program: Pick<Program, "phaseTheme">): string {
+  return phaseDeepColor(journalGroupColor(program));
 }
 
 /**
