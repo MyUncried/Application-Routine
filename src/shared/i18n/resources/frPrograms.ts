@@ -538,13 +538,14 @@ export const programs = {
     /** [interprétation] Aucun palier encore. */
     none: "Aucun palier",
     passNext: "Passer au palier suivant",
-    natures: { MANUAL: "Manuel", DURATION: "Durée", SESSIONS: "Séances", PHASE_TRANSITION: "Transition de phase" },
+    natures: { MANUAL: "Manuel", DURATION: "Durée", SESSIONS: "Séances", PHASE_TRANSITION: "Début de phase" },
     /** [interprétation] Choix de la règle de passage (feuille d'actions). */
     natureChoices: {
       MANUAL: "Manuellement",
       DURATION: "Après une durée définie",
       SESSIONS: "Après N séances",
-      PHASE_TRANSITION: "À la transition de phase",
+      // Hermann, 14/12/2026 : « "à la transition de phase" associé au nom de la phase pas clair […] Remplacer par "En début de phase" ».
+      PHASE_TRANSITION: "En début de phase",
     },
     addParameter: "+ Paramètre",
     reference: "Réf.",

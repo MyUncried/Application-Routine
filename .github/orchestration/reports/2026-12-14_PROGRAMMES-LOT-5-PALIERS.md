@@ -399,3 +399,19 @@ Demandes de Hermann : « Mets une astérisque à côté du titre du palier actif
 - `tsc` et lint : aucune erreur.
 
 **À vérifier sur iPhone** : points 70 et 71 du cahier. Pour le point 71, vérifier que la fiche s'ouvre bien par-dessus la feuille du catalogue.
+
+## Complément — libellé « En début de phase » (14/12/2026)
+
+Hermann : « le terme "à la transition de phase" associé au nom de la phase pas clair, on peut comprendre "En transition vers" ou "En transition de". Remplacer par "En début de phase" ».
+
+**Ce qui change** :
+- Le choix du critère s'intitule « En début de phase ».
+- Son résumé court devient « Début de phase ».
+- En anglais : « At the start of a phase » et « Phase start ».
+- Seuls les libellés changent : la règle D-668 et le code sont identiques.
+
+**Classe** : B. Trois documents de la branche sont annotés (texte d'origine conservé) : la réconciliation des paliers, la DSF Programmes (D-668) et le calendrier, repos et phases. L'annotation du registre (D-668) sera reportée dans le patch D-698 ; elle est préparée, non appliquée.
+
+**Tests** : programmes, planification et i18n : 628 réussis, 1 ignoré. `tsc` : aucune erreur.
+
+**À vérifier sur iPhone** : point 72 du cahier.
