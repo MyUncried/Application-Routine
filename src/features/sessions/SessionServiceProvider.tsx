@@ -209,6 +209,8 @@ function SessionServiceInitializer({
           routine: (routineId) => routineRepository.get(routineId),
           calendarVersions: (programId) => programRepository.calendarVersions(programId),
           occurrenceExecutions: () => occurrenceExecutionRepository.list(),
+          // Référence d'époque (§ 2.4) : valeurs de la séance de référence, lue comme pour le lancement.
+          loadSession: (sessionId) => sessionService.getSessionForConsultation(sessionId),
         }),
         // D-578 à D-581 : finalisation de l'Exécution (ressenti, commentaire, douleur après), même connexion.
         feedback: new SqliteExecutionFeedbackRepository(new ExpoDatabase(nativeDatabase)),
@@ -221,7 +223,7 @@ function SessionServiceInitializer({
     );
     // Réapprovisionnement de la fenêtre des rappels à l'ouverture de l'application.
     void planningService.refreshReminders();
-  }, [planningService, onPlanningServiceReady, onProgramServiceReady, nativeDatabase]);
+  }, [planningService, onPlanningServiceReady, onProgramServiceReady, nativeDatabase, sessionService]);
 
   // Correction (device check Hermann, commentaire 5948936550 ; revue
   // indépendante 5950755410) : CategoryRepository, BodyZoneRepository et

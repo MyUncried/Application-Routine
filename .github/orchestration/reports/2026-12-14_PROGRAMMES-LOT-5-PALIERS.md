@@ -59,3 +59,45 @@ Aucune pour 5A : aucun écran modifié. La migration 61 s'applique au lancement.
 
 - **Commit** : voir le commit de livraison de l'étape 5A sur la branche.
 - **Git** : branche `programmes/lot-5-paliers-20261214`, poussée.
+
+## Étape 5B — palier appliqué au lancement (complément)
+
+### Modifications
+
+- `src/domain/planning/levelApplication.ts` (nouveau) :
+  - paramètres éligibles (§ 6, D-666) avec leur référence ;
+  - application d'un palier : seuls les paramètres suivis changent, la structure jamais ;
+  - paramètres inapplicables écartés (A-P3).
+- `ExecutionService` :
+  - `prepare(sessionId, contexte)` applique le palier avant le figement ;
+  - la séance préparée porte son contexte : lien, palier, paramètres écartés ;
+  - `launchContextKey` (empreinte) ;
+  - `start` lance avec le lien du contexte.
+- `ExecutionScreen` :
+  - contexte résolu avant l'aperçu : lien explicite, sinon rattachement automatique avec les mêmes règles, puis palier ;
+  - contexte revérifié au départ (C34, C47) ;
+  - alerte native « Lancer sans ce paramètre » / « Annuler » (C35) ;
+  - après le départ, palier enregistré (`recordLaunch`).
+- `RoutineLevelService` :
+  - `launchLevel` : palier figé du créneau, sinon palier actif au lancement, rattrapage compris ;
+  - `recordLaunch` ;
+  - référence d'époque relevée depuis la séance de référence.
+- Textes fr et en de l'alerte.
+
+### Tests
+
+- `levelApplication.test.ts` : 4 réussis.
+- `ExecutionService.levels.test.ts` : 4 réussis (P5A-2, P5A-5, P5A-8, P5A-9, P5A-10, P5A-11).
+- `routineLevels.persistence.test.ts` : 7 réussis, dont P5A-6 et P5A-7.
+- Suites `features/programs`, `domain/planning`, `features/execution`, `shared/i18n`, `features/planning` : 946 réussis, 1 ignoré.
+  - 5 échecs dans `ExecutionScreen.suppressionSynthese.test.tsx`. Ils échouent aussi sur `311e6d84c`, le commit de départ du lot, vérifié par un retour temporaire à ce commit. Ils ne sont pas causés par le lot.
+- `tsc` : 0 erreur. eslint : aucune nouvelle erreur (4 erreurs `react-hooks` déjà présentes dans `ExecutionScreen.tsx`, identiques sur la base).
+
+### Hypothèses non démontrées et écarts
+
+- C48 : l'enregistrement du palier suit la création de l'exécution dans une transaction séparée, pas dans la même (écart au plan § 2.5, signalé dans la spec).
+- P5A-3 (créneaux concurrents) et P5A-4 (rappels) reposent sur `autoAttachment` inchangé, déjà testé. Le chemin du rappel n'a pas été rejoué avec des paliers.
+
+### Vérifications sur iPhone
+
+Aucune pour l'instant : aucune routine ne peut recevoir de paliers avant l'étape 5C (matrice).

@@ -23,7 +23,7 @@ Questions posées par écrit, réponses choisies par Hermann :
 | Étape | Contenu | État |
 |---|---|---|
 | 5A | Migration 061, dépôt, modèle, dérivation pure, consolidation transactionnelle | livrée |
-| 5B | Contexte de lancement, application du palier, `prepare` / `start`, palier figé, incompatibilités | à faire |
+| 5B | Contexte de lancement, application du palier, `prepare` / `start`, palier figé, incompatibilités | livrée |
 | 5C | Matrice (PROG 14), paramètres suivis (PROG 14b) | à faire |
 | 5D | Ligne « Paliers », carte de routine, Journal (passage manuel), Agenda | à faire |
 | 5E | Rapport, synchronisation, vérifications iPhone | à faire |
@@ -41,10 +41,22 @@ Questions posées par écrit, réponses choisies par Hermann :
 | C43 | Consolidation avant une nouvelle version du calendrier (dans la transaction de l'édition) et avant un détachement ; les lectures du calendrier se font sur l'état enregistré (ancien calendrier). | Plan détaillé § 2.4, § 2.5. | A |
 | C44 | Concurrence : verrou d'écriture pris avant lecture, clé (routine, palier) et `INSERT OR IGNORE`. Testé par une course simulée sur deux connexions ; le verrou réel de l'appareil n'est pas reproductible sous Node. | P5B-7. | D |
 
+## Choix techniques et interprétations (étape 5B)
+
+| # | Choix | Raison | Classe |
+|---|---|---|---|
+| C45 | Paramètres éligibles codés `SERIES_COUNT`, `TARGET` (cible native : nombre, échec), `SERIES_TABLE` (séries variables, en bloc), `LOAD` (si la charge est activée), `PAUSE`, `ROUNDS` (circuit, cycle), `FORMAT:<réglage>` (durée d'AMRAP, incrément par tour, temps limite, intervalle). | Référentiel § 6 (D-666). | A |
+| C46 | « Mouvement : autre niveau de sa famille » (éligible, § 6) n'est pas encore proposé. | Il remplace le mouvement lu par l'occurrence (nom, médias, phases) : à traiter avec la matrice (5C). | C — reporté dans le lot |
+| C47 | Contexte relu au départ (C34) : si seul le **lien** a changé (minuit, créneau commencé ailleurs), l'instantané est identique et la séance part avec le nouveau lien ; si le **palier** a changé, rien n'est lancé et l'aperçu est recalculé. | « Aperçu identique à ce qui sera lancé » sans relance inutile ; le rattachement existant n'est jamais empêché. | D |
+| C48 | Après le départ : palier de l'exécution, palier figé du créneau, paramètres écartés et consolidation enregistrés dans une transaction des paliers **juste après** la création de l'exécution, pas dans la même. | Le moteur d'exécution et son dépôt ne sont pas modifiés (PRESERVE) ; écriture idempotente. Écart au plan détaillé (§ 2.5 : « dans la même transaction »), sans effet sur le comptage : une exécution sans palier enregistré ne compte pas « à ce palier ». | D — écart signalé |
+| C49 | Sans service des paliers (tests qui ne les concernent pas), l'écran garde l'ancien chemin (préparation sans contexte, rattachement au départ). | Non-régression. | D |
+| C50 | L'aperçu des noms d'un parcours (première séance) est préparé sans contexte. | Il ne lit que les noms des séances, que le palier ne change pas. | D |
+
 ## Synchronisation code / documentation
 
 | Livraison | Classe | Règle | Documents |
 |---|---|---|---|
+| 5B — palier appliqué au lancement | A | Réconciliation § 2.3, § 2.6 ; D-666 ; D-536 ; Q5-2 A ; Q5-4 (Hermann, 14/12/2026) ; A-P3 (rendu C35) | Aucun ; textes « Palier incomplet » / « Lancer sans ce paramètre » ajoutés (fr, en). Comportement visible : seulement pour une routine qui a des paliers (aucune ne peut encore en recevoir avant 5C). |
 | 5A — moteur des paliers (dérivation, consolidation, données) | A | Réconciliation § 2.1 à § 2.7, D-668, D-669 A04 A09 A10, D-671 A-P2, D-674, Q5-3 ; Q5-5, Q5-6, Q5-7 (Hermann, 14/12/2026, ci-dessus) | Aucun modifié ; report de Q5-4 à Q5-7 au registre (chapitre 07) à préparer en 5E (documentation non fusionnée : patch préparé, non appliqué). Comportement visible inchangé à ce stade (aucun écran). |
 
 ## À CLARIFIER

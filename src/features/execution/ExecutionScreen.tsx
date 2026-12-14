@@ -12,6 +12,7 @@ import {
   type ReactNode,
 } from "react";
 import {
+  Alert,
   Animated,
   AppState,
   BackHandler,
@@ -57,7 +58,9 @@ import { colors, layout, spacing, type } from "@/shared/ui/tokens";
 import { ExecutionDialog } from "./ExecutionDialog";
 import {
   ExecutionBlockedError,
+  launchContextKey,
   type ActiveExecution,
+  type LaunchContext,
   type PreparedExecution,
 } from "./ExecutionService";
 import { PlanningServiceContext } from "@/features/planning/PlanningServiceContext";
@@ -257,25 +260,58 @@ export function ExecutionScreen({
       ((active.state.status === "RUNNING" && active.state.leaf?.spec.kind === "STOP_POINT") ||
         (active.state.status === "PAUSED" && active.state.pause?.reason !== "DIALOG")),
   );
+  const programService = useOptionalProgramService();
+  /**
+   * Lot 5 des programmes, étape 5B (P5-A, plan détaillé § 1.2) : contexte de lancement résolu **avant** le figement — lien explicite
+   * (Agenda, parcours), sinon rattachement automatique (mêmes règles, D-553 ; déplacé du départ à la préparation), puis palier
+   * applicable de la routine du lien. Revalidé au départ.
+   */
+  const originRoutine = origin?.routineId ?? null;
+  const originKey = origin?.occurrenceKey ?? null;
+  const originRank = origin?.rank ?? null;
+  const originDate = origin?.date ?? null;
+  const chainSessionRank = chain?.rank ?? null;
+  const hasChain = chain !== null;
+  const resolveLaunch = useCallback(async (): Promise<Omit<LaunchContext, "dropped">> => {
+    if (sessionId === null) return { link: null, level: null };
+    const at = new Date(service.now());
+    const link =
+      originRoutine !== null && originKey !== null
+        ? {
+            routineId: originRoutine,
+            occurrenceKey: originKey,
+            rank: chainSessionRank ?? originRank ?? 1,
+            ...(originDate !== null ? { expectedDate: originDate } : {}),
+          }
+        : !hasChain && planning !== null
+          ? await planning.autoAttachment(sessionId, at).catch(() => null)
+          : null;
+    const levels = programService?.routineLevels ?? null;
+    const level = levels === null ? null : await levels.launchLevel(link, sessionId, at.toISOString()).catch(() => null);
+    return { link, level };
+  }, [sessionId, service, originRoutine, originKey, originRank, originDate, chainSessionRank, hasChain, planning, programService]);
   useEffect(() => {
     if (active !== null || sessionId === null) return;
     let cancelled = false;
-    service.prepare(sessionId).then(
-      (result) => {
-        if (!cancelled) setPrepared(result);
-      },
-      () => undefined,
-    );
+    // Sans service des paliers (tests qui ne les concernent pas) : préparation sans contexte, rattachement au départ (inchangé).
+    const withLevels = programService?.routineLevels != null;
+    (withLevels ? resolveLaunch() : Promise.resolve(undefined))
+      .then((context) => service.prepare(sessionId, context))
+      .then(
+        (result) => {
+          if (!cancelled) setPrepared(result);
+        },
+        () => undefined,
+      );
     return () => {
       cancelled = true;
     };
-  }, [active, service, sessionId]);
+  }, [active, service, sessionId, resolveLaunch, programService]);
 
   // —————————————————————————————— écran « Avant la séance » (D-577, D-427, 27/11/2026)
   // Option douleur : lancement depuis une occurrence de routine rattachée à un Programme dont le suivi est actif (D-427). Avant la
   // séance, elle n'est demandée que sur la première séance d'un parcours (`startScreenMode`) ; à la fin de la séance (D-578), à
   // chaque séance concernée. `null` : en cours de lecture.
-  const programService = useOptionalProgramService();
   const chainRankOrOne = chain?.rank ?? 1;
   const [painLookup, setPainLookup] = useState<boolean | null>(null);
   const originRoutineId = origin?.routineId ?? null;
@@ -510,18 +546,50 @@ export function ExecutionScreen({
     try {
       // D-553 (21/11/2026, spécification § 4) : une séance lancée hors Agenda (ni occurrence ni chaîne) est rattachée au créneau
       // autonome éligible du jour ; sinon elle reste « Hors planification ». Le moteur est inchangé : seul le lien change.
-      const link =
-        origin !== null
-          ? {
-              routineId: origin.routineId,
-              occurrenceKey: origin.occurrenceKey,
-              rank: chain?.rank ?? origin.rank ?? 1,
-              ...(origin.date !== undefined ? { expectedDate: origin.date } : {}),
-            }
-          : chain === null && planning !== null
-            ? await planning.autoAttachment(prepared.snapshot.sessionId, new Date(service.now())).catch(() => null)
-            : null;
-      await service.start(prepared, link ?? undefined);
+      // Lot 5 (P5A-5, choix C34) : contexte relu au départ ; palier changé depuis l'aperçu → rien n'est lancé, l'aperçu est recalculé
+      // et l'utilisateur relance ; seul le lien a changé (minuit, créneau commencé ailleurs) → même instantané, nouveau lien.
+      const previous = prepared.context;
+      if (previous === undefined) {
+        const link =
+          origin !== null
+            ? {
+                routineId: origin.routineId,
+                occurrenceKey: origin.occurrenceKey,
+                rank: chain?.rank ?? origin.rank ?? 1,
+                ...(origin.date !== undefined ? { expectedDate: origin.date } : {}),
+              }
+            : chain === null && planning !== null
+              ? await planning.autoAttachment(prepared.snapshot.sessionId, new Date(service.now())).catch(() => null)
+              : null;
+        await service.start(prepared, link ?? undefined);
+      } else {
+      const fresh = await resolveLaunch();
+      let ready = prepared;
+      {
+        const levelKey = (context: Pick<LaunchContext, "level">) => launchContextKey({ link: null, level: context.level });
+        if (levelKey(fresh) !== levelKey(previous)) {
+          if (sessionId !== null) setPrepared(await service.prepare(sessionId, fresh));
+          return;
+        }
+        if (launchContextKey(fresh) !== launchContextKey(previous)) ready = { ...prepared, context: { ...previous, link: fresh.link } };
+        // A-P3 (choix C35) : paramètre du palier inapplicable — confirmation native, tracée au départ.
+        if (previous.dropped.length > 0) {
+          const confirmed = await new Promise<boolean>((resolve) =>
+            Alert.alert(t.levelDroppedTitle, t.levelDroppedMessage, [
+              { text: t.levelDroppedCancel, style: "cancel", onPress: () => resolve(false) },
+              { text: t.levelDroppedLaunch, onPress: () => resolve(true) },
+            ]),
+          );
+          if (!confirmed) return;
+        }
+      }
+      await service.start(ready, ready.context?.link ?? undefined);
+      const launched = service.current()?.executionId ?? null;
+      if (launched !== null && ready.context !== undefined && programService?.routineLevels != null)
+        await programService.routineLevels
+          .recordLaunch(launched, ready.context, new Date(service.now()).toISOString())
+          .catch((error: unknown) => console.error("Le palier n'a pas pu être enregistré.", error));
+      }
       // D-427 / D-577 (réponse de Hermann du 27/11/2026, « Oui il faut la stocker ») : douleur avant la séance enregistrée sur
       // l'Exécution démarrée ; dans un parcours, la valeur saisie sur la première séance l'est sur l'Exécution de chaque séance.
       const pain = chosenPain.current;
@@ -539,7 +607,7 @@ export function ExecutionScreen({
     } finally {
       starting.current = false;
     }
-  }, [prepared, service, origin, chain, planning, programService, router]);
+  }, [prepared, service, origin, chain, planning, programService, router, resolveLaunch, sessionId]);
 
   /**
    * D-577 : départ depuis l'écran « Avant la séance ». La douleur (option du Programme, D-427) est retenue pour la chaîne et

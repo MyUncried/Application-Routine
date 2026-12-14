@@ -31,6 +31,10 @@ export function ordinalSuffixEn(rank: number): string {
 
 export const execution: Widen<typeof frExecution> = {
   start: "Start",
+  levelDroppedTitle: "Level incomplete",
+  levelDroppedMessage: "A level value no longer matches the session. It will be ignored for this session.",
+  levelDroppedLaunch: "Start without this setting",
+  levelDroppedCancel: "Cancel",
   back: "Back",
   close: "Close",
   soundOn: "Sounds on",

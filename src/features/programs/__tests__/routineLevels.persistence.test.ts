@@ -225,6 +225,54 @@ describe("paliers en base réelle", () => {
   });
 });
 
+describe("étape 5B — palier au lancement (P5A-2, P5A-6, P5A-7)", () => {
+  it("palier actif au lancement, y compris en rattrapage ; palier figé du créneau pour les séances restantes ; exécution marquée", async () => {
+    const services = build(database);
+    const routineId = await attachedRoutine(services);
+    const parameter = { id: "p1", routineId, sessionId: "s-a", elementId: "A", parameterKey: "SERIES_COUNT", addedOn: "2030-08-10", lastReference: 3, position: 1 };
+    await services.levels.saveMatrix(
+      routineId,
+      {
+        levels: [level(1, 3, "DAY"), level(2, null, null)].map((l) => ({ ...l, routineId })),
+        parameters: [parameter],
+        values: new Map([["L1", new Map([["p1", 4]])], ["L2", new Map([["p1", 5]])]]),
+        nature: "DURATION",
+      },
+      "2030-08-10T10:00:00.000Z",
+    );
+    const link = { routineId, occurrenceKey: "2030-08-11T08:00", rank: 1 };
+    expect(await services.levels.launchLevel(link, "s-a", "2030-08-11T09:00:00.000Z")).toEqual({ levelId: "L1", assignments: [{ elementId: "A", parameterKey: "SERIES_COUNT", value: 4 }] });
+    // Rattrapage du créneau du 11 lancé le 14 : palier actif au lancement (Q5-2 A).
+    expect((await services.levels.launchLevel(link, "s-a", "2030-08-14T09:00:00.000Z"))?.levelId).toBe("L2");
+    // Autre séance de la routine : aucun paramètre suivi.
+    expect((await services.levels.launchLevel(link, "s-b", "2030-08-11T09:00:00.000Z"))?.assignments).toEqual([]);
+    // Hors planification : aucun palier.
+    expect(await services.levels.launchLevel(null, "s-a", "2030-08-11T09:00:00.000Z")).toBeNull();
+
+    await services.executions.create(
+      {
+        id: "exec-1",
+        origin: "SESSION",
+        sessionId: "s-a",
+        snapshotJson: "{}",
+        snapshotVersion: 1,
+        planVersion: 1,
+        engineVersion: 1,
+        state: { status: "RUNNING" } as unknown as EngineState,
+        startedAt: "2030-08-12T08:00:00.000Z",
+        clockWallMs: 0,
+        occurrence: { routineId, occurrenceKey: "2030-08-12T08:00", rank: 1 },
+      },
+      [],
+    );
+    await services.levels.recordLaunch("exec-1", { link: { routineId, occurrenceKey: "2030-08-12T08:00", rank: 1 }, level: { levelId: "L1" }, dropped: [{ elementId: "B", parameterKey: "ROUNDS" }] }, "2030-08-12T08:00:00.000Z");
+    expect(await services.repository.executionLevels(routineId)).toEqual(new Map([["exec-1", "L1"]]));
+    // Séance suivante du même créneau lancée après le passage (le 14) : palier figé au départ du créneau (C36).
+    expect((await services.levels.launchLevel({ routineId, occurrenceKey: "2030-08-12T08:00", rank: 2 }, "s-a", "2030-08-14T09:00:00.000Z"))?.levelId).toBe("L1");
+    expect((await services.repository.events(routineId)).map((event) => [event.kind, event.executionId])).toEqual([["PARAMETER_DROPPED", "exec-1"]]);
+  });
+});
+
 describe("P5B-7 — consolidation concurrente sur deux connexions (course simulée ; verrou réel de l'appareil non reproductible sous Node)", () => {
   let directory: string;
   beforeEach(() => {

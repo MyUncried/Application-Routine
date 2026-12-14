@@ -1,4 +1,5 @@
-import { occurrenceExecutionStatus, type OccurrenceExecution } from "@/domain/planning/occurrenceExecutions";
+import { referenceValue, type LevelAssignment, type LevelParameterKey, type LevelParameterRef } from "@/domain/planning/levelApplication";
+import { occurrenceExecutionStatus, type OccurrenceExecution, type OccurrenceLink } from "@/domain/planning/occurrenceExecutions";
 import type { LocalDate, Routine } from "@/domain/planning/Routine";
 import type { RoutineLevelRepository, RoutineLevelState, StoredLevelPassage, TrackedParameter } from "@/domain/planning/RoutineLevelRepository";
 import {
@@ -14,6 +15,7 @@ import {
 } from "@/domain/planning/routineLevels";
 import { computeProgramCalendar } from "@/domain/programs/programCalendar";
 import type { CalendarVersion } from "@/domain/programs/ProgramStructure";
+import type { StructuredSession } from "@/domain/sessions/SessionRepository";
 
 /**
  * Paliers d'une routine — lecture et consolidation (lot 5, étape 5A ; plan détaillé § 2.1, § 2.5). Lecture sans écriture partout
@@ -30,8 +32,8 @@ export type RoutineLevelServiceDependencies = {
   readonly routine: (routineId: string) => Promise<Routine | null>;
   readonly calendarVersions: (programId: string) => Promise<readonly CalendarVersion[]>;
   readonly occurrenceExecutions: () => Promise<readonly OccurrenceExecution[]>;
-  /** Valeurs de référence des paramètres suivis (référence d'époque, § 2.4) ; `null` si elles ne sont pas relevées. */
-  readonly referenceOf?: (routine: Routine, parameters: readonly TrackedParameter[]) => Promise<unknown>;
+  /** Séance de référence (valeurs de référence des paramètres suivis, référence d'époque § 2.4) ; absente : références non relevées. */
+  readonly loadSession?: (sessionId: string) => Promise<StructuredSession | null>;
 };
 
 export type RoutineLevelView = {
@@ -165,6 +167,57 @@ export class RoutineLevelService {
     });
   }
 
+  /**
+   * Lot 5, étape 5B (plan détaillé § 1.2, étape 2) : palier à appliquer au lancement d'une séance de la routine du lien — palier figé
+   * au départ du créneau s'il est déjà commencé (parcours entamé, C36), sinon palier actif au lancement, y compris pour un rattrapage
+   * (Q5-2 A). Valeurs des seuls paramètres suivis de cette séance ; « — » (aucune valeur) laisse la référence. Lecture sans écriture.
+   */
+  async launchLevel(link: OccurrenceLink | null, sessionId: string, now: string): Promise<{ readonly levelId: string; readonly assignments: readonly LevelAssignment[] } | null> {
+    if (link === null) return null;
+    const levels = this.dependencies.levels;
+    const frozen = await levels.occurrenceLevel(link.routineId, link.occurrenceKey);
+    const view = await this.view(link.routineId, localDateOf(now));
+    if (view === null) return null;
+    const levelId = frozen ?? view.activeLevel?.id ?? null;
+    if (levelId === null) return null;
+    const values = view.state.values.get(levelId) ?? new Map<string, unknown>();
+    const assignments: LevelAssignment[] = [];
+    for (const parameter of view.state.parameters) {
+      if (parameter.sessionId !== sessionId || !values.has(parameter.id)) continue;
+      assignments.push({ elementId: parameter.elementId, parameterKey: parameter.parameterKey as LevelParameterKey, value: values.get(parameter.id) });
+    }
+    return { levelId, assignments };
+  }
+
+  /**
+   * Après le départ d'une exécution (point d'écriture, § 2.5) : palier appliqué enregistré sur l'exécution (comptage « à ce palier »,
+   * A09), palier figé du créneau (C36), paramètres écartés tracés (A-P3), puis consolidation.
+   */
+  async recordLaunch(
+    executionId: string,
+    context: { readonly link: OccurrenceLink | null; readonly level: { readonly levelId: string } | null; readonly dropped: readonly LevelParameterRef[] },
+    now: string,
+  ): Promise<void> {
+    const link = context.link;
+    const level = context.level;
+    if (link === null || level === null) return;
+    await this.dependencies.transaction(async (levels) => {
+      await levels.setExecutionLevel(executionId, level.levelId);
+      await levels.setOccurrenceLevel(link.routineId, link.occurrenceKey, level.levelId);
+      for (const [index, dropped] of context.dropped.entries()) {
+        await levels.recordEvent({
+          id: `${executionId}:dropped:${index}`,
+          routineId: link.routineId,
+          kind: "PARAMETER_DROPPED",
+          executionId,
+          payload: { levelId: level.levelId, elementId: dropped.elementId, parameterKey: dropped.parameterKey },
+          at: now,
+        });
+      }
+      await this.consolidateIn(levels, link.routineId, now);
+    });
+  }
+
   /** Passage manuel (« Passer au palier suivant », Journal) : consolidation, puis palier suivant actif aujourd'hui. */
   async passManually(routineId: string, now: string): Promise<RoutineLevel | null> {
     return this.dependencies.transaction(async (levels) => {
@@ -180,10 +233,19 @@ export class RoutineLevelService {
     });
   }
 
-  private async reference(routineId: string, parameters: readonly TrackedParameter[]): Promise<unknown> {
-    if (this.dependencies.referenceOf === undefined || parameters.length === 0) return null;
-    const routine = await this.dependencies.routine(routineId);
-    return routine === null ? null : this.dependencies.referenceOf(routine, parameters);
+  /** Référence d'époque (§ 2.4) : valeurs de référence des paramètres suivis, par identifiant de paramètre ; `null` si non relevée. */
+  private async reference(_routineId: string, parameters: readonly TrackedParameter[]): Promise<unknown> {
+    const load = this.dependencies.loadSession;
+    if (load === undefined || parameters.length === 0) return null;
+    const sessions = new Map<string, StructuredSession | null>();
+    const result: Record<string, unknown> = {};
+    for (const parameter of parameters) {
+      if (!sessions.has(parameter.sessionId)) sessions.set(parameter.sessionId, await load(parameter.sessionId));
+      const session = sessions.get(parameter.sessionId);
+      const value = session == null ? undefined : referenceValue(session, { elementId: parameter.elementId, parameterKey: parameter.parameterKey as LevelParameterKey });
+      if (value !== undefined) result[parameter.id] = value;
+    }
+    return result;
   }
 }
 
