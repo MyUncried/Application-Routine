@@ -607,7 +607,7 @@ Les réglages et structures initiales déjà définis pour ces départs sont rep
 | Tabata, 30/30, Renforcement, Progression, À l'échec, Superset | Charge, De chaque côté [Complété le 26/11/2026 par D-607 : Cadence (Tabata, 30/30, Renforcement, Superset, Progression) ; Tabata, 30/30 (et HIIT) : objectif de répétitions facultatif ; Renforcement : valeur ; Superset : tableau par tour] |
 | EMOM (standard, en alternance) | Mode, Condition d'arrêt, Nombre de répétitions, Intervalle, Charge, De chaque côté |
 | EMOM dans chaque intervalle | Mode, Condition d'arrêt, Nombre de répétitions, Charge, De chaque côté [Complété le 26/11/2026 par D-608 point 1 : Intervalle du tour, partagé par les mouvements] |
-| AMRAP | Mode, Condition d'arrêt, Rôle (en circuit), Nombre de répétitions, Incrément par tour, Charge, De chaque côté [Remplacé en partie le 26/11/2026 : Rôle dans toutes les modales (D-608 point 9) ; « À l'échec » au choix (D-607 point 7)] |
+| AMRAP | Mode, Condition d'arrêt, Rôle (en circuit), Nombre de répétitions, Incrément par tour, Charge, De chaque côté [Condition d'arrêt retirée le 14/12/2026 (D-637)] [Remplacé en partie le 26/11/2026 : Rôle dans toutes les modales (D-608 point 9) ; « À l'échec » au choix (D-607 point 7)] |
 | Death by (standard) | Mode, Condition d'arrêt, Nombre de répétitions, Incrément par intervalle, Intervalle, Charge, De chaque côté |
 | Death by dans chaque intervalle | Les mêmes, sans Intervalle |
 | For time | Mode, Condition d'arrêt, Rôle (en circuit), Séries (tableau des répétitions et pauses), Charge, De chaque côté ; en buy-in ou buy-out : Nombre de répétitions à la place de Séries [Remplacé le 26/11/2026 par D-607 point 7 : Condition d'arrêt non affichée ; remplacé le 11/12/2026 par D-635 : ligne « Tours » (Identiques / Variables, ex-« Séries ») sous Mode, tableau unique par tour, Rôle non représenté dans Figma, Cadence rétablie sous « Autres paramètres » (D-604 : ni Cadence dans cette modale — remplacé), affichage conditionnel charge / pause, centrage vertical et règle Identiques / Variables : registre ch07, D-635 points 6 à 8, sous-ligne Pause entre les tours facultative sous « Autres paramètres »] |
@@ -650,7 +650,7 @@ Ces règles décrivent le contenu de la modale « Paramètres d'exécution » al
 | Superset | Tableau standard par tour (identiques ou variables), charge si besoin ; Cadence ; « Récupération après le tour » vide : « — » ; validation possible en Durée |
 | Progression | Cadence ; pas de pause globale ; pause, répétitions et charge par série dans le tableau du mouvement déplié, régime Identiques / Variables [précisé le 04/12/2026, D-632] |
 | EMOM | Intervalle propre à chaque mouvement et à chaque tour ; plus d'un tour : tableau par série (objectif, intervalle, charge) ; « Dans chaque intervalle » : intervalle de chaque tour partagé, la modification se répercute sur les autres mouvements |
-| AMRAP | Condition d'arrêt « À l'échec » ou « À l'objectif » (le terme « Max » disparaît) |
+| AMRAP | Condition d'arrêt « À l'échec » ou « À l'objectif » (le terme « Max » disparaît) [Ligne « Condition d'arrêt » supprimée le 14/12/2026 (D-637) : le bouton « À l'échec » du clavier la remplace.] |
 | For time | Condition d'arrêt toujours « À l'objectif » : ligne non affichée |
 
 **Paramètre global « Nombre de Tabata / de 30/30 / d'EMOM / de For time ».** Nombre de tours du circuit en « À la suite », nombre de cycles en « En alternance ». « Repos entre les cycles » n'apparaît que si le nombre est supérieur à 1.
@@ -1102,7 +1102,7 @@ Ces règles décrivent le contenu de la modale « Paramètres d'exécution » al
 | Superset | Tableau standard par tour (identiques ou variables), charge si besoin ; Cadence ; « Récupération après le tour » vide : « — » ; validation possible en Durée |
 | Progression | Cadence ; pas de pause globale ; pause, répétitions et charge par série dans le tableau du mouvement déplié, régime Identiques / Variables [précisé le 04/12/2026, D-632] |
 | EMOM | Intervalle propre à chaque mouvement et à chaque tour ; plus d'un tour : tableau par série (objectif, intervalle, charge) ; « Dans chaque intervalle » : intervalle de chaque tour partagé, la modification se répercute sur les autres mouvements |
-| AMRAP | Condition d'arrêt « À l'échec » ou « À l'objectif » (le terme « Max » disparaît) |
+| AMRAP | Condition d'arrêt « À l'échec » ou « À l'objectif » (le terme « Max » disparaît) [Ligne « Condition d'arrêt » supprimée le 14/12/2026 (D-637) : le bouton « À l'échec » du clavier la remplace.] |
 | For time | Condition d'arrêt toujours « À l'objectif » : ligne non affichée |
 
 **Paramètre global « Nombre de Tabata / de 30/30 / d'EMOM / de For time ».** Nombre de tours du circuit en « À la suite », nombre de cycles en « En alternance ». « Repos entre les cycles » n'apparaît que si le nombre est supérieur à 1.
