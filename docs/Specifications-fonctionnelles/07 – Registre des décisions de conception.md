@@ -3906,11 +3906,27 @@ Demande de Hermann du 13/12/2026 : « peut-on réutiliser la modale de définiti
 - **Principe** : même contenu, même ordre et mêmes réglages qu'avant ; seul le format change, sur le modèle des cartes du programme (D-673, D-690). Sections grises arrondies ; une ligne par réglage, libellé à gauche, valeur en bleu à droite, sans pastille ; toucher la ligne la déplie sur place (valeur sur fond bleu clair), une seule ligne dépliée à la fois.
 - **Sections et lignes** : Programme, Début (date et heure, deux valeurs touchables séparément) ; Répétition, Fin, Jours ; Séance par créneau (inchangé, poignée de déplacement devant chaque séance) ; Paliers, Rappel.
 - **Répétition dépliée** : roulette à trois colonnes. À gauche « Aucune » ou le préfixe « Tous les », accordé automatiquement (« Toutes les » avec semaines) : l'accord n'est pas un choix. Au centre le nombre ; à droite l'unité (jours, semaines, mois). « Aucune » masque le nombre, l'unité, les lignes Fin et Jours.
-- **Fin dépliée** : contrôle segmenté « Pendant | Jusqu'au » (style développé : fond gris, option choisie sur pastille blanche) ; Jusqu'au : calendrier intégré ; Pendant : roulette du nombre de semaines. Valeur affichée : « Jusqu'au 12 oct. 2026 » ou « Pendant 4 semaines ».
+- **Fin dépliée** : contrôle segmenté « Pendant | Jusqu'au » (style développé : fond gris, option choisie sur pastille blanche) ; Jusqu'au : calendrier intégré ; Pendant : roulette du nombre de semaines. Valeur affichée : « Jusqu'au 12 oct. 2026 » ou « Pendant 4 semaines ». [Remplacé le 14/12/2026, conforme au développement : deux lignes liées « Pendant » (durée) et « Jusqu'au » (date), comme Pendant / Fin dans la carte des dates du programme ; Pendant se déplie en roulette, Jusqu'au en calendrier. Figma : « Pendant déplié » 14804:26752, « Jusqu'au déplié » 14737:27095.]
 - **Jours** : pastilles L M M J V S D directement dans la ligne, sans dépliage ; ligne présente pour l'unité semaines seulement (règle inchangée).
 - **Rappel déplié** : roulette Sans, 5 min, 15 min, 30 min, 1 h, 2 h, Autre… ; « Autre… » ouvre la roulette heures / minutes existante (D-524). Remplace la rangée de boutons Sans / 15′ / 30′ / 1h / Autre.
 - **Programme** : ouvre le choix du programme existant (D-579) ; **Paliers** : ouvre la matrice existante.
 - Figma : « P-Planifier une séance — Format en lignes » (14734:26662) et ses dépliages Répétition (14737:26984), Fin (14737:27095), Rappel (14737:27245).
+
+Classe B.
+
+### D-698 — Fin d'une routine à une échéance du programme
+
+Demande de Hermann du 14/12/2026 : « Quand on planifie une séance et qu'on l'associe à un programme, on devrait pouvoir définir sa date de fin en fonction de la fin de programme (comme le repos d'un programme) ou la date de fin d'une phase » ; « Ligne fin : contrôle segmenté À une date, À une échéance. La roulette échéance, ok mais pas de date montrée, le nom de l'échéance suffit. Hors programme rien ne change ».
+
+- **Routine rattachée à un programme** : une ligne « Fin » porte un contrôle segmenté « À une date | À une échéance », placée sous « Répétition ».
+  - **À une date** : lignes « Pendant » et « Jusqu'au » comme aujourd'hui (D-697).
+  - **À une échéance** : une ligne « Échéance » dont la valeur est le nom de l'échéance (« Fin du programme », « Fin de Renforcement ») ; dépliée, une roulette des échéances dans l'ordre chronologique : la fin de chaque phase, puis « Fin du programme » ; la roulette ne montre que les noms, sans date. Les lignes « Pendant » et « Jusqu'au » restent affichées en gris, calculées.
+- **Échéances proposées** : la fin de chaque phase qui se termine après la date de début de la routine, puis la fin du programme. Pas de fin de phase pour un programme à phase unique (D-691).
+- **Ancrage** : la fin de la routine suit l'échéance choisie si celle-ci bouge (prolongation, changement de structure D-693, copie du programme D-696) ; ce n'est pas une date recopiée.
+- **Valeur par défaut** : à une échéance, « Fin du programme », quand la routine est rattachée à un programme.
+- **Borne** : une routine ne dépasse jamais la fin de son programme.
+- **Hors programme** : rien ne change ; pas de ligne « Fin ».
+- Figma : « P-Planifier une séance — Format en lignes, Fin à une échéance » (14820:26788).
 
 Classe B.
 
