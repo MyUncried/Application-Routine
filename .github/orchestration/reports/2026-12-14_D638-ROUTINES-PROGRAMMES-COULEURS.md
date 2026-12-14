@@ -1,0 +1,11 @@
+# Mission D-638 — Routines : séparation et couleurs des programmes
+
+- **Type** : conception / documentation (classe B). Aucun code applicatif. Branche `docs/planification-grille-creneaux`, départ `b7e4d4e12`.
+- **Demande** (Hermann, 14/12/2026, capture de l'écran développé) : séparation des programmes et code couleur trop discrets ; modification directement sur l'écran Figma.
+- **Constats** : le développement respectait Figma ; pastille pastel de 10 px, en-tête sans fond, 4 px entre groupes, blocs de dates identiques pour tous les programmes.
+- **Modifications** : Figma « Calendrier — Journal — MVP » (bandes teintées, pastilles saturées, blocs de dates teintés, +20 px avant les en-têtes 2 et 3, soit 24 px) ; registre D-638 ; prompt `docs/PROMPT-CLAUDE-CODE-ROUTINES-PROGRAMMES-2026-12-14.md`.
+- **Preuves** : relecture structurelle des positions et hauteurs ; rendu non vérifié visuellement. Aucun test applicable.
+- **Hypothèses non démontrées** : lisibilité avec plusieurs programmes de teintes proches ; palette réelle des programmes.
+- **Hors périmètre** : autres écrans utilisant des en-têtes de programme (Plan, Agenda) non modifiés.
+- **À vérifier sur iPhone** : rendu des bandes et des blocs teintés.
+- **Fichiers** : registre, prompt, ce rapport.

@@ -3662,3 +3662,15 @@ Décision de Hermann du 14/12/2026 (numéro provisoire, renuméroté à la fusio
 - **Formulations remplacées.** Ligne « Condition d'arrêt » à deux options (« À l'échec » / « À l'objectif ») de l'exercice libre et de l'AMRAP (D-607 point 7 pour la ligne ; la liberté de choisir entre les deux conditions est conservée, par la cellule) ; barre du clavier de la Cible commune qui « bascule la Condition d'arrêt, là où elle est modifiable » (recette du 08/12/2026, remarque c : le bouton reste, la ligne disparaît).
 - **Écrans Figma (14/12/2026) :** ligne retirée (titre, deux options, filet) et contenu remonté de 40 px sur les 11 écrans de l'exercice libre (déplié séries variables et identiques, Durée et mesure du résultat, popover, GPS, Distance et ses claviers, Paramètres avancés, claviers Répétitions et Nombre de séries). Aucun écran AMRAP, EMOM ou Death by dessiné n'affichait la ligne. Rendu non vérifié visuellement.
 - **Source normative sur une autre branche.** D-659, D-666, D-676 et D-684 sont sur la branche de développement (`feat/formats-presentation-champs`), pas sur celle-ci : leurs textes ne sont pas modifiés ici, le point (4) les complète à la fusion.
+
+## Routines : séparation et code couleur des programmes (14/12/2026) — D-638
+
+Décision de Hermann du 14/12/2026 (numéro provisoire, renuméroté à la fusion). Classe B. Constat sur l'écran développé (onglet Routines) : la séparation des programmes et le code couleur ne se voient pas assez.
+
+- (1) **En-tête de programme en bande teintée** : bande arrondie (rayon 10) de pleine largeur, à la couleur du programme à 12 %, contenant la pastille, le nom (gras) et les dates à droite.
+- (2) **Pastille saturée de 12 px** : même teinte que la couleur du programme, saturation d'au moins 55 %, luminosité 42 % (remplace la pastille pastel de 10 px).
+- (3) **Lien avec les routines** : le bloc de dates de chaque routine d'un programme prend la teinte légère de ce programme (14 % sur blanc ; prolongement du cadre à 6 %). Les traits épais gauche et droit gardent la couleur de l'état de la routine, indépendante du programme.
+- (4) **Espacement** : 24 px (au lieu de 4) au-dessus de chaque en-tête de programme, sauf le premier.
+- (5) **« Sans programme »** : en-tête neutre, sans pastille colorée ni bande.
+- **Palette** : les couleurs des programmes doivent avoir des teintes bien espacées pour rester distinguables.
+- **Écran Figma (14/12/2026)** : « Calendrier — Journal — MVP » modifié directement (bandes, pastilles, blocs de dates des routines de « Préparation trail » et « Rééducation genou »). Rendu non vérifié visuellement.
