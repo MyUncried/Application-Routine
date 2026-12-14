@@ -5,6 +5,7 @@ import type { EligibleParameter } from "@/domain/planning/levelApplication";
 import type { LevelNature, RoutineLevel } from "@/domain/planning/routineLevels";
 import { fillTemplate } from "@/features/activities/movementChoicePresentation";
 import { strings } from "@/shared/i18n";
+import { formatDecimal } from "@/shared/i18n/format";
 
 /**
  * Matrice des paliers — présentation (lot 5, étape 5C ; CE-PROG-04 ; Figma PROG 14 `13973:25338` ; plan détaillé § 4). Fonctions
@@ -128,6 +129,62 @@ export function parameterWheel(parameter: Parameter): MatrixWheel {
   if (key === "TARGET") return { kind: "NUMBER", values: range(1, 200), format: String };
   if (key === "FORMAT:incrementPerRound") return { kind: "NUMBER", values: range(0, 50), format: String };
   return { kind: "NUMBER", values: range(1, 50), format: String };
+}
+
+// ——— Saisie au clavier (Hermann, 14/12/2026 : « Utiliser le clavier plutôt que les modales pour la modification des valeurs de palier ») ———
+
+export type ValueKeyboard = "number-pad" | "decimal-pad" | "numbers-and-punctuation";
+
+const isDecimalDistance = (parameter: Parameter) =>
+  parameter.parameterKey === "TARGET" && parameter.mode === "DISTANCE" && (parameter.distanceUnit === "km" || parameter.distanceUnit === "mi");
+
+/** Clavier de la cellule : durée « m:ss » (deux-points), charge et distance en km ou mi décimales, sinon entier. */
+export function valueKeyboard(parameter: Parameter): ValueKeyboard {
+  if (parameterWheel(parameter).kind === "DURATION") return "numbers-and-punctuation";
+  if (parameter.parameterKey === "LOAD" || isDecimalDistance(parameter)) return "decimal-pad";
+  return "number-pad";
+}
+
+/** Texte proposé à l'ouverture du clavier (sélectionné : la frappe le remplace). */
+export function editText(parameter: Parameter, value: unknown): string {
+  const number = numericValue(parameter, value);
+  if (number === null) return "";
+  if (parameterWheel(parameter).kind === "DURATION") {
+    const minutes = Math.floor(number / 60);
+    const seconds = Math.round(number % 60);
+    return `${minutes}:${String(seconds).padStart(2, "0")}`;
+  }
+  if (parameter.parameterKey === "TARGET" && parameter.mode === "DISTANCE" && isDistanceUnit(parameter.distanceUnit)) {
+    return formatDecimal(Math.round((number / MICROMETRES_PER_UNIT[parameter.distanceUnit]) * 1000) / 1000);
+  }
+  return parameter.parameterKey === "LOAD" ? formatDecimal(number) : String(number);
+}
+
+/**
+ * Nombre saisi, dans l'unité stockée (secondes, micromètres, kg, entier) ; `null` : saisie vide ou invalide (valeur inchangée).
+ * Durée : « m:ss » ou un nombre de secondes ; décimales avec virgule ou point ; minimum de la roue d'origine respecté.
+ */
+export function parseEditText(parameter: Parameter, text: string): number | null {
+  const raw = text.trim().replace(",", ".");
+  if (raw === "") return null;
+  const spec = parameterWheel(parameter);
+  if (spec.kind === "DURATION") {
+    const match = /^(\d+)(?::(\d{1,2}))?$/.exec(raw);
+    if (match === null) return null;
+    const total = match[2] === undefined ? Number(match[1]) : Number(match[1]) * 60 + Number(match[2]);
+    if (parameter.parameterKey === "TARGET" && total < 1) return null;
+    return total;
+  }
+  if (!/^\d+(\.\d+)?$/.test(raw) && !/^\.\d+$/.test(raw)) return null;
+  const number = Number(raw);
+  if (!Number.isFinite(number)) return null;
+  if (parameter.parameterKey === "TARGET" && parameter.mode === "DISTANCE" && isDistanceUnit(parameter.distanceUnit)) {
+    const micrometres = Math.round(number * MICROMETRES_PER_UNIT[parameter.distanceUnit]);
+    return micrometres > 0 ? micrometres : null;
+  }
+  if (parameter.parameterKey === "LOAD") return Math.round(number * 100) / 100;
+  const integer = Math.round(number);
+  return integer >= (spec.values[0] ?? 0) ? integer : null;
 }
 
 /** Valeur stockée à partir du nombre choisi (objectif : `{ kind: "NUMBER", value }`). */

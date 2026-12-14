@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { ActionSheetIOS, ActivityIndicator, Alert, Animated, Platform, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
+import { ActionSheetIOS, ActivityIndicator, Alert, Animated, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import type { EligibleParameter } from "@/domain/planning/levelApplication";
@@ -36,14 +36,14 @@ import {
   isMatrixParameter,
   levelsSubtitle,
   levelTrend,
+  editText,
   natureChoices,
-  nearestWheelValue,
-  numericValue,
   parameterLabel,
   parameterName,
-  parameterWheel,
+  parseEditText,
   passUnitOf,
   storedValue,
+  valueKeyboard,
 } from "./levelMatrixPresentation";
 import { formatDayMonth } from "./programPresentation";
 import type { RoutineLevelEditor, RoutineLevelService } from "./RoutineLevelService";
@@ -137,16 +137,19 @@ export function matrixRows(editor: RoutineLevelEditor, parameters: readonly Trac
   return rows;
 }
 
-type WheelTarget =
-  | {
-      readonly kind: "VALUE";
-      readonly anchor: PopoverAnchor;
-      readonly levelId: string;
-      readonly parameter: TrackedParameter;
-      readonly eligible: EligibleParameter;
-      readonly number: number;
-    }
-  | { readonly kind: "PASS"; readonly anchor: PopoverAnchor; readonly level: RoutineLevel; readonly value: number; readonly unit: "DAY" | "WEEK" | "SESSION" };
+type WheelTarget = { readonly kind: "PASS"; readonly anchor: PopoverAnchor; readonly level: RoutineLevel; readonly value: number; readonly unit: "DAY" | "WEEK" | "SESSION" };
+
+/**
+ * Valeur d'un palier en cours de saisie au clavier (Hermann, 14/12/2026 : « Utiliser le clavier plutôt que les modales pour la
+ * modification des valeurs de palier »). Appliquée en quittant la cellule (autre cellule, touche hors du clavier, coche) ; une saisie
+ * vide ou invalide laisse la valeur inchangée. [Remplace la roue en popover des valeurs (5C) ; la roue reste pour « Passage après ».]
+ */
+type CellEdit = { readonly key: string; readonly levelId: string; readonly parameterId: string; readonly eligible: EligibleParameter; readonly text: string };
+
+function applyEdit(draft: LevelMatrixDraft, cell: CellEdit): LevelMatrixDraft {
+  const number = parseEditText(cell.eligible, cell.text);
+  return number === null ? draft : setLevelValue(draft, cell.levelId, cell.parameterId, storedValue(cell.eligible, number));
+}
 
 type ActionOption = { readonly label: string; readonly destructive?: boolean; readonly onPress: () => void };
 
@@ -189,6 +192,7 @@ export function RoutineLevelsSheet({
   const [page, setPage] = useState<"MATRIX" | "TRACKED">("MATRIX");
   const [saving, setSaving] = useState(false);
   const [wheel, setWheel] = useState<WheelTarget | null>(null);
+  const [cellEdit, setCellEdit] = useState<CellEdit | null>(null);
   const [matrixWidth, setMatrixWidth] = useState(0);
   const [scrollX] = useState(() => new Animated.Value(0));
   const followX = useMemo(() => Animated.multiply(scrollX, -1), [scrollX]);
@@ -212,14 +216,18 @@ export function RoutineLevelsSheet({
   const save = useCallback(async () => {
     if (draft === null || saving) return;
     setSaving(true);
+    // Saisie en cours : appliquée avant l'enregistrement (la coche peut être touchée clavier ouvert).
+    const final = cellEdit === null ? draft : applyEdit(draft, cellEdit);
+    setCellEdit(null);
+    setDraft(final);
     try {
-      await service.saveMatrix(routineId, matrixInput(draft), now());
+      await service.saveMatrix(routineId, matrixInput(final), now());
       onClose();
     } catch {
       setSaving(false);
       Alert.alert(t.saveFailed);
     }
-  }, [draft, saving, service, routineId, now, onClose]);
+  }, [draft, cellEdit, saving, service, routineId, now, onClose]);
 
   const update = (change: (current: LevelMatrixDraft) => LevelMatrixDraft) => setDraft((current) => (current === null ? current : change(current)));
 
@@ -322,20 +330,40 @@ export function RoutineLevelsSheet({
           const trend = isRef || eligible === undefined ? null : levelTrend(eligible, cellValue(row, columns[index - 1]!), value);
           const editable = !isRef && !past && eligible !== undefined;
           const key = `${row.parameter.id}|${isRef ? "ref" : column.id}`;
+          const cellTestID = `levels-cell-${row.parameter.id}-${isRef ? "ref" : column.position}`;
+          if (cellEdit?.key === key && eligible !== undefined && !isRef) {
+            return (
+              <View key={key} style={[styles.valueCell, styles.valueEditing]} testID={cellTestID}>
+                <TextInput
+                  value={cellEdit.text}
+                  onChangeText={(text) => setCellEdit((current) => (current?.key === key ? { ...current, text } : current))}
+                  onBlur={() => commitEdit(key)}
+                  onSubmitEditing={() => commitEdit(key)}
+                  keyboardType={valueKeyboard(eligible)}
+                  returnKeyType="done"
+                  autoFocus
+                  selectTextOnFocus
+                  placeholder={formatLevelValue(eligible, value)}
+                  accessibilityLabel={fillTemplate(t.wheel, { label: parameterLabel(eligible), value: formatLevelValue(eligible, value) })}
+                  style={[styles.value, styles.valueEditable, styles.valueInput]}
+                  testID={`levels-input-${row.parameter.id}-${column.position}`}
+                />
+              </View>
+            );
+          }
           return (
             <Pressable
               key={key}
-              ref={(view) => {
-                cells.current.set(key, view as View | null);
-              }}
               style={styles.valueCell}
               disabled={!editable}
               onPress={() => {
                 if (eligible === undefined || isRef) return;
-                const current = numericValue(eligible, value ?? references.get(row.parameter.id)) ?? 0;
-                openWheel(key, (anchor) => setWheel({ kind: "VALUE", anchor, levelId: column.id, parameter: row.parameter, eligible, number: current }));
+                setCellEdit((current) => {
+                  if (current !== null) update((base) => applyEdit(base, current));
+                  return { key, levelId: column.id, parameterId: row.parameter.id, eligible, text: editText(eligible, value ?? references.get(row.parameter.id)) };
+                });
               }}
-              testID={`levels-cell-${row.parameter.id}-${isRef ? "ref" : column.position}`}
+              testID={cellTestID}
             >
               <Text style={[styles.value, valueStyle]} numberOfLines={1}>
                 {eligible === undefined ? t.none_value : formatLevelValue(eligible, value)}
@@ -412,30 +440,16 @@ export function RoutineLevelsSheet({
         },
       ];
     }
-    const spec = parameterWheel(wheel.eligible);
-    const label = parameterLabel(wheel.eligible);
-    const accessibility = fillTemplate(t.wheel, { label, value: formatLevelValue(wheel.eligible, storedValue(wheel.eligible, wheel.number)) });
-    if (spec.kind === "DURATION") {
-      const minutes = Math.floor(wheel.number / 60);
-      const seconds = Math.round(wheel.number % 60);
-      const setTotal = (total: number) => setWheel((current) => (current?.kind === "VALUE" ? { ...current, number: total } : current));
-      const sixty = Array.from({ length: 60 }, (_, index) => index);
-      return [
-        { values: sixty, selected: minutes, onChange: (value) => setTotal(value * 60 + seconds), unit: "min", accessibilityLabel: accessibility, testID: "levels-value-minutes" },
-        { values: sixty, selected: seconds, onChange: (value) => setTotal(minutes * 60 + value), unit: "s", accessibilityLabel: accessibility, testID: "levels-value-seconds" },
-      ];
-    }
-    return [
-      {
-        values: spec.values,
-        selected: nearestWheelValue(spec.values, wheel.number),
-        format: spec.format,
-        width: 120,
-        onChange: (value) => setWheel((current) => (current?.kind === "VALUE" ? { ...current, number: value } : current)),
-        accessibilityLabel: accessibility,
-        testID: "levels-value-wheel",
-      },
-    ];
+    return [];
+  };
+
+  /** Fin de la saisie d'une cellule : valeur appliquée (et reportée sur les paliers suivants), clavier refermé. */
+  const commitEdit = (key: string) => {
+    setCellEdit((current) => {
+      if (current === null || current.key !== key) return current;
+      update((base) => applyEdit(base, current));
+      return null;
+    });
   };
 
   // Valeur appliquée à la fermeture de la roue (comme la durée d'une phase, D-670).
@@ -443,13 +457,7 @@ export function RoutineLevelsSheet({
     const target = wheel;
     setWheel(null);
     if (target === null) return;
-    if (target.kind === "PASS") {
-      update((current) => setPassValue(current, target.level.id, target.value, target.unit));
-      return;
-    }
-    const spec = parameterWheel(target.eligible);
-    const number = spec.kind === "NUMBER" ? nearestWheelValue(spec.values, target.number) : target.number;
-    update((current) => setLevelValue(current, target.levelId, target.parameter.id, storedValue(target.eligible, number)));
+    update((current) => setPassValue(current, target.level.id, target.value, target.unit));
   };
 
   return (
@@ -472,7 +480,13 @@ export function RoutineLevelsSheet({
           </View>
         }
         renderScroll={(topHeight) => (
-          <ScrollView contentContainerStyle={[styles.content, { paddingTop: topHeight + spacing[8], paddingBottom: insets.bottom + spacing[24] }]} testID="routine-levels-scroll">
+          <ScrollView
+            contentContainerStyle={[styles.content, { paddingTop: topHeight + spacing[8], paddingBottom: insets.bottom + spacing[24] }]}
+            keyboardShouldPersistTaps="handled"
+            keyboardDismissMode="interactive"
+            automaticallyAdjustKeyboardInsets
+            testID="routine-levels-scroll"
+          >
             {draft.activeId !== null ? (
               <View style={styles.activeStrip} testID="routine-levels-active-strip">
                 <View style={styles.labels} />
@@ -737,6 +751,8 @@ const styles = StyleSheet.create({
   valueReference: { color: colors.textPrimary },
   valuePast: { fontWeight: "600", color: MUTED },
   valueEditable: { fontWeight: "700", color: colors.primary },
+  valueEditing: { backgroundColor: "white", borderWidth: 1.5, borderColor: colors.primary, borderRadius: 6 },
+  valueInput: { alignSelf: "stretch", paddingVertical: 0, paddingHorizontal: 2 },
   trend: { fontWeight: "400", fontSize: 9, color: SECONDARY },
   modified: { fontFamily: "Inter", fontSize: 8, color: SECONDARY },
   legend: { fontFamily: "Inter", fontSize: 11, color: SECONDARY },

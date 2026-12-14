@@ -282,3 +282,33 @@ Hermann : « Écrire en toutes lettres l'option choisi pour le passage du palier
 ## Complément — libellé « Après une durée définie » (14/12/2026)
 
 Hermann : « Écrire "après une durée définie" ». Le choix DURATION de la règle de passage (pastille et feuille d’actions) devient « Après une durée définie », en anglais « After a set duration ». Classe D (texte). Tests : feuille et i18n, 88 réussis.
+
+## Complément — valeurs des paliers au clavier (14/12/2026)
+
+Demande de Hermann : « Utiliser le clavier plutôt que les modales pour la modification des valeurs de palier ».
+
+**Fonctionnement :**
+- Toucher une valeur modifiable ouvre un champ dans la cellule, avec le clavier iOS. Le texte de la valeur est déjà sélectionné : la frappe le remplace.
+- **Type de clavier** :
+  - pavé numérique pour un entier (répétitions, séries, tours…) ;
+  - pavé décimal pour la charge et pour une distance en km ou en mi ;
+  - clavier chiffres et ponctuation pour une durée : on saisit « m:ss » ou un nombre de secondes.
+- **Application** : la valeur s'applique quand on quitte la cellule (autre cellule, toucher hors du champ, touche « OK ») et quand on touche la coche, même clavier ouvert. Elle est reportée sur les paliers suivants.
+- **Saisie vide ou invalide** : la valeur ne change pas.
+- La vue défilante s'adapte au clavier (`automaticallyAdjustKeyboardInsets`).
+- La roue en popover reste pour « Passage après », qui n'était pas visé.
+
+**Classe B** : C52 annotée « remplacé » dans la spec du lot et ligne de synchronisation ajoutée. Le clavier est une primitive native. La demande explicite de Hermann vaut autorisation au sens de REWORK06 § 4.
+
+**Tests :**
+- `levelMatrixPresentation.test.ts` : 2 nouveaux tests (choix du clavier, conversion texte ↔ valeur).
+- `RoutineLevelsSheet.test.tsx` : 2 nouveaux tests (saisie dans la cellule, report à droite, saisie invalide sans effet ; valeur en cours enregistrée par la coche).
+- Programmes et planification : 614 réussis, 1 ignoré. `tsc` et lint sans erreur.
+
+**À vérifier sur iPhone (point 58 v3 du cahier) :**
+- ouverture du bon clavier ;
+- texte sélectionné à l'ouverture ;
+- tableau visible au-dessus du clavier ;
+- application en touchant ailleurs.
+
+Le pavé numérique n'a pas de touche « OK ».

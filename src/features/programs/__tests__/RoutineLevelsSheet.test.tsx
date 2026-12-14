@@ -245,3 +245,36 @@ describe("feuille des paliers — recette du 14/12", () => {
     expect(screen.queryByTestId("levels-photo-s-1|squat-empty")).toBeNull();
   });
 });
+
+describe("feuille des paliers — saisie au clavier (Hermann, 14/12/2026)", () => {
+  it("toucher une valeur ouvre le clavier dans la cellule ; la valeur saisie s'applique en quittant, reportée à droite ; une saisie invalide ne change rien", async () => {
+    await renderSheet();
+    fireEvent.press(screen.getByTestId("levels-cell-p1-2"));
+    const input = screen.getByTestId("levels-input-p1-2");
+    expect(input.props.keyboardType).toBe("number-pad");
+    expect(input.props.value).toBe("12");
+    expect(screen.queryByTestId("routine-levels-wheel-popover")).toBeNull();
+    fireEvent.changeText(input, "16");
+    fireEvent(input, "blur");
+    expect(screen.queryByTestId("levels-input-p1-2")).toBeNull();
+    expect(text("levels-cell-p1-2")).toBe("16 ▲");
+    expect(text("levels-cell-p1-3")).toBe("16");
+    fireEvent.press(screen.getByTestId("levels-cell-p1-3"));
+    fireEvent.changeText(screen.getByTestId("levels-input-p1-3"), "x");
+    fireEvent(screen.getByTestId("levels-input-p1-3"), "submitEditing");
+    expect(text("levels-cell-p1-3")).toBe("16");
+  });
+
+  it("la coche, clavier ouvert, enregistre la valeur en cours de saisie", async () => {
+    const { saveMatrix } = await renderSheet();
+    fireEvent.press(screen.getByTestId("levels-cell-p1-3"));
+    fireEvent.changeText(screen.getByTestId("levels-input-p1-3"), "20");
+    await act(async () => {
+      fireEvent.press(screen.getByTestId("screen-header-validate"));
+      await Promise.resolve();
+    });
+    const input = saveMatrix.mock.calls.at(-1)?.[1];
+    const values = input?.values as unknown;
+    expect(JSON.stringify(values, (_key, value: unknown) => (value instanceof Map ? Object.fromEntries(value) : value))).toContain('"L3":{"p1":{"kind":"NUMBER","value":20}}');
+  });
+});

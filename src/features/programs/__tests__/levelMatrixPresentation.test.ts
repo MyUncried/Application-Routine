@@ -1,6 +1,7 @@
 import { describe, expect, it } from "@jest/globals";
 
 import {
+  editText,
   formatLevelValue,
   formatPassValue,
   isMatrixParameter,
@@ -10,7 +11,9 @@ import {
   natureChoices,
   parameterLabel,
   parameterWheel,
+  parseEditText,
   storedValue,
+  valueKeyboard,
 } from "../levelMatrixPresentation";
 
 /** Lot 5, étape 5C — matrice des paliers (Figma PROG 14) : libellés, valeurs, ▲ ▼ « modifié », passage, roues. */
@@ -75,5 +78,35 @@ describe("présentation de la matrice des paliers", () => {
     expect(levelsSummaryText({ count: 4, activeRank: 2 })).toBe("Palier 2 sur 4");
     expect(levelsSummaryText({ count: 3, activeRank: null })).toBe("3 paliers");
     expect(levelsSummaryText({ count: 1, activeRank: null })).toBe("1 palier");
+  });
+});
+
+describe("saisie au clavier des valeurs (Hermann, 14/12/2026)", () => {
+  const reps = { parameterKey: "TARGET" as const, mode: "REPETITIONS" as const };
+  const pause = { parameterKey: "PAUSE" as const };
+  const load = { parameterKey: "LOAD" as const };
+  const km = { parameterKey: "TARGET" as const, mode: "DISTANCE" as const, distanceUnit: "km" };
+
+  it("clavier : entier, décimal (charge, km), durée avec deux-points", () => {
+    expect(valueKeyboard(reps)).toBe("number-pad");
+    expect(valueKeyboard(load)).toBe("decimal-pad");
+    expect(valueKeyboard(km)).toBe("decimal-pad");
+    expect(valueKeyboard(pause)).toBe("numbers-and-punctuation");
+  });
+
+  it("texte proposé puis relu : répétitions, pause m:ss ou secondes, charge et distance décimales", () => {
+    expect(editText(reps, { kind: "NUMBER", value: 12 })).toBe("12");
+    expect(parseEditText(reps, "15")).toBe(15);
+    expect(parseEditText(reps, "0")).toBeNull();
+    expect(parseEditText(reps, "")).toBeNull();
+    expect(parseEditText(reps, "abc")).toBeNull();
+    expect(editText(pause, 90)).toBe("1:30");
+    expect(parseEditText(pause, "1:30")).toBe(90);
+    expect(parseEditText(pause, "45")).toBe(45);
+    expect(parseEditText(pause, "1:3x")).toBeNull();
+    expect(parseEditText(load, "12,5")).toBe(12.5);
+    expect(parseEditText(load, "0")).toBe(0);
+    expect(parseEditText(km, "5,2")).toBe(5_200_000_000);
+    expect(editText(km, { kind: "NUMBER", value: 5_200_000_000 }).replace(",", ".")).toBe("5.2");
   });
 });
