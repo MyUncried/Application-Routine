@@ -1,3 +1,4 @@
+import { withFallback } from "./programMilestones";
 import { dayNumber, fromDayNumber, isoWeekdayOf } from "@/domain/planning/dayNumber";
 import type { LocalDate } from "@/domain/planning/Routine";
 
@@ -56,12 +57,62 @@ export type ProgramCalendar = {
 /** Garde-fou de la marche (une dizaine d'années). */
 const MAX_DAYS = 3_660;
 
-type Walk = { active: number; consumed: Map<string, number>; lastActivePhase: string | null };
+type Walk = {
+  active: number;
+  consumed: Map<string, number>;
+  lastActivePhase: string | null;
+  /**
+   * D-698 (repos à une échéance, résolus pendant la marche) : premier jour de la marche (« Début du programme »), premier repos résolu
+   * (« Début de <phase> » : premier jour où la marche entre dans la phase) et jour d'arrêt de la série (« Fin de <phase> » : premier
+   * début de repos après la phase). Conservés d'une version à l'autre.
+   */
+  startDay: number;
+  restFirst: number | null;
+  restStopAt: number | null;
+};
 
 type PlannedPhase = { readonly id: string; readonly duration: number };
 
-function emptyWalk(): Walk {
-  return { active: 0, consumed: new Map(), lastActivePhase: null };
+function emptyWalk(startDay: number): Walk {
+  return { active: 0, consumed: new Map(), lastActivePhase: null, startDay, restFirst: null, restStopAt: null };
+}
+
+/** Phase d'un jour actif à ce point de la marche (avant consommation). */
+function candidatePhase(phases: readonly PlannedPhase[], walk: Walk): PlannedPhase | undefined {
+  return phases.find((phase) => (walk.consumed.get(phase.id) ?? 0) < phase.duration) ?? phases[phases.length - 1];
+}
+
+/**
+ * D-698 : jour de repos d'après le réglage et ses échéances. Premier repos (Personnalisé) « Début du programme » : premier jour de la
+ * marche ; « Début de <phase> » : premier jour où la marche entre dans la phase (avant : aucun repos). Dernier repos « Fin de <phase> » :
+ * la série s'arrête au premier repos qui commencerait après la phase (un repos commencé se termine) ; « Fin du programme » : aucun
+ * arrêt. Phase supprimée : repli sur le début ou la fin du programme. Sans échéance : `isRestDay` (dates, D-690).
+ */
+function walkRestDay(setting: CalendarSetting, anchor: number, day: number, phases: readonly PlannedPhase[], walk: Walk): boolean {
+  const rest = setting.rest;
+  if (rest === null) return false;
+  if (rest.firstMilestone === undefined && rest.lastMilestone === undefined) return isRestDay(setting, anchor, day);
+  const ids = setting.phases;
+  const indexOf = (phaseId: string) => ids.findIndex((phase) => phase.id === phaseId);
+  const candidate = candidatePhase(phases, walk);
+  const candidateIndex = candidate === undefined ? -1 : indexOf(candidate.id);
+  let series = restSeries(setting, rest, anchor);
+  const first = restRhythm(rest) === "CUSTOM" && rest.firstMilestone !== undefined ? withFallback(rest.firstMilestone, ids) : null;
+  if (first !== null) {
+    if (walk.restFirst === null) {
+      if (first.kind === "PROGRAM_START") walk.restFirst = walk.startDay;
+      else if (first.kind === "PHASE_START" && candidateIndex >= indexOf(first.phaseId)) walk.restFirst = day;
+    }
+    if (walk.restFirst === null) return false;
+    series = { first: walk.restFirst, cadence: series.cadence };
+  }
+  const offset = day - series.first;
+  if (offset < 0 || offset % series.cadence >= rest.durationDays) return false;
+  const occurrenceStart = day - (offset % series.cadence);
+  const last = rest.lastMilestone !== undefined ? withFallback(rest.lastMilestone, ids) : null;
+  if (last === null) return rest.lastDate === undefined || occurrenceStart <= dayNumber(rest.lastDate);
+  if (last.kind === "PHASE_END" && walk.restStopAt === null && occurrenceStart === day && candidateIndex > indexOf(last.phaseId)) walk.restStopAt = day;
+  return walk.restStopAt === null || occurrenceStart < walk.restStopAt;
 }
 
 /** D-690 : date du premier repos par défaut, fin du premier intervalle compté depuis le début S : S + c − r (D-669 A02). */
@@ -133,7 +184,7 @@ function stepDay(version: CalendarVersion, phases: readonly PlannedPhase[], day:
   const setting = version.setting;
   const anchor = dayNumber(version.anchorDate);
   if (setting.restMode === "INTEGRATED" ? day > anchor + setting.prescribedDays - 1 : walk.active >= setting.prescribedDays) return null;
-  const rest = isRestDay(setting, anchor, day);
+  const rest = walkRestDay(setting, anchor, day, phases, walk);
   let phaseId: string | null = null;
   if (phases.length > 0) {
     if (rest && setting.restMode === "INSERTED") {
@@ -159,7 +210,7 @@ function stepDay(version: CalendarVersion, phases: readonly PlannedPhase[], day:
 
 /** État consommé d'une version seule, de son ancrage à la veille de `until` (nouvel ancrage, Q3-1). */
 function virtualWalk(version: CalendarVersion, until: number): Walk {
-  const walk = emptyWalk();
+  const walk = emptyWalk(dayNumber(version.anchorDate));
   const phases = plannedPhases(version, true);
   for (let day = dayNumber(version.anchorDate); day < until; day += 1) if (stepDay(version, phases, day, walk) === null) break;
   return walk;
@@ -175,7 +226,7 @@ export function computeProgramCalendar(versions: readonly CalendarVersion[]): Pr
   let index = 0;
   let version = sorted[0]!;
   let phases = plannedPhases(version, true);
-  let walk = emptyWalk();
+  let walk = emptyWalk(dayNumber(version.anchorDate));
   let day = dayNumber(version.anchorDate);
   const days: CalendarDay[] = [];
   for (let guard = 0; guard < MAX_DAYS; guard += 1) {
@@ -183,7 +234,7 @@ export function computeProgramCalendar(versions: readonly CalendarVersion[]): Pr
     if (next !== undefined && dayNumber(next.effectiveFrom) <= day) {
       index += 1;
       if (next.anchorDate !== version.anchorDate) {
-        walk = virtualWalk(next, dayNumber(next.effectiveFrom));
+        walk = { ...virtualWalk(next, dayNumber(next.effectiveFrom)), startDay: dayNumber(next.anchorDate) };
         day = Math.max(day, dayNumber(next.anchorDate));
       } else {
         // Même ancrage (Hermann, 13/12/2026 : structure « toujours alignée sur les périodes (D-632), quel que soit le jour de la
@@ -191,7 +242,7 @@ export function computeProgramCalendar(versions: readonly CalendarVersion[]): Pr
         // actifs restent ceux de la marche (fin du programme, R2). [Consommation reportée d'une version à l'autre — remplacé : une phase
         // remplacée ou modifiée au milieu d'une période décalait toutes les limites suivantes.]
         const aligned = virtualWalk(next, dayNumber(next.effectiveFrom));
-        walk = { active: walk.active, consumed: aligned.consumed, lastActivePhase: aligned.lastActivePhase };
+        walk = { ...walk, consumed: aligned.consumed, lastActivePhase: aligned.lastActivePhase };
       }
       version = next;
       phases = plannedPhases(version, true);

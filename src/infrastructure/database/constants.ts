@@ -294,7 +294,11 @@ export const DATABASE_NAME = "kodjo.db";
  * **Paliers des routines (version 61, `migration061`, 14/12/2026)** : lot 5 des programmes, étape 5A ; tables des paliers, natures,
  * paramètres suivis, valeurs, passages et événements ; palier figé des créneaux ; `level_id` des exécutions. 001..060 inchangées.
  */
-export const DATABASE_VERSION = 61;
+/**
+ * **Échéances des routines (version 62, `migration062`, 15/12/2026)** : D-698 ; colonnes `routines.start_milestone` et
+ * `end_milestone` ; début ou fin égal à celui du programme repris en échéance (D-635 remplacé). 001..061 inchangées.
+ */
+export const DATABASE_VERSION = 62;
 export const LOCAL_USER_SINGLETON_KEY = 1;
 /** Même patron que `LOCAL_USER_SINGLETON_KEY` — le Profil reste un agrégat singleton unique (`migration007`, plan §3.2). */
 export const LOCAL_PROFILE_SINGLETON_KEY = 1;

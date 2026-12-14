@@ -131,8 +131,8 @@ export function deriveLevelPassages(input: LevelDerivationInput): LevelDerivatio
     if (nature === "SESSIONS") {
       // Après N séances : créneaux complétés à ce palier (A09), un jour de repos compris (D-674) ; plusieurs paliers peuvent être
       // franchis le même jour.
-      const target = level.passUnit === "SESSION" && level.passValue !== null && level.passValue >= 1 ? level.passValue : null;
-      return target !== null && completionsAt(input.completions, level.id, date) >= target;
+      const sessionsNeeded = level.passUnit === "SESSION" && level.passValue !== null && level.passValue >= 1 ? level.passValue : null;
+      return sessionsNeeded !== null && completionsAt(input.completions, level.id, date) >= sessionsNeeded;
     }
     if (nature === "PHASE_TRANSITION") {
       // Transition réelle : premier jour actif d'une phase différente ; reprise de la même phase après un repos : rien (D-668).

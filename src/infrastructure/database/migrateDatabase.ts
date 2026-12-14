@@ -62,6 +62,7 @@ import { applyMigration058 } from "./migrations/migration058";
 import { applyMigration059 } from "./migrations/migration059";
 import { applyMigration060 } from "./migrations/migration060";
 import { applyMigration061 } from "./migrations/migration061";
+import { applyMigration062 } from "./migrations/migration062";
 import { backupDatabase } from "./backupDatabase";
 import { repairOrphanRows, SESSION_TREE_TABLES } from "./repairOrphanRows";
 
@@ -577,6 +578,12 @@ export async function migrateDatabase(
     if (pending(60)) {
       await applyMigration061(transaction);
       version = 61;
+    }
+
+    // D-698 : échéances des routines (colonnes, bornes liées D-635 reprises en échéances). Un échec laisse `user_version` à 61.
+    if (pending(61)) {
+      await applyMigration062(transaction);
+      version = 62;
     }
 
     if (version !== targetVersion) {

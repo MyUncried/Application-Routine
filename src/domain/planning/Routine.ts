@@ -191,6 +191,13 @@ export type Routine = {
    */
   readonly programId?: string | null;
   /**
+   * D-698 (Hermann, 14/12/2026 ; modèle validé le 15/12/2026) : échéance du programme qui porte le début ou la fin de la routine.
+   * Absente ou `null` : « À une date ». La référence fait foi ; `startDate` et la borne « jusqu'au » en sont la date calculée,
+   * recalculée quand l'échéance bouge (`resolveRoutineMilestones`). Seulement pour une routine rattachée ; fin : routine répétée.
+   */
+  readonly startMilestone?: ProgramMilestone | null;
+  readonly endMilestone?: ProgramMilestone | null;
+  /**
    * Lot 1 des programmes (11/12/2026 ; plan directeur PR #475, T2) : jours de repos du programme rattaché, déjà classés par la
    * version du calendrier de chaque jour (T1), par mode. Rempli au seul chargement des routines (`SqliteRoutineRepository`), jamais
    * enregistré. Absent : aucun repos (routine sans programme, ou programme sans repos) — occurrences inchangées.
@@ -401,4 +408,5 @@ export function occurrenceInstant(date: LocalDate, time: LocalTime): Date {
   const day = parseLocalDate(date);
   const [hours, minutes] = time.split(":").map(Number);
   return new Date(day.getFullYear(), day.getMonth(), day.getDate(), hours, minutes);
-}
+}import type { ProgramMilestone } from "@/domain/programs/programMilestones";
+

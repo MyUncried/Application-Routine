@@ -317,8 +317,11 @@ export class ProgramService {
         const before = stored === null ? null : { start: stored.startDate, end: stored.endDate };
         const after = { start: program.startDate, end: program.endDate };
         const members = (await planning.listRoutines()).filter((routine) => routine.programId === program.id);
+        // D-698 : échéances des routines recalculées dans le nouveau calendrier (dates, structure D-693, phases) — seule une échéance
+        // explicite fait suivre le programme. [D-635, bornes liées par égalité de dates, période étendue seulement — remplacé le 15/12/2026.]
+        const calendar = computeProgramCalendar(nextVersions);
         for (const routine of members) {
-          if (before !== null && !attached.has(routine.id)) await planning.followProgramPeriod(routine.id, before, after);
+          if (!attached.has(routine.id)) await planning.followProgramPeriod(routine.id, before ?? after, after, calendar);
           if (edit.adjust) removed += await planning.removeOutsidePeriod(routine.id, after.start, after.end);
         }
         return { program, removed };

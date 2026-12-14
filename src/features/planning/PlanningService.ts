@@ -1,3 +1,4 @@
+import { resolveRoutineMilestones, type MilestoneCalendar } from "@/domain/planning/routineMilestones";
 import {
   addDays,
   endDateForCount,
@@ -118,7 +119,19 @@ export type PlanningServiceDeps = {
 
 /** Routine enregistrée telle que le brouillon la réécrirait (dates, heure, répétition, séances), avant enregistrement. */
 function withDraft(stored: Routine, draft: RoutineDraft): Routine {
-  return { ...stored, startDate: draft.startDate, time: draft.time, repetition: draft.repetition, entries: draft.entries };
+  const { startMilestone: _start, endMilestone: _end, ...base } = stored;
+  return { ...base, startDate: draft.startDate, time: draft.time, repetition: draft.repetition, entries: draft.entries, ...withoutNull(draftMilestones(stored, draft)) };
+}
+
+/**
+ * D-698 : échéances du brouillon (formulaire de planification) ; un brouillon qui ne les porte pas garde celles de la routine.
+ * Seulement pour une routine rattachée ; la fin, seulement avec une répétition.
+ */
+function draftMilestones(stored: Pick<Routine, "startMilestone" | "endMilestone"> | null, draft: RoutineDraft): Pick<Routine, "startMilestone" | "endMilestone"> {
+  const attached = draft.programId != null || (draft.programId === undefined && stored !== null);
+  const start = "startMilestone" in draft ? draft.startMilestone : stored?.startMilestone;
+  const end = "endMilestone" in draft ? draft.endMilestone : stored?.endMilestone;
+  return { startMilestone: attached ? (start ?? null) : null, endMilestone: attached && draft.repetition !== null ? (end ?? null) : null };
 }
 
 /**
@@ -162,46 +175,23 @@ function withinProgramDates(stored: Routine, removed: ReadonlySet<string>, start
   return shortened;
 }
 
+/** Échéances absentes plutôt que nulles (forme d'une routine sans échéance inchangée). */
+function withoutNull(milestones: Pick<Routine, "startMilestone" | "endMilestone">): Pick<Routine, "startMilestone" | "endMilestone"> {
+  return { ...(milestones.startMilestone != null ? { startMilestone: milestones.startMilestone } : {}), ...(milestones.endMilestone != null ? { endMilestone: milestones.endMilestone } : {}) };
+}
+
 /** Période d'un programme (bornes incluses). */
 export type ProgramPeriodBounds = { readonly start: LocalDate; readonly end: LocalDate };
 
-/** Dernier jour de la répétition (« jusqu'au » ou « pendant N ») ; occurrence unique : sa date. */
-function routineLastDay(routine: Routine): LocalDate {
-  const repetition = routine.repetition;
-  if (repetition === null) return routine.startDate;
-  return repetition.end.kind === "UNTIL" ? repetition.end.date : endDateForCount(forEndUnit(repetition), routine.startDate, repetition.end.count);
-}
-
 /**
- * Lot 2 des programmes (D-635, bornes liées ; B09, B12, B19) : une borne de la routine égale à celle du programme avant la
- * modification en dépend et la suit quand la période s'étend ; une date propre ne bouge pas. Fin retardée : « jusqu'au » la
- * nouvelle fin. Début avancé : la routine commence au plus tôt au nouveau début, jamais avant aujourd'hui (aucune occurrence
- * passée n'est créée), sur le premier jour qui laisse ses occurrences existantes identiques (rythme « toutes les N » conservé) ;
- * « pendant N » devient « jusqu'au » sa dernière date. Un rétrécissement relève de `withinProgramDates` (« Ajuster les dates »).
+ * D-698 (15/12/2026) : routine telle qu'elle sera dans la nouvelle période du programme — ses échéances recalculées
+ * (`resolveRoutineMilestones`). Avec `calendar` : calendrier complet (phases comprises) ; sans : bornes de la période seules, les
+ * échéances de phase ne bougent pas (aperçu). [Lot 2 (D-635, bornes liées ; B09, B12, B19) : une borne égale à celle du programme
+ * avant la modification le suivait quand la période s'étendait — remplacé le 15/12/2026 par les échéances explicites (Hermann :
+ * « une fin qui suit le programme parce qu'elle tombe par hasard le même jour devient une règle cachée et ambiguë »).]
  */
-function followedProgramPeriod(stored: Routine, before: ProgramPeriodBounds, after: ProgramPeriodBounds, today: LocalDate, isStarted: IsOccurrenceStarted): Routine {
-  const repetition = stored.repetition;
-  if (repetition === null) return stored;
-  const lastDay = routineLastDay(stored);
-  let routine: Routine = stored;
-  if (lastDay === before.end && after.end > before.end) routine = { ...routine, repetition: { ...repetition, end: { kind: "UNTIL", date: after.end } } };
-  const earliest = after.start > today ? after.start : today;
-  if (stored.startDate !== before.start || earliest >= stored.startDate) return routine;
-  const current = routine.repetition ?? repetition;
-  const end = routineLastDay(routine);
-  const originDay = (occurrence: Occurrence) => occurrence.key.slice(0, 10);
-  const existing = (candidate: Routine) =>
-    JSON.stringify(
-      routineOccurrences(candidate, isStarted)
-        .filter((occurrence) => occurrence.added !== true && originDay(occurrence) >= stored.startDate)
-        .map((occurrence) => [occurrence.key, occurrence.date, occurrence.time, occurrence.sessions]),
-    );
-  const reference = existing(routine);
-  for (let day = earliest; day < stored.startDate; day = addDays(day, 1)) {
-    const moved: Routine = { ...routine, startDate: day, repetition: { ...current, end: { kind: "UNTIL", date: end } } };
-    if (existing(moved) === reference) return moved;
-  }
-  return routine;
+function followedProgramPeriod(stored: Routine, after: ProgramPeriodBounds, today: LocalDate, calendar?: MilestoneCalendar): Routine {
+  return resolveRoutineMilestones(stored, calendar ?? { start: after.start, end: after.end, phases: [] }, today, { phasesKnown: calendar !== undefined });
 }
 
 export class PlanningService {
@@ -652,11 +642,10 @@ export class PlanningService {
    * Lot 2 des programmes (D-635, bornes liées) : routines telles qu'elles seront après le changement de période de leur programme
    * (`followedProgramPeriod`), sans écriture — base des décomptes de la confirmation.
    */
-  async followedRoutines(routines: readonly Routine[], before: ProgramPeriodBounds, after: ProgramPeriodBounds): Promise<readonly Routine[]> {
-    if (before.start === after.start && before.end === after.end) return routines;
-    const isStarted = await this.startedTest();
+  async followedRoutines(routines: readonly Routine[], before: ProgramPeriodBounds, after: ProgramPeriodBounds, calendar?: MilestoneCalendar): Promise<readonly Routine[]> {
+    if (calendar === undefined && before.start === after.start && before.end === after.end) return routines;
     const today = formatLocalDate(this.deps.now());
-    return routines.map((routine) => followedProgramPeriod(routine, before, after, today, isStarted));
+    return routines.map((routine) => followedProgramPeriod(routine, after, today, calendar));
   }
 
   /**
@@ -702,11 +691,11 @@ export class PlanningService {
     await store.accept(resolved, this.deps.now().toISOString());
   }
 
-  /** Lot 2 (D-635) : bornes liées de la routine suivies (période étendue) ; rien n'est écrit si elle ne change pas. */
-  async followProgramPeriod(routineId: string, before: ProgramPeriodBounds, after: ProgramPeriodBounds): Promise<void> {
+  /** D-698 : échéances de la routine recalculées (période, structure, phases) ; rien n'est écrit si elle ne change pas. */
+  async followProgramPeriod(routineId: string, before: ProgramPeriodBounds, after: ProgramPeriodBounds, calendar?: MilestoneCalendar): Promise<void> {
     const stored = await this.deps.repository.get(routineId);
     if (stored === null) return;
-    const [next] = await this.followedRoutines([stored], before, after);
+    const [next] = await this.followedRoutines([stored], before, after, calendar);
     if (next === undefined || next === stored) return;
     await this.deps.repository.save({ ...next, updatedAt: this.deps.now().toISOString() });
   }
@@ -772,6 +761,7 @@ export class PlanningService {
       reminderMinutes: draft.reminderMinutes ?? null,
       // PROG-CAT-01 (D-549) : « + Planifier une séance » depuis un programme crée une routine rattachée.
       ...(draft.programId !== undefined && draft.programId !== null ? { programId: draft.programId } : {}),
+      ...withoutNull(draftMilestones(null, draft)),
       createdAt: at,
       updatedAt: at,
     };
@@ -812,7 +802,7 @@ export class PlanningService {
     if (stored === null) return { status: "NOT_FOUND" };
     // D-536 : les occurrences commencées gardent la séquence de leur lancement.
     const existing = await this.frozen(stored, { expired: true });
-    const { nameGenerated: _previousMode, ...rest } = existing;
+    const { nameGenerated: _previousMode, startMilestone: _previousStart, endMilestone: _previousEnd, ...rest } = existing;
     const routine: Routine = {
       ...rest,
       name: draft.name.trim(),
@@ -824,6 +814,7 @@ export class PlanningService {
       entries: draft.entries,
       exclusions: existing.exclusions,
       reminderMinutes: draft.reminderMinutes ?? null,
+      ...withoutNull(draftMilestones(existing, draft)),
       updatedAt: this.deps.now().toISOString(),
     };
     // D-695 (Hermann, 13/12/2026) : homonyme autorisé. [D-563 nom (23/11/2026) : une modification qui laisse ou rend active la

@@ -1,6 +1,7 @@
 import type { ContentFrequency, OccurrenceOverride, OccurrenceSession, ProgramRestDays, Routine, RoutineRepetition, Weekday } from "@/domain/planning/Routine";
 import type { RoutineRepository } from "@/domain/planning/RoutineRepository";
 import { computeProgramCalendar, programRestDays } from "@/domain/programs/programCalendar";
+import { parseMilestone, serializeMilestone } from "@/domain/programs/programMilestones";
 import { parseCalendarSetting, type CalendarVersion } from "@/domain/programs/ProgramStructure";
 
 import { LOCAL_USER_SINGLETON_KEY } from "../constants";
@@ -25,6 +26,8 @@ type RoutineRow = {
   reminder_minutes: number | null;
   archived_at: string | null;
   program_id: string | null;
+  start_milestone: string | null;
+  end_milestone: string | null;
   created_at: string;
   updated_at: string;
 };
@@ -61,7 +64,7 @@ type OccurrenceRow = {
 type CalendarVersionRow = { program_id: string; effective_from: string; anchor_date: string; setting_json: string };
 
 const ROUTINE_COLUMNS =
-  "id, name, name_generated, start_date, start_time, repeat_unit, repeat_every, repeat_weekdays, end_kind, end_date, end_count, end_unit, end_count_unit, reminder_minutes, archived_at, program_id, created_at, updated_at";
+  "id, name, name_generated, start_date, start_time, repeat_unit, repeat_every, repeat_weekdays, end_kind, end_date, end_count, end_unit, end_count_unit, reminder_minutes, archived_at, program_id, start_milestone, end_milestone, created_at, updated_at";
 
 function parseSessions(value: string | null): OccurrenceSession[] | null {
   if (value === null) return null;
@@ -250,13 +253,18 @@ export class SqliteRoutineRepository implements RoutineRepository {
     };
   }
 
-  private extras(row: RoutineRow, occurrences: readonly OccurrenceRow[]): Pick<Routine, "overrides" | "archivedAt" | "programId"> {
+  private extras(row: RoutineRow, occurrences: readonly OccurrenceRow[]): Pick<Routine, "overrides" | "archivedAt" | "programId" | "startMilestone" | "endMilestone"> {
+    const startMilestone = row.program_id === null ? null : parseMilestone(row.start_milestone);
+    const endMilestone = row.program_id === null ? null : parseMilestone(row.end_milestone);
     const own = occurrences.filter((occurrence) => occurrence.routine_id === row.id).map(toOverride);
     return {
       ...(own.length > 0 ? { overrides: own } : {}),
       ...(row.archived_at !== null ? { archivedAt: row.archived_at } : {}),
       // PROG-CAT-01 (migration 035) : présent seulement pour une routine rattachée.
       ...(row.program_id !== null ? { programId: row.program_id } : {}),
+      // D-698 (migration 062) : présentes seulement pour une échéance.
+      ...(startMilestone !== null ? { startMilestone } : {}),
+      ...(endMilestone !== null ? { endMilestone } : {}),
     };
   }
 
@@ -285,19 +293,22 @@ export class SqliteRoutineRepository implements RoutineRepository {
       routine.reminderMinutes,
       routine.archivedAt ?? null,
       routine.programId ?? null,
+      // D-698 : une échéance n'existe que pour une routine rattachée (détachée : dates seules).
+      routine.programId == null ? null : serializeMilestone(routine.startMilestone),
+      routine.programId == null || repetition === null ? null : serializeMilestone(routine.endMilestone),
       routine.updatedAt,
     ];
     const existing = await transaction.getFirstAsync<{ id: string }>("SELECT id FROM routines WHERE id = ? AND owner_id = ?", [routine.id, owner]);
     if (existing === null) {
       await transaction.runAsync(
-        `INSERT INTO routines (name, name_generated, start_date, start_time, repeat_unit, repeat_every, repeat_weekdays, end_kind, end_date, end_count, end_unit, end_count_unit, reminder_minutes, archived_at, program_id, updated_at, id, owner_id, created_at)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+        `INSERT INTO routines (name, name_generated, start_date, start_time, repeat_unit, repeat_every, repeat_weekdays, end_kind, end_date, end_count, end_unit, end_count_unit, reminder_minutes, archived_at, program_id, start_milestone, end_milestone, updated_at, id, owner_id, created_at)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
         [...parameters, routine.id, owner, routine.createdAt],
       );
     } else {
       await transaction.runAsync(
         `UPDATE routines SET name = ?, name_generated = ?, start_date = ?, start_time = ?, repeat_unit = ?, repeat_every = ?, repeat_weekdays = ?, end_kind = ?,
-         end_date = ?, end_count = ?, end_unit = ?, end_count_unit = ?, reminder_minutes = ?, archived_at = ?, program_id = ?, updated_at = ? WHERE id = ?`,
+         end_date = ?, end_count = ?, end_unit = ?, end_count_unit = ?, reminder_minutes = ?, archived_at = ?, program_id = ?, start_milestone = ?, end_milestone = ?, updated_at = ? WHERE id = ?`,
         [...parameters, routine.id],
       );
       await transaction.runAsync("DELETE FROM routine_entries WHERE routine_id = ?", [routine.id]);

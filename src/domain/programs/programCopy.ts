@@ -1,5 +1,7 @@
 import { addDays, daysBetween, type LocalDate, type Routine, type RoutineRepetition } from "@/domain/planning/Routine";
 
+import { resolveRoutineMilestones } from "@/domain/planning/routineMilestones";
+
 import type { Program } from "./Program";
 import type { PhaseTheme } from "./phaseThemes";
 import { computeProgramCalendar, settingForNewEnd } from "./programCalendar";
@@ -109,6 +111,9 @@ export function copyRoutine(routine: Routine, programId: string, offset: number,
     exclusions: [],
     reminderMinutes: routine.reminderMinutes,
     programId,
+    // D-698 : échéances copiées telles quelles (identifiants de phase conservés par la copie), puis résolues dans le calendrier copié.
+    ...(routine.startMilestone != null ? { startMilestone: routine.startMilestone } : {}),
+    ...(routine.endMilestone != null ? { endMilestone: routine.endMilestone } : {}),
     createdAt: at,
     updatedAt: at,
   };
@@ -141,6 +146,9 @@ export function copyProgram(input: {
     updatedAt: at,
   };
   const offset = copyOffset(source, draft.startDate);
-  const routines = input.routines.filter((routine) => routine.programId === source.id).map((routine) => copyRoutine(routine, program.id, offset, newId, at));
+  const calendar = computeProgramCalendar(period.versions);
+  const routines = input.routines
+    .filter((routine) => routine.programId === source.id)
+    .map((routine) => resolveRoutineMilestones(copyRoutine(routine, program.id, offset, newId, at), calendar, draft.startDate));
   return { program, versions: period.versions, routines };
 }

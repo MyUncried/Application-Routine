@@ -1,3 +1,4 @@
+import { PROGRAM_END } from "@/domain/programs/programMilestones";
 import { afterEach, beforeEach, describe, expect, it } from "@jest/globals";
 import type { EngineState } from "@/domain/execution/kernel";
 import { collisionPairId } from "@/domain/planning/collisions";
@@ -170,10 +171,11 @@ describe("recouvrement informatif (B14 ; arbitrage du 12/12/2026 : même séance
 });
 
 describe("période du programme étendue (B09, B12 : contrôle de recouvrement)", () => {
-  it("la fin liée qui suit crée des collisions avec une autre routine ; rien n'est écrit par le contrôle", async () => {
+  // D-698 : la fin suit le programme par l'échéance « Fin du programme » (D-635 par égalité de dates remplacé).
+  it("la fin à l'échéance « Fin du programme » qui suit crée des collisions avec une autre routine ; rien n'est écrit par le contrôle", async () => {
     const created = await programs.createProgram({ name: "Rééducation", objective: "", startDate: "2030-08-01", endDate: "2030-08-31", painTracking: false } as ProgramDraft);
     if (created.status !== "SAVED") throw new Error(created.status);
-    const genou = await create({ name: "Genou", programId: created.program.id });
+    const genou = await create({ name: "Genou", programId: created.program.id, endMilestone: PROGRAM_END });
     await create({ name: "Dos", startDate: "2030-09-01", repetition: weekly(1, "2030-09-30") });
     const view = await programs.periodCollisions([genou], { start: "2030-08-01", end: "2030-08-31" }, { start: "2030-08-01", end: "2030-09-15" });
     expect(view.collisions[0]!.pairs.map((pair) => pair.date)).toEqual(["2030-09-02", "2030-09-09"]);
@@ -183,8 +185,8 @@ describe("période du programme étendue (B09, B12 : contrôle de recouvrement)"
 
 describe("migration 051", () => {
   it("version 51 ; paires gardées relues", async () => {
-    expect(DATABASE_VERSION).toBe(61);
-    expect(await database.getFirstAsync("PRAGMA user_version")).toEqual({ user_version: 61 });
+    expect(DATABASE_VERSION).toBe(62);
+    expect(await database.getFirstAsync("PRAGMA user_version")).toEqual({ user_version: 62 });
     const store = new SqliteCollisionAcceptanceRepository(database);
     const pair = { sessionId: "s", date: "2030-08-12", own: { routineId: "r2", key: "k2" }, other: { routineId: "r1", key: "k1" } };
     await store.accept([pair, pair], "2030-08-10T10:00:00.000Z");

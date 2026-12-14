@@ -145,12 +145,18 @@ export class SqliteProgramRepository implements ProgramRepository {
 
   async setRoutineProgram(routineId: string, programId: string | null): Promise<void> {
     const owner = await this.ownerId();
-    await this.database.runAsync("UPDATE routines SET program_id = ? WHERE id = ? AND owner_id = ?", [programId, routineId, owner]);
+    // D-698 : un changement de programme (détachement compris) convertit les échéances en dates — la date calculée est déjà
+    // enregistrée ; les références, propres à l'ancien programme, sont effacées. Même programme : inchangées.
+    await this.database.runAsync(
+      `UPDATE routines SET start_milestone = CASE WHEN program_id IS ? THEN start_milestone END, end_milestone = CASE WHEN program_id IS ? THEN end_milestone END,
+       program_id = ? WHERE id = ? AND owner_id = ?`,
+      [programId, programId, programId, routineId, owner],
+    );
   }
 
   async detachAll(programId: string): Promise<void> {
     const owner = await this.ownerId();
-    await this.database.runAsync("UPDATE routines SET program_id = NULL WHERE program_id = ? AND owner_id = ?", [programId, owner]);
+    await this.database.runAsync("UPDATE routines SET program_id = NULL, start_milestone = NULL, end_milestone = NULL WHERE program_id = ? AND owner_id = ?", [programId, owner]);
   }
 
   async executionCount(programId: string): Promise<number> {

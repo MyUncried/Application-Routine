@@ -1,3 +1,4 @@
+import { parseMilestone, type ProgramMilestone } from "./programMilestones";
 import type { LocalDate } from "@/domain/planning/Routine";
 
 /**
@@ -29,6 +30,13 @@ export type RestSetting = {
   readonly firstDate?: LocalDate;
   /** Date du dernier repos (D-690), facultative et ferme ; absente : « Fin du programme ». */
   readonly lastDate?: LocalDate;
+  /**
+   * D-698 (Hermann, 14/12/2026 ; modèle validé le 15/12/2026) : premier repos (Personnalisé) ou dernier repos « À une échéance » —
+   * référence prioritaire sur la date, résolue pendant la marche du calendrier (en inséré, les repos déplacent les phases). Absente :
+   * « À une date » (`firstDate`, `lastDate`). Dernier repos sans date ni échéance : « Fin du programme » (inchangé).
+   */
+  readonly firstMilestone?: ProgramMilestone;
+  readonly lastMilestone?: ProgramMilestone;
   /** Unité d'origine de la durée du repos, « jours | semaines » (D-690, sélecteur de structure). Absente : jours. */
   readonly durationUnit?: "DAY" | "WEEK";
   /**
@@ -158,6 +166,11 @@ export function serializeCalendarSetting(setting: CalendarSetting): string {
   return JSON.stringify(setting);
 }
 
+function milestoneField(key: "firstMilestone" | "lastMilestone", raw: unknown): Partial<Pick<RestSetting, "firstMilestone" | "lastMilestone">> {
+  const milestone = raw === undefined ? null : parseMilestone(raw);
+  return milestone === null ? {} : { [key]: milestone };
+}
+
 /** Lecture tolérante : une valeur illisible est une erreur de données, signalée (jamais remplacée en silence). */
 export function parseCalendarSetting(value: string): CalendarSetting {
   const raw = JSON.parse(value) as Record<string, unknown>;
@@ -178,6 +191,8 @@ export function parseCalendarSetting(value: string): CalendarSetting {
             ...(rest.durationUnit === "WEEK" ? { durationUnit: "WEEK" as const } : {}),
             ...(typeof rest.firstDate === "string" ? { firstDate: rest.firstDate } : {}),
             ...(typeof rest.lastDate === "string" ? { lastDate: rest.lastDate } : {}),
+            ...milestoneField("firstMilestone", rest.firstMilestone),
+            ...milestoneField("lastMilestone", rest.lastMilestone),
             ...(rest.rhythm === "PERIOD_END" || rest.rhythm === "PERIOD_START" || rest.rhythm === "CUSTOM" ? { rhythm: rest.rhythm } : {}),
             ...(rest.everyPeriods === undefined ? {} : { everyPeriods: Number(rest.everyPeriods) }),
           },

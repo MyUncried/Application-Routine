@@ -1,3 +1,4 @@
+import { PROGRAM_END, PROGRAM_START } from "@/domain/programs/programMilestones";
 import { afterEach, beforeEach, describe, expect, it } from "@jest/globals";
 import type { EngineState } from "@/domain/execution/kernel";
 import { EVERY_TIME, type RoutineDraft } from "@/domain/planning/Routine";
@@ -125,45 +126,58 @@ async function save(programId: string, patch: Partial<ProgramDraft>, attach: rea
 const dates = async (routineId: string) =>
   (await planning.rangeOccurrences("2030-07-01", "2030-12-31", () => true)).filter((item) => item.routineId === routineId).map((item) => item.date);
 
-describe("bornes liées (D-635 ; B09, B12, B19)", () => {
-  it("B12 : fin du programme retardée — la fin liée suit, sans créneau retiré", async () => {
-    const { program, routineId } = await setup();
+/**
+ * D-698 (Hermann, 15/12/2026) : seule une échéance explicite fait suivre le programme. [D-635, bornes liées par égalité de dates
+ * (B09, B12, B19) — remplacé : « une fin qui suit le programme parce qu'elle tombe par hasard le même jour devient une règle cachée
+ * et ambiguë ».]
+ */
+describe("échéances du programme (D-698 ; remplace les bornes liées D-635)", () => {
+  const END = { endMilestone: PROGRAM_END };
+
+  it("fin « Fin du programme » : suit la fin retardée, sans créneau retiré", async () => {
+    const { program, routineId } = await setup({}, END);
     const result = await save(program.id, { endDate: "2030-09-15" });
     expect(result.removed).toBe(0);
     expect((await planning.getRoutine(routineId))?.repetition?.end).toEqual({ kind: "UNTIL", date: "2030-09-15" });
+    expect((await planning.getRoutine(routineId))?.endMilestone).toEqual(PROGRAM_END);
     expect((await dates(routineId)).at(-1)).toBe("2030-09-15");
   });
 
-  it("B12 : une fin propre (différente de celle du programme) ne bouge pas", async () => {
-    const { program, routineId } = await setup({}, { repetition: { unit: "DAY", every: 1, weekdays: [], end: { kind: "UNTIL", date: "2030-08-20" } } });
+  it("fin « À une date » égale à la fin du programme : ne suit plus (aucune règle implicite)", async () => {
+    const { program, routineId } = await setup();
     await save(program.id, { endDate: "2030-09-15" });
-    expect((await planning.getRoutine(routineId))?.repetition?.end).toEqual({ kind: "UNTIL", date: "2030-08-20" });
+    expect((await planning.getRoutine(routineId))?.repetition?.end).toEqual({ kind: "UNTIL", date: "2030-08-31" });
   });
 
-  it("« pendant N » dont la dernière date est la fin du programme : liée, devient « jusqu'au » la nouvelle fin", async () => {
-    const { program, routineId } = await setup({}, { startDate: "2030-08-05", repetition: { unit: "DAY", every: 1, weekdays: [], end: { kind: "FOR", count: 27 } } });
+  it("« pendant N » à l'échéance « Fin du programme » : devient « jusqu'au » la nouvelle fin", async () => {
+    const { program, routineId } = await setup({}, { startDate: "2030-08-05", repetition: { unit: "DAY", every: 1, weekdays: [], end: { kind: "FOR", count: 27 } }, ...END });
     await save(program.id, { endDate: "2030-09-05" });
     expect((await planning.getRoutine(routineId))?.repetition?.end).toEqual({ kind: "UNTIL", date: "2030-09-05" });
   });
 
-  it("B09 : début du programme avancé — le début lié suit, jamais avant aujourd'hui (aucune occurrence passée créée)", async () => {
-    const { program, routineId } = await setup({ startDate: "2030-08-15" }, { startDate: "2030-08-15" });
+  it("début « Début du programme » : suit le début avancé, jamais avant aujourd'hui (aucune occurrence passée créée)", async () => {
+    const { program, routineId } = await setup({ startDate: "2030-08-15" }, { startDate: "2030-08-15", startMilestone: PROGRAM_START });
     await save(program.id, { startDate: "2030-08-12" });
     expect((await planning.getRoutine(routineId))?.startDate).toBe("2030-08-12");
     await save(program.id, { startDate: "2030-08-01" });
-    // Aujourd'hui : 10 août ; la borne n'est plus égale au début du programme (date propre ensuite).
+    // Aujourd'hui : 10 août.
     expect((await planning.getRoutine(routineId))?.startDate).toBe("2030-08-10");
     expect((await dates(routineId))[0]).toBe("2030-08-10");
   });
 
-  it("B09 : « toutes les 2 semaines » — le début avancé garde les semaines actives", async () => {
-    const { program, routineId } = await setup(
-      { startDate: "2030-08-19" },
-      { startDate: "2030-08-19", repetition: { unit: "WEEK", every: 2, weekdays: [1], end: { kind: "UNTIL", date: "2030-08-31" } } },
-    );
-    const before = await dates(routineId);
+  it("début « À une date » égal au début du programme : ne suit plus", async () => {
+    const { program, routineId } = await setup({ startDate: "2030-08-15" }, { startDate: "2030-08-15" });
     await save(program.id, { startDate: "2030-08-12" });
-    expect(await dates(routineId)).toEqual(before);
+    expect((await planning.getRoutine(routineId))?.startDate).toBe("2030-08-15");
+  });
+
+  it("détachement : les échéances deviennent des dates (date calculée gardée)", async () => {
+    const { program, routineId } = await setup({}, END);
+    await programs.commitEdit({ programId: program.id, draft: programDraft(), detach: [routineId], attach: [], adjust: false, fingerprint: null });
+    const routine = await planning.getRoutine(routineId);
+    expect(routine?.programId ?? null).toBeNull();
+    expect(routine?.endMilestone ?? null).toBeNull();
+    expect(routine?.repetition?.end).toEqual({ kind: "UNTIL", date: "2030-08-31" });
   });
 });
 
