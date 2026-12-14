@@ -152,14 +152,14 @@ describe("Mouvements des formats — bloc déplié : lignes affichées, Charge a
   // les formats avec les changements suivants : Lignes, Paramètres avancés, Tiroirs, Clavier ») : elles sont dans « Paramètres avancés »,
   // replié par défaut, comme dans l'exercice libre déplié.]
   it.each<[FormatModelKey, readonly string[], readonly string[]]>([
-    ["AMRAP", ["Mode", "Condition d’arrêt", "Rôle", "Nombre de répétitions", "Incrément par tour", "Charge", "Autres paramètres"], ["De chaque côté"]],
+    ["AMRAP", ["Mode", "Rôle", "Nombre de répétitions", "Incrément par tour", "Charge", "Autres paramètres"], ["De chaque côté"]],
     // Hermann, 10/12/2026 (For time) : « Retire la ligne Rôle » ; « Ajoute une ligne "Pause entre les séries" sous Autres paramètres ».
     // D-681 (Hermann, 11/12/2026 ; Figma `13685:1528`) : « └ De chaque côté », « └ Pause entre les séries » (Sans / Avec), « └ Cadence ».
     // [« Pause entre les séries » en première ligne, durée unique (D-680 (2)) — remplacé.]
     // Hermann, 11/12/2026 (For time, en boucle : tours). [« Séries » — remplacé.]
     ["FOR_TIME", ["Mode", "Tours", "Charge", "Autres paramètres"], ["De chaque côté", "Pause entre les séries", "Cadence"]],
-    ["EMOM", ["Mode", "Condition d’arrêt", "Charge", "Autres paramètres"], ["De chaque côté"]],
-    ["DEATH_BY", ["Mode", "Condition d’arrêt", "Nombre de répétitions", "Incrément par intervalle", "Intervalle", "Charge", "Autres paramètres"], ["De chaque côté"]],
+    ["EMOM", ["Mode", "Charge", "Autres paramètres"], ["De chaque côté"]],
+    ["DEATH_BY", ["Mode", "Nombre de répétitions", "Incrément par intervalle", "Intervalle", "Charge", "Autres paramètres"], ["De chaque côté"]],
     // D-676 (Hermann, 10/12/2026) : « Résultat mesuré » remplace « Objectif de répétitions » (Tabata, 30/30, HIIT).
     ["TABATA", ["Résultat mesuré", "Charge", "Autres paramètres"], ["De chaque côté", "Cadence"]],
     ["INTERVALS_30_30", ["Résultat mesuré", "Charge", "Autres paramètres"], ["De chaque côté", "Cadence"]],

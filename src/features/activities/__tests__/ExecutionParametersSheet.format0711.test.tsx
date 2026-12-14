@@ -147,8 +147,9 @@ describe("Recette du 07/11/2026 — réglages de Format dans les cadres existant
   });
 
   describe("EMOM — décisions de Hermann du 07/11/2026 (A2, A3, A5, A8, B, B9 ; Figma `8795:14588`, `8598:30515`)", () => {
-    const failure = () => screen.getByLabelText(strings.executionParameters.sheet.stopConditions.FAILURE);
-    const target = () => screen.getByLabelText(strings.executionParameters.sheet.stopConditions.TARGET);
+    // D-688 (D-688 provisoire de la branche documentaire) (14/12/2026) : plus de ligne « Condition d'arrêt » ; « À l'objectif » imposé reste porté par la donnée (Cible numérique) et
+    // le bouton « À l'échec » est absent de la barre. [Options « À l'échec » grisée / « À l'objectif » sélectionnée — remplacées.]
+    const noStopRow = () => expect(query("execution-sheet-row-stop-condition")).toBeNull();
     const withRecovery = { recovery: { seconds: 30, onApply: jest.fn() } };
 
     function renderEmom(rows: readonly FormatSheetRow[], parent = params()) {
@@ -173,8 +174,8 @@ describe("Recette du 07/11/2026 — réglages de Format dans les cadres existant
         series: { kind: "UNIFORM", count: 3, target: failureTarget(), pauseSeconds: 20, loadKg: 0, workPhases: [] },
       });
       const { onRecovery } = renderEmom(["stopTarget", "interval", "durationReadOnly"], parent);
-      expect(failure().props.accessibilityState).toMatchObject({ disabled: true });
-      expect(target().props.accessibilityState).toMatchObject({ selected: true });
+      noStopRow();
+      expect(value("execution-sheet-target")).not.toBe("à l’échec");
       expect(query("execution-sheet-row-pause")).toBeNull();
       expect(query("execution-sheet-row-total")).toBeNull();
       // D-604 (Hermann, 25/11/2026 ; Figma `8795:14588`) : Mode, Condition d'arrêt, Nombre de répétitions, Intervalle, Charge, De chaque côté.
@@ -206,7 +207,7 @@ describe("Recette du 07/11/2026 — réglages de Format dans les cadres existant
       expect(query("execution-sheet-row-total")).toBeNull();
       expect(query("execution-sheet-row-pause")).toBeNull();
       expect(query("execution-sheet-frame-recovery")).toBeNull();
-      expect(failure().props.accessibilityState).toMatchObject({ disabled: true });
+      noStopRow();
     });
   });
 
@@ -216,12 +217,14 @@ describe("Recette du 07/11/2026 — réglages de Format dans les cadres existant
     expect(within(series).getByText(f.incrementPerInterval, hidden)).toBeTruthy();
     expect(within(series).getByText(f.interval, hidden)).toBeTruthy();
     expect(query("execution-sheet-format-stop-row")).toBeNull();
-    expect(screen.getByLabelText(strings.executionParameters.sheet.stopConditions.TARGET).props.accessibilityState).toMatchObject({ disabled: true });
+    // D-688 (14/12/2026) : plus de ligne « Condition d'arrêt ». [« À l'objectif » grisé — remplacé.]
+    expect(query("execution-sheet-row-stop-condition")).toBeNull();
   });
 
   it("Death by autonome (Figma `8598:31210`) : À l'échec imposé dès l'ouverture, Séries « Jusqu'à l'échec », Nombre de répétitions, ni Pause ni Durée de l'exercice", () => {
     renderSheet("DEATH_BY", ["seriesUntilFailure", "interval", "increment", "stopImposed"], { intervalSeconds: 60, incrementPerRound: 1 });
-    expect(screen.getByLabelText(strings.executionParameters.sheet.stopConditions.FAILURE).props.accessibilityState).toMatchObject({ selected: true });
+    // D-688 (14/12/2026) : plus de ligne « Condition d'arrêt » (« À l'échec » imposé, donnée inchangée). [« À l'échec » sélectionné — remplacé.]
+    expect(query("execution-sheet-row-stop-condition")).toBeNull();
     // D-604 (Hermann, 25/11/2026 ; Figma `8598:31210`) : plus de ligne Séries « Jusqu'à l'échec ». [Recette du 07/11/2026 — remplacé.]
     expect(query("execution-sheet-row-series-type")).toBeNull();
     expect(query("execution-sheet-row-target")).not.toBeNull();
@@ -480,7 +483,7 @@ describe("Recette du 07/11/2026 (y-format-cadres) — lignes propres aux rôles 
     renderSheet("DEATH_BY", deathBy, { intervalSeconds: 60, incrementPerRound: 1 }, {}, params({
       series: { kind: "UNIFORM", count: 1, target: numberTarget(5), pauseSeconds: 0, loadKg: 0, workPhases: [] },
     }));
-    expect(screen.getByLabelText(strings.executionParameters.sheet.stopConditions.FAILURE).props.accessibilityState).toMatchObject({ selected: true });
+    expect(query("execution-sheet-row-stop-condition")).toBeNull(); // D-688 (14/12/2026). [« À l'échec » sélectionné — remplacé.]
     expect(value("execution-sheet-target")).toBe(`5 ${strings.executionParameters.sheet.repetitionsUnit}`);
     screen.unmount();
     renderSheet("DEATH_BY", deathBy, { intervalSeconds: 60, incrementPerRound: 1 }, {}, params({

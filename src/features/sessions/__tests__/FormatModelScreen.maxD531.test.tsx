@@ -6,7 +6,7 @@ import type { Movement } from "@/domain/activities/Movement";
 import { maxLocked, type FormatModelKey, type ModelMovement } from "@/domain/sessions/formatModels";
 import { createEmptyDraft, type SessionDraft } from "@/domain/sessions/SessionDraft";
 import { ActivityDefinitionServiceContext } from "@/features/activities/ActivityDefinitionServiceContext";
-import { enterExecutionSheetValue } from "@/features/activities/testing/executionSheetActions";
+import { enterExecutionSheetValue, stopFailureAvailable } from "@/features/activities/testing/executionSheetActions";
 import { FormatModelDraftProvider } from "@/features/sessions/FormatModelDraftContext";
 import { FormatModelScreen } from "@/features/sessions/FormatModelScreen";
 import { SessionDraftContext, type SessionDraftContextValue } from "@/features/sessions/SessionDraftContext";
@@ -169,8 +169,8 @@ describe("D-531 — disponibilité de « Max » (À l'échec)", () => {
     fireEvent.press(screen.getByTestId("format-line-0-name-open"));
     await screen.findByTestId("execution-sheet");
     expect(screen.queryByTestId("execution-sheet-max-refused")).toBeNull();
-    expect(disabled("execution-sheet-stop-condition-control-FAILURE")).toBe(false);
-    expect(disabled("execution-sheet-stop-condition-control-TARGET")).toBe(false);
+    // D-688 (D-688 provisoire de la branche documentaire) (14/12/2026) : « À l'échec » proposé par le bouton du clavier. [Options de la Condition d'arrêt — remplacé.]
+    expect(stopFailureAvailable()).toBe(true);
   });
 
   it("buy-in de l'AMRAP : À l'échec proposé dans la modale (règle existante), sans message", async () => {
@@ -182,6 +182,6 @@ describe("D-531 — disponibilité de « Max » (À l'échec)", () => {
     await screen.findByTestId("execution-sheet");
     fireEvent.press(screen.getByTestId("execution-sheet-mode-control-REPETITIONS"));
     expect(screen.queryByTestId("execution-sheet-max-refused")).toBeNull();
-    expect(disabled("execution-sheet-stop-condition-control-FAILURE")).toBe(false);
+    expect(stopFailureAvailable()).toBe(true); // D-688 (14/12/2026). [Option de la Condition d'arrêt — remplacé.]
   });
 });

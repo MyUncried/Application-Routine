@@ -223,6 +223,34 @@ export function enterExecutionSheetCell(testID: string, entry: string | "FAILURE
   if (shown) hideExecutionSheetKeyboard();
 }
 
+/**
+ * D-688 (D-688 provisoire de la branche documentaire) (Hermann, 14/12/2026) : la ligne « Condition d'arrêt » n'existe plus ; la condition des séries identiques se règle par le
+ * bouton « À l'échec » de la barre du clavier de la Cible commune (`execution-sheet-target`) — focus, bouton si l'état diffère, sortie.
+ */
+export function chooseStopCondition(condition: "FAILURE" | "TARGET", testID = "execution-sheet-target"): void {
+  fireEvent(screen.getByTestId(`${testID}-input`, hiddenNodes), "focus");
+  let shown = false;
+  if (!screen.queryByTestId("execution-sheet-keyboard-failure", hiddenNodes)) {
+    showExecutionSheetKeyboard();
+    shown = true;
+  }
+  const failure = screen.getByTestId("execution-sheet-keyboard-failure", hiddenNodes);
+  if ((failure.props.accessibilityState?.selected === true) !== (condition === "FAILURE")) fireEvent.press(failure);
+  fireEvent(screen.getByTestId(`${testID}-input`, hiddenNodes), "blur");
+  if (shown) hideExecutionSheetKeyboard();
+}
+
+/** D-688 : « À l'échec » proposé par la barre du clavier de la Cible commune (bouton présent et actif) ; champ refermé ensuite. */
+export function stopFailureAvailable(testID = "execution-sheet-target"): boolean {
+  fireEvent(screen.getByTestId(`${testID}-input`, hiddenNodes), "focus");
+  showExecutionSheetKeyboard();
+  const failure = screen.queryByTestId("execution-sheet-keyboard-failure", hiddenNodes);
+  const available = failure !== null && failure.props.accessibilityState?.disabled !== true;
+  fireEvent(screen.getByTestId(`${testID}-input`, hiddenNodes), "blur");
+  hideExecutionSheetKeyboard();
+  return available;
+}
+
 /** D-434 : chiffres « MMSS » minimaux d'une durée en secondes, tels que frappés (90 → « 130 », 5 → « 5 »). */
 export function durationKeys(seconds: number): string {
   const digits = `${Math.floor(seconds / 60)}${String(seconds % 60).padStart(2, "0")}`;

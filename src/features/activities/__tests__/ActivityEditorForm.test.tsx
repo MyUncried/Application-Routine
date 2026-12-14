@@ -699,9 +699,9 @@ describe("ActivityEditorForm — PRE-4 story 1.1", () => {
     fireEvent.press(screen.getByTestId("exercise-parameters-card"));
     // PRE-5 story 2.4 : le Mode est un segmenté en ligne ; l'option affichée est sélectionnée.
     expect(screen.getByTestId("execution-sheet-mode-control-REPETITIONS").props.accessibilityState).toMatchObject({ selected: true });
-    // PRE-5 story 2.4 (FR-21) : à l'échec, la Condition d'arrêt l'indique et la ligne de cible est masquée.
-    expect(screen.getByTestId("execution-sheet-stop-condition-control-FAILURE").props.accessibilityState).toMatchObject({ selected: true });
-    expect(screen.queryByTestId("execution-sheet-row-target")).toBeNull();
+    // D-688 (D-688 provisoire de la branche documentaire) (14/12/2026) : la Cible commune affiche « à l’échec ». [Condition d'arrêt « À l'échec » et ligne de cible masquée (FR-21) — remplacé.]
+    expect(screen.queryByTestId("execution-sheet-row-stop-condition")).toBeNull();
+    expect(String(screen.getByTestId("execution-sheet-target-value").props.children)).toBe("à l’échec");
   });
 
   it("PRE4-1.1/AC23 — Cible à renseigner héritée : carte « Paramètres à compléter. », Terminer invalide ; une Cible réglée par la commande existante est enregistrée en NUMBER, jamais FAILURE", () => {
