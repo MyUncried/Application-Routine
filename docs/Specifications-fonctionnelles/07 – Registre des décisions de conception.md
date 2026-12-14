@@ -4096,3 +4096,9 @@ Ce n'est pas valable pour Tabata, 30/30, et HIIT dont le mode est prédéfini pa
 **Remarque de Hermann (textuelle) :** « Mode : dans les cas où la durée est grisée alors retirer dans ce cas l'option plutôt que de la griser ».
 
 Quand la Durée est refusée (dernier exercice de la boucle en Répétitions en For time ou en AMRAP, mouvement seul de l'AMRAP en boucle), l'option « Durée » n'apparaît plus dans la ligne Mode des paramètres d'exécution. [Option grisée, indisponible (recette du 17/11/2026, r1212-duree-refusee-sans-message) — remplacé.] La liste des unités de la barre du clavier n'est pas modifiée (non citée).
+
+## Libellé « Autre résultat mesuré » (D-691, Hermann, 14/12/2026)
+
+**Décision de Hermann (textuelle) :** « Change le titre "Résultat mesuré" par "Autre résultat mesuré" pour tous les paramètres de mouvement, exercice libre et formats ».
+
+La ligne des paramètres d'exécution s'intitule « Autre résultat mesuré », partout où elle s'affiche (exercice libre, Tabata, 30/30, HIIT, feuille, carte dépliée, modale). [« Résultat mesuré » (D-666 (3), recette du 07/12/2026) — remplacé ; les mentions « Résultat mesuré » des décisions antérieures désignent cette même ligne.]

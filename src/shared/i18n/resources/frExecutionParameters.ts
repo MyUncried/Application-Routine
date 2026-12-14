@@ -74,7 +74,9 @@ export const executionParameters = {
       // Recette iPhone du 08/12/2026 (Hermann : « Système métrique ou Système impérial »).
       systems: { METRIC: "Système métrique", IMPERIAL: "Système impérial" },
       // Recette iPhone du 07/12/2026 (Hermann : « Remplacer "Mesure du résultat" par "Résultat mesuré" ») ; D-666 (3). [« Mesure du résultat » — remplacé.]
-      resultMeasure: "Résultat mesuré",
+      // Hermann, 14/12/2026 : « Change le titre "Résultat mesuré" par "Autre résultat mesuré" pour tous les paramètres de mouvement,
+      // exercice libre et formats ». [« Résultat mesuré » — remplacé.]
+      resultMeasure: "Autre résultat mesuré",
       // Recette iPhone du 07/12/2026 (Hermann : « Remplacer "Aucune" par "Aucun" », avec « Résultat mesuré »). [« Aucune » — remplacé.]
       resultMeasures: { NONE: "Aucun", REPETITIONS: "Nombre de répétitions", DISTANCE: "Distance parcourue" },
     },
