@@ -3667,9 +3667,9 @@ Décision de Hermann du 14/12/2026 (numéro provisoire, renuméroté à la fusio
 
 Décision de Hermann du 14/12/2026 (numéro provisoire, renuméroté à la fusion). Classe B. Constat sur l'écran développé (onglet Routines) : la séparation des programmes et le code couleur ne se voient pas assez.
 
-- (1) **En-tête de programme en bande teintée sur toute la largeur de l'écran** : bande à angles droits, à la couleur du programme à 12 %, bordée de **deux barres verticales de 6 px de la teinte la plus foncée du programme** (même position que les traits d'état des routines), contenant le nom (gras) et les dates à droite.
+- (1) **En-tête de programme en bande teintée sur toute la largeur de l'écran** : bande à angles droits, à la couleur du programme à 12 %, bordée de **deux barres verticales de 6 px de la teinte la plus foncée du programme** (même position que les traits d'état des routines), de 42 px de haut, contenant le nom (gras) et les dates à droite.
 - (2) **Plus de pastille ronde** : la couleur est portée par la bande horizontale et les deux barres verticales ; le nom du programme est calé à gauche (remplace la pastille pastel de 10 px). Teinte la plus foncée des barres : même teinte, saturation d'au moins 60 %, luminosité 28 %.
-- (3) **Cartes de routine inchangées** (pas d'effet patchwork) : le lien avec le programme est porté par la seule bande de l'en-tête. Les traits épais gauche et droit gardent la couleur de l'état de la routine.
+- (3) **Cartes de routine : pas de teinte par programme** (pas d'effet patchwork), mais leurs **traits épais gauche et droit prennent la teinte foncée du programme** (remplace leur couleur d'état #b0b0f2 ; ces traits ne codent plus l'état). Cadre des dates et corps de la carte : neutres. [Essai en cours (14/12/2026) : verre argenté neutre à reflets sur les bords, sur la carte « Dos et mobilité » seulement ; non décidé.]
 - (4) **Espacement autour de la bande** : 40 px au-dessus de chaque bande de programme (12 px pour la première, en haut de la liste) et 12 px entre la bande et la première routine du programme (au lieu de 4 px partout).
 - (5) **« Sans programme »** : en-tête neutre, sans bande.
 - **Palette** : les couleurs des programmes doivent avoir des teintes bien espacées pour rester distinguables.

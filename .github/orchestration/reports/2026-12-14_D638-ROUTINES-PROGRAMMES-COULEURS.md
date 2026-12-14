@@ -18,3 +18,6 @@ Demande de Hermann : retirer la pastille ronde (couleur déjà portée par les b
 
 ## Complément 10:35
 Demande de Hermann : plus d'espace avant et après la bande. Figma : 40 px avant (12 px pour la première), 12 px après. Registre et prompt mis à jour. Rendu non vérifié visuellement.
+
+## Complément 10:40
+Demandes de Hermann : bande de programme plus haute (42 px) ; traits verticaux des cartes à la couleur foncée du programme ; essai de cadre neutre verre argenté à reflets sur une carte. Figma : fait ; essai de verre limité à « Dos et mobilité » (dégradé blanc/argent, contour dégradé, reflet intérieur en haut, ombre légère) ; non décidé, non reporté au prompt. Rendu non vérifié visuellement. Point ouvert : les traits des cartes ne codent plus l'état.
