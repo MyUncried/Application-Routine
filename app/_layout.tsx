@@ -22,7 +22,7 @@ import { ReminderOpenGate } from "@/features/planning/ReminderOpenGate";
 import { CreationDraftProviders } from "@/features/sessions/CreationDraftProviders";
 import { SessionServiceProvider } from "@/features/sessions/SessionServiceProvider";
 import { KodjoSplash } from "@/shared/ui/KodjoSplash";
-import { NATIVE_SHEET_CONTENT, NATIVE_SHEET_OPTIONS } from "@/shared/ui/nativeSheet";
+import { NATIVE_SHEET_OPTIONS } from "@/shared/ui/nativeSheet";
 import { RootErrorBoundary } from "@/shared/ui/RootErrorBoundary";
 import { RootErrorFallback } from "@/shared/ui/RootErrorFallback";
 import { installDevPerformanceGuard } from "@/shared/utils/devPerformanceGuard";
@@ -206,7 +206,12 @@ export default function RootLayout() {
                   séance et à un parcours, et une séance devient un parcours dans la modale ouverte (« Changer ») — une présentation
                   ne change pas après l'ouverture : plein écran dans les deux cas. [Feuille native (`NATIVE_SHEET_OPTIONS`) —
                   remplacée.] */}
-              <Stack.Screen name="planning" options={{ presentation: "fullScreenModal", gestureEnabled: false, contentStyle: NATIVE_SHEET_CONTENT }} />
+              {/* Recette du 14/12/2026, 02:40 (Hermann : « Ouverture de la modale du catalogue des séances, lorsqu'on planifie une séance,
+                  elle monte tout en haut, le bouton annuler et valider ne sont plus atteignables ») : la feuille « Catalogue des séances »
+                  posée sur cette modale plein écran monte jusqu'en haut de l'écran, même avec son détent. Retour à la feuille native,
+                  dernier état où le catalogue s'ouvrait à la bonne hauteur ; constat h rouvert (À CLARIFIER). [Plein écran
+                  (`fullScreenModal`, constat h) — retiré.] */}
+              <Stack.Screen name="planning" options={NATIVE_SHEET_OPTIONS} />
               <Stack.Screen name="planning-selection" options={NATIVE_SHEET_OPTIONS} />
               {/* D-545 (23/11/2026) : modale « Rattacher un programme » ouverte par la ligne Programme, feuille native. */}
               <Stack.Screen name="planning-program" options={NATIVE_SHEET_OPTIONS} />

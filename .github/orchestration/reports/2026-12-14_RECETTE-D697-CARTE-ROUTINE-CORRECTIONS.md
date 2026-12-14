@@ -61,3 +61,9 @@ Commit de livraison indiqué dans le message final ; branche poussée sur origin
 - Correction : retour au détent posé par l'écran pour `planning-selection`, `planning-program` et `program-attach` ; `titleCappedSheetOptions` supprimé. Le préchargement des séances (constat f) est conservé.
 - Conséquence : la correction e/f se réduit au préchargement ; l'effet « puzzle » peut subsister. À revérifier sur iPhone.
 - Tests : `npx jest -w 2 src/features/planning src/features/programs src/shared/ui` : 697 réussis, 1 ignoré, 1 échec antérieur (`pre4Story11Controls`, empreinte de `tokens.ts`) ; `app/__tests__/rootLayoutGesture.test.tsx` 7/7 ; `tsc` 0 erreur.
+
+## Complément 2 — catalogue toujours en haut de l'écran (14/12/2026, 02:40)
+- Constat de Hermann : « Ouverture de la modale du catalogue des séances, lorsqu'on planifie une séance, elle monte tout en haut, le bouton annuler et valider ne sont plus atteignables » (après `a8d6362e0`).
+- Analyse : la seule différence restante avec le dernier état correct (avant `5a256bfa2`) est le passage de « Planifier » en plein écran (constat h). Aucune autre feuille de l'app n'est posée sur une modale plein écran avec un détent ; la feuille du catalogue posée dessus monte jusqu'en haut. Attribution : plausible (seul changement restant), mécanisme natif non démontré.
+- Correction : « Planifier » revient en feuille native (`NATIVE_SHEET_OPTIONS`), en-tête sans marge de zone sûre. Constat h rouvert, À CLARIFIER.
+- Tests : `npx jest -w 2 src/features/planning app/__tests__/rootLayoutGesture.test.tsx` 267 réussis, 1 ignoré ; `tsc` 0 erreur ; eslint propre.

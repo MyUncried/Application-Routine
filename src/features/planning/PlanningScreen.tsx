@@ -1032,9 +1032,6 @@ export function PlanningScreen({ params }: { readonly params: Params }) {
         closeAccessibilityLabel={t.cancel}
         validate={{ onPress: save, enabled: canSave, accessibilityLabel: t.save }}
         headerBackground={colors.background}
-        // Recette du 14/12/2026 (Hermann, constat h : « Ouvre la modale Planifier un parcours en plein écran ») : écran plein écran
-        // (`app/_layout.tsx`) — l'en-tête descend sous la zone sûre du haut.
-        topInset={insets.top}
         band={
           <View style={styles.contextBand}>
             {/* D-553 (21/11/2026) : nom généré (Séance, ou noms reliés par « + ») tant qu'il n'est pas modifié ; personnalisé
