@@ -5,4 +5,4 @@
 - **Traité** : Figma, libellés Avec / Sans retirés (13 écrans) et ligne Charge Avec / Sans recréée sur les 3 écrans Progression (positions relevées identiques à l'état d'avant) ; documentation, `git revert` des commits `3ed50f7ce` et `53be4c723` (D-639, prompt, INDEX, rapport CHARGE-ENTETE retirés).
 - **Preuves et tests** : relecture structurelle Figma ; aucun test applicable. Rendu non vérifié visuellement.
 - **Hors périmètre** : aucun changement de conception ; la réflexion sur la colonne Charge reste ouverte (aucune décision).
-- **Commit final / état Git** : voir le message de livraison.
+- **Commit final / état Git** : commit `92a4ec8bd` (reverts `ea2a0af93`, `72239473a`), arbre propre.
