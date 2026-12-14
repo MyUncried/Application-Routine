@@ -3667,10 +3667,10 @@ Décision de Hermann du 14/12/2026 (numéro provisoire, renuméroté à la fusio
 
 Décision de Hermann du 14/12/2026 (numéro provisoire, renuméroté à la fusion). Classe B. Constat sur l'écran développé (onglet Routines) : la séparation des programmes et le code couleur ne se voient pas assez.
 
-- (1) **En-tête de programme en bande teintée** : bande arrondie (rayon 10) de pleine largeur, à la couleur du programme à 12 %, contenant la pastille, le nom (gras) et les dates à droite.
+- (1) **En-tête de programme en bande teintée sur toute la largeur de l'écran** : bande à angles droits, à la couleur du programme à 12 %, bordée de **deux barres verticales de 6 px de la teinte la plus foncée du programme** (même position que les traits d'état des routines), contenant la pastille, le nom (gras) et les dates à droite.
 - (2) **Pastille saturée de 12 px** : même teinte que la couleur du programme, saturation d'au moins 55 %, luminosité 42 % (remplace la pastille pastel de 10 px).
-- (3) **Lien avec les routines** : le bloc de dates de chaque routine d'un programme prend la teinte légère de ce programme (14 % sur blanc ; prolongement du cadre à 6 %). Les traits épais gauche et droit gardent la couleur de l'état de la routine, indépendante du programme.
+- (3) **Cartes de routine inchangées** (pas d'effet patchwork) : le lien avec le programme est porté par la seule bande de l'en-tête. Les traits épais gauche et droit gardent la couleur de l'état de la routine.
 - (4) **Espacement** : 24 px (au lieu de 4) au-dessus de chaque en-tête de programme, sauf le premier.
 - (5) **« Sans programme »** : en-tête neutre, sans pastille colorée ni bande.
 - **Palette** : les couleurs des programmes doivent avoir des teintes bien espacées pour rester distinguables.
-- **Écran Figma (14/12/2026)** : « Calendrier — Journal — MVP » modifié directement (bandes, pastilles, blocs de dates des routines de « Préparation trail » et « Rééducation genou »). Rendu non vérifié visuellement.
+- **Écran Figma (14/12/2026)** : « Calendrier — Journal — MVP » modifié directement (bandes pleine largeur avec barres foncées et pastilles des en-têtes « Préparation trail » et « Rééducation genou » ; cartes de routine inchangées). Rendu non vérifié visuellement.

@@ -9,3 +9,6 @@
 - **Hors périmètre** : autres écrans utilisant des en-têtes de programme (Plan, Agenda) non modifiés.
 - **À vérifier sur iPhone** : rendu des bandes et des blocs teintés.
 - **Fichiers** : registre, prompt, ce rapport.
+
+## Complément 10:25
+Retour de Hermann : titre du programme disparu (la bande, insérée dans l'auto-layout de l'en-tête, avait repoussé le titre hors de l'écran), cartes de routine à remettre d'origine (patchwork), bande sur toute la largeur avec deux barres verticales de la teinte la plus foncée. Corrigé : bande en positionnement absolu pleine largeur d'écran, deux barres de 6 px, espace de 20 px porté par le padding de l'en-tête, cartes de routine rétablies (#eaeaff, prolongement à 18 %). Rendu non vérifié visuellement.
