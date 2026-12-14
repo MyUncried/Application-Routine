@@ -1013,6 +1013,13 @@ export function ExecutionParametersSheet({
   // D-608 (D-573 point 5) : page « Exercice libre » de la création, rendue dans l'écran hôte (sans `Modal`).
   // D-642 (03/12/2026) : le mode en place suit la page (aucune `Modal`), sauf l'en-tête et le défilement (voir `inlineMode`).
   const inlineMode = presentation === "inline";
+  /**
+   * D-689 (Hermann, 14/12/2026 : « lorsqu'on déploie une carte de mouvement pour la première fois pour rentrer les paramètres (ajout de
+   * mouvements), ou si le Mode n'est pas encore renseigné, seule la ligne Mode doit être déployée, aucune option sélectionnée. Lorsqu'on
+   * sélectionne une option, le reste des paramètres se déploie en tiroir ») : carte dépliée sans Mode — les lignes sous « Mode » sont
+   * portées par un tiroir (`modeDrawer`), fermé tant que le Mode n'est pas choisi. Carte dépliée avec un Mode : rendu inchangé (aucun tiroir).
+   */
+  const [modeGated] = useState(() => inlineMode && parent.mode === null);
   // Audit Figma du 07/12/2026 (exercice libre déplié 13531:24738 / 13543:24368 / 13574:24318 ; D-627) : exercice libre déplié — Récupération sous le tableau des séries, puis « Paramètres avancés » repliable (De chaque
   // côté, Cadence), replié par défaut. [Avant : cadres Côtés, Cadence et durée, puis Récupération, toujours visibles — remplacé en place
   // pour l'exercice libre ; feuille et formats inchangés.]
@@ -3917,6 +3924,17 @@ export function ExecutionParametersSheet({
    * (D-608) — remplacés.]
    */
   const executionFrameShown = !(quickScope && !quickFormatUnitOpen && !quickValueRow && !quickFailureRows);
+  // D-689 : tiroir des lignes sous « Mode » (carte dépliée ouverte sans Mode, ligne Mode affichée) ; ouvert dès qu'un Mode est choisi.
+  const modeDrawer = (content: ReactNode, testID: string): ReactNode =>
+    modeGated && executionFrameShown ? (
+      <DrawerMotionContext.Provider value={reportAdvancedMotion}>
+        <DrawerReveal open={draft.mode !== null} appearOpen flowOpening testID={testID}>
+          {content}
+        </DrawerReveal>
+      </DrawerMotionContext.Provider>
+    ) : (
+      content
+    );
   const phasesFrameShown = !freeFormat && hasWorkPhases;
   const cadenceFrameShown = !(leanFormat || quickScope || (freeFormat && noCadenceDuration && !signalsShown));
   const firstFrame: JoinedFrame = freeFormat ? "movement" : executionFrameShown ? "execution" : phasesFrameShown ? "phases" : "series";
@@ -4618,6 +4636,7 @@ export function ExecutionParametersSheet({
                   <Row topSpace={alignedInline ? 2 : 0} label={t.mode} testID="execution-sheet-row-mode">
                     {modeControl}
                   </Row>
+                  {modeDrawer(<>
                   {forTimeBlockCountRow ? (
                     <>
                       <Separator />
@@ -4683,6 +4702,7 @@ export function ExecutionParametersSheet({
                     </SheetMotionView>
                   ) : null}
                   {formatRoleRow}
+                  </>, "execution-sheet-mode-drawer-execution")}
                 </SheetMotionView>
                 )}
 
@@ -4700,6 +4720,8 @@ export function ExecutionParametersSheet({
                     phases dans la modale des paramètres d'exécution. » — cause : le cadre était retiré dans toute modale de format
                     (`leanFormat`, `quickScope`, D-604), alors que D-608 point 6 vaut pour toutes les modales. Avec phases : ligne
                     « n phases » et tableau, dans la Composition comme dans les formats. [`leanFormat || quickScope ||` — retiré.] */}
+                {/* D-689 : lignes sous « Mode » en tiroir tant que le Mode n'est pas choisi (`modeDrawer`). */}
+                {modeDrawer(<>
                 {freeFormat || phasesGroup === null ? null : (
                 <SheetMotionView
                   appear={false}
@@ -5193,6 +5215,7 @@ export function ExecutionParametersSheet({
                     {t.phaseCycleBelow.replace("{cycle}", formatPhraseDuration(phaseIssues.cycleSeconds))}
                   </FadeText>
                 ) : null}
+                </>, "execution-sheet-mode-drawer")}
 
                 {/* Recette iPhone du 07/11/2026 (constat C, Hermann : « Paramètre d’exécution : la dernière ligne Récupération ne s’affiche
                     pas entièrement au dessus de la barre d’option du clavier ») : la course ajoutée par iOS sous le clavier

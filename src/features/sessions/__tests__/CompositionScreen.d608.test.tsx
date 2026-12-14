@@ -231,11 +231,11 @@ describe("D-608 — carte : modale ; ligne « N tours » du Circuit : page du fo
 describe("D-606 — valeurs par défaut d'un exercice libre", () => {
   it("nouvel exercice libre et exercice sorti d'un format : Mode Répétitions, « À l'objectif » (Cible à renseigner)", () => {
     const parameters = createFreeExerciseParameters({ countdownSeconds: 10, endSeconds: 5 });
-    expect(parameters.mode).toBe("REPETITIONS");
+    expect(parameters.mode).toBeNull(); // D-689 (14/12/2026) : aucun Mode par défaut. [Répétitions (D-606) — remplacé.]
     expect(stopConditionOf(parameters)).toBe("TARGET");
     expect(parameters.series).toMatchObject({ kind: "UNIFORM", count: 1, target: { kind: "UNSET" } });
     const exited = freeExerciseOf({ ...exercise("x"), format: { key: "EMOM", settings: {} } } as SessionDraftExercise);
-    expect(exited.executionParameters.mode).toBe("REPETITIONS");
+    expect(exited.executionParameters.mode).toBeNull(); // D-689 (14/12/2026) : aucun Mode par défaut. [Répétitions (D-606) — remplacé.]
     expect(exited.format).toBeUndefined();
   });
 });
