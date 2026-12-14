@@ -75,7 +75,7 @@ Aucune règle de ce document ne modifie le comportement livré.
 
 | Règle | Statut |
 |---|---|
-| « À la transition de phase » : un passage par transition réelle, aucun à la seule sortie d'un repos ; dernier palier conservé. | Acté (D-668) |
+| « À la transition de phase » : un passage par transition réelle, aucun à la seule sortie d'un repos ; dernier palier conservé. [Libellé remplacé le 14/12/2026 par « En début de phase » (Hermann : « le terme "à la transition de phase" associé au nom de la phase pas clair, on peut comprendre "En transition vers" ou "En transition de". Remplacer par "En début de phase" ») ; la règle est inchangée.] | Acté (D-668) |
 | Palier en durée : le temps s'écoule pendant un repos intégré et il est suspendu pendant un repos inséré. Un passage qui échoit pendant un repos s'applique au premier jour actif suivant. | Acté (D-669 A04) |
 | Palier « après N » : compte les créneaux complétés ; aucun créneau pendant un repos. | Acté (D-669 A09) |
 
