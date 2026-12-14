@@ -410,5 +410,5 @@ export function occurrenceInstant(date: LocalDate, time: LocalTime): Date {
   const day = parseLocalDate(date);
   const [hours, minutes] = time.split(":").map(Number);
   return new Date(day.getFullYear(), day.getMonth(), day.getDate(), hours, minutes);
-}import type { ProgramMilestone } from "@/domain/programs/programMilestones";
+}
 
