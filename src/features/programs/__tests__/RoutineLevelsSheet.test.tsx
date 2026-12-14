@@ -165,7 +165,7 @@ describe("feuille des paliers (PROG 14)", () => {
     // Passage : 8 séances ; dernier palier jamais (D-668).
     expect(text("levels-pass-2")).toBe("8");
     expect(text("levels-pass-3")).toBe("—");
-    expect(screen.getByText("Séances")).toBeTruthy();
+    expect(screen.getByText("Après N séances")).toBeTruthy();
   });
 
   it("« + Ajouter un palier » copie le précédent ; suppression d'un palier futur ; l'actif ne propose pas la suppression", async () => {

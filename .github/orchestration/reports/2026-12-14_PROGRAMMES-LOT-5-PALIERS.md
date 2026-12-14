@@ -268,3 +268,13 @@ Tests : `RoutineLevelsSheet.test.tsx` passe (10 tests). Le test de disposition e
 - l'action des cellules « Passage après » (roue native) après un défilement.
 
 Ces vérifications correspondent au point 56 v3 du cahier.
+
+## Complément — règle de passage en toutes lettres (14/12/2026)
+
+Hermann : « Écrire en toutes lettres l'option choisi pour le passage du palier dans le tableau ».
+
+- **Avant** : la pastille du cadre de passage montrait le libellé court : « Manuel », « Durée », « Séances », « Transition de phase ».
+- **Maintenant** : elle montre le libellé complet de l'option, le même que dans la feuille d'actions : « Manuellement », « Après une durée », « Après N séances », « À la transition de phase ». L'anglais suit la même règle.
+- **Classe** : D (rendu).
+- **Tests** : `RoutineLevelsSheet.test.tsx` et i18n, 88 réussis ; `tsc` sans erreur.
+- **À vérifier sur iPhone** : point 59 v2 du cahier.

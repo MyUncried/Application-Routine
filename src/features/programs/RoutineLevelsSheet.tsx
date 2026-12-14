@@ -544,10 +544,10 @@ export function RoutineLevelsSheet({
                   style={styles.chip}
                   onPress={chooseNature}
                   accessibilityRole="button"
-                  accessibilityLabel={`${t.passNext}, ${t.natures[draft.nature]}`}
+                  accessibilityLabel={`${t.passNext}, ${t.natureChoices[draft.nature]}`}
                   testID="routine-levels-nature"
                 >
-                  <Text style={styles.chipText}>{t.natures[draft.nature]}</Text>
+                  <Text style={styles.chipText}>{t.natureChoices[draft.nature]}</Text>
                   <KodjoIcon name="control-chevron-down" size={12} tintColor={colors.primary} />
                 </Pressable>
               </View>
