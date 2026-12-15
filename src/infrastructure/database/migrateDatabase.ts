@@ -64,6 +64,7 @@ import { applyMigration060 } from "./migrations/migration060";
 import { applyMigration061 } from "./migrations/migration061";
 import { applyMigration062 } from "./migrations/migration062";
 import { applyMigration063 } from "./migrations/migration063";
+import { applyMigration064 } from "./migrations/migration064";
 import { backupDatabase } from "./backupDatabase";
 import { repairOrphanRows, SESSION_TREE_TABLES } from "./repairOrphanRows";
 
@@ -591,6 +592,13 @@ export async function migrateDatabase(
     if (pending(62)) {
       await applyMigration063(transaction);
       version = 63;
+    }
+
+    // D-703 : les phases font la durée (semaine partielle dans la première phase, durée = somme des phases). Un échec laisse
+    // `user_version` à 63.
+    if (pending(63)) {
+      await applyMigration064(transaction);
+      version = 64;
     }
 
     if (version !== targetVersion) {

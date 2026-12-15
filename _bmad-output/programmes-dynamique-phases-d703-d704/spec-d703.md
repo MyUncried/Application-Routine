@@ -1,0 +1,102 @@
+# Lot 1 — D-703 : dynamique des phases du programme
+
+- Demande de Hermann du 15/12/2026 : « Programme — dynamique des phases (D-703) puis page « Nouveau programme » (D-704) », lot 1.
+- Sources normatives : registre D-703, annotations de D-633, D-670, D-673 et D-691, contrat CE-PROG-02-C. Elles sont sur la branche `docs/programmes-paliers-reconciliation-20261210` (commit `c91dc3da8`), lues et jamais fusionnées.
+- Inventaire préalable et listes PRESERVE / CHANGE / FORBIDDEN : `inventaire-preserve-change-forbidden.md`.
+- Départ : `d68cce175`, branche `programmes/lot-5-paliers-20261214`.
+
+## Recette iPhone du 15/12/2026 : causes reproduites avant correction
+
+Cas : fin libre, période hebdomadaire, début un mardi. Chaque cas a été reproduit par un test temporaire, supprimé ensuite ; les cas sont repris dans `phaseDynamics.d703.test.ts`.
+
+| Constat | Cause |
+|---|---|
+| Impossible de créer 5 phases d'une semaine dans 5 semaines | « + » prenait la moitié de la phase précédente (P5), et le premier « + » coupait la phase unique en deux (P-4). Suite obtenue : 3/2, puis 3/1/1, puis refus `PREVIOUS_SINGLE_PERIOD`. |
+| « + » grisé alors que la dernière phase dure 2 semaines | Le contrôle lisait les périodes enregistrées de la dernière phase, alors que son cadre affichait les jours de sa bande. |
+| « 2 semaines » affiché « 20 jours » | Les 6 jours du mardi au dimanche étaient ajoutés aux périodes de la phase 1 (P4). L'affichage en jours donnait 14 + 6 = 20 jours. |
+| « Les phases dépassent la fin du programme de 6 jours » | La somme des phases valait 35 + 6 = 41 jours, pour une durée prévue de 35 jours. |
+| Durée de phase non modifiable | Plausible, non démontré : effet visible de la fraction et du dépassement (le changement ne se voyait pas), plus la phase unique en lecture seule (P-3). |
+
+## Ce qui est livré (classe B, évolution validée)
+
+1. **Les phases font la durée.** Quand les phases sont affichées, la durée du programme est la somme de leurs durées. Il n'y a plus rien à répartir et plus de dépassement. Code : `phasesTotal`, `balancedSetting` (`programCalendar.ts`).
+2. **Fin libre** (par défaut) :
+   - « + » ajoute une phase de même durée que la précédente, et le programme s'allonge ;
+   - changer une durée décale les phases suivantes et la fin ;
+   - « Terminer la phase » avance la fin ;
+   - aucune question n'est posée ;
+   - « Pendant » et « Fin » sont calculés, en gris et non modifiables, sauf avec une seule phase visible : « Pendant » règle alors sa durée.
+3. **Fin fixe** :
+   - allonger une phase prend sur la phase suivante ;
+   - raccourcir une phase, ou « Terminer », allonge la phase suivante ;
+   - quand la phase suivante n'a qu'une période, ou qu'il n'y en a pas, une confirmation native propose « Reporter » la fin (« La date de fin est fixée. Elle passera au … ») ;
+   - raccourcir la dernière phase demande « Avancer » la fin ;
+   - sans accord, rien ne change ;
+   - un ajout en fin fixe demande « Reporter ».
+4. **Interrupteur « Phases »** (natif, ligne après Début dans la carte des dates) :
+   - un nouveau programme n'a pas de phases ; sa phase unique reste dans les données (`phasesHidden`, D-691) ;
+   - activé à la création, la phase 1 dure une période ; activé plus tard, elle garde la durée du programme ;
+   - la phase 1 est alors sélectionnée et sa carte ouverte : Nom vide avec le libellé gris « Phase 1 ».
+5. **Ajouter, insérer, supprimer** :
+   - un cadre « + » de 32 pt au bout de la ligne des phases ;
+   - un menu contextuel natif à l'appui long (`ContextMenu` d'`@expo/ui/swift-ui`) : « Ajouter une phase avant », « Ajouter une phase après », « Supprimer la phase » (rouge) ou « Terminer la phase » ;
+   - le bouton flottant ne garde que les routines et les séances ;
+   - une phase insérée en fin fixe prend une période sur la phase qui la suit ;
+   - les couleurs suivent l'ordre des phases ;
+   - les paliers « Au début de chaque phase » lisent les transitions du calendrier, la nouvelle phase comprise.
+6. **Semaine partielle** :
+   - la première semaine partielle d'un programme hebdomadaire compte comme une semaine de la phase 1 et peut être une phase à elle seule ;
+   - un programme hebdomadaire avec phases finit un dimanche ;
+   - le cadre de la frise et la carte de phase affichent la même unité (périodes).
+7. **Échéances (D-698) et repos bornés par une phase (D-702)** : ils suivent les phases insérées, supprimées ou redimensionnées, car ils sont résolus dans le calendrier par l'identifiant de phase.
+8. **Migration 064**, règle retenue :
+   - semaine partielle du début rattachée à la phase 1 : +1 période, mêmes bandes ;
+   - phases plus courtes que le programme : la dernière garde ses jours, la fin ne bouge pas ;
+   - phases qui dépassaient : la fin recule au bout de la dernière, aucune phase n'est raccourcie ;
+   - une phase unique sans nom devient « sans phases » (masquée), avec la même durée et la même fin ;
+   - routines, échéances et paliers ne sont pas touchés.
+
+### Règles remplacées (annotées dans le code)
+
+- P4 (fraction ajoutée à la première phase).
+- P5 et P-4 (moitié prise sur la précédente, coupe au milieu).
+- Question « Repousser / Réduire » et choix de « Terminer » (D-670).
+- Option « Ajouter une phase » du bouton flottant (D-633).
+- P-2 (nom du programme en bleu), pour une phase sans nom quand les phases sont visibles.
+- Cadre `program-phases-sole` (frise uniforme).
+
+## À CLARIFIER (interprétations, sans blocage)
+
+1. **« Pendant » en semaines du calendrier.** En hebdomadaire avec phases, « Pendant » compte les semaines touchées (5 semaines du mardi 15/12 au dimanche 17/01), et non 34 jours.
+   - Déduit de la règle 6 : la semaine partielle compte comme une semaine.
+   - Cela s'écarte du PRESERVE « semaines si nombre entier, sinon jours » pour ce seul cas.
+2. **Fin fixe et nouveau début.** Un nouveau début absorbé par la phase 1 garde la fin.
+3. **Fin modifiable sans phases.** Quand les phases sont masquées, « Fin » reste modifiable comme avant. Un programme hebdomadaire sans phases peut donc finir un autre jour que le dimanche.
+4. **Menu contextuel.** Une insertion dont la place est passée ou en cours n'est pas proposée. « Terminer la phase » n'apparaît que pour un programme enregistré.
+5. **Interrupteur « Phases ».** Il reste activé et grisé à partir de 2 phases ; on désactive en supprimant les phases par leur menu.
+6. **Suppression d'une phase.** La règle P6 est conservée : la durée de la phase supprimée est rendue à sa voisine, donc la durée totale ne change pas, même en fin libre.
+7. **Calendrier mensuel.** La bande de la phase unique masquée reste affichée dans le calendrier mensuel, avec le nom du programme (PRESERVE).
+8. **Phase unique nommée.** À la migration, une phase unique nommée reste affichée.
+9. **Largeur du cadre « + ».** Elle est de 32 pt. Sans place après la dernière phase, celle-ci se raccourcit de 34 pt.
+10. **« Le extérieur »** (demande précédente, `e2b14def2`) a été lu comme « le texte ».
+
+## Preuve PRESERVE
+
+| PRESERVE | Statut | Preuve |
+|---|---|---|
+| Carte des dates : lignes, ordre, tiroirs, primitives, modale | Inchangée. Une seule ligne ajoutée : « Phases », demandée (CHANGE 3). | Diff de `ProgramSheetScreen.tsx` : `row(...)` reçoit seulement `rowLocked` ; aucune nouvelle modale. Les tests de la carte (`ProgramScreens`, « Lot 3 — période du programme ») passent. |
+| Carte de phase : lignes, styles, actions | Inchangée. La seule nouveauté est la couleur grise du libellé (CHANGE 6, prop `placeholderMuted`). | Diff de `ProgramPhases.tsx`. |
+| Durée de la phase unique en lecture seule (P-3) | Inchangée. | Test « interrupteur Phases » : `disabled: true`. |
+| « Dupliquer le programme » | Fichiers non modifiés. Le calendrier de la copie garde la durée d'origine. | `ProgramCopySheet.tsx` et `programCopy.ts` absents du diff ; `programCopy.test.ts` est vert (phase 2 recalculée en 9 périodes pleines, même durée de 91 jours et même fin). |
+| Géométrie, couleurs et sélection des cadres | Inchangées. Seul ajout : le cadre « + » (CHANGE 4), qui raccourcit la dernière phase quand il n'y a pas de place. | `dayStrip.frise-jour.test.tsx` : positions, liseré et sélection inchangés ; largeur de la dernière phase −34 (annoté). |
+| Calendrier, liste, tableau | Inchangés. | Tests D-692 et « Lot 4 » verts ; `ProgramPlanDescriptive`, `planDescription` et `MonthView` non modifiés. |
+| Thèmes, échéances, repos, paliers | Règles inchangées. | `phaseTheme.persistence`, `migration062.milestones`, `routineLevels.persistence` et `programLot2b.recouvrements` verts ; règle 7 testée. |
+| Valeurs par défaut (4 semaines, « Doux », hebdomadaire, fin fixe désactivée) | Inchangées. | `newProgramSetting` garde 4 semaines et le mode hebdomadaire ; seul ajout : `phasesHidden`. |
+| Libellés | Inchangés, sauf les ajouts cités. | Diff de `frPrograms.ts` et `enPrograms.ts` : des ajouts seulement. |
+| Échéance ferme (D-669 A01), repos inséré indisponible en fin fixe | Inchangés. | Test `phaseMutations` « repos inséré indisponible avec une fin fixe ». |
+
+## Tests
+
+- Nouveaux : `src/domain/programs/__tests__/phaseDynamics.d703.test.ts` couvre les cas de la recette, les règles 1 à 7 et la migration.
+- Mis à jour : les tests des règles remplacées sont annotés « remplacé ».
+- Version de base de données attendue : 63 → 64.

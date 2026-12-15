@@ -210,7 +210,9 @@ describe("rendu : cadres dans le tableau", () => {
     // Phase sélectionnée (Hermann, 15/12/2026) : fond inchangé, liseré bleu de 2. [Fond #E8EAFF — remplacé.]
     expect(style("B")).toMatchObject({ left: 18 * DW + 2, width: 16 * DW - 4, backgroundColor: "#FFFFFF", borderColor: "#0508E5", borderWidth: 2 });
     // Défilement continu (13/12/2026) : le tableau couvre tout le programme ; la phase C entière, coupée par le bord de la vue au défilement.
-    expect(style("C")).toMatchObject({ left: 36 * DW + 2, width: 16 * DW - 4 });
+    // D-703 : petit cadre « + » (32) au bout de la ligne des phases ; sans place après la dernière, celle-ci se raccourcit (32 + 2).
+    expect(style("C")).toMatchObject({ left: 36 * DW + 2, width: 16 * DW - 4 - 34 });
+    expect(screen.getByTestId("program-phases-add")).toBeTruthy();
     // Liseré fin (recette du 12/12/2026), dans le cadre en retrait de 2 : il ne touche pas les limites verticales (1 pt, centrées sur le bord).
     expect(style("A")).toMatchObject({ borderWidth: StyleSheet.hairlineWidth, borderColor: "#E0E3E8" });
     expect(style("B").left - 18 * DW).toBeGreaterThan(0.5);
@@ -295,7 +297,8 @@ describe("phase en plusieurs cadres (recette du 13/12/2026)", () => {
         />
       </GestureHandlerRootView>,
     );
-    expect(screen.getAllByTestId("program-phases-sole")).toHaveLength(2);
+    // D-703 : cadres uniformes, la phase unique comprise [cadre « program-phases-sole » — remplacé].
+    expect(screen.getAllByTestId("program-phase-phase-1")).toHaveLength(2);
     expect(errors.mock.calls.filter((call) => String(call[0]).includes("same key"))).toEqual([]);
     errors.mockRestore();
   });
@@ -361,7 +364,8 @@ describe("rendu : programme de 3 semaines (Hermann, 14/12/2026)", () => {
     );
     const wide = W / 21;
     expect(StyleSheet.flatten(screen.getByTestId("program-phase-A").props.style)).toMatchObject({ left: 2, width: 7 * wide - 4 });
-    expect(StyleSheet.flatten(screen.getByTestId("program-phase-C").props.style)).toMatchObject({ left: 14 * wide + 2, width: 7 * wide - 4 });
+    // D-703 : la dernière phase laisse la place du cadre « + » (32 + 2).
+    expect(StyleSheet.flatten(screen.getByTestId("program-phase-C").props.style)).toMatchObject({ left: 14 * wide + 2, width: 7 * wide - 4 - 34 });
     expect(screen.getByTestId("program-plan-day-scroll").props.scrollEnabled).toBe(false);
   });
 });

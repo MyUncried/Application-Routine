@@ -1,6 +1,8 @@
 import * as Haptics from "expo-haptics";
 import { Fragment, memo, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
-import { Animated, Pressable, ScrollView, StyleSheet, Text, View, type LayoutChangeEvent, type NativeScrollEvent, type NativeSyntheticEvent } from "react-native";
+import { Button as SwiftUIButton, ContextMenu, Host, RNHostView, Section } from "@expo/ui/swift-ui";
+import { contentShape, shapes } from "@expo/ui/swift-ui/modifiers";
+import { ActionSheetIOS, Alert, Animated, Platform, Pressable, ScrollView, StyleSheet, Text, View, type LayoutChangeEvent, type NativeScrollEvent, type NativeSyntheticEvent } from "react-native";
 import { Gesture, GestureDetector } from "react-native-gesture-handler";
 import Reanimated, { ReduceMotion, useAnimatedStyle, useSharedValue, withTiming } from "react-native-reanimated";
 import Svg, { Circle, G, Line, Path, Rect } from "react-native-svg";
@@ -14,7 +16,7 @@ import { appLocaleTag } from "@/shared/i18n/locale";
 import { MOTION_MOVE_MS } from "@/shared/ui/motion";
 import { colors, layout, spacing, type } from "@/shared/ui/tokens";
 
-import { dayStripLength, dayStripVisibleColumns, estimateTextWidth, firstProgramIndex, MONTH_LABEL_OFFSET, monthLabels, phaseFrames, restRuns, rightEdgeTrack, stickyTrack, stripBoundaries, visibleCenterTrack, WeekScrollTracker } from "./dayStripLayout";
+import { dayStripLength, dayStripVisibleColumns, estimateTextWidth, firstProgramIndex, MONTH_LABEL_OFFSET, monthLabels, phaseFrames, restRuns, stickyTrack, stripBoundaries, visibleCenterTrack, WeekScrollTracker } from "./dayStripLayout";
 import { PhaseName, SMALL_CAPS_SCALE } from "./PhaseName";
 import type { PhaseItem } from "./ProgramPhases";
 import { STICKY_GAP, stickyShieldOpacity, stickyTranslate, type StickyScroll } from "./stickyScroll";
@@ -448,12 +450,22 @@ export type DayStripPhases = {
   readonly items: readonly PhaseItem[];
   readonly selectedId: string | null;
   readonly onSelect: (id: string) => void;
-  /** « + » de la phase unique (D-691). */
+  /** D-703 : petit cadre « + » au bout de la ligne des phases, ajoute une phase à la fin. [Premier « + » de la phase unique (D-691) — remplacé.] */
   readonly onAddFirst: () => void;
   readonly addAvailable: boolean;
   /** D-694 : couleur de chaque phase. */
   readonly colors?: ReadonlyMap<string, string>;
+  /** D-703 : options du menu contextuel (appui long) de chaque phase, dans l'ordre ; vide : pas de menu. */
+  readonly menu?: (id: string) => readonly PhaseMenuOption[];
+  /** Menu contextuel natif (iOS) ; `false` : repli par la feuille d'actions (tests du geste). */
+  readonly nativeMenu?: boolean;
 };
+
+/** D-703 : option du menu contextuel d'une phase. */
+export type PhaseMenuOption = { readonly key: string; readonly label: string; readonly destructive: boolean; readonly run: () => void };
+
+/** D-703 : largeur du petit cadre « + » au bout de la ligne des phases [interprétation : 32, hauteur des cadres]. */
+const PHASE_ADD_WIDTH = 32;
 
 function dayStripHeight(rows: number): number {
   return DS.routinesTop + (Math.max(1, rows) - 1) * DS.rowPitch + DS.barHeight + DS.bottom;
@@ -543,38 +555,50 @@ function DayPhaseFrames({
 }) {
   const frames = phaseFrames(model.dayOf, model.start, columns, dayWidth);
   const byId = new Map(phases.items.map((item) => [item.id, item]));
-  const sole = phases.items.length === 1;
+  const menuOptions = (id: string) => phases.menu?.(id) ?? [];
+  const nativeMenu = Platform.OS === "ios" && phases.nativeMenu !== false;
+  // D-703 : cadre « + » au bout de la ligne ; la dernière phase (cadre le plus à droite) s'arrête avant lui s'il n'y a pas de place après.
+  const lastFrame = frames.reduce<(typeof frames)[number] | null>((best, frame) => (best === null || frame.x > best.x ? frame : best), null);
+  const contentWidth = columns * dayWidth;
+  const addFrame =
+    lastFrame === null
+      ? null
+      : contentWidth - (lastFrame.x + lastFrame.width) >= PHASE_ADD_WIDTH + 2 * DS.phaseInset
+        ? { left: lastFrame.x + lastFrame.width + DS.phaseInset, shrink: 0 }
+        : { left: contentWidth - PHASE_ADD_WIDTH - DS.phaseInset, shrink: PHASE_ADD_WIDTH + DS.phaseInset };
   return (
-    <View style={StyleSheet.absoluteFill} pointerEvents="box-none" testID={sole ? undefined : "program-phases"}>
+    <View style={StyleSheet.absoluteFill} pointerEvents="box-none" testID="program-phases">
       {frames.map((frame) => {
         const item = byId.get(frame.phaseId);
         if (item === undefined) return null;
         const selected = item.id === phases.selectedId;
+        const shrink = frame === lastFrame && addFrame !== null ? addFrame.shrink : 0;
         // D-694 (PROG 19b) : fond du cadre = couleur de la phase ; texte foncé ou blanc selon le contraste. Phase sélectionnée (15/12/2026) :
         // même fond, texte et liseré bleus. [Phase sélectionnée sur fond bleu clair — remplacé.]
         const fill = phases.colors?.get(item.id);
         const fillStyle = fill === undefined ? null : { backgroundColor: fill, borderColor: fill };
         const onDark = !selected && fill !== undefined && phaseTextTone(fill) === "LIGHT";
-        const box = { left: frame.x + DS.phaseInset, width: Math.max(0, frame.width - 2 * DS.phaseInset) };
+        const box = { left: frame.x + DS.phaseInset, width: Math.max(0, frame.width - 2 * DS.phaseInset - shrink) };
         // Nom et durée centrés sur la partie visible du cadre (phase coupée par le bord de la vue).
         // Nom en petites capitales (Hermann, 13/12/2026) : largeur estimée sur les capitales réduites.
         const textWidth = Math.max(estimateTextWidth(item.name.toLocaleUpperCase(appLocaleTag), 12 * SMALL_CAPS_SCALE) + 3, estimateTextWidth(item.durationText, 11));
         const shift = scrollX.interpolate({ ...visibleCenterTrack(box.left, box.width, view, textWidth), extrapolate: "clamp" });
         const text = (
           <Animated.View style={[styles.dayPhaseText, { transform: [{ translateX: shift }] }]}>
-            <PhaseName name={item.name} size={12} style={[styles.dayPhaseName, selected ? styles.dayPhaseNameSelected : null, onDark ? styles.onDarkPhase : null]} numberOfLines={1} testID={sole ? "program-phases-sole-name" : undefined} />
+            <PhaseName name={item.name} size={12} style={[styles.dayPhaseName, selected ? styles.dayPhaseNameSelected : null, onDark ? styles.onDarkPhase : null]} numberOfLines={1} testID={`program-phase-${item.id}-name`} />
             <Text style={[styles.dayPhaseDuration, onDark ? styles.onDarkPhase : null, selected ? styles.phaseTextSelected : null]} numberOfLines={1}>
               {item.durationText}
             </Text>
           </Animated.View>
         );
-        const select = (
+        const cell = (
           <Pressable
             onPress={() => phases.onSelect(item.id)}
+            onLongPress={menuOptions(item.id).length > 0 && !nativeMenu ? () => openFallbackMenu(item.name, menuOptions(item.id)) : undefined}
             accessibilityRole="button"
             accessibilityLabel={`${item.name}, ${item.durationText}`}
             accessibilityState={{ selected }}
-            style={sole ? styles.dayPhaseSoleText : [styles.dayPhase, box, fillStyle, selected ? styles.dayPhaseSelected : null]}
+            style={nativeMenu && menuOptions(item.id).length > 0 ? [styles.dayPhaseInMenu, { width: box.width }, fillStyle, selected ? styles.dayPhaseSelected : null] : [styles.dayPhase, box, fillStyle, selected ? styles.dayPhaseSelected : null]}
             testID={`program-phase-${item.id}`}
           >
             {text}
@@ -583,29 +607,62 @@ function DayPhaseFrames({
         // Une phase peut avoir plusieurs cadres : jours hors programme au milieu (début déplacé ou prolongation après coup, nouvelle
         // version du réglage). Clé par cadre (recette du 13/12/2026 : « Encountered two children with the same key, `phase-1` »).
         const key = `${frame.phaseId}@${frame.firstIndex}`;
-        if (!sole) return <Fragment key={key}>{select}</Fragment>;
-        // Phase unique (D-691) : même cadre, avec « + » à droite, gardé dans la vue.
-        const plus = scrollX.interpolate({ ...rightEdgeTrack(box.left, box.width, view), extrapolate: "clamp" });
-        return (
-          <View key={key} style={[styles.dayPhase, styles.dayPhaseSole, box, fillStyle, selected ? styles.dayPhaseSelected : null]} testID="program-phases-sole">
-            {select}
-            <Animated.View style={{ transform: [{ translateX: plus }] }}>
-              <Pressable
-                onPress={phases.onAddFirst}
-                accessibilityRole="button"
-                accessibilityLabel={strings.programs.phases.addAccessibility}
-                accessibilityState={{ disabled: !phases.addAvailable }}
-                hitSlop={spacing[12]}
-                testID="program-phases-add"
-              >
-                <Text style={[styles.dayPhasePlus, phases.addAvailable ? null : styles.dayPhasePlusUnavailable]}>+</Text>
-              </Pressable>
-            </Animated.View>
-          </View>
-        );
+        const options = menuOptions(item.id);
+        // D-703 : appui long, menu contextuel natif iOS (`ContextMenu` d'`@expo/ui`, même voie que la galerie des médias).
+        if (nativeMenu && options.length > 0)
+          return (
+            <Host key={key} style={[styles.dayPhaseMenuHost, box]} testID={`program-phase-${item.id}-menu`}>
+              <ContextMenu modifiers={[contentShape(shapes.roundedRectangle({ cornerRadius: 7 }), "contextMenuPreview")]}>
+                <ContextMenu.Items>
+                  <Section title={item.name}>
+                    {options.map((option) => (
+                      <SwiftUIButton
+                        key={option.key}
+                        label={option.label}
+                        role={option.destructive ? "destructive" : "default"}
+                        onPress={option.run}
+                        testID={`program-phase-${item.id}-menu-${option.key}`}
+                      />
+                    ))}
+                  </Section>
+                </ContextMenu.Items>
+                <ContextMenu.Trigger>
+                  <RNHostView matchContents>{cell}</RNHostView>
+                </ContextMenu.Trigger>
+              </ContextMenu>
+            </Host>
+          );
+        return <Fragment key={key}>{cell}</Fragment>;
       })}
+      {/* D-703 (Hermann, 15/12/2026) : « petit cadre « + » au bout de la ligne des phases (ajoute à la fin) » — après la dernière
+          phase s'il reste de la place dans le tableau, sinon à la fin de la ligne, la dernière phase s'arrêtant avant lui.
+          [« + » dans le cadre de la phase unique (D-691) — remplacé.] */}
+      {addFrame === null ? null : (
+        <Pressable
+          onPress={phases.addAvailable ? phases.onAddFirst : undefined}
+          accessibilityRole="button"
+          accessibilityLabel={strings.programs.phases.addAccessibility}
+          accessibilityState={{ disabled: !phases.addAvailable }}
+          style={[styles.dayPhase, styles.dayPhaseAdd, { left: addFrame.left, width: PHASE_ADD_WIDTH }]}
+          testID="program-phases-add"
+        >
+          <Text style={[styles.dayPhasePlus, phases.addAvailable ? null : styles.dayPhasePlusUnavailable]}>+</Text>
+        </Pressable>
+      )}
     </View>
   );
+}
+
+/** Repli hors iOS (et tests) du menu d'une phase : feuille d'actions native ou alerte. */
+function openFallbackMenu(title: string, options: readonly PhaseMenuOption[]) {
+  if (Platform.OS === "ios") {
+    ActionSheetIOS.showActionSheetWithOptions(
+      { title, options: [...options.map((option) => option.label), strings.programs.phases.cancel], cancelButtonIndex: options.length, destructiveButtonIndex: options.findIndex((option) => option.destructive) },
+      (index) => options[index]?.run(),
+    );
+    return;
+  }
+  Alert.alert(title, undefined, [...options.map((option) => ({ text: option.label, style: option.destructive ? ("destructive" as const) : ("default" as const), onPress: option.run })), { text: strings.programs.phases.cancel, style: "cancel" as const }]);
 }
 
 /** Contenu de la frise au jour (tout le programme) ; mémorisé pour que le défilement ne le recalcule pas. */
@@ -1014,9 +1071,11 @@ const styles = StyleSheet.create({
   // overflow : le nom d'une phase coupée par le bord, centré sur sa partie visible, ne déborde pas sur le cadre voisin (vidéo du 13/12/2026).
   dayPhase: { position: "absolute", top: DS.phaseTop, height: DS.phaseHeight, borderRadius: 7, overflow: "hidden", borderWidth: StyleSheet.hairlineWidth, borderColor: colors.border, backgroundColor: colors.background, alignItems: "center", justifyContent: "center", paddingHorizontal: 4, gap: 2 },
   dayPhaseSelected: { borderColor: colors.primary, borderWidth: SELECTED_BORDER_WIDTH },
-  dayPhaseSole: { flexDirection: "row", paddingHorizontal: spacing[12] },
+  // D-703 : petit cadre « + » au bout de la ligne des phases ; cadre d'une phase dans son menu contextuel (`Host` à la place du cadre).
+  dayPhaseAdd: { paddingHorizontal: 0 },
+  dayPhaseMenuHost: { position: "absolute", top: DS.phaseTop, height: DS.phaseHeight },
+  dayPhaseInMenu: { height: DS.phaseHeight, borderRadius: 7, overflow: "hidden", borderWidth: StyleSheet.hairlineWidth, borderColor: colors.border, backgroundColor: colors.background, alignItems: "center", justifyContent: "center", paddingHorizontal: 4, gap: 2 },
   // Texte centré sur le cadre : marge à gauche égale à la place du « + ».
-  dayPhaseSoleText: { flex: 1, alignSelf: "stretch", alignItems: "center", justifyContent: "center", paddingLeft: 22, gap: 2 },
   dayPhaseName: { fontFamily: "Inter_500Medium", fontWeight: "500", fontSize: 12, color: colors.textPrimary, maxWidth: "100%" },
   dayPhaseNameSelected: { fontFamily: "Inter_600SemiBold", fontWeight: "600", color: colors.primary },
   phaseTextSelected: { color: colors.primary },

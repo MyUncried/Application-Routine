@@ -41,15 +41,19 @@ describe("migration 054 — une phase sans nom", () => {
     await insert("b", "2030-08-01", { ...base, phases: phased });
     const before = computeProgramCalendar([{ effectiveFrom: "2030-08-01", anchorDate: "2030-08-01", setting: normalizeCalendarSetting({ ...base, periodMode: "ROLLING", restMode: "INTEGRATED", phases: [] }) }]); // ancien réglage, sans phase (non lisible depuis P-1)
     await migrateDatabase(db);
-    expect(DATABASE_VERSION).toBe(63);
-    expect(await db.getFirstAsync("PRAGMA user_version")).toEqual({ user_version: 63 });
+    expect(DATABASE_VERSION).toBe(64);
+    expect(await db.getFirstAsync("PRAGMA user_version")).toEqual({ user_version: 64 });
     const read = async (id: string, from = "2030-08-01") =>
       parseCalendarSetting((await db.getFirstAsync<{ setting_json: string }>("SELECT setting_json FROM program_calendar_versions WHERE program_id = ? AND effective_from = ?", [id, from]))!.setting_json);
     const a = await read("a");
-    expect(a.phases).toEqual([{ id: "phase-1", periods: 8, adjustDays: 0 }]);
-    expect((await read("a", "2030-08-20")).phases).toEqual([{ id: "phase-1", periods: 1, adjustDays: 0 }]);
+    // Puis 064 (D-703, les phases font la durée) : la phase unique couvre les 61 jours (9 périodes, 2 jours de moins).
+    expect(a.phases).toEqual([{ id: "phase-1", periods: 9, adjustDays: -2 }]);
+    // 064 : phase unique sans nom → programme sans phases (masquée), qui couvre exactement les 3 jours de la version.
+    expect(a.phasesHidden).toBe(true);
+    expect((await read("a", "2030-08-20")).phases).toEqual([{ id: "phase-1", periods: 1, adjustDays: -4 }]);
     expect(legacyRest(a)).toEqual({ ...rest, rhythm: "CUSTOM", everyPeriods: 1 }); // puis 055 (personnalisé)
-    expect((await read("b")).phases).toEqual(phased);
+    // 064 (D-703) : la dernière phase garde les jours jusqu'à la fin (61 jours : 5 périodes, 2 jours de moins).
+    expect((await read("b")).phases).toEqual([phased[0], { id: "y", periods: 5, adjustDays: -2 }]);
     const after = computeProgramCalendar([{ effectiveFrom: "2030-08-01", anchorDate: "2030-08-01", setting: a }]);
     expect(after.end).toBe(before.end);
     expect(after.days.map((day) => [day.date, day.rest])).toEqual(before.days.map((day) => [day.date, day.rest]));

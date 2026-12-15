@@ -157,6 +157,8 @@ export const programs = {
     end: "Fin",
     /** D-673 : interrupteur en dernier dans la carte unique. */
     endFixed: "Date de fin fixe",
+    /** D-703 (Hermann, 15/12/2026) : « Programme libre, avec ou sans phases : interrupteur « Phases » ». */
+    phases: "Phases",
     /** [Choix du lot 3, C16] raison de l'interrupteur indisponible (D-673 : des repos insérés reportent la fin). */
     endFixedUnavailable: "Des repos insérés reportent la fin : passez-les en intégrés pour fixer la date de fin.",
     /**
@@ -419,6 +421,15 @@ export const programs = {
     periodsUnit: "× {days} jours",
     delete: "Supprimer la phase",
     terminate: "Terminer la phase",
+    /** D-703 (Hermann, 15/12/2026) : menu contextuel d'une phase (appui long). */
+    addBefore: "Ajouter une phase avant",
+    addAfter: "Ajouter une phase après",
+    /** D-703 : fin fixe, confirmation de déplacer la date de fin. */
+    endLaterTitle: "Reporter la date de fin ?",
+    endEarlierTitle: "Avancer la date de fin ?",
+    endMoveMessage: "La date de fin est fixée. Elle passera au {date}.",
+    endLaterConfirm: "Reporter",
+    endEarlierConfirm: "Avancer",
     lengthenTitle: "Allonger « {name} »",
     shortenTitle: "Raccourcir « {name} »",
     pushProgram: "Repousser le programme",

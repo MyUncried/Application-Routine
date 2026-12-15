@@ -133,11 +133,11 @@ describe("phases (calendrier § 3, exemple C08)", () => {
     expect(overflowing.end).toBe(J(10));
   });
 
-  it("fraction initiale calendaire rattachée à la première phase (P4)", () => {
-    // Début un mercredi : 5 jours de fraction, puis 1 semaine pour A.
+  it("D-703 : semaine partielle du début comptée comme une semaine de la première phase [fraction ajoutée à la première phase (P4) — remplacé]", () => {
+    // Début un mercredi : A (1 semaine) = la semaine partielle, du mercredi au dimanche ; B commence le lundi.
     const calendar = computeProgramCalendar(single("2026-09-16", setting({ periodMode: "CALENDAR", periodDays: 7, prescribedDays: 26, phases })));
-    expect(calendar.phases[0]!.bandEnd).toBe("2026-09-27");
-    expect(calendar.phases[1]!.bandStart).toBe("2026-09-28");
+    expect(calendar.phases[0]!.bandEnd).toBe("2026-09-20");
+    expect(calendar.phases[1]!.bandStart).toBe("2026-09-21");
   });
 });
 

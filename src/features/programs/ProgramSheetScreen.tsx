@@ -1,7 +1,7 @@
 import { useFocusEffect, useRouter } from "expo-router";
-import { useCallback, useContext, useEffect, useRef, useState, type ReactNode, type RefObject } from "react";
+import { useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode, type RefObject } from "react";
 import Reanimated, { ReduceMotion, useAnimatedStyle, useSharedValue, withTiming } from "react-native-reanimated";
-import { Alert, Animated, Platform, Pressable, ScrollView, StyleSheet, Switch, Text, TextInput, View, type AlertButton, type LayoutChangeEvent, type NativeScrollEvent, type NativeSyntheticEvent } from "react-native";
+import { Alert, Animated, Platform, Pressable, ScrollView, StyleSheet, Switch, Text, TextInput, View, type LayoutChangeEvent, type NativeScrollEvent, type NativeSyntheticEvent } from "react-native";
 import { GestureHandlerRootView } from "react-native-gesture-handler";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
@@ -13,11 +13,10 @@ import {
   type Program,
   type ProgramDraft,
 } from "@/domain/programs/Program";
-import { dayNumber } from "@/domain/planning/dayNumber";
 import { resolveRoutineMilestones } from "@/domain/planning/routineMilestones";
-import { addPhase, changePeriodMode, currentPeriods, removePhase, resizePhase, terminatePhase, type MutationContext, type MutationRefusal, type MutationResult } from "@/domain/programs/phaseMutations";
-import { computeProgramCalendar, computeProgramStructure, settingForNewEnd, settingForNewStart, structureVersions, withNewVersion, type ProgramCalendar } from "@/domain/programs/programCalendar";
-import { hasInsertedRest, initialCalendarSetting, isWeeklyPeriod, newProgramSetting, serializeCalendarSetting, type CalendarSetting, type CalendarVersion, type PeriodMode } from "@/domain/programs/ProgramStructure";
+import { addPhase, changePeriodMode, currentPeriods, insertPhase, removePhase, resizePhase, terminatePhase, type EndMove, type InsertSide, type MutationContext, type MutationRefusal, type MutationResult } from "@/domain/programs/phaseMutations";
+import { balancedSetting, computeProgramCalendar, computeProgramStructure, partialWeekGap, settingForDuration, settingForNewEnd, settingForNewStart, structureVersions, withNewVersion, type ProgramCalendar } from "@/domain/programs/programCalendar";
+import { hasInsertedRest, initialCalendarSetting, isWeeklyPeriod, newProgramSetting, phasesDriveDuration, serializeCalendarSetting, type CalendarSetting, type CalendarVersion, type PeriodMode } from "@/domain/programs/ProgramStructure";
 import { fillTemplate } from "@/features/activities/movementChoicePresentation";
 import { SwipeActionsRow } from "@/features/activities/SwipeActionsRow";
 import { DateCalendar } from "@/features/planning/PlanningControls";
@@ -51,7 +50,7 @@ import { PHASE_THEME_LIST_HEIGHT, PhaseThemeDots, PhaseThemeList, themeName } fr
 import { CALENDAR_HEIGHT, CALENDAR_ZONE_HEIGHT, PeriodDrawer, UNIT_WHEEL_WIDTH, usePeriodCalendarWidth, WHEEL_HEIGHT } from "./PeriodDrawer";
 import { PhaseCard, PhaseHeader, type PhaseItem, type PhaseTime } from "./ProgramPhases";
 import { ProgramStructureCard, SEGMENT_ZONE, Segmented } from "./ProgramStructureCard";
-import { planDuration, ProgramPlan } from "./ProgramPlan";
+import { planDuration, ProgramPlan, type PhaseMenuOption } from "./ProgramPlan";
 import { buildDescriptivePlan } from "./planDescription";
 import { buildProgramPlan, canShift, defaultPlanView, isDescriptiveView, openingDay, routinePhaseTotal, shiftWindow, windowFor, type PlanWindow, type ProgramPlanModel } from "./programPlanModel";
 import { levelsSummaryText } from "./levelMatrixPresentation";
@@ -288,7 +287,17 @@ export function ProgramSheetScreen({ params }: { readonly params: Params }) {
   const draftStart = draft?.startDate ?? null;
   const draftEnd = draft?.endDate ?? null;
   // D-633 : durée affichée en semaines si elle en est un nombre entier, sinon en jours.
-  const duration = draftStart !== null && draftEnd !== null && setting !== null && setting.prescribedDays >= 1 ? durationOfDays(setting.prescribedDays) : DEFAULT_DURATION;
+  // D-703 (« Semaine partielle ») : en hebdomadaire, quand les phases font la durée, semaines du calendrier touchées (la semaine partielle
+  // compte comme une semaine), comme les cadres des phases.
+  const duration: PeriodDuration = useMemo(
+    () =>
+      draftStart !== null && draftEnd !== null && setting !== null && setting.prescribedDays >= 1
+        ? isWeeklyPeriod(setting) && phasesDriveDuration(setting)
+          ? { unit: "WEEK", count: Math.ceil((setting.prescribedDays + partialWeekGap(setting, draftStart)) / 7) }
+          : durationOfDays(setting.prescribedDays)
+        : DEFAULT_DURATION,
+    [draftStart, draftEnd, setting],
+  );
   // Recette du lot 2 (l2-raccourcir) : la question du raccourcissement s'ouvre à la fermeture du calendrier ou de la roue.
   // Recette du 12/12/2026 : à la fermeture de la modale de la période.
   const pickerOpen = cardOpen;
@@ -721,7 +730,9 @@ export function ProgramSheetScreen({ params }: { readonly params: Params }) {
   const previewVersions = (start: LocalDate, next: CalendarSetting): CalendarVersion[] =>
     versions.length === 0 ? [{ effectiveFrom: start, anchorDate: start, setting: next }] : withNewVersion(versions, next, start, programs.today());
   /** Nouveau réglage ou nouveau début : la fin est celle du calendrier (D-633 ; P1 en inséré). */
-  const setPeriod = (start: LocalDate, next: CalendarSetting) => {
+  const setPeriod = (start: LocalDate, proposed: CalendarSetting) => {
+    // D-703 : « Les phases font la durée » — durée = somme des phases (phases affichées) ; sans phases, la phase unique couvre la durée.
+    const next = proposed.prescribedDays < 1 ? proposed : balancedSetting(proposed, start);
     setSetting(next);
     if (next.prescribedDays < 1) {
       update({ startDate: start });
@@ -781,7 +792,7 @@ export function ProgramSheetScreen({ params }: { readonly params: Params }) {
   const showPendingRow = () => {
     const row = pendingRowRef.current;
     pendingRowRef.current = null;
-    if (row === null) return;
+    if (row === null || rowLocked(row)) return;
     if (row === "DURATION") openWheel();
     else setSelectedRow(row);
   };
@@ -792,17 +803,45 @@ export function ProgramSheetScreen({ params }: { readonly params: Params }) {
     setSelectedRow(null);
   };
   const selectRow = (row: PeriodRow) => {
+    if (rowLocked(row)) return;
     if (row === "DURATION" && selectedRow !== "DURATION") {
       openWheel();
       return;
     }
     setSelectedRow((current) => (current === row ? null : row));
   };
+  /**
+   * D-703 (Hermann, 15/12/2026) : « Pendant » et « Fin » calculés, en gris, non modifiables quand les phases font la durée — sauf avec une
+   * seule phase, où « Pendant » règle sa durée. Sans phases (phase unique masquée), Pendant et Fin se saisissent comme avant.
+   */
+  const rowLocked = (key: PeriodRow) => (key === "DURATION" ? current.phases.length > 1 : key === "END" ? phasesDriveDuration(current) : false);
+  /**
+   * D-703 : interrupteur « Phases ». Activé à la création : la phase 1 dure une période ; activé plus tard : elle garde la durée du
+   * programme. La phase 1 est alors sélectionnée, sa carte ouverte. Désactivé : la phase unique reste dans les données, sans cadre.
+   * Plusieurs phases : l'interrupteur reste activé [interprétation : les phases se suppriment par leur menu].
+   */
+  const togglePhases = (on: boolean) => {
+    const sole = current.phases[0];
+    if (sole === undefined) return;
+    if (!on) {
+      if (current.phases.length > 1) return;
+      setSelectedPhaseId(null);
+      changeSetting({ ...current, phasesHidden: true });
+      return;
+    }
+    const { phasesHidden: _hidden, ...shown } = current;
+    changeSetting(stored === null ? { ...shown, phases: [{ ...sole, periods: 1, adjustDays: 0 }] } : shown);
+    setSelectedRoutineId(null);
+    setSelectedPhaseId(sole.id);
+  };
   const prescribed = draft.startDate !== null && draft.endDate !== null ? Math.max(1, current.prescribedDays) : duration.count;
   const wheelCount = wheelUnit === "WEEK" ? Math.ceil(prescribed / 7) : prescribed;
   const changeWheel = (unit: DurationUnit, count: number) => {
     if (draft.startDate === null) return;
-    setPeriod(draft.startDate, { ...current, prescribedDays: count * (unit === "WEEK" ? 7 : 1) });
+    // D-703 : « Pendant » règle la phase unique. Affichée, en semaines : N semaines du calendrier, semaine partielle comprise.
+    const days = count * (unit === "WEEK" ? 7 : 1);
+    const prescribed = current.phasesHidden !== true && unit === "WEEK" ? days - partialWeekGap(current, draft.startDate) : days;
+    setPeriod(draft.startDate, settingForDuration(current, draft.startDate, prescribed));
   };
   // M8 (D-633) : une séance du programme est passée ou commencée. [Approximation : une routine du programme a déjà commencé.]
   const periodModeLocked = listed.some((routine) => routine.startDate <= programs.today());
@@ -816,7 +855,10 @@ export function ProgramSheetScreen({ params }: { readonly params: Params }) {
     const result = changePeriodMode({ ...current, periodDays: days, periodUnit: "DAY" }, mode, mode !== current.periodMode && periodModeLocked, draft.endFixed === true);
     if (result.status === "OK") {
       setPeriodReason(null);
-      changeSetting(result.setting);
+      // D-703, fin fixe : la fin reste ; la dernière phase absorbe l'écart [interprétation].
+      if (draft.endFixed === true && draft.startDate !== null && draft.endDate !== null && phasesDriveDuration(result.setting))
+        setPeriod(draft.startDate, settingForNewEnd(result.setting, draft.startDate, draft.endDate));
+      else changeSetting(result.setting);
       return;
     }
     const issue = result.issues?.[0];
@@ -834,23 +876,28 @@ export function ProgramSheetScreen({ params }: { readonly params: Params }) {
   const today = programs.today();
   const contextFor = (start: LocalDate | null, base: CalendarSetting): MutationContext | null =>
     // Structure appliquée immédiatement (Hermann, 13/12/2026) : phases, plan et mutations lisent la structure, pas les versions des séances.
-    start === null || base.prescribedDays < 1 ? null : { calendar: computeProgramStructure(previewVersions(start, base)), today, endFixed: draft.endFixed === true };
+    start === null || base.prescribedDays < 1 ? null : { calendar: computeProgramStructure(previewVersions(start, base)), today, endFixed: draft.endFixed === true, anchorDate: start };
   const context = contextFor(draft.startDate, current);
   // P-2 (Hermann, 12/12/2026) : nom propre à la phase, vide par défaut ; vide, la phase affiche le nom du programme et le suit.
   const programName = draft.name.trim() === "" ? t.namePlaceholder : draft.name.trim();
-  const phaseName = (name: string | undefined) => (name === undefined || name.trim() === "" ? programName : name);
-  const phaseItems: PhaseItem[] = current.phases.map((phase) => ({
+  // D-703 (« Avec phases : Nom vide avec le libellé gris « Phase 1 » ») : phases affichées, une phase sans nom porte « Phase N ».
+  const phasesShown = current.phasesHidden !== true;
+  const defaultPhaseName = (index: number) => fillTemplate(tph.defaultName, { n: String(index + 1) });
+  const phaseName = (name: string | undefined, index: number) => (name === undefined || name.trim() === "" ? (phasesShown ? defaultPhaseName(index) : programName) : name);
+  const phaseItems: PhaseItem[] = current.phases.map((phase, index) => ({
     id: phase.id,
-    name: phaseName(phase.name),
+    name: phaseName(phase.name, index),
     storedName: phase.name ?? "",
-    durationText: daysText(phaseDays(context?.calendar ?? null, phase.id, phase.periods * current.periodDays)),
+    // D-703 : « Cadre de la frise et carte de phase affichent la même unité » (périodes). [Jours de la bande — remplacé.]
+    durationText: periodsText(currentPeriods(current, null, phase.id), current.periodDays),
     time: phaseTimeOf(context?.calendar ?? null, phase.id, today),
   }));
   const selectedPhase = phaseItems.find((phase) => phase.id === selectedPhaseId) ?? null;
-  const addResult = addPhase(current, "c");
+  const addResult = context === null ? null : addPhase(current, "c", context);
+  const addAvailable = addResult !== null && addResult.status !== "REFUSED";
   const newPhaseId = () => {
     phaseSeqRef.current += 1;
-    return `phase-${Date.now().toString(36)}-${phaseSeqRef.current}`;
+    return freshPhaseId(phaseSeqRef.current);
   };
   /**
    * Nom par défaut « Phase N » de la phase ajoutée (position à l'ajout ; choix C19 du lot 3). Seule la phase ajoutée est nommée : la
@@ -861,22 +908,61 @@ export function ProgramSheetScreen({ params }: { readonly params: Params }) {
     phases: next.phases.map((phase, index) => (phase.id === added && phase.name === undefined ? { ...phase, name: fillTemplate(tph.defaultName, { n: String(index + 1) }) } : phase)),
   });
   const applyPhaseResult = (result: MutationResult, select?: string | null, added?: string) => {
-    if (result.status !== "OK") {
+    if (result.status === "REFUSED") {
       setPhaseNotice(phaseReason(result.reason));
       return;
     }
-    setPhaseNotice(null);
-    changeSetting(named(result.setting, added));
-    if (select !== undefined) setSelectedPhaseId(select);
+    const apply = () => {
+      setPhaseNotice(null);
+      changeSetting(named(result.setting, added));
+      if (select !== undefined) setSelectedPhaseId(select);
+    };
+    if (result.status === "CONFIRM") confirmEndMove(result.move, result.setting, apply);
+    else apply();
   };
-  // M2 : une phase à la fin, prise sur la précédente (P5) ; le premier « + » coupe la phase unique (P-4). Désactivé si trop court.
+  /**
+   * D-703, fin fixe : « une confirmation propose de reporter la date de fin malgré la date fixée ; sans confirmation, rien ne change » ;
+   * « raccourcir la dernière phase : confirmation pour avancer la date de fin ». Dialogue natif, nouvelle fin dans le message.
+   */
+  const confirmEndMove = (move: EndMove, next: CalendarSetting, apply: () => void) => {
+    if (draft.startDate === null) return;
+    const end = computeProgramCalendar(previewVersions(draft.startDate, next)).end;
+    Alert.alert(move === "LATER" ? tph.endLaterTitle : tph.endEarlierTitle, fillTemplate(tph.endMoveMessage, { date: formatDayMonthYear(end) }), [
+      { text: tph.cancel, style: "cancel" },
+      { text: move === "LATER" ? tph.endLaterConfirm : tph.endEarlierConfirm, onPress: apply },
+    ]);
+  };
+  // D-703 : « + » ajoute une phase à la fin, de même durée que la précédente ; elle est sélectionnée. [Moitié prise sur la précédente
+  // (P5), premier « + » qui coupe la phase unique (P-4) — remplacés.]
   const addPhaseAction = () => {
+    if (context === null) return;
     const id = newPhaseId();
-    // Premier « + » : la phase coupée reste sélectionnée (comme la première phase au premier ajout du lot 3) ; ensuite, la nouvelle.
-    applyPhaseResult(addPhase(current, id), current.phases.length === 1 ? current.phases[0]!.id : id, id);
+    applyPhaseResult(addPhase(current, id, context), id, id);
+  };
+  // D-703 : « Ajouter une phase avant / après » (menu contextuel) ; la phase insérée est sélectionnée.
+  const insertPhaseAction = (targetId: string, side: InsertSide) => {
+    if (context === null) return;
+    const id = newPhaseId();
+    applyPhaseResult(insertPhase(current, id, targetId, side, context), id, id);
   };
   const renamePhase = (id: string, name: string) =>
     changeSetting({ ...current, phases: current.phases.map((phase) => (phase.id === id ? { ...phase, name } : phase)) });
+  /**
+   * D-703 (Hermann, 15/12/2026) : appui long sur une phase, menu contextuel natif — « Ajouter une phase avant », « Ajouter une phase
+   * après », « Supprimer la phase » (rouge, seulement si la phase n'a pas commencé ; « Terminer la phase » pour la phase en cours).
+   * Une insertion impossible (sa place est passée ou en cours) n'est pas proposée [interprétation].
+   */
+  const phaseMenu = (id: string): readonly PhaseMenuOption[] => {
+    if (context === null) return [];
+    const item = phaseItems.find((phase) => phase.id === id);
+    if (item === undefined) return [];
+    const options: PhaseMenuOption[] = [];
+    if (insertPhase(current, "menu", id, "BEFORE", context).status !== "REFUSED") options.push({ key: "before", label: tph.addBefore, destructive: false, run: () => insertPhaseAction(id, "BEFORE") });
+    if (insertPhase(current, "menu", id, "AFTER", context).status !== "REFUSED") options.push({ key: "after", label: tph.addAfter, destructive: false, run: () => insertPhaseAction(id, "AFTER") });
+    if (item.time === "FUTURE" && current.phases.length > 1) options.push({ key: "delete", label: tph.delete, destructive: true, run: () => deletePhase(id) });
+    else if (item.time === "CURRENT" && stored !== null) options.push({ key: "terminate", label: tph.terminate, destructive: false, run: () => terminate(id) });
+    return options;
+  };
   // M3 : supprimer une phase à venir, à l'enregistrement (P6) ; deux phases : la restante couvre tout le programme (P-5).
   const deletePhase = (id: string) => {
     if (context === null) return;
@@ -886,48 +972,19 @@ export function ProgramSheetScreen({ params }: { readonly params: Params }) {
     phaseDurationRef.current?.measureInWindow((x, y, width, height) => setPhaseWheel({ anchor: { x, y, width, height }, id, periods }));
   };
   /**
-   * M6 (D-670) : durée d'une phase. Dernière phase : la fin suit, sans question. Sinon, dialogue natif à deux choix — allonger :
-   * « Repousser le programme » / « Réduire la phase suivante » ; raccourcir : « Avancer la fin du programme » / « Allonger la phase
-   * suivante ». Une option refusée par le domaine (fin fixe, phase suivante trop courte) n'est pas proposée ; sa raison est écrite.
+   * D-703 (Hermann, 15/12/2026) : durée d'une phase. Fin libre : les suivantes et la fin se décalent, sans question. Fin fixe : la phase
+   * qui suit compense ; au-delà, confirmation de déplacer la fin (`confirmEndMove`). [M6, dialogue « Repousser le programme / Réduire
+   * la phase suivante » (D-670) — remplacé.]
    */
   const resizeFlow = (id: string, periods: number) => {
-    if (context === null) return;
-    const index = current.phases.findIndex((phase) => phase.id === id);
-    const phase = current.phases[index];
-    if (phase === undefined || periods === currentPeriods(current, context.calendar, id)) return;
-    if (index === current.phases.length - 1) {
-      applyPhaseResult(resizePhase(current, id, periods, "MOVE_END", context));
-      return;
-    }
-    const lengthen = periods > phase.periods;
-    const name = phaseItems[index]?.name ?? "";
-    const choices: readonly { readonly label: string; readonly result: MutationResult }[] = [
-      { label: lengthen ? tph.pushProgram : tph.advanceEnd, result: resizePhase(current, id, periods, "MOVE_END", context) },
-      { label: lengthen ? tph.reduceNext : tph.extendNext, result: resizePhase(current, id, periods, "ADJUST_NEXT", context) },
-    ];
-    askChoice(fillTemplate(lengthen ? tph.lengthenTitle : tph.shortenTitle, { name }), null, choices, (result) => applyPhaseResult(result));
-  };
-  /** Dialogue natif : choix disponibles, raisons des choix refusés dans le message, « Annuler ». */
-  const askChoice = (
-    title: string,
-    lead: string | null,
-    choices: readonly { readonly label: string; readonly result: MutationResult }[],
-    onChoose: (result: MutationResult) => void,
-  ) => {
-    const available = choices.filter((choice) => choice.result.status === "OK");
-    const reasons = [...new Set(choices.flatMap((choice) => (choice.result.status === "OK" ? [] : [phaseReason(choice.result.reason)])))];
-    if (available.length === 0) {
-      setPhaseNotice(reasons[0] ?? null);
-      return;
-    }
-    const message = [lead, ...reasons].filter((line): line is string => line !== null && line !== "").join("\n");
-    const buttons: AlertButton[] = [...available.map((choice) => ({ text: choice.label, onPress: () => onChoose(choice.result) })), { text: tph.cancel, style: "cancel" }];
-    Alert.alert(title, message, buttons);
+    if (context === null || periods === currentPeriods(current, context.calendar, id)) return;
+    applyPhaseResult(resizePhase(current, id, periods, context));
   };
   /**
-   * M7 (D-633, D-670, A07, P7) : « Terminer la phase » en cours. Brouillon modifié : Enregistrer ou Annuler d'abord (A07). Puis
-   * même choix que pour raccourcir (dernière phase : la fin avance, sans question), écrit aussitôt ; si la fin avance et retire
-   * des créneaux, « N créneaux seront supprimés » est confirmé d'abord (D-543).
+   * M7 (D-633, A07, P7) : « Terminer la phase » en cours, confirmé par le dialogue natif (« Terminer » / « Annuler »). D-703 : fin
+   * libre, la fin avance ; fin fixe, la phase qui suit s'allonge ; dernière phase en fin fixe, le message annonce la nouvelle fin.
+   * Écrit aussitôt ; si la fin avance et retire des créneaux, « N créneaux seront supprimés » est confirmé d'abord (D-543).
+   * [Choix « Avancer la fin du programme » / « Allonger la phase suivante » (D-670) — remplacé.]
    */
   const terminateFlow = (id: string, base: CalendarSetting) => {
     if (stored === null) return;
@@ -935,18 +992,18 @@ export function ProgramSheetScreen({ params }: { readonly params: Params }) {
     if (baseContext === null) return;
     const index = base.phases.findIndex((phase) => phase.id === id);
     if (index < 0) return;
-    const name = phaseName(base.phases[index]?.name);
+    const name = phaseName(base.phases[index]?.name, index);
     const lead = base.periodMode === "CALENDAR" ? tph.terminateWeek : tph.terminateTonight;
-    const choices =
-      index === base.phases.length - 1
-        ? [{ label: tph.terminate, result: terminatePhase(base, id, "MOVE_END", baseContext) }]
-        : [
-            { label: tph.advanceEnd, result: terminatePhase(base, id, "MOVE_END", baseContext) },
-            { label: tph.extendNext, result: terminatePhase(base, id, "ADJUST_NEXT", baseContext) },
-          ];
-    askChoice(fillTemplate(tph.terminateTitle, { name }), lead, choices, (result) => {
-      if (result.status === "OK") confirmTermination(result.setting);
-    });
+    const result = terminatePhase(base, id, baseContext);
+    if (result.status === "REFUSED") {
+      setPhaseNotice(phaseReason(result.reason));
+      return;
+    }
+    const endLine = result.status === "CONFIRM" ? fillTemplate(tph.endMoveMessage, { date: formatDayMonthYear(computeProgramCalendar(previewVersions(stored.startDate, result.setting)).end) }) : null;
+    Alert.alert(fillTemplate(tph.terminateTitle, { name }), [lead, endLine].filter((line): line is string => line !== null).join("\n"), [
+      { text: tph.terminate, onPress: () => confirmTermination(result.setting) },
+      { text: tph.cancel, style: "cancel" },
+    ]);
   };
   const confirmTermination = (next: CalendarSetting) => {
     if (stored === null) return;
@@ -1176,16 +1233,16 @@ export function ProgramSheetScreen({ params }: { readonly params: Params }) {
     <Pressable
       ref={ref}
       collapsable={false}
-      onPress={() => selectRow(key)}
+      onPress={rowLocked(key) ? undefined : () => selectRow(key)}
       accessibilityRole="button"
       accessibilityLabel={`${label}, ${value}`}
-      accessibilityState={{ selected: selectedRow === key }}
+      accessibilityState={{ selected: selectedRow === key, disabled: rowLocked(key) }}
       style={styles.periodRow}
       testID={testID}
     >
       <Text style={styles.periodRowLabel}>{label}</Text>
       <View style={[styles.periodRowValue, selectedRow === key ? styles.periodRowValueSelected : null]}>
-        <Text style={styles.periodRowValueText}>{value}</Text>
+        <Text style={[styles.periodRowValueText, rowLocked(key) ? styles.periodRowValueComputed : null]}>{value}</Text>
       </View>
     </Pressable>
   );
@@ -1217,7 +1274,7 @@ export function ProgramSheetScreen({ params }: { readonly params: Params }) {
         selectedId={selectedPhase?.id ?? null}
         onSelect={selectPhase}
         onAddFirst={addPhaseAction}
-        addAvailable={addResult.status === "OK"}
+        addAvailable={addAvailable}
       />
       {phaseNotice === null ? null : (
         <FadeText style={styles.notice} accessibilityLiveRegion="polite" testID="program-phase-notice">
@@ -1332,8 +1389,8 @@ export function ProgramSheetScreen({ params }: { readonly params: Params }) {
               descriptive={descriptivePlan}
               onAnchor={(y) => scrollToPlan(y, topHeight)}
               onOpenMovement={(movementId) => router.push({ pathname: "/movement-sheet", params: { movementId } })}
-              phases={phasesBlock}
-              dayPhases={{ items: phaseItems, selectedId: selectedPhase?.id ?? null, onSelect: selectPhase, onAddFirst: addPhaseAction, addAvailable: addResult.status === "OK", colors: phaseColors }}
+              phases={phasesShown ? phasesBlock : undefined}
+              dayPhases={phasesShown ? { items: phaseItems, selectedId: selectedPhase?.id ?? null, onSelect: selectPhase, onAddFirst: addPhaseAction, addAvailable, colors: phaseColors, menu: phaseMenu } : undefined}
               phaseNotices={phaseNotices}
               model={planModel}
               window={effectiveWindow}
@@ -1350,9 +1407,9 @@ export function ProgramSheetScreen({ params }: { readonly params: Params }) {
               onSelectDay={setSelectedDay}
             />
             </View>
-          ) : (
+          ) : phasesShown ? (
             phasesBlock
-          )}
+          ) : null}
           {/* Routine sélectionnée : frise au jour seulement (Hermann, 13/12/2026 : « pas de liste de routines » sous la liste, les
               tableaux et le calendrier). Toucher la carte : planification ; glisser à gauche : « Retirer » (comme l'ancienne liste). */}
           {selectedRoutine === null || effectiveWindow?.view !== "DAY" ? null : (
@@ -1384,9 +1441,10 @@ export function ProgramSheetScreen({ params }: { readonly params: Params }) {
             <PhaseCard
               phase={selectedPhase}
               sole={current.phases.length === 1}
-              namePlaceholder={programName}
+              namePlaceholder={phaseName(undefined, current.phases.findIndex((phase) => phase.id === selectedPhase.id))}
+              placeholderMuted={phasesShown}
               volumeText={phaseVolume(selectedPhase.id)}
-              periodsText={current.phases.length === 1 ? durationText : periodsText(selectedPeriods, current.periodDays)}
+              periodsText={periodsText(selectedPeriods, current.periodDays)}
               onRename={(name) => renamePhase(selectedPhase.id, name)}
               onOpenDuration={() => openPhaseDuration(selectedPhase.id, selectedPeriods)}
               durationAnchor={phaseDurationRef}
@@ -1420,7 +1478,8 @@ export function ProgramSheetScreen({ params }: { readonly params: Params }) {
           <PrimaryActionButton label={t.saveLabel} accessibilityLabel={t.save} onPress={save} disabled={!(cardOpen || structureOpen ? canSaveAtOpen : canSave)} testID="program-save" />
         </SaveFade>
       </PrimaryActionZone>
-      {/* Bouton flottant « + » : ajouter une phase, ajouter une routine existante, planifier une séance (D-633). */}
+      {/* Bouton flottant « + » : ajouter une routine existante, planifier une séance. D-703 (Hermann, 15/12/2026) : « Le bouton flottant
+          est réservé aux routines et aux séances ». [« Ajouter une phase » (D-633) — remplacé : cadre « + » et menu des phases.] */}
       <FloatingCreateButton
         variant="plus"
         accessibilityLabel={strings.shared.floatingCreate.openCreateMenu}
@@ -1434,20 +1493,6 @@ export function ProgramSheetScreen({ params }: { readonly params: Params }) {
         <CreateMenu
           anchor={floatingAnchor}
           options={[
-            {
-              key: "phase",
-              label: t.addPhase,
-              icon: "circuit",
-              ...(addResult.status === "OK"
-                ? {
-                    onPress: () => {
-                      setMenuOpen(false);
-                      addPhaseAction();
-                    },
-                  }
-                : {}),
-              testID: "program-add-phase",
-            },
             {
               key: "attach",
               label: t.attach,
@@ -1522,6 +1567,23 @@ export function ProgramSheetScreen({ params }: { readonly params: Params }) {
                   />
                 </View>
               </PeriodDrawer>
+              {/* D-703 (Hermann, 15/12/2026) : « Programme libre, avec ou sans phases : interrupteur « Phases » » — après Début, à la place
+                  des lignes du format (D-704) ; interrupteur natif, comme « Date de fin fixe ». */}
+              <View style={styles.separator} />
+              <View style={styles.switchRow}>
+                <Text style={styles.periodRowLabel} testID="program-phases-label">
+                  {t.phases}
+                </Text>
+                <Switch
+                  {...switchOffColors}
+                  style={switchNudge}
+                  value={phasesShown}
+                  onValueChange={togglePhases}
+                  disabled={current.phases.length > 1}
+                  accessibilityLabel={t.phases}
+                  testID="program-phases-switch"
+                />
+              </View>
               <View style={styles.separator} />
               {row("DURATION", tp.during, durationText, "program-period-duration")}
               <PeriodDrawer open={selectedRow === "DURATION"} height={WHEEL_HEIGHT} separator={<View style={styles.separator} />} testID="program-period-duration-drawer">
@@ -1904,12 +1966,6 @@ function SaveFade({ enabled, children }: { readonly enabled: boolean; readonly c
   );
 }
 
-function phaseDays(calendar: ProgramCalendar | null, id: string, fallback: number): number {
-  const span = calendar?.phases.find((phase) => phase.id === id);
-  if (span === undefined || span.bandStart === null || span.bandEnd === null) return fallback;
-  return dayNumber(span.bandEnd) - dayNumber(span.bandStart) + 1;
-}
-
 /** Passée, en cours ou à venir (même lecture que le domaine, `phaseMutations`). */
 function phaseTimeOf(calendar: ProgramCalendar | null, id: string, today: LocalDate): PhaseTime {
   const span = calendar?.phases.find((phase) => phase.id === id);
@@ -1917,12 +1973,12 @@ function phaseTimeOf(calendar: ProgramCalendar | null, id: string, today: LocalD
   return span.bandEnd !== null && span.bandEnd < today ? "PAST" : "CURRENT";
 }
 
-/** « 2 semaines » si le nombre de jours est un multiple de 7, sinon « 10 jours ». */
-function daysText(days: number): string {
-  return days % 7 === 0 ? `${days / 7} ${unitLabel("WEEK", days / 7)}` : `${days} ${unitLabel("DAY", days)}`;
+/** Durée d'une phase en périodes (D-633) : semaines (périodes de 7 jours), sinon périodes de N jours. */
+/** Identifiant d'une phase créée à l'écran (horodatage + rang ; hors rendu, appelé par les actions seulement). */
+function freshPhaseId(sequence: number): string {
+  return `phase-${Date.now().toString(36)}-${sequence}`;
 }
 
-/** Durée d'une phase en périodes (D-633) : semaines (périodes de 7 jours), sinon périodes de N jours. */
 function periodsText(periods: number, periodDays: number): string {
   return periodDays === 7 ? `${periods} ${unitLabel("WEEK", periods)}` : fillTemplate(periods === 1 ? strings.programs.phases.periodsOne : strings.programs.phases.periodsMany, { count: String(periods), days: String(periodDays) });
 }
@@ -1999,6 +2055,8 @@ const styles = StyleSheet.create({
   // Pastilles du thème (Figma PROG 13e : fond actif 30 de haut).
   periodThemeValue: { height: 30, justifyContent: "center" },
   periodRowValueText: { fontFamily: "Inter_600SemiBold", fontWeight: "600", fontSize: 15, color: colors.primary },
+  // D-703 : valeur calculée, non modifiable — gris des valeurs calculées de « Dupliquer le programme » (Figma PROG 7d, #9E9EA6).
+  periodRowValueComputed: { color: "#9E9EA6" },
   calendar: { alignItems: "center", paddingVertical: spacing[8] },
   wheel: { alignItems: "center" },
   // Recette du 12/12/2026 (Hermann : « Réduire l'espace avant la première ligne du calendrier (mois année) et la barre de

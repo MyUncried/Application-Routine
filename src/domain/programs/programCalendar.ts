@@ -2,7 +2,7 @@ import { withFallback } from "./programMilestones";
 import { dayNumber, fromDayNumber, isoWeekdayOf } from "@/domain/planning/dayNumber";
 import type { LocalDate } from "@/domain/planning/Routine";
 
-import { hasInsertedRest, restRhythm, type LegacyRestInput, type CalendarSetting, type CalendarVersion, type RestMode, type RestSetting } from "./ProgramStructure";
+import { hasInsertedRest, phasesDriveDuration, restRhythm, type LegacyRestInput, type CalendarSetting, type CalendarVersion, type RestMode, type RestSetting } from "./ProgramStructure";
 
 /**
  * Calendrier d'un programme (lot 1, 11/12/2026 ; plan directeur PR #475, T1 ; calendrier
@@ -17,8 +17,9 @@ import { hasInsertedRest, restRhythm, type LegacyRestInput, type CalendarSetting
  * - Repos (§ 2) : le k-ième repos occupe les r derniers jours du k-ième intervalle de c jours depuis l'ancrage.
  * - Intégré : E = ancrage + L − 1 ; un repos qui dépasse E est tronqué (P2).
  * - Inséré : E est le L-ième jour actif ; aucun repos après le dernier jour actif.
- * - Phases (§ 3) : durée = périodes × longueur + ajustements ; fraction initiale calendaire rattachée à la première phase (P4) ;
- *   la dernière phase s'étend jusqu'à E (P3). Intégré : un repos à la frontière appartient à la phase qui commence et la consomme.
+ * - Phases (§ 3) : durée = périodes × longueur + ajustements ; D-703 (Hermann, 15/12/2026), « Semaine partielle » : en hebdomadaire, la semaine partielle
+ *   du début compte comme une semaine de la première phase [fraction initiale ajoutée à la première phase (P4) — remplacé] ; la dernière
+ *   phase s'étend jusqu'à E (P3), qui vaut la somme des phases (« Les phases font la durée »). Intégré : un repos à la frontière appartient à la phase qui commence et la consomme.
  *   Inséré : il se place entre les deux phases, sans phase ; un repos au milieu d'une phase lui reste attribué sans la consommer.
  *   [Attribution d'un repos inséré au milieu d'une phase : interprétation technique — la reprise de la même phase n'est pas une
  *   transition (D-668).]
@@ -288,14 +289,71 @@ function initialFraction(setting: CalendarSetting, anchor: number): number {
   return count;
 }
 
+/**
+ * D-703 (Hermann, 15/12/2026) (« Semaine partielle ») : unités de la première semaine qui manquent au début du programme (jours de la semaine du début qui le
+ * précèdent, hors repos insérés) ; 0 en personnalisée ou un lundi. La première période de la première phase est cette semaine partielle.
+ */
+export function partialWeekGap(setting: CalendarSetting, anchorDate: LocalDate): number {
+  if (setting.periodMode !== "CALENDAR") return 0;
+  const anchor = dayNumber(anchorDate);
+  return isoWeekdayOf(anchor) === 1 ? 0 : 7 - initialFraction(setting, anchor);
+}
+
+/** Durée de chaque phase en unités de consommation (jours du calendrier, hors repos insérés), première semaine partielle comprise. */
+export function phaseUnits(setting: CalendarSetting, anchorDate: LocalDate): number[] {
+  const gap = partialWeekGap(setting, anchorDate);
+  return setting.phases.map((phase, index) => phase.periods * setting.periodDays + phase.adjustDays - (index === 0 ? gap : 0));
+}
+
+/** D-703 (Hermann, 15/12/2026) : « La durée du programme est la somme des durées des phases ». */
+export function phasesTotal(setting: CalendarSetting, anchorDate: LocalDate): number {
+  return phaseUnits(setting, anchorDate).reduce((total, units) => total + units, 0);
+}
+
+/**
+ * Phase `index` réglée pour que la durée du programme vaille `target` (fin fixe, nouvelle durée saisie) : périodes entières vers le haut,
+ * reste en ajustement (négatif). `null` si la phase tomberait sous un jour.
+ */
+export function phaseAbsorbing(setting: CalendarSetting, anchorDate: LocalDate, index: number, target: number): CalendarSetting | null {
+  const units = phaseUnits(setting, anchorDate);
+  const own = units[index];
+  if (own === undefined) return null;
+  const wanted = own + target - units.reduce((total, value) => total + value, 0);
+  if (wanted < 1) return null;
+  const gap = index === 0 ? partialWeekGap(setting, anchorDate) : 0;
+  const periods = Math.max(1, Math.ceil((wanted + gap) / setting.periodDays));
+  const phases = setting.phases.map((phase, position) => (position === index ? { ...phase, periods, adjustDays: wanted + gap - periods * setting.periodDays } : phase));
+  return { ...setting, phases, prescribedDays: target };
+}
+
+/**
+ * D-703 (Hermann, 15/12/2026) : réglage équilibré. Phases affichées : la durée est leur somme. Sans phases (phase unique masquée) : la durée saisie est gardée
+ * et la phase unique la couvre exactement.
+ */
+export function balancedSetting(setting: CalendarSetting, anchorDate: LocalDate): CalendarSetting {
+  if (phasesDriveDuration(setting)) {
+    const total = phasesTotal(setting, anchorDate);
+    return total === setting.prescribedDays ? setting : { ...setting, prescribedDays: total };
+  }
+  return phaseAbsorbing(setting, anchorDate, 0, setting.prescribedDays) ?? setting;
+}
+
+/**
+ * D-703 (Hermann, 15/12/2026) : nouvelle durée « Pendant » avec une seule phase. Phase masquée : durée exacte (« comme aujourd'hui »). Phase affichée : la
+ * phase règle la durée, en périodes entières (la fin d'un programme hebdomadaire tombe un dimanche).
+ */
+export function settingForDuration(setting: CalendarSetting, anchorDate: LocalDate, prescribedDays: number): CalendarSetting {
+  const exact = phaseAbsorbing(setting, anchorDate, setting.phases.length - 1, prescribedDays) ?? setting;
+  if (setting.phasesHidden === true || setting.phases.length !== 1) return exact;
+  const sole = exact.phases[0]!;
+  return balancedSetting({ ...exact, phases: [{ ...sole, adjustDays: 0 }] }, anchorDate);
+}
+
 /** Durées prévues des phases (unités de consommation) ; la dernière, illimitée, s'étend jusqu'à E (P3). */
 function plannedPhases(version: CalendarVersion, extendLast: boolean): PlannedPhase[] {
   const setting = version.setting;
-  const anchor = dayNumber(version.anchorDate);
-  return setting.phases.map((phase, index) => {
-    const base = phase.periods * setting.periodDays + phase.adjustDays + (index === 0 ? initialFraction(setting, anchor) : 0);
-    return { id: phase.id, duration: extendLast && index === setting.phases.length - 1 ? Number.POSITIVE_INFINITY : base };
-  });
+  const units = phaseUnits(setting, version.anchorDate);
+  return setting.phases.map((phase, index) => ({ id: phase.id, duration: extendLast && index === setting.phases.length - 1 ? Number.POSITIVE_INFINITY : units[index]! }));
 }
 
 /** Un pas de la marche ; `null` : le programme est terminé avant ce jour. */
@@ -543,13 +601,26 @@ export function restForNewStart<T extends LegacyRestInput>(rest: T, previousStar
 export function settingForNewStart(setting: CalendarSetting, newStart: LocalDate, currentEnd: LocalDate, endFixed: boolean, previousStart?: LocalDate): CalendarSetting {
   const rests = previousStart === undefined ? setting.rests : setting.rests.map((rest) => restForNewStart(rest, previousStart, newStart));
   const moved = rests.every((rest, index) => rest === setting.rests[index]) ? setting : { ...setting, rests };
-  if (!endFixed) return moved;
-  return { ...moved, prescribedDays: prescribedDaysForEnd(moved, newStart, currentEnd) };
+  // D-703 : phases affichées sans fin fixe — les phases font la durée ; seule la semaine partielle du début change avec le nouveau début.
+  if (!endFixed) {
+    if (!phasesDriveDuration(moved) || previousStart === undefined) return moved;
+    const shift = partialWeekGap(moved, newStart) - partialWeekGap(setting, previousStart);
+    return shift === 0 ? moved : { ...moved, prescribedDays: moved.prescribedDays - shift };
+  }
+  const prescribedDays = prescribedDaysForEnd(moved, newStart, currentEnd);
+  // D-703, fin fixe : la première phase absorbe l'écart [interprétation : le début ne touche que la phase qui commence].
+  if (phasesDriveDuration(moved)) return phaseAbsorbing(moved, newStart, 0, prescribedDays) ?? balancedSetting(moved, newStart);
+  return balancedSetting({ ...moved, prescribedDays }, newStart);
 }
 
-/** Nouvelle fin choisie : la durée est recalculée depuis l'ancrage (fin fixe ou non, D-673). */
+/**
+ * Nouvelle fin choisie : la durée est recalculée depuis l'ancrage (fin fixe ou non, D-673). D-703 : phases affichées, la dernière phase
+ * absorbe l'écart (copie D-696 : durée d'origine gardée) ; phase unique masquée, elle couvre la durée.
+ */
 export function settingForNewEnd(setting: CalendarSetting, anchorDate: LocalDate, newEnd: LocalDate): CalendarSetting {
-  return { ...setting, prescribedDays: prescribedDaysForEnd(setting, anchorDate, newEnd) };
+  const prescribedDays = prescribedDaysForEnd(setting, anchorDate, newEnd);
+  if (phasesDriveDuration(setting)) return phaseAbsorbing(setting, anchorDate, setting.phases.length - 1, prescribedDays) ?? { ...setting, prescribedDays };
+  return balancedSetting({ ...setting, prescribedDays }, anchorDate);
 }
 
 /**

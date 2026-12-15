@@ -302,7 +302,12 @@ export const DATABASE_NAME = "kodjo.db";
  * **Plusieurs repos par programme (version 63, `migration063`, 15/12/2026)** : D-702 ; dans le réglage des versions du calendrier, le
  * repos unique et son placement deviennent la liste `rests` (le repos actuel en premier). 001..062 inchangées.
  */
-export const DATABASE_VERSION = 63;
+/**
+ * **Les phases font la durée (version 64, `migration064`, 15/12/2026)** : D-703 ; dans le réglage des versions du calendrier, la semaine
+ * partielle du début compte dans la première phase et la durée devient la somme des phases ; fin du programme reportée seulement si les
+ * phases la dépassaient. 001..063 inchangées.
+ */
+export const DATABASE_VERSION = 64;
 export const LOCAL_USER_SINGLETON_KEY = 1;
 /** Même patron que `LOCAL_USER_SINGLETON_KEY` — le Profil reste un agrégat singleton unique (`migration007`, plan §3.2). */
 export const LOCAL_PROFILE_SINGLETON_KEY = 1;

@@ -2,11 +2,11 @@ import { describe, expect, it } from "@jest/globals";
 
 import { addDays } from "@/domain/planning/Routine";
 
-import { addPhase, changePeriodMode, currentPeriods, removePhase, resizePhase, setRests, terminatePhase, type MutationContext } from "../phaseMutations";
+import { addPhase, changePeriodMode, removePhase, resizePhase, setRests, terminatePhase, type MutationContext } from "../phaseMutations";
 import { computeProgramCalendar, withNewVersion } from "../programCalendar";
 import { FIRST_PHASE_ID, initialCalendarSetting, validateCalendarSetting, type CalendarSetting } from "../ProgramStructure";
 
-/** Lot 1 des programmes — mutations M1 à M8 (calendrier § 4, D-670, D-669 A01 et A05, P5 à P7). */
+/** Lot 1 des programmes — mutations M1 à M8 (calendrier § 4, D-669 A01 et A05, P6, P7) ; D-703 (15/12/2026) : voir aussi phaseDynamics.d703.test.ts. */
 
 const J = (n: number) => addDays("2026-09-14", n - 1); // J1 = lundi 14/09/2026
 
@@ -19,11 +19,11 @@ function phased(periods: readonly number[], extra: Partial<CalendarSetting> = {}
 }
 
 function context(setting: CalendarSetting, today: number, endFixed = false): MutationContext {
-  return { calendar: computeProgramCalendar([{ effectiveFrom: J(1), anchorDate: J(1), setting }]), today: J(today), endFixed };
+  return { calendar: computeProgramCalendar([{ effectiveFrom: J(1), anchorDate: J(1), setting }]), today: J(today), endFixed, anchorDate: J(1) };
 }
 
 function ok(result: ReturnType<typeof addPhase>): CalendarSetting {
-  if (result.status !== "OK") throw new Error(`Refusé : ${result.reason}`);
+  if (result.status !== "OK") throw new Error(`Non appliqué : ${result.status}`);
   return result.setting;
 }
 
@@ -35,15 +35,14 @@ describe("M1 et M2 (P5, A05)", () => {
     expect(validateCalendarSetting({ ...setting, phases: [] }, false)).toEqual(["PHASES_EMPTY"]);
   });
 
-  it("P-4 : le premier « + » coupe la phase unique au milieu, sur la durée courante — elle garde nom, identité et moitié supérieure ; désactivé sous 2 périodes", () => {
-    // Durée enregistrée nominale (1 période) : la coupe suit la durée du programme (5 périodes).
-    const sole = { ...initialCalendarSetting(35), phases: [{ id: FIRST_PHASE_ID, name: "Base", periods: 1, adjustDays: 3 }] };
-    expect(ok(addPhase(sole, "N")).phases).toEqual([
-      { id: FIRST_PHASE_ID, name: "Base", periods: 3, adjustDays: 0 },
-      { id: "N", periods: 2, adjustDays: 0 },
+  it("D-703 : « + » ajoute une phase de même durée que la précédente, le programme s'allonge [P-4, coupe au milieu — remplacé]", () => {
+    const sole = { ...initialCalendarSetting(35), phases: [{ id: FIRST_PHASE_ID, name: "Base", periods: 5, adjustDays: 0 }] };
+    const added = ok(addPhase(sole, "N", context(sole, 0)));
+    expect(added.phases).toEqual([
+      { id: FIRST_PHASE_ID, name: "Base", periods: 5, adjustDays: 0 },
+      { id: "N", periods: 5, adjustDays: 0 },
     ]);
-    expect(ok(addPhase(initialCalendarSetting(35), "N")).phases[0]).not.toHaveProperty("name");
-    expect(addPhase(initialCalendarSetting(13), "N")).toEqual({ status: "REFUSED", reason: "PROGRAM_TOO_SHORT" });
+    expect(added.prescribedDays).toBe(70);
   });
 
   it("P-3 : une seule phase couvre tout le programme, sans dépassement", () => {
@@ -52,9 +51,9 @@ describe("M1 et M2 (P5, A05)", () => {
     expect(calendar.days.every((day) => day.phaseId === FIRST_PHASE_ID)).toBe(true);
   });
 
-  it("M2 : la nouvelle phase reçoit la moitié inférieure de la précédente ; désactivé si elle n'a qu'une période", () => {
-    expect(ok(addPhase(phased([3, 5]), "C")).phases.map((phase) => phase.periods)).toEqual([3, 3, 2]);
-    expect(addPhase(phased([3, 1]), "C")).toEqual({ status: "REFUSED", reason: "PREVIOUS_SINGLE_PERIOD" });
+  it("D-703 : une phase d'une période s'ajoute derrière une phase d'une période [M2, moitié de la précédente (P5) — remplacé]", () => {
+    const setting = phased([3, 1]);
+    expect(ok(addPhase(setting, "C", context(setting, 0))).phases.map((phase) => phase.periods)).toEqual([3, 1, 1]);
   });
 });
 
@@ -91,47 +90,34 @@ describe("M3 à M5 (P6, A10)", () => {
   });
 });
 
-describe("M6 (D-670, D-669 A01)", () => {
+describe("M6 (D-703, D-669 A01) [question « Repousser / Réduire » (D-670) — remplacée]", () => {
   const setting = phased([2, 2, 2]);
 
-  it("allonger en repoussant le programme, ou en réduisant la suivante (fin inchangée)", () => {
-    const pushed = ok(resizePhase(setting, "P1", 3, "MOVE_END", context(setting, 3)));
+  it("fin libre : allonger repousse la fin, sans question", () => {
+    const pushed = ok(resizePhase(setting, "P1", 3, context(setting, 3)));
     expect(pushed.prescribedDays).toBe(49);
-    const taken = ok(resizePhase(setting, "P1", 3, "ADJUST_NEXT", context(setting, 3)));
+    expect(pushed.phases.map((phase) => phase.periods)).toEqual([3, 2, 2]);
+  });
+
+  it("fin fixe : allonger prend sur la suivante ; au-delà, confirmation pour reporter la fin", () => {
+    const taken = ok(resizePhase(setting, "P1", 3, context(setting, 3, true)));
     expect(taken.prescribedDays).toBe(42);
     expect(taken.phases.map((phase) => phase.periods)).toEqual([3, 1, 2]);
-    expect(resizePhase(setting, "P1", 4, "ADJUST_NEXT", context(setting, 3))).toEqual({ status: "REFUSED", reason: "NEXT_TOO_SHORT" });
-  });
-
-  it("échéance ferme : l'option qui déplace la fin est indisponible ; la dernière phase aussi", () => {
-    expect(resizePhase(setting, "P1", 3, "MOVE_END", context(setting, 3, true))).toEqual({ status: "REFUSED", reason: "FIXED_END" });
-    expect(resizePhase(setting, "P3", 3, "ADJUST_NEXT", context(setting, 3, true))).toEqual({ status: "REFUSED", reason: "FIXED_END" });
-    expect(resizePhase(setting, "P1", 3, "ADJUST_NEXT", context(setting, 3, true)).status).toBe("OK");
-  });
-
-  it("dernière phase allongée par la durée du programme (P3) : durée courante, et écart compté depuis elle", () => {
-    // Programme de 6 périodes, phases enregistrées 3 + 1 (programme allongé après coup) : la dernière dure 3 périodes.
-    const longer = { ...phased([3, 1]), prescribedDays: 42 };
-    const ctx = context(longer, 1);
-    expect(currentPeriods(longer, ctx.calendar, "P1")).toBe(3);
-    expect(currentPeriods(longer, ctx.calendar, "P2")).toBe(3);
-    // Roue à 4 : une période de plus que la durée courante, pas trois.
-    const pushed = ok(resizePhase(longer, "P2", 4, "MOVE_END", ctx));
-    expect(pushed.prescribedDays).toBe(49);
-    expect(pushed.phases[1]!.periods).toBe(4);
-    expect(resizePhase(longer, "P2", 3, "MOVE_END", ctx)).toEqual({ status: "OK", setting: longer });
+    const beyond = resizePhase(setting, "P1", 4, context(setting, 3, true));
+    expect(beyond).toMatchObject({ status: "CONFIRM", move: "LATER" });
+    expect(beyond.status === "CONFIRM" && beyond.setting.prescribedDays).toBe(49);
   });
 
   it("raccourcir sous la consommation est refusé", () => {
-    expect(resizePhase(setting, "P1", 1, "MOVE_END", context(setting, 10))).toEqual({ status: "REFUSED", reason: "BELOW_CONSUMED" });
+    expect(resizePhase(setting, "P1", 1, context(setting, 10))).toEqual({ status: "REFUSED", reason: "BELOW_CONSUMED" });
   });
 });
 
-describe("M7 (P7)", () => {
+describe("M7 (P7, D-703)", () => {
   const setting = phased([2, 2, 2]);
 
-  it("glissant : la phase finit ce soir, la suivante commence demain (fin inchangée par la suivante)", () => {
-    const next = ok(terminatePhase(setting, "P1", "ADJUST_NEXT", context(setting, 4)));
+  it("glissant, fin fixe : la phase finit ce soir, la suivante commence demain et s'allonge (fin inchangée)", () => {
+    const next = ok(terminatePhase(setting, "P1", context(setting, 4, true)));
     const versions = withNewVersion([{ effectiveFrom: J(1), anchorDate: J(1), setting }], next, J(1), J(4));
     const calendar = computeProgramCalendar(versions);
     expect(calendar.phases[0]!.bandEnd).toBe(J(4));
@@ -139,17 +125,16 @@ describe("M7 (P7)", () => {
     expect(calendar.end).toBe(J(42));
   });
 
-  it("calendaire : fin de la semaine en cours ; avancer la fin du programme", () => {
+  it("calendaire, fin libre : fin de la semaine en cours ; la fin du programme avance", () => {
     const calendarSetting = { ...setting, periodMode: "CALENDAR" as const };
-    const next = ok(terminatePhase(calendarSetting, "P1", "MOVE_END", context(calendarSetting, 3)));
+    const next = ok(terminatePhase(calendarSetting, "P1", context(calendarSetting, 3)));
     const calendar = computeProgramCalendar(withNewVersion([{ effectiveFrom: J(1), anchorDate: J(1), setting: calendarSetting }], next, J(1), J(3)));
     expect(calendar.phases[0]!.bandEnd).toBe(J(7));
     expect(calendar.end).toBe(J(35));
   });
 
-  it("refusé pour une phase qui n'est pas en cours ; avancer la fin refusé avec une fin fixe", () => {
-    expect(terminatePhase(setting, "P2", "MOVE_END", context(setting, 3))).toEqual({ status: "REFUSED", reason: "NOT_CURRENT_PHASE" });
-    expect(terminatePhase(setting, "P1", "MOVE_END", context(setting, 3, true))).toEqual({ status: "REFUSED", reason: "FIXED_END" });
+  it("refusé pour une phase qui n'est pas en cours", () => {
+    expect(terminatePhase(setting, "P2", context(setting, 3))).toEqual({ status: "REFUSED", reason: "NOT_CURRENT_PHASE" });
   });
 });
 

@@ -119,7 +119,10 @@ export function PhaseCard({
   onTerminate,
   sole = false,
   namePlaceholder,
+  placeholderMuted = false,
 }: {
+  /** D-703 : libellé gris « Phase N » d'une phase sans nom (phases affichées). [Nom du programme en bleu (P-2) — remplacé pour ce cas.] */
+  readonly placeholderMuted?: boolean;
   /**
    * Phase unique (P-3, Hermann, 12/12/2026 : « Nom […], Durée (celle du programme, lecture seule, grisée), Volume. Ni Supprimer ni
    * Terminer la phase. ») : `periodsText` est alors la durée du programme.
@@ -144,7 +147,7 @@ export function PhaseCard({
         <TextInput
           value={phase.storedName}
           placeholder={namePlaceholder}
-          placeholderTextColor={colors.primary}
+          placeholderTextColor={placeholderMuted ? colors.textSecondary : colors.primary}
           onChangeText={onRename}
           accessibilityLabel={t.nameAccessibility}
           style={styles.cardInput}

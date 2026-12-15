@@ -68,7 +68,8 @@ describe("D-696 — brouillon de la feuille", () => {
 describe("D-696 — calendrier de la copie", () => {
   it("structure et phases conservées, dates des repos décalées, même durée : fin = nouveau début + durée d'origine", () => {
     const copied = copiedCalendarSetting(program, versions, "2027-02-01");
-    expect(copied).toEqual({ ...setting, rests: [{ ...setting.rests[0]!, firstDate: "2027-02-13", lastDate: "2027-04-24" }] });
+    // D-703 (les phases font la durée) : la dernière phase couvre la durée d'origine (91 jours) — 9 périodes pleines.
+    expect(copied).toEqual({ ...setting, phases: [setting.phases[0]!, { id: "phase-2", periods: 9, adjustDays: 0 }], rests: [{ ...setting.rests[0]!, firstDate: "2027-02-13", lastDate: "2027-04-24" }] });
     const period = copiedPeriod(program, versions, "2027-02-01");
     expect(period.endDate).toBe("2027-05-02");
     expect(period.prescribedDays).toBe(91);

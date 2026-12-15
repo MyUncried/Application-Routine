@@ -339,7 +339,8 @@ export class ProgramService {
   /** Versions du calendrier après une saisie de dates (T1) : inchangées si l'ancrage et la durée ne changent pas. */
   private calendarFor(versions: readonly CalendarVersion[], startDate: LocalDate, endDate: LocalDate): CalendarVersion[] {
     if (versions.length === 0) {
-      const setting = initialCalendarSetting(0);
+      // D-703 : un programme créé sans réglage n'a pas de phases (phase unique masquée, D-691).
+      const setting: CalendarSetting = { ...initialCalendarSetting(0), phasesHidden: true };
       return [{ effectiveFrom: startDate, anchorDate: startDate, setting: settingForNewEnd(setting, startDate, endDate) }];
     }
     const current = versions[versions.length - 1]!;

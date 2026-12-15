@@ -143,15 +143,16 @@ describe("migration 050", () => {
     await db.runAsync(insert, ["2030-08-07T08:00+A1", "2030-08-07", "08:00", null, 1]);
     await db.runAsync(insert, ["2030-08-08T08:00", null, null, null, 0]);
     await migrateDatabase(db);
-    expect(await db.getFirstAsync("PRAGMA user_version")).toEqual({ user_version: 63 });
+    expect(await db.getFirstAsync("PRAGMA user_version")).toEqual({ user_version: 64 });
     expect(await db.getAllAsync("SELECT program_id, effective_from, anchor_date, setting_json FROM program_calendar_versions")).toEqual([
       {
         program_id: "p",
         effective_from: "2030-08-01",
         anchor_date: "2030-08-01",
         // 050 crée la version sans phase ; 054 lui ajoute la phase sans nom (P-6, 12/12/2026).
-        // Puis 063 (D-702) : `rest` et `restMode` deviennent la liste `rests`.
-        setting_json: '{"periodMode":"ROLLING","periodDays":7,"prescribedDays":31,"phases":[{"id":"phase-1","periods":4,"adjustDays":0}],"rests":[]}',
+        // Puis 063 (D-702) : `rest` et `restMode` deviennent la liste `rests`. Puis 064 (D-703) : la phase unique sans nom est masquée
+        // (programme sans phases) et couvre les 31 jours.
+        setting_json: '{"periodMode":"ROLLING","periodDays":7,"prescribedDays":31,"rests":[],"phases":[{"id":"phase-1","periods":5,"adjustDays":-4}],"phasesHidden":true}',
       },
     ]);
     expect(await db.getAllAsync("SELECT occurrence_key, manual_date_time FROM routine_occurrences ORDER BY occurrence_key")).toEqual([
@@ -176,7 +177,7 @@ describe("migration 050 sur une base fichier (branche de recette)", () => {
     try {
       await migrateDatabase(db, () => "2030-08-10T10:00:00.000Z", 49);
       await migrateDatabase(db, () => "2030-08-10T10:05:00.000Z");
-      expect(await db.getFirstAsync("PRAGMA user_version")).toEqual({ user_version: 63 });
+      expect(await db.getFirstAsync("PRAGMA user_version")).toEqual({ user_version: 64 });
       const copy = NodeSqliteDatabase.openFile(backupPathOf(path, 49, "2030-08-10T10:05:00.000Z"));
       expect(await copy.getFirstAsync("PRAGMA user_version")).toEqual({ user_version: 49 });
       copy.close();

@@ -4,7 +4,7 @@ import { useState, type ReactNode } from "react";
 import { Platform, Pressable, StyleSheet, Text, View } from "react-native";
 
 import { addDays, formatLocalDate, type LocalDate } from "@/domain/planning/Routine";
-import { newRestId, restFreeDay, restWithFirstDate, setRests, type MutationResult } from "@/domain/programs/phaseMutations";
+import { newRestId, restFreeDay, restWithFirstDate, setRests, type SettingResult } from "@/domain/programs/phaseMutations";
 import { computeProgramCalendar, defaultFirstRest, type ProgramCalendar } from "@/domain/programs/programCalendar";
 import { milestoneChoices, milestoneDate, PROGRAM_END, sameMilestone, type MilestoneChoice, type ProgramMilestone } from "@/domain/programs/programMilestones";
 import { isWeeklyPeriod, restRhythm, type CalendarSetting, type RestMode, type RestRhythm, type RestSetting } from "@/domain/programs/ProgramStructure";
@@ -107,7 +107,7 @@ function daysText(days: number, unit: Unit): string {
 }
 
 /** Raison d'un refus du domaine (libellés du lot 3, C16 ; D-702). */
-function reasonOf(result: MutationResult): string | null {
+function reasonOf(result: SettingResult): string | null {
   if (result.status === "OK") return null;
   if (result.reason === "OCCURRENCES_STARTED") return ts.reasonStarted;
   const issue = result.issues?.[0];
@@ -175,7 +175,7 @@ export function ProgramStructureCard({ open, onDismiss, setting, start, end, end
     setReason(null);
     setSelected((current) => (current === row ? null : row));
   };
-  const apply = (row: Row | "ADD", result: MutationResult) => {
+  const apply = (row: Row | "ADD", result: SettingResult) => {
     const text = reasonOf(result);
     if (result.status === "OK") {
       setReason(null);

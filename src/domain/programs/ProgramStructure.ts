@@ -109,6 +109,12 @@ export type CalendarSetting = {
    * qui couvre tout le programme. [Vide : « Sans phase » ; sinon au moins deux phases (M1, M4) — remplacé.]
    */
   readonly phases: readonly PhaseSetting[];
+  /**
+   * D-703 (Hermann, 15/12/2026) : « Programme libre, avec ou sans phases » — interrupteur « Phases », désactivé par défaut pour un nouveau programme. Vrai :
+   * sans phases, la phase unique reste dans les données (D-691) mais aucun cadre n'est affiché ; la durée se saisit (Pendant, Fin).
+   * Absent : phases affichées (programmes existants, inchangés).
+   */
+  readonly phasesHidden?: true;
 };
 
 /**
@@ -136,7 +142,16 @@ export function initialCalendarSetting(prescribedDays: number): CalendarSetting 
  * (calendaire, lundi–dimanche). Les données existantes gardent leur période.
  */
 export function newProgramSetting(prescribedDays: number): CalendarSetting {
-  return { ...initialCalendarSetting(prescribedDays), periodMode: "CALENDAR" };
+  // D-703 : interrupteur « Phases » désactivé par défaut.
+  return { ...initialCalendarSetting(prescribedDays), periodMode: "CALENDAR", phasesHidden: true };
+}
+
+/**
+ * D-703 (Hermann, 15/12/2026) : « Les phases font la durée » — la durée du programme est la somme des phases dès qu'elles sont affichées ; sans phases (phase
+ * unique masquée), la durée se saisit et la phase unique la suit.
+ */
+export function phasesDriveDuration(setting: Pick<CalendarSetting, "phases" | "phasesHidden">): boolean {
+  return setting.phases.length > 1 || setting.phasesHidden !== true;
 }
 
 /** D-701 : « Hebdomadaire » = période calendaire de 7 jours ; « Personnalisée » = période glissante de N jours (7 compris). */
@@ -271,6 +286,7 @@ export function parseCalendarSetting(value: string): CalendarSetting {
         ...(typeof phase.name === "string" ? { name: phase.name } : {}),
       };
     }),
+    ...(raw.phasesHidden === true ? { phasesHidden: true as const } : {}),
   };
   const issues = validateCalendarSetting(setting, false).filter((issue) => issue !== "REST_INSERTED_WITH_FIXED_END");
   if (issues.length > 0) throw new Error(`Réglage du calendrier illisible : ${issues.join(", ")}`);
