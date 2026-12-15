@@ -170,3 +170,9 @@ Communiqués dans le compte rendu de livraison.
 - Classe B. Tests : aucun test applicable (documentation).
 - À vérifier sur iPhone après développement : segmenté, roulette N jours, explication grise.
 - 2026-12-15 (complément) : D-701 précisée — vue liste par semaine calendaire, vue tableau par période (« P5 », « Progression par période ») ; annotation datée dans D-692. Aucun test applicable.
+
+## 2026-12-15 — D-702 Plusieurs repos par programme
+
+- Registre : D-702 créée ; annotation datée dans D-690. Contrat CE-PROG-02-C annoté.
+- Figma : « PROG 13h Créer un programme — Plusieurs repos » (14830:26981), placé après PROG 13d ; écrans suivants de la rangée décalés de 482.
+- Classe B. Aucun test applicable (documentation). À vérifier sur iPhone après développement : dépliage, grisage des dates en conflit, suppression par glissement.

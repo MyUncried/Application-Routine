@@ -3800,6 +3800,8 @@ Remplace en partie, pour ces séances : « aucune séance pendant un repos » (D
 
 ### D-690 — Structure du programme : sélecteur unique et date du premier repos
 
+[Remplacé en partie le 15/12/2026 par D-702 : plusieurs repos par programme, sans interrupteur.]
+
 Décision de Hermann du 12/12/2026 : « Il faut je pense le même principe de modale pour gérer la structure du programme. À noter qu'il faut pouvoir définir la première date de repos dans le cas d'une récurrence, comme pour la planification. » Proposition détaillée validée (« Validé »). Maquette : PROG 13d (14489:1425).
 
 - **Sélecteur de structure** : [Précisé le 15/12/2026 par D-701 : la période passe dans la carte des dates ; la carte de structure ne garde que les repos.] même principe que le sélecteur de période (D-673). La phrase de réglage reste affichée comme résumé ; la toucher ouvre une carte unique posée par-dessus l'écran, centrée verticalement, avec un voile grisé sur le reste de l'écran (comme le sélecteur de période). Lignes : Durée de la période (roues ; 7 jours imposés et grisés en calendaire), puis Type de période (Glissante | Calendaire), avec dessous une ligne d'explication en gris et en plus petit (« Comptées à partir du début du programme. » ; « Semaines du calendrier de l'appareil. ») ; Repos (interrupteur) ; si activé : Durée du repos (roues nombre ; jours | semaines), Récurrence (contrôle segmenté Début de période | Personnalisé | Fin de période, roulette dessous : « Toutes les [N] périodes » pour début ou fin de période, « Tous les [nombre] [jours | semaines] » pour Personnalisé ; valeur affichée « En fin de période », « En fin de période, toutes les 2 périodes », ou « Tous les » en texte normal juste avant la valeur « 10 jours »), Premier repos (calendrier, seulement en Personnalisé), Dernier repos (calendrier ; « Fin du programme » par défaut), Placement (Intégrés aux périodes | Insérés entre les périodes, avec dessous une explication en gris et en plus petit : « Comptés dans la durée ; la fin ne change pas. » ou « Ajoutés à la durée ; la fin recule de 6 jours. » ; Insérés grisé en calendaire si la durée n'est pas un multiple de 7 jours, D-632). La ligne touchée se déploie ; fermeture comme D-673 (aucune fermeture n'annule). Sur l'écran du programme, la phrase de réglage reste la synthèse, inchangée, sans la conséquence entre parenthèses, désormais expliquée sous « Placement » dans le sélecteur.
@@ -3971,3 +3973,23 @@ Demandes de Hermann du 14 et 15/12/2026 : « rapatrier la période et le type de
 - Figma : PROG 13c (14409:25937), PROG 13e (14687:26238), PROG 13g « Période personnalisée » (14827:26928), PROG 13d (14489:1425), PROG 13f (14821:26963).
 
 Classe B. Remplace, dans D-690, les lignes « Durée de la période » et « Type de période » de la carte de structure.
+
+### D-702 — Plusieurs repos par programme
+
+Demande de Hermann du 15/12/2026 : « autoriser de définir plusieurs repos pour un programme, maintenant qu'ils peuvent être bornés par phase » ; « pas d'interrupteur ; une ligne ajouter un repos ; une ligne par repos avec chacun sa synthèse, appuyer dessus fait apparaître ses lignes de paramétrage telles qu'elles existent actuellement ; contrôle des dates et périodes pour qu'il n'y ait pas de recoupement de repos périodiques ; un repos unique peut être positionné n'importe où (dans une période qui a déjà des repos) sauf sur un autre repos ».
+
+- **Carte des repos** (ouverte en touchant la phrase de réglage, D-690) : une ligne par repos, puis « Ajouter un repos » (texte et « + » bleus). L'interrupteur « Repos » disparaît : aucune ligne = programme sans repos.
+- **Ligne d'un repos** : synthèse sur deux lignes — durée et rythme (« 2 jours toutes les 2 semaines ») ; dessous, en gris, placement dans la période, bornes et placement (« Fin de semaine · Accumulation → Intensification »). Chevron à droite.
+- **Toucher la ligne** déplie, sous elle, les lignes de réglage existantes : Durée du repos, Fréquence, Premier repos, Dernier repos (échéances D-698), Placement avec son explication. Synthèse du repos déplié en bleu, chevron tourné vers le bas. Un seul repos déplié à la fois.
+- **Repos unique** : Fréquence « Une fois », première valeur de la roulette (comme « Aucune » pour la répétition d'une séance). Les lignes Premier et Dernier repos sont remplacées par une ligne « Date », librement choisie, y compris dans une période qui a déjà des repos. Synthèse « 1 semaine le lun. 16 nov. » / « Une fois · inséré entre les semaines ».
+- **Pas de recoupement** :
+  - deux repos périodiques ne peuvent pas avoir de plages (premier → dernier repos) qui se chevauchent ; les dates et échéances qui créeraient un chevauchement ne sont pas proposées ;
+  - un repos unique ne peut tomber sur aucun jour d'un autre repos ; les jours concernés sont grisés dans le calendrier.
+- **Placement par repos** : chaque repos a le sien (intégré ou inséré). Un repos inséré décale la suite du programme, repos périodiques suivants compris ; en hebdomadaire, sa durée reste un multiple de 7 jours (D-701).
+- **Suppression** : en faisant glisser la ligne vers la gauche, sans confirmation.
+- **Phrase de réglage** : un seul repos, phrase inchangée ; plusieurs, « Par semaines calendaires, avec 2 repos. » (détail dans la carte).
+- **Phase supprimée** : un repos borné par son échéance se recale sur l'échéance restante la plus proche.
+- **Données existantes** : le repos actuel devient le premier de la liste.
+- Figma : « PROG 13h Créer un programme — Plusieurs repos » (14830:26981).
+
+Classe B. Remplace, dans D-690, l'interrupteur « Repos » et le repos unique par programme.
