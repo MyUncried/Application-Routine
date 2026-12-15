@@ -82,6 +82,7 @@ import {
   type ModelMovement,
   type MovementValues,
 } from "@/domain/sessions/formatModels";
+import { distanceModeAllowedIn } from "@/domain/sessions/formatDistanceCompatibility";
 import { applyModelReedit, modelStateOfCircuit, sheetValuesOf, type ModelReeditState } from "@/domain/sessions/formatReedit";
 import { circuitRoleOf } from "@/domain/sessions/formats";
 import { seriesCountOf } from "@/domain/sessions/forTimeSeries";
@@ -1900,9 +1901,10 @@ export function FormatModelScreen({ stage: initialStage, model: chosenModel, onC
     const row = deathByRow ?? unitRow;
     const movement = row === null ? undefined : movements[row];
     if (row === null || movement === undefined) return null;
-    // D-692 (Hermann, 14/12/2026) : Distance aussi en AMRAP, mêmes règles que les Répétitions.
-    const distanceFormat = model === "FOR_TIME" || model === "AMRAP";
-    const distanceRow = deathByRow === null && distanceFormat && movement.values.mode === "DISTANCE";
+    // D-692 (Hermann, 14/12/2026) : Distance aussi en AMRAP, mêmes règles que les Répétitions. D-693 (15/12/2026, « À tous ») : tout
+    // format qui l'admet (sauf Tabata, 30/30, HIIT), Death by compris. [For time et AMRAP seuls — remplacé.]
+    const distanceFormat = distanceModeAllowedIn(model);
+    const distanceRow = distanceFormat && movement.values.mode === "DISTANCE";
     if (unitsBar === null && !distanceRow) return null;
     const bar = strings.executionParameters.sheet.keyboardBar;
     const profileSystem = (defaults as { readonly distanceUnitSystem?: DistanceUnitSystem } | null)?.distanceUnitSystem ?? "METRIC";
@@ -1931,7 +1933,7 @@ export function FormatModelScreen({ stage: initialStage, model: chosenModel, onC
           key: choice,
           label: choice,
           selected: distanceRow && unit === choice,
-          enabled: deathByRow === null && distanceFormat,
+          enabled: distanceFormat,
           onPick: () => withUnit(choice),
         })),
         { key: "REPETITIONS", label: bar.repetitions, selected: !distanceRow && movement.values.mode === "REPETITIONS", enabled: allowed.includes("REPETITIONS"), onPick: () => pickMode("REPETITIONS") },
@@ -1944,7 +1946,13 @@ export function FormatModelScreen({ stage: initialStage, model: chosenModel, onC
               label: strings.executionParameters.sheet.distance.systems[key],
               selected: system === key,
               onSelect: () => {
-                const first = model === "AMRAP" ? (movement.values.repetitions ?? null) : (movement.values.volumes?.find((value) => value !== null && value !== undefined) ?? null);
+                const values = movement.values;
+                const first =
+                  model === "FOR_TIME"
+                    ? (values.volumes?.find((value) => value !== null && value !== undefined) ?? null)
+                    : model === "DEATH_BY"
+                      ? (deathByRow !== null && movements.length === 1 ? (answers.startRepetitions ?? values.start ?? null) : (values.start ?? null))
+                      : (values.cells?.find((cell) => cell?.repetitions != null)?.repetitions ?? values.repetitions ?? null);
                 withUnit(first !== null ? readableUnit(first, key) : key === "METRIC" ? "m" : "yd");
               },
             })),
@@ -2922,9 +2930,11 @@ export function FormatModelScreen({ stage: initialStage, model: chosenModel, onC
           charge={charge}
           cell={
             <TableCell
-              kind={mode === "DURATION" ? "duration" : "integer"}
+              kind={mode === "DURATION" ? "duration" : mode === "DISTANCE" ? "decimal" : "integer"}
               value={value}
-              format={(entered) => (signed ? signedText(entered, mode) : valueText(entered, mode))}
+              format={(entered) => (signed ? signedText(entered, mode, item.values.distance?.unit) : valueText(entered, mode, item.values.distance?.unit))}
+              // D-693 (15/12/2026) : valeur de distance dans l'unité du mouvement (Renforcement, Death by).
+              {...(mode === "DISTANCE" ? { distanceUnit: item.values.distance?.unit ?? "m", entrySuffix: ` ${item.values.distance?.unit ?? "m"}` } : {})}
               width={TABLE_LAYOUT.columnWidth}
               missing={value === null}
               onChange={onValue}
@@ -3345,7 +3355,8 @@ export function FormatModelScreen({ stage: initialStage, model: chosenModel, onC
     // fixe de la boucle comme les Répétitions.
     const accepts = (mode: ExecutionMode | null) =>
       // D-692 (14/12/2026) : Distance admise aussi en AMRAP.
-      mode !== null && (mode === "DISTANCE" ? model === "FOR_TIME" || model === "AMRAP" : allowedUnitsOf(index).includes(mode));
+      // D-693 (15/12/2026) : tout format qui l'admet.
+      mode !== null && (mode === "DISTANCE" ? distanceModeAllowedIn(model) : allowedUnitsOf(index).includes(mode));
     // Recette du 05/11/2026 (n-charge-colonne, Hermann : « Pour le seul exercice restant en Répétitions, l'option Durée est désactivée,
     // avec un message court ») : la modale propose les deux unités ; une Durée refusée est annoncée par ce message court, le tableau
     // garde son unité. Tabata et 30/30 : Durée imposée, sans message.
@@ -3571,7 +3582,10 @@ export function FormatModelScreen({ stage: initialStage, model: chosenModel, onC
           : {})}
         // D-692 (Hermann, 14/12/2026 : « Il manque le mode distance pour le format AMRAP, qui suit les mêmes règles que répétition ») :
         // Mode Distance | Répétitions | Durée, unités du Profil ; sans « Autre résultat mesuré » (comme le For time).
-        {...(model === "AMRAP" ? { distance: { unitSystem: (defaults as { readonly distanceUnitSystem?: DistanceUnitSystem } | null)?.distanceUnitSystem ?? "METRIC" } } : {})}
+        // D-693 (Hermann, 15/12/2026, « À tous ») : tous les formats qui admettent la Distance (le For time la reçoit ci-dessus).
+        {...(model !== "FOR_TIME" && distanceModeAllowedIn(model)
+          ? { distance: { unitSystem: (defaults as { readonly distanceUnitSystem?: DistanceUnitSystem } | null)?.distanceUnitSystem ?? "METRIC", resultMeasure: false } }
+          : {})}
         {...(keyboardChained
           ? {
               keyboardChain: {

@@ -4110,3 +4110,11 @@ La ligne des paramètres d'exécution s'intitule « Autre résultat mesuré », 
 1. Le Mode d'un mouvement AMRAP propose Distance, Répétitions et Durée (comme le For time, D-679 (3)), unités du Profil ; sans « Autre résultat mesuré ».
 2. Un mouvement en Distance suit les règles d'un mouvement en Répétitions : il compte comme membre fixe de la boucle (la Durée est refusée au dernier membre fixe, qui ne se retire pas), un mouvement seul peut être en Distance, Objectif, « ± / tour » et Max (D-531 inchangé) s'appliquent. [AMRAP seul : Répétitions ; Max en Répétitions seulement ; Distance au For time seulement — remplacé.]
 3. Tableau : objectif et incrément par tour affichés et saisis dans l'unité du mouvement ; la barre du clavier propose m / km (ou yd / mi), comme au For time.
+
+## D-693 — Mode Distance dans tous les formats qui l'admettent (Hermann, 15/12/2026)
+
+**Décision de Hermann (textuelle) :** à la question « Je l'ajoute seulement à l'EMOM, ou aussi à Death by, Renforcement, Superset / Tri-set / Giant set, Progression et À l'échec ? » : « À tous ».
+
+1. Le Mode d'un mouvement d'EMOM, Death by, Renforcement, Superset / Tri-set / Giant set, Progression et À l'échec propose Distance (unités du Profil), comme le For time (D-679 (3)) et l'AMRAP (D-692) ; sans « Autre résultat mesuré ». Tabata, 30/30 et HIIT : inchangés (Durée imposée). Conforme au tableau de compatibilité du lot 1 Distance (`formatDistanceCompatibility.ts`). [Distance au For time et à l'AMRAP seulement — remplacé.]
+2. Valeurs du tableau (objectif, départ, incrément, cases des séries) en distance, dans l'unité du mouvement ; la barre du clavier propose m / km (ou yd / mi), Death by compris.
+3. La mesure du résultat en Durée de l'EMOM, admise par le même tableau, n'est pas ajoutée (non demandée).

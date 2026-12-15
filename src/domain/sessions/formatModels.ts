@@ -45,6 +45,7 @@ import {
 
 import type { CircuitNature } from "./circuit";
 import { withEmomIntervals } from "./emomIntervals";
+import { distanceModeAllowedIn } from "./formatDistanceCompatibility";
 import { withCircuitRole, type CircuitRole, type ElementFormat, type ElementFormatKey, type FormatSettings, type PreconfigurationKey } from "./formats";
 import { valuesForRounds } from "./forTimeSeries";
 import { currentLayout, withLayout } from "./layoutOperations";
@@ -961,7 +962,29 @@ export function buildModelElements(
   movements: readonly ModelMovement[],
   newId: () => string,
 ): readonly BuiltElement[] {
-  return withBlockRecovery(withMovementRecoveries(buildFormatElements(key, answers, movements, newId), movements), answers);
+  return withBlockRecovery(withMovementRecoveries(withMovementDistances(key, buildFormatElements(key, answers, movements, newId), movements), movements), answers);
+}
+
+/**
+ * D-693 (Hermann, 15/12/2026 (« À tous » : Distance dans le Mode de tous les formats qui l'admettent)) : EMOM, Death by, Renforcement, Superset, Progression et À l'échec — prescription de distance présente si et
+ * seulement si le Mode est Distance, comme au For time et à l'AMRAP (qui la posent eux-mêmes). Tabata, 30/30, HIIT : inchangés.
+ */
+function withMovementDistances(key: FormatModelKey, built: readonly BuiltElement[], movements: readonly ModelMovement[]): readonly BuiltElement[] {
+  if (key === "FOR_TIME" || key === "AMRAP" || !distanceModeAllowedIn(key)) return built;
+  const valuesById = new Map(movements.map((movement) => [movement.exercise.id, movement.values] as const));
+  const prescribed = (exercise: SessionDraftExercise): SessionDraftExercise => {
+    const { distance: _distance, ...base } = exercise.executionParameters;
+    if (base.mode !== "DISTANCE") return _distance === undefined ? exercise : { ...exercise, executionParameters: base };
+    const distance = valuesById.get(exercise.id)?.distance ?? _distance ?? { unit: "m", measurement: "GPS" };
+    return { ...exercise, executionParameters: { ...base, distance } };
+  };
+  return built.map((element): BuiltElement =>
+    element.kind === "EXERCISE"
+      ? { kind: "EXERCISE", exercise: prescribed(element.exercise) }
+      : element.kind === "CIRCUIT"
+        ? { kind: "CIRCUIT", circuit: { ...element.circuit, exercises: element.circuit.exercises.map(prescribed) } }
+        : element,
+  );
 }
 
 /**
