@@ -62,7 +62,7 @@ Ne sont des formats que les structures qui apportent quelque chose par rapport a
 | Reprise | Revenir progressivement après un arrêt |
 | Défi quotidien | Une séance par jour, sans interruption |
 
-La page « Créer un programme » reprend la forme de « Créer un exercice » : une carte Programme libre, puis les six cartes de formats. Les modèles ont leur propre entrée, avec le contenu packagé. [Précisé le 15/12/2026 par D-704 : première version sans questionnaire complet — Programme libre, Blocs, Cycles avec décharge, Objectif date, Partir d'un programme ; Marche-course, Reprise et Défi quotidien arrivent avec les modèles.]
+La page « Créer un programme » reprend la forme de « Créer un exercice » : une carte Programme libre, puis les six cartes de formats. Les modèles ont leur propre entrée, avec le contenu packagé. [Remplacé le 15/12/2026 par D-704 : page plein écran propre aux programmes (pas la forme de « Créer un exercice ») ; cartes illustrées par la frise des phases — Programme libre, Blocs, Cycles avec décharge, Objectif date ; puis « Utiliser un modèle » et « Partir d'un de mes programmes » ; Marche-course, Reprise et Défi quotidien arrivent avec les modèles.]
 
 ## 4. Questionnaires et préremplissage
 

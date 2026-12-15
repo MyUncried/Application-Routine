@@ -4010,16 +4010,19 @@ Classe B. Remplace, dans D-670, la question posée à chaque changement de duré
 
 ### D-704 — Page « Créer un programme » : première version, structure seule
 
-Demandes de Hermann du 15/12/2026 : « il faut déjà un écran d'accueil » (points d'entrée par intention, configuration initialisée avant l'éditeur) ; « un choix de format ne bloque en rien l'utilisateur pour changer et ajuster le programme ».
+Demandes de Hermann du 15/12/2026 : « il faut déjà un écran d'accueil » (points d'entrée par intention, configuration initialisée avant l'éditeur) ; « un choix de format ne bloque en rien l'utilisateur pour changer et ajuster le programme » ; « ne reprenons pas la logique de présentation utilisée pour les séances, c'est beaucoup trop proche » ; « il manque une option qui est d'utiliser un modèle » ; « être plus précis dans l'illustration de chaque format, que ce soit plus illustratif qu'imagé ».
 
-- **Fenêtre de choix**, même forme que « Créer un exercice » (fenêtre sur voile, cartes à deux colonnes avec motif et phrase d'usage). Elle s'ouvre par « Créer un programme », avant l'écran du programme. Phrases : Programme libre « Construire son propre programme » ; Blocs « Enchaîner volume, intensité et pic de forme » ; Cycles avec décharge « Progresser sans s'épuiser » ; Objectif date « Être prêt le jour J » ; Partir d'un programme (carte pleine largeur) « Reprendre un de ses programmes ». Figma : « PROG 12 Créer un programme — Choix du format » (14841:27036).
-- **Entrées**, dans l'ordre :
-  - *Programme libre* : fin libre, une phase de 4 semaines ;
-  - *Blocs* : fin libre, 3 phases de 3 semaines (Accumulation, Intensification, Réalisation) ;
-  - *Cycles avec décharge* : une question, le nombre de cycles (3) ; phases Charge 1 (3 semaines), Décharge 1 (1 semaine), Charge 2, Décharge 2… ; fin libre ;
-  - *Objectif date* : une question, la date de l'échéance, qui devient la date de fin fixe ; phases Base, Développement, Affûtage (50 / 35 / 15 %, affûtage de 1 à 2 semaines) calculées à rebours ;
-  - *Partir d'un programme* : liste des programmes de l'utilisateur, puis fenêtre « Dupliquer le programme » (D-696) ; accueillera plus tard les modèles Kodjo.
-- **Après le choix**, l'écran du programme s'ouvre avec un programme ordinaire, entièrement modifiable (D-703) ; aucun lien n'est gardé avec le format.
+- **Page plein écran** « Créer un programme » (croix à gauche), ouverte par « Créer un programme », avant l'écran du programme. Présentation propre aux programmes, distincte de « Créer un exercice ».
+- **Cartes de format**, pleine largeur : nom, phrase d'usage, puis un schéma de la structure créée — frise des phases aux couleurs du thème par défaut, largeurs proportionnelles aux durées, nom des phases dans les cadres :
+  - *Programme libre* — « Une seule phase, à structurer ensuite » ; une phase de 4 semaines ; fin libre ;
+  - *Blocs* — « Enchaîner volume, intensité et pic de forme » ; Accumulation, Intensification, Réalisation, 3 semaines chacune ; fin libre ;
+  - *Cycles avec décharge* — « 3 semaines de charge, 1 semaine allégée, répétées » ; une question, le nombre de cycles (3) ; phases Charge 1 (3 semaines), Décharge 1 (1 semaine), Charge 2… ; fin libre ;
+  - *Objectif date* — « Être prêt le jour J, phases calculées à rebours » ; drapeau « Jour J » en bout de frise ; une question, la date de l'échéance, qui devient la date de fin fixe ; Base, Développement, Affûtage (50 / 35 / 15 %, affûtage de 1 à 2 semaines).
+- **« Ou partir de »**, deux lignes avec pictogramme et chevron :
+  - *Utiliser un modèle* — « Séances et volumes fournis par Kodjo » ; ouvre la liste des modèles Kodjo (vide tant que le contenu packagé n'est pas produit) ;
+  - *Partir d'un de mes programmes* — « Dupliquer un programme existant » ; liste des programmes de l'utilisateur, puis fenêtre « Dupliquer le programme » (D-696).
+- **Après le choix**, l'écran du programme s'ouvre avec un programme ordinaire, entièrement modifiable (D-703) ; aucun lien n'est gardé avec le format ou le modèle.
 - **Plus tard** : questionnaires complets (routines, paliers, choix guidé des séances) ; Marche-course, Reprise et Défi quotidien arrivent avec les modèles Kodjo.
+- Figma : « PROG 12 Créer un programme — Choix du format » (14841:27036).
 
 Classe B. Première étape de l'orientation du 13/12/2026 sur les formats de programme.
