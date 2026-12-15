@@ -176,17 +176,19 @@ describe("cible en Distance : saisie au pavé décimal, unité de départ, bouto
   });
 
   // Recette du 11/12/2026 (autres remarques, b, D-684) : unité, « À l'échec », chevrons, Fermer. [« À l'échec » puis unité (D-666 (2)) — remplacé.]
-  it("bouton d'unité puis « À l'échec » à gauche des chevrons ⌃ ⌄ — séries variables en Distance", () => {
+  // Hermann, 12/12/2026 : « Il faut que l'emplacement des flèches soit toujours aligné à gauche, puis les autres boutons dans l'ordre
+  // actuels » — chevrons, unité, « À l'échec », Fermer. [Chevrons au 3e emplacement — remplacé.]
+  it("chevrons ⌃ ⌄ à gauche, puis bouton d'unité, « À l'échec » et Fermer — séries variables en Distance", () => {
     renderSheet(params({ mode: "DISTANCE", distance: { unit: "m", measurement: "GPS" }, series: { kind: "VARIABLE", rows: [{ target: numberTarget(400 * M), pauseSeconds: 30, loadKg: 0 }, { target: numberTarget(800 * M), pauseSeconds: 0, loadKg: 0 }], workPhases: [] } }));
     showExecutionSheetKeyboard();
     openExecutionSheetField("execution-sheet-table-row-1-target");
     const bar = get("execution-sheet-keyboard-bar");
     const ordered = bar.findAll((node) => typeof node.props.testID === "string" && /^(execution-sheet-keyboard-(failure|previous|next|close)|keyboard-unit)$/u.test(node.props.testID) && typeof node.type === "string");
     expect([...new Set(ordered.map((node) => node.props.testID))]).toEqual([
-      "keyboard-unit",
-      "execution-sheet-keyboard-failure",
       "execution-sheet-keyboard-previous",
       "execution-sheet-keyboard-next",
+      "keyboard-unit",
+      "execution-sheet-keyboard-failure",
       "execution-sheet-keyboard-close",
     ]);
   });
@@ -212,7 +214,7 @@ describe("cible en Distance : saisie au pavé décimal, unité de départ, bouto
     expect(get("keyboard-unit-choice-REPETITIONS").props.accessibilityState).toMatchObject({ selected: true });
     // Durée : Mode Durée, barre rétablie.
     fireEvent.press(get("keyboard-unit-choice-DURATION"));
-    expect(shown()[0]).toBe("keyboard-unit");
+    expect(shown().slice(0, 3)).toEqual(["execution-sheet-keyboard-previous", "execution-sheet-keyboard-next", "keyboard-unit"]);
     expect(shown()).toContain("execution-sheet-keyboard-close");
     expect(get("execution-sheet-mode-control-DURATION").props.accessibilityState).toMatchObject({ selected: true });
     // Grande unité de distance : Mode Distance dans cette unité.

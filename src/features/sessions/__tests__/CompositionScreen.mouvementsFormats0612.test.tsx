@@ -104,6 +104,9 @@ type Json = { readonly type: string; readonly props: Record<string, unknown>; re
 /** Textes affichés, dans l'ordre de l'arbre, chacun avec l'identifiant de test le plus proche. */
 function textsOf(node: unknown, out: { id: string; text: string }[] = [], id = ""): { id: string; text: string }[] {
   const json = node as Json;
+  // Essai A′ du 11/12/2026 : barre du clavier rattachée aux cases des Formats (`InputAccessoryView`), rendue dans la case sous Jest
+  // (sur iPhone, au-dessus du clavier) — ses libellés ne sont pas des textes de la carte.
+  if (typeof (json as { type?: unknown }).type === "string" && ((json as { type: string }).type).includes("InputAccessory")) return out;
   const own = typeof json.props.testID === "string" ? (json.props.testID as string) : id;
   for (const child of json.children ?? []) {
     if (typeof child === "string") out.push({ id: own, text: child });

@@ -210,7 +210,8 @@ describe("Formats — liste des unités de la barre du clavier (recette du 11/12
     mockBack.mockReset();
   });
 
-  it("Renforcement : ligne sans unité, liste ouverte d'emblée ; m / km grisés (Distance non admise) ; Répétitions choisie, barre rétablie ; Durée par la liste rouverte", async () => {
+  // D-693 (Hermann, 15/12/2026, « À tous ») : Distance admise en Renforcement — m / km actifs. [m / km grisés (Distance non admise) — remplacé.]
+  it("Renforcement : ligne sans unité, liste ouverte d'emblée ; m / km actifs (D-693) ; Répétitions choisie, barre rétablie ; Durée par la liste rouverte", async () => {
     const keyboard = keyboardHarness();
     try {
       await open("STRENGTH");
@@ -219,8 +220,8 @@ describe("Formats — liste des unités de la barre du clavier (recette du 11/12
       keyboard.show();
       expect(listOpen()).toBe(true);
       expect(choices()).toEqual(["m", "km", "REPETITIONS", "DURATION"]);
-      expect(screen.getByTestId("keyboard-unit-choice-m").props.accessibilityState).toMatchObject({ disabled: true });
-      expect(screen.getByTestId("keyboard-unit-choice-km").props.accessibilityState).toMatchObject({ disabled: true });
+      expect(screen.getByTestId("keyboard-unit-choice-m").props.accessibilityState).toMatchObject({ disabled: false });
+      expect(screen.getByTestId("keyboard-unit-choice-km").props.accessibilityState).toMatchObject({ disabled: false });
       act(() => {
         fireEvent.press(screen.getByTestId("keyboard-unit-choice-REPETITIONS"));
       });
