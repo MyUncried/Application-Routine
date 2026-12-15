@@ -537,3 +537,22 @@ Il est vérifié par `git apply --cached --check` sur `9fe48f95b`. **Préparé, 
 - Intégration Planifier mise à jour : ligne unique, tiroir, bascule date / échéance, Pendant non modifiable, hors programme.
 - Programmes et planification : 557 réussis, 1 ignoré.
 - `tsc` et `eslint` : propres.
+
+## Complément — Pendant avant Fin, Pendant actif, un seul cadre (15/12/2026)
+
+**Demande** (Hermann) : « Remet la ligne pendant avant la ligne fin. Si une échéance est sélectionnée pour la fin, le Pendant est grisé. Il doit rester actif. Si on change pendant, Fin est recalculé avec la date exacte. Un seul cadre de Programme à Fin ».
+
+**Réalisé** (`PlanningScreen.tsx`) :
+- L'ordre est maintenant Répétition, Jours, Pendant, Fin.
+- Pendant est toujours modifiable. Quand la fin est une échéance, changer le nombre ou l'unité fait passer la Fin « À une date », à la date exacte.
+- Programme, Début, Répétition, Jours, Pendant et Fin sont dans un seul cadre.
+- La ligne calculée grisée a été retirée.
+
+**Synchronisation** : classe B.
+- La spec D-698 est annotée.
+- Le patch du registre est complété et vérifié sur `9fe48f95b` : préparé, non appliqué.
+
+**Tests** :
+- Intégration Planifier : ordre des lignes, cadre unique, Pendant actif qui recalcule la Fin, retour à l'échéance.
+- Programmes et planification : 557 réussis, 1 ignoré.
+- `tsc` et `eslint` : propres.

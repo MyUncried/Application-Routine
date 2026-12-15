@@ -955,14 +955,16 @@ export function PlanningScreen({ params }: { readonly params: Params }) {
   const changeEndCount = (count: number) =>
     setForm((current) => {
       if (current === null) return current;
-      const next = withEndCount(current, count);
+      // Recette du 15/12/2026 (Hermann : « Si une échéance est sélectionnée pour la fin, le Pendant […] doit rester actif. Si on change
+      // pendant, Fin est recalculé avec la date exacte ») : la fin passe « À une date ».
+      const next = withEndCount({ ...current, endMilestone: null }, count);
       return boundWindow !== null && next.endDate > boundWindow.end ? withEndDate(next, boundWindow.end) : next;
     });
   /** Recette du 14/12/2026, 15 h 45 (Hermann … : unité du « pendant » tournée ; bornée par le programme comme le nombre. */
   const changeEndUnit = (unit: EndUnit) =>
     setForm((current) => {
       if (current === null) return current;
-      const next = withEndUnit(current, unit);
+      const next = withEndUnit({ ...current, endMilestone: null }, unit);
       return boundWindow !== null && next.endDate > boundWindow.end ? withEndDate(next, boundWindow.end) : next;
     });
   const showEndAndDays = editing === null && form.repetitionOn;
@@ -1082,17 +1084,6 @@ export function PlanningScreen({ params }: { readonly params: Params }) {
     </Pressable>
   );
   const separator = <View style={styles.separator} />;
-  /** D-698 : Pendant et Jusqu'au d'une fin à une échéance — calculés, grisés, non modifiables. */
-  const computedRow = (label: string, text: string, testID: string) => (
-    <View style={styles.row} accessible accessibilityLabel={`${label}, ${text}`} accessibilityState={{ disabled: true }} testID={testID}>
-      <Text style={styles.rowLabel}>{label}</Text>
-      <View style={styles.rowValue}>
-        <Text style={[styles.rowValueText, styles.rowValueComputed]} numberOfLines={1}>
-          {text}
-        </Text>
-      </View>
-    </View>
-  );
   const calendar = (value: LocalDate, minimum: LocalDate, maximum: LocalDate | undefined, onPick: (date: LocalDate) => void, testID: string) => (
     <View style={styles.calendar}>
       <DateCalendar
@@ -1420,7 +1411,6 @@ export function PlanningScreen({ params }: { readonly params: Params }) {
                   />
                 </View>
               </PeriodDrawer>
-            </View>
 
             {/* Section 2 (D-697) : Répétition, Jours, Fin. Absente pour une occurrence seule : la récurrence ne se change pas depuis
                 l'Agenda (D-536, point 4). [Carte 2 (D-520, RM-257) : phrase « toutes les 2 semaines jusqu'au … » en pastilles —
@@ -1429,7 +1419,10 @@ export function PlanningScreen({ params }: { readonly params: Params }) {
                 Fin, Jours — remplacé] ; constat b : Jours et Fin apparaissent et disparaissent en fondu avec « Aucune » ; constat c :
                 « lorsqu'on passe de Jours à Semaine, la ligne jour doit apparaître et disparaître en tiroir ». */}
             {editing !== null ? null : (
-              <View style={styles.section} testID="planning-repetition">
+              // Recette du 15/12/2026 (Hermann : « Un seul cadre de Programme à Fin ») : Répétition, Jours, Pendant et Fin dans le cadre
+              // de Programme et Début. [Deux cadres (D-697) — remplacé.]
+              <View testID="planning-repetition">
+                {separator}
                 {row("REPETITION", t.repetition, repetitionLabel(form), "planning-repetition-row")}
                 {/* Recette du 14/12/2026 (constats a et b, 14 h) : segmenté natif « Aucune | Programmée » en tête du tiroir ; la
                     roulette (préfixe accordé, nombre, unité) suit seulement « Programmée », la hauteur du tiroir s'ajuste au même
@@ -1500,9 +1493,35 @@ export function PlanningScreen({ params }: { readonly params: Params }) {
                         « Pendant | Jusqu'au », le calendrier ou la roulette en fondu enchaîné — remplacé.] */}
                     {/* Recette du 15/12/2026 (Hermann : « Même chose pour les lignes Fin et Jusqu'à », après la ligne Début fusionnée) :
                         routine rattachée — une seule ligne « Fin » (date ou nom de l'échéance) ; elle déplie le segmenté « À une date | À
-                        une échéance » en haut, puis le calendrier ou la roulette des fins ; « Pendant » dessous (grisé, calculé, à une
-                        échéance). Hors programme : Pendant et Jusqu'au inchangés. [D-698 : ligne « Fin » portant le segmenté, puis
-                        « Échéance », Pendant et Jusqu'au — remplacé.] */}
+                        une échéance » en haut, puis le calendrier ou la roulette des fins. Hors programme : Pendant et Jusqu'au inchangés.
+                        [D-698 : ligne « Fin » portant le segmenté, puis « Échéance », Pendant et Jusqu'au — remplacé.]
+                        Recette du 15/12/2026, suite (Hermann : « Remet la ligne pendant avant la ligne fin. Si une échéance est sélectionnée
+                        pour la fin, le Pendant est grisé. Il doit rester actif. Si on change pendant, Fin est recalculé avec la date
+                        exacte ») : Pendant, puis Fin ; Pendant toujours modifiable — le tourner fait passer la fin « À une date », à la date
+                        exacte. [Fin avant Pendant ; Pendant grisé et calculé à une échéance — remplacé.] */}
+                    {row("FOR", t.duringOption, duringValueLabel(form), "planning-for-row", true)}
+                    <PeriodDrawer open={openRow === "FOR"} height={WHEEL_HEIGHT} separator={separator} testID="planning-for-drawer">
+                      <View style={styles.wheel}>
+                        <PlanningWheel
+                          height={WHEEL_HEIGHT}
+                          columns={endCountColumns}
+                          android={
+                            <NumberWheelPicker
+                              value={form.endCount}
+                              accessibilityLabel={t.during}
+                              onCancel={() => setOpenRow(null)}
+                              onValidate={(count) => {
+                                setOpenRow(null);
+                                changeEndCount(count);
+                              }}
+                              cancelAccessibilityLabel={tReminder.cancel}
+                              validateAccessibilityLabel={tReminder.validate}
+                            />
+                          }
+                        />
+                      </View>
+                    </PeriodDrawer>
+                    {separator}
                     {milestonesShown ? (
                       <>
                         {row("UNTIL", t.end, endValue, "planning-until-row", true)}
@@ -1532,34 +1551,9 @@ export function PlanningScreen({ params }: { readonly params: Params }) {
                             calendar(form.endDate, form.startDate, boundWindow?.end, (value) => setForm((current) => (current === null ? current : withEndDate(current, value))), "planning-end-calendar")
                           )}
                         </PeriodDrawer>
-                        {separator}
                       </>
-                    ) : null}
-                    {endFollows ? computedRow(t.duringOption, duringValueLabel(form), "planning-for-row") : row("FOR", t.duringOption, duringValueLabel(form), "planning-for-row", true)}
-                    <PeriodDrawer open={openRow === "FOR"} height={WHEEL_HEIGHT} separator={separator} testID="planning-for-drawer">
-                      <View style={styles.wheel}>
-                        <PlanningWheel
-                          height={WHEEL_HEIGHT}
-                          columns={endCountColumns}
-                          android={
-                            <NumberWheelPicker
-                              value={form.endCount}
-                              accessibilityLabel={t.during}
-                              onCancel={() => setOpenRow(null)}
-                              onValidate={(count) => {
-                                setOpenRow(null);
-                                changeEndCount(count);
-                              }}
-                              cancelAccessibilityLabel={tReminder.cancel}
-                              validateAccessibilityLabel={tReminder.validate}
-                            />
-                          }
-                        />
-                      </View>
-                    </PeriodDrawer>
-                    {milestonesShown ? null : (
+                    ) : (
                       <>
-                        {separator}
                         {row("UNTIL", t.untilOption, formatShortDate(form.endDate), "planning-until-row", true)}
                         <PeriodDrawer open={openRow === "UNTIL"} height={CALENDAR_ZONE_HEIGHT} separator={separator} testID="planning-until-drawer">
                           {calendar(form.endDate, form.startDate, boundWindow?.end, (value) => setForm((current) => (current === null ? current : withEndDate(current, value))), "planning-end-calendar")}
@@ -1570,6 +1564,7 @@ export function PlanningScreen({ params }: { readonly params: Params }) {
                 ) : null}
               </View>
             )}
+            </View>
 
             {/* Carte 3 (D-519, RM-253 à RM-256) : Séance par créneau. Recette du 14/12/2026 (Hermann, constat j : « Écran Planifier un
                 parcours : mettre « Séances par créneau » et non pas « Séance par créneau » ») : pluriel pour un parcours (plusieurs
@@ -1931,8 +1926,6 @@ const styles = StyleSheet.create({
   // D-697 : « la valeur sur fond bleu clair » quand sa ligne est dépliée.
   rowValueSelected: { backgroundColor: colors.contextBand },
   rowValueText: { fontFamily: "Inter_600SemiBold", fontWeight: "600", fontSize: 15, color: colors.primary, textAlign: "right" },
-  // D-698 (Figma 14820:26788) : valeurs calculées d'une fin à une échéance, grisées.
-  rowValueComputed: { color: colors.textSecondary },
   // KO « Format » (14/12/2026) : lignes du tiroir Programme — nom à gauche, coche à droite pour le programme affiché.
   programOption: { height: 44, flexDirection: "row", alignItems: "center", justifyContent: "space-between", paddingHorizontal: spacing[16], gap: spacing[8] },
   programOptionSeparator: { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.border, marginHorizontal: spacing[12], paddingHorizontal: spacing[4] },

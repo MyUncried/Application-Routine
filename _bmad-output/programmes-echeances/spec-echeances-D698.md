@@ -143,7 +143,16 @@ Demande de Hermann : « Fusionne les lignes début et Date : première valeur : 
 Demande de Hermann : « Même chose pour les lignes Fin et Jusqu'à ».
 
 - Routine rattachée : une seule ligne « Fin » (date ou nom de l'échéance), à la place de la ligne Fin du segmenté, de la ligne « Échéance » et de « Jusqu'au » ; la toucher déplie le segmenté natif en haut, puis le calendrier ou la roulette des fins ; changer le segmenté garde le tiroir ouvert.
-- « Pendant » reste dessous : modifiable à une date, grisé et calculé à une échéance.
+- « Pendant » reste dessous : modifiable à une date, grisé et calculé à une échéance. [Remplacé le même jour — voir « Pendant avant Fin ».]
 - Hors programme : inchangé (Pendant, puis Jusqu'au) — D-698 : « Hors programme : nothing changes ».
-- **Interprétation** : libellé « Fin » (la valeur peut être une échéance : « Jusqu'au Fin du programme » serait incorrect) et position de l'ancienne ligne Fin, avant Pendant (comme la ligne Début fusionnée garde la place de « Début »). À confirmer.
+- **Interprétation** : libellé « Fin » (la valeur peut être une échéance : « Jusqu'au Fin du programme » serait incorrect) et position de l'ancienne ligne Fin, avant Pendant (comme la ligne Début fusionnée garde la place de « Début »). À confirmer. [Position remplacée le même jour : Pendant avant Fin.]
+- Classe **B** : cette spec ; précision ajoutée au patch du registre (préparé, non appliqué).
+
+## Pendant avant Fin, un seul cadre (15/12/2026)
+
+Demande de Hermann : « Remet la ligne pendant avant la ligne fin. Si une échéance est sélectionnée pour la fin, le Pendant est grisé. Il doit rester actif. Si on change pendant, Fin est recalculé avec la date exacte. Un seul cadre de Programme à Fin ».
+
+- Ordre : Répétition, Jours, Pendant, Fin.
+- Pendant toujours modifiable ; avec une fin à une échéance, le tourner (nombre ou unité) fait passer la fin « À une date », à la date exacte calculée ; l'échéance se rechoisit dans le tiroir de Fin. [Pendant grisé et calculé à une échéance (D-698, Figma 14820:26788) — remplacé.]
+- Un seul cadre de Programme à Fin (Programme, Début, Répétition, Jours, Pendant, Fin). [Deux cadres (D-697) — remplacé.] Occurrence seule : cadre de Programme et Début, sans répétition (inchangé).
 - Classe **B** : cette spec ; précision ajoutée au patch du registre (préparé, non appliqué).
