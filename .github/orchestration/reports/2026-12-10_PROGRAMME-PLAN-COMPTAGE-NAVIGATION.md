@@ -183,3 +183,4 @@ Communiqués dans le compte rendu de livraison.
 - Constat de recette (iPhone, 15/12/2026) : 5 phases impossibles sur 5 semaines, « + » grisé avec une dernière phase de 2 semaines, durée de phase non modifiable (fin non fixe), « 2 semaines » affichées « 20 jours » avec un début un mardi. Cause dans le code non diagnostiquée : à faire vérifier par la session de développement.
 - Registre : D-703 et D-704 créées ; annotations datées dans D-670 et D-691. Contrat CE-PROG-02-C et analyse des formats annotés.
 - Classe B. Aucun test applicable (documentation). Figma de la page « Créer un programme » et de « Découper en » : non dessinés.
+- 2026-12-15 (complément) : Figma « PROG 12 Créer un programme — Choix du format » (14841:27036), placé après PROG 8 ; D-704 précisée (fenêtre, phrases). D-703 : « Découper en » en attente, répartition des durées à régler. Aucun test applicable.

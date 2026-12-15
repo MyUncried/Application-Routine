@@ -4002,7 +4002,7 @@ Demandes de Hermann du 15/12/2026 (recette iPhone : impossible de créer 5 phase
 - **L'interrupteur « Date de fin fixe » décide de ce qui bouge**, sans question :
   - *Fin libre* (défaut) : « + » ajoute une phase à la fin, de même durée que la précédente, et le programme s'allonge ; changer la durée d'une phase décale les suivantes et la fin ; « Terminer la phase » avance la fin.
   - *Fin fixe* : « + » prend la moitié (arrondie vers le bas, au moins une période) de la dernière phase qui dure au moins 2 périodes ; les phases qui la séparent de la fin se décalent ; refus avec message si toutes les phases durent une période (« Toutes les phases durent une semaine : allonge le programme ou débloque la date de fin. »). Changer la durée d'une phase est compensé par la phase suivante (la précédente pour la dernière), sinon par la plus proche qui peut céder ; refus seulement si aucune ne le peut. « Terminer la phase » allonge la phase suivante.
-- **« Découper en »** : ligne de la carte de phase, roulette de 2 au nombre de périodes de la phase. Coupe la phase en N phases de durée égale (le reste va aux premières), sans changer la durée du programme, en fin libre comme en fin fixe. Les nouvelles phases sont sans nom ; le cadre affiche « Phase 2 », « Phase 3 »… et elles prennent les couleurs suivantes du thème (D-694). Absente si la phase dure une seule période.
+- **« Découper en »** *(en attente : la répartition des durées entre phases reste à régler avant de dessiner cette ligne)* : ligne de la carte de phase, roulette de 2 au nombre de périodes de la phase. Coupe la phase en N phases de durée égale (le reste va aux premières), sans changer la durée du programme, en fin libre comme en fin fixe. Les nouvelles phases sont sans nom ; le cadre affiche « Phase 2 », « Phase 3 »… et elles prennent les couleurs suivantes du thème (D-694). Absente si la phase dure une seule période.
 - **Semaine partielle** (période hebdomadaire, D-701) : au début ou à la fin du programme, elle compte comme une semaine et peut faire une phase à elle seule. Une phase de 2 semaines commençant un mardi va du mardi au dimanche suivant. La fin d'un programme hebdomadaire tombe un dimanche. La frise affiche la durée dans la même unité que la carte de phase.
 - **Échéance ferme** (D-669 A01) : inchangée.
 
@@ -4012,7 +4012,7 @@ Classe B. Remplace, dans D-670, la question posée à chaque changement de duré
 
 Demandes de Hermann du 15/12/2026 : « il faut déjà un écran d'accueil » (points d'entrée par intention, configuration initialisée avant l'éditeur) ; « un choix de format ne bloque en rien l'utilisateur pour changer et ajuster le programme ».
 
-- **Page plein écran**, forme de « Créer un exercice » (cartes avec pictogramme et phrase d'usage), pas de modale. Elle s'ouvre avant l'écran du programme.
+- **Fenêtre de choix**, même forme que « Créer un exercice » (fenêtre sur voile, cartes à deux colonnes avec motif et phrase d'usage). Elle s'ouvre par « Créer un programme », avant l'écran du programme. Phrases : Programme libre « Construire son propre programme » ; Blocs « Enchaîner volume, intensité et pic de forme » ; Cycles avec décharge « Progresser sans s'épuiser » ; Objectif date « Être prêt le jour J » ; Partir d'un programme (carte pleine largeur) « Reprendre un de ses programmes ». Figma : « PROG 12 Créer un programme — Choix du format » (14841:27036).
 - **Entrées**, dans l'ordre :
   - *Programme libre* : fin libre, une phase de 4 semaines ;
   - *Blocs* : fin libre, 3 phases de 3 semaines (Accumulation, Intensification, Réalisation) ;
