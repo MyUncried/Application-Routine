@@ -169,3 +169,4 @@ Communiqués dans le compte rendu de livraison.
 - Figma : ligne « Période » dans PROG 13c et 13e (avant « Thème de couleurs », ajouté en état replié dans 13c) ; PROG 13g « Période personnalisée » (14827:26928) créé ; cartes de structure PROG 13d et 13f réduites aux repos, vocabulaire « semaine ».
 - Classe B. Tests : aucun test applicable (documentation).
 - À vérifier sur iPhone après développement : segmenté, roulette N jours, explication grise.
+- 2026-12-15 (complément) : D-701 précisée — vue liste par semaine calendaire, vue tableau par période (« P5 », « Progression par période ») ; annotation datée dans D-692. Aucun test applicable.
