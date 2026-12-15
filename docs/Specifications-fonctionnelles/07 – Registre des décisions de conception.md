@@ -4028,7 +4028,7 @@ Demandes de Hermann du 15/12/2026 : écran d'accueil par intention, configuratio
   - *Blocs* — « Enchaîner volume, intensité et pic de forme » ;
   - *Cycles avec décharge* — « 3 semaines de charge, 1 semaine allégée, répétées » ;
   - *Objectif date* — « Être prêt le jour J, phases calculées à rebours » ; drapeau « Jour J » ;
-  - « Ou partir de » : *Utiliser un modèle* — « Séances et volumes fournis par Kodjo » (liste des modèles Kodjo, vide tant que le contenu n'est pas produit) ; *Partir d'un de mes programmes* — « Dupliquer un programme existant » (fenêtre D-696). Pictogrammes violets sur fond violet clair (K stylisé, deux documents ; K à reprendre plus tard).
+  - « Ou partir de » : *Utiliser un modèle* — « Séances et volumes fournis par Kodjo » (affichée mais désactivée, en grisé, tant qu'aucun modèle Kodjo n'existe) ; *Partir d'un de mes programmes* — « Dupliquer un programme existant » (fenêtre D-696). Pictogrammes violets sur fond violet clair (K stylisé, deux documents ; K à reprendre plus tard).
 - **Photos** : deux jeux, homme et femme, selon la préférence « silhouette » du profil (chapitre 06), jeu homme sans préférence ; dans chaque jeu, des personnes d'origines différentes.
 - **Carte de création** (après le choix d'un format) : la carte des dates (D-673, D-701), coiffée de la photo du format avec son nom en blanc, croix à gauche et coche à droite sur la photo. Lignes : Nom (devient le titre de l'écran du programme), Début, puis les lignes du format, Pendant, Fin, Date de fin fixe, Période, Thème de couleurs. Les formats à phases affichent dessous la « Structure créée » (frise).
   - *Programme libre* : interrupteur « Phases » (D-703) ; sans phases, Pendant et Fin saisis ; avec, calculés.
@@ -4039,6 +4039,6 @@ Demandes de Hermann du 15/12/2026 : écran d'accueil par intention, configuratio
   - Durées des formats en périodes (semaines en hebdomadaire).
 - **Après validation**, l'écran du programme s'ouvre, aucune phase sélectionnée (sauf programme libre avec phases : phase 1 ouverte) ; noms de phase proposés et modifiables ; tout reste ajustable (D-703) ; aucun lien gardé avec le format ou le modèle.
 - **Plus tard** : questionnaires complets (routines, paliers, choix guidé des séances) ; Marche-course, Reprise et Défi quotidien avec les modèles Kodjo.
-- Figma : « PROG 12 Créer un programme — Choix du format » (14841:27036, titre « Nouveau programme ») et variante carrousel PROG 12b (14852:27122) — mise en page à choisir ; « PROG 12 — Jeux de photos selon la silhouette du profil » (14856:27076) ; « PROG 13i Nouveau programme — Programme libre » (14870:27072) ; « PROG 13j Nouveau programme — Cycles avec décharge » (14870:27337).
+- Figma : « PROG 12 Créer un programme — Choix du format » (14841:27036, titre « Nouveau programme ») retenue pour l'instant (liste) ; variante carrousel PROG 12b (14852:27122) conservée pour mémoire ; « PROG 12 — Jeux de photos selon la silhouette du profil » (14856:27076) ; « PROG 13i Nouveau programme — Programme libre » (14870:27072) ; « PROG 13j Nouveau programme — Cycles avec décharge » (14870:27337).
 
 Classe B. Première étape de l'orientation du 13/12/2026 sur les formats de programme.
