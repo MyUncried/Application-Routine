@@ -4014,7 +4014,7 @@ Demandes de Hermann du 15/12/2026 : « il faut déjà un écran d'accueil » (po
 
 - **Page plein écran** « Créer un programme » (croix à gauche), ouverte par « Créer un programme », avant l'écran du programme. Présentation propre aux programmes, distincte de « Créer un exercice ».
 - **Cartes de format**, pleine largeur : nom, phrase d'usage, puis un schéma de la structure créée — frise des phases aux couleurs du thème par défaut, largeurs proportionnelles aux durées, nom des phases dans les cadres :
-  - *Programme libre* — « Une seule phase, à structurer ensuite » ; une phase, avec la durée par défaut actuelle de la création (aucune durée affichée sur la carte : ce n'est pas un standard) ; fin libre ;
+  - *Programme libre* — « Des phases à composer librement » ; frise : « Phase 1 » puis deux cadres pointillés avec « + » ; crée une phase avec la durée par défaut actuelle de la création (aucune durée affichée : ce n'est pas un standard) ; fin libre ;
   - *Blocs* — « Enchaîner volume, intensité et pic de forme » ; Accumulation, Intensification, Réalisation, 3 semaines chacune ; fin libre ;
   - *Cycles avec décharge* — « 3 semaines de charge, 1 semaine allégée, répétées » ; une question, le nombre de cycles (3) ; phases Charge 1 (3 semaines), Décharge 1 (1 semaine), Charge 2… ; fin libre ;
   - *Objectif date* — « Être prêt le jour J, phases calculées à rebours » ; drapeau « Jour J » en bout de frise ; une question, la date de l'échéance, qui devient la date de fin fixe ; Base, Développement, Affûtage (50 / 35 / 15 %, affûtage de 1 à 2 semaines).

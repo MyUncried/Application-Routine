@@ -189,3 +189,4 @@ Communiqués dans le compte rendu de livraison.
 - 2026-12-15 (complément) : D-704 — deux jeux de photos (homme / femme) selon la préférence « silhouette » du profil, défaut homme ; planche Figma 14856:27076. Photos générées dans Figma. Aucun test applicable.
 - 2026-12-15 (complément) : jeux de photos diversifiés (origines différentes dans chaque jeu), six photos régénérées ; PROG 12 et 12b mis à jour. Aucun test applicable.
 - 2026-12-15 (complément) : D-704 — Programme libre sans durée affichée (« Une phase »), durée par défaut de la création inchangée. Aucun test applicable.
+- 2026-12-15 (complément) : D-704 — Programme libre « Des phases à composer librement », frise Phase 1 + cadres pointillés. Aucun test applicable.
