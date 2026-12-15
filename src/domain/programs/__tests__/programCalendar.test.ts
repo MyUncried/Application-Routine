@@ -12,14 +12,14 @@ import {
   withNewVersion,
   type ProgramCalendar,
 } from "../programCalendar";
-import { initialCalendarSetting, validateCalendarSetting, type CalendarSetting, type CalendarVersion } from "../ProgramStructure";
+import { hasInsertedRest, initialCalendarSetting, validateCalendarSetting, type CalendarSetting, type CalendarVersion, normalizeCalendarSetting, type CalendarSettingInput } from "../ProgramStructure";
 
 /** Lot 1 des programmes — calendrier versionné (T1), exemples du calendrier § 2 et du plan directeur (C08, R2, R4). */
 
 const J = (n: number) => addDays("2026-09-15", n - 1);
 
-function setting(partial: Partial<CalendarSetting>): CalendarSetting {
-  return { ...initialCalendarSetting(10), ...partial };
+function setting(partial: Partial<CalendarSettingInput>): CalendarSetting {
+  return normalizeCalendarSetting({ ...initialCalendarSetting(10), ...partial });
 }
 
 function single(start: string, value: CalendarSetting): CalendarVersion[] {
@@ -205,11 +205,12 @@ describe("versions (T1)", () => {
         const next = computeProgramCalendar(versions);
         const protectedDays = previous.days.filter((day) => day.date <= J(today));
         expect(next.days.slice(0, protectedDays.length)).toEqual(protectedDays);
-        // Durée : en intégré, E − S + 1 = L ; en inséré, L jours actifs (s'ils ne sont pas déjà dépassés).
+        // Durée : en intégré, E − S + 1 = L ; avec un repos inséré, L unités — jours hors repos insérés (s'ils ne sont pas déjà
+        // dépassés). D-702 : un repos intégré (d'une version antérieure comprise) compte dans la durée. [L jours actifs — remplacé.]
         const last = versions[versions.length - 1]!.setting;
-        if (last.restMode === "INTEGRATED" && J(last.prescribedDays) > J(today)) expect(next.end).toBe(J(last.prescribedDays));
-        const protectedActive = protectedDays.filter((day) => !day.rest).length;
-        if (last.restMode === "INSERTED" && protectedActive <= last.prescribedDays) expect(next.activeDays).toBe(last.prescribedDays);
+        if (!hasInsertedRest(last) && J(last.prescribedDays) > J(today)) expect(next.end).toBe(J(last.prescribedDays));
+        const protectedUnits = protectedDays.filter((day) => day.restMode !== "INSERTED").length;
+        if (hasInsertedRest(last) && protectedUnits <= last.prescribedDays) expect(next.days.filter((day) => day.restMode !== "INSERTED").length).toBe(last.prescribedDays);
       }
     }
   });
@@ -291,7 +292,7 @@ describe("structure appliquée immédiatement, séances du jour protégées (Her
     expect(versions.map((version) => version.effectiveFrom)).toEqual([J(1), J(2)]);
     const structure = computeProgramStructure(versions);
     expect(structure.start).toBe(J(11));
-    expect(structure.days[0]).toEqual({ date: J(11), rest: false, restMode: null, phaseId: "A" });
+    expect(structure.days[0]).toEqual({ date: J(11), rest: false, restMode: null, restId: null, phaseId: "A" });
     // Séances : J1 (protégé) reste un jour du programme.
     expect(computeProgramCalendar(versions).days[0]!.date).toBe(J(1));
   });

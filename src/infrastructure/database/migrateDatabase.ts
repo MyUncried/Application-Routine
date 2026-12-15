@@ -63,6 +63,7 @@ import { applyMigration059 } from "./migrations/migration059";
 import { applyMigration060 } from "./migrations/migration060";
 import { applyMigration061 } from "./migrations/migration061";
 import { applyMigration062 } from "./migrations/migration062";
+import { applyMigration063 } from "./migrations/migration063";
 import { backupDatabase } from "./backupDatabase";
 import { repairOrphanRows, SESSION_TREE_TABLES } from "./repairOrphanRows";
 
@@ -584,6 +585,12 @@ export async function migrateDatabase(
     if (pending(61)) {
       await applyMigration062(transaction);
       version = 62;
+    }
+
+    // D-702 : plusieurs repos par programme (`rest` + `restMode` → liste `rests`). Un échec laisse `user_version` à 62.
+    if (pending(62)) {
+      await applyMigration063(transaction);
+      version = 63;
     }
 
     if (version !== targetVersion) {

@@ -1199,8 +1199,7 @@ describe("Planifier depuis un programme (PROG-CAT-01)", () => {
           periodMode: "ROLLING",
           periodDays: 7,
           prescribedDays: 21,
-          rest: null,
-          restMode: "INTEGRATED",
+          rests: [],
           phases: [
             { id: "a", periods: 1, adjustDays: 0, name: "Mobilité" },
             { id: "b", periods: 1, adjustDays: 0, name: "Renforcement" },

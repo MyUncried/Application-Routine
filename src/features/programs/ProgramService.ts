@@ -11,6 +11,7 @@ import { copyProgram, validateProgramCopy, type ProgramCopyDraft, type ProgramCo
 import { DEFAULT_PHASE_THEME, phaseColorMap } from "@/domain/programs/phaseThemes";
 import type { ProgramPlanView, ProgramRepository } from "@/domain/programs/ProgramRepository";
 import {
+  hasInsertedRest,
   initialCalendarSetting,
   serializeCalendarSetting,
   validateCalendarSetting,
@@ -300,7 +301,7 @@ export class ProgramService {
           startDate,
           // Intégré : la fin saisie (comportement existant) ; inséré : la fin calculée (D-633). Réglage saisi (lot 3) : la fin
           // calculée, dans les deux modes.
-          endDate: edit.setting === undefined && last.restMode === "INTEGRATED" ? endDate : calendarEnd,
+          endDate: edit.setting === undefined && !hasInsertedRest(last) ? endDate : calendarEnd,
           painTracking: draft.painTracking,
           endFixed: draft.endFixed ?? base.endFixed,
           phaseTheme: draft.phaseTheme ?? base.phaseTheme,

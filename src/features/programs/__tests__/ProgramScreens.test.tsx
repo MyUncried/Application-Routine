@@ -14,7 +14,7 @@ import { ProgramService } from "@/features/programs/ProgramService";
 import { ProgramServiceContext } from "@/features/programs/ProgramServiceContext";
 import { ProgramSheetScreen } from "@/features/programs/ProgramSheetScreen";
 import { DateCalendar } from "@/features/planning/PlanningControls";
-import { DatePicker, Picker as SwiftUIPicker, Toggle as SwiftUIToggle } from "@expo/ui/swift-ui";
+import { DatePicker, Picker as SwiftUIPicker } from "@expo/ui/swift-ui";
 import * as relay from "@/features/programs/programSheetRelay";
 import { migrateDatabase } from "@/infrastructure/database/migrateDatabase";
 import { SqliteExecutionRepository } from "@/infrastructure/database/repositories/SqliteExecutionRepository";
@@ -834,23 +834,33 @@ function textOf(node: { props: { children?: unknown } }): string {
 }
 const phrase = () => textOf(screen.getByTestId("program-setting-phrase"));
 
-/** D-690 : sélecteur de structure (carte centrée). */
+/** D-690 : carte des repos (carte centrée). */
 const openStructure = () => fireEvent.press(screen.getByTestId("program-setting"));
 const closeStructure = () => fireEvent.press(screen.getByTestId("program-structure-popover-scrim", { includeHiddenElements: true }));
-/** Repos activé ; le tiroir de ses options (`DrawerReveal`) termine son ouverture avant la suite. */
+const settle = () => act(() => new Promise((resolve) => setTimeout(resolve, 50)));
+/**
+ * D-702 : « Ajouter un repos » — le repos ajouté est déplié ; ses tiroirs (`DrawerReveal`) terminent leur ouverture avant la suite.
+ * [Interrupteur « Repos » (D-690) — remplacé.]
+ */
 const enableRest = async () => {
-  act(() => within(screen.getByTestId("program-structure-rest-switch")).UNSAFE_getByType(SwiftUIToggle).props.onIsOnChange(true));
-  await act(() => new Promise((resolve) => setTimeout(resolve, 50)));
+  fireEvent.press(screen.getByTestId("program-structure-add-rest"));
+  await settle();
 };
+/** D-702 : toucher la synthèse d'un repos le déplie (ou le replie). */
+const toggleRestRow = async (id: string) => {
+  fireEvent.press(screen.getByTestId(`program-structure-rest-${id}-swipe-card`));
+  await settle();
+};
+const restTitle = (id: string) => textOf(screen.getByTestId(`program-structure-rest-${id}-title`));
+const restDetail = (id: string) => textOf(screen.getByTestId(`program-structure-rest-${id}-detail`));
 const structureRow = (key: string) => screen.getByTestId(`program-structure-${key}`);
-/** Récurrence personnalisée (D-690 mis à jour : le défaut est « Fin de période »). */
 /** Récurrence : segmenté sur mesure ; la ligne est ouverte avant de toucher. */
 const rhythmOption = (value: string) => screen.getByTestId(`program-structure-rhythm-segmented-${value.toLowerCase()}`, { includeHiddenElements: true });
 const chooseRhythm = async (value: "PERIOD_START" | "CUSTOM" | "PERIOD_END") => {
   if (!structureRow("cadence").props.accessibilityState.selected) fireEvent.press(structureRow("cadence"));
   fireEvent.press(rhythmOption(value));
   // Premier repos en tiroir : son mouvement se termine avant la suite.
-  await act(() => new Promise((resolve) => setTimeout(resolve, 50)));
+  await settle();
 };
 const customRhythm = () => chooseRhythm("CUSTOM");
 const structureHint = (key: string) => textOf(screen.getByTestId(`program-structure-${key}-hint`));
@@ -866,19 +876,39 @@ const lastSetting = async (programId: string) => {
   const versions = await programs.calendarVersions(programId);
   return versions[versions.length - 1]!.setting;
 };
+/** D-702 : premier repos de la liste, sans son identité ni son placement (forme d'avant la liste). */
+const firstRest = async (programId: string) => {
+  const rest = (await lastSetting(programId)).rests[0];
+  if (rest === undefined) return null;
+  const { id: _id, mode: _mode, ...kept } = rest;
+  return kept;
+};
+/** D-701 : ligne « Période » de la carte des dates ; segmenté natif en tête de son tiroir, roulette « N jours » dessous. */
+const openPeriodRow = () => {
+  openPeriod("program-start-date");
+  fireEvent.press(screen.getByTestId("program-period-period"));
+};
+const periodSegmented = () => within(screen.getByTestId("program-period-period-drawer", { includeHiddenElements: true })).UNSAFE_getAllByType(SwiftUIPicker)[0]!;
+const periodValue = () => textOf(screen.getByTestId("program-period-period-value"));
+const periodHint = () => textOf(screen.getByTestId("program-period-period-hint"));
 
-describe("D-690 — sélecteur de structure du programme", () => {
-  it("la phrase ouvre la carte ; Repos : 2 jours en fin de période, chaque période (RP-1), sans premier repos, « Fin du programme » ; phrase sans conséquence ; « Enregistrer » figé tant que la carte est ouverte", async () => {
+describe("D-690, D-702 — carte des repos du programme", () => {
+  it("la phrase ouvre la carte : titre « Repos », aucune ligne, « Ajouter un repos » ; ajouté : 2 jours en fin de période, chaque période (RP-1), déplié ; « Enregistrer » figé tant que la carte est ouverte", async () => {
     const program = await createProgram({ startDate: "2030-09-15", endDate: "2030-12-14" });
     render(withService(<ProgramSheetScreen params={{ programId: program.id }} />));
     await flush();
     expect(phrase()).toBe("Par périodes glissantes de 7 jours, sans repos programmé.");
     openStructure();
-    expect(textOf(structureRow("period"))).toContain("Durée de la période7 jours");
-    expect(structureHint("mode")).toBe("Comptées à partir du début du programme.");
-    expect(screen.queryByTestId("program-structure-first")).toBeNull();
+    expect(textOf(screen.getByTestId("program-structure-title"))).toBe("Repos");
+    // D-701 : la période a quitté cette carte ; D-702 : plus d'interrupteur.
+    for (const key of ["period", "mode", "rest-switch"]) expect(screen.queryByTestId(`program-structure-${key}`)).toBeNull();
+    expect(screen.queryByTestId("program-structure-rest_length")).toBeNull();
+    expect(textOf(screen.getByTestId("program-structure-add-rest"))).toContain("Ajouter un repos");
     await enableRest();
     expect(phrase()).toBe("Par périodes glissantes de 7 jours, avec 2 jours de repos en fin de période, intégrés aux périodes.");
+    expect(restTitle("rest-1")).toBe("2 jours chaque période");
+    expect(restDetail("rest-1")).toBe("Fin de période");
+    expect(screen.getByTestId("program-structure-rest-rest-1-swipe-card").props.accessibilityState).toMatchObject({ expanded: true });
     expect(textOf(structureRow("rest_length"))).toContain("2 jours");
     expect(screen.queryByTestId("program-structure-first")).toBeNull();
     expect(textOf(structureRow("cadence"))).toContain("FréquenceChaque fin de période");
@@ -890,14 +920,17 @@ describe("D-690 — sélecteur de structure du programme", () => {
     expect(structureRow("cadence").props.accessibilityState).toMatchObject({ selected: true });
     fireEvent.press(structureRow("cadence"));
     expect(structureRow("cadence").props.accessibilityState).toMatchObject({ selected: false });
+    // Toucher la synthèse replie le repos.
+    await toggleRestRow("rest-1");
+    expect(screen.queryByTestId("program-structure-rest_length")).toBeNull();
     closeStructure();
     expect(screen.queryByTestId("program-structure")).toBeNull();
     expect(saveButton().props.accessibilityState).toMatchObject({ disabled: false });
     fireEvent.press(saveButton());
     await flush();
     const saved = await lastSetting(program.id);
-    expect(saved).toMatchObject({ rest: { durationDays: 2, cadenceDays: 10, rhythm: "PERIOD_END", everyPeriods: 1 }, restMode: "INTEGRATED", prescribedDays: 91 });
-    expect(saved.rest).not.toHaveProperty("firstDate");
+    expect(saved).toMatchObject({ rests: [{ id: "rest-1", mode: "INTEGRATED", durationDays: 2, cadenceDays: 10, rhythm: "PERIOD_END", everyPeriods: 1 }], prescribedDays: 91 });
+    expect(saved.rests[0]).not.toHaveProperty("firstDate");
   });
 
   it("premier et dernier repos choisis au calendrier ; récurrence : le premier repos par défaut suit, une date choisie reste (C1)", async () => {
@@ -920,6 +953,9 @@ describe("D-690 — sélecteur de structure du programme", () => {
     act(() => bound("last").props.onSelectionChange("DATE"));
     act(() => structureCalendar("last").props.onDateChange(new Date(2030, 10, 1, 12, 0)));
     expect(textOf(structureRow("last"))).toContain("1er nov. 2030");
+    // D-702 : bornes dans la synthèse.
+    expect(restTitle("rest-1")).toBe("2 jours tous les 10 jours");
+    expect(restDetail("rest-1")).toBe("Personnalisé · 18 sept. → 1er nov.");
     // Unité de la durée du repos : semaines (la récurrence est agrandie pour rester au-dessus).
     act(() => structureWheel("program-structure-rest-count-wheel")[1]!.onChange(1));
     expect(textOf(structureRow("rest_length"))).toContain("1 semaine");
@@ -929,7 +965,7 @@ describe("D-690 — sélecteur de structure du programme", () => {
     closeStructure();
     fireEvent.press(saveButton());
     await flush();
-    expect((await lastSetting(program.id)).rest).toEqual({ durationDays: 7, durationUnit: "WEEK", cadenceDays: 14, cadenceUnit: "WEEK", firstDate: "2030-09-22", lastDate: "2030-11-01", rhythm: "CUSTOM", everyPeriods: 1 }); // 18 sept. = défaut pour 7 j tous les 10 j : il suit (C1)
+    expect(await firstRest(program.id)).toEqual({ durationDays: 7, durationUnit: "WEEK", cadenceDays: 14, cadenceUnit: "WEEK", firstDate: "2030-09-22", lastDate: "2030-11-01", rhythm: "CUSTOM", everyPeriods: 1 }); // 18 sept. = défaut pour 7 j tous les 10 j : il suit (C1)
   });
 
   // [Q-D690-1 : bouton « Fin du programme » sous le calendrier du dernier repos — remplacé par l'échéance (D-698, 15/12/2026).]
@@ -952,7 +988,7 @@ describe("D-690 — sélecteur de structure du programme", () => {
     closeStructure();
     fireEvent.press(saveButton());
     await flush();
-    expect((await lastSetting(program.id)).rest).not.toHaveProperty("lastDate");
+    expect(await firstRest(program.id)).not.toHaveProperty("lastDate");
   });
 
   it("D-698 : premier repos (Personnalisé) « À une échéance » : « Début du programme », enregistré comme référence", async () => {
@@ -968,8 +1004,8 @@ describe("D-690 — sélecteur de structure du programme", () => {
     closeStructure();
     fireEvent.press(saveButton());
     await flush();
-    expect((await lastSetting(program.id)).rest).toMatchObject({ rhythm: "CUSTOM", firstMilestone: { kind: "PROGRAM_START" } });
-    expect((await lastSetting(program.id)).rest).not.toHaveProperty("lastMilestone");
+    expect(await firstRest(program.id)).toMatchObject({ rhythm: "CUSTOM", firstMilestone: { kind: "PROGRAM_START" } });
+    expect(await firstRest(program.id)).not.toHaveProperty("lastMilestone");
   });
 
   it("insérés entre les périodes : « sa date de fin est décalée » ; la fin du programme est reportée", async () => {
@@ -983,18 +1019,19 @@ describe("D-690 — sélecteur de structure du programme", () => {
       {
         effectiveFrom: "2030-09-15",
         anchorDate: "2030-09-15",
-        setting: { periodMode: "ROLLING", periodDays: 7, prescribedDays: 91, rest: { durationDays: 2, cadenceDays: 10, rhythm: "PERIOD_END", everyPeriods: 1 }, restMode: "INSERTED", phases: [] },
+        setting: { periodMode: "ROLLING", periodDays: 7, prescribedDays: 91, rests: [{ id: "rest-1", mode: "INSERTED", durationDays: 2, cadenceDays: 10, rhythm: "PERIOD_END", everyPeriods: 1 }], phases: [] },
       },
     ]);
     expect(structureHint("placement")).toBe("Les périodes de repos sont ajoutées à la durée du programme, sa date de fin est décalée.");
     expect(phrase()).toContain("insérés entre les périodes.");
+    expect(restDetail("rest-1")).toBe("Fin de période · insérés entre les périodes");
     closeStructure();
     fireEvent.press(saveButton());
     await flush();
     expect((await programs.getProgram(program.id))?.endDate).toBe(expected.end);
   });
 
-  it("D-673 : fin fixe — « Insérés » refusé, sa raison à la place de l'explication ; D-632 : calendaire — 7 jours grisés, « Insérés » refusé hors semaines", async () => {
+  it("D-673 : fin fixe — « Insérés » refusé, sa raison à la place de l'explication ; D-632 : hebdomadaire — « Insérés » refusé hors semaines entières ; vocabulaire « semaine » (D-701)", async () => {
     const program = await createProgram({ startDate: "2030-09-15", endDate: "2030-12-14" });
     render(withService(<ProgramSheetScreen params={{ programId: program.id }} />));
     await flush();
@@ -1009,27 +1046,38 @@ describe("D-690 — sélecteur de structure du programme", () => {
     closeStructure();
     openPeriod("program-start-date");
     fireEvent(screen.getByTestId("program-end-fixed-switch"), "valueChange", false);
+    // D-701 : « Hebdomadaire » dans la carte des dates.
+    fireEvent.press(screen.getByTestId("program-period-period"));
+    act(() => periodSegmented().props.onSelectionChange("CALENDAR"));
     closePeriod();
+    expect(phrase()).toBe("Par semaines calendaires, avec 2 jours de repos en fin de semaine, intégrés aux semaines.");
     openStructure();
-    act(() => segmented("mode").props.onSelectionChange("CALENDAR"));
-    expect(phrase()).toContain("Par périodes calendaires de 7 jours");
-    expect(structureHint("mode")).toBe("Semaines du calendrier de l'appareil.");
-    expect(structureRow("period").props.accessibilityState).toMatchObject({ disabled: true });
+    await toggleRestRow("rest-1");
+    expect(restTitle("rest-1")).toBe("2 jours chaque semaine");
+    expect(restDetail("rest-1")).toBe("Fin de semaine");
+    expect(textOf(structureRow("cadence"))).toContain("Chaque fin de semaine");
+    expect(textOf(structureRow("placement"))).toContain("Intégrés aux semaines");
+    expect(["PERIOD_START", "PERIOD_END"].map((value) => textOf(rhythmOption(value)))).toEqual(["Début\nde semaine", "Fin\nde semaine"]);
     act(() => segmented("placement").props.onSelectionChange("INSERTED"));
     expect(structureHint("placement")).toBe("En périodes calendaires, des repos insérés doivent durer un nombre entier de semaines.");
+    // Une semaine sur 2 : « Toutes les 2 semaines ».
+    act(() => structureWheel("program-structure-every-periods-wheel")[0]!.onChange(2));
+    expect(restTitle("rest-1")).toBe("2 jours toutes les 2 semaines");
+    expect(phrase()).toBe("Par semaines calendaires, avec 2 jours de repos en fin de semaine, une semaine sur 2, intégrés aux semaines.");
   });
 
-  it("M8 : une séance du programme passée ou commencée — Type de période grisé, sa raison au toucher", async () => {
+  it("M8 (D-701) : une séance du programme passée ou commencée — « Hebdomadaire » refusé, sa raison sous la ligne Période", async () => {
     const program = await createProgram();
     const created = await planning.createRoutine({ ...routineDraft(), programId: program.id });
     if (created.status !== "SAVED") throw new Error(created.status);
     render(withService(<ProgramSheetScreen params={{ programId: program.id }} />));
     await flush();
     await runFocus();
-    openStructure();
-    expect(structureRow("mode").props.accessibilityState).toMatchObject({ disabled: true });
-    fireEvent.press(structureRow("mode"));
-    expect(structureHint("mode")).toBe("Le type de périodes ne change plus une fois une séance passée ou commencée.");
+    openPeriodRow();
+    act(() => periodSegmented().props.onSelectionChange("CALENDAR"));
+    expect(periodHint()).toBe("Le type de périodes ne change plus une fois une séance passée ou commencée.");
+    expect(periodValue()).toBe("7 jours");
+    closePeriod();
     expect(phrase()).toContain("glissantes");
   });
 
@@ -1045,11 +1093,12 @@ describe("D-690 — sélecteur de structure du programme", () => {
     act(() => within(screen.getByTestId("program-period-start-drawer")).UNSAFE_getByType(DatePicker).props.onDateChange(new Date(2030, 8, 25, 12, 0)));
     closePeriod();
     openStructure();
+    await toggleRestRow("rest-1");
     expect(textOf(structureRow("first"))).toContain("3 oct. 2030");
     closeStructure();
     fireEvent.press(saveButton());
     await flush();
-    expect((await lastSetting(program.id)).rest?.firstDate).toBe("2030-10-03");
+    expect((await firstRest(program.id))?.firstDate).toBe("2030-10-03");
   });
 
   it("récurrence (D-690 mis à jour) : ordre des lignes, segmenté Début | Personnalisé | Fin, roulette « Toutes les N périodes », Premier repos en personnalisé seulement", async () => {
@@ -1058,21 +1107,20 @@ describe("D-690 — sélecteur de structure du programme", () => {
     await flush();
     openStructure();
     await enableRest();
-    // RP-5 : Durée de la période, Type de période, Repos, Durée du repos, Récurrence, Dernier repos, Placement.
-    const order = ["period", "mode", "rest", "rest_length", "cadence", "last", "placement"].map((key) => screen.getByTestId(`program-structure-${key}`));
-    const all = screen.UNSAFE_root.findAll((node) => typeof node.props.testID === "string" && /^program-structure-(period|mode|rest|rest_length|cadence|last|placement)$/.test(node.props.testID) && typeof node.type !== "string");
+    // D-702 : lignes du repos déplié — Durée du repos, Fréquence, Dernier repos, Placement.
+    const order = ["rest_length", "cadence", "last", "placement"].map((key) => screen.getByTestId(`program-structure-${key}`));
+    const all = screen.UNSAFE_root.findAll((node) => typeof node.props.testID === "string" && /^program-structure-(rest_length|cadence|last|placement)$/.test(node.props.testID) && typeof node.type !== "string");
     const seen = [...new Set(all.map((node) => node.props.testID as string))];
     expect(seen).toEqual(order.map((node) => node.props.testID));
-    // Segmenté : trois options, « Fin de période » sélectionnée.
-    // Segmenté natif à trois options, « Fin de période » sélectionnée, toutes disponibles.
+    // Segmenté à trois options, « Fin de période » sélectionnée, toutes disponibles.
     expect(rhythmOption("PERIOD_END").props.accessibilityState).toMatchObject({ selected: true });
     expect(rhythmOption("CUSTOM").props.accessibilityState).toMatchObject({ selected: false });
     // Ordre : Début de période, Fin de période, Personnalisé.
     const options = screen.UNSAFE_root.findAll((node) => typeof node.props.testID === "string" && node.props.testID.startsWith("program-structure-rhythm-segmented-") && typeof node.type !== "string");
     expect([...new Set(options.map((node) => node.props.testID as string))]).toEqual(["period_start", "period_end", "custom"].map((value) => `program-structure-rhythm-segmented-${value}`));
     expect(["PERIOD_START", "PERIOD_END", "CUSTOM"].map((value) => textOf(rhythmOption(value)))).toEqual(["Début\nde période", "Fin\nde période", "Personnalisé"]);
-    // Taille minimale (recette du 12/12/2026 : « réduire la taille des contrôles segment au maximum ») : les trois segmentés.
-    for (const drawer of ["mode", "placement"]) expect(JSON.stringify(segmented(drawer).props.modifiers)).toContain("mini");
+    // Taille minimale (recette du 12/12/2026 : « réduire la taille des contrôles segment au maximum »).
+    expect(JSON.stringify(segmented("placement").props.modifiers)).toContain("mini");
     // Récurrence : segmenté sur mesure, aucun segmenté natif dans son tiroir.
     expect(within(screen.getByTestId("program-structure-cadence-drawer", { includeHiddenElements: true })).UNSAFE_queryAllByType(SwiftUIPicker).filter((node) => JSON.stringify(node.props.modifiers).includes("segmented"))).toHaveLength(0);
     // Roulette : seul le nombre défile ; « Toutes les » et « période » (singulier pour 1) fixes.
@@ -1094,10 +1142,10 @@ describe("D-690 — sélecteur de structure du programme", () => {
     closeStructure();
     fireEvent.press(saveButton());
     await flush();
-    expect((await lastSetting(program.id)).rest).toMatchObject({ durationDays: 2, rhythm: "PERIOD_END", everyPeriods: 2 });
+    expect(await firstRest(program.id)).toMatchObject({ durationDays: 2, rhythm: "PERIOD_END", everyPeriods: 2 });
   });
 
-  it("récurrence : « Début de période » disponible en repos insérés ; durée de la période sous la durée du repos refusée (CP-6)", async () => {
+  it("récurrence : « Début de période » disponible en repos insérés ; durée de la période sous la durée du repos refusée (CP-6, ligne Période, D-701)", async () => {
     const program = await createProgram({ startDate: "2030-09-15", endDate: "2030-12-14" });
     render(withService(<ProgramSheetScreen params={{ programId: program.id }} />));
     await flush();
@@ -1107,10 +1155,11 @@ describe("D-690 — sélecteur de structure du programme", () => {
     await chooseRhythm("PERIOD_START");
     expect(textOf(structureRow("cadence"))).toContain("Chaque début de période");
     expect(screen.queryByTestId("program-structure-cadence-hint")).toBeNull();
-    act(() => structureWheel("program-structure-period-count-wheel")[0]!.onChange(2));
-    expect(textOf(structureRow("period"))).toContain("7 jours");
-    expect(screen.getByTestId("program-structure-period-hint")).toBeTruthy();
-    expect(structureHint("period")).toBe("La durée du repos doit rester inférieure à la durée de la période.");
+    closeStructure();
+    openPeriodRow();
+    act(() => structureWheel("program-period-days-wheel")[0]!.onChange(2));
+    expect(periodValue()).toBe("7 jours");
+    expect(periodHint()).toBe("La durée du repos doit rester inférieure à la durée de la période.");
   });
 
   it("RP-6 : la carte tient entre l'en-tête et le bas de l'écran, hauteur symétrique, et défile à l'intérieur", async () => {
@@ -1124,21 +1173,6 @@ describe("D-690 — sélecteur de structure du programme", () => {
     expect(style.maxHeight).toBeGreaterThan(0);
     expect(style.maxHeight).toBeLessThanOrEqual(height - 2 * 48);
     expect(within(panel).getByTestId("program-structure-popover-scroll")).toBeTruthy();
-  });
-
-  it("durée de la période : roues nombre et jours | semaines ; l'unité convertit et reste affichée (recette du 12/12/2026)", async () => {
-    const program = await createProgram({ startDate: "2030-09-15", endDate: "2030-12-14" });
-    render(withService(<ProgramSheetScreen params={{ programId: program.id }} />));
-    await flush();
-    openStructure();
-    expect(structureWheel("program-structure-period-count-wheel")).toHaveLength(2);
-    act(() => structureWheel("program-structure-period-count-wheel")[0]!.onChange(10));
-    act(() => structureWheel("program-structure-period-count-wheel")[1]!.onChange(1));
-    expect(textOf(structureRow("period"))).toContain("Durée de la période2 semaines");
-    closeStructure();
-    fireEvent.press(saveButton());
-    await flush();
-    expect(await lastSetting(program.id)).toMatchObject({ periodDays: 14, periodUnit: "WEEK" });
   });
 
   it("haut de la carte fixe après l'ouverture : changer d'option ne le déplace pas (recette du 12/12/2026)", async () => {
@@ -1169,6 +1203,109 @@ describe("D-690 — sélecteur de structure du programme", () => {
     // Contenu revenu court : le haut retrouve sa position.
     fireEvent(screen.getByTestId("program-structure-popover-scroll"), "contentSizeChange", 360, 300);
     expect(layer().paddingTop).toBe(210);
+  });
+
+  it("D-702 : plusieurs repos — le second est un repos unique au premier jour libre ; un seul déplié ; phrase « avec 2 repos » ; supprimé d'un glisser, sans confirmation", async () => {
+    const program = await createProgram({ startDate: "2030-09-15", endDate: "2030-12-14" });
+    render(withService(<ProgramSheetScreen params={{ programId: program.id }} />));
+    await flush();
+    openStructure();
+    await enableRest();
+    await customRhythm();
+    // Premier repos le 23 sept. 2030 (S + c − r), tous les 10 jours : 23-24 sept., 3-4 oct., …
+    await enableRest();
+    // Un seul repos déplié : le nouveau.
+    expect(screen.getByTestId("program-structure-rest-rest-1-swipe-card").props.accessibilityState).toMatchObject({ expanded: false });
+    expect(screen.getByTestId("program-structure-rest-rest-2-swipe-card").props.accessibilityState).toMatchObject({ expanded: true });
+    expect(screen.getAllByTestId("program-structure-cadence")).toHaveLength(1);
+    expect(textOf(structureRow("cadence"))).toContain("Une fois");
+    expect(textOf(structureRow("date"))).toContain("15 sept. 2030");
+    expect(screen.queryByTestId("program-structure-first")).toBeNull();
+    expect(screen.queryByTestId("program-structure-last")).toBeNull();
+    expect(restTitle("rest-2")).toMatch(/^2 jours le dim\.? 15 sept\.$/);
+    expect(restDetail("rest-2")).toBe("Une fois");
+    expect(phrase()).toBe("Par périodes glissantes de 7 jours, avec 2 repos.");
+    // Pas sur un autre repos : le 23 sept. est refusé, sa raison sous la ligne ; la date ne change pas.
+    act(() => structureCalendar("date").props.onDateChange(new Date(2030, 8, 23, 12, 0)));
+    expect(structureHint("date")).toBe("Ce repos chevaucherait un autre repos.");
+    expect(textOf(structureRow("date"))).toContain("15 sept. 2030");
+    // Dans une période qui a déjà des repos, mais sur aucun de leurs jours : permis.
+    act(() => structureCalendar("date").props.onDateChange(new Date(2030, 8, 27, 12, 0)));
+    expect(textOf(structureRow("date"))).toContain("27 sept. 2030");
+    // Toucher l'autre repos replie celui-ci.
+    await toggleRestRow("rest-1");
+    expect(screen.getByTestId("program-structure-rest-rest-2-swipe-card").props.accessibilityState).toMatchObject({ expanded: false });
+    expect(textOf(structureRow("first"))).toContain("23 sept. 2030");
+    closeStructure();
+    fireEvent.press(saveButton());
+    await flush();
+    expect((await lastSetting(program.id)).rests.map((rest) => [rest.id, rest.once === true, rest.firstDate])).toEqual([
+      ["rest-1", false, "2030-09-23"],
+      ["rest-2", true, "2030-09-27"],
+    ]);
+    // Glisser à gauche : « Supprimer », sans confirmation — action de la rangée à glisser partagée (`SwipeActionsRow`, son geste est
+    // vérifié par ses propres tests), déclenchée ici par son action d’accessibilité.
+    openStructure();
+    fireEvent(screen.getByTestId("program-structure-rest-rest-1-swipe-card"), "accessibilityAction", { nativeEvent: { actionName: "delete" } });
+    await settle();
+    expect(screen.queryByTestId("program-structure-rest-rest-1")).toBeNull();
+    expect(phrase()).toBe("Par périodes glissantes de 7 jours, avec 2 jours de repos le ven. 27 sept., intégrés aux périodes.");
+  });
+
+  it("D-702 : « Une fois » en tête de la roulette de la fréquence — ligne Date ; retour au rythme : Premier et Dernier repos", async () => {
+    const program = await createProgram({ startDate: "2030-09-15", endDate: "2030-12-14" });
+    render(withService(<ProgramSheetScreen params={{ programId: program.id }} />));
+    await flush();
+    openStructure();
+    await enableRest();
+    fireEvent.press(structureRow("cadence"));
+    const column = structureWheel("program-structure-every-periods-wheel")[0] as unknown as { values: number[]; format: (value: number) => string; onChange: (value: number) => void };
+    expect(column.format(column.values[0]!)).toBe("Une fois");
+    act(() => column.onChange(0));
+    await settle();
+    expect(textOf(structureRow("cadence"))).toContain("Une fois");
+    expect(screen.getByTestId("program-structure-date")).toBeTruthy();
+    expect(screen.queryByTestId("program-structure-last")).toBeNull();
+    expect(restDetail("rest-1")).toBe("Une fois");
+    act(() => structureWheel("program-structure-every-periods-wheel")[0]!.onChange(1));
+    await settle();
+    expect(screen.queryByTestId("program-structure-date")).toBeNull();
+    expect(textOf(structureRow("last"))).toContain("Fin du programme");
+    closeStructure();
+    fireEvent.press(saveButton());
+    await flush();
+    const saved = await firstRest(program.id);
+    expect(saved).not.toHaveProperty("once");
+    expect(saved).not.toHaveProperty("firstDate");
+  });
+
+  it("D-701 : ligne « Période » de la carte des dates, après « Date de fin fixe » et avant « Thème de couleurs » ; Hebdomadaire | Personnalisée, roulette « N jours »", async () => {
+    const program = await createProgram({ startDate: "2030-09-15", endDate: "2030-12-14" });
+    render(withService(<ProgramSheetScreen params={{ programId: program.id }} />));
+    await flush();
+    openPeriod("program-start-date");
+    const ids = screen.UNSAFE_root
+      .findAll((node) => typeof node.props.testID === "string" && ["program-end-fixed-switch", "program-period-period", "program-period-theme"].includes(node.props.testID) && typeof node.type !== "string")
+      .map((node) => node.props.testID as string);
+    expect([...new Set(ids)]).toEqual(["program-end-fixed-switch", "program-period-period", "program-period-theme"]);
+    // Programme existant en 7 jours glissants : « Personnalisée », 7 jours.
+    expect(periodValue()).toBe("7 jours");
+    expect(periodHint()).toBe("Comptées à partir du début du programme.");
+    fireEvent.press(screen.getByTestId("program-period-period"));
+    expect(periodSegmented().props.selection).toBe("ROLLING");
+    expect(JSON.stringify(periodSegmented().props.modifiers)).toContain("segmented");
+    act(() => structureWheel("program-period-days-wheel")[0]!.onChange(10));
+    expect(periodValue()).toBe("10 jours");
+    expect(phrase()).toBe("Par périodes glissantes de 10 jours, sans repos programmé.");
+    act(() => periodSegmented().props.onSelectionChange("CALENDAR"));
+    expect(periodValue()).toBe("Hebdomadaire");
+    expect(periodHint()).toBe("Du lundi au dimanche, selon le calendrier.");
+    expect(screen.queryByTestId("program-period-days-wheel-zone")).toBeNull();
+    expect(phrase()).toBe("Par semaines calendaires, sans repos programmé.");
+    closePeriod();
+    fireEvent.press(saveButton());
+    await flush();
+    expect(await lastSetting(program.id)).toMatchObject({ periodMode: "CALENDAR", periodDays: 7 });
   });
 });
 
@@ -1614,21 +1751,24 @@ describe("D-692 — vues descriptives du plan : liste par semaine et tableau par
     expect(screen.queryByTestId("program-plan-previous")).toBeNull();
     expect(screen.queryByTestId("program-plan-next")).toBeNull();
     expect(screen.getByTestId("program-plan-week-card-0")).toBeTruthy();
-    expect(screen.getByTestId("program-plan-week-card-12")).toBeTruthy();
+    // D-701 : liste toujours par semaine calendaire — le programme (7 jours glissants) commence un dimanche : semaine 1 partielle.
+    expect(screen.getByTestId("program-plan-week-card-13")).toBeTruthy();
     expect(within(screen.getByTestId("program-plan-week-card-0")).getByText("Semaine 1")).toBeTruthy();
-    expect(within(screen.getByTestId("program-plan-week-card-0")).getByText("15 – 21 sept.")).toBeTruthy();
+    expect(within(screen.getByTestId("program-plan-week-card-0")).getByText("15 sept.")).toBeTruthy();
+    expect(within(screen.getByTestId("program-plan-week-card-1")).getByText("16 – 22 sept.")).toBeTruthy();
     // Programme à venir : aucune semaine en cours.
     expect(screen.queryByTestId("program-plan-week-current-0")).toBeNull();
     // Phase unique : intertitre au nom du programme, en majuscules, et sa durée.
     const heading = screen.getByTestId("program-plan-phase-heading-0");
     expect(within(heading).getByText("RÉÉDUCATION GENOU")).toBeTruthy();
-    expect(within(heading).getByText("13 semaines")).toBeTruthy();
+    expect(within(heading).getByText("14 semaines")).toBeTruthy();
     // Petites capitales (Hermann, 13/12/2026) : « R » à 16, le reste en capitales à 12,8.
     expect(within(heading).getByText("ÉÉDUCATION GENOU").props.style).toEqual({ fontSize: 12.8 });
     fireEvent.press(view("TABLE"));
     await flush();
     expect(screen.getByTestId("program-plan-table")).toBeTruthy();
-    expect(title()).toBe("Progression hebdo");
+    // D-701 : tableau par période ; période personnalisée : « Progression par période ».
+    expect(title()).toBe("Progression par période");
     expect(await programs.planView(program.id)).toBe("TABLE");
     // 13 semaines dans une phase : défilement horizontal, colonne des exercices fixe.
     expect(screen.getByTestId("program-plan-table-scroll-0").props.horizontal).toBe(true);

@@ -5,7 +5,7 @@ import { GestureHandlerRootView } from "react-native-gesture-handler";
 
 import { addDays } from "@/domain/planning/Routine";
 import { computeProgramCalendar } from "@/domain/programs/programCalendar";
-import type { CalendarSetting, CalendarVersion, RestSetting } from "@/domain/programs/ProgramStructure";
+import { normalizeCalendarSetting, type CalendarSetting, type CalendarSettingInput, type CalendarVersion, type LegacyRestInput } from "@/domain/programs/ProgramStructure";
 import { DAY_COLUMNS, dayStripLength, dayStripVisibleColumns, monthLabels, phaseFrames, stripBoundaries, visibleCenterTrack, WeekScrollTracker } from "@/features/programs/dayStripLayout";
 import { ProgramPlan } from "@/features/programs/ProgramPlan";
 import { buildProgramPlan, type ProgramPlanModel } from "@/features/programs/programPlanModel";
@@ -25,15 +25,16 @@ const PHASES = [
   { id: "C", periods: 2, adjustDays: 0 },
 ];
 
-const setting = (patch: Partial<CalendarSetting> = {}): CalendarSetting => ({
-  periodMode: "ROLLING",
-  periodDays: 7,
-  prescribedDays: 42,
-  rest: null,
-  restMode: "INTEGRATED",
-  phases: PHASES,
-  ...patch,
-});
+const setting = (patch: Partial<CalendarSettingInput> = {}): CalendarSetting =>
+  normalizeCalendarSetting({
+    periodMode: "ROLLING",
+    periodDays: 7,
+    prescribedDays: 42,
+    rest: null,
+    restMode: "INTEGRATED",
+    phases: PHASES,
+    ...patch,
+  });
 
 function model(value: CalendarSetting, today = START): ProgramPlanModel {
   const versions: CalendarVersion[] = [{ effectiveFrom: START, anchorDate: START, setting: value }];
@@ -52,7 +53,7 @@ function model(value: CalendarSetting, today = START): ProgramPlanModel {
   });
 }
 
-const rest = (rhythm: RestSetting["rhythm"]): RestSetting => ({ durationDays: 2, cadenceDays: 10, rhythm, everyPeriods: 1 });
+const rest = (rhythm: LegacyRestInput["rhythm"]): LegacyRestInput => ({ durationDays: 2, cadenceDays: 10, rhythm, everyPeriods: 1 });
 const frames = (m: ProgramPlanModel, first = START) => phaseFrames(m.dayOf, first, DAY_COLUMNS, DW).map((f) => [f.phaseId, f.firstIndex, f.days]);
 
 describe("largeur des phases : en jours, repos compris", () => {

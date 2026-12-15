@@ -2,7 +2,7 @@ import { withFallback } from "./programMilestones";
 import { dayNumber, fromDayNumber, isoWeekdayOf } from "@/domain/planning/dayNumber";
 import type { LocalDate } from "@/domain/planning/Routine";
 
-import { restRhythm, type CalendarSetting, type CalendarVersion, type RestMode, type RestSetting } from "./ProgramStructure";
+import { hasInsertedRest, restRhythm, type LegacyRestInput, type CalendarSetting, type CalendarVersion, type RestMode, type RestSetting } from "./ProgramStructure";
 
 /**
  * Calendrier d'un programme (lot 1, 11/12/2026 ; plan directeur PR #475, T1 ; calendrier
@@ -29,6 +29,8 @@ export type CalendarDay = {
   readonly rest: boolean;
   /** Mode du repos de ce jour (version du jour) ; `null` pour un jour actif. */
   readonly restMode: RestMode | null;
+  /** D-702 : repos de ce jour (identité dans la liste du réglage) ; `null` pour un jour actif. */
+  readonly restId: string | null;
   /** Phase du jour ; `null` : sans phase, ou repos inséré entre deux phases. */
   readonly phaseId: string | null;
 };
@@ -52,6 +54,11 @@ export type ProgramCalendar = {
   readonly phases: readonly PhaseSpan[];
   /** Dépassement des phases sur la durée prescrite (unités de consommation) ; 0 sinon (D-633, signalé, jamais ajusté). */
   readonly overflow: number;
+  /**
+   * D-702 : jours de chaque repos du réglage (identité → dates, dans l'ordre), y compris ceux qu'un autre repos couvre déjà ; un repos
+   * sans jour dans le programme est absent. Contrôle des recoupements (`restConflicts`).
+   */
+  readonly restDays: ReadonlyMap<string, readonly LocalDate[]>;
 };
 
 /** Garde-fou de la marche (une dizaine d'années). */
@@ -67,52 +74,22 @@ type Walk = {
    * début de repos après la phase). Conservés d'une version à l'autre.
    */
   startDay: number;
-  restFirst: number | null;
-  restStopAt: number | null;
+  /** D-702 : unités (jours qui ne sont pas des repos insérés) depuis l'ancrage ; état de chaque repos. */
+  units: number;
+  rests: Map<string, RestState>;
+  /** D-702 : jours de chaque repos, y compris ceux qu'un autre repos couvre déjà (contrôle des recoupements). */
+  restDays: Map<string, LocalDate[]>;
 };
 
 type PlannedPhase = { readonly id: string; readonly duration: number };
 
 function emptyWalk(startDay: number): Walk {
-  return { active: 0, consumed: new Map(), lastActivePhase: null, startDay, restFirst: null, restStopAt: null };
+  return { active: 0, consumed: new Map(), lastActivePhase: null, startDay, units: 0, rests: new Map(), restDays: new Map() };
 }
 
 /** Phase d'un jour actif à ce point de la marche (avant consommation). */
 function candidatePhase(phases: readonly PlannedPhase[], walk: Walk): PlannedPhase | undefined {
   return phases.find((phase) => (walk.consumed.get(phase.id) ?? 0) < phase.duration) ?? phases[phases.length - 1];
-}
-
-/**
- * D-698 : jour de repos d'après le réglage et ses échéances. Premier repos (Personnalisé) « Début du programme » : premier jour de la
- * marche ; « Début de <phase> » : premier jour où la marche entre dans la phase (avant : aucun repos). Dernier repos « Fin de <phase> » :
- * la série s'arrête au premier repos qui commencerait après la phase (un repos commencé se termine) ; « Fin du programme » : aucun
- * arrêt. Phase supprimée : repli sur le début ou la fin du programme. Sans échéance : `isRestDay` (dates, D-690).
- */
-function walkRestDay(setting: CalendarSetting, anchor: number, day: number, phases: readonly PlannedPhase[], walk: Walk): boolean {
-  const rest = setting.rest;
-  if (rest === null) return false;
-  if (rest.firstMilestone === undefined && rest.lastMilestone === undefined) return isRestDay(setting, anchor, day);
-  const ids = setting.phases;
-  const indexOf = (phaseId: string) => ids.findIndex((phase) => phase.id === phaseId);
-  const candidate = candidatePhase(phases, walk);
-  const candidateIndex = candidate === undefined ? -1 : indexOf(candidate.id);
-  let series = restSeries(setting, rest, anchor);
-  const first = restRhythm(rest) === "CUSTOM" && rest.firstMilestone !== undefined ? withFallback(rest.firstMilestone, ids) : null;
-  if (first !== null) {
-    if (walk.restFirst === null) {
-      if (first.kind === "PROGRAM_START") walk.restFirst = walk.startDay;
-      else if (first.kind === "PHASE_START" && candidateIndex >= indexOf(first.phaseId)) walk.restFirst = day;
-    }
-    if (walk.restFirst === null) return false;
-    series = { first: walk.restFirst, cadence: series.cadence };
-  }
-  const offset = day - series.first;
-  if (offset < 0 || offset % series.cadence >= rest.durationDays) return false;
-  const occurrenceStart = day - (offset % series.cadence);
-  const last = rest.lastMilestone !== undefined ? withFallback(rest.lastMilestone, ids) : null;
-  if (last === null) return rest.lastDate === undefined || occurrenceStart <= dayNumber(rest.lastDate);
-  if (last.kind === "PHASE_END" && walk.restStopAt === null && occurrenceStart === day && candidateIndex > indexOf(last.phaseId)) walk.restStopAt = day;
-  return walk.restStopAt === null || occurrenceStart < walk.restStopAt;
 }
 
 /** D-690 : date du premier repos par défaut, fin du premier intervalle compté depuis le début S : S + c − r (D-669 A02). */
@@ -126,34 +103,173 @@ function firstRestDay(rest: RestSetting, anchor: number): number {
 }
 
 /**
- * Jour de repos (calendrier § 2, D-690) : le k-ième repos (k ≥ 0) occupe F + k·c à F + k·c + r − 1 ; seuls ceux qui commencent au
- * plus tard à la date du dernier repos. `anchor` ne sert qu'à la valeur par défaut de F (réglage sans date choisie).
+ * D-702 (Hermann, 15/12/2026 : « autoriser de définir plusieurs repos pour un programme ») : jours de repos = union des repos de la
+ * liste, chacun avec son placement. Une seule marche, jour par jour ; état propre à chaque repos.
+ *
+ * - « Jours de durée » (unités) : jours qui ne sont pas des repos insérés. Les repos calés sur les périodes (début ou fin de période,
+ *   RP-2) se placent sur ces unités, comptées depuis B (le début du programme en personnalisée, le lundi de sa semaine en
+ *   hebdomadaire, CP-1) : un repos inséré décale la suite du programme, repos périodiques suivants compris (D-702). Avec un seul repos,
+ *   mêmes jours qu'avant D-702 (§ 2, RP-2).
+ * - Repos personnalisé (D-690) : série calée sur la date du premier repos F, en jours du calendrier ; un repos unique (« Une fois ») :
+ *   `durationDays` jours depuis sa date.
+ * - Échéances (D-698) : premier repos « Début du programme » ou « Début de <phase> » (personnalisé), dernier repos « Fin de <phase> »
+ *   (la série s'arrête au premier repos qui commencerait après la phase ; un repos commencé se termine). Phase supprimée : repli.
+ * - Un jour couvert par deux repos (cas refusé à la saisie, D-702 « pas de recoupement ») reste un seul jour de repos ; un placement
+ *   inséré l'emporte.
  */
-export function isRestDay(setting: CalendarSetting, anchor: number, day: number): boolean {
-  const rest = setting.rest;
-  if (rest === null) return false;
-  const series = restSeries(setting, rest, anchor);
-  const offset = day - series.first;
-  if (offset < 0 || offset % series.cadence >= rest.durationDays) return false;
-  return rest.lastDate === undefined || day - (offset % series.cadence) <= dayNumber(rest.lastDate);
+type RestState = {
+  /** Repos inséré calé sur les périodes : jours restant à poser, unité où il a été posé. */
+  pending: number;
+  insertedAt: number | null;
+  /** Premier jour de la série résolu par une échéance (personnalisé). */
+  firstDay: number | null;
+  /** Jour d'arrêt de la série (« Fin de <phase> »). */
+  stopAt: number | null;
+};
+
+function freshState(): RestState {
+  return { pending: 0, insertedAt: null, firstDay: null, stopAt: null };
+}
+
+/** Contexte d'un jour : unités déjà passées depuis l'ancrage, phase candidate (`null` : échéances de phase ignorées, calcul sans phases). */
+type RestContext = {
+  readonly units: number;
+  readonly startDay: number;
+  readonly candidateIndex: number | null;
+  readonly states: Map<string, RestState>;
+};
+
+function stateOf(states: Map<string, RestState>, id: string): RestState {
+  let state = states.get(id);
+  if (state === undefined) {
+    state = freshState();
+    states.set(id, state);
+  }
+  return state;
+}
+
+/** Décalage des unités en hebdomadaire : jours de la semaine du début qui le précèdent (première semaine partielle, CP-1). */
+function unitOffset(setting: CalendarSetting, anchor: number): number {
+  return setting.periodMode === "CALENDAR" ? isoWeekdayOf(anchor) - 1 : 0;
+}
+
+/** Une occurrence qui commence `start` est-elle permise (date ou échéance du dernier repos) ? Met à jour l'arrêt de la série. */
+function occurrenceAllowed(setting: CalendarSetting, rest: RestSetting, state: RestState, start: number, day: number, context: RestContext): boolean {
+  const last = rest.lastMilestone !== undefined ? withFallback(rest.lastMilestone, setting.phases) : null;
+  if (last === null) return rest.lastDate === undefined || start <= dayNumber(rest.lastDate);
+  if (last.kind === "PHASE_END" && context.candidateIndex !== null && state.stopAt === null && start === day) {
+    const lastIndex = setting.phases.findIndex((phase) => phase.id === last.phaseId);
+    if (context.candidateIndex > lastIndex) state.stopAt = day;
+  }
+  return state.stopAt === null || start < state.stopAt;
+}
+
+/** Repos personnalisé (D-690, D-698) : le jour en fait-il partie ? */
+function customRestDay(setting: CalendarSetting, rest: RestSetting, anchor: number, day: number, context: RestContext): boolean {
+  const state = stateOf(context.states, rest.id);
+  let first = firstRestDay(rest, anchor);
+  const milestone = rest.firstMilestone !== undefined ? withFallback(rest.firstMilestone, setting.phases) : null;
+  if (milestone !== null && (context.candidateIndex !== null || milestone.kind === "PROGRAM_START")) {
+    if (state.firstDay === null) {
+      if (milestone.kind === "PROGRAM_START") state.firstDay = context.startDay;
+      else if (milestone.kind === "PHASE_START" && context.candidateIndex !== null && context.candidateIndex >= setting.phases.findIndex((phase) => phase.id === milestone.phaseId))
+        state.firstDay = day;
+    }
+    if (state.firstDay === null) return false;
+    first = state.firstDay;
+  }
+  const offset = day - first;
+  if (offset < 0 || offset % rest.cadenceDays >= rest.durationDays) return false;
+  return occurrenceAllowed(setting, rest, state, day - (offset % rest.cadenceDays), day, context);
+}
+
+/** Repos intégré calé sur les périodes (RP-2) : r derniers (fin) ou premiers (début) jours de chaque N-ième période, en unités. */
+function integratedPeriodRestDay(setting: CalendarSetting, rest: RestSetting, anchor: number, day: number, context: RestContext): boolean {
+  const state = stateOf(context.states, rest.id);
+  const span = (rest.everyPeriods ?? 1) * setting.periodDays;
+  const position = (context.units + unitOffset(setting, anchor)) % span;
+  const from = restRhythm(rest) === "PERIOD_END" ? span - rest.durationDays : span - setting.periodDays;
+  if (position < from || position >= from + rest.durationDays) return false;
+  return occurrenceAllowed(setting, rest, state, day - (position - from), day, context);
 }
 
 /**
- * Série des repos : premier jour et intervalle (jours). Personnalisé : F et c (D-690). Rythme de période (RP-2) : depuis B, le début du
- * programme en glissant, le lundi de sa semaine en calendaire (CP-1), avec p la durée de la période et N le nombre de périodes —
- * intégré, fin : B + N·p − r tous les N·p ; intégré, début : B + (N − 1)·p tous les N·p. Inséré (les périodes se comptent en jours
- * actifs, les repos s'ajoutent) : fin, B + N·p tous les N·p + r (après la N-ième période) ; début, B + (N − 1)·p tous les N·p + r (avant
- * les jours actifs de la N-ième période). [Inséré, début : refusé — remplacé le 12/12/2026, Hermann : « laisse l'option active dans tous
- * les cas » ; placement C-7.]
+ * Repos du jour (D-702), ou `null`. Les repos insérés calés sur les périodes se posent au début du jour où la période se termine
+ * (fin) ou commence (début) ; ils occupent les jours suivants sans unité.
  */
-function restSeries(setting: CalendarSetting, rest: RestSetting, anchor: number): { readonly first: number; readonly cadence: number } {
-  const rhythm = restRhythm(rest);
-  if (rhythm === "CUSTOM") return { first: firstRestDay(rest, anchor), cadence: rest.cadenceDays };
-  const base = setting.periodMode === "CALENDAR" ? anchor - (isoWeekdayOf(anchor) - 1) : anchor;
-  const span = (rest.everyPeriods ?? 1) * setting.periodDays;
-  if (setting.restMode === "INSERTED")
-    return { first: rhythm === "PERIOD_END" ? base + span : base + span - setting.periodDays, cadence: span + rest.durationDays };
-  return rhythm === "PERIOD_END" ? { first: base + span - rest.durationDays, cadence: span } : { first: base + span - setting.periodDays, cadence: span };
+function restOfDay(setting: CalendarSetting, anchor: number, day: number, context: RestContext, record?: (rest: RestSetting) => void): RestSetting | null {
+  const rests = setting.rests;
+  if (rests.length === 0) return null;
+  const units = context.units + unitOffset(setting, anchor);
+  const hits: RestSetting[] = [];
+  // 1. Repos inséré calé sur les périodes, déjà commencé.
+  for (const rest of rests) {
+    if (rest.once === true || rest.mode !== "INSERTED" || restRhythm(rest) === "CUSTOM") continue;
+    const state = stateOf(context.states, rest.id);
+    if (state.pending > 0) {
+      state.pending -= 1;
+      hits.push(rest);
+    }
+  }
+  // 2. Repos inséré calé sur les périodes, qui commence aujourd'hui (aucun après le dernier jour actif : la marche s'arrête avant).
+  if (hits.length === 0)
+    for (const rest of rests) {
+      if (rest.once === true || rest.mode !== "INSERTED" || restRhythm(rest) === "CUSTOM") continue;
+      const state = stateOf(context.states, rest.id);
+      const span = (rest.everyPeriods ?? 1) * setting.periodDays;
+      const due = restRhythm(rest) === "PERIOD_END" ? units > 0 && units % span === 0 : units % span === span - setting.periodDays;
+      if (!due || state.insertedAt === units) continue;
+      state.insertedAt = units;
+      if (!occurrenceAllowed(setting, rest, state, day, day, context)) continue;
+      state.pending = rest.durationDays - 1;
+      hits.push(rest);
+      break;
+    }
+  const insertedPeriod = hits.length > 0;
+  // 3. Repos en jours du calendrier (personnalisé, unique) ; repos intégrés calés sur les périodes (sur un jour qui est une unité).
+  for (const rest of rests) {
+    let hit = false;
+    if (rest.once === true) {
+      const first = rest.firstDate === undefined ? Number.NaN : dayNumber(rest.firstDate);
+      hit = day >= first && day < first + rest.durationDays;
+    } else if (restRhythm(rest) === "CUSTOM") hit = customRestDay(setting, rest, anchor, day, context);
+    else if (rest.mode === "INTEGRATED" && !insertedPeriod) hit = integratedPeriodRestDay(setting, rest, anchor, day, context);
+    if (hit) hits.push(rest);
+  }
+  if (record !== undefined) for (const rest of hits) record(rest);
+  // Un placement inséré l'emporte ; sinon le premier repos de la liste.
+  return hits.find((rest) => rest.mode === "INSERTED") ?? hits[0] ?? null;
+}
+
+/** Jours de repos d'un réglage sans phases (échéances de phase ignorées) : fraction initiale, durée pour une fin (§ 1). */
+function restWalkWithoutPhases(setting: CalendarSetting, anchor: number, until: number, visit: (day: number, rest: RestSetting | null) => void): void {
+  const states = new Map<string, RestState>();
+  let units = 0;
+  for (let day = anchor; day <= until; day += 1) {
+    const rest = restOfDay(setting, anchor, day, { units, startDay: anchor, candidateIndex: null, states });
+    visit(day, rest);
+    if (rest === null || rest.mode !== "INSERTED") units += 1;
+  }
+}
+
+/** D-702 : unités (jours hors repos insérés) d'un réglage depuis l'ancrage, avant `day` (calcul sans phases) — découpage du plan. */
+export function unitsBefore(setting: CalendarSetting, anchorDate: LocalDate, day: LocalDate): number {
+  let units = 0;
+  const anchor = dayNumber(anchorDate);
+  if (dayNumber(day) <= anchor) return 0;
+  restWalkWithoutPhases(setting, anchor, dayNumber(day) - 1, (_day, rest) => {
+    if (rest === null || rest.mode !== "INSERTED") units += 1;
+  });
+  return units;
+}
+
+/** Le jour est-il un repos du réglage (calcul sans phases) ? Tests. */
+export function isRestDay(setting: CalendarSetting, anchor: number, day: number): boolean {
+  let result = false;
+  restWalkWithoutPhases(setting, anchor, day, (current, rest) => {
+    if (current === day) result = rest !== null;
+  });
+  return result;
 }
 
 /**
@@ -164,8 +280,11 @@ function initialFraction(setting: CalendarSetting, anchor: number): number {
   if (setting.periodMode !== "CALENDAR") return 0;
   const weekday = isoWeekdayOf(anchor);
   if (weekday === 1) return 0;
+  if (!hasInsertedRest(setting)) return 8 - weekday;
   let count = 0;
-  for (let day = anchor; day < anchor + (8 - weekday); day += 1) if (setting.restMode === "INTEGRATED" || !isRestDay(setting, anchor, day)) count += 1;
+  restWalkWithoutPhases(setting, anchor, anchor + (7 - weekday), (_day, rest) => {
+    if (rest === null || rest.mode !== "INSERTED") count += 1;
+  });
   return count;
 }
 
@@ -183,11 +302,20 @@ function plannedPhases(version: CalendarVersion, extendLast: boolean): PlannedPh
 function stepDay(version: CalendarVersion, phases: readonly PlannedPhase[], day: number, walk: Walk): CalendarDay | null {
   const setting = version.setting;
   const anchor = dayNumber(version.anchorDate);
-  if (setting.restMode === "INTEGRATED" ? day > anchor + setting.prescribedDays - 1 : walk.active >= setting.prescribedDays) return null;
-  const rest = walkRestDay(setting, anchor, day, phases, walk);
+  // Intégré seulement : E = ancrage + L − 1 ; avec un repos inséré : E est la L-ième unité (D-702 : les repos intégrés consomment).
+  if (hasInsertedRest(setting) ? walk.units >= setting.prescribedDays : day > anchor + setting.prescribedDays - 1) return null;
+  const candidate = candidatePhase(phases, walk);
+  const candidateIndex = candidate === undefined ? -1 : setting.phases.findIndex((phase) => phase.id === candidate.id);
+  const restOfThisDay = restOfDay(setting, anchor, day, { units: walk.units, startDay: walk.startDay, candidateIndex, states: walk.rests }, (rest) => {
+    const list = walk.restDays.get(rest.id);
+    if (list === undefined) walk.restDays.set(rest.id, [fromDayNumber(day)]);
+    else list.push(fromDayNumber(day));
+  });
+  const rest = restOfThisDay !== null;
+  const inserted = restOfThisDay?.mode === "INSERTED";
   let phaseId: string | null = null;
   if (phases.length > 0) {
-    if (rest && setting.restMode === "INSERTED") {
+    if (inserted) {
       // D-633 / calendrier « Repos à une transition », rappelés par Hermann le 12/12/2026 (frise au jour) : « Les jours de repos situés
       // à l'intérieur d'une phase comptent dans sa largeur […] ; inséré, il n'appartient à aucune phase et laisse un écart entre les
       // deux cadres. » Un repos qui précède le premier jour actif (début de période, au début du programme) est à l'intérieur de la
@@ -205,7 +333,8 @@ function stepDay(version: CalendarVersion, phases: readonly PlannedPhase[], day:
     walk.active += 1;
     walk.lastActivePhase = phaseId;
   }
-  return { date: fromDayNumber(day), rest, restMode: rest ? setting.restMode : null, phaseId };
+  if (!inserted) walk.units += 1;
+  return { date: fromDayNumber(day), rest, restMode: restOfThisDay?.mode ?? null, restId: restOfThisDay?.id ?? null, phaseId };
 }
 
 /** État consommé d'une version seule, de son ancrage à la veille de `until` (nouvel ancrage, Q3-1). */
@@ -234,7 +363,7 @@ export function computeProgramCalendar(versions: readonly CalendarVersion[]): Pr
     if (next !== undefined && dayNumber(next.effectiveFrom) <= day) {
       index += 1;
       if (next.anchorDate !== version.anchorDate) {
-        walk = { ...virtualWalk(next, dayNumber(next.effectiveFrom)), startDay: dayNumber(next.anchorDate) };
+        walk = { ...virtualWalk(next, dayNumber(next.effectiveFrom)), startDay: dayNumber(next.anchorDate), restDays: walk.restDays };
         day = Math.max(day, dayNumber(next.anchorDate));
       } else {
         // Même ancrage (Hermann, 13/12/2026 : structure « toujours alignée sur les périodes (D-632), quel que soit le jour de la
@@ -277,7 +406,52 @@ export function computeProgramCalendar(versions: readonly CalendarVersion[]): Pr
     phases: spans,
     // Phase unique (P-3) : elle couvre tout le programme, aucun dépassement.
     overflow: last.setting.phases.length <= 1 ? 0 : Math.max(0, planned - last.setting.prescribedDays),
+    restDays: keptRestDays(walk.restDays, days),
   };
+}
+
+/** Jours de repos relevés pendant la marche, limités aux jours retenus du programme (un nouvel ancrage écarte des jours). */
+function keptRestDays(recorded: ReadonlyMap<string, readonly LocalDate[]>, days: readonly CalendarDay[]): ReadonlyMap<string, readonly LocalDate[]> {
+  const kept = new Set(days.map((item) => item.date));
+  const result = new Map<string, readonly LocalDate[]>();
+  for (const [id, list] of recorded) {
+    const shown = [...new Set(list)].filter((date) => kept.has(date));
+    if (shown.length > 0) result.set(id, shown);
+  }
+  return result;
+}
+
+/**
+ * D-702 (Hermann, 15/12/2026 : « contrôle des dates et périodes pour qu'il n'y ait pas de recoupement de repos périodiques ; un repos
+ * unique peut être positionné n'importe où (dans une période qui a déjà des repos) sauf sur un autre repos ») : repos en conflit.
+ * Deux repos périodiques dont les plages (premier → dernier jour) se chevauchent ; un repos unique dont un jour est un jour d'un autre
+ * repos. Rend les identités en conflit.
+ */
+export function restConflicts(setting: CalendarSetting, calendar: Pick<ProgramCalendar, "restDays">): ReadonlySet<string> {
+  const conflicts = new Set<string>();
+  const range = (id: string) => {
+    const list = calendar.restDays.get(id);
+    return list === undefined || list.length === 0 ? null : { first: list[0]!, last: list[list.length - 1]! };
+  };
+  const periodic = setting.rests.filter((rest) => rest.once !== true);
+  for (let i = 0; i < periodic.length; i += 1)
+    for (let j = i + 1; j < periodic.length; j += 1) {
+      const a = range(periodic[i]!.id);
+      const b = range(periodic[j]!.id);
+      if (a !== null && b !== null && a.first <= b.last && b.first <= a.last) {
+        conflicts.add(periodic[i]!.id);
+        conflicts.add(periodic[j]!.id);
+      }
+    }
+  for (const rest of setting.rests.filter((item) => item.once === true)) {
+    const own = new Set(calendar.restDays.get(rest.id) ?? []);
+    for (const other of setting.rests)
+      if (other.id !== rest.id && (calendar.restDays.get(other.id) ?? []).some((date) => own.has(date))) {
+        conflicts.add(rest.id);
+        conflicts.add(other.id);
+      }
+  }
+  return conflicts;
 }
 
 /**
@@ -309,7 +483,7 @@ export function structureVersions(versions: readonly CalendarVersion[]): Calenda
 export function computeProgramStructure(versions: readonly CalendarVersion[]): ProgramCalendar {
   const collapsed = structureVersions(versions);
   const last = collapsed[collapsed.length - 1]!;
-  if (collapsed.length < versions.length && last.setting.restMode === "INSERTED") {
+  if (collapsed.length < versions.length && hasInsertedRest(last.setting)) {
     const end = computeProgramCalendar(versions).end;
     const prescribedDays = prescribedDaysForEnd(last.setting, last.anchorDate, end);
     if (prescribedDays > 0 && prescribedDays !== last.setting.prescribedDays) collapsed[collapsed.length - 1] = { ...last, setting: { ...last.setting, prescribedDays } };
@@ -339,10 +513,12 @@ export function withNewVersion(versions: readonly CalendarVersion[], setting: Ca
 export function prescribedDaysForEnd(setting: CalendarSetting, anchorDate: LocalDate, endDate: LocalDate): number {
   const anchor = dayNumber(anchorDate);
   const end = dayNumber(endDate);
-  if (setting.restMode === "INTEGRATED") return end - anchor + 1;
-  let active = 0;
-  for (let day = anchor; day <= end; day += 1) if (!isRestDay(setting, anchor, day)) active += 1;
-  return active;
+  if (!hasInsertedRest(setting)) return end - anchor + 1;
+  let units = 0;
+  restWalkWithoutPhases(setting, anchor, end, (_day, rest) => {
+    if (rest === null || rest.mode !== "INSERTED") units += 1;
+  });
+  return units;
 }
 
 /**
@@ -350,9 +526,9 @@ export function prescribedDaysForEnd(setting: CalendarSetting, anchorDate: Local
  * choisie) ; si le nouveau début tombe après F, la série garde son rythme et F devient le premier repos de la série qui commence au
  * plus tôt au nouveau début. La date du dernier repos ne bouge jamais.
  */
-export function restForNewStart(rest: RestSetting, previousStart: LocalDate, newStart: LocalDate): RestSetting {
+export function restForNewStart<T extends LegacyRestInput>(rest: T, previousStart: LocalDate, newStart: LocalDate): T {
   // Rythme de période (RP-2) : les repos suivent les périodes, donc le début ; rien à recaler.
-  if (restRhythm(rest) !== "CUSTOM") return rest;
+  if (restRhythm(rest) !== "CUSTOM" || rest.once === true) return rest;
   const first = rest.firstDate === undefined ? dayNumber(defaultFirstRest(rest, previousStart)) : dayNumber(rest.firstDate);
   const start = dayNumber(newStart);
   const shifted = first >= start ? first : first + Math.ceil((start - first) / rest.cadenceDays) * rest.cadenceDays;
@@ -365,8 +541,8 @@ export function restForNewStart(rest: RestSetting, previousStart: LocalDate, new
  * repos ne suivent pas le début (`restForNewStart`) ; `previousStart` absent : repos inchangés (réglage déjà calé sur F).
  */
 export function settingForNewStart(setting: CalendarSetting, newStart: LocalDate, currentEnd: LocalDate, endFixed: boolean, previousStart?: LocalDate): CalendarSetting {
-  const rest = setting.rest === null || previousStart === undefined ? setting.rest : restForNewStart(setting.rest, previousStart, newStart);
-  const moved = rest === setting.rest ? setting : { ...setting, rest };
+  const rests = previousStart === undefined ? setting.rests : setting.rests.map((rest) => restForNewStart(rest, previousStart, newStart));
+  const moved = rests.every((rest, index) => rest === setting.rests[index]) ? setting : { ...setting, rests };
   if (!endFixed) return moved;
   return { ...moved, prescribedDays: prescribedDaysForEnd(moved, newStart, currentEnd) };
 }

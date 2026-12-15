@@ -298,7 +298,11 @@ export const DATABASE_NAME = "kodjo.db";
  * **Échéances des routines (version 62, `migration062`, 15/12/2026)** : D-698 ; colonnes `routines.start_milestone` et
  * `end_milestone` ; début ou fin égal à celui du programme repris en échéance (D-635 remplacé). 001..061 inchangées.
  */
-export const DATABASE_VERSION = 62;
+/**
+ * **Plusieurs repos par programme (version 63, `migration063`, 15/12/2026)** : D-702 ; dans le réglage des versions du calendrier, le
+ * repos unique et son placement deviennent la liste `rests` (le repos actuel en premier). 001..062 inchangées.
+ */
+export const DATABASE_VERSION = 63;
 export const LOCAL_USER_SINGLETON_KEY = 1;
 /** Même patron que `LOCAL_USER_SINGLETON_KEY` — le Profil reste un agrégat singleton unique (`migration007`, plan §3.2). */
 export const LOCAL_PROFILE_SINGLETON_KEY = 1;

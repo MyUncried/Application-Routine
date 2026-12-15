@@ -2,7 +2,7 @@ import { describe, expect, it } from "@jest/globals";
 
 import { restWithFirstDate } from "../phaseMutations";
 import { computeProgramCalendar, defaultFirstRest, restForNewStart, settingForNewStart, type ProgramCalendar } from "../programCalendar";
-import { initialCalendarSetting, parseCalendarSetting, serializeCalendarSetting, validateCalendarSetting, type CalendarSetting, type RestSetting } from "../ProgramStructure";
+import { initialCalendarSetting, parseCalendarSetting, serializeCalendarSetting, validateCalendarSetting, type CalendarSetting, type LegacyRestInput as RestSetting, normalizeCalendarSetting, type CalendarSettingInput } from "../ProgramStructure";
 
 /**
  * D-690 (Hermann, 12/12/2026) — repos calés sur la date du premier repos F ; date du dernier repos facultative et ferme.
@@ -11,8 +11,8 @@ import { initialCalendarSetting, parseCalendarSetting, serializeCalendarSetting,
 
 const START = "2026-09-15";
 
-function setting(rest: RestSetting | null, partial: Partial<CalendarSetting> = {}): CalendarSetting {
-  return { ...initialCalendarSetting(42), rest, ...partial };
+function setting(rest: RestSetting | null, partial: Partial<CalendarSettingInput> = {}): CalendarSetting {
+  return normalizeCalendarSetting({ ...initialCalendarSetting(42), rest, ...partial });
 }
 
 function calendar(value: CalendarSetting, start = START): ProgramCalendar {
@@ -67,7 +67,7 @@ describe("D-690 — changement de début", () => {
   it("début avancé (avant F) : les repos ne bougent pas ; la fin suit le début", () => {
     const value = setting({ ...REST, firstDate: "2026-09-23" });
     const moved = settingForNewStart(value, "2026-09-10", "2026-10-26", false, START);
-    expect(moved.rest?.firstDate).toBe("2026-09-23");
+    expect(moved.rests[0]?.firstDate).toBe("2026-09-23");
     const result = calendar(moved, "2026-09-10");
     expect(rests(result).slice(0, 4)).toEqual(["2026-09-23", "2026-09-24", "2026-10-03", "2026-10-04"]);
     expect(result.end).toBe("2026-10-21");
@@ -75,7 +75,7 @@ describe("D-690 — changement de début", () => {
 
   it("F sans date choisie : posé depuis l'ancien début, puis conservé", () => {
     const moved = settingForNewStart(setting(REST), "2026-09-12", "2026-10-26", false, START);
-    expect(moved.rest?.firstDate).toBe("2026-09-23");
+    expect(moved.rests[0]?.firstDate).toBe("2026-09-23");
   });
 
   it("début après F : la série garde son rythme ; premier repos = premier de la série postérieur au début", () => {
@@ -98,7 +98,7 @@ describe("D-690 — changement de début", () => {
 
   it("la date du dernier repos ne bouge pas avec le début", () => {
     const moved = settingForNewStart(setting({ ...REST, firstDate: "2026-09-23", lastDate: "2026-10-05" }), "2026-09-20", "2026-10-26", false, START);
-    expect(moved.rest?.lastDate).toBe("2026-10-05");
+    expect(moved.rests[0]?.lastDate).toBe("2026-10-05");
   });
 });
 

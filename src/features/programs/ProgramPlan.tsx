@@ -332,7 +332,7 @@ export function ProgramPlan(props: ProgramPlanProps) {
         {rowFrozen ? shields : null}
         {/* Hermann, 13/12/2026 : « Textes "Semaines planifiées" et "Progression hebdo" pas en gras ». */}
         <Text style={[styles.title, isDescriptiveView(window.view) ? styles.titleRegular : null]} numberOfLines={1} testID="program-plan-title">
-          {window.view === "LIST" ? t.descriptive.titleList : window.view === "TABLE" ? t.descriptive.titleTable : planTitle(shown, model.end, model.today)}
+          {window.view === "LIST" ? t.descriptive.titleList : window.view === "TABLE" ? (props.descriptive?.weekly === false ? t.descriptive.titleTablePeriods : t.descriptive.titleTable) : planTitle(shown, model.end, model.today)}
         </Text>
         {/* Frise au jour (Hermann, 13/12/2026 : « retirer les deux boutons de défilements, cela se fait maintenant par glisser droit
             gauche de l'écran ») : sans flèches, comme la liste et le tableau ; le calendrier les garde. */}

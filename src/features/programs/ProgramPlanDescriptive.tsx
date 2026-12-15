@@ -15,6 +15,7 @@ import { WeekScrollTracker } from "./dayStripLayout";
 import { PhaseName } from "./PhaseName";
 import { headingTravels, stickyTranslate, type StickyScroll } from "./stickyScroll";
 import {
+  phaseChangeLine,
   phaseLength,
   phaseRows,
   restCount,
@@ -146,7 +147,19 @@ function useAnchor(anchorKey: string, onAnchor: ((y: number) => void) | undefine
 
 // ——— Liste par semaine (PROG 20d) ———
 
-function WeekCard({ plan, week, color, onOpenMovement }: { readonly plan: DescriptivePlan; readonly week: DescriptiveWeek; readonly color?: string; readonly onOpenMovement: OpenMovement }) {
+function WeekCard({
+  plan,
+  week,
+  color,
+  phaseNames,
+  onOpenMovement,
+}: {
+  readonly plan: DescriptivePlan;
+  readonly week: DescriptiveWeek;
+  readonly color?: string;
+  readonly phaseNames?: ReadonlyMap<string, string>;
+  readonly onOpenMovement: OpenMovement;
+}) {
   const rest = restLine(week);
   // D-694 (PROG 20d) : la première ligne (« Semaine N », dates) prend la couleur de sa phase ; texte foncé ou blanc selon le contraste.
   const onDark = color !== undefined && phaseTextTone(color) === "LIGHT";
@@ -171,6 +184,12 @@ function WeekCard({ plan, week, color, onOpenMovement }: { readonly plan: Descri
       </View>
       {color === undefined ? <View style={styles.weekRule} /> : null}
       <View style={styles.weekRows}>
+        {/* D-701 : semaine à cheval sur deux phases (période personnalisée) — ligne du changement, en tête de la carte. */}
+        {week.phaseChanges.map((change) => (
+          <Text key={change.date} style={styles.restLine} testID={`program-plan-week-${week.index}-phase-change`}>
+            {phaseChangeLine(phaseNames?.get(change.phaseId) ?? "", change.date)}
+          </Text>
+        ))}
         {week.rows.map((row) => (
           <View key={row.key} style={styles.exerciseRow} testID={`program-plan-week-${week.index}-row-${row.key}`}>
             <Photo photo={row.photo} size={40} testID={`program-plan-week-${week.index}-photo-${row.key}`} name={row.name} movementId={row.movementId} onOpenMovement={onOpenMovement} />
@@ -237,7 +256,7 @@ export function DescriptiveList({ plan, phaseNames, phaseColors, anchorIndex, on
       const cardAnchor = week.index === anchorIndex && firstIndex !== anchorIndex && anchorIndex > 0;
       items.push(
         <View key={`w${week.index}`} style={index === 0 ? null : styles.weekGap} onLayout={cardAnchor ? (event) => anchorLayout(event, -HEADING_BLOCK) : undefined}>
-          <WeekCard plan={plan} week={week} color={week.phaseId === null ? undefined : phaseColors?.get(week.phaseId)} onOpenMovement={onOpenMovement} />
+          <WeekCard plan={plan} week={week} color={week.phaseId === null ? undefined : phaseColors?.get(week.phaseId)} {...(phaseNames === undefined ? {} : { phaseNames })} onOpenMovement={onOpenMovement} />
         </View>,
       );
     });

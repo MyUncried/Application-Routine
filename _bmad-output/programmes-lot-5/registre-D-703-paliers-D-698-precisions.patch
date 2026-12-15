@@ -1,5 +1,5 @@
 diff --git "a/docs/Specifications-fonctionnelles/07 \342\200\223 Registre des d\303\251cisions de conception.md" "b/docs/Specifications-fonctionnelles/07 \342\200\223 Registre des d\303\251cisions de conception.md"
-index a40f3d42e..31cf24c47 100644
+index ef1b40157..6d97de030 100644
 --- "a/docs/Specifications-fonctionnelles/07 \342\200\223 Registre des d\303\251cisions de conception.md"	
 +++ "b/docs/Specifications-fonctionnelles/07 \342\200\223 Registre des d\303\251cisions de conception.md"	
 @@ -3633,7 +3633,7 @@ Principe acté de PAL-09 (document indépendant v1.2, p. 11) confirmé par D-633
@@ -20,19 +20,20 @@ index a40f3d42e..31cf24c47 100644
  - Changement de vue : la nouvelle vue affiche la période qui contient le jour sélectionné, sinon le premier jour visible de la vue précédente.
  - Sélection : une phase ou une routine sélectionnée le reste en changeant de vue ou de fenêtre, et sa carte reste affichée ; un jour sélectionné n'existe qu'en calendrier. Un élément supprimé n'est plus sélectionné et sa carte disparaît. Les actions de la carte suivent les règles d'édition (« Terminer la phase » seulement sur la phase en cours).
  - Le calendrier du programme n'est pas le Plan général (CE-UI-16), qui garde son parcours.
-@@ -3933,6 +3933,7 @@ Demande de Hermann du 14/12/2026 : « Quand on planifie une séance et qu'on l'a
- - **Repos (carte de structure)** : « Premier repos » (mode Personnalisé) et « Dernier repos » utilisent le même contrôle et les mêmes roulettes (débuts pour le premier, fins pour le dernier) ; à une date : calendrier. Valeur par défaut du dernier repos : « Fin du programme ».
- - **Échéances proposées (toutes)** : seulement celles qui tombent aujourd'hui ou plus tard ; une échéance de fin antérieure à l'échéance de début n'est pas proposée ; programme à phase unique : seulement « Début du programme » et « Fin du programme ».
- - Figma : « P-Planifier une séance — Format en lignes, Début à une échéance » (14821:26824) ; « PROG 13f Créer un programme — Structure, dernier repos à une échéance » (14821:26963).
+@@ -3931,6 +3931,7 @@ Demande de Hermann du 14/12/2026 : « Quand on planifie une séance et qu'on l'a
+ - **Hors programme** : rien ne change ; pas de contrôle segmenté.
+ - **Échéances proposées** : seulement celles qui tombent aujourd'hui ou plus tard ; une échéance de fin antérieure à l'échéance de début n'est pas proposée ; programme à phase unique : seulement « Début du programme » et « Fin du programme ».
+ - Figma : « P-Planifier une séance — Format en lignes, Fin à une échéance » (14826:26924) ; « … Début à une échéance » (14826:27085) ; « PROG 13f Créer un programme — Structure, dernier repos à une échéance » (14821:26963).
 +- [Précisé le 15/12/2026 (Hermann, validation du modèle de données et des questions de la session de développement)] **Données** : une échéance est une référence (début ou fin du programme, début ou fin d'une phase identifiée) ; la date est une valeur calculée, recalculée quand l'échéance bouge. **Phase supprimée** : l'échéance se replie sur le début ou la fin du programme. **Détachement** : les échéances deviennent des dates. **Suivi implicite** : remplace les bornes liées par égalité de dates de D-635 ; une routine « À une date » garde sa date ; à la migration, une routine rattachée dont le début ou la fin est égal à celui du programme reçoit l'échéance correspondante. **Routine sans répétition** : pas de ligne « Fin » ; le début à une échéance reste possible. **Dernier repos** : « Fin du programme » est l’échéance par défaut ; le bouton « Fin du programme » sous le calendrier (Q-D690-1) est retiré. **Ligne Début fusionnée** (Hermann, 15/12/2026 : « Fusionne les lignes début et Date […] le contrôle segmenté apparaît en haut en petit au dessus de la modale des échéance ou de la roulette ») : une seule ligne « Début » (date ou échéance, puis l’heure) ; la première valeur déplie le segmenté puis le calendrier ou la roulette des échéances. [Lignes « Échéance » et « Heure » séparées sous le début — remplacé.] **Ligne Fin fusionnée** (Hermann, 15/12/2026 : « Même chose pour les lignes Fin et Jusqu'à ») : routine rattachée, une seule ligne « Fin » (date ou échéance) qui déplie le segmenté puis le calendrier ou la roulette des fins ; hors programme inchangé. [Lignes « Échéance » et « Jusqu’au » sous la Fin — remplacé.] **Pendant avant Fin** (Hermann, 15/12/2026 : « Remet la ligne pendant avant la ligne fin. […] Il doit rester actif. Si on change pendant, Fin est recalculé avec la date exacte. Un seul cadre de Programme à Fin ») : Pendant toujours modifiable ; le changer fait passer la fin « À une date », à la date exacte ; Programme, Début, Répétition, Jours, Pendant et Fin dans un seul cadre. [Pendant et Jusqu’au grisés et calculés à une échéance ; deux cadres (D-697) — remplacé.]
  
  Classe B.
  
-@@ -3958,3 +3959,18 @@ Demande de Hermann du 14/12/2026 : « L'option "Après N séances" ne peut pas a
+@@ -3993,3 +3994,19 @@ Demande de Hermann du 15/12/2026 : « autoriser de définir plusieurs repos pour
+ - Figma : « PROG 13h Créer un programme — Plusieurs repos » (14830:26981).
  
- Classe B.
- 
-+### D-701 — Paliers : distance, paramètre ajouté, règle de passage, routine commencée, saisie de la matrice
+ Classe B. Remplace, dans D-690, l'interrupteur « Repos » et le repos unique par programme.
++
++### D-703 — Paliers : distance, paramètre ajouté, règle de passage, routine commencée, saisie de la matrice
 +
 +Décisions de Hermann du 14/12/2026 : questions Q5-4 à Q5-7 du lot 5 des programmes (réponses « Oui (Recommandé) » et « Le jour même (Recommandé) »), puis recette de la feuille « Paliers ».
 +

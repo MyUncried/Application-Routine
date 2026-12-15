@@ -6530,7 +6530,7 @@ D-668 : dans la matrice « Paliers », le choix « À la transition de phase » 
 - **Figma :** « PROG — 14 Paliers d'une routine — Matrice » (`13973:25338`) et « PROG — 14b Paramètres suivis » (`13993:25406`). Vérifié le 10/12/2026 : sans carte de confirmation, conforme. La ligne de planification de PROG 14 relève du second lot (D-669 P1).
 - **Accès :** depuis la ligne « Paliers » de la planification d'une routine rattachée (CE-PROG-02-C, D-633).
 - **Base :** tableau du format Progression (« Format Progression déplié, mouvement déployé », `13705:25071`).
-- **En-tête :** « Passer au palier suivant » [remplacé le 15/12/2026 par « Paliers déclenchés » (Hermann, recette de la feuille Paliers, D-701)], réglé une fois pour la routine (D-629) : Manuel, Après une durée (jours ou semaines), Après N séances, À la transition de phase (programme avec phases). Pas de ligne « Me demander de confirmer » (D-633).
+- **En-tête :** « Passer au palier suivant » [remplacé le 15/12/2026 par « Paliers déclenchés » (Hermann, recette de la feuille Paliers, D-703 — numéro D-701 avant le 15/12/2026)], réglé une fois pour la routine (D-629) : Manuel, Après une durée (jours ou semaines), Après N séances, À la transition de phase (programme avec phases). Pas de ligne « Me demander de confirmer » (D-633).
 - **Matrice :**
   - une ligne par paramètre suivi, regroupées par élément ; une colonne par palier ; une colonne Référence en lecture seule ;
   - ligne « Passage après » pour les natures durée et séances (valeur propre à chaque palier), absente pour Manuel et À la transition de phase ;

@@ -1,8 +1,10 @@
 import { Pressable, StyleSheet, Text } from "react-native";
 
-import { restRhythm, type CalendarSetting } from "@/domain/programs/ProgramStructure";
+import { isWeeklyPeriod, restRhythm, type CalendarSetting } from "@/domain/programs/ProgramStructure";
 import { fillTemplate } from "@/features/activities/movementChoicePresentation";
 import { strings } from "@/shared/i18n";
+
+import { weekdayDayMonth } from "./restSummary";
 import { colors, type } from "@/shared/ui/tokens";
 
 /**
@@ -14,6 +16,10 @@ import { colors, type } from "@/shared/ui/tokens";
  * D-690 (Hermann, 12/12/2026) : la phrase est le résumé du sélecteur de structure, inchangée, sans la conséquence entre parenthèses
  * (expliquée sous « Placement » dans le sélecteur) ; la toucher ouvre le sélecteur (`ProgramStructureCard`). [Mots qui basculent d'un
  * toucher, roues ouvertes depuis les nombres, conséquence entre parenthèses et raison sous la phrase — remplacés.]
+ *
+ * D-701 : en hebdomadaire, « semaine » remplace « période » — « Par semaines calendaires, avec 2 jours de repos en fin de semaine, une
+ * semaine sur 2, intégrés aux semaines. » D-702 : un seul repos, phrase inchangée ; plusieurs, « Par semaines calendaires, avec 2
+ * repos. » (Figma PROG 13h). Repos unique : « … avec 7 jours de repos le lun. 16 nov., insérés entre les semaines. » [choix de Claude].
  */
 
 const t = strings.programs.setting;
@@ -28,7 +34,9 @@ function plural(count: number, one: string, many: string): string {
 }
 
 export function ProgramSettingPhrase({ setting, onOpen }: SettingPhraseProps) {
-  const rest = setting.rest;
+  const weekly = isWeeklyPeriod(setting);
+  const rest = setting.rests.length === 1 ? setting.rests[0]! : null;
+  const many = setting.rests.length > 1;
   const cadenceUnit = rest?.cadenceUnit ?? "DAY";
   const rhythm = rest === null ? "CUSTOM" : restRhythm(rest);
   const cadenceCount = rest === null ? 0 : cadenceUnit === "WEEK" ? rest.cadenceDays / 7 : rest.cadenceDays;
@@ -40,24 +48,47 @@ export function ProgramSettingPhrase({ setting, onOpen }: SettingPhraseProps) {
   return (
     <Pressable onPress={onOpen} accessibilityRole="button" accessibilityHint={t.openAccessibility} testID="program-setting">
       <Text style={styles.phrase} testID="program-setting-phrase">
-        {t.byPeriods}
-        {value(setting.periodMode === "ROLLING" ? t.rolling : t.calendar, "program-setting-mode")}
-        {t.of}
-        {setting.periodMode === "ROLLING" ? value(String(setting.periodDays), "program-setting-period") : <Text style={styles.fixed}>{String(setting.periodDays)}</Text>}
-        {plural(setting.periodDays, t.daysAfterOne, t.daysAfterMany)}
-        {value(rest === null ? t.without : t.with, "program-setting-rest-toggle")}
-        {rest === null ? (
+        {weekly ? (
+          <>
+            {t.byWeeks}
+            {value(t.weeksCalendar, "program-setting-mode")}
+            {many ? t.plainWith : ", "}
+          </>
+        ) : (
+          <>
+            {t.byPeriods}
+            {value(t.rolling, "program-setting-mode")}
+            {t.of}
+            {value(String(setting.periodDays), "program-setting-period")}
+            {many ? `${plural(setting.periodDays, t.daysAfterOne, t.daysAfterMany).replace(/, $/, "")}${t.plainWith}` : plural(setting.periodDays, t.daysAfterOne, t.daysAfterMany)}
+          </>
+        )}
+        {many ? null : value(rest === null ? t.without : t.with, "program-setting-rest-toggle")}
+        {many ? (
+          <>
+            {value(fillTemplate(t.restCount, { count: String(setting.rests.length) }), "program-setting-rest-count")}
+            {"."}
+          </>
+        ) : rest === null ? (
           t.noRest
         ) : (
           <>
             {" "}
             {value(String(rest.durationDays), "program-setting-rest")}
             {rest.durationDays === 1 ? t.restDayOne : t.restDayMany}
-            {rhythm === "CUSTOM" ? (
+            {rest.once === true ? (
+              value(fillTemplate(t.onceOn, { date: rest.firstDate === undefined ? "" : weekdayDayMonth(rest.firstDate) }), "program-setting-once")
+            ) : rhythm === "CUSTOM" ? (
               <>
                 {cadenceUnit === "WEEK" ? t.everyWeeks : t.everyDays}
                 {value(String(cadenceCount), "program-setting-cadence")}{" "}
                 {value(cadenceUnit === "WEEK" ? (cadenceCount === 1 ? t.weekOne : t.weekMany) : cadenceCount === 1 ? t.dayOne : t.dayMany, "program-setting-cadence-unit")}
+              </>
+            ) : weekly ? (
+              // D-701 : « … de repos en fin de semaine, une semaine sur 2, … ».
+              <>
+                {value((rhythm === "PERIOD_END" ? t.atWeekEnd : t.atWeekStart).trimStart(), "program-setting-rhythm")}
+                {(rest.everyPeriods ?? 1) > 1 ? fillTemplate(t.oneWeekIn, { count: String(rest.everyPeriods) }) : null}
               </>
             ) : (
               // Rythme calé sur les périodes (CP-2) : « … de repos en fin de période[, toutes les N périodes], … ».
@@ -72,7 +103,10 @@ export function ProgramSettingPhrase({ setting, onOpen }: SettingPhraseProps) {
               )
             )}
             {", "}
-            {value(setting.restMode === "INTEGRATED" ? t.integrated : t.inserted, "program-setting-rest-mode")}
+            {value(
+              rest.mode === "INTEGRATED" ? (weekly ? t.integratedWeeks : t.integrated) : weekly ? t.insertedWeeks : t.inserted,
+              "program-setting-rest-mode",
+            )}
             {"."}
           </>
         )}
@@ -85,5 +119,4 @@ const styles = StyleSheet.create({
   // Figma PROG 16 et 17 : Inter Regular 15, interligne standard ; valeurs bleues sans cadre.
   phrase: { ...type.body, fontSize: 15, lineHeight: 24, color: colors.textPrimary },
   value: { fontFamily: "Inter_600SemiBold", fontWeight: "600", color: colors.primary },
-  fixed: { fontFamily: "Inter_600SemiBold", fontWeight: "600", color: colors.textPrimary },
 });

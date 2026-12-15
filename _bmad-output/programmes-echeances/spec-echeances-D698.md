@@ -108,7 +108,7 @@ Persistance : migration 062 (routines existantes inchangées, colonnes nulles) ;
 - Modèle de données validé tel que proposé.
 - **Q1** : « Suivi implicite par égalité de dates (D-635) : non. […] une fin qui suit le programme parce qu'elle tombe par hasard le même jour devient une règle cachée et ambiguë. » La migration 062 donne l'échéance « Fin du programme » aux routines rattachées dont la fin égale celle du programme, et « Début du programme » à celles dont le début égale le début du programme. Ensuite, seule l'échéance explicite fait suivre le programme ; une routine « À une date » garde sa date. D-635 annoté dans le patch du registre.
 - **Q2** : pas de ligne Fin sans répétition ; le début à une échéance reste possible.
-- **D-699** : code aligné. **Numérotation** : D-701 (premier numéro libre après D-700).
+- **D-699** : code aligné. **Numérotation** : D-701 (premier numéro libre après D-700). [Renuméroté D-703 le 15/12/2026 : la branche de documentation a attribué D-701 (période du programme) et D-702 (plusieurs repos) entre-temps ; patch régénéré sur `d1e757231`.]
 
 ## Implémentation (15/12/2026)
 

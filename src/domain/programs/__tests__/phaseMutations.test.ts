@@ -2,7 +2,7 @@ import { describe, expect, it } from "@jest/globals";
 
 import { addDays } from "@/domain/planning/Routine";
 
-import { addPhase, changePeriodMode, currentPeriods, removePhase, resizePhase, setRest, terminatePhase, type MutationContext } from "../phaseMutations";
+import { addPhase, changePeriodMode, currentPeriods, removePhase, resizePhase, setRests, terminatePhase, type MutationContext } from "../phaseMutations";
 import { computeProgramCalendar, withNewVersion } from "../programCalendar";
 import { FIRST_PHASE_ID, initialCalendarSetting, validateCalendarSetting, type CalendarSetting } from "../ProgramStructure";
 
@@ -160,11 +160,11 @@ describe("M8 et repos", () => {
   });
 
   it("repos inséré indisponible avec une fin fixe (D-673)", () => {
-    expect(setRest(initialCalendarSetting(30), { durationDays: 2, cadenceDays: 7 }, "INSERTED", true)).toEqual({
+    expect(setRests(initialCalendarSetting(30), [{ id: "rest-1", mode: "INSERTED", durationDays: 2, cadenceDays: 7 }], true)).toEqual({
       status: "REFUSED",
       reason: "INVALID",
       issues: ["REST_INSERTED_WITH_FIXED_END"],
     });
-    expect(setRest(initialCalendarSetting(30), { durationDays: 2, cadenceDays: 7 }, "INTEGRATED", true).status).toBe("OK");
+    expect(setRests(initialCalendarSetting(30), [{ id: "rest-1", mode: "INTEGRATED", durationDays: 2, cadenceDays: 7 }], true).status).toBe("OK");
   });
 });

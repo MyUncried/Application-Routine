@@ -123,7 +123,7 @@ async function restDaysByProgram(database: Database, programIds: readonly string
     byProgram.set(row.program_id, versions);
   }
   for (const [programId, versions] of byProgram) {
-    if (!versions.some((version) => version.setting.rest !== null)) continue;
+    if (!versions.some((version) => version.setting.rests.length > 0)) continue;
     const rests = programRestDays(computeProgramCalendar(versions));
     if (rests.integrated.length > 0 || rests.inserted.length > 0) result.set(programId, rests);
   }

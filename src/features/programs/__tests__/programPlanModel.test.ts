@@ -4,7 +4,7 @@ import { addDays, EVERY_TIME, type Routine } from "@/domain/planning/Routine";
 import type { AgendaExecution } from "@/domain/planning/occurrenceExecutions";
 import { routineOccurrences, withExpiry, type Occurrence } from "@/domain/planning/occurrences";
 import { computeProgramCalendar, structureVersions } from "@/domain/programs/programCalendar";
-import type { CalendarSetting, CalendarVersion } from "@/domain/programs/ProgramStructure";
+import { normalizeCalendarSetting, type CalendarSetting, type CalendarSettingInput, type CalendarVersion, type LegacyRestInput } from "@/domain/programs/ProgramStructure";
 import {
   buildProgramPlan,
   canShift,
@@ -52,15 +52,16 @@ const routine = (patch: Partial<Routine> = {}): Routine => ({
   ...patch,
 });
 
-const setting = (patch: Partial<CalendarSetting> = {}): CalendarSetting => ({
-  periodMode: "ROLLING",
-  periodDays: 7,
-  prescribedDays: 42,
-  rest: null,
-  restMode: "INTEGRATED",
-  phases: [],
-  ...patch,
-});
+const setting = (patch: Partial<CalendarSettingInput> = {}): CalendarSetting =>
+  normalizeCalendarSetting({
+    periodMode: "ROLLING",
+    periodDays: 7,
+    prescribedDays: 42,
+    rest: null,
+    restMode: "INTEGRATED",
+    phases: [],
+    ...patch,
+  });
 
 const execution = (key: string, status: AgendaExecution["businessStatus"], minutes = 20, rank = 1, routineId = "r1"): AgendaExecution => {
   const startedAt = new Date(`${key}:00`);
@@ -206,21 +207,21 @@ describe("jours du plan (D-633)", () => {
 
   it("repos intégrés ajoutés ou modifiés après le début (recette du 13/12/2026, « Tester ») : aucun repère aux dates d'effet ; inséré : repère", () => {
     const base = setting({ phases: [{ id: "p1", periods: 6, adjustDays: 0 }] });
-    const rest = { durationDays: 2, cadenceDays: 7 } as CalendarSetting["rest"];
+    const rest = { durationDays: 2, cadenceDays: 7 } as LegacyRestInput;
     const versions = [
       { effectiveFrom: START, anchorDate: START, setting: base },
-      { effectiveFrom: addDays(START, 1), anchorDate: START, setting: { ...base, rest } },
-      { effectiveFrom: addDays(START, 2), anchorDate: START, setting: { ...base, rest: { ...rest!, durationDays: 1 } } },
+      { effectiveFrom: addDays(START, 1), anchorDate: START, setting: normalizeCalendarSetting({ ...base, rest }) },
+      { effectiveFrom: addDays(START, 2), anchorDate: START, setting: normalizeCalendarSetting({ ...base, rest: { ...rest!, durationDays: 1 } }) },
     ];
     const starts = plan({ versions, routines: [] }).days.filter((day) => day.periodStart).map((day) => day.date);
     expect(starts.slice(0, 2)).toEqual([START, addDays(START, 7)]);
-    const inserted = [versions[0]!, { effectiveFrom: addDays(START, 1), anchorDate: START, setting: { ...base, rest, restMode: "INSERTED" as const } }];
+    const inserted = [versions[0]!, { effectiveFrom: addDays(START, 1), anchorDate: START, setting: normalizeCalendarSetting({ ...base, rest, restMode: "INSERTED" }) }];
     expect(plan({ versions: inserted, routines: [] }).days.filter((day) => day.periodStart).map((day) => day.date)).toContain(addDays(START, 1));
   });
 
   it("plan lu sur la structure (Hermann, 13/12/2026) : phases remplacées le jour du début, ni jour isolé ni repère collé", () => {
     const base = setting({ phases: [{ id: "p1", periods: 6, adjustDays: 0 }] });
-    const changed = { ...base, rest: { durationDays: 2, cadenceDays: 7 } as CalendarSetting["rest"], phases: [{ id: "m", periods: 1, adjustDays: 0 }, { id: "r", periods: 5, adjustDays: 0 }] };
+    const changed = normalizeCalendarSetting({ ...base, rest: { durationDays: 2, cadenceDays: 7 } as LegacyRestInput, phases: [{ id: "m", periods: 1, adjustDays: 0 }, { id: "r", periods: 5, adjustDays: 0 }] });
     const versions = [
       { effectiveFrom: START, anchorDate: START, setting: base },
       { effectiveFrom: addDays(START, 1), anchorDate: START, setting: changed },
@@ -295,8 +296,8 @@ describe("migration 052 — vue du plan mémorisée (D-672)", () => {
       [owner],
     );
     await migrateDatabase(db);
-    expect(DATABASE_VERSION).toBe(62);
-    expect(await db.getFirstAsync("PRAGMA user_version")).toEqual({ user_version: 62 });
+    expect(DATABASE_VERSION).toBe(63);
+    expect(await db.getFirstAsync("PRAGMA user_version")).toEqual({ user_version: 63 });
     const repository = new SqliteProgramRepository(db);
     expect(await repository.planView("p")).toBeNull();
     const before = await repository.editFingerprint("p", []);
@@ -324,7 +325,7 @@ describe("migration 056 — vues liste et tableau mémorisées (D-692, essai)", 
       );
     }
     await migrateDatabase(db);
-    expect(await db.getFirstAsync("PRAGMA user_version")).toEqual({ user_version: 62 });
+    expect(await db.getFirstAsync("PRAGMA user_version")).toEqual({ user_version: 63 });
     const repository = new SqliteProgramRepository(db);
     expect(await repository.planView("w")).toBeNull();
     expect(await repository.planView("d")).toBe("DAY");

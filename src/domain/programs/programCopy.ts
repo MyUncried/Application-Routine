@@ -68,15 +68,13 @@ export function copyOffset(program: Pick<Program, "startDate">, startDate: Local
 export function copiedCalendarSetting(program: Program, versions: readonly CalendarVersion[], startDate: LocalDate): CalendarSetting {
   const offset = copyOffset(program, startDate);
   const last = versions[versions.length - 1]?.setting ?? initialCalendarSetting(daysBetween(program.startDate, program.endDate) + 1);
-  const rest =
-    last.rest === null
-      ? null
-      : {
-          ...last.rest,
-          ...(last.rest.firstDate !== undefined ? { firstDate: addDays(last.rest.firstDate, offset) } : {}),
-          ...(last.rest.lastDate !== undefined ? { lastDate: addDays(last.rest.lastDate, offset) } : {}),
-        };
-  return settingForNewEnd({ ...last, rest }, startDate, addDays(program.endDate, offset));
+  // D-702 : chaque repos de la liste, dates (repos unique compris) décalées de l'écart.
+  const rests = last.rests.map((rest) => ({
+    ...rest,
+    ...(rest.firstDate !== undefined ? { firstDate: addDays(rest.firstDate, offset) } : {}),
+    ...(rest.lastDate !== undefined ? { lastDate: addDays(rest.lastDate, offset) } : {}),
+  }));
+  return settingForNewEnd({ ...last, rests }, startDate, addDays(program.endDate, offset));
 }
 
 /** Période de la copie, pour la feuille (Pendant et Fin grisés) et l'enregistrement. */

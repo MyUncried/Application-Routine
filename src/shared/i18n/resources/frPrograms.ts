@@ -159,6 +159,19 @@ export const programs = {
     endFixed: "Date de fin fixe",
     /** [Choix du lot 3, C16] raison de l'interrupteur indisponible (D-673 : des repos insérés reportent la fin). */
     endFixedUnavailable: "Des repos insérés reportent la fin : passez-les en intégrés pour fixer la date de fin.",
+    /**
+     * D-701 (Hermann, 14 et 15/12/2026 : « La ligne Période doit être intégrée à la modale de date du programme, juste avant le choix du
+     * thème » ; « "hebdomadaire" par défaut » ; « il faut conserver la phrase explicative en gris sous la ligne ») : ligne « Période »,
+     * segmenté « Hebdomadaire | Personnalisée », roulette « N jours » en personnalisée. [Durée et Type de période dans la carte de
+     * structure (D-690) — remplacés.]
+     */
+    period: "Période",
+    periodWeekly: "Hebdomadaire",
+    periodCustom: "Personnalisée",
+    periodWeeklyHint: "Du lundi au dimanche, selon le calendrier.",
+    periodCustomHint: "Comptées à partir du début du programme.",
+    periodDays: "jours",
+    periodDaysAccessibility: "Durée de la période, {value} jours",
     /** D-633 : « Enregistrer » pleine largeur en bas. */
     saveLabel: "Enregistrer",
     /** CE-PROG-02-C, état vide. */
@@ -210,6 +223,19 @@ export const programs = {
     cancel: "Annuler",
     validate: "Valider",
     openAccessibility: "Régler la structure du programme",
+    /** D-701 : en hebdomadaire, « semaine » remplace « période » (« Par semaines calendaires, avec 2 jours de repos en fin de semaine, une semaine sur 2, intégrés aux semaines. »). */
+    byWeeks: "Par ",
+    weeksCalendar: "semaines calendaires",
+    plainWith: ", avec ",
+    atWeekEnd: " en fin de semaine",
+    atWeekStart: " en début de semaine",
+    oneWeekIn: ", une semaine sur {count}",
+    integratedWeeks: "intégrés aux semaines",
+    insertedWeeks: "insérés entre les semaines",
+    /** D-702 : plusieurs repos, « Par semaines calendaires, avec 2 repos. » (détail dans la carte). */
+    restCount: "{count} repos",
+    /** D-702 : repos unique, « … avec 1 semaine de repos le lun. 16 nov., insérés entre les semaines. » [Choix de Claude, à valider.] */
+    onceOn: "le {date}",
   },
   /**
    * D-690 (12/12/2026, PROG 13d) : sélecteur de structure. Libellés et explications : textes de D-690.
@@ -261,6 +287,43 @@ export const programs = {
     integratedHint: "Les périodes de repos sont comptées dans la durée du programme, sa date de fin ne change pas.",
     insertedHint: "Les périodes de repos sont ajoutées à la durée du programme, sa date de fin est décalée.",
     unitAccessibility: "Unité, {value}",
+    /**
+     * D-702 (Hermann, 15/12/2026 : « pas d'interrupteur ; une ligne ajouter un repos ; une ligne par repos avec chacun sa synthèse ») :
+     * titre « Repos » centré, une ligne par repos, « Ajouter un repos » (Figma PROG 13h). [Interrupteur « Repos » — remplacé.]
+     */
+    title: "Repos",
+    addRest: "Ajouter un repos",
+    deleteRest: "Supprimer",
+    expandRest: "Afficher le réglage de ce repos",
+    /** Repos unique (D-702) : première valeur de la roulette de la fréquence ; ligne « Date » à la place du premier et du dernier repos. */
+    once: "Une fois",
+    date: "Date",
+    /** Synthèse d'un repos (D-702, PROG 13h) : « 2 jours toutes les 2 semaines » / « Fin de semaine · Accumulation → Intensification ». */
+    summaryEveryPeriods: "{duration} toutes les {count} {unit}",
+    summaryEachPeriod: "{duration} chaque {unit}",
+    summaryCustom: "{duration} {every}{cadence}",
+    summaryOnce: "{duration} le {date}",
+    detailStart: "Début de {unit}",
+    detailEnd: "Fin de {unit}",
+    detailCustom: "Personnalisé",
+    detailOnce: "Une fois",
+    detailInsertedOne: "inséré entre les {units}",
+    detailInsertedMany: "insérés entre les {units}",
+    programStart: "Début du programme",
+    /** Vocabulaire hebdomadaire (D-701) de la carte des repos. */
+    periodStartWeek: "Début\nde semaine",
+    periodEndWeek: "Fin\nde semaine",
+    weekOne: "semaine",
+    weekMany: "semaines",
+    atWeekEnd: "Chaque fin de semaine",
+    atWeekStart: "Chaque début de semaine",
+    atNthWeekEnd: "Fin de semaine, 1 fois sur {count}",
+    atNthWeekStart: "Début de semaine, 1 fois sur {count}",
+    everyWeeksAccessibility: "Toutes les {value} semaines",
+    integratedWeeks: "Intégrés aux semaines",
+    insertedWeeks: "Insérés entre les semaines",
+    /** D-702 : recoupement refusé. [Choix de Claude, à valider.] */
+    reasonOverlap: "Ce repos chevaucherait un autre repos.",
   },
   /**
    * Lot 3 (D-633, D-670, A07, P7) : phases de l'écran du programme. Libellés des choix : D-670 (textes de Hermann) ; noms par
@@ -310,6 +373,11 @@ export const programs = {
       /** Titre de la ligne du contrôle de vue (Hermann, 13/12/2026). [La période du programme — remplacé.] */
       titleList: "Semaines planifiées",
       titleTable: "Progression hebdo",
+      /** D-701 : tableau en période personnalisée. */
+      titleTablePeriods: "Progression par période",
+      /** D-701 : liste en période personnalisée, changement de phase dans une semaine. */
+      phaseChange: "Début de {name} · {day}",
+      phaseChangeElided: "Début d’{name} · {day}",
       openMovement: "Fiche du mouvement {name}",
       week: "Semaine {n}",
       period: "Période {n}",

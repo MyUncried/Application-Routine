@@ -22,14 +22,13 @@ let planning: PlanningService;
 let programs: ProgramService;
 let ids = 0;
 
-const REST: RestSetting = { durationDays: 2, cadenceDays: 5, rhythm: "CUSTOM", firstMilestone: { kind: "PHASE_START", phaseId: "b" }, lastMilestone: { kind: "PHASE_END", phaseId: "b" } };
+const REST: RestSetting = { id: "rest-1", mode: "INTEGRATED", durationDays: 2, cadenceDays: 5, rhythm: "CUSTOM", firstMilestone: { kind: "PHASE_START", phaseId: "b" }, lastMilestone: { kind: "PHASE_END", phaseId: "b" } };
 
 const setting = (aPeriods: number): CalendarSetting => ({
   periodMode: "ROLLING",
   periodDays: 7,
   prescribedDays: 7 * (aPeriods + 4),
-  rest: REST,
-  restMode: "INTEGRATED",
+  rests: [REST],
   phases: [
     { id: "a", periods: aPeriods, adjustDays: 0, name: "A" },
     { id: "b", periods: 2, adjustDays: 0, name: "B" },

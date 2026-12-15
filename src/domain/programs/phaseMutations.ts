@@ -1,8 +1,9 @@
 import { dayNumber, fromDayNumber, isoWeekdayOf } from "@/domain/planning/dayNumber";
 import type { LocalDate } from "@/domain/planning/Routine";
 
-import { defaultFirstRest, type ProgramCalendar } from "./programCalendar";
-import { restRhythm, validateCalendarSetting, type CalendarSetting, type CalendarSettingIssue, type PeriodMode, type PhaseSetting, type RestMode, type RestSetting } from "./ProgramStructure";
+import { computeProgramCalendar, defaultFirstRest, restConflicts, type ProgramCalendar } from "./programCalendar";
+import { milestoneDate, PROGRAM_END, PROGRAM_START, type ProgramMilestone } from "./programMilestones";
+import { restRhythm, validateCalendarSetting, type CalendarSetting, type CalendarSettingIssue, type PeriodMode, type PhaseSetting, type RestSetting } from "./ProgramStructure";
 
 /**
  * Mutations du réglage temporel (lot 1, 11/12/2026 ; calendrier § 4 et § 5 ; D-633, D-669 A01 et A05, D-670 ; P5 à P7). Fonctions
@@ -47,9 +48,9 @@ function checked(setting: CalendarSetting, endFixed: boolean): MutationResult {
   return issues.length > 0 ? { status: "REFUSED", reason: "INVALID", issues } : { status: "OK", setting };
 }
 
-/** Consommation d'une phase jusqu'à `until` inclus : jours de sa bande en intégré, jours actifs en inséré. */
-function consumedThrough(setting: CalendarSetting, calendar: ProgramCalendar, phaseId: string, until: LocalDate): number {
-  return calendar.days.filter((day) => day.phaseId === phaseId && day.date <= until && (setting.restMode === "INTEGRATED" || !day.rest)).length;
+/** Consommation d'une phase jusqu'à `until` inclus : jours de sa bande, hors repos insérés (D-702 : placement propre à chaque repos). */
+function consumedThrough(calendar: ProgramCalendar, phaseId: string, until: LocalDate): number {
+  return calendar.days.filter((day) => day.phaseId === phaseId && day.date <= until && day.restMode !== "INSERTED").length;
 }
 
 /**
@@ -62,7 +63,7 @@ export function currentPeriods(setting: CalendarSetting, calendar: ProgramCalend
   const index = setting.phases.findIndex((phase) => phase.id === phaseId);
   if (index < 0) return 0;
   if (index < setting.phases.length - 1) return setting.phases[index]!.periods;
-  const days = calendar.days.filter((day) => day.phaseId === phaseId && (setting.restMode === "INTEGRATED" || !day.rest)).length;
+  const days = calendar.days.filter((day) => day.phaseId === phaseId && day.restMode !== "INSERTED").length;
   return Math.max(1, Math.round(days / setting.periodDays));
 }
 
@@ -123,7 +124,10 @@ export function removePhase(setting: CalendarSetting, phaseId: string, context: 
   const heir = index === 0 ? 1 : index - 1;
   const receiver = setting.phases[heir]!;
   const phases = replacePhase(setting.phases, heir, { ...receiver, periods: receiver.periods + removed.periods, adjustDays: receiver.adjustDays + removed.adjustDays });
-  return { status: "OK", setting: { ...setting, phases: phases.filter((_, position) => position !== index) } };
+  return {
+    status: "OK",
+    setting: { ...setting, phases: phases.filter((_, position) => position !== index), rests: snappedRests(setting.rests, removed.id, receiver.id, context.calendar) },
+  };
 }
 
 /**
@@ -139,7 +143,7 @@ export function resizePhase(setting: CalendarSetting, phaseId: string, periods: 
   // Dernière phase : écart compté depuis sa durée courante (P3), non depuis sa durée enregistrée.
   const delta = periods - currentPeriods(setting, context.calendar, phaseId);
   if (delta === 0) return { status: "OK", setting };
-  const consumed = consumedThrough(setting, context.calendar, phaseId, context.today);
+  const consumed = consumedThrough(context.calendar, phaseId, context.today);
   if (periods * setting.periodDays + phase.adjustDays < consumed) return refused("BELOW_CONSUMED");
   const resized = replacePhase(setting.phases, index, { ...phase, periods });
   const last = index === setting.phases.length - 1;
@@ -163,8 +167,8 @@ export function terminatePhase(setting: CalendarSetting, phaseId: string, option
   const today = dayNumber(context.today);
   const endOfWeek = fromDayNumber(today + (7 - isoWeekdayOf(today)));
   const endDate = setting.periodMode === "CALENDAR" ? (endOfWeek < context.calendar.end ? endOfWeek : context.calendar.end) : context.today;
-  const consumed = consumedThrough(setting, context.calendar, phaseId, endDate);
-  const total = consumedThrough(setting, context.calendar, phaseId, context.calendar.end);
+  const consumed = consumedThrough(context.calendar, phaseId, endDate);
+  const total = consumedThrough(context.calendar, phaseId, context.calendar.end);
   const reduction = total - consumed;
   if (reduction <= 0) return { status: "OK", setting };
   const phase = setting.phases[index]!;
@@ -186,11 +190,85 @@ export function changePeriodMode(setting: CalendarSetting, mode: PeriodMode, has
 }
 
 /**
- * Ajouter, modifier ou supprimer le repos, ou changer son mode (D-633 ; P8 : effet demain, par la version). Fin fixe : inséré
- * indisponible (D-673, D-669 A01).
+ * D-702 : remplacer la liste des repos (ajout, modification, suppression, placement d'un repos ; P8 : effet demain, par la version).
+ * Fin fixe : inséré indisponible (D-673, D-669 A01). [Repos unique et placement du réglage (`setRest`, D-633) — remplacé.]
  */
-export function setRest(setting: CalendarSetting, rest: RestSetting | null, mode: RestMode, endFixed: boolean): MutationResult {
-  return checked({ ...setting, rest, restMode: mode }, endFixed);
+export function setRests(setting: CalendarSetting, rests: readonly RestSetting[], endFixed: boolean, start: LocalDate | null = null): MutationResult {
+  const result = checked({ ...setting, rests }, endFixed);
+  // D-702 (« contrôle des dates et périodes pour qu'il n'y ait pas de recoupement ») : vérifié sur le calendrier du réglage, depuis
+  // le début du programme (connu).
+  if (result.status !== "OK" || start === null || rests.length < 2) return result;
+  let calendar: ProgramCalendar;
+  try {
+    calendar = computeProgramCalendar([{ effectiveFrom: start, anchorDate: start, setting: result.setting }]);
+  } catch {
+    return result;
+  }
+  return restConflicts(result.setting, calendar).size > 0 ? { status: "REFUSED", reason: "INVALID", issues: ["REST_OVERLAP"] } : result;
+}
+
+/** D-702 : identité d'un nouveau repos, absente de la liste. */
+export function newRestId(rests: readonly Pick<RestSetting, "id">[]): string {
+  const used = new Set(rests.map((rest) => rest.id));
+  let index = rests.length + 1;
+  while (used.has(`rest-${index}`)) index += 1;
+  return `rest-${index}`;
+}
+
+/**
+ * D-702 (Hermann, 15/12/2026 : « un repos unique peut être positionné n'importe où (dans une période qui a déjà des repos) sauf sur un
+ * autre repos ») : jours où un repos peut commencer sans toucher un autre repos — chacun de ses jours (selon sa durée) hors des jours
+ * des autres repos. `calendar` : calendrier calculé sans le repos considéré.
+ */
+export function restFreeDay(day: LocalDate, durationDays: number, calendar: Pick<ProgramCalendar, "restDays">, exceptId: string | null = null): boolean {
+  const taken = new Set<LocalDate>();
+  for (const [id, days] of calendar.restDays) if (id !== exceptId) for (const date of days) taken.add(date);
+  for (let offset = 0; offset < durationDays; offset += 1) if (taken.has(fromDayNumber(dayNumber(day) + offset))) return false;
+  return true;
+}
+
+/**
+ * D-702 (« Phase supprimée : un repos borné par son échéance se recale sur l'échéance restante la plus proche ») : échéance de même
+ * côté (début ou fin) dont la date, dans le calendrier d'avant la suppression (bande de la phase héritière agrandie), est la plus
+ * proche ; à égalité, la plus tôt.
+ */
+function snappedMilestone(milestone: ProgramMilestone, removedId: string, heirId: string, calendar: ProgramCalendar): ProgramMilestone {
+  if (milestone.kind === "PROGRAM_START" || milestone.kind === "PROGRAM_END" || milestone.phaseId !== removedId) return milestone;
+  const removed = calendar.phases.find((phase) => phase.id === removedId);
+  if (removed === undefined || removed.bandStart === null || removed.bandEnd === null) return milestone.kind === "PHASE_START" ? PROGRAM_START : PROGRAM_END;
+  const removedStart = removed.bandStart;
+  const removedEnd = removed.bandEnd;
+  const target = dayNumber(milestoneDate(milestone, calendar));
+  const spans: { readonly id: string; readonly start: LocalDate; readonly end: LocalDate }[] = [];
+  for (const phase of calendar.phases) {
+    if (phase.id === removedId || phase.bandStart === null || phase.bandEnd === null) continue;
+    spans.push(
+      phase.id === heirId
+        ? { id: phase.id, start: phase.bandStart < removedStart ? phase.bandStart : removedStart, end: phase.bandEnd > removedEnd ? phase.bandEnd : removedEnd }
+        : { id: phase.id, start: phase.bandStart, end: phase.bandEnd },
+    );
+  }
+  const candidates: { readonly milestone: ProgramMilestone; readonly date: LocalDate }[] =
+    milestone.kind === "PHASE_START"
+      ? [{ milestone: PROGRAM_START, date: calendar.start }, ...spans.map((span) => ({ milestone: { kind: "PHASE_START" as const, phaseId: span.id }, date: span.start }))]
+      : [...spans.map((span) => ({ milestone: { kind: "PHASE_END" as const, phaseId: span.id }, date: span.end })), { milestone: PROGRAM_END, date: calendar.end }];
+  let best = candidates[0]!;
+  for (const candidate of candidates) {
+    const distance = Math.abs(dayNumber(candidate.date) - target);
+    const bestDistance = Math.abs(dayNumber(best.date) - target);
+    if (distance < bestDistance || (distance === bestDistance && candidate.date < best.date)) best = candidate;
+  }
+  return best.milestone;
+}
+
+function snappedRests(rests: readonly RestSetting[], removedId: string, heirId: string, calendar: ProgramCalendar): readonly RestSetting[] {
+  return rests.map((rest) => {
+    const first = rest.firstMilestone === undefined ? undefined : snappedMilestone(rest.firstMilestone, removedId, heirId, calendar);
+    const last = rest.lastMilestone === undefined ? undefined : snappedMilestone(rest.lastMilestone, removedId, heirId, calendar);
+    const { firstMilestone: _first, lastMilestone: _last, ...kept } = rest;
+    // « Fin du programme » s'enregistre sans échéance (valeur historique, D-698).
+    return { ...kept, ...(first === undefined ? {} : { firstMilestone: first }), ...(last === undefined || last.kind === "PROGRAM_END" ? {} : { lastMilestone: last }) };
+  });
 }
 
 /**
@@ -198,7 +276,7 @@ export function setRest(setting: CalendarSetting, rest: RestSetting | null, mode
  * S + c − r. Durée ou récurrence changée alors que F vaut encore la valeur par défaut : F suit la nouvelle valeur par défaut ; une date
  * choisie ne bouge plus. [Choix C1 du lot D-690, à présenter à Hermann.]
  */
-export function restWithFirstDate(previous: RestSetting | null, next: RestSetting, start: LocalDate): RestSetting {
+export function restWithFirstDate<T extends Pick<RestSetting, "durationDays" | "cadenceDays" | "firstDate" | "rhythm">>(previous: T | null, next: T, start: LocalDate): T {
   // Rythme de période (RP-2) : pas de date du premier repos ; une date personnalisée déjà posée est conservée (CP-4).
   if (restRhythm(next) !== "CUSTOM") return next;
   if (next.firstDate === undefined) return { ...next, firstDate: defaultFirstRest(next, start) };

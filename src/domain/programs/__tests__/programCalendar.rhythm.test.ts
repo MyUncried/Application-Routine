@@ -2,7 +2,7 @@ import { describe, expect, it } from "@jest/globals";
 
 import { restWithFirstDate } from "../phaseMutations";
 import { computeProgramCalendar, restForNewStart, settingForNewStart, type ProgramCalendar } from "../programCalendar";
-import { initialCalendarSetting, parseCalendarSetting, restRhythm, serializeCalendarSetting, validateCalendarSetting, type CalendarSetting, type RestSetting } from "../ProgramStructure";
+import { initialCalendarSetting, parseCalendarSetting, restRhythm, serializeCalendarSetting, validateCalendarSetting, type CalendarSetting, type LegacyRestInput as RestSetting, normalizeCalendarSetting, type CalendarSettingInput } from "../ProgramStructure";
 
 /**
  * D-690 mis à jour (Hermann, 12/12/2026) — repos calés sur les périodes (RP-2) : fin de période, r derniers jours de chaque N-ième
@@ -11,8 +11,8 @@ import { initialCalendarSetting, parseCalendarSetting, restRhythm, serializeCale
 
 const START = "2026-09-15";
 
-function setting(rest: RestSetting | null, partial: Partial<CalendarSetting> = {}): CalendarSetting {
-  return { ...initialCalendarSetting(42), rest, ...partial };
+function setting(rest: RestSetting | null, partial: Partial<CalendarSettingInput> = {}): CalendarSetting {
+  return normalizeCalendarSetting({ ...initialCalendarSetting(42), rest, ...partial });
 }
 
 function calendar(value: CalendarSetting, start = START): ProgramCalendar {

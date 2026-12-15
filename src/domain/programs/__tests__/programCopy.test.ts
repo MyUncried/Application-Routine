@@ -25,8 +25,7 @@ const setting: CalendarSetting = {
   periodMode: "ROLLING",
   periodDays: 7,
   prescribedDays: 91,
-  rest: { durationDays: 2, cadenceDays: 14, firstDate: "2027-01-16", lastDate: "2027-03-27" },
-  restMode: "INTEGRATED",
+  rests: [{ id: "rest-1", mode: "INTEGRATED", durationDays: 2, cadenceDays: 14, firstDate: "2027-01-16", lastDate: "2027-03-27" }],
   phases: [
     { id: "phase-1", periods: 4, adjustDays: 0, name: "Base" },
     { id: "phase-2", periods: 9, adjustDays: -1 },
@@ -69,7 +68,7 @@ describe("D-696 — brouillon de la feuille", () => {
 describe("D-696 — calendrier de la copie", () => {
   it("structure et phases conservées, dates des repos décalées, même durée : fin = nouveau début + durée d'origine", () => {
     const copied = copiedCalendarSetting(program, versions, "2027-02-01");
-    expect(copied).toEqual({ ...setting, rest: { ...setting.rest, firstDate: "2027-02-13", lastDate: "2027-04-24" } });
+    expect(copied).toEqual({ ...setting, rests: [{ ...setting.rests[0]!, firstDate: "2027-02-13", lastDate: "2027-04-24" }] });
     const period = copiedPeriod(program, versions, "2027-02-01");
     expect(period.endDate).toBe("2027-05-02");
     expect(period.prescribedDays).toBe(91);

@@ -1,7 +1,7 @@
 import { describe, expect, it } from "@jest/globals";
 
 import { computeProgramCalendar } from "@/domain/programs/programCalendar";
-import { parseCalendarSetting } from "@/domain/programs/ProgramStructure";
+import { parseCalendarSetting, normalizeCalendarSetting } from "@/domain/programs/ProgramStructure";
 import { DATABASE_VERSION } from "@/infrastructure/database/constants";
 import { migrateDatabase } from "@/infrastructure/database/migrateDatabase";
 import { applyMigration054 } from "@/infrastructure/database/migrations/migration054";
@@ -10,6 +10,14 @@ import { NodeSqliteDatabase } from "@/infrastructure/database/testing/NodeSqlite
 /**
  * Migration 054 (P-6, 12/12/2026) : « Migration : une phase sans nom par programme qui n'en a pas. » M-1 / T4 : depuis 53 seulement.
  */
+/** Repos unique de l'ancienne forme, lu dans la liste (D-702, migration 063 : le repos actuel devient le premier de la liste). */
+const legacyRest = (value: { rests: readonly object[] }) => {
+  const first = value.rests[0] as (Record<string, unknown> & { id?: string; mode?: string }) | undefined;
+  if (first === undefined) return null;
+  const { id: _id, mode: _mode, ...rest } = first;
+  return rest;
+};
+
 describe("migration 054 — une phase sans nom", () => {
   it("depuis 53 : versions sans phase → phase-1 sans nom, ⌊L / période⌋ ; avec phases : intactes ; calendrier inchangé ; idempotente", async () => {
     const db = NodeSqliteDatabase.openInMemory();
@@ -31,16 +39,16 @@ describe("migration 054 — une phase sans nom", () => {
       { id: "y", periods: 4, adjustDays: 0 },
     ];
     await insert("b", "2030-08-01", { ...base, phases: phased });
-    const before = computeProgramCalendar([{ effectiveFrom: "2030-08-01", anchorDate: "2030-08-01", setting: { ...base, periodMode: "ROLLING", restMode: "INTEGRATED", phases: [] } }]); // ancien réglage, sans phase (non lisible depuis P-1)
+    const before = computeProgramCalendar([{ effectiveFrom: "2030-08-01", anchorDate: "2030-08-01", setting: normalizeCalendarSetting({ ...base, periodMode: "ROLLING", restMode: "INTEGRATED", phases: [] }) }]); // ancien réglage, sans phase (non lisible depuis P-1)
     await migrateDatabase(db);
-    expect(DATABASE_VERSION).toBe(62);
-    expect(await db.getFirstAsync("PRAGMA user_version")).toEqual({ user_version: 62 });
+    expect(DATABASE_VERSION).toBe(63);
+    expect(await db.getFirstAsync("PRAGMA user_version")).toEqual({ user_version: 63 });
     const read = async (id: string, from = "2030-08-01") =>
       parseCalendarSetting((await db.getFirstAsync<{ setting_json: string }>("SELECT setting_json FROM program_calendar_versions WHERE program_id = ? AND effective_from = ?", [id, from]))!.setting_json);
     const a = await read("a");
     expect(a.phases).toEqual([{ id: "phase-1", periods: 8, adjustDays: 0 }]);
     expect((await read("a", "2030-08-20")).phases).toEqual([{ id: "phase-1", periods: 1, adjustDays: 0 }]);
-    expect(a.rest).toEqual({ ...rest, rhythm: "CUSTOM", everyPeriods: 1 }); // puis 055 (personnalisé)
+    expect(legacyRest(a)).toEqual({ ...rest, rhythm: "CUSTOM", everyPeriods: 1 }); // puis 055 (personnalisé)
     expect((await read("b")).phases).toEqual(phased);
     const after = computeProgramCalendar([{ effectiveFrom: "2030-08-01", anchorDate: "2030-08-01", setting: a }]);
     expect(after.end).toBe(before.end);

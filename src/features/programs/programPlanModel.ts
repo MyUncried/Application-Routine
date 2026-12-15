@@ -3,8 +3,8 @@ import { addDays, daysBetween, endDateForCount, forEndUnit, mondayOf, parseLocal
 import type { AgendaExecution } from "@/domain/planning/occurrenceExecutions";
 import type { Occurrence } from "@/domain/planning/occurrences";
 import type { ProgramPlanView } from "@/domain/programs/ProgramRepository";
-import type { CalendarVersion } from "@/domain/programs/ProgramStructure";
-import { isRestDay, type ProgramCalendar } from "@/domain/programs/programCalendar";
+import { hasInsertedRest, type CalendarVersion } from "@/domain/programs/ProgramStructure";
+import { unitsBefore, type ProgramCalendar } from "@/domain/programs/programCalendar";
 import { buildAgendaGroups } from "@/features/planning/agendaCards";
 import type { AgendaStatus } from "@/features/planning/RoutineAgendaCard";
 import type { SessionCatalogueProjection } from "@/features/sessions/sessionCatalogueProjection";
@@ -149,8 +149,8 @@ function sameCutting(a: CalendarVersion, b: CalendarVersion): boolean {
     a.anchorDate === b.anchorDate &&
     x.periodMode === y.periodMode &&
     x.periodDays === y.periodDays &&
-    x.restMode === y.restMode &&
-    (x.restMode === "INTEGRATED" || JSON.stringify(x.rest) === JSON.stringify(y.rest))
+    // D-702 : seuls les repos insérés déplacent le découpage.
+    JSON.stringify(x.rests.filter((rest) => rest.mode === "INSERTED")) === JSON.stringify(y.rests.filter((rest) => rest.mode === "INSERTED"))
   );
 }
 
@@ -165,19 +165,17 @@ function periodStarts(calendar: ProgramCalendar, versions: readonly CalendarVers
     if (version !== current) {
       if (current === undefined || !sameCutting(current, version)) starts.add(day.date);
       current = version;
-      // Jours actifs depuis l'ancrage de la nouvelle version, avant ce jour (inséré).
-      active = 0;
-      const anchor = dayNumber(version.anchorDate);
-      for (let number = anchor; number < dayNumber(day.date); number += 1) if (!isRestDay(setting, anchor, number)) active += 1;
+      // Unités (jours hors repos insérés, D-702) depuis l'ancrage de la nouvelle version, avant ce jour.
+      active = unitsBefore(setting, version.anchorDate, day.date);
     }
     const anchor = dayNumber(version.anchorDate);
     const number = dayNumber(day.date);
     if (setting.periodMode === "CALENDAR") {
       if (parseLocalDate(day.date).getDay() === 1) starts.add(day.date);
-    } else if (setting.rest !== null && setting.restMode === "INSERTED") {
-      if (!day.rest && active % setting.periodDays === 0) starts.add(day.date);
+    } else if (hasInsertedRest(setting)) {
+      if (day.restMode !== "INSERTED" && active % setting.periodDays === 0) starts.add(day.date);
     } else if ((number - anchor) % setting.periodDays === 0) starts.add(day.date);
-    if (!day.rest) active += 1;
+    if (day.restMode !== "INSERTED") active += 1;
   }
   return starts;
 }

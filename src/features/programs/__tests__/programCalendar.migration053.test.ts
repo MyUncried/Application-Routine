@@ -10,6 +10,14 @@ import { NodeSqliteDatabase } from "@/infrastructure/database/testing/NodeSqlite
  * Migration 053 (D-690, 12/12/2026) : « Les programmes existants reçoivent F = valeur par défaut et aucun dernier repos. »
  * M-1 / T4 : appliquée depuis 52 seulement.
  */
+/** Repos unique de l'ancienne forme, lu dans la liste (D-702, migration 063 : le repos actuel devient le premier de la liste). */
+const legacyRest = (value: { rests: readonly object[] }) => {
+  const first = value.rests[0] as (Record<string, unknown> & { id?: string; mode?: string }) | undefined;
+  if (first === undefined) return null;
+  const { id: _id, mode: _mode, ...rest } = first;
+  return rest;
+};
+
 describe("migration 053 — date du premier repos F", () => {
   it("depuis 52 : repos sans F → F = ancrage + c − r ; sans repos et déjà pourvue : intactes ; idempotente", async () => {
     const db = NodeSqliteDatabase.openInMemory();
@@ -29,14 +37,14 @@ describe("migration 053 — date du premier repos F", () => {
       JSON.stringify({ ...base, rest: { durationDays: 3, cadenceDays: 14 } }),
     ]);
     await migrateDatabase(db);
-    expect(DATABASE_VERSION).toBe(62);
-    expect(await db.getFirstAsync("PRAGMA user_version")).toEqual({ user_version: 62 });
+    expect(DATABASE_VERSION).toBe(63);
+    expect(await db.getFirstAsync("PRAGMA user_version")).toEqual({ user_version: 63 });
     const read = async (id: string, from = "2030-08-01") =>
       parseCalendarSetting((await db.getFirstAsync<{ setting_json: string }>("SELECT setting_json FROM program_calendar_versions WHERE program_id = ? AND effective_from = ?", [id, from]))!.setting_json);
-    expect((await read("a")).rest).toEqual({ durationDays: 2, cadenceDays: 10, firstDate: "2030-08-09", rhythm: "CUSTOM", everyPeriods: 1 }); // puis 055 (personnalisé)
-    expect((await read("a", "2030-08-20")).rest).toEqual({ durationDays: 3, cadenceDays: 14, firstDate: "2030-08-16", rhythm: "CUSTOM", everyPeriods: 1 });
-    expect((await read("b")).rest).toBeNull();
-    expect((await read("c")).rest).toEqual({ durationDays: 1, cadenceDays: 7, firstDate: "2030-08-03", rhythm: "CUSTOM", everyPeriods: 1 });
+    expect(legacyRest(await read("a"))).toEqual({ durationDays: 2, cadenceDays: 10, firstDate: "2030-08-09", rhythm: "CUSTOM", everyPeriods: 1 }); // puis 055 (personnalisé)
+    expect(legacyRest(await read("a", "2030-08-20"))).toEqual({ durationDays: 3, cadenceDays: 14, firstDate: "2030-08-16", rhythm: "CUSTOM", everyPeriods: 1 });
+    expect(legacyRest(await read("b"))).toBeNull();
+    expect(legacyRest(await read("c"))).toEqual({ durationDays: 1, cadenceDays: 7, firstDate: "2030-08-03", rhythm: "CUSTOM", everyPeriods: 1 });
     const snapshot = await db.getAllAsync("SELECT * FROM program_calendar_versions ORDER BY program_id, effective_from");
     await db.withExclusiveTransactionAsync(async (transaction) => applyMigration053(transaction));
     expect(await db.getAllAsync("SELECT * FROM program_calendar_versions ORDER BY program_id, effective_from")).toEqual(snapshot);

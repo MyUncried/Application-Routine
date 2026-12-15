@@ -118,8 +118,8 @@ describe("migration 061", () => {
        SELECT 'r', id, 'Genou', '2030-08-05', '08:00', NULL, NULL, NULL, NULL, NULL, NULL, NULL, 't', 'u' FROM users`,
     );
     await migrateDatabase(db);
-    expect(DATABASE_VERSION).toBe(62);
-    expect((await db.getFirstAsync<{ user_version: number }>("PRAGMA user_version"))?.user_version).toBe(62);
+    expect(DATABASE_VERSION).toBe(63);
+    expect((await db.getFirstAsync<{ user_version: number }>("PRAGMA user_version"))?.user_version).toBe(63);
     expect(await db.getFirstAsync("SELECT COUNT(*) AS count FROM routine_levels")).toEqual({ count: 0 });
     expect((await db.getAllAsync<{ name: string }>("PRAGMA table_info(executions)")).some((column) => column.name === "level_id")).toBe(true);
     expect(await db.getFirstAsync("SELECT COUNT(*) AS count FROM routine_occurrence_levels")).toEqual({ count: 0 });

@@ -15,7 +15,7 @@ const J = (n: number) => addDays("2026-09-15", n - 1);
 function rests(mode: RestMode, prescribedDays = 10): ProgramRestDays {
   return programRestDays(
     computeProgramCalendar([
-      { effectiveFrom: J(1), anchorDate: J(1), setting: { ...initialCalendarSetting(prescribedDays), rest: { durationDays: 2, cadenceDays: 5 }, restMode: mode } },
+      { effectiveFrom: J(1), anchorDate: J(1), setting: { ...initialCalendarSetting(prescribedDays), rests: [{ id: "rest-1", mode, durationDays: 2, cadenceDays: 5 }] } },
     ]),
   );
 }

@@ -5,7 +5,7 @@ import { resolveRoutineMilestones } from "@/domain/planning/routineMilestones";
 
 import { computeProgramCalendar, type ProgramCalendar } from "../programCalendar";
 import { milestoneChoices, milestoneDate, parseMilestone, PROGRAM_END, PROGRAM_START, serializeMilestone, type ProgramMilestone } from "../programMilestones";
-import { initialCalendarSetting, parseCalendarSetting, serializeCalendarSetting, type CalendarSetting, type RestSetting } from "../ProgramStructure";
+import { initialCalendarSetting, parseCalendarSetting, serializeCalendarSetting, type CalendarSetting, type LegacyRestInput as RestSetting, normalizeCalendarSetting, type CalendarSettingInput } from "../ProgramStructure";
 
 /**
  * D-698 (Hermann, 14/12/2026 ; modèle validé le 15/12/2026) — échéances du programme : référence (début ou fin du programme, début ou
@@ -19,8 +19,8 @@ const PHASES = [
   { id: "c", periods: 2, adjustDays: 0, name: "Retour à la course" },
 ];
 
-function setting(partial: Partial<CalendarSetting> = {}): CalendarSetting {
-  return { ...initialCalendarSetting(42), phases: PHASES, ...partial };
+function setting(partial: Partial<CalendarSettingInput> = {}): CalendarSetting {
+  return normalizeCalendarSetting({ ...initialCalendarSetting(42), phases: PHASES, ...partial });
 }
 
 function calendar(value: CalendarSetting = setting(), start = START): ProgramCalendar {
@@ -156,7 +156,7 @@ describe("D-698 — repos à une échéance (résolus pendant la marche du calen
 
   it("réglages : échéances relues à l'identique ; un dernier repos sans date reste « Fin du programme »", () => {
     const value = setting({ rest: { ...REST, firstMilestone: phaseStart("b"), lastMilestone: PROGRAM_END } });
-    expect(parseCalendarSetting(serializeCalendarSetting(value)).rest).toEqual(value.rest);
-    expect(parseCalendarSetting(serializeCalendarSetting(setting({ rest: REST }))).rest?.lastMilestone).toBeUndefined();
+    expect(parseCalendarSetting(serializeCalendarSetting(value)).rests).toEqual(value.rests);
+    expect(parseCalendarSetting(serializeCalendarSetting(setting({ rest: REST }))).rests[0]?.lastMilestone).toBeUndefined();
   });
 });

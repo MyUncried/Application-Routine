@@ -1,0 +1,75 @@
+# 2026-12-15 — PROGRAMMES-PERIODE-REPOS-D701-D702
+
+## Identifiant et objectif
+
+Développement BMAD de D-701 (période du programme dans la carte des dates, vocabulaire hebdomadaire/personnalisée, vues liste et tableau) et de D-702 (plusieurs repos par programme), d'après le registre et le contrat CE-PROG-02-C de la branche de documentation et les frames Figma PROG 13c à 13h.
+
+## Branche et commit de départ
+
+- Branche : `programmes/lot-5-paliers-20261214` (worktree `C:\Dev\kodjo-programmes-lot2`).
+- Départ : `04bda445b`.
+- Sources : `docs/programmes-paliers-reconciliation-20261210` @ `d1e757231` (non fusionnée) ; Figma `G6RY5Ebhgwb4AHIOYDwwvg`, nœuds 14409:25937, 14489:1425, 14687:26238, 14821:26963, 14827:26928, 14830:26981 (lecture seule).
+
+## Périmètre demandé
+
+D-701 et D-702 complets, primitives natives iOS, sans régression de la carte des dates, des thèmes (D-694), des échéances (D-698) ni des vues du plan ; synchronisation code/documentation ; tests (modèle et migration, non-recoupement, repos unique, vocabulaire, colonnes du tableau, liste par semaine en période personnalisée) ; liste de contrôles iPhone.
+
+## Périmètre réellement traité
+
+Tout le périmètre demandé. Détail et interprétations : `_bmad-output/programmes-periode-repos-d701-d702/spec-periode-repos-d701-d702.md`.
+
+## Constats
+
+- Le modèle passe d'un repos (`rest` + `restMode`) à une liste `rests[]`, chaque repos portant son placement ; la lecture des anciens réglages reste assurée (`normalizeCalendarSetting`), et la migration SQLite 063 convertit les réglages enregistrés.
+- Le calendrier natif SwiftUI ne sait pas griser des jours isolés : le non-recoupement d'un repos unique est garanti par refus avec raison (À CLARIFIER n° 1 de la spec).
+- Les 7 jours glissants deviennent « Personnalisée, 7 jours » (colonnes « P ») : conséquence directe de D-701.
+
+## Preuves et tests
+
+- `npx tsc --noEmit` : propre.
+- `npx eslint` sur les fichiers modifiés : propre. Les 43 erreurs d'`eslint src` sont dans des fichiers que ce lot ne touche pas (`src/domain/sessions`, `src/features/activities`), antérieures.
+- Jest (`-w 2`) : voir « Résultat Jest complet » ci-dessous.
+- Nouveaux tests : `programCalendar.d702.test.ts` (7), `programCalendar.migration063.test.ts` (1), `restSummary.d702.test.ts` (3), `planDescription.test.ts` (+2 D-701), `ProgramScreens.test.tsx` (bloc D-690/D-702 réécrit : 15 tests, dont plusieurs repos, repos unique, glisser, ligne Période).
+
+## Hypothèses non démontrées
+
+- Rendu et gestes sur iPhone (aucune vérification visuelle automatique, conformément aux règles du projet).
+- Le glisser à gauche est vérifié par l'action d'accessibilité de `SwipeActionsRow` ; le geste lui-même relève de ses tests et de l'iPhone.
+
+## Modifications réalisées
+
+Domaine (`ProgramStructure`, `programCalendar`, `phaseMutations`, `programCopy`), migration 063 et version de base 63, service et dépôt, écran du programme (ligne Période), carte des repos réécrite, synthèse des repos (`restSummary.ts`), phrase du réglage, vues liste et tableau, i18n FR/EN, tests adaptés (version 63 dans les tests de migration). Renumérotation du patch documentaire du lot 5 en D-703.
+
+## Éléments non corrigés ou hors périmètre
+
+- Contradiction D-698 « Pendant » (doc `41fb70bc4`) vs demande de Hermann (`413d836e5`) : À CLARIFIER, non traitée.
+- Erreurs eslint préexistantes hors programmes.
+- Aucune fusion de branche de documentation ; patch D-703 préparé, non appliqué.
+
+## Vérifications restant à effectuer sur iPhone
+
+1. Carte des dates : ligne « Période » entre « Date de fin fixe » et « Thème de couleurs » ; segmenté Hebdomadaire | Personnalisée, roulette « N jours », aides grises.
+2. Refus du changement de période après une séance passée : raison sous la ligne.
+3. Carte « Repos » : titre centré, « Ajouter un repos » bleu, synthèse sur deux lignes, chevron qui tourne, un seul repos déplié.
+4. « Une fois » en tête de la roulette de fréquence ; ligne « Date » ; synthèse « 1 semaine le lun. 16 nov. ».
+5. Date d'un repos unique sur un autre repos : refusée avec « Ce repos chevaucherait un autre repos. » (jours non grisés).
+6. Glisser à gauche pour supprimer, sans confirmation, dans la modale.
+7. Phrase « Par semaines calendaires, … » et « …, avec 2 repos. ».
+8. Liste en période personnalisée : semaines calendaires et ligne « Début d’… · jeu. 15 » ; tableau « P5 » + date, titre « Progression par période ».
+9. Programme existant après migration : son repos est le premier de la liste, calendrier inchangé.
+10. Suppression d'une phase bornant un repos : borne recalée sur l'échéance la plus proche.
+
+## Fichiers modifiés
+
+88 entrées (`git status --porcelain` avant commit) : code et tests sous `src/`, `_bmad-output/programmes-periode-repos-d701-d702/`, `_bmad-output/programmes-lot-5/`, `_bmad-output/programmes-echeances/`, ce rapport. Liste exacte : `git show --stat` du commit de livraison.
+
+## Commit final et état Git
+
+Commit de livraison : voir le message final de la mission (le hash ne peut pas figurer dans le commit qui le produit). Branche poussée sur `origin/programmes/lot-5-paliers-20261214`, sans fusion.
+
+## Résultat Jest complet
+
+- `npx jest -w 2` (toute la base) : 664 suites, 8 457 tests ; 8 365 réussis, 47 ignorés, 45 en échec dans 20 suites.
+- 3 échecs venaient de ce lot : `migration036`, `migration041`, `migration062` attendaient la version 62. Corrigés en 63, puis relancés : verts.
+- Les 42 autres échecs, dans 17 suites, concernent des fichiers que ce lot ne modifie pas : `src/features/sessions`, `src/features/activities`, `src/features/execution`, `app/__tests__/formatsWindowRoute`, `SqliteSessionRepository`, `mfn*`, et `pre4Story11Controls` (empreinte de `tokens.ts`). Ils sont déjà notés comme existants dans `2026-12-13_PROGRAMMES-CARTE-ROUTINE-COPIE-D695-D696.md` et `2026-12-14_D638-ROUTINES-COULEURS-PROGRAMMES.md`. Ce lot ne les corrige pas. Leur présence à `04bda445b` n'a pas été revérifiée, faute d'un second worktree équipé.
+- Suites des programmes, du planning et du domaine : vertes.

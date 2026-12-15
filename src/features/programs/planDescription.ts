@@ -1,5 +1,7 @@
 import { formatDistanceNumber, isDistanceUnit, readableUnit, systemOfUnit, type DistanceUnit } from "@/domain/activities/distance";
+import { dayNumber, isoWeekdayOf } from "@/domain/planning/dayNumber";
 import { addDays, parseLocalDate, type LocalDate } from "@/domain/planning/Routine";
+import { isWeeklyPeriod, type CalendarSetting } from "@/domain/programs/ProgramStructure";
 import { fillTemplate } from "@/features/activities/movementChoicePresentation";
 import type { ExercisePhoto, ExerciseVolume, VolumeUnit } from "@/features/sessions/sessionExerciseVolumes";
 import { strings } from "@/shared/i18n";
@@ -52,6 +54,11 @@ export type DescriptiveWeek = {
    */
   readonly next: boolean;
   readonly restDays: readonly LocalDate[];
+  /**
+   * D-701 : liste en période personnalisée — semaine calendaire à cheval sur deux phases, rangée sous la phase où elle commence ;
+   * changements de phase dans la semaine (« Début d'Intensification · jeu. 15 »). Vide sinon.
+   */
+  readonly phaseChanges: readonly { readonly phaseId: string; readonly date: LocalDate }[];
   /** Séances prévues de la semaine. */
   readonly sessions: number;
   readonly rows: readonly WeekRow[];
@@ -64,19 +71,55 @@ export type DescriptivePlan = {
   readonly phases: readonly DescriptivePhase[];
   /** Distance : unité d'affichage de chaque exercice, la même pour tout le programme. */
   readonly distanceUnits: ReadonlyMap<string, DistanceUnit>;
-  /** Périodes de 7 jours : « Semaine » ; sinon « Période ». */
+  /**
+   * D-701 : période hebdomadaire (calendaire, lundi–dimanche) : « Semaine », « S5 », « Progression hebdo » ; personnalisée :
+   * « Période », « P5 », « Progression par période ». [Périodes de 7 jours : « Semaine » — remplacé : 7 jours glissants sont une
+   * période personnalisée.]
+   */
   readonly weekly: boolean;
+  /** D-701 : découpage en semaines calendaires (vue liste en période personnalisée) : « Semaine N ». */
+  readonly calendarWeeks: boolean;
 };
 
+/** D-701 : découpage du plan — par période du programme (tableau ; liste en hebdomadaire) ou par semaine calendaire (liste). */
+export type PlanGrouping = "PERIOD" | "WEEK";
+
+type WeekRange = { first: LocalDate; last: LocalDate; phaseId: string | null; restDays: LocalDate[]; phaseChanges: { phaseId: string; date: LocalDate }[] };
+
+/**
+ * D-701 (Hermann, 15/12/2026 : « Vue liste : toujours par semaine calendaire (lundi–dimanche), quelle que soit la période ») : la
+ * semaine 1 contient le début du programme et peut être partielle ; une semaine à cheval sur deux phases se range sous la phase où elle
+ * commence et note le changement ; les repos restent dans leur semaine. Un trou du calendrier ouvre une semaine.
+ */
+export function calendarWeekRanges(model: ProgramPlanModel): readonly WeekRange[] {
+  const weeks: WeekRange[] = [];
+  let current: WeekRange | null = null;
+  let previousPhase: string | null = null;
+  for (const day of model.days) {
+    const gap = current !== null && addDays(current.last, 1) !== day.date;
+    if (current === null || isoWeekdayOf(dayNumber(day.date)) === 1 || gap) {
+      current = { first: day.date, last: day.date, phaseId: day.phaseId, restDays: [], phaseChanges: [] };
+      weeks.push(current);
+    } else {
+      current.last = day.date;
+      if (current.phaseId === null) current.phaseId = day.phaseId;
+      else if (day.phaseId !== null && previousPhase !== null && day.phaseId !== previousPhase) current.phaseChanges.push({ phaseId: day.phaseId, date: day.date });
+    }
+    if (day.phaseId !== null) previousPhase = day.phaseId;
+    if (day.rest) current.restDays.push(day.date);
+  }
+  return weeks;
+}
+
 /** Découpage en semaines : une par période ; une phase qui commence ou un trou de calendrier ouvre une semaine. */
-export function planWeeks(model: ProgramPlanModel): readonly { readonly first: LocalDate; readonly last: LocalDate; readonly phaseId: string | null; readonly restDays: readonly LocalDate[] }[] {
-  const weeks: { first: LocalDate; last: LocalDate; phaseId: string | null; restDays: LocalDate[] }[] = [];
+export function planWeeks(model: ProgramPlanModel): readonly WeekRange[] {
+  const weeks: WeekRange[] = [];
   let current: (typeof weeks)[number] | null = null;
   for (const day of model.days) {
     const phaseChange = current !== null && day.phaseId !== null && current.phaseId !== null && day.phaseId !== current.phaseId;
     const gap = current !== null && addDays(current.last, 1) !== day.date;
     if (current === null || day.periodStart || phaseChange || gap) {
-      current = { first: day.date, last: day.date, phaseId: day.phaseId, restDays: [] };
+      current = { first: day.date, last: day.date, phaseId: day.phaseId, restDays: [], phaseChanges: [] };
       weeks.push(current);
     } else {
       current.last = day.date;
@@ -87,8 +130,11 @@ export function planWeeks(model: ProgramPlanModel): readonly { readonly first: L
   return weeks;
 }
 
-export function buildDescriptivePlan(model: ProgramPlanModel, resolve: SessionVolumeResolver, periodDays: number): DescriptivePlan {
-  const ranges = planWeeks(model);
+export function buildDescriptivePlan(model: ProgramPlanModel, resolve: SessionVolumeResolver, setting: Pick<CalendarSetting, "periodMode">, grouping: PlanGrouping = "PERIOD"): DescriptivePlan {
+  const weekly = isWeeklyPeriod(setting);
+  // En hebdomadaire, les périodes sont les semaines calendaires : découpage inchangé (phases alignées sur les semaines).
+  const calendarWeeks = grouping === "WEEK" && !weekly;
+  const ranges = calendarWeeks ? calendarWeekRanges(model) : planWeeks(model);
   const marks = model.routines
     .flatMap((routine) => routine.marks)
     .filter((mark) => mark.state !== "DELETED")
@@ -132,6 +178,7 @@ export function buildDescriptivePlan(model: ProgramPlanModel, resolve: SessionVo
       current: model.today >= range.first && model.today <= range.last,
       next: false,
       restDays: range.restDays,
+      phaseChanges: range.phaseChanges,
       sessions,
       rows: weekRows,
     });
@@ -147,7 +194,7 @@ export function buildDescriptivePlan(model: ProgramPlanModel, resolve: SessionVo
   }
   const distanceUnits = new Map<string, DistanceUnit>();
   for (const [key, { unit, amount }] of largest) distanceUnits.set(key, readableUnit(amount, systemOfUnit(unit)));
-  return { weeks, phases, distanceUnits, weekly: periodDays === 7 };
+  return { weeks, phases, distanceUnits, weekly, calendarWeeks };
 }
 
 /** Semaine qui contient `day` (sinon la première). */
@@ -159,7 +206,7 @@ export function weekIndexOf(plan: DescriptivePlan, day: LocalDate): number {
 // ——— Textes ———
 
 export function weekTitle(plan: DescriptivePlan, week: DescriptiveWeek): string {
-  return fillTemplate(plan.weekly ? t.week : t.period, { n: String(week.index + 1) });
+  return fillTemplate(plan.weekly || plan.calendarWeeks ? t.week : t.period, { n: String(week.index + 1) });
 }
 
 export function weekShortTitle(plan: DescriptivePlan, week: DescriptiveWeek): string {
@@ -169,7 +216,7 @@ export function weekShortTitle(plan: DescriptivePlan, week: DescriptiveWeek): st
 /** Durée d'une phase dans la vue : « 4 semaines » (périodes de 7 jours), sinon « 4 périodes ». */
 export function phaseLength(plan: DescriptivePlan, phase: DescriptivePhase): string {
   const count = phase.weeks.length;
-  if (plan.weekly) return count === 1 ? t.weeksOne : fillTemplate(t.weeksMany, { count: String(count) });
+  if (plan.weekly || plan.calendarWeeks) return count === 1 ? t.weeksOne : fillTemplate(t.weeksMany, { count: String(count) });
   return count === 1 ? t.periodsOne : fillTemplate(t.periodsMany, { count: String(count) });
 }
 
@@ -194,6 +241,11 @@ export function weekStartShort(week: DescriptiveWeek): string {
 
 function weekdayDay(date: LocalDate): string {
   return parseLocalDate(date).toLocaleDateString(appLocaleTag, { weekday: "short", day: "numeric" });
+}
+
+/** D-701 : « Début d'Intensification · jeu. 15 » (élision devant une voyelle ou un h). */
+export function phaseChangeLine(name: string, date: LocalDate): string {
+  return fillTemplate(/^[aeiouyhàâäéèêëîïôöûüœ]/i.test(name) ? t.phaseChangeElided : t.phaseChange, { name, day: weekdayDay(date) });
 }
 
 /** « Repos · mar. 13 et mer. 14 » ; au-delà de deux jours consécutifs, « du lun. 12 au dim. 18 ». `null` : aucun repos. */

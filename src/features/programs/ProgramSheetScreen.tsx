@@ -15,9 +15,9 @@ import {
 } from "@/domain/programs/Program";
 import { dayNumber } from "@/domain/planning/dayNumber";
 import { resolveRoutineMilestones } from "@/domain/planning/routineMilestones";
-import { addPhase, currentPeriods, removePhase, resizePhase, terminatePhase, type MutationContext, type MutationRefusal, type MutationResult } from "@/domain/programs/phaseMutations";
+import { addPhase, changePeriodMode, currentPeriods, removePhase, resizePhase, terminatePhase, type MutationContext, type MutationRefusal, type MutationResult } from "@/domain/programs/phaseMutations";
 import { computeProgramCalendar, computeProgramStructure, settingForNewEnd, settingForNewStart, structureVersions, withNewVersion, type ProgramCalendar } from "@/domain/programs/programCalendar";
-import { initialCalendarSetting, serializeCalendarSetting, type CalendarSetting, type CalendarVersion } from "@/domain/programs/ProgramStructure";
+import { hasInsertedRest, initialCalendarSetting, isWeeklyPeriod, newProgramSetting, serializeCalendarSetting, type CalendarSetting, type CalendarVersion, type PeriodMode } from "@/domain/programs/ProgramStructure";
 import { fillTemplate } from "@/features/activities/movementChoicePresentation";
 import { SwipeActionsRow } from "@/features/activities/SwipeActionsRow";
 import { DateCalendar } from "@/features/planning/PlanningControls";
@@ -50,7 +50,7 @@ import { DEFAULT_PHASE_THEME, phaseColorMap } from "@/domain/programs/phaseTheme
 import { PHASE_THEME_LIST_HEIGHT, PhaseThemeDots, PhaseThemeList, themeName } from "./PhaseThemePicker";
 import { CALENDAR_HEIGHT, CALENDAR_ZONE_HEIGHT, PeriodDrawer, UNIT_WHEEL_WIDTH, usePeriodCalendarWidth, WHEEL_HEIGHT } from "./PeriodDrawer";
 import { PhaseCard, PhaseHeader, type PhaseItem, type PhaseTime } from "./ProgramPhases";
-import { ProgramStructureCard } from "./ProgramStructureCard";
+import { ProgramStructureCard, SEGMENT_ZONE, Segmented } from "./ProgramStructureCard";
 import { planDuration, ProgramPlan } from "./ProgramPlan";
 import { buildDescriptivePlan } from "./planDescription";
 import { buildProgramPlan, canShift, defaultPlanView, isDescriptiveView, openingDay, routinePhaseTotal, shiftWindow, windowFor, type PlanWindow, type ProgramPlanModel } from "./programPlanModel";
@@ -126,7 +126,9 @@ type Shortening = { readonly count: number; readonly shortened: boolean };
 
 /** D-696 (13/12/2026) : la copie a sa propre feuille (`ProgramCopySheet`). [`duplicateOf` : copie ouverte ici — remplacé.] */
 type Params = { readonly programId?: string };
-type PeriodRow = "START" | "DURATION" | "END" | "THEME";
+type PeriodRow = "START" | "DURATION" | "END" | "PERIOD" | "THEME";
+/** D-701 : durée d'une période personnalisée, de 1 à 60 jours (roulette « N jours »). */
+const PERIOD_DAY_VALUES = Array.from({ length: 60 }, (_, index) => index + 1);
 
 export function ProgramSheetScreen({ params }: { readonly params: Params }) {
   const router = useRouter();
@@ -171,6 +173,8 @@ export function ProgramSheetScreen({ params }: { readonly params: Params }) {
    * dépliée une fois la modale affichée (`onShow`). [Ligne dépliée dès l'ouverture — remplacé.]
    */
   const pendingRowRef = useRef<PeriodRow | null>(null);
+  /** D-701 : raison d'un changement de période refusé, à la place de l'explication grise. */
+  const [periodReason, setPeriodReason] = useState<string | null>(null);
   /**
    * Recette du 12/12/2026 (Hermann : « Aucun des paramètres modifiés dans la modale ne doivent changer le statut du bouton tant que la
    * modale n'est pas fermée. Lorsqu'elle l'est le bouton peut changer de statut et réouvrir la modale fait apparaître les choix déjà
@@ -187,7 +191,7 @@ export function ProgramSheetScreen({ params }: { readonly params: Params }) {
    * calendrier du domaine (intégré : début + L − 1 ; inséré : L-ième jour d'entraînement). `null` : pas encore chargé.
    */
   const [setting, setSetting] = useState<CalendarSetting | null>(() =>
-    params.programId === undefined ? initialCalendarSetting(DEFAULT_WEEKS * 7) : null,
+    params.programId === undefined ? newProgramSetting(DEFAULT_WEEKS * 7) : null,
   );
   const [storedSetting, setStoredSetting] = useState<CalendarSetting | null>(null);
   const [versions, setVersions] = useState<readonly CalendarVersion[]>([]);
@@ -783,6 +787,7 @@ export function ProgramSheetScreen({ params }: { readonly params: Params }) {
   };
   const closeCard = () => {
     pendingRowRef.current = null;
+    setPeriodReason(null);
     setCardOpen(false);
     setSelectedRow(null);
   };
@@ -801,6 +806,30 @@ export function ProgramSheetScreen({ params }: { readonly params: Params }) {
   };
   // M8 (D-633) : une séance du programme est passée ou commencée. [Approximation : une routine du programme a déjà commencé.]
   const periodModeLocked = listed.some((routine) => routine.startDate <= programs.today());
+  /**
+   * D-701 (Hermann, 14 et 15/12/2026) : « Hebdomadaire » = période calendaire du lundi au dimanche ; « Personnalisée » = période
+   * glissante de N jours depuis le début du programme. Le changement passe par le domaine (`changePeriodMode` : M8, validation) ;
+   * un refus écrit sa raison sous la ligne.
+   */
+  const periodWeekly = isWeeklyPeriod(current);
+  const changePeriod = (mode: PeriodMode, days: number) => {
+    const result = changePeriodMode({ ...current, periodDays: days, periodUnit: "DAY" }, mode, mode !== current.periodMode && periodModeLocked, draft.endFixed === true);
+    if (result.status === "OK") {
+      setPeriodReason(null);
+      changeSetting(result.setting);
+      return;
+    }
+    const issue = result.issues?.[0];
+    setPeriodReason(
+      result.reason === "OCCURRENCES_STARTED"
+        ? strings.programs.setting.reasonStarted
+        : issue === "REST_LONGER_THAN_PERIOD"
+          ? strings.programs.setting.reasonRestLongerThanPeriod
+          : issue === "REST_INSERTED_CALENDAR_NOT_WEEKS"
+            ? strings.programs.setting.reasonCalendarWeeks
+            : strings.programs.setting.reasonInvalid,
+    );
+  };
   // ——— Phases (lot 3 ; D-633, D-670, A07 ; mutations du domaine M1 à M7) ———
   const today = programs.today();
   const contextFor = (start: LocalDate | null, base: CalendarSetting): MutationContext | null =>
@@ -1052,7 +1081,7 @@ export function ProgramSheetScreen({ params }: { readonly params: Params }) {
   const descriptiveShown = planModel !== null && effectiveWindow !== null && isDescriptiveView(effectiveWindow.view);
   const descriptivePlan =
     descriptiveShown
-      ? buildDescriptivePlan(planModel, (mark) => (mark.sessionId === null ? [] : (projections.get(mark.sessionId)?.exerciseVolumes ?? [])), current.periodDays)
+      ? buildDescriptivePlan(planModel, (mark) => (mark.sessionId === null ? [] : (projections.get(mark.sessionId)?.exerciseVolumes ?? [])), current, effectiveWindow.view === "LIST" ? "WEEK" : "PERIOD")
       : undefined;
   // Positionnement de la liste et du tableau sur la semaine de référence (D-692) : à l'ouverture de l'écran seulement, la page défile
   // jusqu'à elle, sous la zone de contexte. Changement de vue au contrôle : aucune modification de la position verticale (Hermann, 13/12/2026).
@@ -1110,7 +1139,7 @@ export function ProgramSheetScreen({ params }: { readonly params: Params }) {
   };
 
   // D-673 : avec des repos insérés (qui reportent la fin), la date de fin ne peut pas être fixée.
-  const fixedUnavailable = !(draft.endFixed === true) && current.rest !== null && current.restMode === "INSERTED";
+  const fixedUnavailable = !(draft.endFixed === true) && hasInsertedRest(current);
   const durationText = draft.startDate === null || draft.endDate === null ? t.chooseDate : `${duration.count} ${unitLabel(duration.unit, duration.count)}`;
   const startText = draft.startDate === null ? t.chooseDate : formatDayMonthYear(draft.startDate);
   const endText = draft.endDate === null ? t.chooseDate : formatDayMonthYear(draft.endDate);
@@ -1459,7 +1488,6 @@ export function ProgramSheetScreen({ params }: { readonly params: Params }) {
         start={draft.startDate}
         end={draft.endDate}
         endFixed={draft.endFixed === true}
-        periodModeLocked={periodModeLocked}
         onChange={changeSetting}
         programName={draft.name}
       />
@@ -1575,6 +1603,64 @@ export function ProgramSheetScreen({ params }: { readonly params: Params }) {
                   {t.endFixedUnavailable}
                 </Text>
               ) : null}
+              {/* D-701 (Hermann, 15/12/2026 : « La ligne Période doit être intégrée à la modale de date du programme, juste avant le
+                  choix du thème ») : ligne « Période » (Figma PROG 13c `14409:25937`, PROG 13g `14827:26928`) — valeur à droite
+                  (« Hebdomadaire » ou « N jours »), explication grise dessous ; déployée : segmenté natif « Hebdomadaire | Personnalisée »,
+                  puis, en personnalisée, roulette native « N jours ». */}
+              <View style={styles.separator} />
+              <Pressable
+                onPress={() => {
+                  setPeriodReason(null);
+                  selectRow("PERIOD");
+                }}
+                accessibilityRole="button"
+                accessibilityLabel={`${t.period}, ${periodWeekly ? t.periodWeekly : `${current.periodDays} ${t.periodDays}`}`}
+                accessibilityState={{ selected: selectedRow === "PERIOD" }}
+                testID="program-period-period"
+              >
+                <View style={styles.periodRow}>
+                  <Text style={styles.periodRowLabel}>{t.period}</Text>
+                  <View style={[styles.periodRowValue, selectedRow === "PERIOD" ? styles.periodRowValueSelected : null]}>
+                    <Text style={styles.periodRowValueText} testID="program-period-period-value">
+                      {periodWeekly ? t.periodWeekly : `${current.periodDays} ${t.periodDays}`}
+                    </Text>
+                  </View>
+                </View>
+                <Text style={styles.periodHint} testID="program-period-period-hint">
+                  {periodReason ?? (periodWeekly ? t.periodWeeklyHint : t.periodCustomHint)}
+                </Text>
+              </Pressable>
+              <PeriodDrawer open={selectedRow === "PERIOD"} height={SEGMENT_ZONE + (periodWeekly ? 0 : WHEEL_HEIGHT)} separator={null} testID="program-period-period-drawer">
+                <View style={styles.periodSegmentZone}>
+                  <Segmented
+                    options={[
+                      { value: "CALENDAR", label: t.periodWeekly, available: periodWeekly || !periodModeLocked },
+                      { value: "ROLLING", label: t.periodCustom, available: !periodWeekly || !periodModeLocked },
+                    ]}
+                    value={current.periodMode}
+                    onChange={(mode) => (mode === current.periodMode ? undefined : changePeriod(mode as PeriodMode, mode === "CALENDAR" ? 7 : current.periodDays))}
+                    testID="program-period-mode-segmented"
+                  />
+                </View>
+                {periodWeekly ? null : (
+                  <View style={styles.wheel} testID="program-period-days-wheel-zone">
+                    <PlanningWheel
+                      height={WHEEL_HEIGHT}
+                      columns={[
+                        {
+                          values: PERIOD_DAY_VALUES,
+                          selected: current.periodDays,
+                          unit: t.periodDays,
+                          onChange: (days) => changePeriod("ROLLING", days),
+                          accessibilityLabel: fillTemplate(t.periodDaysAccessibility, { value: String(current.periodDays) }),
+                          testID: "program-period-days-wheel",
+                        },
+                      ]}
+                      android={null}
+                    />
+                  </View>
+                )}
+              </PeriodDrawer>
               {/* D-694 (Hermann, 13/12/2026 : « le mettre avec le choix des dates » ; « retirer le titre du thème à côté des couleurs ») :
                   « Thème de couleurs » en dernière ligne, six pastilles du thème ; déployée comme les autres lignes, la liste des thèmes ;
                   toucher un thème l'applique (PROG 13e). */}
@@ -1905,6 +1991,9 @@ const styles = StyleSheet.create({
   // PROG 13c / 13d (D-690) : lignes de 44.
   periodRow: { height: 44, flexDirection: "row", alignItems: "center", justifyContent: "space-between", paddingHorizontal: spacing[16] },
   periodRowLabel: { ...type.body, fontSize: 15, color: colors.textPrimary },
+  // D-701 (PROG 13g) : explication grise, plus petite, sous la ligne « Période » ; segmenté centré dessous.
+  periodHint: { ...type.supporting, fontSize: 12, color: colors.textSecondary, paddingHorizontal: spacing[16], marginTop: -spacing[8], paddingBottom: spacing[8] },
+  periodSegmentZone: { height: SEGMENT_ZONE },
   periodRowValue: { paddingHorizontal: spacing[8], paddingVertical: 4, borderRadius: 8 },
   periodRowValueSelected: { backgroundColor: colors.contextBand },
   // Pastilles du thème (Figma PROG 13e : fond actif 30 de haut).

@@ -5,7 +5,7 @@ import { GestureHandlerRootView } from "react-native-gesture-handler";
 
 import type { LocalDate } from "@/domain/planning/Routine";
 import { computeProgramCalendar } from "@/domain/programs/programCalendar";
-import type { CalendarSetting, CalendarVersion } from "@/domain/programs/ProgramStructure";
+import { normalizeCalendarSetting, type CalendarSetting, type CalendarVersion } from "@/domain/programs/ProgramStructure";
 import { ProgramPlan } from "@/features/programs/ProgramPlan";
 import {
   buildProgramPlan,
@@ -28,14 +28,15 @@ const START = "2026-09-15";
 const W = 354;
 const CELL = W / 7;
 
-const setting = (phases: CalendarSetting["phases"], periodDays = 7): CalendarSetting => ({
-  periodMode: "ROLLING",
-  periodDays,
-  prescribedDays: 42,
-  rest: null,
-  restMode: "INTEGRATED",
-  phases,
-});
+const setting = (phases: CalendarSetting["phases"], periodDays = 7): CalendarSetting =>
+  normalizeCalendarSetting({
+    periodMode: "ROLLING",
+    periodDays,
+    prescribedDays: 42,
+    rest: null,
+    restMode: "INTEGRATED",
+    phases,
+  });
 
 const THREE = [
   { id: "A", periods: 2, adjustDays: 0 },

@@ -21,6 +21,18 @@ export type RestMode = "INTEGRATED" | "INSERTED";
  * si `lastDate` est posée, aux repos qui commencent au plus tard ce jour-là. [Avant : comptés depuis le début — remplacé.]
  */
 export type RestSetting = {
+  /**
+   * D-702 (Hermann, 15/12/2026 : « autoriser de définir plusieurs repos pour un programme ») : identité stable du repos dans la liste
+   * du réglage (« rest-1 » pour le repos repris des données existantes, migration 063).
+   */
+  readonly id: string;
+  /** D-702 : placement propre à chaque repos (intégré ou inséré). [Placement unique du réglage (`restMode`, D-633) — remplacé.] */
+  readonly mode: RestMode;
+  /**
+   * D-702 : repos unique (« Une fois ») — `durationDays` jours à partir de `firstDate` (ligne « Date »), sans récurrence ; la cadence,
+   * le rythme et les bornes sont conservés pour un retour à la récurrence, sans effet.
+   */
+  readonly once?: true;
   readonly durationDays: number;
   readonly cadenceDays: number;
   /**
@@ -58,7 +70,7 @@ export type RestSetting = {
 export type RestRhythm = "PERIOD_END" | "PERIOD_START" | "CUSTOM";
 
 /** Rythme effectif d'un repos (absent : personnalisé, RP-7). */
-export function restRhythm(rest: RestSetting): RestRhythm {
+export function restRhythm(rest: Partial<LegacyRestInput>): RestRhythm {
   return rest.rhythm ?? "CUSTOM";
 }
 
@@ -87,8 +99,11 @@ export type CalendarSetting = {
   readonly periodUnit?: "DAY" | "WEEK";
   /** Durée prescrite L : jours du calendrier en intégré ; jours d'entraînement en inséré (calendrier § 1). */
   readonly prescribedDays: number;
-  readonly rest: RestSetting | null;
-  readonly restMode: RestMode;
+  /**
+   * D-702 : repos du programme, dans l'ordre de la carte ; vide : sans repos. Jours de repos = union des repos de la liste.
+   * [Repos unique `rest` et placement `restMode` du réglage (D-633, D-690) — remplacés le 15/12/2026 ; migration 063.]
+   */
+  readonly rests: readonly RestSetting[];
   /**
    * Au moins une phase (P-1, Hermann, 12/12/2026 : « Un programme a toujours au moins une phase. »). Une seule : la phase unique,
    * qui couvre tout le programme. [Vide : « Sans phase » ; sinon au moins deux phases (M1, M4) — remplacé.]
@@ -113,7 +128,46 @@ export function solePhase(prescribedDays: number, periodDays: number, id = FIRST
 
 /** Réglage initial d'un programme : glissant 7 jours, sans repos, une phase sans nom (P-1), L = durée de la période du programme. */
 export function initialCalendarSetting(prescribedDays: number): CalendarSetting {
-  return { periodMode: "ROLLING", periodDays: 7, prescribedDays, rest: null, restMode: "INTEGRATED", phases: [solePhase(prescribedDays, 7)] };
+  return { periodMode: "ROLLING", periodDays: 7, prescribedDays, rests: [], phases: [solePhase(prescribedDays, 7)] };
+}
+
+/**
+ * D-701 (Hermann, 15/12/2026 : « "hebdomadaire" par défaut ») : réglage d'un nouveau programme créé à l'écran — période hebdomadaire
+ * (calendaire, lundi–dimanche). Les données existantes gardent leur période.
+ */
+export function newProgramSetting(prescribedDays: number): CalendarSetting {
+  return { ...initialCalendarSetting(prescribedDays), periodMode: "CALENDAR" };
+}
+
+/** D-701 : « Hebdomadaire » = période calendaire de 7 jours ; « Personnalisée » = période glissante de N jours (7 compris). */
+export function isWeeklyPeriod(setting: Pick<CalendarSetting, "periodMode">): boolean {
+  return setting.periodMode === "CALENDAR";
+}
+
+/** D-702 : le réglage a au moins un repos inséré (la fin du programme peut reculer). */
+export function hasInsertedRest(setting: Pick<CalendarSetting, "rests">): boolean {
+  return setting.rests.some((rest) => rest.mode === "INSERTED");
+}
+
+/** Repos d'avant D-702 (forme `rest` + `restMode`) : identité et placement facultatifs. */
+export type LegacyRestInput = Omit<RestSetting, "id" | "mode"> & Partial<Pick<RestSetting, "id" | "mode">>;
+/** Réglage d'avant D-702 ou actuel : `rest` et `restMode` (ancienne forme), ou `rests`. */
+export type CalendarSettingInput = Omit<CalendarSetting, "rests"> & {
+  readonly rests?: readonly LegacyRestInput[];
+  readonly rest?: LegacyRestInput | null;
+  readonly restMode?: RestMode;
+};
+
+/**
+ * D-702 : réglage normalisé — l'ancien repos unique (`rest`, placement `restMode`) devient le premier de la liste (« Données existantes :
+ * le repos actuel devient le premier de la liste »). Même conversion que la migration 063 ; sert aussi la lecture tolérante.
+ */
+export function normalizeCalendarSetting(input: CalendarSettingInput): CalendarSetting {
+  const { rest, restMode, rests, ...kept } = input;
+  const mode: RestMode = restMode === "INSERTED" ? "INSERTED" : "INTEGRATED";
+  // Ancienne forme prioritaire si elle est donnée ; `restMode` donné : placement de tous les repos (ancienne forme : un seul repos).
+  const listed: readonly LegacyRestInput[] = rest !== undefined ? (rest === null ? [] : [rest]) : (rests ?? []);
+  return { ...kept, rests: listed.map((item, index) => ({ ...item, id: item.id ?? `rest-${index + 1}`, mode: restMode !== undefined ? mode : (item.mode ?? mode) })) };
 }
 
 export type CalendarSettingIssue =
@@ -123,6 +177,8 @@ export type CalendarSettingIssue =
   | "REST_INSERTED_CALENDAR_NOT_WEEKS"
   | "REST_INSERTED_WITH_FIXED_END"
   | "REST_LONGER_THAN_PERIOD"
+  /** D-702 : deux repos périodiques dont les plages se chevauchent, ou un repos unique sur un jour d'un autre repos. */
+  | "REST_OVERLAP"
   | "PHASES_EMPTY"
   | "PHASE_PERIODS_INVALID"
   | "PHASE_ID_DUPLICATE";
@@ -139,24 +195,29 @@ export function validateCalendarSetting(setting: CalendarSetting, endFixed: bool
   const issues: CalendarSettingIssue[] = [];
   if (!Number.isInteger(setting.prescribedDays) || setting.prescribedDays < 1) issues.push("PRESCRIBED_INVALID");
   if (!Number.isInteger(setting.periodDays) || setting.periodDays < 1 || (setting.periodMode === "CALENDAR" && setting.periodDays !== 7)) issues.push("PERIOD_INVALID");
-  const rest = setting.rest;
-  if (rest !== null) {
+  // D-702 : chaque repos de la liste ; identités uniques.
+  if (new Set(setting.rests.map((rest) => rest.id)).size !== setting.rests.length) issues.push("REST_INVALID");
+  for (const rest of setting.rests) {
+    const once = rest.once === true;
     // Durée < récurrence : en personnalisé seulement (en rythme de période, la récurrence conservée est sans effet, RP-4).
-    if (!Number.isInteger(rest.durationDays) || !Number.isInteger(rest.cadenceDays) || rest.durationDays < 1 || (restRhythm(rest) === "CUSTOM" && rest.durationDays >= rest.cadenceDays)) issues.push("REST_INVALID");
-    if (setting.restMode === "INSERTED" && setting.periodMode === "CALENDAR" && rest.durationDays % 7 !== 0) issues.push("REST_INSERTED_CALENDAR_NOT_WEEKS");
-    if (setting.restMode === "INSERTED" && endFixed) issues.push("REST_INSERTED_WITH_FIXED_END");
+    if (!Number.isInteger(rest.durationDays) || !Number.isInteger(rest.cadenceDays) || rest.durationDays < 1 || (!once && restRhythm(rest) === "CUSTOM" && rest.durationDays >= rest.cadenceDays))
+      issues.push("REST_INVALID");
+    if (rest.mode === "INSERTED" && setting.periodMode === "CALENDAR" && rest.durationDays % 7 !== 0) issues.push("REST_INSERTED_CALENDAR_NOT_WEEKS");
+    if (rest.mode === "INSERTED" && endFixed) issues.push("REST_INSERTED_WITH_FIXED_END");
     if ((rest.firstDate !== undefined && !LOCAL_DATE.test(rest.firstDate)) || (rest.lastDate !== undefined && !LOCAL_DATE.test(rest.lastDate))) issues.push("REST_INVALID");
+    // Repos unique : une date (ligne « Date »).
+    if (once && rest.firstDate === undefined) issues.push("REST_INVALID");
     if (rest.durationUnit === "WEEK" && rest.durationDays % 7 !== 0) issues.push("REST_INVALID");
     // RP-1, RP-4 : rythme calé sur les périodes — N entier ≥ 1, repos plus court que la période. [Inséré en début de période refusé —
     // remplacé le 12/12/2026, Hermann : « laisse l'option active dans tous les cas ».]
     const rhythm = restRhythm(rest);
     if (rest.everyPeriods !== undefined && (!Number.isInteger(rest.everyPeriods) || rest.everyPeriods < 1)) issues.push("REST_INVALID");
-    if (rhythm !== "CUSTOM" && rest.durationDays >= setting.periodDays) issues.push("REST_LONGER_THAN_PERIOD");
+    if (!once && rhythm !== "CUSTOM" && rest.durationDays >= setting.periodDays) issues.push("REST_LONGER_THAN_PERIOD");
   }
   if (setting.phases.length === 0) issues.push("PHASES_EMPTY");
   if (setting.phases.some((phase) => !Number.isInteger(phase.periods) || phase.periods < 1 || !Number.isInteger(phase.adjustDays))) issues.push("PHASE_PERIODS_INVALID");
   if (new Set(setting.phases.map((phase) => phase.id)).size !== setting.phases.length) issues.push("PHASE_ID_DUPLICATE");
-  return issues;
+  return [...new Set(issues)];
 }
 
 const LOCAL_DATE = /^\d{4}-\d{2}-\d{2}$/;
@@ -174,29 +235,33 @@ function milestoneField(key: "firstMilestone" | "lastMilestone", raw: unknown): 
 /** Lecture tolérante : une valeur illisible est une erreur de données, signalée (jamais remplacée en silence). */
 export function parseCalendarSetting(value: string): CalendarSetting {
   const raw = JSON.parse(value) as Record<string, unknown>;
-  const rest = raw.rest as Record<string, unknown> | null | undefined;
+  // D-702 : liste `rests` ; ancienne forme (`rest` + `restMode`, avant la migration 063) lue comme le premier repos de la liste.
+  const listed: unknown[] = Array.isArray(raw.rests) ? raw.rests : raw.rest === null || raw.rest === undefined ? [] : [raw.rest];
+  const legacyMode: RestMode = raw.restMode === "INSERTED" ? "INSERTED" : "INTEGRATED";
   const phases = Array.isArray(raw.phases) ? raw.phases : [];
   const setting: CalendarSetting = {
     periodMode: raw.periodMode === "CALENDAR" ? "CALENDAR" : "ROLLING",
     periodDays: Number(raw.periodDays),
     ...(raw.periodUnit === "WEEK" ? { periodUnit: "WEEK" as const } : {}),
     prescribedDays: Number(raw.prescribedDays),
-    rest:
-      rest === null || rest === undefined
-        ? null
-        : {
-            durationDays: Number(rest.durationDays),
-            cadenceDays: Number(rest.cadenceDays),
-            ...(rest.cadenceUnit === "WEEK" ? { cadenceUnit: "WEEK" as const } : {}),
-            ...(rest.durationUnit === "WEEK" ? { durationUnit: "WEEK" as const } : {}),
-            ...(typeof rest.firstDate === "string" ? { firstDate: rest.firstDate } : {}),
-            ...(typeof rest.lastDate === "string" ? { lastDate: rest.lastDate } : {}),
-            ...milestoneField("firstMilestone", rest.firstMilestone),
-            ...milestoneField("lastMilestone", rest.lastMilestone),
-            ...(rest.rhythm === "PERIOD_END" || rest.rhythm === "PERIOD_START" || rest.rhythm === "CUSTOM" ? { rhythm: rest.rhythm } : {}),
-            ...(rest.everyPeriods === undefined ? {} : { everyPeriods: Number(rest.everyPeriods) }),
-          },
-    restMode: raw.restMode === "INSERTED" ? "INSERTED" : "INTEGRATED",
+    rests: listed.map((item, index): RestSetting => {
+      const rest = item as Record<string, unknown>;
+      return {
+        id: typeof rest.id === "string" ? rest.id : `rest-${index + 1}`,
+        mode: rest.mode === "INSERTED" || rest.mode === "INTEGRATED" ? rest.mode : legacyMode,
+        ...(rest.once === true ? { once: true as const } : {}),
+        durationDays: Number(rest.durationDays),
+        cadenceDays: Number(rest.cadenceDays),
+        ...(rest.cadenceUnit === "WEEK" ? { cadenceUnit: "WEEK" as const } : {}),
+        ...(rest.durationUnit === "WEEK" ? { durationUnit: "WEEK" as const } : {}),
+        ...(typeof rest.firstDate === "string" ? { firstDate: rest.firstDate } : {}),
+        ...(typeof rest.lastDate === "string" ? { lastDate: rest.lastDate } : {}),
+        ...milestoneField("firstMilestone", rest.firstMilestone),
+        ...milestoneField("lastMilestone", rest.lastMilestone),
+        ...(rest.rhythm === "PERIOD_END" || rest.rhythm === "PERIOD_START" || rest.rhythm === "CUSTOM" ? { rhythm: rest.rhythm } : {}),
+        ...(rest.everyPeriods === undefined ? {} : { everyPeriods: Number(rest.everyPeriods) }),
+      };
+    }),
     phases: phases.map((item: unknown) => {
       const phase = item as Record<string, unknown>;
       return {

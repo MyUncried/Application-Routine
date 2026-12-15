@@ -19,13 +19,14 @@ const week: DescriptiveWeek = {
   current: false,
   next: false,
   restDays: [],
+  phaseChanges: [],
   sessions: 2,
   rows: [
     { key: "m-squat|REPETITIONS", movementId: "m-squat", name: "Squat", photo: null, unit: "REPETITIONS", amount: 30, partial: false, sessions: 2, changed: false },
     { key: "occurrence:x|DURATION", movementId: null, name: "Libre", photo: null, unit: "DURATION", amount: 60, partial: false, sessions: 1, changed: false },
   ],
 };
-const plan: DescriptivePlan = { weeks: [week], phases: [{ phaseId: null, weeks: [week] }], distanceUnits: new Map(), weekly: true };
+const plan: DescriptivePlan = { weeks: [week], phases: [{ phaseId: null, weeks: [week] }], distanceUnits: new Map(), weekly: true, calendarWeeks: false };
 
 describe("photo d'un exercice touchée : fiche du Mouvement (Hermann, 13/12/2026)", () => {
   const cases: [string, typeof DescriptiveList, string][] = [
