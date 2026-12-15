@@ -187,3 +187,4 @@ Communiqués dans le compte rendu de livraison.
 - 2026-12-15 (complément) : PROG 12 refait en page plein écran, cartes illustrées par la frise des phases, entrée « Utiliser un modèle » ajoutée ; D-704 réécrite. Aucun test applicable.
 - 2026-12-15 (complément) : deux variantes à comparer pour la page « Créer un programme » — PROG 12 (liste, photo à droite, frise proportionnelle, 14841:27036) et PROG 12b (carrousel, 14852:27122) ; photos générées dans Figma. D-704 sera précisée après choix. Aucun test applicable.
 - 2026-12-15 (complément) : D-704 — deux jeux de photos (homme / femme) selon la préférence « silhouette » du profil, défaut homme ; planche Figma 14856:27076. Photos générées dans Figma. Aucun test applicable.
+- 2026-12-15 (complément) : jeux de photos diversifiés (origines différentes dans chaque jeu), six photos régénérées ; PROG 12 et 12b mis à jour. Aucun test applicable.
