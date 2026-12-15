@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "react";
-import { Keyboard, Platform, StyleSheet, View, useWindowDimensions, type TextInput } from "react-native";
+import { Keyboard, Platform, View, type TextInput } from "react-native";
 
-import { KeyboardAccessoryBar } from "@/features/activities/KeyboardAccessoryBar";
+import { KeyboardAccessoryBar, KeyboardAccessoryContext, type KeyboardAccessorySource } from "@/features/activities/KeyboardAccessoryBar";
 import type { KeyboardFrame } from "@/features/activities/useSheetKeyboard";
 import { formatSeconds, TableCell } from "@/features/sessions/FormatTables";
 import { strings } from "@/shared/i18n";
@@ -46,29 +46,56 @@ export function durationEntryResult(entry: DurationEntry): { readonly changed: b
 
 /** Marge entre le bas de la case et le haut de la barre du clavier. */
 const ENTRY_KEYBOARD_MARGIN = spacing[16];
-/** Hauteur de la barre du clavier avant sa mesure. */
-const BAR_HEIGHT_FALLBACK = 52;
 
 /**
- * Case de saisie posée à la place de la valeur. `keyboardTop` (haut du clavier, repère de la fenêtre) et `barHeight` : si la case
- * passe sous la barre du clavier, `scrollBy` fait remonter la Composition de l'écart ; sinon rien ne bouge.
+ * Case de saisie posée à la place de la valeur. `keyboardTop` (haut du clavier et de sa barre rattachée, repère de la fenêtre) : si
+ * la case passe sous la barre du clavier, `scrollBy` fait remonter la Composition de l'écart ; sinon rien ne bouge.
+ *
+ * Essai A′ du 11/12/2026 (Hermann : « en s'assurant que les boutons sont effectivement parfaitement synchronisés avec le clavier ») :
+ * barre du clavier (Sans limite pour le temps limite, Précédent / Suivant indisponibles, Fermer) RATTACHÉE au clavier natif — portée
+ * par la case (`TableCell`, `InputAccessoryView`) ; iOS la monte et la descend avec le clavier, dont le cadre l'inclut. [Barre posée
+ * au niveau de l'écran dans un calque plein écran et remontée en JS (`InlineDurationKeyboardBar`, RC-1), hauteur mesurée ajoutée
+ * à l'écart — remplacées.]
  */
 export function InlineDurationField({
   entry,
   onChange,
   onBlur,
+  onNone,
+  onClose,
   keyboardTop,
-  barHeight,
   scrollBy,
 }: {
   readonly entry: DurationEntry;
   readonly onChange: (value: number | null) => void;
   readonly onBlur: () => void;
+  /** « Sans limite » (temps limite seulement). */
+  readonly onNone: () => void;
+  /** « Fermer » : applique la saisie. */
+  readonly onClose: () => void;
   readonly keyboardTop: number | null;
-  readonly barHeight: number;
   readonly scrollBy: (delta: number) => void;
 }) {
   const t = strings.screens.composition.carrier;
+  const reduceMotion = useReduceMotion();
+  const barSource: KeyboardAccessorySource = {
+    withText: false,
+    bar: (
+      <KeyboardAccessoryBar
+        attached
+        reduceMotion={reduceMotion}
+        canPrevious={false}
+        canNext={false}
+        onPrevious={() => undefined}
+        onNext={() => undefined}
+        onClose={onClose}
+        option={
+          entry.allowsNone ? { label: t.noLimit, selected: entry.value === null, onPress: onNone, testID: "carrier-duration-no-limit" } : null
+        }
+        animated
+      />
+    ),
+  };
   const inputRef = useRef<TextInput | null>(null);
   const boxRef = useRef<View | null>(null);
   // Le focus est directement dans la case : clavier numérique ouvert.
@@ -79,7 +106,7 @@ export function InlineDurationField({
     if (keyboardTop === null) return undefined;
     const frame = requestAnimationFrame(() => {
       boxRef.current?.measureInWindow((_x, y, _width, height) => {
-        const overlap = y + height + ENTRY_KEYBOARD_MARGIN + (barHeight > 0 ? barHeight : BAR_HEIGHT_FALLBACK) - keyboardTop;
+        const overlap = y + height + ENTRY_KEYBOARD_MARGIN - keyboardTop;
         if (overlap > 0) scrollBy(overlap);
       });
     });
@@ -89,6 +116,7 @@ export function InlineDurationField({
   }, [keyboardTop]);
   return (
     <View ref={boxRef} collapsable={false} testID="carrier-duration-field">
+      <KeyboardAccessoryContext.Provider value={barSource}>
       <TableCell
         kind="duration"
         value={entry.value}
@@ -104,56 +132,7 @@ export function InlineDurationField({
         label={entry.label}
         testID="carrier-duration-input"
       />
-    </View>
-  );
-}
-
-/**
- * Barre du clavier de la saisie en place, posée au niveau de l'écran (calque plein écran sans toucher propre) : Sans limite
- * (temps limite), Précédent / Suivant indisponibles, Fermer.
- */
-export function InlineDurationKeyboardBar({
-  keyboardFrame,
-  allowsNone,
-  noneSelected,
-  onNone,
-  onClose,
-  onHeight,
-}: {
-  readonly keyboardFrame: KeyboardFrame | null;
-  readonly allowsNone: boolean;
-  readonly noneSelected: boolean;
-  readonly onNone: () => void;
-  readonly onClose: () => void;
-  readonly onHeight: (height: number) => void;
-}) {
-  const t = strings.screens.composition.carrier;
-  const reduceMotion = useReduceMotion();
-  const { height: windowHeight } = useWindowDimensions();
-  const layerRef = useRef<View | null>(null);
-  const [layerBottom, setLayerBottom] = useState(windowHeight);
-  if (Platform.OS !== "ios" || keyboardFrame === null) return null;
-  return (
-    <View
-      ref={layerRef}
-      style={StyleSheet.absoluteFill}
-      pointerEvents="box-none"
-      onLayout={() => layerRef.current?.measureInWindow((_x, y, _width, height) => setLayerBottom(y + height))}
-      testID="carrier-duration-keyboard-layer"
-    >
-      <KeyboardAccessoryBar
-        keyboardFrame={keyboardFrame}
-        containerBottom={layerBottom}
-        reduceMotion={reduceMotion}
-        onHeight={onHeight}
-        canPrevious={false}
-        canNext={false}
-        onPrevious={() => undefined}
-        onNext={() => undefined}
-        onClose={onClose}
-        option={allowsNone ? { label: t.noLimit, selected: noneSelected, onPress: onNone, testID: "carrier-duration-no-limit" } : null}
-        animated
-      />
+      </KeyboardAccessoryContext.Provider>
     </View>
   );
 }
