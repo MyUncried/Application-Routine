@@ -100,3 +100,47 @@ Cas : fin libre, période hebdomadaire, début un mardi. Chaque cas a été repr
 - Nouveaux : `src/domain/programs/__tests__/phaseDynamics.d703.test.ts` couvre les cas de la recette, les règles 1 à 7 et la migration.
 - Mis à jour : les tests des règles remplacées sont annotés « remplacé ».
 - Version de base de données attendue : 63 → 64.
+
+
+## Complément du 15/12/2026 (soir) — « + » de la phase sélectionnée (PROG 19c)
+
+Source : demande de Hermann du 15/12/2026 (« Lot 1 (D-703) — ajustement du bouton d'ajout de phase, à appliquer sur ce qui est déjà développé ») ; registre, branche `docs/programmes-paliers-reconciliation-20261210`, commit `2e9df3afd`, D-703 points « Ajouter une phase » et « Sélection d'une phase » ; Figma « PROG 19c Programme — Ajouter une phase après la phase sélectionnée » (nœud 14876:27200, bouton 14876:27336).
+
+### Inventaire avant code
+
+- **PRESERVE** :
+  - appui long : menu contextuel natif (`ContextMenu` d'`@expo/ui`), options et conditions inchangées (avant, après, « Supprimer la phase » en rouge, « Terminer la phase » pour la phase en cours) ;
+  - sélection : `selectPhase` (toucher : sélectionne ; à nouveau : désélectionne), `selectRoutine` (déplace la sélection), aucun geste sur les zones vides de la frise. Elle était déjà conforme au point « Sélection d'une phase » (classe A, aucun code modifié) ;
+  - règles d'insertion (`insertPhase`) : fin libre, la durée de la phase touchée ; fin fixe, une période prise sur la suivante, sinon confirmation de report. Elles sont déjà conformes à « Une phase insérée prend la durée de la phase sélectionnée en fin libre ; en fin fixe, une période prise sur la phase qui la suit » ;
+  - cadres des phases : couleurs, texte centré sur la partie visible, liseré de sélection ;
+  - carte de phase et bouton flottant ;
+  - `PhaseHeader` : en-tête de repli sans date de début, hors frise.
+- **CHANGE** : `DayPhaseFrames` (ProgramPlan.tsx) :
+  - le cadre « + » au bout de la ligne et le raccourcissement de la dernière phase sont retirés ;
+  - un « + » rond est ajouté sur le bord droit de la phase sélectionnée ;
+  - côté écran, le « + » est branché sur l'action existante `insertPhaseAction(id, "AFTER")`.
+- **FORBIDDEN** : nouvelle règle de durée, nouvelle modale, remplacement du menu natif, modification de `PhaseHeader` ou du domaine.
+
+### Ce qui est livré (classe B, évolution validée ; source normative déjà à jour sur la branche de documentation, rien à préparer)
+
+- **Le « + »** : rond de 24, fond blanc, liseré bleu KODJO de 1,5, ombre légère, « + » en Inter Regular 18 (PROG 19c). Il est centré sur la jonction entre la phase sélectionnée et la suivante, à mi-hauteur du cadre, et porte le nom accessible « Ajouter une phase après ».
+- **Position** :
+  - au bout de la ligne, il reste dans le tableau ;
+  - si le bord de la phase sort de la fenêtre à droite, il reste collé au bord droit visible (`rightEdgeTrack`, fonction de suivi existante), sans quitter la phase.
+- **Affichage** : un seul « + », seulement quand une phase est sélectionnée. Il n'apparaît pas en vue calendrier, qui n'a pas de cadres.
+- **Toucher** : il insère une phase juste après la phase sélectionnée, qui devient la phase sélectionnée.
+
+### Interprétations (À CLARIFIER, sans blocage)
+
+1. Quand l'insertion après la phase sélectionnée est refusée (la phase suivante a déjà commencé), le « + » reste affiché, gris et inactif, comme l'était le cadre « + ». Le registre ne dit pas s'il faut plutôt le masquer.
+2. Le menu de l'appui long garde « Terminer la phase » pour la phase en cours, « tel que développé ». Le texte du registre au commit `2e9df3afd` cite seulement avant, après et supprimer.
+3. L'en-tête de repli `PhaseHeader` est conservé tel quel. Il n'existe qu'avant le choix d'une date de début ; son « + » y est inactif, faute de calendrier.
+
+### Tests
+
+- `dayStrip.frise-jour.test.tsx` : position et style du « + », un seul « + », aucun sans sélection, dernière phase en pleine largeur.
+- `ProgramScreens.test.tsx` :
+  - nouveau test : insertion entre la phase 1 et « Course », désélection au second toucher ;
+  - test de sélection d'une routine complété : plus de « + » ;
+  - test de fin fixe adapté : une période et confirmation de report, puis raccourcir et allonger sans question, puis « Avancer ».
+- `calendar.prog21.test.tsx` : les props sont renommées.

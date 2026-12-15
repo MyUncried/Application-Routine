@@ -201,7 +201,7 @@ describe("rendu : cadres dans le tableau", () => {
           onSelectRoutine={() => {}}
           selectedDay={null}
           onSelectDay={() => {}}
-          dayPhases={{ items, selectedId: "B", onSelect: () => {}, onAddFirst: () => {}, addAvailable: true }}
+          dayPhases={{ items, selectedId: "B", onSelect: () => {}, onAddAfter: () => {}, addAfterAvailable: true }}
         />
       </GestureHandlerRootView>,
     );
@@ -210,9 +210,13 @@ describe("rendu : cadres dans le tableau", () => {
     // Phase sélectionnée (Hermann, 15/12/2026) : fond inchangé, liseré bleu de 2. [Fond #E8EAFF — remplacé.]
     expect(style("B")).toMatchObject({ left: 18 * DW + 2, width: 16 * DW - 4, backgroundColor: "#FFFFFF", borderColor: "#0508E5", borderWidth: 2 });
     // Défilement continu (13/12/2026) : le tableau couvre tout le programme ; la phase C entière, coupée par le bord de la vue au défilement.
-    // D-703 : petit cadre « + » (32) au bout de la ligne des phases ; sans place après la dernière, celle-ci se raccourcit (32 + 2).
-    expect(style("C")).toMatchObject({ left: 36 * DW + 2, width: 16 * DW - 4 - 34 });
-    expect(screen.getByTestId("program-phases-add")).toBeTruthy();
+    // D-703 (PROG 19c) : « + » rond de 24 sur le bord droit de la phase sélectionnée (B), centré sur la jonction avec C ; un seul.
+    // [Petit cadre « + » au bout de la ligne, dernière phase raccourcie de 34 — remplacé.]
+    expect(style("C")).toMatchObject({ left: 36 * DW + 2, width: 16 * DW - 4 });
+    expect(screen.getAllByTestId("program-phases-add")).toHaveLength(1);
+    expect(StyleSheet.flatten(screen.getByTestId("program-phases-add-slot").props.style)).toMatchObject({ left: 34 * DW - 12, top: 47 + 13, width: 24, height: 24 });
+    expect(StyleSheet.flatten(screen.getByTestId("program-phases-add").props.style)).toMatchObject({ borderRadius: 12, borderWidth: 1.5, borderColor: "#0508E5", backgroundColor: "#FFFFFF" });
+    expect(screen.getByTestId("program-phases-add").props.accessibilityLabel).toBe("Ajouter une phase après");
     // Liseré fin (recette du 12/12/2026), dans le cadre en retrait de 2 : il ne touche pas les limites verticales (1 pt, centrées sur le bord).
     expect(style("A")).toMatchObject({ borderWidth: StyleSheet.hairlineWidth, borderColor: "#E0E3E8" });
     expect(style("B").left - 18 * DW).toBeGreaterThan(0.5);
@@ -293,7 +297,7 @@ describe("phase en plusieurs cadres (recette du 13/12/2026)", () => {
           onSelectRoutine={() => {}}
           selectedDay={null}
           onSelectDay={() => {}}
-          dayPhases={{ items: [{ id: "phase-1", name: "Tester", storedName: "", durationText: "4 semaines", time: "CURRENT" }], selectedId: "phase-1", onSelect: () => {}, onAddFirst: () => {}, addAvailable: true }}
+          dayPhases={{ items: [{ id: "phase-1", name: "Tester", storedName: "", durationText: "4 semaines", time: "CURRENT" }], selectedId: "phase-1", onSelect: () => {}, onAddAfter: () => {}, addAfterAvailable: true }}
         />
       </GestureHandlerRootView>,
     );
@@ -358,14 +362,15 @@ describe("rendu : programme de 3 semaines (Hermann, 14/12/2026)", () => {
           onSelectRoutine={() => {}}
           selectedDay={null}
           onSelectDay={() => {}}
-          dayPhases={{ items, selectedId: null, onSelect: () => {}, onAddFirst: () => {}, addAvailable: true }}
+          dayPhases={{ items, selectedId: null, onSelect: () => {}, onAddAfter: () => {}, addAfterAvailable: true }}
         />
       </GestureHandlerRootView>,
     );
     const wide = W / 21;
     expect(StyleSheet.flatten(screen.getByTestId("program-phase-A").props.style)).toMatchObject({ left: 2, width: 7 * wide - 4 });
-    // D-703 : la dernière phase laisse la place du cadre « + » (32 + 2).
-    expect(StyleSheet.flatten(screen.getByTestId("program-phase-C").props.style)).toMatchObject({ left: 14 * wide + 2, width: 7 * wide - 4 - 34 });
+    // D-703 (PROG 19c) : aucune phase sélectionnée, aucun « + » ; la dernière phase garde toute sa largeur.
+    expect(StyleSheet.flatten(screen.getByTestId("program-phase-C").props.style)).toMatchObject({ left: 14 * wide + 2, width: 7 * wide - 4 });
+    expect(screen.queryByTestId("program-phases-add")).toBeNull();
     expect(screen.getByTestId("program-plan-day-scroll").props.scrollEnabled).toBe(false);
   });
 });

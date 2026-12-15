@@ -895,6 +895,8 @@ export function ProgramSheetScreen({ params }: { readonly params: Params }) {
   const selectedPhase = phaseItems.find((phase) => phase.id === selectedPhaseId) ?? null;
   const addResult = context === null ? null : addPhase(current, "c", context);
   const addAvailable = addResult !== null && addResult.status !== "REFUSED";
+  // D-703 (PROG 19c) : « + » de la phase sélectionnée, insertion juste après elle (même règle que « Ajouter une phase après »).
+  const addAfterAvailable = context !== null && selectedPhaseId !== null && insertPhase(current, "plus", selectedPhaseId, "AFTER", context).status !== "REFUSED";
   const newPhaseId = () => {
     phaseSeqRef.current += 1;
     return freshPhaseId(phaseSeqRef.current);
@@ -1390,7 +1392,7 @@ export function ProgramSheetScreen({ params }: { readonly params: Params }) {
               onAnchor={(y) => scrollToPlan(y, topHeight)}
               onOpenMovement={(movementId) => router.push({ pathname: "/movement-sheet", params: { movementId } })}
               phases={phasesShown ? phasesBlock : undefined}
-              dayPhases={phasesShown ? { items: phaseItems, selectedId: selectedPhase?.id ?? null, onSelect: selectPhase, onAddFirst: addPhaseAction, addAvailable, colors: phaseColors, menu: phaseMenu } : undefined}
+              dayPhases={phasesShown ? { items: phaseItems, selectedId: selectedPhase?.id ?? null, onSelect: selectPhase, onAddAfter: (id) => insertPhaseAction(id, "AFTER"), addAfterAvailable, colors: phaseColors, menu: phaseMenu } : undefined}
               phaseNotices={phaseNotices}
               model={planModel}
               window={effectiveWindow}

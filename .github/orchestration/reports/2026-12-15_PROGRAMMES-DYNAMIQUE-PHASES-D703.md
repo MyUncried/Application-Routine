@@ -153,3 +153,37 @@ Commit `8a2f27c97` : 67 fichiers, 1 240 insertions et 471 suppressions.
 - **Branche de documentation :** non touchée.
 - **Worktree temporaire** `C:/Dev/zz-base-d703` : supprimé.
 - **Metro (port 8084) :** non relancé.
+
+
+## Complément — 15/12/2026 (soir) : « + » de la phase sélectionnée (PROG 19c)
+
+- **Demande** :
+  - remplacer le cadre « + » au bout de la ligne des phases par un « + » rond sur le bord droit de la phase sélectionnée ;
+  - garder la sélection telle que décrite et l'appui long tel que développé.
+- **Sources** :
+  - registre `2e9df3afd` (branche de documentation, non fusionnée, non modifiée), points « Ajouter une phase » et « Sélection d'une phase » ;
+  - Figma PROG 19c (14876:27200), en lecture seule.
+- **Départ** : `d735081d5` sur `programmes/lot-5-paliers-20261214`.
+- **Inventaire, preuve PRESERVE, classe et interprétations** : `_bmad-output/programmes-dynamique-phases-d703-d704/spec-d703.md`, section « Complément du 15/12/2026 (soir) ».
+- **Modifications** :
+  - `ProgramPlan.tsx` :
+    - le cadre « + » au bout de la ligne et le raccourcissement de la dernière phase sont retirés ;
+    - un « + » rond est ajouté sur la phase sélectionnée (styles PROG 19c, suivi du bord visible par `rightEdgeTrack`, fonction existante) ;
+    - les props `onAddFirst`/`addAvailable` deviennent `onAddAfter`/`addAfterAvailable`.
+  - `ProgramSheetScreen.tsx` : le « + » appelle l'action existante `insertPhaseAction(id, "AFTER")`, et sa disponibilité suit la même règle que l'option « Ajouter une phase après » du menu.
+- **PRESERVE démontré** :
+  - le menu de l'appui long, `selectPhase`, `selectRoutine`, les mutations du domaine, `PhaseHeader`, la carte de phase et le bouton flottant ne sont pas modifiés : leurs lignes sont absentes du diff ;
+  - les tests du menu, de la sélection et des mutations passent sans modification.
+- **Tests** :
+  - `tsc --noEmit` propre ;
+  - `eslint` propre sur les fichiers touchés ;
+  - `jest -w 2 src/features/programs src/domain/programs` : 40 suites et 423 tests réussis.
+  - Les autres suites ne sont pas concernées et n'ont pas été relancées. Les 18 suites en échec avant ce lot, sans lien avec lui, restent celles du rapport principal.
+- **À vérifier sur iPhone** (frise au jour, programme de 3 phases) :
+  1. Sans phase sélectionnée, aucun « + » n'apparaît. Touche la phase 2 : un petit « + » rond bleu apparaît sur son bord droit, à cheval sur la phase 3. Il est le seul « + » de l'écran.
+  2. Touche ce « + ». Attendu : une nouvelle phase apparaît entre la 2 et l'ancienne 3. Elle est sélectionnée, sa carte est ouverte et le « + » est passé sur son bord droit. En fin libre, elle a la durée de la phase 2.
+  3. Sélectionne la dernière phase et touche « + ». Attendu : une phase s'ajoute à la fin. En fin fixe : une période, avec la question « Reporter la date de fin ? ».
+  4. Touche à nouveau la phase sélectionnée : elle se désélectionne, sa carte se ferme et le « + » disparaît. Touche une routine : la sélection passe à la routine, sans « + ». Touche une zone vide de la frise : rien ne change.
+  5. Sélectionne une phase dont le bord droit est hors de l'écran, puis fais défiler. Attendu : le « + » reste collé au bord droit visible, puis rejoint la jonction quand elle entre dans l'écran.
+  6. L'appui long sur une phase ouvre toujours le même menu natif (avant, après, « Supprimer la phase » en rouge, « Terminer la phase » pour la phase en cours).
+- **Commit et état Git** : voir le message final (commit de code et de documentation ci-dessous, branche poussée).

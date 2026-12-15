@@ -1406,6 +1406,36 @@ describe("Lot 3 — phases (D-633, D-670, A07)", () => {
     expect((await programs.getProgram(program.id))?.endDate).toBe(addDays("2030-09-15", 39 * 7 - 1));
   });
 
+  it("D-703 (PROG 19c) : « + » de la phase sélectionnée — insère juste après elle ; un seul « + » ; aucun sans sélection ; toucher la phase sélectionnée la désélectionne", async () => {
+    const program = await createProgram({ startDate: "2030-09-15", endDate: "2030-12-14" });
+    render(withService(<ProgramSheetScreen params={{ programId: program.id }} />));
+    await flush();
+    fireEvent.press(screen.getByTestId("program-plan-view-DAY"));
+    openPeriod("program-start-date");
+    fireEvent(screen.getByTestId("program-phases-switch"), "valueChange", true);
+    closePeriod();
+    // Phase 1 sélectionnée : « + » sur son bord ; la phase ajoutée est sélectionnée et porte le « + ».
+    fireEvent.press(screen.getByTestId("program-phases-add"));
+    fireEvent.changeText(screen.getByTestId("program-phase-name"), "Course");
+    expect(screen.getAllByTestId("program-phases-add")).toHaveLength(1);
+    // Toucher la phase sélectionnée la désélectionne : ni carte ni « + ».
+    fireEvent.press(screen.getAllByRole("button", { name: /^Course,/ })[0]!);
+    expect(screen.queryByTestId("program-phase-card")).toBeNull();
+    expect(screen.queryByTestId("program-phases-add")).toBeNull();
+    // Sélectionner la phase 1 puis « + » : la nouvelle phase s'insère entre la phase 1 et « Course ».
+    fireEvent.press(screen.getAllByRole("button", { name: /^Phase 1,/ })[0]!);
+    fireEvent.press(screen.getByTestId("program-phases-add"));
+    expect(screen.getByTestId("program-phase-name").props.placeholder).toBe("Phase 2");
+    fireEvent.press(saveButton());
+    await flush();
+    const versions = await programs.calendarVersions(program.id);
+    expect(versions[versions.length - 1]!.setting.phases.map((phase) => [phase.name, phase.periods])).toEqual([
+      [undefined, 13],
+      ["Phase 2", 13],
+      ["Course", 13],
+    ]);
+  });
+
   /**
    * Recette du 15/12/2026 (Hermann : « Fin de routine : option Fin = Fin de phase, déplacer la date de la fin de phase ne change pas la
    * date de fin de routine. À vérifier aussi pour le repos, et pour les dates de début ») : la routine affichée suit la phase dès la
@@ -1488,29 +1518,34 @@ describe("Lot 3 — phases (D-633, D-670, A07)", () => {
     // Sans accord, rien ne change.
     expect(screen.queryByRole("button", { name: /^Phase 2,/ })).toBeNull();
     act(() => dialog.buttons[1]!.onPress!());
-    expect(screen.getByRole("button", { name: /^Phase 2, 13 semaines/ })).toBeTruthy();
+    // D-703 (PROG 19c) : « + » de la phase sélectionnée (la dernière), fin fixe : une période, report confirmé. [Durée de la
+    // précédente (cadre « + » au bout de la ligne) — remplacé.]
+    expect(screen.getByRole("button", { name: /^Phase 2, 1 semaine/ })).toBeTruthy();
     const wheel = () => screen.UNSAFE_root.findAll((node) => node.props.testID === "program-phase-duration-popover" && Array.isArray(node.props.columns))[0]!;
     const calls = alertSpy.mock.calls.length;
-    fireEvent.press(screen.getAllByRole("button", { name: /^Phase 1,/ })[0]!);
-    fireEvent.press(screen.getByTestId("program-phase-duration"));
-    act(() => wheel().props.columns[0].onChange(14));
-    act(() => wheel().props.onDismiss());
-    // Allonger : pris sur la suivante, sans question.
+    const resize = (name: RegExp | null, periods: number) => {
+      if (name !== null) fireEvent.press(screen.getAllByRole("button", { name })[0]!);
+      fireEvent.press(screen.getByTestId("program-phase-duration"));
+      act(() => wheel().props.columns[0].onChange(periods));
+      act(() => wheel().props.onDismiss());
+    };
+    // Raccourcir la 1re : la suivante s'allonge ; puis allonger la 1re : pris sur la suivante. Sans question.
+    resize(/^Phase 1,/, 11);
+    expect(screen.getByRole("button", { name: /^Phase 2, 3 semaines/ })).toBeTruthy();
+    // Phase 1 déjà sélectionnée : la toucher à nouveau la désélectionnerait (D-703).
+    resize(null, 12);
     expect(alertSpy.mock.calls.length).toBe(calls);
-    expect(screen.getByRole("button", { name: /^Phase 2, 12 semaines/ })).toBeTruthy();
-    fireEvent.press(screen.getByRole("button", { name: /^Phase 2,/ }));
-    fireEvent.press(screen.getByTestId("program-phase-duration"));
-    act(() => wheel().props.columns[0].onChange(10));
-    act(() => wheel().props.onDismiss());
+    expect(screen.getByRole("button", { name: /^Phase 2, 2 semaines/ })).toBeTruthy();
+    resize(/^Phase 2,/, 1);
     dialog = lastAlert(alertSpy);
     expect(dialog.title).toBe("Avancer la date de fin ?");
     act(() => dialog.buttons[1]!.onPress!());
-    expect(screen.getByRole("button", { name: /^Phase 2, 10 semaines/ })).toBeTruthy();
+    expect(screen.getByRole("button", { name: /^Phase 2, 1 semaine/ })).toBeTruthy();
     fireEvent.press(saveButton());
     await flush();
     const versions = await programs.calendarVersions(program.id);
-    expect(versions[versions.length - 1]!.setting.phases.map((phase) => phase.periods)).toEqual([14, 10]);
-    expect(await programs.getProgram(program.id)).toMatchObject({ endFixed: true, endDate: addDays("2030-09-15", 24 * 7 - 1) });
+    expect(versions[versions.length - 1]!.setting.phases.map((phase) => phase.periods)).toEqual([12, 1]);
+    expect(await programs.getProgram(program.id)).toMatchObject({ endFixed: true, endDate: addDays("2030-09-15", 13 * 7 - 1) });
   });
 
   it("P-5 : supprimer une phase à deux — la restante couvre tout le programme et garde son nom", async () => {
@@ -1729,6 +1764,11 @@ describe("Lot 4 — plan du programme (D-633, D-672)", () => {
     fireEvent.press(screen.getAllByRole("button", { name: /^Phase 1,/ })[0]!);
     expect(screen.queryByTestId("program-routine-card")).toBeNull();
     expect(screen.getByTestId("program-phase-card")).toBeTruthy();
+    // D-703 (PROG 19c) : toucher une routine déplace la sélection ; plus de « + » de phase.
+    expect(screen.getByTestId("program-phases-add")).toBeTruthy();
+    fireEvent.press(screen.getByTestId(`program-plan-routine-${id}`));
+    expect(screen.queryByTestId("program-phase-card")).toBeNull();
+    expect(screen.queryByTestId("program-phases-add")).toBeNull();
   });
 
   it("carte de phase : Volume (D-633, D-672)", async () => {

@@ -96,7 +96,7 @@ function renderMonth(m: ProgramPlanModel, options: { readonly selectedDay?: Loca
         onSelectRoutine={() => {}}
         selectedDay={options.selectedDay ?? null}
         onSelectDay={() => {}}
-        dayPhases={{ items, selectedId: options.selectedPhase ?? null, onSelect: () => {}, onAddFirst: () => {}, addAvailable: true }}
+        dayPhases={{ items, selectedId: options.selectedPhase ?? null, onSelect: () => {}, onAddAfter: () => {}, addAfterAvailable: true }}
       />
     </GestureHandlerRootView>,
   );
