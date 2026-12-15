@@ -190,3 +190,4 @@ Communiqués dans le compte rendu de livraison.
 - 2026-12-15 (complément) : jeux de photos diversifiés (origines différentes dans chaque jeu), six photos régénérées ; PROG 12 et 12b mis à jour. Aucun test applicable.
 - 2026-12-15 (complément) : D-704 — Programme libre sans durée affichée (« Une phase »), durée par défaut de la création inchangée. Aucun test applicable.
 - 2026-12-15 (complément) : D-704 — Programme libre « Des phases à composer librement », frise Phase 1 + cadres pointillés. Aucun test applicable.
+- 2026-12-15 (complément) : pictogrammes « Utiliser un modèle » (K stylisé) et « Partir d'un de mes programmes » (deux documents) sur PROG 12 / 12b. Aucun test applicable.
