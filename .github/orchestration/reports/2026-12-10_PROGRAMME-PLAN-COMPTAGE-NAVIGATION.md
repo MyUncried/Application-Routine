@@ -196,3 +196,4 @@ Communiqués dans le compte rendu de livraison.
 - 2026-12-15 (complément) : D-704 — mise en page liste (PROG 12) retenue pour l'instant ; « Utiliser un modèle » affichée désactivée ; K du logo décalqué en haute résolution. Aucun test applicable.
 - 2026-12-15 (complément) : D-703 — « + » sur le bord droit de la phase sélectionnée (insère après), pas d'ajout avant la première phase, pas d'appui long ; règles de sélection / désélection d'une phase ; Figma PROG 19c. Aucun test applicable.
 - 2026-12-15 (complément) : D-703 — appui long conservé (Ajouter une phase après, Supprimer / Terminer la phase). Aucun test applicable.
+- 2026-12-15 (complément) : D-703 — appui long conservé tel que développé (avant / après / supprimer). Delta pour le lot 1 développé : le cadre « + » au bout de la ligne est remplacé par le « + » de la phase sélectionnée (PROG 19c). Aucun test applicable.
