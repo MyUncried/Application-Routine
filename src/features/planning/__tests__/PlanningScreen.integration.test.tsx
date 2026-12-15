@@ -1089,7 +1089,9 @@ describe("Planifier depuis un programme (PROG-CAT-01)", () => {
     expect(rowText("planning-for-row", "4 semaines")).toBeTruthy();
     // D-698 : fin par défaut « À une échéance, Fin du programme » — Pendant calculé, non modifiable ; « À une date » le rend modifiable.
     expect(screen.getByTestId("planning-for-row").props.accessibilityState).toEqual({ disabled: true });
-    chooseBound("planning-end-bound", "DATE");
+    // Recette du 15/12/2026 : ligne « Fin » unique ; le segmenté est en tête de son tiroir.
+    fireEvent.press(screen.getByTestId("planning-until-row"));
+    chooseBound("planning-until-drawer", "DATE");
     fireEvent.press(screen.getByTestId("planning-for-row"));
     expect(wheelLabels("planning-end-count-wheel")).toEqual(["1", "2", "3", "4"]);
     turnWheel("planning-end-count-wheel", 2);
@@ -1135,17 +1137,28 @@ describe("Planifier depuis un programme (PROG-CAT-01)", () => {
     expect(screen.getByTestId("planning-start-calendar")).toBeTruthy();
     fireEvent.press(screen.getByTestId("planning-start-date"));
     // Sans répétition : aucune ligne Fin.
-    expect(screen.queryByTestId("planning-end-bound-row")).toBeNull();
+    expect(screen.queryByTestId("planning-until-row")).toBeNull();
     enableRepetition();
-    expect(boundPicker("planning-end-bound").props.selection).toBe("MILESTONE");
-    expect(rowText("planning-end-milestone-row", "Fin du programme")).toBeTruthy();
-    expect(rowText("planning-until-row", "31 août 2030")).toBeTruthy();
-    fireEvent.press(screen.getByTestId("planning-end-milestone-row"));
+    // Recette du 15/12/2026 : une seule ligne « Fin » (date ou échéance) ; son tiroir : segmenté en haut, puis roulette ou calendrier.
+    expect(within(screen.getByTestId("planning-until-row")).getByText("Fin")).toBeTruthy();
+    expect(rowText("planning-until-row", "Fin du programme")).toBeTruthy();
+    expect(screen.queryByTestId("planning-end-milestone-row")).toBeNull();
+    fireEvent.press(screen.getByTestId("planning-until-row"));
+    expect(boundPicker("planning-until-drawer").props.selection).toBe("MILESTONE");
     // Phase unique : seulement « Fin du programme ».
     expect(wheelLabels("planning-end-milestone-wheel")).toEqual(["Fin du programme"]);
-    // Les lignes calculées ne s'ouvrent pas.
-    fireEvent.press(screen.getByTestId("planning-until-row"));
     expect(screen.queryByTestId("planning-end-calendar")).toBeNull();
+    // Pendant calculé : ne s'ouvre pas.
+    fireEvent.press(screen.getByTestId("planning-for-row"));
+    expect(screen.queryByTestId("planning-end-count-wheel")).toBeNull();
+    // « À une date » : le tiroir reste ouvert, le calendrier remplace la roulette ; retour à l'échéance.
+    chooseBound("planning-until-drawer", "DATE");
+    expect(expanded("planning-until-row")).toBe(true);
+    expect(screen.getByTestId("planning-end-calendar")).toBeTruthy();
+    expect(rowText("planning-until-row", "31 août 2030")).toBeTruthy();
+    chooseBound("planning-until-drawer", "MILESTONE");
+    expect(rowText("planning-until-row", "Fin du programme")).toBeTruthy();
+    fireEvent.press(screen.getByTestId("planning-until-row"));
 
     fireEvent.press(screen.getByTestId("planning-start-date"));
     chooseBound("planning-start-date-drawer", "MILESTONE");
@@ -1171,7 +1184,9 @@ describe("Planifier depuis un programme (PROG-CAT-01)", () => {
     fireEvent.press(screen.getByTestId("planning-start-date"));
     expect(screen.queryByTestId("planning-start-bound")).toBeNull();
     expect(screen.getByTestId("planning-start-calendar")).toBeTruthy();
-    expect(screen.queryByTestId("planning-end-bound-row")).toBeNull();
+    expect(within(screen.getByTestId("planning-until-row")).getByText("Jusqu’au")).toBeTruthy();
+    fireEvent.press(screen.getByTestId("planning-until-row"));
+    expect(screen.queryByTestId("planning-end-bound")).toBeNull();
     expect(screen.getByTestId("planning-for-row").props.accessibilityRole).toBe("button");
   });
 });

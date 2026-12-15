@@ -68,7 +68,7 @@ type ProgramMilestone =
 
 - **Planifier, routine rattachée** :
   - ligne « Début » avec un contrôle segmenté natif « À une date | À une échéance ». À une date : date et heure comme aujourd'hui. À une échéance : ligne « Échéance » (roulette des débuts, noms seuls), puis ligne « Heure ». [Remplacé le 15/12/2026 (Hermann : « Fusionne les lignes début et Date : première valeur […], quand on clique le contrôle segmenté apparaît en haut en petit au dessus de la modale des échéance ou de la roulette, en fonction de ce qu'on a choisi ») : une seule ligne « Début » — date ou nom de l'échéance, puis l'heure ; la première valeur déplie le segmenté en haut du tiroir, puis le calendrier ou la roulette des échéances.]
-  - Ligne « Fin » sous « Répétition », avec le même contrôle. À une date : Pendant et Jusqu'au comme aujourd'hui. À une échéance : ligne « Échéance » (roulette des fins), Pendant et Jusqu'au en gris.
+  - Ligne « Fin » sous « Répétition », avec le même contrôle. À une date : Pendant et Jusqu'au comme aujourd'hui. À une échéance : ligne « Échéance » (roulette des fins), Pendant et Jusqu'au en gris. [Remplacé le 15/12/2026 (Hermann : « Même chose pour les lignes Fin et Jusqu'à ») : une seule ligne « Fin » (date ou nom de l'échéance) qui déplie le segmenté en haut, puis le calendrier ou la roulette des fins ; « Pendant » dessous, grisé à une échéance.]
   - Hors programme : inchangé.
 - **Carte de structure** : « Premier repos » (Personnalisé) et « Dernier repos » avec le même contrôle. À une date : calendrier ; à une échéance : roulette.
 - **Primitives réutilisées** : contrôle segmenté natif et roulettes déjà en place (carte de structure, Pendant / Jusqu'au), pour respecter REWORK06.
@@ -135,5 +135,15 @@ Demande de Hermann : « Fusionne les lignes début et Date : première valeur : 
 - Toucher la première valeur déplie un tiroir : segmenté natif « À une date | À une échéance » en haut (taille « mini »), puis le calendrier ou la roulette des échéances ; changer le segmenté garde le tiroir ouvert, sa hauteur suit en fondu.
 - Hors programme : même ligne, tiroir sans segmenté (calendrier seul), comme avant.
 - **Interprétation** : « "à définir" » lu comme « la première valeur, définie ainsi » (date ou échéance), et non comme un libellé « À définir » affiché par défaut — le début par défaut reste « À une date, aujourd'hui » (D-698). À confirmer.
-- Ligne Fin inchangée (segmenté dans la ligne, demande limitée au début).
+- Ligne Fin inchangée (segmenté dans la ligne, demande limitée au début). [Remplacé le même jour : « Même chose pour les lignes Fin et Jusqu'à » — voir ci-dessous.]
 - Classe **B** (évolution validée de D-698) : cette spec ; précision ajoutée au patch du registre (préparé, non appliqué).
+
+## Ligne Fin fusionnée (15/12/2026)
+
+Demande de Hermann : « Même chose pour les lignes Fin et Jusqu'à ».
+
+- Routine rattachée : une seule ligne « Fin » (date ou nom de l'échéance), à la place de la ligne Fin du segmenté, de la ligne « Échéance » et de « Jusqu'au » ; la toucher déplie le segmenté natif en haut, puis le calendrier ou la roulette des fins ; changer le segmenté garde le tiroir ouvert.
+- « Pendant » reste dessous : modifiable à une date, grisé et calculé à une échéance.
+- Hors programme : inchangé (Pendant, puis Jusqu'au) — D-698 : « Hors programme : nothing changes ».
+- **Interprétation** : libellé « Fin » (la valeur peut être une échéance : « Jusqu'au Fin du programme » serait incorrect) et position de l'ancienne ligne Fin, avant Pendant (comme la ligne Début fusionnée garde la place de « Début »). À confirmer.
+- Classe **B** : cette spec ; précision ajoutée au patch du registre (préparé, non appliqué).

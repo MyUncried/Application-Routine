@@ -514,3 +514,26 @@ Il est vérifié par `git apply --cached --check` sur `9fe48f95b`. **Préparé, 
 - Planifier : intégration mise à jour (ligne unique, segmenté dans le tiroir, bascule vers la roulette, hors programme).
 - Programmes et planification : 557 réussis, 1 ignoré.
 - `tsc` et `eslint` : propres.
+
+## Complément — ligne Fin fusionnée (15/12/2026)
+
+**Demande** (Hermann) : « Même chose pour les lignes Fin et Jusqu'à ».
+
+**Réalisé** (`PlanningScreen.tsx`) :
+- Pour une routine rattachée, il n'y a plus qu'une ligne « Fin », qui affiche la date ou le nom de l'échéance.
+- Elle déplie un tiroir : le segmenté en haut, en petit, puis le calendrier ou la roulette des fins.
+- Changer le segmenté garde le tiroir ouvert.
+- « Pendant » reste en dessous, grisé et calculé quand la fin est une échéance.
+- Hors programme, rien ne change.
+- Le segmenté dans la ligne et les lignes « Échéance » sous Début et Fin ont disparu.
+
+**Interprétation à confirmer** : la ligne s'appelle « Fin », pas « Jusqu'au », et elle est placée avant Pendant.
+
+**Synchronisation** : classe B.
+- La spec D-698 est annotée.
+- La précision est ajoutée au patch du registre, vérifié sur `9fe48f95b` : préparé, non appliqué.
+
+**Tests** :
+- Intégration Planifier mise à jour : ligne unique, tiroir, bascule date / échéance, Pendant non modifiable, hors programme.
+- Programmes et planification : 557 réussis, 1 ignoré.
+- `tsc` et `eslint` : propres.

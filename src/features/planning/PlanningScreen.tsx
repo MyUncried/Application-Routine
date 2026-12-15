@@ -206,7 +206,7 @@ type Mode = { readonly kind: "create" } | { readonly kind: "edit"; readonly rout
 /** D-698 : largeur de la roulette des échéances (« Début de Retour à la course »). */
 const MILESTONE_WHEEL_WIDTH = 280;
 
-type OpenRow = "PROGRAM" | "START_DATE" | "START_TIME" | "REPETITION" | "END_MILESTONE" | "FOR" | "UNTIL" | "REMINDER";
+type OpenRow = "PROGRAM" | "START_DATE" | "START_TIME" | "REPETITION" | "FOR" | "UNTIL" | "REMINDER";
 
 /** Recette du 14/12/2026 (KO « Format ») : lignes visibles au plus dans le tiroir de la ligne Programme (au-delà : défilement). */
 const PROGRAM_DRAWER_ROWS = 6;
@@ -1024,33 +1024,15 @@ export function PlanningScreen({ params }: { readonly params: Params }) {
     accessibilityLabel: t.milestoneWheel,
     testID,
   });
-  const boundSegmented = (value: "DATE" | "MILESTONE", onChange: (value: "DATE" | "MILESTONE") => void, testID: string) => (
-    <View style={styles.rowSegmented}>
-      <Segmented
-        options={[
-          { value: "DATE", label: t.boundDate, available: true },
-          { value: "MILESTONE", label: t.boundMilestone, available: true },
-        ]}
-        value={value}
-        onChange={(next) => onChange(next === "MILESTONE" ? "MILESTONE" : "DATE")}
-        testID={testID}
-      />
-    </View>
-  );
   /** Segmenté du tiroir de la ligne Début : le tiroir reste ouvert, le calendrier ou la roulette prend la suite. */
   const changeStartBound = (value: "DATE" | "MILESTONE") =>
     chooseStartMilestone(value === "DATE" ? null : (form.startMilestone ?? startChoices[0]?.milestone ?? null));
   /** Première valeur de la ligne Début : la date, ou le nom de l'échéance (D-698). */
   const startValue = startFollows ? milestoneLabel(form.startMilestone!) : formatShortDate(form.startDate);
-  const changeEndBound = (value: "DATE" | "MILESTONE") => {
-    if (value === "DATE") {
-      chooseEndMilestone(null);
-      if (openRow === "END_MILESTONE") setOpenRow(null);
-      return;
-    }
-    chooseEndMilestone(form.endMilestone ?? PROGRAM_END);
-    setOpenRow("END_MILESTONE");
-  };
+  /** Segmenté du tiroir de la ligne Fin : le tiroir reste ouvert, le calendrier ou la roulette prend la suite. */
+  const changeEndBound = (value: "DATE" | "MILESTONE") => chooseEndMilestone(value === "DATE" ? null : (form.endMilestone ?? PROGRAM_END));
+  /** Valeur de la ligne Fin (routine rattachée) : la date, ou le nom de l'échéance (D-698). */
+  const endValue = endFollows ? milestoneLabel(form.endMilestone!) : formatShortDate(form.endDate);
 
   /** D-697 : changement d'unité (roulette) ; le nombre est ramené dans les bornes de la nouvelle unité (1..12 semaines, 1..31 jours). */
   const changeUnit = (unit: FormDraft["unit"]) =>
@@ -1516,24 +1498,41 @@ export function PlanningScreen({ params }: { readonly params: Params }) {
                         fois ; modifier l'une met l'autre à jour aussitôt, même dépliée. Textes en fondu enchaîné (constat k).
                         [D-697 : ligne unique « Fin » (« Jusqu'au 12 oct. 2026 » ou « Pendant 4 semaines ») dépliant un segmenté natif
                         « Pendant | Jusqu'au », le calendrier ou la roulette en fondu enchaîné — remplacé.] */}
+                    {/* Recette du 15/12/2026 (Hermann : « Même chose pour les lignes Fin et Jusqu'à », après la ligne Début fusionnée) :
+                        routine rattachée — une seule ligne « Fin » (date ou nom de l'échéance) ; elle déplie le segmenté « À une date | À
+                        une échéance » en haut, puis le calendrier ou la roulette des fins ; « Pendant » dessous (grisé, calculé, à une
+                        échéance). Hors programme : Pendant et Jusqu'au inchangés. [D-698 : ligne « Fin » portant le segmenté, puis
+                        « Échéance », Pendant et Jusqu'au — remplacé.] */}
                     {milestonesShown ? (
                       <>
-                        <View style={styles.row} testID="planning-end-bound-row">
-                          <Text style={styles.rowLabel}>{t.end}</Text>
-                          {boundSegmented(form.endMilestone === null ? "DATE" : "MILESTONE", changeEndBound, "planning-end-bound")}
-                        </View>
+                        {row("UNTIL", t.end, endValue, "planning-until-row", true)}
+                        <PeriodDrawer
+                          open={openRow === "UNTIL"}
+                          height={SEGMENT_ZONE + (endFollows ? WHEEL_HEIGHT : CALENDAR_ZONE_HEIGHT)}
+                          heightDurationMs={fadeMs}
+                          separator={separator}
+                          testID="planning-until-drawer"
+                        >
+                          <View style={styles.segmentZone}>
+                            <Segmented
+                              options={[
+                                { value: "DATE", label: t.boundDate, available: true },
+                                { value: "MILESTONE", label: t.boundMilestone, available: true },
+                              ]}
+                              value={endFollows ? "MILESTONE" : "DATE"}
+                              onChange={(next) => changeEndBound(next === "MILESTONE" ? "MILESTONE" : "DATE")}
+                              testID="planning-end-bound"
+                            />
+                          </View>
+                          {endFollows ? (
+                            <View style={styles.wheel}>
+                              <PlanningWheel height={WHEEL_HEIGHT} columns={[milestoneColumn(endChoices, form.endMilestone, chooseEndMilestone, "planning-end-milestone-wheel")]} android={null} />
+                            </View>
+                          ) : (
+                            calendar(form.endDate, form.startDate, boundWindow?.end, (value) => setForm((current) => (current === null ? current : withEndDate(current, value))), "planning-end-calendar")
+                          )}
+                        </PeriodDrawer>
                         {separator}
-                        {endFollows ? (
-                          <>
-                            {row("END_MILESTONE", t.milestone, milestoneLabel(form.endMilestone!), "planning-end-milestone-row")}
-                            <PeriodDrawer open={openRow === "END_MILESTONE"} height={WHEEL_HEIGHT} separator={separator} testID="planning-end-milestone-drawer">
-                              <View style={styles.wheel}>
-                                <PlanningWheel height={WHEEL_HEIGHT} columns={[milestoneColumn(endChoices, form.endMilestone, chooseEndMilestone, "planning-end-milestone-wheel")]} android={null} />
-                              </View>
-                            </PeriodDrawer>
-                            {separator}
-                          </>
-                        ) : null}
                       </>
                     ) : null}
                     {endFollows ? computedRow(t.duringOption, duringValueLabel(form), "planning-for-row") : row("FOR", t.duringOption, duringValueLabel(form), "planning-for-row", true)}
@@ -1558,11 +1557,15 @@ export function PlanningScreen({ params }: { readonly params: Params }) {
                         />
                       </View>
                     </PeriodDrawer>
-                    {separator}
-                    {endFollows ? computedRow(t.untilOption, formatShortDate(form.endDate), "planning-until-row") : row("UNTIL", t.untilOption, formatShortDate(form.endDate), "planning-until-row", true)}
-                    <PeriodDrawer open={openRow === "UNTIL"} height={CALENDAR_ZONE_HEIGHT} separator={separator} testID="planning-until-drawer">
-                      {calendar(form.endDate, form.startDate, boundWindow?.end, (value) => setForm((current) => (current === null ? current : withEndDate(current, value))), "planning-end-calendar")}
-                    </PeriodDrawer>
+                    {milestonesShown ? null : (
+                      <>
+                        {separator}
+                        {row("UNTIL", t.untilOption, formatShortDate(form.endDate), "planning-until-row", true)}
+                        <PeriodDrawer open={openRow === "UNTIL"} height={CALENDAR_ZONE_HEIGHT} separator={separator} testID="planning-until-drawer">
+                          {calendar(form.endDate, form.startDate, boundWindow?.end, (value) => setForm((current) => (current === null ? current : withEndDate(current, value))), "planning-end-calendar")}
+                        </PeriodDrawer>
+                      </>
+                    )}
                   </Fade>
                 ) : null}
               </View>
@@ -1930,8 +1933,6 @@ const styles = StyleSheet.create({
   rowValueText: { fontFamily: "Inter_600SemiBold", fontWeight: "600", fontSize: 15, color: colors.primary, textAlign: "right" },
   // D-698 (Figma 14820:26788) : valeurs calculées d'une fin à une échéance, grisées.
   rowValueComputed: { color: colors.textSecondary },
-  // D-698 : segmenté « À une date | À une échéance » à droite de la ligne Début ou Fin.
-  rowSegmented: { flex: 1, alignItems: "flex-end" },
   // KO « Format » (14/12/2026) : lignes du tiroir Programme — nom à gauche, coche à droite pour le programme affiché.
   programOption: { height: 44, flexDirection: "row", alignItems: "center", justifyContent: "space-between", paddingHorizontal: spacing[16], gap: spacing[8] },
   programOptionSeparator: { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.border, marginHorizontal: spacing[12], paddingHorizontal: spacing[4] },
