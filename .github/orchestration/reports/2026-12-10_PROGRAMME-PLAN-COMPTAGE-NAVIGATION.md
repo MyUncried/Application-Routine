@@ -176,3 +176,4 @@ Communiqués dans le compte rendu de livraison.
 - Registre : D-702 créée ; annotation datée dans D-690. Contrat CE-PROG-02-C annoté.
 - Figma : « PROG 13h Créer un programme — Plusieurs repos » (14830:26981), placé après PROG 13d ; écrans suivants de la rangée décalés de 482.
 - Classe B. Aucun test applicable (documentation). À vérifier sur iPhone après développement : dépliage, grisage des dates en conflit, suppression par glissement.
+- 2026-12-15 (complément) : D-702 — titre « Repos » de la carte ; PROG 13h montre un repos périodique déplié (avec Premier et Dernier repos) et un repos unique replié. Aucun test applicable.
