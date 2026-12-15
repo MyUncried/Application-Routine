@@ -81,3 +81,10 @@ Commit de livraison : voir le message final de la mission (le hash ne peut pas f
 - Synchronisation code / documentation : rendu seulement, sans règle métier ni contrat. Classe B de rendu, sur demande explicite. Elle est tracée ici, dans le commentaire du style et dans le cahier de recette (point 91). Aucun document normatif à modifier.
 - Tests : `JournalRoutineCard.c2311.test.tsx` vérifie la graisse ; `npx jest -w 2 src/features/planning` : 283 réussis, 1 ignoré ; tsc et eslint propres.
 - À vérifier sur iPhone : fréquence en gras sur les cartes de l'écran Routines, et pas de troncature nouvelle.
+
+## Complément — filtre par lot dans le cahier de recette
+
+- Demande de Hermann (15/12/2026) : ajouter au cahier « Recette Programmes lot 2 » le lot, comme dans le cahier « Recette Programmes ».
+- Fait dans l'artifact (version `1797332198-ab64`) : filtre « Version » repris du cahier Programmes. Il propose « Toutes », puis chaque lot avec son nombre de points, les plus récents d'abord ; il ne montre que les points dont la version courante vient du lot choisi ; le choix est mémorisé.
+- Correction : les points 81 à 91 partageaient la même clé d'enregistrement (« D-701 », « D-702 »). Chacun a maintenant sa propre clé, égale à son identifiant.
+- Aucun fichier applicatif modifié ; aucun test applicable.
