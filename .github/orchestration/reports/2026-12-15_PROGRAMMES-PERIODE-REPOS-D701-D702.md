@@ -94,3 +94,22 @@ Commit de livraison : voir le message final de la mission (le hash ne peut pas f
 - Demande de Hermann (15/12/2026) : classer « Sans objet » les tests qui ne sont plus pertinents.
 - Revue des points sans verdict : seul le point 76 (`d698-repos`) décrit un écran remplacé, l'ancienne carte de structure à un seul repos avec interrupteur. Il est classé Sans objet, avec une note qui renvoie aux points 85 à 87 et 90. Les autres points sans verdict décrivent un comportement encore en place.
 - Constat : un OK a été enregistré à 10:54 sous l'ancienne clé commune « D-701 » (points 81 à 84), avant la correction des clés. On ne peut pas savoir à quel point il se rapporte ; il n'est rattaché à aucun.
+
+## Complément — phase sélectionnée sur l'écran Programme
+
+- Demande de Hermann (15/12/2026) : « Écran Programme, appui sur une phase : ne pas changer la couleur de fond, mais écrire le extérieur en bleu KODJO avec liseré bleu aussi plus épais. » Lu comme : texte en bleu KODJO.
+- Départ : `fab5e8a23`.
+- Modifications :
+  - `ProgramPlan.tsx`, frise au jour : la phase sélectionnée garde son fond (blanc ou couleur de la phase) ; nom et durée en bleu (`colors.primary`, #0508E5) ; liseré bleu de 2.
+  - `ProgramPlan.tsx`, calendrier : la bande garde son fond et ses hachures ; liseré bleu de 2 ; nom en bleu ; la séparation des jours dans la bande ne coupe pas le liseré.
+  - `ProgramPhases.tsx`, en-tête des phases : liseré bleu de 2 au lieu de 1,5 ; nom et durée en bleu.
+  - Le fond #E8EAFF et les hachures #6157B8 de la sélection sont retirés.
+- Synchronisation code / documentation : classe B. La décision est consignée dans `_bmad-output/programmes-periode-repos-d701-d702/spec-periode-repos-d701-d702.md`. Les formulations #E8EAFF sont annotées comme remplacées dans `spec-programmes-frise-jour.md` et `spec-programmes-vues-descriptives.md`, avec le texte d'origine conservé.
+- Tests :
+  - `calendar.prog21`, `dayStrip.frise-jour` et `ProgramScreens` sont mis à jour.
+  - `npx jest -w 2 src/features/programs` : 30 suites, 286 tests réussis.
+  - tsc et eslint sur les fichiers modifiés : propres.
+- Non vérifié : sur une phase sélectionnée qui contient un repos, les hachures peuvent croiser le liseré épais.
+- À vérifier sur iPhone :
+  - lisibilité du texte bleu sur les couleurs de phase foncées ;
+  - épaisseur du liseré dans la frise au jour et dans le calendrier.

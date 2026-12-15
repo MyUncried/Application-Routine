@@ -246,6 +246,8 @@ Tableau (PROG 20f) :
 > 4. Pastilles alignées à droite de leur case, cerclées de blanc ; la pastille « à venir » garde son contour gris. Une pastille reste toujours dans son jour.
 > 5. Nom de la phase : petites capitales, 8 points, demi-gras, dans la bande, une seule fois par mois affiché, au début de la phase (ou à sa première apparition dans le mois si elle a commencé avant). Il ne recouvre jamais une pastille. S'il tombe sur des jours de repos, il s'écrit par-dessus les hachures avec un petit fond de la couleur de la bande.
 > 6. Bandes de phase gris clair ; bande de la phase sélectionnée sur le fond bleu clair des valeurs actives (#E8EAFF).
+>
+> [Remplacé le 15/12/2026, Hermann : fond de la phase conservé, texte en bleu KODJO, liseré bleu de 2 — voir `programmes-periode-repos-d701-d702/spec-periode-repos-d701-d702.md`.]
 > 7. Repos : hachures diagonales sur la bande seulement (plus sur toute la case), ton sur ton : gris foncé sur une bande grise, violet foncé sur la bande de la phase sélectionnée. Numéro du jour inchangé.
 > 8. Aujourd'hui : haut de la case (zone du numéro) en bleu clair, chiffre bleu. Jour sélectionné : haut de la case en bleu plein, chiffre blanc. La carte du jour sous le calendrier correspond au jour sélectionné.
 > 9. Jours hors du programme (avant le début, après la fin) : atténués comme les jours des mois voisins, sans bande de phase.
@@ -259,7 +261,7 @@ Mesures relevées dans PROG 21 (14259:25970, largeur utile 354, case 50,57) :
 | Séparation des jours | 0,5, `#ECE9F9`, hauteur de la semaine, centrée sur la limite des cases |
 | Numéro du jour | Inter Regular 9, interligne 11, à 3 du haut ; `#141414` ; mois voisins et hors programme `#ADB0BA` |
 | Haut de case | à 1 des bords, hauteur 13, arrondi 4 ; aujourd'hui `#DBDEFF` + chiffre `#0508E5` demi-gras ; sélectionné `#0508E5` + chiffre blanc demi-gras |
-| Bande de phase | à 16 du haut, hauteur 20 ; `#F2F4F7` (sélectionnée `#E8EAFF`) ; liseré 0,4 `#B2B8C4` ; côté fermé : retrait 1 et arrondi 4 ; côté ouvert : sans bord ni arrondi |
+| Bande de phase | à 16 du haut, hauteur 20 ; `#F2F4F7` (sélectionnée `#E8EAFF` [Remplacé le 15/12/2026, Hermann : fond de la phase conservé, texte en bleu KODJO, liseré bleu de 2 — voir `programmes-periode-repos-d701-d702/spec-periode-repos-d701-d702.md`.]) ; liseré 0,4 `#B2B8C4` ; côté fermé : retrait 1 et arrondi 4 ; côté ouvert : sans bord ni arrondi |
 | Pastilles | 9, anneau blanc 1,5 (pas de 12), la dernière à 5 du bord droit de la case, centrées dans la bande ; « à venir » sans anneau |
 | Hachures | traits 0,8 à 45°, pas de 5, sur la bande seulement ; `#6B707D` sur bande grise, `#6157B8` sur la phase sélectionnée |
 | Nom de phase | petites capitales (composant `PhaseName`, grande capitale 8) Inter Semi Bold, `#595E66`, espacement 0,32 ; à 6 du bord de la case et 5 dans la bande ; sur des hachures : fond de la couleur de la bande, arrondi 3, hauteur 14, à 3 du bord, texte à 4 dans le fond |
@@ -566,6 +568,8 @@ Demande de Hermann du 13/12/2026, recopiée textuellement :
 > - Vue liste (PROG 20d) : la première ligne de chaque carte de semaine (« Semaine N », dates) prend la couleur de sa phase. L'intertitre de phase ne change pas.
 > - Vue tableau (PROG 20f) : l'en-tête de chaque carte de phase prend la couleur de la phase.
 > - Phase sélectionnée : rendu inchangé, fond bleu clair des valeurs actives (#E8EAFF), sur tous les écrans.
+>
+> [Remplacé le 15/12/2026, Hermann : fond de la phase conservé, texte en bleu KODJO, liseré bleu de 2 — voir `programmes-periode-repos-d701-d702/spec-periode-repos-d701-d702.md`.]
 >
 > 4. Carte programme dans le catalogue (PROG 7)
 > - Supprime la barre de progression et la ligne « N planifications · N séances ».

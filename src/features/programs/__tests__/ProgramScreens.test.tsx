@@ -1346,8 +1346,11 @@ describe("Lot 3 — phases (D-633, D-670, A07)", () => {
     expect(screen.getByText("ÉÉDUCATION GENOU").props.style).toEqual({ fontSize: 9.6 });
     fireEvent.press(screen.getByRole("button", { name: /^Rééducation genou,/ }));
     expect(screen.getByTestId("program-phase-card")).toBeTruthy();
-    // Frise au jour : cadre sélectionné sur fond bleu clair (recette du 12/12/2026) ; le liseré de 1,5 était celui de la frise à la semaine, retirée (D-692).
-    expect(screen.getByTestId("program-phases-sole").props.style).toEqual(expect.arrayContaining([expect.objectContaining({ backgroundColor: "#E8EAFF" })]));
+    // Frise au jour, cadre sélectionné (Hermann, 15/12/2026) : fond inchangé, nom en bleu KODJO, liseré bleu de 2. [Fond bleu clair — remplacé.]
+    const soleFrame = StyleSheet.flatten(screen.getByTestId("program-phases-sole").props.style);
+    expect(soleFrame).toMatchObject({ borderColor: "#0508E5", borderWidth: 2 });
+    expect(soleFrame.backgroundColor).not.toBe("#E8EAFF");
+    expect(StyleSheet.flatten(screen.getByTestId("program-phases-sole-name").props.style).color).toBe("#0508E5");
     expect(screen.getByTestId("program-phase-name").props.value).toBe("");
     expect(screen.getByTestId("program-phase-name").props.placeholder).toBe("Rééducation genou");
     expect(screen.getByTestId("program-phase-duration").props.accessibilityState).toEqual({ disabled: true });

@@ -24,6 +24,8 @@ Sources : Figma `G6RY5Ebhgwb4AHIOYDwwvg`, page Prototype MVP, **PROG 19b « Prog
 > 1. Ligne des mois : nom du mois en entier s'il a la place, abrégé sinon, taille 13, non gras, aligné sur le début du mois. Seules la limite du début de mois et la limite gauche de la frise montent jusqu'à cette ligne.
 > 2. Ligne des jours : jour de début de chaque période. Marges plus grandes que celles de la ligne des mois (voir Figma).
 > 3. Ligne des phases : cadres dans le tableau, au premier plan, hauteur 50, nom et durée centrés verticalement, fond blanc ; phase sélectionnée sur le fond bleu clair des valeurs actives (#E8EAFF). Espace sous les phases comme dans Figma.
+>
+> [Remplacé le 15/12/2026, Hermann : fond de la phase conservé, texte en bleu KODJO, liseré bleu de 2 — voir `programmes-periode-repos-d701-d702/spec-periode-repos-d701-d702.md`.]
 > 4. Routines : une ligne par routine. Barre de 22 points, fond blanc, bord gris ; titre de la routine dans la barre, à gauche, tronqué par « … » si la barre est trop courte (nom complet dans la carte). Pas de marque de statut de séance sur la frise. Coupures de repos en pointillé alignées sur la hauteur de la barre. Écart entre barres comme dans Figma.
 > - Délimitations : jour, trait plein 0,5 pt gris très clair ; période, trait plein 1 pt gris moyen ; mois, pointillé 1 pt gris foncé ; transition de phase, trait plein 1 pt noir ; repos, fond gris clair sans trait, de la ligne des jours au bas du tableau.
 >
@@ -43,7 +45,7 @@ Sources : Figma `G6RY5Ebhgwb4AHIOYDwwvg`, page Prototype MVP, **PROG 19b « Prog
 | Ligne des jours | 22 à 42 ; numéro du jour à 2,5 de la limite, haut 26, Inter Medium 8,5, #595E66 | `dayAxis` |
 | Limites | jour 0,5 #E0E3EB dès 42 ; période 1 #9EA3B2 dès 22 ; transition 1 #141414 dès 22 ; mois pointillé 1 #4A4F61 dès 0 ; limite gauche 1 #9EA3B2 dès 0 | `DayGrid` |
 | Repos, aujourd'hui | #EBEDF2, #DBDEFF, de 22 au bas | `DayGrid` |
-| Cadres de phase | haut 43, hauteur 50, rayon 7, fond blanc ; sélection #E8EBFF (Hermann : #E8EAFF, retenu) ; nom Inter Medium 12 (sélection Semi Bold), durée Inter Regular 11 #595E66, centrés ; retrait de 2 de part et d'autre de l'étendue de la phase | `DayPhaseFrames` |
+| Cadres de phase | haut 43, hauteur 50, rayon 7, fond blanc ; sélection #E8EBFF (Hermann : #E8EAFF, retenu) [Remplacé le 15/12/2026, Hermann : fond de la phase conservé, texte en bleu KODJO, liseré bleu de 2 — voir `programmes-periode-repos-d701-d702/spec-periode-repos-d701-d702.md`.] ; nom Inter Medium 12 (sélection Semi Bold), durée Inter Regular 11 #595E66, centrés ; retrait de 2 de part et d'autre de l'étendue de la phase | `DayPhaseFrames` |
 | Routines | première barre à 12 sous les phases (105) ; barres de 22 au pas de 30 ; rayon 7, fond blanc, bord 1 #595E66 ; 12 sous la dernière barre | `DayStrip`, `DayBar` |
 | Titre dans la barre | Inter Medium 10,5 #141414, à 6 du bord gauche, haut 4,5, hauteur 13, largeur barre − 12, « … » | `dayRoutineName` |
 | Marques de séance | aucune | — |

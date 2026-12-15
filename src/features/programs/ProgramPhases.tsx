@@ -62,10 +62,10 @@ export function PhaseHeader({
           style={styles.soleText}
           testID={`program-phase-${sole.id}`}
         >
-          <Text style={styles.phaseName} numberOfLines={1} testID="program-phases-sole-name">
+          <Text style={[styles.phaseName, sole.id === selectedId ? styles.phaseTextSelected : null]} numberOfLines={1} testID="program-phases-sole-name">
             {sole.name}
           </Text>
-          <Text style={styles.phaseDuration} numberOfLines={1}>
+          <Text style={[styles.phaseDuration, sole.id === selectedId ? styles.phaseTextSelected : null]} numberOfLines={1}>
             {sole.durationText}
           </Text>
         </Pressable>
@@ -95,10 +95,10 @@ export function PhaseHeader({
             style={[styles.phase, selected ? styles.phaseSelected : null]}
             testID={`program-phase-${phase.id}`}
           >
-            <Text style={styles.phaseName} numberOfLines={1}>
+            <Text style={[styles.phaseName, selected ? styles.phaseTextSelected : null]} numberOfLines={1}>
               {phase.name}
             </Text>
-            <Text style={styles.phaseDuration} numberOfLines={1}>
+            <Text style={[styles.phaseDuration, selected ? styles.phaseTextSelected : null]} numberOfLines={1}>
               {phase.durationText}
             </Text>
           </Pressable>
@@ -207,7 +207,9 @@ const styles = StyleSheet.create({
   plusUnavailable: { color: colors.textSecondary },
   phaseRow: { flexDirection: "row", gap: spacing[8] },
   phase: { ...FRAME, flex: 1, minHeight: 40, alignItems: "center", justifyContent: "center", paddingHorizontal: 4 },
-  phaseSelected: { borderColor: colors.primary, borderWidth: 1.5 },
+  // Hermann, 15/12/2026 : « Écran Programme, appui sur une phase : ne pas changer la couleur de fond, mais écrire le texte en bleu KODJO avec liseré bleu aussi plus épais ». [Liseré bleu de 1,5, texte inchangé — remplacé.]
+  phaseSelected: { borderColor: colors.primary, borderWidth: 2 },
+  phaseTextSelected: { color: colors.primary },
   phaseName: { fontFamily: "Inter_500Medium", fontWeight: "500", fontSize: 13, color: colors.textPrimary },
   phaseDuration: { ...type.supporting, fontSize: 11, color: colors.textSecondary },
   card: { backgroundColor: colors.background, borderRadius: 12, overflow: "hidden" },

@@ -53,3 +53,16 @@ Aucun patch documentaire supplémentaire : D-701 et D-702 sont déjà rédigés 
 - Domaine : `programCalendar.d702.test.ts` (modèle, non-recoupement, repos unique, union, recalage après suppression de phase).
 - Migration : `programCalendar.migration063.test.ts`.
 - Synthèse : `restSummary.d702.test.ts` ; liste/tableau : `planDescription.test.ts` (D-701) ; écran : `ProgramScreens.test.tsx` (bloc « D-690, D-702 »).
+
+## Complément du 15/12/2026 — phase sélectionnée
+
+> Hermann, 15/12/2026 : « Écran Programme, appui sur une phase : ne pas changer la couleur de fond, mais écrire le extérieur en bleu KODJO avec liseré bleu aussi plus épais. »
+
+Lu comme : texte (nom et durée) en bleu KODJO (`colors.primary`), liseré bleu de 2 (au lieu de 1,5 ou du liseré fin), fond et hachures de la phase inchangés.
+
+| Comportement | Classe | Document |
+|---|---|---|
+| Frise au jour (`DayPhaseFrames`), bandes et noms du calendrier, en-tête des phases (`PhaseHeader`) : fond de la phase conservé, texte et liseré bleus de 2 | B | Cette spec ; formulations #E8EAFF annotées comme remplacées dans `programmes-frise-jour/spec-programmes-frise-jour.md` et `programmes-vues-descriptives/spec-programmes-vues-descriptives.md` |
+| Séparation des jours dans une bande sélectionnée : retrait égal au liseré de 2 | D | — |
+
+*Interprétation* : « le extérieur » est lu « le texte ». Le liseré épais est tracé à l'intérieur de la bande ; les hachures d'un repos peuvent le croiser.

@@ -50,7 +50,6 @@ const MONTH_BAND_HEIGHT = 20;
 const MONTH_BAND = "#F2F4F7";
 const BAND_BORDER = "#B2B8C4";
 const HATCH = "#6B707D";
-const HATCH_SELECTED = "#6157B8";
 const DAY_SEPARATOR = "#ECE9F9";
 const TODAY_TOP = "#DBDEFF";
 const MUTED_DAY = "#ADB0BA";
@@ -438,8 +437,11 @@ const DS_MONTH = "#4A4F61";
 const DS_REST = "#EBEDF2";
 const DS_TODAY = "#DBDEFF";
 const DS_BAR = "#595E66";
-/** Fond bleu clair des valeurs actives (Hermann, 12/12/2026 : « #E8EAFF »). */
-const DS_SELECTED = "#E8EAFF";
+/**
+ * Phase sélectionnée (Hermann, 15/12/2026 : « Écran Programme, appui sur une phase : ne pas changer la couleur de fond, mais écrire le texte en bleu KODJO avec liseré bleu aussi plus épais ») : fond de la phase conservé, texte et liseré bleus, liseré de 2.
+ * [Fond bleu clair des valeurs actives #E8EAFF, hachures #6157B8 — remplacés.]
+ */
+const SELECTED_BORDER_WIDTH = 2;
 
 /** Phases de la frise au jour (cadres dans le tableau). */
 export type DayStripPhases = {
@@ -548,10 +550,11 @@ function DayPhaseFrames({
         const item = byId.get(frame.phaseId);
         if (item === undefined) return null;
         const selected = item.id === phases.selectedId;
-        // D-694 (PROG 19b) : fond du cadre = couleur de la phase ; texte foncé ou blanc selon le contraste ; phase sélectionnée inchangée.
-        const fill = selected ? undefined : phases.colors?.get(item.id);
+        // D-694 (PROG 19b) : fond du cadre = couleur de la phase ; texte foncé ou blanc selon le contraste. Phase sélectionnée (15/12/2026) :
+        // même fond, texte et liseré bleus. [Phase sélectionnée sur fond bleu clair — remplacé.]
+        const fill = phases.colors?.get(item.id);
         const fillStyle = fill === undefined ? null : { backgroundColor: fill, borderColor: fill };
-        const onDark = fill !== undefined && phaseTextTone(fill) === "LIGHT";
+        const onDark = !selected && fill !== undefined && phaseTextTone(fill) === "LIGHT";
         const box = { left: frame.x + DS.phaseInset, width: Math.max(0, frame.width - 2 * DS.phaseInset) };
         // Nom et durée centrés sur la partie visible du cadre (phase coupée par le bord de la vue).
         // Nom en petites capitales (Hermann, 13/12/2026) : largeur estimée sur les capitales réduites.
@@ -560,7 +563,7 @@ function DayPhaseFrames({
         const text = (
           <Animated.View style={[styles.dayPhaseText, { transform: [{ translateX: shift }] }]}>
             <PhaseName name={item.name} size={12} style={[styles.dayPhaseName, selected ? styles.dayPhaseNameSelected : null, onDark ? styles.onDarkPhase : null]} numberOfLines={1} testID={sole ? "program-phases-sole-name" : undefined} />
-            <Text style={[styles.dayPhaseDuration, onDark ? styles.onDarkPhase : null]} numberOfLines={1}>
+            <Text style={[styles.dayPhaseDuration, onDark ? styles.onDarkPhase : null, selected ? styles.phaseTextSelected : null]} numberOfLines={1}>
               {item.durationText}
             </Text>
           </Animated.View>
@@ -807,8 +810,8 @@ function MonthView({ model, window, width, phaseNames, selectedDay, onSelectDay,
   const phaseOf = (day: ReturnType<typeof model.dayOf>) => (day === null || day === undefined ? null : day.phaseId);
   const nameOf = (phase: string) => phaseNames.get(phase) ?? "";
   const selectedPhase = dayPhases?.selectedId ?? null;
-  // D-694 (PROG 21) : fond des bandes = couleur de la phase ; hachures des repos dans sa version foncée, ton sur ton ; phase
-  // sélectionnée inchangée (#E8EAFF, hachures #6157B8).
+  // D-694 (PROG 21) : fond des bandes = couleur de la phase ; hachures des repos dans sa version foncée, ton sur ton. Phase sélectionnée
+  // (15/12/2026) : même fond et mêmes hachures, nom et liseré bleus. [#E8EAFF, hachures #6157B8 — remplacé.]
   const colorOf = (phase: string) => phaseColors?.get(phase) ?? MONTH_BAND;
   const cell = width / 7;
   const weeks = monthWeeks(window.first);
@@ -889,7 +892,7 @@ function MonthView({ model, window, width, phaseNames, selectedDay, onSelectDay,
                     <Hatch
                       left={phase !== null && !opensLeft ? MONTH_BAND_INSET : 0}
                       width={cell - (phase !== null && !opensLeft ? MONTH_BAND_INSET : 0) - (phase !== null && !opensRight ? MONTH_BAND_INSET : 0)}
-                      color={inSelectedPhase ? HATCH_SELECTED : phase !== null && phaseColors?.has(phase) === true ? phaseDarkColor(colorOf(phase)) : HATCH}
+                      color={phase !== null && phaseColors?.has(phase) === true ? phaseDarkColor(colorOf(phase)) : HATCH}
                       testID={`program-plan-rest-${date}`}
                     />
                   ) : null}
@@ -908,11 +911,12 @@ function MonthView({ model, window, width, phaseNames, selectedDay, onSelectDay,
             {week.slice(1).map((date, index) => {
               const left = (index + 1) * cell - DAY_SEPARATOR_WIDTH / 2;
               const crossesBand = phases[index] !== null && phases[index] === phases[index + 1];
+              const border = crossesBand && phases[index] === selectedPhase ? SELECTED_BORDER_WIDTH : BAND_BORDER_WIDTH;
               if (!crossesBand) return <View key={date} style={[styles.daySeparator, { left, top: 0, height: MONTH_WEEK_HEIGHT }]} pointerEvents="none" testID={`program-plan-separator-${date}`} />;
               return (
                 <Fragment key={date}>
                   <View style={[styles.daySeparator, { left, top: 0, height: MONTH_BAND_TOP }]} pointerEvents="none" testID={`program-plan-separator-${date}`} />
-                  <View style={[styles.daySeparator, { left, top: MONTH_BAND_TOP + BAND_BORDER_WIDTH, height: MONTH_BAND_HEIGHT - BAND_BORDER_WIDTH * 2 }]} pointerEvents="none" testID={`program-plan-separator-band-${date}`} />
+                  <View style={[styles.daySeparator, { left, top: MONTH_BAND_TOP + border, height: MONTH_BAND_HEIGHT - border * 2 }]} pointerEvents="none" testID={`program-plan-separator-band-${date}`} />
                   <View style={[styles.daySeparator, { left, top: MONTH_BAND_TOP + MONTH_BAND_HEIGHT, height: MONTH_WEEK_HEIGHT - MONTH_BAND_TOP - MONTH_BAND_HEIGHT }]} pointerEvents="none" />
                 </Fragment>
               );
@@ -925,14 +929,14 @@ function MonthView({ model, window, width, phaseNames, selectedDay, onSelectDay,
                 style={[
                   styles.bandNameBox,
                   { left: segment.left, maxWidth: segment.maxWidth },
-                  segment.pill ? [styles.bandNamePill, { backgroundColor: phase === selectedPhase ? DS_SELECTED : colorOf(phase) }] : null,
+                  segment.pill ? [styles.bandNamePill, { backgroundColor: colorOf(phase) }] : null,
                 ]}
                 testID={`program-plan-band-name-${date}`}
               >
                 {segment.initial ? (
-                  <PhaseName name={segment.text} label={nameOf(phase)} size={MONTH_NAME_SIZE} style={[styles.bandName, phase !== selectedPhase && phaseTextTone(colorOf(phase)) === "LIGHT" ? styles.onDarkPhase : null]} numberOfLines={1} />
+                  <PhaseName name={segment.text} label={nameOf(phase)} size={MONTH_NAME_SIZE} style={[styles.bandName, phase === selectedPhase ? styles.phaseTextSelected : phaseTextTone(colorOf(phase)) === "LIGHT" ? styles.onDarkPhase : null]} numberOfLines={1} />
                 ) : (
-                  <Text style={[styles.bandName, styles.bandNameContinued, phase !== selectedPhase && phaseTextTone(colorOf(phase)) === "LIGHT" ? styles.onDarkPhase : null]} numberOfLines={1} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
+                  <Text style={[styles.bandName, styles.bandNameContinued, phase === selectedPhase ? styles.phaseTextSelected : phaseTextTone(colorOf(phase)) === "LIGHT" ? styles.onDarkPhase : null]} numberOfLines={1} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
                     {segment.text.toLocaleUpperCase(appLocaleTag)}
                   </Text>
                 )}
@@ -1009,12 +1013,13 @@ const styles = StyleSheet.create({
   // 1,5 d'écart avec une limite de 1 centrée sur le bord de la phase.
   // overflow : le nom d'une phase coupée par le bord, centré sur sa partie visible, ne déborde pas sur le cadre voisin (vidéo du 13/12/2026).
   dayPhase: { position: "absolute", top: DS.phaseTop, height: DS.phaseHeight, borderRadius: 7, overflow: "hidden", borderWidth: StyleSheet.hairlineWidth, borderColor: colors.border, backgroundColor: colors.background, alignItems: "center", justifyContent: "center", paddingHorizontal: 4, gap: 2 },
-  dayPhaseSelected: { backgroundColor: DS_SELECTED },
+  dayPhaseSelected: { borderColor: colors.primary, borderWidth: SELECTED_BORDER_WIDTH },
   dayPhaseSole: { flexDirection: "row", paddingHorizontal: spacing[12] },
   // Texte centré sur le cadre : marge à gauche égale à la place du « + ».
   dayPhaseSoleText: { flex: 1, alignSelf: "stretch", alignItems: "center", justifyContent: "center", paddingLeft: 22, gap: 2 },
   dayPhaseName: { fontFamily: "Inter_500Medium", fontWeight: "500", fontSize: 12, color: colors.textPrimary, maxWidth: "100%" },
-  dayPhaseNameSelected: { fontFamily: "Inter_600SemiBold", fontWeight: "600" },
+  dayPhaseNameSelected: { fontFamily: "Inter_600SemiBold", fontWeight: "600", color: colors.primary },
+  phaseTextSelected: { color: colors.primary },
   dayPhaseDuration: { fontFamily: "Inter_400Regular", fontSize: 11, color: colors.textSecondary, maxWidth: "100%" },
   dayPhasePlus: { fontFamily: "Inter_500Medium", fontWeight: "500", fontSize: 22, lineHeight: 26, color: colors.primary },
   dayPhasePlusUnavailable: { color: colors.textSecondary },
@@ -1038,7 +1043,8 @@ const styles = StyleSheet.create({
   dayOutside: { color: MUTED_DAY },
   dayToday: { fontFamily: "Inter_600SemiBold", fontWeight: "600", color: colors.primary },
   daySelected: { fontFamily: "Inter_600SemiBold", fontWeight: "600", color: colors.background },
-  // Bande de phase : 20, gris clair ; la phase sélectionnée sur le fond bleu clair des valeurs actives. Les pastilles sont dedans.
+  // Bande de phase : 20, gris clair (ou couleur de la phase) ; la phase sélectionnée garde son fond, liseré bleu de 2 (15/12/2026).
+  // [Fond bleu clair des valeurs actives — remplacé.] Les pastilles sont dedans.
   band: {
     position: "absolute",
     top: MONTH_BAND_TOP,
@@ -1050,7 +1056,7 @@ const styles = StyleSheet.create({
     borderWidth: BAND_BORDER_WIDTH,
     borderColor: BAND_BORDER,
   },
-  bandSelected: { backgroundColor: DS_SELECTED },
+  bandSelected: { borderColor: colors.primary, borderWidth: SELECTED_BORDER_WIDTH },
   bandOpenLeft: { left: 0, borderLeftWidth: 0, borderTopLeftRadius: 0, borderBottomLeftRadius: 0 },
   bandOpenRight: { right: 0, borderRightWidth: 0, borderTopRightRadius: 0, borderBottomRightRadius: 0 },
   hatch: { position: "absolute", top: MONTH_BAND_TOP },

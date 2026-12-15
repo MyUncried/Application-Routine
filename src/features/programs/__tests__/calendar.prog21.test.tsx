@@ -150,10 +150,12 @@ describe("nom de la phase : une seule fois par mois affiché", () => {
     const box = style("program-plan-band-name-2026-10-13");
     // PROG 21 : fond à 3 du bord de la case (77,57 − 74,57), texte à 4 dans le fond, arrondi 3.
     expect(box).toMatchObject({ left: CELL + 3, paddingHorizontal: 4, borderRadius: 3, backgroundColor: "#F2F4F7" });
-    // Phase sélectionnée : fond bleu clair des valeurs actives, comme sa bande.
+    // Phase sélectionnée (Hermann, 15/12/2026) : fond de la bande conservé, nom en bleu KODJO. [Fond #E8EAFF — remplacé.]
     screen.unmount();
     renderMonth(model(THREE, { rests: ["2026-10-13", "2026-10-14"] }), { selectedPhase: "C" });
-    expect(style("program-plan-band-name-2026-10-13").backgroundColor).toBe("#E8EAFF");
+    expect(style("program-plan-band-name-2026-10-13").backgroundColor).toBe("#F2F4F7");
+    const selectedName = screen.getByTestId("program-plan-band-name-2026-10-13").findAll((node) => node.props.style !== undefined && StyleSheet.flatten(node.props.style)?.fontFamily === "Inter_700Bold");
+    expect(StyleSheet.flatten(selectedName[0]!.props.style).color).toBe("#0508E5");
   });
 
   it("pastilles le premier jour : le nom s'écrit par-dessus, au-dessus des pastilles dans l'ordre d'affichage", () => {
@@ -262,10 +264,13 @@ describe("semaines, bandes, repos, jours hors programme", () => {
     expect(style("program-plan-band-2026-10-13")).toMatchObject({ left: 2.5 });
     expect(style("program-plan-band-2026-10-07")).toMatchObject({ left: 0, right: 0 });
   });
-  it("bandes gris clair ; la phase sélectionnée sur le fond bleu clair des valeurs actives ; hauteur 20 à 16 du haut", () => {
+  it("bandes gris clair ; la phase sélectionnée garde son fond, liseré bleu de 2 ; hauteur 20 à 16 du haut", () => {
     renderMonth(model(), { selectedPhase: "B" });
-    expect(style("program-plan-band-2026-10-20")).toMatchObject({ top: 16, height: 20, backgroundColor: "#F2F4F7" });
-    expect(style("program-plan-band-2026-10-07")).toMatchObject({ backgroundColor: "#E8EAFF" });
+    expect(style("program-plan-band-2026-10-20")).toMatchObject({ top: 16, height: 20, backgroundColor: "#F2F4F7", borderWidth: 0.4 });
+    // Hermann, 15/12/2026 : fond inchangé, liseré bleu plus épais. [Fond #E8EAFF — remplacé.]
+    expect(style("program-plan-band-2026-10-07")).toMatchObject({ backgroundColor: "#F2F4F7", borderColor: "#0508E5", borderWidth: 2 });
+    // Séparation des jours dans la bande : sans couper le liseré épais.
+    expect(style("program-plan-separator-band-2026-10-07")).toMatchObject({ top: 18, height: 16 });
   });
 
   it("repos : hachures sur la bande seulement, ton sur ton ; numéro inchangé", () => {
@@ -274,7 +279,8 @@ describe("semaines, bandes, repos, jours hors programme", () => {
     expect(StyleSheet.flatten(onSelected.props.style)).toMatchObject({ position: "absolute", top: 16 });
     expect(onSelected.props.height).toBe(20);
     const strokes = (id: string) => new Set(screen.getByTestId(id, { includeHiddenElements: true }).findAll((node) => typeof node.props.stroke === "string").map((node) => node.props.stroke as string));
-    expect([...strokes("program-plan-rest-2026-10-03")]).toEqual(["#6157B8"]);
+    // Phase sélectionnée : mêmes hachures (15/12/2026). [#6157B8 — remplacé.]
+    expect([...strokes("program-plan-rest-2026-10-03")]).toEqual(["#6B707D"]);
     expect([...strokes("program-plan-rest-2026-10-23")]).toEqual(["#6B707D"]);
     expect(numberStyle("2026-10-03")).toMatchObject({ color: "#141414", fontSize: 9 });
     expect(style("program-plan-day-2026-10-03").backgroundColor).toBeUndefined();
