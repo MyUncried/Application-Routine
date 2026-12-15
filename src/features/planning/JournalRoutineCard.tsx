@@ -344,7 +344,7 @@ export function JournalRoutineCard({
             [13/12/2026 : pastille du programme et répétition en ligne 2, exercices en ligne 3 — remplacé.] */}
         {exercises.length === 0 ? null : <ExercisesLine names={exercises} style={styles.exercisesLine} testID={`${testID}-exercises`} />}
         {repetition === "" ? null : (
-          <Text style={[styles.secondary, styles.textColumn, exercises.length === 0 ? styles.exercisesLine : styles.frequency]} maxFontSizeMultiplier={MAX_SCALE} numberOfLines={1} testID={`${testID}-repetition`}>
+          <Text style={[styles.secondary, styles.repetition, styles.textColumn, exercises.length === 0 ? styles.exercisesLine : styles.frequency]} maxFontSizeMultiplier={MAX_SCALE} numberOfLines={1} testID={`${testID}-repetition`}>
             {repetition}
           </Text>
         )}
@@ -550,6 +550,8 @@ const styles = StyleSheet.create({
   textColumn: { marginLeft: 16 + 2, flexShrink: 1 },
   exercisesLine: { marginTop: 9 },
   frequency: { marginTop: 3 },
+  // Hermann, 15/12/2026 (écran Routines) : « mettre la fréquence de la carte de routine en gras ».
+  repetition: { fontFamily: "Inter_600SemiBold", fontWeight: "600" },
   // Recette du 14/12/2026 (Routines) : zone dépliée — fond de la carte (`row`) sous la bande de prolongement, sur toute la largeur ;
   // contenu aux marges de l'écran, 8 au-dessus et au-dessous (repères de 6 dans la marge de 16).
   expansion: { backgroundColor: colors.background },

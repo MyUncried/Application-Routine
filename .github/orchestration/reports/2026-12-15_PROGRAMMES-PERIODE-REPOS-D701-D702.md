@@ -73,3 +73,11 @@ Commit de livraison : voir le message final de la mission (le hash ne peut pas f
 - 3 échecs venaient de ce lot : `migration036`, `migration041`, `migration062` attendaient la version 62. Corrigés en 63, puis relancés : verts.
 - Les 42 autres échecs, dans 17 suites, concernent des fichiers que ce lot ne modifie pas : `src/features/sessions`, `src/features/activities`, `src/features/execution`, `app/__tests__/formatsWindowRoute`, `SqliteSessionRepository`, `mfn*`, et `pre4Story11Controls` (empreinte de `tokens.ts`). Ils sont déjà notés comme existants dans `2026-12-13_PROGRAMMES-CARTE-ROUTINE-COPIE-D695-D696.md` et `2026-12-14_D638-ROUTINES-COULEURS-PROGRAMMES.md`. Ce lot ne les corrige pas. Leur présence à `04bda445b` n'a pas été revérifiée, faute d'un second worktree équipé.
 - Suites des programmes, du planning et du domaine : vertes.
+
+## Complément — fréquence en gras (écran Routines)
+
+- Demande de Hermann (15/12/2026) : « Ecran Routines : mettre la fréquence de la carte de routine en gras ».
+- Modification : `src/features/planning/JournalRoutineCard.tsx`, style `repetition` (Inter SemiBold, 600) sur la ligne de fréquence de la carte complète. La variante de sélection, utilisée dans le filtre des routines, n'affiche pas de fréquence et ne change pas.
+- Synchronisation code / documentation : rendu seulement, sans règle métier ni contrat. Classe B de rendu, sur demande explicite. Elle est tracée ici, dans le commentaire du style et dans le cahier de recette (point 91). Aucun document normatif à modifier.
+- Tests : `JournalRoutineCard.c2311.test.tsx` vérifie la graisse ; `npx jest -w 2 src/features/planning` : 283 réussis, 1 ignoré ; tsc et eslint propres.
+- À vérifier sur iPhone : fréquence en gras sur les cartes de l'écran Routines, et pas de troncature nouvelle.

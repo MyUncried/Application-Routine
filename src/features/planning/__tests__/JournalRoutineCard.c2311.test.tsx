@@ -85,6 +85,8 @@ describe("JournalRoutineCard — carte complète (D-695)", () => {
     expect(StyleSheet.flatten(screen.getByTestId("card-exercises").props.style).marginTop).toBe(9);
     expect(screen.getByTestId("card-repetition").props.children).toBe("3 fois par semaine");
     expect(StyleSheet.flatten(screen.getByTestId("card-repetition").props.style).marginTop).toBe(3);
+    // Hermann, 15/12/2026 : fréquence en gras.
+    expect(StyleSheet.flatten(screen.getByTestId("card-repetition").props.style)).toMatchObject({ fontFamily: "Inter_600SemiBold", fontWeight: "600" });
     expect(screen.queryByTestId("card-program")).toBeNull();
     expect(screen.queryByTestId("card-program-label")).toBeNull();
   });
