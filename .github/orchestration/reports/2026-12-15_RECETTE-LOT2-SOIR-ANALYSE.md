@@ -1,0 +1,81 @@
+# Recette Programmes lot 2 — analyse des verdicts du 15/12/2026 (soir)
+
+- **Mission** : vérifier le cahier « Recette Programmes lot 2 » après la passe iPhone de Hermann (verdicts, notes, constats) ; expliquer « Terminer la phase ».
+- **Type** : diagnostic, sans modification applicative.
+- **Branche et départ** : `programmes/lot-5-paliers-20261214`, `91130b188`.
+- **Sources** : base du cahier (collection `results`), pièce jointe IMG_1680 ; code `phaseMutations.ts`, `ProgramSheetScreen.tsx`, `programMilestones.ts`.
+
+## Verdicts de la passe (build `91130b188`)
+
+OK :
+- 103 (drapeaux) : verdict enregistré sous l'identifiant `D-703`, celui que porte le point 103 ;
+- 102, 100, 99, 98, 97, 94, 93, 92, 91 ;
+- 90, 89, 88, 87, 86 ;
+- 83, 82, 81 ;
+- 80.
+
+OK avec remarque : 84 (« je ne suis pas certain de comprendre ce charabia ») ; le texte du point est à réécrire.
+
+KO :
+
+| Point | Constat de Hermann | Analyse |
+|---|---|---|
+| 101 échéances | a) routine calée sur l'ancienne phase 2 en planification, affichée sur la nouvelle dans le plan ; b) nouvelle phase absente de la planification avant enregistrement ; c) « Début du programme » non proposé quand il est dans le futur ; d) phase A allongée de 2 semaines : la routine liée à B ne se décale que d'une semaine | a, b : même famille que le constat n et D-698 (17:41) : les dates des routines liées ne sont recalculées qu'à l'enregistrement (plausible, non démontré). c : le domaine (`milestoneChoices`) propose bien « Début du programme » ; l'écart vient de l'appel côté planification (à reproduire). d : à reproduire. |
+| 96 Pendant/Fin gris | KO sans note | Précision demandée à Hermann. |
+| 85 carte Repos | « Pas d'affichage du texte et des unités de définition de la fréquence » (IMG_1680) | La roulette Fréquence n'affiche que « 1, 2, 3 », sans « toutes les » ni « périodes ». Sur la capture, le refus « Ce repos chevaucherait un autre repos » est fondé : le 1er repos (2 jours toutes les 2 périodes, début de période) occupe les mêmes jours. |
+| 79 | « déjà décrit par ailleurs » | Doublon de 101 d. |
+
+Point 95, partie calendaire : voir ci-dessous.
+
+## « Terminer la phase » (point 95)
+
+- **Règle (D-633, A07, P7, D-703)** : la phase en cours s'arrête plus tôt.
+  - En période glissante, elle s'arrête ce soir.
+  - En hebdomadaire, elle s'arrête à la fin de la semaine en cours (dimanche).
+  - En fin libre, les phases suivantes et la fin du programme avancent d'autant.
+  - En fin fixe, la phase suivante s'allonge d'autant.
+- **Reproduction du domaine** (`terminatePhase`, hebdomadaire, aujourd'hui mardi 15/12, phases de 3 puis 2 semaines) :
+  - programme commencé le 15/12, le 14/12 ou le 08/12 : la phase 1 finit le 20/12 et tout avance ;
+  - programme commencé le 01/12 : la phase 1 finissait déjà le 20/12, donc rien ne change, alors que le dialogue de confirmation s'affiche quand même.
+- **Cause probable du « rien ne se passe »** : la phase en cours était dans sa dernière semaine. Le résultat est un réglage inchangé, sans message.
+- **À arbitrer** :
+  - masquer « Terminer la phase » quand la phase finit déjà cette semaine (hebdomadaire) ;
+  - ou dire « La phase se termine déjà dimanche. ».
+
+## Constats généraux (a–n), non traités à ce jour
+
+| Domaine | Constats |
+|---|---|
+| Paliers | b, c, d, f, h, i, j |
+| Modale Repos | l, m (avec le point 85) |
+| Modale des dates | a |
+| Catalogue de planification | k |
+| Recalcul des routines liées avant enregistrement | n (avec 101 a, b et D-698 suivi) |
+
+Les KO plus anciens (D-698 suivi, l5-agenda, l5-niveau, l5-seances) restent ouverts.
+
+## Hypothèses non démontrées
+
+- Recalcul des routines seulement à l'enregistrement (101 a et b, n).
+- Cas exact de Hermann pour « Terminer la phase ».
+
+## Modifications réalisées
+
+Aucune modification applicative.
+
+## Tests
+
+Une reproduction ponctuelle de `terminatePhase` a été écrite dans un fichier jetable, exécutée puis supprimée (5 cas, résultats ci-dessus). Aucune suite n'a été relancée, faute de changement de code.
+
+## À vérifier sur appareil réel
+
+- Point 95 en hebdomadaire, avec une phase en cours à au moins 2 semaines restantes.
+- Précision attendue de Hermann sur le point 96.
+
+## Fichiers modifiés
+
+Ce rapport.
+
+## Commit final et état Git
+
+Voir le message final.
