@@ -470,3 +470,25 @@ Il est vérifié par `git apply --cached --check` sur `9fe48f95b`. **Préparé, 
 **Reste sur appareil réel** : segmentés dans les lignes (alignement à droite), roulettes des échéances, lignes grisées, carte de structure (13f), libellés longs de phases.
 
 **Tests (15/12/2026, suite complète)** : 8 348 réussis, 47 ignorés, 42 en échec dans 17 fichiers (séances, exécution, persistance des séances). Programmes, planification, domaine : tous verts. Les 10 fichiers en échec qui n'étaient pas déjà listés ont été relancés sur le commit de départ `9e8af31b5` (worktree temporaire, supprimé ensuite) : ils y échouent aussi (31 tests). Les 7 autres étaient déjà connus. Aucun échec n'est introduit par D-698. `tsc` : 0 erreur ; `eslint` sur les dossiers touchés : propre.
+
+## Complément — synchronisation du passage avec les colonnes des paliers (15/12/2026)
+
+**Demande** (Hermann, 15/12/2026) : « Les colonnes du tableau des critères de palier n'est plus synchronisé avec les paliers eux mêmes. Il faut les synchroniser de nouveau (nombre, déplacement de colonnes, valeur des critères) ».
+
+**Cause** :
+- La bande « Passage après » (cadre du passage, recette du 14/12) suit le défilement horizontal des paliers par une valeur animée que pilotait le moteur natif (`useNativeDriver: true`). Côté JS, cette valeur restait donc à 0.
+- Avec la nouvelle architecture (RN 0.86), tout nouveau rendu de la feuille (palier ajouté ou supprimé, valeur saisie) réappliquait cette valeur 0. La bande revenait au début pendant que le tableau restait défilé : nombre de colonnes, position et valeurs décalés.
+- Démontré en test : sur l'ancien code, après défilement de 120 puis un ajout de palier, la bande est à 0 au lieu de −120. La confirmation reste à faire sur iPhone.
+
+**Correctif** (`RoutineLevelsSheet.tsx`) :
+- Le décalage est suivi côté JS (`useNativeDriver: false`), avec un écouteur qui garde la dernière valeur.
+- Quand la largeur des paliers change (paliers retirés), le décalage est ramené dans les bornes, pour le tableau comme pour la bande.
+
+**Synchronisation** : classe A (rétablit l'alignement de la recette du 14/12 : cadre du passage aligné sur les colonnes des paliers). Aucune règle nouvelle, aucun document modifié.
+
+**Tests** :
+- Nouveau test : défilement, palier ajouté, passage saisi au clavier, paliers retirés.
+- Feuille des paliers : 17 réussis. Programmes et planification : 557 réussis, 1 ignoré.
+- `tsc` et `eslint` : propres.
+
+**Reste sur iPhone** : défiler les paliers, ajouter ou supprimer un palier en bout de défilement, saisir un passage. La ligne « Passage après » doit rester sous ses colonnes.

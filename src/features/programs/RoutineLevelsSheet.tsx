@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { ActionSheetIOS, ActivityIndicator, Alert, Animated, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
@@ -208,7 +208,21 @@ export function RoutineLevelsSheet({
   const [matrixWidth, setMatrixWidth] = useState(0);
   const [scrollX] = useState(() => new Animated.Value(0));
   const followX = useMemo(() => Animated.multiply(scrollX, -1), [scrollX]);
-  const onLevelsScroll = useMemo(() => Animated.event([{ nativeEvent: { contentOffset: { x: scrollX } } }], { useNativeDriver: true }), [scrollX]);
+  /*
+   * Recette du 15/12/2026 (Hermann : « Les colonnes du tableau des critères de palier ne sont plus synchronisées avec les paliers eux
+   * mêmes […] nombre, déplacement de colonnes, valeur des critères ») : le décalage suivi hors du pilote natif — la valeur est connue de
+   * JS, aucun rendu (palier ajouté, supprimé, valeur saisie) ne remet la bande du passage à zéro pendant que le tableau reste défilé ;
+   * décalage ramené dans les bornes quand la largeur des paliers change. [Animated.event avec `useNativeDriver: true` — remplacé.]
+   */
+  const levelsScroll = useRef<ScrollView>(null);
+  const levelsOffset = useRef(0);
+  const onLevelsScroll = useMemo(() => Animated.event([{ nativeEvent: { contentOffset: { x: scrollX } } }], { useNativeDriver: false }), [scrollX]);
+  useEffect(() => {
+    const id = scrollX.addListener(({ value }) => {
+      levelsOffset.current = value;
+    });
+    return () => scrollX.removeListener(id);
+  }, [scrollX]);
 
   useEffect(() => {
     let alive = true;
@@ -551,6 +565,15 @@ export function RoutineLevelsSheet({
                   bounces={draft.levels.length > VISIBLE_LEVELS}
                   onScroll={onLevelsScroll}
                   scrollEventThrottle={16}
+                  ref={levelsScroll}
+                  onContentSizeChange={(contentWidth: number) => {
+                    // Paliers retirés ou zone élargie : le décalage ne dépasse jamais la fin ; tableau et passage recalés ensemble.
+                    const max = Math.max(0, contentWidth - scrollWidth);
+                    if (levelsOffset.current <= max) return;
+                    levelsOffset.current = max;
+                    scrollX.setValue(max);
+                    levelsScroll.current?.scrollTo({ x: max, animated: false });
+                  }}
                   testID="routine-levels-columns"
                 >
                   <View style={styles.columns}>{draft.levels.map((level, index) => matrixColumn(level, index + 1))}</View>

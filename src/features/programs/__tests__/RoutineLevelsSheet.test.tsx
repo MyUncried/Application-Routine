@@ -218,6 +218,41 @@ describe("feuille des paliers (PROG 14)", () => {
   });
 });
 
+/**
+ * Recette du 15/12/2026 (Hermann : « Les colonnes du tableau des critères de palier ne sont plus synchronisées avec les paliers eux
+ * mêmes. Il faut les synchroniser de nouveau (nombre, déplacement de colonnes, valeur des critères) ») : la bande « Passage après »
+ * suit le défilement des paliers, à travers les rendus (palier ajouté, valeur saisie) et quand des paliers sont retirés.
+ */
+describe("feuille des paliers — passage synchronisé avec les colonnes (recette du 15/12)", () => {
+  const followX = () => {
+    const band = screen.getByTestId("routine-levels-pass-follow").findAll((node) => typeof node.type === "string" && StyleSheet.flatten(node.props.style)?.transform !== undefined)[0]!;
+    const transform = StyleSheet.flatten(band.props.style).transform as { translateX?: number }[];
+    return transform[0]!.translateX;
+  };
+  const scrollTo = (x: number) => fireEvent.scroll(screen.getByTestId("routine-levels-columns"), { nativeEvent: { contentOffset: { x, y: 0 }, contentSize: { width: 600, height: 100 }, layoutMeasurement: { width: 180, height: 100 } } });
+
+  it("décalage gardé après un palier ajouté et une valeur saisie ; ramené dans les bornes quand des paliers sont retirés", async () => {
+    await renderSheet();
+    fireEvent.press(screen.getByTestId("routine-levels-add-level"));
+    fireEvent.press(screen.getByTestId("routine-levels-add-level"));
+    act(() => scrollTo(120));
+    expect(followX()).toBe(-120);
+    // Nouveau rendu (palier ajouté, passage saisi) : la bande reste alignée sur le tableau.
+    fireEvent.press(screen.getByTestId("routine-levels-add-level"));
+    expect(followX()).toBe(-120);
+    fireEvent.press(screen.getByTestId("levels-pass-4"));
+    fireEvent.changeText(screen.getByTestId("levels-pass-input-4"), "5");
+    fireEvent(screen.getByTestId("levels-pass-input-4"), "submitEditing");
+    expect(followX()).toBe(-120);
+    // Paliers retirés : il n'en reste que 4 (une colonne de 60 au-delà des 3 visibles) — décalage ramené à 60, tableau compris.
+    answerActions("Supprimer le palier");
+    fireEvent.press(screen.getByTestId("levels-header-6"));
+    fireEvent.press(screen.getByTestId("levels-header-5"));
+    fireEvent(screen.getByTestId("routine-levels-columns"), "contentSizeChange", 240, 100);
+    expect(followX()).toBe(-60);
+  });
+});
+
 describe("feuille des paliers — recette du 14/12", () => {
   it("référence figée hors du défilement, paliers dans le défilement ; cadre du passage distinct, sous le tableau ; « actif » hors de la cellule", async () => {
     await renderSheet();
