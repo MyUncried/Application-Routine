@@ -707,7 +707,13 @@ export const programs = {
     /** Étape 5D : ligne « Paliers [Aucun | synthèse] » (plan détaillé § 4) ; synthèse [interprétation]. */
     row: "Paliers",
     rowNone: "Aucun",
-    summary: "Palier {rank} sur {count}",
+    /**
+     * Recette du 15/12/2026, constat f (Hermann : « Texte de la ligne Paliers : remplacer "Palier 1 sur N" par quelque chose comme
+     * "N paliers définis, P #1 actif" ») [interprétation : « P1 » comme l'en-tête de colonne du tableau]. [« Palier {rank} sur
+     * {count} » — remplacé.]
+     */
+    summary: "{count} paliers définis · P{rank} actif",
+    summaryOneActive: "1 palier défini · P1 actif",
     summaryWaiting: "{count} paliers",
     summaryOne: "1 palier",
     rowAccessibility: "Paliers : {value}",

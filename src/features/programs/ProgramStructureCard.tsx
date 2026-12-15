@@ -385,6 +385,18 @@ export function ProgramStructureCard({ open, onDismiss, setting, start, end, end
     return (
       <View testID={`program-structure-rest-${rest.id}-rows`}>
         {separator}
+        {/* Recette du 15/12/2026, constat l (Hermann : « Modale Repos : ordre des lignes Date, Durée, Fréquence, Placement ») : la
+            ligne « Date » du repos unique passe en tête. [Après la Fréquence — remplacé.] */}
+        {once ? (
+          <>
+            {/* D-702 : repos unique — ligne « Date », librement choisie (la fin découle de la durée), sauf sur un autre repos. */}
+            {row("DATE", t.date, rest.firstDate === undefined ? strings.programs.sheet.chooseDate : formatDayMonthYear(rest.firstDate))}
+            <PeriodDrawer open={selected === "DATE"} height={CALENDAR_ZONE_HEIGHT} separator={separator} testID="program-structure-date-drawer">
+              {calendar(rest.firstDate ?? start ?? today, start ?? undefined, end ?? undefined, (date) => withRest("DATE", { ...rest, firstDate: date }), "program-structure-date-calendar")}
+            </PeriodDrawer>
+            {separator}
+          </>
+        ) : null}
         {/* Durée du repos : roues nombre ; jours | semaines (inférieure à la récurrence, D-669 A02). */}
         {row("REST_LENGTH", t.restLength, daysText(rest.durationDays, durationUnit))}
         <PeriodDrawer open={selected === "REST_LENGTH"} height={WHEEL_HEIGHT} separator={separator} testID="program-structure-rest-length-drawer">
@@ -480,16 +492,7 @@ export function ProgramStructureCard({ open, onDismiss, setting, start, end, end
         </PeriodDrawer>
         {separator}
 
-        {once ? (
-          <>
-            {/* D-702 : repos unique — ligne « Date », librement choisie (la fin découle de la durée), sauf sur un autre repos. */}
-            {row("DATE", t.date, rest.firstDate === undefined ? strings.programs.sheet.chooseDate : formatDayMonthYear(rest.firstDate))}
-            <PeriodDrawer open={selected === "DATE"} height={CALENDAR_ZONE_HEIGHT} separator={separator} testID="program-structure-date-drawer">
-              {calendar(rest.firstDate ?? start ?? today, start ?? undefined, end ?? undefined, (date) => withRest("DATE", { ...rest, firstDate: date }), "program-structure-date-calendar")}
-            </PeriodDrawer>
-            {separator}
-          </>
-        ) : (
+        {once ? null : (
           <>
             {/* Premier repos : en personnalisé seulement (RP-3) ; apparaît et disparaît en tiroir (recette du 12/12/2026). */}
             <DrawerReveal open={rhythm === "CUSTOM"} testID="program-structure-first-reveal">

@@ -69,16 +69,17 @@ async function renderSheet(load: () => RoutineLevelEditor = editor) {
   ids = 0;
   const saveMatrix = jest.fn(async (_routineId: string, _input: LevelMatrixInput, _now: string) => undefined);
   const onClose = jest.fn();
+  const onChooseTrigger = jest.fn();
   const service = { editor: jest.fn(async () => load()), saveMatrix } as unknown as RoutineLevelService;
   render(
     <TestSafeAreaProvider>
-      <RoutineLevelsSheet service={service} routineId={ROUTINE} today="2030-10-10" now={() => "2030-10-10T09:00:00.000Z"} newId={newId} onClose={onClose} />
+      <RoutineLevelsSheet service={service} routineId={ROUTINE} today="2030-10-10" now={() => "2030-10-10T09:00:00.000Z"} newId={newId} onClose={onClose} onChooseTrigger={onChooseTrigger} />
     </TestSafeAreaProvider>,
   );
   await act(async () => {
     await Promise.resolve();
   });
-  return { saveMatrix, onClose };
+  return { saveMatrix, onClose, onChooseTrigger };
 }
 
 /** Choisit l'option nommée dans la feuille d'actions (iOS) ou l'alerte (ailleurs). */
@@ -376,6 +377,19 @@ describe("feuille des paliers — ligne du passage (Hermann, 14/12/2026)", () =>
     await renderSheet(withNature("MANUAL"));
     expect(screen.queryByTestId("routine-levels-pass-row")).toBeNull();
     expect(screen.getByTestId("routine-levels-nature")).toBeTruthy();
+  });
+
+  it("constat d (15/12/2026) : « Paliers déclenchés » ouvre la feuille à croix, sans feuille d'actions iOS ; le choix rendu s'applique", async () => {
+    const actions = jest.spyOn(ActionSheetIOS, "showActionSheetWithOptions").mockImplementation(() => undefined);
+    const { onChooseTrigger } = await renderSheet(withNature("MANUAL"));
+    fireEvent.press(screen.getByTestId("routine-levels-nature"));
+    expect(actions).not.toHaveBeenCalled();
+    expect(onChooseTrigger).toHaveBeenCalledTimes(1);
+    const request = onChooseTrigger.mock.calls[0]![0] as { choices: readonly string[]; selected: string; onChoose: (nature: string) => void };
+    expect(request.selected).toBe("MANUAL");
+    expect(request.choices).toContain("SESSIONS");
+    act(() => request.onChoose("SESSIONS"));
+    expect(screen.getByTestId("routine-levels-nature")).toHaveTextContent("Après N séances");
   });
 
   it("valeur de passage au clavier, sans roue ; enregistrée par la coche", async () => {

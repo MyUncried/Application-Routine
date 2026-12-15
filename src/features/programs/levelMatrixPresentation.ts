@@ -1,5 +1,4 @@
 import { formatDistance, MICROMETRES_PER_UNIT, isDistanceUnit } from "@/domain/activities/distance";
-import { formatPrimeDuration } from "@/domain/activities/durationFormat";
 import { formatLoadKg } from "@/domain/activities/exerciseLoad";
 import type { EligibleParameter } from "@/domain/planning/levelApplication";
 import type { LevelNature, RoutineLevel } from "@/domain/planning/routineLevels";
@@ -67,6 +66,15 @@ export function numericValue(parameter: Parameter, value: unknown): number | nul
   return isNumber(value) ? value : null;
 }
 
+/**
+ * Recette du 15/12/2026, constat j (Hermann : « Écran Paliers, champ en durée : le format est 00:00 et pas 00'00'' ») : durées des
+ * paliers en minutes et secondes, « 01:30 ». [Format 1'30'' (`formatPrimeDuration`) — remplacé dans ce tableau.]
+ */
+function formatClock(seconds: number): string {
+  const minutes = Math.floor(seconds / 60);
+  return `${String(minutes).padStart(2, "0")}:${String(Math.round(seconds % 60)).padStart(2, "0")}`;
+}
+
 /** Valeur affichée ; « — » : aucune valeur (§ 2.6). */
 export function formatLevelValue(parameter: Parameter, value: unknown): string {
   if (value === undefined || value === null) return t.none_value;
@@ -79,14 +87,14 @@ export function formatLevelValue(parameter: Parameter, value: unknown): string {
     if (isRecord(value) && value.kind === "FAILURE") return t.failure;
     const number = numericValue(parameter, value);
     if (number === null) return t.none_value;
-    if (parameter.mode === "DURATION") return formatPrimeDuration(number);
+    if (parameter.mode === "DURATION") return formatClock(number);
     if (parameter.mode === "DISTANCE" && isDistanceUnit(parameter.distanceUnit)) return formatDistance(number, parameter.distanceUnit);
     return String(number);
   }
   if (key === "SERIES_TABLE") return Array.isArray(value) ? fillTemplate(t.seriesCount, { count: String(value.length) }) : t.none_value;
   if (!isNumber(value)) return t.none_value;
   if (key === "LOAD") return value === 0 ? t.noLoad : formatLoadKg(value);
-  if (key === "PAUSE" || (key.startsWith("FORMAT:") && SECONDS_SETTINGS.has(key.slice(7)))) return formatPrimeDuration(value);
+  if (key === "PAUSE" || (key.startsWith("FORMAT:") && SECONDS_SETTINGS.has(key.slice(7)))) return formatClock(value);
   return String(value);
 }
 
@@ -161,11 +169,7 @@ export function valueKeyboard(parameter: Parameter): ValueKeyboard {
 export function editText(parameter: Parameter, value: unknown): string {
   const number = numericValue(parameter, value);
   if (number === null) return "";
-  if (parameterWheel(parameter).kind === "DURATION") {
-    const minutes = Math.floor(number / 60);
-    const seconds = Math.round(number % 60);
-    return `${minutes}:${String(seconds).padStart(2, "0")}`;
-  }
+  if (parameterWheel(parameter).kind === "DURATION") return formatClock(number);
   if (parameter.parameterKey === "TARGET" && parameter.mode === "DISTANCE" && isDistanceUnit(parameter.distanceUnit)) {
     return formatDecimal(Math.round((number / MICROMETRES_PER_UNIT[parameter.distanceUnit]) * 1000) / 1000);
   }
@@ -174,7 +178,10 @@ export function editText(parameter: Parameter, value: unknown): string {
 
 /**
  * Nombre saisi, dans l'unité stockée (secondes, micromètres, kg, entier) ; `null` : saisie vide ou invalide (valeur inchangée).
- * Durée : « m:ss » ou un nombre de secondes ; décimales avec virgule ou point ; minimum de la roue d'origine respecté.
+ * Durée : « m:ss », ou des chiffres seuls lus en minutes et secondes — les deux derniers sont les secondes (constat j, Hermann :
+ * « entrer 130 donne 2'10, j'aimerais entrer les valeurs directement en mode minutes secondes » : 130 → 1:30 ; 45 → 0:45) ; des
+ * secondes de 60 ou plus sont refusées (valeur inchangée). [Chiffres seuls lus en secondes — remplacé.] Décimales avec virgule ou
+ * point ; minimum de la roue d'origine respecté.
  */
 export function parseEditText(parameter: Parameter, text: string): number | null {
   const raw = text.trim().replace(",", ".");
@@ -183,7 +190,10 @@ export function parseEditText(parameter: Parameter, text: string): number | null
   if (spec.kind === "DURATION") {
     const match = /^(\d+)(?::(\d{1,2}))?$/.exec(raw);
     if (match === null) return null;
-    const total = match[2] === undefined ? Number(match[1]) : Number(match[1]) * 60 + Number(match[2]);
+    const digits = match[1]!;
+    const [minutes, seconds] = match[2] !== undefined ? [Number(digits), Number(match[2])] : [Number(digits.slice(0, -2) || "0"), Number(digits.slice(-2))];
+    if (seconds >= 60) return null;
+    const total = minutes * 60 + seconds;
     if (parameter.parameterKey === "TARGET" && total < 1) return null;
     return total;
   }
@@ -279,10 +289,11 @@ export function natureChoices(hasPhases: boolean): readonly LevelNature[] {
   return hasPhases ? ["MANUAL", "DURATION", "SESSIONS", "PHASE_TRANSITION"] : ["MANUAL", "DURATION", "SESSIONS"];
 }
 
-/** Synthèse des paliers (ligne « Paliers », carte de routine) : « Aucun », « Palier 2 sur 4 », ou leur nombre avant activation. */
+/** Synthèse des paliers (ligne « Paliers », carte de routine) : « Aucun », « 4 paliers définis · P2 actif », ou leur nombre avant activation. */
 export function levelsSummaryText(summary: { readonly count: number; readonly activeRank: number | null } | null): string {
   if (summary === null || summary.count === 0) return t.rowNone;
-  if (summary.activeRank !== null) return fillTemplate(t.summary, { rank: String(summary.activeRank), count: String(summary.count) });
+  if (summary.activeRank !== null)
+    return summary.count === 1 ? t.summaryOneActive : fillTemplate(t.summary, { rank: String(summary.activeRank), count: String(summary.count) });
   return summary.count === 1 ? t.summaryOne : fillTemplate(t.summaryWaiting, { count: String(summary.count) });
 }
 

@@ -96,3 +96,22 @@ Voir le message final.
   - `jest -w 2 src/features/programs src/domain/programs src/features/planning` : 68 suites et 712 tests réussis, 1 test ignoré ;
   - `src/shared` : 1 échec, l'empreinte de `tokens.ts` (PRE4-1.1/AC25). Il est identique sans ces changements (vérifié par `git stash`) et sans lien avec eux.
 - **À vérifier sur iPhone** : voir les points 104 à 106 du cahier.
+
+## Complément — 16/12/2026 : constats rapides (d, f, j, l, o)
+
+- **Demande** : choix « B » de Hermann : constats rapides d'abord.
+- **Départ** : `dac97b357`.
+- **Détail, inventaire et classes** : `spec-d703.md`, section « Complément du 16/12/2026 ».
+- **Fait** :
+  - **d** : feuille « Paliers déclenchés » à croix ;
+  - **f** : synthèse « N paliers définis · Pn actif » ;
+  - **j** : format 00:00, saisie en minutes et secondes, champ entièrement sélectionné ;
+  - **l** : la ligne « Date » passe en tête ;
+  - **o** : « + » de la dernière phase centré sur le bord.
+- **Reporté** : k (risque sur le brouillon de séance partagé), b, c, h, i, a.
+- **Non reproduit** : la note de Hermann sur le point 104 (les dates de la routine ne suivent pas dans la vue Plan avant enregistrement). La vidéo (21 Mo) n'a pas pu être lue dans la session ; les étapes sont demandées.
+- **Tests** :
+  - `tsc` et `eslint` propres ;
+  - `jest src/features/programs src/features/planning src/domain/programs` : 715 tests réussis, 1 ignoré ;
+  - `jest app src/shared/i18n` : 124 réussis et 10 échecs, tous dans `formatsWindowRoute.test.tsx`. Ces échecs sont identiques sans les changements (vérifié par `git stash`) : antérieurs, sans lien.
+- **À vérifier sur iPhone** : points 107 à 111 du cahier.

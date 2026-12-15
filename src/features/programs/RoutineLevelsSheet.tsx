@@ -8,6 +8,7 @@ import type { TrackedParameter } from "@/domain/planning/RoutineLevelRepository"
 import { LevelMatrixError, type LevelNature, type RoutineLevel } from "@/domain/planning/routineLevels";
 import { MediaPreview, useMediaUriResolver } from "@/features/activities/MediaPreview";
 import { fillTemplate } from "@/features/activities/movementChoicePresentation";
+import type { LevelTriggerRequest } from "@/features/programs/LevelTriggerSheet";
 import { strings } from "@/shared/i18n";
 import { catalogueColors } from "@/shared/ui/catalogueContext";
 import { KodjoIcon } from "@/shared/ui/KodjoIcon";
@@ -189,6 +190,7 @@ export function RoutineLevelsSheet({
   now,
   newId,
   onClose,
+  onChooseTrigger,
 }: {
   readonly service: RoutineLevelService;
   readonly routineId: string;
@@ -196,6 +198,8 @@ export function RoutineLevelsSheet({
   readonly now: () => string;
   readonly newId: () => string;
   readonly onClose: () => void;
+  /** Ouvre la feuille « Paliers déclenchés » (constat d du 15/12/2026). */
+  readonly onChooseTrigger: (request: LevelTriggerRequest) => void;
 }) {
   const insets = useSafeAreaInsets();
   const palette = catalogueColors("programs");
@@ -215,6 +219,12 @@ export function RoutineLevelsSheet({
    * décalage ramené dans les bornes quand la largeur des paliers change. [Animated.event avec `useNativeDriver: true` — remplacé.]
    */
   const levelsScroll = useRef<ScrollView>(null);
+  // Recette du 15/12/2026, constat j (Hermann : « au focus il faut supprimer le contenu pour le changer, il vaut mieux que le focus
+  // sélectionne tout le champ ») : `selectTextOnFocus` ne sélectionne pas un champ ouvert par `autoFocus` sur iOS ; sélection posée
+  // juste après l'ouverture.
+  const valueInput = useRef<TextInput>(null);
+  const passInput = useRef<TextInput>(null);
+  const selectAll = (input: { readonly current: TextInput | null }, text: string) => setTimeout(() => input.current?.setSelection(0, text.length), 0);
   const levelsOffset = useRef(0);
   const onLevelsScroll = useMemo(() => Animated.event([{ nativeEvent: { contentOffset: { x: scrollX } } }], { useNativeDriver: false }), [scrollX]);
   useEffect(() => {
@@ -299,11 +309,10 @@ export function RoutineLevelsSheet({
     rowTop += row.kind === "GROUP" ? GROUP_HEIGHT : ROW_HEIGHT;
   }
 
+  // Recette du 15/12/2026, constat d : feuille « Paliers déclenchés » avec ✕ à gauche (`LevelTriggerSheet`). [Feuille d'actions
+  // iOS (`showActions`) avec « Annuler » en bas — remplacée.]
   const chooseNature = () =>
-    showActions(
-      t.passNext,
-      natureChoices(editor.hasPhases).map((nature: LevelNature) => ({ label: t.natureChoices[nature], onPress: () => update((current) => setNature(current, nature)) })),
-    );
+    onChooseTrigger({ choices: natureChoices(editor.hasPhases), selected: draft.nature, onChoose: (nature: LevelNature) => update((current) => setNature(current, nature)) });
 
   const levelActions = (level: RoutineLevel) => {
     const options: ActionOption[] = [{ label: t.insertAfter, onPress: () => update((current) => addLevel(current, newId(), level.id, references)) }];
@@ -359,6 +368,8 @@ export function RoutineLevelsSheet({
             return (
               <View key={key} style={[styles.valueCell, styles.valueEditing]} testID={cellTestID}>
                 <TextInput
+                  ref={valueInput}
+                  onFocus={() => selectAll(valueInput, cellEdit.text)}
                   value={cellEdit.text}
                   onChangeText={(text) => setCellEdit((current) => (current?.key === key ? { ...current, text } : current))}
                   onBlur={() => commitEdit(key)}
@@ -441,6 +452,8 @@ export function RoutineLevelsSheet({
         <View key={column.id} style={frame}>
           <View style={[styles.passCell, styles.valueEditing]} testID={testID}>
             <TextInput
+              ref={passInput}
+              onFocus={() => selectAll(passInput, passEdit.text)}
               value={passEdit.text}
               onChangeText={(text) => setPassEdit((current) => (current?.levelId === column.id ? { ...current, text } : current))}
               onBlur={() => commitPassEdit(column.id)}

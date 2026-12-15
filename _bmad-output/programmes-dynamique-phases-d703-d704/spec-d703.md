@@ -210,3 +210,45 @@ Source : verdicts de Hermann dans le cahier « Recette Programmes lot 2 », poin
   - « Terminer la phase » absent quand il ne changerait rien ;
   - textes de la roulette de la fréquence.
 - `PlanningScreen.integration.test.tsx` : échéances de la structure en cours de modification. Le test échoue sans le correctif : la structure enregistrée n'a pas de phases.
+
+## Complément du 16/12/2026 — constats rapides de la recette du 15/12 (d, f, j, l, o)
+
+Source : constats de Hermann dans le cahier « Recette Programmes lot 2 » (document « constats »). Ordre choisi par Hermann le 16/12/2026 (« B ») : constats rapides d'abord, puis le lot 2 (D-704), puis le reste des paliers.
+
+### Inventaire avant code
+
+- **PRESERVE** : matrice des paliers, règles de passage, enregistrement ; roulettes natives ; lignes et tiroirs de la carte des repos (seul l'ordre change) ; cadres de phase, sélection, menu et règles d'ajout de phase ; grille, mois, jours et drapeaux de la frise.
+- **CHANGE** :
+  - `LevelTriggerSheet.tsx` et la route `routine-levels-trigger` (nouveaux) ;
+  - `RoutineLevelsSheet.tsx` (prop `onChooseTrigger`, sélection complète au focus) ;
+  - `levelMatrixPresentation.ts` (format 00:00, saisie en minutes et secondes, synthèse) ;
+  - `ProgramStructureCard.tsx` (ordre des lignes) ;
+  - `ProgramPlan.tsx` (calque du « + ») ;
+  - textes fr et en.
+- **FORBIDDEN** : domaine, persistance, nouvelle règle de passage.
+
+### Classes
+
+Toutes les corrections sont de classe B : chaque constat est une demande explicite de Hermann qui remplace un comportement. Aucune n'est écrite dans un document normatif hors du code, sauf la synthèse, dont le texte était marqué [interprétation]. Le texte d'origine est conservé dans les commentaires du code.
+
+- **d** : la feuille « Paliers déclenchés » devient une feuille native ajustée à son contenu, avec ✕ Annuler à gauche, sans bouton Valider (modèle D-545). Elle remplace la feuille d'actions iOS et son « Annuler » en bas.
+- **f** : ligne « Paliers » : « N paliers définis · P{rang} actif » ; « 1 palier défini · P1 actif » [interprétation de « quelque chose comme »]. Elle remplace « Palier {rang} sur {N} ».
+- **j** :
+  - durées du tableau des paliers au format « 01:30 » ;
+  - chiffres seuls lus en minutes et secondes (« 130 » donne 1:30) ; des secondes de 60 ou plus sont refusées ;
+  - tout le champ est sélectionné au focus (sélection posée après l'ouverture, `selectTextOnFocus` ne suffisant pas avec `autoFocus` sur iOS).
+- **l** : carte des repos, repos unique : la ligne « Date » passe en tête (Date, Durée, Fréquence, Placement).
+- **o** : le « + » de la phase sélectionnée est posé dans un calque au-dessus de la frise, qui déborde de la vue d'une demi-largeur. Le « + » de la dernière phase est centré sur le bord droit du programme, au lieu d'être ramené dans le tableau.
+
+### Reportés
+
+- **k** (catalogue de planification : ouvrir la séance en lecture seule) : la lecture seule ne sert aujourd'hui qu'aux séances archivées. L'ouvrir depuis la planification passe par le brouillon de séance partagé, au risque d'écraser une composition ouverte dessous. Le point est reporté avec les paliers.
+- **b, c, h, i**, saisie j complète, **a**, et la note de Hermann sur le point 104 (dates de la routine pas à jour dans la vue Plan avant enregistrement) : la note n'est pas reproduite par le code, les étapes exactes sont demandées.
+
+### Tests
+
+- `LevelTriggerSheet.test.tsx` (nouveau) ;
+- `RoutineLevelsSheet.test.tsx` (feuille à croix, sans feuille d'actions) ;
+- `levelMatrixPresentation.test.ts` (format, saisie, synthèse) ;
+- `dayStrip.frise-jour.test.tsx` (« + » de la dernière phase) ;
+- `PlanningScreen.integration.test.tsx` (synthèse).

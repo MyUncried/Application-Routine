@@ -235,6 +235,34 @@ describe("rendu : cadres dans le tableau", () => {
     expect(screen.getByTestId("program-plan-month-2026-10-01")).toHaveTextContent("octobre");
     expect(screen.getByTestId("program-plan-day-label-2026-09-24")).toHaveTextContent("24");
   });
+
+  it("constat o (15/12/2026) : le « + » de la dernière phase est centré sur le bord droit du programme, dans un calque qui déborde de la vue", () => {
+    const m = model(setting({ rest: rest("PERIOD_END"), restMode: "INSERTED" }));
+    const items = ["A", "B", "C"].map((id) => ({ id, name: `Phase ${id}`, storedName: "", durationText: "2 semaines", time: "FUTURE" as const }));
+    render(
+      <GestureHandlerRootView>
+        <ProgramPlan
+          model={{ ...m, routines: [] }}
+          window={{ view: "DAY", first: START }}
+          canPrevious={false}
+          canNext
+          onShift={() => {}}
+          onChangeView={() => {}}
+          phaseNames={new Map()}
+          selectedRoutineId={null}
+          onSelectRoutine={() => {}}
+          selectedDay={null}
+          onSelectDay={() => {}}
+          dayPhases={{ items, selectedId: "C", onSelect: () => {}, onAddAfter: () => {}, addAfterAvailable: true }}
+        />
+      </GestureHandlerRootView>,
+    );
+    const right = StyleSheet.flatten(screen.getByTestId("program-phase-C").props.style);
+    const edge = right.left + right.width + 2;
+    // [Ramené dans le tableau (bord moins 12 et retrait) — remplacé.]
+    expect(StyleSheet.flatten(screen.getByTestId("program-phases-add-slot").props.style)).toMatchObject({ left: edge - 12 });
+    expect(StyleSheet.flatten(screen.getByTestId("program-phases-add-layer").props.style)).toMatchObject({ width: W + 12, overflow: "hidden" });
+  });
 });
 
 describe("défilement : semaines franchies (Hermann, 13/12/2026)", () => {

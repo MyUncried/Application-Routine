@@ -16,7 +16,7 @@ import { appLocaleTag } from "@/shared/i18n/locale";
 import { MOTION_MOVE_MS } from "@/shared/ui/motion";
 import { colors, layout, spacing, type } from "@/shared/ui/tokens";
 
-import { dayStripLength, dayStripVisibleColumns, estimateTextWidth, firstProgramIndex, MONTH_LABEL_OFFSET, monthLabels, phaseFrames, programEndIndex, restRuns, rightEdgeTrack, stickyTrack, stripBoundaries, visibleCenterTrack, WeekScrollTracker } from "./dayStripLayout";
+import { dayStripLength, dayStripVisibleColumns, estimateTextWidth, firstProgramIndex, MONTH_LABEL_OFFSET, monthLabels, phaseFrames, programEndIndex, restRuns, stickyTrack, stripBoundaries, visibleCenterTrack, WeekScrollTracker } from "./dayStripLayout";
 import { PhaseName, SMALL_CAPS_SCALE } from "./PhaseName";
 import type { PhaseItem } from "./ProgramPhases";
 import { STICKY_GAP, stickyShieldOpacity, stickyTranslate, type StickyScroll } from "./stickyScroll";
@@ -619,18 +619,6 @@ function DayPhaseFrames({
   const byId = new Map(phases.items.map((item) => [item.id, item]));
   const menuOptions = (id: string) => phases.menu?.(id) ?? [];
   const nativeMenu = Platform.OS === "ios" && phases.nativeMenu !== false;
-  // D-703, PROG 19c : « + » rond sur le bord droit de la phase sélectionnée (dernier cadre de la phase), centré sur la jonction avec
-  // la suivante ; resté dans le tableau au bout de la ligne, et collé au bord droit de la vue si le bord de la phase sort de la fenêtre.
-  const selectedFrame = frames.reduce<(typeof frames)[number] | null>(
-    (best, frame) => (frame.phaseId !== phases.selectedId || !byId.has(frame.phaseId) ? best : best === null || frame.x > best.x ? frame : best),
-    null,
-  );
-  const half = PHASE_ADD_SIZE / 2;
-  const addEdge = selectedFrame === null ? null : Math.min(selectedFrame.x + selectedFrame.width, columns * dayWidth - half - DS.phaseInset);
-  const addShift =
-    selectedFrame === null || addEdge === null
-      ? null
-      : scrollX.interpolate({ ...rightEdgeTrack(selectedFrame.x, Math.max(0, addEdge - selectedFrame.x), view - half - DS.phaseInset), extrapolate: "clamp" });
   return (
     <View style={StyleSheet.absoluteFill} pointerEvents="box-none" testID="program-phases">
       {frames.map((frame) => {
@@ -698,24 +686,61 @@ function DayPhaseFrames({
           );
         return <Fragment key={key}>{cell}</Fragment>;
       })}
-      {/* D-703 (Hermann, 15/12/2026 ; PROG 19c) : un seul « + », sur le bord droit de la phase sélectionnée ; aucun sans phase
-          sélectionnée. Pour ajouter à la fin, on sélectionne la dernière phase. [Petit cadre « + » au bout de la ligne des phases
-          (ajout à la fin) — remplacé.] */}
-      {selectedFrame === null || addEdge === null || addShift === null ? null : (
-        <Animated.View style={[styles.dayPhaseAddAfter, { left: addEdge - half, transform: [{ translateX: addShift }] }]} testID="program-phases-add-slot">
-          <Pressable
-            onPress={phases.addAfterAvailable ? () => phases.onAddAfter(selectedFrame.phaseId) : undefined}
-            accessibilityRole="button"
-            accessibilityLabel={strings.programs.phases.addAfter}
-            accessibilityState={{ disabled: !phases.addAfterAvailable }}
-            hitSlop={10}
-            style={[styles.dayPhaseAddCircle, phases.addAfterAvailable ? null : styles.dayPhaseAddCircleUnavailable]}
-            testID="program-phases-add"
-          >
-            <Text style={[styles.dayPhaseAddPlus, phases.addAfterAvailable ? null : styles.dayPhasePlusUnavailable]}>+</Text>
-          </Pressable>
-        </Animated.View>
-      )}
+    </View>
+  );
+}
+
+/**
+ * « + » de la phase sélectionnée (D-703, PROG 19c) : rond sur le bord droit de la phase (dernier cadre), centré sur la jonction avec la
+ * suivante, collé au bord droit de la vue si ce bord sort de la fenêtre. Recette du 15/12/2026, constat o (Hermann : « le signe plus de
+ * la dernière phase n'est pas positionné correctement (centrage horizontal sur le bord droit de la carte de la phase) ») : posé dans un
+ * calque au-dessus de la frise (comme les drapeaux), qui déborde à droite de la vue d'une demi-largeur ; le « + » de la dernière phase
+ * reste centré sur le bord droit du programme. [Dans le contenu défilant, ramené dans le tableau au bout de la ligne — remplacé.]
+ */
+function DayPhaseAdd({
+  model,
+  dayWidth,
+  columns,
+  phases,
+  scrollX,
+  view,
+  height,
+}: {
+  readonly model: ProgramPlanModel;
+  readonly dayWidth: number;
+  readonly columns: number;
+  readonly phases: DayStripPhases;
+  readonly scrollX: Animated.Value;
+  readonly view: number;
+  readonly height: number;
+}) {
+  const frames = phaseFrames(model.dayOf, model.start, columns, dayWidth);
+  const known = new Set(phases.items.map((item) => item.id));
+  const selectedFrame = frames.reduce<(typeof frames)[number] | null>(
+    (best, frame) => (frame.phaseId !== phases.selectedId || !known.has(frame.phaseId) ? best : best === null || frame.x > best.x ? frame : best),
+    null,
+  );
+  if (selectedFrame === null) return null;
+  const half = PHASE_ADD_SIZE / 2;
+  const edge = selectedFrame.x + selectedFrame.width;
+  // Bord de la vue : la dernière phase (bord au bout du tableau) s'y centre ; les autres restent dans la vue.
+  const limit = edge >= columns * dayWidth - 0.5 ? view : view - half - DS.phaseInset;
+  const shift = scrollX.interpolate({ inputRange: [edge - limit, edge - limit + 1], outputRange: [limit - edge, limit - edge - 1], extrapolateLeft: "clamp", extrapolateRight: "extend" });
+  return (
+    <View style={[styles.dayPhaseAddLayer, { width: view + half, height }]} pointerEvents="box-none" testID="program-phases-add-layer">
+      <Animated.View style={[styles.dayPhaseAddAfter, { left: edge - half, transform: [{ translateX: shift }] }]} testID="program-phases-add-slot">
+        <Pressable
+          onPress={phases.addAfterAvailable ? () => phases.onAddAfter(selectedFrame.phaseId) : undefined}
+          accessibilityRole="button"
+          accessibilityLabel={strings.programs.phases.addAfter}
+          accessibilityState={{ disabled: !phases.addAfterAvailable }}
+          hitSlop={10}
+          style={[styles.dayPhaseAddCircle, phases.addAfterAvailable ? null : styles.dayPhaseAddCircleUnavailable]}
+          testID="program-phases-add"
+        >
+          <Text style={[styles.dayPhaseAddPlus, phases.addAfterAvailable ? null : styles.dayPhasePlusUnavailable]}>+</Text>
+        </Pressable>
+      </Animated.View>
     </View>
   );
 }
@@ -920,6 +945,7 @@ function DayStrip({ model, window, width, selectedRoutineId, onSelectRoutine, da
       {/* Limite gauche de la frise, au bord de la vue : elle monte jusqu'à la ligne des mois (D-633). */}
       <View style={styles.dayLeftLimit} pointerEvents="none" />
       <DayStripEnds model={model} columns={columns} dayWidth={dayWidth} height={height} view={width} scrollX={scrollX} />
+      {dayPhases === undefined ? null : <DayPhaseAdd model={model} dayWidth={dayWidth} columns={columns} phases={dayPhases} scrollX={scrollX} view={width} height={height} />}
     </View>
   );
 }
@@ -1128,6 +1154,8 @@ const styles = StyleSheet.create({
   dayLeftLimit: { position: "absolute", left: 0, top: FLAG_SPACE, bottom: 0, width: 1, backgroundColor: DS_PERIOD },
   /** Repères de début et de fin (D-703) : couche coupée au bord gauche de la vue, débordant à droite pour le drapeau d'arrivée. */
   dayEnds: { position: "absolute", left: 0, top: 0, overflow: "hidden" },
+  // Calque du « + » de phase (constat o) : sous l'espace des drapeaux, coupé à gauche au bord de la vue.
+  dayPhaseAddLayer: { position: "absolute", left: 0, top: FLAG_SPACE, overflow: "hidden" },
   dayEnd: { position: "absolute", top: 0 },
   dayPhaseText: { alignItems: "center", gap: 2, maxWidth: "100%" },
   dayNotices: { marginTop: 4, marginBottom: 4, gap: spacing[8] },

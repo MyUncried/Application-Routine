@@ -27,8 +27,9 @@ describe("présentation de la matrice des paliers", () => {
     expect(formatLevelValue(reps, { kind: "NUMBER", value: 12 })).toBe("12");
     expect(formatLevelValue({ parameterKey: "LOAD" }, 0)).toBe("Sans");
     expect(formatLevelValue({ parameterKey: "LOAD" }, 5)).toBe("5 kg");
-    expect(formatLevelValue(pause, 60)).toBe("1′00″");
-    expect(formatLevelValue(pause, 45)).toBe("45″");
+    // Constat j (15/12/2026) : « 01:00 ». [« 1′00″ » — remplacé.]
+    expect(formatLevelValue(pause, 60)).toBe("01:00");
+    expect(formatLevelValue(pause, 45)).toBe("00:45");
     expect(formatLevelValue({ parameterKey: "TARGET", mode: "DISTANCE", distanceUnit: "m" }, { kind: "NUMBER", value: 400_000_000 }).replace(/\s/gu, " ")).toBe("400 m");
     expect(formatLevelValue(reps, undefined)).toBe("—");
   });
@@ -74,7 +75,8 @@ describe("présentation de la matrice des paliers", () => {
   it("synthèse : Aucun, Palier N sur M, nombre avant activation", () => {
     expect(levelsSummaryText(null)).toBe("Aucun");
     expect(levelsSummaryText({ count: 0, activeRank: null })).toBe("Aucun");
-    expect(levelsSummaryText({ count: 4, activeRank: 2 })).toBe("Palier 2 sur 4");
+    expect(levelsSummaryText({ count: 4, activeRank: 2 })).toBe("4 paliers définis · P2 actif"); // Constat f (15/12/2026).
+    expect(levelsSummaryText({ count: 1, activeRank: 1 })).toBe("1 palier défini · P1 actif");
     expect(levelsSummaryText({ count: 3, activeRank: null })).toBe("3 paliers");
     expect(levelsSummaryText({ count: 1, activeRank: null })).toBe("1 palier");
   });
@@ -99,9 +101,14 @@ describe("saisie au clavier des valeurs (Hermann, 14/12/2026)", () => {
     expect(parseEditText(reps, "0")).toBeNull();
     expect(parseEditText(reps, "")).toBeNull();
     expect(parseEditText(reps, "abc")).toBeNull();
-    expect(editText(pause, 90)).toBe("1:30");
+    expect(editText(pause, 90)).toBe("01:30");
     expect(parseEditText(pause, "1:30")).toBe(90);
     expect(parseEditText(pause, "45")).toBe(45);
+    // Constat j : chiffres seuls en minutes et secondes (130 → 1:30) ; secondes de 60 ou plus refusées.
+    expect(parseEditText(pause, "130")).toBe(90);
+    expect(parseEditText(pause, "0130")).toBe(90);
+    expect(parseEditText(pause, "1000")).toBe(600);
+    expect(parseEditText(pause, "190")).toBeNull();
     expect(parseEditText(pause, "1:3x")).toBeNull();
     expect(parseEditText(load, "12,5")).toBe(12.5);
     expect(parseEditText(load, "0")).toBe(0);
