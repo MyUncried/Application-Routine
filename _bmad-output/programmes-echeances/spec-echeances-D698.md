@@ -67,7 +67,7 @@ type ProgramMilestone =
 ## Écrans
 
 - **Planifier, routine rattachée** :
-  - ligne « Début » avec un contrôle segmenté natif « À une date | À une échéance ». À une date : date et heure comme aujourd'hui. À une échéance : ligne « Échéance » (roulette des débuts, noms seuls), puis ligne « Heure ».
+  - ligne « Début » avec un contrôle segmenté natif « À une date | À une échéance ». À une date : date et heure comme aujourd'hui. À une échéance : ligne « Échéance » (roulette des débuts, noms seuls), puis ligne « Heure ». [Remplacé le 15/12/2026 (Hermann : « Fusionne les lignes début et Date : première valeur […], quand on clique le contrôle segmenté apparaît en haut en petit au dessus de la modale des échéance ou de la roulette, en fonction de ce qu'on a choisi ») : une seule ligne « Début » — date ou nom de l'échéance, puis l'heure ; la première valeur déplie le segmenté en haut du tiroir, puis le calendrier ou la roulette des échéances.]
   - Ligne « Fin » sous « Répétition », avec le même contrôle. À une date : Pendant et Jusqu'au comme aujourd'hui. À une échéance : ligne « Échéance » (roulette des fins), Pendant et Jusqu'au en gris.
   - Hors programme : inchangé.
 - **Carte de structure** : « Premier repos » (Personnalisé) et « Dernier repos » avec le même contrôle. À une date : calendrier ; à une échéance : roulette.
@@ -126,3 +126,14 @@ Commits `2db254263` (domaine, migration, services), `d6cc1ba33` (import), puis l
 **Synchronisation code / documentation** : classe **B** (D-698, demande explicite de Hermann du 14/12 et validation du 15/12). Documents : cette spec ; spec D-690 annotée (Q-D690-1 remplacé) ; patch du registre `_bmad-output/programmes-lot-5/registre-D-701-paliers-D-698-precisions.patch` (D-635 annoté, précision D-698), **préparé, non appliqué** (registre sur la branche de documentation non fusionnée).
 
 **Tests** : `programMilestones.d698.test.ts` (dates, choix, repli, routines, repos intégrés et insérés), `migration062.milestones.test.ts`, `programLot2.bornage` (D-635 réécrit), `programLot2b.recouvrements`, `programCopy`, `planningDraft.d698`, `PlanningScreen.integration` (défaut, segmentés, roulettes, hors programme), `ProgramScreens` (premier et dernier repos). Aucune vérification visuelle automatique : recette sur iPhone.
+
+## Ligne Début fusionnée (15/12/2026)
+
+Demande de Hermann : « Fusionne les lignes début et Date : première valeur : "à définir", quand on clique le contrôle segmenté apparaît en haut en petit au dessus de la modale des échéance ou de la roulette, en fonction de ce qu'on a choisi. »
+
+- Une seule ligne « Début » : première valeur = date (« À une date ») ou nom de l'échéance ; seconde valeur = heure (roulette inchangée).
+- Toucher la première valeur déplie un tiroir : segmenté natif « À une date | À une échéance » en haut (taille « mini »), puis le calendrier ou la roulette des échéances ; changer le segmenté garde le tiroir ouvert, sa hauteur suit en fondu.
+- Hors programme : même ligne, tiroir sans segmenté (calendrier seul), comme avant.
+- **Interprétation** : « "à définir" » lu comme « la première valeur, définie ainsi » (date ou échéance), et non comme un libellé « À définir » affiché par défaut — le début par défaut reste « À une date, aujourd'hui » (D-698). À confirmer.
+- Ligne Fin inchangée (segmenté dans la ligne, demande limitée au début).
+- Classe **B** (évolution validée de D-698) : cette spec ; précision ajoutée au patch du registre (préparé, non appliqué).

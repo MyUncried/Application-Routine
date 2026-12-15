@@ -1126,10 +1126,14 @@ describe("Planifier depuis un programme (PROG-CAT-01)", () => {
       </TestSafeAreaProvider>,
     );
     await flush();
-    // Début : « À une date » par défaut (date + heure dans la ligne « Date »).
-    expect(boundPicker("planning-start-bound").props.selection).toBe("DATE");
-    expect(screen.getByTestId("planning-start-date")).toBeTruthy();
-    expect(screen.queryByTestId("planning-start-milestone-row")).toBeNull();
+    // Recette du 15/12/2026 : une seule ligne Début (date ou échéance, puis l'heure) ; la première valeur déplie le segmenté, en
+    // haut, puis le calendrier ou la roulette. Début « À une date » par défaut.
+    expect(rowText("planning-start-date", /\d{4}$/)).toBeTruthy();
+    expect(rowText("planning-start-time", "08:00")).toBeTruthy();
+    fireEvent.press(screen.getByTestId("planning-start-date"));
+    expect(boundPicker("planning-start-date-drawer").props.selection).toBe("DATE");
+    expect(screen.getByTestId("planning-start-calendar")).toBeTruthy();
+    fireEvent.press(screen.getByTestId("planning-start-date"));
     // Sans répétition : aucune ligne Fin.
     expect(screen.queryByTestId("planning-end-bound-row")).toBeNull();
     enableRepetition();
@@ -1143,11 +1147,15 @@ describe("Planifier depuis un programme (PROG-CAT-01)", () => {
     fireEvent.press(screen.getByTestId("planning-until-row"));
     expect(screen.queryByTestId("planning-end-calendar")).toBeNull();
 
-    chooseBound("planning-start-bound", "MILESTONE");
-    expect(rowText("planning-start-milestone-row", "Début du programme")).toBeTruthy();
+    fireEvent.press(screen.getByTestId("planning-start-date"));
+    chooseBound("planning-start-date-drawer", "MILESTONE");
+    // Le tiroir reste ouvert : la roulette des échéances remplace le calendrier.
+    expect(expanded("planning-start-date")).toBe(true);
+    expect(screen.queryByTestId("planning-start-calendar")).toBeNull();
+    expect(rowText("planning-start-date", "Début du programme")).toBeTruthy();
     expect(wheelLabels("planning-start-milestone-wheel")).toEqual(["Début du programme"]);
     expect(rowText("planning-start-time", "08:00")).toBeTruthy();
-    expect(screen.queryByTestId("planning-start-date")).toBeNull();
+    expect(screen.queryByTestId("planning-start-bound-row")).toBeNull();
     fireEvent.press(screen.getByTestId("planning-weekday-6"));
     await save();
     const [routine] = await planning.listRoutines();
@@ -1159,7 +1167,10 @@ describe("Planifier depuis un programme (PROG-CAT-01)", () => {
     const created = await sessions.createStructured(input("Gainage"));
     await renderPlanning({ sessionId: created.id, date: START });
     enableRepetition();
-    expect(screen.queryByTestId("planning-start-bound-row")).toBeNull();
+    expect(screen.queryByTestId("planning-start-bound")).toBeNull();
+    fireEvent.press(screen.getByTestId("planning-start-date"));
+    expect(screen.queryByTestId("planning-start-bound")).toBeNull();
+    expect(screen.getByTestId("planning-start-calendar")).toBeTruthy();
     expect(screen.queryByTestId("planning-end-bound-row")).toBeNull();
     expect(screen.getByTestId("planning-for-row").props.accessibilityRole).toBe("button");
   });

@@ -277,8 +277,6 @@ export const planning = {
     boundMilestone: "À une échéance",
     milestone: "Échéance",
     milestoneWheel: "Échéance du programme",
-    startDateRow: "Date",
-    time: "Heure",
     milestoneProgramStart: "Début du programme",
     milestoneProgramEnd: "Fin du programme",
     milestonePhaseStart: "Début de {name}",

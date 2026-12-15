@@ -206,7 +206,7 @@ type Mode = { readonly kind: "create" } | { readonly kind: "edit"; readonly rout
 /** D-698 : largeur de la roulette des échéances (« Début de Retour à la course »). */
 const MILESTONE_WHEEL_WIDTH = 280;
 
-type OpenRow = "PROGRAM" | "START_DATE" | "START_TIME" | "START_MILESTONE" | "REPETITION" | "END_MILESTONE" | "FOR" | "UNTIL" | "REMINDER";
+type OpenRow = "PROGRAM" | "START_DATE" | "START_TIME" | "REPETITION" | "END_MILESTONE" | "FOR" | "UNTIL" | "REMINDER";
 
 /** Recette du 14/12/2026 (KO « Format ») : lignes visibles au plus dans le tiroir de la ligne Programme (au-delà : défilement). */
 const PROGRAM_DRAWER_ROWS = 6;
@@ -1037,15 +1037,11 @@ export function PlanningScreen({ params }: { readonly params: Params }) {
       />
     </View>
   );
-  const changeStartBound = (value: "DATE" | "MILESTONE") => {
-    if (value === "DATE") {
-      chooseStartMilestone(null);
-      if (openRow === "START_MILESTONE") setOpenRow(null);
-      return;
-    }
-    chooseStartMilestone(form.startMilestone ?? startChoices[0]?.milestone ?? null);
-    setOpenRow("START_MILESTONE");
-  };
+  /** Segmenté du tiroir de la ligne Début : le tiroir reste ouvert, le calendrier ou la roulette prend la suite. */
+  const changeStartBound = (value: "DATE" | "MILESTONE") =>
+    chooseStartMilestone(value === "DATE" ? null : (form.startMilestone ?? startChoices[0]?.milestone ?? null));
+  /** Première valeur de la ligne Début : la date, ou le nom de l'échéance (D-698). */
+  const startValue = startFollows ? milestoneLabel(form.startMilestone!) : formatShortDate(form.startDate);
   const changeEndBound = (value: "DATE" | "MILESTONE") => {
     if (value === "DATE") {
       chooseEndMilestone(null);
@@ -1362,38 +1358,22 @@ export function PlanningScreen({ params }: { readonly params: Params }) {
               {separator}
               {/* D-697 : « Début : la date et l'heure, deux valeurs touchables séparément. La date ouvre le calendrier intégré, l'heure
                   la roulette. » */}
-              {milestonesShown ? (
-                <>
-                  <View style={styles.row} testID="planning-start-bound-row">
-                    <Text style={styles.rowLabel}>{t.start}</Text>
-                    {boundSegmented(form.startMilestone === null ? "DATE" : "MILESTONE", changeStartBound, "planning-start-bound")}
-                  </View>
-                  {separator}
-                </>
-              ) : null}
-              {startFollows ? (
-                <>
-                  {row("START_MILESTONE", t.milestone, milestoneLabel(form.startMilestone!), "planning-start-milestone-row")}
-                  <PeriodDrawer open={openRow === "START_MILESTONE"} height={WHEEL_HEIGHT} separator={separator} testID="planning-start-milestone-drawer">
-                    <View style={styles.wheel}>
-                      <PlanningWheel height={WHEEL_HEIGHT} columns={[milestoneColumn(startChoices, form.startMilestone, chooseStartMilestone, "planning-start-milestone-wheel")]} android={null} />
-                    </View>
-                  </PeriodDrawer>
-                  {separator}
-                  {row("START_TIME", t.time, form.time, "planning-start-time")}
-                </>
-              ) : (
+              {/* Recette du 15/12/2026 (Hermann : « Fusionne les lignes début et Date : première valeur […], quand on clique le
+                  contrôle segmenté apparaît en haut en petit au dessus de la modale des échéance ou de la roulette, en fonction de ce
+                  qu'on a choisi ») : une seule ligne « Début » — date ou échéance, puis l'heure ; la première valeur déplie le segmenté
+                  « À une date | À une échéance » (routine rattachée), puis le calendrier ou la roulette des échéances.
+                  [D-698 : ligne « Début » portant le segmenté, puis « Date » (date et heure) ou « Échéance » et « Heure » — remplacé.] */}
               <View style={styles.row}>
-                <Text style={styles.rowLabel}>{milestonesShown ? t.startDateRow : t.start}</Text>
+                <Text style={styles.rowLabel}>{t.start}</Text>
                 <View style={styles.rowValues}>
                   <Pressable
                     onPress={() => toggleRow("START_DATE")}
                     accessibilityRole="button"
-                    accessibilityLabel={`${t.datePicker}, ${formatShortDate(form.startDate)}`}
+                    accessibilityLabel={startFollows ? `${t.milestone}, ${startValue}` : `${t.datePicker}, ${startValue}`}
                     accessibilityState={{ expanded: openRow === "START_DATE" }}
                     testID="planning-start-date"
                   >
-                    {rowValue(formatShortDate(form.startDate), openRow === "START_DATE")}
+                    {rowValue(startValue, openRow === "START_DATE", true)}
                   </Pressable>
                   <Pressable
                     onPress={() => toggleRow("START_TIME")}
@@ -1406,9 +1386,33 @@ export function PlanningScreen({ params }: { readonly params: Params }) {
                   </Pressable>
                 </View>
               </View>
-              )}
-              <PeriodDrawer open={openRow === "START_DATE"} height={CALENDAR_ZONE_HEIGHT} separator={separator} testID="planning-start-date-drawer">
-                {calendar(form.startDate, startMinimum, boundWindow?.end, changeStartDate, "planning-start-calendar")}
+              <PeriodDrawer
+                open={openRow === "START_DATE"}
+                height={(milestonesShown ? SEGMENT_ZONE : 0) + (startFollows ? WHEEL_HEIGHT : CALENDAR_ZONE_HEIGHT)}
+                heightDurationMs={fadeMs}
+                separator={separator}
+                testID="planning-start-date-drawer"
+              >
+                {milestonesShown ? (
+                  <View style={styles.segmentZone}>
+                    <Segmented
+                      options={[
+                        { value: "DATE", label: t.boundDate, available: true },
+                        { value: "MILESTONE", label: t.boundMilestone, available: true },
+                      ]}
+                      value={startFollows ? "MILESTONE" : "DATE"}
+                      onChange={(next) => changeStartBound(next === "MILESTONE" ? "MILESTONE" : "DATE")}
+                      testID="planning-start-bound"
+                    />
+                  </View>
+                ) : null}
+                {startFollows ? (
+                  <View style={styles.wheel}>
+                    <PlanningWheel height={WHEEL_HEIGHT} columns={[milestoneColumn(startChoices, form.startMilestone, chooseStartMilestone, "planning-start-milestone-wheel")]} android={null} />
+                  </View>
+                ) : (
+                  calendar(form.startDate, startMinimum, boundWindow?.end, changeStartDate, "planning-start-calendar")
+                )}
               </PeriodDrawer>
               <PeriodDrawer open={openRow === "START_TIME"} height={WHEEL_HEIGHT} separator={separator} testID="planning-start-time-drawer">
                 <View style={styles.wheel}>

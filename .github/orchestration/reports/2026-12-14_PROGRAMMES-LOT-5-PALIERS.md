@@ -492,3 +492,25 @@ Il est vérifié par `git apply --cached --check` sur `9fe48f95b`. **Préparé, 
 - `tsc` et `eslint` : propres.
 
 **Reste sur iPhone** : défiler les paliers, ajouter ou supprimer un palier en bout de défilement, saisir un passage. La ligne « Passage après » doit rester sous ses colonnes.
+
+## Complément — ligne Début fusionnée (15/12/2026)
+
+**Demande** (Hermann) : « Fusionne les lignes début et Date : première valeur : "à définir", quand on clique le contrôle segmenté apparaît en haut en petit au dessus de la modale des échéance ou de la roulette, en fonction de ce qu'on a choisi. »
+
+**Réalisé** (`PlanningScreen.tsx`) :
+- Planifier n'a plus qu'une ligne « Début » : la date ou le nom de l'échéance, puis l'heure.
+- La première valeur déplie un tiroir : le segmenté natif en haut, en petit, puis le calendrier ou la roulette des échéances.
+- Changer le segmenté garde le tiroir ouvert, et sa hauteur suit en fondu.
+- Hors programme, le tiroir n'a pas de segmenté.
+- Les libellés « Date » et « Heure » ne servent plus et sont retirés.
+
+**Interprétation à confirmer** : j'ai lu « "à définir" » comme « la première valeur, définie ainsi », et non comme un libellé « À définir » affiché par défaut.
+
+**Synchronisation** : classe B (évolution de D-698).
+- La spec D-698 est annotée.
+- La précision est ajoutée au patch du registre, vérifié sur `9fe48f95b` : préparé, non appliqué.
+
+**Tests** :
+- Planifier : intégration mise à jour (ligne unique, segmenté dans le tiroir, bascule vers la roulette, hors programme).
+- Programmes et planification : 557 réussis, 1 ignoré.
+- `tsc` et `eslint` : propres.
