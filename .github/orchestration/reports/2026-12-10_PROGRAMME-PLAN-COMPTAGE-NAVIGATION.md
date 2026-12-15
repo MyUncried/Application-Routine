@@ -161,3 +161,11 @@ Communiqués dans le compte rendu de livraison.
 - 14/12/2026 : D-699, libellés « Au début de chaque phase » / « Au début de <phase> » à la place de « À la transition de phase » ; D-668 et document de réconciliation des paliers annotés. Classe B.
 - 14/12/2026 : D-700, valeur minimale 1 pour le passage d'un palier (séances, durée) ; réconciliation des paliers § 2.7 complétée. Classe B.
 - 15/12/2026 : D-698 corrigé, format en lignes conservé — le choix « À une date | À une échéance » se fait dans le dépliage de Jusqu'au et de la date de Début, sans ligne supplémentaire ; Figma refait (14826:26924, 14826:27085), anciens écrans supprimés.
+
+## 2026-12-15 — D-701 Période du programme (hebdomadaire / personnalisée)
+
+- Périmètre : décision documentaire et maquettes Figma ; aucun fichier applicatif.
+- Registre : D-701 créée, annotation datée dans D-690. Contrat d'écran CE-PROG-02-C annoté.
+- Figma : ligne « Période » dans PROG 13c et 13e (avant « Thème de couleurs », ajouté en état replié dans 13c) ; PROG 13g « Période personnalisée » (14827:26928) créé ; cartes de structure PROG 13d et 13f réduites aux repos, vocabulaire « semaine ».
+- Classe B. Tests : aucun test applicable (documentation).
+- À vérifier sur iPhone après développement : segmenté, roulette N jours, explication grise.
