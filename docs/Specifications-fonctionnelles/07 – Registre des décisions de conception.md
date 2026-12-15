@@ -3697,3 +3697,12 @@ Hermann, 15/12/2026 : « la distance doit être gérée comme la répétition, u
 2. **« Max »** (À l'échec) se coche en Distance comme en Répétitions (portage ou poussée « le plus loin possible »).
 3. **AMRAP** : Distance admise au mouvement, objectif et « ± / tour » saisis en m ou km au clavier. Le Mode d'un mouvement AMRAP propose Durée, Distance et Répétitions (Figma, « Paramétrage d’un exercice du format AMRAP »).
 4. **Formulations remplacées** (texte d'origine conservé, annotées) : « au moins un exercice en Répétitions » et « Max en Répétitions seulement » (registre : AMRAP n-charge-colonne, recette du 16/11/2026 mp-duree-refusee, règle du For time ; ch10 FMT-30 ; ch13, boucle du For time ; document des formats du 02/11, boucle du For time et AMRAP simple). Toute autre mention de cette garde dans les recettes du 16/11/2026 (ch13) se lit désormais « Répétitions ou Distance ». [Remplacé le 15/12/2026.]
+
+## Fiche de mouvement ouverte depuis une séance : le niveau reste actif (15/12/2026) — D-641 (numéro provisoire), classes A et B
+
+Hermann, 15/12/2026 : « Dans la composition de séance, lorsque j'ouvre une séance puis que j'affiche une fiche de mouvement, elle est en lecture seule. Il faut activer le symbole du niveau pour pouvoir en changer (pas en créer ni en supprimer, mais en changer si il y a plusieurs niveaux). »
+
+1. **Classe A (règle déjà écrite)** : le contenu du mouvement ouvert depuis une séance est en lecture seule, déverrouillable par le crayon ; « Niveau reste actif hors crayon » (ch13, formulaire du mouvement repris) ; « Changer de niveau » est conservé en séance, et le choix remplace le mouvement de l'occurrence (D-448 point 9, story R-9). Le symbole du niveau doit donc être actif sans toucher au crayon.
+2. **Classe B (précision)** : depuis une séance, le symbole du niveau n'ouvre que « Changer de niveau » : choisir un autre niveau de la famille. Ni « Ajouter un niveau », ni suppression d'un niveau, ni « Réordonner les niveaux » (opérations de catalogue qui modifient la famille partagée).
+3. **Un seul niveau** : il n'y a rien à changer ; le symbole n'est pas actif.
+4. Rendu Figma non contrôlé pour cette précision.
