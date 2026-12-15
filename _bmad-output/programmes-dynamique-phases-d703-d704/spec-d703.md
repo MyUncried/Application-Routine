@@ -175,9 +175,9 @@ Source : demande de Hermann du 15/12/2026 (« Vue Plan (frise au jour) — repè
 
 - `dayStrip.frise-jour.test.tsx` : espace de 11 (frise et limite grise), mâts de 1 en `#14141F` sur toute la hauteur, drapeau bleu au début, damier à la fin, position du mât de fin ; drapeau d'arrivée masqué quand la fin est hors de la vue (programme de 12 semaines).
 
-## Complément du 16/12/2026 — corrections de la recette du 15/12 (soir)
+## Complément du 15/12/2026 (fin de soirée) — corrections de la recette du 15/12 (soir)
 
-Source : verdicts de Hermann dans le cahier « Recette Programmes lot 2 », points 101, 95 et 85 et constat m ; accord de Hermann du 16/12/2026 (« ok ») sur la proposition « KO phases et repos d'abord ».
+Source : verdicts de Hermann dans le cahier « Recette Programmes lot 2 », points 101, 95 et 85 et constat m ; accord de Hermann du 15/12/2026 (« ok ») sur la proposition « KO phases et repos d'abord ».
 
 ### Inventaire avant code
 

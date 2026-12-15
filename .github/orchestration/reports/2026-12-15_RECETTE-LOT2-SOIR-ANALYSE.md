@@ -80,11 +80,11 @@ Ce rapport.
 
 Voir le message final.
 
-## Complément — 16/12/2026 : corrections des KO phases et repos
+## Complément — 15/12/2026 (fin de soirée) : corrections des KO phases et repos
 
 - **Demande** : accord de Hermann (« ok ») pour corriger d'abord les KO phases et repos (101, 95, 85), avant le lot 2 « Nouveau programme ».
 - **Départ** : `37f4ebeb9`.
-- **Inventaire, classes et interprétations** : `spec-d703.md`, section « Complément du 16/12/2026 ».
+- **Inventaire, classes et interprétations** : `spec-d703.md`, section « Complément du 15/12/2026 (fin de soirée) ».
 - **Modifications** :
   - **101 a, b, c** : la planification ouverte depuis la modale d'un programme lit la structure du brouillon (relais `ProgramDraftStructure`) : nouvelle phase, début déplacé et noms des phases avant enregistrement ;
   - **95** : « Terminer la phase » masqué (carte et appui long) quand il ne changerait rien ;
