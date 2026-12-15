@@ -88,3 +88,9 @@ Commit de livraison : voir le message final de la mission (le hash ne peut pas f
 - Fait dans l'artifact (version `1797332198-ab64`) : filtre « Version » repris du cahier Programmes. Il propose « Toutes », puis chaque lot avec son nombre de points, les plus récents d'abord ; il ne montre que les points dont la version courante vient du lot choisi ; le choix est mémorisé.
 - Correction : les points 81 à 91 partageaient la même clé d'enregistrement (« D-701 », « D-702 »). Chacun a maintenant sa propre clé, égale à son identifiant.
 - Aucun fichier applicatif modifié ; aucun test applicable.
+
+## Complément — points devenus sans objet dans le cahier
+
+- Demande de Hermann (15/12/2026) : classer « Sans objet » les tests qui ne sont plus pertinents.
+- Revue des points sans verdict : seul le point 76 (`d698-repos`) décrit un écran remplacé, l'ancienne carte de structure à un seul repos avec interrupteur. Il est classé Sans objet, avec une note qui renvoie aux points 85 à 87 et 90. Les autres points sans verdict décrivent un comportement encore en place.
+- Constat : un OK a été enregistré à 10:54 sous l'ancienne clé commune « D-701 » (points 81 à 84), avant la correction des clés. On ne peut pas savoir à quel point il se rapporte ; il n'est rattaché à aucun.
