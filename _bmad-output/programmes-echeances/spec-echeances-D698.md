@@ -62,7 +62,7 @@ type ProgramMilestone =
 
 **Détachement** d'un programme : les échéances deviennent des dates (date résolue gardée), comme les bornes liées de B24.
 
-**D-635 (bornes liées implicites) en « À une date »** : conservé tel quel, en préservation. Voir la question Q1.
+**D-635 (bornes liées implicites) en « À une date »** : conservé tel quel, en préservation. Voir la question Q1. [Remplacé le 15/12/2026 (Hermann, Q1 : « non ») : seule l'échéance explicite fait suivre le programme ; migration 062.]
 
 ## Écrans
 
@@ -109,3 +109,20 @@ Persistance : migration 062 (routines existantes inchangées, colonnes nulles) ;
 - **Q1** : « Suivi implicite par égalité de dates (D-635) : non. […] une fin qui suit le programme parce qu'elle tombe par hasard le même jour devient une règle cachée et ambiguë. » La migration 062 donne l'échéance « Fin du programme » aux routines rattachées dont la fin égale celle du programme, et « Début du programme » à celles dont le début égale le début du programme. Ensuite, seule l'échéance explicite fait suivre le programme ; une routine « À une date » garde sa date. D-635 annoté dans le patch du registre.
 - **Q2** : pas de ligne Fin sans répétition ; le début à une échéance reste possible.
 - **D-699** : code aligné. **Numérotation** : D-701 (premier numéro libre après D-700).
+
+## Implémentation (15/12/2026)
+
+Commits `2db254263` (domaine, migration, services), `d6cc1ba33` (import), puis le commit des écrans et de la documentation.
+
+- **Domaine** : `programMilestones.ts` (référence, date, choix proposés, repli, JSON) ; `routineMilestones.ts` (dates d'une routine : début jamais avant aujourd'hui ni avant un début déjà passé, fin bornée entre le début et la fin du programme, repli réécrit dans la référence).
+- **Repos** : `RestSetting.firstMilestone` / `lastMilestone`, résolus pendant la marche du calendrier (`walkRestDay`) : « Début de <phase> » démarre la série au premier jour où la marche entre dans la phase ; « Fin de <phase> » arrête la série au premier repos qui commencerait après la phase (un repos commencé se termine, D-690). « Fin du programme » s'enregistre sans date ni échéance (valeur historique).
+- **Données** : migration 062, colonnes `start_milestone` / `end_milestone` ; bornes égales à celles du programme reprises en échéances ; dates inchangées. Détachement : échéances retirées, dates gardées ; changement de programme : retirées.
+- **Recalcul** : enregistrement du programme (dates, structure, phases), de la routine, copie (D-696).
+- **Planifier** : segmenté natif « À une date | À une échéance » dans les lignes Début et Fin ; ligne « Échéance » (roulette native) ; « Heure » séparée ; Pendant et Jusqu'au grisés, non modifiables. Interprétation : en « À une date », la date et l'heure restent dans une ligne libellée « Date » sous la ligne Début (les maquettes ne montrent pas ce cas). Ordre conservé : Répétition, Jours, Fin (constat a du 14/12). Nouvelle routine rattachée : fin « Fin du programme ».
+- **Carte de structure** : segmenté en tête du tiroir du premier (Personnalisé) et du dernier repos, puis calendrier ou roulette (PROG 13f). Bouton « Fin du programme » de Q-D690-1 retiré (remplacé par l'échéance).
+- **Choix proposés** : conformes aux maquettes (débuts : début du programme puis chaque phase ; fins : chaque phase sauf la dernière, puis fin du programme).
+- **Garde de cantonnement** (`legacyModeConfinement`) : variable locale `target` des paliers renommée `sessionsNeeded` (aucun changement de comportement).
+
+**Synchronisation code / documentation** : classe **B** (D-698, demande explicite de Hermann du 14/12 et validation du 15/12). Documents : cette spec ; spec D-690 annotée (Q-D690-1 remplacé) ; patch du registre `_bmad-output/programmes-lot-5/registre-D-701-paliers-D-698-precisions.patch` (D-635 annoté, précision D-698), **préparé, non appliqué** (registre sur la branche de documentation non fusionnée).
+
+**Tests** : `programMilestones.d698.test.ts` (dates, choix, repli, routines, repos intégrés et insérés), `migration062.milestones.test.ts`, `programLot2.bornage` (D-635 réécrit), `programLot2b.recouvrements`, `programCopy`, `planningDraft.d698`, `PlanningScreen.integration` (défaut, segmentés, roulettes, hors programme), `ProgramScreens` (premier et dernier repos). Aucune vérification visuelle automatique : recette sur iPhone.

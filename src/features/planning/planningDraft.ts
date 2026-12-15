@@ -1,3 +1,4 @@
+import type { ProgramMilestone } from "@/domain/programs/programMilestones";
 import {
   generatedRoutineName,
   addDays,
@@ -82,6 +83,12 @@ export type FormDraft = {
   readonly endUnit: EndUnit;
   /** Délai du rappel en minutes ; `null` : « Sans » (D-524). */
   readonly reminderMinutes: number | null;
+  /**
+   * D-698 (Hermann, 14/12/2026 ; modèle validé le 15/12/2026) : début et fin « À une échéance » du programme (routine rattachée) ;
+   * `null` : « À une date ». Les dates du brouillon restent les dates calculées de l'échéance.
+   */
+  readonly startMilestone: ProgramMilestone | null;
+  readonly endMilestone: ProgramMilestone | null;
 };
 
 export const DEFAULT_END_WEEKS = 4;
@@ -144,11 +151,13 @@ export function initialDraft(date: LocalDate, entries: readonly RoutineEntry[], 
     endCount: weeksUntil(date, addDays(date, DEFAULT_END_WEEKS * 7)),
     endUnit: "WEEK",
     reminderMinutes,
+    startMilestone: null,
+    endMilestone: null,
   };
 }
 
 export function draftFromRoutine(
-  routine: Pick<Routine, "entries" | "startDate" | "time" | "repetition"> & {
+  routine: Pick<Routine, "entries" | "startDate" | "time" | "repetition" | "startMilestone" | "endMilestone"> & {
     readonly name?: string;
     readonly nameGenerated?: boolean;
     readonly reminderMinutes?: number | null;
@@ -182,6 +191,8 @@ export function draftFromRoutine(
     endCount: repetition !== null && repetition.end.kind === "FOR" ? repetition.end.count : countUntil(endUnit, routine.startDate, endDate),
     endUnit,
     reminderMinutes: routine.reminderMinutes ?? null,
+    startMilestone: routine.startMilestone ?? null,
+    endMilestone: repetition === null ? null : (routine.endMilestone ?? null),
   };
   // Recette du 14/12/2026, 15 h 45 : le « pendant » garde son unité enregistrée. [PLANIF-PENDANT-JUSQUAU : recompté dans l'unité
   // de la répétition — remplacé.]
@@ -208,6 +219,9 @@ export function toRoutineDraft(form: FormDraft, name: string): RoutineDraft {
     time: form.time,
     entries,
     reminderMinutes: form.reminderMinutes,
+    // D-698 : retirées par le service hors programme ; la fin, seulement avec une répétition.
+    startMilestone: form.startMilestone,
+    endMilestone: form.repetitionOn ? form.endMilestone : null,
     repetition: !form.repetitionOn
       ? null
       : form.unit === "WEEK"

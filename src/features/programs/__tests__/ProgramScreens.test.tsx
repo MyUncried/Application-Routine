@@ -844,6 +844,8 @@ const structureWheel = (firstColumn: string) =>
   screen.UNSAFE_root.findAll((node) => Array.isArray(node.props.columns) && (node.props.columns as { testID?: string }[])[0]?.testID === firstColumn)[0]!.props.columns as {
     onChange: (value: number) => void;
   }[];
+/** D-698 : segmenté « À une date | À une échéance » en tête du tiroir du premier ou du dernier repos (avant la roulette). */
+const bound = (drawer: string) => within(screen.getByTestId(`program-structure-${drawer}-drawer`, { includeHiddenElements: true })).UNSAFE_getAllByType(SwiftUIPicker)[0]!;
 const structureCalendar = (drawer: string) => within(screen.getByTestId(`program-structure-${drawer}-drawer`, { includeHiddenElements: true })).UNSAFE_getByType(DatePicker);
 const lastSetting = async (programId: string) => {
   const versions = await programs.calendarVersions(programId);
@@ -899,6 +901,8 @@ describe("D-690 — sélecteur de structure du programme", () => {
     expect(textOf(structureRow("first"))).toContain("18 sept. 2030");
     act(() => structureWheel("program-structure-cadence-count-wheel")[0]!.onChange(10));
     expect(textOf(structureRow("first"))).toContain("18 sept. 2030");
+    // D-698 : dernier repos « À une échéance, Fin du programme » par défaut ; « À une date » ouvre le calendrier.
+    act(() => bound("last").props.onSelectionChange("DATE"));
     act(() => structureCalendar("last").props.onDateChange(new Date(2030, 10, 1, 12, 0)));
     expect(textOf(structureRow("last"))).toContain("1er nov. 2030");
     // Unité de la durée du repos : semaines (la récurrence est agrandie pour rester au-dessus).
@@ -913,21 +917,44 @@ describe("D-690 — sélecteur de structure du programme", () => {
     expect((await lastSetting(program.id)).rest).toEqual({ durationDays: 7, durationUnit: "WEEK", cadenceDays: 14, cadenceUnit: "WEEK", firstDate: "2030-09-22", lastDate: "2030-11-01", rhythm: "CUSTOM", everyPeriods: 1 }); // 18 sept. = défaut pour 7 j tous les 10 j : il suit (C1)
   });
 
-  it("Q-D690-1 : « Fin du programme » sous le calendrier du dernier repos efface la date choisie", async () => {
+  // [Q-D690-1 : bouton « Fin du programme » sous le calendrier du dernier repos — remplacé par l'échéance (D-698, 15/12/2026).]
+  it("D-698 : dernier repos « À une échéance » (Fin du programme par défaut) ; « À une date » puis retour à l'échéance efface la date", async () => {
     const program = await createProgram({ startDate: "2030-09-15", endDate: "2030-12-14" });
     render(withService(<ProgramSheetScreen params={{ programId: program.id }} />));
     await flush();
     openStructure();
     await enableRest();
+    expect(bound("last").props.selection).toBe("MILESTONE");
+    // Phase unique : seulement « Fin du programme ».
+    const column = structureWheel("program-structure-last-milestone-wheel")[0] as unknown as { values: number[]; format: (value: number) => string };
+    expect(column.values.map(column.format)).toEqual(["Fin du programme"]);
+    act(() => bound("last").props.onSelectionChange("DATE"));
+    expect(textOf(structureRow("last"))).toContain("14 déc. 2030");
     act(() => structureCalendar("last").props.onDateChange(new Date(2030, 10, 1, 12, 0)));
     expect(textOf(structureRow("last"))).toContain("1er nov. 2030");
-    fireEvent.press(structureRow("last"));
-    fireEvent.press(screen.getByTestId("program-structure-last-program-end"));
+    act(() => bound("last").props.onSelectionChange("MILESTONE"));
     expect(textOf(structureRow("last"))).toContain("Fin du programme");
     closeStructure();
     fireEvent.press(saveButton());
     await flush();
     expect((await lastSetting(program.id)).rest).not.toHaveProperty("lastDate");
+  });
+
+  it("D-698 : premier repos (Personnalisé) « À une échéance » : « Début du programme », enregistré comme référence", async () => {
+    const program = await createProgram({ startDate: "2030-09-15", endDate: "2030-12-14" });
+    render(withService(<ProgramSheetScreen params={{ programId: program.id }} />));
+    await flush();
+    openStructure();
+    await enableRest();
+    await customRhythm();
+    expect(bound("first").props.selection).toBe("DATE");
+    act(() => bound("first").props.onSelectionChange("MILESTONE"));
+    expect(textOf(structureRow("first"))).toContain("Début du programme");
+    closeStructure();
+    fireEvent.press(saveButton());
+    await flush();
+    expect((await lastSetting(program.id)).rest).toMatchObject({ rhythm: "CUSTOM", firstMilestone: { kind: "PROGRAM_START" } });
+    expect((await lastSetting(program.id)).rest).not.toHaveProperty("lastMilestone");
   });
 
   it("insérés entre les périodes : « sa date de fin est décalée » ; la fin du programme est reportée", async () => {

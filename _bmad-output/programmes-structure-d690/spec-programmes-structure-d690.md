@@ -42,7 +42,7 @@ Ouvert le 12/12/2026 sur instruction de Hermann : « Développe le sélecteur de
 
 ## À CLARIFIER
 
-- **Q-D690-1 — Revenir à « Fin du programme »** après avoir choisi une date de dernier repos : aucun moyen décrit (D-690, PROG 13d). Recommandation : un bouton texte « Fin du programme » sous le calendrier déployé. [**Arbitré** le 12/12/2026 par Hermann : « Ok ». Livré : bouton texte sous le calendrier du Dernier repos, qui efface la date ; grisé quand la valeur est déjà « Fin du programme ». Classe B (précise D-690).]
+- **Q-D690-1 — Revenir à « Fin du programme »** après avoir choisi une date de dernier repos : aucun moyen décrit (D-690, PROG 13d). Recommandation : un bouton texte « Fin du programme » sous le calendrier déployé. [**Arbitré** le 12/12/2026 par Hermann : « Ok ». Livré : bouton texte sous le calendrier du Dernier repos, qui efface la date ; grisé quand la valeur est déjà « Fin du programme ». Classe B (précise D-690).] [Remplacé le 15/12/2026 par D-698 : le dernier repos se règle « À une date | À une échéance » ; « Fin du programme » est l'échéance par défaut, le bouton sous le calendrier est retiré.]
 
 ## Plan
 

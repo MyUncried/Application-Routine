@@ -1424,6 +1424,7 @@ export function ProgramSheetScreen({ params }: { readonly params: Params }) {
         endFixed={draft.endFixed === true}
         periodModeLocked={periodModeLocked}
         onChange={changeSetting}
+        programName={draft.name}
       />
       <PlanningPopover
         anchor={cardOpen ? { x: 0, y: insets.top + dimensions.header.contentHeight, width: 0, height: dimensions.contextBand.height - CONTEXT_BAND_FADE_HEIGHT } : null}

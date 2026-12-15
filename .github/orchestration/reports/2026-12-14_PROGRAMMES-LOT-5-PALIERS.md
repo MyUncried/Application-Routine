@@ -445,3 +445,28 @@ Aucun fichier applicatif n'a été modifié. Aucun test n'était applicable.
 Il est vérifié par `git apply --cached --check` sur `9fe48f95b`. **Préparé, non appliqué.** L'ancien patch D-698 est retiré.
 
 **Tests** : feuille et présentation des paliers, 28 réussis.
+
+## Complément — échéances D-698 : développement (15/12/2026)
+
+**Objectif** : début et fin d'une routine rattachée, premier et dernier repos « À une date | À une échéance » du programme (D-698), selon le modèle validé par Hermann le 15/12/2026. Branche `programmes/lot-5-paliers-20261214`, départ `9e8af31b5`.
+
+**Réalisé** :
+- domaine des échéances (référence, date calculée, choix proposés, repli d'une phase supprimée) ; dates d'une routine recalculées à l'enregistrement du programme, de la routine et à la copie ;
+- repos à une échéance résolus pendant la marche du calendrier (intégrés et insérés) ;
+- migration 062 : deux colonnes sur les routines ; les bornes égales à celles du programme deviennent « Début du programme » / « Fin du programme » ; dates inchangées. D-635 (suivi par égalité de dates) remplacé : seule l'échéance explicite fait suivre ;
+- Planifier : segmenté natif dans les lignes Début et Fin, ligne « Échéance » (roulette native), « Heure » séparée, Pendant et Jusqu'au grisés ; nouvelle routine rattachée : fin « Fin du programme » ; hors programme : inchangé ;
+- carte de structure : segmenté et roulette pour le premier (Personnalisé) et le dernier repos ; le bouton « Fin du programme » (Q-D690-1) est remplacé par l'échéance par défaut ;
+- garde `legacyModeConfinement` : variable locale des paliers renommée (aucun changement de comportement).
+
+**Interprétations à valider sur iPhone** :
+- en « À une date », la date et l'heure du début sont sur une ligne « Date » sous la ligne Début (cas non dessiné) ;
+- la ligne Fin est placée après Jours (ordre de la recette du 14/12, constat a), alors que les maquettes la mettent avant ;
+- les choix proposés suivent les maquettes : les débuts comprennent la première phase, les fins omettent la dernière (égale à la fin du programme).
+
+**Synchronisation** : classe B (D-698). Spec `_bmad-output/programmes-echeances/spec-echeances-D698.md` (implémentation), spec D-690 annotée (Q-D690-1), patch du registre complété (dernier repos) et vérifié par `git apply --cached --check` sur `9fe48f95b` : **préparé, non appliqué**.
+
+**Tests** : voir le dernier paragraphe de ce complément (suite complète). Aucune vérification visuelle automatique.
+
+**Reste sur appareil réel** : segmentés dans les lignes (alignement à droite), roulettes des échéances, lignes grisées, carte de structure (13f), libellés longs de phases.
+
+**Tests (15/12/2026, suite complète)** : 8 348 réussis, 47 ignorés, 42 en échec dans 17 fichiers (séances, exécution, persistance des séances). Programmes, planification, domaine : tous verts. Les 10 fichiers en échec qui n'étaient pas déjà listés ont été relancés sur le commit de départ `9e8af31b5` (worktree temporaire, supprimé ensuite) : ils y échouent aussi (31 tests). Les 7 autres étaient déjà connus. Aucun échec n'est introduit par D-698. `tsc` : 0 erreur ; `eslint` sur les dossiers touchés : propre.

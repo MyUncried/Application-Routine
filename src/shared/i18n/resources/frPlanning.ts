@@ -272,6 +272,17 @@ export const planning = {
     change: "Changer",
     // D-521 (18/11/2026) : carte « Programme et Début le ». [Recette du 17/11/2026 : « Planifié » — remplacé.]
     start: "Début",
+    // D-698 (Hermann, 14/12/2026) : début et fin d'une routine rattachée « À une date » ou « À une échéance » du programme.
+    boundDate: "À une date",
+    boundMilestone: "À une échéance",
+    milestone: "Échéance",
+    milestoneWheel: "Échéance du programme",
+    startDateRow: "Date",
+    time: "Heure",
+    milestoneProgramStart: "Début du programme",
+    milestoneProgramEnd: "Fin du programme",
+    milestonePhaseStart: "Début de {name}",
+    milestonePhaseEnd: "Fin de {name}",
     program: "Programme",
     programNone: "Aucun",
     // Recette du 23/11/2026 (h, g2 — Hermann : « je dois pouvoir attacher / détacher un programme ») : ligne Programme, en

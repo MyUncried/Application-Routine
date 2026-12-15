@@ -5,7 +5,8 @@ import { Platform, Pressable, StyleSheet, Switch, Text, View } from "react-nativ
 
 import { formatLocalDate, type LocalDate } from "@/domain/planning/Routine";
 import { changePeriodMode, restWithFirstDate, setRest, type MutationResult } from "@/domain/programs/phaseMutations";
-import { defaultFirstRest } from "@/domain/programs/programCalendar";
+import { computeProgramCalendar, defaultFirstRest, type ProgramCalendar } from "@/domain/programs/programCalendar";
+import { milestoneChoices, milestoneDate, PROGRAM_END, sameMilestone, type MilestoneChoice, type ProgramMilestone } from "@/domain/programs/programMilestones";
 import { restRhythm, type CalendarSetting, type PeriodMode, type RestMode, type RestRhythm, type RestSetting } from "@/domain/programs/ProgramStructure";
 import { fillTemplate } from "@/features/activities/movementChoicePresentation";
 import { DateCalendar } from "@/features/planning/PlanningControls";
@@ -20,6 +21,7 @@ import { CALENDAR_HEIGHT, CALENDAR_ZONE_HEIGHT, PeriodDrawer, UNIT_WHEEL_WIDTH, 
 import { unitLabel } from "./programPeriod";
 import { RhythmSegmented } from "./RhythmSegmented";
 import { formatDayMonthYear } from "./programPresentation";
+import { milestoneLabel } from "./milestoneLabel";
 
 /**
  * Sélecteur de structure du programme (D-690, Hermann, 12/12/2026 ; Figma PROG 13d `14489:1425`). Carte unique posée par-dessus
@@ -48,11 +50,27 @@ const UNITS = [0, 1];
 /** Zone d'un contrôle segmenté sous une ligne (aussi utilisée par Planifier, D-697). */
 export const SEGMENT_ZONE = 48;
 
-/** Repos sans date du dernier repos : « Fin du programme » (Q-D690-1). */
+/** Repos sans date ni échéance du dernier repos : « Fin du programme » (Q-D690-1, D-698). */
 function withoutLastDate(rest: RestSetting): RestSetting {
-  const { lastDate: _removed, ...kept } = rest;
+  const { lastDate: _removed, lastMilestone: _milestone, ...kept } = rest;
   return kept;
 }
+
+/** D-698 : premier repos « À une date » (échéance retirée). */
+function withoutFirstMilestone(rest: RestSetting): RestSetting {
+  const { firstMilestone: _removed, ...kept } = rest;
+  return kept;
+}
+
+/** D-698 : dernier repos à une échéance ; « Fin du programme » s'enregistre sans date ni échéance (valeur historique). */
+function withLastMilestone(rest: RestSetting, milestone: ProgramMilestone): RestSetting {
+  const kept = withoutLastDate(rest);
+  return milestone.kind === "PROGRAM_END" ? kept : { ...kept, lastMilestone: milestone };
+}
+
+const ta = strings.planning.form;
+/** D-698 : largeur de la roulette des échéances. */
+const MILESTONE_WHEEL_WIDTH = 280;
 
 type Row = "PERIOD" | "MODE" | "REST_LENGTH" | "FIRST" | "CADENCE" | "LAST" | "PLACEMENT";
 type Unit = "DAY" | "WEEK";
@@ -87,10 +105,12 @@ export type ProgramStructureCardProps = {
   readonly endFixed: boolean;
   /** M8 (D-633) : une séance du programme est passée ou commencée — le type de période ne change plus. */
   readonly periodModeLocked: boolean;
+  /** D-698 : nom du programme, pour une phase sans nom (« Fin de <programme> »). */
+  readonly programName?: string;
   readonly onChange: (setting: CalendarSetting) => void;
 };
 
-export function ProgramStructureCard({ open, onDismiss, setting, start, end, endFixed, periodModeLocked, onChange }: ProgramStructureCardProps) {
+export function ProgramStructureCard({ open, onDismiss, setting, start, end, endFixed, periodModeLocked, onChange, programName = "" }: ProgramStructureCardProps) {
   const [selected, setSelected] = useState<Row | null>(null);
   const [reason, setReason] = useState<{ readonly row: Row; readonly text: string } | null>(null);
   const calendarWidth = usePeriodCalendarWidth();
@@ -208,6 +228,60 @@ export function ProgramStructureCard({ open, onDismiss, setting, start, end, end
   );
 
   const first = rest === null ? null : (rest.firstDate ?? (start === null ? null : defaultFirstRest(rest, start)));
+
+  /*
+   * D-698 (Hermann, 14/12/2026 ; Figma « PROG 13f — dernier repos à une échéance » 14821:26963) : Premier repos (Personnalisé) et
+   * Dernier repos « À une date | À une échéance » — segmenté natif en tête du tiroir, puis le calendrier ou la roulette des
+   * échéances (débuts pour le premier, fins pour le dernier). Dernier repos par défaut : « Fin du programme » (échéance).
+   * [Q-D690-1 : bouton texte « Fin du programme » sous le calendrier du dernier repos — remplacé par l'échéance « Fin du
+   * programme » (D-698, 15/12/2026).]
+   */
+  let structureCalendar: ProgramCalendar | null = null;
+  if (start !== null && rest !== null) {
+    try {
+      structureCalendar = computeProgramCalendar([{ effectiveFrom: start, anchorDate: start, setting }]);
+    } catch {
+      structureCalendar = null;
+    }
+  }
+  const today = formatLocalDate(new Date());
+  const firstMilestone = rest?.firstMilestone ?? null;
+  const lastMilestone: ProgramMilestone | null = rest === null ? null : (rest.lastMilestone ?? (rest.lastDate === undefined ? PROGRAM_END : null));
+  const label = (milestone: ProgramMilestone) => milestoneLabel(milestone, setting.phases, programName);
+  const firstChoices: readonly MilestoneChoice[] =
+    structureCalendar === null ? [] : milestoneChoices(structureCalendar, "START", today, firstMilestone === null ? {} : { keep: firstMilestone });
+  const lastChoices: readonly MilestoneChoice[] =
+    structureCalendar === null ? [] : milestoneChoices(structureCalendar, "END", today, lastMilestone === null ? {} : { keep: lastMilestone });
+  const milestoneWheel = (choices: readonly MilestoneChoice[], current: ProgramMilestone | null, onPick: (milestone: ProgramMilestone) => void, testID: string) =>
+    wheel([
+      {
+        values: choices.map((_, index) => index),
+        selected: Math.max(0, choices.findIndex((choice) => sameMilestone(choice.milestone, current))),
+        onChange: (index) => {
+          const choice = choices[index];
+          if (choice !== undefined) onPick(choice.milestone);
+        },
+        format: (index) => (choices[index] === undefined ? "" : label(choices[index]!.milestone)),
+        width: MILESTONE_WHEEL_WIDTH,
+        accessibilityLabel: ta.milestoneWheel,
+        testID,
+      },
+    ]);
+  const boundSegmented = (value: "DATE" | "MILESTONE", onPick: (value: "DATE" | "MILESTONE") => void, testID: string) => (
+    <View style={styles.boundZone}>
+      <Segmented
+        options={[
+          { value: "DATE", label: ta.boundDate, available: true },
+          { value: "MILESTONE", label: ta.boundMilestone, available: structureCalendar !== null },
+        ]}
+        value={value}
+        onChange={(next) => (next === value || (next === "MILESTONE" && structureCalendar === null) ? undefined : onPick(next === "MILESTONE" ? "MILESTONE" : "DATE"))}
+        testID={testID}
+      />
+    </View>
+  );
+  /** Date affichée d'un repos à une échéance : celle de l'échéance dans le calendrier courant. */
+  const lastRestDate = (milestone: ProgramMilestone) => (structureCalendar === null ? (end ?? today) : milestoneDate(milestone, structureCalendar));
   const placementHint = setting.restMode === "INTEGRATED" ? t.integratedHint : t.insertedHint;
 
   return (
@@ -380,9 +454,21 @@ export function ProgramStructureCard({ open, onDismiss, setting, start, end, end
               {rhythm === "CUSTOM" ? (
                 <>
                   {/* 6. Premier repos : calendrier, compris dans le programme ; en personnalisé seulement (RP-3). */}
-                  {row("FIRST", t.firstRest, first === null ? strings.programs.sheet.chooseDate : formatDayMonthYear(first))}
-                  <PeriodDrawer open={selected === "FIRST"} height={CALENDAR_ZONE_HEIGHT} separator={separator} testID="program-structure-first-drawer">
-                    {calendar(first ?? start ?? formatLocalDate(new Date()), start ?? undefined, rest.lastDate ?? end ?? undefined, (date) => withRest("FIRST", { ...rest, firstDate: date }), "program-structure-first-calendar")}
+                  {row("FIRST", t.firstRest, firstMilestone !== null ? label(firstMilestone) : first === null ? strings.programs.sheet.chooseDate : formatDayMonthYear(first))}
+                  <PeriodDrawer
+                    open={selected === "FIRST"}
+                    height={SEGMENT_ZONE + (firstMilestone === null ? CALENDAR_ZONE_HEIGHT : WHEEL_HEIGHT)}
+                    separator={separator}
+                    testID="program-structure-first-drawer"
+                  >
+                    {boundSegmented(
+                      firstMilestone === null ? "DATE" : "MILESTONE",
+                      (value) => withRest("FIRST", value === "DATE" ? withoutFirstMilestone(rest) : { ...rest, firstMilestone: firstChoices[0]?.milestone ?? { kind: "PROGRAM_START" } }),
+                      "program-structure-first-bound",
+                    )}
+                    {firstMilestone === null
+                      ? calendar(first ?? start ?? formatLocalDate(new Date()), start ?? undefined, rest.lastDate ?? end ?? undefined, (date) => withRest("FIRST", { ...rest, firstDate: date }), "program-structure-first-calendar")
+                      : milestoneWheel(firstChoices, firstMilestone, (milestone) => withRest("FIRST", { ...rest, firstMilestone: milestone }), "program-structure-first-milestone-wheel")}
                   </PeriodDrawer>
                   {separator}
                 </>
@@ -390,19 +476,22 @@ export function ProgramStructureCard({ open, onDismiss, setting, start, end, end
               </DrawerReveal>
 
               {/* 7. Dernier repos : calendrier ; « Fin du programme » par défaut. */}
-              {row("LAST", t.lastRest, rest.lastDate === undefined ? t.programEnd : formatDayMonthYear(rest.lastDate))}
-              <PeriodDrawer open={selected === "LAST"} height={CALENDAR_ZONE_HEIGHT + 44} separator={separator} testID="program-structure-last-drawer">
-                {calendar(rest.lastDate ?? end ?? first ?? start ?? formatLocalDate(new Date()), first ?? start ?? undefined, end ?? undefined, (date) => withRest("LAST", { ...rest, lastDate: date }), "program-structure-last-calendar")}
-                {/* Q-D690-1 (Hermann, 12/12/2026 : « Ok ») : bouton texte « Fin du programme » sous le calendrier ; il efface la date choisie. */}
-                <Pressable
-                  onPress={() => (rest.lastDate === undefined ? undefined : withRest("LAST", withoutLastDate(rest)))}
-                  accessibilityRole="button"
-                  accessibilityState={{ selected: rest.lastDate === undefined }}
-                  style={styles.textButton}
-                  testID="program-structure-last-program-end"
-                >
-                  <Text style={[styles.valueText, rest.lastDate === undefined ? styles.unavailable : null]}>{t.programEnd}</Text>
-                </Pressable>
+              {row("LAST", t.lastRest, lastMilestone !== null ? label(lastMilestone) : formatDayMonthYear(rest.lastDate ?? end ?? today))}
+              <PeriodDrawer
+                open={selected === "LAST"}
+                height={SEGMENT_ZONE + (lastMilestone === null ? CALENDAR_ZONE_HEIGHT : WHEEL_HEIGHT)}
+                separator={separator}
+                testID="program-structure-last-drawer"
+              >
+                {boundSegmented(
+                  lastMilestone === null ? "DATE" : "MILESTONE",
+                  // « À une date » : la date courante de l'échéance, à ajuster ; « À une échéance » : « Fin du programme ».
+                  (value) => withRest("LAST", value === "DATE" ? { ...withoutLastDate(rest), lastDate: lastRestDate(lastMilestone ?? PROGRAM_END) } : withoutLastDate(rest)),
+                  "program-structure-last-bound",
+                )}
+                {lastMilestone === null
+                  ? calendar(rest.lastDate ?? end ?? first ?? start ?? formatLocalDate(new Date()), first ?? start ?? undefined, end ?? undefined, (date) => withRest("LAST", { ...withoutLastDate(rest), lastDate: date }), "program-structure-last-calendar")
+                  : milestoneWheel(lastChoices, lastMilestone, (milestone) => withRest("LAST", withLastMilestone(rest, milestone)), "program-structure-last-milestone-wheel")}
               </PeriodDrawer>
               {separator}
 
@@ -491,4 +580,6 @@ const styles = StyleSheet.create({
   textButton: { height: 44, alignItems: "center", justifyContent: "center" },
   segmented: { flex: 1, justifyContent: "center", alignItems: "center", paddingHorizontal: spacing[16] },
   segmentedRow: { flexDirection: "row", justifyContent: "space-around", alignItems: "center" },
+  // D-698 : segmenté « À une date | À une échéance » en tête du tiroir du premier ou du dernier repos.
+  boundZone: { height: SEGMENT_ZONE },
 });

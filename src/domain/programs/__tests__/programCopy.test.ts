@@ -111,6 +111,22 @@ describe("D-696 — routines recréées", () => {
     expect(original).toEqual(routine());
   });
 
+  it("D-698 : échéances copiées et recalculées sur le calendrier de la copie", () => {
+    const copy = copyProgram({
+      program,
+      versions,
+      routines: [routine({ startMilestone: { kind: "PHASE_START", phaseId: "phase-2" }, endMilestone: { kind: "PROGRAM_END" } })],
+      draft: { name: "Genou (2)", startDate: "2027-01-11", phaseTheme: "NATURE" },
+      newId,
+      at: "2026-12-13T09:00:00.000Z",
+    });
+    const recreated = copy.routines[0]!;
+    expect(recreated).toMatchObject({ startMilestone: { kind: "PHASE_START", phaseId: "phase-2" }, endMilestone: { kind: "PROGRAM_END" } });
+    // Phase 2 : après 4 périodes de 7 jours depuis le 11 janvier.
+    expect(recreated.startDate).toBe("2027-02-08");
+    expect(recreated.repetition?.end).toEqual({ kind: "UNTIL", date: copy.program.endDate });
+  });
+
   it("« pendant N » : nombre inchangé ; créneau unique décalé ; routines d'un autre programme ignorées", () => {
     const copy = copyProgram({
       program,

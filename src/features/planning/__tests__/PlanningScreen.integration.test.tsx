@@ -185,6 +185,13 @@ function chooseRepetition(value: "NONE" | "ON") {
   const picker = screen.getByTestId("planning-repetition-segmented").findAll((node) => typeof node.type === "string" && typeof node.props.onSelectionChange === "function")[0]!;
   fireEvent(picker, "selectionChange", { nativeEvent: { selection: value } });
 }
+/** D-698 : segmenté natif « À une date | À une échéance » des lignes Début et Fin (routine rattachée). */
+function boundPicker(testID: string) {
+  return screen.getByTestId(testID).findAll((node) => typeof node.type === "string" && typeof node.props.onSelectionChange === "function")[0]!;
+}
+function chooseBound(testID: string, value: "DATE" | "MILESTONE") {
+  fireEvent(boundPicker(testID), "selectionChange", { nativeEvent: { selection: value } });
+}
 /** Répétition « Programmée », ligne repliée ensuite. */
 function enableRepetition() {
   chooseRepetition("ON");
@@ -1080,6 +1087,9 @@ describe("Planifier depuis un programme (PROG-CAT-01)", () => {
     // PLANIF-PENDANT-JUSQUAU : 31 août (samedi) dans la 4e semaine civile depuis celle du début ; la roulette ne dépasse pas la fin
     // du programme. [Bascule « pendant » ramenée à 3 semaines — remplacé.]
     expect(rowText("planning-for-row", "4 semaines")).toBeTruthy();
+    // D-698 : fin par défaut « À une échéance, Fin du programme » — Pendant calculé, non modifiable ; « À une date » le rend modifiable.
+    expect(screen.getByTestId("planning-for-row").props.accessibilityState).toEqual({ disabled: true });
+    chooseBound("planning-end-bound", "DATE");
     fireEvent.press(screen.getByTestId("planning-for-row"));
     expect(wheelLabels("planning-end-count-wheel")).toEqual(["1", "2", "3", "4"]);
     turnWheel("planning-end-count-wheel", 2);
@@ -1089,6 +1099,69 @@ describe("Planifier depuis un programme (PROG-CAT-01)", () => {
     await save();
     const [routine] = await planning.listRoutines();
     expect(routine).toMatchObject({ programId: "prog-1", startDate: "2030-08-10" });
+    expect(routine?.endMilestone ?? null).toBeNull();
+  });
+
+  /**
+   * D-698 (Hermann, 14/12/2026 ; Figma 14821:26824, 14820:26788) : Début et Fin « À une date | À une échéance » ; échéance choisie
+   * dans une roulette (noms seuls) ; Heure séparée ; Pendant et Jusqu'au calculés, grisés ; défaut de la fin : « Fin du programme ».
+   */
+  it("échéances : défaut « Fin du programme », début à une échéance avec Heure, enregistrées comme références", async () => {
+    const programs = new ProgramService({ repository: new SqliteProgramRepository(database), planning, newId: () => "prog-1", now: () => new Date(2030, 0, 1) });
+    const saved = await programs.createProgram({ name: "Genou", objective: "", startDate: "2030-08-10", endDate: "2030-08-31", painTracking: false });
+    if (saved.status !== "SAVED") throw new Error(saved.status);
+    const created = await sessions.createStructured(input("Gainage"));
+    const referentials = { listCategories: jest.fn(async () => []) } as unknown as ReferentialService;
+    render(
+      <TestSafeAreaProvider>
+        <SessionServiceContext.Provider value={new SessionService(sessions)}>
+          <ReferentialServiceContext.Provider value={referentials}>
+            <PlanningServiceContext.Provider value={planning}>
+              <ProgramServiceContext.Provider value={programs}>
+                <PlanningScreen params={{ sessionId: created.id, date: START, programId: "prog-1" }} />
+              </ProgramServiceContext.Provider>
+            </PlanningServiceContext.Provider>
+          </ReferentialServiceContext.Provider>
+        </SessionServiceContext.Provider>
+      </TestSafeAreaProvider>,
+    );
+    await flush();
+    // Début : « À une date » par défaut (date + heure dans la ligne « Date »).
+    expect(boundPicker("planning-start-bound").props.selection).toBe("DATE");
+    expect(screen.getByTestId("planning-start-date")).toBeTruthy();
+    expect(screen.queryByTestId("planning-start-milestone-row")).toBeNull();
+    // Sans répétition : aucune ligne Fin.
+    expect(screen.queryByTestId("planning-end-bound-row")).toBeNull();
+    enableRepetition();
+    expect(boundPicker("planning-end-bound").props.selection).toBe("MILESTONE");
+    expect(rowText("planning-end-milestone-row", "Fin du programme")).toBeTruthy();
+    expect(rowText("planning-until-row", "31 août 2030")).toBeTruthy();
+    fireEvent.press(screen.getByTestId("planning-end-milestone-row"));
+    // Phase unique : seulement « Fin du programme ».
+    expect(wheelLabels("planning-end-milestone-wheel")).toEqual(["Fin du programme"]);
+    // Les lignes calculées ne s'ouvrent pas.
+    fireEvent.press(screen.getByTestId("planning-until-row"));
+    expect(screen.queryByTestId("planning-end-calendar")).toBeNull();
+
+    chooseBound("planning-start-bound", "MILESTONE");
+    expect(rowText("planning-start-milestone-row", "Début du programme")).toBeTruthy();
+    expect(wheelLabels("planning-start-milestone-wheel")).toEqual(["Début du programme"]);
+    expect(rowText("planning-start-time", "08:00")).toBeTruthy();
+    expect(screen.queryByTestId("planning-start-date")).toBeNull();
+    fireEvent.press(screen.getByTestId("planning-weekday-6"));
+    await save();
+    const [routine] = await planning.listRoutines();
+    expect(routine).toMatchObject({ programId: "prog-1", startDate: "2030-08-10", startMilestone: { kind: "PROGRAM_START" }, endMilestone: { kind: "PROGRAM_END" } });
+    expect(routine?.repetition?.end).toEqual({ kind: "UNTIL", date: "2030-08-31" });
+  });
+
+  it("hors programme : aucun segmenté ni échéance (D-698)", async () => {
+    const created = await sessions.createStructured(input("Gainage"));
+    await renderPlanning({ sessionId: created.id, date: START });
+    enableRepetition();
+    expect(screen.queryByTestId("planning-start-bound-row")).toBeNull();
+    expect(screen.queryByTestId("planning-end-bound-row")).toBeNull();
+    expect(screen.getByTestId("planning-for-row").props.accessibilityRole).toBe("button");
   });
 });
 

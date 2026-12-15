@@ -23,6 +23,11 @@ import {
   type Weekday,
 } from "@/domain/planning/Routine";
 import { fillTemplate } from "@/features/activities/movementChoicePresentation";
+import type { MilestoneCalendar } from "@/domain/planning/routineMilestones";
+import { computeProgramCalendar } from "@/domain/programs/programCalendar";
+import { milestoneChoices, milestoneDate, PROGRAM_END, sameMilestone, type MilestoneChoice, type ProgramMilestone } from "@/domain/programs/programMilestones";
+import { milestoneLabel as milestoneText } from "@/features/programs/milestoneLabel";
+import type { PhaseSetting } from "@/domain/programs/ProgramStructure";
 import { DateCalendar } from "@/features/planning/PlanningControls";
 import { usePlanningService } from "@/features/planning/PlanningServiceContext";
 import {
@@ -198,7 +203,10 @@ type Mode = { readonly kind: "create" } | { readonly kind: "edit"; readonly rout
  * (roulette). [Popovers près du champ (`EVERY`, `END_COUNT`, `REMINDER`, `TIME`, `START`, `END`) — remplacés.]
  */
 // PLANIF-PENDANT-JUSQUAU (14/12/2026) : lignes « Pendant » (`FOR`) et « Jusqu'au » (`UNTIL`). [Ligne « Fin » (`END`) — remplacée.]
-type OpenRow = "PROGRAM" | "START_DATE" | "START_TIME" | "REPETITION" | "FOR" | "UNTIL" | "REMINDER";
+/** D-698 : largeur de la roulette des échéances (« Début de Retour à la course »). */
+const MILESTONE_WHEEL_WIDTH = 280;
+
+type OpenRow = "PROGRAM" | "START_DATE" | "START_TIME" | "START_MILESTONE" | "REPETITION" | "END_MILESTONE" | "FOR" | "UNTIL" | "REMINDER";
 
 /** Recette du 14/12/2026 (KO « Format ») : lignes visibles au plus dans le tiroir de la ligne Programme (au-delà : défilement). */
 const PROGRAM_DRAWER_ROWS = 6;
@@ -531,9 +539,53 @@ export function PlanningScreen({ params }: { readonly params: Params }) {
   const boundCreation = creationProgramId !== null && mode?.kind === "create";
   const creationWindow: ProgramWindow | null =
     params.programId !== undefined ? programWindow : selectedProgram === null ? null : { start: selectedProgram.startDate, end: selectedProgram.endDate };
+  // D-698 (Hermann, 14/12/2026 ; modèle validé le 15/12/2026) : calendrier du programme (dates des phases) pour les échéances du
+  // début et de la fin ; sans calendrier lisible, les seules dates du programme (début et fin du programme).
+  const structureProgramId = chosenProgramId === undefined ? programId : chosenProgramId;
+  const [programStructure, setProgramStructure] = useState<{
+    readonly programId: string;
+    readonly calendar: MilestoneCalendar | null;
+    readonly phases: readonly PhaseSetting[];
+  } | null>(null);
+  useEffect(() => {
+    if (programs === null || structureProgramId === null) return undefined;
+    let cancelled = false;
+    programs.calendarVersions(structureProgramId).then(
+      (versions) => {
+        if (cancelled) return;
+        if (versions.length === 0) {
+          setProgramStructure({ programId: structureProgramId, calendar: null, phases: [] });
+          return;
+        }
+        const last = [...versions].sort((a, b) => (a.effectiveFrom < b.effectiveFrom ? -1 : a.effectiveFrom > b.effectiveFrom ? 1 : 0)).at(-1)!;
+        setProgramStructure({ programId: structureProgramId, calendar: computeProgramCalendar(versions), phases: last.setting.phases });
+      },
+      () => {
+        if (!cancelled) setProgramStructure({ programId: structureProgramId, calendar: null, phases: [] });
+      },
+    );
+    return () => {
+      cancelled = true;
+    };
+  }, [programs, structureProgramId]);
+  // Le formulaire attend le calendrier du programme de la routine (aucun libellé d'échéance ne change pendant l'ouverture).
+  const structureResolved = programs === null || programId === null || programStructure?.programId === programId;
+  const milestoneContext: { readonly calendar: MilestoneCalendar; readonly phases: readonly PhaseSetting[] } | null =
+    selectedProgram === null
+      ? null
+      : programStructure?.programId === selectedProgram.id && programStructure.calendar !== null
+        ? { calendar: programStructure.calendar, phases: programStructure.phases }
+        : { calendar: { start: selectedProgram.startDate, end: selectedProgram.endDate, phases: [] }, phases: [] };
+  // D-698 : une nouvelle routine rattachée finit par défaut « À une échéance, Fin du programme » (une seule fois par programme
+  // choisi ; une routine dupliquée garde les siennes).
+  const [milestoneDefaultFor, setMilestoneDefaultFor] = useState<string | null>(null);
   // Ajustement pendant le rendu (état dérivé du programme lu) : `withinWindow` rend le même objet une fois dans la fenêtre.
   if (boundCreation && creationWindow !== null && form !== null) {
-    const next = withinWindow(form, creationWindow, todayLocal());
+    let next = withinWindow(form, creationWindow, todayLocal());
+    if (params.duplicateOf === undefined && creationProgramId !== milestoneDefaultFor) {
+      setMilestoneDefaultFor(creationProgramId);
+      next = { ...withEndDate(next, creationWindow.end), startMilestone: null, endMilestone: PROGRAM_END };
+    }
     if (next !== form) setForm(next);
   }
 
@@ -556,7 +608,7 @@ export function PlanningScreen({ params }: { readonly params: Params }) {
   // Recette du 14/12/2026 (Hermann, KO « Format » : « Ouvrir une routine existante : le nom du programme s'ajoute pendant
   // l'ouverture, la synthèse de la zone de contexte change pendant l'ouverture ») : le formulaire n'est rendu qu'une fois la routine,
   // son programme et les séances (noms, durées) lus — rien ne change pendant l'ouverture.
-  const formReady = catalogue.status !== "loading" && programResolved;
+  const formReady = catalogue.status !== "loading" && programResolved && structureResolved;
 
   const update = (patch: Partial<FormDraft>) => setForm((current) => (current === null ? current : { ...current, ...patch }));
   const close = () => router.back();
@@ -836,6 +888,8 @@ export function PlanningScreen({ params }: { readonly params: Params }) {
   const chooseProgram = (id: string | null) => {
     setChosenProgramId(id);
     setOpenRow(null);
+    // D-698 : les échéances d'un autre programme ne s'appliquent pas ; les dates restent (création : défaut du nouveau programme).
+    if (id !== (selectedProgram?.id ?? null)) update({ startMilestone: null, endMilestone: null });
   };
 
   /**
@@ -920,6 +974,88 @@ export function PlanningScreen({ params }: { readonly params: Params }) {
   const today = todayLocal();
   const drawerPrograms = programList.filter((item) => programStatus(item, today) === "ACTIVE" || item.id === selectedProgram?.id);
 
+  /*
+   * D-698 (Hermann, 14/12/2026 ; Figma « Début à une échéance » 14821:26824, « Fin à une échéance » 14820:26788) : routine
+   * rattachée — Début et Fin « À une date | À une échéance » (segmenté natif de la carte de structure). Échéance : ligne
+   * « Échéance » (roulette des échéances, noms seuls), puis « Heure » pour le début ; Pendant et Jusqu'au calculés, grisés, non
+   * modifiables pour la fin. Hors programme et occurrence seule : rien ne change.
+   */
+  const milestonesShown = editing === null && shownProgram !== null && milestoneContext !== null;
+  const startFollows = milestonesShown && form.startMilestone !== null;
+  const endFollows = milestonesShown && form.repetitionOn && form.endMilestone !== null;
+  const milestoneLabel = (milestone: ProgramMilestone) => milestoneText(milestone, milestoneContext?.phases ?? [], shownProgram?.name ?? "");
+  const startChoices: readonly MilestoneChoice[] =
+    milestoneContext === null ? [] : milestoneChoices(milestoneContext.calendar, "START", today, form.startMilestone === null ? {} : { keep: form.startMilestone });
+  const endChoices: readonly MilestoneChoice[] =
+    milestoneContext === null
+      ? []
+      : milestoneChoices(milestoneContext.calendar, "END", today, { notBefore: form.startDate, ...(form.endMilestone === null ? {} : { keep: form.endMilestone }) });
+  /** Date de fin d'une échéance : jamais avant le début, jamais après la fin du programme (D-698). */
+  const endDateOf = (milestone: ProgramMilestone, startDate: LocalDate, calendar: MilestoneCalendar) => {
+    const date = milestoneDate(milestone, calendar);
+    return date < startDate ? startDate : date > calendar.end ? calendar.end : date;
+  };
+  /** Début à une échéance (`null` : « À une date », date gardée) ; jamais avant aujourd'hui ; une fin à une échéance suit. */
+  const chooseStartMilestone = (milestone: ProgramMilestone | null) =>
+    setForm((current) => {
+      if (current === null || milestoneContext === null) return current;
+      if (milestone === null) return { ...current, startMilestone: null };
+      const date = milestoneDate(milestone, milestoneContext.calendar);
+      const moved = withStartDate(current, date < today ? today : date);
+      const next = current.endMilestone === null ? moved : withEndDate(moved, endDateOf(current.endMilestone, moved.startDate, milestoneContext.calendar));
+      return { ...next, startMilestone: milestone };
+    });
+  /** Fin à une échéance (`null` : « À une date », Pendant et Jusqu'au gardés) ; la borne enregistrée devient « jusqu'au ». */
+  const chooseEndMilestone = (milestone: ProgramMilestone | null) =>
+    setForm((current) => {
+      if (current === null || milestoneContext === null) return current;
+      if (milestone === null) return { ...current, endMilestone: null };
+      return { ...withEndDate(current, endDateOf(milestone, current.startDate, milestoneContext.calendar)), endMilestone: milestone };
+    });
+  const milestoneColumn = (choices: readonly MilestoneChoice[], current: ProgramMilestone | null, onPick: (milestone: ProgramMilestone) => void, testID: string): WheelColumn => ({
+    values: choices.map((_, index) => index),
+    selected: Math.max(0, choices.findIndex((choice) => sameMilestone(choice.milestone, current))),
+    onChange: (index) => {
+      const choice = choices[index];
+      if (choice !== undefined) onPick(choice.milestone);
+    },
+    format: (index) => (choices[index] === undefined ? "" : milestoneLabel(choices[index]!.milestone)),
+    width: MILESTONE_WHEEL_WIDTH,
+    accessibilityLabel: t.milestoneWheel,
+    testID,
+  });
+  const boundSegmented = (value: "DATE" | "MILESTONE", onChange: (value: "DATE" | "MILESTONE") => void, testID: string) => (
+    <View style={styles.rowSegmented}>
+      <Segmented
+        options={[
+          { value: "DATE", label: t.boundDate, available: true },
+          { value: "MILESTONE", label: t.boundMilestone, available: true },
+        ]}
+        value={value}
+        onChange={(next) => onChange(next === "MILESTONE" ? "MILESTONE" : "DATE")}
+        testID={testID}
+      />
+    </View>
+  );
+  const changeStartBound = (value: "DATE" | "MILESTONE") => {
+    if (value === "DATE") {
+      chooseStartMilestone(null);
+      if (openRow === "START_MILESTONE") setOpenRow(null);
+      return;
+    }
+    chooseStartMilestone(form.startMilestone ?? startChoices[0]?.milestone ?? null);
+    setOpenRow("START_MILESTONE");
+  };
+  const changeEndBound = (value: "DATE" | "MILESTONE") => {
+    if (value === "DATE") {
+      chooseEndMilestone(null);
+      if (openRow === "END_MILESTONE") setOpenRow(null);
+      return;
+    }
+    chooseEndMilestone(form.endMilestone ?? PROGRAM_END);
+    setOpenRow("END_MILESTONE");
+  };
+
   /** D-697 : changement d'unité (roulette) ; le nombre est ramené dans les bornes de la nouvelle unité (1..12 semaines, 1..31 jours). */
   const changeUnit = (unit: FormDraft["unit"]) =>
     setForm((current) => {
@@ -968,6 +1104,17 @@ export function PlanningScreen({ params }: { readonly params: Params }) {
     </Pressable>
   );
   const separator = <View style={styles.separator} />;
+  /** D-698 : Pendant et Jusqu'au d'une fin à une échéance — calculés, grisés, non modifiables. */
+  const computedRow = (label: string, text: string, testID: string) => (
+    <View style={styles.row} accessible accessibilityLabel={`${label}, ${text}`} accessibilityState={{ disabled: true }} testID={testID}>
+      <Text style={styles.rowLabel}>{label}</Text>
+      <View style={styles.rowValue}>
+        <Text style={[styles.rowValueText, styles.rowValueComputed]} numberOfLines={1}>
+          {text}
+        </Text>
+      </View>
+    </View>
+  );
   const calendar = (value: LocalDate, minimum: LocalDate, maximum: LocalDate | undefined, onPick: (date: LocalDate) => void, testID: string) => (
     <View style={styles.calendar}>
       <DateCalendar
@@ -1215,8 +1362,29 @@ export function PlanningScreen({ params }: { readonly params: Params }) {
               {separator}
               {/* D-697 : « Début : la date et l'heure, deux valeurs touchables séparément. La date ouvre le calendrier intégré, l'heure
                   la roulette. » */}
+              {milestonesShown ? (
+                <>
+                  <View style={styles.row} testID="planning-start-bound-row">
+                    <Text style={styles.rowLabel}>{t.start}</Text>
+                    {boundSegmented(form.startMilestone === null ? "DATE" : "MILESTONE", changeStartBound, "planning-start-bound")}
+                  </View>
+                  {separator}
+                </>
+              ) : null}
+              {startFollows ? (
+                <>
+                  {row("START_MILESTONE", t.milestone, milestoneLabel(form.startMilestone!), "planning-start-milestone-row")}
+                  <PeriodDrawer open={openRow === "START_MILESTONE"} height={WHEEL_HEIGHT} separator={separator} testID="planning-start-milestone-drawer">
+                    <View style={styles.wheel}>
+                      <PlanningWheel height={WHEEL_HEIGHT} columns={[milestoneColumn(startChoices, form.startMilestone, chooseStartMilestone, "planning-start-milestone-wheel")]} android={null} />
+                    </View>
+                  </PeriodDrawer>
+                  {separator}
+                  {row("START_TIME", t.time, form.time, "planning-start-time")}
+                </>
+              ) : (
               <View style={styles.row}>
-                <Text style={styles.rowLabel}>{t.start}</Text>
+                <Text style={styles.rowLabel}>{milestonesShown ? t.startDateRow : t.start}</Text>
                 <View style={styles.rowValues}>
                   <Pressable
                     onPress={() => toggleRow("START_DATE")}
@@ -1238,6 +1406,7 @@ export function PlanningScreen({ params }: { readonly params: Params }) {
                   </Pressable>
                 </View>
               </View>
+              )}
               <PeriodDrawer open={openRow === "START_DATE"} height={CALENDAR_ZONE_HEIGHT} separator={separator} testID="planning-start-date-drawer">
                 {calendar(form.startDate, startMinimum, boundWindow?.end, changeStartDate, "planning-start-calendar")}
               </PeriodDrawer>
@@ -1343,7 +1512,27 @@ export function PlanningScreen({ params }: { readonly params: Params }) {
                         fois ; modifier l'une met l'autre à jour aussitôt, même dépliée. Textes en fondu enchaîné (constat k).
                         [D-697 : ligne unique « Fin » (« Jusqu'au 12 oct. 2026 » ou « Pendant 4 semaines ») dépliant un segmenté natif
                         « Pendant | Jusqu'au », le calendrier ou la roulette en fondu enchaîné — remplacé.] */}
-                    {row("FOR", t.duringOption, duringValueLabel(form), "planning-for-row", true)}
+                    {milestonesShown ? (
+                      <>
+                        <View style={styles.row} testID="planning-end-bound-row">
+                          <Text style={styles.rowLabel}>{t.end}</Text>
+                          {boundSegmented(form.endMilestone === null ? "DATE" : "MILESTONE", changeEndBound, "planning-end-bound")}
+                        </View>
+                        {separator}
+                        {endFollows ? (
+                          <>
+                            {row("END_MILESTONE", t.milestone, milestoneLabel(form.endMilestone!), "planning-end-milestone-row")}
+                            <PeriodDrawer open={openRow === "END_MILESTONE"} height={WHEEL_HEIGHT} separator={separator} testID="planning-end-milestone-drawer">
+                              <View style={styles.wheel}>
+                                <PlanningWheel height={WHEEL_HEIGHT} columns={[milestoneColumn(endChoices, form.endMilestone, chooseEndMilestone, "planning-end-milestone-wheel")]} android={null} />
+                              </View>
+                            </PeriodDrawer>
+                            {separator}
+                          </>
+                        ) : null}
+                      </>
+                    ) : null}
+                    {endFollows ? computedRow(t.duringOption, duringValueLabel(form), "planning-for-row") : row("FOR", t.duringOption, duringValueLabel(form), "planning-for-row", true)}
                     <PeriodDrawer open={openRow === "FOR"} height={WHEEL_HEIGHT} separator={separator} testID="planning-for-drawer">
                       <View style={styles.wheel}>
                         <PlanningWheel
@@ -1366,7 +1555,7 @@ export function PlanningScreen({ params }: { readonly params: Params }) {
                       </View>
                     </PeriodDrawer>
                     {separator}
-                    {row("UNTIL", t.untilOption, formatShortDate(form.endDate), "planning-until-row", true)}
+                    {endFollows ? computedRow(t.untilOption, formatShortDate(form.endDate), "planning-until-row") : row("UNTIL", t.untilOption, formatShortDate(form.endDate), "planning-until-row", true)}
                     <PeriodDrawer open={openRow === "UNTIL"} height={CALENDAR_ZONE_HEIGHT} separator={separator} testID="planning-until-drawer">
                       {calendar(form.endDate, form.startDate, boundWindow?.end, (value) => setForm((current) => (current === null ? current : withEndDate(current, value))), "planning-end-calendar")}
                     </PeriodDrawer>
@@ -1735,6 +1924,10 @@ const styles = StyleSheet.create({
   // D-697 : « la valeur sur fond bleu clair » quand sa ligne est dépliée.
   rowValueSelected: { backgroundColor: colors.contextBand },
   rowValueText: { fontFamily: "Inter_600SemiBold", fontWeight: "600", fontSize: 15, color: colors.primary, textAlign: "right" },
+  // D-698 (Figma 14820:26788) : valeurs calculées d'une fin à une échéance, grisées.
+  rowValueComputed: { color: colors.textSecondary },
+  // D-698 : segmenté « À une date | À une échéance » à droite de la ligne Début ou Fin.
+  rowSegmented: { flex: 1, alignItems: "flex-end" },
   // KO « Format » (14/12/2026) : lignes du tiroir Programme — nom à gauche, coche à droite pour le programme affiché.
   programOption: { height: 44, flexDirection: "row", alignItems: "center", justifyContent: "space-between", paddingHorizontal: spacing[16], gap: spacing[8] },
   programOptionSeparator: { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.border, marginHorizontal: spacing[12], paddingHorizontal: spacing[4] },
