@@ -187,3 +187,29 @@ Commit `8a2f27c97` : 67 fichiers, 1 240 insertions et 471 suppressions.
   5. Sélectionne une phase dont le bord droit est hors de l'écran, puis fais défiler. Attendu : le « + » reste collé au bord droit visible, puis rejoint la jonction quand elle entre dans l'écran.
   6. L'appui long sur une phase ouvre toujours le même menu natif (avant, après, « Supprimer la phase » en rouge, « Terminer la phase » pour la phase en cours).
 - **Commit et état Git** : voir le message final (commit de code et de documentation ci-dessous, branche poussée).
+
+## Complément — 15/12/2026 (nuit) : repères de début et de fin (vue Plan, frise au jour)
+
+- **Demande** : espace au-dessus des mois ; barres du début et de la fin en trait foncé, jusqu'en haut de cet espace, servant de mâts ; drapeau bleu (départ) et drapeau à damier (arrivée), étroits, ondulants, orientés à droite ; ils défilent avec la frise. Rien d'autre ne change.
+- **Sources** :
+  - registre `da3fe6245` (branche de documentation, non fusionnée, non modifiée), point « Repères de début et de fin (vue Plan, frise) » ;
+  - Figma PROG 19c (14876:27200 ; repères 14885:1428 et 14885:1430), en lecture seule.
+- **Départ** : `d34364150` sur `programmes/lot-5-paliers-20261214`.
+- **Inventaire, classe B et interprétations** : `_bmad-output/programmes-dynamique-phases-d703-d704/spec-d703.md`, section « Complément du 15/12/2026 (nuit) ».
+- **Modifications** :
+  - `ProgramPlan.tsx` : espace de 11 au-dessus de la frise défilante ; nouvelle couche `DayStripEnds` (mâts `#14141F` de 1 et drapeaux de Figma), déplacée avec le défilement ; limite grise de la vue descendue de 11, sans autre changement ;
+  - `dayStripLayout.ts` : `programEndIndex`.
+- **PRESERVE démontré** :
+  - `DayGrid`, `DayPhaseFrames` (cadres, « + »), `DayBar`, `DayStripContent` et la logique de défilement sont absents du diff ;
+  - les tests existants de la frise (cadres, limites, mois, « + », défilement) passent sans modification.
+- **Tests** :
+  - `tsc --noEmit` propre ; `eslint` propre sur les fichiers touchés ;
+  - `jest -w 2 src/features/programs src/domain/programs` : 40 suites et 425 tests réussis (2 nouveaux).
+  - Les autres suites ne sont pas concernées et n'ont pas été relancées.
+- **À vérifier sur iPhone** (Programme, vue Plan, frise au jour) :
+  1. Ouvre un programme au début de sa frise. Attendu : un petit espace au-dessus de la ligne des mois ; la barre verticale du début est foncée et monte jusqu'en haut de cet espace, avec un petit drapeau bleu ondulant à sa droite, en haut.
+  2. Fais défiler jusqu'à la fin du programme. Attendu : la dernière barre est foncée, monte de la même façon, avec un petit drapeau à damier ondulant à sa droite, qui dépasse légèrement dans la marge.
+  3. Fais défiler doucement dans les deux sens. Attendu : les drapeaux et leurs mâts suivent la frise sans décalage ; le drapeau d'arrivée n'apparaît qu'avec la dernière barre ; la limite grise du bord gauche reste en place quand le début est sorti.
+  4. Programme de moins de 6 semaines (frise entière à l'écran). Attendu : les deux drapeaux sont visibles en même temps, aux deux bouts.
+  5. Rien d'autre ne bouge : mois, numéros des jours, cadres des phases, barres des routines, sélection et « + » de phase sont comme avant, simplement 11 plus bas.
+- **Commit et état Git** : voir le message final (commit de code et de documentation, branche poussée).

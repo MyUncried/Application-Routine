@@ -144,3 +144,33 @@ Source : demande de Hermann du 15/12/2026 (« Lot 1 (D-703) — ajustement du bo
   - test de sélection d'une routine complété : plus de « + » ;
   - test de fin fixe adapté : une période et confirmation de report, puis raccourcir et allonger sans question, puis « Avancer ».
 - `calendar.prog21.test.tsx` : les props sont renommées.
+
+## Complément du 15/12/2026 (nuit) — repères de début et de fin (vue Plan, frise au jour)
+
+Source : demande de Hermann du 15/12/2026 (« Vue Plan (frise au jour) — repères de début et de fin du programme ») ; registre, branche `docs/programmes-paliers-reconciliation-20261210`, commit `da3fe6245`, D-703 point « Repères de début et de fin (vue Plan, frise) » ; Figma PROG 19c (14876:27200) : « Repère — Début du programme » 14885:1428, « Repère — Fin du programme » 14885:1430, limites 14876:27210 et 14876:27252.
+
+### Inventaire avant code
+
+- **PRESERVE** : grille (`DayGrid` : repos, jour courant, limites de jour, de période, de mois et de phase, limite grise du début), noms des mois et numéros des jours, cadres des phases, barres des routines, sélection, « + » de phase, limite grise au bord gauche de la vue (`dayLeftLimit`, même aspect, descendue avec la frise), défilement (arrêt par semaine, haptique, flèches).
+- **CHANGE** :
+  - `DayStrip` : 11 de plus en haut ; la frise défilante est posée sous cet espace ;
+  - nouvelle couche `DayStripEnds` au premier plan : mâts et drapeaux, déplacés avec le défilement (`scrollX`, fil natif) ;
+  - `dayStripLayout.ts` : `programEndIndex`, symétrique de `firstProgramIndex`.
+- **FORBIDDEN** : modifier la grille, les mois, les jours, les cadres, les barres, la sélection ou le « + » ; mât séparé ; drapeaux fixes.
+
+### Ce qui est livré (classe B, évolution validée ; source normative déjà à jour sur la branche de documentation, rien à préparer)
+
+- **Espace** : 11 au-dessus de la ligne des mois (Figma : les limites du début et de la fin partent 11 au-dessus de la grille).
+- **Mâts** : trait foncé `#14141F` de 1, du haut de l'espace jusqu'au bas de la frise, au début du programme et à la limite du dernier jour. Ils recouvrent exactement les limites grises existantes, qui restent dessous sans changement.
+- **Drapeaux** : tracés de Figma repris tels quels (11 × 12), contre le bord droit du mât, en haut de l'espace : bleu KODJO `#0508E5` au début ; damier blanc et `#14141F`, liseré de 0,6, à la fin. Les tracés sont dessinés avec `react-native-svg`, comme les autres pictogrammes de l'écran.
+- **Défilement** : les deux repères suivent la frise.
+
+### Interprétations (À CLARIFIER, sans blocage)
+
+1. Le drapeau d'arrivée déborde de 12 dans la marge droite quand la fin du programme est au bord de la vue, comme sur Figma. La couche des repères est donc plus large que la frise de ce débord ; elle reste coupée au bord gauche de la vue.
+2. Le mât et le drapeau de fin ne s'affichent que lorsque la dernière barre est dans la vue : sans cela, le drapeau apparaîtrait seul dans la marge.
+3. Le mât du début passe devant la limite grise du bord de la vue quand le début du programme est à gauche ; au défilement, il part avec la frise et la limite grise reste.
+
+### Tests
+
+- `dayStrip.frise-jour.test.tsx` : espace de 11 (frise et limite grise), mâts de 1 en `#14141F` sur toute la hauteur, drapeau bleu au début, damier à la fin, position du mât de fin ; drapeau d'arrivée masqué quand la fin est hors de la vue (programme de 12 semaines).

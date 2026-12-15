@@ -16,7 +16,7 @@ import { appLocaleTag } from "@/shared/i18n/locale";
 import { MOTION_MOVE_MS } from "@/shared/ui/motion";
 import { colors, layout, spacing, type } from "@/shared/ui/tokens";
 
-import { dayStripLength, dayStripVisibleColumns, estimateTextWidth, firstProgramIndex, MONTH_LABEL_OFFSET, monthLabels, phaseFrames, restRuns, rightEdgeTrack, stickyTrack, stripBoundaries, visibleCenterTrack, WeekScrollTracker } from "./dayStripLayout";
+import { dayStripLength, dayStripVisibleColumns, estimateTextWidth, firstProgramIndex, MONTH_LABEL_OFFSET, monthLabels, phaseFrames, programEndIndex, restRuns, rightEdgeTrack, stickyTrack, stripBoundaries, visibleCenterTrack, WeekScrollTracker } from "./dayStripLayout";
 import { PhaseName, SMALL_CAPS_SCALE } from "./PhaseName";
 import type { PhaseItem } from "./ProgramPhases";
 import { STICKY_GAP, stickyShieldOpacity, stickyTranslate, type StickyScroll } from "./stickyScroll";
@@ -469,6 +469,63 @@ export type DayStripPhases = {
 /** D-703 : option du menu contextuel d'une phase. */
 export type PhaseMenuOption = { readonly key: string; readonly label: string; readonly destructive: boolean; readonly run: () => void };
 
+/**
+ * D-703, repères de début et de fin (Hermann, 15/12/2026 : « la première barre verticale devrait avoir un symbole pour indiquer le
+ * début, la dernière pour indiquer la fin (drapeau arrivée ?) » ; registre `da3fe6245` ; Figma PROG 19c, nœuds 14885:1428, 14885:1430,
+ * 14876:27210, 14876:27252) : espace de 11 au-dessus de la ligne des mois ; barres du début et de la fin en trait foncé de 1, jusqu'en
+ * haut de cet espace (mâts) ; drapeau bleu (départ) et drapeau à damier (arrivée) de 11 × 12, contre le bord droit du mât.
+ */
+const FLAG_SPACE = 11;
+const FLAG_POLE = "#14141F";
+const FLAG_WIDTH = 11;
+/** Débord des drapeaux à droite de la frise (drapeau d'arrivée sur la dernière barre, dans la marge, comme Figma). */
+const FLAG_OVERHANG = 13;
+/** Tracés de Figma (« Repère — Début du programme », « Repère — Fin du programme »), repris tels quels. */
+const START_FLAG_PATH = "M0 1.07158C3 -2.42842 6.5 4.07158 11 0.571584V8.57158C6.5 12.0716 3 5.07158 0 9.07158V1.07158Z";
+const END_FLAG_PATH = "M0.3 1.37156C3.3 -2.12844 6.8 4.37156 11.3 0.871556V8.87156C6.8 12.3716 3.3 5.37156 0.3 9.37156V1.37156Z";
+const END_FLAG_CHECKS =
+  "M8.55 9.88533C8.25496 9.8851 7.96486 9.85389 7.67891 9.80037H8.55V9.88533ZM11.3 8.87166C10.6398 9.38513 10.0008 9.671 9.38203 9.80037H8.55V7.05037H11.3V8.87166ZM5.8 9.18025C4.83392 8.76428 3.91938 8.29479 3.05 8.14509V7.05037H5.8V9.18025ZM3.05 7.05134H0.3V4.30134H3.05V7.05134ZM8.55 7.05134H5.8V4.30134H8.55V7.05134ZM5.8 4.30134H3.05V1.55134H5.8V4.30134ZM11.3 4.30134H8.55V1.93904C9.08128 1.92062 9.62722 1.80625 10.1896 1.55134H11.3V4.30134ZM0.3 1.37166C1.17059 0.355964 2.08297 0.184019 3.05 0.363843V1.55037H0.3V1.37166ZM5.8 1.34724C5.98085 1.41795 6.16325 1.48687 6.34785 1.55037H5.8V1.34724Z";
+
+/**
+ * Mâts et drapeaux du début et de la fin du programme, au premier plan (devant la limite gauche grise de la vue) ; ils défilent avec
+ * la frise. Le drapeau d'arrivée n'apparaît que lorsque la dernière barre est dans la vue.
+ */
+function DayStripEnds({ model, columns, dayWidth, height, view, scrollX }: { readonly model: ProgramPlanModel; readonly columns: number; readonly dayWidth: number; readonly height: number; readonly view: number; readonly scrollX: Animated.Value }) {
+  const start = firstProgramIndex(model.dayOf, model.start, columns);
+  const end = programEndIndex(model.dayOf, model.start, columns);
+  const total = height + FLAG_SPACE;
+  const svgWidth = 1 + FLAG_WIDTH + 1;
+  const follow = Animated.multiply(scrollX, -1);
+  // Mât de fin centré sur la limite du dernier jour (comme la limite qu'il recouvre) ; visible tant qu'il est dans la vue.
+  const endLeft = end === null ? 0 : end * dayWidth - 0.5;
+  const endOpacity = scrollX.interpolate({ inputRange: [endLeft - view - 1, endLeft - view], outputRange: [0, 1], extrapolate: "clamp" });
+  return (
+    <View style={[styles.dayEnds, { width: view + FLAG_OVERHANG, height: total }]} pointerEvents="none">
+      {start === null ? null : (
+        <Animated.View style={[styles.dayEnd, { left: start * dayWidth, transform: [{ translateX: follow }] }]} testID="program-plan-day-start-flag">
+          <Svg width={svgWidth} height={total}>
+            <Rect x={0} y={0} width={1} height={total} fill={FLAG_POLE} testID="program-plan-day-start-pole" />
+            <G x={1} y={0}>
+              <Path d={START_FLAG_PATH} fill={colors.primary} testID="program-plan-day-start-cloth" />
+            </G>
+          </Svg>
+        </Animated.View>
+      )}
+      {end === null ? null : (
+        <Animated.View style={[styles.dayEnd, { left: endLeft, opacity: endOpacity, transform: [{ translateX: follow }] }]} testID="program-plan-day-end-flag">
+          <Svg width={svgWidth} height={total}>
+            <Rect x={0} y={0} width={1} height={total} fill={FLAG_POLE} testID="program-plan-day-end-pole" />
+            <G x={1 - 0.3} y={-0.3}>
+              <Path d={END_FLAG_PATH} fill="#FFFFFF" stroke={FLAG_POLE} strokeWidth={0.6} testID="program-plan-day-end-cloth" />
+              <Path d={END_FLAG_CHECKS} fill={FLAG_POLE} testID="program-plan-day-end-checks" />
+            </G>
+          </Svg>
+        </Animated.View>
+      )}
+    </View>
+  );
+}
+
 /** D-703, PROG 19c : diamètre du « + » rond de la phase sélectionnée. [Cadre « + » de 32 au bout de la ligne — remplacé.] */
 const PHASE_ADD_SIZE = 24;
 
@@ -822,7 +879,7 @@ function DayStrip({ model, window, width, selectedRoutineId, onSelectRoutine, da
     if (first !== window.first) onScrollWindow?.(first);
   };
   return (
-    <View style={[styles.dayStrip, { height }]} testID="program-plan-day">
+    <View style={[styles.dayStrip, { height: height + FLAG_SPACE }]} testID="program-plan-day">
       <Animated.ScrollView
         ref={scrollRef}
         horizontal
@@ -845,7 +902,7 @@ function DayStrip({ model, window, width, selectedRoutineId, onSelectRoutine, da
           // Sans élan (geste lent), il n'y aura pas de fin d'élan : la position est déjà celle d'arrêt.
           if (Math.abs(event.nativeEvent.velocity?.x ?? 0) < 0.05) settle(event);
         }}
-        style={{ width, height }}
+        style={{ width, height, marginTop: FLAG_SPACE }}
         testID="program-plan-day-scroll"
       >
         <DayStripContent
@@ -862,6 +919,7 @@ function DayStrip({ model, window, width, selectedRoutineId, onSelectRoutine, da
       </Animated.ScrollView>
       {/* Limite gauche de la frise, au bord de la vue : elle monte jusqu'à la ligne des mois (D-633). */}
       <View style={styles.dayLeftLimit} pointerEvents="none" />
+      <DayStripEnds model={model} columns={columns} dayWidth={dayWidth} height={height} view={width} scrollX={scrollX} />
     </View>
   );
 }
@@ -1067,7 +1125,10 @@ const styles = StyleSheet.create({
   controlThumb: { position: "absolute", top: 3, left: 3, width: CONTROL_OPTION_WIDTH, height: 32, borderRadius: 16, backgroundColor: colors.background },
   // Frise au jour (Figma PROG 19b) : tableau à 4 sous le contrôle de vue (1 sous la ligne de titre de 44).
   dayStrip: { marginTop: 1 },
-  dayLeftLimit: { position: "absolute", left: 0, top: 0, bottom: 0, width: 1, backgroundColor: DS_PERIOD },
+  dayLeftLimit: { position: "absolute", left: 0, top: FLAG_SPACE, bottom: 0, width: 1, backgroundColor: DS_PERIOD },
+  /** Repères de début et de fin (D-703) : couche coupée au bord gauche de la vue, débordant à droite pour le drapeau d'arrivée. */
+  dayEnds: { position: "absolute", left: 0, top: 0, overflow: "hidden" },
+  dayEnd: { position: "absolute", top: 0 },
   dayPhaseText: { alignItems: "center", gap: 2, maxWidth: "100%" },
   dayNotices: { marginTop: 4, marginBottom: 4, gap: spacing[8] },
   monthLabel: { position: "absolute", top: MONTH_LABEL_TOP, fontFamily: "Inter_400Regular", fontSize: 13, color: colors.textSecondary },

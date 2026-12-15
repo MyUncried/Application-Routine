@@ -1,6 +1,6 @@
 import { render, screen } from "@testing-library/react-native";
 import { describe, expect, it, jest } from "@jest/globals";
-import { StyleSheet } from "react-native";
+import { processColor, StyleSheet } from "react-native";
 import { GestureHandlerRootView } from "react-native-gesture-handler";
 
 import { addDays } from "@/domain/planning/Routine";
@@ -340,6 +340,50 @@ describe("frise au jour — programme de moins de 6 semaines (Hermann, 14/12/202
     expect(dayStripLength("2030-10-07", "2030-11-17")).toBe(42);
     expect(dayStripLength("2030-10-07", "2030-11-20")).toBe(49);
     expect(dayStripVisibleColumns(49)).toBe(42);
+  });
+});
+
+describe("repères de début et de fin (D-703, Hermann, 15/12/2026, PROG 19c)", () => {
+  const renderPlan = (m: ProgramPlanModel) =>
+    render(
+      <GestureHandlerRootView>
+        <ProgramPlan
+          model={m}
+          window={{ view: "DAY", first: START }}
+          canPrevious={false}
+          canNext
+          onShift={() => {}}
+          onChangeView={() => {}}
+          phaseNames={new Map()}
+          selectedRoutineId={null}
+          onSelectRoutine={() => {}}
+          selectedDay={null}
+          onSelectDay={() => {}}
+        />
+      </GestureHandlerRootView>,
+    );
+  const flat = (id: string) => StyleSheet.flatten(screen.getByTestId(id).props.style);
+
+  it("espace de 11 au-dessus des mois ; mâts foncés de 1 jusqu'en haut ; drapeau bleu au début, à damier à la fin, à droite du mât", () => {
+    renderPlan(model(setting()));
+    // Frise descendue de 11 ; la limite grise de la vue commence sous l'espace des drapeaux.
+    expect(flat("program-plan-day-scroll")).toMatchObject({ marginTop: 11 });
+    const total = flat("program-plan-day").height;
+    // Mât du début au bord gauche du programme ; mât de fin centré sur la limite du dernier jour (42 jours = toute la vue).
+    expect(flat("program-plan-day-start-flag")).toMatchObject({ left: 0, top: 0 });
+    expect(flat("program-plan-day-end-flag")).toMatchObject({ left: 42 * DW - 0.5, top: 0, opacity: 1 });
+    const props = (id: string) => screen.getByTestId(id).props as Record<string, unknown>;
+    // Couleurs des tracés SVG : converties par react-native-svg.
+    const paint = (color: string) => ({ type: 0, payload: processColor(color) });
+    for (const end of ["start", "end"]) expect(props(`program-plan-day-${end}-pole`)).toMatchObject({ x: 0, y: 0, width: 1, height: total, fill: paint("#14141F") });
+    expect(props("program-plan-day-start-cloth")).toMatchObject({ fill: paint("#0508E5") });
+    expect(props("program-plan-day-end-cloth")).toMatchObject({ fill: paint("#FFFFFF"), stroke: paint("#14141F"), strokeWidth: 0.6 });
+    expect(props("program-plan-day-end-checks")).toMatchObject({ fill: paint("#14141F") });
+  });
+
+  it("le drapeau d'arrivée n'apparaît que lorsque la dernière barre est dans la vue", () => {
+    renderPlan(model(setting({ prescribedDays: 84, phases: [{ id: "A", periods: 6, adjustDays: 0 }, { id: "B", periods: 6, adjustDays: 0 }] })));
+    expect(flat("program-plan-day-end-flag")).toMatchObject({ left: 84 * DW - 0.5, opacity: 0 });
   });
 });
 

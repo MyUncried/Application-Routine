@@ -84,6 +84,12 @@ export function firstProgramIndex(dayOf: DayLookup, first: LocalDate, columns: n
   return null;
 }
 
+/** Indice qui suit le dernier jour du programme dans la fenêtre (limite de fin de la frise) ; `null` : aucun. */
+export function programEndIndex(dayOf: DayLookup, first: LocalDate, columns: number): number | null {
+  for (let index = columns - 1; index >= 0; index -= 1) if (dayOf(addDays(first, index)) !== undefined) return index + 1;
+  return null;
+}
+
 /** Figma PROG 19b : nom du mois à 3,5 de sa limite, taille 13. */
 export const MONTH_LABEL_OFFSET = 3.5;
 const MONTH_LABEL_GAP = 4;
