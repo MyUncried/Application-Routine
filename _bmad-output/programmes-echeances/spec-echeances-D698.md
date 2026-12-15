@@ -164,3 +164,12 @@ Demandes de Hermann : « il faut que la modale Fin n'affiche que les phases post
 - Fins proposées : jamais avant le début ; avec un début « Début de <phase> », la fin de cette phase, des phases suivantes, ou la fin du programme. [Interprétation : la fin de la phase choisie au début reste proposée.]
 - Fin à une échéance devenue incompatible (début déplacé après elle) : la ligne Fin affiche aussitôt « À redéfinir » ; la roulette de Fin commence par « À redéfinir », puis les fins compatibles ; l'enregistrement est grisé jusqu'au nouveau choix. Aucune échéance n'est choisie d'office.
 - Classe **B** (précise D-698) : cette spec ; patch du registre déjà porteur de D-698 (préparé, non appliqué).
+
+## Phase déplacée : la routine suit dès la modification (15/12/2026)
+
+Constat de Hermann : « Fin de routine : option Fin = Fin de phase, déplacer la date de la fin de phase ne change pas la date de fin de routine. À vérifier aussi pour le repos, et pour les dates de début. »
+
+- Cause : l'écran du programme affichait les routines recalculées sur la seule période du programme (aperçu du lot 2), sans les phases du brouillon ; la barre de la routine dans le plan ne bougeait donc pas avant la coche. L'enregistrement (`commitEdit`) recalculait déjà correctement.
+- Correction : routines affichées recalculées dans le calendrier du brouillon, celui que la coche enregistre — début et fin à une échéance suivent la phase aussitôt.
+- Repos : premier et dernier repos à une échéance se résolvent dans la marche du calendrier ; ils suivent déjà la phase (vérifié par test).
+- Classe **A** (conformité à D-698 : « dates d'une routine recalculées depuis ses échéances ») : aucune règle modifiée.

@@ -585,3 +585,22 @@ Il est vérifié par `git apply --cached --check` sur `9fe48f95b`. **Préparé, 
 - Nouveau test d'intégration : fins filtrées, « À redéfinir » sans ouvrir la modale, enregistrement bloqué puis rétabli.
 - Planification, programmes et i18n : 636 réussis, 1 ignoré.
 - `tsc` et `eslint` : propres.
+
+## Complément — phase déplacée : routines et repos à échéance (15/12/2026)
+
+**Constat** (Hermann) : « Fin de routine : option Fin = Fin de phase, déplacer la date de la fin de phase ne change pas la date de fin de routine. À vérifier aussi pour le repos, et pour les dates de début. »
+
+**Analyse** :
+- L'enregistrement était correct. `commitEdit` recalcule les échéances dans le nouveau calendrier ; un test de service le démontre, pour un programme à venir comme pour un programme commencé.
+- Le défaut était dans l'écran du programme. Les routines affichées n'étaient recalculées que sur la nouvelle période du programme (aperçu `followedRoutines`, lot 2), sans les phases du brouillon. Sur la frise, la barre d'une routine « Fin de phase » ou « Début de phase » ne bougeait donc pas avant la coche.
+- Les repos à une échéance suivaient déjà : leurs échéances sont résolues dans la marche du calendrier.
+
+**Correction** (`ProgramSheetScreen.tsx`) : les routines affichées sont recalculées par `resolveRoutineMilestones` dans le calendrier du brouillon, celui que la coche enregistre.
+
+**Synchronisation** : classe A, conformité à D-698. La spec D-698 consigne la cause. Aucune règle n'est modifiée.
+
+**Tests** :
+- `ProgramScreens` (nouveau) : une phase allongée dans l'écran déplace aussitôt les barres « Fin de phase 1 » et « Début de phase 2 », et l'enregistrement écrit les nouvelles dates. Le test échoue sans la correction.
+- `programMilestones.phaseMove` (nouveau) : début, fin et repos à échéance suivent la phase déplacée, programme à venir ou commencé.
+- Planification, programmes et domaines associés : 738 réussis, 1 ignoré.
+- `tsc` et `eslint` : propres.

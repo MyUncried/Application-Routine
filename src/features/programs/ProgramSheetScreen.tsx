@@ -14,6 +14,7 @@ import {
   type ProgramDraft,
 } from "@/domain/programs/Program";
 import { dayNumber } from "@/domain/planning/dayNumber";
+import { resolveRoutineMilestones } from "@/domain/planning/routineMilestones";
 import { addPhase, currentPeriods, removePhase, resizePhase, terminatePhase, type MutationContext, type MutationRefusal, type MutationResult } from "@/domain/programs/phaseMutations";
 import { computeProgramCalendar, computeProgramStructure, settingForNewEnd, settingForNewStart, structureVersions, withNewVersion, type ProgramCalendar } from "@/domain/programs/programCalendar";
 import { initialCalendarSetting, serializeCalendarSetting, type CalendarSetting, type CalendarVersion } from "@/domain/programs/ProgramStructure";
@@ -653,8 +654,24 @@ export function ProgramSheetScreen({ params }: { readonly params: Params }) {
     setDetachAsked({ id: routine.id, name: routine.name });
   };
   const preview = followed !== null && followed.source === routines && followed.key === `${draft.startDate}|${draft.endDate}` ? followed.map : null;
+  /*
+   * Recette du 15/12/2026 (Hermann : « Fin de routine : option Fin = Fin de phase, déplacer la date de la fin de phase ne change pas
+   * la date de fin de routine. À vérifier aussi pour le repos, et pour les dates de début ») : routines affichées avec leurs
+   * échéances (D-698) recalculées dans le calendrier du brouillon — celui que la coche enregistre (`commitEdit`) —, et non plus
+   * seulement dans la nouvelle période. Les repos suivent déjà : leurs échéances se résolvent dans la marche du calendrier.
+   */
+  const draftSetting = setting ?? initialCalendarSetting(1);
+  const draftCalendar =
+    draft.startDate === null || draftSetting.prescribedDays < 1
+      ? null
+      : computeProgramCalendar(
+          versions.length === 0
+            ? [{ effectiveFrom: draft.startDate, anchorDate: draft.startDate, setting: draftSetting }]
+            : withNewVersion(versions, draftSetting, draft.startDate, programs.today()),
+        );
+  const withMilestones = (routine: Routine) => (draftCalendar === null ? routine : resolveRoutineMilestones(routine, draftCalendar, programs.today()));
   const listed = [
-    ...routines.filter((routine) => !detaching.has(routine.id)).map((routine) => preview?.get(routine.id) ?? routine),
+    ...routines.filter((routine) => !detaching.has(routine.id)).map((routine) => withMilestones(preview?.get(routine.id) ?? routine)),
     ...attaching.map((item) => item.routine),
   ];
 

@@ -3,7 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, jest } from "@jest/globals
 import { useState } from "react";
 import { Alert, Dimensions, ScrollView, StyleSheet, View } from "react-native";
 
-import { EVERY_TIME, type RoutineDraft } from "@/domain/planning/Routine";
+import { addDays, EVERY_TIME, type RoutineDraft } from "@/domain/planning/Routine";
 import { computeProgramCalendar } from "@/domain/programs/programCalendar";
 import type { ProgramDraft, ProgramStatus } from "@/domain/programs/Program";
 import { PlanningService } from "@/features/planning/PlanningService";
@@ -1246,6 +1246,62 @@ describe("Lot 3 — phases (D-633, D-670, A07)", () => {
       ["Phase 2", 3],
       ["Phase 3", 3],
     ]);
+  });
+
+  /**
+   * Recette du 15/12/2026 (Hermann : « Fin de routine : option Fin = Fin de phase, déplacer la date de la fin de phase ne change pas la
+   * date de fin de routine. À vérifier aussi pour le repos, et pour les dates de début ») : la routine affichée suit la phase dès la
+   * modification, puis la coche l'enregistre.
+   */
+  it("D-698 : fin « Fin de phase 1 » et début « Début de phase 2 » suivent la phase allongée, dans le plan puis à l'enregistrement", async () => {
+    const program = await createProgram({ startDate: "2030-09-15", endDate: "2030-12-14" });
+    const first = render(withService(<ProgramSheetScreen params={{ programId: program.id }} />));
+    await flush();
+    fireEvent.press(screen.getByTestId("program-plan-view-DAY"));
+    fireEvent.press(screen.getByTestId("program-phases-add"));
+    fireEvent.press(saveButton());
+    await flush();
+    first.unmount();
+    const versions = await programs.calendarVersions(program.id);
+    const bands = computeProgramCalendar(versions).phases;
+    const [one, two] = versions[versions.length - 1]!.setting.phases;
+    const ending = await planning.createRoutine({
+      ...routineDraft({ startDate: "2030-09-15", repetition: { unit: "DAY", every: 1, weekdays: [], end: { kind: "UNTIL", date: bands[0]!.bandEnd! } } }),
+      programId: program.id,
+      endMilestone: { kind: "PHASE_END", phaseId: one!.id },
+    });
+    const starting = await planning.createRoutine({
+      ...routineDraft({ name: "Phase 2", startDate: bands[1]!.bandStart!, repetition: { unit: "DAY", every: 1, weekdays: [], end: { kind: "UNTIL", date: "2030-12-14" } } }),
+      programId: program.id,
+      startMilestone: { kind: "PHASE_START", phaseId: two!.id },
+      endMilestone: { kind: "PROGRAM_END" },
+    });
+    if (ending.status !== "SAVED" || starting.status !== "SAVED") throw new Error("routine");
+    render(withService(<ProgramSheetScreen params={{ programId: program.id }} />));
+    await flush();
+    await runFocus();
+    showDayStrip();
+    const span = (id: string) => StyleSheet.flatten(screen.getByTestId(`program-plan-bar-${id}`).props.style);
+    const before = [span(ending.routine.id), span(starting.routine.id)];
+    jest.spyOn(View.prototype as unknown as { measureInWindow: () => void }, "measureInWindow").mockImplementation((...args: unknown[]) => {
+      (args[0] as (x: number, y: number, width: number, height: number) => void)(0, 400, 300, 44);
+    });
+    const wheel = () => screen.UNSAFE_root.findAll((node) => node.props.testID === "program-phase-duration-popover" && Array.isArray(node.props.columns))[0]!;
+    fireEvent.press(screen.getAllByTestId(`program-phase-${one!.id}`)[0]!);
+    fireEvent.press(screen.getByTestId("program-phase-duration"));
+    act(() => wheel().props.columns[0].onChange(one!.periods + 1));
+    act(() => wheel().props.onDismiss());
+    act(() => lastAlert(alertSpy).buttons[1]!.onPress!());
+    // Avant la coche : les barres de la routine suivent la phase allongée d'une semaine.
+    expect(span(ending.routine.id)).not.toEqual(before[0]);
+    expect(span(starting.routine.id)).not.toEqual(before[1]);
+    fireEvent.press(saveButton());
+    await flush();
+    const saved = await planning.listRoutines();
+    const end = saved.find((routine) => routine.id === ending.routine.id)!;
+    const start = saved.find((routine) => routine.id === starting.routine.id)!;
+    expect(end.repetition?.end).toEqual({ kind: "UNTIL", date: addDays(bands[0]!.bandEnd!, 7) });
+    expect(start.startDate).toBe(addDays(bands[1]!.bandStart!, 7));
   });
 
   it("D-670 : durée d'une phase suivie d'une autre — « Repousser le programme » ou « Réduire la phase suivante » ; dernière phase : la fin suit sans question", async () => {
