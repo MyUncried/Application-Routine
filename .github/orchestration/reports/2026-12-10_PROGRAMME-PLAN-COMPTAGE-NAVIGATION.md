@@ -191,3 +191,4 @@ Communiqués dans le compte rendu de livraison.
 - 2026-12-15 (complément) : D-704 — Programme libre sans durée affichée (« Une phase »), durée par défaut de la création inchangée. Aucun test applicable.
 - 2026-12-15 (complément) : D-704 — Programme libre « Des phases à composer librement », frise Phase 1 + cadres pointillés. Aucun test applicable.
 - 2026-12-15 (complément) : pictogrammes « Utiliser un modèle » (K stylisé) et « Partir d'un de mes programmes » (deux documents) sur PROG 12 / 12b. Aucun test applicable.
+- 2026-12-15 (complément) : D-703 réécrite — les phases font la durée (fin libre : Pendant/Fin calculés, ajout à la fin) ; fin fixe : compensation par la phase suivante uniquement, sinon confirmation pour reporter la fin ; « Découper en » abandonné. CE-PROG-02-C annoté. Aucun test applicable.

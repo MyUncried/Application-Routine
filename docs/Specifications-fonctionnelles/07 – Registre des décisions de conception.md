@@ -3820,7 +3820,7 @@ Décision de Hermann du 12/12/2026 (« Je valide »), sur la question de la sess
 - **Phase unique** : un programme sans découpage a une phase qui couvre tout le programme. Le cadre affiche son nom et sa durée, au style des autres phases, avec « + ».
 - **Nom** : propre à la phase, vide par défaut. Vide, le cadre affiche le nom du programme et le suit ; en création, nom du programme vide, le libellé indicatif « Nom du programme ». Renommer la phase ne renomme pas le programme.
 - **Toucher le cadre** : il se sélectionne et ouvre la carte de phase : Nom, Durée (celle du programme, lecture seule, grisée), Volume. Ni « Supprimer la phase » ni « Terminer la phase ».
-- **Premier « + »** : [Remplacé le 15/12/2026 par D-703 : en fin libre, « + » ajoute une phase de même durée que la précédente et le programme s'allonge ; en fin fixe, il prend sur la dernière phase qui peut céder.] coupe la phase unique au milieu, arrondi à la période ; elle garde son nom et la moitié supérieure, la nouvelle phase prend la seconde. Même principe que les ajouts suivants. Désactivé si le programme compte moins de 2 périodes complètes (D-669 A05).
+- **Premier « + »** : [Remplacé le 15/12/2026 par D-703 : « + » ajoute une phase à la fin, de même durée que la précédente ; fin libre, le programme s'allonge ; fin fixe, confirmation pour reporter la fin.] coupe la phase unique au milieu, arrondi à la période ; elle garde son nom et la moitié supérieure, la nouvelle phase prend la seconde. Même principe que les ajouts suivants. Désactivé si le programme compte moins de 2 périodes complètes (D-669 A05).
 - **Suppression quand il reste deux phases** : la phase restante couvre tout le programme et garde son nom ; les paliers « À la transition de phase » passent en Manuel, avec un message (A10).
 - **Paliers** : « À la transition de phase » n'est proposé qu'à partir de deux phases.
 - **Données** : tout programme existant sans phase reçoit une phase sans nom à la migration.
@@ -3994,19 +3994,25 @@ Demande de Hermann du 15/12/2026 : « autoriser de définir plusieurs repos pour
 
 Classe B. Remplace, dans D-690, l'interrupteur « Repos » et le repos unique par programme.
 
-### D-703 — Dynamique de création d'un programme : durée, fin et phases
+### D-703 — Dynamique de création d'un programme : les phases font la durée
 
-Demandes de Hermann du 15/12/2026 (recette iPhone : impossible de créer 5 phases d'une semaine dans un programme de 5 semaines, « + » grisé, durée non modifiable) : « On doit d'abord se poser la question de la dynamique de création d'un programme entre les dates de début, de fin, et les phases » ; « On doit pouvoir créer une structure de programme avec des phases en quelques clics ». Logique validée le 15/12/2026.
+Demandes de Hermann du 15/12/2026 (recette iPhone : impossible de créer 5 phases d'une semaine dans un programme de 5 semaines, « + » grisé, durée non modifiable) : « On doit d'abord se poser la question de la dynamique de création d'un programme entre les dates de début, de fin, et les phases » ; « quand on définit dès le départ la date de début, la durée et la date de fin, au moment où on ajoute des phases on se retrouve à devoir distribuer des périodes restantes. Ne devrait-on pas éviter cela en forçant la création de phases et en déduisant la date de fin ? » ; en fin fixe, « un ajout prend uniquement sur la phase qui suit, pas une autre ; si la phase qui suit n'a qu'une période, la confirmation est demandée de reporter la date de fin de programme malgré la date fixée ».
 
-- **Durée = somme des phases.** Il n'y a pas d'enveloppe séparée à répartir. Avec une seule phase, « Pendant » (carte des dates) règle cette phase. Avec plusieurs, modifier « Pendant » fait absorber l'écart par la dernière phase ; si elle ne peut pas raccourcir assez, les phases précédentes cèdent, de la fin vers le début, chacune gardant au moins une période. Les phases ne peuvent donc jamais dépasser le programme.
-- **L'interrupteur « Date de fin fixe » décide de ce qui bouge**, sans question :
-  - *Fin libre* (défaut) : « + » ajoute une phase à la fin, de même durée que la précédente, et le programme s'allonge ; changer la durée d'une phase décale les suivantes et la fin ; « Terminer la phase » avance la fin.
-  - *Fin fixe* : « + » prend la moitié (arrondie vers le bas, au moins une période) de la dernière phase qui dure au moins 2 périodes ; les phases qui la séparent de la fin se décalent ; refus avec message si toutes les phases durent une période (« Toutes les phases durent une semaine : allonge le programme ou débloque la date de fin. »). Changer la durée d'une phase est compensé par la phase suivante (la précédente pour la dernière), sinon par la plus proche qui peut céder ; refus seulement si aucune ne le peut. « Terminer la phase » allonge la phase suivante.
-- **« Découper en »** *(en attente : la répartition des durées entre phases reste à régler avant de dessiner cette ligne)* : ligne de la carte de phase, roulette de 2 au nombre de périodes de la phase. Coupe la phase en N phases de durée égale (le reste va aux premières), sans changer la durée du programme, en fin libre comme en fin fixe. Les nouvelles phases sont sans nom ; le cadre affiche « Phase 2 », « Phase 3 »… et elles prennent les couleurs suivantes du thème (D-694). Absente si la phase dure une seule période.
-- **Semaine partielle** (période hebdomadaire, D-701) : au début ou à la fin du programme, elle compte comme une semaine et peut faire une phase à elle seule. Une phase de 2 semaines commençant un mardi va du mardi au dimanche suivant. La fin d'un programme hebdomadaire tombe un dimanche. La frise affiche la durée dans la même unité que la carte de phase.
+- **Les phases font la durée.** La durée du programme est la somme des durées des phases ; il n'y a jamais de période restante à répartir. Un programme a toujours au moins une phase (D-691).
+- **Fin libre** (défaut) :
+  - à la création, seule la date de début est saisie ; « Pendant » et « Fin » de la carte des dates sont calculés, en gris, non modifiables — sauf avec une seule phase, où « Pendant » règle la durée de cette phase ;
+  - « + » ajoute une phase à la fin, de même durée que la précédente (modifiable dans sa carte) ; le programme s'allonge ;
+  - modifier la durée d'une phase décale les phases suivantes et la fin ; « Terminer la phase » avance la fin ;
+  - aucune question, aucun blocage.
+- **Fin fixe** (interrupteur « Date de fin fixe » ; activé, il fige la fin à sa valeur calculée) :
+  - allonger une phase prend uniquement sur la phase qui suit ; raccourcir une phase allonge la phase qui suit ; « Terminer la phase » allonge la phase qui suit ;
+  - si la phase qui suit ne dure qu'une période (ou s'il n'y en a pas : dernière phase, ajout d'une phase à la fin), une confirmation propose de reporter la date de fin malgré la date fixée ; sans confirmation, rien ne change ;
+  - raccourcir la dernière phase : confirmation pour avancer la date de fin.
+- **Semaine partielle** (période hebdomadaire, D-701) : au début ou à la fin du programme, elle compte comme une semaine et peut faire une phase à elle seule. La fin d'un programme hebdomadaire tombe un dimanche. La frise affiche la durée dans la même unité que la carte de phase.
 - **Échéance ferme** (D-669 A01) : inchangée.
+- « Découper en N » : abandonné (inutile, rien n'est à répartir).
 
-Classe B. Remplace, dans D-670, la question posée à chaque changement de durée et le choix de « Terminer la phase » ; dans D-691, la coupure au milieu du premier « + » ; dans D-633, l'ajout par moitié de la phase précédente.
+Classe B. Remplace, dans D-670, la question posée à chaque changement de durée et le choix de « Terminer la phase » ; dans D-691, la coupure au milieu du premier « + » ; dans D-633, l'ajout par moitié de la phase précédente ; dans D-673, la saisie de « Pendant » et « Fin » quand le programme a plusieurs phases.
 
 ### D-704 — Page « Créer un programme » : première version, structure seule
 
