@@ -174,3 +174,39 @@ Source : demande de Hermann du 15/12/2026 (« Vue Plan (frise au jour) — repè
 ### Tests
 
 - `dayStrip.frise-jour.test.tsx` : espace de 11 (frise et limite grise), mâts de 1 en `#14141F` sur toute la hauteur, drapeau bleu au début, damier à la fin, position du mât de fin ; drapeau d'arrivée masqué quand la fin est hors de la vue (programme de 12 semaines).
+
+## Complément du 16/12/2026 — corrections de la recette du 15/12 (soir)
+
+Source : verdicts de Hermann dans le cahier « Recette Programmes lot 2 », points 101, 95 et 85 et constat m ; accord de Hermann du 16/12/2026 (« ok ») sur la proposition « KO phases et repos d'abord ».
+
+### Inventaire avant code
+
+- **PRESERVE** : domaine des phases et des repos (`phaseMutations.ts`, `programCalendar.ts`, `programMilestones.ts`) ; règles de la planification (choix des échéances, fin compatible, « À redéfinir ») ; structure enregistrée lue quand la planification n'est pas ouverte depuis la modale d'un programme ; dialogue et règle de « Terminer la phase » ; roulette native (`PlanningWheel`), segmenté du rythme, ligne « Date » du repos unique.
+- **CHANGE** :
+  - `programSheetRelay.ts` : relais `ProgramDraftStructure` ;
+  - `ProgramSheetScreen.tsx` : dépôt et retrait de la structure du brouillon ; `terminates` ;
+  - `PlanningScreen.tsx` : lecture de la structure du brouillon (échéances, bornes) ;
+  - `ProgramPhases.tsx` : prop `terminable` ;
+  - `ProgramStructureCard.tsx` : texte entier par valeur de la roulette de la fréquence ; unité de la récurrence personnalisée toujours affichée.
+- **FORBIDDEN** : nouvelle primitive de roulette, nouvelle modale, modification du domaine.
+
+### Classes
+
+- **101 a, b, c — planification ouverte depuis la modale d'un programme** (classe A, anomalie) :
+  - la planification lisait la structure enregistrée ; elle lit désormais la structure du brouillon de la modale : nouvelle phase, début déplacé, noms des phases ;
+  - la règle D-698 (« recalcul quand le programme bouge ») était déjà écrite.
+- **101 d** : non reproduit. Le test d'écran couvre deux variantes, 7 jours glissants avec un début un lundi et Hebdomadaire avec un début un mardi : la routine liée à la phase B suit A à 1, 3 puis 4 semaines, dans le plan puis à l'enregistrement. Les étapes exactes sont demandées à Hermann.
+- **95 — « Terminer la phase » sans effet** (classe C, interprétation) : quand la phase en cours finit déjà au moment où elle se terminerait (en hebdomadaire, cette semaine ; en glissant, ce soir), l'option est masquée dans la carte et dans l'appui long. **À CLARIFIER** : masquer, ou garder l'option avec un message « La phase se termine déjà dimanche. ».
+- **85 et constat m — roulette de la fréquence** (classe B, KO explicite de Hermann : « Pas d'affichage du texte et des unités de définition de la fréquence ») :
+  - chaque valeur porte son texte entier : « Une fois », « Chaque période » ou « Chaque semaine », puis « Toutes les N périodes » ou « Toutes les N semaines » ;
+  - l'unité de la récurrence personnalisée reste affichée sur « Une fois » ;
+  - la décision du 12/12 (« Toutes les » et « période(s) » fixes, rien autour de « Une fois ») est remplacée. La règle n'existait que dans le code et ses commentaires ; aucun document normatif n'est à mettre à jour.
+- **Refus « Ce repos chevaucherait un autre repos »** sur la capture IMG_1680 : conforme. Le premier repos (2 jours, début de période, toutes les 2 périodes) occupe ces jours ; toute fréquence en début de période les recoupe.
+
+### Tests
+
+- `ProgramScreens.test.tsx` :
+  - routine liée à la phase B, deux variantes ;
+  - « Terminer la phase » absent quand il ne changerait rien ;
+  - textes de la roulette de la fréquence.
+- `PlanningScreen.integration.test.tsx` : échéances de la structure en cours de modification. Le test échoue sans le correctif : la structure enregistrée n'a pas de phases.

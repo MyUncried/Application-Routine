@@ -79,3 +79,20 @@ Ce rapport.
 ## Commit final et état Git
 
 Voir le message final.
+
+## Complément — 16/12/2026 : corrections des KO phases et repos
+
+- **Demande** : accord de Hermann (« ok ») pour corriger d'abord les KO phases et repos (101, 95, 85), avant le lot 2 « Nouveau programme ».
+- **Départ** : `37f4ebeb9`.
+- **Inventaire, classes et interprétations** : `spec-d703.md`, section « Complément du 16/12/2026 ».
+- **Modifications** :
+  - **101 a, b, c** : la planification ouverte depuis la modale d'un programme lit la structure du brouillon (relais `ProgramDraftStructure`) : nouvelle phase, début déplacé et noms des phases avant enregistrement ;
+  - **95** : « Terminer la phase » masqué (carte et appui long) quand il ne changerait rien ;
+  - **85 et constat m** : roulette de la fréquence en texte entier par valeur, et unité de la récurrence personnalisée toujours affichée.
+- **Non reproduit** : 101 d. Deux tests d'écran le couvrent désormais ; les étapes exactes sont à fournir par Hermann.
+- **PRESERVE démontré** : domaine (`src/domain`) absent du diff ; les tests existants de la planification, des phases et des repos passent. Un seul test existant est adapté : le préfixe fixe de la roulette, remplacé.
+- **Tests** :
+  - `tsc --noEmit` propre ; `eslint` propre sur les fichiers touchés ;
+  - `jest -w 2 src/features/programs src/domain/programs src/features/planning` : 68 suites et 712 tests réussis, 1 test ignoré ;
+  - `src/shared` : 1 échec, l'empreinte de `tokens.ts` (PRE4-1.1/AC25). Il est identique sans ces changements (vérifié par `git stash`) et sans lien avec eux.
+- **À vérifier sur iPhone** : voir les points 104 à 106 du cahier.

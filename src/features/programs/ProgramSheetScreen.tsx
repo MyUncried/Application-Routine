@@ -68,7 +68,7 @@ import { ProgramSettingPhrase } from "./ProgramSettingPhrase";
 import { CollisionDialog } from "@/features/planning/CollisionDialog";
 import type { CollisionView } from "@/features/planning/PlanningService";
 import { formatDayMonthYear } from "./programPresentation";
-import { requestProgramSheet, type AttachedRoutine } from "./programSheetRelay";
+import { releaseProgramDraftStructure, requestProgramSheet, shareProgramDraftStructure, type AttachedRoutine } from "./programSheetRelay";
 import { useProgramService } from "./ProgramServiceContext";
 import type { ProgramService } from "./ProgramService";
 import { PainConsentDialog } from "./PainConsentSheet";
@@ -367,6 +367,8 @@ export function ProgramSheetScreen({ params }: { readonly params: Params }) {
   }, [params.programId, programs]);
 
   const storedId = stored?.id ?? null;
+  // Recette du 15/12/2026, point 101 : structure du brouillon retirée quand la modale se ferme.
+  useEffect(() => (storedId === null ? undefined : () => releaseProgramDraftStructure(storedId)), [storedId]);
   const loadRoutines = useCallback(() => {
     if (storedId === null) {
       setRoutines([]);
@@ -689,6 +691,14 @@ export function ProgramSheetScreen({ params }: { readonly params: Params }) {
             : withNewVersion(versions, draftSetting, draft.startDate, programs.today()),
         );
   const withMilestones = (routine: Routine) => (draftCalendar === null ? routine : resolveRoutineMilestones(routine, draftCalendar, programs.today()));
+  // Recette du 15/12/2026, point 101 : la planification ouverte depuis cette modale voit la structure du brouillon (nouvelle phase,
+  // début déplacé), pas seulement celle qui est enregistrée.
+  const sharedStructure =
+    storedId === null || draftCalendar === null || draft.startDate === null || draft.endDate === null
+      ? null
+      : { programId: storedId, period: { start: draft.startDate, end: draftCalendar.end }, calendar: draftCalendar, phases: draftSetting.phases };
+  // Dépôt pendant le rendu : simple affectation, sans effet sur l'affichage (lue seulement par la planification ouverte ensuite).
+  if (sharedStructure !== null) shareProgramDraftStructure(sharedStructure);
   const listed = [
     ...routines.filter((routine) => !detaching.has(routine.id)).map((routine) => withMilestones(preview?.get(routine.id) ?? routine)),
     ...attaching.map((item) => item.routine),
@@ -954,6 +964,16 @@ export function ProgramSheetScreen({ params }: { readonly params: Params }) {
    * après », « Supprimer la phase » (rouge, seulement si la phase n'a pas commencé ; « Terminer la phase » pour la phase en cours).
    * Une insertion impossible (sa place est passée ou en cours) n'est pas proposée [interprétation].
    */
+  /**
+   * Recette du 15/12/2026, point 95 (Hermann : « Période calendaire : après confirmation de la terminaison de la phase, rien de
+   * particulier ne se passe ») : en hebdomadaire, une phase en cours qui finit déjà cette semaine ne peut pas finir plus tôt ;
+   * « Terminer la phase » n'est alors pas proposé [interprétation retenue par Claude, à valider : option masquée plutôt qu'un message].
+   */
+  const terminates = (id: string) => {
+    if (context === null) return false;
+    const result = terminatePhase(current, id, context);
+    return result.status !== "REFUSED" && result.setting !== current;
+  };
   const phaseMenu = (id: string): readonly PhaseMenuOption[] => {
     if (context === null) return [];
     const item = phaseItems.find((phase) => phase.id === id);
@@ -962,7 +982,7 @@ export function ProgramSheetScreen({ params }: { readonly params: Params }) {
     if (insertPhase(current, "menu", id, "BEFORE", context).status !== "REFUSED") options.push({ key: "before", label: tph.addBefore, destructive: false, run: () => insertPhaseAction(id, "BEFORE") });
     if (insertPhase(current, "menu", id, "AFTER", context).status !== "REFUSED") options.push({ key: "after", label: tph.addAfter, destructive: false, run: () => insertPhaseAction(id, "AFTER") });
     if (item.time === "FUTURE" && current.phases.length > 1) options.push({ key: "delete", label: tph.delete, destructive: true, run: () => deletePhase(id) });
-    else if (item.time === "CURRENT" && stored !== null) options.push({ key: "terminate", label: tph.terminate, destructive: false, run: () => terminate(id) });
+    else if (item.time === "CURRENT" && stored !== null && terminates(id)) options.push({ key: "terminate", label: tph.terminate, destructive: false, run: () => terminate(id) });
     return options;
   };
   // M3 : supprimer une phase à venir, à l'enregistrement (P6) ; deux phases : la restante couvre tout le programme (P-5).
@@ -1452,6 +1472,7 @@ export function ProgramSheetScreen({ params }: { readonly params: Params }) {
               durationAnchor={phaseDurationRef}
               onDelete={() => deletePhase(selectedPhase.id)}
               onTerminate={() => terminate(selectedPhase.id)}
+              terminable={terminates(selectedPhase.id)}
             />
             </FadeView>
           )}

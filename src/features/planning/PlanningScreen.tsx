@@ -82,7 +82,7 @@ import { postPlanningNotice } from "@/features/planning/planningNotice";
 import type { CollisionView } from "@/features/planning/PlanningService";
 
 import { NoSessionInPeriodDialog, OutsidePeriodDialog } from "@/features/programs/OutsidePeriodDialog";
-import { pendingBoundedRoutineEdit, releaseBoundedRoutineEdit } from "@/features/programs/programSheetRelay";
+import { pendingBoundedRoutineEdit, programDraftStructure, releaseBoundedRoutineEdit } from "@/features/programs/programSheetRelay";
 import { withinProgramPeriod } from "@/domain/programs/programMembership";
 import { useOptionalProgramService } from "@/features/programs/ProgramServiceContext";
 import { levelsSummaryText } from "@/features/programs/levelMatrixPresentation";
@@ -528,7 +528,10 @@ export function PlanningScreen({ params }: { readonly params: Params }) {
     };
   }, [programs, programId]);
   const programResolved = routineProgramId !== undefined && (programs === null || programId === null || programReadId === programId);
-  const programWindow: ProgramWindow | null = program === null ? null : { start: program.startDate, end: program.endDate };
+  // Recette du 15/12/2026, point 101 : ouverte depuis la modale d'un programme, la planification lit la structure en cours de
+  // modification (période, phases) ; sinon, celle qui est enregistrée.
+  const periodOf = (item: Program): ProgramWindow => programDraftStructure(item.id)?.period ?? { start: item.startDate, end: item.endDate };
+  const programWindow: ProgramWindow | null = program === null ? null : periodOf(program);
   // Programme affiché et appliqué à l'enregistrement : le choix du menu, sinon celui de la routine (ou de la création).
   const selectedProgram: Program | null =
     chosenProgramId === undefined ? program : chosenProgramId === null ? null : (programList.find((item) => item.id === chosenProgramId) ?? null);
@@ -538,7 +541,7 @@ export function PlanningScreen({ params }: { readonly params: Params }) {
   const creationProgramId: string | null = params.programId ?? (mode?.kind === "create" && typeof chosenProgramId === "string" ? chosenProgramId : null);
   const boundCreation = creationProgramId !== null && mode?.kind === "create";
   const creationWindow: ProgramWindow | null =
-    params.programId !== undefined ? programWindow : selectedProgram === null ? null : { start: selectedProgram.startDate, end: selectedProgram.endDate };
+    params.programId !== undefined ? programWindow : selectedProgram === null ? null : periodOf(selectedProgram);
   // D-698 (Hermann, 14/12/2026 ; modèle validé le 15/12/2026) : calendrier du programme (dates des phases) pour les échéances du
   // début et de la fin ; sans calendrier lisible, les seules dates du programme (début et fin du programme).
   const structureProgramId = chosenProgramId === undefined ? programId : chosenProgramId;
@@ -570,10 +573,13 @@ export function PlanningScreen({ params }: { readonly params: Params }) {
   }, [programs, structureProgramId]);
   // Le formulaire attend le calendrier du programme de la routine (aucun libellé d'échéance ne change pendant l'ouverture).
   const structureResolved = programs === null || programId === null || programStructure?.programId === programId;
+  const draftStructure = programDraftStructure(selectedProgram?.id);
   const milestoneContext: { readonly calendar: MilestoneCalendar; readonly phases: readonly PhaseSetting[] } | null =
     selectedProgram === null
       ? null
-      : programStructure?.programId === selectedProgram.id && programStructure.calendar !== null
+      : draftStructure !== null
+        ? { calendar: draftStructure.calendar, phases: draftStructure.phases }
+        : programStructure?.programId === selectedProgram.id && programStructure.calendar !== null
         ? { calendar: programStructure.calendar, phases: programStructure.phases }
         : { calendar: { start: selectedProgram.startDate, end: selectedProgram.endDate, phases: [] }, phases: [] };
   // D-698 : une nouvelle routine rattachée finit par défaut « À une échéance, Fin du programme » (une seule fois par programme
@@ -668,7 +674,7 @@ export function PlanningScreen({ params }: { readonly params: Params }) {
   const occurrenceOutside = mode.kind === "occurrence" && selectedProgram !== null && !withinProgramPeriod(selectedProgram, form.startDate);
   const shownProgram = occurrenceOutside ? null : selectedProgram;
   const editWindow: ProgramWindow | null =
-    boundedEdit !== null ? boundedEdit.period : selectedProgram === null ? null : { start: selectedProgram.startDate, end: selectedProgram.endDate };
+    boundedEdit !== null ? boundedEdit.period : selectedProgram === null ? null : periodOf(selectedProgram);
   const boundWindow = occurrenceOutside ? null : mode.kind === "edit" ? editWindow : mode.kind === "create" ? creationWindow : programWindow;
   // Routine modifiée (au-delà du seul programme) : recette du 21/11/2026, sans changement rien n'est enregistré.
   const routineChanged = () => {

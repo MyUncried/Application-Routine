@@ -270,6 +270,15 @@ export const programs = {
     atNthPeriodEnd: "Fin de période, 1 fois sur {count}",
     atNthPeriodStart: "Début de période, 1 fois sur {count}",
     wheelEvery: "Toutes les",
+    /**
+     * Recette du 15/12/2026, point 85 (Hermann : « Pas d'affichage du texte et des unités de définition de la fréquence ») : chaque
+     * valeur de la roulette porte son texte entier. [« Toutes les » et « période(s) » fixes autour du nombre, rien autour de
+     * « Une fois » (recette du 12/12/2026) — remplacé.]
+     */
+    wheelEachPeriod: "Chaque période",
+    wheelEachWeek: "Chaque semaine",
+    wheelEveryPeriods: "Toutes les {count} périodes",
+    wheelEveryWeeks: "Toutes les {count} semaines",
     periodOne: "période",
     periodMany: "périodes",
     everyPeriodsAccessibility: "Toutes les {value} périodes",

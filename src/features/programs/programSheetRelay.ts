@@ -1,4 +1,6 @@
 import type { LocalDate, Routine } from "@/domain/planning/Routine";
+import type { MilestoneCalendar } from "@/domain/planning/routineMilestones";
+import type { PhaseSetting } from "@/domain/programs/ProgramStructure";
 
 /**
  * Relais des feuilles posées sur la modale d'un programme (même patron que `planningSheetRelay`) : la modale dépose la
@@ -23,6 +25,35 @@ export type ProgramSheetRequest =
       readonly released: ReadonlySet<string>;
       readonly onAttach: (routines: readonly AttachedRoutine[]) => void;
     };
+
+/**
+ * Recette du 15/12/2026, point 101 (Hermann : « La nouvelle phase n'apparaît pas dans la modale de planification de la séance tant
+ * qu'on n'a pas enregistré le programme » ; « je ne peux pas définir le début du programme […] comme date de début de la routine ») :
+ * la modale d'un programme dépose ici sa structure en cours de modification (période, calendrier et phases du brouillon) ; la
+ * planification ouverte depuis elle s'en sert pour les échéances et les bornes, à la place de la structure enregistrée. Rien n'est
+ * persisté ici.
+ */
+export type ProgramDraftStructure = {
+  readonly programId: string;
+  readonly period: { readonly start: LocalDate; readonly end: LocalDate };
+  readonly calendar: MilestoneCalendar;
+  readonly phases: readonly PhaseSetting[];
+};
+
+let draftStructure: ProgramDraftStructure | null = null;
+
+export function shareProgramDraftStructure(structure: ProgramDraftStructure): void {
+  draftStructure = structure;
+}
+
+/** Structure du brouillon du programme `programId`, s'il est ouvert dans sa modale. */
+export function programDraftStructure(programId: string | null | undefined): ProgramDraftStructure | null {
+  return draftStructure !== null && programId != null && draftStructure.programId === programId ? draftStructure : null;
+}
+
+export function releaseProgramDraftStructure(programId: string): void {
+  if (draftStructure?.programId === programId) draftStructure = null;
+}
 
 let pending: ProgramSheetRequest | null = null;
 

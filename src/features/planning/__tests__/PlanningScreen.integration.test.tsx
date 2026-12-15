@@ -13,7 +13,9 @@ import { primeRoutineOpening } from "@/features/planning/routineOpeningRelay";
 import { takePlanningNotice } from "@/features/planning/planningNotice";
 import { PlanningService } from "@/features/planning/PlanningService";
 import { PlanningServiceContext } from "@/features/planning/PlanningServiceContext";
+import { computeProgramCalendar } from "@/domain/programs/programCalendar";
 import { ProgramService } from "@/features/programs/ProgramService";
+import { releaseProgramDraftStructure, shareProgramDraftStructure } from "@/features/programs/programSheetRelay";
 import { ProgramServiceContext } from "@/features/programs/ProgramServiceContext";
 import type { RoutineLevelService } from "@/features/programs/RoutineLevelService";
 import { SqliteProgramRepository } from "@/infrastructure/database/repositories/SqliteProgramRepository";
@@ -1245,6 +1247,47 @@ describe("Planifier depuis un programme (PROG-CAT-01)", () => {
     turnWheel("planning-end-milestone-wheel", 0);
     expect(rowText("planning-until-row", "Fin de Renforcement")).toBeTruthy();
     expect(validateEnabled()).toBe(true);
+  });
+
+  /**
+   * Recette du 15/12/2026, point 101 (Hermann : « La nouvelle phase n'apparaît pas dans la modale de planification de la séance tant
+   * qu'on n'a pas enregistré le programme ») : ouverte depuis la modale du programme, la planification lit la structure du brouillon.
+   */
+  it("depuis la modale du programme : échéances de la structure en cours de modification (phase non enregistrée)", async () => {
+    const programs = new ProgramService({ repository: new SqliteProgramRepository(database), planning, newId: () => "prog-1", now: () => new Date(2030, 0, 1) });
+    const saved = await programs.createProgram({ name: "Genou", objective: "", startDate: "2030-08-05", endDate: "2030-08-25", painTracking: false });
+    if (saved.status !== "SAVED") throw new Error(saved.status);
+    const phases = [
+      { id: "a", periods: 1, adjustDays: 0, name: "Mobilité" },
+      { id: "n", periods: 1, adjustDays: 0, name: "Gainage" },
+      { id: "b", periods: 1, adjustDays: 0, name: "Renforcement" },
+    ];
+    const draft = { periodMode: "ROLLING" as const, periodDays: 7, prescribedDays: 21, rests: [], phases };
+    const calendar = computeProgramCalendar([{ effectiveFrom: "2030-08-05", anchorDate: "2030-08-05", setting: draft }]);
+    shareProgramDraftStructure({ programId: "prog-1", period: { start: "2030-08-05", end: calendar.end }, calendar, phases });
+    try {
+      const created = await sessions.createStructured(input("Gainage"));
+      const referentials = { listCategories: jest.fn(async () => []) } as unknown as ReferentialService;
+      render(
+        <TestSafeAreaProvider>
+          <SessionServiceContext.Provider value={new SessionService(sessions)}>
+            <ReferentialServiceContext.Provider value={referentials}>
+              <PlanningServiceContext.Provider value={planning}>
+                <ProgramServiceContext.Provider value={programs}>
+                  <PlanningScreen params={{ sessionId: created.id, date: START, programId: "prog-1" }} />
+                </ProgramServiceContext.Provider>
+              </PlanningServiceContext.Provider>
+            </ReferentialServiceContext.Provider>
+          </SessionServiceContext.Provider>
+        </TestSafeAreaProvider>,
+      );
+      await flush();
+      fireEvent.press(screen.getByTestId("planning-start-date"));
+      chooseBound("planning-start-date-drawer", "MILESTONE");
+      expect(wheelLabels("planning-start-milestone-wheel")).toEqual(["Début du programme", "Début de Mobilité", "Début de Gainage", "Début de Renforcement"]);
+    } finally {
+      releaseProgramDraftStructure("prog-1");
+    }
   });
 
   it("hors programme : aucun segmenté ni échéance (D-698)", async () => {

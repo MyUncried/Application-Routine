@@ -90,7 +90,8 @@ const ta = strings.planning.form;
 /** D-698 : largeur de la roulette des échéances. */
 const MILESTONE_WHEEL_WIDTH = 280;
 /** D-702 : largeur de la roulette de la fréquence en rythme de période (« Une fois » ou le nombre). */
-const EVERY_WHEEL_WIDTH = 110;
+/** Recette du 15/12/2026, point 85 : texte entier dans la roulette (« Toutes les 12 semaines »). [110 — remplacé.] */
+const EVERY_WHEEL_WIDTH = 210;
 /** D-702 : durée d'un repos unique, jusqu'à 8 semaines [choix de Claude]. */
 const ONCE_MAX_DAYS = 56;
 
@@ -282,7 +283,8 @@ export function ProgramStructureCard({ open, onDismiss, setting, start, end, end
         selected: unit === "WEEK" ? 1 : 0,
         format: (value) => unitLabel(value === 1 ? "WEEK" : "DAY", count),
         width: UNIT_WHEEL_WIDTH,
-        hidden: once?.selected === true,
+        // Recette du 15/12/2026, constat m (Hermann : « sur l'option "Personnalisé" les unités ne s'affichent pas ») : unité toujours
+        // affichée. [Masquée sur « Une fois » — remplacé.]
         // L'unité convertit la valeur (comme la durée de la carte de la période) : semaines arrondies au-dessus.
         onChange: (value) => change(value === 1 ? Math.max(1, Math.ceil(days / 7)) * 7 : days, value === 1 ? "WEEK" : "DAY"),
         accessibilityLabel: fillTemplate(t.unitAccessibility, { value: unitLabel(unit, count) }),
@@ -458,10 +460,17 @@ export function ProgramStructureCard({ open, onDismiss, setting, start, end, end
                   {
                     values: EVERY_PERIODS,
                     selected: once ? 0 : everyPeriods,
-                    format: (value) => (value === 0 ? t.once : String(value)),
+                    // Recette du 15/12/2026, point 85 : texte entier par valeur (« Une fois », « Chaque période », « Toutes les 2
+                    // périodes »). [« Toutes les » et « période(s) » fixes autour du nombre, rien autour de « Une fois » — remplacé.]
+                    format: (value) =>
+                      value === 0
+                        ? t.once
+                        : value === 1
+                          ? weekly
+                            ? t.wheelEachWeek
+                            : t.wheelEachPeriod
+                          : fillTemplate(weekly ? t.wheelEveryWeeks : t.wheelEveryPeriods, { count: String(value) }),
                     width: EVERY_WHEEL_WIDTH,
-                    // « Toutes les » et « période(s) » fixes, singulier pour 1 ; rien autour de « Une fois ».
-                    ...(once ? {} : { prefix: t.wheelEvery, unit: everyPeriods === 1 ? (weekly ? t.weekOne : t.periodOne) : weekly ? t.weekMany : t.periodMany }),
                     onChange: (count) => (count === 0 ? chooseOnce() : once ? periodicFrom({ everyPeriods: count }) : withRest("CADENCE", { ...rest, everyPeriods: count })),
                     accessibilityLabel: once ? t.once : fillTemplate(weekly ? t.everyWeeksAccessibility : t.everyPeriodsAccessibility, { value: String(everyPeriods) }),
                     testID: "program-structure-every-periods-wheel",

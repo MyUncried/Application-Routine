@@ -1125,9 +1125,11 @@ describe("D-690, D-702 — carte des repos du programme", () => {
     expect(JSON.stringify(segmented("placement").props.modifiers)).toContain("mini");
     // Récurrence : segmenté sur mesure, aucun segmenté natif dans son tiroir.
     expect(within(screen.getByTestId("program-structure-cadence-drawer", { includeHiddenElements: true })).UNSAFE_queryAllByType(SwiftUIPicker).filter((node) => JSON.stringify(node.props.modifiers).includes("segmented"))).toHaveLength(0);
-    // Roulette : seul le nombre défile ; « Toutes les » et « période » (singulier pour 1) fixes.
-    expect(within(screen.getByTestId("program-structure-cadence-drawer", { includeHiddenElements: true })).getByTestId("program-structure-every-periods-wheel-prefix", { includeHiddenElements: true })).toBeTruthy();
+    // Recette du 15/12/2026, point 85 : texte entier par valeur. [« Toutes les » et « période » fixes autour du nombre — remplacé.]
+    expect(within(screen.getByTestId("program-structure-cadence-drawer", { includeHiddenElements: true })).queryByTestId("program-structure-every-periods-wheel-prefix", { includeHiddenElements: true })).toBeNull();
     expect(structureWheel("program-structure-every-periods-wheel")).toHaveLength(1);
+    const every = structureWheel("program-structure-every-periods-wheel")[0] as unknown as { format: (value: number) => string };
+    expect([0, 1, 2].map((value) => every.format(value))).toEqual(["Une fois", "Chaque période", "Toutes les 2 périodes"]);
     act(() => structureWheel("program-structure-every-periods-wheel")[0]!.onChange(2));
     expect(textOf(structureRow("cadence"))).toContain("Fin de période, 1 fois sur 2");
     expect(phrase()).toBe("Par périodes glissantes de 7 jours, avec 2 jours de repos en fin de 2ᵉ période, intégrés aux périodes.");
@@ -1496,6 +1498,77 @@ describe("Lot 3 — phases (D-633, D-670, A07)", () => {
     expect(start.startDate).toBe(addDays(bands[1]!.bandStart!, 7));
   });
 
+  /**
+   * Recette du 15/12/2026, point 101 d (Hermann : « Programme trois phases A, B et C de 2 semaines, routine avec début lié au début de
+   * la phase B, fin liée à la fin de la phase B. Je réduis la durée de la phase A d'une semaine > ok la routine avance d'une semaine.
+   * Je reporte la durée de la phase A de 2 semaines > KO la routine se décale d'une semaine. »).
+   */
+  it.each([
+    ["7 jours glissants, début un lundi", "2030-09-16", "2030-09-29", false, [14, 7, 21, 28]],
+    ["Hebdomadaire, début un mardi", "2030-09-17", "2030-09-29", true, [13, 6, 20, 27]],
+  ] as [string, string, string, boolean, number[]][])("D-703 : la routine liée à la phase B suit chaque changement de durée de la phase A (%s), dans le plan puis à l'enregistrement", async (_label, startDate, endDate, weekly, days) => {
+    const program = await createProgram({ startDate, endDate });
+    const first = render(withService(<ProgramSheetScreen params={{ programId: program.id }} />));
+    await flush();
+    fireEvent.press(screen.getByTestId("program-plan-view-DAY"));
+    openPeriod("program-start-date");
+    if (weekly) {
+      fireEvent.press(screen.getByTestId("program-period-period"));
+      act(() => periodSegmented().props.onSelectionChange("CALENDAR"));
+    }
+    fireEvent(screen.getByTestId("program-phases-switch"), "valueChange", true);
+    closePeriod();
+    fireEvent.press(screen.getByTestId("program-phases-add"));
+    fireEvent.press(screen.getByTestId("program-phases-add"));
+    fireEvent.press(saveButton());
+    await flush();
+    first.unmount();
+    const versions = await programs.calendarVersions(program.id);
+    const [one, two] = versions[versions.length - 1]!.setting.phases;
+    expect(versions[versions.length - 1]!.setting.phases.map((phase) => phase.periods)).toEqual([2, 2, 2]);
+    const bands = computeProgramCalendar(versions).phases;
+    const linked = await planning.createRoutine({
+      ...routineDraft({ startDate: bands[1]!.bandStart!, repetition: { unit: "DAY", every: 1, weekdays: [], end: { kind: "UNTIL", date: bands[1]!.bandEnd! } } }),
+      programId: program.id,
+      startMilestone: { kind: "PHASE_START", phaseId: two!.id },
+      endMilestone: { kind: "PHASE_END", phaseId: two!.id },
+    });
+    if (linked.status !== "SAVED") throw new Error("routine");
+    render(withService(<ProgramSheetScreen params={{ programId: program.id }} />));
+    await flush();
+    await runFocus();
+    showDayStrip();
+    jest.spyOn(View.prototype as unknown as { measureInWindow: () => void }, "measureInWindow").mockImplementation((...args: unknown[]) => {
+      (args[0] as (x: number, y: number, width: number, height: number) => void)(0, 400, 300, 44);
+    });
+    const wheel = () => screen.UNSAFE_root.findAll((node) => node.props.testID === "program-phase-duration-popover" && Array.isArray(node.props.columns))[0]!;
+    // Début de la barre en jours depuis le début du programme (la largeur des jours change avec la durée du programme ; la barre
+    // couvre les 14 jours de la phase B).
+    const startDay = () => {
+      showDayStrip();
+      const bar = StyleSheet.flatten(screen.getByTestId(`program-plan-bar-${linked.routine.id}`).props.style) as { left: number; width: number };
+      return Math.round(bar.left / (bar.width / 14));
+    };
+    expect(startDay()).toBe(days[0]);
+    fireEvent.press(screen.getAllByTestId(`program-phase-${one!.id}`)[0]!);
+    const resize = (periods: number) => {
+      fireEvent.press(screen.getByTestId("program-phase-duration"));
+      act(() => wheel().props.columns[0].onChange(periods));
+      act(() => wheel().props.onDismiss());
+    };
+    resize(1);
+    expect(startDay()).toBe(days[1]);
+    resize(3);
+    expect(startDay()).toBe(days[2]);
+    resize(4);
+    expect(startDay()).toBe(days[3]);
+    fireEvent.press(saveButton());
+    await flush();
+    const saved = (await planning.listRoutines()).find((routine) => routine.id === linked.routine.id)!;
+    expect(saved.startDate).toBe(addDays(bands[1]!.bandStart!, 14));
+    expect(saved.repetition?.end).toEqual({ kind: "UNTIL", date: addDays(bands[1]!.bandEnd!, 14) });
+  });
+
   it("D-703, fin fixe : ajout confirmé ou annulé ; allonger prend sur la suivante ; raccourcir la dernière demande d'avancer la fin [question D-670 — remplacée]", async () => {
     const program = await createProgram({ startDate: "2030-09-15", endDate: "2030-12-14" });
     render(withService(<ProgramSheetScreen params={{ programId: program.id }} />));
@@ -1608,6 +1681,25 @@ describe("Lot 3 — phases (D-633, D-670, A07)", () => {
     expect(calendar.phases.find((phase) => phase.id === "ph-b")?.bandStart).toBe("2030-08-11");
     // ph-b garde ses 33 jours (fixture convertie comme par la migration 064) : la fin avance de 18 jours.
     expect(calendar.end).toBe("2030-09-12");
+  });
+
+  /**
+   * Recette du 15/12/2026, point 95 (Hermann : « après confirmation de la terminaison de la phase, rien de particulier ne se passe ») :
+   * une phase en cours qui finit déjà au moment où elle se terminerait n'a pas « Terminer la phase » (carte ni appui long).
+   */
+  it("« Terminer la phase » absent quand il ne changerait rien (la phase en cours finit déjà ce soir)", async () => {
+    // 4 – 24 août ; aujourd'hui samedi 10 août : la phase « Mobilité » (4 – 10 août) finit ce soir.
+    const program = await programWithPhases({ startDate: "2030-08-04", endDate: "2030-08-24" }, [
+      { id: "ph-a", periods: 1, name: "Mobilité" },
+      { id: "ph-b", periods: 2, name: "Force" },
+    ]);
+    render(withService(<ProgramSheetScreen params={{ programId: program.id }} />));
+    await flush();
+    fireEvent.press(screen.getByTestId("program-plan-view-DAY"));
+    fireEvent.press(screen.getAllByTestId("program-phase-ph-a")[0]!);
+    expect(screen.getByTestId("program-phase-card")).toBeTruthy();
+    expect(screen.queryByTestId("program-phase-terminate")).toBeNull();
+    expect(screen.queryByTestId("program-phase-delete")).toBeNull();
   });
 
   it("A07 : modifications non enregistrées — « Terminer la phase » demande d'abord Enregistrer ou Annuler", async () => {

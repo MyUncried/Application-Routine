@@ -117,6 +117,7 @@ export function PhaseCard({
   durationAnchor,
   onDelete,
   onTerminate,
+  terminable = true,
   sole = false,
   namePlaceholder,
   placeholderMuted = false,
@@ -139,6 +140,8 @@ export function PhaseCard({
   readonly durationAnchor: RefObject<View | null>;
   readonly onDelete: () => void;
   readonly onTerminate: () => void;
+  /** Recette du 15/12/2026, point 95 : « Terminer la phase » sans effet (la phase finit déjà cette semaine) : ligne masquée. */
+  readonly terminable?: boolean;
 }) {
   return (
     <View style={styles.card} testID="program-phase-card">
@@ -180,7 +183,7 @@ export function PhaseCard({
           </View>
         </>
       )}
-      {sole || phase.time === "PAST" ? null : (
+      {sole || phase.time === "PAST" || (phase.time === "CURRENT" && !terminable) ? null : (
         <>
           <View style={styles.separator} />
           {phase.time === "FUTURE" ? (
