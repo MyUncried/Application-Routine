@@ -604,3 +604,21 @@ Il est vérifié par `git apply --cached --check` sur `9fe48f95b`. **Préparé, 
 - `programMilestones.phaseMove` (nouveau) : début, fin et repos à échéance suivent la phase déplacée, programme à venir ou commencé.
 - Planification, programmes et domaines associés : 738 réussis, 1 ignoré.
 - `tsc` et `eslint` : propres.
+
+## Complément — modales de la période et de la structure ouvertes lignes repliées (15/12/2026)
+
+**Demande** (Hermann) : « Quand les modales de la durée du programme et de la structure des repos s'ouvrent, elle doivent s'ouvrir avec toutes les ligne repliées, et dans un second temps la ligne sélectionnée s'ouvre. »
+
+**Réalisé** :
+- `PlanningPopover` transmet `onShow` au `Modal` natif.
+- Modale de la période : elle s'ouvre toutes lignes repliées. La ligne touchée (calendrier de Début ou de Fin, roue de la Durée) se déplie à `onShow`, une fois le fondu d'apparition terminé.
+- `ProgramStructureCard` : chaque ouverture remet les lignes repliées. Sa phrase d'ouverture ne désigne aucune ligne.
+
+**Synchronisation** : classe B. La spec D-690 est complétée. Aucun texte normatif contraire.
+
+**Tests** :
+- `ProgramScreens` : un assistant `openPeriod` vérifie, à chaque ouverture, que tous les tiroirs sont fermés avant `onShow`, puis simule `onShow`.
+- Planification, programmes et domaines : 738 réussis, 1 ignoré.
+- `tsc` et `eslint` : propres.
+
+**À vérifier sur iPhone** : le moment du dépliage. `onShow` est donné par iOS à la fin de la présentation de la modale.

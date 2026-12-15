@@ -95,6 +95,7 @@ export function PlanningPopover({
   testID,
   centered = false,
   fixedTop = false,
+  onShow,
 }: {
   readonly anchor: PopoverAnchor | null;
   readonly width: number;
@@ -113,6 +114,8 @@ export function PlanningPopover({
    * défile. Sans effet hors du mode centré.
    */
   readonly fixedTop?: boolean;
+  /** Modale affichée (fin du fondu d'apparition, `Modal.onShow`) : ouverture différée d'une ligne (recette du 15/12/2026). */
+  readonly onShow?: () => void;
 }) {
   const window = useWindowDimensions();
   const insets = useSafeAreaInsets();
@@ -154,7 +157,7 @@ export function PlanningPopover({
   const pinnedTop = pinned ? Math.max(clearance, Math.min(fixedY ?? 0, window.height - clearance - (contentHeight + 2 * PANEL_PADDING))) : 0;
   if (centered)
     return (
-      <Modal visible transparent animationType="fade" statusBarTranslucent onRequestClose={onDismiss} testID={testID}>
+      <Modal visible transparent animationType="fade" statusBarTranslucent onRequestClose={onDismiss} onShow={onShow} testID={testID}>
         <Pressable style={styles.scrim} onPress={onDismiss} accessibilityRole="button" accessibilityLabel={strings.planning.form.popoverClose} testID={`${testID}-scrim`} />
         <View
           pointerEvents="box-none"
@@ -187,7 +190,7 @@ export function PlanningPopover({
     );
   const position = popoverPosition(anchor, { width: panelWidth, height: height ?? 0 }, { width: window.width, height: window.height, top: insets.top, bottom: insets.bottom });
   return (
-    <Modal visible transparent animationType="fade" statusBarTranslucent onRequestClose={onDismiss} testID={testID}>
+    <Modal visible transparent animationType="fade" statusBarTranslucent onRequestClose={onDismiss} onShow={onShow} testID={testID}>
       <Pressable style={styles.scrim} onPress={onDismiss} accessibilityRole="button" accessibilityLabel={strings.planning.form.popoverClose} testID={`${testID}-scrim`} />
       <View
         accessibilityViewIsModal

@@ -352,6 +352,21 @@ const durationWheel = () =>
   screen.UNSAFE_root.findAll((node) => Array.isArray(node.props.columns) && (node.props.columns as { testID?: string }[])[0]?.testID === "program-period-count-wheel")[0]!;
 /** Recette du 12/12/2026 : la carte de la période est une modale ; un toucher sur le fond grisé la ferme. */
 const closePeriod = () => fireEvent.press(screen.getByTestId("program-period-popover-scrim", { includeHiddenElements: true }));
+/**
+ * Recette du 15/12/2026 (Hermann) : la modale de la période s'ouvre lignes repliées ; la ligne touchée se déplie une fois la modale
+ * affichée (`Modal.onShow`, simulé ici).
+ */
+function openPeriod(testID: "program-start-date" | "program-end-date" | "program-duration"): void {
+  const opening = screen.queryByTestId("program-period-popover", { includeHiddenElements: true }) === null;
+  fireEvent.press(screen.getByTestId(testID));
+  if (!opening) return;
+  const modal = screen.getByTestId("program-period-popover", { includeHiddenElements: true });
+  // Lignes repliées tant que la modale n'est pas affichée.
+  const drawers = screen.UNSAFE_root.findAll((node) => typeof node.props.open === "boolean" && /^program-period-.*-drawer$/.test(String(node.props.testID)));
+  expect(drawers.length).toBeGreaterThan(0);
+  expect(drawers.filter((node) => node.props.open === true)).toHaveLength(0);
+  fireEvent(modal, "show");
+}
 
 describe("CE-PROG-02-C — créer ou configurer un programme (lot 3)", () => {
   it("création : plein écran, « Créer un programme », période par défaut (aujourd'hui, 4 semaines) ; « Enregistrer » actif dès qu'il y a un nom (A-E1)", async () => {
@@ -588,7 +603,7 @@ describe("Lot 3 — période du programme (D-633, D-673)", () => {
     await flush();
     expect(screen.queryByTestId("program-period")).toBeNull();
     expect(within(screen.getByTestId("program-duration")).getByText("13 semaines")).toBeTruthy();
-    fireEvent.press(screen.getByTestId("program-start-date"));
+    openPeriod("program-start-date");
     expect(screen.getByTestId("program-period")).toBeTruthy();
     expect(screen.getByText("Pendant")).toBeTruthy();
     expect(screen.getByText("Date de fin fixe")).toBeTruthy();
@@ -622,7 +637,7 @@ describe("Lot 3 — période du programme (D-633, D-673)", () => {
     const program = await createProgram({ startDate: "2030-09-15", endDate: "2030-12-14" });
     render(withService(<ProgramSheetScreen params={{ programId: program.id }} />));
     await flush();
-    fireEvent.press(screen.getByTestId("program-start-date"));
+    openPeriod("program-start-date");
     expect(screen.queryByTestId("program-end-fixed-lock")).toBeNull();
     expect(saveButton()).toBeDisabled();
     // Recette du 13/12/2026 : « Date de fin fixe » dans le même texte que les autres lignes de la carte.
@@ -638,7 +653,7 @@ describe("Lot 3 — période du programme (D-633, D-673)", () => {
     expect(saveButton()).toBeDisabled();
     fireEvent.press(screen.getByTestId("program-period-popover-scrim", { includeHiddenElements: true }));
     expect(saveButton()).toBeEnabled();
-    fireEvent.press(screen.getByTestId("program-start-date"));
+    openPeriod("program-start-date");
     expect(screen.getByTestId("program-end-fixed-switch").props.value).toBe(true);
     expect(within(screen.getByTestId("program-period-start")).getByText("1er oct. 2030")).toBeTruthy();
     fireEvent.press(screen.getByTestId("program-period-popover-scrim", { includeHiddenElements: true }));
@@ -652,7 +667,7 @@ describe("Lot 3 — période du programme (D-633, D-673)", () => {
     render(withService(<ProgramSheetScreen params={{ programId: program.id }} />));
     await flush();
     expect(screen.queryByTestId("program-period-theme")).toBeNull();
-    fireEvent.press(screen.getByTestId("program-start-date"));
+    openPeriod("program-start-date");
     const row = screen.getByTestId("program-period-theme");
     expect(within(row).getByText("Thème de couleurs")).toBeTruthy();
     // Valeur : les six pastilles du thème choisi (Doux par défaut), sans son nom.
@@ -687,7 +702,7 @@ describe("Lot 3 — période du programme (D-633, D-673)", () => {
     await flush();
     // 92 jours : la durée s'affiche en jours.
     expect(within(screen.getByTestId("program-duration")).getByText("92 jours")).toBeTruthy();
-    fireEvent.press(screen.getByTestId("program-duration"));
+    openPeriod("program-duration");
     expect(screen.getByTestId("program-period")).toBeTruthy();
     const wheel = durationWheel();
     expect(wheel.props.columns).toHaveLength(2);
@@ -712,7 +727,7 @@ describe("Lot 3 — période du programme (D-633, D-673)", () => {
     render(withService(<ProgramSheetScreen params={{ programId: program.id }} />));
     await flush();
     await runFocus();
-    fireEvent.press(screen.getByTestId("program-duration"));
+    openPeriod("program-duration");
     act(() => durationWheel().props.columns[0].onChange(24));
     expect(within(screen.getByTestId("program-end-date")).getByText("24 août 2030")).toBeTruthy();
     // Recette du lot 2 (l2-raccourcir) : la question s'ouvre dès la roue fermée, avant l'enregistrement.
@@ -726,7 +741,7 @@ describe("Lot 3 — période du programme (D-633, D-673)", () => {
     expect(within(screen.getByTestId("program-end-date")).getByText("30 sept. 2030")).toBeTruthy();
     expect(screen.queryByText("5 créneaux seront supprimés")).toBeNull();
     expect((await programs.getProgram(program.id))?.endDate).toBe("2030-09-30");
-    fireEvent.press(screen.getByTestId("program-duration"));
+    openPeriod("program-duration");
     act(() => durationWheel().props.columns[0].onChange(24));
     closePeriod();
     await flush();
@@ -751,7 +766,7 @@ describe("Lot 3 — période du programme (D-633, D-673)", () => {
     render(withService(<ProgramSheetScreen params={{ programId: program.id }} />));
     await flush();
     await runFocus();
-    fireEvent.press(screen.getByTestId("program-duration"));
+    openPeriod("program-duration");
     act(() => durationWheel().props.columns[0].onChange(41));
     await flush();
     expect(screen.queryByText("1 créneau sera supprimé")).toBeNull();
@@ -983,7 +998,7 @@ describe("D-690 — sélecteur de structure du programme", () => {
     const program = await createProgram({ startDate: "2030-09-15", endDate: "2030-12-14" });
     render(withService(<ProgramSheetScreen params={{ programId: program.id }} />));
     await flush();
-    fireEvent.press(screen.getByTestId("program-start-date"));
+    openPeriod("program-start-date");
     fireEvent(screen.getByTestId("program-end-fixed-switch"), "valueChange", true);
     closePeriod();
     openStructure();
@@ -992,7 +1007,7 @@ describe("D-690 — sélecteur de structure du programme", () => {
     expect(structureHint("placement")).toBe("Avec une date de fin fixe, les repos ne peuvent pas être insérés : ils reporteraient la fin.");
     expect(phrase()).toContain("intégrés aux périodes.");
     closeStructure();
-    fireEvent.press(screen.getByTestId("program-start-date"));
+    openPeriod("program-start-date");
     fireEvent(screen.getByTestId("program-end-fixed-switch"), "valueChange", false);
     closePeriod();
     openStructure();
@@ -1026,7 +1041,7 @@ describe("D-690 — sélecteur de structure du programme", () => {
     await enableRest();
     await customRhythm();
     closeStructure();
-    fireEvent.press(screen.getByTestId("program-start-date"));
+    openPeriod("program-start-date");
     act(() => within(screen.getByTestId("program-period-start-drawer")).UNSAFE_getByType(DatePicker).props.onDateChange(new Date(2030, 8, 25, 12, 0)));
     closePeriod();
     openStructure();
@@ -1350,7 +1365,7 @@ describe("Lot 3 — phases (D-633, D-670, A07)", () => {
     jest.spyOn(View.prototype as unknown as { measureInWindow: () => void }, "measureInWindow").mockImplementation((...args: unknown[]) => {
       (args[0] as (x: number, y: number, width: number, height: number) => void)(0, 400, 300, 44);
     });
-    fireEvent.press(screen.getByTestId("program-end-date"));
+    openPeriod("program-end-date");
     fireEvent(screen.getByTestId("program-end-fixed-switch"), "valueChange", true);
     closePeriod();
     fireEvent.press(screen.getByTestId("program-phases-add"));

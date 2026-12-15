@@ -166,6 +166,12 @@ export function ProgramSheetScreen({ params }: { readonly params: Params }) {
   const [cardOpen, setCardOpen] = useState(false);
   const [selectedRow, setSelectedRow] = useState<PeriodRow | null>(null);
   /**
+   * Recette du 15/12/2026 (Hermann : « Quand les modales de la durée du programme et de la structure des repos s'ouvrent, elle
+   * doivent s'ouvrir avec toutes les ligne repliées, et dans un second temps la ligne sélectionnée s'ouvre ») : ligne touchée
+   * dépliée une fois la modale affichée (`onShow`). [Ligne dépliée dès l'ouverture — remplacé.]
+   */
+  const pendingRowRef = useRef<PeriodRow | null>(null);
+  /**
    * Recette du 12/12/2026 (Hermann : « Aucun des paramètres modifiés dans la modale ne doivent changer le statut du bouton tant que la
    * modale n'est pas fermée. Lorsqu'elle l'est le bouton peut changer de statut et réouvrir la modale fait apparaître les choix déjà
    * validés, pas encore enregistrés ») : état d'« Enregistrer » relevé à l'ouverture de la modale de la période, affiché tant qu'elle est
@@ -753,8 +759,13 @@ export function ProgramSheetScreen({ params }: { readonly params: Params }) {
    * ferme. [Carte dans la liste, refermée par un nouveau toucher du bloc ; Durée en roue séparée — remplacé.]
    */
   const toggleCard = (row: PeriodRow) => {
-    if (!cardOpen) setCanSaveAtOpen(canSave);
-    setCardOpen(true);
+    if (!cardOpen) {
+      setCanSaveAtOpen(canSave);
+      setSelectedRow(null);
+      pendingRowRef.current = row;
+      setCardOpen(true);
+      return;
+    }
     if (row === "DURATION") {
       setSelectedRow(null);
       openWheel();
@@ -762,7 +773,16 @@ export function ProgramSheetScreen({ params }: { readonly params: Params }) {
     }
     setSelectedRow(row);
   };
+  /** Modale de la période affichée : la ligne touchée se déplie (Durée : sa roue). */
+  const showPendingRow = () => {
+    const row = pendingRowRef.current;
+    pendingRowRef.current = null;
+    if (row === null) return;
+    if (row === "DURATION") openWheel();
+    else setSelectedRow(row);
+  };
   const closeCard = () => {
+    pendingRowRef.current = null;
     setCardOpen(false);
     setSelectedRow(null);
   };
@@ -1448,6 +1468,7 @@ export function ProgramSheetScreen({ params }: { readonly params: Params }) {
         // Pleine largeur dans les marges de l'écran (le panneau est borné par `PlanningPopover`).
         width={Number.POSITIVE_INFINITY}
         onDismiss={closeCard}
+        onShow={showPendingRow}
         // D-690 (Hermann, 12/12/2026 : « Carte de période existante : la centrer verticalement et réduire ses lignes à 44 points,
         // comme PROG 13c. ») [Posée sous la partie pleine de la zone de contexte — remplacé.]
         centered

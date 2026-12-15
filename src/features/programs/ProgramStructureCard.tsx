@@ -113,6 +113,16 @@ export type ProgramStructureCardProps = {
 export function ProgramStructureCard({ open, onDismiss, setting, start, end, endFixed, periodModeLocked, onChange, programName = "" }: ProgramStructureCardProps) {
   const [selected, setSelected] = useState<Row | null>(null);
   const [reason, setReason] = useState<{ readonly row: Row; readonly text: string } | null>(null);
+  // Recette du 15/12/2026 (Hermann : « Quand les modales de la durée du programme et de la structure des repos s'ouvrent, elle doivent
+  // s'ouvrir avec toutes les ligne repliées ») : chaque ouverture repart lignes repliées (ajustement d'état pendant le rendu).
+  const [wasOpen, setWasOpen] = useState(open);
+  if (wasOpen !== open) {
+    setWasOpen(open);
+    if (open) {
+      setSelected(null);
+      setReason(null);
+    }
+  }
   const calendarWidth = usePeriodCalendarWidth();
   const rest = setting.rest;
   const durationUnit: Unit = rest?.durationUnit ?? "DAY";
