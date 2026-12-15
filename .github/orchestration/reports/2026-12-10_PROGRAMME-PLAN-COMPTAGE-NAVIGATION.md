@@ -160,3 +160,4 @@ Communiqués dans le compte rendu de livraison.
 - 14/12/2026 : D-698 étendu au début des routines et aux premier / dernier repos ; Figma 14821:26824 (début à une échéance) et PROG 13f 14821:26963 (dernier repos à une échéance). Classe B.
 - 14/12/2026 : D-699, libellés « Au début de chaque phase » / « Au début de <phase> » à la place de « À la transition de phase » ; D-668 et document de réconciliation des paliers annotés. Classe B.
 - 14/12/2026 : D-700, valeur minimale 1 pour le passage d'un palier (séances, durée) ; réconciliation des paliers § 2.7 complétée. Classe B.
+- 15/12/2026 : D-698 corrigé, format en lignes conservé — le choix « À une date | À une échéance » se fait dans le dépliage de Jusqu'au et de la date de Début, sans ligne supplémentaire ; Figma refait (14826:26924, 14826:27085), anciens écrans supprimés.

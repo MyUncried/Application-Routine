@@ -3920,19 +3920,15 @@ Classe B.
 
 Demande de Hermann du 14/12/2026 : « Quand on planifie une séance et qu'on l'associe à un programme, on devrait pouvoir définir sa date de fin en fonction de la fin de programme (comme le repos d'un programme) ou la date de fin d'une phase » ; « Ligne fin : contrôle segmenté À une date, À une échéance. La roulette échéance, ok mais pas de date montrée, le nom de l'échéance suffit. Hors programme rien ne change » ; « le repos doit reprendre la même modale […] il faut aussi le contrôle segmenté et la liste des phases » ; « Le début doit répondre à la même logique… pour le repos et pour les routines ».
 
-- **Routine rattachée à un programme** : une ligne « Fin » porte un contrôle segmenté « À une date | À une échéance », placée sous « Répétition ».
-  - **À une date** : lignes « Pendant » et « Jusqu'au » comme aujourd'hui (D-697).
-  - **À une échéance** : une ligne « Échéance » dont la valeur est le nom de l'échéance (« Fin du programme », « Fin de Renforcement ») ; dépliée, une roulette des échéances dans l'ordre chronologique : la fin de chaque phase, puis « Fin du programme » ; la roulette ne montre que les noms, sans date. Les lignes « Pendant » et « Jusqu'au » restent affichées en gris, calculées.
-- **Échéances proposées** : la fin de chaque phase qui se termine après la date de début de la routine, puis la fin du programme. Pas de fin de phase pour un programme à phase unique (D-691).
-- **Ancrage** : la fin de la routine suit l'échéance choisie si celle-ci bouge (prolongation, changement de structure D-693, copie du programme D-696) ; ce n'est pas une date recopiée.
-- **Valeur par défaut** : à une échéance, « Fin du programme », quand la routine est rattachée à un programme.
+- **Format inchangé** (D-697) : pas de ligne supplémentaire. Le choix se fait dans le dépliage de la valeur concernée : contrôle segmenté « À une date | À une échéance », puis le calendrier (à une date) ou la roulette des échéances (à une échéance), qui ne montre que les noms, sans date.
+- **Fin d'une routine rattachée** : dans le dépliage de « Jusqu'au ». À une échéance, la valeur de « Jusqu'au » devient le nom de l'échéance (« Fin du programme », « Fin de Renforcement ») ; « Pendant » est alors grisé, calculé. Roulette : la fin de chaque phase dans l'ordre chronologique, puis « Fin du programme ». Par défaut : à une échéance, « Fin du programme ».
+- **Début d'une routine rattachée** : dans le dépliage de la date de « Début ». À une échéance, la date est remplacée par le nom de l'échéance (« Début de Renforcement ») ; l'heure reste une valeur séparée. Roulette : « Début du programme », puis le début de chaque phase. Par défaut : à une date, aujourd'hui.
+- **Repos (carte de structure)** : « Premier repos » (mode Personnalisé) et « Dernier repos » utilisent le même contrôle dans leur dépliage (débuts pour le premier, fins pour le dernier) ; à une date : calendrier. Valeur par défaut du dernier repos : « Fin du programme ».
+- **Ancrage** : la date suit l'échéance choisie si celle-ci bouge (prolongation, changement de structure D-693, copie du programme D-696) ; ce n'est pas une date recopiée.
 - **Borne** : une routine ne dépasse jamais la fin de son programme.
-- **Hors programme** : rien ne change ; pas de ligne « Fin ».
-- Figma : « P-Planifier une séance — Format en lignes, Fin à une échéance » (14820:26788).
-- **Début d'une routine rattachée** : la ligne « Début » porte le même contrôle « À une date | À une échéance ». À une échéance : ligne « Échéance » (« Début du programme », « Début de Mobilité »…, roulette des débuts dans l'ordre chronologique, sans date) puis ligne « Heure », qui reste une valeur séparée. Par défaut : à une date, aujourd'hui.
-- **Repos (carte de structure)** : « Premier repos » (mode Personnalisé) et « Dernier repos » utilisent le même contrôle et les mêmes roulettes (débuts pour le premier, fins pour le dernier) ; à une date : calendrier. Valeur par défaut du dernier repos : « Fin du programme ».
-- **Échéances proposées (toutes)** : seulement celles qui tombent aujourd'hui ou plus tard ; une échéance de fin antérieure à l'échéance de début n'est pas proposée ; programme à phase unique : seulement « Début du programme » et « Fin du programme ».
-- Figma : « P-Planifier une séance — Format en lignes, Début à une échéance » (14821:26824) ; « PROG 13f Créer un programme — Structure, dernier repos à une échéance » (14821:26963).
+- **Hors programme** : rien ne change ; pas de contrôle segmenté.
+- **Échéances proposées** : seulement celles qui tombent aujourd'hui ou plus tard ; une échéance de fin antérieure à l'échéance de début n'est pas proposée ; programme à phase unique : seulement « Début du programme » et « Fin du programme ».
+- Figma : « P-Planifier une séance — Format en lignes, Fin à une échéance » (14826:26924) ; « … Début à une échéance » (14826:27085) ; « PROG 13f Créer un programme — Structure, dernier repos à une échéance » (14821:26963).
 
 Classe B.
 
