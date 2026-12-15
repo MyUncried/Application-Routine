@@ -25,7 +25,7 @@ import {
 import { fillTemplate } from "@/features/activities/movementChoicePresentation";
 import type { MilestoneCalendar } from "@/domain/planning/routineMilestones";
 import { computeProgramCalendar } from "@/domain/programs/programCalendar";
-import { milestoneChoices, milestoneDate, PROGRAM_END, sameMilestone, type MilestoneChoice, type ProgramMilestone } from "@/domain/programs/programMilestones";
+import { milestoneChoices, milestoneDate, PROGRAM_END, sameMilestone, withFallback, type MilestoneChoice, type ProgramMilestone } from "@/domain/programs/programMilestones";
 import { milestoneLabel as milestoneText } from "@/features/programs/milestoneLabel";
 import type { PhaseSetting } from "@/domain/programs/ProgramStructure";
 import { DateCalendar } from "@/features/planning/PlanningControls";
@@ -657,7 +657,7 @@ export function PlanningScreen({ params }: { readonly params: Params }) {
           ...validateRoutineDraft(draft).filter((issue) => issue !== "NAME_REQUIRED" && issue !== "INVALID_FREQUENCY"),
           ...(shown.grid.points.some((row) => row[editing.column] === true) ? [] : ["EMPTY_SLOT" as const]),
         ];
-  const canSave = blocking.length === 0 && !saving && catalogue.status === "ready";
+  const canSaveForm = blocking.length === 0 && !saving && catalogue.status === "ready";
   // Lot 2 (D-635 ; D-669 A11, O2 ; B13) : en modification depuis le Journal, les dates sont bornées par la période du programme
   // de la routine (ou du programme choisi), comme à la création. Une routine qui déborde déjà (A-E3) reçoit « Ajuster les dates »
   // à l'enregistrement. [Recette du 23/11/2026 (d4) : dates non bornées en modification, créneaux gardés hors programme (D-566)
@@ -988,10 +988,34 @@ export function PlanningScreen({ params }: { readonly params: Params }) {
   const milestoneLabel = (milestone: ProgramMilestone) => milestoneText(milestone, milestoneContext?.phases ?? [], shownProgram?.name ?? "");
   const startChoices: readonly MilestoneChoice[] =
     milestoneContext === null ? [] : milestoneChoices(milestoneContext.calendar, "START", today, form.startMilestone === null ? {} : { keep: form.startMilestone });
+  /*
+   * Recette du 15/12/2026 (Hermann : « il faut que la modale Fin n'affiche que les phases postérieures à celle choisie dans début si
+   * une a été choisie » ; « Il faut mettre une valeur par défaut, par exemple "À redéfinir" si la valeur actuelle n'est plus
+   * compatible ») : fin compatible — jamais avant le début, et, avec un début « Début de <phase> », la fin de cette phase ou d'une
+   * phase suivante, ou la fin du programme. Une fin à une échéance devenue incompatible s'affiche aussitôt « À redéfinir » ;
+   * l'enregistrement attend un nouveau choix.
+   */
+  const phaseIndexOf = (milestone: ProgramMilestone | null): number | null => {
+    if (milestone === null || milestoneContext === null) return null;
+    const shown = withFallback(milestone, milestoneContext.calendar.phases);
+    return shown.kind === "PHASE_START" || shown.kind === "PHASE_END" ? milestoneContext.calendar.phases.findIndex((phase) => phase.id === shown.phaseId) : null;
+  };
+  const startPhaseIndex = startFollows ? phaseIndexOf(form.startMilestone) : null;
+  const endAllowed = (milestone: ProgramMilestone) => {
+    if (milestoneContext === null) return true;
+    if (milestoneDate(milestone, milestoneContext.calendar) < form.startDate) return false;
+    const index = phaseIndexOf(milestone);
+    return startPhaseIndex === null || index === null || index >= startPhaseIndex;
+  };
+  const endToRedefine = endFollows && !endAllowed(form.endMilestone!);
   const endChoices: readonly MilestoneChoice[] =
     milestoneContext === null
       ? []
-      : milestoneChoices(milestoneContext.calendar, "END", today, { notBefore: form.startDate, ...(form.endMilestone === null ? {} : { keep: form.endMilestone }) });
+      : milestoneChoices(milestoneContext.calendar, "END", today, {
+          notBefore: form.startDate,
+          ...(form.endMilestone === null || endToRedefine ? {} : { keep: form.endMilestone }),
+        }).filter((choice) => endAllowed(choice.milestone));
+  const canSave = canSaveForm && !endToRedefine;
   /** Date de fin d'une échéance : jamais avant le début, jamais après la fin du programme (D-698). */
   const endDateOf = (milestone: ProgramMilestone, startDate: LocalDate, calendar: MilestoneCalendar) => {
     const date = milestoneDate(milestone, calendar);
@@ -1014,14 +1038,21 @@ export function PlanningScreen({ params }: { readonly params: Params }) {
       if (milestone === null) return { ...current, endMilestone: null };
       return { ...withEndDate(current, endDateOf(milestone, current.startDate, milestoneContext.calendar)), endMilestone: milestone };
     });
-  const milestoneColumn = (choices: readonly MilestoneChoice[], current: ProgramMilestone | null, onPick: (milestone: ProgramMilestone) => void, testID: string): WheelColumn => ({
-    values: choices.map((_, index) => index),
-    selected: Math.max(0, choices.findIndex((choice) => sameMilestone(choice.milestone, current))),
+  /** `redefine` : première position « À redéfinir » (valeur incompatible), sélectionnée ; tourner la roulette choisit une échéance. */
+  const milestoneColumn = (
+    choices: readonly MilestoneChoice[],
+    current: ProgramMilestone | null,
+    onPick: (milestone: ProgramMilestone) => void,
+    testID: string,
+    redefine = false,
+  ): WheelColumn => ({
+    values: [...(redefine ? [-1] : []), ...choices.map((_, index) => index)],
+    selected: redefine ? -1 : Math.max(0, choices.findIndex((choice) => sameMilestone(choice.milestone, current))),
     onChange: (index) => {
       const choice = choices[index];
       if (choice !== undefined) onPick(choice.milestone);
     },
-    format: (index) => (choices[index] === undefined ? "" : milestoneLabel(choices[index]!.milestone)),
+    format: (index) => (index === -1 ? t.toRedefine : choices[index] === undefined ? "" : milestoneLabel(choices[index]!.milestone)),
     width: MILESTONE_WHEEL_WIDTH,
     accessibilityLabel: t.milestoneWheel,
     testID,
@@ -1034,7 +1065,7 @@ export function PlanningScreen({ params }: { readonly params: Params }) {
   /** Segmenté du tiroir de la ligne Fin : le tiroir reste ouvert, le calendrier ou la roulette prend la suite. */
   const changeEndBound = (value: "DATE" | "MILESTONE") => chooseEndMilestone(value === "DATE" ? null : (form.endMilestone ?? PROGRAM_END));
   /** Valeur de la ligne Fin (routine rattachée) : la date, ou le nom de l'échéance (D-698). */
-  const endValue = endFollows ? milestoneLabel(form.endMilestone!) : formatShortDate(form.endDate);
+  const endValue = endToRedefine ? t.toRedefine : endFollows ? milestoneLabel(form.endMilestone!) : formatShortDate(form.endDate);
 
   /** D-697 : changement d'unité (roulette) ; le nombre est ramené dans les bornes de la nouvelle unité (1..12 semaines, 1..31 jours). */
   const changeUnit = (unit: FormDraft["unit"]) =>
@@ -1545,7 +1576,7 @@ export function PlanningScreen({ params }: { readonly params: Params }) {
                           </View>
                           {endFollows ? (
                             <View style={styles.wheel}>
-                              <PlanningWheel height={WHEEL_HEIGHT} columns={[milestoneColumn(endChoices, form.endMilestone, chooseEndMilestone, "planning-end-milestone-wheel")]} android={null} />
+                              <PlanningWheel height={WHEEL_HEIGHT} columns={[milestoneColumn(endChoices, form.endMilestone, chooseEndMilestone, "planning-end-milestone-wheel", endToRedefine)]} android={null} />
                             </View>
                           ) : (
                             calendar(form.endDate, form.startDate, boundWindow?.end, (value) => setForm((current) => (current === null ? current : withEndDate(current, value))), "planning-end-calendar")

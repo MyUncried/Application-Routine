@@ -279,6 +279,8 @@ export const planning = {
     milestoneWheel: "Échéance du programme",
     milestoneProgramStart: "Début du programme",
     milestoneProgramEnd: "Fin du programme",
+    // Recette du 15/12/2026 (Hermann) : fin à une échéance devenue incompatible avec le début.
+    toRedefine: "À redéfinir",
     milestonePhaseStart: "Début de {name}",
     milestonePhaseEnd: "Fin de {name}",
     program: "Programme",

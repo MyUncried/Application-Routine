@@ -402,7 +402,7 @@ export const programs: Widen<typeof frPrograms> = {
     activeSince: "{program} · level {rank} active since {date}",
     activeSinceNoProgram: "Level {rank} active since {date}",
     none: "No levels",
-    passNext: "Move to the next level",
+    passNext: "Levels triggered",
     natures: { MANUAL: "Manual", DURATION: "Duration", SESSIONS: "Sessions", PHASE_TRANSITION: "Phase start" },
     natureChoices: {
       MANUAL: "Manually",

@@ -271,7 +271,7 @@ describe("feuille des paliers — recette du 14/12", () => {
     // [« actif » au-dessus du tableau — remplacé le 14/12/2026 par l'astérisque du titre.]
     expect(screen.queryByTestId("routine-levels-active-strip")).toBeNull();
     expect(within(screen.getByTestId("levels-header-2")).getByTestId("levels-active-mark")).toBeTruthy();
-    expect(StyleSheet.flatten(screen.getByText(/Passer au palier suivant/).props.style).fontSize).toBe(13);
+    expect(StyleSheet.flatten(screen.getByText(/Paliers déclenchés/).props.style).fontSize).toBe(13);
   });
 
   it("photo de l'exercice dans le gabarit ; gabarit vide sans média", async () => {

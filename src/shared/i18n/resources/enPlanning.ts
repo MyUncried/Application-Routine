@@ -205,6 +205,7 @@ export const planning: Widen<typeof frPlanning> = {
     milestoneWheel: "Program milestone",
     milestoneProgramStart: "Program start",
     milestoneProgramEnd: "Program end",
+    toRedefine: "To be redefined",
     milestonePhaseStart: "Start of {name}",
     milestonePhaseEnd: "End of {name}",
     program: "Program",

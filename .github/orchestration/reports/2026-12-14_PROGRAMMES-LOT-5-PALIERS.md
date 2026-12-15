@@ -556,3 +556,32 @@ Il est vérifié par `git apply --cached --check` sur `9fe48f95b`. **Préparé, 
 - Intégration Planifier : ordre des lignes, cadre unique, Pendant actif qui recalcule la Fin, retour à l'échéance.
 - Programmes et planification : 557 réussis, 1 ignoré.
 - `tsc` et `eslint` : propres.
+
+## Complément — fin compatible avec le début, « À redéfinir », « Paliers déclenchés » (15/12/2026)
+
+**Demandes** (Hermann) :
+- « il faut que la modale Fin n'affiche que les phases postérieures à celle choisie dans début si une a été choisie » ;
+- « Écran palier : changer le texte "Passer au palier suivant" par "Paliers déclenchés" » ;
+- « La modale Fin est mise à jour mais seulement quand on l'ouvre. Il faut mettre une valeur par défaut, par exemple "À redéfinir" si la valeur actuelle n'est plus compatible. »
+
+**Réalisé** :
+- Planifier : la roulette de Fin ne propose que les fins compatibles avec le début : jamais avant lui, et la phase du début, les phases suivantes ou la fin du programme.
+- Quand le début change et rend la fin incompatible :
+  - la ligne Fin affiche aussitôt « À redéfinir » ;
+  - la roulette commence par « À redéfinir » ;
+  - l'enregistrement reste grisé jusqu'à un nouveau choix.
+- Feuille Paliers : l'en-tête de la règle de passage et le titre de la feuille d'actions deviennent « Paliers déclenchés ». Le bouton du Journal garde « Passer au palier suivant ».
+
+**Interprétations à confirmer** :
+- la fin de la phase choisie au début reste proposée ;
+- seul l'en-tête de la feuille Paliers change.
+
+**Synchronisation** : classe B.
+- La spec D-698 est complétée.
+- Le contrat d'écran (chapitre 13) est annoté.
+- Le patch du registre (D-701) est complété et vérifié sur `9fe48f95b` : préparé, non appliqué.
+
+**Tests** :
+- Nouveau test d'intégration : fins filtrées, « À redéfinir » sans ouvrir la modale, enregistrement bloqué puis rétabli.
+- Planification, programmes et i18n : 636 réussis, 1 ignoré.
+- `tsc` et `eslint` : propres.

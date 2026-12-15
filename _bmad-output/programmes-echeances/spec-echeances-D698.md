@@ -156,3 +156,11 @@ Demande de Hermann : « Remet la ligne pendant avant la ligne fin. Si une éché
 - Pendant toujours modifiable ; avec une fin à une échéance, le tourner (nombre ou unité) fait passer la fin « À une date », à la date exacte calculée ; l'échéance se rechoisit dans le tiroir de Fin. [Pendant grisé et calculé à une échéance (D-698, Figma 14820:26788) — remplacé.]
 - Un seul cadre de Programme à Fin (Programme, Début, Répétition, Jours, Pendant, Fin). [Deux cadres (D-697) — remplacé.] Occurrence seule : cadre de Programme et Début, sans répétition (inchangé).
 - Classe **B** : cette spec ; précision ajoutée au patch du registre (préparé, non appliqué).
+
+## Fin compatible avec le début ; « À redéfinir » (15/12/2026)
+
+Demandes de Hermann : « il faut que la modale Fin n'affiche que les phases postérieures à celle choisie dans début si une a été choisie » ; « La modale Fin est mise à jour mais seulement quand on l'ouvre. Il faut mettre une valeur par défaut, par exemple "À redéfinir" si la valeur actuelle n'est plus compatible. »
+
+- Fins proposées : jamais avant le début ; avec un début « Début de <phase> », la fin de cette phase, des phases suivantes, ou la fin du programme. [Interprétation : la fin de la phase choisie au début reste proposée.]
+- Fin à une échéance devenue incompatible (début déplacé après elle) : la ligne Fin affiche aussitôt « À redéfinir » ; la roulette de Fin commence par « À redéfinir », puis les fins compatibles ; l'enregistrement est grisé jusqu'au nouveau choix. Aucune échéance n'est choisie d'office.
+- Classe **B** (précise D-698) : cette spec ; patch du registre déjà porteur de D-698 (préparé, non appliqué).

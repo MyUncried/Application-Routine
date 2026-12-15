@@ -1183,6 +1183,71 @@ describe("Planifier depuis un programme (PROG-CAT-01)", () => {
     expect(routine?.repetition?.end).toEqual({ kind: "UNTIL", date: "2030-08-31" });
   });
 
+  /**
+   * Recette du 15/12/2026 (Hermann) : « la modale Fin n'affiche que les phases postérieures à celle choisie dans début » ; une fin
+   * devenue incompatible s'affiche « À redéfinir » sans ouvrir la modale, et l'enregistrement attend un nouveau choix.
+   */
+  it("fin : phases à partir de celle du début ; fin incompatible « À redéfinir » aussitôt, enregistrement bloqué", async () => {
+    const programs = new ProgramService({ repository: new SqliteProgramRepository(database), planning, newId: () => "prog-1", now: () => new Date(2030, 0, 1) });
+    const saved = await programs.createProgram({ name: "Genou", objective: "", startDate: "2030-08-05", endDate: "2030-08-25", painTracking: false });
+    if (saved.status !== "SAVED") throw new Error(saved.status);
+    jest.spyOn(programs, "calendarVersions").mockImplementation(async () => [
+      {
+        effectiveFrom: "2030-08-05",
+        anchorDate: "2030-08-05",
+        setting: {
+          periodMode: "ROLLING",
+          periodDays: 7,
+          prescribedDays: 21,
+          rest: null,
+          restMode: "INTEGRATED",
+          phases: [
+            { id: "a", periods: 1, adjustDays: 0, name: "Mobilité" },
+            { id: "b", periods: 1, adjustDays: 0, name: "Renforcement" },
+            { id: "c", periods: 1, adjustDays: 0, name: "Course" },
+          ],
+        },
+      },
+    ]);
+    const created = await sessions.createStructured(input("Gainage"));
+    const referentials = { listCategories: jest.fn(async () => []) } as unknown as ReferentialService;
+    render(
+      <TestSafeAreaProvider>
+        <SessionServiceContext.Provider value={new SessionService(sessions)}>
+          <ReferentialServiceContext.Provider value={referentials}>
+            <PlanningServiceContext.Provider value={planning}>
+              <ProgramServiceContext.Provider value={programs}>
+                <PlanningScreen params={{ sessionId: created.id, date: START, programId: "prog-1" }} />
+              </ProgramServiceContext.Provider>
+            </PlanningServiceContext.Provider>
+          </ReferentialServiceContext.Provider>
+        </SessionServiceContext.Provider>
+      </TestSafeAreaProvider>,
+    );
+    await flush();
+    enableRepetition();
+    fireEvent.press(screen.getByTestId("planning-weekday-1"));
+    fireEvent.press(screen.getByTestId("planning-until-row"));
+    expect(wheelLabels("planning-end-milestone-wheel")).toEqual(["Fin de Mobilité", "Fin de Renforcement", "Fin du programme"]);
+    turnWheel("planning-end-milestone-wheel", 0);
+    expect(rowText("planning-until-row", "Fin de Mobilité")).toBeTruthy();
+    fireEvent.press(screen.getByTestId("planning-until-row"));
+    // Début « Début de Renforcement » : la fin de Mobilité n'est plus compatible — « À redéfinir » sans ouvrir la modale.
+    fireEvent.press(screen.getByTestId("planning-start-date"));
+    chooseBound("planning-start-date-drawer", "MILESTONE");
+    turnWheel("planning-start-milestone-wheel", 2);
+    expect(rowText("planning-start-date", "Début de Renforcement")).toBeTruthy();
+    fireEvent.press(screen.getByTestId("planning-start-date"));
+    expect(rowText("planning-until-row", "À redéfinir")).toBeTruthy();
+    expect(validateEnabled()).toBe(false);
+    // La modale Fin ne propose que Renforcement et la suite, après « À redéfinir ».
+    fireEvent.press(screen.getByTestId("planning-until-row"));
+    expect(wheelLabels("planning-end-milestone-wheel")).toEqual(["À redéfinir", "Fin de Renforcement", "Fin du programme"]);
+    turnWheel("planning-end-milestone-wheel", 0);
+    expect(rowText("planning-until-row", "Fin de Renforcement")).toBeTruthy();
+    expect(validateEnabled()).toBe(true);
+  });
+
   it("hors programme : aucun segmenté ni échéance (D-698)", async () => {
     const created = await sessions.createStructured(input("Gainage"));
     await renderPlanning({ sessionId: created.id, date: START });

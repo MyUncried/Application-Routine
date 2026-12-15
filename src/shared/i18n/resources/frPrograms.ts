@@ -537,7 +537,8 @@ export const programs = {
     activeSinceNoProgram: "Palier {rank} actif depuis le {date}",
     /** [interprétation] Aucun palier encore. */
     none: "Aucun palier",
-    passNext: "Passer au palier suivant",
+    // Recette du 15/12/2026 (Hermann : « Écran palier : changer le texte "Passer au palier suivant" par "Paliers déclenchés" »).
+    passNext: "Paliers déclenchés",
     natures: { MANUAL: "Manuel", DURATION: "Durée", SESSIONS: "Séances", PHASE_TRANSITION: "Début de phase" },
     /** [interprétation] Choix de la règle de passage (feuille d'actions). */
     natureChoices: {
