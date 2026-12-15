@@ -143,3 +143,30 @@ describe("D-692 — AMRAP : Mode Distance", () => {
     expect(screen.queryByTestId("execution-sheet-row-result-measure", hidden)).toBeNull();
   });
 });
+
+// D-693 (Hermann, 15/12/2026, « À tous ») : Distance proposée dans le Mode des autres formats qui l'admettent.
+function singleCard(key: "EMOM" | "STRENGTH" | "DEATH_BY"): { readonly draft: SessionDraft; readonly cardId: string } {
+  let n = 0;
+  const newId = () => `g${++n}`;
+  const answers = initialAnswers(key);
+  const exercise: SessionDraftExercise = { ...createExerciseDraft("m1", 0), name: "Mvt m1", sourceMovementId: "movement-m1", structuralPosition: "BEFORE_TOUR" };
+  const values: MovementValues = { ...initialMovementValues(key, answers, exercise), mode: "REPETITIONS" };
+  const built = buildModelElements(key, answers, [{ exercise, values }], newId).map((element) =>
+    element.kind === "EXERCISE" ? { kind: "CIRCUIT" as const, circuit: { id: newId(), repeatCount: 1, nature: "SERIES" as const, originModel: key, exercises: [element.exercise] } } : element,
+  );
+  const draft = appendModelToDraft({ ...createEmptyDraft(), name: "Séance" } as SessionDraft, built, newId);
+  return { draft, cardId: structureCircuits(draft.structure!)[0]!.id };
+}
+
+describe("D-693 — Mode Distance des autres formats", () => {
+  it.each(["EMOM", "STRENGTH", "DEATH_BY"] as const)("%s : la ligne Mode propose Distance, sans « Autre résultat mesuré »", async (key) => {
+    const { draft, cardId } = singleCard(key);
+    await openMovement(draft, cardId);
+    expect(screen.getByTestId("execution-sheet-mode-control-DISTANCE", hidden)).toBeTruthy();
+    await act(async () => {
+      fireEvent.press(screen.getByTestId("execution-sheet-mode-control-DISTANCE", hidden));
+    });
+    expect((screen.getByTestId("execution-sheet-mode-control-DISTANCE", hidden).props.accessibilityState as { readonly selected?: boolean }).selected).toBe(true);
+    expect(screen.queryByTestId("execution-sheet-row-result-measure", hidden)).toBeNull();
+  });
+});

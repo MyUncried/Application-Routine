@@ -58,6 +58,13 @@ function firstNumber(rows: readonly SeriesRow[]): number | null {
 }
 
 function valuesOf(model: FormatModelKey, exercise: SessionDraftExercise): MovementValues {
+  const values = modelValuesOf(model, exercise);
+  // D-693 (Hermann, 15/12/2026, « À tous ») : unité et mesure d'un mouvement en Distance relues pour tout format.
+  const parameters = exercise.executionParameters;
+  return parameters.mode === "DISTANCE" && parameters.distance !== undefined && values.distance === undefined ? { ...values, distance: parameters.distance } : values;
+}
+
+function modelValuesOf(model: FormatModelKey, exercise: SessionDraftExercise): MovementValues {
   const parameters = exercise.executionParameters;
   const rows = seriesRowsOf(parameters);
   const mode = parameters.mode ?? "REPETITIONS";
