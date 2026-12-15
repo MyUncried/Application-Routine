@@ -177,3 +177,9 @@ Communiqués dans le compte rendu de livraison.
 - Figma : « PROG 13h Créer un programme — Plusieurs repos » (14830:26981), placé après PROG 13d ; écrans suivants de la rangée décalés de 482.
 - Classe B. Aucun test applicable (documentation). À vérifier sur iPhone après développement : dépliage, grisage des dates en conflit, suppression par glissement.
 - 2026-12-15 (complément) : D-702 — titre « Repos » de la carte ; PROG 13h montre un repos périodique déplié (avec Premier et Dernier repos) et un repos unique replié. Aucun test applicable.
+
+## 2026-12-15 — D-703 dynamique de création, D-704 page « Créer un programme »
+
+- Constat de recette (iPhone, 15/12/2026) : 5 phases impossibles sur 5 semaines, « + » grisé avec une dernière phase de 2 semaines, durée de phase non modifiable (fin non fixe), « 2 semaines » affichées « 20 jours » avec un début un mardi. Cause dans le code non diagnostiquée : à faire vérifier par la session de développement.
+- Registre : D-703 et D-704 créées ; annotations datées dans D-670 et D-691. Contrat CE-PROG-02-C et analyse des formats annotés.
+- Classe B. Aucun test applicable (documentation). Figma de la page « Créer un programme » et de « Découper en » : non dessinés.

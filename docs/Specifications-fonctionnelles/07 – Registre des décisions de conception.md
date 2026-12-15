@@ -3703,10 +3703,10 @@ Classe B, cible de conception. Pas de modification du code ni de Figma. Restent 
 Décisions de Hermann du 10/12/2026 sur le [calendrier d'un programme](../KODJO-Programme-calendrier-repos-phases-2026-12-10.md) : « Ok pour tous, sauf P5 que je ne comprends pas » ; après explication, « Ok pour P5 » ; « quand on change le nombre de périodes d'une phase, qui est entre deux […] il faut demander à l'utilisateur si on repousse le programme ou si on réduit la phase qui suit » ; « Terminer une phase, il faut là aussi demander, soit on raccourcit soit la phase suivante se rallonge ».
 
 - **P1 à P9 validées** : affichage Durée / Fin en inséré, troncature d'un repos en intégré, fractions de phase calculées, première semaine partielle en calendaire, répartition à l'ajout de phase, suppression d'une phase future, « Terminer la phase » en glissant, modification de repos à partir de demain, conversion jours / semaines sans arrondi.
-- **Durée d'une phase suivie d'une autre phase**, la question est posée à l'utilisateur :
+- **Durée d'une phase suivie d'une autre phase**, la question est posée à l'utilisateur : [Remplacé le 15/12/2026 par D-703 : plus de question ; l'interrupteur « Date de fin fixe » décide.]
   - pour l'allonger : « Repousser le programme » (phases suivantes décalées, fin reportée) ou « Réduire la phase suivante » (fin inchangée ; indisponible si la phase suivante ne peut pas céder assez, elle garde au moins une période) ;
   - pour la raccourcir : « Avancer la fin du programme » ou « Allonger la phase suivante ».
-- **« Terminer la phase »** : même choix que pour raccourcir, « Avancer la fin du programme » ou « Allonger la phase suivante », dans la fenêtre de confirmation.
+- **« Terminer la phase »** : même choix que pour raccourcir, [Remplacé le 15/12/2026 par D-703 : fin libre, la fin avance ; fin fixe, la phase suivante s'allonge.] « Avancer la fin du programme » ou « Allonger la phase suivante », dans la fenêtre de confirmation.
 - **Dernière phase** : la modifier change la date de fin du programme, sans question.
 - **Échéance ferme** (D-669 A01) : l'option qui la déplacerait est indisponible et le conflit est expliqué.
 - Remplace, dans D-633, le « décalage en bloc des phases suivantes » automatique (annotation datée).
@@ -3820,7 +3820,7 @@ Décision de Hermann du 12/12/2026 (« Je valide »), sur la question de la sess
 - **Phase unique** : un programme sans découpage a une phase qui couvre tout le programme. Le cadre affiche son nom et sa durée, au style des autres phases, avec « + ».
 - **Nom** : propre à la phase, vide par défaut. Vide, le cadre affiche le nom du programme et le suit ; en création, nom du programme vide, le libellé indicatif « Nom du programme ». Renommer la phase ne renomme pas le programme.
 - **Toucher le cadre** : il se sélectionne et ouvre la carte de phase : Nom, Durée (celle du programme, lecture seule, grisée), Volume. Ni « Supprimer la phase » ni « Terminer la phase ».
-- **Premier « + »** : coupe la phase unique au milieu, arrondi à la période ; elle garde son nom et la moitié supérieure, la nouvelle phase prend la seconde. Même principe que les ajouts suivants. Désactivé si le programme compte moins de 2 périodes complètes (D-669 A05).
+- **Premier « + »** : [Remplacé le 15/12/2026 par D-703 : en fin libre, « + » ajoute une phase de même durée que la précédente et le programme s'allonge ; en fin fixe, il prend sur la dernière phase qui peut céder.] coupe la phase unique au milieu, arrondi à la période ; elle garde son nom et la moitié supérieure, la nouvelle phase prend la seconde. Même principe que les ajouts suivants. Désactivé si le programme compte moins de 2 périodes complètes (D-669 A05).
 - **Suppression quand il reste deux phases** : la phase restante couvre tout le programme et garde son nom ; les paliers « À la transition de phase » passent en Manuel, avec un message (A10).
 - **Paliers** : « À la transition de phase » n'est proposé qu'à partir de deux phases.
 - **Données** : tout programme existant sans phase reçoit une phase sans nom à la migration.
@@ -3993,3 +3993,33 @@ Demande de Hermann du 15/12/2026 : « autoriser de définir plusieurs repos pour
 - Figma : « PROG 13h Créer un programme — Plusieurs repos » (14830:26981).
 
 Classe B. Remplace, dans D-690, l'interrupteur « Repos » et le repos unique par programme.
+
+### D-703 — Dynamique de création d'un programme : durée, fin et phases
+
+Demandes de Hermann du 15/12/2026 (recette iPhone : impossible de créer 5 phases d'une semaine dans un programme de 5 semaines, « + » grisé, durée non modifiable) : « On doit d'abord se poser la question de la dynamique de création d'un programme entre les dates de début, de fin, et les phases » ; « On doit pouvoir créer une structure de programme avec des phases en quelques clics ». Logique validée le 15/12/2026.
+
+- **Durée = somme des phases.** Il n'y a pas d'enveloppe séparée à répartir. Avec une seule phase, « Pendant » (carte des dates) règle cette phase. Avec plusieurs, modifier « Pendant » fait absorber l'écart par la dernière phase ; si elle ne peut pas raccourcir assez, les phases précédentes cèdent, de la fin vers le début, chacune gardant au moins une période. Les phases ne peuvent donc jamais dépasser le programme.
+- **L'interrupteur « Date de fin fixe » décide de ce qui bouge**, sans question :
+  - *Fin libre* (défaut) : « + » ajoute une phase à la fin, de même durée que la précédente, et le programme s'allonge ; changer la durée d'une phase décale les suivantes et la fin ; « Terminer la phase » avance la fin.
+  - *Fin fixe* : « + » prend la moitié (arrondie vers le bas, au moins une période) de la dernière phase qui dure au moins 2 périodes ; les phases qui la séparent de la fin se décalent ; refus avec message si toutes les phases durent une période (« Toutes les phases durent une semaine : allonge le programme ou débloque la date de fin. »). Changer la durée d'une phase est compensé par la phase suivante (la précédente pour la dernière), sinon par la plus proche qui peut céder ; refus seulement si aucune ne le peut. « Terminer la phase » allonge la phase suivante.
+- **« Découper en »** : ligne de la carte de phase, roulette de 2 au nombre de périodes de la phase. Coupe la phase en N phases de durée égale (le reste va aux premières), sans changer la durée du programme, en fin libre comme en fin fixe. Les nouvelles phases sont sans nom ; le cadre affiche « Phase 2 », « Phase 3 »… et elles prennent les couleurs suivantes du thème (D-694). Absente si la phase dure une seule période.
+- **Semaine partielle** (période hebdomadaire, D-701) : au début ou à la fin du programme, elle compte comme une semaine et peut faire une phase à elle seule. Une phase de 2 semaines commençant un mardi va du mardi au dimanche suivant. La fin d'un programme hebdomadaire tombe un dimanche. La frise affiche la durée dans la même unité que la carte de phase.
+- **Échéance ferme** (D-669 A01) : inchangée.
+
+Classe B. Remplace, dans D-670, la question posée à chaque changement de durée et le choix de « Terminer la phase » ; dans D-691, la coupure au milieu du premier « + » ; dans D-633, l'ajout par moitié de la phase précédente.
+
+### D-704 — Page « Créer un programme » : première version, structure seule
+
+Demandes de Hermann du 15/12/2026 : « il faut déjà un écran d'accueil » (points d'entrée par intention, configuration initialisée avant l'éditeur) ; « un choix de format ne bloque en rien l'utilisateur pour changer et ajuster le programme ».
+
+- **Page plein écran**, forme de « Créer un exercice » (cartes avec pictogramme et phrase d'usage), pas de modale. Elle s'ouvre avant l'écran du programme.
+- **Entrées**, dans l'ordre :
+  - *Programme libre* : fin libre, une phase de 4 semaines ;
+  - *Blocs* : fin libre, 3 phases de 3 semaines (Accumulation, Intensification, Réalisation) ;
+  - *Cycles avec décharge* : une question, le nombre de cycles (3) ; phases Charge 1 (3 semaines), Décharge 1 (1 semaine), Charge 2, Décharge 2… ; fin libre ;
+  - *Objectif date* : une question, la date de l'échéance, qui devient la date de fin fixe ; phases Base, Développement, Affûtage (50 / 35 / 15 %, affûtage de 1 à 2 semaines) calculées à rebours ;
+  - *Partir d'un programme* : liste des programmes de l'utilisateur, puis fenêtre « Dupliquer le programme » (D-696) ; accueillera plus tard les modèles Kodjo.
+- **Après le choix**, l'écran du programme s'ouvre avec un programme ordinaire, entièrement modifiable (D-703) ; aucun lien n'est gardé avec le format.
+- **Plus tard** : questionnaires complets (routines, paliers, choix guidé des séances) ; Marche-course, Reprise et Défi quotidien arrivent avec les modèles Kodjo.
+
+Classe B. Première étape de l'orientation du 13/12/2026 sur les formats de programme.
