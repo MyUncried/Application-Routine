@@ -167,7 +167,9 @@ export class RoutineLevelService {
 
   /**
    * Agenda (recette du 16/12/2026, points 64 et 65) : rang du palier projeté de chaque créneau du jour et à venir jusqu'à `until`,
-   * par clé d'occurrence ; `null` sans palier. Lecture sans écriture.
+   * par clé d'occurrence ; `null` sans palier. Lecture sans écriture. Créneau commencé : palier appliqué à son départ (palier figé,
+   * C36), aucune mention s'il a été lancé sans palier (Hermann, 17/12/2026 : « le palier est modifié rétroactivement, ce ne devrait
+   * pas être possible. Si la séance a été réalisée alors qu'il n'y avait pas de palier défini, on ne met rien »).
    */
   async projectedRanks(routineId: string, today: LocalDate, until: LocalDate): Promise<ReadonlyMap<string, number> | null> {
     const routine = await this.dependencies.routine(routineId);
@@ -179,8 +181,15 @@ export class RoutineLevelService {
     const slots = occurrencesBetween(routine, today, until).map((occurrence) => ({ key: occurrence.key, date: occurrence.date, started: startedKeys.has(occurrence.key) }));
     const rankOf = new Map(state.levels.map((level) => [level.id, level.position] as const));
     const ranks = new Map<string, number>();
+    const started = new Set(slots.filter((slot) => slot.started).map((slot) => slot.key));
     for (const [key, levelId] of projectSlotLevels(input, slots)) {
+      if (started.has(key)) continue;
       const rank = rankOf.get(levelId);
+      if (rank !== undefined) ranks.set(key, rank);
+    }
+    for (const key of started) {
+      const frozen = await this.dependencies.levels.occurrenceLevel(routineId, key);
+      const rank = frozen === null ? undefined : rankOf.get(frozen);
       if (rank !== undefined) ranks.set(key, rank);
     }
     return ranks;

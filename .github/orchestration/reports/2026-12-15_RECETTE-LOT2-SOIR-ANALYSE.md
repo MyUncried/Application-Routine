@@ -268,3 +268,10 @@ Voir le message final.
 - Documents : spec-d703.md (complément), plan-detaille-lot-5.md § 4 annoté.
 - Tests : routineLevels.test, routineLevels.persistence.test, CalendarWeekScreen.integration.test — 55/55 ; tsc et eslint propres.
 - À vérifier sur iPhone : créneaux de janvier en phase Renforcement → « Palier 2 ».
+
+## Complément du 17/12/2026 — point 64 v2 KO : séances déjà faites, durée
+
+- Retour de Hermann (v2) : « le palier est modifié rétroactivement, ce ne devrait pas être possible. Si la séance a été réalisée alors qu'il n'y avait pas de palier défini, on ne met rien ou « Palier réf. ». 1) Palier 3 ok, palier 2 KO ; 2) KO ; 3) OK ». Captures IMG_1712/1713/1716/1717 : séances partielles du 15/12 affichées « Palier 2 » ; « Après une durée définie », 2 sem. par palier, P1 actif depuis le 14/12 : tous les créneaux à venir (13/01 → février) en « Palier 2 ».
+- Correction (classe B) : un créneau commencé affiche le palier appliqué à son départ (palier figé du créneau, C36) ; lancé sans palier : aucune mention (option « rien » retenue, la première citée). `RoutineLevelService.projectedRanks`.
+- Durée : la règle seule (test jetable, supprimé) donne bien 30/12 → P2, 13/01 → P3. Hypothèse non démontrée : le calendrier du programme (fin du programme antérieure aux créneaux, ou repos insérés) borne la dérivation (`lastDay`). Données du programme demandées à Hermann ; pas de correction engagée sur ce point.
+- Tests : routineLevels.persistence.test + CalendarWeekScreen.integration.test 41/41 ; tsc et eslint propres.
