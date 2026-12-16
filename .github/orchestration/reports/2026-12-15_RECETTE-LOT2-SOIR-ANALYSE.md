@@ -207,3 +207,4 @@ Voir le message final.
   - « Une fois » retiré des roulettes ;
   - libellés en période personnalisée : en attente de Hermann.
   - Tests : ProgramScreens, 74 sur 74.
+- **Coupure en période** : « Début de / période », « Fin de / période », comme en semaines. Tests : ProgramScreens, 74 sur 74.

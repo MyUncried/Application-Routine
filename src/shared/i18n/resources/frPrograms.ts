@@ -259,11 +259,13 @@ export const programs = {
     everyWeeks: "Toutes les ",
     /** Récurrence (D-690 mis à jour, Figma PROG 13d « Segmenté — Rythme des repos », « Roulette — Toutes les N périodes »). */
     /** Segmenté sur mesure (recette du 12/12/2026) : deux lignes. [Une ligne pour le segmenté natif — remplacé.] */
-    periodStart: "Début\nde période",
+    /** Hermann, 16/12/2026 : même coupure qu'en semaines (« Début de » sur la première ligne). [« Début\nde période » — remplacé.] */
+    periodStart: "Début de\npériode",
     /** Recette du 12/12/2026 (Hermann : « début de période ensuite fin de période ensuite personnalisée »). [« Autre » — remplacé.] */
     /** Hermann, 16/12/2026 : option « Autre » du segmenté de la fréquence. [« Personnalisé » — remplacé.] */
     custom: "Autre",
-    periodEnd: "Fin\nde période",
+    /** Hermann, 16/12/2026 : même coupure qu'en semaines. [« Fin\nde période » — remplacé.] */
+    periodEnd: "Fin de\npériode",
     /** Recette du 12/12/2026 (Hermann : « Écrit "Début/Fin de période, 1 fois sur N" que je vois comment ça déborde »). [« En fin de période », « En fin de {count}ᵉ période » (ordinal, recette du soir), « , toutes les {count} périodes » — remplacés.] */
     /** Chaque période (recette du 12/12/2026, Hermann : « Mettre aussi "Chaque début / fin de période" ») ; formulation A gardée (« B ne tient pas »). */
     atPeriodEnd: "Chaque fin de période",

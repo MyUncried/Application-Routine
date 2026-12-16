@@ -1186,7 +1186,7 @@ describe("D-690, D-702 — carte des repos du programme", () => {
     // Hermann, 16/12/2026 : quatre options — Début, Fin, Une fois, Autre. [Début, Fin, Personnalisé — remplacé.]
     const options = screen.UNSAFE_root.findAll((node) => typeof node.props.testID === "string" && node.props.testID.startsWith("program-structure-rhythm-segmented-") && typeof node.type !== "string");
     expect([...new Set(options.map((node) => node.props.testID as string))]).toEqual(["period_start", "period_end", "once", "custom"].map((value) => `program-structure-rhythm-segmented-${value}`));
-    expect(["PERIOD_START", "PERIOD_END", "ONCE", "CUSTOM"].map((value) => textOf(rhythmOption(value)))).toEqual(["Début\nde période", "Fin\nde période", "Une fois", "Autre"]);
+    expect(["PERIOD_START", "PERIOD_END", "ONCE", "CUSTOM"].map((value) => textOf(rhythmOption(value)))).toEqual(["Début de\npériode", "Fin de\npériode", "Une fois", "Autre"]);
     // Taille minimale (recette du 12/12/2026 : « réduire la taille des contrôles segment au maximum »).
     expect(JSON.stringify(segmented("placement").props.modifiers)).toContain("mini");
     // Récurrence : segmenté sur mesure, aucun segmenté natif dans son tiroir.

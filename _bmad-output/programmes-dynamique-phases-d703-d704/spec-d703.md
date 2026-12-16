@@ -375,3 +375,7 @@ Toutes les corrections sont de classe B : chaque constat est une demande explici
   - options : Début de / semaine, Fin de / semaine, Une fois, Autre. Avec « Une fois », aucune roulette sous le segmenté ;
   - [Trois options Début | Fin | Personnalisé ; « Début\nde semaine », « Fin\nde semaine » ; « Une fois » en tête des roulettes — remplacé.]
   - **À CLARIFIER** (question posée à Hermann) : libellés en période personnalisée de N jours. « Début\nde période » et « Fin\nde période » sont inchangés en attendant sa réponse.
+- **Coupure des libellés en période** (classe B) :
+  - Hermann (verbatim) : « la coupure doit être la même quand on écrit période ou semaine voyons » ;
+  - libellés : « Début de / période », « Fin de / période ». [« Début\nde période », « Fin\nde période » — remplacé.]
+  - Le point À CLARIFIER précédent est levé.
