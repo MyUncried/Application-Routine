@@ -224,6 +224,8 @@ export const programs: Widen<typeof frPrograms> = {
     terminateTitle: "End “{name}”?",
     terminateTonight: "The phase ends tonight; the next one starts tomorrow.",
     terminateWeek: "The phase ends at the end of the week.",
+    terminateAlreadyWeek: "The phase already ends on Sunday.",
+    terminateAlreadyTonight: "The phase already ends tonight.",
     draftTitle: "Unsaved changes",
     draftMessage: "Save or discard your changes before ending the phase.",
     draftSave: "Save",

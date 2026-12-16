@@ -968,11 +968,17 @@ export function ProgramSheetScreen({ params }: { readonly params: Params }) {
    * Recette du 15/12/2026, point 95 (Hermann : « Période calendaire : après confirmation de la terminaison de la phase, rien de
    * particulier ne se passe ») : en hebdomadaire, une phase en cours qui finit déjà cette semaine ne peut pas finir plus tôt ;
    * « Terminer la phase » n'est alors pas proposé [interprétation retenue par Claude, à valider : option masquée plutôt qu'un message].
+   * Arbitrage de Hermann du 16/12/2026 (« 105 - La phase se termine déjà dimanche ») : l'option reste proposée ; la toucher affiche
+   * « La phase se termine déjà dimanche. » (en période glissante : « … déjà ce soir. » [interprétation]). [Option masquée — remplacé.]
    */
   const terminates = (id: string) => {
     if (context === null) return false;
+    return terminatePhase(current, id, context).status !== "REFUSED";
+  };
+  const terminatesNothing = (id: string) => {
+    if (context === null) return false;
     const result = terminatePhase(current, id, context);
-    return result.status !== "REFUSED" && result.setting !== current;
+    return result.status !== "REFUSED" && result.setting === current;
   };
   const phaseMenu = (id: string): readonly PhaseMenuOption[] => {
     if (context === null) return [];
@@ -1071,6 +1077,10 @@ export function ProgramSheetScreen({ params }: { readonly params: Params }) {
   };
   const terminate = (id: string) => {
     if (stored === null) return;
+    if (terminatesNothing(id)) {
+      Alert.alert(isWeeklyPeriod(current) ? tph.terminateAlreadyWeek : tph.terminateAlreadyTonight);
+      return;
+    }
     if (!changed) {
       terminateFlow(id, current);
       return;

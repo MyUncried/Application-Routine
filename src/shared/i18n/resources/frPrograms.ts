@@ -449,6 +449,9 @@ export const programs = {
     terminateTitle: "Terminer « {name} » ?",
     terminateTonight: "La phase se termine ce soir ; la suivante commence demain.",
     terminateWeek: "La phase se termine à la fin de la semaine.",
+    /** Hermann, 16/12/2026 (point 105) ; version glissante [interprétation]. */
+    terminateAlreadyWeek: "La phase se termine déjà dimanche.",
+    terminateAlreadyTonight: "La phase se termine déjà ce soir.",
     draftTitle: "Modifications non enregistrées",
     draftMessage: "Enregistrez ou annulez les modifications avant de terminer la phase.",
     draftSave: "Enregistrer",

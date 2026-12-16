@@ -252,3 +252,15 @@ Toutes les corrections sont de classe B : chaque constat est une demande explici
 - `levelMatrixPresentation.test.ts` (format, saisie, synthèse) ;
 - `dayStrip.frise-jour.test.tsx` (« + » de la dernière phase) ;
 - `PlanningScreen.integration.test.tsx` (synthèse).
+
+## Complément du 16/12/2026 — réponses de Hermann (points 105, 96, 101 et 104)
+
+- **105** (arbitrage de Hermann : « La phase se termine déjà dimanche ») : classe B, l'interprétation du 15/12 (option masquée) est remplacée.
+  - « Terminer la phase » reste proposé tant que la règle ne le refuse pas.
+  - Quand il ne changerait rien, le toucher affiche « La phase se termine déjà dimanche. » en hebdomadaire, sans dialogue de confirmation.
+  - En période glissante, le message est « La phase se termine déjà ce soir. » [interprétation].
+- **96** : « pas de problème », sans suite.
+- **101 et 104** (mêmes étapes, données par Hermann) :
+  - **Étapes** : routine créée depuis la modale ouverte (ou routine existante rattachée), début et fin à une même échéance (phase B). Allonger B : la fin de la routine ne change pas. Allonger la phase précédente : le début ne change pas. Après enregistrement et réouverture, tout suit.
+  - **Reproduction** : non reproduit en test d'écran, en 7 jours glissants comme en hebdomadaire avec début un mardi. Routine créée après l'ouverture de la modale, focus rendu ; B allongée, puis A : la barre suit.
+  - **Suite** : le test est gardé. Une capture ou une vidéo légère est demandée à Hermann, ainsi que la façon dont la routine a été liée (« + Planifier une séance » ou « Rattacher »).

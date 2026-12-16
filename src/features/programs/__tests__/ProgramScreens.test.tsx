@@ -1569,6 +1569,66 @@ describe("Lot 3 — phases (D-633, D-670, A07)", () => {
     expect(saved.repetition?.end).toEqual({ kind: "UNTIL", date: addDays(bands[1]!.bandEnd!, 14) });
   });
 
+  it.each([
+    ["7 jours glissants", "2030-09-16", false],
+    ["Hebdomadaire, début un mardi", "2030-09-17", true],
+  ] as [string, string, boolean][])("points 101 et 104 (recette du 16/12/2026, %s) : routine planifiée depuis la modale ouverte, liée au début et à la fin de B ; allonger B puis A la déplace avant enregistrement", async (_label, startDate, weekly) => {
+    const program = await createProgram({ startDate, endDate: "2030-09-29" });
+    const first = render(withService(<ProgramSheetScreen params={{ programId: program.id }} />));
+    await flush();
+    fireEvent.press(screen.getByTestId("program-plan-view-DAY"));
+    openPeriod("program-start-date");
+    if (weekly) {
+      fireEvent.press(screen.getByTestId("program-period-period"));
+      act(() => periodSegmented().props.onSelectionChange("CALENDAR"));
+    }
+    fireEvent(screen.getByTestId("program-phases-switch"), "valueChange", true);
+    closePeriod();
+    fireEvent.press(screen.getByTestId("program-phases-add"));
+    fireEvent.press(screen.getByTestId("program-phases-add"));
+    fireEvent.press(saveButton());
+    await flush();
+    first.unmount();
+    const versions = await programs.calendarVersions(program.id);
+    const [one, two] = versions[versions.length - 1]!.setting.phases;
+    const bands = computeProgramCalendar(versions).phases;
+    render(withService(<ProgramSheetScreen params={{ programId: program.id }} />));
+    await flush();
+    await runFocus();
+    // « + Planifier une séance » depuis la modale ouverte : la planification enregistre la routine, puis la modale reprend le focus.
+    const linked = await planning.createRoutine({
+      ...routineDraft({ startDate: bands[1]!.bandStart!, repetition: { unit: "DAY", every: 1, weekdays: [], end: { kind: "UNTIL", date: bands[1]!.bandEnd! } } }),
+      programId: program.id,
+      startMilestone: { kind: "PHASE_START", phaseId: two!.id },
+      endMilestone: { kind: "PHASE_END", phaseId: two!.id },
+    });
+    if (linked.status !== "SAVED") throw new Error("routine");
+    await runFocus();
+    showDayStrip();
+    jest.spyOn(View.prototype as unknown as { measureInWindow: () => void }, "measureInWindow").mockImplementation((...args: unknown[]) => {
+      (args[0] as (x: number, y: number, width: number, height: number) => void)(0, 400, 300, 44);
+    });
+    const wheel = () => screen.UNSAFE_root.findAll((node) => node.props.testID === "program-phase-duration-popover" && Array.isArray(node.props.columns))[0]!;
+    const bar = () => {
+      showDayStrip();
+      return StyleSheet.flatten(screen.getByTestId(`program-plan-bar-${linked.routine.id}`).props.style) as { left: number; width: number };
+    };
+    const day = bar().width / 14;
+    const resize = (periods: number) => {
+      fireEvent.press(screen.getByTestId("program-phase-duration"));
+      act(() => wheel().props.columns[0].onChange(periods));
+      act(() => wheel().props.onDismiss());
+    };
+    const startDay = Math.round(bar().left / day);
+    fireEvent.press(screen.getAllByTestId(`program-phase-${two!.id}`)[0]!);
+    resize(3);
+    expect(Math.round(bar().width / day)).toBe(21);
+    fireEvent.press(screen.getAllByTestId(`program-phase-${one!.id}`)[0]!);
+    resize(3);
+    expect(Math.round(bar().left / day)).toBe(startDay + 7);
+    expect(Math.round(bar().width / day)).toBe(21);
+  });
+
   it("D-703, fin fixe : ajout confirmé ou annulé ; allonger prend sur la suivante ; raccourcir la dernière demande d'avancer la fin [question D-670 — remplacée]", async () => {
     const program = await createProgram({ startDate: "2030-09-15", endDate: "2030-12-14" });
     render(withService(<ProgramSheetScreen params={{ programId: program.id }} />));
@@ -1687,7 +1747,8 @@ describe("Lot 3 — phases (D-633, D-670, A07)", () => {
    * Recette du 15/12/2026, point 95 (Hermann : « après confirmation de la terminaison de la phase, rien de particulier ne se passe ») :
    * une phase en cours qui finit déjà au moment où elle se terminerait n'a pas « Terminer la phase » (carte ni appui long).
    */
-  it("« Terminer la phase » absent quand il ne changerait rien (la phase en cours finit déjà ce soir)", async () => {
+  // Point 105, arbitrage de Hermann du 16/12/2026 : option gardée, message. [« absent quand il ne changerait rien » — remplacé.]
+  it("« Terminer la phase » quand il ne changerait rien : « La phase se termine déjà ce soir. », sans dialogue de confirmation", async () => {
     // 4 – 24 août ; aujourd'hui samedi 10 août : la phase « Mobilité » (4 – 10 août) finit ce soir.
     const program = await programWithPhases({ startDate: "2030-08-04", endDate: "2030-08-24" }, [
       { id: "ph-a", periods: 1, name: "Mobilité" },
@@ -1698,8 +1759,10 @@ describe("Lot 3 — phases (D-633, D-670, A07)", () => {
     fireEvent.press(screen.getByTestId("program-plan-view-DAY"));
     fireEvent.press(screen.getAllByTestId("program-phase-ph-a")[0]!);
     expect(screen.getByTestId("program-phase-card")).toBeTruthy();
-    expect(screen.queryByTestId("program-phase-terminate")).toBeNull();
     expect(screen.queryByTestId("program-phase-delete")).toBeNull();
+    fireEvent.press(screen.getByTestId("program-phase-terminate"));
+    expect(lastAlert(alertSpy).title).toBe("La phase se termine déjà ce soir.");
+    expect(alertSpy.mock.calls.some((call: unknown[]) => String(call[0]).startsWith("Terminer"))).toBe(false);
   });
 
   it("A07 : modifications non enregistrées — « Terminer la phase » demande d'abord Enregistrer ou Annuler", async () => {

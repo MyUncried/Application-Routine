@@ -115,3 +115,13 @@ Voir le message final.
   - `jest src/features/programs src/features/planning src/domain/programs` : 715 tests réussis, 1 ignoré ;
   - `jest app src/shared/i18n` : 124 réussis et 10 échecs, tous dans `formatsWindowRoute.test.tsx`. Ces échecs sont identiques sans les changements (vérifié par `git stash`) : antérieurs, sans lien.
 - **À vérifier sur iPhone** : points 107 à 111 du cahier.
+
+## Complément — 16/12/2026 : réponses de Hermann (105, 96, 101 et 104)
+
+- **105** : message « La phase se termine déjà dimanche. » quand « Terminer la phase » ne changerait rien. L'option n'est plus masquée.
+- **96** : sans objet (Hermann : « pas de problème »).
+- **101 et 104** :
+  - étapes de Hermann rejouées en test d'écran, en glissant et en hebdomadaire : non reproduit ;
+  - test gardé ;
+  - capture ou vidéo légère demandée.
+- **Tests** : `ProgramScreens.test.tsx` complet, 67 réussis ; `tsc` et `eslint` propres.
