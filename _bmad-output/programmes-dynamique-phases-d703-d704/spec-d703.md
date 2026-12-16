@@ -359,3 +359,7 @@ Toutes les corrections sont de classe B : chaque constat est une demande explici
   - [Titre seul ; un toucher en dehors fermait en gardant les changements : remplacé.]
 - **Source normative** : la carte des repos (D-702, PROG 13h) est décrite sur la branche de documentation non fusionnée. Annotation à reporter dans le patch du registre : **préparée, non appliquée**.
 - **Tests** : `ProgramScreens.test.tsx` (ordre des lignes, libellé « Date » ; croix, coche, toucher en dehors).
+- **Fluidité de la modale des repos** (classe D, technique : aucun comportement ni format ne change) :
+  - signalement de Hermann : « la zone de la modale reste blanche une demi seconde », puis une vidéo et « Il faut résoudre ces problèmes de fluidité » ;
+  - fermeture : le fondu de sortie du texte gris (`FadeText`) gardait le panneau blanc affiché. Dans `PlanningPopover`, `LayoutAnimationConfig skipExiting` saute les fondus de sortie des enfants quand toute la modale disparaît ; les fondus pendant l'usage sont gardés ;
+  - ouverture d'un repos : la ligne Date avait son propre tiroir, toujours ouvert. Il grandissait après les autres lignes et faisait sauter la modale. Ce tiroir est retiré.

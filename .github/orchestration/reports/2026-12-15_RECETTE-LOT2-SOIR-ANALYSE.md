@@ -194,3 +194,7 @@ Voir le message final.
 - **Ordre des lignes** : Date (ancien « Premier repos »), Durée, Fréquence, Dernier repos, Placement (choix B de Hermann).
 - **Boutons** : croix en haut à gauche (annule les changements faits dans la modale), coche en haut à droite (garde) ; un toucher en dehors ne ferme plus. Composant réutilisé : `ModalHeader`.
 - **À vérifier sur iPhone** : point 116 du cahier.
+- **Fluidité (vidéo de Hermann, 10:40)** :
+  - panneau blanc à la fermeture : fondu de sortie de `FadeText` → `LayoutAnimationConfig skipExiting` dans `PlanningPopover` ;
+  - saut à l'ouverture d'un repos : tiroir toujours ouvert de la ligne Date, retiré.
+  - Tests : ProgramScreens et planningPopover, 76 sur 76.

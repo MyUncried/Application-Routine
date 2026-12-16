@@ -447,9 +447,11 @@ export function ProgramStructureCard({ open, onDismiss, setting, start, end, end
               du repos unique) : ordre Date, Durée, Fréquence, Dernier repos, Placement. [« Premier repos » après la Fréquence —
               remplacé.]
             */}
-            {/* Premier repos : tous les rythmes (recette du 16/12/2026). [En personnalisé seulement (RP-3), en tiroir — remplacé.] */}
-            <DrawerReveal open testID="program-structure-first-reveal">
-              <>
+            {/*
+              Premier repos : tous les rythmes (recette du 16/12/2026). Sans tiroir propre : toujours affiché, il grandissait après les
+              autres lignes à l'ouverture du repos et faisait sauter la modale (vidéo de Hermann, 16/12/2026). [En personnalisé
+              seulement (RP-3), en tiroir ; puis tiroir toujours ouvert — remplacé.]
+            */}
                   {row("FIRST", t.date, firstMilestone !== null ? label(firstMilestone) : first === null ? strings.programs.sheet.chooseDate : formatDayMonthYear(first))}
                   <PeriodDrawer
                     open={selected === "FIRST"}
@@ -467,8 +469,6 @@ export function ProgramStructureCard({ open, onDismiss, setting, start, end, end
                       : milestoneWheel(firstChoices, firstMilestone, (milestone) => withRest("FIRST", withFirstMilestone(milestone)), "program-structure-first-milestone-wheel")}
                   </PeriodDrawer>
                   {separator}
-              </>
-            </DrawerReveal>
           </>
         )}
         {/* Durée du repos : roues nombre ; jours | semaines (inférieure à la récurrence, D-669 A02). */}

@@ -14,6 +14,7 @@ import {
 } from "@expo/ui/swift-ui/modifiers";
 import { useRef, useState, type ReactNode } from "react";
 import { Modal, Platform, Pressable, ScrollView, StyleSheet, useWindowDimensions, View } from "react-native";
+import { LayoutAnimationConfig } from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { DrawerMotionContext } from "@/features/sessions/DrawerReveal";
@@ -188,7 +189,14 @@ export function PlanningPopover({
               onContentSizeChange={fixedTop ? (_width, contentSize) => setContentHeight(contentSize) : undefined}
               testID={`${testID}-scroll`}
             >
-              <DrawerMotionContext.Provider value={reportMotion}>{children}</DrawerMotionContext.Provider>
+              {/*
+                Recette du 16/12/2026 (vidéo de Hermann, modale des repos) : à la fermeture, le fondu de sortie d'un texte du contenu
+                (`FadeText`) gardait le panneau blanc affiché une demi-seconde après le voile. Les fondus de sortie des enfants sont
+                sautés quand tout le contenu disparaît avec la modale ; ceux de l'usage (un élément qui disparaît seul) sont gardés.
+              */}
+              <LayoutAnimationConfig skipExiting>
+                <DrawerMotionContext.Provider value={reportMotion}>{children}</DrawerMotionContext.Provider>
+              </LayoutAnimationConfig>
             </ScrollView>
           </View>
         </View>
@@ -209,7 +217,10 @@ export function PlanningPopover({
         style={[styles.panel, { top: position.top, left: position.left, width: panelWidth, opacity: height === null ? 0 : 1 }]}
         testID={`${testID}-panel`}
       >
-        <DrawerMotionContext.Provider value={reportMotion}>{children}</DrawerMotionContext.Provider>
+        {/* Même règle de fermeture que la carte centrée (fondus de sortie des enfants sautés avec la modale). */}
+        <LayoutAnimationConfig skipExiting>
+          <DrawerMotionContext.Provider value={reportMotion}>{children}</DrawerMotionContext.Provider>
+        </LayoutAnimationConfig>
       </View>
     </Modal>
   );
