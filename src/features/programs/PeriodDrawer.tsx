@@ -120,10 +120,12 @@ export function PeriodDrawer({
       return;
     }
     // Le panneau de la modale garde ses mesures pendant le mouvement (aucun rendu React par image).
+    // Fonction définie côté React Native et passée par référence (scheduleOnRN refuse une fonction créée dans le worklet).
+    const heightDone = () => reportRef.current?.(false);
     reportRef.current?.(true);
     heightValue.set(
       withTiming(height, { duration: heightMs, easing: EASING }, (finished) => {
-        if (finished === true) scheduleOnRN(() => reportRef.current?.(false));
+        if (finished === true) scheduleOnRN(heightDone);
       }),
     );
   }, [height, heightMs, heightValue, reduceMotion]);

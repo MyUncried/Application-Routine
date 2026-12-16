@@ -218,3 +218,8 @@ Voir le message final.
   - cause : le contrôle de recoupement comparait les plages de dates, non les jours de repos ;
   - correction : le contrôle compare désormais les jours (choix A de Hermann).
   - Tests : programCalendar.d702 et ProgramScreens, 82 sur 82.
+- **Erreur « Locally defined function passed to scheduleOnRN »** (PeriodDrawer.tsx:126) :
+  - introduite par `b13adc164` : la fin du mouvement de hauteur passait à `scheduleOnRN` une fonction créée dans le worklet ;
+  - détectée sur iPhone ; le moteur Worklets simulé de Jest ne la signale pas ;
+  - correction : fonction définie côté React Native, passée par référence, comme `finish` dans le même composant ;
+  - classe D. Tests : ProgramScreens et PlanningScreen.integration, 123 sur 123.
