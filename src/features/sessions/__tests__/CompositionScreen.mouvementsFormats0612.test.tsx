@@ -377,7 +377,8 @@ describe("For time — pause entre les séries par tour (D-681, Hermann, 11/12/2
     });
     expect(screen.getByTestId("format-for-time-0-0-pause", hidden).props.value).toBe("1′00″");
     expect(screen.getByTestId("format-for-time-0-1-pause", hidden).props.value).toBe("1′30″");
-    // Retour à Sans : la ligne disparaît.
+    // Recette du 16/12/2026 (« La ligne de l'option Pause a disparue ») : après la saisie au tableau, « Autres paramètres » reste
+    // ouvert, la ligne « Pause entre les séries » est toujours là. Retour à Sans : la ligne disparaît.
     await press("execution-sheet-series-pause-control-WITHOUT");
     expect(screen.queryByTestId("format-for-time-0-0-pause", hidden)).toBeNull();
   });
