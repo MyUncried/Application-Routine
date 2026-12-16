@@ -159,6 +159,22 @@ describe("routineLevels — dérivation des passages", () => {
     expect([...phases.values()]).toEqual(["L1", "L1", "L2"]);
   });
 
+  it("17/12/2026 (point 64 v2) : valeur de passage lue comme l'écran l'affiche, quelle que soit l'unité enregistrée", () => {
+    // Saisie en séances, puis « Après une durée définie » : l'écran affiche « 2 sem. » ; le passage a lieu après 2 semaines.
+    const weeks = deriveLevelPassages(input({ levels: [level(1, 2, "SESSION"), level(2, 2, "SESSION")], passages: [{ levelId: "L1", effectiveOn: "2026-12-01", origin: "START" }] }));
+    expect(weeks.passages).toEqual([{ levelId: "L2", effectiveOn: "2026-12-15", origin: "RULE" }]);
+    // Saisie en jours, puis « Après N séances » : 3 séances.
+    const sessions = deriveLevelPassages(
+      input({
+        levels: [level(1, 3, "DAY"), level(2, 3, "DAY")],
+        natures: [{ effectiveFrom: "2026-11-01", nature: "SESSIONS" }],
+        passages: [{ levelId: "L1", effectiveOn: "2026-12-01", origin: "START" }],
+        completions: ["2026-12-02", "2026-12-03", "2026-12-04"].map((date) => ({ date, levelId: "L1" })),
+      }),
+    );
+    expect(sessions.passages).toEqual([{ levelId: "L2", effectiveOn: "2026-12-04", origin: "RULE" }]);
+  });
+
   it("Q5-7 A : premier palier actif dès l'enregistrement, ou au début de la routine s'il est postérieur", () => {
     expect(firstLevelActivation("2026-12-01", "2026-12-14")).toBe("2026-12-14");
     expect(firstLevelActivation("2027-01-04", "2026-12-14")).toBe("2027-01-04");

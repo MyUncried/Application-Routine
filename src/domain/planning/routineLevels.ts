@@ -88,12 +88,15 @@ function ordered(levels: readonly RoutineLevel[]): RoutineLevel[] {
   return [...levels].sort((a, b) => a.position - b.position);
 }
 
-/** Durée d'un palier en jours (une semaine = 7 jours) ; `null` si elle n'est pas définie. */
+/**
+ * Durée d'un palier en jours (une semaine = 7 jours) ; `null` si elle n'est pas définie. Unité lue comme l'écran Paliers l'affiche
+ * (`passUnitOf`) : « jours » si l'unité est DAY, sinon semaines — une valeur saisie en séances avant le changement de nature compte
+ * en semaines (recette du 17/12/2026, point 64 v2 : « 2 sem. » affiché, palier jamais franchi). [Unité autre que DAY ou WEEK :
+ * aucune durée — remplacé.]
+ */
 function durationDays(level: RoutineLevel): number | null {
   if (level.passValue === null || level.passValue < 1) return null;
-  if (level.passUnit === "WEEK") return level.passValue * 7;
-  if (level.passUnit === "DAY") return level.passValue;
-  return null;
+  return level.passUnit === "DAY" ? level.passValue : level.passValue * 7;
 }
 
 /**
@@ -131,7 +134,8 @@ export function deriveLevelPassages(input: LevelDerivationInput): LevelDerivatio
     if (nature === "SESSIONS") {
       // Après N séances : créneaux complétés à ce palier (A09), un jour de repos compris (D-674) ; plusieurs paliers peuvent être
       // franchis le même jour.
-      const sessionsNeeded = level.passUnit === "SESSION" && level.passValue !== null && level.passValue >= 1 ? level.passValue : null;
+      // Valeur lue comme l'écran l'affiche, quelle que soit l'unité enregistrée (17/12/2026, même cause que `durationDays`).
+      const sessionsNeeded = level.passValue !== null && level.passValue >= 1 ? level.passValue : null;
       return sessionsNeeded !== null && completionsAt(input.completions, level.id, date) >= sessionsNeeded;
     }
     if (nature === "PHASE_TRANSITION") {
