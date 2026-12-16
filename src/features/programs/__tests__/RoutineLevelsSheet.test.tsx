@@ -1,6 +1,7 @@
 import { act, fireEvent, render, screen, within } from "@testing-library/react-native";
 import { afterEach, describe, expect, it, jest } from "@jest/globals";
-import { ActionSheetIOS, Alert, StyleSheet } from "react-native";
+import { Button as SwiftUIButton, Image as SwiftUIImage, Menu } from "@expo/ui/swift-ui";
+import { ActionSheetIOS, Alert, StyleSheet, View } from "react-native";
 
 import type { EligibleParameter } from "@/domain/planning/levelApplication";
 import type { RoutineLevel } from "@/domain/planning/routineLevels";
@@ -9,6 +10,8 @@ import { TestSafeAreaProvider } from "@/shared/ui/TestSafeAreaProvider";
 import { addLevel, deleteLevel, draftOf, setLevelValue, setTracked, type LevelMatrixDraft } from "../levelMatrixDraft";
 import type { LevelMatrixInput, RoutineLevelEditor, RoutineLevelService } from "../RoutineLevelService";
 import { RoutineLevelsSheet } from "../RoutineLevelsSheet";
+import { tableCellStyle, tableCellValueStyle } from "@/features/activities/sheetTable";
+import { fieldFocusTokens } from "@/shared/ui/fieldFocus";
 
 /**
  * Lot 5, étape 5C — matrice des paliers (Figma PROG 14) et paramètres suivis (PROG 14b) : opérations (ajout, insertion,
@@ -69,17 +72,16 @@ async function renderSheet(load: () => RoutineLevelEditor = editor) {
   ids = 0;
   const saveMatrix = jest.fn(async (_routineId: string, _input: LevelMatrixInput, _now: string) => undefined);
   const onClose = jest.fn();
-  const onChooseTrigger = jest.fn();
   const service = { editor: jest.fn(async () => load()), saveMatrix } as unknown as RoutineLevelService;
   render(
     <TestSafeAreaProvider>
-      <RoutineLevelsSheet service={service} routineId={ROUTINE} today="2030-10-10" now={() => "2030-10-10T09:00:00.000Z"} newId={newId} onClose={onClose} onChooseTrigger={onChooseTrigger} />
+      <RoutineLevelsSheet service={service} routineId={ROUTINE} today="2030-10-10" now={() => "2030-10-10T09:00:00.000Z"} newId={newId} onClose={onClose} />
     </TestSafeAreaProvider>,
   );
   await act(async () => {
     await Promise.resolve();
   });
-  return { saveMatrix, onClose, onChooseTrigger };
+  return { saveMatrix, onClose };
 }
 
 /** Choisit l'option nommée dans la feuille d'actions (iOS) ou l'alerte (ailleurs). */
@@ -187,7 +189,8 @@ describe("feuille des paliers (PROG 14)", () => {
     // Passage : 8 séances ; dernier palier jamais (D-668).
     expect(text("levels-pass-2")).toBe("8");
     expect(text("levels-pass-3")).toBe("—");
-    expect(screen.getByText("Après N séances")).toBeTruthy();
+    // Puce dessinée sous le menu natif, masquée à l'accessibilité (le menu porte le nom accessible).
+    expect(screen.getByText("Après N séances", { includeHiddenElements: true })).toBeTruthy();
   });
 
   it("« + Ajouter un palier » copie le précédent ; suppression d'un palier futur ; l'actif ne propose pas la suppression", async () => {
@@ -393,17 +396,19 @@ describe("feuille des paliers — ligne du passage (Hermann, 14/12/2026)", () =>
     expect(screen.getByTestId("routine-levels-nature")).toBeTruthy();
   });
 
-  it("constat d (15/12/2026) : « Paliers déclenchés » ouvre la feuille à croix, sans feuille d'actions iOS ; le choix rendu s'applique", async () => {
+  it("16/12/2026 : « Paliers déclenchés » en menu déroulant natif sous la puce (sans Annuler, fermé en touchant ailleurs) ; coche sur le choix actuel", async () => {
     const actions = jest.spyOn(ActionSheetIOS, "showActionSheetWithOptions").mockImplementation(() => undefined);
-    const { onChooseTrigger } = await renderSheet(withNature("MANUAL"));
-    fireEvent.press(screen.getByTestId("routine-levels-nature"));
+    await renderSheet(withNature("MANUAL"));
+    const menu = screen.UNSAFE_getByType(Menu);
+    expect(within(screen.getByTestId("routine-levels-nature-row")).UNSAFE_getByType(Menu)).toBe(menu);
+    const buttons = menu.findAll((node) => node.type === SwiftUIButton);
+    expect(buttons.map((button) => button.props.testID)).toEqual(["routine-levels-nature-MANUAL", "routine-levels-nature-DURATION", "routine-levels-nature-SESSIONS"]);
+    expect(buttons[0]!.findAll((node) => node.type === SwiftUIImage)).toHaveLength(1);
+    expect(buttons[2]!.findAll((node) => node.type === SwiftUIImage)).toHaveLength(0);
+    act(() => buttons[2]!.props.onPress());
     expect(actions).not.toHaveBeenCalled();
-    expect(onChooseTrigger).toHaveBeenCalledTimes(1);
-    const request = onChooseTrigger.mock.calls[0]![0] as { choices: readonly string[]; selected: string; onChoose: (nature: string) => void };
-    expect(request.selected).toBe("MANUAL");
-    expect(request.choices).toContain("SESSIONS");
-    act(() => request.onChoose("SESSIONS"));
-    expect(screen.getByTestId("routine-levels-nature")).toHaveTextContent("Après N séances");
+    expect(screen.getByTestId("routine-levels-nature-row")).toHaveTextContent(/Après N séances/);
+    expect(screen.getByText("Nb de séances")).toBeTruthy();
   });
 
   it("valeur de passage au clavier, sans roue ; enregistrée par la coche", async () => {
@@ -438,20 +443,58 @@ describe("feuille des paliers — ligne du passage (Hermann, 14/12/2026)", () =>
     expect(screen.getByTestId("levels-input-p1-2-value")).toHaveTextContent("12");
     typeKeys("levels-input-p1-2", "9");
     expect(screen.getByTestId("levels-input-p1-2-value")).toHaveTextContent("9");
-    // « Fermer » quitte le champ (`blur`) ; Jest n'en émet pas l'événement : envoyé ici.
+    // « Fermer » applique la saisie et ferme le champ.
     fireEvent.press(screen.getByTestId("execution-sheet-keyboard-close"));
-    leave("levels-input-p1-2");
     expect(screen.queryByTestId("levels-input-p1-2")).toBeNull();
     expect(text("levels-cell-p1-2")).toBe("9 ▼");
   });
 
-  it("16/12/2026 : passage en durée — l'unité se choisit par l'option « En jours » de la barre du clavier", async () => {
+  it("16/12/2026 : focus standard de KODJO (modale « Paramètres d'exécution ») — gabarit et texte des cellules, liseré fin, agrandissement", async () => {
+    await renderSheet();
+    open("levels-cell-p1-2", "levels-input-p1-2");
+    const field = screen.getByTestId("levels-input-p1-2");
+    const style = StyleSheet.flatten(field.props.style);
+    // Gabarit des cellules clavier de la modale (`tableCellStyle` + `keyboardCell` : largeur ajustée, retrait de 12).
+    const cell = StyleSheet.flatten(tableCellStyle);
+    expect(style).toMatchObject({ minHeight: cell.minHeight, borderRadius: cell.borderRadius, width: "auto", paddingHorizontal: 12, backgroundColor: fieldFocusTokens.surface });
+    expect(style.transform).toBeDefined();
+    expect(StyleSheet.flatten(screen.getByTestId("levels-input-p1-2-value").props.style)).toMatchObject(StyleSheet.flatten(tableCellValueStyle));
+    expect(StyleSheet.flatten(screen.getByTestId("levels-input-p1-2-focus-frame").props.style)).toMatchObject({ borderWidth: fieldFocusTokens.frameWidth, borderColor: fieldFocusTokens.frameColor });
+  });
+
+  it("16/12/2026 : Précédent / Suivant dans l'ordre du tableau — paliers modifiables de la ligne, puis la ligne suivante, puis le passage ; la saisie s'applique en passant", async () => {
+    await renderSheet();
+    open("levels-cell-p1-2", "levels-input-p1-2");
+    typeKeys("levels-input-p1-2", "15");
+    fireEvent.press(screen.getByTestId("execution-sheet-keyboard-next"));
+    expect(text("levels-cell-p1-2")).toBe("15 ▲");
+    expect(screen.getByTestId("levels-input-p1-3")).toBeTruthy();
+    // Le nouveau champ prend le focus à son ouverture (Jest n'en émet pas l'événement : envoyé ici).
+    fireEvent(screen.getByTestId("levels-input-p1-3-input"), "focus");
+    fireEvent.press(screen.getByTestId("execution-sheet-keyboard-previous"));
+    expect(screen.getByTestId("levels-input-p1-2")).toBeTruthy();
+    expect(screen.queryByTestId("levels-input-p1-3")).toBeNull();
+  });
+
+  it("16/12/2026 : passage en durée — roue nombre puis « jours | sem. », comme avant le 14/12 ; appliquée à la fermeture", async () => {
+    jest.spyOn(View.prototype as unknown as { measureInWindow: () => void }, "measureInWindow").mockImplementation((...args: unknown[]) => {
+      (args[0] as (x: number, y: number, width: number, height: number) => void)(100, 300, 40, 32);
+    });
     const { saveMatrix } = await renderSheet(withNature("DURATION"));
-    open("levels-pass-2", "levels-pass-input-2");
-    expect(screen.getByTestId("levels-pass-unit-days")).toBeTruthy();
-    fireEvent.press(screen.getByTestId("levels-pass-unit-days"));
-    typeKeys("levels-pass-input-2", "3");
-    leave("levels-pass-input-2");
+    fireEvent.press(screen.getByTestId("levels-pass-2"));
+    expect(screen.queryByTestId("levels-pass-input-2")).toBeNull();
+    const columns = () =>
+      screen.UNSAFE_root.findAll((node) => Array.isArray(node.props.columns) && node.props.columns.length > 0)[0]!.props.columns as {
+        testID: string;
+        format?: (value: number) => string;
+        onChange: (value: number) => void;
+      }[];
+    expect(columns().map((column) => column.testID)).toEqual(["levels-pass-wheel", "levels-pass-unit-wheel"]);
+    expect([0, 1].map((value) => columns()[1]!.format!(value))).toEqual(["jours", "sem."]);
+    act(() => columns()[0]!.onChange(3));
+    act(() => columns()[1]!.onChange(1));
+    // Fermeture du popover (toucher en dehors).
+    act(() => screen.UNSAFE_root.findAll((node) => Array.isArray(node.props.columns) && node.props.columns.length > 0)[0]!.props.onDismiss());
     await act(async () => {
       fireEvent.press(screen.getByTestId("screen-header-validate"));
       await Promise.resolve();

@@ -97,7 +97,13 @@ const ta = strings.planning.form;
 const MILESTONE_WHEEL_WIDTH = 280;
 /** D-702 : largeur de la roulette de la fréquence en rythme de période (« Une fois » ou le nombre). */
 /** Recette du 15/12/2026, point 85 : texte entier dans la roulette (« Toutes les 12 semaines »). [110 — remplacé.] */
-const EVERY_WHEEL_WIDTH = 210;
+/**
+ * Hermann, 16/12/2026 : « laisse la modale avec Une fois, puis une ligne "Chaque semaine", puis "Toutes les N semaines"... Mais
+ * attention, le texte est tronqué » — largeur portée à 260 (« Toutes les 12 semaines » entier). [210 — remplacé.]
+ */
+const EVERY_WHEEL_WIDTH = 260;
+/** Colonne du nombre en Personnalisé, avec « Une fois » : assez large pour ce texte entier (constat « Une… », 16/12/2026). */
+const ONCE_COUNT_WHEEL_WIDTH = 96;
 /** D-702 : durée d'un repos unique, jusqu'à 8 semaines [choix de Claude]. */
 const ONCE_MAX_DAYS = 56;
 
@@ -280,7 +286,10 @@ export function ProgramStructureCard({ open, onDismiss, setting, start, end, end
         // D-702 : « Une fois » en première valeur de la roulette de la fréquence (valeur 0).
         values: once === undefined ? counts(unit) : [0, ...counts(unit)],
         selected: once?.selected === true ? 0 : count,
-        ...(once === undefined ? {} : { format: (value: number) => (value === 0 ? t.once : String(value)) }),
+        ...(once === undefined ? {} : { format: (value: number) => (value === 0 ? t.once : String(value)), width: ONCE_COUNT_WHEEL_WIDTH }),
+        // Hermann, 16/12/2026 : « Pour l'option Personnalisé, il manque Tous/Toutes les devant le chiffre (Tous devient Toutes et
+        // inversement) » — « Tous les » avec jours, « Toutes les » avec semaines ; rien devant « Une fois ».
+        ...(once === undefined || once.selected ? {} : { prefix: unit === "WEEK" ? t.wheelEvery : t.wheelEveryDays }),
         onChange: (value) => (value === 0 && once !== undefined ? once.choose() : change(unit === "WEEK" ? value * 7 : value, unit)),
         accessibilityLabel: once?.selected === true ? t.once : fillTemplate(key === "rest" ? ts.restAccessibility : ts.cadenceAccessibility, { value: String(count) }),
         testID: `program-structure-${key}-count-wheel`,

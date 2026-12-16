@@ -28,8 +28,9 @@ describe("présentation de la matrice des paliers", () => {
     expect(formatLevelValue({ parameterKey: "LOAD" }, 0)).toBe("Sans");
     expect(formatLevelValue({ parameterKey: "LOAD" }, 5)).toBe("5 kg");
     // Constat j (15/12/2026) : « 01:00 ». [« 1′00″ » — remplacé.]
-    expect(formatLevelValue(pause, 60)).toBe("01:00");
-    expect(formatLevelValue(pause, 45)).toBe("00:45");
+    // 16/12/2026 : format standard M′SS″ rétabli (le constat j décrivait le défaut « 00:00 »). [« 01:00 » (15/12/2026) — retiré.]
+    expect(formatLevelValue(pause, 60)).toBe("1′00″");
+    expect(formatLevelValue(pause, 45)).toBe("45″");
     expect(formatLevelValue({ parameterKey: "TARGET", mode: "DISTANCE", distanceUnit: "m" }, { kind: "NUMBER", value: 400_000_000 }).replace(/\s/gu, " ")).toBe("400 m");
     expect(formatLevelValue(reps, undefined)).toBe("—");
   });

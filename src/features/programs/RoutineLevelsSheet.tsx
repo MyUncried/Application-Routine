@@ -1,5 +1,7 @@
+import { Button as SwiftUIButton, Host, Image as SwiftUIImage, Menu, Text as SwiftUIText } from "@expo/ui/swift-ui";
+import { accessibilityLabel as swiftUIAccessibilityLabel, contentShape as swiftUIContentShape, frame as swiftUIFrame, shapes as swiftUIShapes } from "@expo/ui/swift-ui/modifiers";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { ActionSheetIOS, ActivityIndicator, Alert, Animated, Platform, Pressable, ScrollView, StyleSheet, Text, View, type StyleProp, type TextInput, type TextStyle, type ViewStyle } from "react-native";
+import { ActionSheetIOS, ActivityIndicator, Alert, Animated, Keyboard, Platform, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import type { EligibleParameter } from "@/domain/planning/levelApplication";
@@ -7,16 +9,14 @@ import type { LocalDate } from "@/domain/planning/Routine";
 import type { TrackedParameter } from "@/domain/planning/RoutineLevelRepository";
 import { LevelMatrixError, type LevelNature, type RoutineLevel } from "@/domain/planning/routineLevels";
 import { MediaPreview, useMediaUriResolver } from "@/features/activities/MediaPreview";
-import { KeyboardAccessoryBar, KeyboardAccessoryContext, type KeyboardAccessorySource } from "@/features/activities/KeyboardAccessoryBar";
-import { KeyboardField } from "@/features/activities/KeyboardField";
+import { EditableCell, EditableFieldScope, fieldSequence } from "@/features/activities/EditableField";
+import { PlanningWheelPopover, type PopoverAnchor, type WheelColumn } from "@/features/planning/PlanningWheelPopover";
 import { fillTemplate } from "@/features/activities/movementChoicePresentation";
-import type { LevelTriggerRequest } from "@/features/programs/LevelTriggerSheet";
 import { strings } from "@/shared/i18n";
 import { catalogueColors } from "@/shared/ui/catalogueContext";
 import { KodjoIcon } from "@/shared/ui/KodjoIcon";
 import { NativeSheetTop } from "@/shared/ui/SheetFixedTop";
 import { colors, spacing } from "@/shared/ui/tokens";
-import { useReduceMotion } from "@/shared/ui/useReduceMotion";
 
 import {
   addLevel,
@@ -51,7 +51,6 @@ import {
   passUnitOf,
   storedValue,
   valueEntryMode,
-  type ValueEntryMode,
 } from "./levelMatrixPresentation";
 import { formatDayMonth } from "./programPresentation";
 import type { RoutineLevelEditor, RoutineLevelService } from "./RoutineLevelService";
@@ -168,85 +167,6 @@ function applyEdit(draft: LevelMatrixDraft, cell: CellEdit): LevelMatrixDraft {
   return number === null ? draft : setLevelValue(draft, cell.levelId, cell.parameterId, storedValue(cell.eligible, number));
 }
 
-/**
- * Recette du 16/12/2026 (Hermann : « pourquoi cette régression avec un focus qui montre les barres de sélection verticales alors que cela
- * a été abandonné pour Kodjo ? Ne peux-tu pas réutiliser le complètement du clavier déjà utilisé dans la solution ? ») : cellule en saisie
- * = champ clavier de KODJO (`KeyboardField` en mode cellule, D-434 : aucune sélection native ni poignée, curseur masqué, première frappe
- * qui remplace la valeur), focalisé à l'ouverture, avec la barre native rattachée au clavier (« Fermer » ; Précédent et Suivant
- * indisponibles), comme la saisie en place des durées de la Composition (`InlineDurationField`). [`TextInput` visible, texte
- * sélectionné au focus (constat j du 15/12/2026) — remplacé.]
- */
-function LevelEntryCell({
-  mode,
-  displayValue,
-  editText: initialText,
-  onChangeText,
-  onDone,
-  accessibilityLabel,
-  option = null,
-  style,
-  valueStyle,
-  testID,
-}: {
-  readonly mode: ValueEntryMode;
-  readonly displayValue: string;
-  readonly editText: string;
-  readonly onChangeText: (text: string) => void;
-  /** Sortie du champ (« Fermer », autre cellule, coche) : saisie appliquée. */
-  readonly onDone: () => void;
-  readonly accessibilityLabel: string;
-  readonly option?: { readonly label: string; readonly selected: boolean; readonly onPress: () => void; readonly testID: string } | null;
-  readonly style: StyleProp<ViewStyle>;
-  readonly valueStyle: StyleProp<TextStyle>;
-  readonly testID: string;
-}) {
-  const reduceMotion = useReduceMotion();
-  const input = useRef<TextInput | null>(null);
-  const [active, setActive] = useState(false);
-  useEffect(() => {
-    input.current?.focus();
-  }, []);
-  const bar: KeyboardAccessorySource = {
-    withText: false,
-    bar: (
-      <KeyboardAccessoryBar
-        attached
-        reduceMotion={reduceMotion}
-        canPrevious={false}
-        canNext={false}
-        onPrevious={() => undefined}
-        onNext={() => undefined}
-        onClose={() => input.current?.blur()}
-        option={option}
-        animated
-      />
-    ),
-  };
-  return (
-    <KeyboardAccessoryContext.Provider value={bar}>
-      <KeyboardField
-        mode={mode}
-        displayValue={displayValue}
-        editText={initialText}
-        active={active}
-        onFocus={() => setActive(true)}
-        onBlur={() => {
-          setActive(false);
-          onDone();
-        }}
-        onChangeText={onChangeText}
-        inputRef={(node) => {
-          input.current = node;
-        }}
-        accessibilityLabel={accessibilityLabel}
-        style={style}
-        valueStyle={valueStyle}
-        testID={testID}
-      />
-    </KeyboardAccessoryContext.Provider>
-  );
-}
-
 type ActionOption = { readonly label: string; readonly destructive?: boolean; readonly onPress: () => void };
 
 /** Feuille d'actions native (iOS) ; alerte native ailleurs. */
@@ -273,7 +193,6 @@ export function RoutineLevelsSheet({
   now,
   newId,
   onClose,
-  onChooseTrigger,
 }: {
   readonly service: RoutineLevelService;
   readonly routineId: string;
@@ -281,8 +200,6 @@ export function RoutineLevelsSheet({
   readonly now: () => string;
   readonly newId: () => string;
   readonly onClose: () => void;
-  /** Ouvre la feuille « Paliers déclenchés » (constat d du 15/12/2026). */
-  readonly onChooseTrigger: (request: LevelTriggerRequest) => void;
 }) {
   const insets = useSafeAreaInsets();
   const palette = catalogueColors("programs");
@@ -292,6 +209,15 @@ export function RoutineLevelsSheet({
   const [saving, setSaving] = useState(false);
   const [passEdit, setPassEdit] = useState<PassEdit | null>(null);
   const [cellEdit, setCellEdit] = useState<CellEdit | null>(null);
+  /** Taille de la puce « Paliers déclenchés » : zone touchable du menu natif posé par-dessus. */
+  const [chipSize, setChipSize] = useState<{ readonly width: number; readonly height: number } | null>(null);
+  /*
+   * Hermann, 16/12/2026 : « je dois pouvoir choisir jours ou semaine, c'est la modale avec le chiffre puis l'unité. C'était comme cela
+   * avant » — durée de passage : roue nombre puis unité, rétablie telle qu'avant le 14/12 (5C). Le nombre de séances reste au clavier
+   * (14/12/2026). [Clavier avec suffixe « 10 j » (14/12), puis option « En jours » de la barre (16/12) — retirés.]
+   */
+  const [passWheel, setPassWheel] = useState<{ readonly anchor: PopoverAnchor; readonly level: RoutineLevel; readonly value: number; readonly unit: "DAY" | "WEEK" } | null>(null);
+  const passCells = useRef(new Map<string, View | null>());
   const [matrixWidth, setMatrixWidth] = useState(0);
   const [scrollX] = useState(() => new Animated.Value(0));
   const followX = useMemo(() => Animated.multiply(scrollX, -1), [scrollX]);
@@ -388,10 +314,17 @@ export function RoutineLevelsSheet({
     rowTop += row.kind === "GROUP" ? GROUP_HEIGHT : ROW_HEIGHT;
   }
 
-  // Recette du 15/12/2026, constat d : feuille « Paliers déclenchés » avec ✕ à gauche (`LevelTriggerSheet`). [Feuille d'actions
-  // iOS (`showActions`) avec « Annuler » en bas — remplacée.]
+  /*
+   * Hermann, 16/12/2026 : « Pas de bouton Annuler, cliquer en dehors annule l'action » ; menu déroulant natif accepté (« j'ai déjà
+   * répondu oui »). iOS : `Menu` SwiftUI sous la puce, comme `CircuitNatureMenu` (coche sur le choix actuel). Ailleurs : feuille
+   * d'actions. [Feuille « Paliers déclenchés » avec ✕ (`LevelTriggerSheet`, constat d du 15/12) — retirée.]
+   */
+  const choose = (nature: LevelNature) => update((current) => setNature(current, nature));
   const chooseNature = () =>
-    onChooseTrigger({ choices: natureChoices(editor.hasPhases), selected: draft.nature, onChoose: (nature: LevelNature) => update((current) => setNature(current, nature)) });
+    showActions(
+      t.passNext,
+      natureChoices(editor.hasPhases).map((nature: LevelNature) => ({ label: t.natureChoices[nature], onPress: () => choose(nature) })),
+    );
 
   const levelActions = (level: RoutineLevel) => {
     const options: ActionOption[] = [{ label: t.insertAfter, onPress: () => update((current) => addLevel(current, newId(), level.id, references)) }];
@@ -445,16 +378,15 @@ export function RoutineLevelsSheet({
           const cellTestID = `levels-cell-${row.parameter.id}-${isRef ? "ref" : column.position}`;
           if (cellEdit?.key === key && eligible !== undefined && !isRef) {
             return (
-              <View key={key} style={[styles.valueCell, styles.valueEditing]} testID={cellTestID}>
-                <LevelEntryCell
+              <View key={key} style={styles.valueCell} testID={cellTestID}>
+                <EditableCell
                   mode={valueEntryMode(eligible)}
                   displayValue={formatLevelValue(eligible, value)}
                   editText={cellEdit.text}
                   onChangeText={(text) => setCellEdit((current) => (current?.key === key ? { ...current, text } : current))}
                   onDone={() => commitEdit(key)}
                   accessibilityLabel={fillTemplate(t.wheel, { label: parameterLabel(eligible), value: formatLevelValue(eligible, value) })}
-                  style={styles.valueInput}
-                  valueStyle={[styles.value, styles.valueEditable]}
+                  autoFocus
                   testID={`levels-input-${row.parameter.id}-${column.position}`}
                 />
               </View>
@@ -479,10 +411,7 @@ export function RoutineLevelsSheet({
                   );
                   return;
                 }
-                setCellEdit((current) => {
-                  if (current !== null) update((base) => applyEdit(base, current));
-                  return { key, levelId: column.id, parameterId: row.parameter.id, eligible, text: editText(eligible, value ?? references.get(row.parameter.id)) };
-                });
+                openCell(row, column);
               }}
               testID={cellTestID}
             >
@@ -524,28 +453,15 @@ export function RoutineLevelsSheet({
     if (!isRef && passEdit?.levelId === column.id) {
       return (
         <View key={column.id} style={frame}>
-          <View style={[styles.passCell, styles.valueEditing]} testID={testID}>
-            <LevelEntryCell
+          <View style={styles.passCell} testID={testID}>
+            <EditableCell
               mode="cellInteger"
               displayValue={formatPassValue(draft.nature, column, false)}
               editText={passEdit.text}
               onChangeText={(text) => setPassEdit((current) => (current?.levelId === column.id ? { ...current, text } : current))}
               onDone={() => commitPassEdit(column.id)}
               accessibilityLabel={passRowLabel(draft.nature) ?? t.passAfter}
-              // Unité d'une durée (jours ou semaines) : option de la barre du clavier, le clavier numérique n'ayant pas de lettres.
-              // [Suffixe tapé (« 10 j », « 2 sem. ») au clavier `numbers-and-punctuation` — remplacé le 16/12/2026.]
-              option={
-                passEdit.unit === "SESSION"
-                  ? null
-                  : {
-                      label: t.passInDays,
-                      selected: passEdit.unit === "DAY",
-                      onPress: () => setPassEdit((current) => (current?.levelId === column.id && current.unit !== "SESSION" ? { ...current, unit: current.unit === "DAY" ? "WEEK" : "DAY" } : current)),
-                      testID: "levels-pass-unit-days",
-                    }
-              }
-              style={styles.valueInput}
-              valueStyle={[styles.value, styles.valueEditable]}
+              autoFocus
               testID={`levels-pass-input-${column.position}`}
             />
           </View>
@@ -555,15 +471,19 @@ export function RoutineLevelsSheet({
     return (
       <View key={isRef ? "ref" : column.id} style={frame}>
         <Pressable
+          ref={(view) => {
+            if (!isRef) passCells.current.set(column.id, view);
+          }}
           style={styles.passCell}
           disabled={!passEditable}
           onPress={() => {
             if (isRef || passUnit === null) return;
+            if (passUnit === "SESSION") {
+              openPass(column);
+              return;
+            }
             if (cellEdit !== null) commitEdit(cellEdit.key);
-            setPassEdit((current) => {
-              if (current !== null) update((base) => applyPassEdit(base, current));
-              return { levelId: column.id, unit: passUnit, text: passEditText(column) };
-            });
+            passCells.current.get(column.id)?.measureInWindow((x, y, width, height) => setPassWheel({ anchor: { x, y, width, height }, level: column, value: column.passValue ?? 1, unit: passUnit }));
           }}
           testID={testID}
         >
@@ -600,8 +520,105 @@ export function RoutineLevelsSheet({
     });
   };
 
+  /** Colonne du palier visible dans la bande défilante (Précédent / Suivant vers une colonne masquée). */
+  const reveal = (level: RoutineLevel) => {
+    const x = draft.levels.findIndex((item) => item.id === level.id) * columnWidth;
+    const offset = levelsOffset.current;
+    const target = x < offset ? x : x + columnWidth > offset + scrollWidth ? x + columnWidth - scrollWidth : null;
+    if (target !== null) levelsScroll.current?.scrollTo({ x: target, animated: true });
+  };
+
+  /** Ouvre la saisie d'une valeur : la saisie en cours (valeur ou passage) est appliquée. */
+  const openCell = (row: ParameterRow, level: RoutineLevel) => {
+    const eligible = row.eligible;
+    if (eligible === undefined) return;
+    if (passEdit !== null) commitPassEdit(passEdit.levelId);
+    reveal(level);
+    const key = `${row.parameter.id}|${level.id}`;
+    const value = cellValue(row, level);
+    setCellEdit((current) => {
+      if (current !== null) update((base) => applyEdit(base, current));
+      return { key, levelId: level.id, parameterId: row.parameter.id, eligible, text: editText(eligible, value ?? references.get(row.parameter.id)) };
+    });
+  };
+
+  /** Ouvre la saisie d'une valeur de passage. */
+  const openPass = (level: RoutineLevel) => {
+    const unit = passUnitOf(draft.nature, level);
+    if (unit === null) return;
+    if (cellEdit !== null) commitEdit(cellEdit.key);
+    reveal(level);
+    setPassEdit((current) => {
+      if (current !== null) update((base) => applyPassEdit(base, current));
+      return { levelId: level.id, unit, text: passEditText(level) };
+    });
+  };
+
+  /*
+   * Champ éditable standard (recette du 16/12/2026) : Précédent / Suivant dans l'ordre du tableau — chaque ligne de paramètre, paliers
+   * modifiables de gauche à droite (niveau du mouvement exclu : feuille d'actions), puis la ligne du passage.
+   */
+  type FieldRef = { readonly id: string; readonly row: ParameterRow | null; readonly level: RoutineLevel };
+  const fields: FieldRef[] = [];
+  for (const row of rows) {
+    if (row.kind === "GROUP" || row.eligible === undefined || row.eligible.parameterKey === "MOVEMENT") continue;
+    for (const level of draft.levels) if (!draft.pastIds.has(level.id)) fields.push({ id: `${row.parameter.id}|${level.id}`, row, level });
+  }
+  for (const level of draft.levels)
+    if (!draft.pastIds.has(level.id) && level.id !== lastId && passUnitOf(draft.nature, level) === "SESSION") fields.push({ id: `pass|${level.id}`, row: null, level });
+  const activeField = cellEdit?.key ?? (passEdit === null ? null : `pass|${passEdit.levelId}`);
+  const neighbours = fieldSequence(
+    fields.map((field) => field.id),
+    activeField,
+  );
+  const openField = (id: string | null) => {
+    const field = fields.find((item) => item.id === id);
+    if (field === undefined) return;
+    if (field.row === null) openPass(field.level);
+    else openCell(field.row, field.level);
+  };
+  const closeFields = () => {
+    if (cellEdit !== null) commitEdit(cellEdit.key);
+    if (passEdit !== null) commitPassEdit(passEdit.levelId);
+    Keyboard.dismiss();
+  };
+  // Roue de la durée de passage (rétablie) : nombre de 1 à 52, puis « jours | sem. » ; appliquée à la fermeture (D-670).
+  const passWheelColumns = (): WheelColumn[] =>
+    passWheel === null
+      ? []
+      : [
+          {
+            values: Array.from({ length: 52 }, (_, index) => index + 1),
+            selected: passWheel.value,
+            onChange: (value) => setPassWheel((current) => (current === null ? current : { ...current, value })),
+            accessibilityLabel: fillTemplate(t.wheel, { label: t.passAfter, value: String(passWheel.value) }),
+            testID: "levels-pass-wheel",
+          },
+          {
+            values: [0, 1],
+            selected: passWheel.unit === "DAY" ? 0 : 1,
+            format: (value) => (value === 0 ? t.days : t.weeks),
+            onChange: (value) => setPassWheel((current) => (current === null ? current : { ...current, unit: value === 0 ? "DAY" : "WEEK" })),
+            width: 96,
+            accessibilityLabel: passWheel.unit === "DAY" ? t.days : t.weeks,
+            testID: "levels-pass-unit-wheel",
+          },
+        ];
+  const closePassWheel = () => {
+    const target = passWheel;
+    setPassWheel(null);
+    if (target === null) return;
+    update((current) => setPassValue(current, target.level.id, target.value, target.unit));
+  };
 
   return (
+    <EditableFieldScope
+      canPrevious={neighbours.previous !== null}
+      canNext={neighbours.next !== null}
+      onPrevious={() => openField(neighbours.previous)}
+      onNext={() => openField(neighbours.next)}
+      onClose={closeFields}
+    >
     <View style={[styles.sheet, { backgroundColor: palette.background }]} testID="routine-levels-sheet">
       <NativeSheetTop
         title={t.title}
@@ -687,16 +704,49 @@ export function RoutineLevelsSheet({
             <View style={styles.card} testID="routine-levels-pass-card">
               <View style={styles.natureRow} testID="routine-levels-nature-row">
                 <Text style={styles.natureText}>{t.passNext}</Text>
-                <Pressable
-                  style={styles.chip}
-                  onPress={chooseNature}
-                  accessibilityRole="button"
-                  accessibilityLabel={`${t.passNext}, ${t.natureChoices[draft.nature]}`}
-                  testID="routine-levels-nature"
-                >
-                  <Text style={styles.chipText}>{t.natureChoices[draft.nature]}</Text>
-                  <KodjoIcon name="control-chevron-down" size={12} tintColor={colors.primary} />
-                </Pressable>
+                {Platform.OS === "ios" ? (
+                  <View
+                    collapsable={false}
+                    onLayout={(event) => {
+                      const { width, height } = event.nativeEvent.layout;
+                      setChipSize((current) => (current !== null && current.width === width && current.height === height ? current : { width, height }));
+                    }}
+                  >
+                    <View pointerEvents="none" accessibilityElementsHidden importantForAccessibility="no-hide-descendants" style={styles.chip}>
+                      <Text style={styles.chipText}>{t.natureChoices[draft.nature]}</Text>
+                      <KodjoIcon name="control-chevron-down" size={12} tintColor={colors.primary} />
+                    </View>
+                    <Host key={draft.nature} style={StyleSheet.absoluteFill} testID="routine-levels-nature">
+                      <Menu
+                        label={
+                          <SwiftUIText modifiers={[...(chipSize === null ? [] : [swiftUIFrame({ width: chipSize.width, height: chipSize.height })]), swiftUIContentShape(swiftUIShapes.rectangle())]}>
+                            {" "}
+                          </SwiftUIText>
+                        }
+                        modifiers={[swiftUIAccessibilityLabel(`${t.passNext}, ${t.natureChoices[draft.nature]}`)]}
+                      >
+                        {natureChoices(editor.hasPhases).map((nature: LevelNature) => (
+                          <SwiftUIButton key={nature} onPress={() => choose(nature)} testID={`routine-levels-nature-${nature}`}>
+                            {nature === draft.nature
+                              ? [<SwiftUIText key="title">{t.natureChoices[nature]}</SwiftUIText>, <SwiftUIImage key="check" systemName="checkmark" />]
+                              : [<SwiftUIText key="title">{t.natureChoices[nature]}</SwiftUIText>]}
+                          </SwiftUIButton>
+                        ))}
+                      </Menu>
+                    </Host>
+                  </View>
+                ) : (
+                  <Pressable
+                    style={styles.chip}
+                    onPress={chooseNature}
+                    accessibilityRole="button"
+                    accessibilityLabel={`${t.passNext}, ${t.natureChoices[draft.nature]}`}
+                    testID="routine-levels-nature"
+                  >
+                    <Text style={styles.chipText}>{t.natureChoices[draft.nature]}</Text>
+                    <KodjoIcon name="control-chevron-down" size={12} tintColor={colors.primary} />
+                  </Pressable>
+                )}
               </View>
               {passRowLabel(draft.nature) === null ? null : (
                 <View style={styles.passRow} testID="routine-levels-pass-row">
@@ -721,7 +771,9 @@ export function RoutineLevelsSheet({
           </ScrollView>
         )}
       />
+      <PlanningWheelPopover anchor={passWheel?.anchor ?? null} columns={passWheelColumns()} onDismiss={closePassWheel} android={null} testID="routine-levels-wheel" />
     </View>
+    </EditableFieldScope>
   );
 }
 
@@ -883,8 +935,6 @@ const styles = StyleSheet.create({
   valueReference: { color: colors.textPrimary },
   valuePast: { fontWeight: "600", color: MUTED },
   valueEditable: { fontWeight: "700", color: colors.primary },
-  valueEditing: { backgroundColor: "white", borderWidth: 1.5, borderColor: colors.primary, borderRadius: 6 },
-  valueInput: { alignSelf: "stretch", flex: 1, alignItems: "center", justifyContent: "center", paddingHorizontal: 2 },
   trend: { fontWeight: "400", fontSize: 9, color: SECONDARY },
   modified: { fontFamily: "Inter", fontSize: 8, color: SECONDARY },
   legend: { fontFamily: "Inter", fontSize: 11, color: SECONDARY },

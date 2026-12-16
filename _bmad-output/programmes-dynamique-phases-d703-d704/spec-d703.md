@@ -313,3 +313,33 @@ Toutes les corrections sont de classe B : chaque constat est une demande explici
   - `programCalendar.rhythm.test.ts` : 6 cas ;
   - `restSummary.d702.test.ts` ;
   - `ProgramScreens.test.tsx` : ligne affichée, date réelle, enregistrement.
+
+## Complément du 16/12/2026 (soir) — focus standard, durées, passage, roulette de la fréquence
+
+- **Focus standard des champs modifiables** (classe B) :
+  - demande de Hermann (verbatim) : « S'il n'y a pas de composant qui définit ce format, créé en maintenant pour qu'il soit réutilisable une bonne fois pour toute, et que tous les focus sur un champ éditable soient les mêmes. » ;
+  - nouveau composant `src/features/activities/EditableField.tsx` (`EditableFieldScope`, `EditableCell`, `fieldSequence`), repris du focus de la modale « Paramètres d'exécution » : agrandissement, liseré fin, fond bleu pâle, gabarit et texte des cellules, barre du clavier avec Précédent et Suivant ;
+  - appliqué à l'écran Paliers. Précédent et Suivant suivent l'ordre du tableau : paliers modifiables de chaque ligne, puis le nombre de séances du passage. L'aspect des cellules au repos n'a pas changé.
+  - Les autres champs modifiables ne sont pas migrés : un inventaire sera soumis à Hermann.
+- **Durées des paliers au repos** (classe A, retour à la règle) :
+  - format M′SS″ rétabli (`formatPrimeDuration`) ;
+  - le constat j décrivait le défaut « 00:00 », il ne demandait pas ce format. [« 01:00 » du 15/12 : remplacé.]
+  - Pendant la saisie, la cellule affiche MM:SS, comme dans la modale.
+- **Durée de passage** (classe A, retour à l'acquis du 14/12) :
+  - demande de Hermann (verbatim) : « je dois pouvoir choisir jours ou semaine, c'est la modale avec le chiffre puis l'unité. C'était comme cela avant » ;
+  - la roue nombre puis « jours | sem. » est rétablie telle qu'avant a6a01d91c ;
+  - le nombre de séances reste au clavier (demande du 14/12). [Suffixe « 10 j » du 14/12 et option « En jours » du matin : retirés.]
+- **Roulette de la fréquence** (classe B, décision de Hermann) :
+  - **Correction de classement** : le complément « 85 et constat m » ci-dessus classait en B le texte entier par ligne. C'était une interprétation de deux constats de défaut, pas une demande explicite.
+  - Décision de Hermann (verbatim) : « pour la modale Fréquence - Début / Fin de semaine : laisse la modale avec Une fois, puis une ligne "Chaque semaine", puis "Toutes les N semaines"... Mais attention, le texte est tronque. Pour l'option Personnalisé, il manque Tous/Toutes les devant le chiffre (Tous devient Toutes et inversement) » ;
+  - rythme de période : texte entier par ligne conservé, colonne élargie de 210 à 260 ;
+  - Personnalisé : « Tous les » devant le nombre en jours, « Toutes les » en semaines. Rien devant « Une fois » (interprétation, à confirmer). La colonne du nombre est élargie à 96 pour que « Une fois » s'affiche en entier.
+- **Tests** :
+  - `RoutineLevelsSheet.test.tsx` : focus standard, Précédent et Suivant, roue du passage ;
+  - `levelMatrixPresentation.test.ts` : M′SS″ ;
+  - `ProgramScreens.test.tsx` : préfixe de la fréquence personnalisée.
+- **Paliers déclenchés** (classe B, décision de Hermann) :
+  - verbatim : « Pas de bouton Annuler, cliquer en dehors annule l'action », puis « j'ai déjà répondu oui » (menu déroulant natif) ;
+  - iOS : `Menu` SwiftUI posé sur la puce, comme `CircuitNatureMenu`, avec une coche sur le choix actuel ;
+  - autres plateformes : feuille d'actions ;
+  - [Feuille `LevelTriggerSheet` avec ✕, route `routine-levels-trigger` (constat d du 15/12) : retirées.]

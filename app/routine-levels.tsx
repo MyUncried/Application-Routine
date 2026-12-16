@@ -1,7 +1,6 @@
 import { Stack, useLocalSearchParams, useRouter } from "expo-router";
 
 import { useProgramService } from "@/features/programs/ProgramServiceContext";
-import { requestLevelTrigger } from "@/features/programs/LevelTriggerSheet";
 import { RoutineLevelsSheet } from "@/features/programs/RoutineLevelsSheet";
 import { useTitleCappedSheetDetent } from "@/shared/ui/nativeSheet";
 
@@ -23,10 +22,6 @@ export default function RoutineLevelsRoute() {
         now={() => service.currentStamp()}
         newId={() => service.nextId()}
         onClose={() => router.back()}
-        onChooseTrigger={(request) => {
-          requestLevelTrigger(request);
-          router.push("/routine-levels-trigger");
-        }}
       />
     </>
   );

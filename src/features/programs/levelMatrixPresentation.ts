@@ -1,7 +1,9 @@
+import { formatPrimeDuration } from "@/domain/activities/durationFormat";
 import { formatDistance, MICROMETRES_PER_UNIT, isDistanceUnit } from "@/domain/activities/distance";
 import { formatLoadKg } from "@/domain/activities/exerciseLoad";
 import type { EligibleParameter } from "@/domain/planning/levelApplication";
 import type { LevelNature, RoutineLevel } from "@/domain/planning/routineLevels";
+import { mmssDigitsOf } from "@/features/activities/cellEntry";
 import { fillTemplate } from "@/features/activities/movementChoicePresentation";
 import { strings } from "@/shared/i18n";
 import { formatDecimal } from "@/shared/i18n/format";
@@ -66,14 +68,11 @@ export function numericValue(parameter: Parameter, value: unknown): number | nul
   return isNumber(value) ? value : null;
 }
 
-/**
- * Recette du 15/12/2026, constat j (Hermann : « Écran Paliers, champ en durée : le format est 00:00 et pas 00'00'' ») : durées des
- * paliers en minutes et secondes, « 01:30 ». [Format 1'30'' (`formatPrimeDuration`) — remplacé dans ce tableau.]
+/*
+ * Recette du 16/12/2026 (Hermann : « la durée en format sexagésimal » non respectée) : durées au format standard de KODJO, M′SS″
+ * (`formatPrimeDuration`, comme la modale « Paramètres d'exécution »). Le constat j du 15/12 (« le format est 00:00 et pas 00'00'' »)
+ * décrivait ce défaut ; il avait été lu à tort comme une demande. [« 01:30 » (`formatClock`, 15/12/2026) — retiré.]
  */
-function formatClock(seconds: number): string {
-  const minutes = Math.floor(seconds / 60);
-  return `${String(minutes).padStart(2, "0")}:${String(Math.round(seconds % 60)).padStart(2, "0")}`;
-}
 
 /** Valeur affichée ; « — » : aucune valeur (§ 2.6). */
 export function formatLevelValue(parameter: Parameter, value: unknown): string {
@@ -87,14 +86,14 @@ export function formatLevelValue(parameter: Parameter, value: unknown): string {
     if (isRecord(value) && value.kind === "FAILURE") return t.failure;
     const number = numericValue(parameter, value);
     if (number === null) return t.none_value;
-    if (parameter.mode === "DURATION") return formatClock(number);
+    if (parameter.mode === "DURATION") return formatPrimeDuration(number);
     if (parameter.mode === "DISTANCE" && isDistanceUnit(parameter.distanceUnit)) return formatDistance(number, parameter.distanceUnit);
     return String(number);
   }
   if (key === "SERIES_TABLE") return Array.isArray(value) ? fillTemplate(t.seriesCount, { count: String(value.length) }) : t.none_value;
   if (!isNumber(value)) return t.none_value;
   if (key === "LOAD") return value === 0 ? t.noLoad : formatLoadKg(value);
-  if (key === "PAUSE" || (key.startsWith("FORMAT:") && SECONDS_SETTINGS.has(key.slice(7)))) return formatClock(value);
+  if (key === "PAUSE" || (key.startsWith("FORMAT:") && SECONDS_SETTINGS.has(key.slice(7)))) return formatPrimeDuration(value);
   return String(value);
 }
 
@@ -173,7 +172,7 @@ export function valueEntryMode(parameter: Parameter): ValueEntryMode {
 export function editText(parameter: Parameter, value: unknown): string {
   const number = numericValue(parameter, value);
   if (number === null) return "";
-  if (parameterWheel(parameter).kind === "DURATION") return formatClock(number).replace(":", "");
+  if (parameterWheel(parameter).kind === "DURATION") return mmssDigitsOf(number);
   if (parameter.parameterKey === "TARGET" && parameter.mode === "DISTANCE" && isDistanceUnit(parameter.distanceUnit)) {
     return formatDecimal(Math.round((number / MICROMETRES_PER_UNIT[parameter.distanceUnit]) * 1000) / 1000);
   }

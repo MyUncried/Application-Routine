@@ -1282,6 +1282,25 @@ describe("D-690, D-702 — carte des repos du programme", () => {
     expect(phrase()).toBe("Par périodes glissantes de 7 jours, avec 2 jours de repos le ven. 27 sept., intégrés aux périodes.");
   });
 
+  it("16/12/2026 : fréquence personnalisée — « Tous les » devant le nombre en jours, « Toutes les » en semaines, rien devant « Une fois »", async () => {
+    const program = await createProgram({ startDate: "2030-09-15", endDate: "2030-12-14" });
+    render(withService(<ProgramSheetScreen params={{ programId: program.id }} />));
+    await flush();
+    openStructure();
+    await enableRest();
+    await customRhythm();
+    fireEvent.press(structureRow("cadence"));
+    const count = () => structureWheel("program-structure-cadence-count-wheel")[0] as unknown as { prefix?: string; width?: number; onChange: (value: number) => void };
+    expect(count().prefix).toBe("Tous les");
+    act(() => structureWheel("program-structure-cadence-count-wheel")[1]!.onChange(1));
+    expect(count().prefix).toBe("Toutes les");
+    act(() => count().onChange(0));
+    await settle();
+    expect(count().prefix).toBeUndefined();
+    // « Une fois » entier : colonne élargie.
+    expect(count().width).toBe(96);
+  });
+
   it("D-702 : « Une fois » en tête de la roulette de la fréquence — ligne Date ; retour au rythme : Premier et Dernier repos", async () => {
     const program = await createProgram({ startDate: "2030-09-15", endDate: "2030-12-14" });
     render(withService(<ProgramSheetScreen params={{ programId: program.id }} />));

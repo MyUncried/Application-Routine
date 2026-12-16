@@ -163,3 +163,28 @@ Voir le message final.
   - `jest src/features/programs src/features/planning src/domain/programs src/shared/i18n` : 810 réussis, 1 ignoré ;
   - `tsc` et `eslint` propres.
 - **À vérifier sur iPhone** : point 114 du cahier.
+
+## Complément — 16/12/2026 (soir) : focus standard, retours à l'acquis, roulette de la fréquence
+
+- **Constats de Hermann** : plusieurs changements ont été faits sans qu'il les demande.
+  - Paliers déclenchés : feuille radio à la place de la feuille d'actions native.
+  - Durées des paliers : 00:00 au lieu de M′SS″.
+  - Passage : la roue jours | semaines a été perdue lors du passage au clavier du 14/12, puis remplacée par une option « En jours » inventée.
+  - Roulette de la fréquence : texte entier par ligne ; unités affichées sur « Une fois ».
+  - Focus des cellules : hors du standard de la modale « Paramètres d'exécution ».
+- **Cause commune** : la description d'un défaut a été traitée comme une demande de changement de conception, puis classée « évolution validée » sans décision explicite. Règle enregistrée en mémoire : aucun changement de format ou de comportement sans demande explicite.
+- **Livré** :
+  - Focus : composant réutilisable `EditableField.tsx`, appliqué à l'écran Paliers (demande explicite, « 4. Oui »).
+  - Durées : M′SS″ rétabli.
+  - Passage : roue nombre puis unité rétablie, comme avant le 14/12.
+  - Fréquence : en rythme de période, texte entier conservé et colonne élargie (décision de Hermann). En Personnalisé, « Tous les » ou « Toutes les » devant le nombre, et colonne élargie pour « Une fois ».
+- **Cahier, point 85** : il n'avait pas disparu. Les points 81 à 92 avaient été insérés après le point 60, et non entre 93 et 80. Le bloc est replacé avant le point 80, sans toucher aux verdicts.
+- **En attente de Hermann** : Paliers déclenchés en menu déroulant natif (sans code tant qu'il n'a pas répondu).
+- **Hors périmètre** : inventaire des autres champs modifiables à soumettre ; lot D-704.
+- **Tests** : voir le message de commit et le point 115 du cahier.
+- **Paliers déclenchés** (accord de Hermann) : menu déroulant natif sous la puce, sans « Annuler », fermé quand on touche en dehors. La feuille à croix et sa route sont retirées.
+- **Tests** :
+  - `tsc` et `eslint` propres ;
+  - `jest src/features/programs src/features/planning src/features/activities/__tests__ src/domain/programs src/shared/i18n` : 1 911 réussis, 1 ignoré, 2 échecs.
+- **Échecs antérieurs, hors périmètre** : les 2 échecs sont dans `ExecutionParametersSheet.test.tsx` (ordre des boutons de la barre du clavier ; texte agrandi). Ils viennent du commit 10372e772 (D-684 (5), flèches au premier emplacement), antérieur à cette session ; les tests attendent encore l'ancien ordre. Aucun fichier de cette livraison ne touche cette modale ni la barre. Non corrigés.
+- **À vérifier sur iPhone** : point 115 du cahier.

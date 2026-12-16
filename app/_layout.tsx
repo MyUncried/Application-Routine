@@ -226,8 +226,6 @@ export default function RootLayout() {
               <Stack.Screen name="program-attach" options={NATIVE_SHEET_OPTIONS} />
               {/* Lot 5 des programmes : paliers d'une routine (PROG 14, PROG 14b). */}
               <Stack.Screen name="routine-levels" options={NATIVE_SHEET_OPTIONS} />
-              {/* Recette du 15/12/2026, constat d : « Paliers déclenchés », feuille ajustée à son contenu, ✕ à gauche. */}
-              <Stack.Screen name="routine-levels-trigger" options={{ ...NATIVE_SHEET_OPTIONS, sheetAllowedDetents: "fitToContents" }} />
               <Stack.Screen
                 name="pain-consent"
                 options={{ presentation: "formSheet", sheetGrabberVisible: true, sheetAllowedDetents: "fitToContents", contentStyle: { backgroundColor: "#FFFFFF" } }}

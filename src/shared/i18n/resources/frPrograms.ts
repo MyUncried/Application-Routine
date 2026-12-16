@@ -270,6 +270,8 @@ export const programs = {
     atNthPeriodEnd: "Fin de période, 1 fois sur {count}",
     atNthPeriodStart: "Début de période, 1 fois sur {count}",
     wheelEvery: "Toutes les",
+    /** Hermann, 16/12/2026 : préfixe de la fréquence personnalisée en jours (« Toutes les » en semaines). */
+    wheelEveryDays: "Tous les",
     /**
      * Recette du 15/12/2026, point 85 (Hermann : « Pas d'affichage du texte et des unités de définition de la fréquence ») : chaque
      * valeur de la roulette porte son texte entier. [« Toutes les » et « période(s) » fixes autour du nombre, rien autour de
@@ -647,8 +649,6 @@ export const programs = {
     levelColumn: "P{rank}",
     active: "actif",
     passAfter: "Passage après",
-    /** Recette du 16/12/2026 : option de la barre du clavier, unité de la durée de passage (sélectionnée : jours ; sinon semaines). */
-    passInDays: "En jours",
     /** Hermann, 14/12/2026 : intitulé de la ligne du passage selon le critère ; ligne absente en passage manuel. */
     passRow: { DURATION: "Durée", SESSIONS: "Nb de séances", PHASE_TRANSITION: "Phase" },
     /** D-699 : passage d'un palier associé à une phase, « Au début de Renforcement ». */
