@@ -73,13 +73,18 @@ type RowGeometry = { readonly height: number; readonly valueTop: number; readonl
  * `14442:1365`, « Filet — au-dessus de la ligne Pause ») : filet de 1 sur toute la largeur des colonnes, la ligne Pause 2 plus bas.
  */
 const PAUSE_RULE_GAP = 2;
-function forTimeRowGeometry(extra: number, pauseLine: boolean): RowGeometry {
-  const gap = pauseLine ? PAUSE_RULE_GAP : 0;
-  const group = extra === 0 ? TABLE_LAYOUT.cellHeight : 23 + 14 * (extra - 1) + 13 + gap;
-  const height = BLOCK.rowHeight + 14 * Math.max(0, extra - 1);
-  const valueTop = (height - group) / 2;
-  const lineTops = Array.from({ length: extra }, (_, k) => valueTop + 23 + 14 * k + (pauseLine && k === extra - 1 ? gap : 0));
-  return { height, valueTop, lineTops, ...(pauseLine ? { ruleTop: lineTops[extra - 1]! - gap } : {}) };
+/**
+ * Recette du 16/12/2026 (Hermann : « Activer Pause (sans charge) change l'alignement vertical des valeurs du tableau en colonne, et ne
+ * devrait pas ») : la Pause ne déplace jamais la valeur ni la charge — elles gardent leur place dans la ligne de 48 (valeur seule
+ * centrée, ou valeur et charge centrées) ; la ligne croît de 14 et la Pause s'ajoute dessous, à la même hauteur avec ou sans charge.
+ * [Groupe valeur, charge et pause centré ensemble dans la ligne — remplacé.]
+ */
+function forTimeRowGeometry(charged: boolean, pauseLine: boolean): RowGeometry {
+  const valueTop = (BLOCK.rowHeight - (charged ? 23 + 13 : TABLE_LAYOUT.cellHeight)) / 2;
+  const chargeTop = (BLOCK.rowHeight - (23 + 13)) / 2 + 23;
+  if (!pauseLine) return { height: BLOCK.rowHeight, valueTop, lineTops: charged ? [chargeTop] : [] };
+  const pauseTop = chargeTop + 14 + PAUSE_RULE_GAP;
+  return { height: BLOCK.rowHeight + 14, valueTop, lineTops: [chargeTop, pauseTop], ruleTop: pauseTop - PAUSE_RULE_GAP };
 }
 function rowGeometryOf(item: ModelMovement, kit: RowKit, access: SeriesAccess): RowGeometry | null {
   if (access.pause === undefined) return null;
@@ -87,8 +92,7 @@ function rowGeometryOf(item: ModelMovement, kit: RowKit, access: SeriesAccess): 
   const pauseLine = shown && access.pause.shown(item.values);
   // Hermann, 11/12/2026 (« la hauteur de la ligne d'objectifs doit rester la même, la pause est placée à la même hauteur avec ou sans
   // ligne de charge ») : la pause garde la place de la charge, même sans charge. [Pause juste sous la valeur sans charge — remplacé.]
-  const extra = pauseLine ? 2 : shown && item.values.loadOn === true ? 1 : 0;
-  return forTimeRowGeometry(extra, pauseLine);
+  return forTimeRowGeometry(shown && item.values.loadOn === true, pauseLine);
 }
 
 /** Triangle de défilement (ton des anciens glyphes « − » / « + »). */

@@ -2037,12 +2037,15 @@ export function ExecutionParametersSheet({
     // Recette iPhone du 26/11/2026 (après-midi), point C : Cadence « Autre » en attente de sa valeur — ✓ indisponible.
     // Hermann, 10/12/2026 (For time, « Ajoute la distance au Mode ») : For time déplié — les objectifs des tours se saisissent sur la carte
     // (cases rouges « — » à renseigner) ; un Mode choisi sans objectif encore saisi est appliqué, la carte demande les valeurs.
+    // Recette du 16/12/2026 (Hermann : « Activer Charge n'affiche pas la ligne charge sous la ligne des objectifs du tableau en
+    // colonnes ») : de même, « Avec » sans charge encore saisie est appliqué — les charges des tours se saisissent sur la carte.
+    // [Objectif seul admis vide — remplacé.]
     const forTimeTargetsToFill =
       forTimeInlineNoTable &&
       !validation.ok &&
       effective.mode !== null &&
       effective.sideMode !== null &&
-      validation.violations.every((violation) => violation.field === "target" && violation.code === "REQUIRED");
+      validation.violations.every((violation) => (violation.field === "target" || violation.field === "loadKg") && violation.code === "REQUIRED");
     const applicable: ExecutionParameters | null = validation.ok
       ? validation.value
       : forTimeTargetsToFill && effective.mode !== null && effective.sideMode !== null
