@@ -534,31 +534,19 @@ function keptRestDays(recorded: ReadonlyMap<string, readonly LocalDate[]>, days:
 /**
  * D-702 (Hermann, 15/12/2026 : « contrôle des dates et périodes pour qu'il n'y ait pas de recoupement de repos périodiques ; un repos
  * unique peut être positionné n'importe où (dans une période qui a déjà des repos) sauf sur un autre repos ») : repos en conflit.
- * Deux repos périodiques dont les plages (premier → dernier jour) se chevauchent ; un repos unique dont un jour est un jour d'un autre
- * repos. Rend les identités en conflit.
+ * Hermann, 16/12/2026 (choix A, « Par jours ») : deux repos sont en conflit dès qu'ils ont un jour de repos en commun, qu'ils soient
+ * périodiques ou uniques. [Deux repos périodiques en conflit dès que leurs plages (premier → dernier jour) se chevauchaient —
+ * remplacé.] Rend les identités en conflit.
  */
 export function restConflicts(setting: CalendarSetting, calendar: Pick<ProgramCalendar, "restDays">): ReadonlySet<string> {
   const conflicts = new Set<string>();
-  const range = (id: string) => {
-    const list = calendar.restDays.get(id);
-    return list === undefined || list.length === 0 ? null : { first: list[0]!, last: list[list.length - 1]! };
-  };
-  const periodic = setting.rests.filter((rest) => rest.once !== true);
-  for (let i = 0; i < periodic.length; i += 1)
-    for (let j = i + 1; j < periodic.length; j += 1) {
-      const a = range(periodic[i]!.id);
-      const b = range(periodic[j]!.id);
-      if (a !== null && b !== null && a.first <= b.last && b.first <= a.last) {
-        conflicts.add(periodic[i]!.id);
-        conflicts.add(periodic[j]!.id);
-      }
-    }
-  for (const rest of setting.rests.filter((item) => item.once === true)) {
-    const own = new Set(calendar.restDays.get(rest.id) ?? []);
-    for (const other of setting.rests)
-      if (other.id !== rest.id && (calendar.restDays.get(other.id) ?? []).some((date) => own.has(date))) {
-        conflicts.add(rest.id);
-        conflicts.add(other.id);
+  const rests = setting.rests;
+  for (let i = 0; i < rests.length; i += 1) {
+    const own = new Set(calendar.restDays.get(rests[i]!.id) ?? []);
+    for (let j = i + 1; j < rests.length; j += 1)
+      if ((calendar.restDays.get(rests[j]!.id) ?? []).some((date) => own.has(date))) {
+        conflicts.add(rests[i]!.id);
+        conflicts.add(rests[j]!.id);
       }
   }
   return conflicts;

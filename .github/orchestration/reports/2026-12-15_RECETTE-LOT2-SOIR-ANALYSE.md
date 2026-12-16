@@ -214,3 +214,7 @@ Voir le message final.
   - fondus sur les roulettes de la Fréquence et de la Période ; « Dernier repos » en tiroir.
   - Tests : ProgramScreens et PlanningScreen.integration, 123 sur 123.
   - Planification : remplacement calendrier ↔ roulette non traité, question posée.
+- **Options de fréquence refusées** :
+  - cause : le contrôle de recoupement comparait les plages de dates, non les jours de repos ;
+  - correction : le contrôle compare désormais les jours (choix A de Hermann).
+  - Tests : programCalendar.d702 et ProgramScreens, 82 sur 82.

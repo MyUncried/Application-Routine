@@ -388,3 +388,7 @@ Toutes les corrections sont de classe B : chaque constat est une demande explici
     - la ligne « Dernier repos » s'ouvre et se ferme en tiroir quand la fréquence change (`DrawerReveal appearOpen`).
   - **Période** (carte des dates) : la roulette des jours apparaît en fondu.
   - **Non traité, question posée** : en Planification, le calendrier et la roulette d'échéance (début et fin) se remplacent sans fondu. Le calendrier natif fige l'espacement de ses semaines à sa création (voir `PeriodDrawer`), il faut donc vérifier avant d'y toucher.
+- **Recoupement des repos contrôlé par jours** (classe B) :
+  - Constat de Hermann : « Je ne peux actionner aucun option de fréquence lorsque le contrôle est ouvert ». Un deuxième repos « Une fois » ne pouvait passer en aucune série, car toute série couvrant le programme recoupait la plage du premier.
+  - Choix « À » (A — Par jours) : deux repos sont en conflit dès qu'ils ont un jour de repos en commun, qu'ils soient périodiques ou uniques. [Deux repos périodiques en conflit dès que leurs plages (premier → dernier jour) se chevauchaient — remplacé.]
+  - Source D-702 sur la branche de documentation non fusionnée : annotation **préparée, non appliquée**.

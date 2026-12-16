@@ -203,7 +203,7 @@ export type CalendarSettingIssue =
   | "REST_INSERTED_CALENDAR_NOT_WEEKS"
   | "REST_INSERTED_WITH_FIXED_END"
   | "REST_LONGER_THAN_PERIOD"
-  /** D-702 : deux repos périodiques dont les plages se chevauchent, ou un repos unique sur un jour d'un autre repos. */
+  /** D-702 ; Hermann, 16/12/2026 (choix A) : deux repos avec un jour de repos en commun. [Plages de deux repos périodiques qui se chevauchent — remplacé.] */
   | "REST_OVERLAP"
   /** Recette du 16/12/2026 : repos calé sur les périodes dont aucun créneau ne tombe entre le premier et le dernier repos. */
   | "REST_NO_OCCURRENCE"

@@ -80,6 +80,15 @@ describe("D-702 — plusieurs repos", () => {
     expect(restConflicts(between, calendar(between)).size).toBe(0);
   });
 
+  it("Hermann, 16/12/2026 (choix A, « Par jours ») : deux repos périodiques sur toute la durée permis s'ils n'ont aucun jour commun", () => {
+    const start: RestSetting = { id: "s", mode: "INTEGRATED", durationDays: 2, cadenceDays: 7, rhythm: "PERIOD_START", everyPeriods: 2 };
+    const end: RestSetting = { id: "e", mode: "INTEGRATED", durationDays: 1, cadenceDays: 7, rhythm: "PERIOD_END", everyPeriods: 1 };
+    const disjoint = setting([start, end], { periodDays: 7 });
+    expect(restConflicts(disjoint, calendar(disjoint)).size).toBe(0);
+    const sameDays = setting([start, { ...end, rhythm: "PERIOD_START" }], { periodDays: 7 });
+    expect([...restConflicts(sameDays, calendar(sameDays))].sort()).toEqual(["e", "s"]);
+  });
+
   it("données existantes : le repos actuel devient le premier de la liste (lecture de l'ancienne forme)", () => {
     const legacy = JSON.stringify({ ...initialCalendarSetting(28), rests: undefined, rest: { durationDays: 2, cadenceDays: 10, rhythm: "CUSTOM", firstDate: "2026-09-23" }, restMode: "INSERTED" });
     const read = parseCalendarSetting(legacy);
