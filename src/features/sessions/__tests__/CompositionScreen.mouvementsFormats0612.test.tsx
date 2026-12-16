@@ -160,7 +160,7 @@ describe("Mouvements des formats — bloc déplié : lignes affichées, Charge a
     // D-681 (Hermann, 11/12/2026 ; Figma `13685:1528`) : « └ De chaque côté », « └ Pause entre les séries » (Sans / Avec), « └ Cadence ».
     // [« Pause entre les séries » en première ligne, durée unique (D-680 (2)) — remplacé.]
     // Hermann, 11/12/2026 (For time, en boucle : tours). [« Séries » — remplacé.]
-    ["FOR_TIME", ["Mode", "Tours", "Charge", "Autres paramètres"], ["De chaque côté", "Pause entre les séries", "Cadence"]],
+    ["FOR_TIME", ["Mode", "Tours", "Charge", "Autres paramètres"], ["De chaque côté", "Pause entre les tours", "Cadence"]],
     ["EMOM", ["Mode", "Charge", "Autres paramètres"], ["De chaque côté"]],
     ["DEATH_BY", ["Mode", "Nombre de répétitions", "Incrément par intervalle", "Intervalle", "Charge", "Autres paramètres"], ["De chaque côté"]],
     // D-676 (Hermann, 10/12/2026) : « Résultat mesuré » remplace « Objectif de répétitions » (Tabata, 30/30, HIIT).

@@ -267,7 +267,9 @@ export const executionParameters = {
     sideOrderSubtitles: { BY_SIDE: "DD… → GG…", BY_SERIES: "DG → DG → …" },
     sideRecovery: "Pause entre les côtés",
     // Hermann, 10/12/2026 (For time : « Ajoute une ligne "Pause entre les séries" sous Autres paramètres »).
-    seriesPause: "Pause entre les séries",
+    // Recette du 16/12/2026 (Hermann : « Il faut donc juste changer le libellé, "Pause entre les tours", pas entre les séries, c'est une
+    // demande qui avait déjà été faite ») : vocabulaire D-635 (11/12/2026, Figma `13685:1528`). [« Pause entre les séries » — remplacé.]
+    seriesPause: "Pause entre les tours",
     // PRE-9 (ordre de Hermann du 01/11/2026, point 2 ; CE-UI-10 ligne 14) : bloc 6, seule ligne
     // « Récupération » (Récupération après exercice de l’Exercice de Séance).
     // Hermann, 11/12/2026 (D-634 (2), vocabulaire) : « Récupération après l’exercice », exercice libre et tous les formats. [« Récupération » — remplacé.]
