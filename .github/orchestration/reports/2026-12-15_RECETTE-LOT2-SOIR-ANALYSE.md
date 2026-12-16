@@ -223,3 +223,9 @@ Voir le message final.
   - détectée sur iPhone ; le moteur Worklets simulé de Jest ne la signale pas ;
   - correction : fonction définie côté React Native, passée par référence, comme `finish` dans le même composant ;
   - classe D. Tests : ProgramScreens et PlanningScreen.integration, 123 sur 123.
+- **Cahier de recette, point 115 découpé** :
+  - Hermann : « je ne veux plus ce genre de cas de test à rallonge avec 250 lignes et les sujets qui n'ont rien à voir les uns avec les autres » ;
+  - le point 115 ne garde que le focus des cellules des Paliers ;
+  - nouveaux points courts : 123 (menu « Paliers déclenchés »), 124 (roue de la durée du passage), 125 (texte de la roulette Fréquence) ;
+  - parties devenues obsolètes retirées : « Une fois » dans les roulettes, « Personnalisé », question sur « Une fois » (remplacées par les points 119 et 121) ;
+  - règle retenue pour la suite : un point par sujet. Aucun test applicable.
