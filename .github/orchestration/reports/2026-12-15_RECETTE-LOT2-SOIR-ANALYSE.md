@@ -151,3 +151,15 @@ Voir le message final.
   - `jest src/features/programs src/features/planning src/domain/programs src/shared/i18n` : 803 réussis, 1 ignoré ;
   - `tsc` et `eslint` propres.
 - **À vérifier sur iPhone** : point 113 du cahier.
+
+## Complément — 16/12/2026 : premier repos en début ou fin de semaine
+
+- **Livré** sur demande explicite de Hermann (option A) :
+  - domaine : `programCalendar.ts`, `ProgramStructure.ts`, `phaseMutations.ts`, `programCopy.ts` ;
+  - carte des repos et synthèse ;
+  - i18n.
+- **Effet de bord corrigé** : en rythme de période, la synthèse affichait `firstMilestone`, une borne du personnalisé sans effet sur le calendrier.
+- **Tests** :
+  - `jest src/features/programs src/features/planning src/domain/programs src/shared/i18n` : 810 réussis, 1 ignoré ;
+  - `tsc` et `eslint` propres.
+- **À vérifier sur iPhone** : point 114 du cahier.

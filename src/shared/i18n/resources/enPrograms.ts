@@ -357,6 +357,7 @@ export const programs: Widen<typeof frPrograms> = {
     integratedWeeks: "Within the weeks",
     insertedWeeks: "Inserted between the weeks",
     reasonOverlap: "This rest would overlap another rest.",
+    reasonNoOccurrence: "No rest would fall between the first and the last rest.",
   },
   phaseThemes: {
     label: "Color theme",

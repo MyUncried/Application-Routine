@@ -42,7 +42,7 @@ function phaseName(milestone: ProgramMilestone, phases: readonly Pick<PhaseSetti
   return phase?.name !== undefined && phase.name.trim() !== "" ? phase.name.trim() : programName;
 }
 
-export function restSummary(rest: RestSetting, setting: Pick<CalendarSetting, "periodMode" | "periodDays" | "phases">, programName: string): RestSummary {
+export function restSummary(rest: RestSetting, setting: Pick<CalendarSetting, "periodMode" | "periodDays" | "phases">, programName: string, firstDay: LocalDate | null = null): RestSummary {
   const weekly = isWeeklyPeriod(setting);
   const duration = daysText(rest.durationDays, rest.durationUnit ?? "DAY");
   const unitOne = weekly ? t.weekOne : t.periodOne;
@@ -67,10 +67,13 @@ export function restSummary(rest: RestSetting, setting: Pick<CalendarSetting, "p
     title = every > 1 ? fillTemplate(t.summaryEveryPeriods, { duration, count: String(every), unit: unitMany }) : fillTemplate(t.summaryEachPeriod, { duration, unit: unitOne });
     place = fillTemplate(rhythm === "PERIOD_START" ? t.detailStart : t.detailEnd, { unit: unitOne });
   }
-  const first = rest.firstMilestone !== undefined ? phaseName(rest.firstMilestone, setting.phases, programName) : null;
+  // Recette du 16/12/2026 : premier repos d'un rythme de période (`periodFirst*`) — à une date, la date réelle du premier repos.
+  const firstMilestone = rhythm === "CUSTOM" ? rest.firstMilestone : rest.periodFirstMilestone;
+  const first = firstMilestone !== undefined ? phaseName(firstMilestone, setting.phases, programName) : null;
+  const periodFirst = rhythm !== "CUSTOM" && rest.periodFirstDate !== undefined ? formatDayMonth(firstDay ?? rest.periodFirstDate) : null;
   const last = rest.lastMilestone !== undefined ? phaseName(rest.lastMilestone, setting.phases, programName) : rest.lastDate !== undefined ? formatDayMonth(rest.lastDate) : null;
-  const firstShown = first ?? (rhythm === "CUSTOM" && rest.firstDate !== undefined && last !== null ? formatDayMonth(rest.firstDate) : null);
-  const bounds = first === null && last === null ? null : `${firstShown ?? t.programStart} → ${last ?? t.programEnd}`;
+  const firstShown = first ?? periodFirst ?? (rhythm === "CUSTOM" && rest.firstDate !== undefined && last !== null ? formatDayMonth(rest.firstDate) : null);
+  const bounds = first === null && periodFirst === null && last === null ? null : `${firstShown ?? t.programStart} → ${last ?? t.programEnd}`;
   return {
     title,
     detail: [place, ...(bounds === null ? [] : [bounds]), ...(inserted ? [fillTemplate(t.detailInsertedMany, { units: unitMany })] : [])].join(" · "),

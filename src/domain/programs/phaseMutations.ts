@@ -227,14 +227,16 @@ export function changePeriodMode(setting: CalendarSetting, mode: PeriodMode, has
 export function setRests(setting: CalendarSetting, rests: readonly RestSetting[], endFixed: boolean, start: LocalDate | null = null): SettingResult {
   const result = checked({ ...setting, rests }, endFixed);
   // D-702 (« contrôle des dates et périodes pour qu'il n'y ait pas de recoupement ») : vérifié sur le calendrier du réglage, depuis
-  // le début du programme (connu).
-  if (result.status !== "OK" || start === null || rests.length < 2) return result;
+  // le début du programme (connu). Recette du 16/12/2026 : un premier repos calé sur les périodes doit laisser au moins un créneau.
+  const bounded = (rest: RestSetting) => rest.once !== true && restRhythm(rest) !== "CUSTOM" && (rest.periodFirstDate !== undefined || rest.periodFirstMilestone !== undefined);
+  if (result.status !== "OK" || start === null || (rests.length < 2 && !rests.some(bounded))) return result;
   let calendar: ProgramCalendar;
   try {
     calendar = computeProgramCalendar([{ effectiveFrom: start, anchorDate: start, setting: result.setting }]);
   } catch {
     return result;
   }
+  if (result.setting.rests.some((rest) => bounded(rest) && (calendar.restDays.get(rest.id) ?? []).length === 0)) return { status: "REFUSED", reason: "INVALID", issues: ["REST_NO_OCCURRENCE"] };
   return restConflicts(result.setting, calendar).size > 0 ? { status: "REFUSED", reason: "INVALID", issues: ["REST_OVERLAP"] } : result;
 }
 
@@ -296,9 +298,16 @@ function snappedRests(rests: readonly RestSetting[], removedId: string, heirId: 
   return rests.map((rest) => {
     const first = rest.firstMilestone === undefined ? undefined : snappedMilestone(rest.firstMilestone, removedId, heirId, calendar);
     const last = rest.lastMilestone === undefined ? undefined : snappedMilestone(rest.lastMilestone, removedId, heirId, calendar);
-    const { firstMilestone: _first, lastMilestone: _last, ...kept } = rest;
-    // « Fin du programme » s'enregistre sans échéance (valeur historique, D-698).
-    return { ...kept, ...(first === undefined ? {} : { firstMilestone: first }), ...(last === undefined || last.kind === "PROGRAM_END" ? {} : { lastMilestone: last }) };
+    const periodFirst = rest.periodFirstMilestone === undefined ? undefined : snappedMilestone(rest.periodFirstMilestone, removedId, heirId, calendar);
+    const { firstMilestone: _first, lastMilestone: _last, periodFirstMilestone: _periodFirst, ...kept } = rest;
+    // « Fin du programme » s'enregistre sans échéance (valeur historique, D-698) ; « Début du programme » de même pour un premier repos
+    // calé sur les périodes (16/12/2026).
+    return {
+      ...kept,
+      ...(first === undefined ? {} : { firstMilestone: first }),
+      ...(last === undefined || last.kind === "PROGRAM_END" ? {} : { lastMilestone: last }),
+      ...(periodFirst === undefined || periodFirst.kind === "PROGRAM_START" ? {} : { periodFirstMilestone: periodFirst }),
+    };
   });
 }
 

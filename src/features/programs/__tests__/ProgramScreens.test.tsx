@@ -912,7 +912,8 @@ describe("D-690, D-702 — carte des repos du programme", () => {
     expect(restDetail("rest-1")).toBe("Fin de période");
     expect(screen.getByTestId("program-structure-rest-rest-1-swipe-card").props.accessibilityState).toMatchObject({ expanded: true });
     expect(textOf(structureRow("rest_length"))).toContain("2 jours");
-    expect(screen.queryByTestId("program-structure-first")).toBeNull();
+    // Recette du 16/12/2026 : Premier repos aussi en rythme de période, « Début du programme » par défaut. [Absent (RP-3) — remplacé.]
+    expect(textOf(structureRow("first"))).toContain("Début du programme");
     expect(textOf(structureRow("cadence"))).toContain("FréquenceChaque fin de période");
     expect(textOf(structureRow("last"))).toContain("Fin du programme");
     expect(structureHint("placement")).toBe("Les périodes de repos sont comptées dans la durée du programme, sa date de fin ne change pas.");
@@ -1136,7 +1137,7 @@ describe("D-690, D-702 — carte des repos du programme", () => {
     // Début de période.
     await chooseRhythm("PERIOD_START");
     expect(textOf(structureRow("cadence"))).toContain("Début de période, 1 fois sur 2");
-    expect(screen.queryByTestId("program-structure-first")).toBeNull();
+    expect(textOf(structureRow("first"))).toContain("Début du programme");
     // Personnalisé : Premier repos visible, roulettes nombre et unité ; retour : N conservé (CP-4).
     await customRhythm();
     expect(screen.getByTestId("program-structure-first")).toBeTruthy();
@@ -1147,6 +1148,31 @@ describe("D-690, D-702 — carte des repos du programme", () => {
     fireEvent.press(saveButton());
     await flush();
     expect(await firstRest(program.id)).toMatchObject({ durationDays: 2, rhythm: "PERIOD_END", everyPeriods: 2 });
+  });
+
+  it("recette du 16/12/2026 : premier repos en début de période, à une date — la ligne montre le premier créneau à partir de ce jour ; enregistré", async () => {
+    // Programme du dimanche 15/09/2030, périodes glissantes de 7 jours (du dimanche au samedi).
+    const program = await createProgram({ startDate: "2030-09-15", endDate: "2030-12-14" });
+    render(withService(<ProgramSheetScreen params={{ programId: program.id }} />));
+    await flush();
+    openStructure();
+    await enableRest();
+    await chooseRhythm("PERIOD_START");
+    expect(textOf(structureRow("first"))).toContain("Début du programme");
+    act(() => bound("first").props.onSelectionChange("DATE"));
+    // Mercredi 18 : premier début de période ensuite, dimanche 22.
+    act(() => structureCalendar("first").props.onDateChange(new Date(2030, 8, 18, 12, 0)));
+    expect(textOf(structureRow("first"))).toContain("22 sept. 2030");
+    expect(restDetail("rest-1")).toBe("Début de période · 22 sept. → Fin du programme");
+    // Retour à « Début du programme » par l'échéance.
+    act(() => bound("first").props.onSelectionChange("MILESTONE"));
+    expect(textOf(structureRow("first"))).toContain("Début du programme");
+    act(() => bound("first").props.onSelectionChange("DATE"));
+    act(() => structureCalendar("first").props.onDateChange(new Date(2030, 8, 18, 12, 0)));
+    closeStructure();
+    fireEvent.press(saveButton());
+    await flush();
+    expect(await firstRest(program.id)).toMatchObject({ rhythm: "PERIOD_START", periodFirstDate: "2030-09-18" });
   });
 
   it("récurrence : « Début de période » disponible en repos insérés ; durée de la période sous la durée du repos refusée (CP-6, ligne Période, D-701)", async () => {

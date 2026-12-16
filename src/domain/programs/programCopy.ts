@@ -73,6 +73,7 @@ export function copiedCalendarSetting(program: Program, versions: readonly Calen
     ...rest,
     ...(rest.firstDate !== undefined ? { firstDate: addDays(rest.firstDate, offset) } : {}),
     ...(rest.lastDate !== undefined ? { lastDate: addDays(rest.lastDate, offset) } : {}),
+    ...(rest.periodFirstDate !== undefined ? { periodFirstDate: addDays(rest.periodFirstDate, offset) } : {}),
   }));
   return settingForNewEnd({ ...last, rests }, startDate, addDays(program.endDate, offset));
 }

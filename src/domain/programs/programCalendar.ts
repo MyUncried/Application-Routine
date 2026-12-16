@@ -126,10 +126,12 @@ type RestState = {
   firstDay: number | null;
   /** Jour d'arrêt de la série (« Fin de <phase> »). */
   stopAt: number | null;
+  /** Rythme de période avec premier repos (16/12/2026) : unité où commence le premier créneau de la série. */
+  firstUnit: number | null;
 };
 
 function freshState(): RestState {
-  return { pending: 0, insertedAt: null, firstDay: null, stopAt: null };
+  return { pending: 0, insertedAt: null, firstDay: null, stopAt: null, firstUnit: null };
 }
 
 /** Contexte d'un jour : unités déjà passées depuis l'ancrage, phase candidate (`null` : échéances de phase ignorées, calcul sans phases). */
@@ -184,9 +186,48 @@ function customRestDay(setting: CalendarSetting, rest: RestSetting, anchor: numb
   return occurrenceAllowed(setting, rest, state, day - (offset % rest.cadenceDays), day, context);
 }
 
+/**
+ * Premier repos d'un rythme de période (recette du 16/12/2026) : `"NONE"` sans premier repos (calcul RP-2 inchangé) ; `"WAIT"`
+ * échéance pas encore atteinte ; sinon le jour à partir duquel le premier créneau peut commencer. Échéance de phase dans un calcul sans
+ * phases : ignorée, comme en personnalisé.
+ */
+function periodFirstBound(setting: CalendarSetting, rest: RestSetting, state: RestState, day: number, context: RestContext): number | "NONE" | "WAIT" {
+  const milestone = rest.periodFirstMilestone !== undefined ? withFallback(rest.periodFirstMilestone, setting.phases) : null;
+  if (milestone !== null && (context.candidateIndex !== null || milestone.kind === "PROGRAM_START")) {
+    if (state.firstDay === null) {
+      if (milestone.kind === "PROGRAM_START") state.firstDay = context.startDay;
+      else if (milestone.kind === "PHASE_START" && context.candidateIndex !== null && context.candidateIndex >= setting.phases.findIndex((phase) => phase.id === milestone.phaseId))
+        state.firstDay = day;
+    }
+    return state.firstDay ?? "WAIT";
+  }
+  return rest.periodFirstDate === undefined ? "NONE" : dayNumber(rest.periodFirstDate);
+}
+
+/**
+ * Option A du 16/12/2026 : unité du premier créneau d'un rythme de période, à partir de l'unité `units` (premier jour atteint au plus
+ * tôt au premier repos) — le premier créneau de chaque période qui commence à cette unité ou après ; « Toutes les N » compte ensuite
+ * depuis ce créneau. `slot` : position du créneau dans la période (0 au début ; p − r pour un repos intégré de fin de période).
+ */
+function firstSlotUnit(units: number, periodDays: number, slot: number): number {
+  const position = ((units % periodDays) + periodDays) % periodDays;
+  return units + ((slot % periodDays) - position + periodDays) % periodDays;
+}
+
 /** Repos intégré calé sur les périodes (RP-2) : r derniers (fin) ou premiers (début) jours de chaque N-ième période, en unités. */
 function integratedPeriodRestDay(setting: CalendarSetting, rest: RestSetting, anchor: number, day: number, context: RestContext): boolean {
   const state = stateOf(context.states, rest.id);
+  const bound = periodFirstBound(setting, rest, state, day, context);
+  if (bound !== "NONE") {
+    if (bound === "WAIT") return false;
+    const units = context.units + unitOffset(setting, anchor);
+    if (state.firstUnit === null && day >= bound)
+      state.firstUnit = firstSlotUnit(units, setting.periodDays, restRhythm(rest) === "PERIOD_END" ? setting.periodDays - rest.durationDays : 0);
+    if (state.firstUnit === null || units < state.firstUnit) return false;
+    const offset = (units - state.firstUnit) % ((rest.everyPeriods ?? 1) * setting.periodDays);
+    if (offset >= rest.durationDays) return false;
+    return occurrenceAllowed(setting, rest, state, day - offset, day, context);
+  }
   const span = (rest.everyPeriods ?? 1) * setting.periodDays;
   const position = (context.units + unitOffset(setting, anchor)) % span;
   const from = restRhythm(rest) === "PERIOD_END" ? span - rest.durationDays : span - setting.periodDays;
@@ -218,7 +259,18 @@ function restOfDay(setting: CalendarSetting, anchor: number, day: number, contex
       if (rest.once === true || rest.mode !== "INSERTED" || restRhythm(rest) === "CUSTOM") continue;
       const state = stateOf(context.states, rest.id);
       const span = (rest.everyPeriods ?? 1) * setting.periodDays;
-      const due = restRhythm(rest) === "PERIOD_END" ? units > 0 && units % span === 0 : units % span === span - setting.periodDays;
+      const bound = periodFirstBound(setting, rest, state, day, context);
+      let due: boolean;
+      if (bound === "NONE") due = restRhythm(rest) === "PERIOD_END" ? units > 0 && units % span === 0 : units % span === span - setting.periodDays;
+      else if (bound === "WAIT") due = false;
+      else {
+        // Premier repos (16/12/2026, option A) : premier début (ou première fin) de période à partir du premier repos, puis toutes les N.
+        if (state.firstUnit === null && day >= bound) {
+          const slot = firstSlotUnit(units, setting.periodDays, 0);
+          state.firstUnit = restRhythm(rest) === "PERIOD_END" && slot === 0 ? setting.periodDays : slot;
+        }
+        due = state.firstUnit !== null && units >= state.firstUnit && (units - state.firstUnit) % span === 0;
+      }
       if (!due || state.insertedAt === units) continue;
       state.insertedAt = units;
       if (!occurrenceAllowed(setting, rest, state, day, day, context)) continue;

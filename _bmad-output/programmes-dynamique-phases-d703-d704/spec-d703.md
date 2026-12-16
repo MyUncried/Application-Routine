@@ -298,3 +298,18 @@ Toutes les corrections sont de classe B : chaque constat est une demande explici
   - durée : « MM:SS » remplie par la droite ; charge et distance : clavier décimal ; sinon entier.
 - **Choix technique** : la durée de passage changeait d'unité par un suffixe tapé (« 10 j »), impossible au clavier numérique. L'unité se choisit maintenant par l'option « En jours » de la barre du clavier (sélectionnée : jours ; sinon semaines).
 - **Tests** : `RoutineLevelsSheet.test.tsx` (aucune sélection native, première frappe, « Fermer », option « En jours ») et `levelMatrixPresentation.test.ts` (`valueEntryMode`).
+
+## Complément du 16/12/2026 — premier repos en début ou fin de semaine (classe B)
+
+- **Demande de Hermann (verbatim)** : « mais pourtant il y a bin un "dernier repos" avec "début / fin de semaine", c'est le même principe. Il suffit d'un contrôle qui vérifie la cohérence. Si je mets un premier repos mercredi prochain avec un début de semaine, il commencerait alors le début de semaine après, la date de premier repos serait alors recalculée à la volée pour. Cela fonctionnerait ? » ; choix « A » (« Toutes les N » compté depuis le premier repos).
+- **Règle** : RP-3 (« Premier repos » en personnalisé seulement) est remplacée.
+  - La ligne « Premier repos » s'affiche dans tous les rythmes. En début ou fin de période, elle accepte une date ou une échéance ; « Début du programme » est la valeur par défaut, sans rien d'enregistré.
+  - La série commence au premier créneau du rythme qui commence ce jour-là ou après, puis revient toutes les N périodes à partir de ce créneau.
+  - La ligne et la synthèse montrent la date réelle du premier repos.
+  - Refus « Aucun repos ne tomberait entre le premier et le dernier repos. » si aucun créneau ne tombe entre les deux.
+- **Choix technique** : nouveaux champs `periodFirstDate` et `periodFirstMilestone`. `firstDate` et `firstMilestone` restent propres au personnalisé, conservés sans effet en rythme de période (CP-4). Pas de migration : un champ absent signifie « Début du programme », donc le calcul existant est inchangé.
+- **Source normative** : D-690 et RP-3 sont sur la branche de documentation non fusionnée. Annotation à reporter dans le patch du registre : **préparée, non appliquée**.
+- **Tests** :
+  - `programCalendar.rhythm.test.ts` : 6 cas ;
+  - `restSummary.d702.test.ts` ;
+  - `ProgramScreens.test.tsx` : ligne affichée, date réelle, enregistrement.

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "@jest/globals";
 
-import { restWithFirstDate } from "../phaseMutations";
+import { restWithFirstDate, setRests } from "../phaseMutations";
 import { computeProgramCalendar, restForNewStart, settingForNewStart, type ProgramCalendar } from "../programCalendar";
 import { initialCalendarSetting, parseCalendarSetting, restRhythm, serializeCalendarSetting, validateCalendarSetting, type CalendarSetting, type LegacyRestInput as RestSetting, normalizeCalendarSetting, type CalendarSettingInput } from "../ProgramStructure";
 
@@ -114,5 +114,52 @@ describe("RP-1, RP-4 — validation, données", () => {
     const value = setting({ ...END_1, everyPeriods: 3 });
     expect(parseCalendarSetting(serializeCalendarSetting(value))).toEqual(value);
     expect(restRhythm({ durationDays: 2, cadenceDays: 10 })).toBe("CUSTOM");
+  });
+});
+
+describe("premier repos d'un rythme de période (recette du 16/12/2026, option A)", () => {
+  const WEEKLY = { periodMode: "CALENDAR" as const };
+
+  it("début de semaine, premier repos un mercredi : le lundi et le mardi de la semaine suivante, puis chaque semaine", () => {
+    expect(rests(calendar(setting({ ...START_1, periodFirstDate: "2026-09-23" }, WEEKLY))).slice(0, 4)).toEqual(["2026-09-28", "2026-09-29", "2026-10-05", "2026-10-06"]);
+  });
+
+  it("fin de semaine, premier repos un mercredi : le samedi et le dimanche de la même semaine", () => {
+    expect(rests(calendar(setting({ ...END_1, periodFirstDate: "2026-09-23" }, WEEKLY))).slice(0, 4)).toEqual(["2026-09-26", "2026-09-27", "2026-10-03", "2026-10-04"]);
+  });
+
+  it("toutes les 2 semaines : compté depuis le premier repos (option A), pas depuis le début du programme", () => {
+    expect(rests(calendar(setting({ ...END_1, everyPeriods: 2, periodFirstDate: "2026-09-30" }, WEEKLY)))).toEqual(["2026-10-03", "2026-10-04", "2026-10-17", "2026-10-18"]);
+    // Sans premier repos : grille depuis le début (inchangé).
+    expect(rests(calendar(setting({ ...END_1, everyPeriods: 2 }, WEEKLY)))).toEqual(["2026-09-26", "2026-09-27", "2026-10-10", "2026-10-11", "2026-10-24", "2026-10-25"]);
+  });
+
+  it("glissant, inséré en début de période : premier début de période à partir du premier repos", () => {
+    expect(rests(calendar(setting({ ...START_1, periodFirstDate: "2026-09-17" }, { restMode: "INSERTED" }))).slice(0, 4)).toEqual(["2026-09-22", "2026-09-23", "2026-10-01", "2026-10-02"]);
+  });
+
+  it("à une échéance : « Début de B » — la série suit la phase", () => {
+    const phases = [
+      { id: "A", periods: 3, adjustDays: 0 },
+      { id: "B", periods: 3, adjustDays: 0 },
+    ];
+    expect(rests(calendar(setting({ ...END_1, periodFirstMilestone: { kind: "PHASE_START", phaseId: "B" } }, { ...WEEKLY, phases })))).toEqual([
+      "2026-10-10",
+      "2026-10-11",
+      "2026-10-17",
+      "2026-10-18",
+      "2026-10-24",
+      "2026-10-25",
+    ]);
+  });
+
+  it("aucun créneau entre le premier et le dernier repos : refusé (REST_NO_OCCURRENCE) ; données relues à l'identique", () => {
+    const bounded = setting({ ...END_1, periodFirstDate: "2026-09-23", lastDate: "2026-09-25" }, WEEKLY);
+    expect(setRests(bounded, bounded.rests, false, START)).toMatchObject({ status: "REFUSED", issues: ["REST_NO_OCCURRENCE"] });
+    const fine = setting({ ...END_1, periodFirstDate: "2026-09-23", lastDate: "2026-09-27" }, WEEKLY);
+    expect(setRests(fine, fine.rests, false, START).status).toBe("OK");
+    const milestone = setting({ ...END_1, periodFirstMilestone: { kind: "PHASE_START", phaseId: "A" } }, WEEKLY);
+    expect(parseCalendarSetting(serializeCalendarSetting(fine)).rests[0]).toMatchObject({ periodFirstDate: "2026-09-23" });
+    expect(parseCalendarSetting(serializeCalendarSetting(milestone)).rests[0]).toMatchObject({ periodFirstMilestone: { kind: "PHASE_START", phaseId: "A" } });
   });
 });

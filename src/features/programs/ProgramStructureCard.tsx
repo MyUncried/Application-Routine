@@ -6,7 +6,7 @@ import { Platform, Pressable, StyleSheet, Text, View } from "react-native";
 import { addDays, formatLocalDate, type LocalDate } from "@/domain/planning/Routine";
 import { newRestId, restFreeDay, restWithFirstDate, setRests, type SettingResult } from "@/domain/programs/phaseMutations";
 import { computeProgramCalendar, defaultFirstRest, type ProgramCalendar } from "@/domain/programs/programCalendar";
-import { milestoneChoices, milestoneDate, PROGRAM_END, sameMilestone, type MilestoneChoice, type ProgramMilestone } from "@/domain/programs/programMilestones";
+import { milestoneChoices, milestoneDate, PROGRAM_END, PROGRAM_START, sameMilestone, type MilestoneChoice, type ProgramMilestone } from "@/domain/programs/programMilestones";
 import { isWeeklyPeriod, restRhythm, type CalendarSetting, type RestMode, type RestRhythm, type RestSetting } from "@/domain/programs/ProgramStructure";
 import { fillTemplate } from "@/features/activities/movementChoicePresentation";
 import { SwipeActionsRow } from "@/features/activities/SwipeActionsRow";
@@ -68,6 +68,12 @@ function withoutFirstMilestone(rest: RestSetting): RestSetting {
   return kept;
 }
 
+/** Recette du 16/12/2026 : premier repos d'un rythme de période retiré (« Début du programme »). */
+function withoutPeriodFirst(rest: RestSetting): RestSetting {
+  const { periodFirstDate: _date, periodFirstMilestone: _milestone, ...kept } = rest;
+  return kept;
+}
+
 /** D-698 : dernier repos à une échéance ; « Fin du programme » s'enregistre sans date ni échéance (valeur historique). */
 function withLastMilestone(rest: RestSetting, milestone: ProgramMilestone): RestSetting {
   const kept = withoutLastDate(rest);
@@ -113,6 +119,7 @@ function reasonOf(result: SettingResult): string | null {
   if (result.reason === "OCCURRENCES_STARTED") return ts.reasonStarted;
   const issue = result.issues?.[0];
   if (issue === "REST_OVERLAP") return t.reasonOverlap;
+  if (issue === "REST_NO_OCCURRENCE") return t.reasonNoOccurrence;
   if (issue === "REST_INSERTED_CALENDAR_NOT_WEEKS") return ts.reasonCalendarWeeks;
   if (issue === "REST_INSERTED_WITH_FIXED_END") return ts.reasonFixedEnd;
   if (issue === "REST_LONGER_THAN_PERIOD") return ts.reasonRestLongerThanPeriod;
@@ -344,8 +351,23 @@ export function ProgramStructureCard({ open, onDismiss, setting, start, end, end
     const everyPeriods = rest.everyPeriods ?? 1;
     /** Borne de la durée du repos (exclue) : récurrence en personnalisé, durée de la période sinon (RP-4) ; repos unique : 8 semaines. */
     const restLimit = once ? ONCE_MAX_DAYS + 1 : rhythm === "CUSTOM" ? rest.cadenceDays : setting.periodDays;
-    const first = rest.firstDate ?? (start === null ? null : defaultFirstRest(rest, start));
-    const firstMilestone = rest.firstMilestone ?? null;
+    /*
+     * Recette du 16/12/2026 (Hermann : « il y a bien un "dernier repos" avec "début / fin de semaine", c'est le même principe […] la date
+     * de premier repos serait alors recalculée à la volée » ; option A) : « Premier repos » aussi en rythme de période — une date ou une
+     * échéance, « Début du programme » par défaut (rien d'enregistré) ; la ligne montre la date réelle du premier repos (premier créneau
+     * du rythme à partir du choix), lue dans le calendrier du réglage. Champs `periodFirstDate` / `periodFirstMilestone`.
+     */
+    const periodRhythm = rhythm !== "CUSTOM";
+    const realFirst = structureCalendar?.restDays.get(rest.id)?.[0] ?? null;
+    const first = periodRhythm ? (realFirst ?? rest.periodFirstDate ?? start) : (rest.firstDate ?? (start === null ? null : defaultFirstRest(rest, start)));
+    const firstMilestone: ProgramMilestone | null = periodRhythm
+      ? (rest.periodFirstMilestone ?? (rest.periodFirstDate === undefined ? PROGRAM_START : null))
+      : (rest.firstMilestone ?? null);
+    const withFirstDate = (date: LocalDate): RestSetting => (periodRhythm ? { ...withoutPeriodFirst(rest), periodFirstDate: date } : { ...rest, firstDate: date });
+    const withFirstMilestone = (milestone: ProgramMilestone): RestSetting =>
+      periodRhythm ? (milestone.kind === "PROGRAM_START" ? withoutPeriodFirst(rest) : { ...withoutPeriodFirst(rest), periodFirstMilestone: milestone }) : { ...rest, firstMilestone: milestone };
+    // « À une date » : en rythme de période, la date réelle du premier repos, à ajuster.
+    const firstAsDate = (): RestSetting => (periodRhythm ? withFirstDate(realFirst ?? start ?? today) : withoutFirstMilestone(rest));
     const lastMilestone: ProgramMilestone | null = rest.lastMilestone ?? (rest.lastDate === undefined ? PROGRAM_END : null);
     /** D-702 : échéances qui ne créeraient aucun recoupement (l'échéance courante reste proposée). */
     const allowed = (choices: readonly MilestoneChoice[], candidate: (milestone: ProgramMilestone) => RestSetting, current: ProgramMilestone | null) =>
@@ -353,7 +375,7 @@ export function ProgramStructureCard({ open, onDismiss, setting, start, end, end
     const firstChoices =
       structureCalendar === null
         ? []
-        : allowed(milestoneChoices(structureCalendar, "START", today, firstMilestone === null ? {} : { keep: firstMilestone }), (milestone) => ({ ...rest, firstMilestone: milestone }), firstMilestone);
+        : allowed(milestoneChoices(structureCalendar, "START", today, firstMilestone === null ? {} : { keep: firstMilestone }), withFirstMilestone, firstMilestone);
     const lastChoices =
       structureCalendar === null
         ? []
@@ -494,10 +516,9 @@ export function ProgramStructureCard({ open, onDismiss, setting, start, end, end
 
         {once ? null : (
           <>
-            {/* Premier repos : en personnalisé seulement (RP-3) ; apparaît et disparaît en tiroir (recette du 12/12/2026). */}
-            <DrawerReveal open={rhythm === "CUSTOM"} testID="program-structure-first-reveal">
-              {rhythm === "CUSTOM" ? (
-                <>
+            {/* Premier repos : tous les rythmes (recette du 16/12/2026). [En personnalisé seulement (RP-3), en tiroir — remplacé.] */}
+            <DrawerReveal open testID="program-structure-first-reveal">
+              <>
                   {row("FIRST", t.firstRest, firstMilestone !== null ? label(firstMilestone) : first === null ? strings.programs.sheet.chooseDate : formatDayMonthYear(first))}
                   <PeriodDrawer
                     open={selected === "FIRST"}
@@ -507,16 +528,15 @@ export function ProgramStructureCard({ open, onDismiss, setting, start, end, end
                   >
                     {boundSegmented(
                       firstMilestone === null ? "DATE" : "MILESTONE",
-                      (value) => withRest("FIRST", value === "DATE" ? withoutFirstMilestone(rest) : { ...rest, firstMilestone: firstChoices[0]?.milestone ?? { kind: "PROGRAM_START" } }),
+                      (value) => withRest("FIRST", value === "DATE" ? firstAsDate() : withFirstMilestone(firstChoices[0]?.milestone ?? PROGRAM_START)),
                       "program-structure-first-bound",
                     )}
                     {firstMilestone === null
-                      ? calendar(first ?? start ?? today, start ?? undefined, rest.lastDate ?? end ?? undefined, (date) => withRest("FIRST", { ...rest, firstDate: date }), "program-structure-first-calendar")
-                      : milestoneWheel(firstChoices, firstMilestone, (milestone) => withRest("FIRST", { ...rest, firstMilestone: milestone }), "program-structure-first-milestone-wheel")}
+                      ? calendar(first ?? start ?? today, start ?? undefined, rest.lastDate ?? end ?? undefined, (date) => withRest("FIRST", withFirstDate(date)), "program-structure-first-calendar")
+                      : milestoneWheel(firstChoices, firstMilestone, (milestone) => withRest("FIRST", withFirstMilestone(milestone)), "program-structure-first-milestone-wheel")}
                   </PeriodDrawer>
                   {separator}
-                </>
-              ) : null}
+              </>
             </DrawerReveal>
 
             {/* Dernier repos : « Fin du programme » par défaut (D-698). */}
@@ -568,7 +588,7 @@ export function ProgramStructureCard({ open, onDismiss, setting, start, end, end
           </Text>
           {separator}
           {setting.rests.map((rest) => {
-            const summary = restSummary(rest, setting, programName);
+            const summary = restSummary(rest, setting, programName, structureCalendar?.restDays.get(rest.id)?.[0] ?? null);
             const isExpanded = expanded === rest.id;
             return (
               <View key={rest.id} testID={`program-structure-rest-${rest.id}`}>

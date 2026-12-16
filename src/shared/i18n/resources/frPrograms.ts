@@ -335,6 +335,8 @@ export const programs = {
     insertedWeeks: "Insérés entre les semaines",
     /** D-702 : recoupement refusé. [Choix de Claude, à valider.] */
     reasonOverlap: "Ce repos chevaucherait un autre repos.",
+    /** Recette du 16/12/2026 : premier repos calé sur les semaines (périodes) sans créneau avant le dernier repos. */
+    reasonNoOccurrence: "Aucun repos ne tomberait entre le premier et le dernier repos.",
   },
   /**
    * Lot 3 (D-633, D-670, A07, P7) : phases de l'écran du programme. Libellés des choix : D-670 (textes de Hermann) ; noms par

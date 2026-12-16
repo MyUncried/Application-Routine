@@ -15,8 +15,13 @@ const periodic: RestSetting = { id: "r", mode: "INTEGRATED", durationDays: 2, ca
 
 describe("D-702 — synthèse d'un repos", () => {
   it("hebdomadaire : « 2 jours toutes les 2 semaines » / « Fin de semaine · Accumulation → Intensification »", () => {
-    const bounded = { ...periodic, firstMilestone: { kind: "PHASE_START" as const, phaseId: "acc" }, lastMilestone: { kind: "PHASE_END" as const, phaseId: "int" } };
+    // Recette du 16/12/2026 : premier repos d'un rythme de période (`periodFirstMilestone`). [`firstMilestone`, sans effet en rythme de
+    // période (CP-4), affiché à tort — remplacé.]
+    const bounded = { ...periodic, periodFirstMilestone: { kind: "PHASE_START" as const, phaseId: "acc" }, lastMilestone: { kind: "PHASE_END" as const, phaseId: "int" } };
     expect(restSummary(bounded, weekly, "Genou")).toEqual({ title: "2 jours toutes les 2 semaines", detail: "Fin de semaine · Accumulation → Intensification" });
+    expect(restSummary({ ...periodic, firstMilestone: { kind: "PHASE_START" as const, phaseId: "acc" } }, weekly, "Genou").detail).toBe("Fin de semaine");
+    // À une date : la date réelle du premier repos (premier créneau à partir du choix).
+    expect(restSummary({ ...periodic, periodFirstDate: "2026-09-23" }, weekly, "Genou", "2026-09-26").detail).toBe("Fin de semaine · 26 sept. → Fin du programme");
     expect(restSummary({ ...periodic, everyPeriods: 1, rhythm: "PERIOD_START" }, weekly, "Genou")).toEqual({ title: "2 jours chaque semaine", detail: "Début de semaine" });
   });
 

@@ -65,6 +65,17 @@ export type RestSetting = {
   readonly rhythm?: RestRhythm;
   /** N périodes entre deux repos (rythme de période), 1 par défaut. */
   readonly everyPeriods?: number;
+  /**
+   * Recette du 16/12/2026 (Hermann : « il y a bien un "dernier repos" avec "début / fin de semaine", c'est le même principe. Il suffit
+   * d'un contrôle qui vérifie la cohérence. Si je mets un premier repos mercredi prochain avec un début de semaine, il commencerait alors
+   * le début de semaine après, la date de premier repos serait alors recalculée à la volée » ; option A : « Toutes les N » compte depuis
+   * le premier repos) — premier repos d'un rythme de période, à une date ou à une échéance : la série commence au premier créneau du
+   * rythme (début ou fin de période) qui commence ce jour-là ou après, puis toutes les N périodes depuis ce créneau. Absents : début du
+   * programme (calcul RP-2 inchangé). Champs distincts de `firstDate` / `firstMilestone` (personnalisé, conservés sans effet en rythme
+   * de période, CP-4) [choix technique].
+   */
+  readonly periodFirstDate?: LocalDate;
+  readonly periodFirstMilestone?: ProgramMilestone;
 };
 
 export type RestRhythm = "PERIOD_END" | "PERIOD_START" | "CUSTOM";
@@ -194,6 +205,8 @@ export type CalendarSettingIssue =
   | "REST_LONGER_THAN_PERIOD"
   /** D-702 : deux repos périodiques dont les plages se chevauchent, ou un repos unique sur un jour d'un autre repos. */
   | "REST_OVERLAP"
+  /** Recette du 16/12/2026 : repos calé sur les périodes dont aucun créneau ne tombe entre le premier et le dernier repos. */
+  | "REST_NO_OCCURRENCE"
   | "PHASES_EMPTY"
   | "PHASE_PERIODS_INVALID"
   | "PHASE_ID_DUPLICATE";
@@ -220,6 +233,7 @@ export function validateCalendarSetting(setting: CalendarSetting, endFixed: bool
     if (rest.mode === "INSERTED" && setting.periodMode === "CALENDAR" && rest.durationDays % 7 !== 0) issues.push("REST_INSERTED_CALENDAR_NOT_WEEKS");
     if (rest.mode === "INSERTED" && endFixed) issues.push("REST_INSERTED_WITH_FIXED_END");
     if ((rest.firstDate !== undefined && !LOCAL_DATE.test(rest.firstDate)) || (rest.lastDate !== undefined && !LOCAL_DATE.test(rest.lastDate))) issues.push("REST_INVALID");
+    if (rest.periodFirstDate !== undefined && !LOCAL_DATE.test(rest.periodFirstDate)) issues.push("REST_INVALID");
     // Repos unique : une date (ligne « Date »).
     if (once && rest.firstDate === undefined) issues.push("REST_INVALID");
     if (rest.durationUnit === "WEEK" && rest.durationDays % 7 !== 0) issues.push("REST_INVALID");
@@ -242,7 +256,10 @@ export function serializeCalendarSetting(setting: CalendarSetting): string {
   return JSON.stringify(setting);
 }
 
-function milestoneField(key: "firstMilestone" | "lastMilestone", raw: unknown): Partial<Pick<RestSetting, "firstMilestone" | "lastMilestone">> {
+function milestoneField(
+  key: "firstMilestone" | "lastMilestone" | "periodFirstMilestone",
+  raw: unknown,
+): Partial<Pick<RestSetting, "firstMilestone" | "lastMilestone" | "periodFirstMilestone">> {
   const milestone = raw === undefined ? null : parseMilestone(raw);
   return milestone === null ? {} : { [key]: milestone };
 }
@@ -275,6 +292,8 @@ export function parseCalendarSetting(value: string): CalendarSetting {
         ...milestoneField("lastMilestone", rest.lastMilestone),
         ...(rest.rhythm === "PERIOD_END" || rest.rhythm === "PERIOD_START" || rest.rhythm === "CUSTOM" ? { rhythm: rest.rhythm } : {}),
         ...(rest.everyPeriods === undefined ? {} : { everyPeriods: Number(rest.everyPeriods) }),
+        ...(typeof rest.periodFirstDate === "string" ? { periodFirstDate: rest.periodFirstDate } : {}),
+        ...milestoneField("periodFirstMilestone", rest.periodFirstMilestone),
       };
     }),
     phases: phases.map((item: unknown) => {
