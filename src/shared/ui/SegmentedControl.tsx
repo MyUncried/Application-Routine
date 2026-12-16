@@ -1,6 +1,5 @@
 import { createContext, useContext, useEffect, useRef, useState, type ReactNode } from "react";
 import {
-  Animated,
   Pressable,
   StyleSheet,
   Text,
@@ -15,8 +14,18 @@ import { UNSELECTED_OPACITY } from "@/shared/ui/opacity";
 import { toVerifyColors } from "@/shared/ui/toVerifyColors";
 import { colors, dimensions, fixedRadii, type } from "@/shared/ui/tokens";
 import { valueFieldColors } from "@/shared/ui/valueField";
-import { MOTION_MOVE_MS } from "@/shared/ui/motion";
+import { MOTION_FADE_MS, MOTION_MOVE_MS } from "@/shared/ui/motion";
+import Reanimated, { useAnimatedStyle, useSharedValue, withTiming } from "react-native-reanimated";
 import { FadeView } from "@/shared/ui/Fade";
+
+/** Valeur interpolée entre deux options voisines pour une position fractionnaire (glissement du cadre, fil UI). */
+function valueAtPosition(position: number, values: readonly number[]): number {
+  "worklet";
+  const last = values.length - 1;
+  const index = Math.max(0, Math.min(last, Math.floor(position)));
+  const next = Math.min(last, index + 1);
+  return values[index]! + (values[next]! - values[index]!) * Math.max(0, Math.min(1, position - index));
+}
 
 export type SegmentedControlOption<T extends string> = {
   readonly value: T;
@@ -297,30 +306,44 @@ export function SegmentedControl<T extends string>({
   const inlineOptionHeight = inlineSize?.optionHeight ?? INLINE_OPTION_HEIGHT;
   const inlineHeight = height ?? inlineSize?.height ?? INLINE_HEIGHT;
   const selectedIndex = Math.max(0, foundIndex);
-  // `useState` (jamais `useRef(...).current`) : l'instance `Animated.Value`
-  // reste stable entre rendus, mais n'est jamais lue via un ref pendant le
-  // rendu (`react-hooks/refs`) — seul l'initialiseur s'exécute une fois.
-  const [indicatorPosition] = useState(() => new Animated.Value(selectedIndex));
+  // Recette du 15/12/2026 (Hermann : « Tout formats, le mouvement du contrôle segmenté es saccadé ») :
+  // (1) glissement et fondu du cadre calculés sur le fil UI (Reanimated, comme les autres objets animés de l'app) : ils ne
+  // s'arrêtent plus quand un tiroir se déploie (rendu JS chargé). [`Animated.timing` côté JS (`useNativeDriver: false`), figé
+  // pendant le déploiement du tiroir puis sauté à l'arrivée — remplacé.]
+  // (2) passage de « aucune option » à une option : le cadre apparaît en fondu sur l'option choisie au lieu de glisser depuis la
+  // première (index 0 par défaut). Règle générale des mouvements : apparition toujours en fondu.
+  const indicatorPosition = useSharedValue(selectedIndex);
+  const indicatorOpacity = useSharedValue(1);
   const hasMeasuredRef = useRef(false);
+  const indicatorShownRef = useRef(showIndicator);
+  const indicatorMounted = showIndicator && containerWidth > 0;
 
   useEffect(() => {
+    const appearing = indicatorMounted && !indicatorShownRef.current;
+    indicatorShownRef.current = indicatorMounted;
+    if (!indicatorMounted) {
+      // Cadre absent (aucune option, ou conteneur non mesuré) : position reprise à la prochaine apparition.
+      indicatorPosition.set(selectedIndex);
+      // Conteneur mesuré sans option choisie : la future apparition se fera en fondu.
+      if (containerWidth > 0) hasMeasuredRef.current = true;
+      return;
+    }
     if (!hasMeasuredRef.current) {
-      // Premier rendu mesuré : positionne le cadre immédiatement sur le
-      // segment déjà sélectionné, sans l'animer depuis l'index `0` (ce
+      // Premier rendu mesuré : cadre posé immédiatement sur le segment déjà sélectionné, sans l'animer depuis l'index `0` (ce
       // serait un saut visible, pas un glissement continu).
-      indicatorPosition.setValue(selectedIndex);
+      indicatorPosition.set(selectedIndex);
       hasMeasuredRef.current = true;
       return;
     }
-    const animation = Animated.timing(indicatorPosition, {
-      toValue: selectedIndex,
-      duration: MOTION_MOVE_MS, // Règle générale des mouvements (06/12/2026). [Avant : 220 — remplacé.]
-      useNativeDriver: false,
-    });
-    animation.start();
-    return () => animation.stop();
+    if (appearing) {
+      indicatorPosition.set(selectedIndex);
+      indicatorOpacity.set(0);
+      indicatorOpacity.set(withTiming(1, { duration: MOTION_FADE_MS }));
+      return;
+    }
+    indicatorPosition.set(withTiming(selectedIndex, { duration: MOTION_MOVE_MS })); // Règle générale des mouvements (06/12/2026). [Avant : 220 — remplacé.]
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [selectedIndex]);
+  }, [selectedIndex, indicatorMounted, containerWidth > 0]);
 
   function handleContainerLayout(event: LayoutChangeEvent) {
     const { width, height } = event.nativeEvent.layout;
@@ -368,14 +391,17 @@ export function SegmentedControl<T extends string>({
   // l'option ; largeurs communes : calcul historique inchangé.
   const offsetAt = (index: number) => (inline && !inlineUniform ? (inlineOffsets[index] ?? index * step) : index * step);
   const widthAt = (index: number) => (inline ? (inlineWidths[index] ?? optionWidth) : segmentWidth);
-  const translateX = indicatorPosition.interpolate({
-    inputRange: indexRange,
-    outputRange: indexRange.map(offsetAt),
+  const indicatorOffsets = indexRange.map(offsetAt);
+  const ownWidths = inline && !inlineUniform;
+  const indicatorWidths = indexRange.map(widthAt);
+  const indicatorMotionStyle = useAnimatedStyle(() => {
+    const position = indicatorPosition.get();
+    return {
+      opacity: indicatorOpacity.get(),
+      transform: [{ translateX: valueAtPosition(position, indicatorOffsets) }],
+      ...(ownWidths ? { width: valueAtPosition(position, indicatorWidths) } : null),
+    };
   });
-  const indicatorWidth =
-    inline && !inlineUniform
-      ? indicatorPosition.interpolate({ inputRange: indexRange, outputRange: indexRange.map(widthAt) })
-      : segmentWidth;
 
   // Ajout C : chaque option inactive porte un fond `#EAEAFF` de rayon 10.
   // Ces fonds sont une couche FIXE sous l'indicateur animé (l'option
@@ -405,7 +431,7 @@ export function SegmentedControl<T extends string>({
 
   const indicator =
     containerWidth > 0 && showIndicator ? (
-      <Animated.View
+      <Reanimated.View
         pointerEvents="none"
         testID={testID ? `${testID}-indicator` : undefined}
         style={[
@@ -415,10 +441,11 @@ export function SegmentedControl<T extends string>({
           {
             left: padding,
             top: indicatorTop,
-            width: indicatorWidth,
+            // Largeur au repos (option sélectionnée) ; à largeurs propres, le style animé la fait suivre pendant le glissement.
+            width: ownWidths ? widthAt(selectedIndex) : segmentWidth,
             height: segmentHeight,
-            transform: [{ translateX }],
           },
+          indicatorMotionStyle,
         ]}
       />
     ) : null;
