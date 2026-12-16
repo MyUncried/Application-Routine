@@ -691,6 +691,16 @@ export function FormatModelScreen({ stage: initialStage, model: chosenModel, onC
    */
   const [parametersCommits, setParametersCommits] = useState(0);
   const [parametersRevision, setParametersRevision] = useState(0);
+  // Recette du 16/12/2026 (Hermann : « La ligne de l'option Pause a disparue, pourquoi ? ») : For time déplié — une saisie au tableau
+  // relit les paramètres (feuille remontée) ; « Autres paramètres » reste ouvert ou fermé, par mouvement. [Refermé à chaque relecture,
+  // ce qui cachait « Pause entre les séries » — remplacé.]
+  const advancedOpenRef = useRef<Record<string, boolean>>({});
+  // Mouvement replié ou autre mouvement déplié : réouverture fermée, comme avant.
+  const advancedOpenOfRef = useRef(parametersOf);
+  if (advancedOpenOfRef.current !== parametersOf) {
+    advancedOpenOfRef.current = parametersOf;
+    advancedOpenRef.current = {};
+  }
   const parametersSignature = parametersOf === null ? null : JSON.stringify([parametersOf, movements[parametersOf]?.values ?? null, answers]);
   const parametersSeenRef = useRef({ signature: parametersSignature, commits: parametersCommits });
   useLayoutEffect(() => {
@@ -3576,6 +3586,16 @@ export function FormatModelScreen({ stage: initialStage, model: chosenModel, onC
               distance: { unitSystem: (defaults as { readonly distanceUnitSystem?: DistanceUnitSystem } | null)?.distanceUnitSystem ?? "METRIC" },
               // D-681 (Hermann, 11/12/2026) : « Pause entre les séries » Sans / Avec ; les pauses se saisissent par tour dans le tableau.
               // Hermann, 11/12/2026 : « Pause entre les séries ne doit pas s'afficher s'il n'y a qu'un tour » (une seule série).
+              ...(inline !== undefined
+                ? {
+                    advancedDisclosure: {
+                      open: advancedOpenRef.current[movement.exercise.id] === true,
+                      onChange: (open: boolean) => {
+                        advancedOpenRef.current[movement.exercise.id] = open;
+                      },
+                    },
+                  }
+                : {}),
               ...(forTimeSeriesCount(answers, movement) > 1 ? { seriesPause: {
                 on: movement.values.pauseOn === true,
                 // Hermann, 11/12/2026 : « lorsqu'on change d'option Pause "Avec" et "Sans" la section Autres paramètres ne doit pas se

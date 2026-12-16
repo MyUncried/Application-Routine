@@ -483,6 +483,12 @@ export type ExecutionParametersSheetProps = {
    */
   readonly seriesPause?: { readonly on: boolean; readonly onChange: (on: boolean) => void };
   /**
+   * Recette du 16/12/2026 (Hermann : « La ligne de l'option Pause a disparue, pourquoi ? ») : mouvement déplié relu après une saisie au
+   * tableau (feuille remontée) — « Autres paramètres » garde l'état ouvert ou fermé choisi (`open`, `onChange`). Absent : fermé à
+   * l'ouverture, comme avant.
+   */
+  readonly advancedDisclosure?: { readonly open: boolean; readonly onChange: (open: boolean) => void };
+  /**
    * PRE-9 (même décision, D-307) : l'Exercice n'a pas encore reçu le premier ✓ validant ses
    * paramètres. Chaque valeur initialisée depuis un défaut du Profil et présentée dans la feuille
    * est rendue dans son cadre (pastille de valeur) à fond orange : Récupération ; Pause entre les
@@ -885,6 +891,7 @@ export function ExecutionParametersSheet({
   phasesToVerify,
   recovery,
   seriesPause,
+  advancedDisclosure,
   profileDefaultsPending = false,
   seriesToVerify = false,
   quickVariableTable = false,
@@ -1034,11 +1041,12 @@ export function ExecutionParametersSheet({
   // repliable en tiroir, lignes en retrait. Géométrie et comportement des tableaux des séries : exercice libre seul (`advancedInline`),
   // traités format par format (points de Hermann à venir).
   const alignedInline = inlineMode;
-  const [advancedOpen, setAdvancedOpen] = useState(false);
+  const [advancedOpen, setAdvancedOpen] = useState(() => advancedDisclosure?.open === true);
   const advancedLayoutFollow = useDrawerLayoutFollow();
   const toggleAdvanced = () => {
     // Essai du 09/12/2026 : garde UI posé avant toute nouvelle géométrie React, y compris pendant une transition de feuille en cours.
     advancedLayoutFollow.begin();
+    advancedDisclosure?.onChange(!advancedOpen);
     setAdvancedOpen((open) => !open);
   };
   // Recette du 08/12/2026 : paramètres avancés au repos (aucun tiroir en mouvement) ; faux dès le toucher, jusqu'à la fin du mouvement.
