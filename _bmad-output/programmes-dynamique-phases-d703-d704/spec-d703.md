@@ -392,3 +392,8 @@ Toutes les corrections sont de classe B : chaque constat est une demande explici
   - Constat de Hermann : « Je ne peux actionner aucun option de fréquence lorsque le contrôle est ouvert ». Un deuxième repos « Une fois » ne pouvait passer en aucune série, car toute série couvrant le programme recoupait la plage du premier.
   - Choix « À » (A — Par jours) : deux repos sont en conflit dès qu'ils ont un jour de repos en commun, qu'ils soient périodiques ou uniques. [Deux repos périodiques en conflit dès que leurs plages (premier → dernier jour) se chevauchaient — remplacé.]
   - Source D-702 sur la branche de documentation non fusionnée : annotation **préparée, non appliquée**.
+- **Agenda : palier projeté à la date de chaque créneau** (classe B, 16/12/2026, recette points 64 et 65) :
+  - Hermann : « Il faut les deux... afficher les paliers tels qu'ils seront, et en gardant l'identification du palier actif. Il ne faut pas choisir l'un ou l'autre. » puis « On n'a pas vraiment besoin d'un repère palier actif dans l'agenda. »
+  - Règle : chaque créneau du jour et à venir affiche « Palier N » projeté à sa date (durée, transition de phase, ou « Après N séances » en comptant chaque créneau planifié non commencé comme fait) ; un créneau commencé ne compte que s'il est complété. Le palier actif réel (Journal, matrice) n'est pas modifié ; aucune écriture.
+  - Code : `projectSlotLevels` (`src/domain/planning/routineLevels.ts`), `RoutineLevelService.projectedRanks`, `CalendarWeekScreen` (`levelPrefixOf`).
+  - Documents : `_bmad-output/programmes-lot-5/plan-detaille-lot-5.md` § 4 annoté.

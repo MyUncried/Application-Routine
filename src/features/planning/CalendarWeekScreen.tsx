@@ -18,7 +18,6 @@ import { fillTemplate } from "@/features/activities/movementChoicePresentation";
 import { SwipeActionsRow, type SwipeAction } from "@/features/activities/SwipeActionsRow";
 import { usePlanningService } from "@/features/planning/PlanningServiceContext";
 import { useOptionalProgramService } from "@/features/programs/ProgramServiceContext";
-import type { RoutineLevelSummary } from "@/features/programs/RoutineLevelService";
 import { strings } from "@/shared/i18n";
 import { DecisionDialog } from "@/features/sessions/DecisionDialog";
 import { formatAgendaMonth, zonesLine } from "@/features/planning/agendaFormat";
@@ -265,29 +264,32 @@ export function CalendarWeekScreen({
     return executedProjections(snapshots, categories);
   }, [snapshots, projections]);
   const routinesById = useMemo(() => new Map(routines.map((routine) => [routine.id, routine])), [routines]);
-  // Lot 5, étape 5D (plan détaillé § 4) : mention du palier actif sur les cartes des créneaux du jour et à venir, sans action.
+  // Lot 5, étape 5D (plan détaillé § 4) : mention du palier sur les cartes des créneaux du jour et à venir, sans action.
+  // [Palier actif d'aujourd'hui sur tous les créneaux — remplacé le 16/12/2026 (recette, points 64 et 65 ; Hermann : « afficher les
+  // paliers tels qu'ils seront ») : palier projeté à la date de chaque créneau.]
   const programService = useOptionalProgramService();
-  const [levelRanks, setLevelRanks] = useState<ReadonlyMap<string, RoutineLevelSummary>>(new Map());
+  const rangeEnd = addDays(range.start, range.weeks * 7 - 1);
+  const [levelRanks, setLevelRanks] = useState<ReadonlyMap<string, ReadonlyMap<string, number>>>(new Map());
   useEffect(() => {
     const service = programService?.routineLevels ?? null;
     if (service === null || programService === null) return undefined;
     let live = true;
     const today = programService.today();
     const attached = routines.filter((routine) => routine.programId != null);
-    Promise.all(attached.map(async (routine) => [routine.id, await service.summary(routine.id, today)] as const)).then(
+    Promise.all(attached.map(async (routine) => [routine.id, await service.projectedRanks(routine.id, today, rangeEnd)] as const)).then(
       (entries) => {
-        if (live) setLevelRanks(new Map(entries.filter((entry): entry is readonly [string, RoutineLevelSummary] => entry[1] !== null && entry[1].activeRank !== null)));
+        if (live) setLevelRanks(new Map(entries.filter((entry): entry is readonly [string, ReadonlyMap<string, number>] => entry[1] !== null)));
       },
       () => undefined,
     );
     return () => {
       live = false;
     };
-  }, [programService, routines]);
+  }, [programService, routines, rangeEnd]);
   const levelPrefixOf = (card: AgendaCard) => {
     const occurrence = card.occurrence;
     if (occurrence === undefined || occurrence.date < todayLocal()) return "";
-    const rank = levelRanks.get(occurrence.routineId)?.activeRank ?? null;
+    const rank = levelRanks.get(occurrence.routineId)?.get(occurrence.key) ?? null;
     return rank === null ? "" : fillTemplate(strings.programs.levels.agendaLevel, { rank: String(rank) });
   };
   // Contre-recette du 23/11/2026 (constat i) : routines à plusieurs Séances, parcours à chaque créneau.

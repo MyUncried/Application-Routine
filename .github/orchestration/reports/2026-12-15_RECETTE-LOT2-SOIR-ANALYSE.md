@@ -259,3 +259,12 @@ Voir le message final.
 - Constats sur les captures du 15/12 23:09–23:10 : les trois séances du 15/12 (17h48, 2e ligne, 18h14 à 33″) portent l'anneau orange « Partielle » ; aucune n'est complétée, donc aucune ne compte pour « Après N séances » (règle A09, rappelée dans l'énoncé du point 65). La matrice affiche « Paliers déclenchés : Au début de chaque phase », pas « Après N séances ».
 - Conclusion : défaut non confirmé à ce stade ; le comportement observé est conforme à la règle si les séances étaient partielles. Hypothèse non démontrée : séance faite jusqu'au bout mais enregistrée partielle (à vérifier avec Hermann). Question posée à Hermann ; aucune correction engagée.
 - Tests : aucun test applicable.
+
+## Complément du 16/12/2026 — Agenda : palier projeté à la date de chaque créneau (points 64 et 65)
+
+- Demande de Hermann : « Il faut les deux... afficher les paliers tels qu'ils seront, et en gardant l'identification du palier actif » ; « On n'a pas vraiment besoin d'un repère palier actif dans l'agenda ».
+- Défaut confirmé : `CalendarWeekScreen.levelPrefixOf` affichait le rang du palier actif d'aujourd'hui sur tous les créneaux du jour et à venir.
+- Correction (classe B) : `projectSlotLevels` (domaine, lecture pure) applique la règle de passage à la date de chaque créneau ; « Après N séances » compte chaque créneau planifié non commencé comme fait ; un créneau commencé ne compte que complété. `RoutineLevelService.projectedRanks` fournit les rangs par clé d'occurrence jusqu'à la fin de la fenêtre de l'Agenda. Palier actif réel inchangé, aucune écriture.
+- Documents : spec-d703.md (complément), plan-detaille-lot-5.md § 4 annoté.
+- Tests : routineLevels.test, routineLevels.persistence.test, CalendarWeekScreen.integration.test — 55/55 ; tsc et eslint propres.
+- À vérifier sur iPhone : créneaux de janvier en phase Renforcement → « Palier 2 ».

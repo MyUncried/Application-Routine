@@ -10,6 +10,7 @@ import {
   type ResolvedMovementLevel,
 } from "@/domain/planning/levelApplication";
 import { occurrenceExecutionStatus, type OccurrenceExecution, type OccurrenceLink } from "@/domain/planning/occurrenceExecutions";
+import { occurrencesBetween } from "@/domain/planning/occurrences";
 import { routineDisplayName, type LocalDate, type Routine } from "@/domain/planning/Routine";
 import type { RoutineLevelRepository, RoutineLevelState, StoredLevelPassage, TrackedParameter } from "@/domain/planning/RoutineLevelRepository";
 import {
@@ -17,9 +18,11 @@ import {
   firstLevelActivation,
   natureOn,
   pastLevelIds,
+  projectSlotLevels,
   type LevelCalendarDay,
   type LevelCompletion,
   type LevelDerivation,
+  type LevelDerivationInput,
   type LevelNature,
   type RoutineLevel,
 } from "@/domain/planning/routineLevels";
@@ -125,16 +128,14 @@ export function levelCompletions(
 export class RoutineLevelService {
   constructor(private readonly dependencies: RoutineLevelServiceDependencies) {}
 
-  /** État, palier actif et passages dérivés (lecture sans écriture). */
-  async view(routineId: string, today: LocalDate, levels: RoutineLevelRepository = this.dependencies.levels): Promise<RoutineLevelView | null> {
-    const routine = await this.dependencies.routine(routineId);
-    if (routine === null) return null;
-    const state = await levels.load(routineId);
+  /** Entrée de la dérivation d'une routine (lecture sans écriture). */
+  private async derivationInput(routine: Routine, today: LocalDate, levels: RoutineLevelRepository, executions: readonly OccurrenceExecution[]) {
+    const state = await levels.load(routine.id);
     const calendar = routine.programId != null ? computeProgramCalendar(await this.dependencies.calendarVersions(routine.programId)) : null;
     const days = new Map<string, LevelCalendarDay>((calendar?.days ?? []).map((day) => [day.date, { rest: day.rest, restMode: day.restMode, phaseId: day.phaseId }]));
     const hasPhases = calendar !== null && calendar.phases.length > 0;
-    const completions = levelCompletions(routine, await this.dependencies.occurrenceExecutions(), await levels.executionLevels(routineId));
-    const derivation = deriveLevelPassages({
+    const completions = levelCompletions(routine, executions, await levels.executionLevels(routine.id));
+    const input: LevelDerivationInput = {
       levels: state.levels,
       natures: state.natures,
       passages: state.passages,
@@ -143,7 +144,16 @@ export class RoutineLevelService {
       hasPhases,
       completions,
       today,
-    });
+    };
+    return { state, hasPhases, input };
+  }
+
+  /** État, palier actif et passages dérivés (lecture sans écriture). */
+  async view(routineId: string, today: LocalDate, levels: RoutineLevelRepository = this.dependencies.levels): Promise<RoutineLevelView | null> {
+    const routine = await this.dependencies.routine(routineId);
+    if (routine === null) return null;
+    const { state, hasPhases, input } = await this.derivationInput(routine, today, levels, await this.dependencies.occurrenceExecutions());
+    const derivation = deriveLevelPassages(input);
     const activeLevel = state.levels.find((level) => level.id === derivation.activeLevelId) ?? null;
     return { state, derivation, activeLevel, nature: natureOn(state.natures, today, hasPhases), pastIds: pastLevelIds(state.levels, derivation.activeLevelId) };
   }
@@ -153,6 +163,27 @@ export class RoutineLevelService {
     const view = await this.view(routineId, today);
     if (view === null) return null;
     return { count: view.state.levels.length, activeRank: view.activeLevel?.position ?? null, nature: view.nature };
+  }
+
+  /**
+   * Agenda (recette du 16/12/2026, points 64 et 65) : rang du palier projeté de chaque créneau du jour et à venir jusqu'à `until`,
+   * par clé d'occurrence ; `null` sans palier. Lecture sans écriture.
+   */
+  async projectedRanks(routineId: string, today: LocalDate, until: LocalDate): Promise<ReadonlyMap<string, number> | null> {
+    const routine = await this.dependencies.routine(routineId);
+    if (routine === null) return null;
+    const executions = await this.dependencies.occurrenceExecutions();
+    const { state, input } = await this.derivationInput(routine, today, this.dependencies.levels, executions);
+    if (state.levels.length === 0) return null;
+    const startedKeys = new Set(executions.filter((execution) => execution.routineId === routineId).map((execution) => execution.occurrenceKey));
+    const slots = occurrencesBetween(routine, today, until).map((occurrence) => ({ key: occurrence.key, date: occurrence.date, started: startedKeys.has(occurrence.key) }));
+    const rankOf = new Map(state.levels.map((level) => [level.id, level.position] as const));
+    const ranks = new Map<string, number>();
+    for (const [key, levelId] of projectSlotLevels(input, slots)) {
+      const rank = rankOf.get(levelId);
+      if (rank !== undefined) ranks.set(key, rank);
+    }
+    return ranks;
   }
 
   /** Niveaux de la famille du Mouvement (rang 1 = le plus facile) ; `[]` sans famille. */

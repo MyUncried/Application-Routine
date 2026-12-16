@@ -8,6 +8,7 @@ import {
   LevelMatrixError,
   natureOn,
   pastLevelIds,
+  projectSlotLevels,
   protectedLevelIds,
   removeLevel,
   type LevelCalendarDay,
@@ -124,6 +125,38 @@ describe("routineLevels — dérivation des passages", () => {
   it("bornée par la fin du programme ; activation future : aucun palier encore actif", () => {
     expect(deriveLevelPassages(input({ lastDay: "2026-12-03" })).passages).toEqual([{ levelId: "L2", effectiveOn: "2026-12-02", origin: "RULE" }]);
     expect(deriveLevelPassages(input({ passages: [{ levelId: "L1", effectiveOn: "2027-01-01", origin: "START" }] }))).toEqual({ activeLevelId: null, passages: [] });
+  });
+
+  it("16/12/2026 (recette, points 64 et 65) : palier projeté de chaque créneau à venir, sans changer le palier actif", () => {
+    const slot = (date: string, started = false) => ({ key: `${date}T09:00`, date, started });
+    // Après N séances (1 par palier) : chaque créneau planifié non commencé compte comme fait au palier qu'il aura.
+    const sessions = input({
+      levels: [level(1, 1, "SESSION"), level(2, 1, "SESSION"), level(3, 1, "SESSION")],
+      natures: [{ effectiveFrom: "2026-11-01", nature: "SESSIONS" }],
+      passages: [{ levelId: "L1", effectiveOn: "2026-12-14", origin: "START" }],
+      today: "2026-12-15",
+    });
+    const projected = projectSlotLevels(sessions, [slot("2026-12-15"), slot("2026-12-17"), slot("2026-12-20"), slot("2026-12-22")]);
+    expect([...projected.values()]).toEqual(["L1", "L2", "L3", "L3"]);
+    expect(deriveLevelPassages(sessions).activeLevelId).toBe("L1");
+    // Un créneau commencé (partiel) ne compte pas ; un créneau passé n'est pas projeté.
+    const partial = projectSlotLevels(sessions, [slot("2026-12-10"), slot("2026-12-15", true), slot("2026-12-17")]);
+    expect([...partial.entries()]).toEqual([["2026-12-15T09:00", "L1"], ["2026-12-17T09:00", "L1"]]);
+    // Après une durée (3 jours) : passage à l'échéance.
+    const duration = projectSlotLevels(input({ passages: [{ levelId: "L1", effectiveOn: "2026-12-14", origin: "START" }], today: "2026-12-15" }), [slot("2026-12-16"), slot("2026-12-17"), slot("2026-12-21")]);
+    expect([...duration.values()]).toEqual(["L1", "L2", "L3"]);
+    // Au début de chaque phase : passage au premier jour actif de la phase suivante.
+    const phases = projectSlotLevels(
+      input({
+        natures: [{ effectiveFrom: "2026-11-01", nature: "PHASE_TRANSITION" }],
+        passages: [{ levelId: "L1", effectiveOn: "2026-12-14", origin: "START" }],
+        hasPhases: true,
+        dayOf: (date) => ({ rest: false, restMode: null, phaseId: date < "2027-01-04" ? "A" : "B" }),
+        today: "2026-12-15",
+      }),
+      [slot("2026-12-15"), slot("2027-01-03"), slot("2027-01-13")],
+    );
+    expect([...phases.values()]).toEqual(["L1", "L1", "L2"]);
   });
 
   it("Q5-7 A : premier palier actif dès l'enregistrement, ou au début de la routine s'il est postérieur", () => {

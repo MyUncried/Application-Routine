@@ -178,6 +178,28 @@ function phaseBefore(input: LevelDerivationInput, day: number): string | null {
   return null;
 }
 
+/** Créneau de la routine à projeter : identité, date effective et s'il est déjà commencé (exécuté en tout ou partie). */
+export type LevelSlot = { readonly key: string; readonly date: LocalDate; readonly started: boolean };
+
+/**
+ * Palier projeté de chaque créneau du jour et à venir (recette du 16/12/2026, points 64 et 65 ; Hermann : « afficher les paliers
+ * tels qu'ils seront ») : la règle de passage appliquée à la date du créneau. « Après N séances » : chaque créneau planifié non
+ * commencé, antérieur dans l'ordre, compte comme une séance faite au palier qu'il aura ; un créneau commencé ne compte que s'il est
+ * complété (complétions réelles). Lecture sans écriture : le palier actif et les passages enregistrés ne changent pas.
+ */
+export function projectSlotLevels(input: LevelDerivationInput, slots: readonly LevelSlot[]): Map<string, string> {
+  const result = new Map<string, string>();
+  const planned: LevelCompletion[] = [];
+  const ordered = [...slots].filter((slot) => slot.date >= input.today).sort((a, b) => (a.date === b.date ? a.key.localeCompare(b.key) : a.date.localeCompare(b.date)));
+  for (const slot of ordered) {
+    const { activeLevelId } = deriveLevelPassages({ ...input, today: slot.date, completions: [...input.completions, ...planned] });
+    if (activeLevelId === null) continue;
+    result.set(slot.key, activeLevelId);
+    if (!slot.started) planned.push({ date: slot.date, levelId: activeLevelId });
+  }
+  return result;
+}
+
 /** Palier actif aujourd'hui, passages dérivés compris (lecture sans écriture). */
 export function activeLevel(input: LevelDerivationInput): RoutineLevel | null {
   const { activeLevelId } = deriveLevelPassages(input);
