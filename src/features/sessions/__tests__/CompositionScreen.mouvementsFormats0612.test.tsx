@@ -395,10 +395,42 @@ describe("For time — pause entre les séries par tour (D-681, Hermann, 11/12/2
     await act(async () => undefined);
     await press("execution-sheet-advanced-disclosure");
     await press("execution-sheet-series-pause-control-WITH");
-    // Filet au-dessus de la ligne Pause (Hermann, 11/12/2026 ; Figma `14442:1365`) : la pause descend de 2, le groupe reste centré.
+    // Filet au-dessus de la ligne Pause (Hermann, 11/12/2026 ; Figma `14442:1365`) : la pause descend de 2.
+    // Recette du 16/12/2026 : la Pause ne déplace pas la valeur (6, comme avant). [Groupe recentré, valeur à 5 — remplacé.]
     expect(heightOf(0)).toBe(62);
-    expect(topOf(0)).toBe(5);
+    expect(topOf(0)).toBe(6);
     expect(screen.getAllByTestId("format-for-time-pause-rule", hidden).length).toBeGreaterThan(0);
+  });
+
+  it("Pause sans charge : la valeur ne bouge pas ; la Pause à la même hauteur qu'avec charge (recette du 16/12/2026)", async () => {
+    await openFormat("FOR_TIME");
+    const slot = (index: number) => screen.getByTestId(`format-for-time-${index}-0-slot`, hidden).props.children as { props: { style: object } }[];
+    const topOf = (index: number) => (StyleSheet.flatten(slot(index)[0]!.props.style) as { top: number }).top;
+    const pauseTopOf = (index: number) => StyleSheet.flatten(screen.getByTestId(`format-for-time-${index}-0-pause`, hidden).parent!.parent!.props.style).top as number;
+    expect(topOf(1)).toBe(12);
+    fireEvent.press(screen.queryAllByTestId(/-name-open$/, hidden)[1]!);
+    await act(async () => undefined);
+    await press("execution-sheet-advanced-disclosure");
+    await press("execution-sheet-series-pause-control-WITH");
+    expect(topOf(1)).toBe(12);
+    const withoutCharge = pauseTopOf(1);
+    fireEvent.press(screen.queryAllByTestId(/-name-open$/, hidden)[0]!);
+    await act(async () => undefined);
+    await press("execution-sheet-advanced-disclosure");
+    await press("execution-sheet-series-pause-control-WITH");
+    expect(topOf(0)).toBe(6);
+    expect(pauseTopOf(0)).toBe(withoutCharge);
+  });
+
+  it("Charge « Avec » sans valeur : la ligne charge apparaît sous les objectifs, « — » à saisir (recette du 16/12/2026)", async () => {
+    await openFormat("FOR_TIME");
+    expect(screen.queryByTestId("format-for-time-1-0-load", hidden)).toBeNull();
+    fireEvent.press(screen.queryAllByTestId(/-name-open$/, hidden)[1]!);
+    await act(async () => undefined);
+    await press("execution-sheet-load-control-WITH");
+    expect(screen.getByTestId("format-for-time-1-0-load", hidden)).toBeTruthy();
+    await press("execution-sheet-load-control-WITHOUT");
+    expect(screen.queryByTestId("format-for-time-1-0-load", hidden)).toBeNull();
   });
 
   it("Avec / Sans ne referme pas « Autres paramètres » (Hermann, 11/12/2026)", async () => {
