@@ -237,3 +237,7 @@ Voir le message final.
     - 106 → 106, 127 ;
     - 112 → 112, 128, 129.
   - Les points déjà testés ne sont pas touchés, leurs verdicts restent attachés. Aucun test applicable.
+- **Cahier de recette, lisibilité** :
+  - Hermann : « fait commencer chaque numéro à un début de ligne » ;
+  - l'affichage du cahier passe à la ligne avant chaque étape « 1) », « 2) »…, et « A) », « B) »…, pour tous les points, présents et futurs ;
+  - aucun texte de point modifié. Aucun test applicable.
