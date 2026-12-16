@@ -198,3 +198,4 @@ Communiqués dans le compte rendu de livraison.
 - 2026-12-15 (complément) : D-703 — appui long conservé (Ajouter une phase après, Supprimer / Terminer la phase). Aucun test applicable.
 - 2026-12-15 (complément) : D-703 — appui long conservé tel que développé (avant / après / supprimer). Delta pour le lot 1 développé : le cadre « + » au bout de la ligne est remplacé par le « + » de la phase sélectionnée (PROG 19c). Aucun test applicable.
 - 2026-12-15 (complément) : D-703 — repères de début (fanion) et de fin (drapeau à damier) sur la frise ; Figma PROG 19c. Aucun test applicable.
+- 2026-12-17 : D-703 — paliers affichés sous les barres de routine de la frise (P1, P2…, cran au changement), écart entre routines 36 pt ; Figma PROG 19c. Aucun test applicable.
