@@ -96,6 +96,7 @@ export function PlanningPopover({
   centered = false,
   fixedTop = false,
   onShow,
+  dismissOnOutsidePress = true,
 }: {
   readonly anchor: PopoverAnchor | null;
   readonly width: number;
@@ -116,6 +117,11 @@ export function PlanningPopover({
   readonly fixedTop?: boolean;
   /** Modale affichée (fin du fondu d'apparition, `Modal.onShow`) : ouverture différée d'une ligne (recette du 15/12/2026). */
   readonly onShow?: () => void;
+  /**
+   * Faux : un toucher en dehors ne ferme pas (le fond grisé bloque seulement les touchers) ; la modale se ferme par ses boutons
+   * (Hermann, 16/12/2026, modale des repos). Défaut : un toucher en dehors ferme.
+   */
+  readonly dismissOnOutsidePress?: boolean;
 }) {
   const window = useWindowDimensions();
   const insets = useSafeAreaInsets();
@@ -158,7 +164,7 @@ export function PlanningPopover({
   if (centered)
     return (
       <Modal visible transparent animationType="fade" statusBarTranslucent onRequestClose={onDismiss} onShow={onShow} testID={testID}>
-        <Pressable style={styles.scrim} onPress={onDismiss} accessibilityRole="button" accessibilityLabel={strings.planning.form.popoverClose} testID={`${testID}-scrim`} />
+        <Pressable style={styles.scrim} onPress={dismissOnOutsidePress ? onDismiss : undefined} accessible={dismissOnOutsidePress} accessibilityRole="button" accessibilityLabel={strings.planning.form.popoverClose} testID={`${testID}-scrim`} />
         <View
           pointerEvents="box-none"
           style={[

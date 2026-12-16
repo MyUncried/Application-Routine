@@ -188,3 +188,9 @@ Voir le message final.
   - `jest src/features/programs src/features/planning src/features/activities/__tests__ src/domain/programs src/shared/i18n` : 1 911 réussis, 1 ignoré, 2 échecs.
 - **Échecs antérieurs, hors périmètre** : les 2 échecs sont dans `ExecutionParametersSheet.test.tsx` (ordre des boutons de la barre du clavier ; texte agrandi). Ils viennent du commit 10372e772 (D-684 (5), flèches au premier emplacement), antérieur à cette session ; les tests attendent encore l'ancien ordre. Aucun fichier de cette livraison ne touche cette modale ni la barre. Non corrigés.
 - **À vérifier sur iPhone** : point 115 du cahier.
+
+## Complément — 16/12/2026 : modale des repos (problèmes un par un)
+
+- **Ordre des lignes** : Date (ancien « Premier repos »), Durée, Fréquence, Dernier repos, Placement (choix B de Hermann).
+- **Boutons** : croix en haut à gauche (annule les changements faits dans la modale), coche en haut à droite (garde) ; un toucher en dehors ne ferme plus. Composant réutilisé : `ModalHeader`.
+- **À vérifier sur iPhone** : point 116 du cahier.

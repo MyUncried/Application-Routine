@@ -838,7 +838,8 @@ const phrase = () => textOf(screen.getByTestId("program-setting-phrase"));
 
 /** D-690 : carte des repos (carte centrée). */
 const openStructure = () => fireEvent.press(screen.getByTestId("program-setting"));
-const closeStructure = () => fireEvent.press(screen.getByTestId("program-structure-popover-scrim", { includeHiddenElements: true }));
+// Hermann, 16/12/2026 : la coche ferme en gardant les changements (un toucher en dehors ne ferme plus). [Fond grisé — remplacé.]
+const closeStructure = () => fireEvent.press(screen.getByTestId("program-structure-validate"));
 const settle = () => act(() => new Promise((resolve) => setTimeout(resolve, 50)));
 /**
  * D-702 : « Ajouter un repos » — le repos ajouté est déplié ; ses tiroirs (`DrawerReveal`) terminent leur ouverture avant la suite.
@@ -895,6 +896,29 @@ const periodValue = () => textOf(screen.getByTestId("program-period-period-value
 const periodHint = () => textOf(screen.getByTestId("program-period-period-hint"));
 
 describe("D-690, D-702 — carte des repos du programme", () => {
+  it("16/12/2026 : croix en haut à gauche (rétablit le réglage de l'ouverture), coche en haut à droite (garde) ; un toucher en dehors ne ferme pas", async () => {
+    const program = await createProgram({ startDate: "2030-09-15", endDate: "2030-12-14" });
+    render(withService(<ProgramSheetScreen params={{ programId: program.id }} />));
+    await flush();
+    const before = phrase();
+    openStructure();
+    expect(screen.getByTestId("program-structure-cancel")).toBeTruthy();
+    expect(textOf(screen.getByTestId("program-structure-title"))).toBe("Repos");
+    await enableRest();
+    fireEvent.press(screen.getByTestId("program-structure-popover-scrim", { includeHiddenElements: true }));
+    expect(screen.getByTestId("program-structure")).toBeTruthy();
+    fireEvent.press(screen.getByTestId("program-structure-cancel"));
+    await settle();
+    expect(screen.queryByTestId("program-structure")).toBeNull();
+    expect(phrase()).toBe(before);
+    openStructure();
+    await enableRest();
+    closeStructure();
+    await settle();
+    expect(screen.queryByTestId("program-structure")).toBeNull();
+    expect(phrase()).not.toBe(before);
+  });
+
   it("la phrase ouvre la carte : titre « Repos », aucune ligne, « Ajouter un repos » ; ajouté : 2 jours en fin de période, chaque période (RP-1), déplié ; « Enregistrer » figé tant que la carte est ouverte", async () => {
     const program = await createProgram({ startDate: "2030-09-15", endDate: "2030-12-14" });
     render(withService(<ProgramSheetScreen params={{ programId: program.id }} />));
@@ -1110,9 +1134,11 @@ describe("D-690, D-702 — carte des repos du programme", () => {
     await flush();
     openStructure();
     await enableRest();
-    // D-702 : lignes du repos déplié — Durée du repos, Fréquence, Dernier repos, Placement.
-    const order = ["rest_length", "cadence", "last", "placement"].map((key) => screen.getByTestId(`program-structure-${key}`));
-    const all = screen.UNSAFE_root.findAll((node) => typeof node.props.testID === "string" && /^program-structure-(rest_length|cadence|last|placement)$/.test(node.props.testID) && typeof node.type !== "string");
+    // Hermann, 16/12/2026 (choix B) : Date (premier repos), Durée, Fréquence, Dernier repos, Placement. [Durée, Fréquence, Premier
+    // repos, Dernier repos, Placement — remplacé.]
+    const order = ["first", "rest_length", "cadence", "last", "placement"].map((key) => screen.getByTestId(`program-structure-${key}`));
+    const all = screen.UNSAFE_root.findAll((node) => typeof node.props.testID === "string" && /^program-structure-(first|rest_length|cadence|last|placement)$/.test(node.props.testID) && typeof node.type !== "string");
+    expect(textOf(structureRow("first"))).toMatch(/^Date/);
     const seen = [...new Set(all.map((node) => node.props.testID as string))];
     expect(seen).toEqual(order.map((node) => node.props.testID));
     // Segmenté à trois options, « Fin de période » sélectionnée, toutes disponibles.

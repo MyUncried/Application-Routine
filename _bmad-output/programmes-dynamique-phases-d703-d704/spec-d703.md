@@ -343,3 +343,19 @@ Toutes les corrections sont de classe B : chaque constat est une demande explici
   - iOS : `Menu` SwiftUI posé sur la puce, comme `CircuitNatureMenu`, avec une coche sur le choix actuel ;
   - autres plateformes : feuille d'actions ;
   - [Feuille `LevelTriggerSheet` avec ✕, route `routine-levels-trigger` (constat d du 15/12) : retirées.]
+
+## Complément du 16/12/2026 — modale des repos, problèmes un par un
+
+- **Ordre des lignes** (classe B) :
+  - Hermann (verbatim) : « Ordre des lignes : mettre Premier repos avant Fréquence, le nommer Date », puis choix « B », puis « première ligne Date, deuxième Durée, troisième fréquence » ;
+  - repos périodique : Date (premier repos), Durée, Fréquence, Dernier repos, Placement ;
+  - la ligne s'intitule « Date ». Son contenu, « Dernier repos » et le message de refus sont inchangés ;
+  - [Durée, Fréquence, Premier repos, Dernier repos, Placement : remplacé.]
+- **Boutons et fermeture** (classe B) :
+  - Hermann (verbatim) : « Mettre un bouton d'action Croix en haut à gauche, et Valider en haut à droite, appuyer en dehors de la modale ne la ferme pas. » ;
+  - en-tête commun `ModalHeader`, comme « Dupliquer le programme » : croix, titre « Repos », coche ;
+  - la croix rétablit le réglage de l'ouverture ; la coche garde les changements ;
+  - un toucher en dehors ne fait rien : nouvelle option `dismissOnOutsidePress` de `PlanningPopover`. Par défaut, rien ne change pour les autres popovers ;
+  - [Titre seul ; un toucher en dehors fermait en gardant les changements : remplacé.]
+- **Source normative** : la carte des repos (D-702, PROG 13h) est décrite sur la branche de documentation non fusionnée. Annotation à reporter dans le patch du registre : **préparée, non appliquée**.
+- **Tests** : `ProgramScreens.test.tsx` (ordre des lignes, libellé « Date » ; croix, coche, toucher en dehors).

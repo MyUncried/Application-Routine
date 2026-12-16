@@ -12,6 +12,7 @@ import { fillTemplate } from "@/features/activities/movementChoicePresentation";
 import { SwipeActionsRow } from "@/features/activities/SwipeActionsRow";
 import { DateCalendar } from "@/features/planning/PlanningControls";
 import { PlanningPopover, PlanningWheel, type WheelColumn } from "@/features/planning/PlanningWheelPopover";
+import { ModalHeader } from "@/shared/ui/ModalHeaderActions";
 import { DrawerReveal } from "@/features/sessions/DrawerReveal";
 import { strings } from "@/shared/i18n";
 import { FadeText } from "@/shared/ui/Fade";
@@ -163,9 +164,12 @@ export function ProgramStructureCard({ open, onDismiss, setting, start, end, end
   // Recette du 15/12/2026 (Hermann : « Quand les modales de la durée du programme et de la structure des repos s'ouvrent, elle doivent
   // s'ouvrir avec toutes les ligne repliées ») : chaque ouverture repart repliée (ajustement d'état pendant le rendu).
   const [wasOpen, setWasOpen] = useState(open);
+  // Réglage à l'ouverture, rétabli par la croix (Hermann, 16/12/2026).
+  const [initial, setInitial] = useState(setting);
   if (wasOpen !== open) {
     setWasOpen(open);
     if (open) {
+      setInitial(setting);
       setExpanded(null);
       setSelected(null);
       setReason(null);
@@ -184,6 +188,15 @@ export function ProgramStructureCard({ open, onDismiss, setting, start, end, end
     setReason(null);
     setRevealed(null);
     onDismiss();
+  };
+  /*
+   * Hermann, 16/12/2026 : « Mettre un bouton d'action Croix en haut à gauche, et Valider en haut à droite, appuyer en dehors de la
+   * modale ne la ferme pas. » En-tête commun `ModalHeader` (comme « Dupliquer le programme ») : la croix rétablit le réglage de
+   * l'ouverture, la coche garde les changements. [Titre seul ; un toucher en dehors fermait en gardant les changements — remplacé.]
+   */
+  const cancel = () => {
+    if (setting !== initial) onChange(initial);
+    close();
   };
   const toggle = (row: Row) => {
     setReason(null);
@@ -427,7 +440,37 @@ export function ProgramStructureCard({ open, onDismiss, setting, start, end, end
             </PeriodDrawer>
             {separator}
           </>
-        ) : null}
+        ) : (
+          <>
+            {/*
+              Hermann, 16/12/2026 : « mettre Premier repos avant Fréquence, le nommer Date », choix B (en tête, comme la ligne « Date »
+              du repos unique) : ordre Date, Durée, Fréquence, Dernier repos, Placement. [« Premier repos » après la Fréquence —
+              remplacé.]
+            */}
+            {/* Premier repos : tous les rythmes (recette du 16/12/2026). [En personnalisé seulement (RP-3), en tiroir — remplacé.] */}
+            <DrawerReveal open testID="program-structure-first-reveal">
+              <>
+                  {row("FIRST", t.date, firstMilestone !== null ? label(firstMilestone) : first === null ? strings.programs.sheet.chooseDate : formatDayMonthYear(first))}
+                  <PeriodDrawer
+                    open={selected === "FIRST"}
+                    height={SEGMENT_ZONE + (firstMilestone === null ? CALENDAR_ZONE_HEIGHT : WHEEL_HEIGHT)}
+                    separator={separator}
+                    testID="program-structure-first-drawer"
+                  >
+                    {boundSegmented(
+                      firstMilestone === null ? "DATE" : "MILESTONE",
+                      (value) => withRest("FIRST", value === "DATE" ? firstAsDate() : withFirstMilestone(firstChoices[0]?.milestone ?? PROGRAM_START)),
+                      "program-structure-first-bound",
+                    )}
+                    {firstMilestone === null
+                      ? calendar(first ?? start ?? today, start ?? undefined, rest.lastDate ?? end ?? undefined, (date) => withRest("FIRST", withFirstDate(date)), "program-structure-first-calendar")
+                      : milestoneWheel(firstChoices, firstMilestone, (milestone) => withRest("FIRST", withFirstMilestone(milestone)), "program-structure-first-milestone-wheel")}
+                  </PeriodDrawer>
+                  {separator}
+              </>
+            </DrawerReveal>
+          </>
+        )}
         {/* Durée du repos : roues nombre ; jours | semaines (inférieure à la récurrence, D-669 A02). */}
         {row("REST_LENGTH", t.restLength, daysText(rest.durationDays, durationUnit))}
         <PeriodDrawer open={selected === "REST_LENGTH"} height={WHEEL_HEIGHT} separator={separator} testID="program-structure-rest-length-drawer">
@@ -525,28 +568,6 @@ export function ProgramStructureCard({ open, onDismiss, setting, start, end, end
 
         {once ? null : (
           <>
-            {/* Premier repos : tous les rythmes (recette du 16/12/2026). [En personnalisé seulement (RP-3), en tiroir — remplacé.] */}
-            <DrawerReveal open testID="program-structure-first-reveal">
-              <>
-                  {row("FIRST", t.firstRest, firstMilestone !== null ? label(firstMilestone) : first === null ? strings.programs.sheet.chooseDate : formatDayMonthYear(first))}
-                  <PeriodDrawer
-                    open={selected === "FIRST"}
-                    height={SEGMENT_ZONE + (firstMilestone === null ? CALENDAR_ZONE_HEIGHT : WHEEL_HEIGHT)}
-                    separator={separator}
-                    testID="program-structure-first-drawer"
-                  >
-                    {boundSegmented(
-                      firstMilestone === null ? "DATE" : "MILESTONE",
-                      (value) => withRest("FIRST", value === "DATE" ? firstAsDate() : withFirstMilestone(firstChoices[0]?.milestone ?? PROGRAM_START)),
-                      "program-structure-first-bound",
-                    )}
-                    {firstMilestone === null
-                      ? calendar(first ?? start ?? today, start ?? undefined, rest.lastDate ?? end ?? undefined, (date) => withRest("FIRST", withFirstDate(date)), "program-structure-first-calendar")
-                      : milestoneWheel(firstChoices, firstMilestone, (milestone) => withRest("FIRST", withFirstMilestone(milestone)), "program-structure-first-milestone-wheel")}
-                  </PeriodDrawer>
-                  {separator}
-              </>
-            </DrawerReveal>
 
             {/* Dernier repos : « Fin du programme » par défaut (D-698). */}
             {row("LAST", t.lastRest, lastMilestone !== null ? label(lastMilestone) : formatDayMonthYear(rest.lastDate ?? end ?? today))}
@@ -588,13 +609,20 @@ export function ProgramStructureCard({ open, onDismiss, setting, start, end, end
   };
 
   return (
-    <PlanningPopover anchor={open ? { x: 0, y: 0, width: 0, height: 0 } : null} width={Number.POSITIVE_INFINITY} onDismiss={close} centered fixedTop testID="program-structure-popover">
+    <PlanningPopover anchor={open ? { x: 0, y: 0, width: 0, height: 0 } : null} width={Number.POSITIVE_INFINITY} onDismiss={cancel} dismissOnOutsidePress={false} centered fixedTop testID="program-structure-popover">
       {open ? (
         <View style={styles.card} testID="program-structure">
-          {/* D-702 (PROG 13h) : titre « Repos » centré en haut. */}
-          <Text style={styles.title} accessibilityRole="header" testID="program-structure-title">
-            {t.title}
-          </Text>
+          {/* D-702 (PROG 13h) : titre « Repos » centré en haut, entre la croix et la coche. */}
+          <ModalHeader
+            title={t.title}
+            titleNumberOfLines={1}
+            onCancel={cancel}
+            cancelLabel={ts.cancel}
+            onValidate={close}
+            validateEnabled
+            validateLabel={ts.validate}
+            testIDPrefix="program-structure"
+          />
           {separator}
           {setting.rests.map((rest) => {
             const summary = restSummary(rest, setting, programName, structureCalendar?.restDays.get(rest.id)?.[0] ?? null);
@@ -714,7 +742,6 @@ const styles = StyleSheet.create({
   calendar: { flex: 1, alignItems: "center" },
   // D-702 (PROG 13h) : titre « Repos » centré, Inter Semi Bold 17 ; synthèse d'un repos sur deux lignes (15 / 12, gris), chevron
   // gris 22 tourné vers le bas quand le repos est déplié, synthèse alors en bleu ; « Ajouter un repos » et « + » bleus.
-  title: { fontFamily: "Inter_600SemiBold", fontWeight: "600", fontSize: 17, color: colors.textPrimary, textAlign: "center", paddingTop: spacing[16], paddingBottom: spacing[12] },
   summary: { minHeight: 60, flexDirection: "row", alignItems: "center", paddingHorizontal: spacing[16], backgroundColor: colors.background },
   summaryText: { flex: 1, gap: 4 },
   summaryTitle: { ...type.body, fontSize: 15, color: colors.textPrimary },
