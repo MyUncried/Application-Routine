@@ -198,3 +198,7 @@ Voir le message final.
   - panneau blanc à la fermeture : fondu de sortie de `FadeText` → `LayoutAnimationConfig skipExiting` dans `PlanningPopover` ;
   - saut à l'ouverture d'un repos : tiroir toujours ouvert de la ligne Date, retiré.
   - Tests : ProgramScreens et planningPopover, 76 sur 76.
+- **Valeurs par défaut d'un repos ajouté** :
+  - Date du jour, ou le premier jour possible ; 1 jour ; Une fois ; intégré ;
+  - s'appliquent à tous les repos ajoutés (réponse « À » de Hermann).
+  - Tests : ProgramScreens, 74 sur 74.

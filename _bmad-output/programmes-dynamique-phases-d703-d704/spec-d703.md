@@ -363,3 +363,9 @@ Toutes les corrections sont de classe B : chaque constat est une demande explici
   - signalement de Hermann : « la zone de la modale reste blanche une demi seconde », puis une vidéo et « Il faut résoudre ces problèmes de fluidité » ;
   - fermeture : le fondu de sortie du texte gris (`FadeText`) gardait le panneau blanc affiché. Dans `PlanningPopover`, `LayoutAnimationConfig skipExiting` saute les fondus de sortie des enfants quand toute la modale disparaît ; les fondus pendant l'usage sont gardés ;
   - ouverture d'un repos : la ligne Date avait son propre tiroir, toujours ouvert. Il grandissait après les autres lignes et faisait sauter la modale. Ce tiroir est retiré.
+- **Valeurs par défaut d'un repos ajouté** (classe B) :
+  - Hermann (verbatim) : « Mets ces Valeurs par défaut : Dates : dates du jour, durée du repos : 1 jour, Fréquence : une fois, placement : intègré », puis « À » ;
+  - réponse lue comme A aux deux questions : les valeurs valent pour tous les repos ajoutés ; si aujourd'hui ne convient pas, on prend le premier jour possible à partir d'aujourd'hui, dans le programme et hors des autres repos (`firstFreeDay`, déjà existant) ;
+  - RP-1 est remplacée. [Premier repos : 2 jours en fin de période, chaque période ; suivants : « Une fois » de 2 jours au premier jour libre — remplacé.]
+  - Source normative (RP-1, D-702) sur la branche de documentation non fusionnée : annotation **préparée, non appliquée**.
+- **Tests** : `ProgramScreens.test.tsx`, nouveau test des valeurs par défaut. Les tests des repos périodiques partent maintenant d'un repos réglé à la main sur l'ancien défaut.

@@ -845,8 +845,18 @@ const settle = () => act(() => new Promise((resolve) => setTimeout(resolve, 50))
  * D-702 : « Ajouter un repos » — le repos ajouté est déplié ; ses tiroirs (`DrawerReveal`) terminent leur ouverture avant la suite.
  * [Interrupteur « Repos » (D-690) — remplacé.]
  */
-const enableRest = async () => {
+const addRest = async () => {
   fireEvent.press(screen.getByTestId("program-structure-add-rest"));
+  await settle();
+};
+/**
+ * Hermann, 16/12/2026 : un repos ajouté est « Une fois », 1 jour, à la date du jour (ou le premier jour possible), intégré. Les tests
+ * des repos périodiques partent du réglage par défaut d'avant (2 jours, fin de période, chaque période), réglé ici à la main.
+ */
+const enableRest = async () => {
+  await addRest();
+  act(() => structureWheel("program-structure-every-periods-wheel")[0]!.onChange(1));
+  act(() => structureWheel("program-structure-rest-count-wheel")[0]!.onChange(2));
   await settle();
 };
 /** D-702 : toucher la synthèse d'un repos le déplie (ou le replie). */
@@ -919,7 +929,32 @@ describe("D-690, D-702 — carte des repos du programme", () => {
     expect(phrase()).not.toBe(before);
   });
 
-  it("la phrase ouvre la carte : titre « Repos », aucune ligne, « Ajouter un repos » ; ajouté : 2 jours en fin de période, chaque période (RP-1), déplié ; « Enregistrer » figé tant que la carte est ouverte", async () => {
+  it("16/12/2026 : valeurs par défaut d'un repos ajouté — Date du jour (ou premier jour possible), 1 jour, Une fois, intégré ; le suivant au premier jour libre", async () => {
+    // Programme qui commence plus tard qu'aujourd'hui : premier jour possible = début du programme.
+    const program = await createProgram({ startDate: "2030-09-15", endDate: "2030-12-14" });
+    render(withService(<ProgramSheetScreen params={{ programId: program.id }} />));
+    await flush();
+    openStructure();
+    await addRest();
+    expect(textOf(structureRow("date"))).toContain("15 sept. 2030");
+    expect(textOf(structureRow("rest_length"))).toContain("1 jour");
+    expect(textOf(structureRow("cadence"))).toContain("Une fois");
+    expect(textOf(structureRow("placement"))).toContain("Intégrés");
+    expect(restDetail("rest-1")).toBe("Une fois");
+    // Le suivant : mêmes valeurs, au premier jour libre.
+    await addRest();
+    expect(textOf(structureRow("date"))).toContain("16 sept. 2030");
+    expect(textOf(structureRow("rest_length"))).toContain("1 jour");
+    closeStructure();
+    fireEvent.press(saveButton());
+    await flush();
+    expect((await lastSetting(program.id)).rests.map((rest) => [rest.once === true, rest.firstDate, rest.durationDays, rest.mode])).toEqual([
+      [true, "2030-09-15", 1, "INTEGRATED"],
+      [true, "2030-09-16", 1, "INTEGRATED"],
+    ]);
+  });
+
+  it("la phrase ouvre la carte : titre « Repos », aucune ligne, « Ajouter un repos » ; repos réglé à 2 jours en fin de période, chaque période, déplié ; « Enregistrer » figé tant que la carte est ouverte", async () => {
     const program = await createProgram({ startDate: "2030-09-15", endDate: "2030-12-14" });
     render(withService(<ProgramSheetScreen params={{ programId: program.id }} />));
     await flush();
@@ -1261,7 +1296,7 @@ describe("D-690, D-702 — carte des repos du programme", () => {
     expect(layer().paddingTop).toBe(210);
   });
 
-  it("D-702 : plusieurs repos — le second est un repos unique au premier jour libre ; un seul déplié ; phrase « avec 2 repos » ; supprimé d'un glisser, sans confirmation", async () => {
+  it("D-702 : plusieurs repos — le second (ajouté) est un repos unique au premier jour libre ; un seul déplié ; phrase « avec 2 repos » ; supprimé d'un glisser, sans confirmation", async () => {
     const program = await createProgram({ startDate: "2030-09-15", endDate: "2030-12-14" });
     render(withService(<ProgramSheetScreen params={{ programId: program.id }} />));
     await flush();

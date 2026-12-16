@@ -238,11 +238,15 @@ export function ProgramStructureCard({ open, onDismiss, setting, start, end, end
     }
     return from;
   };
+  /*
+   * Hermann, 16/12/2026 : « Mets ces Valeurs par défaut : Dates : dates du jour, durée du repos : 1 jour, Fréquence : une fois,
+   * placement : intègré » ; « À » (tous les repos ajoutés ; si aujourd'hui ne convient pas, premier jour possible à partir
+   * d'aujourd'hui, dans le programme et hors des autres repos). [Premier repos : 2 jours en fin de période, chaque période (RP-1) ;
+   * suivants : « Une fois » de 2 jours au premier jour libre — remplacé.]
+   */
   const add = () => {
     const id = newRestId(setting.rests);
-    const periodic = setting.rests.some((item) => item.once !== true);
-    const rest: RestSetting = periodic ? asOnce({ ...DEFAULT_REST, id }, firstFreeDay(DEFAULT_REST.durationDays, null)) : { ...DEFAULT_REST, id };
-    const next = start === null || rest.once === true ? rest : restWithFirstDate(null, rest, start);
+    const next = asOnce({ ...DEFAULT_REST, id, durationDays: 1, durationUnit: "DAY", mode: "INTEGRATED" }, firstFreeDay(1, null));
     if (apply("ADD", setRests(setting, [...setting.rests, next], endFixed, start))) {
       setExpanded(id);
       setSelected(null);
