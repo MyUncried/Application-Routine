@@ -229,3 +229,11 @@ Voir le message final.
   - nouveaux points courts : 123 (menu « Paliers déclenchés »), 124 (roue de la durée du passage), 125 (texte de la roulette Fréquence) ;
   - parties devenues obsolètes retirées : « Une fois » dans les roulettes, « Personnalisé », question sur « Une fois » (remplacées par les points 119 et 121) ;
   - règle retenue pour la suite : un point par sujet. Aucun test applicable.
+- **Cahier de recette, découpage (suite)** :
+  - Hermann : « Non, c'est trop tard pour le 115, découpe les autres » ;
+  - point 115 rétabli tel qu'il était, car testé KO à 18 h 50, avant le découpage ; les points 123 à 125 de ce découpage sont retirés ;
+  - découpés, parmi les points non encore testés qui mêlaient plusieurs sujets :
+    - 114 → 114, 123 à 126 ;
+    - 106 → 106, 127 ;
+    - 112 → 112, 128, 129.
+  - Les points déjà testés ne sont pas touchés, leurs verdicts restent attachés. Aucun test applicable.
