@@ -15,7 +15,7 @@ import { PlanningPopover, PlanningWheel, type WheelColumn } from "@/features/pla
 import { ModalHeader } from "@/shared/ui/ModalHeaderActions";
 import { DrawerReveal } from "@/features/sessions/DrawerReveal";
 import { strings } from "@/shared/i18n";
-import { FadeText } from "@/shared/ui/Fade";
+import { FadeText, FadeView } from "@/shared/ui/Fade";
 import { colors, spacing, type } from "@/shared/ui/tokens";
 import { valueFieldColors } from "@/shared/ui/valueField";
 
@@ -531,7 +531,9 @@ export function ProgramStructureCard({ open, onDismiss, setting, start, end, end
               testID="program-structure-rhythm-segmented"
             />
           </View>
-          {once ? null : <View style={styles.wheelZone}>
+          {/* Règle des mouvements (motion.ts ; Hermann, 16/12/2026) : roulettes en fondu, l'une remplace l'autre en fondu enchaîné. */}
+          {once ? null : <FadeView style={styles.wheelZone}>
+            <FadeView key={rhythm === "CUSTOM" ? "custom" : "periods"} style={StyleSheet.absoluteFill}>
             {rhythm === "CUSTOM"
               ? wheel(
                   countAndUnit(
@@ -562,11 +564,14 @@ export function ProgramStructureCard({ open, onDismiss, setting, start, end, end
                     testID: "program-structure-every-periods-wheel",
                   },
                 ])}
-          </View>}
+            </FadeView>
+          </FadeView>}
         </PeriodDrawer>
         {separator}
 
-        {once ? null : (
+        {/* Règle des mouvements (motion.ts ; Hermann, 16/12/2026) : la ligne « Dernier repos » s'ouvre et se ferme en tiroir quand la
+            fréquence change ; posée ouverte, sans mouvement, quand le repos se déplie. [Montée et démontée brusquement — remplacé.] */}
+        <DrawerReveal open={!once} appearOpen testID="program-structure-last-reveal">
           <>
 
             {/* Dernier repos : « Fin du programme » par défaut (D-698). */}
@@ -589,7 +594,7 @@ export function ProgramStructureCard({ open, onDismiss, setting, start, end, end
             </PeriodDrawer>
             {separator}
           </>
-        )}
+        </DrawerReveal>
 
         {/* Placement : segmenté ; Insérés grisé s'il est refusé (hebdomadaire hors semaines entières, D-632 ; fin fixe, D-673). */}
         {row("PLACEMENT", t.placement, rest.mode === "INTEGRATED" ? integratedLabel : insertedLabel, { hint: rest.mode === "INTEGRATED" ? t.integratedHint : t.insertedHint })}

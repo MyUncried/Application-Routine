@@ -1747,7 +1747,8 @@ export function ProgramSheetScreen({ params }: { readonly params: Params }) {
                   />
                 </View>
                 {periodWeekly ? null : (
-                  <View style={styles.wheel} testID="program-period-days-wheel-zone">
+                  // Règle des mouvements (motion.ts ; Hermann, 16/12/2026) : la roulette apparaît et disparaît en fondu.
+                  <FadeView style={styles.wheel} testID="program-period-days-wheel-zone">
                     <PlanningWheel
                       height={WHEEL_HEIGHT}
                       columns={[
@@ -1762,7 +1763,7 @@ export function ProgramSheetScreen({ params }: { readonly params: Params }) {
                       ]}
                       android={null}
                     />
-                  </View>
+                  </FadeView>
                 )}
               </PeriodDrawer>
               {/* D-694 (Hermann, 13/12/2026 : « le mettre avec le choix des dates » ; « retirer le titre du thème à côté des couleurs ») :

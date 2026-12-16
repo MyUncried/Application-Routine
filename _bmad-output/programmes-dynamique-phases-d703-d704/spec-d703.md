@@ -379,3 +379,12 @@ Toutes les corrections sont de classe B : chaque constat est une demande explici
   - Hermann (verbatim) : « la coupure doit être la même quand on écrit période ou semaine voyons » ;
   - libellés : « Début de / période », « Fin de / période ». [« Début\nde période », « Fin\nde période » — remplacé.]
   - Le point À CLARIFIER précédent est levé.
+- **Règle des mouvements appliquée aux tiroirs** (classe A) :
+  - Hermann (verbatim) : « Quand on change d'option du contrôle segmenté Fréquence, la fenêtre change brusquement de taille […] trois durées types pour les transitions, et n'avoir que des fondus, pas d'apparition et de disparition, ou de changement brusque de taille. Retrouve ces composants ou ses règles […] assure toi qu'elle est appliquée systématiquement » ;
+  - règle existante : `src/shared/ui/motion.ts`, décision du 06/12/2026, trois niveaux `MOTION_MOVE_MS`, `MOTION_FADE_MS`, `MOTION_ZONE_MS`, composants `Fade`/`FadeView`. Aucune nouvelle règle n'a été créée.
+  - **`PeriodDrawer`** (tous les tiroirs des modales Programme, Planification et Copie) : un changement de hauteur est toujours animé, en `MOTION_FADE_MS` par défaut, et le panneau de la modale garde ses mesures pendant le mouvement. [Sans `heightDurationMs`, la hauteur changeait brusquement — remplacé.]
+  - **Repos** :
+    - les roulettes de la Fréquence apparaissent et disparaissent en fondu, et passent de l'une à l'autre en fondu enchaîné ;
+    - la ligne « Dernier repos » s'ouvre et se ferme en tiroir quand la fréquence change (`DrawerReveal appearOpen`).
+  - **Période** (carte des dates) : la roulette des jours apparaît en fondu.
+  - **Non traité, question posée** : en Planification, le calendrier et la roulette d'échéance (début et fin) se remplacent sans fondu. Le calendrier natif fige l'espacement de ses semaines à sa création (voir `PeriodDrawer`), il faut donc vérifier avant d'y toucher.

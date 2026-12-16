@@ -208,3 +208,9 @@ Voir le message final.
   - libellés en période personnalisée : en attente de Hermann.
   - Tests : ProgramScreens, 74 sur 74.
 - **Coupure en période** : « Début de / période », « Fin de / période », comme en semaines. Tests : ProgramScreens, 74 sur 74.
+- **Transitions des tiroirs** :
+  - règle `motion.ts` retrouvée, elle existe depuis le 06/12 ;
+  - `PeriodDrawer` anime désormais toujours ses changements de hauteur ;
+  - fondus sur les roulettes de la Fréquence et de la Période ; « Dernier repos » en tiroir.
+  - Tests : ProgramScreens et PlanningScreen.integration, 123 sur 123.
+  - Planification : remplacement calendrier ↔ roulette non traité, question posée.
