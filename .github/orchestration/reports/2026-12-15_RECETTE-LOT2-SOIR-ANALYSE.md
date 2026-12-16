@@ -251,3 +251,11 @@ Voir le message final.
     - 110 : ordre des lignes du repos, déjà repris par le point 116 (OK) ;
     - 63 : carte de routine, couvert par le constat i.
   - Aucun test applicable.
+
+## Complément du 16/12/2026 — point 65 KO (« l'agenda ne montre pas le palier suivant ») : vérification avant correction
+
+- Demande : confirmer le problème avant de le résoudre. Aucun fichier applicatif modifié.
+- Code lu : `src/domain/planning/routineLevels.ts` (`deriveLevelPassages`, nature SESSIONS : créneaux **complétés** au palier actif ≥ valeur de passage), `src/features/programs/RoutineLevelService.ts` (`levelCompletions` : seuls les créneaux au statut COMPLETED comptent, A09), `src/domain/planning/occurrenceExecutions.ts` (`occurrenceExecutionStatus`), `src/features/planning/AgendaStatusIcon.tsx` (anneau orange = Partielle).
+- Constats sur les captures du 15/12 23:09–23:10 : les trois séances du 15/12 (17h48, 2e ligne, 18h14 à 33″) portent l'anneau orange « Partielle » ; aucune n'est complétée, donc aucune ne compte pour « Après N séances » (règle A09, rappelée dans l'énoncé du point 65). La matrice affiche « Paliers déclenchés : Au début de chaque phase », pas « Après N séances ».
+- Conclusion : défaut non confirmé à ce stade ; le comportement observé est conforme à la règle si les séances étaient partielles. Hypothèse non démontrée : séance faite jusqu'au bout mais enregistrée partielle (à vérifier avec Hermann). Question posée à Hermann ; aucune correction engagée.
+- Tests : aucun test applicable.
