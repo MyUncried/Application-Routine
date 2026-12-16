@@ -369,3 +369,9 @@ Toutes les corrections sont de classe B : chaque constat est une demande explici
   - RP-1 est remplacée. [Premier repos : 2 jours en fin de période, chaque période ; suivants : « Une fois » de 2 jours au premier jour libre — remplacé.]
   - Source normative (RP-1, D-702) sur la branche de documentation non fusionnée : annotation **préparée, non appliquée**.
 - **Tests** : `ProgramScreens.test.tsx`, nouveau test des valeurs par défaut. Les tests des repos périodiques partent maintenant d'un repos réglé à la main sur l'ancien défaut.
+- **Segmenté de la fréquence à quatre options** (classe B) :
+  - Hermann (verbatim) : « Fréquence contrôle segmenté : mettre quatre options - Fin de semaine (fin de sur la première ligne) - début de semaine (début de sur la première ligne) - une fois - autre » ;
+  - réponses : ordre « Début d'abord », « Une fois » retiré des roulettes, « Autre » remplace « Personnalisé » ;
+  - options : Début de / semaine, Fin de / semaine, Une fois, Autre. Avec « Une fois », aucune roulette sous le segmenté ;
+  - [Trois options Début | Fin | Personnalisé ; « Début\nde semaine », « Fin\nde semaine » ; « Une fois » en tête des roulettes — remplacé.]
+  - **À CLARIFIER** (question posée à Hermann) : libellés en période personnalisée de N jours. « Début\nde période » et « Fin\nde période » sont inchangés en attendant sa réponse.

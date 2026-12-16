@@ -261,7 +261,8 @@ export const programs = {
     /** Segmenté sur mesure (recette du 12/12/2026) : deux lignes. [Une ligne pour le segmenté natif — remplacé.] */
     periodStart: "Début\nde période",
     /** Recette du 12/12/2026 (Hermann : « début de période ensuite fin de période ensuite personnalisée »). [« Autre » — remplacé.] */
-    custom: "Personnalisé",
+    /** Hermann, 16/12/2026 : option « Autre » du segmenté de la fréquence. [« Personnalisé » — remplacé.] */
+    custom: "Autre",
     periodEnd: "Fin\nde période",
     /** Recette du 12/12/2026 (Hermann : « Écrit "Début/Fin de période, 1 fois sur N" que je vois comment ça déborde »). [« En fin de période », « En fin de {count}ᵉ période » (ordinal, recette du soir), « , toutes les {count} périodes » — remplacés.] */
     /** Chaque période (recette du 12/12/2026, Hermann : « Mettre aussi "Chaque début / fin de période" ») ; formulation A gardée (« B ne tient pas »). */
@@ -324,8 +325,9 @@ export const programs = {
     detailInsertedMany: "insérés entre les {units}",
     programStart: "Début du programme",
     /** Vocabulaire hebdomadaire (D-701) de la carte des repos. */
-    periodStartWeek: "Début\nde semaine",
-    periodEndWeek: "Fin\nde semaine",
+    /** Hermann, 16/12/2026 : « début de » et « fin de » sur la première ligne. [« Début\nde semaine », « Fin\nde semaine » — remplacé.] */
+    periodStartWeek: "Début de\nsemaine",
+    periodEndWeek: "Fin de\nsemaine",
     weekOne: "semaine",
     weekMany: "semaines",
     atWeekEnd: "Chaque fin de semaine",

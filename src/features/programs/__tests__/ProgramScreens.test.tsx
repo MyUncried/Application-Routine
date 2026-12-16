@@ -855,7 +855,10 @@ const addRest = async () => {
  */
 const enableRest = async () => {
   await addRest();
-  act(() => structureWheel("program-structure-every-periods-wheel")[0]!.onChange(1));
+  // « Fin de semaine » (ou de période) dans le segmenté : repos périodique, chaque période.
+  fireEvent.press(screen.getByTestId("program-structure-cadence"));
+  fireEvent.press(screen.getByTestId("program-structure-rhythm-segmented-period_end", { includeHiddenElements: true }));
+  fireEvent.press(screen.getByTestId("program-structure-cadence"));
   act(() => structureWheel("program-structure-rest-count-wheel")[0]!.onChange(2));
   await settle();
 };
@@ -1119,7 +1122,8 @@ describe("D-690, D-702 — carte des repos du programme", () => {
     expect(restDetail("rest-1")).toBe("Fin de semaine");
     expect(textOf(structureRow("cadence"))).toContain("Chaque fin de semaine");
     expect(textOf(structureRow("placement"))).toContain("Intégrés aux semaines");
-    expect(["PERIOD_START", "PERIOD_END"].map((value) => textOf(rhythmOption(value)))).toEqual(["Début\nde semaine", "Fin\nde semaine"]);
+    // Hermann, 16/12/2026 : « début de » et « fin de » sur la première ligne. [« Début\nde semaine », « Fin\nde semaine » — remplacé.]
+    expect(["PERIOD_START", "PERIOD_END"].map((value) => textOf(rhythmOption(value)))).toEqual(["Début de\nsemaine", "Fin de\nsemaine"]);
     act(() => segmented("placement").props.onSelectionChange("INSERTED"));
     expect(structureHint("placement")).toBe("En périodes calendaires, des repos insérés doivent durer un nombre entier de semaines.");
     // Une semaine sur 2 : « Toutes les 2 semaines ».
@@ -1179,10 +1183,10 @@ describe("D-690, D-702 — carte des repos du programme", () => {
     // Segmenté à trois options, « Fin de période » sélectionnée, toutes disponibles.
     expect(rhythmOption("PERIOD_END").props.accessibilityState).toMatchObject({ selected: true });
     expect(rhythmOption("CUSTOM").props.accessibilityState).toMatchObject({ selected: false });
-    // Ordre : Début de période, Fin de période, Personnalisé.
+    // Hermann, 16/12/2026 : quatre options — Début, Fin, Une fois, Autre. [Début, Fin, Personnalisé — remplacé.]
     const options = screen.UNSAFE_root.findAll((node) => typeof node.props.testID === "string" && node.props.testID.startsWith("program-structure-rhythm-segmented-") && typeof node.type !== "string");
-    expect([...new Set(options.map((node) => node.props.testID as string))]).toEqual(["period_start", "period_end", "custom"].map((value) => `program-structure-rhythm-segmented-${value}`));
-    expect(["PERIOD_START", "PERIOD_END", "CUSTOM"].map((value) => textOf(rhythmOption(value)))).toEqual(["Début\nde période", "Fin\nde période", "Personnalisé"]);
+    expect([...new Set(options.map((node) => node.props.testID as string))]).toEqual(["period_start", "period_end", "once", "custom"].map((value) => `program-structure-rhythm-segmented-${value}`));
+    expect(["PERIOD_START", "PERIOD_END", "ONCE", "CUSTOM"].map((value) => textOf(rhythmOption(value)))).toEqual(["Début\nde période", "Fin\nde période", "Une fois", "Autre"]);
     // Taille minimale (recette du 12/12/2026 : « réduire la taille des contrôles segment au maximum »).
     expect(JSON.stringify(segmented("placement").props.modifiers)).toContain("mini");
     // Récurrence : segmenté sur mesure, aucun segmenté natif dans son tiroir.
@@ -1190,8 +1194,9 @@ describe("D-690, D-702 — carte des repos du programme", () => {
     // Recette du 15/12/2026, point 85 : texte entier par valeur. [« Toutes les » et « période » fixes autour du nombre — remplacé.]
     expect(within(screen.getByTestId("program-structure-cadence-drawer", { includeHiddenElements: true })).queryByTestId("program-structure-every-periods-wheel-prefix", { includeHiddenElements: true })).toBeNull();
     expect(structureWheel("program-structure-every-periods-wheel")).toHaveLength(1);
-    const every = structureWheel("program-structure-every-periods-wheel")[0] as unknown as { format: (value: number) => string };
-    expect([0, 1, 2].map((value) => every.format(value))).toEqual(["Une fois", "Chaque période", "Toutes les 2 périodes"]);
+    const every = structureWheel("program-structure-every-periods-wheel")[0] as unknown as { values: number[]; format: (value: number) => string };
+    // 16/12/2026 : « Une fois » a quitté la roulette (segmenté). [0 = « Une fois » — remplacé.]
+    expect(every.values.slice(0, 2).map((value) => every.format(value))).toEqual(["Chaque période", "Toutes les 2 périodes"]);
     act(() => structureWheel("program-structure-every-periods-wheel")[0]!.onChange(2));
     expect(textOf(structureRow("cadence"))).toContain("Fin de période, 1 fois sur 2");
     expect(phrase()).toBe("Par périodes glissantes de 7 jours, avec 2 jours de repos en fin de 2ᵉ période, intégrés aux périodes.");
@@ -1343,7 +1348,7 @@ describe("D-690, D-702 — carte des repos du programme", () => {
     expect(phrase()).toBe("Par périodes glissantes de 7 jours, avec 2 jours de repos le ven. 27 sept., intégrés aux périodes.");
   });
 
-  it("16/12/2026 : fréquence personnalisée — « Tous les » devant le nombre en jours, « Toutes les » en semaines, rien devant « Une fois »", async () => {
+  it("16/12/2026 : fréquence « Autre » — « Tous les » devant le nombre en jours, « Toutes les » en semaines ; « Une fois » absent de la roulette", async () => {
     const program = await createProgram({ startDate: "2030-09-15", endDate: "2030-12-14" });
     render(withService(<ProgramSheetScreen params={{ programId: program.id }} />));
     await flush();
@@ -1351,33 +1356,31 @@ describe("D-690, D-702 — carte des repos du programme", () => {
     await enableRest();
     await customRhythm();
     fireEvent.press(structureRow("cadence"));
-    const count = () => structureWheel("program-structure-cadence-count-wheel")[0] as unknown as { prefix?: string; width?: number; onChange: (value: number) => void };
+    const count = () => structureWheel("program-structure-cadence-count-wheel")[0] as unknown as { prefix?: string; values: number[] };
     expect(count().prefix).toBe("Tous les");
     act(() => structureWheel("program-structure-cadence-count-wheel")[1]!.onChange(1));
     expect(count().prefix).toBe("Toutes les");
-    act(() => count().onChange(0));
-    await settle();
-    expect(count().prefix).toBeUndefined();
-    // « Une fois » entier : colonne élargie.
-    expect(count().width).toBe(96);
+    // « Une fois » est dans le segmenté (16/12/2026) : la roulette commence au nombre.
+    expect(count().values[0]).toBe(1);
   });
 
-  it("D-702 : « Une fois » en tête de la roulette de la fréquence — ligne Date ; retour au rythme : Premier et Dernier repos", async () => {
+  it("16/12/2026 : « Une fois » dans le segmenté de la fréquence (plus dans la roulette) — ligne Date ; retour à « Fin de période » : Date et Dernier repos", async () => {
     const program = await createProgram({ startDate: "2030-09-15", endDate: "2030-12-14" });
     render(withService(<ProgramSheetScreen params={{ programId: program.id }} />));
     await flush();
     openStructure();
     await enableRest();
     fireEvent.press(structureRow("cadence"));
-    const column = structureWheel("program-structure-every-periods-wheel")[0] as unknown as { values: number[]; format: (value: number) => string; onChange: (value: number) => void };
-    expect(column.format(column.values[0]!)).toBe("Une fois");
-    act(() => column.onChange(0));
+    const column = structureWheel("program-structure-every-periods-wheel")[0] as unknown as { values: number[]; format: (value: number) => string };
+    expect(column.format(column.values[0]!)).toBe("Chaque période");
+    fireEvent.press(rhythmOption("ONCE"));
     await settle();
+    expect(rhythmOption("ONCE").props.accessibilityState).toMatchObject({ selected: true });
     expect(textOf(structureRow("cadence"))).toContain("Une fois");
     expect(screen.getByTestId("program-structure-date")).toBeTruthy();
     expect(screen.queryByTestId("program-structure-last")).toBeNull();
     expect(restDetail("rest-1")).toBe("Une fois");
-    act(() => structureWheel("program-structure-every-periods-wheel")[0]!.onChange(1));
+    fireEvent.press(rhythmOption("PERIOD_END"));
     await settle();
     expect(screen.queryByTestId("program-structure-date")).toBeNull();
     expect(textOf(structureRow("last"))).toContain("Fin du programme");

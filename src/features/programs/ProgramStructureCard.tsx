@@ -52,7 +52,8 @@ const ts = strings.programs.setting;
  * le repos ajouté ensuite est un repos unique de 2 jours, au premier jour libre (pas de recoupement).
  */
 const DEFAULT_REST: Omit<RestSetting, "id"> = { mode: "INTEGRATED", durationDays: 2, cadenceDays: 10, rhythm: "PERIOD_END", everyPeriods: 1 };
-const EVERY_PERIODS = range(0, 12);
+/** Hermann, 16/12/2026 : « Une fois » passe dans le contrôle segmenté, retiré de la roulette. [range(0, 12), 0 = « Une fois » — remplacé.] */
+const EVERY_PERIODS = range(1, 12);
 const UNITS = [0, 1];
 /** Zone d'un contrôle segmenté sous une ligne (aussi utilisée par Planifier, D-697). */
 export const SEGMENT_ZONE = 48;
@@ -103,8 +104,6 @@ const MILESTONE_WHEEL_WIDTH = 280;
  * attention, le texte est tronqué » — largeur portée à 260 (« Toutes les 12 semaines » entier). [210 — remplacé.]
  */
 const EVERY_WHEEL_WIDTH = 260;
-/** Colonne du nombre en Personnalisé, avec « Une fois » : assez large pour ce texte entier (constat « Une… », 16/12/2026). */
-const ONCE_COUNT_WHEEL_WIDTH = 96;
 /** D-702 : durée d'un repos unique, jusqu'à 8 semaines [choix de Claude]. */
 const ONCE_MAX_DAYS = 56;
 
@@ -295,20 +294,18 @@ export function ProgramStructureCard({ open, onDismiss, setting, start, end, end
     unit: Unit,
     counts: (unit: Unit) => number[],
     change: (days: number, unit: Unit) => void,
-    once?: { readonly selected: boolean; readonly choose: () => void },
+    prefixed = false,
   ): WheelColumn[] => {
     const count = unit === "WEEK" ? days / 7 : days;
     return [
       {
-        // D-702 : « Une fois » en première valeur de la roulette de la fréquence (valeur 0).
-        values: once === undefined ? counts(unit) : [0, ...counts(unit)],
-        selected: once?.selected === true ? 0 : count,
-        ...(once === undefined ? {} : { format: (value: number) => (value === 0 ? t.once : String(value)), width: ONCE_COUNT_WHEEL_WIDTH }),
+        values: counts(unit),
+        selected: count,
         // Hermann, 16/12/2026 : « Pour l'option Personnalisé, il manque Tous/Toutes les devant le chiffre (Tous devient Toutes et
-        // inversement) » — « Tous les » avec jours, « Toutes les » avec semaines ; rien devant « Une fois ».
-        ...(once === undefined || once.selected ? {} : { prefix: unit === "WEEK" ? t.wheelEvery : t.wheelEveryDays }),
-        onChange: (value) => (value === 0 && once !== undefined ? once.choose() : change(unit === "WEEK" ? value * 7 : value, unit)),
-        accessibilityLabel: once?.selected === true ? t.once : fillTemplate(key === "rest" ? ts.restAccessibility : ts.cadenceAccessibility, { value: String(count) }),
+        // inversement) » — « Tous les » avec jours, « Toutes les » avec semaines. (« Une fois » a quitté la roulette, même jour.)
+        ...(prefixed ? { prefix: unit === "WEEK" ? t.wheelEvery : t.wheelEveryDays } : {}),
+        onChange: (value) => change(unit === "WEEK" ? value * 7 : value, unit),
+        accessibilityLabel: fillTemplate(key === "rest" ? ts.restAccessibility : ts.cadenceAccessibility, { value: String(count) }),
         testID: `program-structure-${key}-count-wheel`,
       },
       {
@@ -513,22 +510,28 @@ export function ProgramStructureCard({ open, onDismiss, setting, start, end, end
             </Text>
           ),
         )}
-        <PeriodDrawer open={selected === "CADENCE"} height={SEGMENT_ZONE + WHEEL_HEIGHT} separator={separator} testID="program-structure-cadence-drawer">
+        {/*
+          Hermann, 16/12/2026 : quatre options — Début de semaine, Fin de semaine, Une fois, Autre (« Début d'abord » ; « Une fois »
+          retiré des roulettes ; « Autre » remplace « Personnalisé »). Avec « Une fois », aucune roulette sous le segmenté.
+          [Trois options Début | Fin | Personnalisé, « Une fois » en tête des roulettes — remplacé.]
+        */}
+        <PeriodDrawer open={selected === "CADENCE"} height={once ? SEGMENT_ZONE : SEGMENT_ZONE + WHEEL_HEIGHT} separator={separator} testID="program-structure-cadence-drawer">
           <View style={styles.segmentZone}>
-            <RhythmSegmented<RestRhythm>
-              // Ordre (recette du 12/12/2026, Hermann : « début de période ensuite fin de période ensuite personnalisée »).
+            <RhythmSegmented<RestRhythm | "ONCE">
               options={[
                 { value: "PERIOD_START", label: periodStartLabel },
                 { value: "PERIOD_END", label: periodEndLabel },
+                { value: "ONCE", label: t.once },
                 { value: "CUSTOM", label: t.custom },
               ]}
-              value={rhythm}
-              // Repos unique : le rythme choisi est gardé pour son retour en périodique (« Une fois » reste choisi).
-              onChange={(next) => withRest("CADENCE", { ...rest, rhythm: next, everyPeriods })}
+              value={once ? "ONCE" : rhythm}
+              onChange={(next) =>
+                next === "ONCE" ? chooseOnce() : once ? periodicFrom({ rhythm: next, everyPeriods }) : withRest("CADENCE", { ...rest, rhythm: next, everyPeriods })
+              }
               testID="program-structure-rhythm-segmented"
             />
           </View>
-          <View style={styles.wheelZone}>
+          {once ? null : <View style={styles.wheelZone}>
             {rhythm === "CUSTOM"
               ? wheel(
                   countAndUnit(
@@ -537,36 +540,29 @@ export function ProgramStructureCard({ open, onDismiss, setting, start, end, end
                     cadenceUnit,
                     (unit) => (unit === "WEEK" ? range(1, 52) : range(2, 365)),
                     (days, unit) =>
-                      (once ? periodicFrom : (patch: Partial<RestSetting>) => withRest("CADENCE", { ...rest, ...patch }))({
+                      withRest("CADENCE", {
+                        ...rest,
                         cadenceDays: days,
                         cadenceUnit: unit,
                         // La durée du repos reste inférieure à la récurrence (D-669 A02).
                         ...(rest.durationDays >= days ? { durationDays: days - 1, durationUnit: "DAY" as const } : {}),
                       }),
-                    { selected: once, choose: chooseOnce },
+                    true,
                   ),
                 )
               : wheel([
                   {
                     values: EVERY_PERIODS,
-                    selected: once ? 0 : everyPeriods,
-                    // Recette du 15/12/2026, point 85 : texte entier par valeur (« Une fois », « Chaque période », « Toutes les 2
-                    // périodes »). [« Toutes les » et « période(s) » fixes autour du nombre, rien autour de « Une fois » — remplacé.]
-                    format: (value) =>
-                      value === 0
-                        ? t.once
-                        : value === 1
-                          ? weekly
-                            ? t.wheelEachWeek
-                            : t.wheelEachPeriod
-                          : fillTemplate(weekly ? t.wheelEveryWeeks : t.wheelEveryPeriods, { count: String(value) }),
+                    selected: everyPeriods,
+                    // Recette du 15/12/2026, point 85 : texte entier par valeur (« Chaque période », « Toutes les 2 périodes »).
+                    format: (value) => (value === 1 ? (weekly ? t.wheelEachWeek : t.wheelEachPeriod) : fillTemplate(weekly ? t.wheelEveryWeeks : t.wheelEveryPeriods, { count: String(value) })),
                     width: EVERY_WHEEL_WIDTH,
-                    onChange: (count) => (count === 0 ? chooseOnce() : once ? periodicFrom({ everyPeriods: count }) : withRest("CADENCE", { ...rest, everyPeriods: count })),
-                    accessibilityLabel: once ? t.once : fillTemplate(weekly ? t.everyWeeksAccessibility : t.everyPeriodsAccessibility, { value: String(everyPeriods) }),
+                    onChange: (count) => withRest("CADENCE", { ...rest, everyPeriods: count }),
+                    accessibilityLabel: fillTemplate(weekly ? t.everyWeeksAccessibility : t.everyPeriodsAccessibility, { value: String(everyPeriods) }),
                     testID: "program-structure-every-periods-wheel",
                   },
                 ])}
-          </View>
+          </View>}
         </PeriodDrawer>
         {separator}
 

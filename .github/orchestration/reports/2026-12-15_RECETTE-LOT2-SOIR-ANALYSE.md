@@ -202,3 +202,8 @@ Voir le message final.
   - Date du jour, ou le premier jour possible ; 1 jour ; Une fois ; intégré ;
   - s'appliquent à tous les repos ajoutés (réponse « À » de Hermann).
   - Tests : ProgramScreens, 74 sur 74.
+- **Segmenté de la fréquence** :
+  - quatre options : Début de semaine, Fin de semaine, Une fois, Autre ;
+  - « Une fois » retiré des roulettes ;
+  - libellés en période personnalisée : en attente de Hermann.
+  - Tests : ProgramScreens, 74 sur 74.
