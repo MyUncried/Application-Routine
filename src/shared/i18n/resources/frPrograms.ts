@@ -645,6 +645,8 @@ export const programs = {
     levelColumn: "P{rank}",
     active: "actif",
     passAfter: "Passage après",
+    /** Recette du 16/12/2026 : option de la barre du clavier, unité de la durée de passage (sélectionnée : jours ; sinon semaines). */
+    passInDays: "En jours",
     /** Hermann, 14/12/2026 : intitulé de la ligne du passage selon le critère ; ligne absente en passage manuel. */
     passRow: { DURATION: "Durée", SESSIONS: "Nb de séances", PHASE_TRANSITION: "Phase" },
     /** D-699 : passage d'un palier associé à une phase, « Au début de Renforcement ». */

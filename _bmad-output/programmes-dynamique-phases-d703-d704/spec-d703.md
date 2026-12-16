@@ -285,3 +285,16 @@ Toutes les corrections sont de classe B : chaque constat est une demande explici
 - **Tests** :
   - `programPlanModel.test.ts` : 3 cas, dont 2 qui échouent sans le correctif ;
   - `ProgramScreens.test.tsx` : parcours des vidéos en non-régression (programme commencé, fin fixe ; hebdomadaire, glissant, 2 repos).
+
+## Complément du 16/12/2026 — écran Paliers : retour au champ clavier de KODJO
+
+- **Demande de Hermann (verbatim)** : « Écran Paliers, clavier : pourquoi cette régression avec un focus qui montre les barres de sélection verticales alors que cela a été abandonné pour Kodjo ? Ne peux tu pas réutiliser le complètement du clavier déjà utilisé dans la solution ? »
+- **Cause** :
+  - pour le constat j du 15/12, le texte des cellules était sélectionné au focus (`setSelection`) dans un `TextInput` visible, ce qui affiche les poignées de sélection d'iOS ;
+  - KODJO les a abandonnées avec le champ clavier unique (D-434, `KeyboardField`).
+- **Correction** (classe A, conformité à D-434 ; la règle du constat j, « la frappe remplace la valeur », est conservée) :
+  - valeurs et passage utilisent `KeyboardField` en mode cellule : aucune sélection native, curseur masqué, menu désactivé, première frappe qui remplace la valeur ;
+  - barre native rattachée au clavier (« Fermer » ; Précédent et Suivant indisponibles), comme `InlineDurationField` de la Composition ;
+  - durée : « MM:SS » remplie par la droite ; charge et distance : clavier décimal ; sinon entier.
+- **Choix technique** : la durée de passage changeait d'unité par un suffixe tapé (« 10 j »), impossible au clavier numérique. L'unité se choisit maintenant par l'option « En jours » de la barre du clavier (sélectionnée : jours ; sinon semaines).
+- **Tests** : `RoutineLevelsSheet.test.tsx` (aucune sélection native, première frappe, « Fermer », option « En jours ») et `levelMatrixPresentation.test.ts` (`valueEntryMode`).

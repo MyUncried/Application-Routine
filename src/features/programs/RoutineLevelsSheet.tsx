@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { ActionSheetIOS, ActivityIndicator, Alert, Animated, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from "react-native";
+import { ActionSheetIOS, ActivityIndicator, Alert, Animated, Platform, Pressable, ScrollView, StyleSheet, Text, View, type StyleProp, type TextInput, type TextStyle, type ViewStyle } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import type { EligibleParameter } from "@/domain/planning/levelApplication";
@@ -7,6 +7,8 @@ import type { LocalDate } from "@/domain/planning/Routine";
 import type { TrackedParameter } from "@/domain/planning/RoutineLevelRepository";
 import { LevelMatrixError, type LevelNature, type RoutineLevel } from "@/domain/planning/routineLevels";
 import { MediaPreview, useMediaUriResolver } from "@/features/activities/MediaPreview";
+import { KeyboardAccessoryBar, KeyboardAccessoryContext, type KeyboardAccessorySource } from "@/features/activities/KeyboardAccessoryBar";
+import { KeyboardField } from "@/features/activities/KeyboardField";
 import { fillTemplate } from "@/features/activities/movementChoicePresentation";
 import type { LevelTriggerRequest } from "@/features/programs/LevelTriggerSheet";
 import { strings } from "@/shared/i18n";
@@ -14,6 +16,7 @@ import { catalogueColors } from "@/shared/ui/catalogueContext";
 import { KodjoIcon } from "@/shared/ui/KodjoIcon";
 import { NativeSheetTop } from "@/shared/ui/SheetFixedTop";
 import { colors, spacing } from "@/shared/ui/tokens";
+import { useReduceMotion } from "@/shared/ui/useReduceMotion";
 
 import {
   addLevel,
@@ -47,7 +50,8 @@ import {
   passRowLabel,
   passUnitOf,
   storedValue,
-  valueKeyboard,
+  valueEntryMode,
+  type ValueEntryMode,
 } from "./levelMatrixPresentation";
 import { formatDayMonth } from "./programPresentation";
 import type { RoutineLevelEditor, RoutineLevelService } from "./RoutineLevelService";
@@ -164,6 +168,85 @@ function applyEdit(draft: LevelMatrixDraft, cell: CellEdit): LevelMatrixDraft {
   return number === null ? draft : setLevelValue(draft, cell.levelId, cell.parameterId, storedValue(cell.eligible, number));
 }
 
+/**
+ * Recette du 16/12/2026 (Hermann : « pourquoi cette régression avec un focus qui montre les barres de sélection verticales alors que cela
+ * a été abandonné pour Kodjo ? Ne peux-tu pas réutiliser le complètement du clavier déjà utilisé dans la solution ? ») : cellule en saisie
+ * = champ clavier de KODJO (`KeyboardField` en mode cellule, D-434 : aucune sélection native ni poignée, curseur masqué, première frappe
+ * qui remplace la valeur), focalisé à l'ouverture, avec la barre native rattachée au clavier (« Fermer » ; Précédent et Suivant
+ * indisponibles), comme la saisie en place des durées de la Composition (`InlineDurationField`). [`TextInput` visible, texte
+ * sélectionné au focus (constat j du 15/12/2026) — remplacé.]
+ */
+function LevelEntryCell({
+  mode,
+  displayValue,
+  editText: initialText,
+  onChangeText,
+  onDone,
+  accessibilityLabel,
+  option = null,
+  style,
+  valueStyle,
+  testID,
+}: {
+  readonly mode: ValueEntryMode;
+  readonly displayValue: string;
+  readonly editText: string;
+  readonly onChangeText: (text: string) => void;
+  /** Sortie du champ (« Fermer », autre cellule, coche) : saisie appliquée. */
+  readonly onDone: () => void;
+  readonly accessibilityLabel: string;
+  readonly option?: { readonly label: string; readonly selected: boolean; readonly onPress: () => void; readonly testID: string } | null;
+  readonly style: StyleProp<ViewStyle>;
+  readonly valueStyle: StyleProp<TextStyle>;
+  readonly testID: string;
+}) {
+  const reduceMotion = useReduceMotion();
+  const input = useRef<TextInput | null>(null);
+  const [active, setActive] = useState(false);
+  useEffect(() => {
+    input.current?.focus();
+  }, []);
+  const bar: KeyboardAccessorySource = {
+    withText: false,
+    bar: (
+      <KeyboardAccessoryBar
+        attached
+        reduceMotion={reduceMotion}
+        canPrevious={false}
+        canNext={false}
+        onPrevious={() => undefined}
+        onNext={() => undefined}
+        onClose={() => input.current?.blur()}
+        option={option}
+        animated
+      />
+    ),
+  };
+  return (
+    <KeyboardAccessoryContext.Provider value={bar}>
+      <KeyboardField
+        mode={mode}
+        displayValue={displayValue}
+        editText={initialText}
+        active={active}
+        onFocus={() => setActive(true)}
+        onBlur={() => {
+          setActive(false);
+          onDone();
+        }}
+        onChangeText={onChangeText}
+        inputRef={(node) => {
+          input.current = node;
+        }}
+        accessibilityLabel={accessibilityLabel}
+        style={style}
+        valueStyle={valueStyle}
+        testID={testID}
+      />
+    </KeyboardAccessoryContext.Provider>
+  );
+}
+
 type ActionOption = { readonly label: string; readonly destructive?: boolean; readonly onPress: () => void };
 
 /** Feuille d'actions native (iOS) ; alerte native ailleurs. */
@@ -219,12 +302,8 @@ export function RoutineLevelsSheet({
    * décalage ramené dans les bornes quand la largeur des paliers change. [Animated.event avec `useNativeDriver: true` — remplacé.]
    */
   const levelsScroll = useRef<ScrollView>(null);
-  // Recette du 15/12/2026, constat j (Hermann : « au focus il faut supprimer le contenu pour le changer, il vaut mieux que le focus
-  // sélectionne tout le champ ») : `selectTextOnFocus` ne sélectionne pas un champ ouvert par `autoFocus` sur iOS ; sélection posée
-  // juste après l'ouverture.
-  const valueInput = useRef<TextInput>(null);
-  const passInput = useRef<TextInput>(null);
-  const selectAll = (input: { readonly current: TextInput | null }, text: string) => setTimeout(() => input.current?.setSelection(0, text.length), 0);
+  // [Recette du 15/12/2026, constat j : texte sélectionné au focus (`setSelection`) — remplacé le 16/12/2026 par le champ clavier de
+  // KODJO (`LevelEntryCell`) : la première frappe remplace la valeur, sans sélection native.]
   const levelsOffset = useRef(0);
   const onLevelsScroll = useMemo(() => Animated.event([{ nativeEvent: { contentOffset: { x: scrollX } } }], { useNativeDriver: false }), [scrollX]);
   useEffect(() => {
@@ -367,20 +446,15 @@ export function RoutineLevelsSheet({
           if (cellEdit?.key === key && eligible !== undefined && !isRef) {
             return (
               <View key={key} style={[styles.valueCell, styles.valueEditing]} testID={cellTestID}>
-                <TextInput
-                  ref={valueInput}
-                  onFocus={() => selectAll(valueInput, cellEdit.text)}
-                  value={cellEdit.text}
+                <LevelEntryCell
+                  mode={valueEntryMode(eligible)}
+                  displayValue={formatLevelValue(eligible, value)}
+                  editText={cellEdit.text}
                   onChangeText={(text) => setCellEdit((current) => (current?.key === key ? { ...current, text } : current))}
-                  onBlur={() => commitEdit(key)}
-                  onSubmitEditing={() => commitEdit(key)}
-                  keyboardType={valueKeyboard(eligible)}
-                  returnKeyType="done"
-                  autoFocus
-                  selectTextOnFocus
-                  placeholder={formatLevelValue(eligible, value)}
+                  onDone={() => commitEdit(key)}
                   accessibilityLabel={fillTemplate(t.wheel, { label: parameterLabel(eligible), value: formatLevelValue(eligible, value) })}
-                  style={[styles.value, styles.valueEditable, styles.valueInput]}
+                  style={styles.valueInput}
+                  valueStyle={[styles.value, styles.valueEditable]}
                   testID={`levels-input-${row.parameter.id}-${column.position}`}
                 />
               </View>
@@ -451,20 +525,27 @@ export function RoutineLevelsSheet({
       return (
         <View key={column.id} style={frame}>
           <View style={[styles.passCell, styles.valueEditing]} testID={testID}>
-            <TextInput
-              ref={passInput}
-              onFocus={() => selectAll(passInput, passEdit.text)}
-              value={passEdit.text}
+            <LevelEntryCell
+              mode="cellInteger"
+              displayValue={formatPassValue(draft.nature, column, false)}
+              editText={passEdit.text}
               onChangeText={(text) => setPassEdit((current) => (current?.levelId === column.id ? { ...current, text } : current))}
-              onBlur={() => commitPassEdit(column.id)}
-              onSubmitEditing={() => commitPassEdit(column.id)}
-              keyboardType={passEdit.unit === "SESSION" ? "number-pad" : "numbers-and-punctuation"}
-              returnKeyType="done"
-              autoFocus
-              selectTextOnFocus
-              placeholder={formatPassValue(draft.nature, column, false)}
+              onDone={() => commitPassEdit(column.id)}
               accessibilityLabel={passRowLabel(draft.nature) ?? t.passAfter}
-              style={[styles.value, styles.valueEditable, styles.valueInput]}
+              // Unité d'une durée (jours ou semaines) : option de la barre du clavier, le clavier numérique n'ayant pas de lettres.
+              // [Suffixe tapé (« 10 j », « 2 sem. ») au clavier `numbers-and-punctuation` — remplacé le 16/12/2026.]
+              option={
+                passEdit.unit === "SESSION"
+                  ? null
+                  : {
+                      label: t.passInDays,
+                      selected: passEdit.unit === "DAY",
+                      onPress: () => setPassEdit((current) => (current?.levelId === column.id && current.unit !== "SESSION" ? { ...current, unit: current.unit === "DAY" ? "WEEK" : "DAY" } : current)),
+                      testID: "levels-pass-unit-days",
+                    }
+              }
+              style={styles.valueInput}
+              valueStyle={[styles.value, styles.valueEditable]}
               testID={`levels-pass-input-${column.position}`}
             />
           </View>
@@ -803,7 +884,7 @@ const styles = StyleSheet.create({
   valuePast: { fontWeight: "600", color: MUTED },
   valueEditable: { fontWeight: "700", color: colors.primary },
   valueEditing: { backgroundColor: "white", borderWidth: 1.5, borderColor: colors.primary, borderRadius: 6 },
-  valueInput: { alignSelf: "stretch", paddingVertical: 0, paddingHorizontal: 2 },
+  valueInput: { alignSelf: "stretch", flex: 1, alignItems: "center", justifyContent: "center", paddingHorizontal: 2 },
   trend: { fontWeight: "400", fontSize: 9, color: SECONDARY },
   modified: { fontFamily: "Inter", fontSize: 8, color: SECONDARY },
   legend: { fontFamily: "Inter", fontSize: 11, color: SECONDARY },

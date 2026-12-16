@@ -13,7 +13,7 @@ import {
   parameterWheel,
   parseEditText,
   storedValue,
-  valueKeyboard, levelPhaseIndexOf, parsePassText, passRowLabel } from "../levelMatrixPresentation";
+  valueEntryMode, levelPhaseIndexOf, parsePassText, passRowLabel } from "../levelMatrixPresentation";
 
 /** Lot 5, étape 5C — matrice des paliers (Figma PROG 14) : libellés, valeurs, ▲ ▼ « modifié », passage, roues. */
 describe("présentation de la matrice des paliers", () => {
@@ -88,11 +88,12 @@ describe("saisie au clavier des valeurs (Hermann, 14/12/2026)", () => {
   const load = { parameterKey: "LOAD" as const };
   const km = { parameterKey: "TARGET" as const, mode: "DISTANCE" as const, distanceUnit: "km" };
 
-  it("clavier : entier, décimal (charge, km), durée avec deux-points", () => {
-    expect(valueKeyboard(reps)).toBe("number-pad");
-    expect(valueKeyboard(load)).toBe("decimal-pad");
-    expect(valueKeyboard(km)).toBe("decimal-pad");
-    expect(valueKeyboard(pause)).toBe("numbers-and-punctuation");
+  it("16/12/2026 : champ clavier de KODJO (D-434) — durée « MM:SS », décimal (charge, distance), sinon entier", () => {
+    expect(valueEntryMode(reps)).toBe("cellInteger");
+    expect(valueEntryMode(load)).toBe("cellDecimal");
+    expect(valueEntryMode(km)).toBe("cellDecimal");
+    expect(valueEntryMode({ parameterKey: "TARGET" as const, mode: "DISTANCE" as const, distanceUnit: "m" })).toBe("cellDecimal");
+    expect(valueEntryMode(pause)).toBe("cellDuration");
   });
 
   it("texte proposé puis relu : répétitions, pause m:ss ou secondes, charge et distance décimales", () => {
@@ -101,7 +102,7 @@ describe("saisie au clavier des valeurs (Hermann, 14/12/2026)", () => {
     expect(parseEditText(reps, "0")).toBeNull();
     expect(parseEditText(reps, "")).toBeNull();
     expect(parseEditText(reps, "abc")).toBeNull();
-    expect(editText(pause, 90)).toBe("01:30");
+    expect(editText(pause, 90)).toBe("0130");
     expect(parseEditText(pause, "1:30")).toBe(90);
     expect(parseEditText(pause, "45")).toBe(45);
     // Constat j : chiffres seuls en minutes et secondes (130 → 1:30) ; secondes de 60 ou plus refusées.

@@ -138,3 +138,16 @@ Voir le message final.
   - `jest src/features/programs src/features/planning src/domain/programs` : 723 réussis, 1 ignoré ;
   - `tsc` et `eslint` propres.
 - **À vérifier sur iPhone** : point 112 du cahier.
+
+## Complément — 16/12/2026 : écran Paliers, champ clavier de KODJO
+
+- **Constat** de Hermann : les poignées de sélection verticales réapparaissent au focus.
+- **Historique** :
+  - régression introduite par le constat j (`b2d60b577`, sélection posée au focus d'un `TextInput` visible) ;
+  - le mécanisme de référence est D-434 (`KeyboardField`) ;
+  - attribution démontrée par la lecture du diff.
+- **Correction** : `RoutineLevelsSheet.tsx` (`LevelEntryCell` : `KeyboardField` en mode cellule, barre `KeyboardAccessoryBar` rattachée), `levelMatrixPresentation.ts` (`valueEntryMode`, durée en chiffres « MMSS ») et i18n (`passInDays`).
+- **Tests** :
+  - `jest src/features/programs src/features/planning src/domain/programs src/shared/i18n` : 803 réussis, 1 ignoré ;
+  - `tsc` et `eslint` propres.
+- **À vérifier sur iPhone** : point 113 du cahier.

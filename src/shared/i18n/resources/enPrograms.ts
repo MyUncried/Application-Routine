@@ -478,6 +478,7 @@ export const programs: Widen<typeof frPrograms> = {
     levelColumn: "L{rank}",
     active: "active",
     passAfter: "Move after",
+    passInDays: "In days",
     passRow: { DURATION: "Duration", SESSIONS: "No. of sessions", PHASE_TRANSITION: "Phase" },
     passPhase: "At the start of {name}",
     legend: "* Active level     ▲ harder     ▼ easier     Greyed level: passed",

@@ -153,23 +153,27 @@ export function parameterWheel(parameter: Parameter): MatrixWheel {
 
 // ——— Saisie au clavier (Hermann, 14/12/2026 : « Utiliser le clavier plutôt que les modales pour la modification des valeurs de palier ») ———
 
-export type ValueKeyboard = "number-pad" | "decimal-pad" | "numbers-and-punctuation";
+/**
+ * Recette du 16/12/2026 (Hermann : « Écran Paliers, clavier : pourquoi cette régression avec un focus qui montre les barres de sélection
+ * verticales alors que cela a été abandonné pour Kodjo ? Ne peux-tu pas réutiliser le complètement du clavier déjà utilisé dans la
+ * solution ? ») : saisie des cellules de KODJO (`KeyboardField`, D-434) — durée « MM:SS » remplie par la droite, charge et distance au
+ * clavier décimal (comme la Distance de la modale « Paramètres d'exécution »), sinon entier ; la première frappe remplace la valeur,
+ * aucune sélection native. [Claviers `numbers-and-punctuation`, `decimal-pad`, `number-pad` d'un `TextInput` visible, texte
+ * sélectionné au focus (constat j du 15/12/2026) — remplacés.]
+ */
+export type ValueEntryMode = "cellDuration" | "cellDecimal" | "cellInteger";
 
-const isDecimalDistance = (parameter: Parameter) =>
-  parameter.parameterKey === "TARGET" && parameter.mode === "DISTANCE" && (parameter.distanceUnit === "km" || parameter.distanceUnit === "mi");
-
-/** Clavier de la cellule : durée « m:ss » (deux-points), charge et distance en km ou mi décimales, sinon entier. */
-export function valueKeyboard(parameter: Parameter): ValueKeyboard {
-  if (parameterWheel(parameter).kind === "DURATION") return "numbers-and-punctuation";
-  if (parameter.parameterKey === "LOAD" || isDecimalDistance(parameter)) return "decimal-pad";
-  return "number-pad";
+export function valueEntryMode(parameter: Parameter): ValueEntryMode {
+  if (parameterWheel(parameter).kind === "DURATION") return "cellDuration";
+  if (parameter.parameterKey === "LOAD" || (parameter.parameterKey === "TARGET" && parameter.mode === "DISTANCE")) return "cellDecimal";
+  return "cellInteger";
 }
 
-/** Texte proposé à l'ouverture du clavier (sélectionné : la frappe le remplace). */
+/** Texte de saisie à l'ouverture du clavier (remplacé par la première frappe) ; durée : chiffres « MMSS » (90 s → « 0130 »). */
 export function editText(parameter: Parameter, value: unknown): string {
   const number = numericValue(parameter, value);
   if (number === null) return "";
-  if (parameterWheel(parameter).kind === "DURATION") return formatClock(number);
+  if (parameterWheel(parameter).kind === "DURATION") return formatClock(number).replace(":", "");
   if (parameter.parameterKey === "TARGET" && parameter.mode === "DISTANCE" && isDistanceUnit(parameter.distanceUnit)) {
     return formatDecimal(Math.round((number / MICROMETRES_PER_UNIT[parameter.distanceUnit]) * 1000) / 1000);
   }

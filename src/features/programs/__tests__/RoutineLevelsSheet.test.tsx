@@ -103,6 +103,20 @@ afterEach(() => {
   jest.restoreAllMocks();
 });
 
+/** Frappes au clavier dans le champ clavier de KODJO (entrée native `<testID>-input`), une touche à la fois. */
+const typeKeys = (testID: string, keys: string) => {
+  for (const key of keys) {
+    const input = screen.getByTestId(`${testID}-input`);
+    fireEvent.changeText(input, `${String(input.props.value ?? "")}${key}`);
+  }
+};
+/** Ouverture : la cellule touchée devient le champ, focalisé (Jest n'émet pas l'événement de `focus()` : il est envoyé ici). */
+const open = (cellTestID: string, fieldTestID: string) => {
+  fireEvent.press(screen.getByTestId(cellTestID));
+  fireEvent(screen.getByTestId(`${fieldTestID}-input`), "focus");
+};
+const leave = (testID: string) => fireEvent(screen.getByTestId(`${testID}-input`), "blur");
+
 describe("brouillon de la matrice", () => {
   const draft = (): LevelMatrixDraft => draftOf(editor(), "2030-10-10");
   const reference = new Map<string, unknown>([["p1", target(10)]]);
@@ -241,9 +255,9 @@ describe("feuille des paliers — passage synchronisé avec les colonnes (recett
     // Nouveau rendu (palier ajouté, passage saisi) : la bande reste alignée sur le tableau.
     fireEvent.press(screen.getByTestId("routine-levels-add-level"));
     expect(followX()).toBe(-120);
-    fireEvent.press(screen.getByTestId("levels-pass-4"));
-    fireEvent.changeText(screen.getByTestId("levels-pass-input-4"), "5");
-    fireEvent(screen.getByTestId("levels-pass-input-4"), "submitEditing");
+    open("levels-pass-4", "levels-pass-input-4");
+    typeKeys("levels-pass-input-4", "5");
+    leave("levels-pass-input-4");
     expect(followX()).toBe(-120);
     // Paliers retirés : il n'en reste que 4 (une colonne de 60 au-delà des 3 visibles) — décalage ramené à 60, tableau compris.
     answerActions("Supprimer le palier");
@@ -292,26 +306,26 @@ describe("feuille des paliers — recette du 14/12", () => {
 describe("feuille des paliers — saisie au clavier (Hermann, 14/12/2026)", () => {
   it("toucher une valeur ouvre le clavier dans la cellule ; la valeur saisie s'applique en quittant, reportée à droite ; une saisie invalide ne change rien", async () => {
     await renderSheet();
-    fireEvent.press(screen.getByTestId("levels-cell-p1-2"));
-    const input = screen.getByTestId("levels-input-p1-2");
+    open("levels-cell-p1-2", "levels-input-p1-2");
+    const input = screen.getByTestId("levels-input-p1-2-input");
     expect(input.props.keyboardType).toBe("number-pad");
     expect(input.props.value).toBe("12");
     expect(screen.queryByTestId("routine-levels-wheel-popover")).toBeNull();
-    fireEvent.changeText(input, "16");
-    fireEvent(input, "blur");
+    typeKeys("levels-input-p1-2", "16");
+    leave("levels-input-p1-2");
     expect(screen.queryByTestId("levels-input-p1-2")).toBeNull();
     expect(text("levels-cell-p1-2")).toBe("16 ▲");
     expect(text("levels-cell-p1-3")).toBe("16");
-    fireEvent.press(screen.getByTestId("levels-cell-p1-3"));
-    fireEvent.changeText(screen.getByTestId("levels-input-p1-3"), "x");
-    fireEvent(screen.getByTestId("levels-input-p1-3"), "submitEditing");
+    open("levels-cell-p1-3", "levels-input-p1-3");
+    typeKeys("levels-input-p1-3", "x");
+    leave("levels-input-p1-3");
     expect(text("levels-cell-p1-3")).toBe("16");
   });
 
   it("la coche, clavier ouvert, enregistre la valeur en cours de saisie", async () => {
     const { saveMatrix } = await renderSheet();
-    fireEvent.press(screen.getByTestId("levels-cell-p1-3"));
-    fireEvent.changeText(screen.getByTestId("levels-input-p1-3"), "20");
+    open("levels-cell-p1-3", "levels-input-p1-3");
+    typeKeys("levels-input-p1-3", "20");
     await act(async () => {
       fireEvent.press(screen.getByTestId("screen-header-validate"));
       await Promise.resolve();
@@ -394,22 +408,55 @@ describe("feuille des paliers — ligne du passage (Hermann, 14/12/2026)", () =>
 
   it("valeur de passage au clavier, sans roue ; enregistrée par la coche", async () => {
     const { saveMatrix } = await renderSheet();
-    fireEvent.press(screen.getByTestId("levels-pass-2"));
+    open("levels-pass-2", "levels-pass-input-2");
     expect(screen.queryByTestId("routine-levels-wheel-popover")).toBeNull();
-    const input = screen.getByTestId("levels-pass-input-2");
+    const input = screen.getByTestId("levels-pass-input-2-input");
     expect(input.props.keyboardType).toBe("number-pad");
     expect(input.props.value).toBe("8");
-    fireEvent.changeText(input, "12");
-    fireEvent(input, "submitEditing");
+    typeKeys("levels-pass-input-2", "12");
+    leave("levels-pass-input-2");
     expect(text("levels-pass-2")).toBe("12");
-    fireEvent.press(screen.getByTestId("levels-pass-2"));
-    fireEvent.changeText(screen.getByTestId("levels-pass-input-2"), "0");
+    open("levels-pass-2", "levels-pass-input-2");
+    typeKeys("levels-pass-input-2", "0");
     await act(async () => {
       fireEvent.press(screen.getByTestId("screen-header-validate"));
       await Promise.resolve();
     });
     // Saisie invalide : valeur inchangée.
     expect(saveMatrix.mock.calls.at(-1)?.[1].levels.find((item) => item.id === "L2")?.passValue).toBe(12);
+  });
+
+  it("16/12/2026 : champ clavier de KODJO — aucune sélection native (curseur masqué, sans menu), la première frappe remplace ; barre du clavier « Fermer »", async () => {
+    await renderSheet();
+    fireEvent.press(screen.getByTestId("levels-cell-p1-2"));
+    const input = screen.getByTestId("levels-input-p1-2-input");
+    expect(input.props.caretHidden).toBe(true);
+    expect(input.props.contextMenuHidden).toBe(true);
+    expect(input.props.selectTextOnFocus).toBe(false);
+    expect(input.props.selection).toBeUndefined();
+    fireEvent(input, "focus");
+    expect(screen.getByTestId("levels-input-p1-2-value")).toHaveTextContent("12");
+    typeKeys("levels-input-p1-2", "9");
+    expect(screen.getByTestId("levels-input-p1-2-value")).toHaveTextContent("9");
+    // « Fermer » quitte le champ (`blur`) ; Jest n'en émet pas l'événement : envoyé ici.
+    fireEvent.press(screen.getByTestId("execution-sheet-keyboard-close"));
+    leave("levels-input-p1-2");
+    expect(screen.queryByTestId("levels-input-p1-2")).toBeNull();
+    expect(text("levels-cell-p1-2")).toBe("9 ▼");
+  });
+
+  it("16/12/2026 : passage en durée — l'unité se choisit par l'option « En jours » de la barre du clavier", async () => {
+    const { saveMatrix } = await renderSheet(withNature("DURATION"));
+    open("levels-pass-2", "levels-pass-input-2");
+    expect(screen.getByTestId("levels-pass-unit-days")).toBeTruthy();
+    fireEvent.press(screen.getByTestId("levels-pass-unit-days"));
+    typeKeys("levels-pass-input-2", "3");
+    leave("levels-pass-input-2");
+    await act(async () => {
+      fireEvent.press(screen.getByTestId("screen-header-validate"));
+      await Promise.resolve();
+    });
+    expect(saveMatrix.mock.calls.at(-1)?.[1].levels.find((item) => item.id === "L2")).toMatchObject({ passValue: 3, passUnit: "WEEK" });
   });
 
   it("à la transition de phase : nom de la phase en petit, non modifiable ; « — » au-delà de la dernière phase", async () => {
