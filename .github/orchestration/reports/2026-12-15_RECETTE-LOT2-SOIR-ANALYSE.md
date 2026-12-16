@@ -125,3 +125,16 @@ Voir le message final.
   - test gardé ;
   - capture ou vidéo légère demandée.
 - **Tests** : `ProgramScreens.test.tsx` complet, 67 réussis ; `tsc` et `eslint` propres.
+
+## Complément — 16/12/2026 : points 101 et 104, cause trouvée et corrigée
+
+- **Preuve** : 8 vidéos de Hermann (01:28 à 01:34), lues en planches d'images.
+- **Historique** :
+  - l'extension de la barre aux séances vient du lot 4 (D-672, « une séance exécutée apparaît à sa date réelle ») ;
+  - le défaut apparaît avec le recalcul des échéances dans le brouillon (D-698, D-703), qui change les dates affichées sans changer les séances enregistrées.
+  - Attribution : démontrée par le test du modèle, qui échoue sans le correctif.
+- **Correction** : `programPlanModel.ts` (`previewedRoutineIds`) et `ProgramSheetScreen.tsx`.
+- **Tests** :
+  - `jest src/features/programs src/features/planning src/domain/programs` : 723 réussis, 1 ignoré ;
+  - `tsc` et `eslint` propres.
+- **À vérifier sur iPhone** : point 112 du cahier.

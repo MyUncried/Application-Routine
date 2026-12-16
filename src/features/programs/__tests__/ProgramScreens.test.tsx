@@ -1629,6 +1629,69 @@ describe("Lot 3 — phases (D-633, D-670, A07)", () => {
     expect(Math.round(bar().width / day)).toBe(21);
   });
 
+  it.each([
+    ["Hebdomadaire", true, null],
+    ["7 jours glissants", false, null],
+    ["Hebdomadaire, 2 repos intégrés", true, "INTEGRATED"],
+  ] as [string, boolean, string | null][])("points 101 et 104 (vidéos de Hermann du 16/12/2026, %s) : programme commencé, fin fixe ; routine liée au début et à la fin de B ; allonger A puis raccourcir B la déplace avant enregistrement", async (_label, weekly, restMode) => {
+    // Comme sur les vidéos : programme commencé (aujourd'hui samedi 10 août, dans A), fin fixe, phases A 3, B 3, C 2 semaines.
+    const program = await programWithPhases({ startDate: "2030-08-05", endDate: "2030-09-29", endFixed: true }, [
+      { id: "ph-a", periods: 3, name: "A" },
+      { id: "ph-b", periods: 3, name: "B" },
+      { id: "ph-c", periods: 2, name: "C" },
+    ]);
+    {
+      // Programme déjà modifié depuis son début (comme sur les vidéos) : une seconde version, en vigueur depuis aujourd'hui.
+      const versions = await programs.calendarVersions(program.id);
+      const rests =
+        restMode === null
+          ? versions[0]!.setting.rests
+          : [
+              { id: "rest-1", mode: restMode as "INSERTED" | "INTEGRATED", durationDays: 1, cadenceDays: 21, rhythm: "PERIOD_END" as const, everyPeriods: 3 },
+              { id: "rest-2", mode: restMode as "INSERTED" | "INTEGRATED", durationDays: 1, cadenceDays: 28, rhythm: "PERIOD_START" as const, everyPeriods: 4 },
+            ];
+      const setting = weekly ? { ...versions[0]!.setting, periodMode: "CALENDAR" as const, periodDays: 7, rests } : versions[0]!.setting;
+      await new SqliteProgramRepository(database).saveWithCalendar(program, [
+        { ...versions[0]!, setting },
+        { effectiveFrom: "2030-08-10", anchorDate: program.startDate, setting },
+      ]);
+    }
+    const bands = computeProgramCalendar(await programs.calendarVersions(program.id)).phases;
+    expect(bands.map((band) => band.bandStart)).toEqual(["2030-08-05", "2030-08-26", "2030-09-16"]);
+    const linked = await planning.createRoutine({
+      ...routineDraft({ name: "Test", startDate: bands[1]!.bandStart!, repetition: { unit: "DAY", every: 1, weekdays: [], end: { kind: "UNTIL", date: bands[1]!.bandEnd! } } }),
+      programId: program.id,
+      startMilestone: { kind: "PHASE_START", phaseId: "ph-b" },
+      endMilestone: { kind: "PHASE_END", phaseId: "ph-b" },
+    });
+    if (linked.status !== "SAVED") throw new Error("routine");
+    render(withService(<ProgramSheetScreen params={{ programId: program.id }} />));
+    await flush();
+    await runFocus();
+    showDayStrip();
+    jest.spyOn(View.prototype as unknown as { measureInWindow: () => void }, "measureInWindow").mockImplementation((...args: unknown[]) => {
+      (args[0] as (x: number, y: number, width: number, height: number) => void)(0, 400, 300, 44);
+    });
+    const wheel = () => screen.UNSAFE_root.findAll((node) => node.props.testID === "program-phase-duration-popover" && Array.isArray(node.props.columns))[0]!;
+    const span = () => {
+      showDayStrip();
+      const style = StyleSheet.flatten(screen.getByTestId(`program-plan-bar-${linked.routine.id}`).props.style) as { left: number; width: number };
+      return style;
+    };
+    const day = span().width / 21;
+    const startDay = Math.round(span().left / day);
+    const resize = (id: string, periods: number) => {
+      fireEvent.press(screen.getAllByTestId(`program-phase-${id}`)[0]!);
+      fireEvent.press(screen.getByTestId("program-phase-duration"));
+      act(() => wheel().props.columns[0].onChange(periods));
+      act(() => wheel().props.onDismiss());
+    };
+    resize("ph-a", 4);
+    expect([Math.round(span().left / day), Math.round(span().width / day)]).toEqual([startDay + 7, 14]);
+    resize("ph-b", 1);
+    expect([Math.round(span().left / day), Math.round(span().width / day)]).toEqual([startDay + 7, 7]);
+  });
+
   it("D-703, fin fixe : ajout confirmé ou annulé ; allonger prend sur la suivante ; raccourcir la dernière demande d'avancer la fin [question D-670 — remplacée]", async () => {
     const program = await createProgram({ startDate: "2030-09-15", endDate: "2030-12-14" });
     render(withService(<ProgramSheetScreen params={{ programId: program.id }} />));

@@ -699,8 +699,16 @@ export function ProgramSheetScreen({ params }: { readonly params: Params }) {
       : { programId: storedId, period: { start: draft.startDate, end: draftCalendar.end }, calendar: draftCalendar, phases: draftSetting.phases };
   // Dépôt pendant le rendu : simple affectation, sans effet sur l'affichage (lue seulement par la planification ouverte ensuite).
   if (sharedStructure !== null) shareProgramDraftStructure(sharedStructure);
+  // Points 101 et 104 (16/12/2026) : routines dont les dates affichées diffèrent de celles enregistrées (plan du programme).
+  const previewedIds = new Set<string>();
   const listed = [
-    ...routines.filter((routine) => !detaching.has(routine.id)).map((routine) => withMilestones(preview?.get(routine.id) ?? routine)),
+    ...routines
+      .filter((routine) => !detaching.has(routine.id))
+      .map((routine) => {
+        const shown = withMilestones(preview?.get(routine.id) ?? routine);
+        if (shown.startDate !== routine.startDate || JSON.stringify(shown.repetition) !== JSON.stringify(routine.repetition)) previewedIds.add(routine.id);
+        return shown;
+      }),
     ...attaching.map((item) => item.routine),
   ];
 
@@ -1120,6 +1128,7 @@ export function ProgramSheetScreen({ params }: { readonly params: Params }) {
           versions: structureVersions(previewVersions(draft.startDate, current)),
           today,
           routines: listed,
+          previewedRoutineIds: previewedIds,
           occurrences: planData?.occurrences ?? [],
           deletedOccurrences: planData?.deletedOccurrences ?? [],
           executions: planData?.executions ?? [],

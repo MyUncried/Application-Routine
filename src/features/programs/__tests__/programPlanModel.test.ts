@@ -81,9 +81,11 @@ function plan({
   executions = [] as readonly AgendaExecution[],
   versions = [{ effectiveFrom: START, anchorDate: START, setting: setting() }] as readonly CalendarVersion[],
   deleted = [] as readonly string[],
+  stored = undefined as readonly Routine[] | undefined,
+  previewed = undefined as ReadonlySet<string> | undefined,
 } = {}) {
   const started = new Set(executions.flatMap((item) => (item.link === null ? [] : [`${item.link.routineId}|${item.link.occurrenceKey}`])));
-  const all = routines.flatMap((item) => withExpiry(routineOccurrences(item, (id, key) => started.has(`${id}|${key}`)), new Date(NOW)));
+  const all = (stored ?? routines).flatMap((item) => withExpiry(routineOccurrences(item, (id, key) => started.has(`${id}|${key}`)), new Date(NOW)));
   // Occurrence supprimée avec trace (D-568) : toutes ses séances marquées supprimées.
   const deletedOccurrences: Occurrence[] = all
     .filter((occurrence) => deleted.includes(occurrence.key))
@@ -100,8 +102,32 @@ function plan({
     isPlannable: () => true,
     now: NOW,
     displayName: (item) => item.name,
+    ...(previewed !== undefined ? { previewedRoutineIds: previewed } : {}),
   });
 }
+
+describe("points 101 et 104 (16/12/2026) : routine recalculée, pas encore enregistrée", () => {
+  const shownRoutine = routine({ startDate: "2026-11-30", repetition: { unit: "WEEK", every: 1, weekdays: [1, 4], end: { kind: "UNTIL", date: "2026-12-06" } } });
+  const storedRoutine = routine({ startDate: "2026-11-23", repetition: { unit: "WEEK", every: 1, weekdays: [1, 4], end: { kind: "UNTIL", date: "2026-12-06" } } });
+
+  it("la barre suit les nouvelles dates ; les séances à venir de la routine enregistrée hors de ces dates ne sont ni marquées ni comptées", () => {
+    const model = plan({ routines: [shownRoutine], stored: [storedRoutine], previewed: new Set(["r1"]) });
+    expect(model.routines[0]).toMatchObject({ start: "2026-11-30", end: "2026-12-06" });
+    expect(model.routines[0]!.marks.map((mark) => mark.day)).toEqual(["2026-11-30", "2026-12-03"]);
+  });
+
+  it("sans recalcul (routine enregistrée) : la barre couvre toujours ses séances, même hors de ses dates (exécution à sa date réelle)", () => {
+    const model = plan({ routines: [shownRoutine], stored: [storedRoutine] });
+    expect(model.routines[0]).toMatchObject({ start: "2026-11-23" });
+  });
+
+  it("une séance réalisée hors des nouvelles dates garde sa place", () => {
+    const model = plan({ routines: [shownRoutine], stored: [routine({ startDate: "2026-11-16", repetition: { unit: "WEEK", every: 1, weekdays: [1, 4], end: { kind: "UNTIL", date: "2026-12-06" } } })], previewed: new Set(["r1"]), executions: [execution("2026-11-16T08:00", "COMPLETED")] });
+    expect(model.routines[0]!.start).toBe("2026-11-16");
+    expect(model.routines[0]!.marks.find((mark) => mark.day === "2026-11-16")?.state).toBe("COMPLETED");
+    expect(model.routines[0]!.marks.some((mark) => mark.day === "2026-11-23")).toBe(false);
+  });
+});
 
 describe("marques et comptage (D-672)", () => {
   it("une marque par séance aux états de l'Agenda ; « prévues », « réalisées », durées prévue et réalisée", () => {

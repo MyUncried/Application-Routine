@@ -97,6 +97,12 @@ export type ProgramPlanInput = {
   readonly isPlannable: (sessionId: string) => boolean;
   readonly now: number;
   readonly displayName: (routine: Routine) => string;
+  /**
+   * Routines affichées avec des dates recalculées, pas encore enregistrées (échéances suivies dans le brouillon, D-698) : leurs séances
+   * à venir sont celles de la routine enregistrée ; hors des dates affichées, elles ne sont ni marquées ni comptées (points 101 et 104
+   * du 16/12/2026).
+   */
+  readonly previewedRoutineIds?: ReadonlySet<string>;
 };
 
 function markState(status: AgendaStatus): PlanMarkState {
@@ -247,8 +253,13 @@ export function buildProgramPlan(input: ProgramPlanInput): ProgramPlanModel {
   }
 
   const routines: PlanRoutine[] = input.routines.map((routine) => {
-    const marks = (marksOf.get(routine.id) ?? []).sort((a, b) => (a.day < b.day ? -1 : a.day > b.day ? 1 : 0));
     const own = routineEnd(routine);
+    // Recette du 16/12/2026, points 101 et 104 (vidéos de Hermann : routine liée au début et à la fin de B, A allongée en fin fixe — la
+    // barre ne bouge qu'après enregistrement) : la barre s'étendait aux séances à venir de la routine enregistrée. Routine recalculée :
+    // ses séances à venir hors de ses nouvelles dates sont ignorées ; les séances passées ou réalisées gardent leur place.
+    const previewed = input.previewedRoutineIds?.has(routine.id) === true;
+    const outside = (mark: PlanMark) => mark.state === "UPCOMING" && (mark.day < routine.startDate || (own !== null && mark.day > own));
+    const marks = (marksOf.get(routine.id) ?? []).filter((mark) => !previewed || !outside(mark)).sort((a, b) => (a.day < b.day ? -1 : a.day > b.day ? 1 : 0));
     let barStart = routine.startDate < start ? start : routine.startDate;
     let barEnd = own === null || own > end ? end : own;
     if (barStart > end) barStart = end;

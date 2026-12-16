@@ -264,3 +264,24 @@ Toutes les corrections sont de classe B : chaque constat est une demande explici
   - **Étapes** : routine créée depuis la modale ouverte (ou routine existante rattachée), début et fin à une même échéance (phase B). Allonger B : la fin de la routine ne change pas. Allonger la phase précédente : le début ne change pas. Après enregistrement et réouverture, tout suit.
   - **Reproduction** : non reproduit en test d'écran, en 7 jours glissants comme en hebdomadaire avec début un mardi. Routine créée après l'ouverture de la modale, focus rendu ; B allongée, puis A : la barre suit.
   - **Suite** : le test est gardé. Une capture ou une vidéo légère est demandée à Hermann, ainsi que la façon dont la routine a été liée (« + Planifier une séance » ou « Rattacher »).
+
+## Complément du 16/12/2026 — points 101 et 104 : cause trouvée sur les vidéos de Hermann
+
+- **Parcours** (8 vidéos, 01:28 à 01:34), programme « Judo Markus » commencé le 14/12, hebdomadaire, fin fixe, 2 repos :
+  - la routine « Test » est rattachée au programme ;
+  - en planification, elle est réglée « Début de B » et « Fin de B » ;
+  - la phase A est allongée de 3 à 4 semaines (B rétrécit), puis B est raccourcie à 1 semaine ;
+  - la barre de la routine reste du 4 au 24 janvier jusqu'à l'enregistrement et la réouverture.
+- **Cause** (classe A, anomalie ; D-698, les dates suivent les échéances) :
+  - les dates de la routine étaient bien recalculées ;
+  - mais la barre du plan s'étend pour couvrir les séances de la routine (`buildProgramPlan` : une séance exécutée apparaît à sa date réelle) ;
+  - ces séances sont celles de la routine enregistrée (4 au 24 janvier), et la barre recalculée y était ramenée ;
+  - les tests d'écran ne le voyaient pas : leur programme ne produisait pas de séances à venir dans la fenêtre.
+- **Correction** :
+  - nouvelle entrée `previewedRoutineIds` du modèle du plan : les routines dont les dates affichées diffèrent de celles enregistrées ;
+  - pour celles-ci, les séances à venir hors des nouvelles dates ne sont ni marquées ni comptées et n'étendent plus la barre ;
+  - les séances passées ou réalisées gardent leur place.
+- **Hors correction** : une routine rattachée dans la modale, programme pas encore enregistré, ne garde pas d'échéances (la planification ne les écrit que pour une routine rattachée). Ce n'est pas le parcours des vidéos ; non traité.
+- **Tests** :
+  - `programPlanModel.test.ts` : 3 cas, dont 2 qui échouent sans le correctif ;
+  - `ProgramScreens.test.tsx` : parcours des vidéos en non-régression (programme commencé, fin fixe ; hebdomadaire, glissant, 2 repos).
