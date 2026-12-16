@@ -241,3 +241,13 @@ Voir le message final.
   - Hermann : « fait commencer chaque numéro à un début de ligne » ;
   - l'affichage du cahier passe à la ligne avant chaque étape « 1) », « 2) »…, et « A) », « B) »…, pour tous les points, présents et futurs ;
   - aucun texte de point modifié. Aucun test applicable.
+- **Cahier de recette, règles de gestion seulement** (accord de Hermann : « Oui d'accord ») :
+  - le cahier ne garde que les règles de gestion difficiles à observer sur le moment ;
+  - points visuels ou d'interaction non testés ou KO retirés de l'affichage (données et verdicts conservés) : 106, 108, 110, 113, 115, 127, 63 ;
+  - points déjà jugés conservés.
+  - KO restants signalés à Hermann, pour décision :
+    - 115 : Suivant et Précédent ferment le clavier ;
+    - 113 : Suivant et Précédent doivent passer à la ligne puis à la colonne ;
+    - 110 : ordre des lignes du repos, déjà repris par le point 116 (OK) ;
+    - 63 : carte de routine, couvert par le constat i.
+  - Aucun test applicable.
