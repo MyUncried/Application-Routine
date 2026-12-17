@@ -40,6 +40,7 @@ function editor(): RoutineLevelEditor {
     phaseNames: [],
     levelPhaseIndex: new Map(),
     todayPhaseIndex: null,
+    routinePhases: [],
     activeSince: "2030-10-06",
     sessions: [{ sessionId: "s-1", name: "Renforcement du genou", parameters: [eligible("SERIES_COUNT", 3), eligible("TARGET", target(10)), eligible("LOAD", 0), eligible("PAUSE", 60)] }],
     view: {
@@ -509,15 +510,36 @@ describe("feuille des paliers — ligne du passage (Hermann, 14/12/2026)", () =>
     expect(saveMatrix.mock.calls.at(-1)?.[1].levels.find((item) => item.id === "L2")).toMatchObject({ passValue: 3, passUnit: "WEEK" });
   });
 
-  it("au début de chaque phase : nom de la phase en petit, non modifiable ; dernier palier « Jusqu’à la fin » (D-705)", async () => {
-    await renderSheet(withNature("PHASE_TRANSITION", { hasPhases: true, phaseNames: ["Reprise", "Renfort"], levelPhaseIndex: new Map([["L2", 0]]), todayPhaseIndex: 0 }));
+  it("D-705 Par phase : durée en phases à la roulette (« Marche → Course ») ; palier non atteint grisé et message sous la matrice", async () => {
+    jest.spyOn(View.prototype as unknown as { measureInWindow: () => void }, "measureInWindow").mockImplementation((...args: unknown[]) => {
+      (args[0] as (x: number, y: number, width: number, height: number) => void)(100, 300, 40, 32);
+    });
+    // P1 (passé) en Mobilité, P2 (actif) en Marche ; la routine traverse Mobilité, Marche, Course.
+    const { saveMatrix } = await renderSheet(withNature("PHASE_TRANSITION", { hasPhases: true, phaseNames: ["Mobilité", "Marche", "Course"], levelPhaseIndex: new Map([["L1", 0], ["L2", 1]]), todayPhaseIndex: 1, routinePhases: [0, 1, 2] }));
     expect(within(screen.getByTestId("routine-levels-pass-row")).getByText("Durée du palier")).toBeTruthy();
-    // D-705 : le palier dure la phase, nom seul. [D-699 « Au début de <phase> » — remplacé.]
-    expect(text("levels-pass-2")).toBe("Reprise");
-    expect(text("levels-pass-3")).toBe("Jusqu’à la fin");
-    expect(text("levels-pass-ref")).toBe("—");
-    expect(StyleSheet.flatten(screen.getByText("Reprise").props.style).fontSize).toBe(10);
+    expect(screen.getByTestId("routine-levels-nature")).toBeTruthy();
+    // Une phase par palier par défaut ; dernier palier « Jusqu’à la fin », sans roulette.
+    expect([text("levels-pass-1"), text("levels-pass-2"), text("levels-pass-3"), text("levels-pass-ref")]).toEqual(["Mobilité", "Marche", "Jusqu’à la fin", "—"]);
+    expect(StyleSheet.flatten(screen.getByText("Marche").props.style).fontSize).toBe(10);
+    expect(screen.queryByTestId("routine-levels-unreached")).toBeNull();
     fireEvent.press(screen.getByTestId("levels-pass-3"));
-    expect(screen.queryByTestId("levels-pass-input-3")).toBeNull();
+    expect(screen.UNSAFE_root.findAll((node) => Array.isArray(node.props.columns) && node.props.columns.length > 0)).toHaveLength(0);
+    // Roulette des phases qui restent depuis Marche : « Marche », « Marche → Course ».
+    fireEvent.press(screen.getByTestId("levels-pass-2"));
+    const wheel = () => screen.UNSAFE_root.findAll((node) => Array.isArray(node.props.columns) && node.props.columns.length > 0)[0]!.props;
+    const column = () => (wheel().columns as { testID: string; values: number[]; format: (value: number) => string; onChange: (value: number) => void }[])[0]!;
+    expect(column().testID).toBe("levels-phase-wheel");
+    expect(column().values.map((value) => column().format(value))).toEqual(["Marche", "Marche → Course"]);
+    act(() => column().onChange(2));
+    act(() => wheel().onDismiss());
+    expect(text("levels-pass-2")).toBe("Marche → Course");
+    // P3 ne peut plus être atteint : « Non atteint », colonne grisée, message sous la matrice.
+    expect(text("levels-pass-3")).toBe("Non atteint");
+    expect(text("routine-levels-unreached")).toBe("La routine se termine avant P3 : supprime un palier ou prolonge la routine.");
+    await act(async () => {
+      fireEvent.press(screen.getByTestId("screen-header-validate"));
+      await Promise.resolve();
+    });
+    expect(saveMatrix.mock.calls.at(-1)?.[1].levels.find((item) => item.id === "L2")).toMatchObject({ passValue: 2, passUnit: null });
   });
 });

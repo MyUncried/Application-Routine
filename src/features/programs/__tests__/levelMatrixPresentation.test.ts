@@ -13,7 +13,7 @@ import {
   parameterWheel,
   parseEditText,
   storedValue,
-  valueEntryMode, levelPhaseIndexOf, parsePassText, passRowLabel } from "../levelMatrixPresentation";
+  valueEntryMode, levelPhaseSpans, parsePassText, passRowLabel, phaseSpanLabel, unreachedMessage } from "../levelMatrixPresentation";
 
 /** Lot 5, étape 5C — matrice des paliers (Figma PROG 14) : libellés, valeurs, ▲ ▼ « modifié », passage, roues. */
 describe("présentation de la matrice des paliers", () => {
@@ -84,7 +84,7 @@ describe("présentation de la matrice des paliers", () => {
     expect(levelsSummaryText({ count: 1, activeRank: null })).toBe("1 palier");
     // Hermann, 17/12/2026 : critère de déclenchement en toutes lettres.
     expect(levelsSummaryText({ count: 3, activeRank: null, nature: "DURATION" })).toBe("3 paliers · Après une durée définie");
-    expect(levelsSummaryText({ count: 4, activeRank: 2, nature: "PHASE_TRANSITION" })).toBe("4 paliers définis · P2 actif · Au début de chaque phase");
+    expect(levelsSummaryText({ count: 4, activeRank: 2, nature: "PHASE_TRANSITION" })).toBe("4 paliers définis · P2 actif · Par phase");
     expect(levelsSummaryText({ count: 0, activeRank: null, nature: "MANUAL" })).toBe("Aucun");
   });
 });
@@ -136,16 +136,19 @@ describe("ligne du passage (Hermann, 14/12/2026)", () => {
     expect(parsePassText("4", "SESSION")).toEqual({ value: 4, unit: "SESSION" });
     expect([parsePassText("0", "DAY"), parsePassText("", "DAY"), parsePassText("2,5", "DAY"), parsePassText("3 j", "SESSION")]).toEqual([null, null, null, null]);
   });
-  it("phase d'un palier : connue, sinon suivante depuis le palier actif, null au-delà", () => {
-    const levels = [{ id: "a", position: 1 }, { id: "b", position: 2 }, { id: "c", position: 3 }, { id: "d", position: 4 }];
-    const input = { levelPhaseIndex: new Map([["a", 0], ["b", 1]]), todayPhaseIndex: 1, phaseCount: 3 };
-    expect(levels.map((level) => levelPhaseIndexOf(input, levels, "b", level))).toEqual([0, 1, 2, null]);
-    expect(levelPhaseIndexOf({ levelPhaseIndex: new Map(), todayPhaseIndex: 0, phaseCount: 3 }, levels, null, levels[1]!)).toBe(1);
-  });
-  it("17/12/2026 : sans palier actif (routine pas commencée), les paliers suivants partent de la phase de P1, pas d'aujourd'hui", () => {
-    const levels = [{ id: "a", position: 1 }, { id: "b", position: 2 }, { id: "c", position: 3 }];
-    // Aujourd'hui en Mobilité (0) ; P1 commence en Marche (2) ; phases : Mobilité, Renforcement, Marche, Course, Phase 5.
-    const input = { levelPhaseIndex: new Map([["a", 2]]), todayPhaseIndex: 0, phaseCount: 5 };
-    expect(levels.map((level) => levelPhaseIndexOf(input, levels, null, level))).toEqual([2, 3, 4]);
+  it("D-705 Par phase : départ à la phase du passage, sinon après les phases du précédent ; une par défaut ; au-delà : non atteint", () => {
+    const level = (id: string, position: number, passValue: number | null = null, passUnit: "SESSION" | null = null) => ({ id, position, passValue, passUnit });
+    const routinePhases = [2, 3, 4];
+    // P1 commence en Marche (2) ; P2 dure deux phases (Course et Phase 5) ; P3 n'est pas atteint.
+    const levels = [level("a", 1), level("b", 2, 2), level("c", 3)];
+    const spans = levelPhaseSpans({ levelPhaseIndex: new Map([["a", 2]]), routinePhases }, levels);
+    expect([...spans.values()]).toEqual([{ start: 0, count: 1 }, { start: 1, count: 2 }, null]);
+    expect(unreachedMessage(spans, levels)).toBe("La routine se termine avant P3 : supprime un palier ou prolonge la routine.");
+    // Valeur saisie avec une unité (séances avant le changement de mode) : une phase.
+    const one = levelPhaseSpans({ levelPhaseIndex: new Map(), routinePhases }, [level("a", 1, 12, "SESSION"), level("b", 2)]);
+    expect([...one.values()]).toEqual([{ start: 0, count: 1 }, { start: 1, count: 1 }]);
+    expect(unreachedMessage(one, levels)).toBeNull();
+    const names = ["Mobilité", "Renforcement", "Marche", "Course", "Phase 5"];
+    expect([phaseSpanLabel(names, routinePhases, 0, 1), phaseSpanLabel(names, routinePhases, 1, 2)]).toEqual(["Marche", "Course → Phase 5"]);
   });
 });

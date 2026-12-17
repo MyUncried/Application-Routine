@@ -11,7 +11,7 @@ import {
 } from "@/domain/planning/levelApplication";
 import { occurrenceExecutionStatus, type OccurrenceExecution, type OccurrenceLink } from "@/domain/planning/occurrenceExecutions";
 import { occurrencesBetween } from "@/domain/planning/occurrences";
-import { routineDisplayName, type LocalDate, type Routine } from "@/domain/planning/Routine";
+import { endDateForCount, forEndUnit, routineDisplayName, type LocalDate, type Routine } from "@/domain/planning/Routine";
 import type { RoutineLevelRepository, RoutineLevelState, StoredLevelPassage, TrackedParameter } from "@/domain/planning/RoutineLevelRepository";
 import {
   deriveLevelPassages,
@@ -73,12 +73,18 @@ export type RoutineLevelEditor = {
   readonly sessions: readonly { readonly sessionId: string; readonly name: string; readonly parameters: readonly EligibleParameter[] }[];
   /**
    * « À la transition de phase » (Hermann, 14/12/2026 : « la valeur du critère peut être calculée, on peut mettre le nom de la phase en
-   * petit ») : noms des phases dans l'ordre (nom vide : celui du programme), phase des paliers passés et actif (date de leur passage ;
-   * actif : aujourd'hui), phase d'aujourd'hui. Les paliers suivants prennent les phases suivantes, une par transition.
+   * petit ») : noms des phases dans l'ordre (nom vide : celui du programme), phase de départ des paliers passés et actif (celle du jour
+   * de leur passage, ou du premier jour qui en a une, repos intégré compris), phase d'aujourd'hui. [Actif : phase d'aujourd'hui —
+   * remplacé par D-705, la durée du palier se compte depuis sa phase de départ.]
    */
   readonly phaseNames: readonly string[];
   readonly levelPhaseIndex: ReadonlyMap<string, number>;
   readonly todayPhaseIndex: number | null;
+  /**
+   * Par phase (D-705) : phases que la routine traverse, dans l'ordre (index dans `phaseNames`), du départ du premier palier à la fin de
+   * la routine (ou du programme). La roulette de la durée liste celles qui restent ; un palier au-delà de la dernière est « Non atteint ».
+   */
+  readonly routinePhases: readonly number[];
 };
 
 export type RoutineLevelView = {
@@ -272,17 +278,29 @@ export class RoutineLevelService {
     const programName = routine.programId != null ? ((await this.dependencies.programName?.(routine.programId)) ?? null) : null;
     const settingPhases = versions[versions.length - 1]?.setting.phases ?? [];
     const phaseNames = settingPhases.map((phase) => (phase.name === undefined || phase.name.trim() === "" ? (programName ?? "") : phase.name));
-    // Phase d'une date : celle du premier jour actif à partir de cette date (un repos inséré n'appartient à aucune phase), sinon la dernière.
+    // Phase d'une date : celle du premier jour qui en a une à partir de cette date (un repos intégré appartient à sa phase, un repos
+    // inséré à aucune), sinon la dernière. [Premier jour actif — remplacé par D-705, comme la dérivation (`phaseFrom`).]
+    const phaseIndexOf = (phaseId: string | null): number => settingPhases.findIndex((phase) => phase.id === phaseId);
     const phaseIndexAt = (date: LocalDate): number | null => {
       if (calendar === null) return null;
-      const day = calendar.days.find((candidate) => candidate.date >= date && !candidate.rest && candidate.phaseId !== null) ?? [...calendar.days].reverse().find((candidate) => candidate.phaseId !== null);
-      const index = day === undefined ? -1 : settingPhases.findIndex((phase) => phase.id === day.phaseId);
+      const day = calendar.days.find((candidate) => candidate.date >= date && candidate.phaseId !== null) ?? [...calendar.days].reverse().find((candidate) => candidate.phaseId !== null);
+      const index = day === undefined ? -1 : phaseIndexOf(day.phaseId);
       return index < 0 ? null : index;
     };
     const levelPhaseIndex = new Map<string, number>();
     for (const passage of passages) {
-      const index = phaseIndexAt(passage.levelId === activeId ? today : passage.effectiveOn);
+      const index = phaseIndexAt(passage.effectiveOn);
       if (index !== null) levelPhaseIndex.set(passage.levelId, index);
+    }
+    const levelsStart = passages[0]?.effectiveOn ?? firstLevelActivation(routine.startDate, today);
+    // Dernière date de la routine (`routineLastDate` du Journal).
+    const repetition = routine.repetition;
+    const routineEnd = repetition === null ? routine.startDate : repetition.end.kind === "UNTIL" ? repetition.end.date : endDateForCount(forEndUnit(repetition), routine.startDate, repetition.end.count);
+    const routinePhases: number[] = [];
+    for (const day of calendar?.days ?? []) {
+      if (day.date < levelsStart || day.date > routineEnd || day.phaseId === null) continue;
+      const index = phaseIndexOf(day.phaseId);
+      if (index >= 0 && routinePhases[routinePhases.length - 1] !== index) routinePhases.push(index);
     }
     return {
       routineId,
@@ -291,6 +309,7 @@ export class RoutineLevelService {
       phaseNames,
       levelPhaseIndex,
       todayPhaseIndex: phaseIndexAt(today),
+      routinePhases,
       hasPhases: calendar !== null && calendar.phases.length > 0,
       view,
       activeSince: passages.find((passage) => passage.levelId === activeId)?.effectiveOn ?? null,

@@ -9,6 +9,7 @@ import {
   natureOn,
   pastLevelIds,
   projectLevelStarts,
+  phaseCountOf,
   projectSlotLevels,
   protectedLevelIds,
   removeLevel,
@@ -188,7 +189,7 @@ describe("routineLevels — dérivation des passages", () => {
     expect(projectLevelStarts(input({ today: "2026-11-30", natures: [{ effectiveFrom: "2026-11-01", nature: "MANUAL" }] }), [], "2026-12-10")).toHaveLength(1);
   });
 
-  it("17/12/2026 : palier démarré sur des repos en début de phase — pas de passage au premier jour actif de cette phase", () => {
+  it("D-705 : palier démarré sur des repos en début de phase (17/01) ; le suivant commence au début de la phase qui suit, même sur un repos intégré (14/02)", () => {
     // Renforcement jusqu'au 16/01 ; Marche à partir du 17/01, 17 et 18/01 en repos intégrés ; Course à partir du 14/02, 14 et 15/02 en repos.
     const dayOf = (date: string): LevelCalendarDay => {
       const phaseId = date < "2027-01-17" ? "renfo" : date < "2027-02-14" ? "marche" : "course";
@@ -198,7 +199,30 @@ describe("routineLevels — dérivation des passages", () => {
     const derivation = deriveLevelPassages(
       input({ dayOf, hasPhases: true, natures: [{ effectiveFrom: "2026-11-01", nature: "PHASE_TRANSITION" }], passages: [{ levelId: "L1", effectiveOn: "2027-01-17", origin: "START" }], lastDay: "2027-02-20", today: "2027-02-20" }),
     );
-    expect(derivation.passages).toEqual([{ levelId: "L2", effectiveOn: "2027-02-16", origin: "RULE" }]);
+    expect(derivation.passages).toEqual([{ levelId: "L2", effectiveOn: "2027-02-14", origin: "RULE" }]);
+    // Agenda : la première séance de P2 est la suivante (16/02).
+    const slots = ["2027-02-12", "2027-02-16"].map((date) => ({ key: date, date, started: false }));
+    const projected = projectSlotLevels(
+      input({ dayOf, hasPhases: true, natures: [{ effectiveFrom: "2026-11-01", nature: "PHASE_TRANSITION" }], passages: [{ levelId: "L1", effectiveOn: "2027-01-17", origin: "START" }], lastDay: "2027-02-20", today: "2027-02-10" }),
+      slots,
+    );
+    expect([...projected.values()]).toEqual(["L1", "L2"]);
+  });
+
+  it("D-705 Par phase : durée du palier en phases (une par défaut, plusieurs réglables) ; pas de changement en milieu de phase", () => {
+    // Phases A (jusqu'au 09/12), B (10 au 19/12), C (20 au 29/12), D (à partir du 30/12).
+    const dayOf = (date: string): LevelCalendarDay => ({ rest: false, restMode: null, phaseId: date < "2026-12-10" ? "A" : date < "2026-12-20" ? "B" : date < "2026-12-30" ? "C" : "D" });
+    const phaseInput = (levels: RoutineLevel[]) =>
+      input({ dayOf, levels, hasPhases: true, natures: [{ effectiveFrom: "2026-11-01", nature: "PHASE_TRANSITION" }], passages: [{ levelId: "L1", effectiveOn: "2026-12-01", origin: "START" }], today: "2027-01-10" });
+    // Une phase par palier.
+    expect(deriveLevelPassages(phaseInput([level(1, null, null), level(2, null, null), level(3, null, null)])).passages.map((passage) => passage.effectiveOn)).toEqual(["2026-12-10", "2026-12-20"]);
+    // P1 sur deux phases (A et B) : P2 au début de C, puis P3 au début de D.
+    expect(deriveLevelPassages(phaseInput([level(1, 2, null), level(2, null, null), level(3, null, null)])).passages.map((passage) => passage.effectiveOn)).toEqual(["2026-12-20", "2026-12-30"]);
+    // Valeur portant une unité (saisie en séances avant le changement de mode) : une phase.
+    expect(phaseCountOf(level(1, 12, "SESSION"))).toBe(1);
+    expect(phaseCountOf(level(1, 3, null))).toBe(3);
+    // P1 sur quatre phases : plus de phase avant la fin, P2 jamais atteint.
+    expect(deriveLevelPassages(phaseInput([level(1, 4, null), level(2, null, null)])).passages).toEqual([]);
   });
 
   it("Q5-7 A : premier palier actif dès l'enregistrement, ou au début de la routine s'il est postérieur", () => {

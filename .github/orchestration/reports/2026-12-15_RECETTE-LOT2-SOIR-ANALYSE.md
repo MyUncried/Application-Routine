@@ -340,3 +340,25 @@ Voir le message final.
 - Modification (classe A) : `deriveLevelPassages` part de la phase du jour de départ du palier ou du premier jour qui en a une (`phaseFrom`), sinon de la règle précédente (`phaseBefore`).
 - Tests : nouveau cas (repos en début de Marche et de Course : un seul passage, P2 au 16/02) ; routineLevels, routineLevels.persistence, RoutineLevelsSheet, CalendarWeekScreen.integration, JournalScreen.integration — 98/98 ; tsc et eslint propres.
 - À vérifier sur iPhone (routine Squat) : frise P1 au début de la barre, P2 au 16/02, pas de P3 ; Agenda : créneaux de Marche en « Palier 1 », de Course en « Palier 2 ».
+
+## Complément du 17/12/2026 — D-705, mode « Par phase » (durée de chaque palier en phases)
+
+- Demande de Hermann (source : branche docs/programmes-paliers-reconciliation-20261210, commit acec99b4d) ; départ : ec75c7117.
+- Modifications (classe B ; détail dans `spec-d703.md`) :
+  - libellé « Par phase » ;
+  - durée en phases à la roulette (une par défaut) ;
+  - passage au début de la phase qui suit, repos intégré compris ;
+  - palier non atteint grisé « Non atteint » avec message sous la matrice ;
+  - nouveau palier à une phase ;
+  - aucune reprise de données (une valeur avec unité vaut une phase).
+- Fichiers : `routineLevels.ts`, `RoutineLevelService.ts`, `levelMatrixPresentation.ts`, `levelMatrixDraft.ts`, `RoutineLevelsSheet.tsx`, `frPrograms.ts`, `enPrograms.ts`, tests associés.
+- Tests :
+  - cas ajoutés ou mis à jour : une et plusieurs phases, palier non atteint, début de phase sur un repos intégré (14/02), routine démarrant sur des repos (17/01) ;
+  - routineLevels, levelMatrixPresentation, RoutineLevelsSheet, routineLevels.persistence, ProgramScreens, PlanningScreen.integration, CalendarWeekScreen.integration, JournalScreen.integration : 234/234 ;
+  - phaseDynamics.d703 : 29/29 ;
+  - tsc et eslint propres.
+- Non traité : le passage d'un palier vers un palier non atteint après la fin de la routine reste calculé jusqu'à la fin du programme (sans créneau, sans effet visible sur la frise ni dans l'Agenda).
+- À vérifier sur iPhone :
+  - fenêtre Paliers : pastille « Par phase » ; roulette sur la durée, phases restantes ;
+  - P2 sur deux phases : P3 « Non atteint », grisé, message sous la matrice ;
+  - frise de la routine Squat : P2 au 14/02.

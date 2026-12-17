@@ -638,7 +638,7 @@ export const programs = {
     none: "Aucun palier",
     // Recette du 15/12/2026 (Hermann : « Écran palier : changer le texte "Passer au palier suivant" par "Paliers déclenchés" »).
     passNext: "Paliers déclenchés",
-    natures: { MANUAL: "Manuel", DURATION: "Durée", SESSIONS: "Séances", PHASE_TRANSITION: "Début de phase" },
+    natures: { MANUAL: "Manuel", DURATION: "Durée", SESSIONS: "Séances", PHASE_TRANSITION: "Par phase" },
     /** [interprétation] Choix de la règle de passage (feuille d'actions). */
     natureChoices: {
       MANUAL: "Manuellement",
@@ -646,7 +646,8 @@ export const programs = {
       SESSIONS: "Après N séances",
       // D-699 (Hermann, 14/12/2026) : « Au début de chaque phase » remplace « À la transition de phase ». [« En début de phase », livré le
       // 14/12/2026 avant D-699 — remplacé.]
-      PHASE_TRANSITION: "Au début de chaque phase",
+      // D-705 (Hermann, 17/12/2026) : « Par phase ». [« Au début de chaque phase » (D-699) — remplacé.]
+      PHASE_TRANSITION: "Par phase",
     },
     addParameter: "+ Paramètre",
     reference: "Réf.",
@@ -664,6 +665,10 @@ export const programs = {
     durationManual: "Jusqu’au passage",
     /** D-705 : dernier palier, sans passage (D-668), dans tous les modes. */
     durationLast: "Jusqu’à la fin",
+    /** D-705, Par phase : palier sur plusieurs phases (« Marche → Course »), palier impossible à atteindre et message sous la matrice. */
+    durationPhases: "{first} → {last}",
+    durationUnreached: "Non atteint",
+    unreached: "La routine se termine avant P{rank} : supprime un palier ou prolonge la routine.",
     /** D-699 : passage d'un palier associé à une phase, « Au début de Renforcement ». */
     passPhase: "Au début de {name}",
     legend: "* Palier actif     ▲ plus difficile     ▼ plus facile     Palier grisé : franchi",

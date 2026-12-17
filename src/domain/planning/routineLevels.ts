@@ -25,7 +25,10 @@ export type RoutineLevel = {
   readonly position: number;
   /** Nom facultatif (§ 2.1). */
   readonly name: string | null;
-  /** Valeur de passage (« Passage après ») ; `null` pour Manuel et À la transition de phase. */
+  /**
+   * Valeur de passage (« Durée du palier ») ; `null` pour Manuel. Par phase (D-705) : nombre de phases du palier, enregistré sans unité
+   * (`passUnit` `null`) — voir `phaseCountOf`.
+   */
   readonly passValue: number | null;
   readonly passUnit: LevelPassUnit | null;
 };
@@ -84,6 +87,16 @@ export function natureOn(natures: readonly LevelNatureChange[], date: LocalDate,
   return nature === "PHASE_TRANSITION" && !hasPhases ? "MANUAL" : nature;
 }
 
+/**
+ * Par phase (D-705, Hermann, 17/12/2026 : « il faut pouvoir sélectionner la phase pour chaque palier ») : nombre de phases que dure le
+ * palier, une par défaut. Enregistré dans `passValue` sans unité ; une valeur portant une unité (saisie en séances ou en durée avant le
+ * changement de mode) vaut une phase — les routines existantes en « Au début de chaque phase » gardent une phase par palier, sans
+ * reprise de données [choix technique : la colonne `pass_unit` n'admet pas d'unité « phase », migration 061].
+ */
+export function phaseCountOf(level: Pick<RoutineLevel, "passValue" | "passUnit">): number {
+  return level.passUnit === null && level.passValue !== null && level.passValue >= 1 ? level.passValue : 1;
+}
+
 function ordered(levels: readonly RoutineLevel[]): RoutineLevel[] {
   return [...levels].sort((a, b) => a.position - b.position);
 }
@@ -126,6 +139,8 @@ export function deriveLevelPassages(input: LevelDerivationInput): LevelDerivatio
   let lastPhase = phaseFrom(input, activation, end) ?? phaseBefore(input, activation);
   let elapsed = 0;
   let pending = false;
+  // Par phase (D-705) : phases commencées depuis l'entrée dans le palier.
+  let crossed = 0;
 
   const isDue = (day: number, date: LocalDate, calendar: LevelCalendarDay | undefined): boolean => {
     const level = levels[index]!;
@@ -142,8 +157,9 @@ export function deriveLevelPassages(input: LevelDerivationInput): LevelDerivatio
       return sessionsNeeded !== null && completionsAt(input.completions, level.id, date) >= sessionsNeeded;
     }
     if (nature === "PHASE_TRANSITION") {
-      // Transition réelle : premier jour actif d'une phase différente ; reprise de la même phase après un repos : rien (D-668).
-      return day > activation && calendar !== undefined && !calendar.rest && calendar.phaseId !== null && lastPhase !== null && calendar.phaseId !== lastPhase;
+      // Par phase (D-705) : le palier dure `phaseCountOf` phases ; le suivant commence au premier jour de la phase qui suit, repos
+      // intégré compris. [Transition au premier jour actif d'une phase différente, un palier par phase (D-668) — précisé par D-705.]
+      return crossed >= phaseCountOf(level);
     }
     return false;
   };
@@ -152,20 +168,28 @@ export function deriveLevelPassages(input: LevelDerivationInput): LevelDerivatio
     const date = fromDayNumber(day);
     const calendar = input.dayOf(date);
     const rest = calendar?.rest === true;
+    const byPhase = natureOn(input.natures, date, input.hasPhases) === "PHASE_TRANSITION";
+    // Début d'une phase : premier jour d'une phase différente, repos intégré compris (il appartient à sa phase) ; un repos inséré n'a
+    // pas de phase ; reprise de la même phase : rien (D-668).
+    if (calendar?.phaseId != null) {
+      if (byPhase && day > activation && lastPhase !== null && calendar.phaseId !== lastPhase) crossed += 1;
+      lastPhase = calendar.phaseId;
+    }
     while (index < levels.length - 1) {
       if (!pending) pending = isDue(day, date, calendar);
-      if (!pending || rest) break;
+      // A04 : un passage qui échoit pendant un repos prend effet au premier jour actif ; Par phase : au début de la phase, même un
+      // repos intégré (D-705).
+      if (!pending || (rest && !byPhase)) break;
       // A04, Q5-3 A : le passage prend effet au premier jour actif ; un seul passage, le suivant compte depuis ce jour.
       index += 1;
       derived.push({ levelId: levels[index]!.id, effectiveOn: date, origin: "RULE" });
       activation = day;
       elapsed = 0;
+      crossed = 0;
       pending = false;
-      if (calendar?.phaseId != null) lastPhase = calendar.phaseId;
     }
     // Une durée s'écoule pendant un jour actif ou un repos intégré, pas pendant un repos inséré (§ 2.7).
     if (!(rest && calendar?.restMode === "INSERTED")) elapsed += 1;
-    if (!rest && calendar?.phaseId != null) lastPhase = calendar.phaseId;
   }
 
   return { activeLevelId: levels[index]!.id, passages: derived };

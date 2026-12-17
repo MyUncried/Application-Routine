@@ -62,7 +62,9 @@ export function findEligible(editor: RoutineLevelEditor, parameter: Pick<Tracked
 /** Ajoute un palier après `afterLevelId` (`null` : en fin). */
 export function addLevel(draft: LevelMatrixDraft, id: string, afterLevelId: string | null, references: ReadonlyMap<string, unknown>): LevelMatrixDraft {
   const matrix = insertLevel(draft, { id, routineId: draft.routineId, afterLevelId, reference: references });
-  return { ...draft, levels: matrix.levels, values: matrix.values };
+  // D-705, Par phase : un nouveau palier dure une phase par défaut (le nombre de phases du précédent n'est pas copié).
+  const levels = draft.nature === "PHASE_TRANSITION" ? matrix.levels.map((level) => (level.id === id && level.passUnit === null ? { ...level, passValue: null } : level)) : matrix.levels;
+  return { ...draft, levels, values: matrix.values };
 }
 
 /** Supprime un palier (refusé pour l'actif et les passés : `LevelMatrixError`). */

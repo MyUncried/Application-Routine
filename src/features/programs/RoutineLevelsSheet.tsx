@@ -40,7 +40,7 @@ import {
   levelsSubtitle,
   levelTrend,
   editText,
-  levelPhaseIndexOf,
+  levelPhaseSpans,
   natureChoices,
   parameterLabel,
   parameterName,
@@ -48,6 +48,8 @@ import {
   parsePassText,
   passEditText,
   passRowLabel,
+  phaseSpanLabel,
+  unreachedMessage,
   passUnitOf,
   storedValue,
   valueEntryMode,
@@ -216,7 +218,8 @@ export function RoutineLevelsSheet({
    * avant » — durée de passage : roue nombre puis unité, rétablie telle qu'avant le 14/12 (5C). Le nombre de séances reste au clavier
    * (14/12/2026). [Clavier avec suffixe « 10 j » (14/12), puis option « En jours » de la barre (16/12) — retirés.]
    */
-  const [passWheel, setPassWheel] = useState<{ readonly anchor: PopoverAnchor; readonly level: RoutineLevel; readonly value: number; readonly unit: "DAY" | "WEEK" } | null>(null);
+  // D-705, Par phase : même roulette, une colonne des phases qui restent à partir de la phase de départ du palier (`phaseStart`).
+  const [passWheel, setPassWheel] = useState<{ readonly anchor: PopoverAnchor; readonly level: RoutineLevel; readonly value: number; readonly unit: "DAY" | "WEEK" | "PHASE"; readonly phaseStart?: number } | null>(null);
   const passCells = useRef(new Map<string, View | null>());
   const [matrixWidth, setMatrixWidth] = useState(0);
   const [scrollX] = useState(() => new Animated.Value(0));
@@ -304,6 +307,9 @@ export function RoutineLevelsSheet({
   const rows = matrixRows(editor, draft.parameters);
   const columns: readonly (RoutineLevel | "REF")[] = ["REF", ...draft.levels];
   const lastId = draft.levels[draft.levels.length - 1]?.id ?? null;
+  // D-705, Par phase : phases de chaque palier ; `null` : palier non atteint (colonne grisée).
+  const spans = draft.nature === "PHASE_TRANSITION" ? levelPhaseSpans({ levelPhaseIndex: editor.levelPhaseIndex, routinePhases: editor.routinePhases }, draft.levels) : null;
+  const unreached = spans === null ? null : unreachedMessage(spans, draft.levels);
   const columnWidth = matrixWidth === 0 ? 60 : Math.max(MIN_COLUMN_WIDTH, Math.floor((matrixWidth - LABEL_WIDTH) / (VISIBLE_LEVELS + 1)));
   const scrollWidth = Math.min(draft.levels.length, VISIBLE_LEVELS) * columnWidth;
   // Lignes des exercices, pleine largeur, posées par-dessus les colonnes.
@@ -354,7 +360,8 @@ export function RoutineLevelsSheet({
     const isRef = column === "REF";
     const active = !isRef && column.id === draft.activeId;
     const past = !isRef && draft.pastIds.has(column.id);
-    const valueStyle = isRef ? styles.valueReference : past ? styles.valuePast : styles.valueEditable;
+    const notReached = !isRef && spans?.get(column.id) === null;
+    const valueStyle = isRef ? styles.valueReference : past || notReached ? styles.valuePast : styles.valueEditable;
     return (
       <View key={isRef ? "ref" : column.id} style={[{ width: columnWidth }, isRef ? styles.columnReference : null, active ? styles.columnActive : null]} testID={isRef ? "levels-column-ref" : `levels-column-${column.position}`}>
         <Pressable
@@ -438,16 +445,32 @@ export function RoutineLevelsSheet({
     const testID = `levels-pass-${isRef ? "ref" : column.position}`;
     const frame = [{ width: columnWidth }, isRef ? styles.columnReference : null, active ? styles.columnActive : null];
     if (draft.nature === "PHASE_TRANSITION") {
-      // Critère calculé : nom de la phase du palier, en petit, non modifiable (Hermann, 14/12/2026) ; D-705 : le palier dure la phase,
-      // nom seul (« Mobilité »), dernier palier « Jusqu’à la fin ». [« Au début de {phase} » — remplacé par D-705.]
-      const index = isRef ? null : levelPhaseIndexOf({ levelPhaseIndex: editor.levelPhaseIndex, todayPhaseIndex: editor.todayPhaseIndex, phaseCount: editor.phaseNames.length }, draft.levels, draft.activeId, column);
+      // Par phase (D-705, Hermann, 17/12/2026) : la ou les phases du palier, en petit (« Marche », « Marche → Course ») ; toucher la
+      // cellule ouvre la roulette des phases qui restent ; dernier palier « Jusqu’à la fin », sans roulette ; palier impossible à
+      // atteindre : « Non atteint », grisé. [Nom de la phase non modifiable, une phase par palier (14/12/2026) — remplacé par D-705.]
+      const span = isRef ? undefined : spans?.get(column.id);
+      const last = !isRef && column.id === lastId;
+      const phaseEditable = !isRef && !past && !last && span != null;
+      const text = isRef ? t.none_value : span === null ? t.durationUnreached : last ? t.durationLast : span === undefined ? t.none_value : phaseSpanLabel(editor.phaseNames, editor.routinePhases, span.start, span.count);
       return (
         <View key={isRef ? "ref" : column.id} style={frame}>
-          <View style={styles.passCell} testID={testID}>
-            <Text style={[styles.phaseName, past ? styles.valuePast : null]} numberOfLines={2}>
-              {!isRef && column.id === lastId ? t.durationLast : index === null ? t.none_value : (editor.phaseNames[index] ?? t.none_value)}
+          <Pressable
+            ref={(view) => {
+              if (!isRef) passCells.current.set(column.id, view);
+            }}
+            style={styles.passCell}
+            disabled={!phaseEditable}
+            onPress={() => {
+              if (isRef || span == null) return;
+              if (cellEdit !== null) commitEdit(cellEdit.key);
+              passCells.current.get(column.id)?.measureInWindow((x, y, width, height) => setPassWheel({ anchor: { x, y, width, height }, level: column, value: span.count, unit: "PHASE", phaseStart: span.start }));
+            }}
+            testID={testID}
+          >
+            <Text style={[styles.phaseName, past || span === null ? styles.valuePast : null]} numberOfLines={2}>
+              {text}
             </Text>
-          </View>
+          </Pressable>
         </View>
       );
     }
@@ -594,7 +617,20 @@ export function RoutineLevelsSheet({
   const passWheelColumns = (): WheelColumn[] =>
     passWheel === null
       ? []
-      : [
+      : passWheel.unit === "PHASE"
+        ? [
+            {
+              // D-705 : phases de la routine qui restent, depuis la phase de départ du palier (« Marche », « Marche → Course »…).
+              values: Array.from({ length: Math.max(1, editor.routinePhases.length - (passWheel.phaseStart ?? 0)) }, (_, index) => index + 1),
+              selected: passWheel.value,
+              format: (value) => phaseSpanLabel(editor.phaseNames, editor.routinePhases, passWheel.phaseStart ?? 0, value),
+              onChange: (value) => setPassWheel((current) => (current === null ? current : { ...current, value })),
+              width: 240,
+              accessibilityLabel: fillTemplate(t.wheel, { label: passRowLabel(), value: phaseSpanLabel(editor.phaseNames, editor.routinePhases, passWheel.phaseStart ?? 0, passWheel.value) }),
+              testID: "levels-phase-wheel",
+            },
+          ]
+        : [
           {
             values: Array.from({ length: 52 }, (_, index) => index + 1),
             selected: passWheel.value,
@@ -616,7 +652,8 @@ export function RoutineLevelsSheet({
     const target = passWheel;
     setPassWheel(null);
     if (target === null) return;
-    update((current) => setPassValue(current, target.level.id, target.value, target.unit));
+    // Par phase : nombre de phases enregistré sans unité (`phaseCountOf`).
+    update((current) => setPassValue(current, target.level.id, target.value, target.unit === "PHASE" ? null : target.unit));
   };
 
   return (
@@ -764,6 +801,11 @@ export function RoutineLevelsSheet({
                 {followLevels((level) => passColumn(level), "routine-levels-pass-follow")}
               </View>
             </View>
+            {unreached !== null ? (
+              <Text style={styles.unreached} testID="routine-levels-unreached">
+                {unreached}
+              </Text>
+            ) : null}
             {rows.length === 0 ? <Text style={styles.empty}>{t.empty}</Text> : null}
             <Text style={styles.legend}>{t.legend}</Text>
             <Pressable
@@ -944,6 +986,7 @@ const styles = StyleSheet.create({
   trend: { fontWeight: "400", fontSize: 9, color: SECONDARY },
   modified: { fontFamily: "Inter", fontSize: 8, color: SECONDARY },
   legend: { fontFamily: "Inter", fontSize: 11, color: SECONDARY },
+  unreached: { fontFamily: "Inter", fontSize: 13, color: SECONDARY },
   empty: { fontFamily: "Inter", fontSize: 13, color: SECONDARY },
   addLevel: { height: PASS_HEIGHT, justifyContent: "center", paddingLeft: 12 },
   addLevelText: { fontFamily: "Inter", fontWeight: "500", fontSize: 15, color: colors.primary },
