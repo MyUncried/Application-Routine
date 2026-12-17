@@ -206,3 +206,4 @@ Communiqués dans le compte rendu de livraison.
 - 2026-12-17 (complément) : D-706 — début d'une routine verrouillé dès sa première séance réalisée. Écarts de recette relevés (classe A, à corriger) : carte de routine affichant un début (16 déc.) antérieur au début du programme (17 déc.) alors qu'elle est réglée sur le début du programme ; roulette des échéances proposant « Début de Test v2 » (première phase nommée comme le programme, en double avec « Début du programme ») au lieu de « Phase 1 » ; barre de routine étirée jusqu'à une séance réalisée hors de ses dates. Aucun test applicable.
 
 - 17/12/2026 — D-706 précisé : une séance partielle ou interrompue verrouille aussi le début ; la supprimer depuis la synthèse d’exécution déverrouille si c’était la seule (classe B, registre 07).
+- 17/12/2026 — D-706 : une séance réalisée après la fin (rattrapage tardif) étire la barre de la routine ; la fin réglée ne change pas (classe B, registre 07).

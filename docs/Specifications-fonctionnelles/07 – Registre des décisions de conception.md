@@ -4077,6 +4077,7 @@ Décision de Hermann du 17/12/2026 : « C'est bien A, on ne peut pas déplacer l
 - La fin, la répétition, les jours, les séances par créneau et les paliers restent modifiables.
 - Une routine commencée dont le début était accroché à une échéance (D-698) garde sa date de début réelle : un déplacement ultérieur de la phase ne la déplace plus ; seule la fin suit encore son échéance.
 - Pour repartir autrement, on termine la routine et on en crée une autre.
-- Conséquence : une séance réalisée est toujours à l'intérieur des dates de sa routine ; la barre de la routine sur la frise couvre exactement ses dates.
+- Conséquence : une séance réalisée ne tombe jamais avant le début de sa routine. [Formulation remplacée le 17/12/2026 : « une séance réalisée est toujours à l'intérieur des dates de sa routine ; la barre de la routine sur la frise couvre exactement ses dates. »]
+- Une séance réalisée après la fin de sa routine (rattrapage tardif) étire la barre jusqu'à elle : c'est la réalisation qui fait foi. La fin réglée de la routine ne change pas. Décision de Hermann du 17/12/2026 : « c'est la réalisation qui fait foi ».
 
 Classe B.
