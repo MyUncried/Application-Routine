@@ -45,3 +45,11 @@
 ## Commit final / état Git
 
 Commit de livraison : voir `git log` (message « fix(amrap): … D-707 ») ; branche poussée, puis fusionnée dans `integration/fortime-programmes-20261211`.
+
+## Complément du 17/12/2026 (D-707 (5))
+
+- Demande : « Repos entre deux AMRAP […] n'est pas nécessaire » ; « Remplacer "Repos entre chaque tour de boucle" par "Repos entre les tours" ».
+- Format déplié : ligne « Repos entre deux AMRAP » retirée, même au-delà d'un AMRAP enregistré (valeur inchangée).
+- Libellé `loopRestSeconds` : « Repos entre les tours » (fr), « Rest between rounds » (en) — AMRAP seul utilise cette clé.
+- Tests : tsc propre ; mouvementsFormats0612 + tableauUnique + i18n : 182/182.
+- Docs : registre D-707 (5), ch13 annoté.

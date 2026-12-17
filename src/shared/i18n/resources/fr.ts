@@ -684,7 +684,9 @@ export const fr = {
         blockDuration: "Durée de chaque bloc",
         blockCount: "Nombre d’AMRAP",
         restBetweenBlocksSeconds: "Repos entre deux AMRAP",
-        loopRestSeconds: "Repos après chaque tour de boucle",
+        // Hermann, 17/12/2026 (D-707 (5)) : « Remplacer "Repos entre chaque tour de boucle" par "Repos entre les tours" ».
+        // [« Repos après chaque tour de boucle » — remplacé.]
+        loopRestSeconds: "Repos entre les tours",
         buyIn: "Buy-in",
         buyOut: "Buy-out",
         increasingVolume: "Volume croissant à chaque tour",
