@@ -155,7 +155,9 @@ describe("Mouvements des formats — bloc déplié : lignes affichées, Charge a
   // les formats avec les changements suivants : Lignes, Paramètres avancés, Tiroirs, Clavier ») : elles sont dans « Paramètres avancés »,
   // replié par défaut, comme dans l'exercice libre déplié.]
   it.each<[FormatModelKey, readonly string[], readonly string[]]>([
-    ["AMRAP", ["Mode", "Rôle", "Nombre de répétitions", "Incrément par tour", "Charge", "Autres paramètres"], ["De chaque côté"]],
+    // Hermann, 17/12/2026 (AMRAP en boucle) : ni Rôle, ni Objectif, ni Incrément par tour (au tableau) ; Cadence en deuxième ligne des
+    // « Autres paramètres ». [Mode, Rôle, Nombre de répétitions, Incrément par tour, Charge ; De chaque côté seul — remplacé.]
+    ["AMRAP", ["Mode", "Charge", "Autres paramètres"], ["De chaque côté", "Cadence"]],
     // Hermann, 10/12/2026 (For time) : « Retire la ligne Rôle » ; « Ajoute une ligne "Pause entre les séries" sous Autres paramètres ».
     // D-681 (Hermann, 11/12/2026 ; Figma `13685:1528`) : « └ De chaque côté », « └ Pause entre les séries » (Sans / Avec), « └ Cadence ».
     // [« Pause entre les séries » en première ligne, durée unique (D-680 (2)) — remplacé.]
@@ -487,5 +489,30 @@ describe("For time — pause entre les séries par tour (D-681, Hermann, 11/12/2
     await press("execution-sheet-series-type-control-VARIABLE");
     expect(selected("execution-sheet-series-type-control-VARIABLE")).toBe(true);
     for (const at of [1, 2]) expect(cell(`format-for-time-0-${at}`).props.editable).not.toBe(false);
+  });
+});
+
+describe("AMRAP déplié (Hermann, 17/12/2026)", () => {
+  const press = async (testID: string) => {
+    fireEvent.press(screen.UNSAFE_getAllByProps({ testID })[0]!);
+    await act(async () => undefined);
+    await act(async () => undefined);
+  };
+  it("paramètres globaux : ni Durée, ni Nombre d'AMRAP", async () => {
+    await openFormat("AMRAP");
+    const labels = textsOf(screen.getByTestId("format-parameters", hidden)).map((item) => item.text);
+    expect(labels).not.toContain("Durée");
+    expect(labels).not.toContain("Durée de chaque bloc");
+    expect(labels).not.toContain("Nombre d’AMRAP");
+  });
+  it("Charge « Avec » : le champ Charge apparaît sous l'objectif, et disparaît avec « Sans »", async () => {
+    await openFormat("AMRAP");
+    expect(screen.queryByTestId("format-amrap-load-1", hidden)).toBeNull();
+    fireEvent.press(screen.queryAllByTestId(/-name-open$/, hidden)[1]!);
+    await act(async () => undefined);
+    await press("execution-sheet-load-control-WITH");
+    expect(screen.getByTestId("format-amrap-load-1", hidden)).toBeTruthy();
+    await press("execution-sheet-load-control-WITHOUT");
+    expect(screen.queryByTestId("format-amrap-load-1", hidden)).toBeNull();
   });
 });

@@ -1709,6 +1709,14 @@ export function FormatModelScreen({ stage: initialStage, model: chosenModel, onC
         // Décision de Hermann du 16/11/2026 (registre ch07, « AMRAP — réglages conservés (16/11/2026) » ; CE-FMT-02 §8, « AMRAP — cadre
         // des paramètres ») : Durée ; Nombre d'AMRAP (1 par défaut) ; Repos entre deux AMRAP, seulement au-delà d'un AMRAP ; Repos après
         // chaque tour de boucle (0″ par défaut). [Cadre réduit à la seule ligne « Durée » (15/11/2026) — remplacé.]
+        // Hermann, 17/12/2026 (AMRAP, paramètres globaux : « supprimer Durée de chaque bloc (déjà sur la carte), nombre d'amrap (géré par
+        // le circuit) ») : format déplié en place — ni « Durée (de chaque bloc) », ni « Nombre d'AMRAP » ; réponses inchangées. Page du
+        // format : inchangée. [Durée et Nombre d'AMRAP au format déplié — remplacé le 17/12/2026.]
+        if (stage === "summary" && inline !== undefined)
+          return [
+            ...((answers.blockCount ?? 1) > 1 ? [stepRow("restBetweenBlocksSeconds", r.restBetweenBlocksSeconds)] : []),
+            stepRow("loopRestSeconds", r.loopRestSeconds, { last: true }),
+          ];
         if (stage === "summary")
           return [
             stepRow("durationSeconds", (answers.blockCount ?? 1) > 1 || several || (answers.loopRestSeconds ?? 0) > 0 ? r.blockDuration : r.durationSeconds),
