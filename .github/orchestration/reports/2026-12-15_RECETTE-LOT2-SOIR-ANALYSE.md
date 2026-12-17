@@ -378,3 +378,10 @@ Voir le message final.
 - Documentation : le registre de la branche docs dit encore « la frise descend de 11 pt ». La correction est signalée dans `spec-d703.md`, non appliquée (branche non fusionnée).
 - Tests : dayStrip.frise-jour, calendar.prog21, ProgramScreens — 116/116 ; tsc et eslint propres.
 - À vérifier sur iPhone : initiales alignées sur une ligne, sous des numéros plus petits ; phases et routines à leur position d'avant.
+
+## Complément du 17/12/2026 — frise au jour : alternance des colonnes (D-703)
+
+- Demande de Hermann (commit docs 035bc7754, Figma PROG 19d) ; départ : d65f76172.
+- Modification (classe B) : un jour sur deux (jours pairs depuis le début de la frise) éclairci en blanc à 25 %, de la ligne des initiales jusqu'en bas ; repos et aujourd'hui inchangés. Fichier : `ProgramPlan.tsx` ; test `dayStrip.frise-jour`.
+- Tests : dayStrip.frise-jour, calendar.prog21, ProgramScreens — 116/116 ; tsc et eslint propres.
+- À vérifier sur iPhone : alternance discrète visible d'une colonne à l'autre, depuis les initiales ; colonnes de repos et d'aujourd'hui inchangées.

@@ -447,6 +447,8 @@ const DS = {
 } as const;
 /** Figma PROG 19b : délimitations, repos, jour courant, barres. */
 const DS_DAY = "#E0E3EB";
+/** Alternance des colonnes de jour (D-703, Figma PROG 19d : #FFFFFF40). */
+const DS_ALTERNATE = "rgba(255, 255, 255, 0.25)";
 const DS_PERIOD = "#9EA3B2";
 const DS_PHASE = "#141414";
 const DS_MONTH = "#4A4F61";
@@ -559,6 +561,10 @@ function DayGrid({ model, first, columns, dayWidth, height }: { readonly model: 
     const day = model.dayOf(date);
     if (day === undefined) continue;
     const x = index * dayWidth;
+    // D-703, alternance des colonnes (Hermann, 17/12/2026 ; Figma PROG 19d « Alternance — jour N ») : un jour sur deux à partir du premier
+    // de la frise, blanc à 25 %, de la ligne des initiales jusqu'en bas ; repos et aujourd'hui gardent leur couleur.
+    if (index % 2 === 0 && !day.rest && date !== model.today)
+      shapes.push(<Rect key={`a${date}`} x={x} y={DS.weekdayTop} width={dayWidth} height={height - DS.weekdayTop} fill={DS_ALTERNATE} testID={`program-plan-alternate-${date}`} />);
     if (day.rest) shapes.push(<Rect key={`r${date}`} x={x} y={DS.monthRow} width={dayWidth} height={height - DS.monthRow} fill={DS_REST} />);
     if (date === model.today) shapes.push(<Rect key="today" x={x} y={DS.monthRow} width={dayWidth} height={height - DS.monthRow} fill={DS_TODAY} />);
   }

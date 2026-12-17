@@ -233,6 +233,11 @@ describe("rendu : cadres dans le tableau", () => {
     const monday = weekdays.find((node) => node.props.children === "L")!;
     expect(StyleSheet.flatten(monday.props.style)).toMatchObject({ top: 37, height: 9, fontSize: 7, fontFamily: "Inter_600SemiBold", color: "#404252", width: DW });
     expect(StyleSheet.flatten(weekdays.find((node) => node.props.children === "J")!.props.style)).toMatchObject({ fontFamily: "Inter_400Regular", color: "#8C8F9E" });
+    // D-703 (17/12/2026) : un jour sur deux éclairci (blanc à 25 %) depuis la ligne des initiales, sauf repos et aujourd'hui.
+    const alternates = screen.UNSAFE_root.findAll((node) => typeof node.props.testID === "string" && node.props.testID.startsWith("program-plan-alternate-") && node.props.fill !== undefined);
+    expect(alternates.length).toBeGreaterThan(0);
+    expect(alternates[0]!.props).toMatchObject({ y: 37, fill: "rgba(255, 255, 255, 0.25)", width: DW });
+    expect(alternates.every((node) => Math.round(node.props.x / DW) % 2 === 0)).toBe(true);
     expect(screen.getByTestId("program-plan-month-2026-09-15")).toHaveTextContent("septembre");
     // Numéros des jours : police et couleur du mois, un peu plus petits (recettes du 13/12/2026).
     const month = StyleSheet.flatten(screen.getByTestId("program-plan-month-2026-09-15").props.style);
