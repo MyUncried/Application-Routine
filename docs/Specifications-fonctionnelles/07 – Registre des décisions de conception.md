@@ -4045,3 +4045,19 @@ Demandes de Hermann du 15/12/2026 : écran d'accueil par intention, configuratio
 - Figma : « PROG 12 Créer un programme — Choix du format » (14841:27036, titre « Nouveau programme ») retenue pour l'instant (liste) ; variante carrousel PROG 12b (14852:27122) conservée pour mémoire ; « PROG 12 — Jeux de photos selon la silhouette du profil » (14856:27076) ; « PROG 13i Nouveau programme — Programme libre » (14870:27072) ; « PROG 13j Nouveau programme — Cycles avec décharge » (14870:27337).
 
 Classe B. Première étape de l'orientation du 13/12/2026 sur les formats de programme.
+
+### D-705 — Matrice des paliers : une seule lecture, la durée de chaque palier
+
+Constat de Hermann du 17/12/2026 sur l'écran développé « Paliers » (« Comment se lisent les paliers dans la configuration ? ») : la ligne de passage se lisait en fin de palier pour « Après N séances » et « Après une durée définie », en début de palier pour « Au début de chaque phase », et le dernier palier affichait une valeur inutile. Proposition validée par Hermann le 17/12/2026 (« Je valide »).
+
+- La ligne sous « Paliers déclenchés » s'intitule **« Durée du palier »** pour tous les modes ; chaque cellule dit combien de temps dure ce palier :
+  - *Après N séances* : « 1 séance », « 2 séances »… (séances complétées dans ce palier ; partielles, arrêtées, manquées et supprimées ne comptent pas) ;
+  - *Après une durée définie* : « 1 sem. », « 10 j »… (comptée depuis l'entrée dans le palier) ;
+  - *Au début de chaque phase* : le nom de la phase (« Mobilité », « Renforcement »…) : le palier dure la phase ;
+  - *Manuellement* : « Jusqu'au passage ».
+- **Dernier palier** : « Jusqu'à la fin », non modifiable, dans tous les modes (il n'a pas de passage, D-668).
+- La valeur reste réglable à la roulette (minimum 1, D-700) pour les séances et la durée, sauf au dernier palier ; elle n'est pas modifiable pour les phases ni en manuel.
+- **P1** est actif dès la première séance de la routine (pas forcément au début du programme), même s'il est identique à la référence (colonne « Réf. », lecture seule ; P1 copie la référence à sa création).
+- Classe : B pour l'intitulé et la lecture unique ; A (conformité à D-668) pour la suppression de la valeur du dernier palier.
+
+Remplace, dans la reconciliation des paliers (§ 2.7), l'intitulé « Passage après » et l'absence de la ligne pour Manuel et la transition de phase.
