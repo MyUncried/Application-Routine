@@ -473,3 +473,18 @@ Aucun fichier applicatif modifié.
   - Limite : « Supprimer » n'existe que sur la synthèse affichée en fin de séance ; supprimer la plus ancienne séance quand une plus récente existe ne se reproduit pas sur iPhone. Ce cas est couvert par le test sur base réelle.
 - **Tests exécutés** : 52 suites ciblées (fichiers touchés, planification, Journal, modale du programme, migrations) — 403/403 ; `tsc` : une erreur de typage dans le nouveau test (dépendances du service), corrigée, puis `tsc` propre et le test relancé (3/3) ; `eslint` propre.
 - **Fichiers modifiés** : `src/domain/planning/occurrenceExecutions.ts`, `src/infrastructure/database/migrations/migration065.ts`, `src/infrastructure/database/migrateDatabase.ts`, `src/infrastructure/database/constants.ts` ; tests ci-dessus ; `spec-d703.md` ; ce rapport.
+
+## Complément du 17/12/2026 — nettoyage du cahier de recette
+
+- **Demande (Hermann)** : « le test 129 est maintenant sans objet, il faut nettoyer le cahier de test de ceux qui ne sont plus pertinents ».
+- **Fait** : cahier « Recette Programmes lot 2 » mis à jour (version 1797537455-b385) ; 10 points retirés par la liste `RETIRES` déjà utilisée le 16/12. Leurs verdicts restent enregistrés.
+  - 129 `barre-seance-realisee` : scénario impossible depuis D-706.
+  - 56 `l5-feuille` : « actif » au-dessus du tableau, « Passer au palier suivant » — remplacés par l'astérisque (70) et « Paliers déclenchés » (78).
+  - 61 `l5-enregistrer` : « Palier 1 sur 3 », « actif » sur fond lavande — remplacés (70, constat f).
+  - 59 `l5-regle`, 72 `l5-debut-phase`, 107 `constat-d-paliers-declenches` : libellés « À la transition / En début de phase », feuille d'actions — remplacés par le menu iOS et « Par phase » (D-705).
+  - 69 `l5-passage` : durée au clavier et phase non modifiable — remplacées par la roue (nombre, jours | sem.) et les paliers « Par phase » (133).
+  - 76 `d698-repos` : « Premier / Dernier repos », récurrence Personnalisée — remplacés par la modale des repos (ligne Date, 114-125).
+  - 83 `d701-vocabulaire` : « Début de semaine | Personnalisé | Fin de semaine » — remplacé par les quatre options (119).
+  - 86 `d702-repos-unique` : « Une fois » dans la roulette — remplacé par le segment « Une fois » (119).
+- **Gardés** : les points de mise à jour de base déjà jugés (règle du 16/12), et ceux dont seul un libellé a changé sans contredire la règle testée.
+- **Tests** : aucun test applicable (cahier seulement). Aucun fichier applicatif modifié.
