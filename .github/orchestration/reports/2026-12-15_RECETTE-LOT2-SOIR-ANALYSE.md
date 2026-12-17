@@ -310,3 +310,11 @@ Voir le message final.
 - Modification (classe B) : `DayOccurrenceDots` dans `ProgramPlan.tsx`, rendu avant les étiquettes. Occurrences supprimées exclues ; un cercle par jour ; toutes les routines, avec ou sans palier.
 - Tests : dayStrip.frise-jour.test 24/24, ProgramScreens.test + calendar.prog21.test 92/92 ; tsc et eslint propres.
 - À vérifier sur iPhone : cercles centrés sous les jours des séances, absents les jours de repos, masqués par l'étiquette P1, P2… le même jour.
+
+## Complément du 17/12/2026 — questions sur la routine « 3× 30″ Squat… » (paliers au début de chaque phase) : diagnostic
+
+- Questions de Hermann (captures 09:20, 09:21) : la matrice montre P1 « Marche », P2 « Renforcement » alors que le plan montre Renforcement puis Marche ; P1 devrait débuter au début de Marche et P2 « en Renforcement ». Aucun fichier applicatif modifié.
+- Constat 1, démontré par lecture (`levelPhaseIndexOf`, `levelMatrixPresentation.ts`) : sans palier actif (routine pas encore commencée), la phase des paliers à venir part de la phase d'aujourd'hui (Mobilité) + 1, et non de la phase de P1 ; d'où P2 « Renforcement ». Par la règle « Au début de chaque phase », P2 dure la phase suivant celle de P1 : Course. La frise, qui applique la règle de passage, place bien P2 au 14/02 (début de Course).
+- Constat 2 : P1 est placé au 31/01 sur la frise et non au 17/01 (début de la routine, début de Marche). Le passage de départ est enregistré une seule fois, à l'enregistrement des paliers, à la date de début de la routine de ce moment-là (`saveMatrix`, `firstLevelActivation`) ; il ne suit pas un déplacement ultérieur du début de la routine. Hypothèse non démontrée (base de l'iPhone non lue) : le début de la routine valait le 31/01 lors de l'enregistrement des paliers.
+- Corrections proposées, non engagées (attente de Hermann) : (A) phases de la matrice ancrées sur le dernier palier dont la phase est connue (classe A, D-699/D-705) ; (B) passage de départ encore à venir recalé sur le début actuel de la routine (classe A, Q5-7 A).
+- Tests : aucun test applicable.
