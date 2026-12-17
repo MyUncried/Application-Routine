@@ -4072,6 +4072,7 @@ Remplace, dans la reconciliation des paliers (§ 2.7), l'intitulé « Passage ap
 Décision de Hermann du 17/12/2026 : « C'est bien A, on ne peut pas déplacer le début d'une routine qui a déjà commencé. » Constat de recette : une routine dont le début avait été déplacé après une séance réalisée affichait une barre étirée jusqu'à cette séance (« point 129 »).
 
 - Dès qu'une séance de la routine est réalisée, la ligne « Début » de la planification est grisée et non modifiable, avec l'explication « La routine a commencé le <date de la première séance réalisée>. ». La date et l'échéance de début ne sont plus proposées.
+- L'heure des créneaux, sur la même ligne, reste modifiable : seule la date (ou l'échéance) est grisée. Une nouvelle heure ne s'applique qu'aux créneaux à venir ; les séances passées gardent leur heure.
 - La fin, la répétition, les jours, les séances par créneau et les paliers restent modifiables.
 - Une routine commencée dont le début était accroché à une échéance (D-698) garde sa date de début réelle : un déplacement ultérieur de la phase ne la déplace plus ; seule la fin suit encore son échéance.
 - Pour repartir autrement, on termine la routine et on en crée une autre.
