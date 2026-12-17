@@ -97,7 +97,7 @@
 
 ### 5.3 Application
 
-- **Moment.** Le palier s'applique au lancement d'une séance, quand le contenu courant est résolu puis figé (ch04, « instantané »).
+- **Moment.** Le palier s'applique au lancement d'une séance, quand le contenu courant est résolu puis figé (ch04, « instantané »). [Précisé le 17/12/2026 par D-707 : palier en cours à la date du créneau, rattrapage compris.]
 - **Valeurs appliquées.** Les valeurs du palier actif remplacent celles de la référence pour les seuls paramètres suivis.
 - **Hors période.** Une occurrence hors de la période du programme n'existe plus pour une routine rattachée (§ 3).
 - **Exceptions d'occurrence.** Une exception d'occurrence (D-536 : date et heure, séances, rappel) ne modifie pas le palier. Le palier s'applique aux séances présentes dans l'occurrence.

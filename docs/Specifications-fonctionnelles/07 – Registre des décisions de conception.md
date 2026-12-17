@@ -4083,3 +4083,15 @@ Décision de Hermann du 17/12/2026 : « C'est bien A, on ne peut pas déplacer l
 - Une séance réalisée après la fin de sa routine (rattrapage tardif) étire la barre jusqu'à elle : c'est la réalisation qui fait foi. La fin réglée de la routine ne change pas. Décision de Hermann du 17/12/2026 : « c'est la réalisation qui fait foi ».
 
 Classe B.
+
+### D-707 — Palier appliqué à une séance : celui de la date de son créneau
+
+Décision de Hermann du 17/12/2026 : « Un palier passé devrait conserver ses paramètres » ; « je valide ».
+
+- Séance d'un créneau prévu, y compris un rattrapage lancé après sa date : valeurs du palier en cours à la date du créneau.
+- Séance sans créneau (lancée librement, ou créneau ajouté le jour même) : valeurs du palier actif le jour du lancement.
+- Le contenu reste résolu puis figé au lancement ; seule la date de référence du palier change.
+- Un rattrapage compte comme une séance réalisée pour le passage au palier suivant, comme les autres séances.
+- Mode « Par séances » : aucun écart pratique, une séance manquée ne faisant pas avancer le palier. Modes par durée et « Par phase » : un rattrapage garde les valeurs de son palier, même si le calendrier est passé au suivant.
+
+Classe B.

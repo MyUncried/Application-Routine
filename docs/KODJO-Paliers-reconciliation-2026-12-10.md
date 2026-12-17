@@ -53,7 +53,7 @@ Les renvois « § n » visent la [conception du 4/12/2026](KODJO-Conception-prog
 
 ### 2.3 Application (§ 5.3, retenue)
 
-- Le palier s'applique au lancement d'une séance, quand le contenu est résolu puis figé.
+- Le palier s'applique au lancement d'une séance, quand le contenu est résolu puis figé. [Précisé le 17/12/2026 par D-707 : palier en cours à la date du créneau, rattrapage compris.]
 - Les valeurs du palier actif remplacent celles de la référence pour les seuls paramètres suivis.
 - Une exception d'occurrence (D-536) ne modifie pas le palier, qui s'applique aux séances présentes.
 - Une occurrence hors du programme n'existe pas pour une routine rattachée (D-635).
