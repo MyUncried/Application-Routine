@@ -6,7 +6,7 @@ import { Platform, Pressable, StyleSheet, Text, View } from "react-native";
 import { addDays, formatLocalDate, type LocalDate } from "@/domain/planning/Routine";
 import { newRestId, restFreeDay, restWithFirstDate, setRests, type SettingResult } from "@/domain/programs/phaseMutations";
 import { computeProgramCalendar, defaultFirstRest, type ProgramCalendar } from "@/domain/programs/programCalendar";
-import { milestoneChoices, milestoneDate, PROGRAM_END, PROGRAM_START, sameMilestone, type MilestoneChoice, type ProgramMilestone } from "@/domain/programs/programMilestones";
+import { canonicalMilestone, milestoneChoices, milestoneDate, PROGRAM_END, PROGRAM_START, sameMilestone, type MilestoneChoice, type ProgramMilestone } from "@/domain/programs/programMilestones";
 import { isWeeklyPeriod, restRhythm, type CalendarSetting, type RestMode, type RestRhythm, type RestSetting } from "@/domain/programs/ProgramStructure";
 import { fillTemplate } from "@/features/activities/movementChoicePresentation";
 import { SwipeActionsRow } from "@/features/activities/SwipeActionsRow";
@@ -179,7 +179,10 @@ export function ProgramStructureCard({ open, onDismiss, setting, start, end, end
   const weekly = isWeeklyPeriod(setting);
   const today = formatLocalDate(new Date());
   const structureCalendar = calendarOf(setting, start);
-  const label = (milestone: ProgramMilestone) => milestoneLabel(milestone, setting.phases, programName);
+  const label = (milestone: ProgramMilestone) => milestoneLabel(milestone, setting.phases);
+  // Écart du 17/12/2026 : début de la première phase = « Début du programme », fin de la dernière = « Fin du programme ».
+  const sameShown = (choice: ProgramMilestone, current: ProgramMilestone | null) =>
+    current !== null && sameMilestone(choice, canonicalMilestone(current, setting.phases));
 
   const close = () => {
     setExpanded(null);
@@ -340,7 +343,7 @@ export function ProgramStructureCard({ open, onDismiss, setting, start, end, end
     wheel([
       {
         values: choices.map((_, index) => index),
-        selected: Math.max(0, choices.findIndex((choice) => sameMilestone(choice.milestone, current))),
+        selected: Math.max(0, choices.findIndex((choice) => sameShown(choice.milestone, current))),
         onChange: (index) => {
           const choice = choices[index];
           if (choice !== undefined) onPick(choice.milestone);
@@ -394,7 +397,7 @@ export function ProgramStructureCard({ open, onDismiss, setting, start, end, end
     const lastMilestone: ProgramMilestone | null = rest.lastMilestone ?? (rest.lastDate === undefined ? PROGRAM_END : null);
     /** D-702 : échéances qui ne créeraient aucun recoupement (l'échéance courante reste proposée). */
     const allowed = (choices: readonly MilestoneChoice[], candidate: (milestone: ProgramMilestone) => RestSetting, current: ProgramMilestone | null) =>
-      choices.filter((choice) => sameMilestone(choice.milestone, current) || setRests(setting, replaced(candidate(choice.milestone)), endFixed, start).status === "OK");
+      choices.filter((choice) => sameShown(choice.milestone, current) || setRests(setting, replaced(candidate(choice.milestone)), endFixed, start).status === "OK");
     const firstChoices =
       structureCalendar === null
         ? []

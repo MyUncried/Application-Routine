@@ -1,4 +1,4 @@
-import type { Routine } from "@/domain/planning/Routine";
+import type { LocalDate, Routine } from "@/domain/planning/Routine";
 import type { Program } from "@/domain/programs/Program";
 
 /**
@@ -7,8 +7,9 @@ import type { Program } from "@/domain/programs/Program";
  * programme, déjà lus ; « Planifier » les reprend à sa première image, sans attendre de lecture. Même patron que
  * `planningSheetRelay` ; rien n'est persisté ici. Absent (autre écran, relais déjà repris) : « Planifier » lit la routine.
  * `program` : `null` sans programme ; `undefined` : programme non connu du Journal (lu par « Planifier »).
+ * `startedOn` (D-706) : date de la première séance réalisée, `null` si la routine n'a pas commencé ; absent : lue par « Planifier ».
  */
-export type RoutineOpening = { readonly routine: Routine; readonly program: Program | null | undefined };
+export type RoutineOpening = { readonly routine: Routine; readonly program: Program | null | undefined; readonly startedOn?: LocalDate | null };
 
 let pending: RoutineOpening | null = null;
 

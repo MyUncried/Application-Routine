@@ -47,11 +47,24 @@ export function milestoneDate(milestone: ProgramMilestone, calendar: Pick<Progra
   return span?.bandEnd ?? calendar.end;
 }
 
+/**
+ * Écart de recette du 17/12/2026 (roulette « Début du programme » puis « Début de Test v2 ») : le début de la première phase est le
+ * début du programme, la fin de la dernière phase la fin du programme — une seule échéance, « Début du programme » ou « Fin du
+ * programme ».
+ */
+export function canonicalMilestone(milestone: ProgramMilestone, phases: readonly Pick<PhaseSetting, "id">[]): ProgramMilestone {
+  const shown = withFallback(milestone, phases);
+  if (shown.kind === "PHASE_START" && phases[0]?.id === shown.phaseId) return PROGRAM_START;
+  if (shown.kind === "PHASE_END" && phases[phases.length - 1]?.id === shown.phaseId) return PROGRAM_END;
+  return shown;
+}
+
 export type MilestoneChoice = { readonly milestone: ProgramMilestone; readonly date: LocalDate; readonly phaseIndex: number | null };
 
 /**
  * Échéances proposées (D-698), dans l'ordre chronologique :
- * - débuts : « Début du programme », puis le début de chaque phase ; fins : la fin de chaque phase, puis « Fin du programme » ;
+ * - débuts : « Début du programme », puis le début de chaque phase sauf la première, confondue avec lui (écart du 17/12/2026) ;
+ *   fins : la fin de chaque phase sauf la dernière, puis « Fin du programme » ;
  * - seulement celles qui tombent aujourd'hui ou plus tard ;
  * - une fin antérieure au début (`notBefore`) n'est pas proposée ;
  * - programme à phase unique : seulement le début et la fin du programme (D-691).
@@ -74,12 +87,15 @@ export function milestoneChoices(
           ...phases.flatMap((phase, index) => (phase.bandEnd === null ? [] : [{ milestone: { kind: "PHASE_END" as const, phaseId: phase.id }, date: phase.bandEnd, phaseIndex: index }])),
           { milestone: PROGRAM_END, date: calendar.end, phaseIndex: null },
         ];
-  // Maquettes D-698 : la roulette des débuts liste « Début du programme » puis le début de chaque phase, la première comprise
-  // (14821:26824) ; celle des fins liste la fin de chaque phase sauf la dernière, confondue avec « Fin du programme » (14820:26788).
+  // Maquettes D-698 : celle des fins liste la fin de chaque phase sauf la dernière, confondue avec « Fin du programme » (14820:26788).
+  // Écart du 17/12/2026 : de même, la roulette des débuts ne liste plus le début de la première phase, confondu avec « Début du
+  // programme ». [Début de chaque phase, la première comprise (14821:26824) — remplacé.] Une échéance gardée l'est sous cette forme.
   const lastPhase = phases.length - 1;
+  const keep = options.keep == null ? null : canonicalMilestone(options.keep, calendar.phases);
   return all
     .filter((choice) => !(side === "END" && choice.phaseIndex !== null && choice.phaseIndex === lastPhase))
-    .filter((choice) => (options.keep != null && sameMilestone(choice.milestone, options.keep)) || (choice.date >= today && (options.notBefore === undefined || choice.date >= options.notBefore)))
+    .filter((choice) => !(side === "START" && choice.phaseIndex === 0))
+    .filter((choice) => (keep !== null && sameMilestone(choice.milestone, keep)) || (choice.date >= today && (options.notBefore === undefined || choice.date >= options.notBefore)))
     .sort((a, b) => (a.date < b.date ? -1 : a.date > b.date ? 1 : 0));
 }
 

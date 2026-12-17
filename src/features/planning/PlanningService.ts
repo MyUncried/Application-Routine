@@ -29,7 +29,7 @@ import {
   type IsOccurrenceStarted,
   type Occurrence,
 } from "@/domain/planning/occurrences";
-import { occurrenceExecutionKey, type AgendaExecution, type OccurrenceExecution, type OccurrenceLink } from "@/domain/planning/occurrenceExecutions";
+import { firstRealizedDates, occurrenceExecutionKey, type AgendaExecution, type OccurrenceExecution, type OccurrenceLink } from "@/domain/planning/occurrenceExecutions";
 import {
   EMPTY_COLLISION_REPORT,
   mergeCollisionReports,
@@ -190,8 +190,8 @@ export type ProgramPeriodBounds = { readonly start: LocalDate; readonly end: Loc
  * avant la modification le suivait quand la période s'étendait — remplacé le 15/12/2026 par les échéances explicites (Hermann :
  * « une fin qui suit le programme parce qu'elle tombe par hasard le même jour devient une règle cachée et ambiguë »).]
  */
-function followedProgramPeriod(stored: Routine, after: ProgramPeriodBounds, today: LocalDate, calendar?: MilestoneCalendar): Routine {
-  return resolveRoutineMilestones(stored, calendar ?? { start: after.start, end: after.end, phases: [] }, today, { phasesKnown: calendar !== undefined });
+function followedProgramPeriod(stored: Routine, after: ProgramPeriodBounds, today: LocalDate, calendar?: MilestoneCalendar, startedOn: LocalDate | null = null): Routine {
+  return resolveRoutineMilestones(stored, calendar ?? { start: after.start, end: after.end, phases: [] }, today, { phasesKnown: calendar !== undefined, startedOn });
 }
 
 export class PlanningService {
@@ -245,6 +245,14 @@ export class PlanningService {
   /** Exécutions rattachées aux occurrences de routine (statuts « Complétée », « Partielle », « Arrêtée »). */
   listOccurrenceExecutions(): Promise<readonly OccurrenceExecution[]> {
     return this.deps.occurrenceExecutions?.() ?? Promise.resolve([]);
+  }
+
+  /**
+   * D-706 (Hermann, 17/12/2026) : date de la première séance réalisée de la routine (`null` : pas commencée) — au-delà, son début
+   * n'est plus modifiable.
+   */
+  async firstRealizedDate(routineId: string): Promise<LocalDate | null> {
+    return firstRealizedDates(await this.listOccurrenceExecutions()).get(routineId) ?? null;
   }
 
   listRoutines(): Promise<readonly Routine[]> {
@@ -645,7 +653,9 @@ export class PlanningService {
   async followedRoutines(routines: readonly Routine[], before: ProgramPeriodBounds, after: ProgramPeriodBounds, calendar?: MilestoneCalendar): Promise<readonly Routine[]> {
     if (calendar === undefined && before.start === after.start && before.end === after.end) return routines;
     const today = formatLocalDate(this.deps.now());
-    return routines.map((routine) => followedProgramPeriod(routine, after, today, calendar));
+    // D-706 : une routine commencée garde son début ; seule sa fin suit encore son échéance.
+    const started = firstRealizedDates(await this.listOccurrenceExecutions());
+    return routines.map((routine) => followedProgramPeriod(routine, after, today, calendar, started.get(routine.id) ?? null));
   }
 
   /**
@@ -802,19 +812,22 @@ export class PlanningService {
     if (stored === null) return { status: "NOT_FOUND" };
     // D-536 : les occurrences commencées gardent la séquence de leur lancement.
     const existing = await this.frozen(stored, { expired: true });
+    // D-706 : routine commencée — début gardé (au plus tard sa première séance réalisée), sans échéance de début.
+    const startedOn = await this.firstRealizedDate(routineId);
+    const startDate = startedOn === null ? draft.startDate : stored.startDate > startedOn ? startedOn : stored.startDate;
     const { nameGenerated: _previousMode, startMilestone: _previousStart, endMilestone: _previousEnd, ...rest } = existing;
     const routine: Routine = {
       ...rest,
       name: draft.name.trim(),
       // D-553 : le mode du nom suit le formulaire (nom généré, ou personnalisé dès qu'il est saisi).
       ...(draft.nameGenerated === true ? { nameGenerated: true } : {}),
-      startDate: draft.startDate,
+      startDate,
       time: draft.time,
       repetition: draft.repetition,
       entries: draft.entries,
       exclusions: existing.exclusions,
       reminderMinutes: draft.reminderMinutes ?? null,
-      ...withoutNull(draftMilestones(existing, draft)),
+      ...withoutNull(draftMilestones(existing, startedOn === null ? draft : { ...draft, startMilestone: null })),
       updatedAt: this.deps.now().toISOString(),
     };
     // D-695 (Hermann, 13/12/2026) : homonyme autorisé. [D-563 nom (23/11/2026) : une modification qui laisse ou rend active la

@@ -13,7 +13,7 @@ import {
   type Program,
   type ProgramDraft,
 } from "@/domain/programs/Program";
-import { resolveRoutineMilestones } from "@/domain/planning/routineMilestones";
+import { programMilestoneCalendar, resolveRoutineMilestones } from "@/domain/planning/routineMilestones";
 import { addPhase, changePeriodMode, currentPeriods, insertPhase, removePhase, resizePhase, terminatePhase, type EndMove, type InsertSide, type MutationContext, type MutationRefusal, type MutationResult } from "@/domain/programs/phaseMutations";
 import { balancedSetting, computeProgramCalendar, computeProgramStructure, partialWeekGap, settingForDuration, settingForNewEnd, settingForNewStart, structureVersions, withNewVersion, type ProgramCalendar } from "@/domain/programs/programCalendar";
 import { hasInsertedRest, initialCalendarSetting, isWeeklyPeriod, newProgramSetting, phasesDriveDuration, serializeCalendarSetting, type CalendarSetting, type CalendarVersion, type PeriodMode } from "@/domain/programs/ProgramStructure";
@@ -57,7 +57,7 @@ import { levelsSummaryText } from "./levelMatrixPresentation";
 import { ProgramRoutineCard } from "./ProgramRoutineCard";
 import type { LevelStart, RoutineLevelSummary } from "./RoutineLevelService";
 import type { ProgramPlanView } from "@/domain/programs/ProgramRepository";
-import type { AgendaExecution } from "@/domain/planning/occurrenceExecutions";
+import { firstRealizedDates, type AgendaExecution } from "@/domain/planning/occurrenceExecutions";
 import type { Occurrence } from "@/domain/planning/occurrences";
 import { executedProjections, mergeAgendaExecutions } from "@/features/planning/agendaCards";
 import { sessionsDurationLabel } from "@/features/planning/agendaFormat";
@@ -709,13 +709,18 @@ export function ProgramSheetScreen({ params }: { readonly params: Params }) {
             ? [{ effectiveFrom: draft.startDate, anchorDate: draft.startDate, setting: draftSetting }]
             : withNewVersion(versions, draftSetting, draft.startDate, programs.today()),
         );
-  const withMilestones = (routine: Routine) => (draftCalendar === null ? routine : resolveRoutineMilestones(routine, draftCalendar, programs.today()));
+  // Écart du 17/12/2026 : échéances bornées au début du programme (`programMilestoneCalendar`).
+  const milestoneCalendar = draftCalendar === null || draft.startDate === null ? null : programMilestoneCalendar(draftCalendar, draft.startDate);
+  // D-706 : une routine commencée (première séance réalisée) ne suit plus son échéance de début.
+  const startedOn = firstRealizedDates((planData?.executions ?? []).map((execution) => ({ ...execution, routineId: execution.link?.routineId ?? null })));
+  const withMilestones = (routine: Routine) =>
+    milestoneCalendar === null ? routine : resolveRoutineMilestones(routine, milestoneCalendar, programs.today(), { startedOn: startedOn.get(routine.id) ?? null });
   // Recette du 15/12/2026, point 101 : la planification ouverte depuis cette modale voit la structure du brouillon (nouvelle phase,
   // début déplacé), pas seulement celle qui est enregistrée.
   const sharedStructure =
     storedId === null || draftCalendar === null || draft.startDate === null || draft.endDate === null
       ? null
-      : { programId: storedId, period: { start: draft.startDate, end: draftCalendar.end }, calendar: draftCalendar, phases: draftSetting.phases };
+      : { programId: storedId, period: { start: draft.startDate, end: draftCalendar.end }, calendar: milestoneCalendar ?? draftCalendar, phases: draftSetting.phases };
   // Dépôt pendant le rendu : simple affectation, sans effet sur l'affichage (lue seulement par la planification ouverte ensuite).
   if (sharedStructure !== null) shareProgramDraftStructure(sharedStructure);
   // Points 101 et 104 (16/12/2026) : routines dont les dates affichées diffèrent de celles enregistrées (plan du programme).

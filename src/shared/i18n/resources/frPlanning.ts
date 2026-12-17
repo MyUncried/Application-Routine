@@ -278,6 +278,8 @@ export const planning = {
     milestone: "Échéance",
     milestoneWheel: "Échéance du programme",
     milestoneProgramStart: "Début du programme",
+    // D-706 (Hermann, 17/12/2026) : début verrouillé dès la première séance réalisée.
+    startedOn: "La routine a commencé le {date}.",
     milestoneProgramEnd: "Fin du programme",
     // Recette du 15/12/2026 (Hermann) : fin à une échéance devenue incompatible avec le début.
     toRedefine: "À redéfinir",

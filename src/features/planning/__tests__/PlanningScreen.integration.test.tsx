@@ -5,7 +5,7 @@ import { Alert, AppState, Linking, ScrollView, StyleSheet, View } from "react-na
 import { durationParameters } from "@/domain/activities/testing/executionParametersFixtures";
 import { EVERY_TIME } from "@/domain/planning/Routine";
 import type { StructuredSessionInput } from "@/domain/sessions/structuredInput";
-import { PlanningScreen } from "@/features/planning/PlanningScreen";
+import { formatShortDate, PlanningScreen } from "@/features/planning/PlanningScreen";
 import { DurationWheelPicker } from "@/features/sessions/DurationWheelPicker";
 import { NumberWheelPicker } from "@/features/sessions/NumberWheelPicker";
 import { pendingPlanningSheet, releasePlanningSheet } from "@/features/planning/planningSheetRelay";
@@ -1035,7 +1035,7 @@ describe("Planifier (CE-UI-12)", () => {
     screen.unmount();
     const [routine] = await planning.listRoutines();
     const getRoutine = jest.spyOn(planning, "getRoutine");
-    primeRoutineOpening({ routine: routine!, program: null });
+    primeRoutineOpening({ routine: routine!, program: null, startedOn: null });
     render(tree({ routineId: routine!.id }));
     // Première image, avant toute lecture : le formulaire est là.
     expect(screen.getByTestId("planning-repetition-row")).toBeTruthy();
@@ -1236,7 +1236,8 @@ describe("Planifier depuis un programme (PROG-CAT-01)", () => {
     // Début « Début de Renforcement » : la fin de Mobilité n'est plus compatible — « À redéfinir » sans ouvrir la modale.
     fireEvent.press(screen.getByTestId("planning-start-date"));
     chooseBound("planning-start-date-drawer", "MILESTONE");
-    turnWheel("planning-start-milestone-wheel", 2);
+    expect(wheelLabels("planning-start-milestone-wheel")).toEqual(["Début du programme", "Début de Renforcement", "Début de Course"]);
+    turnWheel("planning-start-milestone-wheel", 1);
     expect(rowText("planning-start-date", "Début de Renforcement")).toBeTruthy();
     fireEvent.press(screen.getByTestId("planning-start-date"));
     expect(rowText("planning-until-row", "À redéfinir")).toBeTruthy();
@@ -1284,7 +1285,8 @@ describe("Planifier depuis un programme (PROG-CAT-01)", () => {
       await flush();
       fireEvent.press(screen.getByTestId("planning-start-date"));
       chooseBound("planning-start-date-drawer", "MILESTONE");
-      expect(wheelLabels("planning-start-milestone-wheel")).toEqual(["Début du programme", "Début de Mobilité", "Début de Gainage", "Début de Renforcement"]);
+      // Écart du 17/12/2026 : le début de la première phase se confond avec « Début du programme » (une seule ligne).
+      expect(wheelLabels("planning-start-milestone-wheel")).toEqual(["Début du programme", "Début de Gainage", "Début de Renforcement"]);
     } finally {
       releaseProgramDraftStructure("prog-1");
     }
@@ -1603,6 +1605,59 @@ describe("Recette du 23/11/2026 — programme d'une routine en modification", ()
     expect(screen.queryByTestId("planning-name-error")).toBeNull();
     fireEvent.changeText(screen.getByTestId("planning-name"), "");
     expect(screen.getByTestId("planning-name-error").props.children).toBe("Nom obligatoire");
+  });
+
+  /**
+   * D-706 (Hermann, 17/12/2026 : « on ne peut pas déplacer le début d'une routine qui a déjà commencé ») : routine avec une séance
+   * réalisée — Début grisé, non modifiable, avec l'explication ; l'heure reste modifiable (Hermann : « Heure modifiable »).
+   */
+  it("D-706 : routine commencée — date de début grisée avec « La routine a commencé le … », heure modifiable", async () => {
+    const routineId = await mondays();
+    jest.spyOn(planning, "firstRealizedDate").mockResolvedValue(START);
+    const referentials = { listCategories: jest.fn(async () => []) } as unknown as ReferentialService;
+    render(
+      <TestSafeAreaProvider>
+        <SessionServiceContext.Provider value={new SessionService(sessions)}>
+          <ReferentialServiceContext.Provider value={referentials}>
+            <PlanningServiceContext.Provider value={planning}>
+              <ProgramServiceContext.Provider value={programs}>
+                <PlanningScreen params={{ routineId }} />
+              </ProgramServiceContext.Provider>
+            </PlanningServiceContext.Provider>
+          </ReferentialServiceContext.Provider>
+        </SessionServiceContext.Provider>
+      </TestSafeAreaProvider>,
+    );
+    await flush();
+    expect(screen.queryByTestId("planning-start-date")).toBeNull();
+    const locked = screen.getByTestId("planning-start-date-locked");
+    expect(locked.props.accessibilityState).toEqual({ disabled: true });
+    expect(within(locked).getByText(formatShortDate(START))).toBeTruthy();
+    expect(screen.getByTestId("planning-start-locked-notice").props.children).toBe(`La routine a commencé le ${formatShortDate(START)}.`);
+    fireEvent.press(screen.getByTestId("planning-start-time"));
+    expect(expanded("planning-start-time")).toBe(true);
+  });
+
+  it("D-706 : enregistrement d'une routine commencée — début gardé, échéance de début retirée ; la fin reste modifiable", async () => {
+    const routineId = await mondays();
+    const stored = await planning.getRoutine(routineId);
+    if (stored === null) throw new Error("setup");
+    jest.spyOn(planning, "firstRealizedDate").mockResolvedValue(START);
+    const repetition = { unit: "WEEK" as const, every: 1, weekdays: [1 as const], end: { kind: "UNTIL" as const, date: "2030-10-28" } };
+    const saved = await planning.updateRoutine(routineId, {
+      name: stored.name,
+      startDate: "2030-08-12",
+      time: stored.time,
+      repetition,
+      entries: stored.entries,
+      reminderMinutes: null,
+      startMilestone: { kind: "PROGRAM_START" },
+    });
+    expect(saved.status).toBe("SAVED");
+    const after = await planning.getRoutine(routineId);
+    expect(after?.startDate).toBe(START);
+    expect(after?.startMilestone).toBeUndefined();
+    expect(after?.repetition?.end).toEqual({ kind: "UNTIL", date: "2030-10-28" });
   });
 
   it("recette du 14/12/2026 (constats g, j, f) : parcours — « Séances par créneau », sans poignée devant les séances ; « Changer » transmet les séances déjà lues", async () => {

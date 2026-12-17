@@ -57,15 +57,18 @@ describe("D-698 — échéances proposées", () => {
   const value = calendar();
   const kinds = (choices: ReturnType<typeof milestoneChoices>) => choices.map((choice) => serializeMilestone(choice.milestone));
 
-  it("débuts : « Début du programme » puis chaque phase ; fins : chaque phase sauf la dernière, puis « Fin du programme » (maquettes)", () => {
-    expect(kinds(milestoneChoices(value, "START", "2026-09-01"))).toEqual([serializeMilestone(PROGRAM_START), serializeMilestone(phaseStart("a")), serializeMilestone(phaseStart("b")), serializeMilestone(phaseStart("c"))]);
+  // Écart du 17/12/2026 : le début de la première phase est « Début du programme » (une seule ligne). [La roulette des débuts listait
+  // aussi le début de la première phase — remplacé.]
+  it("débuts : « Début du programme » puis chaque phase sauf la première ; fins : chaque phase sauf la dernière, puis « Fin du programme »", () => {
+    expect(kinds(milestoneChoices(value, "START", "2026-09-01"))).toEqual([serializeMilestone(PROGRAM_START), serializeMilestone(phaseStart("b")), serializeMilestone(phaseStart("c"))]);
     expect(kinds(milestoneChoices(value, "END", "2026-09-01"))).toEqual([serializeMilestone(phaseEnd("a")), serializeMilestone(phaseEnd("b")), serializeMilestone(PROGRAM_END)]);
   });
 
   it("seulement aujourd'hui ou plus tard ; une fin antérieure au début n'est pas proposée ; le choix en cours reste listé", () => {
     expect(kinds(milestoneChoices(value, "START", "2026-09-29"))).toEqual([serializeMilestone(phaseStart("b")), serializeMilestone(phaseStart("c"))]);
     expect(kinds(milestoneChoices(value, "END", "2026-09-01", { notBefore: "2026-10-01" }))).toEqual([serializeMilestone(phaseEnd("b")), serializeMilestone(PROGRAM_END)]);
-    expect(kinds(milestoneChoices(value, "START", "2026-10-01", { keep: phaseStart("a") }))[0]).toBe(serializeMilestone(phaseStart("a")));
+    // Début de la première phase gardé sous la forme « Début du programme ».
+    expect(kinds(milestoneChoices(value, "START", "2026-10-01", { keep: phaseStart("a") }))[0]).toBe(serializeMilestone(PROGRAM_START));
   });
 
   it("phase unique : seulement le début et la fin du programme (D-691)", () => {

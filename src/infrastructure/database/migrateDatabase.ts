@@ -65,6 +65,7 @@ import { applyMigration061 } from "./migrations/migration061";
 import { applyMigration062 } from "./migrations/migration062";
 import { applyMigration063 } from "./migrations/migration063";
 import { applyMigration064 } from "./migrations/migration064";
+import { applyMigration065 } from "./migrations/migration065";
 import { backupDatabase } from "./backupDatabase";
 import { repairOrphanRows, SESSION_TREE_TABLES } from "./repairOrphanRows";
 
@@ -599,6 +600,13 @@ export async function migrateDatabase(
     if (pending(63)) {
       await applyMigration064(transaction);
       version = 64;
+    }
+
+    // D-706 : début d'une routine commencée ramené à sa première séance réalisée, sans échéance de début. Un échec laisse
+    // `user_version` à 64.
+    if (pending(64)) {
+      await applyMigration065(transaction);
+      version = 65;
     }
 
     if (version !== targetVersion) {

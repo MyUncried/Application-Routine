@@ -7,6 +7,7 @@ import {
   type ProgramValidationIssue,
 } from "@/domain/programs/Program";
 import { computeProgramCalendar, computeProgramStructure, settingForNewEnd, withNewVersion } from "@/domain/programs/programCalendar";
+import { programMilestoneCalendar } from "@/domain/planning/routineMilestones";
 import { copyProgram, validateProgramCopy, type ProgramCopyDraft, type ProgramCopyIssue } from "@/domain/programs/programCopy";
 import { DEFAULT_PHASE_THEME, phaseColorMap } from "@/domain/programs/phaseThemes";
 import type { ProgramPlanView, ProgramRepository } from "@/domain/programs/ProgramRepository";
@@ -320,7 +321,8 @@ export class ProgramService {
         const members = (await planning.listRoutines()).filter((routine) => routine.programId === program.id);
         // D-698 : échéances des routines recalculées dans le nouveau calendrier (dates, structure D-693, phases) — seule une échéance
         // explicite fait suivre le programme. [D-635, bornes liées par égalité de dates, période étendue seulement — remplacé le 15/12/2026.]
-        const calendar = computeProgramCalendar(nextVersions);
+        // Écart du 17/12/2026 : échéances bornées au début du programme.
+        const calendar = programMilestoneCalendar(computeProgramCalendar(nextVersions), program.startDate);
         for (const routine of members) {
           if (!attached.has(routine.id)) await planning.followProgramPeriod(routine.id, before ?? after, after, calendar);
           if (edit.adjust) removed += await planning.removeOutsidePeriod(routine.id, after.start, after.end);

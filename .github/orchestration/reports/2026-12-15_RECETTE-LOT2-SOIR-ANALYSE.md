@@ -416,3 +416,43 @@ Aucun fichier applicatif modifié.
 - Hypothèses non démontrées (créneau lancé inconnu) : (a) lancement d'un créneau en P1, conforme ; (b) lancement en avance d'un créneau projeté P2, conforme à Q5-2 A mais incohérent avec la mention de l'Agenda ; (c) valeurs non appliquées malgré un palier différent de la référence, défaut à rechercher.
 - Question posée à Hermann : date du créneau lancé, et palier attendu.
 - Tests : aucun test applicable.
+
+## Complément du 17/12/2026 — D-706 (début de routine verrouillé) et deux écarts de recette
+
+- Mission : brief « Programme — début de routine verrouillé (D-706) et deux écarts de recette » (source : branche docs/programmes-paliers-reconciliation-20261210, commit 9285b2d13).
+- Branche `programmes/lot-5-paliers-20261214`, départ `3c88c56d5`.
+- Arbitrage demandé en cours de mission : l'heure de la ligne « Début » d'une routine commencée — réponse de Hermann : « Heure modifiable ».
+
+### 1. D-706 — début verrouillé dès la première séance réalisée (classe B)
+- Planification d'une routine commencée : date de début grisée, non modifiable, explication « La routine a commencé le <date>. » ; ni calendrier ni échéance de début. Heure, fin, répétition, jours, séances par créneau, paliers : modifiables.
+- Le service garde le début d'une routine commencée à l'enregistrement et retire son accroche de début, quelle que soit l'origine.
+- Routine commencée accrochée à une échéance de début : un déplacement ultérieur de la phase ne déplace plus le début (aperçu de la modale du programme et enregistrement) ; la fin suit encore son échéance.
+- Migration 065 : début postérieur à la première séance réalisée ramené à cette date, accroche de début retirée. **Routines corrigées : non listables ici** — la base de l'iPhone n'est pas lue ; la migration s'applique au prochain lancement de l'application.
+- « Séance réalisée » = Exécution complétée liée à la routine ; date = jour local de son départ (interprétation technique, consignée dans la spec).
+- Barre de la frise : non modifiée. Avec le verrou et la migration, plus aucune séance réalisée n'est avant le début. Reste possible (non traité, hors demande) : une séance réalisée après la fin de la routine étire encore la barre.
+
+### 2. Carte « 16 déc. au 27 déc. » (classe A)
+- Cause reproduite par test : programme commencé dont le début est reporté (du 16 au 17) — le calendrier garde le jour de l'ancienne version (nouvelle version à partir de demain) ; « Début du programme » et « Début de la phase 1 » se résolvaient au 16. Pas de décalage de fuseau sur 00:00.
+- Hypothèse non démontrée : historique exact du programme « Test v2 » sur l'iPhone (début initial au 16, puis reporté au 17) — la base n'est pas lue ; c'est le seul chemin trouvé qui produit ce décalage.
+- Correction : les échéances se résolvent dans le programme, jamais avant son début (planification, aperçu et enregistrement de la modale). La routine existante au 16 se corrige au prochain enregistrement du programme. Non traité : la frise commence toujours au premier jour du calendrier (le 16 dans ce cas).
+
+### 3. Roulette des échéances (classe A pour « Phase N », B pour la ligne unique)
+- Phase sans nom : « Phase N », comme sur la frise (au lieu du nom du programme).
+- « Début de la phase 1 » n'est plus proposé : une seule ligne « Début du programme » ; « Fin du programme » couvre la fin de la dernière phase (déjà le cas). Même règle pour la roulette des repos.
+- Signalé, non appliqué : D-691 (registre, branche docs) décrit encore le nom du programme pour une phase sans nom dans le cadre de phase.
+
+### Tests
+- Nouveaux : `routineStart.d706.test.ts` (première séance réalisée ; phase qui bouge après le début ; début ramené ; cas du 16/17 ; roulette), `migration065.routineStart.test.ts` (migration des routines incohérentes, idempotente), `PlanningScreen.integration` (début grisé avec l'explication, heure modifiable ; enregistrement : début gardé, accroche retirée, fin modifiable).
+- Ajustés : roulette sans « Début de la phase 1 » (`programMilestones.d698`, `PlanningScreen.integration`) ; ouverture depuis le Journal (le Journal transmet la date de première séance réalisée) ; numéro de version de la base 64 → 65 (46 fichiers, assertions de version seules).
+- Exécutés : 58 suites ciblées (fichiers touchés et importeurs : planification, Journal, Agenda, programmes, migrations) — 523/524, l'échec (ouverture depuis le Journal) corrigé puis relancé : PlanningScreen et Journal 77 tests, puis le test corrigé, verts. `tsc` et `eslint` propres.
+
+### À vérifier sur iPhone
+1. Ouvre en planification une routine dont une séance est réalisée. Attendu : date de début grise, non touchable, et dessous « La routine a commencé le <date de la séance> » ; l'heure s'ouvre et se change.
+2. Sur cette routine, change la fin (Pendant ou Fin) et enregistre. Attendu : la fin est prise ; le début ne bouge pas.
+3. Routine commencée réglée sur « Début de B » et « Fin de B » : dans le programme, allonge A d'une semaine et enregistre. Attendu : le début de la routine ne bouge pas ; sa fin suit la fin de B.
+4. Routine « Test » de « Test v2 » : rouvre le programme et enregistre-le. Attendu : la carte de la vue Routines affiche « 17 déc. au 27 déc. ».
+5. Planification d'une routine rattachée à un programme à phases, Début « À une échéance ». Attendu : « Début du programme », puis les phases suivantes ; aucune « Début de <phase 1> » ; une phase sans nom s'appelle « Phase N ».
+
+### Fichiers modifiés
+- Code : `src/domain/planning/occurrenceExecutions.ts`, `src/domain/planning/routineMilestones.ts`, `src/domain/programs/programMilestones.ts`, `src/features/planning/PlanningScreen.tsx`, `src/features/planning/PlanningService.ts`, `src/features/planning/JournalScreen.tsx`, `src/features/planning/routineOpeningRelay.ts`, `src/features/programs/ProgramService.ts`, `src/features/programs/ProgramSheetScreen.tsx`, `src/features/programs/ProgramStructureCard.tsx`, `src/features/programs/milestoneLabel.ts`, `src/infrastructure/database/migrations/migration065.ts`, `src/infrastructure/database/migrateDatabase.ts`, `src/infrastructure/database/constants.ts`, `src/shared/i18n/resources/frPlanning.ts`, `enPlanning.ts`.
+- Tests : voir ci-dessus. Documentation : `spec-d703.md` (classes et documents), ce rapport.

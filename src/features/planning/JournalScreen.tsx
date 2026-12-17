@@ -3,7 +3,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
-import type { OccurrenceExecution } from "@/domain/planning/occurrenceExecutions";
+import { firstRealizedDates, type OccurrenceExecution } from "@/domain/planning/occurrenceExecutions";
 import type { IsOccurrenceStarted } from "@/domain/planning/occurrences";
 import { formatLocalDate, type Routine } from "@/domain/planning/Routine";
 import type { Program } from "@/domain/programs/Program";
@@ -253,7 +253,12 @@ export function JournalScreen({ onChangeView }: { readonly onChangeView: (view: 
     // Recette du 14/12/2026, 15 h 40 (page blanche, KO `d697-format`) : routine et programme déjà lus, déposés pour « Planifier ».
     const routine = routines?.find((item) => item.id === routineId);
     if (routine !== undefined) {
-      primeRoutineOpening({ routine, program: routine.programId === undefined || routine.programId === null ? null : programs.get(routine.programId) });
+      primeRoutineOpening({
+        routine,
+        program: routine.programId === undefined || routine.programId === null ? null : programs.get(routine.programId),
+        // D-706 : début verrouillé dès la première séance réalisée, connu dès la première image.
+        startedOn: firstRealizedDates(executions).get(routine.id) ?? null,
+      });
     }
     router.push({ pathname: "/planning", params: { routineId } });
   };

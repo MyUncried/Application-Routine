@@ -307,7 +307,11 @@ export const DATABASE_NAME = "kodjo.db";
  * partielle du début compte dans la première phase et la durée devient la somme des phases ; fin du programme reportée seulement si les
  * phases la dépassaient. 001..063 inchangées.
  */
-export const DATABASE_VERSION = 64;
+/**
+ * **Début des routines commencées (version 65, `migration065`, 17/12/2026)** : D-706 ; une routine dont le début est postérieur à sa
+ * première séance réalisée reprend la date de cette séance comme début, sans échéance de début. 001..064 inchangées.
+ */
+export const DATABASE_VERSION = 65;
 export const LOCAL_USER_SINGLETON_KEY = 1;
 /** Même patron que `LOCAL_USER_SINGLETON_KEY` — le Profil reste un agrégat singleton unique (`migration007`, plan §3.2). */
 export const LOCAL_PROFILE_SINGLETON_KEY = 1;

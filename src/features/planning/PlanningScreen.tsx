@@ -23,9 +23,9 @@ import {
   type Weekday,
 } from "@/domain/planning/Routine";
 import { fillTemplate } from "@/features/activities/movementChoicePresentation";
-import type { MilestoneCalendar } from "@/domain/planning/routineMilestones";
+import { programMilestoneCalendar, type MilestoneCalendar } from "@/domain/planning/routineMilestones";
 import { computeProgramCalendar } from "@/domain/programs/programCalendar";
-import { milestoneChoices, milestoneDate, PROGRAM_END, sameMilestone, withFallback, type MilestoneChoice, type ProgramMilestone } from "@/domain/programs/programMilestones";
+import { canonicalMilestone, milestoneChoices, milestoneDate, PROGRAM_END, sameMilestone, withFallback, type MilestoneChoice, type ProgramMilestone } from "@/domain/programs/programMilestones";
 import { milestoneLabel as milestoneText } from "@/features/programs/milestoneLabel";
 import type { PhaseSetting } from "@/domain/programs/ProgramStructure";
 import { DateCalendar } from "@/features/planning/PlanningControls";
@@ -216,6 +216,11 @@ function todayLocal(): LocalDate {
   return formatLocalDate(new Date());
 }
 
+/** D-706 : routine commencée (`start` non nul) — le début reste `start` après un recadrage des dates ; la fin est gardée. */
+function keptStart(form: FormDraft, start: LocalDate | null): FormDraft {
+  return start === null || form.startDate === start ? form : withStartDate(form, start);
+}
+
 function timeToDate(date: LocalDate, time: LocalTime): Date {
   return occurrenceInstant(date, time);
 }
@@ -259,7 +264,8 @@ export function PlanningScreen({ params }: { readonly params: Params }) {
       ? takeRoutineOpening(params.routineId)
       : null,
   );
-  const [openedForm] = useState(() => (opening === null ? null : draftFromRoutine(opening.routine)));
+  // D-706 : routine commencée connue du Journal — formulaire sans échéance de début.
+  const [openedForm] = useState(() => (opening === null ? null : opening.startedOn != null ? { ...draftFromRoutine(opening.routine), startMilestone: null } : draftFromRoutine(opening.routine)));
   const [initialEntries] = useState(() =>
     fresh && params.sessionId !== undefined ? applySelection([], [params.sessionId], () => Crypto.randomUUID()) : [],
   );
@@ -312,6 +318,23 @@ export function PlanningScreen({ params }: { readonly params: Params }) {
   // Recette du 21/11/2026 (Journal, Hermann : « Si la routine n'a pas été modifiée, valider n'affiche pas le message de
   // confirmation de modification ») : brouillon lu à l'ouverture d'une modification depuis le Journal.
   const loadedForm = useRef<FormDraft | null>(openedForm);
+  // D-706 : date de la première séance réalisée de la routine modifiée (`null` : pas commencée ; `undefined` : pas encore lue).
+  const [startedOn, setStartedOn] = useState<LocalDate | null | undefined>(() => (opening !== null ? opening.startedOn : null));
+  useEffect(() => {
+    if (opening === null || opening.startedOn !== undefined) return undefined;
+    let cancelled = false;
+    planning.firstRealizedDate(opening.routine.id).then(
+      (date) => {
+        if (!cancelled) setStartedOn(date);
+      },
+      () => {
+        if (!cancelled) setStartedOn(null);
+      },
+    );
+    return () => {
+      cancelled = true;
+    };
+  }, [opening, planning]);
   const reminderTouched = useRef(false);
   // Délai choisi pendant que les notifications étaient refusées : appliqué au retour de Réglages s'il est autorisé.
   const pendingReminder = useRef<(() => void) | null>(null);
@@ -408,17 +431,19 @@ export function PlanningScreen({ params }: { readonly params: Params }) {
       }, () => routerRef.current.back());
     } else if (params.routineId !== undefined && opening === null) {
       const routineId = params.routineId;
-      planning.getRoutine(routineId).then((routine) => {
+      Promise.all([planning.getRoutine(routineId), planning.firstRealizedDate(routineId)]).then(([routine, started]) => {
         if (cancelled) return;
         if (routine === null) {
           routerRef.current.back();
           return;
         }
         setMode({ kind: "edit", routineId });
-        const loaded = draftFromRoutine(routine);
+        // D-706 : routine commencée — début gardé, sans échéance de début.
+        setStartedOn(started);
+        const loaded = started === null ? draftFromRoutine(routine) : { ...draftFromRoutine(routine), startMilestone: null };
         loadedForm.current = loaded;
-        // B21 : dates ramenées dans la période dès l'ouverture.
-        setForm(boundedEdit === null ? loaded : reframedInWindow(loaded, boundedEdit.period, todayLocal()));
+        // B21 : dates ramenées dans la période dès l'ouverture (D-706 : début d'une routine commencée inchangé).
+        setForm(boundedEdit === null ? loaded : keptStart(reframedInWindow(loaded, boundedEdit.period, todayLocal()), started === null ? null : loaded.startDate));
       }, () => routerRef.current.back());
     } else if (params.duplicateOf !== undefined) {
       planning.prepareDuplicate(params.duplicateOf).then((draft) => {
@@ -578,9 +603,9 @@ export function PlanningScreen({ params }: { readonly params: Params }) {
     selectedProgram === null
       ? null
       : draftStructure !== null
-        ? { calendar: draftStructure.calendar, phases: draftStructure.phases }
+        ? { calendar: programMilestoneCalendar(draftStructure.calendar, draftStructure.period.start), phases: draftStructure.phases }
         : programStructure?.programId === selectedProgram.id && programStructure.calendar !== null
-        ? { calendar: programStructure.calendar, phases: programStructure.phases }
+        ? { calendar: programMilestoneCalendar(programStructure.calendar, selectedProgram.startDate), phases: programStructure.phases }
         : { calendar: { start: selectedProgram.startDate, end: selectedProgram.endDate, phases: [] }, phases: [] };
   // D-698 : une nouvelle routine rattachée finit par défaut « À une échéance, Fin du programme » (une seule fois par programme
   // choisi ; une routine dupliquée garde les siennes).
@@ -614,7 +639,7 @@ export function PlanningScreen({ params }: { readonly params: Params }) {
   // Recette du 14/12/2026 (Hermann, KO « Format » : « Ouvrir une routine existante : le nom du programme s'ajoute pendant
   // l'ouverture, la synthèse de la zone de contexte change pendant l'ouverture ») : le formulaire n'est rendu qu'une fois la routine,
   // son programme et les séances (noms, durées) lus — rien ne change pendant l'ouverture.
-  const formReady = catalogue.status !== "loading" && programResolved && structureResolved;
+  const formReady = catalogue.status !== "loading" && programResolved && structureResolved && startedOn !== undefined;
 
   const update = (patch: Partial<FormDraft>) => setForm((current) => (current === null ? current : { ...current, ...patch }));
   const close = () => router.back();
@@ -748,7 +773,7 @@ export function PlanningScreen({ params }: { readonly params: Params }) {
   /** B21 : « Modifier les dates » — le brouillon est ramené dans la période ; l'écran reste ouvert. */
   const editDatesInPeriod = () => {
     setNoneInPeriod(false);
-    if (editWindow !== null) setForm((current) => (current === null ? current : reframedInWindow(current, editWindow, todayLocal())));
+    if (editWindow !== null) setForm((current) => (current === null ? current : keptStart(reframedInWindow(current, editWindow, todayLocal()), startedOn === null ? null : current.startDate)));
   };
 
   /**
@@ -989,9 +1014,11 @@ export function PlanningScreen({ params }: { readonly params: Params }) {
    * modifiables pour la fin. Hors programme et occurrence seule : rien ne change.
    */
   const milestonesShown = editing === null && shownProgram !== null && milestoneContext !== null;
-  const startFollows = milestonesShown && form.startMilestone !== null;
+  // D-706 : début verrouillé (modification d'une routine commencée).
+  const startLocked = mode.kind === "edit" && startedOn != null;
+  const startFollows = milestonesShown && !startLocked && form.startMilestone !== null;
   const endFollows = milestonesShown && form.repetitionOn && form.endMilestone !== null;
-  const milestoneLabel = (milestone: ProgramMilestone) => milestoneText(milestone, milestoneContext?.phases ?? [], shownProgram?.name ?? "");
+  const milestoneLabel = (milestone: ProgramMilestone) => milestoneText(milestone, milestoneContext?.phases ?? []);
   const startChoices: readonly MilestoneChoice[] =
     milestoneContext === null ? [] : milestoneChoices(milestoneContext.calendar, "START", today, form.startMilestone === null ? {} : { keep: form.startMilestone });
   /*
@@ -1053,7 +1080,8 @@ export function PlanningScreen({ params }: { readonly params: Params }) {
     redefine = false,
   ): WheelColumn => ({
     values: [...(redefine ? [-1] : []), ...choices.map((_, index) => index)],
-    selected: redefine ? -1 : Math.max(0, choices.findIndex((choice) => sameMilestone(choice.milestone, current))),
+    // Écart du 17/12/2026 : début de la première phase = « Début du programme » (une seule ligne).
+    selected: redefine ? -1 : Math.max(0, choices.findIndex((choice) => current !== null && sameMilestone(choice.milestone, canonicalMilestone(current, milestoneContext?.calendar.phases ?? [])))),
     onChange: (index) => {
       const choice = choices[index];
       if (choice !== undefined) onPick(choice.milestone);
@@ -1373,9 +1401,19 @@ export function PlanningScreen({ params }: { readonly params: Params }) {
                   qu'on a choisi ») : une seule ligne « Début » — date ou échéance, puis l'heure ; la première valeur déplie le segmenté
                   « À une date | À une échéance » (routine rattachée), puis le calendrier ou la roulette des échéances.
                   [D-698 : ligne « Début » portant le segmenté, puis « Date » (date et heure) ou « Échéance » et « Heure » — remplacé.] */}
+              {/* D-706 (Hermann, 17/12/2026 : « on ne peut pas déplacer le début d'une routine qui a déjà commencé ») : routine commencée —
+                  la date de début grisée, non modifiable, avec l'explication ; ni calendrier ni échéance. L'heure reste modifiable
+                  (Hermann, 17/12/2026 : « Heure modifiable »). */}
               <View style={styles.row}>
                 <Text style={styles.rowLabel}>{t.start}</Text>
                 <View style={styles.rowValues}>
+                  {startLocked ? (
+                    <View style={styles.rowValue} accessible accessibilityLabel={`${t.datePicker}, ${startValue}`} accessibilityState={{ disabled: true }} testID="planning-start-date-locked">
+                      <Text style={[styles.rowValueText, styles.rowValueLocked]} numberOfLines={1}>
+                        {startValue}
+                      </Text>
+                    </View>
+                  ) : (
                   <Pressable
                     onPress={() => toggleRow("START_DATE")}
                     accessibilityRole="button"
@@ -1385,6 +1423,7 @@ export function PlanningScreen({ params }: { readonly params: Params }) {
                   >
                     {rowValue(startValue, openRow === "START_DATE", true)}
                   </Pressable>
+                  )}
                   <Pressable
                     onPress={() => toggleRow("START_TIME")}
                     accessibilityRole="button"
@@ -1396,8 +1435,13 @@ export function PlanningScreen({ params }: { readonly params: Params }) {
                   </Pressable>
                 </View>
               </View>
+              {startLocked ? (
+                <Text style={[styles.notice, styles.startedNotice]} testID="planning-start-locked-notice">
+                  {fillTemplate(t.startedOn, { date: formatShortDate(startedOn!) })}
+                </Text>
+              ) : null}
               <PeriodDrawer
-                open={openRow === "START_DATE"}
+                open={openRow === "START_DATE" && !startLocked}
                 height={(milestonesShown ? SEGMENT_ZONE : 0) + (startFollows ? WHEEL_HEIGHT : CALENDAR_ZONE_HEIGHT)}
                 heightDurationMs={fadeMs}
                 separator={separator}
@@ -1963,6 +2007,9 @@ const styles = StyleSheet.create({
   // D-697 : « la valeur sur fond bleu clair » quand sa ligne est dépliée.
   rowValueSelected: { backgroundColor: colors.contextBand },
   rowValueText: { fontFamily: "Inter_600SemiBold", fontWeight: "600", fontSize: 15, color: colors.primary, textAlign: "right" },
+  // D-706 : date de début verrouillée, grisée (gris des valeurs non modifiables de la feuille de copie).
+  rowValueLocked: { color: "#9E9EA6" },
+  startedNotice: { paddingHorizontal: spacing[16], paddingBottom: spacing[8] },
   // KO « Format » (14/12/2026) : lignes du tiroir Programme — nom à gauche, coche à droite pour le programme affiché.
   programOption: { height: 44, flexDirection: "row", alignItems: "center", justifyContent: "space-between", paddingHorizontal: spacing[16], gap: spacing[8] },
   programOptionSeparator: { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.border, marginHorizontal: spacing[12], paddingHorizontal: spacing[4] },
