@@ -82,6 +82,10 @@ describe("présentation de la matrice des paliers", () => {
     expect(levelsSummaryText({ count: 1, activeRank: 1 })).toBe("1 palier défini · P1 actif");
     expect(levelsSummaryText({ count: 3, activeRank: null })).toBe("3 paliers");
     expect(levelsSummaryText({ count: 1, activeRank: null })).toBe("1 palier");
+    // Hermann, 17/12/2026 : critère de déclenchement en toutes lettres.
+    expect(levelsSummaryText({ count: 3, activeRank: null, nature: "DURATION" })).toBe("3 paliers · Après une durée définie");
+    expect(levelsSummaryText({ count: 4, activeRank: 2, nature: "PHASE_TRANSITION" })).toBe("4 paliers définis · P2 actif · Au début de chaque phase");
+    expect(levelsSummaryText({ count: 0, activeRank: null, nature: "MANUAL" })).toBe("Aucun");
   });
 });
 

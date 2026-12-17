@@ -295,3 +295,11 @@ Voir le message final.
   - paliers rapprochés : « P2+ » ;
   - matrice : « Durée du palier » dans les quatre modes, « Jusqu’à la fin » au dernier palier, « Jusqu’au passage » en manuel, nom de la phase en début de phase.
 - Fichiers modifiés : `src/domain/planning/routineLevels.ts`, `src/features/programs/RoutineLevelService.ts`, `src/features/programs/ProgramSheetScreen.tsx`, `src/features/programs/ProgramPlan.tsx`, `src/features/programs/RoutineLevelsSheet.tsx`, `src/features/programs/levelMatrixPresentation.ts`, `src/shared/i18n/resources/frPrograms.ts`, `src/shared/i18n/resources/enPrograms.ts`, les tests correspondants, spec-d703.md, ce rapport.
+
+## Complément du 17/12/2026 — critère de déclenchement dans la synthèse des paliers
+
+- Demande de Hermann : « Ajoute le critère de déclenchement du palier sur ces deux écrans » (carte de routine de l'écran Programme, ligne « Paliers » de « Planifier un parcours ») ; arbitrage : libellé complet.
+- Modification (classe B) : `levelsSummaryText` ajoute « · <critère en toutes lettres> » (« Après une durée définie », « Après N séances », « Au début de chaque phase », « Manuellement »). Aucun autre écran n'utilise cette synthèse.
+- Tests : levelMatrixPresentation.test, PlanningScreen.integration.test, ProgramScreens.test — 135/135 après mise à jour d'une attente ; tsc et eslint propres.
+- À vérifier sur iPhone : texte complet lisible sur les deux écrans (la ligne de la planification peut passer sur deux lignes avec « P2 actif »).
+- Fichiers : `src/features/programs/levelMatrixPresentation.ts`, deux tests, spec-d703.md, ce rapport.

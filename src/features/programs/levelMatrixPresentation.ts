@@ -302,12 +302,22 @@ export function natureChoices(hasPhases: boolean): readonly LevelNature[] {
   return hasPhases ? ["MANUAL", "DURATION", "SESSIONS", "PHASE_TRANSITION"] : ["MANUAL", "DURATION", "SESSIONS"];
 }
 
-/** Synthèse des paliers (ligne « Paliers », carte de routine) : « Aucun », « 4 paliers définis · P2 actif », ou leur nombre avant activation. */
-export function levelsSummaryText(summary: { readonly count: number; readonly activeRank: number | null } | null): string {
+/**
+ * Synthèse des paliers (ligne « Paliers » de la planification, carte de routine) : « Aucun », « 4 paliers définis · P2 actif », ou leur
+ * nombre avant activation ; suivie du critère de déclenchement en toutes lettres, comme la pastille « Paliers déclenchés » (Hermann,
+ * 17/12/2026 : « Ajoute le critère de déclenchement du palier sur ces deux écrans » ; libellé complet).
+ */
+export function levelsSummaryText(summary: { readonly count: number; readonly activeRank: number | null; readonly nature?: LevelNature } | null): string {
   if (summary === null || summary.count === 0) return t.rowNone;
-  if (summary.activeRank !== null)
-    return summary.count === 1 ? t.summaryOneActive : fillTemplate(t.summary, { rank: String(summary.activeRank), count: String(summary.count) });
-  return summary.count === 1 ? t.summaryOne : fillTemplate(t.summaryWaiting, { count: String(summary.count) });
+  const count =
+    summary.activeRank !== null
+      ? summary.count === 1
+        ? t.summaryOneActive
+        : fillTemplate(t.summary, { rank: String(summary.activeRank), count: String(summary.count) })
+      : summary.count === 1
+        ? t.summaryOne
+        : fillTemplate(t.summaryWaiting, { count: String(summary.count) });
+  return summary.nature === undefined ? count : `${count} · ${t.natureChoices[summary.nature]}`;
 }
 
 /** Sous-titre : « <programme> · palier N actif depuis le <date> », ou « Aucun palier ». */

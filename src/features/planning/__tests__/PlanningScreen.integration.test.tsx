@@ -1668,7 +1668,7 @@ describe("Lot 5 — ligne Paliers de la planification", () => {
   it("routine rattachée : « Paliers » avec la synthèse ; toucher ouvre la matrice", async () => {
     mockPush.mockClear();
     const routineId = await setup(true);
-    expect(screen.getByTestId("planning-levels")).toHaveTextContent("Paliers4 paliers définis · P2 actif"); // Constat f (15/12/2026). [« Palier 2 sur 4 » — remplacé.]
+    expect(screen.getByTestId("planning-levels")).toHaveTextContent("Paliers4 paliers définis · P2 actif · Manuellement"); // Constat f (15/12/2026) ; critère de déclenchement (17/12/2026). [« Palier 2 sur 4 » — remplacé.]
     fireEvent.press(screen.getByTestId("planning-levels"));
     expect(mockPush).toHaveBeenCalledWith({ pathname: "/routine-levels", params: { routineId } });
   });

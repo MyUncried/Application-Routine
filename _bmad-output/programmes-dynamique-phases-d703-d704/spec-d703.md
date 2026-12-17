@@ -409,3 +409,7 @@ Toutes les corrections sont de classe B : chaque constat est une demande explici
   - Source normative : registre chapitre 07, D-705, sur la même branche de documentation non fusionnée.
   - Ligne « Durée du palier » dans tous les modes, manuel compris ; cellules « 1 séance », « 2 séances », « 1 sem. », « 10 j », nom de la phase (« Mobilité »), « Jusqu’au passage » (manuel) ; dernier palier « Jusqu’à la fin », non modifiable, dans tous les modes. Roulette inchangée. [Intitulés « Nb de séances », « Durée », « Phase », ligne absente en manuel, « Au début de {phase} », valeur « 8 » / « 10 jours », « — » au dernier palier — remplacés.]
   - Code : `levelMatrixPresentation.ts` (`passRowLabel`, `formatPassValue`), `RoutineLevelsSheet.tsx`, `frPrograms.ts`, `enPrograms.ts`.
+- **Critère de déclenchement dans la synthèse des paliers** (classe B, 17/12/2026) :
+  - Hermann (verbatim) : « Ajoute le critère de déclenchement du palier sur ces deux écrans » (captures : carte de routine de l'écran Programme, ligne « Paliers » de « Planifier un parcours ») ; choix « Libellé complet ».
+  - Règle : la synthèse est suivie du critère en toutes lettres, comme la pastille « Paliers déclenchés » : « 3 paliers · Après une durée définie », « 4 paliers définis · P2 actif · Au début de chaque phase » ; « Aucun » sans palier. [Synthèse sans critère — remplacée.]
+  - Code : `levelsSummaryText` (`levelMatrixPresentation.ts`), utilisée seulement par ces deux écrans.
