@@ -12,6 +12,8 @@ import { ProgramCatalogueBody, ProgramContext, programSwipeActions, useProgramSu
 import { programCounts, visiblePrograms } from "@/features/programs/programPresentation";
 import { PrivacyScreen } from "@/features/programs/PrivacyScreen";
 import { ProgramService } from "@/features/programs/ProgramService";
+import { RoutineLevelService } from "@/features/programs/RoutineLevelService";
+import { SqliteRoutineLevelRepository, sqliteLevelTransaction } from "@/infrastructure/database/repositories/SqliteRoutineLevelRepository";
 import { ProgramServiceContext } from "@/features/programs/ProgramServiceContext";
 import { settingAsPhaseSum } from "@/domain/programs/phaseSumMigration";
 import { ProgramSheetScreen } from "@/features/programs/ProgramSheetScreen";
@@ -472,6 +474,44 @@ describe("CE-PROG-02-C — créer ou configurer un programme (lot 3)", () => {
     expect(await planning.getRoutine(planned.routine.id)).toBeNull();
     expect((await planning.getRoutine(kept.routine.id))?.programId).toBe(program.id);
     expect(await programs.getProgram(program.id)).not.toBeNull();
+  });
+
+  it("recette du 17/12/2026 (autres remarques, a) : paliers modifiés depuis le programme — « Enregistrer » présent ; la croix confirme puis les rétablit", async () => {
+    const levels = new RoutineLevelService({
+      levels: new SqliteRoutineLevelRepository(database),
+      transaction: sqliteLevelTransaction(database),
+      routine: (routineId) => planning.getRoutine(routineId),
+      calendarVersions: (programId) => new SqliteProgramRepository(database).calendarVersions(programId),
+      occurrenceExecutions: async () => [],
+    });
+    programs = new ProgramService({ repository: new SqliteProgramRepository(database), planning, levels, newId: () => `p-${++ids}`, now: () => NOW });
+    const alertSpy = jest.spyOn(Alert, "alert").mockImplementation(() => undefined);
+    const program = await createProgram();
+    const created = await planning.createRoutine({ ...routineDraft(), programId: program.id });
+    if (created.status !== "SAVED") throw new Error(created.status);
+    const routineId = created.routine.id;
+    const level = (position: number) => ({ id: `l${position}`, routineId, position, name: null, passValue: null, passUnit: null });
+    await levels.saveMatrix(routineId, { levels: [level(1)], parameters: [], values: new Map(), nature: "MANUAL" }, "2030-08-10T10:00:00.000Z");
+    const view = render(withService(<ProgramSheetScreen params={{ programId: program.id }} />));
+    await flush();
+    await runFocus();
+    expect(saveButton().props.accessibilityState).toMatchObject({ disabled: true });
+    // Programme > routine > paliers : un palier ajouté, enregistré par la feuille des paliers ; retour au programme.
+    await levels.saveMatrix(routineId, { levels: [level(1), level(2)], parameters: [], values: new Map(), nature: "MANUAL" }, "2030-08-10T11:00:00.000Z");
+    await runFocus();
+    await flush();
+    expect(saveButton().props.accessibilityState).toMatchObject({ disabled: false });
+    fireEvent.press(screen.getByLabelText("Fermer sans enregistrer"));
+    expect(mockBack).not.toHaveBeenCalled();
+    const [title, message, buttons] = alertSpy.mock.calls[alertSpy.mock.calls.length - 1] as [string, string, { text: string; onPress?: () => void }[]];
+    expect([title, message]).toEqual(["Annuler les modifications ?", "Les paliers modifiés depuis le programme reviendront à leur état d’avant."]);
+    expect(buttons.map((button) => button.text)).toEqual(["Continuer", "Annuler les modifications"]);
+    act(() => buttons[1]!.onPress?.());
+    expect(mockBack).toHaveBeenCalledTimes(1);
+    view.unmount();
+    await flush();
+    expect((await levels.summary(routineId, "2030-08-10"))?.count).toBe(1);
+    alertSpy.mockRestore();
   });
 
   it("p4-rattacher : plusieurs routines rendues par la feuille, écrites à l'enregistrement ; « Ajuster les dates » retire les créneaux hors période (lot 2, D-635)", async () => {

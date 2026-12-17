@@ -128,6 +128,7 @@ export const enScreensComposition: Pick<FrResource["screens"], "composition"> = 
     // Recette E du 28/10/2026 (Hermann, e5-12) : une Séance archivée s’ouvre en consultation seule.
     consultation: {
       title: "Archived workout",
+      activeTitle: "View workout",
       notice: "Archived workout: view only. Restore it from the Catalog to edit it.",
     },
     // PRE-6 (story 3.1, CIR-10, Figma `8328:28667`) : en-tête du Circuit — titre, unité du

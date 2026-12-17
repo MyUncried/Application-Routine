@@ -6,6 +6,7 @@ import { GestureHandlerRootView } from "react-native-gesture-handler";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { addDays, formatLocalDate, type LocalDate, type Routine } from "@/domain/planning/Routine";
+import type { RoutineLevelsSnapshot } from "@/domain/planning/RoutineLevelRepository";
 import {
   draftFromProgram,
   emptyProgramDraft,
@@ -147,6 +148,14 @@ export function ProgramSheetScreen({ params }: { readonly params: Params }) {
   const createdRoutinesRef = useRef<Set<string>>(new Set());
   const knownRoutinesRef = useRef<ReadonlySet<string> | null>(null);
   const committedRef = useRef(false);
+  // Recette du 17/12/2026 (autres remarques, a — Hermann : « quand on change un palier, en passant par le programme > routine >
+  // palier, le bouton enregistrer n'apparaît pas […] Il faut que la croix annule les modifications avec un message de confirmation,
+  // et que le bouton enregistrer soit alors présent ») : paliers des routines du programme pris à l'ouverture ; modifiés depuis :
+  // « Enregistrer » actif, la croix demande confirmation et les rétablit. [Paliers enregistrés par leur feuille, sans retour possible
+  // depuis le programme — remplacé.]
+  const levelSnapshotRef = useRef<RoutineLevelsSnapshot | null>(null);
+  const [levelsChanged, setLevelsChanged] = useState(false);
+  const levelsChangedRef = useRef(false);
   const programsRef = useRef(programs);
   useEffect(() => {
     programsRef.current = programs;
@@ -154,6 +163,10 @@ export function ProgramSheetScreen({ params }: { readonly params: Params }) {
   useEffect(
     () => () => {
       if (committedRef.current) return;
+      const snapshot = levelSnapshotRef.current;
+      const levels = programsRef.current.routineLevels;
+      if (levelsChangedRef.current && snapshot !== null && levels !== null)
+        levels.restore(snapshot).catch((error: unknown) => console.error("Les paliers n'ont pas pu être rétablis.", error));
       const routinesToDelete = [...createdRoutinesRef.current];
       const programToDelete = createdProgramRef.current;
       if (routinesToDelete.length === 0 && programToDelete === null) return;
@@ -385,6 +398,26 @@ export function ProgramSheetScreen({ params }: { readonly params: Params }) {
           knownRoutinesRef.current = null;
         }
         setRoutines(list);
+        const levels = programs.routineLevels;
+        if (levels === null) return;
+        const taken = levelSnapshotRef.current;
+        if (taken === null) {
+          levels.snapshot(list.map((routine) => routine.id)).then(
+            (snapshot) => {
+              if (levelSnapshotRef.current === null) levelSnapshotRef.current = snapshot;
+            },
+            () => undefined,
+          );
+          return;
+        }
+        levels.snapshot(taken.routineIds).then(
+          (current) => {
+            const differs = current !== null && JSON.stringify(current.tables) !== JSON.stringify(taken.tables);
+            levelsChangedRef.current = differs;
+            setLevelsChanged(differs);
+          },
+          () => undefined,
+        );
       },
       () => undefined,
     );
@@ -507,6 +540,7 @@ export function ProgramSheetScreen({ params }: { readonly params: Params }) {
     attaching.length > 0 ||
     detaching.size > 0 ||
     plannedHere ||
+    levelsChanged ||
     !sameDraft(draft, draftFromProgram(stored)) ||
     (setting !== null && storedSetting !== null && serializeCalendarSetting(setting) !== serializeCalendarSetting(storedSetting));
   const canSave = issues.length === 0 && !saving && changed;
@@ -1385,7 +1419,16 @@ export function ProgramSheetScreen({ params }: { readonly params: Params }) {
           [En-tête `FixedHeader` et bande pleine propre à l'écran — remplacé.] */}
       <NativeSheetTop
         title={title}
-        onClose={() => router.back()}
+        onClose={() => {
+          if (!levelsChanged) {
+            router.back();
+            return;
+          }
+          Alert.alert(t.discardTitle, t.discardMessage, [
+            { text: t.discardKeep, style: "cancel" },
+            { text: t.discardConfirm, style: "destructive", onPress: () => router.back() },
+          ]);
+        }}
         closeAccessibilityLabel={t.cancel}
         headerBackground={colors.catalogueProgramsBackground}
         bandColor={colors.catalogueProgramsContext}

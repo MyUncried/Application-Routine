@@ -67,4 +67,14 @@ export interface RoutineLevelRepository {
   setOccurrenceLevel(routineId: string, occurrenceKey: string, levelId: string): Promise<void>;
   /** Palier appliqué à chaque exécution liée aux occurrences de la routine. */
   executionLevels(routineId: string): Promise<ReadonlyMap<string, string>>;
+  /**
+   * Recette du 17/12/2026 (autres remarques, a) : instantané des paliers de routines (paliers, paramètres suivis, valeurs, natures,
+   * passages, événements), puis retour à cet instantané — la croix de la modale du programme annule les paliers modifiés depuis
+   * la modale. Absent : non pris en charge.
+   */
+  snapshot?(routineIds: readonly string[]): Promise<RoutineLevelsSnapshot>;
+  restore?(snapshot: RoutineLevelsSnapshot): Promise<void>;
 }
+
+/** Lignes brutes des tables des paliers des routines concernées (opaque hors du dépôt). */
+export type RoutineLevelsSnapshot = { readonly routineIds: readonly string[]; readonly tables: Readonly<Record<string, readonly Record<string, unknown>[]>> };

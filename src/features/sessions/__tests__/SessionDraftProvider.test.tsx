@@ -289,6 +289,21 @@ describe("SessionDraftProvider — mode modification (T01-S10)", () => {
     expect(captured.draft.sourceSessionId).toBe("archived-1");
   });
 
+  it("autres remarques du 17/12/2026, c : une Séance active ouverte avec consult s’ouvre en consultation seule ; sans, en modification", async () => {
+    const getSessionForEdit = newGetForEdit();
+    getSessionForEdit.mockResolvedValue({ status: "OK", session: aSession() });
+    let captured!: SessionDraftContextValue;
+    renderWithService({ getSessionForEdit } as unknown as SessionService, (value) => (captured = value));
+    act(() => {
+      captured.hydrateFromSession?.("session-1", { consult: true });
+    });
+    await waitFor(() => expect(captured.editStatus).toBe("consulting"));
+    act(() => {
+      captured.hydrateFromSession?.("session-2");
+    });
+    await waitFor(() => expect(captured.editStatus).toBe("ready"));
+  });
+
   it("reports error on a technical failure and retryHydration re-runs the load", async () => {
     const getSessionForEdit = newGetForEdit();
     getSessionForEdit.mockRejectedValueOnce(new Error("db down"));

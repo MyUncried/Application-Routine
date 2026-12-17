@@ -176,6 +176,11 @@ export const programs = {
     periodDaysAccessibility: "Durée de la période, {value} jours",
     /** D-633 : « Enregistrer » pleine largeur en bas. */
     saveLabel: "Enregistrer",
+    /** Recette du 17/12/2026 (autres remarques, a) : croix après une modification des paliers depuis le programme. */
+    discardTitle: "Annuler les modifications ?",
+    discardMessage: "Les paliers modifiés depuis le programme reviendront à leur état d’avant.",
+    discardKeep: "Continuer",
+    discardConfirm: "Annuler les modifications",
     /** CE-PROG-02-C, état vide. */
     /** D-633 : options du bouton « + ». */
     addPhase: "Ajouter une phase",
@@ -748,5 +753,13 @@ export const programs = {
     passManually: "Passer au palier suivant",
     lastLevel: "Dernier palier",
     agendaLevel: "Palier {rank}",
+    /**
+     * Recette du 17/12/2026 (autres remarques, b — Hermann : « écrire sur la troisième ligne de la carte, aligné à droite "1er palier
+     * sur N" / "2e palier sur N", ou "2nd palier sur 2", "er", "e", et "nd" en exposant ») : rang, exposant, suite.
+     */
+    cardFirst: "er",
+    cardOther: "e",
+    cardSecondOfTwo: "nd",
+    cardRest: " palier sur {count}",
   },
 } as const;

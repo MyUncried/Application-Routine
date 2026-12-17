@@ -397,3 +397,25 @@ describe("phases de la feuille (« À la transition de phase », Hermann, 14/12/
     expect(editor?.levelPhaseIndex.get("L1")).toBe(0);
   });
 });
+
+describe("recette du 17/12/2026 (autres remarques, a) — croix de la modale du programme", () => {
+  it("instantané puis retour : paliers ajoutés retirés, palier supprimé rétabli, nature et passages rétablis", async () => {
+    const services = build(database);
+    const routineId = await attachedRoutine(services);
+    const two = [level(1, 3, "DAY"), level(2, null, null)].map((l) => ({ ...l, routineId }));
+    await services.levels.saveMatrix(routineId, { levels: two, parameters: [], values: new Map(), nature: "DURATION" }, "2030-08-10T10:00:00.000Z");
+    const before = await services.repository.load(routineId);
+    const snapshot = await services.levels.snapshot([routineId]);
+    if (snapshot === null) throw new Error("instantané");
+    // Modification depuis la feuille des paliers : P2 supprimé, P3 ajouté, nature changée.
+    const changed = [level(1, 5, "DAY"), level(3, null, null)].map((l) => ({ ...l, routineId }));
+    await services.levels.saveMatrix(routineId, { levels: changed, parameters: [], values: new Map(), nature: "MANUAL" }, "2030-08-10T11:00:00.000Z");
+    expect((await services.repository.load(routineId)).levels.map((l) => l.id)).not.toEqual(before.levels.map((l) => l.id));
+    await services.levels.restore(snapshot);
+    const after = await services.repository.load(routineId);
+    expect(after.levels).toEqual(before.levels);
+    expect(after.natures).toEqual(before.natures);
+    expect(after.passages).toEqual(before.passages);
+    expect(await services.levels.snapshot([routineId])).toEqual(snapshot);
+  });
+});

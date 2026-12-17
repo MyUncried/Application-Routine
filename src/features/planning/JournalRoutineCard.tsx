@@ -8,6 +8,7 @@ import { AccentBar, GLASS_BODY_STOPS, GLASS_FRAME_STOPS, GlassSurface, GradientF
 import { CIRCUIT_REVEAL_BEZIER } from "@/features/sessions/CircuitHeader";
 import { fitCategoryCount } from "@/features/sessions/SessionCard";
 import { strings } from "@/shared/i18n";
+import { fillTemplate } from "@/features/activities/movementChoicePresentation";
 import { CheckBox } from "@/shared/ui/CheckBox";
 import { MOTION_ZONE_MS } from "@/shared/ui/motion";
 import { colors, layout, spacing, type } from "@/shared/ui/tokens";
@@ -86,6 +87,7 @@ export function JournalRoutineCard({
   repetition = "",
   exercises = [],
   progress = 0,
+  level = null,
   planned,
   expanded,
   onOpen,
@@ -122,6 +124,12 @@ export function JournalRoutineCard({
   readonly exercises?: readonly string[];
   /** D-695 : part remplie de la jauge d'avancement, de 0 à 1 (créneaux complétés / planifiés). */
   readonly progress?: number;
+  /**
+   * Recette du 17/12/2026 (autres remarques, b — Hermann : « écrire sur la troisième ligne de la carte, aligné à droite "1er palier
+   * sur N" / "2e palier sur N", ou "2nd palier sur 2", "er", "e", et "nd" en exposant. Si il n'y a pas de palier, ne rien écrire ») :
+   * palier actif et nombre de paliers ; `null` : rien.
+   */
+  readonly level?: { readonly rank: number; readonly count: number } | null;
   /** Au moins une occurrence à venir : teinte bleue. */
   readonly planned: boolean;
   readonly expanded: boolean;
@@ -343,12 +351,29 @@ export function JournalRoutineCard({
         {/* D-695 (14/12/2026) : lignes 2 (exercices, 9 sous le nom) et 3 (fréquence, 3 plus bas), au bord du nom (après le chevron).
             [13/12/2026 : pastille du programme et répétition en ligne 2, exercices en ligne 3 — remplacé.] */}
         {exercises.length === 0 ? null : <ExercisesLine names={exercises} style={styles.exercisesLine} testID={`${testID}-exercises`} />}
-        {repetition === "" ? null : (
-          <Text style={[styles.secondary, styles.repetition, styles.textColumn, exercises.length === 0 ? styles.exercisesLine : styles.frequency]} maxFontSizeMultiplier={MAX_SCALE} numberOfLines={1} testID={`${testID}-repetition`}>
-            {repetition}
-          </Text>
+        {repetition === "" && level === null ? null : (
+          <View style={[styles.thirdLine, styles.textColumn, exercises.length === 0 ? styles.exercisesLine : styles.frequency]} testID={`${testID}-line3`}>
+            <Text style={[styles.secondary, styles.repetition, styles.thirdLineLead]} maxFontSizeMultiplier={MAX_SCALE} numberOfLines={1} testID={`${testID}-repetition`}>
+              {repetition}
+            </Text>
+            {level === null ? null : <LevelRank rank={level.rank} count={level.count} testID={`${testID}-level`} />}
+          </View>
         )}
       </Pressable>
+    </View>
+  );
+}
+
+/** Autres remarques du 17/12/2026, b : « 1er palier sur N », « 2e palier sur N », « 2nd palier sur 2 », suffixe en exposant. */
+function LevelRank({ rank, count, testID }: { readonly rank: number; readonly count: number; readonly testID: string }) {
+  const tl = strings.programs.levels;
+  const suffix = rank === 1 ? tl.cardFirst : rank === 2 && count === 2 ? tl.cardSecondOfTwo : tl.cardOther;
+  const rest = fillTemplate(tl.cardRest, { count: String(count) });
+  return (
+    <View style={styles.levelRank} accessible accessibilityLabel={`${rank}${suffix}${rest}`} testID={testID}>
+      <Text style={styles.secondary} maxFontSizeMultiplier={MAX_SCALE}>{String(rank)}</Text>
+      <Text style={[styles.secondary, styles.levelSuperscript]} maxFontSizeMultiplier={MAX_SCALE} testID={`${testID}-suffix`}>{suffix}</Text>
+      <Text style={styles.secondary} maxFontSizeMultiplier={MAX_SCALE}>{rest}</Text>
     </View>
   );
 }
@@ -550,6 +575,10 @@ const styles = StyleSheet.create({
   textColumn: { marginLeft: 16 + 2, flexShrink: 1 },
   exercisesLine: { marginTop: 9 },
   frequency: { marginTop: 3 },
+  thirdLine: { flexDirection: "row", alignItems: "center", gap: 8 },
+  thirdLineLead: { flex: 1 },
+  levelRank: { flexDirection: "row", alignItems: "flex-start" },
+  levelSuperscript: { fontSize: 8, lineHeight: 10 },
   // Hermann, 15/12/2026 (écran Routines) : « mettre la fréquence de la carte de routine en gras ».
   repetition: { fontFamily: "Inter_600SemiBold", fontWeight: "600" },
   // Recette du 14/12/2026 (Routines) : zone dépliée — fond de la carte (`row`) sous la bande de prolongement, sur toute la largeur ;

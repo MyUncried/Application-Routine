@@ -5,6 +5,7 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { fillTemplate } from "@/features/activities/movementChoicePresentation";
 import { requestFilterSheet } from "@/features/activities/filterSheetRelay";
+import { COMPOSITION_MODAL_PRESENTATION } from "@/features/sessions/compositionRoutePresentation";
 import { SessionCard } from "@/features/sessions/SessionCard";
 import { sessionCardAccessibilityLabel } from "@/features/sessions/SessionCatalogueList";
 import { isSessionCatalogueFiltered, sessionCatalogueContext } from "@/features/sessions/sessionCatalogueContext";
@@ -77,9 +78,11 @@ export function PlanningSelection({
         style={styles.item}
         testID={`planning-selection-${projection.id}`}
       >
-        {/* La photo ouvre la fiche du Mouvement (Hermann, 14/12/2026) ; le reste de la carte coche la séance. */}
+        {/* Recette du 17/12/2026 (autres remarques, c — Hermann : « quand on appui sur le bouton c’est la séance qu’il faut ouvrir en
+            lecture seule, pas le fiche de mouvement ») : la photo ouvre la Séance en consultation seule (Composition, modale) ; le
+            reste de la carte coche la séance. [La photo ouvre la fiche du Mouvement (Hermann, 14/12/2026) — remplacé.] */}
         <View pointerEvents="box-none">
-          <SessionCard projection={projection} context="planning" onMovementPress={(movementId) => router.push({ pathname: "/movement-sheet", params: { movementId } })} />
+          <SessionCard projection={projection} context="planning" onMovementPress={() => router.push({ pathname: "/composition", params: { sessionId: projection.id, consult: "1", presentation: COMPOSITION_MODAL_PRESENTATION } })} />
         </View>
         <View style={[styles.check, checked ? styles.checkOn : null]} pointerEvents="none" testID={`planning-selection-${projection.id}-${checked ? "checked" : "unchecked"}`}>
           {checked ? <FadeText style={styles.checkOrder}>{order}</FadeText> : null}

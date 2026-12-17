@@ -272,6 +272,11 @@ describe("rendu : cadres dans le tableau", () => {
     // [Ramené dans le tableau (bord moins 12 et retrait) — remplacé.]
     expect(StyleSheet.flatten(screen.getByTestId("program-phases-add-slot").props.style)).toMatchObject({ left: edge - 12 });
     expect(StyleSheet.flatten(screen.getByTestId("program-phases-add-layer").props.style)).toMatchObject({ width: W + 12, overflow: "hidden" });
+    // Autres remarques du 17/12/2026, d : au début du programme (défilement 0), le bord droit de C est hors de la vue ; le « + » le suit
+    // (décalage = −défilement), il n’est plus retenu au bord de la vue. [Retenu au bord droit de la vue — remplacé.]
+    const transform = StyleSheet.flatten(screen.getByTestId("program-phases-add-slot").props.style).transform as { translateX: number }[];
+    expect(edge).toBeGreaterThan(W);
+    expect(transform[0]!.translateX).toBeCloseTo(0);
   });
 });
 

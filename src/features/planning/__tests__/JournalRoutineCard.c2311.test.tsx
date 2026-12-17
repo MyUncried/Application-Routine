@@ -84,7 +84,8 @@ describe("JournalRoutineCard — carte complète (D-695)", () => {
     expect(label.join("")).toBe("Squat · Burpee");
     expect(StyleSheet.flatten(screen.getByTestId("card-exercises").props.style).marginTop).toBe(9);
     expect(screen.getByTestId("card-repetition").props.children).toBe("3 fois par semaine");
-    expect(StyleSheet.flatten(screen.getByTestId("card-repetition").props.style).marginTop).toBe(3);
+    // Autres remarques du 17/12/2026, b : marge portée par la ligne 3 (fréquence et palier).
+    expect(StyleSheet.flatten(screen.getByTestId("card-line3").props.style).marginTop).toBe(3);
     // Hermann, 15/12/2026 : fréquence en gras.
     expect(StyleSheet.flatten(screen.getByTestId("card-repetition").props.style)).toMatchObject({ fontFamily: "Inter_600SemiBold", fontWeight: "600" });
     expect(screen.queryByTestId("card-program")).toBeNull();
@@ -150,5 +151,26 @@ describe("JournalRoutineCard — carte complète (D-695)", () => {
     expect((screen.getByTestId("card-exercises-label").props.children as unknown[]).join("")).toBe("Squat +");
     layout("card-exercises", 200);
     expect((screen.getByTestId("card-exercises-label").props.children as unknown[]).join("")).toBe("Squat · Burpee · Pompes");
+  });
+});
+
+describe("autres remarques du 17/12/2026, b — palier sur la ligne 3 de la carte", () => {
+  const full = { date: "1 déc.", name: "Genou", planned: true, expanded: false, onOpen: () => undefined, onToggleExpanded: () => undefined, repetition: "Tous les jours", testID: "card" };
+  it.each([
+    [1, 3, "er", "1er palier sur 3"],
+    [2, 3, "e", "2e palier sur 3"],
+    [3, 3, "e", "3e palier sur 3"],
+    [2, 2, "nd", "2nd palier sur 2"],
+  ])("palier %i sur %i : suffixe « %s » en exposant", (rank, count, suffix, label) => {
+    render(<JournalRoutineCard {...full} level={{ rank, count }} />);
+    expect(screen.getByTestId("card-level").props.accessibilityLabel).toBe(label);
+    const sup = screen.getByTestId("card-level-suffix");
+    expect(sup.props.children).toBe(suffix);
+    expect(StyleSheet.flatten(sup.props.style).fontSize).toBeLessThan(StyleSheet.flatten(screen.getByTestId("card-repetition").props.style).fontSize as number);
+  });
+  it("sans palier : rien", () => {
+    render(<JournalRoutineCard {...full} level={null} />);
+    expect(screen.queryByTestId("card-level")).toBeNull();
+    expect(screen.getByTestId("card-repetition")).toBeTruthy();
   });
 });

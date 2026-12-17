@@ -83,7 +83,7 @@ describe("PlanningSelection", () => {
 });
 
 describe("PlanningSelection — photo d'une séance (Hermann, 14/12/2026)", () => {
-  it("toucher une image de la mosaïque ouvre la fiche de son Mouvement, sans cocher la séance ; le reste de la carte coche", () => {
+  it("toucher une image de la mosaïque ouvre la séance en lecture seule (17/12/2026, c), sans cocher la séance ; le reste de la carte coche", () => {
     mockPush.mockClear();
     const withPhotos = {
       ...projection("a", "Alpha"),
@@ -98,7 +98,8 @@ describe("PlanningSelection — photo d'une séance (Hermann, 14/12/2026)", () =
       </TestSafeAreaProvider>,
     );
     fireEvent.press(screen.getByTestId("session-card-a-mosaic-cell-0"));
-    expect(mockPush).toHaveBeenCalledWith({ pathname: "/movement-sheet", params: { movementId: "mvt-squat" } });
+    // Autres remarques du 17/12/2026, c : la Séance en consultation seule. [Fiche du Mouvement — remplacé.]
+    expect(mockPush).toHaveBeenCalledWith({ pathname: "/composition", params: { sessionId: "a", consult: "1", presentation: "modal" } });
     expect(screen.getByTestId("planning-selection-a-unchecked")).toBeTruthy();
     // Ancienne occurrence sans Mouvement : pas de fiche.
     expect(screen.getByTestId("session-card-a-mosaic-cell-1").props.onClick).toBeUndefined();

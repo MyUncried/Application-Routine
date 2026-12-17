@@ -12,7 +12,7 @@ import {
 import { occurrenceExecutionStatus, type OccurrenceExecution, type OccurrenceLink } from "@/domain/planning/occurrenceExecutions";
 import { occurrencesBetween } from "@/domain/planning/occurrences";
 import { endDateForCount, forEndUnit, routineDisplayName, type LocalDate, type Routine } from "@/domain/planning/Routine";
-import type { RoutineLevelRepository, RoutineLevelState, StoredLevelPassage, TrackedParameter } from "@/domain/planning/RoutineLevelRepository";
+import type { RoutineLevelRepository, RoutineLevelsSnapshot, RoutineLevelState, StoredLevelPassage, TrackedParameter } from "@/domain/planning/RoutineLevelRepository";
 import {
   deriveLevelPassages,
   firstLevelActivation,
@@ -400,6 +400,20 @@ export class RoutineLevelService {
     levelId = levelId ?? view.activeLevel?.id ?? null;
     if (levelId === null) return null;
     return { levelId, assignments: await this.assignmentsOf(view.state, levelId, sessionId) };
+  }
+
+  /**
+   * Recette du 17/12/2026 (autres remarques, a) : instantané des paliers des routines du programme à l'ouverture de sa modale, et
+   * retour à cet instantané quand la modale est annulée. `null` : non pris en charge.
+   */
+  async snapshot(routineIds: readonly string[]): Promise<RoutineLevelsSnapshot | null> {
+    return (await this.dependencies.levels.snapshot?.(routineIds)) ?? null;
+  }
+
+  async restore(snapshot: RoutineLevelsSnapshot): Promise<void> {
+    await this.dependencies.transaction(async (levels) => {
+      await levels.restore?.(snapshot);
+    });
   }
 
   /** Valeurs d'un palier pour une séance de la routine (paramètres suivis ; « — » laisse la référence). */

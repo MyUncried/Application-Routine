@@ -475,6 +475,11 @@ export function JournalScreen({ onChangeView }: { readonly onChangeView: (view: 
                   repetition={journalRepetitionLabel(routine)}
                   exercises={journalExerciseNames(sessions)}
                   progress={routineProgress(routine, executions, isStarted).ratio}
+                  // Autres remarques du 17/12/2026, b : « 1er palier sur N » à droite de la ligne 3 ; sans palier, rien.
+                  level={(() => {
+                    const levels = levelSummaries.get(routine.id);
+                    return levels === undefined || levels.activeRank === null || levels.count === 0 ? null : { rank: levels.activeRank, count: levels.count };
+                  })()}
                   planned={isActive(routine)}
                   // D-638 : verre argenté, traits à la teinte foncée du programme (argent foncé sans programme).
                   glass={{ accent: row.program === null ? null : journalGroupDeepColor(row.program) }}

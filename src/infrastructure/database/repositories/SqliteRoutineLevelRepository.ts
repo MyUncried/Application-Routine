@@ -2,6 +2,7 @@ import type {
   LevelEvent,
   LevelEventKind,
   RoutineLevelRepository,
+  RoutineLevelsSnapshot,
   RoutineLevelState,
   StoredLevelPassage,
   TrackedParameter,
@@ -31,8 +32,58 @@ const ORIGINS: readonly LevelPassageOrigin[] = ["START", "RULE", "MANUAL"];
 const KINDS: readonly LevelEventKind[] = ["ACTIVE_EDITED", "ALIGNED", "PARAMETER_DROPPED"];
 
 /** Paliers des routines (migration 061). Les écritures se font dans la transaction de l'appelant lorsqu'il en ouvre une (T3). */
+/**
+ * Tables des paliers d'une routine, clé primaire et sélection des lignes d'un ensemble de routines (`?` répété). Ordre : celui
+ * des insertions (clés étrangères) ; les suppressions se font à rebours.
+ */
+const LEVEL_TABLES: readonly { readonly name: string; readonly key: readonly string[]; readonly where: (marks: string) => string }[] = [
+  { name: "routine_levels", key: ["id"], where: (marks) => `routine_id IN (${marks})` },
+  { name: "routine_tracked_parameters", key: ["id"], where: (marks) => `routine_id IN (${marks})` },
+  { name: "routine_level_values", key: ["level_id", "parameter_id"], where: (marks) => `level_id IN (SELECT id FROM routine_levels WHERE routine_id IN (${marks}))` },
+  { name: "routine_level_natures", key: ["routine_id", "effective_from"], where: (marks) => `routine_id IN (${marks})` },
+  { name: "routine_level_passages", key: ["routine_id", "level_id"], where: (marks) => `routine_id IN (${marks})` },
+  { name: "routine_level_events", key: ["id"], where: (marks) => `routine_id IN (${marks})` },
+];
+
 export class SqliteRoutineLevelRepository implements RoutineLevelRepository {
   constructor(private readonly database: Database) {}
+
+  async snapshot(routineIds: readonly string[]): Promise<RoutineLevelsSnapshot> {
+    const tables: Record<string, readonly Record<string, unknown>[]> = {};
+    if (routineIds.length === 0) return { routineIds, tables };
+    const marks = routineIds.map(() => "?").join(", ");
+    for (const table of LEVEL_TABLES) tables[table.name] = await this.database.getAllAsync<Record<string, unknown>>(`SELECT * FROM ${table.name} WHERE ${table.where(marks)}`, [...routineIds]);
+    return { routineIds, tables };
+  }
+
+  /**
+   * Retour à l'instantané, dans la transaction de l'appelant : lignes ajoutées depuis supprimées (à rebours), lignes de l'instantané
+   * rétablies en place (`ON CONFLICT … DO UPDATE`, sans suppression : les références vers un palier existant sont conservées).
+   */
+  async restore(snapshot: RoutineLevelsSnapshot): Promise<void> {
+    if (snapshot.routineIds.length === 0) return;
+    const marks = snapshot.routineIds.map(() => "?").join(", ");
+    const keyOf = (key: readonly string[], row: Record<string, unknown>) => JSON.stringify(key.map((column) => row[column]));
+    for (const table of [...LEVEL_TABLES].reverse()) {
+      const kept = new Set((snapshot.tables[table.name] ?? []).map((row) => keyOf(table.key, row)));
+      const current = await this.database.getAllAsync<Record<string, unknown>>(`SELECT ${table.key.join(", ")} FROM ${table.name} WHERE ${table.where(marks)}`, [...snapshot.routineIds]);
+      for (const row of current) {
+        if (kept.has(keyOf(table.key, row))) continue;
+        await this.database.runAsync(`DELETE FROM ${table.name} WHERE ${table.key.map((column) => `${column} = ?`).join(" AND ")}`, table.key.map((column) => row[column] as string));
+      }
+    }
+    for (const table of LEVEL_TABLES) {
+      for (const row of snapshot.tables[table.name] ?? []) {
+        const columns = Object.keys(row);
+        const others = columns.filter((column) => !table.key.includes(column));
+        const update = others.length === 0 ? "NOTHING" : `UPDATE SET ${others.map((column) => `${column} = excluded.${column}`).join(", ")}`;
+        await this.database.runAsync(
+          `INSERT INTO ${table.name} (${columns.join(", ")}) VALUES (${columns.map(() => "?").join(", ")}) ON CONFLICT(${table.key.join(", ")}) DO ${update}`,
+          columns.map((column) => row[column] as string | number | null),
+        );
+      }
+    }
+  }
 
   async load(routineId: string): Promise<RoutineLevelState> {
     const levels = await this.database.getAllAsync<LevelRow>("SELECT * FROM routine_levels WHERE routine_id = ? ORDER BY position", [routineId]);
