@@ -409,3 +409,10 @@ Aucun fichier applicatif modifié.
   - Les créneaux de la frise suivent la routine prévisualisée, comme la barre.
 
 - Tests : aucun test applicable.
+
+### 1 bis. Précision de Hermann : valeurs du palier absentes aussi de l'écran « Avant la séance » et pendant l'exécution — diagnostic
+- Lecture : au lancement, `ExecutionScreen.resolveLaunch` appelle `RoutineLevelService.launchLevel`. Le palier retenu est le palier figé du créneau s'il est déjà commencé, sinon le **palier actif aujourd'hui**, y compris pour un rattrapage (plan détaillé du lot 5 § 1.2, Q5-2 A). Ses valeurs sont appliquées à la séance (`applyLevel`, `ExecutionService.prepare`). L'écran « Avant la séance » et l'exécution montrent donc les valeurs du palier actif, pas celles du palier affiché dans l'Agenda pour un créneau à venir.
+- Routine « 3x Pont fessier… » (capture 14:47) : P1 actif depuis le 15/12, et P1 vaut la référence (1 tour, 3 séries, 3 × 15). Une séance lancée aujourd'hui montre donc 3 × 15, ce qui est conforme. Une séance d'un créneau affiché « Palier 2 » (22/12), lancée en avance, montre aussi P1 : la mention de l'Agenda et le lancement divergent.
+- Hypothèses non démontrées (créneau lancé inconnu) : (a) lancement d'un créneau en P1, conforme ; (b) lancement en avance d'un créneau projeté P2, conforme à Q5-2 A mais incohérent avec la mention de l'Agenda ; (c) valeurs non appliquées malgré un palier différent de la référence, défaut à rechercher.
+- Question posée à Hermann : date du créneau lancé, et palier attendu.
+- Tests : aucun test applicable.
