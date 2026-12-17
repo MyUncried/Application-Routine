@@ -419,18 +419,19 @@ function Arrow({ direction, enabled, onPress }: { readonly direction: -1 | 1; re
 const MONTH_LABEL_TOP = 3;
 // Hermann, 13/12/2026 : « augmenter de 1px en haut et en bas la hauteur des cadres de routine » — barres de 24 au lieu de 22, même
 // centre ; hauteur totale inchangée. [routinesTop 109, barHeight 22, bottom 12 — remplacés.]
-// D-703, « Jours de la semaine sur la frise » (Hermann, 17/12/2026 ; Figma PROG 19d) : ligne des initiales sous les numéros de jour ; la
-// frise descend de 11. [dayRowEnd 46, phaseTop 47, routinesTop 108 — remplacés.]
+// D-703, « Jours de la semaine sur la frise » (Hermann, 17/12/2026 ; Figma PROG 19d) : ligne des initiales sous les numéros de jour, dans
+// la ligne des jours ; Hermann : « Il ne faut pas décaler la frise, mais réduire la taille du texte des jours » — numéros en 8,5 (Figma).
+// [Frise descendue de 11 (dayRowEnd 57, phaseTop 58, routinesTop 119) — remplacé.]
 const DS = {
   monthRow: 22,
-  /** Ligne des initiales des jours (L M M J V S D), sous les numéros : haut et hauteur. */
-  weekdayTop: 40,
-  weekdayRow: 11,
-  dayRowEnd: 57,
-  phaseTop: 58,
+  /** Ligne des initiales des jours (L M M J V S D), sous les numéros : haut et hauteur (Figma PROG 19d : 395 − 358, 9). */
+  weekdayTop: 37,
+  weekdayRow: 9,
+  dayRowEnd: 46,
+  phaseTop: 47,
   phaseHeight: 50,
   /** Haut de la première barre : 12 sous les phases (Figma 19b : 452 − 347). */
-  routinesTop: 119,
+  routinesTop: 108,
   barHeight: 24,
   /**
    * Pas des routines : 36 (D-703, « Paliers sur la frise », Hermann, 17/12/2026 ; Figma PROG 19d : 470, 506, 542), le même avec ou sans
@@ -1291,7 +1292,9 @@ const styles = StyleSheet.create({
   // Recette du 13/12/2026 (Hermann : « Augmente la taille des numéros de jours, à l'identique du mois ») : même police que le mois,
   // centrée dans la ligne des jours. [Inter Medium 8,5 à 26 (PROG 19b) — remplacé.] Puis « Tu peux légèrement réduire la taille du
   // numéro de jour » (13/12/2026) : 12 [13 — remplacé].
-  dayAxis: { position: "absolute", top: 24, fontFamily: "Inter_400Regular", fontSize: 12, lineHeight: 16, color: colors.textSecondary },
+  // D-703 (17/12/2026) : numéros réduits à 8,5 pour laisser la place aux initiales (Figma PROG 19d : haut 26, hauteur 10). [top 24, fontSize 12,
+  // lineHeight 16 — remplacés.]
+  dayAxis: { position: "absolute", top: 26, fontFamily: "Inter_400Regular", fontSize: 8.5, lineHeight: 10, color: colors.textSecondary },
   // Figma PROG 19d (« Jour de semaine ») : Inter 7, #8C8F9E ; lundi Inter demi-gras, #404252.
   dayWeekday: { position: "absolute", top: DS.weekdayTop, height: DS.weekdayRow, textAlign: "center", fontFamily: "Inter_400Regular", fontSize: 7, lineHeight: DS.weekdayRow, color: "#8C8F9E" },
   dayWeekdayMonday: { fontFamily: "Inter_600SemiBold", color: "#404252" },

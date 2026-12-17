@@ -369,3 +369,12 @@ Voir le message final.
 - Modification (classe B) : ligne d'initiales L M M J V S D sous les numéros de jour, une par colonne (7 pt, #8C8F9E ; lundi demi-gras #404252) ; frise descendue de 11 pt. Fichier : `ProgramPlan.tsx` ; test `dayStrip.frise-jour`.
 - Tests : dayStrip.frise-jour, calendar.prog21, ProgramScreens — 116/116 ; tsc et eslint propres.
 - À vérifier sur iPhone (vue Plan, frise au jour) : une initiale sous chaque jour, le lundi plus foncé ; espacement régulier entre initiales et limites de jour ; phases et routines plus bas, sans chevauchement.
+
+## Complément du 17/12/2026 — jours de la semaine : frise non décalée, numéros réduits
+
+- Retour de Hermann (capture 14:39) : « Les jours descendent en escalier sur le plan. Il ne fait pas décaler la frise, mais réduire la taille du texte des jours. »
+- Cause de l'escalier : la capture montre la version intermédiaire servie par Metro, où une clé de style en double laissait les initiales sans position absolue ni taille de 7 pt. Elle était corrigée avant le commit 03d2f4eb6.
+- Modification (classe B) : frise remise à sa position d'origine ; numéros de jour en 8,5 pt (Figma) ; initiales en haut 37, hauteur 9 (Figma).
+- Documentation : le registre de la branche docs dit encore « la frise descend de 11 pt ». La correction est signalée dans `spec-d703.md`, non appliquée (branche non fusionnée).
+- Tests : dayStrip.frise-jour, calendar.prog21, ProgramScreens — 116/116 ; tsc et eslint propres.
+- À vérifier sur iPhone : initiales alignées sur une ligne, sous des numéros plus petits ; phases et routines à leur position d'avant.
