@@ -208,3 +208,4 @@ Communiqués dans le compte rendu de livraison.
 - 17/12/2026 — D-706 précisé : une séance partielle ou interrompue verrouille aussi le début ; la supprimer depuis la synthèse d’exécution déverrouille si c’était la seule (classe B, registre 07).
 - 17/12/2026 — D-706 : une séance réalisée après la fin (rattrapage tardif) étire la barre de la routine ; la fin réglée ne change pas (classe B, registre 07).
 - 17/12/2026 — Calendrier multi-mois sans couture (PROG 21d 14948:27440) : semaines continues, trait en escalier entre les mois, « 1 nov. », titre « Oct. – nov. » (classe B, registre 07, D-703).
+- 17/12/2026 — Ménage Figma : frise de 19d reportée dans PROG 16, 17, 18 ; 21b reporté dans PROG 21 ; PROG 17b, 19, 19b, 19c, 19d, 21b supprimés, rangée recompactée ; références annotées (registre 07, ch06, ch13).
