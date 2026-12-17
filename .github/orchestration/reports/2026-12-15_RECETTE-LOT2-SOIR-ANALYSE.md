@@ -303,3 +303,10 @@ Voir le message final.
 - Tests : levelMatrixPresentation.test, PlanningScreen.integration.test, ProgramScreens.test — 135/135 après mise à jour d'une attente ; tsc et eslint propres.
 - À vérifier sur iPhone : texte complet lisible sur les deux écrans (la ligne de la planification peut passer sur deux lignes avec « P2 actif »).
 - Fichiers : `src/features/programs/levelMatrixPresentation.ts`, deux tests, spec-d703.md, ce rapport.
+
+## Complément du 17/12/2026 — occurrences sous la barre de routine (frise au jour)
+
+- Demande de Hermann : petit cercle gris (3,5, #B3B5C2) centré sur le jour de chaque occurrence planifiée, dans la bande des étiquettes ; aucun les jours de repos ; l'étiquette de palier passe devant.
+- Modification (classe B) : `DayOccurrenceDots` dans `ProgramPlan.tsx`, rendu avant les étiquettes. Occurrences supprimées exclues ; un cercle par jour ; toutes les routines, avec ou sans palier.
+- Tests : dayStrip.frise-jour.test 24/24, ProgramScreens.test + calendar.prog21.test 92/92 ; tsc et eslint propres.
+- À vérifier sur iPhone : cercles centrés sous les jours des séances, absents les jours de repos, masqués par l'étiquette P1, P2… le même jour.

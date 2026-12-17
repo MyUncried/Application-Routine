@@ -616,6 +616,24 @@ function DayBar({ width, dayWidth, rests, selected }: { readonly width: number; 
  * s'affiche, suivie de « + ».
  */
 const LEVEL_TAG_FILL = "#3A3D4A";
+/**
+ * Hermann, 17/12/2026 : sous chaque barre de routine, dans la bande des étiquettes de palier, un petit cercle gris (3,5, #B3B5C2) centré
+ * sur le jour de chaque occurrence de séance planifiée ; aucun cercle les jours de repos ; une étiquette de palier passe devant.
+ */
+const OCCURRENCE_DOT = 3.5;
+const OCCURRENCE_DOT_FILL = "#B3B5C2";
+
+function DayOccurrenceDots({ routine, model, first, from, to, dayWidth, top }: { readonly routine: ProgramPlanModel["routines"][number]; readonly model: ProgramPlanModel; readonly first: LocalDate; readonly from: LocalDate; readonly to: LocalDate; readonly dayWidth: number; readonly top: number }) {
+  const days = [...new Set(routine.marks.filter((mark) => mark.state !== "DELETED" && mark.day >= from && mark.day <= to && model.dayOf(mark.day)?.rest !== true).map((mark) => mark.day))];
+  if (days.length === 0) return null;
+  return (
+    <View style={[styles.levelTags, { top }]} pointerEvents="none" testID={`program-plan-occurrences-${routine.routineId}`}>
+      {days.map((day) => (
+        <View key={day} style={[styles.occurrenceDot, { left: daysBetween(first, day) * dayWidth + (dayWidth - OCCURRENCE_DOT) / 2 }]} testID={`program-plan-occurrence-${routine.routineId}-${day}`} />
+      ))}
+    </View>
+  );
+}
 const LEVEL_TAG_PADDING = 2.5;
 const LEVEL_FIRST_OFFSET = 8;
 
@@ -937,6 +955,7 @@ const DayStripContent = memo(function DayStripContent({
               </Animated.Text>
             </View>
           </Pressable>
+          <DayOccurrenceDots routine={routine} model={model} first={first} from={from} to={to} dayWidth={dayWidth} top={rowTop + DS.barHeight} />
           {starts.length === 0 ? null : (
             <DayLevelTags routineId={routine.routineId} starts={starts} model={model} first={first} columns={columns} dayWidth={dayWidth} barLeft={left} barWidth={barWidth} from={from} top={rowTop + DS.barHeight} selected={selected} />
           )}
@@ -1295,6 +1314,7 @@ const styles = StyleSheet.create({
   rowBox: { position: "absolute", left: 0, right: 0 },
   levelTags: { position: "absolute", left: 0, right: 0, height: DS.levelTag },
   levelTrait: { position: "absolute", top: 0, height: DS.levelTag },
+  occurrenceDot: { position: "absolute", top: (DS.levelTag - OCCURRENCE_DOT) / 2, width: OCCURRENCE_DOT, height: OCCURRENCE_DOT, borderRadius: OCCURRENCE_DOT / 2, backgroundColor: OCCURRENCE_DOT_FILL },
   levelTag: { position: "absolute", top: 0, height: DS.levelTag, paddingHorizontal: LEVEL_TAG_PADDING, justifyContent: "center", backgroundColor: LEVEL_TAG_FILL, borderTopRightRadius: 2.5, borderBottomRightRadius: 2.5 },
   levelTagText: { fontFamily: "Inter_600SemiBold", fontWeight: "600", fontSize: 7, lineHeight: 8, color: "#FFFFFF" },
   weekdays: { flexDirection: "row", paddingVertical: 4 },

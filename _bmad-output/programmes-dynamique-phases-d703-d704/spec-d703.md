@@ -413,3 +413,7 @@ Toutes les corrections sont de classe B : chaque constat est une demande explici
   - Hermann (verbatim) : « Ajoute le critère de déclenchement du palier sur ces deux écrans » (captures : carte de routine de l'écran Programme, ligne « Paliers » de « Planifier un parcours ») ; choix « Libellé complet ».
   - Règle : la synthèse est suivie du critère en toutes lettres, comme la pastille « Paliers déclenchés » : « 3 paliers · Après une durée définie », « 4 paliers définis · P2 actif · Au début de chaque phase » ; « Aucun » sans palier. [Synthèse sans critère — remplacée.]
   - Code : `levelsSummaryText` (`levelMatrixPresentation.ts`), utilisée seulement par ces deux écrans.
+- **Occurrences sous la barre de routine (frise au jour)** (classe B, 17/12/2026) :
+  - Hermann (verbatim) : « Sous chaque barre de routine, dans la bande des étiquettes de palier, un petit cercle gris (3,5 pt, #B3B5C2) centré sur le jour de chaque occurrence de séance planifiée ; aucun cercle les jours de repos ; une étiquette de palier passe devant le cercle du même jour. »
+  - Interprétation technique : toutes les occurrences de la routine affichées sur la frise (faites, partielles, arrêtées, en retard, à venir), sauf les supprimées ; un seul cercle par jour.
+  - Code : `ProgramPlan.tsx` (`DayOccurrenceDots`).

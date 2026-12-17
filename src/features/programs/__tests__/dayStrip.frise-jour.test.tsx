@@ -506,3 +506,44 @@ describe("paliers sur la frise (D-703, Hermann, 17/12/2026, PROG 19d)", () => {
     expect(flat("program-plan-day").height).toBe(108 + 36 + 24 + 11 + 11 + 11); // + espace des drapeaux
   });
 });
+
+describe("occurrences sous la barre (Hermann, 17/12/2026)", () => {
+  it("cercle gris de 3,5 centré sur chaque jour planifié ; aucun un jour de repos ni pour une occurrence supprimée ; l'étiquette passe devant", () => {
+    const m = model(setting({ rest: rest("PERIOD_END") }));
+    const restDay = Array.from({ length: 14 }, (_, index) => addDays(START, index)).find((date) => m.dayOf(date)?.rest === true)!;
+    const marks = [
+      { key: "k0", day: START, state: "COMPLETED" },
+      { key: "k1", day: addDays(START, 2), state: "UPCOMING" },
+      { key: "k2", day: addDays(START, 3), state: "DELETED" },
+      { key: "k3", day: restDay, state: "UPCOMING" },
+    ];
+    const routines = [{ routineId: "r1", name: "Routine 1", start: START, end: addDays(START, 13), marks }] as unknown as ProgramPlanModel["routines"];
+    render(
+      <GestureHandlerRootView>
+        <ProgramPlan
+          model={{ ...m, routines }}
+          window={{ view: "DAY", first: START }}
+          canPrevious={false}
+          canNext
+          onShift={() => {}}
+          onChangeView={() => {}}
+          phaseNames={new Map()}
+          selectedRoutineId={null}
+          onSelectRoutine={() => {}}
+          selectedDay={null}
+          onSelectDay={() => {}}
+          levelStarts={new Map([["r1", [{ rank: 1, date: START }]]])}
+        />
+      </GestureHandlerRootView>,
+    );
+    const dot = StyleSheet.flatten(screen.getByTestId(`program-plan-occurrence-r1-${addDays(START, 2)}`).props.style);
+    expect(dot).toMatchObject({ width: 3.5, height: 3.5, borderRadius: 1.75, backgroundColor: "#B3B5C2", top: 3.75 });
+    expect(dot.left).toBeCloseTo(2 * DW + (DW - 3.5) / 2);
+    expect(screen.getByTestId(`program-plan-occurrence-r1-${START}`)).toBeTruthy();
+    expect(screen.queryByTestId(`program-plan-occurrence-r1-${addDays(START, 3)}`)).toBeNull();
+    expect(screen.queryByTestId(`program-plan-occurrence-r1-${restDay}`)).toBeNull();
+    // Bande des cercles rendue avant celle des étiquettes : l'étiquette passe devant.
+    const ids = screen.UNSAFE_root.findAll((node) => typeof node.props.testID === "string" && /^program-plan-(occurrences|levels)-r1$/.test(node.props.testID) && typeof node.type === "string").map((node) => node.props.testID);
+    expect(ids).toEqual(["program-plan-occurrences-r1", "program-plan-levels-r1"]);
+  });
+});
