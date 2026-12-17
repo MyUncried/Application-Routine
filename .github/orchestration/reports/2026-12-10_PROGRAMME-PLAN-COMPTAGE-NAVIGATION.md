@@ -202,3 +202,4 @@ Communiqués dans le compte rendu de livraison.
 - 2026-12-17 (complément) : paliers sur la frise — cercle « Pn » relié par une tige ; Figma PROG 19d (base : écran développé). Aucun test applicable.
 - 2026-12-17 : D-705 — matrice des paliers, ligne « Durée du palier » à lecture unique, dernier palier « Jusqu'à la fin » ; reconciliation des paliers § 2.7 annotée. Aucun test applicable.
 - 2026-12-17 (complément) : D-705 — mode « Par phase » (durée du palier en phases, palier non atteint signalé) ; reconciliation des paliers annotée. Aucun test applicable.
+- 2026-12-17 (complément) : D-703 — frise : jours de la semaine, alternance des colonnes, séparations manquantes corrigées sur PROG 19d ; calendrier : bouton « + » pour afficher le mois suivant (PROG 21b). Aucun test applicable.
