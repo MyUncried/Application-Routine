@@ -1406,8 +1406,12 @@ export function ExecutionParametersSheet({
   // modale ouverte de la composition, sans tableau, garde sa ligne.
   // Hermann, 11/12/2026 (For time, « en boucle : tours » ; buy-in / buy-out à plusieurs mouvements : tours) : ligne « Tours ».
   const seriesTypeLabel = format?.key === "FOR_TIME" && seriesWording === "rounds" ? t.seriesTypeRounds : t.seriesType;
+  // Hermann, 17/12/2026 (AMRAP, mouvement en boucle : « supprimer les lignes Rôle […], Objectif de... (déjà dans le tableau), incrément
+  // par tour (déjà dans le tableau). Ajouter la ligne cadence dans autres paramètres, en deuxième position ») : AMRAP déplié en place.
+  const amrapInline = inlineMode && format?.key === "AMRAP";
   const uniformTargetShown =
     !(inlineMode && format?.key === "FOR_TIME") &&
+    !amrapInline &&
     !showVariableTable &&
     // D-688 (D-688 provisoire de la branche documentaire) (2) (Hermann, 14/12/2026) : la ligne « Condition d'arrêt » disparaît ; la Cible commune reste affichée à l'échec (valeur
     // « À l'échec ») et son bouton du clavier porte seul la condition. Départ rapide (Renforcement / À l'échec) : inchangé.
@@ -2048,8 +2052,10 @@ export function ExecutionParametersSheet({
     // Recette du 16/12/2026 (Hermann : « Activer Charge n'affiche pas la ligne charge sous la ligne des objectifs du tableau en
     // colonnes ») : de même, « Avec » sans charge encore saisie est appliqué — les charges des tours se saisissent sur la carte.
     // [Objectif seul admis vide — remplacé.]
+    // Hermann, 17/12/2026 (AMRAP : « L'activation de la Charge doit faire apparaître le champ Charge sous le champ objectif ») : AMRAP
+    // déplié — même règle, l'objectif et la charge se saisissent au tableau.
     const forTimeTargetsToFill =
-      forTimeInlineNoTable &&
+      (forTimeInlineNoTable || amrapInline) &&
       !validation.ok &&
       effective.mode !== null &&
       effective.sideMode !== null &&
@@ -2309,7 +2315,10 @@ export function ExecutionParametersSheet({
    * réglages restent locaux jusqu'au ✓ (`format.onApply`). [Cadre séparé « {format} » à steppers ± (`FormatSettingsFrame`)
    * — remplacé.]
    */
-  const formatShown = (row: FormatSheetRow) => format !== undefined && formatValue !== null && format.rows.includes(row);
+  // Hermann, 17/12/2026 (AMRAP déplié, voir `amrapInline`) : ni Rôle (« on ne change plus de rôle à partir des paramètres »), ni
+  // Incrément par tour (saisi au tableau, qui le demande s'il manque) ; valeurs inchangées.
+  const formatShown = (row: FormatSheetRow) =>
+    format !== undefined && formatValue !== null && format.rows.includes(row) && !(amrapInline && (row === "role" || row === "increment"));
   const formatSettings = formatValue?.settings ?? {};
   const formatNumber = (id: string, fallback: number) => (typeof formatSettings[id] === "number" ? (formatSettings[id] as number) : fallback);
   const formatDeathBy = format?.key === "DEATH_BY";
@@ -2570,7 +2579,7 @@ export function ExecutionParametersSheet({
     // [For time déplié : champ « Pause entre les séries » (D-680 (2)) — remplacé par Sans / Avec et les pauses du tableau (D-681).]
     ...(sideSettingsShown ? [scalarKeyboardField("sideRecovery")] : []),
     // D-681 : For time déplié — Cadence (Autre / 1’’ / Sans) de l'exercice libre, dans « Autres paramètres ».
-    ...(beepFieldShown && (((!leanFormat || quickCadence) && (!quickScope || quickCadence)) || forTimeInlineNoTable) ? [scalarKeyboardField("beep")] : []),
+    ...(beepFieldShown && (((!leanFormat || quickCadence) && (!quickScope || quickCadence)) || forTimeInlineNoTable || amrapInline) ? [scalarKeyboardField("beep")] : []),
     // Recette du 30/11/2026 (constat d) : exercice libre — Durée de l'exercice sous la Cadence, comme les autres modales.
     // [D-608 (D-573 point 5) : cadre de la Durée de l'exercice avant le dernier cadre — remplacé.]
     ...durationFields,
@@ -5167,7 +5176,8 @@ export function ExecutionParametersSheet({
                       </Row>
                     </>
                   ) : null}
-                  {quickCadence || freeFormat || forTimeInlineNoTable ? (
+                  {/* Hermann, 17/12/2026 : AMRAP déplié — Cadence en deuxième ligne des « Autres paramètres », sous « De chaque côté ». */}
+                  {quickCadence || freeFormat || forTimeInlineNoTable || amrapInline ? (
                     <>
                       <Separator />
                       {/* Point C du 26/11/2026 : saisie de la Cadence dans l'option Autre (plus de champ révélé sous la ligne). */}
