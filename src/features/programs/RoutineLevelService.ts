@@ -129,12 +129,26 @@ export function levelCompletions(
   return completions.sort((a, b) => a.date.localeCompare(b.date));
 }
 
+/**
+ * Q5-7 A (premier palier actif dès l'enregistrement, ou au début de la routine s'il est postérieur) : tant que le premier palier n'a
+ * pas commencé, sa date de départ suit le début actuel de la routine (recette du 17/12/2026 : P1 placé au 31/01, ancien début, au lieu
+ * du 17/01 après déplacement du début de la routine). Lecture seule : le passage enregistré n'est pas réécrit. Classe A.
+ */
+function withCurrentStart(state: RoutineLevelState, routineStart: LocalDate, today: LocalDate): RoutineLevelState {
+  const passages = state.passages.map((passage, index) =>
+    index === 0 && passage.origin === "START" && passage.effectiveOn > today
+      ? { ...passage, effectiveOn: firstLevelActivation(routineStart, localDateOf(passage.notedAt)) }
+      : passage,
+  );
+  return passages.every((passage, index) => passage === state.passages[index]) ? state : { ...state, passages };
+}
+
 export class RoutineLevelService {
   constructor(private readonly dependencies: RoutineLevelServiceDependencies) {}
 
   /** Entrée de la dérivation d'une routine (lecture sans écriture). */
   private async derivationInput(routine: Routine, today: LocalDate, levels: RoutineLevelRepository, executions: readonly OccurrenceExecution[]) {
-    const state = await levels.load(routine.id);
+    const state = withCurrentStart(await levels.load(routine.id), routine.startDate, today);
     const calendar = routine.programId != null ? computeProgramCalendar(await this.dependencies.calendarVersions(routine.programId)) : null;
     const days = new Map<string, LevelCalendarDay>((calendar?.days ?? []).map((day) => [day.date, { rest: day.rest, restMode: day.restMode, phaseId: day.phaseId }]));
     const hasPhases = calendar !== null && calendar.phases.length > 0;

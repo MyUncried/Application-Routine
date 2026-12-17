@@ -264,7 +264,9 @@ export function parsePassText(text: string, unit: "DAY" | "WEEK" | "SESSION"): {
 
 /**
  * Phase d'un palier (« À la transition de phase ») : celle de son passage pour un palier passé ou actif, sinon la suivante de celle du
- * palier actif (ou d'aujourd'hui sans palier actif), une par transition ; `null` au-delà de la dernière phase ou si elle est inconnue.
+ * palier actif, ou sans palier actif de celle du dernier palier dont la phase est connue (P1 d'une routine pas encore commencée), une
+ * par transition ; à défaut, d'aujourd'hui. `null` au-delà de la dernière phase ou si elle est inconnue. [Sans palier actif : phase
+ * d'aujourd'hui + 1 pour P2, même si P1 commence plus tard (« Marche » puis « Renforcement », recette du 17/12/2026) — corrigé, classe A.]
  */
 export function levelPhaseIndexOf(
   input: { readonly levelPhaseIndex: ReadonlyMap<string, number>; readonly todayPhaseIndex: number | null; readonly phaseCount: number },
@@ -275,8 +277,10 @@ export function levelPhaseIndexOf(
   const known = input.levelPhaseIndex.get(level.id);
   if (known !== undefined) return known;
   const active = levels.find((candidate) => candidate.id === activeId);
-  const anchorIndex = active !== undefined ? (input.levelPhaseIndex.get(active.id) ?? input.todayPhaseIndex) : input.todayPhaseIndex;
-  const anchorPosition = active?.position ?? 1;
+  const lastKnown = [...levels].filter((candidate) => input.levelPhaseIndex.has(candidate.id)).sort((a, b) => b.position - a.position)[0];
+  const anchor = active ?? lastKnown;
+  const anchorIndex = anchor !== undefined ? (input.levelPhaseIndex.get(anchor.id) ?? input.todayPhaseIndex) : input.todayPhaseIndex;
+  const anchorPosition = anchor?.position ?? 1;
   if (anchorIndex === null || level.position < anchorPosition) return null;
   const index = anchorIndex + (level.position - anchorPosition);
   return index < input.phaseCount ? index : null;

@@ -159,6 +159,26 @@ describe("paliers en base réelle", () => {
     ]);
   });
 
+  it("17/12/2026 (Q5-7 A) : premier palier pas encore commencé — sa date suit le début actuel de la routine, sans réécriture", async () => {
+    const services = build(database);
+    const program = await services.programs.createProgram(programDraft());
+    if (program.status !== "SAVED") throw new Error(program.status);
+    const created = await services.planning.createRoutine(routineDraft({ programId: program.program.id, startDate: "2030-08-20" }));
+    if (created.status !== "SAVED") throw new Error("routine");
+    const routineId = created.routine.id;
+    await services.levels.saveMatrix(
+      routineId,
+      { levels: [level(1, 3, "DAY"), level(2, null, null)].map((l) => ({ ...l, routineId })), parameters: [], values: new Map(), nature: "DURATION" },
+      "2030-08-10T10:00:00.000Z",
+    );
+    expect((await services.repository.load(routineId)).passages.map((p) => p.effectiveOn)).toEqual(["2030-08-20"]);
+    const moved = await services.planning.updateRoutine(routineId, routineDraft({ programId: program.program.id, startDate: "2030-08-15" }));
+    if (moved.status !== "SAVED") throw new Error("update");
+    const starts = await services.levels.levelStarts(routineId, "2030-08-12", "2030-08-31");
+    expect(starts).toEqual([{ rank: 1, date: "2030-08-15" }, { rank: 2, date: "2030-08-18" }]);
+    expect((await services.repository.load(routineId)).passages.map((p) => p.effectiveOn)).toEqual(["2030-08-20"]);
+  });
+
   it("P5B-5 : changement de nature — passages de l'ancienne nature consolidés avant ; nature datée du jour ; palier actif modifié tracé", async () => {
     const services = build(database);
     const routineId = await attachedRoutine(services);

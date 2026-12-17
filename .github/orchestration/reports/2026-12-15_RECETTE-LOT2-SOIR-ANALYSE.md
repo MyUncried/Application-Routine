@@ -318,3 +318,11 @@ Voir le message final.
 - Constat 2 : P1 est placé au 31/01 sur la frise et non au 17/01 (début de la routine, début de Marche). Le passage de départ est enregistré une seule fois, à l'enregistrement des paliers, à la date de début de la routine de ce moment-là (`saveMatrix`, `firstLevelActivation`) ; il ne suit pas un déplacement ultérieur du début de la routine. Hypothèse non démontrée (base de l'iPhone non lue) : le début de la routine valait le 31/01 lors de l'enregistrement des paliers.
 - Corrections proposées, non engagées (attente de Hermann) : (A) phases de la matrice ancrées sur le dernier palier dont la phase est connue (classe A, D-699/D-705) ; (B) passage de départ encore à venir recalé sur le début actuel de la routine (classe A, Q5-7 A).
 - Tests : aucun test applicable.
+
+## Complément du 17/12/2026 — corrections A et B (phases de la matrice, départ du premier palier)
+
+- Accord de Hermann : « Oui ».
+- A (classe A) : `levelPhaseIndexOf` ancre les phases à venir sur le palier actif, sinon sur le dernier palier dont la phase est connue, sinon sur aujourd'hui.
+- B (classe A) : `withCurrentStart` — passage de départ encore à venir recalé en lecture sur `firstLevelActivation(début actuel de la routine, date d'enregistrement)` ; aucune écriture.
+- Tests : levelMatrixPresentation, routineLevels.persistence, RoutineLevelsSheet, routineLevels — 61/61 ; CalendarWeekScreen.integration, JournalScreen.integration — 49/49 ; tsc et eslint propres.
+- À vérifier sur iPhone (routine « 3× 30″ Squat… ») : matrice P1 « Marche », P2 « Course », P3 « Jusqu’à la fin » ; frise P1 au début de la barre (17/01), P2 au 14/02.

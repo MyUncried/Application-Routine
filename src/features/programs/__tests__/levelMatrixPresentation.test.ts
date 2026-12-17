@@ -142,4 +142,10 @@ describe("ligne du passage (Hermann, 14/12/2026)", () => {
     expect(levels.map((level) => levelPhaseIndexOf(input, levels, "b", level))).toEqual([0, 1, 2, null]);
     expect(levelPhaseIndexOf({ levelPhaseIndex: new Map(), todayPhaseIndex: 0, phaseCount: 3 }, levels, null, levels[1]!)).toBe(1);
   });
+  it("17/12/2026 : sans palier actif (routine pas commencée), les paliers suivants partent de la phase de P1, pas d'aujourd'hui", () => {
+    const levels = [{ id: "a", position: 1 }, { id: "b", position: 2 }, { id: "c", position: 3 }];
+    // Aujourd'hui en Mobilité (0) ; P1 commence en Marche (2) ; phases : Mobilité, Renforcement, Marche, Course, Phase 5.
+    const input = { levelPhaseIndex: new Map([["a", 2]]), todayPhaseIndex: 0, phaseCount: 5 };
+    expect(levels.map((level) => levelPhaseIndexOf(input, levels, null, level))).toEqual([2, 3, 4]);
+  });
 });
