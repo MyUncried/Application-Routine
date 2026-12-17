@@ -2,7 +2,8 @@ import { formatPrimeDuration } from "@/domain/activities/durationFormat";
 import { formatDistance, MICROMETRES_PER_UNIT, isDistanceUnit } from "@/domain/activities/distance";
 import { formatLoadKg } from "@/domain/activities/exerciseLoad";
 import type { EligibleParameter } from "@/domain/planning/levelApplication";
-import { phaseCountOf, type LevelNature, type RoutineLevel } from "@/domain/planning/routineLevels";
+import { selectablePhaseIndexes } from "@/domain/planning/levelPhases";
+import type { LevelNature, RoutineLevel } from "@/domain/planning/routineLevels";
 import { mmssDigitsOf } from "@/features/activities/cellEntry";
 import { fillTemplate } from "@/features/activities/movementChoicePresentation";
 import { strings } from "@/shared/i18n";
@@ -232,11 +233,12 @@ export function passUnitOf(nature: LevelNature, level: Pick<RoutineLevel, "passU
 }
 
 /**
- * Intitulé de la ligne sous « Paliers déclenchés » : « Durée du palier » dans tous les modes, manuel compris (D-705, Hermann,
- * 17/12/2026). [Intitulé selon le critère et ligne absente en manuel (Hermann, 14/12/2026) — remplacés par D-705.]
+ * Intitulé de la ligne sous « Paliers déclenchés » : « Durée du palier » en séances, durée et manuel (D-705, Hermann, 17/12/2026) ;
+ * « Phase » en Par phase (D-705, point « Mode Par phase »). [Intitulé selon le critère et ligne absente en manuel (Hermann, 14/12/2026)
+ * — remplacés par D-705.]
  */
-export function passRowLabel(): string {
-  return t.durationRow;
+export function passRowLabel(nature?: LevelNature): string {
+  return nature === "PHASE_TRANSITION" ? t.passRow.PHASE_TRANSITION : t.durationRow;
 }
 
 /** Texte proposé au clavier pour la valeur de passage (sélectionné à l'ouverture). */
@@ -263,40 +265,38 @@ export function parsePassText(text: string, unit: "DAY" | "WEEK" | "SESSION"): {
 }
 
 /**
- * Par phase (D-705, Hermann, 17/12/2026) : phases de chaque palier, en positions dans `routinePhases` — départ et nombre de phases.
- * Palier passé ou actif : départ à la phase de son passage ; palier suivant : à la phase qui suit les phases du précédent (une par
- * défaut, `phaseCountOf`). `null` : palier « Non atteint » (plus de phase avant la fin de la routine). [`levelPhaseIndexOf` : une phase
- * par palier, actif à la phase d'aujourd'hui — remplacé par D-705.]
+ * Par phase (D-705, point « Mode Par phase », Hermann, 17/12/2026 : « chaque palier choisit sa phase conformément à leur progression ») :
+ * phase de chaque palier, position dans `routinePhaseIds` ; `null` : « Non atteint » (aucune phase, ou phase hors de la routine,
+ * supprimée ensuite). [Durée du palier en phases (« Marche → Course », `levelPhaseSpans`) — remplacé.]
  */
-export type LevelPhaseSpan = { readonly start: number; readonly count: number };
-
-export function levelPhaseSpans(
-  input: { readonly levelPhaseIndex: ReadonlyMap<string, number>; readonly routinePhases: readonly number[] },
-  levels: readonly Pick<RoutineLevel, "id" | "position" | "passValue" | "passUnit">[],
-): Map<string, LevelPhaseSpan | null> {
-  const spans = new Map<string, LevelPhaseSpan | null>();
-  const total = input.routinePhases.length;
-  let cursor = 0;
-  for (const level of [...levels].sort((a, b) => a.position - b.position)) {
-    const known = input.levelPhaseIndex.get(level.id);
-    const found = known === undefined ? -1 : input.routinePhases.indexOf(known);
-    const start = found >= 0 ? found : cursor;
-    const count = phaseCountOf(level);
-    spans.set(level.id, start < total ? { start, count: Math.min(count, total - start) } : null);
-    cursor = start + count;
-  }
-  return spans;
+export function levelPhasePosition(level: Pick<RoutineLevel, "startPhaseId">, routinePhaseIds: readonly string[]): number | null {
+  if (level.startPhaseId == null) return null;
+  const position = routinePhaseIds.indexOf(level.startPhaseId);
+  return position < 0 ? null : position;
 }
 
-/** Libellé d'une durée en phases : « Marche », « Marche → Course » (première et dernière phase). */
-export function phaseSpanLabel(phaseNames: readonly string[], routinePhases: readonly number[], start: number, count: number): string {
-  const name = (position: number) => phaseNames[routinePhases[position] ?? -1] ?? t.none_value;
-  return count <= 1 ? name(start) : fillTemplate(t.durationPhases, { first: name(start), last: name(start + count - 1) });
+/** Phases proposées à la roulette d'un palier (positions) : après celle du palier précédent, avant celle du suivant. */
+export function levelPhaseChoices(levels: readonly Pick<RoutineLevel, "id" | "position" | "startPhaseId">[], levelId: string, routinePhaseIds: readonly string[]): number[] {
+  const ordered = [...levels].sort((a, b) => a.position - b.position);
+  const at = ordered.findIndex((level) => level.id === levelId);
+  return selectablePhaseIndexes(routinePhaseIds, at <= 0 ? undefined : (ordered[at - 1]!.startPhaseId ?? null), ordered[at + 1]?.startPhaseId);
+}
+
+/**
+ * Phase d'un palier ajouté après `afterLevelId` (`null` : en fin) : la première phase après celle du palier précédent (et avant celle
+ * du suivant) ; `null` : plus de phase disponible avant la fin de la routine (« + Ajouter un palier » grisé).
+ */
+export function newLevelPhase(levels: readonly Pick<RoutineLevel, "id" | "position" | "startPhaseId">[], afterLevelId: string | null, routinePhaseIds: readonly string[]): string | null {
+  const ordered = [...levels].sort((a, b) => a.position - b.position);
+  const at = afterLevelId === null ? ordered.length - 1 : ordered.findIndex((level) => level.id === afterLevelId);
+  const previous = ordered[at];
+  const choices = selectablePhaseIndexes(routinePhaseIds, previous === undefined ? undefined : (previous.startPhaseId ?? null), ordered[at + 1]?.startPhaseId);
+  return choices.length === 0 ? null : routinePhaseIds[choices[0]!]!;
 }
 
 /** Message sous la matrice (D-705) : « La routine se termine avant P3 : … » pour le premier palier non atteint ; `null` sinon. */
-export function unreachedMessage(spans: ReadonlyMap<string, LevelPhaseSpan | null>, levels: readonly Pick<RoutineLevel, "id" | "position">[]): string | null {
-  const first = [...levels].sort((a, b) => a.position - b.position).find((level) => spans.get(level.id) === null);
+export function unreachedMessage(levels: readonly Pick<RoutineLevel, "id" | "position" | "startPhaseId">[], routinePhaseIds: readonly string[]): string | null {
+  const first = [...levels].sort((a, b) => a.position - b.position).find((level) => levelPhasePosition(level, routinePhaseIds) === null);
   return first === undefined ? null : fillTemplate(t.unreached, { rank: String(first.position) });
 }
 

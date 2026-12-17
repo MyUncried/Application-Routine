@@ -499,6 +499,7 @@ export const programs: Widen<typeof frPrograms> = {
     legend: "* Active level     ▲ harder     ▼ easier     Greyed level: passed",
     activeMark: " *",
     addLevel: "+ Add a level",
+    noPhaseLeft: "No phase left before the routine ends",
     modified: "changed",
     none_value: "—",
     noLoad: "None",

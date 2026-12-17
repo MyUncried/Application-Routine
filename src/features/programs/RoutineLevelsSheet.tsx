@@ -26,8 +26,10 @@ import {
   matrixInput,
   referenceValues,
   setLevelValue,
+  setLevelPhase,
   setNature,
   setPassValue,
+  withLevelPhases,
   setTracked,
   trackedKey,
   type LevelMatrixDraft,
@@ -40,15 +42,16 @@ import {
   levelsSubtitle,
   levelTrend,
   editText,
-  levelPhaseSpans,
+  levelPhaseChoices,
+  levelPhasePosition,
   natureChoices,
+  newLevelPhase,
   parameterLabel,
   parameterName,
   parseEditText,
   parsePassText,
   passEditText,
   passRowLabel,
-  phaseSpanLabel,
   unreachedMessage,
   passUnitOf,
   storedValue,
@@ -247,7 +250,14 @@ export function RoutineLevelsSheet({
     void service.editor(routineId, today).then((loaded) => {
       if (!alive || loaded === null) return;
       setEditor(loaded);
-      setDraft(draftOf(loaded, today));
+      // D-705, Par phase : un palier sans phase enregistrée reçoit la sienne dans l'ordre (comme la migration 067).
+      const draft = draftOf(loaded, today);
+      const phaseIds = loaded.routinePhases.map((index) => loaded.phaseIds[index]!).filter((id) => id !== undefined);
+      const activated = (levelId: string) => {
+        const index = loaded.levelPhaseIndex.get(levelId);
+        return index === undefined ? undefined : loaded.phaseIds[index];
+      };
+      setDraft(draft.nature === "PHASE_TRANSITION" ? withLevelPhases(draft, phaseIds, activated) : draft);
     });
     return () => {
       alive = false;
@@ -308,8 +318,14 @@ export function RoutineLevelsSheet({
   const columns: readonly (RoutineLevel | "REF")[] = ["REF", ...draft.levels];
   const lastId = draft.levels[draft.levels.length - 1]?.id ?? null;
   // D-705, Par phase : phases de chaque palier ; `null` : palier non atteint (colonne grisée).
-  const spans = draft.nature === "PHASE_TRANSITION" ? levelPhaseSpans({ levelPhaseIndex: editor.levelPhaseIndex, routinePhases: editor.routinePhases }, draft.levels) : null;
-  const unreached = spans === null ? null : unreachedMessage(spans, draft.levels);
+  // D-705, Par phase (point « Mode Par phase ») : phases de la routine (identifiants), phase de chaque palier ; « Non atteint » :
+  // palier sans phase dans la routine. [Durée du palier en phases (`levelPhaseSpans`) — remplacé.]
+  const byPhase = draft.nature === "PHASE_TRANSITION";
+  const routinePhaseIds = editor.routinePhases.map((index) => editor.phaseIds[index]!).filter((id) => id !== undefined);
+  const phaseNameOf = (position: number) => editor.phaseNames[editor.routinePhases[position] ?? -1] ?? t.none_value;
+  const unreached = byPhase ? unreachedMessage(draft.levels, routinePhaseIds) : null;
+  const addPhase = byPhase ? newLevelPhase(draft.levels, null, routinePhaseIds) : null;
+  const canAdd = !byPhase || addPhase !== null;
   const columnWidth = matrixWidth === 0 ? 60 : Math.max(MIN_COLUMN_WIDTH, Math.floor((matrixWidth - LABEL_WIDTH) / (VISIBLE_LEVELS + 1)));
   const scrollWidth = Math.min(draft.levels.length, VISIBLE_LEVELS) * columnWidth;
   // Lignes des exercices, pleine largeur, posées par-dessus les colonnes.
@@ -325,7 +341,12 @@ export function RoutineLevelsSheet({
    * répondu oui »). iOS : `Menu` SwiftUI sous la puce, comme `CircuitNatureMenu` (coche sur le choix actuel). Ailleurs : feuille
    * d'actions. [Feuille « Paliers déclenchés » avec ✕ (`LevelTriggerSheet`, constat d du 15/12) — retirée.]
    */
-  const choose = (nature: LevelNature) => update((current) => setNature(current, nature));
+  const activatedPhase = (levelId: string) => {
+    const index = editor.levelPhaseIndex.get(levelId);
+    return index === undefined ? undefined : editor.phaseIds[index];
+  };
+  const choose = (nature: LevelNature) =>
+    update((current) => (nature === "PHASE_TRANSITION" ? withLevelPhases(setNature(current, nature), routinePhaseIds, activatedPhase) : setNature(current, nature)));
   const chooseNature = () =>
     showActions(
       t.passNext,
@@ -333,7 +354,10 @@ export function RoutineLevelsSheet({
     );
 
   const levelActions = (level: RoutineLevel) => {
-    const options: ActionOption[] = [{ label: t.insertAfter, onPress: () => update((current) => addLevel(current, newId(), level.id, references)) }];
+    // Par phase : insertion seulement s'il reste une phase entre ce palier et le suivant.
+    const insertPhase = byPhase ? newLevelPhase(draft.levels, level.id, routinePhaseIds) : null;
+    const options: ActionOption[] =
+      byPhase && insertPhase === null ? [] : [{ label: t.insertAfter, onPress: () => update((current) => addLevel(current, newId(), level.id, references, insertPhase)) }];
     if (!draft.protectedIds.has(level.id)) {
       options.push({
         label: t.removeLevel,
@@ -349,6 +373,7 @@ export function RoutineLevelsSheet({
           }),
       });
     }
+    if (options.length === 0) return;
     showActions(fillTemplate(t.levelActions, { rank: String(level.position) }), options);
   };
 
@@ -360,7 +385,7 @@ export function RoutineLevelsSheet({
     const isRef = column === "REF";
     const active = !isRef && column.id === draft.activeId;
     const past = !isRef && draft.pastIds.has(column.id);
-    const notReached = !isRef && spans?.get(column.id) === null;
+    const notReached = !isRef && byPhase && levelPhasePosition(column, routinePhaseIds) === null;
     const valueStyle = isRef ? styles.valueReference : past || notReached ? styles.valuePast : styles.valueEditable;
     return (
       <View key={isRef ? "ref" : column.id} style={[{ width: columnWidth }, isRef ? styles.columnReference : null, active ? styles.columnActive : null]} testID={isRef ? "levels-column-ref" : `levels-column-${column.position}`}>
@@ -444,14 +469,14 @@ export function RoutineLevelsSheet({
     const passEditable = !isRef && !past && passUnit !== null && column.id !== lastId;
     const testID = `levels-pass-${isRef ? "ref" : column.position}`;
     const frame = [{ width: columnWidth }, isRef ? styles.columnReference : null, active ? styles.columnActive : null];
-    if (draft.nature === "PHASE_TRANSITION") {
-      // Par phase (D-705, Hermann, 17/12/2026) : la ou les phases du palier, en petit (« Marche », « Marche → Course ») ; toucher la
-      // cellule ouvre la roulette des phases qui restent ; dernier palier « Jusqu’à la fin », sans roulette ; palier impossible à
-      // atteindre : « Non atteint », grisé. [Nom de la phase non modifiable, une phase par palier (14/12/2026) — remplacé par D-705.]
-      const span = isRef ? undefined : spans?.get(column.id);
-      const last = !isRef && column.id === lastId;
-      const phaseEditable = !isRef && !past && !last && span != null;
-      const text = isRef ? t.none_value : span === null ? t.durationUnreached : last ? t.durationLast : span === undefined ? t.none_value : phaseSpanLabel(editor.phaseNames, editor.routinePhases, span.start, span.count);
+    if (byPhase) {
+      // Par phase (D-705, point « Mode Par phase », Hermann, 17/12/2026) : chaque palier, P1 et le dernier compris, porte la phase au
+      // début de laquelle il commence, en petit ; toucher la cellule ouvre la roulette des phases après celle du palier précédent (et
+      // avant celle du suivant). Palier sans phase dans la routine : « Non atteint », grisé. Palier passé ou actif : déjà commencé, non
+      // modifiable [interprétation]. [Durée en phases (« Marche → Course »), dernier palier « Jusqu’à la fin » — remplacés.]
+      const position = isRef ? null : levelPhasePosition(column, routinePhaseIds);
+      const phaseEditable = !isRef && !past && !active && position !== null;
+      const text = isRef ? t.none_value : position === null ? t.durationUnreached : phaseNameOf(position);
       return (
         <View key={isRef ? "ref" : column.id} style={frame}>
           <Pressable
@@ -461,13 +486,13 @@ export function RoutineLevelsSheet({
             style={styles.passCell}
             disabled={!phaseEditable}
             onPress={() => {
-              if (isRef || span == null) return;
+              if (isRef || position === null) return;
               if (cellEdit !== null) commitEdit(cellEdit.key);
-              passCells.current.get(column.id)?.measureInWindow((x, y, width, height) => setPassWheel({ anchor: { x, y, width, height }, level: column, value: span.count, unit: "PHASE", phaseStart: span.start }));
+              passCells.current.get(column.id)?.measureInWindow((x, y, width, height) => setPassWheel({ anchor: { x, y, width, height }, level: column, value: position, unit: "PHASE" }));
             }}
             testID={testID}
           >
-            <Text style={[styles.phaseName, past || span === null ? styles.valuePast : null]} numberOfLines={2}>
+            <Text style={[styles.phaseName, past || position === null ? styles.valuePast : null]} numberOfLines={2}>
               {text}
             </Text>
           </Pressable>
@@ -620,13 +645,13 @@ export function RoutineLevelsSheet({
       : passWheel.unit === "PHASE"
         ? [
             {
-              // D-705 : phases de la routine qui restent, depuis la phase de départ du palier (« Marche », « Marche → Course »…).
-              values: Array.from({ length: Math.max(1, editor.routinePhases.length - (passWheel.phaseStart ?? 0)) }, (_, index) => index + 1),
+              // D-705, Par phase : phases de la routine après celle du palier précédent, avant celle du suivant (progression imposée).
+              values: levelPhaseChoices(draft.levels, passWheel.level.id, routinePhaseIds),
               selected: passWheel.value,
-              format: (value) => phaseSpanLabel(editor.phaseNames, editor.routinePhases, passWheel.phaseStart ?? 0, value),
+              format: phaseNameOf,
               onChange: (value) => setPassWheel((current) => (current === null ? current : { ...current, value })),
               width: 240,
-              accessibilityLabel: fillTemplate(t.wheel, { label: passRowLabel(), value: phaseSpanLabel(editor.phaseNames, editor.routinePhases, passWheel.phaseStart ?? 0, passWheel.value) }),
+              accessibilityLabel: fillTemplate(t.wheel, { label: passRowLabel(draft.nature), value: phaseNameOf(passWheel.value) }),
               testID: "levels-phase-wheel",
             },
           ]
@@ -652,8 +677,14 @@ export function RoutineLevelsSheet({
     const target = passWheel;
     setPassWheel(null);
     if (target === null) return;
-    // Par phase : nombre de phases enregistré sans unité (`phaseCountOf`).
-    update((current) => setPassValue(current, target.level.id, target.value, target.unit === "PHASE" ? null : target.unit));
+    // Par phase : phase de départ choisie. [Nombre de phases (`phaseCountOf`) — remplacé.]
+    const unit = target.unit;
+    if (unit === "PHASE") {
+      const phaseId = routinePhaseIds[target.value];
+      if (phaseId !== undefined) update((current) => setLevelPhase(current, target.level.id, phaseId));
+      return;
+    }
+    update((current) => setPassValue(current, target.level.id, target.value, unit));
   };
 
   return (
@@ -795,7 +826,7 @@ export function RoutineLevelsSheet({
               </View>
               <View style={styles.passRow} testID="routine-levels-pass-row">
                 <View style={[styles.labels, styles.passLabelCell]}>
-                  <Text style={styles.passLabel}>{passRowLabel()}</Text>
+                  <Text style={styles.passLabel}>{passRowLabel(draft.nature)}</Text>
                 </View>
                 {passColumn("REF")}
                 {followLevels((level) => passColumn(level), "routine-levels-pass-follow")}
@@ -808,14 +839,22 @@ export function RoutineLevelsSheet({
             ) : null}
             {rows.length === 0 ? <Text style={styles.empty}>{t.empty}</Text> : null}
             <Text style={styles.legend}>{t.legend}</Text>
+            {/* D-705, Par phase : nouveau palier sur la première phase après le dernier ; plus de phase : bouton grisé et message. */}
             <Pressable
               style={[styles.card, styles.addLevel]}
-              onPress={() => update((current) => addLevel(current, newId(), null, references))}
+              onPress={() => update((current) => addLevel(current, newId(), null, references, addPhase))}
+              disabled={!canAdd}
               accessibilityRole="button"
+              accessibilityState={{ disabled: !canAdd }}
               testID="routine-levels-add-level"
             >
-              <Text style={styles.addLevelText}>{t.addLevel}</Text>
+              <Text style={[styles.addLevelText, canAdd ? null : styles.valuePast]}>{t.addLevel}</Text>
             </Pressable>
+            {canAdd ? null : (
+              <Text style={styles.unreached} testID="routine-levels-no-phase">
+                {t.noPhaseLeft}
+              </Text>
+            )}
           </ScrollView>
         )}
       />

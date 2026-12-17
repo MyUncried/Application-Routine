@@ -11,7 +11,8 @@ import {
 } from "@/domain/planning/levelApplication";
 import { occurrenceExecutionStatus, type OccurrenceExecution, type OccurrenceLink } from "@/domain/planning/occurrenceExecutions";
 import { occurrencesBetween } from "@/domain/planning/occurrences";
-import { endDateForCount, forEndUnit, routineDisplayName, type LocalDate, type Routine } from "@/domain/planning/Routine";
+import { levelPhasesInOrder, phaseStartDate, routineLastDay, routinePhaseIds } from "@/domain/planning/levelPhases";
+import { routineDisplayName, type LocalDate, type Routine } from "@/domain/planning/Routine";
 import type { RoutineLevelRepository, RoutineLevelsSnapshot, RoutineLevelState, StoredLevelPassage, TrackedParameter } from "@/domain/planning/RoutineLevelRepository";
 import {
   deriveLevelPassages,
@@ -78,6 +79,8 @@ export type RoutineLevelEditor = {
    * remplacé par D-705, la durée du palier se compte depuis sa phase de départ.]
    */
   readonly phaseNames: readonly string[];
+  /** Identifiants des phases, dans l'ordre de `phaseNames` (D-705 : phase de départ d'un palier). */
+  readonly phaseIds: readonly string[];
   readonly levelPhaseIndex: ReadonlyMap<string, number>;
   readonly todayPhaseIndex: number | null;
   /**
@@ -149,20 +152,39 @@ function withCurrentStart(state: RoutineLevelState, routineStart: LocalDate, tod
   return passages.every((passage, index) => passage === state.passages[index]) ? state : { ...state, passages };
 }
 
+/**
+ * D-705, Par phase (Hermann, 17/12/2026 : « P1 est réglable. Avant P1 on utilise les paramètres de référence de la séance ») : tant que
+ * P1 n'a pas commencé, il commence au début de sa phase (au plus tôt le début de la routine) ; P1 « Non atteint » : aucun palier.
+ * Lecture seule : le passage enregistré n'est pas réécrit.
+ */
+function withPhaseStart(state: RoutineLevelState, days: readonly { readonly date: LocalDate; readonly phaseId: string | null }[], routineStart: LocalDate, today: LocalDate, hasPhases: boolean): readonly StoredLevelPassage[] | null {
+  const first = state.passages[0];
+  if (first === undefined || first.origin !== "START" || first.effectiveOn <= today || natureOn(state.natures, today, hasPhases) !== "PHASE_TRANSITION") return null;
+  const p1 = [...state.levels].sort((a, b) => a.position - b.position)[0];
+  if (p1 === undefined || p1.startPhaseId === undefined) return null;
+  const start = p1.startPhaseId === null ? null : phaseStartDate(days, p1.startPhaseId, routineStart);
+  if (start === null) return state.passages.slice(1);
+  return [{ ...first, levelId: p1.id, effectiveOn: start }, ...state.passages.slice(1)];
+}
+
 export class RoutineLevelService {
   constructor(private readonly dependencies: RoutineLevelServiceDependencies) {}
 
   /** Entrée de la dérivation d'une routine (lecture sans écriture). */
   private async derivationInput(routine: Routine, today: LocalDate, levels: RoutineLevelRepository, executions: readonly OccurrenceExecution[]) {
-    const state = withCurrentStart(await levels.load(routine.id), routine.startDate, today);
+    const stored = await levels.load(routine.id);
     const calendar = routine.programId != null ? computeProgramCalendar(await this.dependencies.calendarVersions(routine.programId)) : null;
     const days = new Map<string, LevelCalendarDay>((calendar?.days ?? []).map((day) => [day.date, { rest: day.rest, restMode: day.restMode, phaseId: day.phaseId }]));
     const hasPhases = calendar !== null && calendar.phases.length > 0;
     const completions = levelCompletions(routine, executions, await levels.executionLevels(routine.id));
+    // Par phase : début de P1 à sa phase ; sinon Q5-7 A (début actuel de la routine).
+    const phased = withPhaseStart(stored, calendar?.days ?? [], routine.startDate, today, hasPhases);
+    const state = phased !== null ? { ...stored, passages: phased } : withCurrentStart(stored, routine.startDate, today);
+    const passages = state.passages;
     const input: LevelDerivationInput = {
       levels: state.levels,
       natures: state.natures,
-      passages: state.passages,
+      passages,
       dayOf: (date) => (calendar === null ? undefined : days.get(date)),
       lastDay: calendar?.end ?? null,
       hasPhases,
@@ -292,21 +314,17 @@ export class RoutineLevelService {
       const index = phaseIndexAt(passage.effectiveOn);
       if (index !== null) levelPhaseIndex.set(passage.levelId, index);
     }
-    const levelsStart = passages[0]?.effectiveOn ?? firstLevelActivation(routine.startDate, today);
-    // Dernière date de la routine (`routineLastDate` du Journal).
-    const repetition = routine.repetition;
-    const routineEnd = repetition === null ? routine.startDate : repetition.end.kind === "UNTIL" ? repetition.end.date : endDateForCount(forEndUnit(repetition), routine.startDate, repetition.end.count);
-    const routinePhases: number[] = [];
-    for (const day of calendar?.days ?? []) {
-      if (day.date < levelsStart || day.date > routineEnd || day.phaseId === null) continue;
-      const index = phaseIndexOf(day.phaseId);
-      if (index >= 0 && routinePhases[routinePhases.length - 1] !== index) routinePhases.push(index);
-    }
+    // D-705, Par phase : phases de la routine, de son premier jour à son dernier (P1 se règle dès la phase où commence la routine).
+    // [Du départ du premier palier — remplacé.]
+    const routinePhases = routinePhaseIds(calendar?.days ?? [], routine.startDate, routineLastDay(routine))
+      .map(phaseIndexOf)
+      .filter((index) => index >= 0);
     return {
       routineId,
       routineName: routineDisplayName(routine, (sessionId) => names.get(sessionId)),
       programName,
       phaseNames,
+      phaseIds: settingPhases.map((phase) => phase.id),
       levelPhaseIndex,
       todayPhaseIndex: phaseIndexAt(today),
       routinePhases,
@@ -340,21 +358,38 @@ export class RoutineLevelService {
    * l'ancienne nature avant la modification), nature datée du jour (Q5-6 A), premier palier activé à l'enregistrement ou au début de
    * la routine (Q5-7 A), modification du palier actif tracée (§ 2.4).
    */
-  async saveMatrix(routineId: string, input: LevelMatrixInput, now: string): Promise<void> {
+  /** D-705, Par phase : un palier sans phase (`startPhaseId` absent) reçoit la sienne dans l'ordre, comme la migration 067. */
+  private async withDefaultPhases(routine: Routine, input: LevelMatrixInput): Promise<LevelMatrixInput> {
+    if (input.nature !== "PHASE_TRANSITION" || routine.programId == null || input.levels.every((level) => level.startPhaseId !== undefined)) return input;
+    const calendar = computeProgramCalendar(await this.dependencies.calendarVersions(routine.programId));
+    const phases = levelPhasesInOrder(input.levels, routinePhaseIds(calendar.days, routine.startDate, routineLastDay(routine)), (levelId) => input.levels.find((level) => level.id === levelId)?.startPhaseId);
+    return { ...input, levels: input.levels.map((level) => (level.startPhaseId !== undefined ? level : { ...level, startPhaseId: phases.get(level.id) ?? null })) };
+  }
+
+  private async firstLevelStart(routine: Routine, first: RoutineLevel | undefined, nature: LevelNature, today: LocalDate): Promise<LocalDate | null> {
+    if (nature !== "PHASE_TRANSITION" || first?.startPhaseId === undefined || routine.programId == null) return firstLevelActivation(routine.startDate, today);
+    if (first.startPhaseId === null) return null;
+    const calendar = computeProgramCalendar(await this.dependencies.calendarVersions(routine.programId));
+    return phaseStartDate(calendar.days, first.startPhaseId, routine.startDate);
+  }
+
+  async saveMatrix(routineId: string, given: LevelMatrixInput, now: string): Promise<void> {
     const today = localDateOf(now);
     await this.dependencies.transaction(async (levels) => {
       const routine = await this.dependencies.routine(routineId);
       if (routine === null) return;
+      const input = await this.withDefaultPhases(routine, given);
       await this.consolidateIn(levels, routineId, now);
       const before = await this.view(routineId, today, levels);
       await levels.saveMatrix(routineId, input, now);
       if (before === null || before.nature !== input.nature) await levels.setNature(routineId, { effectiveFrom: today, nature: input.nature });
       const ordered = [...input.levels].sort((a, b) => a.position - b.position);
-      if (ordered.length > 0 && (before?.state.passages.length ?? 0) === 0) {
+      // D-705, Par phase : P1 commence au début de sa phase (au plus tôt le début de la routine) ; sans phase (« Non atteint ») :
+      // aucun passage. Autres modes : Q5-7 A, inchangé.
+      const startOn = await this.firstLevelStart(routine, ordered[0], input.nature, today);
+      if (ordered.length > 0 && startOn !== null && (before?.state.passages.length ?? 0) === 0) {
         const reference = await this.reference(routineId, input.parameters);
-        await levels.recordPassages(routineId, [
-          { levelId: ordered[0]!.id, effectiveOn: firstLevelActivation(routine.startDate, today), origin: "START", notedAt: now, reference },
-        ]);
+        await levels.recordPassages(routineId, [{ levelId: ordered[0]!.id, effectiveOn: startOn, origin: "START", notedAt: now, reference }]);
       }
       const active = before?.activeLevel;
       if (active != null) {

@@ -1,6 +1,7 @@
 import type { EligibleParameter, LevelParameterKey } from "@/domain/planning/levelApplication";
 import type { LocalDate } from "@/domain/planning/Routine";
 import type { TrackedParameter } from "@/domain/planning/RoutineLevelRepository";
+import { levelPhasesInOrder } from "@/domain/planning/levelPhases";
 import { addTrackedParameter, insertLevel, protectedLevelIds, removeLevel, type LevelNature, type RoutineLevel } from "@/domain/planning/routineLevels";
 
 import type { LevelMatrixInput, RoutineLevelEditor } from "./RoutineLevelService";
@@ -59,12 +60,36 @@ export function findEligible(editor: RoutineLevelEditor, parameter: Pick<Tracked
     ?.parameters.find((eligible) => eligible.elementId === parameter.elementId && eligible.parameterKey === parameter.parameterKey);
 }
 
-/** Ajoute un palier après `afterLevelId` (`null` : en fin). */
-export function addLevel(draft: LevelMatrixDraft, id: string, afterLevelId: string | null, references: ReadonlyMap<string, unknown>): LevelMatrixDraft {
+/**
+ * Ajoute un palier après `afterLevelId` (`null` : en fin). Par phase (D-705) : `startPhaseId`, la phase où il commence (calculée par
+ * l'écran : première phase disponible après le palier précédent).
+ */
+export function addLevel(draft: LevelMatrixDraft, id: string, afterLevelId: string | null, references: ReadonlyMap<string, unknown>, startPhaseId?: string | null): LevelMatrixDraft {
   const matrix = insertLevel(draft, { id, routineId: draft.routineId, afterLevelId, reference: references });
-  // D-705, Par phase : un nouveau palier dure une phase par défaut (le nombre de phases du précédent n'est pas copié).
-  const levels = draft.nature === "PHASE_TRANSITION" ? matrix.levels.map((level) => (level.id === id && level.passUnit === null ? { ...level, passValue: null } : level)) : matrix.levels;
+  const levels =
+    draft.nature === "PHASE_TRANSITION"
+      ? matrix.levels.map((level) => (level.id === id ? { ...level, passValue: null, passUnit: null, startPhaseId: startPhaseId ?? null } : level))
+      : matrix.levels;
   return { ...draft, levels, values: matrix.values };
+}
+
+/** Par phase (D-705) : phase de départ d'un palier ; sans effet sur un palier passé. */
+export function setLevelPhase(draft: LevelMatrixDraft, levelId: string, startPhaseId: string): LevelMatrixDraft {
+  if (draft.pastIds.has(levelId)) return draft;
+  return { ...draft, levels: draft.levels.map((level) => (level.id === levelId ? { ...level, startPhaseId } : level)) };
+}
+
+/**
+ * Passage en Par phase (D-705) : chaque palier sans phase reçoit la sienne, dans l'ordre — la phase connue (passage déjà effectué)
+ * si elle suit celle du palier précédent, sinon la suivante ; P1 : la phase où commence la routine ; plus de phase : « Non atteint ».
+ */
+export function withLevelPhases(draft: LevelMatrixDraft, routinePhaseIds: readonly string[], activatedPhase: (levelId: string) => string | undefined): LevelMatrixDraft {
+  if (draft.levels.every((level) => level.startPhaseId != null)) return draft;
+  const phases = levelPhasesInOrder(draft.levels, routinePhaseIds, (levelId) => {
+    const level = draft.levels.find((candidate) => candidate.id === levelId);
+    return level?.startPhaseId ?? activatedPhase(levelId);
+  });
+  return { ...draft, levels: draft.levels.map((level) => (level.startPhaseId != null ? level : { ...level, startPhaseId: phases.get(level.id) ?? null })) };
 }
 
 /** Supprime un palier (refusé pour l'actif et les passés : `LevelMatrixError`). */

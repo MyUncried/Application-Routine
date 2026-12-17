@@ -13,7 +13,7 @@ import {
   parameterWheel,
   parseEditText,
   storedValue,
-  valueEntryMode, levelPhaseSpans, parsePassText, passRowLabel, phaseSpanLabel, unreachedMessage } from "../levelMatrixPresentation";
+  valueEntryMode, levelPhaseChoices, levelPhasePosition, newLevelPhase, parsePassText, passRowLabel, unreachedMessage } from "../levelMatrixPresentation";
 
 /** Lot 5, étape 5C — matrice des paliers (Figma PROG 14) : libellés, valeurs, ▲ ▼ « modifié », passage, roues. */
 describe("présentation de la matrice des paliers", () => {
@@ -128,6 +128,7 @@ describe("saisie au clavier des valeurs (Hermann, 14/12/2026)", () => {
 describe("ligne du passage (Hermann, 14/12/2026)", () => {
   it("intitulé « Durée du palier » dans tous les modes (D-705)", () => {
     expect(passRowLabel()).toBe("Durée du palier");
+    expect(passRowLabel("PHASE_TRANSITION")).toBe("Phase");
   });
   it("saisie : entier ≥ 1, unité gardée ou changée par suffixe ; invalide : null", () => {
     expect(parsePassText("10", "DAY")).toEqual({ value: 10, unit: "DAY" });
@@ -136,19 +137,23 @@ describe("ligne du passage (Hermann, 14/12/2026)", () => {
     expect(parsePassText("4", "SESSION")).toEqual({ value: 4, unit: "SESSION" });
     expect([parsePassText("0", "DAY"), parsePassText("", "DAY"), parsePassText("2,5", "DAY"), parsePassText("3 j", "SESSION")]).toEqual([null, null, null, null]);
   });
-  it("D-705 Par phase : départ à la phase du passage, sinon après les phases du précédent ; une par défaut ; au-delà : non atteint", () => {
-    const level = (id: string, position: number, passValue: number | null = null, passUnit: "SESSION" | null = null) => ({ id, position, passValue, passUnit });
-    const routinePhases = [2, 3, 4];
-    // P1 commence en Marche (2) ; P2 dure deux phases (Course et Phase 5) ; P3 n'est pas atteint.
-    const levels = [level("a", 1), level("b", 2, 2), level("c", 3)];
-    const spans = levelPhaseSpans({ levelPhaseIndex: new Map([["a", 2]]), routinePhases }, levels);
-    expect([...spans.values()]).toEqual([{ start: 0, count: 1 }, { start: 1, count: 2 }, null]);
-    expect(unreachedMessage(spans, levels)).toBe("La routine se termine avant P3 : supprime un palier ou prolonge la routine.");
-    // Valeur saisie avec une unité (séances avant le changement de mode) : une phase.
-    const one = levelPhaseSpans({ levelPhaseIndex: new Map(), routinePhases }, [level("a", 1, 12, "SESSION"), level("b", 2)]);
-    expect([...one.values()]).toEqual([{ start: 0, count: 1 }, { start: 1, count: 1 }]);
-    expect(unreachedMessage(one, levels)).toBeNull();
-    const names = ["Mobilité", "Renforcement", "Marche", "Course", "Phase 5"];
-    expect([phaseSpanLabel(names, routinePhases, 0, 1), phaseSpanLabel(names, routinePhases, 1, 2)]).toEqual(["Marche", "Course → Phase 5"]);
+  it("D-705 Par phase : une phase par palier ; roulette après le palier précédent ; « Non atteint » ; ajout grisé faute de phase", () => {
+    const level = (id: string, position: number, startPhaseId: string | null) => ({ id, position, startPhaseId });
+    const phases = ["marche", "course", "p5"];
+    // P1 sur une phase ultérieure (Course) : la référence s'applique avant ; P2 sur la suivante.
+    const levels = [level("a", 1, "course"), level("b", 2, "p5")];
+    expect(levels.map((candidate) => levelPhasePosition(candidate, phases))).toEqual([1, 2]);
+    expect(levelPhaseChoices(levels, "a", phases)).toEqual([0, 1]);
+    expect(levelPhaseChoices(levels, "b", phases)).toEqual([2]);
+    // Plus de phase après P2 : ajout grisé (aucune phase) ; insertion entre P1 et P2 impossible.
+    expect(newLevelPhase(levels, null, phases)).toBeNull();
+    expect(newLevelPhase(levels, "a", phases)).toBeNull();
+    expect(newLevelPhase([level("a", 1, "marche"), level("b", 2, "p5")], "a", phases)).toBe("course");
+    expect(newLevelPhase([], null, phases)).toBe("marche");
+    expect(unreachedMessage(levels, phases)).toBeNull();
+    // Phase supprimée ensuite : « Non atteint » et message pour le premier palier concerné.
+    const removed = [level("a", 1, "marche"), level("b", 2, "course"), level("c", 3, "supprimée")];
+    expect(levelPhasePosition(removed[2]!, phases)).toBeNull();
+    expect(unreachedMessage(removed, phases)).toBe("La routine se termine avant P3 : supprime un palier ou prolonge la routine.");
   });
 });

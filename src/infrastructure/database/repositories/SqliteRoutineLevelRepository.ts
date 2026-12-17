@@ -11,7 +11,7 @@ import type { LevelNature, LevelNatureChange, LevelPassageOrigin, LevelPassUnit,
 
 import type { Database } from "../Database";
 
-type LevelRow = { id: string; routine_id: string; position: number; name: string | null; pass_value: number | null; pass_unit: string | null };
+type LevelRow = { id: string; routine_id: string; position: number; name: string | null; pass_value: number | null; pass_unit: string | null; phase_id: string | null };
 type ParameterRow = {
   id: string;
   routine_id: string;
@@ -115,6 +115,8 @@ export class SqliteRoutineLevelRepository implements RoutineLevelRepository {
           name: row.name,
           passValue: row.pass_value,
           passUnit: PASS_UNITS.find((unit) => unit === row.pass_unit) ?? null,
+          // D-705 Par phase (migration 067) : phase de départ ; `null` : aucune (« Non atteint » en Par phase).
+          startPhaseId: row.phase_id,
         }),
       ),
       natures: natures.map((row): LevelNatureChange => ({ effectiveFrom: row.effective_from, nature: NATURES.find((n) => n === row.nature) ?? "MANUAL" })),
@@ -161,9 +163,9 @@ export class SqliteRoutineLevelRepository implements RoutineLevelRepository {
     for (const row of existingParameters) if (!keepParameters.has(row.id)) await this.database.runAsync("DELETE FROM routine_tracked_parameters WHERE id = ?", [row.id]);
     for (const level of matrix.levels) {
       await this.database.runAsync(
-        `INSERT INTO routine_levels (id, routine_id, position, name, pass_value, pass_unit, created_at) VALUES (?, ?, ?, ?, ?, ?, ?)
-         ON CONFLICT(id) DO UPDATE SET position = excluded.position, name = excluded.name, pass_value = excluded.pass_value, pass_unit = excluded.pass_unit`,
-        [level.id, routineId, level.position, level.name, level.passValue, level.passUnit, createdAt],
+        `INSERT INTO routine_levels (id, routine_id, position, name, pass_value, pass_unit, phase_id, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+         ON CONFLICT(id) DO UPDATE SET position = excluded.position, name = excluded.name, pass_value = excluded.pass_value, pass_unit = excluded.pass_unit, phase_id = excluded.phase_id`,
+        [level.id, routineId, level.position, level.name, level.passValue, level.passUnit, level.startPhaseId ?? null, createdAt],
       );
     }
     for (const parameter of matrix.parameters) {

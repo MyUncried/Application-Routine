@@ -26,11 +26,16 @@ export type RoutineLevel = {
   /** Nom facultatif (§ 2.1). */
   readonly name: string | null;
   /**
-   * Valeur de passage (« Durée du palier ») ; `null` pour Manuel. Par phase (D-705) : nombre de phases du palier, enregistré sans unité
-   * (`passUnit` `null`) — voir `phaseCountOf`.
+   * Valeur de passage (« Durée du palier ») ; `null` pour Manuel et Par phase (phase de départ : `startPhaseId`). [Par phase : nombre
+   * de phases du palier sans unité (`phaseCountOf`) — remplacé par D-705, point « Mode Par phase ».]
    */
   readonly passValue: number | null;
   readonly passUnit: LevelPassUnit | null;
+  /**
+   * Par phase (D-705, Hermann, 17/12/2026 : « chaque palier choisit sa phase conformément à leur progression » ; « P1 est réglable ») :
+   * phase au début de laquelle le palier commence ; `null` : aucune phase disponible (« Non atteint ») ; absent : hors Par phase.
+   */
+  readonly startPhaseId?: string | null;
 };
 
 /** Nature de passage en vigueur à partir de `effectiveFrom` (A-P2 ; Q5-6 A : le jour de l'enregistrement). */
@@ -85,16 +90,6 @@ export function natureOn(natures: readonly LevelNatureChange[], date: LocalDate,
     if (change.effectiveFrom <= date) nature = change.nature;
   }
   return nature === "PHASE_TRANSITION" && !hasPhases ? "MANUAL" : nature;
-}
-
-/**
- * Par phase (D-705, Hermann, 17/12/2026 : « il faut pouvoir sélectionner la phase pour chaque palier ») : nombre de phases que dure le
- * palier, une par défaut. Enregistré dans `passValue` sans unité ; une valeur portant une unité (saisie en séances ou en durée avant le
- * changement de mode) vaut une phase — les routines existantes en « Au début de chaque phase » gardent une phase par palier, sans
- * reprise de données [choix technique : la colonne `pass_unit` n'admet pas d'unité « phase », migration 061].
- */
-export function phaseCountOf(level: Pick<RoutineLevel, "passValue" | "passUnit">): number {
-  return level.passUnit === null && level.passValue !== null && level.passValue >= 1 ? level.passValue : 1;
 }
 
 function ordered(levels: readonly RoutineLevel[]): RoutineLevel[] {
@@ -157,9 +152,12 @@ export function deriveLevelPassages(input: LevelDerivationInput): LevelDerivatio
       return sessionsNeeded !== null && completionsAt(input.completions, level.id, date) >= sessionsNeeded;
     }
     if (nature === "PHASE_TRANSITION") {
-      // Par phase (D-705) : le palier dure `phaseCountOf` phases ; le suivant commence au premier jour de la phase qui suit, repos
-      // intégré compris. [Transition au premier jour actif d'une phase différente, un palier par phase (D-668) — précisé par D-705.]
-      return crossed >= phaseCountOf(level);
+      // Par phase (D-705, 17/12/2026) : le palier suivant commence au premier jour de sa phase, repos intégré compris ; une phase
+      // insérée plus tard entre deux phases de paliers appartient au palier précédent ; palier « Non atteint » (sans phase) : jamais.
+      // Palier sans phase enregistrée (hors reprise) : la phase qui suit. [Durée du palier en phases (`phaseCountOf`) — remplacé.]
+      const next = levels[index + 1];
+      if (next?.startPhaseId === undefined) return crossed >= 1;
+      return next.startPhaseId !== null && day > activation && calendar?.phaseId === next.startPhaseId;
     }
     return false;
   };

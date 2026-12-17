@@ -38,6 +38,7 @@ function editor(): RoutineLevelEditor {
     programName: "Rééducation genou",
     hasPhases: false,
     phaseNames: [],
+    phaseIds: [],
     levelPhaseIndex: new Map(),
     todayPhaseIndex: null,
     routinePhases: [],
@@ -510,36 +511,46 @@ describe("feuille des paliers — ligne du passage (Hermann, 14/12/2026)", () =>
     expect(saveMatrix.mock.calls.at(-1)?.[1].levels.find((item) => item.id === "L2")).toMatchObject({ passValue: 3, passUnit: "WEEK" });
   });
 
-  it("D-705 Par phase : durée en phases à la roulette (« Marche → Course ») ; palier non atteint grisé et message sous la matrice", async () => {
+  it("D-705 Par phase : ligne « Phase », une phase par palier à la roulette (après le palier précédent) ; « Non atteint » ; ajout grisé faute de phase", async () => {
     jest.spyOn(View.prototype as unknown as { measureInWindow: () => void }, "measureInWindow").mockImplementation((...args: unknown[]) => {
       (args[0] as (x: number, y: number, width: number, height: number) => void)(100, 300, 40, 32);
     });
-    // P1 (passé) en Mobilité, P2 (actif) en Marche ; la routine traverse Mobilité, Marche, Course.
-    const { saveMatrix } = await renderSheet(withNature("PHASE_TRANSITION", { hasPhases: true, phaseNames: ["Mobilité", "Marche", "Course"], levelPhaseIndex: new Map([["L1", 0], ["L2", 1]]), todayPhaseIndex: 1, routinePhases: [0, 1, 2] }));
-    expect(within(screen.getByTestId("routine-levels-pass-row")).getByText("Durée du palier")).toBeTruthy();
-    expect(screen.getByTestId("routine-levels-nature")).toBeTruthy();
-    // Une phase par palier par défaut ; dernier palier « Jusqu’à la fin », sans roulette.
-    expect([text("levels-pass-1"), text("levels-pass-2"), text("levels-pass-3"), text("levels-pass-ref")]).toEqual(["Mobilité", "Marche", "Jusqu’à la fin", "—"]);
+    // La routine traverse Mobilité, Marche, Course, Retour ; P1 (passé) en Mobilité, P2 (actif) en Marche, P3 sans phase enregistrée.
+    const phased = withNature("PHASE_TRANSITION", { hasPhases: true, phaseNames: ["Mobilité", "Marche", "Course", "Retour"], phaseIds: ["m", "k", "c", "r"], levelPhaseIndex: new Map([["L1", 0], ["L2", 1]]), todayPhaseIndex: 1, routinePhases: [0, 1, 2, 3] });
+    const { saveMatrix } = await renderSheet(phased);
+    expect(within(screen.getByTestId("routine-levels-pass-row")).getByText("Phase")).toBeTruthy();
+    // Phases par défaut dans l'ordre ; dernier palier compris.
+    expect([text("levels-pass-1"), text("levels-pass-2"), text("levels-pass-3"), text("levels-pass-ref")]).toEqual(["Mobilité", "Marche", "Course", "—"]);
     expect(StyleSheet.flatten(screen.getByText("Marche").props.style).fontSize).toBe(10);
-    expect(screen.queryByTestId("routine-levels-unreached")).toBeNull();
-    fireEvent.press(screen.getByTestId("levels-pass-3"));
-    expect(screen.UNSAFE_root.findAll((node) => Array.isArray(node.props.columns) && node.props.columns.length > 0)).toHaveLength(0);
-    // Roulette des phases qui restent depuis Marche : « Marche », « Marche → Course ».
+    // Palier actif : déjà commencé, sans roulette.
     fireEvent.press(screen.getByTestId("levels-pass-2"));
+    expect(screen.UNSAFE_root.findAll((node) => Array.isArray(node.props.columns) && node.props.columns.length > 0)).toHaveLength(0);
+    // P3 : phases après Marche (Course, Retour).
+    fireEvent.press(screen.getByTestId("levels-pass-3"));
     const wheel = () => screen.UNSAFE_root.findAll((node) => Array.isArray(node.props.columns) && node.props.columns.length > 0)[0]!.props;
     const column = () => (wheel().columns as { testID: string; values: number[]; format: (value: number) => string; onChange: (value: number) => void }[])[0]!;
     expect(column().testID).toBe("levels-phase-wheel");
-    expect(column().values.map((value) => column().format(value))).toEqual(["Marche", "Marche → Course"]);
-    act(() => column().onChange(2));
+    expect(column().values.map((value) => column().format(value))).toEqual(["Course", "Retour"]);
+    act(() => column().onChange(3));
     act(() => wheel().onDismiss());
-    expect(text("levels-pass-2")).toBe("Marche → Course");
-    // P3 ne peut plus être atteint : « Non atteint », colonne grisée, message sous la matrice.
-    expect(text("levels-pass-3")).toBe("Non atteint");
-    expect(text("routine-levels-unreached")).toBe("La routine se termine avant P3 : supprime un palier ou prolonge la routine.");
+    expect(text("levels-pass-3")).toBe("Retour");
+    // Plus de phase après Retour : « + Ajouter un palier » grisé et message.
+    expect(screen.getByTestId("routine-levels-add-level").props.accessibilityState).toMatchObject({ disabled: true });
+    expect(text("routine-levels-no-phase")).toBe("Plus de phase disponible avant la fin de la routine");
+    expect(screen.queryByTestId("routine-levels-unreached")).toBeNull();
     await act(async () => {
       fireEvent.press(screen.getByTestId("screen-header-validate"));
       await Promise.resolve();
     });
-    expect(saveMatrix.mock.calls.at(-1)?.[1].levels.find((item) => item.id === "L2")).toMatchObject({ passValue: 2, passUnit: null });
+    expect(saveMatrix.mock.calls.at(-1)?.[1].levels.map((item) => [item.id, item.startPhaseId])).toEqual([["L1", "m"], ["L2", "k"], ["L3", "r"]]);
+  });
+
+  it("D-705 Par phase : phase supprimée ensuite, colonne « Non atteint » et message sous la matrice ; aucun ajout après un palier non atteint", async () => {
+    const base = withNature("PHASE_TRANSITION", { hasPhases: true, phaseNames: ["Mobilité", "Marche", "Course"], phaseIds: ["m", "k", "c"], levelPhaseIndex: new Map([["L1", 0], ["L2", 1]]), todayPhaseIndex: 1, routinePhases: [0, 1, 2] })();
+    const levels = base.view.state.levels.map((item, index) => ({ ...item, startPhaseId: ["m", "k", "supprimée"][index]! }));
+    await renderSheet(() => ({ ...base, view: { ...base.view, state: { ...base.view.state, levels } } }));
+    expect(text("levels-pass-3")).toBe("Non atteint");
+    expect(text("routine-levels-unreached")).toBe("La routine se termine avant P3 : supprime un palier ou prolonge la routine.");
+    expect(screen.getByTestId("routine-levels-add-level").props.accessibilityState).toMatchObject({ disabled: true });
   });
 });

@@ -8,7 +8,7 @@ import type { EngineState } from "@/domain/execution/kernel";
 import { EVERY_TIME, type RoutineDraft } from "@/domain/planning/Routine";
 import type { RoutineLevel } from "@/domain/planning/routineLevels";
 import type { ProgramDraft } from "@/domain/programs/Program";
-import type { CalendarVersion } from "@/domain/programs/ProgramStructure";
+import { serializeCalendarSetting, type CalendarVersion } from "@/domain/programs/ProgramStructure";
 import type { OccurrenceExecution } from "@/domain/planning/occurrenceExecutions";
 import { PlanningService } from "@/features/planning/PlanningService";
 import { ProgramService } from "@/features/programs/ProgramService";
@@ -120,8 +120,8 @@ describe("migration 061", () => {
        SELECT 'r', id, 'Genou', '2030-08-05', '08:00', NULL, NULL, NULL, NULL, NULL, NULL, NULL, 't', 'u' FROM users`,
     );
     await migrateDatabase(db);
-    expect(DATABASE_VERSION).toBe(66);
-    expect((await db.getFirstAsync<{ user_version: number }>("PRAGMA user_version"))?.user_version).toBe(66);
+    expect(DATABASE_VERSION).toBe(67);
+    expect((await db.getFirstAsync<{ user_version: number }>("PRAGMA user_version"))?.user_version).toBe(67);
     expect(await db.getFirstAsync("SELECT COUNT(*) AS count FROM routine_levels")).toEqual({ count: 0 });
     expect((await db.getAllAsync<{ name: string }>("PRAGMA table_info(executions)")).some((column) => column.name === "level_id")).toBe(true);
     expect(await db.getFirstAsync("SELECT COUNT(*) AS count FROM routine_occurrence_levels")).toEqual({ count: 0 });
@@ -497,5 +497,59 @@ describe("D-707 — palier de la date du créneau (Hermann, 17/12/2026 : « Un p
     await services.levels.saveMatrix(routineId, { levels: [level(1, 3, "DAY"), level(2, null, null)].map((l) => ({ ...l, routineId })), parameters: [parameterOf(routineId)], values, nature: "DURATION" }, "2030-08-10T10:00:00.000Z");
     expect(await services.levels.launchLevel(null, "s-a", "2030-08-15T09:00:00.000Z")).toBeNull();
     expect((await services.levels.launchLevel({ routineId, occurrenceKey: "2030-08-15T08:00", rank: 1 }, "s-a", "2030-08-15T09:00:00.000Z"))?.levelId).toBe("L2");
+  });
+});
+
+describe("D-705 — mode Par phase : une phase de départ par palier", () => {
+  // Phase A du 5 au 11, phase B du 12 au 18 ; routine à partir du 5.
+  const setting = { periodMode: "ROLLING" as const, periodDays: 7, prescribedDays: 14, rests: [], phases: [{ id: "a", periods: 1, adjustDays: 0, name: "A" }, { id: "b", periods: 1, adjustDays: 0, name: "B" }] };
+  const calendar: CalendarVersion[] = [{ effectiveFrom: "2030-08-05", anchorDate: "2030-08-05", setting }];
+  const values = new Map([["L1", new Map([["p1", 4]])], ["L2", new Map([["p1", 5]])]]);
+  const parameterOf = (routineId: string) => ({ id: "p1", routineId, sessionId: "s-a", elementId: "A", parameterKey: "SERIES_COUNT", addedOn: "2030-08-06", lastReference: 3, position: 1 });
+  function service() {
+    const routines = new SqliteRoutineRepository(database);
+    return new RoutineLevelService({
+      levels: new SqliteRoutineLevelRepository(database),
+      transaction: sqliteLevelTransaction(database),
+      routine: (id) => routines.get(id),
+      calendarVersions: async () => calendar,
+      occurrenceExecutions: async () => [],
+    });
+  }
+
+  it("P1 sur une phase ultérieure : séances de référence avant, P1 au début de sa phase ; phase enregistrée par palier", async () => {
+    const services = build(database);
+    const routineId = await attachedRoutine(services);
+    const levels = service();
+    await levels.saveMatrix(routineId, { levels: [{ ...level(1, null, null), routineId, startPhaseId: "b" }], parameters: [parameterOf(routineId)], values, nature: "PHASE_TRANSITION" }, "2030-08-06T10:00:00.000Z");
+    expect((await levels.summary(routineId, "2030-08-08"))?.activeRank).toBeNull();
+    expect(await levels.launchLevel({ routineId, occurrenceKey: "2030-08-08T08:00", rank: 1 }, "s-a", "2030-08-08T09:00:00.000Z")).toBeNull();
+    expect((await levels.summary(routineId, "2030-08-12"))?.activeRank).toBe(1);
+    expect((await levels.launchLevel({ routineId, occurrenceKey: "2030-08-12T08:00", rank: 1 }, "s-a", "2030-08-12T09:00:00.000Z"))?.levelId).toBe("L1");
+    expect(await database.getAllAsync("SELECT id, phase_id FROM routine_levels ORDER BY position")).toEqual([{ id: "L1", phase_id: "b" }]);
+  });
+
+  it("paliers sans phase au premier enregistrement : une phase chacun dans l'ordre, au-delà « Non atteint »", async () => {
+    const services = build(database);
+    const routineId = await attachedRoutine(services);
+    await service().saveMatrix(routineId, { levels: [level(1, null, null), level(2, null, null), level(3, null, null)].map((l) => ({ ...l, routineId })), parameters: [parameterOf(routineId)], values, nature: "PHASE_TRANSITION" }, "2030-08-06T10:00:00.000Z");
+    expect(await database.getAllAsync("SELECT id, phase_id FROM routine_levels ORDER BY position")).toEqual([{ id: "L1", phase_id: "a" }, { id: "L2", phase_id: "b" }, { id: "L3", phase_id: null }]);
+  });
+
+  it("migration 067 : routines « Au début de chaque phase » — une phase par palier dans l'ordre, au-delà « Non atteint » ; idempotente", async () => {
+    const services = build(database);
+    const routineId = await attachedRoutine(services);
+    const programId = (await new SqliteRoutineRepository(database).get(routineId))!.programId!;
+    await database.runAsync("UPDATE program_calendar_versions SET setting_json = ?, effective_from = '2030-08-05', anchor_date = '2030-08-05' WHERE program_id = ?", [serializeCalendarSetting(setting), programId]);
+    await service().saveMatrix(routineId, { levels: [level(1, null, null), level(2, null, null), level(3, null, null)].map((l) => ({ ...l, routineId })), parameters: [parameterOf(routineId)], values, nature: "PHASE_TRANSITION" }, "2030-08-06T10:00:00.000Z");
+    // Base d'avant D-705 : aucune phase enregistrée.
+    await database.runAsync("UPDATE routine_levels SET phase_id = NULL");
+    await database.execAsync("PRAGMA user_version = 66");
+    await migrateDatabase(database);
+    expect((await database.getFirstAsync<{ user_version: number }>("PRAGMA user_version"))?.user_version).toBe(67);
+    expect(await database.getAllAsync("SELECT id, phase_id FROM routine_levels ORDER BY position")).toEqual([{ id: "L1", phase_id: "a" }, { id: "L2", phase_id: "b" }, { id: "L3", phase_id: null }]);
+    await database.execAsync("PRAGMA user_version = 66");
+    await migrateDatabase(database);
+    expect(await database.getAllAsync("SELECT id, phase_id FROM routine_levels ORDER BY position")).toEqual([{ id: "L1", phase_id: "a" }, { id: "L2", phase_id: "b" }, { id: "L3", phase_id: null }]);
   });
 });

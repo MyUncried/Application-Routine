@@ -679,6 +679,8 @@ export const programs = {
     legend: "* Palier actif     ▲ plus difficile     ▼ plus facile     Palier grisé : franchi",
     activeMark: " *",
     addLevel: "+ Ajouter un palier",
+    /** D-705, Par phase : ajout grisé faute de phase. */
+    noPhaseLeft: "Plus de phase disponible avant la fin de la routine",
     modified: "modifié",
     none_value: "—",
     noLoad: "Sans",

@@ -66,6 +66,7 @@ import { applyMigration062 } from "./migrations/migration062";
 import { applyMigration063 } from "./migrations/migration063";
 import { applyMigration064 } from "./migrations/migration064";
 import { applyMigration065 } from "./migrations/migration065";
+import { applyMigration067 } from "./migrations/migration067";
 import { backupDatabase } from "./backupDatabase";
 import { repairOrphanRows, SESSION_TREE_TABLES } from "./repairOrphanRows";
 
@@ -614,6 +615,13 @@ export async function migrateDatabase(
     if (pending(65)) {
       await applyMigration065(transaction);
       version = 66;
+    }
+
+    // D-705, mode « Par phase » : phase de départ de chaque palier, reprise des routines « Au début de chaque phase ». Un échec laisse
+    // `user_version` à 66.
+    if (pending(66)) {
+      await applyMigration067(transaction);
+      version = 67;
     }
 
     if (version !== targetVersion) {
