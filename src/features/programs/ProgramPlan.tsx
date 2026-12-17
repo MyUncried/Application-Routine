@@ -419,13 +419,18 @@ function Arrow({ direction, enabled, onPress }: { readonly direction: -1 | 1; re
 const MONTH_LABEL_TOP = 3;
 // Hermann, 13/12/2026 : « augmenter de 1px en haut et en bas la hauteur des cadres de routine » — barres de 24 au lieu de 22, même
 // centre ; hauteur totale inchangée. [routinesTop 109, barHeight 22, bottom 12 — remplacés.]
+// D-703, « Jours de la semaine sur la frise » (Hermann, 17/12/2026 ; Figma PROG 19d) : ligne des initiales sous les numéros de jour ; la
+// frise descend de 11. [dayRowEnd 46, phaseTop 47, routinesTop 108 — remplacés.]
 const DS = {
   monthRow: 22,
-  dayRowEnd: 46,
-  phaseTop: 47,
+  /** Ligne des initiales des jours (L M M J V S D), sous les numéros : haut et hauteur. */
+  weekdayTop: 40,
+  weekdayRow: 11,
+  dayRowEnd: 57,
+  phaseTop: 58,
   phaseHeight: 50,
   /** Haut de la première barre : 12 sous les phases (Figma 19b : 452 − 347). */
-  routinesTop: 108,
+  routinesTop: 119,
   barHeight: 24,
   /**
    * Pas des routines : 36 (D-703, « Paliers sur la frise », Hermann, 17/12/2026 ; Figma PROG 19d : 470, 506, 542), le même avec ou sans
@@ -896,6 +901,17 @@ const DayStripContent = memo(function DayStripContent({
         </Text>,
       );
   }
+  // D-703 : initiale du jour de chaque colonne (7 pt, gris) ; le lundi en demi-gras plus foncé (semaines calendaires).
+  const weekdays = [];
+  for (let index = 0; index < columns; index += 1) {
+    const date = addDays(first, index);
+    const weekday = (parseLocalDate(date).getDay() + 6) % 7;
+    weekdays.push(
+      <Text key={date} style={[styles.dayWeekday, weekday === 0 ? styles.dayWeekdayMonday : null, { left: index * dayWidth, width: dayWidth }]} numberOfLines={1} testID={`program-plan-weekday-${date}`}>
+        {strings.planning.weekdayLetters[weekday]}
+      </Text>,
+    );
+  }
   return (
     <View style={{ width: columns * dayWidth, height }}>
       <DayGrid model={model} first={first} columns={columns} dayWidth={dayWidth} height={height} />
@@ -917,6 +933,7 @@ const DayStripContent = memo(function DayStripContent({
         );
       })}
       {dayLabels}
+      {weekdays}
       {dayPhases === undefined ? null : <DayPhaseFrames model={model} dayWidth={dayWidth} columns={columns} phases={dayPhases} scrollX={scrollX} view={view} />}
       {model.routines.map((routine, row) => {
         const from = routine.start < first ? first : routine.start;
@@ -1275,6 +1292,9 @@ const styles = StyleSheet.create({
   // centrée dans la ligne des jours. [Inter Medium 8,5 à 26 (PROG 19b) — remplacé.] Puis « Tu peux légèrement réduire la taille du
   // numéro de jour » (13/12/2026) : 12 [13 — remplacé].
   dayAxis: { position: "absolute", top: 24, fontFamily: "Inter_400Regular", fontSize: 12, lineHeight: 16, color: colors.textSecondary },
+  // Figma PROG 19d (« Jour de semaine ») : Inter 7, #8C8F9E ; lundi Inter demi-gras, #404252.
+  dayWeekday: { position: "absolute", top: DS.weekdayTop, height: DS.weekdayRow, textAlign: "center", fontFamily: "Inter_400Regular", fontSize: 7, lineHeight: DS.weekdayRow, color: "#8C8F9E" },
+  dayWeekdayMonday: { fontFamily: "Inter_600SemiBold", color: "#404252" },
   // Recette du 12/12/2026 (Hermann : « Mets un liseré fin au bord du cadre des phases. Ce bord ne doit pas toucher les séparations
   // verticales ») : liseré fin, comme les cadres des phases au-dessus de la frise à la semaine, à l'intérieur du cadre en retrait de 2 :
   // 1,5 d'écart avec une limite de 1 centrée sur le bord de la phase.

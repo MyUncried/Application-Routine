@@ -362,3 +362,10 @@ Voir le message final.
   - fenêtre Paliers : pastille « Par phase » ; roulette sur la durée, phases restantes ;
   - P2 sur deux phases : P3 « Non atteint », grisé, message sous la matrice ;
   - frise de la routine Squat : P2 au 14/02.
+
+## Complément du 17/12/2026 — frise au jour : jours de la semaine (D-703)
+
+- Demande de Hermann (commit docs 17a20db2f, Figma PROG 19d) ; départ : ad1f6f6cc.
+- Modification (classe B) : ligne d'initiales L M M J V S D sous les numéros de jour, une par colonne (7 pt, #8C8F9E ; lundi demi-gras #404252) ; frise descendue de 11 pt. Fichier : `ProgramPlan.tsx` ; test `dayStrip.frise-jour`.
+- Tests : dayStrip.frise-jour, calendar.prog21, ProgramScreens — 116/116 ; tsc et eslint propres.
+- À vérifier sur iPhone (vue Plan, frise au jour) : une initiale sous chaque jour, le lundi plus foncé ; espacement régulier entre initiales et limites de jour ; phases et routines plus bas, sans chevauchement.
