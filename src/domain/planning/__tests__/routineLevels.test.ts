@@ -188,6 +188,19 @@ describe("routineLevels — dérivation des passages", () => {
     expect(projectLevelStarts(input({ today: "2026-11-30", natures: [{ effectiveFrom: "2026-11-01", nature: "MANUAL" }] }), [], "2026-12-10")).toHaveLength(1);
   });
 
+  it("17/12/2026 : palier démarré sur des repos en début de phase — pas de passage au premier jour actif de cette phase", () => {
+    // Renforcement jusqu'au 16/01 ; Marche à partir du 17/01, 17 et 18/01 en repos intégrés ; Course à partir du 14/02, 14 et 15/02 en repos.
+    const dayOf = (date: string): LevelCalendarDay => {
+      const phaseId = date < "2027-01-17" ? "renfo" : date < "2027-02-14" ? "marche" : "course";
+      const rest = ["2027-01-17", "2027-01-18", "2027-02-14", "2027-02-15"].includes(date);
+      return { rest, restMode: rest ? "INTEGRATED" : null, phaseId };
+    };
+    const derivation = deriveLevelPassages(
+      input({ dayOf, hasPhases: true, natures: [{ effectiveFrom: "2026-11-01", nature: "PHASE_TRANSITION" }], passages: [{ levelId: "L1", effectiveOn: "2027-01-17", origin: "START" }], lastDay: "2027-02-20", today: "2027-02-20" }),
+    );
+    expect(derivation.passages).toEqual([{ levelId: "L2", effectiveOn: "2027-02-16", origin: "RULE" }]);
+  });
+
   it("Q5-7 A : premier palier actif dès l'enregistrement, ou au début de la routine s'il est postérieur", () => {
     expect(firstLevelActivation("2026-12-01", "2026-12-14")).toBe("2026-12-14");
     expect(firstLevelActivation("2027-01-04", "2026-12-14")).toBe("2027-01-04");

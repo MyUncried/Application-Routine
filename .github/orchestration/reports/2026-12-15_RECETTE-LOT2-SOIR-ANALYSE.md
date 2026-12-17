@@ -333,3 +333,10 @@ Voir le message final.
 - Cause, démontrée par lecture (`deriveLevelPassages`, nature PHASE_TRANSITION) : la phase de départ du palier est celle du dernier jour actif **avant** l'activation (`phaseBefore`). P1 démarre le 17/01, premier jour de Marche, mais les 17 et 18/01 sont des repos (2 jours en début de 2e période) ; la phase retenue reste Renforcement, et le premier jour actif de Marche (19/01) est pris pour une transition : P2 dès le 19/01 (« P1+ »), puis P3 au début de Course.
 - Correction proposée, non engagée : phase de départ = phase du jour d'activation, ou du premier jour qui en a une à partir de là (un repos intégré appartient à sa phase) ; à défaut, la règle actuelle. Classe A (règle « au début de chaque phase », D-668/D-699). Effet : P2 au premier jour actif de Course (16/02, les 14 et 15/02 étant des repos, règle A04), pas de P3 avant la fin de la routine (20/02). Touche aussi l'Agenda et le Journal (même dérivation).
 - Tests : aucun test applicable.
+
+## Complément du 17/12/2026 — correction de la phase de départ (au début de chaque phase)
+
+- Accord de Hermann : « Oui ».
+- Modification (classe A) : `deriveLevelPassages` part de la phase du jour de départ du palier ou du premier jour qui en a une (`phaseFrom`), sinon de la règle précédente (`phaseBefore`).
+- Tests : nouveau cas (repos en début de Marche et de Course : un seul passage, P2 au 16/02) ; routineLevels, routineLevels.persistence, RoutineLevelsSheet, CalendarWeekScreen.integration, JournalScreen.integration — 98/98 ; tsc et eslint propres.
+- À vérifier sur iPhone (routine Squat) : frise P1 au début de la barre, P2 au 16/02, pas de P3 ; Agenda : créneaux de Marche en « Palier 1 », de Course en « Palier 2 ».

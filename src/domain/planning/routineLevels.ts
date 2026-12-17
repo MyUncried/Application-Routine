@@ -119,8 +119,11 @@ export function deriveLevelPassages(input: LevelDerivationInput): LevelDerivatio
   const derived: LevelPassage[] = [];
   const end = Math.min(dayNumber(input.today), input.lastDay === null ? Number.POSITIVE_INFINITY : dayNumber(input.lastDay));
   let activation = dayNumber(last.effectiveOn);
-  // Phase du dernier jour actif connu (D-668 : reprise de la même phase après un repos, pas de passage).
-  let lastPhase = phaseBefore(input, activation);
+  // Phase du palier : celle de son jour de départ, ou du premier jour qui en a une à partir de là (un repos intégré appartient à sa
+  // phase), sinon celle du dernier jour actif avant (D-668 : reprise de la même phase après un repos, pas de passage). [Toujours celle
+  // du dernier jour actif avant le départ — un palier démarré sur des repos en début de phase passait au premier jour actif de cette
+  // même phase (recette du 17/12/2026, « P1+ » puis P3) ; corrigé, classe A.]
+  let lastPhase = phaseFrom(input, activation, end) ?? phaseBefore(input, activation);
   let elapsed = 0;
   let pending = false;
 
@@ -170,6 +173,16 @@ export function deriveLevelPassages(input: LevelDerivationInput): LevelDerivatio
 
 function completionsAt(completions: readonly LevelCompletion[], levelId: string, through: LocalDate): number {
   return completions.filter((completion) => completion.levelId === levelId && completion.date <= through).length;
+}
+
+/** Phase du premier jour qui en a une à partir de `day` (repos compris), jusqu'à `end` au plus tard ; `null` si aucune. */
+function phaseFrom(input: LevelDerivationInput, day: number, end: number): string | null {
+  for (let cursor = day; cursor <= Math.min(end, day + 366); cursor += 1) {
+    const calendar = input.dayOf(fromDayNumber(cursor));
+    if (calendar === undefined) return null;
+    if (calendar.phaseId !== null) return calendar.phaseId;
+  }
+  return null;
 }
 
 /** Phase du dernier jour actif avant `day` (au plus un an en arrière) ; `null` si aucune. */
