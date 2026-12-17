@@ -385,3 +385,27 @@ Voir le message final.
 - Modification (classe B) : un jour sur deux (jours pairs depuis le début de la frise) éclairci en blanc à 25 %, de la ligne des initiales jusqu'en bas ; repos et aujourd'hui inchangés. Fichier : `ProgramPlan.tsx` ; test `dayStrip.frise-jour`.
 - Tests : dayStrip.frise-jour, calendar.prog21, ProgramScreens — 116/116 ; tsc et eslint propres.
 - À vérifier sur iPhone : alternance discrète visible d'une colonne à l'autre, depuis les initiales ; colonnes de repos et d'aujourd'hui inchangées.
+
+## Complément du 17/12/2026 — deux constats de Hermann (captures 14:46, 14:47, 15:05) : diagnostic
+
+Aucun fichier applicatif modifié.
+
+### 1. Agenda : valeurs du palier absentes du déplié
+- Constat : routine « 3x Pont fessier… » au 22/12, « Palier 2 ». P2 vaut 4 séries de 20 répétitions, mais le déplié montre « Ponts Adducteurs 3 × 15 rép. ».
+- Cause, démontrée par lecture : le déplié (`CalendarWeekScreen.tsx`, `SessionCompositionTree`) affiche la composition de la séance de référence (`projections`). Le palier n'apparaît que dans la mention « Palier N » (`projectedRanks`). Les valeurs du palier ne sont appliquées qu'au lancement (`launchLevel`).
+- Règle : la réconciliation des paliers dit « l'Agenda : mention du palier, sans action ». Rien n'est écrit sur le déplié : classe C, décision de Hermann nécessaire.
+- Correction proposée : le déplié applique au créneau les valeurs du palier projeté (même calcul que le lancement : paramètres suivis, « — » laisse la référence). Le créneau commencé garde son palier figé.
+
+### 2. Échéances « Début de Course » et « Fin de Course » : créneaux arrêtés à la première durée
+- Constat : routine « Sauts 2 jambes », tous les jours, de « Début de Course » à « Fin de Course ». Course passe de 1 à 2 semaines. La barre de la frise va jusqu'au 27/02, mais les créneaux s'arrêtent vers le 20/02. La planification ouverte depuis le programme affiche « Pendant 7 jours » et « jusqu'au 20 février 2027 ».
+- Cause, démontrée par lecture :
+  - Avant « Enregistrer », la modale recalcule les échéances avec le calendrier du brouillon (`withMilestones`, `resolveRoutineMilestones`) pour dessiner la barre et le libellé « Fin de Course ».
+  - Les créneaux de la frise (`programPlanModel`, marques) restent ceux de la routine enregistrée.
+  - La planification ouverte depuis la modale charge aussi la routine enregistrée (par son identifiant) : ses dates, donc « Pendant » et « jusqu'au », sont les anciennes. Seule la structure du brouillon est partagée (`shareProgramDraftStructure`).
+  - À l'enregistrement du programme, `followProgramPeriod` recalcule bien la fin (UNTIL 27/02).
+- Hypothèse non démontrée (base de l'iPhone non lue) : le programme n'était pas encore enregistré. Si les créneaux restent arrêtés après « Enregistrer », la cause est ailleurs et à rechercher.
+- Correction proposée (classe A, D-698 : la référence fait foi, les dates en sont la date calculée) :
+  - La planification ouverte depuis la modale part de la routine telle qu'elle sera : échéances recalculées dans le calendrier du brouillon, soit « Pendant 14 jours » et « jusqu'au 27 février ».
+  - Les créneaux de la frise suivent la routine prévisualisée, comme la barre.
+
+- Tests : aucun test applicable.
