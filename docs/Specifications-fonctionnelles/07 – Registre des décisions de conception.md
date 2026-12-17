@@ -4054,11 +4054,13 @@ Constat de Hermann du 17/12/2026 sur l'écran développé « Paliers » (« Comm
 - La ligne sous « Paliers déclenchés » s'intitule **« Durée du palier »** pour tous les modes ; chaque cellule dit combien de temps dure ce palier :
   - *Après N séances* : « 1 séance », « 2 séances »… (séances complétées dans ce palier ; partielles, arrêtées, manquées et supprimées ne comptent pas) ;
   - *Après une durée définie* : « 1 sem. », « 10 j »… (comptée depuis l'entrée dans le palier) ;
-  - *Au début de chaque phase* : le nom de la phase (« Mobilité », « Renforcement »…) : le palier dure la phase ;
+  - *Par phase* (anciennement « Au début de chaque phase ») : la ou les phases que dure le palier (« Mobilité », « Marche → Course »…) ;
   - *Manuellement* : « Jusqu'au passage ».
 - **Dernier palier** : « Jusqu'à la fin », non modifiable, dans tous les modes (il n'a pas de passage, D-668).
 - La valeur reste réglable à la roulette (minimum 1, D-700) pour les séances et la durée, sauf au dernier palier ; elle n'est pas modifiable pour les phases ni en manuel.
 - **P1** est actif dès la première séance de la routine (pas forcément au début du programme), même s'il est identique à la référence (colonne « Réf. », lecture seule ; P1 copie la référence à sa création).
 - Classe : B pour l'intitulé et la lecture unique ; A (conformité à D-668) pour la suppression de la valeur du dernier palier.
+
+- **Mode « Par phase »** (précision validée par Hermann le 17/12/2026 : « il faut pouvoir sélectionner la phase pour chaque palier ») : le mode « Au début de chaque phase » s'intitule « Par phase ». La durée de chaque palier se règle en phases : toucher la cellule ouvre une roulette des phases de la routine qui restent (« Marche », « Marche → Course »…) ; par défaut, une phase par palier. Le palier suivant commence au début de la phase qui suit, même si ce jour est un repos intégré (la première séance du palier est alors la suivante) ; pas de changement en milieu de phase (modes séances ou durée pour cela). Dernier palier : « Jusqu'à la fin », sans roulette. Palier impossible à atteindre (plus de phase avant la fin de la routine) : colonne grisée « Non atteint » et message sous la matrice « La routine se termine avant P3 : supprime un palier ou prolonge la routine. ». Sur la frise, l'étiquette se place à la date de début de la phase.
 
 Remplace, dans la reconciliation des paliers (§ 2.7), l'intitulé « Passage après » et l'absence de la ligne pour Manuel et la transition de phase.

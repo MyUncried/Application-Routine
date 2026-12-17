@@ -201,3 +201,4 @@ Communiqués dans le compte rendu de livraison.
 - 2026-12-17 : D-703 — paliers affichés sous les barres de routine de la frise (P1, P2…, cran au changement), écart entre routines 36 pt ; Figma PROG 19c. Aucun test applicable.
 - 2026-12-17 (complément) : paliers sur la frise — cercle « Pn » relié par une tige ; Figma PROG 19d (base : écran développé). Aucun test applicable.
 - 2026-12-17 : D-705 — matrice des paliers, ligne « Durée du palier » à lecture unique, dernier palier « Jusqu'à la fin » ; reconciliation des paliers § 2.7 annotée. Aucun test applicable.
+- 2026-12-17 (complément) : D-705 — mode « Par phase » (durée du palier en phases, palier non atteint signalé) ; reconciliation des paliers annotée. Aucun test applicable.
