@@ -4066,3 +4066,15 @@ Constat de Hermann du 17/12/2026 sur l'écran développé « Paliers » (« Comm
 - **Mode « Par phase »** (précision validée par Hermann le 17/12/2026 : « il faut pouvoir sélectionner la phase pour chaque palier ») : le mode « Au début de chaque phase » s'intitule « Par phase ». La durée de chaque palier se règle en phases : toucher la cellule ouvre une roulette des phases de la routine qui restent (« Marche », « Marche → Course »…) ; par défaut, une phase par palier. Le palier suivant commence au début de la phase qui suit, même si ce jour est un repos intégré (la première séance du palier est alors la suivante) ; pas de changement en milieu de phase (modes séances ou durée pour cela). Dernier palier : « Jusqu'à la fin », sans roulette. Palier impossible à atteindre (plus de phase avant la fin de la routine) : colonne grisée « Non atteint » et message sous la matrice « La routine se termine avant P3 : supprime un palier ou prolonge la routine. ». Sur la frise, l'étiquette se place à la date de début de la phase.
 
 Remplace, dans la reconciliation des paliers (§ 2.7), l'intitulé « Passage après » et l'absence de la ligne pour Manuel et la transition de phase.
+
+### D-706 — Début d'une routine verrouillé dès sa première séance réalisée
+
+Décision de Hermann du 17/12/2026 : « C'est bien A, on ne peut pas déplacer le début d'une routine qui a déjà commencé. » Constat de recette : une routine dont le début avait été déplacé après une séance réalisée affichait une barre étirée jusqu'à cette séance (« point 129 »).
+
+- Dès qu'une séance de la routine est réalisée, la ligne « Début » de la planification est grisée et non modifiable, avec l'explication « La routine a commencé le <date de la première séance réalisée>. ». La date et l'échéance de début ne sont plus proposées.
+- La fin, la répétition, les jours, les séances par créneau et les paliers restent modifiables.
+- Une routine commencée dont le début était accroché à une échéance (D-698) garde sa date de début réelle : un déplacement ultérieur de la phase ne la déplace plus ; seule la fin suit encore son échéance.
+- Pour repartir autrement, on termine la routine et on en crée une autre.
+- Conséquence : une séance réalisée est toujours à l'intérieur des dates de sa routine ; la barre de la routine sur la frise couvre exactement ses dates.
+
+Classe B.
