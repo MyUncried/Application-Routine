@@ -18,6 +18,7 @@ import {
   firstLevelActivation,
   natureOn,
   pastLevelIds,
+  projectLevelStarts,
   projectSlotLevels,
   type LevelCalendarDay,
   type LevelCompletion,
@@ -56,6 +57,9 @@ export type RoutineLevelServiceDependencies = {
 };
 
 export type RoutineLevelSummary = { readonly count: number; readonly activeRank: number | null; readonly nature: LevelNature };
+
+/** D-703 : début d'un palier sur la frise au jour (rang et date). */
+export type LevelStart = { readonly rank: number; readonly date: LocalDate };
 
 /** Matrice des paliers (PROG 14, étape 5C) : routine, état, séances de la routine et leurs paramètres éligibles (PROG 14b). */
 export type RoutineLevelEditor = {
@@ -193,6 +197,27 @@ export class RoutineLevelService {
       if (rank !== undefined) ranks.set(key, rank);
     }
     return ranks;
+  }
+
+  /**
+   * Frise au jour (D-703, « Paliers sur la frise ») : rang et date de début de chaque palier jusqu'à `until`, par ordre de date ;
+   * `null` sans palier. Lecture sans écriture (`projectLevelStarts`).
+   */
+  async levelStarts(routineId: string, today: LocalDate, until: LocalDate): Promise<readonly LevelStart[] | null> {
+    const routine = await this.dependencies.routine(routineId);
+    if (routine === null) return null;
+    const executions = await this.dependencies.occurrenceExecutions();
+    const { state, input } = await this.derivationInput(routine, today, this.dependencies.levels, executions);
+    if (state.levels.length === 0) return null;
+    const startedKeys = new Set(executions.filter((execution) => execution.routineId === routineId).map((execution) => execution.occurrenceKey));
+    const slots = occurrencesBetween(routine, today, until).map((occurrence) => ({ key: occurrence.key, date: occurrence.date, started: startedKeys.has(occurrence.key) }));
+    const rankOf = new Map(state.levels.map((level) => [level.id, level.position] as const));
+    const starts: LevelStart[] = [];
+    for (const passage of projectLevelStarts(input, slots, until)) {
+      const rank = rankOf.get(passage.levelId);
+      if (rank !== undefined && passage.effectiveOn <= until) starts.push({ rank, date: passage.effectiveOn });
+    }
+    return starts.sort((a, b) => (a.date === b.date ? a.rank - b.rank : a.date.localeCompare(b.date)));
   }
 
   /** Niveaux de la famille du Mouvement (rang 1 = le plus facile) ; `[]` sans famille. */

@@ -19,6 +19,7 @@ import { colors, layout, spacing, type } from "@/shared/ui/tokens";
 import { dayStripLength, dayStripVisibleColumns, estimateTextWidth, firstProgramIndex, MONTH_LABEL_OFFSET, monthLabels, phaseFrames, programEndIndex, restRuns, stickyTrack, stripBoundaries, visibleCenterTrack, WeekScrollTracker } from "./dayStripLayout";
 import { PhaseName, SMALL_CAPS_SCALE } from "./PhaseName";
 import type { PhaseItem } from "./ProgramPhases";
+import type { LevelStart } from "./RoutineLevelService";
 import { STICKY_GAP, stickyShieldOpacity, stickyTranslate, type StickyScroll } from "./stickyScroll";
 import { weekIndexOf, type DescriptivePlan } from "./planDescription";
 import { DescriptiveList, DescriptiveTable } from "./ProgramPlanDescriptive";
@@ -245,6 +246,8 @@ export type ProgramPlanProps = {
   readonly sticky?: StickyScroll;
   /** D-694 : couleur de chaque phase (thème du programme, `phaseColorMap`) ; absente : rendu neutre. */
   readonly phaseColors?: ReadonlyMap<string, string>;
+  /** D-703, « Paliers sur la frise » : début de chaque palier, par routine (frise au jour). */
+  readonly levelStarts?: ReadonlyMap<string, readonly LevelStart[]>;
 };
 
 export function ProgramPlan(props: ProgramPlanProps) {
@@ -424,9 +427,14 @@ const DS = {
   /** Haut de la première barre : 12 sous les phases (Figma 19b : 452 − 347). */
   routinesTop: 108,
   barHeight: 24,
-  /** Pas des routines (Figma 19b : 452, 482, 512, 542). */
-  rowPitch: 30,
-  /** 12 sous la dernière barre (Figma 19b : 564 → 576). */
+  /**
+   * Pas des routines : 36 (D-703, « Paliers sur la frise », Hermann, 17/12/2026 ; Figma PROG 19d : 470, 506, 542), le même avec ou sans
+   * palier ; l'étiquette de palier fait partie de la routine. [30 (Figma 19b : 452, 482, 512, 542) — remplacé.]
+   */
+  rowPitch: 36,
+  /** Hauteur de l'étiquette de palier, collée sous la barre (D-703, PROG 19d). */
+  levelTag: 11,
+  /** 11 sous l'étiquette de la dernière routine. [11 sous la dernière barre (Figma 19b : 564 → 576) — remplacé par D-703.] */
   bottom: 11,
   /** Cadre de phase en retrait de 2 de part et d'autre de son étendue (Figma) : la limite tombe au milieu de l'écart. */
   phaseInset: 2,
@@ -530,7 +538,7 @@ function DayStripEnds({ model, columns, dayWidth, height, view, scrollX }: { rea
 const PHASE_ADD_SIZE = 24;
 
 function dayStripHeight(rows: number): number {
-  return DS.routinesTop + (Math.max(1, rows) - 1) * DS.rowPitch + DS.barHeight + DS.bottom;
+  return DS.routinesTop + (Math.max(1, rows) - 1) * DS.rowPitch + DS.barHeight + DS.levelTag + DS.bottom;
 }
 
 function monthName(date: LocalDate, form: "long" | "short"): string {
@@ -596,6 +604,82 @@ function DayBar({ width, dayWidth, rests, selected }: { readonly width: number; 
       <Rect x={half} y={half} width={Math.max(0, width - strokeWidth)} height={h - strokeWidth} rx={r - half} fill="#FFFFFF" stroke={stroke} strokeWidth={strokeWidth} />
       {cuts}
     </Svg>
+  );
+}
+
+/**
+ * D-703, « Paliers sur la frise » (Hermann, 17/12/2026 ; Figma PROG 19d `14902:27262`) : étiquette « P1 », « P2 »… collée sous la
+ * barre au début de chaque palier — 7 pt demi-gras blanc sur #3A3D4A, hauteur 11, coins droits côté trait ; à sa gauche, un trait
+ * vertical de la hauteur de l'étiquette, sans traverser la barre, de l'épaisseur et de la couleur du contour de la barre, ou de celles
+ * du trait de la grille sur lequel il tombe s'il est plus foncé (transition de phase, limite de mois). Premier palier : juste après le
+ * début de la barre (Figma : 8 après son bord). Étiquettes qui se toucheraient : tous les traits restent, seule la première du groupe
+ * s'affiche, suivie de « + ».
+ */
+const LEVEL_TAG_FILL = "#3A3D4A";
+const LEVEL_TAG_PADDING = 2.5;
+const LEVEL_FIRST_OFFSET = 8;
+
+function DayLevelTags({
+  routineId,
+  starts,
+  model,
+  first,
+  columns,
+  dayWidth,
+  barLeft,
+  barWidth,
+  from,
+  top,
+  selected,
+}: {
+  readonly routineId: string;
+  readonly starts: readonly LevelStart[];
+  readonly model: ProgramPlanModel;
+  readonly first: LocalDate;
+  readonly columns: number;
+  readonly dayWidth: number;
+  readonly barLeft: number;
+  readonly barWidth: number;
+  readonly from: LocalDate;
+  readonly top: number;
+  readonly selected: boolean;
+}) {
+  const kinds = new Map(stripBoundaries(model.dayOf, first, columns, dayWidth).map((boundary) => [boundary.index, boundary.kind] as const));
+  const barStroke = selected ? colors.primary : DS_BAR;
+  const barStrokeWidth = selected ? 1.5 : 1;
+  const barEnd = barLeft + barWidth;
+  type Tag = { readonly rank: number; readonly x: number; readonly color: string; readonly width: number; readonly key: string };
+  const tags: Tag[] = [];
+  for (const start of starts) {
+    const index = daysBetween(first, start.date);
+    const x = start.date <= from ? barLeft + LEVEL_FIRST_OFFSET : Math.max(barLeft + LEVEL_FIRST_OFFSET, index * dayWidth - barStrokeWidth / 2);
+    if (x >= barEnd) continue;
+    const kind = start.date <= from ? undefined : kinds.get(index);
+    const grid = kind === "PHASE" ? DS_PHASE : kind === "MONTH" ? DS_MONTH : null;
+    tags.push({ rank: start.rank, x, color: grid ?? barStroke, width: grid === null ? barStrokeWidth : 1, key: `${start.date}-${start.rank}` });
+  }
+  const label = (rank: number, more: boolean) => `${fillTemplate(strings.programs.levels.levelColumn, { rank: String(rank) })}${more ? "+" : ""}`;
+  const labelWidth = (text: string) => estimateTextWidth(text, 7) + 2 * LEVEL_TAG_PADDING;
+  // Regroupement : une étiquette qui toucherait celle affichée avant elle est masquée et ajoute « + » à la première du groupe.
+  const shown: { tag: Tag; more: boolean }[] = [];
+  for (const tag of tags) {
+    const previous = shown[shown.length - 1];
+    if (previous !== undefined && tag.x <= previous.tag.x + previous.tag.width + labelWidth(label(previous.tag.rank, true))) previous.more = true;
+    else shown.push({ tag, more: false });
+  }
+  return (
+    <View style={[styles.levelTags, { top }]} pointerEvents="none" testID={`program-plan-levels-${routineId}`}>
+      {tags.map((tag) => (
+        <View key={`t${tag.key}`} style={[styles.levelTrait, { left: tag.x, width: tag.width, backgroundColor: tag.color }]} testID={`program-plan-level-trait-${routineId}-${tag.rank}`} />
+      ))}
+      {shown.map(({ tag, more }) => (
+        <View key={`l${tag.key}`} style={[styles.levelTag, { left: tag.x + tag.width }]} testID={`program-plan-level-${routineId}-${tag.rank}`}>
+          <Text style={styles.levelTagText} numberOfLines={1}>
+            {label(tag.rank, more)}
+          </Text>
+        </View>
+      ))}
+    </View>
   );
 }
 
@@ -768,6 +852,7 @@ const DayStripContent = memo(function DayStripContent({
   selectedRoutineId,
   onSelectRoutine,
   dayPhases,
+  levelStarts,
 }: {
   readonly model: ProgramPlanModel;
   readonly dayWidth: number;
@@ -778,6 +863,7 @@ const DayStripContent = memo(function DayStripContent({
   readonly selectedRoutineId: string | null;
   readonly onSelectRoutine: (routineId: string) => void;
   readonly dayPhases: DayStripPhases | undefined;
+  readonly levelStarts: ReadonlyMap<string, readonly LevelStart[]> | undefined;
 }) {
   const first = model.start;
   const last = addDays(first, columns - 1);
@@ -827,9 +913,10 @@ const DayStripContent = memo(function DayStripContent({
         const titleWidth = Math.max(0, barWidth - 12);
         // Titre collé au bord gauche de la vue quand la barre commence avant (il reste dans la barre).
         const shift = scrollX.interpolate({ ...stickyTrack(left, titleWidth - Math.min(titleWidth, estimateTextWidth(routine.name, 10.5) + 4)), extrapolate: "clamp" });
+        const starts = levelStarts?.get(routine.routineId) ?? [];
         return (
+          <Fragment key={routine.routineId}>
           <Pressable
-            key={routine.routineId}
             onPress={() => onSelectRoutine(routine.routineId)}
             accessibilityRole="button"
             accessibilityLabel={routine.name}
@@ -850,6 +937,10 @@ const DayStripContent = memo(function DayStripContent({
               </Animated.Text>
             </View>
           </Pressable>
+          {starts.length === 0 ? null : (
+            <DayLevelTags routineId={routine.routineId} starts={starts} model={model} first={first} columns={columns} dayWidth={dayWidth} barLeft={left} barWidth={barWidth} from={from} top={rowTop + DS.barHeight} selected={selected} />
+          )}
+          </Fragment>
         );
       })}
     </View>
@@ -862,7 +953,7 @@ const DayStripContent = memo(function DayStripContent({
  * programme, comme les flèches) ; le titre suit la plage visible pendant le défilement ; les flèches font défiler en douceur d'une
  * semaine. [Glissement par saut d'une semaine à la fin du geste — remplacé.]
  */
-function DayStrip({ model, window, width, selectedRoutineId, onSelectRoutine, dayPhases, onScrollWindow, onLiveFirst }: ProgramPlanProps & { readonly width: number; readonly onLiveFirst: (first: LocalDate) => void }) {
+function DayStrip({ model, window, width, selectedRoutineId, onSelectRoutine, dayPhases, onScrollWindow, onLiveFirst, levelStarts }: ProgramPlanProps & { readonly width: number; readonly onLiveFirst: (first: LocalDate) => void }) {
   const columns = dayStripLength(model.start, model.end);
   const visibleColumns = dayStripVisibleColumns(columns);
   const dayWidth = width / visibleColumns;
@@ -940,6 +1031,7 @@ function DayStrip({ model, window, width, selectedRoutineId, onSelectRoutine, da
           selectedRoutineId={selectedRoutineId}
           onSelectRoutine={onSelectRoutine}
           dayPhases={dayPhases}
+          levelStarts={levelStarts}
         />
       </Animated.ScrollView>
       {/* Limite gauche de la frise, au bord de la vue : elle monte jusqu'à la ligne des mois (D-633). */}
@@ -1201,6 +1293,10 @@ const styles = StyleSheet.create({
   // Figma 19b : Inter Medium 10,5, à 6 du bord gauche de la barre, haut 4,5, hauteur 13.
   dayRoutineName: { position: "absolute", left: 6, top: 5.5, height: 13, fontFamily: "Inter_500Medium", fontWeight: "500", fontSize: 10.5, lineHeight: 13, color: colors.textPrimary },
   rowBox: { position: "absolute", left: 0, right: 0 },
+  levelTags: { position: "absolute", left: 0, right: 0, height: DS.levelTag },
+  levelTrait: { position: "absolute", top: 0, height: DS.levelTag },
+  levelTag: { position: "absolute", top: 0, height: DS.levelTag, paddingHorizontal: LEVEL_TAG_PADDING, justifyContent: "center", backgroundColor: LEVEL_TAG_FILL, borderTopRightRadius: 2.5, borderBottomRightRadius: 2.5 },
+  levelTagText: { fontFamily: "Inter_600SemiBold", fontWeight: "600", fontSize: 7, lineHeight: 8, color: "#FFFFFF" },
   weekdays: { flexDirection: "row", paddingVertical: 4 },
   weekday: { textAlign: "center", fontFamily: "Inter_500Medium", fontWeight: "500", fontSize: 12, color: colors.textSecondary },
   // Calendrier (PROG 21) : semaine en bande blanche de 40, arrondie, séparée de la suivante par 8 ; plus de filet horizontal.

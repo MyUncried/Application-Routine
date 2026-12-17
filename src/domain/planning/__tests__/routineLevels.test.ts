@@ -8,6 +8,7 @@ import {
   LevelMatrixError,
   natureOn,
   pastLevelIds,
+  projectLevelStarts,
   projectSlotLevels,
   protectedLevelIds,
   removeLevel,
@@ -173,6 +174,18 @@ describe("routineLevels — dérivation des passages", () => {
       }),
     );
     expect(sessions.passages).toEqual([{ levelId: "L2", effectiveOn: "2026-12-04", origin: "RULE" }]);
+  });
+
+  it("D-703 (17/12/2026) : début de chaque palier sur la frise — passages enregistrés puis dérivés jusqu'à la fin, règles existantes", () => {
+    // Durée : 3 jours par palier depuis le 29/11 ; aujourd'hui le 30/11 ; projection jusqu'au 10/12.
+    const duration = projectLevelStarts(input({ today: "2026-11-30" }), [], "2026-12-10");
+    expect(duration.map((passage) => [passage.levelId, passage.effectiveOn])).toEqual([["L1", "2026-11-29"], ["L2", "2026-12-02"], ["L3", "2026-12-05"]]);
+    // Séances : les créneaux planifiés non commencés comptent ; un créneau commencé non complété ne compte pas.
+    const slots = ["2026-12-01", "2026-12-02", "2026-12-03", "2026-12-04"].map((date, index) => ({ key: `k${index}`, date, started: index === 0 }));
+    const sessions = projectLevelStarts(input({ today: "2026-12-01", levels: [level(1, 2, "SESSION"), level(2, 2, "SESSION")], natures: [{ effectiveFrom: "2026-11-01", nature: "SESSIONS" }] }), slots, "2026-12-10");
+    expect(sessions.map((passage) => [passage.levelId, passage.effectiveOn])).toEqual([["L1", "2026-11-29"], ["L2", "2026-12-03"]]);
+    // Manuel : aucun passage futur.
+    expect(projectLevelStarts(input({ today: "2026-11-30", natures: [{ effectiveFrom: "2026-11-01", nature: "MANUAL" }] }), [], "2026-12-10")).toHaveLength(1);
   });
 
   it("Q5-7 A : premier palier actif dès l'enregistrement, ou au début de la routine s'il est postérieur", () => {

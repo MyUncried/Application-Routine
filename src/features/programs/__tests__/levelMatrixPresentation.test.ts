@@ -45,12 +45,14 @@ describe("présentation de la matrice des paliers", () => {
     expect(levelTrend(reps, undefined, { kind: "NUMBER", value: 10 })).toBeNull();
   });
 
-  it("passage après : séances, durée, dernier palier jamais (D-668), manuel sans valeur", () => {
-    expect(formatPassValue("SESSIONS", { passValue: 8, passUnit: "SESSION" }, false)).toBe("8");
+  it("durée du palier (D-705) : séances, durée, manuel « Jusqu’au passage », dernier palier « Jusqu’à la fin » (D-668)", () => {
+    expect(formatPassValue("SESSIONS", { passValue: 8, passUnit: "SESSION" }, false)).toBe("8 séances");
+    expect(formatPassValue("SESSIONS", { passValue: 1, passUnit: "SESSION" }, false)).toBe("1 séance");
     expect(formatPassValue("DURATION", { passValue: 2, passUnit: "WEEK" }, false)).toBe("2 sem.");
-    expect(formatPassValue("DURATION", { passValue: 10, passUnit: "DAY" }, false)).toBe("10 jours");
-    expect(formatPassValue("SESSIONS", { passValue: 8, passUnit: "SESSION" }, true)).toBe("—");
-    expect(formatPassValue("MANUAL", { passValue: 8, passUnit: "SESSION" }, false)).toBe("—");
+    expect(formatPassValue("DURATION", { passValue: 10, passUnit: "DAY" }, false)).toBe("10 j");
+    expect(formatPassValue("SESSIONS", { passValue: 8, passUnit: "SESSION" }, true)).toBe("Jusqu’à la fin");
+    expect(formatPassValue("MANUAL", { passValue: null, passUnit: "SESSION" }, false)).toBe("Jusqu’au passage");
+    expect(formatPassValue("MANUAL", { passValue: null, passUnit: "SESSION" }, true)).toBe("Jusqu’à la fin");
   });
 
   it("natures : transition de phase seulement avec des phases (A10)", () => {
@@ -120,8 +122,8 @@ describe("saisie au clavier des valeurs (Hermann, 14/12/2026)", () => {
 });
 
 describe("ligne du passage (Hermann, 14/12/2026)", () => {
-  it("intitulé selon le critère, aucun en manuel", () => {
-    expect([passRowLabel("DURATION"), passRowLabel("SESSIONS"), passRowLabel("PHASE_TRANSITION"), passRowLabel("MANUAL")]).toEqual(["Durée", "Nb de séances", "Phase", null]);
+  it("intitulé « Durée du palier » dans tous les modes (D-705)", () => {
+    expect(passRowLabel()).toBe("Durée du palier");
   });
   it("saisie : entier ≥ 1, unité gardée ou changée par suffixe ; invalide : null", () => {
     expect(parsePassText("10", "DAY")).toEqual({ value: 10, unit: "DAY" });

@@ -653,8 +653,17 @@ export const programs = {
     levelColumn: "P{rank}",
     active: "actif",
     passAfter: "Passage après",
-    /** Hermann, 14/12/2026 : intitulé de la ligne du passage selon le critère ; ligne absente en passage manuel. */
+    /** Hermann, 14/12/2026 : intitulé de la ligne du passage selon le critère ; ligne absente en passage manuel. [Remplacé le 17/12/2026 par D-705.] */
     passRow: { DURATION: "Durée", SESSIONS: "Nb de séances", PHASE_TRANSITION: "Phase" },
+    /** D-705 (Hermann, 17/12/2026) : une seule lecture, la durée de chaque palier, dans tous les modes. */
+    durationRow: "Durée du palier",
+    durationSessionOne: "1 séance",
+    durationSessions: "{count} séances",
+    durationDays: "{count} j",
+    durationWeeks: "{count} sem.",
+    durationManual: "Jusqu’au passage",
+    /** D-705 : dernier palier, sans passage (D-668), dans tous les modes. */
+    durationLast: "Jusqu’à la fin",
     /** D-699 : passage d'un palier associé à une phase, « Au début de Renforcement ». */
     passPhase: "Au début de {name}",
     legend: "* Palier actif     ▲ plus difficile     ▼ plus facile     Palier grisé : franchi",

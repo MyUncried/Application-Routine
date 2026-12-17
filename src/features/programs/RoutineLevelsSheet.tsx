@@ -427,7 +427,7 @@ export function RoutineLevelsSheet({
     );
   };
 
-  /** Cellule « Passage après » d'une colonne (cadre du passage, sous le tableau). */
+  /** Cellule « Durée du palier » d'une colonne (cadre du passage, sous le tableau ; D-705). */
   const passColumn = (column: RoutineLevel | "REF") => {
     const isRef = column === "REF";
     const active = !isRef && column.id === draft.activeId;
@@ -438,13 +438,14 @@ export function RoutineLevelsSheet({
     const testID = `levels-pass-${isRef ? "ref" : column.position}`;
     const frame = [{ width: columnWidth }, isRef ? styles.columnReference : null, active ? styles.columnActive : null];
     if (draft.nature === "PHASE_TRANSITION") {
-      // Critère calculé : nom de la phase du palier, en petit, non modifiable (Hermann, 14/12/2026).
+      // Critère calculé : nom de la phase du palier, en petit, non modifiable (Hermann, 14/12/2026) ; D-705 : le palier dure la phase,
+      // nom seul (« Mobilité »), dernier palier « Jusqu’à la fin ». [« Au début de {phase} » — remplacé par D-705.]
       const index = isRef ? null : levelPhaseIndexOf({ levelPhaseIndex: editor.levelPhaseIndex, todayPhaseIndex: editor.todayPhaseIndex, phaseCount: editor.phaseNames.length }, draft.levels, draft.activeId, column);
       return (
         <View key={isRef ? "ref" : column.id} style={frame}>
           <View style={styles.passCell} testID={testID}>
             <Text style={[styles.phaseName, past ? styles.valuePast : null]} numberOfLines={2}>
-              {index === null ? t.none_value : fillTemplate(t.passPhase, { name: editor.phaseNames[index] ?? "" })}
+              {!isRef && column.id === lastId ? t.durationLast : index === null ? t.none_value : (editor.phaseNames[index] ?? t.none_value)}
             </Text>
           </View>
         </View>
@@ -460,7 +461,7 @@ export function RoutineLevelsSheet({
               editText={passEdit.text}
               onChangeText={(text) => setPassEdit((current) => (current?.levelId === column.id ? { ...current, text } : current))}
               onDone={() => commitPassEdit(column.id)}
-              accessibilityLabel={passRowLabel(draft.nature) ?? t.passAfter}
+              accessibilityLabel={passRowLabel()}
               autoFocus
               testID={`levels-pass-input-${column.position}`}
             />
@@ -487,9 +488,16 @@ export function RoutineLevelsSheet({
           }}
           testID={testID}
         >
-          <Text style={[styles.value, isRef ? styles.valuePast : valueStyle]} numberOfLines={1}>
-            {isRef ? t.none_value : formatPassValue(draft.nature, column, column.id === lastId)}
-          </Text>
+          {!isRef && (column.id === lastId || draft.nature === "MANUAL") ? (
+            // D-705 : « Jusqu’à la fin » / « Jusqu’au passage », non modifiables — en petit sur deux lignes, comme le nom de la phase.
+            <Text style={[styles.phaseName, past ? styles.valuePast : null]} numberOfLines={2}>
+              {formatPassValue(draft.nature, column, column.id === lastId)}
+            </Text>
+          ) : (
+            <Text style={[styles.value, isRef ? styles.valuePast : valueStyle]} numberOfLines={1}>
+              {isRef ? t.none_value : formatPassValue(draft.nature, column, false)}
+            </Text>
+          )}
         </Pressable>
       </View>
     );
@@ -591,7 +599,7 @@ export function RoutineLevelsSheet({
             values: Array.from({ length: 52 }, (_, index) => index + 1),
             selected: passWheel.value,
             onChange: (value) => setPassWheel((current) => (current === null ? current : { ...current, value })),
-            accessibilityLabel: fillTemplate(t.wheel, { label: t.passAfter, value: String(passWheel.value) }),
+            accessibilityLabel: fillTemplate(t.wheel, { label: passRowLabel(), value: String(passWheel.value) }),
             testID: "levels-pass-wheel",
           },
           {
@@ -748,15 +756,13 @@ export function RoutineLevelsSheet({
                   </Pressable>
                 )}
               </View>
-              {passRowLabel(draft.nature) === null ? null : (
-                <View style={styles.passRow} testID="routine-levels-pass-row">
-                  <View style={[styles.labels, styles.passLabelCell]}>
-                    <Text style={styles.passLabel}>{passRowLabel(draft.nature)}</Text>
-                  </View>
-                  {passColumn("REF")}
-                  {followLevels((level) => passColumn(level), "routine-levels-pass-follow")}
+              <View style={styles.passRow} testID="routine-levels-pass-row">
+                <View style={[styles.labels, styles.passLabelCell]}>
+                  <Text style={styles.passLabel}>{passRowLabel()}</Text>
                 </View>
-              )}
+                {passColumn("REF")}
+                {followLevels((level) => passColumn(level), "routine-levels-pass-follow")}
+              </View>
             </View>
             {rows.length === 0 ? <Text style={styles.empty}>{t.empty}</Text> : null}
             <Text style={styles.legend}>{t.legend}</Text>

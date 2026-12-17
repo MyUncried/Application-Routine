@@ -231,9 +231,12 @@ export function passUnitOf(nature: LevelNature, level: Pick<RoutineLevel, "passU
   return null;
 }
 
-/** Intitulé de la ligne du passage selon le critère ; `null` : aucune valeur à renseigner (manuel), ligne retirée (Hermann, 14/12/2026). */
-export function passRowLabel(nature: LevelNature): string | null {
-  return nature === "MANUAL" ? null : t.passRow[nature];
+/**
+ * Intitulé de la ligne sous « Paliers déclenchés » : « Durée du palier » dans tous les modes, manuel compris (D-705, Hermann,
+ * 17/12/2026). [Intitulé selon le critère et ligne absente en manuel (Hermann, 14/12/2026) — remplacés par D-705.]
+ */
+export function passRowLabel(): string {
+  return t.durationRow;
 }
 
 /** Texte proposé au clavier pour la valeur de passage (sélectionné à l'ouverture). */
@@ -279,12 +282,19 @@ export function levelPhaseIndexOf(
   return index < input.phaseCount ? index : null;
 }
 
-/** Texte de la ligne « Passage après » ; le dernier palier ne passe jamais (D-668) : « — ». */
+/**
+ * Cellule « Durée du palier » (D-705, Hermann, 17/12/2026) : « 2 séances », « 1 sem. », « 10 j », « Jusqu’au passage » en manuel ;
+ * dernier palier « Jusqu’à la fin » dans tous les modes (il n'a pas de passage, D-668). Au début de chaque phase, le nom de la phase
+ * est affiché par l'écran. [« Passage après » : « 8 », « 10 jours », « — » au dernier palier — remplacé par D-705.]
+ */
 export function formatPassValue(nature: LevelNature, level: Pick<RoutineLevel, "passValue" | "passUnit">, last: boolean): string {
+  if (last) return t.durationLast;
+  if (nature === "MANUAL") return t.durationManual;
   const unit = passUnitOf(nature, level);
-  if (last || unit === null || level.passValue === null) return t.none_value;
-  if (unit === "SESSION") return String(level.passValue);
-  return `${level.passValue} ${unit === "DAY" ? t.days : t.weeks}`;
+  if (unit === null || level.passValue === null) return t.none_value;
+  const count = String(level.passValue);
+  if (unit === "SESSION") return level.passValue === 1 ? t.durationSessionOne : fillTemplate(t.durationSessions, { count });
+  return fillTemplate(unit === "DAY" ? t.durationDays : t.durationWeeks, { count });
 }
 
 /** Natures proposées : la transition de phase seulement si le programme a des phases (A10). */

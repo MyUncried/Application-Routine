@@ -446,3 +446,63 @@ describe("rendu : programme de 3 semaines (Hermann, 14/12/2026)", () => {
     expect(screen.getByTestId("program-plan-day-scroll").props.scrollEnabled).toBe(false);
   });
 });
+
+describe("paliers sur la frise (D-703, Hermann, 17/12/2026, PROG 19d)", () => {
+  // Phases de 14 jours sans repos : transition de phase au jour 14 (B) et 28 (C).
+  const renderLevels = (starts: readonly { rank: number; date: string }[]) => {
+    const m = model(setting());
+    const routines = [
+      { routineId: "r1", name: "Routine 1", start: START, end: addDays(START, 41), marks: [] },
+      { routineId: "r2", name: "Routine 2", start: START, end: addDays(START, 41), marks: [] },
+    ] as unknown as ProgramPlanModel["routines"];
+    render(
+      <GestureHandlerRootView>
+        <ProgramPlan
+          model={{ ...m, routines }}
+          window={{ view: "DAY", first: START }}
+          canPrevious={false}
+          canNext
+          onShift={() => {}}
+          onChangeView={() => {}}
+          phaseNames={new Map()}
+          selectedRoutineId={null}
+          onSelectRoutine={() => {}}
+          selectedDay={null}
+          onSelectDay={() => {}}
+          levelStarts={new Map([["r1", starts]])}
+        />
+      </GestureHandlerRootView>,
+    );
+  };
+  const flat = (id: string) => StyleSheet.flatten(screen.getByTestId(id).props.style);
+
+  it("étiquette « P1 » juste après le début de la barre, « P2 » au début du palier, collées sous la barre ; trait à gauche", () => {
+    renderLevels([{ rank: 1, date: START }, { rank: 2, date: addDays(START, 10) }]);
+    expect(flat("program-plan-levels-r1")).toMatchObject({ top: 108 + 24, height: 11 });
+    expect(flat("program-plan-level-trait-r1-1")).toMatchObject({ left: 8, width: 1, height: 11, backgroundColor: "#595E66" });
+    expect(flat("program-plan-level-r1-1")).toMatchObject({ left: 9, height: 11, backgroundColor: "#3A3D4A", borderTopRightRadius: 2.5, borderBottomRightRadius: 2.5 });
+    expect(screen.getByTestId("program-plan-level-r1-1")).toHaveTextContent("P1");
+    expect(StyleSheet.flatten(screen.getByText("P1").props.style)).toMatchObject({ fontSize: 7, fontWeight: "600", color: "#FFFFFF" });
+    expect(flat("program-plan-level-trait-r1-2").left).toBeCloseTo(10 * DW - 0.5);
+    expect(screen.getByTestId("program-plan-level-r1-2")).toHaveTextContent("P2");
+  });
+
+  it("trait sur une transition de phase : couleur du trait de la grille", () => {
+    renderLevels([{ rank: 1, date: START }, { rank: 2, date: addDays(START, 14) }]);
+    expect(flat("program-plan-level-trait-r1-2")).toMatchObject({ width: 1, backgroundColor: "#141414" });
+  });
+
+  it("étiquettes qui se toucheraient : tous les traits restent, seule la première s'affiche, suivie de « + »", () => {
+    renderLevels([{ rank: 1, date: START }, { rank: 2, date: addDays(START, 10) }, { rank: 3, date: addDays(START, 11) }]);
+    expect(screen.getByTestId("program-plan-level-trait-r1-3")).toBeTruthy();
+    expect(screen.getByTestId("program-plan-level-r1-2")).toHaveTextContent("P2+");
+    expect(screen.queryByTestId("program-plan-level-r1-3")).toBeNull();
+  });
+
+  it("écart de 36 entre deux routines, avec ou sans palier ; routine sans palier : aucune étiquette, espace réservé", () => {
+    renderLevels([{ rank: 1, date: START }]);
+    expect(flat("program-plan-routine-r2").top).toBe(108 + 36);
+    expect(screen.queryByTestId("program-plan-levels-r2")).toBeNull();
+    expect(flat("program-plan-day").height).toBe(108 + 36 + 24 + 11 + 11 + 11); // + espace des drapeaux
+  });
+});

@@ -276,3 +276,22 @@ Voir le message final.
 - Durée : la règle seule (test jetable, supprimé) donne bien 30/12 → P2, 13/01 → P3. Hypothèse non démontrée : le calendrier du programme (fin du programme antérieure aux créneaux, ou repos insérés) borne la dérivation (`lastDay`). Données du programme demandées à Hermann ; pas de correction engagée sur ce point.
 - Tests : routineLevels.persistence.test + CalendarWeekScreen.integration.test 41/41 ; tsc et eslint propres.
 - Suite (17/12, après les captures du programme : 13/12 → 06/03, glissant 7 j, 2 j de repos intégrés en début de 2e période, phases Mobilité 1, Renforcement 4, Marche 4, Course 1, Phase 5 2) : hypothèse `lastDay`/repos insérés **infirmée** — avec ce calendrier exact (test jetable, supprimé) la règle donne 30/12 → P2, 13/01 → P3. Cause démontrée par lecture : `passUnitOf` affiche « sem. » pour toute unité autre que DAY, alors que `durationDays` ne lisait que DAY/WEEK ; un palier dont la valeur avait été saisie en séances (unité SESSION copiée d'un palier à l'autre) affichait « 2 sem. » sans jamais être franchi. Même écart inverse pour « Après N séances ». Correction classe A : dérivation alignée sur l'affichage. Test ajouté. Tests : routineLevels, routineLevels.persistence, RoutineLevelsSheet, JournalScreen.integration — 63/63 ; tsc et eslint propres. Point 1 (« palier 2 KO » au début de phase) : interprétation — les séances du 15/12 affichées « Palier 2 » (rétroactif), corrigé par 1b6670be4 ; à confirmer au retest.
+
+## Complément du 17/12/2026 — paliers sur la frise au jour (D-703) et matrice « Durée du palier » (D-705)
+
+- Demande de Hermann : implémenter D-703 « Paliers sur la frise » et D-705 (source : branche `docs/programmes-paliers-reconciliation-20261210`, commit 1678736bc ; Figma PROG 19d `14902:27262`). Départ : `programmes/lot-5-paliers-20261214` à 2b1c8a624.
+- Périmètre traité :
+  - frise au jour : étiquettes « PN » sous les barres, trait vertical, regroupement « P2+ », pas des routines 30 → 36, étiquette comprise dans la hauteur de la frise ;
+  - date de début des paliers : `projectLevelStarts` (domaine, lecture pure) et `RoutineLevelService.levelStarts`, chargés par l'écran Programme pour les routines enregistrées, jusqu'à la fin du programme ;
+  - matrice : ligne « Durée du palier » dans tous les modes, formats D-705, « Jusqu’à la fin » au dernier palier (D-668).
+- Hors périmètre / inchangé : règles de franchissement, roulette, autres vues (semaine, mois, liste, tableau), Agenda.
+- Hypothèse non démontrée / à vérifier : en « Après N séances », l'étiquette du palier suivant tombe le jour de la N-ième séance (le passage prend effet ce jour-là selon la règle existante), alors que l'Agenda affiche cette séance au palier précédent.
+- Routine en cours de rattachement (pas encore enregistrée) : pas d'étiquette avant l'enregistrement (ses paliers n'existent pas encore).
+- Classes : D-703 B, D-705 B (intitulé, lecture) et A (dernier palier, D-668). Sources sur une branche non fusionnée : aucune annotation appliquée ici ; détail dans spec-d703.md.
+- Tests : routineLevels.test, dayStrip.frise-jour.test, routineLevels.persistence.test — 48/48 ; RoutineLevelsSheet.test, levelMatrixPresentation.test — 34/34 ; ProgramScreens.test, PlanningScreen.integration.test — 123/123 ; calendar.prog21 compris dans le premier passage (111/111) ; tsc et eslint propres.
+- À vérifier sur iPhone :
+  - frise au jour de « Rééducation de mon genou » : P1 juste après le début de chaque barre, étiquettes collées sous la barre, trait sans traverser la barre, noir sur une transition de phase ;
+  - écart identique entre routines avec et sans palier ;
+  - paliers rapprochés : « P2+ » ;
+  - matrice : « Durée du palier » dans les quatre modes, « Jusqu’à la fin » au dernier palier, « Jusqu’au passage » en manuel, nom de la phase en début de phase.
+- Fichiers modifiés : `src/domain/planning/routineLevels.ts`, `src/features/programs/RoutineLevelService.ts`, `src/features/programs/ProgramSheetScreen.tsx`, `src/features/programs/ProgramPlan.tsx`, `src/features/programs/RoutineLevelsSheet.tsx`, `src/features/programs/levelMatrixPresentation.ts`, `src/shared/i18n/resources/frPrograms.ts`, `src/shared/i18n/resources/enPrograms.ts`, les tests correspondants, spec-d703.md, ce rapport.

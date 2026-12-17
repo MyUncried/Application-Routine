@@ -55,7 +55,7 @@ import { buildDescriptivePlan } from "./planDescription";
 import { buildProgramPlan, canShift, defaultPlanView, isDescriptiveView, openingDay, routinePhaseTotal, shiftWindow, windowFor, type PlanWindow, type ProgramPlanModel } from "./programPlanModel";
 import { levelsSummaryText } from "./levelMatrixPresentation";
 import { ProgramRoutineCard } from "./ProgramRoutineCard";
-import type { RoutineLevelSummary } from "./RoutineLevelService";
+import type { LevelStart, RoutineLevelSummary } from "./RoutineLevelService";
 import type { ProgramPlanView } from "@/domain/programs/ProgramRepository";
 import type { AgendaExecution } from "@/domain/planning/occurrenceExecutions";
 import type { Occurrence } from "@/domain/planning/occurrences";
@@ -476,6 +476,25 @@ export function ProgramSheetScreen({ params }: { readonly params: Params }) {
       live = false;
     };
   }, [programs, selectedLevelsRoutineId, planReload]);
+  // D-703, « Paliers sur la frise » (Hermann, 17/12/2026) : début de chaque palier des routines enregistrées, jusqu'à la fin du
+  // programme, avec les règles de franchissement existantes ; relu au retour (lecture seule).
+  const [levelStarts, setLevelStarts] = useState<ReadonlyMap<string, readonly LevelStart[]>>(new Map());
+  const levelRoutineIds = routines.map((routine) => routine.id).join(",");
+  useEffect(() => {
+    const service = programs.routineLevels;
+    if (service === null || planEnd === null || levelRoutineIds === "") return undefined;
+    let live = true;
+    const ids = levelRoutineIds.split(",");
+    Promise.all(ids.map((id) => service.levelStarts(id, programs.today(), planEnd).then((starts) => [id, starts ?? []] as const))).then(
+      (entries) => {
+        if (live) setLevelStarts(new Map(entries));
+      },
+      () => undefined,
+    );
+    return () => {
+      live = false;
+    };
+  }, [programs, levelRoutineIds, planEnd, planReload]);
   if (draft === null) return <ScreenShell backgroundColor={colors.catalogueProgramsBackground}>{null}</ScreenShell>;
 
   const issues = validateProgramDraft(draft);
@@ -1444,6 +1463,7 @@ export function ProgramSheetScreen({ params }: { readonly params: Params }) {
               phaseColors={phaseColors}
               selectedRoutineId={selectedRoutine?.id ?? null}
               onSelectRoutine={selectRoutine}
+              levelStarts={levelStarts}
               selectedDay={selectedDay}
               onSelectDay={setSelectedDay}
             />

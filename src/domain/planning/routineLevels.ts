@@ -204,6 +204,22 @@ export function projectSlotLevels(input: LevelDerivationInput, slots: readonly L
   return result;
 }
 
+/**
+ * Début de chaque palier jusqu'à `until` (D-703, « Paliers sur la frise », Hermann, 17/12/2026) : passages enregistrés, puis passages
+ * dérivés avec les règles de franchissement existantes, les créneaux planifiés non commencés comptant comme des séances faites au palier
+ * projeté (`projectSlotLevels`). Un passage manuel futur n'existe pas tant qu'il n'a pas eu lieu. Lecture sans écriture, sans nouvelle
+ * règle.
+ */
+export function projectLevelStarts(input: LevelDerivationInput, slots: readonly LevelSlot[], until: LocalDate): LevelPassage[] {
+  const started = new Set(slots.filter((slot) => slot.started).map((slot) => slot.key));
+  const dates = new Map(slots.map((slot) => [slot.key, slot.date] as const));
+  const planned: LevelCompletion[] = [];
+  for (const [key, levelId] of projectSlotLevels(input, slots)) if (!started.has(key)) planned.push({ date: dates.get(key)!, levelId });
+  const horizon = until < input.today ? input.today : until;
+  const derived = deriveLevelPassages({ ...input, today: horizon, completions: [...input.completions, ...planned] });
+  return [...input.passages, ...derived.passages];
+}
+
 /** Palier actif aujourd'hui, passages dérivés compris (lecture sans écriture). */
 export function activeLevel(input: LevelDerivationInput): RoutineLevel | null {
   const { activeLevelId } = deriveLevelPassages(input);

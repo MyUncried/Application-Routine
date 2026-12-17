@@ -186,9 +186,9 @@ describe("feuille des paliers (PROG 14)", () => {
     expect(screen.getByTestId("levels-cell-p1-ref").props.accessibilityState?.disabled).toBe(true);
     expect(screen.getByTestId("levels-cell-p1-1").props.accessibilityState?.disabled).toBe(true);
     expect(screen.getByTestId("levels-cell-p1-2").props.accessibilityState?.disabled).toBe(false);
-    // Passage : 8 séances ; dernier palier jamais (D-668).
-    expect(text("levels-pass-2")).toBe("8");
-    expect(text("levels-pass-3")).toBe("—");
+    // Durée du palier (D-705) : 8 séances ; dernier palier « Jusqu’à la fin » (D-668).
+    expect(text("levels-pass-2")).toBe("8 séances");
+    expect(text("levels-pass-3")).toBe("Jusqu’à la fin");
     // Puce dessinée sous le menu natif, masquée à l'accessibilité (le menu porte le nom accessible).
     expect(screen.getByText("Après N séances", { includeHiddenElements: true })).toBeTruthy();
   });
@@ -383,17 +383,24 @@ describe("feuille des paliers — ligne du passage (Hermann, 14/12/2026)", () =>
     return { ...base, ...patch, view: { ...base.view, nature, state: { ...base.view.state, levels, natures: [{ effectiveFrom: "2030-10-01", nature }] } } };
   };
 
-  it("intitulé selon le critère : « Nb de séances », « Durée » ; ligne retirée en passage manuel", async () => {
+  it("D-705 (17/12/2026) : « Durée du palier » dans tous les modes ; manuel « Jusqu’au passage », dernier palier « Jusqu’à la fin », non modifiables", async () => {
     await renderSheet();
-    expect(within(screen.getByTestId("routine-levels-pass-row")).getByText("Nb de séances")).toBeTruthy();
+    expect(within(screen.getByTestId("routine-levels-pass-row")).getByText("Durée du palier")).toBeTruthy();
     expect(screen.queryByText("Passage après")).toBeNull();
     screen.unmount();
     await renderSheet(withNature("DURATION"));
-    expect(within(screen.getByTestId("routine-levels-pass-row")).getByText("Durée")).toBeTruthy();
+    expect(within(screen.getByTestId("routine-levels-pass-row")).getByText("Durée du palier")).toBeTruthy();
+    expect(text("levels-pass-2")).toBe("8 j");
+    expect(text("levels-pass-3")).toBe("Jusqu’à la fin");
+    fireEvent.press(screen.getByTestId("levels-pass-3"));
+    expect(screen.queryByTestId("routine-levels-wheel-popover")).toBeNull();
     screen.unmount();
     await renderSheet(withNature("MANUAL"));
-    expect(screen.queryByTestId("routine-levels-pass-row")).toBeNull();
-    expect(screen.getByTestId("routine-levels-nature")).toBeTruthy();
+    expect(within(screen.getByTestId("routine-levels-pass-row")).getByText("Durée du palier")).toBeTruthy();
+    expect(text("levels-pass-2")).toBe("Jusqu’au passage");
+    expect(text("levels-pass-3")).toBe("Jusqu’à la fin");
+    fireEvent.press(screen.getByTestId("levels-pass-2"));
+    expect(screen.queryByTestId("levels-pass-input-2")).toBeNull();
   });
 
   it("16/12/2026 : « Paliers déclenchés » en menu déroulant natif sous la puce (sans Annuler, fermé en touchant ailleurs) ; coche sur le choix actuel", async () => {
@@ -408,7 +415,7 @@ describe("feuille des paliers — ligne du passage (Hermann, 14/12/2026)", () =>
     act(() => buttons[2]!.props.onPress());
     expect(actions).not.toHaveBeenCalled();
     expect(screen.getByTestId("routine-levels-nature-row")).toHaveTextContent(/Après N séances/);
-    expect(screen.getByText("Nb de séances")).toBeTruthy();
+    expect(screen.getByText("Durée du palier")).toBeTruthy();
   });
 
   it("valeur de passage au clavier, sans roue ; enregistrée par la coche", async () => {
@@ -420,7 +427,7 @@ describe("feuille des paliers — ligne du passage (Hermann, 14/12/2026)", () =>
     expect(input.props.value).toBe("8");
     typeKeys("levels-pass-input-2", "12");
     leave("levels-pass-input-2");
-    expect(text("levels-pass-2")).toBe("12");
+    expect(text("levels-pass-2")).toBe("12 séances");
     open("levels-pass-2", "levels-pass-input-2");
     typeKeys("levels-pass-input-2", "0");
     await act(async () => {
@@ -502,14 +509,14 @@ describe("feuille des paliers — ligne du passage (Hermann, 14/12/2026)", () =>
     expect(saveMatrix.mock.calls.at(-1)?.[1].levels.find((item) => item.id === "L2")).toMatchObject({ passValue: 3, passUnit: "WEEK" });
   });
 
-  it("à la transition de phase : nom de la phase en petit, non modifiable ; « — » au-delà de la dernière phase", async () => {
+  it("au début de chaque phase : nom de la phase en petit, non modifiable ; dernier palier « Jusqu’à la fin » (D-705)", async () => {
     await renderSheet(withNature("PHASE_TRANSITION", { hasPhases: true, phaseNames: ["Reprise", "Renfort"], levelPhaseIndex: new Map([["L2", 0]]), todayPhaseIndex: 0 }));
-    expect(within(screen.getByTestId("routine-levels-pass-row")).getByText("Phase")).toBeTruthy();
-    // D-699 : « Au début de <phase> ».
-    expect(text("levels-pass-2")).toBe("Au début de Reprise");
-    expect(text("levels-pass-3")).toBe("Au début de Renfort");
+    expect(within(screen.getByTestId("routine-levels-pass-row")).getByText("Durée du palier")).toBeTruthy();
+    // D-705 : le palier dure la phase, nom seul. [D-699 « Au début de <phase> » — remplacé.]
+    expect(text("levels-pass-2")).toBe("Reprise");
+    expect(text("levels-pass-3")).toBe("Jusqu’à la fin");
     expect(text("levels-pass-ref")).toBe("—");
-    expect(StyleSheet.flatten(screen.getByText("Au début de Renfort").props.style).fontSize).toBe(10);
+    expect(StyleSheet.flatten(screen.getByText("Reprise").props.style).fontSize).toBe(10);
     fireEvent.press(screen.getByTestId("levels-pass-3"));
     expect(screen.queryByTestId("levels-pass-input-3")).toBeNull();
   });
