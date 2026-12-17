@@ -609,6 +609,13 @@ export async function migrateDatabase(
       version = 65;
     }
 
+    // Correction D-706 (Hermann, 17/12/2026) : séance réalisée = complétée, partielle ou interrompue. La 065 corrigée est rejouée pour
+    // les bases déjà en 65 (idempotente). Un échec laisse `user_version` à 65.
+    if (pending(65)) {
+      await applyMigration065(transaction);
+      version = 66;
+    }
+
     if (version !== targetVersion) {
       throw new Error(`Database migration stopped at version ${version} instead of ${targetVersion}.`);
     }

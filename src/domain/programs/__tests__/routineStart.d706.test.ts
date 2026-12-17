@@ -33,17 +33,20 @@ const routine = (patch: Partial<Routine> = {}): Routine => ({
 });
 
 describe("D-706 — première séance réalisée", () => {
-  it("jour local du départ de la première Exécution complétée ; partielle, interrompue ou en cours : pas commencée", () => {
+  it("jour local du départ de la première Exécution enregistrée, complétée, partielle ou interrompue ; en cours : pas commencée", () => {
     const dates = firstRealizedDates([
       { routineId: "r", startedAt: new Date(2026, 11, 18, 9).toISOString(), businessStatus: "COMPLETED" },
       { routineId: "r", startedAt: new Date(2026, 11, 16, 0, 30).toISOString(), businessStatus: "COMPLETED" },
       { routineId: "s", startedAt: new Date(2026, 11, 15, 9).toISOString(), businessStatus: "PARTIAL" },
-      { routineId: "s", startedAt: new Date(2026, 11, 15, 9).toISOString(), businessStatus: null },
+      { routineId: "t", startedAt: new Date(2026, 11, 13, 9).toISOString(), businessStatus: "INTERRUPTED" },
+      { routineId: "u", startedAt: new Date(2026, 11, 12, 9).toISOString(), businessStatus: null },
       { routineId: null, startedAt: new Date(2026, 11, 14, 9).toISOString(), businessStatus: "COMPLETED" },
     ]);
     expect(dates.get("r")).toBe("2026-12-16");
-    expect(dates.has("s")).toBe(false);
-    expect(dates.size).toBe(1);
+    expect(dates.get("s")).toBe("2026-12-15");
+    expect(dates.get("t")).toBe("2026-12-13");
+    expect(dates.has("u")).toBe(false);
+    expect(dates.size).toBe(3);
   });
 });
 

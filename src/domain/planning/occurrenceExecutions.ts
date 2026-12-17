@@ -117,7 +117,10 @@ export function firstRealizedDates(
 ): ReadonlyMap<string, LocalDate> {
   const dates = new Map<string, LocalDate>();
   for (const execution of executions) {
-    if (execution.routineId === null || execution.businessStatus !== "COMPLETED") continue;
+    // Correction D-706 (Hermann, 17/12/2026 : « une "séance réalisée" est toute séance exécutée et enregistrée, complète, partielle ou
+    // interrompue. Sa date est celle où elle a été lancée ») : seule une Exécution en cours (sans statut) ne compte pas. [Complétée
+    // seulement — remplacé.] Une Exécution supprimée depuis la synthèse n'est plus liée à l'occurrence : elle ne compte plus.
+    if (execution.routineId === null || execution.businessStatus === null) continue;
     const day = formatLocalDate(new Date(execution.startedAt));
     const current = dates.get(execution.routineId);
     if (current === undefined || day < current) dates.set(execution.routineId, day);

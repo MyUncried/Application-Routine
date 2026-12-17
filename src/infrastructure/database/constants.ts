@@ -311,7 +311,11 @@ export const DATABASE_NAME = "kodjo.db";
  * **Début des routines commencées (version 65, `migration065`, 17/12/2026)** : D-706 ; une routine dont le début est postérieur à sa
  * première séance réalisée reprend la date de cette séance comme début, sans échéance de début. 001..064 inchangées.
  */
-export const DATABASE_VERSION = 65;
+/**
+ * **Séances partielles ou interrompues (version 66, 17/12/2026)** : correction D-706 ; la 065, qui ne retenait que les séances
+ * complétées, est rejouée avec toute séance enregistrée (complétée, partielle ou interrompue). 001..065 inchangées.
+ */
+export const DATABASE_VERSION = 66;
 export const LOCAL_USER_SINGLETON_KEY = 1;
 /** Même patron que `LOCAL_USER_SINGLETON_KEY` — le Profil reste un agrégat singleton unique (`migration007`, plan §3.2). */
 export const LOCAL_PROFILE_SINGLETON_KEY = 1;

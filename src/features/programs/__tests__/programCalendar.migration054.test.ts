@@ -41,8 +41,8 @@ describe("migration 054 — une phase sans nom", () => {
     await insert("b", "2030-08-01", { ...base, phases: phased });
     const before = computeProgramCalendar([{ effectiveFrom: "2030-08-01", anchorDate: "2030-08-01", setting: normalizeCalendarSetting({ ...base, periodMode: "ROLLING", restMode: "INTEGRATED", phases: [] }) }]); // ancien réglage, sans phase (non lisible depuis P-1)
     await migrateDatabase(db);
-    expect(DATABASE_VERSION).toBe(65);
-    expect(await db.getFirstAsync("PRAGMA user_version")).toEqual({ user_version: 65 });
+    expect(DATABASE_VERSION).toBe(66);
+    expect(await db.getFirstAsync("PRAGMA user_version")).toEqual({ user_version: 66 });
     const read = async (id: string, from = "2030-08-01") =>
       parseCalendarSetting((await db.getFirstAsync<{ setting_json: string }>("SELECT setting_json FROM program_calendar_versions WHERE program_id = ? AND effective_from = ?", [id, from]))!.setting_json);
     const a = await read("a");
