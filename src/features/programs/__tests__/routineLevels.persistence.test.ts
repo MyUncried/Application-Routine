@@ -295,6 +295,35 @@ describe("étape 5B — palier au lancement (P5A-2, P5A-6, P5A-7)", () => {
   });
 });
 
+describe("recette du 17/12/2026 — palier projeté du créneau (Agenda déplié, lancement)", () => {
+  it("créneau à venir lancé en avance : palier projeté à sa date ; déplié : valeurs du palier projeté par créneau et par séance", async () => {
+    const services = build(database);
+    const routineId = await attachedRoutine(services);
+    const parameter = { id: "p1", routineId, sessionId: "s-a", elementId: "A", parameterKey: "SERIES_COUNT", addedOn: "2030-08-10", lastReference: 3, position: 1 };
+    await services.levels.saveMatrix(
+      routineId,
+      {
+        levels: [level(1, 3, "DAY"), level(2, null, null)].map((l) => ({ ...l, routineId })),
+        parameters: [parameter],
+        values: new Map([["L1", new Map([["p1", 4]])], ["L2", new Map([["p1", 5]])]]),
+        nature: "DURATION",
+      },
+      "2030-08-10T10:00:00.000Z",
+    );
+    // Créneau du 14 (P2 à partir du 13) lancé le 11 : P2, comme l'Agenda. [Palier actif du 11 (P1) — remplacé.]
+    expect(await services.levels.launchLevel({ routineId, occurrenceKey: "2030-08-14T08:00", rank: 1 }, "s-a", "2030-08-11T09:00:00.000Z")).toEqual({
+      levelId: "L2",
+      assignments: [{ elementId: "A", parameterKey: "SERIES_COUNT", value: 5 }],
+    });
+    // Créneau du jour : P1.
+    expect((await services.levels.launchLevel({ routineId, occurrenceKey: "2030-08-11T08:00", rank: 1 }, "s-a", "2030-08-11T09:00:00.000Z"))?.levelId).toBe("L1");
+    const projected = await services.levels.projectedAssignments(routineId, "2030-08-11", "2030-08-14");
+    expect(projected?.get("2030-08-11T08:00")?.get("s-a")).toEqual([{ elementId: "A", parameterKey: "SERIES_COUNT", value: 4 }]);
+    expect(projected?.get("2030-08-14T08:00")?.get("s-a")).toEqual([{ elementId: "A", parameterKey: "SERIES_COUNT", value: 5 }]);
+    expect(projected?.get("2030-08-14T08:00")?.has("s-b")).toBe(false);
+  });
+});
+
 describe("P5B-7 — consolidation concurrente sur deux connexions (course simulée ; verrou réel de l'appareil non reproductible sous Node)", () => {
   let directory: string;
   beforeEach(() => {

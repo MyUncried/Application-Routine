@@ -26,7 +26,9 @@ import { AGENDA_BAR_WIDTH, AGENDA_PARCOURS_FRAME_OFFSET, AGENDA_ROW_HEIGHT, agen
 import { executionParams } from "@/features/execution/executionChain";
 import { useBodyZonesReferential } from "@/features/activities/useBodyZonesReferential";
 import { SessionCompositionTree } from "@/features/sessions/SessionCompositionTree";
-import type { CatalogueCategoryRef, SessionCatalogueProjection } from "@/features/sessions/sessionCatalogueProjection";
+import { projectSessionTree, type CatalogueCategoryRef, type CatalogueTreeLine, type SessionCatalogueProjection } from "@/features/sessions/sessionCatalogueProjection";
+import { applyLevelToStructure } from "@/domain/planning/levelApplication";
+import { useSessionService } from "@/features/sessions/SessionServiceContext";
 import type { SessionSnapshot } from "@/domain/sessions/sessionSnapshot";
 import { CALENDAR_PALETTE, calendarTabs, type CalendarView } from "@/features/planning/CalendarViewTabs";
 import { useSessionCatalogue } from "@/features/sessions/useSessionCatalogue";
@@ -286,6 +288,46 @@ export function CalendarWeekScreen({
       live = false;
     };
   }, [programService, routines, rangeEnd]);
+  // Recette du 17/12/2026 (Hermann : « Agenda : valeurs du palier absentes du déplié » ; correction acceptée le 17/12/2026) : la
+  // carte dépliée d'un créneau du jour ou à venir non commencé montre la séance avec les valeurs de son palier projeté (paramètres
+  // suivis ; « — » laisse la référence). [Composition de la séance de référence — remplacé.]
+  const sessionService = useSessionService();
+  const [levelTrees, setLevelTrees] = useState<ReadonlyMap<string, readonly CatalogueTreeLine[]>>(new Map());
+  useEffect(() => {
+    const service = programService?.routineLevels ?? null;
+    if (service === null || programService === null) return undefined;
+    let live = true;
+    const today = programService.today();
+    const attached = routines.filter((routine) => routine.programId != null);
+    Promise.all([
+      sessionService.listCatalogueSessions(),
+      Promise.all(attached.map(async (routine) => [routine.id, await service.projectedAssignments(routine.id, today, rangeEnd)] as const)),
+    ]).then(
+      ([records, entries]) => {
+        if (!live) return;
+        const structures = new Map(records.map((record) => [record.id, record] as const));
+        const trees = new Map<string, readonly CatalogueTreeLine[]>();
+        for (const [routineId, byKey] of entries) {
+          if (byKey === null) continue;
+          for (const [key, bySession] of byKey)
+            for (const [sessionId, assignments] of bySession) {
+              const record = structures.get(sessionId);
+              if (record !== undefined) trees.set(`${routineId}|${key}|${sessionId}`, projectSessionTree({ structure: applyLevelToStructure(record, assignments) }));
+            }
+        }
+        setLevelTrees(trees);
+      },
+      () => undefined,
+    );
+    return () => {
+      live = false;
+    };
+  }, [programService, sessionService, routines, rangeEnd]);
+  const compositionOf = (card: AgendaCard, fallback: readonly CatalogueTreeLine[]) => {
+    const occurrence = card.occurrence;
+    if (occurrence === undefined || card.executed || card.sessionId === null) return fallback;
+    return levelTrees.get(`${occurrence.routineId}|${occurrence.key}|${card.sessionId}`) ?? fallback;
+  };
   const levelPrefixOf = (card: AgendaCard) => {
     const occurrence = card.occurrence;
     if (occurrence === undefined || occurrence.date < todayLocal()) return "";
@@ -630,7 +672,7 @@ export function CalendarWeekScreen({
             <Pressable onPress={toggle} accessible={false} style={[styles.expanded, styles.expandedContentInParcours]} testID={`calendar-item-${card.key}-expanded`}>
               {/* Recette du 21/11/2026 (a31-deploye — Hermann : « Retirer le séparateur horizontal avant le nom du circuit / de
                   l'exercice ») : composition sans filet en tête. */}
-              <SessionCompositionTree tree={card.projection.tree} divider={false} testID={`calendar-item-${card.key}-composition`} />
+              <SessionCompositionTree tree={compositionOf(card, card.projection.tree)} divider={false} testID={`calendar-item-${card.key}-composition`} />
             </Pressable>
           </FadeView>
         ) : null}
@@ -760,7 +802,7 @@ export function CalendarWeekScreen({
       }),
     // Les fonctions de rendu ne lisent que les valeurs ci-dessous, les références et les fonctions d'état.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [listDays, groupsByDay, expanded, revealed, routinesById, projections, isPlannable, zoneName, lastDay],
+    [listDays, groupsByDay, expanded, revealed, routinesById, projections, isPlannable, zoneName, lastDay, levelTrees],
   );
   const bottomReserve = navigationBarTotalHeight() + insets.bottom + spacing[24];
   const anyItem = listDays.slice(0, 7).some((day) => (groupsByDay.get(day)?.length ?? 0) > 0);

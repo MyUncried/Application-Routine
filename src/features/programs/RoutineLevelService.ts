@@ -383,18 +383,75 @@ export class RoutineLevelService {
     if (link === null) return null;
     const levels = this.dependencies.levels;
     const frozen = await levels.occurrenceLevel(link.routineId, link.occurrenceKey);
-    const view = await this.view(link.routineId, localDateOf(now));
+    const today = localDateOf(now);
+    const view = await this.view(link.routineId, today);
     if (view === null) return null;
-    const levelId = frozen ?? view.activeLevel?.id ?? null;
+    // Recette du 17/12/2026 (Hermann : « les paramètres ne sont pas repris dans le déplié mais aussi dans l'écran de démarrage de
+    // séance et pendant son exécution » ; correction acceptée le 17/12/2026) : créneau du jour ou à venir non commencé — palier projeté
+    // à sa date, celui que l'Agenda affiche. [Palier actif d'aujourd'hui pour tout créneau non commencé (plan détaillé § 1.2, Q5-2 A)
+    // — remplacé pour les créneaux du jour et à venir ; un rattrapage garde le palier actif.]
+    let levelId = frozen;
+    if (levelId === null) {
+      const routine = await this.dependencies.routine(link.routineId);
+      const keyDate = link.occurrenceKey.slice(0, 10);
+      const until = [keyDate, link.expectedDate ?? keyDate].sort()[1]!;
+      if (routine !== null && until >= today) levelId = (await this.projectedLevelIds(routine, today, until)).ids.get(link.occurrenceKey) ?? null;
+    }
+    levelId = levelId ?? view.activeLevel?.id ?? null;
     if (levelId === null) return null;
-    const values = view.state.values.get(levelId) ?? new Map<string, unknown>();
+    return { levelId, assignments: await this.assignmentsOf(view.state, levelId, sessionId) };
+  }
+
+  /** Valeurs d'un palier pour une séance de la routine (paramètres suivis ; « — » laisse la référence). */
+  private async assignmentsOf(state: RoutineLevelState, levelId: string, sessionId: string): Promise<LevelAssignment[]> {
+    const values = state.values.get(levelId) ?? new Map<string, unknown>();
     const assignments: LevelAssignment[] = [];
-    for (const parameter of view.state.parameters) {
+    for (const parameter of state.parameters) {
       if (parameter.sessionId !== sessionId || !values.has(parameter.id)) continue;
       const value = values.get(parameter.id);
       assignments.push({ elementId: parameter.elementId, parameterKey: parameter.parameterKey as LevelParameterKey, value: parameter.parameterKey === "MOVEMENT" ? await this.resolveMovement(value) : value });
     }
-    return { levelId, assignments };
+    return assignments;
+  }
+
+  /** Palier projeté de chaque créneau non commencé de `today` à `until`, par clé d'occurrence (lecture sans écriture). */
+  private async projectedLevelIds(routine: Routine, today: LocalDate, until: LocalDate): Promise<{ readonly state: RoutineLevelState; readonly ids: ReadonlyMap<string, string> }> {
+    const executions = await this.dependencies.occurrenceExecutions();
+    const { state, input } = await this.derivationInput(routine, today, this.dependencies.levels, executions);
+    const startedKeys = new Set(executions.filter((execution) => execution.routineId === routine.id).map((execution) => execution.occurrenceKey));
+    const slots = occurrencesBetween(routine, today, until).map((occurrence) => ({ key: occurrence.key, date: occurrence.date, started: startedKeys.has(occurrence.key) }));
+    const ids = new Map<string, string>();
+    for (const [key, levelId] of projectSlotLevels(input, slots)) if (!startedKeys.has(key)) ids.set(key, levelId);
+    return { state, ids };
+  }
+
+  /**
+   * Agenda, carte dépliée (recette du 17/12/2026, Hermann : « Agenda : valeurs du palier absentes du déplié » ; correction acceptée
+   * le 17/12/2026) : valeurs du palier projeté de chaque créneau du jour et à venir non commencé, par clé d'occurrence puis par
+   * séance ; seuls les créneaux dont le palier change une valeur y figurent. `null` sans palier. Lecture sans écriture.
+   */
+  async projectedAssignments(routineId: string, today: LocalDate, until: LocalDate): Promise<ReadonlyMap<string, ReadonlyMap<string, readonly LevelAssignment[]>> | null> {
+    const routine = await this.dependencies.routine(routineId);
+    if (routine === null) return null;
+    const { state, ids } = await this.projectedLevelIds(routine, today, until);
+    if (state.levels.length === 0) return null;
+    const sessionIds = [...new Set(state.parameters.map((parameter) => parameter.sessionId))];
+    const byLevel = new Map<string, ReadonlyMap<string, readonly LevelAssignment[]>>();
+    const result = new Map<string, ReadonlyMap<string, readonly LevelAssignment[]>>();
+    for (const [key, levelId] of ids) {
+      let sessions = byLevel.get(levelId);
+      if (sessions === undefined) {
+        const entries = new Map<string, readonly LevelAssignment[]>();
+        for (const sessionId of sessionIds) {
+          const assignments = await this.assignmentsOf(state, levelId, sessionId);
+          if (assignments.length > 0) entries.set(sessionId, assignments);
+        }
+        sessions = entries;
+        byLevel.set(levelId, sessions);
+      }
+      if (sessions.size > 0) result.set(key, sessions);
+    }
+    return result;
   }
 
   /** Niveau du mouvement : contenu du Mouvement choisi joint à la valeur ; Mouvement introuvable : valeur brute (écartée, A-P3). */

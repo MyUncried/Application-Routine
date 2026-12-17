@@ -217,6 +217,11 @@ function applyToCircuit(circuit: StructureCircuit<Activity>, assignments: readon
  * Applique les valeurs d'un palier (§ 2.3) : les seuls paramètres suivis sont remplacés ; « — » (aucune valeur) laisse la référence.
  * Les paramètres inapplicables sont renvoyés dans `dropped`.
  */
+/** Structure d'une séance avec les valeurs d'un palier (carte dépliée de l'Agenda, recette du 17/12/2026). */
+export function applyLevelToStructure<S extends Pick<StructuredSession, "structure">>(session: S, assignments: readonly LevelAssignment[]): S["structure"] {
+  return applyLevel(session as unknown as StructuredSession, assignments).session.structure;
+}
+
 export function applyLevel(session: StructuredSession, assignments: readonly LevelAssignment[]): LevelApplication {
   if (assignments.length === 0) return { session, dropped: [] };
   const applied = new Set<LevelAssignment>();

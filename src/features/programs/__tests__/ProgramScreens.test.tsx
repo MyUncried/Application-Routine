@@ -1,4 +1,5 @@
 import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react-native";
+import { takeRoutineOpening } from "@/features/planning/routineOpeningRelay";
 import { afterEach, beforeEach, describe, expect, it, jest } from "@jest/globals";
 import { useState } from "react";
 import { Alert, Dimensions, ScrollView, StyleSheet, View } from "react-native";
@@ -1799,6 +1800,12 @@ describe("Lot 3 — phases (D-633, D-670, A07)", () => {
     expect([Math.round(span().left / day), Math.round(span().width / day)]).toEqual([startDay + 7, 14]);
     resize("ph-b", 1);
     expect([Math.round(span().left / day), Math.round(span().width / day)]).toEqual([startDay + 7, 7]);
+    // Correction acceptée le 17/12/2026 : toucher la routine, avant d'enregistrer le programme, l'ouvre telle qu'elle sera.
+    openRoutineCard(linked.routine.id);
+    fireEvent.press(screen.getByTestId("program-routine-card-swipe-card"));
+    const opening = takeRoutineOpening(linked.routine.id);
+    expect(opening?.routine.startDate).toBe("2030-09-02");
+    expect(opening?.routine.repetition?.end).toEqual({ kind: "UNTIL", date: "2030-09-08" });
   });
 
   it("D-703, fin fixe : ajout confirmé ou annulé ; allonger prend sur la suivante ; raccourcir la dernière demande d'avancer la fin [question D-670 — remplacée]", async () => {

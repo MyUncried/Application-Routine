@@ -488,3 +488,14 @@ Aucun fichier applicatif modifié.
   - 86 `d702-repos-unique` : « Une fois » dans la roulette — remplacé par le segment « Une fois » (119).
 - **Gardés** : les points de mise à jour de base déjà jugés (règle du 16/12), et ceux dont seul un libellé a changé sans contredire la règle testée.
 - **Tests** : aucun test applicable (cahier seulement). Aucun fichier applicatif modifié.
+
+## Complément du 17/12/2026 — corrections en attente appliquées (accord de Hermann : « oui »)
+
+- **Départ** : `32b7f3edd`.
+- **1. Palier projeté du créneau (classe B)** : le déplié de l'Agenda d'un créneau du jour ou à venir non commencé montre les valeurs de son palier projeté ; un créneau du jour ou à venir lancé applique ce palier (écran « Avant la séance », exécution). Rattrapage : palier actif (Q5-2 A, inchangé) ; créneau commencé : palier figé. Q5-2 A remplacée pour les créneaux du jour et à venir ; annotation du plan détaillé (branche docs) signalée, non appliquée.
+- **2. Routine à une échéance avant l'enregistrement du programme (classe A, D-698)** : la planification ouverte depuis la modale part de la routine recalculée ; les créneaux à venir de la frise suivent la routine affichée.
+- **3. Point 126 (dernier repos avant le premier)** : non corrigé. Avec les valeurs de la note (premier repos le 17/01, fin de semaine, dernier repos le 23/01), le domaine accepte la date : un repos tombe le 23/01 (week-end des 23 et 24), donc aucun message n'est attendu. Le défaut « date non reportée dans la ligne » n'est pas reproduit par lecture ; question posée à Hermann.
+- **Cahier** : point 84 réécrit (v2), points 62 et 68 en v2, point 141 ajouté, bandeau en version 66.
+- **Tests** : nouveaux — `routineLevels.persistence.test.ts` (créneau à venir lancé en avance : palier projeté ; valeurs projetées par créneau et par séance) ; `ProgramScreens.test.tsx` (toucher la routine avant l'enregistrement : planification avec les dates recalculées). Exécutés : 8 suites ciblées (importeurs de `RoutineLevelService`, `CalendarWeekScreen`, `ProgramSheetScreen`, `levelApplication`) — 200 passés, 1 suite de mesure ignorée comme d'habitude ; `tsc` et `eslint` propres. Non couvert par un test automatique : rendu du déplié de l'Agenda et marques de la frise (vérification iPhone).
+- **À vérifier sur iPhone** : points 62 (v2), 68 (v2), 141 du cahier.
+- **Fichiers** : `src/features/programs/RoutineLevelService.ts`, `src/domain/planning/levelApplication.ts`, `src/features/planning/CalendarWeekScreen.tsx`, `src/features/programs/ProgramSheetScreen.tsx`, tests ci-dessus, `spec-d703.md`, ce rapport.

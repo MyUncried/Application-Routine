@@ -58,7 +58,8 @@ import { ProgramRoutineCard } from "./ProgramRoutineCard";
 import type { LevelStart, RoutineLevelSummary } from "./RoutineLevelService";
 import type { ProgramPlanView } from "@/domain/programs/ProgramRepository";
 import { firstRealizedDates, type AgendaExecution } from "@/domain/planning/occurrenceExecutions";
-import type { Occurrence } from "@/domain/planning/occurrences";
+import { routineOccurrences, type Occurrence } from "@/domain/planning/occurrences";
+import { primeRoutineOpening } from "@/features/planning/routineOpeningRelay";
 import { executedProjections, mergeAgendaExecutions } from "@/features/planning/agendaCards";
 import { sessionsDurationLabel } from "@/features/planning/agendaFormat";
 import { SessionServiceContext } from "@/features/sessions/SessionServiceContext";
@@ -659,6 +660,10 @@ export function ProgramSheetScreen({ params }: { readonly params: Params }) {
    */
   const edit = (routineId: string) => {
     setRevealed(null);
+    // Correction acceptée le 17/12/2026 (diagnostic du 17/12, échéances « Début de Course » / « Fin de Course ») : une routine dont
+    // les échéances sont recalculées dans le brouillon s'ouvre telle qu'elle sera (dates affichées), plus avec ses dates enregistrées.
+    const shown = previewedIds.has(routineId) ? listed.find((routine) => routine.id === routineId) : undefined;
+    if (shown !== undefined) primeRoutineOpening({ routine: shown, program: undefined, startedOn: startedOn.get(routineId) ?? null });
     router.push({ pathname: "/planning", params: { routineId } });
   };
   // p4-rattacher : plusieurs routines, rendues sans écriture ; la période du brouillon sert aux décomptes (D-566).
@@ -1144,6 +1149,22 @@ export function ProgramSheetScreen({ params }: { readonly params: Params }) {
   const planCalendar = context?.calendar ?? null;
   const categories = new Map<string, CatalogueCategoryRef>();
   for (const projection of projections.values()) for (const category of projection.categories) categories.set(category.id, category);
+  // Correction acceptée le 17/12/2026 (même diagnostic) : créneaux à venir non commencés d'une routine recalculée pris dans la routine
+  // affichée, comme sa barre. [Créneaux de la routine enregistrée jusqu'à l'enregistrement du programme — remplacé.]
+  const startedSlots = new Set((planData?.executions ?? []).flatMap((execution) => (execution.link === null ? [] : [`${execution.link.routineId}|${execution.link.occurrenceKey}`])));
+  const slotStarted = (routineId: string, key: string) => startedSlots.has(`${routineId}|${key}`);
+  const planOccurrences: readonly Occurrence[] =
+    planData === null || previewedIds.size === 0 || planStart === null || planEnd === null
+      ? (planData?.occurrences ?? [])
+      : [
+          ...planData.occurrences.filter((occurrence) => !previewedIds.has(occurrence.routineId) || occurrence.date < today || slotStarted(occurrence.routineId, occurrence.key)),
+          ...listed
+            .filter((routine) => previewedIds.has(routine.id))
+            .flatMap((routine) => routineOccurrences(routine, slotStarted))
+            .filter((occurrence) => occurrence.date >= today && occurrence.date >= planStart && occurrence.date <= planEnd && !slotStarted(occurrence.routineId, occurrence.key))
+            .map((occurrence) => ({ ...occurrence, contents: occurrence.contents.filter((content) => projections.get(content.sessionId)?.status === "ACTIVE") }))
+            .filter((occurrence) => occurrence.contents.length > 0),
+        ];
   const planModel: ProgramPlanModel | null =
     planCalendar === null || draft.startDate === null
       ? null
@@ -1153,7 +1174,7 @@ export function ProgramSheetScreen({ params }: { readonly params: Params }) {
           today,
           routines: listed,
           previewedRoutineIds: previewedIds,
-          occurrences: planData?.occurrences ?? [],
+          occurrences: planOccurrences,
           deletedOccurrences: planData?.deletedOccurrences ?? [],
           executions: planData?.executions ?? [],
           projections,
