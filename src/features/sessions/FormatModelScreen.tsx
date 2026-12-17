@@ -1712,11 +1712,9 @@ export function FormatModelScreen({ stage: initialStage, model: chosenModel, onC
         // Hermann, 17/12/2026 (AMRAP, paramètres globaux : « supprimer Durée de chaque bloc (déjà sur la carte), nombre d'amrap (géré par
         // le circuit) ») : format déplié en place — ni « Durée (de chaque bloc) », ni « Nombre d'AMRAP » ; réponses inchangées. Page du
         // format : inchangée. [Durée et Nombre d'AMRAP au format déplié — remplacé le 17/12/2026.]
-        if (stage === "summary" && inline !== undefined)
-          return [
-            ...((answers.blockCount ?? 1) > 1 ? [stepRow("restBetweenBlocksSeconds", r.restBetweenBlocksSeconds)] : []),
-            stepRow("loopRestSeconds", r.loopRestSeconds, { last: true }),
-          ];
+        // Hermann, 17/12/2026 (D-707 (1)) : « Repos entre deux AMRAP […] n'est pas nécessaire » (plusieurs AMRAP : circuit, hors du
+        // format) — ligne absente du format déplié, même au-delà d'un AMRAP enregistré.
+        if (stage === "summary" && inline !== undefined) return [stepRow("loopRestSeconds", r.loopRestSeconds, { last: true })];
         if (stage === "summary")
           return [
             stepRow("durationSeconds", (answers.blockCount ?? 1) > 1 || several || (answers.loopRestSeconds ?? 0) > 0 ? r.blockDuration : r.durationSeconds),

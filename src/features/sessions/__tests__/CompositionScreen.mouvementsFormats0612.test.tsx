@@ -504,6 +504,9 @@ describe("AMRAP déplié (Hermann, 17/12/2026)", () => {
     expect(labels).not.toContain("Durée");
     expect(labels).not.toContain("Durée de chaque bloc");
     expect(labels).not.toContain("Nombre d’AMRAP");
+    // D-707 (5) : ni « Repos entre deux AMRAP » ; « Repos entre les tours ».
+    expect(labels).not.toContain("Repos entre deux AMRAP");
+    expect(labels).toContain("Repos entre les tours");
   });
   it("Charge « Avec » : le champ Charge apparaît sous l'objectif, et disparaît avec « Sans »", async () => {
     await openFormat("AMRAP");

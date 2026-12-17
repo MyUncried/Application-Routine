@@ -349,7 +349,7 @@ export const enScreensActivities: Pick<FrResource["screens"], "activities" | "fo
       blockDuration: "Block duration",
       blockCount: "Number of AMRAPs",
       restBetweenBlocksSeconds: "Rest between AMRAPs",
-      loopRestSeconds: "Rest after each loop round",
+      loopRestSeconds: "Rest between rounds",
       buyIn: "Buy-in",
       buyOut: "Buy-out",
       increasingVolume: "Increasing volume each round",
