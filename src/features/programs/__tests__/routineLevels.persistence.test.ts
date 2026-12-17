@@ -8,6 +8,8 @@ import type { EngineState } from "@/domain/execution/kernel";
 import { EVERY_TIME, type RoutineDraft } from "@/domain/planning/Routine";
 import type { RoutineLevel } from "@/domain/planning/routineLevels";
 import type { ProgramDraft } from "@/domain/programs/Program";
+import type { CalendarVersion } from "@/domain/programs/ProgramStructure";
+import type { OccurrenceExecution } from "@/domain/planning/occurrenceExecutions";
 import { PlanningService } from "@/features/planning/PlanningService";
 import { ProgramService } from "@/features/programs/ProgramService";
 import { RoutineLevelService } from "@/features/programs/RoutineLevelService";
@@ -264,8 +266,8 @@ describe("étape 5B — palier au lancement (P5A-2, P5A-6, P5A-7)", () => {
     );
     const link = { routineId, occurrenceKey: "2030-08-11T08:00", rank: 1 };
     expect(await services.levels.launchLevel(link, "s-a", "2030-08-11T09:00:00.000Z")).toEqual({ levelId: "L1", assignments: [{ elementId: "A", parameterKey: "SERIES_COUNT", value: 4 }] });
-    // Rattrapage du créneau du 11 lancé le 14 : palier actif au lancement (Q5-2 A).
-    expect((await services.levels.launchLevel(link, "s-a", "2030-08-14T09:00:00.000Z"))?.levelId).toBe("L2");
+    // D-707 : rattrapage du créneau du 11 lancé le 14 — palier en cours le 11 (P1). [Palier actif au lancement (Q5-2 A) — remplacé.]
+    expect((await services.levels.launchLevel(link, "s-a", "2030-08-14T09:00:00.000Z"))?.levelId).toBe("L1");
     // Autre séance de la routine : aucun paramètre suivi.
     expect((await services.levels.launchLevel(link, "s-b", "2030-08-11T09:00:00.000Z"))?.assignments).toEqual([]);
     // Hors planification : aucun palier.
@@ -417,5 +419,83 @@ describe("recette du 17/12/2026 (autres remarques, a) — croix de la modale du 
     expect(after.natures).toEqual(before.natures);
     expect(after.passages).toEqual(before.passages);
     expect(await services.levels.snapshot([routineId])).toEqual(snapshot);
+  });
+});
+
+describe("D-707 — palier de la date du créneau (Hermann, 17/12/2026 : « Un palier passé devrait conserver ses paramètres »)", () => {
+  const values = new Map([["L1", new Map([["p1", 4]])], ["L2", new Map([["p1", 5]])]]);
+  /** Service des paliers sur la base de test ; calendrier et exécutions des créneaux fournis par le test. */
+  function service(calendar: readonly CalendarVersion[] | null, executions: readonly OccurrenceExecution[] = []) {
+    const routines = new SqliteRoutineRepository(database);
+    const programRepository = new SqliteProgramRepository(database);
+    return new RoutineLevelService({
+      levels: new SqliteRoutineLevelRepository(database),
+      transaction: sqliteLevelTransaction(database),
+      routine: (id) => routines.get(id),
+      calendarVersions: async (id) => calendar ?? programRepository.calendarVersions(id),
+      occurrenceExecutions: async () => executions,
+    });
+  }
+  const parameterOf = (routineId: string) => ({ id: "p1", routineId, sessionId: "s-a", elementId: "A", parameterKey: "SERIES_COUNT", addedOn: "2030-08-10", lastReference: 3, position: 1 });
+  const completed = (routineId: string, key: string, startedAt: string, id: string): OccurrenceExecution => ({ routineId, occurrenceKey: key, rank: 1, executionId: id, startedAt, businessStatus: "COMPLETED" });
+
+  it("mode par durée : rattrapage après le changement de palier — valeurs du palier du créneau ; créneau d'après le passage : nouveau palier", async () => {
+    const services = build(database);
+    const routineId = await attachedRoutine(services);
+    await services.levels.saveMatrix(routineId, { levels: [level(1, 3, "DAY"), level(2, null, null)].map((l) => ({ ...l, routineId })), parameters: [parameterOf(routineId)], values, nature: "DURATION" }, "2030-08-10T10:00:00.000Z");
+    // P1 du 10 au 12, P2 à partir du 13 ; lancement le 15.
+    expect(await services.levels.launchLevel({ routineId, occurrenceKey: "2030-08-11T08:00", rank: 1 }, "s-a", "2030-08-15T09:00:00.000Z")).toEqual({ levelId: "L1", assignments: [{ elementId: "A", parameterKey: "SERIES_COUNT", value: 4 }] });
+    expect((await services.levels.launchLevel({ routineId, occurrenceKey: "2030-08-13T08:00", rank: 1 }, "s-a", "2030-08-15T09:00:00.000Z"))?.levelId).toBe("L2");
+    // Créneau déplacé : sa date prévue fait foi (clé du 13, prévu le 12).
+    expect((await services.levels.launchLevel({ routineId, occurrenceKey: "2030-08-13T08:00", rank: 1, expectedDate: "2030-08-12" }, "s-a", "2030-08-15T09:00:00.000Z"))?.levelId).toBe("L1");
+    // Créneau antérieur au premier palier (avant le 10) : aucun palier en cours à sa date, séance de référence.
+    expect(await services.levels.launchLevel({ routineId, occurrenceKey: "2030-08-08T08:00", rank: 1 }, "s-a", "2030-08-15T09:00:00.000Z")).toBeNull();
+  });
+
+  it("mode Par phase : rattrapage d'un créneau de la phase A lancé en phase B — valeurs du palier de A", async () => {
+    const services = build(database);
+    const routineId = await attachedRoutine(services);
+    // Phase A du 5 au 11, phase B du 12 au 18.
+    const calendar: CalendarVersion[] = [
+      {
+        effectiveFrom: "2030-08-05",
+        anchorDate: "2030-08-05",
+        setting: { periodMode: "ROLLING", periodDays: 7, prescribedDays: 14, rests: [], phases: [{ id: "a", periods: 1, adjustDays: 0, name: "A" }, { id: "b", periods: 1, adjustDays: 0, name: "B" }] },
+      },
+    ];
+    const levels = service(calendar);
+    await levels.saveMatrix(routineId, { levels: [level(1, null, null), level(2, null, null)].map((l) => ({ ...l, routineId })), parameters: [parameterOf(routineId)], values, nature: "PHASE_TRANSITION" }, "2030-08-10T10:00:00.000Z");
+    expect((await levels.summary(routineId, "2030-08-14"))?.activeRank).toBe(2);
+    expect(await levels.launchLevel({ routineId, occurrenceKey: "2030-08-11T08:00", rank: 1 }, "s-a", "2030-08-14T09:00:00.000Z")).toEqual({ levelId: "L1", assignments: [{ elementId: "A", parameterKey: "SERIES_COUNT", value: 4 }] });
+    expect((await levels.launchLevel({ routineId, occurrenceKey: "2030-08-12T08:00", rank: 1 }, "s-a", "2030-08-14T09:00:00.000Z"))?.levelId).toBe("L2");
+  });
+
+  it("mode Par séances : rattrapage sans écart ; le rattrapage réalisé compte pour le passage au palier suivant", async () => {
+    const services = build(database);
+    const routineId = await attachedRoutine(services);
+    await service(null).saveMatrix(routineId, { levels: [level(1, 2, "SESSION"), level(2, null, null)].map((l) => ({ ...l, routineId })), parameters: [parameterOf(routineId)], values, nature: "SESSIONS" }, "2030-08-10T10:00:00.000Z");
+    // Créneau du 11 manqué : le palier n'a pas avancé, rattrapage le 13 en P1, comme le palier du jour.
+    const none = service(null);
+    expect((await none.launchLevel({ routineId, occurrenceKey: "2030-08-11T08:00", rank: 1 }, "s-a", "2030-08-13T09:00:00.000Z"))?.levelId).toBe("L1");
+    expect((await none.summary(routineId, "2030-08-13"))?.activeRank).toBe(1);
+    // Séance du 12 et rattrapage du 11 réalisés le 13 : deux séances, passage à P2.
+    // Palier appliqué à chaque exécution (A09 : comptage « à ce palier »), noté au lancement comme pour toute séance.
+    for (const [id, key, startedAt] of [["x1", "2030-08-12T08:00", "2030-08-12T08:00:00.000Z"], ["x2", "2030-08-11T08:00", "2030-08-13T09:00:00.000Z"]] as const) {
+      await services.executions.create(
+        { id, origin: "SESSION", sessionId: "s-a", snapshotJson: "{}", snapshotVersion: 1, planVersion: 1, engineVersion: 1, state: { status: "RUNNING" } as unknown as EngineState, startedAt, clockWallMs: 0, occurrence: { routineId, occurrenceKey: key, rank: 1 } },
+        [],
+      );
+      await services.repository.setExecutionLevel(id, "L1");
+    }
+    const done = service(null, [completed(routineId, "2030-08-12T08:00", "2030-08-12T08:00:00.000Z", "x1"), completed(routineId, "2030-08-11T08:00", "2030-08-13T09:00:00.000Z", "x2")]);
+    expect((await done.summary(routineId, "2030-08-14"))?.activeRank).toBe(2);
+  });
+
+  it("séance sans créneau : aucun palier (lancement hors planification, inchangé) ; créneau du jour : palier actif du jour", async () => {
+    const services = build(database);
+    const routineId = await attachedRoutine(services);
+    await services.levels.saveMatrix(routineId, { levels: [level(1, 3, "DAY"), level(2, null, null)].map((l) => ({ ...l, routineId })), parameters: [parameterOf(routineId)], values, nature: "DURATION" }, "2030-08-10T10:00:00.000Z");
+    expect(await services.levels.launchLevel(null, "s-a", "2030-08-15T09:00:00.000Z")).toBeNull();
+    expect((await services.levels.launchLevel({ routineId, occurrenceKey: "2030-08-15T08:00", rank: 1 }, "s-a", "2030-08-15T09:00:00.000Z"))?.levelId).toBe("L2");
   });
 });

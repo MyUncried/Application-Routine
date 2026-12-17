@@ -391,13 +391,24 @@ export class RoutineLevelService {
     // à sa date, celui que l'Agenda affiche. [Palier actif d'aujourd'hui pour tout créneau non commencé (plan détaillé § 1.2, Q5-2 A)
     // — remplacé pour les créneaux du jour et à venir ; un rattrapage garde le palier actif.]
     let levelId = frozen;
+    const keyDate = link.occurrenceKey.slice(0, 10);
+    const slotDate = link.expectedDate ?? keyDate;
+    // D-707 (registre ch. 07 ; Hermann, 17/12/2026 : « Un palier passé devrait conserver ses paramètres ») : créneau passé non
+    // commencé (rattrapage) — palier en cours à la date du créneau, passages enregistrés et dérivés compris ; aucun palier à cette
+    // date : séance de référence. Seule la date de référence change ; aucun passage n'est écrit. [Palier actif le jour du lancement
+    // (Q5-2 A) — remplacé.]
+    if (levelId === null && slotDate < today) return this.launchAt(view, levelAtDate(view, slotDate), sessionId);
     if (levelId === null) {
       const routine = await this.dependencies.routine(link.routineId);
-      const keyDate = link.occurrenceKey.slice(0, 10);
-      const until = [keyDate, link.expectedDate ?? keyDate].sort()[1]!;
+      const until = [keyDate, slotDate].sort()[1]!;
       if (routine !== null && until >= today) levelId = (await this.projectedLevelIds(routine, today, until)).ids.get(link.occurrenceKey) ?? null;
     }
     levelId = levelId ?? view.activeLevel?.id ?? null;
+    if (levelId === null) return null;
+    return { levelId, assignments: await this.assignmentsOf(view.state, levelId, sessionId) };
+  }
+
+  private async launchAt(view: RoutineLevelView, levelId: string | null, sessionId: string): Promise<{ readonly levelId: string; readonly assignments: readonly LevelAssignment[] } | null> {
     if (levelId === null) return null;
     return { levelId, assignments: await this.assignmentsOf(view.state, levelId, sessionId) };
   }
@@ -553,4 +564,15 @@ function sameValues(a: ReadonlyMap<string, unknown>, b: ReadonlyMap<string, unkn
   if (a.size !== b.size) return false;
   for (const [key, value] of a) if (!b.has(key) || JSON.stringify(b.get(key)) !== JSON.stringify(value)) return false;
   return true;
+}
+
+/**
+ * D-707 : palier en cours le jour `date` — dernier passage (enregistré, puis dérivé jusqu'à aujourd'hui) dont la date d'effet est au
+ * plus `date`, s'il désigne un palier existant ; `null` si aucun palier n'était encore actif.
+ */
+function levelAtDate(view: RoutineLevelView, date: LocalDate): string | null {
+  const passages = [...view.state.passages, ...view.derivation.passages].filter((passage) => passage.effectiveOn <= date);
+  passages.sort((a, b) => a.effectiveOn.localeCompare(b.effectiveOn));
+  const levelId = passages[passages.length - 1]?.levelId ?? null;
+  return levelId !== null && view.state.levels.some((level) => level.id === levelId) ? levelId : null;
 }
