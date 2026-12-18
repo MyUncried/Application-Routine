@@ -663,6 +663,10 @@ export const programs = {
     passRow: { DURATION: "Durée", SESSIONS: "Nb de séances", PHASE_TRANSITION: "Phase" },
     /** D-705 (Hermann, 17/12/2026) : une seule lecture, la durée de chaque palier, dans tous les modes. */
     durationRow: "Durée du palier",
+    /** D-708 (Hermann, 18/12/2026) : chaque palier porte ce qui le déclenche ; « 0 séance » : P1 dès le début. [« Durée du palier », « Jusqu’au passage », « Jusqu’à la fin » — remplacés.] */
+    triggerRow: "Déclenchement",
+    triggerManual: "Manuel",
+    durationSessionNone: "0 séance",
     durationSessionOne: "1 séance",
     durationSessions: "{count} séances",
     durationDays: "{count} j",

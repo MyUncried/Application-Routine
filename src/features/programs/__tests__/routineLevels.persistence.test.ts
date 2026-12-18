@@ -120,8 +120,8 @@ describe("migration 061", () => {
        SELECT 'r', id, 'Genou', '2030-08-05', '08:00', NULL, NULL, NULL, NULL, NULL, NULL, NULL, 't', 'u' FROM users`,
     );
     await migrateDatabase(db);
-    expect(DATABASE_VERSION).toBe(67);
-    expect((await db.getFirstAsync<{ user_version: number }>("PRAGMA user_version"))?.user_version).toBe(67);
+    expect(DATABASE_VERSION).toBe(68);
+    expect((await db.getFirstAsync<{ user_version: number }>("PRAGMA user_version"))?.user_version).toBe(68);
     expect(await db.getFirstAsync("SELECT COUNT(*) AS count FROM routine_levels")).toEqual({ count: 0 });
     expect((await db.getAllAsync<{ name: string }>("PRAGMA table_info(executions)")).some((column) => column.name === "level_id")).toBe(true);
     expect(await db.getFirstAsync("SELECT COUNT(*) AS count FROM routine_occurrence_levels")).toEqual({ count: 0 });
@@ -136,7 +136,7 @@ describe("paliers en base réelle", () => {
     const routineId = await attachedRoutine(services);
     await services.levels.saveMatrix(
       routineId,
-      { levels: [level(1, 3, "DAY"), level(2, 3, "DAY"), level(3, null, null)].map((l) => ({ ...l, routineId })), parameters: [], values: new Map(), nature: "DURATION" },
+      { levels: [level(1, 0, "DAY"), level(2, 3, "DAY"), level(3, 3, "DAY")].map((l) => ({ ...l, routineId })), parameters: [], values: new Map(), nature: "DURATION" },
       "2030-08-10T10:00:00.000Z",
     );
     const saved = await services.repository.load(routineId);
@@ -170,7 +170,7 @@ describe("paliers en base réelle", () => {
     const routineId = created.routine.id;
     await services.levels.saveMatrix(
       routineId,
-      { levels: [level(1, 3, "DAY"), level(2, null, null)].map((l) => ({ ...l, routineId })), parameters: [], values: new Map(), nature: "DURATION" },
+      { levels: [level(1, 0, "DAY"), level(2, 3, "DAY")].map((l) => ({ ...l, routineId })), parameters: [], values: new Map(), nature: "DURATION" },
       "2030-08-10T10:00:00.000Z",
     );
     expect((await services.repository.load(routineId)).passages.map((p) => p.effectiveOn)).toEqual(["2030-08-20"]);
@@ -184,7 +184,7 @@ describe("paliers en base réelle", () => {
   it("P5B-5 : changement de nature — passages de l'ancienne nature consolidés avant ; nature datée du jour ; palier actif modifié tracé", async () => {
     const services = build(database);
     const routineId = await attachedRoutine(services);
-    const levels = [level(1, 2, "DAY"), level(2, 2, "DAY"), level(3, null, null)].map((l) => ({ ...l, routineId }));
+    const levels = [level(1, 0, "DAY"), level(2, 2, "DAY"), level(3, 2, "DAY")].map((l) => ({ ...l, routineId }));
     await services.levels.saveMatrix(routineId, { levels, parameters: [], values: new Map(), nature: "DURATION" }, "2030-08-10T10:00:00.000Z");
     await services.levels.saveMatrix(routineId, { levels, parameters: [], values: new Map(), nature: "MANUAL" }, "2030-08-13T10:00:00.000Z");
     const state = await services.repository.load(routineId);
@@ -207,7 +207,7 @@ describe("paliers en base réelle", () => {
     const routine = await services.planning.getRoutine(routineId);
     await services.levels.saveMatrix(
       routineId,
-      { levels: [level(1, 2, "DAY"), level(2, null, null)].map((l) => ({ ...l, routineId })), parameters: [], values: new Map(), nature: "DURATION" },
+      { levels: [level(1, 0, "DAY"), level(2, 2, "DAY")].map((l) => ({ ...l, routineId })), parameters: [], values: new Map(), nature: "DURATION" },
       "2030-08-10T10:00:00.000Z",
     );
     clock.now = new Date(2030, 7, 14, 12, 0);
@@ -257,7 +257,7 @@ describe("étape 5B — palier au lancement (P5A-2, P5A-6, P5A-7)", () => {
     await services.levels.saveMatrix(
       routineId,
       {
-        levels: [level(1, 3, "DAY"), level(2, null, null)].map((l) => ({ ...l, routineId })),
+        levels: [level(1, 0, "DAY"), level(2, 3, "DAY")].map((l) => ({ ...l, routineId })),
         parameters: [parameter],
         values: new Map([["L1", new Map([["p1", 4]])], ["L2", new Map([["p1", 5]])]]),
         nature: "DURATION",
@@ -305,7 +305,7 @@ describe("recette du 17/12/2026 — palier projeté du créneau (Agenda déplié
     await services.levels.saveMatrix(
       routineId,
       {
-        levels: [level(1, 3, "DAY"), level(2, null, null)].map((l) => ({ ...l, routineId })),
+        levels: [level(1, 0, "DAY"), level(2, 3, "DAY")].map((l) => ({ ...l, routineId })),
         parameters: [parameter],
         values: new Map([["L1", new Map([["p1", 4]])], ["L2", new Map([["p1", 5]])]]),
         nature: "DURATION",
@@ -344,7 +344,7 @@ describe("P5B-7 — consolidation concurrente sur deux connexions (course simul�
     const routineId = await attachedRoutine(a);
     await a.levels.saveMatrix(
       routineId,
-      { levels: [level(1, 1, "DAY"), level(2, 1, "DAY"), level(3, null, null)].map((l) => ({ ...l, routineId })), parameters: [], values: new Map(), nature: "DURATION" },
+      { levels: [level(1, 0, "DAY"), level(2, 1, "DAY"), level(3, 1, "DAY")].map((l) => ({ ...l, routineId })), parameters: [], values: new Map(), nature: "DURATION" },
       "2030-08-10T10:00:00.000Z",
     );
     // Vue lue par la seconde connexion avant la consolidation de la première (course), écrite après : aucun doublon.
@@ -442,7 +442,7 @@ describe("D-707 — palier de la date du créneau (Hermann, 17/12/2026 : « Un p
   it("mode par durée : rattrapage après le changement de palier — valeurs du palier du créneau ; créneau d'après le passage : nouveau palier", async () => {
     const services = build(database);
     const routineId = await attachedRoutine(services);
-    await services.levels.saveMatrix(routineId, { levels: [level(1, 3, "DAY"), level(2, null, null)].map((l) => ({ ...l, routineId })), parameters: [parameterOf(routineId)], values, nature: "DURATION" }, "2030-08-10T10:00:00.000Z");
+    await services.levels.saveMatrix(routineId, { levels: [level(1, 0, "DAY"), level(2, 3, "DAY")].map((l) => ({ ...l, routineId })), parameters: [parameterOf(routineId)], values, nature: "DURATION" }, "2030-08-10T10:00:00.000Z");
     // P1 du 10 au 12, P2 à partir du 13 ; lancement le 15.
     expect(await services.levels.launchLevel({ routineId, occurrenceKey: "2030-08-11T08:00", rank: 1 }, "s-a", "2030-08-15T09:00:00.000Z")).toEqual({ levelId: "L1", assignments: [{ elementId: "A", parameterKey: "SERIES_COUNT", value: 4 }] });
     expect((await services.levels.launchLevel({ routineId, occurrenceKey: "2030-08-13T08:00", rank: 1 }, "s-a", "2030-08-15T09:00:00.000Z"))?.levelId).toBe("L2");
@@ -473,7 +473,7 @@ describe("D-707 — palier de la date du créneau (Hermann, 17/12/2026 : « Un p
   it("mode Par séances : rattrapage sans écart ; le rattrapage réalisé compte pour le passage au palier suivant", async () => {
     const services = build(database);
     const routineId = await attachedRoutine(services);
-    await service(null).saveMatrix(routineId, { levels: [level(1, 2, "SESSION"), level(2, null, null)].map((l) => ({ ...l, routineId })), parameters: [parameterOf(routineId)], values, nature: "SESSIONS" }, "2030-08-10T10:00:00.000Z");
+    await service(null).saveMatrix(routineId, { levels: [level(1, 0, "SESSION"), level(2, 2, "SESSION")].map((l) => ({ ...l, routineId })), parameters: [parameterOf(routineId)], values, nature: "SESSIONS" }, "2030-08-10T10:00:00.000Z");
     // Créneau du 11 manqué : le palier n'a pas avancé, rattrapage le 13 en P1, comme le palier du jour.
     const none = service(null);
     expect((await none.launchLevel({ routineId, occurrenceKey: "2030-08-11T08:00", rank: 1 }, "s-a", "2030-08-13T09:00:00.000Z"))?.levelId).toBe("L1");
@@ -494,7 +494,7 @@ describe("D-707 — palier de la date du créneau (Hermann, 17/12/2026 : « Un p
   it("séance sans créneau : aucun palier (lancement hors planification, inchangé) ; créneau du jour : palier actif du jour", async () => {
     const services = build(database);
     const routineId = await attachedRoutine(services);
-    await services.levels.saveMatrix(routineId, { levels: [level(1, 3, "DAY"), level(2, null, null)].map((l) => ({ ...l, routineId })), parameters: [parameterOf(routineId)], values, nature: "DURATION" }, "2030-08-10T10:00:00.000Z");
+    await services.levels.saveMatrix(routineId, { levels: [level(1, 0, "DAY"), level(2, 3, "DAY")].map((l) => ({ ...l, routineId })), parameters: [parameterOf(routineId)], values, nature: "DURATION" }, "2030-08-10T10:00:00.000Z");
     expect(await services.levels.launchLevel(null, "s-a", "2030-08-15T09:00:00.000Z")).toBeNull();
     expect((await services.levels.launchLevel({ routineId, occurrenceKey: "2030-08-15T08:00", rank: 1 }, "s-a", "2030-08-15T09:00:00.000Z"))?.levelId).toBe("L2");
   });
@@ -546,10 +546,61 @@ describe("D-705 — mode Par phase : une phase de départ par palier", () => {
     await database.runAsync("UPDATE routine_levels SET phase_id = NULL");
     await database.execAsync("PRAGMA user_version = 66");
     await migrateDatabase(database);
-    expect((await database.getFirstAsync<{ user_version: number }>("PRAGMA user_version"))?.user_version).toBe(67);
+    expect((await database.getFirstAsync<{ user_version: number }>("PRAGMA user_version"))?.user_version).toBe(68);
     expect(await database.getAllAsync("SELECT id, phase_id FROM routine_levels ORDER BY position")).toEqual([{ id: "L1", phase_id: "a" }, { id: "L2", phase_id: "b" }, { id: "L3", phase_id: null }]);
     await database.execAsync("PRAGMA user_version = 66");
     await migrateDatabase(database);
     expect(await database.getAllAsync("SELECT id, phase_id FROM routine_levels ORDER BY position")).toEqual([{ id: "L1", phase_id: "a" }, { id: "L2", phase_id: "b" }, { id: "L3", phase_id: null }]);
+  });
+});
+
+describe("D-708 — chaque palier porte ce qui le déclenche (Hermann, 18/12/2026)", () => {
+  it("P1 à 2 semaines : la référence s'exécute d'abord, P1 commence 14 jours après le début, puis P2 après 3 jours dans P1", async () => {
+    const services = build(database);
+    const routineId = await attachedRoutine(services);
+    await services.levels.saveMatrix(routineId, { levels: [level(1, 2, "WEEK"), level(2, 3, "DAY")].map((l) => ({ ...l, routineId })), parameters: [], values: new Map(), nature: "DURATION" }, "2030-08-10T10:00:00.000Z");
+    // Le passage START marque le début de la référence.
+    expect((await services.repository.load(routineId)).passages.map((p) => [p.levelId, p.effectiveOn, p.origin])).toEqual([["L1", "2030-08-10", "START"]]);
+    const during = await services.levels.view(routineId, "2030-08-23");
+    expect([during?.activeLevel, during?.derivation.passages, during?.state.passages]).toEqual([null, [], []]);
+    const after = await services.levels.view(routineId, "2030-08-28");
+    expect(after?.derivation.passages.map((p) => [p.levelId, p.effectiveOn])).toEqual([["L1", "2030-08-24"], ["L2", "2030-08-27"]]);
+    // Consolidé : le passage START de P1 devient son déclenchement (une ligne par palier), P2 enregistré ; aucun nouveau START.
+    await services.levels.consolidate(routineId, "2030-08-28T09:00:00.000Z");
+    await services.levels.saveMatrix(routineId, { levels: [level(1, 2, "WEEK"), level(2, 3, "DAY")].map((l) => ({ ...l, routineId })), parameters: [], values: new Map(), nature: "DURATION" }, "2030-08-28T10:00:00.000Z");
+    expect((await services.repository.load(routineId)).passages.map((p) => [p.levelId, p.effectiveOn, p.origin])).toEqual([
+      ["L1", "2030-08-24", "RULE"],
+      ["L2", "2030-08-27", "RULE"],
+    ]);
+    expect((await services.levels.view(routineId, "2030-08-28"))?.activeLevel?.id).toBe("L2");
+  });
+
+  it("P1 à 0 : enregistré sans valeur (contrainte ≥ 1 conservée), relu 0, actif dès le début", async () => {
+    const services = build(database);
+    const routineId = await attachedRoutine(services);
+    await services.levels.saveMatrix(routineId, { levels: [level(1, 0, "SESSION"), level(2, 8, "SESSION")].map((l) => ({ ...l, routineId })), parameters: [], values: new Map(), nature: "SESSIONS" }, "2030-08-10T10:00:00.000Z");
+    expect(await database.getAllAsync("SELECT id, pass_value FROM routine_levels ORDER BY position")).toEqual([{ id: "L1", pass_value: null }, { id: "L2", pass_value: 8 }]);
+    expect((await services.repository.load(routineId)).levels.map((l) => l.passValue)).toEqual([0, 8]);
+    expect((await services.levels.view(routineId, "2030-08-10"))?.activeLevel?.id).toBe("L1");
+  });
+
+  it("migration 068 : la durée de chaque palier devient le déclenchement du suivant, P1 à 0, la valeur du dernier disparaît", async () => {
+    const services = build(database);
+    const routineId = await attachedRoutine(services);
+    await services.levels.saveMatrix(routineId, { levels: [level(1, 0, "DAY"), level(2, 3, "DAY"), level(3, 3, "DAY")].map((l) => ({ ...l, routineId })), parameters: [], values: new Map(), nature: "DURATION" }, "2030-08-10T10:00:00.000Z");
+    // Base d'avant D-708 : durée de chaque palier (P1 5 j, P2 2 sem., P3 4 j).
+    await database.runAsync("UPDATE routine_levels SET pass_value = 5, pass_unit = 'DAY' WHERE id = 'L1'");
+    await database.runAsync("UPDATE routine_levels SET pass_value = 2, pass_unit = 'WEEK' WHERE id = 'L2'");
+    await database.runAsync("UPDATE routine_levels SET pass_value = 4, pass_unit = 'DAY' WHERE id = 'L3'");
+    await database.execAsync("PRAGMA user_version = 67");
+    await migrateDatabase(database);
+    expect((await database.getFirstAsync<{ user_version: number }>("PRAGMA user_version"))?.user_version).toBe(68);
+    expect(await database.getAllAsync("SELECT id, pass_value, pass_unit FROM routine_levels ORDER BY position")).toEqual([
+      { id: "L1", pass_value: null, pass_unit: "DAY" },
+      { id: "L2", pass_value: 5, pass_unit: "DAY" },
+      { id: "L3", pass_value: 2, pass_unit: "WEEK" },
+    ]);
+    // Même comportement qu'avant : P2 le 15, P3 quatorze jours plus tard.
+    expect((await services.levels.view(routineId, "2030-08-30"))?.derivation.passages.map((p) => [p.levelId, p.effectiveOn])).toEqual([["L2", "2030-08-15"], ["L3", "2030-08-29"]]);
   });
 });

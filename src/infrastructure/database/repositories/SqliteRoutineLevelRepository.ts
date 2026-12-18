@@ -113,7 +113,8 @@ export class SqliteRoutineLevelRepository implements RoutineLevelRepository {
           routineId: row.routine_id,
           position: row.position,
           name: row.name,
-          passValue: row.pass_value,
+          // D-708 : P1 sans valeur = déclenché dès le début (0) ; la contrainte de la table (≥ 1, migration 061) est conservée.
+          passValue: row.pass_value ?? (row.position === 1 ? 0 : null),
           passUnit: PASS_UNITS.find((unit) => unit === row.pass_unit) ?? null,
           // D-705 Par phase (migration 067) : phase de départ ; `null` : aucune (« Non atteint » en Par phase).
           startPhaseId: row.phase_id,
@@ -165,7 +166,7 @@ export class SqliteRoutineLevelRepository implements RoutineLevelRepository {
       await this.database.runAsync(
         `INSERT INTO routine_levels (id, routine_id, position, name, pass_value, pass_unit, phase_id, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)
          ON CONFLICT(id) DO UPDATE SET position = excluded.position, name = excluded.name, pass_value = excluded.pass_value, pass_unit = excluded.pass_unit, phase_id = excluded.phase_id`,
-        [level.id, routineId, level.position, level.name, level.passValue, level.passUnit, level.startPhaseId ?? null, createdAt],
+        [level.id, routineId, level.position, level.name, level.passValue !== null && level.passValue < 1 ? null : level.passValue, level.passUnit, level.startPhaseId ?? null, createdAt],
       );
     }
     for (const parameter of matrix.parameters) {
@@ -202,10 +203,16 @@ export class SqliteRoutineLevelRepository implements RoutineLevelRepository {
     );
   }
 
+  /**
+   * Passages enregistrés une seule fois par palier (idempotent, P5B-7). D-708 : P1 déclenché après la référence — son passage `START`
+   * (début de la référence) devient le passage du déclenchement (date d'effet, origine) ; aucun autre passage n'est réécrit.
+   */
   async recordPassages(routineId: string, passages: readonly StoredLevelPassage[]): Promise<void> {
     for (const passage of passages) {
       await this.database.runAsync(
-        "INSERT OR IGNORE INTO routine_level_passages (routine_id, level_id, effective_on, noted_at, origin, reference_json) VALUES (?, ?, ?, ?, ?, ?)",
+        `INSERT INTO routine_level_passages (routine_id, level_id, effective_on, noted_at, origin, reference_json) VALUES (?, ?, ?, ?, ?, ?)
+         ON CONFLICT(routine_id, level_id) DO UPDATE SET effective_on = excluded.effective_on, noted_at = excluded.noted_at, origin = excluded.origin, reference_json = excluded.reference_json
+         WHERE routine_level_passages.origin = 'START' AND excluded.origin <> 'START'`,
         [routineId, passage.levelId, passage.effectiveOn, passage.notedAt, passage.origin, passage.reference === null || passage.reference === undefined ? null : JSON.stringify(passage.reference)],
       );
     }

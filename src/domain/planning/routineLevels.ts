@@ -12,6 +12,10 @@ import type { LocalDate } from "./Routine";
  * - Repos : une durée s'écoule pendant un repos intégré et est suspendue pendant un repos inséré ; un passage qui échoit pendant un
  *   repos prend effet au premier jour actif (A04) ; un seul passage à la reprise, le suivant compte depuis la reprise (Q5-3 A).
  * - Dernier palier : aucun passage (D-668).
+ * - D-708 (Hermann, 18/12/2026 : « référence exécutée par défaut ; critère : ce qui déclenche ce palier ») : la valeur de passage d'un
+ *   palier est son déclenchement — séances exécutées ou temps passé dans le palier précédent (la référence pour P1). La référence
+ *   s'exécute jusqu'au déclenchement de P1 ; P1 à 0 : dès le début. [Valeur de passage = durée du palier qui la porte (D-705) —
+ *   remplacé.]
  */
 
 export type LevelNature = "MANUAL" | "DURATION" | "SESSIONS" | "PHASE_TRANSITION";
@@ -26,8 +30,9 @@ export type RoutineLevel = {
   /** Nom facultatif (§ 2.1). */
   readonly name: string | null;
   /**
-   * Valeur de passage (« Durée du palier ») ; `null` pour Manuel et Par phase (phase de départ : `startPhaseId`). [Par phase : nombre
-   * de phases du palier sans unité (`phaseCountOf`) — remplacé par D-705, point « Mode Par phase ».]
+   * Valeur de passage (« Déclenchement », D-708) : séances exécutées ou temps passé dans le palier précédent (la référence pour P1),
+   * 0 pour P1 dès le début ; `null` pour Manuel et Par phase (phase de départ : `startPhaseId`). [« Durée du palier » (D-705) —
+   * remplacé par D-708.] [Par phase : nombre de phases du palier sans unité (`phaseCountOf`) — remplacé par D-705.]
    */
   readonly passValue: number | null;
   readonly passUnit: LevelPassUnit | null;
@@ -74,6 +79,11 @@ export type LevelDerivationInput = {
   readonly hasPhases: boolean;
   readonly completions: readonly LevelCompletion[];
   readonly today: LocalDate;
+  /**
+   * D-708 : début de la référence quand aucun passage n'est encore enregistré (P1 déclenché après N séances ou une durée) ; la
+   * dérivation part de la référence et déclenche P1 selon sa valeur. Absent ou `null` : aucune référence en cours.
+   */
+  readonly referenceStart?: LocalDate | null;
 };
 
 export type LevelDerivation = {
@@ -115,18 +125,28 @@ function durationDays(level: RoutineLevel): number | null {
 export function deriveLevelPassages(input: LevelDerivationInput): LevelDerivation {
   const levels = ordered(input.levels);
   const last = input.passages[input.passages.length - 1];
-  if (levels.length === 0 || last === undefined) return { activeLevelId: null, passages: [] };
-  let index = levels.findIndex((level) => level.id === last.levelId);
-  if (index < 0) return { activeLevelId: null, passages: [] };
-  if (last.effectiveOn > input.today) {
-    // Activation future (premier palier d'une routine qui n'a pas commencé) : aucun palier encore actif.
-    const previous = input.passages[input.passages.length - 2];
-    return { activeLevelId: previous?.levelId ?? null, passages: [] };
+  if (levels.length === 0) return { activeLevelId: null, passages: [] };
+  // D-708 : référence en cours (index -1) tant que P1 n'est pas déclenché.
+  let index: number;
+  let start: LocalDate;
+  if (last === undefined) {
+    if (input.referenceStart == null || input.referenceStart > input.today) return { activeLevelId: null, passages: [] };
+    index = -1;
+    start = input.referenceStart;
+  } else {
+    index = levels.findIndex((level) => level.id === last.levelId);
+    if (index < 0) return { activeLevelId: null, passages: [] };
+    if (last.effectiveOn > input.today) {
+      // Activation future (premier palier d'une routine qui n'a pas commencé) : aucun palier encore actif.
+      const previous = input.passages[input.passages.length - 2];
+      return { activeLevelId: previous?.levelId ?? null, passages: [] };
+    }
+    start = last.effectiveOn;
   }
 
   const derived: LevelPassage[] = [];
   const end = Math.min(dayNumber(input.today), input.lastDay === null ? Number.POSITIVE_INFINITY : dayNumber(input.lastDay));
-  let activation = dayNumber(last.effectiveOn);
+  let activation = dayNumber(start);
   // Phase du palier : celle de son jour de départ, ou du premier jour qui en a une à partir de là (un repos intégré appartient à sa
   // phase), sinon celle du dernier jour actif avant (D-668 : reprise de la même phase après un repos, pas de passage). [Toujours celle
   // du dernier jour actif avant le départ — un palier démarré sur des repos en début de phase passait au premier jour actif de cette
@@ -138,18 +158,21 @@ export function deriveLevelPassages(input: LevelDerivationInput): LevelDerivatio
   let crossed = 0;
 
   const isDue = (day: number, date: LocalDate, calendar: LevelCalendarDay | undefined): boolean => {
-    const level = levels[index]!;
+    // D-708 : le déclenchement est porté par le palier suivant (séances ou temps passé dans le palier en cours, la référence pour P1).
+    // [Valeur du palier en cours (durée du palier) — remplacé.]
+    const trigger = levels[index + 1]!;
     const nature = natureOn(input.natures, date, input.hasPhases);
     if (nature === "DURATION") {
-      const days = durationDays(level);
+      const days = durationDays(trigger);
       return day > activation && days !== null && elapsed >= days;
     }
     if (nature === "SESSIONS") {
-      // Après N séances : créneaux complétés à ce palier (A09), un jour de repos compris (D-674) ; plusieurs paliers peuvent être
-      // franchis le même jour.
+      // Après N séances : créneaux complétés dans le palier en cours (A09), un jour de repos compris (D-674) ; plusieurs paliers peuvent
+      // être franchis le même jour. Référence : séances complétées sans palier depuis son début.
       // Valeur lue comme l'écran l'affiche, quelle que soit l'unité enregistrée (17/12/2026, même cause que `durationDays`).
-      const sessionsNeeded = level.passValue !== null && level.passValue >= 1 ? level.passValue : null;
-      return sessionsNeeded !== null && completionsAt(input.completions, level.id, date) >= sessionsNeeded;
+      const sessionsNeeded = trigger.passValue !== null && trigger.passValue >= 1 ? trigger.passValue : null;
+      const current = index < 0 ? null : levels[index]!.id;
+      return sessionsNeeded !== null && completionsAt(input.completions, current, date, current === null ? start : null) >= sessionsNeeded;
     }
     if (nature === "PHASE_TRANSITION") {
       // Par phase (D-705, 17/12/2026) : le palier suivant commence au premier jour de sa phase, repos intégré compris ; une phase
@@ -190,11 +213,11 @@ export function deriveLevelPassages(input: LevelDerivationInput): LevelDerivatio
     if (!(rest && calendar?.restMode === "INSERTED")) elapsed += 1;
   }
 
-  return { activeLevelId: levels[index]!.id, passages: derived };
+  return { activeLevelId: index < 0 ? null : levels[index]!.id, passages: derived };
 }
 
-function completionsAt(completions: readonly LevelCompletion[], levelId: string, through: LocalDate): number {
-  return completions.filter((completion) => completion.levelId === levelId && completion.date <= through).length;
+function completionsAt(completions: readonly LevelCompletion[], levelId: string | null, through: LocalDate, since: LocalDate | null = null): number {
+  return completions.filter((completion) => completion.levelId === levelId && completion.date <= through && (since === null || completion.date >= since)).length;
 }
 
 /** Phase du premier jour qui en a une à partir de `day` (repos compris), jusqu'à `end` au plus tard ; `null` si aucune. */
@@ -292,7 +315,8 @@ function renumber(levels: readonly RoutineLevel[]): RoutineLevel[] {
 
 /**
  * Ajoute un palier après `afterLevelId` (`null` : en fin). Le premier palier copie la référence ; un nouveau palier copie le
- * palier qui le précède (valeurs et valeur de passage), puis chaque valeur est indépendante (§ 2.2).
+ * palier qui le précède (valeurs et valeur de passage), puis chaque valeur est indépendante (§ 2.2). D-708 : un P1 créé a la valeur 0
+ * (dès le début) ; un palier suivant a au moins 1 (copie d'un P1 à 0 : 1).
  */
 export function insertLevel(
   matrix: LevelMatrix,
@@ -307,7 +331,7 @@ export function insertLevel(
     routineId: input.routineId,
     position: 0,
     name: null,
-    passValue: source?.passValue ?? null,
+    passValue: source === undefined ? 0 : source.passValue !== null && source.passValue < 1 ? 1 : source.passValue,
     passUnit: source?.passUnit ?? null,
   };
   const next = [...levels.slice(0, at + 1), level, ...levels.slice(at + 1)];

@@ -157,8 +157,11 @@ export function matrixRows(editor: RoutineLevelEditor, parameters: readonly Trac
  */
 type PassEdit = { readonly levelId: string; readonly unit: "DAY" | "WEEK" | "SESSION"; readonly text: string };
 
+/** D-708 : minimum du déclenchement — 0 pour P1 (dès le début), 1 pour les paliers suivants. */
+const passMinimum = (draft: LevelMatrixDraft, levelId: string): number => (draft.levels[0]?.id === levelId ? 0 : 1);
+
 function applyPassEdit(draft: LevelMatrixDraft, edit: PassEdit): LevelMatrixDraft {
-  const parsed = parsePassText(edit.text, edit.unit);
+  const parsed = parsePassText(edit.text, edit.unit, passMinimum(draft, edit.levelId));
   return parsed === null ? draft : setPassValue(draft, edit.levelId, parsed.value, parsed.unit);
 }
 
@@ -318,7 +321,6 @@ export function RoutineLevelsSheet({
   });
   const rows = matrixRows(editor, draft.parameters);
   const columns: readonly (RoutineLevel | "REF")[] = ["REF", ...draft.levels];
-  const lastId = draft.levels[draft.levels.length - 1]?.id ?? null;
   // D-705, Par phase : phases de chaque palier ; `null` : palier non atteint (colonne grisée).
   // D-705, Par phase (point « Mode Par phase ») : phases de la routine (identifiants), phase de chaque palier ; « Non atteint » :
   // palier sans phase dans la routine. [Durée du palier en phases (`levelPhaseSpans`) — remplacé.]
@@ -459,14 +461,18 @@ export function RoutineLevelsSheet({
     );
   };
 
-  /** Cellule « Durée du palier » d'une colonne (cadre du passage, sous le tableau ; D-705). */
+  /**
+   * Cellule « Déclenchement » d'une colonne (cadre du passage, sous le tableau ; D-708, Hermann, 18/12/2026 : chaque palier porte ce
+   * qui le déclenche, le dernier compris ; Réf. « — »). Palier passé ou actif : déjà déclenché, non modifiable [interprétation, comme
+   * Par phase]. [« Durée du palier », dernier palier « Jusqu’à la fin » non modifiable (D-705) — remplacés.]
+   */
   const passColumn = (column: RoutineLevel | "REF") => {
     const isRef = column === "REF";
     const active = !isRef && column.id === draft.activeId;
     const past = !isRef && draft.pastIds.has(column.id);
     const valueStyle = past ? styles.valuePast : styles.valueEditable;
     const passUnit = isRef ? null : passUnitOf(draft.nature, column);
-    const passEditable = !isRef && !past && passUnit !== null && column.id !== lastId;
+    const passEditable = !isRef && !past && !active && passUnit !== null;
     const testID = `levels-pass-${isRef ? "ref" : column.position}`;
     const frame = [{ width: columnWidth }, isRef ? styles.columnReference : null, active ? styles.columnActive : null];
     if (byPhase) {
@@ -509,7 +515,7 @@ export function RoutineLevelsSheet({
           <View style={styles.passCell} testID={testID}>
             <EditableCell
               mode="cellInteger"
-              displayValue={formatPassValue(draft.nature, column, false)}
+              displayValue={formatPassValue(draft.nature, column)}
               editText={passEdit.text}
               onChangeText={(text) => setPassEdit((current) => (current?.levelId === column.id ? { ...current, text } : current))}
               onDone={() => commitPassEdit(column.id)}
@@ -536,18 +542,19 @@ export function RoutineLevelsSheet({
               return;
             }
             if (cellEdit !== null) commitEdit(cellEdit.key);
-            passCells.current.get(column.id)?.measureInWindow((x, y, width, height) => setPassWheel({ anchor: { x, y, width, height }, level: column, value: column.passValue ?? 1, unit: passUnit }));
+            const value = Math.max(column.passValue ?? 0, passMinimum(draft, column.id));
+            passCells.current.get(column.id)?.measureInWindow((x, y, width, height) => setPassWheel({ anchor: { x, y, width, height }, level: column, value, unit: passUnit }));
           }}
           testID={testID}
         >
-          {!isRef && (column.id === lastId || draft.nature === "MANUAL") ? (
-            // D-705 : « Jusqu’à la fin » / « Jusqu’au passage », non modifiables — en petit sur deux lignes, comme le nom de la phase.
+          {!isRef && draft.nature === "MANUAL" ? (
+            // D-708 : « Manuel », non modifiable — en petit sur deux lignes, comme le nom de la phase (présentation de « Jusqu’au passage »).
             <Text style={[styles.phaseName, past ? styles.valuePast : null]} numberOfLines={2}>
-              {formatPassValue(draft.nature, column, column.id === lastId)}
+              {formatPassValue(draft.nature, column)}
             </Text>
           ) : (
             <Text style={[styles.value, isRef ? styles.valuePast : valueStyle]} numberOfLines={1}>
-              {isRef ? t.none_value : formatPassValue(draft.nature, column, false)}
+              {isRef ? t.none_value : formatPassValue(draft.nature, column)}
             </Text>
           )}
         </Pressable>
@@ -625,7 +632,7 @@ export function RoutineLevelsSheet({
     for (const level of draft.levels) if (!draft.pastIds.has(level.id)) fields.push({ id: `${row.parameter.id}|${level.id}`, row, level });
   }
   for (const level of draft.levels)
-    if (!draft.pastIds.has(level.id) && level.id !== lastId && passUnitOf(draft.nature, level) === "SESSION") fields.push({ id: `pass|${level.id}`, row: null, level });
+    if (!draft.pastIds.has(level.id) && level.id !== draft.activeId && passUnitOf(draft.nature, level) === "SESSION") fields.push({ id: `pass|${level.id}`, row: null, level });
   const activeField = cellEdit?.key ?? (passEdit === null ? null : `pass|${passEdit.levelId}`);
   const neighbours = fieldSequence(
     fields.map((field) => field.id),
@@ -642,7 +649,8 @@ export function RoutineLevelsSheet({
     if (passEdit !== null) commitPassEdit(passEdit.levelId);
     Keyboard.dismiss();
   };
-  // Roue de la durée de passage (rétablie) : nombre de 1 à 52, puis « jours | sem. » ; appliquée à la fermeture (D-670).
+  // Roue de la durée de passage (rétablie) : nombre de 1 à 52, puis « jours | sem. » ; appliquée à la fermeture (D-670). D-708 : de 0
+  // à 52 pour P1 (0 : dès le début).
   const passWheelColumns = (): WheelColumn[] =>
     passWheel === null
       ? []
@@ -655,13 +663,13 @@ export function RoutineLevelsSheet({
               format: phaseNameOf,
               onChange: (value) => setPassWheel((current) => (current === null ? current : { ...current, value })),
               width: 240,
-              accessibilityLabel: fillTemplate(t.wheel, { label: passRowLabel(draft.nature), value: phaseNameOf(passWheel.value) }),
+              accessibilityLabel: fillTemplate(t.wheel, { label: passRowLabel(), value: phaseNameOf(passWheel.value) }),
               testID: "levels-phase-wheel",
             },
           ]
         : [
           {
-            values: Array.from({ length: 52 }, (_, index) => index + 1),
+            values: Array.from({ length: 53 - passMinimum(draft, passWheel.level.id) }, (_, index) => index + passMinimum(draft, passWheel.level.id)),
             selected: passWheel.value,
             onChange: (value) => setPassWheel((current) => (current === null ? current : { ...current, value })),
             accessibilityLabel: fillTemplate(t.wheel, { label: passRowLabel(), value: String(passWheel.value) }),
@@ -830,7 +838,7 @@ export function RoutineLevelsSheet({
               </View>
               <View style={styles.passRow} testID="routine-levels-pass-row">
                 <View style={[styles.labels, styles.passLabelCell]}>
-                  <Text style={styles.passLabel}>{passRowLabel(draft.nature)}</Text>
+                  <Text style={styles.passLabel}>{passRowLabel()}</Text>
                 </View>
                 {passColumn("REF")}
                 {followLevels((level) => passColumn(level), "routine-levels-pass-follow")}

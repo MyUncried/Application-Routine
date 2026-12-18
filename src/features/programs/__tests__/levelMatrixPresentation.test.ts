@@ -45,14 +45,14 @@ describe("présentation de la matrice des paliers", () => {
     expect(levelTrend(reps, undefined, { kind: "NUMBER", value: 10 })).toBeNull();
   });
 
-  it("durée du palier (D-705) : séances, durée, manuel « Jusqu’au passage », dernier palier « Jusqu’à la fin » (D-668)", () => {
-    expect(formatPassValue("SESSIONS", { passValue: 8, passUnit: "SESSION" }, false)).toBe("8 séances");
-    expect(formatPassValue("SESSIONS", { passValue: 1, passUnit: "SESSION" }, false)).toBe("1 séance");
-    expect(formatPassValue("DURATION", { passValue: 2, passUnit: "WEEK" }, false)).toBe("2 sem.");
-    expect(formatPassValue("DURATION", { passValue: 10, passUnit: "DAY" }, false)).toBe("10 j");
-    expect(formatPassValue("SESSIONS", { passValue: 8, passUnit: "SESSION" }, true)).toBe("Jusqu’à la fin");
-    expect(formatPassValue("MANUAL", { passValue: null, passUnit: "SESSION" }, false)).toBe("Jusqu’au passage");
-    expect(formatPassValue("MANUAL", { passValue: null, passUnit: "SESSION" }, true)).toBe("Jusqu’à la fin");
+  it("déclenchement (D-708) : séances, 0 séance, durée, « Manuel » ; plus de « Jusqu’à la fin »", () => {
+    expect(formatPassValue("SESSIONS", { passValue: 8, passUnit: "SESSION" })).toBe("8 séances");
+    expect(formatPassValue("SESSIONS", { passValue: 1, passUnit: "SESSION" })).toBe("1 séance");
+    expect(formatPassValue("SESSIONS", { passValue: 0, passUnit: "SESSION" })).toBe("0 séance");
+    expect(formatPassValue("DURATION", { passValue: 2, passUnit: "WEEK" })).toBe("2 sem.");
+    expect(formatPassValue("DURATION", { passValue: 10, passUnit: "DAY" })).toBe("10 j");
+    expect(formatPassValue("DURATION", { passValue: 0, passUnit: "WEEK" })).toBe("0 sem.");
+    expect(formatPassValue("MANUAL", { passValue: null, passUnit: "SESSION" })).toBe("Manuel");
   });
 
   it("natures : transition de phase seulement avec des phases (A10)", () => {
@@ -126,9 +126,8 @@ describe("saisie au clavier des valeurs (Hermann, 14/12/2026)", () => {
 });
 
 describe("ligne du passage (Hermann, 14/12/2026)", () => {
-  it("intitulé « Durée du palier » dans tous les modes (D-705)", () => {
-    expect(passRowLabel()).toBe("Durée du palier");
-    expect(passRowLabel("PHASE_TRANSITION")).toBe("Phase");
+  it("intitulé « Déclenchement » dans tous les modes (D-708)", () => {
+    expect(passRowLabel()).toBe("Déclenchement");
   });
   it("saisie : entier ≥ 1, unité gardée ou changée par suffixe ; invalide : null", () => {
     expect(parsePassText("10", "DAY")).toEqual({ value: 10, unit: "DAY" });
@@ -136,6 +135,8 @@ describe("ligne du passage (Hermann, 14/12/2026)", () => {
     expect(parsePassText("5j", "WEEK")).toEqual({ value: 5, unit: "DAY" });
     expect(parsePassText("4", "SESSION")).toEqual({ value: 4, unit: "SESSION" });
     expect([parsePassText("0", "DAY"), parsePassText("", "DAY"), parsePassText("2,5", "DAY"), parsePassText("3 j", "SESSION")]).toEqual([null, null, null, null]);
+    // D-708 : minimum 0 pour P1.
+    expect(parsePassText("0", "SESSION", 0)).toEqual({ value: 0, unit: "SESSION" });
   });
   it("D-705 Par phase (18/12/2026) : roulette de toutes les phases après le palier précédent, jusqu'à la dernière ; palier sans phase ; ajout grisé faute de phase", () => {
     const level = (id: string, position: number, startPhaseId: string | null) => ({ id, position, startPhaseId });

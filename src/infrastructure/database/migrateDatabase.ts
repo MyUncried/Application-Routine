@@ -67,6 +67,7 @@ import { applyMigration063 } from "./migrations/migration063";
 import { applyMigration064 } from "./migrations/migration064";
 import { applyMigration065 } from "./migrations/migration065";
 import { applyMigration067 } from "./migrations/migration067";
+import { applyMigration068 } from "./migrations/migration068";
 import { backupDatabase } from "./backupDatabase";
 import { repairOrphanRows, SESSION_TREE_TABLES } from "./repairOrphanRows";
 
@@ -622,6 +623,13 @@ export async function migrateDatabase(
     if (pending(66)) {
       await applyMigration067(transaction);
       version = 67;
+    }
+
+    // D-708 : chaque palier porte ce qui le déclenche — la durée de chaque palier devient le déclenchement du suivant, P1 à 0. Un échec
+    // laisse `user_version` à 67.
+    if (pending(67)) {
+      await applyMigration068(transaction);
+      version = 68;
     }
 
     if (version !== targetVersion) {

@@ -319,7 +319,11 @@ export const DATABASE_NAME = "kodjo.db";
  * **Paliers « Par phase » (version 67, `migration067`, 17/12/2026)** : D-705 ; `routine_levels.phase_id`, phase au début de laquelle
  * le palier commence ; les routines « Au début de chaque phase » reçoivent une phase par palier dans l'ordre. 001..066 inchangées.
  */
-export const DATABASE_VERSION = 67;
+/**
+ * **Déclenchement des paliers (version 68, `migration068`, 18/12/2026)** : D-708 ; la durée de chaque palier devient le déclenchement
+ * du palier suivant, P1 à 0 (enregistré `NULL`, contrainte de la 061 conservée). 001..067 inchangées.
+ */
+export const DATABASE_VERSION = 68;
 export const LOCAL_USER_SINGLETON_KEY = 1;
 /** Même patron que `LOCAL_USER_SINGLETON_KEY` — le Profil reste un agrégat singleton unique (`migration007`, plan §3.2). */
 export const LOCAL_PROFILE_SINGLETON_KEY = 1;

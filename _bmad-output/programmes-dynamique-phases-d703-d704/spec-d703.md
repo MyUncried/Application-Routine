@@ -490,3 +490,46 @@ Toutes les corrections sont de classe B : chaque constat est une demande explici
   - Inchangés : phases déjà enregistrées (migration 067 comprise) ; « Non atteint » pour une phase choisie qui n'est plus dans la routine ; paliers passés ou actif non modifiables.
   - [Interprétation, à confirmer] Palier déjà commencé (passé ou actif) sans phase enregistrée : affiché avec la phase où il a commencé (fait, non pré-remplissage).
   - Code : `levelMatrixPresentation.ts` (`levelPhaseChoices`, `canAddLevelAfter`, `levelUnreached`), `levelMatrixDraft.ts` (`setLevelPhase`, `withStartedLevelPhases`, `missingLevelPhase`), `RoutineLevelsSheet.tsx`. Normes de la branche docs (registre ch. 07 « Mode Par phase », réconciliation § 2.7) : préciser « aucune phase pré-renseignée » et « jusqu'à la dernière phase » — signalé, non appliqué.
+
+## D-708 — Paliers : chaque palier porte ce qui le déclenche (18/12/2026)
+
+Classe B. Décision de Hermann du 18/12/2026 : « Ce doit être simple et cohérent : référence exécutée par défaut ; critère : ce qui déclenche ce palier. » Source normative : registre ch. 07, D-708, branche `docs/programmes-paliers-reconciliation-20261210` (a74884713).
+
+- La référence s'exécute jusqu'au déclenchement de P1.
+- La ligne s'intitule « Déclenchement » dans tous les modes, Par phase compris. [« Durée du palier » / « Phase » — remplacés.]
+- Chaque cellule, le dernier palier compris, dit ce qui déclenche ce palier :
+  - « 8 séances » : séances exécutées dans le palier précédent ;
+  - « 2 sem. », « 10 j » : temps passé dans le palier précédent ;
+  - Par phase : le nom de la phase ;
+  - « Manuel », non modifiable.
+- Réf. affiche « — ». [Dernier palier « Jusqu’à la fin », manuel « Jusqu’au passage » — remplacés.]
+- P1 :
+  - 0 par défaut à la création ; P1 à 0 = dès le début ;
+  - minimum 0 pour P1, 1 pour les suivants ;
+  - roue de durée de 0 à 52 pour P1, de 1 à 52 sinon.
+- Dérivation : le palier k démarre quand sa propre valeur est atteinte dans le palier k−1, la référence pour P1. Un palier s'exécute jusqu'au déclenchement du suivant ; le dernier, jusqu'à la fin.
+- Données existantes, migration 068 :
+  - la durée de chaque palier devient le déclenchement du suivant ;
+  - P1 reçoit 0 ;
+  - la valeur du dernier palier disparaît ;
+  - toutes les routines à paliers sont converties ; la liste est écrite dans le journal de l'application.
+
+Interprétations, à confirmer :
+- [Interprétation, à confirmer] Le déclenchement d'un palier passé ou actif n'est plus modifiable, puisqu'il a déjà eu lieu. C'est la même règle que les phases en Par phase.
+- [Interprétation, à confirmer] Les séances de la référence se comptent à partir de son début : le jour d'enregistrement des paliers, ou le début de la routine s'il est postérieur, comme la durée.
+- [Interprétation, à confirmer] Un palier ajouté après un P1 à 0 reçoit 1, la copie étant ramenée au minimum.
+- [Interprétation, à confirmer] Affichage de la valeur 0 : « 0 séance », « 0 sem. » ou « 0 j ».
+
+Choix techniques, classe D :
+- P1 à 0 est enregistré `NULL` et relu 0. La contrainte `pass_value >= 1` de la migration 061 est conservée : reconstruire la table supprimerait en cascade valeurs et passages.
+- Le passage `START` marque le début de la référence. Au déclenchement de P1, il devient le passage de déclenchement, la table n'ayant qu'un passage par palier.
+
+Code :
+- `routineLevels.ts` : `deriveLevelPassages`, `referenceStart`, `insertLevel` ;
+- `RoutineLevelService.ts` : `withReferenceStart`, START enregistré une seule fois ;
+- `SqliteRoutineLevelRepository.ts` ;
+- `levelMatrixPresentation.ts`, `RoutineLevelsSheet.tsx` ;
+- `migration068.ts`, `DATABASE_VERSION` 68 ;
+- i18n `triggerRow`, `triggerManual`, `durationSessionNone`.
+
+Normes de la branche docs, signalé, non appliqué : annoter « [Remplacé le 18/12/2026 par D-708] » dans la réconciliation (ligne 96, « Valeur par palier ») et dans le registre ch. 07 (puce « Dernier palier : Jusqu'à la fin » de D-705, ligne 4063).

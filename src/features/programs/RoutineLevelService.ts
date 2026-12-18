@@ -167,6 +167,23 @@ function withPhaseStart(state: RoutineLevelState, days: readonly { readonly date
   return [{ ...first, levelId: p1.id, effectiveOn: start }, ...state.passages.slice(1)];
 }
 
+/**
+ * D-708 (Hermann, 18/12/2026 : « référence exécutée par défaut ; critère : ce qui déclenche ce palier ») : en mode séances ou durée,
+ * un P1 déclenché après N séances ou une durée (valeur ≥ 1) ne commence pas au passage `START` ; ce passage marque le début de la
+ * référence, et la dérivation déclenche P1 selon sa valeur. P1 à 0 : actif dès le passage `START`, comme avant. Lecture seule : le
+ * passage enregistré n'est pas réécrit.
+ */
+function withReferenceStart(state: RoutineLevelState, today: LocalDate, hasPhases: boolean): { readonly state: RoutineLevelState; readonly referenceStart: LocalDate | null } {
+  const first = state.passages[0];
+  const nature = natureOn(state.natures, today, hasPhases);
+  const p1 = [...state.levels].sort((a, b) => a.position - b.position)[0];
+  if (first === undefined || first.origin !== "START" || (nature !== "SESSIONS" && nature !== "DURATION") || p1 === undefined || p1.passValue === null || p1.passValue < 1) {
+    return { state, referenceStart: null };
+  }
+  const passages = state.passages.slice(1);
+  return { state: { ...state, passages }, referenceStart: passages.length === 0 ? first.effectiveOn : null };
+}
+
 export class RoutineLevelService {
   constructor(private readonly dependencies: RoutineLevelServiceDependencies) {}
 
@@ -179,7 +196,8 @@ export class RoutineLevelService {
     const completions = levelCompletions(routine, executions, await levels.executionLevels(routine.id));
     // Par phase : début de P1 à sa phase ; sinon Q5-7 A (début actuel de la routine).
     const phased = withPhaseStart(stored, calendar?.days ?? [], routine.startDate, today, hasPhases);
-    const state = phased !== null ? { ...stored, passages: phased } : withCurrentStart(stored, routine.startDate, today);
+    // D-708 : P1 déclenché après N séances ou une durée — la référence commence au passage `START`.
+    const { state, referenceStart } = phased !== null ? { state: { ...stored, passages: phased }, referenceStart: null } : withReferenceStart(withCurrentStart(stored, routine.startDate, today), today, hasPhases);
     const passages = state.passages;
     const input: LevelDerivationInput = {
       levels: state.levels,
@@ -190,6 +208,7 @@ export class RoutineLevelService {
       hasPhases,
       completions,
       today,
+      referenceStart,
     };
     return { state, hasPhases, input };
   }
@@ -380,6 +399,8 @@ export class RoutineLevelService {
       if (routine === null) return;
       const input = await this.withDefaultPhases(routine, given);
       await this.consolidateIn(levels, routineId, now);
+      // D-708 : passages enregistrés (la vue retire le passage `START` tant que la référence s'exécute).
+      const recorded = (await levels.load(routineId)).passages.length;
       const before = await this.view(routineId, today, levels);
       await levels.saveMatrix(routineId, input, now);
       if (before === null || before.nature !== input.nature) await levels.setNature(routineId, { effectiveFrom: today, nature: input.nature });
@@ -387,7 +408,7 @@ export class RoutineLevelService {
       // D-705, Par phase : P1 commence au début de sa phase (au plus tôt le début de la routine) ; sans phase (« Non atteint ») :
       // aucun passage. Autres modes : Q5-7 A, inchangé.
       const startOn = await this.firstLevelStart(routine, ordered[0], input.nature, today);
-      if (ordered.length > 0 && startOn !== null && (before?.state.passages.length ?? 0) === 0) {
+      if (ordered.length > 0 && startOn !== null && recorded === 0) {
         const reference = await this.reference(routineId, input.parameters);
         await levels.recordPassages(routineId, [{ levelId: ordered[0]!.id, effectiveOn: startOn, origin: "START", notedAt: now, reference }]);
       }

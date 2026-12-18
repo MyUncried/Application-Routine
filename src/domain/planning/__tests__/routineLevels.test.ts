@@ -59,7 +59,8 @@ describe("routineLevels — dérivation des passages", () => {
   });
 
   it("P5B-1 : durée en repos intégré (s'écoule) et en repos inséré (suspendue)", () => {
-    const levels = [level(1, 5), level(2)];
+    // D-708 : le déclenchement est porté par le palier suivant.
+    const levels = [level(1, 0), level(2, 5)];
     const integrated = deriveLevelPassages(input({ levels, passages: [{ levelId: "L1", effectiveOn: "2026-12-01", origin: "START" }], dayOf: restBetween("2026-12-02", "2026-12-03", "INTEGRATED") }));
     expect(integrated.passages).toEqual([{ levelId: "L2", effectiveOn: "2026-12-06", origin: "RULE" }]);
     const inserted = deriveLevelPassages(input({ levels, passages: [{ levelId: "L1", effectiveOn: "2026-12-01", origin: "START" }], dayOf: restBetween("2026-12-02", "2026-12-03", "INSERTED") }));
@@ -67,7 +68,7 @@ describe("routineLevels — dérivation des passages", () => {
   });
 
   it("durée en semaines : 1 semaine = 7 jours", () => {
-    const result = deriveLevelPassages(input({ levels: [level(1, 1, "WEEK"), level(2)], passages: [{ levelId: "L1", effectiveOn: "2026-12-01", origin: "START" }] }));
+    const result = deriveLevelPassages(input({ levels: [level(1, 0, "WEEK"), level(2, 1, "WEEK")], passages: [{ levelId: "L1", effectiveOn: "2026-12-01", origin: "START" }] }));
     expect(result.passages).toEqual([{ levelId: "L2", effectiveOn: "2026-12-08", origin: "RULE" }]);
   });
 
@@ -265,5 +266,62 @@ describe("routineLevels — matrice", () => {
     const added = addTrackedParameter(matrix, "p2", 30, new Set(["a"]));
     expect(added.values.get("a")?.has("p2")).toBe(false);
     expect(added.values.get("b")?.get("p2")).toBe(30);
+  });
+});
+
+describe("D-708 — chaque palier porte ce qui le déclenche (Hermann, 18/12/2026)", () => {
+  const sessions = [{ effectiveFrom: "2026-11-01", nature: "SESSIONS" as const }];
+  const start = [{ levelId: "L1", effectiveOn: "2026-12-01", origin: "START" as const }];
+  const done = (levelId: string | null, ...days: string[]) => days.map((date) => ({ date, levelId }));
+
+  it("P1 à 0 : actif dès le début dans chaque mode (séances, durée, manuel, Par phase)", () => {
+    const levels = [level(1, 0, "SESSION"), level(2, 3, "SESSION")];
+    for (const nature of ["SESSIONS", "DURATION", "MANUAL", "PHASE_TRANSITION"] as const) {
+      const result = deriveLevelPassages(input({ levels, natures: [{ effectiveFrom: "2026-11-01", nature }], passages: start, hasPhases: true, today: "2026-12-01" }));
+      expect([nature, result.activeLevelId, result.passages]).toEqual([nature, "L1", []]);
+    }
+  });
+
+  it("P1 à 2 semaines : la référence s'exécute d'abord, P1 commence 14 jours après", () => {
+    const levels = [level(1, 2, "WEEK"), level(2, 1, "WEEK")];
+    const before = deriveLevelPassages(input({ levels, passages: [], referenceStart: "2026-12-01", today: "2026-12-14" }));
+    expect(before).toEqual({ activeLevelId: null, passages: [] });
+    const after = deriveLevelPassages(input({ levels, passages: [], referenceStart: "2026-12-01", today: "2026-12-16" }));
+    expect(after).toEqual({ activeLevelId: "L1", passages: [{ levelId: "L1", effectiveOn: "2026-12-15", origin: "RULE" }] });
+  });
+
+  it("P1 à 8 séances : séances complétées dans la référence, depuis son début", () => {
+    const levels = [level(1, 8, "SESSION"), level(2, 2, "SESSION")];
+    const days = ["2026-12-01", "2026-12-02", "2026-12-03", "2026-12-04", "2026-12-05", "2026-12-06", "2026-12-07"];
+    const base = { levels, natures: sessions, passages: [], referenceStart: "2026-12-01", today: "2026-12-10" };
+    // Une séance avant le début de la référence ne compte pas.
+    expect(deriveLevelPassages(input({ ...base, completions: done(null, "2026-11-30", ...days) })).activeLevelId).toBeNull();
+    const result = deriveLevelPassages(input({ ...base, completions: done(null, ...days, "2026-12-08") }));
+    expect(result).toEqual({ activeLevelId: "L1", passages: [{ levelId: "L1", effectiveOn: "2026-12-08", origin: "RULE" }] });
+  });
+
+  it("P2 après N séances exécutées dans P1", () => {
+    const levels = [level(1, 0, "SESSION"), level(2, 3, "SESSION"), level(3, 9, "SESSION")];
+    const result = deriveLevelPassages(input({ levels, natures: sessions, passages: start, completions: done("L1", "2026-12-02", "2026-12-03", "2026-12-04"), today: "2026-12-10" }));
+    expect(result).toEqual({ activeLevelId: "L2", passages: [{ levelId: "L2", effectiveOn: "2026-12-04", origin: "RULE" }] });
+  });
+
+  it("P2 après la durée passée dans P1", () => {
+    const levels = [level(1, 0, "DAY"), level(2, 10, "DAY"), level(3, 20, "DAY")];
+    const result = deriveLevelPassages(input({ levels, passages: start, today: "2026-12-15" }));
+    expect(result).toEqual({ activeLevelId: "L2", passages: [{ levelId: "L2", effectiveOn: "2026-12-11", origin: "RULE" }] });
+  });
+
+  it("dernier palier : jusqu'à la fin de la routine", () => {
+    const levels = [level(1, 0, "DAY"), level(2, 2, "DAY")];
+    const result = deriveLevelPassages(input({ levels, passages: start, today: "2027-03-01" }));
+    expect(result).toEqual({ activeLevelId: "L2", passages: [{ levelId: "L2", effectiveOn: "2026-12-03", origin: "RULE" }] });
+  });
+
+  it("nouveau palier : P1 créé à 0 ; palier suivant copié, au moins 1", () => {
+    const empty = insertLevel({ levels: [], values: new Map() }, { id: "L1", routineId: "r", afterLevelId: null, reference: new Map() });
+    expect(empty.levels[0]!.passValue).toBe(0);
+    const second = insertLevel(empty, { id: "L2", routineId: "r", afterLevelId: null, reference: new Map() });
+    expect(second.levels[1]!.passValue).toBe(1);
   });
 });

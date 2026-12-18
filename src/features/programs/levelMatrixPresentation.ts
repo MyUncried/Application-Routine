@@ -232,12 +232,12 @@ export function passUnitOf(nature: LevelNature, level: Pick<RoutineLevel, "passU
 }
 
 /**
- * Intitulé de la ligne sous « Paliers déclenchés » : « Durée du palier » en séances, durée et manuel (D-705, Hermann, 17/12/2026) ;
- * « Phase » en Par phase (D-705, point « Mode Par phase »). [Intitulé selon le critère et ligne absente en manuel (Hermann, 14/12/2026)
- * — remplacés par D-705.]
+ * Intitulé de la ligne sous « Paliers déclenchés » : « Déclenchement » dans tous les modes (D-708, Hermann, 18/12/2026). [« Durée du
+ * palier » en séances, durée et manuel, « Phase » en Par phase (D-705) — remplacés par D-708.] [Intitulé selon le critère et ligne
+ * absente en manuel (Hermann, 14/12/2026) — remplacés par D-705.]
  */
-export function passRowLabel(nature?: LevelNature): string {
-  return nature === "PHASE_TRANSITION" ? t.passRow.PHASE_TRANSITION : t.durationRow;
+export function passRowLabel(): string {
+  return t.triggerRow;
 }
 
 /** Texte proposé au clavier pour la valeur de passage (sélectionné à l'ouverture). */
@@ -246,15 +246,15 @@ export function passEditText(level: Pick<RoutineLevel, "passValue">): string {
 }
 
 /**
- * Valeur de passage saisie au clavier (Hermann, 14/12/2026 : « Tu peux passer Passage après au clavier aussi ») : un entier ≥ 1 ;
- * pour une durée, l'unité de la colonne est gardée, ou changée par un suffixe (« 10 j », « 3 s », « 2 sem. »). `null` : saisie vide ou
- * invalide (valeur inchangée).
+ * Valeur de passage saisie au clavier (Hermann, 14/12/2026 : « Tu peux passer Passage après au clavier aussi ») : un entier au moins
+ * égal à `minimum` (D-708 : 0 pour P1, 1 pour les paliers suivants ; [≥ 1 pour tous — remplacé]) ; pour une durée, l'unité de la
+ * colonne est gardée, ou changée par un suffixe (« 10 j », « 3 s », « 2 sem. »). `null` : saisie vide ou invalide (valeur inchangée).
  */
-export function parsePassText(text: string, unit: "DAY" | "WEEK" | "SESSION"): { readonly value: number; readonly unit: "DAY" | "WEEK" | "SESSION" } | null {
+export function parsePassText(text: string, unit: "DAY" | "WEEK" | "SESSION", minimum = 1): { readonly value: number; readonly unit: "DAY" | "WEEK" | "SESSION" } | null {
   const match = /^(\d+)\s*([a-zA-Zàé.]*)$/.exec(text.trim());
   if (match === null) return null;
   const value = Number(match[1]);
-  if (!Number.isInteger(value) || value < 1) return null;
+  if (!Number.isInteger(value) || value < minimum) return null;
   const suffix = (match[2] ?? "").toLowerCase().replace(".", "");
   if (suffix === "") return { value, unit };
   if (unit === "SESSION") return null;
@@ -327,17 +327,17 @@ export function unreachedMessage(levels: readonly Pick<RoutineLevel, "id" | "pos
 }
 
 /**
- * Cellule « Durée du palier » (D-705, Hermann, 17/12/2026) : « 2 séances », « 1 sem. », « 10 j », « Jusqu’au passage » en manuel ;
- * dernier palier « Jusqu’à la fin » dans tous les modes (il n'a pas de passage, D-668). Au début de chaque phase, le nom de la phase
- * est affiché par l'écran. [« Passage après » : « 8 », « 10 jours », « — » au dernier palier — remplacé par D-705.]
+ * Cellule « Déclenchement » (D-708, Hermann, 18/12/2026) : ce qui déclenche ce palier — « 8 séances », « 0 séance », « 2 sem. »,
+ * « 10 j », « Manuel » en manuel ; le dernier palier aussi. Par phase, le nom de la phase est affiché par l'écran. [« Durée du palier »,
+ * « Jusqu’au passage » en manuel, « Jusqu’à la fin » au dernier palier (D-705) — remplacés par D-708.] [« Passage après » : « 8 »,
+ * « 10 jours », « — » au dernier palier — remplacé par D-705.]
  */
-export function formatPassValue(nature: LevelNature, level: Pick<RoutineLevel, "passValue" | "passUnit">, last: boolean): string {
-  if (last) return t.durationLast;
-  if (nature === "MANUAL") return t.durationManual;
+export function formatPassValue(nature: LevelNature, level: Pick<RoutineLevel, "passValue" | "passUnit">): string {
+  if (nature === "MANUAL") return t.triggerManual;
   const unit = passUnitOf(nature, level);
   if (unit === null || level.passValue === null) return t.none_value;
   const count = String(level.passValue);
-  if (unit === "SESSION") return level.passValue === 1 ? t.durationSessionOne : fillTemplate(t.durationSessions, { count });
+  if (unit === "SESSION") return level.passValue === 0 ? t.durationSessionNone : level.passValue === 1 ? t.durationSessionOne : fillTemplate(t.durationSessions, { count });
   return fillTemplate(unit === "DAY" ? t.durationDays : t.durationWeeks, { count });
 }
 
