@@ -4115,3 +4115,16 @@ Décision de Hermann du 18/12/2026 : « Ce doit être simple et cohérent : réf
 - Remplace dans D-705 la lecture « Durée du palier » (durée de chaque palier, « Jusqu'à la fin » au dernier) et « P1 actif dès la première séance de la routine dans les modes séances, durée et manuel ». Le mode Par phase de D-705 est inchangé, sauf l'intitulé de la ligne. D-700 (minimum 1) ne vaut plus pour P1.
 
 Classe B.
+
+### D-709 — Paliers déjà déclenchés : déclenchement figé ; le mode ne vaut que pour les paliers à venir
+
+Demande de Hermann du 18/12/2026 : « Il faudrait que les valeurs des paliers passés et actif soient figées, et que seul le critère des paliers à venir puisse être changé. » Constat sur le code (lot 5) : le mode est unique pour la routine ; le changer reformate aussi l'affichage du déclenchement des paliers passés et actif (leurs cellules sont déjà non modifiables).
+
+- Chaque palier garde le mode et la valeur de son déclenchement. Palier passé ou actif : déclenchement figé, affiché tel qu'il a eu lieu, grisé, non modifiable.
+- Le choix sous « Paliers déclenchés » ne vaut que pour les paliers à venir : le changer convertit leur déclenchement, jamais celui des paliers passés ou actif. Un palier ajouté prend le mode choisi.
+- Aucun palier à venir : le choix est grisé.
+- La matrice peut donc montrer des modes différents d'un palier à l'autre (passés dans l'ancien mode, à venir dans le nouveau).
+- Valeurs des paramètres, inchangé : paliers passés non modifiables ; palier actif modifiable (ajuster la charge en cours).
+- Remplace, dans D-705, l'exclusion du « mode mixte » pour l'historique : un seul mode reste choisi à la fois pour les paliers à venir.
+
+Classe B.
