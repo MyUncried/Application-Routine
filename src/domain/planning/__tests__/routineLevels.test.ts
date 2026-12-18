@@ -185,6 +185,14 @@ describe("routineLevels — dérivation des passages", () => {
     const slots = ["2026-12-01", "2026-12-02", "2026-12-03", "2026-12-04"].map((date, index) => ({ key: `k${index}`, date, started: index === 0 }));
     const sessions = projectLevelStarts(input({ today: "2026-12-01", levels: [level(1, 2, "SESSION"), level(2, 2, "SESSION")], natures: [{ effectiveFrom: "2026-11-01", nature: "SESSIONS" }] }), slots, "2026-12-10");
     expect(sessions.map((passage) => [passage.levelId, passage.effectiveOn])).toEqual([["L1", "2026-11-29"], ["L2", "2026-12-03"]]);
+    // Hermann, 18/12/2026 (« Après N séances : KO ») : P1 déclenché après 2 séances de la référence ; les créneaux planifiés de la
+    // référence comptent, puis ceux de P1 pour P2.
+    const fromReference = projectLevelStarts(
+      input({ today: "2026-12-01", passages: [], referenceStart: "2026-12-01", levels: [level(1, 2, "SESSION"), level(2, 2, "SESSION")], natures: [{ effectiveFrom: "2026-11-01", nature: "SESSIONS" }] }),
+      ["2026-12-01", "2026-12-02", "2026-12-03", "2026-12-04"].map((date, index) => ({ key: `k${index}`, date, started: false })),
+      "2026-12-10",
+    );
+    expect(fromReference.map((passage) => [passage.levelId, passage.effectiveOn])).toEqual([["L1", "2026-12-02"], ["L2", "2026-12-04"]]);
     // Manuel : aucun passage futur.
     expect(projectLevelStarts(input({ today: "2026-11-30", natures: [{ effectiveFrom: "2026-11-01", nature: "MANUAL" }] }), [], "2026-12-10")).toHaveLength(1);
   });

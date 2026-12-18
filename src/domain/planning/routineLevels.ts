@@ -255,7 +255,12 @@ export function projectSlotLevels(input: LevelDerivationInput, slots: readonly L
   const ordered = [...slots].filter((slot) => slot.date >= input.today).sort((a, b) => (a.date === b.date ? a.key.localeCompare(b.key) : a.date.localeCompare(b.date)));
   for (const slot of ordered) {
     const { activeLevelId } = deriveLevelPassages({ ...input, today: slot.date, completions: [...input.completions, ...planned] });
-    if (activeLevelId === null) continue;
+    if (activeLevelId === null) {
+      // D-708 : créneau planifié de la référence (avant P1), compté comme séance de la référence pour déclencher P1 (Hermann,
+      // 18/12/2026 : « Après N séances : KO, les paliers ne s'affichent plus sur la frise jour »). [Ignoré : P1 jamais atteint.]
+      if (!slot.started && input.referenceStart != null && slot.date >= input.referenceStart) planned.push({ date: slot.date, levelId: null });
+      continue;
+    }
     result.set(slot.key, activeLevelId);
     if (!slot.started) planned.push({ date: slot.date, levelId: activeLevelId });
   }
@@ -272,7 +277,15 @@ export function projectLevelStarts(input: LevelDerivationInput, slots: readonly 
   const started = new Set(slots.filter((slot) => slot.started).map((slot) => slot.key));
   const dates = new Map(slots.map((slot) => [slot.key, slot.date] as const));
   const planned: LevelCompletion[] = [];
-  for (const [key, levelId] of projectSlotLevels(input, slots)) if (!started.has(key)) planned.push({ date: dates.get(key)!, levelId });
+  const projected = projectSlotLevels(input, slots);
+  for (const [key, levelId] of projected) if (!started.has(key)) planned.push({ date: dates.get(key)!, levelId });
+  // D-708 : créneaux planifiés de la référence (avant P1), comptés comme séances de la référence pour déclencher P1 (Hermann,
+  // 18/12/2026 : « Après N séances : KO, les paliers ne s'affichent plus sur la frise jour »). [Ignorés : P1 jamais atteint.]
+  if (input.referenceStart != null) {
+    for (const slot of slots) {
+      if (!slot.started && !projected.has(slot.key) && slot.date >= input.today && slot.date >= input.referenceStart) planned.push({ date: slot.date, levelId: null });
+    }
+  }
   const horizon = until < input.today ? input.today : until;
   const derived = deriveLevelPassages({ ...input, today: horizon, completions: [...input.completions, ...planned] });
   return [...input.passages, ...derived.passages];

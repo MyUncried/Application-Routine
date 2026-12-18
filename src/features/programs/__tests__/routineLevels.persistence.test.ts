@@ -181,6 +181,21 @@ describe("paliers en base réelle", () => {
     expect((await services.repository.load(routineId)).passages.map((p) => p.effectiveOn)).toEqual(["2030-08-20"]);
   });
 
+  it("Hermann, 18/12/2026 : Manuellement — aucun palier sur la frise (on ne sait pas quand il sera déclenché)", async () => {
+    const services = build(database);
+    const program = await services.programs.createProgram(programDraft());
+    if (program.status !== "SAVED") throw new Error(program.status);
+    const created = await services.planning.createRoutine(routineDraft({ programId: program.program.id, startDate: "2030-08-20" }));
+    if (created.status !== "SAVED") throw new Error("routine");
+    const routineId = created.routine.id;
+    await services.levels.saveMatrix(
+      routineId,
+      { levels: [level(1, 0, "DAY"), level(2, 3, "DAY")].map((l) => ({ ...l, routineId })), parameters: [], values: new Map(), nature: "MANUAL" },
+      "2030-08-10T10:00:00.000Z",
+    );
+    expect(await services.levels.levelStarts(routineId, "2030-08-12", "2030-08-31")).toEqual([]);
+  });
+
   it("P5B-5 : changement de nature — passages de l'ancienne nature consolidés avant ; nature datée du jour ; palier actif modifié tracé", async () => {
     const services = build(database);
     const routineId = await attachedRoutine(services);

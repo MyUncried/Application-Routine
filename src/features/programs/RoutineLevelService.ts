@@ -272,6 +272,9 @@ export class RoutineLevelService {
     const executions = await this.dependencies.occurrenceExecutions();
     const { state, input } = await this.derivationInput(routine, today, this.dependencies.levels, executions);
     if (state.levels.length === 0) return null;
+    // Hermann, 18/12/2026 : « Manuellement : par définition on ne sait pas quand le palier sera déclenché, il ne faut donc pas en
+    // afficher sur le plan » — aucun palier sur la frise en mode Manuel. [P1 affiché à son début — remplacé.]
+    if (natureOn(state.natures, today, input.hasPhases) === "MANUAL") return [];
     const startedKeys = new Set(executions.filter((execution) => execution.routineId === routineId).map((execution) => execution.occurrenceKey));
     const slots = occurrencesBetween(routine, today, until).map((occurrence) => ({ key: occurrence.key, date: occurrence.date, started: startedKeys.has(occurrence.key) }));
     const rankOf = new Map(state.levels.map((level) => [level.id, level.position] as const));
