@@ -162,6 +162,7 @@ export const execution = {
     feelings: { VERY_BAD: "Très mal", BAD: "Mal", NEUTRAL: "Neutre", GOOD: "Bien", VERY_GOOD: "Très bien" },
     painLabel: "Douleur ressentie",
     commentsQuestion: "Des commentaires ?",
+    passLevel: (rank: number) => `Passer au palier ${rank}`,
     commentPlaceholder: "Ajouter un commentaire…",
     commentTooLong: (length: number) => `${length} / 200 caractères : raccourcissez le commentaire.`,
     photo: "Prendre une photo",

@@ -80,6 +80,7 @@ import { deleteSessionPhoto, storeSessionPhoto } from "@/infrastructure/media/Se
 import { sessionPhotoRecipients } from "./sessionPhotoSharing";
 import { startScreenStore } from "./startScreenStore";
 import { useOptionalProgramService } from "@/features/programs/ProgramServiceContext";
+import { manualLevelPassOffer, type ManualLevelPassOffer } from "@/features/programs/manualLevelPass";
 import { formatClock } from "./executionStrings";
 import { useMediaUriResolver } from "@/features/activities/MediaPreview";
 import { exerciseMediaOf, mediaExerciseIdOf } from "./media/executionMedia";
@@ -516,6 +517,24 @@ export function ExecutionScreen({
   // préparée (état initial du moteur, sans démarrage).
   const projection = frozen ? frozenView : capFrozen ? capView : (live ?? preview);
   const liveTarget = typeof live?.target === "string" ? live.target : null;
+  // D-710 (Hermann, 18/12/2026 ; recette, constat a) : à l'écran de fin, passage manuel au palier suivant offert si la routine de la
+  // séance est en mode « Manuellement » et qu'un palier suit le palier actif.
+  const endedExecutionId = active !== null && (projection === null || projection.status === "FINISHED") ? active.executionId : null;
+  const [levelPassOffer, setLevelPassOffer] = useState<ManualLevelPassOffer | null>(null);
+  useEffect(() => {
+    const levels = programService?.routineLevels ?? null;
+    if (endedExecutionId === null || levels === null || programService === null) return undefined;
+    let cancelled = false;
+    manualLevelPassOffer(levels, endedExecutionId, programService.today()).then(
+      (offer) => {
+        if (!cancelled) setLevelPassOffer(offer);
+      },
+      () => undefined,
+    );
+    return () => {
+      cancelled = true;
+    };
+  }, [endedExecutionId, programService]);
   const skipSessionEnd = capFrozen && live?.status === "RUNNING" && live.phase === "SESSION_END" && liveTarget !== null;
   useEffect(() => {
     if (!skipSessionEnd || liveTarget === null) return;
@@ -883,7 +902,8 @@ export function ExecutionScreen({
           onTakePhoto={takeSessionPhoto}
           onDiscardPhoto={deleteSessionPhoto}
           recipients={photoRecipients}
-          onSave={async ({ photoUri, repetitions, distances, ...input }) => {
+          levelPass={levelPassOffer}
+          onSave={async ({ photoUri, repetitions, distances, passLevel, ...input }) => {
             // Arbitrage de Hermann du 28/11/2026 (option A ajustée) : répétitions faites de toutes les séries affichées (cible par défaut,
             // ou valeur corrigée), écrites dans le résultat de chaque série, avec le reste ; statut, durées et exercices terminés inchangés.
             const seriesRepetitions = seriesRepetitionWrites(values, repetitions);
@@ -892,6 +912,9 @@ export function ExecutionScreen({
             // Photo (point 4) : copie privée compressée, rattachée à l'enregistrement de la séance ; le fichier pris est ensuite effacé.
             const photoPath = photoUri === null ? null : await storeSessionPhoto(photoUri, executionId);
             if (programService !== null) await programService.finalizeExecution({ executionId, ...input, photoPath, seriesRepetitions, seriesDistances });
+            // D-710 : passage au palier suivant appliqué à l'enregistrement ; il vaut dès la séance suivante.
+            if (passLevel === true && levelPassOffer !== null && programService?.routineLevels != null)
+              await programService.routineLevels.passManually(levelPassOffer.routineId, programService.currentStamp());
             if (photoUri !== null && photoUri !== photoPath) deleteSessionPhoto(photoUri);
             // Point 3 : dans un parcours, la douleur « avant » de la séance suivante est la douleur ressentie saisie ici.
             if (input.painAfter !== null) chosenPain.current = input.painAfter;

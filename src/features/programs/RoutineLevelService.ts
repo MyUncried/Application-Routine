@@ -611,7 +611,12 @@ export class RoutineLevelService {
     });
   }
 
-  /** Passage manuel (« Passer au palier suivant », Journal) : consolidation, puis palier suivant actif aujourd'hui. */
+  /** D-710 : routine de l'exécution (lien d'occurrence) ; `null` : séance hors planification. */
+  async routineOfExecution(executionId: string): Promise<string | null> {
+    return (await this.dependencies.occurrenceExecutions()).find((execution) => execution.executionId === executionId)?.routineId ?? null;
+  }
+
+  /** Passage manuel (D-710 : synthèse de séance, « Passer au palier N ») : consolidation, puis palier suivant actif aujourd'hui. */
   async passManually(routineId: string, now: string): Promise<RoutineLevel | null> {
     return this.dependencies.transaction(async (levels) => {
       const active = await this.consolidateIn(levels, routineId, now);
